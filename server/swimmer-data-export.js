@@ -1,6 +1,7 @@
 import { coachFromRequest } from './coach-auth.js'
 import { writeAuditLog } from './audit.js'
 import { sendJson, supabaseRequest } from './supabase.js'
+import { validDiaryDate, diaryAddDays } from '../shared/training-diary.js'
 
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
 const pageSize = 100
@@ -101,6 +102,66 @@ const exportSections = {
   ],
 }
 
+const calendarDates = {
+  session_attendance: 'attendance_date',
+  planned_training_sessions: 'planned_date',
+  personal_training_sessions: 'session_date',
+  training_diary_reflections: 'activity_date',
+  strength_program_logs: 'session_date',
+  dryland_program_logs: 'session_date',
+  training_swim_times: 'result_date',
+  competition_results: 'result_date',
+  profile_daily_sleep: 'activity_date',
+  profile_daily_illness: 'activity_date',
+  coach_form_observations: 'observed_on',
+  coach_swimmer_notes: 'note_date',
+  flight_record_scores: 'activity_date',
+  development_talks: 'meeting_date',
+  profile_daily_activity: 'activity_date',
+  profile_activity_corrections: 'activity_date',
+  workout_unlocks: 'workout_date',
+  reward_emblem_taps: 'bonus_date',
+  training_reminder_deliveries: 'reminder_date',
+}
+const stockholmOffset = new Intl.DateTimeFormat('en', { timeZone: 'Europe/Stockholm', timeZoneName: 'longOffset' })
+function stockholmMidnight(day) {
+  const midnight = new Date(`${day}T00:00:00Z`)
+  const offset = stockholmOffset.formatToParts(midnight).find(part => part.type === 'timeZoneName').value.slice(3)
+  return encodeURIComponent(`${day}T00:00:00${offset || 'Z'}`)
+}
+
+function exportDateFilter(source, { from, to }) {
+  if (!from && !to) return ''
+  const date = column => [from && `${column}.gte.${from}`, to && `${column}.lte.${to}`].filter(Boolean).join(',')
+  const timestamp = column => [from && `${column}.gte.${stockholmMidnight(from)}`, to && `${column}.lt.${stockholmMidnight(diaryAddDays(to, 1))}`].filter(Boolean).join(',')
+  const overlap = (start, end) => [to && `${start}.lte.${to}`, from && `or(${end}.is.null,${end}.gte.${from})`].filter(Boolean).join(',')
+  const filter = conditions => `&and=(${conditions})`
+  switch (source) {
+    case 'profiles': case 'app_settings': case 'flight_record_metrics': return ''
+    case 'app_feedback_reads': case 'open_chat_engagement': return null
+    case 'responses': return filter(`or(and(${date('activity_date')}),and(activity_date.is.null,${timestamp('created_at')}))`)
+    case 'competition_calendar': return filter(overlap('start_date', 'end_date'))
+    case 'competition_entries': return `&competition_calendar.and=(${overlap('start_date', 'end_date')})`
+    case 'coach_taper_goals': return filter([
+      from && `competition_end.gte.${from}`,
+      to && `or(taper_start.lte.${to},and(taper_start.is.null,competition_start.lte.${to}))`,
+    ].filter(Boolean).join(','))
+    case 'season_swim_goals': case 'cross_training_goals': return filter(overlap('start_date', 'end_date'))
+    case 'development_goals': return filter(overlap('start_date', 'target_date'))
+    case 'planning_week_types': return filter([
+      from && `week_start.gte.${diaryAddDays(from, -6)}`, to && `week_start.lte.${to}`,
+    ].filter(Boolean).join(','))
+    case 'program_assignments': return filter([
+      to && `assigned_at.lt.${stockholmMidnight(diaryAddDays(to, 1))}`,
+      from && `or(removed_at.is.null,removed_at.gte.${stockholmMidnight(from)})`,
+    ].filter(Boolean).join(','))
+    case 'rally_times': return filter(`or(and(${timestamp('achieved_at')}),and(achieved_at.is.null,${timestamp('saved_at')}))`)
+    case 'rally_weekly_ghosts': return filter(timestamp('achieved_at'))
+    case 'rally_score_backup': return filter(timestamp('backed_up_at'))
+    default: return filter(calendarDates[source] ? date(calendarDates[source]) : timestamp('created_at'))
+  }
+}
+
 async function readContextRows(source, filter, fields, read) {
   const rows = []
   while (true) {
@@ -146,7 +207,7 @@ async function withTaperCompetition(rows, profileId, read) {
   return rows.map(row => ({ ...row, linked_competition: byId.get(row.competition_id) ?? null }))
 }
 
-export async function readSwimmerExportPage(id, section, cursor, read = supabaseRequest) {
+export async function readSwimmerExportPage(id, section, cursor, read = supabaseRequest, range = {}) {
   const sources = exportSections[section]
   const [start, startOffset] = cursor
   const tables = {}
@@ -159,11 +220,14 @@ export async function readSwimmerExportPage(id, section, cursor, read = supabase
 
   for (let index = start; index < sources.length; index++) {
     const { name, filter = owner, order, select } = sources[index]
-    const columns = typeof select === 'function' ? select(id) : select
     const rows = tables[name] = []
+    const dateFilter = exportDateFilter(name, range)
+    if (dateFilter === null) continue
+    const columns = typeof select === 'function' ? select(id)
+      : name === 'competition_entries' && dateFilter ? select.replace('competition_calendar(', 'competition_calendar!inner(') : select
     let offset = index === start ? startOffset : 0
     while (true) {
-      const result = await read(`${name}?${filter(id, profile.training_group)}&select=${columns}&order=${order}&limit=${pageSize}&offset=${offset}`)
+      const result = await read(`${name}?${filter(id, profile.training_group)}${dateFilter}&select=${columns}&order=${order}&limit=${pageSize}&offset=${offset}`)
       if (!result.ok) throw new Error(name)
       const raw = await result.json()
       let page = raw
@@ -192,19 +256,21 @@ export async function handleSwimmerExport(request, response, {
   if (coach?.role !== 'superadmin' || !coach.sub) return sendJson(response, 403, { error: 'Endast superadmin kan exportera simmardata.' })
   if (request.method !== 'GET') return sendJson(response, 405, { error: 'Metoden stöds inte.' })
 
-  const { profileId, section, cursor = '0.0' } = request.query
+  const { profileId, section, cursor = '0.0', from = '', to = '' } = request.query
   if (typeof profileId !== 'string' || !uuid.test(profileId) || typeof section !== 'string' || !Object.hasOwn(exportSections, section)
     || typeof cursor !== 'string' || !/^\d{1,2}\.\d{1,9}$/.test(cursor)) {
     return sendJson(response, 400, { error: 'Ogiltigt val för export.' })
   }
+  if (![from, to].every(day => typeof day === 'string' && (day === '' || /^[1-9]\d{3}-\d{2}-\d{2}$/.test(day) && validDiaryDate(day)))
+    || (from && to && from > to)) return sendJson(response, 400, { error: 'Välj ett giltigt datumintervall.' })
   const position = cursor.split('.').map(Number)
   if (position[0] >= exportSections[section].length) return sendJson(response, 400, { error: 'Ogiltig fortsättning för export.' })
 
   try {
-    const page = await readSwimmerExportPage(profileId.toLowerCase(), section, position, read)
+    const page = await readSwimmerExportPage(profileId.toLowerCase(), section, position, read, { from, to })
     if (!page) return sendJson(response, 404, { error: 'Simmarprofilen finns inte.' })
     if (section === 'profile' && cursor === '0.0' && page.tables.profiles.length) {
-      await audit(request, { eventType: 'swimmer_data_export', role: 'coach', profileId, details: { coachAccountId: coach.sub } })
+      await audit(request, { eventType: 'swimmer_data_export', role: 'coach', profileId, details: { coachAccountId: coach.sub, from: from || null, to: to || null } })
     }
     return sendJson(response, 200, page)
   } catch (error) {

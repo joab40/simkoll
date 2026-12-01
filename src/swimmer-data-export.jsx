@@ -1,13 +1,16 @@
 import React, { useState } from 'react'
 import { apiRequest } from './api-request.js'
+import './swimmer-data-export.css'
 
 const sections = ['training', 'competitions', 'form', 'goals', 'messages', 'activity']
 
-async function readSection(profileId, section, code, signal) {
+async function readSection(profileId, section, code, signal, range) {
   const tables = {}
   let cursor = '0.0'
   do {
     const query = new URLSearchParams({ swimmerExport: 'true', profileId, section, cursor })
+    if (range.from) query.set('from', range.from)
+    if (range.to) query.set('to', range.to)
     const page = await apiRequest(`/api/profiles?${query}`, code, { retry: false, signal })
     if (!page.tables || (page.next !== null && (typeof page.next !== 'string' || page.next === cursor))) {
       throw new Error('Simkoll kunde inte bekräfta att exporten är komplett.')
@@ -25,15 +28,23 @@ export default function SwimmerDataExport({ profile, code }) {
   const [busy, setBusy] = useState(false)
   const [status, setStatus] = useState('')
 
-  async function download() {
+  async function download(event) {
+    event.preventDefault()
+    if (busy) return
+    const form = new FormData(event.currentTarget)
+    const range = { from: form.get('from') || null, to: form.get('to') || null }
+    if (range.from && range.to && range.from > range.to) {
+      setStatus('Tilldatum måste vara samma som eller senare än fråndatum.')
+      return
+    }
     setBusy(true)
-    setStatus('Hämtar hela historiken…')
+    setStatus(range.from || range.to ? 'Hämtar vald period…' : 'Hämtar hela historiken…')
     const controller = new AbortController()
 
     try {
-      const profileTables = await readSection(profile.id, 'profile', code, controller.signal)
+      const profileTables = await readSection(profile.id, 'profile', code, controller.signal, range)
       if (profileTables.profiles?.[0]?.id !== profile.id) throw new Error('Exporten matchar inte den valda simmarprofilen.')
-      const data = await Promise.all(sections.map(section => readSection(profile.id, section, code, controller.signal)))
+      const data = await Promise.all(sections.map(section => readSection(profile.id, section, code, controller.signal, range)))
       const tables = Object.assign({}, profileTables, ...data)
       const exportedAt = new Date().toISOString()
       const payload = {
@@ -41,6 +52,7 @@ export default function SwimmerDataExport({ profile, code }) {
         formatVersion: 2,
         profileId: profile.id,
         exportedAt,
+        dateRange: { ...range, inclusive: true, timeZone: 'Europe/Stockholm' },
         notes: {
           scope: 'Persisted records linked to the selected swimmer. Attachments are represented by their database references.',
           planning_week_types: 'Shared planning for the current training group. Historical group membership is not inferred.',
@@ -49,6 +61,7 @@ export default function SwimmerDataExport({ profile, code }) {
           published_workout: 'Published workout linked from the selected plan by source_workout_id. This is the current copy, and may have changed since the swim.',
           linked_competition: 'Calendar entry referenced by a taper goal, with the selected swimmer’s participant override only.',
           competition_results: 'Results already saved in Simkoll. Creating an export does not refresh Tempus.',
+          date_range: 'A date range keeps dated records in the period, overlapping plans and goals, and profile, metric definitions and linked context. Undated results and undated read markers are omitted from period exports.',
           snapshot: 'Records are read during export. The file is not a transactional snapshot.',
         },
         counts: Object.fromEntries(Object.entries(tables).map(([table, rows]) => [table, rows.length])),
@@ -58,7 +71,8 @@ export default function SwimmerDataExport({ profile, code }) {
       const url = URL.createObjectURL(blob)
       const link = document.createElement('a')
       link.href = url
-      link.download = `simkoll-simmardata-v2-${profile.id.slice(0, 8)}-${exportedAt.slice(0, 10)}.json`
+      const period = range.from || range.to ? `${range.from || 'start'}_${range.to || 'slut'}` : exportedAt.slice(0, 10)
+      link.download = `simkoll-simmardata-v2-${profile.id.slice(0, 8)}-${period}.json`
       document.body.append(link)
       link.click()
       link.remove()
@@ -74,10 +88,17 @@ export default function SwimmerDataExport({ profile, code }) {
 
   return <>
     <small className="profile-settings-section-title divided">Simmardata</small>
-    <button type="button" onClick={download} disabled={busy} aria-describedby={`export-help-${profile.id}`}>
-      {busy ? 'Hämtar simmardata…' : 'Ladda ner simmardata (JSON)'}
-    </button>
-    <small id={`export-help-${profile.id}`}>Sparad historik för {profile.displayName}, med upplägg för kopplade pass och tävlingar från toppningsmålen. Filen kan innehålla hälsouppgifter, anteckningar och privata meddelanden.</small>
-    {status && <small role="status">{status}</small>}
+    <form className="swimmer-export-form" onSubmit={download}>
+      <div className="swimmer-export-dates">
+        <label>Från<input type="date" name="from" disabled={busy} /></label>
+        <label>Till<input type="date" name="to" disabled={busy} /></label>
+      </div>
+      <small id={`export-period-${profile.id}`}>Tomma datumfält exporterar hela historiken.</small>
+      <button type="submit" className="secondary-button" disabled={busy} aria-describedby={`export-period-${profile.id} export-help-${profile.id}`}>
+        {busy ? 'Hämtar simmardata…' : 'Ladda ner simmardata (JSON)'}
+      </button>
+      <small id={`export-help-${profile.id}`}>Export för {profile.displayName}. Filen kan innehålla hälsouppgifter, anteckningar och privata meddelanden.</small>
+      {status && <small role="status">{status}</small>}
+    </form>
   </>
 }

@@ -143,3 +143,46 @@ test('links a swimmer’s taper goal to its competition without exporting the fu
   })
   assert.equal(page.tables.coach_taper_goals[0].linked_competition.title, 'USM Region')
 })
+
+test('a date range selects by activity date and keeps its linked workout context', async () => {
+  const response = inspectResponse()
+  const queries = []
+  const workoutId = 'adae75a2-f3cc-4cd7-9758-928f570ca4dd'
+  await handleSwimmerExport({ ...request('training'), query: { profileId, section: 'training', from: '2026-03-29', to: '2026-03-29' } }, response, {
+    actor: () => ({ sub: 'admin', role: 'superadmin' }),
+    read: async path => {
+      queries.push(decodeURIComponent(path))
+      if (path.startsWith('profiles?')) return result([swimmer])
+      if (path.startsWith('responses?')) return result([{ workout_reference: `workout:${workoutId}` }])
+      if (path.startsWith('daily_workouts?')) return result([{ id: workoutId, content: '4×50 m' }])
+      return result([])
+    },
+  })
+  assert.equal(response.statusCode, 200)
+  assert.equal(response.data.tables.responses[0].linked_workout.content, '4×50 m')
+  assert.ok(queries.some(path => path.includes('activity_date.gte.2026-03-29,activity_date.lte.2026-03-29')))
+  assert.ok(queries.some(path => path.includes('activity_date.is.null,created_at.gte.2026-03-29T00:00:00+01:00,created_at.lt.2026-03-30T00:00:00+02:00')))
+  assert.ok(queries.some(path => path.startsWith(`personal_training_sessions?profile_id=eq.${profileId}&and=(session_date.gte.2026-03-29,session_date.lte.2026-03-29)&`)))
+})
+
+test('period export includes overlapping calendar weeks and scopes entries by meet date', async () => {
+  const queries = []
+  await readSwimmerExportPage(profileId, 'competitions', [0, 0], async path => {
+    queries.push(path)
+    return result(path.startsWith('profiles?') ? [swimmer] : [])
+  }, { from: '2026-11-25', to: '2026-11-29' })
+  assert.ok(queries.some(path => path.includes('&and=(week_start.gte.2026-11-19,week_start.lte.2026-11-29)')))
+  assert.ok(queries.some(path => path.startsWith(`competition_entries?profile_id=eq.${profileId}&competition_calendar.and=`) && path.includes('competition_calendar!inner(')))
+})
+
+test('an invalid or reversed date range is rejected before database access', async () => {
+  for (const [from, to] of [['2026-02-29', ''], ['2026-12-01', '2026-11-30'], [[], '']]) {
+    const response = inspectResponse()
+    const base = request('training')
+    await handleSwimmerExport({ ...base, query: { ...base.query, from, to } }, response, {
+      actor: () => ({ sub: 'admin', role: 'superadmin' }),
+      read: () => assert.fail('database should not be read'),
+    })
+    assert.equal(response.statusCode, 400)
+  }
+})
