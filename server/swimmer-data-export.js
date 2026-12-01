@@ -15,8 +15,10 @@ const profileFields = [
   'flight_record_boost_settings', 'flight_record_pb_boost_settings', 'flight_record_presentation',
 ].join(',')
 const eitherParty = id => `or=(sender_profile_id.eq.${id},recipient_profile_id.eq.${id})`
-const competitionFields = 'id,title,start_date,end_date,category,location'
-const workoutFields = 'id,title,focus,distance_meters,duration_minutes,time_of_day'
+const competitionFields = 'id,title,start_date,end_date,category,location,notes,updated_at'
+const workoutFields = 'id,title,focus,distance_meters,duration_minutes,time_of_day,target_groups,alternative_group_id,updated_at'
+const publishedFields = `${workoutFields},workout_date,content,note`
+const planFields = `${workoutFields},plan_date,activity_type,notes,source_workout_id,calendar_link,location,sync_status,source_competition_id`
 const owner = id => `profile_id=eq.${id}`
 const exportSections = {
   profile: [
@@ -99,23 +101,49 @@ const exportSections = {
   ],
 }
 
-async function withWorkoutContext(rows, read) {
-  const workouts = new Map()
-  await Promise.all([
-    ['workout:', 'daily_workouts', 'workout_date'],
-    ['plan:', 'training_plans', 'plan_date'],
-  ].map(async ([prefix, source, dateColumn]) => {
-    const ids = [...new Set(rows.map(row => row.workout_reference)
-      .filter(reference => reference?.startsWith(prefix)).map(reference => reference.slice(prefix.length).toLowerCase())
-      .filter(id => uuid.test(id)))]
-    if (!ids.length) return
-    const result = await read(`${source}?id=in.(${ids.join(',')})&select=${workoutFields},${dateColumn}`)
+async function readContextRows(source, filter, fields, read) {
+  const rows = []
+  while (true) {
+    const result = await read(`${source}?${filter}&select=${fields}&order=id&limit=${pageSize}&offset=${rows.length}`)
     if (!result.ok) throw new Error(source)
-    for (const workout of await result.json()) workouts.set(`${prefix}${workout.id}`, workout)
-  }))
-  return rows.map(row => row.workout_reference
-    ? { ...row, linked_workout: workouts.get(row.workout_reference.toLowerCase()) ?? null }
-    : row)
+    const page = await result.json()
+    rows.push(...page)
+    if (page.length < pageSize) return rows
+  }
+}
+
+function readByIds(source, values, fields, read) {
+  const ids = [...new Set(values.filter(id => typeof id === 'string' && uuid.test(id)).map(id => id.toLowerCase()))]
+  return ids.length ? readContextRows(source, `id=in.(${ids.join(',')})`, fields, read) : []
+}
+
+async function withWorkoutContext(rows, read) {
+  const references = rows.map(row => row.workout_reference).filter(Boolean).map(reference => reference.toLowerCase())
+  const idsFor = prefix => references.filter(reference => reference.startsWith(prefix)).map(reference => reference.slice(prefix.length))
+  const [workouts, plans] = await Promise.all([
+    readByIds('daily_workouts', idsFor('workout:'), publishedFields, read),
+    readByIds('training_plans', idsFor('plan:'), planFields, read),
+  ])
+  const byWorkout = new Map(workouts.map(workout => [workout.id, workout]))
+  const sourceIds = plans.map(plan => plan.source_workout_id).filter(id => !byWorkout.has(id))
+  for (const workout of await readByIds('daily_workouts', sourceIds, publishedFields, read)) byWorkout.set(workout.id, workout)
+  const byPlan = new Map(plans.map(plan => [plan.id, {
+    ...plan, published_workout: byWorkout.get(plan.source_workout_id) ?? null,
+  }]))
+
+  return rows.map(row => {
+    if (!row.workout_reference) return row
+    const [kind, id] = row.workout_reference.toLowerCase().split(':')
+    const workout = kind === 'plan' ? byPlan.get(id) : kind === 'workout' ? byWorkout.get(id) : null
+    return { ...row, linked_workout: workout ?? null }
+  })
+}
+
+async function withTaperCompetition(rows, profileId, read) {
+  const competitions = await readByIds('competition_calendar', rows.map(row => row.competition_id),
+    `${competitionFields},participant_override:participant_overrides->${profileId}`, read)
+  const byId = new Map(competitions.map(row => [row.id, row]))
+  return rows.map(row => ({ ...row, linked_competition: byId.get(row.competition_id) ?? null }))
 }
 
 export async function readSwimmerExportPage(id, section, cursor, read = supabaseRequest) {
@@ -138,7 +166,9 @@ export async function readSwimmerExportPage(id, section, cursor, read = supabase
       const result = await read(`${name}?${filter(id, profile.training_group)}&select=${columns}&order=${order}&limit=${pageSize}&offset=${offset}`)
       if (!result.ok) throw new Error(name)
       const raw = await result.json()
-      const page = name === 'responses' || name === 'personal_training_sessions' ? await withWorkoutContext(raw, read) : raw
+      let page = raw
+      if (name === 'responses' || name === 'personal_training_sessions') page = await withWorkoutContext(raw, read)
+      if (name === 'coach_taper_goals') page = await withTaperCompetition(raw, id, read)
       for (const row of page) {
         const size = Buffer.byteLength(JSON.stringify(row)) + 1
         if (size > pageBytes) throw new Error(name)
@@ -179,7 +209,7 @@ export async function handleSwimmerExport(request, response, {
     return sendJson(response, 200, page)
   } catch (error) {
     // Don't return upstream errors that can include raw database values.
-    const knownSources = [...exportSections[section].map(item => item.name), 'daily_workouts', 'training_plans']
+    const knownSources = [...exportSections[section].map(item => item.name), 'daily_workouts', 'training_plans', 'competition_calendar']
     const source = knownSources.includes(error.message) ? error.message : null
     return sendJson(response, 503, { error: source ? `Exporten avbröts när ”${source}” skulle hämtas.` : 'Dataexporten kunde inte hämtas. Försök igen.' })
   }

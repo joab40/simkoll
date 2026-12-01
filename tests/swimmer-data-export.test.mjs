@@ -96,3 +96,50 @@ test('planned meters and duration are attached only via references stored for th
   assert.ok(queries.some(path => path.startsWith(`daily_workouts?id=in.(${workoutId})&`)))
   assert.ok(!queries.some(path => path.startsWith('training_plans?')))
 })
+
+test('exports published workout series through a saved plan without substituting planned measurements', async () => {
+  const planId = 'adae75a2-f3cc-4cd7-9758-928f570ca4dd'
+  const workoutId = 'ad960bf8-0ee1-4df5-b0dd-da3515c92744'
+  const missingId = '83838383-0ee1-4df5-b0dd-da3515c92744'
+  const series = '6×50 m fart från pall · start 2:00'
+  const page = await readSwimmerExportPage(profileId, 'training', [0, 0], async path => {
+    if (path.startsWith('profiles?')) return result([swimmer])
+    if (path.startsWith('personal_training_sessions?')) return result([
+      { id: 1, workout_reference: `plan:${planId}`, personal_details: { distanceMeters: 1400 } },
+      { id: 2, workout_reference: `workout:${missingId}` },
+    ])
+    if (path.startsWith('training_plans?')) {
+      assert.ok(path.startsWith(`training_plans?id=in.(${planId})&`))
+      return result([{ id: planId, source_workout_id: workoutId, notes: 'Toppning', distance_meters: 1500 }])
+    }
+    if (path.startsWith('daily_workouts?') && path.includes(workoutId)) {
+      assert.ok(path.startsWith(`daily_workouts?id=in.(${workoutId})&`))
+      assert.match(path, /,content,note&/)
+      return result([{ id: workoutId, content: series, note: 'Start från pall' }])
+    }
+    return result([])
+  })
+  const [linked, missing] = page.tables.personal_training_sessions
+  assert.equal(linked.personal_details.distanceMeters, 1400)
+  assert.equal(linked.linked_workout.distance_meters, 1500)
+  assert.equal(linked.linked_workout.published_workout.content, series)
+  assert.equal(missing.linked_workout, null)
+})
+
+test('links a swimmer’s taper goal to its competition without exporting the full roster', async () => {
+  const meetId = '31be16a7-6faf-435f-9b41-79f8cf53fd70'
+  const page = await readSwimmerExportPage(profileId, 'form', [0, 0], async path => {
+    if (path.startsWith('profiles?')) return result([swimmer])
+    if (path.startsWith('coach_taper_goals?')) {
+      assert.ok(path.startsWith(`coach_taper_goals?profile_id=eq.${profileId}&`))
+      return result([{ competition_id: meetId }])
+    }
+    if (path.startsWith('competition_calendar?')) {
+      assert.ok(path.startsWith(`competition_calendar?id=in.(${meetId})&`))
+      assert.ok(path.includes(`participant_override:participant_overrides->${profileId}&`))
+      return result([{ id: meetId, title: 'USM Region', participant_override: true }])
+    }
+    return result([])
+  })
+  assert.equal(page.tables.coach_taper_goals[0].linked_competition.title, 'USM Region')
+})

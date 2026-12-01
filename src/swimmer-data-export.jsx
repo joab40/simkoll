@@ -38,14 +38,17 @@ export default function SwimmerDataExport({ profile, code }) {
       const exportedAt = new Date().toISOString()
       const payload = {
         format: 'simkoll-swimmer-export',
-        formatVersion: 1,
+        formatVersion: 2,
         profileId: profile.id,
         exportedAt,
         notes: {
           scope: 'Persisted records linked to the selected swimmer. Attachments are represented by their database references.',
           planning_week_types: 'Shared planning for the current training group. Historical group membership is not inferred.',
           competition_calendar: 'Explicit participant overrides for this swimmer only.',
-          linked_workout: 'Current planned metrics for an explicitly linked workout. Planned values are not measured totals.',
+          linked_workout: 'Current saved plan or published workout referenced by the record. Content and notes describe the plan. Reported completion, meters, minutes and RPE remain on the original records. An unresolved reference has linked_workout: null.',
+          published_workout: 'Published workout linked from the selected plan by source_workout_id. This is the current copy, and may have changed since the swim.',
+          linked_competition: 'Calendar entry referenced by a taper goal, with the selected swimmer’s participant override only.',
+          competition_results: 'Results already saved in Simkoll. Creating an export does not refresh Tempus.',
           snapshot: 'Records are read during export. The file is not a transactional snapshot.',
         },
         counts: Object.fromEntries(Object.entries(tables).map(([table, rows]) => [table, rows.length])),
@@ -55,7 +58,7 @@ export default function SwimmerDataExport({ profile, code }) {
       const url = URL.createObjectURL(blob)
       const link = document.createElement('a')
       link.href = url
-      link.download = `simkoll-simmardata-${profile.id.slice(0, 8)}-${exportedAt.slice(0, 10)}.json`
+      link.download = `simkoll-simmardata-v2-${profile.id.slice(0, 8)}-${exportedAt.slice(0, 10)}.json`
       document.body.append(link)
       link.click()
       link.remove()
@@ -74,7 +77,7 @@ export default function SwimmerDataExport({ profile, code }) {
     <button type="button" onClick={download} disabled={busy} aria-describedby={`export-help-${profile.id}`}>
       {busy ? 'Hämtar simmardata…' : 'Ladda ner simmardata (JSON)'}
     </button>
-    <small id={`export-help-${profile.id}`}>Hela den sparade historiken för {profile.displayName}. Filen kan innehålla hälsouppgifter, anteckningar och privata meddelanden.</small>
+    <small id={`export-help-${profile.id}`}>Sparad historik för {profile.displayName}, med upplägg för kopplade pass och tävlingar från toppningsmålen. Filen kan innehålla hälsouppgifter, anteckningar och privata meddelanden.</small>
     {status && <small role="status">{status}</small>}
   </>
 }
