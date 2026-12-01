@@ -6,6 +6,7 @@ import { loggedAiCost, safeAssistantTelemetry } from '../server/swimmer-assistan
 import { coachFromRequest } from '../server/coach-auth.js'
 import { handleStorageAdmin } from '../server/storage-admin.js'
 import { handleActivityCorrections } from '../server/activity-corrections.js'
+import { handleSwimmerExport } from '../server/swimmer-data-export.js'
 import { fetchTempusResults, tempusResultRows, storeTempusRows, newTempusBests } from '../server/tempus-results.js'
 import { getSessionDays } from '../server/session-settings.js'
 import {
@@ -119,6 +120,7 @@ async function updateProfile(id, values) {
 export default async function handler(request, response) {
   if (!await guardCoachSession(request, response)) return
   try {
+    if (request.query?.swimmerExport === 'true') return handleSwimmerExport(request, response)
     if (request.query?.activityAdmin === 'true' || request.body?.action === 'correct-activity-day') return handleActivityCorrections(request, response)
     if (request.query?.storage === 'true') return handleStorageAdmin(request, response)
     if (request.method === 'GET' && request.query?.cron === 'tempus') {
