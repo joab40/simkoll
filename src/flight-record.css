@@ -471,3 +471,21 @@ html:has(.flight-coach-content:modal) { overflow: hidden; }
   font-size: .8rem;
 }
 .flight-timeline-week i { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+
+.flight-taper-comparison {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 12px 0;
+  text-align: left;
+  font-size: .85rem;
+}
+.flight-taper-comparison caption {
+  padding-bottom: 6px;
+  color: var(--muted);
+  text-align: left;
+}
+.flight-taper-comparison th, .flight-taper-comparison td {
+  padding: 8px 6px;
+  border-bottom: 1px solid #d5e5e2;
+}
+.flight-taper-comparison td small { color: var(--muted); white-space: nowrap; }

@@ -8,6 +8,7 @@ import { changeFlightWeight, defaultFlightWeights, flightLine, flightSignalGroup
 import { FLIGHT_BOOST_MAX_DAYS, defaultFlightBoostSettings, readFlightBoostSettings, validateFlightBoostSettings } from '../shared/flight-boosts.js'
 import { FLIGHT_PB_DISTANCES, FLIGHT_PRACTICE_BOOST_DAYS, changePracticeBoost, defaultFlightPbSettings, pbBoostFraction, readFlightPbSettings, validateFlightPbSettings } from '../shared/flight-pb.js'
 import { FLIGHT_TAPER_METRICS } from '../shared/flight-taper.js'
+import { flightTaperComparison, flightTaperProfile } from '../shared/flight-taper-profile.js'
 import { defaultFlightPresentation, flightAircraft, flightDirection, FLIGHT_FORWARD_LIMIT, FLIGHT_PITCH_LIMIT, readFlightPresentation } from '../shared/flight-presentation.js'
 import FlightMeasureSettings from './flight-measure-settings.jsx'
 import './flight-record.css'
@@ -537,16 +538,18 @@ export function FlightRecordView({ data, competitions = [], weekTypes = [], save
   const line = useMemo(() => flightLine(data.days, data.contextDays ?? [], data.timeLifts ?? [], weights, data.customMeasures, data.taperAdjustments, previewBoostSettings, previewPbSettings), [data, weights, previewBoostSettings, previewPbSettings])
   const save = async (panel) => {
     const savingBoosts = panel === 'boosts'
-    if ((!changedKeys.length && !boostConfigChanged) || saveLock.current || !data.weightsAvailable || !saveWeights || (savingBoosts && (configError || pbError))) return
+    const savingProfile = panel === 'taper-profile'
+    const includesBoosts = savingBoosts || savingProfile
+    if ((!changedKeys.length && !boostConfigChanged) || saveLock.current || !data.weightsAvailable || !saveWeights || (includesBoosts && (configError || pbError))) return
     saveLock.current = true
     setSaving(true)
     setWeightMessage({ text: '' })
-    const pending = savingBoosts ? { ...savedWeights, ...boostWeights(weights) } : { ...weights, ...boostWeights(savedWeights) }
+    const pending = savingProfile ? weights : savingBoosts ? { ...savedWeights, ...boostWeights(weights) } : { ...weights, ...boostWeights(savedWeights) }
     try {
       const result = await saveWeights(pending,
-        savingBoosts && data.boostSettingsAvailable ? boostSettings : undefined,
-        savingBoosts && data.pbBoostSettingsAvailable ? pbSettings : undefined)
-      setWeights(current => savingBoosts ? { ...current, ...boostWeights(result.weights) } : { ...result.weights, ...boostWeights(current) })
+        includesBoosts && data.boostSettingsAvailable ? boostSettings : undefined,
+        includesBoosts && data.pbBoostSettingsAvailable ? pbSettings : undefined)
+      setWeights(current => savingProfile ? result.weights : savingBoosts ? { ...current, ...boostWeights(result.weights) } : { ...result.weights, ...boostWeights(current) })
       setSavedWeights(result.weights)
       if (result.boostSettings) {
         setSavedBoostSettings(result.boostSettings)
@@ -557,13 +560,20 @@ export function FlightRecordView({ data, competitions = [], weekTypes = [], save
         setSavedPbSettings(saved)
         setPbSettings(saved)
       }
-      setWeightMessage({ panel, text: savingBoosts ? 'Boostarna är sparade.' : 'Vikterna är sparade.' })
+      setWeightMessage({ panel, text: savingProfile ? 'Vikter och boostar är sparade för simmaren.' : savingBoosts ? 'Boostarna är sparade.' : 'Vikterna är sparade.' })
     } catch (error) {
       setWeightMessage({ panel, text: error.message, error: true })
     } finally {
       saveLock.current = false
       setSaving(false)
     }
+  }
+  const canLoadTaperProfile = Boolean(saveWeights && data.weightsAvailable && data.taperAvailable && data.boostSettingsAvailable && data.pbBoostSettingsAvailable)
+  const loadTaperProfile = () => {
+    setWeights(flightTaperProfile.weights)
+    setBoostSettings(flightTaperProfile.boosts)
+    setPbSettings(flightTaperProfile.pbBoosts)
+    setWeightMessage({ panel: 'taper-profile', text: 'Förvalet visas i grafen. Spara när du vill använda det för simmaren.' })
   }
   const settings = {
     weights, saving, available: data.weightsAvailable,
@@ -623,6 +633,25 @@ export function FlightRecordView({ data, competitions = [], weekTypes = [], save
     </div>
     {weighted && data.measuresAvailable && saveMeasure && <FlightMeasureSettings data={data} onSave={saveMeasure} />}
     {weighted && <>
+      {canLoadTaperProfile && <details className="flight-weights">
+        <summary>Toppning mot tävling</summary>
+        <p className="flight-muted">Förvalet prioriterar kroppskänsla och sömn i grundlinjen. Jämför ansträngningen med kroppskänslan och följ jämförbara tider under Simmade tider.</p>
+        <table className="flight-taper-comparison">
+          <caption>Medelvärden per rapporterad dag</caption>
+          <thead><tr><th scope="col">Mått</th><th scope="col">Senaste 7 dagar</th><th scope="col">Föregående 7 dagar</th></tr></thead>
+          <tbody>{flightTaperComparison(data.days, data.asOf).map(({ key, label, unit, recent, previous }) => <tr key={key}>
+            <th scope="row">{label}</th>
+            {[recent, previous].map(({ mean, samples }, index) => <td key={index}>
+              {mean == null ? 'Saknas' : <>{number(mean)}{unit} <small>({samples} {samples === 1 ? 'dag' : 'dagar'})</small></>}
+            </td>)}
+          </tr>)}</tbody>
+        </table>
+        <div className="flight-actions">
+          <button className="secondary-button" type="button" disabled={saving} onClick={loadTaperProfile}>Ladda förval</button>
+          <button className="primary-button" type="button" disabled={saving || (!changedKeys.length && !boostConfigChanged) || Boolean(configError || pbError)} onClick={() => save('taper-profile')}>Spara vikter och boostar</button>
+        </div>
+        {weightMessage.panel === 'taper-profile' && <p className={weightMessage.error ? 'flight-error' : 'flight-muted'} role={weightMessage.error ? 'alert' : 'status'}>{weightMessage.text}</p>}
+      </details>}
       <FlightWeightControls {...settings} customMeasures={customMeasures} sleepGoalMinutes={data.sleepGoalMinutes} measuresAvailable={data.measuresAvailable}
         onSave={() => save('weights')} dirty={changedKeys.some(key => !isBoost(key))} message={weightMessage.panel === 'weights' ? weightMessage : null}
         onReset={() => {
