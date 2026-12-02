@@ -16,6 +16,7 @@ import { FLIGHT_HISTORY_DAYS, FLIGHT_PERIODS, flightRecordDays, flightTimeSeries
 import { FLIGHT_BOOST_MAX_DAYS, readFlightBoostSettings, validateFlightBoostSettings } from '../shared/flight-boosts.js'
 import { FLIGHT_PRACTICE_BOOST_DAYS, flightPbCandidates, readFlightPbSettings, tempusPbLookup, validateFlightPbSettings } from '../shared/flight-pb.js'
 import { FLIGHT_TAPER_CONTEXT_DAYS, flightTaperAdjustments } from '../shared/flight-taper.js'
+import { flightTaperPerformances } from '../shared/flight-taper-journey.js'
 import { flightChartPoints, readFlightPresentation, validateFlightPresentation } from '../shared/flight-presentation.js'
 import { FLIGHT_BASELINE_DAYS, FLIGHT_RECENT_DAYS, FLIGHT_TIME_BASELINE_DAYS, FLIGHT_SIGNALS, flightLine, flightTimeComparisons, flightTimeLifts, readFlightWeights, sleepGoalScore, validateFlightWeights } from '../shared/flight-line.js'
 
@@ -83,7 +84,7 @@ async function loadFlightRecord(profile, end, { chartOnly = false, chartDays = F
     : profileWeights(profile)
   const needTimes = !readProfileRows || weights.times > 0
   const needSleep = !readProfileRows || weights.sleepQuality > 0 || weights.sleepGoal > 0
-  const needPb = pbBoostSettingsAvailable && (!chartOnly || weights.times > 0)
+  const needPb = !chartOnly || (pbBoostSettingsAvailable && weights.times > 0)
   const taperAvailable = Object.hasOwn(profile, taperWeightField)
   const needTaper = taperAvailable && (!chartOnly || weights.taper > 0)
   // Use the same run-up for both views so a long reduction keeps the same anchor.
@@ -133,7 +134,8 @@ async function loadFlightRecord(profile, end, { chartOnly = false, chartDays = F
   const contextDays = signalDays.filter(day => day.date < start)
   const practiceSeries = history.filter(group => group.kind !== 'race')
   const practiceStart = coachWeekAddDays(start, 1 - FLIGHT_PRACTICE_BOOST_DAYS)
-  const referenceFor = tempusPbLookup(tempus.value ?? [])
+  const taperReference = tempusPbLookup(tempus.value ?? [])
+  const referenceFor = pbBoostSettingsAvailable ? taperReference : () => null
   const raceLifts = flightTimeLifts(history.filter(group => group.kind === 'race')).filter(lift => lift.date >= firstLiftDay)
   const practiceChecks = [
     ...flightPbCandidates(practiceSeries, referenceFor, practiceStart),
@@ -174,6 +176,7 @@ async function loadFlightRecord(profile, end, { chartOnly = false, chartDays = F
       date: day.date, ...Object.fromEntries(signalKeys.map(key => [key, day[key] ?? null])),
     })),
     timeLifts,
+    taperPerformances: flightTaperPerformances(practiceSeries, races.value ?? [], taperReference, start),
     practiceChecks: practiceChecks.filter(time => time.date >= start),
     practiceTimesAvailable: practice.status === 'fulfilled',
     tempusHistoryAvailable: tempus.status === 'fulfilled',

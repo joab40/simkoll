@@ -89,6 +89,8 @@ export function flightRecordDays(start, end, diary, sleep = []) {
     output.push({
       date,
       speedFeeling: mean(entries.filter(entry => entry.type === 'swim').map(entry => finite(entry.speedFeeling, 1, 5))),
+      competitionSpeedFeeling: mean(dayEntries.filter(entry => entry.type === 'competition' && entry.state === 'completed')
+        .map(entry => finite(entry.speedFeeling, 1, 5))),
       feeling: finite(daily?.feeling, 1, 5),
       body: finite(daily?.body, 1, 5),
       energy: finite(daily?.energy, 1, 5),
@@ -141,6 +143,8 @@ export function flightTimeSeries(practice, races, origins = new Map()) {
       key: 'practice:' + group.key,
       label: group.description,
       kind: sample.kind === 'test' ? 'test' : 'training',
+      raceLikeTiming: sample.timing_method === 'electronic'
+        && sample.start_type === (sample.stroke === 'backstroke' ? 'water' : 'dive'),
       raceReference: comparableToRace
         ? { distance: sample.distance_meters, stroke: sample.stroke, pool: sample.pool_length } : null,
       points: bestPerDay(group.items.map(row => ({

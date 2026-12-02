@@ -11,10 +11,11 @@ import { FLIGHT_TAPER_METRICS } from '../shared/flight-taper.js'
 import { flightTaperComparison, flightTaperProfile } from '../shared/flight-taper-profile.js'
 import { defaultFlightPresentation, flightAircraft, flightDirection, FLIGHT_FORWARD_LIMIT, FLIGHT_PITCH_LIMIT, readFlightPresentation } from '../shared/flight-presentation.js'
 import FlightMeasureSettings from './flight-measure-settings.jsx'
+import FlightTaperJourney from './flight-taper-journey.jsx'
 import './flight-record.css'
 
 const sections = [
-  ['line', 'Flight-linje'], ['feel', 'Känsla'], ['times', 'Simmade tider'], ['training', 'Träning'], ['sleep', 'Återhämtning'],
+  ['journey', 'Toppningsresa'], ['line', 'Flight-linje'], ['feel', 'Känsla'], ['times', 'Simmade tider'], ['training', 'Träning'], ['sleep', 'Återhämtning'],
 ]
 const lineMetric = { label: 'Flight-linje', unit: '', scale: [0, 100], subtitle: '50 = vanlig nivå' }
 const timeMetric = { key: 'time' }
@@ -505,7 +506,7 @@ function timeEvidence(event) {
 
 export function FlightRecordView({ data, competitions = [], weekTypes = [], saveWeights, saveMeasure, loadPreview, savePresentation }) {
   const [period, setPeriod] = useState(28)
-  const [section, setSection] = useState('line')
+  const [section, setSection] = useState('journey')
   const [metricChoice, setMetricChoice] = useState({})
   const [seriesKey, setSeriesKey] = useState('')
   const [selectedDate, setSelectedDate] = useState(null)
@@ -624,13 +625,14 @@ export function FlightRecordView({ data, competitions = [], weekTypes = [], save
       </label>}
     </section>
     <div className="flight-filters">
-      <div className="flight-segments" role="group" aria-label="Period">
+      {section !== 'journey' && <div className="flight-segments" role="group" aria-label="Period">
         {FLIGHT_PERIODS.map(value => <button key={value} type="button" aria-pressed={period === value} onClick={() => { setPeriod(value); setSelectedDate(null) }}>{value} dagar</button>)}
-      </div>
+      </div>}
       <div className="flight-segments" role="group" aria-label="Visa i diagrammet">
         {[...sections, ...(customMeasures.length ? [['custom', 'Egna mått']] : [])].map(([key, label]) => <button key={key} type="button" aria-pressed={section === key} onClick={() => { setSection(key); setSelectedDate(null) }}>{label}</button>)}
       </div>
     </div>
+    {section === 'journey' ? <FlightTaperJourney data={data} /> : <>
     {weighted && data.measuresAvailable && saveMeasure && <FlightMeasureSettings data={data} onSave={saveMeasure} />}
     {weighted && <>
       {canLoadTaperProfile && <details className="flight-weights">
@@ -708,6 +710,7 @@ export function FlightRecordView({ data, competitions = [], weekTypes = [], save
       timeWeight={weights.times} pbSettings={previewPbSettings ?? defaultFlightPbSettings(previewBoostSettings.times)} /> : plots.length > 0 && <div className="flight-day-list">
       {plots.map(({ metric }) => <DayDetail key={metric.key} day={day} metric={metric} timed={timed} series={series} timedPoints={timedPoints} showMetric={plots.length > 1} />)}
     </div>}
+    </>}
     {data.warnings.length > 0 && <details className="flight-method"><summary>Underlag som saknas</summary><ul>{data.warnings.map(warning => <li key={warning}>{warning}</li>)}</ul></details>}
     <details className="flight-method">
       <summary>Så läser du formresan</summary>
