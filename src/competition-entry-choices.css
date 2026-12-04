@@ -13,4 +13,6 @@
 .competition-entry-list label.competition-entry-dimmed:not(.competition-entry-selected) > span > :not(.competition-entry-filter-note) { color: #66736f; }
 .competition-entry-list label.competition-entry-selected { border-color: #57998b; box-shadow: inset 3px 0 #57998b; }
 .competition-entry-list .competition-entry-filter-note { font-size: 11px; font-weight: 600; color: #536b65; }
+.competition-entry-list label.competition-final-row { background: #edf0ef; border-color: #dce4e1; color: #526461; }
+.competition-entry-list label .competition-final-note { font-size: 11px; font-weight: 700; color: #526461; }
 .competition-entry-filter select:focus-visible, .competition-entry-filter input:focus-visible, .competition-entry-list input:focus-visible { outline: 2px solid var(--teal); outline-offset: 3px; }

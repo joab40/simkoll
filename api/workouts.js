@@ -747,7 +747,9 @@ const mapCompetitionEvent = (item) => {
   const sessionLabel = String(item.session_label || '').trim()
   const baseLabel = String(item.label || '').trim()
   const label = sessionLabel && !baseLabel.toLowerCase().includes(sessionLabel.toLowerCase()) ? `${sessionLabel} · ${baseLabel}` : baseLabel
-  return { id: item.id, competitionId: item.competition_id, eventOrder: item.event_order, eventNumber: item.event_number || '', gender: `Kön: ${item.gender === 'Dam' ? 'Damer' : item.gender === 'Herr' ? 'Herrar' : item.gender || 'Alla'}`, ageClass: `Klass: ${item.age_class || 'Ej angiven – se PM'}`, distanceMeters: item.distance_meters || null, stroke: item.stroke, label, sessionLabel, itemType: item.item_type || 'race', entryAllowed: item.entry_allowed !== false, selectable: item.entry_allowed !== false }
+  const itemType = item.item_type || 'race'
+  const entryAllowed = itemType === 'race' && item.entry_allowed !== false
+  return { id: item.id, competitionId: item.competition_id, eventOrder: item.event_order, eventNumber: item.event_number || '', gender: `Kön: ${item.gender === 'Dam' ? 'Damer' : item.gender === 'Herr' ? 'Herrar' : item.gender || 'Alla'}`, ageClass: `Klass: ${item.age_class || 'Ej angiven – se PM'}`, distanceMeters: item.distance_meters || null, stroke: item.stroke, label, sessionLabel, itemType, raceRound: item.race_round || '', entryAllowed, selectable: entryAllowed }
 }
 
 export default async function handler(request, response) {
@@ -1543,11 +1545,16 @@ export default async function handler(request, response) {
         const draft = normalizeProgram(request.body.draft)
         const issues = validateProgram(draft)
         if (issues.length) return sendJson(response, 422, { error: issues.map((i) => i.message).join(' '), issues })
+        if (draft.events.some(event => event.raceRound || event.itemType === 'race' && !event.entryAllowed)) {
+          // The old publisher treats every race as selectable.
+          const schema = await supabaseRequest(`competition_events?competition_id=eq.${encodeURIComponent(competitionId)}&select=race_round&limit=1`)
+          if (!schema.ok) return sendJson(response, 503, { error: 'Databasstödet för finalpass kunde inte kontrolleras. Kontrollera att SQL-migration 154 är körd. Inget har sparats.' })
+        }
         const saved = await supabaseRequest('rpc/publish_competition_program', { method: 'POST', body: JSON.stringify({ p_competition: competitionId, p_previous: request.body.programSnapshot, p_events: draft.events, p_metadata: { sessions: draft.sessions } }) })
         if (!saved.ok) {
           const failure = await saved.json().catch(() => ({}))
           const message = String(failure.message || '')
-          return sendJson(response, 409, { error: message.includes('PROGRAM_CHANGED') ? 'Programmet har ändrats av en annan tränare. Hämta det sparade programmet igen och jämför med ditt utkast.' : message.includes('ENTRIES_PROTECTED') ? 'En gren som ändrats eller tagits bort har redan anmälningar. Inget har ändrats. Hantera anmälningarna först, eller behåll grenens nummer, pass, kön, klass, distans och simsätt.' : 'Programmet kunde inte publiceras. Inget har ändrats. Kontrollera att databasändring 073 är körd.' })
+          return sendJson(response, 409, { error: message.includes('PROGRAM_CHANGED') ? 'Programmet har ändrats sedan det hämtades. Hämta det sparade programmet igen och jämför med ditt utkast.' : message.includes('ENTRIES_PROTECTED') ? 'En gren som ändrats eller tagits bort har redan anmälningar. Inget har ändrats. Hantera anmälningarna först, eller behåll grenens nummer, pass, omgång, valbarhet, kön, klass, distans och simsätt.' : 'Programmet kunde inte publiceras. Inget har ändrats. Kontrollera att databasändring 073 är körd.' })
         }
         const rawEvents = await saved.json()
         return sendJson(response, 200, { events: rawEvents.map(mapCompetitionEvent), programSnapshot: rawEvents, sessions: draft.sessions })

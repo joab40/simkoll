@@ -41,6 +41,7 @@ import SwimmerSpeed from './swimmer-speed.jsx'
 import PlanningWeekLabel from './planning-week-label.jsx'
 import PlanningWeekTypes from './planning-week-types.jsx'
 import CompetitionEntryChoices from './competition-entry-choices.jsx'
+import { PROGRAM_ROUNDS } from './competition-program.js'
 import './competition-entries.css'
 import SwimmerCardHeader from './swimmer-card-header.jsx'
 import { activeProfileGoals, swimmerProfileSetup, profileTrainingGoals, goalDateLabel, trainingGoalValues } from '../shared/swimmer-profile-setup.js'
@@ -4131,7 +4132,6 @@ function CompetitionSubmissionManager({ code, initialCompetitionId = '' }) {
   const exportableEntries = submitted.filter(entry => competition?.participantOverrides?.[entry.profile_id] !== false)
   const profiles = [...new Map(submitted.map((entry) => [entry.profile_id, entry])).values()]
   const selectProfile = (profileId) => { setSelectedProfile(profileId); setChosen(submitted.filter((entry) => entry.profile_id === profileId).map((entry) => entry.event_id)) }
-  useEffect(() => { document.querySelectorAll('.competition-edit-selection .competition-entry-list label').forEach((label, index) => { const event = safeEvents[index]; if (event?.selectable === false) { label.classList.add('competition-info-row'); const input = label.querySelector('input'); if (input) input.disabled = true } }) }, [safeEvents])
   const save = async () => { if (savingRef.current || waiting || error || !selectedId || !selectedProfile) return; savingRef.current = true; setSaving(true); try { await apiRequest('/api/workouts', code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'coach-update-competition-entry', competitionId: selectedId, profileId: selectedProfile, eventIds: chosen }) }); const result = await apiRequest(`/api/workouts?program=true&submissionRoster=true&id=${selectedId}`, code); setData(result); window.alert('Grenval sparat.') } catch (error) { window.alert(error.message); setRefresh(value => value + 1) } finally { savingRef.current = false; setSaving(false) } }
   const exportCsv = () => {
     const eventById = new Map(safeEvents.map((event, index) => [event.id, { ...event, order: Number.isFinite(Number(event.eventOrder)) ? Number(event.eventOrder) : index }]))
@@ -4164,7 +4164,13 @@ function CompetitionSubmissionManager({ code, initialCompetitionId = '' }) {
         })} />
       <h2 className="competition-submitted-heading">Inskickade grenval</h2>
       {profiles.length ? <div className="competition-swimmer-picker">{profiles.map(profile => <button type="button" disabled={saving} className={selectedProfile === profile.profile_id ? 'active' : ''} key={profile.profile_id} onClick={() => selectProfile(profile.profile_id)}><span className="competition-picker-name">{profile.profileEmoji || '🏊'} {profile.profileName || 'Simmare'}</span><small>{submitted.filter(entry => entry.profile_id === profile.profile_id).length} grenar{competition.participantOverrides?.[profile.profile_id] === false ? ' · Avbockad' : ''}</small></button>)}</div> : <p className="empty">Ingen simmare har skickat in sitt grenval ännu.</p>}
-      {selectedProfile && <section className="competition-edit-selection"><h2>Justera grenval</h2><div className="competition-entry-list">{safeEvents.map(event => <label key={event.id}><input type="checkbox" disabled={saving || event.selectable === false} checked={event.selectable !== false && chosen.includes(event.id)} onChange={() => event.selectable !== false && setChosen(current => current.includes(event.id) ? current.filter(id => id !== event.id) : [...current, event.id])} /><span><strong>{event.eventNumber ? `${event.eventNumber} · ` : ''}{event.label}</strong><small>{event.gender} · {event.ageClass}</small></span></label>)}</div><button className="primary-button" onClick={save} disabled={saving}>{saving ? 'Sparar…' : 'Spara ändrat grenval'}</button></section>}
+      {selectedProfile && <section className="competition-edit-selection">
+        <h2>Justera grenval</h2>
+        <fieldset className="competition-entry-fields" disabled={saving}>
+          <CompetitionEntryChoices events={safeEvents} selected={chosen} onChange={setChosen} showFilter={false} />
+          <button type="button" className="primary-button" onClick={save}>{saving ? 'Sparar…' : 'Spara ändrat grenval'}</button>
+        </fieldset>
+      </section>}
     </>}
   </section>
 }
@@ -4259,10 +4265,12 @@ function CompetitionProgramPanel({ code, competition, canManage = false }) {
     {error && !draft && <p role="alert" className="program-warning">{error}</p>}
     {success && <p role="status" className="program-save-success">{success}</p>}
     {draft && <CompetitionProgramReview draft={draft} setDraft={setDraft} saving={saving} publishError={error} onPublish={publish} onCancel={() => { setDraft(null); setError('') }} sourceUrl={source.url} sourceType={source.type} />}
-    {!draft && sessions.length > 0 && <div className="program-saved-sessions">{sessions.map((s) => <p key={s.label}><strong>{s.label}</strong> · {[s.date, s.warmup && `Insim ${s.warmup}`, s.start && `Start ${s.start}`].filter(Boolean).join(' · ')}</p>)}</div>}
+    {!draft && sessions.length > 0 && <div className="program-saved-sessions">{sessions.map((s) => <p key={s.label}><strong>{s.label}</strong> · {[s.date, s.warmup && `Insim ${s.warmup}`, s.start && `Start ${s.start}`, s.finalsOnly && 'Endast program'].filter(Boolean).join(' · ')}</p>)}</div>}
     {!draft && events?.length ? <div className="competition-event-list">{events.map((item) => {
       const names = entries.filter((entry) => (entry.event_id === item.id || entry.eventId === item.id) && entry.status === 'submitted')
-      return <span key={item.id}>{item.eventNumber ? `${item.eventNumber} · ` : ''}{item.label} · {item.gender} · {item.ageClass}{names.length ? ` · ${names.map((entry) => `${entry.profileEmoji || '🏊'} ${entry.profileName || 'Simmare'}`).join(', ')}` : ''}</span>
+      return <span key={item.id}>{[item.eventNumber, item.label, PROGRAM_ROUNDS[item.raceRound], item.gender, item.ageClass,
+        item.itemType === 'race' && !item.selectable && 'Endast program',
+        ...names.map(entry => `${entry.profileEmoji || '🏊'} ${entry.profileName || 'Simmare'}`)].filter(Boolean).join(' · ')}</span>
     })}</div> : !draft && events && !importing ? <p className="empty">Inga grenar sparade ännu.</p> : null}
   </details>
 }

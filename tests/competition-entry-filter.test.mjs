@@ -52,5 +52,5 @@ test('actual swimmer view uses the shared choice component; filtering cannot cha
   assert.match(choices, /disabled=\{event.selectable === false\}/)
   assert.doesNotMatch(choices, /disabled=\{dimmed|onChange\(filter|fetch\(|apiRequest|useEffect/)
   assert.match(choices, /Vald · utanför filtret/)
-  assert.match(choices, /Nedtonade grenar går fortfarande att välja/)
+  assert.match(choices, /Grenar utanför filtret går fortfarande att välja/)
 })

@@ -5,8 +5,60 @@ import { bindCompetitionLayout } from '../shared/competition-program-layout.js'
 import { normalizeProgram, validateProgram } from '../src/competition-program.js'
 import { interpretCompetitionProgram } from '../server/competition-program.js'
 import { usmCompetition, usmLayout, usmEvents } from './fixtures/usm-region-2026.mjs'
+import { norrlandsCompetition, norrlandsLayout, norrlandsEvents } from './fixtures/norrlandsmasterskapen-2026.mjs'
 
 const bind = (layout = usmLayout, events = usmEvents, context = {}) => normalizeProgram(bindCompetitionLayout(layout, events, { competition: usmCompetition, sourcePage: 5, ...context }))
+test('Norrländska 2026 shows both afternoon sessions and keeps only earlier starts enterable', async () => {
+  const previous = process.env.OPENAI_API_KEY; process.env.OPENAI_API_KEY = 'fixture'
+  try {
+    // Reconstruct round markers from the transcribed source column as well as schema output.
+    const extracted = norrlandsEvents.map(event => ({ ...event, raceRound: '' }))
+    const replies = [norrlandsLayout, { events: extracted, warnings: [] }]
+    const result = await interpretCompetitionProgram({}, {
+      fileData: 'data:application/pdf;base64,dGVzdA==', sourcePage: 4, competition: norrlandsCompetition,
+    }, {
+      fetch: async (_url, init) => {
+        const request = JSON.parse(init.body)
+        if (replies.length === 1) assert(request.text.format.schema.properties.events.items.properties.raceRound.enum.includes('direct_final_heat'))
+        return { ok: true, json: async () => ({ status: 'completed', output_text: JSON.stringify(replies.shift()) }) }
+      }, log: async () => {},
+    })
+    assert.deepEqual(result.issues, [])
+    const { sessions, events } = result.draft
+    assert.equal(events.length, 77)
+    assert.equal(events.filter(event => event.itemType === 'race' && !event.entryAllowed).length, 36)
+    assert.deepEqual(sessions.map(session => session.finalsOnly), [false, false, true, false, true])
+    assert.deepEqual(sessions.map(session => events.filter(event => event.sessionLabel === session.label && event.entryAllowed).length), [13, 11, 0, 11, 0])
+    for (const number of ['22', '39']) {
+      const rounds = events.filter(event => event.eventNumber === number)
+      assert.deepEqual(rounds.map(event => [event.raceRound, event.entryAllowed]), [['direct_final', true], ['direct_final_heat', false]])
+      assert.notEqual(rounds[0].sessionLabel, rounds[1].sessionLabel)
+    }
+    assert.deepEqual(events.filter(event => event.eventNumber === '14').map(event => [event.raceRound, event.entryAllowed]),
+      [['preliminary', true], ['a_final', false]])
+    assert.equal(events.find(event => event.eventNumber === '25').distanceMeters, 200)
+    assert.equal(events.find(event => event.eventNumber === '25').entryAllowed, false)
+  } finally { if (previous === undefined) delete process.env.OPENAI_API_KEY; else process.env.OPENAI_API_KEY = previous }
+})
+
+test('a repeated number in the same pass is resolved by round and both rows are required', () => {
+  const [preliminary, final] = norrlandsEvents.filter(event => event.eventNumber === '14')
+  const session = { ...norrlandsLayout.sessions[1], expectedNumbers: ['14', '14'] }
+  const draft = normalizeProgram({ sessions: [session], events: [preliminary, { ...final, sessionLabel: session.label }] })
+  assert.deepEqual(validateProgram(draft), [])
+  assert.deepEqual(draft.events.map(event => event.entryAllowed), [true, false])
+  assert(validateProgram({ ...draft, events: draft.events.slice(0, 1) }).some(issue => issue.message.includes('saknade grennummer')))
+})
+
+test('only direct finals in an ordinary pass remain open unless the coach marks the pass as program only', () => {
+  const session = { ...norrlandsLayout.sessions[0], expectedNumbers: ['4', '5'] }
+  const events = norrlandsEvents.filter(event => ['4', '5'].includes(event.eventNumber))
+  const draft = normalizeProgram({ sessions: [session], events })
+  assert.deepEqual(draft.events.map(event => event.entryAllowed), [true, true])
+  const lockedDraft = normalizeProgram({ ...draft, sessions: [{ ...session, finalsOnly: true }] })
+  assert.deepEqual(lockedDraft.events.map(event => event.entryAllowed), [false, false])
+})
+
 test('page-five control: 76 events map to four 19-event day/time columns and exact dates', () => {
   const draft = bind()
   assert.equal(draft.events.length, 76); assert.deepEqual(validateProgram(draft), [])

@@ -2,6 +2,7 @@ import { coachSessionFixture } from './helpers/coach-session-fixture.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { salsimmet } from './fixtures/salsimmet.mjs'
+import { norrlandsLayout, norrlandsEvents } from './fixtures/norrlandsmasterskapen-2026.mjs'
 process.env.SUPABASE_URL = 'https://simkoll-test.invalid'
 process.env.SUPABASE_SECRET_KEY = 'fixture-only'
 process.env.SIMKOLL_COACH_CODE = 'fixture-coach'
@@ -64,6 +65,37 @@ test('publishing a reordered draft passes the new order to storage and returns i
   const response = await post({ ...publish, draft: reordered })
   assert.equal(response.code, 200)
   assert.deepEqual(response.data.events.slice(0, 2).map((event) => event.eventNumber), reordered.events.slice(0, 2).map((event) => event.eventNumber))
+})
+
+test('publication refuses an old schema and retains same-number rows with separate eligibility', async () => {
+  const draft = { sessions: norrlandsLayout.sessions, events: norrlandsEvents }
+  for (const migrated of [false, true]) {
+    let writes = 0
+    globalThis.fetch = async (url, init) => {
+      if (String(url).includes('select=race_round')) return { ok: migrated }
+      assert(String(url).endsWith('/rpc/publish_competition_program'))
+      writes++
+      const payload = JSON.parse(init.body)
+      assert.deepEqual(payload.p_metadata.sessions.map(session => session.finalsOnly), [false, false, true, false, true])
+      assert.equal(payload.p_events.filter(event => event.entryAllowed).length, 35)
+      return { ok: true, json: async () => payload.p_events.map(event => ({
+        id: `event-${event.eventOrder}`, event_order: event.eventOrder,
+        event_number: event.eventNumber, session_label: event.sessionLabel, label: event.label,
+        race_round: event.raceRound, item_type: event.itemType, entry_allowed: event.entryAllowed,
+      })) }
+    }
+    const response = await post({ ...publish, draft })
+    assert.equal(writes, migrated ? 1 : 0)
+    if (!migrated) {
+      assert.equal(response.code, 503)
+      assert.match(response.data.error, /154/)
+    } else {
+      assert.equal(response.code, 200)
+      const events = response.data.events.filter(event => event.eventNumber === '22')
+      assert.deepEqual(events.map(event => [event.raceRound, event.selectable]), [['direct_final', true], ['direct_final_heat', false]])
+      assert.notEqual(events[0].id, events[1].id)
+    }
+  }
 })
 
 test('publishing allows missing classes and free text session times', async () => {
