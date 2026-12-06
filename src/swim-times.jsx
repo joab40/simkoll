@@ -14,6 +14,7 @@ async function saveTime({ editor, code, request, profileId }) {
     body: JSON.stringify({ ...editor, ...(profileId ? { profileId } : {}), action: 'save-swim-time' }),
   })
   if (!time?.id) throw new Error('Det gick inte att bekräfta att tiden sparades.')
+  if (!profileId && (time.kind === 'test' || editor.id)) window.dispatchEvent(new Event('simkoll-achievements-changed'))
   return time
 }
 
@@ -164,7 +165,13 @@ export default function SwimTimes({ code, request, range, entries = [], profileI
   const remove = async (row) => {
     if (readOnly || coachView || busyRef.current || !window.confirm(`Ta bort ${formatTrainingTime(row.result_time)} på ${row.distance_meters} m från ${dateLabel(row.result_date)}?`)) return
     busyRef.current = true; setBusy(true); setStatus('')
-    try { await request('/api/training', code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'delete-swim-time', id: row.id }) }); setTimes((current) => current.filter((item) => item.id !== row.id)); setStatus('Tiden är borttagen.'); if (editor?.id === row.id) setEditor(null) } catch (reason) { setStatus(reason.message) } finally { busyRef.current = false; setBusy(false) }
+    try {
+      await request('/api/training', code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'delete-swim-time', id: row.id }) })
+      setTimes(current => current.filter(item => item.id !== row.id))
+      setStatus('Tiden är borttagen.')
+      if (editor?.id === row.id) setEditor(null)
+      if (row.kind === 'test') window.dispatchEvent(new Event('simkoll-achievements-changed'))
+    } catch (reason) { setStatus(reason.message) } finally { busyRef.current = false; setBusy(false) }
   }
   return <section className="swim-times-panel" aria-label={coachView ? 'Simmarens träningstider' : 'Mina egna träningstider'}>
     <div className="swim-times-heading"><div>{!coachView && <p className="eyebrow">Träning och testlopp</p>}<h2>{coachView ? 'Tider och utveckling' : 'Mina egna tider och testlopp'}</h2></div>{!readOnly && !loading && !error && <button type="button" className="secondary-button" disabled={busy} onClick={() => openEditor()}>Registrera en tid +</button>}</div>

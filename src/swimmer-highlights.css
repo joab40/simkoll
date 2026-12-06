@@ -1,0 +1,89 @@
+.swimmer-highlights {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  margin-block: 14px;
+}
+
+@media (min-width: 740px) {
+  .swimmer-highlights { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .swimmer-highlight:last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
+
+.swimmer-highlight {
+  --highlight-tint: #e3f2ef;
+  --highlight-border: #b6d7ce;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: clamp(8px, 2vw, 14px);
+  min-width: 0;
+  padding: clamp(12px, 2.5vw, 19px);
+  border: 1px solid var(--highlight-border);
+  border-radius: 20px;
+  background: linear-gradient(125deg, var(--highlight-tint), #fcfdf9 68%);
+  color: var(--ink);
+}
+
+.swimmer-highlight--streak, .swimmer-highlight--personal-best {
+  --highlight-tint: #fff1cd;
+  --highlight-border: #e8cc8d;
+}
+
+.swimmer-highlight--game-release {
+  --highlight-tint: #e5eff9;
+  --highlight-border: #bcd4e5;
+}
+
+.swimmer-highlight-icon {
+  display: grid;
+  place-items: center;
+  width: clamp(34px, 5vw, 46px);
+  aspect-ratio: 1;
+  border-radius: 13px;
+  background: var(--highlight-tint);
+  border: 1px solid var(--highlight-border);
+  font-size: clamp(20px, 3vw, 26px);
+}
+
+.swimmer-highlight-body { align-self: center; overflow-wrap: anywhere; }
+.swimmer-highlight h2 { margin: 0; font-size: clamp(1.05rem, 2vw, 1.28rem); line-height: 1.2; letter-spacing: -.025em; }
+.swimmer-highlight p { margin: 5px 0 0; font-size: .9rem; color: #35555d; line-height: 1.45; }
+.swimmer-highlight p strong { color: var(--ink); font-variant-numeric: tabular-nums; }
+.swimmer-highlight p small { display: block; margin-top: 2px; font-size: .82rem; }
+.swimmer-highlight time { white-space: nowrap; }
+.swimmer-highlight-points {
+  display: inline-block;
+  margin-top: 7px;
+  padding: 3px 9px;
+  border-radius: 100px;
+  background: #fae7ad;
+  color: #654908;
+  font-size: .85rem;
+  font-weight: 800;
+}
+.swimmer-highlight-play {
+  min-height: 44px;
+  margin-top: 8px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 10px;
+  background: #205e73;
+  color: #fff;
+  font-size: .875rem;
+  font-weight: 750;
+}
+.swimmer-highlight-dismiss {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin: -4px -6px 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: #48656b;
+  font-size: 1.25rem;
+}
+.swimmer-highlight-dismiss:hover { background: var(--highlight-tint); }

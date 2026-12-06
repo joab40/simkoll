@@ -26,6 +26,8 @@ import { createVisibleRefresh, startVisiblePolling } from './visible-refresh.js'
 import { attendanceFromCheckins } from './attendance.js'
 import { checkinDay, compareCheckinsNewest, latestCheckinForDay, checkinStatus, checkinFollowUp } from './checkin-status.js'
 import { personalActivityStreak, stockholmActivityDay } from '../shared/activity-streak.js'
+import { GAME_CATALOG } from '../shared/game-catalog.js'
+import SwimmerHighlights, { isSwimmerHighlight } from './swimmer-highlights.jsx'
 import LaneUsagePanel,{LaneUsageSettings} from './lane-usage.jsx'
 import TrendLineChart from './trend-line-chart.jsx'
 import { activityLabel } from '../shared/checkin-activity.js'
@@ -156,25 +158,6 @@ const DAY_TYPES = [
 ]
 
 const STROKE_OPTIONS = [['freestyle', 'Frisim'], ['backstroke', 'Ryggsim'], ['breaststroke', 'Bröstsim'], ['butterfly', 'Fjärilsim'], ['individual_medley', 'Medley']]
-
-const GAME_CATALOG = [
-  { key: 'swimgames', title: 'Swimgames 25', emoji: '🏊', description: '25 meter frisim mot klockan.', route: 'swimgames' },
-  { key: 'vanda', title: 'Startmästaren', emoji: '↻', description: 'Träna reaktion och timing vid vändningen.', route: 'vanda' },
-  { key: 'simpaus', title: 'Vågjakten', emoji: '🌊', description: 'Håll dig mellan vågorna så länge du kan.', route: 'game' },
-  { key: 'aljakten', title: 'Preppejakten', emoji: '🐍', description: 'Hjälp Preppe att samla energibubblor och växa.', route: 'aljakten' },
-  { key: 'breakout', title: 'Breakout', emoji: '🧱', description: 'Slå sönder brickorna, håll bollen i spel och samla poäng.', route: 'breakout' },
-  { key: 'sprint100', title: '100m Sprint', emoji: '⚡', description: 'Växla stegen, hitta rytmen och jaga din bästa tid.', route: 'sprint100' },
-  { key: 'longjump', title: 'Längdhopp', emoji: '🏅', description: 'Bygg fart, sikta på 45° och landa ditt längsta hopp.', route: 'longjump' },
-  { key: 'hurdles100', title: '100 meter häck', emoji: '🏃', description: 'Bygg fart och tajma tio häckar. Snabbaste tiden vinner.', route: 'hurdles100' },
-  { key: 'rally', title: 'Simkoll Kustrally', emoji: '🏎️', description: 'Mjuka kurvor, boost och ghostbilar — slå din egen eller veckans snabbaste tid.', route: 'rally' },
-  { key: 'dino', title: 'Huggorm Runner', emoji: '🐍', description: 'Hjälp huggormen hoppa över hindren och se hur långt du klarar dig.', route: 'dino' },
-  { key: 'balance', title: 'Preppes balansjakt', emoji: '🚲', description: 'Håll framhjulet i luften, hitta balansen och samla bonus längs vattnet.', route: 'balance' },
-  { key: 'bottleflip', title: 'Bottle Flip · Poolside', emoji: '🧴', description: 'Håll för kraft, släpp för att kasta. Landa på mitten och bygg din perfekta svit.', route: 'bottleflip' },
-  { key: 'snowrider', title: 'Snow Rider 3D', emoji: '🛷', description: 'Hitta vinterflytet. Styr pulkan, hoppa över hinder och samla kristaller i Frostfjäll.', route: 'snowrider' },
-  { key: 'skijump', title: 'Frostfjäll Backhoppning', emoji: '⛷️', description: 'Tajma upphoppet, flyg över dalen och sätt en telemarklandning.', route: 'skijump' },
-  { key: 'downhill', title: 'Frostfjäll Störtlopp', emoji: '🎿', description: 'Tajma starten, skär genom portarna och jaga snabbaste tid.', route: 'downhill' },
-  { key: 'bobsled', title: 'Frostfjäll Bobsläde', emoji: '🛷', description: 'Sätt sprintstarten och håll fart genom den isiga rännan.', route: 'bobsled' },
-]
 
 const dateKey = (date) => {
   const value = new Date(date)
@@ -327,12 +310,23 @@ function App() {
     // Each card can render as soon as its own request completes.
     const load = (url, apply) => apiRequest(url, auth.code).then((data) => { if (active) apply(data) })
     const visibleRefresh = (task, freshFor) => createVisibleRefresh(task, { minInterval: 15000, freshFor })
-    const readPoints = () => load('/api/points', setPoints)
+    let pointsRequest = 0
+    const readPoints = () => {
+      const current = ++pointsRequest
+      return load('/api/points', data => { if (current === pointsRequest) setPoints(data) })
+    }
     const weeklyRefresh = visibleRefresh(weeklyTrainingSync.refresh)
     const refreshers = [
       weeklyRefresh,
       visibleRefresh(() => load('/api/workouts', updateDailyWorkout)),
-      visibleRefresh(() => load('/api/activity?streak=true', (data) => { setActiveProfilesToday(data.activeProfilesToday); setActivityDates(data.activityDates || []) })),
+      visibleRefresh(() => load('/api/activity?streak=true', (data) => {
+        setActiveProfilesToday(data.activeProfilesToday)
+        setActivityDates(data.activityDates || [])
+        if (data.streakAwarded) {
+          window.dispatchEvent(new Event('simkoll-achievements-changed'))
+          refreshPoints()
+        }
+      })),
       visibleRefresh(() => load('/api/workouts?calendar=true', data => setCompetitions(data.competitions || []))
         .finally(() => { if (active) setCompetitionsLoaded(true) }), 120000),
       visibleRefresh(readPoints),
@@ -387,13 +381,24 @@ function App() {
     if (!auth || !profile) return undefined
     let active = true
     const profileId = profile.id
-    const stop = startVisiblePolling(() => apiRequest('/api/notifications', auth.code, { retry: false }).then(data => {
-      if (!active) return
+    let requestId = 0
+    const refresh = async () => {
+      const current = ++requestId
+      const data = await apiRequest('/api/notifications', auth.code, { retry: false })
+      if (!active || current !== requestId) return
       const seen = readSeenNotifications(profileId)
       const dismissed = dismissedNotifications.current.get(profileId)
-      setNotificationInbox({ profileId, items: (data.notifications || []).filter(item => !seen.has(item.id) && !dismissed?.has(item.id)) })
-    }), 60000)
-    return () => { active = false; stop() }
+      const items = [...(data.notifications || []), ...(data.highlights || [])]
+      setNotificationInbox({ profileId, items: items.filter(item => !seen.has(item.id) && !dismissed?.has(item.id)) })
+    }
+    const refreshAchievements = () => { if (!document.hidden) void refresh().catch(() => {}) }
+    const stop = startVisiblePolling(refresh, 60000)
+    window.addEventListener('simkoll-achievements-changed', refreshAchievements)
+    return () => {
+      active = false
+      stop()
+      window.removeEventListener('simkoll-achievements-changed', refreshAchievements)
+    }
   }, [auth, profile?.id])
 
   useEffect(() => {
@@ -527,7 +532,7 @@ function App() {
           onPlanning={planningEnabled ? () => setScreen('planning') : undefined} flightRecord={<FlightRecordHomeCard flight={flight} code={auth.code} request={apiRequest} competitions={competitions} />} feedbackJumpRequest={feedbackJumpRequest} responses={responses} responsesLoaded={responsesLoaded} profile={profile} points={points} onPointsChange={setPoints} onNotificationsRead={dismissNotifications} notifications={notifications} newDevelopmentGoals={newDevelopmentGoals} training={training} workout={workout} competitions={competitions} developmentTalks={talksEnabled ? developmentTalks : []} availableGames={availableGames} previousGames={previousGames} betaGames={betaGames} onBetaGame={(key) => { setBetaGameKey(key); setScreen('beta-game') }} appFeedbackEnabled={appFeedbackEnabled} starsEnabled={starsEnabled} swimmerEffects={swimmerEffects || profile?.isTestProfile} swimmerThemesEnabled={swimmerThemesEnabled || profile?.isTestProfile} swimmerTheme={swimmerTheme} workoutLocked={workoutLocked} workoutFollowUpDate={workoutFollowUpDate} onWorkoutFollowUp={date => {
             fromWorkoutFollowUp.current = true
             setCheckinActivityDate(date); setHistoricalCheckin(true); setIdentified(true); setScreen('checkin')
-          }} activeProfilesToday={activeProfilesToday} activityDates={activityDates} onCommunity={() => setScreen('community')} onCommunityChat={openCoachInfo} onGoals={() => setScreen('goals')} onTalk={(talkId) => { setSelectedDevelopmentTalkId(talkId || null); setScreen('talks') }} onStrengthProgram={() => setScreen('strength-program')} onDrylandProgram={() => setScreen('dryland-program')} onCompetitions={() => setScreen('competition-entries')} onGame={(game = 'game') => setScreen(game)} onVanda={() => setScreen('vanda')} onSwimgames={() => setScreen('swimgames')} onAljakten={() => setScreen('aljakten')} onBreakout={() => setScreen('breakout')} onSprint={() => setScreen('sprint100')} onLongJump={() => setScreen('longjump')} onBikeRun={() => setScreen('bikerun')} onTwenty48={() => setScreen('twenty48')} onAllTime={() => setScreen('alltime-games')} onDino={() => setScreen('dino')} onToggleSession={weeklyTrainingSync.saveSession} onTogglePlan={async (date, slot, planned) => apiRequest('/api/training', auth.code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'toggle-plan', date, slot, planned }) })} onStart={() => {
+          }} activeProfilesToday={activeProfilesToday} activityDates={activityDates} onCommunity={() => setScreen('community')} onCommunityChat={openCoachInfo} onGoals={() => setScreen('goals')} onTalk={(talkId) => { setSelectedDevelopmentTalkId(talkId || null); setScreen('talks') }} onStrengthProgram={() => setScreen('strength-program')} onDrylandProgram={() => setScreen('dryland-program')} onCompetitions={() => setScreen('competition-entries')} onGame={(game = 'game') => setScreen(game)} onAllTime={() => setScreen('alltime-games')} onToggleSession={weeklyTrainingSync.saveSession} onTogglePlan={async (date, slot, planned) => apiRequest('/api/training', auth.code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'toggle-plan', date, slot, planned }) })} onStart={() => {
           setHistoricalCheckin(false)
           setCheckinActivityDate(todayKey())
           if (profile) setScreen('privacy-choice')
@@ -1040,7 +1045,7 @@ function Assistant({ code, role, profile, onClose }) {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true }); const recorder = new MediaRecorder(stream); chunksRef.current = []; recorder.ondataavailable = (event) => { if (event.data.size) chunksRef.current.push(event.data) }; recorder.onstop = () => { stream.getTracks().forEach((track) => track.stop()); const blob = new Blob(chunksRef.current, { type: recorder.mimeType || 'audio/webm' }); const reader = new FileReader(); reader.onload = async () => { setLoading(true); try { const data = await apiRequest('/api/workouts', code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'assistant-transcribe', dataUrl: reader.result, mimeType: blob.type }) }); if (data.text) { setQuestion(data.text); } else throw new Error(data.error || 'Transkriberingen kunde inte genomföras.') } catch (error) { setMessages((current) => [...current, { from: 'assistant', text: error.message }]) } finally { setLoading(false) } }; reader.readAsDataURL(blob) }; recorderRef.current = recorder; recorder.start(); setRecording(true)
     } catch { window.alert('Mikrofonen kunde inte startas.') }
   }
-return <div className="assistant-overlay" role="dialog" aria-modal="true" aria-label="Simkoll-assistenten"><section className="assistant-panel"><header><div><span className="assistant-avatar" aria-hidden="true">🦉</span><div><strong>Simkoll-assistenten</strong><small>{isCoach ? 'Tränarvyn' : 'Simmarvyn'}</small></div></div><div className="assistant-header-actions"><button type="button" className="text-button" onClick={clearHistory}>Rensa historik</button><button type="button" className="text-button" onClick={onClose}>Stäng ×</button></div></header><div className="assistant-messages" ref={messagesRef}>{messages.map((message, index) => <p key={`${index}-${message.from}`} className={message.from}>{message.text}</p>)}{loading && <p className="assistant assistant-thinking">Tänker…</p>}</div><div className="assistant-suggestions"><button type="button" onClick={() => ask('Vad är Simkoll?')}>Vad är Simkoll?</button>{role === 'swimmer' && <><button type="button" onClick={() => ask('Vilka grenar har jag valt till tävling?')}>Mina tävlingsgrenar</button><button type="button" onClick={() => ask('Vad innehåller mitt utvecklingssamtal?')}>Utvecklingssamtal</button><button type="button" onClick={() => ask('Vad har tränarna skickat för information senast?')}>Tränarinfo</button><button type="button" onClick={() => ask('Hur fungerar assistenten och vilka uppgifter använder den?')}>AI och mina uppgifter</button></>}<button type="button" onClick={() => ask('När är nästa träningspass?')}>Nästa pass</button><button type="button" onClick={() => ask('Vad är planerat den här veckan?')}>Veckan</button><button type="button" onClick={() => ask('Vilka är mina personbästa?')}>Personbästa</button></div><div className="assistant-input"><textarea value={question} onChange={(event) => setQuestion(event.target.value)} placeholder="Skriv en fråga…" rows={2} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); ask() } }} /><button type="button" className={recording ? 'recording-button' : 'secondary-button'} onClick={recording ? stopRecording : startRecording}>{recording ? '⏹' : '🎙️'}</button><button type="button" className="primary-button" onClick={() => ask()} disabled={loading || !question.trim()}>Skicka</button></div><small className="assistant-disclaimer">Svar hämtas från Simkolls information och tillgängliga uppgifter. Kontrollera alltid viktiga besked.</small></section></div>
+return <div className="assistant-overlay" role="dialog" aria-modal="true" aria-label="Simkoll-assistenten"><section className="assistant-panel"><header><div><span className="assistant-avatar" aria-hidden="true">🦉</span><div><strong>Simkoll-assistenten</strong><small>{isCoach ? 'Tränarvyn' : 'Simmarvyn'}</small></div></div><div className="assistant-header-actions"><button type="button" className="text-button" onClick={clearHistory}>Rensa historik</button><button type="button" className="text-button" onClick={onClose}>Stäng ×</button></div></header><div className="assistant-messages" ref={messagesRef}>{messages.map((message, index) => <p key={`${index}-${message.from}`} className={message.from}>{message.text}</p>)}{loading && <p className="assistant assistant-thinking">Tänker…</p>}</div><div className="assistant-suggestions"><button type="button" onClick={() => ask('Vad är Simkoll?')}>Vad är Simkoll?</button>{role === 'swimmer' && <><button type="button" onClick={() => ask('Hur går det för mig?')}>Hur går det för mig?</button><button type="button" onClick={() => ask('Vilka grenar har jag valt till tävling?')}>Mina tävlingsgrenar</button><button type="button" onClick={() => ask('Vad innehåller mitt utvecklingssamtal?')}>Utvecklingssamtal</button><button type="button" onClick={() => ask('Vad har tränarna skickat för information senast?')}>Tränarinfo</button><button type="button" onClick={() => ask('Hur fungerar assistenten och vilka uppgifter använder den?')}>AI och mina uppgifter</button></>}<button type="button" onClick={() => ask('När är nästa träningspass?')}>Nästa pass</button><button type="button" onClick={() => ask('Vad är planerat den här veckan?')}>Veckan</button><button type="button" onClick={() => ask('Vilka är mina personbästa?')}>Personbästa</button></div><div className="assistant-input"><textarea value={question} onChange={(event) => setQuestion(event.target.value)} placeholder="Skriv en fråga…" rows={2} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); ask() } }} /><button type="button" className={recording ? 'recording-button' : 'secondary-button'} onClick={recording ? stopRecording : startRecording}>{recording ? '⏹' : '🎙️'}</button><button type="button" className="primary-button" onClick={() => ask()} disabled={loading || !question.trim()}>Skicka</button></div><small className="assistant-disclaimer">Svar hämtas från Simkolls information och tillgängliga uppgifter. Kontrollera alltid viktiga besked.</small></section></div>
 }
 
 function ClubBrand({ onAssistant, assistantEnabled = true }) {
@@ -1235,7 +1240,7 @@ function StarProgress({ stars }) {
   return <div className="star-progress" aria-label="Dina stjärnor">{items.map(([key, label]) => <span key={key} className={stars[key] ? 'earned' : ''} title={`${label}: ${stars[key] ? 'klar' : 'inte klar ännu'}`}>{stars[key] ? '★' : '☆'}</span>)}</div>
 }
 
-function Home({ flightRecord, onOpenDiary, onPlanning, code, feedbackJumpRequest = 0, responses, responsesLoaded = false, profile, points, onPointsChange, notifications, onNotificationsRead, newDevelopmentGoals = [], training, workout, competitions, developmentTalks = [], availableGames, previousGames, betaGames = [], onBetaGame, appFeedbackEnabled, openChatEnabled, starsEnabled, swimmerEffects, swimmerThemesEnabled, swimmerTheme, workoutLocked, workoutFollowUpDate, onWorkoutFollowUp, activeProfilesToday, activityDates, onCommunity, onCommunityChat, onGoals, onTalk, onStrengthProgram, onDrylandProgram, onCompetitions, onGame, onVanda, onSwimgames, onAljakten, onBreakout, onSprint, onLongJump, onBikeRun, onTwenty48, onAllTime, onDino, onToggleSession, onTogglePlan, onStart, onOpenCheckinHistory }) {
+function Home({ flightRecord, onOpenDiary, onPlanning, code, feedbackJumpRequest = 0, responses, responsesLoaded = false, profile, points, onPointsChange, notifications, onNotificationsRead, newDevelopmentGoals = [], training, workout, competitions, developmentTalks = [], availableGames, previousGames, betaGames = [], onBetaGame, appFeedbackEnabled, openChatEnabled, starsEnabled, swimmerEffects, swimmerThemesEnabled, swimmerTheme, workoutLocked, workoutFollowUpDate, onWorkoutFollowUp, activeProfilesToday, activityDates, onCommunity, onCommunityChat, onGoals, onTalk, onStrengthProgram, onDrylandProgram, onCompetitions, onGame, onAllTime, onToggleSession, onTogglePlan, onStart, onOpenCheckinHistory }) {
   const bonusScope = useRef(null)
   useEffect(() => {
     bonusScope.current = {}
@@ -1252,6 +1257,7 @@ function Home({ flightRecord, onOpenDiary, onPlanning, code, feedbackJumpRequest
   const [communityPreviewError, setCommunityPreviewError] = useState(false)
   const chatVisible = Boolean(communityPreview?.trainerPrivate?.length) || (communityPreview?.openChat?.enabled ?? (openChatEnabled === true))
   const [coachPreviewRequest, setCoachPreviewRequest] = useState(0)
+  const highlights = notifications.filter(isSwimmerHighlight)
   const unreadTrainerMessage = notifications.find(item => item.type === 'message')
   const openTrainerNotice = item => {
     if (!item.thread) onNotificationsRead([item.id])
@@ -1303,7 +1309,7 @@ function Home({ flightRecord, onOpenDiary, onPlanning, code, feedbackJumpRequest
   const raceDayActive = swimmerEffects && daysToCompetition === 0
   const raceBadge = profile && raceDayActive && <div className="race-day-badge"><span className="race-flag race-flag-left" aria-hidden="true">🏁</span> RACE DAY <span className="race-flag race-flag-right" aria-hidden="true">🏁</span></div>
   const stars = currentStarState(training)
-  useEffect(() => { if (profile) apiRequest('/api/points', code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'sync-stars', stars, streak, weekStart: stars.weekStart, goalKey: stars.goalKey, month: stars.month }) }).catch(() => {}) }, [code, profile?.id, streak, stars.weeklyPlan, stars.crossGoals, stars.swimGoal, stars.monthlySwim, stars.weekStart, stars.goalKey, stars.month])
+  useEffect(() => { if (profile) apiRequest('/api/points', code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'sync-stars', stars, weekStart: stars.weekStart, goalKey: stars.goalKey, month: stars.month }) }).catch(() => {}) }, [code, profile?.id, stars.weeklyPlan, stars.crossGoals, stars.swimGoal, stars.monthlySwim, stars.weekStart, stars.goalKey, stars.month])
   return (
     <div className={`page-content home${raceDayActive ? ' race-day-page' : ''}${themeClass}`}>
       <SwimmerHeroCarousel hideLabel className="home-hero-carousel" enabled={Boolean(levelVisible || profile)} initialIndex={levelVisible ? 1 : 0} infoRequest={coachPreviewRequest} infoIndex={levelVisible ? 2 : 1} labels={[...(levelVisible ? ['Din nivå'] : []), 'Idag i gruppen', ...(profile && chatVisible ? ['Info från tränarna'] : []), ...(profile ? ['Peppflödet'] : [])]} regionLabel="Din nivå, gruppens läge, tränarinfo och peppflöde">
@@ -1361,6 +1367,7 @@ function Home({ flightRecord, onOpenDiary, onPlanning, code, feedbackJumpRequest
           </div>
         </section>
       </SwimmerHeroCarousel>}
+      {profile && <SwimmerHighlights items={highlights} onDismiss={onNotificationsRead} onGame={onGame} />}
       {profile && points?.recentRewards?.length > 0 && <RewardCelebration rewards={points.recentRewards} />}
 
       {profile && responses.some((item) => item.profileId === profile.id && dateKey(responseDate(item)) === todayKey()) && <DailyProgressCard responses={responses.filter((item) => item.profileId === profile.id)} />}
@@ -1372,11 +1379,11 @@ function Home({ flightRecord, onOpenDiary, onPlanning, code, feedbackJumpRequest
       {profile && <CompetitionSignupCard competitions={competitions} onOpen={onCompetitions} />}
       {profile && training?.assignments?.some((assignment) => assignment.program?.type === 'strength') && <StrengthProgramCard training={training} onOpen={onStrengthProgram || onGoals} />}
       {profile && training?.assignments?.some((assignment) => assignment.program?.type === 'dryland') && <StrengthProgramCard programType="dryland" training={training} onOpen={onDrylandProgram || onGoals} />}
-      {profile && <NotificationCard notifications={notifications} onRead={onNotificationsRead} onOpenTrainer={openTrainerNotice} onCommunity={onCommunity} onGoals={onGoals} />}
+      {profile && <NotificationCard notifications={notifications.filter(item => !isSwimmerHighlight(item))} onRead={onNotificationsRead} onOpenTrainer={openTrainerNotice} onCommunity={onCommunity} onGoals={onGoals} />}
       {profile && <PushNotificationControl code={code} compact />}
       {profile && <WeeklySwimCard code={code} training={training} showStars={starsEnabled} halloween={swimmerThemesEnabled && swimmerTheme === 'halloween'} winter={winterActive} onOpen={onGoals} onPlanning={onPlanning} onToggle={onToggleSession} onPlan={onTogglePlan} />}
       {profile && <GameBetaList games={betaGames} onPlay={onBetaGame} />}
-      {profile && <GameCard games={availableGames} previousGames={previousGames} onOpen={onGame} onVanda={onVanda} onSwimgames={onSwimgames} onAljakten={onAljakten} onBreakout={onBreakout} onSprint={onSprint} onLongJump={onLongJump} onBikeRun={onBikeRun} onTwenty48={onTwenty48} onAllTime={onAllTime} onDino={onDino} />}
+      {profile && <GameCard games={availableGames} previousGames={previousGames} onOpen={onGame} onAllTime={onAllTime} />}
       {profile && <FeedbackSection jumpRequest={feedbackJumpRequest}>
         {appFeedbackEnabled && <AppFeedbackCard code={code} />}
         <FeedbackInbox key={profile.id} code={code} />
@@ -1552,11 +1559,10 @@ function StartCard({ profile, onStart, followUp = false, raceFollowUp = false })
   return <section className="start-card"><div><p className="eyebrow">{profile ? `${profile.emoji} ${profile.displayName}` : 'Din tur'}</p><h2>{followUp || raceFollowUp ? followUpTitle : 'Hur är läget?'}</h2><p>{raceFollowUp ? 'Berätta kort hur tävlingen gick.' : followUp ? 'Berätta kort hur passet kändes efteråt.' : 'Det tar mindre än 20 sekunder.'}</p></div><div className="start-card-actions"><button type="button" className="primary-button" onClick={onStart}>{followUp || raceFollowUp ? 'Svara efteråt' : 'Checka in'} <span>→</span></button></div></section>
 }
 
-function GameCard({ games = GAME_CATALOG, previousGames = [], onOpen, onVanda, onSwimgames, onAljakten, onBreakout, onSprint, onLongJump, onBikeRun, onTwenty48, onAllTime, onDino }) {
-  const actions = { swimgames: onSwimgames, vanda: onVanda, simpaus: () => onOpen(), aljakten: onAljakten, breakout: onBreakout, sprint100: onSprint, longjump: onLongJump, hurdles100: () => onOpen('hurdles100'), bikerun: onBikeRun, twenty48: onTwenty48, dino: onDino, balance: () => onOpen('balance'), rally: () => onOpen('rally'), bottleflip: () => onOpen('bottleflip'), snowrider: () => onOpen('snowrider'), skijump: () => onOpen('skijump'), downhill: () => onOpen('downhill'), bobsled: () => onOpen('bobsled') }
+function GameCard({ games = GAME_CATALOG, previousGames = [], onOpen, onAllTime }) {
   return <SwimmerHeroCarousel enabled labels={['Veckans spel', 'Tidigare veckors spel', 'All time-topplista']} regionLabel="Spel och topplistor" className="games-carousel">
-    <section className="game-card"><div><p className="eyebrow">Veckans spel</p><h2>{games.length ? games[0].title : 'Inga spel just nu'} {games.length ? games[0].emoji : '🎮'}</h2><p>{games.length ? games[0].description : 'Tränaren har inte publicerat något spel ännu.'}</p><div className="game-choice">{games.map((game, index) => <button type="button" key={game.key} className={index === 0 ? 'primary-button' : 'secondary-button'} onClick={actions[game.key]}>{game.title} {game.emoji} →</button>)}</div></div></section>
-    <section className="game-card game-archive"><div><p className="eyebrow">Spelhistorik</p><h2>Tidigare veckors spel 📚</h2><p>{previousGames.length ? `${previousGames.length} tidigare spel att välja mellan.` : 'Här samlas spelen när en ny spelvecka börjar.'}</p><div className="previous-games-list">{previousGames.map((game) => <button type="button" className="secondary-button" key={game.key} onClick={() => actions[game.key]?.()}>{game.title} {game.emoji} →</button>)}</div></div></section>
+    <section className="game-card"><div><p className="eyebrow">Veckans spel</p><h2>{games.length ? games[0].title : 'Inga spel just nu'} {games.length ? games[0].emoji : '🎮'}</h2><p>{games.length ? games[0].description : 'Tränaren har inte publicerat något spel ännu.'}</p><div className="game-choice">{games.map((game, index) => <button type="button" key={game.key} className={index === 0 ? 'primary-button' : 'secondary-button'} onClick={() => onOpen(game.route)}>{game.title} {game.emoji} →</button>)}</div></div></section>
+    <section className="game-card game-archive"><div><p className="eyebrow">Spelhistorik</p><h2>Tidigare veckors spel 📚</h2><p>{previousGames.length ? `${previousGames.length} tidigare spel att välja mellan.` : 'Här samlas spelen när en ny spelvecka börjar.'}</p><div className="previous-games-list">{previousGames.map((game) => <button type="button" className="secondary-button" key={game.key} onClick={() => onOpen(game.route)}>{game.title} {game.emoji} →</button>)}</div></div></section>
     <section className="game-card game-records"><div><p className="eyebrow">Rekord genom tiderna</p><h2>All time-topplista 🏆</h2><p>Se de bästa resultaten från alla spel och tidigare veckor.</p><button type="button" className="primary-button" onClick={onAllTime}>Öppna topplistan →</button></div></section>
   </SwimmerHeroCarousel>
 }

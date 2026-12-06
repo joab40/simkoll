@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {rallyScore,RALLY_MAX_SCORE,RALLY_REPLAY_VERSION} from '../src/rally-engine.js'
+import { GAME_CATALOG } from '../shared/game-catalog.js'
 process.env.SUPABASE_URL='https://rally-fixture.invalid'
 process.env.SUPABASE_SECRET_KEY='fixture'
 process.env.SIMKOLL_SWIMMER_CODE='rally-swimmer'
@@ -61,7 +62,8 @@ test('lifetime and combined lists include rally and filter impossible historical
 test('both real app entry points lazy-load rally and coach preview cannot save',()=>{
   const main=readFileSync(new URL('../src/main.jsx',import.meta.url),'utf8'),component=readFileSync(new URL('../src/rally-game.jsx',import.meta.url),'utf8')
   assert.match(main,/deferredPanel\(\(\) => import\('\.\/rally-game.jsx'\)/)
-  assert.match(main,/rally: \(\) => onOpen\('rally'\)/)
+  assert.equal(GAME_CATALOG.find(game => game.key === 'rally').route, 'rally')
+  assert.match(main,/onClick=\{\(\) => onOpen\(game\.route\)\}/)
   assert.match(main,/screen === 'rally' && <RallyGame/)
   assert.ok(main.includes("{testing === 'rally' && <RallyGame code={code} onBack={() => setTesting('')} preview request={apiRequest} />"))
   assert.match(component,/if\(preview\|\|!validRallyReplay\(replay\)\|\|saveLock.current\)return/)

@@ -1,6 +1,7 @@
 import { getRole, sendJson, supabaseRequest } from '../server/supabase.js'
 import { getSessionProfile, stockholmDate, touchProfileActivity } from '../server/profile-auth.js'
 import { loadActivityDates } from '../server/activity-history.js'
+import { awardStreakMilestones } from '../server/swimmer-achievements.js'
 
 export default async function handler(request, response) {
   if (!await guardCoachSession(request, response)) return
@@ -25,7 +26,12 @@ export default async function handler(request, response) {
       activity = activity.filter((item) => !testIds.has(item.profile_id))
     }
     if (role === 'swimmer' && request.query?.streak === 'true') {
-      return sendJson(response, 200, { activeProfilesToday: activity.length, activityDates: await loadActivityDates(sessionProfile.id, supabaseRequest, today), today })
+      const activityDates = await loadActivityDates(sessionProfile.id, supabaseRequest, today)
+      const streakAwarded = await awardStreakMilestones(sessionProfile.id, activityDates, today).catch(error => {
+        console.error(error)
+        return false
+      })
+      return sendJson(response, 200, { activeProfilesToday: activity.length, activityDates, today, streakAwarded })
     }
     return sendJson(response, 200, { activeProfilesToday: activity.length })
   } catch (error) {

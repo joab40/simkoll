@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { BOTTLE_MAX_SCORE } from '../src/bottle-flip-engine.js'
+import { GAME_CATALOG } from '../shared/game-catalog.js'
 process.env.SUPABASE_URL = 'https://bottle-fixture.invalid'
 process.env.SUPABASE_SECRET_KEY = 'fixture-only'
 process.env.SIMKOLL_SWIMMER_CODE = 'bottle-swimmer'
@@ -98,7 +99,8 @@ test('lazy game is wired to library, swimmer home, archive and beta with a non-p
   const main = readFileSync(new URL('../src/main.jsx', import.meta.url), 'utf8'), game = readFileSync(new URL('../src/bottle-flip-game.jsx', import.meta.url), 'utf8'), css = readFileSync(new URL('../src/bottle-flip-game.css', import.meta.url), 'utf8')
   assert.match(main, /deferredPanel\(\(\) => import\('\.\/bottle-flip-game.jsx'\)/)
   assert.match(main, /screen === 'bottleflip'/)
-  assert.match(main, /bottleflip: \(\) => onOpen\('bottleflip'\)/)
+  assert.equal(GAME_CATALOG.find(game => game.key === 'bottleflip').route, 'bottleflip')
+  assert.match(main, /onClick=\{\(\) => onOpen\(game\.route\)\}/)
   assert.match(main, /bottleflip: BottleFlipGame/)
   assert.match(main, /<BottleFlipGame code=\{code\} onBack=\{\(\) => setTesting\(''\)\} preview request=\{apiRequest\}/)
   assert.match(game, /if \(preview\) return/); assert.match(game, /if \(preview \|\| !pending.current/)

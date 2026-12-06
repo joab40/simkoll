@@ -6,6 +6,7 @@ process.env.SUPABASE_SECRET_KEY = 'test-only'
 process.env.SIMKOLL_SWIMMER_CODE = 'swimmer-fixture'
 const { default: handler } = await import('../api/notifications.js')
 const { readSeenNotifications, rememberSeenNotifications } = await import('../src/swimmer-notification-state.js')
+const { stockholmActivityDay, shiftActivityDay } = await import('../shared/activity-streak.js')
 
 const ownId = '11111111-1111-4111-8111-111111111111'
 const otherId = '22222222-2222-4222-8222-222222222222'
@@ -50,4 +51,56 @@ test('marking notifications as seen preserves per-profile read history', t => {
   rememberSeenNotifications(otherId, ['message-4'])
   assert.deepEqual([...readSeenNotifications(ownId)], ['message-1', 'message-2', 'message-3'])
   assert.deepEqual([...readSeenNotifications(otherId)], ['message-4'])
+})
+
+test('swimmer highlights include only own results and the currently featured game publication', async t => {
+  const today = stockholmActivityDay(), yesterday = shiftActivityDay(today, -1), tomorrow = shiftActivityDay(today, 1)
+  let schedule = [
+    { id: 'expired', gameKey: 'bobsled', startDate: yesterday, endDate: yesterday },
+    { id: 'older', gameKey: 'dino', startDate: yesterday, endDate: tomorrow },
+    { id: 'draft', gameKey: 'rally', startDate: today, endDate: tomorrow, published: false },
+    { id: 'new', gameKey: 'simpaus', startDate: today, endDate: tomorrow },
+    { id: 'upcoming', gameKey: 'vanda', startDate: tomorrow, endDate: tomorrow },
+  ]
+  const created_at = new Date().toISOString()
+  t.mock.method(globalThis, 'fetch', async raw => {
+    const { pathname, searchParams } = new URL(raw)
+    if (pathname.endsWith('/profile_sessions')) return json([{ profile_id: ownId }])
+    if (pathname.endsWith('/profiles')) return json([{ id: ownId }])
+    if (pathname.endsWith('/app_settings')) {
+      assert.equal(searchParams.get('setting_key'), 'eq.game_schedule')
+      return json(schedule ? [{ setting_value: { schedule } }] : [])
+    }
+    if (pathname.endsWith('/point_events')) {
+      assert.equal(searchParams.get('profile_id'), `eq.${ownId}`)
+      return json([
+        { id: 'award1', event_type: 'streak_milestone', source_key: 'streak:50', points: 50, created_at },
+        { id: 'award2', event_type: 'personal_best', source_key: `pb_competition:${yesterday}:Klubbens sprintcup`, points: 3, created_at },
+      ])
+    }
+    if (pathname.endsWith('/training_swim_times')) {
+      assert.equal(searchParams.get('profile_id'), `eq.${ownId}`)
+      assert.equal(searchParams.get('kind'), 'eq.test')
+      assert.doesNotMatch(searchParams.get('select'), /note|conditions/)
+      return json([{ id: 'race', result_date: yesterday, distance_meters: 100, stroke: 'freestyle', pool_length: 25, result_time: 5880, created_at }])
+    }
+    return json([])
+  })
+  const load = async () => {
+    const result = { setHeader() {}, status(code) { this.code = code; return this }, json(data) { this.data = data; return this } }
+    await handler({ method: 'GET', headers: { 'x-simkoll-code': 'swimmer-fixture', cookie: 'simkoll_session=fixture' } }, result)
+    assert.equal(result.code, 200)
+    assert.deepEqual(result.data.notifications, [])
+    return Object.fromEntries(result.data.highlights.map(item => [item.type, item]))
+  }
+  const first = await load()
+  assert.equal(first.streak.points, 50)
+  assert.equal(first['personal-best'].competition, 'Klubbens sprintcup')
+  assert.equal(first['test-race'].time, '58,80')
+  assert.equal(first['test-race'].event, '100 m frisim')
+  assert.equal(first['game-release'].id, 'game-release-new-simpaus')
+  assert.equal(first['game-release'].game.route, 'game')
+  assert.equal((await load())['game-release'].id, first['game-release'].id)
+  schedule = null
+  assert.equal((await load())['game-release'], undefined)
 })

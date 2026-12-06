@@ -1,7 +1,9 @@
 import { getRole, sendJson, supabaseRequest } from '../server/supabase.js'
 import { awardPoints, getSessionProfile } from '../server/profile-auth.js'
 import { loadActivityDates } from '../server/activity-history.js'
-import { activityStreak } from '../shared/activity-streak.js'
+import { awardStreakMilestones } from '../server/swimmer-achievements.js'
+import { GAME_CATALOG } from '../shared/game-catalog.js'
+import { activeGamePublications, loadGameSchedule, scheduleId } from '../server/game-schedule.js'
 import { coachRewardOverview, rewardLevels, rewardTotals } from '../server/reward-points.js'
 import { loadEmblemBonus, rewardEmblemBonus, validEmblemRequestId } from '../server/reward-emblem-bonus.js'
 import { rewardProgress } from '../shared/reward-levels.js'
@@ -39,47 +41,7 @@ const formatSwimgamesTime = (score) => { const total = Math.max(0, SWIMGAMES_BAS
 const gameEntry = (item, index) => ({ rank: index + 1, score: item.score, displayTime: item.game_key === 'swimgames' ? formatSwimgamesTime(item.score) : item.game_key === 'sprint100' ? sprintTime(SPRINT_BASE - item.score) : item.game_key === 'hurdles100' ? hurdleTime(HURDLE_BASE - item.score) : item.game_key === 'longjump' ? jumpMetres(item.score) : isDownhillScoreKey(item.game_key) ? downhillTime(DOWNHILL_SCORE_BASE - item.score, 3) : item.game_key === 'bobsled' ? bobTime(BOB_SCORE_BASE - item.score) : null, profileId: item.profile_id, displayName: item.profiles?.display_name || 'Simmare', emoji: item.profiles?.emoji || '🏊' })
 const monthStart = (date = new Date()) => { const value = new Date(date); return `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, '0')}-01` }
 const TEAM_GAME_TARGET = 10
-const GAME_CATALOG = [
-  { key: 'swimgames', title: 'Swimgames 25', emoji: '🏊', description: '25 meter frisim mot klockan.', route: 'swimgames' },
-  { key: 'vanda', title: 'Startmästaren', emoji: '↻', description: 'Träna reaktion och timing vid vändningen.', route: 'vanda' },
-  { key: 'simpaus', title: 'Vågjakten', emoji: '🌊', description: 'Håll dig mellan vågorna så länge du kan.', route: 'game' },
-  { key: 'aljakten', title: 'Preppejakten', emoji: '🐍', description: 'Hjälp Preppe att samla energibubblor och växa.', route: 'aljakten' },
-  { key: 'breakout', title: 'Preppe Breakout', emoji: '🧱', description: 'Slå sönder brickorna, håll bollen i spel och samla poäng.', route: 'breakout' },
-  { key: 'sprint100', title: '100m Sprint', emoji: '⚡', description: 'Växla stegen, hitta rytmen och jaga din bästa tid.', route: 'sprint100' },
-  { key: 'longjump', title: 'Längdhopp', emoji: '🏅', description: 'Bygg fart, sikta på 45° och landa ditt längsta hopp.', route: 'longjump' },
-  { key: 'hurdles100', title: '100 meter häck', emoji: '🏃', description: 'Bygg fart och tajma tio häckar. Snabbaste tiden vinner.', route: 'hurdles100' },
-  { key: 'rally', title: 'Simkoll Kustrally', emoji: '🏎️', description: 'Tre varv mot klockan. Jaga din egen eller veckans ghost och slå snabbaste tiden.', route: 'rally' },
-  { key: 'dino', title: 'Huggorm Runner', emoji: '🐍', description: 'Hjälp huggormen hoppa över hindren och se hur långt du klarar dig.', route: 'dino' },
-  { key: 'balance', title: 'Preppes balansjakt', emoji: '🚲', description: 'Håll framhjulet i luften, hitta balansen och samla bonus längs vattnet.', route: 'balance' },
-  { key: 'bottleflip', title: 'Bottle Flip · Poolside', emoji: '🧴', description: 'Håll för kraft, släpp för att kasta. Landa på mitten och bygg din perfekta svit.', route: 'bottleflip' },
-  { key: 'snowrider', title: 'Snow Rider 3D', emoji: '🛷', description: 'Hitta vinterflytet. Styr pulkan, hoppa över hinder och samla kristaller i Frostfjäll.', route: 'snowrider' },
-  { key: 'skijump', title: 'Frostfjäll Backhoppning', emoji: '⛷️', description: 'Tajma upphoppet, flyg över dalen och sätt en telemarklandning.', route: 'skijump' },
-  { key: 'downhill', title: 'Frostfjäll Störtlopp', emoji: '🎿', description: 'Tajma starten, skär genom portarna och jaga snabbaste tid.', route: 'downhill' },
-  { key: 'bobsled', title: 'Frostfjäll Bobsläde', emoji: '🛷', description: 'Sätt sprintstarten och håll fart genom den isiga rännan.', route: 'bobsled' },
-]
-const scheduleId = () => `game-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
-const defaultGameSchedule = () => {
-  const today = stockholmDate()
-  const end = new Date(`${today}T12:00:00`)
-  end.setDate(end.getDate() + 6)
-  const endDate = `${end.getFullYear()}-${String(end.getMonth() + 1).padStart(2, '0')}-${String(end.getDate()).padStart(2, '0')}`
-  return GAME_CATALOG.filter((game) => !['sprint100', 'longjump', 'hurdles100', 'balance', 'rally', 'bottleflip', 'snowrider', 'skijump', 'downhill', 'bobsled'].includes(game.key)).map((game) => ({ id: scheduleId(), gameKey: game.key, startDate: today, endDate, published: true }))
-}
-async function loadGameSchedule() {
-  const result = await supabaseRequest('app_settings?setting_key=eq.game_schedule&select=setting_value&limit=1')
-  if (!result.ok) throw new Error(`Game schedule lookup failed: ${result.status}`)
-  const row = (await result.json())[0]
-  return Array.isArray(row?.setting_value?.schedule) ? row.setting_value.schedule.filter((item) => GAME_CATALOG.some((game) => game.key === item.gameKey)) : defaultGameSchedule()
-}
-// Same featured publication as the swimmer home screen, including overlaps.
-const weeklyRallyActive = (schedule, today = stockholmDate()) => schedule
-  .filter(item => item.published !== false && item.startDate <= today && item.endDate >= today)
-  .sort((a, b) => String(b.startDate).localeCompare(String(a.startDate)) || String(b.endDate).localeCompare(String(a.endDate)))[0]?.gameKey === 'rally'
-const activeGames = (schedule, today = stockholmDate()) => schedule
-  .filter((item) => item.published !== false && item.startDate <= today && item.endDate >= today)
-  .map((item) => GAME_CATALOG.find((game) => game.key === item.gameKey)).filter(Boolean)
-  .filter(Boolean)
-  .filter((game, index, list) => list.findIndex((item) => item.key === game.key) === index)
+const weeklyRallyActive = (schedule) => activeGamePublications(schedule)[0]?.gameKey === 'rally'
 async function awardTeamGameBonus(key) {
   const start = monthStart()
   const result = await supabaseRequest(`game_scores?game_key=eq.${key}&created_at=gte.${start}T00:00:00.000Z&select=profile_id&limit=10000`)
@@ -164,6 +126,7 @@ async function allTimeGameLeaderboard() {
 
 const POINT_RULES = [
   { activity: 'Daglig aktivitet', points: 1, limit: 'En gång per dag' },
+  { activity: 'Inloggningssvit', points: '10, 50, 100, 150 …', limit: '10 dagar i rad, därefter var 50:e dag · en gång per nivå' },
   { activity: 'Checka in före träning', points: 1, limit: 'En gång per dag' },
   { activity: 'Återkoppla efter träning', points: 3, limit: 'En gång per pass eller vald aktivitet' },
   { activity: 'Skicka pepp', points: 1, limit: 'Tre privata + en till hela gruppen per dag' },
@@ -322,11 +285,11 @@ export default async function handler(request, response) {
           ['monthly_swim_star', stars.monthlySwim, String(request.body.month || '')],
         ]
         for (const [eventType, earned, sourceKey] of awards) if (earned && sourceKey) await awardPoints(profile.id, eventType, 1, sourceKey)
-        if (Number.isInteger(request.body?.streak) && request.body.streak > 0) {
-          // Never award a group-derived or caller-invented streak. Existing
-          // milestone keys are unique, so restoring a gap cannot duplicate them.
-          const streak = activityStreak(await loadActivityDates(profile.id), stockholmDate())
-          for (let milestone = 10; milestone <= streak; milestone += 10) await awardPoints(profile.id, 'streak_milestone', 10, `streak:${milestone}`)
+        // Older clients also request streak sync here. Both entry points
+        // use the same stored dates and unique milestone keys.
+        if (role === 'swimmer' && Number.isInteger(request.body?.streak) && request.body.streak > 0) {
+          const today = stockholmDate()
+          await awardStreakMilestones(profile.id, await loadActivityDates(profile.id, supabaseRequest, today), today)
         }
         return sendJson(response, 200, { ok: true })
       }
@@ -435,9 +398,7 @@ export default async function handler(request, response) {
       const today = stockholmDate()
       // Only the newest active publication is the featured weekly game.
       // Older overlapping periods belong in the compact history card.
-      const activeItems = schedule
-        .filter((item) => item.published !== false && item.startDate <= today && item.endDate >= today)
-        .sort((a, b) => String(b.startDate).localeCompare(String(a.startDate)) || String(b.endDate).localeCompare(String(a.endDate)))
+      const activeItems = activeGamePublications(schedule, today)
       const currentGame = GAME_CATALOG.find((game) => game.key === activeItems[0]?.gameKey)
       const currentGames = currentGame ? [currentGame] : []
       const currentKeys = new Set(currentGames.map((game) => game.key))
@@ -492,7 +453,7 @@ export default async function handler(request, response) {
     if (!pointsResult.ok) throw new Error('Recent rewards lookup failed')
     const events = await pointsResult.json()
     const progress = swimmerRewardProgress(totals[profile.id], levels)
-    const rewardLabels = { checkin_before: 'Du checkade in inför träningen! 🏊', training_feedback: 'Du återkopplade efter träningen! ✨', weekly_goal: 'Du nådde förra veckans simmål! 🏊', strength_weekly_goal: 'Du nådde förra veckans styrkemål! 💪', dryland_weekly_goal: 'Du nådde förra veckans landträningsmål! 🤸', planning_weekly_goal: 'Du planerade veckan proaktivt! 🗓️', goal_progress: 'Tränaren såg dina framsteg! 🎯', goal_complete: 'Du klarade ett utvecklingsmål! 🏆', program_goal: 'Du klarade ett programmål! ✅', game_played: 'Du testade ett veckospel! 🎮', personal_best: 'Nytt personbästa i Tempus Open! 🏅', streak_milestone: 'Du höll en streak-milstolpe! 🔥', coach_info_opened: 'Du läste info från tränarna! ✉️', assistant_daily_bonus: 'Dagens bonus från Simkoll-assistenten!' }
+    const rewardLabels = { checkin_before: 'Du checkade in inför träningen! 🏊', training_feedback: 'Du återkopplade efter träningen! ✨', weekly_goal: 'Du nådde förra veckans simmål! 🏊', strength_weekly_goal: 'Du nådde förra veckans styrkemål! 💪', dryland_weekly_goal: 'Du nådde förra veckans landträningsmål! 🤸', planning_weekly_goal: 'Du planerade veckan proaktivt! 🗓️', goal_progress: 'Tränaren såg dina framsteg! 🎯', goal_complete: 'Du klarade ett utvecklingsmål! 🏆', program_goal: 'Du klarade ett programmål! ✅', game_played: 'Du testade ett veckospel! 🎮', coach_info_opened: 'Du läste info från tränarna! ✉️', assistant_daily_bonus: 'Dagens bonus från Simkoll-assistenten!' }
     const recentRewards = events.filter((event) => rewardLabels[event.event_type] && new Date(event.created_at) > new Date(Date.now() - 7 * 86400000)).slice(0, 3).map((event) => ({ id: event.id, message: rewardLabels[event.event_type], points: event.points, createdAt: event.created_at }))
     return sendJson(response, 200, {
       ...progress,

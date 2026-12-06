@@ -1,8 +1,11 @@
 import { supabaseRequest } from './supabase.js'
 import { loadTrainingDiary } from './training-diary.js'
 import { loadSwimTimes } from './swim-times.js'
+import { loadActivityDates } from './activity-history.js'
+import { loadSwimmerMilestones } from './swimmer-achievements.js'
+import { activityStreak, stockholmActivityDay } from '../shared/activity-streak.js'
 import { diaryAddDays, diaryMonday } from '../shared/training-diary.js'
-import { formatTrainingTime, isTimeDate, parseTrainingTime, swimTimeDescription, swimTimeKey, TIME_STROKES } from '../shared/swim-times.js'
+import { comparableSwimTimes, formatTrainingTime, isTimeDate, parseTrainingTime, swimTimeDescription, swimTimeKey, TIME_STROKES } from '../shared/swim-times.js'
 import { racePool } from '../shared/flight-record.js'
 import { normalizeAssistantText } from './assistant-chat.js'
 
@@ -141,8 +144,38 @@ export async function assistantPracticeTimes(profile, topic, today, period) {
   const tests = /\btestlopp\w*\b/.test(text), practice = /\btraningstid\w*\b/.test(text)
   const kind = tests === practice ? null : tests ? 'test' : 'training'
   const matched = times.filter(row => (!kind || row.kind === kind) && matchesEvent(filter, row.distance_meters, row.stroke, row.pool_length))
-  return { status: limited ? 'incomplete' : 'available', period, ...timeSelections(matched, swimTimeKey, row => row.result_time,
-    row => ({ date: row.result_date, time: formatTrainingTime(row.result_time), conditions: swimTimeDescription(row) })) }
+  const comparisons = comparableSwimTimes(matched.filter(row => row.kind === 'test')).flatMap(group => {
+    const latest = group.items.at(-1)
+    const previous = group.items.findLast(row => row.result_date < latest.result_date)
+    return previous ? [{
+      conditions: group.description,
+      latest: { date: latest.result_date, time: formatTrainingTime(latest.result_time) },
+      previous: { date: previous.result_date, time: formatTrainingTime(previous.result_time) },
+      secondsFaster: (previous.result_time - latest.result_time) / 100,
+    }] : []
+  }).sort((a, b) => b.latest.date.localeCompare(a.latest.date)).slice(0, 5)
+  return {
+    status: limited ? 'incomplete' : 'available', period, testRaceComparisons: comparisons,
+    ...timeSelections(matched, swimTimeKey, row => row.result_time,
+      row => ({ date: row.result_date, kind: row.kind, time: formatTrainingTime(row.result_time), conditions: swimTimeDescription(row) })),
+  }
+}
+
+export async function assistantRecentAchievements(profile, today, period) {
+  if (periodOutside(period, today)) return invalidPeriod
+  const range = { start: period?.start || diaryAddDays(today, -27), end: period?.end < today ? period.end : today }
+  const milestones = await loadSwimmerMilestones(profile.id, `${diaryAddDays(range.start, -1)}T00:00:00Z`)
+  const recent = milestones.map(item => item.type === 'streak'
+    ? { type: 'login-streak', days: item.days, date: stockholmActivityDay(new Date(item.createdAt)), points: item.points }
+    : { type: 'tempus-personal-best', competition: item.competition, date: item.date, points: item.points })
+    .filter(item => item.date >= range.start && item.date <= range.end)
+    .slice(0, 8)
+  return { status: 'available', range, recent }
+}
+
+export async function assistantLoginActivity(profile, today) {
+  const dates = await loadActivityDates(profile.id, supabaseRequest, today)
+  return { status: 'available', daysInARow: activityStreak(dates, today), recordedDays: dates.length }
 }
 
 const shortText = (text, limit = 280) => text?.length > limit ? text.slice(0, limit) + '…' : text

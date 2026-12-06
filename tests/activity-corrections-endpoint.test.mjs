@@ -43,21 +43,50 @@ test('the signed-in profile is recorded before the streak read, independent of t
   assert(result.data.activityDates.includes(today))
   assert(calls.indexOf('profile_daily_activity') < calls.lastIndexOf('profile_daily_activity'))
 })
-test('milestone rewards ignore a forged client streak and use own stored dates with idempotent keys', async () => {
-  const today = stockholmDate(), awarded = []
+test('activity grants the new streak sequence once using stored days even when requests overlap', async () => {
+  const today = stockholmDate(), awarded = new Map()
+  let length = 9
   globalThis.fetch = async (raw, options = {}) => {
     const url = new URL(raw), table = url.pathname.split('/').at(-1)
     if (table === 'profile_sessions') return json([{ profile_id: id }])
     if (table === 'profiles') return json([{ id }])
-    if (table === 'profile_daily_activity') { assert.equal(url.searchParams.get('profile_id'), `eq.${id}`); return json(Array.from({ length: 12 }, (_, index) => ({ activity_date: shiftActivityDay(today, -index) }))) }
-    if (table === 'point_events') { assert.equal(options.headers.Prefer, 'resolution=ignore-duplicates'); awarded.push(JSON.parse(options.body)); return json([]) }
+    if (table === 'profile_daily_activity') {
+      if (options.method === 'POST' || url.searchParams.get('select') === 'profile_id') return json([{ profile_id: id }])
+      assert.equal(url.searchParams.get('profile_id'), `eq.${id}`)
+      return json(Array.from({ length }, (_, index) => ({ activity_date: shiftActivityDay(today, -index) })))
+    }
+    if (table === 'point_events') {
+      const batch = JSON.parse(options.body)
+      if (batch.event_type === 'daily_active') return json([])
+      assert.equal(options.headers.Prefer, 'resolution=ignore-duplicates,return=representation')
+      assert.equal(url.searchParams.get('on_conflict'), 'profile_id,event_type,source_key')
+      const inserted = batch.filter(row => {
+        assert.equal(row.profile_id, id)
+        assert.equal(row.event_type, 'streak_milestone')
+        if (awarded.has(row.source_key)) return false
+        awarded.set(row.source_key, row.points)
+        return true
+      })
+      return json(inserted)
+    }
     assert.fail(`Unexpected ${table}`)
   }
-  for (let attempt = 0; attempt < 2; attempt++) {
+  const headers = { 'x-simkoll-code': 'swimmer-code', cookie: 'simkoll_session=fixture' }
+  const forged = response()
+  await points({ method: 'POST', headers, body: { action: 'sync-stars', stars: {}, streak: 999999 } }, forged)
+  assert.equal(forged.code, 200)
+  assert.equal(awarded.size, 0)
+
+  const checkActivity = async () => {
     const result = response()
-    await points({ method: 'POST', headers: { 'x-simkoll-code': 'swimmer-code', cookie: 'simkoll_session=fixture' }, body: { action: 'sync-stars', stars: {}, streak: 999999 } }, result)
+    await activity({ method: 'GET', headers, query: { streak: 'true' } }, result)
     assert.equal(result.code, 200)
+    return result.data.streakAwarded
   }
-  assert.deepEqual(awarded.map(row => row.source_key), ['streak:10', 'streak:10'])
-  assert(awarded.every(row => row.profile_id === id && row.event_type === 'streak_milestone'))
+  for (const [days, shouldAward] of [[9, false], [10, true], [49, false], [50, true], [99, false], [100, true], [150, true], [200, true]]) {
+    length = days
+    const results = await Promise.all([checkActivity(), checkActivity()])
+    assert.deepEqual(results.sort(), [false, shouldAward], `streak of ${days} days`)
+  }
+  assert.deepEqual([...awarded], [10, 50, 100, 150, 200].map(days => [`streak:${days}`, days]))
 })

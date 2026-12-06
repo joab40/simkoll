@@ -15,6 +15,12 @@ export function assistantChatSources(role, topic) {
   const helpQuestion = /(?:^|[.!?]\s*|\boch\s+)(?:varfor (?:saknas|star)|hur (?:gor|kan|ska|skapar|funkar|fungerar|satter|staller|andrar|byter|ser|lagger|valjer|registrerar|checkar|oppnar|doljer|visar)|var(?:t)? (?:ser|hittar|andrar|kan|klickar|finns|ligger)|vad (?:betyder|skillnaden))\b/.test(text)
   const live = !helpQuestion || /\b(?:idag|igar|imorgon|senaste|just nu|den(?:na)? (?:har )?veckan)\b/.test(text)
   const swimmer = role === 'swimmer'
+  const progress = swimmer && live && (
+    /\b(?:hur gar det|hur har det gatt|hur ligger jag till)(?: for mig)?(?:[.!?]|$|\s+(?:just nu|i (?:simningen|veckan|ar)|den har|senaste|med (?:simningen|min traning|min utveckling)))/.test(text)
+    || /\b(?:hur gar min (?:traning|simning|utveckling)|mina framsteg|vad har jag (?:gjort|simmat|tranat) pa sistone)\b/.test(text)
+  )
+  const streak = swimmer && live && /\b(?:streak\w*|strikes?|inloggnings\w*|inloggad\w*|loggat in|dagar i rad)\b/.test(text)
+  const weeklyGame = swimmer && live && /\b(?:veckans spel|nytt (?:vecko)?spel|nya (?:vecko)?spelet|vilket spel|spel (?:den har|denna) veckan)\b/.test(text)
   const entries = swimmer && (live || /\b(?:jag (?:valt|anmalde|skickade)|jag har skickat)\b/.test(text)) && /\b(?:gren\w*|anmal\w*|inskick\w*|utkast)\b/.test(text)
   const competitionCalendar = live && /\b(?:tavling\w*|tavlar|masterskap\w*|usm)\b/.test(text)
     && (!entries || /\b(?:oppen|oppna|kommande|nasta)\b/.test(text))
@@ -24,7 +30,7 @@ export function assistantChatSources(role, topic) {
   const notes = swimmer && live && /\b(?:reflektion\w*|dagboksanteckning\w*|(?:mina|senaste|egna) (?:kommentar\w*|anteckning\w*)|vad (?:jag skrev|skrev jag))\b/.test(text)
   const historicalCount = /\b(?:forra|(?:senaste|sista) (?:\d+|en|ett|tva|tre|fyra|sex|tolv)|i ar|i fjol|januari|februari|mars|april|maj|juni|juli|augusti|september|oktober|november|december|(?:19|20)\d{2})\b/.test(text)
     && /\b(?:pass\w*|simmat|tranat)\b/.test(text)
-  const diary = swimmer && live && (notes || historicalCount || /\b(?:traningsdagbok\w*|dagbok\w*|traningsstatistik\w*|traningsmangd\w*|simmeter\w*|simvolym\w*|rpe|passets kansla|kroppskansla\w*|dagskansla\w*|fartkansla\w*|passbetyg\w*|upplaggsbetyg\w*|srpe|traningshistorik\w*|traningsminuter\w*)\b/i.test(text)
+  const diary = swimmer && live && (progress || notes || historicalCount || /\b(?:traningsdagbok\w*|dagbok\w*|traningsstatistik\w*|traningsmangd\w*|simmeter\w*|simvolym\w*|rpe|passets kansla|kroppskansla\w*|dagskansla\w*|fartkansla\w*|passbetyg\w*|upplaggsbetyg\w*|srpe|traningshistorik\w*|traningsminuter\w*)\b/i.test(text)
     || (personal && /\b(?:statistik|traningsutveckling\w*|formutveckling\w*|energi|motivation|hur (?:langt|mycket)|hur manga (?:meter|minuter)|hur .*utvecklats|hur kandes|meter simmade|minuter tranade)\b/.test(text)))
   const practiceTimes = swimmer && live && /\b(?:testlopp\w*|traningstid\w*|mina tider|egna tider|egna simtider|sparade simtider|mina simtider|min senaste simtid)\b/.test(text)
   const training = goals || (swimmer && live && !diary && !practiceTimes && /\b(?:veckosammanfattning|hur manga|antal|genomfort\w*|deltagit|tranat|simmat|gjort)\b/.test(text))
@@ -34,7 +40,8 @@ export function assistantChatSources(role, topic) {
   const talks = swimmer && live && /\b(?:utvecklingssamtal\w*|overenskommelse\w*|samtals\w*)\b/.test(text)
   const messages = live && /\b(?:meddelande\w*|tranarinfo\w*|info(?:rmation)? fran tranar\w*|besked|(?:skrivit|sagt|skickat) tranar\w*|tranar\w* (?:skriv\w*|sa|sagt|skick\w*))\b/.test(text)
   const competition = competitionCalendar && (!results || /\b(?:oppen|oppna|kommande|nasta)\b/.test(text))
-  return { schedule, competition, entries, goals, training, results: results && (!practiceTimes || /\b(?:tempus|pb|pers|personbast\w*|tavling\w*|resultat\w*|mina (?:sim)?tider)\b/.test(text)), practiceTimes, diary, notes, talks, messages }
+  const personalBest = swimmer && live && !practiceTimes && /\b(?:personbast\w*|pb|pers)\b/.test(text)
+  return { schedule, competition, entries, goals, training, results: results && (!practiceTimes || /\b(?:tempus|pb|pers|personbast\w*|tavling\w*|resultat\w*|mina (?:sim)?tider)\b/.test(text)), practiceTimes, diary, notes, talks, messages, progress, streak, weeklyGame, recentMilestones: progress || streak || personalBest }
 }
 
 export function swimmerAssistantView(profile, settings) {

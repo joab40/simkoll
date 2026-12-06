@@ -102,6 +102,35 @@ test('swimmer statistics come from their own records, without reading the calend
   for (const row of reads.filter(row => row.query.has('profile_id'))) assert.equal(row.query.get('profile_id'), `eq.${profileId}`)
 })
 
+test('a progress question gets own test results, comparable changes and PB milestones', async () => {
+  const today = stockholmDate(), yesterday = planningAddDays(today, -1)
+  const swimTime = { kind: 'test', distance_meters: 100, stroke: 'freestyle', pool_length: 25, start_type: 'push', exercise: 'full', equipment: [], timing_method: 'hand' }
+  const { reads, context, system } = await ask('swimmer', 'Hur går det för mig?', {
+    tables: {
+      training_swim_times: [
+        { ...swimTime, result_date: today, result_time: 5870 },
+        { ...swimTime, result_date: yesterday, result_time: 6000 },
+        { ...swimTime, result_date: yesterday, result_time: 5800, equipment: ['fins'] },
+        { ...swimTime, result_date: today, result_time: 4600, kind: 'training' },
+      ],
+      point_events: [
+        { id: 'pb', event_type: 'personal_best', source_key: `pb_competition:${today}:Sprintcupen`, points: 3, created_at: `${today}T12:00:00Z` },
+        { id: 'streak', event_type: 'streak_milestone', source_key: 'streak:50', points: 50, created_at: `${today}T12:00:00Z` },
+      ],
+    },
+  })
+  assert.equal(context.practiceTimes.matchingCount, 3)
+  assert.deepEqual(context.practiceTimes.testRaceComparisons.map(item => item.secondsFaster), [1.3])
+  assert.ok(context.recentAchievements.recent.some(item => item.type === 'tempus-personal-best' && item.competition === 'Sprintcupen'))
+  assert.ok(context.recentAchievements.recent.some(item => item.type === 'login-streak' && item.days === 50))
+  assert.match(system, /testRaceComparisons/)
+  assert.equal(context.trainingDiary.range.end, today)
+  for (const table of ['training_swim_times', 'point_events']) {
+    assert.equal(reads.find(item => item.table === table).query.get('profile_id'), `eq.${profileId}`)
+  }
+  assert(!reads.some(item => item.table === 'private_messages'))
+})
+
 test('schedule follow-up keeps the relevant context and removes hidden and other-group plans', async () => {
   const tomorrow = planningAddDays(stockholmDate(), 1)
   const plan = { plan_date: tomorrow, time_of_day: 'morning', title: 'Mitt kommande pass', activity_type: 'swim', target_groups: ['junior'] }
