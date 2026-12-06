@@ -67,6 +67,7 @@ import CoachHeader from './coach-header.jsx'
 import { CalendarVisibilityButton, HiddenCalendarActivities, CompetitionPlanVisibilityButton, HiddenCompetitionPlans } from './calendar-visibility.jsx'
 import SwimmerHeader from './swimmer-header.jsx'
 import WinterHeroDecor, { WinterTrainingBuddy } from './winter-theme.jsx'
+import ChristmasHeroDecor from './christmas-theme.jsx'
 import { planningAddDays, planningMonday } from '../shared/weekly-planning.js'
 import { isoWeek } from '../shared/planning-import.js'
 import SwimmerTrainingTimesCard from './swimmer-training-times-card.jsx'
@@ -1297,6 +1298,7 @@ function Home({ flightRecord, onOpenDiary, onPlanning, code, feedbackJumpRequest
   const contextClass = swimmerEffects && daysToCompetition != null ? (daysToCompetition === 0 ? 'race-day' : daysToCompetition <= 3 ? 'race-near' : 'race-coming') : swimmerEffects && (Array.isArray(workout) ? workout[0] : workout)?.focus === 'fart' ? 'speed-focus' : ''
   const themeClass = swimmerThemesEnabled && swimmerTheme !== 'none' ? ` theme-${swimmerTheme}` : ''
   const winterActive = swimmerThemesEnabled && swimmerTheme === 'snow'
+  const christmasActive = swimmerThemesEnabled && swimmerTheme === 'christmas'
   const nextCompetitionLogo = profile && showCompetitionLogoThisWeek(nextCompetition, today)
   const raceDayActive = swimmerEffects && daysToCompetition === 0
   const raceBadge = profile && raceDayActive && <div className="race-day-badge"><span className="race-flag race-flag-left" aria-hidden="true">🏁</span> RACE DAY <span className="race-flag race-flag-right" aria-hidden="true">🏁</span></div>
@@ -1338,6 +1340,7 @@ function Home({ flightRecord, onOpenDiary, onPlanning, code, feedbackJumpRequest
           {starsEnabled && <StarProgress stars={stars} />}
           {streak > 0 && <div className={`streak-chip streak-cycle-${Math.floor((streak - 1) / 10) % 3} ${streak % 10 === 1 ? 'streak-static' : ''}`} style={{ '--streak-size': `${Math.min(1.8, 1 + ((streak - 1) % 10) * 0.07)}rem` }} title="Dagar i rad med registrerad aktivitet på din egen simmarprofil"><span className="streak-flame" aria-hidden="true">🔥</span><strong>{streak}</strong> {streak === 1 ? 'dag' : 'dagar'} i rad</div>}
         </div>}
+        {christmasActive && <ChristmasHeroDecor animate={swimmerEffects} />}
       </section>
       {profile && chatVisible && <OpenChatCard key={`coach-info-${profile.id}`} code={code} setData={setCommunityPreview} data={communityPreview} error={communityPreviewError} onOpen={onCommunityChat || onCommunity} />}
       {profile && <OpenChatCard key="pep-feed" data={communityPreview} error={communityPreviewError} channel="pep" onOpen={onCommunity} />}

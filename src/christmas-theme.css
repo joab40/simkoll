@@ -1,0 +1,180 @@
+.app-shell:has(> .home.theme-christmas) {
+  background: radial-gradient(ellipse at 2% 2%, #f9ded9, transparent 38%), #fff8f4;
+}
+
+.home.theme-christmas .mood-hero {
+  --christmas-gutter: 48px;
+  display: flex;
+  flex-direction: column;
+  padding-inline: var(--christmas-gutter);
+  padding-bottom: 0;
+  isolation: isolate;
+  color: #fffaf2;
+  background: radial-gradient(ellipse at 84% 3%, #a73748, transparent 58%),
+    radial-gradient(ellipse at 28% 100%, #9d3441, transparent 52%),
+    linear-gradient(117deg, #581326, #791a31 56%, #4e0f25);
+  border: 1px solid #aa4e58;
+  box-shadow: 0 12px 30px #73152b25, inset 0 1px 0 #fff0dc26;
+}
+
+.home.theme-christmas .mood-hero::before,
+.home.theme-christmas .mood-hero::after { content: none; }
+.home.theme-christmas .mood-hero > * { flex-shrink: 0; }
+.home.theme-christmas .mood-hero > .response-count { position: relative; z-index: 1; border-color: #ffe4c738; }
+.home.theme-christmas .mood-hero :is(.eyebrow.light, .mood-context, .response-count, .active-count, .emoji-cloud p) { color: #ffe9db; }
+.home.theme-christmas .mood-hero .response-count strong { color: #ffe1a3; }
+
+.christmas-decor { margin-top: auto; pointer-events: none; user-select: none; }
+.christmas-stars { position: absolute; inset: 0; z-index: -1; overflow: hidden; }
+.christmas-stars i {
+  position: absolute;
+  width: var(--star-size);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  clip-path: polygon(50% 0, 61% 38%, 100% 50%, 61% 62%, 50% 100%, 39% 62%, 0 50%, 39% 38%);
+  background: #ffe1a3;
+  opacity: .46;
+}
+
+.christmas-scene {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 12px;
+  height: clamp(110px, 18vw, 164px);
+  margin: 14px calc(0px - var(--christmas-gutter)) 0;
+  padding: 0 clamp(14px, 5vw, 62px) 8px;
+  overflow: hidden;
+}
+
+.christmas-scene::before,
+.christmas-scene::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: auto -5% -34px;
+  height: 57px;
+  border-radius: 48% 56% 0 0 / 48% 55% 0 0;
+  background: linear-gradient(102deg, #e6b2b1, #f8d7cb 50%, #d99298);
+  transform: rotate(-1.3deg);
+}
+.christmas-scene::after {
+  inset: auto -2% -34px;
+  height: 50px;
+  border-radius: 50% 46% 0 0 / 46% 42% 0 0;
+  background: linear-gradient(99deg, #fff5ea, #fbe0d5 68%, #fff1e6);
+  transform: rotate(.7deg);
+}
+
+.christmas-tomtar {
+  display: block;
+  width: auto;
+  height: 100%;
+  max-width: 48%;
+  object-fit: contain;
+  object-position: left bottom;
+  filter: drop-shadow(0 5px 7px #3a0c235c);
+}
+
+.christmas-advent {
+  --candle-height: clamp(30px, 6vw, 46px);
+  --candle-step: clamp(5px, 1.15vw, 9px);
+  position: relative;
+  isolation: isolate;
+  width: clamp(112px, 30vw, 182px);
+  flex: none;
+  margin-bottom: 7px;
+}
+
+.christmas-advent:has(.is-lit)::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -42px -24px -8px;
+  background: radial-gradient(ellipse at 50% 62%, #ffad6561, transparent 68%);
+}
+
+.christmas-candles {
+  display: flex;
+  justify-content: space-evenly;
+  align-items: flex-end;
+  padding-inline: 5px;
+}
+.christmas-candle {
+  --candle-index: 0;
+  position: relative;
+  width: clamp(15px, 3.8vw, 24px);
+  height: calc(var(--candle-height) + var(--candle-index) * var(--candle-step));
+  border-radius: 4px 4px 2px 2px;
+  background: linear-gradient(90deg, #c69b85, #efcdb5 38%, #e0b39a 82%, #ae7f68);
+  box-shadow: inset 0 3px 0 #ffecd390, 0 2px 6px #2c091939;
+}
+.christmas-candle:nth-child(2) { --candle-index: 1; }
+.christmas-candle:nth-child(3) { --candle-index: 2; }
+.christmas-candle:nth-child(4) { --candle-index: 3; }
+.christmas-candle.is-lit { background: linear-gradient(90deg, #e9b88c, #fff3da 38%, #f3cb9c 82%, #c08f62); }
+.christmas-candle::before {
+  content: '';
+  position: absolute;
+  bottom: 100%;
+  left: calc(50% - 1px);
+  width: 2px;
+  height: 4px;
+  border-radius: 1px;
+  background: #6b3b34;
+}
+
+.christmas-advent::after {
+  content: '';
+  display: block;
+  height: 10px;
+  border: 1px solid #d5a375;
+  border-radius: 8px 8px 5px 5px;
+  background: linear-gradient(#dfae7b, #b57855 42%, #844548);
+  box-shadow: 0 4px 7px #500e2a50;
+}
+
+.christmas-flame {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 3px);
+  width: 11px;
+  height: 18px;
+  translate: -50% 0;
+  transform-origin: 50% 90%;
+  border-radius: 72% 33% 60% 51% / 80% 60% 44% 34%;
+  background: radial-gradient(ellipse at 53% 71%, #fffee3 8%, #ffdf86 47%, #f69a45 86%);
+  box-shadow: 0 0 8px 2px #ffc86aaa, 0 0 21px 5px #f1944255;
+}
+
+.home.theme-christmas :is(.start-card, .weekly-training-card, .workout-card) {
+  border-color: #e9c9c4;
+  background: linear-gradient(120deg, #fffef9, #fff3ef);
+  box-shadow: 0 5px 16px #741d3409;
+}
+.home.theme-christmas :is(.start-card, .weekly-training-card, .workout-card) .eyebrow { color: #8a2c3f; }
+.home.theme-christmas .primary-button { background: #93263d; border-color: #93263d; color: #fffaf4; }
+.home.theme-christmas .primary-button:hover:not(:disabled) { background: #75192f; border-color: #75192f; }
+
+@media (max-width: 640px) {
+  .home.theme-christmas .mood-hero { --christmas-gutter: 23px; }
+  .home.theme-christmas .mood-hero h1 { margin-bottom: 29px; }
+  .home.theme-christmas .home-hero-carousel .emoji-cloud { height: clamp(88px, 13svh, 110px); min-height: 88px; }
+  .home.theme-christmas .mood-hero .response-count { margin-top: 14px; padding-top: 14px; }
+  .christmas-scene { margin-top: 8px; }
+  .christmas-stars i:nth-child(n+12) { display: none; }
+}
+@media (max-width: 350px) {
+  .home.theme-christmas .mood-hero { --christmas-gutter: 18px; }
+  .home.theme-christmas .mood-hero h1 { font-size: 30px; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .christmas-moving .christmas-stars i:nth-child(3n) { animation: christmas-star-glow 6s var(--star-delay) ease-in-out infinite; }
+  .christmas-moving .christmas-flame { animation: christmas-candle-glow 2.3s ease-in-out infinite alternate; }
+  .christmas-moving .christmas-candle:nth-child(even) .christmas-flame { animation-delay: -1.3s; }
+}
+@keyframes christmas-star-glow { 0%, 100% { opacity: .4; } 52% { opacity: .85; } }
+@keyframes christmas-candle-glow { from { transform: rotate(-5deg) scale(.93); } to { transform: rotate(4deg) scale(1.05); } }
