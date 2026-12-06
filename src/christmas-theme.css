@@ -159,6 +159,15 @@
 .home.theme-christmas .primary-button:hover:not(:disabled) { background: #75192f; border-color: #75192f; }
 
 @media (max-width: 640px) {
+  .home.theme-christmas .home-hero-carousel > .swimmer-hero-track {
+    height: auto;
+    min-height: 28rem;
+    min-height: clamp(28rem, calc(64svh - 1.5rem), 32.5rem);
+    max-height: 34rem;
+    max-height: clamp(29.5rem, 64svh, 34rem);
+  }
+  /* Size the track from the group card. Taller slides scroll within it. */
+  .home.theme-christmas .home-hero-carousel .swimmer-hero-slide:not(:has(> .mood-hero)) { contain: size; }
   .home.theme-christmas .mood-hero { --christmas-gutter: 23px; }
   .home.theme-christmas .mood-hero h1 { margin-bottom: 29px; }
   .home.theme-christmas .mood-context-slot { min-height: 16px; margin-top: -17px; margin-bottom: 14px; }
