@@ -8,6 +8,7 @@ const dateLabel = new Intl.DateTimeFormat('sv-SE', { day: 'numeric', month: 'sho
 const shortDate = date => dateLabel.format(new Date(date + 'T12:00Z'))
 const comparisonDate = (date, current) => shortDate(date) + (date.slice(0, 4) === current.slice(0, 4) ? '' : ` ${date.slice(0, 4)}`)
 const number = new Intl.NumberFormat('sv-SE', { maximumFractionDigits: 2 })
+const seconds = new Intl.NumberFormat('sv-SE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const average = new Intl.NumberFormat('sv-SE', { maximumFractionDigits: 1 })
 const labels = {
   'race-pb': 'Tempus-PB',
@@ -17,6 +18,32 @@ const labels = {
 }
 const isPbSignal = item => item.kind === 'race-pb' || item.kind === 'under-pb'
 const position = (index, length) => 2 + 96 * index / (length - 1)
+
+function comparisonDifference(centis, reference) {
+  const delta = reference - centis
+  if (!delta) return 'Samma tid'
+  return `${seconds.format(Math.abs(delta) / 100)} s ${delta > 0 ? 'snabbare' : 'långsammare'}`
+}
+
+export function FlightTimeReferences({ date, centis, pb, tests }) {
+  if (!pb && !tests) return null
+  const testDetails = [
+    tests?.reference != null && `Median ${formatTrainingTime(tests.reference)} · ${tests.priorDays} testdagar`,
+    tests?.taperStart && `Toppning från ${comparisonDate(tests.taperStart, date)}`,
+  ].filter(Boolean).join(' · ')
+  return <div className="flight-time-references">
+    {pb && <div className={`flight-time-reference${centis < pb.centis ? ' is-faster' : ''}`}>
+      <span>Pers i Tempus</span>
+      <strong>{comparisonDifference(centis, pb.centis)}</strong>
+      <small>{formatTrainingTime(pb.centis)} · {comparisonDate(pb.date, date)}</small>
+    </div>}
+    {tests && <div className={`flight-time-reference${tests.reference > centis ? ' is-faster' : ''}`}>
+      <span>{tests.taperStart ? 'Testreferens inför toppningen' : 'Testreferens · 56 dagar'}</span>
+      <strong>{tests.reference == null ? `${tests.priorDays} av 3 jämförbara testdagar` : comparisonDifference(centis, tests.reference)}</strong>
+      {testDetails && <small>{testDetails}</small>}
+    </div>}
+  </div>
+}
 
 function Trend({ metric, dates, comparison }) {
   const { points, max, label, key } = metric
@@ -60,7 +87,7 @@ export default function FlightTaperJourney({ data }) {
   const performances = data.taperPerformances ?? []
   const recentStart = coachWeekAddDays(data.asOf, -6)
   const latest = performances.find(item => item.date >= recentStart && isPbSignal(item))
-    ?? performances.find(item => item.date >= recentStart && item.kind === 'test')
+    ?? performances.find(item => item.date >= recentStart && (item.kind === 'test' || item.testComparison))
   const requestedEnd = chosenEnd || latest?.date || data.asOf
   const end = requestedEnd >= earliest && requestedEnd <= data.asOf ? requestedEnd : data.asOf
   const { dates, metrics } = flightTaperJourney(data.days, end)
@@ -99,8 +126,9 @@ export default function FlightTaperJourney({ data }) {
         </div>
         <div className="taper-journey-time">
           <strong>{formatTrainingTime(item.centis)}</strong>
-          {item.reference && <span>{number.format((item.reference.centis - item.centis) / 100)} s snabbare än {formatTrainingTime(item.reference.centis)} ({comparisonDate(item.reference.date, item.date)})</span>}
+          {item.reference && !item.testComparison && !item.pbReference && <span>{comparisonDifference(item.centis, item.reference.centis)} än {formatTrainingTime(item.reference.centis)} ({comparisonDate(item.reference.date, item.date)})</span>}
         </div>
+        <FlightTimeReferences date={item.date} centis={item.centis} pb={item.pbReference} tests={item.testComparison} />
       </li>)}
     </ul>}
   </section>

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { coachWeekAddDays } from '../shared/coach-week.js'
 import { defaultFlightBoostSettings } from '../shared/flight-boosts.js'
-import { defaultFlightWeights, flightLine, flightTimeLifts } from '../shared/flight-line.js'
+import { defaultFlightWeights, flightLine, flightPracticeTimeChecks } from '../shared/flight-line.js'
 import { flightTimeSeries } from '../shared/flight-record.js'
 import { changePracticeBoost, defaultFlightPbSettings, flightPbCandidates, pbBoostFraction, tempusPbLookup, validateFlightPbSettings } from '../shared/flight-pb.js'
 
@@ -66,17 +66,20 @@ test('editing either phase of a practice boost preserves the chosen value within
   assert.deepEqual(changePracticeBoost(fadeLast, 'fullDays', ''), { maxSteps: 25, fullDays: '', fadeDays: 4 })
 })
 
-test('a like-for-like practice improvement is available when no matching Tempus PB exists', () => {
+test('test progress uses comparable tests with or without a matching Tempus PB', () => {
   const series = flightTimeSeries([
     time({ result_date: '2026-11-10', result_time: 6350 }),
     time({ result_date: '2026-11-12', result_time: 6335 }),
     time({ result_date: '2026-11-14', result_time: 6360 }),
     time({ result_time: 6199 }),
   ], [])
-  const historyWithoutPb = tempusPbLookup([race({ pool: '50m' })])
-  const fallback = reference => flightTimeLifts(series, (group, point) => !reference(group.raceReference, point.date))
-  assert.equal(fallback(historyWithoutPb)[0].reference, 6350)
-  assert.equal(fallback(tempusPbLookup([race()])).length, 0)
+  const withoutPb = flightPracticeTimeChecks(series, () => null, date, new Map(), false)
+  const withPb = flightPracticeTimeChecks(series, tempusPbLookup([race()]), date, new Map(), true)
+  assert.equal(withoutPb.lifts[0].reference, 6350)
+  assert.equal(withPb.checks.length, 1)
+  assert.equal(withPb.checks[0].reference, 6000)
+  assert.equal(withPb.checks[0].testComparison.reference, 6350)
+  assert.deepEqual(withPb.lifts.map(lift => lift.reference), [6000, 6350])
 })
 
 test('the strongest practice lift wins and expires on day eight even with a longer competition setting', () => {

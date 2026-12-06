@@ -85,7 +85,7 @@ async function call({ code = 'swimmer', method = 'GET', mode = 'status', profile
   return response
 }
 
-function dbFixture(t, { state = 'pending', offerId = offer, revoked = false, migrationMissing = false, weightsMigrationMissing = false, revokeWhileLoading = false, failSleep = false, extended = false, taper = false, pb = false, presentation = false, weekType, practiceTimes, tempusHistory, extraProfile, failBatchedResponses = false } = {}) {
+function dbFixture(t, { state = 'pending', offerId = offer, revoked = false, migrationMissing = false, weightsMigrationMissing = false, revokeWhileLoading = false, failSleep = false, extended = false, taper = false, pb = false, presentation = false, weekType, weekTypes, practiceTimes, tempusHistory, extraProfile, failBatchedResponses = false } = {}) {
   const profile = { id, active: true, approval_status: 'approved', terms_accepted_at: today, flight_record_offer_id: offerId, flight_record_choice: state, ...(weightsMigrationMissing ? {} : { flight_record_weights: null }) }
   if (extended) profile.flight_record_sleep_goal_minutes = null
   if (taper) Object.assign(profile, { flight_record_taper_weight: 0, flight_record_boost_settings: null })
@@ -110,7 +110,7 @@ function dbFixture(t, { state = 'pending', offerId = offer, revoked = false, mig
       return json(keys.filter(key => appSettings.has(key)).map(key => ({ setting_key: key, setting_value: appSettings.get(key) })))
     }
     if (table === 'training_groups') return json(query.get('id') === 'eq.junior' && query.get('active') === 'eq.true' ? [{ id: 'junior' }] : [])
-    if (table === 'planning_week_types') return json(weekType ? [{ week_start: coachWeekMonday(today), group_id: 'ungdom_svart', week_type: weekType }] : [])
+    if (table === 'planning_week_types') return json(weekTypes ?? (weekType ? [{ week_start: coachWeekMonday(today), group_id: 'ungdom_svart', week_type: weekType }] : []))
     if (table === 'profile_sessions') return json([{ profile_id: id }])
     if (table === 'profiles') {
       if (extraProfile && query.get('id')?.startsWith('in.(')) {
@@ -352,7 +352,7 @@ test('the personal coach saves the swimmer presentation and previews the same ch
   const weekReads = calls.filter(row => row.table === 'planning_week_types')
   assert.equal(weekReads.length, 2)
   assert(weekReads.every(row => row.query.get('group_id') === 'eq.ungdom_svart'
-    && row.query.get('week_start')?.startsWith('gte.')))
+    && /week_start\.gte\..*week_type\.eq\.taper/.test(row.query.get('or'))))
   assert.equal((await call({ mode: 'preview', profileId: id })).code, 403)
   profile.flight_record_choice = 'later'
   assert.equal((await call({ mode: 'chart' })).code, 403)
@@ -618,6 +618,49 @@ test('the selected time can be explained in the coach view even without three ea
   assert.equal(time.reference, null)
   assert.equal(time.priorDays, 1)
   assert.equal(data.timeLifts.some(point => point.date === today), false)
+})
+
+test('test races keep a pre-taper benchmark beside an old PB and can lift both charts', async (t) => {
+  const secondWeek = coachWeekMonday(today), taperStart = coachWeekAddDays(secondWeek, -7)
+  const firstTest = coachWeekAddDays(taperStart, 2)
+  const { profile } = dbFixture(t, {
+    state: 'active', pb: true, presentation: true,
+    weekTypes: [taperStart, secondWeek].map(week_start => ({ week_start, group_id: 'ungdom_svart', week_type: 'taper' })),
+    practiceTimes: [
+      { ...trial, result_date: coachWeekAddDays(taperStart, -57), result_time: 5950 },
+      { ...trial, result_date: coachWeekAddDays(taperStart, -56), result_time: 6450 },
+      { ...trial, result_date: coachWeekAddDays(taperStart, -14), result_time: 6250 },
+      { ...trial, result_date: coachWeekAddDays(taperStart, -7), result_time: 6150 },
+      { ...trial, result_date: coachWeekAddDays(taperStart, -7), result_time: 6130 },
+      { ...trial, result_date: coachWeekAddDays(taperStart, -6), result_time: 5900, timing_method: 'electronic' },
+      { ...trial, result_date: firstTest, result_time: 6055 },
+      { ...trial, result_date: today, result_time: 6100 },
+    ],
+    tempusHistory: [{ source: 'tempus', result_date: '2022-06-11', event: '100m Frisim', pool: '25m', result_time: 5800 }],
+  })
+  profile.training_group = 'Ungdom Svart'
+  const { code, data } = await call({ code: coach, mode: 'data', profileId: id })
+  assert.equal(code, 200)
+  for (const date of [firstTest, today]) {
+    const checks = data.practiceChecks.filter(item => item.date === date)
+    assert.equal(checks.length, 1)
+    const [check] = checks
+    assert.equal(check.reference, 5800)
+    assert.equal(check.testComparison.reference, 6250)
+    assert.equal(check.testComparison.priorDays, 3)
+    assert.equal(check.testComparison.taperStart, taperStart)
+    const performance = data.taperPerformances.find(item => item.date === date)
+    assert.equal(performance.pbReference.centis, 5800)
+    assert.equal(performance.kind, 'improved')
+    assert.equal(performance.testComparison.reference, 6250)
+  }
+  const line = flightLine(data.days, data.contextDays, data.timeLifts, data.weights)
+  assert(line.at(-1).timeLift > 0)
+  assert.equal(line.at(-1).events.length, 1)
+  assert.equal(line.at(-1).events[0].reference, 6250)
+  const swimmer = await call({ mode: 'chart' })
+  assert.equal(swimmer.data.points.at(-1).value, line.at(-1).value)
+  assert.doesNotMatch(JSON.stringify(swimmer.data), /testComparison|Frisim/)
 })
 
 test('a practice PB in a competition suit against a Tempus Freestyle result still lifts the line two days later', async (t) => {

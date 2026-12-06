@@ -1,7 +1,7 @@
-import { coachWeekAddDays } from './coach-week.js'
+import { coachWeekAddDays, coachWeekMonday } from './coach-week.js'
 import { isTimeId } from './swim-times.js'
 import { boostFactor, defaultFlightBoostSettings, taperBoostSteps } from './flight-boosts.js'
-import { defaultFlightPbSettings, FLIGHT_PRACTICE_BOOST_DAYS, pbBoostFraction } from './flight-pb.js'
+import { defaultFlightPbSettings, FLIGHT_PRACTICE_BOOST_DAYS, flightPbCandidates, pbBoostFraction } from './flight-pb.js'
 
 export const FLIGHT_RECENT_DAYS = 7
 export const FLIGHT_BASELINE_DAYS = 28
@@ -125,19 +125,42 @@ function median(values) {
 }
 
 // Time series are split by conditions and contain one point per date.
-export function* flightTimeComparisons(series, include) {
+export function* flightTimeComparisons(series, include, taperWeeks = new Map()) {
   for (const group of series) {
     const points = group.points.map(point => ({ ...point, day: dayNumber(point.date) }))
-    for (let index = 0, first = 0; index < points.length; index++) {
+    for (let index = 0, first = 0, end = 0; index < points.length; index++) {
       const point = points[index]
-      while (first < index && points[first].day < point.day - FLIGHT_TIME_BASELINE_DAYS) first++
+      const taperStart = group.kind === 'test' ? taperWeeks.get(coachWeekMonday(point.date)) : undefined
+      const referenceEnd = taperStart ? dayNumber(taperStart) : point.day
+      while (first < index && points[first].day < referenceEnd - FLIGHT_TIME_BASELINE_DAYS) first++
+      while (end < index && points[end].day < referenceEnd) end++
       if (include && !include(group, point)) continue
-      const priorDays = index - first
-      const reference = priorDays >= 3 ? Math.round(median(points.slice(first, index).map(row => row.centis))) : null
+      const priorDays = end - first
+      const reference = priorDays >= 3 ? Math.round(median(points.slice(first, end).map(row => row.centis))) : null
       const strength = reference > point.centis ? Math.min(FLIGHT_MAX_TIME_LIFT, (reference - point.centis) / reference * 200) : 0
-      yield { date: point.date, label: group.label, seriesKey: group.key, kind: group.kind, centis: point.centis, reference, priorDays, strength }
+      yield {
+        date: point.date, label: group.label, seriesKey: group.key, kind: group.kind, centis: point.centis,
+        reference, priorDays, strength, ...(taperStart ? { taperStart } : {}),
+      }
     }
   }
+}
+
+export function flightPracticeTimeChecks(series, referenceFor, start, taperWeeks, tempusAvailable) {
+  const key = check => `${check.seriesKey}:${check.date}`
+  const pbChecks = new Map(flightPbCandidates(series, referenceFor, start).map(check => [key(check), check]))
+  const ownChecks = [...flightTimeComparisons(series, (group, point) => point.date >= start
+    && (group.kind === 'test' || !pbChecks.has(`${group.key}:${point.date}`)), taperWeeks)]
+  const testChecks = new Map(ownChecks.filter(check => check.kind === 'test').map(check => [key(check), check]))
+  const checks = [
+    ...[...pbChecks].map(([id, check]) => testChecks.has(id) ? { ...check, testComparison: testChecks.get(id) } : check),
+    ...ownChecks.filter(check => !pbChecks.has(key(check))),
+  ]
+  const lifts = [
+    ...pbChecks.values(),
+    ...ownChecks.filter(check => check.strength > 0 && (check.kind === 'test' || tempusAvailable)),
+  ]
+  return { checks, lifts, testChecks }
 }
 
 // Keep the strongest signal per date so a meet yields at most one lift.

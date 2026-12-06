@@ -8,17 +8,18 @@ import { createFlightOverviewReader } from './flight-overview-rows.js'
 import { loadTrainingDiary } from './training-diary.js'
 import { readFlightMeasures, readFlightScores, saveFlightMeasure, sleepGoalField } from './flight-record-measures.js'
 import { coachWeekAddDays, coachWeekMonday } from '../shared/coach-week.js'
+import { flightTaperWeekStarts } from '../shared/planning-week-types.js'
 import { isTimeDate, isTimeId } from '../shared/swim-times.js'
 import { flightGroupId, FLIGHT_OVERVIEW_BATCH } from '../shared/flight-defaults.js'
 import { coachFlightDefaults, loadFlightDefaults } from './flight-defaults.js'
 import { loadFlightPlanningWeeks } from './planning-week-types.js'
 import { FLIGHT_HISTORY_DAYS, FLIGHT_PERIODS, flightRecordDays, flightTimeSeries } from '../shared/flight-record.js'
 import { FLIGHT_BOOST_MAX_DAYS, readFlightBoostSettings, validateFlightBoostSettings } from '../shared/flight-boosts.js'
-import { FLIGHT_PRACTICE_BOOST_DAYS, flightPbCandidates, readFlightPbSettings, tempusPbLookup, validateFlightPbSettings } from '../shared/flight-pb.js'
+import { FLIGHT_PRACTICE_BOOST_DAYS, readFlightPbSettings, tempusPbLookup, validateFlightPbSettings } from '../shared/flight-pb.js'
 import { FLIGHT_TAPER_CONTEXT_DAYS, flightTaperAdjustments } from '../shared/flight-taper.js'
 import { flightTaperPerformances } from '../shared/flight-taper-journey.js'
 import { flightChartPoints, readFlightPresentation, validateFlightPresentation } from '../shared/flight-presentation.js'
-import { FLIGHT_BASELINE_DAYS, FLIGHT_RECENT_DAYS, FLIGHT_TIME_BASELINE_DAYS, FLIGHT_SIGNALS, flightLine, flightTimeComparisons, flightTimeLifts, readFlightWeights, sleepGoalScore, validateFlightWeights } from '../shared/flight-line.js'
+import { FLIGHT_BASELINE_DAYS, FLIGHT_RECENT_DAYS, FLIGHT_TIME_BASELINE_DAYS, FLIGHT_SIGNALS, flightLine, flightPracticeTimeChecks, flightTimeLifts, readFlightWeights, sleepGoalScore, validateFlightWeights } from '../shared/flight-line.js'
 
 const configuredProfile = 'active=eq.true&approval_status=eq.approved'
 const accessFields = 'flight_record_offer_id,flight_record_choice'
@@ -76,6 +77,7 @@ async function loadFlightRecord(profile, end, { chartOnly = false, chartDays = F
     : Math.max(FLIGHT_PRACTICE_BOOST_DAYS, boostSettings.times.fullDays + boostSettings.times.fadeDays)
   const firstLiftDay = coachWeekAddDays(start, 1 - timeDays)
   const timeStart = coachWeekAddDays(firstLiftDay, -FLIGHT_TIME_BASELINE_DAYS)
+  const practiceStart = coachWeekAddDays(start, 1 - FLIGHT_PRACTICE_BOOST_DAYS)
   const owner = `profile_id=eq.${profile.id}`
   const read = query => readProfileRows ? readProfileRows(query, readRows) : readRows(query)
   const during = (column, from) => `${column}=gte.${from}&${column}=lte.${end}`
@@ -92,17 +94,30 @@ async function loadFlightRecord(profile, end, { chartOnly = false, chartDays = F
   const raceStart = needTaper && historyStart < timeStart ? historyStart : timeStart
   const extended = Object.hasOwn(profile, sleepGoalField)
   const needCustom = extended && (!chartOnly || Object.keys(weights).some(key => isTimeId(key) && weights[key] > 0))
+  const weekTypesTask = preview || includeWeekType || needTimes
+    ? loadFlightPlanningWeeks(profile.training_group, start, planningCache) : Promise.resolve([])
+  const taperWeeksTask = weekTypesTask.then(flightTaperWeekStarts, () => new Map())
+  const practiceTask = needTimes ? taperWeeksTask.then(taperWeeks => {
+    let from = timeStart
+    const firstPracticeWeek = coachWeekMonday(practiceStart)
+    for (const [week, taperStart] of taperWeeks) {
+      if (week < firstPracticeWeek || week > end) continue
+      const baselineStart = coachWeekAddDays(taperStart, -FLIGHT_TIME_BASELINE_DAYS)
+      if (baselineStart < from) from = baselineStart
+    }
+    return read(`training_swim_times?${owner}&${during('result_date', from)}&select=id,result_date,distance_meters,stroke,pool_length,result_time,kind,start_type,exercise,equipment,timing_method,conditions,created_at&order=result_date.asc,created_at.asc,id.asc`)
+  }) : []
   const [diary, practice, races, sleep, audit, measures, scores, tempus, planningWeeks] = await Promise.allSettled([
     loadTrainingDiary(profile, historyStart, end, { includeComparison: false, includeReflections: false, includeResults: false,
       includeGoals: false, includeCheckinSignals: true, summaryOnly: true, planningCache, readProfileRows }),
-    needTimes ? read(`training_swim_times?${owner}&${during('result_date', timeStart)}&select=id,result_date,distance_meters,stroke,pool_length,result_time,kind,start_type,exercise,equipment,timing_method,conditions,created_at&order=result_date.asc,created_at.asc,id.asc`) : [],
+    practiceTask,
     needTimes || needTaper ? read(`competition_results?${owner}&${during('result_date', raceStart)}&select=id,result_date,event,pool,swim_time,result_time,competition_name,source&order=result_date.asc,id.asc`) : [],
     needSleep ? read(`profile_daily_sleep?${owner}&${during('activity_date', contextStart)}&select=activity_date,minutes,quality,skipped&order=activity_date.asc`) : [],
     chartOnly ? [] : readRows(`audit_logs?${owner}&event_type=eq.training_time_create&status=eq.success&created_at=gte.${start}T00:00:00Z&select=role,details&order=created_at.asc,id.asc`),
     needCustom ? readFlightMeasures(profile.id, readProfileRows) : [],
     needCustom ? readFlightScores(profile.id, contextStart, end, readProfileRows) : new Map(),
     needPb ? read(`competition_results?${owner}&source=eq.tempus&result_date=lte.${end}&select=source,result_date,event,pool,result_time,swim_time&order=result_date.asc,id.asc`) : [],
-    preview || includeWeekType ? loadFlightPlanningWeeks(profile.training_group, start) : [],
+    weekTypesTask,
   ])
   const baseSources = needSleep ? [diary, sleep] : [diary]
   if (baseSources.every(result => result.status === 'rejected') && !scores.value?.size) {
@@ -115,6 +130,7 @@ async function loadFlightRecord(profile, end, { chartOnly = false, chartDays = F
     sleep.status === 'rejected' ? 'Sömnkollen kunde inte hämtas.' : '',
     measures.status === 'rejected' || scores.status === 'rejected' ? 'Egna mätvärden kunde inte hämtas.' : '',
     tempus.status === 'rejected' ? 'Personbästan från Tempus kunde inte hämtas.' : '',
+    planningWeeks.status === 'rejected' ? 'Planerade veckotyper kunde inte hämtas. Testlopp jämförs över 56 dagar före varje test.' : '',
   ].filter(Boolean)
   const origins = new Map((audit.value ?? []).map(row => [row.details?.timeId, row.role]))
   const history = flightTimeSeries(practice.value ?? [], races.value ?? [], origins)
@@ -133,19 +149,16 @@ async function loadFlightRecord(profile, end, { chartOnly = false, chartDays = F
   const visibleDays = signalDays.filter(day => day.date >= start)
   const contextDays = signalDays.filter(day => day.date < start)
   const practiceSeries = history.filter(group => group.kind !== 'race')
-  const practiceStart = coachWeekAddDays(start, 1 - FLIGHT_PRACTICE_BOOST_DAYS)
   const taperReference = tempusPbLookup(tempus.value ?? [])
   const referenceFor = pbBoostSettingsAvailable ? taperReference : () => null
   const raceLifts = flightTimeLifts(history.filter(group => group.kind === 'race')).filter(lift => lift.date >= firstLiftDay)
-  const practiceChecks = [
-    ...flightPbCandidates(practiceSeries, referenceFor, practiceStart),
-    ...flightTimeComparisons(practiceSeries, (group, point) => point.date >= practiceStart && !referenceFor(group.raceReference, point.date)),
-  ]
-  const practiceLifts = tempus.status === 'fulfilled' ? practiceChecks.filter(time => time.pbKind || time.strength > 0) : []
+  const { checks: practiceChecks, lifts: practiceLifts, testChecks } = flightPracticeTimeChecks(
+    practiceSeries, referenceFor, practiceStart, await taperWeeksTask, tempus.status === 'fulfilled',
+  )
   const timeLifts = [...practiceLifts, ...raceLifts]
+  const weekTypes = (planningWeeks.value ?? []).filter(row => row.weekStart >= coachWeekMonday(start))
   if (chartOnly) {
     const line = flightLine(visibleDays, contextDays, timeLifts, weights, customMeasures, taperAdjustments, boostSettings, pbBoostSettings)
-    const weekTypes = planningWeeks.value ?? []
     const weekType = weekTypes.find(row => row.weekStart === coachWeekMonday(end))?.type
     return { asOf: end, partial: warnings.length > 0, points: flightChartPoints(line, visibleDays, presentation.sky || preview),
       ...(presentationAvailable ? { presentation } : {}), ...(weekType ? { weekType } : {}), ...(weekTypes.length ? { weekTypes } : {}) }
@@ -176,8 +189,9 @@ async function loadFlightRecord(profile, end, { chartOnly = false, chartDays = F
       date: day.date, ...Object.fromEntries(signalKeys.map(key => [key, day[key] ?? null])),
     })),
     timeLifts,
-    taperPerformances: flightTaperPerformances(practiceSeries, races.value ?? [], taperReference, start),
-    practiceChecks: practiceChecks.filter(time => time.date >= start),
+    taperPerformances: flightTaperPerformances(practiceSeries, races.value ?? [], taperReference, start, testChecks),
+    practiceChecks,
+    weekTypes,
     practiceTimesAvailable: practice.status === 'fulfilled',
     tempusHistoryAvailable: tempus.status === 'fulfilled',
     series,

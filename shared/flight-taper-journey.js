@@ -28,7 +28,7 @@ export function flightTaperJourney(days, end) {
   return { dates, metrics }
 }
 
-export function flightTaperPerformances(series, races, referenceFor, start) {
+export function flightTaperPerformances(series, races, referenceFor, start, testChecks = new Map()) {
   const recorded = new Map()
   for (const row of races) {
     const result = tempusResult(row)
@@ -49,20 +49,24 @@ export function flightTaperPerformances(series, races, referenceFor, start) {
       const { date, centis } = group.points[index]
       if (date < start) continue
       const key = `${group.key}:${date}`
-      const pb = group.raceLikeTiming ? referenceFor(group.raceReference, date) : null
+      const pb = referenceFor(group.raceReference, date)
+      const testComparison = testChecks.get(key)
       const earliest = coachWeekAddDays(date, -FLIGHT_TIME_BASELINE_DAYS)
       let comparable = null
-      for (let previous = index - 1; previous >= 0 && group.points[previous].date >= earliest; previous--) {
-        const point = group.points[previous]
-        if (!comparable || point.centis < comparable.centis) comparable = { date: point.date, centis: point.centis }
+      if (group.kind !== 'test') {
+        for (let previous = index - 1; previous >= 0 && group.points[previous].date >= earliest; previous--) {
+          const point = group.points[previous]
+          if (!comparable || point.centis < comparable.centis) comparable = { date: point.date, centis: point.centis }
+        }
       }
-      const underPb = pb && centis < pb.centis
-      const improved = comparable && centis < comparable.centis
+      const underPb = group.raceLikeTiming && pb && centis < pb.centis
+      const improved = testComparison ? testComparison.strength > 0 : comparable && centis < comparable.centis
       if (!underPb && !improved && group.kind !== 'test') continue
       recorded.set(key, {
         key, date, label: group.label, centis,
         kind: underPb ? 'under-pb' : improved ? 'improved' : 'test',
         reference: underPb ? pb : improved ? comparable : null,
+        ...(group.kind === 'test' ? { pbReference: pb, testComparison } : {}),
       })
     }
   }

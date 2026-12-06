@@ -1,4 +1,4 @@
-import { coachWeekAddDays } from './coach-week.js'
+import { coachWeekAddDays, validCoachWeek } from './coach-week.js'
 import { flightGroupId } from './flight-defaults.js'
 
 export const PLANNING_WEEK_TYPES = Object.freeze({
@@ -12,6 +12,14 @@ export const PLANNING_WEEK_TYPES = Object.freeze({
 })
 
 export const isPlanningWeekType = value => typeof value === 'string' && Object.hasOwn(PLANNING_WEEK_TYPES, value)
+
+export function flightTaperWeekStarts(weekTypes) {
+  const weeks = weekTypes.filter(row => row.type === 'taper' && validCoachWeek(row.weekStart))
+    .map(row => row.weekStart).sort()
+  const starts = new Map()
+  for (const week of weeks) starts.set(week, starts.get(coachWeekAddDays(week, -7)) ?? week)
+  return starts
+}
 
 export function suggestPlanningWeekType(cycles, monday, groupId) {
   const sunday = coachWeekAddDays(monday, 6)

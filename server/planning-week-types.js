@@ -25,10 +25,14 @@ async function readWeekTypes(query) {
   throw Object.assign(new Error(needsMigration ? 'Veckotyper kräver databasuppdatering 143.' : 'Veckotyperna kunde inte hämtas. Försök igen.'), { status: 503 })
 }
 
-export async function loadFlightPlanningWeeks(trainingGroup, from) {
+export async function loadFlightPlanningWeeks(trainingGroup, from, cache) {
   const group = flightGroupId(trainingGroup)
   if (!group) return []
-  return readWeekTypes(`planning_week_types?week_start=gte.${coachWeekMonday(from)}&group_id=eq.${group}&select=week_start,group_id,week_type&order=week_start.asc`)
+  // An ongoing taper can begin before the visible chart window.
+  const query = `planning_week_types?group_id=eq.${group}&or=(week_start.gte.${coachWeekMonday(from)},week_type.eq.taper)&select=week_start,group_id,week_type&order=week_start.asc`
+  if (!cache) return readWeekTypes(query)
+  if (!cache.has(query)) cache.set(query, readWeekTypes(query))
+  return cache.get(query)
 }
 
 async function competitionsInRange(from, to) {
