@@ -7,11 +7,14 @@ import './styles.css'
 
 const params = new URLSearchParams(window.location.search)
 const initialTheme = params.get('theme') === 'christmas' ? 'christmas' : 'snow'
+const responseParam = params.get('responses')
+const previewFeelings = ['🤩', '😌', '😌', '😌', '😌', '😌', '🙂', '🙂', '🙂', '🙂', '😌', '😌', '😌', '😌', '🙂', '😌']
 
 function WinterPreview() {
   const [enabled, setEnabled] = useState(true), [motion, setMotion] = useState(true), [theme, setTheme] = useState(initialTheme), [notice, setNotice] = useState('')
   const winter = enabled && theme === 'snow'
   const christmas = enabled && theme === 'christmas'
+  const responseCount = /^\d{1,2}$/.test(responseParam ?? '') ? Number(responseParam) : christmas ? 24 : 8
   return <div className="app-shell"><div style={{ maxWidth: 1060, margin: '20px auto 0', padding: '0 16px' }}><p>Fiktiv förhandsvisning · inga riktiga svar eller databasändringar.</p><div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'center', fontSize: 12 }}><label><input type="checkbox" checked={enabled} onChange={event => setEnabled(event.target.checked)} /> Säsongsteman</label><label><input type="checkbox" checked={motion} onChange={event => setMotion(event.target.checked)} /> Visuella effekter</label><label>Tema <select value={theme} onChange={event => setTheme(event.target.value)}><option value="snow">Vinter · Snö</option><option value="halloween">Halloween</option><option value="christmas">Jul</option><option value="none">Standard</option></select></label></div></div>
     <main className={`page-content home${enabled && theme !== 'none' ? ` theme-${theme}` : ''}`}>
       <div className="swimmer-hero-carousel home-hero-carousel"><div className="swimmer-hero-track"><div className="swimmer-hero-slide">
@@ -19,10 +22,13 @@ function WinterPreview() {
         {winter && <WinterHeroDecor animate={motion} />}
         {enabled && theme === 'halloween' && <div className="halloween-decor" aria-hidden="true"><span className="halloween-web">🕸️</span><span className="halloween-spider">🕷️</span><span className="halloween-pumpkin pumpkin-left">🎃</span></div>}
         <div className="mood-hero-heading"><div><p className="eyebrow light">Idag i gruppen</p><h1>Så här känns det</h1>
-          <div className="mood-context-slot"><p className="mood-context">Nästa tävling · 12 dagar kvar</p></div>
+          <div className="mood-context-slot"><p className="mood-context">Nästa tävling: SM/U–21 · 3 dagar kvar</p></div>
         </div></div>
-        <div className="emoji-cloud" aria-label="8 fiktiva svar idag">{['🙂', '😌', '🤩', '🙂', '😕', '🙂', '😌', '🤩'].map((emoji, index) => <span key={index}>{emoji}</span>)}</div>
-        <div className="response-count"><span><strong>8</strong> svar idag</span><span className="active-count"><strong>12</strong> profiler inne idag</span></div>
+        <div className="emoji-cloud" aria-label={`${responseCount} fiktiva svar idag`} tabIndex={responseCount > 14 ? 0 : undefined}>
+          {responseCount ? Array.from({ length: responseCount }, (_, index) => <span key={index}>{previewFeelings[index % previewFeelings.length]}</span>)
+            : <p>Inga svar ännu – bli först!</p>}
+        </div>
+        <div className="response-count"><span><strong>{responseCount}</strong> svar idag</span><span className="active-count"><strong>{Math.max(12, responseCount + 1)}</strong> profiler inne idag</span></div>
         <div className="mood-footer"><div className="star-progress" aria-label="Tre av fyra träningsstjärnor"><span className="earned">★</span><span className="earned">★</span><span className="earned">★</span><span>★</span></div><div className="streak-chip">🔥 <strong>7</strong> dagar i rad</div></div>
         {christmas && <ChristmasHeroDecor animate={motion} />}
       </section>
