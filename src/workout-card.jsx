@@ -27,9 +27,9 @@ export function WorkoutContent({ content }) {
   return <div className="workout-content">{lines.map((line, index) => { const indented = /^\s+/.test(line); const clean = line.trim().replace(/^#+\s*/, '').replace(/^[-•]\s*/, ''); if (isSection(clean)) return <h4 key={`${index}-${clean}`}>{clean.replace(/:$/, '')}</h4>; const parts = clean.split(/\s*·\s*/).map((part) => part.trim()).filter(Boolean); const timeIndex = parts.findIndex((part) => /^(?:st\.?|start|starttid)\s*[:.]?\s*[\d:.,-]+/i.test(part)); let start = timeIndex >= 0 ? parts.splice(timeIndex, 1)[0] : ''; if (!start) { const match = clean.match(/\s+(st\.?\s*[\d:.,-]+)\s*$/i); if (match) { start = match[1]; parts.splice(0, parts.length, clean.slice(0, match.index).trim()) } } return <div className={`workout-set${indented ? ' indented' : ''}`} key={`${index}-${clean}`}><span className="workout-set-main">{parts.join(' · ')}</span>{start && <span className="workout-set-time">{workoutStartLabel(start)}</span>}</div> })}</div>
 }
 
-export function WorkoutMeta({ workout }) {
+export function WorkoutMeta({ workout, groupNames }) {
   const focus = WORKOUT_FOCUSES.find(([value]) => value === workout.focus)?.[1]
   const groupLabels = { ungdom_orange: 'Orange', ungdom_svart: 'Svart', junior: 'Junior' }
   if (!focus && !workout.distanceMeters && !workout.durationMinutes && !workout.targetGroups?.length) return null
-  return <div className="workout-meta"><span>{focus || 'Pass'}</span>{workout.distanceMeters && <span>{Number(workout.distanceMeters).toLocaleString('sv-SE')} m</span>}{workout.durationMinutes && <span>{workout.durationMinutes} min</span>}{workout.targetGroups?.length && <span>{workout.targetGroups.map((group) => groupLabels[group] || group).join(' · ')}</span>}</div>
+  return <div className="workout-meta"><span>{focus || 'Pass'}</span>{workout.distanceMeters && <span>{Number(workout.distanceMeters).toLocaleString('sv-SE')} m</span>}{workout.durationMinutes && <span>{workout.durationMinutes} min</span>}{workout.targetGroups?.length && <span>{workout.targetGroups.map((group) => groupNames?.get(group) || groupLabels[group] || group).join(' · ')}</span>}</div>
 }
