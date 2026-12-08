@@ -49,16 +49,22 @@ async function talksEnabled() {
   return (await result.json())[0]?.setting_value?.enabled !== false
 }
 
-async function loadGoals(profileId = null) {
+async function loadGoals(profileId = null, includeOwners = false) {
   const filter = profileId ? `&profile_id=eq.${profileId}` : ''
-  const goalsResult = await supabaseRequest(`development_goals?select=*${filter}&order=updated_at.desc`)
+  const select = includeOwners ? '*,owner:profiles!development_goals_profile_id_fkey(display_name,emoji)' : '*'
+  const goalsResult = await supabaseRequest(`development_goals?select=${select}${filter}&order=updated_at.desc`)
   if (!goalsResult.ok) throw new Error(`Goals GET failed: ${goalsResult.status} ${await goalsResult.text()}`)
   const goals = await goalsResult.json()
   if (!goals.length) return []
   const updatesResult = await supabaseRequest(`goal_updates?goal_id=in.(${goals.map((goal) => goal.id).join(',')})&select=*&order=created_at.desc`)
   if (!updatesResult.ok) throw new Error(`Goal updates GET failed: ${updatesResult.status}`)
   const updates = await updatesResult.json()
-  return Promise.all(goals.map(async (goal) => { const [image, poster] = await Promise.all([goalImageUrl(goal).catch(() => null), signedGoalVideo(goal, true).catch(() => null)]); return mapGoal(goal, updates, image, poster) }))
+  return Promise.all(goals.map(async (goal) => {
+    const [image, poster] = await Promise.all([goalImageUrl(goal).catch(() => null), signedGoalVideo(goal, true).catch(() => null)])
+    const mapped = mapGoal(goal, updates, image, poster)
+    if (includeOwners && goal.owner) mapped.owner = { displayName: goal.owner.display_name, emoji: goal.owner.emoji }
+    return mapped
+  }))
 }
 
 async function findGoal(id, profileId = null) {
@@ -133,7 +139,11 @@ export default async function handler(request, response) {
         if (!profile) return sendJson(response, 403, { error: 'Utvecklingssamtal visas bara för inloggade profiler.' })
         return sendJson(response, 200, { talks: (await loadTalks(profile.id)).map(swimmerTalk), globalEnabled: await talksEnabled() })
       }
-      if (role === 'coach') return sendJson(response, 200, { goals: await loadGoals() })
+      if (role === 'coach') {
+        const includeOwners = request.query?.owners === 'true'
+        if (includeOwners) response.setHeader('Cache-Control', 'private, no-store')
+        return sendJson(response, 200, { goals: await loadGoals(null, includeOwners) })
+      }
       const profile = await getSessionProfile(request)
       if (!profile) return sendJson(response, 403, { error: 'Mål visas bara för inloggade profiler.' })
       return sendJson(response, 200, { goals: await loadGoals(profile.id) })

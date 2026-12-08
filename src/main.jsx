@@ -51,6 +51,7 @@ import SwimmerTrainingGoals from './swimmer-training-goals.jsx'
 import SwimmerCardFocus, { SwimmerTodayComment } from './swimmer-card-focus.jsx'
 import { latestSwimmerComment } from './swimmer-card-focus.js'
 import { strengthPasses, strengthExercises } from '../shared/strength-program.js'
+import { indexRowsBy } from '../shared/index-rows.js'
 import { programKind } from '../shared/program-kind.js'
 import DrylandProgramPage, { DrylandProgramRunner, DrylandHistory } from './dryland-program.jsx'
 import ProgramManagementCard from './program-management-card.jsx'
@@ -4841,10 +4842,11 @@ function CoachGoalCard({ goal, code, owner, entry, setFeedback, updateGoal, upda
   const unreadReplies = goal.updates.filter((update) => update.authorRole === 'swimmer' && !update.coachSeenAt).length
   return <article id={`coach-goal-card-${goal.id}`} className={`coach-goal-card${expanded ? ' expanded' : ''}`}>
     <button type="button" className="coach-goal-toggle" disabled={mediaBusy || externalBusy} aria-expanded={expanded} aria-controls={panelId} onClick={() => { if (!expanded && unreadReplies) onRead(goal.id); setExpanded((current) => !current) }}>
-      <span className="coach-goal-owner-emoji">{owner?.emoji}</span>
-      <span className="coach-goal-heading"><strong>{goal.title}</strong><small>{owner?.displayName || 'Okänd profil'}</small></span>
-      {unreadReplies > 0 && <span className="goal-reply-badge">{unreadReplies} {unreadReplies === 1 ? 'nytt svar' : 'nya svar'}</span>}
-      <span className={`goal-status ${goal.status}`}>{GOAL_STATUS[goal.status]}</span>
+      <strong className="coach-goal-heading">{goal.title}</strong>
+      <span className="coach-goal-toggle-meta">
+        {unreadReplies > 0 && <span className="goal-reply-badge">{unreadReplies} {unreadReplies === 1 ? 'nytt svar' : 'nya svar'}</span>}
+        <span className={`goal-status ${goal.status}`}>{GOAL_STATUS[goal.status]}</span>
+      </span>
       <span className="coach-goal-chevron" aria-hidden="true">⌄</span>
     </button>
     {expanded && <div className="coach-goal-content" id={panelId}>
@@ -4867,21 +4869,23 @@ function CoachGoals({ code, profiles, aiEnabled = true, initialProfileId = '', i
   const [showCreate, setShowCreate] = useState(initialCreate)
   const [goalToolsBusy, setGoalToolsBusy] = useState(false)
   const [creating, setCreating] = useState(false)
-  const [focusedGoalId, setFocusedGoalId] = useState('')
+  const [focusedGoalId, setFocusedGoalId] = useState(initialGoalId)
   const [createMessage, setCreateMessage] = useState(''), [retryVideos, setRetryVideos] = useState({})
   const creationController = useRef(null), active = useRef(true), creatingGuard = useRef(false)
   useEffect(() => { active.current = true; return () => { active.current = false; creationController.current?.abort() } }, [])
-  const load = () => apiRequest('/api/goals', code).then((data) => setGoals(data.goals))
+  const load = () => apiRequest('/api/goals?owners=true', code).then((data) => setGoals(data.goals))
   useEffect(() => { load().catch((error) => window.alert(error.message)) }, [])
   useEffect(() => {
     if (initialProfileId) setForm((current) => ({ ...current, profileId: initialProfileId }))
     if (initialCreate) setShowCreate(true)
-  }, [initialProfileId, initialCreate, navigationKey])
+    setFocusedGoalId(initialGoalId)
+  }, [initialProfileId, initialGoalId, initialCreate, navigationKey])
+  const goalToReveal = goals.some(goal => goal.id === focusedGoalId) ? focusedGoalId : ''
   useEffect(() => {
-    if (!initialGoalId || !goals.some((goal) => goal.id === initialGoalId)) return undefined
-    const timer = window.setTimeout(() => document.getElementById(`coach-goal-card-${initialGoalId}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 80)
+    if (!goalToReveal) return undefined
+    const timer = window.setTimeout(() => document.getElementById(`coach-goal-card-${goalToReveal}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 80)
     return () => window.clearTimeout(timer)
-  }, [goals, initialGoalId, navigationKey])
+  }, [goalToReveal, navigationKey])
   const create = async (event) => {
     event.preventDefault()
     if (creatingGuard.current || goalToolsBusy) return
@@ -4922,7 +4926,14 @@ function CoachGoals({ code, profiles, aiEnabled = true, initialProfileId = '', i
     if (!confirmDestructive(`Utvecklingsmålet “${goal.title}” och all tillhörande återkoppling raderas permanent.`)) return
     try { await apiRequest(`/api/goals?id=${goal.id}`, code, { method: 'DELETE' }); await load() } catch (error) { window.alert(error.message) }
   }
-  const profileFor = (id) => profiles.find((profile) => profile.id === id)
+  const owners = new Map(profiles.map(profile => [profile.id, profile]))
+  for (const goal of goals) if (goal.owner?.displayName) owners.set(goal.profileId, goal.owner)
+  const goalGroups = Array.from(indexRowsBy(goals, goal => goal.profileId), ([profileId, goals]) => ({
+    profileId, goals, owner: owners.get(profileId),
+  })).sort((a, b) => {
+    const first = a.owner?.displayName || '', second = b.owner?.displayName || ''
+    return Number(!first) - Number(!second) || first.localeCompare(second, 'sv')
+  })
   const unreadGoals = goals.map((goal) => ({ goal, count: goal.updates.filter((update) => update.authorRole === 'swimmer' && !update.coachSeenAt).length })).filter((item) => item.count)
   const markRepliesRead = async (goalId) => {
     try { await apiRequest('/api/goals', code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'mark-coach-seen', goalId }) }); await load(); window.dispatchEvent(new Event('simkoll-goal-replies-read')) } catch (error) { window.alert(error.message) }
@@ -4930,12 +4941,27 @@ function CoachGoals({ code, profiles, aiEnabled = true, initialProfileId = '', i
   useEffect(() => {
     if (initialGoalId && unreadGoals.some(({ goal }) => goal.id === initialGoalId)) markRepliesRead(initialGoalId)
   }, [initialGoalId, goals])
-  const openReply = (goalId) => { setFocusedGoalId(goalId); markRepliesRead(goalId); window.setTimeout(() => document.getElementById(`coach-goal-card-${goalId}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 80) }
+  const openReply = (goalId) => { setFocusedGoalId(goalId); markRepliesRead(goalId) }
   return <section className="coach-goals"><div className="period-heading"><div><p className="eyebrow">Privat tränare + simmare</p><h2>Utvecklingsmål</h2></div><button type="button" className="primary-button" disabled={creating || goalToolsBusy} onClick={() => setShowCreate(!showCreate)}>{showCreate ? 'Stäng' : 'Nytt mål +'}</button></div>
     {createMessage && <p className="goal-video-progress" role="status" aria-live="polite">{createMessage}</p>}
-    {unreadGoals.length > 0 && <section className="goal-replies-notice"><strong>💬 Nya svar från simmare</strong><p>Öppna ett mål för att läsa svaret och ge återkoppling.</p><div>{unreadGoals.map(({ goal, count }) => <button type="button" key={goal.id} onClick={() => openReply(goal.id)}>{profileFor(goal.profileId)?.displayName || 'Simmare'} · {goal.title} <b>{count} {count === 1 ? 'svar' : 'svar'} →</b></button>)}</div></section>}
-    {showCreate && <form className="goal-form" onSubmit={create}><fieldset className="goal-fields wide" disabled={creating || goalToolsBusy}><label>Simmare<select required value={form.profileId} onChange={(event) => setForm({ ...form, profileId: event.target.value })}><option value="">Välj profil…</option>{profiles.map((profile) => <option value={profile.id} key={profile.id}>{profile.emoji} {profile.displayName}</option>)}</select></label><label>Rubrik<input required maxLength="100" value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} /></label><label className="wide">Beskrivning<textarea required maxLength="2000" value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} placeholder="Skriv stödord eller en påbörjad måltext…" /></label><label className="wide">Nästa steg<input maxLength="500" value={form.nextStep} onChange={(event) => setForm({ ...form, nextStep: event.target.value })} /></label><label>Startdatum<input type="date" required value={form.startDate} onChange={(event) => setForm({ ...form, startDate: event.target.value })} /></label><label>Måldatum<input type="date" value={form.targetDate} onChange={(event) => setForm({ ...form, targetDate: event.target.value })} /></label></fieldset><GoalCreationTools code={code} request={apiRequest} form={form} onChange={setForm} aiEnabled={aiEnabled} swimmerName={profileFor(form.profileId)?.displayName || ''} disabled={creating} onBusyChange={setGoalToolsBusy} /><button type="submit" className="primary-button" disabled={creating || goalToolsBusy}>{creating ? 'Sparar…' : 'Skapa mål →'}</button></form>}
-    {goals.length ? <div className="coach-goal-list">{goals.map((goal) => <CoachGoalCard code={code} onMediaSaved={mediaSaved} initialAttachment={retryVideos[goal.id]} externalBusy={creating} key={goal.id} goal={goal} owner={profileFor(goal.profileId)} entry={feedback[goal.id] || { type: 'progress', content: '' }} setFeedback={setFeedback} updateGoal={updateGoal} updateStatus={updateStatus} sendFeedback={sendFeedback} remove={remove} onRead={markRepliesRead} initiallyExpanded={goal.id === initialGoalId || goal.id === focusedGoalId} />)}</div> : !showCreate && <EmptyPeriod title="Inga mål ännu" periodLabel="Utvecklingsmål" />}</section>
+    {unreadGoals.length > 0 && <section className="goal-replies-notice"><strong>💬 Nya svar från simmare</strong><p>Öppna ett mål för att läsa svaret och ge återkoppling.</p><div>{unreadGoals.map(({ goal, count }) => <button type="button" key={goal.id} onClick={() => openReply(goal.id)}>{owners.get(goal.profileId)?.displayName || 'Simmare'} · {goal.title} <b>{count} svar →</b></button>)}</div></section>}
+    {showCreate && <form className="goal-form" onSubmit={create}><fieldset className="goal-fields wide" disabled={creating || goalToolsBusy}><label>Simmare<select required value={form.profileId} onChange={(event) => setForm({ ...form, profileId: event.target.value })}><option value="">Välj profil…</option>{profiles.map((profile) => <option value={profile.id} key={profile.id}>{profile.emoji} {profile.displayName}</option>)}</select></label><label>Rubrik<input required maxLength="100" value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} /></label><label className="wide">Beskrivning<textarea required maxLength="2000" value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} placeholder="Skriv stödord eller en påbörjad måltext…" /></label><label className="wide">Nästa steg<input maxLength="500" value={form.nextStep} onChange={(event) => setForm({ ...form, nextStep: event.target.value })} /></label><label>Startdatum<input type="date" required value={form.startDate} onChange={(event) => setForm({ ...form, startDate: event.target.value })} /></label><label>Måldatum<input type="date" value={form.targetDate} onChange={(event) => setForm({ ...form, targetDate: event.target.value })} /></label></fieldset><GoalCreationTools code={code} request={apiRequest} form={form} onChange={setForm} aiEnabled={aiEnabled} swimmerName={owners.get(form.profileId)?.displayName || ''} disabled={creating} onBusyChange={setGoalToolsBusy} /><button type="submit" className="primary-button" disabled={creating || goalToolsBusy}>{creating ? 'Sparar…' : 'Skapa mål →'}</button></form>}
+    {goalGroups.length ? <div className="coach-goal-groups">{goalGroups.map(({ profileId, owner, goals }) => {
+      const headingId = `coach-goal-owner-${profileId}`
+      return <section key={profileId} className="coach-goal-group" aria-labelledby={headingId}>
+        <header className="coach-goal-group-header">
+          <span className="coach-goal-avatar" aria-hidden="true">{owner?.emoji || '🏊'}</span>
+          <h3 id={headingId}>{owner?.displayName || 'Okänd profil'}</h3>
+          <small>{goals.length} mål</small>
+        </header>
+        <div className="coach-goal-list">{goals.map((goal) => <CoachGoalCard code={code} onMediaSaved={mediaSaved}
+          initialAttachment={retryVideos[goal.id]} externalBusy={creating} key={goal.id} goal={goal} owner={owner}
+          entry={feedback[goal.id] || { type: 'progress', content: '' }} setFeedback={setFeedback} updateGoal={updateGoal}
+          updateStatus={updateStatus} sendFeedback={sendFeedback} remove={remove} onRead={markRepliesRead}
+          initiallyExpanded={goal.id === focusedGoalId} />)}</div>
+      </section>
+    })}</div> : !showCreate && <EmptyPeriod title="Inga mål ännu" periodLabel="Utvecklingsmål" />}
+  </section>
 }
 
 
