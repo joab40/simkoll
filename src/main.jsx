@@ -57,6 +57,7 @@ import ProgramManagementCard from './program-management-card.jsx'
 import WorkoutOccasionChoice from './workout-occasion-choice.jsx'
 import { clearOccasionTarget, hasOccasionTarget, occasionValidationKey } from '../shared/workout-occasion-selection.js'
 import WorkoutGenerator, { WorkoutGenerationResult, WorkoutGenerationButtonContent, workoutFeedbackLabel } from './workout-generator.jsx'
+import WorkoutLibraryFilters, { DEFAULT_WORKOUT_LIBRARY_FILTERS, selectLibraryWorkouts } from './workout-library-filters.jsx'
 import WorkoutCard, { WorkoutContent, WorkoutMeta } from './workout-card.jsx'
 import { WORKOUT_FOCUSES } from '../shared/workout-focuses.js'
 import { SWIM_WORKBOOK_TYPES } from '../shared/swim-workbook.js'
@@ -4463,9 +4464,7 @@ function PlanningDetachButton({ code, plan, onDetached }) {
 function WorkoutLibrary({ code }) {
   const [library, setLibrary] = useState(null)
   const [loadError, setLoadError] = useState('')
-  const [filter, setFilter] = useState('all')
-  const [category, setCategory] = useState('training')
-  const [sort, setSort] = useState('date')
+  const [filters, setFilters] = useState(DEFAULT_WORKOUT_LIBRARY_FILTERS)
   const [editingWorkout, setEditingWorkout] = useState(null)
   const focusLabels = Object.fromEntries(WORKOUT_FOCUSES)
   const load = (signal) => {
@@ -4484,26 +4483,13 @@ function WorkoutLibrary({ code }) {
     try { await apiRequest(`/api/workouts?id=${encodeURIComponent(workout.id)}&date=${encodeURIComponent(workout.date)}`, code, { method: 'DELETE' }); await load() } catch (error) { window.alert(error.message) }
   }
   const today = todayKey()
-  const visible = (library?.workouts || []).filter(workout => {
-    const competition = ['tavlingsinsim', 'tavling'].includes(workout.focus)
-    return (category === 'all' || (category === 'competition') === competition)
-      && (filter === 'all' || (filter === 'upcoming') === (workout.date >= today))
-  }).sort((a, b) => {
-    const measurement = { distance: 'distanceMeters', duration: 'durationMinutes' }[sort]
-    if (sort === 'date') return b.date.localeCompare(a.date)
-    if (measurement) return (b[measurement] || 0) - (a[measurement] || 0)
-    return (library.feedback?.[b.id]?.workout[sort] ?? -1) - (library.feedback?.[a.id]?.workout[sort] ?? -1)
-  })
+  const workouts = library?.workouts || []
+  const visible = selectLibraryWorkouts(workouts, library?.feedback, filters, today)
   const libraryError = loadError || (library && !library.feedback ? 'Kunde inte hämta passomdömena.' : '')
   if (editingWorkout) return <section className="workout-library-edit"><button className="back-button inline" onClick={() => { setEditingWorkout(null); load() }}>← Tillbaka till passbiblioteket</button><WorkoutEditor code={code} initialWorkout={editingWorkout} onClose={() => { setEditingWorkout(null); load() }} /></section>
   return <section className="workout-library">
-    <div className="period-heading"><div><p className="eyebrow">Träningspass och tävlingspass</p><h1>Passbibliotek</h1></div><div className="big-count"><strong>{visible.length}</strong><span>pass</span></div></div>
-    <div className="library-controls">
-      <label>Typ av pass<select value={category} onChange={(event) => setCategory(event.target.value)}><option value="training">Träningspass</option><option value="competition">Tävlingsrelaterat</option><option value="all">Alla pass</option></select></label>
-      <label>Visa<select value={filter} onChange={(event) => setFilter(event.target.value)}><option value="all">Alla datum</option><option value="upcoming">Kommande</option><option value="past">Tidigare</option></select></label>
-      <label>Sortera efter<select value={sort} onChange={(event) => setSort(event.target.value)}><option value="date">Datum</option><option value="distance">Distans</option><option value="duration">Tid</option><option value="rpe">RPE</option><option value="pass">Passbetyg</option><option value="setup">Upplägg</option></select></label>
-    </div>
-    <small className="workout-library-category-note">Tävlingsinsim och tävling visas under Tävlingsrelaterat. Äldre pass utan vald inriktning behöver märkas manuellt.</small>
+    <div className="period-heading"><div><p className="eyebrow">Träningspass och tävlingspass</p><h1>Passbibliotek</h1></div><div className="big-count" role="status" aria-atomic="true"><strong>{library ? visible.length : '–'}</strong><span>pass</span></div></div>
+    <WorkoutLibraryFilters workouts={workouts} filters={filters} setFilters={setFilters} />
     {!library && !libraryError && <p role="status">Hämtar pass och omdömen…</p>}
     {libraryError && <p role="alert">{libraryError} <button type="button" className="text-button" onClick={() => load()}>Försök igen</button></p>}
     {visible.length ? <div className="workout-library-list">{visible.map((workout) => {
