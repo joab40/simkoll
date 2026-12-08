@@ -34,13 +34,23 @@ function fixture(settings = {}, generated = {}) {
 }
 test('coach generation returns editable draft and provenance but publishes nothing', async () => {
   const state = fixture()
-  const response = await call()
+  const input = body()
+  const feedback = { responses: 8, pass: 4.5, passResponses: 6, setup: 4, setupResponses: 5, rpe: 6.5, rpeResponses: 7 }
+  Object.assign(input.library[0], { date: '2026-11-06', feedback })
+  const response = await call(input)
   assert.equal(response.code, 200)
   assert.equal(response.data.provenance.mode, 'Nytänkande')
   assert.equal(response.data.draft.distanceMeters, 4000)
   assert.equal(response.data.model, 'gpt-6.1-sol')
   assert.deepEqual(state.writes, ['ai_usage_logs'])
   assert.equal(state.aiCalls.length, 1)
+  const [source] = JSON.parse(state.aiCalls[0].input[1].content).library
+  assert.equal(source.passRating, feedback.pass)
+  assert.equal(source.setupRating, feedback.setup)
+  assert.equal(source.reportedRpe, feedback.rpe)
+  assert.equal(source.afterReportCount, feedback.responses)
+  assert.equal(source.reportedRpeCount, feedback.rpeResponses)
+  assert.deepEqual(response.data.provenance.sources[0], { number: 1, title: source.title, date: '2026-11-06', feedback })
 })
 test('unauthenticated users and swimmers cannot generate', async () => {
   globalThis.fetch = async () => { throw new Error('No external request expected') }

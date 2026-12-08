@@ -56,7 +56,7 @@ import DrylandProgramPage, { DrylandProgramRunner, DrylandHistory } from './dryl
 import ProgramManagementCard from './program-management-card.jsx'
 import WorkoutOccasionChoice from './workout-occasion-choice.jsx'
 import { clearOccasionTarget, hasOccasionTarget, occasionValidationKey } from '../shared/workout-occasion-selection.js'
-import WorkoutGenerator, { WorkoutGenerationResult, WorkoutGenerationButtonContent } from './workout-generator.jsx'
+import WorkoutGenerator, { WorkoutGenerationResult, WorkoutGenerationButtonContent, workoutFeedbackLabel } from './workout-generator.jsx'
 import WorkoutCard, { WorkoutContent, WorkoutMeta } from './workout-card.jsx'
 import { WORKOUT_FOCUSES } from '../shared/workout-focuses.js'
 import { SWIM_WORKBOOK_TYPES } from '../shared/swim-workbook.js'
@@ -2988,7 +2988,7 @@ function CoachView({ accountRole = 'coach', responses, profiles, pendingProfiles
         ) : view === 'community' ? (
           <CoachMessages key={code} code={code} accountId={coachProfile?.id} profiles={groupFilteredProfiles} initialRecipientId={focusedSwimmerId} />
         ) : view === 'workout' ? (
-          <WorkoutEditor code={code} responses={groupFilteredResponses} aiEnabled={aiEnabled} selectedGroups={selectedGroups} availableGroups={availableGroups} />
+          <WorkoutEditor code={code} aiEnabled={aiEnabled} selectedGroups={selectedGroups} availableGroups={availableGroups} />
         ) : view === 'planning' ? (
           <CoachPlanning code={code} selectedGroups={selectedGroups} availableGroups={availableGroups} />
         ) : view === 'competition-calendar' ? (
@@ -3004,7 +3004,7 @@ function CoachView({ accountRole = 'coach', responses, profiles, pendingProfiles
         ) : view === 'app-feedback' ? (
           <>{accountRole === 'superadmin' && <FeedbackInbox key={code} code={code} role="superadmin" />}<CoachAppFeedback code={code} accountRole={accountRole} /></>
         ) : view === 'workout-library' ? (
-          <WorkoutLibrary code={code} responses={responses} />
+          <WorkoutLibrary key={code} code={code} />
         ) : view === 'swimmers' ? (
           <Swimmers competitions={summaryPlanning.competitions} profiles={groupFilteredProfiles} pendingProfiles={pendingProfiles} onProfilesChange={onProfilesChange} responses={groupFilteredResponses} code={code} aiEnabled={aiEnabled} accountRole={accountRole} goalsEnabled={coachVisible('goals')} initialProfileId={focusedSwimmerId} onOpenGoal={(profileId, goalId) => openGoalsForProfile(profileId, goalId)} onCreateGoal={(profileId) => openGoalsForProfile(profileId, '', true)} onOpenTalk={coachVisible('talks') ? (profileId, talkId) => { setTalkNavigation({ profileId, talkId, key: Date.now() }); setView('talks') } : undefined} />
         ) : view === 'competition' ? (
@@ -3949,7 +3949,7 @@ function CoachPlanning({ code, selectedGroups = ['ungdom_orange', 'ungdom_svart'
     setWorkoutToEdit(null)
     setPlanningRevision(value => value + 1)
   }
-  if (workoutToEdit) return <section className="workout-library-edit"><button className="back-button inline" onClick={closeWorkout}>← Tillbaka till veckoplaneringen</button><WorkoutEditor code={code} responses={[]} initialWorkout={workoutToEdit} selectedGroups={selectedGroups} availableGroups={availableGroups} onClose={closeWorkout} /></section>
+  if (workoutToEdit) return <section className="workout-library-edit"><button className="back-button inline" onClick={closeWorkout}>← Tillbaka till veckoplaneringen</button><WorkoutEditor code={code} initialWorkout={workoutToEdit} selectedGroups={selectedGroups} availableGroups={availableGroups} onClose={closeWorkout} /></section>
   const currentDay = todayKey()
   return <section className="coach-planning">
     <div className="period-heading"><div><p className="eyebrow">Planera & följa upp</p><h1>{planningView === 'week' ? 'Veckans grundplan' : planningView === 'blocks' ? 'Träningsblock' : 'Terminsplanering'}</h1><small>{planningView === 'week' ? `Vecka ${isoWeek(days[0].key).week} · ${weekLabel} · ${selectedGroups.map(id => availableGroups.find(([key]) => key === id)?.[1] || id).join(' · ')}` : 'Från terminens riktning till veckans konkreta pass'}</small></div><div className="big-count"><strong>{planningView === 'week' ? days.reduce((sum, day) => sum + groupSwimOccasions(day.activities).length, 0) : cycles.filter((item) => planningView === 'term' ? item.type === 'term' : item.type === 'block').length}</strong><span>{planningView === 'week' ? 'aktiviteter' : planningView === 'term' ? 'terminer' : 'träningsblock'}</span></div></div>
@@ -4460,27 +4460,42 @@ function PlanningDetachButton({ code, plan, onDetached }) {
   return <button type="button" className="text-button planning-detach-button" onClick={detach} title="Koppla loss passet från grundplaneringen">Koppla loss pass</button>
 }
 
-function WorkoutLibrary({ code, responses }) {
-  const [workouts, setWorkouts] = useState([])
+function WorkoutLibrary({ code }) {
+  const [library, setLibrary] = useState(null)
+  const [loadError, setLoadError] = useState('')
   const [filter, setFilter] = useState('all')
   const [category, setCategory] = useState('training')
   const [sort, setSort] = useState('date')
   const [editingWorkout, setEditingWorkout] = useState(null)
   const focusLabels = Object.fromEntries(WORKOUT_FOCUSES)
-  const load = () => apiRequest('/api/workouts?history=true', code).then((data) => setWorkouts(data.workouts || [])).catch(() => {})
-  useEffect(() => { load() }, [code])
-  const editWorkout = (workout) => setEditingWorkout(workout)
+  const load = (signal) => {
+    setLoadError('')
+    return apiRequest('/api/workouts?history=true&feedback=true', code, { signal })
+      .then(setLibrary)
+      .catch(error => { if (!signal?.aborted) setLoadError(error.message) })
+  }
+  useEffect(() => {
+    const controller = new AbortController()
+    load(controller.signal)
+    return () => controller.abort()
+  }, [code])
   const deleteWorkout = async (workout) => {
     if (!confirmDestructive(`Träningspasset “${workout.title || 'utan rubrik'}” för ${workout.date} tas bort permanent och försvinner från passbiblioteket.`)) return
     try { await apiRequest(`/api/workouts?id=${encodeURIComponent(workout.id)}&date=${encodeURIComponent(workout.date)}`, code, { method: 'DELETE' }); await load() } catch (error) { window.alert(error.message) }
   }
   const today = todayKey()
-  const visible = workouts.filter((workout) => (category === 'all' || (category === 'competition' ? ['tavlingsinsim', 'tavling'].includes(workout.focus) : !['tavlingsinsim', 'tavling'].includes(workout.focus))) && (filter === 'all' || (filter === 'upcoming' ? workout.date >= today : workout.date < today))).map((workout) => {
-    const after = responses.filter((item) => item.type === 'after' && dateKey(responseDate(item)) === workout.date)
-    const avg = (key) => { const values = after.map((item) => Number(item[key])).filter(Number.isFinite); return values.length ? (values.reduce((sum, value) => sum + value, 0) / values.length).toFixed(1) : null }
-    return { ...workout, focusLabel: focusLabels[workout.focus] || workout.focus || 'Ingen inriktning', responses: after.length, rpe: avg('rpe'), pass: avg('pass'), setup: avg('setup') }
-  }).sort((a, b) => sort === 'date' ? b.date.localeCompare(a.date) : sort === 'distance' ? (b.distanceMeters || 0) - (a.distanceMeters || 0) : sort === 'duration' ? (b.durationMinutes || 0) - (a.durationMinutes || 0) : sort === 'rpe' ? (Number(b.rpe) || -1) - (Number(a.rpe) || -1) : sort === 'pass' ? (Number(b.pass) || -1) - (Number(a.pass) || -1) : (Number(b.setup) || -1) - (Number(a.setup) || -1))
-  if (editingWorkout) return <section className="workout-library-edit"><button className="back-button inline" onClick={() => { setEditingWorkout(null); load() }}>← Tillbaka till passbiblioteket</button><WorkoutEditor code={code} responses={responses} initialWorkout={editingWorkout} onClose={() => { setEditingWorkout(null); load() }} /></section>
+  const visible = (library?.workouts || []).filter(workout => {
+    const competition = ['tavlingsinsim', 'tavling'].includes(workout.focus)
+    return (category === 'all' || (category === 'competition') === competition)
+      && (filter === 'all' || (filter === 'upcoming') === (workout.date >= today))
+  }).sort((a, b) => {
+    const measurement = { distance: 'distanceMeters', duration: 'durationMinutes' }[sort]
+    if (sort === 'date') return b.date.localeCompare(a.date)
+    if (measurement) return (b[measurement] || 0) - (a[measurement] || 0)
+    return (library.feedback?.[b.id]?.workout[sort] ?? -1) - (library.feedback?.[a.id]?.workout[sort] ?? -1)
+  })
+  const libraryError = loadError || (library && !library.feedback ? 'Kunde inte hämta passomdömena.' : '')
+  if (editingWorkout) return <section className="workout-library-edit"><button className="back-button inline" onClick={() => { setEditingWorkout(null); load() }}>← Tillbaka till passbiblioteket</button><WorkoutEditor code={code} initialWorkout={editingWorkout} onClose={() => { setEditingWorkout(null); load() }} /></section>
   return <section className="workout-library">
     <div className="period-heading"><div><p className="eyebrow">Träningspass och tävlingspass</p><h1>Passbibliotek</h1></div><div className="big-count"><strong>{visible.length}</strong><span>pass</span></div></div>
     <div className="library-controls">
@@ -4489,15 +4504,18 @@ function WorkoutLibrary({ code, responses }) {
       <label>Sortera efter<select value={sort} onChange={(event) => setSort(event.target.value)}><option value="date">Datum</option><option value="distance">Distans</option><option value="duration">Tid</option><option value="rpe">RPE</option><option value="pass">Passbetyg</option><option value="setup">Upplägg</option></select></label>
     </div>
     <small className="workout-library-category-note">Tävlingsinsim och tävling visas under Tävlingsrelaterat. Äldre pass utan vald inriktning behöver märkas manuellt.</small>
+    {!library && !libraryError && <p role="status">Hämtar pass och omdömen…</p>}
+    {libraryError && <p role="alert">{libraryError} <button type="button" className="text-button" onClick={() => load()}>Försök igen</button></p>}
     {visible.length ? <div className="workout-library-list">{visible.map((workout) => {
       const incomplete = !workout.title || !workout.content || !focusLabels[workout.focus]
+      const feedback = library.feedback?.[workout.id]
       return <article key={workout.id} className={`${workout.date >= today ? 'upcoming' : ''}${incomplete ? ' incomplete' : ''}`}>
-        <div className="workout-library-title"><div><p className="eyebrow">{new Date(`${workout.date}T12:00:00`).toLocaleDateString('sv-SE', { weekday: 'long', day: 'numeric', month: 'long' })}</p><h2>{workout.title || 'Pass utan rubrik'}</h2><span className="workout-focus-pill">{workout.focusLabel}</span></div>{incomplete && <span className="workout-incomplete-flag" title="Passet behöver kompletteras">⚑</span>}</div>
+        <div className="workout-library-title"><div><p className="eyebrow">{new Date(`${workout.date}T12:00:00`).toLocaleDateString('sv-SE', { weekday: 'long', day: 'numeric', month: 'long' })}</p><h2>{workout.title || 'Pass utan rubrik'}</h2><span className="workout-focus-pill">{focusLabels[workout.focus] || workout.focus || 'Ingen inriktning'}</span></div>{incomplete && <span className="workout-incomplete-flag" title="Passet behöver kompletteras">⚑</span>}</div>
         <p className="workout-content-preview">{workout.content}</p>
-        <div className="workout-library-stats"><span>{workout.distanceMeters ? `${workout.distanceMeters.toLocaleString('sv-SE')} m` : '– m'}</span><span>{workout.durationMinutes ? `${workout.durationMinutes} min` : '– min'}</span><span>{workout.responses ? `${workout.responses} svar` : 'Inga svar'}</span><span>{workout.pass ? `Pass ${workout.pass}/5` : 'Pass –'}</span><span>{workout.rpe ? `RPE ${workout.rpe}/10` : 'RPE –'}</span></div>
-        <details className="workout-library-details"><summary>Visa hela passet</summary><button type="button" className="secondary-button workout-edit-button" onClick={() => editWorkout(workout)}>Redigera pass</button><WorkoutContent content={workout.content} />{workout.note && <aside><strong>Kommentar från tränaren</strong>{workout.note}</aside>}</details>
+        <div className="workout-library-stats"><span>{workout.distanceMeters ? `${workout.distanceMeters.toLocaleString('sv-SE')} m` : '– m'}</span><span>{workout.durationMinutes ? `${workout.durationMinutes} min` : '– min'}</span>{feedback && <span>{workoutFeedbackLabel(feedback.workout, feedback.day)}</span>}</div>
+        <details className="workout-library-details"><summary>Visa hela passet</summary><button type="button" className="secondary-button workout-edit-button" onClick={() => setEditingWorkout(workout)}>Redigera pass</button><WorkoutContent content={workout.content} />{workout.note && <aside><strong>Kommentar från tränaren</strong>{workout.note}</aside>}</details>
       </article>
-    })}</div> : <p className="empty">Inga pass matchar urvalet ännu.</p>}
+    })}</div> : library && <p className="empty">Inga pass matchar urvalet ännu.</p>}
   </section>
 }
 
@@ -4941,24 +4959,10 @@ function localDateValue() {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
 }
 
-function rankWorkoutLibrary(workouts, responses, criteria, focusPreference) {
-  const answersByDate = new Map()
-  for (const item of responses) {
-    if (item.type !== 'after') continue
-    const key = dateKey(responseDate(item))
-    if (!answersByDate.has(key)) answersByDate.set(key, [])
-    answersByDate.get(key).push(item)
-  }
-  return workouts.map((workout) => {
-    const answers = answersByDate.get(workout.date) || []
-    const average = (key) => {
-      const values = answers.map((item) => item[key]).filter((value) => value != null && Number.isFinite(Number(value))).map(Number)
-      return values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null
-    }
-    return { ...workout, pass: average('pass'), rpe: average('rpe') }
-  }).sort((a, b) => {
+function rankWorkoutLibrary(workouts, feedback, criteria, focusPreference) {
+  return workouts.map(workout => ({ ...workout, feedback: feedback?.[workout.id]?.workout })).sort((a, b) => {
     for (const key of criteria) {
-      const value = (workout) => key === 'focus' ? (focusPreference ? Number(workout.focus === focusPreference) : Number(Boolean(workout.focus))) : key === 'distance' ? (workout.distanceMeters || 0) : key === 'duration' ? (workout.durationMinutes || 0) : (workout[key] ?? -1)
+      const value = (workout) => key === 'focus' ? (focusPreference ? Number(workout.focus === focusPreference) : Number(Boolean(workout.focus))) : key === 'distance' ? (workout.distanceMeters || 0) : key === 'duration' ? (workout.durationMinutes || 0) : (workout.feedback?.[key] ?? -1)
       const difference = value(b) - value(a)
       if (difference) return difference
     }
@@ -4966,7 +4970,7 @@ function rankWorkoutLibrary(workouts, responses, criteria, focusPreference) {
   })
 }
 
-function WorkoutEditor({ code, responses, aiEnabled = true, initialWorkout = null, onClose, selectedGroups = ['ungdom_orange', 'ungdom_svart', 'junior'], availableGroups = [['ungdom_orange', 'Ungdom Orange'], ['ungdom_svart', 'Ungdom Svart'], ['junior', 'Junior']] }) {
+function WorkoutEditor({ code, aiEnabled = true, initialWorkout = null, onClose, selectedGroups = ['ungdom_orange', 'ungdom_svart', 'junior'], availableGroups = [['ungdom_orange', 'Ungdom Orange'], ['ungdom_svart', 'Ungdom Svart'], ['junior', 'Junior']] }) {
   const blankWorkout = () => ({ title: '', content: '', note: '', focus: '', distanceMeters: '', durationMinutes: '', timeOfDay: '', targetGroups: selectedGroups.length ? selectedGroups : availableGroups.map(([value]) => value) })
   const [date, setDate] = useState(initialWorkout?.date || localDateValue())
   const [form, setForm] = useState(initialWorkout || blankWorkout())
@@ -4981,9 +4985,8 @@ function WorkoutEditor({ code, responses, aiEnabled = true, initialWorkout = nul
   const [transcribing, setTranscribing] = useState(false)
   const recorderRef = useRef(null)
   const [saved, setSaved] = useState(false)
-  const [library, setLibrary] = useState([])
+  const [library, setLibrary] = useState(null)
   const [libraryOpen, setLibraryOpen] = useState(false)
-  const [libraryLoaded, setLibraryLoaded] = useState(false)
   const [libraryLoading, setLibraryLoading] = useState(false)
   const [libraryError, setLibraryError] = useState('')
   const [librarySearch, setLibrarySearch] = useState('')
@@ -5008,13 +5011,14 @@ function WorkoutEditor({ code, responses, aiEnabled = true, initialWorkout = nul
   const visibleExistingWorkouts = existingWorkouts.filter((workout) => selectedGroups.length === availableGroups.length || workout.targetGroups?.some((group) => selectedGroups.includes(group)))
   const loadLibrary = async () => {
     setLibraryOpen(true)
-    if (libraryLoaded || libraryLoading) return
+    if (library?.feedback || libraryLoading) return
     setLibraryLoading(true); setLibraryError('')
     const controller = new AbortController()
     const timeout = window.setTimeout(() => controller.abort(), 15000)
     try {
-      const data = await apiRequest('/api/workouts?library=true', code, { signal: controller.signal })
-      setLibrary((data.workouts || []).filter((workout) => workout.focus !== 'tavling')); setLibraryLoaded(true)
+      const data = await apiRequest('/api/workouts?library=true&feedback=true', code, { signal: controller.signal })
+      setLibrary(data)
+      if (!data.feedback) setLibraryError('Kunde inte hämta passomdömena.')
     } catch (error) { setLibraryError(controller.signal.aborted ? 'Hämtningen tog för lång tid. Försök igen.' : error.message) }
     finally { window.clearTimeout(timeout); setLibraryLoading(false) }
   }
@@ -5038,7 +5042,7 @@ function WorkoutEditor({ code, responses, aiEnabled = true, initialWorkout = nul
     setExistingWorkouts((current) => [...current.filter((item) => !data.workouts.some((saved) => saved.id === item.id)), ...data.workouts])
     setDate(publication.date); setForm(data.workouts[0]); setPublishedAlternatives(data.workouts.length); setSaved(true); setWorkbookImport(null)
   }
-  const rankedLibrary = useMemo(() => rankWorkoutLibrary(library, responses, criteria, focusPreference), [library, responses, criteria, focusPreference])
+  const rankedLibrary = useMemo(() => rankWorkoutLibrary(library?.workouts || [], library?.feedback, criteria, focusPreference), [library, criteria, focusPreference])
   const matchingLibrary = useMemo(() => {
     const search = librarySearch.trim().toLocaleLowerCase('sv-SE')
     return search ? rankedLibrary.filter((workout) => `${workout.title} ${WORKOUT_FOCUSES.find(([value]) => value === workout.focus)?.[1] || workout.focus} ${workout.date}`.toLocaleLowerCase('sv-SE').includes(search)) : rankedLibrary
@@ -5053,9 +5057,15 @@ function WorkoutEditor({ code, responses, aiEnabled = true, initialWorkout = nul
     generatingRef.current = true
     setGenerating(true); setGenerationResult(null)
     try {
-      const history = await apiRequest('/api/workouts?history=true', code)
+      const history = await apiRequest('/api/workouts?history=true&feedback=true', code)
+      if (!history.feedback) throw new Error('Kunde inte hämta betyg och RPE för passförslaget. Försök igen.')
       const targetRpe = Number(settings.rpe.split('–')[0]) + 0.5
-      const source = rankWorkoutLibrary((history.workouts || []).filter((workout) => workout.focus !== 'tavling' && workout.content?.trim()), responses, criteria, settings.focus).sort((a, b) => Number(b.focus === settings.focus) - Number(a.focus === settings.focus) || (b.pass ?? -1) - (a.pass ?? -1) || Math.abs((a.rpe ?? 99) - targetRpe) - Math.abs((b.rpe ?? 99) - targetRpe)).slice(0, 8)
+      const candidates = (history.workouts || []).filter(workout => workout.focus !== 'tavling' && workout.content?.trim())
+      const source = rankWorkoutLibrary(candidates, history.feedback, criteria, settings.focus).sort((a, b) =>
+        Number(b.focus === settings.focus) - Number(a.focus === settings.focus)
+        || (b.feedback?.pass ?? -1) - (a.feedback?.pass ?? -1)
+        || Math.abs((a.feedback?.rpe ?? 99) - targetRpe) - Math.abs((b.feedback?.rpe ?? 99) - targetRpe)
+      ).slice(0, 8)
       const data = await apiRequest('/api/workouts', code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'generate-from-library', ...settings, request: String(settings.request || '').slice(0, 300), library: source }) })
       if (data.error) throw new Error(data.error)
       if (!data.draft?.content) throw new Error('Inget passförslag kunde hämtas. Försök igen.')
@@ -5150,14 +5160,14 @@ function WorkoutEditor({ code, responses, aiEnabled = true, initialWorkout = nul
       {libraryOpen && <section className="workout-picker">
         <div className="workout-picker-head"><div><h3>Välj ett tidigare pass</h3><small>Sök bland tidigare pass eller sortera efter dina prioriteringar.</small></div><button type="button" className="text-button" onClick={() => setLibraryOpen(false)}>Stäng</button></div>
         {libraryLoading && <p role="status">Hämtar passöversikten…</p>}
-        {libraryError && <div className="workout-picker-error" role="alert"><span>{libraryError}</span>{!libraryLoaded && <button type="button" className="secondary-button" onClick={loadLibrary}>Försök igen</button>}</div>}
-        {libraryLoaded && <>
+        {libraryError && <div className="workout-picker-error" role="alert"><span>{libraryError}</span><button type="button" className="secondary-button" onClick={loadLibrary}>Försök igen</button></div>}
+        {library && <>
           <label className="workout-picker-search">Sök pass<input type="search" value={librarySearch} onChange={(event) => { setLibrarySearch(event.target.value); setLibraryVisibleCount(20) }} placeholder="Rubrik, inriktning eller datum" /></label>
           <p>Välj upp till tre prioriteringar. Bäst match hamnar först.</p>
           <div className="workout-picker-criteria">{[0, 1, 2].map((index) => <label key={index}>{index + 1}. prioritet<select value={criteria[index]} onChange={(event) => { const next = [...criteria]; next[index] = event.target.value; setCriteria(next) }}><option value="focus">Huvudinriktning</option><option value="pass">Passbetyg</option><option value="rpe">RPE</option><option value="distance">Meter</option><option value="duration">Tidsåtgång</option></select></label>)}</div>
           {criteria.includes('focus') && <label className="workout-focus-preference">Vilken huvudinriktning?<select value={focusPreference} onChange={(event) => setFocusPreference(event.target.value)}><option value="">Alla inriktningar</option>{WORKOUT_FOCUSES.filter(([value]) => value !== 'tavling').map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></label>}
-          <small className="workout-picker-count">Visar {Math.min(libraryVisibleCount, matchingLibrary.length)} av {matchingLibrary.length} matchande pass{library.length >= 1000 ? ' · de 1 000 senaste finns i listan' : ''}.</small>
-          <div className="workout-picker-list">{matchingLibrary.slice(0, libraryVisibleCount).map((workout) => <button type="button" key={workout.id} disabled={Boolean(selectingLibraryId)} onClick={() => chooseLibraryWorkout(workout)}><span><strong>{workout.title}</strong><small>{workout.date} · {WORKOUT_FOCUSES.find(([value]) => value === workout.focus)?.[1] || 'Ingen inriktning'} · {workout.distanceMeters ? `${workout.distanceMeters} m` : 'meter saknas'} · {workout.pass != null ? `Pass ${workout.pass.toFixed(1)}/5` : 'inget betyg'}</small></span><b>{selectingLibraryId === workout.id ? 'Hämtar…' : 'Välj →'}</b></button>)}{!matchingLibrary.length && <p className="empty">{library.length ? 'Inga pass matchar sökningen.' : 'Inga tidigare pass finns i biblioteket.'}</p>}</div>
+          <small className="workout-picker-count">Visar {Math.min(libraryVisibleCount, matchingLibrary.length)} av {matchingLibrary.length} matchande pass{library.workouts.length >= 1000 ? ' · de 1 000 senaste finns i listan' : ''}.</small>
+          <div className="workout-picker-list">{matchingLibrary.slice(0, libraryVisibleCount).map((workout) => <button type="button" key={workout.id} disabled={Boolean(selectingLibraryId)} onClick={() => chooseLibraryWorkout(workout)}><span><strong>{workout.title}</strong><small>{workout.date} · {WORKOUT_FOCUSES.find(([value]) => value === workout.focus)?.[1] || 'Ingen inriktning'} · {workout.distanceMeters ? `${workout.distanceMeters} m` : 'meter saknas'}</small>{library.feedback && <small>{workoutFeedbackLabel(workout.feedback, library.feedback[workout.id]?.day)}</small>}</span><b>{selectingLibraryId === workout.id ? 'Hämtar…' : 'Välj →'}</b></button>)}{!matchingLibrary.length && <p className="empty">{library.workouts.length ? 'Inga pass matchar sökningen.' : 'Inga tidigare pass finns i biblioteket.'}</p>}</div>
           {libraryVisibleCount < matchingLibrary.length && <button type="button" className="secondary-button workout-picker-more" onClick={() => setLibraryVisibleCount((count) => count + 20)}>Visa fler pass ↓</button>}
         </>}
       </section>}

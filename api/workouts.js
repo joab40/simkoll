@@ -32,6 +32,7 @@ import { loadHiddenCalendarActivities, visibleCalendarActivities, setCalendarVis
 import { driveApiKey, loadDriveConfig, listDriveFolder, verifyDriveFolder, saveDriveSettings } from '../server/drive-settings.js'
 import { planningAddDays } from '../shared/weekly-planning.js'
 import { analyticsRows } from '../server/analytics-rows.js'
+import { loadWorkoutLibraryFeedback } from '../server/workout-library-feedback.js'
 import { competitionEntryRoster } from '../shared/competition-entry-status.js'
 import { handleSwimmerAssistant } from '../server/swimmer-assistant.js'
 import { SWIM_WORKBOOK_MAX_SHEETS } from '../shared/swim-workbook.js'
@@ -987,15 +988,19 @@ export default async function handler(request, response) {
         if (!result.ok) throw new Error(`Coach notes GET failed: ${result.status} ${await result.text()}`)
         return sendJson(response, 200, { notes: (await result.json()).map(publicCoachNote) })
       }
-      if (role === 'coach' && request.query?.history === 'true') {
-        const result = await supabaseRequest('daily_workouts?select=*&order=workout_date.desc&limit=200')
-        if (!result.ok) throw new Error(`Workout history GET failed: ${result.status} ${await result.text()}`)
-        return sendJson(response, 200, { workouts: (await result.json()).map((item) => publicWorkout(item)) })
-      }
-      if (role === 'coach' && request.query?.library === 'true') {
-        const result = await supabaseRequest('daily_workouts?select=id,workout_date,title,focus,distance_meters,duration_minutes,time_of_day,target_groups,updated_at&or=(focus.is.null,focus.neq.tavling)&order=workout_date.desc,created_at.desc&limit=1000')
+      if (role === 'coach' && (request.query?.history === 'true' || request.query?.library === 'true')) {
+        const includeDetails = request.query.history === 'true'
+        const limit = includeDetails ? 200 : 1000
+        const select = includeDetails ? '*' : 'id,workout_date,title,focus,distance_meters,duration_minutes,time_of_day,target_groups,updated_at'
+        const focusFilter = includeDetails ? '' : '&or=(focus.is.null,focus.neq.tavling)'
+        const result = await supabaseRequest(`daily_workouts?select=${select}${focusFilter}&order=workout_date.desc,created_at.desc,id.asc&limit=${limit}`)
         if (!result.ok) throw new Error(`Workout library GET failed: ${result.status} ${await result.text()}`)
-        return sendJson(response, 200, { workouts: (await result.json()).map((item) => publicWorkout(item, { includeDetails: false })) })
+        const workouts = (await result.json()).map(item => publicWorkout(item, { includeDetails }))
+        if (request.query?.feedback !== 'true') return sendJson(response, 200, { workouts })
+        response.setHeader('Cache-Control', 'private, no-store')
+        const oldestPartialDate = workouts.length === limit ? workouts.at(-1)?.date : undefined
+        const feedback = await loadWorkoutLibraryFeedback(workouts, { oldestPartialDate }).catch(() => null)
+        return sendJson(response, 200, { workouts, feedback })
       }
       if (request.query?.planningWorkout !== undefined) {
         if (role !== 'swimmer' || !profile) return sendJson(response, 403, { error: 'Logga in på din simmarprofil för att öppna passet.' })

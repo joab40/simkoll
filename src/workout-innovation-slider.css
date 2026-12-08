@@ -11,4 +11,6 @@
 .workout-generator-result { display: grid; gap: 8px; margin: 0 0 20px; padding: 16px 20px; border: 1px solid #bbd9ce; border-radius: 16px; background: #eff8f1; overflow-wrap: anywhere; }
 .workout-generator-result p { margin: 0; font-size: 14px; line-height: 1.5; }
 .workout-generator-result small { color: #536d70; }
+.workout-generation-sources { display: grid; gap: 8px; margin: 8px 0 0; padding: 0; list-style: none; }
+.workout-generation-sources li { display: grid; gap: 3px; padding: 8px 12px; border: 1px solid #d5e6db; border-radius: 8px; }
 @media (max-width: 480px) { .workout-innovation { padding: 14px; } }

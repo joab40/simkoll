@@ -2,6 +2,28 @@ import React from 'react'
 import WorkoutInnovationSlider from './workout-innovation-slider.jsx'
 import './workout-generation-progress.css'
 
+const feedbackNumber = new Intl.NumberFormat('sv-SE', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+const feedbackMetrics = [['pass', 'Passbetyg', 5], ['setup', 'Upplägg', 5], ['rpe', 'RPE', 10]]
+
+export function workoutFeedbackLabel(feedback, dayFeedback) {
+  const hasMetrics = summary => feedbackMetrics.some(([key]) => Number.isFinite(summary?.[key]))
+  const forDay = !hasMetrics(feedback) && hasMetrics(dayFeedback)
+  const summary = forDay ? dayFeedback : feedback
+  const metrics = feedbackMetrics
+    .filter(([key]) => Number.isFinite(summary?.[key]))
+    .map(([key, label, max]) => {
+      const count = summary[`${key}Responses`]
+      const sample = Number.isInteger(count) && count < summary.responses ? ` (${count} svar)` : ''
+      return `${label} ${feedbackNumber.format(summary[key])}/${max}${sample}`
+    })
+  if (!metrics.length) return 'Inga betyg eller RPE'
+  return [
+    forDay ? 'Omdömen för dagen' : '',
+    ...metrics,
+    summary.responses ? `${summary.responses} svar` : '',
+  ].filter(Boolean).join(' · ')
+}
+
 export function WorkoutGenerationButtonContent({ generating, idleLabel = 'Skapa passförslag →' }) {
   return <span className="workout-generation-button-content">{generating && <span className="workout-generation-spinner" aria-hidden="true" />}<span>{generating ? 'Skapar passförslag…' : idleLabel}</span></span>
 }
@@ -31,7 +53,13 @@ export default function WorkoutGenerator({ generator, setGenerator, generating, 
 export function WorkoutGenerationResult({ result }) {
   return <section className="workout-generator-result" aria-label="Underlag för passförslaget">
     <strong role="status">✓ Utkast klart · {result.mode}</strong>
-    <p><b>Biblioteksreferenser:</b> {result.sources?.length ? result.sources.map((source) => source.title).join(' · ') : 'Inga använda'}</p>
+    {result.sources?.length ? <div>
+      <strong>Pass som användes</strong>
+      <ul className="workout-generation-sources">{result.sources.map(source => <li key={source.number}>
+        <strong>{source.title}</strong>
+        <small>{[source.date, workoutFeedbackLabel(source.feedback)].filter(Boolean).join(' · ')}</small>
+      </li>)}</ul>
+    </div> : <p>Inga bibliotekspass användes.</p>}
     <p><b>Nytt/anpassat:</b> {result.changes}</p>
     <small>{result.model} · Inte publicerat. Granska serier, totalsumma och intervall innan du sparar.</small>
   </section>

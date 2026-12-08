@@ -41,6 +41,66 @@ test('full workout details are loaded only when a coach selects one', async () =
   assert.equal(response.data.workout.note, row.note)
 })
 
+test('historical feedback comes from complete workout dates and stays with the right pass', async () => {
+  const morning = { ...row, workout_date: '2026-11-06', time_of_day: 'morning' }
+  const evening = { ...morning, id: 'evening', time_of_day: 'afternoon' }
+  const older = { ...morning, id: 'older', workout_date: '2026-10-26' }
+  const recent = { ...morning, id: 'recent', workout_date: '2026-12-01' }
+  const earlyReport = { activity_date: morning.workout_date, day_type: 'after', activity_type: 'swim', pass_rating: 5, rpe: 6, setup_rating: 3 }
+  const reports = [
+    { ...earlyReport, workout_reference: `workout:${morning.id}` },
+    { ...earlyReport, session_slot: 'morning_swim', pass_rating: null, rpe: 8, setup_rating: null },
+    { ...earlyReport, workout_reference: 'plan:linked', pass_rating: 3, rpe: 4, setup_rating: null },
+    { ...earlyReport, pass_rating: 1, rpe: 9 },
+    { ...earlyReport, session_slot: 'morning_swim', profile_id: 'test-profile' },
+    { ...earlyReport, activity_type: 'strength', rpe: 10 },
+    { ...earlyReport, personal_session_id: 'personal', rpe: 10 },
+    { ...earlyReport, planned_completion: 'no', rpe: 10 },
+    { ...earlyReport, day_type: 'before', rpe: 10 },
+    { ...earlyReport, activity_date: older.workout_date, activity_type: null, rpe: 5 },
+    ...Array.from({ length: 2050 }, () => ({ ...earlyReport, activity_date: recent.workout_date })),
+  ]
+  const offsets = []
+  globalThis.fetch = async (url) => {
+    const { pathname, searchParams } = new URL(url)
+    if (pathname.endsWith('/daily_workouts')) return Response.json([recent, evening, morning, older])
+    if (pathname.endsWith('/profiles')) return Response.json([{ id: 'test-profile' }])
+    if (pathname.endsWith('/training_plans')) return Response.json([{ id: 'linked', plan_date: evening.workout_date, source_workout_id: evening.id }])
+    assert.ok(pathname.endsWith('/responses'))
+    assert.equal(searchParams.get('activity_date'), 'in.(2026-12-01,2026-11-06,2026-10-26)')
+    assert.equal(searchParams.get('day_type'), 'eq.after')
+    assert.equal(searchParams.get('personal_session_id'), 'is.null')
+    assert.equal(searchParams.get('order'), 'activity_date.asc,id.asc')
+    assert.doesNotMatch(searchParams.get('select'), /comment/)
+    const offset = Number(searchParams.get('offset'))
+    offsets.push(offset)
+    return Response.json(reports.filter(report => report.day_type === 'after' && !report.personal_session_id)
+      .sort((a, b) => a.activity_date.localeCompare(b.activity_date)).slice(offset, offset + Number(searchParams.get('limit'))))
+  }
+  const { code: status, data } = await call({ history: 'true', feedback: 'true' })
+  assert.equal(status, 200)
+  assert.deepEqual(offsets, [0, 500, 1000, 1500, 2000])
+  assert.deepEqual(data.feedback[morning.id].workout, { responses: 2, pass: 5, passResponses: 1, setup: 3, setupResponses: 1, rpe: 7, rpeResponses: 2 })
+  assert.equal(data.feedback[evening.id].workout.rpe, 4)
+  assert.equal(data.feedback[evening.id].workout.setup, null)
+  assert.equal(data.feedback[morning.id].day.rpe, 9)
+  assert.equal(data.feedback[older.id].workout.rpe, 5)
+  assert.equal(data.feedback[recent.id].workout.rpeResponses, 2050)
+})
+
+test('an unavailable feedback read keeps the workouts available without reporting false zeroes', async () => {
+  globalThis.fetch = async (url) => {
+    const table = new URL(url).pathname.split('/').at(-1)
+    if (table === 'daily_workouts') return Response.json([row])
+    if (table === 'responses') return new Response(null, { status: 503 })
+    return Response.json([])
+  }
+  const response = await call({ library: 'true', feedback: 'true' })
+  assert.equal(response.code, 200)
+  assert.equal(response.data.workouts[0].id, row.id)
+  assert.equal(response.data.feedback, null)
+})
+
 test('invalid IDs and unauthenticated library access are rejected before database reads', async () => {
   globalThis.fetch = async () => { throw new Error('No database request expected') }
   assert.equal((await call({ libraryItem: 'not-an-id' })).code, 400)
