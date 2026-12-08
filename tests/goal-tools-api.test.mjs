@@ -112,6 +112,53 @@ test('a coach can request the name and emoji of the swimmer who owns each goal',
   assert.equal(result.data.goals[0].profileId, profileId)
   assert.deepEqual(result.data.goals[0].owner, { displayName: 'Kim', emoji: '🐬' })
 })
+test('only coaches can archive and restore a goal, and repeated requests preserve its status', async () => {
+  const goalId = '33333333-3333-4333-8333-333333333333'
+  let record = { id: goalId, profile_id: profileId, title: 'Vändning', status: 'paused', archived_at: null }
+  globalThis.fetch = async (url, options = {}) => {
+    const request = new URL(url)
+    assert.ok(request.pathname.endsWith('/development_goals'))
+    assert.equal(request.searchParams.get('id'), `eq.${goalId}`)
+    if (options.method !== 'PATCH') return json([record])
+    const change = JSON.parse(options.body)
+    assert.deepEqual(Object.keys(change), ['archived_at'])
+    const archiving = change.archived_at !== null
+    assert.equal(request.searchParams.get('archived_at'), archiving ? 'is.null' : 'not.is.null')
+    if (archiving === Boolean(record.archived_at)) return json([])
+    record = { ...record, ...change }
+    return json([record])
+  }
+  const archive = { action: 'set-goal-archived', goalId, archived: true }
+  assert.equal((await call(archive, 'fixture-swimmer')).code, 403)
+  const archived = await call(archive)
+  assert.equal(archived.code, 200)
+  assert.ok(Number.isFinite(Date.parse(archived.data.archivedAt)))
+  assert.equal((await call(archive)).data.archivedAt, archived.data.archivedAt)
+  assert.deepEqual((await call({ ...archive, archived: false })).data, { archivedAt: null })
+  assert.equal(record.status, 'paused')
+  assert.equal(record.title, 'Vändning')
+})
+test('coach archive reads retain goal history and ordinary lists request current goals', async () => {
+  const goalId = '33333333-3333-4333-8333-333333333333'
+  const archiveDate = '2026-12-08T10:00:00Z'
+  let filters = []
+  globalThis.fetch = async (url) => {
+    const request = new URL(url)
+    if (request.pathname.endsWith('/development_goals')) {
+      const filter = request.searchParams.get('archived_at')
+      filters.push(filter)
+      return json(filter ? [] : [{ id: goalId, profile_id: profileId, archived_at: archiveDate, status: 'complete' }])
+    }
+    if (request.pathname.endsWith('/goal_updates')) return json([{ id: 'reply', goal_id: goalId, content: 'Bra jobbat' }])
+    throw new Error('Unexpected fixture route')
+  }
+  const archive = await call(null, coach, { method: 'GET', query: { includeArchived: 'true' } })
+  assert.equal(archive.code, 200)
+  assert.equal(archive.data.goals[0].archivedAt, archiveDate)
+  assert.equal(archive.data.goals[0].updates[0].content, 'Bra jobbat')
+  assert.deepEqual((await call(null, coach, { method: 'GET' })).data.goals, [])
+  assert.deepEqual(filters, [null, 'is.null'])
+})
 test('swimmer GET ignores requested profile and signs images only for session profile goals', async () => {
   const image_path = `${profileId}/33333333-3333-4333-8333-333333333333.png`
   let signed = 0
@@ -123,13 +170,14 @@ test('swimmer GET ignores requested profile and signs images only for session pr
       assert(path.includes(`profile_id=eq.${profileId}`))
       assert(!path.includes('someone-else'))
       assert.equal(new URL(url).searchParams.get('select'), '*')
+      assert.equal(new URL(url).searchParams.get('archived_at'), 'is.null')
       return json([{ id: 'goal-one', profile_id: profileId, image_path }])
     }
     if (path.includes('/goal_updates?')) return json([])
     if (path.includes('/object/sign/')) { signed++; assert(path.includes(image_path)); return json({ signedURL: '/object/sign/goal-analysis-images/fixture?token=test' }) }
     throw new Error('Unexpected fixture route')
   }
-  const result = await call(null, 'fixture-swimmer', { method: 'GET', query: { profileId: 'someone-else', owners: 'true' }, headers: { 'x-simkoll-code': 'fixture-swimmer', cookie: 'simkoll_session=fixture' } })
+  const result = await call(null, 'fixture-swimmer', { method: 'GET', query: { profileId: 'someone-else', owners: 'true', includeArchived: 'true' }, headers: { 'x-simkoll-code': 'fixture-swimmer', cookie: 'simkoll_session=fixture' } })
   assert.equal(result.code, 200)
   assert.equal(result.data.goals[0].profileId, profileId)
   assert.equal(result.data.goals[0].hasImage, true)

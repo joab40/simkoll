@@ -140,10 +140,10 @@ export async function loadSwimmerAssistantContext(profile, selection, read = sup
     for (const [table, fields, label] of [
       ['season_swim_goals', 'title,target_sessions_per_week,start_date,end_date,active', 'Simmål'],
       ['cross_training_goals', 'strength_sessions_per_week,dryland_sessions_per_week,start_date,end_date', 'Land-/styrkemål'],
-      ['development_goals', 'title,description,next_step,start_date,target_date,status', 'Utvecklingsmål'],
+      ['development_goals', 'title,description,next_step,start_date,target_date,status,archived_at', 'Utvecklingsmål'],
     ]) {
       const goals = await rows(`${table}?${owner}&start_date=lte.${end}&select=${fields},id&order=start_date.asc,id.asc`, label)
-      for (const row of goals || []) if (!(row.end_date && row.end_date < start)) add('goals', label, row.start_date, pick(row, fields))
+      for (const row of goals || []) if (!(row.end_date && row.end_date < start)) add('goals', row.archived_at ? 'Arkiverat utvecklingsmål' : label, row.start_date, pick(row, fields))
     }
   }
   if (wanted('goals') || wanted('coachNotes')) {

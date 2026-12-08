@@ -55,7 +55,7 @@ export async function loadTrainingDiary(profile, start, end, { includeReflection
     read(`strength_program_logs?${owner}&${within('session_date')}&select=${overview ? 'session_date,pass_number,assignment_id' : summaryOnly ? 'session_date,pass_number' : '*'}&order=session_date.asc,id.asc`, 'styrkeloggar', true),
     summaryOnly ? [] : read(`program_assignments?${owner}&select=id,training_programs(${overview ? 'title' : 'title,content'})&order=id.asc`, 'styrkeprogram', true),
     includeResults ? read(`competition_results?${owner}&${within('result_date')}&select=id,result_date,event,pool,swim_time,result_time,competition_name,source&order=result_date.asc,id.asc`, 'tävlingsresultat', true) : [],
-    includeGoals ? read(`development_goals?${owner}&start_date=lte.${end}&select=id,title,description,next_step,start_date,target_date,status&order=start_date.desc,id.asc`, 'utvecklingsmål', true) : [],
+    includeGoals ? read(`development_goals?${owner}&archived_at=is.null&start_date=lte.${end}&select=id,title,description,next_step,start_date,target_date,status&order=start_date.desc,id.asc`, 'utvecklingsmål', true) : [],
     includeReflections ? read(`training_diary_reflections?${owner}&${within('activity_date')}&select=entry_key,activity_date,what_worked,next_time,updated_at&order=activity_date.asc,id.asc`, 'dagboksanteckningar (kräver migration 095)', true) : Promise.resolve([]),
     compact || end < today ? [] : read(`workout_unlocks?${owner}&workout_date=eq.${today}&select=profile_id&order=profile_id.asc`, 'dagens passåtkomst'),
     read(`dryland_program_logs?${owner}&${within('session_date')}&select=${drylandSelect}&order=session_date.asc,id.asc`, 'landträningsloggar (kräver SQL 111)', true),

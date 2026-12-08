@@ -160,7 +160,7 @@ async function answerAssistant(request, role, profile, webappSettings) {
     sources.goals ? freshAssistantRows(`cross_training_goals?profile_id=eq.${profileFilter}&select=strength_sessions_per_week,dryland_sessions_per_week,start_date,end_date&order=start_date.desc&limit=20`) : null,
     sources.training ? freshAssistantRows(`personal_training_sessions?profile_id=eq.${profileFilter}&select=activity_type,session_slot,session_date,source&order=session_date.desc&limit=200`) : null,
     profile && (sources.schedule || sources.training) ? freshAssistantRows(`planned_training_sessions?profile_id=eq.${profileFilter}&select=planned_date,session_slot,week_start&order=planned_date.asc&limit=200`) : null,
-    sources.goals ? freshAssistantRows(`development_goals?profile_id=eq.${profileFilter}&select=title,description,next_step,target_date,status&order=updated_at.desc&limit=30`) : null,
+    sources.goals ? freshAssistantRows(`development_goals?profile_id=eq.${profileFilter}&archived_at=is.null&select=title,description,next_step,target_date,status&order=updated_at.desc&limit=30`) : null,
     sources.entries ? freshAssistantRows(`competition_entries?profile_id=eq.${profileFilter}&select=competition_id,event_id,status,submitted_at&order=created_at.desc&limit=200`) : null,
     sources.talks ? freshAssistantRows(`development_talks?swimmer_id=eq.${profileFilter}&select=meeting_date,status,swimmer_answers,agreement,follow_up_date,enabled,updated_at&order=meeting_date.desc,created_at.desc&limit=5`) : null,
     sources.messages ? assistantCoachMessages() : null,

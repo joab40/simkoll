@@ -100,7 +100,7 @@ async function readBounded(response) {
 }
 
 async function updateAttachment(goal, fields, deps) {
-  const result = await db(deps)(`development_goals?id=eq.${goal.id}&profile_id=eq.${goal.profile_id}&updated_at=eq.${encodeURIComponent(goal.updated_at)}`, { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ ...fields, updated_at: new Date().toISOString() }) })
+  const result = await db(deps)(`development_goals?id=eq.${goal.id}&profile_id=eq.${goal.profile_id}&archived_at=is.null&updated_at=eq.${encodeURIComponent(goal.updated_at)}`, { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ ...fields, updated_at: new Date().toISOString() }) })
   if (!result.ok) throw fail('Bilagan kunde inte sparas. Öppna målet igen och kontrollera innan du försöker på nytt.', 502)
   const [saved] = await result.json()
   if (!saved) throw fail('Målet har ändrats av någon annan. Öppna det igen och försök på nytt.', 409)

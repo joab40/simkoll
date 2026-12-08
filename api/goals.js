@@ -26,6 +26,7 @@ const mapGoal = (goal, updates = [], imageUrl = null, videoPosterUrl = null) => 
   id: goal.id, profileId: goal.profile_id, title: goal.title, description: goal.description,
   nextStep: goal.next_step || '', startDate: goal.start_date, targetDate: goal.target_date,
   status: goal.status, createdAt: goal.created_at, updatedAt: goal.updated_at, swimmerSeenAt: goal.swimmer_seen_at || null,
+  archivedAt: goal.archived_at ?? null,
   imageUrl, hasImage: Boolean(goal.image_path),
   hasVideo: Boolean(goal.video_path), videoPosterUrl, videoDurationMs: goal.video_duration_ms || null, videoBytes: goal.video_bytes || null, videoCodec: goal.video_codec || null,
   videoVersion: goal.video_path?.split('/').at(-1) || null,
@@ -49,10 +50,11 @@ async function talksEnabled() {
   return (await result.json())[0]?.setting_value?.enabled !== false
 }
 
-async function loadGoals(profileId = null, includeOwners = false) {
+async function loadGoals(profileId = null, { includeOwners = false, includeArchived = false } = {}) {
   const filter = profileId ? `&profile_id=eq.${profileId}` : ''
+  const archiveFilter = includeArchived ? '' : '&archived_at=is.null'
   const select = includeOwners ? '*,owner:profiles!development_goals_profile_id_fkey(display_name,emoji)' : '*'
-  const goalsResult = await supabaseRequest(`development_goals?select=${select}${filter}&order=updated_at.desc`)
+  const goalsResult = await supabaseRequest(`development_goals?select=${select}${filter}${archiveFilter}&order=updated_at.desc`)
   if (!goalsResult.ok) throw new Error(`Goals GET failed: ${goalsResult.status} ${await goalsResult.text()}`)
   const goals = await goalsResult.json()
   if (!goals.length) return []
@@ -80,7 +82,7 @@ export default async function handler(request, response) {
   const coachAccount = role === 'coach' ? coachFromRequest(request) : null
   const isSuperadmin = coachAccount?.role === 'superadmin'
   const isHeadCoach = coachAccount?.role === 'head_coach'
-  if (request.method === 'POST' && ['begin-goal-video', 'finish-goal-video', 'cancel-goal-video', 'replace-goal-image', 'clear-goal-media', 'polish-goal', 'propose-talk-agreement', 'talk-agreement-context', 'talk-preparation-context', 'generate-talk-preparation', 'create', 'edit'].includes(request.body?.action) && role !== 'coach') return sendJson(response, 403, { error: 'Endast tränare kan skapa och redigera utvecklingsmål och överenskommelser.' })
+  if (request.method === 'POST' && ['begin-goal-video', 'finish-goal-video', 'cancel-goal-video', 'replace-goal-image', 'clear-goal-media', 'polish-goal', 'propose-talk-agreement', 'talk-agreement-context', 'talk-preparation-context', 'generate-talk-preparation', 'create', 'edit', 'set-goal-archived'].includes(request.body?.action) && role !== 'coach') return sendJson(response, 403, { error: 'Endast tränare kan hantera utvecklingsmål och överenskommelser.' })
   try {
     if (request.method === 'GET') {
       if (request.query?.agreementCard === 'true') {
@@ -98,7 +100,7 @@ export default async function handler(request, response) {
         const id = String(request.query.goalId || '')
         if (!/^[0-9a-f-]{36}$/i.test(id)) return sendJson(response, 400, { error: 'Välj ett giltigt utvecklingsmål.' })
         const goal = await findGoal(id, profile?.id)
-        if (!goal?.video_path || (profile && goal.profile_id !== profile.id)) return sendJson(response, 404, { error: 'Videon kunde inte hittas i dina utvecklingsmål.' })
+        if (!goal?.video_path || (profile && (goal.profile_id !== profile.id || goal.archived_at))) return sendJson(response, 404, { error: 'Videon kunde inte hittas i dina utvecklingsmål.' })
         const url = await signedGoalVideo(goal)
         if (!url) return sendJson(response, 502, { error: 'Videon kunde inte öppnas. Försök igen.' })
         return sendJson(response, 200, { url })
@@ -106,13 +108,13 @@ export default async function handler(request, response) {
       if (request.query?.home === 'true') {
         const profile = await getSessionProfile(request)
         if (!profile) return sendJson(response, 403, { error: 'Logga in på din profil först.' })
-        const result = await supabaseRequest(`development_goals?profile_id=eq.${encodeURIComponent(profile.id)}&swimmer_seen_at=is.null&status=neq.complete&select=id,title,created_at&order=created_at.desc&limit=10`)
+        const result = await supabaseRequest(`development_goals?profile_id=eq.${encodeURIComponent(profile.id)}&archived_at=is.null&swimmer_seen_at=is.null&status=neq.complete&select=id,title,created_at&order=created_at.desc&limit=10`)
         if (!result.ok) throw new Error(`Goal home lookup failed: ${result.status}`)
         return sendJson(response, 200, { goals: (await result.json()).map((goal) => ({ id: goal.id, title: goal.title, createdAt: goal.created_at })) })
       }
       if (request.query?.coachAlerts === 'true') {
         if (role !== 'coach') return sendJson(response, 403, { error: 'Endast tränare kan läsa målens svar.' })
-        const result = await supabaseRequest('goal_updates?author_role=eq.swimmer&coach_seen_at=is.null&select=id,goal_id&order=created_at.desc&limit=500')
+        const result = await supabaseRequest('goal_updates?author_role=eq.swimmer&coach_seen_at=is.null&development_goals.archived_at=is.null&select=id,goal_id,development_goals!inner()&order=created_at.desc&limit=500')
         if (!result.ok) throw new Error(`Goal alert lookup failed: ${result.status}`)
         const updates = await result.json()
         return sendJson(response, 200, { count: updates.length, goalIds: [...new Set(updates.map((item) => item.goal_id))] })
@@ -141,8 +143,9 @@ export default async function handler(request, response) {
       }
       if (role === 'coach') {
         const includeOwners = request.query?.owners === 'true'
-        if (includeOwners) response.setHeader('Cache-Control', 'private, no-store')
-        return sendJson(response, 200, { goals: await loadGoals(null, includeOwners) })
+        const includeArchived = request.query?.includeArchived === 'true'
+        if (includeOwners || includeArchived) response.setHeader('Cache-Control', 'private, no-store')
+        return sendJson(response, 200, { goals: await loadGoals(null, { includeOwners, includeArchived }) })
       }
       const profile = await getSessionProfile(request)
       if (!profile) return sendJson(response, 403, { error: 'Mål visas bara för inloggade profiler.' })
@@ -156,8 +159,9 @@ export default async function handler(request, response) {
           if (!/^[0-9a-f-]{36}$/i.test(id)) return sendJson(response, 400, { error: 'Spara utvecklingsmålet först.' })
           const goal = await findGoal(id)
           if (!goal) return sendJson(response, 404, { error: 'Utvecklingsmålet kunde inte hittas.' })
-          if (request.body.action === 'begin-goal-video') return sendJson(response, 200, await beginGoalVideo(goal, request.body))
           if (request.body.action === 'cancel-goal-video') return sendJson(response, 200, await cancelGoalVideo(goal, request.body))
+          if (goal.archived_at) return sendJson(response, 409, { error: 'Återställ målet före ändring av bilagan.' })
+          if (request.body.action === 'begin-goal-video') return sendJson(response, 200, await beginGoalVideo(goal, request.body))
           const saved = await (request.body.action === 'finish-goal-video' ? finishGoalVideo : request.body.action === 'replace-goal-image' ? replaceGoalImage : clearGoalMedia)(goal, request.body)
           return sendJson(response, 200, { goal: mapGoal(saved, [], await goalImageUrl(saved).catch(() => null), await signedGoalVideo(saved, true).catch(() => null)) })
         } catch (error) { return sendJson(response, error.status || 422, { error: error.message }) }
@@ -337,13 +341,36 @@ export default async function handler(request, response) {
         queueCategoryPush({ category: 'developmentGoals', id: goal.id, profileId: goal.profile_id })
         return sendJson(response, 201, { goal: mapGoal(goal, [], await goalImageUrl(goal).catch(() => null)) })
       }
+      if (action === 'set-goal-archived') {
+        const { goalId, archived } = request.body
+        if (typeof goalId !== 'string' || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(goalId) || typeof archived !== 'boolean') {
+          return sendJson(response, 400, { error: 'Välj ett utvecklingsmål och en giltig arkivåtgärd.' })
+        }
+        const state = archived ? 'is.null' : 'not.is.null'
+        const result = await supabaseRequest(`development_goals?id=eq.${encodeURIComponent(goalId)}&archived_at=${state}`, {
+          method: 'PATCH', headers: { Prefer: 'return=representation' },
+          body: JSON.stringify({ archived_at: archived ? new Date().toISOString() : null }),
+        })
+        if (!result.ok) {
+          const error = await result.json().catch(() => ({}))
+          if (['PGRST204', '42703'].includes(error?.code)) {
+            return sendJson(response, 503, { error: 'Målarkivet behöver databasuppdatering 155_development_goal_archive.' })
+          }
+          throw new Error(`Goal archive failed: ${result.status}`)
+        }
+        const [changed] = await result.json()
+        const goal = changed || await findGoal(goalId)
+        if (!goal) return sendJson(response, 404, { error: 'Utvecklingsmålet kunde inte hittas.' })
+        if (Boolean(goal.archived_at) !== archived) return sendJson(response, 409, { error: 'Målets arkivstatus har ändrats. Hämta målet igen.' })
+        return sendJson(response, 200, { archivedAt: goal.archived_at ?? null })
+      }
       if (action === 'edit') {
         const goalId = String(request.body.goalId || '')
         const title = String(request.body.title || '').trim()
         const description = String(request.body.description || '').trim()
         const nextStep = String(request.body.nextStep || '').trim()
         if (!goalId || !title || title.length > 100 || !description || description.length > 2000 || nextStep.length > 500) return sendJson(response, 400, { error: 'Kontrollera rubrik, beskrivning och nästa steg.' })
-        const result = await supabaseRequest(`development_goals?id=eq.${encodeURIComponent(goalId)}`, {
+        const result = await supabaseRequest(`development_goals?id=eq.${encodeURIComponent(goalId)}&archived_at=is.null`, {
           method: 'PATCH', headers: { Prefer: 'return=representation' },
           body: JSON.stringify({ title, description, next_step: nextStep || null, updated_at: new Date().toISOString() }),
         })
@@ -355,8 +382,9 @@ export default async function handler(request, response) {
       if (action === 'status') {
         const status = String(request.body.status || '')
         if (!STATUSES.includes(status)) return sendJson(response, 400, { error: 'Ogiltig status.' })
-        const result = await supabaseRequest(`development_goals?id=eq.${request.body.goalId}`, { method: 'PATCH', body: JSON.stringify({ status, updated_at: new Date().toISOString() }) })
+        const result = await supabaseRequest(`development_goals?id=eq.${encodeURIComponent(request.body.goalId)}&archived_at=is.null`, { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ status, updated_at: new Date().toISOString() }) })
         if (!result.ok) throw new Error(`Goal status failed: ${result.status}`)
+        if (!(await result.json()).length) return sendJson(response, 404, { error: 'Utvecklingsmålet kunde inte hittas bland aktuella mål.' })
         return sendJson(response, 200, { ok: true })
       }
       if (action === 'feedback') {
@@ -364,6 +392,7 @@ export default async function handler(request, response) {
         const feedback = FEEDBACK[request.body.feedbackType]
         const content = String(request.body.content || '').trim()
         if (!goal || !feedback || !content || content.length > 1000) return sendJson(response, 400, { error: 'Kontrollera återkopplingen.' })
+        if (goal.archived_at) return sendJson(response, 409, { error: 'Återställ målet före återkoppling.' })
         if (request.body.feedbackType === 'goal_complete') {
           const existingResult = await supabaseRequest(`point_events?profile_id=eq.${goal.profile_id}&event_type=eq.goal_complete&source_key=eq.${goal.id}&select=id&limit=1`)
           if (!existingResult.ok) throw new Error(`Goal reward lookup failed: ${existingResult.status}`)
@@ -373,7 +402,11 @@ export default async function handler(request, response) {
           method: 'POST', headers: { Prefer: 'return=representation' },
           body: JSON.stringify({ goal_id: goal.id, author_role: 'coach', content, feedback_type: request.body.feedbackType, points: feedback.points }),
         })
-        if (!result.ok) throw new Error(`Feedback insert failed: ${result.status} ${await result.text()}`)
+        if (!result.ok) {
+          const detail = await result.text()
+          if (detail.includes('GOAL_ARCHIVED')) return sendJson(response, 409, { error: 'Återställ målet före återkoppling.' })
+          throw new Error(`Feedback insert failed: ${result.status} ${detail}`)
+        }
         const [update] = await result.json()
         await awardPoints(goal.profile_id, feedback.event, feedback.points, feedback.event === 'goal_complete' ? goal.id : update.id)
         if (request.body.feedbackType === 'goal_complete') await supabaseRequest(`development_goals?id=eq.${goal.id}`, { method: 'PATCH', body: JSON.stringify({ status: 'complete', updated_at: new Date().toISOString() }) })
@@ -425,15 +458,19 @@ export default async function handler(request, response) {
         if (!profile) return sendJson(response, 403, { error: 'Logga in på din profil först.' })
         const ids = [...new Set((Array.isArray(request.body.goalIds) ? request.body.goalIds : []).filter((id) => /^[0-9a-f-]{36}$/i.test(String(id))))].slice(0, 30)
         if (!ids.length) return sendJson(response, 400, { error: 'Välj ett mål.' })
-        const result = await supabaseRequest(`development_goals?id=in.(${ids.map(encodeURIComponent).join(',')})&profile_id=eq.${encodeURIComponent(profile.id)}&swimmer_seen_at=is.null`, { method: 'PATCH', body: JSON.stringify({ swimmer_seen_at: new Date().toISOString() }) })
+        const result = await supabaseRequest(`development_goals?id=in.(${ids.map(encodeURIComponent).join(',')})&profile_id=eq.${encodeURIComponent(profile.id)}&archived_at=is.null&swimmer_seen_at=is.null`, { method: 'PATCH', body: JSON.stringify({ swimmer_seen_at: new Date().toISOString() }) })
         if (!result.ok) throw new Error(`Goal view acknowledgement failed: ${result.status}`)
         return sendJson(response, 200, { ok: true })
       }
       const goal = await findGoal(String(request.body?.goalId || ''))
       const content = String(request.body?.content || '').trim()
       if (!profile || !goal || goal.profile_id !== profile.id || goal.status === 'complete' || !content || content.length > 1000) return sendJson(response, 400, { error: 'Kunde inte spara reflektionen.' })
+      if (goal.archived_at) return sendJson(response, 409, { error: 'Det här målet är arkiverat.' })
       const result = await supabaseRequest('goal_updates', { method: 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ goal_id: goal.id, author_role: 'swimmer', content, points: 0 }) })
-      if (!result.ok) throw new Error(`Reflection insert failed: ${result.status}`)
+      if (!result.ok) {
+        if ((await result.text()).includes('GOAL_ARCHIVED')) return sendJson(response, 409, { error: 'Det här målet är arkiverat.' })
+        throw new Error(`Reflection insert failed: ${result.status}`)
+      }
       const [update] = await result.json()
       if (update) queueMessagePush({ kind: 'goal-reflection', id: update.id, toCoaches: true })
       return sendJson(response, 201, { ok: true })

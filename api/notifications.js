@@ -45,7 +45,7 @@ export default async function handler(request, response) {
       supabaseRequest(`community_posts?deleted_at=is.null&created_at=gte.${encodeURIComponent(since)}&select=id,content,created_at&order=created_at.desc&limit=30`),
       supabaseRequest(`group_pep?created_at=gte.${encodeURIComponent(since)}&select=id,sender_profile_id,template_key,content,created_at&order=created_at.desc&limit=30`),
       supabaseRequest(`kudos?recipient_profile_id=eq.${profile.id}&created_at=gte.${encodeURIComponent(since)}&select=id,sender_profile_id,template_key,content,created_at&order=created_at.desc&limit=30`),
-      supabaseRequest(`development_goals?profile_id=eq.${profile.id}&updated_at=gte.${encodeURIComponent(since)}&select=id,title,created_at,updated_at,swimmer_seen_at&order=updated_at.desc&limit=30`),
+      supabaseRequest(`development_goals?profile_id=eq.${profile.id}&archived_at=is.null&updated_at=gte.${encodeURIComponent(since)}&select=id,title,created_at,updated_at,swimmer_seen_at&order=updated_at.desc&limit=30`),
       supabaseRequest(`profile_artifacts?profile_id=eq.${profile.id}&created_at=gte.${encodeURIComponent(since)}&select=id,created_at,artifact_catalog(name,emoji,description)&order=created_at.desc&limit=30`),
       supabaseRequest(`private_messages?recipient_profile_id=eq.${profile.id}&recipient_role=eq.swimmer&sender_role=eq.coach&created_at=gte.${encodeURIComponent(since)}&select=id,content,created_at,sender_role,recipient_role,recipient_profile_id,reply_to_open_chat_id&order=created_at.desc&limit=30`),
       loadSwimmerMilestones(profile.id, since).catch(() => []),

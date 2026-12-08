@@ -29,7 +29,9 @@ test('swimmer cards include a compact development-goal overview with direct navi
   assert.match(source, /Öppna och redigera →/)
   assert.match(source, /Tidigare mål \(\{previousGoals\.length\}\)/)
   assert.match(source, /onCreateGoal=\{\(profileId\) => openGoalsForProfile\(profileId, '', true\)\}/)
-  assert.match(source, /initiallyExpanded=\{goal\.id === initialGoalId \|\| goal\.id === focusedGoalId\}/)
+  const coachGoals = source.slice(source.indexOf('function CoachGoals('), source.indexOf('function localDateValue('))
+  assert.match(coachGoals, /reveal=\{goal\.id === goalToReveal \? goalFocus : null\}/)
+  assert.match(coachGoals, /if \(group\) group\.open = true/)
 })
 
 test('expanded swimmer cards show a compact planned and completed week', async () => {
