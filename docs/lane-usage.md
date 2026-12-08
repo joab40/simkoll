@@ -33,35 +33,17 @@ Konfigurationen låses/versionskontrolleras vid sparande så att ändringar i
 andra flikar inte tyst skriver över varandra. Ett stabilt mät-id skyddar
 återförsök/dubbelklick från att skapa extra observationer.
 
-## Valfria foton
+Inställningsändringar och sparade observationer auditloggas med tränarkontots
+id och, för observationer, mätningens id. RLS och RPC:er med serverbehörighet
+skyddar tabellerna.
 
-Ett foto kan bifogas hela observationen. Appen komprimerar JPG/PNG/WebP till
-JPEG, högst 1 600 px på längsta sidan och 2 MB. Canvas-omkodningen behåller
-inte källfilens EXIF/GPS. HEIC behöver exporteras till JPG först. Tränaren
-uppmanas att undvika identifierbara personer och privata uppgifter, och måste
-granska/bekräfta bilden före sparande. Ingen bildtolkning eller AI används.
-
-Fotot sparas i den privata bucketen `lane-usage-evidence`, utan direkt
-klientpolicy. Endast servern laddar upp och skapar fem minuter långa signerade
-länkar, efter ny tränarbehörighetskontroll och uppslag av mätningen. Klienten
-kan inte ange en godtycklig Storage-sökväg eller publik bild-URL. Fotounderlag
-får en tydlig kategori i lagringsöversikten.
-
-Uppladdning sker före transaktionssparandet. Ett bekräftat transaktionsfel
-städar bara den egna nya uppladdningen. Vid tappat svar kontrolleras samma
-mät-id igen; ett redan committat fotos referens raderas aldrig. Om även den
-kontrollen misslyckas behålls den möjliga filen och formuläret för återförsök
-(en möjlig överbliven fil kan då kräva senare administrativ städning). Historik
-och foton raderas inte av att inställningen stängs av eller en grupp tas bort.
-
-Inställningsändringar, sparade observationer och fotoöppningar auditloggas
-med tränarkontots/mätningens id, aldrig med själva bilden eller signerad URL.
-RLS, återkallade klienträttigheter och service-only RPC:er skyddar tabellerna.
-Det finns ingen raderings- eller rättningsknapp i denna första version.
+Rapporterna visar sparade mätuppgifter. Servern avvisar bildanrop från äldre
+klienter. Historiska bildfiler ligger i den privata lagringen
+`lane-usage-evidence`.
 
 ## Kontroller
 
-`tests/lane-usage*.test.mjs` täcker validering, viktade kvoter, åtkomst, privat
-fotolagring, återförsök och SQL-skydd. SQL-testet använder PGlite när
+`tests/lane-usage*.test.mjs` täcker validering, viktade kvoter, åtkomst,
+avvisade bildanrop, återförsök och SQL-skydd. SQL-testet använder PGlite när
 `SIMKOLL_PGLITE_MODULE` är satt. `lane-usage-qa.html` är en lokal testvy utan
 serveranrop. `?width=320` / `?width=390` visar mobilbredder.
