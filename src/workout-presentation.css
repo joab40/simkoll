@@ -207,7 +207,12 @@
 
 .workout-presentation-content { padding: clamp(8px, 1.35vw, 17px); font-size: var(--presentation-text); }
 .workout-presentation-content > p { margin: 0; }
-.workout-presentation-content .workout-content { gap: 3px; color: #153540; }
+.workout-presentation-content .workout-content {
+  --workout-repeat-padding: .25em .45em;
+  gap: 3px;
+  color: #153540;
+  font-size: var(--presentation-text);
+}
 .workout-presentation-content .workout-content h4 {
   margin: 8px 0 1px;
   color: #0d6364;
@@ -225,7 +230,7 @@
 }
 .workout-presentation-content .workout-set.indented { margin-left: 8px; }
 .workout-presentation-content .workout-set-time {
-  width: auto;
+  min-width: 0;
   padding: 2px 4px;
   font-size: calc(var(--presentation-text) * .8);
   font-variant-numeric: tabular-nums;

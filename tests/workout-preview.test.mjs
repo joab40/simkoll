@@ -3,9 +3,43 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { workbookPreviewWorkouts, workoutPreviewContext } from '../shared/workout-preview.js'
 import { workoutStartLabel } from '../shared/workout-start.js'
+import { parseWorkoutContent } from '../shared/workout-content.js'
 
 test('start-time labels never render Start art when a full Start prefix is present', () => {
   for (const prefix of ['St ', 'st. ', 'St: ', 'Start ', 'Start: ', 'Starttid: ']) assert.equal(workoutStartLabel(prefix + '1:30'), 'Start 1:30')
+})
+
+test('a closing start time belongs to the whole repeat and inner sets retain their own intervals', () => {
+  const content = [
+    '## Huvudserie', '3 × [', '  75 m progressivt · Start 1:10', '  10 sek vila',
+    '  2x { · Start 0:55', '    25 m teknikfart St. 0:30', '  } · Start 1:00 · Vila mellan varven',
+    '] · Start 2:40', 'Avsim', '200 m lugnt',
+  ].join('\n')
+  const [heading, outer, cooldown, last] = parseWorkoutContent(content)
+  assert.deepEqual(heading, { type: 'heading', text: 'Huvudserie' })
+  assert.equal(outer.type, 'repeat')
+  assert.equal(outer.count, '3')
+  assert.equal(outer.start, 'Start 2:40')
+  assert.deepEqual(outer.rows.slice(0, 2).map(row => [row.text, row.start]), [
+    ['75 m progressivt', 'Start 1:10'], ['10 sek vila', ''],
+  ])
+  const nested = outer.rows[2]
+  assert.equal(nested.type, 'repeat')
+  assert.equal(nested.count, '2')
+  assert.equal(nested.start, 'Start 0:55')
+  assert.equal(nested.closingStart, 'Start 1:00')
+  assert.equal(nested.closingText, 'Vila mellan varven')
+  assert.equal(nested.rows[0].start, 'St. 0:30')
+  assert.equal(cooldown.text, 'Avsim')
+  assert.equal(last.text, '200 m lugnt')
+})
+
+test('unmatched brackets leave the instructions visible in their original order', () => {
+  const rows = parseWorkoutContent('] · Start 0:45\n3x [\n  25 m frisim [teknik]\nAvsim\n100 m lugnt')
+  assert.deepEqual(rows.map(row => row.text), [']', '3x [', '25 m frisim [teknik]', 'Avsim', '100 m lugnt'])
+  assert.equal(rows[0].start, 'Start 0:45')
+  assert.equal(rows[2].indented, true)
+  assert.equal(rows[3].type, 'heading')
 })
 
 test('preview uses only selected sheets, current edits and common occasion fields without changing the draft', () => {

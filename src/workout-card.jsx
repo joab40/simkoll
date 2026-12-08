@@ -1,5 +1,6 @@
 import React, { useState } from 'react'
 import { WORKOUT_FOCUSES } from '../shared/workout-focuses.js'
+import { parseWorkoutContent } from '../shared/workout-content.js'
 import { workoutStartLabel } from '../shared/workout-start.js'
 
 export default function WorkoutCard({ workout, locked, followUpDate, onFollowUp, initiallyExpanded = false }) {
@@ -21,10 +22,31 @@ export default function WorkoutCard({ workout, locked, followUpDate, onFollowUp,
 }
 
 export function WorkoutContent({ content }) {
-  const lines = String(content || '').split(/\r?\n/).filter((line) => line.trim())
-  if (!lines.length) return null
-  const isSection = (line) => { const clean = line.replace(/^#+\s*/, ''); return /^(insim|uppvärmning|huvudserie|serie|ben|arm|spec|teknik|fart|avsim|nedvarvning|styrka)\b/i.test(clean) || (/^[^·]{1,42}:$/.test(clean) && !/\d/.test(clean)) }
-  return <div className="workout-content">{lines.map((line, index) => { const indented = /^\s+/.test(line); const clean = line.trim().replace(/^#+\s*/, '').replace(/^[-•]\s*/, ''); if (isSection(clean)) return <h4 key={`${index}-${clean}`}>{clean.replace(/:$/, '')}</h4>; const parts = clean.split(/\s*·\s*/).map((part) => part.trim()).filter(Boolean); const timeIndex = parts.findIndex((part) => /^(?:st\.?|start|starttid)\s*[:.]?\s*[\d:.,-]+/i.test(part)); let start = timeIndex >= 0 ? parts.splice(timeIndex, 1)[0] : ''; if (!start) { const match = clean.match(/\s+(st\.?\s*[\d:.,-]+)\s*$/i); if (match) { start = match[1]; parts.splice(0, parts.length, clean.slice(0, match.index).trim()) } } return <div className={`workout-set${indented ? ' indented' : ''}`} key={`${index}-${clean}`}><span className="workout-set-main">{parts.join(' · ')}</span>{start && <span className="workout-set-time">{workoutStartLabel(start)}</span>}</div> })}</div>
+  const rows = parseWorkoutContent(content)
+  return rows.length ? <div className="workout-content"><WorkoutRows rows={rows} /></div> : null
+}
+
+function WorkoutRows({ rows, insideRepeat = false }) {
+  return rows.map((row, index) => {
+    if (row.type === 'heading') return <h4 key={index}>{row.text}</h4>
+    if (row.type === 'repeat') {
+      return <div key={index} className="workout-repeat" role="group" aria-label={`Upprepas ${row.count} gånger`}>
+        <div className="workout-repeat-header">
+          <strong aria-hidden="true">{row.count} ×</strong>
+          {row.start && <span className="workout-set-time">{workoutStartLabel(row.start)}</span>}
+        </div>
+        <div className="workout-repeat-rows"><WorkoutRows rows={row.rows} insideRepeat /></div>
+        {(row.closingText || row.closingStart) && <div className="workout-repeat-footer">
+          <span className="workout-set-main">{row.closingText}</span>
+          {row.closingStart && <span className="workout-set-time">{workoutStartLabel(row.closingStart)}</span>}
+        </div>}
+      </div>
+    }
+    return <div key={index} className={`workout-set${row.indented && !insideRepeat ? ' indented' : ''}`}>
+      <span className="workout-set-main">{row.text}</span>
+      {row.start && <span className="workout-set-time">{workoutStartLabel(row.start)}</span>}
+    </div>
+  })
 }
 
 export function WorkoutMeta({ workout, groupNames }) {
