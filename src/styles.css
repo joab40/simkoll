@@ -512,15 +512,6 @@ button { cursor: pointer; }
 .game-intro { color: var(--muted); line-height: 1.55; max-width: 460px; }
 .game-board { width: min(100%, 320px); aspect-ratio: 320 / 420; position: relative; margin-top: 22px; border-radius: 21px; overflow: hidden; box-shadow: 0 16px 34px rgba(16,45,55,.2); }
 .game-board canvas { display: block; width: 100%; height: 100%; touch-action: manipulation; }
-.aljakten-page { background: linear-gradient(145deg, #e8f4f7, #edf0fb); }
-.aljakten-board { width: min(100%, 390px); aspect-ratio: 3 / 4; border: 1px solid rgba(63, 140, 168, .45); background: #101d3e; box-shadow: 0 20px 44px rgba(21, 58, 94, .24), inset 0 0 0 1px rgba(255,255,255,.08); }
-.aljakten-board canvas { cursor: crosshair; touch-action: none; }
-.aljakten-actions { display: flex; justify-content: flex-end; width: min(100%, 390px); margin-top: 12px; }
-.aljakten-actions .secondary-button { min-height: 42px; }
-.aljakten-board:fullscreen { width: min(100vw, 560px); height: 100dvh; max-height: 100dvh; aspect-ratio: auto; margin: 0 auto; border-radius: 0; }
-.aljakten-board:fullscreen canvas { width: 100%; height: 100%; object-fit: contain; }
-.aljakten-board.immersive { position: fixed; inset: 0; z-index: 1000; width: 100vw; height: 100dvh; max-height: 100dvh; aspect-ratio: auto; margin: 0; border-radius: 0; }
-.aljakten-board.immersive canvas { width: 100%; height: 100%; object-fit: contain; }
 .legacy-game-fullscreen { position: absolute; top: 12px; right: 12px; z-index: 6; min-height: 42px; cursor: pointer; }
 .swimgames-board > .legacy-game-fullscreen, .reaction-board > .legacy-game-fullscreen { position: absolute; }
 .swimgames-board { margin-top: 54px; }
@@ -531,20 +522,18 @@ button { cursor: pointer; }
 .reaction-stage > .legacy-game-fullscreen { top: -54px; right: 0; background: #fff; color: var(--teal); box-shadow: 0 5px 13px rgba(16,45,55,.1); }
 .reaction-stage:fullscreen { width: 100vw; height: 100dvh; margin: 0; display: flex; align-items: center; justify-content: center; background: #102f4a; }
 .reaction-stage:fullscreen .reaction-board { width: min(100%, 420px); margin: 0; }
-.game-board:not(.aljakten-board) { margin-top: 54px; overflow: visible; }
-.game-board:not(.aljakten-board) > .legacy-game-fullscreen { top: -54px; right: 0; background: #fff; color: var(--teal); box-shadow: 0 5px 13px rgba(16,45,55,.1); }
-.game-board:not(.aljakten-board):fullscreen { margin-top: 0; }
+.game-board { margin-top: 54px; overflow: visible; }
+.game-board > .legacy-game-fullscreen { top: -54px; right: 0; background: #fff; color: var(--teal); box-shadow: 0 5px 13px rgba(16,45,55,.1); }
+.game-board:fullscreen { margin-top: 0; }
 .legacy-game-immersive { position: fixed !important; inset: 0 !important; z-index: 1000 !important; width: 100vw !important; height: 100dvh !important; max-height: 100dvh !important; margin: 0 !important; border-radius: 0 !important; }
 .legacy-game-immersive canvas { width: 100%; height: 100%; object-fit: contain; }
-.legacy-game-immersive .legacy-game-fullscreen, .swimgames-board:fullscreen .legacy-game-fullscreen, .reaction-board:fullscreen .legacy-game-fullscreen, .game-board:not(.aljakten-board):fullscreen .legacy-game-fullscreen { top: max(12px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); background: rgba(16,29,62,.88); border-color: rgba(255,255,255,.35); color: #fff; }
+.legacy-game-immersive .legacy-game-fullscreen, .swimgames-board:fullscreen .legacy-game-fullscreen, .reaction-board:fullscreen .legacy-game-fullscreen, .game-board:fullscreen .legacy-game-fullscreen { top: max(12px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); background: rgba(16,29,62,.88); border-color: rgba(255,255,255,.35); color: #fff; }
 .legacy-game-active .legacy-game-fullscreen { position: fixed !important; top: max(12px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); z-index: 1001; background: rgba(16,29,62,.88); border-color: rgba(255,255,255,.35); color: #fff; }
 .legacy-game-immersive:has(.swimgames-board) { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 12px; padding: 22px; background: #0b3047; overflow: auto; }
 .legacy-game-immersive:has(.swimgames-board) > .eyebrow, .legacy-game-immersive:has(.swimgames-board) > h1, .legacy-game-immersive:has(.swimgames-board) > .game-intro { display: none; }
 .legacy-game-immersive:has(.swimgames-board) .swimgames-board, .legacy-game-active:has(.swimgames-board) .swimgames-board { width: min(100%, 760px); max-height: calc(100dvh - 110px); margin-top: 0; }
 .legacy-game-immersive:has(.swimgames-board) .swimgames-controls { margin-top: 0; }
 .legacy-game-active:has(.swimgames-board) .swimgames-board > .legacy-game-fullscreen { top: max(12px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); background: rgba(16,29,62,.88); border-color: rgba(255,255,255,.35); color: #fff; }
-.aljakten-page:has(.aljakten-board.immersive) .aljakten-actions { position: fixed; top: max(12px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); z-index: 1001; width: auto; margin: 0; }
-.aljakten-page:has(.aljakten-board.immersive) .aljakten-actions .secondary-button { background: rgba(16,29,62,.88); border-color: rgba(255,255,255,.35); color: #fff; box-shadow: 0 5px 18px rgba(0,0,0,.22); }
 .game-overlay { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 25px; text-align: center; background: rgba(8,35,51,.7); color: white; }
 .game-overlay > span { font-size: 43px; margin-bottom: 10px; }
 .game-overlay strong { font: 800 25px 'Manrope'; }

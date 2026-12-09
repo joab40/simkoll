@@ -65,7 +65,7 @@ async function monthlyGameLeaderboard(profileId, key = gameKey) {
   const own = profileId ? [...best.values()].find((item) => item.profile_id === profileId) : null
   return { monthStart: start, leaderboard: rows.map((item, index) => gameEntry(item, index)), ownBest: own?.score || 0 }
 }
-const lifetimeScoreGames = new Set(['swimgames', 'sprint100', 'longjump', 'hurdles100', 'rally', 'bottleflip', 'snowrider', 'skijump', 'downhill', 'bobsled'])
+const lifetimeScoreGames = new Set(['swimgames', 'aljakten', 'sprint100', 'longjump', 'hurdles100', 'rally', 'bottleflip', 'snowrider', 'skijump', 'downhill', 'bobsled'])
 
 function winterScoreFilter(key) {
   if (key === 'bobsled') return `&score=gte.${BOB_SCORE_BASE - BOB_MAX_MS}&score=lte.${BOB_SCORE_BASE - BOB_MIN_MS}`
