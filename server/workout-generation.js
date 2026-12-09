@@ -1,5 +1,6 @@
 import { writeAiUsage } from './audit.js'
 import { DEFAULT_WORKOUT_INNOVATION, workoutInnovationMode } from '../shared/workout-innovation.js'
+import { analyzeWorkoutDraft, MAX_WORKOUT_TEXT } from '../shared/workout-writer.js'
 
 const focuses = ['kondition_frisim', 'kondition_special', 'fart', 'sprint', 'troskel', 'syra', 'f2_frisim', 'f2_spec', 'distans', 'teknik', 'aterhamtning', 'tavlingsinsim', 'tavling']
 const groupLabels = { ungdom_orange: 'Ungdom Orange', ungdom_svart: 'Ungdom Svart', junior: 'Junior' }
@@ -47,6 +48,18 @@ function generationInput(options) {
   }
 }
 
+function renderGeneratedBlocks(blocks) {
+  if (!Array.isArray(blocks) || !blocks.length) return ''
+  const sections = []
+  for (const block of blocks) {
+    const title = typeof block?.title === 'string' ? block.title.trim() : ''
+    if (!title || title.length > 80 || /[\r\n]/.test(title) || !Array.isArray(block.lines) || !block.lines.length) return ''
+    if (block.lines.some(line => typeof line !== 'string' || !line.trim() || /[\r\n]/.test(line))) return ''
+    sections.push(['## ' + title.replace(/:$/, '') + ':', ...block.lines.map(line => line.trimEnd())].join('\n'))
+  }
+  return sections.join('\n\n')
+}
+
 export async function generateWorkoutFromLibrary(request, input, dependencies = {}) {
   const options = validateWorkoutGeneration(input)
   const mode = workoutInnovationMode(options.innovationLevel)
@@ -59,14 +72,19 @@ export async function generateWorkoutFromLibrary(request, input, dependencies = 
   const schema = {
     type: 'object', additionalProperties: false,
     properties: {
-      title: { type: 'string' }, content: { type: 'string' },
+      title: { type: 'string' },
+      blocks: { type: 'array', items: {
+        type: 'object', additionalProperties: false,
+        properties: { title: { type: 'string' }, lines: { type: 'array', items: { type: 'string' } } },
+        required: ['title', 'lines'],
+      } },
       distanceMeters: { type: 'integer', enum: [options.distanceMeters] },
       durationMinutes: { type: 'integer', enum: [options.durationMinutes] },
       focus: { type: 'string', enum: [options.focus] },
       sourceNumbers: { type: 'array', items: { type: 'integer', enum: options.library.map((_, index) => index + 1) } },
       changes: { type: 'string' }, limitation: { type: 'string' },
     },
-    required: ['title', 'content', 'distanceMeters', 'durationMinutes', 'focus', 'sourceNumbers', 'changes', 'limitation'],
+    required: ['title', 'blocks', 'distanceMeters', 'durationMinutes', 'focus', 'sourceNumbers', 'changes', 'limitation'],
   }
   let payload, result, error, draft, provenance
   try {
@@ -79,8 +97,10 @@ export async function generateWorkoutFromLibrary(request, input, dependencies = 
 VALT VARIATIONSLÄGE: ${mode.label}. ${mode.instruction}
 FASTA KRAV I ALLA LÄGEN: Följ vald huvudinriktning, exakt totaldistans, tidsåtgång, mål-RPE och gruppnivå. Räkna igenom seriernas meter, även upprepade block. Håll belastningen rimlig. Om kraven inte går att förena med underlaget eller varandra, skriv orsaken i limitation i stället för att dölja en avvikelse. Annars ska limitation vara tom.
 Välj relevanta bibliotekspass, prioritera höga passbetyg och uppläggsbetyg med stöd i flera svar. Använd rapporterad RPE för att matcha målbelastningen. Väg in antalet svar per mätvärde. Saknade värden är okända. truncated betyder att du ser ett utdrag ur källpasset. Tränarens önskemål är en preferens underordnad de fasta kraven.
-Skriv ett lättläst simpass med insim, teknik/ben/arm när det passar, huvudserie och avsim. Använd indrag/klamrar för upprepade block. Ta med realistiska startintervall och markera nya intervall som förslag; hitta inte på tidigare starttider, resultat eller evidens. Gör inga medicinska slutsatser.
-title: högst 80 tecken. content: högst 5000 tecken. sourceNumbers: numren på de bibliotekspass du faktiskt återanvänt eller inspirerats av; lämna tomt om inget använts. I Biblioteksnära krävs minst en källa. changes: högst 240 tecken som skiljer återanvänt från nytt/anpassat, utan att påstå att nya serier redan finns i biblioteket. Hänvisa till källor med sourceNumbers, inte påhittade titlar. limitation: högst 300 tecken.` }, { role: 'user', content: JSON.stringify(sourceData) }],
+PASSFORMAT: En post i blocks per avsnitt i passets ordning, till exempel Insim, Ben, Teknik, Huvudserie och Avsim. Sätt ett kort avsnittsnamn i title. Utelämna klockslag, tidsfönster, totalsummor och motiveringar i rubriken.
+Skriv en utförbar instruktion per element i lines. Börja simrader med meter eller antal × meter och avsluta med ett startintervall eller vila, till exempel "4 × 50 m frisim med fenor @ 1:10". För delningar, ange hela repetitionslängden och dess delar: "4 × 50 m · 25 m teknik + 25 m helsim @ 1:15". Upprepade block skrivs med "3 × [" på egen rad, sedan serierna och till sist "] · Start 2:40" om hela varvet har ett startintervall. Använd en separat rad för faktisk paus eller vila, till exempel "30 sek vila".
+Håll instruktionerna korta. Börja en eventuell separat RPE- eller teknikkommentar med "> ". Lägg motiveringen i changes och skriv inga upprepade beräkningar bland simraderna. Startintervallen i utkastet är förslag, hitta inte på tidigare starttider, resultat eller evidens. Gör inga medicinska slutsatser.
+title: högst 80 tecken. Passet i blocks: högst 5000 tecken totalt. sourceNumbers: numren på de bibliotekspass du faktiskt återanvänt eller inspirerats av; lämna tomt om inget använts. I Biblioteksnära krävs minst en källa. changes: högst 240 tecken som skiljer återanvänt från nytt/anpassat, utan att påstå att nya serier redan finns i biblioteket. Hänvisa till källor med sourceNumbers, inte påhittade titlar. limitation: högst 300 tecken.` }, { role: 'user', content: JSON.stringify(sourceData) }],
         text: { format: { type: 'json_schema', name: 'workout_draft', strict: true, schema } },
       }),
     })
@@ -90,7 +110,11 @@ title: högst 80 tecken. content: högst 5000 tecken. sourceNumbers: numren på 
     if (payload.status !== 'completed' || content.some((item) => item.type === 'refusal')) throw new Error('AI:n blev inte klar med förslaget. Inget utkast har ändrats. Försök igen.')
     const parsed = JSON.parse(payload.output_text || content.filter((item) => item.type === 'output_text').map((item) => item.text).join(''))
     if (typeof parsed.limitation !== 'string' || parsed.limitation.trim()) throw new Error(typeof parsed.limitation === 'string' && parsed.limitation.trim() ? `Justera valen: ${parsed.limitation.slice(0, 300)}` : 'AI-svaret saknade nödvändiga uppgifter. Försök igen.')
-    if (typeof parsed.title !== 'string' || !parsed.title.trim() || parsed.title.length > 80 || typeof parsed.content !== 'string' || !parsed.content.trim() || parsed.content.length > 5000 || typeof parsed.changes !== 'string' || !parsed.changes.trim() || parsed.changes.length > 240 || parsed.focus !== options.focus || parsed.distanceMeters !== options.distanceMeters || parsed.durationMinutes !== options.durationMinutes || !Array.isArray(parsed.sourceNumbers) || parsed.sourceNumbers.some((number) => !Number.isInteger(number) || !options.library[number - 1]) || (options.innovationLevel === 0 && !parsed.sourceNumbers.length)) throw new Error('AI-svaret följde inte valda ramar. Inget utkast har ändrats. Försök igen.')
+    const workoutContent = renderGeneratedBlocks(parsed.blocks)
+    if (typeof parsed.title !== 'string' || !parsed.title.trim() || parsed.title.length > 80 || !workoutContent || workoutContent.length > MAX_WORKOUT_TEXT || typeof parsed.changes !== 'string' || !parsed.changes.trim() || parsed.changes.length > 240 || parsed.focus !== options.focus || parsed.distanceMeters !== options.distanceMeters || parsed.durationMinutes !== options.durationMinutes || !Array.isArray(parsed.sourceNumbers) || parsed.sourceNumbers.some((number) => !Number.isInteger(number) || !options.library[number - 1]) || (options.innovationLevel === 0 && !parsed.sourceNumbers.length)) throw new Error('AI-svaret följde inte valda ramar. Inget utkast har ändrats. Försök igen.')
+    const report = analyzeWorkoutDraft(workoutContent)
+    if (report.blocks.length !== parsed.blocks.length) throw new Error('AI-svaret hade otydliga avsnitt. Försök igen.')
+    if (!report.unparsed && report.meters !== options.distanceMeters) throw new Error(`Serierna summerade till ${report.meters} m. Passet skulle vara ${options.distanceMeters} m. Försök igen.`)
     const sources = [...new Set(parsed.sourceNumbers)].map(number => {
       const source = sourceData.library[number - 1]
       return {
@@ -106,7 +130,7 @@ title: högst 80 tecken. content: högst 5000 tecken. sourceNumbers: numren på 
     provenance = { mode: mode.label, sources, changes: parsed.changes.trim() }
     // Source titles come from the supplied library, never from model-generated titles.
     const sourceNote = sources.length ? sources.map((source) => source.title.slice(0, 24)).join(', ') : 'inga använda'
-    draft = { title: parsed.title.trim(), content: parsed.content.trim(), focus: options.focus, distanceMeters: options.distanceMeters, durationMinutes: options.durationMinutes, note: `${mode.label}. Biblioteksreferenser: ${sourceNote}. Nytt/anpassat: ${parsed.changes.trim()}`.slice(0, 500) }
+    draft = { title: parsed.title.trim(), content: workoutContent, focus: options.focus, distanceMeters: options.distanceMeters, durationMinutes: options.durationMinutes, note: `${mode.label}. Biblioteksreferenser: ${sourceNote}. Nytt/anpassat: ${parsed.changes.trim()}`.slice(0, 500) }
   } catch (failure) {
     error = failure instanceof SyntaxError ? 'AI-svaret kunde inte läsas. Försök igen.' : ['TimeoutError', 'AbortError'].includes(failure.name) ? 'Hämtningen tog för lång tid. Inget utkast har ändrats. Försök igen.' : failure.message
   }

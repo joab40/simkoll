@@ -257,6 +257,10 @@ button { cursor: pointer; }
 .workout-upload-button input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .workout-content h4 { margin: 13px 0 2px; color: var(--teal); font-size: 12px; text-transform: uppercase; letter-spacing: .08em; }
 .workout-content h4:first-child { margin-top: 0; }
+.workout-note { margin: 0; padding: .25em .6em; border-inline-start: 2px solid #bdd8cf; color: #45636c; font-size: .9em; line-height: 1.45; overflow-wrap: anywhere; }
+.workout-notes { padding: .35em .6em; font-size: .9em; }
+.workout-notes summary { min-height: 28px; color: var(--teal); cursor: pointer; font-weight: 750; }
+.workout-notes .workout-note + .workout-note { margin-top: .3em; }
 .workout-set { display: grid; grid-template-columns: minmax(0, 1fr) fit-content(45%); align-items: center; gap: 10px; padding: 9px 11px; background: #f2f7f5; border-radius: 10px; line-height: 1.45; }
 .workout-set-main { min-width: 0; overflow-wrap: anywhere; }
 .workout-set-time { min-width: 72px; padding: 5px 7px; border-radius: 7px; background: #dceee8; color: #126164; font-size: 11px; font-weight: 800; font-variant-numeric: tabular-nums; text-align: center; overflow-wrap: anywhere; }

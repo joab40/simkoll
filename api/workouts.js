@@ -1,6 +1,7 @@
 import { aiAvailability, getRole, isAiEnabled, sendJson, supabaseRequest } from '../server/supabase.js'
 import { writeAiUsage } from '../server/audit.js'
 import { generateWorkoutFromLibrary, validateWorkoutGeneration } from '../server/workout-generation.js'
+import { handleWorkoutWarmups } from '../server/workout-warmups.js'
 import { authorizeDrylandCoach } from '../server/dryland-program.js'
 import { loadWorkoutChoices } from '../server/workout-choice.js'
 import { calendarActivityKey, calendarFormValues, calendarLinkKeys, sameCalendarOccasion, validateCalendarLink } from '../shared/planning-calendar.js'
@@ -415,7 +416,7 @@ async function transcribeAudio(request, dataUrl, mimeType) {
 async function polishWorkoutContent(request, content, title = '', focus = '') {
   const key = process.env.OPENAI_API_KEY
   if (!key) return { text: content, usedAi: false }
-  const prompt = 'Du är en erfaren svensk simtränare och redaktör. Förbättra formateringen av följande simträningspass. Behåll exakt alla fakta, meter, tider, intervall, simsätt och instruktioner. Hitta aldrig på eller ta bort träningsinnehåll. Behåll 2x/3x, klamrar, parenteser och indrag. Rubriker som BEN:, ARM:, INSIM:, SPEC:, HUVUDSERIE: och AVSIM: ska stå på egna rader. Lägg varje serie på en egen rad och starttider sist på samma rad som serien. Använd vanliga radbrytningar, inte markdown-tabeller. Returnera endast passtexten.\n\nRubrik: ' + title + '\nInriktning: ' + focus + '\nRåtext:\n' + String(content).slice(0, 5000)
+  const prompt = 'Du är en erfaren svensk simtränare och redaktör. Förbättra formateringen av följande simträningspass. Behåll exakt alla fakta, meter, tider, intervall, simsätt och instruktioner. Hitta aldrig på eller ta bort träningsinnehåll. Behåll 2x/3x, klamrar, parenteser och indrag. Sätt varje avsnitt på egen rad med en kort rubrik, till exempel ## Insim, ## Ben eller ## Huvudserie. Lägg varje serie på en egen rad och starttiden sist på raden. Sätt > framför separata kommentarer om teknik, RPE eller planerade tidsfönster. Använd vanliga radbrytningar. Returnera endast passtexten.\n\nRubrik: ' + title + '\nInriktning: ' + focus + '\nRåtext:\n' + String(content).slice(0, 5000)
   try {
     const model = process.env.OPENAI_MODEL || 'gpt-4o-mini'
     const result = await fetch('https://api.openai.com/v1/chat/completions', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` }, body: JSON.stringify({ model, temperature: 0.1, max_tokens: 1200, response_format: { type: 'json_object' }, messages: [{ role: 'system', content: 'Returnera alltid strikt JSON med exakt nyckeln text.' }, { role: 'user', content: `${prompt}\n\nReturnera JSON: {"text":"..."}` }] }) })
@@ -781,6 +782,7 @@ export default async function handler(request, response) {
   const canManageCompetitionProgram = ['head_coach', 'superadmin'].includes(coachAccount?.role)
 
   try {
+    if (request.query?.warmupTemplates === 'true') return await handleWorkoutWarmups(request, response, coachAccount)
     if ((request.method === 'GET' && request.query?.weekTypes === 'true' && request.body?.action !== 'logout')
       || (request.method === 'POST' && request.body?.action === 'set-planning-week-type')) {
       try { return await handlePlanningWeekTypes(request, response, role) }
@@ -1523,7 +1525,6 @@ export default async function handler(request, response) {
         const availability = await aiAvailability(); if (!availability.allowed) return sendJson(response, 403, { error: availability.reason === 'limit' ? `Månadstaket på ${availability.limit.toLocaleString('sv-SE')} tokens är nått.` : 'AI-stöd är avstängt i webapp-inställningarna.' })
         try { validateWorkoutGeneration(request.body) } catch (error) { return sendJson(response, 400, { error: error.message }) }
         const generated = await generateWorkoutFromLibrary(request, request.body)
-        if (generated.draft) generated.draft.content = formatWorkoutLayout(generated.draft.content)
         return sendJson(response, generated.error ? 422 : 200, generated)
       }
       if (request.body?.action === 'import-strength-program') {

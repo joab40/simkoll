@@ -1,6 +1,9 @@
 import { workoutRestSeconds } from './workout-start.js'
 
-const sectionPrefix = /^(insim|uppvärmning|huvudserie|serie|ben|arm|spec|teknik|fart|avsim|nedvarvning|styrka)\b/i
+const sectionPrefix = /^(tävlingsinsim|insim|uppvärmning|huvudserie|main|serie|ben(?:serier?)?|arm|spec|teknik|fart|avsim|nedvarvning|styrka)\b/i
+const timedSection = /^\d{1,3}\s*[–—-]\s*\d{1,3}\s*(?:min\s*)?\|\s*(\p{L}.*)$/iu
+const sectionTotal = /\s+[–—·-]\s+(?:\d{1,2}[ \u00a0\u202f]\d{3}|\d{1,5})\s*m(?:eter)?(?:\s*[,·/]\s*\d{1,3}\s*min)?$/i
+const legacyNote = /^(?:RPE\s*[:≈]?\s*\d|varje (?:block|varv)\s*:|(?:block|varv)\s+\d+\s*:|\d+\s*min\s+intervalltid\b)/i
 const startPart = /^(?:starttid|start|st\.?)\s*[:.]?\s*\d/i
 const startSuffix = /\s+((?:starttid|start|st\.?)\s*[:.]?\s*\d[\d:.,-]*)$/i
 const repeatOpening = /^(\d+)\s*[x×]\s*([\[{])$/i
@@ -8,10 +11,16 @@ const repeatClosing = /^([\]}])(?=$|\s|·)(?:\s*·\s*|\s*)(.*)$/
 const closingBracket = { '[': ']', '{': '}' }
 
 function workoutLine(line) {
-  const clean = line.trim().replace(/^#+\s*/, '').replace(/^[-•]\s*/, '')
-  if (sectionPrefix.test(clean) || (/^[^·]{1,42}:$/.test(clean) && !/\d/.test(clean))) {
-    return { type: 'heading', text: clean.replace(/:$/, '') }
+  const trimmed = line.trim()
+  const markedHeading = trimmed.match(/^#{1,6}\s+(\S.*)$/)?.[1]
+  const explicitHeading = markedHeading && (!/^\d/.test(markedHeading) || markedHeading.endsWith(':'))
+  const clean = trimmed.replace(/^#+\s*/, '').replace(/^[-•]\s*/, '')
+  const timedHeading = clean.match(timedSection)?.[1]
+  if (timedHeading || explicitHeading || sectionPrefix.test(clean) || (/^[^·]{1,42}:$/.test(clean) && !/\d/.test(clean))) {
+    return { type: 'heading', text: (timedHeading || clean).replace(sectionTotal, '').replace(/:$/, '') }
   }
+  if (/^>\s+\S/.test(clean)) return { type: 'note', text: clean.replace(/^>\s+/, '') }
+  if (legacyNote.test(clean)) return { type: 'note', text: clean }
   const parts = clean.split(/\s*·\s*/).filter(Boolean)
   const timeIndex = parts.findIndex(part => startPart.test(part))
   const time = timeIndex >= 0 ? parts.splice(timeIndex, 1)[0] : ''

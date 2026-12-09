@@ -1,6 +1,7 @@
 import { coachSessionFixture } from './helpers/coach-session-fixture.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { analyzeWorkoutDraft } from '../shared/workout-writer.js'
 
 process.env.SUPABASE_URL = 'https://workout-generation.invalid'
 process.env.SUPABASE_SECRET_KEY = 'fixture'
@@ -22,7 +23,13 @@ function fixture(settings = {}, generated = {}) {
   globalThis.fetch = async (url, init = {}) => {
     if (String(url).startsWith('https://api.openai.com/')) {
       aiCalls.push(JSON.parse(init.body))
-      return json({ status: 'completed', output_text: JSON.stringify({ title: 'Förslag', content: 'Insim\n400 m\nHuvudserie\n34 × 100 m\nAvsim\n200 m', focus: 'fart', distanceMeters: 4000, durationMinutes: 90, sourceNumbers: [1], changes: 'Ny huvudserie.', limitation: '', ...generated }), usage: { input_tokens: 100, output_tokens: 100 } })
+      const blocks = [
+        { title: 'Insim', lines: ['400 m @ 8:00', '> RPE 3–4.'] },
+        { title: 'Ben och kroppslinje', lines: ['4 × 50 m · 25 m ben + 25 m helsim @ 1:15'] },
+        { title: 'Överför tekniken', lines: ['4 × [', '  8 × 100 m frisim @ 2:00', ']'] },
+        { title: 'Avsim', lines: ['200 m @ 5:00'] },
+      ]
+      return json({ status: 'completed', output_text: JSON.stringify({ title: 'Förslag', blocks, focus: 'fart', distanceMeters: 4000, durationMinutes: 90, sourceNumbers: [1], changes: 'Ny huvudserie.', limitation: '', ...generated }), usage: { input_tokens: 100, output_tokens: 100 } })
     }
     const table = new URL(url).pathname.split('/').at(-1)
     if (init.method === 'POST') { writes.push(table); return json([]) }
@@ -42,6 +49,10 @@ test('coach generation returns editable draft and provenance but publishes nothi
   assert.equal(response.data.provenance.mode, 'Nytänkande')
   assert.equal(response.data.draft.distanceMeters, 4000)
   assert.equal(response.data.model, 'gpt-6.1-sol')
+  assert.match(response.data.draft.content, /\n\n## Överför tekniken:\n4 × \[/)
+  const report = analyzeWorkoutDraft(response.data.draft.content)
+  assert.equal(report.unparsed, 0)
+  assert.deepEqual(report.blocks.map(block => block.meters), [400, 200, 3200, 200])
   assert.deepEqual(state.writes, ['ai_usage_logs'])
   assert.equal(state.aiCalls.length, 1)
   const [source] = JSON.parse(state.aiCalls[0].input[1].content).library

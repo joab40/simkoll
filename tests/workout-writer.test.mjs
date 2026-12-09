@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { parseWorkoutContent } from '../shared/workout-content.js'
 import {
-  analyzeWorkoutDraft, moveWorkoutDraftBlock, replaceWorkoutDraftBlock, usableWorkoutMeasures, workoutPaceSeconds,
+  WORKOUT_REPEAT_PRESETS, analyzeWorkoutDraft, moveWorkoutDraftBlock, readWorkoutRepeat, replaceWorkoutDraftBlock,
+  usableWorkoutMeasures, workoutPaceSeconds, writeWorkoutRepeat,
 } from '../shared/workout-writer.js'
 
 test('start intervals and between-rep rests give separate time calculations', () => {
@@ -71,4 +72,70 @@ test('moving an independent series preserves its text and keeps it out of the pr
   assert.deepEqual(report.segments.map(item => item.zone), ['cooldown', 'sprint'])
   assert.match(moved, /^Avsim\n200 m lugnt\n\nSerie:\n8 × 50 m sprint @ 1:10$/)
   assert.equal(replaceWorkoutDraftBlock(moved, report.blocks[0], 'Avsim\n100 m lugnt'), 'Avsim\n100 m lugnt\n\nSerie:\n8 × 50 m sprint @ 1:10')
+})
+
+test('a repeated main set keeps the rest row and measures the time of the whole rounds', () => {
+  const { title, repetitions, start, steps } = WORKOUT_REPEAT_PRESETS[0]
+  const content = writeWorkoutRepeat({ title, repetitions, start, steps })
+  const [heading, repeat] = parseWorkoutContent(content)
+  assert.equal(heading.text, 'Huvudserie')
+  assert.equal(repeat.count, '3')
+  assert.equal(repeat.start, 'Start 2:40')
+  assert.deepEqual(repeat.rows.map(row => row.text), steps.split('\n'))
+  assert.deepEqual(readWorkoutRepeat(content), { title, repetitions, start, steps })
+  assert.deepEqual(usableWorkoutMeasures(analyzeWorkoutDraft(content)), { distanceMeters: 300, durationMinutes: 8 })
+})
+
+test('a leg set can be edited and removed independently from the other sets', () => {
+  const main = 'MAIN\n3 × [\n  100 m frisim\n] · Start 2:40'
+  const legs = writeWorkoutRepeat({ ...WORKOUT_REPEAT_PRESETS[1], start: '2:00' })
+  const workout = [main, legs, 'Avsim\n200 m lugnt @ 4:00'].join('\n\n')
+  const report = analyzeWorkoutDraft(workout)
+  assert.equal(readWorkoutRepeat(main).title, 'MAIN')
+  assert.equal(report.blocks.length, 3)
+  assert.equal(report.meters, 800)
+  assert.equal(report.seconds, 1200)
+  const legBlock = report.blocks[1]
+  assert.equal(legBlock.title, 'Ben')
+  const edited = writeWorkoutRepeat({ ...readWorkoutRepeat(legBlock.text), title: '', repetitions: '2' })
+  const editedReport = analyzeWorkoutDraft(replaceWorkoutDraftBlock(workout, legBlock, edited))
+  assert.equal(editedReport.blocks.length, 3)
+  assert.equal(editedReport.meters, 650)
+  assert.equal(editedReport.seconds, 960)
+  const removed = analyzeWorkoutDraft(replaceWorkoutDraftBlock(workout, legBlock, ''))
+  assert.deepEqual(removed.blocks.map(block => block.text), [main, 'Avsim\n200 m lugnt @ 4:00'])
+  assert.equal(removed.meters, 500)
+  assert.equal(removed.seconds, 720)
+  assert.equal(replaceWorkoutDraftBlock(main + '\n\n', analyzeWorkoutDraft(main).blocks[0], ''), '')
+})
+
+test('the repeat editor accepts valid starts and preserves imported repeats with closing notes', () => {
+  const preset = WORKOUT_REPEAT_PRESETS[0]
+  assert.throws(() => writeWorkoutRepeat({ ...preset, start: '2:90' }), /startintervall/)
+  assert.throws(() => writeWorkoutRepeat({ ...preset, repetitions: '1e3' }), /antal varv/)
+  assert.throws(() => writeWorkoutRepeat({ ...preset, steps: '2 × [\n50 m frisim' }), /klamrarna/)
+  assert.equal(readWorkoutRepeat('Benserie\n2x {\n50 m frisimben\n}').title, 'Benserie')
+  assert.equal(readWorkoutRepeat('2x [\n50 m\n] · Vila efter blocket'), null)
+})
+
+test('older AI time windows create their own sections and retain coaching notes', () => {
+  const text = [
+    '0–16 | INSIM – 400 m, 16 min', '200 m valfritt, lugnt. Startfönster 4:00.', '2×100 m medley. Start 2:30.',
+    'RPE 2–3. Fenor vid behov.', '16–30 | BEN OCH KROPPSLINJE – 400 m, 14 min', '2× [',
+    '  4×50 m: 25 m lugna ben + 25 m helsim. Start 1:30.', ']', '12 min intervalltid + 2 min gemensam återkoppling.',
+    '44–77 | HUVUDSERIE: ÖVERFÖR TEKNIKEN – 1 200 m, 33 min', '3× [',
+    '  4×50 m spec: 25 m teknikövning + 25 m helsim. Start 1:15.',
+    '  2×100 m jämn, kontrollerad simning. Start 2:30.', '  1 min återkoppling och vattenpaus.', ']',
+    'Varje block: 400 m och 11 min inklusive återkoppling.', 'Block 1: kroppslinje och lugnt huvud.',
+  ].join('\n')
+  const report = analyzeWorkoutDraft(text)
+  assert.deepEqual(report.blocks.map(block => [block.title, block.meters]), [
+    ['INSIM', 400], ['BEN OCH KROPPSLINJE', 400], ['HUVUDSERIE: ÖVERFÖR TEKNIKEN', 1200],
+  ])
+  assert.equal(report.blocks[2].seconds, 33 * 60)
+  assert.equal(report.meters, 2000)
+  assert.equal(report.unparsed, 0)
+  assert.equal(report.segments[0].meters, 400)
+  assert.ok(parseWorkoutContent(text).some(row => row.type === 'note' && row.text.includes('Fenor vid behov')))
+  assert.equal(analyzeWorkoutDraft('4×50 m: 25 m teknik + 50 m helsim. Start 1:15.').unparsed, 1)
 })

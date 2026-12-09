@@ -6,7 +6,9 @@ import { generateWorkoutFromLibrary, validateWorkoutGeneration } from '../server
 process.env.OPENAI_API_KEY = 'fixture-not-a-real-key'
 delete process.env.OPENAI_WORKOUT_GENERATION_MODEL
 const options = () => ({ focus: 'fart', distanceMeters: 4000, durationMinutes: 90, rpe: '6–7', groups: ['junior'], request: 'Gärna 3 × 500 m', library: [{ title: 'Fartpass från biblioteket', content: 'Insim\n400 m\nHuvudserie\n3 × 100 m', pass: 4.5, rpe: 7 }] })
-const parsed = () => ({ title: 'Fart och teknik', content: 'Insim\n400 m\nHuvudserie\n34 × 100 m\nAvsim\n200 m', distanceMeters: 4000, durationMinutes: 90, focus: 'fart', sourceNumbers: [1], changes: 'Anpassad huvudserie och nya föreslagna startintervall.', limitation: '' })
+const parsed = () => ({ title: 'Fart och teknik', blocks: [
+  { title: 'Insim', lines: ['400 m'] }, { title: 'Huvudserie', lines: ['34 × 100 m'] }, { title: 'Avsim', lines: ['200 m'] },
+], distanceMeters: 4000, durationMinutes: 90, focus: 'fart', sourceNumbers: [1], changes: 'Anpassad huvudserie och nya föreslagna startintervall.', limitation: '' })
 const complete = (value) => ({ status: 'completed', usage: { input_tokens: 800, output_tokens: 200, total_tokens: 1000 }, output: [{ type: 'message', content: [{ type: 'output_text', text: JSON.stringify(value) }] }] })
 function mock(payload = complete(parsed()), status = 200) {
   const calls = [], logs = []
@@ -82,8 +84,10 @@ test('incomplete, refused, malformed, mismatched and overlong replies never repl
     { ...complete(parsed()), status: 'incomplete' },
     { status: 'completed', output: [{ content: [{ type: 'refusal' }] }] },
     { status: 'completed', output_text: '{invalid' },
-    complete({ ...parsed(), content: '' }),
-    complete({ ...parsed(), content: 'x'.repeat(5001) }),
+    complete({ ...parsed(), blocks: [] }),
+    complete({ ...parsed(), blocks: [{ title: 'Insim', lines: ['x'.repeat(5001)] }] }),
+    complete({ ...parsed(), blocks: [{ title: 'Insim', lines: ['400 m\n200 m'] }] }),
+    complete({ ...parsed(), blocks: [{ title: 'Insim', lines: ['400 m'] }] }),
     complete({ ...parsed(), focus: 'teknik' }),
     complete({ ...parsed(), distanceMeters: 4200 }),
     complete({ ...parsed(), durationMinutes: 120 }),

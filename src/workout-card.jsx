@@ -22,25 +22,36 @@ export default function WorkoutCard({ workout, locked, followUpDate, onFollowUp,
 }
 
 const swimStrokeIcons = [
+  [/\b(?:ben|bensim|benspark|frisimben|ryggsimben|bröstsimben|fjärilsimben)\b/i, '🦵'],
   [/\b(?:medley|im)\b/i, '↻'], [/\b(?:ryggsim|rygg)\b/i, '⇡'], [/\b(?:bröstsim|bröst)\b/i, '◇'],
   [/\b(?:fjärilsim|fjäril)\b/i, '≈'], [/\b(?:frisim|fr)\b/i, '🏊'],
 ]
 
-export function WorkoutContent({ content, stepIcons = false }) {
+export function WorkoutContent({ content, stepIcons = false, collapseNotes = false }) {
   const rows = parseWorkoutContent(content)
-  return rows.length ? <div className="workout-content"><WorkoutRows rows={rows} stepIcons={stepIcons} /></div> : null
+  return rows.length ? <div className="workout-content"><WorkoutRows rows={rows} stepIcons={stepIcons} collapseNotes={collapseNotes} /></div> : null
 }
 
-function WorkoutRows({ rows, insideRepeat = false, stepIcons }) {
+function WorkoutRows({ rows, insideRepeat = false, stepIcons, collapseNotes }) {
   return rows.map((row, index) => {
     if (row.type === 'heading') return <h4 key={index}>{row.text}</h4>
+    if (row.type === 'note') {
+      if (!collapseNotes) return <p key={index} className="workout-note">{row.text}</p>
+      if (rows[index - 1]?.type === 'note') return null
+      let end = index + 1
+      while (rows[end]?.type === 'note') end++
+      return <details key={index} className="workout-notes">
+        <summary>{end - index === 1 ? 'Visa kommentar' : `Visa kommentarer (${end - index})`}</summary>
+        {rows.slice(index, end).map((note, noteIndex) => <p key={noteIndex} className="workout-note">{note.text}</p>)}
+      </details>
+    }
     if (row.type === 'repeat') {
       return <div key={index} className="workout-repeat" role="group" aria-label={`Upprepas ${row.count} gånger`}>
         <div className="workout-repeat-header">
           <strong aria-hidden="true">{row.count} ×</strong>
           {row.start && <span className="workout-set-time">{workoutStartLabel(row.start)}</span>}
         </div>
-        <div className="workout-repeat-rows"><WorkoutRows rows={row.rows} insideRepeat stepIcons={stepIcons} /></div>
+        <div className="workout-repeat-rows"><WorkoutRows rows={row.rows} insideRepeat stepIcons={stepIcons} collapseNotes={collapseNotes} /></div>
         {(row.closingText || row.closingStart) && <div className="workout-repeat-footer">
           <span className="workout-set-main">{row.closingText}</span>
           {row.closingStart && <span className="workout-set-time">{workoutStartLabel(row.closingStart)}</span>}

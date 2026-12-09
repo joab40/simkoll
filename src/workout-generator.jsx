@@ -53,14 +53,14 @@ export default function WorkoutGenerator({ generator, setGenerator, generating, 
 export function WorkoutGenerationResult({ result }) {
   return <section className="workout-generator-result" aria-label="Underlag för passförslaget">
     <strong role="status">✓ Utkast klart · {result.mode}</strong>
-    {result.sources?.length ? <div>
-      <strong>Pass som användes</strong>
-      <ul className="workout-generation-sources">{result.sources.map(source => <li key={source.number}>
+    <details>
+      <summary>Källor och ändringar</summary>
+      {result.sources?.length ? <ul className="workout-generation-sources">{result.sources.map(source => <li key={source.number}>
         <strong>{source.title}</strong>
         <small>{[source.date, workoutFeedbackLabel(source.feedback)].filter(Boolean).join(' · ')}</small>
-      </li>)}</ul>
-    </div> : <p>Inga bibliotekspass användes.</p>}
-    <p><b>Nytt/anpassat:</b> {result.changes}</p>
-    <small>{result.model} · Inte publicerat. Granska serier, totalsumma och intervall innan du sparar.</small>
+      </li>)}</ul> : <p>Inga bibliotekspass användes.</p>}
+      <p>{result.changes}</p>
+      <small>{result.model} · Startintervallen är förslag.</small>
+    </details>
   </section>
 }

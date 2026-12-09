@@ -16,8 +16,21 @@ export const WORKOUT_TEMPLATES = [
   { key: 'cooldown', label: 'Avsim', text: 'Avsim\n200 m lugnt' },
 ]
 
+export const WORKOUT_REPEAT_PRESETS = [
+  {
+    key: 'main', label: 'Upprepat block', title: 'Huvudserie', repetitions: '3', start: '2:40',
+    steps: '75 m progressivt per 25 m, från F2 till snabbt\n10 sek vila\n25 m F4 teknikfart',
+  },
+  {
+    key: 'legs', label: 'Benserie', title: 'Ben', repetitions: '4', start: '',
+    steps: '50 m frisimben med platta\n25 m ryggsimben',
+  },
+]
+
+export const isWorkoutWarmup = title => /^(?:tävlingsinsim|insim|uppvärmning)\b/i.test(title)
+
 const sectionZone = (title) => {
-  if (/^(?:tävlingsinsim|insim|uppvärmning)\b/i.test(title)) return 'warmup'
+  if (isWorkoutWarmup(title)) return 'warmup'
   if (/^(?:avsim|nedvarvning)\b/i.test(title)) return 'cooldown'
   return swimZone(title, 'unspecified')
 }
@@ -43,14 +56,52 @@ export function formatWorkoutClock(seconds) {
   return Math.floor(whole / 60) + ':' + String(whole % 60).padStart(2, '0')
 }
 
+export function writeWorkoutRepeat({ title = '', repetitions, start = '', steps }) {
+  const rounds = String(repetitions).trim()
+  const count = Number(rounds)
+  const label = title.trim().replace(/:$/, '').trim() || 'Upprepat block'
+  const body = steps.trim()
+  const interval = start.trim() ? workoutClockSeconds(start) : null
+  if (!/^\d{1,4}$/.test(rounds) || count < 1 || count > 1000) throw new Error('Ange antal varv mellan 1 och 1 000.')
+  if (start.trim() && !(interval > 0)) throw new Error('Ange startintervall i minuter och sekunder, till exempel 2:40.')
+  if (!body) throw new Error('Skriv minst en rad i blocket.')
+
+  const lines = body.split(/\r?\n/).map(line => '  ' + line.trimEnd())
+  const close = interval === null ? ']' : '] · Start ' + formatWorkoutClock(interval)
+  const content = ['## ' + label + ':', count + ' × [', ...lines, close].join('\n')
+  const rows = parseWorkoutContent(content)
+  if (rows.length !== 2 || rows[0].type !== 'heading' || rows[1].type !== 'repeat') throw new Error('Kontrollera klamrarna i blockets serier.')
+  return content
+}
+
+export function readWorkoutRepeat(content) {
+  const rows = parseWorkoutContent(content, { includeSource: true })
+  const heading = rows[0]?.type === 'heading' ? rows[0] : null
+  const repeat = rows.at(-1)
+  if (rows.length !== (heading ? 2 : 1) || repeat?.type !== 'repeat' || repeat.closingText || repeat.closingStart) return null
+  const interval = repeat.start ? workoutClockSeconds(repeat.start) : null
+  if (repeat.start && !(interval > 0)) return null
+  return {
+    title: heading?.text || '', repetitions: repeat.count, start: interval ? formatWorkoutClock(interval) : '',
+    steps: content.split(/\r?\n/).slice(repeat.firstLine + 1, repeat.lastLine).map(line => line.replace(/^(?: {1,2}|\t)/, '')).join('\n'),
+  }
+}
+
 function swimQuantity(text) {
-  const match = text.match(/^(?:(\d{1,4})\s*[x×]\s*)?(\d{1,2}[ \u00a0\u202f]\d{3}|\d{1,5})(?:\s*(m|meter)\b)?(?=$|[\s·,.;()])\s*(.*)$/i)
+  const match = text.match(/^(?:(\d{1,4})\s*[x×]\s*)?(\d{1,2}[ \u00a0\u202f]\d{3}|\d{1,5})(?:\s*(m|meter)\b)?(?=$|[\s·,.:;()])\s*(.*)$/i)
   if (!match) return null
   const repetitions = Number(match[1] || 1)
   const distance = Number(match[2].replace(/\s/g, ''))
   const instruction = match[4]
-  // Compound distances need a block or one line per distance to be measurable.
-  if (!repetitions || !distance || /^×|^x(?:\s|\d|[([{]|$)|^[.,]\d|^(?:sek(?:under)?|min(?:uter)?|s)\b|^\d{1,3}\s*[x×]\s*\d|(?:\+|\bplus\b)\s*\d/i.test(instruction)) return null
+  if (!repetitions || !distance || /^×|^x(?:\s|\d|[([{]|$)|^[.,]\d|^(?:sek(?:under)?|min(?:uter)?|s)\b|^\d{1,3}\s*[x×]\s*\d/i.test(instruction)) return null
+  // Only count a compound instruction when its parts explain the stated length.
+  if (/(?:\+|\bplus\b)\s*\d/i.test(instruction)) {
+    const distances = instruction.split(/\+|\bplus\b/i).map(part => {
+      const quantities = [...part.matchAll(/\b(\d{1,5})\s*m(?:eter)?\b/gi)]
+      return quantities.length === 1 ? Number(quantities[0][1]) : NaN
+    })
+    if (distances.reduce((sum, part) => sum + part, 0) !== distance) return null
+  }
   return { repetitions, distance, instruction }
 }
 
@@ -59,8 +110,9 @@ function isTimingRow(text) {
 }
 
 function measureSet(row, fallback, pace) {
-  if (isTimingRow(row.text)) {
-    const seconds = workoutRestSeconds(row.text)
+  const pause = row.text.match(/^(\d+\s*(?:min(?:uter)?|s(?:ek(?:under)?)?))\s+(?:återkoppling|vattenpaus|paus)\b[^+]*$/i)?.[1]
+  if (pause || isTimingRow(row.text)) {
+    const seconds = workoutRestSeconds(pause || row.text)
     if (seconds !== null && !row.start && !row.rest) return { parts: [], seconds, estimated: false }
   }
   const quantity = swimQuantity(row.text)
@@ -103,6 +155,7 @@ function summarize(measurements) {
 }
 
 function measureRow(row, zone, pace, depth = 0) {
+  if (row.type === 'note') return { parts: [], seconds: 0 }
   if (row.type === 'heading') {
     const uncertain = /\d\s*[x×]\s*\d|\d\s*m(?:eter)?\b/i.test(row.text)
     return { parts: [], seconds: uncertain ? null : 0, unparsed: uncertain ? 1 : 0 }
@@ -211,6 +264,8 @@ export function moveWorkoutDraftBlock(content, blocks, from, to) {
 
 export function replaceWorkoutDraftBlock(content, block, replacement) {
   const lines = content.split(/\r?\n/)
-  lines.splice(block.firstLine, block.lastLine - block.firstLine + 1, ...replacement.replace(/\r\n/g, '\n').trim().split('\n'))
-  return lines.join('\n')
+  const text = replacement.trim()
+  lines.splice(block.firstLine, block.lastLine - block.firstLine + 1, ...(text ? text.split(/\r?\n/) : []))
+  const next = lines.join('\n')
+  return next.trim() ? next : ''
 }
