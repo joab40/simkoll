@@ -55,19 +55,21 @@ function PresentedWorkout({ workout, groupNames }) {
   </article>
 }
 
-export default function WorkoutPresentation({ workouts, date, groups = [], onClose }) {
+export default function WorkoutPresentation({ workouts, date, groups = [], poolLength, onClose }) {
   const dialog = useRef(null)
   const screen = useRef(null)
   const closeButton = useRef(null)
   const titleId = useId()
   const settingsId = useId()
   const [picked, setPicked] = useState(() => workouts.slice(0, maxPasses).map(workout => workout.id))
-  const [textSize, setTextSize] = useState('normal')
+  const [textSize, setTextSize] = useState(poolLength ? 'large' : 'normal')
   const [settingsOpen, setSettingsOpen] = useState(workouts.length > maxPasses)
   const [fullscreen, setFullscreen] = useState(false)
   const groupNames = new Map(groups)
   const visible = workouts.filter(workout => picked.includes(workout.id))
   const canFullscreen = document.fullscreenEnabled || document.webkitFullscreenEnabled
+  const title = poolLength ? 'Bassängvy' : date === stockholmActivityDay() ? 'Dagens pass' : 'Träningspass'
+  const subtitle = [workoutPreviewContext(date), poolLength && poolLength + ' m bassäng'].filter(Boolean).join(' · ')
 
   useScreenWakeLock()
   useEffect(() => {
@@ -108,15 +110,16 @@ export default function WorkoutPresentation({ workouts, date, groups = [], onClo
     else if (mode === 'native') setSettingsOpen(false)
   }
 
-  return createPortal(<dialog className="workout-presentation" ref={dialog} aria-labelledby={titleId}
+  return createPortal(<><dialog className="workout-presentation" ref={dialog} aria-labelledby={titleId}
     onCancel={event => { event.preventDefault(); onClose() }}>
-    <div ref={screen} className="workout-presentation-screen" data-text-size={textSize} data-pass-count={visible.length}>
+    <div ref={screen} className="workout-presentation-screen" data-text-size={textSize} data-pass-count={visible.length} data-pool-view={Boolean(poolLength)}>
       <header className="workout-presentation-header">
         <div>
-          <h2 id={titleId}>{date === stockholmActivityDay() ? 'Dagens pass' : 'Träningspass'}</h2>
-          <time dateTime={date}>{workoutPreviewContext(date)}</time>
+          <h2 id={titleId}>{title}</h2>
+          <time dateTime={date}>{subtitle}</time>
         </div>
         <div className="workout-presentation-actions">
+          <button type="button" onClick={() => window.print()}>Skriv ut</button>
           <button type="button" aria-expanded={settingsOpen} aria-controls={settingsId}
             onClick={() => setSettingsOpen(open => !open)}>Visning</button>
           <button type="button" ref={closeButton} onClick={onClose}>Stäng <span aria-hidden="true">×</span></button>
@@ -157,5 +160,10 @@ export default function WorkoutPresentation({ workouts, date, groups = [], onClo
         </div>
       </div>
     </div>
-  </dialog>, document.body)
+  </dialog>
+    <section className="workout-presentation-print" aria-hidden="true">
+      <header><h2>{title}</h2><p>{subtitle}</p></header>
+      {visible.map(workout => <PresentedWorkout key={workout.id} workout={workout} groupNames={groupNames} />)}
+    </section>
+  </>, document.body)
 }

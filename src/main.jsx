@@ -61,6 +61,8 @@ import WorkoutGenerator, { WorkoutGenerationResult, WorkoutGenerationButtonConte
 import WorkoutLibraryFilters, { DEFAULT_WORKOUT_LIBRARY_FILTERS, selectLibraryWorkouts } from './workout-library-filters.jsx'
 import WorkoutCard, { WorkoutContent, WorkoutMeta } from './workout-card.jsx'
 import { WORKOUT_FOCUSES } from '../shared/workout-focuses.js'
+import { analyzeWorkoutDraft, usableWorkoutMeasures, workoutPaceSeconds } from '../shared/workout-writer.js'
+import WorkoutWriter, { loadWorkoutWriterPreferences, saveWorkoutWriterPreferences } from './workout-writer.jsx'
 import { SWIM_WORKBOOK_TYPES } from '../shared/swim-workbook.js'
 import { StrengthProgramImagesEditor, SwimmerExerciseImage } from './strength-exercise-images.jsx'
 import CoachCheckinTrend from './coach-checkin-trend.jsx'
@@ -5023,6 +5025,18 @@ function WorkoutEditor({ code, aiEnabled = true, initialWorkout = null, onClose,
   const occasionForm = { ...form, date, occasionMode: form.occasionMode || (form.id ? 'keep' : undefined) }
   const occasionValid = Boolean(occasionForm.occasionMode && choiceValidation?.key === occasionValidationKey(occasionForm) && choiceValidation.valid)
   const [previewOpen, setPreviewOpen] = useState(false)
+  const [poolViewOpen, setPoolViewOpen] = useState(false)
+  const [writerPreferences, setWriterPreferences] = useState(loadWorkoutWriterPreferences)
+  const pace = workoutPaceSeconds(writerPreferences.paces[writerPreferences.pool])
+  const writerReport = useMemo(() => analyzeWorkoutDraft(form.content, { pool: writerPreferences.pool, pace }), [form.content, writerPreferences.pool, pace])
+  const liveMeasures = usableWorkoutMeasures(writerReport)
+  const publishedMeasures = {
+    distanceMeters: form.distanceMeters || liveMeasures.distanceMeters,
+    durationMinutes: form.durationMinutes || liveMeasures.durationMinutes,
+  }
+  const manualMeasures = (form.distanceMeters && liveMeasures.distanceMeters) || (form.durationMinutes && liveMeasures.durationMinutes)
+  const previewDraft = { ...form, ...publishedMeasures, date, id: form.id || 'preview-draft' }
+  useEffect(() => { saveWorkoutWriterPreferences(writerPreferences) }, [writerPreferences])
   const [existingWorkouts, setExistingWorkouts] = useState([])
   const [loading, setLoading] = useState(true)
   const [polishing, setPolishing] = useState(false)
@@ -5165,6 +5179,15 @@ function WorkoutEditor({ code, aiEnabled = true, initialWorkout = null, onClose,
       .finally(() => setLoading(false))
   }, [code, date, initialWorkout])
 
+  const writerBusy = loading || polishing || recording || transcribing || generating || Boolean(selectingLibraryId)
+  const useLiveMeasures = () => {
+    setForm(current => ({
+      ...current,
+      ...(liveMeasures.distanceMeters ? { distanceMeters: '' } : {}),
+      ...(liveMeasures.durationMinutes ? { durationMinutes: '' } : {}),
+    }))
+    setSaved(false)
+  }
   const save = async (event) => {
     event.preventDefault()
     const occasionMode = occasionForm.occasionMode
@@ -5173,9 +5196,13 @@ function WorkoutEditor({ code, aiEnabled = true, initialWorkout = null, onClose,
     setSaved(false)
     try {
       const data = await apiRequest('/api/workouts', code, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...form, date, occasionMode }),
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...form, ...publishedMeasures, date, occasionMode }),
       })
-      setForm(data.workout)
+      setForm({
+        ...data.workout,
+        distanceMeters: form.distanceMeters ? data.workout.distanceMeters : '',
+        durationMinutes: form.durationMinutes ? data.workout.durationMinutes : '',
+      })
       setExistingWorkouts((current) => current.some((item) => item.id === data.workout.id) ? current.map((item) => item.id === data.workout.id ? data.workout : item) : [...current, data.workout])
       setSaved(true)
     } catch (error) { window.alert(error.message) } finally { setLoading(false) }
@@ -5220,13 +5247,27 @@ function WorkoutEditor({ code, aiEnabled = true, initialWorkout = null, onClose,
         <label>Datum<input type="date" value={date} onChange={(event) => { setSaved(false); setChoiceValidation(null); setDate(event.target.value); setForm((current) => ({ ...current, ...clearOccasionTarget, occasionMode: undefined })) }} /></label>
         <WorkoutOccasionChoice autoDefault={!form.id} form={occasionForm} loadChoices={loadSingleOccasions} disabled={loading} onValidationChange={setChoiceValidation} onChange={(update) => { setChoiceValidation(null); setForm((current) => ({ ...current, ...update })); setSaved(false) }} />
         <label>Rubrik<input required maxLength="80" placeholder="Till exempel: Tröskel + teknik" value={form.title || ''} onChange={(event) => { setSaved(false); setForm({ ...form, title: event.target.value }) }} /></label>
-        <div className="workout-meta-fields"><label>Huvudinriktning<select value={form.focus || ''} onChange={(event) => { setSaved(false); setForm({ ...form, focus: event.target.value }) }}><option value="">Välj inriktning…</option>{WORKOUT_FOCUSES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>{(occasionForm.occasionMode !== 'existing' || form.requiresTimeOfDay) && <label>Tid på dagen<select required={occasionForm.occasionMode === 'existing'} value={form.timeOfDay || ''} onChange={(event) => { setSaved(false); setForm({ ...form, timeOfDay: event.target.value }) }}><option value="">Välj tid…</option><option value="morning">Förmiddag / morgon</option><option value="afternoon">Eftermiddag / kväll</option></select></label>}<label>Längd (meter)<input type="number" min="1" max="50000" placeholder="t.ex. 4000" value={form.distanceMeters ?? ''} onChange={(event) => { setSaved(false); setForm({ ...form, distanceMeters: event.target.value }) }} /></label><label>Tidsåtgång (minuter)<input type="number" min="1" max="600" placeholder="t.ex. 75" value={form.durationMinutes ?? ''} onChange={(event) => { setSaved(false); setForm({ ...form, durationMinutes: event.target.value }) }} /></label></div>
+        <div className="workout-meta-fields"><label>Huvudinriktning<select value={form.focus || ''} onChange={(event) => { setSaved(false); setForm({ ...form, focus: event.target.value }) }}><option value="">Välj inriktning…</option>{WORKOUT_FOCUSES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>{(occasionForm.occasionMode !== 'existing' || form.requiresTimeOfDay) && <label>Tid på dagen<select required={occasionForm.occasionMode === 'existing'} value={form.timeOfDay || ''} onChange={(event) => { setSaved(false); setForm({ ...form, timeOfDay: event.target.value }) }}><option value="">Välj tid…</option><option value="morning">Förmiddag / morgon</option><option value="afternoon">Eftermiddag / kväll</option></select></label>}</div>
         <fieldset className="workout-groups"><legend>Passet gäller för</legend><div>{[['ungdom_orange', 'Ungdom Orange'], ['ungdom_svart', 'Ungdom Svart'], ['junior', 'Junior']].map(([value, label]) => <label key={value}><input type="checkbox" checked={(form.targetGroups || []).includes(value)} onChange={(event) => { setSaved(false); const groups = new Set(form.targetGroups || []); event.target.checked ? groups.add(value) : groups.delete(value); setForm({ ...form, targetGroups: [...groups] }) }} />{label}</label>)}</div><small>Välj en eller flera grupper. Passet visas bara för valda grupper.</small></fieldset>
-        <label>Huvudserie<textarea required maxLength="5000" placeholder={'Till exempel:\n8 × 50 m teknik\nHuvudserie…'} value={form.content || ''} onChange={(event) => { setSaved(false); setForm({ ...form, content: event.target.value }) }} /><div className="workout-ai-actions">{aiEnabled && <button type="button" className={`secondary-button${polishing ? ' ai-working' : ''}`} onClick={polishContent} disabled={polishing || loading || recording || transcribing || !form.content?.trim()}>{polishing ? 'Förbättrar passet…' : '✨ Förbättra träningspass med AI'}</button>}{aiEnabled && <button type="button" className={recording ? 'recording-button' : transcribing ? 'secondary-button ai-working' : 'secondary-button'} onClick={recording ? stopWorkoutRecording : startWorkoutRecording} disabled={loading || polishing || transcribing}>{recording ? '⏹ Stoppa inspelning' : transcribing ? 'Transkriberar…' : '🎙️ Läs in med röst'}</button>}<label className={`secondary-button workout-upload-button${loading ? ' ai-working' : ''}`}>🖼️ {loading ? 'Tolkar passbild…' : 'Tolka bild av pass'}<input type="file" accept="image/png,image/jpeg,image/webp" onChange={importImage} disabled={loading || polishing || recording || transcribing} /></label></div><small className="settings-note">Du kan läsa in passet med rösten. Kontrollera alltid texten och formateringen före publicering.</small></label>
+        <WorkoutWriter content={form.content || ''} preferences={writerPreferences} onPreferences={setWriterPreferences}
+          report={writerReport} disabled={writerBusy} onChange={content => { setSaved(false); setForm(current => ({ ...current, content })) }}
+          onPoolView={() => setPoolViewOpen(true)}>
+          <div className="workout-ai-actions">{aiEnabled && <button type="button" className={`secondary-button${polishing ? ' ai-working' : ''}`} onClick={polishContent} disabled={polishing || loading || recording || transcribing || !form.content?.trim()}>{polishing ? 'Förbättrar passet…' : '✨ Förbättra träningspass med AI'}</button>}{aiEnabled && <button type="button" className={recording ? 'recording-button' : transcribing ? 'secondary-button ai-working' : 'secondary-button'} onClick={recording ? stopWorkoutRecording : startWorkoutRecording} disabled={loading || polishing || transcribing}>{recording ? '⏹ Stoppa inspelning' : transcribing ? 'Transkriberar…' : '🎙️ Läs in med röst'}</button>}<label className={`secondary-button workout-upload-button${loading ? ' ai-working' : ''}`}>🖼️ {loading ? 'Tolkar passbild…' : 'Tolka bild av pass'}<input type="file" accept="image/png,image/jpeg,image/webp" onChange={importImage} disabled={loading || polishing || recording || transcribing} /></label></div>
+        </WorkoutWriter>
+        <details className="workout-writer-publish-amounts">
+          <summary>Längd och tid att publicera <span>{[publishedMeasures.distanceMeters && Number(publishedMeasures.distanceMeters).toLocaleString('sv-SE') + ' m', publishedMeasures.durationMinutes && publishedMeasures.durationMinutes + ' min'].filter(Boolean).join(' · ')}</span></summary>
+          <div className="workout-meta-fields">
+            <label>Längd (meter)<input type="number" min="1" max="50000" disabled={writerBusy} placeholder={liveMeasures.distanceMeters || 'Meter'} value={form.distanceMeters ?? ''} onChange={event => { setSaved(false); setForm({ ...form, distanceMeters: event.target.value }) }} /></label>
+            <label>Tidsåtgång (minuter)<input type="number" min="1" max="600" disabled={writerBusy} placeholder={liveMeasures.durationMinutes || 'Minuter'} value={form.durationMinutes ?? ''} onChange={event => { setSaved(false); setForm({ ...form, durationMinutes: event.target.value }) }} /></label>
+          </div>
+          <small>Tomma fält använder passets beräkning när underlaget räcker. Planeringen visar tiden avrundad uppåt till hela minuter.</small>
+          {manualMeasures ? <button type="button" className="secondary-button" disabled={writerBusy} onClick={useLiveMeasures}>Använd passets beräkning</button> : null}
+        </details>
         <label>Meddelande till simmarna <small>Frivilligt</small><textarea className="short" maxLength="500" placeholder="Fokus för dagen eller något att tänka på…" value={form.note || ''} onChange={(event) => { setSaved(false); setForm({ ...form, note: event.target.value }) }} /></label>
-        <div className="editor-actions">{form.id && <button type="button" className="delete-workout" onClick={remove}>Radera pass</button>}<span>{saved ? '✓ Sparat och publicerat' : ''}</span>{onClose && <button type="button" className="secondary-button" onClick={onClose}>Avbryt</button>}<button type="button" className="secondary-button" disabled={loading || polishing || recording || transcribing} onClick={() => setPreviewOpen(true)}>Förhandsgranska som simmare</button><button className="primary-button" disabled={loading || !occasionValid}>{loading ? 'Vänta…' : initialWorkout ? 'Spara ändringar →' : 'Publicera passet →'}</button></div>
+        <div className="editor-actions">{form.id && <button type="button" className="delete-workout" onClick={remove}>Radera pass</button>}<span>{saved ? '✓ Sparat och publicerat' : ''}</span>{onClose && <button type="button" className="secondary-button" onClick={onClose}>Avbryt</button>}<button type="button" className="secondary-button" disabled={loading || polishing || recording || transcribing} onClick={() => setPreviewOpen(true)}>Förhandsgranska som simmare</button><button className="primary-button" disabled={writerBusy || !occasionValid}>{loading ? 'Vänta…' : initialWorkout ? 'Spara ändringar →' : 'Publicera passet →'}</button></div>
       </form>
-      {previewOpen && <WorkoutPreview workouts={[{ ...form, date, id: form.id || 'preview-draft' }]} date={date} timeOfDay={form.timeOfDay} onClose={() => setPreviewOpen(false)} />}
+      {previewOpen && <WorkoutPreview workouts={[previewDraft]} date={date} timeOfDay={form.timeOfDay} onClose={() => setPreviewOpen(false)} />}
+      {poolViewOpen && <WorkoutPresentation workouts={[previewDraft]} date={date} groups={availableGroups} poolLength={writerPreferences.pool} onClose={() => setPoolViewOpen(false)} />}
     </section>
   )
 }

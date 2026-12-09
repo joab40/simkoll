@@ -21,12 +21,17 @@ export default function WorkoutCard({ workout, locked, followUpDate, onFollowUp,
   )
 }
 
-export function WorkoutContent({ content }) {
+const swimStrokeIcons = [
+  [/\b(?:medley|im)\b/i, '↻'], [/\b(?:ryggsim|rygg)\b/i, '⇡'], [/\b(?:bröstsim|bröst)\b/i, '◇'],
+  [/\b(?:fjärilsim|fjäril)\b/i, '≈'], [/\b(?:frisim|fr)\b/i, '🏊'],
+]
+
+export function WorkoutContent({ content, stepIcons = false }) {
   const rows = parseWorkoutContent(content)
-  return rows.length ? <div className="workout-content"><WorkoutRows rows={rows} /></div> : null
+  return rows.length ? <div className="workout-content"><WorkoutRows rows={rows} stepIcons={stepIcons} /></div> : null
 }
 
-function WorkoutRows({ rows, insideRepeat = false }) {
+function WorkoutRows({ rows, insideRepeat = false, stepIcons }) {
   return rows.map((row, index) => {
     if (row.type === 'heading') return <h4 key={index}>{row.text}</h4>
     if (row.type === 'repeat') {
@@ -35,7 +40,7 @@ function WorkoutRows({ rows, insideRepeat = false }) {
           <strong aria-hidden="true">{row.count} ×</strong>
           {row.start && <span className="workout-set-time">{workoutStartLabel(row.start)}</span>}
         </div>
-        <div className="workout-repeat-rows"><WorkoutRows rows={row.rows} insideRepeat /></div>
+        <div className="workout-repeat-rows"><WorkoutRows rows={row.rows} insideRepeat stepIcons={stepIcons} /></div>
         {(row.closingText || row.closingStart) && <div className="workout-repeat-footer">
           <span className="workout-set-main">{row.closingText}</span>
           {row.closingStart && <span className="workout-set-time">{workoutStartLabel(row.closingStart)}</span>}
@@ -43,10 +48,15 @@ function WorkoutRows({ rows, insideRepeat = false }) {
       </div>
     }
     return <div key={index} className={`workout-set${row.indented && !insideRepeat ? ' indented' : ''}`}>
-      <span className="workout-set-main">{row.text}</span>
-      {row.start && <span className="workout-set-time">{workoutStartLabel(row.start)}</span>}
+      <span className="workout-set-main"><WorkoutStroke text={row.text} enabled={stepIcons} />{row.text}</span>
+      {(row.start || row.rest) && <span className="workout-set-time">{row.rest || workoutStartLabel(row.start)}</span>}
     </div>
   })
+}
+
+function WorkoutStroke({ text, enabled }) {
+  const icon = enabled && swimStrokeIcons.find(([pattern]) => pattern.test(text))?.[1]
+  return icon ? <span className="workout-step-icon" aria-hidden="true">{icon}</span> : null
 }
 
 export function WorkoutMeta({ workout, groupNames }) {

@@ -263,3 +263,37 @@
 @media (max-width: 350px) {
   .workout-presentation-actions button { padding-inline: 8px; }
 }
+
+.workout-presentation-screen[data-pool-view="true"] {
+  --presentation-base: clamp(1.1rem, 3.2vw, 2.15rem);
+  background: #e8f0ed;
+}
+.workout-presentation-screen[data-pool-view="true"] .workout-presentation-header { background: #0c2833; }
+.workout-presentation-screen[data-pool-view="true"] .workout-set { padding: .35em .45em; color: #0b2732; background: #f2f6f3; }
+.workout-presentation-screen[data-pool-view="true"] .workout-set-time { color: #073e42; background: #d7eee5; }
+
+@media (max-width: 500px) {
+  .workout-presentation-header { align-items: flex-start; }
+  .workout-presentation-actions { flex: 0 1 auto; justify-content: flex-end; }
+}
+
+.workout-presentation-print { display: none; }
+
+@media print {
+  body:has(> .workout-presentation-print) { overflow: visible !important; background: #fff; }
+  body:has(> .workout-presentation-print) > :not(.workout-presentation-print) { display: none !important; }
+  .workout-presentation::backdrop { display: none; }
+  .workout-presentation-print { --presentation-text: 12pt; display: block; background: #fff; color: #111; }
+  .workout-presentation-print > header { margin: 0 0 5mm; break-after: avoid-page; }
+  .workout-presentation-print > header h2 { margin: 0; font-size: 15pt; }
+  .workout-presentation-print > header p { margin: 2mm 0 0; color: #333; font-size: 10pt; }
+  .workout-presentation-print .workout-presentation-pass { border: 0; border-top: 2px solid #222; border-radius: 0; }
+  .workout-presentation-print .workout-presentation-pass + .workout-presentation-pass { break-before: page; }
+  .workout-presentation-print .workout-presentation-pass > header { position: static; padding: 3mm 0; break-after: avoid-page; }
+  .workout-presentation-print .workout-presentation-content { padding: 3mm 0; }
+  .workout-presentation-print .workout-presentation-content h4,
+  .workout-presentation-print .workout-repeat-header { break-after: avoid-page; }
+  .workout-presentation-print .workout-presentation-content .workout-set,
+  .workout-presentation-print .workout-presentation-content aside { break-inside: avoid; }
+  .workout-presentation-print .workout-content .workout-set-time { border: 1px solid #777; background: #fff; color: #111; }
+}
