@@ -27,14 +27,22 @@ test('save and reuse several full insim blocks within the coach account', async 
     assert.equal(url.pathname, '/rest/v1/app_settings')
     if (options.method === 'POST') {
       const row = JSON.parse(options.body)
+      assert.match(options.headers.Prefer, /ignore-duplicates/)
+      if (rows.has(row.setting_key)) return Response.json([], { status: 201 })
       rows.set(row.setting_key, row)
-      return new Response(null, { status: 201 })
+      return Response.json([row], { status: 201 })
     }
     const filter = url.searchParams.get('setting_key')
-    if (options.method === 'DELETE') {
-      assert.ok(filter.startsWith('eq.workout_warmup.'))
-      rows.delete(filter.slice(3))
-      return new Response(null, { status: 204 })
+    if (filter.startsWith('eq.workout_warmup.')) {
+      const key = filter.slice(3)
+      if (options.method === 'DELETE') {
+        rows.delete(key)
+        return new Response(null, { status: 204 })
+      }
+      const row = rows.get(key)
+      if (!row) return Response.json([])
+      if (options.method === 'PATCH') Object.assign(row, JSON.parse(options.body))
+      return Response.json([row])
     }
     assert.ok(filter.startsWith('like.workout_warmup.'))
     return Response.json([...rows.values()].filter(row => row.setting_key.startsWith(filter.slice(5, -1))))
@@ -46,11 +54,22 @@ test('save and reuse several full insim blocks within the coach account', async 
   assert.equal(first.data.template.meters, 400)
   assert.equal(first.data.template.content, content)
   assert.equal((await request('POST', firstCoach, { name: 'Före fart', content })).data.template.id, first.data.template.id)
-  assert.equal((await request('POST', firstCoach, { name: 'Lugnt', content: 'Insim\n300 m lugnt' })).code, 200)
+  assert.equal((await request('POST', firstCoach, { content })).data.template.name, 'Före fart')
+  const secondContent = 'Insim\n4 × 100 m lugnt frisim'
+  const second = await request('POST', firstCoach, { content: secondContent })
+  assert.equal(second.code, 200)
+  assert.equal(second.data.template.name, 'Insim · 4 × 100 m lugnt frisim')
+  assert.equal(second.data.template.meters, 400)
+  assert.notEqual(second.data.template.id, first.data.template.id)
   assert.equal((await request('GET', firstCoach)).data.templates.length, 2)
   assert.deepEqual((await request('GET', secondCoach)).data.templates, [])
   assert.equal((await request('GET', 'swimmer-fixture')).code, 403)
   assert.equal((await request('POST', firstCoach, { name: 'Hela passet', content: content + '\nHuvudserie\n150 m' })).code, 400)
+  const secondId = { id: second.data.template.id }
+  assert.equal((await request('PATCH', secondCoach, { name: 'Fel konto' }, secondId)).code, 404)
+  const renamed = await request('PATCH', firstCoach, { name: 'Lugnt' }, secondId)
+  assert.deepEqual(renamed.data.template, { ...second.data.template, name: 'Lugnt' })
+  assert.deepEqual((await request('POST', firstCoach, { content: secondContent })).data.template, renamed.data.template)
   assert.equal((await request('DELETE', secondCoach, null, { id: first.data.template.id })).code, 200)
   assert.equal((await request('GET', firstCoach)).data.templates.length, 2)
   assert.equal((await request('DELETE', firstCoach, null, { id: first.data.template.id })).code, 200)

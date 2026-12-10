@@ -1,0 +1,79 @@
+.workout-warmup-dialog {
+  --warmup-height: min(86dvh, 750px);
+  width: min(780px, calc(100% - 24px));
+  max-height: var(--warmup-height);
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid #c6ddd4;
+  border-radius: 20px;
+  background: #f9fcf8;
+  color: var(--ink);
+  box-shadow: 0 20px 65px #103d3a33;
+}
+.workout-warmup-dialog::backdrop { background: #12363e80; }
+.workout-warmup-layout { display: flex; flex-direction: column; max-height: var(--warmup-height); }
+.workout-warmup-layout > header, .workout-warmup-layout > footer {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 14px clamp(14px, 3vw, 22px);
+}
+.workout-warmup-layout > header { border-bottom: 1px solid #d5e5dd; }
+.workout-warmup-layout > header h2 { margin: 0; font-size: clamp(1.35rem, 3vw, 1.65rem); }
+.workout-warmup-layout > header button { padding: 9px 13px; }
+.workout-warmup-body { min-height: 0; padding: 16px clamp(14px, 3vw, 22px); overflow-y: auto; overscroll-behavior: contain; }
+.workout-warmup-body > p { margin: 0 0 12px; color: #48666c; font-size: .9rem; }
+.workout-warmup-grid { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.35fr); gap: 14px; align-items: start; }
+.workout-warmup-list { display: grid; gap: 5px; max-height: 310px; overflow-y: auto; margin: 0; padding: 1px 3px 1px 1px; list-style: none; }
+.workout-warmup-list button {
+  display: grid;
+  gap: 3px;
+  width: 100%;
+  min-height: 46px;
+  padding: 8px 11px;
+  border: 1px solid #d0e2da;
+  border-radius: 10px;
+  background: #fff;
+  text-align: start;
+  font-size: .9rem;
+  overflow-wrap: anywhere;
+}
+.workout-warmup-list button[aria-pressed="true"] { background: #e0f2eb; border-color: #579c8d; box-shadow: inset 3px 0 #238078; }
+.workout-warmup-list small { color: #4a696e; font-weight: 650; }
+.workout-warmup-preview { min-width: 0; padding: 13px; border: 1px solid #d0e2da; border-radius: 13px; background: #fff; }
+.workout-warmup-preview h3 { margin: 0 0 9px; font-size: 1rem; overflow-wrap: anywhere; }
+.workout-warmup-manage { margin-block-start: 10px; padding-block-start: 8px; border-block-start: 1px solid #d9e8e1; font-size: .84rem; }
+.workout-warmup-manage summary { width: fit-content; padding: 7px 0; color: #175c58; font-weight: 750; cursor: pointer; }
+.workout-warmup-manage > div { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
+.workout-warmup-manage button { min-height: 40px; padding: 6px 9px; font-size: .84rem; }
+.workout-warmup-manage button.workout-warmup-remove { color: #943b38; }
+.workout-warmup-manage label, .workout-warmup-layout > footer > label { display: grid; min-width: 0; gap: 4px; font-weight: 750; font-size: .8rem; }
+.workout-warmup-manage input, .workout-warmup-layout > footer select {
+  width: 100%;
+  min-height: 44px;
+  padding: 7px 10px;
+  border: 1px solid #bdd6cd;
+  border-radius: 9px;
+  background: #fff;
+  color: inherit;
+  font-size: 16px;
+}
+.workout-warmup-layout > footer { align-items: end; border-top: 1px solid #d5e5dd; background: #eff7f2; }
+.workout-warmup-layout > footer > label { flex: 1 1 230px; }
+.workout-warmup-layout > footer > button { min-height: 44px; margin-inline-start: auto; padding: 8px 16px; }
+.workout-warmup-error, .workout-warmup-manage p[role="alert"] { margin: 0; color: #943b38; font-size: .85rem; }
+.workout-warmup-error { width: 100%; }
+.workout-warmup-body > .workout-warmup-error { margin-bottom: 8px; }
+.workout-warmup-dialog :disabled { opacity: .58; cursor: default; }
+.workout-warmup-dialog :focus-visible { outline: 2px solid #127a76; outline-offset: 2px; }
+
+@media (max-width: 560px) {
+  .workout-warmup-dialog { --warmup-height: 92dvh; width: 100%; max-width: 100%; margin: auto auto 0; border-radius: 18px 18px 0 0; }
+  .workout-warmup-grid { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .workout-warmup-list { max-height: 175px; }
+  .workout-warmup-layout > footer { padding-bottom: max(14px, env(safe-area-inset-bottom)); }
+  .workout-warmup-layout > footer > label, .workout-warmup-layout > footer > button { width: 100%; }
+}

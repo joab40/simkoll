@@ -8,8 +8,10 @@ export const WORKOUT_ZONES = {
   fast: 'Fart', sprint: 'Sprint', cooldown: 'Avsim', unspecified: 'Intensitet ej angiven',
 }
 
+export const DEFAULT_WORKOUT_WARMUP = { key: 'warmup', label: 'Insim', meters: 400, text: 'Insim\n4 × 100 m lugnt frisim' }
+
 export const WORKOUT_TEMPLATES = [
-  { key: 'warmup', label: 'Insim', text: 'Insim\n4 × 100 m lugnt frisim' },
+  DEFAULT_WORKOUT_WARMUP,
   { key: 'technique', label: 'Teknik', text: 'Teknik\n8 × 50 m teknik @ 15 s vila' },
   { key: 'ladder', label: 'Stege', text: 'Stege:\n50 m frisim @ 1:00\n100 m frisim @ 1:50\n150 m frisim @ 2:40\n100 m frisim @ 1:50\n50 m frisim @ 1:00' },
   { key: 'main', label: 'Huvudserie', text: 'Huvudserie\n8 × 50 m frisim @ 1:10' },
