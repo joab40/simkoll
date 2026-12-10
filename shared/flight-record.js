@@ -132,17 +132,19 @@ function bestPerDay(points) {
   return [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date))
 }
 
+const raceConditions = /^(?:(?:sm|jsm|usm|dm|nm|sumsim)[\s–-]+)?tävlings(?:dräkt|tid)$/u
+
 export function flightTimeSeries(practice, races, origins = new Map()) {
   const usablePractice = practice.filter(row => isTimeDate(row.result_date) && Number.isInteger(row.result_time) && row.result_time > 0)
   const series = comparableSwimTimes(usablePractice).map(group => {
     const sample = group.items[0]
     const conditions = sample.conditions?.trim().toLocaleLowerCase('sv-SE')
     const comparableToRace = sample.exercise === 'full' && !sample.equipment?.length
-      && (!conditions || conditions === 'tävlingsdräkt')
+      && (!conditions || raceConditions.test(conditions))
     return {
       key: 'practice:' + group.key,
       label: group.description,
-      kind: sample.kind === 'test' ? 'test' : 'training',
+      kind: sample.kind ?? 'training',
       raceLikeTiming: sample.timing_method === 'electronic'
         && sample.start_type === (sample.stroke === 'backstroke' ? 'water' : 'dive'),
       raceReference: comparableToRace

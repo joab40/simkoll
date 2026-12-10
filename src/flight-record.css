@@ -474,6 +474,7 @@ html:has(.flight-coach-content:modal) { overflow: hidden; }
 .taper-journey-time { text-align: right; }
 .taper-journey-time strong { font-variant-numeric: tabular-nums; }
 .taper-journey-result-pb .taper-journey-time strong { font-size: 1.2rem; }
+.taper-journey-time .taper-journey-lift { color: #775212; font-weight: 750; }
 .flight-time-references {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
@@ -544,6 +545,9 @@ html:has(.flight-coach-content:modal) { overflow: hidden; }
 .flight-time-boost > header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 12px; }
 .flight-time-boost > header span { color: var(--flight-ink); }
 .flight-contributions li, .flight-time-evidence li { display: grid; gap: 2px; padding: 7px 0 0; border-top: 1px solid var(--flight-line); }
+.flight-contributions li { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; }
+.flight-contributions li > span { grid-column: 1; }
+.flight-signal-effect { grid-column: 2; grid-row: 1 / span 2; align-self: center; color: var(--flight-ink); font-variant-numeric: tabular-nums; }
 .flight-day-detail li strong { font-size: inherit; letter-spacing: 0; }
 .flight-day-detail li span { color: var(--flight-muted); font-weight: 400; font-size: .9rem; }
 @media (max-width: 410px) {

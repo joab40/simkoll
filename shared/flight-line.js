@@ -175,15 +175,15 @@ export function flightTimeLifts(series, canLift) {
 function pickTimeLifts(timeLifts, timeBoost, pbBoosts, strength) {
   const byDate = new Map()
   for (const event of timeLifts) {
-    const practice = event.kind === 'training' || event.kind === 'test'
-    const kind = practice ? event.pbKind ?? 'progress' : 'race'
-    const settings = practice ? pbBoosts[kind] : timeBoost
+    const ownTime = event.kind === 'training' || event.kind === 'test' || event.kind === 'competition'
+    const kind = ownTime ? event.pbKind ?? 'progress' : 'race'
+    const settings = ownTime ? pbBoosts[kind] : timeBoost
     const fraction = event.pbKind ? pbBoostFraction(event, pbBoosts) : event.strength / FLIGHT_MAX_TIME_LIFT
     const peak = fraction * settings.maxSteps * strength / 100
     if (!(peak > 0)) continue
     if (!byDate.has(event.date)) byDate.set(event.date, new Map())
     const byKind = byDate.get(event.date)
-    if (peak > (byKind.get(kind)?.peak ?? 0)) byKind.set(kind, { event, practice, peak, settings })
+    if (peak > (byKind.get(kind)?.peak ?? 0)) byKind.set(kind, { event, ownTime, peak, settings })
   }
   return byDate
 }
@@ -193,7 +193,7 @@ function timeEffect(date, liftByDate, timeBoost, strength) {
   const length = Math.max(FLIGHT_PRACTICE_BOOST_DAYS, timeBoost.fullDays + timeBoost.fadeDays)
   const raceEvents = []
   let raceTotal = 0
-  let practiceEvent = null
+  let ownTimeEvent = null
   for (let age = 0; age < length; age++) {
     const lifts = liftByDate.get(coachWeekAddDays(date, -age))
     if (!lifts) continue
@@ -201,15 +201,15 @@ function timeEffect(date, liftByDate, timeBoost, strength) {
       const contribution = lift.peak * boostFactor(age, lift.settings)
       if (contribution <= 0) continue
       const event = { ...lift.event, contribution }
-      if (!lift.practice) {
+      if (!lift.ownTime) {
         raceEvents.push(event)
         raceTotal += contribution
-      } else if (contribution > (practiceEvent?.contribution ?? 0)) practiceEvent = event
+      } else if (contribution > (ownTimeEvent?.contribution ?? 0)) ownTimeEvent = event
     }
   }
   const raceLift = Math.min(raceTotal, raceCap)
-  return practiceEvent && practiceEvent.contribution >= raceLift
-    ? { lift: practiceEvent.contribution, events: [practiceEvent] }
+  return ownTimeEvent && ownTimeEvent.contribution >= raceLift
+    ? { lift: ownTimeEvent.contribution, events: [ownTimeEvent] }
     : { lift: raceLift, events: raceEvents }
 }
 

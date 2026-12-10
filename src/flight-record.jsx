@@ -17,7 +17,7 @@ import './flight-record.css'
 const sections = [
   ['journey', 'Toppningsresa'], ['line', 'Flight-linje'], ['feel', 'Känsla'], ['times', 'Simmade tider'], ['training', 'Träning'], ['sleep', 'Återhämtning'],
 ]
-const lineMetric = { label: 'Flight-linje', unit: '', scale: [0, 100], subtitle: '50 = vanlig nivå' }
+const lineMetric = { label: 'Flight-linje', unit: '', scale: [0, 100], subtitle: '50 = egen normalnivå' }
 const timeMetric = { key: 'time' }
 const planes = {
   passenger: { src: '/assets/flight-record-plane.png', size: 1.25, baseline: .54 },
@@ -27,6 +27,7 @@ const planes = {
 const metrics = {
   feel: [
     { key: 'speedFeeling', label: 'Fartkänsla', unit: '/ 5', scale: [1, 5], note: 'Simmarens skattning efter simpass.' },
+    { key: 'competitionSpeedFeeling', label: 'Fartkänsla efter tävling', unit: '/ 5', scale: [1, 5], note: 'Simmarens skattning efter tävling.' },
     { key: 'body', label: 'Kroppskänsla', unit: '/ 5', scale: [1, 5], note: 'Simmarens skattning i incheckningarna.' },
     { key: 'feeling', label: 'Dagskänsla', unit: '/ 5', scale: [1, 5], note: 'Simmarens skattning i incheckningarna.' },
     { key: 'energy', label: 'Energi', unit: '/ 5', scale: [1, 5], note: 'Simmarens skattning i incheckningarna.' },
@@ -50,8 +51,9 @@ const metrics = {
     { key: 'sleepGoal', label: 'Sovtid mot sömnmål', unit: '/ 5', scale: [1, 5], note: 'Uppnått personligt sömnmål ger 5 av 5.' },
   ],
 }
-const seriesKinds = [['test', 'Testlopp'], ['training', 'Träningstider'], ['race', 'Tävlingsresultat']]
+const seriesKinds = [['test', 'Testlopp'], ['training', 'Träningstider'], ['competition', 'Registrerade tävlingsresultat'], ['race', 'Tävlingshistorik']]
 const number = (value, digits = 1) => value.toLocaleString('sv-SE', { maximumFractionDigits: digits })
+const signedSteps = new Intl.NumberFormat('sv-SE', { maximumFractionDigits: 1, signDisplay: 'exceptZero' })
 const shortDate = (date) => new Date(date + 'T12:00:00Z').toLocaleDateString('sv-SE', { day: 'numeric', month: 'short', timeZone: 'UTC' })
 const daysBetween = (a, b) => (Date.parse(b + 'T12:00:00Z') - Date.parse(a + 'T12:00:00Z')) / 86400000
 const duration = (minutes) => `${Math.floor(minutes / 60)} tim ${minutes % 60} min`
@@ -421,7 +423,7 @@ export function FlightBoostControls({ weights, onChange, taperAvailable, configA
   </details>
 }
 
-function PracticeTimeBoost({ point, checks, available, tempusAvailable, weight, settings }) {
+function TimeBoostDetail({ point, checks, available, tempusAvailable, weight, settings, raceSettings }) {
   const { value, timeLift, events } = point
   const applied = timeLift > 0 ? events : []
   const sameTime = (a, b) => a.date === b.date && a.seriesKey === b.seriesKey
@@ -429,7 +431,8 @@ function PracticeTimeBoost({ point, checks, available, tempusAvailable, weight, 
   const other = todayChecks.filter(time => !applied.some(event => sameTime(event, time)))
   const status = value == null ? 'Grundvärde saknas' : timeLift > 0 ? `+${number(timeLift)} steg` : '0 steg'
   const comparisonReason = time => {
-    if (!settings[time.pbKind ?? 'progress'].maxSteps) return 'Maxlyftet för den här jämförelsen är 0 steg.'
+    const boost = time.kind === 'race' ? raceSettings : settings[time.pbKind ?? 'progress']
+    if (!boost.maxSteps) return 'Maxlyftet för den här jämförelsen är 0 steg.'
     if (time.pbKind && !pbBoostFraction(time, settings)) {
       const margin = settings.margins[time.distance]
       return margin ? `Tiden ligger utanför gränsen på ${number(margin / 100, 2)} s.` : 'Ingen marginal är inställd för distansen.'
@@ -448,23 +451,23 @@ function PracticeTimeBoost({ point, checks, available, tempusAvailable, weight, 
     if (timeLift > 0) return 'Ett annat tidslyft räknas den här dagen.'
     return 'Effekten på grafen avrundas till 0 steg.'
   }
-  const evidence = time => time.kind === 'test'
+  const evidence = time => time.kind === 'test' || (time.kind === 'competition' && time.pbKind)
     ? <FlightTimeReferences date={time.date} centis={time.centis}
       pb={time.pbKind ? { centis: time.reference, date: time.referenceDate } : null}
-      tests={time.testComparison ?? (time.pbKind ? null : time)} />
+      tests={time.testComparison ?? (time.kind === 'test' && !time.pbKind ? time : null)} />
     : time.reference != null && <span>{timeEvidence(time)}</span>
   return <section className={timeLift > 0 ? 'flight-time-boost active' : 'flight-time-boost'} aria-label="Tidsboost">
     <header><b>Tidsboost</b><span>{status}</span></header>
     {available === false && <p>Tränings- och testtider kunde inte hämtas.</p>}
-    {available === true && !todayChecks.length && !applied.length && <p>Dagen saknar registrerade tränings- och testtider.</p>}
+    {available === true && !todayChecks.length && !applied.length && <p>Ingen ny simtid med jämförelse på det valda datumet.</p>}
     {(applied.length > 0 || other.length > 0) && <ul className="flight-time-evidence">
       {applied.map(event => {
-        const horizon = event.kind === 'race' ? null : settings[event.pbKind ?? 'progress']
+        const horizon = event.kind === 'race' ? raceSettings : settings[event.pbKind ?? 'progress']
         const day = daysBetween(event.date, point.date) + 1
         const check = checks.find(time => sameTime(event, time)) ?? event
         return <li key={`${event.date}:${event.seriesKey}`}>
           <strong>{shortDate(event.date)} · {formatTrainingTime(event.centis)}</strong>
-          <span>{event.label}</span>
+          <span>{[event.label, event.competition].filter(Boolean).join(' · ')}</span>
           {evidence(check)}
           {horizon && <span>Dag {day} av {horizon.fullDays + horizon.fadeDays} · {day <= horizon.fullDays ? 'full effekt' : 'avtoning'}</span>}
         </li>
@@ -478,7 +481,7 @@ function PracticeTimeBoost({ point, checks, available, tempusAvailable, weight, 
   </section>
 }
 
-function FlightLineDetail({ point, practiceChecks, practiceAvailable, tempusAvailable, timeWeight, pbSettings }) {
+function FlightLineDetail({ point, previousPoint, competitionFeeling, timeChecks, practiceAvailable, tempusAvailable, timeWeight, pbSettings, raceSettings }) {
   const { components, value, base, limited, taper, taperEffect, usedWeight, totalWeight } = point
   const usable = components.filter(component => component.score != null)
   return <div className="flight-day-detail" aria-live="polite">
@@ -486,20 +489,26 @@ function FlightLineDetail({ point, practiceChecks, practiceAvailable, tempusAvai
     <div><strong>{value == null ? 'För lite underlag' : number(value)}</strong>
       {Boolean(taperEffect) && <span className={taperEffect < 0 ? 'flight-negative-adjustment' : ''}>{taperEffect > 0 ? '+' : ''}{number(taperEffect)} från träning</span>}
     </div>
-    {value != null && <p>Grundvärde {number(base)} · {usable.length} av {components.length} valda signaler med underlag</p>}
+    {value != null && <p>Grundvärde {number(base)} · 50 är simmarens egen normalnivå · {usable.length} av {components.length} signaler med underlag</p>}
+    {Number.isFinite(competitionFeeling) && <p>Fartkänsla efter tävling · {number(competitionFeeling)} av 5</p>}
+    {value != null && previousPoint?.value > value && previousPoint.timeLift > point.timeLift && <p>
+      Tidslyftet har minskat med {number(previousPoint.timeLift - point.timeLift)} steg sedan {shortDate(previousPoint.date).replace(/\.$/, '')}.
+    </p>}
     {limited && <p className="flight-limited-note"><strong>Begränsat underlag</strong> · {number(usedWeight * 100 / totalWeight, 0)} % av vald vikt har underlag.</p>}
     {taper?.kind === 'rest' && <p>Registrerad vilodag.</p>}
     {taper?.kind === 'reduced' && <p>Dag {taper.duration} med lättare träning. {taper.lower.map(item => `${FLIGHT_TAPER_METRICS[item.key]} ${number((1 - item.ratio) * 100, 0)} % lägre`).join(' · ')} jämfört med perioden före sänkningen.</p>}
     {!components.length && <p>Välj minst ett mått under Vikta signaler.</p>}
     {components.length > 0 && value == null && <p>Inget av de valda måtten har tillräckligt med svar för ett värde den här dagen.</p>}
-    <PracticeTimeBoost point={point} checks={practiceChecks} available={practiceAvailable} tempusAvailable={tempusAvailable} weight={timeWeight} settings={pbSettings} />
+    <TimeBoostDetail point={point} checks={timeChecks} available={practiceAvailable} tempusAvailable={tempusAvailable}
+      weight={timeWeight} settings={pbSettings} raceSettings={raceSettings} />
     {components.length > 0 && <details className="flight-method">
       <summary>Vad påverkade linjen?</summary>
       <ul className="flight-contributions">
         {components.map(item => <li key={item.key}>
           <strong>{item.label}</strong>
           <span>{item.score == null ? `Underlag saknas · ${item.currentDays} svarsdagar senaste veckan, ${item.referenceDays} i jämförelsen`
-            : `${number(item.current)}/5 nu mot median ${number(item.reference)}/5 · ${number(item.weight * 100 / usedWeight, 0)} % av tillgänglig vikt`}</span>
+            : `${number(item.current)}/5 senaste 7 dagarna · tidigare median ${number(item.reference)}/5 · ${number(item.weight * 100 / usedWeight, 0)} % av vikten`}</span>
+          {item.score != null && <b className="flight-signal-effect">{signedSteps.format((item.score - 50) * item.weight / usedWeight)} steg</b>}
         </li>)}
       </ul>
       {usedWeight < totalWeight && <p>Övriga valda signaler saknar tillräckligt underlag för dagen.</p>}
@@ -646,7 +655,7 @@ export function FlightRecordView({ data, competitions = [], weekTypes = data.wee
         {[...sections, ...(customMeasures.length ? [['custom', 'Egna mått']] : [])].map(([key, label]) => <button key={key} type="button" aria-pressed={section === key} onClick={() => { setSection(key); setSelectedDate(null) }}>{label}</button>)}
       </div>
     </div>
-    {section === 'journey' ? <FlightTaperJourney data={data} /> : <>
+    {section === 'journey' ? <FlightTaperJourney data={data} line={line} /> : <>
     {weighted && data.measuresAvailable && saveMeasure && <FlightMeasureSettings data={data} onSave={saveMeasure} />}
     {weighted && <>
       {canLoadTaperProfile && <details className="flight-weights">
@@ -719,9 +728,11 @@ export function FlightRecordView({ data, competitions = [], weekTypes = data.wee
         </select>
       </label>
     </div> : <p>Välj ett eller flera mått att visa.</p>}
-    {linePoint ? <FlightLineDetail point={linePoint} practiceChecks={data.practiceChecks ?? []}
+    {linePoint ? <FlightLineDetail point={linePoint} previousPoint={line.find(point => point.date === coachWeekAddDays(day.date, -1))}
+      competitionFeeling={day.competitionSpeedFeeling} timeChecks={[...(data.practiceChecks ?? []), ...(data.racePbChecks ?? [])]}
       practiceAvailable={data.practiceTimesAvailable} tempusAvailable={data.tempusHistoryAvailable}
-      timeWeight={weights.times} pbSettings={previewPbSettings ?? defaultFlightPbSettings(previewBoostSettings.times)} /> : plots.length > 0 && <div className="flight-day-list">
+      timeWeight={weights.times} raceSettings={previewBoostSettings.times}
+      pbSettings={previewPbSettings ?? defaultFlightPbSettings(previewBoostSettings.times)} /> : plots.length > 0 && <div className="flight-day-list">
       {plots.map(({ metric }) => <DayDetail key={metric.key} day={day} metric={metric} timed={timed} series={series} timedPoints={timedPoints} showMetric={plots.length > 1} />)}
     </div>}
     </>}
@@ -729,7 +740,7 @@ export function FlightRecordView({ data, competitions = [], weekTypes = data.wee
     <details className="flight-method">
       <summary>Så läser du formresan</summary>
       <p>Flight-linjen jämför snittet från sju dagar med medianen från de 28 föregående dagarna. Ett mått behöver två aktuella svarsdagar och tre tidigare. Streckade partier och ringar visar begränsat underlag. Det gäller när bara ett av flera valda mått har underlag eller när underlaget täcker mindre än halva den valda vikten.</p>
-      <p>Testloppen kan jämföras med både pers i Tempus och medianen från minst tre jämförbara testdagar. Under planerad toppning används de 56 dagarna före första toppningsveckan. Övriga dagar används de 56 dagarna före testet. Vid flera möjliga lyft från tränings- och testtider används det starkaste. Full effekt och avtoning varar tillsammans i högst sju dagar från passdatumet.</p>
+      <p>Registrerade tävlingsresultat jämförs med tidigare Tempus-pers i samma gren och bassäng. Testloppen kan även jämföras med medianen från minst tre jämförbara testdagar. Under planerad toppning används de 56 dagarna före första toppningsveckan. Övriga dagar används de 56 dagarna före testet. Vid flera möjliga lyft från egna registreringar används det starkaste. Full effekt och avtoning varar tillsammans i högst sju dagar från datumet för tiden.</p>
       <p>Toppning och vila använder registrerade vilodagar och genomförda pass. En tydlig sänkning kräver underlag från minst fem dagar den senaste veckan och jämförs med simmarens tidigare träningsnivå. Simmeter kan även komma från ett kopplat pass. Justeringen läggs på dagar där Flight-linjen har ett grundvärde.</p>
       <p>Testlopp och träningstider jämförs med samma distans, simsätt, bassäng, start, hjälpmedel, tidtagning och övriga förutsättningar. Varje punkt visar dagens snabbaste tid i serien. Tävlingsresultat ligger för sig.</p>
       <p>Luckor är dagar utan ett värde i underlaget. När tävlingsmålet ligger nära visas tävlingsdagen till höger i grafen.</p>

@@ -15,7 +15,7 @@ import { coachFlightDefaults, loadFlightDefaults } from './flight-defaults.js'
 import { loadFlightPlanningWeeks } from './planning-week-types.js'
 import { FLIGHT_HISTORY_DAYS, FLIGHT_PERIODS, flightRecordDays, flightTimeSeries } from '../shared/flight-record.js'
 import { FLIGHT_BOOST_MAX_DAYS, readFlightBoostSettings, validateFlightBoostSettings } from '../shared/flight-boosts.js'
-import { FLIGHT_PRACTICE_BOOST_DAYS, readFlightPbSettings, tempusPbLookup, validateFlightPbSettings } from '../shared/flight-pb.js'
+import { FLIGHT_PRACTICE_BOOST_DAYS, flightTempusPbChecks, readFlightPbSettings, tempusPbLookup, validateFlightPbSettings } from '../shared/flight-pb.js'
 import { FLIGHT_TAPER_CONTEXT_DAYS, flightTaperAdjustments } from '../shared/flight-taper.js'
 import { flightTaperPerformances } from '../shared/flight-taper-journey.js'
 import { flightChartPoints, readFlightPresentation, validateFlightPresentation } from '../shared/flight-presentation.js'
@@ -138,6 +138,7 @@ async function loadFlightRecord(profile, end, { chartOnly = false, chartDays = F
   const sleepGoalMinutes = profile[sleepGoalField] ?? null
   const days = flightRecordDays(historyStart, end, diary.value, sleep.value ?? [])
   const raceDays = new Set((races.value ?? []).map(row => row.result_date))
+  for (const row of practice.value ?? []) if (row.kind === 'competition') raceDays.add(row.result_date)
   const trainingDataIncomplete = diary.value?.warnings.some(warning => /^(registrerade pass|incheckningar|upplagda pass|grundplanering|tränarens närvaromarkeringar|styrkeloggar|landträningsloggar)/.test(warning))
   const taperAdjustments = needTaper && diary.status === 'fulfilled' && !trainingDataIncomplete
     ? flightTaperAdjustments(days.map(day => raceDays.has(day.date) && day.taperObservation?.kind !== 'sick' ? { ...day, taperObservation: null } : day))
@@ -151,11 +152,12 @@ async function loadFlightRecord(profile, end, { chartOnly = false, chartDays = F
   const practiceSeries = history.filter(group => group.kind !== 'race')
   const taperReference = tempusPbLookup(tempus.value ?? [])
   const referenceFor = pbBoostSettingsAvailable ? taperReference : () => null
+  const racePbChecks = flightTempusPbChecks(races.value ?? [], taperReference, firstLiftDay)
   const raceLifts = flightTimeLifts(history.filter(group => group.kind === 'race')).filter(lift => lift.date >= firstLiftDay)
   const { checks: practiceChecks, lifts: practiceLifts, testChecks } = flightPracticeTimeChecks(
     practiceSeries, referenceFor, practiceStart, await taperWeeksTask, tempus.status === 'fulfilled',
   )
-  const timeLifts = [...practiceLifts, ...raceLifts]
+  const timeLifts = [...practiceLifts, ...raceLifts, ...racePbChecks]
   const weekTypes = (planningWeeks.value ?? []).filter(row => row.weekStart >= coachWeekMonday(start))
   if (chartOnly) {
     const line = flightLine(visibleDays, contextDays, timeLifts, weights, customMeasures, taperAdjustments, boostSettings, pbBoostSettings)
@@ -189,8 +191,9 @@ async function loadFlightRecord(profile, end, { chartOnly = false, chartDays = F
       date: day.date, ...Object.fromEntries(signalKeys.map(key => [key, day[key] ?? null])),
     })),
     timeLifts,
-    taperPerformances: flightTaperPerformances(practiceSeries, races.value ?? [], taperReference, start, testChecks),
+    taperPerformances: flightTaperPerformances(practiceSeries, racePbChecks, taperReference, start, testChecks, pbBoostSettings),
     practiceChecks,
+    racePbChecks,
     weekTypes,
     practiceTimesAvailable: practice.status === 'fulfilled',
     tempusHistoryAvailable: tempus.status === 'fulfilled',

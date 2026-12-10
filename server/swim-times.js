@@ -8,6 +8,7 @@ const checkTable = async (result) => {
   if (result.ok) return
   const detail = await result.json().catch(() => ({}))
   if (['42P01', 'PGRST205'].includes(detail.code)) throw fail('Egna tider kräver databasuppdatering 098. Be administratören uppdatera databasen.', 503)
+  if (detail.code === '23514' && detail.message?.includes('training_swim_times_kind_check')) throw fail('Typen Tävling kräver databasuppdatering 156.', 503)
   throw fail('Tiderna kunde inte hämtas eller sparas. Försök igen.', 502)
 }
 

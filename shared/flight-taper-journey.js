@@ -1,7 +1,6 @@
 import { coachWeekAddDays } from './coach-week.js'
 import { FLIGHT_TIME_BASELINE_DAYS } from './flight-line.js'
-import { tempusResult } from './flight-pb.js'
-import { TIME_STROKES } from './swim-times.js'
+import { defaultFlightPbSettings, pbBoostFraction } from './flight-pb.js'
 
 export const FLIGHT_TAPER_JOURNEY_DAYS = 14
 export const flightTaperJourneyMetrics = [
@@ -28,23 +27,21 @@ export function flightTaperJourney(days, end) {
   return { dates, metrics }
 }
 
-export function flightTaperPerformances(series, races, referenceFor, start, testChecks = new Map()) {
-  const recorded = new Map()
-  for (const row of races) {
-    const result = tempusResult(row)
-    if (!result || result.date < start) continue
-    const { date, distance, stroke, pool, centis } = result
-    const reference = referenceFor(result, date)
-    if (!reference || centis >= reference.centis) continue
-    const key = `tempus:${distance}:${stroke}:${pool}:${date}`
-    if (centis >= (recorded.get(key)?.centis ?? Infinity)) continue
-    recorded.set(key, {
-      key, date, label: `${distance} m ${TIME_STROKES[stroke]} · ${pool} m bassäng`,
-      competition: row.competition_name, kind: 'race-pb', centis, reference,
+export function flightTaperPerformances(series, raceChecks, referenceFor, start, testChecks = new Map(), pbSettings = defaultFlightPbSettings()) {
+  const performances = []
+  for (const check of raceChecks) {
+    if (check.date < start || !pbBoostFraction(check, pbSettings)) continue
+    const { date, label, competition, centis, seriesKey, pbKind } = check
+    const reference = { centis: check.reference, date: check.referenceDate }
+    performances.push({
+      key: `${seriesKey}:${date}`, date, label, competition, centis,
+      kind: pbKind === 'faster' ? 'race-pb' : 'race-result',
+      reference, pbReference: reference,
     })
   }
   for (const group of series) {
     if (group.kind === 'race') continue
+    const showAll = group.kind === 'test' || group.kind === 'competition'
     for (let index = 0; index < group.points.length; index++) {
       const { date, centis } = group.points[index]
       if (date < start) continue
@@ -53,7 +50,7 @@ export function flightTaperPerformances(series, races, referenceFor, start, test
       const testComparison = testChecks.get(key)
       const earliest = coachWeekAddDays(date, -FLIGHT_TIME_BASELINE_DAYS)
       let comparable = null
-      if (group.kind !== 'test') {
+      if (!showAll) {
         for (let previous = index - 1; previous >= 0 && group.points[previous].date >= earliest; previous--) {
           const point = group.points[previous]
           if (!comparable || point.centis < comparable.centis) comparable = { date: point.date, centis: point.centis }
@@ -61,14 +58,14 @@ export function flightTaperPerformances(series, races, referenceFor, start, test
       }
       const underPb = group.raceLikeTiming && pb && centis < pb.centis
       const improved = testComparison ? testComparison.strength > 0 : comparable && centis < comparable.centis
-      if (!underPb && !improved && group.kind !== 'test') continue
-      recorded.set(key, {
+      if (!underPb && !improved && !showAll) continue
+      performances.push({
         key, date, label: group.label, centis,
-        kind: underPb ? 'under-pb' : improved ? 'improved' : 'test',
+        kind: group.kind === 'competition' ? 'competition' : underPb ? 'under-pb' : improved ? 'improved' : 'test',
         reference: underPb ? pb : improved ? comparable : null,
-        ...(group.kind === 'test' ? { pbReference: pb, testComparison } : {}),
+        ...(showAll ? { pbReference: pb, pbComparable: Boolean(group.raceReference), testComparison } : {}),
       })
     }
   }
-  return [...recorded.values()].sort((a, b) => b.date.localeCompare(a.date))
+  return performances.sort((a, b) => b.date.localeCompare(a.date))
 }

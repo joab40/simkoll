@@ -102,19 +102,39 @@ export function tempusPbLookup(rows) {
   }
 }
 
+function flightPbCandidate(group, point, referenceFor) {
+  const reference = referenceFor(group.raceReference, point.date)
+  if (!reference) return null
+  return {
+    date: point.date, label: group.label, seriesKey: group.key, kind: group.kind, centis: point.centis,
+    distance: group.raceReference.distance, reference: reference.centis, referenceDate: reference.date,
+    pbKind: point.centis < reference.centis ? 'faster' : 'near',
+  }
+}
+
 export function flightPbCandidates(series, referenceFor, start) {
   return series.flatMap(group => {
     if (!group.raceReference) return []
-    return group.points.filter(point => point.date >= start).flatMap(point => {
-      const reference = referenceFor(group.raceReference, point.date)
-      if (!reference) return []
-      return [{
-        date: point.date, label: group.label, seriesKey: group.key, kind: group.kind, centis: point.centis,
-        distance: group.raceReference.distance, reference: reference.centis, referenceDate: reference.date,
-        pbKind: point.centis < reference.centis ? 'faster' : 'near',
-      }]
-    })
+    return group.points.filter(point => point.date >= start).map(point => flightPbCandidate(group, point, referenceFor)).filter(Boolean)
   })
+}
+
+export function flightTempusPbChecks(rows, referenceFor, start) {
+  const checks = new Map()
+  for (const row of rows) {
+    const result = tempusResult(row)
+    if (!result || result.date < start) continue
+    const { distance, stroke, pool, date, centis } = result
+    const group = {
+      key: `tempus:${eventKey(result)}`, kind: 'race', raceReference: result,
+      label: `${distance} m ${TIME_STROKES[stroke]} · ${pool} m bassäng`,
+    }
+    const key = `${group.key}:${date}`
+    if (centis >= (checks.get(key)?.centis ?? Infinity)) continue
+    const check = flightPbCandidate(group, result, referenceFor)
+    if (check) checks.set(key, { ...check, competition: row.competition_name })
+  }
+  return [...checks.values()]
 }
 
 export function pbBoostFraction(event, settings) {

@@ -12,11 +12,12 @@ const seconds = new Intl.NumberFormat('sv-SE', { minimumFractionDigits: 2, maxim
 const average = new Intl.NumberFormat('sv-SE', { maximumFractionDigits: 1 })
 const labels = {
   'race-pb': 'Tempus-PB',
+  'race-result': 'Tävlingsresultat från Tempus',
   'under-pb': 'Snabbare än tidigare Tempus-PB',
   improved: 'Snabbare registrerad tid',
   test: 'Registrerat testlopp',
+  competition: 'Registrerat tävlingsresultat',
 }
-const isPbSignal = item => item.kind === 'race-pb' || item.kind === 'under-pb'
 const position = (index, length) => 2 + 96 * index / (length - 1)
 
 function comparisonDifference(centis, reference) {
@@ -25,17 +26,17 @@ function comparisonDifference(centis, reference) {
   return `${seconds.format(Math.abs(delta) / 100)} s ${delta > 0 ? 'snabbare' : 'långsammare'}`
 }
 
-export function FlightTimeReferences({ date, centis, pb, tests }) {
-  if (!pb && !tests) return null
+export function FlightTimeReferences({ date, centis, pb, tests, missingPb }) {
+  if (!pb && !tests && !missingPb) return null
   const testDetails = [
     tests?.reference != null && `Median ${formatTrainingTime(tests.reference)} · ${tests.priorDays} testdagar`,
     tests?.taperStart && `Toppning från ${comparisonDate(tests.taperStart, date)}`,
   ].filter(Boolean).join(' · ')
   return <div className="flight-time-references">
-    {pb && <div className={`flight-time-reference${centis < pb.centis ? ' is-faster' : ''}`}>
+    {(pb || missingPb) && <div className={`flight-time-reference${pb && centis < pb.centis ? ' is-faster' : ''}`}>
       <span>Pers i Tempus</span>
-      <strong>{comparisonDifference(centis, pb.centis)}</strong>
-      <small>{formatTrainingTime(pb.centis)} · {comparisonDate(pb.date, date)}</small>
+      <strong>{pb ? comparisonDifference(centis, pb.centis) : 'Jämförelse saknas'}</strong>
+      <small>{pb ? `${formatTrainingTime(pb.centis)} · ${comparisonDate(pb.date, date)}` : missingPb}</small>
     </div>}
     {tests && <div className={`flight-time-reference${tests.reference > centis ? ' is-faster' : ''}`}>
       <span>{tests.taperStart ? 'Testreferens inför toppningen' : 'Testreferens · 56 dagar'}</span>
@@ -80,14 +81,21 @@ function Trend({ metric, dates, comparison }) {
   </div>
 }
 
-export default function FlightTaperJourney({ data }) {
+export default function FlightTaperJourney({ data, line = [] }) {
   const [chosenEnd, setChosenEnd] = useState('')
   const firstEnd = coachWeekAddDays(data.start, FLIGHT_TAPER_JOURNEY_DAYS - 1)
   const earliest = firstEnd <= data.asOf ? firstEnd : data.asOf
   const performances = data.taperPerformances ?? []
   const recentStart = coachWeekAddDays(data.asOf, -6)
-  const latest = performances.find(item => item.date >= recentStart && isPbSignal(item))
-    ?? performances.find(item => item.date >= recentStart && (item.kind === 'test' || item.testComparison))
+  const pbLifts = new Map()
+  for (const day of line) {
+    if (!(day.timeLift > 0)) continue
+    const event = day.events.find(item => item.date === day.date && item.pbKind)
+    if (event) pbLifts.set(`${event.seriesKey}:${event.date}`, { kind: event.pbKind, steps: day.timeLift })
+  }
+  const isPbSignal = item => item.kind === 'race-pb' || item.kind === 'under-pb' || pbLifts.has(item.key)
+  const latest = performances.find(item => item.date >= recentStart
+    && (isPbSignal(item) || item.kind === 'race-result' || item.kind === 'test' || item.kind === 'competition' || item.testComparison))
   const requestedEnd = chosenEnd || latest?.date || data.asOf
   const end = requestedEnd >= earliest && requestedEnd <= data.asOf ? requestedEnd : data.asOf
   const { dates, metrics } = flightTaperJourney(data.days, end)
@@ -119,17 +127,24 @@ export default function FlightTaperJourney({ data }) {
     </div>
     <p className="taper-journey-key">Punkterna visar dagsvärden. Linjen visar snittet för upp till tre dagar när minst två värden finns.</p>
     {inPeriod.length > 0 && <ul className="taper-journey-results">
-      {inPeriod.map(item => <li key={item.key} className={isPbSignal(item) ? 'taper-journey-result-pb' : undefined}>
-        <time dateTime={item.date}>{shortDate(item.date)}</time>
-        <div><strong>{labels[item.kind]}</strong>
-          <span>{item.label}{item.competition && ` · ${item.competition}`}</span>
-        </div>
-        <div className="taper-journey-time">
-          <strong>{formatTrainingTime(item.centis)}</strong>
-          {item.reference && !item.testComparison && !item.pbReference && <span>{comparisonDifference(item.centis, item.reference.centis)} än {formatTrainingTime(item.reference.centis)} ({comparisonDate(item.reference.date, item.date)})</span>}
-        </div>
-        <FlightTimeReferences date={item.date} centis={item.centis} pb={item.pbReference} tests={item.testComparison} />
-      </li>)}
+      {inPeriod.map(item => {
+        const lift = pbLifts.get(item.key)
+        const missingPb = item.pbReference || item.pbComparable == null ? null
+          : data.tempusHistoryAvailable === false ? 'Tempus-historiken kunde inte hämtas.'
+          : item.pbComparable ? 'Ingen tidigare tid i samma gren och bassäng.' : 'Tiden har andra simförutsättningar.'
+        return <li key={item.key} className={isPbSignal(item) ? 'taper-journey-result-pb' : undefined}>
+          <time dateTime={item.date}>{shortDate(item.date)}</time>
+          <div><strong>{labels[item.kind]}</strong>
+            <span>{item.label}{item.competition && ` · ${item.competition}`}</span>
+          </div>
+          <div className="taper-journey-time">
+            <strong>{formatTrainingTime(item.centis)}</strong>
+            {lift && <span className="taper-journey-lift">{lift.kind === 'near' ? 'Nära Tempus-PB · ' : ''}+{number.format(lift.steps)} steg</span>}
+            {item.reference && !item.testComparison && !item.pbReference && <span>{comparisonDifference(item.centis, item.reference.centis)} än {formatTrainingTime(item.reference.centis)} ({comparisonDate(item.reference.date, item.date)})</span>}
+          </div>
+          <FlightTimeReferences date={item.date} centis={item.centis} pb={item.pbReference} tests={item.testComparison} missingPb={missingPb} />
+        </li>
+      })}
     </ul>}
   </section>
 }

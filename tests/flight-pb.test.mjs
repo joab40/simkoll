@@ -29,6 +29,7 @@ test('Tempus PB uses only the matching earlier individual event, including old r
   const series = flightTimeSeries([
     time(), time({ result_time: 5800, equipment: ['fins'] }),
     time({ result_time: 5900, conditions: 'Motström' }), time({ result_time: 5900, exercise: 'arms' }),
+    time({ result_time: 5700, conditions: 'SM tävlingsdräkt med motström' }),
   ], [])
   const candidates = flightPbCandidates(series, referenceFor, date)
   assert.equal(candidates.length, 1)

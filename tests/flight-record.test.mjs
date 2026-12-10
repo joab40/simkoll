@@ -85,7 +85,7 @@ async function call({ code = 'swimmer', method = 'GET', mode = 'status', profile
   return response
 }
 
-function dbFixture(t, { state = 'pending', offerId = offer, revoked = false, migrationMissing = false, weightsMigrationMissing = false, revokeWhileLoading = false, failSleep = false, extended = false, taper = false, pb = false, presentation = false, weekType, weekTypes, practiceTimes, tempusHistory, extraProfile, failBatchedResponses = false } = {}) {
+function dbFixture(t, { state = 'pending', offerId = offer, revoked = false, migrationMissing = false, weightsMigrationMissing = false, revokeWhileLoading = false, failSleep = false, extended = false, taper = false, pb = false, presentation = false, weekType, weekTypes, practiceTimes, tempusHistory, raceResults, extraProfile, failBatchedResponses = false } = {}) {
   const profile = { id, active: true, approval_status: 'approved', terms_accepted_at: today, flight_record_offer_id: offerId, flight_record_choice: state, ...(weightsMigrationMissing ? {} : { flight_record_weights: null }) }
   if (extended) profile.flight_record_sleep_goal_minutes = null
   if (taper) Object.assign(profile, { flight_record_taper_weight: 0, flight_record_boost_settings: null })
@@ -187,7 +187,7 @@ function dbFixture(t, { state = 'pending', offerId = offer, revoked = false, mig
     }
     if (table === 'competition_results') {
       if (query.get('source') === 'eq.tempus') return json(tempusHistory ?? [{ source: 'tempus', result_date: '2022-06-11', event: '100 m Frisim', pool: '25m', result_time: 6080 }])
-      return json([{ id: 'race', result_date: yesterday, event: '100 m Frisim', pool: '50m', result_time: 6201, source: 'tempus' }])
+      return json(raceResults ?? [{ id: 'race', result_date: yesterday, event: '100 m Frisim', pool: '50m', result_time: 6201, source: 'tempus' }])
     }
     if (table === 'profile_daily_sleep') return failSleep ? json({}, 503) : json(Array.from({ length: 35 }, (_, offset) => ({
       activity_date: coachWeekAddDays(today, -offset), minutes: 510, quality: 5,
@@ -685,6 +685,60 @@ test('a practice PB in a competition suit against a Tempus Freestyle result stil
   const swimmer = await call({ mode: 'chart' })
   assert.equal(swimmer.data.points.at(-1).value, latest.value)
   assert.equal(swimmer.data.points.find(point => point.date === practiceDate).newTimeLift, true)
+})
+
+test('labelled breaststroke test and competition times lift both charts using the matching short-course PBs', async (t) => {
+  const breaststroke = { ...trial, stroke: 'breaststroke', start_type: 'dive', timing_method: 'electronic' }
+  dbFixture(t, {
+    state: 'active', pb: true,
+    practiceTimes: [
+      { ...breaststroke, id: 'time-100', result_date: today, result_time: 7550, conditions: 'SM tävlingstid' },
+      { ...breaststroke, id: 'time-200', distance_meters: 200, kind: 'competition', result_date: yesterday, result_time: 15720, conditions: 'SM tävlingsdräkt' },
+    ],
+    tempusHistory: [
+      { source: 'tempus', result_date: '2025-10-12', event: '100m Breaststroke', pool: '25 M', result_time: 7500 },
+      { source: 'tempus', result_date: '2025-11-12', event: '200 m Bröstsim', pool: '25 M', result_time: 15600 },
+      { source: 'tempus', result_date: '2025-12-12', event: '100m Breaststroke', pool: '50 M', result_time: 7900 },
+    ],
+  })
+  const { code, data } = await call({ code: coach, mode: 'data', profileId: id })
+  assert.equal(code, 200)
+  const checks = data.practiceChecks.sort((a, b) => b.date.localeCompare(a.date))
+  assert.deepEqual(checks.map(item => [item.kind, item.pbKind, item.reference]), [
+    ['test', 'near', 7500], ['competition', 'near', 15600],
+  ])
+  assert.equal(checks[0].testComparison.priorDays, 0)
+  assert.deepEqual(data.taperPerformances.map(item => [item.kind, item.pbReference?.centis]), [
+    ['test', 7500], ['competition', 15600],
+  ])
+  const line = flightLine(data.days, data.contextDays, data.timeLifts, data.weights)
+  assert.deepEqual(line.slice(-2).map(point => point.events[0]?.kind), ['competition', 'test'])
+  assert(line.at(-2).timeLift > 0)
+  assert(line.at(-1).timeLift > 0)
+  const swimmer = await call({ mode: 'chart' })
+  assert.equal(swimmer.code, 200)
+  assert.deepEqual(swimmer.data.points.slice(-2).map(point => point.newTimeLift), [true, true])
+  assert.doesNotMatch(JSON.stringify(swimmer.data), /Bröstsim|Tempus|pbReference/)
+})
+
+test('imported results near a previous PB lift the line even without recent races on three separate days', async (t) => {
+  const race = { id: 'heat', source: 'tempus', result_date: today, event: '200m Breaststroke', pool: '25 M', result_time: 15830, competition_name: 'SM' }
+  const final = { ...race, id: 'final', result_time: 15750 }
+  dbFixture(t, {
+    state: 'active', pb: true, practiceTimes: [], raceResults: [race, final],
+    tempusHistory: [{ ...race, result_date: '2025-11-12', result_time: 15600 }, race, final],
+  })
+  const { code, data } = await call({ code: coach, mode: 'data', profileId: id })
+  assert.equal(code, 200)
+  assert.deepEqual(data.racePbChecks.map(item => [item.kind, item.centis, item.pbKind, item.reference]), [['race', 15750, 'near', 15600]])
+  assert.equal(data.taperPerformances[0].kind, 'race-result')
+  const point = flightLine(data.days, data.contextDays, data.timeLifts, data.weights).at(-1)
+  assert.equal(point.events.length, 1)
+  assert.equal(point.timeLift, 2.3)
+  const swimmer = await call({ mode: 'chart' })
+  assert.equal(swimmer.code, 200)
+  assert.equal(swimmer.data.points.at(-1).value, point.value)
+  assert.equal(swimmer.data.points.at(-1).newTimeLift, true)
 })
 
 test('revoked coaches, missing migration and revocation during a history read fail safely', async (t) => {

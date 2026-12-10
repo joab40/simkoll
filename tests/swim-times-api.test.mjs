@@ -76,6 +76,19 @@ test('update and delete are scoped to record AND the authenticated profile', asy
   assert.equal((await call('POST', { ...body, id: recordId })).code, 404)
   assert.equal((await call('POST', { action: 'delete-swim-time', id: recordId })).code, 404)
 })
+test('a competition time can be registered and a saved test can be corrected to competition', async () => {
+  const writes = []
+  globalThis.fetch = fixture({ onWrite: row => writes.push(row) })
+  const competition = { ...body, kind: 'competition', stroke: 'breaststroke', distance: 100, time: '1:15,50',
+    exercise: 'full', equipment: [], startType: 'dive', timingMethod: 'electronic', note: 'SM' }
+  const created = await call('POST', competition)
+  const corrected = await call('POST', { ...competition, id: recordId })
+  assert.equal(created.code, 201)
+  assert.equal(corrected.code, 200)
+  assert.deepEqual(writes.map(row => [row.method, row.values.kind, row.values.result_time]), [
+    ['POST', 'competition', 7550], ['PATCH', 'competition', 7550],
+  ])
+})
 test('linked time must use a completed swim entry belonging to the same date and profile', async () => {
   globalThis.fetch = fixture()
   assert.equal((await call('POST', { ...body, entryKey: `${day}:swim:morning_swim` })).code, 201)

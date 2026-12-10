@@ -5,7 +5,7 @@ import { flightTaperJourney, flightTaperPerformances } from '../shared/flight-ta
 import { flightTimeSeries } from '../shared/flight-record.js'
 import { validateFlightWeights } from '../shared/flight-line.js'
 import { validateFlightBoostSettings } from '../shared/flight-boosts.js'
-import { tempusPbLookup, validateFlightPbSettings } from '../shared/flight-pb.js'
+import { flightTempusPbChecks, tempusPbLookup, validateFlightPbSettings } from '../shared/flight-pb.js'
 
 test('the taper preset uses settings accepted by the existing save route', () => {
   assert.doesNotThrow(() => validateFlightWeights(flightTaperProfile.weights))
@@ -52,8 +52,9 @@ test('performance marks distinguish official PBs, electronic tests and comparabl
     { ...handTime, result_date: '2026-11-21', result_time: 16037 },
     { ...trial, result_date: '2026-11-28', result_time: 15848 },
   ], [race])
-  const events = flightTaperPerformances(series, [race, { ...race, result_time: 15750 }],
-    tempusPbLookup([prior, race]), '2026-11-15')
+  const referenceFor = tempusPbLookup([prior, race])
+  const raceChecks = flightTempusPbChecks([race, { ...race, result_time: 15750 }], referenceFor, '2026-11-15')
+  const events = flightTaperPerformances(series, raceChecks, referenceFor, '2026-11-15')
   assert.deepEqual(events.map(({ kind, centis, reference }) => [kind, centis, reference.centis]), [
     ['race-pb', 15700, 16048],
     ['under-pb', 15848, 16048],
