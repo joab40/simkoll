@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import { WORKOUT_FOCUSES } from '../shared/workout-focuses.js'
-import { parseWorkoutContent } from '../shared/workout-content.js'
+import { parseWorkoutContent, WORKOUT_STROKE_ABBREVIATIONS } from '../shared/workout-content.js'
 import { workoutStartLabel } from '../shared/workout-start.js'
 
 export default function WorkoutCard({ workout, locked, followUpDate, onFollowUp, initiallyExpanded = false }) {
@@ -23,13 +23,19 @@ export default function WorkoutCard({ workout, locked, followUpDate, onFollowUp,
 
 const swimStrokeIcons = [
   [/\b(?:ben|bensim|benspark|frisimben|ryggsimben|bröstsimben|fjärilsimben)\b/i, '🦵'],
-  [/\b(?:medley|im)\b/i, '↻'], [/\b(?:ryggsim|rygg)\b/i, '⇡'], [/\b(?:bröstsim|bröst)\b/i, '◇'],
-  [/\b(?:fjärilsim|fjäril)\b/i, '≈'], [/\b(?:frisim|fr)\b/i, '🏊'],
+  [/\b(?:medley|im)\b/i, '↻'], [/\b(?:ryggsim|rygg|bk)\b/i, '⇡'], [/\b(?:bröstsim|bröst|br)\b/i, '◇'],
+  [/\b(?:fjärilsim|fjäril|fl)\b/i, '≈'], [/\b(?:frisim|fr)\b/i, '🏊'],
 ]
+const strokeCodes = new RegExp('\\b(' + Object.keys(WORKOUT_STROKE_ABBREVIATIONS).join('|') + ')\\b', 'g')
 
 export function WorkoutContent({ content, stepIcons = false, collapseNotes = false }) {
   const rows = parseWorkoutContent(content)
-  return rows.length ? <div className="workout-content"><WorkoutRows rows={rows} stepIcons={stepIcons} collapseNotes={collapseNotes} /></div> : null
+  if (!rows.length) return null
+  const usedCodes = stepIcons ? [] : [...new Set(String(content).match(strokeCodes) || [])]
+  return <div className="workout-content">
+    <WorkoutRows rows={rows} stepIcons={stepIcons} collapseNotes={collapseNotes} />
+    {usedCodes.length > 0 && <small className="workout-stroke-key">{usedCodes.map(code => code + ' ' + WORKOUT_STROKE_ABBREVIATIONS[code]).join(' · ')}</small>}
+  </div>
 }
 
 function WorkoutRows({ rows, insideRepeat = false, stepIcons, collapseNotes }) {
@@ -59,10 +65,18 @@ function WorkoutRows({ rows, insideRepeat = false, stepIcons, collapseNotes }) {
       </div>
     }
     return <div key={index} className={`workout-set${row.indented && !insideRepeat ? ' indented' : ''}`}>
-      <span className="workout-set-main"><WorkoutStroke text={row.text} enabled={stepIcons} />{row.text}</span>
+      <span className="workout-set-main"><WorkoutStroke text={row.text} enabled={stepIcons} /><WorkoutSetText text={row.text} /></span>
       {(row.start || row.rest) && <span className="workout-set-time">{row.rest || workoutStartLabel(row.start)}</span>}
     </div>
   })
+}
+
+function WorkoutSetText({ text }) {
+  const distance = text.match(/^(?:\d+\s*[x×]\s*\d+(?:\s*m\b)?|\d+\s*m\b)/i)?.[0] || ''
+  return <>{distance && <strong className="workout-set-distance">{distance}</strong>}
+    {text.slice(distance.length).split(strokeCodes).map((part, index) => Object.hasOwn(WORKOUT_STROKE_ABBREVIATIONS, part)
+      ? <abbr key={index} title={WORKOUT_STROKE_ABBREVIATIONS[part]}>{part}</abbr> : part)}
+  </>
 }
 
 function WorkoutStroke({ text, enabled }) {

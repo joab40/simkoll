@@ -63,6 +63,7 @@ import WorkoutCard, { WorkoutContent, WorkoutMeta } from './workout-card.jsx'
 import { WORKOUT_FOCUSES } from '../shared/workout-focuses.js'
 import { analyzeWorkoutDraft, usableWorkoutMeasures, workoutPaceSeconds } from '../shared/workout-writer.js'
 import WorkoutWriter, { loadWorkoutWriterPreferences, saveWorkoutWriterPreferences } from './workout-writer.jsx'
+import WorkoutEditorDialog from './workout-editor-dialog.jsx'
 import { SWIM_WORKBOOK_TYPES } from '../shared/swim-workbook.js'
 import { StrengthProgramImagesEditor, SwimmerExerciseImage } from './strength-exercise-images.jsx'
 import CoachCheckinTrend from './coach-checkin-trend.jsx'
@@ -5026,6 +5027,7 @@ function WorkoutEditor({ code, aiEnabled = true, initialWorkout = null, onClose,
   const occasionValid = Boolean(occasionForm.occasionMode && choiceValidation?.key === occasionValidationKey(occasionForm) && choiceValidation.valid)
   const [previewOpen, setPreviewOpen] = useState(false)
   const [poolViewOpen, setPoolViewOpen] = useState(false)
+  const publication = useRef(null)
   const [writerPreferences, setWriterPreferences] = useState(loadWorkoutWriterPreferences)
   const pace = workoutPaceSeconds(writerPreferences.paces[writerPreferences.pool])
   const writerReport = useMemo(() => analyzeWorkoutDraft(form.content, { pool: writerPreferences.pool, pace }), [form.content, writerPreferences.pool, pace])
@@ -5044,17 +5046,19 @@ function WorkoutEditor({ code, aiEnabled = true, initialWorkout = null, onClose,
   const [transcribing, setTranscribing] = useState(false)
   const recorderRef = useRef(null)
   const [saved, setSaved] = useState(false)
+  const [sourcePanel, setSourcePanel] = useState(null)
   const [library, setLibrary] = useState(null)
-  const [libraryOpen, setLibraryOpen] = useState(false)
+  const libraryOpen = sourcePanel === 'library'
   const [libraryLoading, setLibraryLoading] = useState(false)
   const [libraryError, setLibraryError] = useState('')
   const [librarySearch, setLibrarySearch] = useState('')
   const [libraryVisibleCount, setLibraryVisibleCount] = useState(20)
   const [selectingLibraryId, setSelectingLibraryId] = useState('')
-  const [driveOpen, setDriveOpen] = useState(false)
+  const driveOpen = sourcePanel === 'drive'
   const [driveFolderId, setDriveFolderId] = useState('')
   const [driveItems, setDriveItems] = useState([])
   const [driveLoading, setDriveLoading] = useState(false)
+  const [driveError, setDriveError] = useState('')
   const [workbookImport, setWorkbookImport] = useState(null)
   const [publishedAlternatives, setPublishedAlternatives] = useState(0)
   const loadOccasionChoices = useMemo(() => (requestedDate, exclude, signal) => apiRequest(`/api/workouts?occasionChoices=true&includePlanning=true&date=${encodeURIComponent(requestedDate)}${exclude ? `&exclude=${encodeURIComponent(exclude)}` : ''}`, code, { signal }), [code])
@@ -5062,14 +5066,15 @@ function WorkoutEditor({ code, aiEnabled = true, initialWorkout = null, onClose,
   const loadImportOccasions = useMemo(() => (requestedDate, exclude, signal) => apiRequest(`/api/workouts?occasionChoices=true&includePlanning=true&date=${encodeURIComponent(requestedDate)}`, code, { signal }), [code])
   const [criteria, setCriteria] = useState(['focus', 'pass', 'rpe'])
   const [focusPreference, setFocusPreference] = useState('')
-  const [generatorOpen, setGeneratorOpen] = useState(false)
+  const generatorOpen = sourcePanel === 'generator'
   const [generating, setGenerating] = useState(false)
   const generatingRef = useRef(false)
   const [generationResult, setGenerationResult] = useState(null)
   const [generator, setGenerator] = useState({ focus: 'fart', distanceMeters: 4000, durationMinutes: 90, rpe: '6–7', groups: selectedGroups.length ? selectedGroups : availableGroups.map(([value]) => value), request: '', innovationLevel: 2 })
-  const visibleExistingWorkouts = existingWorkouts.filter((workout) => selectedGroups.length === availableGroups.length || workout.targetGroups?.some((group) => selectedGroups.includes(group)))
+  const visibleExistingWorkouts = existingWorkouts.filter(workout => workout.date === date && (selectedGroups.length === availableGroups.length || workout.targetGroups?.some(group => selectedGroups.includes(group))))
+  const closeSourcePanel = () => setSourcePanel(null)
   const loadLibrary = async () => {
-    setLibraryOpen(true)
+    setSourcePanel('library')
     if (library?.feedback || libraryLoading) return
     setLibraryLoading(true); setLibraryError('')
     const controller = new AbortController()
@@ -5089,17 +5094,32 @@ function WorkoutEditor({ code, aiEnabled = true, initialWorkout = null, onClose,
       const data = await apiRequest(`/api/workouts?libraryItem=${encodeURIComponent(workout.id)}`, code, { signal: controller.signal })
       const selected = data.workout
       setForm({ ...blankWorkout(), title: selected.title, content: selected.content, note: selected.note || '', focus: selected.focus || '', distanceMeters: selected.distanceMeters || '', durationMinutes: selected.durationMinutes || '', timeOfDay: selected.timeOfDay || '', targetGroups: selected.targetGroups || blankWorkout().targetGroups })
-      setLibraryOpen(false); setSaved(false)
+      setGenerationResult(null); closeSourcePanel(); setSaved(false)
     } catch (error) { setLibraryError(controller.signal.aborted ? 'Passet tog för lång tid att hämta. Välj det igen.' : error.message) }
     finally { window.clearTimeout(timeout); setSelectingLibraryId('') }
   }
-  const loadDriveFolder = async (folderId = '') => { setDriveLoading(true); try { const data = await apiRequest(`/api/workouts?drive=true${folderId ? `&folderId=${encodeURIComponent(folderId)}` : ''}`, code); setDriveFolderId(data.folderId || folderId); setDriveItems(data.items || []); setDriveOpen(true) } catch (error) { window.alert(error.message) } finally { setDriveLoading(false) } }
-  const importDriveFile = async (item) => { setDriveLoading(true); try { const data = await apiRequest('/api/workouts', code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'import-drive-file', fileId: item.id }) }); setWorkbookImport(data); setPublishedAlternatives(0); setSaved(false); setDriveOpen(false) } catch (error) { window.alert(error.message) } finally { setDriveLoading(false) } }
+  const loadDriveFolder = async (folderId = '') => {
+    setSourcePanel('drive')
+    setDriveLoading(true)
+    setDriveError('')
+    try {
+      const data = await apiRequest(`/api/workouts?drive=true${folderId ? `&folderId=${encodeURIComponent(folderId)}` : ''}`, code)
+      setDriveFolderId(data.folderId || folderId)
+      setDriveItems(data.items || [])
+    } catch (error) { setDriveError(error.message) } finally { setDriveLoading(false) }
+  }
+  const importDriveFile = async (item) => {
+    setDriveLoading(true)
+    try {
+      const data = await apiRequest('/api/workouts', code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'import-drive-file', fileId: item.id }) })
+      setWorkbookImport(data); setPublishedAlternatives(0); setSaved(false); closeSourcePanel()
+    } catch (error) { window.alert(error.message) } finally { setDriveLoading(false) }
+  }
   const publishWorkbook = async (publication) => {
     const data = await apiRequest('/api/workouts', code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'publish-workout-alternatives', ...publication }) })
     if (!data.workouts?.length) throw new Error('Publiceringen kunde inte bekräftas. Försök igen.')
     setExistingWorkouts((current) => [...current.filter((item) => !data.workouts.some((saved) => saved.id === item.id)), ...data.workouts])
-    setDate(publication.date); setForm(data.workouts[0]); setPublishedAlternatives(data.workouts.length); setSaved(true); setWorkbookImport(null)
+    setDate(publication.date); setForm(data.workouts[0]); setPublishedAlternatives(data.workouts.length); setSaved(true); setGenerationResult(null); setWorkbookImport(null)
   }
   const rankedLibrary = useMemo(() => rankWorkoutLibrary(library?.workouts || [], library?.feedback, criteria, focusPreference), [library, criteria, focusPreference])
   const matchingLibrary = useMemo(() => {
@@ -5132,7 +5152,7 @@ function WorkoutEditor({ code, aiEnabled = true, initialWorkout = null, onClose,
       const distanceMeters = generatedMeasures.distanceMeters === data.draft.distanceMeters ? '' : data.draft.distanceMeters
       setForm((current) => ({ ...current, ...data.draft, distanceMeters, ...(current.occasionMode === 'existing' && hasOccasionTarget(current) && !current.requiresTimeOfDay ? { timeOfDay: current.timeOfDay } : {}), targetGroups: settings.groups }))
       setGenerationResult({ ...data.provenance, model: data.model })
-      setSaved(false); setGeneratorOpen(false)
+      setSaved(false); closeSourcePanel()
     } catch (error) { window.alert(error.message) }
     finally { generatingRef.current = false; setGenerating(false) }
   }
@@ -5173,15 +5193,49 @@ function WorkoutEditor({ code, aiEnabled = true, initialWorkout = null, onClose,
   const stopWorkoutRecording = () => { recorderRef.current?.stop(); recorderRef.current = null; setRecording(false) }
 
   useEffect(() => {
-    if (initialWorkout) { setDate(initialWorkout.date); setForm(initialWorkout); setLoading(false); return undefined }
+    if (!initialWorkout) return
+    setDate(initialWorkout.date)
+    setForm(initialWorkout)
+    setSaved(false)
+  }, [initialWorkout])
+
+  useEffect(() => {
+    if (initialWorkout || !date) { setLoading(false); return }
+    const controller = new AbortController()
     setLoading(true)
-    apiRequest(`/api/workouts?date=${date}`, code)
-      .then((data) => { setExistingWorkouts(data.workouts || (data.workout ? [data.workout] : [])); setForm(blankWorkout()) })
-      .catch((error) => window.alert(error.message))
-      .finally(() => setLoading(false))
+    apiRequest(`/api/workouts?date=${encodeURIComponent(date)}`, code, { signal: controller.signal })
+      .then(data => { if (!controller.signal.aborted) setExistingWorkouts(data.workouts || (data.workout ? [data.workout] : [])) })
+      .catch(error => { if (!controller.signal.aborted) window.alert(error.message) })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false) })
+    return () => controller.abort()
   }, [code, date, initialWorkout])
 
   const writerBusy = loading || polishing || recording || transcribing || generating || Boolean(selectingLibraryId)
+  const groupNames = new Map(availableGroups)
+  for (const group of form.targetGroups || []) if (!groupNames.has(group)) groupNames.set(group, group)
+  const needsTime = occasionForm.occasionMode === 'existing' && form.requiresTimeOfDay && !form.timeOfDay
+  const publicationPrompt = !date ? 'Välj datum' : !form.targetGroups?.length ? 'Välj träningsgrupp' : !occasionValid ? 'Kontrollera träningstillfälle' : needsTime ? 'Välj tid på dagen' : ''
+  const publicationDate = date && new Date(`${date}T12:00:00`).toLocaleDateString('sv-SE', { day: 'numeric', month: 'short' })
+  const publicationSummary = [publicationDate, ...(form.targetGroups || []).map(group => groupNames.get(group))].filter(Boolean).join(' · ')
+
+  function openPublication() {
+    if (!publication.current) return
+    publication.current.open = true
+    publication.current.querySelector('summary')?.focus()
+  }
+
+  function changeWorkoutDate(event) {
+    setSaved(false)
+    setChoiceValidation(null)
+    setDate(event.target.value)
+    if (form.id) {
+      setForm(blankWorkout())
+      setGenerationResult(null)
+    } else {
+      setForm(current => ({ ...current, ...clearOccasionTarget, occasionMode: undefined }))
+    }
+  }
+
   const useLiveMeasures = () => {
     setForm(current => ({
       ...current,
@@ -5192,8 +5246,9 @@ function WorkoutEditor({ code, aiEnabled = true, initialWorkout = null, onClose,
   }
   const save = async (event) => {
     event.preventDefault()
+    if (writerBusy) return
     const occasionMode = occasionForm.occasionMode
-    if (!occasionValid || (occasionMode === 'existing' && !hasOccasionTarget(form))) { window.alert('Välj ett giltigt befintligt träningstillfälle eller välj Nytt träningstillfälle.'); return }
+    if (publicationPrompt || (occasionMode === 'existing' && !hasOccasionTarget(form))) { openPublication(); return }
     setLoading(true)
     setSaved(false)
     try {
@@ -5223,50 +5278,193 @@ function WorkoutEditor({ code, aiEnabled = true, initialWorkout = null, onClose,
 
   if (workbookImport) return <section className="workout-editor"><WorkoutWorkbookReview workbook={workbookImport} date={date} timeOfDay={form.timeOfDay || ''} groups={form.targetGroups || selectedGroups} initialOccasion={form} loadChoices={loadImportOccasions} availableGroups={availableGroups} focuses={WORKOUT_FOCUSES} onPublish={publishWorkbook} onClose={() => setWorkbookImport(null)} /></section>
 
+  const sourceBusy = generating || driveLoading || Boolean(selectingLibraryId)
+  const sourceTitle = generatorOpen ? 'Skapa passförslag' : sourcePanel === 'published' ? 'Upplagda pass' : 'Hämta pass'
+
   return (
-    <section className="workout-editor">
-      <div className="period-heading"><div><p className="eyebrow">Syns för inloggade simmare</p><h2>{initialWorkout || form.id ? 'Redigera simpass' : 'Lägg upp ett pass'}</h2><small className="workout-import-hint">{initialWorkout ? 'Ändra passet i samma formulär som när du lägger upp ett nytt.' : 'Se redan upplagda pass för dagen och lägg till fler vid behov.'}</small></div><div className="editor-import-actions">{!initialWorkout && <><button type="button" className={`secondary-button${driveLoading ? ' ai-working' : ''}`} aria-expanded={driveOpen} aria-busy={driveLoading} onClick={() => loadDriveFolder()} disabled={driveLoading}>{driveLoading ? 'Öppnar Google Drive…' : '📁 Välj från delad Drive-mapp'}</button><button type="button" className={`secondary-button${libraryLoading ? ' ai-working' : ''}`} aria-expanded={libraryOpen} aria-busy={libraryLoading} disabled={libraryLoading} onClick={() => libraryOpen ? setLibraryOpen(false) : loadLibrary()}>{libraryLoading ? 'Hämtar pass…' : 'Hämta från bibliotek'}</button>{aiEnabled && <button type="button" className={`secondary-button workout-generation-button${generating ? ' is-generating' : ''}`} aria-expanded={generatorOpen} aria-busy={generating} disabled={generating} onClick={() => setGeneratorOpen((open) => !open)}><WorkoutGenerationButtonContent generating={generating} idleLabel="✨ Skapa passförslag" /></button>}</>}</div></div>
-      {publishedAlternatives > 0 && <p className="push-feedback" role="status">✓ {publishedAlternatives} {publishedAlternatives === 1 ? 'pass har publicerats' : 'passalternativ har publicerats för samma träning'}. De visas i veckoplaneringen och som val i efterincheckningen.</p>}
-      {driveOpen && <section className="workout-picker drive-picker" aria-busy={driveLoading}><div className="workout-picker-head"><div><h3>Välj träningspass från Google Drive</h3><small>Google Kalkylark och Excel (XLS/XLSX) stöds. Alla flikar läses in för granskning.</small></div><button type="button" className="text-button" disabled={driveLoading} onClick={() => setDriveOpen(false)}>Stäng</button></div>{driveLoading && <p role="status">Hämtar filen och läser flikarna…</p>}<div className="drive-picker-list">{driveFolderId && <button type="button" className="drive-item drive-back" onClick={() => loadDriveFolder()} disabled={driveLoading}>← Öppna huvudmappen igen</button>}{driveItems.length ? driveItems.map((item) => <button type="button" className="drive-item" key={item.id} onClick={() => item.folder ? loadDriveFolder(item.id) : importDriveFile(item)} disabled={driveLoading || (!item.folder && !Object.hasOwn(SWIM_WORKBOOK_TYPES, item.mimeType))}><span>{item.folder ? '📁' : SWIM_WORKBOOK_TYPES[item.mimeType] ? '📊' : '📄'}</span><span><strong>{item.name}</strong><small>{item.folder ? 'Öppna mapp' : SWIM_WORKBOOK_TYPES[item.mimeType] ? `${SWIM_WORKBOOK_TYPES[item.mimeType]} · Senast ändrad ${item.modifiedTime ? new Date(item.modifiedTime).toLocaleDateString('sv-SE') : 'okänt datum'}` : 'Formatet stöds inte'}</small></span><b>{item.folder ? 'Öppna →' : SWIM_WORKBOOK_TYPES[item.mimeType] ? 'Granska flikar →' : '—'}</b></button>) : <p className="empty">Mappen är tom eller inga filer kunde hittas.</p>}</div></section>}
-      {!initialWorkout && visibleExistingWorkouts.length > 0 && <section className="existing-workouts coach-card"><div className="workout-picker-head"><div><p className="eyebrow">{date}</p><h3>Pass som redan är upplagda</h3></div><button type="button" className="secondary-button" onClick={() => { setForm(blankWorkout()); setSaved(false) }}>＋ Lägg till pass</button></div><div className="existing-workout-list">{visibleExistingWorkouts.map((workout) => <article key={workout.id}><div><strong>{workout.title}</strong><small>{[workout.targetGroups?.map((group) => ({ ungdom_orange: 'Orange', ungdom_svart: 'Svart', junior: 'Junior' }[group] || group)).join(' · '), workout.focus, workout.distanceMeters && `${Number(workout.distanceMeters).toLocaleString('sv-SE')} m`, workout.durationMinutes && `${workout.durationMinutes} min`].filter(Boolean).join(' · ')}</small></div><button type="button" className="text-button" onClick={() => { setForm(workout); setSaved(false) }}>Redigera</button></article>)}</div></section>}
-      {generatorOpen && <WorkoutGenerator generator={generator} setGenerator={setGenerator} generating={generating} focuses={WORKOUT_FOCUSES} onSubmit={generateFromLibrary} onClose={() => setGeneratorOpen(false)} />}
-      {generationResult && <WorkoutGenerationResult result={generationResult} />}
-      {libraryOpen && <section className="workout-picker">
-        <div className="workout-picker-head"><div><h3>Välj ett tidigare pass</h3><small>Sök bland tidigare pass eller sortera efter dina prioriteringar.</small></div><button type="button" className="text-button" onClick={() => setLibraryOpen(false)}>Stäng</button></div>
-        {libraryLoading && <p role="status">Hämtar passöversikten…</p>}
-        {libraryError && <div className="workout-picker-error" role="alert"><span>{libraryError}</span><button type="button" className="secondary-button" onClick={loadLibrary}>Försök igen</button></div>}
-        {library && <>
-          <label className="workout-picker-search">Sök pass<input type="search" value={librarySearch} onChange={(event) => { setLibrarySearch(event.target.value); setLibraryVisibleCount(20) }} placeholder="Rubrik, inriktning eller datum" /></label>
-          <p>Välj upp till tre prioriteringar. Bäst match hamnar först.</p>
-          <div className="workout-picker-criteria">{[0, 1, 2].map((index) => <label key={index}>{index + 1}. prioritet<select value={criteria[index]} onChange={(event) => { const next = [...criteria]; next[index] = event.target.value; setCriteria(next) }}><option value="focus">Huvudinriktning</option><option value="pass">Passbetyg</option><option value="rpe">RPE</option><option value="distance">Meter</option><option value="duration">Tidsåtgång</option></select></label>)}</div>
-          {criteria.includes('focus') && <label className="workout-focus-preference">Vilken huvudinriktning?<select value={focusPreference} onChange={(event) => setFocusPreference(event.target.value)}><option value="">Alla inriktningar</option>{WORKOUT_FOCUSES.filter(([value]) => value !== 'tavling').map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></label>}
-          <small className="workout-picker-count">Visar {Math.min(libraryVisibleCount, matchingLibrary.length)} av {matchingLibrary.length} matchande pass{library.workouts.length >= 1000 ? ' · de 1 000 senaste finns i listan' : ''}.</small>
-          <div className="workout-picker-list">{matchingLibrary.slice(0, libraryVisibleCount).map((workout) => <button type="button" key={workout.id} disabled={Boolean(selectingLibraryId)} onClick={() => chooseLibraryWorkout(workout)}><span><strong>{workout.title}</strong><small>{workout.date} · {WORKOUT_FOCUSES.find(([value]) => value === workout.focus)?.[1] || 'Ingen inriktning'} · {workout.distanceMeters ? `${workout.distanceMeters} m` : 'meter saknas'}</small>{library.feedback && <small>{workoutFeedbackLabel(workout.feedback, library.feedback[workout.id]?.day)}</small>}</span><b>{selectingLibraryId === workout.id ? 'Hämtar…' : 'Välj →'}</b></button>)}{!matchingLibrary.length && <p className="empty">{library.workouts.length ? 'Inga pass matchar sökningen.' : 'Inga tidigare pass finns i biblioteket.'}</p>}</div>
-          {libraryVisibleCount < matchingLibrary.length && <button type="button" className="secondary-button workout-picker-more" onClick={() => setLibraryVisibleCount((count) => count + 20)}>Visa fler pass ↓</button>}
+    <section className="workout-editor workout-editor-studio">
+      <header className="workout-editor-hero">
+        <h2>{form.id ? 'Redigera simpass' : 'Passbyggaren'}</h2>
+        {!initialWorkout && <div className="editor-import-actions" role="group" aria-label="Utgångspunkt för passet">
+          {aiEnabled && <button type="button" className={'secondary-button workout-generation-button' + (generating ? ' is-generating' : '')}
+            aria-expanded={generatorOpen} aria-busy={generating} disabled={writerBusy} aria-haspopup="dialog" onClick={() => setSourcePanel('generator')}>
+            <WorkoutGenerationButtonContent generating={generating} idleLabel="✨ Skapa passförslag" />
+          </button>}
+          <button type="button" className="secondary-button" aria-haspopup="dialog" disabled={writerBusy} onClick={loadLibrary}>Hämta pass</button>
+          {visibleExistingWorkouts.length > 0 && <button type="button" className="secondary-button" aria-haspopup="dialog" disabled={writerBusy}
+            onClick={() => setSourcePanel('published')}>Upplagda pass ({visibleExistingWorkouts.length})</button>}
+        </div>}
+      </header>
+
+      {sourcePanel && <WorkoutEditorDialog label={sourceTitle} busy={sourceBusy} onClose={closeSourcePanel}>
+        {generatorOpen ? <WorkoutGenerator generator={generator} setGenerator={setGenerator} generating={generating} focuses={WORKOUT_FOCUSES}
+          onSubmit={generateFromLibrary} onClose={closeSourcePanel} /> : <>
+          <header className="workout-editor-dialog-heading">
+            <h3>{sourceTitle}</h3>
+            <button type="button" className="secondary-button" disabled={sourceBusy} onClick={closeSourcePanel}>Stäng</button>
+          </header>
+
+          {sourcePanel === 'published' ? <section className="workout-editor-source">
+            <div className="existing-workout-list">{visibleExistingWorkouts.map(workout => <article key={workout.id}>
+              <div><strong>{workout.title}</strong><small>{[
+                workout.targetGroups?.map(group => groupNames.get(group) || group).join(' · '),
+                WORKOUT_FOCUSES.find(([value]) => value === workout.focus)?.[1],
+                workout.distanceMeters && Number(workout.distanceMeters).toLocaleString('sv-SE') + ' m',
+                workout.durationMinutes && workout.durationMinutes + ' min',
+              ].filter(Boolean).join(' · ')}</small></div>
+              <button type="button" className="secondary-button" onClick={() => {
+                setForm(workout); setSaved(false); setGenerationResult(null); closeSourcePanel()
+              }}>Redigera</button>
+            </article>)}</div>
+            <button type="button" className="secondary-button" onClick={() => {
+              setForm(blankWorkout()); setSaved(false); setGenerationResult(null); closeSourcePanel()
+            }}>Nytt pass</button>
+          </section> : <>
+            <div className="workout-editor-source-tabs" role="group" aria-label="Källa">
+              <button type="button" aria-pressed={libraryOpen} disabled={sourceBusy} onClick={loadLibrary}>Passbibliotek</button>
+              <button type="button" aria-pressed={driveOpen} disabled={sourceBusy} onClick={() => loadDriveFolder()}>Google Drive</button>
+            </div>
+
+            {driveOpen && <section className="workout-editor-source" aria-label="Välj fil från Google Drive" aria-busy={driveLoading}>
+              <p>Välj ett kalkylblad för att granska vilka flikar som ska importeras.</p>
+              {driveLoading && <p role="status">Hämtar från Google Drive…</p>}
+              {driveError && <div className="workout-picker-error" role="alert">
+                <span>{driveError}</span><button type="button" className="secondary-button" onClick={() => loadDriveFolder()}>Öppna huvudmappen</button>
+              </div>}
+              <div className="drive-picker-list">
+                {driveFolderId && <button type="button" className="drive-item drive-back" onClick={() => loadDriveFolder()} disabled={driveLoading}>← Till huvudmappen</button>}
+                {driveItems.map(item => <button type="button" className="drive-item" key={item.id}
+                  onClick={() => item.folder ? loadDriveFolder(item.id) : importDriveFile(item)}
+                  disabled={driveLoading || (!item.folder && !Object.hasOwn(SWIM_WORKBOOK_TYPES, item.mimeType))}>
+                  <span aria-hidden="true">{item.folder ? '📁' : '▤'}</span>
+                  <span><strong>{item.name}</strong><small>{item.folder ? 'Mapp' : SWIM_WORKBOOK_TYPES[item.mimeType] ? 'Kalkylblad' : 'Formatet stöds inte'}</small></span>
+                  <b>{item.folder ? 'Öppna →' : 'Granska →'}</b>
+                </button>)}
+                {!driveItems.length && !driveLoading && !driveError && <p className="empty">Här finns inga filer.</p>}
+              </div>
+            </section>}
+
+            {libraryOpen && <section className="workout-editor-source" aria-label="Välj ett tidigare pass">
+              {libraryLoading && <p role="status">Hämtar passbiblioteket…</p>}
+              {libraryError && <div className="workout-picker-error" role="alert">
+                <span>{libraryError}</span><button type="button" className="secondary-button" onClick={loadLibrary}>Försök igen</button>
+              </div>}
+              {library && <>
+                <label className="workout-picker-search">Sök pass<input type="search" value={librarySearch} onChange={event => {
+                  setLibrarySearch(event.target.value); setLibraryVisibleCount(20)
+                }} placeholder="Rubrik, inriktning eller datum" /></label>
+                <details className="workout-editor-disclosure">
+                  <summary>Sortera pass</summary>
+                  <div className="workout-picker-criteria">{[0, 1, 2].map(index => <label key={index}>{index + 1}. prioritet
+                    <select value={criteria[index]} onChange={event => setCriteria(criteria.map((value, i) => i === index ? event.target.value : value))}>
+                      <option value="focus">Huvudinriktning</option><option value="pass">Passbetyg</option><option value="rpe">RPE</option><option value="distance">Meter</option><option value="duration">Tidsåtgång</option>
+                    </select>
+                  </label>)}</div>
+                  {criteria.includes('focus') && <label>Önskad inriktning<select value={focusPreference} onChange={event => setFocusPreference(event.target.value)}>
+                    <option value="">Alla inriktningar</option>
+                    {WORKOUT_FOCUSES.filter(([value]) => value !== 'tavling').map(([value, label]) => <option value={value} key={value}>{label}</option>)}
+                  </select></label>}
+                </details>
+                <small className="workout-picker-count">Visar {Math.min(libraryVisibleCount, matchingLibrary.length)} av {matchingLibrary.length} pass{library.workouts.length >= 1000 ? ' · de 1 000 senaste finns i listan' : ''}</small>
+                <div className="workout-picker-list">{matchingLibrary.slice(0, libraryVisibleCount).map(workout => <button type="button" key={workout.id}
+                  disabled={Boolean(selectingLibraryId)} onClick={() => chooseLibraryWorkout(workout)}>
+                  <span><strong>{workout.title}</strong><small>{workout.date} · {WORKOUT_FOCUSES.find(([value]) => value === workout.focus)?.[1] || 'Ingen inriktning'} · {workout.distanceMeters ? workout.distanceMeters + ' m' : 'meter saknas'}</small>
+                    {library.feedback && <small>{workoutFeedbackLabel(workout.feedback, library.feedback[workout.id]?.day)}</small>}
+                  </span><b>{selectingLibraryId === workout.id ? 'Hämtar…' : 'Välj →'}</b>
+                </button>)}
+                  {!matchingLibrary.length && <p className="empty">{library.workouts.length ? 'Inga pass matchar sökningen.' : 'Inga tidigare pass finns i biblioteket.'}</p>}
+                </div>
+                {libraryVisibleCount < matchingLibrary.length && <button type="button" className="secondary-button workout-picker-more" onClick={() => setLibraryVisibleCount(count => count + 20)}>Visa fler pass ↓</button>}
+              </>}
+            </section>}
+          </>}
         </>}
-      </section>}
-      <form onSubmit={save}>
-        <label>Datum<input type="date" value={date} onChange={(event) => { setSaved(false); setChoiceValidation(null); setDate(event.target.value); setForm((current) => ({ ...current, ...clearOccasionTarget, occasionMode: undefined })) }} /></label>
-        <WorkoutOccasionChoice autoDefault={!form.id} form={occasionForm} loadChoices={loadSingleOccasions} disabled={loading} onValidationChange={setChoiceValidation} onChange={(update) => { setChoiceValidation(null); setForm((current) => ({ ...current, ...update })); setSaved(false) }} />
-        <label>Rubrik<input required maxLength="80" placeholder="Till exempel: Tröskel + teknik" value={form.title || ''} onChange={(event) => { setSaved(false); setForm({ ...form, title: event.target.value }) }} /></label>
-        <div className="workout-meta-fields"><label>Huvudinriktning<select value={form.focus || ''} onChange={(event) => { setSaved(false); setForm({ ...form, focus: event.target.value }) }}><option value="">Välj inriktning…</option>{WORKOUT_FOCUSES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>{(occasionForm.occasionMode !== 'existing' || form.requiresTimeOfDay) && <label>Tid på dagen<select required={occasionForm.occasionMode === 'existing'} value={form.timeOfDay || ''} onChange={(event) => { setSaved(false); setForm({ ...form, timeOfDay: event.target.value }) }}><option value="">Välj tid…</option><option value="morning">Förmiddag / morgon</option><option value="afternoon">Eftermiddag / kväll</option></select></label>}</div>
-        <fieldset className="workout-groups"><legend>Passet gäller för</legend><div>{[['ungdom_orange', 'Ungdom Orange'], ['ungdom_svart', 'Ungdom Svart'], ['junior', 'Junior']].map(([value, label]) => <label key={value}><input type="checkbox" checked={(form.targetGroups || []).includes(value)} onChange={(event) => { setSaved(false); const groups = new Set(form.targetGroups || []); event.target.checked ? groups.add(value) : groups.delete(value); setForm({ ...form, targetGroups: [...groups] }) }} />{label}</label>)}</div><small>Välj en eller flera grupper. Passet visas bara för valda grupper.</small></fieldset>
+      </WorkoutEditorDialog>}
+
+      {publishedAlternatives > 0 && <p className="push-feedback" role="status">✓ {publishedAlternatives} {publishedAlternatives === 1 ? 'pass har publicerats' : 'passalternativ har publicerats för samma träning'}. De visas i veckoplaneringen och som val i efterincheckningen.</p>}
+
+      <form className="workout-editor-form" onSubmit={save} onInvalidCapture={event => {
+        for (let details = event.target.closest('details'); details; details = details.parentElement?.closest('details')) details.open = true
+      }}>
+        <div className="workout-editor-identity">
+          <label>Passnamn<input required maxLength={80} disabled={writerBusy} placeholder="Till exempel: Tröskel + teknik" value={form.title || ''}
+            onChange={event => { setSaved(false); setForm(current => ({ ...current, title: event.target.value })) }} /></label>
+          <label>Huvudinriktning<select disabled={writerBusy} value={form.focus || ''} onChange={event => { setSaved(false); setForm(current => ({ ...current, focus: event.target.value })) }}>
+            <option value="">Välj inriktning…</option>
+            {WORKOUT_FOCUSES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select></label>
+        </div>
+        {generationResult && <WorkoutGenerationResult result={generationResult} />}
+
         <WorkoutWriter code={code} generation={generationResult} content={form.content || ''} preferences={writerPreferences} onPreferences={setWriterPreferences}
           report={writerReport} disabled={writerBusy} onChange={content => { setSaved(false); setForm(current => ({ ...current, content })) }}
           onPoolView={() => setPoolViewOpen(true)}>
-          <div className="workout-ai-actions">{aiEnabled && <button type="button" className={`secondary-button${polishing ? ' ai-working' : ''}`} onClick={polishContent} disabled={polishing || loading || recording || transcribing || !form.content?.trim()}>{polishing ? 'Förbättrar passet…' : '✨ Förbättra träningspass med AI'}</button>}{aiEnabled && <button type="button" className={recording ? 'recording-button' : transcribing ? 'secondary-button ai-working' : 'secondary-button'} onClick={recording ? stopWorkoutRecording : startWorkoutRecording} disabled={loading || polishing || transcribing}>{recording ? '⏹ Stoppa inspelning' : transcribing ? 'Transkriberar…' : '🎙️ Läs in med röst'}</button>}<label className={`secondary-button workout-upload-button${loading ? ' ai-working' : ''}`}>🖼️ {loading ? 'Tolkar passbild…' : 'Tolka bild av pass'}<input type="file" accept="image/png,image/jpeg,image/webp" onChange={importImage} disabled={loading || polishing || recording || transcribing} /></label></div>
+          {aiEnabled && <button type="button" className={'secondary-button' + (polishing ? ' ai-working' : '')}
+            onClick={polishContent} disabled={writerBusy || !form.content?.trim()}>{polishing ? 'Förbättrar passet…' : 'Förbättra med AI'}</button>}
+          {aiEnabled && <button type="button" className={recording ? 'recording-button' : 'secondary-button'}
+            onClick={recording ? stopWorkoutRecording : startWorkoutRecording}
+            disabled={writerBusy && !recording}>{recording ? 'Stoppa inspelning' : transcribing ? 'Transkriberar…' : 'Läs in med röst'}</button>}
+          <label className="secondary-button workout-upload-button">Tolka bild av pass
+            <input type="file" accept="image/png,image/jpeg,image/webp" onChange={importImage} disabled={writerBusy} />
+          </label>
         </WorkoutWriter>
-        <details className="workout-writer-publish-amounts">
-          <summary>Längd och tid att publicera <span>{[publishedMeasures.distanceMeters && Number(publishedMeasures.distanceMeters).toLocaleString('sv-SE') + ' m', publishedMeasures.durationMinutes && publishedMeasures.durationMinutes + ' min'].filter(Boolean).join(' · ')}</span></summary>
-          <div className="workout-meta-fields">
-            <label>Längd (meter)<input type="number" min="1" max="50000" disabled={writerBusy} placeholder={liveMeasures.distanceMeters || 'Meter'} value={form.distanceMeters ?? ''} onChange={event => { setSaved(false); setForm({ ...form, distanceMeters: event.target.value }) }} /></label>
-            <label>Tidsåtgång (minuter)<input type="number" min="1" max="600" disabled={writerBusy} placeholder={liveMeasures.durationMinutes || 'Minuter'} value={form.durationMinutes ?? ''} onChange={event => { setSaved(false); setForm({ ...form, durationMinutes: event.target.value }) }} /></label>
+
+        <details ref={publication} className="workout-editor-publication">
+          <summary>
+            <span><strong>Publicering</strong><small>{publicationSummary}</small></span>
+            {publicationPrompt && <span className="workout-editor-publication-status">{publicationPrompt}</span>}
+          </summary>
+          <div className="workout-editor-publication-fields">
+            <div className="workout-editor-schedule">
+              <label>Datum<input type="date" required disabled={writerBusy} readOnly={Boolean(initialWorkout)} value={date} onChange={changeWorkoutDate} /></label>
+              <fieldset className="workout-editor-groups" disabled={writerBusy}>
+                <legend>Träningsgrupper</legend>
+                <div>{Array.from(groupNames, ([value, label]) => <label key={value}>
+                  <input type="checkbox" checked={(form.targetGroups || []).includes(value)} onChange={event => {
+                    setSaved(false)
+                    const groups = new Set(form.targetGroups || [])
+                    if (event.target.checked) groups.add(value)
+                    else groups.delete(value)
+                    setForm(current => ({ ...current, targetGroups: [...groups] }))
+                  }} />{label}
+                </label>)}</div>
+              </fieldset>
+            </div>
+            <WorkoutOccasionChoice autoDefault={!form.id} form={occasionForm} loadChoices={loadSingleOccasions} disabled={writerBusy} onValidationChange={setChoiceValidation}
+              onChange={update => { setChoiceValidation(null); setForm(current => ({ ...current, ...update })); setSaved(false) }} />
+            {(occasionForm.occasionMode !== 'existing' || form.requiresTimeOfDay) && <label>Tid på dagen
+              <select required={occasionForm.occasionMode === 'existing'} disabled={writerBusy} value={form.timeOfDay || ''} onChange={event => {
+                setSaved(false); setForm(current => ({ ...current, timeOfDay: event.target.value }))
+              }}><option value="">Välj tid…</option><option value="morning">Förmiddag / morgon</option><option value="afternoon">Eftermiddag / kväll</option></select>
+            </label>}
+            <details className="workout-writer-publish-amounts">
+              <summary>Längd och tid att publicera <span>{[
+                publishedMeasures.distanceMeters && Number(publishedMeasures.distanceMeters).toLocaleString('sv-SE') + ' m',
+                publishedMeasures.durationMinutes && publishedMeasures.durationMinutes + ' min',
+              ].filter(Boolean).join(' · ')}</span></summary>
+              <div className="workout-meta-fields">
+                <label>Längd (meter)<input type="number" min="1" max="50000" disabled={writerBusy} placeholder={liveMeasures.distanceMeters || 'Meter'}
+                  value={form.distanceMeters ?? ''} onChange={event => { setSaved(false); setForm(current => ({ ...current, distanceMeters: event.target.value })) }} /></label>
+                <label>Tidsåtgång (minuter)<input type="number" min="1" max="600" disabled={writerBusy} placeholder={liveMeasures.durationMinutes || 'Minuter'}
+                  value={form.durationMinutes ?? ''} onChange={event => { setSaved(false); setForm(current => ({ ...current, durationMinutes: event.target.value })) }} /></label>
+              </div>
+              <small>Tomma fält använder passets beräkning när underlaget räcker. Planeringen avrundar tiden uppåt till hela minuter.</small>
+              {manualMeasures ? <button type="button" className="secondary-button" disabled={writerBusy} onClick={useLiveMeasures}>Använd passets beräkning</button> : null}
+            </details>
+            <label>Meddelande till simmarna <small>Frivilligt</small><textarea className="short" maxLength={500} disabled={writerBusy}
+              placeholder="Fokus för dagen eller något att tänka på…" value={form.note || ''}
+              onChange={event => { setSaved(false); setForm(current => ({ ...current, note: event.target.value })) }} /></label>
+            {form.id && <button type="button" className="delete-workout" disabled={writerBusy} onClick={remove}>Radera pass</button>}
           </div>
-          <small>Tomma fält använder passets beräkning när underlaget räcker. Planeringen visar tiden avrundad uppåt till hela minuter.</small>
-          {manualMeasures ? <button type="button" className="secondary-button" disabled={writerBusy} onClick={useLiveMeasures}>Använd passets beräkning</button> : null}
         </details>
-        <label>Meddelande till simmarna <small>Frivilligt</small><textarea className="short" maxLength="500" placeholder="Fokus för dagen eller något att tänka på…" value={form.note || ''} onChange={(event) => { setSaved(false); setForm({ ...form, note: event.target.value }) }} /></label>
-        <div className="editor-actions">{form.id && <button type="button" className="delete-workout" onClick={remove}>Radera pass</button>}<span>{saved ? '✓ Sparat och publicerat' : ''}</span>{onClose && <button type="button" className="secondary-button" onClick={onClose}>Avbryt</button>}<button type="button" className="secondary-button" disabled={loading || polishing || recording || transcribing} onClick={() => setPreviewOpen(true)}>Förhandsgranska som simmare</button><button className="primary-button" disabled={writerBusy || !occasionValid}>{loading ? 'Vänta…' : initialWorkout ? 'Spara ändringar →' : 'Publicera passet →'}</button></div>
+
+        <footer className="editor-actions">
+          <span role="status">{saved ? '✓ Sparat och publicerat' : ''}</span>
+          {onClose && <button type="button" className="secondary-button" disabled={writerBusy} onClick={onClose}>Avbryt</button>}
+          <button type="button" className="secondary-button" disabled={writerBusy} onClick={() => setPreviewOpen(true)}>Förhandsgranska som simmare</button>
+          {publicationPrompt ? <button type="button" className="primary-button" disabled={writerBusy} onClick={openPublication}>Kontrollera publicering</button>
+            : <button type="submit" className="primary-button" disabled={writerBusy}>{loading ? 'Vänta…' : form.id ? 'Spara ändringar →' : 'Publicera passet →'}</button>}
+        </footer>
       </form>
       {previewOpen && <WorkoutPreview workouts={[previewDraft]} date={date} timeOfDay={form.timeOfDay} onClose={() => setPreviewOpen(false)} />}
       {poolViewOpen && <WorkoutPresentation workouts={[previewDraft]} date={date} groups={availableGroups} poolLength={writerPreferences.pool} onClose={() => setPoolViewOpen(false)} />}

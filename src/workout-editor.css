@@ -1,0 +1,173 @@
+.workout-editor.workout-editor-studio {
+  --studio-ink: #143747;
+  --studio-border: #cfdfdb;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--studio-ink);
+}
+
+.workout-editor-hero {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 18px 26px;
+  padding: clamp(22px, 4vw, 42px);
+  border-radius: 21px;
+  background: linear-gradient(95deg, #0b2f3e 4%, #10334de0 56%, #11335175), url('/assets/open-chat-bg-navy.jpg') center 53% / cover;
+  color: #f7fcff;
+  box-shadow: 0 12px 28px #153d4b14;
+}
+.workout-editor-hero h2 { margin: 0; font-size: clamp(2rem, 5vw, 3.35rem); line-height: 1.06; font-weight: 800; }
+.workout-editor-hero .editor-import-actions { justify-content: flex-start; }
+.workout-editor-hero .secondary-button {
+  min-height: 44px;
+  padding: 8px 13px;
+  border-color: #9dc6d48f;
+  border-radius: 10px;
+  background: #102f41d9;
+  color: #f7fcff;
+  font-size: .84rem;
+}
+.workout-editor-hero .secondary-button:hover { border-color: #e4faf8; background: #224e60; }
+.workout-editor-hero .workout-generation-button { border-color: #c9ef5a; background: #c9ef5a; color: #183527; }
+.workout-editor-hero .workout-generation-button:hover { border-color: #ddff88; background: #ddff88; }
+.workout-editor-hero .secondary-button:focus-visible { outline-color: #c7f5ea; }
+
+.workout-editor-studio > form.workout-editor-form { gap: 16px; margin-top: 16px; }
+.workout-editor-identity {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(170px, .34fr);
+  gap: 13px 20px;
+  padding: 16px clamp(14px, 2.5vw, 23px);
+  border: 1px solid var(--studio-border);
+  border-radius: 17px;
+  background: #fcfefa;
+}
+.workout-editor-identity label, .workout-editor-publication-fields label { font-size: .82rem; }
+.workout-editor-identity input, .workout-editor-studio select, .workout-editor-dialog select, .workout-editor-publication-fields input[type="date"] {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 11px;
+  border: 1px solid #c9dcd5;
+  border-radius: 9px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+}
+.workout-editor-identity input { font: 800 clamp(1.02rem, 2.6vw, 1.25rem) Manrope, sans-serif; }
+.workout-editor-identity input::placeholder { color: #5d747b; font-weight: 550; }
+.workout-editor-studio :is(button, input, select, summary):focus-visible,
+.workout-editor-dialog :is(button, input, select, summary):focus-visible { outline: 2px solid #238779; outline-offset: 2px; }
+.workout-editor-studio .workout-editor-hero button:focus-visible { outline-color: #c7f5ea; }
+
+.workout-editor-studio .workout-generator-result {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 16px;
+  padding: 10px 14px;
+  border: 1px solid #ccdfd6;
+  border-radius: 11px;
+  background: #e7f3ec;
+  color: #245c51;
+  font-size: .85rem;
+}
+.workout-generator-result summary { cursor: pointer; }
+.workout-generator-result details[open] { flex-basis: 100%; }
+.workout-generator-result details p { margin: 6px 0; }
+
+.workout-editor-publication { border: 1px solid var(--studio-border); border-radius: 16px; background: #fcfefa; }
+.workout-editor-publication > summary {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  min-height: 62px;
+  padding: 12px clamp(14px, 2.5vw, 23px);
+  border-radius: inherit;
+  cursor: pointer;
+  list-style: none;
+}
+.workout-editor-publication > summary::-webkit-details-marker { display: none; }
+.workout-editor-publication > summary::after {
+  content: '';
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin: 0 3px 4px auto;
+  border: solid #256c66;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.workout-editor-publication[open] > summary::after { transform: rotate(225deg) translate(-2px, -2px); }
+.workout-editor-publication > summary > span:first-child { display: grid; min-width: 0; gap: 3px; }
+.workout-editor-publication summary small { color: #4a6570; overflow-wrap: anywhere; }
+.workout-editor-publication-status { color: #815030; font-size: .79rem; font-weight: 700; }
+.workout-editor-publication-fields { display: grid; gap: 14px; padding: 14px clamp(14px, 2.5vw, 23px) 20px; border-top: 1px solid var(--studio-border); }
+.workout-editor-schedule { display: grid; grid-template-columns: minmax(130px, .32fr) minmax(0, 1fr); align-items: center; gap: 13px; }
+.workout-editor-groups { min-width: 0; margin: 0; padding: 0; border: 0; }
+.workout-editor-groups legend { margin-bottom: 5px; padding: 0; font-size: .82rem; font-weight: 750; }
+.workout-editor-groups > div { display: flex; flex-wrap: wrap; gap: 6px; }
+.workout-editor .workout-editor-groups label { flex-direction: row; align-items: center; gap: 6px; min-height: 42px; padding: 7px 10px; border: 1px solid #cfdfd8; border-radius: 9px; background: #fff; cursor: pointer; }
+.workout-editor-groups label:has(input:checked) { border-color: #9bc4b7; background: #edf7f0; }
+.workout-editor .workout-editor-groups input { flex: none; width: 16px; height: 16px; margin: 0; accent-color: #176d65; }
+.workout-editor-publication-fields > .delete-workout { justify-self: start; }
+
+.workout-editor-studio .editor-actions { gap: 8px; padding: 10px 0; }
+.workout-editor-studio .editor-actions > span { margin: 0 auto 0 0; }
+.workout-editor-studio .editor-actions > span:empty { display: none; }
+.workout-editor-studio .editor-actions > button { min-height: 44px; padding: 9px 14px; font-size: .87rem; }
+
+.workout-editor.workout-editor-dialog {
+  width: min(760px, calc(100% - 24px));
+  max-height: 88vh;
+  max-height: 88dvh;
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid #c5ddd3;
+  border-radius: 19px;
+  background: #fbfefa;
+  box-shadow: 0 20px 70px #123b432e;
+}
+.workout-editor-dialog::backdrop { background: #102f40a1; }
+.workout-editor-dialog-body { padding: clamp(15px, 3.2vw, 24px); }
+.workout-editor-dialog-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.workout-editor-dialog-heading h3, .workout-editor-dialog .workout-generator h3 { margin: 0; font: 800 1.45rem Manrope, sans-serif; }
+.workout-editor-dialog-heading button, .workout-editor-dialog .workout-picker-head > button { min-height: 42px; padding: 7px 13px; }
+.workout-editor-source-tabs { display: flex; flex-wrap: wrap; gap: 5px; margin: 14px 0; }
+.workout-editor-source-tabs button {
+  min-height: 43px;
+  padding: 7px 12px;
+  border: 1px solid #c6dbd3;
+  border-radius: 9px;
+  background: #fff;
+  color: var(--ink);
+  font-weight: 750;
+}
+.workout-editor-source-tabs button[aria-pressed="true"] { border-color: #7ab4a6; background: #dcedea; color: #145a53; }
+.workout-editor-source { display: grid; justify-items: start; gap: 9px; }
+.workout-editor-source > :is(label, div, details, ul) { width: 100%; }
+.workout-editor-source p { margin: 0; color: #4f686e; font-size: .87rem; }
+.workout-editor-source :is(.workout-picker-list, .workout-picker-search, .workout-picker-count, .drive-picker-list, .workout-picker-more) { margin-top: 0; }
+.workout-editor-source .workout-editor-disclosure { padding: 7px 10px; border: 1px solid #d5e5dd; border-radius: 9px; background: #f5faf7; }
+.workout-editor-source .workout-editor-disclosure summary { min-height: 31px; padding-block: 4px; cursor: pointer; color: #185e57; font-weight: 750; font-size: .84rem; }
+.workout-editor-source .workout-editor-disclosure > label { max-width: 300px; margin-top: 7px; }
+.workout-editor-dialog .workout-generator { margin: 0; padding: 0; border: 0; background: transparent; box-shadow: none; }
+.workout-editor-dialog .workout-generator > .primary-button { justify-self: end; }
+.workout-editor-dialog .drive-item > span { min-width: 0; overflow-wrap: anywhere; }
+
+@media (max-width: 600px) {
+  .workout-editor-hero { padding: 20px 16px; border-radius: 16px; background-position: center, 65% center; }
+  .workout-editor-hero .editor-import-actions { gap: 6px; }
+  .workout-editor-hero .secondary-button { padding-inline: 9px; }
+  .workout-editor-identity, .workout-editor-schedule { grid-template-columns: minmax(0, 1fr); }
+  .workout-editor-studio .editor-actions > button { flex: 1 1 145px; }
+  .workout-editor-studio .editor-actions > span { flex-basis: 100%; }
+  .workout-editor-dialog-body { padding: 15px; }
+}

@@ -1,4 +1,4 @@
-import { parseWorkoutContent } from './workout-content.js'
+import { parseWorkoutContent, WORKOUT_STROKE_ABBREVIATIONS } from './workout-content.js'
 import { workoutClockSeconds, workoutRestSeconds } from './workout-start.js'
 
 export const MAX_WORKOUT_TEXT = 5000
@@ -105,6 +105,37 @@ function swimQuantity(text) {
     if (distances.reduce((sum, part) => sum + part, 0) !== distance) return null
   }
   return { repetitions, distance, instruction }
+}
+
+export function formatWorkoutNotation(content) {
+  const lines = content.split(/\r?\n/)
+  const abbreviations = Object.fromEntries(Object.entries(WORKOUT_STROKE_ABBREVIATIONS).map(([code, stroke]) => [stroke, code]))
+  const strokeWords = new RegExp('\\b(' + Object.keys(abbreviations).join('|') + ')\\b', 'gi')
+  const intervalAtEnd = /\s+(?:·\s*)?(?:@|start(?:tid)?|st\.?)\s*[:.]?\s*(\d{1,3}[:.,][0-5]\d)\.?\s*$/i
+  const normalizeSet = line => line
+    .replace(/^(\s*(?:[-•]\s*)?\d+)\s*[x×]\s*(?=[\d[{])/i, '$1 × ')
+    .replace(/^(\s*(?:[-•]\s*)?(?:\d+\s*×\s*)?(?:\d{1,2}[ \u00a0\u202f]\d{3}|\d{1,5}))\s*(?:m|meter)\b/i, '$1 m')
+    .replace(intervalAtEnd, (_, time) => ' · Start ' + time.replace(/[.,]/, ':'))
+
+  function formatRows(rows) {
+    for (const row of rows) {
+      const line = lines[row.firstLine]
+      if (row.type === 'heading') {
+        const label = line.trim().replace(/^#+\s*/, '').replace(/^[-•]\s*/, '').replace(/:$/, '')
+        // A timed title or summary can contain additional planning information.
+        if (label === row.text) lines[row.firstLine] = (line.match(/^\s*/)?.[0] || '') + '## ' + label + ':'
+      } else if (row.type === 'repeat') {
+        lines[row.firstLine] = normalizeSet(line)
+        lines[row.lastLine] = normalizeSet(lines[row.lastLine])
+        formatRows(row.rows)
+      } else if (row.type === 'set' && swimQuantity(row.text)) {
+        lines[row.firstLine] = normalizeSet(line).replace(strokeWords, stroke => abbreviations[stroke.toLowerCase()])
+      }
+    }
+  }
+
+  formatRows(parseWorkoutContent(content, { includeSource: true }))
+  return lines.join('\n')
 }
 
 function isTimingRow(text) {

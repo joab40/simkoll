@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { parseWorkoutContent } from '../shared/workout-content.js'
 import {
-  WORKOUT_REPEAT_PRESETS, analyzeWorkoutDraft, moveWorkoutDraftBlock, readWorkoutRepeat, replaceWorkoutDraftBlock,
+  WORKOUT_REPEAT_PRESETS, analyzeWorkoutDraft, formatWorkoutNotation, moveWorkoutDraftBlock, readWorkoutRepeat, replaceWorkoutDraftBlock,
   usableWorkoutMeasures, workoutPaceSeconds, writeWorkoutRepeat,
 } from '../shared/workout-writer.js'
 
@@ -138,4 +138,27 @@ test('older AI time windows create their own sections and retain coaching notes'
   assert.equal(report.segments[0].meters, 400)
   assert.ok(parseWorkoutContent(text).some(row => row.type === 'note' && row.text.includes('Fenor vid behov')))
   assert.equal(analyzeWorkoutDraft('4×50 m: 25 m teknik + 50 m helsim. Start 1:15.').unparsed, 1)
+})
+
+test('compact notation preserves sendoffs, rest, repeats and the notes in a published workout', () => {
+  const source = [
+    'Insim', '4x100m frisim F2 @ 1:35', '',
+    '16–30 | BEN OCH TEKNIK – 300 m, 14 min', '2x [',
+    '  2x50 m ryggsim st. 0,55', '  2x25 m fjärilsim @ 15 s vila', '  10 sek vila',
+    '] · Start 5:00', '> Känn efter i frisimmet och håll kroppen rak.',
+    'Avsim', '100 m medley.',
+  ].join('\n')
+  const formatted = formatWorkoutNotation(source)
+  assert.match(formatted, /^## Insim:\n4 × 100 m FR F2 · Start 1:35/)
+  assert.match(formatted, /16–30 \| BEN OCH TEKNIK – 300 m, 14 min\n2 × \[/)
+  assert.match(formatted, /2 × 50 m BK · Start 0:55\n  2 × 25 m FL @ 15 s vila\n  10 sek vila/)
+  assert.match(formatted, /\] · Start 5:00\n> Känn efter i frisimmet och håll kroppen rak\.\n## Avsim:\n100 m IM\.$/)
+  assert.equal(formatWorkoutNotation(formatted), formatted)
+  const options = { pool: 25, pace: 87 }
+  const before = analyzeWorkoutDraft(source, options)
+  const after = analyzeWorkoutDraft(formatted, options)
+  assert.equal(after.meters, before.meters)
+  assert.equal(after.seconds, before.seconds)
+  assert.equal(after.unparsed, before.unparsed)
+  assert.deepEqual(after.segments, before.segments)
 })

@@ -1,6 +1,6 @@
 import React, { useId, useRef, useState } from 'react'
 import {
-  MAX_WORKOUT_TEXT, WORKOUT_REPEAT_PRESETS, WORKOUT_TEMPLATES, WORKOUT_ZONES, formatWorkoutClock,
+  MAX_WORKOUT_TEXT, WORKOUT_REPEAT_PRESETS, WORKOUT_TEMPLATES, WORKOUT_ZONES, formatWorkoutClock, formatWorkoutNotation,
   isWorkoutWarmup, moveWorkoutDraftBlock, readWorkoutRepeat, replaceWorkoutDraftBlock, workoutPaceSeconds, writeWorkoutRepeat,
 } from '../shared/workout-writer.js'
 import { WorkoutContent } from './workout-card.jsx'
@@ -9,6 +9,13 @@ import './workout-writer.css'
 
 const preferencesKey = 'simkoll-workout-writer'
 const number = value => value.toLocaleString('sv-SE')
+
+function closeWriterMenu(control) {
+  const menu = control.closest('.workout-writer-disclosure')
+  if (!menu?.open) return
+  menu.open = false
+  menu.querySelector('summary')?.focus({ preventScroll: true })
+}
 
 export function loadWorkoutWriterPreferences() {
   try {
@@ -91,6 +98,8 @@ export default function WorkoutWriter({
 }) {
   const editorId = useId()
   const paceId = useId()
+  const blockMenuName = useId()
+  const toolsMenuName = useId()
   const dragIndex = useRef(null)
   const undoButton = useRef(null)
   const [dragOver, setDragOver] = useState(null)
@@ -107,7 +116,7 @@ export default function WorkoutWriter({
   const canUndo = removed?.after === content
   const showText = !content.trim() || (textChoice && textChoice.generation === generation ? textChoice.show : !generation)
   const warmupBlocks = report.blocks.filter(block => block.heading && isWorkoutWarmup(block.title))
-  const formatMeters = report.meters ? number(report.meters) + (report.unparsed ? '+ m' : ' m') : '–'
+  const formatMeters = report.meters ? number(report.meters) + (report.unparsed ? '+ m' : ' m') : content.trim() ? '–' : '0 m'
 
   function changeContent(next, notice = '') {
     if (disabled) return false
@@ -172,6 +181,16 @@ export default function WorkoutWriter({
     })
   }
 
+  function formatWithBob() {
+    const formatted = formatWorkoutNotation(content)
+    if (formatted !== content) {
+      if (!changeContent(formatted, 'Passet har formaterats.')) return
+      setRemoved({ before: content, after: formatted, action: 'formatering' })
+      setEdit(null)
+    }
+    setTextChoice({ generation, show: false })
+  }
+
   function removeBlock(block) {
     const next = replaceWorkoutDraftBlock(content, block, '')
     if (changeContent(next, 'Blocket togs bort.')) {
@@ -193,73 +212,85 @@ export default function WorkoutWriter({
   }
 
   const hasWarnings = report.unparsed || report.badDistances.length || report.shortStarts.length || report.missingWarmup || report.missingCooldown || report.sprintMeters >= 1000
-  return <section className="workout-writer" aria-label="Passbyggare">
+  return <section className="workout-writer" aria-label="Passbyggare" onKeyDown={event => {
+    if (event.key === 'Escape' && event.target.closest('.workout-writer-disclosure[open]')) closeWriterMenu(event.target)
+  }}>
     <section className="workout-writer-overview" aria-label="Passöversikt">
-      <div className="workout-writer-summary">
-        <div>
-          <span>Simmetrar</span>
-          <strong>{formatMeters}</strong>
-          {report.unparsed > 0 && <small>Summering av tolkade serier</small>}
+      <div className="workout-writer-overview-head">
+        <dl className="workout-writer-summary">
+          <div><dt>Simmetrar</dt><dd>{formatMeters}</dd>
+            {report.unparsed > 0 && <dd className="workout-writer-metric-hint">Tolkade simmetrar</dd>}</div>
+          <div><dt>Beräknad tid</dt><dd>{measuredTime(report)}</dd>
+            {report.seconds === null && <dd className="workout-writer-metric-hint">{validTempo ? 'Kontrollera intervallen' : 'Lägg till tröskeltempo'}</dd>}</div>
+          <div><dt>Block</dt><dd>{report.blocks.length}</dd></div>
+        </dl>
+        <div className="workout-writer-overview-actions">
+          <details className="workout-writer-disclosure workout-writer-calculation" name={toolsMenuName}>
+            <summary>{pool} m bassäng <small>Beräkning</small></summary>
+            <div className="workout-writer-popover">
+              <span>Bassänglängd</span>
+              <div className="workout-writer-pool" role="group" aria-label="Bassänglängd">
+                {[25, 50].map(length => <button key={length} type="button" aria-pressed={pool === length} disabled={disabled}
+                  onClick={() => onPreferences({ ...preferences, pool: length })}>{length} m</button>)}
+              </div>
+              <label htmlFor={paceId}>Tröskeltempo / 100 m</label>
+              <input id={paceId} type="text" autoComplete="off" maxLength={5} placeholder="1:30" value={tempo}
+                aria-invalid={Boolean(tempo && !validTempo)} aria-describedby={paceId + '-hint'} disabled={disabled}
+                onChange={event => onPreferences({ ...preferences, paces: { ...paces, [pool]: event.target.value } })} />
+              <small id={paceId + '-hint'}>{tempo && !validTempo ? 'Ange tempo i min:sek' : 'Används för serier utan starttid.'}</small>
+            </div>
+          </details>
+          <button type="button" className="secondary-button workout-writer-pool-view" disabled={disabled || !content.trim()} onClick={onPoolView}>Bassängvy</button>
         </div>
-        <div>
-          <span>Beräknad tid</span>
-          <strong>{measuredTime(report)}</strong>
-          {report.seconds === null && <small>{validTempo ? 'Kontrollera start- och vilotider' : 'Ange tempo för serier utan starttid'}</small>}
-        </div>
-        <div>
-          <span>Bassäng</span>
-          <div className="workout-writer-pool" role="group" aria-label="Bassänglängd">
-            {[25, 50].map(length => <button key={length} type="button" aria-pressed={pool === length} disabled={disabled}
-              onClick={() => onPreferences({ ...preferences, pool: length })}>{length} m</button>)}
-          </div>
-        </div>
-        <div>
-          <label htmlFor={paceId}>Tröskeltempo / 100 m</label>
-          <input id={paceId} type="text" autoComplete="off" maxLength={5} placeholder="1:30" value={tempo}
-            aria-invalid={Boolean(tempo && !validTempo)} aria-describedby={paceId + '-hint'} disabled={disabled}
-            onChange={event => onPreferences({ ...preferences, paces: { ...paces, [pool]: event.target.value } })} />
-          <small id={paceId + '-hint'}>{tempo && !validTempo ? 'Ange tempo i min:sek' : 'Används som referens för ' + pool + ' m'}</small>
-        </div>
-        <button type="button" className="secondary-button workout-writer-pool-view" disabled={disabled || !content.trim()} onClick={onPoolView}>Bassängvy</button>
       </div>
       <IntensityBar segments={report.segments} meters={report.meters} />
     </section>
 
+    <div className="workout-writer-workspace-head">
+      <h3>Serier</h3>
+      <div className="workout-writer-tools" role="group" aria-label="Verktyg för passets serier">
+        {code && <button type="button" className="workout-writer-warmup-trigger" aria-haspopup="dialog" disabled={disabled || warmupSave?.pending}
+          onClick={() => setWarmupLibrary({})}>Insimsmallar</button>}
+        <details className="workout-writer-disclosure workout-writer-add" name={toolsMenuName}>
+          <summary>Lägg till block</summary>
+          <div className="workout-writer-popover workout-writer-templates" role="group" aria-label="Färdiga block">
+            {WORKOUT_TEMPLATES.filter(template => !code || template.key !== 'warmup').map(template => <button type="button" key={template.key} disabled={disabled}
+              onClick={event => { closeWriterMenu(event.currentTarget); addTemplate(template.key) }}>{template.label}</button>)}
+            {WORKOUT_REPEAT_PRESETS.map(preset => <button type="button" key={'repeat-' + preset.key} disabled={disabled}
+              onClick={event => {
+                closeWriterMenu(event.currentTarget)
+                setMessage('')
+                setEdit({ index: null, source: content, preset: preset.key, repeat: preset })
+              }}>{preset.label}</button>)}
+          </div>
+        </details>
+        <button type="button" className="workout-writer-bob" disabled={disabled || !content.trim() || Boolean(activeEdit)} onClick={formatWithBob}
+          aria-label="Bob – formatera passet" title={activeEdit ? 'Slutför blockändringen först' : 'Formatera till tävlingsnotation'}>Bob</button>
+        {children && <details className="workout-writer-disclosure workout-writer-more-tools" name={toolsMenuName}>
+          <summary>Fler verktyg</summary><div className="workout-writer-popover workout-ai-actions">{children}</div>
+        </details>}
+        {content.trim() && <button type="button" className="workout-writer-text-toggle" aria-controls={editorId} aria-expanded={showText}
+          onClick={() => setTextChoice({ generation, show: !showText })}>{showText ? 'Dölj passtext' : 'Visa passtext'}</button>}
+      </div>
+    </div>
+    {activeEdit?.index === null && <WorkoutRepeatFields key={activeEdit.preset} initial={activeEdit.repeat}
+      disabled={disabled} onApply={finishEditing} onClose={() => setEdit(null)} />}
+
     <div className="workout-writer-grid" data-text-hidden={!showText}>
-      <div className="workout-writer-text">
-        <div className="workout-writer-text-heading">
-          <label htmlFor={editorId}>{showText ? 'Skriv passet' : 'Bygg passet'}</label>
-          {content.trim() && <button type="button" className="workout-writer-undo" aria-controls={editorId} aria-expanded={showText}
-            onClick={() => setTextChoice({ generation, show: !showText })}>{showText ? 'Dölj passtext' : 'Visa passtext'}</button>}
-        </div>
-        <div className="workout-writer-templates" role="group" aria-label="Lägg till block">
-          {code && <button type="button" className="workout-writer-warmup-trigger" aria-haspopup="dialog" disabled={disabled || warmupSave?.pending}
-            onClick={() => setWarmupLibrary({})}>Insimsmallar</button>}
-          {WORKOUT_TEMPLATES.filter(template => !code || template.key !== 'warmup').map(template => <button type="button" key={template.key} disabled={disabled}
-            onClick={() => addTemplate(template.key)}>+ {template.label}</button>)}
-          {WORKOUT_REPEAT_PRESETS.map(preset => <button type="button" key={'repeat-' + preset.key} disabled={disabled}
-            className="workout-writer-repeat-trigger" aria-expanded={activeEdit?.preset === preset.key}
-            onClick={() => {
-              setMessage('')
-              setEdit(activeEdit?.preset === preset.key ? null : { index: null, source: content, preset: preset.key, repeat: preset })
-            }}>+ {preset.label}</button>)}
-        </div>
-        {activeEdit?.index === null && <WorkoutRepeatFields key={activeEdit.preset} initial={activeEdit.repeat}
-          disabled={disabled} onApply={finishEditing} onClose={() => setEdit(null)} />}
-        <textarea id={editorId} hidden={!showText} required maxLength={MAX_WORKOUT_TEXT} disabled={disabled} spellCheck={false}
+      <div className="workout-writer-text" hidden={!showText}>
+        <label htmlFor={editorId}>Passtext</label>
+        <textarea id={editorId} required maxLength={MAX_WORKOUT_TEXT} disabled={disabled} spellCheck={false}
           aria-describedby={showText ? editorId + '-hint' : undefined} placeholder={'Insim\n400 m lugnt\n\nHuvudserie\n8x50 frisim @ 1:10\n4x100 medley @ 15s vila'}
           value={content} onChange={event => { setMessage(''); setRemoved(null); onChange(event.target.value) }} />
-        {showText && <small id={editorId + '-hint'} className="workout-writer-hint"><code>@ 1:10</code> ger start var 70:e sekund. <code>@ 15 s vila</code> ger vila mellan repetitionerna.</small>}
-        {children}
+        <small id={editorId + '-hint'} className="workout-writer-hint"><code>@ 1:10</code> för startintervall. <code>@ 15 s vila</code> för vila.</small>
       </div>
       <section className="workout-writer-blocks" aria-label="Passets block">
         <div className="workout-writer-block-heading">
           <h3>Passets block</h3>
-          {canUndo ? <button type="button" className="workout-writer-undo" ref={undoButton} disabled={disabled}
-            onClick={() => { if (changeContent(removed.before, 'Passet återställdes.')) setEdit(null) }}>Ångra {removed.action}</button>
-            : report.blocks.length > 1 && <small>Dra eller använd pilarna för att flytta.</small>}
+          {canUndo && <button type="button" className="workout-writer-undo" ref={undoButton} disabled={disabled}
+            onClick={() => { if (changeContent(removed.before, 'Passet återställdes.')) setEdit(null) }}>Ångra {removed.action}</button>}
         </div>
-        {!report.blocks.length && <p className="workout-writer-empty">Skriv en serie eller lägg till ett färdigt block.</p>}
+        {!report.blocks.length && <p className="workout-writer-empty">Här visas serierna i ordning med meter, startintervall och vila.</p>}
         <ol className="workout-writer-block-list">
           {report.blocks.map((block, index) => {
             const editing = activeEdit?.index === index
@@ -289,13 +320,19 @@ export default function WorkoutWriter({
                         event.dataTransfer.setData('text/plain', name)
                       }}
                       onDragEnd={() => { dragIndex.current = null; setDragOver(null) }}>⠿</span>
-                    <button type="button" disabled={disabled || index === 0} title="Flytta upp" aria-label={'Flytta upp ' + name} onClick={() => moveBlock(index, index - 1)}>↑</button>
-                    <button type="button" disabled={disabled || index === report.blocks.length - 1} title="Flytta ned" aria-label={'Flytta ned ' + name} onClick={() => moveBlock(index, index + 1)}>↓</button>
                   </>}
                   <button type="button" disabled={disabled} aria-expanded={editing}
                     onClick={() => editBlock(block, index)}>Redigera</button>
-                  <button type="button" className="workout-writer-delete" disabled={disabled} aria-label={'Ta bort ' + name}
-                    onClick={() => removeBlock(block)}>Ta bort</button>
+                  <details className="workout-writer-disclosure workout-writer-block-menu" name={blockMenuName}>
+                    <summary aria-label={'Fler val för ' + name} title="Fler val"><span aria-hidden="true">⋯</span></summary>
+                    <div className="workout-writer-popover" onClick={event => { if (event.target.closest('button')) closeWriterMenu(event.currentTarget) }}>
+                      {report.blocks.length > 1 && <>
+                        <button type="button" disabled={disabled || index === 0} onClick={() => moveBlock(index, index - 1)}>Flytta upp</button>
+                        <button type="button" disabled={disabled || index === report.blocks.length - 1} onClick={() => moveBlock(index, index + 1)}>Flytta ned</button>
+                      </>}
+                      <button type="button" className="workout-writer-delete" disabled={disabled} aria-label={'Ta bort ' + name} onClick={() => removeBlock(block)}>Ta bort block</button>
+                    </div>
+                  </details>
                 </div>
               </header>
               {editing && activeEdit.repeat ? <WorkoutRepeatFields existing initial={activeEdit.repeat} disabled={disabled}

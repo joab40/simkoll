@@ -1,5 +1,7 @@
 import { workoutRestSeconds } from './workout-start.js'
 
+export const WORKOUT_STROKE_ABBREVIATIONS = { FR: 'frisim', BK: 'ryggsim', BR: 'bröstsim', FL: 'fjärilsim', IM: 'medley' }
+
 const sectionPrefix = /^(tävlingsinsim|insim|uppvärmning|huvudserie|main|serie|ben(?:serier?)?|arm|spec|teknik|fart|avsim|nedvarvning|styrka)\b/i
 const timedSection = /^\d{1,3}\s*[–—-]\s*\d{1,3}\s*(?:min\s*)?\|\s*(\p{L}.*)$/iu
 const sectionTotal = /\s+[–—·-]\s+(?:\d{1,2}[ \u00a0\u202f]\d{3}|\d{1,5})\s*m(?:eter)?(?:\s*[,·/]\s*\d{1,3}\s*min)?$/i
