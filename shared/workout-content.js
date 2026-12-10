@@ -3,6 +3,7 @@ import { workoutRestSeconds } from './workout-start.js'
 export const WORKOUT_STROKE_ABBREVIATIONS = { FR: 'frisim', BK: 'ryggsim', BR: 'bröstsim', FL: 'fjärilsim', IM: 'medley' }
 
 const sectionPrefix = /^(tävlingsinsim|insim|uppvärmning|huvudserie|main|serie|ben(?:serier?)?|arm|spec|teknik|fart|avsim|nedvarvning|styrka)\b/i
+const zoneHeading = /^f[1-5]\b(?!\s*(?::\s*)?\d)/i
 const timedSection = /^\d{1,3}\s*[–—-]\s*\d{1,3}\s*(?:min\s*)?\|\s*(\p{L}.*)$/iu
 const sectionTotal = /\s+[–—·-]\s+(?:\d{1,2}[ \u00a0\u202f]\d{3}|\d{1,5})\s*m(?:eter)?(?:\s*[,·/]\s*\d{1,3}\s*min)?$/i
 const legacyNote = /^(?:RPE\s*[:≈]?\s*\d|varje (?:block|varv)\s*:|(?:block|varv)\s+\d+\s*:|\d+\s*min\s+intervalltid\b)/i
@@ -18,7 +19,7 @@ function workoutLine(line) {
   const explicitHeading = markedHeading && (!/^\d/.test(markedHeading) || markedHeading.endsWith(':'))
   const clean = trimmed.replace(/^#+\s*/, '').replace(/^[-•]\s*/, '')
   const timedHeading = clean.match(timedSection)?.[1]
-  if (timedHeading || explicitHeading || sectionPrefix.test(clean) || (/^[^·]{1,42}:$/.test(clean) && !/\d/.test(clean))) {
+  if (timedHeading || explicitHeading || sectionPrefix.test(clean) || zoneHeading.test(clean) || (/^[^·]{1,42}:$/.test(clean) && !/\d/.test(clean))) {
     return { type: 'heading', text: (timedHeading || clean).replace(sectionTotal, '').replace(/:$/, '') }
   }
   if (/^>\s+\S/.test(clean)) return { type: 'note', text: clean.replace(/^>\s+/, '') }

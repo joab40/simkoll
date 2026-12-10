@@ -1,6 +1,6 @@
 import React, { useId, useRef, useState } from 'react'
 import {
-  MAX_WORKOUT_TEXT, WORKOUT_REPEAT_PRESETS, WORKOUT_TEMPLATES, WORKOUT_ZONES, formatWorkoutClock, formatWorkoutNotation,
+  MAX_WORKOUT_TEXT, WORKOUT_F_ZONES, WORKOUT_REPEAT_PRESETS, WORKOUT_TEMPLATES, WORKOUT_ZONES, formatWorkoutClock, formatWorkoutNotation,
   isWorkoutWarmup, moveWorkoutDraftBlock, readWorkoutRepeat, replaceWorkoutDraftBlock, workoutPaceSeconds, writeWorkoutRepeat,
 } from '../shared/workout-writer.js'
 import { WorkoutContent } from './workout-card.jsx'
@@ -9,6 +9,7 @@ import './workout-writer.css'
 
 const preferencesKey = 'simkoll-workout-writer'
 const number = value => value.toLocaleString('sv-SE')
+const otherZones = Object.keys(WORKOUT_F_ZONES).filter(zone => zone !== 'f3')
 
 function closeWriterMenu(control) {
   const menu = control.closest('.workout-writer-disclosure')
@@ -23,9 +24,12 @@ export function loadWorkoutWriterPreferences() {
     return {
       pool: saved?.pool === 50 ? 50 : 25,
       paces: { 25: String(saved?.paces?.[25] || '').slice(0, 5), 50: String(saved?.paces?.[50] || '').slice(0, 5) },
+      zonePaces: Object.fromEntries([25, 50].map(pool => [pool, Object.fromEntries(otherZones.map(zone => [
+        zone, String(saved?.zonePaces?.[pool]?.[zone] || '').slice(0, 5),
+      ]))])),
     }
   } catch {
-    return { pool: 25, paces: { 25: '', 50: '' } }
+    return { pool: 25, paces: { 25: '', 50: '' }, zonePaces: {} }
   }
 }
 
@@ -39,19 +43,30 @@ function measuredTime(report) {
   return '–'
 }
 
-function IntensityBar({ segments, meters }) {
-  if (!segments.length) return null
+function IntensityBar({ segments, meters, menuName }) {
   const amounts = new Map()
   for (const segment of segments) amounts.set(segment.zone, (amounts.get(segment.zone) || 0) + segment.meters)
-  return <section className="workout-writer-intensity" aria-label="Intensitet i passets ordning, baserad på simmetrar">
-    <h4>Intensitet <span>andel av meter</span></h4>
-    <div className="workout-writer-bar" aria-hidden="true">
-      {segments.map((segment, index) => <span key={index} data-zone={segment.zone}
-        style={{ flexGrow: segment.meters / meters }} title={WORKOUT_ZONES[segment.zone] + ' · ' + number(segment.meters) + ' m'} />)}
-    </div>
-    <ul className="workout-writer-legend">
-      {[...amounts].map(([zone, distance]) => <li key={zone}><i data-zone={zone} aria-hidden="true" />{WORKOUT_ZONES[zone]} <strong>{number(distance)} m</strong></li>)}
-    </ul>
+  return <section className="workout-writer-intensity" aria-label="Intensitet i passet">
+    <header>
+      <h4>Intensitet {meters > 0 && <span>andel av meter</span>}</h4>
+      <details className="workout-writer-disclosure workout-writer-zones" name={menuName}>
+        <summary aria-label="Visa intensitetsskalan F1 till F5">Zoner F1–F5</summary>
+        <ul className="workout-writer-popover workout-writer-legend">
+          {Object.entries(WORKOUT_F_ZONES).map(([zone, { colorName }]) => <li key={zone}>
+            <i data-zone={zone} aria-hidden="true" />{WORKOUT_ZONES[zone]} <small>{colorName}</small>
+          </li>)}
+        </ul>
+      </details>
+    </header>
+    {segments.length > 0 && <>
+      <div className="workout-writer-bar" aria-hidden="true">
+        {segments.map((segment, index) => <span key={index} data-zone={segment.zone}
+          style={{ flexGrow: segment.meters / meters }} title={WORKOUT_ZONES[segment.zone] + ' · ' + number(segment.meters) + ' m'} />)}
+      </div>
+      <ul className="workout-writer-legend">
+        {[...amounts].map(([zone, distance]) => <li key={zone}><i data-zone={zone} aria-hidden="true" />{WORKOUT_ZONES[zone]} <strong>{number(distance)} m</strong></li>)}
+      </ul>
+    </>}
   </section>
 }
 
@@ -109,7 +124,8 @@ export default function WorkoutWriter({
   const [textChoice, setTextChoice] = useState(null)
   const [warmupLibrary, setWarmupLibrary] = useState(null)
   const [warmupSave, setWarmupSave] = useState(null)
-  const { pool, paces } = preferences
+  const { pool, paces, zonePaces } = preferences
+  const poolZonePaces = zonePaces?.[pool] || {}
   const tempo = paces[pool]
   const validTempo = workoutPaceSeconds(tempo) !== null
   const activeEdit = edit?.source === content ? edit : null
@@ -221,7 +237,7 @@ export default function WorkoutWriter({
           <div><dt>Simmetrar</dt><dd>{formatMeters}</dd>
             {report.unparsed > 0 && <dd className="workout-writer-metric-hint">Tolkade simmetrar</dd>}</div>
           <div><dt>Beräknad tid</dt><dd>{measuredTime(report)}</dd>
-            {report.seconds === null && <dd className="workout-writer-metric-hint">{validTempo ? 'Kontrollera intervallen' : 'Lägg till tröskeltempo'}</dd>}</div>
+            {report.seconds === null && <dd className="workout-writer-metric-hint">Ofullständigt tidsunderlag</dd>}</div>
           <div><dt>Block</dt><dd>{report.blocks.length}</dd></div>
         </dl>
         <div className="workout-writer-overview-actions">
@@ -233,17 +249,33 @@ export default function WorkoutWriter({
                 {[25, 50].map(length => <button key={length} type="button" aria-pressed={pool === length} disabled={disabled}
                   onClick={() => onPreferences({ ...preferences, pool: length })}>{length} m</button>)}
               </div>
-              <label htmlFor={paceId}>Tröskeltempo / 100 m</label>
+              <label htmlFor={paceId}>F3 · Tröskeltempo per 100 m (CSS)</label>
               <input id={paceId} type="text" autoComplete="off" maxLength={5} placeholder="1:30" value={tempo}
                 aria-invalid={Boolean(tempo && !validTempo)} aria-describedby={paceId + '-hint'} disabled={disabled}
                 onChange={event => onPreferences({ ...preferences, paces: { ...paces, [pool]: event.target.value } })} />
-              <small id={paceId + '-hint'}>{tempo && !validTempo ? 'Ange tempo i min:sek' : 'Används för serier utan starttid.'}</small>
+              <small id={paceId + '-hint'}>{tempo && !validTempo ? 'Ange tempo i min:sek.' : 'Uppskattar tiden för F3 och rader utan F-zon där startintervall saknas.'}</small>
+              <details className="workout-writer-zone-paces">
+                <summary>Tempon för övriga zoner</summary>
+                <small>Valfria referenstempon per 100 m i {pool} m bassäng.</small>
+                <div>
+                  {otherZones.map(zone => {
+                    const value = poolZonePaces[zone] || ''
+                    return <label key={zone}><span>{WORKOUT_ZONES[zone]}</span>
+                      <input type="text" autoComplete="off" maxLength={5} placeholder="min:sek" value={value}
+                        aria-invalid={Boolean(value && workoutPaceSeconds(value) === null)} disabled={disabled}
+                        onChange={event => onPreferences({
+                          ...preferences, zonePaces: { ...zonePaces, [pool]: { ...poolZonePaces, [zone]: event.target.value } },
+                        })} />
+                    </label>
+                  })}
+                </div>
+              </details>
             </div>
           </details>
           <button type="button" className="secondary-button workout-writer-pool-view" disabled={disabled || !content.trim()} onClick={onPoolView}>Bassängvy</button>
         </div>
       </div>
-      <IntensityBar segments={report.segments} meters={report.meters} />
+      <IntensityBar segments={report.segments} meters={report.meters} menuName={toolsMenuName} />
     </section>
 
     <div className="workout-writer-workspace-head">
@@ -280,9 +312,9 @@ export default function WorkoutWriter({
       <div className="workout-writer-text" hidden={!showText}>
         <label htmlFor={editorId}>Passtext</label>
         <textarea id={editorId} required maxLength={MAX_WORKOUT_TEXT} disabled={disabled} spellCheck={false}
-          aria-describedby={showText ? editorId + '-hint' : undefined} placeholder={'Insim\n400 m lugnt\n\nHuvudserie\n8x50 frisim @ 1:10\n4x100 medley @ 15s vila'}
+          aria-describedby={showText ? editorId + '-hint' : undefined} placeholder={'Insim\n400 m frisim F1\n\nHuvudserie\n8x50 frisim F2 @ 1:10\n4x100 frisim F3 @ 15s vila'}
           value={content} onChange={event => { setMessage(''); setRemoved(null); onChange(event.target.value) }} />
-        <small id={editorId + '-hint'} className="workout-writer-hint"><code>@ 1:10</code> för startintervall. <code>@ 15 s vila</code> för vila.</small>
+        <small id={editorId + '-hint'} className="workout-writer-hint"><code>F1–F5</code> för intensitet. <code>@ 1:10</code> för startintervall. <code>@ 15 s vila</code> för vila.</small>
       </div>
       <section className="workout-writer-blocks" aria-label="Passets block">
         <div className="workout-writer-block-heading">

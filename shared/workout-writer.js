@@ -3,9 +3,18 @@ import { workoutClockSeconds, workoutRestSeconds } from './workout-start.js'
 
 export const MAX_WORKOUT_TEXT = 5000
 
+export const WORKOUT_F_ZONES = {
+  f1: { label: 'Återhämtning', colorName: 'White' },
+  f2: { label: 'Aerob uthållighet', colorName: 'Pink' },
+  f3: { label: 'Tröskel', colorName: 'Red' },
+  f4: { label: 'Hög aerob intensitet', colorName: 'Blue' },
+  f5: { label: 'Mycket hög intensitet', colorName: 'Purple' },
+}
+
 export const WORKOUT_ZONES = {
+  ...Object.fromEntries(Object.entries(WORKOUT_F_ZONES).map(([code, { label }]) => [code, code.toUpperCase() + ' · ' + label])),
   warmup: 'Insim', technique: 'Teknik', easy: 'Lugnt', threshold: 'Tröskel',
-  fast: 'Fart', sprint: 'Sprint', cooldown: 'Avsim', unspecified: 'Intensitet ej angiven',
+  fast: 'Fart', sprint: 'Sprint', cooldown: 'Avsim', mixed: 'Blandad intensitet', unspecified: 'Intensitet ej angiven',
 }
 
 export const DEFAULT_WORKOUT_WARMUP = { key: 'warmup', label: 'Insim', meters: 400, text: 'Insim\n4 × 100 m lugnt frisim' }
@@ -31,14 +40,23 @@ export const WORKOUT_REPEAT_PRESETS = [
 
 export const isWorkoutWarmup = title => /^(?:tävlingsinsim|insim|uppvärmning)\b/i.test(title)
 
-const sectionZone = (title) => {
-  if (isWorkoutWarmup(title)) return 'warmup'
-  if (/^(?:avsim|nedvarvning)\b/i.test(title)) return 'cooldown'
-  return swimZone(title, 'unspecified')
+const sprintCue = /\b(?:sprint|maxfart)\b/i
+const leadingZone = /^(f[1-5])\b\s*(?::\s*)?(?=\d)/i
+
+function writtenZone(text) {
+  const [first, ...others] = text.toLowerCase().match(/\bf[1-5]\b/g) || []
+  if (!first) return null
+  if (others.some(zone => zone !== first) || /\bf[1-5](?:\s+till\b|[-–—][1-5]\b)/i.test(text)) return 'mixed'
+  return first
+}
+
+function sectionIntensity(title, parentPhase = null) {
+  const phase = isWorkoutWarmup(title) ? 'warmup' : /^(?:avsim|nedvarvning)\b/i.test(title) ? 'cooldown' : parentPhase
+  return { phase, zone: writtenZone(title) || phase || swimZone(title, 'unspecified') }
 }
 
 function swimZone(text, fallback) {
-  if (/\b(?:sprint|maxfart)\b/i.test(text)) return 'sprint'
+  if (sprintCue.test(text)) return 'sprint'
   if (/\b(?:tröskel\w*|css)\b/i.test(text)) return 'threshold'
   if (/\bteknik\w*/i.test(text)) return 'technique'
   if (/\b(?:fart|tävlingsfart|tävlingstempo)\b/i.test(text)) return 'fast'
@@ -90,21 +108,22 @@ export function readWorkoutRepeat(content) {
 }
 
 function swimQuantity(text) {
-  const match = text.match(/^(?:(\d{1,4})\s*[x×]\s*)?(\d{1,2}[ \u00a0\u202f]\d{3}|\d{1,5})(?:\s*(m|meter)\b)?(?=$|[\s·,.:;()])\s*(.*)$/i)
+  const prefix = text.match(leadingZone)
+  const match = text.slice(prefix?.[0].length || 0).match(/^(?:(\d{1,4})\s*[x×]\s*)?(\d{1,2}[ \u00a0\u202f]\d{3}|\d{1,5})(?:\s*(m|meter)\b)?(?=$|[\s·,.:;()])\s*(.*)$/i)
   if (!match) return null
   const repetitions = Number(match[1] || 1)
   const distance = Number(match[2].replace(/\s/g, ''))
   const instruction = match[4]
   if (!repetitions || !distance || /^×|^x(?:\s|\d|[([{]|$)|^[.,]\d|^(?:sek(?:under)?|min(?:uter)?|s)\b|^\d{1,3}\s*[x×]\s*\d/i.test(instruction)) return null
+  const defaultZone = prefix?.[1].toLowerCase() || null
+  if (!/(?:\+|\bplus\b)\s*\d/i.test(instruction)) return { repetitions, distance, instruction, defaultZone, splits: null }
   // Only count a compound instruction when its parts explain the stated length.
-  if (/(?:\+|\bplus\b)\s*\d/i.test(instruction)) {
-    const distances = instruction.split(/\+|\bplus\b/i).map(part => {
-      const quantities = [...part.matchAll(/\b(\d{1,5})\s*m(?:eter)?\b/gi)]
-      return quantities.length === 1 ? Number(quantities[0][1]) : NaN
-    })
-    if (distances.reduce((sum, part) => sum + part, 0) !== distance) return null
-  }
-  return { repetitions, distance, instruction }
+  const splits = instruction.split(/\+|\bplus\b/i).map(part => {
+    const quantities = [...part.matchAll(/\b(\d{1,5})\s*m(?:eter)?\b/gi)]
+    return { instruction: part, distance: quantities.length === 1 ? Number(quantities[0][1]) : NaN }
+  })
+  if (splits.some(split => !(split.distance > 0)) || splits.reduce((sum, split) => sum + split.distance, 0) !== distance) return null
+  return { repetitions, distance, instruction, defaultZone, splits }
 }
 
 export function formatWorkoutNotation(content) {
@@ -142,7 +161,7 @@ function isTimingRow(text) {
   return /^vila\s+\d/i.test(text) || /\bvila\.?$/i.test(text)
 }
 
-function measureSet(row, fallback, pace) {
+function measureSet(row, intensity, paces) {
   const pause = row.text.match(/^(\d+\s*(?:min(?:uter)?|s(?:ek(?:under)?)?))\s+(?:återkoppling|vattenpaus|paus)\b[^+]*$/i)?.[1]
   if (pause || isTimingRow(row.text)) {
     const seconds = workoutRestSeconds(pause || row.text)
@@ -153,19 +172,38 @@ function measureSet(row, fallback, pace) {
     const uncertain = /[\d[\]{}@]/.test(row.text) && !/^(?:summa|totalt|tidsåtgång)(?:\s|:)/i.test(row.text)
     return { parts: [], seconds: uncertain ? null : 0, unparsed: uncertain ? 1 : 0 }
   }
-  const { repetitions, distance, instruction } = quantity
-  const zone = fallback === 'warmup' || fallback === 'cooldown' ? fallback : swimZone(instruction, fallback)
-  const pieces = [{ zone, meters: repetitions * distance, distance }]
+  const { repetitions, distance, instruction, defaultZone, splits } = quantity
+  const { phase, zone: sectionZone } = intensity
+  const fallback = defaultZone || sectionZone
+  const separateZones = splits?.some(split => writtenZone(split.instruction))
+  const pieces = (separateZones ? splits : [{ instruction, distance }]).map(piece => {
+    const explicit = writtenZone(piece.instruction) || defaultZone
+    const zone = explicit || (phase || Object.hasOwn(WORKOUT_F_ZONES, fallback) || fallback === 'mixed'
+      ? fallback : swimZone(piece.instruction, fallback))
+    return {
+      zone, phase, meters: repetitions * piece.distance, distance,
+      sprint: zone === 'sprint' || Boolean(explicit && sprintCue.test(piece.instruction)),
+    }
+  })
   const interval = row.start ? workoutClockSeconds(row.start) : null
   const rest = row.rest ? workoutRestSeconds(row.rest) : 0
-  const swimSeconds = pace === null ? null : pace * distance / 100
+  let baseSeconds = 0
+  for (const piece of pieces) {
+    const pace = piece.zone === 'mixed' || Object.hasOwn(WORKOUT_F_ZONES, piece.zone)
+      ? paces[piece.zone] : paces.reference
+    if (!(pace > 0)) {
+      baseSeconds = null
+      break
+    }
+    baseSeconds += pace * (piece.meters / repetitions) / 100
+  }
   const invalidTime = row.text.includes('@') || (row.start && !(interval > 0)) || rest === null
   const seconds = invalidTime ? null : interval !== null ? interval * repetitions
-    : swimSeconds === null ? null : swimSeconds * repetitions + rest * (repetitions - 1)
+    : baseSeconds === null ? null : baseSeconds * repetitions + rest * (repetitions - 1)
   return {
     parts: pieces, seconds, estimated: seconds !== null && interval === null,
-    shortStarts: interval > 0 && swimSeconds !== null && interval + .5 < swimSeconds
-      ? [{ line: row.firstLine + 1, interval, estimate: swimSeconds }] : [],
+    shortStarts: interval > 0 && baseSeconds !== null && interval + .5 < baseSeconds
+      ? [{ line: row.firstLine + 1, interval, estimate: baseSeconds }] : [],
   }
 }
 
@@ -187,19 +225,19 @@ function summarize(measurements) {
   return { parts, seconds: untimed ? null : seconds, knownSeconds: seconds, estimated, unparsed, shortStarts }
 }
 
-function measureRow(row, zone, pace, depth = 0) {
+function measureRow(row, intensity, paces, depth = 0) {
   if (row.type === 'note') return { parts: [], seconds: 0 }
   if (row.type === 'heading') {
     const uncertain = /\d\s*[x×]\s*\d|\d\s*m(?:eter)?\b/i.test(row.text)
     return { parts: [], seconds: uncertain ? null : 0, unparsed: uncertain ? 1 : 0 }
   }
-  if (row.type !== 'repeat') return measureSet(row, zone, pace)
+  if (row.type !== 'repeat') return measureSet(row, intensity, paces)
   const count = Number(row.count)
   if (depth >= 12 || !Number.isInteger(count) || count < 1 || count > 1000) return { parts: [], seconds: null, unparsed: 1 }
-  let currentZone = zone
+  let currentIntensity = intensity
   const measurements = row.rows.map(child => {
-    if (child.type === 'heading') currentZone = sectionZone(child.text)
-    return measureRow(child, currentZone, pace, depth + 1)
+    if (child.type === 'heading') currentIntensity = sectionIntensity(child.text, intensity.phase)
+    return measureRow(child, currentIntensity, paces, depth + 1)
   })
   const combined = summarize(measurements)
   const parts = combined.parts.map(part => ({ ...part, meters: part.meters * count }))
@@ -242,16 +280,19 @@ function groupDraftRows(rows) {
   return blocks
 }
 
-export function analyzeWorkoutDraft(content, { pool = 25, pace = null } = {}) {
+export function analyzeWorkoutDraft(content, { pool = 25, pace = null, zonePaces = {} } = {}) {
   const lines = String(content || '').split(/\r?\n/)
   const groups = groupDraftRows(parseWorkoutContent(content, { includeSource: true }))
+  const paces = { ...zonePaces, f3: pace, reference: pace }
   const blocks = groups.map(group => {
-    const zone = group.heading ? sectionZone(group.title) : 'unspecified'
-    const summary = summarize(group.rows.map(row => measureRow(row, zone, pace)))
+    const intensity = sectionIntensity(group.heading ? group.title : '')
+    const summary = summarize(group.rows.map(row => measureRow(row, intensity, paces)))
     const { rows, ...block } = group
     const meters = summary.parts.reduce((sum, part) => sum + part.meters, 0)
+    const zones = new Set(summary.parts.map(part => part.zone))
+    const mixed = zones.size > 1 && [...zones].some(zone => zone === 'mixed' || Object.hasOwn(WORKOUT_F_ZONES, zone))
     const text = lines.slice(block.firstLine, block.lastLine + 1).join('\n')
-    return { ...block, zone: summary.parts[0]?.zone || zone, meters, text, ...summary }
+    return { ...block, zone: mixed ? 'mixed' : summary.parts[0]?.zone || intensity.zone, meters, text, ...summary }
   })
   const summary = summarize(blocks)
   const segments = []
@@ -261,11 +302,11 @@ export function analyzeWorkoutDraft(content, { pool = 25, pace = null } = {}) {
   }
   const meters = segments.reduce((sum, part) => sum + part.meters, 0)
   const badDistances = [...new Set(summary.parts.map(part => part.distance).filter(distance => distance % pool))].sort((a, b) => a - b)
-  const sprintMeters = summary.parts.reduce((sum, part) => sum + (part.zone === 'sprint' ? part.meters : 0), 0)
+  const sprintMeters = summary.parts.reduce((sum, part) => sum + (part.sprint ? part.meters : 0), 0)
   return {
     ...summary, blocks, meters, segments, badDistances, sprintMeters,
-    missingWarmup: meters >= 1200 && segments[0]?.zone !== 'warmup',
-    missingCooldown: meters >= 1200 && segments.at(-1)?.zone !== 'cooldown',
+    missingWarmup: meters >= 1200 && summary.parts[0]?.phase !== 'warmup',
+    missingCooldown: meters >= 1200 && summary.parts.at(-1)?.phase !== 'cooldown',
   }
 }
 

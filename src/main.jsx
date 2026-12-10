@@ -5029,8 +5029,12 @@ function WorkoutEditor({ code, aiEnabled = true, initialWorkout = null, onClose,
   const [poolViewOpen, setPoolViewOpen] = useState(false)
   const publication = useRef(null)
   const [writerPreferences, setWriterPreferences] = useState(loadWorkoutWriterPreferences)
-  const pace = workoutPaceSeconds(writerPreferences.paces[writerPreferences.pool])
-  const writerReport = useMemo(() => analyzeWorkoutDraft(form.content, { pool: writerPreferences.pool, pace }), [form.content, writerPreferences.pool, pace])
+  const writerReport = useMemo(() => {
+    const { pool, paces, zonePaces } = writerPreferences
+    const pace = workoutPaceSeconds(paces[pool])
+    const zoneTimes = Object.fromEntries(Object.entries(zonePaces?.[pool] || {}).map(([zone, time]) => [zone, workoutPaceSeconds(time)]))
+    return analyzeWorkoutDraft(form.content, { pool, pace, zonePaces: zoneTimes })
+  }, [form.content, writerPreferences])
   const liveMeasures = usableWorkoutMeasures(writerReport)
   const publishedMeasures = {
     distanceMeters: form.distanceMeters || liveMeasures.distanceMeters,

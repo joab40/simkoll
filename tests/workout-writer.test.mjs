@@ -42,6 +42,50 @@ test('nested repeats multiply meters, keep intensity order and honor the whole-b
   assert.equal(report.blocks[1].text, text.split('\n').slice(2, 10).join('\n'))
 })
 
+test('F zones on headings and series count meters independently of warm-up and cooldown', () => {
+  const text = [
+    'Insim F1', '400 m lugnt @ 8:00', 'F2 Frisim', '4 × 100 m teknik @ 1:55',
+    'Huvudserie F3', '2 × [', '  100 m FR @ 15 s vila', '  50 m f4 teknikfart @ 1:00',
+    '  F5: 50 m sprint @ 1:00', ']', 'Avsim', '200 m F1 @ 4:00',
+  ].join('\n')
+  const report = analyzeWorkoutDraft(text, { pace: 95 })
+  assert.equal(report.meters, 1400)
+  assert.equal(report.seconds, 1610)
+  assert.equal(report.unparsed, 0)
+  assert.equal(report.sprintMeters, 100)
+  assert.equal(report.missingWarmup, false)
+  assert.equal(report.missingCooldown, false)
+  assert.equal(report.blocks[2].zone, 'mixed')
+  assert.deepEqual(report.segments.map(item => [item.zone, item.meters]), [
+    ['f1', 400], ['f2', 400], ['f3', 200], ['f4', 100], ['f5', 100], ['f1', 200],
+  ])
+})
+
+test('measured splits get their own zones while progressions keep a mixed classification', () => {
+  const text = '4 × 50 m · 25 m F2 + 25 m F4 @ 15 s vila\n100 m från F2 till snabbt @ 2:00\n100 m F2–F3 @ 2:00'
+  const withPaces = analyzeWorkoutDraft(text, { pool: 50, pace: 95, zonePaces: { f2: 120, f4: 80 } })
+  assert.deepEqual(withPaces.segments, [
+    { zone: 'f2', meters: 100 }, { zone: 'f4', meters: 100 }, { zone: 'mixed', meters: 200 },
+  ])
+  assert.deepEqual(withPaces.badDistances, [])
+  assert.equal(withPaces.seconds, 485)
+  const withoutF4Pace = analyzeWorkoutDraft(text, { pace: 95, zonePaces: { f2: 120 } })
+  assert.equal(withoutF4Pace.seconds, null)
+  assert.equal(withoutF4Pace.knownSeconds, 240)
+  assert.equal(analyzeWorkoutDraft('50 m F20').segments[0].zone, 'unspecified')
+})
+
+test('a set uses its own zone pace and keeps the written start interval', () => {
+  const text = '4 × 100 m F3 @ 15 s vila\n2 × 100 m F2 @ 1:30\n2 × 100 m F3 @ 1:30\n100 m F5'
+  const report = analyzeWorkoutDraft(text, { pace: 95 })
+  assert.equal(report.seconds, null)
+  assert.equal(report.knownSeconds, 785)
+  assert.equal(report.sprintMeters, 0)
+  assert.deepEqual(report.shortStarts, [{ line: 3, interval: 90, estimate: 95 }])
+  const withF5Pace = analyzeWorkoutDraft(text, { pace: 95, zonePaces: { f5: 65 } })
+  assert.equal(withF5Pace.seconds, 850)
+})
+
 test('checks flag short send-offs and high sprint volume without changing prescribed start times', () => {
   const report = analyzeWorkoutDraft('Sprint:\n30 × 50 m sprint St. 0,40', { pool: 50, pace: 100 })
   assert.equal(report.meters, 1500)
