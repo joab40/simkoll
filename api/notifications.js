@@ -98,7 +98,7 @@ export default async function handler(request, response) {
       const createdAt = quiz.reminder?.sentAt || quiz.publishedAt
       if (quiz.status !== 'open' || quiz.submittedAt || Date.parse(createdAt) < Date.parse(since)) continue
       notifications.push({ id: quizNotificationId(quiz.id, quiz.reminder?.id), type: 'quiz', icon: '❔',
-        title: quiz.reminder ? 'Påminnelse om quiz' : 'Nytt quiz från tränarna',
+        title: quiz.reminder ? 'Påminnelse om quiz' : quiz.liveMode ? 'Gå med i tränarnas livequiz' : 'Nytt quiz från tränarna',
         text: quiz.title, quizId: quiz.id, createdAt, ...(quiz.reminder ? { reminderId: quiz.reminder.id } : {}) })
     }
     notifications.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))

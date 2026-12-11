@@ -3,6 +3,7 @@ import { apiRequest } from './api-request.js'
 import { startVisiblePolling } from './visible-refresh.js'
 import { quizOptionLabel } from '../shared/quiz.js'
 import { QuizImage } from './quiz-question-image.jsx'
+import { LiveQuizPlayer } from './live-quiz.jsx'
 import './quiz.css'
 
 const quizApi = '/api/community'
@@ -27,21 +28,23 @@ export function QuizHomeCard({ code, onOpen, request = apiRequest }) {
   }, [code, request])
 
   if (!quizzes.length) return null
-  const pending = quizzes.filter(quiz => quiz.status === 'open' && !quiz.submittedAt).length
+  const pending = quizzes.filter(quiz => quiz.status === 'open' && !quiz.liveMode && !quiz.submittedAt).length
+  const hasLive = quizzes.some(quiz => quiz.liveMode && quiz.status === 'open')
   return <section className="quiz-home" aria-label="Quiz från tränarna">
     <header className="quiz-home-heading">
       <span className="quiz-home-icon" aria-hidden="true">?</span>
       <h2>Quiz från tränarna</h2>
-      {pending > 0 && <span className="quiz-pill" data-tone="open">{pending} att svara på</span>}
+      {(hasLive || pending > 0) && <span className="quiz-pill" data-tone="open">{hasLive ? 'Livequiz' : `${pending} att svara på`}</span>}
     </header>
     <ul className="quiz-home-list">
       {(expanded ? quizzes : quizzes.slice(0, 3)).map(quiz => {
-        const available = quiz.status === 'open' && !quiz.submittedAt
-        const action = available ? 'Svara' : quiz.status === 'closed' ? 'Se resultat' : 'Visa svar'
+        const live = quiz.status === 'open' && quiz.liveMode
+        const available = quiz.status === 'open' && (live || !quiz.submittedAt)
+        const action = live ? 'Gå med live' : available ? 'Svara' : quiz.status === 'closed' ? 'Se resultat' : 'Visa svar'
         return <li key={quiz.id}>
           <button type="button" className="quiz-home-item" onClick={() => onOpen(quiz.id, quiz.reminder?.id)} aria-label={`${action} · ${quiz.title}`}>
             <span><strong>{quiz.title}</strong><small>{quiz.questionCount === 1 ? '1 fråga' : `${quiz.questionCount} frågor`}
-              {quiz.submittedAt && quiz.status === 'open' && ' · Inskickat'}
+              {live ? ' · Livequiz' : quiz.submittedAt && quiz.status === 'open' && ' · Inskickat'}
               {available && quiz.reminder && ' · Påminnelse'}</small></span>
             <span className={available ? 'quiz-home-action is-open' : 'quiz-home-action'}>{action} <span aria-hidden="true">→</span></span>
           </button>
@@ -71,7 +74,7 @@ function SwimmerQuizReceipt({ quiz, submission }) {
           <div className="quiz-receipt-question"><h3>{question.prompt}</h3>
             {published && <span className="quiz-pill" data-tone={correct ? 'open' : 'draft'}>{correct ? 'Rätt' : 'Facit'}</span>}</div>
           <QuizImage image={question.image} />
-          <p>Ditt svar <strong>{question.options[chosen]}</strong></p>
+          {chosen == null ? <p>Frågan hoppades över.</p> : <p>Ditt svar <strong>{question.options[chosen]}</strong></p>}
           {published && !correct && <p>Rätt svar <strong>{question.options[question.correctIndex]}</strong></p>}
           {published && question.explanation && <p>{question.explanation}</p>}
         </li>
@@ -148,6 +151,8 @@ export default function SwimmerQuiz({ code, quizId, onBack, request = apiRequest
   </section>
 
   const { quiz, submission } = data
+  if (quiz.liveMode && quiz.status === 'open') return <LiveQuizPlayer quiz={quiz} code={code} request={request}
+    onBack={onBack} onResults={() => setAttempt(current => current + 1)} />
   const question = quiz.questions[step]
   return <section className="quiz-session" aria-labelledby="swimmer-quiz-title">
     <button type="button" className="back-button inline" disabled={saving} onClick={onBack}>← Till startsidan</button>

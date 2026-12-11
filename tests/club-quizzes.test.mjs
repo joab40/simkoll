@@ -90,6 +90,18 @@ test('Quiz routes keep drafts, the answer key and group results within their aut
       reminded = true
       return Response.json({ count: 1, created })
     }
+    if (table === 'club_quiz_live_state') {
+      assert.deepEqual(body, { p_quiz: quizId, p_profile: junior, p_groups: ['junior'], p_loaded_round: 0 })
+      return Response.json({ phase: 'question', round: 0, question: { prompt: questions[0].prompt, options: questions[0].options } })
+    }
+    if (table === 'club_quiz_live_vote') {
+      assert.deepEqual(body, { p_quiz: quizId, p_profile: junior, p_round: 0, p_choice: 1, p_groups: ['junior'] })
+      return Response.json(1)
+    }
+    if (table === 'club_quiz_live_control') {
+      assert.deepEqual(body, { p_quiz: quizId, p_revision: 2, p_command: 'reveal', p_groups: ['junior'] })
+      return Response.json(3)
+    }
     if (table === 'club_quiz_library') {
       assert.deepEqual(body.p_groups, ['junior'])
       const { questions: answerKey, ...row } = live
@@ -188,6 +200,19 @@ test('Quiz routes keep drafts, the answer key and group results within their aut
   const ended = await swimmerCall({ quiz: 'detail', id: quizId })
   assert.equal(ended.data.quiz.questions[0].correctIndex, 1)
   assert.equal(ended.data.submission.correctCount, 2)
+
+  live.live_mode = true
+  live.closed_at = null
+  const liveLobby = await swimmerCall({ quiz: 'detail', id: quizId })
+  assert.equal(liveLobby.data.quiz.liveMode, true)
+  assert.equal(liveLobby.data.quiz.questions, undefined)
+  assert.equal((await swimmerCall({ quiz: 'live', id: quizId, round: '0' })).data.phase, 'question')
+  const vote = { action: 'vote-live-quiz', quizId, round: 0, choice: 1, profileId: youth }
+  assert.equal((await swimmerCall({}, vote)).data.choice, 1)
+  assert.equal((await call(coachCode, {}, vote)).code, 403)
+  const control = { action: 'control-live-quiz', quizId, revision: 2, command: 'reveal' }
+  assert.equal((await swimmerCall({}, control)).code, 403)
+  assert.equal((await call(coachCode, {}, control)).data.revision, 3)
 })
 
 test('question pictures are stored privately and signed only after checking quiz access', async t => {
@@ -315,6 +340,9 @@ test('Quiz SQL scopes invitations, answers, reminder recipients and push devices
       [quizId, draft.title, ['junior'], JSON.stringify(questions)])
     await db.query('insert into public.club_quizzes(id,title,questions,published_at) values ($1,$2,$3,now())',
       [draftId, 'Klubbquiz', JSON.stringify(questions)])
+    const liveMigration = await readFile(new URL('../supabase/migrations/161_club_quiz_live.sql', import.meta.url), 'utf8')
+    await db.exec(liveMigration)
+    await db.exec(liveMigration)
     await db.exec('set role authenticated')
     await assert.rejects(db.query('select * from public.club_quizzes'), /permission denied/)
     await assert.rejects(db.query('select * from public.club_quiz_answers'), /permission denied/)
@@ -323,6 +351,9 @@ test('Quiz SQL scopes invitations, answers, reminder recipients and push devices
     await assert.rejects(db.query('select public.club_quiz_results($1,null)', [quizId]), /permission denied/)
     await assert.rejects(db.query('select public.club_quiz_roster($1,null)', [quizId]), /permission denied/)
     await assert.rejects(db.query('select * from public.club_quiz_images'), /permission denied/)
+    await assert.rejects(db.query('select public.club_quiz_live_state($1,null,null,null)', [quizId]), /permission denied/)
+    await assert.rejects(db.query("select public.club_quiz_live_control($1,1,'next',null)", [quizId]), /permission denied/)
+    await assert.rejects(db.query('select public.club_quiz_live_vote($1,$2,0,1::smallint,null)', [quizId, junior]), /permission denied/)
 
     await db.exec('set role service_role')
     const sql = async (query, args) => (await db.query(query, args)).rows[0].data
@@ -386,5 +417,53 @@ test('Quiz SQL scopes invitations, answers, reminder recipients and push devices
     assert.equal((await cards(juniorPeer, 'junior')).find(card => card.id === targeted).reminder_id, null)
     await db.query('update public.club_quizzes set closed_at=now() where id=$1', [targeted])
     assert.deepEqual(await devices(null), [])
+
+    const liveQuiz = id(56)
+    const pictured = [{ ...questions[0], image: { id: id(57), alt: 'Bassäng från sidan' } }, questions[1]]
+    await db.query(`insert into public.club_quizzes (id,title,questions,published_at,target_groups,target_profiles,live_mode)
+      values ($1,'Livequiz',$2,now(),array['junior'],$3,true)`, [liveQuiz, JSON.stringify(pictured), [junior, juniorPeer]])
+    const liveState = (profile = null, loaded = null, groups = ['junior']) => sql(
+      'select public.club_quiz_live_state($1,$2,$3,$4) as data', [liveQuiz, profile, groups, loaded])
+    const control = (revision, command) => sql('select public.club_quiz_live_control($1,$2,$3,$4) as data',
+      [liveQuiz, revision, command, ['junior']])
+    const vote = (profile, round, choice) => sql('select public.club_quiz_live_vote($1,$2,$3,$4,$5) as data',
+      [liveQuiz, profile, round, choice, ['junior']])
+
+    assert.equal((await liveState(junior)).phase, 'lobby')
+    assert.equal((await liveState(junior)).question, null)
+    await assert.rejects(liveState(notInvited), { code: 'PT404' })
+    await assert.rejects(liveState(null, null, ['ungdom_svart']), { code: 'PT404' })
+    await assert.rejects(submit(liveQuiz, junior, [1, 0]), { code: 'PT409' })
+    await assert.rejects(submit(liveQuiz, notInvited, [1, 0]), { code: 'PT404' })
+    await assert.rejects(vote(junior, 0, 1), { code: 'PT409' })
+    assert.equal(await control(1, 'next'), 2)
+    assert.equal((await liveState(junior)).question.image.id, id(57))
+    assert.equal((await liveState(junior, 0)).question.image, undefined)
+    assert.equal((await liveState(junior)).question.correctIndex, undefined)
+    await assert.rejects(vote(junior, 1, 0), { code: 'PT409' })
+    await assert.rejects(vote(notInvited, 0, 0), { code: 'PT404' })
+    await assert.rejects(vote(junior, 0, 3), { code: 'PT400' })
+    assert.equal(await vote(junior, 0, 1), 1)
+    await assert.rejects(vote(junior, 0, 0), { code: 'PT409' })
+    assert.equal((await liveState(junior)).choice, 1)
+    assert.equal((await liveState(juniorPeer)).choice, null)
+    assert.equal((await liveState()).responseCount, 1)
+    assert.equal((await liveState()).counts, null)
+    await assert.rejects(control(1, 'next'), { code: 'PT409' })
+    assert.equal(await control(2, 'reveal'), 3)
+    assert.deepEqual((await liveState()).counts, [0, 1, 0])
+    assert.equal((await liveState(junior)).question.correctIndex, 1)
+    await assert.rejects(vote(juniorPeer, 0, 0), { code: 'PT409' })
+    assert.equal(await vote(junior, 0, 1), 1)
+    assert.equal(await control(3, 'next'), 4)
+    assert.equal(await vote(junior, 1, 0), 0)
+    assert.equal(await vote(juniorPeer, 1, 1), 1)
+    assert.equal(await control(4, 'reveal'), 5)
+    assert.deepEqual((await liveState()).counts, [1, 1])
+    assert.equal(await control(5, 'finish'), 6)
+    assert.equal((await liveState(juniorPeer)).participated, true)
+    assert.deepEqual(await results(liveQuiz), { respondents: 2, correctTotal: 2, counts: [[0, 1, 0], [1, 1]] })
+    assert.deepEqual(await sql('select to_jsonb(answer_indices) as data from public.club_quiz_answers where quiz_id=$1 and profile_id=$2',
+      [liveQuiz, juniorPeer]), [null, 1])
   } finally { await db.close() }
 })

@@ -3,6 +3,7 @@ import { apiRequest } from './api-request.js'
 import { startVisiblePolling } from './visible-refresh.js'
 import { normalizeQuizDraft, quizOptionLabel, QUIZ_LIMITS } from '../shared/quiz.js'
 import QuizPresentation, { QuizDistribution } from './quiz-presentation.jsx'
+import { LiveQuizHost } from './live-quiz.jsx'
 import QuizAudience, { useQuizPeople } from './quiz-audience.jsx'
 import QuizImageEditor, { QuizImage } from './quiz-question-image.jsx'
 import QuizParticipation from './quiz-participation.jsx'
@@ -37,7 +38,7 @@ function QuizDraftEditor({ initial, groups, clubAvailable, aiEnabled, code, requ
   const titleRef = useRef(null)
   const recipients = useQuizPeople(code, request, mode === 'people')
   const questions = draft.questions.map(({ editorKey, ...question }) => question)
-  const changed = draft.title !== initial.title || mode !== initialMode
+  const changed = draft.title !== initial.title || mode !== initialMode || Boolean(draft.liveMode) !== Boolean(initial.liveMode)
     || JSON.stringify(draft.targetGroups) !== JSON.stringify(initial.targetGroups)
     || JSON.stringify(draft.targetProfiles) !== JSON.stringify(initial.targetProfiles || [])
     || JSON.stringify(questions) !== JSON.stringify(initial.questions)
@@ -71,7 +72,7 @@ function QuizDraftEditor({ initial, groups, clubAvailable, aiEnabled, code, requ
     setBusy(publish ? 'publish' : 'draft')
     try {
       const { quiz } = await requestChange(request, code, {
-        action: 'save-quiz', quizId: initial.id, createId, revision: initial.revision, draft: data, publish,
+        action: 'save-quiz', quizId: initial.id, createId, revision: initial.revision, draft: { ...data, liveMode: draft.liveMode === true }, publish,
       })
       onSave(quiz, publish ? 'Quizet är publicerat.' : 'Utkastet är sparat.')
     } catch (reason) {
@@ -94,6 +95,16 @@ function QuizDraftEditor({ initial, groups, clubAvailable, aiEnabled, code, requ
       <fieldset className="quiz-settings-panel" disabled={Boolean(busy)}>
         <label>Titel<input ref={titleRef} value={draft.title} maxLength={QUIZ_LIMITS.title} placeholder="Till exempel Tävlingsrutiner"
           onChange={event => setDraft(current => ({ ...current, title: event.target.value }))} /></label>
+        <fieldset className="quiz-audience">
+          <legend>Hur ska quizet spelas?</legend>
+          <div className="quiz-group-pills">
+            <label><input type="radio" name="quiz-play-mode" checked={!draft.liveMode}
+              onChange={() => setDraft(current => ({ ...current, liveMode: false }))} /> I egen takt</label>
+            <label><input type="radio" name="quiz-play-mode" checked={Boolean(draft.liveMode)}
+              onChange={() => setDraft(current => ({ ...current, liveMode: true }))} /> Live på tv</label>
+          </div>
+          {draft.liveMode && <p className="quiz-live-editor-note">Simmarna får en plats i lobbyn när du publicerar. Du startar frågorna från tränarvyn.</p>}
+        </fieldset>
         <QuizAudience mode={mode} clubAvailable={clubAvailable} groups={groups} targetGroups={draft.targetGroups}
           targetProfiles={draft.targetProfiles} recipients={recipients} onMode={setMode}
           onGroups={targetGroups => setDraft(current => ({ ...current, targetGroups }))}
@@ -163,6 +174,7 @@ function QuizDraftEditor({ initial, groups, clubAvailable, aiEnabled, code, requ
 function QuizResultView({ quiz, results, groups, clubAvailable, code, request, onBack, onSave,
   scoreGroup, onScoreGroup, scorePending, onReload, loadError }) {
   const [presenting, setPresenting] = useState(false)
+  const [hosting, setHosting] = useState(false)
   const [closing, setClosing] = useState(false)
   const [error, setError] = useState('')
   const open = quiz.status === 'open'
@@ -183,11 +195,13 @@ function QuizResultView({ quiz, results, groups, clubAvailable, code, request, o
   return <section className="quiz-coach quiz-results">
     <button type="button" className="back-button inline" onClick={onBack} disabled={closing}>← Alla quiz</button>
     <header className="quiz-coach-heading">
-      <div><span className="quiz-pill" data-tone={quiz.status}>{labels[quiz.status]}</span><h1>{quiz.title}</h1>
+      <div><span className="quiz-pill" data-tone={quiz.status}>{quiz.liveMode ? `Livequiz · ${labels[quiz.status]}` : labels[quiz.status]}</span><h1>{quiz.title}</h1>
         <p>{audienceLabel(quiz, groups, clubAvailable)}</p></div>
       <div className="quiz-result-actions">
         {open && <button type="button" className="secondary-button" onClick={close} disabled={closing}>{closing ? 'Stänger…' : 'Stäng quiz'}</button>}
-        <button type="button" className="primary-button" disabled={closing || scorePending} onClick={() => setPresenting(true)}>⛶ Presentera</button>
+        {open && quiz.liveMode
+          ? <button type="button" className="primary-button" disabled={closing} onClick={() => setHosting(true)}>⛶ Öppna livevisningen</button>
+          : <button type="button" className="primary-button" disabled={closing || scorePending} onClick={() => setPresenting(true)}>⛶ Presentera</button>}
       </div>
     </header>
     {(error || loadError) && <p className="quiz-error" role="status">{error || loadError}
@@ -210,12 +224,14 @@ function QuizResultView({ quiz, results, groups, clubAvailable, code, request, o
         {quiz.questions.map((question, index) => <details className="quiz-result-question" key={index} open={index === 0 ? true : undefined}>
           <summary><span className="quiz-result-index">{index + 1}</span><strong>{question.prompt}</strong></summary>
           <QuizImage image={question.image} />
-          <QuizDistribution question={question} counts={results.counts[index]} total={results.respondents} showCorrect />
+          <QuizDistribution question={question} counts={results.counts[index]}
+            total={(results.counts[index] || []).reduce((sum, count) => sum + count, 0)} showCorrect />
           {question.explanation && <p>{question.explanation}</p>}
         </details>)}
       </div>
     </>}
     {presenting && <QuizPresentation quiz={quiz} results={results} groupName={groupName} onClose={() => setPresenting(false)} />}
+    {hosting && <LiveQuizHost quiz={quiz} code={code} request={request} onClose={() => { setHosting(false); onReload() }} />}
   </section>
 }
 
@@ -311,7 +327,7 @@ export default function CoachQuizzes({ code, groups, clubAvailable, aiEnabled, r
       <button type="button" className="quiz-library-item" onClick={() => open(quiz.id)}>
         <span className="quiz-pill" data-tone={quiz.status}>{labels[quiz.status]}</span>
         <strong>{quiz.title}</strong>
-        <small>{audienceLabel(quiz, groups, clubAvailable)} · {quiz.questionCount === 1 ? '1 fråga' : `${quiz.questionCount} frågor`}
+        <small>{quiz.liveMode && 'Livequiz · '}{audienceLabel(quiz, groups, clubAvailable)} · {quiz.questionCount === 1 ? '1 fråga' : `${quiz.questionCount} frågor`}
           {quiz.publishedAt && ` · ${dateLabel.format(new Date(quiz.publishedAt))}`}</small>
         <span className="quiz-library-arrow" aria-hidden="true">→</span>
       </button>

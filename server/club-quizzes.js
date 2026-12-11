@@ -9,9 +9,10 @@ import { moduleAllowsGroup, trainingGroupId } from '../shared/club-modules.js'
 import { isQuizId, normalizeQuizDraft, QUIZ_LIMITS } from '../shared/quiz.js'
 
 const fail = (status, message) => Object.assign(new Error(message), { status })
-const summaryFields = 'id,title,target_groups,question_count,revision,published_at,closed_at,updated_at'
+const summaryFields = 'id,title,target_groups,question_count,revision,published_at,closed_at,updated_at,live_mode'
 const detailFields = `${summaryFields},target_profiles,questions,created_by`
-const quizActions = new Set(['save-quiz', 'close-quiz', 'submit-quiz', 'remind-quiz', 'upload-quiz-image', 'generate-quiz-image'])
+const quizActions = new Set(['save-quiz', 'close-quiz', 'submit-quiz', 'remind-quiz', 'upload-quiz-image', 'generate-quiz-image',
+  'control-live-quiz', 'vote-live-quiz'])
 const scopeGroups = setting => setting.scope === 'groups' ? setting.groupIds : null
 
 export function isClubQuizRequest(request) {
@@ -24,7 +25,10 @@ async function quizRequest(path, options) {
   if (result.ok) return result.json()
   const error = await result.json().catch(() => ({}))
   if (['PT400', 'PT404', 'PT409'].includes(error?.code)) throw fail(Number(error.code.slice(2)), error.message)
-  if (['42P01', '42703', '42883', 'PGRST202', 'PGRST204', 'PGRST205'].includes(error?.code)) throw fail(503, 'Quiz behöver databasuppdatering 160.')
+  if (['42P01', '42703', '42883', 'PGRST202', 'PGRST204', 'PGRST205'].includes(error?.code)) {
+    const live = path.includes('live_mode') || path.startsWith('rpc/club_quiz_live_')
+    throw fail(503, `Quiz behöver databasuppdatering ${live ? 161 : 160}.`)
+  }
   throw fail(502, 'Quizet kunde inte hämtas eller sparas. Försök igen.')
 }
 
@@ -35,6 +39,7 @@ function quizSummary(row) {
     id: row.id, title: row.title, questionCount: row.question_count,
     status: row.closed_at ? 'closed' : row.published_at ? 'open' : 'draft',
     publishedAt: row.published_at, closedAt: row.closed_at,
+    ...(row.live_mode ? { liveMode: true } : {}),
   }
 }
 
@@ -91,6 +96,7 @@ async function swimmerDetail(id, profile, group) {
     || (row.target_profiles != null && !row.target_profiles.includes(profile.id))) {
     throw fail(404, 'Quizet är inte tillgängligt.')
   }
+  if (row.live_mode && !row.closed_at) return { quiz: quizSummary(row), submission: null }
   const [[answer], questions] = await Promise.all([
     quizRequest(`club_quiz_answers?quiz_id=eq.${row.id}&profile_id=eq.${profile.id}&select=answer_indices,correct_count,submitted_at&limit=1`),
     quizQuestionsWithImages(row.questions),
@@ -150,7 +156,8 @@ async function saveQuiz(request, coach, setting) {
   await Promise.all([validateTargets(data, setting), validateQuizImages(data.questions, coach.sub, row?.questions || [])])
   const now = new Date().toISOString()
   const values = {
-    title: data.title, target_groups: data.targetGroups, target_profiles: data.targetProfiles ?? null, questions: data.questions, updated_at: now,
+    title: data.title, target_groups: data.targetGroups, target_profiles: data.targetProfiles ?? null, questions: data.questions,
+    live_mode: draft.liveMode === true, updated_at: now,
     ...(publish === true ? { published_at: now } : {}),
   }
   let path = `club_quizzes?select=${detailFields}`
@@ -172,6 +179,7 @@ async function saveQuiz(request, coach, setting) {
   if (!saved && createId) {
     const existing = await readQuiz(createId)
     if (existing.created_by === coach.sub && existing.revision === 1 && !existing.closed_at
+      && Boolean(existing.live_mode) === values.live_mode
       && Boolean(existing.published_at) === (publish === true)) {
       const previous = normalizeQuizDraft({ title: existing.title, targetGroups: existing.target_groups, targetProfiles: existing.target_profiles,
         questions: existing.questions })
@@ -213,6 +221,18 @@ async function remindQuiz(request, coach, setting) {
   return { count }
 }
 
+async function liveQuizState(id, loadedRound, profile, setting) {
+  if (!isQuizId(id)) throw fail(400, 'Välj ett giltigt livequiz.')
+  const round = typeof loadedRound === 'string' && /^\d{1,2}$/.test(loadedRound) ? Number(loadedRound) : null
+  const state = await rpc('live_state', { p_quiz: id, p_profile: profile?.id ?? null,
+    p_groups: scopeGroups(setting), p_loaded_round: round })
+  if (state.question?.image) {
+    const [question] = await quizQuestionsWithImages([state.question])
+    state.question = { ...question, image: { url: question.image.url, alt: question.image.alt } }
+  }
+  return state
+}
+
 export async function handleClubQuiz(request, response, role) {
   try {
     const coach = role === 'coach' ? coachFromRequest(request) : null
@@ -226,6 +246,7 @@ export async function handleClubQuiz(request, response, role) {
 
     if (request.method === 'GET') {
       const { quiz, id, group } = request.query
+      if (quiz === 'live') return sendJson(response, 200, await liveQuizState(id, request.query.round, profile, setting))
       if (quiz === 'detail') {
         return sendJson(response, 200, coach ? await coachDetail(id, setting, group, true) : await swimmerDetail(id, profile, trainingGroupId(profile.training_group)))
       }
@@ -246,6 +267,14 @@ export async function handleClubQuiz(request, response, role) {
       return sendJson(response, 200, { quizzes: await loadSwimmerQuizCards(profile) })
     }
     const { action, quizId, choices } = request.body
+    if (action === 'vote-live-quiz') {
+      if (!profile) throw fail(403, 'Svara från din simmarprofil.')
+      const { round, choice } = request.body
+      if (!isQuizId(quizId) || !Number.isInteger(round) || round < 0 || round >= QUIZ_LIMITS.questions
+        || !Number.isInteger(choice) || choice < 0 || choice >= QUIZ_LIMITS.options) throw fail(400, 'Välj ett giltigt svar på frågan.')
+      const saved = await rpc('live_vote', { p_quiz: quizId, p_profile: profile.id, p_round: round, p_choice: choice, p_groups: scopeGroups(setting) })
+      return sendJson(response, 200, { choice: saved })
+    }
     if (action === 'submit-quiz') {
       if (!profile) throw fail(403, 'Svara från din simmarprofil.')
       if (!isQuizId(quizId) || !Array.isArray(choices) || !choices.length || choices.length > QUIZ_LIMITS.questions
@@ -257,6 +286,13 @@ export async function handleClubQuiz(request, response, role) {
       return sendJson(response, 200, { submittedAt })
     }
     if (!coach) throw fail(403, 'Endast tränaren kan hantera quiz.')
+    if (action === 'control-live-quiz') {
+      const { command, revision } = request.body
+      if (!isQuizId(quizId) || !Number.isSafeInteger(revision) || revision < 1 || revision > 2147483647
+        || !['next', 'reveal', 'finish'].includes(command)) throw fail(400, 'Välj ett giltigt steg i livequizet.')
+      const updated = await rpc('live_control', { p_quiz: quizId, p_revision: revision, p_command: command, p_groups: scopeGroups(setting) })
+      return sendJson(response, 200, { revision: updated })
+    }
     if (action === 'save-quiz') return sendJson(response, 200, { quiz: await saveQuiz(request, coach, setting) })
     if (action === 'close-quiz') return sendJson(response, 200, { quiz: await closeQuiz(request, coach, setting) })
     if (action === 'remind-quiz') return sendJson(response, 200, await remindQuiz(request, coach, setting))

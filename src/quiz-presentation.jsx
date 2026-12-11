@@ -26,19 +26,13 @@ export function QuizDistribution({ question, counts = [], total, showCorrect, sh
   </ul>
 }
 
-export default function QuizPresentation({ quiz, results, groupName, onClose }) {
-  const [index, setIndex] = useState(0)
-  const [phase, setPhase] = useState(0)
+export function QuizStage({ title, subtitle, total, position, page = position, onClose, onKeyDown, children, actions, closeLabel = 'Stäng' }) {
   const [fullscreen, setFullscreen] = useState(false)
   const dialog = useRef(null)
   const stage = useRef(null)
   const close = useRef(null)
   const content = useRef(null)
   const id = useId()
-  const summary = index === quiz.questionCount
-  const question = quiz.questions[index]
-  const live = quiz.status === 'open'
-  const average = results.respondents ? Math.round(results.correctTotal / (results.respondents * quiz.questionCount) * 100) : null
   const canFullscreen = document.fullscreenEnabled || document.webkitFullscreenEnabled
 
   useScreenWakeLock()
@@ -63,12 +57,7 @@ export default function QuizPresentation({ quiz, results, groupName, onClose }) 
     }
   }, [])
 
-  const move = (next, step = 0) => {
-    if (next < 0 || next > quiz.questionCount || next === index) return
-    setIndex(next)
-    setPhase(step)
-    content.current?.scrollTo({ top: 0 })
-  }
+  useEffect(() => { content.current?.scrollTo({ top: 0 }) }, [page])
   const fullscreenToggle = async () => {
     const target = stage.current
     if (fullscreen) await exitFullscreen(target, document).catch(() => {})
@@ -79,24 +68,51 @@ export default function QuizPresentation({ quiz, results, groupName, onClose }) 
   }
 
   return createPortal(<dialog className="quiz-presentation" ref={dialog} aria-labelledby={id}
-    onCancel={event => { event.preventDefault(); onClose() }} onKeyDown={event => {
-      if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
-        event.preventDefault()
-        move(index + (event.key === 'ArrowLeft' ? -1 : 1))
-      }
-    }}>
+    onCancel={event => { event.preventDefault(); onClose() }} onKeyDown={onKeyDown}>
     <div className="quiz-stage" ref={stage}>
       <header className="quiz-stage-header">
-        <div><h2 id={id}>{quiz.title}</h2><p>{groupName || 'Alla deltagargrupper'} · {live ? 'Öppet' : 'Avslutat'}</p></div>
+        <div><h2 id={id}>{title}</h2><p>{subtitle}</p></div>
         <div className="quiz-stage-controls">
           {canFullscreen && <button type="button" onClick={fullscreenToggle}>{fullscreen ? 'Lämna helskärm' : '⛶ Helskärm'}</button>}
-          <button type="button" onClick={onClose} ref={close}>Stäng <span aria-hidden="true">×</span></button>
+          <button type="button" onClick={onClose} ref={close}>{closeLabel} <span aria-hidden="true">×</span></button>
         </div>
       </header>
       <progress className="quiz-stage-progress" aria-label="Genomgångens framsteg"
-        value={summary ? quiz.questionCount : index + 1} max={quiz.questionCount} />
+        value={position} max={total} />
       <div className="quiz-stage-scroll" ref={content}>
-        <section className="quiz-stage-content">
+        <section className="quiz-stage-content">{children}</section>
+      </div>
+      <footer className="quiz-stage-footer">{actions}</footer>
+    </div>
+  </dialog>, document.body)
+}
+
+export default function QuizPresentation({ quiz, results, groupName, onClose }) {
+  const [index, setIndex] = useState(0)
+  const [phase, setPhase] = useState(0)
+  const summary = index === quiz.questionCount
+  const question = quiz.questions[index]
+  const average = results.respondents ? Math.round(results.correctTotal / (results.respondents * quiz.questionCount) * 100) : null
+  const move = (next, step = 0) => {
+    if (next < 0 || next > quiz.questionCount || next === index) return
+    setIndex(next)
+    setPhase(step)
+  }
+  const keys = event => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+    event.preventDefault()
+    move(index + (event.key === 'ArrowLeft' ? -1 : 1))
+  }
+  return <QuizStage title={quiz.title} subtitle={`${groupName || 'Alla deltagargrupper'} · ${quiz.status === 'open' ? 'Öppet' : 'Avslutat'}`}
+    total={quiz.questionCount} position={Math.min(index + 1, quiz.questionCount)} page={index} onClose={onClose} onKeyDown={keys}
+    actions={<>
+      <button type="button" disabled={index === 0} onClick={() => move(index - 1)}>← Föregående</button>
+      {!summary && <button type="button" className="quiz-reveal-button"
+        onClick={() => setPhase(current => (current + 1) % 3)}>
+        {['Visa svarsfördelning', 'Visa facit', 'Visa frågan igen'][phase]}
+      </button>}
+      <button type="button" disabled={summary} onClick={() => move(index + 1)}>{index === quiz.questionCount - 1 ? 'Sammanfattning →' : 'Nästa →'}</button>
+    </>}>
           {summary ? <div className="quiz-stage-summary">
             <h3>Quizresultat</h3>
             <div className="quiz-stage-stats">
@@ -107,7 +123,8 @@ export default function QuizPresentation({ quiz, results, groupName, onClose }) 
             <ol className="quiz-stage-review">
               {quiz.questions.map((item, position) => {
                 const correct = results.counts[position]?.[item.correctIndex] || 0
-                const share = results.respondents ? Math.round(correct / results.respondents * 100) : null
+                const total = (results.counts[position] || []).reduce((sum, count) => sum + count, 0)
+                const share = total ? Math.round(correct / total * 100) : null
                 return <li key={position}><button type="button" onClick={() => move(position, 2)}>
                   <span className="quiz-stage-review-number">{position + 1}</span><strong>{item.prompt}</strong>
                   <span>{share == null ? 'Inga svar' : `${share} % rätt`}</span><span aria-hidden="true">→</span>
@@ -117,26 +134,15 @@ export default function QuizPresentation({ quiz, results, groupName, onClose }) 
           </div> : <>
             <div className="quiz-stage-meta">
               <span>Fråga {index + 1} av {quiz.questionCount}</span>
-              {phase > 0 && <span aria-live="polite">{results.respondents} {results.respondents === 1 ? 'inskickat svar' : 'inskickade svar'}</span>}
+              {phase > 0 && <span aria-live="polite">{(results.counts[index] || []).reduce((sum, count) => sum + count, 0)} svar</span>}
             </div>
             <h3>{question.prompt}</h3>
             <div className="quiz-stage-question" data-image={Boolean(question.image?.url)}>
               <QuizImage image={question.image} />
-              <QuizDistribution question={question} counts={results.counts[index]} total={results.respondents}
+              <QuizDistribution question={question} counts={results.counts[index]} total={(results.counts[index] || []).reduce((sum, count) => sum + count, 0)}
                 showCorrect={phase === 2} showVotes={phase > 0} />
             </div>
             {phase === 2 && question.explanation && <p className="quiz-stage-explanation">{question.explanation}</p>}
           </>}
-        </section>
-      </div>
-      <footer className="quiz-stage-footer">
-        <button type="button" disabled={index === 0} onClick={() => move(index - 1)}>← Föregående</button>
-        {!summary && <button type="button" className="quiz-reveal-button"
-          onClick={() => setPhase(current => (current + 1) % 3)}>
-          {['Visa svarsfördelning', 'Visa facit', 'Visa frågan igen'][phase]}
-        </button>}
-        <button type="button" disabled={summary} onClick={() => move(index + 1)}>{index === quiz.questionCount - 1 ? 'Sammanfattning →' : 'Nästa →'}</button>
-      </footer>
-    </div>
-  </dialog>, document.body)
+  </QuizStage>
 }

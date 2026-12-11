@@ -1,0 +1,169 @@
+import React, { useEffect, useRef, useState } from 'react'
+import { startVisiblePolling } from './visible-refresh.js'
+import { quizOptionLabel } from '../shared/quiz.js'
+import { QuizDistribution, QuizStage } from './quiz-presentation.jsx'
+import { QuizImage } from './quiz-question-image.jsx'
+
+const quizApi = '/api/community'
+const submit = (request, code, body) => request(quizApi, code, {
+  method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+})
+
+function useLiveQuiz(quizId, code, request) {
+  const [state, setState] = useState(null)
+  const [error, setError] = useState('')
+  const [attempt, setAttempt] = useState(0)
+  const previous = useRef(null)
+  const finished = state?.phase === 'finished'
+
+  useEffect(() => {
+    if (finished) return
+    const controller = new AbortController()
+    const stop = startVisiblePolling(async () => {
+      try {
+        const loaded = previous.current
+        const round = loaded?.question ? `&round=${loaded.round}` : ''
+        const next = await request(`${quizApi}?quiz=live&id=${encodeURIComponent(quizId)}${round}`, code, {
+          signal: controller.signal, retry: false,
+        })
+        if (controller.signal.aborted) return
+        if (next.question && loaded?.round === next.round && !next.question.image && loaded.question?.image) {
+          next.question.image = loaded.question.image
+        }
+        previous.current = next
+        setState(next)
+        setError('')
+      } catch (reason) {
+        if (!controller.signal.aborted) {
+          if (reason.status === 403 || reason.status === 404) { previous.current = null; setState(null) }
+          setError(reason.message)
+        }
+        throw reason
+      }
+    }, 2000, { events: ['focus'] })
+    return () => { controller.abort(); stop() }
+  }, [attempt, code, finished, quizId, request])
+
+  const refresh = () => setAttempt(current => current + 1)
+  return { state, error, refresh }
+}
+
+export function LiveQuizHost({ quiz, code, request, onClose }) {
+  const { state, error, refresh } = useLiveQuiz(quiz.id, code, request)
+  const [sending, setSending] = useState(false)
+  const [nextRevision, setNextRevision] = useState(0)
+  const [commandError, setCommandError] = useState('')
+  const locked = useRef(false)
+  const phase = state?.phase
+  const revealed = phase === 'results'
+  const last = state?.round === quiz.questionCount - 1
+  const pending = sending || (state && nextRevision > state.revision)
+  const command = phase === 'question' ? 'reveal' : revealed && last ? 'finish' : 'next'
+  const button = phase === 'lobby' ? 'Starta första frågan' : phase === 'question' ? 'Visa gruppens svar'
+    : last ? 'Avsluta livequizet' : 'Nästa fråga →'
+
+  const advance = async () => {
+    if (!state || error || locked.current || pending) return
+    locked.current = true
+    setSending(true)
+    setCommandError('')
+    try {
+      const { revision } = await submit(request, code, { action: 'control-live-quiz', quizId: quiz.id, command, revision: state.revision })
+      setNextRevision(revision)
+    } catch (reason) { setCommandError(reason.message) }
+    finally { locked.current = false; setSending(false); refresh() }
+  }
+  const responseCount = state?.responseCount ?? 0
+  const question = state?.question
+  return <QuizStage title={quiz.title} subtitle="Livequiz" total={quiz.questionCount}
+    position={(state?.round ?? -1) + 1} onClose={onClose} closeLabel="Stäng visning"
+    actions={<div className="quiz-live-stage-actions">
+      {state && phase !== 'finished' && <button type="button" className="quiz-reveal-button" disabled={Boolean(pending || error)}
+        onClick={advance}>{pending ? 'Uppdaterar…' : button}</button>}
+      {phase === 'finished' && <button type="button" className="quiz-reveal-button" onClick={onClose}>Till resultatet →</button>}
+    </div>}>
+    {(error || commandError) && <p className="quiz-error" role="alert">{error || commandError}{' '}
+      {error && <button type="button" onClick={refresh}>Hämta igen</button>}</p>}
+    {!state && !error && <p role="status">Öppnar livequizet…</p>}
+    {phase === 'lobby' && <div className="quiz-live-lobby">
+      <span className="quiz-live-label">● Livequiz</span>
+      <h3>Gör er redo</h3>
+      <p>Öppna Simkoll på mobilen och tryck på <strong>Gå med live</strong> vid <strong>{quiz.title}</strong>.</p>
+    </div>}
+    {question && <>
+      <div className="quiz-stage-meta"><span>Fråga {state.round + 1} av {quiz.questionCount}</span>
+        <span className="quiz-live-count" aria-live="polite">{responseCount} svar</span></div>
+      <h3>{question.prompt}</h3>
+      <div className="quiz-stage-question" data-image={Boolean(question.image?.url)}>
+        <QuizImage image={question.image} />
+        <QuizDistribution question={question} counts={state.counts || []} total={responseCount}
+          showVotes={revealed} showCorrect={revealed} />
+      </div>
+      {revealed && question.explanation && <p className="quiz-stage-explanation">{question.explanation}</p>}
+    </>}
+    {phase === 'finished' && <div className="quiz-live-lobby"><h3>Livequizet är klart</h3>
+      <p>Alla svar som kom in finns i quizets resultat.</p></div>}
+  </QuizStage>
+}
+
+function LiveQuestion({ quizId, state, code, request, refresh, connected }) {
+  const [saved, setSaved] = useState(null)
+  const [sending, setSending] = useState(false)
+  const [error, setError] = useState('')
+  const locked = useRef(false)
+  const heading = useRef(null)
+  const { round, question, phase } = state
+  const choice = saved ?? state.choice
+  const revealed = phase === 'results'
+  useEffect(() => {
+    heading.current?.focus({ preventScroll: true })
+    heading.current?.scrollIntoView({ block: 'nearest' })
+  }, [])
+  const choose = async index => {
+    if (locked.current || choice != null || revealed || !connected) return
+    locked.current = true
+    setSending(true)
+    setError('')
+    try {
+      const vote = await submit(request, code, { action: 'vote-live-quiz', quizId, round, choice: index })
+      setSaved(vote.choice)
+    } catch (reason) { setError(reason.message); refresh() }
+    finally { locked.current = false; setSending(false) }
+  }
+  return <section className="quiz-play quiz-live-question">
+    <div className="quiz-progress"><span>Fråga {round + 1} av {state.questionCount}</span>
+      <progress aria-label="Fråga i quizet" value={round + 1} max={state.questionCount} /></div>
+    <h2 ref={heading} tabIndex={-1}>{question.prompt}</h2>
+    <QuizImage image={question.image} />
+    <div className="quiz-live-choices">
+      {question.options.map((option, index) => <button type="button" key={index} className="quiz-choice" data-choice={index}
+        data-selected={choice === index || undefined} data-correct={revealed && question.correctIndex === index || undefined}
+        disabled={sending || choice != null || revealed || !connected} onClick={() => choose(index)}>
+        <span className="quiz-option-letter" aria-hidden="true">{quizOptionLabel(index)}</span><strong>{option}</strong>
+        {revealed && question.correctIndex === index && <span className="quiz-correct-pill">✓ Rätt svar</span>}
+      </button>)}
+    </div>
+    {choice != null && <p className="quiz-success" role="status">Ditt svar är registrerat. {!revealed && 'Invänta resultatet.'}</p>}
+    {revealed && question.explanation && <p>{question.explanation}</p>}
+    {error && <p className="quiz-error" role="alert">{error}</p>}
+  </section>
+}
+
+export function LiveQuizPlayer({ quiz, code, request, onBack, onResults }) {
+  const { state, error, refresh } = useLiveQuiz(quiz.id, code, request)
+  return <section className="quiz-session" aria-labelledby="swimmer-live-title">
+    <button type="button" className="back-button inline" onClick={onBack}>← Till startsidan</button>
+    <header className="quiz-session-heading"><h1 id="swimmer-live-title">{quiz.title}</h1>
+      <span className="quiz-pill" data-tone="open">Livequiz</span></header>
+    {error && <p className="quiz-error" role="alert">{error}{' '}
+      <button type="button" className="text-button" onClick={refresh}>Hämta igen</button></p>}
+    {!state && !error && <p role="status">Ansluter till livequizet…</p>}
+    {state?.phase === 'lobby' && <section className="quiz-play quiz-live-wait" role="status">
+      <h2>Du är redo</h2><p>Första frågan dyker upp här när tränaren startar.</p></section>}
+    {state?.question && <LiveQuestion key={state.round} quizId={quiz.id} state={state} code={code} request={request}
+      refresh={refresh} connected={!error} />}
+    {state?.phase === 'finished' && <section className="quiz-play quiz-live-wait">
+      <h2>Livequizet är klart</h2>
+      {state.participated && <button className="secondary-button" type="button" onClick={onResults}>Se mina svar</button>}</section>}
+  </section>
+}
