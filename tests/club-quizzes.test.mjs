@@ -40,12 +40,19 @@ test('a coach can save incomplete questions and publishes complete, unambiguous 
   assert.throws(() => normalizeQuizDraft({ ...draft, questions: [{ ...questions[0], correctIndex: 3 }] }, { publish: true }), /Markera rätt/)
   assert.throws(() => normalizeQuizDraft({ ...draft, targetGroups: ['injected&scope=all'] }), /träningsgrupper/)
   assert.deepEqual(normalizeQuizDraft(draft, { publish: true }), draft)
+  assert.throws(() => normalizeQuizDraft({ ...draft, targetProfiles: [] }), /simmare/)
+  const picture = { id: id(82), alt: 'Bassäng från sidan', url: 'https://ignored.invalid' }
+  const selected = normalizeQuizDraft({ ...draft, targetProfiles: [junior, junior],
+    questions: [{ ...questions[0], image: picture }] }, { publish: true })
+  assert.deepEqual(selected.targetProfiles, [junior])
+  assert.deepEqual(selected.questions[0].image, { id: picture.id, alt: picture.alt })
 })
 
 test('Quiz routes keep drafts, the answer key and group results within their authorized views', async t => {
   let swimmer = junior
   let enabled = false
   let submitted = false
+  let reminded = false
   const live = { id: quizId, title: draft.title, target_groups: draft.targetGroups, question_count: 2,
     revision: 1, questions, published_at: publishedAt, closed_at: null }
   const unpublished = { ...live, id: draftId, published_at: null }
@@ -62,13 +69,27 @@ test('Quiz routes keep drafts, the answer key and group results within their aut
     if (table === 'coach_accounts') return Response.json([{ id: coach }])
     if (table === 'profile_sessions') return Response.json([{ profile_id: swimmer }])
     if (table === 'profiles') return Response.json([{
-      id: swimmer, training_group: swimmer === junior ? 'Junior' : 'ungdom_svart', terms_accepted_at: publishedAt,
+      id: swimmer, training_group: swimmer === youth ? 'ungdom_svart' : 'Junior', terms_accepted_at: publishedAt,
     }])
     if (table === 'app_settings' && query.get('setting_key') === 'eq.web_push') return Response.json([{ setting_value: { enabled: false } }])
     if (table === 'app_settings') return Response.json(enabled ? [{
       setting_key: 'module_quiz', setting_value: { scope: 'groups', groupIds: ['junior'] },
     }] : [])
     if (table === 'training_groups') return Response.json([{ id: 'junior' }])
+    if (table === 'club_quiz_people') {
+      assert.deepEqual(body.p_groups, ['junior'])
+      return Response.json([{ id: junior, name: 'Sam', group: 'junior' }])
+    }
+    if (table === 'club_quiz_roster') {
+      assert.deepEqual(body, { p_quiz: quizId, p_groups: ['junior'] })
+      return Response.json([{ id: junior, submittedAt: publishedAt }, { id: juniorPeer, submittedAt: null }])
+    }
+    if (table === 'club_quiz_remind') {
+      assert.deepEqual(body, { p_quiz: quizId, p_id: id(80), p_actor: coach, p_groups: ['junior'] })
+      const created = !reminded
+      reminded = true
+      return Response.json({ count: 1, created })
+    }
     if (table === 'club_quiz_library') {
       assert.deepEqual(body.p_groups, ['junior'])
       const { questions: answerKey, ...row } = live
@@ -118,6 +139,11 @@ test('Quiz routes keep drafts, the answer key and group results within their aut
   assert.equal((await call(coachCode, { quiz: 'list' })).data.quizzes[0].questions, undefined)
   swimmer = youth
   assert.equal((await swimmerCall({ quiz: 'detail', id: quizId, group: 'junior' })).code, 403)
+  live.target_profiles = [junior]
+  swimmer = juniorPeer
+  assert.equal((await swimmerCall({ quiz: 'detail', id: quizId })).code, 404)
+  assert.equal((await swimmerCall({ quiz: 'roster', id: quizId })).code, 400)
+  assert.equal((await swimmerCall({}, { action: 'remind-quiz', quizId, requestId: id(80) })).code, 403)
   swimmer = junior
   assert.equal((await swimmerCall({ quiz: 'detail', id: draftId })).code, 404)
   assert.equal((await swimmerCall({}, { action: 'save-quiz', draft, publish: true })).code, 403)
@@ -132,13 +158,21 @@ test('Quiz routes keep drafts, the answer key and group results within their aut
   const coachDetail = await call(coachCode, { quiz: 'detail', id: quizId })
   assert.equal(coachDetail.data.results.respondents, 1)
   assert.equal(coachDetail.data.quiz.questions[0].correctIndex, 1)
+  assert.equal(coachDetail.data.quiz.targetProfiles, undefined)
+  assert.equal((await call(coachCode, { quiz: 'scores', id: quizId, group: 'ungdom_svart' })).code, 400)
+  assert.deepEqual((await call(coachCode, { quiz: 'roster', id: quizId })).data.people.map(person => person.id), [junior, juniorPeer])
+  assert.deepEqual((await call(coachCode, { quiz: 'people' })).data.people.map(person => person.id), [junior])
   assert.equal((await call(coachCode, {}, { action: 'save-quiz', quizId, revision: 1, draft })).code, 409)
   assert.equal((await call(coachCode, {}, { action: 'save-quiz', draft: { ...draft, targetGroups: [] }, publish: true })).code, 400)
-  const saved = await call(coachCode, {}, { action: 'save-quiz', createId: id(91), draft })
+  assert.equal((await call(coachCode, {}, { action: 'save-quiz', draft: { ...draft, targetProfiles: [junior, youth] } })).code, 400)
+  const targetedDraft = { ...draft, targetProfiles: [junior] }
+  const saved = await call(coachCode, {}, { action: 'save-quiz', createId: id(91), draft: targetedDraft })
   assert.equal(saved.data.quiz.status, 'draft')
+  assert.deepEqual(saved.data.quiz.targetProfiles, [junior])
   assert.equal(pushChecks(), 0)
-  const publishedDraft = await call(coachCode, {}, { action: 'save-quiz', quizId: saved.data.quiz.id, revision: 1, draft, publish: true })
+  const publishedDraft = await call(coachCode, {}, { action: 'save-quiz', quizId: saved.data.quiz.id, revision: 1, draft: targetedDraft, publish: true })
   assert.equal(publishedDraft.data.quiz.status, 'open')
+  assert.equal(publishedDraft.data.quiz.targetCount, 1)
   assert.equal(pushChecks(), 1)
   const publish = { action: 'save-quiz', createId: id(90), draft, publish: true }
   const created = await call(coachCode, {}, publish)
@@ -146,28 +180,137 @@ test('Quiz routes keep drafts, the answer key and group results within their aut
   assert.equal((await call(coachCode, {}, publish)).data.quiz.id, created.data.quiz.id)
   assert.equal((await call(coachCode, {}, { ...publish, draft: { ...draft, title: 'Ett annat quiz' } })).code, 409)
   assert.equal(pushChecks(), 2)
+  const remind = { action: 'remind-quiz', quizId, requestId: id(80), profileIds: [youth] }
+  assert.deepEqual((await call(coachCode, {}, remind)).data, { count: 1 })
+  assert.deepEqual((await call(coachCode, {}, remind)).data, { count: 1 })
+  assert.equal(pushChecks(), 3)
   assert.equal((await call(coachCode, {}, { action: 'close-quiz', quizId })).data.quiz.status, 'closed')
   const ended = await swimmerCall({ quiz: 'detail', id: quizId })
   assert.equal(ended.data.quiz.questions[0].correctIndex, 1)
   assert.equal(ended.data.submission.correctCount, 2)
 })
 
+test('question pictures are stored privately and signed only after checking quiz access', async t => {
+  const live = { id: quizId, title: draft.title, target_groups: ['junior'], target_profiles: [junior],
+    questions, question_count: 2, published_at: publishedAt, closed_at: null }
+  const jpeg = Buffer.from([255, 216, 255, 0])
+  const webp = Buffer.from('RIFF0000WEBP')
+  const assets = new Map()
+  const foreign = { id: id(90), coach_id: id(91), storage_path: `${id(90)}.jpg` }
+  assets.set(foreign.id, foreign)
+  let swimmer = junior
+  let imageReads = 0
+  let aiCalls = 0
+  let aiEnabled = false
+  const originalKey = process.env.OPENAI_API_KEY
+  process.env.OPENAI_API_KEY = 'fixture'
+  t.after(() => {
+    if (originalKey === undefined) delete process.env.OPENAI_API_KEY
+    else process.env.OPENAI_API_KEY = originalKey
+  })
+
+  t.mock.method(globalThis, 'fetch', async (input, options = {}) => {
+    const url = new URL(input)
+    if (url.host === 'api.openai.com') {
+      aiCalls++
+      const { prompt, output_format } = JSON.parse(options.body)
+      assert.match(prompt, /Bassäng från sidan/)
+      assert.equal(output_format, 'webp')
+      return Response.json({ data: [{ b64_json: webp.toString('base64') }] })
+    }
+    assert.equal(url.host, 'quiz-test.invalid')
+    if (url.pathname === '/storage/v1/bucket/club-quiz-images') return Response.json({ public: false })
+    if (url.pathname.startsWith('/storage/v1/object/club-quiz-images/')) {
+      assert.equal(options.headers['x-upsert'], 'false')
+      assert.deepEqual(options.body, url.pathname.endsWith('.webp') ? webp : jpeg)
+      return Response.json({})
+    }
+    if (url.pathname === '/storage/v1/object/sign/club-quiz-images') {
+      imageReads++
+      const { paths, expiresIn } = JSON.parse(options.body)
+      assert.equal(expiresIn, 3600)
+      return Response.json(paths.map(path => ({ path, signedURL: `/object/sign/club-quiz-images/${path}?token=fixture` })))
+    }
+    const table = url.pathname.split('/').at(-1)
+    const setting = url.searchParams.get('setting_key')
+    if (table === 'coach_accounts') return Response.json([{ id: coach }])
+    if (table === 'profile_sessions') return Response.json([{ profile_id: swimmer }])
+    if (table === 'profiles') return Response.json([{ id: swimmer, training_group: 'junior', terms_accepted_at: publishedAt }])
+    if (table === 'app_settings' && setting === 'eq.webapp') return Response.json([{ setting_value: { aiEnabled } }])
+    if (table === 'app_settings') return Response.json([{ setting_key: 'module_quiz', setting_value: { scope: 'all' } }])
+    if (table === 'club_quiz_images' && options.method === 'POST') {
+      const asset = JSON.parse(options.body)
+      assert.equal(asset.coach_id, coach)
+      assets.set(asset.id, asset)
+      return new Response(null, { status: 201 })
+    }
+    if (table === 'club_quiz_images') {
+      const ids = url.searchParams.get('id').slice(4, -1).split(',')
+      return Response.json(ids.map(id => assets.get(id)).filter(Boolean))
+    }
+    if (table === 'club_quizzes') return Response.json([live])
+    if (table === 'training_groups') return Response.json([{ id: 'junior' }])
+    if (table === 'club_quiz_answers') return Response.json([])
+    if (['ai_usage_logs', 'storage_usage_events'].includes(table)) return new Response(null, { status: 204 })
+    throw new Error(`Unexpected fixture table ${table}`)
+  })
+
+  const upload = { action: 'upload-quiz-image', dataUrl: `data:image/jpeg;base64,${jpeg.toString('base64')}` }
+  assert.equal((await swimmerCall({}, upload)).code, 403)
+  assert.equal((await call(coachCode, {}, { ...upload, dataUrl: 'data:image/svg+xml;base64,YQ==' })).code, 400)
+  const uploaded = await call(coachCode, {}, upload)
+  assert.equal(uploaded.code, 200)
+  assert.match(uploaded.data.image.url, /object\/sign\/club-quiz-images\/.+\.jpg\?token=fixture/)
+  const generate = { action: 'generate-quiz-image', instructions: 'Bassäng från sidan' }
+  assert.equal((await call(coachCode, {}, generate)).code, 403)
+  assert.equal(aiCalls, 0)
+  aiEnabled = true
+  const generated = await call(coachCode, {}, generate)
+  assert.equal(generated.code, 200)
+  assert.match(generated.data.image.url, /\.webp\?token=fixture$/)
+  assert.equal(aiCalls, 1)
+
+  const withPicture = id => [{ ...questions[0], image: { id, alt: 'Bassäng från sidan' } }, questions[1]]
+  const unowned = await call(coachCode, {}, { action: 'save-quiz', draft: { ...draft, questions: withPicture(foreign.id) } })
+  assert.equal(unowned.code, 400)
+  live.questions = withPicture(uploaded.data.image.id)
+  swimmer = juniorPeer
+  assert.equal((await swimmerCall({ quiz: 'detail', id: quizId })).code, 404)
+  assert.equal(imageReads, 2)
+  swimmer = junior
+  const detail = await swimmerCall({ quiz: 'detail', id: quizId })
+  assert.deepEqual(detail.data.quiz.questions[0].image, { url: uploaded.data.image.url, alt: 'Bassäng från sidan' })
+  assert.equal(detail.data.quiz.questions[0].correctIndex, undefined)
+  assert.equal(imageReads, 3)
+})
+
 const pgliteModule = process.env.SIMKOLL_PGLITE_MODULE
-test('Quiz SQL enforces one immutable answer, checks the audience and aggregates only permitted groups', { skip: !pgliteModule }, async () => {
+test('Quiz SQL scopes invitations, answers, reminder recipients and push devices to the quiz audience', { skip: !pgliteModule }, async () => {
   const { PGlite } = await import(pgliteModule)
   const db = new PGlite()
   try {
     await db.exec(`
       create role anon; create role authenticated; create role service_role bypassrls;
-      create table public.profiles(id uuid primary key, training_group text, active boolean default true,
+      create table public.profiles(id uuid primary key, display_name text default 'Simmare', emoji text default '🏊', training_group text, active boolean default true,
         approval_status text default 'approved', terms_accepted_at timestamptz default now());
       create table public.coach_accounts(id uuid primary key);
+      create table public.push_subscriptions(id uuid primary key, profile_id uuid, coach_messages boolean, subscription jsonb default '{}');
+      create schema storage;
+      create table storage.buckets(id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
       grant select, update on public.profiles to service_role;
+      grant select on public.push_subscriptions to service_role;
     `)
     const migration = await readFile(new URL('../supabase/migrations/159_club_quizzes.sql', import.meta.url), 'utf8')
     await db.exec(migration)
     await db.exec(migration)
+    const followup = await readFile(new URL('../supabase/migrations/160_club_quiz_participation.sql', import.meta.url), 'utf8')
+    await db.exec(followup)
+    await db.exec(followup)
+    const [notInvited, noTerms, inactive, targeted, reminder, coachBatch] = [8, 9, 10, 11, 12, 13].map(id)
+    await db.query('insert into public.coach_accounts values ($1)', [coachBatch])
     await db.query("insert into public.profiles(id,training_group) values ($1,' Junior '),($2,'Ungdom Svart'),($3,'junior')", [junior, youth, juniorPeer])
+    await db.query(`insert into public.profiles(id,training_group,active,terms_accepted_at)
+      values ($1,'junior',true,now()), ($2,'junior',true,null), ($3,'junior',false,now())`, [notInvited, noTerms, inactive])
     await db.query('insert into public.club_quizzes(id,title,target_groups,questions,published_at) values ($1,$2,$3,$4,now())',
       [quizId, draft.title, ['junior'], JSON.stringify(questions)])
     await db.query('insert into public.club_quizzes(id,title,questions,published_at) values ($1,$2,$3,now())',
@@ -178,6 +321,8 @@ test('Quiz SQL enforces one immutable answer, checks the audience and aggregates
     await assert.rejects(db.query('select public.club_quiz_cards($1,$2)', [junior, 'junior']), /permission denied/)
     await assert.rejects(db.query("select public.club_quiz_library(array['junior'])"), /permission denied/)
     await assert.rejects(db.query('select public.club_quiz_results($1,null)', [quizId]), /permission denied/)
+    await assert.rejects(db.query('select public.club_quiz_roster($1,null)', [quizId]), /permission denied/)
+    await assert.rejects(db.query('select * from public.club_quiz_images'), /permission denied/)
 
     await db.exec('set role service_role')
     const sql = async (query, args) => (await db.query(query, args)).rows[0].data
@@ -207,5 +352,39 @@ test('Quiz SQL enforces one immutable answer, checks the audience and aggregates
     const closedCard = (await cards(junior, 'junior')).find(card => card.id === quizId)
     assert.ok(closedCard.closed_at && closedCard.submitted_at)
     assert.equal((await cards(juniorPeer, 'junior')).some(card => card.id === quizId), false)
+
+    await db.query(`insert into public.club_quizzes (id,title,questions,published_at,target_groups,target_profiles)
+      values ($1,'Utvalda', $2, now()-interval '16 days', array['junior','ungdom_svart'], $3)`,
+      [targeted, JSON.stringify(questions), [junior, juniorPeer, youth, noTerms, inactive]])
+    assert.ok((await cards(juniorPeer, 'junior')).some(card => card.id === targeted))
+    assert.ok(!(await cards(notInvited, 'junior')).some(card => card.id === targeted))
+    await assert.rejects(submit(targeted, notInvited, [1, 0]), { code: 'PT404' })
+    await assert.rejects(submit(targeted, noTerms, [1, 0]), { code: 'PT404' })
+    await submit(targeted, junior, [1, 0])
+    await db.exec('reset role')
+    for (const [index, profile] of [junior, juniorPeer, youth, notInvited, noTerms, inactive].entries()) {
+      await db.query('insert into public.push_subscriptions(id,profile_id,coach_messages) values ($1,$2,true)', [id(30 + index), profile])
+    }
+    await db.query('insert into public.push_subscriptions(id,profile_id,coach_messages) values ($1,$2,false)', [id(37), juniorPeer])
+    await db.exec('set role service_role')
+
+    const roster = () => sql('select public.club_quiz_roster($1,$2) as data', [targeted, ['junior']])
+    const remind = quiz => sql('select public.club_quiz_remind($1,$2,$3,$4) as data', [quiz, reminder, coachBatch, ['junior']])
+    const devices = batch => sql('select public.club_quiz_push_devices($1,$2,$3) as data', [targeted, null, batch])
+    assert.deepEqual((await roster()).filter(person => person.submittedAt).map(person => person.id), [junior])
+    assert.deepEqual((await roster()).filter(person => !person.submittedAt).map(person => person.id), [juniorPeer])
+    assert.deepEqual((await devices(null)).map(device => device.profile_id).sort(), [juniorPeer, youth].sort())
+    assert.deepEqual(await remind(targeted), { count: 1, created: true })
+    assert.deepEqual(await remind(targeted), { count: 1, created: false })
+    await assert.rejects(remind(draftId), { code: 'PT409' })
+    assert.deepEqual((await devices(reminder)).map(device => device.profile_id), [juniorPeer])
+    assert.ok((await roster()).find(person => person.id === juniorPeer).remindedAt)
+    assert.equal((await cards(juniorPeer, 'junior'))[0].reminder_id, reminder)
+    assert.equal((await cards(youth, 'ungdom_svart')).find(card => card.id === targeted).reminder_id, null)
+    await submit(targeted, juniorPeer, [0, 0])
+    assert.deepEqual(await devices(reminder), [])
+    assert.equal((await cards(juniorPeer, 'junior')).find(card => card.id === targeted).reminder_id, null)
+    await db.query('update public.club_quizzes set closed_at=now() where id=$1', [targeted])
+    assert.deepEqual(await devices(null), [])
   } finally { await db.close() }
 })

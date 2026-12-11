@@ -86,6 +86,11 @@ test('an unanswered quiz appears in the swimmer inbox only for an enabled group'
   }
   assert.deepEqual(await load(), [{ id: `quiz-${questionId}`, type: 'quiz', icon: '❔', title: 'Nytt quiz från tränarna',
     text: 'Inför tävling', quizId: questionId, createdAt: created_at }])
+  const reminderId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+  quizzes[3] = { ...quizzes[3], id: questionId, title: 'Inför tävling', reminder_id: reminderId, reminder_at: created_at }
+  quizzes.shift()
+  assert.deepEqual(await load(), [{ id: `quiz-${questionId}-${reminderId}`, type: 'quiz', icon: '❔', title: 'Påminnelse om quiz',
+    text: 'Inför tävling', quizId: questionId, createdAt: created_at, reminderId }])
   quizzes = quizzes.map(quiz => ({ ...quiz, submitted_at: created_at }))
   assert.deepEqual(await load(), [])
   group = 'ungdom_svart'
@@ -93,7 +98,7 @@ test('an unanswered quiz appears in the swimmer inbox only for an enabled group'
   group = 'junior'
   quizSetting = { scope: 'off' }
   assert.deepEqual(await load(), [])
-  assert.equal(quizReads, 2)
+  assert.equal(quizReads, 3)
 })
 
 test('swimmer highlights include only own results and the currently featured game publication', async t => {

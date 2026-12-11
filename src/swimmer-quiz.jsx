@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react'
 import { apiRequest } from './api-request.js'
 import { startVisiblePolling } from './visible-refresh.js'
 import { quizOptionLabel } from '../shared/quiz.js'
+import { QuizImage } from './quiz-question-image.jsx'
 import './quiz.css'
 
 const quizApi = '/api/community'
@@ -38,9 +39,10 @@ export function QuizHomeCard({ code, onOpen, request = apiRequest }) {
         const available = quiz.status === 'open' && !quiz.submittedAt
         const action = available ? 'Svara' : quiz.status === 'closed' ? 'Se resultat' : 'Visa svar'
         return <li key={quiz.id}>
-          <button type="button" className="quiz-home-item" onClick={() => onOpen(quiz.id)} aria-label={`${action} · ${quiz.title}`}>
+          <button type="button" className="quiz-home-item" onClick={() => onOpen(quiz.id, quiz.reminder?.id)} aria-label={`${action} · ${quiz.title}`}>
             <span><strong>{quiz.title}</strong><small>{quiz.questionCount === 1 ? '1 fråga' : `${quiz.questionCount} frågor`}
-              {quiz.submittedAt && quiz.status === 'open' && ' · Inskickat'}</small></span>
+              {quiz.submittedAt && quiz.status === 'open' && ' · Inskickat'}
+              {available && quiz.reminder && ' · Påminnelse'}</small></span>
             <span className={available ? 'quiz-home-action is-open' : 'quiz-home-action'}>{action} <span aria-hidden="true">→</span></span>
           </button>
         </li>
@@ -68,6 +70,7 @@ function SwimmerQuizReceipt({ quiz, submission }) {
         return <li key={index}>
           <div className="quiz-receipt-question"><h3>{question.prompt}</h3>
             {published && <span className="quiz-pill" data-tone={correct ? 'open' : 'draft'}>{correct ? 'Rätt' : 'Facit'}</span>}</div>
+          <QuizImage image={question.image} />
           <p>Ditt svar <strong>{question.options[chosen]}</strong></p>
           {published && !correct && <p>Rätt svar <strong>{question.options[question.correctIndex]}</strong></p>}
           {published && question.explanation && <p>{question.explanation}</p>}
@@ -155,6 +158,7 @@ export default function SwimmerQuiz({ code, quizId, onBack, request = apiRequest
           <progress aria-label="Fråga i quizet" value={step + 1} max={quiz.questionCount} /></div>
         <fieldset className="quiz-play-choices" disabled={saving}>
           <legend>{question.prompt}</legend>
+          <QuizImage image={question.image} />
           {question.options.map((option, index) => <label className="quiz-choice" data-choice={index} key={index}>
             <input type="radio" name="quiz-answer" checked={choices[step] === index}
               onChange={() => setChoices(current => Array.from({ length: Math.max(current.length, step + 1) },

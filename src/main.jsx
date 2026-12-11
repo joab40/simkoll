@@ -39,7 +39,7 @@ import './swim-workout-options.css'
 import './planning-calendar.css'
 import { COACH_NAV_ITEMS, COACH_MENU_FEATURES, COACH_OVERVIEW_FEATURES, COACH_MENU_SECTIONS } from '../shared/coach-navigation.js'
 import { CLUB_MODULES, moduleActive, moduleAllowsGroup, trainingGroupId } from '../shared/club-modules.js'
-import { isQuizId, quizIdFromPushScreen, quizNotificationId } from '../shared/quiz.js'
+import { isQuizId, quizTargetFromPushScreen, quizNotificationId } from '../shared/quiz.js'
 import { useClubSettings } from './use-club-settings.js'
 import { TRAFFIC_LABELS } from '../shared/swimmer-traffic.js'
 import SwimmerSpeed from './swimmer-speed.jsx'
@@ -306,17 +306,17 @@ function App() {
     if (screen === 'quiz' && !quizEnabled && (modules || clubSettings.error)) setScreen('home')
     if (screen !== 'quiz') setSelectedQuizId(null)
   }, [screen, quizEnabled, modules, clubSettings.error])
-  const openQuiz = value => {
+  const openQuiz = (value, reminderId) => {
     if (!isQuizId(value) || !profile?.termsAccepted || (modules && !quizEnabled)) return
     const id = value.toLowerCase()
-    dismissNotifications([quizNotificationId(id)])
+    dismissNotifications(isQuizId(reminderId) ? [quizNotificationId(id), quizNotificationId(id, reminderId)] : [quizNotificationId(id)])
     setSelectedQuizId(id)
     setScreen('quiz')
   }
   usePushSession(auth, profile, (target) => {
-    const quizId = quizIdFromPushScreen(target.screen)
-    if (quizId) {
-      if (auth?.role === 'swimmer') openQuiz(quizId)
+    const quizTarget = quizTargetFromPushScreen(target.screen)
+    if (quizTarget) {
+      if (auth?.role === 'swimmer') openQuiz(quizTarget.id, quizTarget.reminderId)
       return
     }
     if (target.screen === 'group-chat' && target.groupId) {
@@ -1622,7 +1622,7 @@ function NotificationCard({ notifications: unread, onRead, onOpenTrainer, onOpen
   if (!unread.length) return null
   const open = item => {
     if (item.type === 'message') { onOpenTrainer(item); return }
-    if (item.type === 'quiz') { onOpenQuiz(item.quizId); return }
+    if (item.type === 'quiz') { onOpenQuiz(item.quizId, item.reminderId); return }
     onRead([item.id])
     if (item.type === 'goal') onGoals()
     else if (item.type !== 'artifact') onCommunity()
@@ -3115,7 +3115,7 @@ function CoachView({ accountRole = 'coach', responses, profiles, pendingProfiles
           <CoachGameLibrary code={code} />
         ) : view === 'quiz' && currentViewAllowed ? (
           <CoachQuizzes key={`${quizModule.scope}:${quizModule.groupIds.join(',')}`} code={code} clubAvailable={quizModule.scope === 'all'}
-            groups={availableGroups.filter(([id]) => moduleAllowsGroup(quizModule, id))} />
+            aiEnabled={aiEnabled} groups={availableGroups.filter(([id]) => moduleAllowsGroup(quizModule, id))} />
         ) : view === 'goals' ? (
           <CoachGoals code={code} profiles={groupFilteredProfiles} aiEnabled={aiEnabled} initialProfileId={goalNavigation?.profileId || ''} initialGoalId={goalNavigation?.goalId || ''} initialCreate={goalNavigation?.create === true} navigationKey={goalNavigation?.key || 0} />
         ) : view === 'talks' && showTalks ? (

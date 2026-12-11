@@ -3,49 +3,69 @@ import { apiRequest } from './api-request.js'
 import { startVisiblePolling } from './visible-refresh.js'
 import { normalizeQuizDraft, quizOptionLabel, QUIZ_LIMITS } from '../shared/quiz.js'
 import QuizPresentation, { QuizDistribution } from './quiz-presentation.jsx'
+import QuizAudience, { useQuizPeople } from './quiz-audience.jsx'
+import QuizImageEditor, { QuizImage } from './quiz-question-image.jsx'
+import QuizParticipation from './quiz-participation.jsx'
 import './quiz.css'
 
 const quizApi = '/api/community'
 const labels = { draft: 'Utkast', open: 'Öppet', closed: 'Avslutat' }
 const dateLabel = new Intl.DateTimeFormat('sv-SE', { day: 'numeric', month: 'short', timeZone: 'Europe/Stockholm' })
 const emptyQuestion = () => ({ prompt: '', options: ['', ''], correctIndex: null, explanation: '' })
+const withEditorKey = question => ({ ...question, editorKey: crypto.randomUUID() })
 const requestChange = (request, code, body) => request(quizApi, code, {
   method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
 })
 
-function audienceLabel(ids, groups, clubAvailable) {
+function audienceLabel(quiz, groups, clubAvailable) {
+  const ids = quiz.targetGroups
   const names = new Map(groups)
+  if (quiz.targetCount != null) return ids.every(id => names.has(id)) ? `${quiz.targetCount} valda simmare` : 'Valda simmare'
   if (clubAvailable) return ids.length ? ids.map(id => names.get(id) || id).join(', ') : 'Hela klubben'
   return groups.filter(([id]) => !ids.length || ids.includes(id)).map(([, name]) => name).join(', ') || 'Valda grupper'
 }
 
-function QuizDraftEditor({ initial, groups, clubAvailable, code, request, onBack, onSave }) {
-  const [draft, setDraft] = useState(initial)
+function QuizDraftEditor({ initial, groups, clubAvailable, aiEnabled, code, request, onBack, onSave }) {
+  const initialMode = initial.targetProfiles ? 'people' : clubAvailable && !initial.targetGroups.length ? 'club' : 'groups'
+  const [draft, setDraft] = useState(() => ({ ...initial, questions: initial.questions.map(withEditorKey), targetProfiles: initial.targetProfiles || [] }))
   const [createId] = useState(() => initial.id ? undefined : crypto.randomUUID())
-  const [club, setClub] = useState(clubAvailable && initial.targetGroups.length === 0)
+  const [mode, setMode] = useState(initialMode)
   const [busy, setBusy] = useState('')
+  const [imageTasks, setImageTasks] = useState(0)
   const [error, setError] = useState('')
   const saving = useRef(false)
   const titleRef = useRef(null)
-  const audience = club ? [] : draft.targetGroups
-  const changed = JSON.stringify({ ...draft, targetGroups: audience }) !== JSON.stringify(initial)
+  const recipients = useQuizPeople(code, request, mode === 'people')
+  const questions = draft.questions.map(({ editorKey, ...question }) => question)
+  const changed = draft.title !== initial.title || mode !== initialMode
+    || JSON.stringify(draft.targetGroups) !== JSON.stringify(initial.targetGroups)
+    || JSON.stringify(draft.targetProfiles) !== JSON.stringify(initial.targetProfiles || [])
+    || JSON.stringify(questions) !== JSON.stringify(initial.questions)
 
   useEffect(() => { titleRef.current?.focus({ preventScroll: true }) }, [])
 
   const changeQuestion = (index, update) => setDraft(current => ({ ...current,
     questions: current.questions.map((question, position) => position === index ? update(question) : question),
   }))
-  const changeTarget = id => setDraft(current => ({ ...current, targetGroups: current.targetGroups.includes(id)
-    ? current.targetGroups.filter(group => group !== id) : [...current.targetGroups, id],
-  }))
-
   const save = async publish => {
-    if (saving.current) return
+    if (saving.current || imageTasks > 0) return
     setError('')
     let data
     try {
-      if (!club && !audience.length) throw new Error('Välj minst en träningsgrupp.')
-      data = normalizeQuizDraft({ ...draft, targetGroups: audience }, { publish })
+      let targetGroups = mode === 'club' ? [] : draft.targetGroups
+      let targetProfiles
+      if (mode === 'people') {
+        targetProfiles = draft.targetProfiles
+        if (!recipients.people) throw new Error('Hämta simmarna innan du sparar.')
+        if (!targetProfiles.length) throw new Error('Välj minst en simmare.')
+        const selected = new Set(targetProfiles)
+        const allowed = new Set(groups.map(([id]) => id))
+        const people = recipients.people.filter(person => selected.has(person.id) && allowed.has(person.group))
+        if (people.length !== selected.size) throw new Error('Rensa otillgängliga val i mottagarlistan.')
+        targetGroups = [...new Set(people.map(person => person.group))].sort()
+      }
+      if (mode === 'groups' && !targetGroups.length) throw new Error('Välj minst en träningsgrupp.')
+      data = normalizeQuizDraft({ title: draft.title, targetGroups, targetProfiles, questions }, { publish })
     } catch (reason) { setError(reason.message); return }
     saving.current = true
     setBusy(publish ? 'publish' : 'draft')
@@ -64,7 +84,7 @@ function QuizDraftEditor({ initial, groups, clubAvailable, code, request, onBack
 
   return <section className="quiz-coach quiz-editor">
     <button type="button" className="back-button inline" disabled={Boolean(busy)} onClick={() => {
-      if (!changed || window.confirm('Gå tillbaka och lämna de osparade ändringarna?')) onBack()
+      if ((!changed && imageTasks === 0) || window.confirm('Gå tillbaka och lämna de osparade ändringarna?')) onBack()
     }}>← Alla quiz</button>
     <header className="quiz-coach-heading">
       <h1>{initial.id ? 'Redigera quiz' : 'Nytt quiz'}</h1>
@@ -74,29 +94,25 @@ function QuizDraftEditor({ initial, groups, clubAvailable, code, request, onBack
       <fieldset className="quiz-settings-panel" disabled={Boolean(busy)}>
         <label>Titel<input ref={titleRef} value={draft.title} maxLength={QUIZ_LIMITS.title} placeholder="Till exempel Tävlingsrutiner"
           onChange={event => setDraft(current => ({ ...current, title: event.target.value }))} /></label>
-        <fieldset className="quiz-audience">
-          <legend>Vem ska få quizet?</legend>
-          {clubAvailable && <div className="quiz-group-pills">
-            <label><input type="radio" name="quiz-audience" checked={club} onChange={() => setClub(true)} /> Hela klubben</label>
-            <label><input type="radio" name="quiz-audience" checked={!club} onChange={() => setClub(false)} /> Valda grupper</label>
-          </div>}
-          {!club && <div className="quiz-group-pills quiz-target-groups">
-            {groups.map(([id, name]) => <label key={id}><input type="checkbox" checked={draft.targetGroups.includes(id)}
-              onChange={() => changeTarget(id)} /> {name}</label>)}
-            {groups.length === 0 && <p className="empty">Det finns inga aktiva grupper att välja.</p>}
-          </div>}
-        </fieldset>
+        <QuizAudience mode={mode} clubAvailable={clubAvailable} groups={groups} targetGroups={draft.targetGroups}
+          targetProfiles={draft.targetProfiles} recipients={recipients} onMode={setMode}
+          onGroups={targetGroups => setDraft(current => ({ ...current, targetGroups }))}
+          onProfiles={targetProfiles => setDraft(current => ({ ...current, targetProfiles }))} />
       </fieldset>
       <div className="quiz-editor-questions">
-        {draft.questions.map((question, index) => <fieldset className="quiz-editor-question" disabled={Boolean(busy)} key={index}>
+        {draft.questions.map((question, index) => <fieldset className="quiz-editor-question" disabled={Boolean(busy)} key={question.editorKey}>
           <legend>Fråga {index + 1}</legend>
           <div className="quiz-question-top">
             <label>Fråga<input value={question.prompt} maxLength={QUIZ_LIMITS.prompt} placeholder="Skriv frågan"
               onChange={event => changeQuestion(index, current => ({ ...current, prompt: event.target.value }))} /></label>
-            {draft.questions.length > 1 && <button type="button" className="quiz-remove"
+            {draft.questions.length > 1 && <button type="button" className="quiz-remove" disabled={imageTasks > 0}
               aria-label={`Ta bort fråga ${index + 1}`}
               onClick={() => setDraft(current => ({ ...current, questions: current.questions.filter((_, position) => position !== index) }))}>Ta bort</button>}
           </div>
+          <QuizImageEditor image={question.image} aiEnabled={aiEnabled}
+            onChange={image => changeQuestion(index, current => ({ ...current, image }))}
+            onBusy={active => setImageTasks(current => current + (active ? 1 : -1))}
+            requestImage={body => requestChange(request, code, body)} />
           <div className="quiz-option-head"><span>Svarsalternativ</span><span>Rätt svar</span></div>
           <ol className="quiz-editor-options">
             {question.options.map((option, choice) => <li data-choice={choice} key={choice}>
@@ -128,15 +144,15 @@ function QuizDraftEditor({ initial, groups, clubAvailable, code, request, onBack
         </fieldset>)}
       </div>
       {draft.questions.length < QUIZ_LIMITS.questions && <button type="button" className="quiz-add-question" disabled={Boolean(busy)}
-        onClick={() => setDraft(current => ({ ...current, questions: [...current.questions, emptyQuestion()] }))}>+ Lägg till fråga</button>}
+        onClick={() => setDraft(current => ({ ...current, questions: [...current.questions, withEditorKey(emptyQuestion())] }))}>+ Lägg till fråga</button>}
       <footer className="quiz-editor-footer">
         {error && <p role="alert" className="quiz-error">{error}</p>}
         <div className="quiz-editor-actions">
-          <button type="button" className="secondary-button" disabled={Boolean(busy)} onClick={() => save(false)}>
+          <button type="button" className="secondary-button" disabled={Boolean(busy) || imageTasks > 0} onClick={() => save(false)}>
             {busy === 'draft' ? 'Sparar…' : 'Spara utkast'}
           </button>
-          <button type="button" className="primary-button" disabled={Boolean(busy)} onClick={() => save(true)}>
-            {busy === 'publish' ? 'Publicerar…' : 'Publicera till simmarna'}
+          <button type="button" className="primary-button" disabled={Boolean(busy) || imageTasks > 0} onClick={() => save(true)}>
+            {busy === 'publish' ? 'Publicerar…' : mode === 'club' ? 'Publicera till hela klubben' : 'Publicera till valda mottagare'}
           </button>
         </div>
       </footer>
@@ -144,11 +160,15 @@ function QuizDraftEditor({ initial, groups, clubAvailable, code, request, onBack
   </section>
 }
 
-function QuizResultView({ quiz, results, groups, clubAvailable, code, request, onBack, onSave, loadError }) {
+function QuizResultView({ quiz, results, groups, clubAvailable, code, request, onBack, onSave,
+  scoreGroup, onScoreGroup, scorePending, onReload, loadError }) {
   const [presenting, setPresenting] = useState(false)
   const [closing, setClosing] = useState(false)
   const [error, setError] = useState('')
   const open = quiz.status === 'open'
+  const resultGroups = groups.filter(([id]) => !quiz.targetGroups.length || quiz.targetGroups.includes(id))
+  const presentedGroup = scoreGroup || (quiz.targetGroups.length === 1 ? quiz.targetGroups[0] : '')
+  const groupName = resultGroups.find(([id]) => id === presentedGroup)?.[1]
   const average = results.respondents ? Math.round(results.correctTotal / (results.respondents * quiz.questionCount) * 100) : null
   const close = async () => {
     if (closing || !window.confirm('Stäng quizet och visa facit för simmarna som har svarat?')) return
@@ -164,45 +184,66 @@ function QuizResultView({ quiz, results, groups, clubAvailable, code, request, o
     <button type="button" className="back-button inline" onClick={onBack} disabled={closing}>← Alla quiz</button>
     <header className="quiz-coach-heading">
       <div><span className="quiz-pill" data-tone={quiz.status}>{labels[quiz.status]}</span><h1>{quiz.title}</h1>
-        <p>{audienceLabel(quiz.targetGroups, groups, clubAvailable)}</p></div>
+        <p>{audienceLabel(quiz, groups, clubAvailable)}</p></div>
       <div className="quiz-result-actions">
         {open && <button type="button" className="secondary-button" onClick={close} disabled={closing}>{closing ? 'Stänger…' : 'Stäng quiz'}</button>}
-        <button type="button" className="primary-button" disabled={closing} onClick={() => setPresenting(true)}>⛶ Presentera</button>
+        <button type="button" className="primary-button" disabled={closing || scorePending} onClick={() => setPresenting(true)}>⛶ Presentera</button>
       </div>
     </header>
-    {(error || loadError) && <p className="quiz-error" role="status">{error || loadError}</p>}
-    <div className="quiz-result-stats">
-      <article><span>Inskickade svar</span><strong aria-live="polite">{results.respondents}</strong></article>
-      <article><span>Rätt i snitt</span><strong>{average == null ? '—' : `${average} %`}</strong></article>
-      <article><span>Frågor</span><strong>{quiz.questionCount}</strong></article>
-    </div>
-    <div className="quiz-result-questions">
-      {quiz.questions.map((question, index) => <details className="quiz-result-question" key={index} open={index === 0 ? true : undefined}>
-        <summary><span className="quiz-result-index">{index + 1}</span><strong>{question.prompt}</strong></summary>
-        <QuizDistribution question={question} counts={results.counts[index]} total={results.respondents} showCorrect />
-        {question.explanation && <p>{question.explanation}</p>}
-      </details>)}
-    </div>
-    {presenting && <QuizPresentation quiz={quiz} results={results} onClose={() => setPresenting(false)} />}
+    {(error || loadError) && <p className="quiz-error" role="status">{error || loadError}
+      {!error && <>{' '}<button type="button" className="text-button" onClick={onReload}>Hämta igen</button></>}
+    </p>}
+    <QuizParticipation quiz={quiz} groups={groups} code={code} request={request} requestChange={requestChange} />
+    {resultGroups.length > 1 && <label className="quiz-score-filter">Resultat för
+      <select value={scoreGroup} onChange={event => onScoreGroup(event.target.value)}>
+        <option value="">Alla deltagargrupper</option>
+        {resultGroups.map(([id, name]) => <option value={id} key={id}>{name}</option>)}
+      </select>
+    </label>}
+    {scorePending ? !loadError && <p className="empty" role="status">Hämtar resultat…</p> : <>
+      <div className="quiz-result-stats">
+        <article><span>Inskickade svar</span><strong aria-live="polite">{results.respondents}</strong></article>
+        <article><span>Rätt i snitt</span><strong>{average == null ? '—' : `${average} %`}</strong></article>
+        <article><span>Frågor</span><strong>{quiz.questionCount}</strong></article>
+      </div>
+      <div className="quiz-result-questions">
+        {quiz.questions.map((question, index) => <details className="quiz-result-question" key={index} open={index === 0 ? true : undefined}>
+          <summary><span className="quiz-result-index">{index + 1}</span><strong>{question.prompt}</strong></summary>
+          <QuizImage image={question.image} />
+          <QuizDistribution question={question} counts={results.counts[index]} total={results.respondents} showCorrect />
+          {question.explanation && <p>{question.explanation}</p>}
+        </details>)}
+      </div>
+    </>}
+    {presenting && <QuizPresentation quiz={quiz} results={results} groupName={groupName} onClose={() => setPresenting(false)} />}
   </section>
 }
 
-function CoachQuizDetail({ id, code, request, onBack, onSave, groups, clubAvailable }) {
+function CoachQuizDetail({ id, code, request, onBack, onSave, groups, clubAvailable, aiEnabled }) {
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0)
+  const [scoreGroup, setScoreGroup] = useState('')
+  const hasDetail = useRef(false)
   const live = data?.quiz.status === 'open'
+  const reload = () => { setError(''); setAttempt(current => current + 1) }
   useEffect(() => {
     const controller = new AbortController()
     const load = async () => {
       try {
-        const detail = await request(`${quizApi}?quiz=detail&id=${encodeURIComponent(id)}`, code, {
+        const groupQuery = scoreGroup ? `&group=${encodeURIComponent(scoreGroup)}` : ''
+        const view = hasDetail.current ? 'scores' : 'detail'
+        const detail = await request(`${quizApi}?quiz=${view}&id=${encodeURIComponent(id)}${groupQuery}`, code, {
           signal: controller.signal, retry: false,
         })
-        if (!controller.signal.aborted) { setData(detail); setError('') }
+        if (!controller.signal.aborted) {
+          hasDetail.current = true
+          setData(previous => ({ ...detail, quiz: { ...previous?.quiz, ...detail.quiz }, scoreGroup }))
+          setError('')
+        }
       } catch (reason) {
         if (!controller.signal.aborted) {
-          if (reason.status === 403 || reason.status === 404) setData(null)
+          if (reason.status === 403 || reason.status === 404) { hasDetail.current = false; setData(null) }
           setError(reason.message)
         }
         throw reason
@@ -211,19 +252,20 @@ function CoachQuizDetail({ id, code, request, onBack, onSave, groups, clubAvaila
     const stop = live ? startVisiblePolling(load, 8000, { events: ['focus'], freshFor: 6500 }) : null
     if (!stop) void load().catch(() => {})
     return () => { controller.abort(); stop?.() }
-  }, [code, id, request, live, attempt])
+  }, [code, id, request, live, attempt, scoreGroup])
   if (!data) return <section className="quiz-coach">
     <button type="button" className="back-button inline" onClick={onBack}>← Alla quiz</button>
-    {error ? <p className="quiz-error" role="alert">{error} <button type="button" className="text-button" onClick={() => { setError(''); setAttempt(current => current + 1) }}>Hämta igen</button></p>
+    {error ? <p className="quiz-error" role="alert">{error} <button type="button" className="text-button" onClick={reload}>Hämta igen</button></p>
       : <p className="empty" role="status">Hämtar quizet…</p>}
   </section>
   if (data.quiz.status === 'draft') return <QuizDraftEditor initial={data.quiz} groups={groups}
-    clubAvailable={clubAvailable} code={code} request={request} onBack={onBack} onSave={onSave} />
+    clubAvailable={clubAvailable} aiEnabled={aiEnabled} code={code} request={request} onBack={onBack} onSave={onSave} />
   return <QuizResultView {...data} groups={groups} clubAvailable={clubAvailable} code={code} request={request}
-    onBack={onBack} onSave={onSave} loadError={error} />
+    onBack={onBack} onSave={onSave} loadError={error} scoreGroup={scoreGroup} onScoreGroup={setScoreGroup}
+    scorePending={data.scoreGroup !== scoreGroup} onReload={reload} />
 }
 
-export default function CoachQuizzes({ code, groups, clubAvailable, request = apiRequest }) {
+export default function CoachQuizzes({ code, groups, clubAvailable, aiEnabled, request = apiRequest }) {
   const [quizzes, setQuizzes] = useState(null)
   const [selection, setSelection] = useState(null)
   const [attempt, setAttempt] = useState(0)
@@ -251,9 +293,9 @@ export default function CoachQuizzes({ code, groups, clubAvailable, request = ap
     {notice && <p className="quiz-coach quiz-success" role="status">{notice}</p>}
     {selection.id === 'new'
       ? <QuizDraftEditor initial={{ title: '', targetGroups: clubAvailable ? [] : groups.map(([id]) => id), questions: [emptyQuestion()] }}
-        groups={groups} clubAvailable={clubAvailable} code={code} request={request} onBack={onBack} onSave={onSave} />
+        groups={groups} clubAvailable={clubAvailable} aiEnabled={aiEnabled} code={code} request={request} onBack={onBack} onSave={onSave} />
       : <CoachQuizDetail key={`${selection.id}:${selection.version}`} id={selection.id} code={code} request={request}
-        groups={groups} clubAvailable={clubAvailable} onBack={onBack} onSave={onSave} />}
+        groups={groups} clubAvailable={clubAvailable} aiEnabled={aiEnabled} onBack={onBack} onSave={onSave} />}
   </>
 
   return <section className="quiz-coach quiz-library">
@@ -269,7 +311,7 @@ export default function CoachQuizzes({ code, groups, clubAvailable, request = ap
       <button type="button" className="quiz-library-item" onClick={() => open(quiz.id)}>
         <span className="quiz-pill" data-tone={quiz.status}>{labels[quiz.status]}</span>
         <strong>{quiz.title}</strong>
-        <small>{audienceLabel(quiz.targetGroups, groups, clubAvailable)} · {quiz.questionCount === 1 ? '1 fråga' : `${quiz.questionCount} frågor`}
+        <small>{audienceLabel(quiz, groups, clubAvailable)} · {quiz.questionCount === 1 ? '1 fråga' : `${quiz.questionCount} frågor`}
           {quiz.publishedAt && ` · ${dateLabel.format(new Date(quiz.publishedAt))}`}</small>
         <span className="quiz-library-arrow" aria-hidden="true">→</span>
       </button>

@@ -5,7 +5,7 @@ import { supabaseRequest } from './supabase.js'
 import { canReadCompetition, competitionScope } from './competition-participation.js'
 import { competitionIncludesSwimmer } from '../shared/competition-participation.js'
 import { loadClubSettings } from './club-modules.js'
-import { moduleActive, moduleAllowsGroup, trainingGroupId } from '../shared/club-modules.js'
+import { moduleActive, moduleAllowsGroup } from '../shared/club-modules.js'
 import { isQuizId, quizPushScreen } from '../shared/quiz.js'
 
 export const pushDefaults = { enabled: false, coachMessages: true, privateMessages: true, developmentTalks: true, competitionEntries: true, publishedWorkouts: true, checkinReminders: { missingCheckin: false, afterTraining: false } }
@@ -237,28 +237,19 @@ const categoryNotifications = {
     body: 'Ett nytt simpass har publicerats. Öppna veckoplaneringen i Simkoll.',
   },
   quizzes: {
-    column: 'coach_messages', setting: 'coachMessages', module: 'quiz', title: 'Simkoll · Nytt quiz',
+    setting: 'coachMessages', module: 'quiz', title: 'Simkoll · Nytt quiz',
     body: 'Tränaren har publicerat ett quiz. Tryck för att öppna det.',
   },
 }
 
-export async function deliverCategoryPush(event, send) {
-  const notification = categoryNotifications[event.category]
-  if (!notification || !vapidDetails()) return
-  if (['developmentTalks', 'developmentGoals'].includes(event.category) && !event.profileId) return
-  const quizPush = event.category === 'quizzes'
-  if (quizPush && !isQuizId(event.id)) return
-  const settings = await readPushSettings()
-  if (!settings.enabled || settings[notification.setting || event.category] === false) return
-  const moduleSetting = notification.module ? (await loadClubSettings()).modules[notification.module] : null
-  if (notification.module && !moduleActive(moduleSetting)) return
-  let groups = event.targetGroups
-  if (quizPush) {
-    const result = await supabaseRequest(`club_quizzes?id=eq.${event.id}&published_at=not.is.null&closed_at=is.null&select=target_groups&limit=1`)
+async function categoryRecipients(event, notification, moduleSetting) {
+  if (event.category === 'quizzes') {
+    const result = await supabaseRequest('rpc/club_quiz_push_devices', {
+      method: 'POST', body: JSON.stringify({ p_quiz: event.id, p_reminder: event.reminderId ?? null,
+        p_groups: moduleSetting.scope === 'groups' ? moduleSetting.groupIds : null }),
+    })
     if (!result.ok) throw new Error('Quiz recipients unavailable')
-    const [quiz] = await result.json()
-    if (!Array.isArray(quiz?.target_groups)) return
-    groups = quiz.target_groups
+    return result.json()
   }
   const profileFilter = event.profileId
     ? `&profile_id=eq.${encodeURIComponent(event.profileId)}`
@@ -266,26 +257,39 @@ export async function deliverCategoryPush(event, send) {
   const devices = await supabaseRequest(`push_subscriptions?${notification.column}=eq.true${profileFilter}&select=id,profile_id,subscription&limit=5000`)
   if (!devices.ok) throw new Error('Push recipients unavailable')
   const rows = await devices.json()
-  if (!rows.length) return
-  const quizProfileFilters = quizPush ? '&terms_accepted_at=not.is.null' : ''
-  const profiles = await supabaseRequest(`profiles?active=eq.true&approval_status=eq.approved${quizProfileFilters}&select=id,training_group&limit=10000`)
+  if (!rows.length) return []
+  const profiles = await supabaseRequest('profiles?active=eq.true&approval_status=eq.approved&select=id,training_group&limit=10000')
   if (!profiles.ok) throw new Error('Push profile verification failed')
   const activeProfiles = new Map((await profiles.json()).map((profile) => [profile.id, profile]))
-  const targetGroups = Array.isArray(groups) ? groups.filter((group) => typeof group === 'string' && group) : []
-  const recipients = rows.filter((row) => {
+  const targetGroups = Array.isArray(event.targetGroups) ? event.targetGroups.filter((group) => typeof group === 'string' && group) : []
+  return rows.filter((row) => {
     const profile = activeProfiles.get(row.profile_id)
     if (!profile) return false
     if (event.profileId && row.profile_id !== event.profileId) return false
     if (moduleSetting && !moduleAllowsGroup(moduleSetting, profile.training_group)) return false
     if (event.category === 'competitionEntries') return competitionIncludesSwimmer({ targetGroups, participantOverrides: event.participantOverrides }, { id: profile.id, trainingGroup: profile.training_group })
-    return !targetGroups.length || targetGroups.includes(quizPush ? trainingGroupId(profile.training_group) : profile.training_group)
+    return !targetGroups.length || targetGroups.includes(profile.training_group)
   })
+}
+
+export async function deliverCategoryPush(event, send) {
+  const notification = categoryNotifications[event.category]
+  if (!notification || !vapidDetails()) return
+  if (['developmentTalks', 'developmentGoals'].includes(event.category) && !event.profileId) return
+  const quizPush = event.category === 'quizzes'
+  if (quizPush && (!isQuizId(event.id) || (event.reminderId != null && !isQuizId(event.reminderId)))) return
+  const settings = await readPushSettings()
+  if (!settings.enabled || settings[notification.setting || event.category] === false) return
+  const moduleSetting = notification.module ? (await loadClubSettings()).modules[notification.module] : null
+  if (notification.module && !moduleActive(moduleSetting)) return
+  const recipients = await categoryRecipients(event, notification, moduleSetting)
+  const reminder = quizPush && event.reminderId
   const payload = {
-    title: event.category === 'publishedWorkouts' && event.workoutCount > 1 ? 'Simkoll · Nya passalternativ' : notification.title,
+    title: reminder ? 'Simkoll · Quizpåminnelse' : event.category === 'publishedWorkouts' && event.workoutCount > 1 ? 'Simkoll · Nya passalternativ' : notification.title,
     body: event.category === 'publishedWorkouts' && /^\d{4}-\d{2}-\d{2}$/.test(event.date || '')
       ? `${event.workoutCount > 1 ? `${event.workoutCount} nya passalternativ har publicerats` : 'Ett nytt simpass har publicerats'} för ${new Intl.DateTimeFormat('sv-SE', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(`${event.date}T12:00:00Z`))}${event.timeOfDay === 'morning' ? ' · morgonpass' : event.timeOfDay === 'afternoon' ? ' · eftermiddag / kväll' : ''}. Öppna veckoplaneringen i Simkoll.`
-      : notification.body,
-    screen: quizPush ? quizPushScreen(event.id) : notification.screen,
+      : reminder ? 'Du har ett quiz kvar att svara på. Tryck för att öppna det.' : notification.body,
+    screen: quizPush ? quizPushScreen(event.id, event.reminderId) : notification.screen,
     talkId: event.category === 'developmentTalks' ? event.id : undefined,
     tag: `simkoll-${event.category}-${event.id}`,
   }

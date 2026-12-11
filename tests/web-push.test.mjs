@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import vm from 'node:vm'
 import webpush from 'web-push'
-import { quizIdFromPushScreen, quizPushScreen } from '../shared/quiz.js'
+import { quizTargetFromPushScreen, quizPushScreen } from '../shared/quiz.js'
 
 process.env.SUPABASE_URL = 'https://simkoll-test.invalid'
 process.env.SUPABASE_SECRET_KEY = 'fixture-only'
@@ -100,58 +100,43 @@ test('global and category switches prevent subscription lookup and delivery', as
   }
 })
 
-test('quiz push goes to eligible swimmers on their opted-in devices and carries only the quiz route', async t => {
+test('quiz push resolves scoped devices and carries the quiz or reminder route', async t => {
   const quizId = '11111111-1111-4111-8111-111111111111'
+  const reminder = '22222222-2222-4222-8222-222222222222'
   const delivered = []
   let pushSettings = { enabled: true }
   let moduleSetting = { scope: 'groups', groupIds: ['junior', 'ungdom_svart'] }
-  let quiz = { title: 'Private fixture title', target_groups: ['ungdom_svart', 'ungdom_orange'] }
-  let queriedDevices = 0
-  t.mock.method(globalThis, 'fetch', async input => {
+  const queriedDevices = []
+  t.mock.method(globalThis, 'fetch', async (input, options) => {
     const url = new URL(input)
     const table = url.pathname.split('/').at(-1)
     const query = url.searchParams
     if (table === 'app_settings' && query.get('setting_key') === 'eq.web_push') return reply([{ setting_value: pushSettings }])
     if (table === 'app_settings') return reply([{ setting_key: 'module_quiz', setting_value: moduleSetting }])
-    if (table === 'club_quizzes') {
-      assert.equal(query.get('id'), `eq.${quizId}`)
-      assert.equal(query.get('published_at'), 'not.is.null')
-      assert.equal(query.get('closed_at'), 'is.null')
-      assert.equal(query.get('select'), 'target_groups')
-      return reply(quiz ? [quiz] : [])
-    }
-    if (table === 'push_subscriptions') {
-      queriedDevices++
-      assert.equal(query.get('coach_messages'), 'eq.true')
-      assert.equal(query.get('profile_id'), 'not.is.null')
-      return reply([row('a', 'allowed'), row('b', 'outside-quiz'), row('c', 'outside-module'),
-        row('d', 'unavailable'), row('e', null, 'coach')])
-    }
-    if (table === 'profiles') {
-      assert.equal(query.get('active'), 'eq.true')
-      assert.equal(query.get('approval_status'), 'eq.approved')
-      assert.equal(query.get('terms_accepted_at'), 'not.is.null')
-      return reply([{ id: 'allowed', training_group: 'Ungdoms Svart' },
-        { id: 'outside-quiz', training_group: 'junior' }, { id: 'outside-module', training_group: 'ungdom_orange' }])
+    if (table === 'club_quiz_push_devices') {
+      queriedDevices.push(JSON.parse(options.body))
+      return reply([row('a', 'allowed')])
     }
     throw new Error(`Unexpected fixture table ${table}`)
   })
-  const deliver = () => deliverCategoryPush({ category: 'quizzes', id: quizId },
+  const deliver = reminderId => deliverCategoryPush({ category: 'quizzes', id: quizId, reminderId, title: 'Private fixture title' },
     async (_sub, payload) => delivered.push(JSON.parse(payload)))
   await deliver()
   assert.deepEqual(delivered.map(item => item.ownerKey), ['swimmer:allowed'])
-  assert.equal(quizIdFromPushScreen(delivered[0].screen), quizId)
-  assert.equal(quizIdFromPushScreen('quiz/an-invalid-id'), null)
-  assert.equal(quizIdFromPushScreen('group-chat'), null)
-  assert(!JSON.stringify(delivered).includes(quiz.title))
-  quiz = null
-  await deliver()
+  assert.deepEqual(quizTargetFromPushScreen(delivered[0].screen), { id: quizId, reminderId: undefined })
+  await deliver(reminder)
+  assert.deepEqual(quizTargetFromPushScreen(delivered[1].screen), { id: quizId, reminderId: reminder })
+  assert.match(delivered[1].title, /Quizpåminnelse/)
+  assert.equal(quizTargetFromPushScreen('quiz/an-invalid-id'), null)
+  assert.equal(quizTargetFromPushScreen(`quiz/${quizId}/`), null)
+  assert.equal(quizTargetFromPushScreen('group-chat'), null)
+  assert(!JSON.stringify(delivered).includes('Private fixture title'))
   moduleSetting = { scope: 'off' }
   await deliver()
   pushSettings = { enabled: true, coachMessages: false }
   await deliver()
-  assert.equal(queriedDevices, 1)
-  assert.equal(delivered.length, 1)
+  assert.deepEqual(queriedDevices, [null, reminder].map(p_reminder => ({ p_quiz: quizId, p_groups: ['junior', 'ungdom_svart'], p_reminder })))
+  assert.equal(delivered.length, 2)
 })
 
 test('competition push is limited to active swimmers in the selected groups', async () => {
@@ -325,10 +310,10 @@ test('service worker displays push and opens or focuses only same-origin Simkoll
   event.notification.data = notifications[2][1].data
   handlers.notificationclick(event); await work
   assert.equal(new URL(opened[2]).searchParams.get('pushOwner'), 'swimmer:a')
-  assert.equal(quizIdFromPushScreen(new URL(opened[2]).searchParams.get('push')), quizId)
+  assert.equal(quizTargetFromPushScreen(new URL(opened[2]).searchParams.get('push')).id, quizId)
   windows = [{ url: 'https://simkoll.example/', postMessage: (message) => messages.push(message), focus: async () => {} }]
   handlers.notificationclick(event); await work
   assert.equal(messages[2].ownerKey, 'swimmer:a')
-  assert.equal(quizIdFromPushScreen(messages[2].screen), quizId)
+  assert.equal(quizTargetFromPushScreen(messages[2].screen).id, quizId)
   assert.equal(handlers.fetch, undefined, 'Never cache signed-in responses')
 })

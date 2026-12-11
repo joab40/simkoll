@@ -1,18 +1,21 @@
 import { trainingGroupId } from './club-modules.js'
 
-export const QUIZ_LIMITS = Object.freeze({ title: 100, questions: 20, prompt: 240, option: 100, options: 4, explanation: 320 })
+export const QUIZ_LIMITS = Object.freeze({ title: 100, questions: 20, prompt: 240, option: 100, options: 4, explanation: 320,
+  recipients: 10000, imageAlt: 160, imageInstructions: 1000, imageBytes: 3000000 })
 
 export const isQuizId = id => typeof id === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id)
-export const quizNotificationId = id => `quiz-${id}`
+export const quizNotificationId = (id, reminderId) => reminderId ? `quiz-${id}-${reminderId}` : `quiz-${id}`
 const quizScreenPrefix = 'quiz/'
-export const quizPushScreen = id => quizScreenPrefix + id
-export function quizIdFromPushScreen(screen) {
-  const id = typeof screen === 'string' && screen.startsWith(quizScreenPrefix) ? screen.slice(quizScreenPrefix.length) : null
-  return isQuizId(id) ? id.toLowerCase() : null
+export const quizPushScreen = (id, reminderId) => quizScreenPrefix + id + (reminderId ? `/${reminderId}` : '')
+export function quizTargetFromPushScreen(screen) {
+  if (typeof screen !== 'string' || !screen.startsWith(quizScreenPrefix)) return null
+  const [id, reminderId, ...extra] = screen.slice(quizScreenPrefix.length).split('/')
+  if (!isQuizId(id) || extra.length || (reminderId !== undefined && !isQuizId(reminderId))) return null
+  return { id: id.toLowerCase(), reminderId: reminderId?.toLowerCase() }
 }
 
 export function normalizeQuizDraft(value, { publish = false } = {}) {
-  const { title, targetGroups, questions } = value ?? {}
+  const { title, targetGroups, targetProfiles, questions } = value ?? {}
   const trim = input => typeof input === 'string' ? input.trim() : ''
   const name = trim(title)
   if (!name || name.length > QUIZ_LIMITS.title) throw new Error('Ge quizet en titel på högst 100 tecken.')
@@ -20,14 +23,19 @@ export function normalizeQuizDraft(value, { publish = false } = {}) {
     || targetGroups.some(group => typeof group !== 'string' || group !== trainingGroupId(group))) {
     throw new Error('Kontrollera valda träningsgrupper.')
   }
+  if (targetProfiles != null && (!Array.isArray(targetProfiles) || !targetProfiles.length || targetProfiles.length > QUIZ_LIMITS.recipients
+    || !targetGroups.length || targetProfiles.some(id => !isQuizId(id)))) {
+    throw new Error('Välj minst en giltig simmare i en träningsgrupp.')
+  }
   if (!Array.isArray(questions) || !questions.length || questions.length > QUIZ_LIMITS.questions) {
     throw new Error('Ett quiz behöver 1–20 frågor.')
   }
   return {
     title: name,
     targetGroups: [...new Set(targetGroups)],
+    ...(targetProfiles != null ? { targetProfiles: [...new Set(targetProfiles.map(id => id.toLowerCase()))].sort() } : {}),
     questions: questions.map((question, index) => {
-      const { options, correctIndex } = question ?? {}
+      const { options, correctIndex, image } = question ?? {}
       const prompt = trim(question?.prompt)
       const explanation = trim(question?.explanation)
       const label = `Fråga ${index + 1}`
@@ -45,7 +53,12 @@ export function normalizeQuizDraft(value, { publish = false } = {}) {
         }
         if (correct == null) throw new Error(`Markera rätt svar i ${label.toLowerCase()}.`)
       }
-      return { prompt, options: choices, correctIndex: correct, explanation }
+      const alt = trim(image?.alt)
+      if (image != null && (!isQuizId(image.id) || alt.length > QUIZ_LIMITS.imageAlt)) {
+        throw new Error(`${label} har en ogiltig bild eller för lång bildbeskrivning.`)
+      }
+      return { prompt, options: choices, correctIndex: correct, explanation,
+        ...(image != null ? { image: { id: image.id.toLowerCase(), alt } } : {}) }
     }),
   }
 }

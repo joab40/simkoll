@@ -95,9 +95,11 @@ export default async function handler(request, response) {
         title: 'Privat meddelande från tränarna', text: item.content, createdAt: item.created_at, thread: presentTrainerMessage(item).thread })
     }
     for (const quiz of quizzes) {
-      if (quiz.status !== 'open' || quiz.submittedAt || Date.parse(quiz.publishedAt) < Date.parse(since)) continue
-      notifications.push({ id: quizNotificationId(quiz.id), type: 'quiz', icon: '❔', title: 'Nytt quiz från tränarna',
-        text: quiz.title, quizId: quiz.id, createdAt: quiz.publishedAt })
+      const createdAt = quiz.reminder?.sentAt || quiz.publishedAt
+      if (quiz.status !== 'open' || quiz.submittedAt || Date.parse(createdAt) < Date.parse(since)) continue
+      notifications.push({ id: quizNotificationId(quiz.id, quiz.reminder?.id), type: 'quiz', icon: '❔',
+        title: quiz.reminder ? 'Påminnelse om quiz' : 'Nytt quiz från tränarna',
+        text: quiz.title, quizId: quiz.id, createdAt, ...(quiz.reminder ? { reminderId: quiz.reminder.id } : {}) })
     }
     notifications.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
     const newestTrainerMessage = notifications.find(item => item.type === 'message')
