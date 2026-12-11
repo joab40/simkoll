@@ -4,41 +4,13 @@ import { WorkoutContent, WorkoutMeta } from './workout-card.jsx'
 import { enterBalanceFullscreen as enterFullscreen, exitBalanceFullscreen as exitFullscreen } from './balance-fullscreen.js'
 import { stockholmActivityDay } from '../shared/activity-streak.js'
 import { workoutPreviewContext } from '../shared/workout-preview.js'
+import { useScreenWakeLock } from './use-screen-wake-lock.js'
 import './workout-presentation.css'
 
 const maxPasses = 3
 const textSizes = [['compact', 'Kompakt'], ['normal', 'Normal'], ['large', 'Stor']]
 const timeLabels = new Map([['morning', 'Morgon'], ['afternoon', 'Eftermiddag / kväll']])
 const timeLabel = slot => timeLabels.get(slot) || slot || ''
-
-function useScreenWakeLock() {
-  useEffect(() => {
-    if (!navigator.wakeLock?.request) return undefined
-    let active = true
-    let pending = false
-    let lock
-    const keepAwake = async () => {
-      if (!active || document.hidden || pending || (lock && !lock.released)) return
-      pending = true
-      try {
-        const next = await navigator.wakeLock.request('screen')
-        if (active) lock = next
-        else await next.release()
-      } catch {
-        // The presentation still works when the device declines the lock.
-      } finally {
-        pending = false
-      }
-    }
-    document.addEventListener('visibilitychange', keepAwake)
-    void keepAwake()
-    return () => {
-      active = false
-      document.removeEventListener('visibilitychange', keepAwake)
-      void lock?.release().catch(() => {})
-    }
-  }, [])
-}
 
 function PresentedWorkout({ workout, groupNames }) {
   const titleId = useId()

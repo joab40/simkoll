@@ -89,6 +89,7 @@ const exportSections = {
     table('profile_artifacts', { select: '*,artifact_catalog(*)' }),
     table('reward_emblem_taps', { order: 'request_id' }),
     table('game_scores'),
+    table('club_quiz_answers', { order: 'submitted_at,quiz_id', select: '*,club_quizzes(id,title,questions,published_at,closed_at)' }),
     table('rally_times', { order: 'track_version' }),
     table('rally_weekly_ghosts', { order: 'week_start,track_version' }),
     table('rally_score_backup', { order: 'game_score_id' }),
@@ -158,6 +159,7 @@ function exportDateFilter(source, { from, to }) {
     case 'rally_times': return filter(`or(and(${timestamp('achieved_at')}),and(achieved_at.is.null,${timestamp('saved_at')}))`)
     case 'rally_weekly_ghosts': return filter(timestamp('achieved_at'))
     case 'rally_score_backup': return filter(timestamp('backed_up_at'))
+    case 'club_quiz_answers': return filter(timestamp('submitted_at'))
     default: return filter(calendarDates[source] ? date(calendarDates[source]) : timestamp('created_at'))
   }
 }

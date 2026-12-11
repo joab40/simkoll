@@ -32,7 +32,7 @@ async function call(code, body, query = {}) {
 test('existing settings seed availability while an invalid saved scope stays closed', () => {
   const legacy = { setting_key: 'development_talks', setting_value: { enabled: false } }
   assert.deepEqual(resolveClubModules([legacy]), {
-    talks: off, 'flight-record': all, games: all, trends: all, competition: all,
+    talks: off, 'flight-record': all, games: all, trends: all, competition: all, quiz: off,
   })
   const rows = [
     legacy,
@@ -93,7 +93,7 @@ test('only an active superadmin can change module scope and saved module choices
   assert.equal((await call(token('superadmin'), moduleBody('competition', 'groups', ['junior']))).code, 200)
   const snapshot = await call(token('head_coach'), null, { settings: 'true' })
   assert.deepEqual(snapshot.data.modules, {
-    talks: all, 'flight-record': juniors, games: off, trends: all, competition: juniors,
+    talks: all, 'flight-record': juniors, games: off, trends: all, competition: juniors, quiz: off,
   })
   assert.deepEqual(snapshot.data.settings.coach, { talks: false })
   assert.equal(settings.get('development_talks').enabled, false)

@@ -1,0 +1,119 @@
+import React, { useEffect, useId, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { enterBalanceFullscreen as enterFullscreen, exitBalanceFullscreen as exitFullscreen } from './balance-fullscreen.js'
+import { useScreenWakeLock } from './use-screen-wake-lock.js'
+import { quizOptionLabel } from '../shared/quiz.js'
+
+export function QuizDistribution({ question, counts = [], total, showCorrect }) {
+  return <ul className="quiz-distribution">
+    {question.options.map((option, index) => {
+      const count = counts[index] || 0
+      const share = total ? Math.round(count / total * 100) : 0
+      const correct = showCorrect && index === question.correctIndex
+      return <li className="quiz-distribution-option" data-choice={index} data-correct={correct || undefined} key={index}>
+        <div className="quiz-distribution-label">
+          <span className="quiz-option-letter" aria-hidden="true">{quizOptionLabel(index)}</span>
+          <strong>{option}</strong>
+          {correct && <span className="quiz-correct-pill">✓ Rätt svar</span>}
+          <span className="quiz-distribution-count">{count} <small>svar</small></span>
+        </div>
+        <div className="quiz-distribution-track" aria-hidden="true"><i style={{ '--quiz-share': `${share}%` }} /></div>
+      </li>
+    })}
+  </ul>
+}
+
+export default function QuizPresentation({ quiz, results, onClose }) {
+  const [index, setIndex] = useState(0)
+  const [reveal, setReveal] = useState(false)
+  const [fullscreen, setFullscreen] = useState(false)
+  const dialog = useRef(null)
+  const stage = useRef(null)
+  const close = useRef(null)
+  const content = useRef(null)
+  const id = useId()
+  const summary = index === quiz.questionCount
+  const question = quiz.questions[index]
+  const live = quiz.status === 'open'
+  const average = results.respondents ? Math.round(results.correctTotal / (results.respondents * quiz.questionCount) * 100) : null
+  const canFullscreen = document.fullscreenEnabled || document.webkitFullscreenEnabled
+
+  useScreenWakeLock()
+  useEffect(() => {
+    const element = dialog.current
+    const target = stage.current
+    const restoreFocus = document.activeElement
+    const previousOverflow = document.body.style.overflow
+    const sync = () => setFullscreen((document.fullscreenElement || document.webkitFullscreenElement) === target)
+    document.body.style.overflow = 'hidden'
+    element.showModal()
+    close.current?.focus({ preventScroll: true })
+    document.addEventListener('fullscreenchange', sync)
+    document.addEventListener('webkitfullscreenchange', sync)
+    return () => {
+      document.removeEventListener('fullscreenchange', sync)
+      document.removeEventListener('webkitfullscreenchange', sync)
+      void exitFullscreen(target, document).catch(() => {})
+      element.close()
+      document.body.style.overflow = previousOverflow
+      restoreFocus?.focus?.({ preventScroll: true })
+    }
+  }, [])
+
+  const move = next => {
+    if (next < 0 || next > quiz.questionCount || next === index) return
+    setIndex(next)
+    setReveal(false)
+    content.current?.scrollTo({ top: 0 })
+  }
+  const fullscreenToggle = async () => {
+    const target = stage.current
+    if (fullscreen) await exitFullscreen(target, document).catch(() => {})
+    else {
+      await enterFullscreen(target, document)
+      if (!target.isConnected) await exitFullscreen(target, document).catch(() => {})
+    }
+  }
+
+  return createPortal(<dialog className="quiz-presentation" ref={dialog} aria-labelledby={id}
+    onCancel={event => { event.preventDefault(); onClose() }} onKeyDown={event => {
+      if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+        event.preventDefault()
+        move(index + (event.key === 'ArrowLeft' ? -1 : 1))
+      }
+    }}>
+    <div className="quiz-stage" ref={stage}>
+      <header className="quiz-stage-header">
+        <div><h2 id={id}>{quiz.title}</h2><p>{live ? 'Quizet är öppet' : 'Quizet är avslutat'}</p></div>
+        <div className="quiz-stage-controls">
+          {canFullscreen && <button type="button" onClick={fullscreenToggle}>{fullscreen ? 'Lämna helskärm' : '⛶ Helskärm'}</button>}
+          <button type="button" onClick={onClose} ref={close}>Stäng <span aria-hidden="true">×</span></button>
+        </div>
+      </header>
+      <div className="quiz-stage-scroll" ref={content}>
+        <section className="quiz-stage-content">
+          {summary ? <div className="quiz-stage-summary">
+            <h3>Quizresultat</h3>
+            <div className="quiz-stage-stats">
+              <article><span>Inskickade svar</span><strong aria-live="polite">{results.respondents}</strong></article>
+              <article><span>Rätt i snitt</span><strong>{average == null ? '—' : `${average} %`}</strong></article>
+              <article><span>Frågor</span><strong>{quiz.questionCount}</strong></article>
+            </div>
+          </div> : <>
+            <div className="quiz-stage-meta"><span>Fråga {index + 1} av {quiz.questionCount}</span>
+              <span aria-live="polite">{results.respondents} {results.respondents === 1 ? 'inskickat svar' : 'inskickade svar'}</span></div>
+            <h3>{question.prompt}</h3>
+            <QuizDistribution question={question} counts={results.counts[index]} total={results.respondents} showCorrect={reveal} />
+            {reveal && question.explanation && <p className="quiz-stage-explanation">{question.explanation}</p>}
+          </>}
+        </section>
+      </div>
+      <footer className="quiz-stage-footer">
+        <button type="button" disabled={index === 0} onClick={() => move(index - 1)}>← Föregående</button>
+        {!summary && <button type="button" className="quiz-reveal-button" aria-pressed={reveal}
+          onClick={() => setReveal(current => !current)}>{reveal ? 'Dölj facit' : 'Visa facit'}</button>}
+        <button type="button" disabled={summary} onClick={() => move(index + 1)}>{index === quiz.questionCount - 1 ? 'Sammanfattning →' : 'Nästa →'}</button>
+      </footer>
+    </div>
+  </dialog>, document.body)
+}

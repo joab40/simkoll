@@ -12,6 +12,7 @@ import { loadInfoChannel, loadCoachInbox } from '../server/community-channels.js
 import { loadOpenChatReadDetails, parseOpenChatEngagement, saveOpenChatEngagement } from '../server/open-chat-engagement.js'
 import { handleFeedbackDialog, isFeedbackDialogRequest } from '../server/app-feedback-dialog.js'
 import { handleGroupChat, isGroupChatRequest, loadGroupChats } from '../server/group-chat.js'
+import { handleClubQuiz, isClubQuizRequest } from '../server/club-quizzes.js'
 
 const stockholmCalendar = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm' })
 const isSuperadminRequest = (request) => coachFromRequest(request)?.role === 'superadmin'
@@ -275,6 +276,7 @@ export default async function handler(request, response) {
   if (request.method === 'POST' && request.body?.action === 'propose-private-reply' && role !== 'coach') return sendJson(response,403,{error:'Endast tränaren kan skapa svarsförslag.'})
 
   try {
+    if (isClubQuizRequest(request)) return await handleClubQuiz(request, response, role)
     if (isGroupChatRequest(request)) return await handleGroupChat(request, response, role)
     if ((request.method === 'GET' && request.query?.privateThread !== undefined)
       || (request.method === 'POST' && request.body?.action === 'trainer-thread-message')) {

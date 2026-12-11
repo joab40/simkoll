@@ -122,6 +122,9 @@ const CoachMessages = deferredPanel(() => import('./coach-messages.jsx'), 'Öppn
 const CoachSettingsHub = deferredPanel(() => import('./coach-settings.jsx'), 'Öppnar inställningar…')
 const ClubModuleSettings = deferredPanel(() => import('./coach-settings.jsx').then(module => ({ default: module.ClubModuleSettings })))
 const SwimmerGroupChat = React.lazy(() => import('./group-chat.jsx').then(module => ({ default: module.SwimmerGroupChat })))
+const CoachQuizzes = deferredPanel(() => import('./coach-quizzes.jsx'), 'Öppnar Quiz…')
+const SwimmerQuiz = deferredPanel(() => import('./swimmer-quiz.jsx'), 'Öppnar quizet…')
+const QuizHomeCard = lazyPanel(() => import('./swimmer-quiz.jsx').then(module => ({ default: module.QuizHomeCard })))
 const ActivityCorrection = deferredPanel(() => import('./activity-correction.jsx'), 'Öppnar aktivitetsdagar…')
 const SwimmerDataExport = deferredPanel(() => import('./swimmer-data-export.jsx'), 'Öppnar dataexport…')
 const DriveSettings = deferredPanel(() => import('./drive-settings.jsx'), 'Öppnar Drive-inställningar…')
@@ -241,6 +244,7 @@ function App() {
   const [historicalCheckin, setHistoricalCheckin] = useState(false)
   const [loading, setLoading] = useState(false)
   const [screen, setScreen] = useState('home')
+  const [selectedQuizId, setSelectedQuizId] = useState(null)
   const [coachInfoThread, setCoachInfoThread] = useState(null)
   const [messageTarget, setMessageTarget] = useState(null)
   const messageTargetOpened = useCallback(opened => setMessageTarget(current => current === opened ? null : current), [])
@@ -257,6 +261,7 @@ function App() {
   const talksEnabled = moduleAllowsGroup(modules?.talks, profile?.trainingGroup)
   const flightEnabled = moduleAllowsGroup(modules?.['flight-record'], profile?.trainingGroup)
   const gamesEnabled = Boolean(profile) && moduleAllowsGroup(modules?.games, profile.trainingGroup)
+  const quizEnabled = Boolean(profile?.termsAccepted) && moduleAllowsGroup(modules?.quiz, profile.trainingGroup)
   const competitionResultsEnabled = Boolean(profile) && moduleAllowsGroup(modules?.competition, profile.trainingGroup)
   const notifications = notificationInbox && notificationInbox.profileId === profile?.id
     ? notificationInbox.items.filter(item => (gamesEnabled || item.type !== 'game-release')
@@ -295,6 +300,10 @@ function App() {
   useEffect(() => {
     if (!gamesEnabled && gameScreens.has(screen)) setScreen('home')
   }, [gamesEnabled, screen])
+  useEffect(() => {
+    if (screen === 'quiz' && !quizEnabled) setScreen('home')
+    if (screen !== 'quiz') setSelectedQuizId(null)
+  }, [screen, quizEnabled])
   usePushSession(auth, profile, (target) => {
     if (target.screen === 'group-chat' && target.groupId) {
       setMessageTarget({ channel: 'groups', id: target.groupId })
@@ -527,6 +536,8 @@ function App() {
   return (
     <Shell code={auth.code} role="swimmer" profile={profile} onFeedback={() => { setScreen('home'); setFeedbackJumpRequest(value => value + 1) }} coachMode={Boolean(coachReturnAuth)} onSwitchToCoach={async () => { if (!coachReturnAuth) return; try { await apiRequest('/api/auth', coachReturnAuth.code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'coach-exit-own-swimmer' }) }) } catch (error) { window.alert(`${error.message} Du loggas ut för att skydda profilen och kan sedan logga in igen.`); await fetch('/api/auth', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'logout' }) }).catch(() => {}); setAuth(null); setCoachReturnAuth(null); setProfile(null); return } setAuth(coachReturnAuth); setCoachReturnAuth(null); setProfile(null); setScreen('home') }} assistantEnabled={aiEnabled && profile?.assistantEnabled !== false} talksEnabled={talksEnabled} planningEnabled={planningEnabled} onPlanning={() => setScreen('planning')} onStrengthProgram={() => setScreen('strength-program')} onDrylandProgram={() => setScreen('dryland-program')} onDiary={() => setScreen('training-diary')} onCompetitions={() => setScreen('competition-entries')} onCommunity={() => setScreen('community')} onGoals={() => setScreen('goals')} onTalk={() => setScreen('talks')} onHelp={() => setScreen('faq')} onLegal={() => setScreen('legal')} onProfile={() => setScreen('profile')} onLogout={logout}>
       {screen === 'training-diary' && profile && <React.Suspense fallback={<p className="empty" role="status">Öppnar träningsdagboken…</p>}><TrainingDiary code={auth.code} request={apiRequest} initialShortcut={diaryShortcut} onBack={() => setScreen('home')} onGoals={() => setScreen('goals')} /></React.Suspense>}
+      {screen === 'quiz' && quizEnabled && selectedQuizId && <SwimmerQuiz key={`${profile.id}:${selectedQuizId}`}
+        code={auth.code} quizId={selectedQuizId} onBack={() => setScreen('home')} />}
       {gamesEnabled && <>
         {screen === 'game' && <Simpaus code={auth.code} onBack={() => setScreen('home')} />}
         {screen === 'vanda' && <Vandningsmastaren code={auth.code} onBack={() => setScreen('home')} />}
@@ -574,6 +585,8 @@ function App() {
       {screen === 'home' && (
         <Home key={profile?.id || 'guest'} code={auth.code} gamesEnabled={gamesEnabled} onOpenDiary={shortcut => { setDiaryShortcut(shortcut); setScreen('training-diary') }}
           groupChat={profile?.termsAccepted && <React.Suspense fallback={null}><SwimmerGroupChat code={auth.code} target={messageTarget?.channel === 'groups' ? messageTarget : null} onTargetHandled={messageTargetOpened} /></React.Suspense>}
+          quizzes={quizEnabled && <React.Suspense fallback={null}><QuizHomeCard code={auth.code}
+            onOpen={id => { setSelectedQuizId(id); setScreen('quiz') }} /></React.Suspense>}
           onPlanning={planningEnabled ? () => setScreen('planning') : undefined} flightRecord={<FlightRecordHomeCard flight={flight} code={auth.code} request={apiRequest} competitions={competitions} />} feedbackJumpRequest={feedbackJumpRequest} responses={responses} responsesLoaded={responsesLoaded} profile={profile} points={points} onPointsChange={setPoints} onNotificationsRead={dismissNotifications} notifications={notifications} newDevelopmentGoals={newDevelopmentGoals} training={training} workout={workout} competitions={competitions} developmentTalks={talksEnabled ? developmentTalks.filter(talk => talk.swimmerId === profile?.id) : []} availableGames={availableGames} previousGames={previousGames} betaGames={betaGames} onBetaGame={(key) => { setBetaGameKey(key); setScreen('beta-game') }} appFeedbackEnabled={appFeedbackEnabled} starsEnabled={starsEnabled} swimmerEffects={swimmerEffects || profile?.isTestProfile} swimmerThemesEnabled={swimmerThemesEnabled || profile?.isTestProfile} swimmerTheme={swimmerTheme} workoutLocked={workoutLocked} workoutFollowUpDate={workoutFollowUpDate} onWorkoutFollowUp={date => {
             fromWorkoutFollowUp.current = true
             setCheckinActivityDate(date); setHistoricalCheckin(true); setIdentified(true); setScreen('checkin')
@@ -1285,7 +1298,7 @@ function StarProgress({ stars }) {
   return <div className="star-progress" aria-label="Dina stjärnor">{items.map(([key, label]) => <span key={key} className={stars[key] ? 'earned' : ''} title={`${label}: ${stars[key] ? 'klar' : 'inte klar ännu'}`}>{stars[key] ? '★' : '☆'}</span>)}</div>
 }
 
-function Home({ flightRecord, groupChat, gamesEnabled, onOpenDiary, onPlanning, code, feedbackJumpRequest = 0, responses, responsesLoaded = false, profile, points, onPointsChange, notifications, onNotificationsRead, newDevelopmentGoals = [], training, workout, competitions, developmentTalks = [], availableGames, previousGames, betaGames = [], onBetaGame, appFeedbackEnabled, openChatEnabled, starsEnabled, swimmerEffects, swimmerThemesEnabled, swimmerTheme, workoutLocked, workoutFollowUpDate, onWorkoutFollowUp, activeProfilesToday, activityDates, onCommunity, onCommunityChat, onGoals, onTalk, onStrengthProgram, onDrylandProgram, onCompetitions, onGame, onAllTime, onToggleSession, onTogglePlan, onStart, onOpenCheckinHistory }) {
+function Home({ flightRecord, groupChat, quizzes, gamesEnabled, onOpenDiary, onPlanning, code, feedbackJumpRequest = 0, responses, responsesLoaded = false, profile, points, onPointsChange, notifications, onNotificationsRead, newDevelopmentGoals = [], training, workout, competitions, developmentTalks = [], availableGames, previousGames, betaGames = [], onBetaGame, appFeedbackEnabled, openChatEnabled, starsEnabled, swimmerEffects, swimmerThemesEnabled, swimmerTheme, workoutLocked, workoutFollowUpDate, onWorkoutFollowUp, activeProfilesToday, activityDates, onCommunity, onCommunityChat, onGoals, onTalk, onStrengthProgram, onDrylandProgram, onCompetitions, onGame, onAllTime, onToggleSession, onTogglePlan, onStart, onOpenCheckinHistory }) {
   const bonusScope = useRef(null)
   useEffect(() => {
     bonusScope.current = {}
@@ -1419,6 +1432,7 @@ function Home({ flightRecord, groupChat, gamesEnabled, onOpenDiary, onPlanning, 
 
       {profile && pendingDevelopmentTalk && <DevelopmentTalkCard talk={pendingDevelopmentTalk} onOpen={onTalk} />}
       {groupChat}
+      {quizzes}
       {profile && <WorkoutCard workout={workout} locked={workoutLocked} followUpDate={workoutFollowUpDate} onFollowUp={onWorkoutFollowUp} />}
       {flightRecord}
       {profile && newDevelopmentGoals.length > 0 && <NewDevelopmentGoalCard goals={newDevelopmentGoals} onOpen={onGoals} />}
@@ -2903,6 +2917,7 @@ function CoachView({ accountRole = 'coach', responses, profiles, pendingProfiles
   const flightModule = modules?.['flight-record']
   const trendsModule = modules?.trends
   const competitionModule = modules?.competition
+  const quizModule = modules?.quiz
   const [coachProfile, setCoachProfile] = useState(null)
   const coachMessageSeenKey = `simkoll-coach-messages-seen-${coachProfile?.id || String(code || '').slice(-12)}`
   useEffect(() => { if (view !== 'community') return; try { localStorage.setItem(coachMessageSeenKey, String(Date.now())) } catch {} setCoachMessageCount(0) }, [view, coachMessageSeenKey])
@@ -2940,7 +2955,7 @@ function CoachView({ accountRole = 'coach', responses, profiles, pendingProfiles
   const overviewVisible = (key) => key === 'today' || key === 'settings' || navigationSettings.overview?.[key] !== false
   const coachVisible = (key) => (key === 'today' || key === 'settings' || navigationSettings.coach?.[key] !== false)
     && (!Object.hasOwn(CLUB_MODULES, key) || moduleActive(modules?.[key]))
-    && (key !== 'flight-record' || code?.startsWith('coach.'))
+    && ((key !== 'flight-record' && key !== 'quiz') || code?.startsWith('coach.'))
   const overviewItems = COACH_NAV_ITEMS
   const orderedOverviewKeys = [...(navigationSettings.overviewOrder || []), ...overviewItems.map((item) => item.key)].filter((key, index, keys) => keys.indexOf(key) === index)
   const orderedOverviewItems = orderedOverviewKeys.map((key) => overviewItems.find((item) => item.key === key)).filter((item) => item && item.key !== 'community')
@@ -3082,6 +3097,9 @@ function CoachView({ accountRole = 'coach', responses, profiles, pendingProfiles
           <CoachStrengthPrograms key="dryland" programType="dryland" code={code} profiles={groupFilteredProfiles} accountRole={accountRole} aiEnabled={aiEnabled} />
         ) : view === 'games' && currentViewAllowed ? (
           <CoachGameLibrary code={code} />
+        ) : view === 'quiz' && currentViewAllowed ? (
+          <CoachQuizzes key={`${quizModule.scope}:${quizModule.groupIds.join(',')}`} code={code} clubAvailable={quizModule.scope === 'all'}
+            groups={availableGroups.filter(([id]) => moduleAllowsGroup(quizModule, id))} />
         ) : view === 'goals' ? (
           <CoachGoals code={code} profiles={groupFilteredProfiles} aiEnabled={aiEnabled} initialProfileId={goalNavigation?.profileId || ''} initialGoalId={goalNavigation?.goalId || ''} initialCreate={goalNavigation?.create === true} navigationKey={goalNavigation?.key || 0} />
         ) : view === 'talks' && showTalks ? (

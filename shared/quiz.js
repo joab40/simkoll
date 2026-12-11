@@ -1,0 +1,44 @@
+import { trainingGroupId } from './club-modules.js'
+
+export const QUIZ_LIMITS = Object.freeze({ title: 100, questions: 20, prompt: 240, option: 100, options: 4, explanation: 320 })
+
+export function normalizeQuizDraft(value, { publish = false } = {}) {
+  const { title, targetGroups, questions } = value ?? {}
+  const trim = input => typeof input === 'string' ? input.trim() : ''
+  const name = trim(title)
+  if (!name || name.length > QUIZ_LIMITS.title) throw new Error('Ge quizet en titel på högst 100 tecken.')
+  if (!Array.isArray(targetGroups) || targetGroups.length > 100
+    || targetGroups.some(group => typeof group !== 'string' || group !== trainingGroupId(group))) {
+    throw new Error('Kontrollera valda träningsgrupper.')
+  }
+  if (!Array.isArray(questions) || !questions.length || questions.length > QUIZ_LIMITS.questions) {
+    throw new Error('Ett quiz behöver 1–20 frågor.')
+  }
+  return {
+    title: name,
+    targetGroups: [...new Set(targetGroups)],
+    questions: questions.map((question, index) => {
+      const { options, correctIndex } = question ?? {}
+      const prompt = trim(question?.prompt)
+      const explanation = trim(question?.explanation)
+      const label = `Fråga ${index + 1}`
+      if (prompt.length > QUIZ_LIMITS.prompt || explanation.length > QUIZ_LIMITS.explanation
+        || !Array.isArray(options) || options.length < 2 || options.length > QUIZ_LIMITS.options
+        || options.some(option => typeof option !== 'string' || option.trim().length > QUIZ_LIMITS.option)) {
+        throw new Error(`${label} behöver 2–4 svarsalternativ och kortare texter.`)
+      }
+      const choices = options.map(trim)
+      const correct = Number.isInteger(correctIndex) && correctIndex >= 0 && correctIndex < choices.length ? correctIndex : null
+      if (publish) {
+        if (!prompt || choices.some(option => !option)) throw new Error(`Fyll i frågan och alla svarsalternativ i ${label.toLowerCase()}.`)
+        if (new Set(choices.map(option => option.toLocaleLowerCase('sv-SE'))).size !== choices.length) {
+          throw new Error(`${label} har två likadana svarsalternativ.`)
+        }
+        if (correct == null) throw new Error(`Markera rätt svar i ${label.toLowerCase()}.`)
+      }
+      return { prompt, options: choices, correctIndex: correct, explanation }
+    }),
+  }
+}
+
+export const quizOptionLabel = index => String.fromCharCode(65 + index)
