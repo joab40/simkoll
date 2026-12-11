@@ -61,3 +61,7 @@
 .talk-editor-delete summary { cursor: pointer; }
 .talk-editor-delete button { margin-top: 10px; }
 @media (max-width: 620px) { .talk-editor-dates { grid-template-columns: 1fr; } .talk-editor-actions > button { width: 100%; } }
+.talk-editor-archive { display: grid; gap: 10px; }
+.talk-editor-archive section { padding: 14px; border: 1px solid #d5e5de; border-radius: 12px; }
+.talk-editor-archive h4 { margin: 0 0 6px; }
+.talk-editor-archive p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }

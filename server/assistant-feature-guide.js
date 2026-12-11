@@ -1,16 +1,18 @@
 import { COACH_NAV_ITEMS } from '../shared/coach-navigation.js'
+import { CLUB_MODULES, moduleActive } from '../shared/club-modules.js'
 
 const coachRoleName = (role) => role === 'superadmin' ? 'Superadmin' : role === 'head_coach' ? 'Huvudtränare' : 'Tränare'
 const settingEnabled = (settings, key) => settings ? settings[key] !== false : null
 
-export function buildCoachAssistantFeatureSnapshot({ accountRole = 'coach', webappSettings, personalSettingsEnabled = false, personalSettings = {}, developmentTalksEnabled = true, pushSettings, openChatSettings } = {}) {
+export function buildCoachAssistantFeatureSnapshot({ accountRole = 'coach', webappSettings, personalSettingsEnabled = false, personalSettings = {}, developmentTalksEnabled = true, modules, pushSettings, openChatSettings } = {}) {
   const elevated = accountRole === 'head_coach' || accountRole === 'superadmin'
   const usesPersonalSettings = elevated && personalSettingsEnabled
   const effective = usesPersonalSettings
     ? { ...webappSettings, ...personalSettings, coach: { ...(webappSettings?.coach || {}), ...(personalSettings?.coach || {}) }, overview: { ...(webappSettings?.overview || {}), ...(personalSettings?.overview || {}) } }
     : webappSettings
   const nav = COACH_NAV_ITEMS.map(({ key, label }) => {
-    const inMenu = key === 'today' ? true : settingEnabled(effective ? (effective.coach || {}) : null, key)
+    const disabledByModule = modules && Object.hasOwn(CLUB_MODULES, key) && !moduleActive(modules[key])
+    const inMenu = disabledByModule ? false : key === 'today' ? true : settingEnabled(effective ? (effective.coach || {}) : null, key)
     const overviewSetting = key === 'community' ? false : key === 'today' ? true : settingEnabled(effective ? (effective.overview || {}) : null, key)
     return { key, label, inMenu, ...(key === 'community' ? { headerShortcut: inMenu } : {}), overviewShortcut: inMenu === false || overviewSetting === false ? false : inMenu === null || overviewSetting === null ? null : true }
   })
@@ -20,7 +22,7 @@ export function buildCoachAssistantFeatureSnapshot({ accountRole = 'coach', weba
     { feature: 'Veckoplanering i simmarvyn', enabled: settingEnabled(swimmerSettings, 'planning') },
     { feature: 'Dagens pass i simmarvyn', enabled: settingEnabled(swimmerSettings, 'workout') },
     { feature: 'Tävlingsresultat i simmarvyn', enabled: settingEnabled(swimmerSettings, 'competition') },
-    { feature: 'Utvecklingssamtal i simmarvyn', enabled: developmentTalksEnabled },
+    { feature: 'Utvecklingssamtal i simmarvyn', enabled: modules ? moduleActive(modules.talks) : developmentTalksEnabled },
     { feature: 'Veckans spel i simmarvyn', enabled: settingEnabled(swimmerSettings, 'games') },
     { feature: 'Pepp och meddelanden i simmarvyn', enabled: settingEnabled(swimmerSettings, 'community') },
     { feature: 'Träningsstjärnor i simmarvyn', enabled: settingEnabled(swimmerSettings, 'stars') },

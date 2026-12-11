@@ -236,6 +236,30 @@ test('personal active coaches can configure visibility independently of viewing 
   assert.deepEqual((await call({ code: coach, profileId: id })).data, { offered: true })
 })
 
+test('module scope protects direct Flight Record access without replacing accepted offers', async t => {
+  const { profile, calls, appSettings } = dbFixture(t, { state: 'active' })
+  profile.training_group = 'junior'
+  const key = 'module_flight_record'
+  appSettings.set(key, { scope: 'off' })
+  assert.equal((await call()).data.offered, false)
+  assert.equal((await call({ mode: 'chart' })).code, 403)
+  assert.equal((await call({ method: 'POST', body: { choice: 'later', offerId: offer } })).code, 403)
+  assert.equal((await call({ code: coach, mode: 'data', profileId: id })).code, 403)
+  assert.equal((await call({ code: coach, mode: 'defaults' })).code, 403)
+  assert.equal((await call({ code: coach, method: 'POST', profileId: id, body: { offered: false } })).code, 403)
+  assert.ok(calls.every(call => ['coach_accounts', 'app_settings', 'profile_sessions', 'profiles'].includes(call.table) && call.method === 'GET'))
+
+  appSettings.set(key, { scope: 'groups', groupIds: ['ungdom_svart'] })
+  assert.equal((await call()).data.offered, false)
+  assert.equal((await call({ code: coach, profileId: id })).code, 403)
+  assert.equal((await call({ code: coach, mode: 'defaults', query: { group: 'junior' } })).code, 403)
+  assert.equal(profile.flight_record_offer_id, offer)
+  assert.equal(profile.flight_record_choice, 'active')
+  appSettings.set(key, { scope: 'groups', groupIds: ['junior'] })
+  assert.deepEqual((await call()).data, { offered: true, offerId: offer, choice: 'active' })
+  assert.equal((await call({ mode: 'chart' })).code, 200)
+})
+
 test('an active offer is required; decline stays reversible, revocation cancels old choices, and writes use the session profile', async (t) => {
   const { profile, calls } = dbFixture(t)
   assert.equal((await call({ profileId: other })).data.offerId, offer)
@@ -474,6 +498,16 @@ test('group overview batches diary reads while preserving each approved swimmerâ
       assert.equal(batchCalls.filter(row => row.table === 'daily_workouts').length, 1)
     })
   }
+})
+
+test('the Flight Record overview skips calculations for swimmers outside the enabled groups', async t => {
+  const { profile, calls, appSettings } = dbFixture(t, { extraProfile: { id: other, training_group: 'ungdom_svart' } })
+  profile.training_group = 'junior'
+  appSettings.set('module_flight_record', { scope: 'groups', groupIds: ['junior'] })
+  const result = await call({ code: coach, mode: 'overview', query: { ids: `${id},${other}`, end: today, days: '14' } })
+  assert.equal(result.code, 200)
+  assert.deepEqual(result.data.profiles.map(row => row.id), [id])
+  assert.ok(calls.filter(row => row.table === 'responses').every(row => !row.query.get('profile_id')?.includes(other)))
 })
 
 test('group curve respects coverage thresholds and never treats missing values as zero', () => {

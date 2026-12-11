@@ -7,6 +7,7 @@ import { developmentTalkQuestions, TALK_FIELD_LABELS } from '../shared/developme
 import { detectGoalPersonalData } from '../shared/goal-privacy.js'
 import { TALK_PERIODS, talkHistoryStart, talkAgreementText } from '../shared/talk-history.js'
 import { loadSwimTimes } from './swim-times.js'
+import { requireModule } from './club-modules.js'
 import { comparableSwimTimes, formatTrainingTime } from '../shared/swim-times.js'
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -80,6 +81,7 @@ export async function loadTalkAgreementContext(body, deps = {}) {
   if (!profileResult.ok) throw fail('Simmarprofilen kunde inte hämtas.', 502)
   const profile = (await profileResult.json())[0]
   if (!profile) throw fail('Simmaren är inte längre aktiv och godkänd.', 404)
+  if (deps.talkModule) requireModule('talks', deps.talkModule, profile.training_group)
   const selected = body.sources
   if (!selected || ['preparations', 'history', 'reflections', 'sleep'].some((key) => typeof selected[key] !== 'boolean')) throw fail('Välj vilka underlag som ska användas.')
   if (preparation && (!selected.preparations || !selected.history)) throw fail('Samtalsunderlaget behöver både simmarens förberedelser och träningshistorik.')

@@ -15,10 +15,7 @@ export const builtInFlightDefaults = {
   minSwimmers: 3,
 }
 
-export function flightGroupId(value) {
-  const id = String(value ?? '').trim().toLowerCase().replace(/^ungdoms? (orange|svart)$/, 'ungdom_$1')
-  return /^[a-z0-9_]{1,48}$/.test(id) ? id : null
-}
+export { trainingGroupId as flightGroupId } from './club-modules.js'
 
 export function validateFlightDefaults(value) {
   const weights = validateFlightWeights(value?.weights)

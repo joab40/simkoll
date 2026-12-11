@@ -121,14 +121,23 @@ test('competition push is limited to active swimmers in the selected groups', as
 
 test('development talk push targets only the intended swimmer and stays generic', async () => {
   const delivered = []
+  let moduleSetting
   globalThis.fetch = async (url) => {
     const path = String(url).split('/rest/v1/')[1]
+    if (path.includes('module_development_talks')) return reply(moduleSetting ? [{ setting_key: 'module_development_talks', setting_value: moduleSetting }] : [])
     if (path.startsWith('app_settings')) return reply([{ setting_value: { enabled: true, developmentTalks: true } }])
     if (path.startsWith('push_subscriptions')) { assert(path.includes('development_talks=eq.true&profile_id=eq.swimmer-a')); return reply([row('device-a', 'swimmer-a')]) }
     if (path.startsWith('profiles')) return reply([{ id: 'swimmer-a', training_group: 'junior' }])
     throw new Error(`Unexpected path: ${path}`)
   }
-  await deliverCategoryPush({ category: 'developmentTalks', id: 'talk-a', profileId: 'swimmer-a' }, async (_sub, payload) => delivered.push(JSON.parse(payload)))
+  const deliver = () => deliverCategoryPush({ category: 'developmentTalks', id: 'talk-a', profileId: 'swimmer-a' }, async (_sub, payload) => delivered.push(JSON.parse(payload)))
+  moduleSetting = { scope: 'groups', groupIds: ['ungdom_svart'] }
+  await deliver()
+  moduleSetting = { scope: 'off' }
+  await deliver()
+  assert.equal(delivered.length, 0)
+  moduleSetting = { scope: 'groups', groupIds: ['junior'] }
+  await deliver()
   assert.equal(delivered.length, 1)
   assert.equal(delivered[0].screen, 'talks')
   assert.equal(delivered[0].talkId, 'talk-a')

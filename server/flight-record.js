@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import { sendJson, supabaseRequest } from './supabase.js'
 import { coachFromRequest } from './coach-auth.js'
+import { loadClubSettings, requireModule } from './club-modules.js'
+import { moduleAllowsGroup } from '../shared/club-modules.js'
 import { getSessionProfile, stockholmDate } from './profile-auth.js'
 import { writeAuditLog } from './audit.js'
 import { analyticsRows } from './analytics-rows.js'
@@ -201,12 +203,16 @@ async function loadFlightRecord(profile, end, { chartOnly = false, chartDays = F
   }
 }
 
-async function coachAccess(request, response) {
-  const coach = coachFromRequest(request)
-  if (!coach || !isTimeId(coach.sub)) return sendJson(response, 403, { error: 'Logga in med ditt personliga tränarkonto.' })
+async function coachAccess(request, response, coach, moduleSetting) {
   const profileId = request.query.profileId
   if (!isTimeId(profileId)) return sendJson(response, 400, { error: 'Välj en giltig simmarprofil.' })
-  const endpoint = `profiles?id=eq.${profileId}&${configuredProfile}&select=flight_record_offer_id`
+  let endpoint = `${profileEndpoint(profileId)}&select=flight_record_offer_id`
+  if (moduleSetting.scope === 'groups') {
+    const [profile] = await checkAccessResult(await supabaseRequest(`${profileEndpoint(profileId)}&select=training_group&limit=1`))
+    if (!profile) return sendJson(response, 404, { error: 'Simmarprofilen är inte aktiv och godkänd.' })
+    requireModule('flight-record', moduleSetting, profile.training_group)
+    endpoint += `&training_group=eq.${encodeURIComponent(profile.training_group)}`
+  }
   let row
   if (request.method === 'POST') {
     const offered = request.body?.offered
@@ -282,13 +288,18 @@ async function loadCoachProfile(endpoint) {
 
 async function loadChartForSwimmer(response, profile) {
   const data = await loadFlightRecord(profile, stockholmDate(), { chartOnly: true, includeWeekType: true })
-  const live = await supabaseRequest(`${profileEndpoint(profile.id)}&flight_record_offer_id=eq.${profile.flight_record_offer_id}&${activeOffer}&select=id&limit=1`)
+  const [live, { modules }] = await Promise.all([
+    supabaseRequest(`${profileEndpoint(profile.id)}&flight_record_offer_id=eq.${profile.flight_record_offer_id}&${activeOffer}&select=id,training_group&limit=1`),
+    loadClubSettings(),
+  ])
   if (!live.ok) return sendJson(response, 502, { error: 'Flight Records åtkomst kunde inte kontrolleras. Försök igen.' })
-  if (!(await live.json()).length) return sendJson(response, 403, { error: 'Flight Record har stängts av.' })
+  const [row] = await live.json()
+  if (!row) return sendJson(response, 403, { error: 'Flight Record har stängts av.' })
+  requireModule('flight-record', modules['flight-record'], row.training_group)
   return sendJson(response, 200, data)
 }
 
-async function coachFlightOverview(request, response) {
+async function coachFlightOverview(request, response, moduleSetting) {
   const { end, days } = request.query
   const chartDays = days === undefined ? defaultCoachOverviewDays : FLIGHT_PERIODS.find(period => String(period) === days)
   if (!chartDays) return sendJson(response, 400, { error: 'Välj 14, 28 eller 90 dagar för gruppkurvan.' })
@@ -298,10 +309,11 @@ async function coachFlightOverview(request, response) {
     return sendJson(response, 400, { error: 'Välj en giltig dag och giltiga simmarprofiler.' })
   }
   const rows = await checkAccessResult(await supabaseRequest(`profiles?id=in.(${ids.join(',')})&${configuredProfile}&${acceptedTerms}&is_test_profile=eq.false&select=id,training_group,flight_record_weights,${sleepGoalField},${taperWeightField},${boostSettingsField},${pbSettingsField},${presentationField}`), 142)
-  const defaults = await loadFlightDefaults(rows.map(row => row.training_group))
+  const eligible = rows.filter(profile => moduleAllowsGroup(moduleSetting, profile.training_group))
+  const defaults = await loadFlightDefaults(eligible.map(row => row.training_group))
   const planningCache = new Map()
   const readProfileRows = createFlightOverviewReader()
-  const profiles = await Promise.all(rows.map(async profile => {
+  const profiles = await Promise.all(eligible.map(async profile => {
     const group = flightGroupId(profile.training_group)
     const model = { id: profile.id, group, minSwimmers: (defaults.group(group) ?? defaults.club).minSwimmers }
     try {
@@ -314,12 +326,14 @@ async function coachFlightOverview(request, response) {
   return sendJson(response, 200, { profiles, clubMinSwimmers: defaults.club.minSwimmers })
 }
 
-async function coachFlight(request, response, mode, coach) {
+async function coachFlight(request, response, mode, coach, moduleSetting) {
   const { profileId } = request.query
   if (!isTimeId(profileId)) return sendJson(response, 400, { error: 'Välj en giltig simmarprofil.' })
-  const endpoint = `${profileEndpoint(profileId)}&${acceptedTerms}`
+  let endpoint = `${profileEndpoint(profileId)}&${acceptedTerms}`
   const profile = await loadCoachProfile(endpoint)
   if (!profile) return sendJson(response, 404, { error: 'Simmarprofilen är inte tillgänglig.' })
+  requireModule('flight-record', moduleSetting, profile.training_group)
+  if (moduleSetting.scope === 'groups') endpoint += `&training_group=eq.${encodeURIComponent(profile.training_group)}`
   if (mode === 'weights') return saveWeights(request, response, endpoint, profile, coach)
   if (mode === 'preview') return sendJson(response, 200, await loadFlightRecord(profile, stockholmDate(), { chartOnly: true, preview: true }))
   if (mode === 'presentation') {
@@ -366,25 +380,34 @@ export async function handleFlightRecord(request, response, role) {
     return sendJson(response, 405, { error: 'Åtgärden stöds inte.' })
   }
   try {
-    if (role === 'coach' && mode === 'status') return await coachAccess(request, response)
-    if (coachOnly.includes(mode)) {
+    if (coachOnly.includes(mode) || (role === 'coach' && mode === 'status')) {
       const coach = role === 'coach' && coachFromRequest(request)
       if (!isTimeId(coach?.sub)) return sendJson(response, 403, { error: 'Logga in med ditt personliga tränarkonto.' })
-      if (mode === 'defaults') return sendJson(response, 200, await coachFlightDefaults(request, coach))
-      if (mode === 'overview') return await coachFlightOverview(request, response)
-      return await coachFlight(request, response, mode, coach)
+      const { modules } = await loadClubSettings()
+      const setting = modules['flight-record']
+      requireModule('flight-record', setting)
+      if (mode === 'status') return await coachAccess(request, response, coach, setting)
+      if (mode === 'defaults') return sendJson(response, 200, await coachFlightDefaults(request, coach, setting))
+      if (mode === 'overview') return await coachFlightOverview(request, response, setting)
+      return await coachFlight(request, response, mode, coach, setting)
     }
     if (role !== 'swimmer') return sendJson(response, 403, { error: 'Formresan öppnas från simmarens egen profil.' })
     const profile = await getSessionProfile(request)
     if (!profile || !isTimeId(profile.id) || !profile.terms_accepted_at) return sendJson(response, 403, { error: 'Logga in på din simmarprofil.' })
+    const { modules } = await loadClubSettings()
+    const setting = modules['flight-record']
     const ownAccess = access(profile)
-    if (request.method === 'GET' && mode === 'status') return sendJson(response, 200, ownAccess)
+    if (request.method === 'GET' && mode === 'status') {
+      return sendJson(response, 200, moduleAllowsGroup(setting, profile.training_group) ? ownAccess : access(null))
+    }
+    requireModule('flight-record', setting, profile.training_group)
     if (request.method === 'POST') {
       const { choice, offerId } = request.body ?? {}
       if (!['active', 'later'].includes(choice) || !isTimeId(offerId)) return sendJson(response, 400, { error: 'Välj Aktivera eller Inte nu.' })
       if (!ownAccess.offered || offerId !== ownAccess.offerId) return sendJson(response, 409, { error: 'Erbjudandet har ändrats. Hämta inställningen igen.' })
       // Match the exact current offer. A revoke/re-offer cannot apply an old choice.
-      const endpoint = `${profileEndpoint(profile.id)}&flight_record_offer_id=eq.${offerId}&select=${accessFields}`
+      let endpoint = `${profileEndpoint(profile.id)}&flight_record_offer_id=eq.${offerId}&select=${accessFields}`
+      if (setting.scope === 'groups') endpoint += `&training_group=eq.${encodeURIComponent(profile.training_group)}`
       const [updated] = await checkAccessResult(await supabaseRequest(endpoint, {
         method: 'PATCH', headers: returning, body: JSON.stringify({ flight_record_choice: choice }),
       }))

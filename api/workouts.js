@@ -19,6 +19,7 @@ import { assistantChatDefaultModel, assistantChatFaq, assistantChatRequest, assi
 import { assistantCompetitionResults, assistantDataPeriod, assistantDiary, assistantLoginActivity, assistantPracticeTimes, assistantRecentAchievements } from '../server/assistant-swimmer-data.js'
 import { loadFeaturedGamePublication } from '../server/game-schedule.js'
 import { buildCoachAssistantFeatureSnapshot, COACH_ASSISTANT_FEATURE_GUIDE } from '../server/assistant-feature-guide.js'
+import { MODULE_SETTING_KEYS, resolveClubModules } from '../server/club-modules.js'
 import { sendCompetitionEntryReminder } from '../server/competition-entry-reminder.js'
 import { queueCategoryPush, queueMessagePush } from '../server/web-push.js'
 import { createHash, randomUUID } from 'node:crypto'
@@ -93,16 +94,15 @@ async function cachedAssistantCalendarActivities() {
 async function loadCoachAssistantFeatureSnapshot(request) {
   const actor = coachFromRequest(request)
   const hasPersonalSettings = actor && ['head_coach', 'superadmin'].includes(actor.role)
-  const keys = actor?.role === 'superadmin' ? 'webapp,development_talks,web_push' : 'webapp,development_talks'
+  const keys = ['webapp', ...MODULE_SETTING_KEYS, ...(actor?.role === 'superadmin' ? ['web_push'] : [])]
   const [settingsResult, accountResult] = await Promise.all([
-    supabaseRequest(`app_settings?setting_key=in.(${keys})&select=setting_key,setting_value`),
+    supabaseRequest(`app_settings?setting_key=in.(${keys.join(',')})&select=setting_key,setting_value`),
     hasPersonalSettings ? supabaseRequest(`coach_accounts?id=eq.${encodeURIComponent(actor.sub)}&select=role,personal_settings_enabled,personal_settings&limit=1`).catch(() => null) : null,
   ])
   if (!settingsResult.ok) return null
   const rows = await settingsResult.json()
   const setting = (key) => rows.find((item) => item.setting_key === key)?.setting_value || {}
   const webappSettings = setting('webapp')
-  const developmentTalks = setting('development_talks')
   const pushSettings = setting('web_push')
   let personalSettingsEnabled = false
   let personalSettings = {}
@@ -118,7 +118,7 @@ async function loadCoachAssistantFeatureSnapshot(request) {
     webappSettings,
     personalSettingsEnabled,
     personalSettings,
-    developmentTalksEnabled: developmentTalks.enabled !== false,
+    modules: resolveClubModules(rows),
     pushSettings: actor?.role === 'superadmin' ? pushSettings : null,
     openChatSettings: webappSettings.openChat || null,
   })

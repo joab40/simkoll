@@ -4,6 +4,8 @@ import { waitUntil } from '@vercel/functions'
 import { supabaseRequest } from './supabase.js'
 import { canReadCompetition, competitionScope } from './competition-participation.js'
 import { competitionIncludesSwimmer } from '../shared/competition-participation.js'
+import { loadClubSettings } from './club-modules.js'
+import { moduleActive, moduleAllowsGroup } from '../shared/club-modules.js'
 
 export const pushDefaults = { enabled: false, coachMessages: true, privateMessages: true, developmentTalks: true, competitionEntries: true, publishedWorkouts: true, checkinReminders: { missingCheckin: false, afterTraining: false } }
 export const endpointHash = (endpoint) => createHash('sha256').update(endpoint).digest('hex')
@@ -241,6 +243,8 @@ export async function deliverCategoryPush(event, send) {
   if (['developmentTalks', 'developmentGoals'].includes(event.category) && !event.profileId) return
   const settings = await readPushSettings()
   if (!settings.enabled || settings[notification.setting || event.category] === false) return
+  const talkModule = event.category === 'developmentTalks' ? (await loadClubSettings()).modules.talks : null
+  if (talkModule && !moduleActive(talkModule)) return
   const profileFilter = event.profileId
     ? `&profile_id=eq.${encodeURIComponent(event.profileId)}`
     : '&profile_id=not.is.null'
@@ -256,6 +260,7 @@ export async function deliverCategoryPush(event, send) {
     const profile = activeProfiles.get(row.profile_id)
     if (!profile) return false
     if (event.profileId && row.profile_id !== event.profileId) return false
+    if (talkModule && !moduleAllowsGroup(talkModule, profile.training_group)) return false
     if (event.category === 'competitionEntries') return competitionIncludesSwimmer({ targetGroups, participantOverrides: event.participantOverrides }, { id: profile.id, trainingGroup: profile.training_group })
     return !targetGroups.length || targetGroups.includes(profile.training_group)
   })

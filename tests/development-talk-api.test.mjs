@@ -22,6 +22,7 @@ test('an inactive development talk can be switched on again', async () => {
   globalThis.fetch = async (url, options = {}) => {
     const path = String(url).split('/rest/v1/')[1]
     requests.push({ path, options })
+    if (path.startsWith('app_settings?')) return Response.json([])
     if (!options.method) {
       assert.match(path, /select=status,enabled,swimmer_id/)
       return { ok: true, status: 200, json: async () => [{ status: 'prepared', enabled: false, swimmer_id: 'swimmer-a' }] }
@@ -48,22 +49,54 @@ test('an inactive development talk can be switched on again', async () => {
 
 const talkId = '11111111-1111-4111-8111-111111111111'
 const swimmerId = '22222222-2222-4222-8222-222222222222'
-function fixture(status = 'prepared', swimmerAnswers = { goals: 'Mitt eget svar' }) {
+function fixture(status = 'prepared', swimmerAnswers = { goals: 'Mitt eget svar' }, { moduleSetting, trainingGroup = 'junior', reads = [] } = {}) {
   let row = { id: talkId, swimmer_id: swimmerId, meeting_date: '2026-10-20', updated_at: '2026-10-20T08:00:00Z', enabled: true, status, swimmer_answers: swimmerAnswers, coach_notes: { summary: 'Privat' }, agreement: { summary: 'Gemensamt' } }
   const writes = []
   globalThis.fetch = async (url, options = {}) => {
     const path = String(url).split('/rest/v1/')[1]
     const reply = (data) => ({ ok: true, status: 200, json: async () => data, text: async () => '' })
     if (path.startsWith('profile_sessions?')) return reply([{ profile_id: swimmerId }])
-    if (path.startsWith('profiles?')) return reply([{ id: swimmerId, active: true, approval_status: 'approved' }])
-    if (path.startsWith('app_settings?')) return reply([{ setting_value: { enabled: true } }])
+    if (path.startsWith('profiles?')) return reply([{ id: swimmerId, training_group: trainingGroup, active: true, approval_status: 'approved' }])
+    if (path.startsWith('app_settings?')) return reply(moduleSetting ? [{ setting_key: 'module_development_talks', setting_value: moduleSetting }] : [])
     if (path.startsWith('audit_logs')) return reply([])
     assert.ok(path.startsWith('development_talks?'), path)
     if (options.method === 'PATCH') { const body = JSON.parse(options.body); writes.push(body); if (path.includes('updated_at=eq.') && !path.includes(encodeURIComponent(row.updated_at))) return reply([]); row = { ...row, ...body } }
+    else reads.push(path)
     return reply([row])
   }
   return writes
 }
+
+test('a disabled conversation module pauses editing and home lookups while keeping permitted history', async () => {
+  const reads = []
+  const writes = fixture('prepared', { goals: 'Ett sparat svar' }, { moduleSetting: { scope: 'off' }, reads })
+  const saved = await call({ action: 'update-talk', id: talkId, coachNotes: { summary: 'Försök' } })
+  assert.equal(saved.code, 403)
+  assert.equal((await call({ action: 'mark-talk-viewed', id: talkId }, { swimmer: true })).code, 403)
+  assert.equal((await call({ action: 'save-talk', id: talkId }, { swimmer: true })).code, 403)
+  const pending = await call(null, { swimmer: true, method: 'GET', query: { talks: 'true', pending: 'true' } })
+  assert.deepEqual(pending.data, { talks: [], globalEnabled: false })
+  assert.deepEqual(reads, [])
+  assert.deepEqual(writes, [])
+  const history = await call(null, { swimmer: true, method: 'GET', query: { talks: 'true' } })
+  assert.equal(history.data.globalEnabled, false)
+  assert.equal(history.data.talks[0].swimmerAnswers.goals, 'Ett sparat svar')
+  assert.equal(history.data.talks[0].coachNotes, undefined)
+  assert.match(reads[0], new RegExp(`swimmer_id=eq.${swimmerId}`))
+})
+
+test('conversation changes use the saved swimmer group, including legacy names', async () => {
+  const setting = { scope: 'groups', groupIds: ['ungdom_svart'] }
+  const coachEdit = { action: 'update-talk', id: talkId, coachNotes: { summary: 'Ny anteckning' }, groupId: 'ungdom_svart' }
+  const deniedWrites = fixture('prepared', {}, { moduleSetting: setting, trainingGroup: 'junior' })
+  assert.equal((await call(coachEdit)).code, 403)
+  assert.equal((await call({ action: 'toggle-talk', id: talkId, enabled: false })).code, 403)
+  assert.equal((await call({ action: 'delete-talk', id: talkId })).code, 403)
+  assert.deepEqual(deniedWrites, [])
+  const allowedWrites = fixture('prepared', {}, { moduleSetting: setting, trainingGroup: 'Ungdom Svart' })
+  assert.equal((await call(coachEdit)).code, 200)
+  assert.equal(allowedWrites.length, 1)
+})
 
 test('saving coach notes preserves readiness and swimmer answers', async () => {
   const writes = fixture()

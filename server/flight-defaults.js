@@ -1,6 +1,7 @@
 import { supabaseRequest } from './supabase.js'
 import { builtInFlightDefaults, flightGroupId, validateFlightDefaults } from '../shared/flight-defaults.js'
 import { writeAuditLog } from './audit.js'
+import { requireModule } from './club-modules.js'
 
 const clubKey = 'flight_record_defaults'
 const groupKey = (group) => `flight_record_group_${group}`
@@ -22,10 +23,11 @@ export async function loadFlightDefaults(groups) {
   return { club, group: (group) => rows.get(groupKey(flightGroupId(group))) ?? null }
 }
 
-export async function coachFlightDefaults(request, coach) {
+export async function coachFlightDefaults(request, coach, moduleSetting) {
   const scope = request.query.group
   const group = scope === undefined ? null : flightGroupId(scope)
   if (scope !== undefined && (typeof scope !== 'string' || scope !== group)) throw fail('Välj en giltig träningsgrupp.', 400)
+  if (group && moduleSetting) requireModule('flight-record', moduleSetting, group)
   const canEdit = Boolean(group) || canManageClub(coach)
   if (request.method === 'POST') {
     if (!canEdit) throw fail('Huvudtränare och superadmin ändrar klubbens standardvärden.', 403)

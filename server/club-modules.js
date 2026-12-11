@@ -1,0 +1,69 @@
+import { CLUB_MODULES, moduleActive, moduleAllowsGroup, trainingGroupId } from '../shared/club-modules.js'
+import { writeAuditLog } from './audit.js'
+import { supabaseRequest } from './supabase.js'
+
+const settingKeys = { talks: 'module_development_talks', 'flight-record': 'module_flight_record' }
+export const MODULE_SETTING_KEYS = ['development_talks', ...Object.values(settingKeys)]
+const fail = (status, message) => Object.assign(new Error(message), { status })
+
+function parseModuleSetting(value) {
+  if (!['off', 'groups', 'all'].includes(value?.scope)) throw fail(400, 'Välj hur modulen ska aktiveras.')
+  if (value.scope !== 'groups') return { scope: value.scope, groupIds: [] }
+  const { groupIds } = value
+  if (!Array.isArray(groupIds) || !groupIds.length || groupIds.length > 100
+    || !groupIds.every(id => typeof id === 'string' && id === trainingGroupId(id))) {
+    throw fail(400, 'Välj minst en giltig träningsgrupp.')
+  }
+  return { scope: 'groups', groupIds: [...new Set(groupIds)] }
+}
+
+export function resolveClubModules(rows) {
+  const settings = new Map(rows.map(row => [row.setting_key, row.setting_value]))
+  return Object.fromEntries(Object.entries(settingKeys).map(([id, key]) => {
+    if (settings.has(key)) {
+      try { return [id, parseModuleSetting(settings.get(key))] }
+      catch { return [id, { scope: 'off', groupIds: [] }] }
+    }
+    const disabled = id === 'talks' && settings.get('development_talks')?.enabled === false
+    return [id, { scope: disabled ? 'off' : 'all', groupIds: [] }]
+  }))
+}
+
+export async function loadClubSettings({ includeWebapp = false } = {}) {
+  const keys = includeWebapp ? ['webapp', ...MODULE_SETTING_KEYS] : MODULE_SETTING_KEYS
+  const response = await supabaseRequest(`app_settings?setting_key=in.(${keys.join(',')})&select=setting_key,setting_value`)
+  if (!response.ok) throw fail(503, 'Klubbens inställningar kunde inte hämtas. Försök igen.')
+  const rows = await response.json()
+  return {
+    modules: resolveClubModules(rows),
+    webapp: rows.find(row => row.setting_key === 'webapp')?.setting_value ?? {},
+  }
+}
+
+export function requireModule(id, setting, ...group) {
+  if (!moduleActive(setting)) throw fail(403, `Modulen ${CLUB_MODULES[id]} är avstängd för klubben.`)
+  if (group.length && !moduleAllowsGroup(setting, group[0])) {
+    throw fail(403, `Modulen ${CLUB_MODULES[id]} är inte aktiv för den här träningsgruppen.`)
+  }
+}
+
+export async function saveClubModule(request, actor) {
+  if (actor?.role !== 'superadmin') throw fail(403, 'Endast superadmin kan aktivera och stänga av moduler.')
+  const { module, setting } = request.body
+  if (typeof module !== 'string' || !Object.hasOwn(settingKeys, module)) throw fail(400, 'Välj en modul.')
+  const config = parseModuleSetting(setting)
+  if (config.scope === 'groups') {
+    const result = await supabaseRequest(`training_groups?id=in.(${config.groupIds.join(',')})&active=eq.true&select=id`)
+    if (!result.ok) throw fail(502, 'Träningsgrupperna kunde inte kontrolleras.')
+    const groups = new Set((await result.json()).map(row => row.id))
+    if (config.groupIds.some(id => !groups.has(id))) throw fail(400, 'Välj aktiva träningsgrupper.')
+  }
+  const saved = await supabaseRequest('app_settings?on_conflict=setting_key', {
+    method: 'POST',
+    headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+    body: JSON.stringify({ setting_key: settingKeys[module], setting_value: config, updated_at: new Date().toISOString() }),
+  })
+  if (!saved.ok) throw fail(502, 'Modulinställningen kunde inte sparas. Försök igen.')
+  await writeAuditLog(request, { eventType: 'club_module_settings', role: 'coach', details: { module, ...config, coachAccountId: actor.sub } })
+  return { module, setting: config }
+}
