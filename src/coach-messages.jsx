@@ -88,11 +88,14 @@ function PrivateInbox({ code, profiles, initialRecipientId, active, request, isU
   </section>
 }
 
-export default function CoachMessages({ code, accountId, profiles = [], initialRecipientId = '', groupChatTarget, onGroupChatOpened, request = apiRequest }) {
-  const first = groupChatTarget ? 'groups' : initialRecipientId ? 'private' : 'info'
+export default function CoachMessages({ code, accountId, profiles = [], initialRecipientId = '', messageTarget, onMessageTargetOpened, onMessageGroupsChange, request = apiRequest }) {
+  const first = messageTarget?.channel ?? (initialRecipientId ? 'private' : 'info')
   const [tab, setTab] = useState(first), [visited, setVisited] = useState([first])
   const groupChat = useGroupChats(code, request)
   const groupUnread = unreadGroupMessages(groupChat.data?.groups)
+  useEffect(() => {
+    if (groupChat.data) onMessageGroupsChange?.(groupChat.data.groups)
+  }, [groupChat.data, onMessageGroupsChange])
   const storagePrefix = accountId ? `simkoll-coach-private-seen:${accountId}:` : ''
   const sessionReads = useRef(new Map())
   const [, refreshReads] = useState(0)
@@ -132,7 +135,12 @@ export default function CoachMessages({ code, accountId, profiles = [], initialR
   }
 
   const open = key => { setTab(key); setVisited(current => current.includes(key) ? current : [...current, key]) }
-  useEffect(() => { if (groupChatTarget) open('groups'); else if (initialRecipientId) open('private') }, [initialRecipientId, groupChatTarget])
+  useEffect(() => {
+    if (messageTarget) {
+      open(messageTarget.channel)
+      if (messageTarget.channel !== 'groups') onMessageTargetOpened?.(messageTarget)
+    } else if (initialRecipientId) open('private')
+  }, [initialRecipientId, messageTarget, onMessageTargetOpened])
   return <section className="coach-messages-workspace">
     <header className="coach-messages-title"><div><p className="eyebrow">Samtal & gemenskap</p><h1>Meddelanden</h1></div></header>
     <nav className="coach-channel-tabs" aria-label="Meddelandekanaler">
@@ -152,7 +160,8 @@ export default function CoachMessages({ code, accountId, profiles = [], initialR
       <PrivateInbox code={code} profiles={profiles} initialRecipientId={initialRecipientId} active={tab === 'private'} request={request} isUnread={isUnread} markViewed={markViewed} />
     </section>}
     {tab === 'groups' && <section id="coach-channel-groups" className="coach-channel-pane">
-      <CoachGroupChats code={code} request={request} accountId={accountId} channel={groupChat} target={groupChatTarget} onTargetHandled={onGroupChatOpened} />
+      <CoachGroupChats code={code} request={request} accountId={accountId} channel={groupChat}
+        target={messageTarget?.channel === 'groups' ? messageTarget : null} onTargetHandled={onMessageTargetOpened} />
     </section>}
   </section>
 }

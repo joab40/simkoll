@@ -75,7 +75,7 @@ test('coach badge counts metadata without downloading chats, including counts ab
     assert.fail(table)
   }
   const response=await call({messageCount:'true',since:String(Date.parse('2026-10-29T08:00:00Z'))},'coach-fixture')
-  assert.equal(response.code,200);assert.deepEqual(response.data,{count:540});assert.equal(queries.length,3)
+  assert.equal(response.code,200);assert.deepEqual(response.data,{count:540,inboxCount:540,groups:[]});assert.equal(queries.length,3)
 })
 test('message counts reject swimmers and anonymous callers before database access',async()=>{
   globalThis.fetch=async()=>assert.fail('unauthorized query')

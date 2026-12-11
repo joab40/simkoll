@@ -237,9 +237,9 @@ function App() {
   const [loading, setLoading] = useState(false)
   const [screen, setScreen] = useState('home')
   const [coachInfoThread, setCoachInfoThread] = useState(null)
-  const [groupChatTarget, setGroupChatTarget] = useState(null)
-  const groupChatOpened = useCallback(opened => setGroupChatTarget(current => current === opened ? null : current), [])
-  useEffect(() => { setGroupChatTarget(null) }, [auth?.code, profile?.id])
+  const [messageTarget, setMessageTarget] = useState(null)
+  const messageTargetOpened = useCallback(opened => setMessageTarget(current => current === opened ? null : current), [])
+  useEffect(() => { setMessageTarget(null) }, [auth?.code, profile?.id])
   const openCoachInfo = thread => { setCoachInfoThread(thread ?? null); setScreen('coach-info') }
   const [diaryShortcut, setDiaryShortcut] = useState(null)
   useEffect(() => { if (screen !== 'training-diary') setDiaryShortcut(null) }, [screen])
@@ -266,7 +266,7 @@ function App() {
   useEffect(() => { setBetaGames([]); setBetaGameKey('') }, [profile?.id, auth?.code])
   usePushSession(auth, profile, (target) => {
     if (target.screen === 'group-chat' && target.groupId) {
-      setGroupChatTarget({ id: target.groupId })
+      setMessageTarget({ channel: 'groups', id: target.groupId })
       if (auth?.role === 'swimmer') setScreen('home')
     }
     else if (auth?.role !== 'swimmer') window.dispatchEvent(new Event(target.screen === 'goals' ? 'simkoll-coach-open-goals' : 'simkoll-coach-open-messages'))
@@ -480,7 +480,7 @@ function App() {
   }
 
   if ((auth.role === 'coach' || auth.role === 'superadmin') && !coachReturnAuth) {
-    return <Coach accountRole={auth.accountRole || 'coach'} groupChatTarget={groupChatTarget} onGroupChatOpened={groupChatOpened} responses={responses} profiles={profiles} pendingProfiles={pendingProfiles} onProfilesChange={async () => { const data = await apiRequest('/api/profiles', auth.code); setProfiles(data.profiles); setPendingProfiles(data.pendingProfiles || []) }} activeProfilesToday={activeProfilesToday} code={auth.code} loading={loading} onLogout={logout} onSwitchToSwimmer={async () => {
+    return <Coach accountRole={auth.accountRole || 'coach'} messageTarget={messageTarget} onMessageTargetChange={setMessageTarget} onMessageTargetOpened={messageTargetOpened} responses={responses} profiles={profiles} pendingProfiles={pendingProfiles} onProfilesChange={async () => { const data = await apiRequest('/api/profiles', auth.code); setProfiles(data.profiles); setPendingProfiles(data.pendingProfiles || []) }} activeProfilesToday={activeProfilesToday} code={auth.code} loading={loading} onLogout={logout} onSwitchToSwimmer={async () => {
       const data = await apiRequest('/api/auth', auth.code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'coach-enter-own-swimmer' }) })
       setCoachReturnAuth(auth)
       setProfile(data.profile)
@@ -546,7 +546,7 @@ function App() {
       {screen === 'swimmer-terms' && profile && <SwimmerTerms code={auth.code} profile={profile} onAccepted={(nextProfile) => { setProfile(nextProfile); setScreen('home') }} onLogout={logout} />}
       {screen === 'home' && (
         <Home key={profile?.id || 'guest'} code={auth.code} onOpenDiary={shortcut => { setDiaryShortcut(shortcut); setScreen('training-diary') }}
-          groupChat={profile?.termsAccepted && <React.Suspense fallback={null}><SwimmerGroupChat code={auth.code} target={groupChatTarget} onTargetHandled={groupChatOpened} /></React.Suspense>}
+          groupChat={profile?.termsAccepted && <React.Suspense fallback={null}><SwimmerGroupChat code={auth.code} target={messageTarget?.channel === 'groups' ? messageTarget : null} onTargetHandled={messageTargetOpened} /></React.Suspense>}
           onPlanning={planningEnabled ? () => setScreen('planning') : undefined} flightRecord={<FlightRecordHomeCard flight={flight} code={auth.code} request={apiRequest} competitions={competitions} />} feedbackJumpRequest={feedbackJumpRequest} responses={responses} responsesLoaded={responsesLoaded} profile={profile} points={points} onPointsChange={setPoints} onNotificationsRead={dismissNotifications} notifications={notifications} newDevelopmentGoals={newDevelopmentGoals} training={training} workout={workout} competitions={competitions} developmentTalks={talksEnabled ? developmentTalks : []} availableGames={availableGames} previousGames={previousGames} betaGames={betaGames} onBetaGame={(key) => { setBetaGameKey(key); setScreen('beta-game') }} appFeedbackEnabled={appFeedbackEnabled} starsEnabled={starsEnabled} swimmerEffects={swimmerEffects || profile?.isTestProfile} swimmerThemesEnabled={swimmerThemesEnabled || profile?.isTestProfile} swimmerTheme={swimmerTheme} workoutLocked={workoutLocked} workoutFollowUpDate={workoutFollowUpDate} onWorkoutFollowUp={date => {
             fromWorkoutFollowUp.current = true
             setCheckinActivityDate(date); setHistoricalCheckin(true); setIdentified(true); setScreen('checkin')
@@ -2770,12 +2770,12 @@ function Coach(props) {
   </CoachCategoryProvider>
 }
 
-function CoachView({ accountRole = 'coach', responses, profiles, pendingProfiles, onProfilesChange, activeProfilesToday, code, loading, onLogout, onSwitchToSwimmer, onClear, groupChatTarget, onGroupChatOpened }) {
+function CoachView({ accountRole = 'coach', responses, profiles, pendingProfiles, onProfilesChange, activeProfilesToday, code, loading, onLogout, onSwitchToSwimmer, onClear, messageTarget, onMessageTargetChange, onMessageTargetOpened }) {
   const feedbackCount = useFeedbackCount(code, accountRole === 'superadmin')
   const [view, setView] = useState('today')
   const [openFlightOverview, setOpenFlightOverview] = useState(false)
   const [focusedSwimmerId, setFocusedSwimmerId] = useState('')
-  useEffect(() => { if (groupChatTarget) { setFocusedSwimmerId(''); setView('community') } }, [groupChatTarget])
+  useEffect(() => { if (messageTarget) { setFocusedSwimmerId(''); setView('community') } }, [messageTarget])
   const [goalNavigation, setGoalNavigation] = useState(null)
   const [talkNavigation, setTalkNavigation] = useState(null)
   const [goalReplyCount, setGoalReplyCount] = useState(0)
@@ -2788,6 +2788,7 @@ function CoachView({ accountRole = 'coach', responses, profiles, pendingProfiles
     return () => { active = false; stop() }
   }, [code])
   const [coachMessageCount, setCoachMessageCount] = useState(0)
+  const [coachMessageGroups, setCoachMessageGroups] = useState([])
   const [assistantOpen, setAssistantOpen] = useState(false)
   useEffect(() => { const open = () => setAssistantOpen(true); window.addEventListener('simkoll-assistant-open', open); return () => window.removeEventListener('simkoll-assistant-open', open) }, [])
   const [summaryDate, setSummaryDate] = useState(todayKey())
@@ -2812,7 +2813,11 @@ function CoachView({ accountRole = 'coach', responses, profiles, pendingProfiles
     const stop = startVisiblePolling(() => {
       let seenAt = 0
       try { seenAt = Number(localStorage.getItem(coachMessageSeenKey) || 0) || 0 } catch {}
-      return apiRequest(`/api/community?messageCount=true&since=${seenAt}`, code).then((data) => { if (active) setCoachMessageCount(data.count || 0) })
+      return apiRequest(`/api/community?messageCount=true&since=${seenAt}`, code).then(data => {
+        if (!active) return
+        setCoachMessageCount(data.inboxCount ?? data.count ?? 0)
+        setCoachMessageGroups(data.groups ?? [])
+      })
     }, 15000)
     return () => { active = false; stop() }
   }, [code, coachMessageSeenKey, view === 'community'])
@@ -2822,8 +2827,9 @@ function CoachView({ accountRole = 'coach', responses, profiles, pendingProfiles
   useEffect(() => { const onSettings = (event) => setGlobalNavigationSettings(event.detail || { overview: {}, coach: {} }); window.addEventListener('simkoll-settings-updated', onSettings); return () => window.removeEventListener('simkoll-settings-updated', onSettings) }, [])
   useEffect(() => {
     const closeMenus = (event) => {
-      if (event.target.closest('.coach-header-menu, .coach-group-filter')) return
-      document.querySelectorAll('.coach-header-menu[open], .coach-group-filter[open]').forEach((menu) => { menu.open = false })
+      document.querySelectorAll('.coach-header-menu[open], .coach-group-filter[open], .coach-message-menu[open]').forEach(menu => {
+        if (!menu.contains(event.target)) menu.open = false
+      })
     }
     document.addEventListener('click', closeMenus)
     return () => document.removeEventListener('click', closeMenus)
@@ -2862,7 +2868,12 @@ function CoachView({ accountRole = 'coach', responses, profiles, pendingProfiles
   const hasCompetitionOnSummaryDate = summaryCompetitionPlans.length > 0 || selectedDateResponses.some((item) => item.competition === true)
   const selectedActiveProfiles = new Set(selectedDateResponses.map((item) => item.profileId).filter(Boolean)).size
   const selectCoachView = (nextView) => { if (nextView === 'goals') setGoalNavigation(null); setTalkNavigation(null); setOpenFlightOverview(false); setView(nextView); if (nextView === 'competition') loadCompetitionResults() }
-  const openViewFromMenu = (nextView) => { selectCoachView(nextView); document.querySelectorAll('.coach-header-menu, .legacy-tools').forEach((menu) => { menu.open = false }) }
+  const openViewFromMenu = (nextView) => { selectCoachView(nextView); document.querySelectorAll('.coach-header-menu, .coach-message-menu, .legacy-tools').forEach((menu) => { menu.open = false }) }
+  const openMessagesFromHeader = (channel, id) => {
+    setFocusedSwimmerId('')
+    onMessageTargetChange({ channel, id })
+    openViewFromMenu('community')
+  }
   const openGoalsForProfile = (profileId, goalId = '', create = false) => {
     setGoalNavigation({ profileId, goalId, create, key: Date.now() })
     setView('goals')
@@ -2909,7 +2920,7 @@ function CoachView({ accountRole = 'coach', responses, profiles, pendingProfiles
   return (
     <main className="coach-shell">
       {assistantOpen && <Assistant code={code} role="coach" onClose={() => setAssistantOpen(false)} />}
-      <CoachHeader brand={<ClubBrand assistantEnabled={aiEnabled} onAssistant={aiEnabled ? () => setAssistantOpen(true) : undefined} />} groups={groupOptions} selectedGroups={selectedGroups} onGroupsChange={setSelectedGroups} messagesVisible={coachVisible('community')} messageCount={coachMessageCount} messagesActive={view === 'community'} onMessages={() => openViewFromMenu('community')}>
+      <CoachHeader brand={<ClubBrand assistantEnabled={aiEnabled} onAssistant={aiEnabled ? () => setAssistantOpen(true) : undefined} />} groups={groupOptions} selectedGroups={selectedGroups} onGroupsChange={setSelectedGroups} messagesVisible={coachVisible('community')} messageCount={coachMessageCount} messageGroups={coachMessageGroups} messagesActive={view === 'community'} onMessages={openMessagesFromHeader}>
         <details className="coach-header-menu"><summary aria-label="Öppna tränarmenyn"><span className="coach-menu-compact">Meny {accountRole === 'superadmin' && <FeedbackBadge state={feedbackCount} />} <span aria-hidden="true">☰</span></span><span className="coach-badge">{coachRoleLabel(accountRole)} {accountRole === 'superadmin' && <FeedbackBadge state={feedbackCount} />}⌄</span></summary><div>{canSwitchToOwnSwimmerView(accountRole) && <button type="button" className="coach-preview-menu-item" onClick={onSwitchToSwimmer}>🏊 Byt till min simmarvy</button>}{COACH_MENU_SECTIONS.map(([section, keys]) => { const links = keys.map(renderCoachMenuLink).filter(Boolean); return links.length ? <React.Fragment key={section}><strong>{section}</strong>{links}</React.Fragment> : null })}{accountRole === 'superadmin' && <button type="button" onClick={() => openViewFromMenu('logs')}>Loggar</button>}{accountRole !== 'coach' && <><button type="button" onClick={() => openViewFromMenu('settings')}>Inställningar</button><button type="button" onClick={() => openViewFromMenu('coach-profile')}>Mitt tränarkonto</button></>}{accountRole === 'superadmin' && <button type="button" onClick={() => openViewFromMenu('coach-accounts')}>Tränarkonton</button>}<button type="button" onClick={onLogout}>Logga ut</button></div></details>
       </CoachHeader>
       <div className="coach-content">
@@ -2972,7 +2983,7 @@ function CoachView({ accountRole = 'coach', responses, profiles, pendingProfiles
           <DevelopmentTalkCoach key={talkNavigation?.key || 'all-talks'} code={code} profiles={groupFilteredProfiles} initialTalkId={talkNavigation?.talkId || ''} initialProfileId={talkNavigation?.profileId || ''} onReturnToSwimmer={talkNavigation ? () => { setFocusedSwimmerId(talkNavigation.profileId); setTalkNavigation(null); setView('swimmers') } : undefined} />
         ) : view === 'community' ? (
           <CoachMessages key={code} code={code} accountId={coachProfile?.id} profiles={groupFilteredProfiles} initialRecipientId={focusedSwimmerId}
-            groupChatTarget={groupChatTarget} onGroupChatOpened={onGroupChatOpened} />
+            messageTarget={messageTarget} onMessageTargetOpened={onMessageTargetOpened} onMessageGroupsChange={setCoachMessageGroups} />
         ) : view === 'workout' ? (
           <WorkoutEditor code={code} aiEnabled={aiEnabled} selectedGroups={selectedGroups} availableGroups={availableGroups} />
         ) : view === 'planning' ? (

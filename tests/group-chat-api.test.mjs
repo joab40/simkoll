@@ -36,6 +36,7 @@ test('group chat requires a personal account and takes the sender identity from 
   const sent = await call({ body: { action: 'group-chat-send', groupId: group, messageId, content: ' Jag kommer ', profileId: coach, senderRole: 'coach' } })
   assert.equal(sent.code, 200)
   assert.equal(sent.data.message.senderName, 'Simmare')
+  assert.equal(sent.data.message.senderId, profile)
 })
 
 test('coach group management forwards the revision and reports membership conflicts', async () => {
@@ -50,4 +51,21 @@ test('coach group management forwards the revision and reports membership confli
   const result = await call({ code: token, body: { action: 'group-chat-save', groupId: group, name: ' SM ', revision: 3, swimmerIds: [profile, profile], coachIds: [] } })
   assert.equal(result.code, 409)
   assert.equal(result.data.error, 'Gruppen har uppdaterats.')
+})
+
+test('coach top-menu shortcuts use the existing group list and include only link metadata', async () => {
+  const paths = []
+  globalThis.fetch = async (input, options) => {
+    const path = new URL(input).pathname.split('/').at(-1)
+    paths.push(path)
+    if (path === 'app_settings') return Response.json([])
+    if (path === 'private_messages') return Response.json([{ id: messageId }])
+    assert.equal(path, 'group_chat_list')
+    assert.deepEqual(JSON.parse(options.body), { p_role: 'coach', p_actor: coach })
+    return Response.json([{ id: group, name: 'Läger', unread: 2, memberCount: 6, revision: 1, lastSequence: 11 }])
+  }
+  const result = await call({ code: token, query: { messageCount: 'true' } })
+  assert.equal(result.code, 200)
+  assert.deepEqual(result.data, { count: 3, inboxCount: 1, groups: [{ id: group, name: 'Läger', unread: 2 }] })
+  assert.equal(paths.filter(path => path === 'group_chat_list').length, 1)
 })

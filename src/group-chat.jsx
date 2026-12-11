@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { apiRequest } from './api-request.js'
+import ChatReadDialog from './chat-read-dialog.jsx'
 import { formatFeedDate } from './community-date.js'
 import { useCommunityChannel } from './use-community-channel.js'
 import { startVisiblePolling } from './visible-refresh.js'
@@ -11,6 +12,22 @@ const post = (request, code, body) => request('/api/community', code, { method: 
 const unreadLabel = count => count === 1 ? '1 oläst' : `${count > 99 ? '99+' : count} olästa`
 export const unreadGroupMessages = groups => (groups ?? []).reduce((total, group) => total + group.unread, 0)
 export const useGroupChats = (code, request = apiRequest) => useCommunityChannel({ code, request, channel: 'groupChat=list', interval: 15000 })
+
+const memberKey = member => `${member.role}:${member.id}`
+
+function messageReceipt(message, room) {
+  if (!message?.seq || !message.senderId || !room.readPositions) return null
+  const senderKey = `${message.senderRole}:${message.senderId}`
+  let recipientCount = 0
+  const seenBy = []
+  for (const member of room.members) {
+    const key = memberKey(member)
+    if (key === senderKey) continue
+    recipientCount += 1
+    if (room.readPositions[key] >= message.seq) seenBy.push(member)
+  }
+  return { recipientCount, seenBy }
+}
 
 function mergeMessages(previous, next) {
   const byId = new Map(previous.map(message => [message.id, message]))
@@ -36,6 +53,7 @@ function GroupThread({ code, request, groupId, onRead, onManage, onBack, onUnava
   const [older, setOlder] = useState(false)
   const [loadingOlder, setLoadingOlder] = useState(false)
   const [readError, setReadError] = useState('')
+  const [receiptMessageId, setReceiptMessageId] = useState(null)
   const [sendError, setSendError] = useState('')
   const [draft, setDraft] = useState('')
   const [sending, setSending] = useState(false)
@@ -63,7 +81,7 @@ function GroupThread({ code, request, groupId, onRead, onManage, onBack, onUnava
         if (controller.signal.aborted) return
         const newest = next.messages.at(-1)?.seq ?? seq ?? 0
         received.current = { seq: newest, revision: next.group.revision, more: seq != null && next.hasMore }
-        setRoom(current => ({ ...next.group, members: next.members ?? current?.members ?? [] }))
+        setRoom(current => ({ ...next.group, members: next.members ?? current?.members ?? [], readPositions: next.readPositions }))
         setReadError('')
         if (seq == null) setOlder(next.hasMore)
         if (next.messages.length) {
@@ -76,6 +94,7 @@ function GroupThread({ code, request, groupId, onRead, onManage, onBack, onUnava
         if ([401, 403, 404].includes(error.status)) {
           setRoom(null)
           setMessages([])
+          setReceiptMessageId(null)
           received.current = { seq: null, revision: null, more: false }
           callbacks.current.onUnavailable()
         }
@@ -89,7 +108,7 @@ function GroupThread({ code, request, groupId, onRead, onManage, onBack, onUnava
   const renderedSequence = messages.at(-1)?.seq ?? 0
   const markRead = useCallback(() => {
     const { seq, more } = received.current
-    if (!seq || seq <= readSequence.current || seq > renderedSequence || more || document.hidden || readError || !follow.current) return
+    if (!seq || seq <= readSequence.current || seq > renderedSequence || more || document.hidden || readError || receiptMessageId || !follow.current) return
     const end = endOfThread.current?.getBoundingClientRect()
     if (!end || end.top < 0 || end.bottom > Math.min(window.innerHeight, log.current.getBoundingClientRect().bottom)) return
     const previous = readSequence.current
@@ -99,7 +118,7 @@ function GroupThread({ code, request, groupId, onRead, onManage, onBack, onUnava
     }).catch(() => {
       if (readSequence.current === seq) readSequence.current = previous
     })
-  }, [code, groupId, request, renderedSequence, readError])
+  }, [code, groupId, request, renderedSequence, readError, receiptMessageId])
 
   const hasRoom = Boolean(room)
   useEffect(() => {
@@ -113,8 +132,8 @@ function GroupThread({ code, request, groupId, onRead, onManage, onBack, onUnava
     const element = log.current
     if (!element) return
     if (anchor.current != null) { element.scrollTop = element.scrollHeight - anchor.current; anchor.current = null }
-    else if (follow.current) { element.scrollTop = element.scrollHeight; markRead() }
-  }, [messages, room, markRead])
+    else if (follow.current && !receiptMessageId) { element.scrollTop = element.scrollHeight; markRead() }
+  }, [messages, room, markRead, receiptMessageId])
 
   const scrollToLatest = () => {
     const element = log.current
@@ -162,6 +181,7 @@ function GroupThread({ code, request, groupId, onRead, onManage, onBack, onUnava
       if (error.status === 404) {
         setRoom(null)
         setMessages([])
+        setReceiptMessageId(null)
         setReadError(error.message)
         onUnavailable()
       }
@@ -175,6 +195,7 @@ function GroupThread({ code, request, groupId, onRead, onManage, onBack, onUnava
   </div>
 
   const participants = room.members.map(member => member.name).filter(Boolean).join(', ')
+  const openedReceipt = receiptMessageId ? messageReceipt(messages.find(message => message.id === receiptMessageId), room) : null
   return <section className="group-chat-thread" aria-label={`Gruppchatt · ${room.name}`}>
     <header className="group-chat-thread-heading">
       {onBack && <button type="button" className="group-chat-back" onClick={onBack} aria-label="Tillbaka till grupper">←</button>}
@@ -187,15 +208,28 @@ function GroupThread({ code, request, groupId, onRead, onManage, onBack, onUnava
       if (follow.current) { setNewBelow(false); markRead() }
     }}>
       {older && <button className="group-chat-older text-button" type="button" disabled={loadingOlder} onClick={loadOlder}>{loadingOlder ? 'Hämtar…' : 'Visa äldre meddelanden'}</button>}
-      <ol className="group-chat-log" role="log" aria-label="Meddelanden i gruppen" aria-live="polite">
-        {messages.map(message => <li key={message.id} className={message.own ? 'group-chat-own' : undefined}>
-          {!message.own && <span className="group-chat-avatar" aria-hidden="true">{message.emoji || (message.senderRole === 'coach' ? '🧑‍🏫' : '🏊')}</span>}
-          <div className="group-chat-bubble">
-            {!message.own && <strong>{message.senderName || (message.senderRole === 'coach' ? 'Tränare' : 'Simmare')}</strong>}
-            <p>{message.content}</p>
-            {message.pending ? <small>Skickar…</small> : <time dateTime={message.createdAt}>{formatFeedDate(message.createdAt)}</time>}
-          </div>
-        </li>)}
+      <ol className="group-chat-log" role="log" aria-label="Meddelanden i gruppen" aria-live="polite" aria-relevant="additions">
+        {messages.map(message => {
+          const receipt = messageReceipt(message, room)
+          return <li key={message.id} className={message.own ? 'group-chat-own' : undefined}>
+            {!message.own && <span className="group-chat-avatar" aria-hidden="true">{message.emoji || (message.senderRole === 'coach' ? '🧑‍🏫' : '🏊')}</span>}
+            <div className="group-chat-bubble">
+              {!message.own && <strong>{message.senderName || (message.senderRole === 'coach' ? 'Tränare' : 'Simmare')}</strong>}
+              <p>{message.content}</p>
+              <div className="group-chat-message-meta">
+                {message.pending ? <small>Skickar…</small> : <time dateTime={message.createdAt}>{formatFeedDate(message.createdAt)}</time>}
+                {receipt?.recipientCount > 0 && <button type="button" className="group-chat-receipt" aria-haspopup="dialog"
+                  aria-label={`Sett av ${receipt.seenBy.length} av ${receipt.recipientCount}. Visa vilka.`}
+                  onClick={() => setReceiptMessageId(message.id)}>
+                  <svg width="16" height="14" viewBox="0 0 20 16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="m2 8 3 3 7-7m-2 7 1 1 7-7" />
+                  </svg>
+                  Sett av {receipt.seenBy.length} / {receipt.recipientCount}
+                </button>}
+              </div>
+            </div>
+          </li>
+        })}
       </ol>
       <div className="group-chat-end" ref={endOfThread} aria-hidden="true" />
       {!messages.length && <p className="group-chat-empty">Skriv första meddelandet i gruppen.</p>}
@@ -214,6 +248,15 @@ function GroupThread({ code, request, groupId, onRead, onManage, onBack, onUnava
         <button type="submit" className="primary-button" disabled={!draft.trim() || sending}>Skicka <span aria-hidden="true">↑</span></button>
       </form>
     </footer>
+    {openedReceipt && <ChatReadDialog title={`Sett av ${openedReceipt.seenBy.length} / ${openedReceipt.recipientCount}`} eyebrow={room.name} onClose={() => setReceiptMessageId(null)}>
+      {openedReceipt.seenBy.length ? <ul className="group-chat-receipt-people">
+        {openedReceipt.seenBy.map(member => <li key={memberKey(member)}>
+          <span className="group-chat-avatar" aria-hidden="true">{member.emoji || (member.role === 'coach' ? '🧑‍🏫' : '🏊')}</span>
+          <strong>{member.name || (member.role === 'coach' ? 'Tränare' : 'Simmare')}</strong>
+          {member.role === 'coach' && <small>Tränare</small>}
+        </li>)}
+      </ul> : <p className="info-read-dialog-note">Ingen mottagare har sett meddelandet ännu.</p>}
+    </ChatReadDialog>}
   </section>
 }
 
@@ -221,7 +264,7 @@ function GroupEditor({ code, accountId, request, room, onClose, onSaved, onRemov
   const [id] = useState(() => room?.id || crypto.randomUUID())
   const [name, setName] = useState(room?.name || '')
   const [roster, setRoster] = useState(null)
-  const [selected, setSelected] = useState(() => new Set((room?.members ?? []).map(member => `${member.role}:${member.id}`)))
+  const [selected, setSelected] = useState(() => new Set((room?.members ?? []).map(memberKey)))
   const [filter, setFilter] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -313,7 +356,8 @@ export function CoachGroupChats({ code, accountId, request, channel, target, onT
   useEffect(() => {
     if (!target) return
     setEditing(null)
-    setSelected(target.id)
+    setSelected(target.id ?? '')
+    setStatus('')
     onTargetHandled?.(target)
   }, [target, onTargetHandled])
   const update = () => channel.refresh({ force: true }).catch(() => {})

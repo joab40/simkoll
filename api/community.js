@@ -348,7 +348,11 @@ export default async function handler(request, response) {
           loadCoachMessageCount(since, openChatEnabled),
           actor ? loadGroupChats('coach', actor.sub).catch(() => []) : [],
         ])
-        return sendJson(response, 200, { count: inbox.count + groups.reduce((sum, group) => sum + group.unread, 0) })
+        return sendJson(response, 200, {
+          count: inbox.count + groups.reduce((sum, group) => sum + group.unread, 0),
+          inboxCount: inbox.count,
+          groups: groups.map(({ id, name, unread }) => ({ id, name, unread })),
+        })
       }
       if (request.query?.preview === 'true') {
         response.setHeader('Cache-Control', 'private, no-store')

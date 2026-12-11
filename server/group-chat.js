@@ -83,7 +83,7 @@ export async function handleGroupChat(request, response, role) {
       const result = await rpc('send', { p_group: groupId, p_role: role, p_actor: actor, p_id: messageId, p_content: content })
       if (result.written) queueGroupChatPush(groupId, messageId)
       return sendJson(response, result.written ? 201 : 200, {
-        message: { ...result.message, senderName: coach?.name || profile?.display_name || (coach ? 'Tränare' : 'Simmare'), emoji: profile?.emoji },
+        message: { ...result.message, senderId: actor, senderName: coach?.name || profile?.display_name || (coach ? 'Tränare' : 'Simmare'), emoji: profile?.emoji },
       })
     }
     if (!coach) throw fail(403, 'Endast tränare kan hantera grupper.')
