@@ -46,6 +46,11 @@ test('a coach can save incomplete questions and publishes complete, unambiguous 
     questions: [{ ...questions[0], image: picture }] }, { publish: true })
   assert.deepEqual(selected.targetProfiles, [junior])
   assert.deepEqual(selected.questions[0].image, { id: picture.id, alt: picture.alt })
+  const liveDraft = { ...draft, liveMode: true, questions: [questions[0], { ...questions[1], timeLimitSeconds: 0 }] }
+  assert.deepEqual(normalizeQuizDraft(liveDraft).questions.map(question => question.timeLimitSeconds), [30, 0])
+  for (const invalid of [-1, 4, 10.5, 181, '30', '']) {
+    assert.throws(() => normalizeQuizDraft({ ...liveDraft, questions: [{ ...questions[0], timeLimitSeconds: invalid }] }), /svarstid/)
+  }
 })
 
 test('Quiz routes keep drafts, the answer key and group results within their authorized views', async t => {
@@ -110,7 +115,8 @@ test('Quiz routes keep drafts, the answer key and group results within their aut
     if (table === 'club_quiz_cards') return Response.json([{ ...live, submitted_at: submitted ? publishedAt : null }])
     if (table === 'club_quiz_answers') {
       assert.equal(query.get('profile_id'), `eq.${junior}`)
-      return Response.json(submitted ? [{ answer_indices: [1, 0], correct_count: 2, submitted_at: publishedAt }] : [])
+      return Response.json(submitted ? [{ answer_indices: [1, 0], correct_count: 2, submitted_at: publishedAt,
+        ...(query.get('select').includes('live_speed_bonus') ? { live_speed_bonus: [325, null] } : {}) }] : [])
     }
     if (table === 'club_quizzes') {
       if (options.method === 'POST') {
@@ -177,9 +183,12 @@ test('Quiz routes keep drafts, the answer key and group results within their aut
   assert.equal((await call(coachCode, {}, { action: 'save-quiz', quizId, revision: 1, draft })).code, 409)
   assert.equal((await call(coachCode, {}, { action: 'save-quiz', draft: { ...draft, targetGroups: [] }, publish: true })).code, 400)
   assert.equal((await call(coachCode, {}, { action: 'save-quiz', draft: { ...draft, targetProfiles: [junior, youth] } })).code, 400)
-  const targetedDraft = { ...draft, targetProfiles: [junior] }
+  const targetedDraft = { ...draft, liveMode: true, targetProfiles: [junior], questions: [
+    { ...questions[0], timeLimitSeconds: 25 }, { ...questions[1], timeLimitSeconds: 0 },
+  ] }
   const saved = await call(coachCode, {}, { action: 'save-quiz', createId: id(91), draft: targetedDraft })
   assert.equal(saved.data.quiz.status, 'draft')
+  assert.deepEqual(saved.data.quiz.questions.map(question => question.timeLimitSeconds), [25, 0])
   assert.deepEqual(saved.data.quiz.targetProfiles, [junior])
   assert.equal(pushChecks(), 0)
   const publishedDraft = await call(coachCode, {}, { action: 'save-quiz', quizId: saved.data.quiz.id, revision: 1, draft: targetedDraft, publish: true })
@@ -213,6 +222,8 @@ test('Quiz routes keep drafts, the answer key and group results within their aut
   const control = { action: 'control-live-quiz', quizId, revision: 2, command: 'reveal' }
   assert.equal((await swimmerCall({}, control)).code, 403)
   assert.equal((await call(coachCode, {}, control)).data.revision, 3)
+  live.closed_at = publishedAt
+  assert.equal((await swimmerCall({ quiz: 'detail', id: quizId })).data.submission.points, 1325)
 })
 
 test('question pictures are stored privately and signed only after checking quiz access', async t => {
@@ -310,7 +321,7 @@ test('question pictures are stored privately and signed only after checking quiz
 })
 
 const pgliteModule = process.env.SIMKOLL_PGLITE_MODULE
-test('Quiz SQL scopes invitations, answers, reminder recipients and push devices to the quiz audience', { skip: !pgliteModule }, async () => {
+test('Quiz SQL scopes invitations, answers, live results and notifications to the quiz audience', { skip: !pgliteModule }, async () => {
   const { PGlite } = await import(pgliteModule)
   const db = new PGlite()
   try {
@@ -343,6 +354,9 @@ test('Quiz SQL scopes invitations, answers, reminder recipients and push devices
     const liveMigration = await readFile(new URL('../supabase/migrations/161_club_quiz_live.sql', import.meta.url), 'utf8')
     await db.exec(liveMigration)
     await db.exec(liveMigration)
+    const timing = await readFile(new URL('../supabase/migrations/162_club_quiz_timing.sql', import.meta.url), 'utf8')
+    await db.exec(timing)
+    await db.exec(timing)
     await db.exec('set role authenticated')
     await assert.rejects(db.query('select * from public.club_quizzes'), /permission denied/)
     await assert.rejects(db.query('select * from public.club_quiz_answers'), /permission denied/)
@@ -465,5 +479,53 @@ test('Quiz SQL scopes invitations, answers, reminder recipients and push devices
     assert.deepEqual(await results(liveQuiz), { respondents: 2, correctTotal: 2, counts: [[0, 1, 0], [1, 1]] })
     assert.deepEqual(await sql('select to_jsonb(answer_indices) as data from public.club_quiz_answers where quiz_id=$1 and profile_id=$2',
       [liveQuiz, juniorPeer]), [null, 1])
+    assert.deepEqual((await liveState()).leaderboard.map(entry => entry.points), [1000, 0])
+
+    const timedQuiz = id(58)
+    const allGroups = ['junior', 'ungdom_svart']
+    const timedQuestions = questions.map((question, index) => ({ ...question, timeLimitSeconds: index === 0 ? 30 : 5 }))
+    await db.query('update public.profiles set display_name = $2 where id = $1', [junior, 'Första simmaren'])
+    await db.query('update public.profiles set display_name = $2 where id = $1', [juniorPeer, 'Andra simmaren'])
+    await db.query(`insert into public.club_quizzes (id,title,questions,published_at,target_groups,live_mode)
+      values ($1,'Livequiz med tid',$2,now(),$3,true)`, [timedQuiz, JSON.stringify(timedQuestions), allGroups])
+    const timedState = (profile = null, groups = allGroups) => sql(
+      'select public.club_quiz_live_state($1,$2,$3,null) as data', [timedQuiz, profile, groups])
+    const timedControl = (revision, command) => sql('select public.club_quiz_live_control($1,$2,$3,$4) as data',
+      [timedQuiz, revision, command, allGroups])
+    const timedVote = (profile, round, choice) => sql('select public.club_quiz_live_vote($1,$2,$3,$4,$5) as data',
+      [timedQuiz, profile, round, choice, allGroups])
+
+    assert.equal(await timedControl(1, 'next'), 2)
+    const firstRound = await timedState()
+    assert.equal(Date.parse(firstRound.roundEndsAt) - Date.parse(firstRound.roundStartedAt), 30000)
+    assert.equal(await timedVote(junior, 0, 1), 1)
+    assert.equal((await timedState(junior)).roundPoints, null)
+    await db.query(`update public.club_quizzes set live_round_started_at=statement_timestamp()-interval '25 seconds',
+      live_round_ends_at=statement_timestamp()+interval '5 seconds' where id=$1`, [timedQuiz])
+    assert.equal(await timedVote(juniorPeer, 0, 1), 1)
+    assert.equal(await timedVote(youth, 0, 2), 2)
+    await db.query(`update public.club_quizzes set live_round_started_at=statement_timestamp()-interval '31 seconds',
+      live_round_ends_at=statement_timestamp()-interval '1 second' where id=$1`, [timedQuiz])
+    assert.equal((await timedState()).phase, 'results')
+    assert.deepEqual((await timedState()).counts, [0, 2, 1])
+    await assert.rejects(timedVote(notInvited, 0, 1), /Tiden för frågan har gått ut/)
+    const quick = (await timedState(junior)).roundPoints
+    const slow = (await timedState(juniorPeer)).roundPoints
+    assert.ok(500 < slow && slow < quick && quick <= 1000)
+    assert.equal((await timedState(youth)).roundPoints, 0)
+    assert.equal(await timedVote(junior, 0, 1), 1)
+    assert.equal((await timedState(junior)).roundPoints, quick)
+    assert.equal((await timedState()).leaderboard, null)
+
+    assert.equal(await timedControl(2, 'next'), 3)
+    const secondRound = await timedState()
+    assert.equal(Date.parse(secondRound.roundEndsAt) - Date.parse(secondRound.roundStartedAt), 5000)
+    assert.equal(await timedVote(notInvited, 1, 1), 1)
+    await db.query(`update public.club_quizzes set live_round_started_at=statement_timestamp()-interval '6 seconds',
+      live_round_ends_at=statement_timestamp()-interval '1 second' where id=$1`, [timedQuiz])
+    assert.equal(await timedControl(3, 'finish'), 4)
+    assert.deepEqual((await timedState()).leaderboard.map(entry => [entry.rank, entry.points]), [[1, quick], [2, slow], [3, 0], [3, 0]])
+    assert.deepEqual((await timedState(null, ['junior'])).leaderboard.map(entry => entry.points), [quick, slow, 0])
+    assert.equal((await timedState(junior)).leaderboard, null)
   } finally { await db.close() }
 })

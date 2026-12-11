@@ -2,6 +2,8 @@ import { trainingGroupId } from './club-modules.js'
 
 export const QUIZ_LIMITS = Object.freeze({ title: 100, questions: 20, prompt: 240, option: 100, options: 4, explanation: 320,
   recipients: 10000, imageAlt: 160, imageInstructions: 1000, imageBytes: 3000000 })
+export const LIVE_QUIZ_SECONDS = Object.freeze({ default: 30, min: 5, max: 180 })
+export const LIVE_QUIZ_CORRECT_POINTS = 500
 
 export const isQuizId = id => typeof id === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id)
 export const quizNotificationId = (id, reminderId) => reminderId ? `quiz-${id}-${reminderId}` : `quiz-${id}`
@@ -15,7 +17,7 @@ export function quizTargetFromPushScreen(screen) {
 }
 
 export function normalizeQuizDraft(value, { publish = false } = {}) {
-  const { title, targetGroups, targetProfiles, questions } = value ?? {}
+  const { title, targetGroups, targetProfiles, questions, liveMode } = value ?? {}
   const trim = input => typeof input === 'string' ? input.trim() : ''
   const name = trim(title)
   if (!name || name.length > QUIZ_LIMITS.title) throw new Error('Ge quizet en titel på högst 100 tecken.')
@@ -57,7 +59,13 @@ export function normalizeQuizDraft(value, { publish = false } = {}) {
       if (image != null && (!isQuizId(image.id) || alt.length > QUIZ_LIMITS.imageAlt)) {
         throw new Error(`${label} har en ogiltig bild eller för lång bildbeskrivning.`)
       }
+      const timeLimitSeconds = question?.timeLimitSeconds ?? LIVE_QUIZ_SECONDS.default
+      if (liveMode === true && timeLimitSeconds !== 0 && (!Number.isInteger(timeLimitSeconds)
+        || timeLimitSeconds < LIVE_QUIZ_SECONDS.min || timeLimitSeconds > LIVE_QUIZ_SECONDS.max)) {
+        throw new Error(`${label} behöver en svarstid på ${LIVE_QUIZ_SECONDS.min}–${LIVE_QUIZ_SECONDS.max} sekunder eller 0 för fri tid.`)
+      }
       return { prompt, options: choices, correctIndex: correct, explanation,
+        ...(liveMode === true ? { timeLimitSeconds } : {}),
         ...(image != null ? { image: { id: image.id.toLowerCase(), alt } } : {}) }
     }),
   }

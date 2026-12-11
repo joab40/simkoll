@@ -1,10 +1,11 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { startVisiblePolling } from './visible-refresh.js'
-import { quizOptionLabel } from '../shared/quiz.js'
+import { LIVE_QUIZ_CORRECT_POINTS, quizOptionLabel } from '../shared/quiz.js'
 import { QuizDistribution, QuizStage } from './quiz-presentation.jsx'
 import { QuizImage } from './quiz-question-image.jsx'
 
 const quizApi = '/api/community'
+const pointsLabel = new Intl.NumberFormat('sv-SE')
 const submit = (request, code, body) => request(quizApi, code, {
   method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
 })
@@ -27,6 +28,8 @@ function useLiveQuiz(quizId, code, request) {
           signal: controller.signal, retry: false,
         })
         if (controller.signal.aborted) return
+        const remaining = Date.parse(next.roundEndsAt) - Date.parse(next.serverNow)
+        next.deadline = Number.isFinite(remaining) ? performance.now() + remaining : null
         if (next.question && loaded?.round === next.round && !next.question.image && loaded.question?.image) {
           next.question.image = loaded.question.image
         }
@@ -44,12 +47,59 @@ function useLiveQuiz(quizId, code, request) {
     return () => { controller.abort(); stop() }
   }, [attempt, code, finished, quizId, request])
 
-  const refresh = () => setAttempt(current => current + 1)
+  const refresh = useCallback(() => setAttempt(current => current + 1), [])
   return { state, error, refresh }
+}
+
+function useLiveCountdown(state, refresh) {
+  const deadline = state?.phase === 'question' ? state.deadline : null
+  const [now, setNow] = useState(() => performance.now())
+  const refreshedRound = useRef(null)
+  const remaining = deadline == null ? null : Math.max(0, deadline - now)
+  const expired = remaining === 0
+
+  useEffect(() => {
+    if (deadline == null || expired) return
+    const tick = () => setNow(performance.now())
+    tick()
+    const timer = window.setInterval(tick, 150)
+    return () => window.clearInterval(timer)
+  }, [deadline, expired])
+  useEffect(() => {
+    if (!expired || refreshedRound.current === state.round) return
+    refreshedRound.current = state.round
+    refresh()
+  }, [expired, refresh, state?.round])
+
+  if (remaining == null) return null
+  const duration = Date.parse(state.roundEndsAt) - Date.parse(state.roundStartedAt)
+  return { seconds: Math.ceil(Math.min(remaining, duration) / 1000), remaining, duration, expired }
+}
+
+function LiveTimer({ timer }) {
+  if (!timer) return null
+  return <div className="quiz-live-timer" data-ending={timer.seconds <= 5 || undefined}>
+    <span role="timer" aria-label="Tid kvar">{timer.seconds} <small>s</small></span>
+    <progress aria-label="Återstående svarstid" max={timer.duration} value={timer.remaining} />
+  </div>
+}
+
+function LiveLeaderboard({ entries, questionCount }) {
+  return <section className="quiz-live-scoreboard">
+    <h3>Topplista</h3>
+    {entries.length ? <ol className="quiz-live-ranking">
+      {entries.map((entry, index) => <li key={index} data-winner={entry.rank === 1 || undefined}>
+        <span className="quiz-live-place">{entry.rank}</span>
+        <div className="quiz-live-ranking-name"><strong>{entry.name}</strong><small>{entry.correctCount} av {questionCount} rätt</small></div>
+        <div className="quiz-live-score"><strong>{pointsLabel.format(entry.points)}</strong><small>poäng</small></div>
+      </li>)}
+    </ol> : <p>Inga svar kom in i livequizet.</p>}
+  </section>
 }
 
 export function LiveQuizHost({ quiz, code, request, onClose }) {
   const { state, error, refresh } = useLiveQuiz(quiz.id, code, request)
+  const timer = useLiveCountdown(state, refresh)
   const [sending, setSending] = useState(false)
   const [nextRevision, setNextRevision] = useState(0)
   const [commandError, setCommandError] = useState('')
@@ -75,8 +125,9 @@ export function LiveQuizHost({ quiz, code, request, onClose }) {
   }
   const responseCount = state?.responseCount ?? 0
   const question = state?.question
-  return <QuizStage title={quiz.title} subtitle="Livequiz" total={quiz.questionCount}
-    position={(state?.round ?? -1) + 1} onClose={onClose} closeLabel="Stäng visning"
+  return <QuizStage title={quiz.title} subtitle={phase === 'finished' ? 'Livequiz · Avslutat' : 'Livequiz'} total={quiz.questionCount}
+    position={(state?.round ?? -1) + 1} page={phase === 'finished' ? quiz.questionCount : state?.round}
+    onClose={onClose} closeLabel="Stäng visning"
     actions={<div className="quiz-live-stage-actions">
       {state && phase !== 'finished' && <button type="button" className="quiz-reveal-button" disabled={Boolean(pending || error)}
         onClick={advance}>{pending ? 'Uppdaterar…' : button}</button>}
@@ -89,10 +140,13 @@ export function LiveQuizHost({ quiz, code, request, onClose }) {
       <span className="quiz-live-label">● Livequiz</span>
       <h3>Gör er redo</h3>
       <p>Öppna Simkoll på mobilen och tryck på <strong>Gå med live</strong> vid <strong>{quiz.title}</strong>.</p>
+      <p className="quiz-live-rules">{LIVE_QUIZ_CORRECT_POINTS} poäng för rätt svar. På frågor med tid ger ett snabbt rätt svar upp till {LIVE_QUIZ_CORRECT_POINTS} poäng extra.</p>
     </div>}
     {question && <>
       <div className="quiz-stage-meta"><span>Fråga {state.round + 1} av {quiz.questionCount}</span>
-        <span className="quiz-live-count" aria-live="polite">{responseCount} svar</span></div>
+        <div className="quiz-live-status"><LiveTimer timer={timer} />
+          <span className="quiz-live-count" aria-live="polite">{responseCount} svar</span></div>
+      </div>
       <h3>{question.prompt}</h3>
       <div className="quiz-stage-question" data-image={Boolean(question.image?.url)}>
         <QuizImage image={question.image} />
@@ -101,12 +155,12 @@ export function LiveQuizHost({ quiz, code, request, onClose }) {
       </div>
       {revealed && question.explanation && <p className="quiz-stage-explanation">{question.explanation}</p>}
     </>}
-    {phase === 'finished' && <div className="quiz-live-lobby"><h3>Livequizet är klart</h3>
-      <p>Alla svar som kom in finns i quizets resultat.</p></div>}
+    {phase === 'finished' && <LiveLeaderboard entries={state.leaderboard || []} questionCount={quiz.questionCount} />}
   </QuizStage>
 }
 
 function LiveQuestion({ quizId, state, code, request, refresh, connected }) {
+  const timer = useLiveCountdown(state, refresh)
   const [saved, setSaved] = useState(null)
   const [sending, setSending] = useState(false)
   const [error, setError] = useState('')
@@ -120,7 +174,7 @@ function LiveQuestion({ quizId, state, code, request, refresh, connected }) {
     heading.current?.scrollIntoView({ block: 'nearest' })
   }, [])
   const choose = async index => {
-    if (locked.current || choice != null || revealed || !connected) return
+    if (locked.current || choice != null || revealed || timer?.expired || !connected) return
     locked.current = true
     setSending(true)
     setError('')
@@ -133,17 +187,22 @@ function LiveQuestion({ quizId, state, code, request, refresh, connected }) {
   return <section className="quiz-play quiz-live-question">
     <div className="quiz-progress"><span>Fråga {round + 1} av {state.questionCount}</span>
       <progress aria-label="Fråga i quizet" value={round + 1} max={state.questionCount} /></div>
+    <LiveTimer timer={timer} />
     <h2 ref={heading} tabIndex={-1}>{question.prompt}</h2>
     <QuizImage image={question.image} />
     <div className="quiz-live-choices">
       {question.options.map((option, index) => <button type="button" key={index} className="quiz-choice" data-choice={index}
         data-selected={choice === index || undefined} data-correct={revealed && question.correctIndex === index || undefined}
-        disabled={sending || choice != null || revealed || !connected} onClick={() => choose(index)}>
+        disabled={sending || choice != null || revealed || timer?.expired || !connected} onClick={() => choose(index)}>
         <span className="quiz-option-letter" aria-hidden="true">{quizOptionLabel(index)}</span><strong>{option}</strong>
         {revealed && question.correctIndex === index && <span className="quiz-correct-pill">✓ Rätt svar</span>}
       </button>)}
     </div>
-    {choice != null && <p className="quiz-success" role="status">Ditt svar är registrerat. {!revealed && 'Invänta resultatet.'}</p>}
+    {choice != null && !revealed && <p className="quiz-success" role="status">Ditt svar är registrerat. Invänta resultatet.</p>}
+    {timer?.expired && choice == null && <p role="status">Tiden är ute.</p>}
+    {revealed && state.roundPoints != null && <p className="quiz-success" role="status">
+      {question.correctIndex === choice ? 'Rätt svar' : 'Fel svar'} · {pointsLabel.format(state.roundPoints)} poäng
+    </p>}
     {revealed && question.explanation && <p>{question.explanation}</p>}
     {error && <p className="quiz-error" role="alert">{error}</p>}
   </section>

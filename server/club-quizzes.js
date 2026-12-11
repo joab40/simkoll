@@ -6,7 +6,7 @@ import { sendJson, supabaseRequest } from './supabase.js'
 import { queueCategoryPush } from './web-push.js'
 import { createQuizImage, quizQuestionsWithImages, validateQuizImages } from './quiz-images.js'
 import { moduleAllowsGroup, trainingGroupId } from '../shared/club-modules.js'
-import { isQuizId, normalizeQuizDraft, QUIZ_LIMITS } from '../shared/quiz.js'
+import { isQuizId, LIVE_QUIZ_CORRECT_POINTS, normalizeQuizDraft, QUIZ_LIMITS } from '../shared/quiz.js'
 
 const fail = (status, message) => Object.assign(new Error(message), { status })
 const summaryFields = 'id,title,target_groups,question_count,revision,published_at,closed_at,updated_at,live_mode'
@@ -26,8 +26,8 @@ async function quizRequest(path, options) {
   const error = await result.json().catch(() => ({}))
   if (['PT400', 'PT404', 'PT409'].includes(error?.code)) throw fail(Number(error.code.slice(2)), error.message)
   if (['42P01', '42703', '42883', 'PGRST202', 'PGRST204', 'PGRST205'].includes(error?.code)) {
-    const live = path.includes('live_mode') || path.startsWith('rpc/club_quiz_live_')
-    throw fail(503, `Quiz behöver databasuppdatering ${live ? 161 : 160}.`)
+    const migration = path.includes('live_speed_bonus') ? 162 : path.includes('live_mode') || path.startsWith('rpc/club_quiz_live_') ? 161 : 160
+    throw fail(503, `Quiz behöver databasuppdatering ${migration}.`)
   }
   throw fail(502, 'Quizet kunde inte hämtas eller sparas. Försök igen.')
 }
@@ -97,8 +97,9 @@ async function swimmerDetail(id, profile, group) {
     throw fail(404, 'Quizet är inte tillgängligt.')
   }
   if (row.live_mode && !row.closed_at) return { quiz: quizSummary(row), submission: null }
+  const bonusField = row.live_mode ? ',live_speed_bonus' : ''
   const [[answer], questions] = await Promise.all([
-    quizRequest(`club_quiz_answers?quiz_id=eq.${row.id}&profile_id=eq.${profile.id}&select=answer_indices,correct_count,submitted_at&limit=1`),
+    quizRequest(`club_quiz_answers?quiz_id=eq.${row.id}&profile_id=eq.${profile.id}&select=answer_indices,correct_count,submitted_at${bonusField}&limit=1`),
     quizQuestionsWithImages(row.questions),
   ])
   const reveal = Boolean(row.closed_at && answer)
@@ -114,6 +115,8 @@ async function swimmerDetail(id, profile, group) {
     submission: answer ? {
       submittedAt: answer.submitted_at, choices: answer.answer_indices,
       ...(reveal ? { correctCount: answer.correct_count } : {}),
+      ...(row.live_mode ? { points: answer.correct_count * LIVE_QUIZ_CORRECT_POINTS
+        + (answer.live_speed_bonus || []).reduce((sum, bonus) => sum + (bonus ?? 0), 0) } : {}),
     } : null,
   }
 }
@@ -182,7 +185,7 @@ async function saveQuiz(request, coach, setting) {
       && Boolean(existing.live_mode) === values.live_mode
       && Boolean(existing.published_at) === (publish === true)) {
       const previous = normalizeQuizDraft({ title: existing.title, targetGroups: existing.target_groups, targetProfiles: existing.target_profiles,
-        questions: existing.questions })
+        questions: existing.questions, liveMode: existing.live_mode === true })
       if (JSON.stringify(previous) === JSON.stringify(data)) return coachQuiz(existing)
     }
   }
@@ -227,8 +230,10 @@ async function liveQuizState(id, loadedRound, profile, setting) {
   const state = await rpc('live_state', { p_quiz: id, p_profile: profile?.id ?? null,
     p_groups: scopeGroups(setting), p_loaded_round: round })
   if (state.question?.image) {
+    const signingStartedAt = performance.now()
     const [question] = await quizQuestionsWithImages([state.question])
     state.question = { ...question, image: { url: question.image.url, alt: question.image.alt } }
+    if (state.serverNow) state.serverNow = new Date(Date.parse(state.serverNow) + performance.now() - signingStartedAt).toISOString()
   }
   return state
 }

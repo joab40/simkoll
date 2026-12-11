@@ -63,6 +63,7 @@ function SwimmerQuizReceipt({ quiz, submission }) {
       <span className="quiz-receipt-symbol" aria-hidden="true">✓</span>
       <div>
         <h2>{published ? `${submission.correctCount} av ${quiz.questionCount} rätt` : 'Dina svar är inskickade'}</h2>
+        {submission.points != null && <p>{submission.points.toLocaleString('sv-SE')} poäng</p>}
         {!published && <p>Facit visas här när tränaren stänger quizet.</p>}
       </div>
     </section>

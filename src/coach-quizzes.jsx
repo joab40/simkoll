@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { apiRequest } from './api-request.js'
 import { startVisiblePolling } from './visible-refresh.js'
-import { normalizeQuizDraft, quizOptionLabel, QUIZ_LIMITS } from '../shared/quiz.js'
+import { LIVE_QUIZ_SECONDS, normalizeQuizDraft, quizOptionLabel, QUIZ_LIMITS } from '../shared/quiz.js'
 import QuizPresentation, { QuizDistribution } from './quiz-presentation.jsx'
 import { LiveQuizHost } from './live-quiz.jsx'
 import QuizAudience, { useQuizPeople } from './quiz-audience.jsx'
@@ -66,7 +66,7 @@ function QuizDraftEditor({ initial, groups, clubAvailable, aiEnabled, code, requ
         targetGroups = [...new Set(people.map(person => person.group))].sort()
       }
       if (mode === 'groups' && !targetGroups.length) throw new Error('Välj minst en träningsgrupp.')
-      data = normalizeQuizDraft({ title: draft.title, targetGroups, targetProfiles, questions }, { publish })
+      data = normalizeQuizDraft({ title: draft.title, targetGroups, targetProfiles, questions, liveMode: draft.liveMode }, { publish })
     } catch (reason) { setError(reason.message); return }
     saving.current = true
     setBusy(publish ? 'publish' : 'draft')
@@ -103,7 +103,7 @@ function QuizDraftEditor({ initial, groups, clubAvailable, aiEnabled, code, requ
             <label><input type="radio" name="quiz-play-mode" checked={Boolean(draft.liveMode)}
               onChange={() => setDraft(current => ({ ...current, liveMode: true }))} /> Live på tv</label>
           </div>
-          {draft.liveMode && <p className="quiz-live-editor-note">Simmarna får en plats i lobbyn när du publicerar. Du startar frågorna från tränarvyn.</p>}
+          {draft.liveMode && <p className="quiz-live-editor-note">Du startar frågorna från tränarvyn. Sätt svarstiden vid varje fråga. Ange 0 för fri tid.</p>}
         </fieldset>
         <QuizAudience mode={mode} clubAvailable={clubAvailable} groups={groups} targetGroups={draft.targetGroups}
           targetProfiles={draft.targetProfiles} recipients={recipients} onMode={setMode}
@@ -120,6 +120,15 @@ function QuizDraftEditor({ initial, groups, clubAvailable, aiEnabled, code, requ
               aria-label={`Ta bort fråga ${index + 1}`}
               onClick={() => setDraft(current => ({ ...current, questions: current.questions.filter((_, position) => position !== index) }))}>Ta bort</button>}
           </div>
+          {draft.liveMode && <label className="quiz-live-time-field">
+            Svarstid i sekunder
+            <input type="number" inputMode="numeric" min="0" max={LIVE_QUIZ_SECONDS.max} step="1"
+              value={question.timeLimitSeconds ?? LIVE_QUIZ_SECONDS.default}
+              onChange={event => {
+                const value = event.target.value === '' ? '' : event.target.valueAsNumber
+                changeQuestion(index, current => ({ ...current, timeLimitSeconds: value }))
+              }} />
+          </label>}
           <QuizImageEditor image={question.image} aiEnabled={aiEnabled}
             onChange={image => changeQuestion(index, current => ({ ...current, image }))}
             onBusy={active => setImageTasks(current => current + (active ? 1 : -1))}
@@ -199,9 +208,11 @@ function QuizResultView({ quiz, results, groups, clubAvailable, code, request, o
         <p>{audienceLabel(quiz, groups, clubAvailable)}</p></div>
       <div className="quiz-result-actions">
         {open && <button type="button" className="secondary-button" onClick={close} disabled={closing}>{closing ? 'Stänger…' : 'Stäng quiz'}</button>}
-        {open && quiz.liveMode
-          ? <button type="button" className="primary-button" disabled={closing} onClick={() => setHosting(true)}>⛶ Öppna livevisningen</button>
-          : <button type="button" className="primary-button" disabled={closing || scorePending} onClick={() => setPresenting(true)}>⛶ Presentera</button>}
+        {quiz.liveMode && <button type="button" className="primary-button" disabled={closing} onClick={() => setHosting(true)}>
+          {open ? '⛶ Öppna livevisningen' : '⛶ Topplista'}
+        </button>}
+        {(!open || !quiz.liveMode) && <button type="button" className={quiz.liveMode ? 'secondary-button' : 'primary-button'}
+          disabled={closing || scorePending} onClick={() => setPresenting(true)}>⛶ Presentera</button>}
       </div>
     </header>
     {(error || loadError) && <p className="quiz-error" role="status">{error || loadError}
