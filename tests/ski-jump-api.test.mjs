@@ -14,6 +14,10 @@ test('backhoppning saves the best score without points and preserves a record fr
     const url = new URL(raw)
     const path = url.pathname.split('/rest/v1/')[1]
     const reply = data => ({ ok: true, json: async () => data })
+    if (path === 'app_settings') {
+      assert.match(url.searchParams.get('setting_key'), /module_weekly_games/)
+      return reply([])
+    }
     if (path === 'profile_sessions') return reply([{ profile_id: 'ski-profile' }])
     if (path === 'profiles') return reply([{ id: 'ski-profile' }])
     assert.equal(path, 'game_scores')

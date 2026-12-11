@@ -38,7 +38,7 @@ import { calendarActivityKey, calendarFormValues, calendarLinkKeys, selectPlanni
 import './swim-workout-options.css'
 import './planning-calendar.css'
 import { COACH_NAV_ITEMS, COACH_MENU_FEATURES, COACH_OVERVIEW_FEATURES, COACH_MENU_SECTIONS } from '../shared/coach-navigation.js'
-import { CLUB_MODULES, moduleActive, moduleAllowsGroup } from '../shared/club-modules.js'
+import { CLUB_MODULES, moduleActive, moduleAllowsGroup, trainingGroupId } from '../shared/club-modules.js'
 import { useClubSettings } from './use-club-settings.js'
 import { TRAFFIC_LABELS } from '../shared/swimmer-traffic.js'
 import SwimmerSpeed from './swimmer-speed.jsx'
@@ -192,6 +192,7 @@ const average = (key, items) => {
 }
 
 const confirmDestructive = (description, phrase = 'RADERA') => window.prompt(`${description}\n\nSkriv ${phrase} för att bekräfta.`) === phrase
+const gameScreens = new Set([...GAME_CATALOG.map(game => game.route), 'bikerun', 'twenty48', 'beta-game', 'alltime-games'])
 
 function App() {
   const [resetRoute] = useState(() => coachResetRoute(window.location.hash))
@@ -218,7 +219,6 @@ function App() {
   const [points, setPoints] = useState(null)
   const [notificationInbox, setNotificationInbox] = useState(null)
   const dismissedNotifications = useRef(new Map())
-  const notifications = notificationInbox && notificationInbox.profileId === profile?.id ? notificationInbox.items : []
   const dismissNotifications = useCallback(ids => {
     const profileId = profile?.id
     if (!profileId || !ids.length) return
@@ -256,6 +256,12 @@ function App() {
   const swimmerSettings = webapp.swimmer ?? {}
   const talksEnabled = moduleAllowsGroup(modules?.talks, profile?.trainingGroup)
   const flightEnabled = moduleAllowsGroup(modules?.['flight-record'], profile?.trainingGroup)
+  const gamesEnabled = Boolean(profile) && moduleAllowsGroup(modules?.games, profile.trainingGroup)
+  const competitionResultsEnabled = Boolean(profile) && moduleAllowsGroup(modules?.competition, profile.trainingGroup)
+  const notifications = notificationInbox && notificationInbox.profileId === profile?.id
+    ? notificationInbox.items.filter(item => (gamesEnabled || item.type !== 'game-release')
+      && (competitionResultsEnabled || item.type !== 'personal-best'))
+    : []
   const planningEnabled = swimmerSettings.planning === true
   const starsEnabled = swimmerSettings.stars !== false
   const appFeedbackEnabled = swimmerSettings.appFeedback !== false
@@ -269,10 +275,26 @@ function App() {
   const [competitions, setCompetitions] = useState([])
   const [competitionsLoaded, setCompetitionsLoaded] = useState(false)
   const flight = useFlightRecordAccess(auth?.role === 'swimmer' && profile?.termsAccepted && flightEnabled ? profile.id : null, auth?.code, apiRequest)
-  const [availableGames, setAvailableGames] = useState([])
-  const [previousGames, setPreviousGames] = useState([])
-  const [betaGames, setBetaGames] = useState([]), [betaGameKey, setBetaGameKey] = useState('')
-  useEffect(() => { setBetaGames([]); setBetaGameKey('') }, [profile?.id, auth?.code])
+  const [gameShelf, setGameShelf] = useState(null)
+  const [betaGameKey, setBetaGameKey] = useState('')
+  const { catalog: availableGames = [], previousGames = [], betaGames = [] } = gamesEnabled
+    && gameShelf?.profileId === profile.id && gameShelf.code === auth?.code ? gameShelf : {}
+  useEffect(() => {
+    if (!gamesEnabled) {
+      setGameShelf(null)
+      setBetaGameKey('')
+      return
+    }
+    const request = new AbortController()
+    const stop = startVisiblePolling(async () => {
+      const data = await apiRequest('/api/points?games=true', auth.code, { signal: request.signal })
+      if (!request.signal.aborted) setGameShelf({ ...data, profileId: profile.id, code: auth.code })
+    }, 300000, { freshFor: 300000 })
+    return () => { request.abort(); stop() }
+  }, [auth?.code, gamesEnabled, profile?.id])
+  useEffect(() => {
+    if (!gamesEnabled && gameScreens.has(screen)) setScreen('home')
+  }, [gamesEnabled, screen])
   usePushSession(auth, profile, (target) => {
     if (target.screen === 'group-chat' && target.groupId) {
       setMessageTarget({ channel: 'groups', id: target.groupId })
@@ -330,7 +352,7 @@ function App() {
     if (!auth || !profile) { updateDailyWorkout({ workout: null, locked: false }); return }
     let active = true
     setTraining(null); setPoints(null); setWorkout(null); setActivityDates(null)
-    setCompetitions([]); setAvailableGames([]); setPreviousGames([])
+    setCompetitions([])
     setCompetitionsLoaded(false)
     // Each card can render as soon as its own request completes.
     const load = (url, apply) => apiRequest(url, auth.code).then((data) => { if (active) apply(data) })
@@ -355,7 +377,6 @@ function App() {
       visibleRefresh(() => load('/api/workouts?calendar=true', data => setCompetitions(data.competitions || []))
         .finally(() => { if (active) setCompetitionsLoaded(true) }), 120000),
       visibleRefresh(readPoints),
-      visibleRefresh(() => load('/api/points?games=true', (data) => { setAvailableGames(data.catalog || []); setPreviousGames(data.previousGames || []); setBetaGames(data.betaGames || []) }), 300000),
     ]
     const refreshOnFocus = () => {
       for (const loader of refreshers) void loader.refresh().catch(() => {})
@@ -478,8 +499,7 @@ function App() {
     setNotificationInbox(null)
     dismissedNotifications.current.clear()
     setNewDevelopmentGoals([])
-    setAvailableGames([])
-    setPreviousGames([])
+    setGameShelf(null)
     setTraining(null)
     setScreen('home')
   }
@@ -505,29 +525,31 @@ function App() {
   }
 
   return (
-    <Shell code={auth.code} role="swimmer" profile={profile} onFeedback={() => { setScreen('home'); setFeedbackJumpRequest(value => value + 1) }} coachMode={Boolean(coachReturnAuth)} onSwitchToCoach={async () => { if (!coachReturnAuth) return; try { await apiRequest('/api/auth', coachReturnAuth.code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'coach-exit-own-swimmer' }) }) } catch (error) { window.alert(`${error.message} Du loggas ut för att skydda profilen och kan sedan logga in igen.`); await fetch('/api/auth', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'logout' }) }).catch(() => {}); setAuth(null); setCoachReturnAuth(null); setProfile(null); return } setAuth(coachReturnAuth); setCoachReturnAuth(null); setProfile(null); setScreen('home') }} assistantEnabled={aiEnabled && profile?.assistantEnabled !== false} talksEnabled={talksEnabled} planningEnabled={planningEnabled} onPlanning={() => setScreen('planning')} onStrengthProgram={() => setScreen('strength-program')} onDrylandProgram={() => setScreen('dryland-program')} onDiary={() => setScreen('training-diary')} onCompetitions={() => setScreen('competition-entries')} onCommunity={() => setScreen('community')} onGoals={() => setScreen('goals')} onTalk={() => setScreen('talks')} onHelp={() => setScreen('faq')} onLegal={() => setScreen('legal')} onProfile={() => setScreen('profile')} onGame={() => setScreen('game')} onLogout={logout}>
+    <Shell code={auth.code} role="swimmer" profile={profile} onFeedback={() => { setScreen('home'); setFeedbackJumpRequest(value => value + 1) }} coachMode={Boolean(coachReturnAuth)} onSwitchToCoach={async () => { if (!coachReturnAuth) return; try { await apiRequest('/api/auth', coachReturnAuth.code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'coach-exit-own-swimmer' }) }) } catch (error) { window.alert(`${error.message} Du loggas ut för att skydda profilen och kan sedan logga in igen.`); await fetch('/api/auth', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'logout' }) }).catch(() => {}); setAuth(null); setCoachReturnAuth(null); setProfile(null); return } setAuth(coachReturnAuth); setCoachReturnAuth(null); setProfile(null); setScreen('home') }} assistantEnabled={aiEnabled && profile?.assistantEnabled !== false} talksEnabled={talksEnabled} planningEnabled={planningEnabled} onPlanning={() => setScreen('planning')} onStrengthProgram={() => setScreen('strength-program')} onDrylandProgram={() => setScreen('dryland-program')} onDiary={() => setScreen('training-diary')} onCompetitions={() => setScreen('competition-entries')} onCommunity={() => setScreen('community')} onGoals={() => setScreen('goals')} onTalk={() => setScreen('talks')} onHelp={() => setScreen('faq')} onLegal={() => setScreen('legal')} onProfile={() => setScreen('profile')} onLogout={logout}>
       {screen === 'training-diary' && profile && <React.Suspense fallback={<p className="empty" role="status">Öppnar träningsdagboken…</p>}><TrainingDiary code={auth.code} request={apiRequest} initialShortcut={diaryShortcut} onBack={() => setScreen('home')} onGoals={() => setScreen('goals')} /></React.Suspense>}
-      {screen === 'game' && <Simpaus code={auth.code} onBack={() => setScreen('home')} />}
-      {screen === 'vanda' && <Vandningsmastaren code={auth.code} onBack={() => setScreen('home')} />}
-      {screen === 'swimgames' && <Swimgames code={auth.code} onBack={() => setScreen('home')} />}
-      {screen === 'aljakten' && <Aljakten code={auth.code} onBack={() => setScreen('home')} />}
-      {screen === 'breakout' && <PreppeBreakout code={auth.code} onBack={() => setScreen('home')} />}
-      {screen === 'sprint100' && <SprintGame code={auth.code} onBack={() => setScreen('home')} request={apiRequest} />}
-      {screen === 'longjump' && <LongJumpGame code={auth.code} onBack={() => setScreen('home')} request={apiRequest} />}
-      {screen === 'hurdles100' && <HurdlesGame code={auth.code} onBack={() => setScreen('home')} request={apiRequest} />}
-      {screen === 'dino' && <DinoRunner code={auth.code} onBack={() => setScreen('home')} request={apiRequest} />}
-      {screen === 'rally' && <RallyGame key={profile?.id || 'guest'} profileId={profile?.id} code={auth.code} onBack={() => setScreen('home')} request={apiRequest} />}
-      {screen === 'balance' && <BalanceGame code={auth.code} onBack={() => setScreen('home')} request={apiRequest} />}
-      {screen === 'bottleflip' && <BottleFlipGame code={auth.code} onBack={() => setScreen('home')} request={apiRequest} />}
-      {screen === 'norrland' && profile && <PinballGame key={profile.id} code={auth.code} onBack={() => setScreen('home')} preview={profile.isTestProfile === true} request={apiRequest} />}
-      {screen === 'snowrider' && <SnowRiderGame code={auth.code} onBack={() => setScreen('home')} request={apiRequest} />}
-      {screen === 'skijump' && <SkiJumpGame code={auth.code} onBack={() => setScreen('home')} request={apiRequest} />}
-      {screen === 'downhill' && <DownhillGame code={auth.code} onBack={() => setScreen('home')} request={apiRequest} />}
-      {screen === 'bobsled' && <BobsledGame code={auth.code} onBack={() => setScreen('home')} request={apiRequest} />}
-      {screen === 'bikerun' && <BikeRun code={auth.code} onBack={() => setScreen('home')} />}
-      {screen === 'twenty48' && <Twenty48 code={auth.code} onBack={() => setScreen('home')} />}
-      {screen === 'beta-game' && profile && <BetaGamePanel key={`${profile.id}:${betaGameKey}`} game={betaGames.find(game => game.key === betaGameKey)} code={auth.code} onBack={() => setScreen('home')} />}
-      {screen === 'alltime-games' && <AllTimeGames code={auth.code} onBack={() => setScreen('home')} />}
+      {gamesEnabled && <>
+        {screen === 'game' && <Simpaus code={auth.code} onBack={() => setScreen('home')} />}
+        {screen === 'vanda' && <Vandningsmastaren code={auth.code} onBack={() => setScreen('home')} />}
+        {screen === 'swimgames' && <Swimgames code={auth.code} onBack={() => setScreen('home')} />}
+        {screen === 'aljakten' && <Aljakten code={auth.code} onBack={() => setScreen('home')} />}
+        {screen === 'breakout' && <PreppeBreakout code={auth.code} onBack={() => setScreen('home')} />}
+        {screen === 'sprint100' && <SprintGame code={auth.code} onBack={() => setScreen('home')} request={apiRequest} />}
+        {screen === 'longjump' && <LongJumpGame code={auth.code} onBack={() => setScreen('home')} request={apiRequest} />}
+        {screen === 'hurdles100' && <HurdlesGame code={auth.code} onBack={() => setScreen('home')} request={apiRequest} />}
+        {screen === 'dino' && <DinoRunner code={auth.code} onBack={() => setScreen('home')} request={apiRequest} />}
+        {screen === 'rally' && <RallyGame key={profile?.id || 'guest'} profileId={profile?.id} code={auth.code} onBack={() => setScreen('home')} request={apiRequest} />}
+        {screen === 'balance' && <BalanceGame code={auth.code} onBack={() => setScreen('home')} request={apiRequest} />}
+        {screen === 'bottleflip' && <BottleFlipGame code={auth.code} onBack={() => setScreen('home')} request={apiRequest} />}
+        {screen === 'norrland' && profile && <PinballGame key={profile.id} code={auth.code} onBack={() => setScreen('home')} preview={profile.isTestProfile === true} request={apiRequest} />}
+        {screen === 'snowrider' && <SnowRiderGame code={auth.code} onBack={() => setScreen('home')} request={apiRequest} />}
+        {screen === 'skijump' && <SkiJumpGame code={auth.code} onBack={() => setScreen('home')} request={apiRequest} />}
+        {screen === 'downhill' && <DownhillGame code={auth.code} onBack={() => setScreen('home')} request={apiRequest} />}
+        {screen === 'bobsled' && <BobsledGame code={auth.code} onBack={() => setScreen('home')} request={apiRequest} />}
+        {screen === 'bikerun' && <BikeRun code={auth.code} onBack={() => setScreen('home')} />}
+        {screen === 'twenty48' && <Twenty48 code={auth.code} onBack={() => setScreen('home')} />}
+        {screen === 'beta-game' && profile && <BetaGamePanel key={`${profile.id}:${betaGameKey}`} game={betaGames.find(game => game.key === betaGameKey)} code={auth.code} onBack={() => setScreen('home')} />}
+        {screen === 'alltime-games' && <AllTimeGames code={auth.code} onBack={() => setScreen('home')} />}
+      </>}
       {screen === 'talks' && <DevelopmentTalkSwimmer key={profile?.id} code={auth.code} talkId={selectedDevelopmentTalkId} moduleEnabled={talksEnabled} onBack={() => { setSelectedDevelopmentTalkId(null); setScreen('home') }} />}
       {screen === 'planning' && <SwimmerPlanning code={auth.code} onBack={() => setScreen('home')} />}
       {screen === 'competition-entries' && <SwimmerCompetitionEntries code={auth.code} onBack={() => setScreen('home')} />}
@@ -550,7 +572,7 @@ function App() {
       )}
       {screen === 'swimmer-terms' && profile && <SwimmerTerms code={auth.code} profile={profile} onAccepted={(nextProfile) => { setProfile(nextProfile); setScreen('home') }} onLogout={logout} />}
       {screen === 'home' && (
-        <Home key={profile?.id || 'guest'} code={auth.code} onOpenDiary={shortcut => { setDiaryShortcut(shortcut); setScreen('training-diary') }}
+        <Home key={profile?.id || 'guest'} code={auth.code} gamesEnabled={gamesEnabled} onOpenDiary={shortcut => { setDiaryShortcut(shortcut); setScreen('training-diary') }}
           groupChat={profile?.termsAccepted && <React.Suspense fallback={null}><SwimmerGroupChat code={auth.code} target={messageTarget?.channel === 'groups' ? messageTarget : null} onTargetHandled={messageTargetOpened} /></React.Suspense>}
           onPlanning={planningEnabled ? () => setScreen('planning') : undefined} flightRecord={<FlightRecordHomeCard flight={flight} code={auth.code} request={apiRequest} competitions={competitions} />} feedbackJumpRequest={feedbackJumpRequest} responses={responses} responsesLoaded={responsesLoaded} profile={profile} points={points} onPointsChange={setPoints} onNotificationsRead={dismissNotifications} notifications={notifications} newDevelopmentGoals={newDevelopmentGoals} training={training} workout={workout} competitions={competitions} developmentTalks={talksEnabled ? developmentTalks.filter(talk => talk.swimmerId === profile?.id) : []} availableGames={availableGames} previousGames={previousGames} betaGames={betaGames} onBetaGame={(key) => { setBetaGameKey(key); setScreen('beta-game') }} appFeedbackEnabled={appFeedbackEnabled} starsEnabled={starsEnabled} swimmerEffects={swimmerEffects || profile?.isTestProfile} swimmerThemesEnabled={swimmerThemesEnabled || profile?.isTestProfile} swimmerTheme={swimmerTheme} workoutLocked={workoutLocked} workoutFollowUpDate={workoutFollowUpDate} onWorkoutFollowUp={date => {
             fromWorkoutFollowUp.current = true
@@ -624,7 +646,7 @@ function App() {
       {screen === 'goals' && <MyGoals code={auth.code} onTrainingChange={setTraining} onBack={() => setScreen('home')} />}
       {screen === 'strength-program' && <StrengthProgramPage code={auth.code} onTrainingChange={setTraining} onBack={() => setScreen('home')} />}
       {screen === 'dryland-program' && <DrylandProgramPage code={auth.code} onTrainingChange={setTraining} onBack={() => setScreen('home')} />}
-      {screen === 'profile' && profile && <MyProfile key={profile.id} talksEnabled={talksEnabled} seasonGoal={currentSeasonGoal(training)} onGoals={() => setScreen('goals')} profile={profile} flightRecord={<FlightRecordProfileSetting flight={flight} />} points={points} code={auth.code} onProfileChange={setProfile} onBack={() => setScreen('home')} onDiary={() => setScreen('training-diary')} onOpenTalk={(talkId) => { setSelectedDevelopmentTalkId(talkId); setScreen('talks') }} onProfileLogout={async () => {
+      {screen === 'profile' && profile && <MyProfile key={profile.id} competitionResultsEnabled={competitionResultsEnabled} talksEnabled={talksEnabled} seasonGoal={currentSeasonGoal(training)} onGoals={() => setScreen('goals')} profile={profile} flightRecord={<FlightRecordProfileSetting flight={flight} />} points={points} code={auth.code} onProfileChange={setProfile} onBack={() => setScreen('home')} onDiary={() => setScreen('training-diary')} onOpenTalk={(talkId) => { setSelectedDevelopmentTalkId(talkId); setScreen('talks') }} onProfileLogout={async () => {
         await stopDevicePush(auth.code).catch(() => {})
         await apiRequest('/api/profiles', auth.code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'logout' }) })
         setProfile(null)
@@ -1008,7 +1030,7 @@ function SwimmerCompetitionEntries({ code, onBack }) {
   </section>
 }
 
-function Shell({ children, code, role, profile, onFeedback, coachMode = false, onSwitchToCoach, assistantEnabled = true, talksEnabled, planningEnabled, onPlanning, onDiary, onStrengthProgram, onDrylandProgram, onCompetitions, onCommunity, onGoals, onTalk, onHelp, onLegal, onProfile, onGame, onLogout }) {
+function Shell({ children, code, role, profile, onFeedback, coachMode = false, onSwitchToCoach, assistantEnabled = true, talksEnabled, planningEnabled, onPlanning, onDiary, onStrengthProgram, onDrylandProgram, onCompetitions, onCommunity, onGoals, onTalk, onHelp, onLegal, onProfile, onLogout }) {
   const [assistantOpen, setAssistantOpen] = useState(false)
   const feedbackCount = useFeedbackCount(code, role === 'swimmer' && Boolean(profile), apiRequest, profile?.id)
   return (
@@ -1263,7 +1285,7 @@ function StarProgress({ stars }) {
   return <div className="star-progress" aria-label="Dina stjärnor">{items.map(([key, label]) => <span key={key} className={stars[key] ? 'earned' : ''} title={`${label}: ${stars[key] ? 'klar' : 'inte klar ännu'}`}>{stars[key] ? '★' : '☆'}</span>)}</div>
 }
 
-function Home({ flightRecord, groupChat, onOpenDiary, onPlanning, code, feedbackJumpRequest = 0, responses, responsesLoaded = false, profile, points, onPointsChange, notifications, onNotificationsRead, newDevelopmentGoals = [], training, workout, competitions, developmentTalks = [], availableGames, previousGames, betaGames = [], onBetaGame, appFeedbackEnabled, openChatEnabled, starsEnabled, swimmerEffects, swimmerThemesEnabled, swimmerTheme, workoutLocked, workoutFollowUpDate, onWorkoutFollowUp, activeProfilesToday, activityDates, onCommunity, onCommunityChat, onGoals, onTalk, onStrengthProgram, onDrylandProgram, onCompetitions, onGame, onAllTime, onToggleSession, onTogglePlan, onStart, onOpenCheckinHistory }) {
+function Home({ flightRecord, groupChat, gamesEnabled, onOpenDiary, onPlanning, code, feedbackJumpRequest = 0, responses, responsesLoaded = false, profile, points, onPointsChange, notifications, onNotificationsRead, newDevelopmentGoals = [], training, workout, competitions, developmentTalks = [], availableGames, previousGames, betaGames = [], onBetaGame, appFeedbackEnabled, openChatEnabled, starsEnabled, swimmerEffects, swimmerThemesEnabled, swimmerTheme, workoutLocked, workoutFollowUpDate, onWorkoutFollowUp, activeProfilesToday, activityDates, onCommunity, onCommunityChat, onGoals, onTalk, onStrengthProgram, onDrylandProgram, onCompetitions, onGame, onAllTime, onToggleSession, onTogglePlan, onStart, onOpenCheckinHistory }) {
   const bonusScope = useRef(null)
   useEffect(() => {
     bonusScope.current = {}
@@ -1406,8 +1428,8 @@ function Home({ flightRecord, groupChat, onOpenDiary, onPlanning, code, feedback
       {profile && <NotificationCard notifications={notifications.filter(item => !isSwimmerHighlight(item))} onRead={onNotificationsRead} onOpenTrainer={openTrainerNotice} onCommunity={onCommunity} onGoals={onGoals} />}
       {profile && <PushNotificationControl code={code} compact />}
       {profile && <WeeklySwimCard code={code} training={training} showStars={starsEnabled} halloween={swimmerThemesEnabled && swimmerTheme === 'halloween'} winter={winterActive} onOpen={onGoals} onPlanning={onPlanning} onToggle={onToggleSession} onPlan={onTogglePlan} />}
-      {profile && <GameBetaList games={betaGames} onPlay={onBetaGame} />}
-      {profile && <GameCard games={availableGames} previousGames={previousGames} onOpen={onGame} onAllTime={onAllTime} />}
+      {gamesEnabled && <GameBetaList games={betaGames} onPlay={onBetaGame} />}
+      {gamesEnabled && <GameCard games={availableGames} previousGames={previousGames} onOpen={onGame} onAllTime={onAllTime} />}
       {profile && <FeedbackSection jumpRequest={feedbackJumpRequest}>
         {appFeedbackEnabled && <AppFeedbackCard code={code} />}
         <FeedbackInbox key={profile.id} code={code} />
@@ -2302,7 +2324,7 @@ function MyGoals({ code, onTrainingChange, onBack }) {
   </>}</div></div>
 }
 
-function MyProfile({ seasonGoal, onGoals, flightRecord, profile, points, code, onProfileChange, onBack, onDiary, onOpenTalk, onProfileLogout, talksEnabled }) {
+function MyProfile({ seasonGoal, onGoals, flightRecord, profile, points, code, onProfileChange, onBack, onDiary, onOpenTalk, onProfileLogout, talksEnabled, competitionResultsEnabled }) {
   const [responses, setResponses] = useState([])
   const [artifacts, setArtifacts] = useState(null)
   const [competitionResults, setCompetitionResults] = useState([])
@@ -2317,8 +2339,16 @@ function MyProfile({ seasonGoal, onGoals, flightRecord, profile, points, code, o
   useEffect(() => {
     apiRequest('/api/responses?mine=true', code).then((data) => setResponses(data.responses)).finally(() => setLoading(false))
     apiRequest('/api/points?artifacts=true', code).then((data) => setArtifacts(data.artifacts || [])).catch(() => setArtifacts(false))
-    apiRequest('/api/profiles?competitionResults=true', code).then((data) => setCompetitionResults(data.results || [])).catch(() => {})
   }, [code])
+  useEffect(() => {
+    setCompetitionResults([])
+    if (!competitionResultsEnabled) return
+    const request = new AbortController()
+    apiRequest('/api/profiles?competitionResults=true', code, { signal: request.signal }).then(data => {
+      if (!request.signal.aborted) setCompetitionResults(data.results || [])
+    }).catch(() => {})
+    return () => request.abort()
+  }, [code, competitionResultsEnabled])
   useEffect(() => {
     if (!talkHistoryOpen) return
     const request = new AbortController()
@@ -2343,7 +2373,7 @@ function MyProfile({ seasonGoal, onGoals, flightRecord, profile, points, code, o
       <button type="button" className="profile-shortcut" onClick={onDiary}><span><strong>📖 Min träningsdagbok</strong><small>Pass, träningsmängd, utveckling och egna reflektioner</small></span><b>→</b></button>
       {flightRecord}
       <PushNotificationControl code={code} />
-      {competitionResults.length > 0 && <details className="my-competition-results"><summary><span><p className="eyebrow">Tävlingsresultat</p><h2>Mina tävlingsresultat</h2><small>{competitionResults.length} sparade resultat · tryck för att visa</small></span><b>＋</b></summary><div className="competition-event-list">{[...new Set(competitionResults.map((item) => item.event))].sort((a, b) => a.localeCompare(b, 'sv')).map((event) => { const items = competitionResults.filter((item) => item.event === event); const best = items.slice().sort((a, b) => (a.result_time || 999999) - (b.result_time || 999999))[0]; return <details key={event}><summary><span>{event}</span><b>{best.swim_time}</b></summary><div className="competition-history">{items.slice(0, 20).map((item) => <span key={item.id}>{item.pool || 'Bassäng saknas'} · {item.result_date ? new Date(`${item.result_date}T12:00:00`).toLocaleDateString('sv-SE') : item.result_year ? `Cirka ${item.result_year}` : 'Datum okänt'} · {item.swim_time}{item.source === 'manual' ? ' · Manuellt tillagt' : ''}</span>)}</div></details> })}</div></details>}
+      {competitionResultsEnabled && competitionResults.length > 0 && <details className="my-competition-results"><summary><span><p className="eyebrow">Tävlingsresultat</p><h2>Mina tävlingsresultat</h2><small>{competitionResults.length} sparade resultat · tryck för att visa</small></span><b>＋</b></summary><div className="competition-event-list">{[...new Set(competitionResults.map((item) => item.event))].sort((a, b) => a.localeCompare(b, 'sv')).map((event) => { const items = competitionResults.filter((item) => item.event === event); const best = items.slice().sort((a, b) => (a.result_time || 999999) - (b.result_time || 999999))[0]; return <details key={event}><summary><span>{event}</span><b>{best.swim_time}</b></summary><div className="competition-history">{items.slice(0, 20).map((item) => <span key={item.id}>{item.pool || 'Bassäng saknas'} · {item.result_date ? new Date(`${item.result_date}T12:00:00`).toLocaleDateString('sv-SE') : item.result_year ? `Cirka ${item.result_year}` : 'Datum okänt'} · {item.swim_time}{item.source === 'manual' ? ' · Manuellt tillagt' : ''}</span>)}</div></details> })}</div></details>}
       <details className="my-history" onToggle={event => setTalkHistoryOpen(event.currentTarget.open)}>
         <summary><span><h2>Mina utvecklingssamtal</h2></span><b aria-hidden="true">＋</b></summary>
         {talkHistoryOpen && (talkHistoryError ? <p role="status">{talkHistoryError}</p> : developmentTalks
@@ -2868,13 +2898,11 @@ function CoachView({ accountRole = 'coach', responses, profiles, pendingProfiles
   const [summaryPlanning, setSummaryPlanning] = useState({ plans: [], competitions: [] })
   const [selectedGroups, setSelectedGroups] = useState(['ungdom_orange', 'ungdom_svart', 'junior'])
   const [availableGroups, setAvailableGroups] = useState([['ungdom_orange', 'Ungdom Orange'], ['ungdom_svart', 'Ungdom Svart'], ['junior', 'Junior']])
-  const [competitionResults, setCompetitionResults] = useState([])
-  const [tempusSyncedAt, setTempusSyncedAt] = useState(null)
-  const [competitionLoading, setCompetitionLoading] = useState(false)
-  const [competitionSyncProfile, setCompetitionSyncProfile] = useState(null)
   const [submissionCompetitionId, setSubmissionCompetitionId] = useState('')
   const { settings: globalNavigationSettings, modules } = clubSettings
   const flightModule = modules?.['flight-record']
+  const trendsModule = modules?.trends
+  const competitionModule = modules?.competition
   const [coachProfile, setCoachProfile] = useState(null)
   const coachMessageSeenKey = `simkoll-coach-messages-seen-${coachProfile?.id || String(code || '').slice(-12)}`
   useEffect(() => { if (view !== 'community') return; try { localStorage.setItem(coachMessageSeenKey, String(Date.now())) } catch {} setCoachMessageCount(0) }, [view, coachMessageSeenKey])
@@ -2923,14 +2951,13 @@ function CoachView({ accountRole = 'coach', responses, profiles, pendingProfiles
   useEffect(() => {
     if (COACH_NAV_ITEMS.some((item) => item.key === view) && !currentViewAllowed) setView('today')
   }, [view, currentViewAllowed])
-  const loadCompetitionResults = () => { setCompetitionLoading(true); apiRequest('/api/profiles?tempusResults=true', code).then((data) => { setCompetitionResults(data.results || []); setTempusSyncedAt(data.tempusSync?.syncedAt || null) }).catch(() => {}).finally(() => setCompetitionLoading(false)) }
   useEffect(() => { apiRequest('/api/profiles?groups=true', code).then((data) => { const groups = (data.groups || []).filter((item) => item.active !== false).map((item) => [item.id, item.name]).filter(([id, name]) => id && name); if (groups.length) { setAvailableGroups(groups); setSelectedGroups((current) => current.length === 3 && current.every((value) => ['ungdom_orange', 'ungdom_svart', 'junior'].includes(value)) ? groups.map(([id]) => id) : current) } }).catch(() => {}) }, [code])
   const groupOptions = availableGroups
   const allGroupsSelected = selectedGroups.length === groupOptions.length
-  const profileGroupKey = (profile) => { const value = String(profile.trainingGroup || '').trim().toLowerCase(); return ({ 'ungdom orange': 'ungdom_orange', 'ungdom svart': 'ungdom_svart', 'ungdoms orange': 'ungdom_orange', 'ungdoms svart': 'ungdom_svart', junior: 'junior' }[value] || value) }
-  const groupFilteredProfiles = allGroupsSelected ? profiles : profiles.filter((profile) => selectedGroups.includes(profileGroupKey(profile)))
+  const groupFilteredProfiles = allGroupsSelected ? profiles : profiles.filter(profile => selectedGroups.includes(trainingGroupId(profile.trainingGroup)))
   const flightGroups = availableGroups.filter(([id]) => moduleAllowsGroup(flightModule, id))
   const flightProfiles = groupFilteredProfiles.filter(profile => moduleAllowsGroup(flightModule, profile.trainingGroup))
+  const trendProfiles = groupFilteredProfiles.filter(profile => moduleAllowsGroup(trendsModule, profile.trainingGroup))
   const groupFilteredIds = new Set(groupFilteredProfiles.map((profile) => profile.id))
   const groupFilteredResponses = responses.filter((response) => !response.profileId ? allGroupsSelected : groupFilteredIds.has(response.profileId))
   const summaryCompetitionPlans = [
@@ -2940,7 +2967,13 @@ function CoachView({ accountRole = 'coach', responses, profiles, pendingProfiles
   const selectedDateResponses = groupFilteredResponses.filter((response) => dateKey(responseDate(response)) === summaryDate)
   const hasCompetitionOnSummaryDate = summaryCompetitionPlans.length > 0 || selectedDateResponses.some((item) => item.competition === true)
   const selectedActiveProfiles = new Set(selectedDateResponses.map((item) => item.profileId).filter(Boolean)).size
-  const selectCoachView = (nextView) => { if (nextView === 'goals') setGoalNavigation(null); setTalkNavigation(null); setOpenFlightOverview(false); setView(nextView); if (nextView === 'competition') loadCompetitionResults() }
+  const selectCoachView = (nextView) => { if (nextView === 'goals') setGoalNavigation(null); setTalkNavigation(null); setOpenFlightOverview(false); setView(nextView) }
+  const flightOverview = <CoachCategorizedCard id="group-flight">
+    <CoachFlightOverview profiles={flightProfiles} availableGroups={flightGroups} asOf={todayKey()}
+      code={code} request={apiRequest} initialOpen={openFlightOverview}
+      onOpenSwimmer={profileId => { setFocusedSwimmerId(profileId); setView('swimmers') }}
+      onOpenSettings={() => selectCoachView('flight-record')} />
+  </CoachCategorizedCard>
   const openViewFromMenu = (nextView) => { selectCoachView(nextView); document.querySelectorAll('.coach-header-menu, .coach-message-menu, .legacy-tools').forEach((menu) => { menu.open = false }) }
   const openMessagesFromHeader = (channel, id) => {
     setFocusedSwimmerId('')
@@ -3027,15 +3060,15 @@ function CoachView({ accountRole = 'coach', responses, profiles, pendingProfiles
         ) : view === 'control-panel' ? (
           <CoachControlPanel profiles={groupFilteredProfiles} asOf={todayKey()} code={code} request={apiRequest} includeAnonymous={allGroupsSelected} renderWeekOverview={({ responses: weekResponses, periodLabel, weekStart, feelingComparison, checkinComparison }) => <PeriodOverview responses={weekResponses} profiles={groupFilteredProfiles} title="Veckans incheckningar" periodLabel={periodLabel} showDays weekStart={weekStart} checkinComparison={checkinComparison} feelingComparison={feelingComparison} hideComments />} onOpenSwimmer={(profileId) => { setFocusedSwimmerId(profileId); setView('swimmers') }} onMessage={(profileId) => { setFocusedSwimmerId(profileId); setView('community') }} />
         ) : view === 'flight-record' && currentViewAllowed ? (
-          <CoachFlightRecord code={code} request={apiRequest} groups={flightGroups}
-            onOpenOverview={coachVisible('trends') ? () => { selectCoachView('trends'); setOpenFlightOverview(true) } : undefined} />
-        ) : view === 'trends' ? (
+          openFlightOverview ? flightOverview : <CoachFlightRecord code={code} request={apiRequest} groups={flightGroups}
+            onOpenOverview={flightProfiles.length ? () => setOpenFlightOverview(true) : undefined} />
+        ) : view === 'trends' && currentViewAllowed ? (
           <>
-            {coachVisible('flight-record') && flightProfiles.length > 0 && <CoachCategorizedCard id="group-flight"><CoachFlightOverview profiles={flightProfiles} availableGroups={flightGroups} asOf={todayKey()}
-              code={code} request={apiRequest} initialOpen={openFlightOverview}
-              onOpenSwimmer={(profileId) => { setFocusedSwimmerId(profileId); setView('swimmers') }}
-              onOpenSettings={() => selectCoachView('flight-record')} /></CoachCategorizedCard>}
-            <CoachCategorizedCard id="group-analysis"><AnalysisDashboard code={code} aiEnabled={aiEnabled} groupProfiles={groupFilteredProfiles} includeAnonymous={allGroupsSelected} /></CoachCategorizedCard>
+            {coachVisible('flight-record') && flightProfiles.length > 0 && flightOverview}
+            <CoachCategorizedCard id="group-analysis">{trendsModule.scope === 'groups' && trendProfiles.length === 0
+              ? <p className="empty">Välj en träningsgrupp där Grupptrend är aktiv och det finns simmare.</p>
+              : <AnalysisDashboard key={trendsModule.scope} code={code} aiEnabled={aiEnabled} groupProfiles={trendProfiles} includeAnonymous={allGroupsSelected && trendsModule.scope === 'all'} />}
+            </CoachCategorizedCard>
           </>
         ) : view === 'rewards' ? (
           <CoachRewards code={code} accountRole={accountRole} />
@@ -3047,7 +3080,7 @@ function CoachView({ accountRole = 'coach', responses, profiles, pendingProfiles
           <CoachStrengthPrograms code={code} profiles={groupFilteredProfiles} accountRole={accountRole} aiEnabled={aiEnabled} />
         ) : view === 'dryland-programs' ? (
           <CoachStrengthPrograms key="dryland" programType="dryland" code={code} profiles={groupFilteredProfiles} accountRole={accountRole} aiEnabled={aiEnabled} />
-        ) : view === 'games' ? (
+        ) : view === 'games' && currentViewAllowed ? (
           <CoachGameLibrary code={code} />
         ) : view === 'goals' ? (
           <CoachGoals code={code} profiles={groupFilteredProfiles} aiEnabled={aiEnabled} initialProfileId={goalNavigation?.profileId || ''} initialGoalId={goalNavigation?.goalId || ''} initialCreate={goalNavigation?.create === true} navigationKey={goalNavigation?.key || 0} />
@@ -3075,9 +3108,10 @@ function CoachView({ accountRole = 'coach', responses, profiles, pendingProfiles
         ) : view === 'workout-library' ? (
           <WorkoutLibrary key={code} code={code} />
         ) : view === 'swimmers' ? (
-          <Swimmers competitions={summaryPlanning.competitions} profiles={groupFilteredProfiles} pendingProfiles={pendingProfiles} onProfilesChange={onProfilesChange} responses={groupFilteredResponses} code={code} aiEnabled={aiEnabled} accountRole={accountRole} goalsEnabled={coachVisible('goals')} flightModule={flightModule} talkModule={modules?.talks} initialProfileId={focusedSwimmerId} onOpenGoal={(profileId, goalId) => openGoalsForProfile(profileId, goalId)} onCreateGoal={(profileId) => openGoalsForProfile(profileId, '', true)} onOpenTalk={navigationSettings.coach?.talks !== false ? (profileId, talkId) => { setTalkNavigation({ profileId, talkId, key: Date.now() }); setView('talks') } : undefined} />
-        ) : view === 'competition' ? (
-          <CompetitionResults profiles={profiles} results={competitionResults} loading={competitionLoading} syncingProfileId={competitionSyncProfile} lastSyncedAt={tempusSyncedAt} accountRole={accountRole} code={code} onResultsChanged={loadCompetitionResults} onSync={() => { setCompetitionLoading(true); apiRequest('/api/profiles', code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'sync-tempus-results' }) }).then((data) => { if (data.syncedAt) setTempusSyncedAt(data.syncedAt); if (data.failures?.length) window.alert(`Tempus synk: ${data.synced} sparade, ${data.failures.length} misslyckades.`); return loadCompetitionResults() }).finally(() => setCompetitionLoading(false)) }} onSyncProfile={(profileId) => { setCompetitionSyncProfile(profileId); apiRequest('/api/profiles', code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'sync-tempus-results', profileId }) }).then((data) => { if (data.syncedAt) setTempusSyncedAt(data.syncedAt); if (data.failures?.length) window.alert(`Tempus synk misslyckades: ${data.failures[0]}`); return loadCompetitionResults() }).finally(() => setCompetitionSyncProfile(null)) }} />
+          <Swimmers competitions={summaryPlanning.competitions} profiles={groupFilteredProfiles} pendingProfiles={pendingProfiles} onProfilesChange={onProfilesChange} responses={groupFilteredResponses} code={code} aiEnabled={aiEnabled} accountRole={accountRole} goalsEnabled={coachVisible('goals')} flightModule={flightModule} talkModule={modules?.talks} gameModule={modules?.games} initialProfileId={focusedSwimmerId} onOpenGoal={(profileId, goalId) => openGoalsForProfile(profileId, goalId)} onCreateGoal={(profileId) => openGoalsForProfile(profileId, '', true)} onOpenTalk={navigationSettings.coach?.talks !== false ? (profileId, talkId) => { setTalkNavigation({ profileId, talkId, key: Date.now() }); setView('talks') } : undefined} />
+        ) : view === 'competition' && currentViewAllowed ? (
+          <CompetitionResults key={`${code}:${competitionModule.scope}:${competitionModule.groupIds.join(',')}`} code={code} accountRole={accountRole}
+            restricted={competitionModule.scope === 'groups'} profiles={profiles.filter(profile => moduleAllowsGroup(competitionModule, profile.trainingGroup))} />
         ) : view === 'history' ? (
           <History responses={groupFilteredResponses} />
         ) : (
@@ -3194,7 +3228,7 @@ function LaneAssignmentAssistant({ code, profiles, date, slot, onClose }) {
   const plannerRef = useRef(null)
   const restoredLanePlan = useRef(false)
   const laneStorageKey = `simkoll-lanes-${code}-${date || todayKey()}-${slot || 'afternoon_swim'}`
-  useEffect(() => { apiRequest('/api/profiles?tempusResults=true', code).then((data) => setResults(data.results || [])).catch(() => {}).finally(() => setLoading(false)) }, [code])
+  useEffect(() => { apiRequest('/api/profiles?laneTimes=true', code).then((data) => setResults(data.results || [])).catch(() => {}).finally(() => setLoading(false)) }, [code])
   useEffect(() => { setLaneConfig((current) => Array.from({ length: Math.max(1, Number(lanes) || 1) }, (_, index) => current[index] || { stroke: 'freestyle', sprinters: false })); if (restoredLanePlan.current) restoredLanePlan.current = false; else { setGenerated(false); setPublished(false) } }, [lanes])
   useEffect(() => { setLaneLabels((current) => Array.from({ length: Math.max(1, Number(lanes) || 1) }, (_, index) => current[index] || String(index + 1))) }, [lanes])
   useEffect(() => {
@@ -3377,7 +3411,7 @@ function LaneAssignmentAssistantNewDraft({ code, profiles, onClose }) {
   const [fullScreen, setFullScreen] = useState(false)
   const plannerRef = useRef(null)
   const count = Math.max(1, Number(lanes) || 1), totalLanes = count + (extraLane ? 1 : 0)
-  useEffect(() => { apiRequest('/api/profiles?tempusResults=true', code).then((data) => setResults(data.results || [])).catch(() => {}).finally(() => setLoading(false)) }, [code])
+  useEffect(() => { apiRequest('/api/profiles?laneTimes=true', code).then((data) => setResults(data.results || [])).catch(() => {}).finally(() => setLoading(false)) }, [code])
   const normalizedTime = (value) => { const number = Number(value); return Number.isFinite(number) ? (number >= 100 ? number / 100 : number) : Infinity }
   const bestTime = (profile) => results.filter((item) => item.profile_id === profile.id && Number.isFinite(Number(item.result_time)) && new RegExp(`\\b${distance}\\s*(m|meter)?\\b`, 'i').test(String(item.event || ''))).reduce((best, item) => Math.min(best, normalizedTime(item.result_time)), Infinity)
   const formatSwimTime = (seconds) => { const minutes = Math.floor(seconds / 60); const remainder = (seconds - minutes * 60).toFixed(2).padStart(5, '0'); return `${minutes}:${remainder}` }
@@ -3650,7 +3684,7 @@ function AnalysisDashboard({ code, profile, pointInfo, onBack, selfView = false,
     setAiLoading(true); setAiError('')
     try {
       const label = ANALYSIS_PERIODS.find((item) => item.key === period)?.label || 'vald period'
-      const result = await apiRequest('/api/analytics', code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'ai-insights', periodLabel: label, period, profileId: profile?.id, trainingContext: selfView ? null : trainingContext, customInstructions, guardrailOverrides, data }) })
+      const result = await apiRequest('/api/analytics', code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'ai-insights', periodLabel: label, period, profileId: profile?.id, profileIds: groupProfileIds, groupScopeKey: data.groupScopeKey, trainingContext: selfView ? null : trainingContext, customInstructions, guardrailOverrides, data }) })
       setAiInsight(result.insight); setAiCreatedAt(result.createdAt)
     } catch (nextError) { setAiError(nextError.message) } finally { setAiLoading(false) }
   }
@@ -4114,7 +4148,7 @@ function PermissionOverview() {
 function WebappSettingsContent({ code }) {
   const [settings, setSettings] = useState({ swimmer: {}, coach: {} })
   const [saved, setSaved] = useState(false)
-  const swimmerFeatures = [['planning', 'Veckoplanering'], ['workout', 'Dagens pass'], ['competition', 'Tävlingsresultat'], ['games', 'Veckans spel'], ['community', 'Pepp och meddelanden'], ['stars', 'Träningsstjärnor']]
+  const swimmerFeatures = [['planning', 'Veckoplanering'], ['workout', 'Dagens pass'], ['community', 'Pepp och meddelanden'], ['stars', 'Träningsstjärnor']]
   const coachFeatures = COACH_MENU_FEATURES
   const overviewFeatures = COACH_OVERVIEW_FEATURES
   useEffect(() => { apiRequest('/api/goals?settings=true', code).then((data) => setSettings(data.settings || { swimmer: {}, coach: {} })).catch(() => {}) }, [code])
@@ -4569,7 +4603,7 @@ function WorkoutLibrary({ code }) {
   </section>
 }
 
-function CompetitionResultsTempus({ profiles, results: rawResults, loading, syncingProfileId, lastSyncedAt, onSync: performSync, onSyncProfile }) {
+function CompetitionResultsTempus({ profiles, results: rawResults, loading, syncingProfileId, lastSyncedAt, restricted, onSync: performSync, onSyncProfile }) {
   const [profileFilter, setProfileFilter] = useState('all')
   const safeResults = Array.isArray(rawResults) ? rawResults : []
   const safeProfiles = Array.isArray(profiles) ? profiles : []
@@ -4581,7 +4615,7 @@ function CompetitionResultsTempus({ profiles, results: rawResults, loading, sync
   const latestSync = safeResults.reduce((latest, item) => !latest || (item.synced_at && item.synced_at > latest) ? item.synced_at : latest, null)
   const onSync = () => {
     const previous = latestSync ? `Senaste hämtning: ${new Date(latestSync).toLocaleString('sv-SE', { dateStyle: 'medium', timeStyle: 'short' })}.` : 'Ingen tidigare hämtning finns sparad.'
-    if (window.confirm(`Hämta Tempus-data för alla simmare?\n\n${previous}\n\nHämtningen kan ta en stund om många simmare har Tempus-ID.`)) performSync()
+    if (window.confirm(`Hämta Tempus-data för ${restricted ? 'modulens träningsgrupper' : 'alla simmare'}?\n\n${previous}\n\nHämtningen kan ta en stund om många simmare har Tempus-ID.`)) performSync()
   }
   const strokeOrder = (event) => {
     const name = String(event || '').toLowerCase()
@@ -4591,11 +4625,58 @@ function CompetitionResultsTempus({ profiles, results: rawResults, loading, sync
   }
   const syncLabel = loading ? 'Hämtar senaste Tempus-data…' : lastSyncedAt ? 'Tempus-data uppdaterad' : 'Ingen Tempus-synk registrerad ännu'
   const syncDetail = loading ? 'Resultaten uppdateras just nu.' : lastSyncedAt ? `Senast hämtad ${new Date(lastSyncedAt).toLocaleString('sv-SE', { dateStyle: 'medium', timeStyle: 'short' })}` : 'Kör en manuell hämtning eller invänta nattens cronjobb.'
-  return <section className="competition-results"><div className="period-heading"><div><p className="eyebrow">Tempus Open</p><h1>Tävlingsresultat</h1></div><button className="primary-button" disabled={loading || Boolean(syncingProfileId)} onClick={onSync}>{loading ? 'Hämtar…' : 'Hämta Tempus-data för alla'}</button></div><div className={`tempus-sync-status${loading ? ' is-loading' : ''}`}><span className="tempus-sync-icon" aria-hidden="true">↻</span><div><strong>{syncLabel}</strong><small>{syncDetail}</small></div>{loading && <span className="tempus-sync-pulse" aria-hidden="true" />}</div><div className="library-controls"><label>Simmare<select value={profileFilter} onChange={(event) => setProfileFilter(event.target.value)}><option value="all">Alla simmare</option>{safeProfiles.filter((profile) => profile.tempusId).map((profile) => <option key={profile.id} value={profile.id}>{profile.emoji} {profile.displayName}</option>)}</select></label></div>{visibleProfiles.length ? <div className="competition-profile-list">{visibleProfiles.map((profile) => { const grouped = new Map(); results.filter((item) => item.profile_id === profile.id).forEach((item) => { const key = item.event; if (!grouped.has(key)) grouped.set(key, []); grouped.get(key).push(item) }); const syncing = syncingProfileId === profile.id; return <details className="competition-profile-card" key={profile.id}><summary><span>{profile.emoji} {profile.displayName}<small>Tempus-ID {profile.tempusId}</small></span><span><small>{grouped.size} event</small><button className="secondary-button" disabled={loading || Boolean(syncingProfileId)} onClick={(event) => { event.preventDefault(); event.stopPropagation(); onSyncProfile(profile.id) }}>{syncing ? 'Hämtar…' : 'Hämta'}</button></span></summary>{grouped.size ? <div className="competition-event-list">{[...grouped.entries()].sort(([a], [b]) => { const aa = strokeOrder(a); const bb = strokeOrder(b); return aa[0] - bb[0] || aa[1] - bb[1] || aa[2].localeCompare(bb[2], 'sv') }).map(([event, eventItems]) => { const pools = new Map(); eventItems.forEach((item) => { const pool = item.pool || ''; if (!pools.has(pool)) pools.set(pool, []); pools.get(pool).push(item) }); const poolEntries = [...pools.entries()].sort(([a], [b]) => { const short = (value) => /25|kort|short/i.test(value) ? 0 : /50|lång|long/i.test(value) ? 1 : 2; return short(a) - short(b) || a.localeCompare(b, 'sv') }); return <details key={event}><summary><span>{event}</span></summary><div className="competition-history">{poolEntries.map(([pool, items]) => { const best = items.slice().sort((a, b) => (a.result_time || 999999) - (b.result_time || 999999))[0]; return <div key={pool || 'unknown'}><strong>{pool || 'Bassäng saknas'} · {best.swim_time}</strong>{items.slice().sort((a, b) => String(b.result_date || '').localeCompare(String(a.result_date || ''))).map((item) => <span key={item.id}>{item.result_date ? new Date(item.result_date).toLocaleDateString('sv-SE') : 'Datum saknas'} · {item.swim_time}{item.aqua_points != null ? ` · ${item.aqua_points} Aqua` : ''}</span>)}</div>})}</div></details> })}</div> : <p className="empty">Inga sparade resultat. Klicka Hämta.</p>}</details> })}</div> : <p className="empty">Inga sparade resultat ännu. Hämta Tempus-data för en simmare eller hela gruppen.</p>}</section>
+  return <section className="competition-results"><div className="period-heading"><div><p className="eyebrow">Tempus Open</p><h1>Tävlingsresultat</h1></div><button className="primary-button" disabled={loading || Boolean(syncingProfileId)} onClick={onSync}>{loading ? 'Hämtar…' : restricted ? 'Hämta Tempus-data för valda grupper' : 'Hämta Tempus-data för alla'}</button></div><div className={`tempus-sync-status${loading ? ' is-loading' : ''}`}><span className="tempus-sync-icon" aria-hidden="true">↻</span><div><strong>{syncLabel}</strong><small>{syncDetail}</small></div>{loading && <span className="tempus-sync-pulse" aria-hidden="true" />}</div><div className="library-controls"><label>Simmare<select value={profileFilter} onChange={(event) => setProfileFilter(event.target.value)}><option value="all">Alla simmare</option>{safeProfiles.filter((profile) => profile.tempusId).map((profile) => <option key={profile.id} value={profile.id}>{profile.emoji} {profile.displayName}</option>)}</select></label></div>{visibleProfiles.length ? <div className="competition-profile-list">{visibleProfiles.map((profile) => { const grouped = new Map(); results.filter((item) => item.profile_id === profile.id).forEach((item) => { const key = item.event; if (!grouped.has(key)) grouped.set(key, []); grouped.get(key).push(item) }); const syncing = syncingProfileId === profile.id; return <details className="competition-profile-card" key={profile.id}><summary><span>{profile.emoji} {profile.displayName}<small>Tempus-ID {profile.tempusId}</small></span><span><small>{grouped.size} event</small><button className="secondary-button" disabled={loading || Boolean(syncingProfileId)} onClick={(event) => { event.preventDefault(); event.stopPropagation(); onSyncProfile(profile.id) }}>{syncing ? 'Hämtar…' : 'Hämta'}</button></span></summary>{grouped.size ? <div className="competition-event-list">{[...grouped.entries()].sort(([a], [b]) => { const aa = strokeOrder(a); const bb = strokeOrder(b); return aa[0] - bb[0] || aa[1] - bb[1] || aa[2].localeCompare(bb[2], 'sv') }).map(([event, eventItems]) => { const pools = new Map(); eventItems.forEach((item) => { const pool = item.pool || ''; if (!pools.has(pool)) pools.set(pool, []); pools.get(pool).push(item) }); const poolEntries = [...pools.entries()].sort(([a], [b]) => { const short = (value) => /25|kort|short/i.test(value) ? 0 : /50|lång|long/i.test(value) ? 1 : 2; return short(a) - short(b) || a.localeCompare(b, 'sv') }); return <details key={event}><summary><span>{event}</span></summary><div className="competition-history">{poolEntries.map(([pool, items]) => { const best = items.slice().sort((a, b) => (a.result_time || 999999) - (b.result_time || 999999))[0]; return <div key={pool || 'unknown'}><strong>{pool || 'Bassäng saknas'} · {best.swim_time}</strong>{items.slice().sort((a, b) => String(b.result_date || '').localeCompare(String(a.result_date || ''))).map((item) => <span key={item.id}>{item.result_date ? new Date(item.result_date).toLocaleDateString('sv-SE') : 'Datum saknas'} · {item.swim_time}{item.aqua_points != null ? ` · ${item.aqua_points} Aqua` : ''}</span>)}</div>})}</div></details> })}</div> : <p className="empty">Inga sparade resultat. Klicka Hämta.</p>}</details> })}</div> : <p className="empty">Inga sparade resultat ännu. Hämta Tempus-data för en simmare eller hela gruppen.</p>}</section>
 }
 
-function CompetitionResults(props) {
-  return <><CompetitionResultsTempus {...props} /><ManualHistoricalResults profiles={props.profiles} results={props.results} code={props.code} accountRole={props.accountRole} onResultsChanged={props.onResultsChanged} /></>
+function CompetitionResults({ profiles, code, accountRole, restricted }) {
+  const [results, setResults] = useState([])
+  const [lastSyncedAt, setLastSyncedAt] = useState(null)
+  const [loading, setLoading] = useState(true)
+  const [syncTarget, setSyncTarget] = useState(null)
+  const [loadError, setLoadError] = useState('')
+  const [syncError, setSyncError] = useState('')
+  const [revision, setRevision] = useState(0)
+  const refresh = () => { setLoading(true); setRevision(current => current + 1) }
+  useEffect(() => {
+    const request = new AbortController()
+    setLoadError('')
+    apiRequest('/api/profiles?tempusResults=true', code, { signal: request.signal }).then(data => {
+      if (request.signal.aborted) return
+      setResults(data.results || [])
+      setLastSyncedAt(data.tempusSync?.syncedAt || null)
+    }).catch(error => {
+      if (!request.signal.aborted) setLoadError(error.message)
+    }).finally(() => {
+      if (!request.signal.aborted) setLoading(false)
+    })
+    return () => request.abort()
+  }, [code, revision])
+
+  const sync = async profileId => {
+    if (syncTarget || loading) return
+    setSyncTarget(profileId || 'all')
+    setSyncError('')
+    try {
+      const data = await apiRequest('/api/profiles', code, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'sync-tempus-results', profileId }),
+      })
+      if (data.failures?.length) setSyncError(profileId ? data.failures[0]
+        : `${data.synced} resultat sparades. ${data.failures.length} hämtningar misslyckades.`)
+      refresh()
+    } catch (error) {
+      setSyncError(error.message)
+    } finally {
+      setSyncTarget(null)
+    }
+  }
+  return <>
+    {loadError && <p role="alert">{loadError} <button type="button" className="text-button" onClick={refresh}>Hämta igen</button></p>}
+    {syncError && <p role="status">{syncError}</p>}
+    <CompetitionResultsTempus profiles={profiles} results={results} lastSyncedAt={lastSyncedAt} restricted={restricted}
+      loading={loading || syncTarget === 'all'} syncingProfileId={syncTarget} onSync={() => sync()} onSyncProfile={sync} />
+    <ManualHistoricalResults profiles={profiles} results={results} code={code} accountRole={accountRole} onResultsChanged={refresh} />
+  </>
 }
 
 function ManualHistoricalResults({ profiles = [], results = [], code, accountRole, onResultsChanged }) {
@@ -5713,7 +5794,7 @@ function SwimmerStrengthProgramCard({ profile, training, code, onChanged, progra
   </details>
 }
 
-function Swimmers({ profiles, pendingProfiles, onProfilesChange, responses, code, competitions, aiEnabled = true, accountRole = 'coach', goalsEnabled = true, flightModule, talkModule, initialProfileId = '', onOpenGoal, onCreateGoal, onOpenTalk }) {
+function Swimmers({ profiles, pendingProfiles, onProfilesChange, responses, code, competitions, aiEnabled = true, accountRole = 'coach', goalsEnabled = true, flightModule, talkModule, gameModule, initialProfileId = '', onOpenGoal, onCreateGoal, onOpenTalk }) {
   const [assistantProfile, setAssistantProfile] = useState(null)
   const [reset, setReset] = useState(null)
   const [search, setSearch] = useState('')
@@ -5936,7 +6017,7 @@ function Swimmers({ profiles, pendingProfiles, onProfilesChange, responses, code
             <CoachCategorizedCard id="swimmer-notes"><SwimmerNotes profile={profile} code={code} /></CoachCategorizedCard>
             {items.length > 0 && <CoachCategorizedCard id="swimmer-recent"><details className="swimmer-details"><summary>Visa senaste svar</summary>{items.slice(0, 5).map((item) => <div key={item.id}><span>{FEELINGS[item.feeling - 1]?.emoji}</span><p><strong>{new Date(item.createdAt).toLocaleDateString('sv-SE', { day: 'numeric', month: 'short' })}</strong><small>{item.rpe ? `RPE ${item.rpe}` : DAY_TYPES.find((type) => type.value === item.type)?.title}{item.temperature ? ` · 🌡️ ${TEMPERATURE_LABELS[Number(item.temperature) - 1] || `${item.temperature}/5`}` : ''}{item.comment ? ` · “${item.comment}”` : ''}</small></p></div>)}</details></CoachCategorizedCard>}
             {artifactCatalog.length > 0 && <CoachCategorizedCard id="swimmer-artifacts"><details className="artifact-picker"><summary>⭐ Artefakter för {profile.displayName}</summary><div>{artifactCatalog.map((artifact) => { const key = `${profile.id}-${artifact.artifact_key}`; const assigned = earnedArtifacts.some((item) => item.id === artifact.id); const busy = artifactStatus[key] === 'Sparar…' || artifactStatus[key] === 'Återkallar…'; return <button type="button" key={artifact.id} disabled={busy} className={assigned ? 'assigned' : ''} onClick={() => assigned ? revokeArtifact(profile, artifact) : grantArtifact(profile, artifact)} title={artifact.description}>{artifact.emoji} <span>{assigned ? 'Återkalla' : `Ge ${artifact.name}`}</span>{artifactStatus[key] && <small>{artifactStatus[key]}</small>}</button> })}</div></details></CoachCategorizedCard>}
-            <CoachCategorizedCard id="swimmer-game-beta"><GameBetaSettings key={`game-beta-${profile.id}`} profile={profile} code={code} /></CoachCategorizedCard>
+            {moduleAllowsGroup(gameModule, profile.trainingGroup) && <CoachCategorizedCard id="swimmer-game-beta"><GameBetaSettings key={`game-beta-${profile.id}`} profile={profile} code={code} /></CoachCategorizedCard>}
             <details className="profile-tools profile-settings"><summary>⚙️ Profilinställningar</summary><div>
               <small className="profile-settings-section-title">Träningsprofil</small>
               <div className="tempus-edit"><div><strong>Tempus-ID</strong><small>{profile.tempusId ? 'Används i Tävlingsresultat' : 'Lägg till för att koppla resultat'}</small></div><form onSubmit={(event) => { event.preventDefault(); const value = event.currentTarget.elements.tempusId.value.trim(); apiRequest('/api/profiles', code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'set-tempus-id', profileId: profile.id, tempusId: value }) }).then(() => onProfilesChange()).catch((error) => window.alert(error.message)) }}><label><input name="tempusId" inputMode="numeric" pattern="[0-9]{1,12}" maxLength="12" defaultValue={profile.tempusId || ''} placeholder="t.ex. 273688" /></label><button type="submit">Spara</button></form></div>

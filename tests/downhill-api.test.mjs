@@ -17,6 +17,10 @@ test('downhill ranks times across weeks for each course without overwriting old 
     const reply = data => ({ ok: true, json: async () => data })
     if (path === 'profile_sessions') return reply([{ profile_id: 'ski-profile' }])
     if (path === 'profiles') return reply([{ id: 'ski-profile' }])
+    if (path === 'app_settings') {
+      assert.match(url.searchParams.get('setting_key'), /module_weekly_games/)
+      return reply([])
+    }
     assert.equal(path, 'game_scores')
     if (options.method) {
       const payload = JSON.parse(options.body)

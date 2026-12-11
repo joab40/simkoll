@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { aiAvailability, getRole, isAiEnabled, sendJson, supabaseRequest } from '../server/supabase.js'
 import { writeAiUsage } from '../server/audit.js'
 import { getSessionProfile } from '../server/profile-auth.js'
@@ -9,6 +10,31 @@ import { analyticsRows } from '../server/analytics-rows.js'
 import { buildDiaryEntries } from '../shared/training-diary.js'
 import { indexRowsBy } from '../shared/index-rows.js'
 import { swimMeterCalendar } from '../shared/swim-meter-day.js'
+import { loadClubSettings, requireModule } from '../server/club-modules.js'
+import { moduleAllowsGroup, trainingGroupId } from '../shared/club-modules.js'
+
+const groupRead = query => analyticsRows(query, supabaseRequest, { maxRows: 50000 })
+const groupProfilesQuery = 'profiles?select=id,is_test_profile,created_at,training_group&order=id.asc'
+const requestedProfileIds = value => typeof value === 'string' ? new Set(value.split(',').filter(Boolean)) : null
+const emptyRows = { ok: true, json: async () => [] }
+
+async function groupTrendAccess(requested, includeAnonymous) {
+  const { modules: { trends } } = await loadClubSettings()
+  requireModule('trends', trends)
+  if (trends.scope === 'all') return { profileIds: requested, includeAnonymous: !requested || includeAnonymous, scopeKey: 'group' }
+
+  const profilesResult = await groupRead(groupProfilesQuery)
+  if (!profilesResult.ok) throw new Error('Group profile lookup failed')
+  const profiles = (await profilesResult.json()).filter(profile => !profile.is_test_profile
+    && moduleAllowsGroup(trends, profile.training_group) && (!requested || requested.has(profile.id)))
+  const profileIds = new Set(profiles.map(profile => profile.id))
+  const groups = new Set(profiles.map(profile => trainingGroupId(profile.training_group)))
+  const hash = createHash('sha256').update([...profileIds].sort().join(',')).digest('hex')
+  return {
+    profileIds, groups, includeAnonymous: false, scopeKey: `group:${hash}`,
+    profilesResult: { ...profilesResult, json: async () => profiles },
+  }
+}
 
 const stockholmDateFormat = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm', year: 'numeric', month: '2-digit', day: '2-digit' })
 const stockholmKey = value => stockholmDateFormat.format(new Date(value))
@@ -88,7 +114,7 @@ const fallbackInsight = (data) => {
   return { summary, positives: positives.slice(0, 3), attention: attention.slice(0, 3), limitations: ['Automatisk reservsammanfattning – kontrollera trenden mot tidigare perioder.'] }
 }
 
-async function createAiInsight(request, response) {
+async function createAiInsight(request, response, groupScopeKey) {
   const profileId = String(request.body?.profileId || '').trim()
   if (profileId) {
     const profileResult = await supabaseRequest(`profiles?id=eq.${encodeURIComponent(profileId)}&select=ai_analysis_status&limit=1`)
@@ -254,7 +280,7 @@ Data: ${JSON.stringify(safe)}`
     if (safe.current.sickDays > 0) deterministicAttention.push(`${safe.current.sickDays} sjukdag${safe.current.sickDays === 1 ? '' : 'ar'} registrerad${safe.current.sickDays === 1 ? '' : 'e'} – följ upp varsamt.`)
     if (safe.current.restDays > 0) deterministicAttention.push(`${safe.current.restDays} vilodag${safe.current.restDays === 1 ? '' : 'ar'} registrerad${safe.current.restDays === 1 ? '' : 'e'}.`)
     const insight = profileId ? normalizeIndividualInsight(parsed, personalEvidence, { model, reasoning, methodVersion: 2, periodLabel, period: safe.individualDetails.period }) : { summary: String(parsed.summary || ''), positives: Array.isArray(parsed.positives) ? parsed.positives.slice(0, 3).map(String) : [], attention: [...deterministicAttention, ...(Array.isArray(parsed.attention) ? parsed.attention.map(String) : [])].filter((item, index, all) => all.indexOf(item) === index).slice(0, 3), limitations: Array.isArray(parsed.limitations) ? parsed.limitations.slice(0, 2).map(String) : [] }
-    const scopeKey = request.body?.profileId ? String(request.body.profileId) : 'group'
+    const scopeKey = profileId || groupScopeKey
     const periodKey = String(request.body?.period || periodLabel).slice(0, 40)
     const createdAt = new Date().toISOString()
     const saved = await supabaseRequest('ai_insights?on_conflict=scope_key,period', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates' }, body: JSON.stringify({ scope_key: scopeKey, period: periodKey, insight, created_at: createdAt }) })
@@ -268,15 +294,23 @@ export default async function handler(request, response) {
   const role = getRole(String(request.headers['x-simkoll-code'] || ''))
   if (request.method === 'POST' && request.body?.action === 'ai-insights') {
     if (role !== 'coach') return sendJson(response, 403, { error: 'AI-sammanfattningar är bara tillgängliga för tränare.' })
-    return createAiInsight(request, response)
+    if (String(request.body?.profileId || '').trim()) return createAiInsight(request, response)
+    try {
+      const { scopeKey } = await groupTrendAccess(requestedProfileIds(request.body?.profileIds), request.body?.includeAnonymous === true)
+      const shownScope = request.body?.groupScopeKey ?? 'group'
+      if (shownScope !== scopeKey) return sendJson(response, 409, { error: 'Gruppurvalet har ändrats. Ladda om Grupptrend och försök igen.' })
+      return createAiInsight(request, response, scopeKey)
+    } catch (error) {
+      if (error.status) return sendJson(response, error.status, { error: error.message })
+      console.error(error)
+      return sendJson(response, 500, { error: 'Kunde inte kontrollera gruppurvalet.' })
+    }
   }
   if (request.method !== 'GET') return sendJson(response, 405, { error: 'Method not allowed' })
   const sessionProfile = role === 'swimmer' ? await getSessionProfile(request) : null
   if (role !== 'coach' && role !== 'swimmer') return sendJson(response, 403, { error: 'Du behöver logga in igen.' })
   const start = String(request.query?.start || ''), end = String(request.query?.end || ''), previousStart = String(request.query?.previousStart || ''), previousEnd = String(request.query?.previousEnd || start)
   const profileId = request.query?.profileId ? String(request.query.profileId) : null
-  const groupScope = !profileId && typeof request.query?.profileIds === 'string' ? new Set(request.query.profileIds.split(',').filter(Boolean)) : null
-  const includeAnonymous = !groupScope || request.query?.includeAnonymous === 'true'
   if (role === 'swimmer' && (!sessionProfile || profileId !== sessionProfile.id)) return sendJson(response, 403, { error: 'Du kan bara se din egen statistik.' })
   if ([start, end, previousStart, previousEnd].some((value) => Number.isNaN(Date.parse(value))) || !(previousStart < previousEnd && previousEnd <= start && start < end)) return sendJson(response, 400, { error: 'Ogiltig period.' })
   const profileFilter = profileId ? `&profile_id=eq.${encodeURIComponent(profileId)}` : ''
@@ -286,37 +320,41 @@ export default async function handler(request, response) {
   const requestToday = stockholmKey(new Date()), requestMonday = mondayFor(requestToday)
   const sessionQueryStart = profileId && requestMonday < previousStartDay ? requestMonday : previousStartDay
   const sessionQueryEnd = profileId && addDays(requestMonday, 7) > endDay ? addDays(requestMonday, 7) : endDay
-  const groupRead = query => analyticsRows(query, supabaseRequest, { maxRows: 50000 })
-  const reportRead = profileId ? analyticsRows : groupRead
-  const groupIds = groupScope ? [...groupScope] : []
-  const canFilterAtSource = groupIds.length > 0 && groupIds.length <= 100 && groupIds.every(id => /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(id))
-  const scoped = canFilterAtSource ? `&profile_id=in.(${groupIds.join(',')})` : ''
-  const responseScope = scoped && includeAnonymous ? `&or=(profile_id.in.(${groupIds.join(',')}),profile_id.is.null)` : scoped
-  const responseFields = 'profile_id,activity_date,created_at,day_type,feeling,energy,body,rpe,speed_feeling,temperature,pass_rating,setup_rating'
-  const personalResponseFields = 'late_entry,activity_type,activity_minutes,activity_distance_meters,planned_completion,workout_reference,session_slot,competition,comment'
-  const groupResponses = (from, to) => groupRead(`responses?select=${responseFields}${timestampRange(from, to)}${responseScope}&order=created_at.asc,id.asc`)
-  const readResponses = async () => {
-    if (profileId) return reportRead(`responses?select=${responseFields},${personalResponseFields}${profileFilter}&activity_date=gte.${previousStartDay}&activity_date=lt.${endDay}&order=activity_date.asc,created_at.asc,id.asc`)
-    if (request.query?.period !== '90') return groupResponses(previousStart, end)
-    // Page through the current and comparison periods concurrently.
-    const [previous, current] = await Promise.all([groupResponses(previousStart, previousEnd), groupResponses(start, end)])
-    if (!previous.ok) return previous
-    if (!current.ok) return current
-    return { ok: true, truncated: previous.truncated || current.truncated, json: async () => [...await previous.json(), ...await current.json()] }
-  }
   try {
+    const groupAccess = profileId ? null : await groupTrendAccess(requestedProfileIds(request.query?.profileIds), request.query?.includeAnonymous === 'true')
+    const groupScope = groupAccess?.profileIds
+    const includeAnonymous = groupAccess?.includeAnonymous ?? true
+    const scopedGroups = groupAccess?.groups
+    const groupIds = groupScope ? [...groupScope] : []
+    const canFilterAtSource = groupIds.length > 0 && groupIds.length <= 100 && groupIds.every(id => /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(id))
+    const scoped = canFilterAtSource ? `&profile_id=in.(${groupIds.join(',')})` : ''
+    const responseScope = scoped && includeAnonymous ? `&or=(profile_id.in.(${groupIds.join(',')}),profile_id.is.null)` : scoped
+    const reportRead = profileId ? analyticsRows : groupRead
+    const readProfileRows = scopedGroups && !groupIds.length ? () => emptyRows : reportRead
+    const responseFields = 'profile_id,activity_date,created_at,day_type,feeling,energy,body,rpe,speed_feeling,temperature,pass_rating,setup_rating'
+    const personalResponseFields = 'late_entry,activity_type,activity_minutes,activity_distance_meters,planned_completion,workout_reference,session_slot,competition,comment'
+    const groupResponses = (from, to) => readProfileRows(`responses?select=${responseFields}${timestampRange(from, to)}${responseScope}&order=created_at.asc,id.asc`)
+    const readResponses = async () => {
+      if (profileId) return reportRead(`responses?select=${responseFields},${personalResponseFields}${profileFilter}&activity_date=gte.${previousStartDay}&activity_date=lt.${endDay}&order=activity_date.asc,created_at.asc,id.asc`)
+      if (request.query?.period !== '90') return groupResponses(previousStart, end)
+      // Page through the current and comparison periods concurrently.
+      const [previous, current] = await Promise.all([groupResponses(previousStart, previousEnd), groupResponses(start, end)])
+      if (!previous.ok) return previous
+      if (!current.ok) return current
+      return { ok: true, truncated: previous.truncated || current.truncated, json: async () => [...await previous.json(), ...await current.json()] }
+    }
     const [savedResult, profilesResult, responsesResult, sessionsResult, activityResult, goalsResult, crossGoalsResult, workoutsResult, plansResult, notesResult, competitionResultsResult, olderResponsesResult, olderSessionsResult, strengthLogsResult, assignmentsResult, swimmerNotesResult, plannedPersonalResult, olderStrengthLogsResult, swimmerProfileResult, attendanceResult] = await Promise.all([
-      supabaseRequest(`ai_insights?scope_key=eq.${encodeURIComponent(profileId || 'group')}&period=eq.${encodeURIComponent(request.query?.period || '')}&select=insight,created_at&limit=1`),
-      profileId ? null : groupRead('profiles?select=id,is_test_profile,created_at,training_group&order=id.asc'),
+      supabaseRequest(`ai_insights?scope_key=eq.${encodeURIComponent(profileId || groupAccess.scopeKey)}&period=eq.${encodeURIComponent(request.query?.period || '')}&select=insight,created_at&limit=1`),
+      profileId ? null : groupAccess.profilesResult ?? groupRead(groupProfilesQuery),
       readResponses(),
-      reportRead(`personal_training_sessions?select=profile_id,activity_type,session_date,session_slot${profileId ? `,completed_at,workout_reference${profileFilter}` : scoped}&session_date=gte.${sessionQueryStart}&session_date=lt.${sessionQueryEnd}&order=session_date.asc,id.asc`),
-      reportRead(`profile_daily_activity?select=profile_id,activity_date${profileFilter || scoped}&activity_date=gte.${previousStartDay}&activity_date=lt.${endDay}&order=activity_date.asc,profile_id.asc`),
+      readProfileRows(`personal_training_sessions?select=profile_id,activity_type,session_date,session_slot${profileId ? `,completed_at,workout_reference${profileFilter}` : scoped}&session_date=gte.${sessionQueryStart}&session_date=lt.${sessionQueryEnd}&order=session_date.asc,id.asc`),
+      readProfileRows(`profile_daily_activity?select=profile_id,activity_date${profileFilter || scoped}&activity_date=gte.${previousStartDay}&activity_date=lt.${endDay}&order=activity_date.asc,profile_id.asc`),
       profileId ? supabaseRequest(`season_swim_goals?profile_id=eq.${encodeURIComponent(profileId)}&select=*&order=start_date.asc`) : Promise.resolve(null),
       profileId ? supabaseRequest(`cross_training_goals?profile_id=eq.${encodeURIComponent(profileId)}&select=*&order=start_date.asc`) : Promise.resolve(null),
       reportRead(`daily_workouts?select=id,workout_date,title,focus,distance_meters,duration_minutes,time_of_day,target_groups${profileId ? ',content,note' : ''}&workout_date=gte.${previousStartDay}&workout_date=lt.${endDay}&order=workout_date.asc,created_at.asc,id.asc`),
       reportRead(`training_plans?select=id,source_workout_id,calendar_link,plan_date,activity_type,title,focus,distance_meters,duration_minutes,time_of_day,target_groups${profileId ? ',notes' : ''}&plan_date=gte.${previousStartDay}&plan_date=lt.${endDay}&order=plan_date.asc,updated_at.asc,id.asc`),
-      role === 'coach' && !profileId ? supabaseRequest(`coach_activity_notes?note_date=gte.${previousStartDay}&note_date=lt.${endDay}&select=note_date,activity_type,content&order=note_date.asc,updated_at.asc&limit=500`) : Promise.resolve(null),
-      profileId ? supabaseRequest(`competition_results?select=profile_id,event,pool,result_date,result_year,date_precision,result_time,swim_time,competition_name,source${profileFilter}&order=result_date.desc&limit=10000`) : groupRead(`competition_results?select=profile_id,event,pool,result_date,result_time,swim_time&source=eq.tempus&result_date=lt.${endDay}${scoped}&order=result_date.asc,id.asc`),
+      role === 'coach' && !profileId && !scopedGroups ? supabaseRequest(`coach_activity_notes?note_date=gte.${previousStartDay}&note_date=lt.${endDay}&select=note_date,activity_type,content&order=note_date.asc,updated_at.asc&limit=500`) : Promise.resolve(null),
+      profileId ? supabaseRequest(`competition_results?select=profile_id,event,pool,result_date,result_year,date_precision,result_time,swim_time,competition_name,source${profileFilter}&order=result_date.desc&limit=10000`) : readProfileRows(`competition_results?select=profile_id,event,pool,result_date,result_time,swim_time&source=eq.tempus&result_date=lt.${endDay}${scoped}&order=result_date.asc,id.asc`),
       profileId && role === 'coach' ? supabaseRequest(`responses?select=activity_date,late_entry,competition,created_at,day_type,feeling,energy,body,rpe,speed_feeling,temperature,pass_rating,setup_rating&profile_id=eq.${encodeURIComponent(profileId)}&activity_date=gte.${olderHistoryStart}&activity_date=lt.${previousStartDay}&order=activity_date.desc&limit=1000`) : Promise.resolve(null),
       profileId && role === 'coach' ? supabaseRequest(`personal_training_sessions?profile_id=eq.${encodeURIComponent(profileId)}&session_date=gte.${olderHistoryStart}&session_date=lt.${startDay}&select=activity_type,session_date&limit=2000`) : Promise.resolve(null),
       profileId && role === 'coach' ? supabaseRequest(`strength_program_logs?profile_id=eq.${encodeURIComponent(profileId)}&session_date=gte.${startDay}&session_date=lt.${endDay}&select=assignment_id,pass_number,session_date,weights,notes&order=session_date.asc&limit=300`) : Promise.resolve(null),
@@ -329,6 +367,12 @@ export default async function handler(request, response) {
     ])
     if (![responsesResult, sessionsResult, activityResult, workoutsResult, plansResult, competitionResultsResult].every((result) => result.ok) || (goalsResult && !goalsResult.ok) || (crossGoalsResult && !crossGoalsResult.ok)) throw new Error('Analytics lookup failed')
     let responses = await responsesResult.json(), sessions = await sessionsResult.json(), activities = await activityResult.json(), workouts = await workoutsResult.json(), plans = await plansResult.json(), competitionResults = await competitionResultsResult.json()
+    if (scopedGroups) {
+      const visibleWorkout = item => scopedGroups.size > 0
+        && (!item.target_groups?.length || item.target_groups.some(group => scopedGroups.has(trainingGroupId(group))))
+      workouts = workouts.filter(visibleWorkout)
+      plans = plans.filter(visibleWorkout)
+    }
     if (profileId) competitionResults = competitionResults.filter((item) => item.result_date ? item.result_date < endDay : !item.result_year || Number(item.result_year) <= Number(endDay.slice(0, 4)))
     const coachDocumentation = role === 'coach' && notesResult?.ok ? (await notesResult.json()).map((item) => ({ date: item.note_date, activity: item.activity_type === 'workout' ? 'Pass' : item.activity_type === 'competition' ? 'Tävling' : 'Dagens sammanfattning', text: String(item.content || '').slice(0, 2000) })).filter((item) => item.text) : []
     const olderResponses = olderResponsesResult?.ok ? await olderResponsesResult.json() : []
@@ -530,6 +574,7 @@ export default async function handler(request, response) {
     }
     const groupTrend = !profileId ? buildGroupTrend({ currentResponses, previousResponses, currentSessions, previousSessions, profiles: reportProfiles, workouts, plans, start, end, previousStart, previousEnd, includeAnonymous, truncated }) : null
     return sendJson(response, 200, {
+      ...(groupAccess ? { groupScopeKey: groupAccess.scopeKey } : {}),
       groupTrend,
       swimmerTrend: profileId ? buildSwimmerTrend({ currentResponses, previousResponses, currentSessions, previousSessions, start, end, previousStart, previousEnd, truncated }) : null,
       current: { ...metrics(currentResponses, currentSessions, currentActivities, privateView), personalBests: currentPersonalBests.length },
@@ -545,6 +590,7 @@ export default async function handler(request, response) {
       savedInsight: savedResult.ok && (role !== 'swimmer' || sessionProfile?.ai_analysis_status === 'approved') ? (role === 'swimmer' ? swimmerVisibleInsight((await savedResult.json())[0] || null) : (await savedResult.json())[0] || null) : null,
     })
   } catch (error) {
+    if (error.status) return sendJson(response, error.status, { error: error.message })
     console.error(error)
     return sendJson(response, 500, { error: 'Kunde inte hämta analysen.' })
   }

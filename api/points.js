@@ -3,6 +3,7 @@ import { awardPoints, getSessionProfile } from '../server/profile-auth.js'
 import { loadActivityDates } from '../server/activity-history.js'
 import { awardStreakMilestones } from '../server/swimmer-achievements.js'
 import { GAME_CATALOG } from '../shared/game-catalog.js'
+import { loadClubSettings, requireModule } from '../server/club-modules.js'
 import { activeGamePublications, loadGameSchedule, scheduleId } from '../server/game-schedule.js'
 import { coachRewardOverview, rewardLevels, rewardTotals } from '../server/reward-points.js'
 import { loadEmblemBonus, rewardEmblemBonus, validEmblemRequestId } from '../server/reward-emblem-bonus.js'
@@ -29,6 +30,11 @@ import { PINBALL_KEY, PINBALL_MAX_SCORE, validPinballScore, verifyPinballReplay 
 const stockholmDate = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm' }).format(new Date())
 const weekStart = (date = stockholmDate()) => { const value = new Date(`${date}T12:00:00Z`); value.setUTCDate(value.getUTCDate() - ((value.getUTCDay() + 6) % 7)); return value.toISOString().slice(0, 10) }
 const gameKey = 'simpaus'
+async function requireGamesModule(...group) {
+  const { modules: { games } } = await loadClubSettings()
+  requireModule('games', games, ...group)
+  return games
+}
 const gameSelect = 'score,profile_id,game_key,created_at,profiles(display_name,emoji)'
 const downhillCourseKey = `downhill-${DOWNHILL_COURSE}`
 const isDownhillScoreKey = key => key === 'downhill' || key === downhillCourseKey
@@ -215,6 +221,7 @@ export default async function handler(request, response) {
       if (role !== 'swimmer') return sendJson(response, 403, { error: 'Logga in på din simmarprofil för att spara rallytid.' })
       const profile = await getSessionProfile(request)
       if (!profile || profile.is_test_profile) return sendJson(response, 403, { error: 'En aktiv simmarprofil krävs. Testlopp ger inga tidsrekord.' })
+      await requireGamesModule(profile.training_group)
       const replay = sharedRallyReplay(request.body.replay), restoring = request.body.action === 'restore-rally-time'
       if (!replay) return sendJson(response, 400, { error: 'Tiden måste komma från ett giltigt, fullständigt trevarvslopp på den aktuella banan.' })
       await saveRallyTime(profile.id, replay.duration, replay.version, restoring ? 'recovered' : 'recorded')
@@ -231,6 +238,7 @@ export default async function handler(request, response) {
       if (role !== 'swimmer') return sendJson(response, 403, { error: 'Logga in på din simmarprofil för veckans ghost.' })
       const profile = await getSessionProfile(request)
       if (!profile) return sendJson(response, 403, { error: 'Logga in på din simmarprofil för veckans ghost.' })
+      await requireGamesModule(profile.training_group)
       const week = rallyWeekStart(), active = !profile.is_test_profile && weeklyRallyActive(await loadGameSchedule())
       if (submitting) {
         if (!active) return sendJson(response, 409, { error: 'Veckans ghost gäller bara när Kustrally är publicerat som veckans spel. Testlopp delas inte.' })
@@ -250,6 +258,7 @@ export default async function handler(request, response) {
         const score = Number(request.body?.score)
         if (!profile) return sendJson(response, 403, { error: 'Logga in på din profil för att spara highscore.' })
         if (!Number.isInteger(score) || score < 0 || score > 100000) return sendJson(response, 400, { error: 'Ogiltig spelpoäng.' })
+        await requireGamesModule(profile.training_group)
         if (request.body?.gameKey === PINBALL_KEY) {
           if (profile.is_test_profile || !await pinballPublished()) return sendJson(response, 403, { error: 'Rekord sparas när spelet är publicerat och du spelar från din simmarprofil.' })
           if (!validPinballScore(score) || verifyPinballReplay(request.body.replay) !== score) return sendJson(response, 400, { error: 'Flipperresultatet kunde inte verifieras. Spela en ny omgång.' })
@@ -301,6 +310,7 @@ export default async function handler(request, response) {
       if (role === 'swimmer' && action === 'reset-game-score') {
         const profile = await getSessionProfile(request)
         if (!profile) return sendJson(response, 403, { error: 'Logga in på din profil för att nollställa tiden.' })
+        await requireGamesModule(profile.training_group)
         const key = ['simpaus', 'vanda', 'swimgames', 'aljakten', 'breakout', 'bikerun', 'twenty48', 'sprint100', 'longjump', 'hurdles100', 'rally', 'dino', 'balance', 'bottleflip', 'snowrider', 'skijump', 'downhill', 'bobsled'].includes(request.body?.gameKey) ? request.body.gameKey : null
         if (!key) return sendJson(response, 400, { error: 'Ogiltigt spel.' })
         const deleted = await supabaseRequest(`game_scores?profile_id=eq.${profile.id}&game_key=eq.${key}`, { method: 'DELETE' })
@@ -337,11 +347,13 @@ export default async function handler(request, response) {
       }
       if (role !== 'coach') return sendJson(response, 403, { error: 'Endast tränaren kan ändra nivåer.' })
       if (action === 'save-game-beta') {
-        const result = await saveGameBeta(request.body?.profileId, request.body?.games, request.body?.revision, GAME_CATALOG)
+        const setting = await requireGamesModule()
+        const result = await saveGameBeta(request.body?.profileId, request.body?.games, request.body?.revision, GAME_CATALOG, setting)
         const { status, ...data } = result
         return sendJson(response, status, data)
       }
       if (action === 'save-game-schedule') {
+        await requireGamesModule()
         const entries = Array.isArray(request.body?.schedule) ? request.body.schedule : []
         const schedule = entries.map((item) => ({
           id: String(item.id || scheduleId()),
@@ -421,14 +433,17 @@ export default async function handler(request, response) {
     if (request.query?.gameBetaProfileId !== undefined) {
       if (role !== 'coach') return sendJson(response, 403, { error: 'Endast tränaren kan hantera betaspel.' })
       const profileId = request.query.gameBetaProfileId
-      if (!await requireBetaProfile(profileId)) return sendJson(response, 404, { error: 'Ingen aktiv, godkänd simmare hittades.' })
+      const setting = await requireGamesModule()
+      if (!await requireBetaProfile(profileId, setting)) return sendJson(response, 404, { error: 'Ingen aktiv, godkänd simmare hittades.' })
       return sendJson(response, 200, { catalog: GAME_CATALOG, ...await loadGameBeta(profileId, GAME_CATALOG) })
     }
     const requestedGame = ['simpaus', 'vanda', 'swimgames', 'aljakten', 'breakout', 'bikerun', 'twenty48', 'sprint100', 'longjump', 'hurdles100', 'rally', 'dino', 'balance', 'bottleflip', 'snowrider', 'skijump', 'downhill', 'bobsled', PINBALL_KEY, 'alltime'].includes(request.query?.game) ? request.query.game : null
     if (request.query?.games === 'true') {
+      if (role !== 'coach' && role !== 'swimmer') return sendJson(response, 403, { error: 'Logga in för att se veckans spel.' })
+      const profile = role === 'swimmer' ? await getSessionProfile(request) : null
+      await requireGamesModule(...(role === 'swimmer' ? [profile?.training_group] : []))
       const schedule = await loadGameSchedule()
       if (role === 'coach') return sendJson(response, 200, { catalog: GAME_CATALOG, schedule })
-      if (role !== 'swimmer') return sendJson(response, 403, { error: 'Logga in för att se veckans spel.' })
       const today = stockholmDate()
       // Only the newest active publication is the featured weekly game.
       // Older overlapping periods belong in the compact history card.
@@ -442,7 +457,6 @@ export default async function handler(request, response) {
         .sort((a, b) => String(b.endDate).localeCompare(String(a.endDate)))
         .map((item) => item.gameKey))]
       const previousGames = previousKeys.map((key) => GAME_CATALOG.find((game) => game.key === key)).filter(Boolean)
-      const profile = await getSessionProfile(request)
       const beta = profile ? await loadGameBeta(profile.id, GAME_CATALOG) : { games: [] }
       const betaGames = GAME_CATALOG.filter(game => beta.games.includes(game.key))
       return sendJson(response, 200, { catalog: currentGames, previousGames, betaGames, schedule: [] })
@@ -450,6 +464,7 @@ export default async function handler(request, response) {
     if (requestedGame) {
       const profile = await getSessionProfile(request)
       if (!profile || role !== 'swimmer') return sendJson(response, 403, { error: 'Logga in på din profil för att se highscore.' })
+      await requireGamesModule(profile.training_group)
       if (requestedGame === PINBALL_KEY) {
         if (!await pinballPublished()) return sendJson(response, 403, { error: 'Topplistan öppnar när spelet publiceras.' })
         return sendJson(response, 200, await pinballLeaderboard(profile.id))
@@ -499,6 +514,7 @@ export default async function handler(request, response) {
       recentRewards,
     })
   } catch (error) {
+    if (error.status) return sendJson(response, error.status, { error: error.message })
     console.error(error)
     return request.method === 'GET' && !request.query?.game && !request.query?.games && !request.query?.artifacts && request.query?.gameBetaProfileId === undefined
       ? sendJson(response, 503, { error: 'Kunde inte hämta kompletta poäng. Kontrollera att SQL 124 är körd och försök igen.' })

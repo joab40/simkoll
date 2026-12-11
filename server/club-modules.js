@@ -2,7 +2,13 @@ import { CLUB_MODULES, moduleActive, moduleAllowsGroup, trainingGroupId } from '
 import { writeAuditLog } from './audit.js'
 import { supabaseRequest } from './supabase.js'
 
-const settingKeys = { talks: 'module_development_talks', 'flight-record': 'module_flight_record' }
+const settingKeys = {
+  talks: 'module_development_talks',
+  'flight-record': 'module_flight_record',
+  games: 'module_weekly_games',
+  trends: 'module_group_trends',
+  competition: 'module_competition_results',
+}
 export const MODULE_SETTING_KEYS = ['development_talks', ...Object.values(settingKeys)]
 const fail = (status, message) => Object.assign(new Error(message), { status })
 

@@ -15,6 +15,10 @@ test('bobsläde keeps the fastest time across weeks and leaves level points alon
     const reply = rows => new Response(JSON.stringify(rows))
     if (table === 'profile_sessions') return reply([{ profile_id: 'bob-profile' }])
     if (table === 'profiles') return reply([{ id: 'bob-profile' }])
+    if (table === 'app_settings') {
+      assert.match(url.searchParams.get('setting_key'), /module_weekly_games/)
+      return reply([])
+    }
     assert.equal(table, 'game_scores')
     if (options.method === 'POST') {
       const insert = JSON.parse(options.body)

@@ -1,4 +1,10 @@
-export const CLUB_MODULES = Object.freeze({ talks: 'Utvecklingssamtal', 'flight-record': 'Flight Record' })
+export const CLUB_MODULES = Object.freeze({
+  talks: 'Utvecklingssamtal',
+  'flight-record': 'Flight Record',
+  games: 'Veckans spel',
+  trends: 'Grupptrend',
+  competition: 'Tävlingsresultat',
+})
 
 export function trainingGroupId(value) {
   const id = String(value ?? '').trim().toLowerCase().replace(/^ungdoms? (orange|svart)$/, 'ungdom_$1')

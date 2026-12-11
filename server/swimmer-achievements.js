@@ -14,8 +14,9 @@ export async function awardStreakMilestones(profileId, dates, today) {
   })), { reportAward: true })
 }
 
-export async function loadSwimmerMilestones(profileId, since) {
-  const result = await supabaseRequest(`point_events?profile_id=eq.${encodeURIComponent(profileId)}&event_type=in.(personal_best,streak_milestone)&created_at=gte.${encodeURIComponent(since)}&select=id,event_type,source_key,points,created_at&order=created_at.desc,id.desc&limit=30`)
+export async function loadSwimmerMilestones(profileId, since, { includePersonalBests = true } = {}) {
+  const eventFilter = includePersonalBests ? 'in.(personal_best,streak_milestone)' : 'eq.streak_milestone'
+  const result = await supabaseRequest(`point_events?profile_id=eq.${encodeURIComponent(profileId)}&event_type=${eventFilter}&created_at=gte.${encodeURIComponent(since)}&select=id,event_type,source_key,points,created_at&order=created_at.desc,id.desc&limit=30`)
   if (!result.ok) throw new Error(`Swimmer milestones lookup failed: ${result.status}`)
 
   const milestones = []

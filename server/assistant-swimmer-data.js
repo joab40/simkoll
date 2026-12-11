@@ -161,10 +161,10 @@ export async function assistantPracticeTimes(profile, topic, today, period) {
   }
 }
 
-export async function assistantRecentAchievements(profile, today, period) {
+export async function assistantRecentAchievements(profile, today, period, options) {
   if (periodOutside(period, today)) return invalidPeriod
   const range = { start: period?.start || diaryAddDays(today, -27), end: period?.end < today ? period.end : today }
-  const milestones = await loadSwimmerMilestones(profile.id, `${diaryAddDays(range.start, -1)}T00:00:00Z`)
+  const milestones = await loadSwimmerMilestones(profile.id, `${diaryAddDays(range.start, -1)}T00:00:00Z`, options)
   const recent = milestones.map(item => item.type === 'streak'
     ? { type: 'login-streak', days: item.days, date: stockholmActivityDay(new Date(item.createdAt)), points: item.points }
     : { type: 'tempus-personal-best', competition: item.competition, date: item.date, points: item.points })

@@ -68,6 +68,7 @@ test('swimmer highlights include only own results and the currently featured gam
     if (pathname.endsWith('/profile_sessions')) return json([{ profile_id: ownId }])
     if (pathname.endsWith('/profiles')) return json([{ id: ownId }])
     if (pathname.endsWith('/app_settings')) {
+      if (searchParams.get('setting_key').startsWith('in.(')) return json([])
       assert.equal(searchParams.get('setting_key'), 'eq.game_schedule')
       return json(schedule ? [{ setting_value: { schedule } }] : [])
     }

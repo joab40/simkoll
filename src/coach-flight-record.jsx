@@ -68,7 +68,7 @@ export default function CoachFlightRecord({ code, request, groups, onOpenOvervie
     <header className="period-heading">
       <div><h1>Flight Record</h1><p>Standardvärden för simmare och träningsgrupper.</p></div>
       {onOpenOverview && <button type="button" className="secondary-button" disabled={saving} onClick={() => {
-        if (!dirty || window.confirm('Öppna Grupptrend och lämna dina osparade ändringar?')) onOpenOverview()
+        if (!dirty || window.confirm('Öppna gruppöversikten och lämna dina osparade ändringar?')) onOpenOverview()
       }}>Öppna gruppöversikten →</button>}
     </header>
     <div className="coach-flight-settings-card">

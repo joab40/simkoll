@@ -26,8 +26,8 @@ export function createVisibleRefresh(task, { visible = () => !document.hidden, n
   }
 }
 
-export function startVisiblePolling(task, interval = 30000, { target = window, visibilityTarget = document, now = Date.now, events = ['focus', 'simkoll-home-open'] } = {}) {
-  const refresh = createVisibleRefresh(task, { visible: () => !visibilityTarget.hidden, now, errorInterval: interval })
+export function startVisiblePolling(task, interval = 30000, { target = window, visibilityTarget = document, now = Date.now, freshFor = 0, events = ['focus', 'simkoll-home-open'] } = {}) {
+  const refresh = createVisibleRefresh(task, { visible: () => !visibilityTarget.hidden, now, freshFor, errorInterval: interval })
   const run = () => { void refresh.refresh().catch(() => {}) }
   run()
   const timer = target.setInterval(run, interval)

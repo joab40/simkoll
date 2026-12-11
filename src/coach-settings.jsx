@@ -26,6 +26,9 @@ export default function CoachSettingsHub({ pages }) {
 const descriptions = {
   talks: 'Bokning, förberedelser och uppföljning av samtal.',
   'flight-record': 'Formkurvor, toppningsprofiler och tillgång per simmare.',
+  games: 'Veckans spel, spelarkivet, topplistor och betaspel.',
+  trends: 'Gemensamma trender och analyser för träningsgrupper.',
+  competition: 'Visa tävlingsresultat, synka Tempus och hantera äldre resultat.',
 }
 const scopes = [['off', 'Av'], ['groups', 'Valda grupper'], ['all', 'Hela klubben']]
 

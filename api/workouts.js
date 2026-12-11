@@ -19,7 +19,8 @@ import { assistantChatDefaultModel, assistantChatFaq, assistantChatRequest, assi
 import { assistantCompetitionResults, assistantDataPeriod, assistantDiary, assistantLoginActivity, assistantPracticeTimes, assistantRecentAchievements } from '../server/assistant-swimmer-data.js'
 import { loadFeaturedGamePublication } from '../server/game-schedule.js'
 import { buildCoachAssistantFeatureSnapshot, COACH_ASSISTANT_FEATURE_GUIDE } from '../server/assistant-feature-guide.js'
-import { MODULE_SETTING_KEYS, resolveClubModules } from '../server/club-modules.js'
+import { MODULE_SETTING_KEYS, resolveClubModules, loadClubSettings } from '../server/club-modules.js'
+import { moduleAllowsGroup } from '../shared/club-modules.js'
 import { sendCompetitionEntryReminder } from '../server/competition-entry-reminder.js'
 import { queueCategoryPush, queueMessagePush } from '../server/web-push.js'
 import { createHash, randomUUID } from 'node:crypto'
@@ -136,6 +137,9 @@ async function answerAssistant(request, role, profile, webappSettings) {
   let model = configuredModel || assistantChatDefaultModel
   const topic = assistantQuestionTopic(question, history)
   const sources = assistantChatSources(role, topic)
+  const moduleSettings = profile && (sources.results || sources.recentMilestones || sources.weeklyGame)
+    ? loadClubSettings().then(result => result.modules).catch(() => null) : null
+  const canUseModule = async id => moduleAllowsGroup((await moduleSettings)?.[id], profile?.training_group)
   const profileFilter = profile ? encodeURIComponent(profile.id) : ''
   const today = stockholmDate()
   const period = profile && (sources.results || sources.practiceTimes || sources.diary || sources.recentMilestones) ? assistantDataPeriod(topic, today) : null
@@ -154,7 +158,8 @@ async function answerAssistant(request, role, profile, webappSettings) {
     sources.schedule ? cachedAssistantRows(`daily_workouts?select=workout_date,time_of_day,title,focus,distance_meters,duration_minutes,target_groups&workout_date=gte.${today}&order=workout_date.asc&limit=40`) : null,
     sources.competition ? freshAssistantRows(`competition_calendar?select=${competitionFields}&end_date=gte.${today}&order=start_date.asc&limit=40`) : null,
     sources.schedule ? cachedAssistantCalendarActivities().catch(() => []) : [],
-    personalSource(sources.results, () => assistantCompetitionResults(profile, topic, today, period)),
+    personalSource(sources.results, async () => await canUseModule('competition')
+      ? assistantCompetitionResults(profile, topic, today, period) : { status: 'unavailable' }),
     personalSource(sources.practiceTimes || overviewTestRaces, () => assistantPracticeTimes(profile, practiceTopic, today, practicePeriod)),
     personalSource(sources.diary, () => assistantDiary(profile, today, period, sources.notes)),
     sources.goals ? freshAssistantRows(`season_swim_goals?profile_id=eq.${profileFilter}&select=title,target_sessions_per_week,start_date,end_date,active,reflection&order=start_date.desc&limit=20`) : null,
@@ -166,9 +171,12 @@ async function answerAssistant(request, role, profile, webappSettings) {
     sources.talks ? freshAssistantRows(`development_talks?swimmer_id=eq.${profileFilter}&select=meeting_date,status,swimmer_answers,agreement,follow_up_date,enabled,updated_at&order=meeting_date.desc,created_at.desc&limit=5`) : null,
     sources.messages ? assistantCoachMessages() : null,
     role === 'coach' ? loadCoachAssistantFeatureSnapshot(request).catch(() => null) : null,
-    personalSource(sources.recentMilestones, () => assistantRecentAchievements(profile, today, period)),
+    personalSource(sources.recentMilestones, async () => assistantRecentAchievements(profile, today, period, {
+      includePersonalBests: await canUseModule('competition'),
+    })),
     personalSource(sources.streak, () => assistantLoginActivity(profile, today)),
     personalSource(sources.weeklyGame, async () => {
+      if (!await canUseModule('games')) return { status: 'unavailable' }
       const release = await loadFeaturedGamePublication(today)
       return { status: 'available', game: release?.game.title || null, startDate: release?.startDate, endDate: release?.endDate }
     }),

@@ -9,6 +9,9 @@ import { handleActivityCorrections } from '../server/activity-corrections.js'
 import { handleSwimmerExport } from '../server/swimmer-data-export.js'
 import { fetchTempusResults, tempusResultRows, storeTempusRows, newTempusBests } from '../server/tempus-results.js'
 import { getSessionDays } from '../server/session-settings.js'
+import { loadClubSettings, requireModule } from '../server/club-modules.js'
+import { moduleAllowsGroup } from '../shared/club-modules.js'
+import { analyticsRows } from '../server/analytics-rows.js'
 import {
   clearSessionCookie, createSession, deleteCurrentSession, getSessionProfile, hashPin,
   hashToken, normalizeUsername, publicProfile, touchProfileActivity, validPin, validUsername, verifyPin, awardPoints,
@@ -28,7 +31,41 @@ async function getTempusSyncTimestamp() {
   return (await result.json())[0]?.setting_value || null
 }
 
+async function requireCompetitionModule(...group) {
+  const { modules: { competition } } = await loadClubSettings()
+  requireModule('competition', competition, ...group)
+  return competition
+}
+
+async function requireCompetitionProfile(profileId) {
+  const setting = await requireCompetitionModule()
+  if (setting.scope === 'all') return
+  const result = await supabaseRequest(`profiles?id=eq.${encodeURIComponent(profileId)}&select=training_group&limit=1`)
+  if (!result.ok) throw new Error('Resultatprofilen kunde inte kontrolleras.')
+  const [profile] = await result.json()
+  requireModule('competition', setting, profile?.training_group)
+}
+
+async function loadCoachCompetitionResults(setting) {
+  let query = 'competition_results?select=*&order=result_date.desc&limit=10000'
+  if (setting.scope === 'groups') {
+    const profiles = await analyticsRows('profiles?select=id,training_group&order=id.asc', supabaseRequest, { maxRows: 50000 })
+    if (!profiles.ok || profiles.truncated) throw new Error('Träningsgrupperna kunde inte läsas för tävlingsresultat.')
+    const groups = new Set((await profiles.json())
+      .filter(profile => moduleAllowsGroup(setting, profile.training_group))
+      .map(profile => profile.training_group))
+    if (!groups.size) return []
+    const groupFilter = [...groups].map(group => JSON.stringify(group)).join(',')
+    query = `competition_results?select=*,profiles!inner(training_group)&profiles.training_group=in.(${encodeURIComponent(groupFilter)})&order=result_date.desc&limit=10000`
+  }
+  const result = await supabaseRequest(query)
+  if (!result.ok) throw new Error(`Competition results GET failed: ${result.status} ${await result.text()}`)
+  const rows = await result.json()
+  return setting.scope === 'all' ? rows : rows.map(({ profiles, ...row }) => row)
+}
+
 async function runTempusCron() {
+  // Flight Record and lane planning also use the stored competition times.
   const profilesResult = await supabaseRequest('profiles?active=eq.true&approval_status=eq.approved&tempus_id=not.is.null&select=id,tempus_id')
   if (!profilesResult.ok) throw new Error('Tempus profiles lookup failed')
   let synced = 0; let personalBests = 0; let gratifications = 0
@@ -192,10 +229,15 @@ export default async function handler(request, response) {
           if (!result.ok) throw new Error(`Attendance GET failed: ${result.status} ${await result.text()}`)
           return sendJson(response, 200, { attendance: await result.json() })
         }
+        if (request.query?.laneTimes === 'true') {
+          const result = await supabaseRequest('competition_results?select=profile_id,event,result_time&order=result_date.desc&limit=10000')
+          if (!result.ok) throw new Error(`Lane times lookup failed: ${result.status}`)
+          return sendJson(response, 200, { results: await result.json() })
+        }
         if (request.query?.tempusResults === 'true') {
-          const result = await supabaseRequest('competition_results?select=*&order=result_date.desc&limit=10000')
-          if (!result.ok) throw new Error(`Competition results GET failed: ${result.status} ${await result.text()}`)
-          return sendJson(response, 200, { results: await result.json(), tempusSync: await getTempusSyncTimestamp() })
+          const setting = await requireCompetitionModule()
+          const [results, tempusSync] = await Promise.all([loadCoachCompetitionResults(setting), getTempusSyncTimestamp()])
+          return sendJson(response, 200, { results, tempusSync })
         }
         const result = await supabaseRequest('profiles?select=id,username,display_name,emoji,training_group,primary_stroke,secondary_stroke,assistant_enabled,tempus_id,active,approval_status,is_test_profile,ai_analysis_status,terms_accepted_at,terms_version,created_at&active=eq.true&order=display_name.asc')
         if (!result.ok) throw new Error(`Profiles GET failed: ${result.status} ${await result.text()}`)
@@ -209,6 +251,7 @@ export default async function handler(request, response) {
       // audit view only shows manual username/PIN logins.
       await logRememberedSwimmerLogin(request, profile)
       if (request.query?.competitionResults === 'true') {
+        await requireCompetitionModule(profile.training_group)
         const result = await supabaseRequest(`competition_results?profile_id=eq.${profile.id}&select=*&order=result_date.desc&limit=1000`)
         if (!result.ok) throw new Error(`Competition results GET failed: ${result.status} ${await result.text()}`)
         return sendJson(response, 200, { results: await result.json() })
@@ -242,6 +285,7 @@ export default async function handler(request, response) {
       const values = { profile_id: profileId, event, pool, result_date: datePrecision === 'exact' ? resultDate : null, result_year: datePrecision === 'year' ? resultYear : null, date_precision: datePrecision, swim_time: swimTime, result_time: resultTime, competition_name: competitionName, source: 'manual', entered_by: coach?.sub || null, synced_at: new Date().toISOString() }
       const resultId = String(request.body.resultId || '').trim()
       if (action === 'update-manual-result' && !resultId) return sendJson(response, 400, { error: 'Resultatet saknas.' })
+      await requireCompetitionProfile(profileId)
       const endpoint = action === 'update-manual-result' ? `competition_results?id=eq.${encodeURIComponent(resultId)}&profile_id=eq.${encodeURIComponent(profileId)}&source=eq.manual` : 'competition_results'
       const saved = await supabaseRequest(endpoint, { method: action === 'update-manual-result' ? 'PATCH' : 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify(values) })
       if (!saved.ok) throw new Error(`Manual competition result save failed: ${saved.status} ${await saved.text()}`)
@@ -255,6 +299,7 @@ export default async function handler(request, response) {
       if (groupRole(request) !== 'coach' || !elevatedCoach(request)) return sendJson(response, 403, { error: 'Endast huvudtränare och superadmin kan ta bort manuella resultat.' })
       const profileId = String(request.body.profileId || '').trim(), resultId = String(request.body.resultId || '').trim()
       if (!profileId || !resultId) return sendJson(response, 400, { error: 'Resultatet saknas.' })
+      await requireCompetitionProfile(profileId)
       const deleted = await supabaseRequest(`competition_results?id=eq.${encodeURIComponent(resultId)}&profile_id=eq.${encodeURIComponent(profileId)}&source=eq.manual`, { method: 'DELETE', headers: { Prefer: 'return=representation' } })
       if (!deleted.ok) throw new Error(`Manual competition result delete failed: ${deleted.status} ${await deleted.text()}`)
       const row = (await deleted.json())[0]
@@ -487,6 +532,12 @@ export default async function handler(request, response) {
       if (groupRole(request) !== 'coach') return sendJson(response, 403, { error: 'Endast tränaren kan hämta Tempus-resultat.' })
       const tempusId = String(request.body.tempusId || '').trim()
       if (!/^\d{1,12}$/.test(tempusId)) return sendJson(response, 400, { error: 'Ogiltigt Tempus-ID.' })
+      const setting = await requireCompetitionModule()
+      if (setting.scope === 'groups') {
+        const linked = await supabaseRequest(`profiles?tempus_id=eq.${tempusId}&select=training_group`)
+        if (!linked.ok) throw new Error('Simmarens Tempus-ID kunde inte kontrolleras.')
+        if (!(await linked.json()).some(profile => moduleAllowsGroup(setting, profile.training_group))) requireModule('competition', setting, null)
+      }
       let fetched
       try { fetched = await fetchTempusResults(tempusId) } catch (error) { return sendJson(response, 502, { error: error.message }) }
       const swimmer = fetched.swimmer
@@ -515,17 +566,21 @@ export default async function handler(request, response) {
 
     if (action === 'sync-tempus-results') {
       if (groupRole(request) !== 'coach') return sendJson(response, 403, { error: 'Endast tränaren kan synka Tempus-resultat.' })
+      const setting = await requireCompetitionModule()
       const requestedProfileId = request.body.profileId ? String(request.body.profileId).trim() : ''
       // En profilsynk ska alltid vara strikt begränsad till det valda UUID:t.
       // Använd eq i stället för in så att ett felaktigt/oväntat filter aldrig
       // kan göra att hela gruppen hämtas av misstag.
       const profileScope = requestedProfileId ? `&id=eq.${encodeURIComponent(requestedProfileId)}` : ''
-      const profilesResult = await supabaseRequest(`profiles?active=eq.true&approval_status=eq.approved&tempus_id=not.is.null&select=id,tempus_id${profileScope}`)
+      const profilesResult = await supabaseRequest(`profiles?active=eq.true&approval_status=eq.approved&tempus_id=not.is.null&select=id,tempus_id,training_group${profileScope}`)
       if (!profilesResult.ok) throw new Error(`Tempus profiles lookup failed: ${profilesResult.status}`)
-      const targetProfiles = await profilesResult.json()
-      if (requestedProfileId && !targetProfiles.some((profile) => String(profile.id) === requestedProfileId)) {
-        return sendJson(response, 404, { error: 'Simmaren saknar godkänt Tempus-ID eller är inte tillgänglig.', profileId: requestedProfileId })
+      const profiles = await profilesResult.json()
+      if (requestedProfileId) {
+        const profile = profiles.find(row => String(row.id) === requestedProfileId)
+        if (!profile) return sendJson(response, 404, { error: 'Simmaren saknar godkänt Tempus-ID eller är inte tillgänglig.', profileId: requestedProfileId })
+        requireModule('competition', setting, profile.training_group)
       }
+      const targetProfiles = profiles.filter(profile => moduleAllowsGroup(setting, profile.training_group))
       let synced = 0, attempted = 0, failures = []
       const deadline = Date.now() + 45000
       for (const profile of targetProfiles) {
@@ -624,6 +679,7 @@ export default async function handler(request, response) {
 
     return sendJson(response, 400, { error: 'Okänd åtgärd.' })
   } catch (error) {
+    if (error.status) return sendJson(response, error.status, { error: error.message })
     console.error(error)
     return sendJson(response, 500, { error: 'Något gick fel. Försök igen.' })
   }
