@@ -8,20 +8,21 @@ self.addEventListener('push', (event) => {
     body: payload.body || 'Du har fått ett nytt meddelande. Öppna Simkoll för att läsa.',
     icon: '/assets/simkoll-192.png', badge: '/assets/simkoll-192.png',
     tag: payload.tag || 'simkoll-message',
-    data: { screen: payload.screen || 'home', ownerKey: payload.ownerKey || '', talkId: payload.talkId || null },
+    data: { screen: payload.screen || 'home', ownerKey: payload.ownerKey || '', talkId: payload.talkId || null, groupId: payload.groupId || null },
   }))
 })
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
-  const { screen, ownerKey, talkId } = event.notification.data || {}
+  const { screen, ownerKey, talkId, groupId } = event.notification.data || {}
   const query = new URLSearchParams({ push: screen || 'home', pushOwner: ownerKey || '' })
   if (talkId) query.set('pushTalkId', talkId)
+  if (groupId) query.set('pushGroupId', groupId)
   const url = `${self.location.origin}/?${query}`
   event.waitUntil((async () => {
     const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
     const client = windows.find((item) => new URL(item.url).origin === self.location.origin)
     if (client) {
-      client.postMessage({ type: 'simkoll-push-open', screen, ownerKey, talkId })
+      client.postMessage({ type: 'simkoll-push-open', screen, ownerKey, talkId, groupId })
       return client.focus()
     }
     return self.clients.openWindow(url)

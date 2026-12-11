@@ -12,7 +12,7 @@ process.env.SIMKOLL_SWIMMER_CODE = 'shared-swimmer'
 process.env.COACH_SESSION_SECRET = 'fixture-secret'
 const keys = webpush.generateVAPIDKeys()
 Object.assign(process.env, { WEB_PUSH_PUBLIC_KEY: keys.publicKey, WEB_PUSH_PRIVATE_KEY: keys.privateKey, WEB_PUSH_SUBJECT: 'mailto:fixture@example.org' })
-const { cleanPushSubscription, validPushEndpoint, deliverMessagePush, deliverCategoryPush, sendDevicePush } = await import('../server/web-push.js')
+const { cleanPushSubscription, validPushEndpoint, deliverMessagePush, deliverCategoryPush, deliverGroupChatPush, sendDevicePush } = await import('../server/web-push.js')
 const { createCoachToken } = await import('../server/coach-auth.js')
 const { default: pushHandler } = await import('../server/push-api.js')
 const subscription = { endpoint: 'https://web.push.apple.com/fixture', keys: { p256dh: keys.publicKey, auth: Buffer.alloc(16, 1).toString('base64url') } }
@@ -72,6 +72,24 @@ test('swimmer questions only query coaches, and private events without a recipie
   await deliverMessagePush({ kind: 'question', toCoaches: true })
   await deliverMessagePush({ kind: 'private' })
   assert.equal(queries, 1)
+})
+
+test('group chat push uses only the authorized devices and carries a generic deep link', async () => {
+  const delivered = []
+  globalThis.fetch = async (url, options) => {
+    const path = String(url).split('/rest/v1/')[1]
+    if (path.startsWith('app_settings')) return reply([{ setting_value: { enabled: true, privateMessages: true } }])
+    assert.equal(path, 'rpc/group_chat_push_devices')
+    assert.deepEqual(JSON.parse(options.body), { p_group: 'group-a', p_message: 'message-a' })
+    return reply([row('device-a', 'member-a'), row('device-b', null, 'coach-a')])
+  }
+  await deliverGroupChatPush('group-a', 'message-a', async (_sub, payload) => delivered.push(JSON.parse(payload)))
+  assert.deepEqual(delivered.map(entry => entry.ownerKey).sort(), ['coach:coach-a', 'swimmer:member-a'])
+  for (const entry of delivered) {
+    assert.equal(entry.screen, 'group-chat')
+    assert.equal(entry.groupId, 'group-a')
+    assert.equal(entry.body, 'Du har fått ett nytt meddelande i en gruppchatt.')
+  }
 })
 
 test('global and category switches prevent subscription lookup and delivery', async () => {
@@ -229,5 +247,13 @@ test('service worker displays push and opens or focuses only same-origin Simkoll
   windows = [{ url: 'https://simkoll.example/', postMessage: (message) => messages.push(message), focus: async () => {} }]
   handlers.notificationclick(event); await work
   assert.equal(messages[0].screen, 'talks'); assert.equal(messages[0].talkId, 'talk-a'); assert.equal(opened.length, 1)
+  handlers.push({ data: { json: () => ({ ownerKey: 'swimmer:a', screen: 'group-chat', groupId: 'group-a' }) }, waitUntil: (promise) => { work = promise } })
+  await work
+  event.notification.data = notifications[1][1].data
+  handlers.notificationclick(event); await work
+  assert.equal(messages[1].screen, 'group-chat'); assert.equal(messages[1].groupId, 'group-a')
+  windows = []
+  handlers.notificationclick(event); await work
+  assert.equal(opened[1], 'https://simkoll.example/?push=group-chat&pushOwner=swimmer%3Aa&pushGroupId=group-a')
   assert.equal(handlers.fetch, undefined, 'Never cache signed-in responses')
 })

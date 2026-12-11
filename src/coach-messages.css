@@ -2,11 +2,12 @@
 .coach-messages-title { margin: 0 0 20px; }
 .coach-messages-title h1 { font-size: clamp(25px, 3vw, 32px); margin: 6px 0 8px; line-height: 1.2; }
 .coach-messages-title p:not(.eyebrow) { margin: 0; color: #637c80; font-size: 14px; line-height: 1.6; }
-.coach-channel-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; padding: 6px; border: 1px solid #d6e5df; background: #e8f1ed; border-radius: 17px; margin-bottom: 16px; }
+.coach-channel-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; padding: 6px; border: 1px solid #d6e5df; background: #e8f1ed; border-radius: 17px; margin-bottom: 16px; }
 .coach-channel-tabs button { padding: 13px 16px; min-width: 0; border: 1px solid transparent; border-radius: 12px; background: none; text-align: left; color: #5b7578; cursor: pointer; font-family: inherit; }
 .coach-channel-tabs strong { display: block; font-size: 14px; }
 .coach-channel-tabs small { display: block; margin-top: 4px; font-size: 11px; }
 .coach-channel-tabs .active { background: #fff; border-color: #cadfd6; color: #136c70; box-shadow: 0 3px 8px #174d4010; }
+.coach-group-unread { display: inline-block; margin-inline-start: 4px; padding: 1px 5px; border-radius: 8px; background: #ffecab; color: #573d07; font-size: .73em; vertical-align: middle; }
 .coach-messages-workspace :is(button,select,textarea,summary):focus-visible { outline: 2px solid #13797c; outline-offset: 3px; }
 .coach-channel-pane[hidden] { display: none; }
 .coach-messages-workspace .pep-modern { margin: 0; }

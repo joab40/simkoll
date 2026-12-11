@@ -11,6 +11,7 @@ import { loadTrainerPrivateMessages, loadTrainerThread, sendTrainerThreadMessage
 import { loadInfoChannel, loadCoachInbox } from '../server/community-channels.js'
 import { loadOpenChatReadDetails, parseOpenChatEngagement, saveOpenChatEngagement } from '../server/open-chat-engagement.js'
 import { handleFeedbackDialog, isFeedbackDialogRequest } from '../server/app-feedback-dialog.js'
+import { handleGroupChat, isGroupChatRequest, loadGroupChats } from '../server/group-chat.js'
 
 const stockholmCalendar = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm' })
 const isSuperadminRequest = (request) => coachFromRequest(request)?.role === 'superadmin'
@@ -274,6 +275,7 @@ export default async function handler(request, response) {
   if (request.method === 'POST' && request.body?.action === 'propose-private-reply' && role !== 'coach') return sendJson(response,403,{error:'Endast tränaren kan skapa svarsförslag.'})
 
   try {
+    if (isGroupChatRequest(request)) return await handleGroupChat(request, response, role)
     if ((request.method === 'GET' && request.query?.privateThread !== undefined)
       || (request.method === 'POST' && request.body?.action === 'trainer-thread-message')) {
       response.setHeader('Cache-Control', 'private, no-store')
@@ -341,7 +343,12 @@ export default async function handler(request, response) {
       if (request.query?.messageCount === 'true') {
         const since = Number(request.query.since || 0)
         if (!Number.isFinite(since) || since < 0 || Number.isNaN(new Date(since).getTime())) return sendJson(response, 400, { error: 'Ogiltig lästid.' })
-        return sendJson(response, 200, await loadCoachMessageCount(since, openChatEnabled))
+        const actor = coachFromRequest(request)
+        const [inbox, groups] = await Promise.all([
+          loadCoachMessageCount(since, openChatEnabled),
+          actor ? loadGroupChats('coach', actor.sub).catch(() => []) : [],
+        ])
+        return sendJson(response, 200, { count: inbox.count + groups.reduce((sum, group) => sum + group.unread, 0) })
       }
       if (request.query?.preview === 'true') {
         response.setHeader('Cache-Control', 'private, no-store')

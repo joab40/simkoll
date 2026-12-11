@@ -192,6 +192,30 @@ export function queueMessagePush(event) {
   waitUntil(deliverMessagePush(event).catch((error) => console.error('Push dispatch failed', { reason: error.message })))
 }
 
+export async function deliverGroupChatPush(groupId, messageId, send) {
+  if (!vapidDetails()) return
+  const settings = await readPushSettings()
+  if (!settings.enabled || settings.privateMessages === false) return
+  const result = await supabaseRequest('rpc/group_chat_push_devices', {
+    method: 'POST', body: JSON.stringify({ p_group: groupId, p_message: messageId }),
+  })
+  if (!result.ok) throw new Error('Group chat recipients unavailable')
+  const devices = await result.json()
+  const payload = {
+    title: 'Simkoll · Nytt gruppmeddelande', body: 'Du har fått ett nytt meddelande i en gruppchatt.',
+    screen: 'group-chat', groupId, tag: `simkoll-group-chat-${groupId}`,
+  }
+  let next = 0
+  const deadline = Date.now() + 45000
+  await Promise.all(Array.from({ length: Math.min(12, devices.length) }, async () => {
+    while (next < devices.length && Date.now() < deadline) await sendDevicePush(devices[next++], payload, send)
+  }))
+}
+
+export function queueGroupChatPush(groupId, messageId) {
+  waitUntil(deliverGroupChatPush(groupId, messageId).catch(error => console.error('Group chat notification failed', { reason: error.message })))
+}
+
 const categoryNotifications = {
   developmentGoals: {
     column: 'development_talks', setting: 'developmentTalks', screen: 'goals', title: 'Simkoll · Nytt utvecklingsmål',

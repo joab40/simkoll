@@ -8,9 +8,10 @@ import ChatEmojiPicker from './chat-emoji-picker.jsx'
 import { useCommunityChannel } from './use-community-channel.js'
 import { formatFeedDate } from './community-date.js'
 import { applyPepReaction } from './pep-chat.js'
+import { CoachGroupChats, unreadGroupMessages, useGroupChats } from './group-chat.jsx'
 import './coach-messages.css'
 
-const TABS = [['info', 'Tränarinfo', 'Information & frågor'], ['club', 'Klubbflödet', 'Alla i klubben'], ['private', 'Privat', 'Tränare & simmare']]
+const TABS = [['info', 'Tränarinfo', 'Information & frågor'], ['club', 'Klubbflödet', 'Alla i klubben'], ['private', 'Privat', 'Tränare & simmare'], ['groups', 'Grupper', 'Tävlingar & läger']]
 const TEMPLATES = [['group_start', 'Nu kör vi! 🔥'], ['group_energy', 'Bra energi i gruppen idag ⚡'], ['group_fun', 'Kul att simma med er! 😊']]
 const post = (request, code, body) => request('/api/community', code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
 
@@ -87,9 +88,11 @@ function PrivateInbox({ code, profiles, initialRecipientId, active, request, isU
   </section>
 }
 
-export default function CoachMessages({ code, accountId, profiles = [], initialRecipientId = '', request = apiRequest }) {
-  const first = initialRecipientId ? 'private' : 'info'
+export default function CoachMessages({ code, accountId, profiles = [], initialRecipientId = '', groupChatTarget, onGroupChatOpened, request = apiRequest }) {
+  const first = groupChatTarget ? 'groups' : initialRecipientId ? 'private' : 'info'
   const [tab, setTab] = useState(first), [visited, setVisited] = useState([first])
+  const groupChat = useGroupChats(code, request)
+  const groupUnread = unreadGroupMessages(groupChat.data?.groups)
   const storagePrefix = accountId ? `simkoll-coach-private-seen:${accountId}:` : ''
   const sessionReads = useRef(new Map())
   const [, refreshReads] = useState(0)
@@ -129,6 +132,27 @@ export default function CoachMessages({ code, accountId, profiles = [], initialR
   }
 
   const open = key => { setTab(key); setVisited(current => current.includes(key) ? current : [...current, key]) }
-  useEffect(() => { if (initialRecipientId) open('private') }, [initialRecipientId])
-  return <section className="coach-messages-workspace"><header className="coach-messages-title"><div><p className="eyebrow">Samtal & gemenskap</p><h1>Meddelanden</h1><p>Tränarinfo, klubbens samtal och privata meddelanden – var för sig.</p></div></header><nav className="coach-channel-tabs" aria-label="Meddelandekanaler">{TABS.map(([key, title, description]) => <button type="button" key={key} aria-pressed={tab === key} aria-controls={`coach-channel-${key}`} className={tab === key ? 'active' : ''} onClick={() => open(key)}><strong>{title}</strong><small>{description}</small></button>)}</nav>{visited.includes('info') && <section id="coach-channel-info" className="coach-channel-pane" hidden={tab !== 'info'} aria-label="Tränarinfo"><OpenChatPanel code={code} coach fitViewport active={tab === 'info'} request={request} isPrivateUnread={isUnread} onPrivateViewed={markViewed} /></section>}{visited.includes('club') && <section id="coach-channel-club" className="coach-channel-pane" hidden={tab !== 'club'} aria-label="Klubbflödet"><ClubChannel code={code} active={tab === 'club'} request={request} /></section>}{visited.includes('private') && <section id="coach-channel-private" className="coach-channel-pane" hidden={tab !== 'private'} aria-label="Privata meddelanden"><PrivateInbox code={code} profiles={profiles} initialRecipientId={initialRecipientId} active={tab === 'private'} request={request} isUnread={isUnread} markViewed={markViewed} /></section>}</section>
+  useEffect(() => { if (groupChatTarget) open('groups'); else if (initialRecipientId) open('private') }, [initialRecipientId, groupChatTarget])
+  return <section className="coach-messages-workspace">
+    <header className="coach-messages-title"><div><p className="eyebrow">Samtal & gemenskap</p><h1>Meddelanden</h1></div></header>
+    <nav className="coach-channel-tabs" aria-label="Meddelandekanaler">
+      {TABS.map(([key, title, description]) => <button type="button" key={key} aria-pressed={tab === key}
+        aria-controls={`coach-channel-${key}`} className={tab === key ? 'active' : ''} onClick={() => open(key)}>
+        <strong>{title}{key === 'groups' && groupUnread > 0 && <span className="coach-group-unread" aria-label={`${groupUnread} olästa meddelanden`}>{groupUnread > 99 ? '99+' : groupUnread}</span>}</strong>
+        <small>{description}</small>
+      </button>)}
+    </nav>
+    {visited.includes('info') && <section id="coach-channel-info" className="coach-channel-pane" hidden={tab !== 'info'} aria-label="Tränarinfo">
+      <OpenChatPanel code={code} coach fitViewport active={tab === 'info'} request={request} isPrivateUnread={isUnread} onPrivateViewed={markViewed} />
+    </section>}
+    {visited.includes('club') && <section id="coach-channel-club" className="coach-channel-pane" hidden={tab !== 'club'} aria-label="Klubbflödet">
+      <ClubChannel code={code} active={tab === 'club'} request={request} />
+    </section>}
+    {visited.includes('private') && <section id="coach-channel-private" className="coach-channel-pane" hidden={tab !== 'private'} aria-label="Privata meddelanden">
+      <PrivateInbox code={code} profiles={profiles} initialRecipientId={initialRecipientId} active={tab === 'private'} request={request} isUnread={isUnread} markViewed={markViewed} />
+    </section>}
+    {tab === 'groups' && <section id="coach-channel-groups" className="coach-channel-pane">
+      <CoachGroupChats code={code} request={request} accountId={accountId} channel={groupChat} target={groupChatTarget} onTargetHandled={onGroupChatOpened} />
+    </section>}
+  </section>
 }

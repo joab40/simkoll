@@ -3,14 +3,14 @@ import { apiRequest } from './api-request.js'
 import { createCommunityChannelResource } from './community-channel-resource.js'
 import { startVisiblePolling } from './visible-refresh.js'
 
-export function useCommunityChannel({ code, channel, active = true, request = apiRequest, merge, refreshOnPrivateChange = false }) {
+export function useCommunityChannel({ code, channel, active = true, request = apiRequest, merge, refreshOnPrivateChange = false, interval = 30000 }) {
   const [snapshot, setSnapshot] = useState(null)
   const resource = useMemo(() => {
     const instance = createCommunityChannelResource({ request, code, url: `/api/community?${channel}`, merge, onChange: state => setSnapshot({ resource: instance, ...state }) })
     return instance
   }, [code, channel, request, merge])
   useEffect(() => { resource.activate(); return () => resource.dispose() }, [resource])
-  useEffect(() => active ? startVisiblePolling(() => resource.refresh({ maxAge: 10000 }), 30000, { events: ['focus'] }) : undefined, [active, resource])
+  useEffect(() => active ? startVisiblePolling(() => resource.refresh({ maxAge: Math.min(10000, interval) }), interval, { events: ['focus'] }) : undefined, [active, resource, interval])
   useEffect(() => {
     if (!refreshOnPrivateChange) return
     const refreshPrivate = () => {

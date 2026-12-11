@@ -9,6 +9,7 @@ export function createApiRequest({ fetcher = (...args) => fetch(...args), pause 
         const data = await result.json().catch(() => ({}))
         if (result.ok) return data
         lastError = new Error(data.error || 'Något gick fel. Försök igen.')
+        lastError.status = result.status
         lastError.retryable = result.status >= 500
         if (!canRetry || !lastError.retryable || attempt === 2) throw lastError
       } catch (error) {
