@@ -12,7 +12,7 @@ const fail = (status, message) => Object.assign(new Error(message), { status })
 const summaryFields = 'id,title,target_groups,question_count,revision,published_at,closed_at,updated_at,live_mode'
 const detailFields = `${summaryFields},target_profiles,questions,created_by`
 const quizActions = new Set(['save-quiz', 'close-quiz', 'submit-quiz', 'remind-quiz', 'upload-quiz-image', 'generate-quiz-image',
-  'control-live-quiz', 'vote-live-quiz'])
+  'control-live-quiz', 'vote-live-quiz', 'join-live-lobby'])
 const scopeGroups = setting => setting.scope === 'groups' ? setting.groupIds : null
 
 export function isClubQuizRequest(request) {
@@ -26,7 +26,10 @@ async function quizRequest(path, options) {
   const error = await result.json().catch(() => ({}))
   if (['PT400', 'PT404', 'PT409'].includes(error?.code)) throw fail(Number(error.code.slice(2)), error.message)
   if (['42P01', '42703', '42883', 'PGRST202', 'PGRST204', 'PGRST205'].includes(error?.code)) {
-    const migration = path.includes('live_speed_bonus') ? 162 : path.includes('live_mode') || path.startsWith('rpc/club_quiz_live_') ? 161 : 160
+    let migration = 160
+    if (path.includes('live_mode') || path.startsWith('rpc/club_quiz_live_')) migration = 161
+    if (path.includes('live_speed_bonus')) migration = 162
+    if (path.endsWith('club_quiz_live_lobby_state')) migration = 163
     throw fail(503, `Quiz behöver databasuppdatering ${migration}.`)
   }
   throw fail(502, 'Quizet kunde inte hämtas eller sparas. Försök igen.')
@@ -224,10 +227,11 @@ async function remindQuiz(request, coach, setting) {
   return { count }
 }
 
-async function liveQuizState(id, loadedRound, profile, setting) {
+async function liveQuizState(id, loadedRound, profile, setting, { joining = false } = {}) {
   if (!isQuizId(id)) throw fail(400, 'Välj ett giltigt livequiz.')
   const round = typeof loadedRound === 'string' && /^\d{1,2}$/.test(loadedRound) ? Number(loadedRound) : null
-  const state = await rpc('live_state', { p_quiz: id, p_profile: profile?.id ?? null,
+  const rpcName = joining || !profile ? 'live_lobby_state' : 'live_state'
+  const state = await rpc(rpcName, { p_quiz: id, p_profile: profile?.id ?? null,
     p_groups: scopeGroups(setting), p_loaded_round: round })
   if (state.question?.image) {
     const signingStartedAt = performance.now()
@@ -272,6 +276,10 @@ export async function handleClubQuiz(request, response, role) {
       return sendJson(response, 200, { quizzes: await loadSwimmerQuizCards(profile) })
     }
     const { action, quizId, choices } = request.body
+    if (action === 'join-live-lobby') {
+      if (!profile) throw fail(403, 'Anslut från din simmarprofil.')
+      return sendJson(response, 200, await liveQuizState(quizId, undefined, profile, setting, { joining: true }))
+    }
     if (action === 'vote-live-quiz') {
       if (!profile) throw fail(403, 'Svara från din simmarprofil.')
       const { round, choice } = request.body

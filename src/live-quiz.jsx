@@ -6,11 +6,12 @@ import { QuizImage } from './quiz-question-image.jsx'
 
 const quizApi = '/api/community'
 const pointsLabel = new Intl.NumberFormat('sv-SE')
-const submit = (request, code, body) => request(quizApi, code, {
-  method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+const nameOrder = new Intl.Collator('sv-SE')
+const submit = (request, code, body, options) => request(quizApi, code, {
+  ...options, method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
 })
 
-function useLiveQuiz(quizId, code, request) {
+function useLiveQuiz(quizId, code, request, player = false) {
   const [state, setState] = useState(null)
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0)
@@ -24,9 +25,11 @@ function useLiveQuiz(quizId, code, request) {
       try {
         const loaded = previous.current
         const round = loaded?.question ? `&round=${loaded.round}` : ''
-        const next = await request(`${quizApi}?quiz=live&id=${encodeURIComponent(quizId)}${round}`, code, {
-          signal: controller.signal, retry: false,
-        })
+        const options = { signal: controller.signal, retry: false }
+        const joining = player && (!loaded || loaded.phase === 'lobby')
+        const next = joining
+          ? await submit(request, code, { action: 'join-live-lobby', quizId }, options)
+          : await request(`${quizApi}?quiz=live&id=${encodeURIComponent(quizId)}${round}`, code, options)
         if (controller.signal.aborted) return
         const remaining = Date.parse(next.roundEndsAt) - Date.parse(next.serverNow)
         next.deadline = Number.isFinite(remaining) ? performance.now() + remaining : null
@@ -45,7 +48,7 @@ function useLiveQuiz(quizId, code, request) {
       }
     }, 2000, { events: ['focus'] })
     return () => { controller.abort(); stop() }
-  }, [attempt, code, finished, quizId, request])
+  }, [attempt, code, finished, player, quizId, request])
 
   const refresh = useCallback(() => setAttempt(current => current + 1), [])
   return { state, error, refresh }
@@ -97,6 +100,25 @@ function LiveLeaderboard({ entries, questionCount }) {
   </section>
 }
 
+function LobbyAttendance({ participants }) {
+  const names = [...participants].sort((a, b) => nameOrder.compare(a.name, b.name))
+  const count = names.length
+  return <section className="quiz-live-attendance" aria-label="Deltagare i lobbyn">
+    <p className="quiz-live-attendance-count" role="status">
+      <strong>{count}</strong> {count === 1 ? 'simmare ansluten' : 'simmare anslutna'}
+    </p>
+    {count > 0 && <details>
+      <summary>Vilka är anslutna?</summary>
+      <ul className="quiz-live-attendance-list" role="list">
+        {names.map(person => <li key={person.id}>
+          {person.emoji && <span aria-hidden="true">{person.emoji}</span>}
+          <strong>{person.name}</strong>
+        </li>)}
+      </ul>
+    </details>}
+  </section>
+}
+
 export function LiveQuizHost({ quiz, code, request, onClose }) {
   const { state, error, refresh } = useLiveQuiz(quiz.id, code, request)
   const timer = useLiveCountdown(state, refresh)
@@ -140,6 +162,7 @@ export function LiveQuizHost({ quiz, code, request, onClose }) {
       <span className="quiz-live-label">● Livequiz</span>
       <h3>Gör er redo</h3>
       <p>Öppna Simkoll på mobilen och tryck på <strong>Gå med live</strong> vid <strong>{quiz.title}</strong>.</p>
+      <LobbyAttendance participants={state.lobbyParticipants || []} />
       <p className="quiz-live-rules">{LIVE_QUIZ_CORRECT_POINTS} poäng för rätt svar. På frågor med tid ger ett snabbt rätt svar upp till {LIVE_QUIZ_CORRECT_POINTS} poäng extra.</p>
     </div>}
     {question && <>
@@ -209,7 +232,7 @@ function LiveQuestion({ quizId, state, code, request, refresh, connected }) {
 }
 
 export function LiveQuizPlayer({ quiz, code, request, onBack, onResults }) {
-  const { state, error, refresh } = useLiveQuiz(quiz.id, code, request)
+  const { state, error, refresh } = useLiveQuiz(quiz.id, code, request, true)
   return <section className="quiz-session" aria-labelledby="swimmer-live-title">
     <button type="button" className="back-button inline" onClick={onBack}>← Till startsidan</button>
     <header className="quiz-session-heading"><h1 id="swimmer-live-title">{quiz.title}</h1>

@@ -99,6 +99,13 @@ test('Quiz routes keep drafts, the answer key and group results within their aut
       assert.deepEqual(body, { p_quiz: quizId, p_profile: junior, p_groups: ['junior'], p_loaded_round: 0 })
       return Response.json({ phase: 'question', round: 0, question: { prompt: questions[0].prompt, options: questions[0].options } })
     }
+    if (table === 'club_quiz_live_lobby_state') {
+      assert.deepEqual(body, { p_quiz: quizId, p_profile: body.p_profile === null ? null : junior,
+        p_groups: ['junior'], p_loaded_round: null })
+      return Response.json(body.p_profile === null
+        ? { phase: 'lobby', lobbyParticipants: [{ id: junior, name: 'Sam' }] }
+        : { phase: 'lobby' })
+    }
     if (table === 'club_quiz_live_vote') {
       assert.deepEqual(body, { p_quiz: quizId, p_profile: junior, p_round: 0, p_choice: 1, p_groups: ['junior'] })
       return Response.json(1)
@@ -215,6 +222,10 @@ test('Quiz routes keep drafts, the answer key and group results within their aut
   const liveLobby = await swimmerCall({ quiz: 'detail', id: quizId })
   assert.equal(liveLobby.data.quiz.liveMode, true)
   assert.equal(liveLobby.data.quiz.questions, undefined)
+  const join = { action: 'join-live-lobby', quizId, profileId: youth }
+  assert.deepEqual((await swimmerCall({}, join)).data, { phase: 'lobby' })
+  assert.equal((await call(coachCode, {}, join)).code, 403)
+  assert.deepEqual((await call(coachCode, { quiz: 'live', id: quizId })).data.lobbyParticipants, [{ id: junior, name: 'Sam' }])
   assert.equal((await swimmerCall({ quiz: 'live', id: quizId, round: '0' })).data.phase, 'question')
   const vote = { action: 'vote-live-quiz', quizId, round: 0, choice: 1, profileId: youth }
   assert.equal((await swimmerCall({}, vote)).data.choice, 1)
@@ -357,6 +368,9 @@ test('Quiz SQL scopes invitations, answers, live results and notifications to th
     const timing = await readFile(new URL('../supabase/migrations/162_club_quiz_timing.sql', import.meta.url), 'utf8')
     await db.exec(timing)
     await db.exec(timing)
+    const presence = await readFile(new URL('../supabase/migrations/163_club_quiz_lobby.sql', import.meta.url), 'utf8')
+    await db.exec(presence)
+    await db.exec(presence)
     await db.exec('set role authenticated')
     await assert.rejects(db.query('select * from public.club_quizzes'), /permission denied/)
     await assert.rejects(db.query('select * from public.club_quiz_answers'), /permission denied/)
@@ -368,6 +382,8 @@ test('Quiz SQL scopes invitations, answers, live results and notifications to th
     await assert.rejects(db.query('select public.club_quiz_live_state($1,null,null,null)', [quizId]), /permission denied/)
     await assert.rejects(db.query("select public.club_quiz_live_control($1,1,'next',null)", [quizId]), /permission denied/)
     await assert.rejects(db.query('select public.club_quiz_live_vote($1,$2,0,1::smallint,null)', [quizId, junior]), /permission denied/)
+    await assert.rejects(db.query('select * from public.club_quiz_lobby_presence'), /permission denied/)
+    await assert.rejects(db.query('select public.club_quiz_live_lobby_state($1,null,null,null)', [quizId]), /permission denied/)
 
     await db.exec('set role service_role')
     const sql = async (query, args) => (await db.query(query, args)).rows[0].data
@@ -438,6 +454,8 @@ test('Quiz SQL scopes invitations, answers, live results and notifications to th
       values ($1,'Livequiz',$2,now(),array['junior'],$3,true)`, [liveQuiz, JSON.stringify(pictured), [junior, juniorPeer]])
     const liveState = (profile = null, loaded = null, groups = ['junior']) => sql(
       'select public.club_quiz_live_state($1,$2,$3,$4) as data', [liveQuiz, profile, groups, loaded])
+    const lobbyState = (quiz, profile = null, groups = ['junior']) => sql(
+      'select public.club_quiz_live_lobby_state($1,$2,$3,null) as data', [quiz, profile, groups])
     const control = (revision, command) => sql('select public.club_quiz_live_control($1,$2,$3,$4) as data',
       [liveQuiz, revision, command, ['junior']])
     const vote = (profile, round, choice) => sql('select public.club_quiz_live_vote($1,$2,$3,$4,$5) as data',
@@ -447,10 +465,24 @@ test('Quiz SQL scopes invitations, answers, live results and notifications to th
     assert.equal((await liveState(junior)).question, null)
     await assert.rejects(liveState(notInvited), { code: 'PT404' })
     await assert.rejects(liveState(null, null, ['ungdom_svart']), { code: 'PT404' })
+    assert.deepEqual((await lobbyState(liveQuiz)).lobbyParticipants, [])
+    await assert.rejects(lobbyState(liveQuiz, notInvited), { code: 'PT404' })
+    assert.equal((await lobbyState(liveQuiz, junior)).lobbyParticipants, undefined)
+    await lobbyState(liveQuiz, junior)
+    assert.deepEqual((await lobbyState(liveQuiz)).lobbyParticipants.map(person => person.id), [junior])
+    await db.query(`update public.club_quiz_lobby_presence set last_seen_at=statement_timestamp()-interval '16 seconds'
+      where quiz_id=$1 and profile_id=$2`, [liveQuiz, junior])
+    assert.deepEqual((await lobbyState(liveQuiz)).lobbyParticipants, [])
+    await lobbyState(liveQuiz, junior)
+    assert.deepEqual((await lobbyState(liveQuiz)).lobbyParticipants.map(person => person.id), [junior])
     await assert.rejects(submit(liveQuiz, junior, [1, 0]), { code: 'PT409' })
     await assert.rejects(submit(liveQuiz, notInvited, [1, 0]), { code: 'PT404' })
     await assert.rejects(vote(junior, 0, 1), { code: 'PT409' })
     assert.equal(await control(1, 'next'), 2)
+    assert.equal((await lobbyState(liveQuiz)).lobbyParticipants, undefined)
+    assert.equal((await lobbyState(liveQuiz, juniorPeer)).phase, 'question')
+    assert.equal(await sql('select exists (select from public.club_quiz_lobby_presence where quiz_id=$1 and profile_id=$2) as data',
+      [liveQuiz, juniorPeer]), false)
     assert.equal((await liveState(junior)).question.image.id, id(57))
     assert.equal((await liveState(junior, 0)).question.image, undefined)
     assert.equal((await liveState(junior)).question.correctIndex, undefined)
@@ -495,6 +527,10 @@ test('Quiz SQL scopes invitations, answers, live results and notifications to th
     const timedVote = (profile, round, choice) => sql('select public.club_quiz_live_vote($1,$2,$3,$4,$5) as data',
       [timedQuiz, profile, round, choice, allGroups])
 
+    await lobbyState(timedQuiz, junior)
+    await lobbyState(timedQuiz, youth, allGroups)
+    assert.deepEqual((await lobbyState(timedQuiz)).lobbyParticipants.map(person => person.id), [junior])
+    assert.equal((await lobbyState(timedQuiz, null, allGroups)).lobbyParticipants.length, 2)
     assert.equal(await timedControl(1, 'next'), 2)
     const firstRound = await timedState()
     assert.equal(Date.parse(firstRound.roundEndsAt) - Date.parse(firstRound.roundStartedAt), 30000)
