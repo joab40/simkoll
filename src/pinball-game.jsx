@@ -6,8 +6,8 @@ import {
   PINBALL_NUDGE, PINBALL_RIGHT, PINBALL_ROUND_SECONDS, PINBALL_STEP, PINBALL_TARGETS, pinballCharge,
   pinballMode, pinballMultiplier, pinballReady, pinballReplay, setPinballControl, validPinballScore,
 } from './pinball-engine.js'
-import { createPinballRenderer, formatPinballScore, PINBALL_ART } from './pinball-art.js'
-import { createPinballSound } from './pinball-sound.js'
+import { formatPinballScore, PINBALL_ART } from './pinball-art.js'
+import { createPinballCabinet } from './pinball-cabinet.js'
 import './pinball-game.css'
 
 const controls = {
@@ -22,7 +22,6 @@ const cues = {
   diamond: 'Black Diamond · Tredubbel bonus',
   multiball: 'Aurora Multiball · Tre kulor!',
 }
-const soundPreference = 'simkoll-pinball-sound'
 const prefersMotion = () => !window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 function snapshot(game) {
@@ -40,11 +39,6 @@ function snapshot(game) {
 
 function displayTime(seconds) {
   return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0')
-}
-
-function readSoundPreference() {
-  try { return window.localStorage.getItem(soundPreference) !== 'off' }
-  catch { return true }
 }
 
 function MissionPanel({ hud }) {
@@ -100,12 +94,12 @@ function Leaderboard({ board, boardError, reload, preview, scope, setScope, ghos
 }
 
 export default function PinballGame({ code, onBack, preview = false, request = apiRequest }) {
-  const game = useRef(null), canvas = useRef(null), machine = useRef(null), fullscreenButton = useRef(null)
-  const renderer = useRef(null), sound = useRef(null), held = useRef(new Map()), phaseRef = useRef('intro')
+  const game = useRef(null), surface = useRef(null), machine = useRef(null), fullscreenButton = useRef(null)
+  const renderer = useRef(null), held = useRef(new Map()), phaseRef = useRef('intro')
+  const resetClock = useRef(false)
   const phaseEnded = useRef(false), boardRequest = useRef(null), mounted = useRef(false), pending = useRef(null), saveLock = useRef(false)
   const cue = useRef({ text: '', until: 0 }), fullscreenBusy = useRef(false)
   if (!game.current) game.current = createPinballGame()
-  if (!sound.current) sound.current = createPinballSound()
   const [phase, setPhase] = useState('intro')
   const [hud, setHud] = useState(() => snapshot(game.current))
   const [callout, setCallout] = useState('')
@@ -114,15 +108,16 @@ export default function PinballGame({ code, onBack, preview = false, request = a
   const [testBest, setTestBest] = useState(0), [record, setRecord] = useState(false)
   const [saveMessage, setSaveMessage] = useState(''), [saving, setSaving] = useState(false)
   const [fullscreen, setFullscreen] = useState('')
+  const [phoneFocus, setPhoneFocus] = useState(false)
   const [options, setOptions] = useState(false)
-  const [audio, setAudio] = useState(readSoundPreference)
   const [effects, setEffects] = useState(prefersMotion)
   const [haptic, setHaptic] = useState(true)
   const preferences = useRef({})
-  preferences.current = { audio, effects, haptic }
+  preferences.current = { effects, haptic }
 
   const changePhase = useCallback(next => {
     phaseRef.current = next
+    resetClock.current = true
     setPhase(next)
     setHud(snapshot(game.current))
   }, [])
@@ -158,7 +153,6 @@ export default function PinballGame({ code, onBack, preview = false, request = a
     return () => {
       mounted.current = false
       boardRequest.current?.abort()
-      sound.current.dispose()
     }
   }, [reload])
 
@@ -193,10 +187,7 @@ export default function PinballGame({ code, onBack, preview = false, request = a
     phaseEnded.current = true
     const score = game.current.score
     const previousBest = preview ? testBest : board?.lifetime?.ownBest
-    if (previousBest != null && score > previousBest) {
-      setRecord(true)
-      if (preferences.current.audio) sound.current.play('record')
-    }
+    if (previousBest != null && score > previousBest) setRecord(true)
     if (preview) setTestBest(best => Math.max(best, score))
     else if (validPinballScore(score)) {
       pending.current = { score, replay: pinballReplay(game.current) }
@@ -205,18 +196,18 @@ export default function PinballGame({ code, onBack, preview = false, request = a
   }, [board, phase, preview, save, testBest])
 
   useEffect(() => {
-    const graphics = createPinballRenderer(canvas.current)
+    const graphics = createPinballCabinet(surface.current)
     renderer.current = graphics
     graphics.resize()
     const resize = new ResizeObserver(() => graphics.resize())
-    resize.observe(canvas.current)
+    resize.observe(surface.current)
     let frame = 0, last = 0, lastPaint = 0, lastHud = 0
     const loop = now => {
       const active = phaseRef.current === 'playing'
-      const seconds = last ? (now - last) / 1000 : 0
+      const seconds = last && !resetClock.current ? (now - last) / 1000 : 0
+      resetClock.current = false
       last = now
-      if (active && seconds > .7) pause()
-      else if (active) {
+      if (active) {
         const current = game.current
         advancePinball(current, seconds)
         if (current.events.length) {
@@ -226,9 +217,6 @@ export default function PinballGame({ code, onBack, preview = false, request = a
           if (announcement) {
             cue.current = { text: cues[announcement.type], until: now + 3200 }
             setCallout(cue.current.text)
-          }
-          if (preferences.current.audio) {
-            for (const type of new Set(events.map(event => event.type))) sound.current.play(type)
           }
           if (preferences.current.haptic && events.some(event => ['ice', 'jackpot', 'diamond', 'midnight', 'multiball', 'tilt'].includes(event.type))) {
             navigator.vibrate?.(events.some(event => cues[event.type] || event.type === 'tilt') ? [30, 30, 45] : 18)
@@ -243,7 +231,7 @@ export default function PinballGame({ code, onBack, preview = false, request = a
       }
       if (now - lastPaint >= (active ? 14 : 35)) {
         lastPaint = now
-        graphics.draw(game.current, now, preferences.current.effects)
+        graphics.draw(game.current, now, preferences.current.effects, phaseRef.current)
       }
       frame = requestAnimationFrame(loop)
     }
@@ -256,17 +244,18 @@ export default function PinballGame({ code, onBack, preview = false, request = a
       resize.disconnect()
       window.removeEventListener('blur', pause)
       document.removeEventListener('visibilitychange', hide)
+      graphics.dispose()
     }
   }, [changePhase, pause])
 
   const focusTable = () => {
-    machine.current?.scrollIntoView({ block: 'start' })
+    if (!phoneFocus && !fullscreen && window.matchMedia('(max-width: 720px)').matches) setPhoneFocus(true)
+    else if (!phoneFocus && !fullscreen) machine.current?.scrollIntoView({ block: 'start' })
     machine.current?.focus({ preventScroll: true })
   }
 
   const start = () => {
     if (saveLock.current) return
-    if (audio) sound.current.unlock()
     clearHeld()
     game.current = createPinballGame()
     renderer.current?.reset()
@@ -281,7 +270,6 @@ export default function PinballGame({ code, onBack, preview = false, request = a
   }
 
   const resume = () => {
-    if (audio) sound.current.unlock()
     changePhase('playing')
     focusTable()
   }
@@ -320,6 +308,18 @@ export default function PinballGame({ code, onBack, preview = false, request = a
   })
 
   const keyDown = event => {
+    if (event.key === 'Tab' && (phoneFocus || fullscreen)) {
+      const buttons = [...machine.current.querySelectorAll('button:not(:disabled), input:not(:disabled)')].filter(item => item.offsetParent)
+      const first = buttons[0], last = buttons.at(-1)
+      if (event.shiftKey && (event.target === first || event.target === machine.current) && last) {
+        event.preventDefault()
+        last.focus()
+      } else if (!event.shiftKey && event.target === last && first) {
+        event.preventDefault()
+        first.focus()
+      }
+      return
+    }
     if (event.code === 'KeyP' && !event.repeat) {
       event.preventDefault()
       if (phaseRef.current === 'paused') resume()
@@ -370,24 +370,27 @@ export default function PinballGame({ code, onBack, preview = false, request = a
     }
   }, [])
 
+  const openOverview = useCallback(() => {
+    pause()
+    setPhoneFocus(false)
+    requestAnimationFrame(() => fullscreenButton.current?.focus({ preventScroll: true }))
+  }, [pause])
+
   useEffect(() => {
-    if (fullscreen !== 'immersive') return
+    if (!phoneFocus && fullscreen !== 'immersive') return
     const overflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
-    const escape = event => { if (event.code === 'Escape') void closeFullscreen() }
+    const escape = event => {
+      if (event.code !== 'Escape') return
+      if (fullscreen === 'immersive') void closeFullscreen()
+      else openOverview()
+    }
     document.addEventListener('keydown', escape)
     return () => {
       document.body.style.overflow = overflow
       document.removeEventListener('keydown', escape)
     }
-  }, [closeFullscreen, fullscreen])
-
-  const toggleSound = () => {
-    const next = !audio
-    if (next) sound.current.unlock()
-    setAudio(next)
-    try { window.localStorage.setItem(soundPreference, next ? 'on' : 'off') } catch { /* Optional preference. */ }
-  }
+  }, [closeFullscreen, fullscreen, openOverview, phoneFocus])
 
   const allRows = [...(board?.lifetime?.leaderboard ?? []), ...(board?.weekly?.leaderboard ?? [])]
   const rivals = allRows.filter((row, index) => row.profileId !== board.ownProfileId
@@ -396,30 +399,35 @@ export default function PinballGame({ code, onBack, preview = false, request = a
   const gap = rival ? hud.score - rival.score : 0
   const best = preview ? testBest : board?.lifetime?.ownBest
   const active = phase === 'playing'
-  const status = hud.tilted ? 'TILT · Flippers låsta till nästa kula' : callout || (hud.ready ? 'Håll START för kraft och släpp för att skjuta' : '')
+  const status = hud.tilted ? 'TILT · Flippers låsta till nästa kula' : callout
+  const launch = controlEvents(PINBALL_LAUNCH)
+  const firstBall = phase === 'intro'
 
-  return <section className="pinball-page" data-mode={hud.mode}>
+  return <section className="pinball-page" data-mode={hud.mode} data-focus={phoneFocus} data-motion={effects}
+    style={{ '--pinball-aurora-strength': .22 + (hud.multiplier - 1) * .14, '--pinball-aurora-hue': (hud.multiplier - 1) * 21 + 'deg' }}>
     <div className="pinball-page-header">
       <button type="button" className="pinball-back" onClick={onBack}>← Tillbaka</button>
-      <span>{preview ? 'Testläge · resultat sparas bara här' : 'Simkoll · Veckans spel'}</span>
+      <h1>Norrlandsmästerskapen</h1>
+      <span>{preview ? 'Testläge' : 'Veckans spel'}</span>
     </div>
-    <header className="pinball-brand">
-      <h1 className="pinball-sr">Norrlandsmästerskapen</h1>
-      <img src={PINBALL_ART + '/championship.png'} alt="" width="600" height="400" />
-    </header>
     <div className="pinball-layout">
       <MissionPanel hud={hud} />
       <div ref={machine} tabIndex={0} className={'pinball-machine' + (fullscreen ? ' pinball-fullscreen ' + fullscreen : '')}
         aria-label="Flipper. Vänster och höger pil styr flippers. Håll mellanslag och släpp för att skjuta. T knuffar. P pausar."
         onKeyDown={keyDown} onKeyUp={event => release(event.code)} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) clearHeld() }}>
         <div className="pinball-machine-inner">
-          <div className="pinball-display">
-            <div className="pinball-digits"><span>Poäng</span><strong>{formatPinballScore(hud.score)}</strong></div>
-            <div className="pinball-multiplier"><span>Multiplikator</span><strong>×{hud.multiplier}</strong></div>
-            <div className="pinball-balls" aria-label={'Kula ' + hud.number + ' av ' + PINBALL_BALLS}>
-              <span>Kulor</span><span className="pinball-ball-lights" aria-hidden="true">
-                {Array.from({ length: PINBALL_BALLS }, (_, index) => <i key={index} data-used={index + 1 < hud.number} />)}
-              </span>
+          <div className="pinball-backbox">
+            <div className="pinball-backglass" aria-hidden="true">
+              <img src={PINBALL_ART + '/championship.png'} alt="" width="600" height="400" />
+            </div>
+            <div className="pinball-display">
+              <div className="pinball-digits"><span>Poäng</span><strong>{formatPinballScore(hud.score)}</strong></div>
+              <div className="pinball-multiplier"><span>Multiplikator</span><strong>×{hud.multiplier}</strong></div>
+              <div className="pinball-balls" aria-label={'Kula ' + hud.number + ' av ' + PINBALL_BALLS}>
+                <span>Kulor</span><span className="pinball-ball-lights" aria-hidden="true">
+                  {Array.from({ length: PINBALL_BALLS }, (_, index) => <i key={index} data-used={index + 1 < hud.number} />)}
+                </span>
+              </div>
             </div>
           </div>
           {rival && <div className="pinball-ghost-meter">
@@ -427,18 +435,13 @@ export default function PinballGame({ code, onBack, preview = false, request = a
             <span>◈ {rival.displayName}</span><strong>{gap === 0 ? 'Lika' : formatPinballScore(Math.abs(gap)) + (gap < 0 ? ' kvar' : ' före')}</strong>
           </div>}
           <div className="pinball-stage">
-            <canvas ref={canvas} aria-label="Spelplan med simdistanser, bumpers, ramper och två flippers" />
+            <div ref={surface} className="pinball-stage-view" role="img" aria-label="Spelplan med simdistanser, bumprar, glasramper och två flipperarmar" />
             <div className="pinball-play-status" aria-live="polite">
               {active && status && <span data-tilted={hud.tilted}>{status}</span>}
             </div>
-            {phase !== 'playing' && <div className="pinball-overlay">
+            {(phase === 'paused' || phase === 'over') && <div className="pinball-overlay">
               <div>
-                {phase === 'intro' ? <>
-                  <p className="pinball-kicker">Flipper för hela klubben</p>
-                  <h2>Tre kulor.<br />Ett rekord att slå.</h2>
-                  <p>Tänd distanserna och håll kulan i spel under norrskenet.</p>
-                  <button type="button" className="pinball-primary" onClick={start}>Spela <span aria-hidden="true">▶</span></button>
-                </> : phase === 'paused' ? <>
+                {phase === 'paused' ? <>
                   <h2>Paus</h2><button type="button" className="pinball-primary" onClick={resume}>Fortsätt spela <span aria-hidden="true">▶</span></button>
                 </> : <>
                   <p className="pinball-kicker">{record ? 'Nytt personbästa' : 'Omgången är slut'}</p>
@@ -453,13 +456,22 @@ export default function PinballGame({ code, onBack, preview = false, request = a
           </div>
           <div className="pinball-condition">
             <span data-mode-label={hud.mode}>{modes[hud.mode]} {hud.modeSeconds > 0 && <small>{hud.modeSeconds} s</small>}</span>
-            <span>Rekord <strong>{best ? formatPinballScore(best) : '–'}</strong></span>
+            <span>{active && hud.ready ? 'Håll och släpp för att skjuta' : <>Rekord <strong>{best ? formatPinballScore(best) : '–'}</strong></>}</span>
             <span aria-label="Återstående speltid">{displayTime(hud.seconds)}</span>
           </div>
           <div className="pinball-buttons" role="group" aria-label="Spelkontroller" onContextMenu={event => event.preventDefault()}>
             <button type="button" data-pinball-control={PINBALL_LEFT} className="pinball-flipper left" aria-label="Vänster flipper" disabled={!active || hud.tilted} {...controlEvents(PINBALL_LEFT)}><i aria-hidden="true" /><span>Vänster</span></button>
-            {hud.ready || phase === 'intro' ? <button type="button" data-pinball-control={PINBALL_LAUNCH} className="pinball-launch" disabled={!active}
-              style={{ '--pinball-charge': hud.charge * 100 + '%' }} {...controlEvents(PINBALL_LAUNCH)}>Start</button>
+            {hud.ready || firstBall ? <button type="button" data-pinball-control={PINBALL_LAUNCH} className="pinball-launch" disabled={!active && !firstBall}
+              style={{ '--pinball-charge': hud.charge * 100 + '%' }} {...launch}
+              onPointerDown={event => {
+                if (event.button !== 0) return
+                if (firstBall) start()
+                launch.onPointerDown(event)
+              }}
+              onClick={event => {
+                if (event.detail === 0 && firstBall) start()
+                launch.onClick(event)
+              }}>{firstBall ? 'Spela' : 'Start'}</button>
               : <button type="button" data-pinball-control={PINBALL_NUDGE} className="pinball-nudge" aria-label="Knuffa spelplanen" disabled={!active || hud.tilted} {...controlEvents(PINBALL_NUDGE)}>
                 Knuff <meter min="0" max="1" value={hud.tilt} aria-label="Tiltnivå" />
               </button>}
@@ -467,11 +479,11 @@ export default function PinballGame({ code, onBack, preview = false, request = a
           </div>
           <div className="pinball-toolbar">
             <button type="button" onClick={active ? pause : resume} disabled={!active && phase !== 'paused'}>{phase === 'paused' ? '▶ Fortsätt' : 'Ⅱ Paus'}</button>
-            <button type="button" onClick={() => setOptions(value => !value)} aria-expanded={options}>Inställningar</button>
-            <button type="button" ref={fullscreenButton} onClick={toggleFullscreen}>{fullscreen ? '↙ Stäng helskärm' : '⛶ Helskärm'}</button>
+            <button type="button" onClick={() => { if (!options) pause(); setOptions(value => !value) }} aria-expanded={options}>Inställningar</button>
+            {phoneFocus ? <button type="button" onClick={openOverview}>← Översikt</button>
+              : <button type="button" ref={fullscreenButton} onClick={toggleFullscreen}>{fullscreen ? '↙ Stäng helskärm' : '⛶ Helskärm'}</button>}
           </div>
           {options && <div className="pinball-options">
-            <label><input type="checkbox" checked={audio} onChange={toggleSound} /> Ljud</label>
             <label><input type="checkbox" checked={effects} onChange={event => setEffects(event.target.checked)} /> Rörelseeffekter</label>
             {typeof navigator.vibrate === 'function' && <label><input type="checkbox" checked={haptic} onChange={event => setHaptic(event.target.checked)} /> Vibrationer</label>}
           </div>}

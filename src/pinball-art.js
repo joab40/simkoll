@@ -274,7 +274,7 @@ export function createPinballRenderer(canvas) {
   const base = document.createElement('canvas')
   const baseContext = base.getContext('2d')
   const images = { aurora: new Image(), midnight: new Image() }
-  images.aurora.src = PINBALL_ART + '/aurora.jpg'
+  images.aurora.src = PINBALL_ART + '/pool-print.jpg'
   images.midnight.src = PINBALL_ART + '/midnight-sun.jpg'
   let baseMode = '', baseImageReady = false, ratio = 0
   let hits = [], shakeAt = -Infinity
