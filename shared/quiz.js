@@ -2,6 +2,15 @@ import { trainingGroupId } from './club-modules.js'
 
 export const QUIZ_LIMITS = Object.freeze({ title: 100, questions: 20, prompt: 240, option: 100, options: 4, explanation: 320 })
 
+export const isQuizId = id => typeof id === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id)
+export const quizNotificationId = id => `quiz-${id}`
+const quizScreenPrefix = 'quiz/'
+export const quizPushScreen = id => quizScreenPrefix + id
+export function quizIdFromPushScreen(screen) {
+  const id = typeof screen === 'string' && screen.startsWith(quizScreenPrefix) ? screen.slice(quizScreenPrefix.length) : null
+  return isQuizId(id) ? id.toLowerCase() : null
+}
+
 export function normalizeQuizDraft(value, { publish = false } = {}) {
   const { title, targetGroups, questions } = value ?? {}
   const trim = input => typeof input === 'string' ? input.trim() : ''

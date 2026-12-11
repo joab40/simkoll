@@ -39,6 +39,7 @@ import './swim-workout-options.css'
 import './planning-calendar.css'
 import { COACH_NAV_ITEMS, COACH_MENU_FEATURES, COACH_OVERVIEW_FEATURES, COACH_MENU_SECTIONS } from '../shared/coach-navigation.js'
 import { CLUB_MODULES, moduleActive, moduleAllowsGroup, trainingGroupId } from '../shared/club-modules.js'
+import { isQuizId, quizIdFromPushScreen, quizNotificationId } from '../shared/quiz.js'
 import { useClubSettings } from './use-club-settings.js'
 import { TRAFFIC_LABELS } from '../shared/swimmer-traffic.js'
 import SwimmerSpeed from './swimmer-speed.jsx'
@@ -265,6 +266,7 @@ function App() {
   const competitionResultsEnabled = Boolean(profile) && moduleAllowsGroup(modules?.competition, profile.trainingGroup)
   const notifications = notificationInbox && notificationInbox.profileId === profile?.id
     ? notificationInbox.items.filter(item => (gamesEnabled || item.type !== 'game-release')
+      && (quizEnabled || item.type !== 'quiz')
       && (competitionResultsEnabled || item.type !== 'personal-best'))
     : []
   const planningEnabled = swimmerSettings.planning === true
@@ -301,10 +303,22 @@ function App() {
     if (!gamesEnabled && gameScreens.has(screen)) setScreen('home')
   }, [gamesEnabled, screen])
   useEffect(() => {
-    if (screen === 'quiz' && !quizEnabled) setScreen('home')
+    if (screen === 'quiz' && !quizEnabled && (modules || clubSettings.error)) setScreen('home')
     if (screen !== 'quiz') setSelectedQuizId(null)
-  }, [screen, quizEnabled])
+  }, [screen, quizEnabled, modules, clubSettings.error])
+  const openQuiz = value => {
+    if (!isQuizId(value) || !profile?.termsAccepted || (modules && !quizEnabled)) return
+    const id = value.toLowerCase()
+    dismissNotifications([quizNotificationId(id)])
+    setSelectedQuizId(id)
+    setScreen('quiz')
+  }
   usePushSession(auth, profile, (target) => {
+    const quizId = quizIdFromPushScreen(target.screen)
+    if (quizId) {
+      if (auth?.role === 'swimmer') openQuiz(quizId)
+      return
+    }
     if (target.screen === 'group-chat' && target.groupId) {
       setMessageTarget({ channel: 'groups', id: target.groupId })
       if (auth?.role === 'swimmer') setScreen('home')
@@ -538,6 +552,7 @@ function App() {
       {screen === 'training-diary' && profile && <React.Suspense fallback={<p className="empty" role="status">Öppnar träningsdagboken…</p>}><TrainingDiary code={auth.code} request={apiRequest} initialShortcut={diaryShortcut} onBack={() => setScreen('home')} onGoals={() => setScreen('goals')} /></React.Suspense>}
       {screen === 'quiz' && quizEnabled && selectedQuizId && <SwimmerQuiz key={`${profile.id}:${selectedQuizId}`}
         code={auth.code} quizId={selectedQuizId} onBack={() => setScreen('home')} />}
+      {screen === 'quiz' && selectedQuizId && !modules && <p className="empty" role="status">Öppnar quizet…</p>}
       {gamesEnabled && <>
         {screen === 'game' && <Simpaus code={auth.code} onBack={() => setScreen('home')} />}
         {screen === 'vanda' && <Vandningsmastaren code={auth.code} onBack={() => setScreen('home')} />}
@@ -585,8 +600,8 @@ function App() {
       {screen === 'home' && (
         <Home key={profile?.id || 'guest'} code={auth.code} gamesEnabled={gamesEnabled} onOpenDiary={shortcut => { setDiaryShortcut(shortcut); setScreen('training-diary') }}
           groupChat={profile?.termsAccepted && <React.Suspense fallback={null}><SwimmerGroupChat code={auth.code} target={messageTarget?.channel === 'groups' ? messageTarget : null} onTargetHandled={messageTargetOpened} /></React.Suspense>}
-          quizzes={quizEnabled && <React.Suspense fallback={null}><QuizHomeCard code={auth.code}
-            onOpen={id => { setSelectedQuizId(id); setScreen('quiz') }} /></React.Suspense>}
+          onOpenQuiz={openQuiz}
+          quizzes={quizEnabled && <React.Suspense fallback={null}><QuizHomeCard code={auth.code} onOpen={openQuiz} /></React.Suspense>}
           onPlanning={planningEnabled ? () => setScreen('planning') : undefined} flightRecord={<FlightRecordHomeCard flight={flight} code={auth.code} request={apiRequest} competitions={competitions} />} feedbackJumpRequest={feedbackJumpRequest} responses={responses} responsesLoaded={responsesLoaded} profile={profile} points={points} onPointsChange={setPoints} onNotificationsRead={dismissNotifications} notifications={notifications} newDevelopmentGoals={newDevelopmentGoals} training={training} workout={workout} competitions={competitions} developmentTalks={talksEnabled ? developmentTalks.filter(talk => talk.swimmerId === profile?.id) : []} availableGames={availableGames} previousGames={previousGames} betaGames={betaGames} onBetaGame={(key) => { setBetaGameKey(key); setScreen('beta-game') }} appFeedbackEnabled={appFeedbackEnabled} starsEnabled={starsEnabled} swimmerEffects={swimmerEffects || profile?.isTestProfile} swimmerThemesEnabled={swimmerThemesEnabled || profile?.isTestProfile} swimmerTheme={swimmerTheme} workoutLocked={workoutLocked} workoutFollowUpDate={workoutFollowUpDate} onWorkoutFollowUp={date => {
             fromWorkoutFollowUp.current = true
             setCheckinActivityDate(date); setHistoricalCheckin(true); setIdentified(true); setScreen('checkin')
@@ -1298,7 +1313,7 @@ function StarProgress({ stars }) {
   return <div className="star-progress" aria-label="Dina stjärnor">{items.map(([key, label]) => <span key={key} className={stars[key] ? 'earned' : ''} title={`${label}: ${stars[key] ? 'klar' : 'inte klar ännu'}`}>{stars[key] ? '★' : '☆'}</span>)}</div>
 }
 
-function Home({ flightRecord, groupChat, quizzes, gamesEnabled, onOpenDiary, onPlanning, code, feedbackJumpRequest = 0, responses, responsesLoaded = false, profile, points, onPointsChange, notifications, onNotificationsRead, newDevelopmentGoals = [], training, workout, competitions, developmentTalks = [], availableGames, previousGames, betaGames = [], onBetaGame, appFeedbackEnabled, openChatEnabled, starsEnabled, swimmerEffects, swimmerThemesEnabled, swimmerTheme, workoutLocked, workoutFollowUpDate, onWorkoutFollowUp, activeProfilesToday, activityDates, onCommunity, onCommunityChat, onGoals, onTalk, onStrengthProgram, onDrylandProgram, onCompetitions, onGame, onAllTime, onToggleSession, onTogglePlan, onStart, onOpenCheckinHistory }) {
+function Home({ flightRecord, groupChat, quizzes, onOpenQuiz, gamesEnabled, onOpenDiary, onPlanning, code, feedbackJumpRequest = 0, responses, responsesLoaded = false, profile, points, onPointsChange, notifications, onNotificationsRead, newDevelopmentGoals = [], training, workout, competitions, developmentTalks = [], availableGames, previousGames, betaGames = [], onBetaGame, appFeedbackEnabled, openChatEnabled, starsEnabled, swimmerEffects, swimmerThemesEnabled, swimmerTheme, workoutLocked, workoutFollowUpDate, onWorkoutFollowUp, activeProfilesToday, activityDates, onCommunity, onCommunityChat, onGoals, onTalk, onStrengthProgram, onDrylandProgram, onCompetitions, onGame, onAllTime, onToggleSession, onTogglePlan, onStart, onOpenCheckinHistory }) {
   const bonusScope = useRef(null)
   useEffect(() => {
     bonusScope.current = {}
@@ -1439,7 +1454,7 @@ function Home({ flightRecord, groupChat, quizzes, gamesEnabled, onOpenDiary, onP
       {profile && <CompetitionSignupCard competitions={competitions} onOpen={onCompetitions} />}
       {profile && training?.assignments?.some((assignment) => assignment.program?.type === 'strength') && <StrengthProgramCard training={training} onOpen={onStrengthProgram || onGoals} />}
       {profile && training?.assignments?.some((assignment) => assignment.program?.type === 'dryland') && <StrengthProgramCard programType="dryland" training={training} onOpen={onDrylandProgram || onGoals} />}
-      {profile && <NotificationCard notifications={notifications.filter(item => !isSwimmerHighlight(item))} onRead={onNotificationsRead} onOpenTrainer={openTrainerNotice} onCommunity={onCommunity} onGoals={onGoals} />}
+      {profile && <NotificationCard notifications={notifications.filter(item => !isSwimmerHighlight(item))} onRead={onNotificationsRead} onOpenTrainer={openTrainerNotice} onOpenQuiz={onOpenQuiz} onCommunity={onCommunity} onGoals={onGoals} />}
       {profile && <PushNotificationControl code={code} compact />}
       {profile && <WeeklySwimCard code={code} training={training} showStars={starsEnabled} halloween={swimmerThemesEnabled && swimmerTheme === 'halloween'} winter={winterActive} onOpen={onGoals} onPlanning={onPlanning} onToggle={onToggleSession} onPlan={onTogglePlan} />}
       {gamesEnabled && <GameBetaList games={betaGames} onPlay={onBetaGame} />}
@@ -1603,15 +1618,16 @@ function DailyProgressCard({ responses }) {
   return <section className="daily-progress-card"><div><p className="eyebrow">Din status idag</p><h2>{todayDone ? 'Du är incheckad ✓' : 'Hur är läget?'}</h2><small>{todayDone ? `Senaste status: ${status || 'svar registrerat'}` : 'En snabb check-in hjälper dig och tränaren.'}</small></div></section>
 }
 
-function NotificationCard({ notifications: unread, onRead, onOpenTrainer, onCommunity, onGoals }) {
+function NotificationCard({ notifications: unread, onRead, onOpenTrainer, onOpenQuiz, onCommunity, onGoals }) {
   if (!unread.length) return null
   const open = item => {
     if (item.type === 'message') { onOpenTrainer(item); return }
+    if (item.type === 'quiz') { onOpenQuiz(item.quizId); return }
     onRead([item.id])
     if (item.type === 'goal') onGoals()
     else if (item.type !== 'artifact') onCommunity()
   }
-  return <section className="notification-card"><div className="notification-heading"><div><p className="eyebrow">Nytt för dig</p><h2>Du har fått något</h2></div><span>{unread.length}</span></div><div className="notification-list">{unread.slice(0, 4).map((item) => <article key={item.id}><span className="notification-icon">{item.icon}</span><button className="notification-content" onClick={() => open(item)}><strong>{item.title}</strong><p>{item.text}</p><small>{formatFeedDate(item.createdAt)} · Visa →</small></button><button className="notification-dismiss" aria-label="Markera som läst" onClick={() => onRead([item.id])}>×</button></article>)}</div>{unread.length > 4 && <button className="notification-more" onClick={() => onRead(unread.map(item => item.id))}>Markera alla som lästa</button>}</section>
+  return <section className="notification-card"><div className="notification-heading"><div><p className="eyebrow">Nytt för dig</p><h2>Du har fått något</h2></div><span>{unread.length}</span></div><div className="notification-list">{unread.slice(0, 4).map((item) => <article key={item.id}><span className="notification-icon">{item.icon}</span><button className="notification-content" onClick={() => open(item)}><strong>{item.title}</strong><p>{item.text}</p><small>{formatFeedDate(item.createdAt)} · {item.type === 'quiz' ? 'Öppna quiz' : 'Visa'} →</small></button><button className="notification-dismiss" aria-label="Markera som läst" onClick={() => onRead([item.id])}>×</button></article>)}</div>{unread.length > 4 && <button className="notification-more" onClick={() => onRead(unread.map(item => item.id))}>Markera alla som lästa</button>}</section>
 }
 
 function StartCard({ profile, onStart, followUp = false, raceFollowUp = false }) {

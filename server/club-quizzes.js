@@ -3,8 +3,9 @@ import { getSessionProfile } from './profile-auth.js'
 import { loadClubSettings, requireModule } from './club-modules.js'
 import { writeAuditLog } from './audit.js'
 import { sendJson, supabaseRequest } from './supabase.js'
+import { queueCategoryPush } from './web-push.js'
 import { moduleAllowsGroup, trainingGroupId } from '../shared/club-modules.js'
-import { normalizeQuizDraft, QUIZ_LIMITS } from '../shared/quiz.js'
+import { isQuizId, normalizeQuizDraft, QUIZ_LIMITS } from '../shared/quiz.js'
 
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i
 const isId = value => typeof value === 'string' && uuid.test(value)
@@ -49,7 +50,7 @@ function coachCanRead(row, setting) {
 }
 
 async function readQuiz(id) {
-  if (!isId(id)) throw fail(400, 'Välj ett giltigt quiz.')
+  if (!isQuizId(id)) throw fail(400, 'Välj ett giltigt quiz.')
   const [row] = await quizRequest(`club_quizzes?id=eq.${id}&select=${detailFields}&limit=1`)
   if (!row) throw fail(404, 'Quizet är inte tillgängligt.')
   return row
@@ -86,6 +87,11 @@ async function swimmerDetail(id, profile, group) {
   }
 }
 
+export async function loadSwimmerQuizCards(profile) {
+  const rows = await rpc('cards', { p_profile: profile.id, p_group: trainingGroupId(profile.training_group) })
+  return rows.map(row => ({ ...quizSummary(row), submittedAt: row.submitted_at }))
+}
+
 async function validateTargets(groups, setting) {
   if (setting.scope === 'groups' && (!groups.length || groups.some(group => !moduleAllowsGroup(setting, group)))) {
     throw fail(400, 'Välj träningsgrupper där Quiz är aktivt.')
@@ -97,7 +103,7 @@ async function validateTargets(groups, setting) {
 
 async function saveQuiz(request, coach, setting) {
   const { quizId, createId, revision, draft, publish } = request.body
-  if (createId != null && (quizId != null || !isId(createId))) throw fail(400, 'Ogiltigt quiz-ID.')
+  if (createId != null && (quizId != null || !isQuizId(createId))) throw fail(400, 'Ogiltigt quiz-ID.')
   let data
   try { data = normalizeQuizDraft(draft, { publish: publish === true }) }
   catch (error) { throw fail(400, error.message) }
@@ -138,6 +144,7 @@ async function saveQuiz(request, coach, setting) {
   }
   if (!saved) throw fail(409, 'Quizet har ändrats. Hämta senaste versionen och försök igen.')
   if (publish === true) {
+    queueCategoryPush({ category: 'quizzes', id: saved.id })
     await writeAuditLog(request, { eventType: 'quiz_published', role: 'coach', details: { quizId: saved.id, coachAccountId: coach.sub } })
   }
   return coachQuiz(saved)
@@ -178,13 +185,12 @@ export async function handleClubQuiz(request, response, role) {
         const rows = await rpc('library', { p_groups: setting.scope === 'groups' ? setting.groupIds : null })
         return sendJson(response, 200, { quizzes: rows.map(coachQuiz) })
       }
-      const rows = await rpc('cards', { p_profile: profile.id, p_group: trainingGroupId(profile.training_group) })
-      return sendJson(response, 200, { quizzes: rows.map(row => ({ ...quizSummary(row), submittedAt: row.submitted_at })) })
+      return sendJson(response, 200, { quizzes: await loadSwimmerQuizCards(profile) })
     }
     const { action, quizId, choices } = request.body
     if (action === 'submit-quiz') {
       if (!profile) throw fail(403, 'Svara från din simmarprofil.')
-      if (!isId(quizId) || !Array.isArray(choices) || !choices.length || choices.length > QUIZ_LIMITS.questions
+      if (!isQuizId(quizId) || !Array.isArray(choices) || !choices.length || choices.length > QUIZ_LIMITS.questions
         || choices.some(index => !Number.isInteger(index) || index < 0 || index >= QUIZ_LIMITS.options)) {
         throw fail(400, 'Välj ett giltigt svar på varje fråga.')
       }

@@ -53,6 +53,49 @@ test('marking notifications as seen preserves per-profile read history', t => {
   assert.deepEqual([...readSeenNotifications(otherId)], ['message-4'])
 })
 
+test('an unanswered quiz appears in the swimmer inbox only for an enabled group', async t => {
+  const created_at = new Date().toISOString()
+  let group = 'Junior'
+  let quizSetting = { scope: 'groups', groupIds: ['junior'] }
+  let quizzes = [
+    { id: questionId, title: 'Inför tävling', question_count: 2, published_at: created_at },
+    { id: 'completed', title: 'Inskickat', published_at: created_at, submitted_at: created_at },
+    { id: 'closed', title: 'Avslutat', published_at: created_at, closed_at: created_at },
+    { id: 'old', title: 'Tidigare quiz', published_at: new Date(Date.now() - 15 * 86400000).toISOString() },
+  ]
+  let quizReads = 0
+  t.mock.method(globalThis, 'fetch', async (raw, options = {}) => {
+    const { pathname, searchParams } = new URL(raw)
+    if (pathname.endsWith('/profile_sessions')) return json([{ profile_id: ownId }])
+    if (pathname.endsWith('/profiles')) return json([{ id: ownId, training_group: group, terms_accepted_at: created_at }])
+    if (pathname.endsWith('/app_settings') && searchParams.get('setting_key').startsWith('in.(')) {
+      return json([{ setting_key: 'module_quiz', setting_value: quizSetting }])
+    }
+    if (pathname.endsWith('/club_quiz_cards')) {
+      quizReads++
+      assert.deepEqual(JSON.parse(options.body), { p_profile: ownId, p_group: 'junior' })
+      return json(quizzes)
+    }
+    return json([])
+  })
+  const load = async () => {
+    const response = { setHeader() {}, status(code) { this.code = code; return this }, json(data) { this.data = data; return this } }
+    await handler({ method: 'GET', headers: { 'x-simkoll-code': 'swimmer-fixture', cookie: 'simkoll_session=fixture' } }, response)
+    assert.equal(response.code, 200)
+    return response.data.notifications
+  }
+  assert.deepEqual(await load(), [{ id: `quiz-${questionId}`, type: 'quiz', icon: '❔', title: 'Nytt quiz från tränarna',
+    text: 'Inför tävling', quizId: questionId, createdAt: created_at }])
+  quizzes = quizzes.map(quiz => ({ ...quiz, submitted_at: created_at }))
+  assert.deepEqual(await load(), [])
+  group = 'ungdom_svart'
+  assert.deepEqual(await load(), [])
+  group = 'junior'
+  quizSetting = { scope: 'off' }
+  assert.deepEqual(await load(), [])
+  assert.equal(quizReads, 2)
+})
+
 test('swimmer highlights include only own results and the currently featured game publication', async t => {
   const today = stockholmActivityDay(), yesterday = shiftActivityDay(today, -1), tomorrow = shiftActivityDay(today, 1)
   let schedule = [

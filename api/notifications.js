@@ -5,6 +5,8 @@ import { loadNewTestRaces, loadSwimmerMilestones } from '../server/swimmer-achie
 import { loadFeaturedGamePublication } from '../server/game-schedule.js'
 import { loadClubSettings } from '../server/club-modules.js'
 import { moduleAllowsGroup } from '../shared/club-modules.js'
+import { loadSwimmerQuizCards } from '../server/club-quizzes.js'
+import { quizNotificationId } from '../shared/quiz.js'
 import pushHandler from '../server/push-api.js'
 
 const GROUP_TEMPLATES = {
@@ -43,7 +45,7 @@ export default async function handler(request, response) {
     if (!profile) return sendJson(response, 403, { error: 'Logga in på din profil för att se nya händelser.' })
     const since = sinceDate()
     const moduleSettings = loadClubSettings().then(result => result.modules).catch(() => null)
-    const [profiles, postsResult, groupResult, kudosResult, goalsResult, artifactsResult, messagesResult, milestones, testRaces, gameRelease] = await Promise.all([
+    const [profiles, postsResult, groupResult, kudosResult, goalsResult, artifactsResult, messagesResult, milestones, testRaces, gameRelease, quizzes] = await Promise.all([
       profilesById(),
       supabaseRequest(`community_posts?deleted_at=is.null&created_at=gte.${encodeURIComponent(since)}&select=id,content,created_at&order=created_at.desc&limit=30`),
       supabaseRequest(`group_pep?created_at=gte.${encodeURIComponent(since)}&select=id,sender_profile_id,template_key,content,created_at&order=created_at.desc&limit=30`),
@@ -57,6 +59,8 @@ export default async function handler(request, response) {
       loadNewTestRaces(profile.id, since).catch(() => []),
       moduleSettings.then(modules => moduleAllowsGroup(modules?.games, profile.training_group)
         ? loadFeaturedGamePublication() : null).catch(() => null),
+      moduleSettings.then(modules => profile.terms_accepted_at && moduleAllowsGroup(modules?.quiz, profile.training_group)
+        ? loadSwimmerQuizCards(profile) : []).catch(() => []),
     ])
     if (![postsResult, groupResult, kudosResult, goalsResult, artifactsResult, messagesResult].every((result) => result.ok)) throw new Error('Notification lookup failed')
     const goals = await goalsResult.json()
@@ -89,6 +93,11 @@ export default async function handler(request, response) {
       if (item.recipient_profile_id !== profile.id || item.sender_role !== 'coach' || item.recipient_role !== 'swimmer') continue
       notifications.push({ id: `message-${item.id}`, type: 'message', icon: '✉️',
         title: 'Privat meddelande från tränarna', text: item.content, createdAt: item.created_at, thread: presentTrainerMessage(item).thread })
+    }
+    for (const quiz of quizzes) {
+      if (quiz.status !== 'open' || quiz.submittedAt || Date.parse(quiz.publishedAt) < Date.parse(since)) continue
+      notifications.push({ id: quizNotificationId(quiz.id), type: 'quiz', icon: '❔', title: 'Nytt quiz från tränarna',
+        text: quiz.title, quizId: quiz.id, createdAt: quiz.publishedAt })
     }
     notifications.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
     const newestTrainerMessage = notifications.find(item => item.type === 'message')

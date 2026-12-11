@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
+import webpush from 'web-push'
 import { normalizeQuizDraft } from '../shared/quiz.js'
 
 process.env.SUPABASE_URL = 'https://quiz-test.invalid'
@@ -8,6 +9,8 @@ process.env.SUPABASE_SECRET_KEY = 'fixture'
 process.env.SIMKOLL_SWIMMER_CODE = 'quiz-swimmer'
 process.env.SIMKOLL_COACH_CODE = 'shared-coach'
 process.env.COACH_SESSION_SECRET = 'quiz-test-secret'
+const keys = webpush.generateVAPIDKeys()
+Object.assign(process.env, { WEB_PUSH_PUBLIC_KEY: keys.publicKey, WEB_PUSH_PRIVATE_KEY: keys.privateKey, WEB_PUSH_SUBJECT: 'mailto:fixture@example.org' })
 
 const { default: handler } = await import('../api/community.js')
 const { createCoachToken } = await import('../server/coach-auth.js')
@@ -48,6 +51,7 @@ test('Quiz routes keep drafts, the answer key and group results within their aut
   const unpublished = { ...live, id: draftId, published_at: null }
   const calls = []
   const createdQuizzes = new Map()
+  const pushChecks = () => calls.filter(({ table, query }) => table === 'app_settings' && query.get('setting_key') === 'eq.web_push').length
   t.mock.method(globalThis, 'fetch', async (input, options = {}) => {
     const url = new URL(input)
     assert.equal(url.host, 'quiz-test.invalid')
@@ -60,6 +64,7 @@ test('Quiz routes keep drafts, the answer key and group results within their aut
     if (table === 'profiles') return Response.json([{
       id: swimmer, training_group: swimmer === junior ? 'Junior' : 'ungdom_svart', terms_accepted_at: publishedAt,
     }])
+    if (table === 'app_settings' && query.get('setting_key') === 'eq.web_push') return Response.json([{ setting_value: { enabled: false } }])
     if (table === 'app_settings') return Response.json(enabled ? [{
       setting_key: 'module_quiz', setting_value: { scope: 'groups', groupIds: ['junior'] },
     }] : [])
@@ -83,8 +88,9 @@ test('Quiz routes keep drafts, the answer key and group results within their aut
         return Response.json([row])
       }
       if (options.method === 'PATCH') {
-        Object.assign(live, body)
-        return Response.json([live])
+        const row = createdQuizzes.get(query.get('id')?.slice(3)) ?? live
+        Object.assign(row, body)
+        return Response.json([row])
       }
       if (query.get('id') === `eq.${draftId}`) return Response.json([unpublished])
       const previouslyCreated = createdQuizzes.get(query.get('id')?.slice(3))
@@ -128,11 +134,18 @@ test('Quiz routes keep drafts, the answer key and group results within their aut
   assert.equal(coachDetail.data.quiz.questions[0].correctIndex, 1)
   assert.equal((await call(coachCode, {}, { action: 'save-quiz', quizId, revision: 1, draft })).code, 409)
   assert.equal((await call(coachCode, {}, { action: 'save-quiz', draft: { ...draft, targetGroups: [] }, publish: true })).code, 400)
+  const saved = await call(coachCode, {}, { action: 'save-quiz', createId: id(91), draft })
+  assert.equal(saved.data.quiz.status, 'draft')
+  assert.equal(pushChecks(), 0)
+  const publishedDraft = await call(coachCode, {}, { action: 'save-quiz', quizId: saved.data.quiz.id, revision: 1, draft, publish: true })
+  assert.equal(publishedDraft.data.quiz.status, 'open')
+  assert.equal(pushChecks(), 1)
   const publish = { action: 'save-quiz', createId: id(90), draft, publish: true }
   const created = await call(coachCode, {}, publish)
   assert.equal(created.data.quiz.status, 'open')
   assert.equal((await call(coachCode, {}, publish)).data.quiz.id, created.data.quiz.id)
   assert.equal((await call(coachCode, {}, { ...publish, draft: { ...draft, title: 'Ett annat quiz' } })).code, 409)
+  assert.equal(pushChecks(), 2)
   assert.equal((await call(coachCode, {}, { action: 'close-quiz', quizId })).data.quiz.status, 'closed')
   const ended = await swimmerCall({ quiz: 'detail', id: quizId })
   assert.equal(ended.data.quiz.questions[0].correctIndex, 1)
