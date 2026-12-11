@@ -24,6 +24,7 @@ import { SKI_MAX_SCORE, validSkiJumpScore } from '../src/ski-jump-engine.js'
 import { DOWNHILL_COURSE, DOWNHILL_MAX_MS, DOWNHILL_MIN_MS, DOWNHILL_PREVIOUS_MIN_MS, DOWNHILL_SCORE_BASE, downhillTime, validDownhillScore } from '../src/downhill-engine.js'
 import { BOB_MAX_MS, BOB_MIN_MS, BOB_SCORE_BASE, bobTime, validBobScore } from '../src/bobsled-engine.js'
 import { HURDLE_BASE, HURDLE_MIN_MS, HURDLE_MAX_MS, hurdleTime, validHurdleScore } from '../src/hurdles-engine.js'
+import { PINBALL_KEY, PINBALL_MAX_SCORE, validPinballScore, verifyPinballReplay } from '../src/pinball-engine.js'
 
 const stockholmDate = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm' }).format(new Date())
 const weekStart = (date = stockholmDate()) => { const value = new Date(`${date}T12:00:00Z`); value.setUTCDate(value.getUTCDate() - ((value.getUTCDay() + 6) % 7)); return value.toISOString().slice(0, 10) }
@@ -74,48 +75,82 @@ function winterScoreFilter(key) {
   return max ? `&score=gt.0&score=lte.${max}` : ''
 }
 
+const gameScoreFilter = key => key === PINBALL_KEY ? `&score=gt.0&score=lte.${PINBALL_MAX_SCORE}` : winterScoreFilter(key)
+
 const validWinterScore = (key, score) => key === 'bobsled' ? validBobScore(Number(score)) : key === 'skijump' ? validSkiJumpScore(Number(score))
   : isDownhillScoreKey(key) ? validDownhillScore(Number(score), downhillMinimumTime(key)) : key !== 'snowrider' || validSnowScore(Number(score))
 
+const validBoardScore = (key, score) => key === PINBALL_KEY ? validPinballScore(Number(score)) : validWinterScore(key, score)
+
 async function lifetimeGameLeaderboard(profileId, key = gameKey) {
   const scoreFilter = key === 'bottleflip' ? `&score=gt.0&score=lte.${BOTTLE_MAX_SCORE}` : key === 'swimgames' ? `&score=lte.${SWIMGAMES_MAX_SCORE}` : key === 'sprint100' ? `&score=lte.${SPRINT_BASE - SPRINT_MIN_MS}&score=gte.${SPRINT_BASE - SPRINT_MAX_MS}` : key === 'hurdles100' ? `&score=lte.${HURDLE_BASE - HURDLE_MIN_MS}&score=gte.${HURDLE_BASE - HURDLE_MAX_MS}` : key === 'longjump' ? `&score=gt.0&score=lte.${JUMP_MAX_SCORE}` : key === 'balance' ? `&score=gt.0&score=lte.${BALANCE_MAX_SCORE}` : key === 'rally' ? `&score=gte.10000&score=lte.${RALLY_MAX_SCORE}` : ''
-  const boundedFilter = winterScoreFilter(key)
+  const boundedFilter = gameScoreFilter(key)
   const result = await supabaseRequest(`game_scores?game_key=eq.${key}${scoreFilter}${boundedFilter}&select=${gameSelect}&order=score.desc,created_at.asc&limit=10000`)
   if (!result.ok) throw new Error(`Lifetime game leaderboard lookup failed: ${result.status}`)
-  const best = new Map(); (await result.json()).filter(item => (key !== 'rally' || validRallyScore(Number(item.score))) && (key !== 'bottleflip' || validBottleScore(Number(item.score))) && validWinterScore(key, item.score)).forEach((item) => { const current = best.get(item.profile_id); if (!current || item.score > current.score) best.set(item.profile_id, item) })
+  const best = new Map(); (await result.json()).filter(item => item.game_key === key && (key !== 'rally' || validRallyScore(Number(item.score))) && (key !== 'bottleflip' || validBottleScore(Number(item.score))) && validBoardScore(key, item.score)).forEach((item) => { const current = best.get(item.profile_id); if (!current || item.score > current.score) best.set(item.profile_id, item) })
   const rows = [...best.values()].sort((a, b) => b.score - a.score || a.created_at.localeCompare(b.created_at)).slice(0, 10)
   let ownBest = best.get(profileId)?.score || 0
   if (boundedFilter && profileId && !ownBest) {
     const personal = await supabaseRequest(`game_scores?profile_id=eq.${encodeURIComponent(profileId)}&game_key=eq.${key}${boundedFilter}&select=score&order=score.desc&limit=1`)
-    if (!personal.ok) throw new Error('Winter game personal record lookup failed')
+    if (!personal.ok) throw new Error('Game personal record lookup failed')
     const score = Number((await personal.json())[0]?.score)
-    if (validWinterScore(key, score)) ownBest = score
+    if (validBoardScore(key, score)) ownBest = score
   }
   return { leaderboard: rows.map((item, index) => gameEntry(item, index)), ownBest }
 }
 
 async function gameLeaderboard(profileId, week = weekStart(), key = gameKey) {
-  const boundedFilter = winterScoreFilter(key)
+  const boundedFilter = gameScoreFilter(key)
   const result = await supabaseRequest(`game_scores?game_key=eq.${key}${boundedFilter}&week_start=eq.${week}&select=${gameSelect}&order=score.desc,created_at.asc&limit=10`)
   if (!result.ok) throw new Error(`Game leaderboard lookup failed: ${result.status}`)
-  const rows = (await result.json()).filter(item => validWinterScore(key, item.score))
+  const rows = (await result.json()).filter(item => validBoardScore(key, item.score))
   const own = rows.find((item) => item.profile_id === profileId)
   let ownBest = own ? own.score : 0
   if (!own && profileId) {
     const ownResult = await supabaseRequest(`game_scores?profile_id=eq.${profileId}&game_key=eq.${key}${boundedFilter}&week_start=eq.${week}&select=score&limit=1`)
     if (!ownResult.ok) throw new Error('Own game score lookup failed')
     ownBest = (await ownResult.json())[0]?.score || 0
-    if (!validWinterScore(key, ownBest)) ownBest = 0
+    if (!validBoardScore(key, ownBest)) ownBest = 0
   }
   return { weekStart: week, leaderboard: rows.map((item, index) => gameEntry(item, index)), ownBest }
 }
+
+async function pinballLeaderboard(profileId, week = weekStart()) {
+  const [weekly, lifetime] = await Promise.all([
+    gameLeaderboard(profileId, week, PINBALL_KEY),
+    lifetimeGameLeaderboard(profileId, PINBALL_KEY),
+  ])
+  return { weekly, lifetime, ownProfileId: profileId }
+}
+
+async function pinballPublished() {
+  const today = stockholmDate()
+  return (await loadGameSchedule({ includeDefaults: false })).some(item => item.gameKey === PINBALL_KEY && item.published !== false && item.startDate <= today)
+}
+
+async function saveGameBest(profileId, key, week, score) {
+  const insert = await supabaseRequest('game_scores?on_conflict=profile_id,game_key,week_start', {
+    method: 'POST', headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' },
+    body: JSON.stringify({ profile_id: profileId, game_key: key, week_start: week, score }),
+  })
+  if (!insert.ok) throw new Error('Game high score insert failed')
+  const update = await supabaseRequest(`game_scores?profile_id=eq.${profileId}&game_key=eq.${key}&week_start=eq.${week}&score=lt.${score}`, {
+    method: 'PATCH', body: JSON.stringify({ score, created_at: new Date().toISOString() }),
+  })
+  if (!update.ok) throw new Error('Game high score update failed')
+}
+
 async function allTimeGameLeaderboard() {
-  const result = await supabaseRequest(`game_scores?game_key=in.(simpaus,vanda,swimgames,aljakten,breakout,bikerun,twenty48,sprint100,longjump,hurdles100,bottleflip,dino,balance,snowrider,skijump,downhill,bobsled,${downhillCourseKey})&select=profile_id,game_key,score,created_at,profiles(display_name,emoji)&order=score.desc,created_at.asc&limit=10000`)
+  const [result, rally, pinball] = await Promise.all([
+    supabaseRequest(`game_scores?game_key=in.(simpaus,vanda,swimgames,aljakten,breakout,bikerun,twenty48,sprint100,longjump,hurdles100,bottleflip,dino,balance,snowrider,skijump,downhill,bobsled,${downhillCourseKey})&select=profile_id,game_key,score,created_at,profiles(display_name,emoji)&order=score.desc,created_at.asc&limit=10000`),
+    loadRallyTimeRows(),
+    lifetimeGameLeaderboard(null, PINBALL_KEY),
+  ])
   if (!result.ok) throw new Error(`All-time game leaderboard lookup failed: ${result.status}`)
   // Legacy rally points must not contribute alongside rally's time ranking.
-  const rows = (await result.json()).filter((item) => item.game_key !== 'rally' && (item.game_key !== 'swimgames' || Number(item.score) <= SWIMGAMES_MAX_SCORE) && (item.game_key !== 'sprint100' || validSprintScore(Number(item.score))) && (item.game_key !== 'hurdles100' || validHurdleScore(Number(item.score))) && (item.game_key !== 'longjump' || validJumpScore(Number(item.score))) && (item.game_key !== 'balance' || validBalanceScore(Number(item.score))) && (item.game_key !== 'bottleflip' || validBottleScore(Number(item.score))) && validWinterScore(item.game_key, item.score))
-  const rally = await loadRallyTimeRows()
+  const rows = (await result.json()).filter((item) => item.game_key !== 'rally' && (item.game_key !== 'swimgames' || Number(item.score) <= SWIMGAMES_MAX_SCORE) && (item.game_key !== 'sprint100' || validSprintScore(Number(item.score))) && (item.game_key !== 'hurdles100' || validHurdleScore(Number(item.score))) && (item.game_key !== 'longjump' || validJumpScore(Number(item.score))) && (item.game_key !== 'balance' || validBalanceScore(Number(item.score))) && (item.game_key !== 'bottleflip' || validBottleScore(Number(item.score))) && validBoardScore(item.game_key, item.score))
   rows.push(...rally.map(row=>({profile_id:row.profileId,game_key:'rally',score:-row.durationMs,created_at:row.savedAt,profiles:{display_name:row.displayName,emoji:row.emoji}})))
+  rows.push(...pinball.leaderboard.map(row => ({ profile_id: row.profileId, game_key: PINBALL_KEY, score: row.score, created_at: '', profiles: { display_name: row.displayName, emoji: row.emoji } })))
   const games = new Map()
   rows.forEach((item) => { if (!games.has(item.game_key)) games.set(item.game_key, []); games.get(item.game_key).push(item) })
   if (games.has(downhillCourseKey)) games.delete('downhill')
@@ -215,6 +250,13 @@ export default async function handler(request, response) {
         const score = Number(request.body?.score)
         if (!profile) return sendJson(response, 403, { error: 'Logga in på din profil för att spara highscore.' })
         if (!Number.isInteger(score) || score < 0 || score > 100000) return sendJson(response, 400, { error: 'Ogiltig spelpoäng.' })
+        if (request.body?.gameKey === PINBALL_KEY) {
+          if (profile.is_test_profile || !await pinballPublished()) return sendJson(response, 403, { error: 'Rekord sparas när spelet är publicerat och du spelar från din simmarprofil.' })
+          if (!validPinballScore(score) || verifyPinballReplay(request.body.replay) !== score) return sendJson(response, 400, { error: 'Flipperresultatet kunde inte verifieras. Spela en ny omgång.' })
+          const week = weekStart()
+          await saveGameBest(profile.id, PINBALL_KEY, week, score)
+          return sendJson(response, 200, await pinballLeaderboard(profile.id, week))
+        }
         const key = ['simpaus', 'vanda', 'swimgames', 'aljakten', 'breakout', 'bikerun', 'twenty48', 'sprint100', 'longjump', 'hurdles100', 'rally', 'dino', 'balance', 'bottleflip', 'snowrider', 'skijump', 'downhill', 'bobsled'].includes(request.body?.gameKey) ? request.body.gameKey : gameKey
         if (key === 'swimgames' && score > SWIMGAMES_MAX_SCORE) return sendJson(response, 400, { error: 'Tiden är för snabb för att vara giltig.' })
         if (key === 'sprint100' && !validSprintScore(score)) return sendJson(response, 400, { error: 'Ogiltig sprinttid.' })
@@ -230,15 +272,7 @@ export default async function handler(request, response) {
           const scoreKey = key === 'downhill' && course === DOWNHILL_COURSE ? downhillCourseKey : key
           if (!validWinterScore(scoreKey, score)) return sendJson(response, 400, { error: key === 'downhill' ? 'Ogiltig störtloppstid.' : key === 'bobsled' ? 'Ogiltig tid för bobsläde.' : 'Ogiltig poäng för backhoppning.' })
           const week = weekStart()
-          const insert = await supabaseRequest('game_scores?on_conflict=profile_id,game_key,week_start', {
-            method: 'POST', headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' },
-            body: JSON.stringify({ profile_id: profile.id, game_key: scoreKey, week_start: week, score }),
-          })
-          if (!insert.ok) throw new Error('Winter race record insert failed')
-          const update = await supabaseRequest(`game_scores?profile_id=eq.${profile.id}&game_key=eq.${scoreKey}&week_start=eq.${week}&score=lt.${score}`, {
-            method: 'PATCH', body: JSON.stringify({ score, created_at: new Date().toISOString() }),
-          })
-          if (!update.ok) throw new Error('Winter race record update failed')
+          await saveGameBest(profile.id, scoreKey, week, score)
           return sendJson(response, 200, await lifetimeGameLeaderboard(profile.id, scoreKey))
         }
         const week = weekStart()
@@ -390,7 +424,7 @@ export default async function handler(request, response) {
       if (!await requireBetaProfile(profileId)) return sendJson(response, 404, { error: 'Ingen aktiv, godkänd simmare hittades.' })
       return sendJson(response, 200, { catalog: GAME_CATALOG, ...await loadGameBeta(profileId, GAME_CATALOG) })
     }
-    const requestedGame = ['simpaus', 'vanda', 'swimgames', 'aljakten', 'breakout', 'bikerun', 'twenty48', 'sprint100', 'longjump', 'hurdles100', 'rally', 'dino', 'balance', 'bottleflip', 'snowrider', 'skijump', 'downhill', 'bobsled', 'alltime'].includes(request.query?.game) ? request.query.game : null
+    const requestedGame = ['simpaus', 'vanda', 'swimgames', 'aljakten', 'breakout', 'bikerun', 'twenty48', 'sprint100', 'longjump', 'hurdles100', 'rally', 'dino', 'balance', 'bottleflip', 'snowrider', 'skijump', 'downhill', 'bobsled', PINBALL_KEY, 'alltime'].includes(request.query?.game) ? request.query.game : null
     if (request.query?.games === 'true') {
       const schedule = await loadGameSchedule()
       if (role === 'coach') return sendJson(response, 200, { catalog: GAME_CATALOG, schedule })
@@ -416,6 +450,10 @@ export default async function handler(request, response) {
     if (requestedGame) {
       const profile = await getSessionProfile(request)
       if (!profile || role !== 'swimmer') return sendJson(response, 403, { error: 'Logga in på din profil för att se highscore.' })
+      if (requestedGame === PINBALL_KEY) {
+        if (!await pinballPublished()) return sendJson(response, 403, { error: 'Topplistan öppnar när spelet publiceras.' })
+        return sendJson(response, 200, await pinballLeaderboard(profile.id))
+      }
       if (requestedGame === 'rally' && request.query?.time === 'true') return sendJson(response, 200, await rallyTimeLeaderboard(profile.id))
       if (requestedGame === 'alltime') return sendJson(response, 200, await allTimeGameLeaderboard())
       if (requestedGame === 'downhill' && request.query?.course !== undefined) {

@@ -15,4 +15,5 @@ export const GAME_CATALOG = [
   { key: 'skijump', title: 'Frostfjäll Backhoppning', emoji: '⛷️', description: 'Tajma upphoppet, flyg över dalen och sätt en telemarklandning.', route: 'skijump' },
   { key: 'downhill', title: 'Frostfjäll Störtlopp', emoji: '🎿', description: 'Tajma starten, skär genom portarna och jaga snabbaste tid.', route: 'downhill' },
   { key: 'bobsled', title: 'Frostfjäll Bobsläde', emoji: '🛷', description: 'Sätt sprintstarten och håll fart genom den isiga rännan.', route: 'bobsled' },
+  { key: 'norrland', title: 'Norrlandsmästerskapen', emoji: '🎱', description: 'Flipper under norrskenet. Tänd simdistanserna, lås upp multiball och jaga klubbens rekord.', route: 'norrland' },
 ]

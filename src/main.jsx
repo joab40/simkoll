@@ -147,6 +147,7 @@ const DinoRunner = deferredPanel(() => import('./dino-runner.jsx'), 'Öppnar spe
 const RallyGame = deferredPanel(() => import('./rally-game.jsx'), 'Öppnar Kustrally…')
 const BalanceGame = deferredPanel(() => import('./balance-game.jsx'), 'Öppnar spelet…')
 const BottleFlipGame = deferredPanel(() => import('./bottle-flip-game.jsx'), 'Öppnar Bottle Flip…')
+const PinballGame = deferredPanel(() => import('./pinball-game.jsx'), 'Öppnar Norrlandsmästerskapen…')
 const SnowRiderGame = deferredPanel(() => import('./snow-rider-game.jsx'), 'Öppnar Snow Rider 3D…')
 const SkiJumpGame = deferredPanel(() => import('./ski-jump-game.jsx'), 'Öppnar Frostfjäll Backhoppning…')
 const DownhillGame = deferredPanel(() => import('./downhill-game.jsx'), 'Öppnar Frostfjäll Störtlopp…')
@@ -513,6 +514,7 @@ function App() {
       {screen === 'rally' && <RallyGame key={profile?.id || 'guest'} profileId={profile?.id} code={auth.code} onBack={() => setScreen('home')} request={apiRequest} />}
       {screen === 'balance' && <BalanceGame code={auth.code} onBack={() => setScreen('home')} request={apiRequest} />}
       {screen === 'bottleflip' && <BottleFlipGame code={auth.code} onBack={() => setScreen('home')} request={apiRequest} />}
+      {screen === 'norrland' && profile && <PinballGame key={profile.id} code={auth.code} onBack={() => setScreen('home')} preview={profile.isTestProfile === true} request={apiRequest} />}
       {screen === 'snowrider' && <SnowRiderGame code={auth.code} onBack={() => setScreen('home')} request={apiRequest} />}
       {screen === 'skijump' && <SkiJumpGame code={auth.code} onBack={() => setScreen('home')} request={apiRequest} />}
       {screen === 'downhill' && <DownhillGame code={auth.code} onBack={() => setScreen('home')} request={apiRequest} />}
@@ -1592,7 +1594,7 @@ function BetaGamePanel({ game, code, onBack }) {
     return () => { active = false }
   },[code,game?.key])
   if(access !== 'allowed') return <section className="settings-card"><button type="button" className="back-button inline" onClick={onBack}>← Tillbaka</button><p role="status">{access === 'loading' ? 'Kontrollerar ditt betatest…' : access === 'error' ? 'Betatestet kunde inte öppnas. Gå tillbaka och försök igen.' : 'Du har inte längre betatillgång till det här spelet.'}</p></section>
-  const games = { swimgames: Swimgames, vanda: Vandningsmastaren, simpaus: Simpaus, aljakten: Aljakten, breakout: PreppeBreakout, sprint100: SprintGame, longjump: LongJumpGame, hurdles100: HurdlesGame, bikerun: BikeRun, twenty48: Twenty48, rally: RallyGame, balance: BalanceGame, dino: DinoRunner, bottleflip: BottleFlipGame, snowrider: SnowRiderGame, skijump: SkiJumpGame, downhill: DownhillGame, bobsled: BobsledGame }
+  const games = { swimgames: Swimgames, vanda: Vandningsmastaren, simpaus: Simpaus, aljakten: Aljakten, breakout: PreppeBreakout, sprint100: SprintGame, longjump: LongJumpGame, hurdles100: HurdlesGame, bikerun: BikeRun, twenty48: Twenty48, rally: RallyGame, balance: BalanceGame, dino: DinoRunner, bottleflip: BottleFlipGame, snowrider: SnowRiderGame, skijump: SkiJumpGame, downhill: DownhillGame, bobsled: BobsledGame, norrland: PinballGame }
   const Game = games[game?.key]
   if(!Game)return <button type="button" className="back-button inline" onClick={onBack}>← Tillbaka till spelen</button>
   return <section><div className="game-test-banner"><strong>🧪 Betatest · {game.title}</strong><span>Du har fått förhandstillgång av tränaren. Resultat och poäng sparas inte.</span></div><Game code={code} onBack={onBack} preview request={apiRequest} /></section>
@@ -2669,6 +2671,7 @@ function CoachGameLibrary({ code }) {
     const game = catalog.find((item) => item.key === testing)
     if (testing === 'bottleflip') return <section className="game-library"><button className="back-button inline" onClick={() => setTesting('')}>← Tillbaka till spelbiblioteket</button><div className="game-test-banner"><strong>Testläge · {game?.title}</strong><span>Resultat och poäng sparas inte när du testar som tränare.</span></div><BottleFlipGame code={code} onBack={() => setTesting('')} preview request={apiRequest} /></section>
     if (testing === 'snowrider') return <section className="game-library"><div className="game-test-banner"><strong>Testläge · {game?.title}</strong><span>Resultat och poäng sparas inte när du testar som tränare.</span></div><SnowRiderGame code={code} onBack={() => setTesting('')} preview request={apiRequest} /></section>
+    if (testing === 'norrland') return <PinballGame code={code} onBack={() => setTesting('')} preview request={apiRequest} />
     if (testing === 'skijump') return <section className="game-library"><SkiJumpGame code={code} onBack={() => setTesting('')} preview request={apiRequest} /></section>
     if (testing === 'downhill') return <section className="game-library"><DownhillGame code={code} onBack={() => setTesting('')} preview request={apiRequest} /></section>
     if (testing === 'bobsled') return <section className="game-library"><BobsledGame code={code} onBack={() => setTesting('')} preview request={apiRequest} /></section>
