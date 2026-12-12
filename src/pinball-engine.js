@@ -7,7 +7,7 @@ export const PINBALL_STEP = 1 / 120
 export const PINBALL_ROUND_SECONDS = 300
 export const PINBALL_BALLS = 3
 export const PINBALL_MAX_SCORE = 100000
-export const PINBALL_REPLAY_VERSION = 3
+export const PINBALL_REPLAY_VERSION = 4
 export const PINBALL_LEFT = 0
 export const PINBALL_RIGHT = 1
 export const PINBALL_LAUNCH = 2
@@ -39,12 +39,19 @@ const legacySlings = [
   [[454, 528], [382, 636], [440, 615], [454, 528]],
 ]
 
-export const PINBALL_RAILS = [
+const versionThreeRails = [
   legacyRails[0], legacyRails[1],
   [[66, 565], [66, 620], [78, 652], [107, 684], [158, 719]],
   [[453, 565], [453, 620], [442, 652], [415, 684], [371, 719]],
   ...legacyRails.slice(4),
 ]
+
+// Narrow the mouth only, keeping the full runout below it.
+export const PINBALL_RAILS = versionThreeRails.map((rail, index) => {
+  if (index === 2) return [[61, 565], [65, 596], ...rail.slice(1)]
+  if (index === 3) return [[458, 565], [454, 596], ...rail.slice(1)]
+  return rail
+})
 
 export const PINBALL_SLINGS = [
   [[107, 532], [166, 652], [108, 614], [107, 532]],
@@ -74,6 +81,7 @@ const railSegments = (rails, radius) => rails.flatMap(path =>
 )
 const legacyWalls = railSegments(legacyRails, 4)
 const legacySlingWalls = railSegments(legacySlings, 5)
+const versionThreeWalls = railSegments(versionThreeRails, 4)
 const walls = railSegments(PINBALL_RAILS, 4)
 const slings = railSegments(PINBALL_SLINGS, 5)
 const targetSegments = PINBALL_TARGETS.map(({ x, y, slope }) =>
@@ -320,7 +328,8 @@ function playBall(game, ball, flipperSegments) {
     const crossingX = ball.previousX + (ball.x - ball.previousX) * ((ball.previousY - entry.y) / (ball.previousY - ball.y))
     if (Math.abs(crossingX - entry.x) < 23 && enterLoop(game, ball, 0)) return
   }
-  for (const wall of modern ? walls : legacyWalls) collideSegment(ball, wall, .71)
+  const activeWalls = game.replayVersion >= 4 ? walls : modern ? versionThreeWalls : legacyWalls
+  for (const wall of activeWalls) collideSegment(ball, wall, .71)
   for (const sling of modern ? slings : legacySlingWalls) {
     if (collideSegment(ball, sling, .74, powered ? 280 : 0) && powered
       && scoreHit(game, ball.x < 264 ? 'sling-left' : 'sling-right', 'sling', ball.x, ball.y, 4)) {
@@ -481,7 +490,7 @@ export function pinballReplay(game) {
 
 // Scores are recomputed from input changes, in fixed ticks independent of device frame rate.
 export function verifyPinballReplay(replay) {
-  if (![1, 2, PINBALL_REPLAY_VERSION].includes(replay?.version) || !Number.isSafeInteger(replay.ticks)
+  if (![1, 2, 3, PINBALL_REPLAY_VERSION].includes(replay?.version) || !Number.isSafeInteger(replay.ticks)
     || replay.ticks < 1 || replay.ticks > maxTicks || !Array.isArray(replay.inputs)
     || replay.inputs.length < 2 || replay.inputs.length > maxInputs) return null
   let previousTick = -1

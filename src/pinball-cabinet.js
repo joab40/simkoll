@@ -234,6 +234,7 @@ function cabinetView(surface, canvas, gl) {
       deck.summer.value = Number(midnight)
       deck.night.value = Number(diamond)
     }
+    deck.reflection.opacity = .85 * (1 - deck.night.value) * (1 - deck.summer.value)
     lights.ambient.intensity = 1.09 - deck.night.value * .66
     lights.ambient.color.copy(sky).lerp(sun, deck.summer.value * .64)
     lights.main.intensity = 2.59 - deck.night.value * 1.69

@@ -48,7 +48,7 @@ export const PINBALL_RAMPS = [-1, 1].map((side, index) => {
   const exit = rail.at(-1)
   return {
     gate,
-    color: index === 0 ? '#55e9ff' : '#a990ff',
+    color: index === 0 ? '#01cfff' : '#159fff',
     sections: [
       [gate.x - side * 37, 483, 8],
       [gate.x - side * 11, 419, 8.5],

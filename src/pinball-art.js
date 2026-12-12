@@ -98,7 +98,7 @@ function paintChannel(ctx, path, width, surface, bridge = false) {
     strokePath(ctx, path, width + 2, '#020613')
     ctx.translate(-3, -5)
   }
-  strokePath(ctx, path, width, '#1d2c44')
+  strokePath(ctx, path, width, '#f3cd81')
   strokePath(ctx, path, width - 6, '#14243a')
   strokePath(ctx, path, width - 6, surface)
   ctx.restore()
@@ -345,6 +345,13 @@ function paintBase(ctx, palette, image, dark, loops) {
     for (const y of [584, 616, 648]) line(ctx, [[x - 7, y - 4], [x, y + 3], [x + 7, y - 4]], 4, '#ffbd33')
   }
   paintPlayfieldRails(ctx, palette)
+  for (const x of [25, 495]) {
+    for (const y of [147, 253, 361, 459, 552, 615, 680]) {
+      glow(ctx, x, y, 25, '#ffab3788')
+      circle(ctx, x, y, 6, '#d78015')
+      circle(ctx, x, y, 4, '#fff3bb')
+    }
+  }
   PINBALL_RAMPS.forEach((ramp, index) => paintRamp(ctx, ramp, palette, index, loops[index + 1]))
   paintLoop(ctx, loops[0])
   paintIceRim(ctx, palette)

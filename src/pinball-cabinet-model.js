@@ -240,11 +240,33 @@ function makeDeck(parent, texture, chrome) {
   }
   const print = flatPlane(parent, PINBALL_WIDTH, PINBALL_HEIGHT, material, 280, 7.7, 405)
   print.receiveShadow = true
+  // Bake refracted light into a single deck overlay so mobile GPUs can reuse it.
+  const caustics = canvasTexture(560, 810, ctx => {
+    const pixels = ctx.createImageData(560, 810)
+    for (let z = 0; z < 810; z++) {
+      for (let x = 0; x < 560; x++) {
+        const u = x / 11 + Math.sin(z / 17) + .35 * Math.cos(x / 8 + z / 5)
+        const v = z / 12 + Math.cos(x / 14) + .37 * Math.sin(z / 9 - x / 6)
+        const wave = Math.sin(u) + Math.cos(v) + .49 * Math.sin(u + v * 1.6)
+        const shine = Math.exp(-wave * wave * 52)
+        const pool = Math.exp(-(((x - 264) / 210) ** 2 + ((z - 490) / 288) ** 2))
+        const i = (z * 560 + x) * 4
+        pixels.data[i] = 45 * shine
+        pixels.data[i + 1] = 120 + 130 * shine
+        pixels.data[i + 2] = 255
+        pixels.data[i + 3] = pool * (88 + 110 * shine + 28 * Math.cos(u - v))
+      }
+    }
+    ctx.putImageData(pixels, 0, 0)
+  })
+  const reflection = flatPlane(parent, 560, 810, new MeshBasicMaterial({
+    map: caustics, transparent: true, blending: AdditiveBlending, depthWrite: false,
+  }), 280, 7.9, 405)
   for (const x of [6, 554]) {
     screw(parent, chrome, x, 9.5, 805, 5.3)
     screw(parent, chrome, x, 9.5, 1, 5.3)
   }
-  return light
+  return { ...light, reflection: reflection.material }
 }
 
 function makeBumper(parent, bumper, color, steel, dark, soft, emblem) {
@@ -255,6 +277,8 @@ function makeBumper(parent, bumper, color, steel, dark, soft, emblem) {
   base.castShadow = true
   cylinder(parent, radius - .5, 5, steel, x, 15.6, z)
   cylinder(parent, radius - 7, 17, dark, x, 24, z, radius - 4, 36)
+  const skirt = mesh(parent, new TorusGeometry(radius - 1, 1.8, 8, 40), steel, x, 20, z)
+  skirt.rotation.x = Math.PI / 2
   const band = lamp(color)
   const head = new Group()
   head.position.set(x, 0, z)
@@ -267,6 +291,8 @@ function makeBumper(parent, bumper, color, steel, dark, soft, emblem) {
     [0, 0], [radius - 4.5, 0], [radius - 3.9, 3], [radius - 7, 9.5],
     [radius - 11, 13.7], [radius - 14, 15.5], [0, 15.5],
   ].map(([r, h]) => new Vector2(r, h)), 40), lens, 0, 27, 0)
+  const bezel = mesh(head, new TorusGeometry(radius - 5, 1.45, 8, 40), steel, 0, 33, 0)
+  bezel.rotation.x = Math.PI / 2
   const inner = mesh(head, new TorusGeometry(radius - 13.6, 1.2, 6, 36), band, 0, 41.5, 0)
   inner.rotation.x = Math.PI / 2
   for (let index = 0; index < 3; index += 1) {
@@ -343,6 +369,10 @@ function waterLight(color, basin = false) {
         vec3 color = vec3(0.005, 0.015, 0.040) + tint * shade * 0.37;
         color += tint * (0.20 * caustics + edge * 0.085 + pulse * (0.32 + 1.52 * surge));
         color += vec3(0.16, 0.28, 0.36) * pulse * surge;
+        float ripple = sin(p.y * 1.7 + 3.0 * sin(p.x + flow)) + cos(1.3 * p.x - p.y);
+        float glint = pow(max(0.0, 1.0 - abs(ripple)), 6.0);
+        color += (0.14 + 0.6 * edge + 0.24 * caustics) * tint;
+        color += vec3(0.57, 0.91, 1.0) * (glint * 0.28 + edge * edge * 0.46);
         gl_FragColor = vec4(color, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -511,7 +541,28 @@ function moldedTrack(parent, frames, surface, body) {
       frame.inside[bend.side] = Math.min(frame.inside[bend.side], bend.width + Math.abs(frame.distance - bend.distance) * .4)
     }
   }
-  trackProfile(parent, frames, channelProfile, body)
+  trackProfile(parent, frames, channelProfile, body).castShadow = true
+  const mounts = frames.filter((frame, index) => index % 5 === 2 && frame.center.y > 16)
+  const posts = new InstancedMesh(new CylinderGeometry(1.35, 1.8, 8, 8), body, mounts.length * 2)
+  let mountIndex = 0
+  const trim = new MeshBasicMaterial({ color: '#ffdd91', toneMapped: false })
+  for (const side of [-1, 1]) {
+    const rail = frames.map(frame => {
+      const offset = profileOffset(frame, side * .86)
+      const position = frame.center.clone().addScaledVector(frame.across, offset)
+      position.y += 9.2 * (frame.lip ?? 1)
+      return position
+    })
+    for (const mount of mounts) {
+      const position = rail[frames.indexOf(mount)]
+      posts.setMatrixAt(mountIndex++, new Matrix4().makeTranslation(position.x, position.y + 3, position.z))
+    }
+    const guard = rail.map((vertex, index) => vertex.clone().setY(vertex.y + 7 * (frames[index].lip ?? 1)))
+    tube(parent, guard, 1.15, body, rail.length * 2)
+    tube(parent, rail, 1.25, body, rail.length * 2)
+    tube(parent, rail.map(vertex => vertex.clone().setY(vertex.y + 1)), .59, trim, rail.length * 2)
+  }
+  parent.add(posts)
   const bed = side => frames.map(frame => {
     const { center, across } = frame
     const offset = profileOffset(frame, side * .73)
@@ -633,7 +684,7 @@ function orbitLane(parent, { sections, color, gate }, upper, body, soft, label) 
 
   const [approachX, approachZ] = sections[0]
   sign(parent, label, 106, 33, approachX + (approachX < 264 ? 11 : -11), 8.16, approachZ + 30,
-    { fill: '#152943', border: '#354f6d' })
+    { fill: '#041635', border: '#ecbb5e' })
   const glow = lightOnDeck(parent, soft, 41, approachX, approachZ, color, .57)
   const marker = polygon([[-8, 4], [0, -6], [8, 4], [3, 4], [0, 0], [-3, 4]])
   for (const progress of [.08, .14]) {
@@ -682,6 +733,8 @@ function makeRails(parent, upper, body, soft) {
     }
     trackProfile(parent, frames, profile, guide).castShadow = true
   }
+  const brass = metal('#ffb438', .18)
+  const glass = new MeshBasicMaterial({ color: '#fff5cb', toneMapped: false })
   const amber = lamp('#ffad29')
   const recess = enamel('#031021')
   for (const [x, side] of [[45, 1], [475, -1]]) {
@@ -696,12 +749,19 @@ function makeRails(parent, upper, body, soft) {
     const insert = polygon([[0, 0], [36 * side, 36], [109 * side, 82], [0, 82]])
     solid(parent, insert, 2, 1, inlay, x - 14 * side, 23, 717)
     screw(parent, guide, x, 25, 784, 5)
-    for (const z of [552, 615, 680]) {
-      cylinder(parent, 6, 11, guide, x - 20 * side, 19, z)
-      cylinder(parent, 4, 5, amber, x - 20 * side, 27, z)
+    const postX = x - 20 * side
+    for (const z of [147, 253, 361, 459, 552, 615, 680]) {
+      cylinder(parent, 7, 9, brass, postX, 16, z, 8)
+      cylinder(parent, 5, 14, amber, postX, 27, z)
+      cylinder(parent, 4.1, 11, glass, postX, 31, z)
+      cylinder(parent, 6, 2, brass, postX, 37, z)
+      disk(parent, 3.8, glass, postX, 38.2, z)
+      const halo = lightOnDeck(parent, soft, 32, postX, z, '#ff9625', .92)
+      halo.position.y = 39
+      lightOnDeck(parent, soft, 43, postX, z + 11, '#ff9a27', .75).scale.y = 1.6
     }
   }
-  const signs = [[['AURORA', .40], ['MULTIBALL', .27, '#9edcff']], [['FJÄLLRUSH', .52]]]
+  const signs = [[['AURORA', .40], ['MULTIBALL', .30, '#ffcb36']], [['FJÄLL', .40], ['RUSH', .30, '#ffcb36']]]
   return PINBALL_RAMPS.map((ramp, index) => orbitLane(parent, ramp, upper[index], body, soft, signs[index]))
 }
 
@@ -752,7 +812,7 @@ function makeFlipper(parent, steel, color) {
   shape.closePath()
   solid(group, shape, 11, 2.1, enamel('#975007', .23), 0, 0, 0).castShadow = true
   solid(group, shape, 3, 1.15, enamel('#ffb40a', .21), 0, 2.2, 0)
-  const led = new MeshBasicMaterial({ color, toneMapped: false })
+  const led = enamel(color, .16)
   const inlay = new Shape()
   inlay.moveTo(15, -7)
   inlay.lineTo(72, -4.7)
@@ -763,7 +823,9 @@ function makeFlipper(parent, steel, color) {
   inlay.quadraticCurveTo(11, -7, 15, -7)
   inlay.closePath()
   solid(group, inlay, 1.5, .85, led, 0, 3.48, 0)
-  screw(group, steel, 1, 3, 0, 5.4)
+  tube(group, [point(11, 4, -8), point(45, 4, -6.5), point(74, 4, -5)], .8, lamp('#fff3b7'))
+  cylinder(group, 7, 2, steel, 1, 3, 0)
+  screw(group, steel, 1, 5, 0, 4.3)
   return { group, led, color: new Color(color) }
 }
 
