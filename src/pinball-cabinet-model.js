@@ -1,18 +1,30 @@
 import {
   AdditiveBlending, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CatmullRomCurve3, CircleGeometry, Color, CylinderGeometry,
-  DodecahedronGeometry, DoubleSide, ExtrudeGeometry, Group, LatheGeometry, Mesh, MeshBasicMaterial, MeshPhysicalMaterial,
-  MeshStandardMaterial, PlaneGeometry, ShaderMaterial, Shape, SphereGeometry, SRGBColorSpace, TorusGeometry, TubeGeometry, Vector2, Vector3,
+  DodecahedronGeometry, ExtrudeGeometry, Group, InstancedMesh, LatheGeometry, Matrix4, Mesh, MeshBasicMaterial, MeshPhysicalMaterial,
+  MeshStandardMaterial, PlaneGeometry, ShaderMaterial, Shape, ShapeUtils, SphereGeometry, SRGBColorSpace, TorusGeometry, TubeGeometry, Vector2, Vector3,
 } from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { PINBALL_BUMPERS, PINBALL_HEIGHT, PINBALL_JACKPOT, PINBALL_RAILS, PINBALL_SLINGS, PINBALL_TARGETS, PINBALL_WIDTH } from './pinball-engine.js'
+import { PINBALL_LOOPS, PINBALL_POP_BUMPERS } from './pinball-loops.js'
 import { paintRaceDisplay, PINBALL_BUMPER_LIGHTS, PINBALL_RAMPS } from './pinball-playfield.js'
 
 const point = (x, y, z) => new Vector3(x, y, z)
 const cabinetOutline = [[-16, -12], [0, -23], [560, -23], [576, -12], [576, 799], [554, 829], [6, 829], [-16, 799]]
+const rim = { left: -29, right: 589, back: -34, front: 844, radius: 34 }
+const rimCorners = [
+  [rim.right - rim.radius, rim.back + rim.radius, -Math.PI / 2],
+  [rim.right - rim.radius, rim.front - rim.radius, 0],
+  [rim.left + rim.radius, rim.front - rim.radius, Math.PI / 2],
+  [rim.left + rim.radius, rim.back + rim.radius, Math.PI],
+]
+const rimContour = rimCorners.flatMap(([x, z, angle]) => Array.from({ length: 10 }, (_, index) => {
+  const normalX = Math.cos(angle + index * Math.PI / 18)
+  const normalZ = Math.sin(angle + index * Math.PI / 18)
+  return { x: x + normalX * rim.radius, z: z + normalZ * rim.radius, normalX, normalZ }
+}))
 export const PINBALL_CAMERA_POINTS = [
-  ...cabinetOutline.flatMap(([x, z]) => [point(x, 22, z), point(x, -94, z)]),
-  point(264, 75, 58), point(68, 131, 175), point(457, 131, 174),
-  point(13, -88, 838), point(545, -88, 838),
+  ...rimContour.flatMap(({ x, z }) => [point(x, 26, z), point(x, -81, z)]),
+  point(264, 91, 58), point(100, 147, 133), point(426, 147, 129),
 ]
 
 const metal = (color, roughness = .24) => new MeshStandardMaterial({ color, metalness: .88, roughness })
@@ -132,73 +144,78 @@ function roundedBox(parent, width, height, depth, bevel, material, x, y, z) {
   return mesh(parent, new RoundedBoxGeometry(width, height, depth, 3, bevel), material, x, y, z)
 }
 
-function makeCabinetShell(parent, steel, dark, soft) {
-  const hull = polygon(cabinetOutline)
-  solid(parent, hull, 70, 5, dark, 0, -9, 0)
-  solid(parent, hull, 11, 4, enamel('#080f1c', .34), 0, 2, 0)
-  const light = new MeshBasicMaterial({ color: '#7deeff', toneMapped: false })
-  const violet = new MeshBasicMaterial({ color: '#a18cff', toneMapped: false })
-  const edge = [...cabinetOutline, cabinetOutline[0]]
-  const trace = edge.map(([x, z]) => point(x, 8.6, z))
-  tube(parent, trace, 4.4, steel, 104)
-  tube(parent, trace.map(({ x, z }) => point(x, 11.6, z)), .95, light, 104)
-
-  const livery = canvasTexture(640, 96, (ctx, w, h) => {
-    const paint = ctx.createLinearGradient(0, 0, 0, h)
-    paint.addColorStop(0, '#202d47')
-    paint.addColorStop(.44, '#0f1422')
-    paint.addColorStop(1, '#090b14')
-    ctx.fillStyle = paint
-    ctx.fillRect(0, 0, w, h)
-    ctx.lineWidth = 1.5
-    for (let x = -30; x < w; x += 8) {
-      ctx.beginPath()
-      ctx.moveTo(x, 0)
-      ctx.lineTo(x + 33, h)
-      ctx.strokeStyle = '#7a97cb1c'
-      ctx.stroke()
+function rimSurface(profile) {
+  const vertices = [], colors = [], indices = []
+  for (const [row, [inset, y, color]] of profile.entries()) {
+    const tint = new Color(color)
+    for (const [index, { x, z, normalX, normalZ }] of rimContour.entries()) {
+      vertices.push(x - normalX * inset, y, z - normalZ * inset)
+      colors.push(tint.r, tint.g, tint.b)
+      if (row === 0) continue
+      const current = row * rimContour.length + index
+      const next = row * rimContour.length + (index + 1) % rimContour.length
+      indices.push(current - rimContour.length, current, next - rimContour.length, current, next, next - rimContour.length)
     }
-    const accent = ctx.createLinearGradient(0, 0, w, 0)
-    accent.addColorStop(0, '#5e3fc9')
-    accent.addColorStop(.48, '#2b52a7')
-    accent.addColorStop(1, '#37bbd1')
-    ctx.beginPath()
-    ctx.moveTo(0, 65)
-    ctx.lineTo(195, 65)
-    ctx.lineTo(232, 44)
-    ctx.lineTo(w, 44)
-    ctx.strokeStyle = accent
-    ctx.lineWidth = 6
-    ctx.stroke()
+  }
+  const geometry = new BufferGeometry()
+  geometry.setAttribute('position', new BufferAttribute(new Float32Array(vertices), 3))
+  geometry.setAttribute('color', new BufferAttribute(new Float32Array(colors), 3))
+  geometry.setIndex(indices)
+  geometry.computeVertexNormals()
+  return geometry
+}
+
+function makeCabinetShell(parent, dark, soft) {
+  solid(parent, polygon(cabinetOutline), 70, 5, dark, 0, -9, 0)
+  const metal = new MeshPhysicalMaterial({
+    vertexColors: true, roughness: .25, metalness: .82, clearcoat: .88, clearcoatRoughness: .13, envMapIntensity: 1.5,
   })
-  const sidePanel = new MeshPhysicalMaterial({ map: livery, roughness: .48, metalness: .17, clearcoat: .55 })
-  for (const side of [-1, 1]) {
-    const x = 280 + side * 301.25
-    mesh(parent, new PlaneGeometry(794, 56), sidePanel, x, -43, 398).rotation.y = side * Math.PI / 2
-    for (const [front, back] of [[748, 520], [485, 236], [200, 46]]) {
-      tube(parent, [point(x, -18, front), point(x, -18, back)], 1.6, side === -1 ? light : violet, 4, 6)
-    }
-  }
+  // The rolled chrome cap and its inner bevel share the same rounded corners all the way around.
+  mesh(parent, rimSurface([
+    [6, -78, '#11172a'], [2, -75, '#3c526f'], [0, -71, '#9bb6d7'],
+    [0, -66, '#597697'], [1.4, -62, '#101725'], [1.4, -50, '#151e32'],
+    [0, -46, '#7898bd'], [0, -38, '#394f70'], [0, -16, '#16263d'],
+    [0, -10, '#394f70'], [.6, 3, '#90a9cc'], [1.6, 13, '#d5ebff'],
+    [3.7, 19.5, '#d5ebff'], [7.6, 23.3, '#a3c4e7'], [14.5, 24.7, '#7893b8'],
+    [20, 23.1, '#4b668b'], [24.5, 19, '#253d55'], [26, 13, '#10192a'], [26, 7.5, '#0b1528'],
+  ]), metal)
+  mesh(parent, rimSurface([
+    [22.2, 21.4, '#09111d'], [24.6, 20.1, '#203954'], [26.5, 16.8, '#172943'], [26.5, 8.4, '#071322'],
+  ]), new MeshStandardMaterial({ vertexColors: true, roughness: .4, metalness: .26 }))
 
-  roundedBox(parent, 554, 63, 14, 5, enamel('#0c1528', .28), 280, -40, 829)
-  roundedBox(parent, 540, 17, 14, 5, steel, 280, 2, 821)
-  roundedBox(parent, 468, 2.5, 2.4, 1, light, 280, -8, 837)
-  const wordmark = new MeshBasicMaterial({ map: lettering([['SIMKOLL', .57, '#d7e9ff']]),
-    transparent: true, toneMapped: false, depthWrite: false })
-  mesh(parent, new PlaneGeometry(173, 25), wordmark, 280, -38, 836.5)
-  for (const side of [-1, 1]) {
-    const x = 280 + side * 185
-    roundedBox(parent, 105, 3.2, 2.4, 1.1, side === -1 ? light : violet, x, -40, 837)
-    const glow = new MeshBasicMaterial({ map: soft, color: side === -1 ? '#38c8ff' : '#985dff',
-      blending: AdditiveBlending, opacity: .32, transparent: true, depthWrite: false, toneMapped: false })
-    mesh(parent, new PlaneGeometry(176, 22), glow, x, -39, 839)
-    roundedBox(parent, 43, 68, 34, 8, steel, 280 + side * 263, -34, 813)
+  const cyan = '#39dfff', violet = '#bc88ff'
+  const accent = new MeshBasicMaterial({ color: '#86e5ff', toneMapped: false })
+  mesh(parent, rimSurface([[4, 20, '#ffffff'], [4.5, 20.65, '#ffffff']]), accent)
+  const seats = enamel('#14233b', .27)
+  const lens = new MeshBasicMaterial({ color: '#ebfbff', toneMapped: false })
+  const halo = (color, opacity) => new MeshBasicMaterial({ map: soft, color, opacity,
+    transparent: true, blending: AdditiveBlending, depthWrite: false, toneMapped: false })
+  const topGlow = [halo(cyan, .86), halo(violet, .86)]
+  function fixture(x, z, index, acrossFront = false) {
+    const angle = acrossFront ? Math.PI / 2 : 0
+    roundedBox(parent, 5.2, 1.3, 14, .6, seats, x, 24.7, z).rotation.y = angle
+    roundedBox(parent, 2.7, .85, 9.5, .4, lens, x, 25.55, z).rotation.y = angle
+    flatPlane(parent, acrossFront ? 69 : 31, acrossFront ? 32 : 54, topGlow[index], x, 26.4, z)
   }
+  for (const [side, x] of [rim.left + 13, rim.right - 13].entries()) {
+    for (const z of [116, 254, 403, 556, 708]) fixture(x, z, side)
+  }
+  fixture(73, rim.back + 13, 1, true)
+  fixture(487, rim.back + 13, 1, true)
+  for (const [x, index] of [[73, 0], [280, 0], [487, 1]]) {
+    const hue = index === 0 ? cyan : violet
+    fixture(x, rim.front - 13, index, true)
+    mesh(parent, new PlaneGeometry(76, 35), halo(hue, .50), x, -7, rim.front + .2)
+    flatPlane(parent, 138, 177, halo(hue, .43), x, -85.8, rim.front + 25)
+  }
+  const wordmark = new MeshBasicMaterial({ map: lettering([['SIMKOLL', .55, '#c2d7ef']]),
+    transparent: true, toneMapped: false, depthWrite: false })
+  mesh(parent, new PlaneGeometry(145, 22), wordmark, 280, -33, rim.front + .3)
   const ground = flatPlane(parent, 740, 1000, new MeshBasicMaterial({
     map: soft, color: '#010510', opacity: .92, transparent: true, depthWrite: false,
   }), 280, -89, 422)
   ground.renderOrder = -1
-  return light
+  return accent
 }
 
 function makeDeck(parent, texture, chrome) {
@@ -230,7 +247,7 @@ function makeDeck(parent, texture, chrome) {
   return light
 }
 
-function makeBumper(parent, bumper, color, steel, dark, soft) {
+function makeBumper(parent, bumper, color, steel, dark, soft, emblem) {
   const { x, y: z, radius } = bumper
   const glow = lightOnDeck(parent, soft, radius * 1.8, x, z, color, .36)
   glow.position.y = 8.3
@@ -242,7 +259,7 @@ function makeBumper(parent, bumper, color, steel, dark, soft) {
   const head = new Group()
   head.position.set(x, 0, z)
   parent.add(head)
-  const lens = new MeshPhysicalMaterial({ color: '#18385e', metalness: .34, roughness: .19,
+  const lens = new MeshPhysicalMaterial({ color: '#21497a', metalness: .34, roughness: .19,
     clearcoat: .94, clearcoatRoughness: .13, emissive: color, emissiveIntensity: .12 })
   const corona = mesh(head, new TorusGeometry(radius - 2.9, 2.5, 8, 40), band, 0, 27, 0)
   corona.rotation.x = Math.PI / 2
@@ -258,8 +275,34 @@ function makeBumper(parent, bumper, color, steel, dark, soft) {
       Math.sin(angle) * (radius - 3), 29.7, Math.cos(angle) * (radius - 3))
     tab.rotation.y = angle
   }
-  sign(head, [[bumper.label === 'VÄNDNING' ? 'VÄND' : bumper.label, .63]], radius * 1.85, 17, 0, 42.8, 0)
+  if (emblem) {
+    flatPlane(head, radius * 1.1, radius * 1.1, emblem, 0, 42.8, 0)
+  } else {
+    sign(head, [[bumper.label === 'VÄNDNING' ? 'VÄND' : bumper.label, .63]], radius * 1.85, 17, 0, 42.8, 0)
+  }
   return { band, glow, head, lens, baseColor: new Color(color) }
+}
+
+function snowflakeEmblem() {
+  const map = canvasTexture(128, 128, ctx => {
+    ctx.translate(64, 64)
+    ctx.lineWidth = 4
+    ctx.lineCap = 'round'
+    ctx.strokeStyle = '#e0fbff'
+    for (let arm = 0; arm < 6; arm += 1) {
+      ctx.beginPath()
+      ctx.moveTo(0, 0)
+      ctx.lineTo(0, -49)
+      for (const distance of [21, 34]) {
+        ctx.moveTo(-9, -distance - 8)
+        ctx.lineTo(0, -distance)
+        ctx.lineTo(9, -distance - 8)
+      }
+      ctx.stroke()
+      ctx.rotate(Math.PI / 3)
+    }
+  })
+  return new MeshBasicMaterial({ map, transparent: true, depthWrite: false, toneMapped: false })
 }
 
 function waterLight(color, basin = false) {
@@ -282,25 +325,23 @@ function waterLight(color, basin = false) {
       void main() {
         vec2 uv = waterUv;
         vec2 p = uv * vec2(15.0, 40.0);
-        float shade = 0.23 + 0.30 * sin(uv.x * 3.14159);
+        float shade = 0.19 + 0.51 * sin(uv.x * 3.14159);
         float streak = sin((uv.y - fract(flow * 0.59)) * 3.14159);
-        float pulse = exp(-160.0 * streak * streak);
-        float strip = pow(abs(uv.x * 2.0 - 1.0), 10.0);
-        float nodes = strip * smoothstep(0.52, 0.8, 0.5 + 0.5 * sin(uv.y * 190.0));
+        float pulse = exp(-29.0 * streak * streak);
+        float edge = smoothstep(0.53, 0.99, abs(uv.x * 2.0 - 1.0));
         #ifdef BASIN
           vec2 centered = uv * 2.0 - 1.0;
           float radius = length(centered);
           p = centered * 12.0;
           shade = mix(0.14, 0.83, smoothstep(0.12, 0.99, radius));
           pulse = pow(0.5 + 0.5 * cos(radius * 28.0 - flow * 6.0), 11.0);
-          strip = smoothstep(0.81, 0.99, radius);
-          nodes = 0.0;
+          edge = smoothstep(0.81, 0.99, radius);
         #endif
         p.y -= flow * 4.0;
         float waves = sin(p.x + sin(p.y * 0.82)) + cos(p.y - cos(p.x * 1.27));
-        float caustics = 1.0 - smoothstep(0.02, 0.26, abs(waves));
-        vec3 color = vec3(0.004, 0.009, 0.031) + tint * shade * 0.34;
-        color += tint * (0.34 * caustics + strip * 0.26 + nodes * 0.68 + pulse * (0.37 + 1.67 * surge));
+        float caustics = 1.0 - smoothstep(0.02, 0.45, abs(waves));
+        vec3 color = vec3(0.005, 0.015, 0.040) + tint * shade * 0.37;
+        color += tint * (0.20 * caustics + edge * 0.085 + pulse * (0.32 + 1.52 * surge));
         color += vec3(0.16, 0.28, 0.36) * pulse * surge;
         gl_FragColor = vec4(color, 1.0);
         #include <tonemapping_fragment>
@@ -342,7 +383,7 @@ function makeJackpot(parent, steel, soft) {
   })
   const peaks = [
     [-39, 3, 10, 9, 11], [-39, -18, 12, 16, 11], [-31, -30, 12, 24, 11],
-    [-15, -33, 14, 29, 10], [1, -35, 13, 35, 9], [17, -34, 13, 24, 10],
+    [-15, -33, 14, 37, 10], [1, -35, 13, 47, 9], [17, -34, 13, 33, 10],
     [33, -26, 12, 27, 11], [41, -11, 12, 16, 11], [38, 6, 9, 9, 10],
   ]
   for (const [index, [dx, dz, w, h, d]] of peaks.entries()) {
@@ -356,7 +397,7 @@ function makeJackpot(parent, steel, soft) {
     tube(parent, iceRim.map(([u, v]) => point(u, 9.7, v)), 1.2, ring, 18)
     roundedBox(parent, 7, 2.3, 5, 1, ring, x + side * 36, 10, z + 24)
   }
-  const marquee = sign(parent, [['KALLBADET', .39], ['ISVAK JACKPOT', .25, '#91eaff']], 124, 32, x, 41, z - 15,
+  const marquee = sign(parent, [['KALLBADET', .39], ['ISVAK JACKPOT', .25, '#91eaff']], 126, 35, x, 53, z - 12,
     { fill: '#0a1429', border: '#49ace1' })
   marquee.rotation.x = -1.02
   return { ring, glow, water: water.uniforms, frost }
@@ -396,58 +437,212 @@ function rampStrip(parent, first, second, material) {
   return mesh(parent, geometry, material)
 }
 
-function orbitLane(parent, { sections, color, gate }, steel, glass, soft, label) {
+function trackFrames(samples, widthAt) {
+  return samples.map((center, index) => {
+    const previous = samples[Math.max(0, index - 1)]
+    const next = samples[Math.min(index + 1, samples.length - 1)]
+    const across = point(previous.z - next.z, 0, next.x - previous.x).normalize()
+    return { center, across, width: widthAt(center) }
+  })
+}
+
+function profileOffset({ width, inside }, inset) {
+  const limit = inset < 0 ? inside?.left : inside?.right
+  return inset * (limit ?? width)
+}
+
+function trackProfile(parent, frames, profile, material) {
+  const positions = [], indices = []
+  for (const [index, frame] of frames.entries()) {
+    const { center, across, lip = 1 } = frame
+    for (const [column, [inset, lift]] of profile.entries()) {
+      const offset = profileOffset(frame, inset)
+      positions.push(center.x + across.x * offset, center.y + (lift > 0 ? lift * lip : lift), center.z + across.z * offset)
+      if (!index) continue
+      const current = index * profile.length
+      const next = current + (column + 1) % profile.length
+      indices.push(current + column - profile.length, next - profile.length, current + column,
+        next - profile.length, next, current + column)
+    }
+  }
+  const cap = ShapeUtils.triangulateShape(profile.map(([inset, lift]) => new Vector2(inset, lift)), [])
+  for (const end of [0, frames.length - 1]) {
+    const offset = positions.length / 3
+    const start = end * profile.length * 3
+    positions.push(...positions.slice(start, start + profile.length * 3))
+    for (const [a, b, c] of cap) {
+      // Separate face vertices keep the end normals from shading the length of the wall.
+      indices.push(offset + a, offset + (end === 0 ? b : c), offset + (end === 0 ? c : b))
+    }
+  }
+  const geometry = new BufferGeometry()
+  geometry.setAttribute('position', new BufferAttribute(new Float32Array(positions), 3))
+  geometry.setIndex(indices)
+  geometry.computeVertexNormals()
+  return mesh(parent, geometry, material)
+}
+
+const channelProfile = [
+  [-.82, -5], [-1, -2], [-1, 5.2], [-.91, 9.2], [-.78, 8.6], [-.7, -.25],
+  [.7, -.25], [.78, 8.6], [.91, 9.2], [1, 5.2], [1, -2], [.82, -5],
+]
+
+function moldedTrack(parent, frames, surface, body) {
+  let distance = 0
+  const bends = []
+  for (const [index, frame] of frames.entries()) {
+    const before = frames[index - 1]?.center, after = frames[index + 1]?.center
+    const { x, z } = frame.center
+    distance += before ? Math.hypot(x - before.x, z - before.z) : 0
+    frame.distance = distance
+    if (!before || !after) continue
+    const dx = x - before.x, dz = z - before.z
+    const nx = after.x - x, nz = after.z - z
+    const turn = dx * nz - dz * nx
+    const radius = Math.hypot(dx, dz) * Math.hypot(nx, nz) * Math.hypot(dx + nx, dz + nz) / (2 * Math.abs(turn))
+    if (radius * .85 < frame.width) bends.push({ side: turn < 0 ? 'left' : 'right', distance, width: radius * .85 })
+  }
+  // Limit only the inside wall where the bend is tighter than its normal offset.
+  // Its outer wall keeps the full profile while the inside opens up again after the bend.
+  for (const frame of frames) {
+    frame.inside = { left: frame.width, right: frame.width }
+    for (const bend of bends) {
+      frame.inside[bend.side] = Math.min(frame.inside[bend.side], bend.width + Math.abs(frame.distance - bend.distance) * .4)
+    }
+  }
+  trackProfile(parent, frames, channelProfile, body)
+  const bed = side => frames.map(frame => {
+    const { center, across } = frame
+    const offset = profileOffset(frame, side * .73)
+    return point(center.x + across.x * offset, center.y + .22, center.z + across.z * offset)
+  })
+  rampStrip(parent, bed(-1), bed(1), surface)
+}
+
+function easeTransition(progress) {
+  const t = Math.max(0, Math.min(1, progress))
+  return t * t * (3 - 2 * t)
+}
+
+function lowerTrackMouth(frames, end) {
+  const fromEntry = end === 'entry'
+  let distance = 0
+  for (let offset = 0; offset < frames.length && distance < 25; offset += 1) {
+    const index = fromEntry ? offset : frames.length - 1 - offset
+    const frame = frames[index]
+    if (offset > 0) distance += frame.center.distanceTo(frames[index + (fromEntry ? -1 : 1)].center)
+    frame.lip = .08 + .92 * easeTransition(distance / 25)
+    frame.width *= .79 + .21 * easeTransition(distance / 12)
+  }
+}
+
+function loopTrackFrames({ id, points }) {
+  const smoothing = [.06, .12, .19, .26, .19, .12, .06]
+  const samples = points.map(([x, z, y], index) => {
+    if (index < 3 || index >= points.length - 3) return point(x, y, z)
+    const center = point(0, y, 0)
+    for (const [offset, weight] of smoothing.entries()) {
+      const [x, z] = points[index + offset - 3]
+      center.x += x * weight
+      center.z += z * weight
+    }
+    return center
+  })
+  const frames = trackFrames(samples, () => 16.8)
+  if (id === 'isvarvet') {
+    // The spiral passes its own approach at similar heights. Fit both shells into that gap.
+    for (const [index, frame] of frames.entries()) {
+      const distanceFromCrossing = Math.min(Math.abs(index - 9), Math.abs(index - 53))
+      frame.width = 10 + 6.8 * easeTransition(distanceFromCrossing / 8)
+    }
+    lowerTrackMouth(frames, 'entry')
+  }
+  lowerTrackMouth(frames, 'exit')
+  return frames
+}
+
+function trackSupports(parent, frames, body) {
+  const elevated = frames.filter(({ center }) => center.y > 24)
+  if (!elevated.length) return
+  const support = new InstancedMesh(new BoxGeometry(8, 1, 8), body, elevated.length * 2)
+  const transform = new Matrix4()
+  for (const [index, { center, across, width }] of elevated.entries()) {
+    const height = center.y - 10
+    for (const side of [-1, 1]) {
+      const instance = index * 2 + Number(side === 1)
+      const offset = Math.min(10, width * .55) * side
+      const x = center.x + across.x * offset
+      const z = center.z + across.z * offset
+      transform.makeRotationY(Math.atan2(-across.z, across.x)).scale(point(1, height, 1))
+      transform.setPosition(x, 8 + height / 2, z)
+      support.setMatrixAt(instance, transform)
+    }
+  }
+  parent.add(support)
+}
+
+function makeLoop(parent, { id, label, color, length }, frames, body, soft, laneWater) {
+  const channel = laneWater ?? waterLight(color)
+  if (!laneWater) moldedTrack(parent, frames, channel.material, body)
+  const intervals = id === 'isvarvet' ? 5 : 4
+  const supports = Array.from({ length: intervals }, (_, index) =>
+    frames[Math.round((index + 1) * (frames.length - 1) / (intervals + 1))])
+  trackSupports(parent, supports, body)
+
+  const { center, across } = frames[0]
+  const glow = lightOnDeck(parent, soft, 31, center.x, center.z, color, .37)
+  glow.position.y = center.y + .28
+  if (id === 'isvarvet') {
+    const marker = polygon([[-12, 6], [0, -9], [12, 6], [5, 6], [0, 0], [-5, 6]])
+    solid(parent, marker, .85, .45, lamp(color), center.x + 7, 8.45, center.z + 15).rotation.z = -.37
+    sign(parent, [[label.toUpperCase(), .52]], 79, 20, center.x - across.x * 51, 8.29, center.z + 7,
+      { fill: '#132c41', border: '#284e68' })
+  }
+  return { id, length, color: new Color(color), glow, water: channel.uniforms, sharesRamp: Boolean(laneWater) }
+}
+
+function orbitLane(parent, { sections, color, gate }, upper, body, soft, label) {
   const led = lamp(color)
   const curve = new CatmullRomCurve3(sections.map(([x, z, y]) => point(x, y, z)))
   const samples = curve.getSpacedPoints(70)
-  const widthAt = z => 19 - Math.max(0, z - 400) * .075
-  const railHeight = y => 4 + Math.min(13, (y - 8) * .4)
-  const deckEdge = side => samples.map(({ x, y, z }) => point(x + side * widthAt(z), y, z))
-  const left = deckEdge(-1), right = deckEdge(1)
+  const widthAt = z => 19 - Math.max(0, z - 400) * .057
   const water = waterLight(color)
-  const returnStart = samples.findIndex(sample => sample.z <= gate.y - 28)
-  rampStrip(parent, left.slice(0, returnStart + 1), right.slice(0, returnStart + 1), water.material)
-  for (const [index, edge] of [left, right].entries()) {
-    const upper = edge.map(({ x, y, z }) => point(x, y + railHeight(y), z))
-    const entry = edge.slice(0, returnStart + 1)
-    const lip = entry.map(({ x, y, z }) => point(x, y - 5, z))
-    rampStrip(parent, index === 0 ? lip : entry, index === 0 ? entry : lip, steel)
-    rampStrip(parent, entry, upper.slice(0, returnStart + 1), glass)
-    tube(parent, edge, 1.85, led, 88, 6)
-    tube(parent, upper, 2.1, steel, 88, 7).pipe.castShadow = true
-    const side = index === 0 ? -1 : 1
-    const runners = samples.slice(returnStart).map(({ x, y, z }) => point(x + side * 7.6, y - 1.8, z))
-    tube(parent, runners, 2.55, steel, 40, 8)
+  const approach = samples.filter(center => center.z > gate.y + 1)
+  const upperCenters = upper.map(frame => frame.center)
+  const main = trackFrames([...approach, ...upperCenters], center =>
+    center.z > gate.y ? widthAt(center.z) : 16.8)
+  for (const [index, frame] of main.entries()) {
+    const loopFrame = upper[index - approach.length]
+    if (loopFrame) Object.assign(frame, { width: loopFrame.width, lip: loopFrame.lip })
   }
-  for (let index = returnStart; index < samples.length - 2; index += 6) {
-    const { x, y, z } = samples[index]
-    const width = widthAt(z)
-    const guard = [point(x - width, y + railHeight(y), z), point(x - width + 2, y + 23, z),
-      point(x, y + 29, z), point(x + width - 2, y + 23, z), point(x + width, y + railHeight(y), z)]
-    tube(parent, guard, 1.8, steel, 15, 6)
-    box(parent, width * 2 + 1, 3, 5, steel, x, y - 2.8, z)
+  for (const frame of main.slice(0, approach.length)) {
+    const blend = easeTransition((frame.center.z - gate.y) / 31)
+    frame.width = 16.8 + (frame.width - 16.8) * blend
   }
-
-  for (const progress of [.21, .35, .50, .64, .75, .86]) {
-    const { x, y, z } = curve.getPointAt(progress)
-    const width = widthAt(z)
-    box(parent, width * 2 + 5.2, 4.4, 6.7, steel, x, y - 3.3, z)
-    for (const side of [-1, 1]) {
-      const leg = x + side * (width - 1.4)
-      cylinder(parent, 3, y - 8, steel, leg, (8 + y) / 2, z, 3.5, 9)
-      cylinder(parent, 6.4, 3.2, steel, leg, 9.7, z, 7.2, 12)
-      cylinder(parent, 3.9, 3.8, led, leg, y - 8, z, 3.9, 9)
-    }
+  lowerTrackMouth(main, 'entry')
+  moldedTrack(parent, main, water.material, body)
+  // Both shots share the same throat. The lower return emerges from under the upper loop
+  // once the two channels have enough vertical clearance for separate walls.
+  const lower = trackFrames(samples.filter(center => center.z < gate.y - 36), center => widthAt(center.z))
+  for (const frame of lower) {
+    const blend = easeTransition((gate.y - 36 - frame.center.z) / 24)
+    frame.lip = .05 + .95 * blend
+    frame.width *= .7 + .3 * blend
+    frame.center = frame.center.clone()
+    frame.center.y -= 4 * (1 - blend)
   }
+  lowerTrackMouth(lower, 'exit')
+  moldedTrack(parent, lower, water.material, body)
+  trackSupports(parent, [22, 32, 43].map(index => main[index]).concat(lower.slice(6, -2).filter((_, index) => index % 8 === 0)), body)
 
   const [approachX, approachZ] = sections[0]
   sign(parent, label, 106, 33, approachX + (approachX < 264 ? 11 : -11), 8.16, approachZ + 30,
-    { fill: '#0b1329', border: color })
+    { fill: '#152943', border: '#354f6d' })
   const glow = lightOnDeck(parent, soft, 41, approachX, approachZ, color, .57)
-  for (const progress of [.04, .10, .16]) {
+  const marker = polygon([[-8, 4], [0, -6], [8, 4], [3, 4], [0, 0], [-3, 4]])
+  for (const progress of [.08, .14]) {
     const { x, y, z } = curve.getPointAt(progress)
-    tube(parent, [point(x - 9, y + .85, z + 4.8), point(x, y + .85, z - 4.8), point(x + 9, y + .85, z + 4.8)],
-      1.9, led, 13, 6)
+    solid(parent, marker, .65, .35, led, x, y + .95, z)
   }
 
   function liftAt(x, z) {
@@ -465,39 +660,47 @@ function orbitLane(parent, { sections, color, gate }, steel, glass, soft, label)
     const support = Math.max(0, Math.min(1, (widthAt(z) + 10 - distance) / 9))
     return Math.max(0, a.y + progress * (b.y - a.y) - 8) * support * support * (3 - 2 * support)
   }
-  return { led, color: new Color(color), water: water.uniforms, glow, liftAt, gate }
+  return { led, color: new Color(color), water, glow, liftAt, gate }
 }
 
-function makeRails(parent, steel, dark, soft) {
-  const guard = new MeshPhysicalMaterial({ color: '#83baff', transparent: true, opacity: .28, side: DoubleSide,
-    roughness: .18, metalness: .17, clearcoat: .83, depthWrite: false })
-  const light = lamp('#3a9dce')
+function makeRails(parent, upper, body, soft) {
+  const guide = enamel('#2a4565', .39)
+  const profile = [[-1, -3.2], [-1, 1.7], [-.72, 4.6], [.72, 4.6], [1, 1.7], [1, -3.2]]
   for (const index of [0, 1, 2, 3, 6]) {
-    const path = PINBALL_RAILS[index]
-    tube(parent, path.map(([x, z]) => point(x, 12, z)), index === 0 ? 6.7 : 4.8, dark)
-    const points = path.map(([x, z]) => point(x, index < 2 ? 19 : 15, z))
-    tube(parent, points, index === 0 ? 3.8 : 2.8, steel)
-    tube(parent, points.map(({ x, y, z }) => point(x, y + 2.8, z)), 1.05, light)
-  }
-  for (const [x, z] of [[11, 121], [20, 241], [16, 402], [16, 538], [24, 658], [520, 67], [547, 170],
-    [549, 272], [549, 400], [548, 532], [547, 660], [472, 25], [76, 62]]) {
-    cylinder(parent, 5.2, 4.7, steel, x, 10, z).castShadow = true
-    cylinder(parent, 3, 10, steel, x, 16, z, 3.2, 9)
-    cylinder(parent, 4.2, 4, light, x, 23, z, 4.3, 11)
+    const path = PINBALL_RAILS[index].map(([x, z]) => point(x, 12, z))
+    if (index === 6) path.at(-1).setX(PINBALL_RAILS[1][0][0])
+    const points = new CatmullRomCurve3(path).getSpacedPoints(path.length * 16)
+    const frames = trackFrames(points, () => index === 0 ? 8.4 : 6.4)
+    for (const frame of frames) {
+      const start = frame.center.distanceTo(points[0])
+      const end = frame.center.distanceTo(points.at(-1))
+      const tip = Math.min(start, end)
+      frame.width *= .32 + .68 * Math.sqrt(1 - (1 - Math.min(1, tip / 12)) ** 2)
+      const drainTaper = index === 0 || index === 6 ? 5 * (1 - easeTransition(start / 29)) : 0
+      const chuteTaper = index === 6 ? 3 * (1 - easeTransition(end / 17)) : 0
+      if (drainTaper || chuteTaper) {
+        frame.center = frame.center.clone()
+        frame.center.y -= drainTaper + chuteTaper
+      }
+    }
+    trackProfile(parent, frames, profile, guide).castShadow = true
   }
   const signs = [[['AURORA', .40], ['MULTIBALL', .27, '#9edcff']], [['FJÄLLRUSH', .52]]]
-  return PINBALL_RAMPS.map((ramp, index) => orbitLane(parent, ramp, steel, guard, soft, signs[index]))
+  return PINBALL_RAMPS.map((ramp, index) => orbitLane(parent, ramp, upper[index], body, soft, signs[index]))
 }
 
 function makeSling(parent, vertices, index, steel, color) {
   const shape = polygon(vertices)
-  const plate = solid(parent, shape, 8, 1.65, steel, 0, 19.3, 0)
+  const plate = solid(parent, shape, 8, 2.2, enamel('#142b45', .37), 0, 19.3, 0)
   plate.castShadow = true
-  solid(parent, shape, 1.3, .7, enamel('#15304d', .27), 0, 21.3, 0)
   const led = lamp(color)
-  tube(parent, vertices.map(([x, z]) => point(x, 22, z)), 1.35, led, 22)
+  led.color.multiplyScalar(.3)
+  const centerX = (vertices[0][0] + vertices[1][0] + vertices[2][0]) / 3
+  const centerZ = (vertices[0][1] + vertices[1][1] + vertices[2][1]) / 3
+  const insert = polygon(vertices.slice(0, 3).map(([x, z]) => [centerX + (x - centerX) * .72, centerZ + (z - centerZ) * .8]))
+  solid(parent, insert, 1.8, .8, led, 0, 22.2, 0)
   const mark = canvasTexture(192, 132, (ctx, width) => {
-    ctx.strokeStyle = '#dff8ff'
+    ctx.strokeStyle = '#e8f9ff'
     ctx.lineWidth = 9
     ctx.lineCap = 'round'
     for (const height of [66, 94]) {
@@ -509,11 +712,11 @@ function makeSling(parent, vertices, index, steel, color) {
     }
     ctx.beginPath()
     ctx.arc(99, 34, 11, 0, Math.PI * 2)
-    ctx.fillStyle = '#f3fcff'
+    ctx.fillStyle = '#e8f9ff'
     ctx.fill()
   })
   flatPlane(parent, 48, 30, new MeshBasicMaterial({ map: mark, transparent: true, toneMapped: false, depthWrite: false }),
-    index === 0 ? 99 : 427, 23.2, 591).rotation.z = index === 0 ? -.66 : .66
+    index === 0 ? 99 : 427, 23.4, 591).rotation.z = index === 0 ? -.66 : .66
   for (const [x, z] of vertices.slice(0, 3)) screw(parent, steel, x, 22.3, z, 3.2)
   return { led, color: new Color(color), x: index === 0 ? 99 : 427 }
 }
@@ -529,13 +732,21 @@ function makeFlipper(parent, steel, color) {
   shape.lineTo(0, 11.5)
   shape.absarc(0, 0, 11.5, Math.PI / 2, 3 * Math.PI / 2, false)
   shape.closePath()
-  solid(group, shape, 11, 2.1, steel, 0, 0, 0).castShadow = true
-  solid(group, shape, 3, 1.3, enamel('#163457', .21), 0, 2.2, 0)
+  solid(group, shape, 11, 2.1, enamel('#1a2c48', .27), 0, 0, 0).castShadow = true
+  solid(group, shape, 3, 1.15, enamel('#284661', .3), 0, 2.2, 0)
   const led = new MeshBasicMaterial({ color, toneMapped: false })
-  tube(group, [point(11, 2.8, -8.8), point(51, 2.8, -7.2), point(77, 2.8, -5.5)], 1.85, led, 16, 8)
-  tube(group, [point(15, 3, 7.7), point(51, 3, 6.4), point(78, 3, 4.8)], .93, led, 14, 6)
+  const inlay = new Shape()
+  inlay.moveTo(15, -7)
+  inlay.lineTo(72, -4.7)
+  inlay.quadraticCurveTo(80, -4.5, 80, 0)
+  inlay.quadraticCurveTo(80, 4.5, 72, 4.7)
+  inlay.lineTo(15, 7)
+  inlay.quadraticCurveTo(11, 7, 11, 0)
+  inlay.quadraticCurveTo(11, -7, 15, -7)
+  inlay.closePath()
+  solid(group, inlay, 1.5, .85, led, 0, 3.48, 0)
   screw(group, steel, 1, 3, 0, 5.4)
-  return { group, led, color: new Color(color) }
+  return { group, led, color: new Color(color).multiplyScalar(.7) }
 }
 
 function makePlunger(parent, steel, dark) {
@@ -544,9 +755,9 @@ function makePlunger(parent, steel, dark) {
   const housing = enamel('#233b54', .26)
   roundedBox(parent, 21, 12, 51, 3.4, housing, 518, 15, 783)
   for (const x of [506.5, 529.5]) {
-    roundedBox(parent, 1.8, 2.2, 88, .8, steel, x, 11.6, 747)
+    roundedBox(parent, 4.2, 3.2, 88, 1.2, housing, x, 11.6, 747)
   }
-  const meter = roundedBox(parent, 2.9, 2.3, 86, .8, light, 529.2, 12.8, 748)
+  const meter = roundedBox(parent, 4.6, 2.3, 86, .8, light, 529.2, 13.3, 748)
   meter.visible = false
   const handle = cylinder(parent, 9, 14, steel, 518, 17, 809, 9, 22)
   handle.rotation.x = Math.PI / 2
@@ -579,7 +790,7 @@ function makeShotArrows(parent) {
 function makeRaceDisplay(parent) {
   const texture = canvasTexture(424, 96, ctx => paintRaceDisplay(ctx, 'aurora', 0))
   const panel = new MeshBasicMaterial({ map: texture, transparent: true, toneMapped: false, depthWrite: false })
-  flatPlane(parent, 201, 49, panel, 264, 8.19, 651)
+  flatPlane(parent, 201, 44, panel, 264, 8.19, 676)
   let mode = 'aurora', mask = 0
   return (nextMode, nextMask) => {
     if (mode === nextMode && mask === nextMask) return
@@ -592,13 +803,20 @@ function makeRaceDisplay(parent) {
 
 export function buildPinballCabinet(parent, printTexture) {
   const steel = metal('#657b9b', .28)
+  const chrome = new MeshPhysicalMaterial({ color: '#b2cadd', metalness: .74, roughness: .22, clearcoat: .64 })
   const dark = new MeshPhysicalMaterial({ color: '#0b1425', metalness: .43, roughness: .38, clearcoat: .68 })
+  const channelShell = enamel('#1a344f', .3)
   const soft = radialTexture()
   const colors = PINBALL_RAMPS.map(ramp => ramp.color)
-  const cabinetLight = makeCabinetShell(parent, steel, dark, soft)
+  const cabinetLight = makeCabinetShell(parent, dark, soft)
   const deck = makeDeck(parent, printTexture, steel)
-  const lanes = makeRails(parent, steel, dark, soft)
+  const loopFrames = PINBALL_LOOPS.map(loopTrackFrames)
+  const lanes = makeRails(parent, loopFrames.slice(1), channelShell, soft)
+  const loops = PINBALL_LOOPS.map((loop, index) =>
+    makeLoop(parent, loop, loopFrames[index], channelShell, soft, lanes[index - 1]?.water))
   const bumpers = PINBALL_BUMPERS.map((bumper, index) => makeBumper(parent, bumper, PINBALL_BUMPER_LIGHTS[index], steel, dark, soft))
+  const emblem = snowflakeEmblem()
+  const popBumpers = PINBALL_POP_BUMPERS.map(bumper => makeBumper(parent, bumper, bumper.color, chrome, dark, soft, emblem))
   const jackpot = makeJackpot(parent, steel, soft)
   const targets = makeTargets(parent, steel, dark, soft)
   const slings = PINBALL_SLINGS.map((sling, index) => makeSling(parent, sling, index, steel, colors[index]))
@@ -632,5 +850,5 @@ export function buildPinballCabinet(parent, printTexture) {
     pool.visible = false
     return { ball, shadow, wake, pool, history: [], lastTrail: -Infinity, tracked: null }
   })
-  return { cabinetLight, deck, lanes, bumpers, jackpot, targets, slings, flippers, plunger, arrows, balls, drawRaceDisplay }
+  return { cabinetLight, deck, lanes, loops, bumpers, popBumpers, jackpot, targets, slings, flippers, plunger, arrows, balls, drawRaceDisplay }
 }

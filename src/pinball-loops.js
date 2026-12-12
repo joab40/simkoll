@@ -1,0 +1,63 @@
+// Coordinates use playfield x/y and the height of the rolling surface.
+const leftRoute = [
+  [50, 211, 91], [59, 174, 109], [97, 142, 123], [147, 123, 130],
+  [186, 136, 129], [202, 162, 119], [181, 184, 107], [145, 182, 91],
+  [131, 162, 79], [146, 148, 71], [174, 159, 61], [193, 203, 47],
+  [214, 245, 24], [210, 277, 8],
+]
+
+function spline(a, b, c, d, t) {
+  return b + .5 * t * ((c - a) + t * (2 * a - 5 * b + 4 * c - d + t * (3 * b - a - 3 * c + d)))
+}
+
+function makeRoute(id, label, color, points, bonus) {
+  const samples = []
+  for (let index = 0; index < points.length - 1; index += 1) {
+    const b = points[index], c = points[index + 1]
+    const a = points[index - 1] ?? b, d = points[index + 2] ?? c
+    for (let part = 0; part < 6; part += 1) samples.push(b.map((value, axis) => spline(a[axis], value, c[axis], d[axis], part / 6)))
+  }
+  samples.push(points.at(-1))
+  const distances = [0]
+  for (let index = 1; index < samples.length; index += 1) {
+    const [x, y, height] = samples[index], [px, py, previousHeight] = samples[index - 1]
+    distances.push(distances[index - 1] + Math.hypot(x - px, y - py, height - previousHeight))
+  }
+  const [[x, y]] = samples
+  const [endX, endY] = samples.at(-1), [beforeX, beforeY] = samples.at(-2)
+  const endLength = Math.hypot(endX - beforeX, endY - beforeY)
+  return {
+    id, label, color, points: samples, distances, length: distances.at(-1), bonus, entry: { x, y },
+    exitX: (endX - beforeX) / endLength, exitY: (endY - beforeY) / endLength,
+  }
+}
+
+export const PINBALL_LOOPS = [
+  makeRoute('isvarvet', 'Isvarvet', '#57e9ff', [
+    [245, 616, 8], [228, 592, 28], [205, 568, 54], [220, 544, 76], [266, 525, 91],
+    [313, 532, 93], [333, 555, 85], [309, 583, 72], [262, 589, 58], [233, 567, 48],
+    [252, 549, 41], [286, 555, 34], [312, 578, 26], [323, 607, 15], [318, 642, 8],
+  ], 38),
+  makeRoute('norrsken', 'Norrskensloopen', '#88fcdf', leftRoute, 18),
+  makeRoute('fjallsvang', 'Fjällsvängen', '#bf9eff', leftRoute.map(([x, y, height]) => [526 - x, y - 4, height]), 18),
+]
+
+export const PINBALL_POP_BUMPERS = [
+  { x: 195, y: 329, radius: 23, label: '❄', color: '#58eaff' },
+  { x: 264, y: 352, radius: 25, label: '❄', color: '#61cafa' },
+  { x: 333, y: 329, radius: 23, label: '❄', color: '#c19bff' },
+]
+
+export function placeBallOnPinballLoop(ball, loop, distance) {
+  let first = 0, last = loop.points.length - 1
+  while (last - first > 1) {
+    const mid = Math.floor((first + last) / 2)
+    if (loop.distances[mid] <= distance) first = mid
+    else last = mid
+  }
+  const ratio = (distance - loop.distances[first]) / (loop.distances[last] - loop.distances[first])
+  const [x, y, height] = loop.points[first], [nextX, nextY, nextHeight] = loop.points[last]
+  ball.x = x + (nextX - x) * ratio
+  ball.y = y + (nextY - y) * ratio
+  ball.loopHeight = height + (nextHeight - height) * ratio
+}

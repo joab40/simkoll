@@ -5,7 +5,8 @@ import {
 } from 'three'
 import { createPinballRenderer, formatPinballScore, PINBALL_PLAYFIELD_ART } from './pinball-art.js'
 import { buildPinballCabinet, PINBALL_CAMERA_POINTS } from './pinball-cabinet-model.js'
-import { PINBALL_BUMPERS, pinballCharge, pinballFlipperTip, pinballFrameFraction, pinballMode, pinballMultiplier } from './pinball-engine.js'
+import { PINBALL_BUMPERS, PINBALL_HEIGHT, PINBALL_WIDTH, pinballCharge, pinballFlipperTip, pinballFrameFraction, pinballMode, pinballMultiplier } from './pinball-engine.js'
+import { PINBALL_POP_BUMPERS } from './pinball-loops.js'
 import { samplePinballBall } from './pinball-playfield.js'
 
 const colors = {
@@ -21,7 +22,7 @@ const sky = new Color('#b9deff')
 const ice = new Color('#52dfff')
 const frost = new Color('#f2faff')
 const dramatic = new Set(['combo', 'multiball', 'diamond', 'midnight', 'tilt', 'nudge'])
-const bigHits = new Set(['combo', 'jackpot', 'orbit', 'multiball', 'diamond', 'midnight'])
+const bigHits = new Set(['combo', 'jackpot', 'orbit', 'loop', 'multiball', 'diamond', 'midnight'])
 
 function studioEnvironment(renderer) {
   const lights = document.createElement('canvas')
@@ -55,15 +56,12 @@ function studioEnvironment(renderer) {
   return environment
 }
 
-function fitCamera(camera, width, height, showcase = 0, sway = 0) {
+function fitCamera(camera, width, height) {
   const portrait = width / height < .94
+  const centerX = PINBALL_WIDTH / 2
   camera.aspect = width / height
-  camera.position.set(
-    portrait ? 351 : 397 + showcase * (352 + sway),
-    portrait ? 1460 : 1020 - showcase * 228,
-    portrait ? 1005 : 1500 - showcase * 112,
-  )
-  camera.lookAt(280, -12, 405)
+  camera.position.set(centerX, portrait ? 1510 : 1360, portrait ? 960 : 1320)
+  camera.lookAt(centerX, -12, PINBALL_HEIGHT / 2)
   camera.updateMatrixWorld()
   camera.updateProjectionMatrix()
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity
@@ -106,6 +104,7 @@ function placeLight(scene) {
 function disposeScene(scene) {
   const textures = new Set(), materials = new Set(), geometries = new Set()
   scene.traverse(object => {
+    if (object.isInstancedMesh) object.dispose()
     if (object.geometry) geometries.add(object.geometry)
     if (object.material) materials.add(object.material)
   })
@@ -150,6 +149,10 @@ function cabinetView(surface, canvas, gl) {
   print.colorSpace = SRGBColorSpace
   print.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy())
   const cabinet = buildPinballCabinet(scene, print)
+  const bumpers = [
+    ...cabinet.bumpers.map((model, index) => ({ model, type: 'ice', x: PINBALL_BUMPERS[index].x, bit: 1 << index })),
+    ...cabinet.popBumpers.map((model, index) => ({ model, type: 'pop', x: PINBALL_POP_BUMPERS[index].x, bit: 0 })),
+  ]
   const waves = addWaves(scene)
   const lights = placeLight(scene)
   const camera = new PerspectiveCamera(35, 1, 25, 3180)
@@ -160,7 +163,7 @@ function cabinetView(surface, canvas, gl) {
   const pose = { x: 0, y: 0, angle: 0 }
   const tone = new Color('#58ddff'), targetColor = new Color()
   const rampLiftAt = (x, z) => Math.max(cabinet.lanes[0].liftAt(x, z), cabinet.lanes[1].liftAt(x, z))
-  let width = 0, height = 0, ratio = 1, mode = 'aurora', fade = 0, opening = 0, renderedOpening = -1
+  let width = 0, height = 0, ratio = 1, mode = 'aurora', fade = 0
   let hits = [], lastHits = [], shakeAt = -Infinity
   surface.replaceChildren(canvas, overlay)
 
@@ -175,7 +178,7 @@ function cabinetView(surface, canvas, gl) {
     renderer.setSize(width, height, false)
     overlay.width = Math.round(width * ratio)
     overlay.height = Math.round(height * ratio)
-    fitCamera(camera, width, height, opening)
+    fitCamera(camera, width, height)
   }
 
   function effects(events, time) {
@@ -218,13 +221,6 @@ function cabinetView(surface, canvas, gl) {
 
   function draw(game, time, motion, phase) {
     if (!width || !height) return
-    const preview = phase === 'intro' && width / height >= .94
-    const targetView = preview ? 1 : 0
-    opening = motion && renderedOpening >= 0 ? opening + (targetView - opening) * .19 : targetView
-    if (preview || Math.abs(opening - renderedOpening) > .004) {
-      renderedOpening = opening
-      fitCamera(camera, width, height, opening, motion ? Math.sin(time / 3400) * 55 : 0)
-    }
     const next = pinballMode(game)
     if (mode !== next) { mode = next; fade = 1 }
     const variant = mode === 'aurora' && pinballMultiplier(game) >= 4 ? colors.multiball : colors[mode]
@@ -261,9 +257,9 @@ function cabinetView(surface, canvas, gl) {
       wave.material.opacity = (1 - age) * (.79 - index * .22)
     }
 
-    for (const [index, bumper] of cabinet.bumpers.entries()) {
-      const flash = motion ? hitGlow('ice', time, PINBALL_BUMPERS[index].x) : 0
-      const lit = Number(Boolean(game.bumperMask & (1 << index)))
+    for (const { model: bumper, type, x, bit } of bumpers) {
+      const flash = motion ? hitGlow(type, time, x) : 0
+      const lit = Number(Boolean(game.bumperMask & bit))
       const strike = Math.max(0, (flash - .72) / .28)
       bumper.head.position.y = -4.8 * strike * strike
       bumper.lens.emissiveIntensity = .12 + lit * .11 + flash * .38
@@ -293,17 +289,29 @@ function cabinetView(surface, canvas, gl) {
       const lit = Boolean(game.orbitMask & (1 << index))
       lane.led.emissive.copy(lane.color).lerp(tone, mode === 'aurora' ? .12 : .73)
       lane.led.emissiveIntensity = .55 + (lit ? .72 : 0) + (multiball ? .46 : 0) + hit * 1.7
-      lane.water.tint.value.copy(lane.led.emissive)
-      lane.water.flow.value = motion ? time / (multiball ? 740 : 1410) + index * .51 : index * .5
-      lane.water.surge.value = hit
+      const water = lane.water.uniforms
+      water.tint.value.copy(lane.led.emissive)
+      water.flow.value = motion ? time / (multiball ? 740 : 1410) + index * .51 : index * .5
+      water.surge.value = hit
       lane.glow.material.color.copy(lane.led.emissive)
       lane.glow.material.opacity = .45 + hit * .36
+    }
+    for (const [index, loop] of cabinet.loops.entries()) {
+      const running = game.balls.find(ball => ball.loop?.id === index)
+      const completion = motion && lastHits.findLast(event => event.type === 'loop' && event.loopId === loop.id)
+      const flash = completion ? Math.max(0, 1 - (time - completion.at) / 650) : 0
+      if (!loop.sharesRamp) {
+        loop.water.tint.value.copy(loop.color).lerp(tone, mode === 'aurora' ? .07 : .46)
+        loop.water.flow.value = motion && running ? running.loop.distance / (loop.length * .59) : .42 + index * .39
+      }
+      loop.water.surge.value = Math.max(loop.sharesRamp ? loop.water.surge.value : 0, (running ? .85 : 0) + flash * .7)
+      loop.glow.material.opacity = Math.min(1, .32 + (running ? .54 : 0) + flash * .24)
     }
     const slingHit = motion && lastHits.findLast(event => event.type === 'sling')
     for (const sling of cabinet.slings) {
       const recent = slingHit && ((slingHit.x < 264) === (sling.x < 264)) ? Math.max(0, 1 - (time - slingHit.at) / 270) : 0
       sling.led.emissive.copy(sling.color).lerp(tone, mode === 'aurora' ? .16 : .62)
-      sling.led.emissiveIntensity = .44 + recent * 2
+      sling.led.emissiveIntensity = .28 + recent * 2
     }
     for (const [index, flipper] of game.flippers.entries()) {
       const model = cabinet.flippers[index]
@@ -336,7 +344,8 @@ function cabinetView(surface, canvas, gl) {
       if (state !== model.tracked) { model.tracked = state; model.history.length = 0; model.lastTrail = -Infinity }
       if (visible) {
         const { x, y, angle } = samplePinballBall(state, fraction, pose)
-        const lift = rampLiftAt(x, y)
+        const height = state.loopHeight
+        const lift = height == null ? rampLiftAt(x, y) : (state.previousLoopHeight ?? height) * (1 - fraction) + height * fraction - 8
         model.ball.position.set(x, state.parked ? 28 : 19 + lift, y)
         model.ball.rotation.x = angle * .65
         model.shadow.position.x = x + 2.1

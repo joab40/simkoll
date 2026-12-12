@@ -2,9 +2,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   advancePinball, createPinballGame, PINBALL_BALLS, PINBALL_BUMPERS, PINBALL_JACKPOT, PINBALL_LAUNCH,
-  PINBALL_LEFT, PINBALL_NUDGE, PINBALL_ORBITS, PINBALL_STEP, PINBALL_TARGETS, pinballFrameFraction, pinballMode, pinballReady,
+  PINBALL_LEFT, PINBALL_NUDGE, PINBALL_ORBITS, PINBALL_ROUND_SECONDS, PINBALL_STEP, PINBALL_TARGETS, pinballFrameFraction, pinballMode, pinballReady,
   pinballReplay, setPinballControl, verifyPinballReplay,
 } from '../src/pinball-engine.js'
+import { PINBALL_LOOPS, PINBALL_POP_BUMPERS } from '../src/pinball-loops.js'
 import { samplePinballBall } from '../src/pinball-playfield.js'
 
 function launch(game) {
@@ -18,9 +19,9 @@ function advance(game, seconds) {
 
 test('a full round uses three balls, and fixed-tick replay reproduces its exact score', () => {
   const game = createPinballGame()
-  for (let frame = 0; frame < 60 * 45 && game.status === 'playing'; frame += 1) {
+  for (let frame = 0; frame < PINBALL_ROUND_SECONDS / PINBALL_STEP && game.status === 'playing'; frame += 1) {
     if (pinballReady(game)) launch(game)
-    advancePinball(game, 1 / 60)
+    advancePinball(game, 1 / 30)
     game.events.length = 0
   }
   assert.equal(game.status, 'over')
@@ -31,6 +32,14 @@ test('a full round uses three balls, and fixed-tick replay reproduces its exact 
   assert.equal(verifyPinballReplay({ ...replay, ticks: replay.ticks - 1 }), null)
   assert.equal(verifyPinballReplay({ ...replay, inputs: [[-1, PINBALL_LAUNCH, 1], ...replay.inputs] }), null)
   assert.equal(verifyPinballReplay({ ...replay, version: 0 }), null)
+})
+
+test('pre-update v1 replays keep their original final score', () => {
+  const replay = {
+    version: 1, ticks: 2190,
+    inputs: [0, 730, 1460].flatMap(tick => [[tick, PINBALL_LAUNCH, 1], [tick, PINBALL_LAUNCH, 0]]),
+  }
+  assert.equal(verifyPinballReplay(replay), 492)
 })
 
 test('a controlled nudge can help, three quick nudges lock the flippers for the current ball', () => {
@@ -79,6 +88,38 @@ function shootAt(game, x, y, speed = -720) {
   game.balls = [ball]
   advancePinball(game, .08)
 }
+
+test('all three loops guide the ball uphill, award their bonus on exit and feed back into play', () => {
+  for (const [index, loop] of PINBALL_LOOPS.entries()) {
+    const game = createPinballGame()
+    const ball = { x: loop.entry.x, y: loop.entry.y + 27, vx: 0, vy: -780, parked: false, spin: 0, angle: 0, still: 0 }
+    game.balls = [ball]
+    let peak = 0
+    for (let tick = 0; tick < 280 && !game.loopCounts[index]; tick += 1) {
+      advancePinball(game, PINBALL_STEP)
+      if (ball.loop) {
+        assert.equal(ball.loop.id, index)
+        peak = Math.max(peak, ball.loopHeight)
+        assert.equal(game.loopCounts[index], 0)
+      }
+    }
+    assert.ok(peak >= 90)
+    assert.equal(game.loopCounts[index], 1)
+    assert.equal(ball.loop, null)
+    assert.equal(ball.loopHeight, 8)
+    assert.ok(ball.vy > 0)
+    assert.equal(game.events.filter(event => event.type === 'loop' && event.loopId === loop.id).length, 1)
+  }
+})
+
+test('a snowflake bumper scores and bounces the ball without lighting a multiball target', () => {
+  const game = createPinballGame()
+  const bumper = PINBALL_POP_BUMPERS[1]
+  shootAt(game, bumper.x, bumper.y + bumper.radius + 11)
+  assert.ok(game.events.some(event => event.type === 'pop' && event.points > 0))
+  assert.ok(game.balls[0].vy > 0)
+  assert.equal(game.bumperMask, 0)
+})
 
 test('physical contacts activate the three different bonus modes and slow motion', () => {
   const multiball = createPinballGame()

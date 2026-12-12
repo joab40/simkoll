@@ -7,6 +7,7 @@ import {
   pinballMode, pinballMultiplier, pinballReady, pinballReplay, setPinballControl, validPinballScore,
 } from './pinball-engine.js'
 import { formatPinballScore } from './pinball-art.js'
+import { PINBALL_LOOPS } from './pinball-loops.js'
 import { createPinballCabinet } from './pinball-cabinet.js'
 import { PINBALL_MODE_NAMES } from './pinball-playfield.js'
 import './pinball-game.css'
@@ -30,7 +31,7 @@ function snapshot(game) {
   return {
     score: game.score, number: game.ballNumber, multiplier: pinballMultiplier(game), maxMultiplier: game.maxMultiplier,
     charge: pinballCharge(game), ready: pinballReady(game), tilt: game.tilt, tilted: game.tiltedAt !== null,
-    bumperMask: game.bumperMask, targetMask: game.targetMask,
+    bumperMask: game.bumperMask, targetMask: game.targetMask, loopCounts: [...game.loopCounts],
     multiballs: game.multiballs, midnightRuns: game.midnightRuns, diamondRuns: game.diamondRuns,
     mode, modeSeconds: Math.ceil((modeUntil - game.tick) * PINBALL_STEP),
     seconds: PINBALL_ROUND_SECONDS - Math.floor(game.tick * PINBALL_STEP),
@@ -46,9 +47,18 @@ function MissionPanel({ hud }) {
     <h2>Utmaningar</h2>
     <article>
       <header><h3>Aurora Multiball</h3>{hud.multiballs > 0 && <span className="pinball-unlocked">✓ {hud.multiballs}</span>}</header>
-      <p>Träffa alla tre bumprar för att få tre kulor i spel.</p>
+      <p>Träffa Start, Vänd och Under för att få tre kulor i spel.</p>
       <ul className="pinball-mission-lights" aria-label="Träffade bumprar">
         {PINBALL_BUMPERS.map((bumper, index) => <li key={bumper.label} data-lit={Boolean(hud.bumperMask & (1 << index))}>{bumper.label}</li>)}
+      </ul>
+    </article>
+    <article>
+      <h3>Loopar</h3>
+      <p>Skjut upp i mitten för Isvarvet eller snabbt genom en sidramp för att ta en övre loop.</p>
+      <ul className="pinball-mission-lights" aria-label="Körda loopar">
+        {PINBALL_LOOPS.map((loop, index) => <li key={loop.id} data-lit={hud.loopCounts[index] > 0}>
+          {loop.label}{hud.loopCounts[index] > 0 ? ' ×' + hud.loopCounts[index] : ''}
+        </li>)}
       </ul>
     </article>
     <article>
@@ -213,12 +223,13 @@ export default function PinballGame({ code, onBack, preview = false, request = a
         if (current.events.length) {
           const events = current.events.splice(0)
           graphics.effects(events, now)
-          const announcement = events.findLast(event => cues[event.type])
+          const announcement = events.findLast(event => cues[event.type] || event.type === 'loop')
           if (announcement) {
-            cue.current = { text: cues[announcement.type], until: now + 3200 }
+            const label = PINBALL_LOOPS.find(loop => loop.id === announcement.loopId)?.label
+            cue.current = { text: label ? label + '!' : cues[announcement.type], until: now + 3200 }
             setCallout(cue.current.text)
           }
-          if (preferences.current.haptic && events.some(event => ['ice', 'jackpot', 'diamond', 'midnight', 'multiball', 'tilt'].includes(event.type))) {
+          if (preferences.current.haptic && events.some(event => ['ice', 'pop', 'loop', 'jackpot', 'diamond', 'midnight', 'multiball', 'tilt'].includes(event.type))) {
             navigator.vibrate?.(events.some(event => cues[event.type] || event.type === 'tilt') ? [30, 30, 45] : 18)
           }
         }
@@ -436,7 +447,7 @@ export default function PinballGame({ code, onBack, preview = false, request = a
             <span>◈ {rival.displayName}</span><strong>{gap === 0 ? 'Lika' : formatPinballScore(Math.abs(gap)) + (gap < 0 ? ' kvar' : ' före')}</strong>
           </div>}
           <div className="pinball-stage">
-            <div ref={surface} className="pinball-stage-view" role="img" aria-label="Spelplan med två glasramper, Kallbadets isvak, simdistanser, bumprar och flipperarmar" />
+            <div ref={surface} className="pinball-stage-view" role="img" aria-label="Spelplan med två glasramper, tre loopar, Kallbadet, sex bumprar och flipperarmar" />
             <div className="pinball-play-status" aria-live="polite">
               {active && status && <span data-tilted={hud.tilted}>{status}</span>}
             </div>
