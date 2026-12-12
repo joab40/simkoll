@@ -63,7 +63,7 @@ function MissionPanel({ hud }) {
     </article>
     <article>
       <header><h3>Midnight Sun</h3>{hud.midnightRuns > 0 && <span className="pinball-unlocked">✓ {hud.midnightRuns}</span>}</header>
-      <p>Tänd alla fem distanser. Midnattssolen dubblar poängen en stund.</p>
+      <p>Rulla över alla fem distanser. Undvik sidorännorna med gula pilar. Midnattssolen dubblar poängen en stund.</p>
       <ul className="pinball-mission-lights pinball-distances" aria-label="Tända distanser">
         {PINBALL_TARGETS.map((target, index) => <li key={target.label} data-lit={Boolean(hud.targetMask & (1 << index))}>{target.label}</li>)}
       </ul>

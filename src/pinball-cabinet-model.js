@@ -259,7 +259,7 @@ function makeBumper(parent, bumper, color, steel, dark, soft, emblem) {
   const head = new Group()
   head.position.set(x, 0, z)
   parent.add(head)
-  const lens = new MeshPhysicalMaterial({ color: '#21497a', metalness: .34, roughness: .19,
+  const lens = new MeshPhysicalMaterial({ color: emblem ? '#21497a' : color, metalness: .34, roughness: .19,
     clearcoat: .94, clearcoatRoughness: .13, emissive: color, emissiveIntensity: .12 })
   const corona = mesh(head, new TorusGeometry(radius - 2.9, 2.5, 8, 40), band, 0, 27, 0)
   corona.rotation.x = Math.PI / 2
@@ -409,12 +409,13 @@ function makeTargets(parent, steel, dark, soft) {
     anchor.position.set(target.x, 8, target.y)
     anchor.rotation.y = -Math.atan2(target.slope, 44)
     parent.add(anchor)
-    roundedBox(anchor, 58, 4.7, 26, 2, steel, 0, 1.65, 0)
-    const bulb = lamp('#388ce0')
-    roundedBox(anchor, 55, 2.6, 23, 1.25, bulb, 0, 4, 0)
-    roundedBox(anchor, 50, 2.6, 18, 1.25, dark, 0, 5.3, 0)
-    sign(anchor, [[target.label, .71]], 50, 17.8, 0, 6.68, 0)
-    return { bulb, glow: lightOnDeck(parent, soft, 44, target.x, target.y, '#91daff', 0) }
+    const tint = target.x === 264 ? '#ffb22f' : '#70e9ff'
+    const bulb = lamp(tint)
+    cylinder(anchor, 31, 1, dark, 0, .35, 0, 31, 48).scale.z = .60
+    cylinder(anchor, 29, 1, steel, 0, 1, 0, 29, 48).scale.z = .59
+    cylinder(anchor, 26, 1, bulb, 0, 1.5, 0, 26, 48).scale.z = .56
+    sign(anchor, [[target.label.split(' ')[0], .85]], 44, 18, 0, 2.2, 0, { color: '#06172b' })
+    return { bulb, tint: new Color(tint), glow: lightOnDeck(parent, soft, 44, target.x, target.y, '#91daff', 0) }
   })
 }
 
@@ -550,11 +551,6 @@ function loopTrackFrames({ id, points }) {
   })
   const frames = trackFrames(samples, () => 16.8)
   if (id === 'isvarvet') {
-    // The spiral passes its own approach at similar heights. Fit both shells into that gap.
-    for (const [index, frame] of frames.entries()) {
-      const distanceFromCrossing = Math.min(Math.abs(index - 9), Math.abs(index - 53))
-      frame.width = 10 + 6.8 * easeTransition(distanceFromCrossing / 8)
-    }
     lowerTrackMouth(frames, 'entry')
   }
   lowerTrackMouth(frames, 'exit')
@@ -595,7 +591,7 @@ function makeLoop(parent, { id, label, color, length }, frames, body, soft, lane
   if (id === 'isvarvet') {
     const marker = polygon([[-12, 6], [0, -9], [12, 6], [5, 6], [0, 0], [-5, 6]])
     solid(parent, marker, .85, .45, lamp(color), center.x + 7, 8.45, center.z + 15).rotation.z = -.37
-    sign(parent, [[label.toUpperCase(), .52]], 79, 20, center.x - across.x * 51, 8.29, center.z + 7,
+    sign(parent, [[label.toUpperCase(), .52]], 65, 17, center.x - 49, 8.29, center.z + 21,
       { fill: '#132c41', border: '#284e68' })
   }
   return { id, length, color: new Color(color), glow, water: channel.uniforms, sharesRamp: Boolean(laneWater) }
@@ -664,7 +660,8 @@ function orbitLane(parent, { sections, color, gate }, upper, body, soft, label) 
 }
 
 function makeRails(parent, upper, body, soft) {
-  const guide = enamel('#2a4565', .39)
+  const inlay = enamel('#164979')
+  const guide = metal('#8ba8c9', .23)
   const profile = [[-1, -3.2], [-1, 1.7], [-.72, 4.6], [.72, 4.6], [1, 1.7], [1, -3.2]]
   for (const index of [0, 1, 2, 3, 6]) {
     const path = PINBALL_RAILS[index].map(([x, z]) => point(x, 12, z))
@@ -685,20 +682,41 @@ function makeRails(parent, upper, body, soft) {
     }
     trackProfile(parent, frames, profile, guide).castShadow = true
   }
+  const amber = lamp('#ffad29')
+  const recess = enamel('#031021')
+  for (const [x, side] of [[45, 1], [475, -1]]) {
+    roundedBox(parent, 26, 1, 152, .45, recess, x, 8.3, 621)
+    for (const z of [584, 616, 648]) {
+      const chevron = polygon([[-8, -5], [0, 1], [8, -5], [8, 0], [0, 7], [-8, 0]])
+      solid(parent, chevron, .5, .25, amber, x, 9.6, z)
+    }
+    const apron = polygon([[-13 * side, -6], [44 * side, 51], [149 * side, 115], [-13 * side, 115]])
+    solid(parent, apron, 10, 3, guide, x - 12 * side, 19, 696)
+    solid(parent, apron, 2, 1, recess, x - 12 * side, 21, 696)
+    const insert = polygon([[0, 0], [36 * side, 36], [109 * side, 82], [0, 82]])
+    solid(parent, insert, 2, 1, inlay, x - 14 * side, 23, 717)
+    screw(parent, guide, x, 25, 784, 5)
+    for (const z of [552, 615, 680]) {
+      cylinder(parent, 6, 11, guide, x - 20 * side, 19, z)
+      cylinder(parent, 4, 5, amber, x - 20 * side, 27, z)
+    }
+  }
   const signs = [[['AURORA', .40], ['MULTIBALL', .27, '#9edcff']], [['FJÄLLRUSH', .52]]]
   return PINBALL_RAMPS.map((ramp, index) => orbitLane(parent, ramp, upper[index], body, soft, signs[index]))
 }
 
 function makeSling(parent, vertices, index, steel, color) {
   const shape = polygon(vertices)
-  const plate = solid(parent, shape, 8, 2.2, enamel('#142b45', .37), 0, 19.3, 0)
+  solid(parent, shape, 6, 3.4, steel, 0, 15, 0)
+  solid(parent, shape, 3, 3, lamp('#ffad29'), 0, 18, 0)
+  const plate = solid(parent, shape, 5, 2.2, enamel('#142b45', .37), 0, 22, 0)
   plate.castShadow = true
   const led = lamp(color)
   led.color.multiplyScalar(.3)
   const centerX = (vertices[0][0] + vertices[1][0] + vertices[2][0]) / 3
   const centerZ = (vertices[0][1] + vertices[1][1] + vertices[2][1]) / 3
   const insert = polygon(vertices.slice(0, 3).map(([x, z]) => [centerX + (x - centerX) * .72, centerZ + (z - centerZ) * .8]))
-  solid(parent, insert, 1.8, .8, led, 0, 22.2, 0)
+  solid(parent, insert, 1.8, .8, led, 0, 24.5, 0)
   const mark = canvasTexture(192, 132, (ctx, width) => {
     ctx.strokeStyle = '#e8f9ff'
     ctx.lineWidth = 9
@@ -715,10 +733,10 @@ function makeSling(parent, vertices, index, steel, color) {
     ctx.fillStyle = '#e8f9ff'
     ctx.fill()
   })
-  flatPlane(parent, 48, 30, new MeshBasicMaterial({ map: mark, transparent: true, toneMapped: false, depthWrite: false }),
-    index === 0 ? 99 : 427, 23.4, 591).rotation.z = index === 0 ? -.66 : .66
-  for (const [x, z] of vertices.slice(0, 3)) screw(parent, steel, x, 22.3, z, 3.2)
-  return { led, color: new Color(color), x: index === 0 ? 99 : 427 }
+  flatPlane(parent, 28, 19, new MeshBasicMaterial({ map: mark, transparent: true, toneMapped: false, depthWrite: false }),
+    centerX, 26, centerZ).rotation.z = index === 0 ? -.66 : .66
+  for (const [x, z] of vertices.slice(0, 3)) screw(parent, steel, x, 26, z, 3.2)
+  return { led, color: new Color(color), x: centerX }
 }
 
 function makeFlipper(parent, steel, color) {
@@ -732,8 +750,8 @@ function makeFlipper(parent, steel, color) {
   shape.lineTo(0, 11.5)
   shape.absarc(0, 0, 11.5, Math.PI / 2, 3 * Math.PI / 2, false)
   shape.closePath()
-  solid(group, shape, 11, 2.1, enamel('#1a2c48', .27), 0, 0, 0).castShadow = true
-  solid(group, shape, 3, 1.15, enamel('#284661', .3), 0, 2.2, 0)
+  solid(group, shape, 11, 2.1, enamel('#975007', .23), 0, 0, 0).castShadow = true
+  solid(group, shape, 3, 1.15, enamel('#ffb40a', .21), 0, 2.2, 0)
   const led = new MeshBasicMaterial({ color, toneMapped: false })
   const inlay = new Shape()
   inlay.moveTo(15, -7)
@@ -746,7 +764,7 @@ function makeFlipper(parent, steel, color) {
   inlay.closePath()
   solid(group, inlay, 1.5, .85, led, 0, 3.48, 0)
   screw(group, steel, 1, 3, 0, 5.4)
-  return { group, led, color: new Color(color).multiplyScalar(.7) }
+  return { group, led, color: new Color(color) }
 }
 
 function makePlunger(parent, steel, dark) {
@@ -805,7 +823,7 @@ export function buildPinballCabinet(parent, printTexture) {
   const steel = metal('#657b9b', .28)
   const chrome = new MeshPhysicalMaterial({ color: '#b2cadd', metalness: .74, roughness: .22, clearcoat: .64 })
   const dark = new MeshPhysicalMaterial({ color: '#0b1425', metalness: .43, roughness: .38, clearcoat: .68 })
-  const channelShell = enamel('#1a344f', .3)
+  const channelShell = metal('#89abc5', .21)
   const soft = radialTexture()
   const colors = PINBALL_RAMPS.map(ramp => ramp.color)
   const cabinetLight = makeCabinetShell(parent, dark, soft)
@@ -820,7 +838,7 @@ export function buildPinballCabinet(parent, printTexture) {
   const jackpot = makeJackpot(parent, steel, soft)
   const targets = makeTargets(parent, steel, dark, soft)
   const slings = PINBALL_SLINGS.map((sling, index) => makeSling(parent, sling, index, steel, colors[index]))
-  const flippers = colors.map(color => makeFlipper(parent, steel, color))
+  const flippers = colors.map(() => makeFlipper(parent, steel, '#ffcb35'))
   cylinder(parent, 20.25, 3.7, steel, 264, 9.5, 797)
   disk(parent, 17, new MeshBasicMaterial({ color: '#02050e' }), 264, 11.65, 797)
   const rim = mesh(parent, new TorusGeometry(17.5, 1.65, 6, 25), lamp('#50bfff'), 264, 12.1, 797)

@@ -1,6 +1,6 @@
 import { PINBALL_ORBITS, PINBALL_RAILS, PINBALL_TARGETS } from './pinball-engine.js'
 
-export const PINBALL_BUMPER_LIGHTS = ['#72fce3', '#bd9eff', '#62b8ff']
+export const PINBALL_BUMPER_LIGHTS = ['#ff2546', '#ffb21a', '#ff2546']
 export const PINBALL_MODE_NAMES = { aurora: 'Norrsken', multiball: 'Aurora Multiball', midnight: 'Midnight Sun', diamond: 'Black Diamond' }
 
 export function samplePinballBall(ball, fraction, pose) {

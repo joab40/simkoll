@@ -79,7 +79,7 @@ function paintSling(ctx, points, palette) {
   ctx.strokeStyle = palette.steel
   ctx.stroke()
   const left = points[0][0] < 264
-  const x = left ? 99 : 427
+  const x = left ? 126 : 397
   line(ctx, [[x - 11, 598], [x, 587], [x + 11, 598]], 5, left ? palette.accent : palette.highlight)
 }
 
@@ -340,6 +340,10 @@ function paintBase(ctx, palette, image, dark, loops) {
   ctx.fillRect(48, 398, 432, 330)
   text(ctx, 'S I M K O L L', 264, 785, 17, '#e1f3ff70', 900)
 
+  for (const x of [45, 475]) {
+    box(ctx, x - 13, 548, 26, 155, 10, '#031021')
+    for (const y of [584, 616, 648]) line(ctx, [[x - 7, y - 4], [x, y + 3], [x + 7, y - 4]], 4, '#ffbd33')
+  }
   paintPlayfieldRails(ctx, palette)
   PINBALL_RAMPS.forEach((ramp, index) => paintRamp(ctx, ramp, palette, index, loops[index + 1]))
   paintLoop(ctx, loops[0])
@@ -403,15 +407,17 @@ function paintTarget(ctx, target, lit, palette) {
   ctx.translate(target.x, target.y)
   ctx.rotate(target.slope * .024)
   if (lit) glow(ctx, 0, 0, 43, palette.accent + '64')
-  box(ctx, -28, -13, 56, 27, 6, '#0b1528', palette.steel)
-  box(ctx, -26, -12, 52, 23, 5, lit ? '#2b426a' : '#162339', lit ? palette.accent : '#5485ac')
-  text(ctx, target.label, 0, -1, 14, lit ? '#f5ffff' : '#dfeeff', 850)
+  ctx.scale(1, .58)
+  circle(ctx, 0, 0, 30, '#071427')
+  circle(ctx, 0, 0, 27, lit ? '#ffc527' : target.x === 264 ? '#ffdc88' : '#9eefff')
+  ctx.scale(1, 1 / .58)
+  text(ctx, target.label.split(' ')[0], 0, 0, 15, '#06172b', 900)
   ctx.restore()
 }
 
 function paintFlipper(ctx, flipper, palette) {
   const { x, y } = flipper, tip = pinballFlipperTip(flipper)
-  const color = flipper.direction > 0 ? palette.accent : palette.highlight
+  const color = '#ffbd1e'
   const length = Math.hypot(tip.x - x, tip.y - y)
   const paddle = new Path2D()
   paddle.moveTo(0, -12)

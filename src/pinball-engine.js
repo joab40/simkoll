@@ -1,4 +1,4 @@
-import { PINBALL_LOOPS, PINBALL_POP_BUMPERS, placeBallOnPinballLoop } from './pinball-loops.js'
+import { LEGACY_LOOPS, PINBALL_LOOPS, PINBALL_POP_BUMPERS, placeBallOnPinballLoop } from './pinball-loops.js'
 
 export const PINBALL_KEY = 'norrland'
 export const PINBALL_WIDTH = 560
@@ -7,8 +7,7 @@ export const PINBALL_STEP = 1 / 120
 export const PINBALL_ROUND_SECONDS = 300
 export const PINBALL_BALLS = 3
 export const PINBALL_MAX_SCORE = 100000
-export const PINBALL_REPLAY_VERSION = 2
-const LEGACY_REPLAY_VERSION = 1
+export const PINBALL_REPLAY_VERSION = 3
 export const PINBALL_LEFT = 0
 export const PINBALL_RIGHT = 1
 export const PINBALL_LAUNCH = 2
@@ -24,7 +23,7 @@ const allBumpers = 0b111
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value))
 const length = (x, y) => Math.sqrt(x * x + y * y)
 
-export const PINBALL_RAILS = [
+const legacyRails = [
   [[184, 808], [122, 797], [68, 760], [36, 704], [23, 620], [23, 250], [33, 176], [64, 106], [113, 56], [172, 28],
     [385, 28], [446, 53], [492, 88], [526, 135], [538, 184], [539, 795]],
   [[496, 797], [496, 270], [500, 207]],
@@ -35,9 +34,21 @@ export const PINBALL_RAILS = [
   [[368, 807], [430, 791], [472, 754], [492, 711]],
 ]
 
-export const PINBALL_SLINGS = [
+const legacySlings = [
   [[72, 528], [145, 636], [88, 615], [72, 528]],
   [[454, 528], [382, 636], [440, 615], [454, 528]],
+]
+
+export const PINBALL_RAILS = [
+  legacyRails[0], legacyRails[1],
+  [[66, 565], [66, 620], [78, 652], [107, 684], [158, 719]],
+  [[453, 565], [453, 620], [442, 652], [415, 684], [371, 719]],
+  ...legacyRails.slice(4),
+]
+
+export const PINBALL_SLINGS = [
+  [[107, 532], [166, 652], [108, 614], [107, 532]],
+  [[416, 532], [363, 652], [413, 614], [416, 532]],
 ]
 
 export const PINBALL_BUMPERS = [
@@ -61,6 +72,8 @@ const railSegments = (rails, radius) => rails.flatMap(path =>
     return { x1, y1, x2, y2, radius }
   }),
 )
+const legacyWalls = railSegments(legacyRails, 4)
+const legacySlingWalls = railSegments(legacySlings, 5)
 const walls = railSegments(PINBALL_RAILS, 4)
 const slings = railSegments(PINBALL_SLINGS, 5)
 const targetSegments = PINBALL_TARGETS.map(({ x, y, slope }) =>
@@ -74,10 +87,10 @@ const newFlipper = (x, direction) => ({ x, y: 720, direction, lift: 0, delta: 0,
 export function createPinballGame({ record = true, replayVersion = PINBALL_REPLAY_VERSION } = {}) {
   return {
     tick: 0, remainder: 0, status: 'playing', score: 0, ballNumber: 1, balls: [parkedBall()],
-    flippers: [newFlipper(166, 1), newFlipper(363, -1)], controls: [false, false, false, false],
+    flippers: [newFlipper(replayVersion >= 3 ? 158 : 166, 1), newFlipper(replayVersion >= 3 ? 371 : 363, -1)], controls: [false, false, false, false],
     chargeAt: null, saveUntil: 0, saveUsed: false, tilt: 0, tiltedAt: null, lastNudge: -Infinity,
     bumperMask: 0, targetMask: 0, orbitMask: 0, multiballs: 0, midnightRuns: 0, diamondRuns: 0,
-    replayVersion, loopCounts: PINBALL_LOOPS.map(() => 0),
+    replayVersion, routes: replayVersion >= 3 ? PINBALL_LOOPS : LEGACY_LOOPS, loopCounts: PINBALL_LOOPS.map(() => 0),
     midnightUntil: 0, diamondUntil: 0, streak: 0, maxMultiplier: 1, comboUntil: 0, slowUntil: 0,
     events: [], lastHit: new Map(), inputs: record ? [] : null,
   }
@@ -112,7 +125,7 @@ function launch(game) {
   ball.launchPower = charge
   ball.vy = -(1060 + charge * 485)
   ball.vx = 0
-  if (!game.saveUsed) game.saveUntil = game.tick + ticks(6)
+  if (!game.saveUsed) game.saveUntil = game.tick + ticks(game.replayVersion >= 3 ? 2.5 : 6)
   emit(game, 'launch', ball.x, ball.y)
 }
 
@@ -171,6 +184,10 @@ function activateMultiball(game) {
   game.multiballs += 1
   game.slowUntil = game.tick + ticks(.62)
   emit(game, 'multiball', 264, 281)
+}
+
+function onTarget(target, x, y) {
+  return ((x - target.x) / 28) ** 2 + ((y - target.y) / 16) ** 2 <= 1
 }
 
 function hitTarget(game, index) {
@@ -248,12 +265,12 @@ function enterLoop(game, ball, id) {
   if (game.balls.some(other => other.loop?.id === id)) return false
   ball.loop = { id, distance: 0, speed: clamp(length(ball.vx, ball.vy) * .79, 430, 920) }
   ball.still = 0
-  placeBallOnPinballLoop(ball, PINBALL_LOOPS[id], 0)
+  placeBallOnPinballLoop(ball, game.routes[id], 0)
   return true
 }
 
 function rollThroughLoop(game, ball) {
-  const travel = ball.loop, loop = PINBALL_LOOPS[travel.id]
+  const travel = ball.loop, loop = game.routes[travel.id]
   const oldX = ball.x, oldY = ball.y
   const distance = Math.min(loop.length, travel.distance + travel.speed * PINBALL_STEP)
   placeBallOnPinballLoop(ball, loop, distance)
@@ -296,14 +313,15 @@ function playBall(game, ball, flipperSegments) {
     ball.vy = -320 - ball.launchPower * 360
   }
   const powered = game.tiltedAt === null
-  const loopsEnabled = game.replayVersion >= PINBALL_REPLAY_VERSION
+  const loopsEnabled = game.replayVersion >= 2
+  const modern = game.replayVersion >= 3
   const { entry } = PINBALL_LOOPS[0]
   if (loopsEnabled && powered && ball.vy < -380 && ball.previousY > entry.y && ball.y <= entry.y) {
     const crossingX = ball.previousX + (ball.x - ball.previousX) * ((ball.previousY - entry.y) / (ball.previousY - ball.y))
     if (Math.abs(crossingX - entry.x) < 23 && enterLoop(game, ball, 0)) return
   }
-  for (const wall of walls) collideSegment(ball, wall, .71)
-  for (const sling of slings) {
+  for (const wall of modern ? walls : legacyWalls) collideSegment(ball, wall, .71)
+  for (const sling of modern ? slings : legacySlingWalls) {
     if (collideSegment(ball, sling, .74, powered ? 280 : 0) && powered
       && scoreHit(game, ball.x < 264 ? 'sling-left' : 'sling-right', 'sling', ball.x, ball.y, 4)) {
       ball.vy = Math.min(ball.vy, -340)
@@ -321,7 +339,12 @@ function playBall(game, ball, flipperSegments) {
   }
   if (collideCircle(ball, PINBALL_JACKPOT, powered ? 360 : 0)) hitJackpot(game)
   for (let index = 0; index < targetSegments.length; index += 1) {
-    if (collideSegment(ball, targetSegments[index], .68)) hitTarget(game, index)
+    if (!modern) {
+      if (collideSegment(ball, targetSegments[index], .68)) hitTarget(game, index)
+      continue
+    }
+    const target = PINBALL_TARGETS[index]
+    if (onTarget(target, ball.x, ball.y) && !onTarget(target, ball.previousX, ball.previousY)) hitTarget(game, index)
   }
   for (let index = 0; index < PINBALL_ORBITS.length; index += 1) {
     const orbit = PINBALL_ORBITS[index]
@@ -422,7 +445,8 @@ function step(game) {
   }
   for (let index = game.balls.length - 1; index >= 0; index -= 1) {
     const ball = game.balls[index]
-    if (ball.y > PINBALL_HEIGHT + 22 || ball.x < -25 || ball.x > PINBALL_WIDTH + 25) game.balls.splice(index, 1)
+    const outlane = game.replayVersion >= 3 && ball.y > 690 && (ball.x < 81 || (ball.x > 443 && ball.x < 496))
+    if (outlane || ball.y > PINBALL_HEIGHT + 22 || ball.x < -25 || ball.x > PINBALL_WIDTH + 25) game.balls.splice(index, 1)
     else if (ball.x > 507 && ball.y >= 749 && ball.vy > 0) {
       if (ball.inChute && game.balls.length === 1) game.balls[index] = parkedBall()
       else game.balls.splice(index, 1)
@@ -457,7 +481,7 @@ export function pinballReplay(game) {
 
 // Scores are recomputed from input changes, in fixed ticks independent of device frame rate.
 export function verifyPinballReplay(replay) {
-  if ((replay?.version !== PINBALL_REPLAY_VERSION && replay?.version !== LEGACY_REPLAY_VERSION) || !Number.isSafeInteger(replay.ticks)
+  if (![1, 2, PINBALL_REPLAY_VERSION].includes(replay?.version) || !Number.isSafeInteger(replay.ticks)
     || replay.ticks < 1 || replay.ticks > maxTicks || !Array.isArray(replay.inputs)
     || replay.inputs.length < 2 || replay.inputs.length > maxInputs) return null
   let previousTick = -1

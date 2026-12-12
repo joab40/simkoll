@@ -16,7 +16,7 @@ const colors = {
   diamond: new Color('#d9a1ff'),
 }
 const sun = new Color('#ffc251')
-const blue = new Color('#3c77a9')
+const gold = new Color('#ffb311')
 const ivory = new Color('#daefff')
 const sky = new Color('#b9deff')
 const ice = new Color('#52dfff')
@@ -278,10 +278,10 @@ function cabinetView(surface, canvas, gl) {
     cabinet.jackpot.frost.emissiveIntensity = .42 + jackpotFlash * .85
     for (const [index, target] of cabinet.targets.entries()) {
       const lit = Boolean(game.targetMask & (1 << index))
-      target.bulb.color.copy(lit ? tone : blue)
-      target.bulb.emissive.copy(tone)
+      target.bulb.color.copy(lit ? gold : target.tint)
+      target.bulb.emissive.copy(lit ? gold : target.tint)
       target.bulb.emissiveIntensity = lit ? 1.4 : .15
-      target.glow.material.color.copy(tone)
+      target.glow.material.color.copy(gold)
       target.glow.material.opacity = lit ? .82 : 0
     }
     for (const [index, lane] of cabinet.lanes.entries()) {

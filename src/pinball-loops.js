@@ -32,7 +32,7 @@ function makeRoute(id, label, color, points, bonus) {
   }
 }
 
-export const PINBALL_LOOPS = [
+export const LEGACY_LOOPS = [
   makeRoute('isvarvet', 'Isvarvet', '#57e9ff', [
     [245, 616, 8], [228, 592, 28], [205, 568, 54], [220, 544, 76], [266, 525, 91],
     [313, 532, 93], [333, 555, 85], [309, 583, 72], [262, 589, 58], [233, 567, 48],
@@ -40,6 +40,17 @@ export const PINBALL_LOOPS = [
   ], 38),
   makeRoute('norrsken', 'Norrskensloopen', '#88fcdf', leftRoute, 18),
   makeRoute('fjallsvang', 'Fjällsvängen', '#bf9eff', leftRoute.map(([x, y, height]) => [526 - x, y - 4, height]), 18),
+]
+
+export const PINBALL_LOOPS = [
+  makeRoute('isvarvet', 'Isvarvet', '#57e9ff', [
+    [245, 616, 8], [218, 597, 22], [198, 572, 41], [200, 540, 62],
+    [227, 514, 79], [267, 505, 90], [308, 515, 94], [335, 540, 89],
+    [336, 571, 80], [312, 594, 71], [275, 597, 62], [247, 582, 52],
+    [247, 559, 43], [269, 548, 35], [293, 561, 27], [310, 596, 17],
+    [318, 636, 8],
+  ], 38),
+  ...LEGACY_LOOPS.slice(1),
 ]
 
 export const PINBALL_POP_BUMPERS = [
