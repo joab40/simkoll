@@ -3,26 +3,23 @@ import {
   Matrix4, Mesh, MeshBasicMaterial, PCFShadowMap, PerspectiveCamera, PMREMGenerator, PointLight, RingGeometry, Scene, SRGBColorSpace, TextureLoader,
   Vector3, WebGLRenderer,
 } from 'three'
-import { createPinballRenderer, formatPinballScore, PINBALL_ART } from './pinball-art.js'
-import { buildPinballCabinet, PINBALL_CABINET_LIMITS } from './pinball-cabinet-model.js'
-import { buildFrostfjallArena } from './pinball-frostfjall.js'
-import { PINBALL_BUMPERS, pinballCharge, pinballFlipperTip, pinballMode, pinballMultiplier } from './pinball-engine.js'
+import { createPinballRenderer, formatPinballScore, PINBALL_PLAYFIELD_ART } from './pinball-art.js'
+import { buildPinballCabinet, PINBALL_CAMERA_POINTS } from './pinball-cabinet-model.js'
+import { PINBALL_BUMPERS, pinballCharge, pinballFlipperTip, pinballFrameFraction, pinballMode, pinballMultiplier } from './pinball-engine.js'
+import { samplePinballBall } from './pinball-playfield.js'
 
 const colors = {
-  aurora: new Color('#58ddff'),
-  multiball: new Color('#b8adff'),
+  aurora: new Color('#62ebff'),
+  multiball: new Color('#ab92ff'),
   midnight: new Color('#ffcf7e'),
   diamond: new Color('#d9a1ff'),
 }
-const gold = new Color('#ffc251')
-const blue = new Color('#1c5fa6')
+const sun = new Color('#ffc251')
+const blue = new Color('#3c77a9')
 const ivory = new Color('#daefff')
 const sky = new Color('#b9deff')
 const ice = new Color('#52dfff')
 const frost = new Color('#f2faff')
-const blueHour = new Color('#5681bc')
-const sunlight = new Color('#c0834a')
-const violet = new Color('#31417f')
 const dramatic = new Set(['combo', 'multiball', 'diamond', 'midnight', 'tilt', 'nudge'])
 const bigHits = new Set(['combo', 'jackpot', 'orbit', 'multiball', 'diamond', 'midnight'])
 
@@ -33,15 +30,15 @@ function studioEnvironment(renderer) {
   const ctx = lights.getContext('2d')
   const room = ctx.createLinearGradient(0, 0, 0, lights.height)
   room.addColorStop(0, '#142438')
-  room.addColorStop(.38, '#0f2c4b')
-  room.addColorStop(.52, '#1b2533')
+  room.addColorStop(.38, '#17213f')
+  room.addColorStop(.52, '#152742')
   room.addColorStop(.67, '#07090e')
   room.addColorStop(1, '#17213c')
   ctx.fillStyle = room
   ctx.fillRect(0, 0, 768, 384)
   for (const [x, y, w, h, light] of [
-    [107, 92, 113, 44, '#fbf7f0'], [385, 83, 177, 24, '#f4fcff'], [589, 115, 47, 105, '#83e7ff'],
-    [265, 126, 28, 94, '#ffc76d'], [731, 97, 36, 71, '#c6e4ff'], [113, 255, 91, 13, '#64a1dc'],
+    [107, 92, 113, 44, '#dedbff'], [385, 83, 177, 24, '#f4fcff'], [589, 115, 47, 105, '#83e7ff'],
+    [265, 126, 27, 98, '#a384ff'], [731, 97, 36, 71, '#c6e4ff'], [113, 255, 91, 13, '#399ddd'],
   ]) {
     ctx.shadowColor = light
     ctx.shadowBlur = 17
@@ -60,24 +57,24 @@ function studioEnvironment(renderer) {
 
 function fitCamera(camera, width, height, showcase = 0, sway = 0) {
   const portrait = width / height < .94
-  const { left, right, far, near, top, bottom } = PINBALL_CABINET_LIMITS
-  const focus = new Vector3(280, 0, 405)
   camera.aspect = width / height
-  camera.position.set(280 + showcase * (235 + sway), portrait ? 1660 : 1140 - showcase * 190, portrait ? 785 : 1650 + showcase * 95)
-  camera.lookAt(focus)
+  camera.position.set(
+    portrait ? 351 : 397 + showcase * (352 + sway),
+    portrait ? 1460 : 1020 - showcase * 228,
+    portrait ? 1005 : 1500 - showcase * 112,
+  )
+  camera.lookAt(280, -12, 405)
   camera.updateMatrixWorld()
   camera.updateProjectionMatrix()
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity
   const point = new Vector3()
-  for (const x of [left, right]) for (const z of [far, near]) {
-    for (const y of [bottom, top]) {
-      point.set(x, y, z).project(camera)
-      minX = Math.min(minX, point.x); maxX = Math.max(maxX, point.x)
-      minY = Math.min(minY, point.y); maxY = Math.max(maxY, point.y)
-    }
+  for (const anchor of PINBALL_CAMERA_POINTS) {
+    point.copy(anchor).project(camera)
+    minX = Math.min(minX, point.x); maxX = Math.max(maxX, point.x)
+    minY = Math.min(minY, point.y); maxY = Math.max(maxY, point.y)
   }
-  const scale = Math.min(1.97 / (maxX - minX), 1.97 / (maxY - minY))
-  const verticalScale = portrait ? Math.min(scale * 1.21, 1.97 / (maxY - minY)) : scale
+  const scale = Math.min(1.91 / (maxX - minX), 1.94 / (maxY - minY))
+  const verticalScale = portrait ? Math.min(scale * 1.11, 1.94 / (maxY - minY)) : scale
   const center = new Matrix4().makeTranslation(-(minX + maxX) / 2, -(minY + maxY) / 2, 0)
   camera.projectionMatrix.premultiply(center).premultiply(new Matrix4().makeScale(scale, verticalScale, 1))
   camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert()
@@ -96,10 +93,13 @@ function placeLight(scene) {
   const rim = new DirectionalLight('#2fc5ff', 2.2)
   rim.position.set(680, 380, -430)
   rim.target.position.set(280, 0, 330)
-  const practical = new PointLight('#ff9a3e', 52000, 380, 2)
-  practical.position.set(270, 122, 102)
+  const practical = new PointLight('#67c8ff', 48500, 380, 2)
+  practical.position.set(253, 117, 91)
+  const apron = new DirectionalLight('#7288e3', 1.7)
+  apron.position.set(610, 100, 985)
+  apron.target.position.set(280, -46, 825)
   const follow = new PointLight('#b0a7ff', 0, 235, 2)
-  scene.add(ambient, main, main.target, rim, rim.target, practical, follow)
+  scene.add(ambient, main, main.target, rim, rim.target, apron, apron.target, practical, follow)
   return { ambient, main, rim, practical, follow }
 }
 
@@ -146,10 +146,9 @@ function cabinetView(surface, canvas, gl) {
   const environment = studioEnvironment(renderer)
   scene.environment = environment.texture
   scene.environmentIntensity = 1.1
-  const print = new TextureLoader().load(PINBALL_ART + '/pool-print.jpg')
+  const print = new TextureLoader().load(PINBALL_PLAYFIELD_ART)
   print.colorSpace = SRGBColorSpace
   print.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy())
-  const arena = buildFrostfjallArena(scene)
   const cabinet = buildPinballCabinet(scene, print)
   const waves = addWaves(scene)
   const lights = placeLight(scene)
@@ -157,8 +156,10 @@ function cabinetView(surface, canvas, gl) {
   const overlay = document.createElement('canvas')
   overlay.className = 'pinball-sparks'
   const ctx = overlay.getContext('2d')
-  const sample = new Vector3(), projected = new Vector3()
+  const projected = new Vector3()
+  const pose = { x: 0, y: 0, angle: 0 }
   const tone = new Color('#58ddff'), targetColor = new Color()
+  const rampLiftAt = (x, z) => Math.max(cabinet.lanes[0].liftAt(x, z), cabinet.lanes[1].liftAt(x, z))
   let width = 0, height = 0, ratio = 1, mode = 'aurora', fade = 0, opening = 0, renderedOpening = -1
   let hits = [], lastHits = [], shakeAt = -Infinity
   surface.replaceChildren(canvas, overlay)
@@ -169,7 +170,8 @@ function cabinetView(surface, canvas, gl) {
     width = w
     height = h
     ratio = Math.min(window.devicePixelRatio || 1, width < 550 ? 1.5 : 1.75)
-    renderer.setPixelRatio(ratio)
+    // Keep fullscreen and high-DPI screens within a predictable fill-rate budget.
+    renderer.setPixelRatio(Math.min(ratio, Math.sqrt(1_250_000 / (w * h))))
     renderer.setSize(width, height, false)
     overlay.width = Math.round(width * ratio)
     overlay.height = Math.round(height * ratio)
@@ -198,7 +200,7 @@ function cabinetView(surface, canvas, gl) {
     ctx.textBaseline = 'middle'
     for (const event of hits) {
       const age = (time - event.at) / 910
-      projected.set(event.x, 33, event.y).project(camera)
+      projected.set(event.x, 33 + rampLiftAt(event.x, event.y), event.y).project(camera)
       const x = Math.max(39, Math.min(width - 39, (projected.x / 2 + .5) * width))
       const y = Math.max(15, (.5 - projected.y / 2) * height - (motion ? age * 29 : 7))
       const value = '+' + formatPinballScore(event.points)
@@ -206,9 +208,9 @@ function cabinetView(surface, canvas, gl) {
       ctx.globalAlpha = Math.min(1, (1 - age) * 2.5)
       ctx.beginPath()
       ctx.roundRect(x - labelWidth / 2, y - 10, labelWidth, 20, 6)
-      ctx.fillStyle = '#061329e9'
+      ctx.fillStyle = '#0b1528ed'
       ctx.fill()
-      ctx.fillStyle = event.type === 'jackpot' ? '#ffd37f' : '#f3fcff'
+      ctx.fillStyle = event.type === 'jackpot' ? '#99f7ff' : '#f3fcff'
       ctx.fillText(value, x, y)
     }
     ctx.globalAlpha = 1
@@ -236,19 +238,18 @@ function cabinetView(surface, canvas, gl) {
       deck.summer.value = Number(midnight)
       deck.night.value = Number(diamond)
     }
-    lights.ambient.intensity = 1.65 - deck.night.value * 1.11
-    lights.ambient.color.copy(sky).lerp(gold, deck.summer.value * .64)
-    lights.main.intensity = 2.72 - deck.night.value * 1.97
-    lights.main.color.copy(ivory).lerp(gold, deck.summer.value * .62)
+    lights.ambient.intensity = 1.09 - deck.night.value * .66
+    lights.ambient.color.copy(sky).lerp(sun, deck.summer.value * .64)
+    lights.main.intensity = 2.59 - deck.night.value * 1.69
+    lights.main.color.copy(ivory).lerp(sun, deck.summer.value * .62)
     lights.rim.color.copy(tone)
     lights.rim.intensity = 1.7 + pinballMultiplier(game) * .17 + fade
-    lights.practical.color.copy(gold).lerp(tone, deck.night.value)
-    lights.practical.intensity = diamond ? 30000 : 72000
+    lights.practical.color.copy(tone)
+    const jackpotFlash = motion ? hitGlow('jackpot', time) : 0
+    lights.practical.intensity = (diamond ? 32000 : 47000) + 58000 * jackpotFlash
     cabinet.arrows.color.copy(tone).lerp(ivory, Math.min(.38, pinballMultiplier(game) * .038 + fade * .24))
-    arena.ground.material.color.copy(blueHour).lerp(sunlight, deck.summer.value * .82).lerp(violet, deck.night.value * .86)
-    arena.snow.visible = motion && !midnight
-    arena.snow.position.x = Math.sin(time / 3300) * 16
-    arena.snow.position.y = Math.sin(time / 1910) * 11
+    cabinet.cabinetLight.color.copy(tone).lerp(ivory, .29)
+    cabinet.drawRaceDisplay(mode, game.targetMask)
     const dramaticHit = lastHits.findLast(event => bigHits.has(event.type))
     for (const [index, wave] of waves.entries()) {
       const age = dramaticHit ? (time - dramaticHit.at - index * 106) / 760 : -1
@@ -261,51 +262,70 @@ function cabinetView(surface, canvas, gl) {
     }
 
     for (const [index, bumper] of cabinet.bumpers.entries()) {
-      const flash = hitGlow('ice', time, PINBALL_BUMPERS[index].x)
+      const flash = motion ? hitGlow('ice', time, PINBALL_BUMPERS[index].x) : 0
       const lit = Number(Boolean(game.bumperMask & (1 << index)))
+      const strike = Math.max(0, (flash - .72) / .28)
+      bumper.head.position.y = -4.8 * strike * strike
+      bumper.lens.emissiveIntensity = .12 + lit * .11 + flash * .38
       bumper.band.emissive.copy(bumper.baseColor).lerp(tone, diamond ? .72 : .17)
-      bumper.band.emissiveIntensity = .37 + lit * .88 + (motion ? flash * 1.4 : 0)
-      bumper.glow.material.opacity = .24 + lit * .39 + (motion ? flash * .4 : 0)
+      bumper.band.emissiveIntensity = .52 + lit * .92 + flash * 1.65
+      bumper.glow.material.color.copy(bumper.band.emissive)
+      bumper.glow.material.opacity = .29 + lit * .38 + flash * .4
     }
-    const jackpotFlash = hitGlow('jackpot', time)
     cabinet.jackpot.ring.emissive.copy(tone)
-    cabinet.jackpot.ring.emissiveIntensity = .93 + (motion ? jackpotFlash : 0) + (multiball ? .7 : 0)
+    cabinet.jackpot.ring.emissiveIntensity = .93 + jackpotFlash + (multiball ? .7 : 0)
     cabinet.jackpot.glow.material.color.copy(tone)
-    cabinet.jackpot.glow.material.opacity = .67 + (motion ? jackpotFlash * .28 : 0)
+    cabinet.jackpot.glow.material.opacity = .67 + jackpotFlash * .28
+    cabinet.jackpot.water.tint.value.copy(ice).lerp(tone, .65)
+    cabinet.jackpot.water.flow.value = motion ? time / 1150 : 0
+    cabinet.jackpot.water.surge.value = jackpotFlash
+    cabinet.jackpot.frost.emissiveIntensity = .42 + jackpotFlash * .85
     for (const [index, target] of cabinet.targets.entries()) {
       const lit = Boolean(game.targetMask & (1 << index))
-      target.bulb.color.copy(lit ? gold : blue)
-      target.bulb.emissive.copy(lit ? gold : tone)
-      target.bulb.emissiveIntensity = lit ? 1 : .16
-      target.label.material.color.set(lit ? '#65421c' : '#ffffff')
-      target.glow.material.opacity = lit ? .74 : 0
+      target.bulb.color.copy(lit ? tone : blue)
+      target.bulb.emissive.copy(tone)
+      target.bulb.emissiveIntensity = lit ? 1.4 : .15
+      target.glow.material.color.copy(tone)
+      target.glow.material.opacity = lit ? .82 : 0
     }
     for (const [index, lane] of cabinet.lanes.entries()) {
-      const hit = hitGlow('orbit', time)
+      const hit = motion ? hitGlow('orbit', time, lane.gate.x) : 0
       const lit = Boolean(game.orbitMask & (1 << index))
-      lane.led.emissive.copy(tone)
-      lane.led.emissiveIntensity = .85 + (lit ? .65 : 0) + (multiball ? .51 : 0) + (motion ? hit : 0)
-      const progress = motion ? (time / (multiball ? 560 : 1440) + index * .51) % 1 : .48
-      lane.curve.getPointAt(progress, sample)
-      lane.runner.position.x = sample.x
-      lane.runner.position.z = sample.z
-      lane.runner.material.color.copy(tone)
-      lane.runner.material.opacity = motion ? .52 + hit * .4 : .44
+      lane.led.emissive.copy(lane.color).lerp(tone, mode === 'aurora' ? .12 : .73)
+      lane.led.emissiveIntensity = .55 + (lit ? .72 : 0) + (multiball ? .46 : 0) + hit * 1.7
+      lane.water.tint.value.copy(lane.led.emissive)
+      lane.water.flow.value = motion ? time / (multiball ? 740 : 1410) + index * .51 : index * .5
+      lane.water.surge.value = hit
+      lane.glow.material.color.copy(lane.led.emissive)
+      lane.glow.material.opacity = .45 + hit * .36
+    }
+    const slingHit = motion && lastHits.findLast(event => event.type === 'sling')
+    for (const sling of cabinet.slings) {
+      const recent = slingHit && ((slingHit.x < 264) === (sling.x < 264)) ? Math.max(0, 1 - (time - slingHit.at) / 270) : 0
+      sling.led.emissive.copy(sling.color).lerp(tone, mode === 'aurora' ? .16 : .62)
+      sling.led.emissiveIntensity = .44 + recent * 2
     }
     for (const [index, flipper] of game.flippers.entries()) {
       const model = cabinet.flippers[index]
       const tip = pinballFlipperTip(flipper)
-      model.position.set(flipper.x, 20.5, flipper.y)
-      model.rotation.y = -Math.atan2(tip.y - flipper.y, tip.x - flipper.x)
+      model.group.position.set(flipper.x, 20.5, flipper.y)
+      model.group.rotation.y = -Math.atan2(tip.y - flipper.y, tip.x - flipper.x)
+      model.led.color.copy(model.color).lerp(tone, mode === 'aurora' ? .11 : .48).lerp(ivory, flipper.lift * .65)
     }
     const charge = pinballCharge(game)
-    cabinet.plunger.spring.position.z = 764 + charge * 11.5
-    cabinet.plunger.spring.scale.z = 1 - charge * .26
-    cabinet.plunger.tip.position.z = 798 + charge * 7
-    cabinet.plunger.handle.position.z = 809 + charge * 7
+    const { meter, tip, handle } = cabinet.plunger
+    meter.visible = charge > 0
+    meter.scale.z = Math.max(.001, charge)
+    meter.position.z = 791 - charge * 43
+    tip.position.z = 798 + charge * 7
+    handle.position.z = 809 + charge * 7
     const first = game.balls[0]
+    const fraction = pinballFrameFraction(game)
     lights.follow.intensity = diamond && first ? 183000 : 0
-    if (first) lights.follow.position.set(first.x, 96, first.y)
+    if (diamond && first) {
+      samplePinballBall(first, fraction, pose)
+      lights.follow.position.set(pose.x, 96, pose.y)
+    }
     const wakeColor = targetColor.copy(ice).lerp(tone, .63)
     for (const [index, model] of cabinet.balls.entries()) {
       const state = game.balls[index]
@@ -313,24 +333,29 @@ function cabinetView(surface, canvas, gl) {
       model.ball.visible = visible
       model.shadow.visible = visible
       model.pool.visible = visible && diamond
-      if (state !== model.tracked) { model.tracked = state; model.history.length = 0 }
+      if (state !== model.tracked) { model.tracked = state; model.history.length = 0; model.lastTrail = -Infinity }
       if (visible) {
-        model.ball.position.set(state.x, state.parked ? 28 : 19, state.y)
-        model.ball.rotation.x = state.angle * .65
-        model.shadow.position.x = state.x + 2.1
-        model.shadow.position.z = state.y + 2.9
-        model.pool.position.x = state.x
-        model.pool.position.z = state.y
-        if (motion && !state.parked) {
-          model.history.unshift([state.x, state.y])
+        const { x, y, angle } = samplePinballBall(state, fraction, pose)
+        const lift = rampLiftAt(x, y)
+        model.ball.position.set(x, state.parked ? 28 : 19 + lift, y)
+        model.ball.rotation.x = angle * .65
+        model.shadow.position.x = x + 2.1
+        model.shadow.position.y = 8.3 + lift
+        model.shadow.position.z = y + 2.9
+        model.pool.position.x = x
+        model.pool.position.z = y
+        if (motion && !state.parked && phase === 'playing' && time - model.lastTrail >= 15) {
+          model.lastTrail = time
+          model.history.unshift([x, y, lift, time])
           if (model.history.length > model.wake.length + 1) model.history.pop()
         }
       }
       for (const [trailIndex, wake] of model.wake.entries()) {
         const trail = model.history[trailIndex + 1]
-        wake.visible = Boolean(visible && motion && trail && !state.parked && state.vx * state.vx + state.vy * state.vy > 46000)
+        wake.visible = Boolean(visible && motion && trail && time - trail[3] < 145 && !state.parked && state.vx * state.vx + state.vy * state.vy > 46000)
         if (!wake.visible) continue
         wake.position.x = trail[0]
+        wake.position.y = 8.5 + trail[2]
         wake.position.z = trail[1]
         wake.material.color.copy(wakeColor)
         wake.material.opacity = .78 - trailIndex * .1

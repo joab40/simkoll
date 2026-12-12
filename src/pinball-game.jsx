@@ -6,15 +6,15 @@ import {
   PINBALL_NUDGE, PINBALL_RIGHT, PINBALL_ROUND_SECONDS, PINBALL_STEP, PINBALL_TARGETS, pinballCharge,
   pinballMode, pinballMultiplier, pinballReady, pinballReplay, setPinballControl, validPinballScore,
 } from './pinball-engine.js'
-import { formatPinballScore, PINBALL_ART } from './pinball-art.js'
+import { formatPinballScore } from './pinball-art.js'
 import { createPinballCabinet } from './pinball-cabinet.js'
+import { PINBALL_MODE_NAMES } from './pinball-playfield.js'
 import './pinball-game.css'
 
 const controls = {
   ArrowLeft: PINBALL_LEFT, KeyA: PINBALL_LEFT, ArrowRight: PINBALL_RIGHT, KeyD: PINBALL_RIGHT,
   Space: PINBALL_LAUNCH, ArrowUp: PINBALL_LAUNCH, KeyT: PINBALL_NUDGE, ArrowDown: PINBALL_NUDGE,
 }
-const modes = { aurora: 'Norrsken', multiball: 'Aurora Multiball', midnight: 'Midnight Sun', diamond: 'Black Diamond' }
 const cues = {
   saved: 'Kulräddning! Skjut iväg kulan igen.',
   combo: '×6-kombo!',
@@ -60,7 +60,7 @@ function MissionPanel({ hud }) {
     </article>
     <article className="pinball-secret">
       <header><h3>{hud.diamondRuns ? 'Black Diamond' : 'Hemlig kombination'}</h3>{hud.diamondRuns > 0 && <span className="pinball-unlocked">✓ {hud.diamondRuns}</span>}</header>
-      <p>{hud.diamondRuns ? 'Båda Fjällrush-ramperna och Isvak i samma kula ger tredubbel bonus.' : 'Ledtråd: båda fjällramperna leder till Isvak.'}</p>
+      <p>{hud.diamondRuns ? 'Båda ramperna och Isvak i samma kula ger tredubbel bonus.' : 'Båda ramperna leder till Isvak.'}</p>
     </article>
   </section>
 }
@@ -68,7 +68,7 @@ function MissionPanel({ hud }) {
 function Leaderboard({ board, boardError, reload, preview, scope, setScope, ghost, setGhost, rivals, testBest }) {
   const rows = board?.[scope]?.leaderboard ?? []
   return <section className="pinball-panel pinball-ranking" aria-label="Topplista">
-    <header><h2>{preview ? 'Ditt testrekord' : 'Topplista'}</h2><span aria-hidden="true">♛</span></header>
+    <h2>{preview ? 'Ditt testrekord' : 'Topplista'}</h2>
     {preview ? <p className="pinball-test-best"><strong>{formatPinballScore(testBest)}</strong> <span>poäng i den här sessionen</span></p> : <>
       <div className="pinball-board-tabs" aria-label="Välj topplista">
         <button type="button" aria-pressed={scope === 'weekly'} onClick={() => setScope('weekly')}>Veckan</button>
@@ -229,7 +229,7 @@ export default function PinballGame({ code, onBack, preview = false, request = a
         cue.current = { text: '', until: 0 }
         setCallout('')
       }
-      if (now - lastPaint >= (active ? 14 : 35)) {
+      if (active || now - lastPaint >= 33) {
         lastPaint = now
         graphics.draw(game.current, now, preferences.current.effects, phaseRef.current)
       }
@@ -338,7 +338,8 @@ export default function PinballGame({ code, onBack, preview = false, request = a
     await exitBalanceFullscreen(machine.current, document).catch(() => {})
     if (mounted.current) {
       setFullscreen('')
-      fullscreenButton.current?.focus({ preventScroll: true })
+      const target = phaseRef.current === 'playing' ? machine.current : fullscreenButton.current
+      target?.focus({ preventScroll: true })
     }
   }, [])
 
@@ -403,7 +404,7 @@ export default function PinballGame({ code, onBack, preview = false, request = a
   const launch = controlEvents(PINBALL_LAUNCH)
   const firstBall = phase === 'intro'
 
-  return <section className="pinball-page" data-mode={hud.mode} data-focus={phoneFocus} data-motion={effects}
+  return <section className="pinball-page" data-mode={hud.mode} data-focus={phoneFocus} data-fullscreen={fullscreen} data-motion={effects}
     style={{ '--pinball-aurora-strength': .22 + (hud.multiplier - 1) * .14, '--pinball-aurora-hue': (hud.multiplier - 1) * 21 + 'deg' }}>
     <div className="pinball-page-header">
       <button type="button" className="pinball-back" onClick={onBack}>← Tillbaka</button>
@@ -416,26 +417,26 @@ export default function PinballGame({ code, onBack, preview = false, request = a
         aria-label="Flipper. Vänster och höger pil styr flippers. Håll mellanslag och släpp för att skjuta. T knuffar. P pausar."
         onKeyDown={keyDown} onKeyUp={event => release(event.code)} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) clearHeld() }}>
         <div className="pinball-machine-inner">
-          <div className="pinball-backbox">
-            <div className="pinball-backglass" aria-hidden="true">
-              <img src={PINBALL_ART + '/championship.png'} alt="" width="600" height="400" />
+          <div className="pinball-display">
+            <div className="pinball-digits"><span>Poäng</span><strong>{formatPinballScore(hud.score)}</strong></div>
+            <div className="pinball-multiplier"><span>Multiplikator</span><strong>×{hud.multiplier}</strong></div>
+            <div className="pinball-balls" aria-label={'Kula ' + hud.number + ' av ' + PINBALL_BALLS}>
+              <span>Kulor</span><span className="pinball-ball-lights" aria-hidden="true">
+                {Array.from({ length: PINBALL_BALLS }, (_, index) => <i key={index} data-used={index + 1 < hud.number} />)}
+              </span>
             </div>
-            <div className="pinball-display">
-              <div className="pinball-digits"><span>Poäng</span><strong>{formatPinballScore(hud.score)}</strong></div>
-              <div className="pinball-multiplier"><span>Multiplikator</span><strong>×{hud.multiplier}</strong></div>
-              <div className="pinball-balls" aria-label={'Kula ' + hud.number + ' av ' + PINBALL_BALLS}>
-                <span>Kulor</span><span className="pinball-ball-lights" aria-hidden="true">
-                  {Array.from({ length: PINBALL_BALLS }, (_, index) => <i key={index} data-used={index + 1 < hud.number} />)}
-                </span>
-              </div>
-            </div>
+            <button type="button" ref={fullscreenButton} className="pinball-expand" onClick={toggleFullscreen}
+              aria-label={fullscreen ? 'Stäng helskärm' : 'Visa spelet i helskärm'} aria-pressed={Boolean(fullscreen)}>
+              <span aria-hidden="true">{fullscreen ? '↙' : '⛶'}</span>
+              <span>{fullscreen ? 'Stäng' : 'Helskärm'}</span>
+            </button>
           </div>
           {rival && <div className="pinball-ghost-meter">
             <div className="pinball-ghost-track" style={{ '--pinball-ghost-fill': Math.min(100, hud.score / rival.score * 100) + '%' }} />
             <span>◈ {rival.displayName}</span><strong>{gap === 0 ? 'Lika' : formatPinballScore(Math.abs(gap)) + (gap < 0 ? ' kvar' : ' före')}</strong>
           </div>}
           <div className="pinball-stage">
-            <div ref={surface} className="pinball-stage-view" role="img" aria-label="Spelplan med simdistanser, bumprar, glasramper och två flipperarmar" />
+            <div ref={surface} className="pinball-stage-view" role="img" aria-label="Spelplan med två glasramper, Kallbadets isvak, simdistanser, bumprar och flipperarmar" />
             <div className="pinball-play-status" aria-live="polite">
               {active && status && <span data-tilted={hud.tilted}>{status}</span>}
             </div>
@@ -455,7 +456,7 @@ export default function PinballGame({ code, onBack, preview = false, request = a
             </div>}
           </div>
           <div className="pinball-condition">
-            <span data-mode-label={hud.mode}>{modes[hud.mode]} {hud.modeSeconds > 0 && <small>{hud.modeSeconds} s</small>}</span>
+            <span data-mode-label={hud.mode}>{PINBALL_MODE_NAMES[hud.mode]} {hud.modeSeconds > 0 && <small>{hud.modeSeconds} s</small>}</span>
             <span>{active && hud.ready ? 'Håll och släpp för att skjuta' : <>Rekord <strong>{best ? formatPinballScore(best) : '–'}</strong></>}</span>
             <span aria-label="Återstående speltid">{displayTime(hud.seconds)}</span>
           </div>
@@ -471,7 +472,7 @@ export default function PinballGame({ code, onBack, preview = false, request = a
               onClick={event => {
                 if (event.detail === 0 && firstBall) start()
                 launch.onClick(event)
-              }}>{firstBall ? 'Spela' : 'Start'}</button>
+              }}>{firstBall ? 'Spela' : 'Skjut'}</button>
               : <button type="button" data-pinball-control={PINBALL_NUDGE} className="pinball-nudge" aria-label="Knuffa spelplanen" disabled={!active || hud.tilted} {...controlEvents(PINBALL_NUDGE)}>
                 Knuff <meter min="0" max="1" value={hud.tilt} aria-label="Tiltnivå" />
               </button>}
@@ -480,8 +481,7 @@ export default function PinballGame({ code, onBack, preview = false, request = a
           <div className="pinball-toolbar">
             <button type="button" onClick={active ? pause : resume} disabled={!active && phase !== 'paused'}>{phase === 'paused' ? '▶ Fortsätt' : 'Ⅱ Paus'}</button>
             <button type="button" onClick={() => { if (!options) pause(); setOptions(value => !value) }} aria-expanded={options}>Inställningar</button>
-            {phoneFocus ? <button type="button" onClick={openOverview}>← Översikt</button>
-              : <button type="button" ref={fullscreenButton} onClick={toggleFullscreen}>{fullscreen ? '↙ Stäng helskärm' : '⛶ Helskärm'}</button>}
+            {phoneFocus && !fullscreen && <button type="button" onClick={openOverview}>← Översikt</button>}
           </div>
           {options && <div className="pinball-options">
             <label><input type="checkbox" checked={effects} onChange={event => setEffects(event.target.checked)} /> Rörelseeffekter</label>

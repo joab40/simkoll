@@ -358,7 +358,13 @@ function step(game) {
     return { x1: flipper.x, y1: flipper.y, x2: tip.x, y2: tip.y, radius: 9 }
   })
   const ballCount = game.balls.length
-  for (let index = 0; index < ballCount; index += 1) playBall(game, game.balls[index], segments)
+  for (let index = 0; index < ballCount; index += 1) {
+    const ball = game.balls[index]
+    ball.previousX = ball.x
+    ball.previousY = ball.y
+    ball.previousAngle = ball.angle
+    playBall(game, ball, segments)
+  }
   for (let a = 0; a < game.balls.length; a += 1) {
     for (let b = a + 1; b < game.balls.length; b += 1) collideBalls(game.balls[a], game.balls[b])
   }
@@ -374,10 +380,18 @@ function step(game) {
   if (!game.balls.length) drain(game)
 }
 
+function pinballStepDuration(game) {
+  return PINBALL_STEP * (game.tick < game.slowUntil ? 2.45 : 1)
+}
+
+export function pinballFrameFraction(game) {
+  return clamp(game.remainder / pinballStepDuration(game), 0, 1)
+}
+
 export function advancePinball(game, seconds) {
   let time = game.remainder + clamp(seconds, 0, .1)
   while (game.status === 'playing') {
-    const cost = PINBALL_STEP * (game.tick < game.slowUntil ? 2.45 : 1)
+    const cost = pinballStepDuration(game)
     if (time < cost) break
     time -= cost
     step(game)

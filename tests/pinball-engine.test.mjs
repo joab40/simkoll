@@ -2,9 +2,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   advancePinball, createPinballGame, PINBALL_BALLS, PINBALL_BUMPERS, PINBALL_JACKPOT, PINBALL_LAUNCH,
-  PINBALL_LEFT, PINBALL_NUDGE, PINBALL_ORBITS, PINBALL_STEP, PINBALL_TARGETS, pinballMode, pinballReady,
+  PINBALL_LEFT, PINBALL_NUDGE, PINBALL_ORBITS, PINBALL_STEP, PINBALL_TARGETS, pinballFrameFraction, pinballMode, pinballReady,
   pinballReplay, setPinballControl, verifyPinballReplay,
 } from '../src/pinball-engine.js'
+import { samplePinballBall } from '../src/pinball-playfield.js'
 
 function launch(game) {
   setPinballControl(game, PINBALL_LAUNCH, true)
@@ -52,6 +53,25 @@ test('a controlled nudge can help, three quick nudges lock the flippers for the 
   setPinballControl(game, PINBALL_LEFT, true)
   advance(game, .1)
   assert.equal(game.flippers[PINBALL_LEFT].lift, 1)
+})
+
+test('drawing between ticks follows the fixed ball path in normal and slow motion', () => {
+  for (const speed of [1, 2.45]) {
+    const game = createPinballGame()
+    launch(game)
+    if (speed > 1) game.slowUntil = 12
+    const ball = game.balls[0], start = ball.y
+    const interval = PINBALL_STEP * speed
+    advancePinball(game, interval)
+    const end = ball.y
+    assert.ok(end < start)
+    const pose = {}
+    assert.equal(samplePinballBall(ball, pinballFrameFraction(game), pose).y, start)
+    advancePinball(game, interval / 2)
+    assert.equal(game.tick, 1)
+    assert.equal(ball.y, end)
+    assert.ok(Math.abs(samplePinballBall(ball, pinballFrameFraction(game), pose).y - (start + end) / 2) < 1e-8)
+  }
 })
 
 function shootAt(game, x, y, speed = -720) {

@@ -1,17 +1,19 @@
 import {
   PINBALL_BUMPERS, PINBALL_HEIGHT, PINBALL_JACKPOT, PINBALL_ORBITS, PINBALL_RAILS, PINBALL_SLINGS,
-  PINBALL_TARGETS, PINBALL_WIDTH, pinballCharge, pinballFlipperTip, pinballMode, pinballMultiplier,
+  PINBALL_TARGETS, PINBALL_WIDTH, pinballCharge, pinballFlipperTip, pinballFrameFraction, pinballMode, pinballMultiplier,
 } from './pinball-engine.js'
+import { paintRaceDisplay, PINBALL_BUMPER_LIGHTS, PINBALL_RAMPS, samplePinballBall } from './pinball-playfield.js'
 
-export const PINBALL_ART = '/assets/norrland-pinball'
+const PINBALL_ART = '/assets/norrland-pinball'
+export const PINBALL_PLAYFIELD_ART = PINBALL_ART + '/pool-print-v2.jpg'
 const number = new Intl.NumberFormat('sv-SE')
 export const formatPinballScore = score => number.format((score || 0) * 100)
 
 const palettes = {
-  aurora: { ink: '#031021', steel: '#326f91', line: '#76e5fa', accent: '#6affd7', gold: '#ffce67', tint: '#040d24' },
-  multiball: { ink: '#031327', steel: '#426ea1', line: '#a5beff', accent: '#9bfcff', gold: '#ffe486', tint: '#031537' },
-  midnight: { ink: '#22220e', steel: '#8e6438', line: '#ffe5a7', accent: '#ffe466', gold: '#ffc071', tint: '#322012' },
-  diamond: { ink: '#0a061b', steel: '#49417c', line: '#c4afff', accent: '#fb89df', gold: '#f1b6ff', tint: '#10071d' },
+  aurora: { ink: '#080f1c', steel: '#526787', line: '#76dbfa', accent: '#7deeff', highlight: '#b7a3ff', tint: '#080d1b' },
+  multiball: { ink: '#0b1027', steel: '#5465a8', line: '#b4b8ff', accent: '#a7f2ff', highlight: '#cfb4ff', tint: '#171332' },
+  midnight: { ink: '#22220e', steel: '#8e6438', line: '#ffe5a7', accent: '#ffe466', highlight: '#ffc071', tint: '#322012' },
+  diamond: { ink: '#0a061b', steel: '#49417c', line: '#c4afff', accent: '#fb89df', highlight: '#f1b6ff', tint: '#10071d' },
 }
 
 function box(ctx, x, y, w, h, r, color, border) {
@@ -77,15 +79,95 @@ function paintSling(ctx, points, palette) {
   ctx.stroke()
   const left = points[0][0] < 264
   const x = left ? 99 : 427
-  line(ctx, [[x - 11, 598], [x, 587], [x + 11, 598]], 3, palette.gold)
+  line(ctx, [[x - 11, 598], [x, 587], [x + 11, 598]], 3, left ? palette.accent : palette.highlight)
   line(ctx, [[x - 9, 606], [x, 597], [x + 9, 606]], 1.5, '#ffffff83')
+}
+
+function paintRamp(ctx, { sections, color }, palette, index) {
+  const path = new Path2D()
+  path.moveTo(...sections[0].slice(0, 2))
+  for (let point = 1; point < sections.length - 1; point += 1) {
+    const [x, y] = sections[point], [nextX, nextY] = sections[point + 1]
+    path.quadraticCurveTo(x, y, (x + nextX) / 2, (y + nextY) / 2)
+  }
+  path.lineTo(...sections.at(-1).slice(0, 2))
+  const light = palette === palettes.aurora ? color : palette.line
+  for (const [x, y] of sections.slice(3, -1)) {
+    for (const side of [-1, 1]) {
+      const mount = x + side * 16
+      line(ctx, [[mount, y], [mount + 3, y + 13]], 5, '#28354d')
+      circle(ctx, mount + 3, y + 12, 3.3, light)
+    }
+  }
+  const flow = vertical(ctx, 67, 483, [[0, '#12233f'], [.3, light + 'a4'], [.57, '#162d4d'], [.81, light + '97'], [1, '#122340']])
+  ctx.save()
+  ctx.lineCap = 'round'
+  ctx.lineJoin = 'round'
+  ctx.translate(4, 9)
+  ctx.lineWidth = 43
+  ctx.strokeStyle = '#010918ba'
+  ctx.stroke(path)
+  ctx.translate(-4, -9)
+  for (const [width, stroke] of [[41, '#101725'], [38, '#475b7a'], [32, light], [28, flow], [2, '#c6eaff64']]) {
+    ctx.lineWidth = width
+    ctx.strokeStyle = stroke
+    ctx.stroke(path)
+  }
+  ctx.restore()
+  for (let point = 2; point < sections.length - 1; point += 1) {
+    const [x, y] = sections[point]
+    line(ctx, [[x - 8, y + 6], [x, y - 2], [x + 8, y + 6]], 3, point <= 4 ? light : '#ddf9ffb9')
+  }
+  const [x, y] = sections[0]
+  box(ctx, x - 49, y + 22, 98, 23, 6, '#06192c', light)
+  text(ctx, index === 0 ? 'AURORA' : 'FJÄLLRUSH', x, y + 34, 12, '#edfaff', 900)
+}
+
+function paintIceRim(ctx, palette) {
+  const { x, y, radius } = PINBALL_JACKPOT
+  circle(ctx, x, y, radius + 12, '#061928')
+  circle(ctx, x, y, radius + 8, '#28769a')
+  for (let index = 0; index < 11; index += 1) {
+    const angle = Math.PI * (.87 + index * .124)
+    const a = x + Math.cos(angle) * (radius + 10)
+    const b = y + Math.sin(angle) * (radius + 10)
+    const height = 11 + 12 * Math.sin(index * Math.PI / 10) + (index % 3) * 4
+    line(ctx, [[a - 8, b + 5], [a - 2, b - height], [a + 9, b + 2], [a - 8, b + 5]], 1.3, '#90daee')
+    ctx.fillStyle = vertical(ctx, b - height, b + 5, [[0, '#f0faff'], [.37, '#a3def2'], [.55, '#399bc1'], [1, '#10386a']])
+    ctx.fill()
+    line(ctx, [[a - 2, b - height], [a + 2, b + 1]], 1.8, '#c2f0fc')
+  }
+  box(ctx, x - 50, y + 33, 100, 34, 6, '#06192c', palette.line)
+  text(ctx, 'KALLBADET', x, y + 44, 13, '#edfaff', 900)
+  text(ctx, 'ISVAK JACKPOT', x, y + 57, 8.5, palette.accent, 900)
+}
+
+function paintColdWater(ctx, palette, time, motion, flash) {
+  const { x, y, radius } = PINBALL_JACKPOT
+  if (flash) glow(ctx, x, y, 56, palette.line + 'aa')
+  circle(ctx, x, y, radius + 2, '#c2edff')
+  circle(ctx, x, y, radius - 1, palette.line)
+  const water = ctx.createRadialGradient(x, y, 4, x, y, radius)
+  water.addColorStop(0, '#061d37')
+  water.addColorStop(.64, '#127496')
+  water.addColorStop(1, '#69cfeb')
+  circle(ctx, x, y, radius - 3, water)
+  for (let index = 0; index < 3; index += 1) {
+    const progress = (index / 3 + (motion ? (time % 1450) / 1450 : .15)) % 1
+    ctx.beginPath()
+    ctx.ellipse(x, y, 3 + progress * 18, 2 + progress * 11, -.15, 0, Math.PI * 2)
+    ctx.lineWidth = flash ? 2.4 : 1.5
+    ctx.strokeStyle = '#d1faff'
+    ctx.globalAlpha = (1 - progress) * (flash ? .97 : .53)
+    ctx.stroke()
+  }
+  ctx.globalAlpha = 1
 }
 
 function paintBase(ctx, palette, image, dark) {
   const W = PINBALL_WIDTH, H = PINBALL_HEIGHT
   ctx.clearRect(0, 0, W, H)
-  const shell = vertical(ctx, 0, H, [[0, '#cfe9f3'], [.03, palette.steel], [.16, palette.ink], [.4, palette.steel],
-    [.72, '#162c43'], [.96, '#9abcce'], [1, '#18253a']])
+  const shell = vertical(ctx, 0, H, [[0, '#394560'], [.04, palette.ink], [.4, '#243249'], [.86, palette.ink], [1, '#26334d']])
   box(ctx, 1, 1, W - 2, H - 2, 34, shell)
   box(ctx, 7, 7, W - 14, H - 14, 29, '#020812', palette.line + '70')
   ctx.save()
@@ -94,22 +176,13 @@ function paintBase(ctx, palette, image, dark) {
   ctx.clip()
   ctx.fillStyle = vertical(ctx, 12, H, [[0, palette.steel], [.5, palette.ink], [1, '#030711']])
   ctx.fillRect(16, 16, W - 32, H - 32)
-  ctx.globalAlpha = dark ? .2 : .8
+  ctx.globalAlpha = dark ? .24 : .96
   cover(ctx, image, 16, 16, W - 32, H - 32)
   ctx.globalAlpha = 1
-  ctx.fillStyle = vertical(ctx, 16, H, [[0, palette.tint + '55'], [.31, palette.tint + '69'], [.7, palette.ink + 'bc'], [1, '#020812ed']])
+  ctx.fillStyle = vertical(ctx, 16, H, [[0, palette.tint + '36'], [.36, palette.tint + '36'], [.7, palette.ink + '3b'], [1, '#030611b0']])
   ctx.fillRect(16, 16, W - 32, H - 32)
-  for (let x = 164; x <= 364; x += 50) {
-    line(ctx, [[x + (264 - x) * .28, 457], [x, 697]], 10, palette.line + '13')
-    line(ctx, [[x + (264 - x) * .28, 457], [x, 697]], 2, palette.line + '39')
-    for (let mark = 0; mark < 9; mark += 1) {
-      const progress = mark / 8
-      const laneX = x + (264 - x) * .28 * (1 - progress)
-      line(ctx, [[laneX, 463 + mark * 25], [laneX, 473 + mark * 25]], 2.8, (mark % 3 === 0 ? palette.gold : palette.line) + '65')
-    }
-  }
   const ice = ctx.createRadialGradient(264, 543, 8, 264, 543, 200)
-  ice.addColorStop(0, palette.line + '27')
+  ice.addColorStop(0, palette.line + '12')
   ice.addColorStop(1, palette.line + '00')
   ctx.fillStyle = ice
   ctx.fillRect(48, 398, 432, 330)
@@ -124,23 +197,22 @@ function paintBase(ctx, palette, image, dark) {
     ctx.stroke()
   }
   ctx.restore()
-  text(ctx, 'FINALHEAT', 264, 626, 20, palette.line + 'bc', 900)
   text(ctx, 'S I M K O L L', 264, 785, 17, '#e1f3ff70', 900)
 
-  for (let index = 0; index < PINBALL_RAILS.length; index += 1) {
+  for (const index of [0, 1, 2, 3, 6]) {
     const rail = PINBALL_RAILS[index]
     line(ctx, rail, 13, '#020714')
     line(ctx, rail, 8, palette.steel)
-    line(ctx, rail, 3.4, index > 3 && index < 6 ? palette.accent : palette.line)
+    line(ctx, rail, 3.4, palette.line)
     line(ctx, rail, 1.1, '#e5faffc4')
     for (const [x, y] of rail.filter((_, point) => point % 2 === 0)) {
       circle(ctx, x, y, 4.1, palette.ink)
       circle(ctx, x - .5, y - .5, 1.6, palette.line)
     }
   }
+  PINBALL_RAMPS.forEach((ramp, index) => paintRamp(ctx, ramp, palette, index))
+  paintIceRim(ctx, palette)
   PINBALL_SLINGS.forEach(points => paintSling(ctx, points, palette))
-  text(ctx, 'FJÄLLRUSH', 56, 332, 11, palette.line)
-  text(ctx, 'FJÄLLRUSH', 473, 332, 11, palette.line)
   box(ctx, 507, 634, 22, 85, 10, '#020915b8', palette.steel)
   ctx.restore()
 }
@@ -188,10 +260,10 @@ function paintTarget(ctx, target, lit, palette) {
   ctx.save()
   ctx.translate(target.x, target.y)
   ctx.rotate(target.slope * .024)
-  if (lit) glow(ctx, 0, 0, 43, palette.gold + '64')
-  box(ctx, -28, -13, 56, 27, 7, '#04111d', palette.steel)
-  box(ctx, -26, -13, 52, 23, 6, lit ? palette.gold : '#17344c', lit ? '#fff1bb' : palette.line)
-  text(ctx, target.label, 0, -1, 14, lit ? '#24133b' : '#e8f7ff', 850)
+  if (lit) glow(ctx, 0, 0, 43, palette.accent + '64')
+  box(ctx, -28, -13, 56, 27, 6, '#0b1528', palette.steel)
+  box(ctx, -26, -12, 52, 23, 5, lit ? '#2b426a' : '#162339', lit ? palette.accent : '#5485ac')
+  text(ctx, target.label, 0, -1, 14, lit ? '#f5ffff' : '#dfeeff', 850)
   ctx.restore()
 }
 
@@ -199,17 +271,16 @@ function paintFlipper(ctx, flipper, palette) {
   const { x, y } = flipper, tip = pinballFlipperTip(flipper)
   const path = [[x, y], [tip.x, tip.y]]
   line(ctx, [[x, y + 7], [tip.x, tip.y + 7]], 27, '#010612')
-  line(ctx, path, 24, '#183a60')
-  line(ctx, path, 19, palette.gold)
-  line(ctx, [[x, y - 2], [tip.x, tip.y - 2]], 11, '#fff0b9')
-  line(ctx, [[x + flipper.direction * 10, y - 5], [tip.x, tip.y - 4]], 2, '#fffefa')
+  line(ctx, path, 24, '#243651')
+  line(ctx, path, 19, flipper.direction > 0 ? palette.accent : palette.highlight)
+  line(ctx, path, 15, '#1d314d')
+  line(ctx, [[x + flipper.direction * 10, y - 5], [tip.x, tip.y - 4]], 2, '#daefff')
   circle(ctx, x, y, 9.5, '#274764')
   circle(ctx, x - 1, y - 1, 5, '#dbefff')
   circle(ctx, x + 2, y + 1, 2.7, '#88a4b9')
 }
 
-function paintBall(ctx, ball, palette, effects) {
-  const { x, y } = ball
+function paintBall(ctx, ball, palette, effects, { x, y, angle }) {
   if (effects) {
     const speed = Math.sqrt(ball.vx * ball.vx + ball.vy * ball.vy)
     if (speed > 440) line(ctx, [[x - ball.vx * .021, y - ball.vy * .021], [x, y]], 7, palette.line + '48')
@@ -224,7 +295,7 @@ function paintBall(ctx, ball, palette, effects) {
   chrome.addColorStop(1, '#e7f9ff')
   circle(ctx, x, y, 9, chrome)
   ctx.beginPath()
-  ctx.arc(x, y, 6, ball.angle, ball.angle + 1.6)
+  ctx.arc(x, y, 6, angle, angle + 1.6)
   ctx.strokeStyle = '#ffffff73'
   ctx.lineWidth = 1
   ctx.stroke()
@@ -233,13 +304,13 @@ function paintBall(ctx, ball, palette, effects) {
 function paintPlunger(ctx, game, palette) {
   const charge = pinballCharge(game)
   box(ctx, 509, 636, 18, 82, 8, '#021020')
-  if (charge > 0) box(ctx, 511, 716 - charge * 78, 14, charge * 78, 6, palette.gold)
+  if (charge > 0) box(ctx, 511, 716 - charge * 78, 14, charge * 78, 6, palette.accent)
   for (let index = 0; index < 3; index += 1) {
     line(ctx, [[512, 665 - index * 13], [518, 658 - index * 13], [524, 665 - index * 13]], 2, palette.line)
   }
   const springY = 766 + charge * 12
   line(ctx, [[518, 791], [518, springY]], 5, palette.steel)
-  circle(ctx, 518, springY, 8, palette.gold)
+  circle(ctx, 518, springY, 8, palette.accent)
 }
 
 function paintHit(ctx, event, time, palette, effects) {
@@ -264,7 +335,7 @@ function paintHit(ctx, event, time, palette, effects) {
     const y = Math.max(66, event.y - 21 - age * 34)
     const amount = '+' + formatPinballScore(event.points)
     box(ctx, x - 36, y - 10, 72, 21, 7, '#031026e0')
-    text(ctx, amount, x, y, 14, '#fff3d4', 850)
+    text(ctx, amount, x, y, 14, event.type === 'jackpot' ? palette.accent : '#f0f9ff', 850)
   }
   ctx.restore()
 }
@@ -274,7 +345,8 @@ export function createPinballRenderer(canvas) {
   const base = document.createElement('canvas')
   const baseContext = base.getContext('2d')
   const images = { aurora: new Image(), midnight: new Image() }
-  images.aurora.src = PINBALL_ART + '/pool-print.jpg'
+  const pose = { x: 0, y: 0, angle: 0 }
+  images.aurora.src = PINBALL_PLAYFIELD_ART
   images.midnight.src = PINBALL_ART + '/midnight-sun.jpg'
   let baseMode = '', baseImageReady = false, ratio = 0
   let hits = [], shakeAt = -Infinity
@@ -315,20 +387,27 @@ export function createPinballRenderer(canvas) {
       paintAurora(ctx, time, game, palette, effects)
       for (const [index, bumper] of PINBALL_BUMPERS.entries()) {
         const flashed = hits.some(event => event.type === 'ice' && event.x === bumper.x && time - event.at < 165)
-        paintBumper(ctx, bumper.x, bumper.y, bumper.radius, bumper.label, bumper.color, Boolean(game.bumperMask & (1 << index)), flashed)
+        paintBumper(ctx, bumper.x, bumper.y, bumper.radius, bumper.label, PINBALL_BUMPER_LIGHTS[index],
+          Boolean(game.bumperMask & (1 << index)), effects && flashed)
       }
-      paintBumper(ctx, PINBALL_JACKPOT.x, PINBALL_JACKPOT.y, PINBALL_JACKPOT.radius, 'ISVAK', palette.accent, game.orbitMask === 3 || mode === 'multiball', false)
-      text(ctx, 'JACKPOT', PINBALL_JACKPOT.x, 130, 10, palette.gold, 900)
+      const jackpot = effects && hits.some(event => event.type === 'jackpot' && time - event.at < 440)
+      paintColdWater(ctx, palette, time, effects, jackpot)
       PINBALL_TARGETS.forEach((target, index) => paintTarget(ctx, target, Boolean(game.targetMask & (1 << index)), palette))
+      ctx.save()
+      ctx.translate(164, 627)
+      ctx.scale(.472, .51)
+      paintRaceDisplay(ctx, mode, game.targetMask)
+      ctx.restore()
       for (const [index, { x, y }] of PINBALL_ORBITS.entries()) {
         const lit = Boolean(game.orbitMask & (1 << index))
         if (lit) glow(ctx, x, y, 29, palette.accent + '99')
-        line(ctx, [[x - 6, y + 5], [x, y - 3], [x + 6, y + 5]], 3, lit ? palette.accent : palette.gold + '9c')
+        line(ctx, [[x - 6, y + 5], [x, y - 3], [x + 6, y + 5]], 3, lit ? palette.accent : palette.highlight + '9c')
       }
       if (mode === 'diamond' && effects) for (const ball of game.balls) glow(ctx, ball.x, ball.y, 77, '#daccff37')
       paintPlunger(ctx, game, palette)
       game.flippers.forEach(flipper => paintFlipper(ctx, flipper, palette))
-      game.balls.forEach(ball => paintBall(ctx, ball, palette, effects))
+      const fraction = pinballFrameFraction(game)
+      game.balls.forEach(ball => paintBall(ctx, ball, palette, effects, samplePinballBall(ball, fraction, pose)))
       hits = hits.filter(event => time - event.at < 800)
       hits.forEach(event => paintHit(ctx, event, time, palette, effects))
       ctx.restore()

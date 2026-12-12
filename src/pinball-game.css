@@ -1,19 +1,19 @@
 .pinball-page {
-  --pinball-ink: #e7f5ff;
-  --pinball-muted: #a4bed1;
-  --pinball-edge: #7fb9d63d;
-  --pinball-accent: #7df5db;
-  --pinball-gold: #ffcf75;
+  --pinball-ink: #edf5ff;
+  --pinball-muted: #a5b1c9;
+  --pinball-edge: #a2b9ee29;
+  --pinball-accent: #76f4ff;
+  --pinball-highlight: #c4b8ff;
   --pinball-backdrop: url('/assets/norrland-pinball/aurora.jpg');
   position: relative;
   isolation: isolate;
-  width: min(100% - 22px, 1340px);
+  width: min(100% - 20px, 1440px);
   margin: 12px auto 28px;
   padding: clamp(8px, 1.65vw, 22px);
   overflow: clip;
-  border: 1px solid #347ba675;
-  border-radius: 24px;
-  background: #041325;
+  border: 1px solid #8692cc35;
+  border-radius: 20px;
+  background: #070a14;
   color: var(--pinball-ink);
   font-variant-numeric: tabular-nums;
 }
@@ -23,12 +23,13 @@
   z-index: -1;
   inset: 0;
   pointer-events: none;
-  background: linear-gradient(180deg, #0410211f 0%, #04112365 34%, #040c1b 92%), var(--pinball-backdrop) center top / cover no-repeat;
+  background: linear-gradient(175deg, #080a16c9, #080e1a97 38%, #080a14ee 84%),
+    var(--pinball-backdrop) center 38% / cover no-repeat;
 }
 .pinball-page:is([data-mode='aurora'], [data-mode='multiball'])::after {
   content: ''; position: absolute; z-index: -1; pointer-events: none; inset: 0;
-  background: radial-gradient(ellipse at 26% 13%, #36fca66b, transparent 53%),
-    radial-gradient(ellipse at 77% 9%, #7685ff83, transparent 58%);
+  background: radial-gradient(ellipse at 30% 17%, #37c6fa39, transparent 56%),
+    radial-gradient(ellipse at 80% 8%, #9d68ff77, transparent 56%);
   mask-image: linear-gradient(#000 8%, #0006 38%, transparent 58%);
   opacity: var(--pinball-aurora-strength);
   filter: hue-rotate(var(--pinball-aurora-hue));
@@ -44,18 +45,22 @@
 }
 .pinball-page[data-mode='midnight'] {
   --pinball-accent: #ffdf8a;
-  --pinball-gold: #ffda7a;
+  --pinball-highlight: #ffda7a;
   --pinball-backdrop: url('/assets/norrland-pinball/midnight-sun.jpg');
 }
-.pinball-page[data-mode='diamond'] { --pinball-accent: #e9b5ff; --pinball-gold: #f0c3ff; background: #09091f; }
+.pinball-page[data-mode='diamond'] { --pinball-accent: #e2b9ff; --pinball-highlight: #f0c3ff; background: #09091f; }
 .pinball-page[data-mode='diamond']::before { filter: brightness(.58) hue-rotate(43deg); }
 .pinball-page[data-mode='multiball'] { --pinball-accent: #9af4ff; }
 .pinball-page-header {
   display: grid; grid-template-columns: minmax(0, 1fr) max-content minmax(0, 1fr); align-items: center; gap: 12px;
-  margin-bottom: 12px; padding: 0 2px;
+  margin-bottom: 16px; padding: 3px 2px 13px;
+  border-bottom: 1px solid var(--pinball-edge);
 }
-.pinball-page-header h1 { margin: 0; color: #e9f6fc; font-size: clamp(.88rem, 1.7vw, 1.36rem); font-weight: 850; letter-spacing: -.025em; }
-.pinball-page-header > span { color: #d3ebf8; font-size: .73rem; font-weight: 750; text-align: right; }
+.pinball-page-header h1 {
+  margin: 0; color: #f4f6ff; font-size: clamp(1.05rem, 3vw, 2.26rem); font-weight: 800; letter-spacing: -.052em;
+  text-wrap: balance; line-height: 1.06;
+}
+.pinball-page-header > span { color: var(--pinball-muted); font-size: .78rem; font-weight: 650; text-align: right; }
 .pinball-page button, .pinball-page select { font: inherit; }
 .pinball-page button { cursor: pointer; }
 .pinball-page button:disabled { cursor: default; }
@@ -68,60 +73,58 @@
   min-height: 38px;
   border: 1px solid var(--pinball-edge);
   border-radius: 10px;
-  background: #041429c9;
+  background: #101725e0;
   color: var(--pinball-ink);
   font-size: .85rem !important;
   font-weight: 720 !important;
 }
 .pinball-layout {
   display: grid;
-  grid-template-columns: minmax(148px, .75fr) minmax(0, min(65vw, 808px)) minmax(183px, .88fr);
-  gap: clamp(8px, 1.25vw, 18px);
+  grid-template-columns: minmax(176px, 210px) minmax(0, 1fr) minmax(206px, 235px);
+  gap: clamp(12px, 1.6vw, 24px);
   justify-content: center;
   align-items: start;
 }
 .pinball-panel {
-  margin-top: 115px;
+  margin-top: 0;
   min-width: 0;
   padding: clamp(11px, 1.55vw, 18px);
   border: 1px solid var(--pinball-edge);
-  border-radius: 16px;
-  background: linear-gradient(150deg, #0d2744ed, #061528f2 65%);
-  box-shadow: inset 0 1px #e1fbff12, 0 9px 23px #01081733;
+  border-radius: 14px;
+  background: linear-gradient(150deg, #141a29f5, #0c111cef 65%);
+  box-shadow: 0 12px 30px #03051058;
 }
 .pinball-panel h2 { margin: 0; color: var(--pinball-ink); font-size: 1.075rem; font-weight: 850; letter-spacing: -.025em; }
-.pinball-panel article { padding-top: 13px; margin-top: 13px; border-top: 1px solid #95d7f326; }
+.pinball-panel article { padding-top: 15px; margin-top: 15px; border-top: 1px solid var(--pinball-edge); }
 .pinball-panel article header { display: flex; align-items: start; justify-content: space-between; gap: 4px; }
-.pinball-panel h3 { margin: 0; color: var(--pinball-accent); font-size: .85rem; font-weight: 800; }
+.pinball-panel h3 { margin: 0; color: var(--pinball-accent); font-size: .88rem; font-weight: 760; }
 .pinball-panel article p { margin: 5px 0 0; font-size: .79rem; line-height: 1.45; color: var(--pinball-muted); }
-.pinball-unlocked { color: var(--pinball-gold); font-size: .76rem; white-space: nowrap; font-weight: 800; }
+.pinball-unlocked { color: var(--pinball-highlight); font-size: .76rem; white-space: nowrap; font-weight: 800; }
 .pinball-mission-lights { display: flex; flex-wrap: wrap; gap: 4px; padding: 0; margin: 9px 0 0; list-style: none; }
 .pinball-mission-lights > li {
   display: inline-flex; align-items: center;
-  min-height: 22px; padding: 3px 6px;
-  color: #b7d1e5; border: 1px solid #71a5c749; border-radius: 5px;
-  background: #061327; font-weight: 740; font-size: .57rem; line-height: 1.05;
+  min-height: 23px; padding: 3px 6px;
+  color: #c1cde3; border: 1px solid #7e94ce38; border-radius: 5px;
+  background: #111a2b; font-weight: 720; font-size: .63rem; line-height: 1.05;
 }
 .pinball-mission-lights > li[data-lit='true'] { background: var(--pinball-accent); color: #041f26; box-shadow: 0 0 9px #67fac94d; }
-.pinball-mission-lights.pinball-distances > li[data-lit='true'] { background: var(--pinball-gold); color: #321b16; }
+.pinball-mission-lights.pinball-distances > li[data-lit='true'] { background: var(--pinball-highlight); color: #1b142c; }
 .pinball-secret h3 { color: #d7bcff; }
-.pinball-ranking > header { display: flex; align-items: center; justify-content: space-between; }
-.pinball-ranking > header > span { color: var(--pinball-gold); font-size: 1.52rem; line-height: 1; }
-.pinball-board-tabs { display: flex; gap: 4px; padding: 3px; margin-top: 12px; background: #020d20; border-radius: 9px; }
+.pinball-board-tabs { display: flex; gap: 4px; padding: 3px; margin-top: 12px; background: #090e1b; border-radius: 9px; }
 .pinball-board-tabs button {
   flex: 1; min-height: 34px; padding: 3px 4px; border: 1px solid transparent; border-radius: 6px;
   background: transparent; color: var(--pinball-muted); font-weight: 750; font-size: .72rem;
 }
-.pinball-board-tabs button[aria-pressed='true'] { background: #183953; border-color: #9deafa4a; color: #e6f9ff; }
+.pinball-board-tabs button[aria-pressed='true'] { background: #253044; border-color: #a4b8f03b; color: #f0f5ff; }
 .pinball-ranks { display: grid; gap: 4px; margin: 10px 0 0; padding: 0; list-style: none; }
 .pinball-ranks li {
   display: grid; grid-template-columns: 19px minmax(0, 1fr) auto; align-items: center; gap: 6px;
   min-height: 35px; padding: 5px 6px; border: 1px solid transparent; border-radius: 8px;
   background: #021020a6; font-size: .78rem;
 }
-.pinball-ranks li:first-child .pinball-rank-place { background: var(--pinball-gold); color: #332115; }
-.pinball-ranks li[data-own='true'] { border-color: #8adfff7d; background: #214766; }
-.pinball-rank-place { display: grid; place-items: center; border-radius: 5px; background: #183650; color: #d6ebfb; font-weight: 820; font-size: .72rem; }
+.pinball-ranks li:first-child .pinball-rank-place { background: var(--pinball-highlight); color: #1d1730; }
+.pinball-ranks li[data-own='true'] { border-color: #70dcff66; background: #172c41; }
+.pinball-rank-place { display: grid; place-items: center; border-radius: 5px; background: #222c41; color: #e3ecff; font-weight: 820; font-size: .72rem; }
 .pinball-rank-name { overflow: hidden; overflow-wrap: anywhere; }
 .pinball-rank-name small { margin-left: 5px; color: #cdefff; white-space: nowrap; }
 .pinball-ranks li strong { color: #f6f7ff; white-space: nowrap; font-size: .75rem; }
@@ -135,7 +138,7 @@
 }
 .pinball-ghost-choice select:disabled { color: var(--pinball-muted); opacity: .8; }
 .pinball-test-best { margin: 13px 0 0; color: var(--pinball-muted); font-size: .79rem; }
-.pinball-test-best strong { display: block; color: var(--pinball-gold); font-size: 1.7rem; }
+.pinball-test-best strong { display: block; color: var(--pinball-highlight); font-size: 1.7rem; }
 
 .pinball-machine {
   min-width: 0;
@@ -143,87 +146,60 @@
   scroll-margin-top: 8px;
   border-radius: 14px;
 }
-.pinball-machine-inner { display: flex; flex-direction: column; min-height: 0; }
-.pinball-backbox {
-  position: relative; z-index: 1;
-  width: min(76%, 526px); margin: 0 auto -6px; padding: 5px;
-  border: 1px solid #e8cc8d; border-radius: 13px 13px 7px 7px;
-  background: linear-gradient(105deg, #54351b, #ffdb82 1%, #a3743b 2%, #172d45 4% 96%, #a3743b 98%, #ffdb82 99%, #5a351c);
-  box-shadow: 0 4px 20px #000b, 0 0 32px #4cccfb3b;
-}
-.pinball-backbox::after {
-  content: ''; position: absolute; z-index: -1; left: 13%; right: 13%; bottom: -16px; height: 18px;
-  border: 1px solid #6f9cb29c; background: linear-gradient(180deg, #162e4b, #041121 82%);
-  box-shadow: inset 0 2px 6px #0009;
-}
-.pinball-backglass {
-  position: relative; display: grid; place-items: center;
-  min-height: clamp(70px, 10.3svh, 106px); padding: 3px;
-  border: 1px solid #607c95; border-radius: 8px 8px 2px 2px;
-  background: radial-gradient(ellipse at 50% 35%, #041c2b43 24%, #020613d9 100%), url('/assets/norrland-pinball/aurora.jpg') center 26% / cover;
-  overflow: hidden; box-shadow: inset 0 2px 6px #0009;
-}
-.pinball-backglass img {
-  display: block; width: auto; height: clamp(74px, 11svh, 115px); max-width: 76%; object-fit: contain;
-  filter: drop-shadow(0 2px 8px #000b);
-  mask-image: radial-gradient(ellipse at center, #000 59%, #000e 74%, transparent 98%);
-}
-.pinball-backglass::before, .pinball-backglass::after {
-  content: ''; position: absolute; top: 50%; width: clamp(18px, 4vw, 41px); aspect-ratio: 1; border-radius: 50%; transform: translateY(-50%);
-  border: 1px solid #70c4e6a8;
-  background: radial-gradient(circle, #7695a1 10%, #09121e 22%, #172737 67%, #06121b 100%) 0 0 / 4px 4px;
-  box-shadow: 0 0 11px #4bdbf15c, inset 0 0 9px #000;
-}
-.pinball-backglass::before { left: 6%; }
-.pinball-backglass::after { right: 6%; }
+.pinball-machine-inner { display: flex; flex-direction: column; min-height: 0; gap: 5px; }
 .pinball-display {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  gap: 10px;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  gap: clamp(8px, 1.4vw, 20px);
   align-items: center;
-  min-height: 49px;
-  padding: 5px 13px;
-  border: 1px solid #487a9ec2;
-  border-radius: 3px 3px 6px 6px;
-  background: radial-gradient(ellipse at 27% 0, #162434, #020711 72%);
-  box-shadow: inset 0 1px 5px #000b;
+  flex: none;
+  min-height: 62px;
+  padding: 7px 12px 7px 16px;
+  border: 1px solid #aebffc34;
+  border-radius: 11px;
+  background: radial-gradient(ellipse at 4% 113%, #263b601f, transparent 68%), linear-gradient(115deg, #141c2c, #0d111d 70%);
+  box-shadow: inset 0 1px #e5eeff0b, 0 8px 26px #02041345;
 }
-.pinball-display > div { display: grid; align-content: center; gap: 1px; min-width: 0; }
-.pinball-display > div > span:first-child { color: #b7d1e5; font-size: .58rem; font-weight: 850; text-transform: uppercase; letter-spacing: .085em; }
+.pinball-display > div { display: grid; align-content: center; gap: 3px; min-width: 0; }
+.pinball-display > div > span:first-child {
+  color: #abbad5; font-size: .58rem; font-weight: 750; line-height: 1; text-transform: uppercase; letter-spacing: .105em;
+}
 .pinball-display strong { margin: 0; line-height: 1.04; white-space: nowrap; }
 .pinball-digits strong {
-  color: var(--pinball-gold);
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: clamp(20px, 3vw, 35px);
+  color: #f5fcff;
+  font-size: clamp(24px, 3.4vw, 42px);
   font-weight: 850;
-  letter-spacing: -.06em;
-  text-shadow: 0 0 14px #f7a5455c;
+  letter-spacing: -.05em;
+  font-variant-numeric: tabular-nums;
 }
-.pinball-multiplier { min-width: 55px; padding: 0 10px; text-align: center; border-inline: 1px solid #537d9a41; }
-.pinball-multiplier strong { font-size: clamp(18px, 2.4vw, 27px); color: var(--pinball-accent); }
+.pinball-multiplier { min-width: 58px; padding: 0 10px; text-align: center; border-inline: 1px solid var(--pinball-edge); }
+.pinball-multiplier strong { font-size: clamp(19px, 2.4vw, 29px); color: var(--pinball-accent); }
 .pinball-balls { text-align: center; }
-.pinball-ball-lights { display: flex; justify-content: center; gap: 5px; min-height: 23px; align-items: center; }
+.pinball-ball-lights { display: flex; justify-content: center; gap: 5px; min-height: 29px; align-items: center; }
 .pinball-ball-lights i {
-  flex: 0 0 11px; height: 11px; border-radius: 50%;
-  background: radial-gradient(circle at 35% 33%, #f3fcff 10%, #6addfa 35%, #30537d 73%, #b4eaff 100%);
-  box-shadow: 0 0 7px #78dfff91;
+  flex: 0 0 8px; height: 8px; border-radius: 50%;
+  background: #d3fbff;
+  box-shadow: 0 0 9px #6adcff9c;
 }
 .pinball-ball-lights i[data-used='true'] { opacity: .28; box-shadow: none; }
+.pinball-display .pinball-expand {
+  display: grid; justify-items: center; align-content: center; gap: 1px;
+  min-width: 62px; min-height: 44px; padding: 3px 6px;
+  border: 1px solid #b0c6ff42; border-radius: 7px;
+  background: #222c41; color: #eff5ff;
+  font-size: .64rem; font-weight: 780; white-space: nowrap;
+}
+.pinball-expand > span:first-child { font-size: 1.17rem; line-height: 1; }
+.pinball-expand:hover, .pinball-expand[aria-pressed='true'] { border-color: var(--pinball-accent); }
 .pinball-stage {
   position: relative; flex: none; min-height: 0; overflow: hidden; border-radius: 11px;
-  background: radial-gradient(ellipse at 50% 75%, #13355591, #030b1842 68%, #030b180d);
+  background: radial-gradient(ellipse at 58% 36%, #5369b029, transparent 57%),
+    radial-gradient(ellipse at 35% 69%, #3b8fa923, transparent 63%);
 }
-.pinball-stage-view { position: relative; width: 100%; height: clamp(350px, 59svh, 650px); }
+.pinball-stage-view { position: relative; width: 100%; height: clamp(420px, 69svh, 760px); }
 .pinball-stage-view canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
 .pinball-stage-view[data-renderer='flat'] canvas { object-fit: contain; }
 .pinball-stage-view canvas.pinball-sparks { pointer-events: none; }
-@media (min-width: 721px) {
-  .pinball-stage-view[data-renderer='cabinet'] canvas:first-child {
-    mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent),
-      linear-gradient(transparent, #000 2%, #000 98%, transparent);
-    mask-composite: intersect;
-  }
-}
 .pinball-play-status {
   position: absolute;
   left: 4%; right: 4%; top: 4%;
@@ -255,7 +231,7 @@
 }
 .pinball-overlay p { margin: 6px 0; color: #c1e0f0; line-height: 1.4; font-size: .77rem; }
 .pinball-overlay .pinball-kicker { color: var(--pinball-accent); font-size: .64rem; font-weight: 850; letter-spacing: .075em; text-transform: uppercase; }
-.pinball-overlay h2.pinball-final-score { color: var(--pinball-gold); font-variant-numeric: tabular-nums; }
+.pinball-overlay h2.pinball-final-score { color: var(--pinball-accent); font-variant-numeric: tabular-nums; }
 .pinball-primary {
   display: inline-flex; justify-content: center; align-items: center; gap: 10px;
   min-height: 44px; margin-top: 9px; padding: 8px 22px;
@@ -268,43 +244,44 @@
 .pinball-retry { display: block; margin: 6px auto 0; font-size: .77rem !important; }
 .pinball-condition, .pinball-ghost-meter {
   display: flex; justify-content: space-between; align-items: center; gap: 5px;
-  min-height: 25px; padding: 3px 8px;
-  color: #b8d5e8; background: #041123;
-  border: 1px solid #517a943f; border-radius: 7px; font-size: .66rem;
+  min-height: 27px; padding: 3px 9px;
+  color: #becbe3; background: #101725e0;
+  border: 1px solid var(--pinball-edge); border-radius: 6px; font-size: .68rem;
 }
 .pinball-condition > span:first-child { font-weight: 820; color: var(--pinball-accent); }
-.pinball-condition strong { color: #f7e6be; }
+.pinball-condition strong { color: #f0f3ff; }
 .pinball-ghost-meter { position: relative; isolation: isolate; overflow: hidden; color: #e5dcff; }
 .pinball-ghost-meter > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pinball-ghost-meter > strong { flex: none; }
 .pinball-ghost-track { position: absolute; z-index: -1; inset: 0 auto 0 0; width: var(--pinball-ghost-fill); background: #805cbb75; }
-.pinball-buttons { display: grid; grid-template-columns: 1fr minmax(65px, .77fr) 1fr; gap: 6px; margin-top: 5px; }
+.pinball-buttons { display: grid; grid-template-columns: 1fr minmax(65px, .77fr) 1fr; gap: 6px; }
 .pinball-buttons button {
   display: grid; justify-items: center; align-content: center; gap: 3px;
   touch-action: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
   min-width: 0; min-height: 48px; padding: 4px;
-  border: 1px solid #76c3e8c5; border-radius: 13px;
-  background: linear-gradient(180deg, #285a7e, #112a44 43%, #091b32 66%, #1b3853);
-  box-shadow: inset 0 1px 3px #bfedff5f, inset 0 0 0 3px #091a2c9c, 0 2px 3px #0009;
+  border: 1px solid #8da7e64d; border-radius: 9px;
+  background: linear-gradient(145deg, #25344c, #111a2b 82%);
+  box-shadow: inset 0 1px #e1edff21;
   color: #edfbff; font-size: .73rem; font-weight: 850;
 }
 .pinball-buttons button:disabled { opacity: .62; }
-.pinball-buttons button:active:not(:disabled) { background: #316989; }
+.pinball-buttons button:active:not(:disabled) { background: #304565; border-color: var(--pinball-accent); }
 .pinball-flipper i {
-  width: 33px; height: 7px; border-radius: 6px; background: #9eeaff; transform: rotate(15deg);
+  width: 29px; height: 4px; border-radius: 4px; background: #9eeaff; transform: rotate(15deg);
   box-shadow: 0 0 7px #7fdaff71;
 }
-.pinball-flipper.right i { transform: rotate(-15deg); }
+.pinball-flipper.right i { transform: rotate(-15deg); background: #c9b8ff; box-shadow: 0 0 7px #b6a1ff80; }
 .pinball-buttons .pinball-launch {
-  border-color: #ffe0a2; color: #301e06; font-size: .81rem; text-transform: uppercase;
-  background: linear-gradient(90deg, #fff4ad 0 var(--pinball-charge), transparent var(--pinball-charge)), linear-gradient(#fff0a9, #f8b94f 56%, #f6a440);
-  box-shadow: inset 0 1px 4px #fffada, inset 0 0 0 3px #6b380b75, 0 0 12px #fbbf4b52, 0 2px 3px #0009;
+  border-color: #a7f2ff; color: #071b2c; font-size: .88rem;
+  background: linear-gradient(90deg, #dcfffe 0 var(--pinball-charge), transparent var(--pinball-charge)),
+    linear-gradient(125deg, #bffaff, #71d5fc);
+  box-shadow: 0 3px 19px #49b7ff40;
 }
-.pinball-buttons .pinball-launch:active:not(:disabled) { background: linear-gradient(90deg, #fff9c9 0 var(--pinball-charge), #c68836 var(--pinball-charge)); }
-.pinball-buttons .pinball-nudge { color: #ffe7b0; }
+.pinball-buttons .pinball-launch:active:not(:disabled) { background: linear-gradient(90deg, #e1ffff 0 var(--pinball-charge), #72bfe9 var(--pinball-charge)); }
+.pinball-buttons .pinball-nudge { color: #d9e8ff; }
 .pinball-nudge meter { width: min(74%, 67px); height: 8px; }
 .pinball-nudge meter::-webkit-meter-bar { background: #060f21; border-color: #466c91; }
-.pinball-nudge meter::-webkit-meter-optimum-value { background: #f2bf6e; }
+.pinball-nudge meter::-webkit-meter-optimum-value { background: var(--pinball-highlight); }
 .pinball-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 3px; padding: 0 3px; }
 .pinball-toolbar button {
   min-height: 33px; padding: 3px 4px; background: transparent; border: 0; color: #c5e1f4;
@@ -320,36 +297,33 @@
 }
 .pinball-help summary { color: #d9eefa; min-height: 39px; align-content: center; cursor: pointer; font-weight: 800; }
 .pinball-help p { margin: 0 0 10px; line-height: 1.5; }
-.pinball-help kbd { color: var(--pinball-gold); }
+.pinball-help kbd { color: var(--pinball-highlight); }
 
 .pinball-machine.pinball-fullscreen, .pinball-page[data-focus='true'] {
   width: 100%; height: 100%;
   padding: max(4px, env(safe-area-inset-top)) max(5px, env(safe-area-inset-right)) max(5px, env(safe-area-inset-bottom)) max(5px, env(safe-area-inset-left));
   overscroll-behavior: contain; border-radius: 0; background-color: #020b19; color: var(--pinball-ink);
 }
+.pinball-machine.pinball-fullscreen {
+  box-sizing: border-box;
+  background: linear-gradient(#030a17d9, #030a17a9 48%, #030a17f5), var(--pinball-backdrop) center / cover;
+}
+.pinball-page[data-fullscreen='immersive'] { z-index: 3000; overflow: visible; }
 .pinball-machine.pinball-fullscreen, .pinball-page[data-focus='true'] .pinball-machine {
   display: flex; justify-content: center; align-items: stretch;
 }
 .pinball-machine.pinball-fullscreen.immersive, .pinball-page[data-focus='true'] {
   position: fixed; inset: 0; z-index: 3000; height: 100dvh; max-width: none; margin: 0; border: 0; border-radius: 0;
 }
-.pinball-page[data-focus='true'] :is(.pinball-page-header, .pinball-panel, .pinball-help, .pinball-backglass),
-.pinball-fullscreen .pinball-backglass { display: none; }
+.pinball-page[data-focus='true'] :is(.pinball-page-header, .pinball-panel, .pinball-help) { display: none; }
 .pinball-page[data-focus='true'] .pinball-layout { display: block; height: 100%; }
-.pinball-page[data-focus='true'] .pinball-machine { width: 100%; height: 100%; padding: 0; }
-.pinball-fullscreen .pinball-machine-inner { width: min(100%, 900px); }
-.pinball-page[data-focus='true'] .pinball-machine-inner { width: min(100%, 580px); }
+.pinball-page[data-focus='true'] .pinball-machine:not(.pinball-fullscreen) { width: 100%; height: 100%; padding: 0; }
+.pinball-page[data-focus='true'] .pinball-machine:not(.pinball-fullscreen) .pinball-machine-inner { width: min(100%, 580px); }
+.pinball-fullscreen .pinball-machine-inner { width: min(100%, 980px); }
 .pinball-fullscreen .pinball-machine-inner, .pinball-page[data-focus='true'] .pinball-machine-inner { height: 100%; }
 .pinball-fullscreen .pinball-stage, .pinball-page[data-focus='true'] .pinball-stage { flex: 1 1 0; }
 .pinball-fullscreen .pinball-stage-view, .pinball-page[data-focus='true'] .pinball-stage-view { height: 100%; aspect-ratio: unset; }
-.pinball-fullscreen .pinball-backbox, .pinball-page[data-focus='true'] .pinball-backbox { width: 100%; padding: 2px; margin: 0; }
-.pinball-fullscreen .pinball-backbox::after, .pinball-page[data-focus='true'] .pinball-backbox::after { display: none; }
-.pinball-fullscreen .pinball-display, .pinball-page[data-focus='true'] .pinball-display { min-height: 42px; }
-
-@media (min-width: 1091px) {
-  .pinball-page-header { position: absolute; top: 20px; inset-inline: 24px; grid-template-columns: 1fr 1fr; }
-  .pinball-page-header h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-}
+.pinball-fullscreen .pinball-display, .pinball-page[data-focus='true'] .pinball-display { min-height: 49px; }
 @media (max-width: 1090px) {
   .pinball-layout { grid-template-columns: minmax(290px, 1.2fr) minmax(200px, .85fr); }
   .pinball-machine { grid-area: 1 / 1 / span 2 / span 1; }
@@ -366,10 +340,10 @@
   .pinball-machine { grid-area: 1 / 1; margin: 0 auto; width: min(100%, 490px); }
   .pinball-ranking { grid-area: 2 / 1; }
   .pinball-missions { grid-area: 3 / 1; }
-  .pinball-stage-view { aspect-ratio: .737; }
-  .pinball-backbox { width: 96%; }
-  .pinball-display { min-height: 45px; padding: 4px 9px; gap: 6px; }
-  .pinball-digits strong { font-size: clamp(23px, 7.5vw, 34px); }
+  .pinball-stage-view { aspect-ratio: .704; }
+  .pinball-display { min-height: 45px; padding: 4px 6px 4px 9px; gap: 6px; }
+  .pinball-multiplier { min-width: 0; padding-inline: 5px; }
+  .pinball-digits strong { font-size: clamp(21px, 6.7vw, 33px); }
   .pinball-buttons button { min-height: 49px; }
   .pinball-toolbar button { min-height: 39px; }
 }
@@ -377,4 +351,5 @@
   .pinball-multiplier { padding-inline: 4px; min-width: 0; }
   .pinball-display > div > span:first-child { font-size: .51rem; letter-spacing: .035em; }
   .pinball-digits strong { font-size: 21px; }
+  .pinball-display .pinball-expand { min-width: 49px; padding-inline: 3px; font-size: .59rem; }
 }
