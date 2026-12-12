@@ -278,7 +278,7 @@ export async function handleClubQuiz(request, response, role) {
     const { action, quizId, choices } = request.body
     if (action === 'join-live-lobby') {
       if (!profile) throw fail(403, 'Anslut från din simmarprofil.')
-      return sendJson(response, 200, await liveQuizState(quizId, undefined, profile, setting, { joining: true }))
+      return sendJson(response, 200, await liveQuizState(quizId, request.body.round, profile, setting, { joining: true }))
     }
     if (action === 'vote-live-quiz') {
       if (!profile) throw fail(403, 'Svara från din simmarprofil.')

@@ -24,12 +24,12 @@ function useLiveQuiz(quizId, code, request, player = false) {
     const stop = startVisiblePolling(async () => {
       try {
         const loaded = previous.current
-        const round = loaded?.question ? `&round=${loaded.round}` : ''
+        const round = loaded?.question ? String(loaded.round) : undefined
         const options = { signal: controller.signal, retry: false }
-        const joining = player && (!loaded || loaded.phase === 'lobby')
-        const next = joining
-          ? await submit(request, code, { action: 'join-live-lobby', quizId }, options)
-          : await request(`${quizApi}?quiz=live&id=${encodeURIComponent(quizId)}${round}`, code, options)
+        const knownRound = round === undefined ? '' : `&round=${round}`
+        const next = player
+          ? await submit(request, code, { action: 'join-live-lobby', quizId, round }, options)
+          : await request(`${quizApi}?quiz=live&id=${encodeURIComponent(quizId)}${knownRound}`, code, options)
         if (controller.signal.aborted) return
         const remaining = Date.parse(next.roundEndsAt) - Date.parse(next.serverNow)
         next.deadline = Number.isFinite(remaining) ? performance.now() + remaining : null
@@ -100,23 +100,43 @@ function LiveLeaderboard({ entries, questionCount }) {
   </section>
 }
 
-function LobbyAttendance({ participants }) {
+function LiveParticipantList({ participants }) {
   const names = [...participants].sort((a, b) => nameOrder.compare(a.name, b.name))
-  const count = names.length
+  return <ul className="quiz-live-attendance-list" role="list">
+    {names.map(person => <li key={person.id}>
+      {person.emoji && <span aria-hidden="true">{person.emoji}</span>}
+      <strong>{person.name}</strong>
+    </li>)}
+  </ul>
+}
+
+function LobbyAttendance({ participants }) {
+  const count = participants.length
   return <section className="quiz-live-attendance" aria-label="Deltagare i lobbyn">
     <p className="quiz-live-attendance-count" role="status">
       <strong>{count}</strong> {count === 1 ? 'simmare ansluten' : 'simmare anslutna'}
     </p>
     {count > 0 && <details>
       <summary>Vilka är anslutna?</summary>
-      <ul className="quiz-live-attendance-list" role="list">
-        {names.map(person => <li key={person.id}>
-          {person.emoji && <span aria-hidden="true">{person.emoji}</span>}
-          <strong>{person.name}</strong>
-        </li>)}
-      </ul>
+      <LiveParticipantList participants={participants} />
     </details>}
   </section>
+}
+
+function LiveAnswerProgress({ answered, pending }) {
+  const total = pending ? answered + pending.length : 0
+  const complete = total > 0 && answered === total
+  let label = `${answered} svar`
+  if (complete) label = `Alla har svarat · ${answered} av ${total}`
+  else if (total > 0) label = `${answered} av ${total} har svarat`
+
+  return <div className="quiz-live-answer-progress">
+    <span className="quiz-live-count" role="status" data-complete={complete || undefined}>{label}</span>
+    {pending?.length > 0 && <details>
+      <summary>Vilka har kvar?</summary>
+      <div className="quiz-live-pending-panel"><LiveParticipantList participants={pending} /></div>
+    </details>}
+  </div>
 }
 
 export function LiveQuizHost({ quiz, code, request, onClose }) {
@@ -168,7 +188,8 @@ export function LiveQuizHost({ quiz, code, request, onClose }) {
     {question && <>
       <div className="quiz-stage-meta"><span>Fråga {state.round + 1} av {quiz.questionCount}</span>
         <div className="quiz-live-status"><LiveTimer timer={timer} />
-          <span className="quiz-live-count" aria-live="polite">{responseCount} svar</span></div>
+          <LiveAnswerProgress key={state.round} answered={responseCount} pending={state.pendingParticipants} />
+        </div>
       </div>
       <h3>{question.prompt}</h3>
       <div className="quiz-stage-question" data-image={Boolean(question.image?.url)}>

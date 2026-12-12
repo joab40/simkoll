@@ -100,8 +100,12 @@ test('Quiz routes keep drafts, the answer key and group results within their aut
       return Response.json({ phase: 'question', round: 0, question: { prompt: questions[0].prompt, options: questions[0].options } })
     }
     if (table === 'club_quiz_live_lobby_state') {
+      const duringQuestion = body.p_loaded_round === 0
       assert.deepEqual(body, { p_quiz: quizId, p_profile: body.p_profile === null ? null : junior,
-        p_groups: ['junior'], p_loaded_round: null })
+        p_groups: ['junior'], p_loaded_round: duringQuestion ? 0 : null })
+      if (duringQuestion) return Response.json(body.p_profile === null
+        ? { phase: 'question', responseCount: 0, pendingParticipants: [{ id: junior, name: 'Sam' }] }
+        : { phase: 'question' })
       return Response.json(body.p_profile === null
         ? { phase: 'lobby', lobbyParticipants: [{ id: junior, name: 'Sam' }] }
         : { phase: 'lobby' })
@@ -226,6 +230,8 @@ test('Quiz routes keep drafts, the answer key and group results within their aut
   assert.deepEqual((await swimmerCall({}, join)).data, { phase: 'lobby' })
   assert.equal((await call(coachCode, {}, join)).code, 403)
   assert.deepEqual((await call(coachCode, { quiz: 'live', id: quizId })).data.lobbyParticipants, [{ id: junior, name: 'Sam' }])
+  assert.deepEqual((await swimmerCall({}, { ...join, round: '0' })).data, { phase: 'question' })
+  assert.deepEqual((await call(coachCode, { quiz: 'live', id: quizId, round: '0' })).data.pendingParticipants, [{ id: junior, name: 'Sam' }])
   assert.equal((await swimmerCall({ quiz: 'live', id: quizId, round: '0' })).data.phase, 'question')
   const vote = { action: 'vote-live-quiz', quizId, round: 0, choice: 1, profileId: youth }
   assert.equal((await swimmerCall({}, vote)).data.choice, 1)
@@ -371,6 +377,9 @@ test('Quiz SQL scopes invitations, answers, live results and notifications to th
     const presence = await readFile(new URL('../supabase/migrations/163_club_quiz_lobby.sql', import.meta.url), 'utf8')
     await db.exec(presence)
     await db.exec(presence)
+    const roundProgress = await readFile(new URL('../supabase/migrations/164_club_quiz_round_progress.sql', import.meta.url), 'utf8')
+    await db.exec(roundProgress)
+    await db.exec(roundProgress)
     await db.exec('set role authenticated')
     await assert.rejects(db.query('select * from public.club_quizzes'), /permission denied/)
     await assert.rejects(db.query('select * from public.club_quiz_answers'), /permission denied/)
@@ -480,9 +489,11 @@ test('Quiz SQL scopes invitations, answers, live results and notifications to th
     await assert.rejects(vote(junior, 0, 1), { code: 'PT409' })
     assert.equal(await control(1, 'next'), 2)
     assert.equal((await lobbyState(liveQuiz)).lobbyParticipants, undefined)
-    assert.equal((await lobbyState(liveQuiz, juniorPeer)).phase, 'question')
-    assert.equal(await sql('select exists (select from public.club_quiz_lobby_presence where quiz_id=$1 and profile_id=$2) as data',
-      [liveQuiz, juniorPeer]), false)
+    assert.deepEqual((await lobbyState(liveQuiz)).pendingParticipants.map(person => person.id), [junior])
+    const lateArrival = await lobbyState(liveQuiz, juniorPeer)
+    assert.equal(lateArrival.phase, 'question')
+    assert.equal(lateArrival.pendingParticipants, undefined)
+    assert.deepEqual((await lobbyState(liveQuiz)).pendingParticipants.map(person => person.id).sort(), [junior, juniorPeer].sort())
     assert.equal((await liveState(junior)).question.image.id, id(57))
     assert.equal((await liveState(junior, 0)).question.image, undefined)
     assert.equal((await liveState(junior)).question.correctIndex, undefined)
@@ -490,6 +501,16 @@ test('Quiz SQL scopes invitations, answers, live results and notifications to th
     await assert.rejects(vote(notInvited, 0, 0), { code: 'PT404' })
     await assert.rejects(vote(junior, 0, 3), { code: 'PT400' })
     assert.equal(await vote(junior, 0, 1), 1)
+    const firstQuestion = await lobbyState(liveQuiz)
+    assert.equal(firstQuestion.responseCount, 1)
+    assert.deepEqual(firstQuestion.pendingParticipants.map(person => person.id), [juniorPeer])
+    await db.query(`update public.club_quiz_lobby_presence set last_seen_at=statement_timestamp()-interval '16 seconds'
+      where quiz_id=$1`, [liveQuiz])
+    const disconnected = await lobbyState(liveQuiz)
+    assert.equal(disconnected.responseCount, 1)
+    assert.deepEqual(disconnected.pendingParticipants, [])
+    await lobbyState(liveQuiz, junior)
+    await lobbyState(liveQuiz, juniorPeer)
     await assert.rejects(vote(junior, 0, 0), { code: 'PT409' })
     assert.equal((await liveState(junior)).choice, 1)
     assert.equal((await liveState(juniorPeer)).choice, null)
@@ -497,13 +518,20 @@ test('Quiz SQL scopes invitations, answers, live results and notifications to th
     assert.equal((await liveState()).counts, null)
     await assert.rejects(control(1, 'next'), { code: 'PT409' })
     assert.equal(await control(2, 'reveal'), 3)
+    assert.equal((await lobbyState(liveQuiz)).pendingParticipants, undefined)
     assert.deepEqual((await liveState()).counts, [0, 1, 0])
     assert.equal((await liveState(junior)).question.correctIndex, 1)
     await assert.rejects(vote(juniorPeer, 0, 0), { code: 'PT409' })
     assert.equal(await vote(junior, 0, 1), 1)
     assert.equal(await control(3, 'next'), 4)
+    const secondQuestion = await lobbyState(liveQuiz)
+    assert.equal(secondQuestion.responseCount, 0)
+    assert.deepEqual(secondQuestion.pendingParticipants.map(person => person.id).sort(), [junior, juniorPeer].sort())
     assert.equal(await vote(junior, 1, 0), 0)
     assert.equal(await vote(juniorPeer, 1, 1), 1)
+    const allAnswered = await lobbyState(liveQuiz)
+    assert.equal(allAnswered.responseCount, 2)
+    assert.deepEqual(allAnswered.pendingParticipants, [])
     assert.equal(await control(4, 'reveal'), 5)
     assert.deepEqual((await liveState()).counts, [1, 1])
     assert.equal(await control(5, 'finish'), 6)
@@ -532,6 +560,7 @@ test('Quiz SQL scopes invitations, answers, live results and notifications to th
     assert.deepEqual((await lobbyState(timedQuiz)).lobbyParticipants.map(person => person.id), [junior])
     assert.equal((await lobbyState(timedQuiz, null, allGroups)).lobbyParticipants.length, 2)
     assert.equal(await timedControl(1, 'next'), 2)
+    assert.deepEqual((await lobbyState(timedQuiz)).pendingParticipants.map(person => person.id), [junior])
     const firstRound = await timedState()
     assert.equal(Date.parse(firstRound.roundEndsAt) - Date.parse(firstRound.roundStartedAt), 30000)
     assert.equal(await timedVote(junior, 0, 1), 1)
