@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  advancePinball, createPinballGame, PINBALL_KEY, PINBALL_LAUNCH, pinballReady, pinballReplay, setPinballControl,
+  advancePinball, createPinballGame, PINBALL_KEY, PINBALL_LAUNCH, PINBALL_ROUND_SECONDS, PINBALL_STEP, pinballReady, pinballReplay, setPinballControl,
 } from '../src/pinball-engine.js'
 
 process.env.SUPABASE_URL = 'https://pinball-fixture.invalid'
@@ -39,12 +39,12 @@ async function call(body, query = {}, code = 'pinball-swimmer') {
 
 function completedRound() {
   const game = createPinballGame()
-  for (let frame = 0; frame < 2700 && game.status === 'playing'; frame += 1) {
+  for (let frame = 0; frame < PINBALL_ROUND_SECONDS / PINBALL_STEP && game.status === 'playing'; frame += 1) {
     if (pinballReady(game)) {
       setPinballControl(game, PINBALL_LAUNCH, true)
       setPinballControl(game, PINBALL_LAUNCH, false)
     }
-    advancePinball(game, 1 / 60)
+    advancePinball(game, 1 / 30)
     game.events.length = 0
   }
   return { action: 'submit-game-score', gameKey: PINBALL_KEY, score: game.score, replay: pinballReplay(game) }

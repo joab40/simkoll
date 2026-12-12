@@ -2,6 +2,7 @@ import {
   PINBALL_BUMPERS, PINBALL_HEIGHT, PINBALL_JACKPOT, PINBALL_ORBITS, PINBALL_RAILS, PINBALL_SLINGS,
   PINBALL_TARGETS, PINBALL_WIDTH, pinballCharge, pinballFlipperTip, pinballFrameFraction, pinballMode, pinballMultiplier,
 } from './pinball-engine.js'
+import { PINBALL_LOOPS, PINBALL_POP_BUMPERS } from './pinball-loops.js'
 import { paintRaceDisplay, PINBALL_BUMPER_LIGHTS, PINBALL_RAMPS, samplePinballBall } from './pinball-playfield.js'
 
 const PINBALL_ART = '/assets/norrland-pinball'
@@ -74,16 +75,36 @@ function paintSling(ctx, points, palette) {
   ctx.lineWidth = 8
   ctx.strokeStyle = '#010711'
   ctx.stroke()
-  ctx.lineWidth = 3
-  ctx.strokeStyle = palette.line
+  ctx.lineWidth = 2.4
+  ctx.strokeStyle = palette.steel
   ctx.stroke()
   const left = points[0][0] < 264
   const x = left ? 99 : 427
-  line(ctx, [[x - 11, 598], [x, 587], [x + 11, 598]], 3, left ? palette.accent : palette.highlight)
-  line(ctx, [[x - 9, 606], [x, 597], [x + 9, 606]], 1.5, '#ffffff83')
+  line(ctx, [[x - 11, 598], [x, 587], [x + 11, 598]], 5, left ? palette.accent : palette.highlight)
 }
 
-function paintRamp(ctx, { sections, color }, palette, index) {
+function strokePath(ctx, path, width, color) {
+  ctx.lineWidth = width
+  ctx.strokeStyle = color
+  ctx.stroke(path)
+}
+
+function paintChannel(ctx, path, width, surface, bridge = false) {
+  ctx.save()
+  ctx.lineCap = bridge ? 'butt' : 'round'
+  ctx.lineJoin = 'round'
+  if (!bridge) {
+    ctx.translate(3, 5)
+    strokePath(ctx, path, width + 2, '#020613')
+    ctx.translate(-3, -5)
+  }
+  strokePath(ctx, path, width, '#1d2c44')
+  strokePath(ctx, path, width - 6, '#14243a')
+  strokePath(ctx, path, width - 6, surface)
+  ctx.restore()
+}
+
+function rampPath(sections) {
   const path = new Path2D()
   path.moveTo(...sections[0].slice(0, 2))
   for (let point = 1; point < sections.length - 1; point += 1) {
@@ -91,36 +112,100 @@ function paintRamp(ctx, { sections, color }, palette, index) {
     path.quadraticCurveTo(x, y, (x + nextX) / 2, (y + nextY) / 2)
   }
   path.lineTo(...sections.at(-1).slice(0, 2))
+  return path
+}
+
+function paintRamp(ctx, { sections, color, gate }, palette, index, loop) {
+  const fork = sections.findIndex(([x, y]) => x === gate.x && y === gate.y)
+  const approach = rampPath(sections.slice(0, fork + 1))
+  const upper = new Path2D(approach)
+  const lower = rampPath(sections.slice(fork))
+  loop.points.slice(1).forEach(([x, y]) => upper.lineTo(x, y))
   const light = palette === palettes.aurora ? color : palette.line
-  for (const [x, y] of sections.slice(3, -1)) {
+  for (const [x, y] of sections.slice(3, fork).filter((_, index) => index % 2 === 0)) {
     for (const side of [-1, 1]) {
       const mount = x + side * 16
-      line(ctx, [[mount, y], [mount + 3, y + 13]], 5, '#28354d')
-      circle(ctx, mount + 3, y + 12, 3.3, light)
+      line(ctx, [[mount, y], [mount + 3, y + 12]], 7, '#28354d')
+      circle(ctx, mount + 3, y + 12, 3.3, light + 'a0')
     }
   }
-  const flow = vertical(ctx, 67, 483, [[0, '#12233f'], [.3, light + 'a4'], [.57, '#162d4d'], [.81, light + '97'], [1, '#122340']])
-  ctx.save()
-  ctx.lineCap = 'round'
-  ctx.lineJoin = 'round'
-  ctx.translate(4, 9)
-  ctx.lineWidth = 43
-  ctx.strokeStyle = '#010918ba'
-  ctx.stroke(path)
-  ctx.translate(-4, -9)
-  for (const [width, stroke] of [[41, '#101725'], [38, '#475b7a'], [32, light], [28, flow], [2, '#c6eaff64']]) {
-    ctx.lineWidth = width
-    ctx.strokeStyle = stroke
-    ctx.stroke(path)
-  }
-  ctx.restore()
-  for (let point = 2; point < sections.length - 1; point += 1) {
+  const flow = vertical(ctx, 67, 483, [
+    [0, light + '94'], [.31, '#1d3552'], [.68, light + 'bc'], [1, light + '64'],
+  ])
+  paintChannel(ctx, lower, 26, flow)
+  paintLoop(ctx, loop, { path: upper, width: 31, surface: flow })
+  for (let point = 2; point < sections.length - 1; point += 3) {
     const [x, y] = sections[point]
-    line(ctx, [[x - 8, y + 6], [x, y - 2], [x + 8, y + 6]], 3, point <= 4 ? light : '#ddf9ffb9')
+    line(ctx, [[x - 8, y + 6], [x, y - 2], [x + 8, y + 6]], 4, '#e1fbffbc')
   }
   const [x, y] = sections[0]
   box(ctx, x - 49, y + 22, 98, 23, 6, '#06192c', light)
   text(ctx, index === 0 ? 'AURORA' : 'FJÄLLRUSH', x, y + 34, 12, '#edfaff', 900)
+}
+
+function makeLoopArt(loop) {
+  const { points } = loop
+  const center = new Path2D()
+  const bridge = new Path2D()
+  const [[startX, startY]] = points
+  center.moveTo(startX, startY)
+  const supports = []
+  const skip = Math.max(1, Math.round(points.length / 8))
+  const bridgeHeight = Math.max(...points.map(point => point[2])) * .64
+  let onBridge = false
+  let minY = startY, maxY = startY
+  for (const [index, [x, y, height]] of points.entries()) {
+    center.lineTo(x, y)
+    minY = Math.min(minY, y)
+    maxY = Math.max(maxY, y)
+    if (index % skip === 0 && height >= 20) supports.push([x, y])
+    if (height >= bridgeHeight) {
+      if (onBridge) bridge.lineTo(x, y)
+      else bridge.moveTo(x, y)
+    }
+    onBridge = height >= bridgeHeight
+  }
+  return { ...loop, center, bridge, supports, minY, maxY }
+}
+
+function paintLoop(ctx, loop, ramp) {
+  const { center, bridge, supports, color, points, minY, maxY } = loop
+  for (const [x, y] of supports) {
+    box(ctx, x - 8, y, 16, 23, 4, '#263953')
+    box(ctx, x - 4.5, y + 17, 9, 4, 2, color + '8a')
+  }
+  const surface = ramp?.surface ?? vertical(ctx, minY, maxY, [
+    [0, color + '61'], [.38, color + '2f'], [.71, color + '72'], [1, color + '4a'],
+  ])
+  const width = ramp?.width ?? 23
+  paintChannel(ctx, ramp?.path ?? center, width, surface)
+  paintChannel(ctx, bridge, width, surface, true)
+  const [x, y] = points[0]
+  const [nextX, nextY] = points[Math.min(4, points.length - 1)]
+  ctx.save()
+  ctx.translate(x, y)
+  ctx.rotate(Math.atan2(nextY - y, nextX - x) + Math.PI / 2)
+  line(ctx, [[-7, 3], [0, -4], [7, 3]], 4, '#f2fbff')
+  ctx.restore()
+}
+
+function paintLoopActivity(ctx, loops, game, hits, time, motion) {
+  for (const [index, loop] of loops.entries()) {
+    const active = game.balls.find(ball => ball.loop?.id === index)
+    const completion = motion && hits.findLast(event => event.type === 'loop' && event.loopId === loop.id)
+    const brightness = completion ? Math.max(0, 1 - (time - completion.at) / 420) : 0
+    if (!active && !brightness) continue
+    ctx.save()
+    ctx.lineCap = 'round'
+    ctx.lineJoin = 'round'
+    ctx.globalAlpha = active ? .54 : brightness
+    strokePath(ctx, loop.center, 16, loop.color + '76')
+    if (active && motion) {
+      ctx.globalAlpha = .72
+      glow(ctx, active.x, active.y, 26, loop.color + 'be')
+    }
+    ctx.restore()
+  }
 }
 
 function paintIceRim(ctx, palette) {
@@ -164,12 +249,79 @@ function paintColdWater(ctx, palette, time, motion, flash) {
   ctx.globalAlpha = 1
 }
 
-function paintBase(ctx, palette, image, dark) {
+function paintCabinetFrame(ctx, width, height, palette) {
+  const chrome = ctx.createLinearGradient(0, 0, width * .8, height * .63)
+  chrome.addColorStop(0, '#f4fcff')
+  chrome.addColorStop(.15, '#8faac5')
+  chrome.addColorStop(.29, '#263b58')
+  chrome.addColorStop(.44, '#daeaf9')
+  chrome.addColorStop(.55, '#6d8dad')
+  chrome.addColorStop(.72, '#21314e')
+  chrome.addColorStop(.88, '#b8cced')
+  chrome.addColorStop(1, '#f1f8ff')
+  box(ctx, 1, 1, width - 2, height - 2, 34, chrome, '#cfe9ffb5')
+  const bevel = vertical(ctx, 4, height - 4, [
+    [0, '#527095'], [.1, '#0f1a2e'], [.45, '#263c57'], [.83, '#14243b'], [1, '#839dba'],
+  ])
+  box(ctx, 4.6, 4.6, width - 9.2, height - 9.2, 30, bevel, '#aac6e37a')
+  box(ctx, 8, 8, width - 16, height - 16, 27, '#080d18', '#020612')
+  box(ctx, 13.5, 13.5, width - 27, height - 27, 24, '#111e30', '#82a5cb66')
+
+  ctx.save()
+  ctx.beginPath()
+  ctx.roundRect(2, 2, width - 4, height - 4, 33)
+  ctx.clip()
+  const apron = vertical(ctx, height - 16, height - 1, [
+    [0, '#b0c9e6'], [.12, '#5e7c9a'], [.23, '#0a1422'], [.67, '#162843'], [.82, '#85a4c5'], [1, '#20344e'],
+  ])
+  ctx.fillStyle = apron
+  ctx.fillRect(2, height - 15, width - 4, 14)
+
+  for (const [x, color] of [[11, palette.accent], [width - 11, palette.highlight]]) {
+    for (const y of [63, 209, 364, 519, 674]) {
+      glow(ctx, x, y, 14, color + 'b5')
+      box(ctx, x - 2.1, y - 5.2, 4.2, 10.4, 2.1, color)
+      line(ctx, [[x, y - 2.1], [x, y + 2.1]], 1.4, '#fff')
+    }
+  }
+  for (const [x, color] of [[83, palette.accent], [width / 2, palette.accent], [width - 83, palette.highlight]]) {
+    const y = height - 8
+    glow(ctx, x, y, 16, color + 'c7')
+    line(ctx, [[x - 4.6, y], [x + 4.6, y]], 2.5, color)
+    line(ctx, [[x - 2, y], [x + 2, y]], .9, '#fff')
+  }
+  ctx.restore()
+}
+
+function paintPlayfieldRails(ctx, palette) {
+  const [outside, divider, leftGuide, rightGuide, , , rightReturn] = PINBALL_RAILS
+  const rails = new Path2D()
+  // The return shares the launch divider's side wall at its lower junction.
+  const joinedReturn = [...rightReturn.slice(0, -1), [divider[0][0], rightReturn.at(-1)[1]]]
+  for (const [first, ...rest] of [outside, divider, leftGuide, rightGuide, joinedReturn]) {
+    rails.moveTo(...first)
+    for (const point of rest) rails.lineTo(...point)
+  }
+
+  ctx.save()
+  ctx.lineCap = 'round'
+  ctx.lineJoin = 'round'
+  ctx.translate(1, 2.5)
+  strokePath(ctx, rails, 16, '#050b17')
+  ctx.translate(-1, -2.5)
+  strokePath(ctx, rails, 13, vertical(ctx, 28, PINBALL_HEIGHT, [
+    [0, '#2b3f5b'], [.44, '#153050'], [.76, '#263954'], [1, '#121e33'],
+  ]))
+  strokePath(ctx, rails, 8, vertical(ctx, 28, PINBALL_HEIGHT, [
+    [0, '#8da6bf'], [.25, palette.steel], [.54, '#56718d'], [.79, palette.steel], [1, '#8ca4bc'],
+  ]))
+  ctx.restore()
+}
+
+function paintBase(ctx, palette, image, dark, loops) {
   const W = PINBALL_WIDTH, H = PINBALL_HEIGHT
   ctx.clearRect(0, 0, W, H)
-  const shell = vertical(ctx, 0, H, [[0, '#394560'], [.04, palette.ink], [.4, '#243249'], [.86, palette.ink], [1, '#26334d']])
-  box(ctx, 1, 1, W - 2, H - 2, 34, shell)
-  box(ctx, 7, 7, W - 14, H - 14, 29, '#020812', palette.line + '70')
+  paintCabinetFrame(ctx, W, H, palette)
   ctx.save()
   ctx.beginPath()
   ctx.roundRect(16, 16, W - 32, H - 32, 24)
@@ -186,31 +338,11 @@ function paintBase(ctx, palette, image, dark) {
   ice.addColorStop(1, palette.line + '00')
   ctx.fillStyle = ice
   ctx.fillRect(48, 398, 432, 330)
-  ctx.save()
-  ctx.translate(264, 590)
-  ctx.scale(1, .53)
-  for (let r = 38; r < 160; r += 25) {
-    ctx.beginPath()
-    ctx.arc(0, 0, r, 0, Math.PI * 2)
-    ctx.lineWidth = 1.2
-    ctx.strokeStyle = palette.line + '30'
-    ctx.stroke()
-  }
-  ctx.restore()
   text(ctx, 'S I M K O L L', 264, 785, 17, '#e1f3ff70', 900)
 
-  for (const index of [0, 1, 2, 3, 6]) {
-    const rail = PINBALL_RAILS[index]
-    line(ctx, rail, 13, '#020714')
-    line(ctx, rail, 8, palette.steel)
-    line(ctx, rail, 3.4, palette.line)
-    line(ctx, rail, 1.1, '#e5faffc4')
-    for (const [x, y] of rail.filter((_, point) => point % 2 === 0)) {
-      circle(ctx, x, y, 4.1, palette.ink)
-      circle(ctx, x - .5, y - .5, 1.6, palette.line)
-    }
-  }
-  PINBALL_RAMPS.forEach((ramp, index) => paintRamp(ctx, ramp, palette, index))
+  paintPlayfieldRails(ctx, palette)
+  PINBALL_RAMPS.forEach((ramp, index) => paintRamp(ctx, ramp, palette, index, loops[index + 1]))
+  paintLoop(ctx, loops[0])
   paintIceRim(ctx, palette)
   PINBALL_SLINGS.forEach(points => paintSling(ctx, points, palette))
   box(ctx, 507, 634, 22, 85, 10, '#020915b8', palette.steel)
@@ -253,7 +385,17 @@ function paintBumper(ctx, x, y, radius, label, color, lit, flash) {
   circle(ctx, x, y, radius - 4, color)
   circle(ctx, x, y - 1, radius - 8, lit ? '#11394a' : '#0a2238')
   circle(ctx, x - radius * .22, y - radius * .28, radius * .16, '#ffffff73')
-  text(ctx, label, x, y + 3, label.length >= 7 ? 10 : 12, '#effbff', 900)
+  if (label) text(ctx, label, x, y + 3, label.length >= 7 ? 10 : 12, '#effbff', 900)
+  else {
+    ctx.save()
+    ctx.translate(x, y)
+    for (let arm = 0; arm < 6; arm += 1) {
+      line(ctx, [[0, 0], [0, -radius * .55]], 1.4, '#e4faff')
+      line(ctx, [[-3.1, -radius * .43], [0, -radius * .33], [3.1, -radius * .43]], 1.2, '#e4faff')
+      ctx.rotate(Math.PI / 3)
+    }
+    ctx.restore()
+  }
 }
 
 function paintTarget(ctx, target, lit, palette) {
@@ -269,15 +411,33 @@ function paintTarget(ctx, target, lit, palette) {
 
 function paintFlipper(ctx, flipper, palette) {
   const { x, y } = flipper, tip = pinballFlipperTip(flipper)
-  const path = [[x, y], [tip.x, tip.y]]
-  line(ctx, [[x, y + 7], [tip.x, tip.y + 7]], 27, '#010612')
-  line(ctx, path, 24, '#243651')
-  line(ctx, path, 19, flipper.direction > 0 ? palette.accent : palette.highlight)
-  line(ctx, path, 15, '#1d314d')
-  line(ctx, [[x + flipper.direction * 10, y - 5], [tip.x, tip.y - 4]], 2, '#daefff')
-  circle(ctx, x, y, 9.5, '#274764')
-  circle(ctx, x - 1, y - 1, 5, '#dbefff')
-  circle(ctx, x + 2, y + 1, 2.7, '#88a4b9')
+  const color = flipper.direction > 0 ? palette.accent : palette.highlight
+  const length = Math.hypot(tip.x - x, tip.y - y)
+  const paddle = new Path2D()
+  paddle.moveTo(0, -12)
+  paddle.lineTo(length - 4, -7)
+  paddle.quadraticCurveTo(length + 8, 0, length - 4, 7)
+  paddle.lineTo(0, 12)
+  paddle.quadraticCurveTo(-14, 12, -14, 0)
+  paddle.quadraticCurveTo(-14, -12, 0, -12)
+  paddle.closePath()
+  ctx.save()
+  ctx.translate(x, y)
+  ctx.rotate(Math.atan2(tip.y - y, tip.x - x))
+  ctx.shadowColor = '#010612cc'
+  ctx.shadowBlur = 7
+  ctx.shadowOffsetY = 3
+  ctx.strokeStyle = '#192c47'
+  ctx.lineWidth = 4
+  ctx.stroke(paddle)
+  ctx.shadowColor = 'transparent'
+  ctx.fillStyle = '#162640'
+  ctx.fill(paddle)
+  ctx.fillStyle = vertical(ctx, -12, 12, [[0, color], [.24, color + 'ae'], [.8, color + '68'], [1, color + '2e']])
+  ctx.fill(paddle)
+  circle(ctx, 0, 0, 6.5, '#203752')
+  circle(ctx, -1, -1, 3.5, '#a7c3dd')
+  ctx.restore()
 }
 
 function paintBall(ctx, ball, palette, effects, { x, y, angle }) {
@@ -344,6 +504,7 @@ export function createPinballRenderer(canvas) {
   const ctx = canvas.getContext('2d')
   const base = document.createElement('canvas')
   const baseContext = base.getContext('2d')
+  const loops = PINBALL_LOOPS.map(makeLoopArt)
   const images = { aurora: new Image(), midnight: new Image() }
   const pose = { x: 0, y: 0, angle: 0 }
   images.aurora.src = PINBALL_PLAYFIELD_ART
@@ -372,7 +533,7 @@ export function createPinballRenderer(canvas) {
       const ready = Boolean(image.complete && image.naturalWidth)
       if (baseMode !== mode || baseImageReady !== ready) {
         baseContext.setTransform(ratio, 0, 0, ratio, 0, 0)
-        paintBase(baseContext, palette, image, mode === 'diamond')
+        paintBase(baseContext, palette, image, mode === 'diamond', loops)
         baseMode = mode
         baseImageReady = ready
       }
@@ -385,16 +546,22 @@ export function createPinballRenderer(canvas) {
       }
       ctx.drawImage(base, 0, 0, PINBALL_WIDTH, PINBALL_HEIGHT)
       paintAurora(ctx, time, game, palette, effects)
+      paintLoopActivity(ctx, loops, game, hits, time, effects)
       for (const [index, bumper] of PINBALL_BUMPERS.entries()) {
         const flashed = hits.some(event => event.type === 'ice' && event.x === bumper.x && time - event.at < 165)
         paintBumper(ctx, bumper.x, bumper.y, bumper.radius, bumper.label, PINBALL_BUMPER_LIGHTS[index],
           Boolean(game.bumperMask & (1 << index)), effects && flashed)
       }
+      for (const bumper of PINBALL_POP_BUMPERS) {
+        const flashed = effects && hits.some(event => event.type === 'pop' && event.x === bumper.x
+          && event.y === bumper.y && time - event.at < 165)
+        paintBumper(ctx, bumper.x, bumper.y, bumper.radius, '', bumper.color, false, flashed)
+      }
       const jackpot = effects && hits.some(event => event.type === 'jackpot' && time - event.at < 440)
       paintColdWater(ctx, palette, time, effects, jackpot)
       PINBALL_TARGETS.forEach((target, index) => paintTarget(ctx, target, Boolean(game.targetMask & (1 << index)), palette))
       ctx.save()
-      ctx.translate(164, 627)
+      ctx.translate(164, 652)
       ctx.scale(.472, .51)
       paintRaceDisplay(ctx, mode, game.targetMask)
       ctx.restore()
