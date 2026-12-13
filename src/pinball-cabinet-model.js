@@ -6,7 +6,7 @@ import {
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { PINBALL_BUMPERS, PINBALL_HEIGHT, PINBALL_JACKPOT, PINBALL_RAILS, PINBALL_SLINGS, PINBALL_TARGETS, PINBALL_WIDTH } from './pinball-engine.js'
 import { ALL_ROUTES, ICE_INDEX, PINBALL_POP_BUMPERS } from './pinball-loops.js'
-import { paintRaceDisplay, PINBALL_BUMPER_LIGHTS, PINBALL_RAMPS } from './pinball-playfield.js'
+import { poolDecal, paintRaceDisplay, PINBALL_BUMPER_LIGHTS, PINBALL_RAMPS } from './pinball-playfield.js'
 
 const point = (x, y, z) => new Vector3(x, y, z)
 const cabinetOutline = [[-16, -12], [0, -23], [560, -23], [576, -12], [576, 799], [554, 829], [6, 829], [-16, 799]]
@@ -252,21 +252,25 @@ function makeDeck(parent, texture, chrome) {
         const pool = Math.exp(-(((x - 264) / 210) ** 2 + ((z - 490) / 288) ** 2))
         const i = (z * 560 + x) * 4
         pixels.data[i] = 45 * shine
-        pixels.data[i + 1] = 120 + 130 * shine
+        pixels.data[i + 1] = 112 + 143 * shine
         pixels.data[i + 2] = 255
-        pixels.data[i + 3] = pool * (88 + 110 * shine + 28 * Math.cos(u - v))
+        pixels.data[i + 3] = pool * (145 + 110 * shine + 28 * Math.cos(u - v))
       }
     }
     ctx.putImageData(pixels, 0, 0)
   })
   const reflection = flatPlane(parent, 560, 810, new MeshBasicMaterial({
-    map: caustics, transparent: true, blending: AdditiveBlending, depthWrite: false,
+    map: caustics, toneMapped: false, transparent: true, blending: AdditiveBlending, depthWrite: false,
   }), 280, 7.9, 405)
   for (const x of [6, 554]) {
     screw(parent, chrome, x, 9.5, 805, 5.3)
     screw(parent, chrome, x, 9.5, 1, 5.3)
   }
-  return { ...light, reflection: reflection.material }
+  const swimmer = new CanvasTexture(poolDecal(() => { swimmer.needsUpdate = true }))
+  swimmer.colorSpace = SRGBColorSpace
+  const decal = new MeshBasicMaterial({ map: swimmer, transparent: true, depthWrite: false, toneMapped: false })
+  flatPlane(parent, 280, 220, decal, 264, 8, 536).renderOrder = 1
+  return { ...light, reflection: reflection.material, decal }
 }
 
 function makeBumper(parent, bumper, color, steel, dark, soft, emblem) {
@@ -864,6 +868,8 @@ function makeFlipper(parent, steel, color) {
   solid(group, shape, 11, 2.1, enamel('#975007', .23), 0, 0, 0).castShadow = true
   solid(group, shape, 3, 1.15, enamel('#ffb40a', .21), 0, 2.2, 0)
   const led = enamel(color, .16)
+  led.emissive.set('#ff9a05')
+  led.emissiveIntensity = .42
   const inlay = new Shape()
   inlay.moveTo(15, -7)
   inlay.lineTo(72, -4.7)
@@ -897,7 +903,7 @@ function makePlunger(parent, steel, dark) {
   return { meter, handle, tip }
 }
 
-function makeShotArrows(parent) {
+function makeShotArrows(loops) {
   const map = canvasTexture(128, 128, ctx => {
     ctx.beginPath()
     ctx.moveTo(64, 18)
@@ -909,11 +915,11 @@ function makeShotArrows(parent) {
     ctx.strokeStyle = '#142740'
     ctx.stroke()
   })
-  const materials = ['#70e1ff', '#9c98ff'].map(color => new MeshBasicMaterial({
+  const materials = ['#70e1ff', '#ffbf26'].map(color => new MeshBasicMaterial({
     color, map, transparent: true, toneMapped: false, depthWrite: false,
   }))
-  for (const x of [171, 357]) for (let count = 0; count < 2; count += 1) {
-    flatPlane(parent, 28, 27, materials[count === 0 ? 1 : 0], x, 8.18, 577 + count * 24)
+  for (const [index, x] of [171, 357].entries()) for (let count = 0; count < 2; count += 1) {
+    flatPlane(loops[index + 3].group, 28, 27, materials[count === 0 ? 1 : 0], x, 8.18, 577 + count * 24)
   }
   return materials[0]
 }
@@ -983,7 +989,7 @@ export function buildPinballCabinet(parent, printTexture) {
   }
   const drawRaceDisplay = makeRaceDisplay(parent)
   const plunger = makePlunger(parent, steel, dark)
-  const arrows = makeShotArrows(parent)
+  const arrows = makeShotArrows(loops)
   const ballMaterial = new MeshPhysicalMaterial({ color: '#eaf5ff', metalness: .97, roughness: .14, clearcoat: .57 })
   const ballGeometry = new SphereGeometry(9.3, 20, 14)
   const balls = Array.from({ length: 3 }, () => {

@@ -65,3 +65,43 @@ export const PINBALL_RAMPS = [-1, 1].map((side, index) => {
     ],
   }
 })
+
+
+// The swimmer is printed on the playfield, below every rail and moving ball.
+export function poolDecal(onReady) {
+  const canvas = document.createElement('canvas')
+  canvas.width = 560
+  canvas.height = 440
+  const ctx = canvas.getContext('2d')
+  const art = new Image()
+  art.onload = () => {
+    ctx.drawImage(art, 455, 532, 375, 164, 40, 60, 480, 314)
+    ctx.globalCompositeOperation = 'destination-in'
+    for (const fade of [ctx.createLinearGradient(40, 0, 520, 0), ctx.createLinearGradient(0, 60, 0, 374)]) {
+      fade.addColorStop(0, 'transparent')
+      fade.addColorStop(.14, '#fff')
+      fade.addColorStop(.86, '#fff')
+      fade.addColorStop(1, 'transparent')
+      ctx.fillStyle = fade
+      ctx.fillRect(0, 0, canvas.width, canvas.height)
+    }
+    ctx.globalCompositeOperation = 'source-over'
+    for (const x of [54, 506]) {
+      for (let i = 0; i < 31; i++) {
+        const y = 18 + i * 13.5
+        const base = i % 12 < 4 ? '#ffb822' : i % 12 < 8 ? '#cee6ff' : '#00c6ed'
+        const float = ctx.createLinearGradient(x - 9, 0, x + 9, 0)
+        for (const [t, c] of [[0, '#03152e'], [.26, base], [.43, '#fff'], [.61, base], [1, '#03152e']]) float.addColorStop(t, c)
+        ctx.beginPath()
+        ctx.roundRect(x - 9, y - 7, 18, 14, 5)
+        ctx.fillStyle = float
+        ctx.fill()
+        ctx.strokeStyle = '#081a35'
+        ctx.stroke()
+      }
+    }
+    onReady()
+  }
+  art.src = '/assets/norrland-pinball/nm-table.png'
+  return canvas
+}

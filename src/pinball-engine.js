@@ -7,7 +7,7 @@ export const PINBALL_STEP = 1 / 120
 export const PINBALL_ROUND_SECONDS = 300
 export const PINBALL_BALLS = 3
 export const PINBALL_MAX_SCORE = 100000
-export const PINBALL_REPLAY_VERSION = 6
+export const PINBALL_REPLAY_VERSION = 7
 export const PINBALL_LEFT = 0
 export const PINBALL_RIGHT = 1
 export const PINBALL_LAUNCH = 2
@@ -109,6 +109,7 @@ export function createPinballGame({ record = true, replayVersion = PINBALL_REPLA
     flippers: [newFlipper(replayVersion >= 3 ? 158 : 166, 1), newFlipper(replayVersion >= 3 ? 371 : 363, -1)], controls: [false, false, false, false],
     chargeAt: null, saveUntil: 0, saveUsed: false, tilt: 0, tiltedAt: null, lastNudge: -Infinity,
     bumperMask: 0, targetMask: 0, orbitMask: 0, multiballs: 0, midnightRuns: 0, diamondRuns: 0,
+    rampTimes: ALL_ROUTES.map(() => null),
     snowHits: 0, iceUntil: 0, rushUntil: 0, iceRuns: 0,
     replayVersion, routes: replayVersion >= 6 ? ALL_ROUTES : replayVersion >= 3 ? PINBALL_LOOPS : LEGACY_LOOPS, loopCounts: ALL_ROUTES.map(() => 0),
     midnightUntil: 0, diamondUntil: 0, streak: 0, maxMultiplier: 1, comboUntil: 0, slowUntil: 0,
@@ -216,10 +217,34 @@ function onTarget(target, x, y) {
   return ((x - target.x) / 28) ** 2 + ((y - target.y) / 16) ** 2 <= 1
 }
 
+// These unlocks last for the round, even when Midnight Sun resets the lamps.
+export const RAMP_STEPS = [
+  { index: 3, distances: 2 },
+  { index: 4, distances: 3 },
+  { index: 0, distances: 5 },
+]
+
+export function rampProgress(game, index) {
+  if (index === ICE_INDEX) return Number(iceRampOpen(game))
+  if (index === 0 && iceRampOpen(game)) return 0
+  if (game.replayVersion < 7 || index === 1 || index === 2) return 1
+  const start = game.rampTimes[index]
+  return start == null ? 0 : Math.min(1, (game.tick - start) / ticks(.65))
+}
+
 function hitTarget(game, index) {
   const { x, y } = PINBALL_TARGETS[index]
   if (!scoreHit(game, 'target' + index, 'target', x, y, 9 + index * 2)) return
   game.targetMask |= 1 << index
+  if (game.replayVersion >= 7) {
+    const count = PINBALL_TARGETS.filter((_, n) => game.targetMask & (1 << n)).length
+    for (const step of RAMP_STEPS) {
+      if (count < step.distances || game.rampTimes[step.index] !== null) continue
+      game.rampTimes[step.index] = game.tick
+      const route = game.routes[step.index]
+      emit(game, 'ramp', route.entry.x, route.entry.y, 0, route.id)
+    }
+  }
   if (game.targetMask !== allDistances) return
   game.midnightRuns += 1
   game.midnightUntil = game.tick + ticks(24)
@@ -361,10 +386,9 @@ function playBall(game, ball, flipperSegments) {
   if (loopsEnabled && powered && ball.vy < -380) {
     for (let index = 0; index < game.routes.length; index++) {
       const { entry, jackpot } = game.routes[index]
-      if (index === 0 || index === ICE_INDEX) {
-        if ((index === ICE_INDEX) !== iceRampOpen(game)) continue
-      } else if (!jackpot || game.replayVersion < 5) continue
+      if (index !== 0 && index !== ICE_INDEX && !(jackpot && game.replayVersion >= 5)) continue
       if (ball.previousY <= entry.y || ball.y > entry.y) continue
+      if (rampProgress(game, index) < 1) continue
       const crossingX = ball.previousX + (ball.x - ball.previousX) * ((ball.previousY - entry.y) / (ball.previousY - ball.y))
       if (Math.abs(crossingX - entry.x) < (jackpot ? 14 : index === ICE_INDEX ? 28 : 23) && enterLoop(game, ball, index)) return
     }
@@ -539,7 +563,7 @@ export function pinballReplay(game) {
 
 // Scores are recomputed from input changes, in fixed ticks independent of device frame rate.
 export function verifyPinballReplay(replay) {
-  if (![1, 2, 3, 4, 5, PINBALL_REPLAY_VERSION].includes(replay?.version) || !Number.isSafeInteger(replay.ticks)
+  if (![1, 2, 3, 4, 5, 6, PINBALL_REPLAY_VERSION].includes(replay?.version) || !Number.isSafeInteger(replay.ticks)
     || replay.ticks < 1 || replay.ticks > maxTicks || !Array.isArray(replay.inputs)
     || replay.inputs.length < 2 || replay.inputs.length > maxInputs) return null
   let previousTick = -1

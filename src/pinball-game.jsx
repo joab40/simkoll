@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
+import { createPinballSound } from './pinball-sound.js'
 import { apiRequest } from './api-request.js'
 import { enterBalanceFullscreen, exitBalanceFullscreen } from './balance-fullscreen.js'
 import {
   advancePinball, createPinballGame, PINBALL_BALLS, PINBALL_BUMPERS, PINBALL_KEY, PINBALL_LAUNCH, PINBALL_LEFT,
   PINBALL_NUDGE, PINBALL_RIGHT, PINBALL_ROUND_SECONDS, PINBALL_STEP, PINBALL_TARGETS, pinballCharge,
-  iceRampOpen, pinballMode, pinballMultiplier, pinballReady, pinballReplay, setPinballControl, validPinballScore,
+  RAMP_STEPS, iceRampOpen, pinballMode, pinballMultiplier, pinballReady, pinballReplay, setPinballControl, validPinballScore,
 } from './pinball-engine.js'
 import { formatPinballScore } from './pinball-art.js'
 import { PINBALL_LOOPS } from './pinball-loops.js'
@@ -32,7 +33,7 @@ function snapshot(game) {
   const mode = pinballMode(game)
   const modeUntil = mode === 'diamond' ? game.diamondUntil : mode === 'midnight' ? game.midnightUntil : game.tick
   return {
-    snowHits: game.snowHits, iceRuns: game.iceRuns, iceOpen: iceRampOpen(game),
+    rampTimes: [...game.rampTimes], snowHits: game.snowHits, iceRuns: game.iceRuns, iceOpen: iceRampOpen(game),
     iceSeconds: Math.max(0, Math.ceil((game.iceUntil - game.tick) * PINBALL_STEP)),
     rushSeconds: Math.max(0, Math.ceil((game.rushUntil - game.tick) * PINBALL_STEP)),
     score: game.score, number: game.ballNumber, multiplier: pinballMultiplier(game), maxMultiplier: game.maxMultiplier,
@@ -66,12 +67,18 @@ function MissionPanel({ hud }) {
       </ul>
     </article>
     <article>
-      <h3>Loopar</h3>
-      <p>Sikta på Isvarvet i mitten eller ta en yttre sidramp för en loop. Västpasset och Östpasset leder direkt till isvakens jackpot.</p>
-      <ul className="pinball-mission-lights" aria-label="Körda loopar">
-        {PINBALL_LOOPS.map((loop, index) => <li key={loop.id} data-lit={hud.loopCounts[index] > 0}>
-          {loop.label}{hud.loopCounts[index] > 0 ? ' ×' + hud.loopCounts[index] : ''}
-        </li>)}
+      <h3>Rampstegen</h3>
+      <p>Börja på ytterramperna. Tänd olika distanser för att få fler vägar resten av omgången. Båda fjällpassen leder till isvakens jackpot.</p>
+      <ul className="pinball-mission-lights" aria-label="Upplåsta ramper">
+        {[1, 2, ...RAMP_STEPS.map(step => step.index)].map(index => {
+          const loop = PINBALL_LOOPS[index]
+          const step = RAMP_STEPS.find(item => item.index === index)
+          const unlocked = !step || hud.rampTimes[index] !== null
+          return <li key={loop.id} data-lit={unlocked}>
+            {!unlocked && step.distances + '/5 · '}
+            {loop.label}{hud.loopCounts[index] > 0 ? ' ×' + hud.loopCounts[index] : ''}
+          </li>
+        })}
       </ul>
     </article>
     <article>
@@ -135,6 +142,30 @@ export default function PinballGame({ code, onBack, preview = false, request = a
   const [options, setOptions] = useState(false)
   const [effects, setEffects] = useState(prefersMotion)
   const [haptic, setHaptic] = useState(true)
+  const audio = useRef(null)
+  const [sound, setSound] = useState(() => {
+    try { return localStorage.getItem('pinball.sound') !== 'off' } catch { return true }
+  })
+  const enableAudio = () => {
+    try {
+      audio.current ??= createPinballSound()
+      audio.current?.resume()
+    } catch { setSound(false) }
+  }
+  const stopAudio = useCallback(() => {
+    audio.current?.close()
+    audio.current = null
+  }, [])
+  useEffect(() => stopAudio, [stopAudio])
+  const toggleSound = () => {
+    setSound(!sound)
+    try { localStorage.setItem('pinball.sound', sound ? 'off' : 'on') } catch { /* private browsing */ }
+    if (sound) stopAudio()
+    else {
+      enableAudio()
+      audio.current?.paddle(false, true)
+    }
+  }
   const preferences = useRef({})
   preferences.current = { effects, haptic }
 
@@ -153,8 +184,9 @@ export default function PinballGame({ code, onBack, preview = false, request = a
   const pause = useCallback(() => {
     if (phaseRef.current !== 'playing') return
     clearHeld()
+    stopAudio()
     changePhase('paused')
-  }, [changePhase, clearHeld])
+  }, [changePhase, clearHeld, stopAudio])
 
   const reload = useCallback(async () => {
     if (preview || saveLock.current) return
@@ -233,13 +265,15 @@ export default function PinballGame({ code, onBack, preview = false, request = a
       if (active) {
         const current = game.current
         advancePinball(current, seconds)
+        audio.current?.rolling(current)
         if (current.events.length) {
           const events = current.events.splice(0)
           graphics.effects(events, now)
-          const announcement = events.findLast(event => cues[event.type] || event.type === 'loop')
+          for (const event of events) audio.current?.hit(event)
+          const announcement = events.find(event => event.type === 'ramp') ?? events.findLast(event => cues[event.type] || event.type === 'loop')
           if (announcement) {
             const label = PINBALL_LOOPS.find(loop => loop.id === announcement.loopId)?.label
-            cue.current = { text: label ? label + '!' : cues[announcement.type], until: now + 3200 }
+            cue.current = { text: announcement.type === 'ramp' ? label + ' upplåst!' : label ? label + '!' : cues[announcement.type], until: now + 3200 }
             setCallout(cue.current.text)
           }
           if (preferences.current.haptic && events.some(event => ['ice', 'pop', 'isfall', 'iceOpen', 'loop', 'jackpot', 'diamond', 'midnight', 'multiball', 'tilt'].includes(event.type))) {
@@ -289,17 +323,23 @@ export default function PinballGame({ code, onBack, preview = false, request = a
     setCallout('')
     setRecord(false)
     setSaveMessage('')
+    if (sound) enableAudio()
     changePhase('playing')
     focusTable()
   }
 
   const resume = () => {
+    if (sound) enableAudio()
     changePhase('playing')
     focusTable()
   }
 
   const press = (id, action) => {
     if (phaseRef.current !== 'playing' || held.current.has(id)) return
+    if (sound) enableAudio()
+    if (action < PINBALL_LAUNCH && !game.current.controls[action] && game.current.tiltedAt === null) {
+      audio.current?.paddle(action === PINBALL_RIGHT, true)
+    }
     held.current.set(id, action)
     setPinballControl(game.current, action, true)
   }
@@ -308,7 +348,10 @@ export default function PinballGame({ code, onBack, preview = false, request = a
     if (!held.current.has(id)) return
     const action = held.current.get(id)
     held.current.delete(id)
-    if (![...held.current.values()].includes(action)) setPinballControl(game.current, action, false)
+    if (![...held.current.values()].includes(action)) {
+      if (action < PINBALL_LAUNCH && game.current.tiltedAt === null) audio.current?.paddle(action === PINBALL_RIGHT, false)
+      setPinballControl(game.current, action, false)
+    }
   }
 
   const pointer = (event, key) => {
@@ -506,6 +549,7 @@ export default function PinballGame({ code, onBack, preview = false, request = a
           </div>
           <div className="pinball-toolbar">
             <button type="button" onClick={active ? pause : resume} disabled={!active && phase !== 'paused'}>{phase === 'paused' ? '▶ Fortsätt' : 'Ⅱ Paus'}</button>
+            <button type="button" onClick={toggleSound} aria-pressed={sound}>Ljud {sound ? 'på' : 'av'}</button>
             <button type="button" onClick={() => { if (!options) pause(); setOptions(value => !value) }} aria-expanded={options}>Inställningar</button>
             {phoneFocus && !fullscreen && <button type="button" onClick={openOverview}>← Översikt</button>}
           </div>

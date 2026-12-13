@@ -1,9 +1,9 @@
 import {
   PINBALL_BUMPERS, PINBALL_HEIGHT, PINBALL_JACKPOT, PINBALL_ORBITS, PINBALL_RAILS, PINBALL_SLINGS,
-  PINBALL_TARGETS, PINBALL_WIDTH, iceRampOpen, pinballCharge, pinballFlipperTip, pinballFrameFraction, pinballMode, pinballMultiplier,
+  PINBALL_TARGETS, PINBALL_WIDTH, rampProgress, iceRampOpen, pinballCharge, pinballFlipperTip, pinballFrameFraction, pinballMode, pinballMultiplier,
 } from './pinball-engine.js'
-import { ALL_ROUTES, ICE_INDEX, PINBALL_POP_BUMPERS } from './pinball-loops.js'
-import { paintRaceDisplay, PINBALL_BUMPER_LIGHTS, PINBALL_RAMPS, samplePinballBall } from './pinball-playfield.js'
+import { ALL_ROUTES, PINBALL_POP_BUMPERS } from './pinball-loops.js'
+import { poolDecal, paintRaceDisplay, PINBALL_BUMPER_LIGHTS, PINBALL_RAMPS, samplePinballBall } from './pinball-playfield.js'
 
 const PINBALL_ART = '/assets/norrland-pinball'
 export const PINBALL_PLAYFIELD_ART = PINBALL_ART + '/pool-print-v2.jpg'
@@ -318,7 +318,7 @@ function paintPlayfieldRails(ctx, palette) {
   ctx.restore()
 }
 
-function paintBase(ctx, palette, image, dark, loops, open) {
+function paintBase(ctx, palette, image, dark, loops, open, game, decal) {
   const W = PINBALL_WIDTH, H = PINBALL_HEIGHT
   ctx.clearRect(0, 0, W, H)
   paintCabinetFrame(ctx, W, H, palette)
@@ -353,8 +353,14 @@ function paintBase(ctx, palette, image, dark, loops, open) {
     }
   }
   PINBALL_RAMPS.forEach((ramp, index) => paintRamp(ctx, ramp, palette, index, loops[index + 1]))
-  paintLoop(ctx, loops[open ? ICE_INDEX : 0])
-  for (const loop of loops.filter(loop => loop.jackpot)) paintLoop(ctx, loop)
+  if (!open && !rampProgress(game, 0)) {
+    ctx.globalAlpha = dark ? .2 : 1
+    ctx.drawImage(decal, 124, 426, 280, 220)
+    ctx.globalAlpha = 1
+  }
+  for (const [index, loop] of loops.entries()) {
+    if (index !== 1 && index !== 2 && rampProgress(game, index) === 1) paintLoop(ctx, loop)
+  }
   if (open) {
     glow(ctx, 264, 465, 53, '#52fffba8')
     circle(ctx, 264, 465, 32, '#76ffff')
@@ -533,6 +539,7 @@ export function createPinballRenderer(canvas) {
   images.aurora.src = PINBALL_PLAYFIELD_ART
   images.midnight.src = PINBALL_ART + '/midnight-sun.jpg'
   let baseMode = '', baseImageReady = false, ratio = 0
+  const decal = poolDecal(() => { baseMode = '' })
   let hits = [], shakeAt = -Infinity
   return {
     resize() {
@@ -555,10 +562,10 @@ export function createPinballRenderer(canvas) {
       const image = images[mode === 'midnight' ? 'midnight' : 'aurora']
       const ready = Boolean(image.complete && image.naturalWidth)
       const open = iceRampOpen(game)
-      const cacheKey = mode + (open ? '-ice' : '')
+      const cacheKey = mode + loops.map((_, i) => Math.floor(rampProgress(game, i))).join('')
       if (baseMode !== cacheKey || baseImageReady !== ready) {
         baseContext.setTransform(ratio, 0, 0, ratio, 0, 0)
-        paintBase(baseContext, palette, image, mode === 'diamond', loops, open)
+        paintBase(baseContext, palette, image, mode === 'diamond', loops, open, game, decal)
         baseMode = cacheKey
         baseImageReady = ready
       }
@@ -571,6 +578,14 @@ export function createPinballRenderer(canvas) {
       }
       ctx.drawImage(base, 0, 0, PINBALL_WIDTH, PINBALL_HEIGHT)
       paintAurora(ctx, time, game, palette, effects)
+      for (const [index, loop] of loops.entries()) {
+        const progress = rampProgress(game, index)
+        if (progress <= 0 || progress >= 1) continue
+        ctx.save()
+        ctx.globalAlpha = effects ? progress : 1
+        paintLoop(ctx, loop)
+        ctx.restore()
+      }
       paintLoopActivity(ctx, loops, game, hits, time, effects)
       for (const [index, bumper] of PINBALL_BUMPERS.entries()) {
         const flashed = hits.some(event => event.type === 'ice' && event.x === bumper.x && time - event.at < 165)

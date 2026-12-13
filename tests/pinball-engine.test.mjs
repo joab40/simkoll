@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  advancePinball, createPinballGame, iceRampOpen, PINBALL_BALLS, PINBALL_BUMPERS, PINBALL_JACKPOT, PINBALL_LAUNCH,
+  advancePinball, createPinballGame, iceRampOpen, rampProgress, PINBALL_BALLS, PINBALL_BUMPERS, PINBALL_JACKPOT, PINBALL_LAUNCH,
   PINBALL_LEFT, PINBALL_NUDGE, PINBALL_ORBITS, PINBALL_ROUND_SECONDS, PINBALL_STEP, PINBALL_TARGETS, pinballFrameFraction, pinballMode, pinballReady,
   pinballReplay, setPinballControl, verifyPinballReplay,
 } from '../src/pinball-engine.js'
@@ -92,6 +92,9 @@ function shootAt(game, x, y, speed = -720) {
 test('all routes guide the ball uphill, award their bonus on exit and feed back into play', () => {
   for (const [index, loop] of PINBALL_LOOPS.entries()) {
     const game = createPinballGame()
+    for (const target of PINBALL_TARGETS) shootAt(game, target.x, target.y + 17, -180)
+    game.tick += 120
+    game.slowUntil = 0
     const ball = { x: loop.entry.x, y: loop.entry.y + 27, vx: 0, vy: -780, parked: false, spin: 0, angle: 0, still: 0 }
     game.balls = [ball]
     let peak = 0
@@ -183,4 +186,49 @@ test('Isfallet expires without a shot and old replays retain the original table'
     shootAt(game, 245, 640)
     assert.equal(game.balls[0].loop.id, 0)
   }
+})
+
+test('only outer lanes start active and distinct distances raise permanent ramps in order', () => {
+  const game = createPinballGame()
+  const stages = () => PINBALL_LOOPS.map((_, i) => rampProgress(game, i))
+  assert.deepEqual(stages(), [0, 1, 1, 0, 0])
+  shootAt(game, 245, 640)
+  assert.ok(!game.balls[0].loop)
+  const hit = index => {
+    const target = PINBALL_TARGETS[index]
+    shootAt(game, target.x, target.y + 17, -180)
+  }
+  hit(0)
+  game.tick += 120
+  hit(0)
+  assert.deepEqual(stages(), [0, 1, 1, 0, 0])
+  hit(1)
+  assert.ok(rampProgress(game, 3) > 0 && rampProgress(game, 3) < 1)
+  shootAt(game, 171, 581)
+  assert.ok(!game.balls[0].loop)
+  game.tick += 120
+  assert.deepEqual(stages(), [0, 1, 1, 1, 0])
+  hit(2)
+  game.tick += 120
+  assert.deepEqual(stages(), [0, 1, 1, 1, 1])
+  hit(3)
+  hit(4)
+  game.tick += 120
+  assert.deepEqual(stages(), [1, 1, 1, 1, 1])
+  assert.equal(game.targetMask, 0)
+  assert.deepEqual(game.events.filter(e => e.type === 'ramp').map(e => e.loopId), ['vastpasset', 'ostpasset', 'isvarvet'])
+  hitSnowflakes(game)
+  assert.equal(rampProgress(game, 0), 0)
+  assert.equal(rampProgress(game, ICE_INDEX), 1)
+  game.tick += 20 / PINBALL_STEP
+  assert.equal(rampProgress(game, 0), 1)
+})
+
+test('temporary ice bonus leaves the center locked until five distances, unlike v6', () => {
+  const game = createPinballGame()
+  hitSnowflakes(game)
+  assert.equal(rampProgress(game, ICE_INDEX), 1)
+  game.tick += 20 / PINBALL_STEP
+  assert.equal(rampProgress(game, 0), 0)
+  assert.equal(rampProgress(createPinballGame({ replayVersion: 6 }), 0), 1)
 })
