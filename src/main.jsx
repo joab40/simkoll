@@ -107,6 +107,7 @@ import { latestCoachMessageId, coachInfoReadKey, markCoachMessageRead } from './
 import './styles.css'
 import './swimmer-community.css'
 import './planning-editor.css'
+import './interface.css'
 import CompetitionPm from './competition-pm.jsx'
 import { isSubmittedCompetitionEntry } from '../shared/competition-entry-status.js'
 import { canUseSwimmerAssistant } from '../shared/swimmer-assistant.js'
@@ -1388,7 +1389,7 @@ function Home({ flightRecord, groupChat, quizzes, onOpenQuiz, gamesEnabled, onOp
   useEffect(() => { if (profile) apiRequest('/api/points', code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'sync-stars', stars, weekStart: stars.weekStart, goalKey: stars.goalKey, month: stars.month }) }).catch(() => {}) }, [code, profile?.id, stars.weeklyPlan, stars.crossGoals, stars.swimGoal, stars.monthlySwim, stars.weekStart, stars.goalKey, stars.month])
   return (
     <div className={`page-content home${raceDayActive ? ' race-day-page' : ''}${themeClass}`}>
-      <SwimmerHeroCarousel hideLabel className="home-hero-carousel" enabled={Boolean(levelVisible || profile)} initialIndex={levelVisible ? 1 : 0} infoRequest={coachPreviewRequest} infoIndex={levelVisible ? 2 : 1} labels={[...(levelVisible ? ['Din nivå'] : []), 'Idag i gruppen', ...(profile && chatVisible ? ['Info från tränarna'] : []), ...(profile ? ['Peppflödet'] : [])]} regionLabel="Din nivå, gruppens läge, tränarinfo och peppflöde">
+      <SwimmerHeroCarousel className="home-hero-carousel" shortLabels={[...(levelVisible ? ['Min nivå'] : []), 'Gruppen', ...(profile && chatVisible ? ['Tränarinfo'] : []), ...(profile ? ['Pepp'] : [])]} enabled={Boolean(levelVisible || profile)} initialIndex={levelVisible ? 1 : 0} infoRequest={coachPreviewRequest} infoIndex={levelVisible ? 2 : 1} labels={[...(levelVisible ? ['Din nivå'] : []), 'Idag i gruppen', ...(profile && chatVisible ? ['Info från tränarna'] : []), ...(profile ? ['Peppflödet'] : [])]} regionLabel="Din nivå, gruppens läge, tränarinfo och peppflöde">
       {levelVisible && <RewardCard key={`level-${profile.id}`} points={points} onCommunity={onCommunity} onEmblemTap={!profile.isTestProfile ? tapEmblem : undefined} featured />}
       <section key="today" className={`mood-hero ${energized ? 'energized' : ''} ${contextClass}${themeClass}`}>
         {swimmerThemesEnabled && swimmerTheme === 'halloween' && <div className="halloween-decor" aria-hidden="true"><span className="halloween-web">🕸️</span><span className="halloween-spider">🕷️</span><span className="halloween-pumpkin pumpkin-left">🎃</span><span className="halloween-pumpkin pumpkin-right">🎃</span></div>}
@@ -1427,19 +1428,19 @@ function Home({ flightRecord, groupChat, quizzes, onOpenQuiz, gamesEnabled, onOp
       {profile && chatVisible && <OpenChatCard key={`coach-info-${profile.id}`} code={code} setData={setCommunityPreview} data={communityPreview} error={communityPreviewError} onOpen={onCommunityChat || onCommunity} />}
       {profile && <OpenChatCard key="pep-feed" data={communityPreview} error={communityPreviewError} channel="pep" onOpen={onCommunity} />}
       </SwimmerHeroCarousel>
-      {profile && <SwimmerHeroCarousel enabled hideLabel initialIndex={1}
-        labels={['Tidigare dagar', 'Idag', 'Träningstid och testlopp']} regionLabel="Incheckning och tider" className="home-actions-carousel">
+      {profile && <SwimmerHeroCarousel enabled shortLabels={['Historik', 'Idag', 'Mina tider']} initialIndex={1}
+        labels={['Tidigare dagar', 'Idag', 'Registrera en tid']} regionLabel="Incheckning och tider" className="home-actions-carousel">
         <section key="previous" className="start-card">
           <div><p className="eyebrow">Incheckning</p><h2>Tidigare dagar</h2><p>Välj en dag för att korrigera eller komplettera en äldre incheckning.</p></div>
           <div className="start-card-actions">
-            <button type="button" className="primary-button" onClick={onOpenCheckinHistory}>Öppna →</button>
+            <button type="button" className="primary-button" onClick={onOpenCheckinHistory}>Visa tidigare dagar →</button>
           </div>
         </section>
         <StartCard key="today" profile={profile} onStart={onStart} followUp={followUp} raceFollowUp={raceFollowUp} />
         <section key="times" className="start-card">
-          <div><p className="eyebrow">Mina tider</p><h2>Registrera en tid</h2><p>Spara en träningstid eller ett testlopp i träningsdagboken.</p></div>
+          <div><p className="eyebrow">Mina tider</p><h2>Registrera en tid</h2><p>Spara en träningstid, ett testlopp eller ett tävlingsresultat.</p></div>
           <div className="start-card-actions">
-            <button type="button" className="primary-button" onClick={() => onOpenDiary('training')}>Öppna →</button>
+            <button type="button" className="primary-button" onClick={() => onOpenDiary('training')}>Registrera tid →</button>
           </div>
         </section>
       </SwimmerHeroCarousel>}
@@ -1478,12 +1479,12 @@ function StrengthProgramCard({ training, onOpen, programType = 'strength' }) {
   return <section className="strength-program-card swimmer-program-shortcut"><span className="swimmer-program-shortcut-icon" aria-hidden="true">{kind.icon}</span><div><p className="swimmer-program-shortcut-type">{kind.title}</p><h3>{assignment.program.title}</h3></div><button type="button" className="primary-button" aria-label={`Öppna ${kind.name}: ${assignment.program.title}`} onClick={onOpen}>Öppna →</button></section>
 }
 
-function SwimmerHeroCarousel({ children, enabled, initialIndex = 0, infoRequest, infoIndex = 1, labels = ['Idag i gruppen', 'Info från tränarna'], regionLabel = 'Gruppens läge och tränarinfo', className = '', hideLabel = false }) {
+function SwimmerHeroCarousel({ children, enabled, initialIndex = 0, infoRequest, infoIndex = 1, labels = ['Idag i gruppen', 'Info från tränarna'], regionLabel = 'Gruppens läge och tränarinfo', className = '', shortLabels = labels }) {
   const track = useRef(null)
-  const activeRef = useRef(0)
+  const activeRef = useRef(initialIndex)
   const activeKey = useRef(null)
   const slideStep = useRef(0)
-  const [active, setActive] = useState(0)
+  const [active, setActive] = useState(initialIndex)
   const slides = React.Children.toArray(children)
   const slideKeys = JSON.stringify(slides.map(slide => slide.key))
   const select = (index) => {
@@ -1524,7 +1525,7 @@ function SwimmerHeroCarousel({ children, enabled, initialIndex = 0, infoRequest,
   useEffect(() => { if (enabled && infoRequest > 0) goTo(infoIndex) }, [infoRequest, enabled, infoIndex])
   return <div className={`swimmer-hero-carousel ${className}`} role="region" aria-label={regionLabel} aria-roledescription="karusell">
     <div className="swimmer-hero-track" ref={track} tabIndex={enabled ? 0 : -1} onScroll={(event) => {
-      if (!enabled || !slideStep.current) return
+      if (!enabled || !slideStep.current || slideStep.current !== event.currentTarget.children[1]?.offsetLeft) return
       const index = Math.max(0, Math.min(slides.length - 1, Math.round(event.currentTarget.scrollLeft / slideStep.current)))
       if (index !== activeRef.current) select(index)
     }} onKeyDown={(event) => {
@@ -1533,11 +1534,11 @@ function SwimmerHeroCarousel({ children, enabled, initialIndex = 0, infoRequest,
     }}>
       {slides.map((slide, index) => <div key={slide.key || index} className="swimmer-hero-slide" role="group" aria-roledescription="kort" aria-label={`${index + 1} av ${slides.length}: ${labels[index]}`} inert={active !== index}>{slide}</div>)}
     </div>
-    {enabled && slides.length > 1 && <div className="swimmer-hero-navigation">
-      <button type="button" className="hero-slide-arrow" disabled={active === 0} aria-label={`Visa ${labels[Math.max(0, active - 1)]}`} onClick={() => goTo(active - 1)}>←</button>
-      <div className="hero-slide-indicators">{labels.map((label, index) => <button type="button" key={label} aria-label={`Visa ${label}`} aria-pressed={active === index} onClick={() => goTo(index)}><span /></button>)}</div>
-      <span className={hideLabel ? 'sr-only' : 'hero-slide-label'} aria-live="polite">{labels[active]}</span>
-      <button type="button" className="hero-slide-arrow" disabled={active === slides.length - 1} aria-label={`Visa ${labels[Math.min(slides.length - 1, active + 1)]}`} onClick={() => goTo(active + 1)}>→</button>
+    {enabled && slides.length > 1 && <div className="slide-choices">
+      {labels.map((label, index) => <button type="button" key={label} aria-pressed={active === index} onClick={() => goTo(index)}>
+        {shortLabels[index] || label}
+      </button>)}
+      <span className="sr-only" aria-live="polite">{labels[active]}</span>
     </div>}
   </div>
 }
@@ -1639,7 +1640,7 @@ function StartCard({ profile, onStart, followUp = false, raceFollowUp = false })
 }
 
 function GameCard({ games = GAME_CATALOG, previousGames = [], onOpen, onAllTime }) {
-  return <SwimmerHeroCarousel enabled labels={['Veckans spel', 'Tidigare veckors spel', 'All time-topplista']} regionLabel="Spel och topplistor" className="games-carousel">
+  return <SwimmerHeroCarousel enabled labels={['Veckans spel', 'Tidigare veckors spel', 'All time-topplista']} regionLabel="Spel och topplistor" className="games-carousel" shortLabels={['Veckans spel', 'Tidigare', 'Topplista']}>
     <section className="game-card"><div><p className="eyebrow">Veckans spel</p><h2>{games.length ? games[0].title : 'Inga spel just nu'} {games.length ? games[0].emoji : '🎮'}</h2><p>{games.length ? games[0].description : 'Tränaren har inte publicerat något spel ännu.'}</p><div className="game-choice">{games.map((game, index) => <button type="button" key={game.key} className={index === 0 ? 'primary-button' : 'secondary-button'} onClick={() => onOpen(game.route)}>{game.title} {game.emoji} →</button>)}</div></div></section>
     <section className="game-card game-archive"><div><p className="eyebrow">Spelhistorik</p><h2>Tidigare veckors spel 📚</h2><p>{previousGames.length ? `${previousGames.length} tidigare spel att välja mellan.` : 'Här samlas spelen när en ny spelvecka börjar.'}</p><div className="previous-games-list">{previousGames.map((game) => <button type="button" className="secondary-button" key={game.key} onClick={() => onOpen(game.route)}>{game.title} {game.emoji} →</button>)}</div></div></section>
     <section className="game-card game-records"><div><p className="eyebrow">Rekord genom tiderna</p><h2>All time-topplista 🏆</h2><p>Se de bästa resultaten från alla spel och tidigare veckor.</p><button type="button" className="primary-button" onClick={onAllTime}>Öppna topplistan →</button></div></section>
@@ -2898,6 +2899,48 @@ function CoachSettings({ code, accountRole, clubSettings, groups, onAccounts }) 
   return <CoachSettingsHub pages={pages} />
 }
 
+function CoachShortcuts({ items, view, onSelect, pendingCount, goalReplyCount, feedbackCount }) {
+  const nav = useRef(null)
+  const more = useRef(null)
+  const panelId = React.useId()
+  const [expanded, setExpanded] = useState(false)
+  const [limit, setLimit] = useState(2)
+  useLayoutEffect(() => {
+    const measure = () => {
+      const width = nav.current.clientWidth
+      setLimit(width < 345 ? 2 : width < 580 ? 3 : width < 900 ? 5 : 8)
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(nav.current)
+    return () => observer.disconnect()
+  }, [])
+  useEffect(() => { setExpanded(false) }, [view])
+  const primary = items.slice(0, limit)
+  const current = items.find(item => item.key === view)
+  if (current && !primary.includes(current)) primary[limit - 1] = current
+  const rest = items.filter(item => !primary.includes(item))
+  const link = item => {
+    const count = item.key === 'swimmers' ? pendingCount : item.key === 'goals' ? goalReplyCount : 0
+    return <button key={item.key} type="button" aria-current={item.key === view ? 'page' : undefined}
+      onClick={() => { setExpanded(false); onSelect(item.key) }}>
+      <span className="shortcut-full">{item.label}</span><span className="shortcut-short">{item.mobile || item.label}</span>
+      {item.key === 'app-feedback' && feedbackCount != null && <FeedbackBadge state={feedbackCount} />}
+      {count > 0 && <b className="tab-count">{count}</b>}
+    </button>
+  }
+  return <nav ref={nav} className="coach-shortcuts" aria-label="Tränarens meny" onKeyDown={event => {
+    if (expanded && event.key === 'Escape') { setExpanded(false); more.current?.focus() }
+  }}>
+    <div className="shortcut-row">
+      {primary.map(link)}
+      {rest.length > 0 && <button type="button" ref={more} aria-expanded={expanded} aria-controls={panelId}
+        onClick={() => setExpanded(!expanded)}>{expanded ? 'Färre' : 'Fler'} <span aria-hidden="true">{expanded ? '⌃' : '⌄'}</span></button>}
+    </div>
+    <div className="shortcut-rest" id={panelId} hidden={!expanded || !rest.length}>{rest.map(link)}</div>
+  </nav>
+}
+
 function Coach(props) {
   return <CoachCategoryProvider key={props.code} code={props.code} accountRole={props.accountRole}>
     <CoachView {...props} />
@@ -2978,7 +3021,6 @@ function CoachView({ accountRole = 'coach', responses, profiles, pendingProfiles
   const overviewItems = COACH_NAV_ITEMS
   const orderedOverviewKeys = [...(navigationSettings.overviewOrder || []), ...overviewItems.map((item) => item.key)].filter((key, index, keys) => keys.indexOf(key) === index)
   const orderedOverviewItems = orderedOverviewKeys.map((key) => overviewItems.find((item) => item.key === key)).filter((item) => item && item.key !== 'community')
-  const legacyToolKeys = ['trends', 'history', 'talks', 'competition', 'workout-library', 'community', 'goals', 'programs', 'strength-programs', 'dryland-programs', 'rewards', 'faq', 'legal']
   const navItem = (key) => COACH_NAV_ITEMS.find((item) => item.key === key)
   const showTalks = coachVisible('talks') || Boolean(talkNavigation?.profileId)
   const currentViewAllowed = view === 'talks' ? showTalks : coachVisible(view)
@@ -3078,16 +3120,34 @@ function CoachView({ accountRole = 'coach', responses, profiles, pendingProfiles
         <details className="coach-header-menu"><summary aria-label="Öppna tränarmenyn"><span className="coach-menu-compact">Meny {accountRole === 'superadmin' && <FeedbackBadge state={feedbackCount} />} <span aria-hidden="true">☰</span></span><span className="coach-badge">{coachRoleLabel(accountRole)} {accountRole === 'superadmin' && <FeedbackBadge state={feedbackCount} />}⌄</span></summary><div>{canSwitchToOwnSwimmerView(accountRole) && <button type="button" className="coach-preview-menu-item" onClick={onSwitchToSwimmer}>🏊 Byt till min simmarvy</button>}{COACH_MENU_SECTIONS.map(([section, keys]) => { const links = keys.map(renderCoachMenuLink).filter(Boolean); return links.length ? <React.Fragment key={section}><strong>{section}</strong>{links}</React.Fragment> : null })}{accountRole === 'superadmin' && <button type="button" onClick={() => openViewFromMenu('logs')}>Loggar</button>}{accountRole !== 'coach' && <><button type="button" onClick={() => openViewFromMenu('settings')}>Inställningar</button><button type="button" onClick={() => openViewFromMenu('coach-profile')}>Mitt tränarkonto</button></>}{accountRole === 'superadmin' && <button type="button" onClick={() => openViewFromMenu('coach-accounts')}>Tränarkonton</button>}<button type="button" onClick={onLogout}>Logga ut</button></div></details>
       </CoachHeader>
       <div className="coach-content">
-        <nav className="coach-tabs" aria-label="Tränarens meny">
-          <div className="coach-tab-group"><span className="coach-tab-label">Översikt</span><div className="coach-tab-buttons">
-            {orderedOverviewItems.filter((item) => overviewVisible(item.key) && coachVisible(item.key)).map((item) => <button key={item.key} className={view === item.key ? 'active' : ''} onClick={() => selectCoachView(item.key)}><span className="desktop-tab-label">{item.label}</span>{item.key === 'app-feedback' && accountRole === 'superadmin' && <FeedbackBadge state={feedbackCount} />}<span className="mobile-tab-label">{item.mobile}</span>{item.key === 'swimmers' && pendingProfiles.length > 0 && <b className="tab-count">{pendingProfiles.length}</b>}{item.key === 'goals' && goalReplyCount > 0 && <b className="tab-count">{goalReplyCount}</b>}</button>)}
-          </div></div>
-          <details className="coach-tools-menu legacy-tools"><summary>Verktyg <span>⌄</span></summary><div className="coach-tab-buttons">
-            {legacyToolKeys.filter(coachVisible).map((key) => { const item = navItem(key); return item ? <button key={key} className={view === key ? 'active' : ''} onClick={() => openViewFromMenu(key)}><span className="desktop-tab-label">{item.label}</span><span className="mobile-tab-label">{item.mobile}</span>{key === 'goals' && goalReplyCount > 0 && <b className="tab-count">{goalReplyCount}</b>}</button> : null })}
-          </div></details>
-        </nav>
+        <CoachShortcuts items={orderedOverviewItems.filter((item) => overviewVisible(item.key) && coachVisible(item.key))}
+          view={view} onSelect={selectCoachView} pendingCount={pendingProfiles.length} goalReplyCount={goalReplyCount}
+          feedbackCount={accountRole === 'superadmin' ? feedbackCount : null} />
         {['today', 'control-panel', 'trends', 'planning', 'swimmers'].includes(view) && <CoachCategoryLoadError />}
-        {view === 'today' && <section className="coach-heading coach-overview-card"><div><p className="eyebrow">Gruppens läge</p><h1>{summaryDate === todayKey() ? 'Idag' : 'Överblick'}</h1><div className="coach-top-date-controls"><button type="button" className="secondary-button" onClick={() => shiftSummaryDate(-1)} aria-label="Föregående dag">←</button><span>{summaryDateLabel}</span><input type="date" value={summaryDate} onChange={(event) => event.target.value && setSummaryDate(event.target.value)} aria-label="Välj datum" /><button type="button" className="secondary-button" onClick={() => shiftSummaryDate(1)} aria-label="Nästa dag">→</button><button type="button" className="secondary-button" onClick={() => setSummaryDate(todayKey())}>Idag</button></div></div><div className="usage-summary"><div className="usage-stat"><strong>{summaryDate === todayKey() ? activeProfilesToday : selectedActiveProfiles}</strong><span>{summaryDate === todayKey() ? 'aktiva profiler idag' : 'profiler med svar'}</span></div><b className="usage-divider">·</b><div className="usage-stat"><strong>{selectedDateResponses.length}</strong><span>svar</span></div></div></section>}
+        {view === 'today' && <section className="coach-day">
+          <div>
+            <div className="coach-day-title">
+              <h1>Gruppens läge</h1>
+              {summaryDate !== todayKey() && <button type="button" onClick={() => setSummaryDate(todayKey())}>Till idag</button>}
+            </div>
+            <div className="coach-day-picker">
+              <button type="button" onClick={() => shiftSummaryDate(-1)} aria-label="Föregående dag">←</button>
+              <label>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                  <rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 2v6m10-6v6M3 11h18"/>
+                </svg>
+                {summaryDateLabel}
+                <input type="date" value={summaryDate} onChange={(event) => event.target.value && setSummaryDate(event.target.value)} aria-label="Välj datum" />
+              </label>
+              <button type="button" onClick={() => shiftSummaryDate(1)} aria-label="Nästa dag">→</button>
+            </div>
+          </div>
+          <div className="coach-day-stats" aria-live="polite">
+            <div><strong>{summaryDate === todayKey() ? activeProfilesToday : selectedActiveProfiles}</strong>
+              {summaryDate === todayKey() ? 'aktiva profiler idag' : 'profiler med svar'}</div>
+            <div><strong>{selectedDateResponses.length}</strong>svar</div>
+          </div>
+        </section>}
         {view === 'today' && <CoachCategorizedCard id="competition-day"><CompetitionDaySummary date={summaryDate} plans={summaryCompetitionPlans} responses={selectedDateResponses} profiles={groupFilteredProfiles} /></CoachCategorizedCard>}
         {view === 'today' && <CoachCategorizedCard id="today-workouts"><TodayWorkoutSummary key={summaryDate} workouts={summaryWorkouts} groups={groupOptions} selectedGroups={selectedGroups} hasCompetition={hasCompetitionOnSummaryDate} date={summaryDate} responses={selectedDateResponses} profiles={groupFilteredProfiles} code={code} onOpenSwimmer={profileId => { setFocusedSwimmerId(profileId); setView('swimmers') }} /></CoachCategorizedCard>}
 
@@ -3498,9 +3558,19 @@ function TodayWorkoutSummary({ workouts = [], groups, selectedGroups = [], hasCo
   ]
   const dayLabel = new Date(`${date}T12:00:00`).toLocaleDateString('sv-SE', { weekday: 'long', day: 'numeric', month: 'long' })
   return <section className="today-workout-summary coach-card">
-    <div className="competition-day-heading"><div><p className="eyebrow">🏊 Dagens träning · {dayLabel}</p><h2>Pass och inriktning</h2><small>{visible.length ? 'Dagens pass och simmarnas check-in-status' : hasCompetition ? 'Inget simpass upplagt · tävlingsläget visas ovan' : 'Ingen träningsplanering upplagd för dagen'}</small></div><span className="competition-day-total"><strong>{latestByProfile.size}</strong><small>svar från<br />profiler</small></span></div>
+    <div className="competition-day-heading"><div><p className="eyebrow">{dayLabel}</p><h2>Pass och incheckningar</h2>{!visible.length && <small>{hasCompetition ? 'Inget simpass upplagt · tävlingsläget visas ovan' : 'Ingen träningsplanering upplagd för dagen'}</small>}</div><span className="competition-day-total"><strong>{latestByProfile.size}</strong><small>{latestByProfile.size === 1 ? 'profil har svarat' : 'profiler har svarat'}</small></span></div>
     <div className="competition-day-groups">
-      {rows.map((row) => <CoachCategorizedCard key={row.id} id={row.id}><details className={`competition-day-group ${row.tone}`}><summary><span aria-hidden="true">{row.icon}</span><strong>{row.title}</strong><b>{row.items.length}</b><small>{row.items.length ? 'Visa namn' : 'Inga'}</small></summary><div>{row.items.map((entry) => <article key={entry.profile.id}><span>{entry.profile.emoji || '🏊'}</span><strong>{entry.profile.displayName}</strong><small>{row.detail(entry)}</small></article>)}</div></details></CoachCategorizedCard>)}
+      {rows.map((row) => {
+        const heading = <><span aria-hidden="true">{row.icon}</span><strong>{row.title}</strong><b>{row.items.length}</b></>
+        return <CoachCategorizedCard key={row.id} id={row.id}>
+          {row.items.length ? <details className={`competition-day-group ${row.tone}`}>
+            <summary>{heading}<small className="show-names">Visa namn ↓</small><small className="hide-names">Dölj namn ↑</small></summary>
+            <div>{row.items.map((entry) => <article key={entry.profile.id}>
+              <span>{entry.profile.emoji || '🏊'}</span><strong>{entry.profile.displayName}</strong><small>{row.detail(entry)}</small>
+            </article>)}</div>
+          </details> : <div className={`competition-day-group checkin-empty ${row.tone}`}>{heading}</div>}
+        </CoachCategorizedCard>
+      })}
       <TodayIllnessCards code={code} profiles={profiles} dayResponses={responses} date={date} asOf={todayKey()} onOpenSwimmer={onOpenSwimmer} />
     </div>
     {visible.length ? <>
@@ -6107,7 +6177,7 @@ function Swimmers({ profiles, pendingProfiles, onProfilesChange, responses, code
               <SwimmerSpecialtyEditor profile={profile} code={code} onSaved={() => onProfilesChange()} />
               <small className="profile-settings-section-title divided">AI-stöd</small>
               <div className="ai-profile-setting"><section><strong>Simkoll-assistenten</strong><small>{aiEnabled ? (profile.assistantEnabled === false ? 'Avstängd för simmaren.' : 'Påslagen för simmaren.') : 'AI-stöd är avstängt globalt i inställningarna.'}</small><button type="button" disabled={!aiEnabled} onClick={async () => { try { await apiRequest('/api/profiles', code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'set-assistant-status', profileId: profile.id, enabled: profile.assistantEnabled === false }) }); await onProfilesChange() } catch (error) { window.alert(error.message) } }}>{profile.assistantEnabled === false ? 'Aktivera assistenten' : 'Stäng av assistenten'}</button></section><section><strong>Personlig AI-analys</strong><small>{profile.aiAnalysisStatus === 'approved' ? 'På för simmaren. Tränaren skapar eller uppdaterar analysen under Visa statistik; simmaren kan läsa den sparade analysen.' : profile.aiAnalysisStatus === 'pending' ? 'Godkännande inväntas. Ingen analys skapas eller visas för simmaren ännu.' : profile.aiAnalysisStatus === 'revoked' ? 'Avstängd. Simmaren kan inte se sin personliga analys.' : 'Avstängd. Inhämta först vårdnadshavarens godkännande enligt klubbens rutin.'}</small>{profile.aiAnalysisStatus === 'approved' ? <button type="button" onClick={async () => { try { await apiRequest('/api/profiles', code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'set-ai-analysis-status', profileId: profile.id, status: 'revoked' }) }); await onProfilesChange() } catch (error) { window.alert(error.message) } }}>Stäng av analysen för simmaren</button> : <button type="button" onClick={async () => { if (!window.confirm('Har vårdnadshavarens godkännande hämtats in enligt klubbens rutin? När du aktiverar detta kan simmaren läsa en analys som tränaren skapar. Aktiveringen i sig kör ingen AI-analys och kostar inget.')) return; try { await apiRequest('/api/profiles', code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'set-ai-analysis-status', profileId: profile.id, status: 'approved' }) }); await onProfilesChange() } catch (error) { window.alert(error.message) } }}>Aktivera analys för simmaren</button>}{profile.aiAnalysisStatus !== 'approved' && <small>Ingen förfrågan skickas automatiskt. Aktivera först när godkännandet är inhämtat.</small>}</section></div>
-              {accountRole === 'superadmin' && <SwimmerDataExport key={profile.id} profile={profile} code={code} />}
+              {accountRole === 'superadmin' && <SwimmerDataExport key={`data-export-${profile.id}`} profile={profile} code={code} />}
               <small className="profile-settings-section-title account">Konto och åtkomst</small>
               {accountRole === 'superadmin' && <ActivityCorrection profile={profile} code={code} />}
               <small className="profile-created-date">Profil skapad <strong>{profile.createdAt ? new Date(profile.createdAt).toLocaleDateString('sv-SE', { day: 'numeric', month: 'long', year: 'numeric' }) : 'datum saknas'}</strong></small><button onClick={() => toggleProfileAccess(profile)}>{profile.approvalStatus === 'approved' ? 'Stäng av simmaråtkomst' : 'Aktivera simmaråtkomst'}</button><small className="profile-access-status">{profile.approvalStatus === 'approved' ? 'Åtkomst aktiv · medgivande registrerat' : 'Åtkomst avstängd · inväntar medgivande'}</small><button onClick={() => createReset(profile)}>Återställ PIN</button><button className="test-profile-toggle" onClick={() => toggleTestProfile(profile)}>{profile.isTestProfile ? 'Ta med i statistik igen' : 'Markera som testprofil'}</button><button className="delete-profile-button" onClick={() => removeProfile(profile)}>Radera profil</button>

@@ -8,7 +8,7 @@ export default function WorkoutCard({ workout, locked, followUpDate, onFollowUp,
   const workouts = (Array.isArray(workout) ? workout : workout ? [workout] : []).filter(Boolean)
   return (
     <section className={`workout-card ${workouts.length ? '' : 'workout-empty'}`}>
-      <div className="workout-label"><span>🏊</span><div><p className="eyebrow">Endast för profiler</p><h2>Dagens pass</h2></div>{workouts.length > 0 && !locked && <button type="button" className="workout-expand-button" onClick={() => setExpanded((value) => !value)}>{expanded ? 'Dölj ↑' : `Visa ${workouts.length > 1 ? 'pass' : 'pass'} ↓`}</button>}</div>
+      <div className="workout-label"><span>🏊</span><div><h2>Dagens pass</h2></div>{workouts.length > 0 && !locked && <button type="button" className="workout-expand-button" aria-expanded={expanded} onClick={() => setExpanded((value) => !value)}>{expanded ? 'Dölj ↑' : 'Visa pass ↓'}</button>}</div>
       {locked && followUpDate ? <div className="locked-workout workout-follow-up">
         <span aria-hidden="true">🔒</span><div>
           <strong>Hur gick det igår?</strong>
