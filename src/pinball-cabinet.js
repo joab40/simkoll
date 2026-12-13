@@ -276,6 +276,12 @@ function cabinetView(surface, canvas, gl) {
     cabinet.jackpot.water.tint.value.copy(ice).lerp(tone, .65)
     cabinet.jackpot.water.flow.value = motion ? time / 1150 : 0
     cabinet.jackpot.water.surge.value = jackpotFlash
+    const splash = cabinet.jackpot.splash
+    splash.visible = jackpotFlash > 0
+    if (splash.visible) {
+      splash.position.y = 14 + 52 * Math.sin(Math.PI * jackpotFlash)
+      splash.scale.set(1.6 - jackpotFlash, Math.min(1, jackpotFlash * 4), 1.6 - jackpotFlash)
+    }
     cabinet.jackpot.frost.emissiveIntensity = .42 + jackpotFlash * .85
     for (const [index, target] of cabinet.targets.entries()) {
       const lit = Boolean(game.targetMask & (1 << index))
@@ -301,6 +307,10 @@ function cabinetView(surface, canvas, gl) {
       const running = game.balls.find(ball => ball.loop?.id === index)
       const completion = motion && lastHits.findLast(event => event.type === 'loop' && event.loopId === loop.id)
       const flash = completion ? Math.max(0, 1 - (time - completion.at) / 650) : 0
+      for (let i = 0; i < loop.beacons.length; i++) {
+        const wave = motion ? Math.max(0, Math.cos(time * .006 - i * .9)) : 0
+        loop.beacons[i].material.opacity = running ? 1 : .35 + .6 * wave
+      }
       if (!loop.sharesRamp) {
         loop.water.tint.value.copy(loop.color).lerp(tone, mode === 'aurora' ? .07 : .46)
         loop.water.flow.value = motion && running ? running.loop.distance / (loop.length * .59) : .42 + index * .39

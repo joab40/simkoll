@@ -7,7 +7,7 @@ export const PINBALL_STEP = 1 / 120
 export const PINBALL_ROUND_SECONDS = 300
 export const PINBALL_BALLS = 3
 export const PINBALL_MAX_SCORE = 100000
-export const PINBALL_REPLAY_VERSION = 4
+export const PINBALL_REPLAY_VERSION = 5
 export const PINBALL_LEFT = 0
 export const PINBALL_RIGHT = 1
 export const PINBALL_LAUNCH = 2
@@ -294,6 +294,11 @@ function rollThroughLoop(game, ball) {
   ball.vy = loop.exitY * releaseSpeed
   ball.loop = null
   if (scoreHit(game, 'loop-' + loop.id, 'loop', ball.x, ball.y, loop.bonus, loop.id)) game.loopCounts[travel.id] += 1
+  if (loop.jackpot) {
+    hitJackpot(game)
+    ball.vx = ball.x < PINBALL_JACKPOT.x ? -310 : 310
+    ball.vy = 350
+  }
 }
 
 function playBall(game, ball, flipperSegments) {
@@ -323,10 +328,14 @@ function playBall(game, ball, flipperSegments) {
   const powered = game.tiltedAt === null
   const loopsEnabled = game.replayVersion >= 2
   const modern = game.replayVersion >= 3
-  const { entry } = PINBALL_LOOPS[0]
-  if (loopsEnabled && powered && ball.vy < -380 && ball.previousY > entry.y && ball.y <= entry.y) {
-    const crossingX = ball.previousX + (ball.x - ball.previousX) * ((ball.previousY - entry.y) / (ball.previousY - ball.y))
-    if (Math.abs(crossingX - entry.x) < 23 && enterLoop(game, ball, 0)) return
+  if (loopsEnabled && powered && ball.vy < -380) {
+    for (let index = 0; index < game.routes.length; index++) {
+      const { entry, jackpot } = game.routes[index]
+      if (index !== 0 && !(jackpot && game.replayVersion >= 5)) continue
+      if (ball.previousY <= entry.y || ball.y > entry.y) continue
+      const crossingX = ball.previousX + (ball.x - ball.previousX) * ((ball.previousY - entry.y) / (ball.previousY - ball.y))
+      if (Math.abs(crossingX - entry.x) < (jackpot ? 14 : 23) && enterLoop(game, ball, index)) return
+    }
   }
   const activeWalls = game.replayVersion >= 4 ? walls : modern ? versionThreeWalls : legacyWalls
   for (const wall of activeWalls) collideSegment(ball, wall, .71)
@@ -490,7 +499,7 @@ export function pinballReplay(game) {
 
 // Scores are recomputed from input changes, in fixed ticks independent of device frame rate.
 export function verifyPinballReplay(replay) {
-  if (![1, 2, 3, PINBALL_REPLAY_VERSION].includes(replay?.version) || !Number.isSafeInteger(replay.ticks)
+  if (![1, 2, 3, 4, PINBALL_REPLAY_VERSION].includes(replay?.version) || !Number.isSafeInteger(replay.ticks)
     || replay.ticks < 1 || replay.ticks > maxTicks || !Array.isArray(replay.inputs)
     || replay.inputs.length < 2 || replay.inputs.length > maxInputs) return null
   let previousTick = -1

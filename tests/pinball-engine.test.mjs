@@ -89,7 +89,7 @@ function shootAt(game, x, y, speed = -720) {
   advancePinball(game, .08)
 }
 
-test('all three loops guide the ball uphill, award their bonus on exit and feed back into play', () => {
+test('all routes guide the ball uphill, award their bonus on exit and feed back into play', () => {
   for (const [index, loop] of PINBALL_LOOPS.entries()) {
     const game = createPinballGame()
     const ball = { x: loop.entry.x, y: loop.entry.y + 27, vx: 0, vy: -780, parked: false, spin: 0, angle: 0, still: 0 }
@@ -103,6 +103,7 @@ test('all three loops guide the ball uphill, award their bonus on exit and feed 
         assert.equal(game.loopCounts[index], 0)
       }
     }
+    if (loop.jackpot) assert.equal(game.events.filter(event => event.type === 'jackpot').length, 1)
     assert.ok(peak >= 90)
     assert.equal(game.loopCounts[index], 1)
     assert.equal(ball.loop, null)

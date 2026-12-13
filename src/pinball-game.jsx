@@ -17,6 +17,7 @@ const controls = {
   Space: PINBALL_LAUNCH, ArrowUp: PINBALL_LAUNCH, KeyT: PINBALL_NUDGE, ArrowDown: PINBALL_NUDGE,
 }
 const cues = {
+  jackpot: 'Isvak · Jackpot!',
   saved: 'Kulräddning! Skjut iväg kulan igen.',
   combo: '×6-kombo!',
   midnight: 'Midnight Sun · Dubbel bonus',
@@ -54,7 +55,7 @@ function MissionPanel({ hud }) {
     </article>
     <article>
       <h3>Loopar</h3>
-      <p>Skjut upp i mitten för Isvarvet eller snabbt genom en sidramp för att ta en övre loop.</p>
+      <p>Sikta på Isvarvet i mitten eller ta en yttre sidramp för en loop. Västpasset och Östpasset leder direkt till isvakens jackpot.</p>
       <ul className="pinball-mission-lights" aria-label="Körda loopar">
         {PINBALL_LOOPS.map((loop, index) => <li key={loop.id} data-lit={hud.loopCounts[index] > 0}>
           {loop.label}{hud.loopCounts[index] > 0 ? ' ×' + hud.loopCounts[index] : ''}
@@ -447,7 +448,7 @@ export default function PinballGame({ code, onBack, preview = false, request = a
             <span>◈ {rival.displayName}</span><strong>{gap === 0 ? 'Lika' : formatPinballScore(Math.abs(gap)) + (gap < 0 ? ' kvar' : ' före')}</strong>
           </div>}
           <div className="pinball-stage">
-            <div ref={surface} className="pinball-stage-view" role="img" aria-label="Spelplan med två glasramper, tre loopar, Kallbadet, sex bumprar och flipperarmar" />
+            <div ref={surface} className="pinball-stage-view" role="img" aria-label="Spelplan med två glasramper, tre loopar, två fjällpass till isvaken, sex bumprar och flipperarmar" />
             <div className="pinball-play-status" aria-live="polite">
               {active && status && <span data-tilted={hud.tilted}>{status}</span>}
             </div>

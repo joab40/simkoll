@@ -354,6 +354,7 @@ function paintBase(ctx, palette, image, dark, loops) {
   }
   PINBALL_RAMPS.forEach((ramp, index) => paintRamp(ctx, ramp, palette, index, loops[index + 1]))
   paintLoop(ctx, loops[0])
+  for (const loop of loops.slice(3)) paintLoop(ctx, loop)
   paintIceRim(ctx, palette)
   PINBALL_SLINGS.forEach(points => paintSling(ctx, points, palette))
   box(ctx, 507, 634, 22, 85, 10, '#020915b8', palette.steel)
@@ -520,6 +521,8 @@ export function createPinballRenderer(canvas) {
   const loops = PINBALL_LOOPS.map(makeLoopArt)
   const images = { aurora: new Image(), midnight: new Image() }
   const pose = { x: 0, y: 0, angle: 0 }
+  const logo = new Image()
+  logo.src = PINBALL_ART + '/norrland.png'
   images.aurora.src = PINBALL_PLAYFIELD_ART
   images.midnight.src = PINBALL_ART + '/midnight-sun.jpg'
   let baseMode = '', baseImageReady = false, ratio = 0
@@ -574,9 +577,10 @@ export function createPinballRenderer(canvas) {
       paintColdWater(ctx, palette, time, effects, jackpot)
       PINBALL_TARGETS.forEach((target, index) => paintTarget(ctx, target, Boolean(game.targetMask & (1 << index)), palette))
       ctx.save()
-      ctx.translate(164, 652)
-      ctx.scale(.472, .51)
+      ctx.translate(189, 642)
+      ctx.scale(.354, .34)
       paintRaceDisplay(ctx, mode, game.targetMask)
+      if (logo.naturalWidth) ctx.drawImage(logo, 68, 96, 288, 200)
       ctx.restore()
       for (const [index, { x, y }] of PINBALL_ORBITS.entries()) {
         const lit = Boolean(game.orbitMask & (1 << index))

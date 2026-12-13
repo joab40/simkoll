@@ -42,6 +42,12 @@ export const LEGACY_LOOPS = [
   makeRoute('fjallsvang', 'Fjällsvängen', '#bf9eff', leftRoute.map(([x, y, height]) => [526 - x, y - 4, height]), 18),
 ]
 
+const mountainPass = [
+  [171, 558, 8], [155, 522, 22], [133, 476, 44], [154, 428, 68],
+  [158, 385, 90], [133, 340, 97], [104, 292, 87], [101, 243, 67],
+  [112, 196, 40], [142, 157, 22], [188, 124, 17], [225, 98, 25], [252, 95, 8],
+]
+
 export const PINBALL_LOOPS = [
   makeRoute('isvarvet', 'Isvarvet', '#57e9ff', [
     [245, 616, 8], [218, 597, 22], [198, 572, 41], [200, 540, 62],
@@ -51,6 +57,8 @@ export const PINBALL_LOOPS = [
     [318, 636, 8],
   ], 38),
   ...LEGACY_LOOPS.slice(1),
+  { ...makeRoute('vastpasset', 'Västpasset', '#29f6d8', mountainPass, 30), jackpot: true },
+  { ...makeRoute('ostpasset', 'Östpasset', '#ffbc37', mountainPass.map(([x, y, h]) => [528 - x, y, h]), 30), jackpot: true },
 ]
 
 export const PINBALL_POP_BUMPERS = [

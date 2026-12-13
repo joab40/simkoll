@@ -1,7 +1,7 @@
 import {
   AdditiveBlending, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CatmullRomCurve3, CircleGeometry, Color, CylinderGeometry,
   DodecahedronGeometry, ExtrudeGeometry, Group, InstancedMesh, LatheGeometry, Matrix4, Mesh, MeshBasicMaterial, MeshPhysicalMaterial,
-  MeshStandardMaterial, PlaneGeometry, ShaderMaterial, Shape, ShapeUtils, SphereGeometry, SRGBColorSpace, TorusGeometry, TubeGeometry, Vector2, Vector3,
+  MeshStandardMaterial, PlaneGeometry, ShaderMaterial, Shape, ShapeUtils, SphereGeometry, SRGBColorSpace, TextureLoader, TorusGeometry, TubeGeometry, Vector2, Vector3,
 } from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { PINBALL_BUMPERS, PINBALL_HEIGHT, PINBALL_JACKPOT, PINBALL_RAILS, PINBALL_SLINGS, PINBALL_TARGETS, PINBALL_WIDTH } from './pinball-engine.js'
@@ -427,15 +427,51 @@ function makeJackpot(parent, steel, soft) {
     tube(parent, iceRim.map(([u, v]) => point(u, 9.7, v)), 1.2, ring, 18)
     roundedBox(parent, 7, 2.3, 5, 1, ring, x + side * 36, 10, z + 24)
   }
-  const marquee = sign(parent, [['KALLBADET', .39], ['ISVAK JACKPOT', .25, '#91eaff']], 126, 35, x, 53, z - 12,
+  // Jagged snow line follows the ridges of each summit.
+  const rock = new MeshStandardMaterial({ color: '#215489', flatShading: true })
+  const cap = new MeshStandardMaterial({ color: '#e5faff', flatShading: true })
+  for (const [offset, height, radius] of [[-48, 61, 32], [46, 74, 35], [0, 100, 45]]) {
+    const summit = [x + offset - 6, height, z - 49]
+    const base = [], snowLine = []
+    for (let i = 0; i < 12; i++) {
+      const angle = i * Math.PI / 6
+      const r = radius * (i % 2 ? .72 : 1)
+      const foot = [x + offset + Math.cos(angle) * r, 8, z - 49 + Math.sin(angle) * r * .52]
+      base.push(foot)
+      snowLine.push(foot.map((value, axis) => value + (summit[axis] - value) * (.59 + .16 * Math.sin(i * 2.4))))
+    }
+    const slopes = [], snowFaces = []
+    for (let i = 0; i < 12; i++) {
+      const j = (i + 1) % 12
+      slopes.push(...base[i], ...snowLine[i], ...base[j], ...base[j], ...snowLine[i], ...snowLine[j])
+      snowFaces.push(...snowLine[i], ...summit, ...snowLine[j])
+    }
+    for (const [vertices, material] of [[slopes, rock], [snowFaces, cap]]) {
+      const geometry = new BufferGeometry()
+      geometry.setAttribute('position', new BufferAttribute(new Float32Array(vertices), 3))
+      geometry.computeVertexNormals()
+      mesh(parent, geometry, material, 0, 0, 0)
+    }
+  }
+  const splash = new Group()
+  parent.add(splash)
+  splash.position.set(x, 15, z)
+  for (let i = 0; i < 15; i++) {
+    const angle = i * Math.PI * 2 / 15
+    const shard = mesh(splash, cliff, i % 2 ? ring : cap, Math.sin(angle) * 35, i % 4 * 5, Math.cos(angle) * 35)
+    shard.scale.set(1.7, 4, 1.7)
+    shard.rotation.set(.7 * Math.cos(angle), 0, -.7 * Math.sin(angle))
+  }
+  const marquee = sign(parent, [['ISVAK', .66]], 69, 20, x, 55, z - 10,
     { fill: '#0a1429', border: '#49ace1' })
   marquee.rotation.x = -1.02
-  return { ring, glow, water: water.uniforms, frost }
+  return { ring, glow, water: water.uniforms, frost, splash }
 }
 
 function makeTargets(parent, steel, dark, soft) {
   return PINBALL_TARGETS.map(target => {
     const anchor = new Group()
+    if (target.x !== 264) anchor.scale.x = .84
     anchor.position.set(target.x, 8, target.y)
     anchor.rotation.y = -Math.atan2(target.slope, 44)
     parent.add(anchor)
@@ -588,7 +624,7 @@ function lowerTrackMouth(frames, end) {
   }
 }
 
-function loopTrackFrames({ id, points }) {
+function loopTrackFrames({ id, points, jackpot }) {
   const smoothing = [.06, .12, .19, .26, .19, .12, .06]
   const samples = points.map(([x, z, y], index) => {
     if (index < 3 || index >= points.length - 3) return point(x, y, z)
@@ -600,8 +636,8 @@ function loopTrackFrames({ id, points }) {
     }
     return center
   })
-  const frames = trackFrames(samples, () => 16.8)
-  if (id === 'isvarvet') {
+  const frames = trackFrames(samples, () => jackpot ? 12 : 16.8)
+  if (jackpot || id === 'isvarvet') {
     lowerTrackMouth(frames, 'entry')
   }
   lowerTrackMouth(frames, 'exit')
@@ -628,7 +664,7 @@ function trackSupports(parent, frames, body) {
   parent.add(support)
 }
 
-function makeLoop(parent, { id, label, color, length }, frames, body, soft, laneWater) {
+function makeLoop(parent, { id, label, color, length, jackpot }, frames, body, soft, laneWater) {
   const channel = laneWater ?? waterLight(color)
   if (!laneWater) moldedTrack(parent, frames, channel.material, body)
   const intervals = id === 'isvarvet' ? 5 : 4
@@ -645,7 +681,21 @@ function makeLoop(parent, { id, label, color, length }, frames, body, soft, lane
     sign(parent, [[label.toUpperCase(), .52]], 65, 17, center.x - 49, 8.29, center.z + 21,
       { fill: '#132c41', border: '#284e68' })
   }
-  return { id, length, color: new Color(color), glow, water: channel.uniforms, sharesRamp: Boolean(laneWater) }
+  const beacons = []
+  if (jackpot) {
+    const bulb = new MeshBasicMaterial({ color: '#fff7dd', toneMapped: false })
+    for (let i = 1; i <= 7; i++) {
+      const { center, across, width } = frames[i * 6]
+      const offset = (center.x < 264 ? -1 : 1) * width
+      const x = center.x + across.x * offset, z = center.z + across.z * offset
+      cylinder(parent, 3.9, 5, body, x, center.y + 5, z, 4.5, 10)
+      mesh(parent, new SphereGeometry(3.2, 10, 6), bulb, x, center.y + 9, z)
+      const halo = lightOnDeck(parent, soft, 21, x, z, '#ffb522')
+      halo.position.y = center.y + 12
+      beacons.push(halo)
+    }
+  }
+  return { id, length, beacons, color: new Color(color), glow, water: channel.uniforms, sharesRamp: Boolean(laneWater) }
 }
 
 function orbitLane(parent, { sections, color, gate }, upper, body, soft, label) {
@@ -861,8 +911,8 @@ function makeShotArrows(parent) {
   const materials = ['#70e1ff', '#9c98ff'].map(color => new MeshBasicMaterial({
     color, map, transparent: true, toneMapped: false, depthWrite: false,
   }))
-  for (const x of [162, 366]) for (let count = 0; count < 2; count += 1) {
-    flatPlane(parent, 28, 27, materials[count === 0 ? 1 : 0], x, 8.18, 535 + count * 26)
+  for (const x of [171, 357]) for (let count = 0; count < 2; count += 1) {
+    flatPlane(parent, 28, 27, materials[count === 0 ? 1 : 0], x, 8.18, 577 + count * 24)
   }
   return materials[0]
 }
@@ -870,7 +920,11 @@ function makeShotArrows(parent) {
 function makeRaceDisplay(parent) {
   const texture = canvasTexture(424, 96, ctx => paintRaceDisplay(ctx, 'aurora', 0))
   const panel = new MeshBasicMaterial({ map: texture, transparent: true, toneMapped: false, depthWrite: false })
-  flatPlane(parent, 201, 44, panel, 264, 8.19, 676)
+  flatPlane(parent, 150, 32, panel, 264, 8.19, 658)
+  const logo = new TextureLoader().load('/assets/norrland-pinball/norrland.png')
+  logo.colorSpace = SRGBColorSpace
+  const badge = new MeshBasicMaterial({ map: logo, transparent: true, depthWrite: false, toneMapped: false })
+  flatPlane(parent, 102, 68, badge, 264, 8.4, 709).renderOrder = 2
   let mode = 'aurora', mask = 0
   return (nextMode, nextMask) => {
     if (mode === nextMode && mask === nextMask) return
