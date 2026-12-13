@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  advancePinball, createPinballGame, iceRampOpen, rampProgress, PINBALL_BALLS, PINBALL_BUMPERS, PINBALL_JACKPOT, PINBALL_LAUNCH,
+  advancePinball, createPinballGame, doubleChance, iceRampOpen, pinballSight, rampProgress, PINBALL_BALLS, PINBALL_BUMPERS, PINBALL_JACKPOT, PINBALL_LAUNCH,
   PINBALL_LEFT, PINBALL_NUDGE, PINBALL_ORBITS, PINBALL_ROUND_SECONDS, PINBALL_STEP, PINBALL_TARGETS, pinballFrameFraction, pinballMode, pinballReady,
   pinballReplay, setPinballControl, verifyPinballReplay,
 } from '../src/pinball-engine.js'
@@ -92,8 +92,9 @@ function shootAt(game, x, y, speed = -720) {
 test('all routes guide the ball uphill, award their bonus on exit and feed back into play', () => {
   for (const [index, loop] of PINBALL_LOOPS.entries()) {
     const game = createPinballGame()
+    game.liveTicks = 35 * 120
     for (const target of PINBALL_TARGETS) shootAt(game, target.x, target.y + 17, -180)
-    game.tick += 120
+    game.tick += 240
     game.slowUntil = 0
     const ball = { x: loop.entry.x, y: loop.entry.y + 27, vx: 0, vy: -780, parked: false, spin: 0, angle: 0, still: 0 }
     game.balls = [ball]
@@ -188,8 +189,8 @@ test('Isfallet expires without a shot and old replays retain the original table'
   }
 })
 
-test('only outer lanes start active and distinct distances raise permanent ramps in order', () => {
-  const game = createPinballGame()
+test('v7 replays keep the original permanent ramp order', () => {
+  const game = createPinballGame({ replayVersion: 7 })
   const stages = () => PINBALL_LOOPS.map((_, i) => rampProgress(game, i))
   assert.deepEqual(stages(), [0, 1, 1, 0, 0])
   shootAt(game, 245, 640)
@@ -224,11 +225,101 @@ test('only outer lanes start active and distinct distances raise permanent ramps
   assert.equal(rampProgress(game, 0), 1)
 })
 
-test('temporary ice bonus leaves the center locked until five distances, unlike v6', () => {
+test('temporary ice bonus leaves the center locked outside bonus time', () => {
   const game = createPinballGame()
   hitSnowflakes(game)
+  game.tick += 120
   assert.equal(rampProgress(game, ICE_INDEX), 1)
   game.tick += 20 / PINBALL_STEP
   assert.equal(rampProgress(game, 0), 0)
   assert.equal(rampProgress(createPinballGame({ replayVersion: 6 }), 0), 1)
+})
+
+test('side ramps require live time and distance, and the center closes after Midnight Sun', () => {
+  const game = createPinballGame()
+  advance(game, 20)
+  assert.equal(game.liveTicks, 0)
+  for (const target of PINBALL_TARGETS) shootAt(game, target.x, target.y + 17, -180)
+  assert.equal(rampProgress(game, 3), 0)
+  assert.equal(rampProgress(game, 4), 0)
+  game.liveTicks = 15 * 120 - 1
+  game.slowUntil = 0
+  advancePinball(game, PINBALL_STEP)
+  game.tick += 120
+  assert.ok(rampProgress(game, 3) > 0 && rampProgress(game, 3) < 1)
+  game.tick += 120
+  assert.equal(rampProgress(game, 3), 1)
+  assert.equal(rampProgress(game, 0), 1)
+  game.tick = game.midnightUntil - 6
+  shootAt(game, 245, 640)
+  assert.equal(game.balls[0].loop.id, 0)
+  assert.equal(rampProgress(game, 0), 1)
+  advance(game, 1.8)
+  assert.equal(rampProgress(game, 0), 0)
+  game.liveTicks = 35 * 120 - 1
+  advancePinball(game, PINBALL_STEP)
+  game.tick += 240
+  assert.equal(rampProgress(game, 4), 1)
+  assert.equal(rampProgress(game, 0), 0)
+})
+
+test('a held flipper traps the return and shot timing controls direction on both sides', () => {
+  for (const side of [0, 1]) {
+    const sign = side ? -1 : 1
+    for (const delay of [30, 67, 100]) {
+      const game = createPinballGame()
+      const ball = { x: side ? 329 : 200, y: 640, vx: 0, vy: 350, angle: 0, spin: 0, still: 0 }
+      game.balls = [ball]
+      setPinballControl(game, side, true)
+      advance(game, 3)
+      assert.ok(Math.hypot(ball.vx, ball.vy) < 10)
+      setPinballControl(game, side, false)
+      advance(game, delay / 120)
+      const sight = pinballSight(game, ball)
+      assert.ok(sight)
+      setPinballControl(game, side, true)
+      advance(game, 9 / 120)
+      assert.ok(ball.vy < -550 && ball.vy > -950)
+      assert.ok(Math.abs(ball.vx / Math.hypot(ball.vx, ball.vy) - sight.dx) < .06)
+      if (delay === 30) assert.ok(ball.vx * sign > 300)
+      if (delay === 67) assert.ok(Math.abs(ball.vx) < 60)
+      if (delay === 100) assert.ok(ball.vx * sign < -200)
+    }
+  }
+})
+
+test('both flippers have clear shots to each ramp on their side, even with the bonus ramp up', () => {
+  for (const side of [0, 1]) {
+    for (const [delay, route] of [[17, 0], [85, 3 + side], [105, 1 + side]]) {
+      const game = createPinballGame()
+      game.rampTimes.fill(0)
+      game.midnightUntil = 24 * 120
+      const ball = { x: side ? 329 : 200, y: 640, vx: 0, vy: 350, angle: 0, spin: 0, still: 0 }
+      game.balls = [ball]
+      setPinballControl(game, side, true)
+      advance(game, 3)
+      setPinballControl(game, side, false)
+      advance(game, delay / 120)
+      game.events.length = 0
+      setPinballControl(game, side, true)
+      for (let i = 0; i < 75 && !ball.loop; i++) advancePinball(game, PINBALL_STEP)
+      assert.equal(ball.loop?.id, route)
+      assert.ok(!game.events.some(e => ['sling', 'ice', 'pop'].includes(e.type)))
+      for (let i = 0; i < 320 && ball.loop; i++) advancePinball(game, PINBALL_STEP)
+      assert.equal(game.loopCounts[route], 1)
+      if (route === 1 || route === 2) assert.equal(doubleChance(game).next, 3 - route)
+    }
+  }
+})
+
+test('Norrskensdubbel rewards alternating ramp shots within the time window only', () => {
+  for (const expired of [false, true]) {
+    const game = createPinballGame()
+    for (const x of [118, 408]) {
+      shootAt(game, x, 500)
+      for (let i = 0; i < 320 && game.balls[0].loop; i++) advancePinball(game, PINBALL_STEP)
+      if (expired && x === 118) game.tick += 12 * 120
+    }
+    assert.equal(game.events.filter(e => e.type === 'auroraDouble').length, expired ? 0 : 1)
+  }
 })

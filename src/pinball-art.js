@@ -1,8 +1,8 @@
 import {
   PINBALL_BUMPERS, PINBALL_HEIGHT, PINBALL_JACKPOT, PINBALL_ORBITS, PINBALL_RAILS, PINBALL_SLINGS,
-  PINBALL_TARGETS, PINBALL_WIDTH, rampProgress, iceRampOpen, pinballCharge, pinballFlipperTip, pinballFrameFraction, pinballMode, pinballMultiplier,
+  PINBALL_TARGETS, PINBALL_WIDTH, doubleChance, pinballSight, rampProgress, iceRampOpen, pinballCharge, pinballFlipperTip, pinballFrameFraction, pinballMode, pinballMultiplier,
 } from './pinball-engine.js'
-import { ALL_ROUTES, PINBALL_POP_BUMPERS } from './pinball-loops.js'
+import { ORBIT_FEEDS, ALL_ROUTES, PINBALL_POP_BUMPERS } from './pinball-loops.js'
 import { poolDecal, paintRaceDisplay, PINBALL_BUMPER_LIGHTS, PINBALL_RAMPS, samplePinballBall } from './pinball-playfield.js'
 
 const PINBALL_ART = '/assets/norrland-pinball'
@@ -79,7 +79,7 @@ function paintSling(ctx, points, palette) {
   ctx.strokeStyle = palette.steel
   ctx.stroke()
   const left = points[0][0] < 264
-  const x = left ? 126 : 397
+  const x = left ? 116 : 412
   line(ctx, [[x - 11, 598], [x, 587], [x + 11, 598]], 5, left ? palette.accent : palette.highlight)
 }
 
@@ -117,7 +117,7 @@ function rampPath(sections) {
 
 function paintRamp(ctx, { sections, color, gate }, palette, index, loop) {
   const fork = sections.findIndex(([x, y]) => x === gate.x && y === gate.y)
-  const approach = rampPath(sections.slice(0, fork + 1))
+  const approach = rampPath(ORBIT_FEEDS[index].points)
   const upper = new Path2D(approach)
   const lower = rampPath(sections.slice(fork))
   loop.points.slice(1).forEach(([x, y]) => upper.lineTo(x, y))
@@ -139,8 +139,9 @@ function paintRamp(ctx, { sections, color, gate }, palette, index, loop) {
     line(ctx, [[x - 8, y + 6], [x, y - 2], [x + 8, y + 6]], 4, '#e1fbffbc')
   }
   const [x, y] = sections[0]
-  box(ctx, x - 49, y + 22, 98, 23, 6, '#06192c', light)
-  text(ctx, index === 0 ? 'AURORA' : 'FJÄLLRUSH', x, y + 34, 12, '#edfaff', 900)
+  const signX = x + (index ? 44 : -44)
+  box(ctx, signX - 41, y + 22, 82, 23, 6, '#06192c', light)
+  text(ctx, index === 0 ? 'AURORA' : 'FJÄLLRUSH', signX, y + 34, 12, '#edfaff', 900)
 }
 
 function makeLoopArt(loop) {
@@ -583,8 +584,20 @@ export function createPinballRenderer(canvas) {
         if (progress <= 0 || progress >= 1) continue
         ctx.save()
         ctx.globalAlpha = effects ? progress : 1
+        if (effects) {
+          ctx.translate(0, loop.entry.y * (1 - progress))
+          ctx.scale(1, progress)
+        }
         paintLoop(ctx, loop)
         ctx.restore()
+      }
+      const chance = doubleChance(game)
+      const double = effects && hits.some(event => event.type === 'auroraDouble' && time - event.at < 440)
+      for (const [i, feed] of ORBIT_FEEDS.entries()) {
+        if (chance?.next === i + 1 || double) {
+          glow(ctx, feed.entry.x, feed.entry.y, 47, '#ffb523bc')
+          if (effects) glow(ctx, ...feed.points[Math.floor(time / 22) % feed.points.length].slice(0, 2), 25, '#ffe095c0')
+        }
       }
       paintLoopActivity(ctx, loops, game, hits, time, effects)
       for (const [index, bumper] of PINBALL_BUMPERS.entries()) {
@@ -615,6 +628,14 @@ export function createPinballRenderer(canvas) {
       paintPlunger(ctx, game, palette)
       game.flippers.forEach(flipper => paintFlipper(ctx, flipper, palette))
       const fraction = pinballFrameFraction(game)
+      for (const ball of game.balls) {
+        const sight = pinballSight(game, ball)
+        if (!sight) continue
+        for (let i = 1; i <= 7; i++) {
+          const d = 13 + 13 * i
+          circle(ctx, ball.x + sight.dx * d, ball.y + sight.dy * d, 2.5, i === 7 ? '#ffda65' : '#efffff')
+        }
+      }
       game.balls.forEach(ball => paintBall(ctx, ball, palette, effects, samplePinballBall(ball, fraction, pose)))
       hits = hits.filter(event => time - event.at < 800)
       hits.forEach(event => paintHit(ctx, event, time, palette, effects))

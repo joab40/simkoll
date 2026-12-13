@@ -32,6 +32,16 @@ function makeRoute(id, label, color, points, bonus) {
   }
 }
 
+// The same spline feeds the visible channel and the moving ball up to the orbit switch.
+export const ORBIT_FEEDS = [0, 1].map(index => {
+  const points = [
+    [118, 482, 8], [91, 429, 10], [66, 388, 16], [61, 353, 23],
+    [89, 313, 33], [73, 296, 44], [56, 264, 65], [50, 211, 91],
+  ]
+  const sections = index ? points.map(([x, y, h]) => [526 - x, y - 4, h]) : points
+  return { ...makeRoute('feed', '', '', sections, 0), sections }
+})
+
 export const LEGACY_LOOPS = [
   makeRoute('isvarvet', 'Isvarvet', '#57e9ff', [
     [245, 616, 8], [228, 592, 28], [205, 568, 54], [220, 544, 76], [266, 525, 91],
@@ -48,18 +58,25 @@ const mountainPass = [
   [112, 196, 40], [142, 157, 22], [188, 124, 17], [225, 98, 25], [252, 95, 8],
 ]
 
-export const PINBALL_LOOPS = [
-  makeRoute('isvarvet', 'Isvarvet', '#57e9ff', [
-    [245, 616, 8], [218, 597, 22], [198, 572, 41], [200, 540, 62],
-    [227, 514, 79], [267, 505, 90], [308, 515, 94], [335, 540, 89],
-    [336, 571, 80], [312, 594, 71], [275, 597, 62], [247, 582, 52],
-    [247, 559, 43], [269, 548, 35], [293, 561, 27], [310, 596, 17],
-    [318, 636, 8],
-  ], 38),
-  ...LEGACY_LOOPS.slice(1),
-  { ...makeRoute('vastpasset', 'Västpasset', '#29f6d8', mountainPass, 30), jackpot: true },
-  { ...makeRoute('ostpasset', 'Östpasset', '#ffbc37', mountainPass.map(([x, y, h]) => [528 - x, y, h]), 30), jackpot: true },
-]
+function tableLoops(modern) {
+  const pass = modern ? [[181, 558, 8], [158, 521, 24], ...mountainPass.slice(2)] : mountainPass
+  return [
+    makeRoute('isvarvet', 'Isvarvet', '#57e9ff', [
+      ...(modern ? [[264, 616, 8], [234, 603, 22], [214, 572, 41], [211, 540, 62]]
+        : [[245, 616, 8], [218, 597, 22], [198, 572, 41], [200, 540, 62]]),
+      [227, 514, 79], [267, 505, 90], [308, 515, 94], [335, 540, 89],
+      [336, 571, 80], [312, 594, 71], [275, 597, 62], [247, 582, 52],
+      [247, 559, 43], [269, 548, 35], [293, 561, 27], [310, 596, 17],
+      [318, 636, 8],
+    ], 38),
+    ...LEGACY_LOOPS.slice(1),
+    { ...makeRoute('vastpasset', 'Västpasset', '#29f6d8', pass, 30), jackpot: true },
+    { ...makeRoute('ostpasset', 'Östpasset', '#ffbc37', pass.map(([x, y, h]) => [528 - x, y, h]), 30), jackpot: true },
+  ]
+}
+
+export const PINBALL_LOOPS = tableLoops(true)
+export const PREVIOUS_LOOPS = tableLoops(false)
 
 export const ICE_ROUTE = makeRoute('isfall', 'Isfallet', '#48ffec', [
   [264, 616, 8], [284, 603, 16], [313, 589, 29], [323, 565, 41],
@@ -67,6 +84,7 @@ export const ICE_ROUTE = makeRoute('isfall', 'Isfallet', '#48ffec', [
   [205, 530, 34], [208, 501, 24], [228, 476, 18], [264, 465, 8],
 ], 100)
 export const ICE_INDEX = PINBALL_LOOPS.length
+export const PREVIOUS_ROUTES = [...PREVIOUS_LOOPS, ICE_ROUTE]
 export const ALL_ROUTES = [...PINBALL_LOOPS, ICE_ROUTE]
 
 export const PINBALL_POP_BUMPERS = [

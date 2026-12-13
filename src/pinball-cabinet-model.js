@@ -5,7 +5,7 @@ import {
 } from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { PINBALL_BUMPERS, PINBALL_HEIGHT, PINBALL_JACKPOT, PINBALL_RAILS, PINBALL_SLINGS, PINBALL_TARGETS, PINBALL_WIDTH } from './pinball-engine.js'
-import { ALL_ROUTES, ICE_INDEX, PINBALL_POP_BUMPERS } from './pinball-loops.js'
+import { ORBIT_FEEDS, ALL_ROUTES, ICE_INDEX, PINBALL_POP_BUMPERS } from './pinball-loops.js'
 import { poolDecal, paintRaceDisplay, PINBALL_BUMPER_LIGHTS, PINBALL_RAMPS } from './pinball-playfield.js'
 
 const point = (x, y, z) => new Vector3(x, y, z)
@@ -262,6 +262,16 @@ function makeDeck(parent, texture, chrome) {
   const reflection = flatPlane(parent, 560, 810, new MeshBasicMaterial({
     map: caustics, toneMapped: false, transparent: true, blending: AdditiveBlending, depthWrite: false,
   }), 280, 7.9, 405)
+  const rippleTime = { value: 0 }
+  reflection.material.onBeforeCompile = shader => {
+    shader.uniforms.rippleTime = rippleTime
+    shader.fragmentShader = 'uniform float rippleTime;\n' + shader.fragmentShader.replace('#include <map_fragment>', `
+      vec2 uv = vMapUv;
+      uv.x += .009 * sin(uv.y * 24. + rippleTime) + .005 * cos(uv.x * 47. - rippleTime * .68);
+      uv.y += .006 * sin(uv.x * 29. - rippleTime * .84);
+      diffuseColor *= texture2D(map, uv);
+    `)
+  }
   for (const x of [6, 554]) {
     screw(parent, chrome, x, 9.5, 805, 5.3)
     screw(parent, chrome, x, 9.5, 1, 5.3)
@@ -270,7 +280,7 @@ function makeDeck(parent, texture, chrome) {
   swimmer.colorSpace = SRGBColorSpace
   const decal = new MeshBasicMaterial({ map: swimmer, transparent: true, depthWrite: false, toneMapped: false })
   flatPlane(parent, 280, 220, decal, 264, 8, 536).renderOrder = 1
-  return { ...light, reflection: reflection.material, decal }
+  return { ...light, reflection: reflection.material, rippleTime, decal }
 }
 
 function makeBumper(parent, bumper, color, steel, dark, soft, emblem) {
@@ -706,9 +716,9 @@ function orbitLane(parent, { sections, color, gate }, upper, body, soft, label) 
   const led = lamp(color)
   const curve = new CatmullRomCurve3(sections.map(([x, z, y]) => point(x, y, z)))
   const samples = curve.getSpacedPoints(70)
-  const widthAt = z => 19 - Math.max(0, z - 400) * .057
+  const widthAt = z => 17 + Math.max(0, z - 415) * .12
   const water = waterLight(color)
-  const approach = samples.filter(center => center.z > gate.y + 1)
+  const approach = ORBIT_FEEDS[gate.x < 264 ? 0 : 1].points.slice(0, -1).map(([x, z, y]) => point(x, y, z))
   const upperCenters = upper.map(frame => frame.center)
   const main = trackFrames([...approach, ...upperCenters], center =>
     center.z > gate.y ? widthAt(center.z) : 16.8)
@@ -737,7 +747,7 @@ function orbitLane(parent, { sections, color, gate }, upper, body, soft, label) 
   trackSupports(parent, [22, 32, 43].map(index => main[index]).concat(lower.slice(6, -2).filter((_, index) => index % 8 === 0)), body)
 
   const [approachX, approachZ] = sections[0]
-  sign(parent, label, 106, 33, approachX + (approachX < 264 ? 11 : -11), 8.16, approachZ + 30,
+  sign(parent, label, 83, 30, approachX + (approachX < 264 ? -44 : 44), 8.16, approachZ + 33,
     { fill: '#041635', border: '#ecbb5e' })
   const glow = lightOnDeck(parent, soft, 41, approachX, approachZ, color, .57)
   const marker = polygon([[-8, 4], [0, -6], [8, 4], [3, 4], [0, 0], [-3, 4]])
@@ -827,8 +837,8 @@ function makeSling(parent, vertices, index, steel, color) {
   plate.castShadow = true
   const led = new MeshPhysicalMaterial({ color: '#10325c', metalness: .46, roughness: .2,
     clearcoat: 1, clearcoatRoughness: .14, emissive: color, emissiveIntensity: .28 })
-  const centerX = index === 0 ? 128 : 400
-  const centerZ = 594
+  const centerX = index === 0 ? 116 : 412
+  const centerZ = 603
   const insert = polygon(vertices.slice(0, -1).map(([x, z]) => [centerX + (x - centerX) * .81, centerZ + (z - centerZ) * .89]))
   solid(parent, insert, 1.8, .8, led, 0, 24.5, 0)
   tube(parent, vertices.map(([x, z]) => point(x, 23, z)), 1.6, steel, 64)
@@ -848,9 +858,9 @@ function makeSling(parent, vertices, index, steel, color) {
     ctx.fillStyle = '#e8f9ff'
     ctx.fill()
   })
-  flatPlane(parent, 34, 24, new MeshBasicMaterial({ map: mark, transparent: true, toneMapped: false, depthWrite: false }),
+  flatPlane(parent, 28, 20, new MeshBasicMaterial({ map: mark, transparent: true, toneMapped: false, depthWrite: false }),
     centerX, 26, centerZ).rotation.z = index === 0 ? -.66 : .66
-  for (const k of [-1, 1]) screw(parent, steel, centerX + (index ? -15 : 15) * k, 26, centerZ + 37 * k, 3.2)
+  for (const k of [-1, 1]) screw(parent, steel, centerX + (index ? -8 : 8) * k, 26, centerZ + 29 * k, 3.2)
   return { led, color: new Color(color), x: centerX }
 }
 
@@ -918,7 +928,7 @@ function makeShotArrows(loops) {
   const materials = ['#70e1ff', '#ffbf26'].map(color => new MeshBasicMaterial({
     color, map, transparent: true, toneMapped: false, depthWrite: false,
   }))
-  for (const [index, x] of [171, 357].entries()) for (let count = 0; count < 2; count += 1) {
+  for (const [index, x] of [181, 347].entries()) for (let count = 0; count < 2; count += 1) {
     flatPlane(loops[index + 3].group, 28, 27, materials[count === 0 ? 1 : 0], x, 8.18, 577 + count * 24)
   }
   return materials[0]

@@ -95,6 +95,13 @@ export function createPinballSound() {
     } else if (type === 'drain' || type === 'tilt') {
       voice('triangle', type === 'drain' ? 195 : 340, 48, .54, .38)
       voice('noise', 1900, 150, .28, .4)
+    } else if (type === 'rampShot') {
+      voice('noise', 480, 5200, .68, .47, 0, pan)
+      voice('sine', 175, 880, .52, .13, 0, pan)
+    } else if (type === 'auroraDouble') {
+      const notes = [392, 494, 587, 784, 988, 1175, 1568]
+      notes.forEach((hz, i) => bell(hz, (i - 3) / 5, i * .065))
+      voice('triangle', 196, 98, .86, .36)
     } else if (type === 'orbit' || type === 'loop') {
       voice('noise', 420, 4700, .42, .3, 0, pan)
       bell(988, pan)

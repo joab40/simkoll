@@ -5,8 +5,8 @@ import {
 } from 'three'
 import { createPinballRenderer, formatPinballScore, PINBALL_PLAYFIELD_ART } from './pinball-art.js'
 import { buildPinballCabinet, PINBALL_CAMERA_POINTS } from './pinball-cabinet-model.js'
-import { PINBALL_BUMPERS, PINBALL_HEIGHT, PINBALL_WIDTH, rampProgress, iceRampOpen, pinballCharge, pinballFlipperTip, pinballFrameFraction, pinballMode, pinballMultiplier } from './pinball-engine.js'
-import { PINBALL_POP_BUMPERS } from './pinball-loops.js'
+import { PINBALL_BUMPERS, PINBALL_HEIGHT, PINBALL_WIDTH, doubleChance, pinballSight, rampProgress, iceRampOpen, pinballCharge, pinballFlipperTip, pinballFrameFraction, pinballMode, pinballMultiplier } from './pinball-engine.js'
+import { ORBIT_FEEDS, ICE_INDEX, PINBALL_POP_BUMPERS } from './pinball-loops.js'
 import { samplePinballBall } from './pinball-playfield.js'
 
 const colors = {
@@ -21,8 +21,8 @@ const ivory = new Color('#daefff')
 const sky = new Color('#b9deff')
 const ice = new Color('#52dfff')
 const frost = new Color('#f2faff')
-const dramatic = new Set(['ramp', 'iceOpen', 'isfall', 'combo', 'multiball', 'diamond', 'midnight', 'tilt', 'nudge'])
-const bigHits = new Set(['ramp', 'iceOpen', 'isfall', 'combo', 'jackpot', 'orbit', 'loop', 'multiball', 'diamond', 'midnight'])
+const dramatic = new Set(['auroraDouble', 'ramp', 'iceOpen', 'isfall', 'combo', 'multiball', 'diamond', 'midnight', 'tilt', 'nudge'])
+const bigHits = new Set(['auroraDouble', 'ramp', 'iceOpen', 'isfall', 'combo', 'jackpot', 'orbit', 'loop', 'multiball', 'diamond', 'midnight'])
 
 function studioEnvironment(renderer) {
   const lights = document.createElement('canvas')
@@ -193,10 +193,26 @@ function cabinetView(surface, canvas, gl) {
     return hit ? Math.max(0, 1 - (now - hit.at) / 440) : 0
   }
 
-  function drawBanners(time, motion) {
+  function drawBanners(time, motion, game) {
     if (!ctx) return
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
     ctx.clearRect(0, 0, width, height)
+    for (const ball of game.balls) {
+      const sight = pinballSight(game, ball)
+      if (!sight) continue
+      ctx.save()
+      ctx.shadowColor = '#18faff'
+      ctx.shadowBlur = 7
+      for (let i = 1; i <= 7; i++) {
+        const d = 13 + 13 * i
+        projected.set(ball.x + sight.dx * d, 19, ball.y + sight.dy * d).project(camera)
+        ctx.beginPath()
+        ctx.arc((projected.x / 2 + .5) * width, (.5 - projected.y / 2) * height, Math.max(1.35, height / 330), 0, Math.PI * 2)
+        ctx.fillStyle = i === 7 ? '#ffda65' : '#efffff'
+        ctx.fill()
+      }
+      ctx.restore()
+    }
     hits = hits.filter(event => time - event.at < 910)
     ctx.font = '800 ' + (width < 490 ? 12 : 14) + 'px system-ui, sans-serif'
     ctx.textAlign = 'center'
@@ -206,6 +222,22 @@ function cabinetView(surface, canvas, gl) {
       projected.set(event.x, 33 + rampLiftAt(event.x, event.y), event.y).project(camera)
       const x = Math.max(39, Math.min(width - 39, (projected.x / 2 + .5) * width))
       const y = Math.max(15, (.5 - projected.y / 2) * height - (motion ? age * 29 : 7))
+      if (motion && age < .43 && ['pop', 'ice', 'sling', 'jackpot'].includes(event.type)) {
+        ctx.save()
+        ctx.globalAlpha = 1 - age / .43
+        ctx.strokeStyle = event.type === 'ice' ? '#ffd65e' : '#84faff'
+        ctx.lineWidth = 2
+        ctx.translate(x, y + age * 29)
+        for (let i = 0; i < 12; i++) {
+          const r = height * (.032 + age * .12) * (i % 2 ? 1 : .86)
+          ctx.rotate(Math.PI / 6)
+          ctx.beginPath()
+          ctx.moveTo(r, 0)
+          ctx.lineTo(r + 7, 0)
+          ctx.stroke()
+        }
+        ctx.restore()
+      }
       const value = '+' + formatPinballScore(event.points)
       const labelWidth = ctx.measureText(value).width + 16
       ctx.globalAlpha = Math.min(1, (1 - age) * 2.5)
@@ -234,6 +266,7 @@ function cabinetView(surface, canvas, gl) {
       deck.summer.value = Number(midnight)
       deck.night.value = Number(diamond)
     }
+    if (motion && phase === 'playing') deck.rippleTime.value = game.tick / 95
     deck.reflection.opacity = .85 * (1 - deck.night.value) * (1 - deck.summer.value)
     lights.ambient.intensity = 1.09 - deck.night.value * .66
     lights.ambient.color.copy(sky).lerp(sun, deck.summer.value * .64)
@@ -291,20 +324,37 @@ function cabinetView(surface, canvas, gl) {
       target.glow.material.color.copy(gold)
       target.glow.material.opacity = lit ? .82 : 0
     }
+    const chance = doubleChance(game)
+    const celebration = motion ? hitGlow('auroraDouble', time) : 0
+    if (celebration) {
+      cabinet.cabinetLight.color.lerp(gold, celebration)
+      lights.rim.intensity += 4 * celebration
+    }
     for (const [index, lane] of cabinet.lanes.entries()) {
+      const wanted = chance?.next === index + 1
+      const runner = game.balls.find(ball => ball.loop?.id === index + 1)
+      const chase = wanted && motion ? .5 + .5 * Math.sin(time / 160) : 0
       const hit = motion ? hitGlow('orbit', time, lane.gate.x) : 0
       const lit = Boolean(game.orbitMask & (1 << index))
       lane.led.emissive.copy(lane.color).lerp(tone, mode === 'aurora' ? .12 : .73)
+      if (wanted || celebration) lane.led.emissive.lerp(gold, wanted ? .9 : celebration)
       lane.led.emissiveIntensity = .55 + (lit ? .72 : 0) + (multiball ? .46 : 0) + hit * 1.7
       const water = lane.water.uniforms
       water.tint.value.copy(lane.led.emissive)
       water.flow.value = motion ? time / (multiball ? 740 : 1410) + index * .51 : index * .5
-      water.surge.value = hit
+      if (motion && runner) {
+        const feed = ORBIT_FEEDS[index]
+        const d = runner.loop.distance
+        const share = (feed.points.length - 1) / (feed.points.length + game.routes[index + 1].points.length - 2)
+        const progress = d < 0 ? share * (1 + d / feed.length) : share + (1 - share) * d / game.routes[index + 1].length
+        water.flow.value = progress / .59
+      }
+      water.surge.value = Math.max(hit, runner ? .85 : chase, celebration * 1.6)
       lane.glow.material.color.copy(lane.led.emissive)
-      lane.glow.material.opacity = .45 + hit * .36
+      lane.glow.material.opacity = Math.min(1, .45 + hit * .36 + chase * .55 + celebration)
     }
     const open = iceRampOpen(game)
-    deck.decal.opacity = (1 - .85 * deck.night.value) * (1 - .90 * Math.max(rampProgress(game, 0), Number(open)))
+    deck.decal.opacity = (1 - .85 * deck.night.value) * (1 - .90 * Math.max(rampProgress(game, 0), rampProgress(game, ICE_INDEX)))
     if (open) {
       cabinet.vortex.flow.value = motion ? time / 480 : 0
       cabinet.vortex.surge.value = .95
@@ -320,6 +370,10 @@ function cabinetView(surface, canvas, gl) {
       const rise = motion ? progress * progress * (3 - 2 * progress) : 1
       loop.group.scale.y = Math.max(.001, rise)
       loop.group.position.y = 8 * (1 - rise)
+      const reach = 1 - (1 - rise) ** 2
+      const mouth = game.routes[index]?.entry
+      loop.group.scale.z = Math.max(.001, reach)
+      loop.group.position.z = (mouth?.y ?? 0) * (1 - reach)
       const running = game.balls.find(ball => ball.loop?.id === index)
       const completion = motion && lastHits.findLast(event => event.type === 'loop' && event.loopId === loop.id)
       const flash = progress < 1 && motion ? Math.sin(progress * Math.PI) : completion ? Math.max(0, 1 - (time - completion.at) / 650) : 0
@@ -356,8 +410,9 @@ function cabinetView(surface, canvas, gl) {
     handle.position.z = 809 + charge * 7
     const first = game.balls[0]
     const fraction = pinballFrameFraction(game)
-    lights.follow.intensity = diamond && first ? 183000 : 0
-    if (diamond && first) {
+    lights.follow.color.set(diamond ? '#b0a7ff' : '#68eaff')
+    lights.follow.intensity = first && !first.parked ? (diamond ? 183000 : 23500) : 0
+    if (first) {
       samplePinballBall(first, fraction, pose)
       lights.follow.position.set(pose.x, 96, pose.y)
     }
@@ -400,7 +455,7 @@ function cabinetView(surface, canvas, gl) {
     const shake = motion ? Math.max(0, 1 - (time - shakeAt) / 185) : 0
     canvas.style.transform = shake > 0 ? 'translate(' + Math.sin(time / 13) * shake * 3.2 + 'px,' + Math.cos(time / 17) * shake * 2 + 'px)' : ''
     renderer.render(scene, camera)
-    drawBanners(time, motion)
+    drawBanners(time, motion, game)
   }
 
   return {

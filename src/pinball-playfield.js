@@ -1,3 +1,4 @@
+import { ORBIT_FEEDS } from './pinball-loops.js'
 import { PINBALL_ORBITS, PINBALL_RAILS, PINBALL_TARGETS } from './pinball-engine.js'
 
 export const PINBALL_BUMPER_LIGHTS = ['#ff2546', '#ffb21a', '#ff2546']
@@ -44,19 +45,12 @@ export function paintRaceDisplay(ctx, mode, targetMask) {
 export const PINBALL_RAMPS = [-1, 1].map((side, index) => {
   const rail = PINBALL_RAILS[4 + index]
   const gate = PINBALL_ORBITS[index]
-  const [entrance] = rail
   const exit = rail.at(-1)
   return {
     gate,
     color: index === 0 ? '#01cfff' : '#159fff',
     sections: [
-      [gate.x - side * 37, 483, 8],
-      [gate.x - side * 11, 419, 8.5],
-      [gate.x + side * 3, 363, 13],
-      [entrance[0] + side * 17, entrance[1], 26],
-      [rail[1][0] + side * 17, rail[1][1], 44],
-      [rail[2][0] + side * 17, rail[2][1], 65],
-      [gate.x, gate.y, 91],
+      ...ORBIT_FEEDS[index].sections,
       [rail[4][0] + side * 17, rail[4][1], 105],
       [rail[5][0] + side * 17, rail[5][1], 87],
       [exit[0] + side * 17, exit[1], 61],
