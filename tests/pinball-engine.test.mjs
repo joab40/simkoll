@@ -347,13 +347,15 @@ test('the launch lane returns the same ball even during multiball without renewi
 })
 
 test('both tips can rescue near misses but a straight centre drain still costs a ball', () => {
-  for (const x of [258, 259, 264.5, 270, 271]) {
-    const game = createPinballGame()
-    const ball = game.balls[0]
-    Object.assign(ball, { x, y: 712, vy: 350, parked: false })
-    setPinballControl(game, x < 264 ? 0 : 1, true)
-    advance(game, .4)
-    if (x >= 259 && x <= 270) assert.equal(game.ballNumber, 2)
-    else assert.ok(game.ballNumber === 1 && ball.vy < 0 && ball.y < 550)
+  for (const [replayVersion, edge] of [[10, 259], [undefined, 257]]) {
+    for (const x of [edge - 1, edge, 264.5, 529 - edge, 530 - edge]) {
+      const game = createPinballGame({ replayVersion })
+      const ball = game.balls[0]
+      Object.assign(ball, { x, y: 712, vy: 350, parked: false })
+      setPinballControl(game, x < 264 ? 0 : 1, true)
+      advance(game, .4)
+      if (x >= edge && x <= 529 - edge) assert.equal(game.ballNumber, 2)
+      else assert.ok(game.ballNumber === 1 && ball.vy < 0 && ball.y < 550)
+    }
   }
 })

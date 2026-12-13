@@ -1,4 +1,5 @@
 import test from 'node:test'
+import { createCoachInfoPreload } from '../src/coach-info-preload.js'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { createCommunityChannelResource } from '../src/community-channel-resource.js'
@@ -70,4 +71,23 @@ test('coach and swimmer club feeds share presentation, but not private inboxes o
   assert.match(coach, /localStorage.setItem\(storagePrefix \+ key, JSON.stringify\(cursor\)\)/)
   assert.match(info, /key=\{`\$\{props.code\}:\$\{props.coach/)
   assert.match(coach, /Skriv RADERA/)
+})
+
+test('coach menu hands off only one trainer info request to the same account', async () => {
+  const calls = []
+  const url = '/api/community?openChat=true'
+  const loader = createCoachInfoPreload('A', async (path, code, options) => {
+    calls.push({ path, code, options })
+    return calls.length
+  })
+  loader.prepare()
+  loader.prepare()
+  assert.equal(await loader.read(url, 'B'), 2)
+  assert.equal(await loader.read('/api/community?groupChat=list', 'A'), 3)
+  assert.equal(await loader.read(url, 'A'), 1)
+  assert.equal(await loader.read(url, 'A'), 4)
+  loader.prepare()
+  loader.clear()
+  assert.ok(calls[4].options.signal.aborted)
+  assert.equal(await loader.read(url, 'A'), 6)
 })

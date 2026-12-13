@@ -329,9 +329,10 @@ export default async function handler(request, response) {
         return sendJson(response, 200, await loadSwimmerPepHistory(profile.id))
       }
       const publicOnly = request.query?.channel === 'club'
+      // Message polling needs only the chat settings, not the full webapp configuration.
       const settingsResult = publicOnly && role === 'swimmer' ? null
-        : await supabaseRequest('app_settings?setting_key=eq.webapp&select=setting_value&limit=1')
-      const webappSettings = settingsResult?.ok ? ((await settingsResult.json())[0]?.setting_value || {}) : {}
+        : await supabaseRequest('app_settings?setting_key=eq.webapp&select=chat:setting_value->openChat&limit=1')
+      const webappSettings = { openChat: settingsResult?.ok ? (await settingsResult.json())[0]?.chat : null }
       const openChatEnabled = webappSettings.openChat?.enabled === true
       const openChatCoachOnly = webappSettings.openChat?.coachOnly === true
       const openChatSwimmerPrivate = webappSettings.openChat?.swimmerPrivate !== false

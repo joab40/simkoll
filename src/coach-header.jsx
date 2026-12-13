@@ -3,7 +3,7 @@ import { coachMessageBadge } from './coach-message-badge.js'
 import { groupMenuOffset } from './coach-group-menu-position.js'
 import './coach-header.css'
 
-function CoachMessageMenu({ count, groups, active, onOpen }) {
+function CoachMessageMenu({ count, groups, active, onPrepare, onOpen }) {
   const menu = useRef(null)
   const trigger = useRef(null)
   const groupUnread = groups.reduce((sum, group) => sum + group.unread, 0)
@@ -19,7 +19,7 @@ function CoachMessageMenu({ count, groups, active, onOpen }) {
   }
   const unreadBadge = value => value > 0 && <b aria-hidden="true">{coachMessageBadge(value).text}</b>
 
-  return <details className="coach-message-menu" ref={menu} onKeyDown={event => {
+  return <details className="coach-message-menu" ref={menu} onToggle={event => { if (event.currentTarget.open) onPrepare?.() }} onKeyDown={event => {
     if (event.key === 'Escape' && event.currentTarget.open) {
       event.stopPropagation()
       close()
@@ -35,6 +35,9 @@ function CoachMessageMenu({ count, groups, active, onOpen }) {
         aria-label={groupUnread ? `Gruppchattar, ${groupUnread} olästa meddelanden` : undefined}>
         <strong>Gruppchattar</strong>{unreadBadge(groupUnread)}<span aria-hidden="true">›</span>
       </button>
+      <button type="button" className="coach-message-menu-link" onClick={() => open('groups', 'new')}>
+        <strong>Ny grupp</strong><span aria-hidden="true">+</span>
+      </button>
       {shortcuts.length > 0 && <ul aria-label="Genvägar till grupper">
         {shortcuts.map(({ id, name, unread }) => <li key={id}>
           <button type="button" className="coach-message-menu-room" onClick={() => open('groups', id)}
@@ -43,14 +46,14 @@ function CoachMessageMenu({ count, groups, active, onOpen }) {
           </button>
         </li>)}
       </ul>}
-      <button type="button" className="coach-message-menu-link" onClick={() => open('info')}>
-        <strong>Öppna meddelanden</strong><span aria-hidden="true">›</span>
+      <button type="button" className="coach-message-menu-link" onPointerEnter={() => onPrepare?.('info')} onFocus={() => onPrepare?.('info')} onClick={() => open('info')}>
+        <strong>Tränarinfo</strong><span aria-hidden="true">›</span>
       </button>
     </div>
   </details>
 }
 
-export default function CoachHeader({ brand, groups, selectedGroups, onGroupsChange, messagesVisible = true, messageCount = 0, messageGroups = [], messagesActive = false, onMessages, children }) {
+export default function CoachHeader({ brand, groups, selectedGroups, onGroupsChange, messagesVisible = true, messageCount = 0, messageGroups = [], messagesActive = false, onMessages, onPrepareMessages, children }) {
   const groupMenu = useRef(null)
   const positionGroupMenu = () => {
     const menu = groupMenu.current, panel = menu?.querySelector(':scope > div')
@@ -66,7 +69,7 @@ export default function CoachHeader({ brand, groups, selectedGroups, onGroupsCha
     {brand}
     <div className="coach-header-actions">
       <details ref={groupMenu} onToggle={positionGroupMenu} className="coach-group-filter coach-group-filter-header"><summary>Grupper{selectedGroups.length === groups.length ? '' : ` · ${selectedGroups.length}`}</summary><div><strong>Visa grupper</strong>{groups.map(([value, label]) => <label key={value}><input type="checkbox" checked={selectedGroups.includes(value)} onChange={() => onGroupsChange(selectedGroups.includes(value) ? selectedGroups.filter((item) => item !== value) : [...selectedGroups, value])} />{label}</label>)}<button type="button" onClick={() => onGroupsChange(groups.map(([value]) => value))}>Alla grupper</button></div></details>
-      {messagesVisible && <CoachMessageMenu count={messageCount} groups={messageGroups} active={messagesActive} onOpen={onMessages} />}
+      {messagesVisible && <CoachMessageMenu count={messageCount} groups={messageGroups} active={messagesActive} onPrepare={onPrepareMessages} onOpen={onMessages} />}
       {children}
     </div>
   </header>

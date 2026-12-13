@@ -22,7 +22,7 @@ test('home preview includes one private reminder for the viewer and counts only 
     if(table==='profiles')return json([{id,display_name:'Ebba',emoji:'🐬'}])
     if(table==='profile_daily_activity'){assert.equal(options.method,'POST');return json([])}
     if(table==='point_events'){assert.equal(options.method,'POST');return json([])}
-    if(table==='app_settings')return json([{setting_value:{openChat:{enabled:true,coachOnly:true}}}])
+    if(table==='app_settings')return json([{chat:{enabled:true,coachOnly:true}}])
     if(table==='community_posts'){assert.equal(url.searchParams.get('limit'),'2');return json([{id:'post',content:'Tränarinfo',created_at:'2026-10-29T10:00:00Z'}])}
     if(table==='group_pep'){assert.match(url.searchParams.get('or'),/moderation_status.eq.approved/);return json([{id:'pep',sender_profile_id:id,template_key:'group_start',moderation_status:'approved',created_at:'2026-10-29T11:00:00Z'}])}
     if(table==='open_chat_messages'){assert.equal(url.searchParams.get('sender_role'),'eq.coach');assert.equal(url.searchParams.get('visibility'),'neq.coaches');return json([{id,content:'Samling 18',created_at:'2026-10-29T12:00:00Z',sender_role:'coach',visibility:'group'}])}
@@ -65,7 +65,7 @@ test('coach badge counts metadata without downloading chats, including counts ab
   const queries=[]
   globalThis.fetch=async(raw,options={})=>{
     const url=new URL(raw),table=url.pathname.split('/').at(-1);queries.push(url)
-    if(table==='app_settings')return json([{setting_value:{openChat:{enabled:true}}}])
+    if(table==='app_settings')return json([{chat:{enabled:true}}])
     assert.equal(options.headers.Prefer,'count=exact')
     assert.equal(url.searchParams.get('select'),'id');assert.equal(url.searchParams.get('limit'),'1')
     assert.equal(url.searchParams.get('sender_role'),'eq.swimmer')

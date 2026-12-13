@@ -51,6 +51,35 @@ export default function OpenChatPanel(props) {
   return <InfoChannelPanel key={`${props.code}:${props.coach ? 'coach' : props.profileId || 'no-profile'}`} {...props} />
 }
 
+function InfoComposer({ code, coach, profileId, request, setChat, load, onSend }) {
+  const [content, setContent] = useState(''), [status, setStatus] = useState('')
+  const send = async (event) => {
+    event.preventDefault()
+    const messageContent = content.trim()
+    if (!messageContent) return
+    onSend()
+    const pendingId = `pending-${Date.now()}-${Math.random().toString(36).slice(2)}`
+    const pendingMessage = { id: pendingId, content: messageContent, createdAt: new Date().toISOString(), senderRole: coach ? 'coach' : 'swimmer', senderProfileId: profileId || null, sender: coach ? { displayName: 'Tränare', emoji: '🧑‍🏫' } : { displayName: 'Du', emoji: '🏊' }, pending: true }
+    setChat((current) => ({ ...current, messages: [...(current.messages || []), pendingMessage] }))
+    setContent('')
+    setStatus('Skickar…')
+    try {
+      const result = await request('/api/community', code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'open-chat-message', content: messageContent }) })
+      const savedMessage = result.message || { ...pendingMessage, pending: false }
+      setChat((current) => ({ ...current, messages: [...(current.messages || []).filter((item) => item.id !== pendingId && item.id !== savedMessage.id), savedMessage].sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt)) }))
+      if (coach) void load()
+      setStatus('')
+    } catch (error) {
+      setChat((current) => ({ ...current, messages: (current.messages || []).filter((item) => item.id !== pendingId) }))
+      setContent((current) => current || messageContent)
+      setStatus(error.message)
+    }
+  }
+  return <form className="open-chat-compose" onSubmit={send}><div className="chat-compose-input"><textarea required rows={2} aria-label={coach ? 'Tränarinfo till gruppen' : 'Fråga till tränarna'} maxLength={1000} value={content} placeholder={coach ? 'Skriv tränarinfo till gruppen…' : 'Ställ en fråga…'} onChange={(event) => setContent(event.target.value)} /><ChatEmojiPicker onPick={emoji => setContent(value => `${value}${emoji}`.slice(0, 1000))} /></div><button className="primary-button" disabled={!content.trim()}>Skicka ↑</button>{status && <small role="status">{status}</small>}</form>
+}
+
+const pageSize = 40
+
 function InfoChannelPanel({ code, coach = false, profileId = '', fitViewport = false, active = true, request = apiRequest, onOpenThread, isPrivateUnread, onPrivateViewed }) {
   const [privateReply, setPrivateReply] = useState(null)
   const [readDetailsMessage, setReadDetailsMessage] = useState(null)
@@ -65,7 +94,11 @@ function InfoChannelPanel({ code, coach = false, profileId = '', fitViewport = f
     return [...messages, ...direct].sort((a, b) => Date.parse(a.activityAt) - Date.parse(b.activityAt))
   }, [chat.messages, chat.privateThreads, coach])
   const setChat = updater => channel.setData(current => ({ ...current, openChat: updater(current?.openChat || emptyChat) }))
-  const [content, setContent] = useState(''), [status, setStatus] = useState(''), [unread, setUnread] = useState(0)
+  const [unread, setUnread] = useState(0)
+  const [limit, setLimit] = useState(pageSize)
+  const anchor = useRef(null)
+  const visibleEntries = useMemo(() => entries.slice(-limit), [entries, limit])
+  const visibleMessages = useMemo(() => visibleEntries.map(entry => entry.item).filter(Boolean), [visibleEntries])
   const deletingMessage = useRef(false)
   const [deletingMessageId, setDeletingMessageId] = useState(null)
   const chatPanelRef = useRef(null)
@@ -92,8 +125,18 @@ function InfoChannelPanel({ code, coach = false, profileId = '', fitViewport = f
   }
   const engagement = useOpenChatEngagement({
     active: !coach && !!profileId && active && chat.enabled,
-    messages: chat.messages, scroller, code, request, setData: channel.setData,
+    messages: visibleMessages, scroller, code, request, setData: channel.setData,
   })
+  const showOlder = () => {
+    const log = scroller.current
+    anchor.current = log.scrollHeight - log.scrollTop
+    setLimit(current => current + pageSize)
+  }
+  useLayoutEffect(() => {
+    const log = scroller.current
+    if (log && anchor.current != null) log.scrollTop = log.scrollHeight - anchor.current
+    anchor.current = null
+  }, [limit])
   const load = () => channel.refresh({ force: true }).catch(() => {})
   const latestCoachId = chat.messages.findLast(item => item.senderRole === 'coach' && !item.pending)?.id
   useEffect(() => {
@@ -105,7 +148,13 @@ function InfoChannelPanel({ code, coach = false, profileId = '', fitViewport = f
     if (!active || channel.loading) return
     const ids = new Set(entries.map(entry => entry.key))
     if (follow.current && !privateReply && !readDetailsMessage && scroller.current) scroller.current.scrollTop = scroller.current.scrollHeight
-    else if (!follow.current) setUnread(value => value + entries.filter(entry => !seen.current.has(entry.key)).length)
+    else if (!follow.current) {
+      const added = entries.filter(entry => !seen.current.has(entry.key)).length
+      if (added) {
+        setUnread(value => value + added)
+        setLimit(current => current + added)
+      }
+    }
     seen.current = ids
   }, [entries, active, channel.loading])
   useLayoutEffect(() => {
@@ -132,28 +181,6 @@ function InfoChannelPanel({ code, coach = false, profileId = '', fitViewport = f
       viewport?.removeEventListener('scroll', measure)
     }
   }, [active, fitViewport, chat.enabled, channel.loading, coach])
-  const send = async (event) => {
-    event.preventDefault()
-    const messageContent = content.trim()
-    if (!messageContent) return
-    follow.current = true; setUnread(0)
-    const pendingId = `pending-${Date.now()}-${Math.random().toString(36).slice(2)}`
-    const pendingMessage = { id: pendingId, content: messageContent, createdAt: new Date().toISOString(), senderRole: coach ? 'coach' : 'swimmer', senderProfileId: profileId || null, sender: coach ? { displayName: 'Tränare', emoji: '🧑‍🏫' } : { displayName: 'Du', emoji: '🏊' }, pending: true }
-    setChat((current) => ({ ...current, messages: [...(current.messages || []), pendingMessage] }))
-    setContent('')
-    setStatus('Skickar…')
-    try {
-      const result = await request('/api/community', code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'open-chat-message', content: messageContent }) })
-      const savedMessage = result.message || { ...pendingMessage, pending: false }
-      setChat((current) => ({ ...current, messages: [...(current.messages || []).filter((item) => item.id !== pendingId && item.id !== savedMessage.id), savedMessage].sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt)) }))
-      if (coach) void load()
-      setStatus('')
-    } catch (error) {
-      setChat((current) => ({ ...current, messages: (current.messages || []).filter((item) => item.id !== pendingId) }))
-      setContent((current) => current || messageContent)
-      setStatus(error.message)
-    }
-  }
   const remove = async (item) => {
     if (deletingMessage.current) return
     deletingMessage.current = true
@@ -185,7 +212,9 @@ function InfoChannelPanel({ code, coach = false, profileId = '', fitViewport = f
         onClick={() => resizeChat(!expanded)}><span aria-hidden="true">{expanded ? '↙' : '↗'}</span> {expanded ? 'Minimera' : 'Förstora'}</button>}
       {coach && <details className="chat-management"><summary>Hantera</summary><button type="button" className="text-button danger-text" onClick={clear}>Rensa chatten</button></details>}
     </div>
-    <div className="open-chat-messages" ref={scroller} role="log" aria-label="Tränarinfo och frågor" aria-live="polite" onScroll={event => { const el = event.currentTarget; follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60; if (follow.current) setUnread(0) }}>{entries.length ? entries.map(({ key, item, thread: direct }) => {
+    <div className="open-chat-messages" ref={scroller} role="log" aria-label="Tränarinfo och frågor" aria-live="polite" onScroll={event => { const el = event.currentTarget; follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60; if (follow.current) setUnread(0) }}>
+      {entries.length > limit && <button className="text-button" type="button" onClick={showOlder}>Visa äldre meddelanden</button>}
+      {entries.length ? visibleEntries.map(({ key, item, thread: direct }) => {
       if (direct) {
         const { latest, latestIncoming, swimmer } = direct
         return <article key={key} className="coach-direct-thread">
@@ -235,7 +264,7 @@ function InfoChannelPanel({ code, coach = false, profileId = '', fitViewport = f
       </article>
     }) : <p className="empty">Inga meddelanden ännu.</p>}</div>
     {unread > 0 && <button type="button" className="info-new-messages" onClick={() => { follow.current = true; setUnread(0); if (scroller.current) scroller.current.scrollTop = scroller.current.scrollHeight }}>↓ {unread} nya meddelanden</button>}
-    {(!chat.coachOnly || coach) && <form className="open-chat-compose" onSubmit={send}><div className="chat-compose-input"><textarea required rows={2} aria-label={coach ? 'Tränarinfo till gruppen' : 'Fråga till tränarna'} maxLength={1000} value={content} placeholder={coach ? 'Skriv tränarinfo till gruppen…' : 'Ställ en fråga…'} onChange={(event) => setContent(event.target.value)} /><ChatEmojiPicker onPick={emoji => setContent(value => `${value}${emoji}`.slice(0, 1000))} /></div><button className="primary-button" disabled={!content.trim()}>Skicka ↑</button>{status && <small role="status">{status}</small>}</form>}
+    {(!chat.coachOnly || coach) && <InfoComposer {...{ code, coach, profileId, request, setChat, load }} onSend={() => { follow.current = true; setUnread(0) }} />}
     {channel.error && <p className="private-replies-warning" role="status">Uppdateringen misslyckades. Senast hämtade meddelanden visas. <button type="button" onClick={load}>Försök igen</button></p>}
     {engagement.error && <p className="private-replies-warning" role="status">{engagement.error}</p>}
     {chat.privateThreadsWarning && <p className="private-replies-warning" role="status">{chat.privateThreadsWarning} <button type="button" onClick={load}>Försök igen</button></p>}

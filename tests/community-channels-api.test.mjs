@@ -8,7 +8,7 @@ const { default: handler } = await import('../api/community.js')
 const { createCoachToken } = await import('../server/coach-auth.js')
 const code = createCoachToken({ id: 'coach-1', role: 'coach' })
 const json = data => new Response(JSON.stringify(data), { status: 200 })
-const rows = { app_settings: [{ setting_value: { openChat: { enabled: true } } }], profiles: [], open_chat_messages: [{ id: 'info', sender_role: 'coach', content: 'Public info', created_at: '2026-11-15T12:00:00Z' }], community_posts: [{ id: 'post', content: 'Club info', created_at: '2026-11-15T12:00:00Z' }], group_pep: [], community_reactions: [], private_messages: [] }
+const rows = { app_settings: [{ chat: { enabled: true } }], profiles: [], open_chat_messages: [{ id: 'info', sender_role: 'coach', content: 'Public info', created_at: '2026-11-15T12:00:00Z' }], community_posts: [{ id: 'post', content: 'Club info', created_at: '2026-11-15T12:00:00Z' }], group_pep: [], community_reactions: [], private_messages: [] }
 async function call(query, requestCode = code, cookie = '', body) {
   const response = { headers: {}, setHeader(key, value) { this.headers[key] = value }, status(code) { this.code = code; return this }, json(data) { this.data = data; return this } }
   await coachSessionFixture(handler)({ method: body ? 'POST' : 'GET', query, body, headers: { 'x-simkoll-code': requestCode, cookie } }, response)
@@ -20,6 +20,7 @@ test('real coach info route reads direct previews and skips unrelated feeds', as
   globalThis.fetch = async url => {
     const table = new URL(url).pathname.split('/').at(-1); calls.push(table)
     assert(['app_settings', 'private_messages', 'profiles', 'open_chat_messages'].includes(table), table)
+    if (table === 'app_settings') assert.equal(new URL(url).searchParams.get('select'), 'chat:setting_value->openChat')
     if (table === 'private_messages') assert.equal(new URL(url).searchParams.get('reply_to_open_chat_id'), 'is.null')
     return json(rows[table])
   }

@@ -17,6 +17,8 @@ import { createRoot } from 'react-dom/client'
 import { SpeedInsights } from '@vercel/speed-insights/react'
 import { redactSpeedInsightsUrl } from '../shared/speed-insights.js'
 import { apiRequest } from './api-request.js'
+import { goalCoverage } from './goal-coverage.js'
+import { createCoachInfoPreload } from './coach-info-preload.js'
 import { CoachCategorizedCard, CoachCategoryOptions, CoachCategoryProvider, CoachCategoryLoadError, requestCoachCategory, useCoachCardCategories, useCoachCardVisible } from './coach-card-categories.jsx'
 import { DEFAULT_COACH_CATEGORY } from '../shared/coach-card-categories.js'
 import { competitionIncludesSwimmer } from '../shared/competition-participation.js'
@@ -119,7 +121,8 @@ const PlanningImport = deferredPanel(() => import('./planning-import.jsx'), 'Öp
 const StrengthProgramBuilder = deferredPanel(() => import('./strength-program-builder.jsx'))
 const WorkoutWorkbookReview = deferredPanel(() => import('./workout-workbook-review.jsx'))
 const CoachControlPanel = deferredPanel(() => import('./coach-control-panel.jsx'))
-const CoachMessages = deferredPanel(() => import('./coach-messages.jsx'), 'Öppnar meddelanden…')
+const loadCoachMessages = () => import('./coach-messages.jsx')
+const CoachMessages = deferredPanel(loadCoachMessages, 'Öppnar meddelanden…')
 const CoachSettingsHub = deferredPanel(() => import('./coach-settings.jsx'), 'Öppnar inställningar…')
 const ClubModuleSettings = deferredPanel(() => import('./coach-settings.jsx').then(module => ({ default: module.ClubModuleSettings })))
 const SwimmerGroupChat = React.lazy(() => import('./group-chat.jsx').then(module => ({ default: module.SwimmerGroupChat })))
@@ -3006,7 +3009,21 @@ function CoachView({ accountRole = 'coach', responses, profiles, pendingProfiles
       onOpenSettings={() => selectCoachView('flight-record')} />
   </CoachCategorizedCard>
   const openViewFromMenu = (nextView) => { selectCoachView(nextView); document.querySelectorAll('.coach-header-menu, .coach-message-menu, .legacy-tools').forEach((menu) => { menu.open = false }) }
+  const infoPreload = useMemo(() => createCoachInfoPreload(code, apiRequest), [code])
+  useEffect(() => {
+    window.addEventListener('simkoll-private-messages-changed', infoPreload.clear)
+    return () => {
+      window.removeEventListener('simkoll-private-messages-changed', infoPreload.clear)
+      infoPreload.clear()
+    }
+  }, [infoPreload])
+  const prepareMessages = channel => {
+    if (view === 'community') return
+    if (channel === 'info') infoPreload.prepare()
+    else void loadCoachMessages().catch(() => {})
+  }
   const openMessagesFromHeader = (channel, id) => {
+    prepareMessages(channel)
     setFocusedSwimmerId('')
     onMessageTargetChange({ channel, id })
     openViewFromMenu('community')
@@ -3057,7 +3074,7 @@ function CoachView({ accountRole = 'coach', responses, profiles, pendingProfiles
   return (
     <main className="coach-shell">
       {assistantOpen && <Assistant code={code} role="coach" onClose={() => setAssistantOpen(false)} />}
-      <CoachHeader brand={<ClubBrand assistantEnabled={aiEnabled} onAssistant={aiEnabled ? () => setAssistantOpen(true) : undefined} />} groups={groupOptions} selectedGroups={selectedGroups} onGroupsChange={setSelectedGroups} messagesVisible={coachVisible('community')} messageCount={coachMessageCount} messageGroups={coachMessageGroups} messagesActive={view === 'community'} onMessages={openMessagesFromHeader}>
+      <CoachHeader brand={<ClubBrand assistantEnabled={aiEnabled} onAssistant={aiEnabled ? () => setAssistantOpen(true) : undefined} />} groups={groupOptions} selectedGroups={selectedGroups} onGroupsChange={setSelectedGroups} messagesVisible={coachVisible('community')} messageCount={coachMessageCount} messageGroups={coachMessageGroups} messagesActive={view === 'community'} onPrepareMessages={prepareMessages} onMessages={openMessagesFromHeader}>
         <details className="coach-header-menu"><summary aria-label="Öppna tränarmenyn"><span className="coach-menu-compact">Meny {accountRole === 'superadmin' && <FeedbackBadge state={feedbackCount} />} <span aria-hidden="true">☰</span></span><span className="coach-badge">{coachRoleLabel(accountRole)} {accountRole === 'superadmin' && <FeedbackBadge state={feedbackCount} />}⌄</span></summary><div>{canSwitchToOwnSwimmerView(accountRole) && <button type="button" className="coach-preview-menu-item" onClick={onSwitchToSwimmer}>🏊 Byt till min simmarvy</button>}{COACH_MENU_SECTIONS.map(([section, keys]) => { const links = keys.map(renderCoachMenuLink).filter(Boolean); return links.length ? <React.Fragment key={section}><strong>{section}</strong>{links}</React.Fragment> : null })}{accountRole === 'superadmin' && <button type="button" onClick={() => openViewFromMenu('logs')}>Loggar</button>}{accountRole !== 'coach' && <><button type="button" onClick={() => openViewFromMenu('settings')}>Inställningar</button><button type="button" onClick={() => openViewFromMenu('coach-profile')}>Mitt tränarkonto</button></>}{accountRole === 'superadmin' && <button type="button" onClick={() => openViewFromMenu('coach-accounts')}>Tränarkonton</button>}<button type="button" onClick={onLogout}>Logga ut</button></div></details>
       </CoachHeader>
       <div className="coach-content">
@@ -3117,11 +3134,11 @@ function CoachView({ accountRole = 'coach', responses, profiles, pendingProfiles
           <CoachQuizzes key={`${quizModule.scope}:${quizModule.groupIds.join(',')}`} code={code} clubAvailable={quizModule.scope === 'all'}
             aiEnabled={aiEnabled} groups={availableGroups.filter(([id]) => moduleAllowsGroup(quizModule, id))} />
         ) : view === 'goals' ? (
-          <CoachGoals code={code} profiles={groupFilteredProfiles} aiEnabled={aiEnabled} initialProfileId={goalNavigation?.profileId || ''} initialGoalId={goalNavigation?.goalId || ''} initialCreate={goalNavigation?.create === true} navigationKey={goalNavigation?.key || 0} />
+          <CoachGoals code={code} groups={groupOptions} profiles={groupFilteredProfiles} aiEnabled={aiEnabled} initialProfileId={goalNavigation?.profileId || ''} initialGoalId={goalNavigation?.goalId || ''} initialCreate={goalNavigation?.create === true} navigationKey={goalNavigation?.key || 0} />
         ) : view === 'talks' && showTalks ? (
           <DevelopmentTalkCoach key={talkNavigation?.key || 'all-talks'} code={code} profiles={groupFilteredProfiles} talkModule={modules?.talks} initialTalkId={talkNavigation?.talkId || ''} initialProfileId={talkNavigation?.profileId || ''} onReturnToSwimmer={talkNavigation ? () => { setFocusedSwimmerId(talkNavigation.profileId); setTalkNavigation(null); setView('swimmers') } : undefined} />
         ) : view === 'community' ? (
-          <CoachMessages key={code} code={code} accountId={coachProfile?.id} profiles={groupFilteredProfiles} initialRecipientId={focusedSwimmerId}
+          <CoachMessages key={code} code={code} request={infoPreload.read} accountId={coachProfile?.id} profiles={groupFilteredProfiles} initialRecipientId={focusedSwimmerId}
             messageTarget={messageTarget} onMessageTargetOpened={onMessageTargetOpened} onMessageGroupsChange={setCoachMessageGroups} />
         ) : view === 'workout' ? (
           <WorkoutEditor code={code} aiEnabled={aiEnabled} selectedGroups={selectedGroups} availableGroups={availableGroups} />
@@ -5069,8 +5086,12 @@ function CoachGoalCard({ goal, code, owner, entry, setFeedback, updateGoal, upda
   </article>
 }
 
-function CoachGoals({ code, profiles, aiEnabled = true, initialProfileId = '', initialGoalId = '', initialCreate = false, navigationKey = 0 }) {
+function CoachGoals({ code, profiles, groups = [], aiEnabled = true, initialProfileId = '', initialGoalId = '', initialCreate = false, navigationKey = 0 }) {
   const [goals, setGoals] = useState([])
+  const [goalLoad, setGoalLoad] = useState('loading')
+  const titleField = useRef(null)
+  const groupNames = new Map(groups)
+  const { missing, total } = useMemo(() => goalCoverage(profiles, goals), [profiles, goals])
   const [form, setForm] = useState({ profileId: initialProfileId, title: '', description: '', nextStep: '', startDate: localDateValue(), targetDate: '' })
   const [feedback, setFeedback] = useState({})
   const [showCreate, setShowCreate] = useState(initialCreate)
@@ -5086,8 +5107,16 @@ function CoachGoals({ code, profiles, aiEnabled = true, initialProfileId = '', i
   useEffect(() => { active.current = true; return () => { active.current = false; creationController.current?.abort() } }, [])
   const load = async () => {
     const version = ++loadVersion.current
-    const data = await apiRequest('/api/goals?owners=true&includeArchived=true', code)
-    if (active.current && version === loadVersion.current) setGoals(data.goals)
+    try {
+      const data = await apiRequest('/api/goals?owners=true&includeArchived=true', code)
+      if (active.current && version === loadVersion.current) {
+        setGoals(data.goals)
+        setGoalLoad('ready')
+      }
+    } catch (error) {
+      if (active.current && version === loadVersion.current) setGoalLoad('error')
+      throw error
+    }
   }
   useEffect(() => { load().catch((error) => window.alert(error.message)) }, [])
   useEffect(() => {
@@ -5120,6 +5149,7 @@ function CoachGoals({ code, profiles, aiEnabled = true, initialProfileId = '', i
       const result = await apiRequest('/api/goals', code, { method: 'POST', signal: creationController.current.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'create', ...values }) })
       if (!active.current) return
       loadVersion.current += 1
+      if (goalLoad !== 'ready') void load().catch(() => {})
       setGoals((current) => [result.goal, ...current]); setGoalFocus({ id: result.goal.id })
       setForm({ profileId: '', title: '', description: '', nextStep: '', startDate: localDateValue(), targetDate: '' }); setShowCreate(false)
       if (videoAttachment) {
@@ -5221,8 +5251,26 @@ function CoachGoals({ code, profiles, aiEnabled = true, initialProfileId = '', i
   return <section className="coach-goals"><div className="period-heading"><div><p className="eyebrow">Privat tränare + simmare</p><h2>Utvecklingsmål</h2></div><button type="button" className="primary-button" disabled={creating || goalToolsBusy} onClick={() => setShowCreate(!showCreate)}>{showCreate ? 'Stäng' : 'Nytt mål +'}</button></div>
     {goalMessage && <p className="goal-video-progress" role="status" aria-live="polite">{goalMessage}</p>}
     {unreadGoals.length > 0 && <section className="goal-replies-notice"><strong>💬 Nya svar från simmare</strong><p>Öppna ett mål för att läsa svaret och ge återkoppling.</p><div>{unreadGoals.map(({ goal, count }) => <button type="button" key={goal.id} onClick={() => openReply(goal.id)}>{owners.get(goal.profileId)?.displayName || 'Simmare'} · {goal.title} <b>{count} svar →</b></button>)}</div></section>}
-    {showCreate && <form className="goal-form" onSubmit={create}><fieldset className="goal-fields wide" disabled={creating || goalToolsBusy}><label>Simmare<select required value={form.profileId} onChange={(event) => setForm({ ...form, profileId: event.target.value })}><option value="">Välj profil…</option>{profiles.map((profile) => <option value={profile.id} key={profile.id}>{profile.emoji} {profile.displayName}</option>)}</select></label><label>Rubrik<input required maxLength="100" value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} /></label><label className="wide">Beskrivning<textarea required maxLength="2000" value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} placeholder="Skriv stödord eller en påbörjad måltext…" /></label><label className="wide">Nästa steg<input maxLength="500" value={form.nextStep} onChange={(event) => setForm({ ...form, nextStep: event.target.value })} /></label><label>Startdatum<input type="date" required value={form.startDate} onChange={(event) => setForm({ ...form, startDate: event.target.value })} /></label><label>Måldatum<input type="date" value={form.targetDate} onChange={(event) => setForm({ ...form, targetDate: event.target.value })} /></label></fieldset><GoalCreationTools code={code} request={apiRequest} form={form} onChange={setForm} aiEnabled={aiEnabled} swimmerName={owners.get(form.profileId)?.displayName || ''} disabled={creating} onBusyChange={setGoalToolsBusy} /><button type="submit" className="primary-button" disabled={creating || goalToolsBusy}>{creating ? 'Sparar…' : 'Skapa mål →'}</button></form>}
-    {currentGoals.length ? renderGoalGroups(currentGoals) : !showCreate && <EmptyPeriod title={archivedGoals.length ? 'Inga aktuella mål' : 'Inga mål ännu'} periodLabel="Utvecklingsmål" />}
+    {goalLoad === 'loading' && <p role="status">Hämtar utvecklingsmål…</p>}
+    {goalLoad === 'error' && <button type="button" className="secondary-button" onClick={() => { setGoalLoad('loading'); void load().catch(() => {}) }}>Hämta målen igen</button>}
+    {goalLoad === 'ready' && total > 0 && (missing.length ? <details className="coach-goal-archive goal-coverage">
+      <summary><strong>Saknar aktivt mål</strong><small>{missing.length} av {total} simmare</small><span className="coach-goal-chevron" aria-hidden="true">⌄</span></summary>
+      <p>Visar simmare i valda grupper. Avklarade och arkiverade mål räknas inte.</p>
+      <ul>{missing.map(profile => <li key={profile.id}>
+        <span aria-hidden="true">{profile.emoji || '🏊'}</span>
+        <div><strong>{profile.displayName}</strong><small>{groupNames.get(trainingGroupId(profile.trainingGroup)) || profile.trainingGroup}</small></div>
+        {!showCreate && <button type="button" className="secondary-button" disabled={creating || managing || goalToolsBusy}
+          aria-label={`Nytt mål för ${profile.displayName}`} onClick={() => {
+            if (form.profileId !== profile.id && (form.title || form.description || form.nextStep || form.videoAttachment || form.imageData)
+              && !window.confirm('Byt simmare och rensa det osparade utkastet?')) return
+            setForm(current => current.profileId === profile.id ? current : { profileId: profile.id, title: '', description: '', nextStep: '', startDate: localDateValue(), targetDate: '' })
+            setShowCreate(true)
+            requestAnimationFrame(() => titleField.current?.focus())
+          }}>Nytt mål +</button>}
+      </li>)}</ul>
+    </details> : <p className="goal-coverage" role="status">Alla simmare i urvalet har ett aktivt mål ✓</p>)}
+    {showCreate && <form className="goal-form" onSubmit={create}><fieldset className="goal-fields wide" disabled={creating || goalToolsBusy}><label>Simmare<select required value={form.profileId} onChange={(event) => setForm({ ...form, profileId: event.target.value })}><option value="">Välj profil…</option>{profiles.map((profile) => <option value={profile.id} key={profile.id}>{profile.emoji} {profile.displayName}</option>)}</select></label><label>Rubrik<input ref={titleField} required maxLength="100" value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} /></label><label className="wide">Beskrivning<textarea required maxLength="2000" value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} placeholder="Skriv stödord eller en påbörjad måltext…" /></label><label className="wide">Nästa steg<input maxLength="500" value={form.nextStep} onChange={(event) => setForm({ ...form, nextStep: event.target.value })} /></label><label>Startdatum<input type="date" required value={form.startDate} onChange={(event) => setForm({ ...form, startDate: event.target.value })} /></label><label>Måldatum<input type="date" value={form.targetDate} onChange={(event) => setForm({ ...form, targetDate: event.target.value })} /></label></fieldset><GoalCreationTools code={code} request={apiRequest} form={form} onChange={setForm} aiEnabled={aiEnabled} swimmerName={owners.get(form.profileId)?.displayName || ''} disabled={creating} onBusyChange={setGoalToolsBusy} /><button type="submit" className="primary-button" disabled={creating || goalToolsBusy}>{creating ? 'Sparar…' : 'Skapa mål →'}</button></form>}
+    {currentGoals.length ? renderGoalGroups(currentGoals) : goalLoad === 'ready' && !showCreate && <EmptyPeriod title={archivedGoals.length ? 'Inga aktuella mål' : 'Inga mål ännu'} periodLabel="Utvecklingsmål" />}
     {archivedGoals.length > 0 && <details className="coach-goal-archive">
       <summary><strong>Arkiverade mål</strong><small>{archivedGoals.length} mål</small><span className="coach-goal-chevron" aria-hidden="true">⌄</span></summary>
       {renderGoalGroups(archivedGoals, true)}

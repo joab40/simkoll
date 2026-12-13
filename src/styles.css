@@ -1269,6 +1269,12 @@ button { cursor: pointer; }
 .coach-goal-group[open] > summary .coach-goal-chevron,
 .coach-goal-archive[open] > summary .coach-goal-chevron { transform: rotate(180deg); }
 .coach-goal-archive { margin-top: 20px; }
+.goal-coverage { margin-bottom: 16px; }
+.goal-coverage p, .goal-coverage li small { display: block; color: #46666c; font-size: .85rem; }
+.goal-coverage ul { list-style: none; padding: 0; margin: 0; max-height: 40vh; overflow-y: auto; }
+.goal-coverage li { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-bottom: 1px solid #d5e5e0; }
+.goal-coverage li div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.goal-coverage li button { padding: 9px 12px; font-size: .85rem; }
 .coach-goal-archive > summary {
   display: flex;
   align-items: center;
