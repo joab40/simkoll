@@ -7,7 +7,7 @@ export const PINBALL_STEP = 1 / 120
 export const PINBALL_ROUND_SECONDS = 300
 export const PINBALL_BALLS = 3
 export const PINBALL_MAX_SCORE = 100000
-export const PINBALL_REPLAY_VERSION = 9
+export const PINBALL_REPLAY_VERSION = 10
 export const PINBALL_LEFT = 0
 export const PINBALL_RIGHT = 1
 export const PINBALL_LAUNCH = 2
@@ -105,7 +105,7 @@ const targetSegments = PINBALL_TARGETS.map(({ x, y, slope }) =>
 
 const newBall = (x, y, vx = 0, vy = 0, parked = false) => ({ x, y, vx, vy, spin: 0, angle: 0, parked, still: 0 })
 const parkedBall = () => newBall(518, 749, 0, 0, true)
-const newFlipper = (x, direction, version) => ({ x, y: 720, direction, length: version >= 9 ? 86 : 79, lift: 0, delta: 0, triggerUntil: 0 })
+const newFlipper = (x, direction, version) => ({ x, y: 720, direction, length: version >= 10 ? 84 : version === 9 ? 86 : 79, lift: 0, delta: 0, triggerUntil: 0 })
 
 export function createPinballGame({ record = true, replayVersion = PINBALL_REPLAY_VERSION } = {}) {
   return {
@@ -715,7 +715,7 @@ export function pinballReplay(game) {
 
 // Scores are recomputed from input changes, in fixed ticks independent of device frame rate.
 export function verifyPinballReplay(replay) {
-  if (![1, 2, 3, 4, 5, 6, 7, 8, PINBALL_REPLAY_VERSION].includes(replay?.version) || !Number.isSafeInteger(replay.ticks)
+  if (![1, 2, 3, 4, 5, 6, 7, 8, 9, PINBALL_REPLAY_VERSION].includes(replay?.version) || !Number.isSafeInteger(replay.ticks)
     || replay.ticks < 1 || replay.ticks > maxTicks || !Array.isArray(replay.inputs)
     || replay.inputs.length < 2 || replay.inputs.length > maxInputs) return null
   let previousTick = -1
