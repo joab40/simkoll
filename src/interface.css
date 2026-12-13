@@ -195,3 +195,23 @@
 .assistant-leader { display: grid; gap: 4px; padding: 10px 12px; background: #ffefbf; color: #523e0c; border-radius: 10px; margin-bottom: 8px; }
 .assistant-overlay .assistant-panel { max-height: calc(100dvh - 1rem); }
 .feature-faq .faq-search { display: block; width: 100%; padding: 12px; margin-bottom: 14px; border-radius: 12px; border: 1px solid #b1ccc8; font-size: 16px; }
+.assistant-briefing {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  width: calc(100% - 24px);
+  margin: 0 12px 8px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--teal);
+  color: white;
+  font-size: 15px;
+  font-weight: 700;
+}
+.assistant-briefing span:last-child { margin-left: auto; font-size: 18px; color: var(--lime); }
+.assistant-briefing:disabled { opacity: .65; }
+@media (max-height: 620px) {
+  .assistant-questions { max-height: 26dvh; overflow-y: auto; }
+}

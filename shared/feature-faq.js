@@ -19,6 +19,7 @@ export const FEATURE_FAQ_SECTIONS = [
 export const FEATURE_FAQ = [
   { id: 'swimmer-chat-help', roles: ['swimmer'], section: 'checkin', question: 'Vad kan jag fråga Simkoll-assistenten om?', answer: [
     'Tryck på Simkoll-loggan när assistenten är aktiverad. Välj Träning, Tävling, Spel eller Hjälp. Tryck på ett frågeförslag för att skicka det direkt eller skriv en egen fråga.',
+    'Tryck på Idag och imorgon i assistenten för att se pass, tävlingar och andra planerade aktiviteter för din grupp. Översikten tar också upp relevanta besked från Tränarinfo och kan påminna om ett aktuellt mål.',
     'Prova ”Hur har min närvaro sett ut i november?”, ”Vad är mitt pers på 100 m bröst i kortbana?” eller ”Vilket är nästa steg i mina utvecklingsmål?”. Ange gärna en period och be om ett konkret tips.',
     'Frågan, den senaste dialogen och relevanta uppgifter skickas till språkmodellen via OpenAI API. Assistenten kan läsa egna uppgifter och förklara funktioner. Den kan inte ändra en anmälan eller läsa tränarens privata anteckningar. Kontrollera viktiga besked med tränaren.',
   ] },

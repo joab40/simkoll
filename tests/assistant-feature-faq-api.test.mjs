@@ -323,3 +323,36 @@ test('personal trend compares two periods, while a meet with the pinball name is
   assert.equal(meet.context.weeklyGame, undefined)
   assert.ok(meet.context.competitionResults)
 })
+
+test('two-day briefing includes tomorrow’s group celebration and ongoing meet without hidden or locked details', async () => {
+  const today = stockholmDate(), tomorrow = planningAddDays(today, 1)
+  const { context, system, requests, reads } = await ask('swimmer', 'Vad behöver jag ha koll på idag och imorgon?', {
+    history: [{ from: 'user', text: 'Min träningsdagbok' }],
+    tables: {
+      training_plans: [
+        { plan_date: tomorrow, title: 'Luciafirande', target_groups: ['junior'], calendar_link: { time: '18:30' }, location: 'Foajén' },
+        { plan_date: tomorrow, title: 'Annan grupp', target_groups: ['senior'] },
+        { plan_date: tomorrow, title: 'Dold aktivitet', hidden_from_weekly_planning: true },
+        { plan_date: planningAddDays(tomorrow, 1), title: 'Övermorgon' },
+      ],
+      daily_workouts: [{ id: 'one', workout_date: today, title: 'Frisim', time_of_day: 'morning', content: 'Låst serie', note: 'Privat kommentar' }],
+      planned_training_sessions: [{ planned_date: today, session_slot: 'morning_swim' }],
+      competition_calendar: [{ title: 'Vintercupen', start_date: planningAddDays(today, -1), end_date: today, target_groups: ['junior'] }],
+      development_goals: [{ title: 'Vändningar', next_step: 'Håll linjen' }],
+    },
+  })
+  const [first, second] = context.briefing.days
+  assert.equal(first.date, today)
+  assert.equal(first.activities[0].plannedBySwimmer, true)
+  assert.equal(first.competitions[0].title, 'Vintercupen')
+  assert.equal(second.competitions.length, 0)
+  assert.equal(second.date, tomorrow)
+  assert.deepEqual(second.activities.map(item => [item.title, item.time, item.place]), [['Luciafirande', '18:30', 'Foajén']])
+  assert.equal(context.briefing.goals[0].title, 'Vändningar')
+  assert.match(system, /firanden/)
+  assert.doesNotMatch(JSON.stringify(requests[0].messages[1]), /Annan grupp|Dold aktivitet|Övermorgon|Låst serie|Privat kommentar|Min träningsdagbok/)
+  for (const table of ['development_goals', 'planned_training_sessions']) {
+    assert.equal(reads.find(row => row.table === table).query.get('profile_id'), 'eq.' + profileId)
+  }
+  assert(!reads.some(row => ['responses','development_talks','coach_activity_notes'].includes(row.table)))
+})

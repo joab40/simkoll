@@ -1110,6 +1110,10 @@ const swimmerQuestions = {
 function SwimmerQuestions({ ask, loading }) {
   const [category, setCategory] = useState('Träning')
   return <div className="assistant-questions">
+    <button type="button" className="assistant-briefing" disabled={loading}
+      onClick={() => ask('Vad behöver jag ha koll på idag och imorgon?')}>
+      <span aria-hidden="true">📅</span> Idag och imorgon <span aria-hidden="true">→</span>
+    </button>
     <div role="group" aria-label="Välj ämne">
       {Object.keys(swimmerQuestions).map(name => <button key={name} type="button" aria-pressed={name === category}
         onClick={() => setCategory(name)}>{name}</button>)}
