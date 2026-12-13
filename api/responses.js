@@ -120,6 +120,23 @@ export default async function handler(request, response) {
   if (!role) return sendJson(response, 401, { error: 'Du behöver logga in igen.' })
 
   try {
+    if (request.method === 'GET' && request.query?.painHistory != null) {
+      if (role !== 'coach') return sendJson(response, 403, { error: 'Endast för tränare.' })
+      const profileId = request.query.painHistory
+      if (typeof profileId !== 'string' || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(profileId)) {
+        return sendJson(response, 400, { error: 'Välj en simmare.' })
+      }
+      const today = stockholmDate()
+      const result = await analyticsRows('responses?select=activity_date,day_type,session_slot,pain,profiles!inner(id)' +
+        `&profile_id=eq.${profileId}&activity_date=gte.${coachWeekAddDays(today, -89)}&activity_date=lte.${today}` +
+        '&profiles.active=eq.true&profiles.approval_status=eq.approved&profiles.is_test_profile=eq.false' +
+        '&day_type=in.(before,after)&competition=not.is.true&pain=not.is.null&order=activity_date.asc,created_at.asc,id.asc')
+      if (!result.ok || result.truncated) return sendJson(response, 503, { error: 'Smärthistoriken kunde inte hämtas.' })
+      const answers = (await result.json()).filter(row => validPain(row.pain)).map(row => ({
+        date: row.activity_date, type: row.day_type, slot: row.session_slot, pain: row.pain,
+      }))
+      return sendJson(response, 200, { today, answers })
+    }
     if ((request.method === 'GET' && request.query?.illness === 'true') || (request.method === 'POST' && request.body?.action === 'save-illness')) {
       response.setHeader('Cache-Control', 'private, no-store')
       try { return sendJson(response, 200, await dailyIllness(request, role)) }

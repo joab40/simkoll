@@ -1,0 +1,23 @@
+.pain-history { margin: 12px 0 16px; background: #f4f9f8; border: 1px solid #d6e7e3; border-radius: 15px; padding: 12px; color: #173940; font-size: 14px; }
+.pain-history summary { cursor: pointer; list-style: none; }
+.pain-history summary::-webkit-details-marker { display: none; }
+.pain-history > summary { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; font-weight: 750; }
+.pain-history > summary span { font-size: 12px; background: #e2efed; border-radius: 10px; padding: 5px 8px; }
+.pain-history > summary .pain-repeat { background: #ffe4cd; color: #893b15; }
+.pain-history summary::after { content: '＋'; margin-left: auto; color: var(--teal); }
+.pain-history details[open] > summary::after, .pain-history[open] > summary::after { content: '−'; }
+.pain-filters { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+.pain-filters select { flex: 1 1 auto; background: white; font: inherit; color: inherit; border: 1px solid #ccdedb; border-radius: 9px; padding: 10px; min-width: 0; }
+.pain-history p { font-size: 13px; line-height: 1.5; color: #486367; margin: 10px 0; }
+.pain-area { border-radius: 11px; background: white; border: 1px solid #d6e7e3; margin-top: 8px; }
+.pain-area summary { display: grid; grid-template-columns: minmax(0,1fr) auto auto; align-items: center; gap: 6px; padding: 12px; }
+.pain-area summary::after { grid-area: 1/3; }
+.pain-area summary span:nth-child(2) { text-align: right; }
+.pain-area small { display: block; font-size: 12px; color: #526a70; margin-top: 3px; }
+.pain-change { grid-column: 1/-1; font-size: 13px; font-weight: 650; color: #556871; }
+.pain-change[data-direction="1"] { color: #a63c16; }
+.pain-change[data-direction="-1"] { color: #086c62; }
+.pain-points { max-height: 255px; overflow-y: auto; padding: 0 12px; }
+.pain-points > div { display: grid; grid-template-columns: 102px 1fr 40px; align-items: center; gap: 8px; border-top: 1px solid #e0edeb; padding: 8px 0; font-size: 13px; font-variant-numeric: tabular-nums; }
+.pain-points i { display: block; height: 8px; background: #edf3f3; border-radius: 6px; }
+.pain-points b { text-align: right; }

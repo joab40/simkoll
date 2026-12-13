@@ -56,6 +56,7 @@ export const COACH_CARD_LABELS = Object.freeze({
   'swimmer-illness': 'Simmarens sjukdomshistorik',
   'swimmer-stats': 'Simmarens svarsstatistik',
   'swimmer-notes': 'Tränaranteckningar',
+  'swimmer-pain': 'Smärthistorik',
   'swimmer-recent': 'Simmarens senaste svar',
   'swimmer-artifacts': 'Simmarens artefakter',
   'swimmer-game-beta': 'Speltest för simmaren',

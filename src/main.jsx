@@ -1,3 +1,4 @@
+import { PainHistory } from './pain-history.jsx'
 import { dayPainReports } from './day-pain.js'
 import { PainCheck } from './pain-check.jsx'
 import { painSummary } from '../shared/checkin-pain.js'
@@ -6216,6 +6217,7 @@ function Swimmers({ profiles, pendingProfiles, onProfilesChange, responses, code
             <CoachCategorizedCard id="swimmer-comment"><SwimmerTodayComment comment={todayComment} /></CoachCategorizedCard>
             {traffic.planningNotes?.length > 0 && <p className="swimmer-planning-note"><span><strong>Planering: </strong>{traffic.planningNotes.join(' · ')}.</span><small>Påverkar inte hälsotrafikljuset.</small></p>}
             {status && <div className={`swimmer-status ${status[0]}`}>{status[1]}</div>}
+            {!profile.isTestProfile && <CoachCategorizedCard id="swimmer-pain"><PainHistory profileId={profile.id} code={code} /></CoachCategorizedCard>}
             <CoachCategorizedCard id="swimmer-training-goals"><SwimmerTrainingGoals goals={trainingGoals} sessions={profileSessions} draft={trainingGoalDrafts[profile.id]} status={trainingGoalStatus[profile.id]} onChange={(key, value) => setTrainingGoalDrafts(current => ({ ...current, [profile.id]: { ...(current[profile.id] || {}), [key]: value } }))} onSave={() => saveTrainingGoals(profile, swimGoal)} /></CoachCategorizedCard>
             <CoachCategorizedCard id="swimmer-week"><SwimmerCompactWeek training={training} profileId={profile.id} /></CoachCategorizedCard>
             {code?.startsWith('coach.') && moduleAllowsGroup(flightModule, profile.trainingGroup) && <CoachCategorizedCard id="swimmer-flight"><FlightRecordCoachCard key={`flight-record-${profile.id}`} profileId={profile.id} swimmerName={profile.displayName} code={code} request={apiRequest} competitions={competitions.filter(item => competitionIncludesSwimmer(item, profile))} /></CoachCategorizedCard>}
