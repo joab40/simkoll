@@ -1,3 +1,4 @@
+import { validPain } from '../shared/checkin-pain.js'
 import { createHmac } from 'node:crypto'
 import { analyticsRows } from '../server/analytics-rows.js'
 import { coachWeekAddDays, validCoachWeek } from '../shared/coach-week.js'
@@ -18,6 +19,7 @@ const numberFields = {
 }
 
 function validate(body) {
+  if (body.pain != null && (!validPain(body.pain) || body.identified !== true || body.competition === true || !['before', 'after'].includes(body.type))) return false
   if (!validCheckinActivity(body)) return false
   if (body.plannedCompletion != null && !['full', 'partial', 'no'].includes(body.plannedCompletion)) return false
   if (!['before', 'after', 'rest', 'sick'].includes(body.type)) return false
@@ -39,6 +41,7 @@ export function toDatabase(response, profileId, activityDate, lateEntryKey = nul
     feeling: response.feeling,
     energy: response.energy ?? null,
     body: response.body ?? null,
+    ...(profileId && response.pain != null ? { pain: response.pain } : {}),
     motivation: response.motivation ?? null,
     sleep: response.sleep ?? null,
     rpe: response.rpe ?? null,
@@ -69,6 +72,7 @@ export function fromDatabase(response, includeDetails) {
     type: response.day_type,
     energy: response.energy,
     body: response.body,
+    ...(response.profile_id && validPain(response.pain) ? { pain: response.pain } : {}),
     motivation: response.motivation,
     sleep: response.sleep,
     rpe: response.rpe,
@@ -142,7 +146,8 @@ export default async function handler(request, response) {
       if (typeof id !== 'string' || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id) || !isPastCheckinDay(date, today) || !edits) {
         return sendJson(response, 400, { error: 'Välj en tidigare incheckning och kontrollera svaren.' })
       }
-      const result = await supabaseRequest(`responses?id=eq.${id}&profile_id=eq.${profile.id}&activity_date=eq.${date}`, {
+      const phaseFilter = Object.hasOwn(edits, 'pain') ? '&day_type=in.(before,after)&competition=not.is.true' : ''
+      const result = await supabaseRequest(`responses?id=eq.${id}&profile_id=eq.${profile.id}&activity_date=eq.${date}${phaseFilter}`, {
         method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify(edits),
       })
       if (!result.ok) return sendJson(response, 503, { error: 'Svarens ändringar kunde inte sparas. Försök igen.' })
@@ -184,6 +189,7 @@ export default async function handler(request, response) {
 
     if (request.method === 'POST') {
       if (request.body?.personalSessionId && role !== 'swimmer') return sendJson(response, 403, { error: 'Egna pass rapporteras från din egen simmarvy.' })
+      if (request.body?.pain != null && role !== 'swimmer') return sendJson(response, 403, { error: 'Svara från din egen simmarprofil.' })
       if (!validate(request.body || {})) return sendJson(response, 400, { error: 'Svaret innehåller ogiltiga värden.' })
       if (!request.body.personalSessionId && request.body.competition !== true && ['before', 'after'].includes(request.body.type) && (!request.body.activityType || request.body.activityType === 'swim') && !['morning_swim', 'afternoon_swim'].includes(request.body.trainingSlot)) return sendJson(response, 400, { error: 'Välj morgonpass eller eftermiddag / kväll innan du skickar. Ladda om sidan om passvalet saknas.' })
       const sessionProfile = await getSessionProfile(request)
@@ -226,7 +232,7 @@ export default async function handler(request, response) {
         : 'Det finns redan en efterregistrering för den valda dagen.' })
       if (!result.ok) {
         const detail = await result.json().catch(() => ({}))
-        if (['PGRST204', '42703'].includes(detail.code)) return sendJson(response, 503, { error: `Incheckningen behöver en databasuppdatering. Be administratören köra migration ${request.body.workoutReference ? '103_checkin_workout_choice' : '087'}. Inget svar har sparats.` })
+        if (['PGRST204', '42703'].includes(detail.code)) return sendJson(response, 503, { error: `Incheckningen behöver en databasuppdatering. Be administratören köra migration ${request.body.pain != null ? '165_checkin_pain' : request.body.workoutReference ? '103_checkin_workout_choice' : '087'}. Inget svar har sparats.` })
         throw new Error(`Supabase POST failed: ${result.status}`)
       }
       const [created] = await result.json()

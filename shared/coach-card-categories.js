@@ -9,6 +9,7 @@ export const COACH_CARD_LABELS = Object.freeze({
   'today-completed': 'Har tränat idag',
   'today-other': 'Tävling, vila eller annan aktivitet',
   'today-unreported': 'Ingen incheckning idag',
+  'today-pain': 'Rapporterad smärta idag',
   attendance: 'Närvaro under simpass',
   'lane-usage': 'Banfördelning klubbar',
   'activity-summary': 'Aktivitetssammanfattning',

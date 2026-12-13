@@ -1,3 +1,6 @@
+import { dayPainReports } from './day-pain.js'
+import { PainCheck } from './pain-check.jsx'
+import { painSummary } from '../shared/checkin-pain.js'
 import { PLANNING_WEEK_TYPES } from '../shared/planning-week-types.js'
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { AssistantUsageLog } from './assistant-usage.jsx'
@@ -2528,6 +2531,9 @@ export function CheckIn({ code, activityDate, identified, hasProfile, competitio
   }, [code, activityDate, identified, hasProfile, olderCheckin, sleepRetry, request])
   const typeQuestions = form.type ? getQuestions(form.type, form.activityType, identified && hasProfile)
     .filter(question => question.key !== 'sleep')
+    .flatMap(question => question.key === 'body' && identified && hasProfile && ['before', 'after'].includes(form.type)
+      ? [question, { key: 'pain', kind: 'pain', title: historical || lateEntry ? 'Hade du ont någonstans då?' : 'Har du ont någonstans just nu?', hint: 'Frivilligt. Du och dina tränare kan se ditt svar.' }]
+      : [question])
     .map(question => historical && question.key === 'comment' ? { ...question, hint: 'Frivilligt. Kommentaren sparas med incheckningen på din profil.' } : question) : []
   const raceQuestions = competitionToday && hasProfile && form.competition === true ? [{ key: 'body', title: form.type === 'after' ? 'Hur kändes kroppen under tävlingen?' : 'Hur känns kroppen inför tävlingen?', hint: '1 = väldigt tung · 5 = väldigt bra', kind: 'scale', count: 5, left: 'Tung', right: 'Bra' }, { key: 'energy', title: 'Hur känns energin?', hint: '1 = låg · 5 = hög', kind: 'scale', count: 5, left: 'Låg', right: 'Hög' }, { key: 'motivation', title: form.type === 'after' ? 'Hur kändes huvudet?' : 'Hur känns huvudet?', hint: '1 = stressat eller oroligt · 5 = lugnt och fokuserat', kind: 'scale', count: 5, left: 'Oroligt', right: 'Fokuserat' }, { key: 'speedFeeling', title: form.type === 'after' ? 'Hur var fartkänslan i tävlingen?' : 'Hur redo känns du för att tävla?', hint: '1 = låg/trög · 5 = riktigt bra', kind: 'scale', count: 5, left: 'Låg', right: 'Bra' }, { key: 'raceConcern', title: 'Behöver tränaren veta något?', hint: 'Välj bara om något behöver fångas upp idag.', kind: 'concern' }, { key: 'comment', title: 'Något du vill säga?', hint: 'Helt frivilligt – skriv en kort rad till tränaren.', kind: 'comment' }] : []
   const questions = [...(identified && hasProfile && !olderCheckin && (dailyPrompts?.illness ?? illnessStatus !== 'done') ? [{ key: 'dailyIllness', title: 'Känner du dig sjuk eller på väg att bli sjuk?', hint: 'Sjukdomskänsla är något annat än trötthet efter träningen.', kind: 'dailyIllness' }] : []), ...(identified && hasProfile && !olderCheckin && (dailyPrompts?.sleep ?? sleepStatus !== 'done') ? [{ key: 'dailySleep', title: historical ? 'Hur sov du natten före incheckningen?' : lateEntry ? 'Hur sov du inför gårdagen?' : 'Hur sov du i natt?', hint: 'Berätta ungefär hur länge och hur det kändes.', kind: 'dailySleep' }] : []), ...(form.competition === true ? raceQuestions : typeQuestions)]
@@ -2628,6 +2634,7 @@ export function CheckIn({ code, activityDate, identified, hasProfile, competitio
     const question = questions[step - questionOffset]
     content = (
       <Question eyebrow={lateEntry ? historicalEyebrow : 'Snabbkoll'} title={lateEntry ? question.title.replaceAll('idag', historical ? 'den dagen' : 'igår').replaceAll('nu?', historical ? 'den dagen?' : 'igår?') : question.title} hint={question.kind === 'comment' && identified ? 'Helt frivilligt. Sparas till ditt svar och är synligt för tränarna.' : question.hint}>
+        {question.kind === 'pain' && <PainCheck value={form.pain} onDone={pain => { update('pain', pain); next() }} />}
         {question.kind === 'dailyIllness' && (illnessSaved ? <div><p>Sjukdomskollen är hanterad för den här dagen. Du kan ändra svaret i din dagbok.</p><button type="button" className="primary-button" onClick={next}>Fortsätt →</button></div> : illnessStatus === 'loading' ? <p role="status">Kontrollerar dagens svar…</p> : illnessStatus === 'error' ? <div><p className="form-error" role="alert">{illnessError}</p><button type="button" className="text-button" onClick={next}>Fortsätt utan sjukdomskoll</button></div> : <IllnessQuestion date={activityDate} code={code} request={request} onBusyChange={setDailySaving} onContinue={() => { setIllnessSaved(true); next() }} />)}
         {question.kind === 'dailySleep' && (sleepSaved ? <div><p>Sömnkollen är hanterad för den här dagen.</p><button type="button" className="primary-button" onClick={next}>Fortsätt →</button></div> : sleepStatus === 'loading' ? <p role="status">Kontrollerar om du redan svarat idag…</p> : sleepStatus === 'error' ? <div><p className="form-error" role="alert">{sleepError}</p><button type="button" className="secondary-button" onClick={() => setSleepRetry((value) => value + 1)}>Försök igen</button><button type="button" className="text-button" onClick={next}>Fortsätt utan sömnkoll</button></div> : <SleepQuestion date={activityDate} code={code} request={request} lateEntry={lateEntry} onContinue={() => { setSleepSaved(true); next() }} />)}
         {question.kind === 'swimTime' && <CheckinSwimTime key={swimTimeKey} activityDate={activityDate} code={code} request={request} saved={savedSwimTime}
@@ -3611,6 +3618,11 @@ function TodayWorkoutSummary({ workouts = [], groups, selectedGroups = [], hasCo
     { id: 'today-completed', title: 'Har tränat idag', items: completed, icon: '✓', tone: 'done', detail: ({ item }) => item.lateEntry ? 'Efterregistrerat' : item.activityType === 'swim' ? 'Simträning rapporterad' : 'Träning rapporterad' },
     { id: 'today-other', title: 'Tävling, vila eller annan aktivitet', items: otherResponses, icon: 'ℹ', tone: 'other', detail: ({ item }) => item.competition ? (item.type === 'after' ? 'Har tävlat idag' : 'Ska tävla idag') : item.type === 'rest' ? 'Har anmält vila' : item.activityType ? `${activityLabel(item.activityType)} · räknas inte som simpass` : item.type === 'before' ? 'Ska träna · simpass ej bekräftat' : 'Aktivitet ej angiven' },
     { id: 'today-unreported', title: 'Ingen incheckning idag', items: notReported.map((profile) => ({ profile, item: null })), icon: '…', tone: 'not-reported', detail: () => 'Ej rapporterat' },
+    { id: 'today-pain', title: 'Rapporterad smärta', items: dayPainReports(responses, profileById, date), icon: '🩹', tone: 'reported-pain',
+      detail: ({ answers }) => answers.map(answer => <span className="day-pain-answer" key={answer.id}>
+        <strong>{answer.type === 'before' ? 'Före' : 'Efter'}{answer.trainingSlot === 'morning_swim' ? ' · morgon' : answer.trainingSlot === 'afternoon_swim' ? ' · em/kväll' : ''}</strong>
+        {painSummary(answer.pain)}
+      </span>) },
   ]
   const dayLabel = new Date(`${date}T12:00:00`).toLocaleDateString('sv-SE', { weekday: 'long', day: 'numeric', month: 'long' })
   return <section className="today-workout-summary coach-card">
@@ -3622,7 +3634,11 @@ function TodayWorkoutSummary({ workouts = [], groups, selectedGroups = [], hasCo
           {row.items.length ? <details className={`competition-day-group ${row.tone}`}>
             <summary>{heading}<small className="show-names">Visa namn ↓</small><small className="hide-names">Dölj namn ↑</small></summary>
             <div>{row.items.map((entry) => <article key={entry.profile.id}>
-              <span>{entry.profile.emoji || '🏊'}</span><strong>{entry.profile.displayName}</strong><small>{row.detail(entry)}</small>
+              <span>{entry.profile.emoji || '🏊'}</span>
+              {row.id === 'today-pain' && onOpenSwimmer
+                ? <button type="button" className="text-button" onClick={() => onOpenSwimmer(entry.profile.id)}>{entry.profile.displayName} →</button>
+                : <strong>{entry.profile.displayName}</strong>}
+              <small>{row.detail(entry)}</small>
             </article>)}</div>
           </details> : <div className={`competition-day-group checkin-empty ${row.tone}`}>{heading}</div>}
         </CoachCategorizedCard>
@@ -6223,7 +6239,7 @@ function Swimmers({ profiles, pendingProfiles, onProfilesChange, responses, code
             <CoachCategorizedCard id="swimmer-illness"><IllnessHistory key={`illness-${profile.id}`} profileId={profile.id} code={code} request={apiRequest} /></CoachCategorizedCard>
             <CoachCategorizedCard id="swimmer-stats" footerOutside><div className="swimmer-stats"><div><strong>{items.length}</strong><small>svar</small></div><div><strong>{average('feeling', items)}</strong><small>känsla</small></div><div><strong>{average('rpe', after)}</strong><small>RPE</small></div></div></CoachCategorizedCard>
             <CoachCategorizedCard id="swimmer-notes"><SwimmerNotes profile={profile} code={code} /></CoachCategorizedCard>
-            {items.length > 0 && <CoachCategorizedCard id="swimmer-recent"><details className="swimmer-details"><summary>Visa senaste svar</summary>{items.slice(0, 5).map((item) => <div key={item.id}><span>{FEELINGS[item.feeling - 1]?.emoji}</span><p><strong>{new Date(item.createdAt).toLocaleDateString('sv-SE', { day: 'numeric', month: 'short' })}</strong><small>{item.rpe ? `RPE ${item.rpe}` : DAY_TYPES.find((type) => type.value === item.type)?.title}{item.temperature ? ` · 🌡️ ${TEMPERATURE_LABELS[Number(item.temperature) - 1] || `${item.temperature}/5`}` : ''}{item.comment ? ` · “${item.comment}”` : ''}</small></p></div>)}</details></CoachCategorizedCard>}
+            {items.length > 0 && <CoachCategorizedCard id="swimmer-recent"><details className="swimmer-details"><summary>Visa senaste svar</summary>{items.slice(0, 5).map((item) => <div key={item.id}><span>{FEELINGS[item.feeling - 1]?.emoji}</span><p><strong>{new Date(item.createdAt).toLocaleDateString('sv-SE', { day: 'numeric', month: 'short' })}</strong><small>{item.rpe ? `RPE ${item.rpe}` : DAY_TYPES.find((type) => type.value === item.type)?.title}{item.temperature ? ` · 🌡️ ${TEMPERATURE_LABELS[Number(item.temperature) - 1] || `${item.temperature}/5`}` : ''}{item.comment ? ` · “${item.comment}”` : ''}</small>{item.pain && <small>{item.type === 'before' ? 'Före' : 'Efter'} · {painSummary(item.pain)}</small>}</p></div>)}</details></CoachCategorizedCard>}
             {artifactCatalog.length > 0 && <CoachCategorizedCard id="swimmer-artifacts"><details className="artifact-picker"><summary>⭐ Artefakter för {profile.displayName}</summary><div>{artifactCatalog.map((artifact) => { const key = `${profile.id}-${artifact.artifact_key}`; const assigned = earnedArtifacts.some((item) => item.id === artifact.id); const busy = artifactStatus[key] === 'Sparar…' || artifactStatus[key] === 'Återkallar…'; return <button type="button" key={artifact.id} disabled={busy} className={assigned ? 'assigned' : ''} onClick={() => assigned ? revokeArtifact(profile, artifact) : grantArtifact(profile, artifact)} title={artifact.description}>{artifact.emoji} <span>{assigned ? 'Återkalla' : `Ge ${artifact.name}`}</span>{artifactStatus[key] && <small>{artifactStatus[key]}</small>}</button> })}</div></details></CoachCategorizedCard>}
             {moduleAllowsGroup(gameModule, profile.trainingGroup) && <CoachCategorizedCard id="swimmer-game-beta"><GameBetaSettings key={`game-beta-${profile.id}`} profile={profile} code={code} /></CoachCategorizedCard>}
             <details className="profile-tools profile-settings"><summary>⚙️ Profilinställningar</summary><div>

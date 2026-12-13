@@ -17,6 +17,11 @@ export const FEATURE_FAQ_SECTIONS = [
 ]
 
 export const FEATURE_FAQ = [
+  { id: 'checkin-pain', roles: ['swimmer'], section: 'checkin', question: 'Hur berättar jag var jag har ont?', answer: [
+    'Checka in med din profil före eller efter träningen. Efter frågan om kroppen kan du välja Ja, visa var. Tryck på ett eller flera områden fram eller bak, eller välj i listan. Höger och vänster är dina egna sidor.',
+    'Ange hur ont det gör på varje ställe från 1 (knappt märkbart) till 10 (värsta tänkbara). Välj Nej om du inte har ont. Du kan också hoppa över frågan.',
+    'När du skickar in kan du se svaret i Tidigare incheckningar och tränarna kan se det på ditt simmarkort. Om du har ont syns det också i tränarnas dagsöversikt under Rapporterad smärta. Ingen automatisk notis skickas, så berätta gärna direkt för tränaren också.',
+  ] },
   { id: 'swimmer-chat-help', roles: ['swimmer'], section: 'checkin', question: 'Vad kan jag fråga Simkoll-assistenten om?', answer: [
     'Tryck på Simkoll-loggan när assistenten är aktiverad. Välj Träning, Tävling, Spel eller Hjälp. Tryck på ett frågeförslag för att skicka det direkt eller skriv en egen fråga.',
     'Tryck på Idag och imorgon i assistenten för att se pass, tävlingar och andra planerade aktiviteter för din grupp. Översikten tar också upp relevanta besked från Tränarinfo och kan påminna om ett aktuellt mål.',

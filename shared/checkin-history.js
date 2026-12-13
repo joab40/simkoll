@@ -1,3 +1,4 @@
+import { validPain } from './checkin-pain.js'
 import { coachWeekAddDays } from './coach-week.js'
 import { isTimeDate } from './swim-times.js'
 
@@ -23,6 +24,10 @@ export function checkinAnswerPatch(changes) {
   if (!changes || typeof changes !== 'object' || Array.isArray(changes)) return null
   const edits = {}
   for (const [key, value] of Object.entries(changes)) {
+    if (key === 'pain' && (value === null || validPain(value))) {
+      edits.pain = value
+      continue
+    }
     if (key === 'comment' && typeof value === 'string' && value.length <= 300) {
       edits.comment = value.trim() || null
       continue

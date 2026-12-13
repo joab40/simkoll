@@ -1,3 +1,5 @@
+import { PainCheck } from './pain-check.jsx'
+import { painSummary } from '../shared/checkin-pain.js'
 import React, { useEffect, useState } from 'react'
 import { CHECKIN_EDIT_FIELDS, checkinEditValues } from '../shared/checkin-history.js'
 import { diaryMonthRange } from '../shared/diary-calendar.js'
@@ -10,13 +12,15 @@ import './checkin-history.css'
 const formatDay = date => new Date(`${date}T12:00:00Z`).toLocaleDateString('sv-SE', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Stockholm' })
 
 function EditAnswers({ entry, request, code, onSave, onCancel }) {
+  const [editingPain, setEditingPain] = useState(false)
   const [changes, setChanges] = useState({})
+  const pain = Object.hasOwn(changes, 'pain') ? changes.pain : entry.pain
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const set = (key, value) => setChanges(current => ({ ...current, [key]: value }))
   const save = async event => {
     event.preventDefault()
-    if (busy || !Object.keys(changes).length) return
+    if (busy || editingPain || !Object.keys(changes).length) return
     setBusy(true)
     setError('')
     try {
@@ -41,10 +45,20 @@ function EditAnswers({ entry, request, code, onSave, onCancel }) {
           {checkinEditValues(values).map(value => <option key={value} value={value}>{value}</option>)}
         </select>
       </label>)}</div>
+      {['before', 'after'].includes(entry.type) && !entry.competition && <div>
+        <strong>Hade du ont någonstans då?</strong>
+        {editingPain ? <>
+          <PainCheck editing value={pain} onDone={value => { set('pain', value ?? null); setEditingPain(false) }} />
+          <button type="button" className="text-button" onClick={() => setEditingPain(false)}>Avbryt ändring av smärta</button>
+        </> : <>
+          <p>{painSummary(pain) || 'Ej besvarat'}</p>
+          <button type="button" className="secondary-button" onClick={() => setEditingPain(true)}>Ändra svar om smärta</button>
+        </>}
+      </div>}
       <label>Kommentar<textarea maxLength={300} rows={3} value={changes.comment ?? entry.comment ?? ''} onChange={event => set('comment', event.target.value)} /></label>
       {error && <p className="form-error" role="alert">{error}</p>}
       <div className="history-checkin-actions">
-        <button type="submit" className="primary-button" disabled={!Object.keys(changes).length}>{busy ? 'Sparar…' : 'Spara svar'}</button>
+        <button type="submit" className="primary-button" disabled={editingPain || !Object.keys(changes).length}>{busy ? 'Sparar…' : 'Spara svar'}</button>
         <button type="button" className="secondary-button" onClick={onCancel}>Avbryt</button>
       </div>
     </fieldset>
@@ -95,7 +109,7 @@ export default function CheckinHistory({ code, request, initialDate, onStart, on
       {status && <p role="status">{status}</p>}
       {answers.length ? answers.map(entry => <article key={entry.id}>
         <div className="diary-section-heading">
-          <div><strong>{checkinStatus(entry) || 'Incheckning'}</strong><small>{entry.trainingSlot === 'morning_swim' ? 'Morgon · ' : entry.trainingSlot === 'afternoon_swim' ? 'Eftermiddag / kväll · ' : ''}Känsla {entry.feeling}/5</small></div>
+          <div><strong>{checkinStatus(entry) || 'Incheckning'}</strong><small>{entry.trainingSlot === 'morning_swim' ? 'Morgon · ' : entry.trainingSlot === 'afternoon_swim' ? 'Eftermiddag / kväll · ' : ''}Känsla {entry.feeling}/5</small>{entry.pain && <small>{painSummary(entry.pain)}</small>}</div>
           {!editing && <button type="button" className="secondary-button" onClick={() => { setEditing(entry.id); setStatus('') }}>Ändra svar</button>}
         </div>
         {editing === entry.id && <EditAnswers entry={entry} request={request} code={code} onSave={saveEdit} onCancel={() => setEditing(null)} />}

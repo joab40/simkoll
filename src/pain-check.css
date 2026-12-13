@@ -1,0 +1,35 @@
+.question:has(.pain-check) h1 { font-size: clamp(1.7rem,5vw,2.4rem); }
+.question:has(.pain-check) > p:not(.eyebrow) { margin-bottom: 16px; }
+.pain-check { width: min(100%, 480px); margin-inline: auto; display: grid; gap: 12px; }
+.pain-check p { font-size: .96rem; margin: 0; line-height: 1.4; }
+.pain-choice, .pain-map { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px; }
+.pain-choice button { padding: 12px 4px; }
+.pain-choice [aria-expanded=true] { background: #0b6368; color: white; }
+.pain-map > div { background: #edf7f5; color: #163841; padding: 10px 0; border-radius: 20px; text-align: center; }
+.pain-map svg { width: 100%; max-height: 325px; display: block; margin-top: 6px; font-size: 15px; font-weight: 700; }
+.pain-map [data-area] { cursor: pointer; }
+@media (hover:hover) { .pain-map [data-area]:hover { stroke: #174755; stroke-width: 2; } }
+.pain-check select { width: 100%; min-width: 0; padding: 12px; font: inherit; background: white; color: #105359; border: 1px solid #aacfc9; border-radius: 12px; }
+.pain-rating { background: white; border: 1px solid #cbe0dc; border-radius: 18px; padding: 6px 14px 14px; text-align: left; color: #153b43; }
+.pain-rating div { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.pain-rating button { background: transparent; color: #953f28; border: 0; min-height: 44px; font: inherit; font-size: .85rem; white-space: nowrap; }
+.pain-rating output { font-weight: 700; color: #12616a; }
+.pain-rating input[type=range] {
+  --track: linear-gradient(90deg, transparent var(--strength), #ddeae8 var(--strength)), linear-gradient(90deg,#009d93,#f4b52f,#d03233);
+  display: block; width: 100%; margin: 0; padding: 0; border: 0; appearance: none;
+  background: var(--track); background-size: 100% 10px; background-repeat: no-repeat; background-position: center; height: 44px; cursor: pointer;
+}
+.pain-rating input::-webkit-slider-thumb { appearance: none; width: 25px; height: 25px; background: white; border: 4px solid #144653; border-radius: 50%; }
+.pain-rating input::-moz-range-thumb { width: 18px; height: 18px; background: white; border: 4px solid #144653; border-radius: 50%; }
+
+.competition-day-group.reported-pain:not(.checkin-empty) { background: #fff3ea; border-color: #efc5aa; }
+.competition-day-group.reported-pain > summary > b { background: #a63c16; color: white; border-radius: 20px; padding: 1px 9px; }
+.reported-pain .day-pain-answer { display: block; color: #354e53; }
+.day-pain-answer + .day-pain-answer { margin-top: 8px; }
+.day-pain-answer strong { display: block; margin-bottom: 2px; }
+.today-workout-summary { container-type: inline-size; }
+@container (min-width: 960px) {
+  .today-workout-summary .competition-day-groups:has(> :nth-child(7):last-child) { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+  .today-workout-summary .competition-day-groups:has(> :nth-child(7):last-child) > * { grid-column: span 3; }
+  .today-workout-summary .competition-day-groups:has(> :nth-child(7):last-child) > :nth-child(-n+3) { grid-column: span 4; }
+}
