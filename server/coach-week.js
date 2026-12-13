@@ -4,7 +4,17 @@ import { coachWeekAddDays, validCoachWeek } from '../shared/coach-week.js'
 export async function loadCoachWeek(start, read = supabaseRequest) {
   if (!validCoachWeek(start)) { const error = new Error('Välj en giltig vecka med måndag som startdatum.'); error.status = 400; throw error }
   const end = coachWeekAddDays(start, 7)
-  const within = (field) => `${field}=gte.${start}&${field}=lt.${end}`
+  return loadSessionRange(start, end, read)
+}
+
+// A swimmer query must never read the whole roster, even on a missing session.
+export function loadSwimmerSessionRange(id, start, endExclusive, read = supabaseRequest) {
+  if (!id) throw new Error('Profil saknas')
+  return loadSessionRange(start, endExclusive, read, 'profile_id=eq.' + encodeURIComponent(id) + '&')
+}
+
+async function loadSessionRange(start, end, read, owner = '') {
+  const within = (field) => `${owner}${field}=gte.${start}&${field}=lt.${end}`
   const rows = async (query) => {
     const all = []
     for (let offset = 0; offset < 20000; offset += 500) {

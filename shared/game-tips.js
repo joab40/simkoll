@@ -1,0 +1,20 @@
+// Used by both the swimmer FAQ and the assistant.
+export const GAME_TIPS = {
+  swimgames: 'Vänta på startsignalen och försök sedan hålla samma rytm hela vägen till väggen.',
+  vanda: 'Träna på en jämn reaktion på signalen. Jämför tre försök innan du ändrar din timing.',
+  simpaus: 'Styr med små korrigeringar och titta på nästa öppning mellan vågorna.',
+  aljakten: 'Spara fartökningen till en fri väg ut. Välj bubblor med gott om svängrum.',
+  breakout: 'Öppna en passage längs ena kanten så att bollen kan komma bakom brickorna.',
+  sprint100: 'Växla höger och vänster jämnt. Öka takten först när du håller rytmen.',
+  longjump: 'Bygg fart före plankan och sikta på ett avstamp nära 45 grader.',
+  hurdles100: 'Hitta en jämn stegrytm och förbered nästa upphopp direkt efter landningen.',
+  rally: 'Bromsa före kurvan och räta ut bilen tidigt så att du kan accelerera ut på raksträckan.',
+  dino: 'Vänta tills hindret närmar sig innan du hoppar så att du hinner landa inför nästa.',
+  balance: 'Gör små korrigeringar så fort framhjulet börjar sjunka eller stiga för mycket.',
+  bottleflip: 'Sikta mitt på plattformen för svitbonus. Lär dig kraften för korta hopp innan du hoppar över en plattform.',
+  snowrider: 'Titta en öppning framåt och styr tidigt med små rörelser mellan hindren.',
+  skijump: 'Öva först på tajmingen vid kanten och justera sedan flygläget ett steg i taget.',
+  downhill: 'Planera linjen genom två portar åt gången så slipper du tvära svängar efter varje port.',
+  bobsled: 'Träna på sprintstarten och gör små styrutslag för att behålla farten genom kurvorna.',
+  norrland: 'Försök fånga kulan på en uppfälld flipper. Släpp ned den och slå mot rampen på motsatt sida när kulan rullar ut mot spetsen.',
+}

@@ -43,7 +43,7 @@ export function buildAssistantSwimCalendar({ workouts = [], plans = [], plannedS
     const key = `${item.plan_date}|${assistantSwimSlot(item.time_of_day) || ''}|${String(item.title || 'Simpass').trim().toLowerCase()}`
     if (dedupeKeys.has(key)) return
     dedupeKeys.add(key)
-    entries.push({ id: item.id, sourceWorkoutId: item.source_workout_id || null, date: item.plan_date, timeOfDay: item.time_of_day, title: item.title || 'Simpass', location: item.location || '', source: 'training_plan' })
+    entries.push({ id: item.id, sourceWorkoutId: item.source_workout_id || null, date: item.plan_date, timeOfDay: item.calendar_link?.time || item.time_of_day, title: item.title || 'Simpass', location: item.location || '', source: 'training_plan' })
   })
   return entries.map((item) => {
     const slot = assistantSwimSlot(item.timeOfDay)
@@ -56,6 +56,9 @@ export function buildAssistantSwimCalendar({ workouts = [], plans = [], plannedS
       source: item.source,
       plannedBySwimmer: slot ? plannedKeys.has(`${item.date}|${slot}`) : null,
     }
+  }).sort((a, b) => {
+    const order = row => row.time || (row.slot === 'morning_swim' ? '08:00' : row.slot === 'afternoon_swim' ? '16:00' : '99:99')
+    return a.date.localeCompare(b.date) || order(a).localeCompare(order(b))
   })
 }
 

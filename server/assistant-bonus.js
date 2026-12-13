@@ -24,7 +24,7 @@ const decliningPoints = /\b(?:(?:vill|ska) inte ha|ge (?:mig|mej|oss) (?:inte|in
 const normalize = text => text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
 
 function asksForBonus(text) {
-  if (aboutPoints.test(text) || decliningPoints.test(text)) return false
+  if (/^(?:mina )?poang$/.test(text) || aboutPoints.test(text) || decliningPoints.test(text)) return false
   if (shortRequest.test(text)) return true
   const target = pointMention.test(text) || extraAtEnd.test(text)
   return target && requestPhrases.some(phrase => phrase.test(text))

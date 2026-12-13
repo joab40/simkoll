@@ -34,6 +34,10 @@ async function ask(role, question, options = {}) {
       return json({ choices: [{ message: { content: JSON.stringify({ text: 'Svar från testmodellen.' }) } }], usage: { prompt_tokens: 1, completion_tokens: 1 } })
     }
     assert.equal(parsed.hostname, 'assistant-faq.invalid', 'no live network or provider calls')
+    if (table === 'reward_point_totals') {
+      assert.deepEqual(JSON.parse(init.body), { p_profile_ids: [profileId] })
+      return json({ [profileId]: 85 })
+    }
     if (init.method && init.method !== 'GET') {
       assert.equal(table, 'ai_usage_logs')
       writes.push(JSON.parse(init.body))
@@ -221,4 +225,101 @@ test('own reflections are included only upon request and the ignored body profil
   assert.equal(reads.find(row => row.table === 'training_diary_reflections').query.get('profile_id'), `eq.${profileId}`)
   assert.equal(context.trainingDiary.entries[0].reflection.whatWorked, 'Vändningarna.')
   assert(!reads.some(row => row.table === 'private_messages' || row.table === 'coach_activity_notes'))
+})
+
+test('planned attendance deduplicates coach marks and separates extra sessions', async () => {
+  const today = stockholmDate()
+  const row = { profile_id: profileId, session_slot: 'morning_swim' }
+  const { context, reads } = await ask('swimmer', 'Hur ser min närvaro ut de senaste 28 dagarna?', { tables: {
+    planned_training_sessions: [{ ...row, planned_date: today }, { ...row, planned_date: planningAddDays(today, -1) }],
+    session_attendance: [{ ...row, attendance_date: today, present: true }],
+    personal_training_sessions: ['morning_swim', 'afternoon_swim'].map(slot => ({ ...row, activity_type: 'swim', session_date: today, session_slot: slot })),
+  } })
+  assert.deepEqual(context.attendance.current.swim, { completed: 2, planned: 2, completedAsPlanned: 1, extra: 1, percentOfOwnPlan: 50, daysWithTraining: 1 })
+  assert.equal(context.attendance.previous.total.percentOfOwnPlan, null)
+  for (const table of ['session_attendance','responses','planned_training_sessions','personal_training_sessions']) {
+    assert.equal(reads.find(row => row.table === table).query.get('profile_id'), 'eq.' + profileId)
+  }
+})
+
+test('personal levels use the authenticated total and actual thresholds without awarding points', async () => {
+  const { context, reads } = await ask('swimmer', 'Hur många poäng har jag och hur långt har jag kvar till nästa nivå?', { tables: {
+    reward_levels: [{ name: 'Säl', min_points: 10 }, { name: 'Delfin', min_points: 100 }],
+  } })
+  assert.equal(context.rewards.current.name, 'Säl')
+  assert.equal(context.rewards.next.remaining, 15)
+  assert.equal(context.rewards.total, 85)
+  assert(!reads.some(row => ['responses','personal_training_sessions','training_plans'].includes(row.table)))
+})
+
+const games = { app_settings: [{ setting_key: 'game_schedule', setting_value: { schedule: [
+  { gameKey: 'norrland', startDate: '2025-01-01', endDate: '2099-12-31' },
+  { gameKey: 'balance', startDate: '2024-01-01', endDate: '2024-02-01' },
+  { gameKey: 'skijump', startDate: '2024-01-01', endDate: '2024-02-01', published: false },
+] } }] }
+
+test('ranking returns public leader separately from language model, private ids stay out', async () => {
+  const { response, context, requests } = await ask('swimmer', 'Vem leder veckans spel och vilket är mitt rekord?', { tables: {
+    ...games, game_scores: [{ game_key: 'norrland', profile_id: 'other-id', score: 500, profiles: { display_name: 'Klubbkompis739' } },
+      { game_key: 'norrland', profile_id: profileId, score: 100, profiles: { display_name: 'SimprofilQ92' } }],
+  } })
+  assert.equal(response.data.leader.name, 'Klubbkompis739')
+  assert.equal(context.weeklyGame.standing.yourRankInTop10, 2)
+  assert.match(context.weeklyGame.tip, /flipper/)
+  assert.doesNotMatch(JSON.stringify(requests), /Klubbkompis739|other-id|SimprofilQ92/)
+})
+
+test('only visible games without a saved result are suggested', async () => {
+  const { context, reads } = await ask('swimmer', 'Vilka spel har jag inte spelat än?', { tables: {
+    ...games, game_scores: [{ game_key: 'norrland' }],
+  } })
+  assert.deepEqual(context.weeklyGame.history.withoutSavedResult, ['Preppes balansjakt'])
+  assert.equal(reads.find(row => row.table === 'game_scores').query.get('profile_id'), 'eq.' + profileId)
+})
+
+test('disabled games and talks never fetch leaderboard or conversation', async () => {
+  const { reads, context } = await ask('swimmer', 'Vem leder veckans spel? Visa mitt utvecklingssamtal.', { tables: {
+    app_settings: ['module_weekly_games','module_development_talks'].map(setting_key => ({ setting_key, setting_value: { scope: 'off' } })),
+  } })
+  assert.equal(context.weeklyGame.status, 'unavailable')
+  assert.equal(context.myDevelopmentTalksStatus, 'unavailable')
+  assert(!reads.some(row => ['game_scores','development_talks'].includes(row.table)))
+})
+
+test('past competitions and Swedish PB abbreviations come from results rather than calendar', async () => {
+  const tables = { competition_results: ['100 m Breaststroke','200 m Breaststroke'].map(event => ({
+    event, competition_name: 'Vårcupen', result_date: stockholmDate(), pool: '25 M', source: 'tempus', result_time: 7200, swim_time: '1:12,00',
+  })) }
+  const { context, reads } = await ask('swimmer', 'Vilka tävlingar har jag simmat i år?', { tables })
+  assert.equal(context.competitionResults.meetsByNameAndYear[0].resultCount, 2)
+  assert(!reads.some(row => row.table === 'competition_calendar'))
+  const pb = await ask('swimmer', 'Mitt pers på 100 bröst i kortbana?', { tables })
+  assert.equal(pb.context.competitionResults.matchingCount, 1)
+})
+
+test('next submitted meet skips earlier drafts', async () => {
+  const { context } = await ask('swimmer', 'Vilka grenar är jag anmäld till på nästa tävling?', { tables: {
+    competition_entries: [{ competition_id: competitionId, event_id: eventId, status: 'approved' }, { competition_id: 'draft', event_id: 'other', status: 'draft' }],
+    competition_events: [{ id: eventId, competition_id: competitionId, label: '100 m frisim' }, { id: 'other', competition_id: 'draft', label: '50 m frisim' }],
+    competition_calendar: [{ id: competitionId, title: 'Cup', start_date: planningAddDays(stockholmDate(), 7), target_groups: ['junior'] }, { id: 'draft', title: 'Utkast', start_date: stockholmDate(), target_groups: ['junior'] }],
+  } })
+  assert.equal(context.nextSubmittedMeet, 'Cup')
+  assert.equal(context.myCompetitionEntries[0].status, 'draft')
+})
+
+test('swimmer help includes quiz and group chat without reading private messages', async () => {
+  for (const [question, id] of [['Hur fungerar livequiz?', 'swimmer-quiz'], ['Var hittar jag gruppchatten?', 'group-chat']]) {
+    const { system, reads } = await ask('swimmer', question)
+    assert.ok(system.includes(featureFaqFor('swimmer').find(item => item.id === id).question))
+    assert.deepEqual(reads.map(row => row.table), ['app_settings', 'profile_sessions', 'profiles'])
+  }
+})
+
+test('personal trend compares two periods, while a meet with the pinball name is not a game request', async () => {
+  const { context } = await ask('swimmer', 'Hur ser min trend ut de senaste fyra veckorna?')
+  assert.equal(context.trainingDiary.range.days, 28)
+  assert.ok(context.trainingDiary.previous)
+  const meet = await ask('swimmer', 'Mitt PB på Norrlandsmästerskapen?')
+  assert.equal(meet.context.weeklyGame, undefined)
+  assert.ok(meet.context.competitionResults)
 })

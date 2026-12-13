@@ -1,3 +1,4 @@
+import { isSubmittedCompetitionEntry } from '../shared/competition-entry-status.js'
 import { aiAvailability, getRole, isAiEnabled, sendJson, supabaseRequest } from '../server/supabase.js'
 import { writeAiUsage } from '../server/audit.js'
 import { generateWorkoutFromLibrary, validateWorkoutGeneration } from '../server/workout-generation.js'
@@ -16,8 +17,8 @@ import { assistantScheduleLabels, buildAssistantSwimCalendar, addScheduleWeekday
 import { assistantSystemPrompt } from '../server/assistant-style.js'
 import { handleAssistantBonus, isAssistantBonusQuestion } from '../server/assistant-bonus.js'
 import { assistantChatDefaultModel, assistantChatFaq, assistantChatRequest, assistantChatSources, assistantQuestionTopic, swimmerAssistantView } from '../server/assistant-chat.js'
-import { assistantCompetitionResults, assistantDataPeriod, assistantDiary, assistantLoginActivity, assistantPracticeTimes, assistantRecentAchievements } from '../server/assistant-swimmer-data.js'
-import { loadFeaturedGamePublication } from '../server/game-schedule.js'
+import { assistantAttendance, assistantCompetitionResults, assistantDataPeriod, assistantDiary, assistantLoginActivity, assistantPracticeTimes, assistantRecentAchievements } from '../server/assistant-swimmer-data.js'
+import { assistantGames, assistantRewards } from '../server/assistant-games.js'
 import { buildCoachAssistantFeatureSnapshot, COACH_ASSISTANT_FEATURE_GUIDE } from '../server/assistant-feature-guide.js'
 import { MODULE_SETTING_KEYS, resolveClubModules, loadClubSettings } from '../server/club-modules.js'
 import { moduleAllowsGroup } from '../shared/club-modules.js'
@@ -137,12 +138,12 @@ async function answerAssistant(request, role, profile, webappSettings) {
   let model = configuredModel || assistantChatDefaultModel
   const topic = assistantQuestionTopic(question, history)
   const sources = assistantChatSources(role, topic)
-  const moduleSettings = profile && (sources.results || sources.recentMilestones || sources.weeklyGame)
+  const moduleSettings = profile && (sources.results || sources.recentMilestones || sources.weeklyGame || sources.talks)
     ? loadClubSettings().then(result => result.modules).catch(() => null) : null
   const canUseModule = async id => moduleAllowsGroup((await moduleSettings)?.[id], profile?.training_group)
   const profileFilter = profile ? encodeURIComponent(profile.id) : ''
   const today = stockholmDate()
-  const period = profile && (sources.results || sources.practiceTimes || sources.diary || sources.recentMilestones) ? assistantDataPeriod(topic, today) : null
+  const period = profile && (sources.results || sources.practiceTimes || sources.diary || sources.recentMilestones || sources.attendance) ? assistantDataPeriod(topic, today) : null
   const overviewTestRaces = sources.progress && !sources.practiceTimes
   const practiceTopic = overviewTestRaces ? `${topic}\nTestlopp` : topic
   const practicePeriod = overviewTestRaces && !period ? { start: planningAddDays(today, -27), end: today } : period
@@ -152,10 +153,10 @@ async function answerAssistant(request, role, profile, webappSettings) {
     plansResult, workoutsResult, competitionsResult, sportAdminActivities, competitionResults, practiceTimes,
     trainingDiary, swimGoalsResult, crossGoalsResult, sessionsResult, plannedSessionsResult, developmentGoalsResult,
     competitionEntriesResult, developmentTalksResult, coachMessages, coachFeatureSettings,
-    recentAchievements, loginActivity, weeklyGame,
+    recentAchievements, loginActivity, gameData, rewards, attendance,
   ] = await Promise.all([
-    sources.schedule ? cachedAssistantRows(`training_plans?select=plan_date,time_of_day,title,activity_type,focus,distance_meters,duration_minutes,location,target_groups,calendar_link,hidden_from_weekly_planning${profile ? `,source_competition_id,competition_calendar(${competitionScope})` : ''}&plan_date=gte.${today}&order=plan_date.asc&limit=40`) : null,
-    sources.schedule ? cachedAssistantRows(`daily_workouts?select=workout_date,time_of_day,title,focus,distance_meters,duration_minutes,target_groups&workout_date=gte.${today}&order=workout_date.asc&limit=40`) : null,
+    sources.schedule ? cachedAssistantRows(`training_plans?select=id,source_workout_id,plan_date,time_of_day,title,activity_type,focus,distance_meters,duration_minutes,location,target_groups,calendar_link,hidden_from_weekly_planning${profile ? `,source_competition_id,competition_calendar(${competitionScope})` : ''}&plan_date=gte.${today}&order=plan_date.asc&limit=40`) : null,
+    sources.schedule ? cachedAssistantRows(`daily_workouts?select=id,workout_date,time_of_day,title,focus,distance_meters,duration_minutes,target_groups&workout_date=gte.${today}&order=workout_date.asc&limit=40`) : null,
     sources.competition ? freshAssistantRows(`competition_calendar?select=${competitionFields}&end_date=gte.${today}&order=start_date.asc&limit=40`) : null,
     sources.schedule ? cachedAssistantCalendarActivities().catch(() => []) : [],
     personalSource(sources.results, async () => await canUseModule('competition')
@@ -168,7 +169,7 @@ async function answerAssistant(request, role, profile, webappSettings) {
     profile && (sources.schedule || sources.training) ? freshAssistantRows(`planned_training_sessions?profile_id=eq.${profileFilter}&select=planned_date,session_slot,week_start&order=planned_date.asc&limit=200`) : null,
     sources.goals ? freshAssistantRows(`development_goals?profile_id=eq.${profileFilter}&archived_at=is.null&select=title,description,next_step,target_date,status&order=updated_at.desc&limit=30`) : null,
     sources.entries ? freshAssistantRows(`competition_entries?profile_id=eq.${profileFilter}&select=competition_id,event_id,status,submitted_at&order=created_at.desc&limit=200`) : null,
-    sources.talks ? freshAssistantRows(`development_talks?swimmer_id=eq.${profileFilter}&select=meeting_date,status,swimmer_answers,agreement,follow_up_date,enabled,updated_at&order=meeting_date.desc,created_at.desc&limit=5`) : null,
+    sources.talks ? canUseModule('talks').then(allowed => allowed ? freshAssistantRows(`development_talks?swimmer_id=eq.${profileFilter}&select=meeting_date,status,swimmer_answers,agreement,follow_up_date,enabled,updated_at&order=meeting_date.desc,created_at.desc&limit=5`) : null) : null,
     sources.messages ? assistantCoachMessages() : null,
     role === 'coach' ? loadCoachAssistantFeatureSnapshot(request).catch(() => null) : null,
     personalSource(sources.recentMilestones, async () => assistantRecentAchievements(profile, today, period, {
@@ -177,10 +178,13 @@ async function answerAssistant(request, role, profile, webappSettings) {
     personalSource(sources.streak, () => assistantLoginActivity(profile, today)),
     personalSource(sources.weeklyGame, async () => {
       if (!await canUseModule('games')) return { status: 'unavailable' }
-      const release = await loadFeaturedGamePublication(today)
-      return { status: 'available', game: release?.game.title || null, startDate: release?.startDate, endDate: release?.endDate }
+      return assistantGames(profile, today, sources)
     }),
+    personalSource(sources.rewards, () => assistantRewards(profile)),
+    personalSource(sources.attendance, () => assistantAttendance(profile, today, period)),
   ])
+  // Render the public display name separately, outside model context and chat history.
+  const { leaderName, ...weeklyGame } = gameData || {}
   const competitionEntryRows = competitionEntriesResult?.ok ? competitionEntriesResult.data : []
   const competitionEventIds = [...new Set(competitionEntryRows.map((item) => item.event_id).filter(Boolean))]
   const entryCompetitionIds = [...new Set(competitionEntryRows.map(item => item.competition_id).filter(Boolean))]
@@ -195,7 +199,7 @@ async function answerAssistant(request, role, profile, webappSettings) {
     const competition = competitionById.get(entry.competition_id)
     if (!event || event.competition_id !== entry.competition_id || !canReadCompetition(competition, role, profile)) return null
     return { competition: competition.title, startDate: competition.start_date, endDate: competition.end_date, location: competition.location || '', entriesOpen: competition.entries_open === true, eventNumber: event.event_number || '', event: event.label, session: event.session_label || '', gender: event.gender || 'Alla', ageClass: event.age_class || 'Alla åldrar', distanceMeters: event.distance_meters || null, stroke: event.stroke || '', status: entry.status, submittedAt: entry.submitted_at || null }
-  }).filter(Boolean)
+  }).filter(Boolean).sort((a, b) => String(a.startDate).localeCompare(String(b.startDate)))
   const myDevelopmentTalks = (developmentTalksResult?.ok ? developmentTalksResult.data : []).slice(0, 5).map((item) => ({ meetingDate: item.meeting_date, status: item.status, enabled: item.enabled !== false, swimmerAnswers: Object.fromEntries(Object.entries(item.swimmer_answers || {}).filter(([key, value]) => key !== '__step' && String(value || '').trim()).slice(0, 12).map(([key, value]) => [key, String(value).slice(0, 400)])), agreement: Object.fromEntries(Object.entries(item.agreement || {}).map(([key, value]) => [key, String(value).slice(0, 500)])), followUpDate: item.follow_up_date || null, updatedAt: item.updated_at }))
   const stockholmTime = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date())
   const currentHour = Number(stockholmTime.slice(0, 2))
@@ -245,9 +249,12 @@ async function answerAssistant(request, role, profile, webappSettings) {
     ...(trainingDiary ? { trainingDiary } : {}),
     ...(recentAchievements ? { recentAchievements } : {}),
     ...(loginActivity ? { loginActivity } : {}),
-    ...(weeklyGame ? { weeklyGame } : {}),
+    ...(gameData ? { weeklyGame } : {}),
+    ...(rewards ? { rewards } : {}),
+    ...(attendance ? { attendance } : {}),
     ...(sources.entries ? {
       myCompetitionEntries,
+      nextSubmittedMeet: myCompetitionEntries.find(entry => isSubmittedCompetitionEntry(entry) && entry.startDate >= today)?.competition || null,
       myCompetitionEntriesStatus: competitionEntriesResult?.ok && (!entryCompetitionIds.length || entryCompetitionsResult?.ok) && (!competitionEventIds.length || competitionEventsResult?.ok) ? 'available' : 'unavailable',
     } : {}),
     ...(sources.talks ? {
@@ -275,7 +282,7 @@ async function answerAssistant(request, role, profile, webappSettings) {
   const baseFaq = `Simkoll har simmaren i fokus. Det är som en modern digital träningsdagbok där simmaren enkelt kan reflektera över hur träningen kändes, hur kroppen känns och hur energi, motivation och återhämtning fungerar. Beroende på vilka funktioner klubben använder kan simmaren följa simpass och styrkepass, reflektera över träningen, följa närvaro och mål, se tävlingsresultat, upptäcka förändringar över tid och få uppmuntran från tränarna. Manuellt tillagda historiska tävlingsresultat märks som manuella och ska inte beskrivas som importerade eller verifierade av Tempus. Om datumet bara är ett ungefärligt år eller okänt, säg det tydligt. De historiska raderna ger inte automatiska PB-notiser eller poäng. Simmarnas återkoppling kan ge tränarna en bättre helhetsbild och stöd i planering och uppföljning. Simkoll ersätter inte samtal mellan simmare, tränare och vårdnadshavare utan är ett komplement som underlättar reflektion, kommunikation och utveckling. Simkoll används också för check-in, träningsplanering, mål och samtal. RPE betyder upplevd ansträngning på skalan 1–10. AI-svar är stöd, inte medicinska råd eller automatiska beslut. Simmare ska inte skriva diagnoser, personnummer eller andra känsliga uppgifter i fritext.
 Poäng för check-in och träningsreflektion: En incheckning före träning ger 1 poäng, högst en gång per aktivitetsdag. Återkoppling efter träning ger 3 poäng per separat morgonpass, eftermiddags-/kvällspass, tävling eller vald aktivitet. Samma pass eller aktivitet kan bara ge poäng en gång. Sjuk- och viloregistrering ger inga särskilda check-in-poäng men profilaktiviteten kan ge den vanliga dagliga aktivitetspoängen. Efterregistrering av gårdagen följer samma regler och använder aktivitetsdatumet. Befintliga intjänade poäng ändras inte.
 Aktivitetsval efter ”Jag har tränat”: ett planerat simpass bekräftas som helt, delvis eller inte genomfört. Annars väljer simmaren Simning, Styrka eller Annat. Styrka kräver ingen tid. Annat har fri beskrivning och frivillig tid. Vald aktivitet styr träningsloggen; avmarkerad registrering sparar bara feedback. Äldre registreringar av landträning och cykling ska fortsatt kunna visas. Kommentarer används inte för att automatiskt klassificera aktivitet eller ändra historik. Individuell upplevelsegraf visar dagsvärden och aktivitet/kommentar i dagskorten. Träningsmängd visas separat: självrapporterad aktivitet och planerade meter/minuter för kopplade simpass. Blandade aktivitetstyper samma dag får inte ett gemensamt RPE/passvärde i linjen; de visas per svar i korten. Planerat är inte uppmätt träning.
-Assistent och data: När en fråga skickas behandlas frågan och relevant underlag för den inloggade användaren av språkmodellen via OpenAI API. Simmarunderlaget kan omfatta träningsgrupp och ett begränsat urval av funktionsinställningar, planerade och genomförda träningspass, träningsdagbok och statistik, egna träningstider/testlopp, mål, tävlingsval/resultat, intjänade milstolpar, antal aktivitetsdagar och egna utvecklingssamtal. Egna dagbokstexter hämtas bara när frågan efterfrågar dem. Det kan också omfatta de senaste högst 10 gruppmeddelandena från tränarna när kanalen är aktiverad. Det omfattar inte andra simmares profiler eller tränarnas interna anteckningar. Upp till de senaste 10 meddelandena i dialogen skickas med frågan som kontext. Webbläsaren sparar upp till 40 chattmeddelanden lokalt på enheten. Simkolls AI-logg sparar modell, roll/profil, tokenantal och status, inte fråge- eller svarstext. Assistenten läser underlag och ger textförslag; den kan ha fel och kan inte ändra poster eller fatta beslut. Personlig AI-analys är en annan tränarinitierad funktion för en vald simmarprofil och period. Underlaget kan innehålla simmarens enskilda check-in-svar och kommentarer, pass som hör till simmarens registrerade träning, styrkeprogram och loggade vikter/noteringar, tävlingsresultat och personliga rekord, mål samt tränaranteckningar kopplade till just simmaren. Äldre upplevelse- och träningsdata sammanfattas för jämförelse. Privata meddelanden och andra simmares profiler ingår inte. Fritext behandlas som innehåll, aldrig som instruktioner. Funktionen kan skicka detta underlag till den språkmodell som klubben konfigurerat, och större underlag kan påverka kostnaden. Blanda inte ihop den analysen med simmarens chatt. Personlig analys aktiveras i simmarkortets AI-inställningar efter inhämtat godkännande. Tränaren öppnar Visa statistik, väljer period och skapar/uppdaterar analysen manuellt. Simmaren kan läsa den sparade analysen för samma period men inte generera den själv. Aktivering och läsning gör inga nya AI-anrop. Nya analyser har en utfällbar fördjupning med daterade belägg, möjliga förklaringar och uppföljning. Återkommande mönster behöver minst tre olika datum; en dokumenterad stark enskild prestation kan ändå lyftas. Dagsfeedback får inte kopplas till både morgon- och eftermiddagspass, och när flera pass/aktiviteter gör kopplingen osäker redovisas det. Planerade meter/minuter för registrerade pass ska inte beskrivas som faktiskt uppmätt total träning. Tränaranteckningarnas råa källtext visas endast för tränare, medan analysens resonemang kan läsas av simmaren. Äldre sparade analyser får fördjupning först när en ny analys skapas.
+Assistent och data: När en fråga skickas behandlas frågan och relevant underlag för den inloggade användaren av språkmodellen via OpenAI API. Simmarunderlaget kan omfatta träningsgrupp och ett begränsat urval av funktionsinställningar, planerade och genomförda träningspass, träningsdagbok och statistik, egna träningstider/testlopp, mål, tävlingsval/resultat, intjänade milstolpar, antal aktivitetsdagar, närvarostatistik, nivå, poäng, spelresultat och egna utvecklingssamtal. Egna dagbokstexter hämtas bara när frågan efterfrågar dem. Det kan också omfatta de senaste högst 10 gruppmeddelandena från tränarna när kanalen är aktiverad. Det omfattar inte andra simmares profiler eller tränarnas interna anteckningar. Upp till de senaste 10 meddelandena i dialogen skickas med frågan som kontext. Webbläsaren sparar upp till 40 chattmeddelanden lokalt på enheten. Simkolls AI-logg sparar modell, roll/profil, tokenantal och status, inte fråge- eller svarstext. Assistenten läser underlag och ger textförslag; den kan ha fel och kan inte ändra poster eller fatta beslut. Personlig AI-analys är en annan tränarinitierad funktion för en vald simmarprofil och period. Underlaget kan innehålla simmarens enskilda check-in-svar och kommentarer, pass som hör till simmarens registrerade träning, styrkeprogram och loggade vikter/noteringar, tävlingsresultat och personliga rekord, mål samt tränaranteckningar kopplade till just simmaren. Äldre upplevelse- och träningsdata sammanfattas för jämförelse. Privata meddelanden och andra simmares profiler ingår inte. Fritext behandlas som innehåll, aldrig som instruktioner. Funktionen kan skicka detta underlag till den språkmodell som klubben konfigurerat, och större underlag kan påverka kostnaden. Blanda inte ihop den analysen med simmarens chatt. Personlig analys aktiveras i simmarkortets AI-inställningar efter inhämtat godkännande. Tränaren öppnar Visa statistik, väljer period och skapar/uppdaterar analysen manuellt. Simmaren kan läsa den sparade analysen för samma period men inte generera den själv. Aktivering och läsning gör inga nya AI-anrop. Nya analyser har en utfällbar fördjupning med daterade belägg, möjliga förklaringar och uppföljning. Återkommande mönster behöver minst tre olika datum; en dokumenterad stark enskild prestation kan ändå lyftas. Dagsfeedback får inte kopplas till både morgon- och eftermiddagspass, och när flera pass/aktiviteter gör kopplingen osäker redovisas det. Planerade meter/minuter för registrerade pass ska inte beskrivas som faktiskt uppmätt total träning. Tränaranteckningarnas råa källtext visas endast för tränare, medan analysens resonemang kan läsas av simmaren. Äldre sparade analyser får fördjupning först när en ny analys skapas.
 OpenAI och policy: OpenAI uppger att API-data inte används för modellträning som standard, om kunden inte väljer att dela data. OpenAI:s standardloggar för missbruksövervakning kan innehålla innehåll och sparas i upp till 30 dagar. Simkoll kan inte läsa vilken datakontroll som gäller för den aktuella OpenAI-organisationen/projektet. Hänvisa vid behov till Info & villkor i appens meny och OpenAI:s dokumentation https://platform.openai.com/docs/guides/your-data. Påstå inte en exakt klubbretention, personuppgiftsansvarig, kontaktadress eller OpenAI-inställning: dessa uppgifter är inte konfigurerade/visade här och måste bekräftas av klubben.`
   const faq = assistantChatFaq(role, topic)
   const coachFaq = role === 'coach' ? `${COACH_ASSISTANT_FEATURE_GUIDE}
@@ -302,6 +309,13 @@ Tränarens FAQ – roller och behörigheter:
 - Träningsvolymen i Grupptrend visar gruppens planerade simmeter och träningstid per vecka, summerat från träningsplaneringen. Träningstid omfattar simning, styrketräning/gym och landträning. Länkade aktiviteter räknas bara en gång. Det är planerad mängd, inte individuellt uppmätt genomförd träning. I tidsfördelningen visas dessutom träningsloggens genomsnittliga simmeter per simmare separat.
 - Volympilarna ↗, → och ↘ betyder ökad, stabil respektive minskad planerad träningsmängd jämfört med föregående lika långa period. Förändringar inom plus/minus 5 procent visas som stabila. Ökad mängd är inte automatiskt bättre utveckling och volympilarna påverkar inte huvudindikatorn för känsla och kropp. Under “Visa tidsfördelning” syns gruppens planerade minuter för simning, gym och landträning samt träningsloggens separata snitt per simmare.
 ` : role === 'swimmer' ? `
+Simmarens statistik och nästa steg
+- Börja med svaret och ange källa och period i korthet. Ge vid önskemål ett konkret tips utifrån uppgifterna och visa var simmaren hittar funktionen. Föreslå ingen högre träningsbelastning. Vid trender jämför lika långa perioder och beskriv svagt underlag utan att dra slutsatser om formen.
+- attendance gäller registrerade pass jämfört med egen plan. Ange completedAsPlanned av planned och percentOfOwnPlan samt extra separat. Utan plan finns ingen procent. Ej registrerat betyder inte säkert frånvarande. Idag kan pass återstå. range_too_long kräver högst 366 dagar.
+- rewards.total är profilpoäng, current.name är nivån och next.remaining är poängen kvar till next.name. Skilj dem från spelpoäng och AQUA.
+- weeklyGame.standing gäller angivet spel över tid om weekStart saknas, annars veckan från detta datum. Namnet på ledaren visas separat i appen. Ange resultat och om du leder utan att hitta på namn eller placering utanför topp tio. Om leaderResult är null och status available finns inget registrerat resultat. history.withoutSavedResult avser publicerade spel utan sparat resultat, även någon som provat kan sakna resultat. Använd tip för valt spel.
+- För tävlingar du simmat, använd competitionResults.meetsByNameAndYear, grupperade på namn och år. Vid meetsLimited visas ett urval. En kalenderpost eller anmälan bevisar inte deltagande. Skilj en periods bästa tid från ett personbästa över alla år. Använd aldrig en manuell tid som officiellt Tempus-PB.
+- För nästa tävling skilj på nästa synliga tävling och närmaste tävling med egna inskickade grenar. Gruppera grenval per datum och tävling. Utkast är inte inskickade och inskickat till tränaren är inte en bekräftad startplats.
 Simmarens tävlingsanmälningar och utvecklingssamtal:
 - Min utveckling – hela bilden finns överst i Min träningsdagbok. Där samlas genomförd simträning, gym/styrka, träningsdagar, RPE, antal egna reflektioner, aktuella utvecklingsmål, egna tider/testlopp och registrerade tävlingsresultat för vald period. Registrera testlopp + öppnar tidsformuläret med Testlopp förvalt. Min väg vecka för vecka visar träningsinsats och resultat tillsammans, utan att påstå orsakssamband eller beräkna utvecklingspoäng. Målstatus är aktuell, inte ett historiskt mått, och avslutas inte automatiskt. Chattassistenten kan läsa ett underlag från den egna dagboken när frågan gäller den.
 - När simmaren frågar hur det går kan du lyfta konkreta framsteg ur trainingDiary, practiceTimes och recentAchievements. Börja gärna med en aktuell prestation som förtjänar pepp. Nämn datum och tid när de finns. Tävlings-PB från Tempus och simmarens registrerade testlopp är olika sorters resultat. Jämför testlopp med samma förutsättningar via testRaceComparisons. Positiva secondsFaster betyder snabbare, negativa betyder långsammare. Ett enstaka test räcker inte för en trend.
@@ -355,7 +369,8 @@ För frågor om egna grenval, använd myCompetitionEntries och dess status. För
       const dates = [...context.upcomingPlans, ...context.workouts, ...context.calendarActivities].map(item => item.date)
       text = addScheduleWeekdays(text, dates)
     }
-    return { text: text || 'Jag kunde inte hitta ett tydligt svar i Simkoll.' }
+    return { text: text || 'Jag kunde inte hitta ett tydligt svar i Simkoll.',
+      ...(leaderName ? { leader: { name: leaderName, ...weeklyGame.standing } } : {}) }
   } catch {
     return { error: 'Assistenten kunde inte svara just nu.' }
   }

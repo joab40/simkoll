@@ -1,3 +1,5 @@
+import { buildCoachWeek } from '../shared/coach-week.js'
+import { loadSwimmerSessionRange } from './coach-week.js'
 import { supabaseRequest } from './supabase.js'
 import { loadTrainingDiary } from './training-diary.js'
 import { loadSwimTimes } from './swim-times.js'
@@ -70,19 +72,19 @@ function readPeriod(text, today) {
 }
 
 function eventFilter(topic) {
-  const text = normalizeAssistantText(topic)
-  const names = [...Object.entries(TIME_STROKES), ['freestyle', 'fri'], ['freestyle', 'fritt']]
+  const text = normalizeAssistantText(topic).replace(/(\d)(?=fri|rygg|brost|fjaril|medley)/g, '$1 ')
+  const names = [...Object.entries(TIME_STROKES), ['freestyle', 'fri'], ['freestyle', 'fritt'], ['breaststroke', 'bröst'], ['backstroke', 'rygg'], ['butterfly', 'fjäril']]
   const strokes = names.filter(([key, label]) => new RegExp(`\\b(?:${key}|${normalizeAssistantText(label)})\\b`).test(text))
   const poolText = /\b(25|50)\s*m(?:eter)?\s+bassang\b/
   const explicitPool = text.match(poolText)
   const pool = explicitPool ? Number(explicitPool[1]) : /\bkortbana\b/.test(text) ? 25 : /\blangbana\b/.test(text) ? 50 : null
-  const distances = [...text.replace(poolText, '').matchAll(/\b(\d{2,4})(?=\s*(?:m\b|meter\b|fri\b|fritt\b|frisim\b|ryggsim\b|brostsim\b|fjarilsim\b|medley\b))/g)].map(m => Number(m[1]))
-  return { distances, strokes, pool }
+  const distances = [...text.replace(poolText, '').matchAll(/\b(\d{2,4})(?=\s*(?:m\b|meter\b|fri\b|fritt\b|frisim\b|rygg(?:sim)?\b|brost(?:sim)?\b|fjaril(?:sim)?\b|medley\b))/g)].map(m => Number(m[1]))
+  return { distances, strokes, pool: text.includes('kortbana') && text.includes('langbana') ? null : pool }
 }
 
 function matchesEvent({ distances, strokes, pool }, distance, stroke, course) {
   return (!distances.length || distances.includes(distance)) && (!pool || pool === course)
-    && (!strokes.length || strokes.some(([key, label]) => stroke === key || stroke === normalizeAssistantText(label)
+    && (!strokes.length || strokes.some(([key, label]) => stroke === key || stroke === normalizeAssistantText(TIME_STROKES[key]) || stroke === normalizeAssistantText(label)
       || (key === 'medley' && stroke === 'individual medley')))
 }
 
@@ -133,7 +135,17 @@ export async function assistantCompetitionResults(profile, topic, today, period)
   const present = row => ({ event: row.event, pool: row.pool, time: row.swim_time, date: row.result_date, year: row.result_year, competition: row.competition_name, source: row.source || 'unknown', aquaPoints: row.aqua_points })
   const centis = row => Number(row.result_time) || parseTrainingTime(row.swim_time)
   const key = row => `${parts(row)?.slice(1).join(':') || normalizeAssistantText(row.event || '')}:${racePool(row.pool) || row.pool || 'okand'}:${row.source || 'unknown'}`
-  return { status: limited ? 'incomplete' : 'available', period, ...timeSelections(matched, key, centis, present) }
+  const meets = new Map()
+  for (const row of [...matched].sort(descending)) {
+    const name = row.competition_name?.trim()
+    if (!name) continue
+    const year = sortableDate(row).slice(0, 4)
+    const group = name + '|' + year
+    if (!meets.has(group)) meets.set(group, { name, year, resultCount: 0 })
+    meets.get(group).resultCount++
+  }
+  return { status: limited ? 'incomplete' : 'available', period, ...timeSelections(matched, key, centis, present),
+    meetsByNameAndYear: [...meets.values()].slice(0, 50), meetsLimited: meets.size > 50 }
 }
 
 export async function assistantPracticeTimes(profile, topic, today, period) {
@@ -210,4 +222,32 @@ export async function assistantDiary(profile, today, period, notes) {
       } : {}),
     })),
   }
+}
+
+export async function assistantAttendance(profile, today, period, read) {
+  if (periodOutside(period, today)) return invalidPeriod
+  const end = period?.end < today ? period.end : today
+  const start = period?.start || diaryAddDays(end, -27)
+  if (start < diaryAddDays(end, -365)) return { status: 'range_too_long', maxDays: 366 }
+  const days = 1 + Math.round((Date.parse(end) - Date.parse(start)) / 86400000)
+  const previousStart = diaryAddDays(start, -days)
+  const data = await loadSwimmerSessionRange(profile.id, previousStart, diaryAddDays(end, 1), read)
+  const cells = []
+  for (let date = previousStart; date <= end; date = diaryAddDays(date, 7)) {
+    cells.push(...buildCoachWeek([{ id: profile.id }], data, date).cells)
+  }
+  const summarize = (from, to) => {
+    const range = cells.filter(cell => cell.date >= from && cell.date <= to)
+    const totals = slots => {
+      const completed = slots.filter(cell => cell.completed)
+      const planned = slots.filter(cell => cell.planned)
+      const matched = planned.filter(cell => cell.completed).length
+      return { planned: planned.length, completed: completed.length, completedAsPlanned: matched,
+        extra: completed.length - matched, percentOfOwnPlan: planned.length ? Math.round(100 * matched / planned.length) : null,
+        daysWithTraining: new Set(completed.map(cell => cell.date)).size }
+    }
+    return { start: from, end: to, total: totals(range), swim: totals(range.filter(cell => cell.slot.endsWith('_swim'))),
+      strength: totals(range.filter(cell => cell.slot === 'strength')), dryland: totals(range.filter(cell => cell.slot === 'dryland')) }
+  }
+  return { status: 'available', current: summarize(start, end), previous: summarize(previousStart, diaryAddDays(start, -1)) }
 }

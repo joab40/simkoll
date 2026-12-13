@@ -4,16 +4,67 @@ import { TRAINING_HEART_EXAMPLE_ANSWERS } from './training-heart-examples.js'
 import { TRAINING_STATE_RULES } from './training-heart-state.js'
 import { FOLLOWUP_RULES } from './followup-signals.js'
 import { HEAVY_PATTERN_RULE } from './heavy-training-pattern.js'
-export const FEATURE_FAQ_UPDATED = '2026-11-15'
+import { GAME_CATALOG } from './game-catalog.js'
+import { GAME_TIPS } from './game-tips.js'
+export const FEATURE_FAQ_UPDATED = '2026-12-13'
 export const FEATURE_FAQ_SECTIONS = [
   ['checkin', 'Incheckning och planering'],
   ['diary', 'Min träningsdagbok'],
   ['programs', 'Program, mål och utvecklingssamtal'],
   ['messages', 'Meddelanden, notiser och tävlingar'],
+  ['games', 'Spel, poäng och nivåer'],
   ['coach', 'Veckan och tränarens verktyg'],
 ]
 
 export const FEATURE_FAQ = [
+  { id: 'swimmer-chat-help', roles: ['swimmer'], section: 'checkin', question: 'Vad kan jag fråga Simkoll-assistenten om?', answer: [
+    'Tryck på Simkoll-loggan när assistenten är aktiverad. Välj Träning, Tävling, Spel eller Hjälp. Tryck på ett frågeförslag för att skicka det direkt eller skriv en egen fråga.',
+    'Prova ”Hur har min närvaro sett ut i november?”, ”Vad är mitt pers på 100 m bröst i kortbana?” eller ”Vilket är nästa steg i mina utvecklingsmål?”. Ange gärna en period och be om ett konkret tips.',
+    'Frågan, den senaste dialogen och relevanta uppgifter skickas till språkmodellen via OpenAI API. Assistenten kan läsa egna uppgifter och förklara funktioner. Den kan inte ändra en anmälan eller läsa tränarens privata anteckningar. Kontrollera viktiga besked med tränaren.',
+  ] },
+  { id: 'home-cards', roles: ['swimmer'], section: 'checkin', question: 'Hur byter jag kort och hittar nästa pass?', answer: [
+    'Svep eller tryck på namnet under kortet. Gruppen visar dagens läge. Tränarinfo, Pepp och Min nivå visas när de är tillgängliga. Under incheckningen väljer du Historik, Idag eller Mina tider.',
+    'Fråga ”När och var är nästa simpass?” och jämför med Veckoplanering. Ett publicerat pass kan finnas även om du inte valt det själv. Dagens pass visar upplägget efter dagens incheckning.',
+  ] },
+  { id: 'attendance-summary', section: 'diary', question: 'Hur räknas min närvaro och närvaroprocent?', answer: [
+    'Assistenten jämför registrerade pass med dina egna planerade pass på samma datum och passdel. Tre genomförda av fyra planerade ger 75 %. Ett extra pass visas separat. Utan plan visas ingen procent.',
+    'Närvaro, registrerad träning och efterrapport för samma pass räknas bara en gång. Morgon och eftermiddag kan vara två simpass. En saknad registrering bevisar ingen frånvaro. Dagens pass kan fortfarande återstå.',
+    'Ange en period på högst 366 dagar. Utan datum jämförs de senaste 28 dagarna med de 28 dagarna före. Du kan be om en uppdelning på simning, styrka och landträning.',
+  ] },
+  { id: 'personal-trend', section: 'diary', question: 'Hur ser jag min trend och vad kan jag förbättra?', answer: [
+    'Öppna Min träningsdagbok och jämför två lika långa perioder. Be assistenten jämföra till exempel simmeter, antal pass och fartkänsla. Fråga vad som är uppmätt och vad som bygger på en uppskattning.',
+    'Ett enstaka resultat säger lite om en trend. Jämför samma gren och bassänglängd över flera tillfällen och ta gärna med en konkret fråga till tränaren.',
+  ] },
+  { id: 'race-history', section: 'messages', question: 'Vilka tävlingar har jag simmat och var finns mina personbästa (PB)?', answer: [
+    'Öppna Tävlingsresultat om funktionen är aktiv. Fråga om en gren, kortbana (25 m) eller långbana (50 m). För att se ett personbästa över tid kan du fråga utan datum. Bästa tid under en viss period kan vara en annan.',
+    'Assistenten använder sparade resultat för tävlingshistoriken. Den skiljer Tempus från manuellt tillagda tider och egna testlopp. En tävling utan registrerade resultat kan saknas i listan.',
+  ] },
+  { id: 'next-entry', section: 'messages', question: 'Vilka grenar är jag anmäld till på nästa tävling?', answer: [
+    'Öppna Tävlingsanmälningar och välj tävlingen. Ett utkast är bara sparat. När du skickat valen till tränarna kan de granska dem. Kontrollera slutlig startlista med tränaren.',
+    'Nästa tävling i kalendern kan vara en annan än nästa tävling som du skickat in grenval till. Be assistenten visa de inskickade grenarna och utkasten var för sig.',
+  ] },
+  { id: 'swimmer-goals', section: 'programs', question: 'Var hittar jag mina utvecklingsmål och nästa steg?', answer: [
+    'Öppna Mina mål och välj ett mål för att se beskrivning, status och nästa steg. Be assistenten sammanfatta dina aktuella utvecklingsmål eller jämföra med överenskommelsen från ditt utvecklingssamtal.',
+    'Utvecklingsmål beskriver vad du vill förbättra med tränaren. Veckomål för antal pass följs separat. Arkiverade utvecklingsmål ingår inte i assistentens lista.',
+  ] },
+  { id: 'group-chat', section: 'messages', question: 'Var hittar jag gruppchatten för läger och tävling?', answer: [
+    'När du är med i en grupp visas gruppkortet mellan Din status idag och Dagens pass. Öppna kortet och välj gruppen. Olästa meddelanden markeras även när kortet är stängt.',
+    'Meddelanden i gruppen kan läsas av gruppens deltagare. Be tränaren kontrollera medlemskapet om du saknar gruppen. Assistenten kan förklara funktionen men läser inte gruppchatten.',
+  ] },
+  { id: 'swimmer-quiz', section: 'messages', question: 'Hur fungerar quiz och livequiz?', answer: [
+    'Öppna quizkortet på startsidan eller följ notisen om du fått en. För ett vanligt quiz väljer du svar och skickar in dem. Du behöver vara vald som deltagare.',
+    'I livequiz ansluter du till lobbyn och väntar på att tränaren startar. Svara på mobilen innan tiden går ut. Rätt svar och snabbhet kan ge poäng. Tränaren styr när resultat och nästa fråga visas.',
+  ] },
+  { id: 'score-level', section: 'games', question: 'Hur många poäng har jag och hur långt är det till nästa nivå?', answer: [
+    'Tryck på Min nivå under det översta kortet. Fråga assistenten om dina profilpoäng, din nivå och hur många poäng som återstår. Spelrekord, quizpoäng och AQUA-poäng är separata mått.',
+    'Checka in före träning och följ upp efter passet. En incheckning före ger en poäng per aktivitetsdag. Återkoppling efteråt ger tre poäng per separat pass eller aktivitet.',
+  ] },
+  { id: 'game-ranking', section: 'games', question: 'Vem leder veckans spel och vilka spel har jag inte spelat?', answer: [
+    'Välj Veckans spel, Tidigare eller Topplista under spelkortet. Fråga ”Vem leder veckans spel?” för spelets rekord eller ”Vem leder All time-topplistan?” för den sammanlagda ställningen.',
+    'Ledarnamnet visas direkt från topplistan. Assistenten kan se resultatet och din egen placering bland de tio första. Ett spel utan sparat resultat kan vara ett spel som du provat utan att registrera ett resultat.',
+  ] },
+  ...GAME_CATALOG.map(game => ({ id: 'tip-' + game.key, section: 'games', question: 'Hur får jag bättre highscore i ' + game.title + '?', answer: [GAME_TIPS[game.key]] })),
+
   { id: 'swimmer-assistant', section: 'coach', roles: ['coach'], question: 'Prata med assistenten om en viss simmare', answer: [
     'Endast huvudtränare och superadmin med personligt tränarkonto kan öppna simmarassistenten genom att trycka på emojin i simmarkortet. Vanliga tränare och simmare saknar åtkomst. Global AI-inställning, AI-budget och registrerat godkännande för personlig AI-analys gäller även här.',
     'Välj 28 dagar, 90 dagar, ett år eller all sparad historik och kryssa i datakategorier. Välj allt relevant aktiverar alla erbjudna kategorier, även känsliga tillval som kommentarer, tränaranteckningar, utvecklingssamtal, sömn och sjukdomskoll. Granska källposterna och bekräfta att just de valda uppgifterna får skickas till OpenAI innan du skickar frågan. Att öppna rutan eller hämta underlaget gör inget AI-anrop.',
@@ -327,10 +378,10 @@ export const FEATURE_FAQ = [
     'Budgetar anges manuellt i GB. Kvar betyder kvar till angiven budget, inte en avläst Supabase-abonnemangsgräns. Okänd budget eller filstorlek visas som okänd, inte säkert ledigt utrymme. Gul varning gäller 80 % och röd 90 %, utan automatisk radering eller uppladdningsblockering.',
     'Uppdatera och spara mätpunkt uppdaterar dagens punkt. Historik börjar från aktivering; äldre nivåer kan inte återskapas. Loggen är inte fullständig för ändringar utanför Simkoll och visar inga privata texter eller filinnehåll. Detta är inte en faktureringsvy; verifiera kapacitet i Supabase Dashboard. Chattassistenten kan inte läsa aktuell användning eller budget och ska inte gissa siffror.',
   ] },
-  { id: 'games', section: 'messages', question: 'Veckans spel och All time-topplistan', answer: [
+  { id: 'games', section: 'games', question: 'Veckans spel och All time-topplistan', answer: [
     'Bottle Flip · Poolside är ett eget Simkoll-spel: håll inne för kraft och släpp för att kasta flaskan mellan plattformar. Du har ett försök och högst 60 sekunder; första missen avslutar rundan. En landning ger 10 poäng; mittlandningar bygger svitbonus och att hoppa över en plattform ger extra poäng. Tränaren hittar det i spelbiblioteket och kan testa utan att spara rekord eller poäng. Det publiceras först när tränaren väljer det i spelplaneringen. Rekord sparas under en egen spelnyckel och ingår i All time-topplistan. Äldre rekord från den tidigare längre varianten finns kvar.',
     'Spelkorten visar Veckans spel, Tidigare veckors spel och All time-topplista när funktionen är aktiverad. Bland spelen finns Preppes balansjakt, längdhopp och 100 meter häck. Öppna spelet för dess aktuella kontroller och rekord. I häcklöpning bygger du fart och tajmar tio häckar; träffar kostar fart och snabbaste tiden vinner.',
-    'All time-topplistan sammanför spelens rekord över tid och inkluderar Preppes balansjakt. Spelresultat är inte simprestationer. Tränarens testläge sparar inte simmarresultat eller poäng. Chattassistenten har inte aktuell spelranking i sitt underlag och ska inte gissa placeringar.',
+    'All time-topplistan sammanför spelens rekord över tid och inkluderar Preppes balansjakt. Spelresultat är inte simprestationer. Tränarens testläge sparar inte simmarresultat eller poäng.',
   ] },
 ]
 
