@@ -77,7 +77,7 @@ export function createPinballSound() {
   }
   function hit({ type, x }) {
     const pan = Math.max(-.8, Math.min(.8, (x - 264) / 310))
-    if (type === 'launch') {
+    if (type === 'launch' || type === 'return') {
       voice('noise', 350, 4200, .55, .55, 0, .7)
       voice('triangle', 520, 80, .24, .3, 0, .7)
     } else if (type === 'flip' || type === 'sling' || type === 'nudge') {

@@ -279,7 +279,8 @@ test('a held flipper traps the return and shot timing controls direction on both
       assert.ok(sight)
       setPinballControl(game, side, true)
       advance(game, 9 / 120)
-      assert.ok(ball.vy < -550 && ball.vy > -950)
+      const speed = Math.hypot(ball.vx, ball.vy)
+      assert.ok(speed > 650 && speed < 885 && ball.vy < -450)
       assert.ok(Math.abs(ball.vx / Math.hypot(ball.vx, ball.vy) - sight.dx) < .06)
       if (delay === 30) assert.ok(ball.vx * sign > 300)
       if (delay === 67) assert.ok(Math.abs(ball.vx) < 60)
@@ -288,9 +289,9 @@ test('a held flipper traps the return and shot timing controls direction on both
   }
 })
 
-test('both flippers have clear shots to each ramp on their side, even with the bonus ramp up', () => {
+test('both flippers can shoot across the table and up their own side, even with the bonus ramp up', () => {
   for (const side of [0, 1]) {
-    for (const [delay, route] of [[17, 0], [85, 3 + side], [105, 1 + side]]) {
+    for (const [delay, route] of [[16, 2 - side], [24, 2 - side], [32, 0], [85, 3 + side], [105, 1 + side]]) {
       const game = createPinballGame()
       game.rampTimes.fill(0)
       game.midnightUntil = 24 * 120
@@ -302,7 +303,7 @@ test('both flippers have clear shots to each ramp on their side, even with the b
       advance(game, delay / 120)
       game.events.length = 0
       setPinballControl(game, side, true)
-      for (let i = 0; i < 75 && !ball.loop; i++) advancePinball(game, PINBALL_STEP)
+      for (let i = 0; i < 100 && !ball.loop; i++) advancePinball(game, PINBALL_STEP)
       assert.equal(ball.loop?.id, route)
       assert.ok(!game.events.some(e => ['sling', 'ice', 'pop'].includes(e.type)))
       for (let i = 0; i < 320 && ball.loop; i++) advancePinball(game, PINBALL_STEP)
@@ -321,5 +322,38 @@ test('Norrskensdubbel rewards alternating ramp shots within the time window only
       if (expired && x === 118) game.tick += 12 * 120
     }
     assert.equal(game.events.filter(e => e.type === 'auroraDouble').length, expired ? 0 : 1)
+  }
+})
+
+test('the launch lane returns the same ball even during multiball without renewing ball save', () => {
+  for (const count of [1, 2]) {
+    const game = createPinballGame()
+    game.saveUsed = true
+    const ball = { ...game.balls[0], y: 748, vy: 200, parked: false, inChute: false }
+    game.balls = [ball]
+    if (count === 2) game.balls.push({ ...ball, x: 264, y: 450, vy: 0 })
+    advancePinball(game, PINBALL_STEP)
+    assert.equal(game.balls.length, count)
+    assert.equal(game.balls[0], ball)
+    assert.ok(ball.inChute && ball.vy < 0)
+    assert.equal(game.score, 0)
+    assert.equal(game.saveUsed, true)
+    assert.equal(game.saveUntil, 0)
+    advance(game, .65)
+    assert.equal(ball.inChute, false)
+    assert.ok(ball.x < 496)
+    assert.equal(game.ballNumber, 1)
+  }
+})
+
+test('both tips can rescue near misses but a straight centre drain still costs a ball', () => {
+  for (const x of [254, 275, 264.5]) {
+    const game = createPinballGame()
+    const ball = game.balls[0]
+    Object.assign(ball, { x, y: 712, vy: 350, parked: false })
+    setPinballControl(game, x < 264 ? 0 : 1, true)
+    advance(game, .4)
+    if (x === 264.5) assert.equal(game.ballNumber, 2)
+    else assert.ok(game.ballNumber === 1 && ball.vy < 0 && ball.y < 550)
   }
 })

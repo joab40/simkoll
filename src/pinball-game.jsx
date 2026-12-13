@@ -18,6 +18,7 @@ const controls = {
   Space: PINBALL_LAUNCH, ArrowUp: PINBALL_LAUNCH, KeyT: PINBALL_NUDGE, ArrowDown: PINBALL_NUDGE,
 }
 const cues = {
+  return: 'Startränna · Kulan är tillbaka!',
   auroraDouble: 'Norrskensdubbel!',
   iceOpen: 'Isfallet öppet · Sikta i mitten!',
   isfall: 'Isrush · Fyrdubbel poäng!',
@@ -69,7 +70,7 @@ function MissionPanel({ hud }) {
     </article>
     <article>
       <h3>Norrskensdubbel</h3>
-      <p>Kör båda ytterramperna inom 12 sekunder utan att förlora kulan. Det ger 12 000 poäng före multiplikatorn. Slå sent på flipperarmen för att nå rampen på samma sida.</p>
+      <p>Kör båda ytterramperna inom 12 sekunder utan att förlora kulan. Det ger 12 000 poäng före multiplikatorn. Slå tidigt för att nå motsatt ramp eller sent för att nå rampen på samma sida.</p>
     </article>
     <article>
       <h3>Rampstegen</h3>
@@ -570,7 +571,7 @@ export default function PinballGame({ code, onBack, preview = false, request = a
     <details className="pinball-help">
       <summary>Så spelar du</summary>
       <p><kbd>←</kbd> och <kbd>→</kbd> styr dina flippers. Håll <kbd>Mellanslag</kbd> och släpp för att skjuta. <kbd>T</kbd> knuffar bordet och <kbd>P</kbd> pausar. På mobilen använder du knapparna under spelplanen.</p>
-      <p>Håll upp en flipper för att fånga kulan. Släpp och låt kulan rulla ut längs armen. Prickarna visar skottriktningen om du trycker igen.</p>
+      <p>Håll upp en flipper för att fånga kulan. Släpp och tryck igen tidigt för att skjuta diagonalt, eller vänta tills kulan når spetsen för att sikta på samma sida. Prickarna visar riktningen. Kulan skjuts ut automatiskt om den rullar tillbaka i startrännan.</p>
       <p>Knuffa sparsamt. När tiltmätaren fylls låser sig flippers tills du får nästa kula. Träffa tätt för att bygga multiplikatorn till ×6. Du har tre kulor och upp till fem minuters speltid.</p>
     </details>
   </section>

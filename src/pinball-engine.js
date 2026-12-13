@@ -7,7 +7,7 @@ export const PINBALL_STEP = 1 / 120
 export const PINBALL_ROUND_SECONDS = 300
 export const PINBALL_BALLS = 3
 export const PINBALL_MAX_SCORE = 100000
-export const PINBALL_REPLAY_VERSION = 8
+export const PINBALL_REPLAY_VERSION = 9
 export const PINBALL_LEFT = 0
 export const PINBALL_RIGHT = 1
 export const PINBALL_LAUNCH = 2
@@ -105,12 +105,12 @@ const targetSegments = PINBALL_TARGETS.map(({ x, y, slope }) =>
 
 const newBall = (x, y, vx = 0, vy = 0, parked = false) => ({ x, y, vx, vy, spin: 0, angle: 0, parked, still: 0 })
 const parkedBall = () => newBall(518, 749, 0, 0, true)
-const newFlipper = (x, direction) => ({ x, y: 720, direction, lift: 0, delta: 0, triggerUntil: 0 })
+const newFlipper = (x, direction, version) => ({ x, y: 720, direction, length: version >= 9 ? 86 : 79, lift: 0, delta: 0, triggerUntil: 0 })
 
 export function createPinballGame({ record = true, replayVersion = PINBALL_REPLAY_VERSION } = {}) {
   return {
     tick: 0, remainder: 0, status: 'playing', score: 0, ballNumber: 1, balls: [parkedBall()],
-    flippers: [newFlipper(replayVersion >= 3 ? 158 : 166, 1), newFlipper(replayVersion >= 3 ? 371 : 363, -1)], controls: [false, false, false, false],
+    flippers: [newFlipper(replayVersion >= 3 ? 158 : 166, 1, replayVersion), newFlipper(replayVersion >= 3 ? 371 : 363, -1, replayVersion)], controls: [false, false, false, false],
     chargeAt: null, saveUntil: 0, saveUsed: false, tilt: 0, tiltedAt: null, lastNudge: -Infinity,
     bumperMask: 0, targetMask: 0, orbitMask: 0, multiballs: 0, midnightRuns: 0, diamondRuns: 0,
     liveTicks: 0, distanceMask: 0,
@@ -144,7 +144,7 @@ export const pinballMode = game => game.tick < game.diamondUntil ? 'diamond' : g
 
 export function pinballFlipperTip(flipper) {
   const y = 27 - flipper.lift * 69
-  const x = Math.sqrt(79 * 79 - y * y) * flipper.direction
+  const x = Math.sqrt(flipper.length ** 2 - y * y) * flipper.direction
   return { x: flipper.x + x, y: flipper.y + y }
 }
 
@@ -316,7 +316,12 @@ function bounce(ball, nx, ny, restitution, boost, surfaceX = 0, surfaceY = 0) {
 }
 
 // Contact near the heel shoots across the table. The tip sends the ball up the near lane.
-function shotAngle(along) {
+function shotAngle(along, longBat) {
+  // A wider timing window near the pivot lets the player aim across the table.
+  if (longBat && along < .48) {
+    if (along <= .30) return .746 - .18 * along
+    return .692 + (.93 - 1.42 * .48 - .692) * (along - .30) / .18
+  }
   return .93 - 1.42 * along
 }
 
@@ -327,8 +332,9 @@ export function pinballSight(game, ball) {
   if (bat.lift > 0) return null
   const x = (ball.x - bat.x) * bat.direction, y = ball.y - bat.y
   const along = x / 74
-  if (along < .06 || along > 1 || Math.abs(y - x * .364 + 19) > 6) return null
-  const angle = bat.direction * shotAngle(along)
+  const reach = Math.sqrt(bat.length ** 2 - 27 ** 2)
+  if (along < .06 || x > reach || Math.abs(y - x * 27 / reach + 19) > 6) return null
+  const angle = bat.direction * shotAngle(Math.min(1, along), bat.length > 79)
   return { dx: Math.sin(angle) + ball.vx * .09 / (740 + 195 * along), dy: -Math.cos(angle) }
 }
 
@@ -353,8 +359,8 @@ function collideSegment(ball, { x1, y1, x2, y2, radius }, restitution, boost = 0
     if (movingUp && ball.vy <= -380) return false
     if (movingUp && along > .06) {
       const contact = clamp((ball.previousX - flipper.x) * flipper.direction / 74, 0, 1)
-      const angle = flipper.direction * shotAngle(contact)
-      const speed = 740 + 195 * along
+      const angle = flipper.direction * shotAngle(contact, flipper.length > 79)
+      const speed = (740 + 195 * along) * (flipper.length > 79 ? .92 : 1)
       ball.vx = Math.sin(angle) * speed + clamp(ball.vx * .09, -45, 45)
       ball.vy = -Math.cos(angle) * speed
       ball.spin = flipper.direction * (along - .5) * 32
@@ -482,11 +488,12 @@ function playBall(game, ball, flipperSegments) {
   }
   ball.loopHeight = null
   const controlled = game.replayVersion >= 8
-  ball.vy += (controlled ? 460 : 590) * PINBALL_STEP
+  const relaxed = game.replayVersion >= 9
+  ball.vy += (relaxed ? 385 : controlled ? 460 : 590) * PINBALL_STEP
   ball.vx *= .9993
   ball.vy *= .9995
   const speed = length(ball.vx, ball.vy)
-  const limit = controlled && !ball.inChute ? 980 : maxSpeed
+  const limit = controlled && !ball.inChute ? (relaxed ? 885 : 980) : maxSpeed
   if (speed > limit) {
     ball.vx *= limit / speed
     ball.vy *= limit / speed
@@ -503,7 +510,7 @@ function playBall(game, ball, flipperSegments) {
   const powered = game.tiltedAt === null
   const loopsEnabled = game.replayVersion >= 2
   const modern = game.replayVersion >= 3
-  if (loopsEnabled && powered && ball.vy < -380) {
+  if (loopsEnabled && powered && ball.vy < (relaxed ? -270 : -380)) {
     if (controlled) {
       for (const [side, feed] of ORBIT_FEEDS.entries()) {
         const { x, y } = feed.entry
@@ -516,9 +523,11 @@ function playBall(game, ball, flipperSegments) {
       const { entry, jackpot } = game.routes[index]
       if (index !== 0 && index !== ICE_INDEX && !(jackpot && game.replayVersion >= 5)) continue
       if (ball.previousY <= entry.y || ball.y > entry.y) continue
+      // Cross-table shots pass under the raised centre ramp.
+      if (relaxed && !jackpot && Math.abs(ball.vx) > -ball.vy * .89) continue
       if (rampProgress(game, index) < 1) continue
       const crossingX = ball.previousX + (ball.x - ball.previousX) * ((ball.previousY - entry.y) / (ball.previousY - ball.y))
-      if (Math.abs(crossingX - entry.x) < (jackpot ? 14 : index === ICE_INDEX ? 28 : 23) && enterLoop(game, ball, index)) return
+      if (Math.abs(crossingX - entry.x) < (jackpot ? 14 : relaxed ? 29 : index === ICE_INDEX ? 28 : 23) && enterLoop(game, ball, index)) return
     }
   }
   const activeWalls = game.replayVersion >= 4 ? walls : modern ? versionThreeWalls : legacyWalls
@@ -531,13 +540,13 @@ function playBall(game, ball, flipperSegments) {
   }
   for (let index = 0; index < PINBALL_BUMPERS.length; index += 1) {
     const bumper = PINBALL_BUMPERS[index]
-    if (collideCircle(ball, bumper, powered ? (controlled ? 490 : 600) : 0) && scoreHit(game, 'bumper' + index, 'ice', bumper.x, bumper.y, 11)) {
+    if (collideCircle(ball, bumper, powered ? (relaxed ? 450 : controlled ? 490 : 600) : 0) && scoreHit(game, 'bumper' + index, 'ice', bumper.x, bumper.y, 11)) {
       game.bumperMask |= 1 << index
       if (game.bumperMask === allBumpers) activateMultiball(game)
     }
   }
   if (loopsEnabled) for (const [index, bumper] of PINBALL_POP_BUMPERS.entries()) {
-    if (!collideCircle(ball, bumper, powered ? (controlled ? 395 : 495) : 0)) continue
+    if (!collideCircle(ball, bumper, powered ? (relaxed ? 360 : controlled ? 395 : 495) : 0)) continue
     if (!scoreHit(game, 'pop-' + index, 'pop', bumper.x, bumper.y, 6)) continue
     if (game.replayVersion < 6 || game.tick < game.rushUntil || game.tick < game.iceUntil || iceRampOpen(game)) continue
     if (++game.snowHits === 3) {
@@ -669,7 +678,11 @@ function step(game) {
     const outlane = game.replayVersion >= 3 && ball.y > 690 && (ball.x < 81 || (ball.x > 443 && ball.x < 496))
     if (outlane || ball.y > PINBALL_HEIGHT + 22 || ball.x < -25 || ball.x > PINBALL_WIDTH + 25) game.balls.splice(index, 1)
     else if (ball.x > 507 && ball.y >= 749 && ball.vy > 0) {
-      if (ball.inChute && game.balls.length === 1) game.balls[index] = parkedBall()
+      if (game.replayVersion >= 9 && game.tiltedAt === null) {
+        // The launch lane returns the same ball, without renewing the initial ball save.
+        Object.assign(ball, { x: 518, y: 749, vx: 0, vy: -1210, launchPower: .4, inChute: true, still: 0 })
+        emit(game, 'return', ball.x, ball.y)
+      } else if (ball.inChute && game.balls.length === 1) game.balls[index] = parkedBall()
       else game.balls.splice(index, 1)
     }
   }
@@ -702,7 +715,7 @@ export function pinballReplay(game) {
 
 // Scores are recomputed from input changes, in fixed ticks independent of device frame rate.
 export function verifyPinballReplay(replay) {
-  if (![1, 2, 3, 4, 5, 6, 7, PINBALL_REPLAY_VERSION].includes(replay?.version) || !Number.isSafeInteger(replay.ticks)
+  if (![1, 2, 3, 4, 5, 6, 7, 8, PINBALL_REPLAY_VERSION].includes(replay?.version) || !Number.isSafeInteger(replay.ticks)
     || replay.ticks < 1 || replay.ticks > maxTicks || !Array.isArray(replay.inputs)
     || replay.inputs.length < 2 || replay.inputs.length > maxInputs) return null
   let previousTick = -1

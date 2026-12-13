@@ -397,6 +397,7 @@ function cabinetView(surface, canvas, gl) {
     for (const [index, flipper] of game.flippers.entries()) {
       const model = cabinet.flippers[index]
       const tip = pinballFlipperTip(flipper)
+      model.group.scale.x = flipper.length / 79
       model.group.position.set(flipper.x, 20.5, flipper.y)
       model.group.rotation.y = -Math.atan2(tip.y - flipper.y, tip.x - flipper.x)
       model.led.color.copy(model.color).lerp(tone, mode === 'aurora' ? .11 : .48).lerp(ivory, flipper.lift * .65)
