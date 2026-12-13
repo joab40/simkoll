@@ -16,5 +16,5 @@ export const GAME_TIPS = {
   skijump: 'Öva först på tajmingen vid kanten och justera sedan flygläget ett steg i taget.',
   downhill: 'Planera linjen genom två portar åt gången så slipper du tvära svängar efter varje port.',
   bobsled: 'Träna på sprintstarten och gör små styrutslag för att behålla farten genom kurvorna.',
-  norrland: 'Försök fånga kulan på en uppfälld flipper. Släpp ned den och slå mot rampen på motsatt sida när kulan rullar ut mot spetsen.',
+  norrland: 'Tänd Start, Vänd och Under och kör sedan en ramp efter 20 sekunders spel för multiball. Tänd fem distanser mot Bjärven, kör tre ramper mot Frostjätten och träffa Storsjöodjuret tre gånger. Försök fånga kulan på en uppfälld flipper. Släpp ned den och slå mot rampen på motsatt sida när kulan rullar ut mot spetsen.',
 }

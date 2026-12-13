@@ -22,6 +22,7 @@ function fixture({ schedule = [published], session = true, testProfile = false, 
     const path = url.pathname.split('/rest/v1/')[1]
     calls.push({ path, query: url.searchParams, method: options.method, body: JSON.parse(options.body || '{}'), headers: options.headers })
     if (options.method) return json([])
+    if (path === 'artifact_catalog' && url.searchParams.get('artifact_key') === 'eq.norrland_ragnarok') return json([{ id: 'secret' }])
     if (path === 'profile_sessions') return json(session ? [{ profile_id: 'player' }] : [])
     if (path === 'profiles') return json([{ id: 'player', is_test_profile: testProfile }])
     if (path === 'app_settings') return json([{ setting_value: { schedule } }])
@@ -95,4 +96,34 @@ test('the game is in the coach catalog and uses the existing publication schedul
   assert.ok(library.data.catalog.some(game => game.title === 'Norrlandsmästerskapen' && game.route === PINBALL_KEY))
   const player = await call(null, { games: 'true' })
   assert.equal(player.data.catalog.some(game => game.key === PINBALL_KEY), false)
+})
+
+test('a verified four-guardian round saves above the old cap and unlocks the exclusive artifact', async () => {
+  const calls = fixture()
+  const game = createPinballGame()
+  while (game.status === 'playing') {
+    if (pinballReady(game)) {
+      setPinballControl(game, PINBALL_LAUNCH, true)
+      setPinballControl(game, PINBALL_LAUNCH, false)
+    }
+    for (const side of [0, 1]) {
+      const hit = game.balls.some(ball => !ball.parked && ball.y > 675 && ball.y < 765 &&
+        ball.vy > 0 && (side ? ball.x > 263 : ball.x < 264))
+      setPinballControl(game, side, hit)
+    }
+    advancePinball(game, 1 / 60)
+  }
+  assert.equal(game.victories, 4)
+  assert.ok(game.score > 100000)
+  const response = await call({ action: 'submit-game-score', gameKey: PINBALL_KEY, score: game.score, replay: pinballReplay(game) })
+  assert.equal(response.code, 200)
+  assert.ok(calls.some(item => item.path === 'game_scores' && item.body.score === game.score))
+  assert.ok(calls.some(item => item.path === 'profile_artifacts' && item.body.artifact_id === 'secret' && item.body.profile_id === 'player'))
+  assert.ok(calls.some(item => item.path === 'game_scores' && item.query.getAll('score').includes('lte.10000000')))
+})
+
+test('client victory flags cannot grant the secret artifact', async () => {
+  const calls = fixture()
+  assert.equal((await call({ ...completedRound(), victories: 4 })).code, 200)
+  assert.ok(!calls.some(item => item.path === 'profile_artifacts'))
 })

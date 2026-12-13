@@ -1,3 +1,4 @@
+import { paintGuardian, paintWeather } from './pinball-weather.js'
 import {
   PINBALL_BUMPERS, PINBALL_HEIGHT, PINBALL_JACKPOT, PINBALL_ORBITS, PINBALL_RAILS, PINBALL_SLINGS,
   PINBALL_TARGETS, PINBALL_WIDTH, doubleChance, pinballSight, rampProgress, iceRampOpen, pinballCharge, pinballFlipperTip, pinballFrameFraction, pinballMode, pinballMultiplier,
@@ -535,6 +536,9 @@ export function createPinballRenderer(canvas) {
   const loops = ALL_ROUTES.map(makeLoopArt)
   const images = { aurora: new Image(), midnight: new Image() }
   const pose = { x: 0, y: 0, angle: 0 }
+  const portraits = [new Image(), new Image()]
+  portraits[0].src = PINBALL_ART + '/guardians.jpg'
+  portraits[1].src = PINBALL_ART + '/ragnarok.jpg'
   const logo = new Image()
   logo.src = PINBALL_ART + '/norrland.png'
   images.aurora.src = PINBALL_PLAYFIELD_ART
@@ -554,12 +558,12 @@ export function createPinballRenderer(canvas) {
     effects(events, time) {
       hits = hits.concat(events.filter(event => event.points || ['combo', 'multiball', 'diamond', 'midnight', 'tilt'].includes(event.type))
         .map(event => ({ ...event, at: time }))).slice(-18)
-      if (events.some(event => ['combo', 'multiball', 'midnight', 'diamond', 'tilt', 'nudge'].includes(event.type))) shakeAt = time
+      if (events.some(event => ['guardian', 'victory', 'strike', 'combo', 'multiball', 'midnight', 'diamond', 'tilt', 'nudge'].includes(event.type))) shakeAt = time
     },
     reset() { hits = []; shakeAt = -Infinity },
     draw(game, time, effects) {
       if (!ratio || !ctx || !baseContext) return
-      const mode = pinballMode(game), palette = palettes[mode]
+      const mode = game.boss?.index === 3 ? 'diamond' : pinballMode(game), palette = palettes[mode]
       const image = images[mode === 'midnight' ? 'midnight' : 'aurora']
       const ready = Boolean(image.complete && image.naturalWidth)
       const open = iceRampOpen(game)
@@ -608,15 +612,16 @@ export function createPinballRenderer(canvas) {
       for (const bumper of PINBALL_POP_BUMPERS) {
         const flashed = effects && hits.some(event => event.type === 'pop' && event.x === bumper.x
           && event.y === bumper.y && time - event.at < 165)
-        paintBumper(ctx, bumper.x, bumper.y, bumper.radius, '', bumper.color, false, flashed)
+        paintBumper(ctx, bumper.x, bumper.y, bumper.radius, '', game.boss?.index === 0 ? '#ff3823' : game.boss?.index === 1 ? '#a4faff' : bumper.color, false, flashed)
       }
       const jackpot = effects && hits.some(event => event.type === 'jackpot' && time - event.at < 440)
       paintColdWater(ctx, palette, time, effects, jackpot)
-      PINBALL_TARGETS.forEach((target, index) => paintTarget(ctx, target, Boolean(game.targetMask & (1 << index)), palette))
+      const targetMask = game.boss?.index === 0 ? game.boss.mask : game.targetMask
+      PINBALL_TARGETS.forEach((target, index) => paintTarget(ctx, target, Boolean(targetMask & (1 << index)), palette))
       ctx.save()
       ctx.translate(189, 642)
       ctx.scale(.354, .34)
-      paintRaceDisplay(ctx, mode, game.targetMask)
+      paintRaceDisplay(ctx, mode, targetMask)
       if (logo.naturalWidth) ctx.drawImage(logo, 68, 96, 288, 200)
       ctx.restore()
       for (const [index, { x, y }] of PINBALL_ORBITS.entries()) {
@@ -636,6 +641,8 @@ export function createPinballRenderer(canvas) {
           circle(ctx, ball.x + sight.dx * d, ball.y + sight.dy * d, 2.5, i === 7 ? '#ffda65' : '#efffff')
         }
       }
+      paintWeather(ctx, game, PINBALL_WIDTH, PINBALL_HEIGHT, effects)
+      paintGuardian(ctx, game, effects, portraits)
       game.balls.forEach(ball => paintBall(ctx, ball, palette, effects, samplePinballBall(ball, fraction, pose)))
       hits = hits.filter(event => time - event.at < 800)
       hits.forEach(event => paintHit(ctx, event, time, palette, effects))

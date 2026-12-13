@@ -24,7 +24,20 @@ export function createPinballSound() {
   level.gain.value = 0
   roll.connect(body).connect(level).connect(bus)
   roll.start()
+  let beat = -1
   function rolling(game) {
+    if (game.boss && game.balls.some(ball => !ball.parked)) {
+      const index = game.boss.index
+      const step = Math.floor((game.liveTicks - game.boss.start) / [60, 48, 36, 24][index])
+      if (step !== beat) {
+        beat = step
+        const base = [55, 73.42, 65.41, 49][index]
+        const note = base * [1, 1.5, 2, 1.2, 1, 2.4, 1.5, 1.125][step % 8]
+        voice('triangle', note, note, .42, .16)
+        if (index === 3) voice('sine', note * 4, note * 4.01, .28, .09, .09, step % 2 ? -.4 : .4)
+        if (step % 4 === 0) voice('sine', 132, 32, .29, .45)
+      }
+    }
     let speed = 0, raised = false
     for (const ball of game.balls) {
       if (ball.parked) continue
@@ -77,7 +90,13 @@ export function createPinballSound() {
   }
   function hit({ type, x }) {
     const pan = Math.max(-.8, Math.min(.8, (x - 264) / 310))
-    if (type === 'launch' || type === 'return') {
+    if (type === 'guardian') {
+      voice('noise', 820, 85, 1.15, .55)
+      voice('sawtooth', 115, 32, .85, .19)
+    } else if (type === 'strike' || type === 'wound') {
+      voice('noise', 2400, 90, .32, .5)
+      voice('sine', 220, 48, .24, .45)
+    } else if (type === 'launch' || type === 'return') {
       voice('noise', 350, 4200, .55, .55, 0, .7)
       voice('triangle', 520, 80, .24, .3, 0, .7)
     } else if (type === 'flip' || type === 'sling' || type === 'nudge') {
@@ -98,7 +117,7 @@ export function createPinballSound() {
     } else if (type === 'rampShot') {
       voice('noise', 480, 5200, .68, .47, 0, pan)
       voice('sine', 175, 880, .52, .13, 0, pan)
-    } else if (type === 'auroraDouble') {
+    } else if (type === 'auroraDouble' || type === 'victory') {
       const notes = [392, 494, 587, 784, 988, 1175, 1568]
       notes.forEach((hz, i) => bell(hz, (i - 3) / 5, i * .065))
       voice('triangle', 196, 98, .86, .36)

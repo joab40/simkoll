@@ -1,5 +1,5 @@
 import { getRole, sendJson, supabaseRequest } from '../server/supabase.js'
-import { awardPoints, getSessionProfile } from '../server/profile-auth.js'
+import { awardArtifact, awardPoints, getSessionProfile } from '../server/profile-auth.js'
 import { loadActivityDates } from '../server/activity-history.js'
 import { awardStreakMilestones } from '../server/swimmer-achievements.js'
 import { GAME_CATALOG } from '../shared/game-catalog.js'
@@ -23,7 +23,7 @@ import { validBottleScore } from '../src/bottle-flip-engine.js'
 import { validSnowScore } from '../src/snow-rider-engine.js'
 import { DOWNHILL_COURSE } from '../src/downhill-engine.js'
 import { validHurdleScore } from '../src/hurdles-engine.js'
-import { PINBALL_KEY, validPinballScore, verifyPinballReplay } from '../src/pinball-engine.js'
+import { PINBALL_KEY, PINBALL_MAX_SCORE, validPinballScore, verifyPinballResult } from '../src/pinball-engine.js'
 import { guardCoachSession } from '../server/coach-session.js'
 import { gameSelect, downhillCourseKey, SWIMGAMES_MAX_SCORE, gameEntry, winterScoreFilter, validWinterScore, lifetimeGameLeaderboard, gameLeaderboard, allTimeGameLeaderboard } from '../server/game-boards.js'
 
@@ -182,13 +182,15 @@ export default async function handler(request, response) {
         const profile = await getSessionProfile(request)
         const score = Number(request.body?.score)
         if (!profile) return sendJson(response, 403, { error: 'Logga in på din profil för att spara highscore.' })
-        if (!Number.isInteger(score) || score < 0 || score > 100000) return sendJson(response, 400, { error: 'Ogiltig spelpoäng.' })
+        if (!Number.isInteger(score) || score < 0 || score > (request.body?.gameKey === PINBALL_KEY ? PINBALL_MAX_SCORE : 100000)) return sendJson(response, 400, { error: 'Ogiltig spelpoäng.' })
         await requireGamesModule(profile.training_group)
         if (request.body?.gameKey === PINBALL_KEY) {
           if (profile.is_test_profile || !await pinballPublished()) return sendJson(response, 403, { error: 'Rekord sparas när spelet är publicerat och du spelar från din simmarprofil.' })
-          if (!validPinballScore(score) || verifyPinballReplay(request.body.replay) !== score) return sendJson(response, 400, { error: 'Flipperresultatet kunde inte verifieras. Spela en ny omgång.' })
+          const result = validPinballScore(score) && verifyPinballResult(request.body.replay)
+          if (result?.score !== score) return sendJson(response, 400, { error: 'Flipperresultatet kunde inte verifieras. Spela en ny omgång.' })
           const week = weekStart()
           await saveGameBest(profile.id, PINBALL_KEY, week, score)
+          if (result.victories === 4) await awardArtifact(profile.id, 'norrland_ragnarok')
           return sendJson(response, 200, await pinballLeaderboard(profile.id, week))
         }
         const key = ['simpaus', 'vanda', 'swimgames', 'aljakten', 'breakout', 'bikerun', 'twenty48', 'sprint100', 'longjump', 'hurdles100', 'rally', 'dino', 'balance', 'bottleflip', 'snowrider', 'skijump', 'downhill', 'bobsled'].includes(request.body?.gameKey) ? request.body.gameKey : gameKey
@@ -294,9 +296,10 @@ export default async function handler(request, response) {
       }
       if (action === 'grant-artifact') {
         const profileId = String(request.body?.profileId || ''), artifactKey = String(request.body?.artifactKey || '')
+        if (artifactKey === 'norrland_ragnarok') return sendJson(response, 403, { error: 'Den här utmärkelsen låses upp i flipperspelet.' })
         if (!profileId || !artifactKey) return sendJson(response, 400, { error: 'Välj simmare och artefakt.' })
         const [artifactResult, profileResult] = await Promise.all([
-          supabaseRequest(`artifact_catalog?artifact_key=eq.${artifactKey}&select=id&limit=1`),
+          supabaseRequest(`artifact_catalog?artifact_key=eq.${encodeURIComponent(artifactKey)}&select=id&limit=1`),
           supabaseRequest(`profiles?id=eq.${profileId}&active=eq.true&approval_status=eq.approved&select=id&limit=1`),
         ])
         const artifact = (await artifactResult.json())[0]
@@ -310,8 +313,9 @@ export default async function handler(request, response) {
       }
       if (action === 'revoke-artifact') {
         const profileId = String(request.body?.profileId || ''), artifactKey = String(request.body?.artifactKey || '')
+        if (artifactKey === 'norrland_ragnarok') return sendJson(response, 403, { error: 'Den här utmärkelsen låses upp i flipperspelet.' })
         if (!profileId || !artifactKey) return sendJson(response, 400, { error: 'Välj simmare och artefakt.' })
-        const catalogResult = await supabaseRequest(`artifact_catalog?artifact_key=eq.${artifactKey}&select=id&limit=1`)
+        const catalogResult = await supabaseRequest(`artifact_catalog?artifact_key=eq.${encodeURIComponent(artifactKey)}&select=id&limit=1`)
         if (!catalogResult.ok) throw new Error(`Artifact lookup failed: ${catalogResult.status}`)
         const artifact = (await catalogResult.json())[0]
         if (!artifact) return sendJson(response, 404, { error: 'Artefakten kunde inte hittas.' })

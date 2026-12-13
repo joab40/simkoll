@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  guardianPosition, pinballMultiplier, validPinballScore,
   advancePinball, createPinballGame, doubleChance, iceRampOpen, pinballSight, rampProgress, PINBALL_BALLS, PINBALL_BUMPERS, PINBALL_JACKPOT, PINBALL_LAUNCH,
   PINBALL_LEFT, PINBALL_NUDGE, PINBALL_ORBITS, PINBALL_ROUND_SECONDS, PINBALL_STEP, PINBALL_TARGETS, pinballFrameFraction, pinballMode, pinballReady,
   pinballReplay, setPinballControl, verifyPinballReplay,
@@ -126,8 +127,8 @@ test('a snowflake bumper scores and bounces the ball without lighting a multibal
   assert.equal(game.bumperMask, 0)
 })
 
-test('physical contacts activate the three different bonus modes and slow motion', () => {
-  const multiball = createPinballGame()
+test('legacy multiball, midnight and diamond modes retain their replay rules', () => {
+  const multiball = createPinballGame({ replayVersion: 11 })
   for (const bumper of PINBALL_BUMPERS) shootAt(multiball, bumper.x, bumper.y + bumper.radius + 11)
   assert.equal(multiball.balls.length, 3)
   assert.equal(pinballMode(multiball), 'multiball')
@@ -249,6 +250,8 @@ test('side ramps require live time and distance, and the center closes after Mid
   assert.ok(rampProgress(game, 3) > 0 && rampProgress(game, 3) < 1)
   game.tick += 120
   assert.equal(rampProgress(game, 3), 1)
+  assert.equal(rampProgress(game, 0), 0) // The guardian is surfacing.
+  game.liveTicks += 3 * 120
   assert.equal(rampProgress(game, 0), 1)
   game.tick = game.midnightUntil - 6
   shootAt(game, 245, 640)
@@ -358,4 +361,77 @@ test('both tips can rescue near misses but a straight centre drain still costs a
       else assert.ok(game.ballNumber === 1 && ball.vy < 0 && ball.y < 550)
     }
   }
+})
+
+function finishRamp(game, id = 1) {
+  game.tick += 120
+  game.slowUntil = 0
+  game.balls = [{ x: 150, y: 200, angle: 0, loopHeight: 8, loop: { id, distance: game.routes[id].length - 1, speed: 500 } }]
+  advancePinball(game, PINBALL_STEP)
+}
+
+test('multiball requires all lights, live time and a subsequent completed ramp', () => {
+  const game = createPinballGame()
+  for (const bumper of PINBALL_BUMPERS) shootAt(game, bumper.x, bumper.y + bumper.radius + 11)
+  assert.equal(game.bumperMask, 7)
+  assert.equal(game.balls.length, 1)
+  finishRamp(game)
+  assert.equal(game.balls.length, 1)
+  game.liveTicks = 20 * 120
+  finishRamp(game)
+  assert.equal(game.balls.length, 3)
+  assert.equal(game.bumperMask, 0)
+})
+
+test('practice keeps serving after three drains and 300 seconds without a replay', () => {
+  const game = createPinballGame({ practice: true })
+  game.tick = 300 * 120
+  for (let n = 0; n < 8; n++) shootAt(game, 50, 704)
+  assert.equal(game.ballNumber, 9)
+  assert.equal(game.status, 'playing')
+  assert.equal(pinballReplay(game), null)
+  assert.equal(validPinballScore(10_000_000), true)
+  assert.equal(validPinballScore(10_000_001), false)
+})
+
+test('guardian chain uses unique distances, three ramps, three phases and a five-ball final', () => {
+  const game = createPinballGame()
+  const wake = () => {
+    game.liveTicks = game.nextBoss
+    game.slowUntil = 0
+    shootAt(game, 260, 590)
+    assert.equal(game.boss.index, game.victories)
+    assert.equal(guardianPosition(game).y, 482)
+  }
+  const strike = () => {
+    game.tick += 120
+    game.slowUntil = 0
+    const { x, y, radius } = guardianPosition(game)
+    shootAt(game, x, y + radius + 10)
+  }
+  wake()
+  for (const target of [PINBALL_TARGETS[0], ...PINBALL_TARGETS]) {
+    game.tick += 120
+    shootAt(game, target.x, target.y + 17)
+  }
+  assert.equal(game.victories, 1)
+  assert.equal(game.boss, null)
+  wake()
+  for (let i = 0; i < 3; i++) finishRamp(game)
+  assert.equal(game.victories, 2)
+  wake()
+  assert.equal(game.balls.length, 3)
+  for (let i = 0; i < 3; i++) strike()
+  assert.equal(game.victories, 3)
+  wake()
+  assert.equal(game.balls.length, 5)
+  finishRamp(game)
+  assert.equal(game.boss.progress, 100)
+  for (let i = 0; i < 4; i++) strike()
+  assert.equal(game.boss.progress, 900)
+  finishRamp(game)
+  assert.equal(game.victories, 4)
+  assert.equal(game.boss, null)
+  game.comboUntil = 0
+  assert.equal(pinballMultiplier(game), 10)
 })

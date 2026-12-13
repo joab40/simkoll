@@ -3,7 +3,7 @@ import { createPinballSound } from './pinball-sound.js'
 import { apiRequest } from './api-request.js'
 import { enterBalanceFullscreen, exitBalanceFullscreen } from './balance-fullscreen.js'
 import {
-  advancePinball, createPinballGame, PINBALL_BALLS, PINBALL_BUMPERS, PINBALL_KEY, PINBALL_LAUNCH, PINBALL_LEFT,
+  GUARDIANS, advancePinball, createPinballGame, PINBALL_BALLS, PINBALL_BUMPERS, PINBALL_KEY, PINBALL_LAUNCH, PINBALL_LEFT,
   PINBALL_NUDGE, PINBALL_RIGHT, PINBALL_ROUND_SECONDS, PINBALL_STEP, PINBALL_TARGETS, pinballCharge,
   RAMP_STEPS, doubleChance, iceRampOpen, pinballMode, pinballMultiplier, pinballReady, pinballReplay, setPinballControl, validPinballScore,
 } from './pinball-engine.js'
@@ -18,6 +18,8 @@ const controls = {
   Space: PINBALL_LAUNCH, ArrowUp: PINBALL_LAUNCH, KeyT: PINBALL_NUDGE, ArrowDown: PINBALL_NUDGE,
 }
 const cues = {
+  victory: 'Boss besegrad!',
+  guardian: 'En väktare vaknar!',
   return: 'Startränna · Kulan är tillbaka!',
   auroraDouble: 'Norrskensdubbel!',
   iceOpen: 'Isfallet öppet · Sikta i mitten!',
@@ -35,6 +37,9 @@ function snapshot(game) {
   const mode = pinballMode(game)
   const modeUntil = mode === 'diamond' ? game.diamondUntil : mode === 'midnight' ? game.midnightUntil : game.tick
   return {
+    boss: game.boss && { ...game.boss }, victories: game.victories,
+    wait: Math.max(0, Math.ceil((game.multiballReadyAt - game.liveTicks) * PINBALL_STEP)),
+    countdown: Math.max(0, Math.ceil((game.nextBoss - game.liveTicks) * PINBALL_STEP)),
     chance: doubleChance(game), liveSeconds: Math.floor(game.liveTicks * PINBALL_STEP), rampTimes: [...game.rampTimes], snowHits: game.snowHits, iceRuns: game.iceRuns, iceOpen: iceRampOpen(game),
     iceSeconds: Math.max(0, Math.ceil((game.iceUntil - game.tick) * PINBALL_STEP)),
     rushSeconds: Math.max(0, Math.ceil((game.rushUntil - game.tick) * PINBALL_STEP)),
@@ -51,12 +56,34 @@ function displayTime(seconds) {
   return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0')
 }
 
+function GuardianBar({ hud }) {
+  const boss = hud.boss
+  const index = boss?.index ?? hud.victories
+  const enemy = GUARDIANS[index]
+  const last = GUARDIANS[index - 1]
+  const progress = boss?.progress ?? 0
+  const task = index === 0 && boss
+    ? 'Kvar · ' + PINBALL_TARGETS.filter((_, n) => !(boss.mask & (1 << n))).map(t => t.label).join(' · ')
+    : enemy?.task
+  return <div className="pinball-guardian" style={{ '--aura': enemy?.color ?? '#ffcd67' }}>
+    {index < 3 ? <i style={{ backgroundPosition: index * 50 + '% 43%' }} /> : <i className="pinball-ancient" />}
+    <div><strong>{enemy?.name ?? 'Ragnarök besegrad'} {boss && index === 2 && '· Fas ' + (progress + 1)}</strong>
+      <small>{boss ? task : enemy ? (last ? '×' + last.reward + ' säkrad · ' : '') + 'Vaknar om ' + hud.countdown + ' s' : 'Alla väktare besegrade · ×10'}</small>
+      {boss && <em style={{ width: (1 - progress / enemy.goal) * 100 + '%' }} />}</div>
+    {boss && <b>{index === 3 ? 1000 - progress + ' HP' : progress + '/' + enemy.goal}</b>}
+  </div>
+}
+
 function MissionPanel({ hud }) {
   return <section className="pinball-panel pinball-missions" aria-label="Utmaningar">
     <h2>Utmaningar</h2>
+    <article><h3>Norrlands väktare</h3>
+      {GUARDIANS.slice(0, 3).map((enemy, i) => <p key={enemy.name}><strong>{hud.victories > i && '✓ '}{enemy.name} · ×{enemy.reward}</strong><br/>{enemy.task}</p>)}
+      <p>Varje seger höjer din grundbonus resten av omgången. Besegra alla tre för att väcka den sista väktaren.</p>
+    </article>
     <article>
       <header><h3>Aurora Multiball</h3>{hud.multiballs > 0 && <span className="pinball-unlocked">✓ {hud.multiballs}</span>}</header>
-      <p>Träffa Start, Vänd och Under för att få tre kulor i spel.</p>
+      <p>Tänd Start, Vänd och Under med en kula i spel. Kör sedan en ramp när nedräkningen är klar. {hud.wait ? hud.wait + ' s kvar.' : hud.bumperMask === 7 && 'Sikta på en ramp nu!'}</p>
       <ul className="pinball-mission-lights" aria-label="Träffade bumprar">
         {PINBALL_BUMPERS.map((bumper, index) => <li key={bumper.label} data-lit={Boolean(hud.bumperMask & (1 << index))}>{bumper.label}</li>)}
       </ul>
@@ -129,13 +156,13 @@ function Leaderboard({ board, boardError, reload, preview, scope, setScope, ghos
   </section>
 }
 
-export default function PinballGame({ code, onBack, preview = false, request = apiRequest }) {
+export default function PinballGame({ code, onBack, preview = false, unlimited = false, request = apiRequest }) {
   const game = useRef(null), surface = useRef(null), machine = useRef(null), fullscreenButton = useRef(null)
   const renderer = useRef(null), held = useRef(new Map()), phaseRef = useRef('intro')
   const resetClock = useRef(false)
   const phaseEnded = useRef(false), boardRequest = useRef(null), mounted = useRef(false), pending = useRef(null), saveLock = useRef(false)
   const cue = useRef({ text: '', until: 0 }), fullscreenBusy = useRef(false)
-  if (!game.current) game.current = createPinballGame()
+  if (!game.current) game.current = createPinballGame({ practice: preview && unlimited })
   const [phase, setPhase] = useState('intro')
   const [hud, setHud] = useState(() => snapshot(game.current))
   const [callout, setCallout] = useState('')
@@ -276,10 +303,12 @@ export default function PinballGame({ code, onBack, preview = false, request = a
           const events = current.events.splice(0)
           graphics.effects(events, now)
           for (const event of events) audio.current?.hit(event)
-          const announcement = events.find(event => event.type === 'auroraDouble' || event.type === 'midnight') ?? events.find(event => event.type === 'ramp') ?? events.findLast(event => cues[event.type] || event.type === 'loop')
+          const announcement = events.find(event => event.type === 'victory' || event.type === 'guardian') ?? events.find(event => event.type === 'auroraDouble' || event.type === 'midnight') ?? events.find(event => event.type === 'ramp') ?? events.findLast(event => cues[event.type] || event.type === 'loop')
           if (announcement) {
             const label = PINBALL_LOOPS.find(loop => loop.id === announcement.loopId)?.label
-            cue.current = { text: announcement.type === 'ramp' ? label + ' upplåst!' : label ? label + '!' : cues[announcement.type], until: now + 3200 }
+            cue.current = { text: announcement.type === 'victory' ? GUARDIANS[current.victories - 1].name + ' besegrad! ×' + GUARDIANS[current.victories - 1].reward
+              : announcement.type === 'guardian' ? (current.boss?.index === 3 ? 'Ragnarök · Fem kulor!' : current.boss?.index === 2 ? 'Storsjöodjuret · Tre kulor!' : current.boss?.index === 1 ? 'Snöflingorna fryser!' : 'Bjärven ryter!')
+              : announcement.type === 'ramp' ? label + ' upplåst!' : label ? label + '!' : cues[announcement.type], until: now + 3200 }
             setCallout(cue.current.text)
           }
           if (preferences.current.haptic && events.some(event => ['ice', 'pop', 'auroraDouble', 'rampShot', 'isfall', 'iceOpen', 'loop', 'jackpot', 'diamond', 'midnight', 'multiball', 'tilt'].includes(event.type))) {
@@ -318,10 +347,12 @@ export default function PinballGame({ code, onBack, preview = false, request = a
     machine.current?.focus({ preventScroll: true })
   }
 
+  const practice = preview && unlimited
   const start = () => {
+    if (practice) setTestBest(best => Math.max(best, game.current.score))
     if (saveLock.current) return
     clearHeld()
-    game.current = createPinballGame()
+    game.current = createPinballGame({ practice: preview && unlimited })
     renderer.current?.reset()
     phaseEnded.current = false
     pending.current = null
@@ -478,7 +509,7 @@ export default function PinballGame({ code, onBack, preview = false, request = a
   const firstBall = phase === 'intro'
 
   return <section className="pinball-page" data-mode={hud.mode} data-focus={phoneFocus} data-fullscreen={fullscreen} data-motion={effects}
-    style={{ '--pinball-aurora-strength': .22 + (hud.multiplier - 1) * .14, '--pinball-aurora-hue': (hud.multiplier - 1) * 21 + 'deg' }}>
+    style={{ '--pinball-aurora-strength': Math.min(1, .22 + (hud.multiplier - 1) * .14), '--pinball-aurora-hue': (hud.multiplier - 1) * 21 + 'deg' }}>
     <div className="pinball-page-header">
       <button type="button" className="pinball-back" onClick={onBack}>← Tillbaka</button>
       <h1>Norrlandsmästerskapen</h1>
@@ -491,11 +522,11 @@ export default function PinballGame({ code, onBack, preview = false, request = a
         onKeyDown={keyDown} onKeyUp={event => release(event.code)} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) clearHeld() }}>
         <div className="pinball-machine-inner">
           <div className="pinball-display">
-            <div className="pinball-digits"><span>Poäng</span><strong>{formatPinballScore(hud.score)}</strong></div>
+            <div className="pinball-digits" data-long={hud.score >= 100000}><span>Poäng</span><strong>{formatPinballScore(hud.score)}</strong></div>
             <div className="pinball-multiplier"><span>Multiplikator</span><strong>×{hud.multiplier}</strong></div>
-            <div className="pinball-balls" aria-label={'Kula ' + hud.number + ' av ' + PINBALL_BALLS}>
+            <div className="pinball-balls" aria-label={practice ? 'Obegränsat med kulor' : 'Kula ' + hud.number + ' av ' + PINBALL_BALLS}>
               <span>Kulor</span><span className="pinball-ball-lights" aria-hidden="true">
-                {Array.from({ length: PINBALL_BALLS }, (_, index) => <i key={index} data-used={index + 1 < hud.number} />)}
+                {practice ? <strong>∞</strong> : Array.from({ length: PINBALL_BALLS }, (_, index) => <i key={index} data-used={index + 1 < hud.number} />)}
               </span>
             </div>
             <button type="button" ref={fullscreenButton} className="pinball-expand" onClick={toggleFullscreen}
@@ -508,6 +539,7 @@ export default function PinballGame({ code, onBack, preview = false, request = a
             <div className="pinball-ghost-track" style={{ '--pinball-ghost-fill': Math.min(100, hud.score / rival.score * 100) + '%' }} />
             <span>◈ {rival.displayName}</span><strong>{gap === 0 ? 'Lika' : formatPinballScore(Math.abs(gap)) + (gap < 0 ? ' kvar' : ' före')}</strong>
           </div>}
+          <GuardianBar hud={hud} />
           <div className="pinball-stage">
             <div ref={surface} className="pinball-stage-view" role="img" aria-label="Spelplan med två glasramper, tre loopar, två fjällpass till isvaken, sex bumprar och flipperarmar" />
             <div className="pinball-play-status" aria-live="polite">
@@ -516,10 +548,12 @@ export default function PinballGame({ code, onBack, preview = false, request = a
             {(phase === 'paused' || phase === 'over') && <div className="pinball-overlay">
               <div>
                 {phase === 'paused' ? <>
-                  <h2>Paus</h2><button type="button" className="pinball-primary" onClick={resume}>Fortsätt spela <span aria-hidden="true">▶</span></button>
+                  <h2>Paus</h2>
+                  {practice && <button type="button" className="pinball-primary" onClick={start}>Börja om</button>}<button type="button" className="pinball-primary" onClick={resume}>Fortsätt spela <span aria-hidden="true">▶</span></button>
                 </> : <>
                   <p className="pinball-kicker">{record ? 'Nytt personbästa' : 'Omgången är slut'}</p>
                   <h2 className="pinball-final-score">{formatPinballScore(hud.score)}</h2>
+                  {hud.victories > 0 && <p>{hud.victories === 4 ? '🐉 Ragnaröks besegrare' : hud.victories + ' av 3 väktare besegrade'}</p>}
                   <p>Högsta multiplikator ×{hud.maxMultiplier} · {hud.multiballs} multiball</p>
                   {saveMessage && <p role="status">{saveMessage}</p>}
                   {pending.current && !saving && <button type="button" className="pinball-retry" onClick={save}>Försök spara igen</button>}
@@ -533,7 +567,7 @@ export default function PinballGame({ code, onBack, preview = false, request = a
               : hud.iceOpen ? <span>Isfallet · {hud.iceSeconds ? hud.iceSeconds + ' s' : 'På väg!'}</span>
               : <span data-mode-label={hud.mode}>{PINBALL_MODE_NAMES[hud.mode]} {hud.modeSeconds > 0 && <small>{hud.modeSeconds} s</small>}</span>}
             <span>{active && hud.ready ? 'Håll och släpp för att skjuta' : active && hud.chance ? <strong>Dubbel {hud.chance.next === 1 ? '←' : '→'} {hud.chance.seconds} s</strong> : active && hud.snowHits ? <strong>❄ {hud.snowHits}/3</strong> : <>Rekord <strong>{best ? formatPinballScore(best) : '–'}</strong></>}</span>
-            <span aria-label="Återstående speltid">{displayTime(hud.seconds)}</span>
+            {practice ? <span>Fri tid</span> : <span aria-label="Återstående speltid">{displayTime(hud.seconds)}</span>}
           </div>
           <div className="pinball-buttons" role="group" aria-label="Spelkontroller" onContextMenu={event => event.preventDefault()}>
             <button type="button" data-pinball-control={PINBALL_LEFT} className="pinball-flipper left" aria-label="Vänster flipper" disabled={!active || hud.tilted} {...controlEvents(PINBALL_LEFT)}><i aria-hidden="true" /><span>Vänster</span></button>
@@ -566,13 +600,13 @@ export default function PinballGame({ code, onBack, preview = false, request = a
         </div>
       </div>
       <Leaderboard board={board} boardError={boardError} reload={reload} preview={preview} scope={scope} setScope={setScope}
-        ghost={ghost} setGhost={setGhost} rivals={rivals} testBest={testBest} />
+        ghost={ghost} setGhost={setGhost} rivals={rivals} testBest={practice ? Math.max(testBest, hud.score) : testBest} />
     </div>
     <details className="pinball-help">
       <summary>Så spelar du</summary>
       <p><kbd>←</kbd> och <kbd>→</kbd> styr dina flippers. Håll <kbd>Mellanslag</kbd> och släpp för att skjuta. <kbd>T</kbd> knuffar bordet och <kbd>P</kbd> pausar. På mobilen använder du knapparna under spelplanen.</p>
       <p>Håll upp en flipper för att fånga kulan. Släpp och tryck igen tidigt för att skjuta diagonalt, eller vänta tills kulan når spetsen för att sikta på samma sida. Prickarna visar riktningen. Kulan skjuts ut automatiskt om den rullar tillbaka i startrännan.</p>
-      <p>Knuffa sparsamt. När tiltmätaren fylls låser sig flippers tills du får nästa kula. Träffa tätt för att bygga multiplikatorn till ×6. Du har tre kulor och upp till fem minuters speltid.</p>
+      <p>Knuffa sparsamt. När tiltmätaren fylls låser sig flippers tills du får nästa kula. Träffa tätt för att bygga multiplikatorn till ×6. {practice ? 'Tränartestet har obegränsat med kulor och fri speltid.' : 'Du har tre kulor och upp till fem minuters speltid.'}</p>
     </details>
   </section>
 }

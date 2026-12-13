@@ -1,3 +1,6 @@
+import { buildGuardians } from './pinball-guardians.js'
+import { paintWeather } from './pinball-weather.js'
+import { GUARDIANS } from './pinball-engine.js'
 import {
   ACESFilmicToneMapping, AdditiveBlending, CanvasTexture, Color, DirectionalLight, EquirectangularReflectionMapping, HemisphereLight,
   Matrix4, Mesh, MeshBasicMaterial, PCFShadowMap, PerspectiveCamera, PMREMGenerator, PointLight, RingGeometry, Scene, SRGBColorSpace, TextureLoader,
@@ -21,7 +24,7 @@ const ivory = new Color('#daefff')
 const sky = new Color('#b9deff')
 const ice = new Color('#52dfff')
 const frost = new Color('#f2faff')
-const dramatic = new Set(['auroraDouble', 'ramp', 'iceOpen', 'isfall', 'combo', 'multiball', 'diamond', 'midnight', 'tilt', 'nudge'])
+const dramatic = new Set(['guardian', 'victory', 'strike', 'auroraDouble', 'ramp', 'iceOpen', 'isfall', 'combo', 'multiball', 'diamond', 'midnight', 'tilt', 'nudge'])
 const bigHits = new Set(['auroraDouble', 'ramp', 'iceOpen', 'isfall', 'combo', 'jackpot', 'orbit', 'loop', 'multiball', 'diamond', 'midnight'])
 
 function studioEnvironment(renderer) {
@@ -142,6 +145,8 @@ function cabinetView(surface, canvas, gl) {
   renderer.shadowMap.needsUpdate = true
 
   const scene = new Scene()
+  const animateGuardians = buildGuardians(scene)
+  const hues = GUARDIANS.map(item => new Color(item.color))
   const environment = studioEnvironment(renderer)
   scene.environment = environment.texture
   scene.environmentIntensity = 1.1
@@ -197,6 +202,7 @@ function cabinetView(surface, canvas, gl) {
     if (!ctx) return
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
     ctx.clearRect(0, 0, width, height)
+    paintWeather(ctx, game, width, height, motion)
     for (const ball of game.balls) {
       const sight = pinballSight(game, ball)
       if (!sight) continue
@@ -255,13 +261,16 @@ function cabinetView(surface, canvas, gl) {
     if (!width || !height) return
     const next = pinballMode(game)
     if (mode !== next) { mode = next; fade = 1 }
-    const variant = game.tick < game.rushUntil ? ice : mode === 'aurora' && pinballMultiplier(game) >= 4 ? colors.multiball : colors[mode]
+    animateGuardians(game, motion)
+    const hue = hues[game.boss?.index ?? game.victories - 1]
+    const variant = hue ?? (game.tick < game.rushUntil ? ice : mode === 'aurora' && pinballMultiplier(game) >= 4 ? colors.multiball : colors[mode])
     tone.lerp(variant, motion ? .09 : 1)
     fade *= .9
-    const midnight = mode === 'midnight', diamond = mode === 'diamond', multiball = mode === 'multiball'
+    const midnight = mode === 'midnight', diamond = mode === 'diamond' || game.boss?.index === 3, multiball = mode === 'multiball'
     const deck = cabinet.deck
     deck.summer.value += ((midnight ? 1 : 0) - deck.summer.value) * .13
     deck.night.value += ((diamond ? 1 : 0) - deck.night.value) * .13
+    if (game.boss?.index === 3) deck.night.value = 1
     if (!motion) {
       deck.summer.value = Number(midnight)
       deck.night.value = Number(diamond)
@@ -273,13 +282,14 @@ function cabinetView(surface, canvas, gl) {
     lights.main.intensity = 2.59 - deck.night.value * 1.69
     lights.main.color.copy(ivory).lerp(sun, deck.summer.value * .62)
     lights.rim.color.copy(tone)
-    lights.rim.intensity = 1.7 + pinballMultiplier(game) * .17 + fade
+    lights.rim.intensity = 1.7 + Math.min(6, pinballMultiplier(game)) * .17 + fade
     lights.practical.color.copy(tone)
     const jackpotFlash = motion ? hitGlow('jackpot', time) : 0
     lights.practical.intensity = (diamond ? 32000 : 47000) + 58000 * jackpotFlash
     cabinet.arrows.color.copy(tone).lerp(ivory, Math.min(.38, pinballMultiplier(game) * .038 + fade * .24))
     cabinet.cabinetLight.color.copy(tone).lerp(ivory, .29)
-    cabinet.drawRaceDisplay(mode, game.targetMask)
+    const targetMask = game.boss?.index === 0 ? game.boss.mask : game.targetMask
+    cabinet.drawRaceDisplay(mode, targetMask)
     const dramaticHit = lastHits.findLast(event => bigHits.has(event.type))
     for (const [index, wave] of waves.entries()) {
       const age = dramaticHit ? (time - dramaticHit.at - index * 106) / 760 : -1
@@ -296,9 +306,12 @@ function cabinetView(surface, canvas, gl) {
       const lit = Number(Boolean(game.bumperMask & bit))
       const strike = Math.max(0, (flash - .72) / .28)
       bumper.head.position.y = -4.8 * strike * strike
-      bumper.lens.emissiveIntensity = .12 + lit * .11 + flash * .38
+      const altered = type === 'pop' && game.boss?.index < 2
+      bumper.lens.emissive.copy(altered ? hue : bumper.baseColor)
+      bumper.lens.emissiveIntensity = (altered ? .95 : .12) + lit * .11 + flash * .38
       bumper.band.emissive.copy(bumper.baseColor).lerp(tone, diamond ? .72 : .17)
-      bumper.band.emissiveIntensity = .52 + lit * .92 + flash * 1.65
+      if (altered) bumper.band.emissive.copy(hue)
+      bumper.band.emissiveIntensity = (altered ? 1.65 : .52) + lit * .92 + flash * 1.65
       bumper.glow.material.color.copy(bumper.band.emissive)
       bumper.glow.material.opacity = .29 + lit * .38 + flash * .4
     }
@@ -317,7 +330,7 @@ function cabinetView(surface, canvas, gl) {
     }
     cabinet.jackpot.frost.emissiveIntensity = .42 + jackpotFlash * .85
     for (const [index, target] of cabinet.targets.entries()) {
-      const lit = Boolean(game.targetMask & (1 << index))
+      const lit = Boolean(targetMask & (1 << index))
       target.bulb.color.copy(lit ? gold : target.tint)
       target.bulb.emissive.copy(lit ? gold : target.tint)
       target.bulb.emissiveIntensity = lit ? 1.4 : .15

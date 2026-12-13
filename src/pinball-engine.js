@@ -6,8 +6,8 @@ export const PINBALL_HEIGHT = 810
 export const PINBALL_STEP = 1 / 120
 export const PINBALL_ROUND_SECONDS = 300
 export const PINBALL_BALLS = 3
-export const PINBALL_MAX_SCORE = 100000
-export const PINBALL_REPLAY_VERSION = 11
+export const PINBALL_MAX_SCORE = 10_000_000
+export const PINBALL_REPLAY_VERSION = 12
 export const PINBALL_LEFT = 0
 export const PINBALL_RIGHT = 1
 export const PINBALL_LAUNCH = 2
@@ -107,13 +107,14 @@ const newBall = (x, y, vx = 0, vy = 0, parked = false) => ({ x, y, vx, vy, spin:
 const parkedBall = () => newBall(518, 749, 0, 0, true)
 const newFlipper = (x, direction, version) => ({ x, y: 720, direction, length: version >= 11 ? 82 : version === 10 ? 84 : version === 9 ? 86 : 79, lift: 0, delta: 0, triggerUntil: 0 })
 
-export function createPinballGame({ record = true, replayVersion = PINBALL_REPLAY_VERSION } = {}) {
+export function createPinballGame({ record = true, practice = false, replayVersion = PINBALL_REPLAY_VERSION } = {}) {
   return {
-    tick: 0, remainder: 0, status: 'playing', score: 0, ballNumber: 1, balls: [parkedBall()],
+    practice, tick: 0, remainder: 0, status: 'playing', score: 0, ballNumber: 1, balls: [parkedBall()],
     flippers: [newFlipper(replayVersion >= 3 ? 158 : 166, 1, replayVersion), newFlipper(replayVersion >= 3 ? 371 : 363, -1, replayVersion)], controls: [false, false, false, false],
     chargeAt: null, saveUntil: 0, saveUsed: false, tilt: 0, tiltedAt: null, lastNudge: -Infinity,
     bumperMask: 0, targetMask: 0, orbitMask: 0, multiballs: 0, midnightRuns: 0, diamondRuns: 0,
     liveTicks: 0, distanceMask: 0,
+    boss: null, victories: 0, nextBoss: ticks(12), multiballReadyAt: ticks(20),
     rampTimes: ALL_ROUTES.map(() => null),
     snowHits: 0, iceUntil: 0, rushUntil: 0, iceRuns: 0,
     lastOrbit: null, replayVersion, loopCounts: ALL_ROUTES.map(() => 0),
@@ -126,7 +127,57 @@ export function createPinballGame({ record = true, replayVersion = PINBALL_REPLA
 export const validPinballScore = score => Number.isSafeInteger(score) && score > 0 && score <= PINBALL_MAX_SCORE
 export const pinballReady = game => game.status === 'playing' && game.balls.length === 1 && game.balls[0].parked
 export const pinballCharge = game => game.chargeAt == null ? 0 : clamp((game.tick - game.chargeAt) / ticks(1.15), 0, 1)
-export const pinballMultiplier = game => game.tick < game.comboUntil ? Math.min(6, 1 + Math.floor(game.streak / 2)) : 1
+export const GUARDIANS = [
+  { name: 'Bjärven', goal: 5, reward: 2, color: '#ff5037', task: 'Tänd fem olika distanser' },
+  { name: 'Frostjätten', goal: 3, reward: 3, color: '#47caff', task: 'Kör tre ramper' },
+  { name: 'Storsjöodjuret', goal: 3, reward: 5, color: '#1bf7b8', task: 'Träffa det rörliga odjuret' },
+  { name: 'Ragnarök', goal: 1000, reward: 10, color: '#ec74ff', task: 'Träffa draken eller kör ramper' },
+]
+export const pinballMultiplier = game => (GUARDIANS[game.victories - 1]?.reward ?? 1) *
+  (game.tick < game.comboUntil ? Math.min(6, 1 + Math.floor(game.streak / 2)) : 1)
+
+export function guardianPosition(game) {
+  const boss = game.boss
+  if (!boss) return null
+  const age = (game.liveTicks - boss.start) * PINBALL_STEP
+  if (boss.index < 2) {
+    const fly = clamp((age - 1.4) / .95, 0, 1)
+    return { x: 264, y: 482 - 387 * fly * fly * (3 - 2 * fly), radius: 34 }
+  }
+  const phase = boss.index === 2 ? boss.progress : 2
+  const t = Math.max(0, age - 1.4)
+  return { x: 264 + (78 + phase * 15) * Math.sin(t * (1.45 + phase * .42)),
+    y: 482 + 18 * Math.sin(t * 3), radius: boss.index === 3 ? 36 : 32 - phase * 4 }
+}
+
+function startGuardian(game) {
+  const index = game.victories
+  game.boss = { index, start: game.liveTicks, progress: 0, mask: 0, immuneUntil: game.tick + ticks(.75) }
+  if (index >= 2) activateMultiball(game, index === 3 ? 5 : 3)
+  emit(game, 'guardian', 264, 482)
+}
+
+function damageGuardian(game, damage, x, y) {
+  const boss = game.boss
+  boss.progress += damage
+  if (boss.progress < GUARDIANS[boss.index].goal) {
+    emit(game, 'wound', x, y)
+    return
+  }
+  game.boss = null
+  game.victories++
+  game.nextBoss = game.liveTicks + ticks(8)
+  const bonus = [500, 1000, 10000, 25000][boss.index]
+  scoreHit(game, 'victory' + boss.index, 'victory', x, y, bonus)
+  game.slowUntil = game.tick + ticks(.65)
+}
+
+function rampCleared(game, ball) {
+  if (game.replayVersion < 12) return
+  if (game.boss?.index === 1) damageGuardian(game, 1, ball.x, ball.y)
+  else if (game.boss?.index === 3) damageGuardian(game, 100, ball.x, ball.y)
+  if (game.bumperMask === allBumpers && game.liveTicks >= game.multiballReadyAt && game.balls.length === 1) activateMultiball(game)
+}
 // An occupied ramp always stays on the table until its ball exits.
 export function iceRampOpen(game) {
   const riding = game.balls.find(ball => ball.loop?.id === 0 || ball.loop?.id === ICE_INDEX)
@@ -188,7 +239,7 @@ function nudge(game) {
 
 export function setPinballControl(game, control, down) {
   if (game.status !== 'playing' || game.controls[control] === down) return
-  if (game.inputs && game.inputs.length <= maxInputs) game.inputs.push([game.tick, control, Number(down)])
+  if (!game.practice && game.inputs && game.inputs.length <= maxInputs) game.inputs.push([game.tick, control, Number(down)])
   game.controls[control] = down
   if (control < PINBALL_LAUNCH && down) game.flippers[control].triggerUntil = game.tick + ticks(.065)
   if (control === PINBALL_NUDGE && down) nudge(game)
@@ -206,7 +257,7 @@ function scoreHit(game, id, type, x, y, points, loopId) {
   const multiplier = pinballMultiplier(game)
   game.maxMultiplier = Math.max(game.maxMultiplier, multiplier)
   const modeBonus = game.tick < game.rushUntil ? 4 : game.tick < game.diamondUntil ? 3 : game.tick < game.midnightUntil ? 2 : 1
-  const earned = Math.min(points * multiplier * modeBonus, PINBALL_MAX_SCORE - game.score)
+  const earned = Math.min(points * multiplier * modeBonus, (game.replayVersion >= 12 ? PINBALL_MAX_SCORE : 100000) - game.score)
   game.score += earned
   emit(game, type, x, y, earned, loopId)
   if (game.streak === 10) {
@@ -216,10 +267,13 @@ function scoreHit(game, id, type, x, y, points, loopId) {
   return true
 }
 
-function activateMultiball(game) {
+function activateMultiball(game, count = 3) {
   game.bumperMask = 0
-  if (game.balls.length > 1) return
-  game.balls.push(newBall(207, 296, -260, -390), newBall(319, 296, 260, -390))
+  if (game.balls.length >= count) return
+  const extra = [newBall(207, 296, -260, -390), newBall(319, 296, 260, -390),
+    newBall(127, 411, 205, -470), newBall(401, 411, -205, -470)]
+  game.balls.push(...extra.slice(0, count - game.balls.length))
+  game.multiballReadyAt = game.liveTicks + ticks(25)
   game.multiballs += 1
   game.slowUntil = game.tick + ticks(.62)
   emit(game, 'multiball', 264, 281)
@@ -253,6 +307,7 @@ function unlockPasses(game) {
 export function rampProgress(game, index) {
   if (game.replayVersion >= 8) {
     if (index === 1 || index === 2 || game.balls.some(ball => ball.loop?.id === index)) return 1
+    if (game.boss && (index === 0 || index === ICE_INDEX) && game.liveTicks - game.boss.start < ticks(2.4)) return 0
     if (index === ICE_INDEX) return iceRampOpen(game) ? clamp((game.tick - game.iceUntil + ticks(20)) / ticks(1), 0, 1) : 0
     if (index === 0) {
       if (iceRampOpen(game) || game.tick >= game.midnightUntil) return 0
@@ -271,6 +326,10 @@ export function rampProgress(game, index) {
 function hitTarget(game, index) {
   const { x, y } = PINBALL_TARGETS[index]
   if (!scoreHit(game, 'target' + index, 'target', x, y, 9 + index * 2)) return
+  if (game.boss?.index === 0 && !(game.boss.mask & (1 << index))) {
+    game.boss.mask |= 1 << index
+    damageGuardian(game, 1, x, y)
+  }
   game.targetMask |= 1 << index
   if (game.replayVersion >= 8) {
     game.distanceMask |= 1 << index
@@ -454,6 +513,7 @@ function rollThroughLoop(game, ball) {
   if (travel.id === ICE_INDEX) {
     game.iceUntil = 0
     if (scoreHit(game, 'isfall', 'isfall', ball.x, ball.y, loop.bonus)) {
+      rampCleared(game, ball)
       game.loopCounts[ICE_INDEX]++
       game.iceRuns++
       game.rushUntil = game.tick + ticks(12)
@@ -464,6 +524,7 @@ function rollThroughLoop(game, ball) {
     return
   }
   if (scoreHit(game, 'loop-' + loop.id, 'loop', ball.x, ball.y, loop.bonus, loop.id)) {
+    rampCleared(game, ball)
     game.loopCounts[travel.id] += 1
     if (travel.offset != null) {
       if (doubleChance(game)?.next === travel.id) {
@@ -541,11 +602,15 @@ function playBall(game, ball, flipperSegments) {
   for (let index = 0; index < PINBALL_BUMPERS.length; index += 1) {
     const bumper = PINBALL_BUMPERS[index]
     if (collideCircle(ball, bumper, powered ? (relaxed ? 450 : controlled ? 490 : 600) : 0) && scoreHit(game, 'bumper' + index, 'ice', bumper.x, bumper.y, 11)) {
-      game.bumperMask |= 1 << index
-      if (game.bumperMask === allBumpers) activateMultiball(game)
+      if (game.replayVersion < 12 || game.balls.length === 1) game.bumperMask |= 1 << index
+      if (game.replayVersion < 12 && game.bumperMask === allBumpers) activateMultiball(game)
     }
   }
   if (loopsEnabled) for (const [index, bumper] of PINBALL_POP_BUMPERS.entries()) {
+    if (game.boss?.index === 1) {
+      collideCircle(ball, bumper, 0)
+      continue
+    }
     if (!collideCircle(ball, bumper, powered ? (relaxed ? 360 : controlled ? 395 : 495) : 0)) continue
     if (!scoreHit(game, 'pop-' + index, 'pop', bumper.x, bumper.y, 6)) continue
     if (game.replayVersion < 6 || game.tick < game.rushUntil || game.tick < game.iceUntil || iceRampOpen(game)) continue
@@ -553,6 +618,13 @@ function playBall(game, ball, flipperSegments) {
       game.snowHits = 0
       game.iceUntil = game.tick + ticks(20)
       emit(game, 'iceOpen', 264, 465)
+    }
+  }
+  if (game.boss?.index >= 2 && game.tick >= game.boss.immuneUntil && powered) {
+    const enemy = guardianPosition(game)
+    if (collideCircle(ball, enemy, 380) && scoreHit(game, 'guardian', 'strike', enemy.x, enemy.y, 100)) {
+      game.boss.immuneUntil = game.tick + ticks(.65)
+      damageGuardian(game, game.boss.index === 3 ? 200 : 1, enemy.x, enemy.y)
     }
   }
   if (collideCircle(ball, PINBALL_JACKPOT, powered ? 360 : 0)) hitJackpot(game)
@@ -614,7 +686,7 @@ function drain(game) {
     emit(game, 'saved', 264, 748)
     return
   }
-  if (game.ballNumber === PINBALL_BALLS) {
+  if (!game.practice && game.ballNumber === PINBALL_BALLS) {
     game.status = 'over'
     return
   }
@@ -633,7 +705,7 @@ function drain(game) {
 
 function step(game) {
   game.tick += 1
-  if (game.tick >= maxTicks) {
+  if (!game.practice && game.tick >= maxTicks) {
     game.status = 'over'
     return
   }
@@ -653,6 +725,9 @@ function step(game) {
   if (pinballReady(game)) return
   if (game.replayVersion >= 8) {
     game.liveTicks++
+    if (game.replayVersion >= 12 && !game.boss && game.victories < GUARDIANS.length &&
+        game.liveTicks >= game.nextBoss && game.tiltedAt === null &&
+        !game.balls.some(ball => ball.loop?.id === 0 || ball.loop?.id === ICE_INDEX)) startGuardian(game)
     if (RAMP_STEPS.some(step => game.liveTicks === ticks(step.seconds))) unlockPasses(game)
   }
   const segments = game.flippers.map(flipper => {
@@ -710,12 +785,17 @@ export function advancePinball(game, seconds) {
 }
 
 export function pinballReplay(game) {
+  if (game.practice) return null
   return { version: game.replayVersion, ticks: game.tick, inputs: game.inputs }
 }
 
 // Scores are recomputed from input changes, in fixed ticks independent of device frame rate.
 export function verifyPinballReplay(replay) {
-  if (![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, PINBALL_REPLAY_VERSION].includes(replay?.version) || !Number.isSafeInteger(replay.ticks)
+  return verifyPinballResult(replay)?.score ?? null
+}
+
+export function verifyPinballResult(replay) {
+  if (![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, PINBALL_REPLAY_VERSION].includes(replay?.version) || !Number.isSafeInteger(replay.ticks)
     || replay.ticks < 1 || replay.ticks > maxTicks || !Array.isArray(replay.inputs)
     || replay.inputs.length < 2 || replay.inputs.length > maxInputs) return null
   let previousTick = -1
@@ -735,5 +815,5 @@ export function verifyPinballReplay(replay) {
     }
     step(game)
   }
-  return game.tick === replay.ticks && game.status === 'over' && validPinballScore(game.score) ? game.score : null
+  return game.tick === replay.ticks && game.status === 'over' && validPinballScore(game.score) ? { score: game.score, victories: game.victories } : null
 }

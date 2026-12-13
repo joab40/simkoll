@@ -1002,7 +1002,7 @@ export function buildPinballCabinet(parent, printTexture) {
   const arrows = makeShotArrows(loops)
   const ballMaterial = new MeshPhysicalMaterial({ color: '#eaf5ff', metalness: .97, roughness: .14, clearcoat: .57 })
   const ballGeometry = new SphereGeometry(9.3, 20, 14)
-  const balls = Array.from({ length: 3 }, () => {
+  const balls = Array.from({ length: 5 }, () => {
     const ball = mesh(parent, ballGeometry, ballMaterial)
     ball.visible = false
     const shadow = flatPlane(parent, 32, 29, new MeshBasicMaterial({
