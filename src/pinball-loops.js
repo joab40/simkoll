@@ -61,6 +61,14 @@ export const PINBALL_LOOPS = [
   { ...makeRoute('ostpasset', 'Östpasset', '#ffbc37', mountainPass.map(([x, y, h]) => [528 - x, y, h]), 30), jackpot: true },
 ]
 
+export const ICE_ROUTE = makeRoute('isfall', 'Isfallet', '#48ffec', [
+  [264, 616, 8], [284, 603, 16], [313, 589, 29], [323, 565, 41],
+  [310, 545, 50], [285, 542, 54], [248, 557, 52], [219, 553, 43],
+  [205, 530, 34], [208, 501, 24], [228, 476, 18], [264, 465, 8],
+], 100)
+export const ICE_INDEX = PINBALL_LOOPS.length
+export const ALL_ROUTES = [...PINBALL_LOOPS, ICE_ROUTE]
+
 export const PINBALL_POP_BUMPERS = [
   { x: 195, y: 329, radius: 23, label: '❄', color: '#58eaff' },
   { x: 264, y: 352, radius: 25, label: '❄', color: '#61cafa' },

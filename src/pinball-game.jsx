@@ -4,7 +4,7 @@ import { enterBalanceFullscreen, exitBalanceFullscreen } from './balance-fullscr
 import {
   advancePinball, createPinballGame, PINBALL_BALLS, PINBALL_BUMPERS, PINBALL_KEY, PINBALL_LAUNCH, PINBALL_LEFT,
   PINBALL_NUDGE, PINBALL_RIGHT, PINBALL_ROUND_SECONDS, PINBALL_STEP, PINBALL_TARGETS, pinballCharge,
-  pinballMode, pinballMultiplier, pinballReady, pinballReplay, setPinballControl, validPinballScore,
+  iceRampOpen, pinballMode, pinballMultiplier, pinballReady, pinballReplay, setPinballControl, validPinballScore,
 } from './pinball-engine.js'
 import { formatPinballScore } from './pinball-art.js'
 import { PINBALL_LOOPS } from './pinball-loops.js'
@@ -17,6 +17,8 @@ const controls = {
   Space: PINBALL_LAUNCH, ArrowUp: PINBALL_LAUNCH, KeyT: PINBALL_NUDGE, ArrowDown: PINBALL_NUDGE,
 }
 const cues = {
+  iceOpen: 'Isfallet öppet · Sikta i mitten!',
+  isfall: 'Isrush · Fyrdubbel poäng!',
   jackpot: 'Isvak · Jackpot!',
   saved: 'Kulräddning! Skjut iväg kulan igen.',
   combo: '×6-kombo!',
@@ -30,6 +32,9 @@ function snapshot(game) {
   const mode = pinballMode(game)
   const modeUntil = mode === 'diamond' ? game.diamondUntil : mode === 'midnight' ? game.midnightUntil : game.tick
   return {
+    snowHits: game.snowHits, iceRuns: game.iceRuns, iceOpen: iceRampOpen(game),
+    iceSeconds: Math.max(0, Math.ceil((game.iceUntil - game.tick) * PINBALL_STEP)),
+    rushSeconds: Math.max(0, Math.ceil((game.rushUntil - game.tick) * PINBALL_STEP)),
     score: game.score, number: game.ballNumber, multiplier: pinballMultiplier(game), maxMultiplier: game.maxMultiplier,
     charge: pinballCharge(game), ready: pinballReady(game), tilt: game.tilt, tilted: game.tiltedAt !== null,
     bumperMask: game.bumperMask, targetMask: game.targetMask, loopCounts: [...game.loopCounts],
@@ -51,6 +56,13 @@ function MissionPanel({ hud }) {
       <p>Träffa Start, Vänd och Under för att få tre kulor i spel.</p>
       <ul className="pinball-mission-lights" aria-label="Träffade bumprar">
         {PINBALL_BUMPERS.map((bumper, index) => <li key={bumper.label} data-lit={Boolean(hud.bumperMask & (1 << index))}>{bumper.label}</li>)}
+      </ul>
+    </article>
+    <article>
+      <header><h3>Isfallet</h3><span className="pinball-unlocked">{hud.iceRuns > 0 && '✓ ' + hud.iceRuns}</span></header>
+      <p>Träffa snöflingorna tre gånger med samma kula. Skjut upp i mitten inom 20 sekunder för att nå bonusvaken och få ×4 i 12 sekunder.</p>
+      <ul className="pinball-mission-lights" aria-label="Träffar på snöflingor">
+        {[1, 2, 3].map(n => <li key={n} data-lit={hud.iceOpen || hud.rushSeconds > 0 || hud.snowHits >= n}>❄</li>)}
       </ul>
     </article>
     <article>
@@ -230,7 +242,7 @@ export default function PinballGame({ code, onBack, preview = false, request = a
             cue.current = { text: label ? label + '!' : cues[announcement.type], until: now + 3200 }
             setCallout(cue.current.text)
           }
-          if (preferences.current.haptic && events.some(event => ['ice', 'pop', 'loop', 'jackpot', 'diamond', 'midnight', 'multiball', 'tilt'].includes(event.type))) {
+          if (preferences.current.haptic && events.some(event => ['ice', 'pop', 'isfall', 'iceOpen', 'loop', 'jackpot', 'diamond', 'midnight', 'multiball', 'tilt'].includes(event.type))) {
             navigator.vibrate?.(events.some(event => cues[event.type] || event.type === 'tilt') ? [30, 30, 45] : 18)
           }
         }
@@ -468,8 +480,10 @@ export default function PinballGame({ code, onBack, preview = false, request = a
             </div>}
           </div>
           <div className="pinball-condition">
-            <span data-mode-label={hud.mode}>{PINBALL_MODE_NAMES[hud.mode]} {hud.modeSeconds > 0 && <small>{hud.modeSeconds} s</small>}</span>
-            <span>{active && hud.ready ? 'Håll och släpp för att skjuta' : <>Rekord <strong>{best ? formatPinballScore(best) : '–'}</strong></>}</span>
+            {hud.rushSeconds > 0 ? <span>Isrush ×4 · {hud.rushSeconds} s</span>
+              : hud.iceOpen ? <span>Isfallet · {hud.iceSeconds ? hud.iceSeconds + ' s' : 'På väg!'}</span>
+              : <span data-mode-label={hud.mode}>{PINBALL_MODE_NAMES[hud.mode]} {hud.modeSeconds > 0 && <small>{hud.modeSeconds} s</small>}</span>}
+            <span>{active && hud.ready ? 'Håll och släpp för att skjuta' : active && hud.snowHits ? <strong>❄ {hud.snowHits}/3</strong> : <>Rekord <strong>{best ? formatPinballScore(best) : '–'}</strong></>}</span>
             <span aria-label="Återstående speltid">{displayTime(hud.seconds)}</span>
           </div>
           <div className="pinball-buttons" role="group" aria-label="Spelkontroller" onContextMenu={event => event.preventDefault()}>

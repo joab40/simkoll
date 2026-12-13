@@ -1,11 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  advancePinball, createPinballGame, PINBALL_BALLS, PINBALL_BUMPERS, PINBALL_JACKPOT, PINBALL_LAUNCH,
+  advancePinball, createPinballGame, iceRampOpen, PINBALL_BALLS, PINBALL_BUMPERS, PINBALL_JACKPOT, PINBALL_LAUNCH,
   PINBALL_LEFT, PINBALL_NUDGE, PINBALL_ORBITS, PINBALL_ROUND_SECONDS, PINBALL_STEP, PINBALL_TARGETS, pinballFrameFraction, pinballMode, pinballReady,
   pinballReplay, setPinballControl, verifyPinballReplay,
 } from '../src/pinball-engine.js'
-import { PINBALL_LOOPS, PINBALL_POP_BUMPERS } from '../src/pinball-loops.js'
+import { ICE_INDEX, ICE_ROUTE, PINBALL_LOOPS, PINBALL_POP_BUMPERS } from '../src/pinball-loops.js'
 import { samplePinballBall } from '../src/pinball-playfield.js'
 
 function launch(game) {
@@ -142,4 +142,45 @@ test('physical contacts activate the three different bonus modes and slow motion
   assert.equal(diamond.diamondRuns, 1)
   assert.equal(pinballMode(diamond), 'diamond')
   assert.ok(diamond.slowUntil > diamond.tick)
+})
+
+function hitSnowflakes(game) {
+  for (const bumper of PINBALL_POP_BUMPERS) shootAt(game, bumper.x, bumper.y + bumper.radius + 11)
+}
+
+test('three snowflake hits swap the middle ramp and a last-second entry still awards Isrush', () => {
+  const game = createPinballGame()
+  hitSnowflakes(game)
+  assert.ok(iceRampOpen(game))
+  assert.equal(game.events.filter(event => event.type === 'iceOpen').length, 1)
+  game.tick = game.iceUntil - 6
+  shootAt(game, ICE_ROUTE.entry.x, ICE_ROUTE.entry.y + 23)
+  assert.ok(iceRampOpen(game))
+  assert.equal(game.balls[0].loop.id, ICE_INDEX)
+  while (game.balls[0].loop && game.tick < game.iceUntil + 200) advancePinball(game, PINBALL_STEP)
+  assert.equal(game.iceRuns, 1)
+  assert.equal(game.loopCounts[0], 0)
+  assert.equal(iceRampOpen(game), false)
+  assert.equal(game.rushUntil - game.tick, 12 / PINBALL_STEP)
+  game.comboUntil = 0
+  game.slowUntil = 0
+  shootAt(game, 264, 388)
+  assert.equal(game.events.findLast(e => e.type === 'pop').points, 24)
+  assert.equal(game.snowHits, 0)
+  game.tick = game.rushUntil
+  shootAt(game, 264, 388)
+  assert.equal(game.events.findLast(e => e.type === 'pop').points, 6)
+  assert.equal(game.snowHits, 1)
+})
+
+test('Isfallet expires without a shot and old replays retain the original table', () => {
+  for (const replayVersion of [5, 6]) {
+    const game = createPinballGame({ replayVersion })
+    hitSnowflakes(game)
+    assert.equal(iceRampOpen(game), replayVersion === 6)
+    game.tick += 20 / PINBALL_STEP
+    assert.equal(iceRampOpen(game), false)
+    shootAt(game, 245, 640)
+    assert.equal(game.balls[0].loop.id, 0)
+  }
 })

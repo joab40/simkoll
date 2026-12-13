@@ -5,7 +5,7 @@ import {
 } from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { PINBALL_BUMPERS, PINBALL_HEIGHT, PINBALL_JACKPOT, PINBALL_RAILS, PINBALL_SLINGS, PINBALL_TARGETS, PINBALL_WIDTH } from './pinball-engine.js'
-import { PINBALL_LOOPS, PINBALL_POP_BUMPERS } from './pinball-loops.js'
+import { ALL_ROUTES, ICE_INDEX, PINBALL_POP_BUMPERS } from './pinball-loops.js'
 import { paintRaceDisplay, PINBALL_BUMPER_LIGHTS, PINBALL_RAMPS } from './pinball-playfield.js'
 
 const point = (x, y, z) => new Vector3(x, y, z)
@@ -637,7 +637,7 @@ function loopTrackFrames({ id, points, jackpot }) {
     return center
   })
   const frames = trackFrames(samples, () => jackpot ? 12 : 16.8)
-  if (jackpot || id === 'isvarvet') {
+  if (jackpot || id === 'isvarvet' || id === 'isfall') {
     lowerTrackMouth(frames, 'entry')
   }
   lowerTrackMouth(frames, 'exit')
@@ -816,17 +816,18 @@ function makeRails(parent, upper, body, soft) {
 }
 
 function makeSling(parent, vertices, index, steel, color) {
-  const shape = polygon(vertices)
+  const shape = polygon(vertices.slice(0, -1))
   solid(parent, shape, 6, 3.4, steel, 0, 15, 0)
   solid(parent, shape, 3, 3, lamp('#ffad29'), 0, 18, 0)
   const plate = solid(parent, shape, 5, 2.2, enamel('#142b45', .37), 0, 22, 0)
   plate.castShadow = true
-  const led = lamp(color)
-  led.color.multiplyScalar(.3)
-  const centerX = (vertices[0][0] + vertices[1][0] + vertices[2][0]) / 3
-  const centerZ = (vertices[0][1] + vertices[1][1] + vertices[2][1]) / 3
-  const insert = polygon(vertices.slice(0, 3).map(([x, z]) => [centerX + (x - centerX) * .72, centerZ + (z - centerZ) * .8]))
+  const led = new MeshPhysicalMaterial({ color: '#10325c', metalness: .46, roughness: .2,
+    clearcoat: 1, clearcoatRoughness: .14, emissive: color, emissiveIntensity: .28 })
+  const centerX = index === 0 ? 128 : 400
+  const centerZ = 594
+  const insert = polygon(vertices.slice(0, -1).map(([x, z]) => [centerX + (x - centerX) * .81, centerZ + (z - centerZ) * .89]))
   solid(parent, insert, 1.8, .8, led, 0, 24.5, 0)
+  tube(parent, vertices.map(([x, z]) => point(x, 23, z)), 1.6, steel, 64)
   const mark = canvasTexture(192, 132, (ctx, width) => {
     ctx.strokeStyle = '#e8f9ff'
     ctx.lineWidth = 9
@@ -843,9 +844,9 @@ function makeSling(parent, vertices, index, steel, color) {
     ctx.fillStyle = '#e8f9ff'
     ctx.fill()
   })
-  flatPlane(parent, 28, 19, new MeshBasicMaterial({ map: mark, transparent: true, toneMapped: false, depthWrite: false }),
+  flatPlane(parent, 34, 24, new MeshBasicMaterial({ map: mark, transparent: true, toneMapped: false, depthWrite: false }),
     centerX, 26, centerZ).rotation.z = index === 0 ? -.66 : .66
-  for (const [x, z] of vertices.slice(0, 3)) screw(parent, steel, x, 26, z, 3.2)
+  for (const k of [-1, 1]) screw(parent, steel, centerX + (index ? -15 : 15) * k, 26, centerZ + 37 * k, 3.2)
   return { led, color: new Color(color), x: centerX }
 }
 
@@ -944,10 +945,28 @@ export function buildPinballCabinet(parent, printTexture) {
   const colors = PINBALL_RAMPS.map(ramp => ramp.color)
   const cabinetLight = makeCabinetShell(parent, dark, soft)
   const deck = makeDeck(parent, printTexture, steel)
-  const loopFrames = PINBALL_LOOPS.map(loopTrackFrames)
+  const loopFrames = ALL_ROUTES.map(loopTrackFrames)
   const lanes = makeRails(parent, loopFrames.slice(1), channelShell, soft)
-  const loops = PINBALL_LOOPS.map((loop, index) =>
-    makeLoop(parent, loop, loopFrames[index], channelShell, soft, lanes[index - 1]?.water))
+  const loops = ALL_ROUTES.map((loop, index) => {
+    const group = new Group()
+    parent.add(group)
+    return { group, ...makeLoop(group, loop, loopFrames[index], channelShell, soft, lanes[index - 1]?.water) }
+  })
+  const portal = loops[ICE_INDEX].group
+  const vortex = waterLight('#23ffe3', true)
+  disk(portal, 30, vortex.material, 264, 12, 465)
+  const rimLight = lamp('#53ffef')
+  for (const [r, material] of [[32, chrome], [28, rimLight]]) {
+    mesh(portal, new TorusGeometry(r, 2.6, 8, 48), material, 264, 13, 465).rotation.x = Math.PI / 2
+  }
+  for (let i = 0; i < 9; i++) {
+    const a = i * Math.PI / 8
+    const h = 12 + 11 * (i % 2)
+    cylinder(portal, .2, h, rimLight, 264 + 33 * Math.cos(a), 12 + h / 2, 465 - 33 * Math.sin(a), 5, 5)
+  }
+  sign(portal, [['ISFALLET', .6]], 76, 20, 224, 10, 595, { fill: '#043244', border: '#50ffe9' })
+  const arrow = polygon([[-15, 6], [0, -6], [15, 6], [8, 6], [0, 0], [-8, 6]])
+  solid(portal, arrow, .8, .4, rimLight, 264, 10, 624).rotation.z = .6
   const bumpers = PINBALL_BUMPERS.map((bumper, index) => makeBumper(parent, bumper, PINBALL_BUMPER_LIGHTS[index], steel, dark, soft))
   const emblem = snowflakeEmblem()
   const popBumpers = PINBALL_POP_BUMPERS.map(bumper => makeBumper(parent, bumper, bumper.color, chrome, dark, soft, emblem))
@@ -984,5 +1003,5 @@ export function buildPinballCabinet(parent, printTexture) {
     pool.visible = false
     return { ball, shadow, wake, pool, history: [], lastTrail: -Infinity, tracked: null }
   })
-  return { cabinetLight, deck, lanes, loops, bumpers, popBumpers, jackpot, targets, slings, flippers, plunger, arrows, balls, drawRaceDisplay }
+  return { cabinetLight, deck, lanes, loops, vortex: vortex.uniforms, rimLight, bumpers, popBumpers, jackpot, targets, slings, flippers, plunger, arrows, balls, drawRaceDisplay }
 }

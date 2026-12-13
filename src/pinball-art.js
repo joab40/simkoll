@@ -1,8 +1,8 @@
 import {
   PINBALL_BUMPERS, PINBALL_HEIGHT, PINBALL_JACKPOT, PINBALL_ORBITS, PINBALL_RAILS, PINBALL_SLINGS,
-  PINBALL_TARGETS, PINBALL_WIDTH, pinballCharge, pinballFlipperTip, pinballFrameFraction, pinballMode, pinballMultiplier,
+  PINBALL_TARGETS, PINBALL_WIDTH, iceRampOpen, pinballCharge, pinballFlipperTip, pinballFrameFraction, pinballMode, pinballMultiplier,
 } from './pinball-engine.js'
-import { PINBALL_LOOPS, PINBALL_POP_BUMPERS } from './pinball-loops.js'
+import { ALL_ROUTES, ICE_INDEX, PINBALL_POP_BUMPERS } from './pinball-loops.js'
 import { paintRaceDisplay, PINBALL_BUMPER_LIGHTS, PINBALL_RAMPS, samplePinballBall } from './pinball-playfield.js'
 
 const PINBALL_ART = '/assets/norrland-pinball'
@@ -318,7 +318,7 @@ function paintPlayfieldRails(ctx, palette) {
   ctx.restore()
 }
 
-function paintBase(ctx, palette, image, dark, loops) {
+function paintBase(ctx, palette, image, dark, loops, open) {
   const W = PINBALL_WIDTH, H = PINBALL_HEIGHT
   ctx.clearRect(0, 0, W, H)
   paintCabinetFrame(ctx, W, H, palette)
@@ -353,8 +353,15 @@ function paintBase(ctx, palette, image, dark, loops) {
     }
   }
   PINBALL_RAMPS.forEach((ramp, index) => paintRamp(ctx, ramp, palette, index, loops[index + 1]))
-  paintLoop(ctx, loops[0])
-  for (const loop of loops.slice(3)) paintLoop(ctx, loop)
+  paintLoop(ctx, loops[open ? ICE_INDEX : 0])
+  for (const loop of loops.filter(loop => loop.jackpot)) paintLoop(ctx, loop)
+  if (open) {
+    glow(ctx, 264, 465, 53, '#52fffba8')
+    circle(ctx, 264, 465, 32, '#76ffff')
+    circle(ctx, 264, 465, 27, '#073a58')
+    text(ctx, 'ISVAK', 264, 465, 13, '#f0ffff')
+    text(ctx, 'ISFALLET', 224, 595, 16, '#9effff')
+  }
   paintIceRim(ctx, palette)
   PINBALL_SLINGS.forEach(points => paintSling(ctx, points, palette))
   box(ctx, 507, 634, 22, 85, 10, '#020915b8', palette.steel)
@@ -518,7 +525,7 @@ export function createPinballRenderer(canvas) {
   const ctx = canvas.getContext('2d')
   const base = document.createElement('canvas')
   const baseContext = base.getContext('2d')
-  const loops = PINBALL_LOOPS.map(makeLoopArt)
+  const loops = ALL_ROUTES.map(makeLoopArt)
   const images = { aurora: new Image(), midnight: new Image() }
   const pose = { x: 0, y: 0, angle: 0 }
   const logo = new Image()
@@ -547,10 +554,12 @@ export function createPinballRenderer(canvas) {
       const mode = pinballMode(game), palette = palettes[mode]
       const image = images[mode === 'midnight' ? 'midnight' : 'aurora']
       const ready = Boolean(image.complete && image.naturalWidth)
-      if (baseMode !== mode || baseImageReady !== ready) {
+      const open = iceRampOpen(game)
+      const cacheKey = mode + (open ? '-ice' : '')
+      if (baseMode !== cacheKey || baseImageReady !== ready) {
         baseContext.setTransform(ratio, 0, 0, ratio, 0, 0)
-        paintBase(baseContext, palette, image, mode === 'diamond', loops)
-        baseMode = mode
+        paintBase(baseContext, palette, image, mode === 'diamond', loops, open)
+        baseMode = cacheKey
         baseImageReady = ready
       }
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0)

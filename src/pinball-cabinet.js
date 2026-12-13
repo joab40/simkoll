@@ -5,8 +5,8 @@ import {
 } from 'three'
 import { createPinballRenderer, formatPinballScore, PINBALL_PLAYFIELD_ART } from './pinball-art.js'
 import { buildPinballCabinet, PINBALL_CAMERA_POINTS } from './pinball-cabinet-model.js'
-import { PINBALL_BUMPERS, PINBALL_HEIGHT, PINBALL_WIDTH, pinballCharge, pinballFlipperTip, pinballFrameFraction, pinballMode, pinballMultiplier } from './pinball-engine.js'
-import { PINBALL_POP_BUMPERS } from './pinball-loops.js'
+import { PINBALL_BUMPERS, PINBALL_HEIGHT, PINBALL_WIDTH, iceRampOpen, pinballCharge, pinballFlipperTip, pinballFrameFraction, pinballMode, pinballMultiplier } from './pinball-engine.js'
+import { ICE_INDEX, PINBALL_POP_BUMPERS } from './pinball-loops.js'
 import { samplePinballBall } from './pinball-playfield.js'
 
 const colors = {
@@ -21,8 +21,8 @@ const ivory = new Color('#daefff')
 const sky = new Color('#b9deff')
 const ice = new Color('#52dfff')
 const frost = new Color('#f2faff')
-const dramatic = new Set(['combo', 'multiball', 'diamond', 'midnight', 'tilt', 'nudge'])
-const bigHits = new Set(['combo', 'jackpot', 'orbit', 'loop', 'multiball', 'diamond', 'midnight'])
+const dramatic = new Set(['iceOpen', 'isfall', 'combo', 'multiball', 'diamond', 'midnight', 'tilt', 'nudge'])
+const bigHits = new Set(['iceOpen', 'isfall', 'combo', 'jackpot', 'orbit', 'loop', 'multiball', 'diamond', 'midnight'])
 
 function studioEnvironment(renderer) {
   const lights = document.createElement('canvas')
@@ -223,7 +223,7 @@ function cabinetView(surface, canvas, gl) {
     if (!width || !height) return
     const next = pinballMode(game)
     if (mode !== next) { mode = next; fade = 1 }
-    const variant = mode === 'aurora' && pinballMultiplier(game) >= 4 ? colors.multiball : colors[mode]
+    const variant = game.tick < game.rushUntil ? ice : mode === 'aurora' && pinballMultiplier(game) >= 4 ? colors.multiball : colors[mode]
     tone.lerp(variant, motion ? .09 : 1)
     fade *= .9
     const midnight = mode === 'midnight', diamond = mode === 'diamond', multiball = mode === 'multiball'
@@ -303,7 +303,16 @@ function cabinetView(surface, canvas, gl) {
       lane.glow.material.color.copy(lane.led.emissive)
       lane.glow.material.opacity = .45 + hit * .36
     }
+    const open = iceRampOpen(game)
+    cabinet.loops[0].group.visible = !open
+    cabinet.loops[ICE_INDEX].group.visible = open
+    if (open) {
+      cabinet.vortex.flow.value = motion ? time / 480 : 0
+      cabinet.vortex.surge.value = .95
+      cabinet.rimLight.emissiveIntensity = 1.5 + (motion ? Math.sin(time / 95) * .65 : 0)
+    }
     for (const [index, loop] of cabinet.loops.entries()) {
+      if (!loop.group.visible) continue
       const running = game.balls.find(ball => ball.loop?.id === index)
       const completion = motion && lastHits.findLast(event => event.type === 'loop' && event.loopId === loop.id)
       const flash = completion ? Math.max(0, 1 - (time - completion.at) / 650) : 0

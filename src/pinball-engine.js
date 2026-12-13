@@ -1,4 +1,4 @@
-import { LEGACY_LOOPS, PINBALL_LOOPS, PINBALL_POP_BUMPERS, placeBallOnPinballLoop } from './pinball-loops.js'
+import { ALL_ROUTES, ICE_INDEX, LEGACY_LOOPS, PINBALL_LOOPS, PINBALL_POP_BUMPERS, placeBallOnPinballLoop } from './pinball-loops.js'
 
 export const PINBALL_KEY = 'norrland'
 export const PINBALL_WIDTH = 560
@@ -7,7 +7,7 @@ export const PINBALL_STEP = 1 / 120
 export const PINBALL_ROUND_SECONDS = 300
 export const PINBALL_BALLS = 3
 export const PINBALL_MAX_SCORE = 100000
-export const PINBALL_REPLAY_VERSION = 5
+export const PINBALL_REPLAY_VERSION = 6
 export const PINBALL_LEFT = 0
 export const PINBALL_RIGHT = 1
 export const PINBALL_LAUNCH = 2
@@ -53,10 +53,20 @@ export const PINBALL_RAILS = versionThreeRails.map((rail, index) => {
   return rail
 })
 
-export const PINBALL_SLINGS = [
+const straightSlings = [
   [[107, 532], [166, 652], [108, 614], [107, 532]],
   [[416, 532], [363, 652], [413, 614], [416, 532]],
 ]
+
+// Same rounded outline for the rubber contact surface and both renderers.
+export const PINBALL_SLINGS = [1, -1].map(side => {
+  const rim = Array.from({ length: 36 }, (_, i) => {
+    const angle = i * Math.PI / 18
+    const along = Math.sin(angle), across = Math.cos(angle)
+    return [264 + side * (-136 + 21 * across + 21 * along), 594 + 51 * along - 9 * across]
+  })
+  return [...rim, rim[0]]
+})
 
 export const PINBALL_BUMPERS = [
   { x: 153, y: 233, radius: 32, label: 'START', color: '#67f5e0' },
@@ -83,7 +93,8 @@ const legacyWalls = railSegments(legacyRails, 4)
 const legacySlingWalls = railSegments(legacySlings, 5)
 const versionThreeWalls = railSegments(versionThreeRails, 4)
 const walls = railSegments(PINBALL_RAILS, 4)
-const slings = railSegments(PINBALL_SLINGS, 5)
+const oldSlings = railSegments(straightSlings, 5)
+const slings = railSegments(PINBALL_SLINGS, 4)
 const targetSegments = PINBALL_TARGETS.map(({ x, y, slope }) =>
   ({ x1: x - 22, y1: y - slope / 2, x2: x + 22, y2: y + slope / 2, radius: 6 }),
 )
@@ -98,7 +109,8 @@ export function createPinballGame({ record = true, replayVersion = PINBALL_REPLA
     flippers: [newFlipper(replayVersion >= 3 ? 158 : 166, 1), newFlipper(replayVersion >= 3 ? 371 : 363, -1)], controls: [false, false, false, false],
     chargeAt: null, saveUntil: 0, saveUsed: false, tilt: 0, tiltedAt: null, lastNudge: -Infinity,
     bumperMask: 0, targetMask: 0, orbitMask: 0, multiballs: 0, midnightRuns: 0, diamondRuns: 0,
-    replayVersion, routes: replayVersion >= 3 ? PINBALL_LOOPS : LEGACY_LOOPS, loopCounts: PINBALL_LOOPS.map(() => 0),
+    snowHits: 0, iceUntil: 0, rushUntil: 0, iceRuns: 0,
+    replayVersion, routes: replayVersion >= 6 ? ALL_ROUTES : replayVersion >= 3 ? PINBALL_LOOPS : LEGACY_LOOPS, loopCounts: ALL_ROUTES.map(() => 0),
     midnightUntil: 0, diamondUntil: 0, streak: 0, maxMultiplier: 1, comboUntil: 0, slowUntil: 0,
     events: [], lastHit: new Map(), inputs: record ? [] : null,
   }
@@ -108,6 +120,12 @@ export const validPinballScore = score => Number.isSafeInteger(score) && score >
 export const pinballReady = game => game.status === 'playing' && game.balls.length === 1 && game.balls[0].parked
 export const pinballCharge = game => game.chargeAt == null ? 0 : clamp((game.tick - game.chargeAt) / ticks(1.15), 0, 1)
 export const pinballMultiplier = game => game.tick < game.comboUntil ? Math.min(6, 1 + Math.floor(game.streak / 2)) : 1
+// An occupied ramp always stays on the table until its ball exits.
+export function iceRampOpen(game) {
+  const riding = game.balls.find(ball => ball.loop?.id === 0 || ball.loop?.id === ICE_INDEX)
+  return riding ? riding.loop.id === ICE_INDEX : game.tick < game.iceUntil
+}
+
 export const pinballMode = game => game.tick < game.diamondUntil ? 'diamond' : game.tick < game.midnightUntil ? 'midnight'
   : game.balls.length > 1 ? 'multiball' : 'aurora'
 
@@ -174,7 +192,7 @@ function scoreHit(game, id, type, x, y, points, loopId) {
   game.comboUntil = game.tick + ticks(4)
   const multiplier = pinballMultiplier(game)
   game.maxMultiplier = Math.max(game.maxMultiplier, multiplier)
-  const modeBonus = game.tick < game.diamondUntil ? 3 : game.tick < game.midnightUntil ? 2 : 1
+  const modeBonus = game.tick < game.rushUntil ? 4 : game.tick < game.diamondUntil ? 3 : game.tick < game.midnightUntil ? 2 : 1
   const earned = Math.min(points * multiplier * modeBonus, PINBALL_MAX_SCORE - game.score)
   game.score += earned
   emit(game, type, x, y, earned, loopId)
@@ -293,6 +311,18 @@ function rollThroughLoop(game, ball) {
   ball.vx = loop.exitX * releaseSpeed
   ball.vy = loop.exitY * releaseSpeed
   ball.loop = null
+  if (travel.id === ICE_INDEX) {
+    game.iceUntil = 0
+    if (scoreHit(game, 'isfall', 'isfall', ball.x, ball.y, loop.bonus)) {
+      game.loopCounts[ICE_INDEX]++
+      game.iceRuns++
+      game.rushUntil = game.tick + ticks(12)
+      game.slowUntil = game.tick + ticks(.5)
+    }
+    ball.vx = 180
+    ball.vy = 360
+    return
+  }
   if (scoreHit(game, 'loop-' + loop.id, 'loop', ball.x, ball.y, loop.bonus, loop.id)) game.loopCounts[travel.id] += 1
   if (loop.jackpot) {
     hitJackpot(game)
@@ -331,15 +361,17 @@ function playBall(game, ball, flipperSegments) {
   if (loopsEnabled && powered && ball.vy < -380) {
     for (let index = 0; index < game.routes.length; index++) {
       const { entry, jackpot } = game.routes[index]
-      if (index !== 0 && !(jackpot && game.replayVersion >= 5)) continue
+      if (index === 0 || index === ICE_INDEX) {
+        if ((index === ICE_INDEX) !== iceRampOpen(game)) continue
+      } else if (!jackpot || game.replayVersion < 5) continue
       if (ball.previousY <= entry.y || ball.y > entry.y) continue
       const crossingX = ball.previousX + (ball.x - ball.previousX) * ((ball.previousY - entry.y) / (ball.previousY - ball.y))
-      if (Math.abs(crossingX - entry.x) < (jackpot ? 14 : 23) && enterLoop(game, ball, index)) return
+      if (Math.abs(crossingX - entry.x) < (jackpot ? 14 : index === ICE_INDEX ? 28 : 23) && enterLoop(game, ball, index)) return
     }
   }
   const activeWalls = game.replayVersion >= 4 ? walls : modern ? versionThreeWalls : legacyWalls
   for (const wall of activeWalls) collideSegment(ball, wall, .71)
-  for (const sling of modern ? slings : legacySlingWalls) {
+  for (const sling of game.replayVersion >= 6 ? slings : modern ? oldSlings : legacySlingWalls) {
     if (collideSegment(ball, sling, .74, powered ? 280 : 0) && powered
       && scoreHit(game, ball.x < 264 ? 'sling-left' : 'sling-right', 'sling', ball.x, ball.y, 4)) {
       ball.vy = Math.min(ball.vy, -340)
@@ -353,7 +385,14 @@ function playBall(game, ball, flipperSegments) {
     }
   }
   if (loopsEnabled) for (const [index, bumper] of PINBALL_POP_BUMPERS.entries()) {
-    if (collideCircle(ball, bumper, powered ? 495 : 0)) scoreHit(game, 'pop-' + index, 'pop', bumper.x, bumper.y, 6)
+    if (!collideCircle(ball, bumper, powered ? 495 : 0)) continue
+    if (!scoreHit(game, 'pop-' + index, 'pop', bumper.x, bumper.y, 6)) continue
+    if (game.replayVersion < 6 || game.tick < game.rushUntil || game.tick < game.iceUntil || iceRampOpen(game)) continue
+    if (++game.snowHits === 3) {
+      game.snowHits = 0
+      game.iceUntil = game.tick + ticks(20)
+      emit(game, 'iceOpen', 264, 465)
+    }
   }
   if (collideCircle(ball, PINBALL_JACKPOT, powered ? 360 : 0)) hitJackpot(game)
   for (let index = 0; index < targetSegments.length; index += 1) {
@@ -420,6 +459,7 @@ function drain(game) {
   game.ballNumber += 1
   game.balls = [parkedBall()]
   game.comboUntil = game.tick
+  game.iceUntil = game.rushUntil = game.snowHits = 0
   game.midnightUntil = game.tick
   game.diamondUntil = game.tick
   game.orbitMask = 0
@@ -499,7 +539,7 @@ export function pinballReplay(game) {
 
 // Scores are recomputed from input changes, in fixed ticks independent of device frame rate.
 export function verifyPinballReplay(replay) {
-  if (![1, 2, 3, 4, PINBALL_REPLAY_VERSION].includes(replay?.version) || !Number.isSafeInteger(replay.ticks)
+  if (![1, 2, 3, 4, 5, PINBALL_REPLAY_VERSION].includes(replay?.version) || !Number.isSafeInteger(replay.ticks)
     || replay.ticks < 1 || replay.ticks > maxTicks || !Array.isArray(replay.inputs)
     || replay.inputs.length < 2 || replay.inputs.length > maxInputs) return null
   let previousTick = -1
