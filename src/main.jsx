@@ -1,3 +1,4 @@
+import { coachActions, coachAnswer, coachHelp, coachIntent, coachShortcuts } from './coach-briefing.js'
 import { PainHistory } from './pain-history.jsx'
 import { dayPainReports } from './day-pain.js'
 import { PainCheck } from './pain-check.jsx'
@@ -1129,10 +1130,11 @@ function SwimmerQuestions({ ask, loading }) {
   </div>
 }
 
-function Assistant({ code, role, profile, onClose }) {
+function Assistant({ code, role, profile, onClose, groups, scope, modules }) {
+  const snapshot = useRef(null)
   const isCoach = role === 'coach'
   const greeting = isCoach
-    ? 'Hej! Jag kan visa var du hittar funktioner och hur du använder inställningarna i tränarvyn.'
+    ? 'Hej! Fråga om dagens läge, form eller resultat. Följ upp med ”vilka?” eller välj ett ämne.'
     : 'Hej! Vad vill du veta om din träning, dina tävlingar eller veckans spel? Välj en fråga eller skriv en egen.'
   const historyKey = `simkoll-assistant-history:${role}:${code}:${profile?.id || 'coach'}`
   const [messages, setMessages] = useState(() => {
@@ -1147,11 +1149,37 @@ function Assistant({ code, role, profile, onClose }) {
   const recorderRef = useRef(null)
   const chunksRef = useRef([])
   const messagesRef = useRef(null)
-  useEffect(() => { try { window.localStorage.setItem(historyKey, JSON.stringify(messages.slice(-40))) } catch {} }, [historyKey, messages])
+  useEffect(() => { try { window.localStorage.setItem(historyKey, JSON.stringify(messages.filter(item => !item.private).slice(-40))) } catch {} }, [historyKey, messages])
   useEffect(() => { const node = messagesRef.current; if (!node) return; window.requestAnimationFrame(() => { node.scrollTop = node.scrollHeight }) }, [messages, loading])
-  const clearHistory = () => { if (!window.confirm('Rensa assistentens chatthistorik på den här enheten?')) return; try { window.localStorage.removeItem(historyKey) } catch {}; setMessages([{ from: 'assistant', text: 'Historiken är rensad. Vad vill du veta?' }]) }
-  const ask = async (text = question) => {
+  const clearHistory = () => { if (!window.confirm('Rensa assistentens chatthistorik på den här enheten?')) return; try { window.localStorage.removeItem(historyKey) } catch {}; snapshot.current = null; setMessages([{ from: 'assistant', text: 'Historiken är rensad. Vad vill du veta?' }]) }
+  const last = messages.at(-1)
+  const actions = isCoach ? coachActions(last).filter(([key]) =>
+    (!['form','fatigue'].includes(key) || groups?.some(id => moduleAllowsGroup(modules?.trends, id))) &&
+    (key !== 'races' || groups?.some(id => moduleAllowsGroup(modules?.competition, id)))) : []
+  const ask = async (text = question, action) => {
     const value = String(text || '').trim(); if (!value || loading) return
+    const intent = isCoach && groups && (action || coachIntent(value, last))
+    if (intent) {
+      setQuestion('')
+      setMessages(items => [...items, { from: 'user', text: value, private: true }])
+      const reply = answer => setMessages(items => [...items, { from: 'assistant', ...answer, private: true }])
+      const help = coachHelp(intent, groups.some(id => moduleAllowsGroup(modules?.quiz, id)))
+      if (help) return reply(help)
+      if (!groups.length) return reply({ text: 'Välj minst en grupp i tränarvyn.' })
+      setLoading(true)
+      try {
+        const cache = snapshot.current
+        if (!cache || cache.data.today !== stockholmActivityDay() || Date.now() - cache.at > 45000 || intent === 'refresh') {
+          const data = await apiRequest('/api/weekly-report?briefing=true&groups=' + encodeURIComponent(groups.join(',')), code, { retry: false, signal: AbortSignal.timeout(6000) })
+          snapshot.current = { data, at: Date.now() }
+        }
+        const { data, at } = snapshot.current
+        reply({ ...coachAnswer(intent, data, last), stamp: scope + ' · ' + data.today + ' · ' + new Date(at).toLocaleTimeString('sv-SE', { timeZone: 'Europe/Stockholm', hour: '2-digit', minute: '2-digit' }) })
+      } catch {
+        reply({ text: 'Jag kunde inte hämta gruppens läge. Försök igen.' })
+      } finally { setLoading(false) }
+      return
+    }
     const quickIntro = !isCoach && /^(vad är|vad ar|berätta om|beratta om)\s+simkoll\??$/i.test(value)
     setMessages((current) => [...current, { from: 'user', text: value }]); setQuestion('')
     if (quickIntro) {
@@ -1160,7 +1188,7 @@ function Assistant({ code, role, profile, onClose }) {
     }
     setLoading(true)
     try {
-      const data = await apiRequest('/api/workouts', code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'assistant-chat', question: value, history: messages.slice(-10).map(({ from, text }) => ({ from, text })) }) })
+      const data = await apiRequest('/api/workouts', code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'assistant-chat', question: value, history: messages.filter(item => !item.private).slice(-10).map(({ from, text }) => ({ from, text })) }) })
       setMessages((current) => [...current, { from: 'assistant', leader: data.leader, text: data.text || data.error || 'Jag kunde inte hitta ett svar.' }])
       if (Number.isInteger(data.assistantBonus)) window.dispatchEvent(new Event('simkoll-points-changed'))
     } catch (error) {
@@ -1179,9 +1207,17 @@ function Assistant({ code, role, profile, onClose }) {
 return <div className="assistant-overlay" role="dialog" aria-modal="true" aria-label="Simkoll-assistenten"><section className="assistant-panel"><header><div><span className="assistant-avatar" aria-hidden="true">🦉</span><div><strong>Simkoll-assistenten</strong><small>{isCoach ? 'Tränarvyn' : 'Simmarvyn'}</small></div></div><div className="assistant-header-actions"><button type="button" className="text-button" onClick={clearHistory}>Rensa historik</button><button type="button" className="text-button" onClick={onClose}>Stäng ×</button></div></header><div className="assistant-messages" ref={messagesRef}>{messages.map((message, index) => <p key={`${index}-${message.from}`} className={message.from}>{message.leader && <span className="assistant-leader">
   <small>{message.leader.title} · {message.leader.weekStart ? 'Vecka från ' + message.leader.weekStart : 'Genom tiderna'}</small>
   <strong>🏆 {message.leader.name} · {message.leader.leaderResult}</strong>
-</span>}{message.text}</p>)}{loading && <p className="assistant assistant-thinking">Tänker…</p>}</div>{isCoach ? <div className="assistant-suggestions">
-  {['Vad är Simkoll?', 'När är nästa träningspass?', 'Vad är planerat den här veckan?'].map(prompt =>
-    <button type="button" key={prompt} onClick={() => ask(prompt)}>{prompt}</button>)}
+</span>}{message.stamp && <small className="coach-brief-stamp">{message.stamp}</small>}{message.text}</p>)}{loading && <p className="assistant assistant-thinking">Tänker…</p>}</div>{isCoach ? <div className="assistant-suggestions" key={messages.length}>
+  <select className="coach-brief-menu" aria-label="Fler frågor" value="" disabled={loading} onChange={event => {
+    if (coachShortcuts.includes(event.target.value)) return ask(event.target.value)
+    const [key,label] = actions.find(([id]) => id === event.target.value)
+    ask(label, key)
+  }}>
+    <option value="" disabled>Fler frågor</option>
+    {actions.map(([key,label]) => <option key={key} value={key}>{label}</option>)}
+    {coachShortcuts.map(prompt => <option key={prompt} value={prompt}>{prompt}</option>)}
+  </select>
+  {actions.slice(0,4).map(([key,label]) => <button type="button" key={key} disabled={loading} onClick={() => ask(label, key)}>{label}</button>)}
 </div> : <SwimmerQuestions ask={ask} loading={loading} />}<div className="assistant-input"><textarea value={question} onChange={(event) => setQuestion(event.target.value)} placeholder="Skriv en fråga…" rows={2} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); ask() } }} /><button type="button" className={recording ? 'recording-button' : 'secondary-button'} onClick={recording ? stopRecording : startRecording}>{recording ? '⏹' : '🎙️'}</button><button type="button" className="primary-button" onClick={() => ask()} disabled={loading || !question.trim()}>Skicka</button></div><small className="assistant-disclaimer">Svar hämtas från Simkolls information och tillgängliga uppgifter. Kontrollera alltid viktiga besked.</small></section></div>
 }
 
@@ -3197,7 +3233,9 @@ function CoachView({ accountRole = 'coach', responses, profiles, pendingProfiles
   }
   return (
     <main className="coach-shell">
-      {assistantOpen && <Assistant code={code} role="coach" onClose={() => setAssistantOpen(false)} />}
+      {assistantOpen && <Assistant key={JSON.stringify([code, selectedGroups, modules])} code={code} role="coach" groups={selectedGroups}
+        scope={groupOptions.filter(([id]) => selectedGroups.includes(id)).map(([,name]) => name).join(', ')}
+        modules={modules} onClose={() => setAssistantOpen(false)} />}
       <CoachHeader brand={<ClubBrand assistantEnabled={aiEnabled} onAssistant={aiEnabled ? () => setAssistantOpen(true) : undefined} />} groups={groupOptions} selectedGroups={selectedGroups} onGroupsChange={setSelectedGroups} messagesVisible={coachVisible('community')} messageCount={coachMessageCount} messageGroups={coachMessageGroups} messagesActive={view === 'community'} onPrepareMessages={prepareMessages} onMessages={openMessagesFromHeader}>
         <details className="coach-header-menu"><summary aria-label="Öppna tränarmenyn"><span className="coach-menu-compact">Meny {accountRole === 'superadmin' && <FeedbackBadge state={feedbackCount} />} <span aria-hidden="true">☰</span></span><span className="coach-badge">{coachRoleLabel(accountRole)} {accountRole === 'superadmin' && <FeedbackBadge state={feedbackCount} />}⌄</span></summary><div>{canSwitchToOwnSwimmerView(accountRole) && <button type="button" className="coach-preview-menu-item" onClick={onSwitchToSwimmer}>🏊 Byt till min simmarvy</button>}{COACH_MENU_SECTIONS.map(([section, keys]) => { const links = keys.map(renderCoachMenuLink).filter(Boolean); return links.length ? <React.Fragment key={section}><strong>{section}</strong>{links}</React.Fragment> : null })}{accountRole === 'superadmin' && <button type="button" onClick={() => openViewFromMenu('logs')}>Loggar</button>}{accountRole !== 'coach' && <><button type="button" onClick={() => openViewFromMenu('settings')}>Inställningar</button><button type="button" onClick={() => openViewFromMenu('coach-profile')}>Mitt tränarkonto</button></>}{accountRole === 'superadmin' && <button type="button" onClick={() => openViewFromMenu('coach-accounts')}>Tränarkonton</button>}<button type="button" onClick={onLogout}>Logga ut</button></div></details>
       </CoachHeader>

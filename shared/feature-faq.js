@@ -73,6 +73,11 @@ export const FEATURE_FAQ = [
   ] },
   ...GAME_CATALOG.map(game => ({ id: 'tip-' + game.key, section: 'games', question: 'Hur får jag bättre highscore i ' + game.title + '?', answer: [GAME_TIPS[game.key]] })),
 
+  { id: 'coach-briefing', section: 'coach', roles: ['coach'], question: 'Hur får jag en snabb uppdatering om gruppen?', answer: [
+    'Välj grupper i tränarvyn och öppna assistenten. Tryck på Dagens läge för högst tre punkter. Fråga ”vilka?” eller välj ett ämne under Fler frågor. Uppdatera nu hämtar nya uppgifter.',
+    'Formtecken och Sjunkande värden jämför fartkänsla och kropp efter simpass under två sjudagarsperioder. Båda måtten behöver minst tre svarsdagar per period. Använd signalerna som underlag för samtal.',
+    'Gruppöversikten och dess snabbsvar sparas inte i chatthistoriken och skickas inte till språkmodellen.',
+  ] },
   { id: 'swimmer-assistant', section: 'coach', roles: ['coach'], question: 'Prata med assistenten om en viss simmare', answer: [
     'Endast huvudtränare och superadmin med personligt tränarkonto kan öppna simmarassistenten genom att trycka på emojin i simmarkortet. Vanliga tränare och simmare saknar åtkomst. Global AI-inställning, AI-budget och registrerat godkännande för personlig AI-analys gäller även här.',
     'Välj 28 dagar, 90 dagar, ett år eller all sparad historik och kryssa i datakategorier. Välj allt relevant aktiverar alla erbjudna kategorier, även känsliga tillval som kommentarer, tränaranteckningar, utvecklingssamtal, sömn och sjukdomskoll. Granska källposterna och bekräfta att just de valda uppgifterna får skickas till OpenAI innan du skickar frågan. Att öppna rutan eller hämta underlaget gör inget AI-anrop.',

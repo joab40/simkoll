@@ -3271,3 +3271,10 @@ button { cursor: pointer; }
 .workout-follow-up > div { min-width: 0; }
 .workout-follow-up .secondary-button { align-self: flex-start; margin-block: 10px 4px; }
 .workout-follow-up .workout-day-item { margin-top: 8px; }
+
+.coach-brief-stamp { display: block; margin-bottom: .35rem; color: #42636b; font-size: .78rem; font-weight: 600; }
+
+.assistant-suggestions .coach-brief-menu { order: 1; width: 8rem; min-height: 0; flex: none; padding: .5rem; border-radius: 999px; font-size: .9rem; }
+.assistant-panel .assistant-suggestions:has(.coach-brief-menu) { flex-wrap: wrap; gap: .35rem; }
+.assistant-suggestions:has(.coach-brief-menu) button { font-size: .9rem; }
+.assistant-suggestions:has(.coach-brief-menu) button:first-of-type { background: #106e70; color: white; }

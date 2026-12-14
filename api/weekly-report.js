@@ -1,3 +1,4 @@
+import { coachBriefing } from '../server/coach-briefing.js'
 import { getRole, sendJson, supabaseRequest } from '../server/supabase.js'
 import { estimateAverageSwimMeters } from '../server/weekly-report-metrics.js'
 import { deduplicatePlannedActivities } from '../server/planned-activities.js'
@@ -33,6 +34,7 @@ export default async function handler(request, response) {
   if (!await guardCoachSession(request, response)) return
   if (request.method !== 'GET') return sendJson(response, 405, { error: 'Method not allowed' })
   if (getRole(String(request.headers['x-simkoll-code'] || '')) !== 'coach') return sendJson(response, 403, { error: 'Endast tränare kan se veckorapporten.' })
+  if (request.query?.briefing === 'true') return coachBriefing(request, response, sendJson)
   const start = String(request.query?.start || '')
   const end = String(request.query?.end || '')
   const startDay = String(request.query?.startDay || '')
