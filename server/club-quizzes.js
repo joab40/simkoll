@@ -6,7 +6,7 @@ import { sendJson, supabaseRequest } from './supabase.js'
 import { queueCategoryPush } from './web-push.js'
 import { createQuizImage, quizQuestionsWithImages, validateQuizImages } from './quiz-images.js'
 import { moduleAllowsGroup, trainingGroupId } from '../shared/club-modules.js'
-import { isQuizId, LIVE_QUIZ_CORRECT_POINTS, normalizeQuizDraft, QUIZ_LIMITS } from '../shared/quiz.js'
+import { isScored, isWritten, isQuizId, scaleOptions, textLimit, LIVE_QUIZ_CORRECT_POINTS, normalizeQuizDraft, QUIZ_LIMITS } from '../shared/quiz.js'
 
 const fail = (status, message) => Object.assign(new Error(message), { status })
 const summaryFields = 'id,title,target_groups,question_count,revision,published_at,closed_at,updated_at,live_mode'
@@ -30,6 +30,7 @@ async function quizRequest(path, options) {
     if (path.includes('live_mode') || path.startsWith('rpc/club_quiz_live_')) migration = 161
     if (path.includes('live_speed_bonus')) migration = 162
     if (path.endsWith('club_quiz_live_lobby_state')) migration = 163
+    if (path.includes('text_answers') || path.endsWith('submit_text')) migration = 167
     throw fail(503, `Quiz behöver databasuppdatering ${migration}.`)
   }
   throw fail(502, 'Quizet kunde inte hämtas eller sparas. Försök igen.')
@@ -38,7 +39,9 @@ async function quizRequest(path, options) {
 const rpc = (name, body) => quizRequest(`rpc/club_quiz_${name}`, { method: 'POST', body: JSON.stringify(body) })
 
 function quizSummary(row) {
+  const kind = row.kind || row.questions?.[0]?.kind
   return {
+    ...(kind ? { kind } : {}),
     id: row.id, title: row.title, questionCount: row.question_count,
     status: row.closed_at ? 'closed' : row.published_at ? 'open' : 'draft',
     publishedAt: row.published_at, closedAt: row.closed_at,
@@ -100,12 +103,13 @@ async function swimmerDetail(id, profile, group) {
     throw fail(404, 'Quizet är inte tillgängligt.')
   }
   if (row.live_mode && !row.closed_at) return { quiz: quizSummary(row), submission: null }
-  const bonusField = row.live_mode ? ',live_speed_bonus' : ''
+  const kind = row.questions[0]?.kind
+  const bonusField = row.live_mode ? ',live_speed_bonus' : isWritten(kind) ? ',text_answers' : ''
   const [[answer], questions] = await Promise.all([
     quizRequest(`club_quiz_answers?quiz_id=eq.${row.id}&profile_id=eq.${profile.id}&select=answer_indices,correct_count,submitted_at${bonusField}&limit=1`),
     quizQuestionsWithImages(row.questions),
   ])
-  const reveal = Boolean(row.closed_at && answer)
+  const reveal = Boolean(row.closed_at && answer && isScored(kind))
   return {
     quiz: {
       ...quizSummary(row),
@@ -116,7 +120,7 @@ async function swimmerDetail(id, profile, group) {
       })),
     },
     submission: answer ? {
-      submittedAt: answer.submitted_at, choices: answer.answer_indices,
+      submittedAt: answer.submitted_at, choices: answer.text_answers ?? answer.answer_indices,
       ...(reveal ? { correctCount: answer.correct_count } : {}),
       ...(row.live_mode ? { points: answer.correct_count * LIVE_QUIZ_CORRECT_POINTS
         + (answer.live_speed_bonus || []).reduce((sum, bonus) => sum + (bonus ?? 0), 0) } : {}),
@@ -290,8 +294,14 @@ export async function handleClubQuiz(request, response, role) {
     }
     if (action === 'submit-quiz') {
       if (!profile) throw fail(403, 'Svara från din simmarprofil.')
+      if (isQuizId(quizId) && Array.isArray(choices) && choices.length && choices.length <= QUIZ_LIMITS.questions
+        && choices.every(text => typeof text === 'string' && text.trim() && text.trim().length <= textLimit('open') && !text.includes('\0'))) {
+        const submittedAt = await rpc('submit_text', { p_quiz: quizId, p_profile: profile.id,
+          p_answers: choices.map(text => text.trim().normalize('NFC')), p_groups: scopeGroups(setting) })
+        return sendJson(response, 200, { submittedAt })
+      }
       if (!isQuizId(quizId) || !Array.isArray(choices) || !choices.length || choices.length > QUIZ_LIMITS.questions
-        || choices.some(index => !Number.isInteger(index) || index < 0 || index >= QUIZ_LIMITS.options)) {
+        || choices.some(index => !Number.isInteger(index) || index < 0 || index >= scaleOptions.length)) {
         throw fail(400, 'Välj ett giltigt svar på varje fråga.')
       }
       const submittedAt = await rpc('submit', { p_quiz: quizId, p_profile: profile.id, p_answers: choices,

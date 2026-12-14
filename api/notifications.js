@@ -6,7 +6,7 @@ import { loadFeaturedGamePublication } from '../server/game-schedule.js'
 import { loadClubSettings } from '../server/club-modules.js'
 import { moduleAllowsGroup } from '../shared/club-modules.js'
 import { loadSwimmerQuizCards } from '../server/club-quizzes.js'
-import { quizNotificationId } from '../shared/quiz.js'
+import { activityNames, quizNotificationId } from '../shared/quiz.js'
 import pushHandler from '../server/push-api.js'
 
 const GROUP_TEMPLATES = {
@@ -98,7 +98,8 @@ export default async function handler(request, response) {
       const createdAt = quiz.reminder?.sentAt || quiz.publishedAt
       if (quiz.status !== 'open' || quiz.submittedAt || Date.parse(createdAt) < Date.parse(since)) continue
       notifications.push({ id: quizNotificationId(quiz.id, quiz.reminder?.id), type: 'quiz', icon: '❔',
-        title: quiz.reminder ? 'Påminnelse om quiz' : quiz.liveMode ? 'Gå med i tränarnas livequiz' : 'Nytt quiz från tränarna',
+        title: quiz.kind ? (quiz.reminder ? 'Påminnelse · ' : 'Från tränarna · ') + activityNames[quiz.kind]
+          : quiz.reminder ? 'Påminnelse om quiz' : quiz.liveMode ? 'Gå med i tränarnas livequiz' : 'Nytt quiz från tränarna',
         text: quiz.title, quizId: quiz.id, createdAt, ...(quiz.reminder ? { reminderId: quiz.reminder.id } : {}) })
     }
     notifications.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))

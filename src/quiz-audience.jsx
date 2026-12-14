@@ -37,7 +37,7 @@ export default function QuizAudience({ mode, clubAvailable, groups, targetGroups
     onProfiles([...selected])
   }
   return <fieldset className="quiz-audience">
-    <legend>Vem ska få quizet?</legend>
+    <legend>Vem ska få aktiviteten?</legend>
     <div className="quiz-group-pills">
       {clubAvailable && <label><input type="radio" name="quiz-audience" checked={mode === 'club'} onChange={() => onMode('club')} /> Hela klubben</label>}
       <label><input type="radio" name="quiz-audience" checked={mode === 'groups'} onChange={() => onMode('groups')} /> Hela grupper</label>

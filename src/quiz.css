@@ -457,3 +457,61 @@
 @media (prefers-reduced-motion: reduce) {
   .quiz-distribution-track i { transition: none; }
 }
+
+/* Activity chooser and audience screens */
+.qa-picker { padding: clamp(14px, 3vw, 30px); background: white; border: 1px solid var(--quiz-line); border-radius: 24px; }
+.qa-picker header { padding-bottom: 20px; border-bottom: 1px solid #e1ebe8; margin-bottom: 20px; }
+.qa-picker p { margin: 14px 0 0; color: var(--quiz-muted); line-height: 1.45; }
+.qa-picker header p { margin-top: 6px; font-size: 1.08rem; }
+.qa-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 12px; }
+.qa-grid button {
+  display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px 12px;
+  padding: clamp(14px, 2vw, 22px); text-align: left; color: inherit; background: white; border-radius: 17px;
+  border: 1px solid var(--quiz-line); font-weight: 500; font-size: 1rem; line-height: 1.4;
+}
+.qa-grid button:hover, .qa-grid button:focus-visible { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 4%, white); }
+.qa-grid button strong { font-size: 1.2rem; }
+.qa-grid button > span:nth-child(3) { font-size: 1.35rem; color: var(--accent); }
+.qa-grid button > span:nth-child(4), .qa-grid em { grid-column: 1/-1; }
+.qa-grid em { color: var(--quiz-muted); font-size: .9rem; }
+.qa-symbol { display: grid; place-items: center; flex: none; width: 42px; height: 42px; border-radius: 13px; }
+.qa-symbol svg { width: 24px; height: 24px; }
+.qa-hint, .qa-range { display: flex; align-items: center; gap: 12px; line-height: 1.45; }
+.qa-range { justify-content: space-between; font-weight: 700; color: var(--quiz-teal); }
+.quiz-home-item > span:nth-child(2) { flex: 1; min-width: 0; }
+.quiz-library h2 { margin: 28px 0 14px; }
+.quiz-editor-options li:not(:has(.quiz-correct-select)) { grid-template-columns: 2rem minmax(0, 1fr) 2rem; }
+.qa-options { display: contents; }
+.qa-scale { display: grid; grid-template-columns: repeat(5,1fr); gap: 6px; }
+.qa-scale .quiz-choice { display: flex; flex-direction: column-reverse; justify-content: center; padding: 10px 0; font-size: 1.25rem; }
+.qa-scale input { margin: 0; }
+.qa-write, .qa-review { display: grid; gap: 9px; min-width: 0; }
+.qa-write textarea { width: 100%; padding: 14px; font: inherit; border: 1px solid #86b5b2; border-radius: 12px; }
+.qa-write small { color: var(--quiz-muted); }
+.qa-review { grid-template-columns: auto 1fr; border: 0; padding: 10px 0; }
+.qa-review legend { font-weight: 700; }
+.qa-review button { justify-self: start; }
+.qa-review label { display: flex; align-items: center; gap: 12px; padding: 12px; background: #eef7f6; border-radius: 12px; overflow-wrap: anywhere; grid-column: 1/-1; }
+.qa-review input { flex: none; }
+.qa-review b { margin-left: auto; }
+.qa-mean { font-size: 1.35em; }
+.qa-teams > div { display: flex; gap: 14px; padding: 16px; border-radius: 14px; margin: 8px 0; background: #86ccca26; }
+.qa-teams > div:first-of-type { background: #f9be4133; }
+.qa-teams strong { margin-left: auto; }
+.quiz-stage .qa-teams { font-size: clamp(1.1rem, 2vw, 2rem); }
+.qa-cloud { display: flex; justify-content: center; flex-wrap: wrap; align-items: center; gap: 12px 26px; padding: 4vh 0; font-size: clamp(1rem,2vw,2rem); }
+.qa-cloud strong { color: #88f6d2; overflow-wrap: anywhere; line-height: 1.1; }
+.qa-cloud strong:nth-child(3n+2) { color: #fcd781; }
+.qa-cloud strong:nth-child(3n+3) { color: #c5bfff; }
+.qa-cloud small { font-size: .55em; }
+.qa-notes { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit,minmax(min(100%,360px),1fr)); }
+.qa-notes blockquote { margin: 0; padding: 1em; background: #ffffff10; border-radius: 14px; border-left: 5px solid #88f6d2; overflow-wrap: anywhere; font-size: clamp(1.2rem,2vw,2rem); }
+.quiz-coach [data-choice='4'], .quiz-stage [data-choice='4'] { --quiz-choice-color: #ef94b1; --quiz-choice-pale: #ffdcea; --quiz-choice-ink: #75364f; }
+@media (max-width: 680px) {
+  .qa-grid { grid-template-columns: minmax(0,1fr); gap: 9px; }
+  .qa-grid em { display: none; }
+  .qa-grid button { gap: 5px 10px; }
+  .qa-grid button strong { font-size: 1.06rem; }
+  .qa-grid button > span:nth-child(4) { font-size: .92rem; }
+  .quiz-home-item .qa-symbol { width: 32px; height: 32px; }
+}

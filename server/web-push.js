@@ -237,8 +237,8 @@ const categoryNotifications = {
     body: 'Ett nytt simpass har publicerats. Öppna veckoplaneringen i Simkoll.',
   },
   quizzes: {
-    setting: 'coachMessages', module: 'quiz', title: 'Simkoll · Nytt quiz',
-    body: 'Tränaren har publicerat ett quiz. Tryck för att öppna det.',
+    setting: 'coachMessages', module: 'quiz', title: 'Simkoll · Quiz',
+    body: 'Du har fått en ny aktivitet från tränaren. Tryck för att öppna den.',
   },
 }
 

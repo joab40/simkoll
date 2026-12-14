@@ -127,6 +127,7 @@ test('Quiz routes keep drafts, the answer key and group results within their aut
     if (table === 'club_quiz_answers') {
       assert.equal(query.get('profile_id'), `eq.${junior}`)
       return Response.json(submitted ? [{ answer_indices: [1, 0], correct_count: 2, submitted_at: publishedAt,
+        ...(query.get('select').includes('text_answers') ? { text_answers: ['Glädje','Fart'] } : {}),
         ...(query.get('select').includes('live_speed_bonus') ? { live_speed_bonus: [325, null] } : {}) }] : [])
     }
     if (table === 'club_quizzes') {
@@ -146,6 +147,10 @@ test('Quiz routes keep drafts, the answer key and group results within their aut
       const previouslyCreated = createdQuizzes.get(query.get('id')?.slice(3))
       if (previouslyCreated) return Response.json([previouslyCreated])
       return Response.json([live])
+    }
+    if (table === 'club_quiz_submit_text') {
+      assert.deepEqual(body, { p_quiz: quizId, p_profile: junior, p_answers: ['Glädje', 'Fart'], p_groups: ['junior'] })
+      return Response.json(publishedAt)
     }
     if (table === 'club_quiz_submit') {
       assert.deepEqual(body, { p_quiz: quizId, p_profile: junior, p_answers: [1, 0], p_groups: ['junior'] })
@@ -221,6 +226,14 @@ test('Quiz routes keep drafts, the answer key and group results within their aut
   assert.equal(ended.data.quiz.questions[0].correctIndex, 1)
   assert.equal(ended.data.submission.correctCount, 2)
 
+  live.questions = questions.map(q => ({ ...q, kind: 'cloud', correctIndex: null, options: [] }))
+  const written = { action: 'submit-quiz', quizId, choices: [' Glädje ', 'Fart'], profileId: youth }
+  assert.equal((await swimmerCall({}, written)).code, 200)
+  assert.equal((await swimmerCall({}, { ...written, choices: [' ', 'Fart'] })).code, 400)
+  const receipt = (await swimmerCall({ quiz: 'detail', id: quizId })).data
+  assert.equal(receipt.quiz.kind, 'cloud')
+  assert.deepEqual(receipt.submission, { choices: ['Glädje','Fart'], submittedAt: publishedAt })
+  live.questions = questions
   live.live_mode = true
   live.closed_at = null
   const liveLobby = await swimmerCall({ quiz: 'detail', id: quizId })
@@ -380,7 +393,11 @@ test('Quiz SQL scopes invitations, answers, live results and notifications to th
     const roundProgress = await readFile(new URL('../supabase/migrations/164_club_quiz_round_progress.sql', import.meta.url), 'utf8')
     await db.exec(roundProgress)
     await db.exec(roundProgress)
+    const activities = await readFile(new URL('../supabase/migrations/167_quiz_activities.sql', import.meta.url), 'utf8')
+    await db.exec(activities)
+    await db.exec(activities)
     await db.exec('set role authenticated')
+    await assert.rejects(db.query('select public.club_quiz_submit_text($1,$2,null,null)', [quizId,junior]), /permission denied/)
     await assert.rejects(db.query('select * from public.club_quizzes'), /permission denied/)
     await assert.rejects(db.query('select * from public.club_quiz_answers'), /permission denied/)
     await assert.rejects(db.query('select public.club_quiz_cards($1,$2)', [junior, 'junior']), /permission denied/)
@@ -592,5 +609,37 @@ test('Quiz SQL scopes invitations, answers, live results and notifications to th
     assert.deepEqual((await timedState()).leaderboard.map(entry => [entry.rank, entry.points]), [[1, quick], [2, slow], [3, 0], [3, 0]])
     assert.deepEqual((await timedState(null, ['junior'])).leaderboard.map(entry => entry.points), [quick, slow, 0])
     assert.equal((await timedState(junior)).leaderboard, null)
+
+    const makeActivity = async kind => {
+      const { questions } = normalizeQuizDraft({ title: 'Gruppen', kind, targetGroups: allGroups,
+        questions: [{ prompt: 'Ditt val?', options: ['A', 'B'], correctIndex: 1 }] }, { publish: true })
+      return sql("insert into public.club_quizzes (title,questions,published_at,target_groups) values ('Gruppen',$1,now(),$2) returning id as data", [JSON.stringify(questions),allGroups])
+    }
+    const cloud = await makeActivity('cloud')
+    const write = (id, person, text) => sql('select public.club_quiz_submit_text($1,$2,$3,null) as data', [id,person,[text]])
+    await assert.rejects(submit(cloud,junior,[0]), { code: 'PT400' })
+    await assert.rejects(write(cloud,junior,'två ord'), { code: 'PT400' })
+    const sent = await write(cloud,junior,'Glädje')
+    assert.deepEqual(await write(cloud,junior,'Glädje'), sent)
+    await assert.rejects(write(cloud,junior,'Nytt'), { code: 'PT409' })
+    await write(cloud,youth,'glädje')
+    assert.deepEqual((await results(cloud)).texts, [[{text:'glädje',count:2}]])
+    assert.equal((await results(cloud,['junior'])).texts[0][0].count, 1)
+    assert.equal((await cards(junior,'junior')).find(item=>item.id===cloud).kind,'cloud')
+    const openQuestion = await makeActivity('open')
+    await write(openQuestion, junior, 'Mer tid i vattnet')
+    assert.deepEqual((await results(openQuestion)).texts, [[{text:'Mer tid i vattnet',count:1}]])
+    const scale = await makeActivity('scale')
+    await submit(scale,junior,[4])
+    assert.deepEqual((await results(scale)).counts, [[0,0,0,0,1]])
+    const poll = await makeActivity('poll')
+    await assert.rejects(write(poll,junior,'Text'), {code:'PT400'})
+    await submit(poll,junior,[1])
+    assert.equal((await results(poll)).correctTotal, 0)
+    const team = await makeActivity('team')
+    await submit(team,junior,[1])
+    await submit(team,juniorPeer,[0])
+    await submit(team,youth,[0])
+    assert.deepEqual((await results(team,['junior'])).teams, [{id:'junior',members:2,correct:1}])
   } finally { await db.close() }
 })

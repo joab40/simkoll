@@ -1,3 +1,5 @@
+import { isWritten, isScored, activityNames } from '../shared/quiz.js'
+import { ScaleMean, TeamTable, WrittenResults } from './quiz-activities.jsx'
 import React, { useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { enterBalanceFullscreen as enterFullscreen, exitBalanceFullscreen as exitFullscreen } from './balance-fullscreen.js'
@@ -87,12 +89,14 @@ export function QuizStage({ title, subtitle, total, position, page = position, o
   </dialog>, document.body)
 }
 
-export default function QuizPresentation({ quiz, results, groupName, onClose }) {
+export default function QuizPresentation({ quiz, results, groupName, groups, approved, onClose }) {
+  const scored = isScored(quiz.kind)
+  const written = isWritten(quiz.kind)
   const [index, setIndex] = useState(0)
   const [phase, setPhase] = useState(0)
   const summary = index === quiz.questionCount
   const question = quiz.questions[index]
-  const average = results.respondents ? Math.round(results.correctTotal / (results.respondents * quiz.questionCount) * 100) : null
+  const average = scored && results.respondents ? Math.round(results.correctTotal / (results.respondents * quiz.questionCount) * 100) : null
   const move = (next, step = 0) => {
     if (next < 0 || next > quiz.questionCount || next === index) return
     setIndex(next)
@@ -108,16 +112,17 @@ export default function QuizPresentation({ quiz, results, groupName, onClose }) 
     actions={<>
       <button type="button" disabled={index === 0} onClick={() => move(index - 1)}>← Föregående</button>
       {!summary && <button type="button" className="quiz-reveal-button"
-        onClick={() => setPhase(current => (current + 1) % 3)}>
-        {['Visa svarsfördelning', 'Visa facit', 'Visa frågan igen'][phase]}
+        onClick={() => setPhase(current => (current + 1) % (scored ? 3 : 2))}>
+        {scored ? ['Visa svarsfördelning', 'Visa facit', 'Visa frågan igen'][phase] : phase ? 'Dölj svar' : 'Visa svar'}
       </button>}
       <button type="button" disabled={summary} onClick={() => move(index + 1)}>{index === quiz.questionCount - 1 ? 'Sammanfattning →' : 'Nästa →'}</button>
     </>}>
           {summary ? <div className="quiz-stage-summary">
-            <h3>Quizresultat</h3>
+            <h3>{activityNames[quiz.kind || 'knowledge']}</h3>
+            {quiz.kind === 'team' && <TeamTable groups={groups} results={results} questionCount={quiz.questionCount}/>}
             <div className="quiz-stage-stats">
               <article><span>Inskickade svar</span><strong aria-live="polite">{results.respondents}</strong></article>
-              <article><span>Rätt i snitt</span><strong>{average == null ? '—' : `${average} %`}</strong></article>
+              {scored && <article><span>Rätt i snitt</span><strong>{average == null ? '—' : `${average} %`}</strong></article>}
               <article><span>Frågor</span><strong>{quiz.questionCount}</strong></article>
             </div>
             <ol className="quiz-stage-review">
@@ -125,22 +130,24 @@ export default function QuizPresentation({ quiz, results, groupName, onClose }) 
                 const correct = results.counts[position]?.[item.correctIndex] || 0
                 const total = (results.counts[position] || []).reduce((sum, count) => sum + count, 0)
                 const share = total ? Math.round(correct / total * 100) : null
-                return <li key={position}><button type="button" onClick={() => move(position, 2)}>
+                return <li key={position}><button type="button" onClick={() => move(position, scored ? 2 : 1)}>
                   <span className="quiz-stage-review-number">{position + 1}</span><strong>{item.prompt}</strong>
-                  <span>{share == null ? 'Inga svar' : `${share} % rätt`}</span><span aria-hidden="true">→</span>
+                  <span>{!scored ? 'Visa svar' : share == null ? 'Inga svar' : `${share} % rätt`}</span><span aria-hidden="true">→</span>
                 </button></li>
               })}
             </ol>
           </div> : <>
             <div className="quiz-stage-meta">
               <span>Fråga {index + 1} av {quiz.questionCount}</span>
-              {phase > 0 && <span aria-live="polite">{(results.counts[index] || []).reduce((sum, count) => sum + count, 0)} svar</span>}
+              {phase > 0 && <span aria-live="polite">{written ? results.respondents : (results.counts[index] || []).reduce((sum, count) => sum + count, 0)} svar</span>}
             </div>
             <h3>{question.prompt}</h3>
             <div className="quiz-stage-question" data-image={Boolean(question.image?.url)}>
               <QuizImage image={question.image} />
+              {written ? phase > 0 && <WrittenResults kind={quiz.kind} items={results.texts?.[index] || []} selected={approved[index] || []}/> : <div>
+              {quiz.kind === 'scale' && phase > 0 && <ScaleMean counts={results.counts[index] || []}/>}
               <QuizDistribution question={question} counts={results.counts[index]} total={(results.counts[index] || []).reduce((sum, count) => sum + count, 0)}
-                showCorrect={phase === 2} showVotes={phase > 0} />
+                showCorrect={phase === 2} showVotes={phase > 0} /></div>}
             </div>
             {phase === 2 && question.explanation && <p className="quiz-stage-explanation">{question.explanation}</p>}
           </>}
