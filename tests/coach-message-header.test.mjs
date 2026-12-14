@@ -36,5 +36,7 @@ test('actual coach view wires existing count, visibility and navigation to the s
   assert.match(header, /onMessages=\{openMessagesFromHeader\}/)
   assert.match(source, /onMessageTargetChange\(\{ channel, id \}\)\s+openViewFromMenu\('community'\)/)
   assert.ok(source.includes("item && item.key !== 'community'"), 'old saved orders cannot restore the duplicate tab')
-  assert.ok(source.includes('simkoll-coach-messages-seen-${coachProfile?.id ||'), 'personal coach read checkpoints use the stable account ID')
+  assert.ok(source.includes("if (!coachMessageSeenKey || view === 'community') return"), 'wait for the read key before polling')
+  assert.ok(source.includes("if (!coachMessageSeenKey || view !== 'community') return"), 'never mark a temporary key as read')
+  assert.ok(source.includes('coachProfile?.id ? `simkoll-coach-messages-seen-${coachProfile.id}` : null'), 'personal coach read checkpoints use the stable account ID')
 })

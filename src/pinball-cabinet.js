@@ -8,7 +8,7 @@ import {
 } from 'three'
 import { createPinballRenderer, formatPinballScore, PINBALL_PLAYFIELD_ART } from './pinball-art.js'
 import { buildPinballCabinet, PINBALL_CAMERA_POINTS } from './pinball-cabinet-model.js'
-import { PINBALL_BUMPERS, PINBALL_HEIGHT, PINBALL_WIDTH, doubleChance, pinballSight, rampProgress, iceRampOpen, pinballCharge, pinballFlipperTip, pinballFrameFraction, pinballMode, pinballMultiplier } from './pinball-engine.js'
+import { PINBALL_BUMPERS, PINBALL_HEIGHT, PINBALL_WIDTH, doubleChance, pinballSight, rampProgress, iceJackpotLit, iceRampOpen, pinballCharge, pinballFlipperTip, pinballFrameFraction, pinballMode, pinballMultiplier } from './pinball-engine.js'
 import { ORBIT_FEEDS, ICE_INDEX, PINBALL_POP_BUMPERS } from './pinball-loops.js'
 import { samplePinballBall } from './pinball-playfield.js'
 
@@ -315,10 +315,11 @@ function cabinetView(surface, canvas, gl) {
       bumper.glow.material.color.copy(bumper.band.emissive)
       bumper.glow.material.opacity = .29 + lit * .38 + flash * .4
     }
-    cabinet.jackpot.ring.emissive.copy(tone)
-    cabinet.jackpot.ring.emissiveIntensity = .93 + jackpotFlash + (multiball ? .7 : 0)
-    cabinet.jackpot.glow.material.color.copy(tone)
-    cabinet.jackpot.glow.material.opacity = .67 + jackpotFlash * .28
+    const litWell = iceJackpotLit(game)
+    cabinet.jackpot.ring.emissive.copy(litWell ? gold : tone)
+    cabinet.jackpot.ring.emissiveIntensity = litWell ? 2.4 : .93 + jackpotFlash + (multiball ? .7 : 0)
+    cabinet.jackpot.glow.material.color.copy(litWell ? gold : tone)
+    cabinet.jackpot.glow.material.opacity = litWell ? .96 : .67 + jackpotFlash * .28
     cabinet.jackpot.water.tint.value.copy(ice).lerp(tone, .65)
     cabinet.jackpot.water.flow.value = motion ? time / 1150 : 0
     cabinet.jackpot.water.surge.value = jackpotFlash

@@ -3045,10 +3045,14 @@ function CoachView({ accountRole = 'coach', responses, profiles, pendingProfiles
   const competitionModule = modules?.competition
   const quizModule = modules?.quiz
   const [coachProfile, setCoachProfile] = useState(null)
-  const coachMessageSeenKey = `simkoll-coach-messages-seen-${coachProfile?.id || String(code || '').slice(-12)}`
-  useEffect(() => { if (view !== 'community') return; try { localStorage.setItem(coachMessageSeenKey, String(Date.now())) } catch {} setCoachMessageCount(0) }, [view, coachMessageSeenKey])
+  const coachMessageSeenKey = coachProfile?.id ? `simkoll-coach-messages-seen-${coachProfile.id}` : null
   useEffect(() => {
-    if (view === 'community') return
+    if (!coachMessageSeenKey || view !== 'community') return
+    try { localStorage.setItem(coachMessageSeenKey, String(Date.now())) } catch {}
+    setCoachMessageCount(0)
+  }, [view, coachMessageSeenKey])
+  useEffect(() => {
+    if (!coachMessageSeenKey || view === 'community') return
     let active = true
     const stop = startVisiblePolling(() => {
       let seenAt = 0
@@ -3061,7 +3065,21 @@ function CoachView({ accountRole = 'coach', responses, profiles, pendingProfiles
     }, 15000)
     return () => { active = false; stop() }
   }, [code, coachMessageSeenKey, view === 'community'])
-  useEffect(() => { apiRequest('/api/auth', code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'coach-profile' }) }).then((data) => { const account = data.account || {}; setCoachProfile(account); if (Array.isArray(account.managed_groups) && account.managed_groups.length) setSelectedGroups(account.managed_groups) }).catch(() => {}) }, [code])
+  useEffect(() => {
+    // Retry a failed profile lookup without ever counting against a temporary read key.
+    if (coachMessageSeenKey) return
+    let active = true
+    const stop = startVisiblePolling(async () => {
+      const { account } = await apiRequest('/api/auth', code, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'coach-profile' }),
+      })
+      if (!active || !account?.id) return
+      setCoachProfile(account)
+      if (Array.isArray(account.managed_groups) && account.managed_groups.length) setSelectedGroups(account.managed_groups)
+    }, 15000)
+    return () => { active = false; stop() }
+  }, [code, coachMessageSeenKey])
   useEffect(() => {
     const closeMenus = (event) => {
       document.querySelectorAll('.coach-header-menu[open], .coach-group-filter[open], .coach-message-menu[open]').forEach(menu => {
@@ -3631,7 +3649,7 @@ function TodayWorkoutSummary({ workouts = [], groups, selectedGroups = [], hasCo
     <div className="competition-day-groups">
       {rows.map((row) => {
         const heading = <><span aria-hidden="true">{row.icon}</span><strong>{row.title}</strong><b>{row.items.length}</b></>
-        return <CoachCategorizedCard key={row.id} id={row.id}>
+        return <CoachCategorizedCard key={row.id} id={row.id} footerOutside>
           {row.items.length ? <details className={`competition-day-group ${row.tone}`}>
             <summary>{heading}<small className="show-names">Visa namn ↓</small><small className="hide-names">Dölj namn ↑</small></summary>
             <div>{row.items.map((entry) => <article key={entry.profile.id}>
@@ -3641,7 +3659,7 @@ function TodayWorkoutSummary({ workouts = [], groups, selectedGroups = [], hasCo
                 : <strong>{entry.profile.displayName}</strong>}
               <small>{row.detail(entry)}</small>
             </article>)}</div>
-          </details> : <div className={`competition-day-group checkin-empty ${row.tone}`}>{heading}</div>}
+          </details> : <div className={`competition-day-group checkin-empty ${row.tone}`}>{heading}<small>{row.id === 'today-pain' ? 'Inga rapporter' : 'Inga simmare'}</small></div>}
         </CoachCategorizedCard>
       })}
       <TodayIllnessCards code={code} profiles={profiles} dayResponses={responses} date={date} asOf={todayKey()} onOpenSwimmer={onOpenSwimmer} />

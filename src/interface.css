@@ -162,10 +162,12 @@
   grid-template-columns: 26px minmax(0, 1fr) auto;
   align-items: center;
   gap: 7px;
-  padding: 12px;
+  padding: 11px 12px;
   color: var(--muted);
-  font-size: 14px;
+  font-size: 15px;
 }
+.today-workout-summary .checkin-empty small { grid-column: 2 / -1; font-size: 13px; }
+.today-workout-summary .checkin-empty strong { min-width: 0; overflow-wrap: anywhere; }
 .today-workout-summary .checkin-empty b { font-size: 18px; }
 .today-workout-summary details[open] > summary .show-names,
 .today-workout-summary details:not([open]) > summary .hide-names { display: none; }

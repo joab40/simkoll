@@ -7,7 +7,7 @@ export const PINBALL_STEP = 1 / 120
 export const PINBALL_ROUND_SECONDS = 300
 export const PINBALL_BALLS = 3
 export const PINBALL_MAX_SCORE = 10_000_000
-export const PINBALL_REPLAY_VERSION = 12
+export const PINBALL_REPLAY_VERSION = 13
 export const PINBALL_LEFT = 0
 export const PINBALL_RIGHT = 1
 export const PINBALL_LAUNCH = 2
@@ -179,7 +179,10 @@ function rampCleared(game, ball) {
   if (game.bumperMask === allBumpers && game.liveTicks >= game.multiballReadyAt && game.balls.length === 1) activateMultiball(game)
 }
 // An occupied ramp always stays on the table until its ball exits.
+export const iceJackpotLit = game => game.replayVersion >= 13 && game.tick < game.iceUntil
+
 export function iceRampOpen(game) {
+  if (game.replayVersion >= 13) return false
   const riding = game.balls.find(ball => ball.loop?.id === 0 || ball.loop?.id === ICE_INDEX)
   return riding ? riding.loop.id === ICE_INDEX : game.tick < game.iceUntil
 }
@@ -305,6 +308,8 @@ function unlockPasses(game) {
 }
 
 export function rampProgress(game, index) {
+  // Keep the old centre routes only for score verification of earlier games.
+  if (game.replayVersion >= 13 && (index === 0 || index === ICE_INDEX)) return 0
   if (game.replayVersion >= 8) {
     if (index === 1 || index === 2 || game.balls.some(ball => ball.loop?.id === index)) return 1
     if (game.boss && (index === 0 || index === ICE_INDEX) && game.liveTicks - game.boss.start < ticks(2.4)) return 0
@@ -353,6 +358,13 @@ function hitTarget(game, index) {
 
 function hitJackpot(game) {
   if (!scoreHit(game, 'jackpot', 'jackpot', PINBALL_JACKPOT.x, PINBALL_JACKPOT.y, game.balls.length > 1 ? 140 : 44)) return
+  if (iceJackpotLit(game)) {
+    game.iceUntil = 0
+    game.iceRuns++
+    game.rushUntil = game.tick + ticks(12)
+    game.slowUntil = game.tick + ticks(.5)
+    emit(game, 'isfall', PINBALL_JACKPOT.x, PINBALL_JACKPOT.y)
+  }
   if (game.orbitMask !== 0b11) return
   game.orbitMask = 0
   game.diamondRuns += 1
@@ -617,7 +629,7 @@ function playBall(game, ball, flipperSegments) {
     if (++game.snowHits === 3) {
       game.snowHits = 0
       game.iceUntil = game.tick + ticks(20)
-      emit(game, 'iceOpen', 264, 465)
+      emit(game, 'iceOpen', PINBALL_JACKPOT.x, PINBALL_JACKPOT.y)
     }
   }
   if (game.boss?.index >= 2 && game.tick >= game.boss.immuneUntil && powered) {
@@ -795,7 +807,7 @@ export function verifyPinballReplay(replay) {
 }
 
 export function verifyPinballResult(replay) {
-  if (![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, PINBALL_REPLAY_VERSION].includes(replay?.version) || !Number.isSafeInteger(replay.ticks)
+  if (![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, PINBALL_REPLAY_VERSION].includes(replay?.version) || !Number.isSafeInteger(replay.ticks)
     || replay.ticks < 1 || replay.ticks > maxTicks || !Array.isArray(replay.inputs)
     || replay.inputs.length < 2 || replay.inputs.length > maxInputs) return null
   let previousTick = -1

@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   guardianPosition, pinballMultiplier, validPinballScore,
-  advancePinball, createPinballGame, doubleChance, iceRampOpen, pinballSight, rampProgress, PINBALL_BALLS, PINBALL_BUMPERS, PINBALL_JACKPOT, PINBALL_LAUNCH,
+  advancePinball, createPinballGame, doubleChance, iceJackpotLit, iceRampOpen, pinballSight, rampProgress, PINBALL_BALLS, PINBALL_BUMPERS, PINBALL_JACKPOT, PINBALL_LAUNCH,
   PINBALL_LEFT, PINBALL_NUDGE, PINBALL_ORBITS, PINBALL_ROUND_SECONDS, PINBALL_STEP, PINBALL_TARGETS, pinballFrameFraction, pinballMode, pinballReady,
   pinballReplay, setPinballControl, verifyPinballReplay,
 } from '../src/pinball-engine.js'
@@ -92,7 +92,7 @@ function shootAt(game, x, y, speed = -720) {
 
 test('all routes guide the ball uphill, award their bonus on exit and feed back into play', () => {
   for (const [index, loop] of PINBALL_LOOPS.entries()) {
-    const game = createPinballGame()
+    const game = createPinballGame(index === 0 ? { replayVersion: 12 } : {})
     game.liveTicks = 35 * 120
     for (const target of PINBALL_TARGETS) shootAt(game, target.x, target.y + 17, -180)
     game.tick += 240
@@ -153,8 +153,28 @@ function hitSnowflakes(game) {
   for (const bumper of PINBALL_POP_BUMPERS) shootAt(game, bumper.x, bumper.y + bumper.radius + 11)
 }
 
-test('three snowflake hits swap the middle ramp and a last-second entry still awards Isrush', () => {
+test('snowflakes light only the upper well and one hit grants a timed Isrush', () => {
   const game = createPinballGame()
+  hitSnowflakes(game)
+  game.tick += 240
+  assert.ok(iceJackpotLit(game))
+  assert.equal(rampProgress(game, ICE_INDEX), 0)
+  assert.equal(rampProgress(game, 0), 0)
+  shootAt(game, ICE_ROUTE.entry.x, ICE_ROUTE.entry.y + 23)
+  assert.ok(!game.balls[0].loop)
+  shootAt(game, PINBALL_JACKPOT.x, PINBALL_JACKPOT.y + PINBALL_JACKPOT.radius + 11)
+  assert.equal(game.iceRuns, 1)
+  assert.ok(game.rushUntil > game.tick)
+  assert.ok(!iceJackpotLit(game))
+  const expired = createPinballGame()
+  hitSnowflakes(expired)
+  expired.tick = expired.iceUntil
+  shootAt(expired, PINBALL_JACKPOT.x, PINBALL_JACKPOT.y + PINBALL_JACKPOT.radius + 11)
+  assert.equal(expired.iceRuns, 0)
+})
+
+test('v12 replay: three snowflake hits swap the middle ramp and a last-second entry still awards Isrush', () => {
+  const game = createPinballGame({ replayVersion: 12 })
   hitSnowflakes(game)
   assert.ok(iceRampOpen(game))
   assert.equal(game.events.filter(event => event.type === 'iceOpen').length, 1)
@@ -226,8 +246,8 @@ test('v7 replays keep the original permanent ramp order', () => {
   assert.equal(rampProgress(game, 0), 1)
 })
 
-test('temporary ice bonus leaves the center locked outside bonus time', () => {
-  const game = createPinballGame()
+test('v12 replay: temporary ice bonus leaves the center locked outside bonus time', () => {
+  const game = createPinballGame({ replayVersion: 12 })
   hitSnowflakes(game)
   game.tick += 120
   assert.equal(rampProgress(game, ICE_INDEX), 1)
@@ -236,7 +256,7 @@ test('temporary ice bonus leaves the center locked outside bonus time', () => {
   assert.equal(rampProgress(createPinballGame({ replayVersion: 6 }), 0), 1)
 })
 
-test('side ramps require live time and distance, and the center closes after Midnight Sun', () => {
+test('side ramps require live time and distance, and the center stays clear during Midnight Sun', () => {
   const game = createPinballGame()
   advance(game, 20)
   assert.equal(game.liveTicks, 0)
@@ -252,11 +272,11 @@ test('side ramps require live time and distance, and the center closes after Mid
   assert.equal(rampProgress(game, 3), 1)
   assert.equal(rampProgress(game, 0), 0) // The guardian is surfacing.
   game.liveTicks += 3 * 120
-  assert.equal(rampProgress(game, 0), 1)
+  assert.equal(rampProgress(game, 0), 0)
   game.tick = game.midnightUntil - 6
   shootAt(game, 245, 640)
-  assert.equal(game.balls[0].loop.id, 0)
-  assert.equal(rampProgress(game, 0), 1)
+  assert.ok(!game.balls[0].loop)
+  assert.equal(rampProgress(game, 0), 0)
   advance(game, 1.8)
   assert.equal(rampProgress(game, 0), 0)
   game.liveTicks = 35 * 120 - 1
@@ -292,9 +312,9 @@ test('a held flipper traps the return and shot timing controls direction on both
   }
 })
 
-test('both flippers can shoot across the table and up their own side, even with the bonus ramp up', () => {
+test('both flippers can shoot across the table and up their own side during Midnight Sun', () => {
   for (const side of [0, 1]) {
-    for (const [delay, route] of [[16, 2 - side], [24, 2 - side], [32, 0], [85, 3 + side], [105, 1 + side]]) {
+    for (const [delay, route] of [[16, 2 - side], [24, 2 - side], [85, 3 + side], [105, 1 + side]]) {
       const game = createPinballGame()
       game.rampTimes.fill(0)
       game.midnightUntil = 24 * 120

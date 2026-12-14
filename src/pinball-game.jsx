@@ -5,7 +5,7 @@ import { enterBalanceFullscreen, exitBalanceFullscreen } from './balance-fullscr
 import {
   GUARDIANS, advancePinball, createPinballGame, PINBALL_BALLS, PINBALL_BUMPERS, PINBALL_KEY, PINBALL_LAUNCH, PINBALL_LEFT,
   PINBALL_NUDGE, PINBALL_RIGHT, PINBALL_ROUND_SECONDS, PINBALL_STEP, PINBALL_TARGETS, pinballCharge,
-  RAMP_STEPS, doubleChance, iceRampOpen, pinballMode, pinballMultiplier, pinballReady, pinballReplay, setPinballControl, validPinballScore,
+  RAMP_STEPS, doubleChance, iceJackpotLit, pinballMode, pinballMultiplier, pinballReady, pinballReplay, setPinballControl, validPinballScore,
 } from './pinball-engine.js'
 import { formatPinballScore } from './pinball-art.js'
 import { PINBALL_LOOPS } from './pinball-loops.js'
@@ -22,12 +22,12 @@ const cues = {
   guardian: 'En väktare vaknar!',
   return: 'Startränna · Kulan är tillbaka!',
   auroraDouble: 'Norrskensdubbel!',
-  iceOpen: 'Isfallet öppet · Sikta i mitten!',
+  iceOpen: 'Isvaken lyser · Sikta högst upp!',
   isfall: 'Isrush · Fyrdubbel poäng!',
   jackpot: 'Isvak · Jackpot!',
   saved: 'Kulräddning! Skjut iväg kulan igen.',
   combo: '×6-kombo!',
-  midnight: 'Midnight Sun · Isvarvet öppet!',
+  midnight: 'Midnight Sun · Dubbel poäng!',
   diamond: 'Black Diamond · Tredubbel bonus',
   multiball: 'Aurora Multiball · Tre kulor!',
 }
@@ -40,7 +40,7 @@ function snapshot(game) {
     boss: game.boss && { ...game.boss }, victories: game.victories,
     wait: Math.max(0, Math.ceil((game.multiballReadyAt - game.liveTicks) * PINBALL_STEP)),
     countdown: Math.max(0, Math.ceil((game.nextBoss - game.liveTicks) * PINBALL_STEP)),
-    chance: doubleChance(game), liveSeconds: Math.floor(game.liveTicks * PINBALL_STEP), rampTimes: [...game.rampTimes], snowHits: game.snowHits, iceRuns: game.iceRuns, iceOpen: iceRampOpen(game),
+    chance: doubleChance(game), liveSeconds: Math.floor(game.liveTicks * PINBALL_STEP), rampTimes: [...game.rampTimes], snowHits: game.snowHits, iceRuns: game.iceRuns, iceOpen: iceJackpotLit(game),
     iceSeconds: Math.max(0, Math.ceil((game.iceUntil - game.tick) * PINBALL_STEP)),
     rushSeconds: Math.max(0, Math.ceil((game.rushUntil - game.tick) * PINBALL_STEP)),
     score: game.score, number: game.ballNumber, multiplier: pinballMultiplier(game), maxMultiplier: game.maxMultiplier,
@@ -89,8 +89,8 @@ function MissionPanel({ hud }) {
       </ul>
     </article>
     <article>
-      <header><h3>Isfallet</h3><span className="pinball-unlocked">{hud.iceRuns > 0 && '✓ ' + hud.iceRuns}</span></header>
-      <p>Träffa snöflingorna tre gånger med samma kula. Skjut upp i mitten inom 20 sekunder för att nå bonusvaken och få ×4 i 12 sekunder.</p>
+      <header><h3>Isvaken</h3><span className="pinball-unlocked">{hud.iceRuns > 0 && '✓ ' + hud.iceRuns}</span></header>
+      <p>Träffa snöflingorna tre gånger med samma kula. Träffa den guldfärgade isvaken högst upp inom 20 sekunder för att få ×4 i 12 sekunder.</p>
       <ul className="pinball-mission-lights" aria-label="Träffar på snöflingor">
         {[1, 2, 3].map(n => <li key={n} data-lit={hud.iceOpen || hud.rushSeconds > 0 || hud.snowHits >= n}>❄</li>)}
       </ul>
@@ -116,7 +116,7 @@ function MissionPanel({ hud }) {
     </article>
     <article>
       <header><h3>Midnight Sun</h3>{hud.midnightRuns > 0 && <span className="pinball-unlocked">✓ {hud.midnightRuns}</span>}</header>
-      <p>Tänd alla fem distanser för att öppna Isvarvet i mitten och få dubbel poäng i 24 sekunder. Isfallet har förtur när båda bonusarna är aktiva.</p>
+      <p>Tänd alla fem distanser för att få dubbel poäng i 24 sekunder. Den högsta aktiva bonusen gäller.</p>
       <ul className="pinball-mission-lights pinball-distances" aria-label="Tända distanser">
         {PINBALL_TARGETS.map((target, index) => <li key={target.label} data-lit={Boolean(hud.targetMask & (1 << index))}>{target.label}</li>)}
       </ul>
@@ -303,7 +303,7 @@ export default function PinballGame({ code, onBack, preview = false, unlimited =
           const events = current.events.splice(0)
           graphics.effects(events, now)
           for (const event of events) audio.current?.hit(event)
-          const announcement = events.find(event => event.type === 'victory' || event.type === 'guardian') ?? events.find(event => event.type === 'auroraDouble' || event.type === 'midnight') ?? events.find(event => event.type === 'ramp') ?? events.findLast(event => cues[event.type] || event.type === 'loop')
+          const announcement = events.find(event => event.type === 'victory' || event.type === 'guardian') ?? events.find(event => event.type === 'isfall') ?? events.find(event => event.type === 'auroraDouble' || event.type === 'midnight') ?? events.find(event => event.type === 'ramp') ?? events.findLast(event => cues[event.type] || event.type === 'loop')
           if (announcement) {
             const label = PINBALL_LOOPS.find(loop => loop.id === announcement.loopId)?.label
             cue.current = { text: announcement.type === 'victory' ? GUARDIANS[current.victories - 1].name + ' besegrad! ×' + GUARDIANS[current.victories - 1].reward
@@ -541,7 +541,7 @@ export default function PinballGame({ code, onBack, preview = false, unlimited =
           </div>}
           <GuardianBar hud={hud} />
           <div className="pinball-stage">
-            <div ref={surface} className="pinball-stage-view" role="img" aria-label="Spelplan med två glasramper, tre loopar, två fjällpass till isvaken, sex bumprar och flipperarmar" />
+            <div ref={surface} className="pinball-stage-view" role="img" aria-label="Spelplan med två glasramper, två fjällpass till isvaken, sex bumprar och flipperarmar" />
             <div className="pinball-play-status" aria-live="polite">
               {active && status && <span data-tilted={hud.tilted}>{status}</span>}
             </div>
@@ -564,7 +564,7 @@ export default function PinballGame({ code, onBack, preview = false, unlimited =
           </div>
           <div className="pinball-condition">
             {hud.rushSeconds > 0 ? <span>Isrush ×4 · {hud.rushSeconds} s</span>
-              : hud.iceOpen ? <span>Isfallet · {hud.iceSeconds ? hud.iceSeconds + ' s' : 'På väg!'}</span>
+              : hud.iceOpen ? <span>Isvaken ↑ · {hud.iceSeconds} s</span>
               : <span data-mode-label={hud.mode}>{PINBALL_MODE_NAMES[hud.mode]} {hud.modeSeconds > 0 && <small>{hud.modeSeconds} s</small>}</span>}
             <span>{active && hud.ready ? 'Håll och släpp för att skjuta' : active && hud.chance ? <strong>Dubbel {hud.chance.next === 1 ? '←' : '→'} {hud.chance.seconds} s</strong> : active && hud.snowHits ? <strong>❄ {hud.snowHits}/3</strong> : <>Rekord <strong>{best ? formatPinballScore(best) : '–'}</strong></>}</span>
             {practice ? <span>Fri tid</span> : <span aria-label="Återstående speltid">{displayTime(hud.seconds)}</span>}

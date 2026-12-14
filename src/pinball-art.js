@@ -1,7 +1,7 @@
 import { paintGuardian, paintWeather } from './pinball-weather.js'
 import {
   PINBALL_BUMPERS, PINBALL_HEIGHT, PINBALL_JACKPOT, PINBALL_ORBITS, PINBALL_RAILS, PINBALL_SLINGS,
-  PINBALL_TARGETS, PINBALL_WIDTH, doubleChance, pinballSight, rampProgress, iceRampOpen, pinballCharge, pinballFlipperTip, pinballFrameFraction, pinballMode, pinballMultiplier,
+  PINBALL_TARGETS, PINBALL_WIDTH, doubleChance, pinballSight, rampProgress, iceJackpotLit, iceRampOpen, pinballCharge, pinballFlipperTip, pinballFrameFraction, pinballMode, pinballMultiplier,
 } from './pinball-engine.js'
 import { ORBIT_FEEDS, ALL_ROUTES, PINBALL_POP_BUMPERS } from './pinball-loops.js'
 import { poolDecal, paintRaceDisplay, PINBALL_BUMPER_LIGHTS, PINBALL_RAMPS, samplePinballBall } from './pinball-playfield.js'
@@ -616,6 +616,15 @@ export function createPinballRenderer(canvas) {
       }
       const jackpot = effects && hits.some(event => event.type === 'jackpot' && time - event.at < 440)
       paintColdWater(ctx, palette, time, effects, jackpot)
+      if (iceJackpotLit(game)) {
+        ctx.save()
+        ctx.strokeStyle = '#ffcf54'
+        ctx.lineWidth = 4
+        ctx.beginPath()
+        ctx.arc(PINBALL_JACKPOT.x, PINBALL_JACKPOT.y, PINBALL_JACKPOT.radius + 4, 0, Math.PI * 2)
+        ctx.stroke()
+        ctx.restore()
+      }
       const targetMask = game.boss?.index === 0 ? game.boss.mask : game.targetMask
       PINBALL_TARGETS.forEach((target, index) => paintTarget(ctx, target, Boolean(targetMask & (1 << index)), palette))
       ctx.save()
