@@ -170,6 +170,9 @@ export default function SwimmerQuiz({ code, quizId, onBack, request = apiRequest
     <header className="quiz-session-heading"><h1 id="swimmer-quiz-title" ref={heading} tabIndex={-1}>{quiz.title}</h1></header>
     {submission ? <SwimmerQuizReceipt quiz={quiz} submission={submission} />
       : quiz.status === 'closed' ? <p className="empty">Tränaren har stängt quizet.</p> : <form className="quiz-play" onSubmit={advance}>
+        {!quiz.kind && <p className="quiz-visibility">{quiz.anonymousResults
+          ? 'Anonyma resultat · Tränaren ser att du har svarat, men ditt resultat visas utan namn.'
+          : 'Ditt namn och dina poäng kan visas på topplistan. Varje rätt svar ger 500 poäng.'}</p>}
         <div className="quiz-progress"><span>Fråga {step + 1} av {quiz.questionCount}</span>
           <progress aria-label="Fråga i quizet" value={step + 1} max={quiz.questionCount} /></div>
         <fieldset className="quiz-play-choices" disabled={saving}>

@@ -49,6 +49,7 @@
 .quiz-library-empty p { margin: 5px 0 0; color: var(--quiz-muted); }
 
 .quiz-home {
+  margin-top: 18px;
   padding: clamp(14px, 3vw, 24px); border: 1px solid #bfdbd3; border-radius: 20px;
   background: linear-gradient(125deg, #edfaf3, #f8fcf8 65%);
 }
@@ -515,3 +516,49 @@
   .qa-grid button > span:nth-child(4) { font-size: .92rem; }
   .quiz-home-item .qa-symbol { width: 32px; height: 32px; }
 }
+
+.quiz-anonymous {
+  display: flex; align-items: flex-start; gap: 12px; padding: 14px; margin-top: 12px;
+  background: #f4faf8; border: 1px solid var(--quiz-line); border-radius: 14px; cursor: pointer;
+}
+.quiz-anonymous:has(input:checked) { background: #e4f4ef; border-color: #58a89e; }
+.quiz-anonymous input { flex: none; width: 20px; height: 20px; margin: 1px 0 0; accent-color: var(--quiz-teal); }
+.quiz-anonymous small, .quiz-visibility { display: block; color: var(--quiz-muted); font-weight: 500; line-height: 1.45; margin-top: 4px; }
+.quiz-winners { background: #fff; padding: clamp(12px,2vw,24px); border: 1px solid var(--quiz-line); border-radius: 18px; margin: 16px 0; }
+.quiz-winners > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.quiz-winners summary { padding-top: 12px; color: var(--quiz-teal); cursor: pointer; font-weight: 700; }
+.quiz-winners h2 { margin: 0; }
+.quiz-standings { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 5px; }
+.quiz-standings li { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; padding: 9px; border-radius: 10px; background: #f3f8f6; }
+.quiz-standings li[data-winner] { background: #fff6db; }
+.quiz-standings strong, .quiz-standings .quiz-live-place { color: var(--quiz-ink); font-size: 1.1rem; }
+.quiz-podium { position: relative; text-align: center; margin: auto auto 24px; }
+.podium-places { display: flex; gap: clamp(5px,1vw,16px); align-items: end; justify-content: center; }
+.podium-place { flex: 1; min-width: 0; max-width: 400px; --metal: #b7daf7; --height: 1.5em; font-size: clamp(.95rem,2.1vw,2rem); }
+.podium-place[data-rank="1"] { order: 2; --metal: #ffda78; --height: 3em; }
+.podium-place[data-rank="2"] { order: 1; }
+.podium-place[data-rank="3"] { order: 3; --metal: #f4aa80; --height: .4em; }
+.podium-names > div { display: grid; gap: 5px; margin: 0 0 .65em; overflow-wrap: anywhere; }
+.podium-names span { font-size: 1.6em; background: #fff1; border: 2px solid var(--metal); width: 1.9em; line-height: 1.8; margin: 0 auto; border-radius: 50%; }
+.podium-names small { color: #bcdade; font-size: .73em; }
+.podium-step {
+  border-radius: 16px 16px 4px 4px; padding: .5em 0 var(--height); border-top: 4px solid;
+  color: var(--metal); background: linear-gradient(color-mix(in srgb,var(--metal) 26%,transparent),#fff1);
+}
+.podium-step span { display: block; font-size: 1.7em; }
+.podium-confetti { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.podium-confetti i { position: absolute; top: -18px; width: 7px; height: 13px; background: #ffda78; }
+.podium-confetti i:nth-child(3n) { background: #7cf9d5; }
+.podium-confetti i:nth-child(3n+1) { background: #daafff; }
+@media (prefers-reduced-motion: no-preference) {
+  .podium-place { animation: podium-rise .65s ease-out var(--reveal) backwards; }
+  .podium-ranking { animation: podium-rise .45s ease-out var(--delay) backwards; }
+  .podium-confetti i { animation: podium-fall 2s ease-in calc(var(--finale) + var(--lag)); }
+}
+@keyframes podium-rise { from { transform: translateY(28px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes podium-fall { to { transform: translateY(65vh) rotate(620deg); opacity: 0; } }
+
+.quiz-results .quiz-delete-link { color: #a13232; min-height: 44px; }
+.quiz-delete-confirm { margin-block: 16px; padding: 18px; border-radius: 16px; border: 1px solid #efb9b1; background: #fff6f3; overflow-wrap: anywhere; }
+.quiz-delete-confirm p { margin: 6px 0 14px; line-height: 1.45; }
+.quiz-delete-final { border: 0; border-radius: 12px; background: #a13232; color: white; font-weight: 750; padding: 12px 16px; min-height: 44px; }

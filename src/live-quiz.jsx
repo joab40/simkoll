@@ -1,3 +1,4 @@
+import QuizPodium from './quiz-podium.jsx'
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { startVisiblePolling } from './visible-refresh.js'
 import { LIVE_QUIZ_CORRECT_POINTS, quizOptionLabel } from '../shared/quiz.js'
@@ -85,19 +86,6 @@ function LiveTimer({ timer }) {
     <span role="timer" aria-label="Tid kvar">{timer.seconds} <small>s</small></span>
     <progress aria-label="Återstående svarstid" max={timer.duration} value={timer.remaining} />
   </div>
-}
-
-function LiveLeaderboard({ entries, questionCount }) {
-  return <section className="quiz-live-scoreboard">
-    <h3>Topplista</h3>
-    {entries.length ? <ol className="quiz-live-ranking">
-      {entries.map((entry, index) => <li key={index} data-winner={entry.rank === 1 || undefined}>
-        <span className="quiz-live-place">{entry.rank}</span>
-        <div className="quiz-live-ranking-name"><strong>{entry.name}</strong><small>{entry.correctCount} av {questionCount} rätt</small></div>
-        <div className="quiz-live-score"><strong>{pointsLabel.format(entry.points)}</strong><small>poäng</small></div>
-      </li>)}
-    </ol> : <p>Inga svar kom in i livequizet.</p>}
-  </section>
 }
 
 function LiveParticipantList({ participants }) {
@@ -199,7 +187,9 @@ export function LiveQuizHost({ quiz, code, request, onClose }) {
       </div>
       {revealed && question.explanation && <p className="quiz-stage-explanation">{question.explanation}</p>}
     </>}
-    {phase === 'finished' && <LiveLeaderboard entries={state.leaderboard || []} questionCount={quiz.questionCount} />}
+    {phase === 'finished' && (quiz.anonymousResults
+      ? <div className="quiz-stage-summary"><h3>Quizet är klart!</h3><p>Anonyma resultat · Tack för att ni var med!</p></div>
+      : <QuizPodium entries={state.leaderboard || []} questionCount={quiz.questionCount} />)}
   </QuizStage>
 }
 
@@ -260,6 +250,7 @@ export function LiveQuizPlayer({ quiz, code, request, onBack, onResults }) {
       <span className="quiz-pill" data-tone="open">Livequiz</span></header>
     {error && <p className="quiz-error" role="alert">{error}{' '}
       <button type="button" className="text-button" onClick={refresh}>Hämta igen</button></p>}
+    <p className="quiz-visibility">{quiz.anonymousResults ? 'Anonyma resultat · Ditt namn visas inte med poängen.' : 'Ditt namn och dina poäng kan visas på topplistan.'}</p>
     {!state && !error && <p role="status">Ansluter till livequizet…</p>}
     {state?.phase === 'lobby' && <section className="quiz-play quiz-live-wait" role="status">
       <h2>Du är redo</h2><p>Första frågan dyker upp här när tränaren startar.</p></section>}

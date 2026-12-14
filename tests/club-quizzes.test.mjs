@@ -130,6 +130,13 @@ test('Quiz routes keep drafts, the answer key and group results within their aut
         ...(query.get('select').includes('text_answers') ? { text_answers: ['Glädje','Fart'] } : {}),
         ...(query.get('select').includes('live_speed_bonus') ? { live_speed_bonus: [325, null] } : {}) }] : [])
     }
+    if (table === 'club_quizzes' && options.method === 'DELETE') {
+      assert.equal(query.get('id'), 'eq.' + quizId)
+      assert.equal(query.get('revision'), 'eq.1')
+      assert.equal(query.get('closed_at'), 'not.is.null')
+      assert.equal(query.get('published_at'), 'not.is.null')
+      return Response.json([{ id: quizId }])
+    }
     if (table === 'club_quizzes') {
       if (options.method === 'POST') {
         assert.match(options.headers.Prefer, /ignore-duplicates/)
@@ -156,6 +163,10 @@ test('Quiz routes keep drafts, the answer key and group results within their aut
       assert.deepEqual(body, { p_quiz: quizId, p_profile: junior, p_answers: [1, 0], p_groups: ['junior'] })
       submitted = true
       return Response.json(publishedAt)
+    }
+    if (table === 'club_quiz_leaderboard') {
+      assert.deepEqual(body, { p_quiz: quizId, p_groups: ['junior'] })
+      return Response.json([{rank:1, name:'Kim', correctCount:2, points:1000}])
     }
     if (table === 'club_quiz_results') {
       assert.deepEqual(body, { p_quiz: quizId, p_groups: ['junior'] })
@@ -214,6 +225,10 @@ test('Quiz routes keep drafts, the answer key and group results within their aut
   const publish = { action: 'save-quiz', createId: id(90), draft, publish: true }
   const created = await call(coachCode, {}, publish)
   assert.equal(created.data.quiz.status, 'open')
+  assert.equal(created.data.quiz.anonymousResults, true, 'legacy client stays private')
+  const named = { ...publish, publish: false, createId: id(95), draft: { ...draft, anonymousResults: false } }
+  assert.equal((await call(coachCode, {}, named)).data.quiz.anonymousResults, false)
+  assert.equal((await call(coachCode, {}, { ...named, draft: { ...draft, anonymousResults: true } })).code, 409)
   assert.equal((await call(coachCode, {}, publish)).data.quiz.id, created.data.quiz.id)
   assert.equal((await call(coachCode, {}, { ...publish, draft: { ...draft, title: 'Ett annat quiz' } })).code, 409)
   assert.equal(pushChecks(), 2)
@@ -226,6 +241,12 @@ test('Quiz routes keep drafts, the answer key and group results within their aut
   assert.equal(ended.data.quiz.questions[0].correctIndex, 1)
   assert.equal(ended.data.submission.correctCount, 2)
 
+  live.anonymous_results = true
+  const getBoard = async () => (await call(coachCode, { quiz: 'detail', id: quizId })).data.results.leaderboard
+  assert.equal(await getBoard(), undefined)
+  live.anonymous_results = false
+  assert.equal((await getBoard())[0].name, 'Kim')
+  assert.equal((await swimmerCall({ quiz: 'detail', id: quizId })).data.results, undefined)
   live.questions = questions.map(q => ({ ...q, kind: 'cloud', correctIndex: null, options: [] }))
   const written = { action: 'submit-quiz', quizId, choices: [' Glädje ', 'Fart'], profileId: youth }
   assert.equal((await swimmerCall({}, written)).code, 200)
@@ -254,6 +275,18 @@ test('Quiz routes keep drafts, the answer key and group results within their aut
   assert.equal((await call(coachCode, {}, control)).data.revision, 3)
   live.closed_at = publishedAt
   assert.equal((await swimmerCall({ quiz: 'detail', id: quizId })).data.submission.points, 1325)
+  const remove = { action: 'delete-quiz', quizId, revision: 1 }
+  assert.equal((await swimmerCall({}, remove)).code, 403)
+  live.created_by = id(999)
+  assert.equal((await call(coachCode, {}, remove)).code, 403)
+  live.created_by = coach
+  assert.equal((await call(coachCode, {}, { ...remove, revision: 2 })).code, 409)
+  live.closed_at = null
+  assert.equal((await call(coachCode, {}, remove)).code, 409)
+  live.closed_at = publishedAt
+  assert.equal((await call(coachCode, { quiz: 'detail', id: quizId })).data.quiz.canDelete, true)
+  assert.deepEqual((await call(coachCode, {}, remove)).data, { deleted: quizId })
+  assert.equal(calls.filter(item => item.method === 'DELETE').length, 1)
 })
 
 test('question pictures are stored privately and signed only after checking quiz access', async t => {
@@ -396,7 +429,11 @@ test('Quiz SQL scopes invitations, answers, live results and notifications to th
     const activities = await readFile(new URL('../supabase/migrations/167_quiz_activities.sql', import.meta.url), 'utf8')
     await db.exec(activities)
     await db.exec(activities)
+    const podium = await readFile(new URL('../supabase/migrations/168_quiz_podium.sql', import.meta.url), 'utf8')
+    await db.exec(podium)
+    await db.exec(podium)
     await db.exec('set role authenticated')
+    await assert.rejects(db.query('select public.club_quiz_leaderboard($1,null)', [quizId]), /permission denied/)
     await assert.rejects(db.query('select public.club_quiz_submit_text($1,$2,null,null)', [quizId,junior]), /permission denied/)
     await assert.rejects(db.query('select * from public.club_quizzes'), /permission denied/)
     await assert.rejects(db.query('select * from public.club_quiz_answers'), /permission denied/)
@@ -610,6 +647,26 @@ test('Quiz SQL scopes invitations, answers, live results and notifications to th
     assert.deepEqual((await timedState(null, ['junior'])).leaderboard.map(entry => entry.points), [quick, slow, 0])
     assert.equal((await timedState(junior)).leaderboard, null)
 
+    await db.query('update public.club_quizzes set anonymous_results=true where id=$1', [timedQuiz])
+    assert.equal((await timedState()).leaderboard, null)
+    const board = (key, filter=null) => sql('select public.club_quiz_leaderboard($1,$2) as data', [key,filter])
+    assert.deepEqual(await board(timedQuiz), [])
+    const personal = await sql("insert into public.club_quizzes (title,questions,published_at,target_groups) values ('Poäng',$1,now(),$2) returning id as data", [JSON.stringify(questions),allGroups])
+    await submit(personal,junior,[1,0])
+    await submit(personal,juniorPeer,[1,0])
+    await submit(personal,youth,[0,0])
+    assert.deepEqual(await board(personal), [])
+    await db.query('update public.club_quizzes set closed_at=now() where id=$1',[personal])
+    assert.deepEqual(await board(personal), [], 'old self-paced results are private')
+    await db.query('update public.club_quizzes set anonymous_results=false where id=$1',[personal])
+    assert.deepEqual((await board(personal)).map(e=>[e.rank,e.points]), [[1,1000],[1,1000],[3,500]])
+    assert.deepEqual((await board(personal,['ungdom_svart'])).map(e=>e.rank), [1])
+    await db.query('update public.club_quizzes set anonymous_results=true where id=$1',[personal])
+    assert.deepEqual(await board(personal), [])
+    assert.ok((await cards(junior, 'junior')).some(card => card.id === personal))
+    await db.query('delete from public.club_quizzes where id=$1 and closed_at is not null', [personal])
+    assert.ok(!(await cards(junior, 'junior')).some(card => card.id === personal))
+    assert.equal((await results(personal)).respondents, 0)
     const makeActivity = async kind => {
       const { questions } = normalizeQuizDraft({ title: 'Gruppen', kind, targetGroups: allGroups,
         questions: [{ prompt: 'Ditt val?', options: ['A', 'B'], correctIndex: 1 }] }, { publish: true })

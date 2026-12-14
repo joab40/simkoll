@@ -9,9 +9,9 @@ import { moduleAllowsGroup, trainingGroupId } from '../shared/club-modules.js'
 import { isScored, isWritten, isQuizId, scaleOptions, textLimit, LIVE_QUIZ_CORRECT_POINTS, normalizeQuizDraft, QUIZ_LIMITS } from '../shared/quiz.js'
 
 const fail = (status, message) => Object.assign(new Error(message), { status })
-const summaryFields = 'id,title,target_groups,question_count,revision,published_at,closed_at,updated_at,live_mode'
+const summaryFields = 'id,title,target_groups,question_count,revision,published_at,closed_at,updated_at,live_mode,anonymous_results'
 const detailFields = `${summaryFields},target_profiles,questions,created_by`
-const quizActions = new Set(['save-quiz', 'close-quiz', 'submit-quiz', 'remind-quiz', 'upload-quiz-image', 'generate-quiz-image',
+const quizActions = new Set(['save-quiz', 'close-quiz', 'delete-quiz', 'submit-quiz', 'remind-quiz', 'upload-quiz-image', 'generate-quiz-image',
   'control-live-quiz', 'vote-live-quiz', 'join-live-lobby'])
 const scopeGroups = setting => setting.scope === 'groups' ? setting.groupIds : null
 
@@ -31,6 +31,7 @@ async function quizRequest(path, options) {
     if (path.includes('live_speed_bonus')) migration = 162
     if (path.endsWith('club_quiz_live_lobby_state')) migration = 163
     if (path.includes('text_answers') || path.endsWith('submit_text')) migration = 167
+    if (path.includes('anonymous_results') || path.endsWith('club_quiz_leaderboard')) migration = 168
     throw fail(503, `Quiz behöver databasuppdatering ${migration}.`)
   }
   throw fail(502, 'Quizet kunde inte hämtas eller sparas. Försök igen.')
@@ -42,6 +43,7 @@ function quizSummary(row) {
   const kind = row.kind || row.questions?.[0]?.kind
   return {
     ...(kind ? { kind } : {}),
+    ...(!kind && 'anonymous_results' in row ? { anonymousResults: row.anonymous_results ?? !row.live_mode } : {}),
     id: row.id, title: row.title, questionCount: row.question_count,
     status: row.closed_at ? 'closed' : row.published_at ? 'open' : 'draft',
     publishedAt: row.published_at, closedAt: row.closed_at,
@@ -77,8 +79,13 @@ async function readCoachQuiz(id, setting, fields) {
   return row
 }
 
-async function coachDetail(id, setting, requestedGroup, includeQuestions) {
-  const row = await readCoachQuiz(id, setting, includeQuestions ? detailFields : summaryFields)
+function canDeleteQuiz(row, coach) {
+  return Boolean(row.published_at && row.closed_at &&
+    (row.created_by === coach.sub || coach.role === 'admin' || coach.role === 'superadmin'))
+}
+
+async function coachDetail(id, setting, requestedGroup, includeQuestions, coach) {
+  const row = await readCoachQuiz(id, setting, includeQuestions ? detailFields : summaryFields + ',created_by')
   let groups = scopeGroups(setting)
   if (requestedGroup != null) {
     const group = trainingGroupId(requestedGroup)
@@ -87,11 +94,15 @@ async function coachDetail(id, setting, requestedGroup, includeQuestions) {
     }
     groups = [group]
   }
-  const [questions, results] = await Promise.all([
+  const [questions, results, leaders] = await Promise.all([
     includeQuestions ? quizQuestionsWithImages(row.questions) : undefined,
     row.published_at ? rpc('results', { p_quiz: row.id, p_groups: groups }) : null,
+    row.closed_at && !row.live_mode && row.anonymous_results === false
+      ? rpc('leaderboard', { p_quiz: row.id, p_groups: groups }) : null,
   ])
   const quiz = coachQuiz(row)
+  quiz.canDelete = canDeleteQuiz(row, coach)
+  if (leaders && results) results.leaderboard = leaders
   if (questions) quiz.questions = questions
   return { quiz, results }
 }
@@ -165,7 +176,11 @@ async function saveQuiz(request, coach, setting) {
   }
   await Promise.all([validateTargets(data, setting), validateQuizImages(data.questions, coach.sub, row?.questions || [])])
   const now = new Date().toISOString()
+  if (draft.anonymousResults !== undefined && typeof draft.anonymousResults !== 'boolean') {
+    throw fail(400, 'Kontrollera valet för anonyma resultat.')
+  }
   const values = {
+    anonymous_results: data.questions[0].kind ? null : draft.anonymousResults ?? row?.anonymous_results ?? !draft.liveMode,
     title: data.title, target_groups: data.targetGroups, target_profiles: data.targetProfiles ?? null, questions: data.questions,
     live_mode: draft.liveMode === true, updated_at: now,
     ...(publish === true ? { published_at: now } : {}),
@@ -189,6 +204,7 @@ async function saveQuiz(request, coach, setting) {
   if (!saved && createId) {
     const existing = await readQuiz(createId)
     if (existing.created_by === coach.sub && existing.revision === 1 && !existing.closed_at
+      && existing.anonymous_results === values.anonymous_results
       && Boolean(existing.live_mode) === values.live_mode
       && Boolean(existing.published_at) === (publish === true)) {
       const previous = normalizeQuizDraft({ title: existing.title, targetGroups: existing.target_groups, targetProfiles: existing.target_profiles,
@@ -216,6 +232,20 @@ async function closeQuiz(request, coach, setting) {
   if (!closed) return coachQuiz(await readQuiz(row.id))
   await writeAuditLog(request, { eventType: 'quiz_closed', role: 'coach', details: { quizId: row.id, coachAccountId: coach.sub } })
   return coachQuiz(closed)
+}
+
+async function deleteQuiz(request, coach, setting) {
+  const { quizId, revision } = request.body
+  const row = await readCoachQuiz(quizId, setting)
+  if (!row.published_at || !row.closed_at) throw fail(409, 'Avsluta aktiviteten innan du tar bort den.')
+  if (!canDeleteQuiz(row, coach)) throw fail(403, 'Endast skaparen eller en administratör kan ta bort aktiviteten.')
+  if (!Number.isInteger(revision) || revision !== row.revision) throw fail(409, 'Aktiviteten har ändrats. Hämta den igen.')
+  const [removed] = await quizRequest(
+    `club_quizzes?id=eq.${row.id}&revision=eq.${revision}&closed_at=not.is.null&published_at=not.is.null&select=id`,
+    { method: 'DELETE', headers: { Prefer: 'return=representation' } })
+  if (!removed) throw fail(409, 'Aktiviteten har ändrats eller är redan borttagen.')
+  await writeAuditLog(request, { eventType: 'quiz_deleted', role: 'coach', details: { quizId, coachAccountId: coach.sub } })
+  return { deleted: removed.id }
 }
 
 async function remindQuiz(request, coach, setting) {
@@ -261,9 +291,9 @@ export async function handleClubQuiz(request, response, role) {
       const { quiz, id, group } = request.query
       if (quiz === 'live') return sendJson(response, 200, await liveQuizState(id, request.query.round, profile, setting))
       if (quiz === 'detail') {
-        return sendJson(response, 200, coach ? await coachDetail(id, setting, group, true) : await swimmerDetail(id, profile, trainingGroupId(profile.training_group)))
+        return sendJson(response, 200, coach ? await coachDetail(id, setting, group, true, coach) : await swimmerDetail(id, profile, trainingGroupId(profile.training_group)))
       }
-      if (coach && quiz === 'scores') return sendJson(response, 200, await coachDetail(id, setting, group, false))
+      if (coach && quiz === 'scores') return sendJson(response, 200, await coachDetail(id, setting, group, false, coach))
       if (coach && quiz === 'people') {
         return sendJson(response, 200, { people: await rpc('people', { p_groups: scopeGroups(setting), p_profiles: null }) })
       }
@@ -317,6 +347,7 @@ export async function handleClubQuiz(request, response, role) {
       return sendJson(response, 200, { revision: updated })
     }
     if (action === 'save-quiz') return sendJson(response, 200, { quiz: await saveQuiz(request, coach, setting) })
+    if (action === 'delete-quiz') return sendJson(response, 200, await deleteQuiz(request, coach, setting))
     if (action === 'close-quiz') return sendJson(response, 200, { quiz: await closeQuiz(request, coach, setting) })
     if (action === 'remind-quiz') return sendJson(response, 200, await remindQuiz(request, coach, setting))
     if (action === 'upload-quiz-image' || action === 'generate-quiz-image') {

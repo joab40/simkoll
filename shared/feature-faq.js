@@ -60,6 +60,7 @@ export const FEATURE_FAQ = [
   { id: 'swimmer-quiz', section: 'messages', question: 'Hur fungerar quiz och livequiz?', answer: [
     'Öppna quizkortet på startsidan eller följ notisen om du fått en. För ett vanligt quiz väljer du svar och skickar in dem. Du behöver vara vald som deltagare.',
     'På kortet kan du också rösta, svara på en skala från 1 till 5, skriva ett ord till ett ordmoln eller svara med egen text. Tränaren kan visa svar på storbild utan namn. I lagtävling räknas andelen rätt bland dem som har svarat i din träningsgrupp.',
+    'I kunskapsquiz får du 500 poäng per rätt svar. Vid anonyma resultat ser tränaren vilka som svarat men ingen topplista med namn. Annars kan ditt namn och dina poäng visas på prispallen. Lika poäng ger delad placering.',
     'I livequiz ansluter du till lobbyn och väntar på att tränaren startar. Svara på mobilen innan tiden går ut. Rätt svar och snabbhet kan ge poäng. Tränaren styr när resultat och nästa fråga visas.',
   ] },
   { id: 'score-level', section: 'games', question: 'Hur många poäng har jag och hur långt är det till nästa nivå?', answer: [

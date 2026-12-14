@@ -1,3 +1,4 @@
+import QuizPodium from './quiz-podium.jsx'
 import { activityNames, isScored, isWritten } from '../shared/quiz.js'
 import { activityExample, ActivityPicker, ActivityHint, WrittenResults, TeamTable, ScaleMean } from './quiz-activities.jsx'
 import React, { useEffect, useRef, useState } from 'react'
@@ -42,7 +43,7 @@ function QuizDraftEditor({ initial, groups, clubAvailable, aiEnabled, code, requ
   const titleRef = useRef(null)
   const recipients = useQuizPeople(code, request, mode === 'people')
   const questions = draft.questions.map(({ editorKey, ...question }) => question)
-  const changed = draft.title !== initial.title || mode !== initialMode || Boolean(draft.liveMode) !== Boolean(initial.liveMode)
+  const changed = draft.anonymousResults !== initial.anonymousResults || draft.title !== initial.title || mode !== initialMode || Boolean(draft.liveMode) !== Boolean(initial.liveMode)
     || JSON.stringify(draft.targetGroups) !== JSON.stringify(initial.targetGroups)
     || JSON.stringify(draft.targetProfiles) !== JSON.stringify(initial.targetProfiles || [])
     || JSON.stringify(questions) !== JSON.stringify(initial.questions)
@@ -76,7 +77,8 @@ function QuizDraftEditor({ initial, groups, clubAvailable, aiEnabled, code, requ
     setBusy(publish ? 'publish' : 'draft')
     try {
       const { quiz } = await requestChange(request, code, {
-        action: 'save-quiz', quizId: initial.id, createId, revision: initial.revision, draft: { ...data, liveMode: draft.liveMode === true }, publish,
+        action: 'save-quiz', quizId: initial.id, createId, revision: initial.revision, draft: { ...data, liveMode: draft.liveMode === true,
+          ...(kind === 'knowledge' ? { anonymousResults: Boolean(draft.anonymousResults) } : {}) }, publish,
       })
       onSave(quiz, publish ? 'Publicerat! Simmarna kan nu svara från startsidan.' : 'Utkastet är sparat.')
     } catch (reason) {
@@ -114,6 +116,15 @@ function QuizDraftEditor({ initial, groups, clubAvailable, aiEnabled, code, requ
               onChange={() => setDraft(current => ({ ...current, liveMode: true }))} /> Live på tv</label>
           </div>
           {draft.liveMode && <p className="quiz-live-editor-note">Du startar frågorna från tränarvyn. Sätt svarstiden vid varje fråga. Ange 0 för fri tid.</p>}
+          <label className="quiz-anonymous">
+            <input type="checkbox" checked={Boolean(draft.anonymousResults)}
+              onChange={event => setDraft(current => ({ ...current, anonymousResults: event.target.checked }))} />
+            <span><strong>Anonyma resultat</strong>
+              <small>{draft.anonymousResults
+                ? 'Bara gruppens resultat visas. Du ser fortfarande vilka som har svarat och kan påminna övriga.'
+                : 'Efter avslut visas namn och poäng på topplistan. Du kan visa prispallen på storbild.'} Valet låses när du publicerar.</small>
+            </span>
+          </label>
         </fieldset> : <ActivityHint kind={kind} />}
         <QuizAudience mode={mode} clubAvailable={kind !== 'team' && clubAvailable} groups={groups} targetGroups={draft.targetGroups}
           targetProfiles={draft.targetProfiles} recipients={recipients} onMode={setMode}
@@ -193,13 +204,25 @@ function QuizDraftEditor({ initial, groups, clubAvailable, aiEnabled, code, requ
   </section>
 }
 
-function QuizResultView({ quiz, results, groups, clubAvailable, code, request, onBack, onSave,
+function QuizResultView({ quiz, onDeleted, results, groups, clubAvailable, code, request, onBack, onSave,
   scoreGroup, onScoreGroup, scorePending, onReload, loadError }) {
   const scored = isScored(quiz.kind)
   const [approved, setApproved] = useState({})
+  const [podium, setPodium] = useState(false)
   const [presenting, setPresenting] = useState(false)
   const [hosting, setHosting] = useState(false)
   const [closing, setClosing] = useState(false)
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  const remove = async () => {
+    if (closing || !confirmDelete || !quiz.canDelete) return
+    setClosing(true)
+    setError('')
+    try {
+      const { deleted } = await requestChange(request, code, { action: 'delete-quiz', quizId: quiz.id, revision: quiz.revision })
+      onDeleted(deleted)
+    } catch (reason) { setError(reason.message) }
+    finally { setClosing(false) }
+  }
   const [error, setError] = useState('')
   const open = quiz.status === 'open'
   const resultGroups = groups.filter(([id]) => !quiz.targetGroups.length || quiz.targetGroups.includes(id))
@@ -222,17 +245,30 @@ function QuizResultView({ quiz, results, groups, clubAvailable, code, request, o
       <div><span className="quiz-pill" data-tone={quiz.status}>{quiz.liveMode ? `Livequiz · ${labels[quiz.status]}` : labels[quiz.status]}</span><h1>{quiz.title}</h1>
         <p>{audienceLabel(quiz, groups, clubAvailable)}</p></div>
       <div className="quiz-result-actions">
+        {!open && quiz.canDelete && !confirmDelete && <button type="button" className="text-button quiz-delete-link"
+          onClick={() => setConfirmDelete(true)}>Ta bort</button>}
         {open && <button type="button" className="secondary-button" onClick={close} disabled={closing}>{closing ? 'Stänger…' : 'Avsluta'}</button>}
-        {quiz.liveMode && <button type="button" className="primary-button" disabled={closing} onClick={() => setHosting(true)}>
+        {quiz.liveMode && (open || !quiz.anonymousResults) && <button type="button" className="primary-button" disabled={closing} onClick={() => setHosting(true)}>
           {open ? '⛶ Öppna livevisningen' : '⛶ Topplista'}
         </button>}
         {(!open || !quiz.liveMode) && <button type="button" className={quiz.liveMode ? 'secondary-button' : 'primary-button'}
           disabled={closing || scorePending} onClick={() => setPresenting(true)}>⛶ Presentera</button>}
       </div>
     </header>
+    {confirmDelete && !open && quiz.canDelete && <div className="quiz-delete-confirm">
+      <strong>Ta bort ”{quiz.title}” för alla?</strong>
+      <p>Aktiviteten försvinner från simmarnas startsida och tränarnas lista. Alla svar och resultat raderas permanent, även för andra grupper.</p>
+      <div className="quiz-result-actions">
+        <button type="button" className="secondary-button" disabled={closing} onClick={() => setConfirmDelete(false)}>Avbryt</button>
+        <button type="button" className="quiz-delete-final" disabled={closing} onClick={remove}>{closing ? 'Tar bort…' : 'Ja, ta bort permanent'}</button>
+      </div>
+    </div>}
     {(error || loadError) && <p className="quiz-error" role="status">{error || loadError}
       {!error && <>{' '}<button type="button" className="text-button" onClick={onReload}>Hämta igen</button></>}
     </p>}
+    {!quiz.kind && <p className="quiz-visibility">{quiz.anonymousResults
+      ? 'Anonyma resultat · Ingen namngiven topplista'
+      : open ? 'Namn och poäng visas när quizet avslutas.' : 'Namngivna resultat · 500 poäng per rätt svar' + (quiz.liveMode ? ' plus tidsbonus' : '')}</p>}
     <QuizParticipation quiz={quiz} groups={groups} code={code} request={request} requestChange={requestChange} />
     {resultGroups.length > 1 && <label className="quiz-score-filter">Resultat för
       <select value={scoreGroup} onChange={event => { setApproved({}); onScoreGroup(event.target.value) }}>
@@ -246,6 +282,13 @@ function QuizResultView({ quiz, results, groups, clubAvailable, code, request, o
         {scored && <article><span>Rätt i snitt</span><strong>{average == null ? '—' : `${average} %`}</strong></article>}
         <article><span>Frågor</span><strong>{quiz.questionCount}</strong></article>
       </div>
+      {!open && !quiz.liveMode && !quiz.kind && quiz.anonymousResults === false && results.leaderboard?.length > 0 &&
+        <section className="quiz-winners">
+          <div><h2>Topplista</h2><button className="primary-button" type="button" onClick={()=>setPodium(true)}>⛶ Visa prispall</button></div>
+          <details><summary>Visa namn och poäng</summary>
+            <QuizPodium entries={results.leaderboard} questionCount={quiz.questionCount} compact />
+          </details>
+        </section>}
       {quiz.kind === 'team' && <TeamTable results={results} groups={groups} questionCount={quiz.questionCount}/>}
       <div className="quiz-result-questions">
         {quiz.questions.map((question, index) => <details className="quiz-result-question" key={index} open={index === 0 ? true : undefined}>
@@ -259,12 +302,14 @@ function QuizResultView({ quiz, results, groups, clubAvailable, code, request, o
         </details>)}
       </div>
     </>}
+    {podium && !scorePending && results.leaderboard && <QuizPresentation quiz={quiz} results={results}
+      podiumOnly groupName={groupName} onClose={()=>setPodium(false)}/>}
     {presenting && <QuizPresentation approved={approved} groups={groups} quiz={quiz} results={results} groupName={groupName} onClose={() => setPresenting(false)} />}
     {hosting && <LiveQuizHost quiz={quiz} code={code} request={request} onClose={() => { setHosting(false); onReload() }} />}
   </section>
 }
 
-function CoachQuizDetail({ id, code, request, onBack, onSave, groups, clubAvailable, aiEnabled }) {
+function CoachQuizDetail({ id, onDeleted, code, request, onBack, onSave, groups, clubAvailable, aiEnabled }) {
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0)
@@ -305,7 +350,7 @@ function CoachQuizDetail({ id, code, request, onBack, onSave, groups, clubAvaila
   </section>
   if (data.quiz.status === 'draft') return <QuizDraftEditor initial={data.quiz} groups={groups}
     clubAvailable={clubAvailable} aiEnabled={aiEnabled} code={code} request={request} onBack={onBack} onSave={onSave} />
-  return <QuizResultView {...data} groups={groups} clubAvailable={clubAvailable} code={code} request={request}
+  return <QuizResultView {...data} onDeleted={onDeleted} groups={groups} clubAvailable={clubAvailable} code={code} request={request}
     onBack={onBack} onSave={onSave} loadError={error} scoreGroup={scoreGroup} onScoreGroup={setScoreGroup}
     scorePending={data.scoreGroup !== scoreGroup} onReload={reload} />
 }
@@ -330,6 +375,11 @@ export default function CoachQuizzes({ code, groups, clubAvailable, aiEnabled, r
 
   const open = id => { setNotice(''); setSelection({ id, version: 0 }) }
   const onBack = () => { setSelection(null); setNotice('') }
+  const onDeleted = id => {
+    setQuizzes(current => current?.filter(item => item.id !== id) ?? null)
+    setSelection(null)
+    setNotice('Aktiviteten har tagits bort för alla.')
+  }
   const onSave = (quiz, message) => {
     setSelection(current => ({ id: quiz.id, version: current.version + 1 }))
     setNotice(message)
@@ -339,11 +389,12 @@ export default function CoachQuizzes({ code, groups, clubAvailable, aiEnabled, r
     {selection.id === 'new'
       ? <QuizDraftEditor initial={{ kind: selection.kind, title: '', targetGroups: clubAvailable && selection.kind !== 'team' ? [] : groups.map(([id]) => id), questions: [emptyQuestion()] }}
         groups={groups} clubAvailable={clubAvailable} aiEnabled={aiEnabled} code={code} request={request} onBack={onBack} onSave={onSave} />
-      : <CoachQuizDetail key={`${selection.id}:${selection.version}`} id={selection.id} code={code} request={request}
+      : <CoachQuizDetail onDeleted={onDeleted} key={`${selection.id}:${selection.version}`} id={selection.id} code={code} request={request}
         groups={groups} clubAvailable={clubAvailable} aiEnabled={aiEnabled} onBack={onBack} onSave={onSave} />}
   </>
 
   return <section className="quiz-coach quiz-library">
+    {notice && <p className="quiz-success" role="status">{notice}</p>}
     <ActivityPicker choose={kind => { setNotice(''); setSelection({ id: 'new', kind, version: 0 }) }}/>
     <h2>Mina aktiviteter</h2>
     {error && <p className="quiz-error" role="alert">{error} <button type="button" className="text-button"

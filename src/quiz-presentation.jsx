@@ -1,3 +1,4 @@
+import QuizPodium from './quiz-podium.jsx'
 import { isWritten, isScored, activityNames } from '../shared/quiz.js'
 import { ScaleMean, TeamTable, WrittenResults } from './quiz-activities.jsx'
 import React, { useEffect, useId, useRef, useState } from 'react'
@@ -89,12 +90,19 @@ export function QuizStage({ title, subtitle, total, position, page = position, o
   </dialog>, document.body)
 }
 
-export default function QuizPresentation({ quiz, results, groupName, groups, approved, onClose }) {
+export default function QuizPresentation({ quiz, results, groupName, groups, approved, podiumOnly = false, onClose }) {
   const scored = isScored(quiz.kind)
   const written = isWritten(quiz.kind)
   const [index, setIndex] = useState(0)
   const [phase, setPhase] = useState(0)
   const summary = index === quiz.questionCount
+  const canShowPodium = quiz.status === 'closed' && quiz.anonymousResults === false && results.leaderboard?.length > 0
+  const [podium, setPodium] = useState(podiumOnly)
+  if (podium && canShowPodium) return <QuizStage title={quiz.title} subtitle={groupName || 'Alla deltagargrupper'}
+    position={1} total={1} onClose={onClose} actions={<button type="button" className="quiz-reveal-button"
+      onClick={() => podiumOnly ? onClose() : setPodium(false)}>Till resultatet →</button>}>
+    <QuizPodium entries={results.leaderboard} questionCount={quiz.questionCount}/>
+  </QuizStage>
   const question = quiz.questions[index]
   const average = scored && results.respondents ? Math.round(results.correctTotal / (results.respondents * quiz.questionCount) * 100) : null
   const move = (next, step = 0) => {
@@ -115,7 +123,8 @@ export default function QuizPresentation({ quiz, results, groupName, groups, app
         onClick={() => setPhase(current => (current + 1) % (scored ? 3 : 2))}>
         {scored ? ['Visa svarsfördelning', 'Visa facit', 'Visa frågan igen'][phase] : phase ? 'Dölj svar' : 'Visa svar'}
       </button>}
-      <button type="button" disabled={summary} onClick={() => move(index + 1)}>{index === quiz.questionCount - 1 ? 'Sammanfattning →' : 'Nästa →'}</button>
+      {summary && canShowPodium ? <button type="button" className="quiz-reveal-button" onClick={()=>setPodium(true)}>Visa prispall →</button>
+        : <button type="button" disabled={summary} onClick={() => move(index + 1)}>{index === quiz.questionCount - 1 ? 'Sammanfattning →' : 'Nästa →'}</button>}
     </>}>
           {summary ? <div className="quiz-stage-summary">
             <h3>{activityNames[quiz.kind || 'knowledge']}</h3>
