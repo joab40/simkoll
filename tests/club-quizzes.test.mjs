@@ -53,6 +53,21 @@ test('a coach can save incomplete questions and publishes complete, unambiguous 
   }
 })
 
+test('custom teams support a single training group and require a unique assignment per swimmer', () => {
+  const teams = [{name:'Hajar',members:[junior]},{name:'Sälar',members:[juniorPeer]}]
+  const setup = { ...draft, kind:'team', liveMode:true, targetProfiles:[junior,juniorPeer], teams }
+  const normalized = normalizeQuizDraft(setup,{publish:true})
+  assert.deepEqual(normalized.teams,teams)
+  assert.equal(normalized.questions[0].timeLimitSeconds,30)
+  assert.deepEqual(normalizeQuizDraft({...normalized,liveMode:true},{publish:true}),normalized)
+  for (const other of [{name:'hajar',members:[juniorPeer]}, {name:'Andra',members:[junior]},
+    {name:'Andra',members:[youth]}, {name:'Andra',members:[]}]) {
+    assert.throws(()=>normalizeQuizDraft({...setup,teams:[teams[0],other]},{publish:true}))
+  }
+  assert.throws(()=>normalizeQuizDraft({...setup,targetProfiles:[junior,juniorPeer,youth]},{publish:true}))
+  assert.throws(()=>normalizeQuizDraft({...draft, kind:'poll', liveMode:true},{publish:true}))
+})
+
 test('Quiz routes keep drafts, the answer key and group results within their authorized views', async t => {
   let swimmer = junior
   let enabled = false
@@ -257,6 +272,14 @@ test('Quiz routes keep drafts, the answer key and group results within their aut
   live.questions = questions
   live.live_mode = true
   live.closed_at = null
+  live.questions = questions.map(q => ({...q,kind:'team'}))
+  live.custom_teams = [{name:'Blå',members:[junior]}, {name:'Röd',members:[juniorPeer]}]
+  const personalTeam = (await swimmerCall({quiz:'detail',id:quizId})).data.quiz
+  assert.equal(personalTeam.teamName,'Blå')
+  assert.equal(personalTeam.teams,undefined)
+  assert.equal(personalTeam.questions,undefined)
+  delete live.custom_teams
+  live.questions = questions
   const liveLobby = await swimmerCall({ quiz: 'detail', id: quizId })
   assert.equal(liveLobby.data.quiz.liveMode, true)
   assert.equal(liveLobby.data.quiz.questions, undefined)
@@ -432,7 +455,11 @@ test('Quiz SQL scopes invitations, answers, live results and notifications to th
     const podium = await readFile(new URL('../supabase/migrations/168_quiz_podium.sql', import.meta.url), 'utf8')
     await db.exec(podium)
     await db.exec(podium)
+    const teamMigration = await readFile(new URL('../supabase/migrations/169_quiz_teams.sql', import.meta.url), 'utf8')
+    await db.exec(teamMigration)
+    await db.exec(teamMigration)
     await db.exec('set role authenticated')
+    await assert.rejects(db.query('select public.club_quiz_team_scores($1,null)', [quizId]), /permission denied/)
     await assert.rejects(db.query('select public.club_quiz_leaderboard($1,null)', [quizId]), /permission denied/)
     await assert.rejects(db.query('select public.club_quiz_submit_text($1,$2,null,null)', [quizId,junior]), /permission denied/)
     await assert.rejects(db.query('select * from public.club_quizzes'), /permission denied/)
@@ -698,5 +725,34 @@ test('Quiz SQL scopes invitations, answers, live results and notifications to th
     await submit(team,juniorPeer,[0])
     await submit(team,youth,[0])
     assert.deepEqual((await results(team,['junior'])).teams, [{id:'junior',members:2,correct:1}])
+
+    const mixed = [{name:'Blå',members:[junior,youth]}, {name:'Röd',members:[juniorPeer]}]
+    const match = await sql(`insert into public.club_quizzes (title,questions,published_at,target_groups,target_profiles,live_mode,custom_teams)
+      values ('Lagtävling',$1,now(),$2,$3,true,$4) returning id as data`,
+      [JSON.stringify(timedQuestions.map((q,i)=>({...q,kind:'team',timeLimitSeconds:i ? 0 : 30}))), allGroups,
+        [junior,juniorPeer,youth],JSON.stringify(mixed)])
+    const step = (rev,action)=>sql('select public.club_quiz_live_control($1,$2,$3,null) as data',[match,rev,action])
+    const answer = (person,round,choice)=>sql('select public.club_quiz_live_vote($1,$2,$3,$4,null) as data',[match,person,round,choice])
+    await step(1,'next')
+    await answer(junior,0,1)
+    await answer(youth,0,0)
+    await answer(juniorPeer,0,1)
+    await assert.rejects(answer(notInvited,0,1),{code:'PT404'})
+    assert.equal((await lobbyState(match,null,allGroups)).teams,undefined)
+    await step(2,'reveal')
+    const standings = (await lobbyState(match,null,allGroups)).teams
+    assert.deepEqual(standings.map(t=>[t.name,t.members,t.correct]),[['Blå',2,1],['Röd',1,1]])
+    assert.ok(standings[0].points>500 && standings[0].points<=1000)
+    assert.equal((await lobbyState(match,junior,allGroups)).teams,undefined)
+    assert.equal((await results(match,['junior'])).teams[0].members,1)
+    await step(3,'next')
+    assert.equal((await lobbyState(match,null,allGroups)).roundEndsAt,null)
+    await answer(junior,1,0)
+    await step(4,'reveal')
+    await step(5,'finish')
+    const end = await lobbyState(match,null,allGroups)
+    assert.equal(end.leaderboard,null)
+    assert.equal(end.teams[0].points,standings[0].points+500)
+    assert.deepEqual(end.teams,(await results(match)).teams)
   } finally { await db.close() }
 })

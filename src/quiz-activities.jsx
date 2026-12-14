@@ -7,7 +7,7 @@ const activities = {
   cloud: ['#7652c9', '#eee7ff', 'Ett ord var. Vanliga ord blir större.', 'Vilket ord beskriver vårt lag?', 'M7 19a5 5 0 0 1-1-10 7 7 0 0 1 13 1 4.6 4.6 0 0 1-1 9Z'],
   open: ['#007d70', '#daf6ed', 'Samla idéer och reflektioner i fritext.', 'Vad vill ni ta med er från lägret?', 'M3 3h13v10H8l-5 4ZM10 17h7l4 4V8h-2'],
   scale: ['#365fbe', '#e3edff', 'Skatta från 1 till 5 och se snittet.', 'Hur trygg känner du dig i starten?', 'M3 5h18M3 12h18M3 19h18M8 3v4m8 3v4m-6 3v4'],
-  team: ['#bd5114', '#ffeadb', 'Tävla om högst andel rätt i laget.', 'Hur många längder är 400 m i kortbana?', 'M2 2l5 1 12 12-4 4L3 7ZM14 20l6-6m-3 3 5 5M14 7l4-4 4-1-1 5-4 4M4 14l6 6m-3-3-5 5'],
+  team: ['#bd5114', '#ffeadb', 'Skapa egna lag och tävla live eller i egen takt.', 'Hur många längder är 400 m i kortbana?', 'M2 2l5 1 12 12-4 4L3 7ZM14 20l6-6m-3 3 5 5M14 7l4-4 4-1-1 5-4 4M4 14l6 6m-3-3-5 5'],
 }
 
 export function activityExample(kind) {
@@ -53,17 +53,27 @@ export function ActivityHint({ kind }) {
   })[kind]}</span></div>
 }
 
-export function TeamTable({ results, groups, questionCount }) {
+export function TeamTable({ results, groups, questionCount, final = false }) {
   const names = new Map(groups)
-  const teams = (results.teams || []).map(team => ({ ...team, share: team.correct / (team.members * questionCount) }))
-    .sort((a,b) => b.share - a.share)
-  return <div className="qa-teams"><h3>Lagställning</h3>
+  const teams = (results.teams || []).map(team => ({ ...team,
+    score: team.points != null ? team.points / team.members : 100 * team.correct / (team.members * questionCount),
+  })).sort((a,b) => b.score - a.score)
+  const teamName = team => team.name || names.get(team.id) || team.id
+  const winners = teams.filter(team => team.score === teams[0].score)
+  return <div className="qa-teams">
+    {final && winners.length > 0
+      ? <header className="quiz-team-victory"><span>{winners.length > 1 ? 'Delad seger' : 'Vinnande lag'}</span>
+          <h3>🏆 {winners.map(teamName).join(' · ')}</h3></header>
+      : <h3>Lagställning</h3>}
     {!teams.length && <p>Väntar på lagens svar…</p>}
-    {teams.map(team => <div key={team.id}>
-      <b>{teams.findIndex(t => t.share === team.share) + 1}</b>
-      <span>{names.get(team.id) || team.id} · {team.members} svar</span>
-      <strong>{(team.share * 100).toLocaleString('sv-SE', {maximumFractionDigits: 1})} % rätt</strong>
-    </div>)}
+    {teams.map(team => {
+      const rank = teams.findIndex(t => t.score === team.score) + 1
+      return <div key={team.id} data-leader={rank === 1}>
+        <b>{rank}</b>
+        <span>{teamName(team)} · {team.members} deltagare</span>
+        <strong>{team.score.toLocaleString('sv-SE', { maximumFractionDigits: 2 })} {team.points != null ? 'p i snitt' : '% rätt'}</strong>
+      </div>
+    })}
   </div>
 }
 

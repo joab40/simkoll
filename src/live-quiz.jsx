@@ -1,3 +1,4 @@
+import { TeamTable } from './quiz-activities.jsx'
 import QuizPodium from './quiz-podium.jsx'
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { startVisiblePolling } from './visible-refresh.js'
@@ -127,7 +128,8 @@ function LiveAnswerProgress({ answered, pending }) {
   </div>
 }
 
-export function LiveQuizHost({ quiz, code, request, onClose }) {
+export function LiveQuizHost({ quiz, groups, code, request, onClose }) {
+  const teamMode = quiz.kind === 'team'
   const { state, error, refresh } = useLiveQuiz(quiz.id, code, request)
   const timer = useLiveCountdown(state, refresh)
   const [sending, setSending] = useState(false)
@@ -136,6 +138,8 @@ export function LiveQuizHost({ quiz, code, request, onClose }) {
   const locked = useRef(false)
   const phase = state?.phase
   const revealed = phase === 'results'
+  const [standingsRound, setStandingsRound] = useState(null)
+  const standings = teamMode && revealed && standingsRound === state.round
   const last = state?.round === quiz.questionCount - 1
   const pending = sending || (state && nextRevision > state.revision)
   const command = phase === 'question' ? 'reveal' : revealed && last ? 'finish' : 'next'
@@ -155,10 +159,13 @@ export function LiveQuizHost({ quiz, code, request, onClose }) {
   }
   const responseCount = state?.responseCount ?? 0
   const question = state?.question
-  return <QuizStage title={quiz.title} subtitle={phase === 'finished' ? 'Livequiz · Avslutat' : 'Livequiz'} total={quiz.questionCount}
-    position={(state?.round ?? -1) + 1} page={phase === 'finished' ? quiz.questionCount : state?.round}
+  const title = teamMode ? 'Lagtävling live' : 'Livequiz'
+  return <QuizStage title={quiz.title} subtitle={phase === 'finished' ? title + ' · Avslutat' : title} total={quiz.questionCount}
+    position={(state?.round ?? -1) + 1} page={standings ? 'teams' : phase === 'finished' ? quiz.questionCount : state?.round}
     onClose={onClose} closeLabel="Stäng visning"
     actions={<div className="quiz-live-stage-actions">
+      {teamMode && revealed && <button type="button" disabled={pending} onClick={() => setStandingsRound(standings ? null : state.round)}>
+        {standings ? 'Visa frågans svar' : 'Visa lagställning'}</button>}
       {state && phase !== 'finished' && <button type="button" className="quiz-reveal-button" disabled={Boolean(pending || error)}
         onClick={advance}>{pending ? 'Uppdaterar…' : button}</button>}
       {phase === 'finished' && <button type="button" className="quiz-reveal-button" onClick={onClose}>Till resultatet →</button>}
@@ -167,13 +174,15 @@ export function LiveQuizHost({ quiz, code, request, onClose }) {
       {error && <button type="button" onClick={refresh}>Hämta igen</button>}</p>}
     {!state && !error && <p role="status">Öppnar livequizet…</p>}
     {phase === 'lobby' && <div className="quiz-live-lobby">
-      <span className="quiz-live-label">● Livequiz</span>
+      <span className="quiz-live-label">● {teamMode ? 'Lagtävling live' : 'Livequiz'}</span>
       <h3>Gör er redo</h3>
       <p>Öppna Simkoll på mobilen och tryck på <strong>Gå med live</strong> vid <strong>{quiz.title}</strong>.</p>
       <LobbyAttendance participants={state.lobbyParticipants || []} />
+      {teamMode && <p>Högst snittpoäng bland lagets deltagare vinner.</p>}
       <p className="quiz-live-rules">{LIVE_QUIZ_CORRECT_POINTS} poäng för rätt svar. På frågor med tid ger ett snabbt rätt svar upp till {LIVE_QUIZ_CORRECT_POINTS} poäng extra.</p>
     </div>}
-    {question && <>
+    {standings && <TeamTable results={state} groups={groups} questionCount={quiz.questionCount}/>}
+    {question && !standings && <>
       <div className="quiz-stage-meta"><span>Fråga {state.round + 1} av {quiz.questionCount}</span>
         <div className="quiz-live-status"><LiveTimer timer={timer} />
           <LiveAnswerProgress key={state.round} answered={responseCount} pending={state.pendingParticipants} />
@@ -187,7 +196,9 @@ export function LiveQuizHost({ quiz, code, request, onClose }) {
       </div>
       {revealed && question.explanation && <p className="quiz-stage-explanation">{question.explanation}</p>}
     </>}
-    {phase === 'finished' && (quiz.anonymousResults
+    {phase === 'finished' && (teamMode
+      ? <TeamTable results={state} groups={groups} questionCount={quiz.questionCount} final/>
+      : quiz.anonymousResults
       ? <div className="quiz-stage-summary"><h3>Quizet är klart!</h3><p>Anonyma resultat · Tack för att ni var med!</p></div>
       : <QuizPodium entries={state.leaderboard || []} questionCount={quiz.questionCount} />)}
   </QuizStage>
@@ -250,7 +261,8 @@ export function LiveQuizPlayer({ quiz, code, request, onBack, onResults }) {
       <span className="quiz-pill" data-tone="open">Livequiz</span></header>
     {error && <p className="quiz-error" role="alert">{error}{' '}
       <button type="button" className="text-button" onClick={refresh}>Hämta igen</button></p>}
-    <p className="quiz-visibility">{quiz.anonymousResults ? 'Anonyma resultat · Ditt namn visas inte med poängen.' : 'Ditt namn och dina poäng kan visas på topplistan.'}</p>
+    {quiz.kind === 'team' ? <p className="quiz-team-badge">{quiz.teamName ? 'Ditt lag · ' + quiz.teamName : 'Du tävlar för din träningsgrupp'} · Lagets snittpoäng räknas</p>
+      : <p className="quiz-visibility">{quiz.anonymousResults ? 'Anonyma resultat · Ditt namn visas inte med poängen.' : 'Ditt namn och dina poäng kan visas på topplistan.'}</p>}
     {!state && !error && <p role="status">Ansluter till livequizet…</p>}
     {state?.phase === 'lobby' && <section className="quiz-play quiz-live-wait" role="status">
       <h2>Du är redo</h2><p>Första frågan dyker upp här när tränaren startar.</p></section>}

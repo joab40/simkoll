@@ -168,6 +168,7 @@ export default function SwimmerQuiz({ code, quizId, onBack, request = apiRequest
   return <section className="quiz-session" aria-labelledby="swimmer-quiz-title">
     <button type="button" className="back-button inline" disabled={saving} onClick={onBack}>← Till startsidan</button>
     <header className="quiz-session-heading"><h1 id="swimmer-quiz-title" ref={heading} tabIndex={-1}>{quiz.title}</h1></header>
+    {quiz.kind === 'team' && <p className="quiz-team-badge">{quiz.teamName ? 'Ditt lag · ' + quiz.teamName : 'Du tävlar för din träningsgrupp'}</p>}
     {submission ? <SwimmerQuizReceipt quiz={quiz} submission={submission} />
       : quiz.status === 'closed' ? <p className="empty">Tränaren har stängt quizet.</p> : <form className="quiz-play" onSubmit={advance}>
         {!quiz.kind && <p className="quiz-visibility">{quiz.anonymousResults

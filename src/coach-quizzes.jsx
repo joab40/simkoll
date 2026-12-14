@@ -1,3 +1,4 @@
+import QuizTeams, { arrangeTeams, starterTeams } from './quiz-teams.jsx'
 import QuizPodium from './quiz-podium.jsx'
 import { activityNames, isScored, isWritten } from '../shared/quiz.js'
 import { activityExample, ActivityPicker, ActivityHint, WrittenResults, TeamTable, ScaleMean } from './quiz-activities.jsx'
@@ -32,18 +33,21 @@ function audienceLabel(quiz, groups, clubAvailable) {
 function QuizDraftEditor({ initial, groups, clubAvailable, aiEnabled, code, request, onBack, onSave }) {
   const kind = initial.kind || 'knowledge'
   const scored = isScored(kind)
-  const initialMode = initial.targetProfiles ? 'people' : kind !== 'team' && clubAvailable && !initial.targetGroups.length ? 'club' : 'groups'
+  const initialMode = initial.teams ? 'custom' : initial.targetProfiles ? 'people' : kind !== 'team' && clubAvailable && !initial.targetGroups.length ? 'club' : 'groups'
   const [draft, setDraft] = useState(() => ({ ...initial, questions: initial.questions.map(withEditorKey), targetProfiles: initial.targetProfiles || [] }))
   const [createId] = useState(() => initial.id ? undefined : crypto.randomUUID())
   const [mode, setMode] = useState(initialMode)
+  const [teams, setTeams] = useState(initial.teams || starterTeams)
+  const custom = mode === 'custom'
   const [busy, setBusy] = useState('')
   const [imageTasks, setImageTasks] = useState(0)
   const [error, setError] = useState('')
   const saving = useRef(false)
   const titleRef = useRef(null)
-  const recipients = useQuizPeople(code, request, mode === 'people')
+  const recipients = useQuizPeople(code, request, mode === 'people' || custom)
   const questions = draft.questions.map(({ editorKey, ...question }) => question)
   const changed = draft.anonymousResults !== initial.anonymousResults || draft.title !== initial.title || mode !== initialMode || Boolean(draft.liveMode) !== Boolean(initial.liveMode)
+    || (custom && JSON.stringify(teams) !== JSON.stringify(initial.teams))
     || JSON.stringify(draft.targetGroups) !== JSON.stringify(initial.targetGroups)
     || JSON.stringify(draft.targetProfiles) !== JSON.stringify(initial.targetProfiles || [])
     || JSON.stringify(questions) !== JSON.stringify(initial.questions)
@@ -60,7 +64,7 @@ function QuizDraftEditor({ initial, groups, clubAvailable, aiEnabled, code, requ
     try {
       let targetGroups = mode === 'club' ? [] : draft.targetGroups
       let targetProfiles
-      if (mode === 'people') {
+      if (mode === 'people' || custom) {
         targetProfiles = draft.targetProfiles
         if (!recipients.people) throw new Error('Hämta simmarna innan du sparar.')
         if (!targetProfiles.length) throw new Error('Välj minst en simmare.')
@@ -71,7 +75,7 @@ function QuizDraftEditor({ initial, groups, clubAvailable, aiEnabled, code, requ
         targetGroups = [...new Set(people.map(person => person.group))].sort()
       }
       if (mode === 'groups' && !targetGroups.length) throw new Error('Välj minst en träningsgrupp.')
-      data = normalizeQuizDraft({ kind, title: draft.title, targetGroups, targetProfiles, questions, liveMode: draft.liveMode }, { publish })
+      data = normalizeQuizDraft({ kind, teams: custom ? teams : undefined, title: draft.title, targetGroups, targetProfiles, questions, liveMode: draft.liveMode }, { publish })
     } catch (reason) { setError(reason.message); return }
     saving.current = true
     setBusy(publish ? 'publish' : 'draft')
@@ -107,7 +111,7 @@ function QuizDraftEditor({ initial, groups, clubAvailable, aiEnabled, code, requ
           }}>＋ Fyll i en exempelfråga</button>}
         <label>Titel<input ref={titleRef} value={draft.title} maxLength={QUIZ_LIMITS.title} placeholder={activityExample(kind).title}
           onChange={event => setDraft(current => ({ ...current, title: event.target.value }))} /></label>
-        {kind === 'knowledge' ? <fieldset className="quiz-audience">
+        {scored ? <fieldset className="quiz-audience">
           <legend>Hur ska quizet spelas?</legend>
           <div className="quiz-group-pills">
             <label><input type="radio" name="quiz-play-mode" checked={!draft.liveMode}
@@ -116,7 +120,9 @@ function QuizDraftEditor({ initial, groups, clubAvailable, aiEnabled, code, requ
               onChange={() => setDraft(current => ({ ...current, liveMode: true }))} /> Live på tv</label>
           </div>
           {draft.liveMode && <p className="quiz-live-editor-note">Du startar frågorna från tränarvyn. Sätt svarstiden vid varje fråga. Ange 0 för fri tid.</p>}
-          <label className="quiz-anonymous">
+          {kind === 'team' ? <p className="quiz-live-editor-note">{draft.liveMode
+            ? 'Lagens snittpoäng avgör. Varje rätt svar ger 500 poäng. Med tid kan ett snabbt svar ge upp till 500 extra.'
+            : 'Högst andel rätt bland lagets deltagare vinner.'} Välj egna lag för att blanda grupper.</p> : <label className="quiz-anonymous">
             <input type="checkbox" checked={Boolean(draft.anonymousResults)}
               onChange={event => setDraft(current => ({ ...current, anonymousResults: event.target.checked }))} />
             <span><strong>Anonyma resultat</strong>
@@ -124,12 +130,19 @@ function QuizDraftEditor({ initial, groups, clubAvailable, aiEnabled, code, requ
                 ? 'Bara gruppens resultat visas. Du ser fortfarande vilka som har svarat och kan påminna övriga.'
                 : 'Efter avslut visas namn och poäng på topplistan. Du kan visa prispallen på storbild.'} Valet låses när du publicerar.</small>
             </span>
-          </label>
+          </label>}
         </fieldset> : <ActivityHint kind={kind} />}
-        <QuizAudience mode={mode} clubAvailable={kind !== 'team' && clubAvailable} groups={groups} targetGroups={draft.targetGroups}
-          targetProfiles={draft.targetProfiles} recipients={recipients} onMode={setMode}
+        <QuizAudience teamMode={kind === 'team'} mode={mode} clubAvailable={kind !== 'team' && clubAvailable} groups={groups} targetGroups={draft.targetGroups}
+          targetProfiles={draft.targetProfiles} recipients={recipients} onMode={next => {
+            if (next === 'custom') setTeams(current => arrangeTeams(current, draft.targetProfiles))
+            setMode(next)
+          }}
           onGroups={targetGroups => setDraft(current => ({ ...current, targetGroups }))}
-          onProfiles={targetProfiles => setDraft(current => ({ ...current, targetProfiles }))} />
+          onProfiles={targetProfiles => {
+            setDraft(current => ({ ...current, targetProfiles }))
+            if (kind === 'team') setTeams(current => arrangeTeams(current, targetProfiles))
+          }} />
+        {custom && recipients.people && <QuizTeams ids={draft.targetProfiles} people={recipients.people} teams={teams} onChange={setTeams}/>}
       </fieldset>
       <div className="quiz-editor-questions">
         {draft.questions.map((question, index) => <fieldset className="quiz-editor-question" disabled={Boolean(busy)} key={question.editorKey}>
@@ -141,7 +154,13 @@ function QuizDraftEditor({ initial, groups, clubAvailable, aiEnabled, code, requ
               aria-label={`Ta bort fråga ${index + 1}`}
               onClick={() => setDraft(current => ({ ...current, questions: current.questions.filter((_, position) => position !== index) }))}>Ta bort</button>}
           </div>
-          {draft.liveMode && <label className="quiz-live-time-field">
+          {draft.liveMode && <><div className="quiz-group-pills quiz-clock-presets">
+            {[0, 10, 20, 30, 60].map(seconds => <button key={seconds} type="button"
+              aria-pressed={(question.timeLimitSeconds ?? LIVE_QUIZ_SECONDS.default) === seconds}
+              onClick={() => changeQuestion(index, current => ({ ...current, timeLimitSeconds: seconds }))}>
+              {seconds ? seconds + ' s' : 'Fri tid'}
+            </button>)}
+          </div><label className="quiz-live-time-field">
             Svarstid i sekunder
             <input type="number" inputMode="numeric" min="0" max={LIVE_QUIZ_SECONDS.max} step="1"
               value={question.timeLimitSeconds ?? LIVE_QUIZ_SECONDS.default}
@@ -149,7 +168,7 @@ function QuizDraftEditor({ initial, groups, clubAvailable, aiEnabled, code, requ
                 const value = event.target.value === '' ? '' : event.target.valueAsNumber
                 changeQuestion(index, current => ({ ...current, timeLimitSeconds: value }))
               }} />
-          </label>}
+          </label></>}
           <QuizImageEditor image={question.image} aiEnabled={aiEnabled}
             onChange={image => changeQuestion(index, current => ({ ...current, image }))}
             onBusy={active => setImageTasks(current => current + (active ? 1 : -1))}
@@ -249,7 +268,7 @@ function QuizResultView({ quiz, onDeleted, results, groups, clubAvailable, code,
           onClick={() => setConfirmDelete(true)}>Ta bort</button>}
         {open && <button type="button" className="secondary-button" onClick={close} disabled={closing}>{closing ? 'Stänger…' : 'Avsluta'}</button>}
         {quiz.liveMode && (open || !quiz.anonymousResults) && <button type="button" className="primary-button" disabled={closing} onClick={() => setHosting(true)}>
-          {open ? '⛶ Öppna livevisningen' : '⛶ Topplista'}
+          {open ? '⛶ Öppna livevisningen' : quiz.kind === 'team' ? '⛶ Lagresultat' : '⛶ Topplista'}
         </button>}
         {(!open || !quiz.liveMode) && <button type="button" className={quiz.liveMode ? 'secondary-button' : 'primary-button'}
           disabled={closing || scorePending} onClick={() => setPresenting(true)}>⛶ Presentera</button>}
@@ -305,7 +324,7 @@ function QuizResultView({ quiz, onDeleted, results, groups, clubAvailable, code,
     {podium && !scorePending && results.leaderboard && <QuizPresentation quiz={quiz} results={results}
       podiumOnly groupName={groupName} onClose={()=>setPodium(false)}/>}
     {presenting && <QuizPresentation approved={approved} groups={groups} quiz={quiz} results={results} groupName={groupName} onClose={() => setPresenting(false)} />}
-    {hosting && <LiveQuizHost quiz={quiz} code={code} request={request} onClose={() => { setHosting(false); onReload() }} />}
+    {hosting && <LiveQuizHost groups={groups} quiz={quiz} code={code} request={request} onClose={() => { setHosting(false); onReload() }} />}
   </section>
 }
 
@@ -407,7 +426,7 @@ export default function CoachQuizzes({ code, groups, clubAvailable, aiEnabled, r
       <button type="button" className="quiz-library-item" onClick={() => open(quiz.id)}>
         <span className="quiz-pill" data-tone={quiz.status}>{labels[quiz.status]}</span>
         <strong>{quiz.title}</strong>
-        <small>{quiz.liveMode ? 'Livequiz' : activityNames[quiz.kind || 'knowledge']} · {audienceLabel(quiz, groups, clubAvailable)} · {quiz.questionCount === 1 ? '1 fråga' : `${quiz.questionCount} frågor`}
+        <small>{quiz.liveMode ? (quiz.kind === 'team' ? 'Lagtävling live' : 'Livequiz') : activityNames[quiz.kind || 'knowledge']} · {audienceLabel(quiz, groups, clubAvailable)} · {quiz.questionCount === 1 ? '1 fråga' : `${quiz.questionCount} frågor`}
           {quiz.publishedAt && ` · ${dateLabel.format(new Date(quiz.publishedAt))}`}</small>
         <span className="quiz-library-arrow" aria-hidden="true">→</span>
       </button>

@@ -20,7 +20,7 @@ export function useQuizPeople(code, request, enabled) {
   return { people, error, reload }
 }
 
-export default function QuizAudience({ mode, clubAvailable, groups, targetGroups, targetProfiles, recipients, onMode, onGroups, onProfiles }) {
+export default function QuizAudience({ teamMode, mode, clubAvailable, groups, targetGroups, targetProfiles, recipients, onMode, onGroups, onProfiles }) {
   const [search, setSearch] = useState('')
   const selected = new Set(targetProfiles)
   const matchingText = search.trim().toLocaleLowerCase('sv-SE')
@@ -37,18 +37,19 @@ export default function QuizAudience({ mode, clubAvailable, groups, targetGroups
     onProfiles([...selected])
   }
   return <fieldset className="quiz-audience">
-    <legend>Vem ska få aktiviteten?</legend>
+    <legend>{teamMode ? 'Vilka lag ska tävla?' : 'Vem ska få aktiviteten?'}</legend>
     <div className="quiz-group-pills">
       {clubAvailable && <label><input type="radio" name="quiz-audience" checked={mode === 'club'} onChange={() => onMode('club')} /> Hela klubben</label>}
-      <label><input type="radio" name="quiz-audience" checked={mode === 'groups'} onChange={() => onMode('groups')} /> Hela grupper</label>
-      <label><input type="radio" name="quiz-audience" checked={mode === 'people'} onChange={() => onMode('people')} /> Välj simmare</label>
+      <label><input type="radio" name="quiz-audience" checked={mode === 'groups'} onChange={() => onMode('groups')} /> {teamMode ? 'Träningsgrupper' : 'Hela grupper'}</label>
+      <label><input type="radio" name="quiz-audience" checked={mode === 'people'} onChange={() => onMode('people')} /> {teamMode ? 'Utvalda per träningsgrupp' : 'Välj simmare'}</label>
+      {teamMode && <label><input type="radio" name="quiz-audience" checked={mode === 'custom'} onChange={() => onMode('custom')} /> Egna lag</label>}
     </div>
     {mode === 'groups' && <div className="quiz-group-pills quiz-target-groups">
       {groups.map(([id, name]) => <label key={id}><input type="checkbox" checked={targetGroups.includes(id)}
         onChange={() => onGroups(targetGroups.includes(id) ? targetGroups.filter(group => group !== id) : [...targetGroups, id])} /> {name}</label>)}
       {!groups.length && <p className="empty">Det finns inga aktiva grupper att välja.</p>}
     </div>}
-    {mode === 'people' && <div className="quiz-people-picker">
+    {(mode === 'people' || mode === 'custom') && <div className="quiz-people-picker">
       {recipients.error && <p className="quiz-error" role="alert">{recipients.error}
         {' '}<button type="button" className="text-button" onClick={recipients.reload}>Hämta igen</button></p>}
       {!recipients.error && !people && <p className="empty" role="status">Hämtar simmarna…</p>}

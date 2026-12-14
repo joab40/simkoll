@@ -25,12 +25,36 @@ export function quizTargetFromPushScreen(screen) {
   return { id: id.toLowerCase(), reminderId: reminderId?.toLowerCase() }
 }
 
+export const MAX_QUIZ_TEAMS = 20
+
+function normalizeTeams(teams, profiles, publish) {
+  if (!profiles || !Array.isArray(teams) || teams.length < 2 || teams.length > MAX_QUIZ_TEAMS) {
+    throw new Error('Välj simmare och skapa 2–20 lag.')
+  }
+  const remaining = new Set(profiles.map(id => id.toLowerCase()))
+  const names = new Set()
+  const normalized = teams.map((team, index) => {
+    const name = typeof team?.name === 'string' ? team.name.trim().normalize('NFC') : ''
+    const key = name.toLocaleLowerCase('sv-SE')
+    if (!name || name.length > 40 || names.has(key)) throw new Error('Ge varje lag ett eget namn på högst 40 tecken.')
+    names.add(key)
+    if (!Array.isArray(team.members) || (publish && !team.members.length)) throw new Error('Lägg till en simmare i lag ' + (index + 1) + '.')
+    const members = team.members.map(id => {
+      if (!isQuizId(id) || !remaining.delete(id.toLowerCase())) throw new Error('Varje vald simmare ska tillhöra ett enda lag.')
+      return id.toLowerCase()
+    })
+    return { name, members: members.sort() }
+  })
+  if (remaining.size) throw new Error('Fördela alla valda simmare mellan lagen.')
+  return normalized
+}
+
 export function normalizeQuizDraft(value, { publish = false } = {}) {
   const { title, targetGroups, targetProfiles, questions, liveMode } = value ?? {}
   const trim = input => typeof input === 'string' ? input.trim() : ''
   const kind = value?.kind ?? questions?.[0]?.kind ?? 'knowledge'
   if (typeof kind !== 'string' || !Object.hasOwn(activityNames, kind)) throw new Error('Välj en aktivitet.')
-  if (kind !== 'knowledge' && liveMode === true) throw new Error('Välj kunskapsquiz för styrt liveläge.')
+  if (!isScored(kind) && liveMode === true) throw new Error('Välj kunskapsquiz eller lagtävling för styrt liveläge.')
   const name = trim(title)
   if (!name || name.length > QUIZ_LIMITS.title) throw new Error('Ge quizet en titel på högst 100 tecken.')
   if (!Array.isArray(targetGroups) || targetGroups.length > 100
@@ -44,9 +68,11 @@ export function normalizeQuizDraft(value, { publish = false } = {}) {
   if (!Array.isArray(questions) || !questions.length || questions.length > QUIZ_LIMITS.questions) {
     throw new Error('Ett quiz behöver 1–20 frågor.')
   }
-  if (publish && kind === 'team' && new Set(targetGroups).size < 2) throw new Error('Välj minst två träningsgrupper som lag.')
+  const teams = kind === 'team' && value.teams != null ? normalizeTeams(value.teams, targetProfiles, publish) : null
+  if (publish && kind === 'team' && !teams && new Set(targetGroups).size < 2) throw new Error('Välj minst två träningsgrupper som lag.')
   return {
     title: name,
+    ...(teams ? { teams } : {}),
     targetGroups: [...new Set(targetGroups)],
     ...(targetProfiles != null ? { targetProfiles: [...new Set(targetProfiles.map(id => id.toLowerCase()))].sort() } : {}),
     questions: questions.map((question, index) => {

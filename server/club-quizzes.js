@@ -10,7 +10,7 @@ import { isScored, isWritten, isQuizId, scaleOptions, textLimit, LIVE_QUIZ_CORRE
 
 const fail = (status, message) => Object.assign(new Error(message), { status })
 const summaryFields = 'id,title,target_groups,question_count,revision,published_at,closed_at,updated_at,live_mode,anonymous_results'
-const detailFields = `${summaryFields},target_profiles,questions,created_by`
+const detailFields = `${summaryFields},target_profiles,questions,created_by,custom_teams`
 const quizActions = new Set(['save-quiz', 'close-quiz', 'delete-quiz', 'submit-quiz', 'remind-quiz', 'upload-quiz-image', 'generate-quiz-image',
   'control-live-quiz', 'vote-live-quiz', 'join-live-lobby'])
 const scopeGroups = setting => setting.scope === 'groups' ? setting.groupIds : null
@@ -32,6 +32,7 @@ async function quizRequest(path, options) {
     if (path.endsWith('club_quiz_live_lobby_state')) migration = 163
     if (path.includes('text_answers') || path.endsWith('submit_text')) migration = 167
     if (path.includes('anonymous_results') || path.endsWith('club_quiz_leaderboard')) migration = 168
+    if (path.includes('custom_teams')) migration = 169
     throw fail(503, `Quiz behöver databasuppdatering ${migration}.`)
   }
   throw fail(502, 'Quizet kunde inte hämtas eller sparas. Försök igen.')
@@ -43,7 +44,7 @@ function quizSummary(row) {
   const kind = row.kind || row.questions?.[0]?.kind
   return {
     ...(kind ? { kind } : {}),
-    ...(!kind && 'anonymous_results' in row ? { anonymousResults: row.anonymous_results ?? !row.live_mode } : {}),
+    ...(!kind && row.questions && 'anonymous_results' in row ? { anonymousResults: row.anonymous_results ?? !row.live_mode } : {}),
     id: row.id, title: row.title, questionCount: row.question_count,
     status: row.closed_at ? 'closed' : row.published_at ? 'open' : 'draft',
     publishedAt: row.published_at, closedAt: row.closed_at,
@@ -56,6 +57,7 @@ function coachQuiz(row) {
   return {
     ...quizSummary(row), targetGroups: row.target_groups, revision: row.revision, updatedAt: row.updated_at,
     ...(targetCount != null ? { targetCount } : {}),
+    ...(!row.published_at && row.custom_teams ? { teams: row.custom_teams } : {}),
     ...(!row.published_at && row.target_profiles ? { targetProfiles: row.target_profiles } : {}),
     ...(row.questions ? { questions: row.questions } : {}),
   }
@@ -113,7 +115,12 @@ async function swimmerDetail(id, profile, group) {
     || (row.target_profiles != null && !row.target_profiles.includes(profile.id))) {
     throw fail(404, 'Quizet är inte tillgängligt.')
   }
-  if (row.live_mode && !row.closed_at) return { quiz: quizSummary(row), submission: null }
+  const summary = quizSummary(row)
+  if (summary.kind === 'team') {
+    const ownTeam = row.custom_teams?.find(team => team.members.includes(profile.id))
+    if (ownTeam) summary.teamName = ownTeam.name
+  }
+  if (row.live_mode && !row.closed_at) return { quiz: summary, submission: null }
   const kind = row.questions[0]?.kind
   const bonusField = row.live_mode ? ',live_speed_bonus' : isWritten(kind) ? ',text_answers' : ''
   const [[answer], questions] = await Promise.all([
@@ -123,7 +130,7 @@ async function swimmerDetail(id, profile, group) {
   const reveal = Boolean(row.closed_at && answer && isScored(kind))
   return {
     quiz: {
-      ...quizSummary(row),
+      ...summary,
       questions: questions.map(question => ({
         prompt: question.prompt, options: question.options,
         ...(question.image?.url ? { image: { url: question.image.url, alt: question.image.alt } } : {}),
@@ -180,6 +187,7 @@ async function saveQuiz(request, coach, setting) {
     throw fail(400, 'Kontrollera valet för anonyma resultat.')
   }
   const values = {
+    custom_teams: data.teams ?? null,
     anonymous_results: data.questions[0].kind ? null : draft.anonymousResults ?? row?.anonymous_results ?? !draft.liveMode,
     title: data.title, target_groups: data.targetGroups, target_profiles: data.targetProfiles ?? null, questions: data.questions,
     live_mode: draft.liveMode === true, updated_at: now,
@@ -208,7 +216,7 @@ async function saveQuiz(request, coach, setting) {
       && Boolean(existing.live_mode) === values.live_mode
       && Boolean(existing.published_at) === (publish === true)) {
       const previous = normalizeQuizDraft({ title: existing.title, targetGroups: existing.target_groups, targetProfiles: existing.target_profiles,
-        questions: existing.questions, liveMode: existing.live_mode === true })
+        questions: existing.questions, teams: existing.custom_teams, liveMode: existing.live_mode === true })
       if (JSON.stringify(previous) === JSON.stringify(data)) return coachQuiz(existing)
     }
   }
