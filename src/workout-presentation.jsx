@@ -8,7 +8,7 @@ import { useScreenWakeLock } from './use-screen-wake-lock.js'
 import './workout-presentation.css'
 
 const maxPasses = 3
-const textSizes = [['compact', 'Kompakt'], ['normal', 'Normal'], ['large', 'Stor']]
+const textSizes = [['auto', 'Auto'], ['compact', 'Kompakt'], ['normal', 'Normal'], ['large', 'Stor']]
 const timeLabels = new Map([['morning', 'Morgon'], ['afternoon', 'Eftermiddag / kväll']])
 const timeLabel = slot => timeLabels.get(slot) || slot || ''
 
@@ -34,7 +34,7 @@ export default function WorkoutPresentation({ workouts, date, groups = [], poolL
   const titleId = useId()
   const settingsId = useId()
   const [picked, setPicked] = useState(() => workouts.slice(0, maxPasses).map(workout => workout.id))
-  const [textSize, setTextSize] = useState(poolLength ? 'large' : 'normal')
+  const [textSize, setTextSize] = useState(poolLength ? 'auto' : 'normal')
   const [settingsOpen, setSettingsOpen] = useState(workouts.length > maxPasses)
   const [fullscreen, setFullscreen] = useState(false)
   const groupNames = new Map(groups)
@@ -66,6 +66,39 @@ export default function WorkoutPresentation({ workouts, date, groups = [], poolL
     }
   }, [])
 
+  useEffect(() => {
+    if (textSize !== 'auto' || settingsOpen) return
+    const panel = screen.current
+    const viewport = panel.querySelector('.workout-presentation-scroll')
+    const pass = viewport.querySelector('.workout-presentation-pass')
+    if (!pass) return
+    let disposed = false
+    const fit = () => {
+      if (disposed || !viewport.clientHeight) return
+      // Keep long workouts readable and scrollable even when they cannot fit.
+      const width = pass.clientWidth
+      let low = Math.round(Math.max(16, Math.min(width / 30, viewport.clientHeight / 38, 36)))
+      let high = Math.round(Math.max(low, Math.min(width / 17, viewport.clientHeight / 10, 76)))
+      const apply = px => panel.style.setProperty('--presentation-base', px + 'px')
+      while (low < high) {
+        const mid = Math.ceil((low + high) / 2)
+        apply(mid)
+        if (viewport.scrollHeight <= viewport.clientHeight && viewport.scrollWidth <= viewport.clientWidth) low = mid
+        else high = mid - 1
+      }
+      apply(low)
+    }
+    const observer = new ResizeObserver(fit)
+    observer.observe(viewport)
+    fit()
+    document.fonts?.ready.then(fit)
+    return () => {
+      disposed = true
+      observer.disconnect()
+      panel.style.removeProperty('--presentation-base')
+    }
+  }, [textSize, settingsOpen, picked, workouts])
+
   const toggleWorkout = id => setPicked(current => {
     const next = current.includes(id) ? current.filter(key => key !== id) : [...current, id]
     return next.length >= 1 && next.length <= maxPasses ? next : current
@@ -91,7 +124,8 @@ export default function WorkoutPresentation({ workouts, date, groups = [], poolL
           <time dateTime={date}>{subtitle}</time>
         </div>
         <div className="workout-presentation-actions">
-          <button type="button" onClick={() => window.print()}>Skriv ut</button>
+          {canFullscreen && <button type="button" className="workout-presentation-fullscreen"
+            onClick={toggleFullscreen}>{fullscreen ? 'Avsluta helskärm' : 'Helskärm'}</button>}
           <button type="button" aria-expanded={settingsOpen} aria-controls={settingsId}
             onClick={() => setSettingsOpen(open => !open)}>Visning</button>
           <button type="button" ref={closeButton} onClick={onClose}>Stäng <span aria-hidden="true">×</span></button>
@@ -118,11 +152,10 @@ export default function WorkoutPresentation({ workouts, date, groups = [], poolL
             <legend>Textstorlek</legend>
             <div className="workout-presentation-density">
               {textSizes.map(([size, label]) => <button key={size} type="button" aria-pressed={textSize === size}
-                onClick={() => setTextSize(size)}>{label}</button>)}
+                onClick={() => { setTextSize(size); setSettingsOpen(false) }}>{label}</button>)}
             </div>
           </fieldset>
-          {canFullscreen && <button type="button" className="workout-presentation-fullscreen"
-            onClick={toggleFullscreen}>{fullscreen ? 'Avsluta helskärm' : 'Helskärm'}</button>}
+          <button type="button" onClick={() => window.print()}>Skriv ut</button>
         </div>
       </section>
       {visible.length > 1 && <p className="workout-presentation-rotate">Vrid mobilen för att visa passen bredvid varandra.</p>}

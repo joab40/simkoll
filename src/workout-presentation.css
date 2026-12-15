@@ -174,9 +174,7 @@
 .workout-presentation-pass:nth-child(2) { --pass-accent: #356c9d; }
 .workout-presentation-pass:nth-child(3) { --pass-accent: #92702c; }
 .workout-presentation-pass > header {
-  position: sticky;
-  top: 0;
-  z-index: 1;
+  position: static;
   padding: clamp(8px, 1.35vw, 17px);
   border-bottom: 1px solid #deebe8;
   border-radius: 9px 9px 0 0;
@@ -296,4 +294,36 @@
   .workout-presentation-print .workout-presentation-content .workout-set,
   .workout-presentation-print .workout-presentation-content aside { break-inside: avoid; }
   .workout-presentation-print .workout-content .workout-set-time { border: 1px solid #777; background: #fff; color: #111; }
+}
+
+@media screen {
+  .workout-presentation-screen[data-pool-view="true"] {
+    --presentation-gutter: clamp(5px, .7vw, 14px);
+  }
+  .workout-presentation-screen[data-pool-view="true"] .workout-presentation-grid { max-width: none; }
+  .workout-presentation-screen[data-pool-view="true"] .workout-presentation-header {
+    padding-block: calc(3px + env(safe-area-inset-top)) 3px;
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+  .workout-presentation-screen[data-pool-view="true"] .workout-presentation-header > div:first-child {
+    display: flex; align-items: baseline; flex-wrap: wrap; gap: .5em;
+  }
+  .workout-presentation-screen[data-pool-view="true"] .workout-presentation-header h2 { font-size: 1rem; }
+  .workout-presentation-screen[data-pool-view="true"] .workout-presentation-pass > header {
+    display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px .7em;
+    padding: 5px 10px;
+  }
+  .workout-presentation-screen[data-pool-view="true"] .workout-presentation-pass h3 { font-size: var(--presentation-text); }
+  .workout-presentation-screen[data-pool-view="true"] .workout-presentation-pass > header p,
+  .workout-presentation-screen[data-pool-view="true"] .workout-meta { margin: 0; }
+  .workout-presentation-screen[data-pool-view="true"] .workout-presentation-content { padding: 5px; }
+  .workout-presentation-screen[data-pool-view="true"] .workout-set { padding: .12em .3em; }
+  .workout-presentation-header button { padding-inline: 8px; }
+}
+@media screen and (min-width: 700px) {
+  .workout-presentation-screen[data-pool-view="true"] .workout-presentation-actions button { min-height: 34px; }
+}
+@media screen and (max-width: 699px) {
+  .workout-presentation-screen[data-pool-view="true"] .workout-presentation-header > div:first-child { display: none; }
 }
