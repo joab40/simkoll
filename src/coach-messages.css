@@ -116,7 +116,27 @@
   outline-offset: -5px;
 }
 
-.coach-chat-window[open]:not(:modal) { display: contents; }
+.coach-chat-window[open]:not(:modal) {
+  position: static;
+  display: block;
+  width: 100%;
+  max-width: none;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: transparent;
+}
+.coach-messages-workspace .coach-open-chat {
+  border-radius: 20px;
+  overflow: hidden;
+  isolation: isolate;
+}
+@media (max-width: 640px), (pointer: coarse) {
+  #coach-channel-info { --coach-info-chat-height: clamp(400px, 56vh, 720px); }
+  @supports (height: 1svh) {
+    #coach-channel-info { --coach-info-chat-height: clamp(400px, 56svh, 720px); }
+  }
+}
 .coach-chat-window:modal {
   width: min(1120px, calc(100% - 32px));
   height: calc(100dvh - 32px);

@@ -7,7 +7,7 @@ function CoachMessageMenu({ count, groups, active, onPrepare, onOpen }) {
   const menu = useRef(null)
   const trigger = useRef(null)
   const groupUnread = groups.reduce((sum, group) => sum + group.unread, 0)
-  const badge = coachMessageBadge(count + groupUnread)
+  const badge = coachMessageBadge(count)
   const shortcuts = [...groups].sort((a, b) => Number(b.unread > 0) - Number(a.unread > 0)).slice(0, 4)
   const close = () => {
     menu.current.open = false
@@ -19,16 +19,23 @@ function CoachMessageMenu({ count, groups, active, onPrepare, onOpen }) {
   }
   const unreadBadge = value => value > 0 && <b aria-hidden="true">{coachMessageBadge(value).text}</b>
 
-  return <details className="coach-message-menu" ref={menu} onToggle={event => { if (event.currentTarget.open) onPrepare?.() }} onKeyDown={event => {
+  const prepareInfo = () => onPrepare?.('info')
+  return <div className="coach-message-access">
+    <button type="button" onPointerEnter={prepareInfo} onFocus={prepareInfo} onPointerDown={prepareInfo}
+      onClick={() => onOpen('info')} className={`coach-message-button${active ? ' active' : ''}`} aria-label={badge.label} title={badge.label} aria-current={active ? 'page' : undefined}>
+      <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 11.5a8 8 0 0 1-8 8H5l-3 3v-11a8 8 0 0 1 8-8h2a8 8 0 0 1 8 8Z" /><path d="M7 10h8M7 14h5" /></svg>
+      <span className="coach-message-button-label">Meddelanden</span>
+      {badge.count > 0 && <b className="coach-message-badge" aria-hidden="true">{badge.text}</b>}
+    </button>
+    {groups.length > 0 && <details className="coach-message-menu" ref={menu} onToggle={event => { if (event.currentTarget.open) onPrepare?.() }} onKeyDown={event => {
     if (event.key === 'Escape' && event.currentTarget.open) {
       event.stopPropagation()
       close()
     }
   }}>
-    <summary ref={trigger} className={`coach-message-button${active ? ' active' : ''}`} aria-label={badge.label} title={badge.label} aria-current={active ? 'page' : undefined}>
-      <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 11.5a8 8 0 0 1-8 8H5l-3 3v-11a8 8 0 0 1 8-8h2a8 8 0 0 1 8 8Z" /><path d="M7 10h8M7 14h5" /></svg>
-      <span className="coach-message-button-label">Meddelanden</span>
-      {badge.count > 0 && <b className="coach-message-badge" aria-hidden="true">{badge.text}</b>}
+    <summary ref={trigger} className="coach-message-button" aria-label={`Gruppchattar, ${groupUnread} olästa meddelanden`} title="Gruppchattar">
+      <span aria-hidden="true">⌄</span>
+      {groupUnread > 0 && <b className="coach-message-badge" aria-hidden="true">{coachMessageBadge(groupUnread).text}</b>}
     </summary>
     <div className="coach-message-menu-panel">
       <button type="button" className="coach-message-menu-link" onClick={() => open('groups')}
@@ -46,11 +53,9 @@ function CoachMessageMenu({ count, groups, active, onPrepare, onOpen }) {
           </button>
         </li>)}
       </ul>}
-      <button type="button" className="coach-message-menu-link" onPointerEnter={() => onPrepare?.('info')} onFocus={() => onPrepare?.('info')} onClick={() => open('info')}>
-        <strong>Tränarinfo</strong><span aria-hidden="true">›</span>
-      </button>
     </div>
-  </details>
+    </details>}
+  </div>
 }
 
 export default function CoachHeader({ brand, groups, selectedGroups, onGroupsChange, messagesVisible = true, messageCount = 0, messageGroups = [], messagesActive = false, onMessages, onPrepareMessages, children }) {

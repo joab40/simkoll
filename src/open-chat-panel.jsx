@@ -161,25 +161,21 @@ function InfoChannelPanel({ code, coach = false, profileId = '', fitViewport = f
     if (!coach || !active || !fitViewport || (!chat.enabled && !channel.loading) || !chatPanelRef.current) return
     const panel = chatPanelRef.current
     const footer = document.querySelector('.app-meta')
-    const viewport = window.visualViewport
+    // Mobile browser chrome changes the visual viewport during scrolling.
+    // Use stable CSS viewport units there and measure only desktop layouts.
+    const mobile = window.matchMedia('(max-width: 640px), (pointer: coarse)')
     const measure = () => {
-      const viewportHeight = viewport?.height || window.innerHeight
-      const viewportTop = viewport?.offsetTop || 0
-      const panelTop = panel.getBoundingClientRect().top - viewportTop
-      const footerHeight = footer?.getBoundingClientRect().height || 0
-      const footerGap = 12
-      const available = Math.min(768, viewportHeight - panelTop - footerHeight - footerGap)
-      panel.style.setProperty('--coach-info-chat-height', `${Math.max(180, available)}px`)
+      if (mobile.matches) {
+        panel.style.removeProperty('--coach-info-chat-height')
+        return
+      }
+      const top = panel.getBoundingClientRect().top
+      const available = window.innerHeight - top - (footer?.offsetHeight || 0) - 12
+      panel.style.setProperty('--coach-info-chat-height', Math.max(320, Math.min(768, available)) + 'px')
     }
     measure()
     window.addEventListener('resize', measure)
-    viewport?.addEventListener('resize', measure)
-    viewport?.addEventListener('scroll', measure)
-    return () => {
-      window.removeEventListener('resize', measure)
-      viewport?.removeEventListener('resize', measure)
-      viewport?.removeEventListener('scroll', measure)
-    }
+    return () => window.removeEventListener('resize', measure)
   }, [active, fitViewport, chat.enabled, channel.loading, coach])
   const remove = async (item) => {
     if (deletingMessage.current) return

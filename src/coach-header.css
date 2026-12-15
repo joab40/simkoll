@@ -34,3 +34,14 @@
 }
 @media (max-width: 480px) { .coach-top-header .logo { gap: 7px; font-size: 16px; letter-spacing: .05em; } }
 @media (forced-colors: active) { .coach-message-button.active { outline: 2px solid ButtonText; } .coach-message-badge { background: Highlight; color: HighlightText; } }
+.coach-message-access { display: flex; align-items: center; }
+.coach-message-access > button:not(:last-child) { border-radius: 14px 0 0 14px; }
+.coach-message-access .coach-message-menu > summary {
+  border-radius: 0 14px 14px 0;
+  width: 34px;
+  min-width: 34px;
+  margin-left: -1px;
+  padding: 0;
+  font-size: 18px;
+}
+.coach-message-access > button { z-index: 1; }

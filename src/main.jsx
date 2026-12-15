@@ -3204,10 +3204,20 @@ function CoachView({ digestTarget, onDigestOpened, accountRole = 'coach', respon
       infoPreload.clear()
     }
   }, [infoPreload])
+  const warmMessages = Boolean(coachProfile?.id && coachVisible('community') && view !== 'community')
+  useEffect(() => {
+    if (!warmMessages) return
+    const timer = setTimeout(() => {
+      if (document.visibilityState !== 'visible') return
+      void loadCoachMessages().catch(() => {})
+      infoPreload.prepare()
+    }, 900)
+    return () => clearTimeout(timer)
+  }, [warmMessages, infoPreload])
   const prepareMessages = channel => {
     if (view === 'community') return
     if (channel === 'info') infoPreload.prepare()
-    else void loadCoachMessages().catch(() => {})
+    void loadCoachMessages().catch(() => {})
   }
   const openMessagesFromHeader = (channel, id) => {
     prepareMessages(channel)
