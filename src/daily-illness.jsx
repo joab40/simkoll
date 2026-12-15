@@ -4,7 +4,7 @@ import { coachWeekAddDays } from '../shared/coach-week.js'
 import SwimmerCardSummary from './swimmer-card-summary.jsx'
 import './daily-illness.css'
 
-export function IllnessQuestion({ date, code, request, onContinue, onBusyChange, replace = false, initial = null }) {
+export function IllnessQuestion({ date, code, request, onContinue, onBusyChange, replace = false, previous = null, initial = previous?.status ?? null }) {
   const [status, setStatus] = useState(initial), [busy, setBusy] = useState(false), [error, setError] = useState('')
   const saving = useRef(false), lastAttempt = useRef(null), active = useRef(true)
   useEffect(() => { active.current = true; return () => { active.current = false } }, [])
@@ -15,8 +15,8 @@ export function IllnessQuestion({ date, code, request, onContinue, onBusyChange,
     lastAttempt.current = { skipped, status: selectedStatus }
     const controller = new AbortController(), timer = setTimeout(() => controller.abort(), 10000)
     try {
-      await request('/api/responses', code, { method: 'POST', signal: controller.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'save-illness', date, status: selectedStatus, skipped, replace }) })
-      if (active.current) { onBusyChange?.(false); onContinue() }
+      await request('/api/responses', code, { method: 'POST', signal: controller.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'save-illness', date, status: selectedStatus, skipped, replace: replace || Boolean(previous) }) })
+      if (active.current) { onBusyChange?.(false); onContinue({ status: skipped ? null : selectedStatus, skipped }) }
     } catch (reason) { if (active.current) { setError(reason.name === 'AbortError' ? 'Sparandet kunde inte bekräftas i tid. Försök igen.' : reason.message); saving.current = false; setBusy(false); onBusyChange?.(false) } }
     finally { clearTimeout(timer) }
   }
@@ -31,8 +31,10 @@ export function IllnessQuestion({ date, code, request, onContinue, onBusyChange,
     <div className="illness-choices" role="group" aria-label="Sjukdomskänsla" aria-busy={busy}>{ILLNESS_CHOICES.map(choice => <button type="button" key={choice.value} aria-pressed={status === choice.value} disabled={busy} onClick={() => choose(choice.value)}><span aria-hidden="true">{choice.icon}</span><strong>{choice.label}</strong>{status === choice.value && <b aria-hidden="true">✓</b>}</button>)}</div>
     {busy && <p role="status">Sparar svaret…</p>}
     <p className="illness-note">Inte en diagnos. Prata med tränaren vid sjukdomskänningar.</p>
-    <div className="illness-actions"><button type="button" className="text-button" disabled={busy} onClick={() => save(true)}>{replace ? 'Ta bort mitt svar' : 'Hoppa över idag'}</button>{replace && <button type="button" className="primary-button" disabled={busy || !status} onClick={() => save(false)}>{busy ? 'Sparar…' : 'Spara ändring'}</button>}</div>
-    {error && <div role="alert"><p className="form-error">{error}</p>{!replace && <><button type="button" className="secondary-button" disabled={busy} onClick={() => save(lastAttempt.current.skipped, lastAttempt.current.status)}>Försök igen</button><button type="button" className="text-button" disabled={busy} onClick={onContinue}>Fortsätt utan sjukdomskoll</button></>}</div>}
+    <div className="illness-actions">{previous
+      ? <button type="button" className="text-button" disabled={busy} onClick={() => onContinue(previous)}>{previous.skipped ? 'Hoppa över idag' : 'Behåll tidigare svar →'}</button>
+      : <button type="button" className="text-button" disabled={busy} onClick={() => save(true)}>{replace ? 'Ta bort mitt svar' : 'Hoppa över idag'}</button>}{replace && <button type="button" className="primary-button" disabled={busy || !status} onClick={() => save(false)}>{busy ? 'Sparar…' : 'Spara ändring'}</button>}</div>
+    {error && <div role="alert"><p className="form-error">{error}</p>{!replace && <><button type="button" className="secondary-button" disabled={busy} onClick={() => save(lastAttempt.current.skipped, lastAttempt.current.status)}>Försök igen</button><button type="button" className="text-button" disabled={busy} onClick={() => onContinue(previous)}>Fortsätt utan sjukdomskoll</button></>}</div>}
   </div>
 }
 

@@ -17,7 +17,7 @@ export async function dailyIllness(request, role) {
     const { date, status, skipped = false, replace = false } = request.body || {}
     if (![today, coachWeekAddDays(today, -1)].includes(date) || typeof skipped !== 'boolean' || typeof replace !== 'boolean' || (!skipped && !ILLNESS_CHOICES.some(choice => choice.value === status))) throw fail('Välj ett giltigt sjukdomssvar för idag eller igår.', 400)
     // Retries/devices cannot overwrite a prior answer. Only an explicit edit in
-    // the history uses replace; ownership always comes from the profile session.
+    // the history or revisited check-in uses replace; ownership always comes from the profile session.
     const result = await supabaseRequest('profile_daily_illness?on_conflict=profile_id,activity_date', {
       method: 'POST', headers: { Prefer: `resolution=${replace ? 'merge' : 'ignore'}-duplicates` },
       body: JSON.stringify({ profile_id: profile.id, activity_date: date, status: skipped ? null : status, skipped, updated_at: new Date().toISOString() }),

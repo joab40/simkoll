@@ -50,7 +50,7 @@ test('illness choice saves the clicked value immediately only during check-in, n
   assert.match(view, /if \(saving.current\) return/)
   assert.match(view, /disabled=\{busy\}/)
   assert.match(view, /aria-busy=\{busy\}/)
-  assert.match(view, /await request\([\s\S]*if \(active.current\) \{ onBusyChange\?\.\(false\); onContinue\(\)/)
+  assert.match(view, /await request\([\s\S]*if \(active.current\) \{ onBusyChange\?\.\(false\); onContinue\(\{ status: skipped \? null : selectedStatus, skipped \}\)/)
 })
 
 test('save failures stay on the page; retry retains the actual answer or skip, and back is locked while saving', () => {
