@@ -28,6 +28,7 @@
   text-size-adjust: 100%;
 }
 
+.workout-presentation-screen[data-text-size="mini"] { --presentation-scale: .68; }
 .workout-presentation-screen[data-text-size="small"] { --presentation-scale: .78; }
 .workout-presentation-screen[data-text-size="compact"] { --presentation-scale: .9; }
 .workout-presentation-screen[data-text-size="large"] { --presentation-scale: 1.2; }
@@ -73,7 +74,7 @@
   gap: 6px;
 }
 
-.workout-presentation-actions { flex: none; }
+.workout-presentation-actions { flex: none; column-gap: 14px; }
 .workout-presentation button {
   min-height: 44px;
   padding: 0 12px;
@@ -96,7 +97,7 @@
   outline-offset: 3px;
 }
 
-.workout-presentation-actions button:focus-visible { outline-color: #a7ece2; }
+.workout-presentation-actions button:focus-visible { outline: 2px solid #a7ece2; outline-offset: -3px; }
 .workout-presentation-controls {
   max-height: 45vh;
   max-height: 45dvh;
