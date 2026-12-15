@@ -3278,3 +3278,12 @@ button { cursor: pointer; }
 .assistant-panel .assistant-suggestions:has(.coach-brief-menu) { flex-wrap: wrap; gap: .35rem; }
 .assistant-suggestions:has(.coach-brief-menu) button { font-size: .9rem; }
 .assistant-suggestions:has(.coach-brief-menu) button:first-of-type { background: #106e70; color: white; }
+
+.coach-visibility > section { margin: 1rem 0; border: 1px solid #d5e5e2; border-radius: 12px; overflow: hidden; }
+.coach-visibility-row { display: grid; grid-template-columns: minmax(0,1fr) repeat(2,clamp(4.4rem,14%,7rem)); align-items: center; padding-left: .75rem; min-height: 44px; overflow-wrap: anywhere; }
+.coach-visibility-row:first-child { background: #e5f3ef; color: #155d5c; font-size: .9rem; }
+.coach-visibility-row + .coach-visibility-row { border-top: 1px solid #e1ece9; }
+.coach-visibility-row > :not(:first-child) { text-align: center; }
+.coach-visibility-row label { display: grid; place-items: center; cursor: pointer; min-height: 44px; margin: 0; }
+.coach-visibility-row input[type=checkbox] { width: 20px; height: 20px; margin: 0; accent-color: #106e70; cursor: pointer; }
+.coach-visibility-row:focus-within { background: #f0faf7; }

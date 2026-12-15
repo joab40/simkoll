@@ -26,3 +26,19 @@ export const COACH_MENU_SECTIONS = [
   ['Planera & stötta', ['planning', 'competition-calendar', 'talks', 'goals', 'programs', 'strength-programs', 'dryland-programs', 'workout-library', 'quiz', 'games']],
   ['Övrigt', ['push-settings', 'app-feedback', 'faq', 'legal', 'storage']],
 ]
+
+export function coachVisibility(settings, key) {
+  const menu = settings.coach?.[key] !== false
+  return { menu, shortcut: menu && key !== 'community' && settings.overview?.[key] !== false }
+}
+
+export function changeCoachVisibility(settings, key, column, checked) {
+  const current = coachVisibility(settings, key)
+  const menu = column === 'menu' ? checked : checked || current.menu
+  const shortcut = column === 'shortcut' ? checked : menu && current.shortcut
+  return {
+    ...settings,
+    coach: { ...settings.coach, [key]: menu },
+    overview: { ...settings.overview, [key]: shortcut && key !== 'community' },
+  }
+}
