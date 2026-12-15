@@ -11,6 +11,43 @@ const preferencesKey = 'simkoll-workout-writer'
 const number = value => value.toLocaleString('sv-SE')
 const otherZones = Object.keys(WORKOUT_F_ZONES).filter(zone => zone !== 'f3')
 
+function IntervalCalculator({ tempo, poolZonePaces, pool }) {
+  const [zone, setZone] = useState('f3')
+  const [distance, setDistance] = useState('100')
+  const [rest, setRest] = useState('10')
+  const seconds = workoutPaceSeconds(zone === 'f3' ? tempo : poolZonePaces[zone])
+  const valid = Number(distance) > 0 && Number(distance) <= 5000 && Number(distance) % pool === 0 &&
+    rest !== '' && Number.isInteger(Number(rest)) && Number(rest) >= 0 && Number(rest) <= 600
+  const swim = seconds * Number(distance) / 100
+  return <section className="writer-interval">
+    <strong>Räkna ut startintervall</strong>
+    <div>
+      <label>Zon<select value={zone} onChange={event => setZone(event.target.value)}>
+        {Object.keys(WORKOUT_F_ZONES).map(key => <option key={key} value={key}>{key.toUpperCase()}</option>)}
+      </select></label>
+      <label>Meter<input type="number" min={pool} step={pool} max="5000" value={distance} onChange={event => setDistance(event.target.value)} /></label>
+      <label>Vila (s)<input type="number" min="0" max="600" value={rest} onChange={event => setRest(event.target.value)} /></label>
+    </div>
+    <output>{!seconds ? 'Fyll i tempo för ' + zone.toUpperCase() + ' i ' + pool + ' m bassäng.'
+      : !valid ? 'Välj hela längder upp till 5 000 m och 0–600 sekunders vila.'
+      : <><b>Start {formatWorkoutClock(swim + Number(rest))}</b> · {formatWorkoutClock(swim)} simning + {rest} s vila</>}</output>
+    <small>Förslag per repetition. Passet ändras inte.</small>
+  </section>
+}
+
+function TempoHelp() {
+  const [open, setOpen] = useState(false)
+  const id = useId()
+  return <div className="writer-tempo-help">
+    <button type="button" aria-label="Så fungerar tempoberäkningen" aria-controls={id} aria-expanded={open}
+      onPointerEnter={event => { if (event.pointerType === 'mouse') setOpen(true) }}
+      onPointerLeave={event => { if (event.pointerType === 'mouse') setOpen(false) }}
+      onClick={event => setOpen(event.detail && event.nativeEvent.pointerType === 'mouse' ? true : !open)}
+      onBlur={() => setOpen(false)} onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); setOpen(false) } }}>?</button>
+    <small id={id} hidden={!open}>CSS är simmarens tröskeltempo per 100 m. Vid 1:30 tar 200 m cirka 3:00. Med 10 s vila blir nästa start efter 3:10. Skrivna startintervall gäller alltid. Varje bassänglängd har egna tempon.</small>
+  </div>
+}
+
 function closeWriterMenu(control) {
   const menu = control.closest('.workout-writer-disclosure')
   if (!menu?.open) return
@@ -232,9 +269,9 @@ export default function WorkoutWriter({
         </dl>
         <div className="workout-writer-overview-actions">
           <details className="workout-writer-disclosure workout-writer-calculation" name={toolsMenuName}>
-            <summary>{pool} m bassäng <small>Beräkning</small></summary>
+            <summary>{pool} m bassäng <small>Tempo och start</small></summary>
             <div className="workout-writer-popover">
-              <span>Bassänglängd</span>
+              <div className="writer-tempo-title"><strong>Bassänglängd</strong><TempoHelp /></div>
               <div className="workout-writer-pool" role="group" aria-label="Bassänglängd">
                 {[25, 50].map(length => <button key={length} type="button" aria-pressed={pool === length} disabled={disabled}
                   onClick={() => onPreferences({ ...preferences, pool: length })}>{length} m</button>)}
@@ -243,7 +280,8 @@ export default function WorkoutWriter({
               <input id={paceId} type="text" autoComplete="off" maxLength={5} placeholder="1:30" value={tempo}
                 aria-invalid={Boolean(tempo && !validTempo)} aria-describedby={paceId + '-hint'} disabled={disabled}
                 onChange={event => onPreferences({ ...preferences, paces: { ...paces, [pool]: event.target.value } })} />
-              <small id={paceId + '-hint'}>{tempo && !validTempo ? 'Ange tempo i min:sek.' : 'Uppskattar tiden för F3 och rader utan F-zon där startintervall saknas.'}</small>
+              <small id={paceId + '-hint'}>{tempo && !validTempo ? 'Ange tempo i min:sek.' : 'Ange min:sek för att uppskatta simtid i F3 och på rader utan zon.'}</small>
+              <IntervalCalculator tempo={tempo} poolZonePaces={poolZonePaces} pool={pool} />
               <details className="workout-writer-zone-paces">
                 <summary>Tempon för övriga zoner</summary>
                 <small>Valfria referenstempon per 100 m i {pool} m bassäng.</small>

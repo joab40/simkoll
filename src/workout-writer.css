@@ -233,3 +233,10 @@
   .workout-writer :is(.workout-writer-tools > button, .workout-writer-disclosure > summary, .workout-writer-popover button,
     .workout-writer-block-actions > button, .workout-writer-undo, .workout-writer-repeat-actions > button, .workout-writer-warmup-footer > button) { min-height: 44px; }
 }
+.writer-tempo-title { position: relative; font-size: .85rem; padding-block: 5px; }
+.writer-tempo-help button { position: absolute; right: 0; top: 0; width: 30px; min-height: 30px; padding: 0; border-radius: 50%; color: #075957; background: #d7eee5; border: 1px solid #93c9c4; font-weight: 800; cursor: help; }
+.writer-tempo-help small:not([hidden]) { display: block; margin-top: 10px; line-height: 1.45; }
+.writer-interval { display: grid; gap: 6px; background: #eaf5f2; padding: 9px; border-radius: 10px; font-size: .82rem; }
+.writer-interval > div { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 5px; }
+.workout-editor .workout-writer-calculation .writer-interval :is(input,select) { width: 100%; min-width: 0; min-height: 42px; padding: 4px; font-size: 16px; }
+.writer-interval output { color: #075957; }
