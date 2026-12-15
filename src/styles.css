@@ -3287,3 +3287,14 @@ button { cursor: pointer; }
 .coach-visibility-row label { display: grid; place-items: center; cursor: pointer; min-height: 44px; margin: 0; }
 .coach-visibility-row input[type=checkbox] { width: 20px; height: 20px; margin: 0; accent-color: #106e70; cursor: pointer; }
 .coach-visibility-row:focus-within { background: #f0faf7; }
+
+.shortcut-order { background: #f1f8f6; border: 1px solid #cce3df; border-radius: 12px; padding: .8rem; }
+.shortcut-order summary { font-weight: 750; color: #106e70; cursor: pointer; }
+.shortcut-order ol { list-style: none; padding: 0; max-height: 45vh; overflow-y: auto; margin: .6rem 0; }
+.shortcut-order li { display: flex; align-items: center; gap: .3rem; padding: .2rem; background: white; border-bottom: 1px solid #d5e5e2; }
+.shortcut-order li span { flex: 1; cursor: grab; padding: .75rem .3rem; user-select: none; touch-action: none; overflow-wrap: anywhere; }
+.shortcut-order li b { color: #106e70; margin-right: .4rem; }
+.shortcut-order li button { background: #eff7f5; color: #106e70; width: 42px; min-height: 42px; border: none; border-radius: 10px; }
+.shortcut-order li button:disabled { opacity: .35; }
+.shortcut-order li.moving { background: #d3eee9; }
+.shortcut-order li.destination { box-shadow: inset 0 0 0 2px #106e70; background: #f4ffd8; }

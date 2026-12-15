@@ -1,3 +1,4 @@
+import { coachShortcutOrder } from '../shared/coach-navigation.js'
 import { aiAvailability, getRole, sendJson, supabaseRequest } from '../server/supabase.js'
 import { coachFromRequest } from '../server/coach-auth.js'
 import { awardPoints, getSessionProfile } from '../server/profile-auth.js'
@@ -140,7 +141,7 @@ export default async function handler(request, response) {
         // still receive navigation settings so they can tailor the trainer view.
         const visible = isSuperadmin || role !== 'coach'
           ? full
-          : { overview: full.overview || {}, coach: full.coach || {} }
+          : { ...(full.overviewOrder ? { overviewOrder: coachShortcutOrder(full.overviewOrder) } : {}), overview: full.overview || {}, coach: full.coach || {} }
         return sendJson(response, 200, { settings: visible, ...(role ? { modules } : {}) })
       }
       if (request.query?.talks === 'true') {
@@ -235,8 +236,8 @@ export default async function handler(request, response) {
         const existing = current.ok ? ((await current.json())[0]?.setting_value || {}) : {}
         const submitted = request.body.settings || { swimmer: {}, coach: {} }
         const value = action === 'reset-settings'
-          ? (isSuperadmin ? { swimmer: {}, coach: {}, sportAdminCalendars: existing.sportAdminCalendars || [] } : { ...existing, overview: {}, coach: {} })
-          : (isSuperadmin ? { ...existing, ...submitted } : { ...existing, overview: submitted.overview || existing.overview || {}, coach: submitted.coach || existing.coach || {} })
+          ? (isSuperadmin ? { swimmer: {}, coach: {}, sportAdminCalendars: existing.sportAdminCalendars || [] } : { ...existing, overviewOrder: [], overview: {}, coach: {} })
+          : (isSuperadmin ? { ...existing, ...submitted } : { ...existing, ...(submitted.overviewOrder ? { overviewOrder: coachShortcutOrder(submitted.overviewOrder) } : {}), overview: submitted.overview || existing.overview || {}, coach: submitted.coach || existing.coach || {} })
         const result = await supabaseRequest('app_settings?on_conflict=setting_key', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=representation' }, body: JSON.stringify({ setting_key: 'webapp', setting_value: value, updated_at: new Date().toISOString() }) })
         if (!result.ok) throw new Error(`Webapp settings save failed: ${result.status}`)
         return sendJson(response, 200, { settings: value })

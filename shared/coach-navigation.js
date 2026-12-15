@@ -42,3 +42,18 @@ export function changeCoachVisibility(settings, key, column, checked) {
     overview: { ...settings.overview, [key]: shortcut && key !== 'community' },
   }
 }
+
+export function coachShortcutOrder(order) {
+  const keys = COACH_NAV_ITEMS.map(item => item.key).filter(key => key !== 'community')
+  const saved = Array.isArray(order) ? order.filter(key => keys.includes(key)) : []
+  return [...new Set([...saved, ...keys])]
+}
+
+export function moveCoachShortcut(settings, from, to) {
+  const order = coachShortcutOrder(settings.overviewOrder)
+  const target = order.indexOf(to)
+  if (target < 0 || !order.includes(from) || from === to) return settings
+  order.splice(order.indexOf(from), 1)
+  order.splice(target, 0, from)
+  return { ...settings, overviewOrder: order }
+}

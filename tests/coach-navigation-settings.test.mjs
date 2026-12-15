@@ -20,3 +20,14 @@ test('shortcut enables menu, hiding menu clears shortcut, menu alone stays possi
   assert.equal(settings.swimmer.workout,false)
   assert.equal(coachVisibility({},'community').shortcut,false)
 })
+
+import { coachShortcutOrder, moveCoachShortcut } from '../shared/coach-navigation.js'
+test('shortcut order works in both directions and keeps hidden choices intact', () => {
+  const settings = { overview: { groups:false }, overviewOrder:['today','groups','workout','workout','community','unknown'] }
+  const moved = moveCoachShortcut(settings,'workout','today')
+  assert.deepEqual(moved.overviewOrder.slice(0,3),['workout','today','groups'])
+  assert.deepEqual(moveCoachShortcut(moved,'workout','groups').overviewOrder,coachShortcutOrder(settings.overviewOrder))
+  assert.equal(moved.overview.groups,false)
+  assert.ok(!moved.overviewOrder.includes('community'))
+  assert.deepEqual(coachShortcutOrder({}),coachShortcutOrder([]))
+})
