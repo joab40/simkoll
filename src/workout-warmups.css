@@ -77,3 +77,14 @@
   .workout-warmup-layout > footer { padding-bottom: max(14px, env(safe-area-inset-bottom)); }
   .workout-warmup-layout > footer > label, .workout-warmup-layout > footer > button { width: 100%; }
 }
+.workout-warmup-manage textarea {
+  margin-block: 4px;
+  padding: 10px;
+  width: 100%;
+  box-sizing: border-box;
+  resize: vertical;
+  font: 1rem/1.5 monospace;
+  border: 1px solid #aacbc4;
+  border-radius: 10px;
+}
+.workout-warmup-manage label + label { margin-top: 12px; }

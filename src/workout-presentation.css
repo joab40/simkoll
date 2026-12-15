@@ -28,6 +28,7 @@
   text-size-adjust: 100%;
 }
 
+.workout-presentation-screen[data-text-size="small"] { --presentation-scale: .78; }
 .workout-presentation-screen[data-text-size="compact"] { --presentation-scale: .9; }
 .workout-presentation-screen[data-text-size="large"] { --presentation-scale: 1.2; }
 
@@ -301,15 +302,16 @@
     --presentation-gutter: clamp(5px, .7vw, 14px);
   }
   .workout-presentation-screen[data-pool-view="true"] .workout-presentation-grid { max-width: none; }
-  .workout-presentation-screen[data-pool-view="true"] .workout-presentation-header {
-    padding-block: calc(3px + env(safe-area-inset-top)) 3px;
+  .workout-presentation-header {
+    padding-block: calc(2px + env(safe-area-inset-top)) 2px;
     gap: 4px;
     flex-wrap: wrap;
   }
-  .workout-presentation-screen[data-pool-view="true"] .workout-presentation-header > div:first-child {
-    display: flex; align-items: baseline; flex-wrap: wrap; gap: .5em;
+  .workout-presentation-header > div:first-child {
+    display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px .65em;
   }
-  .workout-presentation-screen[data-pool-view="true"] .workout-presentation-header h2 { font-size: 1rem; }
+  .workout-presentation-header h2 { font-size: 1rem; }
+  .workout-presentation-header time { margin: 0; font-size: .8rem; }
   .workout-presentation-screen[data-pool-view="true"] .workout-presentation-pass > header {
     display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px .7em;
     padding: 5px 10px;
@@ -322,8 +324,9 @@
   .workout-presentation-header button { padding-inline: 8px; }
 }
 @media screen and (min-width: 700px) {
-  .workout-presentation-screen[data-pool-view="true"] .workout-presentation-actions button { min-height: 34px; }
+  .workout-presentation-header .workout-presentation-actions button { min-height: 30px; font-size: .8rem; }
 }
 @media screen and (max-width: 699px) {
-  .workout-presentation-screen[data-pool-view="true"] .workout-presentation-header > div:first-child { display: none; }
+  .workout-presentation-header > div:first-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .workout-presentation-actions { margin-left: auto; }
 }

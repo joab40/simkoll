@@ -8,7 +8,7 @@ import { useScreenWakeLock } from './use-screen-wake-lock.js'
 import './workout-presentation.css'
 
 const maxPasses = 3
-const textSizes = [['auto', 'Auto'], ['compact', 'Kompakt'], ['normal', 'Normal'], ['large', 'Stor']]
+const textSizes = [['auto', 'Auto'], ['small', 'Liten'], ['compact', 'Kompakt'], ['normal', 'Normal'], ['large', 'Stor']]
 const timeLabels = new Map([['morning', 'Morgon'], ['afternoon', 'Eftermiddag / kväll']])
 const timeLabel = slot => timeLabels.get(slot) || slot || ''
 

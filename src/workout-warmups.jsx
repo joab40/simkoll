@@ -1,6 +1,6 @@
 import React, { useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { DEFAULT_WORKOUT_WARMUP } from '../shared/workout-writer.js'
+import { analyzeWorkoutDraft, DEFAULT_WORKOUT_WARMUP } from '../shared/workout-writer.js'
 import { apiRequest } from './api-request.js'
 import { WorkoutContent } from './workout-card.jsx'
 import './workout-warmups.css'
@@ -17,44 +17,48 @@ export async function saveWorkoutWarmup(code, content) {
   return template
 }
 
-function ManageWarmup({ code, template, disabled, onRename, onRemove }) {
+function WarmupEditor({ code, template, disabled, onSave, onCancel, onRemove }) {
   const [name, setName] = useState(template.name)
+  const [heading, ...lines] = template.content.split('\n')
+  const [text, setText] = useState(lines.join('\n'))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const url = endpoint + '&id=' + encodeURIComponent(template.id)
-  const renameDisabled = disabled || busy || !name.trim() || name.trim() === template.name
+  const url = template.id ? endpoint + '&id=' + encodeURIComponent(template.id) : endpoint
+  const content = heading + '\n' + text.trim()
+  const report = analyzeWorkoutDraft(content)
 
-  async function rename() {
-    if (renameDisabled) return
+  async function submit(remove) {
+    if (remove && !window.confirm('Ta bort mallen ”' + template.name + '”? Befintliga pass påverkas inte.')) return
     setBusy(true)
     setError('')
     try {
-      const { template: renamed } = await apiRequest(url, code, {
-        method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }),
-      })
-      onRename(renamed)
+      if (remove) {
+        await apiRequest(url, code, { method: 'DELETE' })
+        onRemove(template.id)
+      } else {
+        const result = await apiRequest(url, code, {
+          method: template.id ? 'PATCH' : 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name, content }),
+        })
+        onSave(result.template)
+      }
     } catch (failure) { setError(failure.message) }
     finally { setBusy(false) }
   }
 
-  async function remove() {
-    if (!window.confirm(`Vill du ta bort mallen ”${template.name}”?`)) return
-    setBusy(true)
-    setError('')
-    try { await apiRequest(url, code, { method: 'DELETE' }); onRemove(template.id) }
-    catch (failure) { setError(failure.message) }
-    finally { setBusy(false) }
-  }
-
-  return <details className="workout-warmup-manage">
-    <summary>Hantera mall</summary>
-    <label>Namn<input value={name} onChange={event => setName(event.target.value)} maxLength={80} disabled={disabled || busy} onKeyDown={event => {
-      if (event.key === 'Enter' && !event.nativeEvent.isComposing) { event.preventDefault(); rename() }
-    }} /></label>
-    <div><button type="button" className="secondary-button" disabled={renameDisabled} onClick={rename}>Spara namn</button>
-      <button type="button" className="text-button workout-warmup-remove" disabled={disabled || busy} onClick={remove}>Ta bort mall</button></div>
+  return <section className="workout-warmup-manage">
+    <h3>{template.id ? 'Redigera insim' : 'Ny insimsmall'}</h3>
+    <label>Namn<input autoFocus value={name} onChange={event => setName(event.target.value)} maxLength={80} disabled={disabled || busy} placeholder="T.ex. Inför sprint" /></label>
+    <label>Serier · en per rad<textarea rows={7} value={text} disabled={disabled || busy}
+      placeholder="4 × 100 m lugnt frisim" onChange={event => setText(event.target.value)} /></label>
+    <small>{report.meters} m{report.unparsed ? ' · Kontrollera serierna, allt kunde inte räknas.' : ''}</small>
+    <div>
+      <button type="button" className="primary-button" disabled={disabled || busy || !name.trim() || !text.trim()} onClick={() => submit(false)}>Spara mall</button>
+      <button type="button" className="secondary-button" disabled={busy} onClick={onCancel}>Avbryt</button>
+      {template.id && <button type="button" className="text-button workout-warmup-remove" disabled={disabled || busy} onClick={() => submit(true)}>Ta bort mall</button>}
+    </div>
     {error && <p role="alert">{error}</p>}
-  </details>
+  </section>
 }
 
 export function WorkoutWarmupLibrary({ code, blocks, initialTemplateId, initialTargetLine, addFirst, disabled, onUse, onClose }) {
@@ -70,6 +74,7 @@ export function WorkoutWarmupLibrary({ code, blocks, initialTemplateId, initialT
   const [error, setError] = useState('')
   const [retry, setRetry] = useState(0)
   const [applyError, setApplyError] = useState('')
+  const [editing, setEditing] = useState(null)
   const saved = templates || []
   const choices = saved.some(template => template.content === standard.content) ? saved : [...saved, standard]
   const selection = choices.find(template => template.id === selectedId) || choices[0]
@@ -109,7 +114,18 @@ export function WorkoutWarmupLibrary({ code, blocks, initialTemplateId, initialT
       <div className="workout-warmup-body">
         {loading ? <p role="status">Hämtar insimsmallar…</p> : <>
           {error && <div role="alert" className="workout-warmup-error">{error} <button type="button" className="text-button" onClick={() => { setError(''); setRetry(value => value + 1) }}>Försök igen</button></div>}
-          {templates?.length === 0 && <p>Använd standardinsimmet eller välj <b>Spara mall</b> under ett insimsblock.</p>}
+          {editing ? <WarmupEditor code={code} template={editing} disabled={disabled} onCancel={() => setEditing(null)}
+            onSave={item => {
+              setTemplates(current => [item, ...current.filter(row => row.id !== item.id)])
+              setSelectedId(item.id)
+              setEditing(null)
+            }}
+            onRemove={id => {
+              setTemplates(current => current.filter(item => item.id !== id))
+              setEditing(null)
+            }} /> : <>
+          {templates && <button type="button" className="secondary-button" disabled={disabled}
+            onClick={() => setEditing({ name: '', content: '## Insim:' })}>+ Ny insimsmall</button>}
           <div className="workout-warmup-grid">
             <ul className="workout-warmup-list" aria-label="Välj insimsmall">{choices.map(template => <li key={template.id}>
               <button type="button" aria-pressed={selection.id === template.id} onClick={() => { setSelectedId(template.id); setApplyError('') }}>
@@ -119,14 +135,18 @@ export function WorkoutWarmupLibrary({ code, blocks, initialTemplateId, initialT
             <section className="workout-warmup-preview" aria-label="Förhandsvisning av insimmet">
               <h3>{selection.name}</h3>
               <WorkoutContent content={selection.content.split('\n').slice(1).join('\n')} collapseNotes />
-              {selection.id !== standard.id && <ManageWarmup key={selection.id} code={code} template={selection} disabled={disabled}
-                onRename={renamed => setTemplates(current => current.map(item => item.id === renamed.id ? renamed : item))}
-                onRemove={id => setTemplates(current => current.filter(item => item.id !== id))} />}
+              {templates && <div className="workout-warmup-manage"><div>
+                {selection.id !== standard.id && <button type="button" className="secondary-button" disabled={disabled}
+                  onClick={() => setEditing(selection)}>Redigera eller ta bort</button>}
+                <button type="button" className="secondary-button" disabled={disabled}
+                  onClick={() => setEditing({ name: '', content: selection.content })}>Skapa kopia</button>
+              </div></div>}
             </section>
           </div>
+          </>}
         </>}
       </div>
-      <footer>
+      {!editing && <footer>
         {applyError && <p role="alert" className="workout-warmup-error">{applyError}</p>}
         {blocks.length > 0 && <label>Placering<select disabled={disabled} value={placement ?? 'choose'} onChange={event => { setTarget(event.target.value); setApplyError('') }}>
           <option value="choose" disabled>Välj placering</option>
@@ -136,7 +156,7 @@ export function WorkoutWarmupLibrary({ code, blocks, initialTemplateId, initialT
           <option value="">Lägg till ett nytt insim först</option>
         </select></label>}
         <button type="button" className="primary-button" disabled={disabled || loading || placement === null} onClick={applyTemplate}>{placement === '' ? 'Lägg till insim' : 'Byt insim'}</button>
-      </footer>
+      </footer>}
     </div>
   </dialog>, document.body)
 }

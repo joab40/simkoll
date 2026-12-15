@@ -116,7 +116,9 @@ function swimQuantity(text) {
   const instruction = match[4]
   if (!repetitions || !distance || /^×|^x(?:\s|\d|[([{]|$)|^[.,]\d|^(?:sek(?:under)?|min(?:uter)?|s)\b|^\d{1,3}\s*[x×]\s*\d/i.test(instruction)) return null
   const defaultZone = prefix?.[1].toLowerCase() || null
-  if (!/(?:\+|\bplus\b)\s*\d/i.test(instruction)) return { repetitions, distance, instruction, defaultZone, splits: null }
+  // A progression followed by easy reps describes the existing set.
+  const progression = /\b\d+(?:\s*[-–—]\s*\d+)+\s*max\s*\+\s*\d+\s+(?:lös|lugnt|lätt)\b/i
+  if (!/(?:\+|\bplus\b)\s*\d/i.test(instruction.replace(progression, ""))) return { repetitions, distance, instruction, defaultZone, splits: null }
   // Only count a compound instruction when its parts explain the stated length.
   const splits = instruction.split(/\+|\bplus\b/i).map(part => {
     const quantities = [...part.matchAll(/\b(\d{1,5})\s*m(?:eter)?\b/gi)]

@@ -29,22 +29,27 @@ export async function handleWorkoutWarmups(request, response, coach) {
     const rawName = request.body?.name
     const name = typeof rawName === 'string' ? rawName.trim() : ''
     const validName = name && name.length <= 80 && !/[\r\n]/.test(name)
-    if (request.method === 'POST') {
+    let content, block
+    if (request.method === 'POST' || (request.method === 'PATCH' && request.body?.content !== undefined)) {
       const autoName = rawName === undefined
-      const content = typeof request.body?.content === 'string' ? request.body.content.replace(/\r\n/g, '\n').trim() : ''
+      content = typeof request.body?.content === 'string' ? request.body.content.replace(/\r\n/g, '\n').trim() : ''
       if ((!autoName && !validName) || !content || content.length > MAX_WORKOUT_TEXT) {
         return sendJson(response, 400, { error: 'Kontrollera insimmet och mallens namn.' })
       }
       const { blocks } = analyzeWorkoutDraft(content)
-      const [block] = blocks
+      block = blocks[0]
       if (blocks.length !== 1 || !block.heading || !isWorkoutWarmup(block.title) || block.firstLine === block.lastLine) {
         return sendJson(response, 400, { error: 'Välj ett insimsblock med innehåll.' })
       }
-      if (autoName) {
-        const existing = (await loadTemplates(prefix)).find(template => template.content === content)
-        if (existing) return sendJson(response, 200, { template: existing })
-      }
-      const id = createHash('sha256').update(JSON.stringify(autoName ? [content] : [name, content])).digest('hex')
+    }
+    if (request.method === 'POST') {
+      const autoName = rawName === undefined
+      const templates = await loadTemplates(prefix)
+      const match = templates.find(item => item.content === content && (autoName || item.name === name))
+      if (match) return sendJson(response, 200, { template: match })
+      let id = createHash('sha256').update(JSON.stringify(autoName ? [content] : [name, content])).digest('hex')
+      // An edited template retains its original ID.
+      while (templates.some(item => item.id === id)) id = createHash('sha256').update(id).digest('hex')
       const template = { name: autoName ? templateName(block) : name, content, meters: block.unparsed ? null : block.meters || null }
       const saved = await supabaseRequest('app_settings?on_conflict=setting_key', {
         method: 'POST', headers: { Prefer: 'resolution=ignore-duplicates,return=representation' },
@@ -72,6 +77,7 @@ export async function handleWorkoutWarmups(request, response, coach) {
       const [row] = await result.json()
       if (!row) return sendJson(response, 404, { error: 'Mallen finns inte längre.' })
       const template = { ...row.setting_value, name }
+      if (block) Object.assign(template, { content, meters: block.unparsed ? null : block.meters || null })
       const saved = await supabaseRequest(query, {
         method: 'PATCH', headers: { Prefer: 'return=representation' },
         body: JSON.stringify({ setting_value: template, updated_at: new Date().toISOString() }),
@@ -81,7 +87,7 @@ export async function handleWorkoutWarmups(request, response, coach) {
       return sendJson(response, 200, { template: { ...template, id } })
     }
   } catch (error) {
-    const message = { GET: 'Insimsmallarna kunde inte hämtas.', POST: 'Insimmet kunde inte sparas.', PATCH: 'Namnet kunde inte sparas.', DELETE: 'Mallen kunde inte tas bort.' }[request.method]
+    const message = { GET: 'Insimsmallarna kunde inte hämtas.', POST: 'Insimmet kunde inte sparas.', PATCH: 'Mallen kunde inte sparas.', DELETE: 'Mallen kunde inte tas bort.' }[request.method]
     console.warn('Workout warm-up templates:', error.message)
     return sendJson(response, 503, { error: message + ' Försök igen.' })
   }

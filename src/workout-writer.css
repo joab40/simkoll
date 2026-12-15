@@ -76,8 +76,6 @@
 }
 .workout-writer-tools > button, .workout-writer-disclosure > summary, .workout-writer-pool-view { min-height: 41px; padding: 6px 10px; }
 .workout-writer-tools .workout-writer-warmup-trigger { border-color: #9dc9bb; background: #e4f2ec; }
-.workout-writer-tools .workout-writer-bob { border-color: #1c5269; background: #1c5269; color: #fff; padding-inline: 14px; }
-.workout-writer-tools .workout-writer-bob:hover:not(:disabled) { background: #113f54; }
 .workout-writer-tools .workout-writer-text-toggle { border-color: transparent; background: transparent; text-decoration: underline; text-underline-offset: .2em; }
 .workout-writer-disclosure { position: relative; }
 .workout-writer-disclosure[open] { z-index: 4; }

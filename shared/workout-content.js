@@ -55,6 +55,18 @@ function workoutLine(line) {
 export function parseWorkoutContent(content, { includeSource = false } = {}) {
   const rows = [], pending = []
   const lines = String(content || '').split(/\r?\n/)
+  // Strip paired wrappers around swim rows without shifting source line numbers.
+  let start = -1
+  for (const [index, raw] of lines.entries()) {
+    if (/^\s*\(\s*\d/.test(raw)) start = index
+    if (start < 0) continue
+    if (!raw.trim() || /^\s*[#\[\]{}]/.test(raw)) start = -1
+    else if (/\)\s*$/.test(raw) && (index === start || !raw.includes('('))) {
+      lines[start] = lines[start].replace('(', '')
+      lines[index] = lines[index].replace(/\)\s*$/, '')
+      start = -1
+    }
+  }
   for (const [lineIndex, line] of lines.entries()) {
     if (!line.trim()) continue
     const row = workoutLine(line)

@@ -1,6 +1,6 @@
 import React, { useId, useRef, useState } from 'react'
 import {
-  MAX_WORKOUT_TEXT, WORKOUT_F_ZONES, WORKOUT_REPEAT_PRESETS, WORKOUT_TEMPLATES, WORKOUT_ZONES, formatWorkoutClock, formatWorkoutNotation,
+  MAX_WORKOUT_TEXT, WORKOUT_F_ZONES, WORKOUT_REPEAT_PRESETS, WORKOUT_TEMPLATES, WORKOUT_ZONES, formatWorkoutClock,
   isWorkoutWarmup, moveWorkoutDraftBlock, readWorkoutRepeat, replaceWorkoutDraftBlock, workoutPaceSeconds, writeWorkoutRepeat,
 } from '../shared/workout-writer.js'
 import { WorkoutContent } from './workout-card.jsx'
@@ -197,16 +197,6 @@ export default function WorkoutWriter({
     })
   }
 
-  function formatWithBob() {
-    const formatted = formatWorkoutNotation(content)
-    if (formatted !== content) {
-      if (!changeContent(formatted, 'Passet har formaterats.')) return
-      setRemoved({ before: content, after: formatted, action: 'formatering' })
-      setEdit(null)
-    }
-    setTextChoice({ generation, show: false })
-  }
-
   function removeBlock(block) {
     const next = replaceWorkoutDraftBlock(content, block, '')
     if (changeContent(next, 'Blocket togs bort.')) {
@@ -296,8 +286,6 @@ export default function WorkoutWriter({
               }}>{preset.label}</button>)}
           </div>
         </details>
-        <button type="button" className="workout-writer-bob" disabled={disabled || !content.trim() || Boolean(activeEdit)} onClick={formatWithBob}
-          aria-label="Bob – formatera passet" title={activeEdit ? 'Slutför blockändringen först' : 'Formatera till tävlingsnotation'}>Bob</button>
         {children && <details className="workout-writer-disclosure workout-writer-more-tools" name={toolsMenuName}>
           <summary>Fler verktyg</summary><div className="workout-writer-popover workout-ai-actions">{children}</div>
         </details>}

@@ -206,3 +206,12 @@ test('compact notation preserves sendoffs, rest, repeats and the notes in a publ
   assert.equal(after.unparsed, before.unparsed)
   assert.deepEqual(after.segments, before.segments)
 })
+
+test('progression and easy rep inside a parenthesized leg block', () => {
+  for (const wrapped of [true, false]) {
+    const rows = '100 fr · F2 · Platta–Fenor · st. 2,30\n4x25 spec · 10–15–20 max+ 1 Lös · Valf Utr · st. 1,00'
+    const report = analyzeWorkoutDraft('## Ben:\n2 × [\n' + (wrapped ? '(' + rows + ')' : rows) + '\n]')
+    assert.equal(report.meters, 400)
+    assert.equal(report.seconds, 780)
+  }
+})
