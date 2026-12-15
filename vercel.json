@@ -9,6 +9,7 @@
     { "source": "/sw.js", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] }
   ],
   "crons": [
+    { "path": "/api/notifications?cron=coach-digest", "schedule": "0 14 * * *" },
     { "path": "/api/profiles?cron=tempus", "schedule": "0 1 * * *" }
   ]
 }

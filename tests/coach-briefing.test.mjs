@@ -109,3 +109,38 @@ test('sick check-ins override mild symptoms and today excludes older times', () 
   assert.doesNotMatch(coachAnswer(coachIntent('Testlopp idag?'),snapshot).text,/Ada/)
   assert.equal(coachIntent('Hur ser trenden ut?',coachAnswer('sick',snapshot)),'illnessTrend')
 })
+
+import { coachRequest, prepareAnalysis } from '../src/coach-briefing.js'
+const { modelBrief } = await import('../server/coach-analysis.js')
+
+test('analyse evening, follow up on a cohort even if names match, isolate model input', () => {
+  const snapshot = report({
+    profiles: Array.from({length:6}, (_,id) => ({ id, display_name:'Ada', training_group:'junior' })),
+    responses: [{profile_id:0, activity_date:today, day_type:'before', session_slot:'afternoon_swim'}],
+    illness: [{profile_id:0,activity_date:today,status:'sick'}],
+    times: [0,1].map(profile_id => ({profile_id,result_date:today,kind:'test',distance_meters:100,stroke:'freestyle',result_time:6000+profile_id})),
+  })
+  const intent = coachIntent('Hur ser det ut inför kvällens träning?')
+  const analysis = prepareAnalysis(intent,snapshot)
+  assert.match(analysis.answer.text,/1 planerar/)
+  const brief = modelBrief({...analysis.input, question:'Ada', signals:{...analysis.input.signals, details:'Ada', test:'Ada'}})
+  assert.ok(brief.signals.evening)
+  assert.doesNotMatch(JSON.stringify(brief),/Ada|details|junior/)
+  assert.equal(prepareAnalysis(intent,{...snapshot,size:2}).input,null)
+  const sick = coachAnswer('sick',snapshot)
+  const followup = coachRequest('Ja, vilka? Och hur har deras senaste testlopp gått?',sick)
+  const reply = coachAnswer(followup,snapshot,sick)
+  assert.match(reply.text,/1:00,00/)
+  assert.doesNotMatch(reply.text,/1:00,01/)
+})
+
+test('inactivity alerts only at milestones, no history is not inactivity, pain requires separate days', () => {
+  const response = {profile_id:0, day_type:'after', activity_date:today, pain:{'front-left-knee':4}}
+  const snapshot = report({ activity:[{profile_id:0,last_active:'2026-12-07'},{profile_id:1,last_active:null}],
+    responses:[response,{...response,activity_date:'2026-12-11'}] })
+  assert.equal(coachIntent('Vilka har inte varit inloggade på ett tag?'),'inactive')
+  assert.deepEqual(snapshot.alerts,['inactive','recurring'])
+  assert.deepEqual(snapshot.sections.inactive.lines,['Ada · 7 dagar · senast 7/12'])
+  assert.deepEqual(report({activity:[{profile_id:0,last_active:'2026-12-06'}],responses:[response,response]}).alerts,[])
+  assert.deepEqual(report({activity:[{profile_id:0,last_active:'2026-11-30'}]}).alerts,['inactive'])
+})

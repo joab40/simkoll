@@ -76,7 +76,9 @@ export const FEATURE_FAQ = [
   { id: 'coach-briefing', section: 'coach', roles: ['coach'], question: 'Hur får jag en snabb uppdatering om gruppen?', answer: [
     'Välj grupper i tränarvyn och öppna assistenten. Tryck på Dagens läge för högst tre punkter. Fråga ”vilka?” eller välj ett ämne under Fler frågor. Uppdatera nu hämtar nya uppgifter.',
     'Formtecken och Sjunkande värden jämför fartkänsla och kropp efter simpass under två sjudagarsperioder. Båda måtten behöver minst tre svarsdagar per period. Använd signalerna som underlag för samtal.',
-    'Gruppöversikten och dess snabbsvar sparas inte i chatthistoriken och skickas inte till språkmodellen.',
+    'Snabbsvaren sparas inte i chatthistoriken. Analysera läget och Inför kvällspasset kan ge AI-förslag för grupper med minst fem profiler. Språkmodellen får ämnen och grova gruppuppgifter utan namn eller fritext. Vanliga fria chattfrågor skickas till språkmodellen.',
+    'Välj dina grupper och slå på Dagens uppföljning under Notiser på min enhet. Du kan få högst en notis per enhet och dag vid 7, 14 eller 28 dagar utan registrerad appaktivitet, minst tre sjuka eller smärta på samma ställe idag och en annan dag senaste veckan. Slå av och på valet för att ändra grupper.',
+    'Fråga Vilka är inaktiva? för att se senaste registrerade aktivitet. Historik som saknas räknas inte som inaktivitet.',
   ] },
   { id: 'swimmer-assistant', section: 'coach', roles: ['coach'], question: 'Prata med assistenten om en viss simmare', answer: [
     'Endast huvudtränare och superadmin med personligt tränarkonto kan öppna simmarassistenten genom att trycka på emojin i simmarkortet. Vanliga tränare och simmare saknar åtkomst. Global AI-inställning, AI-budget och registrerat godkännande för personlig AI-analys gäller även här.',

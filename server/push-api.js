@@ -1,3 +1,4 @@
+import { trainingGroupId } from '../shared/club-modules.js'
 import { coachFromRequest } from './coach-auth.js'
 import { getSessionProfile } from './profile-auth.js'
 import { getRole, sendJson, supabaseRequest } from './supabase.js'
@@ -106,10 +107,11 @@ export default async function pushHandler(request, response) {
     if (typeof endpoint !== 'string' || !validPushEndpoint(endpoint)) return sendJson(response, 400, { error: 'Ogiltig pushprenumeration.' })
     const hash = endpointHash(endpoint)
     if (action === 'push-status' || action === 'push-test') {
-      const result = await supabaseRequest(`push_subscriptions?endpoint_hash=eq.${hash}&${filter}&select=id,profile_id,coach_id,subscription,coach_messages,private_messages,development_talks,competition_entries,published_workouts,training_reminders&limit=1`)
+      // Select the owned row so older databases without briefing_groups still work.
+      const result = await supabaseRequest(`push_subscriptions?endpoint_hash=eq.${hash}&${filter}&select=*&limit=1`)
       if (!result.ok) return sendJson(response, 503, { error: 'Pushnotiser är inte färdigkonfigurerade ännu.' })
       const [row] = await result.json()
-      if (action === 'push-status') return sendJson(response, 200, { subscribed: Boolean(row), preferences: row ? { coachMessages: row.coach_messages, privateMessages: row.private_messages, developmentTalks: row.development_talks, competitionEntries: row.competition_entries, publishedWorkouts: row.published_workouts, trainingReminders: row.training_reminders } : null })
+      if (action === 'push-status') return sendJson(response, 200, { subscribed: Boolean(row), preferences: row ? { coachMessages: row.coach_messages, privateMessages: row.private_messages, developmentTalks: row.development_talks, competitionEntries: row.competition_entries, publishedWorkouts: row.published_workouts, trainingReminders: row.training_reminders, ...(owner.role === 'coach' ? { briefingGroups: row.briefing_groups || [] } : {}) } : null })
       if (!settings.enabled || !details) return sendJson(response, 403, { error: 'Pushnotiser är avstängda just nu.' })
       if (!row) return sendJson(response, 404, { error: 'Aktivera notiser på enheten först.' })
       const delivered = await sendDevicePush(row, { title: 'Simkoll · Testnotis', body: 'Pushnotiser är aktiverade på den här enheten.', screen: 'home', tag: 'simkoll-push-test' })
@@ -125,10 +127,17 @@ export default async function pushHandler(request, response) {
     const subscription = cleanPushSubscription(request.body.subscription)
     if (!subscription) return sendJson(response, 400, { error: 'Ogiltiga nycklar för pushprenumerationen.' })
     const preferences = request.body.preferences || {}
-    const result = await supabaseRequest('push_subscriptions?on_conflict=endpoint_hash', {
+    const briefingGroups = owner.role === 'coach' && Array.isArray(preferences.briefingGroups)
+      ? [...new Set(preferences.briefingGroups.slice(0,100).map(trainingGroupId).filter(Boolean))] : []
+    const save = includeDigest => supabaseRequest('push_subscriptions?on_conflict=endpoint_hash', {
       method: 'POST', headers: { Prefer: 'resolution=merge-duplicates' },
-      body: JSON.stringify({ endpoint_hash: hash, subscription, profile_id: owner.role === 'swimmer' ? owner.id : null, coach_id: owner.role === 'coach' ? owner.id : null, coach_messages: preferences.coachMessages !== false, private_messages: preferences.privateMessages !== false, development_talks: preferences.developmentTalks !== false, competition_entries: preferences.competitionEntries !== false, published_workouts: owner.role === 'swimmer' && preferences.publishedWorkouts !== false, training_reminders: owner.role === 'swimmer' && preferences.trainingReminders !== false, updated_at: new Date().toISOString() }),
+      body: JSON.stringify({ endpoint_hash: hash, subscription, ...(includeDigest ? { briefing_groups: briefingGroups } : {}), profile_id: owner.role === 'swimmer' ? owner.id : null, coach_id: owner.role === 'coach' ? owner.id : null, coach_messages: preferences.coachMessages !== false, private_messages: preferences.privateMessages !== false, development_talks: preferences.developmentTalks !== false, competition_entries: preferences.competitionEntries !== false, published_workouts: owner.role === 'swimmer' && preferences.publishedWorkouts !== false, training_reminders: owner.role === 'swimmer' && preferences.trainingReminders !== false, updated_at: new Date().toISOString() }),
     })
+    let result = await save(true)
+    if (!result.ok && result.status === 400 && (await result.text()).includes('briefing_groups')) {
+      if (briefingGroups.length) return sendJson(response, 503, { error: 'Dagens uppföljning kräver SQL 170. Övriga notiser fungerar som tidigare.' })
+      result = await save(false)
+    }
     if (!result.ok) throw new Error('Push subscription save failed')
     return sendJson(response, 200, { ok: true })
   } catch (error) {

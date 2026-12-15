@@ -67,7 +67,7 @@ export function usePushSession(auth, profile, onOpen) {
       const config = await pushApi(auth.code)
       if (cancelled) return
       if (entry && config.ownerKey === entry.ownerKey) {
-        latestOpen.current({ screen: entry.screen, talkId: entry.talkId || null, groupId: entry.groupId || null })
+        latestOpen.current({ screen: entry.screen, briefingGroups: readPreferences(config.ownerKey).briefingGroups,  talkId: entry.talkId || null, groupId: entry.groupId || null })
         setEntry(null)
         const url = new URL(window.location.href)
         url.searchParams.delete('push'); url.searchParams.delete('pushOwner'); url.searchParams.delete('pushTalkId')
@@ -96,7 +96,7 @@ export function usePushSession(auth, profile, onOpen) {
   }, [auth?.code, profile?.id, profile?.termsAccepted, entry])
 }
 
-export function PushNotificationControl({ code, compact = false, audience = 'swimmer' }) {
+export function PushNotificationControl({ code, compact = false, audience = 'swimmer', groups = [], groupOptions = [] }) {
   const [config, setConfig] = useState(null)
   const [subscribed, setSubscribed] = useState(false)
   const [preferences, setPreferences] = useState(defaultPreferences)
@@ -161,6 +161,14 @@ export function PushNotificationControl({ code, compact = false, audience = 'swi
     <div className="push-card-title"><span aria-hidden="true">🔔</span><div><h2>Notiser på din enhet</h2><p>Välj vilka händelser du vill få besked om.</p></div>{subscribed && <small className="push-status-badge">Aktiva</small>}</div>
     {homeScreen ? <p className="push-install-help">På iPhone och iPad: öppna Simkoll i Safari, tryck Dela → Lägg till på hemskärmen. Öppna sedan appen från den nya ikonen och aktivera notiser här. Kräver iOS/iPadOS 16.4 eller senare.</p> : !canPush ? <p>Den här webbläsaren stöder inte pushnotiser. Prova Simkoll i Chrome på Android eller via hemskärmen på iPhone.</p> : !config ? <p role="status">{status || 'Hämtar notisinställningar…'}</p> : !config.settings.enabled ? <p>Klubben har inte aktiverat pushnotiser ännu.</p> : !config.configured || !config.databaseReady ? <p>Pushnotiser förbereds av klubbens administratör.</p> : <>
       {subscribed && !compact && <div className="push-preferences">{[['coachMessages', audience === 'swimmer' ? 'Info och quiz från tränarna' : 'Info från tränarna'], ['privateMessages', audience === 'coach' ? 'Privata meddelanden, grupper och målsvar' : 'Privata meddelanden och gruppchattar'], ...(audience === 'swimmer' ? [['developmentTalks', 'Utvecklingsmål och samtal'], ['competitionEntries', 'Tävlingsanmälan öppnar'], ['publishedWorkouts', 'Nya publicerade simpass'], ['trainingReminders', 'Påminnelser om träningsincheckning']] : [])].map(([key, label]) => <label className="settings-toggle-row" key={key}><span>{label}</span><input type="checkbox" checked={preferences[key]} disabled={busy} onChange={(event) => updatePreference(key, event.target.checked)} /></label>)}</div>}
+      {subscribed && audience === 'coach' && !compact && <div className="push-preferences">
+        <label className="settings-toggle-row"><span>Dagens uppföljning från assistenten</span>
+          <input type="checkbox" checked={Boolean(preferences.briefingGroups?.length)} disabled={busy || (!groups.length && !preferences.briefingGroups?.length)}
+            onChange={event => updatePreference('briefingGroups', event.target.checked ? groups : [])} />
+        </label>
+        <small>Högst en notis per dag om inaktivitet, återkommande smärta eller flera sjukdomssvar. Grupperna sparas när du slår på funktionen.</small>
+        <p>Grupper · {groupOptions.filter(([id]) => (preferences.briefingGroups?.length ? preferences.briefingGroups : groups).includes(id)).map(([,name]) => name).join(', ') || 'Välj grupper i menyn'}</p>
+      </div>}
       <div className="settings-actions">{subscribed ? <><button type="button" className="secondary-button" onClick={test} disabled={busy}>Skicka testnotis</button><button type="button" className="text-button" onClick={disable} disabled={busy}>Stäng av på enheten</button></> : <button type="button" className="primary-button" onClick={enable} disabled={busy || Notification.permission === 'denied'}>{busy ? 'Aktiverar…' : 'Aktivera notiser'}</button>}</div>
       {Notification.permission === 'denied' && <p>Tillåt notiser för Simkoll i enhetens eller webbläsarens inställningar för att aktivera dem igen.</p>}
     </>}

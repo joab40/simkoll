@@ -36,6 +36,10 @@ async function profilesById() {
 
 export default async function handler(request, response) {
   if (!await guardCoachSession(request, response)) return
+  if (request.query?.cron === 'coach-digest') {
+    const { deliverCoachDigest } = await import('../server/coach-digest.js')
+    return deliverCoachDigest(request, response)
+  }
   if (request.query?.push === 'true') return pushHandler(request, response)
   const role = getRole(String(request.headers['x-simkoll-code'] || ''))
   if (request.method !== 'GET' || role !== 'swimmer') return sendJson(response, 403, { error: 'Notiser visas bara för inloggade simmare.' })

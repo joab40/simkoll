@@ -1,11 +1,15 @@
+import { analysisInput } from '../shared/coach-analysis.js'
 const labels = {
-  today: 'Dagens läge', refresh: 'Uppdatera nu', trends: 'Trender', sick: 'Sjukdom', mild: 'Känningar', illnessTrend: 'Sjuktrend',
+  review: 'Analysera läget', prepare: 'Inför kvällspasset', explain: 'Hur följer jag upp?', progress: 'Lyft framsteg',
+  recurring: 'Återkommande smärta', inactive: 'Inaktiva', alerts: 'Att följa upp', evening: 'Planerar kvällspass', today: 'Dagens läge', refresh: 'Uppdatera nu', trends: 'Trender', sick: 'Sjukdom', mild: 'Känningar', illnessTrend: 'Sjuktrend',
   pain: 'Smärta', absence: 'Frånvaro', missing: 'Ej incheckade', done: 'Har tränat',
   fatigue: 'Sjunkande värden', form: 'Formtecken', plan: 'Planering', goals: 'Klara mål',
   test: 'Testlopp', training: 'Farttider', races: 'Tävlingsresultat', news: 'Nyheter', tips: 'Funktionstips',
 }
 const normalize = text => text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g,' ').trim()
 const patterns = [
+  ['recurring', /aterkommande.*(smart|ont)|ont.*samma stalle/],
+  ['inactive', /inaktiv|inte.*(inloggad|loggat in|aktiv|anvant simkoll)|senast.*(aktiv|inlogg)|inte varit inne/],
   ['refresh', /^uppdatera nu$/],
   ['news', /nytt i simkoll|nyheter|nya funktion|vad ar nytt$/],
   ['tips', /funktion.*missat|tips.*funktion|funktionstips|smart funktion/],
@@ -25,11 +29,19 @@ const patterns = [
 
 export function coachIntent(value, last) {
   const text = normalize(value)
+  if (last?.choices && /^(ja |och )?(vilka|vilka da|vilka ar det|vem)$/.test(text)) return last.choices.length === 1 ? last.choices[0] : 'clarify'
+  if (last?.choices && text === 'vad betyder det') return 'explain'
+  if (/^(hur (gor|kan|skapar|fungerar|lagger|hittar|registrerar)|var (finns|hittar)|vad betyder)/.test(text) && !/folja upp|prioritera/.test(text)) return null
+  if (/vilka.*(ikvall|i kvall|kvallspass)|hur manga.*(ikvall|i kvall|kvallspass)/.test(text)) return 'evening'
+  if (/infor (dagens|kvallens|traningen|passet|kvallspass)|hur ser det ut.*(ikvall|i kvall)|kvallens traning/.test(text)) return 'prepare'
+  if (/framsteg|uppmarksamma.*resultat|vem.*berom/.test(text)) return 'progress'
+  if (/analysera|prioritera|vad.*viktigast|vad sticker ut|vad.*fokus|vad.*bor jag.*koll|vilka.*foljas upp/.test(text)) return 'review'
+  if (last?.choices && /^(varfor|utveckla|hur da|vad betyder det|vad tycker du|vad gor jag nu|hur.*folj.*upp|vad.*fraga|vad.*tanka pa|hur.*tolka|vad innebar det)/.test(text)) return 'explain'
   if (last?.choices && /^(vilka|vem|visa|beratta mer|vilka da|vilka ar det|vem da|visa namn|vilka simmare|varfor|mer|visa fler|fler|vilka ar de|vilka galler det|vilka ar det da|kan jag fa se vilka|vilka personer|vilka namn)$/.test(text)) {
     if (last.next && /mer|fler/.test(text)) return last.next
     return last.choices.length === 1 ? last.choices[0] : 'clarify'
   }
-  if (/^(hur (gor|kan|skapar|fungerar|lagger|hittar|registrerar)|var (finns|hittar)|vad betyder)/.test(text)) return null
+
   if (last?.choices?.length === 1 && /^(hur ser trenden ut|trend|och trenden|hur var det forra veckan)$/.test(text) && last.choices[0] === 'sick') return 'illnessTrend'
   if (/^(vilka|vem|visa namn|vilka da)$/.test(text)) return 'clarify'
   const key = patterns.find(([, re]) => re.test(text))?.[0]
@@ -38,11 +50,12 @@ export function coachIntent(value, last) {
   return key ?? null
 }
 
-const top = ['today','form','fatigue','news','tips']
+const top = ['today','review','prepare','form','fatigue','news','tips']
 export const coachShortcuts = ['När är nästa träningspass?', 'Vad är planerat den här veckan?', 'Vad är Simkoll?']
 export function coachActions(last) {
-  const keys = [...new Set([last?.next, ...(last?.links || []), ...top, ...Object.keys(labels)])].filter(Boolean)
-  return keys.map(key => [key, key.includes('/') ? 'Visa fler' : labels[key]])
+  const related = last?.choices?.length === 1 && !['plan','illnessTrend','test','testToday'].includes(last.choices[0]) ? ['related-test','explain'] : []
+  const keys = [...new Set([last?.next, ...related, ...(last?.links || []), ...top, ...Object.keys(labels)])].filter(Boolean)
+  return keys.map(key => [key, key.includes('/') ? 'Visa fler' : key === 'related-test' ? 'Deras testlopp' : labels[key]])
 }
 
 export function coachHelp(key, quiz) {
@@ -53,11 +66,16 @@ export function coachHelp(key, quiz) {
 export function coachAnswer(intent, snapshot, last) {
   const { sections, summary, partial } = snapshot
   const [key, offset = '0'] = (intent === 'refresh' ? 'today' : intent).split('/')
-  if (key === 'clarify' && !last?.choices) return { text: 'Vilka vill du se?', links: ['sick','pain','absence','done'] }
+  if (key === 'clarify' && !last?.choices?.length) return { text: 'Vilka vill du se?', links: ['sick','pain','absence','done'] }
   if (key === 'clarify') return { text: 'Vilka vill du se? ' + last.choices.map(k => labels[k]).join(' · '), choices: last.choices, links: last.choices }
+  if (key === 'alerts') {
+    if (snapshot.partial && !snapshot.alerts?.length) return { text: 'Delar av underlaget saknas. Prova att uppdatera.', links: ['refresh','inactive'] }
+    const choices = snapshot.alerts || []
+    return { text: choices.length ? 'Att följa upp idag\n' + choices.map(k => '• ' + sections[k].headline).join('\n') : 'Inga aktuella signaler i det tillgängliga underlaget.', choices, links: [...choices,'inactive','today'] }
+  }
   if (key === 'today' || key === 'trends') {
     const overview = key === 'today'
-    const order = overview ? ['sick','pain','absence','fatigue','plan','goals','races','test','form','mild','training'] : ['fatigue','form','illnessTrend']
+    const order = overview ? ['sick','pain','absence','fatigue','inactive','plan','goals','races','test','form','mild','training'] : ['fatigue','form','illnessTrend']
     const matches = order.filter(k => overview ? sections[k]?.priority : sections[k])
     const choices = matches.slice(0,3)
     const text = [overview ? summary : 'Senaste 7 dagarna jämfört med föregående 7',
@@ -67,6 +85,7 @@ export function coachAnswer(intent, snapshot, last) {
     ].filter(Boolean).join('\n')
     return { text, choices: choices.length ? choices : ['done','missing'], links: [...choices, 'refresh', 'done','missing', ...matches.slice(3)] }
   }
+  if (key.startsWith('related-')) return relatedAnswer(intent, snapshot, last)
   const section = sections[key]
   if (!section) return { text: (labels[key.replace(/Today$/, '')] || 'Underlag') + ' saknas för urvalet. Kontrollera gruppens moduler eller försök igen.' }
   const start = Number(offset)
@@ -75,4 +94,47 @@ export function coachAnswer(intent, snapshot, last) {
   const links = { sick: ['illnessTrend','mild'], illnessTrend: ['sick'], form: ['test','fatigue'], fatigue: ['pain','form'], absence: ['missing'], test: ['training','races'] }
   return { text: [headline, ...lines.slice(start,start+6).map(line => '• ' + line), !lines.length && 'Inga träffar i underlaget.', note].filter(Boolean).join('\n'),
     choices: [key], links: links[key], next }
+}
+
+export function coachRequest(value, last, action) {
+  const intent = action || coachIntent(value, last)
+  const text = normalize(value)
+  if (intent && !action && last?.choices && /^(test|training|races|goals|pain|absence|form|fatigue)(Today)?$/.test(intent)
+    && /\b(de|dem|deras|dessa|dom|samma|av dessa|av dem)\b/.test(text)) return 'related-' + intent
+  return intent
+}
+
+function relatedAnswer(intent, snapshot, last) {
+  const [key, offset] = intent.slice(8).split('/')
+  const source = last.cohort || last.choices?.[0]
+  if (!last.cohort && last.choices?.length !== 1) return coachAnswer('clarify', snapshot, last)
+  const selected = snapshot.people[source]
+  const target = snapshot.sections[key]
+  if (!selected || !target || !snapshot.people[key]) return { text: 'Det saknas jämförbart underlag för urvalet.' }
+  const lines = target.lines.filter((_,i) => selected.includes(snapshot.people[key][i]))
+  const label = k => labels[k.replace(/Today$/, '')]
+  const headline = label(key) + ' · urval från ' + label(source) + (key.endsWith('Today') ? ' · idag' : ['test','training','goals','races'].includes(key) ? ' · senaste 7 dagarna' : '')
+  const filtered = { ...snapshot, sections: { ...snapshot.sections, [key]: { ...target, headline, lines } } }
+  const answer = coachAnswer(key + '/' + (offset || 0), filtered, last)
+  return { ...answer, cohort: source, choices: [source], next: answer.next && 'related-' + answer.next }
+}
+
+const analysisOrder = {
+  prepare: ['evening','plan','sick','pain','fatigue','absence','mild'],
+  review: ['sick','pain','fatigue','absence','inactive','plan','form','goals','test','races','done'],
+  progress: ['goals','form','races','test','training'],
+  explain: ['sick','pain','fatigue','form','plan','absence','missing','done'],
+}
+
+export function prepareAnalysis(intent, snapshot, last) {
+  if (!Object.hasOwn(analysisOrder, intent)) return null
+  const focus = intent === 'explain' ? (last?.choices || []) : []
+  const keys = [...new Set([...focus, ...analysisOrder[intent]])].filter(k =>
+    snapshot.sections[k] && (snapshot.sections[k].lines.length || k === 'evening' || focus.includes(k)))
+  const choices = keys.slice(0,3)
+  const text = [snapshot.summary, ...choices.map(k => '• ' + snapshot.sections[k].headline),
+    snapshot.partial && 'Vissa uppgifter saknas.', !choices.length && 'Inga träffar för frågan.'].filter(Boolean).join('\n')
+  const sections = Object.fromEntries(choices.map(k => [k,snapshot.sections[k]]))
+  const input = analysisInput({ size: snapshot.size, sections }, intent, focus)
+  return { input, answer: { text, choices, links: [...choices,'today'] } }
 }

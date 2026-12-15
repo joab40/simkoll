@@ -1,4 +1,4 @@
-import { coachActions, coachAnswer, coachHelp, coachIntent, coachShortcuts } from './coach-briefing.js'
+import { coachActions, coachAnswer, coachHelp, coachRequest, prepareAnalysis, coachShortcuts } from './coach-briefing.js'
 import { PainHistory } from './pain-history.jsx'
 import { dayPainReports } from './day-pain.js'
 import { PainCheck } from './pain-check.jsx'
@@ -256,6 +256,7 @@ function App() {
   const [screen, setScreen] = useState('home')
   const [selectedQuizId, setSelectedQuizId] = useState(null)
   const [coachInfoThread, setCoachInfoThread] = useState(null)
+  const [digestTarget, setDigestTarget] = useState(null)
   const [messageTarget, setMessageTarget] = useState(null)
   const messageTargetOpened = useCallback(opened => setMessageTarget(current => current === opened ? null : current), [])
   useEffect(() => { setMessageTarget(null) }, [auth?.code, profile?.id])
@@ -323,6 +324,10 @@ function App() {
     setScreen('quiz')
   }
   usePushSession(auth, profile, (target) => {
+    if (target.screen === 'coach-briefing' && auth?.role !== 'swimmer') {
+      setDigestTarget({ code: auth.code, groups: target.briefingGroups })
+      return
+    }
     const quizTarget = quizTargetFromPushScreen(target.screen)
     if (quizTarget) {
       if (auth?.role === 'swimmer') openQuiz(quizTarget.id, quizTarget.reminderId)
@@ -537,7 +542,7 @@ function App() {
   }
 
   if ((auth.role === 'coach' || auth.role === 'superadmin') && !coachReturnAuth) {
-    return <Coach accountRole={auth.accountRole || 'coach'} clubSettings={clubSettings} messageTarget={messageTarget} onMessageTargetChange={setMessageTarget} onMessageTargetOpened={messageTargetOpened} responses={responses} profiles={profiles} pendingProfiles={pendingProfiles} onProfilesChange={async () => { const data = await apiRequest('/api/profiles', auth.code); setProfiles(data.profiles); setPendingProfiles(data.pendingProfiles || []) }} activeProfilesToday={activeProfilesToday} code={auth.code} loading={loading} onLogout={logout} onSwitchToSwimmer={async () => {
+    return <Coach digestTarget={digestTarget?.code === auth.code ? digestTarget : null} onDigestOpened={setDigestTarget} accountRole={auth.accountRole || 'coach'} clubSettings={clubSettings} messageTarget={messageTarget} onMessageTargetChange={setMessageTarget} onMessageTargetOpened={messageTargetOpened} responses={responses} profiles={profiles} pendingProfiles={pendingProfiles} onProfilesChange={async () => { const data = await apiRequest('/api/profiles', auth.code); setProfiles(data.profiles); setPendingProfiles(data.pendingProfiles || []) }} activeProfilesToday={activeProfilesToday} code={auth.code} loading={loading} onLogout={logout} onSwitchToSwimmer={async () => {
       const data = await apiRequest('/api/auth', auth.code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'coach-enter-own-swimmer' }) })
       setCoachReturnAuth(auth)
       setProfile(data.profile)
@@ -1130,7 +1135,7 @@ function SwimmerQuestions({ ask, loading }) {
   </div>
 }
 
-function Assistant({ code, role, profile, onClose, groups, scope, modules }) {
+function Assistant({ code, role, profile, onClose, groups, scope, modules, openDigest }) {
   const snapshot = useRef(null)
   const isCoach = role === 'coach'
   const greeting = isCoach
@@ -1158,7 +1163,7 @@ function Assistant({ code, role, profile, onClose, groups, scope, modules }) {
     (key !== 'races' || groups?.some(id => moduleAllowsGroup(modules?.competition, id)))) : []
   const ask = async (text = question, action) => {
     const value = String(text || '').trim(); if (!value || loading) return
-    const intent = isCoach && groups && (action || coachIntent(value, last))
+    const intent = isCoach && groups && coachRequest(value, last, action)
     if (intent) {
       setQuestion('')
       setMessages(items => [...items, { from: 'user', text: value, private: true }])
@@ -1174,7 +1179,23 @@ function Assistant({ code, role, profile, onClose, groups, scope, modules }) {
           snapshot.current = { data, at: Date.now() }
         }
         const { data, at } = snapshot.current
-        reply({ ...coachAnswer(intent, data, last), stamp: scope + ' · ' + data.today + ' · ' + new Date(at).toLocaleTimeString('sv-SE', { timeZone: 'Europe/Stockholm', hour: '2-digit', minute: '2-digit' }) })
+        const analysis = prepareAnalysis(intent, data, last)
+        const answer = analysis?.answer || coachAnswer(intent, data, last)
+        const token = analysis?.input ? Symbol() : null
+        reply({ ...answer, pending: token, stamp: scope + ' · ' + data.today + ' · ' + new Date(at).toLocaleTimeString('sv-SE', { timeZone: 'Europe/Stockholm', hour: '2-digit', minute: '2-digit' }) })
+        if (token) {
+          const finish = extra => setMessages(items => items.map(item =>
+            item.pending === token ? { ...item, pending: null, ...extra } : item))
+          void apiRequest('/api/workouts', code, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'coach-analysis', ...analysis.input }),
+            signal: AbortSignal.timeout(8000),
+          }).then(result => finish(result.available ? {
+            text: answer.text + '\n\nAI-förslag · ' + result.reflection + '\n' + result.question,
+            links: [...new Set([...result.topics, ...answer.links])],
+          } : { text: answer.text + '\nAI-förslag saknas just nu.' }))
+            .catch(() => finish({ text: answer.text + '\nAI-förslag saknas just nu.' }))
+        }
       } catch {
         reply({ text: 'Jag kunde inte hämta gruppens läge. Försök igen.' })
       } finally { setLoading(false) }
@@ -1197,6 +1218,12 @@ function Assistant({ code, role, profile, onClose, groups, scope, modules }) {
       setLoading(false)
     }
   }
+  const digestStarted = useRef(false)
+  useEffect(() => {
+    if (!openDigest || digestStarted.current) return
+    digestStarted.current = true
+    ask('Att följa upp', 'alerts')
+  }, [openDigest])
   const stopRecording = () => { recorderRef.current?.stop(); setRecording(false) }
   const startRecording = async () => {
     if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) return window.alert('Röstinspelning stöds inte på den här enheten.')
@@ -1207,7 +1234,7 @@ function Assistant({ code, role, profile, onClose, groups, scope, modules }) {
 return <div className="assistant-overlay" role="dialog" aria-modal="true" aria-label="Simkoll-assistenten"><section className="assistant-panel"><header><div><span className="assistant-avatar" aria-hidden="true">🦉</span><div><strong>Simkoll-assistenten</strong><small>{isCoach ? 'Tränarvyn' : 'Simmarvyn'}</small></div></div><div className="assistant-header-actions"><button type="button" className="text-button" onClick={clearHistory}>Rensa historik</button><button type="button" className="text-button" onClick={onClose}>Stäng ×</button></div></header><div className="assistant-messages" ref={messagesRef}>{messages.map((message, index) => <p key={`${index}-${message.from}`} className={message.from}>{message.leader && <span className="assistant-leader">
   <small>{message.leader.title} · {message.leader.weekStart ? 'Vecka från ' + message.leader.weekStart : 'Genom tiderna'}</small>
   <strong>🏆 {message.leader.name} · {message.leader.leaderResult}</strong>
-</span>}{message.stamp && <small className="coach-brief-stamp">{message.stamp}</small>}{message.text}</p>)}{loading && <p className="assistant assistant-thinking">Tänker…</p>}</div>{isCoach ? <div className="assistant-suggestions" key={messages.length}>
+</span>}{message.stamp && <small className="coach-brief-stamp">{message.stamp}</small>}{message.text}{message.pending && <small className="coach-brief-stamp">Tar fram ett AI-förslag…</small>}</p>)}{loading && <p className="assistant assistant-thinking">Tänker…</p>}</div>{isCoach ? <div className="assistant-suggestions" key={messages.length}>
   <select className="coach-brief-menu" aria-label="Fler frågor" value="" disabled={loading} onChange={event => {
     if (coachShortcuts.includes(event.target.value)) return ask(event.target.value)
     const [key,label] = actions.find(([id]) => id === event.target.value)
@@ -3047,7 +3074,7 @@ function Coach(props) {
   </CoachCategoryProvider>
 }
 
-function CoachView({ accountRole = 'coach', responses, profiles, pendingProfiles, onProfilesChange, activeProfilesToday, code, loading, onLogout, onSwitchToSwimmer, onClear, messageTarget, onMessageTargetChange, onMessageTargetOpened, clubSettings }) {
+function CoachView({ digestTarget, onDigestOpened, accountRole = 'coach', responses, profiles, pendingProfiles, onProfilesChange, activeProfilesToday, code, loading, onLogout, onSwitchToSwimmer, onClear, messageTarget, onMessageTargetChange, onMessageTargetOpened, clubSettings }) {
   const feedbackCount = useFeedbackCount(code, accountRole === 'superadmin')
   const [view, setView] = useState('today')
   const [openFlightOverview, setOpenFlightOverview] = useState(false)
@@ -3067,6 +3094,13 @@ function CoachView({ accountRole = 'coach', responses, profiles, pendingProfiles
   const [coachMessageCount, setCoachMessageCount] = useState(0)
   const [coachMessageGroups, setCoachMessageGroups] = useState([])
   const [assistantOpen, setAssistantOpen] = useState(false)
+  const [digestGroups, setDigestGroups] = useState(null)
+  useEffect(() => {
+    if (!digestTarget) return
+    setDigestGroups(digestTarget.groups?.length ? digestTarget.groups : null)
+    setAssistantOpen(true)
+    onDigestOpened(null)
+  }, [digestTarget, onDigestOpened])
   useEffect(() => { const open = () => setAssistantOpen(true); window.addEventListener('simkoll-assistant-open', open); return () => window.removeEventListener('simkoll-assistant-open', open) }, [])
   const [summaryDate, setSummaryDate] = useState(todayKey())
   const [summaryWorkoutDay, setSummaryWorkoutDay] = useState(null)
@@ -3233,9 +3267,9 @@ function CoachView({ accountRole = 'coach', responses, profiles, pendingProfiles
   }
   return (
     <main className="coach-shell">
-      {assistantOpen && <Assistant key={JSON.stringify([code, selectedGroups, modules])} code={code} role="coach" groups={selectedGroups}
-        scope={groupOptions.filter(([id]) => selectedGroups.includes(id)).map(([,name]) => name).join(', ')}
-        modules={modules} onClose={() => setAssistantOpen(false)} />}
+      {assistantOpen && <Assistant key={JSON.stringify([code, digestGroups || selectedGroups, modules])} code={code} role="coach" groups={digestGroups || selectedGroups} openDigest={Boolean(digestGroups)}
+        scope={groupOptions.filter(([id]) => (digestGroups || selectedGroups).includes(id)).map(([,name]) => name).join(', ')}
+        modules={modules} onClose={() => { setDigestGroups(null); setAssistantOpen(false) }} />}
       <CoachHeader brand={<ClubBrand assistantEnabled={aiEnabled} onAssistant={aiEnabled ? () => setAssistantOpen(true) : undefined} />} groups={groupOptions} selectedGroups={selectedGroups} onGroupsChange={setSelectedGroups} messagesVisible={coachVisible('community')} messageCount={coachMessageCount} messageGroups={coachMessageGroups} messagesActive={view === 'community'} onPrepareMessages={prepareMessages} onMessages={openMessagesFromHeader}>
         <details className="coach-header-menu"><summary aria-label="Öppna tränarmenyn"><span className="coach-menu-compact">Meny {accountRole === 'superadmin' && <FeedbackBadge state={feedbackCount} />} <span aria-hidden="true">☰</span></span><span className="coach-badge">{coachRoleLabel(accountRole)} {accountRole === 'superadmin' && <FeedbackBadge state={feedbackCount} />}⌄</span></summary><div>{canSwitchToOwnSwimmerView(accountRole) && <button type="button" className="coach-preview-menu-item" onClick={onSwitchToSwimmer}>🏊 Byt till min simmarvy</button>}{COACH_MENU_SECTIONS.map(([section, keys]) => { const links = keys.map(renderCoachMenuLink).filter(Boolean); return links.length ? <React.Fragment key={section}><strong>{section}</strong>{links}</React.Fragment> : null })}{accountRole === 'superadmin' && <button type="button" onClick={() => openViewFromMenu('logs')}>Loggar</button>}{accountRole !== 'coach' && <><button type="button" onClick={() => openViewFromMenu('settings')}>Inställningar</button><button type="button" onClick={() => openViewFromMenu('coach-profile')}>Mitt tränarkonto</button></>}{accountRole === 'superadmin' && <button type="button" onClick={() => openViewFromMenu('coach-accounts')}>Tränarkonton</button>}<button type="button" onClick={onLogout}>Logga ut</button></div></details>
       </CoachHeader>
@@ -3329,7 +3363,7 @@ function CoachView({ accountRole = 'coach', responses, profiles, pendingProfiles
         ) : view === 'competition-entries' ? (
           <CompetitionSubmissionBoundary><CompetitionSubmissionManager code={code} initialCompetitionId={submissionCompetitionId} /></CompetitionSubmissionBoundary>
         ) : view === 'push-settings' ? (
-          <PushNotificationControl code={code} audience="coach" />
+          <PushNotificationControl code={code} audience="coach" groups={selectedGroups} groupOptions={groupOptions} />
         ) : view === 'settings' ? (
           <CoachSettings code={code} accountRole={accountRole} clubSettings={clubSettings} groups={availableGroups} onAccounts={() => selectCoachView('coach-accounts')} />
         ) : view === 'groups' ? (

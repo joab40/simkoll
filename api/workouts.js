@@ -1,3 +1,4 @@
+import { coachAnalysis } from '../server/coach-analysis.js'
 import { swimmerBriefing, briefingGuidance } from '../server/assistant-briefing.js'
 import { isSubmittedCompetitionEntry } from '../shared/competition-entry-status.js'
 import { aiAvailability, getRole, isAiEnabled, sendJson, supabaseRequest } from '../server/supabase.js'
@@ -1173,6 +1174,7 @@ export default async function handler(request, response) {
           return sendJson(response, [400, 409, 503].includes(error.status) ? error.status : 400, { error: error.status ? error.message : 'Filen kunde inte läsas. Kontrollera format, storlek och valda flikar. Inget har sparats.' })
         }
       }
+      if (request.body?.action === 'coach-analysis') return await coachAnalysis(request, response, role)
       if (request.body?.action === 'assistant-chat') {
         if (role === 'swimmer' && isAssistantBonusQuestion(request.body.question)) return await handleAssistantBonus(request, response)
         const [availability, profile] = await Promise.all([
