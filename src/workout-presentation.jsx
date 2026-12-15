@@ -34,7 +34,14 @@ export default function WorkoutPresentation({ workouts, date, groups = [], poolL
   const titleId = useId()
   const settingsId = useId()
   const [picked, setPicked] = useState(() => workouts.slice(0, maxPasses).map(workout => workout.id))
-  const [textSize, setTextSize] = useState(poolLength ? 'auto' : 'normal')
+  const sizeKey = poolLength ? 'simkoll-pool-text-size' : 'simkoll-workout-text-size'
+  const [textSize, setTextSize] = useState(() => {
+    try {
+      const saved = localStorage.getItem(sizeKey)
+      if (textSizes.some(([size]) => size === saved)) return saved
+    } catch { /* Storage can be blocked by the browser. */ }
+    return poolLength ? 'auto' : 'normal'
+  })
   const [settingsOpen, setSettingsOpen] = useState(workouts.length > maxPasses)
   const [fullscreen, setFullscreen] = useState(false)
   const groupNames = new Map(groups)
@@ -152,7 +159,11 @@ export default function WorkoutPresentation({ workouts, date, groups = [], poolL
             <legend>Textstorlek</legend>
             <div className="workout-presentation-density">
               {textSizes.map(([size, label]) => <button key={size} type="button" aria-pressed={textSize === size}
-                onClick={() => { setTextSize(size); setSettingsOpen(false) }}>{label}</button>)}
+                onClick={() => {
+                  setTextSize(size)
+                  setSettingsOpen(false)
+                  try { localStorage.setItem(sizeKey, size) } catch { /* Keep the selection for this view. */ }
+                }}>{label}</button>)}
             </div>
           </fieldset>
           <button type="button" onClick={() => window.print()}>Skriv ut</button>

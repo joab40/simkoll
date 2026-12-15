@@ -88,3 +88,23 @@ test('sleep follow-up requires two distinct poor nights and respects profile and
   const result = buildCoachControlPanel(profiles,[],today,[row(owner,today),row(owner,previous(1))])
   assert.equal(result.followUps.length,1); assert.match(result.followUps[0].reasons[0],/2 nätter/)
 })
+
+test('going back corrects only the signed-in swimmer’s matching answer, including a skip', async () => {
+  let current = { skipped: true, minutes: null, quality: null }
+  globalThis.fetch = fixture((url, options) => {
+    assert.equal(options.method, 'PATCH')
+    assert.equal(url.searchParams.get('profile_id'), 'eq.' + owner)
+    assert.equal(url.searchParams.get('activity_date'), 'eq.' + today)
+    const matches = current.skipped ? url.searchParams.get('skipped') === 'eq.true'
+      : ['minutes', 'quality'].every(key => url.searchParams.get(key) === 'eq.' + current[key])
+    if (!matches) return json([])
+    current = JSON.parse(options.body)
+    return json([current])
+  })
+  const change = (previous, quality) => call({ method: 'POST', body: { action: 'save-sleep', date: today, minutes: 525, quality, previous, profileId: other } })
+  assert.equal((await change(current, 3)).code, 200)
+  const earlier = current
+  assert.equal((await change(earlier, 5)).code, 200)
+  assert.equal((await change(earlier, 1)).code, 409)
+  assert.deepEqual(current, { minutes: 525, quality: 5, skipped: false })
+})

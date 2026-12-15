@@ -2555,7 +2555,7 @@ export function CheckIn({ code, activityDate, identified, hasProfile, competitio
   const [sleepStatus, setSleepStatus] = useState('loading')
   const [sleepError, setSleepError] = useState('')
   const [sleepRetry, setSleepRetry] = useState(0)
-  const [sleepSaved, setSleepSaved] = useState(false)
+  const [sleepSaved, setSleepSaved] = useState(null)
   const [illnessStatus, setIllnessStatus] = useState('loading'), [illnessError, setIllnessError] = useState('')
   const [illnessSaved, setIllnessSaved] = useState(false)
   const [dailySaving, setDailySaving] = useState(false)
@@ -2591,7 +2591,7 @@ export function CheckIn({ code, activityDate, identified, hasProfile, competitio
     let active = true
     setSleepStatus('loading'); setSleepError('')
     const controller = new AbortController(), timer = setTimeout(() => controller.abort(), 10000)
-    request(`/api/responses?sleep=true&start=${activityDate}&end=${activityDate}`, code, { signal: controller.signal }).then((data) => { if (active) { const done = Boolean(data.records?.length); setSleepStatus(done ? 'done' : 'needed'); if (done) setSleepSaved(true) } }).catch((error) => { if (active) { setSleepError(error.name === 'AbortError' ? 'Sömnkollen kunde inte hämtas i tid. Du kan fortsätta utan den.' : error.message); setSleepStatus('error') } }).finally(() => clearTimeout(timer))
+    request(`/api/responses?sleep=true&start=${activityDate}&end=${activityDate}`, code, { signal: controller.signal }).then((data) => { if (active) { const done = Boolean(data.records?.length); setSleepStatus(done ? 'done' : 'needed'); setSleepSaved(data.records?.[0] ?? null) } }).catch((error) => { if (active) { setSleepError(error.name === 'AbortError' ? 'Sömnkollen kunde inte hämtas i tid. Du kan fortsätta utan den.' : error.message); setSleepStatus('error') } }).finally(() => clearTimeout(timer))
     return () => { active = false; clearTimeout(timer); controller.abort() }
   }, [code, activityDate, identified, hasProfile, olderCheckin, sleepRetry, request])
   const typeQuestions = form.type ? getQuestions(form.type, form.activityType, identified && hasProfile)
@@ -2701,7 +2701,7 @@ export function CheckIn({ code, activityDate, identified, hasProfile, competitio
       <Question eyebrow={lateEntry ? historicalEyebrow : 'Snabbkoll'} title={lateEntry ? question.title.replaceAll('idag', historical ? 'den dagen' : 'igår').replaceAll('nu?', historical ? 'den dagen?' : 'igår?') : question.title} hint={question.kind === 'comment' && identified ? 'Helt frivilligt. Sparas till ditt svar och är synligt för tränarna.' : question.hint}>
         {question.kind === 'pain' && <PainCheck value={form.pain} onDone={pain => { update('pain', pain); next() }} />}
         {question.kind === 'dailyIllness' && (illnessSaved ? <div><p>Sjukdomskollen är hanterad för den här dagen. Du kan ändra svaret i din dagbok.</p><button type="button" className="primary-button" onClick={next}>Fortsätt →</button></div> : illnessStatus === 'loading' ? <p role="status">Kontrollerar dagens svar…</p> : illnessStatus === 'error' ? <div><p className="form-error" role="alert">{illnessError}</p><button type="button" className="text-button" onClick={next}>Fortsätt utan sjukdomskoll</button></div> : <IllnessQuestion date={activityDate} code={code} request={request} onBusyChange={setDailySaving} onContinue={() => { setIllnessSaved(true); next() }} />)}
-        {question.kind === 'dailySleep' && (sleepSaved ? <div><p>Sömnkollen är hanterad för den här dagen.</p><button type="button" className="primary-button" onClick={next}>Fortsätt →</button></div> : sleepStatus === 'loading' ? <p role="status">Kontrollerar om du redan svarat idag…</p> : sleepStatus === 'error' ? <div><p className="form-error" role="alert">{sleepError}</p><button type="button" className="secondary-button" onClick={() => setSleepRetry((value) => value + 1)}>Försök igen</button><button type="button" className="text-button" onClick={next}>Fortsätt utan sömnkoll</button></div> : <SleepQuestion date={activityDate} code={code} request={request} lateEntry={lateEntry} onContinue={() => { setSleepSaved(true); next() }} />)}
+        {question.kind === 'dailySleep' && (sleepStatus === 'loading' ? <p role="status">Kontrollerar om du redan svarat idag…</p> : sleepStatus === 'error' ? <div><p className="form-error" role="alert">{sleepError}</p><button type="button" className="secondary-button" onClick={() => setSleepRetry((value) => value + 1)}>Försök igen</button><button type="button" className="text-button" onClick={next}>Fortsätt utan sömnkoll</button></div> : <SleepQuestion date={activityDate} code={code} request={request} lateEntry={lateEntry} previous={sleepSaved} onBusyChange={setDailySaving} onContinue={answer => { setSleepSaved(answer); next() }} />)}
         {question.kind === 'swimTime' && <CheckinSwimTime key={swimTimeKey} activityDate={activityDate} code={code} request={request} saved={savedSwimTime}
           onContinue={next} onBusyChange={setDailySaving} onSaved={time => setSavedSwimTimes(current => ({ ...current, [swimTimeKey]: time }))} />}
         {question.kind === 'scale' && (

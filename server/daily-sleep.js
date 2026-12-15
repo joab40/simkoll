@@ -11,6 +11,23 @@ export async function dailySleep(request, role) {
     if (role !== 'swimmer' || !profile) throw fail('Logga in på din simmarprofil.', 401)
     const { date, minutes, quality, skipped = false } = request.body || {}
     if (![today, dayBefore(today, 1)].includes(date) || typeof skipped !== 'boolean' || (!skipped && (!Number.isInteger(minutes) || minutes < 0 || minutes > 840 || minutes % 15 !== 0 || ![1,3,5].includes(quality)))) throw fail('Ange sovtid 0–14 timmar i kvartsteg och välj hur sömnen kändes.', 400)
+    const previous = request.body.previous
+    if (previous != null) {
+      // Only correct the same answer the swimmer saw when going back.
+      const filter = new URLSearchParams({ profile_id: 'eq.' + profile.id, activity_date: 'eq.' + date })
+      if (previous.skipped === true) filter.set('skipped', 'eq.true')
+      else if (previous.skipped === false && Number.isInteger(previous.minutes) && [1,3,5].includes(previous.quality)) {
+        filter.set('minutes', 'eq.' + previous.minutes)
+        filter.set('quality', 'eq.' + previous.quality)
+      } else throw fail('Kontrollera det tidigare sömnsvaret.', 400)
+      const updated = await supabaseRequest('profile_daily_sleep?' + filter, {
+        method: 'PATCH', headers: { Prefer: 'return=representation' },
+        body: JSON.stringify({ minutes: skipped ? null : minutes, quality: skipped ? null : quality, skipped }),
+      })
+      if (!updated.ok) throw fail('Sömnsvaret kunde inte ändras. Försök igen.', 503)
+      if (!(await updated.json()).length) throw fail('Svaret har ändrats. Ladda om sidan för att se det senaste svaret.', 409)
+      return { saved: true }
+    }
     const result = await supabaseRequest('profile_daily_sleep?on_conflict=profile_id,activity_date', {
       method: 'POST', headers: { Prefer: 'resolution=ignore-duplicates' },
       body: JSON.stringify({ profile_id: profile.id, activity_date: date, minutes: skipped ? null : minutes, quality: skipped ? null : quality, skipped }),

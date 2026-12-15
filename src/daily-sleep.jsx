@@ -6,18 +6,28 @@ import { directionUnavailable, sleepDirection } from '../shared/swimmer-card-dir
 export const sleepDuration = (minutes) => `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, '0')} min`
 const qualityLabel = (value) => ({ 1: '😴 Dålig', 3: '😐 Okej', 5: '😀 Bra' })[value] || '–'
 
-export function SleepQuestion({ date, code, request, onContinue, lateEntry }) {
-  const [minutes, setMinutes] = useState(420), [quality, setQuality] = useState(null)
+export function SleepQuestion({ date, code, request, onContinue, lateEntry, previous, onBusyChange }) {
+  const [minutes, setMinutes] = useState(previous?.minutes ?? 420), [quality, setQuality] = useState(previous?.quality ?? null)
   const [busy, setBusy] = useState(false), [error, setError] = useState('')
-  const save = async (skipped) => {
+  const save = async (value) => {
     if (busy) return
+    const skipped = value === null
+    const answer = { minutes: skipped ? null : minutes, quality: value, skipped }
+    setQuality(value)
     setBusy(true); setError('')
+    onBusyChange(true)
     try {
-      await request('/api/responses', code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'save-sleep', date, minutes, quality, skipped }) })
-      onContinue()
+      await request('/api/responses', code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'save-sleep', date, ...answer, previous }) })
+      onContinue(answer)
     } catch (reason) { setError(reason.message); setBusy(false) }
+    finally { onBusyChange(false) }
   }
-  return <div className="sleep-check"><p>Frivilligt · sparas i din dagbok och är synligt för tränarna. Frågan visas en gång per dag.</p><h2>Hur länge sov du ungefär?</h2><div className="sleep-duration"><button type="button" aria-label="Minska sovtid med 15 minuter" disabled={busy || minutes === 0} onClick={() => setMinutes((value) => value - 15)}>−</button><output aria-live="polite">{sleepDuration(minutes)}<small>{lateEntry ? 'Natten före gårdagen' : 'Under natten'}</small></output><button type="button" aria-label="Öka sovtid med 15 minuter" disabled={busy || minutes === 840} onClick={() => setMinutes((value) => value + 15)}>+</button></div><input aria-label="Ungefärlig sovtid i minuter" type="range" min="0" max="840" step="15" value={minutes} disabled={busy} onChange={(event) => setMinutes(Number(event.target.value))} aria-valuetext={sleepDuration(minutes)} /><div className="sleep-range-labels"><span>0 timmar</span><span>14 timmar</span></div><h2>Hur upplevde du sömnen?</h2><div className="sleep-quality">{[1,3,5].map((value) => <button type="button" key={value} aria-pressed={quality === value} disabled={busy} onClick={() => setQuality(value)}>{qualityLabel(value)}{quality === value && <b aria-hidden="true"> ✓</b>}</button>)}</div><div className="sleep-actions"><button type="button" className="text-button" disabled={busy} onClick={() => save(true)}>Hoppa över idag</button><button type="button" className="primary-button" disabled={busy || quality == null} onClick={() => save(false)}>{busy ? 'Sparar…' : 'Spara och fortsätt →'}</button></div>{error && <p className="form-error" role="alert">{error}</p>}</div>
+  return <div className="sleep-check"><p>Frivilligt · sparas i din dagbok och är synligt för tränarna. Välj hur du sov för att spara och gå vidare.</p><h2>Hur länge sov du ungefär?</h2><div className="sleep-duration"><button type="button" aria-label="Minska sovtid med 15 minuter" disabled={busy || minutes === 0} onClick={() => setMinutes((value) => value - 15)}>−</button><output aria-live="polite">{sleepDuration(minutes)}<small>{lateEntry ? 'Natten före gårdagen' : 'Under natten'}</small></output><button type="button" aria-label="Öka sovtid med 15 minuter" disabled={busy || minutes === 840} onClick={() => setMinutes((value) => value + 15)}>+</button></div><input aria-label="Ungefärlig sovtid i minuter" type="range" min="0" max="840" step="15" value={minutes} disabled={busy} onChange={(event) => setMinutes(Number(event.target.value))} aria-valuetext={sleepDuration(minutes)} /><div className="sleep-range-labels"><span>0 timmar</span><span>14 timmar</span></div><h2>Hur upplevde du sömnen?</h2><div className="sleep-quality">{[1,3,5].map((value) => <button type="button" key={value} aria-pressed={quality === value} disabled={busy} onClick={() => save(value)}>{qualityLabel(value)}{quality === value && <b aria-hidden="true"> ✓</b>}</button>)}</div><div className="sleep-actions">
+    {previous && !previous.skipped
+      ? <button type="button" className="text-button" disabled={busy} onClick={() => onContinue(previous)}>Behåll tidigare svar →</button>
+      : <button type="button" className="text-button" disabled={busy} onClick={() => previous ? onContinue(previous) : save(null)}>Hoppa över idag</button>}
+    {busy && <span role="status">Sparar…</span>}
+  </div>{error && <p className="form-error" role="alert">{error}</p>}</div>
 }
 
 export default function SleepHistory({ code, request, profileId, start, end, days = [], responses = [] }) {
