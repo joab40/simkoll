@@ -1,3 +1,4 @@
+import { coachGroupFilter, matchesCoachGroups, UNASSIGNED } from '../shared/coach-group-filter.js'
 import CoachNavigationSettings from './coach-navigation-settings.jsx'
 import { coachActions, coachAnswer, coachHelp, coachRequest, prepareAnalysis, coachShortcuts } from './coach-briefing.js'
 import { PainHistory } from './pain-history.jsx'
@@ -228,6 +229,7 @@ function App() {
     setWorkoutFollowUpDate(data.followUpDate ?? null)
   }, [])
   const fromWorkoutFollowUp = useRef(false)
+  const [coachActiveIds, setCoachActiveIds] = useState([])
   const [activeProfilesToday, setActiveProfilesToday] = useState(0)
   const [activityDates, setActivityDates] = useState(null)
   const [points, setPoints] = useState(null)
@@ -379,9 +381,9 @@ function App() {
     fetchResponses(auth.code).then((nextResponses) => setResponses(nextResponses)).catch((error) => window.alert(error.message)).finally(() => setResponsesLoaded(true))
     Promise.all([
       auth.role === 'coach' ? apiRequest('/api/profiles', auth.code) : Promise.resolve({ profiles: [], pendingProfiles: [] }),
-      auth.role === 'coach' ? apiRequest('/api/activity', auth.code).then((data) => data.activeProfilesToday) : Promise.resolve(0),
+      auth.role === 'coach' ? apiRequest('/api/activity?roster=true', auth.code) : Promise.resolve({}),
     ])
-      .then(([profileData, activeCount]) => { setProfiles(profileData.profiles); setPendingProfiles(profileData.pendingProfiles || []); setActiveProfilesToday(activeCount) })
+      .then(([profileData, activity]) => { setProfiles(profileData.profiles); setPendingProfiles(profileData.pendingProfiles || []); setCoachActiveIds(activity.activeIds || []); setActiveProfilesToday(activity.activeProfilesToday || 0) })
       .catch((error) => window.alert(error.message))
       .finally(() => setLoading(false))
   }, [auth])
@@ -543,7 +545,7 @@ function App() {
   }
 
   if ((auth.role === 'coach' || auth.role === 'superadmin') && !coachReturnAuth) {
-    return <Coach digestTarget={digestTarget?.code === auth.code ? digestTarget : null} onDigestOpened={setDigestTarget} accountRole={auth.accountRole || 'coach'} clubSettings={clubSettings} messageTarget={messageTarget} onMessageTargetChange={setMessageTarget} onMessageTargetOpened={messageTargetOpened} responses={responses} profiles={profiles} pendingProfiles={pendingProfiles} onProfilesChange={async () => { const data = await apiRequest('/api/profiles', auth.code); setProfiles(data.profiles); setPendingProfiles(data.pendingProfiles || []) }} activeProfilesToday={activeProfilesToday} code={auth.code} loading={loading} onLogout={logout} onSwitchToSwimmer={async () => {
+    return <Coach digestTarget={digestTarget?.code === auth.code ? digestTarget : null} onDigestOpened={setDigestTarget} accountRole={auth.accountRole || 'coach'} clubSettings={clubSettings} messageTarget={messageTarget} onMessageTargetChange={setMessageTarget} onMessageTargetOpened={messageTargetOpened} responses={responses} profiles={profiles} pendingProfiles={pendingProfiles} onProfilesChange={async () => { const data = await apiRequest('/api/profiles', auth.code); setProfiles(data.profiles); setPendingProfiles(data.pendingProfiles || []) }} coachActiveIds={coachActiveIds} code={auth.code} loading={loading} onLogout={logout} onSwitchToSwimmer={async () => {
       const data = await apiRequest('/api/auth', auth.code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'coach-enter-own-swimmer' }) })
       setCoachReturnAuth(auth)
       setProfile(data.profile)
@@ -2826,11 +2828,11 @@ function Thanks({ responses, profile, identified, activityDate = todayKey(), lat
   )
 }
 
-function CoachActivitySummary({ code, selectedDate, onDateChange, aiEnabled = true }) {
+function CoachActivitySummary({ filter, code, selectedDate, onDateChange, aiEnabled = true }) {
   const date = selectedDate
   const [notes, setNotes] = useState([])
-  const [activities, setActivities] = useState([{ type: 'day', id: date, label: 'Dagens sammanfattning' }])
-  const [scope, setScope] = useState(`day:${date}`)
+  const [activities, setActivities] = useState([])
+  const [scope, setScope] = useState('')
   const [content, setContent] = useState('')
   const [saving, setSaving] = useState(false)
   const [polishing, setPolishing] = useState(false)
@@ -2844,10 +2846,6 @@ function CoachActivitySummary({ code, selectedDate, onDateChange, aiEnabled = tr
       const noteData = await apiRequest(`/api/workouts?notes=true&date=${date}`, code)
       const loadedNotes = noteData.notes || []
       setNotes(loadedNotes)
-      const dayScope = `day:${date}`
-      setScope(dayScope)
-      setContent(loadedNotes.find((item) => item.scopeKey === dayScope)?.content || '')
-      setMessage('')
       const [planResult, calendarResult, workoutResult] = await Promise.allSettled([
         apiRequest('/api/workouts?planning=true', code),
         apiRequest('/api/workouts?calendar=true', code),
@@ -2856,17 +2854,20 @@ function CoachActivitySummary({ code, selectedDate, onDateChange, aiEnabled = tr
       const planData = planResult.status === 'fulfilled' ? planResult.value : { plans: [] }
       const calendarData = calendarResult.status === 'fulfilled' ? calendarResult.value : { competitions: [] }
       const workoutData = workoutResult.status === 'fulfilled' ? workoutResult.value : {}
-      const planActivities = (planData.plans || []).filter((item) => item.date === date).map((item) => ({ type: item.activityType === 'competition' ? 'competition' : 'workout', id: item.id, label: `${item.activityType === 'competition' ? 'Tävling' : 'Pass'} · ${item.title}` }))
-      const competitionActivities = (calendarData.competitions || []).filter((item) => item.startDate <= date && (item.endDate || item.startDate) >= date).map((item) => ({ type: 'competition', id: item.id, label: `Tävling · ${item.title}` }))
-      const workoutActivity = workoutData.workout ? [{ type: 'workout', id: workoutData.workout.id, label: `Pass · ${workoutData.workout.title}` }] : []
-      const activityOptions = [{ type: 'day', id: date, label: 'Dagens sammanfattning' }, ...workoutActivity, ...planActivities, ...competitionActivities]
-      setActivities(activityOptions.filter((item, index, all) => all.findIndex((candidate) => candidate.type === item.type && candidate.label === item.label) === index))
+      const planActivities = (planData.plans || []).filter(filter.matchesActivity).filter((item) => item.date === date && !item.sourceWorkoutId).map((item) => ({ type: item.activityType === 'competition' ? 'competition' : 'workout', id: item.id, label: `${item.activityType === 'competition' ? 'Tävling' : 'Pass'} · ${item.title}` }))
+      const competitionActivities = (calendarData.competitions || []).filter(filter.matchesActivity).filter((item) => item.startDate <= date && (item.endDate || item.startDate) >= date).map((item) => ({ type: 'competition', id: item.id, label: `Tävling · ${item.title}` }))
+      const workoutActivity = (workoutData.workouts || (workoutData.workout ? [workoutData.workout] : [])).filter(filter.matchesActivity).map(item => ({ type: 'workout', id: item.id, label: `Pass · ${item.title}` }))
+      const activityOptions = [...workoutActivity, ...planActivities, ...competitionActivities]
+      if (filter.all) activityOptions.unshift({ type: 'day', id: date, label: 'Dagens sammanfattning' })
+      const first = activityOptions[0]
+      if (first) setScope(`${first.type}:${first.id}`)
+      setActivities(activityOptions.filter((item, index, all) => all.findIndex(candidate => candidate.type === item.type && candidate.id === item.id) === index))
     } catch (error) {
       setMessage('Kunde inte hämta sammanfattningen.')
     }
   }
 
-  useEffect(() => { load(); setScope(`day:${date}`) }, [code, date])
+  useEffect(() => { load() }, [code, date])
   useEffect(() => {
     const note = notes.find((item) => item.scopeKey === scope)
     setContent(note?.content || '')
@@ -2918,7 +2919,8 @@ function CoachActivitySummary({ code, selectedDate, onDateChange, aiEnabled = tr
     } catch (error) { setMessage(error.name === 'NotAllowedError' ? 'Mikrofontillstånd nekades. Tillåt mikrofonen i webbläsaren.' : 'Kunde inte starta inspelningen.') }
   }
   const stopRecording = () => { recorderRef.current?.stop(); recorderRef.current = null; setRecording(false) }
-  return <section className="coach-card coach-activity-summary"><div className="coach-activity-summary-head"><div><p className="eyebrow">Gruppens dokumentation</p><h2>{date === todayKey() ? 'Sammanfatta idag' : 'Sammanfatta vald dag'}</h2><p className="muted">Koppla texten till dagen, ett pass eller en tävling. Tidigare sammanfattningar kan öppnas och ändras.</p></div><span className="coach-note-icon">📝</span></div><label>Vad gäller sammanfattningen?<select value={scope} onChange={(event) => setScope(event.target.value)}>{activities.map((item) => <option key={`${item.type}:${item.id}`} value={`${item.type}:${item.id}`}>{item.label}</option>)}</select></label><textarea value={content} onChange={(event) => setContent(event.target.value)} placeholder="Skriv stödord eller en kort sammanfattning…" maxLength={5000} /><div className="coach-recording-actions"><button type="button" className={recording ? 'recording-button' : transcribing ? 'secondary-button competition-import-button is-importing' : 'secondary-button'} onClick={recording ? stopRecording : startRecording} disabled={transcribing || polishing || saving}>{recording ? '⏹ Stoppa inspelning' : transcribing ? <span className="competition-import-label"><span className="competition-import-icon" aria-hidden="true">🧠</span>Transkriberar…</span> : '🎙️ Spela in sammanfattning'}</button>{transcribing && <small>Bearbetar ljudet…</small>}</div><div className="coach-activity-summary-actions">{aiEnabled ? <button type="button" className={`secondary-button competition-import-button${polishing ? ' is-importing' : ''}`} onClick={polish} disabled={polishing || saving || recording || transcribing}>{polishing ? <span className="competition-import-label"><span className="competition-import-icon" aria-hidden="true">🧠</span>Förbättrar texten…</span> : '✨ Förbättra med språkmodell'}</button> : <small className="settings-note">AI-stöd är avstängt</small>}<button type="button" className="primary-button small" onClick={save} disabled={saving || polishing || recording || transcribing}>{saving ? 'Sparar…' : 'Spara sammanfattning'}</button></div>{message && <small className="coach-note-status">{message}</small>}{aiEnabled && <p className="coach-note-disclaimer">Ljudet används bara för transkribering och sparas inte i Simkoll. Kontrollera alltid texten före sparning.</p>}</section>
+  if (!selectedActivity) return message ? <p role="alert">{message}</p> : null
+  return <section className="coach-card coach-activity-summary"><div className="coach-activity-summary-head"><div><p className="eyebrow">Gruppens dokumentation</p><h2>{date === todayKey() ? 'Sammanfatta idag' : 'Sammanfatta vald dag'}</h2><p className="muted">Koppla texten till {filter.all && 'dagen, '}ett pass eller en tävling. Tidigare sammanfattningar kan öppnas och ändras.</p></div><span className="coach-note-icon">📝</span></div><label>Vad gäller sammanfattningen?<select value={scope} onChange={(event) => setScope(event.target.value)}>{activities.map((item) => <option key={`${item.type}:${item.id}`} value={`${item.type}:${item.id}`}>{item.label}</option>)}</select></label><textarea value={content} onChange={(event) => setContent(event.target.value)} placeholder="Skriv stödord eller en kort sammanfattning…" maxLength={5000} /><div className="coach-recording-actions"><button type="button" className={recording ? 'recording-button' : transcribing ? 'secondary-button competition-import-button is-importing' : 'secondary-button'} onClick={recording ? stopRecording : startRecording} disabled={transcribing || polishing || saving}>{recording ? '⏹ Stoppa inspelning' : transcribing ? <span className="competition-import-label"><span className="competition-import-icon" aria-hidden="true">🧠</span>Transkriberar…</span> : '🎙️ Spela in sammanfattning'}</button>{transcribing && <small>Bearbetar ljudet…</small>}</div><div className="coach-activity-summary-actions">{aiEnabled ? <button type="button" className={`secondary-button competition-import-button${polishing ? ' is-importing' : ''}`} onClick={polish} disabled={polishing || saving || recording || transcribing}>{polishing ? <span className="competition-import-label"><span className="competition-import-icon" aria-hidden="true">🧠</span>Förbättrar texten…</span> : '✨ Förbättra med språkmodell'}</button> : <small className="settings-note">AI-stöd är avstängt</small>}<button type="button" className="primary-button small" onClick={save} disabled={saving || polishing || recording || transcribing}>{saving ? 'Sparar…' : 'Spara sammanfattning'}</button></div>{message && <small className="coach-note-status">{message}</small>}{aiEnabled && <p className="coach-note-disclaimer">Ljudet används bara för transkribering och sparas inte i Simkoll. Kontrollera alltid texten före sparning.</p>}</section>
 }
 
 function CoachGameLibrary({ code }) {
@@ -2995,9 +2997,8 @@ function CoachActivityFeed({ code }) {
   return <section className="coach-activity-feed"><div className="period-heading"><div><p className="eyebrow">Intern uppföljning</p><h1>Tränarflöde</h1><small>Automatiska viktiga händelser samlade på ett ställe.</small></div><div className="coach-feed-heading-actions"><div className="big-count"><strong>{events.length}</strong><span>händelser</span></div><button type="button" className="text-button danger-text" onClick={clear} disabled={!events.length}>Rensa flödet</button></div></div>{status && <p className="form-error">{status}</p>}<p className="coach-feed-auto-note">Här visas systemets viktiga signaler – till exempel personbästa, uppnådda mål, styrkeutveckling och poäng. Pepmeddelanden och vanliga klubbflödesinlägg hör hemma i klubbflödet.</p><div className="coach-feed-list">{events.length ? events.map((item) => <article key={item.id}><div className="coach-feed-icon">{item.eventType === 'personal_best' ? '🏆' : item.eventType === 'strength' ? '🏋️' : item.eventType === 'star' ? '⭐' : item.eventType === 'attendance' ? '📅' : item.eventType === 'note' ? '📝' : '✨'}</div><div><div className="coach-feed-meta"><strong>{item.profile?.emoji || '👥'} {item.profile?.displayName || 'Gruppen'}</strong><small>{new Date(item.createdAt).toLocaleDateString('sv-SE', { day: 'numeric', month: 'short', year: 'numeric' })}</small></div><h3>{item.title}</h3>{item.detail && <p>{item.detail}</p>}<div className="coach-feed-badges">{item.points > 0 && <span>+{item.points} poäng</span>}{item.stars > 0 && <span>{'★'.repeat(item.stars)} stjärna{item.stars === 1 ? '' : 'r'}</span>}{item.sender === 'Simkoll' && <span>Automatisk händelse</span>}</div></div><button type="button" className="text-button danger-text coach-feed-delete" onClick={() => remove(item.id)}>Ta bort</button></article>) : <p className="empty">Inga automatiska händelser ännu.</p>}</div></section>
 }
 
-function CoachProfileSettings({ code, groups, globalSettings = {}, onSaved, accountRole = 'coach' }) {
+function CoachProfileSettings({ code, globalSettings = {}, onSaved, accountRole = 'coach' }) {
   const [account, setAccount] = useState(null)
-  const [managedGroups, setManagedGroups] = useState([])
   const [personalEnabled, setPersonalEnabled] = useState(false)
   const [personalSettings, setPersonalSettings] = useState({ overview: {}, coach: {} })
   const [linkedProfile, setLinkedProfile] = useState(null)
@@ -3007,11 +3008,11 @@ function CoachProfileSettings({ code, groups, globalSettings = {}, onSaved, acco
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState('')
-  useEffect(() => { apiRequest('/api/auth', code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'coach-profile' }) }).then((data) => { const next = data.account || {}; const fallback = { ...(globalSettings.overviewOrder ? { overviewOrder: globalSettings.overviewOrder } : {}), overview: globalSettings.overview || {}, coach: globalSettings.coach || {} }; setAccount(next); setLinkedProfile(data.linkedProfile || null); setManagedGroups(Array.isArray(next.managed_groups) ? next.managed_groups : []); setPersonalEnabled(next.personal_settings_enabled === true); setPersonalSettings(next.personal_settings_enabled ? ({ ...fallback, ...next.personal_settings, coach: { ...fallback.coach, ...next.personal_settings?.coach }, overview: { ...fallback.overview, ...next.personal_settings?.overview } }) : fallback) }).catch((error) => setMessage(error.message)).finally(() => setLoading(false)) }, [code])
+  useEffect(() => { apiRequest('/api/auth', code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'coach-profile' }) }).then((data) => { const next = data.account || {}; const fallback = { ...(globalSettings.overviewOrder ? { overviewOrder: globalSettings.overviewOrder } : {}), overview: globalSettings.overview || {}, coach: globalSettings.coach || {} }; setAccount(next); setLinkedProfile(data.linkedProfile || null); setPersonalEnabled(next.personal_settings_enabled === true); setPersonalSettings(next.personal_settings_enabled ? ({ ...fallback, ...next.personal_settings, coach: { ...fallback.coach, ...next.personal_settings?.coach }, overview: { ...fallback.overview, ...next.personal_settings?.overview } }) : fallback) }).catch((error) => setMessage(error.message)).finally(() => setLoading(false)) }, [code])
   useEffect(() => { if (!personalEnabled) setPersonalSettings({ ...(globalSettings.overviewOrder ? { overviewOrder: globalSettings.overviewOrder } : {}), overview: globalSettings.overview || {}, coach: globalSettings.coach || {} }) }, [globalSettings, personalEnabled])
-  const save = async () => { setSaving(true); setMessage(''); try { const data = await apiRequest('/api/auth', code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'coach-profile', update: true, managedGroups, personalSettingsEnabled: personalEnabled, personalSettings }) }); const saved = data.account || {}; setAccount(saved); onSaved?.(saved, managedGroups); setMessage('Tränarkontot är sparat.') } catch (error) { setMessage(error.message) } finally { setSaving(false) } }
+  const save = async () => { setSaving(true); setMessage(''); try { const data = await apiRequest('/api/auth', code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'coach-profile', update: true, personalSettingsEnabled: personalEnabled, personalSettings }) }); const saved = data.account || {}; setAccount(saved); onSaved?.(saved); setMessage('Tränarkontot är sparat.') } catch (error) { setMessage(error.message) } finally { setSaving(false) } }
   const linkSwimmerProfile = async (unlink = false) => { setLinking(true); setMessage(''); try { const action = unlink ? 'coach-unlink-swimmer-profile' : 'coach-link-swimmer-profile'; const data = await apiRequest('/api/auth', code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, username: profileUsername, pin: profilePin }) }); setLinkedProfile(data.linkedProfile || null); setProfileUsername(''); setProfilePin(''); setMessage(unlink ? 'Simmarprofilen är frånkopplad.' : 'Din simmarprofil är kopplad. PIN-koden sparas inte.') } catch (error) { setMessage(error.message) } finally { setLinking(false) } }
-  return <section className="coach-profile-settings"><div className="period-heading"><div><p className="eyebrow">Tränarkonto</p><h1>{account?.display_name || 'Mitt tränarkonto'}</h1><small>{account?.email || 'Personliga grupper och vyinställningar'} · {coachRoleLabel(account?.role || accountRole)}</small></div></div>{loading ? <p className="empty">Hämtar kontoinställningar…</p> : <><section className="settings-card"><h2>Grupper jag hanterar</h2><p className="settings-help">Välj vilka grupper som ska vara förvalda när du öppnar tränarvyn. Du kan fortfarande ändra gruppfiltret tillfälligt högst upp.</p><div className="competition-group-checkboxes coach-managed-groups">{groups.map(([value, label]) => <label key={value}><input type="checkbox" checked={managedGroups.length === 0 || managedGroups.includes(value)} onChange={(event) => setManagedGroups((current) => { const base = current.length ? current : groups.map(([id]) => id); return event.target.checked ? [...new Set([...base, value])] : base.filter((item) => item !== value) })} />{label}</label>)}</div><small className="settings-note">Om alla grupper är valda visas alla som standard.</small></section>{accountRole !== 'coach' && <section className="settings-card coach-own-swimmer-link"><h2>Min simmarprofil</h2><p className="settings-help">Koppla ditt eget simmarkonto en gång med användarnamn och PIN. Uppgifterna verifieras och sparas inte. Därefter kan du öppna din egen simmarvy utan att logga in igen. Andra simmares profiler går inte att välja.</p>{linkedProfile ? <div className="coach-linked-profile"><span>{linkedProfile.emoji || '🏊'}</span><div><strong>{linkedProfile.displayName}</strong><small>{linkedProfile.trainingGroup || 'Ingen grupp angiven'} · endast din egen profil</small></div><button type="button" className="text-button danger-text" onClick={() => linkSwimmerProfile(true)} disabled={linking}>{linking ? 'Sparar…' : 'Koppla från'}</button></div> : <form className="coach-link-profile-form" onSubmit={(event) => { event.preventDefault(); linkSwimmerProfile() }}><label>Användarnamn<input autoComplete="username" value={profileUsername} onChange={(event) => setProfileUsername(event.target.value)} required minLength={3} maxLength={24} /></label><label>PIN-kod<input type="password" inputMode="numeric" autoComplete="current-password" value={profilePin} onChange={(event) => setProfilePin(event.target.value.replace(/\D/g, '').slice(0, 4))} required pattern="[0-9]{4}" maxLength={4} /></label><button className="primary-button" type="submit" disabled={linking || !profileUsername || profilePin.length !== 4}>{linking ? 'Verifierar…' : 'Verifiera och koppla'}</button></form>}</section>} {accountRole !== 'coach' && <section className="settings-card"><h2>Egna inställningar</h2><p className="settings-help">När detta är på används dina personliga meny- och översiktsval på ditt konto. De kan avvika från klubbens standard men påverkar inte tränarnas inställningar.</p><label className="settings-toggle-row"><span><strong>Använd egna inställningar</strong><small>{personalEnabled ? 'På – dina personliga val används' : 'Av – klubbens standard används'}</small></span><input type="checkbox" checked={personalEnabled} onChange={(event) => setPersonalEnabled(event.target.checked)} /></label>{personalEnabled && <CoachNavigationSettings settings={personalSettings} update={setPersonalSettings} />}</section>}<div className="settings-actions">{accountRole !== 'coach' && <button className="primary-button" onClick={save} disabled={saving}>{saving ? 'Sparar…' : 'Spara tränarkonto'}</button>}{message && <span className="settings-saved">{message}</span>}</div></>}</section>
+  return <section className="coach-profile-settings"><div className="period-heading"><div><p className="eyebrow">Tränarkonto</p><h1>{account?.display_name || 'Mitt tränarkonto'}</h1><small>{account?.email || 'Personliga grupper och vyinställningar'} · {coachRoleLabel(account?.role || accountRole)}</small></div></div>{loading ? <p className="empty">Hämtar kontoinställningar…</p> : <><section className="settings-card"><h2>Mina grupper</h2><p className="settings-help">Välj grupper i menyn längst upp och tryck på Spara som förval. Övriga byten gäller bara tills du öppnar tränarvyn igen.</p></section>{accountRole !== 'coach' && <section className="settings-card coach-own-swimmer-link"><h2>Min simmarprofil</h2><p className="settings-help">Koppla ditt eget simmarkonto en gång med användarnamn och PIN. Uppgifterna verifieras och sparas inte. Därefter kan du öppna din egen simmarvy utan att logga in igen. Andra simmares profiler går inte att välja.</p>{linkedProfile ? <div className="coach-linked-profile"><span>{linkedProfile.emoji || '🏊'}</span><div><strong>{linkedProfile.displayName}</strong><small>{linkedProfile.trainingGroup || 'Ingen grupp angiven'} · endast din egen profil</small></div><button type="button" className="text-button danger-text" onClick={() => linkSwimmerProfile(true)} disabled={linking}>{linking ? 'Sparar…' : 'Koppla från'}</button></div> : <form className="coach-link-profile-form" onSubmit={(event) => { event.preventDefault(); linkSwimmerProfile() }}><label>Användarnamn<input autoComplete="username" value={profileUsername} onChange={(event) => setProfileUsername(event.target.value)} required minLength={3} maxLength={24} /></label><label>PIN-kod<input type="password" inputMode="numeric" autoComplete="current-password" value={profilePin} onChange={(event) => setProfilePin(event.target.value.replace(/\D/g, '').slice(0, 4))} required pattern="[0-9]{4}" maxLength={4} /></label><button className="primary-button" type="submit" disabled={linking || !profileUsername || profilePin.length !== 4}>{linking ? 'Verifierar…' : 'Verifiera och koppla'}</button></form>}</section>} {accountRole !== 'coach' && <section className="settings-card"><h2>Egna inställningar</h2><p className="settings-help">När detta är på används dina personliga meny- och översiktsval på ditt konto. De kan avvika från klubbens standard men påverkar inte tränarnas inställningar.</p><label className="settings-toggle-row"><span><strong>Använd egna inställningar</strong><small>{personalEnabled ? 'På – dina personliga val används' : 'Av – klubbens standard används'}</small></span><input type="checkbox" checked={personalEnabled} onChange={(event) => setPersonalEnabled(event.target.checked)} /></label>{personalEnabled && <CoachNavigationSettings settings={personalSettings} update={setPersonalSettings} />}</section>}<div className="settings-actions">{accountRole !== 'coach' && <button className="primary-button" onClick={save} disabled={saving}>{saving ? 'Sparar…' : 'Spara tränarkonto'}</button>}{message && <span className="settings-saved">{message}</span>}</div></>}</section>
 }
 
 function HeadCoachSettings({ code }) {
@@ -3088,7 +3089,7 @@ function Coach(props) {
   </CoachCategoryProvider>
 }
 
-function CoachView({ digestTarget, onDigestOpened, accountRole = 'coach', responses, profiles, pendingProfiles, onProfilesChange, activeProfilesToday, code, loading, onLogout, onSwitchToSwimmer, onClear, messageTarget, onMessageTargetChange, onMessageTargetOpened, clubSettings }) {
+function CoachView({ digestTarget, onDigestOpened, accountRole = 'coach', responses, profiles, pendingProfiles, onProfilesChange, coachActiveIds, code, loading, onLogout, onSwitchToSwimmer, onClear, messageTarget, onMessageTargetChange, onMessageTargetOpened, clubSettings }) {
   const feedbackCount = useFeedbackCount(code, accountRole === 'superadmin')
   const [view, setView] = useState('today')
   const [openFlightOverview, setOpenFlightOverview] = useState(false)
@@ -3096,12 +3097,12 @@ function CoachView({ digestTarget, onDigestOpened, accountRole = 'coach', respon
   useEffect(() => { if (messageTarget) { setFocusedSwimmerId(''); setView('community') } }, [messageTarget])
   const [goalNavigation, setGoalNavigation] = useState(null)
   const [talkNavigation, setTalkNavigation] = useState(null)
-  const [goalReplyCount, setGoalReplyCount] = useState(0)
+  const [goalReplies, setGoalReplies] = useState([])
   useEffect(() => { const open = () => setView('community'); window.addEventListener('simkoll-coach-open-messages', open); return () => window.removeEventListener('simkoll-coach-open-messages', open) }, [])
   useEffect(() => { const open = () => setView('goals'); window.addEventListener('simkoll-coach-open-goals', open); return () => window.removeEventListener('simkoll-coach-open-goals', open) }, [])
   useEffect(() => {
     let active = true
-    const refresh = () => apiRequest('/api/goals?coachAlerts=true', code, { retry: false }).then((data) => { if (active) setGoalReplyCount(data.count || 0) })
+    const refresh = () => apiRequest('/api/goals?coachAlerts=true', code, { retry: false }).then((data) => { if (active) setGoalReplies(data.profileIds || []) })
     const stop = startVisiblePolling(refresh, 60000, { events: ['focus', 'simkoll-home-open', 'simkoll-goal-replies-read'] })
     return () => { active = false; stop() }
   }, [code])
@@ -3120,8 +3121,12 @@ function CoachView({ digestTarget, onDigestOpened, accountRole = 'coach', respon
   const [summaryWorkoutDay, setSummaryWorkoutDay] = useState(null)
   const summaryWorkouts = summaryWorkoutDay?.date === summaryDate && summaryWorkoutDay.code === code ? summaryWorkoutDay.workouts : []
   const [summaryPlanning, setSummaryPlanning] = useState({ plans: [], competitions: [] })
-  const [selectedGroups, setSelectedGroups] = useState(['ungdom_orange', 'ungdom_svart', 'junior'])
-  const [availableGroups, setAvailableGroups] = useState([['ungdom_orange', 'Ungdom Orange'], ['ungdom_svart', 'Ungdom Svart'], ['junior', 'Junior']])
+  const [groupChoice, setGroupChoice] = useState()
+  const [availableGroups, setAvailableGroups] = useState([])
+  const [groupsReady, setGroupsReady] = useState(false)
+  const [profileError, setProfileError] = useState(false)
+  const [groupsError, setGroupsError] = useState(false)
+  const [groupRevision, setGroupRevision] = useState(0)
   const [submissionCompetitionId, setSubmissionCompetitionId] = useState('')
   const { settings: globalNavigationSettings, modules } = clubSettings
   const flightModule = modules?.['flight-record']
@@ -3150,20 +3155,19 @@ function CoachView({ digestTarget, onDigestOpened, accountRole = 'coach', respon
     return () => { active = false; stop() }
   }, [code, coachMessageSeenKey, view === 'community'])
   useEffect(() => {
-    // Retry a failed profile lookup without ever counting against a temporary read key.
-    if (coachMessageSeenKey) return
-    let active = true
-    const stop = startVisiblePolling(async () => {
-      const { account } = await apiRequest('/api/auth', code, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'coach-profile' }),
-      })
-      if (!active || !account?.id) return
-      setCoachProfile(account)
-      if (Array.isArray(account.managed_groups) && account.managed_groups.length) setSelectedGroups(account.managed_groups)
-    }, 15000)
-    return () => { active = false; stop() }
-  }, [code, coachMessageSeenKey])
+    if (coachMessageSeenKey || !code?.startsWith('coach.')) return
+    const controller = new AbortController()
+    setProfileError(false)
+    apiRequest('/api/auth', code, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'coach-profile' }), signal: controller.signal,
+    }).then(({ account }) => {
+      if (controller.signal.aborted) return
+      if (account?.id) setCoachProfile(account)
+      else setProfileError(true)
+    }).catch(() => { if (!controller.signal.aborted) setProfileError(true) })
+    return () => controller.abort()
+  }, [code, coachMessageSeenKey, groupRevision])
   useEffect(() => {
     const closeMenus = (event) => {
       document.querySelectorAll('.coach-header-menu[open], .coach-group-filter[open], .coach-message-menu[open]').forEach(menu => {
@@ -3193,25 +3197,41 @@ function CoachView({ digestTarget, onDigestOpened, accountRole = 'coach', respon
   useEffect(() => {
     if (COACH_NAV_ITEMS.some((item) => item.key === view) && !currentViewAllowed) setView('today')
   }, [view, currentViewAllowed])
-  useEffect(() => { apiRequest('/api/profiles?groups=true', code).then((data) => { const groups = (data.groups || []).filter((item) => item.active !== false).map((item) => [item.id, item.name]).filter(([id, name]) => id && name); if (groups.length) { setAvailableGroups(groups); setSelectedGroups((current) => current.length === 3 && current.every((value) => ['ungdom_orange', 'ungdom_svart', 'junior'].includes(value)) ? groups.map(([id]) => id) : current) } }).catch(() => {}) }, [code])
+  useEffect(() => {
+    const controller = new AbortController()
+    setGroupsError(false)
+    apiRequest('/api/profiles?groups=true', code, { signal: controller.signal }).then(data => {
+      if (controller.signal.aborted) return
+      setAvailableGroups(data.groups.filter(item => item.active !== false && item.id && item.name).map(item => [item.id, item.name]))
+      setGroupsReady(true)
+    }).catch(() => { if (!controller.signal.aborted) setGroupsError(true) })
+    return () => controller.abort()
+  }, [code, groupRevision])
   const groupOptions = availableGroups
-  const allGroupsSelected = selectedGroups.length === groupOptions.length
-  const groupFilteredProfiles = allGroupsSelected ? profiles : profiles.filter(profile => selectedGroups.includes(trainingGroupId(profile.trainingGroup)))
-  const flightGroups = availableGroups.filter(([id]) => moduleAllowsGroup(flightModule, id))
+  const defaults = coachProfile?.managed_groups
+  const defaultSelection = defaults?.[0] === UNASSIGNED ? UNASSIGNED : defaults?.length ? defaults : null
+  const selection = groupChoice === undefined ? defaultSelection : groupChoice
+  const filter = useMemo(() => coachGroupFilter(groupOptions, selection, profiles), [groupOptions, selection, profiles])
+  const { groups: selectedGroups, all: allGroupsSelected, unassigned, profiles: groupFilteredProfiles } = filter
+  const filterKey = JSON.stringify(selection)
+  const selectedOptions = useMemo(() => groupOptions.filter(([id]) => selectedGroups.includes(id)), [groupOptions, selectedGroups])
+  const goalReplyCount = goalReplies.filter(id => filter.profileIds.has(id)).length
+  const visiblePending = allGroupsSelected || unassigned ? pendingProfiles : []
+  const activeProfilesToday = coachActiveIds.filter(id => filter.profileIds.has(id)).length
+  const flightGroups = selectedOptions.filter(([id]) => moduleAllowsGroup(flightModule, id))
   const flightProfiles = groupFilteredProfiles.filter(profile => moduleAllowsGroup(flightModule, profile.trainingGroup))
   const trendProfiles = groupFilteredProfiles.filter(profile => moduleAllowsGroup(trendsModule, profile.trainingGroup))
-  const groupFilteredIds = new Set(groupFilteredProfiles.map((profile) => profile.id))
-  const groupFilteredResponses = responses.filter((response) => !response.profileId ? allGroupsSelected : groupFilteredIds.has(response.profileId))
+  const groupFilteredResponses = responses.filter(filter.matchesResponse)
   const summaryCompetitionPlans = [
-    ...summaryPlanning.plans.filter((item) => item.activityType === 'competition' && item.date === summaryDate && (!item.targetGroups?.length || item.targetGroups.some((group) => selectedGroups.includes(group)))),
-    ...summaryPlanning.competitions.filter((item) => item.startDate <= summaryDate && (item.endDate || item.startDate) >= summaryDate && (!item.targetGroups?.length || item.targetGroups.some((group) => selectedGroups.includes(group)))),
+    ...summaryPlanning.plans.filter((item) => item.activityType === 'competition' && item.date === summaryDate && filter.matchesActivity(item)),
+    ...summaryPlanning.competitions.filter((item) => item.startDate <= summaryDate && (item.endDate || item.startDate) >= summaryDate && filter.matchesActivity(item)),
   ].filter((item, index, items) => items.findIndex((candidate) => String(candidate.title || candidate.name || '').toLocaleLowerCase('sv-SE') === String(item.title || item.name || '').toLocaleLowerCase('sv-SE')) === index)
   const selectedDateResponses = groupFilteredResponses.filter((response) => dateKey(responseDate(response)) === summaryDate)
   const hasCompetitionOnSummaryDate = summaryCompetitionPlans.length > 0 || selectedDateResponses.some((item) => item.competition === true)
   const selectedActiveProfiles = new Set(selectedDateResponses.map((item) => item.profileId).filter(Boolean)).size
   const selectCoachView = (nextView) => { if (nextView === 'goals') setGoalNavigation(null); setTalkNavigation(null); setOpenFlightOverview(false); setView(nextView) }
   const flightOverview = <CoachCategorizedCard id="group-flight">
-    <CoachFlightOverview profiles={flightProfiles} availableGroups={flightGroups} asOf={todayKey()}
+    <CoachFlightOverview key={filterKey} profiles={flightProfiles} availableGroups={flightGroups} asOf={todayKey()}
       code={code} request={apiRequest} initialOpen={openFlightOverview}
       onOpenSwimmer={profileId => { setFocusedSwimmerId(profileId); setView('swimmers') }}
       onOpenSettings={() => selectCoachView('flight-record')} />
@@ -3281,7 +3301,22 @@ function CoachView({ digestTarget, onDigestOpened, accountRole = 'coach', respon
     return () => { active = false }
   }, [code, view])
 
-  const applyCoachProfile = (savedAccount, groups) => { if (savedAccount) setCoachProfile(savedAccount); if (Array.isArray(groups) && groups.length) setSelectedGroups(groups); else if (groups && !groups.length) setSelectedGroups(groupOptions.map(([value]) => value)) }
+  const saveGroups = async () => {
+    const managedGroups = unassigned ? [UNASSIGNED] : allGroupsSelected ? [] : selectedGroups
+    await apiRequest('/api/auth', code, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'coach-group-defaults', managedGroups }) })
+    setCoachProfile(current => ({ ...current, managed_groups: managedGroups }))
+  }
+  const changeGroups = choice => {
+    if (JSON.stringify(choice) === filterKey) return
+    if (['workout', 'planning', 'goals', 'talks', 'competition-calendar', 'workout-library'].includes(view)
+      && !window.confirm('Byta gruppurval? Osparade ändringar i den här vyn kan försvinna.')) return
+    setFocusedSwimmerId('')
+    setGoalNavigation(null)
+    setTalkNavigation(null)
+    setDigestGroups(null)
+    setGroupChoice(choice)
+  }
   const renderCoachMenuLink = (key) => {
     if (key === 'storage') return accountRole === 'superadmin' ? <button type="button" key={key} onClick={() => openViewFromMenu(key)}>Lagring och historik</button> : null
     if (key === 'push-settings') return <button type="button" key={key} onClick={() => openViewFromMenu(key)}>🔔 Notiser på min enhet</button>
@@ -3289,17 +3324,29 @@ function CoachView({ digestTarget, onDigestOpened, accountRole = 'coach', respon
     if (!item || !coachVisible(key)) return null
     return <button type="button" key={key} onClick={() => openViewFromMenu(key)}>{item.label}{key === 'app-feedback' && accountRole === 'superadmin' && <FeedbackBadge state={feedbackCount} />}{key === 'goals' && goalReplyCount > 0 && <b className="tab-count">{goalReplyCount}</b>}</button>
   }
+  if (profileError || groupsError || !groupsReady || (code?.startsWith('coach.') && !coachProfile)) {
+    return <main className="coach-shell"><section className="empty-period">
+      {profileError || groupsError ? <p role="alert">Kunde inte hämta grupperna. <button onClick={() => setGroupRevision(n => n + 1)}>Försök igen</button></p>
+        : <p role="status">Hämtar dina grupper…</p>}
+      <button className="text-button" onClick={onLogout}>Logga ut</button>
+    </section></main>
+  }
+  const noGroupTargets = !selectedGroups.length
+  const groupOnlyView = ['workout', 'planning', 'competition-calendar', 'quiz', 'push-settings'].includes(view)
   return (
     <main className="coach-shell">
       {assistantOpen && <Assistant key={JSON.stringify([code, digestGroups || selectedGroups, modules])} code={code} role="coach" groups={digestGroups || selectedGroups} openDigest={Boolean(digestGroups)}
         scope={groupOptions.filter(([id]) => (digestGroups || selectedGroups).includes(id)).map(([,name]) => name).join(', ')}
         modules={modules} onClose={() => { setDigestGroups(null); setAssistantOpen(false) }} />}
-      <CoachHeader brand={<ClubBrand assistantEnabled={aiEnabled} onAssistant={aiEnabled ? () => setAssistantOpen(true) : undefined} />} groups={groupOptions} selectedGroups={selectedGroups} onGroupsChange={setSelectedGroups} messagesVisible={coachVisible('community')} messageCount={coachMessageCount} messageGroups={coachMessageGroups} messagesActive={view === 'community'} onPrepareMessages={prepareMessages} onMessages={openMessagesFromHeader}>
+      <CoachHeader brand={<ClubBrand assistantEnabled={aiEnabled} onAssistant={aiEnabled ? () => setAssistantOpen(true) : undefined} />} groups={groupOptions} selectedGroups={selectedGroups} allGroupsSelected={allGroupsSelected} unassigned={unassigned}
+        unassignedCount={profiles.filter(profile => !profile.trainingGroup).length} onGroupsChange={changeGroups}
+        onSaveGroups={coachProfile ? saveGroups : null} messagesVisible={coachVisible('community')} messageCount={coachMessageCount} messageGroups={coachMessageGroups} messagesActive={view === 'community'} onPrepareMessages={prepareMessages} onMessages={openMessagesFromHeader}>
         <details className="coach-header-menu"><summary aria-label="Öppna tränarmenyn"><span className="coach-menu-compact">Meny {accountRole === 'superadmin' && <FeedbackBadge state={feedbackCount} />} <span aria-hidden="true">☰</span></span><span className="coach-badge">{coachRoleLabel(accountRole)} {accountRole === 'superadmin' && <FeedbackBadge state={feedbackCount} />}⌄</span></summary><div>{canSwitchToOwnSwimmerView(accountRole) && <button type="button" className="coach-preview-menu-item" onClick={onSwitchToSwimmer}>🏊 Byt till min simmarvy</button>}{COACH_MENU_SECTIONS.map(([section, keys]) => { const links = keys.map(renderCoachMenuLink).filter(Boolean); return links.length ? <React.Fragment key={section}><strong>{section}</strong>{links}</React.Fragment> : null })}{accountRole === 'superadmin' && <button type="button" onClick={() => openViewFromMenu('logs')}>Loggar</button>}{accountRole !== 'coach' && <><button type="button" onClick={() => openViewFromMenu('settings')}>Inställningar</button><button type="button" onClick={() => openViewFromMenu('coach-profile')}>Mitt tränarkonto</button></>}{accountRole === 'superadmin' && <button type="button" onClick={() => openViewFromMenu('coach-accounts')}>Tränarkonton</button>}<button type="button" onClick={onLogout}>Logga ut</button></div></details>
       </CoachHeader>
       <div className="coach-content">
+        {noGroupTargets && !unassigned && !allGroupsSelected && <p role="status">Ditt förval saknar aktiva grupper. Välj ett nytt förval i gruppmenyn.</p>}
         <CoachShortcuts items={orderedOverviewItems.filter((item) => overviewVisible(item.key) && coachVisible(item.key))}
-          view={view} onSelect={selectCoachView} pendingCount={pendingProfiles.length} goalReplyCount={goalReplyCount}
+          view={view} onSelect={selectCoachView} pendingCount={visiblePending.length} goalReplyCount={goalReplyCount}
           feedbackCount={accountRole === 'superadmin' ? feedbackCount : null} />
         {['today', 'control-panel', 'trends', 'planning', 'swimmers'].includes(view) && <CoachCategoryLoadError />}
         {view === 'today' && <section className="coach-day">
@@ -3327,10 +3374,12 @@ function CoachView({ digestTarget, onDigestOpened, accountRole = 'coach', respon
           </div>
         </section>}
         {view === 'today' && <CoachCategorizedCard id="competition-day"><CompetitionDaySummary date={summaryDate} plans={summaryCompetitionPlans} responses={selectedDateResponses} profiles={groupFilteredProfiles} /></CoachCategorizedCard>}
-        {view === 'today' && <CoachCategorizedCard id="today-workouts"><TodayWorkoutSummary key={summaryDate} workouts={summaryWorkouts} groups={groupOptions} selectedGroups={selectedGroups} hasCompetition={hasCompetitionOnSummaryDate} date={summaryDate} responses={selectedDateResponses} profiles={groupFilteredProfiles} code={code} onOpenSwimmer={profileId => { setFocusedSwimmerId(profileId); setView('swimmers') }} /></CoachCategorizedCard>}
+        {view === 'today' && <CoachCategorizedCard id="today-workouts"><TodayWorkoutSummary key={summaryDate + filterKey} workouts={summaryWorkouts.filter(filter.matchesActivity)} groups={groupOptions} hasCompetition={hasCompetitionOnSummaryDate} date={summaryDate} responses={selectedDateResponses} profiles={groupFilteredProfiles} code={code} onOpenSwimmer={profileId => { setFocusedSwimmerId(profileId); setView('swimmers') }} /></CoachCategorizedCard>}
 
-        {loading ? <section className="empty-period"><span>≈</span><h2>Hämtar svar…</h2></section> : view === 'coach-profile' ? (
-          <CoachProfileSettings code={code} groups={groupOptions} globalSettings={globalNavigationSettings} onSaved={applyCoachProfile} accountRole={accountRole} />
+        {loading ? <section className="empty-period"><span>≈</span><h2>Hämtar svar…</h2></section> : noGroupTargets && groupOnlyView ? (
+          <section className="empty-period"><p>Välj en träningsgrupp i menyn högst upp för att använda den här vyn.</p></section>
+        ) : view === 'coach-profile' ? (
+          <CoachProfileSettings code={code} globalSettings={globalNavigationSettings} onSaved={setCoachProfile} accountRole={accountRole} />
         ) : view === 'coach-accounts' ? (
           <><CoachAccountManagement code={code} currentAccountId={coachProfile?.id} /><PermissionOverview /></>
         ) : view === 'logs' ? (
@@ -3346,20 +3395,21 @@ function CoachView({ digestTarget, onDigestOpened, accountRole = 'coach', respon
         ) : view === 'control-panel' ? (
           <CoachControlPanel profiles={groupFilteredProfiles} asOf={todayKey()} code={code} request={apiRequest} includeAnonymous={allGroupsSelected} renderWeekOverview={({ responses: weekResponses, periodLabel, weekStart, feelingComparison, checkinComparison }) => <PeriodOverview responses={weekResponses} profiles={groupFilteredProfiles} title="Veckans incheckningar" periodLabel={periodLabel} showDays weekStart={weekStart} checkinComparison={checkinComparison} feelingComparison={feelingComparison} hideComments />} onOpenSwimmer={(profileId) => { setFocusedSwimmerId(profileId); setView('swimmers') }} onMessage={(profileId) => { setFocusedSwimmerId(profileId); setView('community') }} />
         ) : view === 'flight-record' && currentViewAllowed ? (
-          openFlightOverview ? flightOverview : <CoachFlightRecord code={code} request={apiRequest} groups={flightGroups}
+          openFlightOverview ? flightOverview : <CoachFlightRecord key={filterKey} code={code} request={apiRequest} groups={flightGroups}
             onOpenOverview={flightProfiles.length ? () => setOpenFlightOverview(true) : undefined} />
         ) : view === 'trends' && currentViewAllowed ? (
           <>
             {coachVisible('flight-record') && flightProfiles.length > 0 && flightOverview}
-            <CoachCategorizedCard id="group-analysis">{trendsModule.scope === 'groups' && trendProfiles.length === 0
+            <CoachCategorizedCard id="group-analysis">{trendProfiles.length === 0
               ? <p className="empty">Välj en träningsgrupp där Grupptrend är aktiv och det finns simmare.</p>
-              : <AnalysisDashboard key={trendsModule.scope} code={code} aiEnabled={aiEnabled} groupProfiles={trendProfiles} includeAnonymous={allGroupsSelected && trendsModule.scope === 'all'} />}
+              : <AnalysisDashboard key={trendsModule.scope + filterKey} code={code} aiEnabled={aiEnabled} groupProfiles={trendProfiles} includeAnonymous={allGroupsSelected && trendsModule.scope === 'all'} />}
             </CoachCategorizedCard>
           </>
         ) : view === 'rewards' ? (
           <CoachRewards code={code} accountRole={accountRole} />
         ) : view === 'meeting' ? (
-          <WeeklyMeeting code={code} profiles={groupFilteredProfiles} />
+          groupFilteredProfiles.length ? <WeeklyMeeting key={filterKey} code={code} profiles={groupFilteredProfiles} />
+            : <p className="empty">Inga simmare i urvalet.</p>
         ) : view === 'programs' ? (
           <CoachPrograms code={code} onOpenDryland={() => setView('dryland-programs')} profiles={groupFilteredProfiles} />
         ) : view === 'strength-programs' ? (
@@ -3369,21 +3419,21 @@ function CoachView({ digestTarget, onDigestOpened, accountRole = 'coach', respon
         ) : view === 'games' && currentViewAllowed ? (
           <CoachGameLibrary code={code} />
         ) : view === 'quiz' && currentViewAllowed ? (
-          <CoachQuizzes key={`${quizModule.scope}:${quizModule.groupIds.join(',')}`} code={code} clubAvailable={quizModule.scope === 'all'}
-            aiEnabled={aiEnabled} groups={availableGroups.filter(([id]) => moduleAllowsGroup(quizModule, id))} />
+          <CoachQuizzes key={`${filterKey}:${quizModule.scope}:${quizModule.groupIds.join(',')}`} code={code} clubAvailable={quizModule.scope === 'all'}
+            aiEnabled={aiEnabled} groups={selectedOptions.filter(([id]) => moduleAllowsGroup(quizModule, id))} />
         ) : view === 'goals' ? (
-          <CoachGoals code={code} groups={groupOptions} profiles={groupFilteredProfiles} aiEnabled={aiEnabled} initialProfileId={goalNavigation?.profileId || ''} initialGoalId={goalNavigation?.goalId || ''} initialCreate={goalNavigation?.create === true} navigationKey={goalNavigation?.key || 0} />
+          <CoachGoals key={filterKey} filterOwners={!allGroupsSelected} code={code} groups={selectedOptions} profiles={groupFilteredProfiles} aiEnabled={aiEnabled} initialProfileId={goalNavigation?.profileId || ''} initialGoalId={goalNavigation?.goalId || ''} initialCreate={goalNavigation?.create === true} navigationKey={goalNavigation?.key || 0} />
         ) : view === 'talks' && showTalks ? (
-          <DevelopmentTalkCoach key={talkNavigation?.key || 'all-talks'} code={code} profiles={groupFilteredProfiles} talkModule={modules?.talks} initialTalkId={talkNavigation?.talkId || ''} initialProfileId={talkNavigation?.profileId || ''} onReturnToSwimmer={talkNavigation ? () => { setFocusedSwimmerId(talkNavigation.profileId); setTalkNavigation(null); setView('swimmers') } : undefined} />
+          <DevelopmentTalkCoach key={filterKey + (talkNavigation?.key || 'all-talks')} code={code} profiles={groupFilteredProfiles} talkModule={modules?.talks} initialTalkId={talkNavigation?.talkId || ''} initialProfileId={talkNavigation?.profileId || ''} onReturnToSwimmer={talkNavigation ? () => { setFocusedSwimmerId(talkNavigation.profileId); setTalkNavigation(null); setView('swimmers') } : undefined} />
         ) : view === 'community' ? (
           <CoachMessages key={code} code={code} request={infoPreload.read} accountId={coachProfile?.id} profiles={groupFilteredProfiles} initialRecipientId={focusedSwimmerId}
             messageTarget={messageTarget} onMessageTargetOpened={onMessageTargetOpened} onMessageGroupsChange={setCoachMessageGroups} />
         ) : view === 'workout' ? (
-          <WorkoutEditor code={code} aiEnabled={aiEnabled} selectedGroups={selectedGroups} availableGroups={availableGroups} />
+          <WorkoutEditor key={filterKey} code={code} aiEnabled={aiEnabled} selectedGroups={selectedGroups} availableGroups={availableGroups} />
         ) : view === 'planning' ? (
-          <CoachPlanning code={code} selectedGroups={selectedGroups} availableGroups={availableGroups} />
+          <CoachPlanning key={filterKey} allSwimmers={allGroupsSelected} code={code} selectedGroups={selectedGroups} availableGroups={availableGroups} />
         ) : view === 'competition-calendar' ? (
-          <CompetitionSubmissionBoundary><CompetitionCalendar code={code} profiles={profiles} availableGroups={availableGroups} canManageCompetitionPrograms={accountRole === 'head_coach' || accountRole === 'superadmin'} onOpenSubmissions={(competitionId) => { setSubmissionCompetitionId(competitionId); setView('competition-entries') }} /></CompetitionSubmissionBoundary>
+          <CompetitionSubmissionBoundary><CompetitionCalendar key={filterKey} filter={filter} code={code} profiles={groupFilteredProfiles} availableGroups={availableGroups} canManageCompetitionPrograms={accountRole === 'head_coach' || accountRole === 'superadmin'} onOpenSubmissions={(competitionId) => { setSubmissionCompetitionId(competitionId); setView('competition-entries') }} /></CompetitionSubmissionBoundary>
         ) : view === 'competition-entries' ? (
           <CompetitionSubmissionBoundary><CompetitionSubmissionManager code={code} initialCompetitionId={submissionCompetitionId} /></CompetitionSubmissionBoundary>
         ) : view === 'push-settings' ? (
@@ -3391,27 +3441,27 @@ function CoachView({ digestTarget, onDigestOpened, accountRole = 'coach', respon
         ) : view === 'settings' ? (
           <CoachSettings code={code} accountRole={accountRole} clubSettings={clubSettings} groups={availableGroups} onAccounts={() => selectCoachView('coach-accounts')} />
         ) : view === 'groups' ? (
-          <CoachGroups code={code} profiles={groupFilteredProfiles} onProfilesChange={onProfilesChange} />
+          <CoachGroups code={code} filter={filter} profiles={groupFilteredProfiles} onProfilesChange={() => { setGroupRevision(n => n + 1); onProfilesChange() }} />
         ) : view === 'app-feedback' ? (
           <>{accountRole === 'superadmin' && <FeedbackInbox key={code} code={code} role="superadmin" />}<CoachAppFeedback code={code} accountRole={accountRole} /></>
         ) : view === 'workout-library' ? (
-          <WorkoutLibrary key={code} code={code} />
+          <WorkoutLibrary key={code + filterKey} code={code} filter={filter} availableGroups={availableGroups} />
         ) : view === 'swimmers' ? (
-          <Swimmers competitions={summaryPlanning.competitions} profiles={groupFilteredProfiles} pendingProfiles={pendingProfiles} onProfilesChange={onProfilesChange} responses={groupFilteredResponses} code={code} aiEnabled={aiEnabled} accountRole={accountRole} goalsEnabled={coachVisible('goals')} flightModule={flightModule} talkModule={modules?.talks} gameModule={modules?.games} initialProfileId={focusedSwimmerId} onOpenGoal={(profileId, goalId) => openGoalsForProfile(profileId, goalId)} onCreateGoal={(profileId) => openGoalsForProfile(profileId, '', true)} onOpenTalk={navigationSettings.coach?.talks !== false ? (profileId, talkId) => { setTalkNavigation({ profileId, talkId, key: Date.now() }); setView('talks') } : undefined} />
+          <Swimmers key={filterKey} availableGroups={availableGroups} competitions={summaryPlanning.competitions.filter(filter.matchesActivity)} profiles={groupFilteredProfiles} pendingProfiles={visiblePending} onProfilesChange={onProfilesChange} responses={groupFilteredResponses} code={code} aiEnabled={aiEnabled} accountRole={accountRole} goalsEnabled={coachVisible('goals')} flightModule={flightModule} talkModule={modules?.talks} gameModule={modules?.games} initialProfileId={focusedSwimmerId} onOpenGoal={(profileId, goalId) => openGoalsForProfile(profileId, goalId)} onCreateGoal={(profileId) => openGoalsForProfile(profileId, '', true)} onOpenTalk={navigationSettings.coach?.talks !== false ? (profileId, talkId) => { setTalkNavigation({ profileId, talkId, key: Date.now() }); setView('talks') } : undefined} />
         ) : view === 'competition' && currentViewAllowed ? (
-          <CompetitionResults key={`${code}:${competitionModule.scope}:${competitionModule.groupIds.join(',')}`} code={code} accountRole={accountRole}
-            restricted={competitionModule.scope === 'groups'} profiles={profiles.filter(profile => moduleAllowsGroup(competitionModule, profile.trainingGroup))} />
+          <CompetitionResults key={`${code}:${filterKey}:${competitionModule.scope}:${competitionModule.groupIds.join(',')}`} code={code} accountRole={accountRole}
+            restricted={competitionModule.scope === 'groups'} profiles={groupFilteredProfiles.filter(profile => moduleAllowsGroup(competitionModule, profile.trainingGroup))} />
         ) : view === 'history' ? (
           <History responses={groupFilteredResponses} />
         ) : (
-          <>{view === 'today' && <><CoachCategorizedCard id="attendance"><AttendancePanel code={code} profiles={groupFilteredProfiles} responses={selectedDateResponses} date={summaryDate} /></CoachCategorizedCard><CoachCategorizedCard id="lane-usage"><LaneUsagePanel key={`${code}:${summaryDate}`} code={code} date={summaryDate} /></CoachCategorizedCard></>}<PeriodOverview
+          <>{view === 'today' && <><CoachCategorizedCard id="attendance"><AttendancePanel key={filterKey} groups={selectedOptions} code={code} profiles={groupFilteredProfiles} responses={selectedDateResponses} date={summaryDate} /></CoachCategorizedCard><CoachCategorizedCard id="lane-usage"><LaneUsagePanel key={`${code}:${summaryDate}`} code={code} date={summaryDate} /></CoachCategorizedCard></>}<PeriodOverview
             responses={selectedDateResponses}
             title={summaryDate === todayKey() ? 'Idag' : 'Vald dag'}
             profiles={groupFilteredProfiles}
             periodLabel={summaryDateLabel}
-          />{view === 'today' && <CoachCategorizedCard id="activity-summary"><CoachActivitySummary code={code} selectedDate={summaryDate} onDateChange={setSummaryDate} aiEnabled={aiEnabled} /></CoachCategorizedCard>}</>
+          />{view === 'today' && <CoachCategorizedCard id="activity-summary"><CoachActivitySummary key={filterKey + summaryDate} filter={filter} code={code} selectedDate={summaryDate} onDateChange={setSummaryDate} aiEnabled={aiEnabled} /></CoachCategorizedCard>}</>
         )}
-        {view === 'today' && <button className="clear-button" onClick={async () => {
+        {view === 'today' && allGroupsSelected && <button className="clear-button" onClick={async () => {
           if (!confirmDestructive('Alla incheckningar och all historik kommer att raderas permanent.')) return
           try { await onClear() } catch (error) { window.alert(error.message) }
         }}>Radera alla svar</button>}
@@ -3421,7 +3471,7 @@ function CoachView({ digestTarget, onDigestOpened, accountRole = 'coach', respon
   )
 }
 
-function AttendancePanel({ code, profiles, responses, date: selectedDate }) {
+function AttendancePanel({ groups, code, profiles, responses, date: selectedDate }) {
   const [open, setOpen] = useState(false)
   const [attendance, setAttendance] = useState({})
   const [checkinResponses, setCheckinResponses] = useState([])
@@ -3494,7 +3544,7 @@ function AttendancePanel({ code, profiles, responses, date: selectedDate }) {
               : item.type === 'rest' ? '⏸️ Incheckad · Ingen träning idag' : '✓ Incheckad'
     return item.lateEntry ? `${status} · Efterregistrerad` : status
   }
-  return <section className="attendance-panel"><div className="attendance-panel-head"><button type="button" className="attendance-toggle" aria-expanded={open} onClick={() => setOpen((value) => !value)}>📋 Närvaro under simpass<span>{attendanceLoading ? 'Hämtar närvaro…' : `${presentCount}/${visible.length} närvarande`}</span></button><button type="button" className="lane-planner-button" onClick={() => setLanePlannerOpen(true)} disabled={attendanceLoading || savingProfiles.size > 0 || !presentCount}>🏊 Banor</button></div>{open && <div className="attendance-body"><div className="library-controls"><label>Simpass<select value={slot} onChange={(event) => setSlot(event.target.value)}><option value="morning_swim">Morgonpass</option><option value="afternoon_swim">Eftermiddag / kväll</option></select></label><label>Grupper<select value={group} onChange={(event) => setGroup(event.target.value)}><option value="all">Alla grupper</option><option value="ungdom_orange">Ungdom Orange</option><option value="ungdom_svart">Ungdom Svart</option><option value="junior">Junior</option></select></label><label className="attendance-sort"><input type="checkbox" checked={sortPresent} onChange={(event) => setSortPresent(event.target.checked)} /> Visa närvarande först</label></div>{attendanceLoading && <p className="attendance-loading" role="status">⏳ Hämtar närvaron och check-in-svar…</p>}<div className="attendance-list">{visible.map((profile) => { const item = checkinResponses.find((response) => response.profileId === profile.id && response.trainingSlot === slot && response.competition !== true && (!response.activityType || response.activityType === 'swim')) || checkinResponses.find((response) => response.profileId === profile.id); const saving = savingProfiles.has(profile.id); return <button key={profile.id} className={attendance[profile.id] ? 'present' : ''} disabled={attendanceLoading || saving} aria-busy={saving} onClick={() => toggle(profile)}><span>{profile.emoji}</span><strong>{profile.displayName}</strong><small>{saving ? 'Sparar närvaro…' : checkinLabel(item)}</small><b>{saving ? '…' : attendance[profile.id] ? '✓' : '○'}</b></button> })}</div></div>}{lanePlannerOpen && <LaneAssignmentAssistant code={code} profiles={visible.filter((profile) => attendance[profile.id])} date={date} slot={slot} onClose={() => setLanePlannerOpen(false)} />}</section>
+  return <section className="attendance-panel"><div className="attendance-panel-head"><button type="button" className="attendance-toggle" aria-expanded={open} onClick={() => setOpen((value) => !value)}>📋 Närvaro under simpass<span>{attendanceLoading ? 'Hämtar närvaro…' : `${presentCount}/${visible.length} närvarande`}</span></button><button type="button" className="lane-planner-button" onClick={() => setLanePlannerOpen(true)} disabled={attendanceLoading || savingProfiles.size > 0 || !presentCount}>🏊 Banor</button></div>{open && <div className="attendance-body"><div className="library-controls"><label>Simpass<select value={slot} onChange={(event) => setSlot(event.target.value)}><option value="morning_swim">Morgonpass</option><option value="afternoon_swim">Eftermiddag / kväll</option></select></label>{groups.length > 1 && <label>Grupper<select value={group} onChange={(event) => setGroup(event.target.value)}><option value="all">Hela urvalet</option>{groups.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>}<label className="attendance-sort"><input type="checkbox" checked={sortPresent} onChange={(event) => setSortPresent(event.target.checked)} /> Visa närvarande först</label></div>{attendanceLoading && <p className="attendance-loading" role="status">⏳ Hämtar närvaron och check-in-svar…</p>}<div className="attendance-list">{visible.map((profile) => { const item = checkinResponses.find((response) => response.profileId === profile.id && response.trainingSlot === slot && response.competition !== true && (!response.activityType || response.activityType === 'swim')) || checkinResponses.find((response) => response.profileId === profile.id); const saving = savingProfiles.has(profile.id); return <button key={profile.id} className={attendance[profile.id] ? 'present' : ''} disabled={attendanceLoading || saving} aria-busy={saving} onClick={() => toggle(profile)}><span>{profile.emoji}</span><strong>{profile.displayName}</strong><small>{saving ? 'Sparar närvaro…' : checkinLabel(item)}</small><b>{saving ? '…' : attendance[profile.id] ? '✓' : '○'}</b></button> })}</div></div>}{lanePlannerOpen && <LaneAssignmentAssistant code={code} profiles={visible.filter((profile) => attendance[profile.id])} date={date} slot={slot} onClose={() => setLanePlannerOpen(false)} />}</section>
 }
 
 function LaneAssignmentAssistant({ code, profiles, date, slot, onClose }) {
@@ -3712,10 +3762,9 @@ function LaneAssignmentAssistantNewDraft({ code, profiles, onClose }) {
   return <div className="lane-planner-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onClose()}><section ref={plannerRef} className={`lane-planner-modal${fullScreen ? ' lane-planner-fullscreen' : ''}`} role="dialog" aria-modal="true" aria-labelledby="lane-planner-title"><div className="lane-planner-heading"><div><p className="eyebrow">Närvarande idag · {profiles.length} simmare</p><h2 id="lane-planner-title">Banindelning</h2></div><div className="lane-planner-heading-actions"><button type="button" className="secondary-button" onClick={toggleFullscreen}>{fullScreen || document.fullscreenElement ? '↙ Lämna fullskärm' : '⛶ Fullskärm'}</button><button type="button" className="text-button" onClick={onClose}>Stäng ×</button></div></div><div className="lane-planner-form"><label>Antal ordinarie banor<input type="number" min="1" max="20" value={lanes} onChange={(event) => { setLanes(event.target.value); setGenerated(false) }} /></label><label>Relevant distans<select value={distance} onChange={(event) => { setDistance(Number(event.target.value)); setGenerated(false) }}><option value="50">50 m · fart</option><option value="100">100 m</option><option value="200">200 m · längre serie</option><option value="400">400 m+</option></select></label><label>Snabb bana<select value={fastLane} onChange={(event) => { setFastLane(event.target.value); setGenerated(false) }}><option value="none">Ingen – jämna heat</option>{Array.from({ length: count }, (_, index) => <option key={index + 1} value={index + 1}>Bana {index + 1} – snabbaste gruppen</option>)}</select></label><label className="lane-extra-toggle"><span>Extra bana</span><input type="checkbox" checked={extraLane} onChange={(event) => { setExtraLane(event.target.checked); setGenerated(false); setPublished(false) }} /> Visa Bana X</label></div><p className="lane-planner-help">{loading ? 'Hämtar sparade tider…' : 'Snabbaste simmarna placeras först på bana 1, 2, 3 osv. Välj snabb bana om de ska samlas på samma bana.'}</p><button type="button" className="primary-button" onClick={create}>Skapa banfördelning →</button>{generated && <><div className="lane-planner-results">{assignments.map((lane, index) => <article key={index}><strong>{index === count ? 'Bana X' : `Bana ${index + 1}`}</strong>{lane.length ? lane.map((profile) => <span key={profile.id}><span>{profile.emoji} {profile.displayName}</span><small>{timeLabel(profile)}</small><select aria-label={`Flytta ${profile.displayName}`} value={laneMap[profile.id]} onChange={(event) => moveProfile(profile.id, event.target.value)}>{Array.from({ length: totalLanes }, (_, laneIndex) => <option key={laneIndex + 1} value={laneIndex + 1}>{laneIndex === count ? 'Bana X' : `Bana ${laneIndex + 1}`}</option>)}</select></span>) : <small>Tom</small>}</article>)}</div><div className="lane-planner-publish-actions"><button type="button" className="secondary-button" onClick={() => setPublished(true)}>Publicera banfördelning</button>{published && <span>Publicerad för närvarande grupp</span>}</div>{published && <section className="lane-published-view"><p className="eyebrow">Publicerad banfördelning</p><h3>Så här ser dagens upplägg ut</h3><div>{assignments.map((lane, index) => <article key={index}><strong>{index === count ? 'Bana X' : `Bana ${index + 1}`}</strong><small>{index === count ? 'Extra simmare' : 'Jämnt heat'}</small>{lane.length ? lane.map((profile) => <span key={profile.id}>{profile.emoji} {profile.displayName}</span>) : <em>Tom bana</em>}</article>)}</div></section>}</>}</section></div>
 }
 
-function TodayWorkoutSummary({ workouts = [], groups, selectedGroups = [], hasCompetition = false, date = todayKey(), responses = [], profiles = [], code, onOpenSwimmer }) {
+function TodayWorkoutSummary({ workouts: visible = [], groups, hasCompetition = false, date = todayKey(), responses = [], profiles = [], code, onOpenSwimmer }) {
   const [selected, setSelected] = useState(null)
   const [presentation, setPresentation] = useState(null)
-  const visible = workouts.filter((workout) => !workout.targetGroups?.length || selectedGroups.length === 0 || workout.targetGroups.some((group) => selectedGroups.includes(group)))
   const focusLabel = (workout) => WORKOUT_FOCUSES.find(([value]) => value === workout.focus)?.[1] || workout.focus || 'Träningspass'
   const profileById = new Map(profiles.map((profile) => [profile.id, profile]))
   const latestByProfile = responses.filter((item) => item.profileId && profileById.has(item.profileId)).slice().sort(compareCheckinsNewest).reduce((result, item) => {
@@ -3992,7 +4041,7 @@ function AnalysisDashboard({ code, profile, pointInfo, onBack, selfView = false,
     setAiLoading(true); setAiError('')
     try {
       const label = ANALYSIS_PERIODS.find((item) => item.key === period)?.label || 'vald period'
-      const result = await apiRequest('/api/analytics', code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'ai-insights', periodLabel: label, period, profileId: profile?.id, profileIds: groupProfileIds, groupScopeKey: data.groupScopeKey, trainingContext: selfView ? null : trainingContext, customInstructions, guardrailOverrides, data }) })
+      const result = await apiRequest('/api/analytics', code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'ai-insights', periodLabel: label, period, profileId: profile?.id, profileIds: groupProfileIds, includeAnonymous, groupScopeKey: data.groupScopeKey, trainingContext: selfView ? null : trainingContext, customInstructions, guardrailOverrides, data }) })
       setAiInsight(result.insight); setAiCreatedAt(result.createdAt)
     } catch (nextError) { setAiError(nextError.message) } finally { setAiLoading(false) }
   }
@@ -4046,7 +4095,7 @@ function AiInsightCard(props) {
   return <div className="ai-insight-with-prompt"><LegacyAiInsightCard {...props} />{props.onGenerate && <details className="ai-prompt-editor ai-default-prompt"><summary>👁 Visa standardprompt</summary><p>Detta är grundinstruktionerna. Periodens statistik, träningspass, dokumentation och eventuella extra instruktioner läggs till separat när analysen skapas.</p><pre>{DEFAULT_AI_PROMPT_DISPLAY}</pre></details>}</div>
 }
 
-function CoachGroups({ code, profiles, onProfilesChange }) {
+function CoachGroups({ code, filter, profiles, onProfilesChange }) {
   const [groups, setGroups] = useState([])
   const [newName, setNewName] = useState('')
   const [loading, setLoading] = useState(true)
@@ -4057,9 +4106,10 @@ function CoachGroups({ code, profiles, onProfilesChange }) {
   const create = async (event) => { event.preventDefault(); if (!newName.trim()) return; await mutate({ action: 'create-group', name: newName.trim() }); setNewName('') }
   const assign = (profileId, trainingGroup) => mutate({ action: 'set-training-group', profileId, trainingGroup: trainingGroup || null })
   const active = groups.filter((group) => group.active !== false)
+  const visibleGroups = active.filter(group => filter.all || filter.groups.includes(group.id))
   const archived = groups.filter((group) => group.active === false)
   const withoutGroup = profiles.filter((profile) => !profile.trainingGroup)
-  return <section className="coach-groups"><div className="period-heading"><div><p className="eyebrow">Tränarverktyg</p><h1>Grupper</h1><small>Samla simmarna rätt och håll gruppindelningen uppdaterad.</small></div><div className="big-count"><strong>{active.length}</strong><span>aktiva grupper</span></div></div><form className="group-form coach-card" onSubmit={create}><div><h2>Lägg till grupp</h2><p>Skapa en grupp när ni startar en ny träningsgrupp.</p></div><div className="group-form-row"><input value={newName} onChange={(event) => setNewName(event.target.value)} placeholder="Exempel: Ungdom Orange" maxLength={80} /><button className="primary-button" type="submit">Skapa grupp</button></div></form>{error && <p className="form-error">{error}</p>}{loading ? <p className="empty">Hämtar grupper…</p> : <><div className="group-grid">{active.map((group) => { const members = profiles.filter((profile) => profile.trainingGroup === group.id); return <details className="group-card coach-card" key={group.id} open><summary><span><strong>{group.name}</strong><small>{members.length} {members.length === 1 ? 'simmare' : 'simmare'}</small></span><span>⌄</span></summary><div className="group-members">{members.length ? members.map((profile) => <div className="group-member" key={profile.id}><span className="profile-chip"><b>{profile.emoji}</b>{profile.displayName}</span><select aria-label={`Grupp för ${profile.displayName}`} value={profile.trainingGroup || ''} onChange={(event) => assign(profile.id, event.target.value)}><option value="">Utan grupp</option>{active.map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}</select></div>) : <p className="empty">Inga simmare i gruppen ännu.</p>}<button className="text-button danger-text" type="button" onClick={() => { if (window.confirm(`Arkivera ${group.name}?`)) mutate({ action: 'archive-group', id: group.id }) }}>Arkivera grupp</button></div></details> })}</div><section className="coach-card unassigned-card"><p className="eyebrow">Behöver placeras</p><h2>Profiler utan grupp</h2>{withoutGroup.length ? withoutGroup.map((profile) => <div className="group-member" key={profile.id}><span className="profile-chip"><b>{profile.emoji}</b>{profile.displayName}</span><select aria-label={`Välj grupp för ${profile.displayName}`} value="" onChange={(event) => assign(profile.id, event.target.value)}><option value="">Välj grupp…</option>{active.map((group) => <option value={group.id} key={group.id}>{group.name}</option>)}</select></div>) : <p className="empty">Alla godkända profiler har en grupp ✓</p>}</section>{archived.length > 0 && <details className="coach-card archived-groups"><summary>Arkiverade grupper ({archived.length})</summary>{archived.map((group) => <span key={group.id}>{group.name}</span>)}</details>}</>}</section>
+  return <section className="coach-groups"><div className="period-heading"><div><p className="eyebrow">Tränarverktyg</p><h1>Grupper</h1><small>Samla simmarna rätt och håll gruppindelningen uppdaterad.</small></div><div className="big-count"><strong>{active.length}</strong><span>aktiva grupper</span></div></div><form className="group-form coach-card" onSubmit={create}><div><h2>Lägg till grupp</h2><p>Skapa en grupp när ni startar en ny träningsgrupp.</p></div><div className="group-form-row"><input value={newName} onChange={(event) => setNewName(event.target.value)} placeholder="Exempel: Ungdom Orange" maxLength={80} /><button className="primary-button" type="submit">Skapa grupp</button></div></form>{error && <p className="form-error">{error}</p>}{loading ? <p className="empty">Hämtar grupper…</p> : <><div className="group-grid">{visibleGroups.map((group) => { const members = profiles.filter((profile) => profile.trainingGroup === group.id); return <details className="group-card coach-card" key={group.id} open><summary><span><strong>{group.name}</strong><small>{members.length} {members.length === 1 ? 'simmare' : 'simmare'}</small></span><span>⌄</span></summary><div className="group-members">{members.length ? members.map((profile) => <div className="group-member" key={profile.id}><span className="profile-chip"><b>{profile.emoji}</b>{profile.displayName}</span><select aria-label={`Grupp för ${profile.displayName}`} value={profile.trainingGroup || ''} onChange={(event) => assign(profile.id, event.target.value)}><option value="">Utan grupp</option>{active.map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}</select></div>) : <p className="empty">Inga simmare i gruppen ännu.</p>}<button className="text-button danger-text" type="button" onClick={() => { if (window.confirm(`Arkivera ${group.name}?`)) mutate({ action: 'archive-group', id: group.id }) }}>Arkivera grupp</button></div></details> })}</div>{(filter.all || filter.unassigned) && <section className="coach-card unassigned-card"><p className="eyebrow">Behöver placeras</p><h2>Profiler utan grupp</h2>{withoutGroup.length ? withoutGroup.map((profile) => <div className="group-member" key={profile.id}><span className="profile-chip"><b>{profile.emoji}</b>{profile.displayName}</span><select aria-label={`Välj grupp för ${profile.displayName}`} value="" onChange={(event) => assign(profile.id, event.target.value)}><option value="">Välj grupp…</option>{active.map((group) => <option value={group.id} key={group.id}>{group.name}</option>)}</select></div>) : <p className="empty">Alla godkända profiler har en grupp ✓</p>}</section>}{filter.all && archived.length > 0 && <details className="coach-card archived-groups"><summary>Arkiverade grupper ({archived.length})</summary>{archived.map((group) => <span key={group.id}>{group.name}</span>)}</details>}</>}</section>
 }
 
 function AuditLogs({ code }) {
@@ -4127,7 +4177,7 @@ function amountRangeLabel(range) {
 
 const NO_PLANNING_ROWS = Object.freeze([])
 
-function CoachPlanning({ code, selectedGroups = ['ungdom_orange', 'ungdom_svart', 'junior'], availableGroups = [['ungdom_orange', 'Ungdom Orange'], ['ungdom_svart', 'Ungdom Svart'], ['junior', 'Junior']] }) {
+function CoachPlanning({ code, allSwimmers, selectedGroups = ['ungdom_orange', 'ungdom_svart', 'junior'], availableGroups = [['ungdom_orange', 'Ungdom Orange'], ['ungdom_svart', 'Ungdom Svart'], ['junior', 'Junior']] }) {
   const [weekResult, setWeekResult] = useState(null)
   const [calendarResult, setCalendarResult] = useState(null)
   const [calendarRevision, setCalendarRevision] = useState(0)
@@ -4145,8 +4195,6 @@ function CoachPlanning({ code, selectedGroups = ['ungdom_orange', 'ungdom_svart'
   const [workoutToEdit, setWorkoutToEdit] = useState(null)
   const [weekOffset, setWeekOffset] = useState(0)
   const group = selectedGroups
-  const topGroupFilter = selectedGroups.length === availableGroups.length ? null : selectedGroups
-  const planningGroupKey = (value) => ({ 'ungdom orange': 'ungdom_orange', 'ungdom svart': 'ungdom_svart', 'ungdoms orange': 'ungdom_orange', 'ungdoms svart': 'ungdom_svart', junior: 'junior' }[String(value || '').trim().toLowerCase()] || String(value || '').trim().toLowerCase())
   useEffect(() => {
     const openWorkout = (event) => setWorkoutToEdit(event.detail || null)
     window.addEventListener('simkoll-open-workout', openWorkout)
@@ -4183,8 +4231,9 @@ function CoachPlanning({ code, selectedGroups = ['ungdom_orange', 'ungdom_svart'
   const calendar = calendarResult?.weekStart === weekStart && calendarResult.revision === calendarRevision ? calendarResult : null
   const loading = !week
   const plans = week?.plans ?? NO_PLANNING_ROWS
-  const workouts = week?.workouts ?? NO_PLANNING_ROWS
-  const sportAdminActivities = calendar?.sportAdminActivities ?? NO_PLANNING_ROWS
+  const matchesGroup = useMemo(() => item => allSwimmers || matchesCoachGroups(item, selectedGroups), [allSwimmers, selectedGroups])
+  const workouts = useMemo(() => (week?.workouts ?? NO_PLANNING_ROWS).filter(matchesGroup), [week, matchesGroup])
+  const sportAdminActivities = useMemo(() => (calendar?.sportAdminActivities ?? NO_PLANNING_ROWS).filter(matchesGroup), [calendar, matchesGroup])
   const hiddenCalendarActivities = calendar?.hiddenCalendarActivities ?? NO_PLANNING_ROWS
 
   useEffect(() => {
@@ -4230,22 +4279,16 @@ function CoachPlanning({ code, selectedGroups = ['ungdom_orange', 'ungdom_svart'
     const date = new Date(monday)
     date.setDate(monday.getDate() + index)
     const key = dateKey(date)
-    const matchesGroup = (item) => {
-      if (!topGroupFilter) return true
-      const itemGroups = [...new Set((Array.isArray(item.targetGroups) ? item.targetGroups : []).map(planningGroupKey).filter(Boolean))].sort()
-      const selected = [...new Set(topGroupFilter.map(planningGroupKey).filter(Boolean))].sort()
-      return itemGroups.some((value) => selected.includes(value))
-    }
     const workoutFingerprint = (item) => [item.date || item.workoutDate || '', item.title || '', item.focus || '', item.distanceMeters || '', item.durationMinutes || '', item.timeOfDay || '', Array.isArray(item.targetGroups) ? [...item.targetGroups].sort().join(',') : '', item.content || ''].join('|')
     const uniqueActivities = (items, keyFor) => { const seen = new Set(); return items.filter((item) => { const keyValue = keyFor(item); if (seen.has(keyValue)) return false; seen.add(keyValue); return true }) }
     const findLinkedWorkout = plan => linkedWorkoutForPlan(plan, workouts, key)
-    const displayPlans = calendarPlanComplements(plans.filter(item => item.date === key && !item.hiddenFromWeeklyPlanning), { workoutIds: new Set(workouts.map(item => item.id)) }).rows
-    const planned = uniqueActivities(displayPlans.filter((item) => item.date === key && matchesGroup(item)).map((item) => { const linkedWorkout = findLinkedWorkout(item); return { ...item, alternativeGroupId: item.alternativeGroupId || linkedWorkout?.alternativeGroupId || null, linkedWorkout } }), (item) => item.sourceWorkoutId ? `workout:${item.sourceWorkoutId}` : `plan:${item.date}|${item.activityType}|${item.title}|${item.focus}|${item.distanceMeters}|${item.durationMinutes}|${item.timeOfDay}|${(item.targetGroups || []).slice().sort().join(',')}`)
+    const displayPlans = calendarPlanComplements(plans.filter(item => item.date === key && matchesGroup(item) && !item.hiddenFromWeeklyPlanning), { workoutIds: new Set(workouts.map(item => item.id)) }).rows
+    const planned = uniqueActivities(displayPlans.map((item) => { const linkedWorkout = findLinkedWorkout(item); return { ...item, alternativeGroupId: item.alternativeGroupId || linkedWorkout?.alternativeGroupId || null, linkedWorkout } }), (item) => item.sourceWorkoutId ? `workout:${item.sourceWorkoutId}` : `plan:${item.date}|${item.activityType}|${item.title}|${item.focus}|${item.distanceMeters}|${item.durationMinutes}|${item.timeOfDay}|${(item.targetGroups || []).slice().sort().join(',')}`)
     const linkedIds = new Set(planned.map((item) => item.sourceWorkoutId).filter(Boolean))
     const linkedFingerprints = new Set(planned.map((item) => item.linkedWorkout).filter(Boolean).map(workoutFingerprint))
-    const published = uniqueActivities(workouts.filter((workout) => workout.date === key && !linkedIds.has(workout.id) && !linkedFingerprints.has(workoutFingerprint(workout)) && matchesGroup(workout)).map((workout) => ({ id: `workout-${workout.id}`, date: key, activityType: 'swim', title: workout.title, focus: workout.focus, distanceMeters: workout.distanceMeters, durationMinutes: workout.durationMinutes, targetGroups: workout.targetGroups, sourceWorkoutId: workout.id, alternativeGroupId: workout.alternativeGroupId || null, timeOfDay: workout.timeOfDay, linkedWorkout: workout, syncStatus: 'linked' })), (item) => `workout-fingerprint:${workoutFingerprint(item.linkedWorkout || item)}`)
+    const published = uniqueActivities(workouts.filter((workout) => workout.date === key && !linkedIds.has(workout.id) && !linkedFingerprints.has(workoutFingerprint(workout))).map((workout) => ({ id: `workout-${workout.id}`, date: key, activityType: 'swim', title: workout.title, focus: workout.focus, distanceMeters: workout.distanceMeters, durationMinutes: workout.durationMinutes, targetGroups: workout.targetGroups, sourceWorkoutId: workout.id, alternativeGroupId: workout.alternativeGroupId || null, timeOfDay: workout.timeOfDay, linkedWorkout: workout, syncStatus: 'linked' })), (item) => `workout-fingerprint:${workoutFingerprint(item.linkedWorkout || item)}`)
     const cleanCalendarTitle = (title) => String(title || 'Kalenderaktivitet').replace(/\s*(?:-|·)\s*(?:träning\s*-\s*)?(?:ungdoms?\s*(?:orange|svart)|junior)\s*$/i, '').trim() || 'Kalenderaktivitet'
-    const importedRows = sportAdminActivities.filter((activity) => activity.date === key && matchesGroup(activity)).map((activity) => ({ ...activity, calendarKey: calendarActivityKey(activity), id: `sportadmin-${activity.id}`, date: key, activityType: 'sportadmin', title: cleanCalendarTitle(activity.title), time: activity.time, location: activity.location, notes: activity.notes, targetGroups: activity.targetGroups || [], source: 'SportAdmin' }))
+    const importedRows = sportAdminActivities.filter((activity) => activity.date === key).map((activity) => ({ ...activity, calendarKey: calendarActivityKey(activity), id: `sportadmin-${activity.id}`, date: key, activityType: 'sportadmin', title: cleanCalendarTitle(activity.title), time: activity.time, location: activity.location, notes: activity.notes, targetGroups: activity.targetGroups || [], source: 'SportAdmin' }))
     // Flera kalendrar kan beskriva samma gemensamma pass. Slå ihop dem när
     // datum, klockslag och plats är samma, så att grupperna visas tillsammans.
     const importedBySlot = importedRows.reduce((all, item) => {
@@ -4289,7 +4332,7 @@ function CoachPlanning({ code, selectedGroups = ['ungdom_orange', 'ungdom_svart'
     const deduplicated = []
     const duplicateKeys = new Map()
     rawActivities.forEach((item) => {
-      const groups = [...new Set((item.targetGroups || []).map(planningGroupKey).filter(Boolean))].sort().join(',')
+      const groups = [...new Set((item.targetGroups || []).map(trainingGroupId).filter(Boolean))].sort().join(',')
       const baseKey = [item.date || key, item.activityType || '', item.distanceMeters || '', item.durationMinutes || '', groups, item.sourceWorkoutId || item.title || ''].join('|')
       // SportAdmin can have a morning and an afternoon event with identical
       // group metadata. Their clock time is therefore part of the identity;
@@ -4307,7 +4350,7 @@ function CoachPlanning({ code, selectedGroups = ['ungdom_orange', 'ungdom_svart'
     const timeOrder = (item) => item.timeOfDay === 'morning' ? 0 : item.timeOfDay === 'afternoon' ? 1 : 2
     const activities = deduplicated.sort((a, b) => timeOrder(a) - timeOrder(b) || String(a.time || '').localeCompare(String(b.time || '')) || activityRank(b) - activityRank(a))
     return { date, key, activities }
-  }), [group, monday, plans, workouts, sportAdminActivities, topGroupFilter])
+  }), [group, monday, plans, workouts, sportAdminActivities, matchesGroup])
   const totalMeters = amountRangeLabel(planningAmountRange(days.flatMap((day) => day.activities.filter((item) => item.activityType === 'swim')), 'distanceMeters'))
   const totalMinutes = amountRangeLabel(planningAmountRange(days.flatMap((day) => day.activities), 'durationMinutes'))
   const removePass = ({ planId, workoutId }) => {
@@ -4355,7 +4398,6 @@ function CoachPlanning({ code, selectedGroups = ['ungdom_orange', 'ungdom_svart'
     setWeekOffset(Math.round((targetMonday - baseMonday) / (7 * 24 * 60 * 60 * 1000)))
     setPlanningView('week')
   }
-  const cycleMatchesGroups = (item) => !topGroupFilter || !item.targetGroups?.length || item.targetGroups.some((value) => topGroupFilter.includes(value))
   const closeWorkout = () => {
     setWorkoutToEdit(null)
     setPlanningRevision(value => value + 1)
@@ -4385,12 +4427,12 @@ function CoachPlanning({ code, selectedGroups = ['ungdom_orange', 'ungdom_svart'
       {week?.plans && <>
       <HiddenCompetitionPlans code={code} request={apiRequest} plans={plans} onSaved={savePlan}
         from={days[0].key} to={days[6].key} groups={selectedGroups} groupLabels={Object.fromEntries(availableGroups)} />
-      <div className="planning-summary"><CoachCategorizedCard id="planned-meters"><div><strong>{totalMeters ? totalMeters.toLocaleString('sv-SE') : '–'}</strong><span>simmetrar</span></div></CoachCategorizedCard><CoachCategorizedCard id="planned-minutes"><div><strong>{totalMinutes || '–'}</strong><span>minuter</span></div></CoachCategorizedCard><CoachCategorizedCard id="planned-activities"><div><strong>{days.reduce((sum, day) => sum + groupSwimOccasions(day.activities).length, 0)}</strong><span>aktiviteter</span></div></CoachCategorizedCard></div><div className="planning-day-list">{days.map((day) => <PlanningPastDay key={day.key} date={day.key} past={day.key < currentDay} defer><article className={`planning-day${day.activities.length ? ' has-workout' : ''}${day.key < currentDay ? ' is-past' : ''}${day.key === currentDay ? ' is-today' : ''}`} key={day.key}><header><div><strong>{day.date.toLocaleDateString('sv-SE', { weekday: 'long' })}</strong><small>{day.date.toLocaleDateString('sv-SE', { day: 'numeric', month: 'long' })}{day.key === currentDay && <b className="planning-today-label">Idag</b>}</small></div><div className="planning-day-actions"><PlanningEditButton code={code} calendarActivities={sportAdminActivities} date={day.key} group={group} onSaved={(saved) => setPlans((current) => [...current, saved])} label="+ Lägg till" /><PlanningDayDeleteButton code={code} date={day.key} onDeleted={() => setPlans((current) => current.filter((item) => item.date !== day.key))} /></div></header>{day.activities.length ? groupSwimOccasions(day.activities).map((occasion) => <SwimOccasion key={occasion.key} occasion={occasion}>{occasion.items.map((plan) => <div className="planning-workout" key={plan.id}><div className="planning-activity-title"><span className={`planning-type planning-type-${plan.activityType}`}>{typeLabel(plan.activityType)}</span><h2>{plan.title}</h2></div>{plan.focus && <span className="workout-focus-pill">{focusLabel(plan.focus)}</span>}<div className="workout-library-stats">{plan.distanceMeters && <span>{Number(plan.distanceMeters).toLocaleString('sv-SE')} m</span>}{plan.durationMinutes && <span>{plan.durationMinutes} min</span>}{plan.location && <span>{plan.location}</span>}</div>{plan.notes && <p>{plan.notes}</p>}<PlanningEditButton code={code} calendarActivities={sportAdminActivities} plan={plan} date={day.key} group={group} onSaved={(saved) => setPlans((current) => [...current.filter((item) => item.id !== saved.id), saved])} /><PlanningPassDeleteButton code={code} plan={plan} onDeleted={removePass} /><CompetitionPlanVisibilityButton code={code} request={apiRequest} plan={plan} onSaved={savePlan} /><CalendarVisibilityButton code={code} activities={plan.calendarItems || (plan.source === 'SportAdmin' ? [plan] : [])} /></div>)}</SwimOccasion>) : <p className="planning-empty">Ingen aktivitet planerad</p>}</article></PlanningPastDay>)}</div></>}
+      <div className="planning-summary"><CoachCategorizedCard id="planned-meters"><div><strong>{totalMeters ? totalMeters.toLocaleString('sv-SE') : '–'}</strong><span>simmetrar</span></div></CoachCategorizedCard><CoachCategorizedCard id="planned-minutes"><div><strong>{totalMinutes || '–'}</strong><span>minuter</span></div></CoachCategorizedCard><CoachCategorizedCard id="planned-activities"><div><strong>{days.reduce((sum, day) => sum + groupSwimOccasions(day.activities).length, 0)}</strong><span>aktiviteter</span></div></CoachCategorizedCard></div><div className="planning-day-list">{days.map((day) => <PlanningPastDay key={day.key} date={day.key} past={day.key < currentDay} defer><article className={`planning-day${day.activities.length ? ' has-workout' : ''}${day.key < currentDay ? ' is-past' : ''}${day.key === currentDay ? ' is-today' : ''}`} key={day.key}><header><div><strong>{day.date.toLocaleDateString('sv-SE', { weekday: 'long' })}</strong><small>{day.date.toLocaleDateString('sv-SE', { day: 'numeric', month: 'long' })}{day.key === currentDay && <b className="planning-today-label">Idag</b>}</small></div><div className="planning-day-actions"><PlanningEditButton availableGroups={availableGroups} code={code} calendarActivities={sportAdminActivities} date={day.key} group={group} onSaved={(saved) => setPlans((current) => [...current, saved])} label="+ Lägg till" />{allSwimmers && <PlanningDayDeleteButton code={code} date={day.key} onDeleted={() => setPlans((current) => current.filter((item) => item.date !== day.key))} />}</div></header>{day.activities.length ? groupSwimOccasions(day.activities).map((occasion) => <SwimOccasion key={occasion.key} occasion={occasion}>{occasion.items.map((plan) => <div className="planning-workout" key={plan.id}><div className="planning-activity-title"><span className={`planning-type planning-type-${plan.activityType}`}>{typeLabel(plan.activityType)}</span><h2>{plan.title}</h2></div>{plan.focus && <span className="workout-focus-pill">{focusLabel(plan.focus)}</span>}<div className="workout-library-stats">{plan.distanceMeters && <span>{Number(plan.distanceMeters).toLocaleString('sv-SE')} m</span>}{plan.durationMinutes && <span>{plan.durationMinutes} min</span>}{plan.location && <span>{plan.location}</span>}</div>{plan.notes && <p>{plan.notes}</p>}<PlanningEditButton availableGroups={availableGroups} code={code} calendarActivities={sportAdminActivities} plan={plan} date={day.key} group={group} onSaved={(saved) => setPlans((current) => [...current.filter((item) => item.id !== saved.id), saved])} /><PlanningPassDeleteButton code={code} plan={plan} onDeleted={removePass} /><CompetitionPlanVisibilityButton code={code} request={apiRequest} plan={plan} onSaved={savePlan} /><CalendarVisibilityButton code={code} activities={plan.calendarItems || (plan.source === 'SportAdmin' ? [plan] : [])} /></div>)}</SwimOccasion>) : <p className="planning-empty">Ingen aktivitet planerad</p>}</article></PlanningPastDay>)}</div></>}
       {calendar?.hiddenCalendarActivities && <HiddenCalendarActivities code={code} activities={hiddenCalendarActivities} from={days[0].key} to={days[6].key} groups={selectedGroups} groupLabels={Object.fromEntries(availableGroups)} />}
     </>}
     {planningView !== 'week' && <><div className="planning-cycle-intro"><div><strong>{planningView === 'term' ? 'Sätt riktningen för säsongen' : 'Dela upp terminen i träningsfaser'}</strong><p>{planningView === 'term' ? 'Terminen ramar in helheten. Träningsblocken och veckopassen ligger kvar under den.' : 'Blocken kan till exempel vara uppbyggnad, tävlingsspecifik träning eller återhämtning.'}</p></div><button className="primary-button" disabled={!cyclesAvailable} onClick={() => planningView === 'term' ? startCycleDraft('term') : (cycles.find((item) => item.type === 'term') ? startCycleDraft('block', cycles.find((item) => item.type === 'term')) : setCycleError('Skapa en termin först så kan träningsblocken kopplas till den.'))}>＋ {planningView === 'term' ? 'Ny termin' : 'Nytt träningsblock'}</button></div>{cyclesLoading && <p className="empty" role="status">Hämtar terminer och träningsblock…</p>}
     {cyclesLoadError && <p className="form-error" role="alert">{cyclesLoadError} <button type="button" className="text-button" onClick={() => setCyclesRevision(value => value + 1)}>Försök igen</button></p>}{cycleError && !cycleDraft && <p className="form-error">{cycleError}</p>}{cycleDraft && <form className="planning-cycle-form" onSubmit={saveCycle}><div className="planning-cycle-form-heading"><div><span>{cycleDraft.type === 'term' ? 'TERMINSPLAN' : 'TRÄNINGSBLOCK'}</span><h2>{cycleDraft.id ? 'Redigera period' : cycleDraft.type === 'term' ? 'Planera en termin' : 'Lägg in ett träningsblock'}</h2></div><button type="button" className="text-button" onClick={() => setCycleDraft(null)}>Stäng</button></div><div className="planning-cycle-fields"><label>Namn<input required maxLength="100" value={cycleDraft.name} onChange={(event) => setCycleDraft({ ...cycleDraft, name: event.target.value })} placeholder={cycleDraft.type === 'term' ? 'Hösttermin 2026' : 'Uppbyggnad · aerob kapacitet'} /></label><label>Startdatum<input required type="date" value={cycleDraft.startDate} onChange={(event) => setCycleDraft({ ...cycleDraft, startDate: event.target.value })} /></label><label>Slutdatum<input required type="date" value={cycleDraft.endDate} onChange={(event) => setCycleDraft({ ...cycleDraft, endDate: event.target.value })} /></label><label>Fas<select value={cycleDraft.phase} onChange={(event) => setCycleDraft({ ...cycleDraft, phase: event.target.value })}>{cyclePhases.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label><label>Fokus<input value={cycleDraft.focus} maxLength="160" onChange={(event) => setCycleDraft({ ...cycleDraft, focus: event.target.value })} placeholder="Ex. aerob kapacitet och teknik" /></label><label>Mål<textarea value={cycleDraft.goal} maxLength="500" onChange={(event) => setCycleDraft({ ...cycleDraft, goal: event.target.value })} placeholder="Vad vill ni att gruppen ska utveckla under perioden?" /></label><label className="wide">Anteckningar<textarea value={cycleDraft.notes} maxLength="2000" onChange={(event) => setCycleDraft({ ...cycleDraft, notes: event.target.value })} placeholder="Valfri information till tränarteamet" /></label></div><fieldset className="competition-form"><legend>Berörda grupper</legend><div className="competition-group-checkboxes">{availableGroups.map(([value, label]) => <label key={value}><input type="checkbox" checked={cycleDraft.targetGroups.includes(value)} onChange={(event) => setCycleDraft({ ...cycleDraft, targetGroups: event.target.checked ? [...cycleDraft.targetGroups, value] : cycleDraft.targetGroups.filter((item) => item !== value) })} />{label}</label>)}</div></fieldset>{cycleError && <p className="form-error">{cycleError}</p>}<div className="planning-cycle-form-actions"><button type="button" className="secondary-button" onClick={() => setCycleDraft(null)}>Avbryt</button><button className="primary-button" disabled={cycleSaving || !cyclesAvailable}>{cycleSaving ? 'Sparar…' : 'Spara planering'}</button></div></form>}
-    {(planningView === 'term' ? cycles.filter((item) => item.type === 'term' && cycleMatchesGroups(item)) : cycles.filter((item) => item.type === 'block' && cycleMatchesGroups(item))).map((cycle) => { const term = cycle.type === 'term' ? cycle : cycles.find((item) => item.id === cycle.parentId); const blocks = cycles.filter((item) => item.type === 'block' && item.parentId === (cycle.type === 'term' ? cycle.id : cycle.parentId) && cycleMatchesGroups(item)); const shownBlocks = cycle.type === 'term' ? blocks : [cycle]; return <article className={`planning-cycle-card planning-cycle-${cycle.type}`} key={cycle.id}><header><div><span className="planning-cycle-kicker">{cycle.type === 'term' ? 'MACROCYKEL · TERMIN' : 'MESOCYKEL · TRÄNINGSBLOCK'}</span><h2>{cycle.name}</h2><small>{cycleDateLabel(cycle.startDate, cycle.endDate)}</small></div><div className="planning-cycle-actions"><button className="text-button" onClick={() => startCycleDraft(cycle.type, term, cycle)}>Redigera</button><button className="text-button" onClick={() => deleteCycle(cycle)}>Ta bort</button></div></header>{cycle.type === 'term' && <div className="planning-term-progress"><span>{blocks.length} träningsblock</span><button className="secondary-button" onClick={() => startCycleDraft('block', cycle)}>＋ Lägg till block</button></div>}{cycle.focus && <p><strong>Fokus:</strong> {cycle.focus}</p>}{cycle.goal && <p><strong>Mål:</strong> {cycle.goal}</p>}{cycle.notes && <p className="planning-cycle-notes">{cycle.notes}</p>}{cycle.targetGroups.length > 0 && <div className="planning-group-pills">{cycle.targetGroups.map((value) => <span key={value}>{groupLabel(value)}</span>)}</div>}{cycle.type === 'term' && <div className="planning-block-list">{shownBlocks.map((block) => <div className="planning-block-row" key={block.id}><div><span className={`planning-phase phase-${block.phase}`}>{cyclePhases.find(([value]) => value === block.phase)?.[1] || 'Uppbyggnad'}</span><strong>{block.name}</strong><small>{cycleDateLabel(block.startDate, block.endDate)}{block.focus ? ` · ${block.focus}` : ''}</small></div><button className="text-button" onClick={() => selectCycleWeek(block.startDate)}>Visa veckor →</button></div>)}{!blocks.length && <p className="planning-empty">Lägg till träningsblock när terminsriktningen är på plats.</p>}</div>}{cycle.type === 'block' && <button className="secondary-button" onClick={() => selectCycleWeek(cycle.startDate)}>Öppna veckoplaneringen →</button>}</article>})}{cyclesAvailable && !cycles.some((item) => item.type === (planningView === 'term' ? 'term' : 'block') && cycleMatchesGroups(item)) && <div className="planning-cycle-empty"><span>🧭</span><h2>{planningView === 'term' ? 'Börja med terminsriktningen' : 'Inga träningsblock ännu'}</h2><p>{planningView === 'term' ? 'Skapa en gemensam ram för perioden. Därefter kan du dela upp den i block och lägga de konkreta passen i veckoplaneringen.' : 'Träningsblocken placeras inom en termin och beskriver periodens fokus och mål.'}</p></div>}</>}
+    {(planningView === 'term' ? cycles.filter((item) => item.type === 'term' && matchesGroup(item)) : cycles.filter((item) => item.type === 'block' && matchesGroup(item))).map((cycle) => { const term = cycle.type === 'term' ? cycle : cycles.find((item) => item.id === cycle.parentId); const blocks = cycles.filter((item) => item.type === 'block' && item.parentId === (cycle.type === 'term' ? cycle.id : cycle.parentId) && matchesGroup(item)); const shownBlocks = cycle.type === 'term' ? blocks : [cycle]; return <article className={`planning-cycle-card planning-cycle-${cycle.type}`} key={cycle.id}><header><div><span className="planning-cycle-kicker">{cycle.type === 'term' ? 'MACROCYKEL · TERMIN' : 'MESOCYKEL · TRÄNINGSBLOCK'}</span><h2>{cycle.name}</h2><small>{cycleDateLabel(cycle.startDate, cycle.endDate)}</small></div><div className="planning-cycle-actions"><button className="text-button" onClick={() => startCycleDraft(cycle.type, term, cycle)}>Redigera</button><button className="text-button" onClick={() => deleteCycle(cycle)}>Ta bort</button></div></header>{cycle.type === 'term' && <div className="planning-term-progress"><span>{blocks.length} träningsblock</span><button className="secondary-button" onClick={() => startCycleDraft('block', cycle)}>＋ Lägg till block</button></div>}{cycle.focus && <p><strong>Fokus:</strong> {cycle.focus}</p>}{cycle.goal && <p><strong>Mål:</strong> {cycle.goal}</p>}{cycle.notes && <p className="planning-cycle-notes">{cycle.notes}</p>}{cycle.targetGroups.length > 0 && <div className="planning-group-pills">{cycle.targetGroups.map((value) => <span key={value}>{groupLabel(value)}</span>)}</div>}{cycle.type === 'term' && <div className="planning-block-list">{shownBlocks.map((block) => <div className="planning-block-row" key={block.id}><div><span className={`planning-phase phase-${block.phase}`}>{cyclePhases.find(([value]) => value === block.phase)?.[1] || 'Uppbyggnad'}</span><strong>{block.name}</strong><small>{cycleDateLabel(block.startDate, block.endDate)}{block.focus ? ` · ${block.focus}` : ''}</small></div><button className="text-button" onClick={() => selectCycleWeek(block.startDate)}>Visa veckor →</button></div>)}{!blocks.length && <p className="planning-empty">Lägg till träningsblock när terminsriktningen är på plats.</p>}</div>}{cycle.type === 'block' && <button className="secondary-button" onClick={() => selectCycleWeek(cycle.startDate)}>Öppna veckoplaneringen →</button>}</article>})}{cyclesAvailable && !cycles.some((item) => item.type === (planningView === 'term' ? 'term' : 'block') && matchesGroup(item)) && <div className="planning-cycle-empty"><span>🧭</span><h2>{planningView === 'term' ? 'Börja med terminsriktningen' : 'Inga träningsblock ännu'}</h2><p>{planningView === 'term' ? 'Skapa en gemensam ram för perioden. Därefter kan du dela upp den i block och lägga de konkreta passen i veckoplaneringen.' : 'Träningsblocken placeras inom en termin och beskriver periodens fokus och mål.'}</p></div>}</>}
   </section>
 }
 
@@ -4704,11 +4746,11 @@ function CompetitionProgramPanel({ code, competition, canManage = false }) {
   </details>
 }
 
-function CompetitionCalendar({ code, profiles, availableGroups, onOpenSubmissions, canManageCompetitionPrograms = false }) {
-  return <CompetitionCalendarView code={code} profiles={profiles} availableGroups={availableGroups} request={apiRequest} today={todayKey()} onOpenSubmissions={onOpenSubmissions} renderProgram={(competition) => <CompetitionProgramPanel code={code} competition={competition} canManage={canManageCompetitionPrograms} />} />
+function CompetitionCalendar({ filter, code, profiles, availableGroups, onOpenSubmissions, canManageCompetitionPrograms = false }) {
+  return <CompetitionCalendarView filter={filter} code={code} profiles={profiles} availableGroups={availableGroups} request={apiRequest} today={todayKey()} onOpenSubmissions={onOpenSubmissions} renderProgram={(competition) => <CompetitionProgramPanel code={code} competition={competition} canManage={canManageCompetitionPrograms} />} />
 }
 
-function PlanningEditButton({ code, plan, date, group, calendarActivities = [], calendarActivity = null, onSaved, onDetached, onOpenWorkout, label = 'Redigera' }) {
+function PlanningEditButton({ availableGroups, code, plan, date, group, calendarActivities = [], calendarActivity = null, onSaved, onDetached, onOpenWorkout, label = 'Redigera' }) {
   const [open, setOpen] = useState(false)
   const [form, setForm] = useState(null)
   const [customDistance, setCustomDistance] = useState(false)
@@ -4773,12 +4815,12 @@ function PlanningEditButton({ code, plan, date, group, calendarActivities = [], 
     } catch (error) { setSaveError(error.message || 'Planeringen kunde inte sparas.') }
     finally { setSaving(false) }
   }
-  if (plan?.source === 'SportAdmin') return <div className="sportadmin-planning-meta">{plan.time || plan.location ? <small>{plan.time ? `⏰ ${plan.time}` : ''}{plan.location ? ` · ${plan.location}` : ''}</small> : null}<div className="planning-group-pills">{plan.targetGroups?.length ? plan.targetGroups.map((value) => <span className="planning-type" key={value}>{({ ungdom_orange: 'Orange', ungdom_svart: 'Svart', junior: 'Junior' }[value] || value)}</span>) : <span className="planning-type">Alla grupper</span>}</div><PlanningEditButton code={code} date={date} group={group} calendarActivities={calendarActivities} calendarActivity={plan} onSaved={onSaved} label="＋ Lägg till pass här" /></div>
+  if (plan?.source === 'SportAdmin') return <div className="sportadmin-planning-meta">{plan.time || plan.location ? <small>{plan.time ? `⏰ ${plan.time}` : ''}{plan.location ? ` · ${plan.location}` : ''}</small> : null}<div className="planning-group-pills">{plan.targetGroups?.length ? plan.targetGroups.map((value) => <span className="planning-type" key={value}>{({ ungdom_orange: 'Orange', ungdom_svart: 'Svart', junior: 'Junior' }[value] || value)}</span>) : <span className="planning-type">Alla grupper</span>}</div><PlanningEditButton availableGroups={availableGroups} code={code} date={date} group={group} calendarActivities={calendarActivities} calendarActivity={plan} onSaved={onSaved} label="＋ Lägg till pass här" /></div>
   return <>
     <div className="planning-group-pills">{plan?.targetGroups?.length ? plan.targetGroups.map((value) => <span className="planning-type" key={value}>{({ ungdom_orange: 'Orange', ungdom_svart: 'Svart', junior: 'Junior' }[value] || value)}</span>) : null}</div>
     <button type="button" className="text-button" onClick={() => openEditor()}>{label}</button>
     {plan?.linkedWorkout && <button type="button" className="text-button" onClick={() => openEditor(true)}>Ändra kalenderkoppling</button>}
-    <PlanningFoundation plans={plan?.foundationPlans} renderEditor={base => <PlanningEditButton code={code} plan={base} date={date} group={group} calendarActivities={calendarActivities} onSaved={onSaved} label="Redigera grundplan" />} />
+    <PlanningFoundation plans={plan?.foundationPlans} renderEditor={base => <PlanningEditButton availableGroups={availableGroups} code={code} plan={base} date={date} group={group} calendarActivities={calendarActivities} onSaved={onSaved} label="Redigera grundplan" />} />
     {open && form && <div className="planning-editor-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && setOpen(false)}>
       <form className="planning-editor" onSubmit={save}>
         <div className="planning-editor-head"><h2>{calendarOnly ? `Kalenderkoppling · ${plan.title}` : plan ? 'Redigera aktivitet' : 'Lägg till aktivitet'}</h2><button type="button" className="text-button" onClick={() => setOpen(false)}>Stäng</button></div>
@@ -4803,7 +4845,7 @@ function PlanningEditButton({ code, plan, date, group, calendarActivities = [], 
           {customDistance && <label>Egen distans<input type="number" min="1" max="50000" step="1" required inputMode="numeric" value={form.distanceMeters} onChange={(event) => setForm((current) => ({ ...current, distanceMeters: event.target.value ? Number(event.target.value) : '' }))} placeholder="Ange meter" /></label>}
         </>}
         <label>Tidsåtgång<select value={form.durationMinutes} onChange={(event) => setForm({ ...form, durationMinutes: event.target.value })}><option value="">Välj tid</option><option value="60">1 timme</option><option value="90">1,5 timmar</option><option value="120">2 timmar</option></select></label>
-        <fieldset className="planning-editor-wide"><legend>Berörda grupper</legend><div className="competition-group-checkboxes">{[['ungdom_orange', 'Ungdom Orange'], ['ungdom_svart', 'Ungdom Svart'], ['junior', 'Junior']].map(([value, text]) => <label key={value}><input type="checkbox" checked={form.targetGroups.includes(value)} onChange={(event) => setForm({ ...form, targetGroups: event.target.checked ? [...form.targetGroups, value] : form.targetGroups.filter((item) => item !== value) })} />{text}</label>)}</div></fieldset>
+        <fieldset className="planning-editor-wide"><legend>Berörda grupper</legend><div className="competition-group-checkboxes">{availableGroups.map(([value, text]) => <label key={value}><input type="checkbox" checked={form.targetGroups.includes(value)} onChange={(event) => setForm({ ...form, targetGroups: event.target.checked ? [...form.targetGroups, value] : form.targetGroups.filter((item) => item !== value) })} />{text}</label>)}</div></fieldset>
         <label className="planning-editor-wide">Kommentar eller plats<textarea rows={2} value={form.notes} onChange={(event) => setForm({ ...form, notes: event.target.value })} /></label></div>}
         {saveError && <p className="form-error" role="alert">{saveError}</p>}
         <button className="primary-button" type="submit" disabled={saving}>{saving ? 'Sparar planering…' : 'Spara planering'}</button>
@@ -4863,7 +4905,7 @@ function PlanningDetachButton({ code, plan, onDetached }) {
   return <button type="button" className="text-button planning-detach-button" onClick={detach} title="Koppla loss passet från grundplaneringen">Koppla loss pass</button>
 }
 
-function WorkoutLibrary({ code }) {
+function WorkoutLibrary({ code, filter, availableGroups }) {
   const [library, setLibrary] = useState(null)
   const [loadError, setLoadError] = useState('')
   const [filters, setFilters] = useState(DEFAULT_WORKOUT_LIBRARY_FILTERS)
@@ -4885,10 +4927,10 @@ function WorkoutLibrary({ code }) {
     try { await apiRequest(`/api/workouts?id=${encodeURIComponent(workout.id)}&date=${encodeURIComponent(workout.date)}`, code, { method: 'DELETE' }); await load() } catch (error) { window.alert(error.message) }
   }
   const today = todayKey()
-  const workouts = library?.workouts || []
+  const workouts = (library?.workouts || []).filter(filter.matchesActivity)
   const visible = selectLibraryWorkouts(workouts, library?.feedback, filters, today)
   const libraryError = loadError || (library && !library.feedback ? 'Kunde inte hämta passomdömena.' : '')
-  if (editingWorkout) return <section className="workout-library-edit"><button className="back-button inline" onClick={() => { setEditingWorkout(null); load() }}>← Tillbaka till passbiblioteket</button><WorkoutEditor code={code} initialWorkout={editingWorkout} onClose={() => { setEditingWorkout(null); load() }} /></section>
+  if (editingWorkout) return <section className="workout-library-edit"><button className="back-button inline" onClick={() => { setEditingWorkout(null); load() }}>← Tillbaka till passbiblioteket</button><WorkoutEditor code={code} selectedGroups={filter.groups} availableGroups={availableGroups} initialWorkout={editingWorkout} onClose={() => { setEditingWorkout(null); load() }} /></section>
   return <section className="workout-library">
     <div className="period-heading"><div><p className="eyebrow">Träningspass och tävlingspass</p><h1>Passbibliotek</h1></div><div className="big-count" role="status" aria-atomic="true"><strong>{library ? visible.length : '–'}</strong><span>pass</span></div></div>
     <WorkoutLibraryFilters workouts={workouts} filters={filters} setFilters={setFilters} />
@@ -4933,7 +4975,9 @@ function CompetitionResultsTempus({ profiles, results: rawResults, loading, sync
 }
 
 function CompetitionResults({ profiles, code, accountRole, restricted }) {
-  const [results, setResults] = useState([])
+  const [allResults, setResults] = useState([])
+  const profileIds = new Set(profiles.map(profile => profile.id))
+  const results = allResults.filter(result => profileIds.has(result.profile_id))
   const [lastSyncedAt, setLastSyncedAt] = useState(null)
   const [loading, setLoading] = useState(true)
   const [syncTarget, setSyncTarget] = useState(null)
@@ -5339,8 +5383,10 @@ function CoachGoalCard({ goal, code, owner, entry, setFeedback, updateGoal, upda
   </article>
 }
 
-function CoachGoals({ code, profiles, groups = [], aiEnabled = true, initialProfileId = '', initialGoalId = '', initialCreate = false, navigationKey = 0 }) {
-  const [goals, setGoals] = useState([])
+function CoachGoals({ code, profiles, filterOwners = false, groups = [], aiEnabled = true, initialProfileId = '', initialGoalId = '', initialCreate = false, navigationKey = 0 }) {
+  const [allGoals, setGoals] = useState([])
+  const rosterIds = useMemo(() => new Set(profiles.map(profile => profile.id)), [profiles])
+  const goals = useMemo(() => filterOwners ? allGoals.filter(goal => rosterIds.has(goal.profileId)) : allGoals, [allGoals, filterOwners, rosterIds])
   const [goalLoad, setGoalLoad] = useState('loading')
   const titleField = useRef(null)
   const groupNames = new Map(groups)
@@ -5606,7 +5652,7 @@ function WorkoutEditor({ code, aiEnabled = true, initialWorkout = null, onClose,
   const generatingRef = useRef(false)
   const [generationResult, setGenerationResult] = useState(null)
   const [generator, setGenerator] = useState({ focus: 'fart', distanceMeters: 4000, durationMinutes: 90, rpe: '6–7', groups: selectedGroups.length ? selectedGroups : availableGroups.map(([value]) => value), request: '', innovationLevel: 2 })
-  const visibleExistingWorkouts = existingWorkouts.filter(workout => workout.date === date && (selectedGroups.length === availableGroups.length || workout.targetGroups?.some(group => selectedGroups.includes(group))))
+  const visibleExistingWorkouts = existingWorkouts.filter(workout => workout.date === date && matchesCoachGroups(workout, selectedGroups))
   const closeSourcePanel = () => setSourcePanel(null)
   const loadLibrary = async () => {
     setSourcePanel('library')
@@ -5656,7 +5702,7 @@ function WorkoutEditor({ code, aiEnabled = true, initialWorkout = null, onClose,
     setExistingWorkouts((current) => [...current.filter((item) => !data.workouts.some((saved) => saved.id === item.id)), ...data.workouts])
     setDate(publication.date); setForm(data.workouts[0]); setPublishedAlternatives(data.workouts.length); setSaved(true); setGenerationResult(null); setWorkbookImport(null)
   }
-  const rankedLibrary = useMemo(() => rankWorkoutLibrary(library?.workouts || [], library?.feedback, criteria, focusPreference), [library, criteria, focusPreference])
+  const rankedLibrary = useMemo(() => rankWorkoutLibrary((library?.workouts || []).filter(item => matchesCoachGroups(item, selectedGroups)), library?.feedback, criteria, focusPreference), [library, criteria, focusPreference, selectedGroups])
   const matchingLibrary = useMemo(() => {
     const search = librarySearch.trim().toLocaleLowerCase('sv-SE')
     return search ? rankedLibrary.filter((workout) => `${workout.title} ${WORKOUT_FOCUSES.find(([value]) => value === workout.focus)?.[1] || workout.focus} ${workout.date}`.toLocaleLowerCase('sv-SE').includes(search)) : rankedLibrary
@@ -6129,7 +6175,7 @@ function SwimmerStrengthProgramCard({ profile, training, code, onChanged, progra
   </details>
 }
 
-function Swimmers({ profiles, pendingProfiles, onProfilesChange, responses, code, competitions, aiEnabled = true, accountRole = 'coach', goalsEnabled = true, flightModule, talkModule, gameModule, initialProfileId = '', onOpenGoal, onCreateGoal, onOpenTalk }) {
+function Swimmers({ availableGroups, profiles, pendingProfiles, onProfilesChange, responses, code, competitions, aiEnabled = true, accountRole = 'coach', goalsEnabled = true, flightModule, talkModule, gameModule, initialProfileId = '', onOpenGoal, onCreateGoal, onOpenTalk }) {
   const [assistantProfile, setAssistantProfile] = useState(null)
   const [reset, setReset] = useState(null)
   const [search, setSearch] = useState('')
@@ -6357,7 +6403,7 @@ function Swimmers({ profiles, pendingProfiles, onProfilesChange, responses, code
             <details className="profile-tools profile-settings"><summary>⚙️ Profilinställningar</summary><div>
               <small className="profile-settings-section-title">Träningsprofil</small>
               <div className="tempus-edit"><div><strong>Tempus-ID</strong><small>{profile.tempusId ? 'Används i Tävlingsresultat' : 'Lägg till för att koppla resultat'}</small></div><form onSubmit={(event) => { event.preventDefault(); const value = event.currentTarget.elements.tempusId.value.trim(); apiRequest('/api/profiles', code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'set-tempus-id', profileId: profile.id, tempusId: value }) }).then(() => onProfilesChange()).catch((error) => window.alert(error.message)) }}><label><input name="tempusId" inputMode="numeric" pattern="[0-9]{1,12}" maxLength="12" defaultValue={profile.tempusId || ''} placeholder="t.ex. 273688" /></label><button type="submit">Spara</button></form></div>
-              <div className="tempus-edit"><div><strong>Träningsgrupp</strong><small>Styr vilka pass simmaren ser</small></div><label><select value={profile.trainingGroup || ''} onChange={(event) => saveGroup(profile, event.target.value)}><option value="">Ingen grupp</option><option value="ungdom_orange">Ungdom Orange</option><option value="ungdom_svart">Ungdom Svart</option><option value="junior">Junior</option></select></label>{groupStatus[profile.id] && <small>{groupStatus[profile.id]}</small>}</div>
+              <div className="tempus-edit"><div><strong>Träningsgrupp</strong><small>Styr vilka pass simmaren ser</small></div><label><select value={profile.trainingGroup || ''} onChange={(event) => saveGroup(profile, event.target.value)}><option value="">Utan grupp</option>{availableGroups.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>{groupStatus[profile.id] && <small>{groupStatus[profile.id]}</small>}</div>
               <SwimmerSpecialtyEditor profile={profile} code={code} onSaved={() => onProfilesChange()} />
               <small className="profile-settings-section-title divided">AI-stöd</small>
               <div className="ai-profile-setting"><section><strong>Simkoll-assistenten</strong><small>{aiEnabled ? (profile.assistantEnabled === false ? 'Avstängd för simmaren.' : 'Påslagen för simmaren.') : 'AI-stöd är avstängt globalt i inställningarna.'}</small><button type="button" disabled={!aiEnabled} onClick={async () => { try { await apiRequest('/api/profiles', code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'set-assistant-status', profileId: profile.id, enabled: profile.assistantEnabled === false }) }); await onProfilesChange() } catch (error) { window.alert(error.message) } }}>{profile.assistantEnabled === false ? 'Aktivera assistenten' : 'Stäng av assistenten'}</button></section><section><strong>Personlig AI-analys</strong><small>{profile.aiAnalysisStatus === 'approved' ? 'På för simmaren. Tränaren skapar eller uppdaterar analysen under Visa statistik; simmaren kan läsa den sparade analysen.' : profile.aiAnalysisStatus === 'pending' ? 'Godkännande inväntas. Ingen analys skapas eller visas för simmaren ännu.' : profile.aiAnalysisStatus === 'revoked' ? 'Avstängd. Simmaren kan inte se sin personliga analys.' : 'Avstängd. Inhämta först vårdnadshavarens godkännande enligt klubbens rutin.'}</small>{profile.aiAnalysisStatus === 'approved' ? <button type="button" onClick={async () => { try { await apiRequest('/api/profiles', code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'set-ai-analysis-status', profileId: profile.id, status: 'revoked' }) }); await onProfilesChange() } catch (error) { window.alert(error.message) } }}>Stäng av analysen för simmaren</button> : <button type="button" onClick={async () => { if (!window.confirm('Har vårdnadshavarens godkännande hämtats in enligt klubbens rutin? När du aktiverar detta kan simmaren läsa en analys som tränaren skapar. Aktiveringen i sig kör ingen AI-analys och kostar inget.')) return; try { await apiRequest('/api/profiles', code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'set-ai-analysis-status', profileId: profile.id, status: 'approved' }) }); await onProfilesChange() } catch (error) { window.alert(error.message) } }}>Aktivera analys för simmaren</button>}{profile.aiAnalysisStatus !== 'approved' && <small>Ingen förfrågan skickas automatiskt. Aktivera först när godkännandet är inhämtat.</small>}</section></div>

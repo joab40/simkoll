@@ -176,3 +176,33 @@ test('both routes to today’s workout withhold details until yesterday is compl
   checkedInToday = false
   assert.equal((await call({})).data.locked, true)
 })
+
+test('shared and separate passes on the same day follow the swimmer group on cards, week and direct links', async t => {
+  let group = 'ungdom_svart'
+  const id = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
+  const rows = [
+    { id, target_groups: ['junior'] },
+    { id: 'both', target_groups: ['junior', 'ungdom_svart'] },
+    { id: 'black', target_groups: ['ungdom_svart'] },
+    { id: 'general', target_groups: [] },
+  ].map(item => ({ ...item, workout_date: today, title: item.id }))
+  t.mock.method(globalThis, 'fetch', async raw => {
+    const url = new URL(raw)
+    switch (url.pathname.split('/').at(-1)) {
+      case 'profile_sessions': return json([{ profile_id: profileId }])
+      case 'profiles': return json([{ id: profileId, training_group: group }])
+      case 'daily_workouts': return json(url.searchParams.has('id') ? rows.slice(0, 1) : rows)
+      case 'workout_unlocks': return json([{ profile_id: profileId }])
+      default: return json([])
+    }
+  })
+  for (const [value, expected] of [['ungdom_svart', ['both', 'black', 'general']], ['junior', [id, 'both', 'general']], [null, ['general']]]) {
+    group = value
+    for (const query of [{ date: today }, { planningWeek: monday }]) {
+      const result = await call(query)
+      assert.equal(result.code, 200)
+      assert.deepEqual(result.data.workouts.map(item => item.id), expected)
+    }
+    assert.equal((await call({ planningWorkout: id })).code, value === 'junior' ? 200 : 404)
+  }
+})

@@ -1,4 +1,5 @@
-import React, { useEffect, useRef } from 'react'
+import { UNASSIGNED } from '../shared/coach-group-filter.js'
+import React, { useEffect, useRef, useState } from 'react'
 import { coachMessageBadge } from './coach-message-badge.js'
 import { groupMenuOffset } from './coach-group-menu-position.js'
 import './coach-header.css'
@@ -58,8 +59,20 @@ function CoachMessageMenu({ count, groups, active, onPrepare, onOpen }) {
   </div>
 }
 
-export default function CoachHeader({ brand, groups, selectedGroups, onGroupsChange, messagesVisible = true, messageCount = 0, messageGroups = [], messagesActive = false, onMessages, onPrepareMessages, children }) {
+export default function CoachHeader({ brand, groups, selectedGroups, allGroupsSelected, unassigned, unassignedCount, onGroupsChange, onSaveGroups, messagesVisible = true, messageCount = 0, messageGroups = [], messagesActive = false, onMessages, onPrepareMessages, children }) {
   const groupMenu = useRef(null)
+  const [saving, setSaving] = useState(false)
+  const [notice, setNotice] = useState('')
+  const change = selection => {
+    setNotice('')
+    onGroupsChange(selection)
+  }
+  const save = async () => {
+    setSaving(true)
+    try { await onSaveGroups(); setNotice('Förvalet är sparat.') }
+    catch (error) { setNotice(error.message) }
+    finally { setSaving(false) }
+  }
   const positionGroupMenu = () => {
     const menu = groupMenu.current, panel = menu?.querySelector(':scope > div')
     if (!menu?.open || !panel) return
@@ -73,7 +86,25 @@ export default function CoachHeader({ brand, groups, selectedGroups, onGroupsCha
   return <header className="coach-top-header">
     {brand}
     <div className="coach-header-actions">
-      <details ref={groupMenu} onToggle={positionGroupMenu} className="coach-group-filter coach-group-filter-header"><summary>Grupper{selectedGroups.length === groups.length ? '' : ` · ${selectedGroups.length}`}</summary><div><strong>Visa grupper</strong>{groups.map(([value, label]) => <label key={value}><input type="checkbox" checked={selectedGroups.includes(value)} onChange={() => onGroupsChange(selectedGroups.includes(value) ? selectedGroups.filter((item) => item !== value) : [...selectedGroups, value])} />{label}</label>)}<button type="button" onClick={() => onGroupsChange(groups.map(([value]) => value))}>Alla grupper</button></div></details>
+      <details ref={groupMenu} onToggle={positionGroupMenu} className="coach-group-filter coach-group-filter-header"><summary>
+        {unassigned ? 'Utan grupp' : allGroupsSelected ? 'Alla simmare' : selectedGroups.length === 1
+          ? <span>{groups.find(([id]) => id === selectedGroups[0])?.[1]}</span>
+          : selectedGroups.length ? 'Grupper · ' + selectedGroups.length : 'Välj grupp'}
+      </summary>
+        <div><strong>Visa simmare</strong>
+          <button type="button" aria-pressed={allGroupsSelected} disabled={saving} onClick={() => change(null)}>Alla simmare</button>
+          {groups.map(([value, label]) => {
+            const checked = !allGroupsSelected && selectedGroups.includes(value)
+            return <label key={value}><input type="checkbox" checked={checked}
+              disabled={saving || (checked && selectedGroups.length === 1)}
+              onChange={() => change(checked ? selectedGroups.filter(id => id !== value)
+                : allGroupsSelected ? [value] : [...selectedGroups, value])} />{label}</label>
+          })}
+          <button type="button" aria-pressed={unassigned} disabled={saving} onClick={() => change(UNASSIGNED)}>Utan grupp · {unassignedCount}</button>
+          {onSaveGroups && (unassigned || allGroupsSelected || selectedGroups.length > 0) &&
+            <button type="button" disabled={saving} onClick={save}>{saving ? 'Sparar…' : 'Spara som förval'}</button>}
+          {notice && <small role="status">{notice}</small>}
+        </div></details>
       {messagesVisible && <CoachMessageMenu count={messageCount} groups={messageGroups} active={messagesActive} onPrepare={onPrepareMessages} onOpen={onMessages} />}
       {children}
     </div>

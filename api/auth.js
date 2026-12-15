@@ -1,3 +1,4 @@
+import { UNASSIGNED } from '../shared/coach-group-filter.js'
 import { getRole, isDatabaseConfigured, sendJson, supabaseRequest } from '../server/supabase.js'
 import { logRememberedSwimmerLogin, writeAuditLog } from '../server/audit.js'
 import { coachFromRequest, countCoaches, createCoach, createCoachToken, findCoach, verifyCoachPassword, readCoachToken, COACH_TERMS_VERSION } from '../server/coach-auth.js'
@@ -78,6 +79,19 @@ export default async function handler(request, response) {
   const actor = coachFromRequest(request)
   if (action === 'coach-card-layout') return readCoachCardLayout(request, response, actor)
   if (action === 'coach-set-card-category') return saveCoachCardCategory(request, response, actor)
+  if (action === 'coach-group-defaults') {
+    if (!actor?.sub) return sendJson(response, 403, { error: 'Tränarsession saknas.' })
+    const ids = request.body.managedGroups
+    if (!Array.isArray(ids) || ids.length > 50 || ids.some(id => typeof id !== 'string' || (!/^[a-z0-9_]{1,48}$/.test(id) && !(ids.length === 1 && id === UNASSIGNED)))) {
+      return sendJson(response, 400, { error: 'Kontrollera gruppvalet.' })
+    }
+    const result = await supabaseRequest(`coach_accounts?id=eq.${encodeURIComponent(actor.sub)}&select=managed_groups`, {
+      method: 'PATCH', headers: { Prefer: 'return=representation' },
+      body: JSON.stringify({ managed_groups: [...new Set(ids)] }),
+    })
+    if (!result.ok || !(await result.json()).length) return sendJson(response, 503, { error: 'Gruppvalet kunde inte sparas.' })
+    return sendJson(response, 200, { saved: true })
+  }
   if (action === 'coach-profile') {
     if (!actor) return sendJson(response, 403, { error: 'Tränarsession saknas.' })
     const result = await supabaseRequest(`coach_accounts?id=eq.${encodeURIComponent(actor.sub)}&select=id,email,display_name,role,status,managed_groups,personal_settings_enabled,personal_settings,linked_profile_id&limit=1`)
@@ -86,7 +100,7 @@ export default async function handler(request, response) {
     if (!account) return sendJson(response, 404, { error: 'Tränarkontot hittades inte.' })
     if (request.body?.update) {
       if (actor.role === 'coach') return sendJson(response, 403, { error: 'Vanliga tränare kan inte ändra konto- eller vyinställningar.' })
-      const groups = Array.isArray(request.body.managedGroups) ? [...new Set(request.body.managedGroups.map(String))].slice(0, 50) : []
+      const groups = Array.isArray(request.body.managedGroups) ? [...new Set(request.body.managedGroups.map(String))].slice(0, 50) : undefined
       const personalSettings = request.body.personalSettings && typeof request.body.personalSettings === 'object' ? request.body.personalSettings : {}
       const save = await supabaseRequest(`coach_accounts?id=eq.${encodeURIComponent(actor.sub)}`, { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ managed_groups: groups, personal_settings_enabled: request.body.personalSettingsEnabled === true, personal_settings: personalSettings }) })
       if (!save.ok) throw new Error(`Coach profile save failed: ${save.status} ${await save.text()}`)

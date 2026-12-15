@@ -74,7 +74,7 @@
   max-width: min(38rem, calc(100% - 44px));
   padding: 11px 14px;
   border: 1px solid #d1e0db;
-  border-radius: 16px 16px 16px 5px;
+  border-radius: 16px;
   background: white;
   color: var(--ink);
   box-shadow: none;
@@ -83,7 +83,7 @@
 .swimmer-message-channel .own .pep-bubble {
   background: var(--chat-own);
   border-color: #bbd9d1;
-  border-radius: 16px 16px 5px 16px;
+  border-radius: 16px;
 }
 .swimmer-message-channel .pep-bubble-row { margin-top: 8px; }
 .swimmer-message-channel .pep-bubble-row.grouped { margin-top: 4px; }

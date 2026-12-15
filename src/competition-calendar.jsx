@@ -7,11 +7,12 @@ import { competitionLogoPreset } from '../shared/competition-logo-presets.js'
 import './competition-calendar.css'
 
 const groups = { ungdom_orange: 'Ungdom Orange', ungdom_svart: 'Ungdom Svart', junior: 'Junior' }
-const newForm = (date) => ({ startDate: date, endDate: date, title: '', category: '', location: '', notes: '', targetGroups: Object.keys(groups) })
+const newForm = (date, targetGroups = Object.keys(groups)) => ({ startDate: date, endDate: date, title: '', category: '', location: '', notes: '', targetGroups })
 
-export default function CompetitionCalendarView({ code, request, today, renderProgram, onOpenSubmissions, profiles = [], availableGroups = [] }) {
-  const [competitions, setCompetitions] = useState([]), [loading, setLoading] = useState(true), [loadError, setLoadError] = useState('')
-  const [form, setForm] = useState(() => newForm(today)), [file, setFile] = useState(null), [open, setOpen] = useState(false)
+export default function CompetitionCalendarView({ filter, code, request, today, renderProgram, onOpenSubmissions, profiles = [], availableGroups = [] }) {
+  const [allCompetitions, setCompetitions] = useState([]), [loading, setLoading] = useState(true), [loadError, setLoadError] = useState('')
+  const competitions = filter ? allCompetitions.filter(filter.matchesActivity) : allCompetitions
+  const [form, setForm] = useState(() => newForm(today, filter?.groups)), [file, setFile] = useState(null), [open, setOpen] = useState(false)
   const [saving, setSaving] = useState(false), [formError, setFormError] = useState(''), [message, setMessage] = useState('')
   const [cardBusy, setCardBusy] = useState({}), [cardErrors, setCardErrors] = useState({})
   const busy = useRef(new Set()), savingRef = useRef(false), formRef = useRef(null), fileRef = useRef(null)
@@ -24,7 +25,7 @@ export default function CompetitionCalendarView({ code, request, today, renderPr
   const logoPreview = competitionLogoPreset(logoChange?.presetId)?.src || logoData
   const logoAttempt = useRef(0)
   const logoFileRef = useRef(null)
-  const baseline = useRef(JSON.stringify(newForm(today)))
+  const baseline = useRef(JSON.stringify(newForm(today, filter?.groups)))
   const groupNames = { ...groups, ...Object.fromEntries(availableGroups) }
   const buildingPreview = FLIGHT_BUILDINGS[competitionBuilding(form)]
   const dirty = Boolean(file) || logoChange !== undefined || preparingLogo || JSON.stringify(form) !== baseline.current
@@ -59,7 +60,7 @@ export default function CompetitionCalendarView({ code, request, today, renderPr
       if (attempt === logoAttempt.current) setPreparingLogo(false)
     }
   }
-  const reset = () => { resetLogo(); const next = newForm(today); baseline.current = JSON.stringify(next); setForm(next); setFile(null); if (fileRef.current) fileRef.current.value = ''; setFormError('') }
+  const reset = () => { resetLogo(); const next = newForm(today, filter?.groups); baseline.current = JSON.stringify(next); setForm(next); setFile(null); if (fileRef.current) fileRef.current.value = ''; setFormError('') }
   const edit = (competition) => {
     if (savingRef.current) return
     if (dirty && !window.confirm('Lämna det öppna formuläret och redigera den här tävlingen? Osparade ändringar går förlorade.')) return
@@ -143,7 +144,7 @@ export default function CompetitionCalendarView({ code, request, today, renderPr
             <img src={buildingPreview.image} alt={buildingPreview.label} width="86" height="48" loading="lazy" />
           </div>
         </div>
-        <fieldset><legend>Berörda grupper</legend><div className="competition-group-checkboxes">{Object.entries(groups).map(([value, label]) => <label key={value}><input type="checkbox" checked={form.targetGroups.includes(value)} onChange={(event) => setForm({ ...form, targetGroups: event.target.checked ? [...form.targetGroups, value] : form.targetGroups.filter((item) => item !== value) })} />{label}</label>)}</div></fieldset>
+        <fieldset><legend>Berörda grupper</legend><div className="competition-group-checkboxes">{(availableGroups.length ? availableGroups : Object.entries(groups)).map(([value, label]) => <label key={value}><input type="checkbox" checked={form.targetGroups.includes(value)} onChange={(event) => setForm({ ...form, targetGroups: event.target.checked ? [...form.targetGroups, value] : form.targetGroups.filter((item) => item !== value) })} />{label}</label>)}</div></fieldset>
         <label>Kommentar<textarea maxLength={500} rows={2} value={form.notes} onChange={(event) => setForm({ ...form, notes: event.target.value })} /></label>
         <div className="competition-logo-upload">
           <div className="competition-logo-fields">
@@ -193,7 +194,7 @@ export default function CompetitionCalendarView({ code, request, today, renderPr
           <p className="eyebrow">{competition.startDate === competition.endDate ? competition.startDate : `${competition.startDate} – ${competition.endDate}`}</p>
           <h2>{competition.title}</h2>
           {competition.endDate >= today && <><p>{[competition.category, competition.location].filter(Boolean).join(' · ')}</p>
-            <small>{competition.targetGroups.map((group) => groups[group] || group).join(' · ')}</small></>}
+            <small>{competition.targetGroups.map((group) => groupNames[group] || group).join(' · ')}</small></>}
         </div>
         <SavedCompetitionLogo competition={competition} code={code} request={request} lazy />
       </div>

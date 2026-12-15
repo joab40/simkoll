@@ -40,7 +40,7 @@ export default async function handler(request, response) {
   const startDay = String(request.query?.startDay || '')
   const endDay = String(request.query?.endDay || '')
   const requestedProfileIds = new Set(String(request.query?.profileIds || '').split(',').map((value) => value.trim()).filter(Boolean))
-  const inSelectedGroups = (profileId) => !requestedProfileIds.size || requestedProfileIds.has(profileId)
+  const inSelectedGroups = (profileId) => request.query?.profileIds == null || requestedProfileIds.has(profileId)
   if (!start || !end || Number.isNaN(Date.parse(start)) || Number.isNaN(Date.parse(end)) || end <= start || !/^\d{4}-\d{2}-\d{2}$/.test(startDay) || !/^\d{4}-\d{2}-\d{2}$/.test(endDay)) return sendJson(response, 400, { error: 'Ogiltig vecka.' })
   const range = `&created_at=gte.${encodeURIComponent(start)}&created_at=lt.${encodeURIComponent(end)}`
   try {
@@ -79,7 +79,7 @@ export default async function handler(request, response) {
     const swimGoals = (await swimGoalsResult.json()).filter((item) => !testIds.has(item.profile_id) && inSelectedGroups(item.profile_id))
     const reportProfiles = allProfiles.filter((item) => !item.is_test_profile && !testIds.has(item.id) && inSelectedGroups(item.id))
     const selectedGroups = new Set(reportProfiles.map((item) => item.training_group).filter(Boolean))
-    const plannedActivities = deduplicatePlannedActivities({ plans, workouts, from: startDay, to: endDay, selectedGroups })
+    const plannedActivities = !selectedGroups.size && request.query?.profileIds != null ? [] : deduplicatePlannedActivities({ plans, workouts, from: startDay, to: endDay, selectedGroups })
     const plannedSwimPlans = plannedActivities.filter((item) => item.activityType === 'swim' && Number(item.distanceMeters) > 0)
     const offeredMeters = plannedSwimPlans.reduce((sum, item) => sum + Number(item.distanceMeters || 0), 0)
     const periodStart = new Date(`${startDay}T12:00:00Z`)

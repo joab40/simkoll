@@ -45,3 +45,7 @@
   font-size: 18px;
 }
 .coach-message-access > button { z-index: 1; }
+.coach-group-filter-header > div button[aria-pressed] { min-height: 38px; font-size: 13px; }
+.coach-group-filter-header > div button[aria-pressed="true"] { background: var(--teal); color: white; }
+.coach-group-filter-header > div { max-height: 70svh; overflow-y: auto; }
+.coach-group-filter-header > summary > span { max-width: clamp(72px, 21vw, 180px); overflow: hidden; text-overflow: ellipsis; }

@@ -24,6 +24,10 @@ export default async function handler(request, response) {
       if (!testProfiles.ok) throw new Error('Test profile lookup failed')
       const testIds = new Set((await testProfiles.json()).map((item) => item.id))
       activity = activity.filter((item) => !testIds.has(item.profile_id))
+      if (request.query?.roster === 'true') {
+        response.setHeader('Cache-Control', 'private, no-store')
+        return sendJson(response, 200, { activeProfilesToday: activity.length, activeIds: activity.map(item => item.profile_id) })
+      }
     }
     if (role === 'swimmer' && request.query?.streak === 'true') {
       const activityDates = await loadActivityDates(sessionProfile.id, supabaseRequest, today)

@@ -33,7 +33,7 @@
 .coach-messages-workspace .open-chat-messages { padding: 20px; background: #edf8f3da; gap: 14px; overscroll-behavior: contain; }
 .coach-messages-workspace .open-chat-messages article { max-width: 100%; }
 .coach-messages-workspace .open-chat-messages article > span { background: #e3efea; width: 30px; height: 30px; font-size: 20px; }
-.coach-messages-workspace .open-chat-messages article > div { background: #fff; color: #23454c; border: 1px solid #d9e7df; padding: 12px 15px; max-width: min(calc(100% - 90px), 650px); border-radius: 16px 16px 16px 4px; }
+.coach-messages-workspace .open-chat-messages article > div { background: #fff; color: #23454c; border: 1px solid #d9e7df; padding: 12px 15px; max-width: min(calc(100% - 90px), 650px); border-radius: 16px; }
 .coach-messages-workspace .open-chat-messages article.swimmer-message > div { background: #197da8; color: #fff; border-color: #197da8; }
 .coach-messages-workspace .open-chat-messages article strong { font-size: 13px; }
 .coach-messages-workspace .private-question-content { font-size: 15px; line-height: 1.55; }
@@ -76,7 +76,7 @@
 .coach-messages-workspace .coach-direct-thread .coach-thread-preview {
   width: min(calc(100% - 35px), 560px);
   margin: 0;
-  border-radius: 4px 16px 16px 4px;
+  border-radius: 16px;
   padding: 12px 15px;
 }
 .coach-thread-preview .private-question-content {

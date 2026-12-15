@@ -21,14 +21,14 @@ const emptyRows = { ok: true, json: async () => [] }
 async function groupTrendAccess(requested, includeAnonymous) {
   const { modules: { trends } } = await loadClubSettings()
   requireModule('trends', trends)
-  if (trends.scope === 'all') return { profileIds: requested, includeAnonymous: !requested || includeAnonymous, scopeKey: 'group' }
+  if (trends.scope === 'all' && (!requested || includeAnonymous)) return { profileIds: requested, includeAnonymous: !requested || includeAnonymous, scopeKey: 'group' }
 
   const profilesResult = await groupRead(groupProfilesQuery)
   if (!profilesResult.ok) throw new Error('Group profile lookup failed')
   const profiles = (await profilesResult.json()).filter(profile => !profile.is_test_profile
     && moduleAllowsGroup(trends, profile.training_group) && (!requested || requested.has(profile.id)))
   const profileIds = new Set(profiles.map(profile => profile.id))
-  const groups = new Set(profiles.map(profile => trainingGroupId(profile.training_group)))
+  const groups = new Set(profiles.map(profile => trainingGroupId(profile.training_group)).filter(Boolean))
   const hash = createHash('sha256').update([...profileIds].sort().join(',')).digest('hex')
   return {
     profileIds, groups, includeAnonymous: false, scopeKey: `group:${hash}`,

@@ -46,11 +46,11 @@
 .group-chat-log li { display: flex; align-items: flex-start; gap: 6px; min-width: 0; }
 .group-chat-log .group-chat-own { justify-content: flex-end; }
 .group-chat-avatar { flex: 0 0 27px; height: 27px; display: grid; place-items: center; border-radius: 50%; background: #d6eae3; font-size: .83rem; }
-.group-chat-bubble { min-width: 0; max-width: min(calc(100% - 33px), 540px); padding: 8px 11px; border: 1px solid #d5e5e0; border-radius: 4px 13px 13px 13px; background: #fff; }
+.group-chat-bubble { min-width: 0; max-width: min(calc(100% - 33px), 540px); padding: 8px 11px; border: 1px solid #d5e5e0; border-radius: 16px; background: #fff; }
 .group-chat-bubble > strong { color: #146668; font-size: .8rem; }
 .group-chat-bubble > p { margin: 2px 0 4px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: .91rem; line-height: 1.4; }
 .group-chat-bubble :is(time, small) { color: var(--group-muted); font-size: .72rem; }
-.group-chat-own .group-chat-bubble { border-color: #1c556a; border-radius: 13px 4px 13px 13px; background: #1c556a; color: #fff; }
+.group-chat-own .group-chat-bubble { border-color: #1c556a; border-radius: 16px; background: #1c556a; color: #fff; }
 .group-chat-own .group-chat-bubble :is(time, small) { color: #d4eaec; }
 .group-chat-message-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 9px; }
 .group-chat-receipt { display: inline-flex; align-items: center; gap: 4px; min-height: 28px; padding: 3px 7px; border: 1px solid #d5e5e0; border-radius: 7px; background: #edf7f3; color: #205e60; font: inherit; font-size: .73rem; font-weight: 700; white-space: nowrap; cursor: pointer; }

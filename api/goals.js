@@ -130,10 +130,10 @@ export default async function handler(request, response) {
       }
       if (request.query?.coachAlerts === 'true') {
         if (role !== 'coach') return sendJson(response, 403, { error: 'Endast tränare kan läsa målens svar.' })
-        const result = await supabaseRequest('goal_updates?author_role=eq.swimmer&coach_seen_at=is.null&development_goals.archived_at=is.null&select=id,goal_id,development_goals!inner()&order=created_at.desc&limit=500')
+        const result = await supabaseRequest('goal_updates?author_role=eq.swimmer&coach_seen_at=is.null&development_goals.archived_at=is.null&select=id,goal_id,development_goals!inner(profile_id)&order=created_at.desc&limit=500')
         if (!result.ok) throw new Error(`Goal alert lookup failed: ${result.status}`)
         const updates = await result.json()
-        return sendJson(response, 200, { count: updates.length, goalIds: [...new Set(updates.map((item) => item.goal_id))] })
+        return sendJson(response, 200, { count: updates.length, profileIds: updates.map(item => item.development_goals?.profile_id), goalIds: [...new Set(updates.map((item) => item.goal_id))] })
       }
       if (request.query?.settings === 'true') {
         const { webapp: full, modules } = await loadClubSettings({ includeWebapp: true })

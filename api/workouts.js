@@ -48,9 +48,12 @@ import { publicPm, decodeCompetitionPm, storeCompetitionPm, removeCompetitionPm,
 import { canReadCompetition, competitionUuid, competitionScope, saveCompetitionParticipants } from '../server/competition-participation.js'
 import { isFlightBuilding } from '../shared/competition-building.js'
 
+// An unassigned swimmer only sees activities without a group target.
+const forSwimmer = (groups, profile) => !groups?.length || Boolean(profile?.training_group && groups.includes(profile.training_group))
+
 export function publicWorkout(item, { includeDetails = true } = {}) {
   if (!item) return null
-  const workout = { id: item.id, date: item.workout_date, title: item.title, focus: item.focus || '', distanceMeters: item.distance_meters || null, durationMinutes: item.duration_minutes || null, timeOfDay: item.time_of_day || '', targetGroups: item.target_groups || ['ungdom_orange', 'ungdom_svart', 'junior'], alternativeGroupId: item.alternative_group_id || null, updatedAt: item.updated_at }
+  const workout = { id: item.id, date: item.workout_date, title: item.title, focus: item.focus || '', distanceMeters: item.distance_meters || null, durationMinutes: item.duration_minutes || null, timeOfDay: item.time_of_day || '', targetGroups: item.target_groups || [], alternativeGroupId: item.alternative_group_id || null, updatedAt: item.updated_at }
   return includeDetails ? { ...workout, content: item.content, note: item.note || '' } : workout
 }
 function publicPlan(item) {
@@ -229,7 +232,7 @@ async function answerAssistant(request, role, profile, webappSettings) {
   const upcoming = (rows, dateField) => rows.filter(item => isFutureDateTime(item[dateField], item.time_of_day)).slice(0, 20)
   const visible = (rows, dateField = 'plan_date') => rows.filter(item => role === 'coach'
     || (item.source_competition_id ? canReadCompetition(item.competition_calendar, role, profile)
-      : !item.target_groups?.length || item.target_groups.includes(profile?.training_group))).filter(item => isFutureDateTime(item[dateField], item.calendar_link?.time || item.time_of_day)).slice(0, 20)
+      : forSwimmer(item.target_groups, profile))).filter(item => isFutureDateTime(item[dateField], item.calendar_link?.time || item.time_of_day)).slice(0, 20)
   const visibleSwimWorkouts = visible(workoutsResult?.data || [], 'workout_date')
   const visiblePlans = visible((plansResult?.data || []).filter(item => !item.hidden_from_weekly_planning && !item.calendar_link?.detachedWorkoutId))
   const context = {
@@ -728,11 +731,11 @@ async function loadSwimmerPlanningWeek(profile, start, end, today) {
   const [plans, workouts] = await Promise.all([planResult.json(), workoutResult.json()])
   const orphanIds = new Set(orphanPlanningRows(plans, workouts).map(item => item.id))
   const visibleWorkouts = workouts.map(item => publicWorkout(item, { includeDetails: false }))
-    .filter(item => !item.targetGroups?.length || !profile.training_group || item.targetGroups.includes(profile.training_group))
+    .filter(item => forSwimmer(item.targetGroups, profile))
   const locked = includesToday && visibleWorkouts.some(item => item.date === today) && (Boolean(followUpDate) || !unlockResult?.ok || !(await unlockResult.json()).length)
   const visiblePlans = plans.filter(item => !item.hidden_from_weekly_planning && !orphanIds.has(item.id) && !item.calendar_link?.detachedWorkoutId
     && (item.source_competition_id ? canReadCompetition(item.competition_calendar, 'swimmer', profile)
-      : !item.target_groups?.length || item.target_groups.includes(profile.training_group)))
+      : forSwimmer(item.target_groups, profile)))
     .map(item => publicPlan(locked && item.plan_date === today && item.activity_type === 'swim' && item.source_workout_id ? { ...item, notes: '' } : item))
   return { plans: visiblePlans, workouts: visibleWorkouts, locked, weekType, ...(followUpDate ? { followUpDate } : {}) }
 }
@@ -891,7 +894,7 @@ export default async function handler(request, response) {
         })
         return sendJson(response, 200, {
           incomplete,
-          sportAdminActivities: role === 'coach' ? activities : activities.filter(item => !item.targetGroups?.length || !profile.training_group || item.targetGroups.includes(profile.training_group)),
+          sportAdminActivities: role === 'coach' ? activities : activities.filter(item => forSwimmer(item.targetGroups, profile)),
           ...(role === 'coach' ? { hiddenCalendarActivities: hiddenActivities.map(row => ({ ...row.snapshot, hiddenAt: row.hidden_at })) } : {}),
         })
       }
@@ -906,7 +909,7 @@ export default async function handler(request, response) {
         const plans = await backfillPlanningFromWorkouts(await result.json(), settings.planningHiddenDates || [], planQuery)
         const visiblePlans = plans.filter(item => !item.hidden_from_weekly_planning && !item.calendar_link?.detachedWorkoutId && (role === 'coach'
           || (item.source_competition_id ? canReadCompetition(item.competition_calendar, role, profile)
-            : !item.target_groups?.length || item.target_groups.includes(profile.training_group))))
+            : forSwimmer(item.target_groups, profile))))
         const [workoutsResult, sportAdminActivities, cyclesResult] = await Promise.all([
           analyticsRows('daily_workouts?select=*&order=workout_date.asc,created_at.asc,id.asc'),
           configuredSportAdminCalendars().then(calendars => readSportAdminCalendars(calendars, { hiddenActivities: hiddenCalendar })),
@@ -914,8 +917,8 @@ export default async function handler(request, response) {
         ])
         if (!workoutsResult.ok || workoutsResult.truncated) throw planningLinkError('Publicerade pass kunde inte läsas fullständigt. Försök igen.')
         const workouts = (await workoutsResult.json()).map((item) => publicWorkout(item, { includeDetails: role === 'coach' }))
-        const visibleWorkouts = role === 'coach' ? workouts : workouts.filter((item) => !item.targetGroups?.length || !profile.training_group || item.targetGroups.includes(profile.training_group))
-        const visibleSportAdminActivities = role === 'coach' ? sportAdminActivities : sportAdminActivities.filter((item) => !item.targetGroups?.length || !profile.training_group || item.targetGroups.includes(profile.training_group))
+        const visibleWorkouts = role === 'coach' ? workouts : workouts.filter((item) => forSwimmer(item.targetGroups, profile))
+        const visibleSportAdminActivities = role === 'coach' ? sportAdminActivities : sportAdminActivities.filter((item) => forSwimmer(item.targetGroups, profile))
         const cycles = cyclesResult.ok ? await cyclesResult.json() : []
         return sendJson(response, 200, {
           plans: visiblePlans.map(publicPlan),
@@ -1039,7 +1042,7 @@ export default async function handler(request, response) {
         const result = await supabaseRequest(`daily_workouts?id=eq.${id}&select=*&limit=1`)
         if (!result.ok) throw new Error('Planning workout lookup failed')
         const [workout] = await result.json()
-        if (!workout || (workout.target_groups?.length && profile.training_group && !workout.target_groups.includes(profile.training_group))) {
+        if (!workout || !forSwimmer(workout.target_groups, profile)) {
           return sendJson(response, 404, { error: 'Passet finns inte för din grupp.' })
         }
         const today = stockholmDate()
@@ -1067,7 +1070,7 @@ export default async function handler(request, response) {
       if (!result.ok) throw new Error(`Workout GET failed: ${result.status} ${await result.text()}`)
       let workouts = (await result.json()).map((item) => publicWorkout(item))
       if (profile) {
-        workouts = workouts.filter((item) => !item.targetGroups?.length || !profile.training_group || item.targetGroups.includes(profile.training_group))
+        workouts = workouts.filter((item) => forSwimmer(item.targetGroups, profile))
         await touchProfileActivity(profile.id)
         if (workouts.length && requestedDate !== stockholmDate()) return sendJson(response, 200, { workout: null, workouts: [], locked: true })
         const followUpDate = workouts.length ? await pendingWorkoutFollowUp(profile, requestedDate) : null

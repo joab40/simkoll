@@ -10,7 +10,7 @@
 @media(prefers-reduced-motion: reduce) { .private-reply-ai-spinner { animation: none; } }
 .coach-open-chat .private-reply-message { cursor: pointer; border: 0; padding: 0; background: transparent; color: inherit; font: inherit; text-align: left; width: 100%; display: block; }
 .private-question-content { display: block; white-space: pre-wrap; overflow-wrap: anywhere; margin: .2rem 0; }
-.coach-open-chat .private-thread-reply { display: block; width: 100%; border: 0; color: inherit; text-align: left; font: inherit; cursor: pointer; border-left: 3px solid #d2f458; background: #042a5e66; border-radius: 0 10px 10px 0; padding: 10px 12px; margin-top: 12px; }
+.coach-open-chat .private-thread-reply { display: block; width: 100%; border: 0; color: inherit; text-align: left; font: inherit; cursor: pointer; border-left: 3px solid #d2f458; background: #042a5e66; border-radius: 16px; padding: 10px 12px; margin-top: 12px; }
 .private-thread-reply strong { display: block; font-size: 13px; }
 .private-thread-reply .private-question-content { white-space: pre-wrap; overflow-wrap: anywhere; }
 .private-replies-warning { color: #fff1c2; font-size: 13px; }
