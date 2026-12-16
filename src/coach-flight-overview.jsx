@@ -133,7 +133,7 @@ export default function CoachFlightOverview({ profiles, availableGroups = [], as
               const memberPoints = member?.points.filter(point => point.date >= start) ?? []
               const latest = memberPoints.findLast(point => Number.isFinite(point.value))
               return <tr key={profile.id}>
-                <th scope="row"><button type="button" className="text-button" onClick={() => onOpenSwimmer(profile.id)}>{profile.emoji} {profile.displayName}</button></th>
+                <th scope="row">{onOpenSwimmer ? <button type="button" className="text-button" onClick={() => onOpenSwimmer(profile.id)}>{profile.emoji} {profile.displayName}</button> : profile.displayName}</th>
                 <td>{latest ? <><strong>{number(latest.value)}</strong><small>{dateLabel(latest.date)}{latest.limited || member.partial ? ' · Begränsat underlag' : ''}</small></>
                   : <small>{member?.unavailable || !member ? 'Underlag ej tillgängligt' : 'För lite underlag'}</small>}</td>
                 <td>{latest && <MiniFlightLine points={memberPoints} />}</td>

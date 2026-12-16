@@ -28,8 +28,7 @@
   font-weight: 600;
 }
 
-.coach-card-category select,
-.coach-account-category select {
+.coach-card-category select {
   color: inherit;
   background: var(--paper);
   border: 1px solid var(--line);
@@ -50,13 +49,6 @@
 .stat-drilldown .coach-card-category {
   position: relative;
   z-index: 2;
-}
-
-.coach-account-category {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
 }
 
 .coach-card-category-slot > .coach-card-category {

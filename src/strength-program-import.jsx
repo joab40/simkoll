@@ -43,7 +43,7 @@ export default function StrengthProgramImport({ code, request, onSaved, aiEnable
       <label>Programfil<input type="file" accept=".xls,.xlsx,.pdf,.png,.jpg,.jpeg,.webp" disabled={!!busy} onChange={(event) => { setFile(event.target.files?.[0] || null); setStatus('') }} /></label>
       <label className="strength-import-check"><input type="checkbox" checked={generateInstructions} disabled={!!busy} onChange={(event) => setGenerateInstructions(event.target.checked)} /><span>Skapa korta teknik-instruktioner till övningarna</span></label>
       <small>Filens innehåll skickas till OpenAI när du klickar Tolka. Anropet loggas med modell, tokens och kostnad. Kalkylblad bör ha högst 1 000 rader per blad; inbäddade bilder bör skickas som bild eller PDF.</small>
-      <button type="button" className="primary-button" disabled={!file || !!busy || !aiEnabled} onClick={analyze}>{busy === 'analyze' ? 'Tolkar filen…' : 'Tolka fil med AI'}</button>
+      <button aria-busy={busy === 'analyze'} type="button" className="primary-button" disabled={!file || !!busy || !aiEnabled} onClick={analyze}>{busy === 'analyze' ? 'Tolkar filen…' : 'Tolka fil med AI'}</button>
       {!aiEnabled && <small>AI-stöd är avstängt i klubbens inställningar.</small>}
     </div> : <div className="strength-import-review">
       <label>Programnamn<input maxLength={100} value={draft.title} disabled={!!busy} onChange={(event) => update((current) => ({ ...current, title: event.target.value }))} /></label>
@@ -70,7 +70,7 @@ export default function StrengthProgramImport({ code, request, onSaved, aiEnable
       {draft.passes.length < 5 && <button type="button" className="secondary-button" disabled={!!busy} onClick={() => update((current) => current.passes.length < 5 ? ({ ...current, passes: [...current.passes, { title: '', instructions: '', exercises: [] }] }) : current)}>Lägg till pass</button>}
       {issues.length > 0 && <ul className="strength-import-warnings">{issues.map((issue) => <li key={issue}>{issue}</li>)}</ul>}
       <label className="strength-import-check"><input type="checkbox" checked={reviewed} disabled={!!busy} onChange={(event) => setReviewed(event.target.checked)} /><span>Jag har granskat alla pass, övningar och instruktioner.</span></label>
-      <div className="strength-import-actions"><button type="button" className="primary-button" disabled={!reviewed || !!issues.length || !!busy} onClick={save}>{busy === 'save' ? 'Sparar…' : 'Spara i programbiblioteket'}</button><button type="button" className="secondary-button" disabled={!!busy} onClick={() => { setDraft(null); setStatus('') }}>Välj en annan fil</button></div>
+      <div className="strength-import-actions"><button aria-busy={busy === 'save'} type="button" className="primary-button" disabled={!reviewed || !!issues.length || !!busy} onClick={save}>{busy === 'save' ? 'Sparar…' : 'Spara i programbiblioteket'}</button><button type="button" className="secondary-button" disabled={!!busy} onClick={() => { setDraft(null); setStatus('') }}>Välj en annan fil</button></div>
     </div>}
     {status && <p className="strength-import-status" role="status">{status}</p>}
   </ProgramManagementCard>

@@ -19,7 +19,7 @@ export default function FlightMeasureSettings({ data, onSave }) {
   const save = async (input, success) => {
     if (writeLock.current) return null
     writeLock.current = true
-    setBusy(true)
+    setBusy(input.action)
     setMessage(null)
     try {
       const result = await onSave(input)
@@ -74,7 +74,7 @@ export default function FlightMeasureSettings({ data, onSave }) {
         </div>
         <p>Målet motsvarar 5 av 5 i måttet Sovtid mot sömnmål.</p>
         <div className="flight-actions">
-          <button type="submit" className="secondary-button">Spara sömnmål</button>
+          <button type="submit" className="secondary-button" aria-busy={busy === 'sleep-goal'}>{busy === 'sleep-goal' ? 'Sparar…' : 'Spara sömnmål'}</button>
           {sleepGoalMinutes != null && <button type="button" className="text-button" onClick={() => save({ action: 'sleep-goal', minutes: null }, 'Sömnmålet är rensat.')}>Rensa mål</button>}
         </div>
       </fieldset>
@@ -87,7 +87,7 @@ export default function FlightMeasureSettings({ data, onSave }) {
           <label>Kategori<input name="category" list={categoriesId} required maxLength={40} placeholder="Välj eller skriv ett namn" /></label>
           <datalist id={categoriesId}>{flightSignalGroups(customMeasures).map(group => <option key={group.label} value={group.label} />)}</datalist>
         </div>
-        <div className="flight-actions"><button type="submit" className="secondary-button">Lägg till mått</button></div>
+        <div className="flight-actions"><button type="submit" className="secondary-button" aria-busy={busy === 'create-measure'}>{busy === 'create-measure' ? 'Sparar…' : 'Lägg till mått'}</button></div>
       </fieldset>
     </form>
     {measure && <form onSubmit={submitScore}>
@@ -105,7 +105,7 @@ export default function FlightMeasureSettings({ data, onSave }) {
         </div>
         <p>Skalan går från 1 (lågt) till 5 (högt). Ett nytt värde samma dag uppdaterar registreringen.</p>
         <div className="flight-actions">
-          <button type="submit" className="secondary-button">Spara värde</button>
+          <button type="submit" className="secondary-button" aria-busy={busy === 'save-score'}>{busy === 'save-score' ? 'Sparar…' : 'Spara värde'}</button>
           {canDeleteScore && <button type="button" className="text-button danger-text" onClick={deleteScore}>Ta bort värde</button>}
         </div>
       </fieldset>

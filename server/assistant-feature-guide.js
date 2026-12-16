@@ -1,15 +1,16 @@
-import { COACH_NAV_ITEMS } from '../shared/coach-navigation.js'
+import { COACH_NAV_ITEMS, accountNavigation } from '../shared/coach-navigation.js'
 import { CLUB_MODULES, moduleActive } from '../shared/club-modules.js'
 
 const coachRoleName = (role) => role === 'superadmin' ? 'Superadmin' : role === 'head_coach' ? 'Huvudtränare' : 'Tränare'
 const settingEnabled = (settings, key) => settings ? settings[key] !== false : null
 
-export function buildCoachAssistantFeatureSnapshot({ accountRole = 'coach', webappSettings, personalSettingsEnabled = false, personalSettings = {}, developmentTalksEnabled = true, modules, pushSettings, openChatSettings } = {}) {
-  const elevated = accountRole === 'head_coach' || accountRole === 'superadmin'
-  const usesPersonalSettings = elevated && personalSettingsEnabled
-  const effective = usesPersonalSettings
-    ? { ...webappSettings, ...personalSettings, coach: { ...(webappSettings?.coach || {}), ...(personalSettings?.coach || {}) }, overview: { ...(webappSettings?.overview || {}), ...(personalSettings?.overview || {}) } }
-    : webappSettings
+export function buildCoachAssistantFeatureSnapshot({ accountRole = 'coach', webappSettings, navigationAssignment, personalSettingsEnabled = false, personalSettings = {}, developmentTalksEnabled = true, modules, pushSettings, openChatSettings } = {}) {
+  const assigned = accountRole === 'coach' && navigationAssignment !== undefined
+  const usesPersonalSettings = (assigned || accountRole !== 'coach') && personalSettingsEnabled
+  const effective = assigned || usesPersonalSettings ? accountNavigation({
+    role: accountRole, navigation_assignment: navigationAssignment,
+    personal_settings_enabled: usesPersonalSettings, personal_settings: personalSettings,
+  }, webappSettings) : webappSettings
   const nav = COACH_NAV_ITEMS.map(({ key, label }) => {
     const disabledByModule = modules && Object.hasOwn(CLUB_MODULES, key) && !moduleActive(modules[key])
     const inMenu = disabledByModule ? false : key === 'today' ? true : settingEnabled(effective ? (effective.coach || {}) : null, key)
@@ -35,7 +36,7 @@ export function buildCoachAssistantFeatureSnapshot({ accountRole = 'coach', weba
   ]
   return {
     role: coachRoleName(accountRole),
-    globalNavigationOrPersonalOverride: usesPersonalSettings ? 'personliga menyval för detta konto' : 'klubbens globala menyval',
+    globalNavigationOrPersonalOverride: usesPersonalSettings ? 'personliga menyval för detta konto' : assigned ? 'tilldelade menyval för detta konto' : 'klubbens globala menyval',
     personalSettingsEnabled: usesPersonalSettings,
     menuAndSettingsAreReadOnlyToAssistant: true,
     navigation: nav,
@@ -45,6 +46,6 @@ export function buildCoachAssistantFeatureSnapshot({ accountRole = 'coach', weba
 
 export const COACH_ASSISTANT_FEATURE_GUIDE = `Tränarfunktioner och inställningar:\n- Denna guide beskriver Simkolls användarfunktioner; ingen källkod, hemlighet, token, lösenord, PIN eller privat tränar-/simmarprofil lämnas till modellen.
 - Aktuell meny och status finns i coachFeatureSettings. navigation.inMenu visar om funktionen finns i tränarmenyn/Verktyg; navigation.overviewShortcut visar om den är en genväg på översikten. “Dold” är inte samma sak som saknad behörighet: menyinställningar ändrar inte roller, serverbehörigheter eller data.
-- Vanlig tränare följer klubbens globala menyval. Huvudtränare och superadmin kan använda egna meny- och översiktsval om personalSettingsEnabled är sant; de påverkar bara det egna kontot. Endast superadmin har de övriga globala inställningarna.
+- Huvudtränare och superadmin tilldelar enskilda tränare menyer och genvägar under Tränarkonton. Under Mitt tränarkonto kan tränaren dölja, återställa och ordna sina tilldelade val. Egna val påverkar bara det egna kontot.
 - För frågor om en funktion: använd menyns aktuella svenska namn, berätta var den finns och förklara vad reglaget styr. Ett “okänt” värde betyder att inställningen inte kunde läsas, inte att funktionen är av.
 - Du får bara förklara och läsa denna sammanfattning. Du kan aldrig ändra en inställning, göra ett AI-anrop åt användaren, eller lova att ett val har sparats.`

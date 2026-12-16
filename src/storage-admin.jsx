@@ -43,7 +43,7 @@ export default function StorageAdmin({ code, request = apiRequest }) {
   const applySettings = (settings) => { setDraft({ database: storageBudgetInput(settings.database_budget_bytes), files: storageBudgetInput(settings.file_budget_bytes) }); setDirty(false) }
   const load = async (capture = false) => {
     if (running.current) return
-    running.current = true; setBusy(true); setError(''); setMessage(''); setBudgetError(''); setBudgetMessage(''); controller.current = new AbortController()
+    running.current = true; setBusy(capture ? 'capture' : 'load'); setError(''); setMessage(''); setBudgetError(''); setBudgetMessage(''); controller.current = new AbortController()
     try {
       const result = await request(endpoint, code, { signal: controller.current.signal, ...(capture ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'capture' }) } : {}) })
       if (active.current) { setData(result); if (!dirty) applySettings(result.settings); if (capture) setMessage('✓ Aktuell användning hämtad och dagens mätpunkt sparad.') }
@@ -55,7 +55,7 @@ export default function StorageAdmin({ code, request = apiRequest }) {
     event.preventDefault(); if (running.current || !data) return
     let databaseBudgetBytes, fileBudgetBytes
     try { databaseBudgetBytes = parseStorageBudget(draft.database); fileBudgetBytes = parseStorageBudget(draft.files) } catch (e) { setBudgetError(e.message); setBudgetMessage(''); return }
-    running.current = true; setBusy(true); setError(''); setMessage(''); setBudgetError(''); setBudgetMessage('Sparar budgetgränser…'); controller.current = new AbortController()
+    running.current = true; setBusy('save'); setError(''); setMessage(''); setBudgetError(''); setBudgetMessage('Sparar budgetgränser…'); controller.current = new AbortController()
     try {
       const result = await request(endpoint, code, { method: 'POST', signal: controller.current.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'save-budgets', databaseBudgetBytes, fileBudgetBytes, expectedUpdatedAt: data.settings.updated_at }) })
       if (active.current) { setData((current) => ({ ...current, settings: result.settings })); applySettings(result.settings); setBudgetMessage('✓ Budgetgränserna är sparade. Ingen kapacitet eller abonnemangsinställning har ändrats hos Supabase.') }
@@ -63,8 +63,8 @@ export default function StorageAdmin({ code, request = apiRequest }) {
     finally { running.current = false; if (active.current) setBusy(false) }
   }
   const current = data?.current
-  return <section className="storage-admin"><div className="period-heading"><div><p className="eyebrow">Superadmin · hela projektet</p><h1>Lagring och historik</h1><small>Databas och fillagring mäts separat. Inga filer eller simmardata raderas här.</small></div><button className="secondary-button" disabled={busy} onClick={() => load(true)}>{busy ? 'Arbetar…' : 'Uppdatera och spara mätpunkt'}</button></div>
-    {error && <div className="storage-error" role="alert"><p>{error}</p><button className="secondary-button" disabled={busy} onClick={() => load()}>Hämta aktuella uppgifter igen</button></div>}{message && <p className="storage-status" role="status">{message}</p>}
+  return <section className="storage-admin"><div className="period-heading"><div><p className="eyebrow">Superadmin · hela projektet</p><h1>Lagring och historik</h1><small>Databas och fillagring mäts separat. Inga filer eller simmardata raderas här.</small></div><button aria-busy={busy === 'capture'} className="secondary-button" disabled={busy} onClick={() => load(true)}>{busy === 'capture' ? 'Arbetar…' : 'Uppdatera och spara mätpunkt'}</button></div>
+    {error && <div className="storage-error" role="alert"><p>{error}</p><button className="secondary-button" disabled={busy} aria-busy={busy === 'load'} onClick={() => load()}>Hämta aktuella uppgifter igen</button></div>}{message && <p className="storage-status" role="status">{message}</p>}
     {!data && !error && <p role="status">Hämtar lagringsanvändning…</p>}
     {current && <><p className="storage-measured">Mätt {timestamp(current.measuredAt)} · {Number(current.fileCount).toLocaleString('sv-SE')} filer · {data.dailyScheduleEnabled ? 'Daglig mätning är schemalagd' : 'Daglig mätning saknar aktivt schema'}</p>
       <div className="storage-cards"><UsageCard title="Databas" used={current.databaseBytes} budget={data.settings.database_budget_bytes} note="Hela databasens storlek, inklusive index och interna tabeller. Inte total disk inklusive WAL/systemfiler." /><UsageCard title="Bilder, filmer och dokument" used={current.fileBytes} unknown={current.unknownSizeCount} budget={data.settings.file_budget_bytes} note="Summerade filstorlekar i projektets Storage, inklusive förhandsbilder och tillfälliga uppladdningar. Inte nedladdningstrafik." /></div>
@@ -78,7 +78,7 @@ export default function StorageAdmin({ code, request = apiRequest }) {
         <form onSubmit={save}><fieldset disabled={busy}>
           <div className="storage-budget-fields"><label>Databasbudget (GB)<input inputMode="decimal" maxLength={20} placeholder="Gräns inte angiven" value={draft.database} onChange={(e) => { setDraft({ ...draft, database: e.target.value }); setDirty(true) }} /></label><label>Fillagringsbudget (GB)<input inputMode="decimal" maxLength={20} placeholder="Gräns inte angiven" value={draft.files} onChange={(e) => { setDraft({ ...draft, files: e.target.value }); setDirty(true) }} /></label></div>
           <small>1 GB = 1 000 MB. Lämna tomt om gränsen är okänd. {dirty && 'Du har osparade ändringar.'}</small>
-          <div className="storage-budget-actions"><button type="submit" className="primary-button" disabled={!dirty}>{busy ? 'Sparar…' : 'Spara budgetgränser'}</button></div>
+          <div className="storage-budget-actions"><button aria-busy={busy === 'save'} type="submit" className="primary-button" disabled={!dirty}>{busy === 'save' ? 'Sparar…' : 'Spara budgetgränser'}</button></div>
         </fieldset></form>
         {budgetError && <p className="storage-error" role="alert">{budgetError} Vid en samtidig ändring: använd Uppdatera och spara mätpunkt för att hämta aktuella värden. Ditt utkast behålls.</p>}
         {budgetMessage && <p className="storage-status" role="status">{budgetMessage}</p>}

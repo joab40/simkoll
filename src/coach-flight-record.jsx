@@ -113,7 +113,7 @@ export default function CoachFlightRecord({ code, request, groups, onOpenOvervie
           <p className="flight-muted">{group ? 'Gränsen gäller när gruppen visas för sig.' : 'Gränsen gäller också när flera grupper visas tillsammans.'}</p>
         </details>
         {loaded.canEdit && <div className="flight-actions">
-          <button type="button" className="primary-button" disabled={saving || (!dirty && !loaded.inherited)} onClick={() => save()}>
+          <button aria-busy={saving} type="button" className="primary-button" disabled={saving || (!dirty && !loaded.inherited)} onClick={() => save()}>
             {saving ? 'Sparar…' : 'Spara standardvärden'}
           </button>
           <button type="button" className="secondary-button" disabled={saving || (group ? loaded.inherited && !dirty : JSON.stringify(loaded.settings) === JSON.stringify(builtInFlightDefaults) && !dirty)}

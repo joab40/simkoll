@@ -34,7 +34,7 @@ export function ExerciseImageControl({ code, request, name, instructions, image,
     {image?.imageId && !image.imageUrl && <small>Bilden kunde inte hämtas. Öppna programmet igen för att hämta en ny bildlänk.</small>}
     {candidate && <div className="exercise-image-candidate"><strong>Nytt bildförslag · inte sparat</strong>{candidate.imageUrl ? <figure><a href={candidate.imageUrl} target="_blank" rel="noreferrer"><img src={candidate.imageUrl} alt={`Nytt bildförslag för ${name}`} /></a></figure> : <p>Förhandsvisningen kunde inte hämtas. Generera igen eller ladda upp en egen bild.</p>}<small>Nuvarande bild behålls tills du godkänner förslaget och sparar programmet.</small><div className="exercise-image-actions"><button type="button" className="primary-button" disabled={disabled || !!busy || !candidate.imageUrl} onClick={() => { onChange(candidate); setCandidate(null); setStatus('Bildförslaget är valt. Spara programmet för att använda det.') }}>Använd den här bilden</button><button type="button" className="secondary-button" disabled={disabled || !!busy} onClick={() => { setCandidate(null); setStatus('Förslaget har avvisats. Nuvarande bild behålls.') }}>Behåll tidigare bild</button></div></div>}
     <div className="exercise-image-actions">
-      <button type="button" className="secondary-button" disabled={disabled || !!busy || !aiEnabled || !name?.trim() || uncertain} onClick={() => run('generate-strength-image')}>{busy === 'generate-strength-image' ? 'Genererar…' : image?.imageId ? 'Generera ny bild' : 'Generera bild'}</button>
+      <button aria-busy={busy === 'generate-strength-image'} type="button" className="secondary-button" disabled={disabled || !!busy || !aiEnabled || !name?.trim() || uncertain} onClick={() => run('generate-strength-image')}>{busy === 'generate-strength-image' ? 'Genererar…' : image?.imageId ? 'Generera ny bild' : 'Generera bild'}</button>
       <label className="exercise-image-upload"><span>Ladda upp egen bild</span><input type="file" accept=".jpg,.jpeg,.png,.webp" disabled={disabled || !!busy} onChange={upload} /></label>
       {image?.imageId && <button type="button" className="text-button danger-text" disabled={disabled || !!busy} onClick={() => { onChange({ imageId: '', imageUrl: '', imageSource: '' }); setStatus('Bilden tas bort från övningen när du sparar.') }}>Ta bort bild</button>}
     </div>
@@ -74,7 +74,7 @@ export function StrengthProgramImagesEditor({ program, code, request, aiEnabled,
       <ExerciseImageControl code={code} request={request} name={exercise.name} instructions={exercise.instructions} image={imageFor(pass.passNumber, index, exercise.name)} onChange={(image) => update(pass.passNumber, index, exercise.name, image)} aiEnabled={aiEnabled} disabled={busy || saving} onBusyChange={setBusy} />
     </article>)}</section>)}
     <label className="strength-image-review"><input type="checkbox" checked={reviewed} disabled={busy || saving} onChange={(event) => setReviewed(event.target.checked)} />Jag har granskat bilderna och kontrollerat att de hör till rätt övningar.</label>
-    <button type="button" className="primary-button" disabled={!reviewed || busy || saving} onClick={save}>{saving ? 'Sparar…' : 'Spara övningsbilder'}</button>
+    <button aria-busy={saving} type="button" className="primary-button" disabled={!reviewed || busy || saving} onClick={save}>{saving ? 'Sparar…' : 'Spara övningsbilder'}</button>
     {status && <p role="status">{status}</p>}
   </div>
 }

@@ -183,7 +183,7 @@ export default function CompetitionCalendarView({ filter, code, request, today, 
           <small id="competition-form-pm-help">PDF eller bild, högst 3 MB. Visas för tränare och simmare som är valda för tävlingen. Du kan också bifoga eller byta PM senare.</small>
         </label>
         {formError && <p className="form-error" role="alert">{formError}</p>}
-        <div className="settings-actions"><button className="primary-button" type="submit" disabled={preparingLogo} aria-busy={saving}>{saving ? 'Sparar tävling…' : form.id ? 'Spara ändringar' : 'Spara tävling'}</button><button type="button" className="secondary-button" onClick={() => { if (dirty && !window.confirm('Kasta de osparade ändringarna?')) return; reset(); setOpen(false) }}>Avbryt</button></div>
+        <div className="settings-actions"><button className="primary-button" type="submit" disabled={preparingLogo || saving} aria-busy={saving}>{saving ? 'Sparar tävling…' : form.id ? 'Spara ändringar' : 'Spara tävling'}</button><button type="button" className="secondary-button" onClick={() => { if (dirty && !window.confirm('Kasta de osparade ändringarna?')) return; reset(); setOpen(false) }}>Avbryt</button></div>
       </fieldset></form>
     </details>
     {loading && <p role="status">Hämtar tävlingar…</p>}
@@ -199,7 +199,7 @@ export default function CompetitionCalendarView({ filter, code, request, today, 
         <SavedCompetitionLogo competition={competition} code={code} request={request} lazy />
       </div>
       {competition.notes && <p>{competition.notes}</p>}
-      <div className="competition-card-actions"><button type="button" className="secondary-button" disabled={saving || !!cardBusy[competition.id]} onClick={() => edit(competition)}>Redigera tävling</button><button type="button" className={`competition-publish-button${competition.entriesOpen ? ' active' : ''}`} disabled={saving || !!cardBusy[competition.id]} onClick={() => cardAction(competition, 'entries')}>{cardBusy[competition.id] === 'entries' ? 'Sparar anmälningsläge…' : competition.entriesOpen ? '✓ Anmälan öppen · stäng anmälan' : 'Öppna grenanmälan för simmare'}</button>{onOpenSubmissions && <button type="button" className="competition-submissions-button" onClick={() => onOpenSubmissions(competition.id)}>Visa tävlingsanmälningar →</button>}</div>
+      <div className="competition-card-actions"><button type="button" className="secondary-button" disabled={saving || !!cardBusy[competition.id]} onClick={() => edit(competition)}>Redigera tävling</button><button aria-busy={cardBusy[competition.id] === 'entries'} type="button" className={`competition-publish-button${competition.entriesOpen ? ' active' : ''}`} disabled={saving || !!cardBusy[competition.id]} onClick={() => cardAction(competition, 'entries')}>{cardBusy[competition.id] === 'entries' ? 'Sparar anmälningsläge…' : competition.entriesOpen ? '✓ Anmälan öppen · stäng anmälan' : 'Öppna grenanmälan för simmare'}</button>{onOpenSubmissions && <button type="button" className="competition-submissions-button" onClick={() => onOpenSubmissions(competition.id)}>Visa tävlingsanmälningar →</button>}</div>
       {cardErrors[competition.id] && <p className="form-error" role="alert">{cardErrors[competition.id]}</p>}
       <CompetitionParticipants competition={competition} profiles={profiles} groupNames={groupNames} code={code} request={request}
         onSaved={replace} disabled={saving || !!cardBusy[competition.id]}
@@ -210,6 +210,6 @@ export default function CompetitionCalendarView({ filter, code, request, today, 
         }} />
       <CompetitionPm competition={competition} code={code} request={request} canManage onChanged={replace} disabled={saving || !!cardBusy[competition.id]} onBusyChange={(value) => { if (value) busy.current.add(competition.id); else busy.current.delete(competition.id); setCardBusy((current) => ({ ...current, [competition.id]: value ? 'pm' : '' })) }} />
       {renderProgram(competition)}
-    </div><button type="button" className="text-button" disabled={saving || !!cardBusy[competition.id]} onClick={() => cardAction(competition, 'delete')}>{cardBusy[competition.id] === 'delete' ? 'Tar bort…' : 'Ta bort tävling'}</button></article>)}{!loading && !loadError && !competitions.length && <p className="empty">Inga tävlingar inlagda ännu.</p>}</div>
+    </div><button aria-busy={cardBusy[competition.id] === 'delete'} type="button" className="text-button" disabled={saving || !!cardBusy[competition.id]} onClick={() => cardAction(competition, 'delete')}>{cardBusy[competition.id] === 'delete' ? 'Tar bort…' : 'Ta bort tävling'}</button></article>)}{!loading && !loadError && !competitions.length && <p className="empty">Inga tävlingar inlagda ännu.</p>}</div>
   </section>
 }

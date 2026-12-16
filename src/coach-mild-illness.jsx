@@ -11,7 +11,7 @@ const dayLabel = date => new Date(`${date}T12:00:00Z`).toLocaleDateString('sv-SE
 export default function CoachMildIllnessCard({ summary, loading = false, error = '', onRetry, onOpenSwimmer, trend, categoryId }) {
   const content = <div className="coach-mild-content">
       {loading ? <p role="status">Hämtar sjukdomskoll…</p> : error ? <p className="form-error" role="alert">Underlaget kunde inte hämtas. {error}</p> : <>
-        {summary.count ? <ul>{summary.swimmers.map(swimmer => <li key={swimmer.profileId}><div><button type="button" className="text-button" onClick={() => onOpenSwimmer(swimmer.profileId)}>{swimmer.emoji} {swimmer.displayName} <span aria-hidden="true">→</span></button><small>{`${swimmer.days} ${swimmer.days === 1 ? 'dag' : 'dagar'}: ${swimmer.dates.map(dayLabel).join(', ')}`}</small>{swimmer.latestDate > swimmer.lastDate && <small>Senaste dagsvar: {swimmer.latestStatus ? illnessLabel(swimmer.latestStatus) : 'Överhoppat'} · {dayLabel(swimmer.latestDate)}</small>}</div></li>)}</ul> : <p>Inga ”Lite känningar”-svar registrerade under perioden.</p>}
+        {summary.count ? <ul>{summary.swimmers.map(swimmer => <li key={swimmer.profileId}><div>{onOpenSwimmer ? <button type="button" className="text-button" onClick={() => onOpenSwimmer(swimmer.profileId)}>{swimmer.emoji} {swimmer.displayName} <span aria-hidden="true">→</span></button> : swimmer.displayName}<small>{`${swimmer.days} ${swimmer.days === 1 ? 'dag' : 'dagar'}: ${swimmer.dates.map(dayLabel).join(', ')}`}</small>{swimmer.latestDate > swimmer.lastDate && <small>Senaste dagsvar: {swimmer.latestStatus ? illnessLabel(swimmer.latestStatus) : 'Överhoppat'} · {dayLabel(swimmer.latestDate)}</small>}</div></li>)}</ul> : <p>Inga ”Lite känningar”-svar registrerade under perioden.</p>}
         <p className="coach-mild-note">Självrapporterade känningar, även om simmaren har tränat. Inte samma sak som ”Jag känner mig sjuk”. Saknade eller överhoppade svar betyder inte frisk.</p>
       </>}
       {onRetry && <button type="button" className="text-button" onClick={onRetry} disabled={loading}>{error ? 'Försök igen' : 'Uppdatera'}</button>}
@@ -32,7 +32,7 @@ function DayIllnessCard({ title, icon, tone, profiles, loading, error, onRetry, 
     <div>
       {profiles.map(profile => <article key={profile.id}>
         <span aria-hidden="true">{profile.emoji || '🏊'}</span>
-        <button type="button" className="text-button" onClick={() => onOpenSwimmer(profile.id)}>{profile.displayName || profile.username || 'Simmare'} →</button>
+        {onOpenSwimmer ? <button type="button" className="text-button" onClick={() => onOpenSwimmer(profile.id)}>{profile.displayName || profile.username || 'Simmare'} →</button> : profile.displayName}
       </article>)}
       {error && <small role="alert">{error}</small>}
       {error && <button type="button" className="text-button" onClick={onRetry}>Försök igen</button>}

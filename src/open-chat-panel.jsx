@@ -130,7 +130,7 @@ function InfoComposer({ code, coach, profileId, request, setChat, load, onSend, 
         placeholder={coach ? 'Skriv tränarinfo…' : 'Ställ en fråga…'} onChange={event => editDraft(event.target.value)} />
       <ChatEmojiPicker onPick={emoji => editDraft(`${content}${emoji}`.slice(0, 1000))} />
     </div>
-    <button className="primary-button" disabled={sending || missingTarget || !content.trim()}>Skicka ↑</button>
+    <button className="primary-button" aria-busy={sending} disabled={sending || missingTarget || !content.trim()}>{sending ? 'Skickar…' : 'Skicka ↑'}</button>
     {status && <small role="status">{status}</small>}
   </form>
 }
@@ -284,7 +284,7 @@ function InfoChannelPanel({ code, trainingGroups = [], defaultTargets = null, co
         else onOpenThread?.(thread)
       }
       const latestReply = item.privateThread?.latest || item.privateReplies?.at(-1)
-      const removeButton = !item.pending && (coach || own) && <button type="button" className="text-button danger-text"
+      const removeButton = !item.pending && (coach || own) && <button aria-busy={deletingMessageId === item.id} type="button" className="text-button danger-text"
         disabled={deletingMessageId !== null} onClick={() => remove(item)}>
         {deletingMessageId === item.id ? 'Tar bort…' : 'Ta bort'}
       </button>

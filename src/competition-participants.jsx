@@ -73,7 +73,7 @@ export default function CompetitionParticipants({ competition, profiles, groupNa
           {!visible.length && <p>{term ? 'Inga simmare matchar sökningen.' : 'Inga aktiva simmare att välja.'}</p>}
         </div>
         <div className="settings-actions">
-          <button type="submit" className="primary-button" disabled={!draft} aria-busy={saving}>{saving ? 'Sparar…' : 'Spara deltagare'}</button>
+          <button type="submit" className="primary-button" disabled={!draft || saving} aria-busy={saving}>{saving ? 'Sparar…' : 'Spara deltagare'}</button>
           {draft && <button type="button" className="secondary-button" onClick={() => { setDraft(null); setFeedback(null) }}>Ångra ändringar</button>}
         </div>
       </fieldset>

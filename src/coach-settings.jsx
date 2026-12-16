@@ -107,7 +107,7 @@ export function ClubModuleSettings({ code, modules, groups, error, onRetry, requ
           {draft.scope === 'off' && <p>Inställningar och historik sparas när modulen stängs av.</p>}
           {failure && <p className="form-error" role="alert">{failure}</p>}
           <div className="coach-module-actions">
-            <button type="submit" className="primary-button" disabled={saving || !canSave}>{saving ? 'Sparar…' : 'Spara aktivering'}</button>
+            <button aria-busy={saving} type="submit" className="primary-button" disabled={saving || !canSave}>{saving ? 'Sparar…' : 'Spara aktivering'}</button>
             <button type="button" className="secondary-button" disabled={saving} onClick={() => setEditing(null)}>Avbryt</button>
           </div>
         </form>}

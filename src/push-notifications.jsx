@@ -152,7 +152,7 @@ export function PushNotificationControl({ code, compact = false, audience = 'swi
     } catch (error) { setStatus(error.message) } finally { setBusy(false) }
   }
   const test = async () => {
-    setBusy(true); setStatus('')
+    setBusy('test'); setStatus('')
     try { const subscription = await (await worker()).pushManager.getSubscription(); await pushApi(code, { action: 'push-test', endpoint: subscription?.endpoint }); setStatus('Testnotisen har skickats. Kontrollera telefonens notiser.') }
     catch (error) { setStatus(error.message) } finally { setBusy(false) }
   }
@@ -169,7 +169,7 @@ export function PushNotificationControl({ code, compact = false, audience = 'swi
         <small>Högst en notis per dag om inaktivitet, återkommande smärta eller flera sjukdomssvar. Grupperna sparas när du slår på funktionen.</small>
         <p>Grupper · {groupOptions.filter(([id]) => (preferences.briefingGroups?.length ? preferences.briefingGroups : groups).includes(id)).map(([,name]) => name).join(', ') || 'Välj grupper i menyn'}</p>
       </div>}
-      <div className="settings-actions">{subscribed ? <><button type="button" className="secondary-button" onClick={test} disabled={busy}>Skicka testnotis</button><button type="button" className="text-button" onClick={disable} disabled={busy}>Stäng av på enheten</button></> : <button type="button" className="primary-button" onClick={enable} disabled={busy || Notification.permission === 'denied'}>{busy ? 'Aktiverar…' : 'Aktivera notiser'}</button>}</div>
+      <div className="settings-actions">{subscribed ? <><button type="button" className="secondary-button" onClick={test} aria-busy={busy === 'test'} disabled={busy}>{busy === 'test' ? 'Skickar…' : 'Skicka testnotis'}</button><button type="button" className="text-button" onClick={disable} disabled={busy}>Stäng av på enheten</button></> : <button aria-busy={busy} type="button" className="primary-button" onClick={enable} disabled={busy || Notification.permission === 'denied'}>{busy ? 'Aktiverar…' : 'Aktivera notiser'}</button>}</div>
       {Notification.permission === 'denied' && <p>Tillåt notiser för Simkoll i enhetens eller webbläsarens inställningar för att aktivera dem igen.</p>}
     </>}
     {config && status && <p className="push-feedback" role="status">{status}</p>}
@@ -221,7 +221,7 @@ export function PushAdminSettings({ code }) {
     {config && <><div className="push-readiness" aria-label="Pushstatus"><span className={config.configured ? 'is-ready' : 'is-missing'}><i />{config.configured ? 'Pushnycklar klara' : 'Pushnycklar saknas'}</span><span className={config.databaseReady ? 'is-ready' : 'is-missing'}><i />{config.databaseReady ? 'Databas klar' : 'Databasuppdateringar 078, 084, 096, 097 och 106 behövs'}</span><span className="push-device-count">{config.deviceCount ?? '—'} anslutna enheter</span></div>
       <div className="push-settings-group"><h3>Klubbens notiser</h3><p>Välj vilka händelser Simkoll ska skicka.</p><div className="push-option-list">{[['enabled', 'Aktivera push för klubben', 'Tillåter att Simkoll skickar de valda notiserna.'], ['coachMessages', 'Info och quiz från tränarna', 'Ny information från klubben och quiz som publiceras för simmarna.'], ['privateMessages', 'Privata meddelanden, gruppchattar och svar på mål', 'Gäller även tillfälliga grupper. Övriga deltagare får en notis när någon skriver i chatten.'], ['developmentTalks', 'Utvecklingsmål och samtal', 'När ett nytt mål eller samtal blir tillgängligt.'], ['competitionEntries', 'Tävlingsanmälan öppnar', 'När anmälan till en tävling öppnar för gruppen.'], ['publishedWorkouts', 'Nya publicerade simpass', 'Meddela berörda grupper när ett nytt simpass publiceras. Redigeringar skickar ingen ny notis.']].map(([key, label, hint]) => <label className="push-option" key={key}><span><strong>{label}</strong><small>{hint}</small></span><input type="checkbox" checked={settings[key]} disabled={busy || (key === 'enabled' && (!config.configured || !config.databaseReady))} onChange={(event) => setSettings((current) => ({ ...current, [key]: event.target.checked }))} /></label>)}</div></div>
       <p className="push-info"><strong>Om notiser inte dyker upp</strong><span>På iPhone öppnas Simkoll från hemskärmen. På Android behövs en webbläsare med stöd för Web Push. Varje användare aktiverar notiser på sin egen enhet. Reaktioner och öppna peppinlägg skickar inga notiser.</span></p>
-      <div className="push-settings-actions"><button type="button" className="primary-button" onClick={save} disabled={busy}>{busy ? 'Sparar…' : 'Spara pushinställningar'}</button><small>Klubbens notiser kan ändras av superadmin.</small></div></>}
+      <div className="push-settings-actions"><button aria-busy={busy} type="button" className="primary-button" onClick={save} disabled={busy}>{busy ? 'Sparar…' : 'Spara pushinställningar'}</button><small>Klubbens notiser kan ändras av superadmin.</small></div></>}
     {status && <p className="push-feedback" role="status">{status}</p>}
     <PushReminderSettings code={code} />
     {config?.canViewUsers && <PushUserList code={code} />}
@@ -243,7 +243,7 @@ export function PushReminderSettings({ code }) {
     {config && <>
       {!config.settings?.enabled && <p className="settings-note">Aktivera först push för klubben ovan för att påminnelser ska kunna skickas.</p>}
       {[["missingCheckin", "Påminn vid utebliven incheckning", "Skickas omkring kl. 20 svensk tid om simmarens grupp har ett planerat pass och simmaren inte har lämnat någon incheckning, vilat, anmält sjukdom eller tävlat."], ["afterTraining", "Påminn om efterrapport", "Skickas 2,5 timmar efter att simmaren tryckt ”Jag ska träna”, om en efterrapport för samma pass fortfarande saknas. Kontroll sker ungefär var femte minut."]].map(([key, label, note]) => <label className="settings-toggle-row" key={key}><span><strong>{label}</strong><small>{note}</small></span><input type="checkbox" checked={reminders[key]} disabled={busy || !config.settings?.enabled || !config.configured || !config.databaseReady} onChange={(event) => setReminders((current) => ({ ...current, [key]: event.target.checked }))} /></label>)}
-      <button type="button" className="primary-button" onClick={save} disabled={busy || !config.databaseReady}>{busy ? 'Sparar…' : 'Spara påminnelser'}</button>
+      <button aria-busy={busy} type="button" className="primary-button" onClick={save} disabled={busy || !config.databaseReady}>{busy ? 'Sparar…' : 'Spara påminnelser'}</button>
     </>}
     {status && <p className="push-feedback" role="status">{status}</p>}
   </section>

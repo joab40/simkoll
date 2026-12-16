@@ -3,14 +3,18 @@ import { coachShortcutOrder, moveCoachShortcut, COACH_MENU_FEATURES, COACH_MENU_
 
 const labels = new Map(COACH_MENU_FEATURES)
 
-export default function CoachNavigationSettings({ settings, update }) {
+export default function CoachNavigationSettings({ settings, update, allowed }) {
+  const sections = COACH_MENU_SECTIONS.map(([title, keys]) =>
+    [title, keys.filter(key => labels.has(key) && (!allowed || allowed.coach[key]))]
+  ).filter(([, keys]) => keys.length)
+  if (!sections.length) return <p>Du har ännu inga tilldelade menyval. Idag visas alltid.</p>
   return <div className="coach-visibility">
     <h2>Tränarvyns meny och genvägar</h2>
     <p className="settings-help">En genväg på översikten slår också på menyvalet. Tar du bort menyvalet försvinner båda. Idag visas alltid.</p>
-    <ShortcutOrder settings={settings} update={update} />
-    {COACH_MENU_SECTIONS.map(([title, keys]) => <section key={title} aria-label={title}>
+    <ShortcutOrder settings={settings} update={update} allowed={allowed} />
+    {sections.map(([title, keys]) => <section key={title} aria-label={title}>
       <div className="coach-visibility-row"><strong>{title}</strong><span>Meny</span><span>Genväg</span></div>
-      {keys.filter(key => labels.has(key)).map(key => {
+      {keys.map(key => {
         const { menu, shortcut } = coachVisibility(settings, key)
         const checkbox = (column, checked, text) => <label>
           <input type="checkbox" checked={checked} aria-label={labels.get(key) + ' · ' + text}
@@ -22,7 +26,7 @@ export default function CoachNavigationSettings({ settings, update }) {
         return <div className="coach-visibility-row" key={key}>
           <span>{labels.get(key)}</span>
           {checkbox('menu', menu, 'Meny')}
-          {key === 'community' ? <small>Toppmeny</small> : checkbox('shortcut', shortcut, 'Genväg')}
+          {key === 'community' ? <small>Toppmeny</small> : allowed && !allowed.overview[key] ? <span>–</span> : checkbox('shortcut', shortcut, 'Genväg')}
         </div>
       })}
     </section>)}
@@ -30,9 +34,9 @@ export default function CoachNavigationSettings({ settings, update }) {
   </div>
 }
 
-function ShortcutOrder({ settings, update }) {
+function ShortcutOrder({ settings, update, allowed }) {
   const [drag, setDrag] = useState(null)
-  const keys = coachShortcutOrder(settings.overviewOrder).filter(key => key === 'today' || coachVisibility(settings, key).shortcut)
+  const keys = coachShortcutOrder(settings.overviewOrder).filter(key => key === 'today' || ((!allowed || allowed.overview[key]) && coachVisibility(settings, key).shortcut))
   const move = (from, to) => update(current => moveCoachShortcut(current, from, to))
   const target = event => {
     const list = event.currentTarget.closest('ol')
@@ -42,6 +46,7 @@ function ShortcutOrder({ settings, update }) {
     const row = document.elementFromPoint(event.clientX, event.clientY)?.closest('li')
     return list.contains(row) ? row.dataset.shortcut : null
   }
+  if (keys.length < 2) return null
   return <details className="shortcut-order" onToggle={() => setDrag(null)}>
     <summary>Ordna genvägar på översikten</summary>
     <p className="settings-help">Dra i namnet eller använd pilarna. De första genvägarna syns direkt. Resten finns under Fler. Spara när du är klar.</p>
@@ -71,6 +76,6 @@ function ShortcutOrder({ settings, update }) {
         </li>
       })}
     </ol>
-    <button className="text-button" type="button" onClick={() => update(current => ({ ...current, overviewOrder: [] }))}>Återställ ordningen</button>
+    <button className="text-button" type="button" onClick={() => update(current => ({ ...current, overviewOrder: allowed?.overviewOrder || [] }))}>Återställ ordningen</button>
   </details>
 }

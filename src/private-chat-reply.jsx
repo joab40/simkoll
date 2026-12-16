@@ -95,7 +95,7 @@ export default function PrivateChatReply({ thread, name, coach = false, code, re
           return <article key={item.id} data-own={own}>
             <strong>{own ? 'Du' : coach ? name || 'Simmaren' : 'Tränare'}</strong>
             <p>{item.content}</p><time dateTime={item.createdAt}>{formatFeedDate(item.createdAt)}</time>
-            {coach && item.id !== channel.data.question?.id && <button type="button" className="trainer-thread-remove"
+            {coach && item.id !== channel.data.question?.id && <button aria-busy={deleting === item.id} type="button" className="trainer-thread-remove"
               disabled={busy || Boolean(deleting)} onClick={() => remove(item)}>{deleting === item.id ? 'Tar bort…' : 'Ta bort'}</button>}
           </article>
         })}
@@ -108,7 +108,7 @@ export default function PrivateChatReply({ thread, name, coach = false, code, re
         {coach && channel.data.question && <PrivateReplyAi draft={content} disabled={busy}
           onUse={text => { setContent(text); setError(''); input.current?.focus() }}
           onGenerate={draft => request('/api/community', code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'propose-private-reply', messageId: thread.id, draft }) })} />}
-        <button className="primary-button" type="submit" disabled={busy || Boolean(deleting) || !content.trim()}>{busy ? 'Skickar…' : 'Skicka privat ↑'}</button>
+        <button aria-busy={busy} className="primary-button" type="submit" disabled={busy || Boolean(deleting) || !content.trim()}>{busy ? 'Skickar…' : 'Skicka privat ↑'}</button>
         {error && <p className="form-error" role="alert">{error}</p>}
       </form>}
     </div>

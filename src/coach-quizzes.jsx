@@ -211,10 +211,10 @@ function QuizDraftEditor({ initial, groups, clubAvailable, aiEnabled, code, requ
       <footer className="quiz-editor-footer">
         {error && <p role="alert" className="quiz-error">{error}</p>}
         <div className="quiz-editor-actions">
-          <button type="button" className="secondary-button" disabled={Boolean(busy) || imageTasks > 0} onClick={() => save(false)}>
+          <button aria-busy={busy === 'draft'} type="button" className="secondary-button" disabled={Boolean(busy) || imageTasks > 0} onClick={() => save(false)}>
             {busy === 'draft' ? 'Sparar…' : 'Spara utkast'}
           </button>
-          <button type="button" className="primary-button" disabled={Boolean(busy) || imageTasks > 0} onClick={() => save(true)}>
+          <button aria-busy={busy === 'publish'} type="button" className="primary-button" disabled={Boolean(busy) || imageTasks > 0} onClick={() => save(true)}>
             {busy === 'publish' ? 'Publicerar…' : mode === 'club' ? 'Publicera till hela klubben' : 'Publicera till valda mottagare'}
           </button>
         </div>
@@ -266,7 +266,7 @@ function QuizResultView({ quiz, onDeleted, results, groups, clubAvailable, code,
       <div className="quiz-result-actions">
         {!open && quiz.canDelete && !confirmDelete && <button type="button" className="text-button quiz-delete-link"
           onClick={() => setConfirmDelete(true)}>Ta bort</button>}
-        {open && <button type="button" className="secondary-button" onClick={close} disabled={closing}>{closing ? 'Stänger…' : 'Avsluta'}</button>}
+        {open && <button aria-busy={closing} type="button" className="secondary-button" onClick={close} disabled={closing}>{closing ? 'Stänger…' : 'Avsluta'}</button>}
         {quiz.liveMode && (open || !quiz.anonymousResults) && <button type="button" className="primary-button" disabled={closing} onClick={() => setHosting(true)}>
           {open ? '⛶ Öppna livevisningen' : quiz.kind === 'team' ? '⛶ Lagresultat' : '⛶ Topplista'}
         </button>}
@@ -279,7 +279,7 @@ function QuizResultView({ quiz, onDeleted, results, groups, clubAvailable, code,
       <p>Aktiviteten försvinner från simmarnas startsida och tränarnas lista. Alla svar och resultat raderas permanent, även för andra grupper.</p>
       <div className="quiz-result-actions">
         <button type="button" className="secondary-button" disabled={closing} onClick={() => setConfirmDelete(false)}>Avbryt</button>
-        <button type="button" className="quiz-delete-final" disabled={closing} onClick={remove}>{closing ? 'Tar bort…' : 'Ja, ta bort permanent'}</button>
+        <button aria-busy={closing} type="button" className="quiz-delete-final" disabled={closing} onClick={remove}>{closing ? 'Tar bort…' : 'Ja, ta bort permanent'}</button>
       </div>
     </div>}
     {(error || loadError) && <p className="quiz-error" role="status">{error || loadError}

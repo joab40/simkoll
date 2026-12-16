@@ -1,0 +1,38 @@
+.account-directory { display: grid; gap: .75rem; grid-template-columns: minmax(0,1fr); margin-bottom: 1.5rem; }
+.account-directory .period-heading { margin: 0 0 .4rem; flex-wrap: wrap; gap: .8rem; }
+.account-directory .period-heading > div:first-child { flex: 1 1 30rem; }
+.account-directory small { color: #49666d; display: block; font-size: .88rem; line-height: 1.5; }
+.directory-counts, .directory-controls, .directory-access, .directory-save { display: flex; flex-wrap: wrap; gap: .55rem; align-items: center; justify-content: flex-end; }
+.directory-counts span, .directory-state { background: #e0f4eb; color: #14674d; font-weight: 700; font-size: .81rem; padding: .3rem .65rem; border-radius: 2rem; }
+.account-directory .pending { color: #865013; background: #fff1d2; }
+.directory-state.suspended { color: #844142; background: #ffebeb; }
+.directory-state::before { content: ''; display: inline-block; vertical-align: .1em; margin-right: .4rem; width: .5em; height: .5em; border-radius: 50%; background: currentColor; }
+.directory-card { background: #fff; border: 1px solid #d2e3df; border-radius: 18px; box-shadow: 0 3px 12px #163c4205; }
+.directory-row { display: grid; grid-template-columns: minmax(0,1fr) 12rem 20rem; align-items: center; gap: 1rem; padding: 1.15rem; }
+.directory-person { display: flex; align-items: center; gap: .8rem; overflow-wrap: anywhere; }
+.directory-person > span { flex: 0 0 2.8rem; height: 2.8rem; display: grid; place-items: center; border-radius: 50%; color: #126964; background: #e7f5f2; font-weight: 750; }
+.directory-meta { display: grid; justify-items: start; gap: .2rem; }
+.directory-meta small { padding-left: .5rem; }
+.directory-controls button, .directory-fields select { font: inherit; background: white; border: 1px solid #c6dbd7; color: #106e70; font-weight: 700; font-size: .9rem; min-height: 44px; padding: .6rem .8rem; border-radius: .8rem; cursor: pointer; }
+.directory-controls button:hover, .directory-controls button[aria-expanded=true] { border-color: #106e70; background: #e6f4f1; }
+.directory-controls span { margin-left: .25rem; }
+.directory-panel { border-top: 1px solid #d8e8e4; padding: 1.1rem; }
+.directory-panel fieldset { margin: 0; border: 0; padding: 0; min-width: 0; }
+.directory-panel h2 { font-size: 1.15rem; margin: 0; }
+.directory-fields { display: flex; gap: .8rem; align-items: end; flex-wrap: wrap; margin-bottom: .75rem; }
+.directory-fields label { display: grid; gap: .35rem; flex: 1 1 10rem; font-size: .9rem; font-weight: 700; }
+.directory-access, .directory-save { border-top: 1px solid #dfebe8; margin-top: 1rem; padding-top: 1rem; }
+.directory-save small:first-child { margin-right: auto; }
+.directory-save small[role=status] { width: 100%; text-align: right; }
+@media (max-width: 1020px) {
+  .directory-row { grid-template-columns: minmax(0,1fr) auto; gap: .7rem; }
+  .directory-controls { grid-column: 1/-1; }
+}
+@media (max-width: 620px) {
+  .directory-row { grid-template-columns: minmax(0,1fr); padding: .9rem; }
+  .directory-meta { display: flex; align-items: center; flex-wrap: wrap; }
+  .directory-controls button { flex: 1 0 auto; padding: .45rem .55rem; }
+  .directory-panel { padding: .8rem; }
+  .account-directory .coach-visibility-row, .coach-profile-settings .coach-visibility-row { grid-template-columns: minmax(0,1fr) 3.2rem 4rem; font-size: .86rem; padding-left: .45rem; overflow-wrap: anywhere; }
+}
+.personal-navigation { margin: 1rem 0 0; border: 0; min-width: 0; padding: 0; }

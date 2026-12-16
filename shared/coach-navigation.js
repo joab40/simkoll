@@ -57,3 +57,44 @@ export function moveCoachShortcut(settings, from, to) {
   order.splice(target, 0, from)
   return { ...settings, overviewOrder: order }
 }
+
+// Assignments are explicit grants. Unlike legacy global settings, absent
+// keys (including future features) must stay off for an ordinary coach.
+export function assignedNavigation(assignment) {
+  const coach = {}, overview = {}
+  for (const [key] of COACH_MENU_FEATURES) {
+    coach[key] = assignment?.coach?.[key] === true
+    overview[key] = coach[key] && key !== 'community' && assignment?.overview?.[key] === true
+  }
+  return { coach, overview, overviewOrder: coachShortcutOrder(assignment?.overviewOrder) }
+}
+
+export function accountNavigation(account, defaults = {}) {
+  if (!account) return defaults
+  const restricted = account.role === 'coach'
+  const base = restricted ? assignedNavigation(account.navigation_assignment) : defaults
+  const personal = account.personal_settings_enabled ? account.personal_settings : null
+  const coach = {}, overview = {}
+  for (const [key] of COACH_MENU_FEATURES) {
+    const allowed = coachVisibility(base, key)
+    coach[key] = (!restricted || allowed.menu) && (personal?.coach?.[key] ?? allowed.menu)
+    overview[key] = coach[key] && key !== 'community' && (!restricted || allowed.shortcut)
+      && (personal?.overview?.[key] ?? allowed.shortcut)
+  }
+  return { ...defaults, coach, overview, overviewOrder: coachShortcutOrder(personal?.overviewOrder ?? base.overviewOrder) }
+}
+
+// Store only choices to hide an assigned item. New grants then start checked.
+export function personalNavigation(assignment, requested) {
+  const allowed = assignedNavigation(assignment)
+  const coach = {}, overview = {}
+  for (const [key] of COACH_MENU_FEATURES) {
+    if (allowed.coach[key] && requested.coach?.[key] === false) coach[key] = false
+    if (allowed.overview[key] && requested.overview?.[key] === false) overview[key] = false
+  }
+  const order = coachShortcutOrder(requested.overviewOrder)
+  const visible = key => key === 'today' || allowed.overview[key]
+  return order.filter(visible).join() === allowed.overviewOrder.filter(visible).join()
+    ? { coach, overview }
+    : { coach, overview, overviewOrder: order.filter(visible) }
+}

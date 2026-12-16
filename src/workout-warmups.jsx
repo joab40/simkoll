@@ -29,7 +29,7 @@ function WarmupEditor({ code, template, disabled, onSave, onCancel, onRemove }) 
 
   async function submit(remove) {
     if (remove && !window.confirm('Ta bort mallen ”' + template.name + '”? Befintliga pass påverkas inte.')) return
-    setBusy(true)
+    setBusy(remove ? 'delete' : 'save')
     setError('')
     try {
       if (remove) {
@@ -53,9 +53,9 @@ function WarmupEditor({ code, template, disabled, onSave, onCancel, onRemove }) 
       placeholder="4 × 100 m lugnt frisim" onChange={event => setText(event.target.value)} /></label>
     <small>{report.meters} m{report.unparsed ? ' · Kontrollera serierna, allt kunde inte räknas.' : ''}</small>
     <div>
-      <button type="button" className="primary-button" disabled={disabled || busy || !name.trim() || !text.trim()} onClick={() => submit(false)}>Spara mall</button>
+      <button type="button" className="primary-button" disabled={disabled || busy || !name.trim() || !text.trim()} aria-busy={busy === 'save'} onClick={() => submit(false)}>{busy === 'save' ? 'Sparar…' : 'Spara mall'}</button>
       <button type="button" className="secondary-button" disabled={busy} onClick={onCancel}>Avbryt</button>
-      {template.id && <button type="button" className="text-button workout-warmup-remove" disabled={disabled || busy} onClick={() => submit(true)}>Ta bort mall</button>}
+      {template.id && <button type="button" className="text-button workout-warmup-remove" disabled={disabled || busy} aria-busy={busy === 'delete'} onClick={() => submit(true)}>{busy === 'delete' ? 'Tar bort…' : 'Ta bort mall'}</button>}
     </div>
     {error && <p role="alert">{error}</p>}
   </section>

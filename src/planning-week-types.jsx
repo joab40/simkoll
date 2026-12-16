@@ -40,7 +40,7 @@ function WeekTypeRow({ name, groupId, weekStart, saved, suggestion, request, cod
         {Object.entries(PLANNING_WEEK_TYPES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
       </select>
     </label>
-    <button type="submit" className="secondary-button" disabled={saving || selected === saved}>{saving ? 'Sparar…' : 'Spara'}</button>
+    <button aria-busy={saving} type="submit" className="secondary-button" disabled={saving || selected === saved}>{saving ? 'Sparar…' : 'Spara'}</button>
     {suggestion && !selected && <p className="planning-week-type-hint">Förslag från {suggestion.name} · <button type="button" className="text-button" disabled={saving}
       onClick={() => change(suggestion.type)}>{PLANNING_WEEK_TYPES[suggestion.type]}</button></p>}
     {status && <p className={status.error ? 'form-error' : 'planning-week-type-hint'} role={status.error ? 'alert' : 'status'}>{status.text}</p>}

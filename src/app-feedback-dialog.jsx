@@ -91,14 +91,14 @@ export function FeedbackDialog({id,code,role='swimmer',onClose,request=apiReques
     <div className="feedback-dialog-body">
       {!data&&!error&&<p role="status">Hämtar konversationen…</p>}
       {data&&<><blockquote className="feedback-original"><small>Ursprunglig feedback · {stamp(data.createdAt)}</small><p>{data.comment||'Feedback utan fritext.'}</p></blockquote>
-        {(data.olderBefore||history.length>0)&&older!=='done'&&<button className="text-button" type="button" disabled={older==='loading'} onClick={loadOlder}>{older==='loading'?'Hämtar…':'Visa äldre meddelanden'}</button>}
+        {(data.olderBefore||history.length>0)&&older!=='done'&&<button aria-busy={older==='loading'} className="text-button" type="button" disabled={older==='loading'} onClick={loadOlder}>{older==='loading'?'Hämtar…':'Visa äldre meddelanden'}</button>}
         <ol className="feedback-messages">{messages.map(message=><li key={message.id} className={message.role===role?'own':''}><div><strong>{message.role===role?'Du':message.role==='superadmin'?'Simkolls utvecklare':'Simmaren'}</strong><time>{stamp(message.createdAt)}</time></div><p>{message.content}</p></li>)}</ol>
         {!messages.length&&<p>Här kan ni ställa följdfrågor och svara om förslaget.</p>}
         <div ref={messageEnd} aria-hidden="true"/>
       </>}
       {error&&<p className="form-error" role="alert">{error} {!data&&<button type="button" onClick={()=>void load().catch(reason=>setError(reason.message))}>Försök igen</button>}</p>}
     </div>
-    {data&&<form onSubmit={send} className="feedback-composer"><label htmlFor="feedback-reply-text">{role==='superadmin'?'Svara till simmaren':'Svara till utvecklaren'}</label><textarea id="feedback-reply-text" rows={3} maxLength={1000} value={text} disabled={saving||uncertain||!data.canReply} onChange={event=>setText(event.target.value)} placeholder="Skriv ett svar eller en följdfråga…"/><div><small>{!data.canReply?'Simmarprofilen är inte aktiv.':`${text.length}/1000 · privat dialog`}</small><button className="primary-button" disabled={saving||!data.canReply||(!text.trim()&&!uncertain)}>{saving?'Skickar…':uncertain?'Kontrollera samma försök':'Skicka svar'}</button></div></form>}
+    {data&&<form onSubmit={send} className="feedback-composer"><label htmlFor="feedback-reply-text">{role==='superadmin'?'Svara till simmaren':'Svara till utvecklaren'}</label><textarea id="feedback-reply-text" rows={3} maxLength={1000} value={text} disabled={saving||uncertain||!data.canReply} onChange={event=>setText(event.target.value)} placeholder="Skriv ett svar eller en följdfråga…"/><div><small>{!data.canReply?'Simmarprofilen är inte aktiv.':`${text.length}/1000 · privat dialog`}</small><button aria-busy={saving} className="primary-button" disabled={saving||!data.canReply||(!text.trim()&&!uncertain)}>{saving?'Skickar…':uncertain?'Kontrollera samma försök':'Skicka svar'}</button></div></form>}
   </dialog>
 }
 
@@ -127,7 +127,7 @@ export default function FeedbackInbox({code,role='swimmer',request=apiRequest}) 
   return <section className="feedback-inbox" aria-label="Appfeedback och svar">
     <div className="feedback-inbox-heading"><div><p className="eyebrow">{role==='superadmin'?'Förslagslådan':'Från Simkolls utvecklare'}</p><h2>{data?.unreadCount>0?data.unreadCount===1?'1 oläst feedbackdialog':`${data.unreadCount} olästa feedbackdialoger`:role==='superadmin'?'Feedbackdialoger':'Svar på din feedback'}</h2></div><button type="button" className="text-button" onClick={()=>setAll(value=>!value)}>{all?'Visa olästa':role==='superadmin'?'Alla dialoger':'Mina förslag och svar'}</button></div>
     {error?<p className="form-error" role="alert">{error} <button type="button" onClick={()=>setRevision(value=>value+1)}>Försök igen</button></p>:!data?<p role="status">Hämtar feedback…</p>:!items.length?<small>{all?'Inga feedbackdialoger ännu.':'Inga olästa svar just nu.'}</small>:<ul>{items.map(item=><li key={item.id}><button type="button" onClick={()=>setSelected(item.id)}><div><strong>{role==='superadmin'?`${item.profileEmoji||'💬'} ${item.profileName||'Simmare'}`:item.unread?'Nytt svar på ditt förslag':'Din feedback'}</strong>{item.unread&&<b>Oläst</b>}</div><p>{item.lastMessage?.content||item.comment||'Feedback utan fritext'}</p><small>{item.lastMessage ? item.lastMessage.role!==role ? 'Väntar på dig' : role==='superadmin' ? 'Väntar på simmaren' : 'Väntar på utvecklaren' : role==='superadmin' ? 'Ny feedback' : 'Skickad feedback'} · {stamp(item.lastMessage?.createdAt||item.createdAt)}{item.archived?' · arkiverat förslag':''}</small><span>Läs och svara →</span></button></li>)}</ul>}
-    {next&&<button type="button" className="text-button" disabled={loadingMore} onClick={more}>{loadingMore?'Hämtar…':'Visa fler dialoger'}</button>}
+    {next&&<button aria-busy={loadingMore} type="button" className="text-button" disabled={loadingMore} onClick={more}>{loadingMore?'Hämtar…':'Visa fler dialoger'}</button>}
     {selected&&<FeedbackDialog key={`${code}:${selected}`} id={selected} code={code} role={role} request={request} onClose={()=>setSelected(null)}/>}
   </section>
 }

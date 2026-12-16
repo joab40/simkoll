@@ -166,7 +166,7 @@ export function LiveQuizHost({ quiz, groups, code, request, onClose }) {
     actions={<div className="quiz-live-stage-actions">
       {teamMode && revealed && <button type="button" disabled={pending} onClick={() => setStandingsRound(standings ? null : state.round)}>
         {standings ? 'Visa frågans svar' : 'Visa lagställning'}</button>}
-      {state && phase !== 'finished' && <button type="button" className="quiz-reveal-button" disabled={Boolean(pending || error)}
+      {state && phase !== 'finished' && <button aria-busy={pending} type="button" className="quiz-reveal-button" disabled={Boolean(pending || error)}
         onClick={advance}>{pending ? 'Uppdaterar…' : button}</button>}
       {phase === 'finished' && <button type="button" className="quiz-reveal-button" onClick={onClose}>Till resultatet →</button>}
     </div>}>

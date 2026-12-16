@@ -82,7 +82,7 @@ export default function QuizParticipation({ quiz, groups, code, request, request
           {open && <PeopleList title="Har kvar" people={pending} groupNames={groupNames} empty="Ingen väntar på att svara." />}
         </div>
         {open && pending.length > 0 && <div className="quiz-roster-actions">
-          <button type="button" className="secondary-button" disabled={sending} onClick={remind}>
+          <button aria-busy={sending} type="button" className="secondary-button" disabled={sending} onClick={remind}>
             {sending ? 'Skickar…' : `Påminn ${pending.length} simmare`}
           </button>
         </div>}

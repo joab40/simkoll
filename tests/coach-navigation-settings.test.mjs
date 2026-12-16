@@ -31,3 +31,37 @@ test('shortcut order works in both directions and keeps hidden choices intact', 
   assert.ok(!moved.overviewOrder.includes('community'))
   assert.deepEqual(coachShortcutOrder({}),coachShortcutOrder([]))
 })
+
+import { assignedNavigation, accountNavigation, personalNavigation } from '../shared/coach-navigation.js'
+
+test('coach menus start with only assigned options and custom choices cannot add a menu or shortcut', () => {
+  const grant = { coach: { swimmers: true, workout: true, community: true }, overview: { workout: true, groups: true, community: true } }
+  const coach = { role: 'coach', navigation_assignment: grant }
+  const defaults = { coach: { workout: false, groups: true }, aiEnabled: false }
+  const nav = accountNavigation(coach, defaults)
+  assert.deepEqual(coachVisibility(nav,'workout'), { menu:true, shortcut:true })
+  assert.equal(nav.aiEnabled, false)
+  assert.equal(nav.overview.community, false)
+  assert.equal(nav.overview.groups, false)
+  const personal = { coach: { workout:false, groups:true }, overview:{ swimmers:true, workout:true } }
+  const customized = { ...coach, personal_settings_enabled:true, personal_settings:personal }
+  assert.deepEqual(coachVisibility(accountNavigation(customized),'workout'), {menu:false, shortcut:false})
+  assert.deepEqual(coachVisibility(accountNavigation(customized),'swimmers'), {menu:true, shortcut:false})
+  assert.equal(accountNavigation(customized).coach.groups, false)
+  assert.equal(accountNavigation({ ...customized, navigation_assignment:{} }).coach.swimmers, false)
+  assert.equal(assignedNavigation({coach:{workout:'true'}}).coach.workout,false)
+  assert.equal(accountNavigation({role:'superadmin', personal_settings_enabled:true, personal_settings:personal}, defaults).coach.groups,true)
+})
+
+test('personal order and hidden options persist without blocking future grants', () => {
+  const grant = { coach:{workout:true, swimmers:true}, overview:{workout:true,swimmers:true} }
+  const hidden = changeCoachVisibility(assignedNavigation(grant), 'workout', 'menu', false)
+  const saved = personalNavigation(grant, moveCoachShortcut(hidden, 'swimmers','today'))
+  assert.deepEqual(saved.coach,{workout:false})
+  assert.deepEqual(saved.overviewOrder.slice(0,2),['swimmers','today'])
+  grant.coach.groups = grant.overview.groups = true
+  const effective = accountNavigation({role:'coach',navigation_assignment:grant,personal_settings_enabled:true,personal_settings:saved})
+  assert.equal(effective.overview.groups, true)
+  assert.equal(effective.coach.workout, false)
+  assert.equal(effective.overviewOrder[0], 'swimmers')
+})

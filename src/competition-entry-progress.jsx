@@ -41,7 +41,7 @@ function PendingSwimmer({ profile, onRemind }) {
     </div>
     {onRemind && (state === 'sent'
       ? <span className="competition-progress-reminded" role="status">✓ Påminnelse skickad</span>
-      : <button type="button" className="secondary-button competition-progress-remind" aria-label={`Skicka påminnelse till ${profile.name}`}
+      : <button aria-busy={state === 'sending'} type="button" className="secondary-button competition-progress-remind" aria-label={`Skicka påminnelse till ${profile.name}`}
           onClick={send} disabled={state === 'sending'}>{state === 'sending' ? 'Skickar…' : 'Påminn'}</button>)}
     {error && <small className="competition-progress-error" role="alert">{error}</small>}
   </li>

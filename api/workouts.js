@@ -101,27 +101,30 @@ async function cachedAssistantCalendarActivities() {
 
 async function loadCoachAssistantFeatureSnapshot(request) {
   const actor = coachFromRequest(request)
-  const hasPersonalSettings = actor && ['head_coach', 'superadmin'].includes(actor.role)
+  const hasPersonalSettings = Boolean(actor?.sub)
   const keys = ['webapp', ...MODULE_SETTING_KEYS, ...(actor?.role === 'superadmin' ? ['web_push'] : [])]
   const [settingsResult, accountResult] = await Promise.all([
     supabaseRequest(`app_settings?setting_key=in.(${keys.join(',')})&select=setting_key,setting_value`),
-    hasPersonalSettings ? supabaseRequest(`coach_accounts?id=eq.${encodeURIComponent(actor.sub)}&select=role,personal_settings_enabled,personal_settings&limit=1`).catch(() => null) : null,
+    hasPersonalSettings ? supabaseRequest(`coach_accounts?id=eq.${encodeURIComponent(actor.sub)}&select=role,personal_settings_enabled,personal_settings,navigation_assignment&limit=1`).catch(() => null) : null,
   ])
   if (!settingsResult.ok) return null
   const rows = await settingsResult.json()
   const setting = (key) => rows.find((item) => item.setting_key === key)?.setting_value || {}
   const webappSettings = setting('webapp')
   const pushSettings = setting('web_push')
+  let navigationAssignment = actor?.role === 'coach' ? {} : undefined
   let personalSettingsEnabled = false
   let personalSettings = {}
   if (accountResult?.ok) {
     const account = (await accountResult.json())[0]
     if (account?.role === actor.role) {
+      if (actor.role === 'coach') navigationAssignment = account.navigation_assignment || {}
       personalSettingsEnabled = account.personal_settings_enabled === true
       personalSettings = account.personal_settings || {}
     }
   }
   return buildCoachAssistantFeatureSnapshot({
+    navigationAssignment,
     accountRole: actor?.role || 'coach',
     webappSettings,
     personalSettingsEnabled,

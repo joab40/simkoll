@@ -320,10 +320,10 @@ function FlightWeightRow({ signal, label, weights, selectedCount = 0, onChange, 
   </div>
 }
 
-function FlightSettingActions({ onSave, onReset, dirty, saving, available, blocked, message, label }) {
+function FlightSettingActions({ active = true, onSave, onReset, dirty, saving, available, blocked, message, label }) {
   return <>
     <div className="flight-actions">
-      <button className="primary-button" type="button" disabled={!available || !dirty || saving || blocked} onClick={onSave}>{saving ? 'Sparar…' : label}</button>
+      <button aria-busy={Boolean(active && saving)} className="primary-button" type="button" disabled={!available || !dirty || saving || blocked} onClick={onSave}>{active && saving ? 'Sparar…' : label}</button>
       <button className="secondary-button" type="button" disabled={saving} onClick={onReset}>Återställ förval</button>
     </div>
     {!available && <p className="flight-muted">Du kan prova inställningarna här. Sparandet är inte tillgängligt ännu.</p>}
@@ -566,7 +566,7 @@ export function FlightRecordView({ data, competitions = [], weekTypes = data.wee
     const includesBoosts = savingBoosts || savingProfile
     if ((!changedKeys.length && !boostConfigChanged) || saveLock.current || !data.weightsAvailable || !saveWeights || (includesBoosts && (configError || pbError))) return
     saveLock.current = true
-    setSaving(true)
+    setSaving(panel)
     setWeightMessage({ text: '' })
     const pending = savingProfile ? weights : savingBoosts ? { ...savedWeights, ...boostWeights(weights) } : { ...weights, ...boostWeights(savedWeights) }
     try {
@@ -673,12 +673,12 @@ export function FlightRecordView({ data, competitions = [], weekTypes = data.wee
         </table>
         <div className="flight-actions">
           <button className="secondary-button" type="button" disabled={saving} onClick={loadTaperProfile}>Ladda förval</button>
-          <button className="primary-button" type="button" disabled={saving || (!changedKeys.length && !boostConfigChanged) || Boolean(configError || pbError)} onClick={() => save('taper-profile')}>Spara vikter och boostar</button>
+          <button className="primary-button" type="button" disabled={saving || (!changedKeys.length && !boostConfigChanged) || Boolean(configError || pbError)} aria-busy={saving === 'taper-profile'} onClick={() => save('taper-profile')}>{saving === 'taper-profile' ? 'Sparar…' : 'Spara vikter och boostar'}</button>
         </div>
         {weightMessage.panel === 'taper-profile' && <p className={weightMessage.error ? 'flight-error' : 'flight-muted'} role={weightMessage.error ? 'alert' : 'status'}>{weightMessage.text}</p>}
       </details>}
       <FlightWeightControls {...settings} customMeasures={customMeasures} sleepGoalMinutes={data.sleepGoalMinutes} measuresAvailable={data.measuresAvailable}
-        onSave={() => save('weights')} dirty={changedKeys.some(key => !isBoost(key))} message={weightMessage.panel === 'weights' ? weightMessage : null}
+        active={saving === 'weights'} onSave={() => save('weights')} dirty={changedKeys.some(key => !isBoost(key))} message={weightMessage.panel === 'weights' ? weightMessage : null}
         onReset={() => {
           setWeights(current => ({ ...defaultFlightWeights, ...boostWeights(current) }))
           setWeightMessage({ text: '' })
@@ -693,7 +693,7 @@ export function FlightRecordView({ data, competitions = [], weekTypes = data.wee
           setBoostSettings(current => ({ ...current, [kind]: { ...current[kind], [key]: value } }))
           setWeightMessage({ text: '' })
         }}
-        onSave={() => save('boosts')} dirty={changedKeys.some(isBoost) || boostConfigChanged} message={weightMessage.panel === 'boosts' ? weightMessage : null}
+        active={saving === 'boosts'} onSave={() => save('boosts')} dirty={changedKeys.some(isBoost) || boostConfigChanged} message={weightMessage.panel === 'boosts' ? weightMessage : null}
         onReset={() => {
           setWeights(current => ({ ...current, ...boostWeights(defaultFlightWeights) }))
           setBoostSettings(defaultFlightBoostSettings)

@@ -21,10 +21,10 @@ export default function QuizImageEditor({ image, aiEnabled, onChange, onBusy, re
   const pending = useRef(false)
   const fileInput = useRef(null)
 
-  const attach = async buildRequest => {
+  const attach = async (operation, buildRequest) => {
     if (pending.current) return
     pending.current = true
-    setBusy(true)
+    setBusy(operation)
     setError('')
     onBusy(true)
     try {
@@ -40,7 +40,7 @@ export default function QuizImageEditor({ image, aiEnabled, onChange, onBusy, re
     const file = event.target.files?.[0]
     event.target.value = ''
     if (!file) return
-    void attach(async () => {
+    void attach('upload', async () => {
       if (!/^image\/(?:jpeg|png|webp)$/.test(file.type)) throw new Error('Välj en JPG-, PNG- eller WebP-bild.')
       if (file.size > QUIZ_LIMITS.imageBytes) throw new Error('Bilden får vara högst 3 MB.')
       return { action: 'upload-quiz-image', dataUrl: await readImage(file) }
@@ -55,7 +55,7 @@ export default function QuizImageEditor({ image, aiEnabled, onChange, onBusy, re
     </div>}
     <input type="file" accept="image/jpeg,image/png,image/webp" hidden ref={fileInput} onChange={upload} aria-label="Välj frågebild" />
     <div className="quiz-image-actions">
-      <button type="button" className="secondary-button" disabled={busy} onClick={() => fileInput.current?.click()}>{image ? 'Byt bild' : 'Lägg till bild'}</button>
+      <button type="button" className="secondary-button" disabled={busy} aria-busy={busy === 'upload'} onClick={() => fileInput.current?.click()}>{image ? 'Byt bild' : 'Lägg till bild'}</button>
       {aiEnabled && <button type="button" className="secondary-button" disabled={busy} aria-expanded={generating}
         onClick={() => setGenerating(current => !current)}>Skapa bild med AI</button>}
       {image && <button type="button" className="quiz-remove" disabled={busy} onClick={() => onChange(null)}>Ta bort bild</button>}
@@ -66,9 +66,9 @@ export default function QuizImageEditor({ image, aiEnabled, onChange, onBusy, re
           placeholder="Till exempel en simmare i streamline under ytan, sedd från sidan"
           onChange={event => setInstructions(event.target.value)} /></label>
       <button type="button" className="primary-button" disabled={busy || !instructions.trim()}
-        onClick={() => attach(() => ({ action: 'generate-quiz-image', instructions }))}>Generera bild</button>
+        aria-busy={busy === 'generate'} onClick={() => attach('generate', () => ({ action: 'generate-quiz-image', instructions }))}>{busy === 'generate' ? 'Genererar…' : 'Generera bild'}</button>
     </div>}
-    {busy && <p role="status" className="empty">{generating ? 'Skapar bilden…' : 'Laddar upp bilden…'}</p>}
+    {busy && <p role="status" className="empty">{busy === 'generate' ? 'Skapar bilden…' : 'Laddar upp bilden…'}</p>}
     {error && <p role="alert" className="quiz-error">{error}</p>}
   </div>
 }

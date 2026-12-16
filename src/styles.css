@@ -40,14 +40,6 @@ button { cursor: pointer; }
 .login-submit { width: 100%; margin-top: 8px; }
 .remember-login { display: flex !important; align-items: center; gap: 8px; margin: 4px 0 8px !important; color: var(--muted); font-size: 12px; font-weight: 600 !important; }
 .remember-login input { width: auto !important; margin: 0 !important; }
-.coach-account-list { display: grid; gap: 10px; }
-.coach-account-list article { display: flex; justify-content: space-between; align-items: center; gap: 14px; padding: 14px 0; border-bottom: 1px solid var(--line); }
-.coach-account-list article:last-child { border-bottom: 0; }
-.coach-account-list article > div:first-child { display: grid; gap: 4px; min-width: 0; }
-.coach-account-list small { color: var(--muted); }
-.coach-account-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
-.coach-account-actions select { min-height: 36px; }
-@media (max-width: 620px) { .coach-account-list article { align-items: flex-start; flex-direction: column; } .coach-account-actions { justify-content: flex-start; } }
 .logo { font: 800 18px/1 'Manrope'; letter-spacing: .08em; display: flex; align-items: center; gap: 9px; }
 .logo-mark { width: 34px; height: 34px; display: grid; place-items: center; background: var(--lime); border-radius: 50%; font-size: 25px; letter-spacing: 0; }
 .logo.compact .logo-mark { width: 29px; height: 29px; font-size: 21px; }
@@ -1117,6 +1109,61 @@ button { cursor: pointer; }
 .settings-field { display:flex; align-items:center; justify-content:space-between; gap:16px; }
 .settings-field span { display:grid; gap:3px; }
 .settings-field small { color:var(--muted); font-size:12px; }
+.swimmer-theme-picker {
+  --swatch: #117678;
+  --accent: #c9ef5b;
+  position: relative;
+  flex: none;
+  width: 14rem;
+  max-width: 100%;
+}
+.swimmer-theme-picker[data-theme-preview="christmas"] { --swatch: #12634e; --accent: #c52e49; }
+.swimmer-theme-picker[data-theme-preview="snow"] { --swatch: #337aba; --accent: #a7e4ff; }
+.swimmer-theme-picker[data-theme-preview="halloween"] { --swatch: #48305f; --accent: #ff922b; }
+.swimmer-theme-picker select {
+  appearance: none;
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 36px 10px 51px;
+  border: 1px solid #b8d7d1;
+  border-radius: 14px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 700;
+  box-shadow: 0 2px 5px #0f454509;
+  cursor: pointer;
+}
+.swimmer-theme-picker select:hover { border-color: var(--teal); }
+.swimmer-theme-picker select:focus-visible { outline: 3px solid var(--teal); outline-offset: 3px; }
+.swimmer-theme-picker::before, .swimmer-theme-picker::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  pointer-events: none;
+}
+.swimmer-theme-picker::before {
+  left: 14px;
+  width: 17px;
+  height: 17px;
+  transform: translateY(-50%);
+  border-radius: 50%;
+  background: var(--swatch);
+  box-shadow: 0 0 0 2px white, 11px 0 var(--accent);
+}
+.swimmer-theme-picker::after {
+  right: 17px;
+  width: 8px;
+  height: 8px;
+  border: solid var(--teal);
+  border-width: 0 2px 2px 0;
+  transform: translateY(-75%) rotate(45deg);
+}
+@media (max-width: 620px) {
+  .swimmer-theme-field { flex-direction: column; align-items: stretch; gap: 10px; }
+  .swimmer-theme-field .swimmer-theme-picker { width: 100%; }
+}
 .settings-field input { border:1px solid var(--line); border-radius:10px; padding:9px 10px; background:var(--surface); color:var(--ink); }
 .audit-list { display: grid; gap: 7px; }
 .audit-list article { display: flex; justify-content: space-between; align-items: center; gap: 12px; border-top: 1px solid var(--line); padding: 10px 0; }
@@ -3298,3 +3345,24 @@ button { cursor: pointer; }
 .shortcut-order li button:disabled { opacity: .35; }
 .shortcut-order li.moving { background: #d3eee9; }
 .shortcut-order li.destination { box-shadow: inset 0 0 0 2px #106e70; background: #f4ffd8; }
+
+/* Only the action in progress gets a spinner. Disabled siblings stay quiet. */
+button[aria-busy="true"] { cursor: progress; opacity: .9; }
+button[aria-busy="true"]:not(.workout-generation-button, .program-publish-button, .private-reply-ai-button)::before {
+  content: "";
+  display: inline-block;
+  box-sizing: border-box;
+  width: 1em;
+  height: 1em;
+  flex: none;
+  margin-inline-end: .4em;
+  vertical-align: -.13em;
+  border: .14em solid currentColor;
+  border-inline-end-color: transparent;
+  border-radius: 50%;
+  animation: simkoll-button-spin .75s linear infinite;
+}
+@keyframes simkoll-button-spin { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) {
+  button[aria-busy="true"]::before { animation: none !important; }
+}

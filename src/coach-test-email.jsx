@@ -12,5 +12,5 @@ export default function CoachTestEmail({ account, code }) {
     } catch (error) { setMessage(error.message || 'Testmejlet kunde inte skickas.') }
     finally { setSending(false) }
   }
-  return <div className="coach-test-email"><button type="button" className="secondary-button" disabled={sending || !account.email} onClick={send}>{sending ? 'Skickar…' : 'Testa mejl'}</button>{message && <small role="status" aria-live="polite">{message}</small>}</div>
+  return <div className="coach-test-email"><button aria-busy={sending} type="button" className="secondary-button" disabled={sending || !account.email} onClick={send}>{sending ? 'Skickar…' : 'Testa mejl'}</button>{message && <small role="status" aria-live="polite">{message}</small>}</div>
 }

@@ -104,7 +104,7 @@ export default function CoachHeader({ brand, groups, selectedGroups, allGroupsSe
             Visa {unassignedCount} simmare utan grupp
           </button>}
           {onSaveGroups && (unassigned || allGroupsSelected || selectedGroups.length > 0) &&
-            <button type="button" disabled={saving} onClick={save}>{saving ? 'Sparar…' : 'Spara som förval'}</button>}
+            <button aria-busy={saving} type="button" disabled={saving} onClick={save}>{saving ? 'Sparar…' : 'Spara som förval'}</button>}
           {notice && <small role="status">{notice}</small>}
         </div></details>
       {messagesVisible && <CoachMessageMenu count={messageCount} groups={messageGroups} active={messagesActive} onPrepare={onPrepareMessages} onOpen={onMessages} />}

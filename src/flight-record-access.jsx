@@ -188,7 +188,7 @@ function CoachFlightRecord({ profileId, code, request, competitions }) {
   return <React.Suspense fallback={<p className="empty" role="status">Öppnar formresan…</p>}>
     <p className="flight-muted">
       {data.hasOverrides || overrideSaved ? <>
-        Simmaren har individuella inställningar. <button type="button" className="text-button" disabled={resetting} onClick={reset}>
+        Simmaren har individuella inställningar. <button aria-busy={resetting} type="button" className="text-button" disabled={resetting} onClick={reset}>
           {resetting ? 'Återställer…' : 'Följ standardinställningarna'}
         </button>
       </> : data.inheritedFromGroup ? 'Simmaren följer träningsgruppens standardinställningar.' : 'Simmaren följer klubbens standardinställningar.'}

@@ -31,7 +31,7 @@ export function CalendarVisibilityButton({ code, activities, restore = false, on
     <p>SportAdmin ändras inte. Planerade eller publicerade pass och simmarnas registreringar raderas inte.</p>
     {impact && <p className="calendar-visibility-warning" role="alert">Det finns {impact.plans} kopplade planeringsrader, varav {impact.published} kopplade till publicerade pass. De ligger kvar och kan fortfarande visas för simmarna. Ändra eller avpublicera passen separat om träningen är inställd. Vill du ändå dölja kalenderaktiviteten?</p>}
     {error && <p className="form-error" role="alert">{error}</p>}
-    <div className="calendar-visibility-actions"><button type="button" className="secondary-button" disabled={busy} onClick={() => setOpen(false)}>Avbryt</button><button type="button" className="primary-button" disabled={busy} onClick={save}>{busy ? 'Sparar…' : restore ? 'Återställ' : impact ? 'Dölj bara kalenderaktiviteten' : 'Dölj aktivitet'}</button></div>
+    <div className="calendar-visibility-actions"><button type="button" className="secondary-button" disabled={busy} onClick={() => setOpen(false)}>Avbryt</button><button aria-busy={busy} type="button" className="primary-button" disabled={busy} onClick={save}>{busy ? 'Sparar…' : restore ? 'Återställ' : impact ? 'Dölj bara kalenderaktiviteten' : 'Dölj aktivitet'}</button></div>
   </dialog>}</>
 }
 
@@ -62,7 +62,7 @@ export function CompetitionPlanVisibilityButton({ code, plan, request, onSaved }
     } finally { setSaving(false) }
   }
   return <>
-    <button type="button" className="text-button calendar-visibility-button" aria-label={`${label} · ${plan.title}`}
+    <button aria-busy={saving} type="button" className="text-button calendar-visibility-button" aria-label={`${label} · ${plan.title}`}
       disabled={saving} onClick={save}>{saving ? 'Sparar…' : label}</button>
     {error && <small className="form-error" role="alert">{error}</small>}
   </>

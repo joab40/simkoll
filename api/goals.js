@@ -90,7 +90,6 @@ export default async function handler(request, response) {
   const role = getRole(code)
   const coachAccount = role === 'coach' ? coachFromRequest(request) : null
   const isSuperadmin = coachAccount?.role === 'superadmin'
-  const isHeadCoach = coachAccount?.role === 'head_coach'
   const action = request.body?.action
   if (request.method === 'POST' && ['begin-goal-video', 'finish-goal-video', 'cancel-goal-video', 'replace-goal-image', 'clear-goal-media', 'polish-goal', 'propose-talk-agreement', 'talk-agreement-context', 'talk-preparation-context', 'generate-talk-preparation', 'create', 'edit', 'set-goal-archived'].includes(request.body?.action) && role !== 'coach') return sendJson(response, 403, { error: 'Endast tränare kan hantera utvecklingsmål och överenskommelser.' })
   try {
@@ -231,13 +230,13 @@ export default async function handler(request, response) {
         } catch (error) { return sendJson(response, error.status || 422, { error: error.message }) }
       }
       if (action === 'save-settings' || action === 'reset-settings') {
-        if (!isSuperadmin && !isHeadCoach) return sendJson(response, 403, { error: 'Endast huvudtränare eller superadmin kan ändra webapp-inställningar.' })
+        if (!isSuperadmin) return sendJson(response, 403, { error: 'Endast superadmin kan ändra webapp-inställningar.' })
         const current = await supabaseRequest('app_settings?setting_key=eq.webapp&select=setting_value&limit=1')
         const existing = current.ok ? ((await current.json())[0]?.setting_value || {}) : {}
         const submitted = request.body.settings || { swimmer: {}, coach: {} }
         const value = action === 'reset-settings'
-          ? (isSuperadmin ? { swimmer: {}, coach: {}, sportAdminCalendars: existing.sportAdminCalendars || [] } : { ...existing, overviewOrder: [], overview: {}, coach: {} })
-          : (isSuperadmin ? { ...existing, ...submitted } : { ...existing, ...(submitted.overviewOrder ? { overviewOrder: coachShortcutOrder(submitted.overviewOrder) } : {}), overview: submitted.overview || existing.overview || {}, coach: submitted.coach || existing.coach || {} })
+          ? { swimmer: {}, coach: existing.coach || {}, overview: existing.overview || {}, overviewOrder: existing.overviewOrder || [], sportAdminCalendars: existing.sportAdminCalendars || [] }
+          : { ...existing, ...submitted }
         const result = await supabaseRequest('app_settings?on_conflict=setting_key', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=representation' }, body: JSON.stringify({ setting_key: 'webapp', setting_value: value, updated_at: new Date().toISOString() }) })
         if (!result.ok) throw new Error(`Webapp settings save failed: ${result.status}`)
         return sendJson(response, 200, { settings: value })

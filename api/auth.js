@@ -1,3 +1,4 @@
+import { assignedNavigation, personalNavigation } from '../shared/coach-navigation.js'
 import { UNASSIGNED } from '../shared/coach-group-filter.js'
 import { getRole, isDatabaseConfigured, sendJson, supabaseRequest } from '../server/supabase.js'
 import { logRememberedSwimmerLogin, writeAuditLog } from '../server/audit.js'
@@ -92,18 +93,49 @@ export default async function handler(request, response) {
     if (!result.ok || !(await result.json()).length) return sendJson(response, 503, { error: 'Gruppvalet kunde inte sparas.' })
     return sendJson(response, 200, { saved: true })
   }
+  const profileFields = 'id,email,display_name,role,status,managed_groups,personal_settings_enabled,personal_settings,linked_profile_id,navigation_assignment'
+  const listFields = 'id,email,display_name,role,status,view_category,created_at,approved_at,last_login_at,navigation_assignment'
+  const navigationError = () => sendJson(response, 503, { error: 'Kunde inte läsa eller spara menyvalen. Kontrollera att SQL 172 är körd och försök igen.' })
+  if (action === 'coach-list' && actor?.role === 'head_coach') {
+    const result = await supabaseRequest('coach_accounts?role=eq.coach&select=id,display_name,role,status,navigation_assignment&order=display_name.asc&limit=200')
+    if (!result.ok) return navigationError()
+    return sendJson(response, 200, { accounts: await result.json() })
+  }
+  if (action === 'coach-assign-navigation') {
+    if (!['head_coach', 'superadmin'].includes(actor?.role)) return sendJson(response, 403, { error: 'Endast huvudtränare och superadmin får tilldela menyval.' })
+    const { accountId, navigation } = request.body
+    const isMap = value => value && typeof value === 'object' && !Array.isArray(value) && Object.values(value).every(flag => typeof flag === 'boolean')
+    if (!accountId || typeof accountId !== 'string' || accountId === actor.sub || !isMap(navigation?.coach) || !isMap(navigation?.overview) || !Array.isArray(navigation?.overviewOrder)) {
+      return sendJson(response, 400, { error: 'Kontrollera tränarkontot och menyvalen.' })
+    }
+    const result = await supabaseRequest(`coach_accounts?id=eq.${encodeURIComponent(accountId)}&role=eq.coach&select=id,navigation_assignment`, {
+      method: 'PATCH', headers: { Prefer: 'return=representation' },
+      body: JSON.stringify({ navigation_assignment: assignedNavigation(navigation) }),
+    })
+    if (!result.ok) return navigationError()
+    const [account] = await result.json()
+    if (!account) return sendJson(response, 404, { error: 'Kontot saknas eller har bytt roll. Ladda om tränarkontona.' })
+    await writeAuditLog(request, { eventType: 'coach_navigation_assignment', role: 'coach', details: { actorName: actor.name, targetAccountId: accountId } })
+    return sendJson(response, 200, { account })
+  }
   if (action === 'coach-profile') {
-    if (!actor) return sendJson(response, 403, { error: 'Tränarsession saknas.' })
-    const result = await supabaseRequest(`coach_accounts?id=eq.${encodeURIComponent(actor.sub)}&select=id,email,display_name,role,status,managed_groups,personal_settings_enabled,personal_settings,linked_profile_id&limit=1`)
-    if (!result.ok) throw new Error(`Coach profile lookup failed: ${result.status}`)
+    if (!actor?.sub) return sendJson(response, 403, { error: 'Tränarsession saknas.' })
+    const path = `coach_accounts?id=eq.${encodeURIComponent(actor.sub)}&select=${profileFields}`
+    const result = await supabaseRequest(path + '&limit=1')
+    if (!result.ok) return navigationError()
     const account = (await result.json())[0]
     if (!account) return sendJson(response, 404, { error: 'Tränarkontot hittades inte.' })
     if (request.body?.update) {
-      if (actor.role === 'coach') return sendJson(response, 403, { error: 'Vanliga tränare kan inte ändra konto- eller vyinställningar.' })
+      const restricted = actor.role === 'coach'
+      if (restricted && request.body.managedGroups !== undefined) return sendJson(response, 403, { error: 'Använd gruppmenyn för att spara ett förval.' })
       const groups = Array.isArray(request.body.managedGroups) ? [...new Set(request.body.managedGroups.map(String))].slice(0, 50) : undefined
-      const personalSettings = request.body.personalSettings && typeof request.body.personalSettings === 'object' ? request.body.personalSettings : {}
-      const save = await supabaseRequest(`coach_accounts?id=eq.${encodeURIComponent(actor.sub)}`, { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ managed_groups: groups, personal_settings_enabled: request.body.personalSettingsEnabled === true, personal_settings: personalSettings }) })
-      if (!save.ok) throw new Error(`Coach profile save failed: ${save.status} ${await save.text()}`)
+      const requested = request.body.personalSettings || {}
+      const personalSettings = restricted ? personalNavigation(account.navigation_assignment, requested) : requested
+      const save = await supabaseRequest(path, {
+        method: 'PATCH', headers: { Prefer: 'return=representation' },
+        body: JSON.stringify({ managed_groups: groups, personal_settings_enabled: request.body.personalSettingsEnabled === true, personal_settings: personalSettings }),
+      })
+      if (!save.ok) return navigationError()
       return sendJson(response, 200, { account: (await save.json())[0] })
     }
     let linkedProfile = null
@@ -174,8 +206,8 @@ export default async function handler(request, response) {
   if (action === 'coach-list' || action === 'coach-approve' || action === 'coach-reject' || action === 'coach-set-role' || action === 'coach-set-view-category') {
     if (!actor || actor.role !== 'superadmin') return sendJson(response, 403, { error: 'Endast superadmin kan hantera tränarkonton.' })
     if (action === 'coach-list') {
-      const result = await supabaseRequest('coach_accounts?select=id,email,display_name,role,status,view_category,created_at,approved_at,last_login_at&order=created_at.asc&limit=200')
-      if (!result.ok) throw new Error(`Coach list failed: ${result.status}`)
+      const result = await supabaseRequest('coach_accounts?select=' + listFields + '&order=created_at.asc&limit=200')
+      if (!result.ok) return navigationError()
       return sendJson(response, 200, { accounts: await result.json() })
     }
     const accountId = String(request.body.accountId || '')
@@ -194,7 +226,7 @@ export default async function handler(request, response) {
     if (action === 'coach-approve') {
       const status = request.body.approved === false ? 'suspended' : 'active'
       if (accountId === actor.sub && status === 'suspended') return sendJson(response, 400, { error: 'Du kan inte stänga av ditt eget superadmin-konto.' })
-      const result = await supabaseRequest(`coach_accounts?id=eq.${encodeURIComponent(accountId)}`, { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ status, approved_at: status === 'active' ? new Date().toISOString() : null }) })
+      const result = await supabaseRequest(`coach_accounts?id=eq.${encodeURIComponent(accountId)}&select=${listFields}`, { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ status, approved_at: status === 'active' ? new Date().toISOString() : null }) })
       if (!result.ok) throw new Error(`Coach approval failed: ${result.status}`)
       await writeAuditLog(request, { eventType: 'coach_account_access_change', role: 'coach', details: { actorName: actor.name, targetAccountId: accountId, status } })
       return sendJson(response, 200, { account: (await result.json())[0] })
@@ -203,7 +235,7 @@ export default async function handler(request, response) {
     const role = ['coach', 'head_coach', 'superadmin'].includes(requestedRole) ? requestedRole : 'coach'
     if (accountId === actor.sub && role !== 'superadmin') return sendJson(response, 400, { error: 'Du kan inte ta bort superadmin-behörigheten från ditt eget konto.' })
     const status = request.body.approved === true ? 'active' : undefined
-    const result = await supabaseRequest(`coach_accounts?id=eq.${encodeURIComponent(accountId)}`, { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ role, ...(status ? { status, approved_at: new Date().toISOString() } : {}) }) })
+    const result = await supabaseRequest(`coach_accounts?id=eq.${encodeURIComponent(accountId)}&select=${listFields}`, { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ role, ...(status ? { status, approved_at: new Date().toISOString() } : {}) }) })
     if (!result.ok) throw new Error(`Coach role update failed: ${result.status}`)
     await writeAuditLog(request, { eventType: 'coach_account_role_change', role: 'coach', details: { actorName: actor.name, targetAccountId: accountId, role } })
     return sendJson(response, 200, { account: (await result.json())[0] })

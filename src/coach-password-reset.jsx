@@ -25,7 +25,7 @@ export default function CoachPasswordReset({ token }) {
     {message ? <p role="status">{message}</p> : !token ? <p role="alert">Länken är ogiltig. Gå till tränarinloggningen och välj Glömt lösenord? för att begära en ny.</p> : <><p>Länken gäller i 30 minuter och kan användas en gång. Tidigare tränarsessioner avslutas när du sparar.</p><form className="code-form" onSubmit={submit}>
       <label htmlFor="coach-new-password">Nytt lösenord</label><input id="coach-new-password" type="password" autoComplete="new-password" minLength={10} maxLength={128} required value={password} onChange={event => setPassword(event.target.value)} />
       <label htmlFor="coach-confirm-password">Upprepa nytt lösenord</label><input id="coach-confirm-password" type="password" autoComplete="new-password" minLength={10} maxLength={128} required value={confirm} onChange={event => setConfirm(event.target.value)} />
-      {error && <p className="form-error" role="alert">{error}</p>}<button className="primary-button" disabled={loading} type="submit">{loading ? 'Sparar…' : 'Spara nytt lösenord'}</button>
+      {error && <p className="form-error" role="alert">{error}</p>}<button aria-busy={loading} className="primary-button" disabled={loading} type="submit">{loading ? 'Sparar…' : 'Spara nytt lösenord'}</button>
     </form></>}
     <a href="/">Till inloggningen / begär en ny länk</a>
   </section></main>

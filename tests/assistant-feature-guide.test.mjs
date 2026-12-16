@@ -54,3 +54,14 @@ test('feature snapshot includes only safe current switches and read-only guidanc
   assert.equal(JSON.stringify(snapshot).includes('private-image-data'), false)
   assert.equal(snapshot.menuAndSettingsAreReadOnlyToAssistant, true)
 })
+
+test('assistant uses assigned menus and respects personal choices within them', () => {
+  const snapshot = buildCoachAssistantFeatureSnapshot({
+    accountRole:'coach', webappSettings:{}, navigationAssignment:{coach:{workout:true,swimmers:true},overview:{workout:true}},
+    personalSettingsEnabled:true, personalSettings:{coach:{workout:false,planning:true},overview:{swimmers:true}},
+  })
+  assert.equal(findNav(snapshot,'planning').inMenu,false)
+  assert.equal(findNav(snapshot,'swimmers').inMenu,true)
+  assert.equal(findNav(snapshot,'swimmers').overviewShortcut,false)
+  assert.equal(findNav(snapshot,'workout').inMenu,false)
+})

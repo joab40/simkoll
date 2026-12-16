@@ -224,7 +224,7 @@ function GroupThread({ code, request, groupId, created, onRead, onManage, onBack
       follow.current = element.scrollHeight - element.scrollTop - element.clientHeight < 48
       if (follow.current) { setNewBelow(false); markRead() }
     }}>
-      {older && <button className="group-chat-older text-button" type="button" disabled={loadingOlder} onClick={loadOlder}>{loadingOlder ? 'Hämtar…' : 'Visa äldre meddelanden'}</button>}
+      {older && <button aria-busy={loadingOlder} className="group-chat-older text-button" type="button" disabled={loadingOlder} onClick={loadOlder}>{loadingOlder ? 'Hämtar…' : 'Visa äldre meddelanden'}</button>}
       <ol className="group-chat-log" role="log" aria-label="Meddelanden i gruppen" aria-live="polite" aria-relevant="additions">
         {messages.map((message, index) => {
           const receipt = receipts[index]
@@ -262,7 +262,7 @@ function GroupThread({ code, request, groupId, created, onRead, onManage, onBack
               event.currentTarget.form.requestSubmit()
             }
           }} />
-        <button type="submit" className="primary-button" disabled={!draft.trim() || sending}>Skicka <span aria-hidden="true">↑</span></button>
+        <button type="submit" className="primary-button" aria-busy={sending} disabled={!draft.trim() || sending}>{sending ? 'Skickar…' : 'Skicka'} <span aria-hidden="true">↑</span></button>
       </form>
     </footer>
     {openedReceipt && <ChatReadDialog title={`Sett av ${openedReceipt.seenBy.length} / ${openedReceipt.recipientCount}`} eyebrow={room.name} onClose={() => setReceiptMessageId(null)}>
@@ -300,7 +300,7 @@ function GroupEditor({ code, accountId, request, directory, room, onClose, onSav
     if (saving.current || (!deleting && (!roster || !name.trim()))) return
     if (deleting && !window.confirm(`Ta bort gruppen ”${room.name}” och alla dess meddelanden?`)) return
     saving.current = true
-    setBusy(true)
+    setBusy(deleting ? 'delete' : 'save')
     setError('')
     try {
       if (deleting) {
@@ -358,9 +358,9 @@ function GroupEditor({ code, accountId, request, directory, room, onClose, onSav
       : <p role="status">Hämtar deltagare…</p>}
     {(error || directory.error) && <p className="group-chat-error" role="alert">{error || directory.error}</p>}
     <div className="group-chat-editor-actions">
-      <button className="primary-button" type="submit" disabled={busy || !roster || !name.trim()}>{busy ? 'Sparar…' : room ? 'Spara ändringar' : 'Skapa grupp'}</button>
+      <button aria-busy={busy === 'save'} className="primary-button" type="submit" disabled={busy || !roster || !name.trim()}>{busy === 'save' ? 'Sparar…' : room ? 'Spara ändringar' : 'Skapa grupp'}</button>
       <button type="button" className="secondary-button" onClick={onClose} disabled={busy}>Avbryt</button>
-      {room && <button type="button" className="text-button group-chat-delete" disabled={busy} onClick={event => save(event, true)}>Ta bort grupp</button>}
+      {room && <button type="button" className="text-button group-chat-delete" disabled={busy} aria-busy={busy === 'delete'} onClick={event => save(event, true)}>{busy === 'delete' ? 'Tar bort…' : 'Ta bort grupp'}</button>}
     </div>
   </form>
 }
