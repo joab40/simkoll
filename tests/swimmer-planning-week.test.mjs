@@ -206,3 +206,55 @@ test('shared and separate passes on the same day follow the swimmer group on car
     assert.equal((await call({ planningWorkout: id })).code, value === 'junior' ? 200 : 404)
   }
 })
+
+test('yesterday follow-up honors an existing report or feedback receipt for the same session only', async t => {
+  const id = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
+  const yesterday = planningAddDays(today, -1)
+  const before = { day_type: 'before', activity_type: 'swim', session_slot: 'afternoon_swim' }
+  const after = { ...before, day_type: 'after' }
+  let rows = [before, after], receipt = null, unlocked = true
+  t.mock.method(globalThis, 'fetch', async raw => {
+    const url = new URL(raw), table = url.pathname.split('/').at(-1), params = url.searchParams
+    if (table === 'profile_sessions') return json([{ profile_id: profileId }])
+    if (table === 'profiles') return json([{ id: profileId, training_group: 'junior' }])
+    if (table === 'daily_workouts') return json([{ id, workout_date: today, title: 'Pass', content: 'Serier' }])
+    if (table === 'responses') {
+      assert.equal(params.get('activity_date'), 'eq.' + yesterday)
+      assert.equal(params.get('profile_id'), 'eq.' + profileId)
+      assert.notEqual(params.get('limit'), '1')
+      assert.match(params.get('select'), /session_slot/)
+      return json(rows)
+    }
+    if (table === 'point_events' && params.has('event_type')) {
+      assert.equal(params.get('profile_id'), 'eq.' + profileId)
+      assert.equal(params.get('event_type'), 'eq.training_feedback')
+      assert.equal(params.get('select'), 'id')
+      return json(params.get('source_key') === 'eq.' + yesterday + ':' + receipt ? [{ id: 'receipt' }] : [])
+    }
+    if (table === 'workout_unlocks') return json(unlocked ? [{ profile_id: profileId }] : [])
+    if (['training_plans', 'planning_week_types', 'profile_daily_activity', 'point_events'].includes(table)) return json([])
+    assert.fail('Unexpected table ' + table)
+  })
+  const check = async pending => {
+    for (const query of [{}, { planningWeek: monday }]) {
+      const result = await call(query)
+      assert.equal(result.code, 200)
+      assert.equal(result.data.followUpDate, pending ? yesterday : undefined)
+      assert.equal(result.data.locked, pending || !unlocked)
+    }
+    assert.equal((await call({ planningWorkout: id })).code, pending || !unlocked ? 403 : 200)
+  }
+  await check(false)
+  rows = [before, { ...after, session_slot: 'morning_swim' }]
+  receipt = 'morning_swim'
+  await check(true)
+  receipt = 'afternoon_swim'
+  await check(false)
+  unlocked = false
+  await check(false)
+  unlocked = true
+  rows = [{ day_type: 'before', activity_type: 'strength', session_slot: null }]
+  await check(true)
+  receipt = 'strength'
+  await check(false)
+})

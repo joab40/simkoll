@@ -1,3 +1,4 @@
+import { alreadyReportedCheckin, historicalCheckinKey } from '../shared/checkin-history.js'
 import { coachAnalysis } from '../server/coach-analysis.js'
 import { swimmerBriefing, briefingGuidance } from '../server/assistant-briefing.js'
 import { isSubmittedCompetitionEntry } from '../shared/competition-entry-status.js'
@@ -694,10 +695,24 @@ async function backfillPlanningFromWorkouts(plans, hiddenDates, planQuery) {
 
 async function pendingWorkoutFollowUp(profile, today) {
   const yesterday = planningAddDays(today, -1)
-  const result = await supabaseRequest(`responses?profile_id=eq.${profile.id}&activity_date=eq.${yesterday}&or=(competition.is.null,competition.eq.false)&day_type=in.(before,after,rest,sick)&select=day_type&order=created_at.desc,id.desc&limit=1`)
+  const result = await supabaseRequest(`responses?profile_id=eq.${profile.id}&activity_date=eq.${yesterday}&or=(competition.is.null,competition.eq.false)&day_type=in.(before,after,rest,sick)&select=day_type,activity_type,session_slot,personal_session_id&order=created_at.desc,id.desc`)
   if (!result.ok) throw planningLinkError('Gårdagens incheckning kunde inte kontrolleras. Försök igen.')
-  const [last] = await result.json()
-  return last?.day_type === 'before' ? yesterday : null
+  const rows = await result.json()
+  const last = rows[0]
+  if (last?.day_type !== 'before') return null
+
+  // A repeated "before" must not require a second report that the history
+  // form would reject. Keep morning, afternoon and strength distinct.
+  const expected = { type: 'after', activityType: last.activity_type, trainingSlot: last.session_slot }
+  const key = historicalCheckinKey(expected)
+  if (!key) return yesterday
+  if (alreadyReportedCheckin(rows, expected)) return null
+
+  // Signed-in swimmers can submit feedback anonymously. Check only their
+  // existing feedback receipt for this slot, never the anonymous response.
+  const receipt = await supabaseRequest(`point_events?profile_id=eq.${profile.id}&event_type=eq.training_feedback&source_key=eq.${encodeURIComponent(yesterday + ':' + key)}&select=id&limit=1`)
+  if (!receipt.ok) throw planningLinkError('Gårdagens återkoppling kunde inte kontrolleras. Försök igen.')
+  return (await receipt.json()).length ? null : yesterday
 }
 
 async function loadCoachPlanningWeek(start, end) {
@@ -1048,7 +1063,7 @@ export default async function handler(request, response) {
         const today = stockholmDate()
         if (workout.workout_date > today) return sendJson(response, 403, { error: 'Passet öppnas tidigast på träningsdagen.' })
         if (workout.workout_date === today && await pendingWorkoutFollowUp(profile, today)) {
-          return sendJson(response, 403, { error: 'Komplettera gårdagens incheckning för att öppna dagens pass.' })
+          return sendJson(response, 403, { error: 'Du checkade in före träningen igår. Berätta hur det gick under Dagens pass.' })
         }
         const unlock = await supabaseRequest(`workout_unlocks?profile_id=eq.${profile.id}&workout_date=eq.${workout.workout_date}&select=profile_id&limit=1`)
         if (!unlock.ok) throw new Error('Planning workout unlock lookup failed')

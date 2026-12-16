@@ -172,7 +172,7 @@ export const FEATURE_FAQ = [
     'Efter träningen väljer du Styrka. I stället för ”Hur kändes farten?” får du ”Hur kändes kroppen på gymmet idag?”: 😩 Kraftlös, 😕 Seg, 😐 Normal, 💪 Stark eller 🔥 Explosiv. De motsvarar 1–5 och beskriver kroppens kraft och spänst. Styrka kräver inte att du anger träningstid.',
   ] },
   { id: 'late-checkin', section: 'checkin', question: 'Måste jag efterregistrera gårdagen?', answer: [
-    'Nej. En eventuell fråga om missad incheckning är ett erbjudande att efterregistrera gårdagen, inte något som ska ersätta dagens incheckning automatiskt. Välj dagens incheckning om det är dagens träning du vill rapportera. Efterregistrering hör till aktivitetsdagen, inte dagen då svaret skickas.',
+    'Om du missade hela gårdagens incheckning är det frivilligt att svara i efterhand. Om du valde ”Jag ska träna” och svaret efteråt saknas behöver du följa upp gårdagen för att se dagens upplägg. Välj ”Följ upp gårdagens pass” under Dagens pass och berätta om du tränade, vilade eller var sjuk. Du behöver också checka in för idag.',
     'En närvaromarkering och en incheckning är olika saker: närvaro kan finnas utan svar om hur passet kändes. Anonyma svar kan inte säkert kännas igen som just din tidigare incheckning. Kontrollera datumet i formuläret innan du skickar.',
   ] },
   { id: 'week-planning', section: 'checkin', question: 'Min träning och veckoplanering', answer: [

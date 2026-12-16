@@ -223,11 +223,17 @@ function App() {
   const [workout, setWorkout] = useState(null)
   const [workoutLocked, setWorkoutLocked] = useState(false)
   const [workoutFollowUpDate, setWorkoutFollowUpDate] = useState(null)
+  const workoutRequest = useRef(0)
   const updateDailyWorkout = useCallback(data => {
     setWorkout(data.workouts?.length ? data.workouts : data.workout)
     setWorkoutLocked(data.locked)
     setWorkoutFollowUpDate(data.followUpDate ?? null)
   }, [])
+  const refreshDailyWorkout = useCallback(async () => {
+    const current = ++workoutRequest.current
+    const data = await apiRequest('/api/workouts', auth.code)
+    if (current === workoutRequest.current) updateDailyWorkout(data)
+  }, [auth, updateDailyWorkout])
   const fromWorkoutFollowUp = useRef(false)
   const [coachActiveIds, setCoachActiveIds] = useState([])
   const [activeProfilesToday, setActiveProfilesToday] = useState(0)
@@ -405,7 +411,7 @@ function App() {
     const weeklyRefresh = visibleRefresh(weeklyTrainingSync.refresh)
     const refreshers = [
       weeklyRefresh,
-      visibleRefresh(() => load('/api/workouts', updateDailyWorkout)),
+      visibleRefresh(refreshDailyWorkout),
       visibleRefresh(() => load('/api/activity?streak=true', (data) => {
         setActiveProfilesToday(data.activeProfilesToday)
         setActivityDates(data.activityDates || [])
@@ -432,6 +438,7 @@ function App() {
     document.addEventListener('visibilitychange', refreshOnFocus)
     return () => {
       active = false
+      workoutRequest.current++
       for (const loader of refreshers) loader.dispose()
       window.removeEventListener('focus', refreshOnFocus)
       window.removeEventListener('simkoll-home-open', refreshOnHome)
@@ -439,7 +446,7 @@ function App() {
       window.removeEventListener('simkoll-points-changed', refreshPoints)
       document.removeEventListener('visibilitychange', refreshOnFocus)
     }
-  }, [auth, profile?.id, weeklyTrainingSync, updateDailyWorkout])
+  }, [auth, profile?.id, weeklyTrainingSync, updateDailyWorkout, refreshDailyWorkout])
 
   // The first swimmer response fetch is intentionally anonymized for the
   // group view. Once a profile is restored, merge the profile's detailed
@@ -668,12 +675,12 @@ function App() {
             if (historicalCheckin) {
               void weeklyTrainingSync.refresh().catch(() => {})
               if (checkinActivityDate === workoutFollowUpDate) {
-                void apiRequest('/api/workouts', auth.code).then(updateDailyWorkout).catch(() => {})
+                void refreshDailyWorkout().catch(() => {})
               }
             } else if (profile && checkinActivityDate === todayKey()) {
               void (async () => {
-                const [trainingData, workoutData, activityData, pointsData] = await Promise.all([apiRequest('/api/training?summary=true', auth.code), apiRequest('/api/workouts', auth.code), apiRequest('/api/activity', auth.code), apiRequest('/api/points', auth.code)])
-                updateDailyWorkout(workoutData)
+                void refreshDailyWorkout().catch(() => {})
+                const [trainingData, activityData, pointsData] = await Promise.all([apiRequest('/api/training?summary=true', auth.code), apiRequest('/api/activity', auth.code), apiRequest('/api/points', auth.code)])
                 setActiveProfilesToday(activityData.activeProfilesToday)
                 setPoints(pointsData)
                 setTraining(trainingData)
@@ -1015,8 +1022,8 @@ function SwimmerPlanning({ code, onBack }) {
                   {plan.location && <span>{plan.location}</span>}
                 </div>
                 {plan.targetGroups?.length > 0 && <div className="planning-group-pills">{plan.targetGroups.map(group => <span className="planning-type" key={group}>{groupLabels[group] || group}</span>)}</div>}
-                {requiresCheckIn ? <div className="planning-checkin-lock"><strong>{followUpDate ? '🔒 Komplettera gårdagens incheckning' : '🔒 Checka in för att se passets upplägg'}</strong>
-                    <small>{followUpDate ? 'Öppna Dagens pass på startsidan för att svara om gårdagen.' : 'Serier och tränarens instruktioner låses upp efter dagens check-in.'}</small></div>
+                {requiresCheckIn ? <div className="planning-checkin-lock"><strong>{followUpDate ? '🔒 Du checkade in före träningen igår' : '🔒 Checka in för att se passets upplägg'}</strong>
+                    <small>{followUpDate ? 'Vi saknar svaret efteråt. Följ upp gårdagens pass under Dagens pass på startsidan.' : 'Serier och tränarens instruktioner låses upp efter dagens check-in.'}</small></div>
                   : competitionInfo ? <details className="swimmer-planning-pm"><summary>{plan.activityType === 'competition' ? '📄 Tävlingsinformation' : '📅 Information från SportAdmin'} <span>Visa</span></summary><div>{competitionInfo.split('\n').map((line, index) => <React.Fragment key={index}>{index ? <br /> : null}{line}</React.Fragment>)}</div></details>
                   : !fromCalendar && <small>{plan.notes}</small>}
                 {!requiresCheckIn && date <= currentDate && publishedIds.has(plan.sourceWorkoutId) &&
