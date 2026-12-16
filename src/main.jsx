@@ -135,6 +135,7 @@ const CoachMessages = deferredPanel(loadCoachMessages, 'Öppnar meddelanden…')
 const CoachSettingsHub = deferredPanel(() => import('./coach-settings.jsx'), 'Öppnar inställningar…')
 const ClubModuleSettings = deferredPanel(() => import('./coach-settings.jsx').then(module => ({ default: module.ClubModuleSettings })))
 const SwimmerGroupChat = React.lazy(() => import('./group-chat.jsx').then(module => ({ default: module.SwimmerGroupChat })))
+const SimkollJump = deferredPanel(() => import('./simkoll-jump.jsx'), 'Öppnar Simkoll Jump…')
 const ClubReports = deferredPanel(() => import('./club-reports.jsx'), 'Öppnar rapporter…')
 const CoachQuizzes = deferredPanel(() => import('./coach-quizzes.jsx'), 'Öppnar Quiz…')
 const SwimmerQuiz = deferredPanel(() => import('./swimmer-quiz.jsx'), 'Öppnar quizet…')
@@ -3246,7 +3247,7 @@ function CoachView({ digestTarget, onDigestOpened, accountRole = 'coach', respon
   const overviewVisible = (key) => key === 'today' || key === 'settings' || navigationSettings.overview?.[key] !== false
   const coachVisible = (key) => (key === 'today' || key === 'settings' || navigationSettings.coach?.[key] !== false)
     && (!Object.hasOwn(CLUB_MODULES, key) || moduleActive(modules?.[key]))
-    && ((key !== 'flight-record' && key !== 'quiz' && key !== 'reports') || code?.startsWith('coach.'))
+    && ((key !== 'flight-record' && key !== 'quiz' && key !== 'reports' && key !== 'jump') || code?.startsWith('coach.'))
   const overviewItems = COACH_NAV_ITEMS
   const orderedOverviewKeys = coachShortcutOrder(navigationSettings.overviewOrder)
   const orderedOverviewItems = orderedOverviewKeys.map((key) => overviewItems.find((item) => item.key === key)).filter((item) => item && item.key !== 'community')
@@ -3471,6 +3472,11 @@ function CoachView({ digestTarget, onDigestOpened, accountRole = 'coach', respon
           </>
         ) : view === 'rewards' ? (
           <CoachRewards code={code} accountRole={accountRole} />
+        ) : view === 'jump' ? (
+          modules.jump.scope === 'groups' && !selectedGroups.some(id => moduleAllowsGroup(modules.jump, id))
+            ? <p className="empty">Välj en grupp där Simkoll Jump är aktiverat.</p>
+            : <SimkollJump key={JSON.stringify([filterKey,modules.jump])}
+                profiles={groupFilteredProfiles.filter(profile => moduleAllowsGroup(modules.jump, profile.trainingGroup))} />
         ) : view === 'reports' ? (
           <ClubReports key={JSON.stringify([filterKey,modules,coachProfile?.navigation_assignment?.reports])} code={code}
             selectedGroups={selectedGroups} unassigned={unassigned} allGroupsSelected={allGroupsSelected} aiEnabled={aiEnabled} />

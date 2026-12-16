@@ -10,6 +10,7 @@ const settingKeys = {
   competition: 'module_competition_results',
   quiz: 'module_quiz',
   reports: 'module_reports',
+  jump: 'module_jump',
 }
 export const MODULE_SETTING_KEYS = ['development_talks', ...Object.values(settingKeys)]
 const fail = (status, message) => Object.assign(new Error(message), { status })
@@ -32,7 +33,7 @@ export function resolveClubModules(rows) {
       try { return [id, parseModuleSetting(settings.get(key))] }
       catch { return [id, { scope: 'off', groupIds: [] }] }
     }
-    const disabled = id === 'reports' || id === 'quiz' || (id === 'talks' && settings.get('development_talks')?.enabled === false)
+    const disabled = id === 'jump' || id === 'reports' || id === 'quiz' || (id === 'talks' && settings.get('development_talks')?.enabled === false)
     return [id, { scope: disabled ? 'off' : 'all', groupIds: [] }]
   }))
 }
