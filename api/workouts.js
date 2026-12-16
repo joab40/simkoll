@@ -176,7 +176,7 @@ async function answerAssistant(request, role, profile, webappSettings) {
     sources.goals ? freshAssistantRows(`development_goals?profile_id=eq.${profileFilter}&archived_at=is.null&select=title,description,next_step,target_date,status&order=updated_at.desc&limit=30`) : null,
     sources.entries ? freshAssistantRows(`competition_entries?profile_id=eq.${profileFilter}&select=competition_id,event_id,status,submitted_at&order=created_at.desc&limit=200`) : null,
     sources.talks ? canUseModule('talks').then(allowed => allowed ? freshAssistantRows(`development_talks?swimmer_id=eq.${profileFilter}&select=meeting_date,status,swimmer_answers,agreement,follow_up_date,enabled,updated_at&order=meeting_date.desc,created_at.desc&limit=5`) : null) : null,
-    sources.messages ? assistantCoachMessages() : null,
+    sources.messages ? assistantCoachMessages(undefined, profile?.training_group) : null,
     role === 'coach' ? loadCoachAssistantFeatureSnapshot(request).catch(() => null) : null,
     personalSource(sources.recentMilestones, async () => assistantRecentAchievements(profile, today, period, {
       includePersonalBests: await canUseModule('competition'),

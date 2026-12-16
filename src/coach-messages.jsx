@@ -88,7 +88,7 @@ function PrivateInbox({ code, profiles, initialRecipientId, active, request, isU
   </section>
 }
 
-export default function CoachMessages({ code, accountId, profiles = [], initialRecipientId = '', messageTarget, onMessageTargetOpened, onMessageGroupsChange, request = apiRequest }) {
+export default function CoachMessages({ code, trainingGroups, defaultTargets, accountId, profiles = [], initialRecipientId = '', messageTarget, onMessageTargetOpened, onMessageGroupsChange, request = apiRequest }) {
   const first = messageTarget?.channel ?? (initialRecipientId ? 'private' : 'info')
   const [tab, setTab] = useState(first), [visited, setVisited] = useState([first])
   const groupChat = useGroupChats(code, request)
@@ -151,7 +151,7 @@ export default function CoachMessages({ code, accountId, profiles = [], initialR
       </button>)}
     </nav>
     {visited.includes('info') && <section id="coach-channel-info" className="coach-channel-pane" hidden={tab !== 'info'} aria-label="Tränarinfo">
-      <OpenChatPanel code={code} coach fitViewport active={tab === 'info'} request={request} isPrivateUnread={isUnread} onPrivateViewed={markViewed} />
+      <OpenChatPanel code={code} coach trainingGroups={trainingGroups} defaultTargets={defaultTargets} fitViewport active={tab === 'info'} request={request} isPrivateUnread={isUnread} onPrivateViewed={markViewed} />
     </section>}
     {visited.includes('club') && <section id="coach-channel-club" className="coach-channel-pane" hidden={tab !== 'club'} aria-label="Klubbflödet">
       <ClubChannel code={code} active={tab === 'club'} request={request} />

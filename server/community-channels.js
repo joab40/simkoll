@@ -1,3 +1,4 @@
+import { infoChannelQuery, visibleInfo } from './coach-info-audience.js'
 import { supabaseRequest } from './supabase.js'
 import { loadCoachQuestionPreviews, loadPrivateChatReplies } from './private-chat-replies.js'
 import { loadOpenChatEngagement } from './open-chat-engagement.js'
@@ -23,11 +24,11 @@ export async function loadInfoChannel(settings, role, viewer, read = supabaseReq
   const directPreviews = role === 'coach'
     ? loadDirectCoachPreviews(read).then(threads => ({ threads }), () => ({ threads: [], failed: true }))
     : Promise.resolve({ threads: [] })
-  const result = await read(`open_chat_messages?deleted_at=is.null${role === 'coach' ? '' : `&or=(visibility.neq.coaches,sender_profile_id.eq.${profileId})`}&select=id,sender_role,sender_profile_id,content,visibility,created_at&order=created_at.desc&limit=300`)
+  const result = await read(infoChannelQuery(role, viewer))
   if (!result.ok) throw new Error('Information channel unavailable')
   const visibleRows = (await result.json())
-    .filter(row => !row.deleted_at && (role === 'coach' || row.visibility !== 'coaches' || row.sender_profile_id === profileId))
-  const messages = visibleRows.map(row => ({ id: row.id, content: row.content, createdAt: row.created_at, senderRole: row.sender_role, senderProfileId: row.sender_profile_id || null }))
+    .filter(row => visibleInfo(row, role, viewer))
+  const messages = visibleRows.map(row => ({ ...(role === 'coach' && row.target_groups ? { targetGroups: row.target_groups } : {}), id: row.id, content: row.content, createdAt: row.created_at, senderRole: row.sender_role, senderProfileId: row.sender_profile_id || null }))
     .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt))
 
   const otherSenders = [...new Set(messages.map(row => row.senderProfileId).filter(id => id && id !== profileId))]

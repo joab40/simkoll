@@ -43,7 +43,7 @@ export async function proposePrivateReply(request,body,deps={}) {
     wantsSchedule ? safeRead(`training_plans?select=plan_date,title,activity_type,time_of_day,focus,distance_meters,duration_minutes,location,target_groups,source_competition_id,competition_calendar(${competitionScope})&plan_date=gte.${today}&plan_date=lte.${addDays(today,14)}&order=plan_date.asc&limit=60`,'Veckoplanering') : [],
     wantsSchedule ? safeRead(`daily_workouts?select=workout_date,title,time_of_day,focus,distance_meters,duration_minutes,target_groups&workout_date=gte.${today}&workout_date=lte.${addDays(today,14)}&order=workout_date.asc&limit=60`,'Publicerade pass') : [],
     wantsCompetition ? safeRead(`competition_calendar?select=id,title,start_date,end_date,location,notes,entries_open,${competitionScope}&end_date=gte.${today}&start_date=lte.${addDays(today,90)}&order=start_date.asc&limit=60`,'Tävlingskalender') : [],
-    wantsAnnouncements ? assistantCoachMessages(read) : {status:'not_requested',messages:[]},
+    wantsAnnouncements ? assistantCoachMessages(read, profile.training_group) : {status:'not_requested',messages:[]},
   ])
   const words=String(message.content).toLowerCase().match(/[a-zåäö]{4,}/g) || []
   const score=(row)=>words.reduce((sum,word)=>sum+(JSON.stringify(row).toLowerCase().includes(word)?1:0),0)

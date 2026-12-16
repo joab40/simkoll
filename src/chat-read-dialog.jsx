@@ -1,7 +1,7 @@
 import React, { useEffect, useId, useRef } from 'react'
 import './open-chat-engagement.css'
 
-export default function ChatReadDialog({ title, eyebrow, onClose, children }) {
+export default function ChatReadDialog({ title, eyebrow, onClose, children, closeLabel = 'Stäng visningslistan' }) {
   const dialog = useRef(null)
   const titleId = useId()
 
@@ -23,7 +23,7 @@ export default function ChatReadDialog({ title, eyebrow, onClose, children }) {
     <div className="info-read-dialog-content">
       <header>
         <div><p className="eyebrow">{eyebrow}</p><h2 id={titleId}>{title}</h2></div>
-        <button type="button" className="secondary-button" autoFocus onClick={onClose} aria-label="Stäng visningslistan">Stäng</button>
+        <button type="button" className="secondary-button" autoFocus onClick={onClose} aria-label={closeLabel}>Stäng</button>
       </header>
       {children}
     </div>

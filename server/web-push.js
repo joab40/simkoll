@@ -1,3 +1,4 @@
+import { receivesInfo } from './coach-info-audience.js'
 import { createHash } from 'node:crypto'
 import webpush from 'web-push'
 import { waitUntil } from '@vercel/functions'
@@ -159,18 +160,21 @@ export async function deliverMessagePush(event, send) {
   const category = event.kind === 'coach-info' || event.kind === 'coach-post' ? 'coachMessages' : 'privateMessages'
   if (category === 'privateMessages' && !event.profileId && !event.toCoaches) return
   if (!settings.enabled || settings[category] === false) return
-  const ownerFilter = event.profileId ? `&profile_id=eq.${encodeURIComponent(event.profileId)}` : event.toCoaches ? '&coach_id=not.is.null' : ''
+  const targeted = event.kind === 'coach-info' && event.targetGroups != null
+  const ownerFilter = targeted ? '&profile_id=not.is.null' : event.profileId ? `&profile_id=eq.${encodeURIComponent(event.profileId)}` : event.toCoaches ? '&coach_id=not.is.null' : ''
   const result = await supabaseRequest(`push_subscriptions?${category === 'coachMessages' ? 'coach_messages' : 'private_messages'}=eq.true${ownerFilter}&select=id,profile_id,coach_id,subscription&limit=5000`)
   if (!result.ok) throw new Error('Push subscriptions unavailable')
   const rows = await result.json()
   if (!rows.length) return
   const [profiles, coaches] = await Promise.all([
-    supabaseRequest('profiles?active=eq.true&approval_status=eq.approved&select=id&limit=10000'),
-    supabaseRequest('coach_accounts?status=eq.active&select=id&limit=10000'),
+    supabaseRequest('profiles?active=eq.true&approval_status=eq.approved&select=id,training_group&limit=10000'),
+    targeted ? null : supabaseRequest('coach_accounts?status=eq.active&select=id&limit=10000'),
   ])
-  if (!profiles.ok || !coaches.ok) throw new Error('Push recipient verification failed')
-  const activeProfiles = new Set((await profiles.json()).map((row) => row.id))
-  const activeCoaches = new Set((await coaches.json()).map((row) => row.id))
+  if (!profiles.ok || (!targeted && !coaches.ok)) throw new Error('Push recipient verification failed')
+  const activeProfiles = new Set((await profiles.json())
+    .filter(row => !targeted || receivesInfo(event.targetGroups, row.training_group))
+    .map(row => row.id))
+  const activeCoaches = new Set(coaches ? (await coaches.json()).map(row => row.id) : [])
   const recipients = rows.filter((row) => {
     if (event.profileId && row.profile_id !== event.profileId) return false
     if (event.toCoaches && !row.coach_id) return false

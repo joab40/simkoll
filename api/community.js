@@ -1,3 +1,4 @@
+import { infoChannelQuery, visibleInfo, resolveInfoAudience } from '../server/coach-info-audience.js'
 import { waitUntil } from '@vercel/functions'
 import { aiAvailability, getRole, isAiEnabled, sendJson, supabaseRequest } from '../server/supabase.js'
 import { writeAiUsage } from '../server/audit.js'
@@ -359,7 +360,7 @@ export default async function handler(request, response) {
       }
       if (request.query?.preview === 'true') {
         response.setHeader('Cache-Control', 'private, no-store')
-        return sendJson(response, 200, await loadCommunityPreview(webappSettings, GROUP_TEMPLATES, { profileId: profile?.id }))
+        return sendJson(response, 200, await loadCommunityPreview(webappSettings, GROUP_TEMPLATES, { profileId: profile?.id, trainingGroup: profile?.training_group }))
       }
       if (role === 'coach' && request.query?.appFeedback === 'true') {
         const superadmin = isSuperadminRequest(request)
@@ -391,7 +392,7 @@ export default async function handler(request, response) {
         publicOnly ? emptyResult() : role === 'coach'
           ? supabaseRequest('private_messages?or=(recipient_role.eq.coach,sender_role.eq.coach)&select=*&order=created_at.desc&limit=200')
           : swimmerMessages(profile.id),
-        openChatEnabled && !publicOnly ? supabaseRequest(`open_chat_messages?deleted_at=is.null${role === 'coach' ? '' : `&or=(visibility.neq.coaches,sender_profile_id.eq.${profile.id})`}&select=id,sender_role,sender_profile_id,content,visibility,created_at&order=created_at.desc&limit=300`) : emptyResult(),
+        openChatEnabled && !publicOnly ? supabaseRequest(infoChannelQuery(role, profile)) : emptyResult(),
       ])
       if (!postsResult.ok || !groupResult.ok || !messagesResult.ok || !openChatResult.ok) throw new Error('Community feed failed')
       const postRows = (await postsResult.json()).filter(item => !item.deleted_at)
@@ -454,7 +455,7 @@ export default async function handler(request, response) {
         privateKudos = presentPrivateKudos(await privateResult.json(), profiles, profile.id)
       }
       const messages = presentMessages(await messagesResult.json(), profiles)
-      const openChatMessages = openChatEnabled ? (await openChatResult.json()).filter((item) => role === 'coach' || item.visibility !== 'coaches' || (profile && item.sender_profile_id === profile.id)).map((item) => ({ id: item.id, content: item.content, createdAt: item.created_at, senderRole: item.sender_role, senderProfileId: item.sender_profile_id || null, sender: item.sender_profile_id ? profiles[item.sender_profile_id] : { displayName: 'Tränare', emoji: '🧑‍🏫' } })).filter((item) => item.sender).sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt)) : []
+      const openChatMessages = openChatEnabled ? (await openChatResult.json()).filter((item) => visibleInfo(item, role, profile)).map((item) => ({ ...(role === 'coach' ? { targetGroups: item.target_groups } : {}), id: item.id, content: item.content, createdAt: item.created_at, senderRole: item.sender_role, senderProfileId: item.sender_profile_id || null, sender: item.sender_profile_id ? profiles[item.sender_profile_id] : { displayName: 'Tränare', emoji: '🧑‍🏫' } })).filter((item) => item.sender).sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt)) : []
       const threaded = await loadPrivateChatReplies(openChatMessages,role,profile?.id)
       return sendJson(response, 200, { items: [...posts, ...groupPep].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)), privateKudos, messages, openChat: { enabled: openChatEnabled, coachOnly: openChatCoachOnly, swimmerPrivate: openChatSwimmerPrivate, backgroundImage: webappSettings.openChat?.backgroundImage || '/assets/open-chat-bg.png', messages: threaded.messages, privateRepliesWarning: threaded.warning } })
     }
@@ -559,18 +560,20 @@ export default async function handler(request, response) {
       if (request.body?.action === 'open-chat-message') {
         const content = String(request.body?.content || '').trim()
         if (!content || content.length > 1000) return sendJson(response, 400, { error: 'Meddelandet måste vara 1–1000 tecken.' })
-        const [moderation, enabledResult] = await Promise.all([
+        const [moderation, enabledResult, targetGroups] = await Promise.all([
           moderateCustomPep(request, content),
           supabaseRequest('app_settings?setting_key=eq.webapp&select=setting_value&limit=1'),
+          resolveInfoAudience(request.body.targetGroups),
         ])
+        if (targetGroups === false) return sendJson(response, 400, { error: 'Välj aktiva träningsgrupper eller Alla simmare.' })
         if (!moderation.allowed) return sendJson(response, 422, { error: moderation.error })
         const settings = enabledResult.ok ? ((await enabledResult.json())[0]?.setting_value || {}) : {}
         if (settings.openChat?.enabled !== true) return sendJson(response, 403, { error: 'Den öppna chatten är avstängd av tränarna.' })
-        const result = await supabaseRequest('open_chat_messages', { method: 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ sender_role: 'coach', visibility: 'group', content }) })
+        const result = await supabaseRequest('open_chat_messages', { method: 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ sender_role: 'coach', visibility: 'group', target_groups: targetGroups, content }) })
         if (!result.ok) throw new Error(`Open chat insert failed: ${result.status} ${await result.text()}`)
         const [message] = await result.json()
-        queueMessagePush({ kind: 'coach-info', id: message.id, senderCoachId: coachFromRequest(request)?.sub })
-        return sendJson(response, 201, { ok: true, message: { id: message.id, content: message.content, createdAt: message.created_at, senderRole: 'coach', senderProfileId: null, sender: { displayName: 'Tränare', emoji: '🧑‍🏫' }, engagement: { seenCount: 0, likeCount: 0, seen: false, liked: false } } })
+        queueMessagePush({ kind: 'coach-info', id: message.id, targetGroups, senderCoachId: coachFromRequest(request)?.sub })
+        return sendJson(response, 201, { ok: true, message: { id: message.id, targetGroups, content: message.content, createdAt: message.created_at, senderRole: 'coach', senderProfileId: null, sender: { displayName: 'Tränare', emoji: '🧑‍🏫' }, engagement: { seenCount: 0, likeCount: 0, seen: false, liked: false } } })
       }
       if (request.body?.action === 'delete-open-chat-message') {
         const id = String(request.body?.id || '')

@@ -1,17 +1,19 @@
+import { infoAudienceQuery, receivesInfo } from './coach-info-audience.js'
 import { supabaseRequest } from './supabase.js'
 import { loadTrainerPrivateMessages } from './trainer-private-threads.js'
 import { loadOpenChatEngagement } from './open-chat-engagement.js'
 
-export async function loadCommunityPreview(settings, templates, { profileId = null, read = supabaseRequest } = {}) {
+export async function loadCommunityPreview(settings, templates, { profileId = null, trainingGroup, read = supabaseRequest } = {}) {
   const chat = settings.openChat || {}
   const [postsResult, pepResult, chatResult, privateMessages] = await Promise.all([
     read('community_posts?deleted_at=is.null&select=id,content,created_at&order=created_at.desc,id.desc&limit=2'),
     read('group_pep?or=(moderation_status.eq.approved,moderation_status.is.null)&select=id,sender_profile_id,template_key,content,created_at,moderation_status&order=created_at.desc,id.desc&limit=2'),
-    chat.enabled === true ? read('open_chat_messages?deleted_at=is.null&sender_role=eq.coach&visibility=neq.coaches&select=id,content,created_at,sender_role,visibility&order=created_at.desc,id.desc&limit=2') : Promise.resolve({ ok: true, json: async () => [] }),
+    chat.enabled === true ? read(`open_chat_messages?deleted_at=is.null&sender_role=eq.coach&visibility=neq.coaches${infoAudienceQuery(trainingGroup)}&select=id,content,created_at,sender_role,visibility,target_groups&order=created_at.desc,id.desc&limit=2`) : Promise.resolve({ ok: true, json: async () => [] }),
     loadTrainerPrivateMessages(profileId, 1, read).catch(() => null),
   ])
   if (![postsResult, pepResult, chatResult].every((result) => result.ok)) throw new Error('Community preview lookup failed')
-  const [posts, pep, messages] = await Promise.all([postsResult.json(), pepResult.json(), chatResult.json()])
+  const [posts, pep, chatRows] = await Promise.all([postsResult.json(), pepResult.json(), chatResult.json()])
+  const messages = chatRows.filter(row => receivesInfo(row.target_groups, trainingGroup))
   const ids = [...new Set(pep.map((row) => row.sender_profile_id).filter(Boolean))]
   const [profilesResult, engagement] = await Promise.all([
     ids.length ? read(`profiles?id=in.(${ids.join(',')})&active=eq.true&select=id,display_name,emoji`) : null,

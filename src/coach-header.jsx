@@ -100,7 +100,9 @@ export default function CoachHeader({ brand, groups, selectedGroups, allGroupsSe
               onChange={() => change(checked ? selectedGroups.filter(id => id !== value)
                 : allGroupsSelected ? [value] : [...selectedGroups, value])} />{label}</label>
           })}
-          <button type="button" aria-pressed={unassigned} disabled={saving} onClick={() => change(UNASSIGNED)}>Utan grupp · {unassignedCount}</button>
+          {(unassignedCount > 0 || unassigned) && <button type="button" aria-pressed={unassigned} disabled={saving} onClick={() => change(UNASSIGNED)}>
+            Visa {unassignedCount} simmare utan grupp
+          </button>}
           {onSaveGroups && (unassigned || allGroupsSelected || selectedGroups.length > 0) &&
             <button type="button" disabled={saving} onClick={save}>{saving ? 'Sparar…' : 'Spara som förval'}</button>}
           {notice && <small role="status">{notice}</small>}

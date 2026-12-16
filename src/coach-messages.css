@@ -158,3 +158,29 @@ html:has(.coach-chat-window:modal) { overflow: hidden; }
     padding-bottom: max(10px, env(safe-area-inset-bottom));
   }
 }
+
+.info-audience { flex: 1 0 100%; min-width: 0; }
+.info-audience > button {
+  display: flex; align-items: center; gap: 8px; width: 100%; min-height: 38px;
+  padding: 6px 12px; border-radius: 12px; background: #e4f2ee; color: #355d61;
+  border: 1px solid #c5e1da; font: inherit; font-size: 13px; text-align: left;
+}
+.info-audience > button strong { overflow-wrap: anywhere; }
+.info-audience > button span { margin-left: auto; font-weight: 700; color: var(--teal); }
+.info-recipients { display: grid; gap: 8px; color: var(--ink); }
+.info-recipients > strong { margin-top: 8px; font-size: 14px; }
+.info-recipients label, .info-recipients button[aria-pressed] {
+  display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 10px 12px;
+  border: 1px solid #cadeda; border-radius: 12px; background: white; font: inherit;
+  color: var(--ink); font-weight: 700; overflow-wrap: anywhere; cursor: pointer;
+}
+.info-recipients button[aria-pressed] { flex-wrap: wrap; gap: 4px 10px; }
+.info-recipients small { font-weight: 400; }
+.info-recipients p { font-size: 14px; margin: 6px 0; color: #45636b; }
+.info-recipients label:has(:checked), .info-recipients button[aria-pressed=true] {
+  color: var(--teal); border-color: var(--teal); background: #e1f3ee;
+}
+.info-recipients input { width: 18px; height: 18px; accent-color: var(--teal); }
+.coach-messages-workspace .open-chat-messages .info-target-label {
+  display: block; font-size: 12px; font-weight: 700; color: var(--teal); overflow-wrap: anywhere;
+}

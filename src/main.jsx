@@ -3426,7 +3426,7 @@ function CoachView({ digestTarget, onDigestOpened, accountRole = 'coach', respon
         ) : view === 'talks' && showTalks ? (
           <DevelopmentTalkCoach key={filterKey + (talkNavigation?.key || 'all-talks')} code={code} profiles={groupFilteredProfiles} talkModule={modules?.talks} initialTalkId={talkNavigation?.talkId || ''} initialProfileId={talkNavigation?.profileId || ''} onReturnToSwimmer={talkNavigation ? () => { setFocusedSwimmerId(talkNavigation.profileId); setTalkNavigation(null); setView('swimmers') } : undefined} />
         ) : view === 'community' ? (
-          <CoachMessages key={code} code={code} request={infoPreload.read} accountId={coachProfile?.id} profiles={groupFilteredProfiles} initialRecipientId={focusedSwimmerId}
+          <CoachMessages key={code} code={code} trainingGroups={groupOptions} defaultTargets={allGroupsSelected ? null : selectedGroups} request={infoPreload.read} accountId={coachProfile?.id} profiles={groupFilteredProfiles} initialRecipientId={focusedSwimmerId}
             messageTarget={messageTarget} onMessageTargetOpened={onMessageTargetOpened} onMessageGroupsChange={setCoachMessageGroups} />
         ) : view === 'workout' ? (
           <WorkoutEditor key={filterKey} code={code} aiEnabled={aiEnabled} selectedGroups={selectedGroups} availableGroups={availableGroups} />

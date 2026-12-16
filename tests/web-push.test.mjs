@@ -317,3 +317,24 @@ test('service worker displays push and opens or focuses only same-origin Simkoll
   assert.equal(quizTargetFromPushScreen(messages[2].screen).id, quizId)
   assert.equal(handlers.fetch, undefined, 'Never cache signed-in responses')
 })
+
+test('targeted trainer info notifies only swimmers from the selected groups', async () => {
+  globalThis.fetch = async url => {
+    const path = String(url).split('/rest/v1/')[1]
+    if (path.startsWith('app_settings')) return reply([{ setting_value: { enabled: true } }])
+    if (path.startsWith('push_subscriptions')) {
+      assert(path.includes('coach_messages=eq.true&profile_id=not.is.null'))
+      return reply([row('a', 'one'), row('b', 'two'), row('c', 'three'), row('d', 'four'), row('e', null, 'coach')])
+    }
+    if (path.startsWith('profiles')) {
+      assert(path.includes('active=eq.true&approval_status=eq.approved'))
+      return reply([{ id: 'one', training_group: 'svart' }, { id: 'two', training_group: 'junior' }, { id: 'three', training_group: 'orange' }, { id: 'four', training_group: null }])
+    }
+    throw new Error('Unexpected request')
+  }
+  for (const [targetGroups, expected] of [[['svart'], ['swimmer:one']], [['svart','junior'], ['swimmer:one', 'swimmer:two']], [[], []]]) {
+    const delivered = []
+    await deliverMessagePush({ kind: 'coach-info', id: 'message', targetGroups }, async (_sub, payload) => delivered.push(JSON.parse(payload).ownerKey))
+    assert.deepEqual(delivered.sort(), expected)
+  }
+})

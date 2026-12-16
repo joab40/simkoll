@@ -120,3 +120,36 @@ test('SQL 150 counts current recipients and restricts access to unseen names', {
     assert.deepEqual(await details(coachPost), [{ seen_count: 0, recipient_count: 0, unseen: [] }])
   } finally { await db.close() }
 })
+
+test('SQL 171 scopes likes, reads and unseen names to current group members', { skip: !pgliteModule }, async () => {
+  const { PGlite } = await import(pgliteModule)
+  const db = new PGlite()
+  try {
+    await db.exec(`
+      create role anon; create role authenticated; create role service_role bypassrls;
+      create table public.profiles(id uuid primary key, display_name text, emoji text,
+        active boolean default true, approval_status text default 'approved', is_test_profile boolean default false, training_group text);
+      create table public.app_settings(setting_key text primary key, setting_value jsonb);
+      insert into public.app_settings values ('webapp','{"openChat":{"enabled":true}}');
+    `)
+    for (const migration of ['061_open_group_chat', '062_open_chat_visibility', '147_open_chat_engagement', '150_open_chat_read_receipts', '171_coach_info_groups', '171_coach_info_groups']) {
+      await db.exec(await readFile(new URL(`../supabase/migrations/${migration}.sql`, import.meta.url), 'utf8'))
+    }
+    await db.query("insert into public.profiles(id,display_name,training_group) values ($1,'Ella','svart'),($2,'Olle','junior'),($3,'Anna',null)", [swimmer, other, deleted])
+    await db.query("insert into public.open_chat_messages(id,sender_role,visibility,content,target_groups) values ($1,'coach','group','Info',array['svart']),($2,'coach','group','Alla',null)", [coachPost, privatePost])
+    await assert.rejects(db.query("update public.open_chat_messages set target_groups = '{}'"), /open_chat_target_groups_check/)
+    await db.exec('grant select on public.profiles, public.app_settings to service_role; grant select,update on public.open_chat_messages to service_role; set role service_role;')
+    const save = async id => (await db.query('select * from public.save_open_chat_engagement($1,$2,true)', [[coachPost], id])).rows
+    const details = async id => (await db.query('select * from public.open_chat_coach_read_details($1)', [id])).rows[0]
+    const totals = async () => (await db.query('select * from public.open_chat_coach_read_totals($1)', [[coachPost]])).rows[0]
+    assert.equal((await details(privatePost)).recipient_count, 3)
+    assert.deepEqual((await details(coachPost)).unseen.map(p => p.id), [swimmer])
+    assert.deepEqual(await save(other), [])
+    assert.deepEqual(await save(deleted), [])
+    assert.equal((await save(swimmer))[0].liked, true)
+    assert.deepEqual(await totals(), { message_id: coachPost, seen_count: 1, recipient_count: 1, like_count: 1 })
+    await db.exec("reset role; update public.profiles set training_group = 'junior'; set role service_role;")
+    assert.deepEqual(await totals(), { message_id: coachPost, seen_count: 0, recipient_count: 0, like_count: 0 })
+    assert.deepEqual(await details(coachPost), { seen_count: 0, recipient_count: 0, unseen: [] })
+  } finally { await db.close() }
+})

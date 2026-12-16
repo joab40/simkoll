@@ -26,7 +26,7 @@ export async function swimmerBriefing(profile, today, calendar) {
     rows('Tävlingar', 'competition_calendar?start_date=lte.' + tomorrow + '&end_date=gte.' + today + '&select=title,location,start_date,end_date,' + competitionScope + '&order=start_date.asc,id.asc'),
     rows('Mina mål', 'development_goals?' + owner + '&archived_at=is.null&status=neq.complete&select=title,next_step,target_date,status&order=target_date.asc.nullslast,id.asc'),
     calendar(today, tomorrow, () => incomplete.add('SportAdmin')).catch(() => { incomplete.add('SportAdmin'); return [] }),
-    assistantCoachMessages(),
+    assistantCoachMessages(undefined, profile?.training_group),
   ])
   const visible = groups => !groups?.length || groups.includes(profile.training_group)
   const linked = new Set(plans.map(row => row.source_workout_id).filter(Boolean))

@@ -4,6 +4,7 @@ import { chatBackgroundUrl } from './chat-background.js'
 import { markCoachMessageRead } from './coach-info.js'
 import PrivateChatReply, { privateThreadKey } from './private-chat-reply.jsx'
 import OpenChatReadDetails from './open-chat-read-details.jsx'
+import ChatReadDialog from './chat-read-dialog.jsx'
 import ChatEmojiPicker from './chat-emoji-picker.jsx'
 import { formatFeedDate } from './community-date.js'
 import { useCommunityChannel } from './use-community-channel.js'
@@ -51,36 +52,92 @@ export default function OpenChatPanel(props) {
   return <InfoChannelPanel key={`${props.code}:${props.coach ? 'coach' : props.profileId || 'no-profile'}`} {...props} />
 }
 
-function InfoComposer({ code, coach, profileId, request, setChat, load, onSend }) {
+function audienceLabel(groups, targets) {
+  if (targets === null) return 'Alla simmare'
+  if (!targets.length) return 'Välj mottagare'
+  const names = new Map(groups)
+  return targets.map(id => names.get(id) || id).join(' · ')
+}
+
+function InfoRecipients({ groups, targets, onSelect, onClose }) {
+  const [draft, setDraft] = useState(targets)
+  return <ChatReadDialog title="Välj mottagare" eyebrow="Tränarinfo" onClose={onClose} closeLabel="Avbryt mottagarval">
+    <div className="info-recipients">
+      <button type="button" aria-pressed={draft === null} onClick={() => setDraft(null)}>
+        Alla simmare <small>Även simmare utan grupp</small>
+      </button>
+      <strong>Välj en eller flera träningsgrupper</strong>
+      {groups.map(([id, name]) => <label key={id}>
+        <input type="checkbox" checked={draft?.includes(id) ?? false} onChange={event => {
+          setDraft(event.target.checked ? [...(draft || []), id] : draft.filter(value => value !== id))
+        }} />
+        {name}
+      </label>)}
+      <p>Mottagarna får en notis om de har aktiverat notiser för Tränarinfo. Alla tränare kan läsa meddelandet.</p>
+      <button type="button" className="primary-button" disabled={draft?.length === 0} onClick={() => onSelect(draft)}>Klar</button>
+    </div>
+  </ChatReadDialog>
+}
+
+function InfoComposer({ code, coach, profileId, request, setChat, load, onSend, trainingGroups, defaultTargets, active }) {
   const [content, setContent] = useState(''), [status, setStatus] = useState('')
+  const [choosing, setChoosing] = useState(false)
+  const [override, setOverride] = useState()
+  const [sending, setSending] = useState(false)
+  const targetGroups = override === undefined ? defaultTargets : override
+  const missingTarget = coach && targetGroups?.length === 0
+  const editDraft = value => {
+    if (sending) return
+    // Keep an in-progress announcement scoped even if the global view changes.
+    if (coach && override === undefined && value.trim()) setOverride(defaultTargets)
+    setContent(value)
+  }
   const send = async (event) => {
     event.preventDefault()
     const messageContent = content.trim()
-    if (!messageContent) return
+    if (!messageContent || missingTarget || sending) return
+    setSending(true)
     onSend()
     const pendingId = `pending-${Date.now()}-${Math.random().toString(36).slice(2)}`
-    const pendingMessage = { id: pendingId, content: messageContent, createdAt: new Date().toISOString(), senderRole: coach ? 'coach' : 'swimmer', senderProfileId: profileId || null, sender: coach ? { displayName: 'Tränare', emoji: '🧑‍🏫' } : { displayName: 'Du', emoji: '🏊' }, pending: true }
+    const pendingMessage = { id: pendingId, targetGroups, content: messageContent, createdAt: new Date().toISOString(), senderRole: coach ? 'coach' : 'swimmer', senderProfileId: profileId || null, sender: coach ? { displayName: 'Tränare', emoji: '🧑‍🏫' } : { displayName: 'Du', emoji: '🏊' }, pending: true }
     setChat((current) => ({ ...current, messages: [...(current.messages || []), pendingMessage] }))
     setContent('')
     setStatus('Skickar…')
     try {
-      const result = await request('/api/community', code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'open-chat-message', content: messageContent }) })
+      const result = await request('/api/community', code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'open-chat-message', content: messageContent, ...(coach ? { targetGroups } : {}) }) })
       const savedMessage = result.message || { ...pendingMessage, pending: false }
       setChat((current) => ({ ...current, messages: [...(current.messages || []).filter((item) => item.id !== pendingId && item.id !== savedMessage.id), savedMessage].sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt)) }))
-      if (coach) void load()
+      if (coach) { setOverride(undefined); void load() }
       setStatus('')
     } catch (error) {
       setChat((current) => ({ ...current, messages: (current.messages || []).filter((item) => item.id !== pendingId) }))
       setContent((current) => current || messageContent)
       setStatus(error.message)
-    }
+    } finally { setSending(false) }
   }
-  return <form className="open-chat-compose" onSubmit={send}><div className="chat-compose-input"><textarea required rows={2} aria-label={coach ? 'Tränarinfo till gruppen' : 'Fråga till tränarna'} maxLength={1000} value={content} placeholder={coach ? 'Skriv tränarinfo till gruppen…' : 'Ställ en fråga…'} onChange={(event) => setContent(event.target.value)} /><ChatEmojiPicker onPick={emoji => setContent(value => `${value}${emoji}`.slice(0, 1000))} /></div><button className="primary-button" disabled={!content.trim()}>Skicka ↑</button>{status && <small role="status">{status}</small>}</form>
+  return <form className="open-chat-compose" onSubmit={send}>
+    {coach && <div className="info-audience">
+      <button type="button" aria-haspopup="dialog" disabled={sending} onClick={() => setChoosing(true)}>
+        Till <strong title={audienceLabel(trainingGroups, targetGroups)}>
+          {targetGroups?.length > 2 ? `${targetGroups.length} grupper` : audienceLabel(trainingGroups, targetGroups)}
+        </strong><span>Ändra</span>
+      </button>
+      {active && choosing && <InfoRecipients groups={trainingGroups} targets={targetGroups}
+        onClose={() => setChoosing(false)} onSelect={value => { setOverride(value); setChoosing(false) }} />}
+    </div>}
+    <div className="chat-compose-input">
+      <textarea required rows={2} aria-label={coach ? 'Tränarinfo till gruppen' : 'Fråga till tränarna'} maxLength={1000} value={content} readOnly={sending}
+        placeholder={coach ? 'Skriv tränarinfo…' : 'Ställ en fråga…'} onChange={event => editDraft(event.target.value)} />
+      <ChatEmojiPicker onPick={emoji => editDraft(`${content}${emoji}`.slice(0, 1000))} />
+    </div>
+    <button className="primary-button" disabled={sending || missingTarget || !content.trim()}>Skicka ↑</button>
+    {status && <small role="status">{status}</small>}
+  </form>
 }
 
 const pageSize = 40
 
-function InfoChannelPanel({ code, coach = false, profileId = '', fitViewport = false, active = true, request = apiRequest, onOpenThread, isPrivateUnread, onPrivateViewed }) {
+function InfoChannelPanel({ code, trainingGroups = [], defaultTargets = null, coach = false, profileId = '', fitViewport = false, active = true, request = apiRequest, onOpenThread, isPrivateUnread, onPrivateViewed }) {
   const [privateReply, setPrivateReply] = useState(null)
   const [readDetailsMessage, setReadDetailsMessage] = useState(null)
   const channel = useCommunityChannel({ code, channel: 'openChat=true', active, request, merge: mergeChat, refreshOnPrivateChange: coach })
@@ -203,7 +260,7 @@ function InfoChannelPanel({ code, coach = false, profileId = '', fitViewport = f
 
     <div className="open-chat-heading">
       {coach ? <div><p className="eyebrow">Tränarinfo</p><h2 id={headingId}>Info från tränarna 💬</h2></div> : <span className="channel-heading-icon" aria-hidden="true">{chat.swimmerPrivate !== false && !chat.coachOnly ? '🔒' : '💬'}</span>}
-      <small>{coach ? 'Tränarinfo till gruppen · privata dialoger märks med 🔒' : chat.coachOnly ? 'Meddelanden från tränarna' : chat.swimmerPrivate !== false ? 'Dina frågor och svaren från tränarna är privata.' : 'Frågor i gruppchatten kan läsas av alla. Privata svar märks med 🔒.'}</small>
+      <small>{coach ? 'Välj mottagare ovanför textrutan · privata dialoger märks med 🔒' : chat.coachOnly ? 'Meddelanden från tränarna' : chat.swimmerPrivate !== false ? 'Dina frågor och svaren från tränarna är privata.' : 'Frågor i gruppchatten kan läsas av alla. Privata svar märks med 🔒.'}</small>
       {coach && <button ref={resizeButton} type="button" className="secondary-button coach-chat-resize"
         onClick={() => resizeChat(!expanded)}><span aria-hidden="true">{expanded ? '↙' : '↗'}</span> {expanded ? 'Minimera' : 'Förstora'}</button>}
       {coach && <details className="chat-management"><summary>Hantera</summary><button type="button" className="text-button danger-text" onClick={clear}>Rensa chatten</button></details>}
@@ -234,6 +291,7 @@ function InfoChannelPanel({ code, coach = false, profileId = '', fitViewport = f
       const timestamp = <small>{item.pending ? 'Skickar…' : formatFeedDate(item.createdAt)}</small>
       const original = <>
         <strong>{own ? 'Du' : item.sender?.displayName || 'Simmare'}</strong>
+        {coach && item.senderRole === 'coach' && <small className="info-target-label">Till {audienceLabel(trainingGroups, item.targetGroups ?? null)}</small>}
         <span className="private-question-content">{item.content}</span>
         {coach && !item.engagement ? timestamp : <span className="info-message-meta">
           {timestamp}
@@ -260,7 +318,7 @@ function InfoChannelPanel({ code, coach = false, profileId = '', fitViewport = f
       </article>
     }) : <p className="empty">Inga meddelanden ännu.</p>}</div>
     {unread > 0 && <button type="button" className="info-new-messages" onClick={() => { follow.current = true; setUnread(0); if (scroller.current) scroller.current.scrollTop = scroller.current.scrollHeight }}>↓ {unread} nya meddelanden</button>}
-    {(!chat.coachOnly || coach) && <InfoComposer {...{ code, coach, profileId, request, setChat, load }} onSend={() => { follow.current = true; setUnread(0) }} />}
+    {(!chat.coachOnly || coach) && <InfoComposer {...{ code, coach, profileId, request, setChat, load, trainingGroups, defaultTargets, active }} onSend={() => { follow.current = true; setUnread(0) }} />}
     {channel.error && <p className="private-replies-warning" role="status">Uppdateringen misslyckades. Senast hämtade meddelanden visas. <button type="button" onClick={load}>Försök igen</button></p>}
     {engagement.error && <p className="private-replies-warning" role="status">{engagement.error}</p>}
     {chat.privateThreadsWarning && <p className="private-replies-warning" role="status">{chat.privateThreadsWarning} <button type="button" onClick={load}>Försök igen</button></p>}
