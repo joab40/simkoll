@@ -128,15 +128,11 @@ function MissionPanel({ hud }) {
   </section>
 }
 
-function Leaderboard({ board, boardError, reload, preview, scope, setScope, ghost, setGhost, rivals, testBest }) {
-  const rows = board?.[scope]?.leaderboard ?? []
+function Leaderboard({ board, boardError, reload, preview, ghost, setGhost, rivals, testBest }) {
+  const rows = board?.lifetime?.leaderboard ?? []
   return <section className="pinball-panel pinball-ranking" aria-label="Topplista">
-    <h2>{preview ? 'Ditt testrekord' : 'Topplista'}</h2>
+    <h2>{preview ? 'Ditt testrekord' : 'Topplista genom tiderna'}</h2>
     {preview ? <p className="pinball-test-best"><strong>{formatPinballScore(testBest)}</strong> <span>poäng i den här sessionen</span></p> : <>
-      <div className="pinball-board-tabs" aria-label="Välj topplista">
-        <button type="button" aria-pressed={scope === 'weekly'} onClick={() => setScope('weekly')}>Veckan</button>
-        <button type="button" aria-pressed={scope === 'lifetime'} onClick={() => setScope('lifetime')}>Genom tiderna</button>
-      </div>
       {rows.length ? <ol className="pinball-ranks">{rows.map(row =>
         <li key={row.profileId} data-own={row.profileId === board.ownProfileId}>
           <span className="pinball-rank-place">{row.rank}</span>
@@ -167,7 +163,7 @@ export default function PinballGame({ code, onBack, preview = false, unlimited =
   const [hud, setHud] = useState(() => snapshot(game.current))
   const [callout, setCallout] = useState('')
   const [board, setBoard] = useState(null), [boardError, setBoardError] = useState('')
-  const [scope, setScope] = useState('weekly'), [ghost, setGhost] = useState('')
+  const [ghost, setGhost] = useState('')
   const [testBest, setTestBest] = useState(0), [record, setRecord] = useState(false)
   const [saveMessage, setSaveMessage] = useState(''), [saving, setSaving] = useState(false)
   const [fullscreen, setFullscreen] = useState('')
@@ -246,6 +242,7 @@ export default function PinballGame({ code, onBack, preview = false, unlimited =
 
   const save = useCallback(async () => {
     if (preview || saveLock.current || !pending.current) return
+    const { score, previousBest, replay } = pending.current
     saveLock.current = true
     boardRequest.current?.abort()
     setSaving(true)
@@ -253,10 +250,11 @@ export default function PinballGame({ code, onBack, preview = false, unlimited =
     try {
       const result = await request('/api/points', code, {
         method: 'POST', retry: false, headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'submit-game-score', gameKey: PINBALL_KEY, ...pending.current }),
+        body: JSON.stringify({ action: 'submit-game-score', gameKey: PINBALL_KEY, score, replay }),
       })
       pending.current = null
       if (mounted.current) {
+        setRecord(previousBest != null && score > previousBest && result.lifetime?.ownBest === score)
         setBoard(result)
         setBoardError('')
         setSaveMessage('Resultatet är sparat.')
@@ -274,11 +272,11 @@ export default function PinballGame({ code, onBack, preview = false, unlimited =
     if (phase !== 'over' || phaseEnded.current) return
     phaseEnded.current = true
     const score = game.current.score
-    const previousBest = preview ? testBest : board?.lifetime?.ownBest
-    if (previousBest != null && score > previousBest) setRecord(true)
-    if (preview) setTestBest(best => Math.max(best, score))
-    else if (validPinballScore(score)) {
-      pending.current = { score, replay: pinballReplay(game.current) }
+    if (preview) {
+      setRecord(score > testBest)
+      setTestBest(best => Math.max(best, score))
+    } else if (validPinballScore(score)) {
+      pending.current = { score, previousBest: board?.lifetime?.ownBest, replay: pinballReplay(game.current) }
       void save()
     }
   }, [board, phase, preview, save, testBest])
@@ -497,9 +495,7 @@ export default function PinballGame({ code, onBack, preview = false, unlimited =
     }
   }, [closeFullscreen, fullscreen, openOverview, phoneFocus])
 
-  const allRows = [...(board?.lifetime?.leaderboard ?? []), ...(board?.weekly?.leaderboard ?? [])]
-  const rivals = allRows.filter((row, index) => row.profileId !== board.ownProfileId
-    && allRows.findIndex(candidate => candidate.profileId === row.profileId) === index)
+  const rivals = (board?.lifetime?.leaderboard ?? []).filter(row => row.profileId !== board.ownProfileId)
   const rival = rivals.find(row => row.profileId === ghost)
   const gap = rival ? hud.score - rival.score : 0
   const best = preview ? testBest : board?.lifetime?.ownBest
@@ -599,7 +595,7 @@ export default function PinballGame({ code, onBack, preview = false, unlimited =
           </div>}
         </div>
       </div>
-      <Leaderboard board={board} boardError={boardError} reload={reload} preview={preview} scope={scope} setScope={setScope}
+      <Leaderboard board={board} boardError={boardError} reload={reload} preview={preview}
         ghost={ghost} setGhost={setGhost} rivals={rivals} testBest={practice ? Math.max(testBest, hud.score) : testBest} />
     </div>
     <details className="pinball-help">

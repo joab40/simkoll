@@ -18,16 +18,23 @@ function makeRoute(id, label, color, points, bonus) {
     for (let part = 0; part < 6; part += 1) samples.push(b.map((value, axis) => spline(a[axis], value, c[axis], d[axis], part / 6)))
   }
   samples.push(points.at(-1))
+  const [[x, y]] = samples
+  return measureRoute({ id, label, color, points: samples, bonus, entry: { x, y } }, Math.hypot)
+}
+
+// Math.hypot may differ by a last bit between JS engines. Keep its original
+// measurements only for old replays. The coordinates here are small and bounded.
+function measureRoute(route, norm) {
+  const samples = route.points
   const distances = [0]
   for (let index = 1; index < samples.length; index += 1) {
     const [x, y, height] = samples[index], [px, py, previousHeight] = samples[index - 1]
-    distances.push(distances[index - 1] + Math.hypot(x - px, y - py, height - previousHeight))
+    distances.push(distances[index - 1] + norm(x - px, y - py, height - previousHeight))
   }
-  const [[x, y]] = samples
   const [endX, endY] = samples.at(-1), [beforeX, beforeY] = samples.at(-2)
-  const endLength = Math.hypot(endX - beforeX, endY - beforeY)
+  const endLength = norm(endX - beforeX, endY - beforeY)
   return {
-    id, label, color, points: samples, distances, length: distances.at(-1), bonus, entry: { x, y },
+    ...route, distances, length: distances.at(-1),
     exitX: (endX - beforeX) / endLength, exitY: (endY - beforeY) / endLength,
   }
 }
@@ -86,6 +93,10 @@ export const ICE_ROUTE = makeRoute('isfall', 'Isfallet', '#48ffec', [
 export const ICE_INDEX = PINBALL_LOOPS.length
 export const PREVIOUS_ROUTES = [...PREVIOUS_LOOPS, ICE_ROUTE]
 export const ALL_ROUTES = [...PINBALL_LOOPS, ICE_ROUTE]
+
+const routeLength = (x, y, z = 0) => Math.sqrt(x * x + y * y + z * z)
+export const REPLAY_ROUTES = ALL_ROUTES.map(route => measureRoute(route, routeLength))
+export const REPLAY_FEEDS = ORBIT_FEEDS.map(route => measureRoute(route, routeLength))
 
 export const PINBALL_POP_BUMPERS = [
   { x: 195, y: 329, radius: 23, label: '❄', color: '#58eaff' },

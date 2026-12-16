@@ -1,7 +1,7 @@
 import { paintGuardian, paintWeather } from './pinball-weather.js'
 import {
   PINBALL_BUMPERS, PINBALL_HEIGHT, PINBALL_JACKPOT, PINBALL_ORBITS, PINBALL_RAILS, PINBALL_SLINGS,
-  PINBALL_TARGETS, PINBALL_WIDTH, doubleChance, pinballSight, rampProgress, iceJackpotLit, iceRampOpen, pinballCharge, pinballFlipperTip, pinballFrameFraction, pinballMode, pinballMultiplier,
+  PINBALL_TARGETS, PINBALL_WIDTH, doubleChance, pinballPoints, pinballSight, rampProgress, iceJackpotLit, iceRampOpen, pinballCharge, pinballFlipperTip, pinballFrameFraction, pinballMode, pinballMultiplier,
 } from './pinball-engine.js'
 import { ORBIT_FEEDS, ALL_ROUTES, PINBALL_POP_BUMPERS } from './pinball-loops.js'
 import { poolDecal, paintRaceDisplay, PINBALL_BUMPER_LIGHTS, PINBALL_RAMPS, samplePinballBall } from './pinball-playfield.js'
@@ -9,7 +9,7 @@ import { poolDecal, paintRaceDisplay, PINBALL_BUMPER_LIGHTS, PINBALL_RAMPS, samp
 const PINBALL_ART = '/assets/norrland-pinball'
 export const PINBALL_PLAYFIELD_ART = PINBALL_ART + '/pool-print-v2.jpg'
 const number = new Intl.NumberFormat('sv-SE')
-export const formatPinballScore = score => number.format((score || 0) * 100)
+export const formatPinballScore = score => number.format(pinballPoints(score || 0))
 
 const palettes = {
   aurora: { ink: '#080f1c', steel: '#526787', line: '#76dbfa', accent: '#7deeff', highlight: '#b7a3ff', tint: '#080d1b' },

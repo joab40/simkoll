@@ -14,7 +14,7 @@ const row = { profile_id: 'player', game_key: PINBALL_KEY, created_at: '2026-01-
 const json = data => ({ ok: true, json: async () => data })
 const published = { gameKey: PINBALL_KEY, startDate: '2020-01-01', endDate: '2020-01-07', published: true }
 
-function fixture({ schedule = [published], session = true, testProfile = false, weekly = [], lifetime = [] } = {}) {
+function fixture({ schedule = [published], session = true, testProfile = false, lifetime = [] } = {}) {
   const calls = []
   globalThis.fetch = async (raw, options = {}) => {
     const url = new URL(raw)
@@ -26,7 +26,7 @@ function fixture({ schedule = [published], session = true, testProfile = false, 
     if (path === 'profile_sessions') return json(session ? [{ profile_id: 'player' }] : [])
     if (path === 'profiles') return json([{ id: 'player', is_test_profile: testProfile }])
     if (path === 'app_settings') return json([{ setting_value: { schedule } }])
-    if (path === 'game_scores') return json(url.searchParams.has('week_start') ? weekly : lifetime)
+    if (path === 'game_scores') return json(lifetime)
     return json([])
   }
   return calls
@@ -53,11 +53,11 @@ function completedRound() {
 
 test('replays save only the signed-in swimmer and updates cannot overwrite a higher record', async () => {
   const round = completedRound()
-  const calls = fixture({ weekly: [{ ...row, score: round.score }], lifetime: [{ ...row, score: round.score + 100 }] })
+  const calls = fixture({ lifetime: [{ ...row, score: round.score + 100 }] })
   const response = await call({ ...round, profileId: 'another-profile' })
   assert.equal(response.code, 200)
   assert.equal(response.data.ownProfileId, 'player')
-  assert.equal(response.data.weekly.ownBest, round.score)
+  assert.equal(response.data.weekly, undefined)
   assert.equal(response.data.lifetime.ownBest, round.score + 100)
   const [insert, update] = calls.filter(item => item.method)
   assert.equal(insert.body.profile_id, 'player')
@@ -79,13 +79,14 @@ test('a mismatched score, a test profile or an unpublished game cannot write hig
   }
 })
 
-test('both leaderboards provide one lifetime entry per player and keep best scores', async () => {
+test('only the all-time board is fetched, retaining the best result across weeks', async () => {
   const rival = { ...row, profile_id: 'rival', profiles: { display_name: 'Rival' } }
-  fixture({ weekly: [{ ...rival, score: 100 }, { ...row, score: 80 }],
+  const calls = fixture({
     lifetime: [{ ...row, score: 500 }, { ...rival, score: 400 }, { ...row, score: 80 }] })
   const response = await call(null, { game: PINBALL_KEY })
   assert.equal(response.code, 200)
-  assert.deepEqual(response.data.weekly.leaderboard.map(item => item.profileId), ['rival', 'player'])
+  assert.equal(response.data.weekly, undefined)
+  assert.ok(calls.filter(item => item.path === 'game_scores').every(item => !item.query.has('week_start')))
   assert.deepEqual(response.data.lifetime.leaderboard.map(item => item.score), [500, 400])
 })
 
@@ -98,9 +99,8 @@ test('the game is in the coach catalog and uses the existing publication schedul
   assert.equal(player.data.catalog.some(game => game.key === PINBALL_KEY), false)
 })
 
-test('a verified four-guardian round saves above the old cap and unlocks the exclusive artifact', async () => {
-  const calls = fixture()
-  const game = createPinballGame()
+function guardianRound(replayVersion) {
+  const game = createPinballGame({ replayVersion })
   while (game.status === 'playing') {
     if (pinballReady(game)) {
       setPinballControl(game, PINBALL_LAUNCH, true)
@@ -113,8 +113,24 @@ test('a verified four-guardian round saves above the old cap and unlocks the exc
     }
     advancePinball(game, 1 / 60)
   }
+  return game
+}
+
+test('rounds already started with the previous physics retain their score', async () => {
+  fixture()
+  const game = guardianRound(13)
+  assert.equal(game.score, 7_902_794)
+  const response = await call({ action: 'submit-game-score', gameKey: PINBALL_KEY, score: game.score, replay: pinballReplay(game) })
+  assert.equal(response.code, 200)
+})
+
+test('a verified four-guardian round saves above the old cap and unlocks the exclusive artifact', async () => {
+  const calls = fixture()
+  const game = guardianRound()
   assert.equal(game.victories, 4)
-  assert.ok(game.score > 100000)
+  // Same input sequence in Apple JavaScriptCore, including the five-ball final.
+  assert.equal(game.score, 5_467_578)
+  assert.equal(game.tick, 33_023)
   const response = await call({ action: 'submit-game-score', gameKey: PINBALL_KEY, score: game.score, replay: pinballReplay(game) })
   assert.equal(response.code, 200)
   assert.ok(calls.some(item => item.path === 'game_scores' && item.body.score === game.score))

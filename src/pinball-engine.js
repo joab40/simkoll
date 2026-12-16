@@ -1,4 +1,4 @@
-import { ORBIT_FEEDS, ALL_ROUTES, ICE_INDEX, LEGACY_LOOPS, PREVIOUS_LOOPS, PREVIOUS_ROUTES, PINBALL_POP_BUMPERS, placeBallOnPinballLoop } from './pinball-loops.js'
+import { REPLAY_FEEDS, REPLAY_ROUTES, ORBIT_FEEDS, ALL_ROUTES, ICE_INDEX, LEGACY_LOOPS, PREVIOUS_LOOPS, PREVIOUS_ROUTES, PINBALL_POP_BUMPERS, placeBallOnPinballLoop } from './pinball-loops.js'
 
 export const PINBALL_KEY = 'norrland'
 export const PINBALL_WIDTH = 560
@@ -7,7 +7,9 @@ export const PINBALL_STEP = 1 / 120
 export const PINBALL_ROUND_SECONDS = 300
 export const PINBALL_BALLS = 3
 export const PINBALL_MAX_SCORE = 10_000_000
-export const PINBALL_REPLAY_VERSION = 13
+// Scores are stored in hundreds of points, including older records.
+export const pinballPoints = score => score * 100
+export const PINBALL_REPLAY_VERSION = 14
 export const PINBALL_LEFT = 0
 export const PINBALL_RIGHT = 1
 export const PINBALL_LAUNCH = 2
@@ -58,17 +60,31 @@ const straightSlings = [
   [[416, 532], [363, 652], [413, 614], [416, 532]],
 ]
 
+// Safari and Node may round native trig differently. Tiny deviations grow
+// with each bounce. From replay v14 use identical arithmetic on both sides.
+// Reduce to [-pi/2, pi/2] before evaluating the sine series through x^15.
+function replaySin(angle) {
+  const halfTurns = Math.round(angle / Math.PI)
+  const x = angle - halfTurns * Math.PI
+  const square = x * x
+  let sum = 1
+  for (let n = 15; n >= 3; n -= 2) sum = 1 - square * sum / (n * (n - 1))
+  return (halfTurns % 2 ? -x : x) * sum
+}
+const replayCos = angle => replaySin(angle + Math.PI / 2)
+
 // Same rounded outline for the rubber contact surface and both renderers.
-function slingOutline(side, compact) {
+function slingOutline(side, compact, stable = false) {
   const rim = Array.from({ length: 36 }, (_, i) => {
     const angle = i * Math.PI / 18
-    const along = Math.sin(angle), across = Math.cos(angle)
+    const along = stable ? replaySin(angle) : Math.sin(angle)
+    const across = stable ? replayCos(angle) : Math.cos(angle)
     if (compact) return [264 + side * (-148 + 17 * across + 11 * along), 603 + 40 * along - 6 * across]
     return [264 + side * (-136 + 21 * across + 21 * along), 594 + 51 * along - 9 * across]
   })
   return [...rim, rim[0]]
 }
-export const PINBALL_SLINGS = [1, -1].map(side => slingOutline(side, true))
+export const PINBALL_SLINGS = [1, -1].map(side => slingOutline(side, true, true))
 const wideSlings = [1, -1].map(side => slingOutline(side, false))
 
 export const PINBALL_BUMPERS = [
@@ -98,6 +114,7 @@ const versionThreeWalls = railSegments(versionThreeRails, 4)
 const walls = railSegments(PINBALL_RAILS, 4)
 const oldSlings = railSegments(straightSlings, 5)
 const slings = railSegments(PINBALL_SLINGS, 4)
+const previousSlings = railSegments([1, -1].map(side => slingOutline(side, true)), 4)
 const versionSixSlings = railSegments(wideSlings, 4)
 const targetSegments = PINBALL_TARGETS.map(({ x, y, slope }) =>
   ({ x1: x - 22, y1: y - slope / 2, x2: x + 22, y2: y + slope / 2, radius: 6 }),
@@ -105,7 +122,7 @@ const targetSegments = PINBALL_TARGETS.map(({ x, y, slope }) =>
 
 const newBall = (x, y, vx = 0, vy = 0, parked = false) => ({ x, y, vx, vy, spin: 0, angle: 0, parked, still: 0 })
 const parkedBall = () => newBall(518, 749, 0, 0, true)
-const newFlipper = (x, direction, version) => ({ x, y: 720, direction, length: version >= 11 ? 82 : version === 10 ? 84 : version === 9 ? 86 : 79, lift: 0, delta: 0, triggerUntil: 0 })
+const newFlipper = (x, direction, version) => ({ x, y: 720, direction, stable: version >= 14, length: version >= 11 ? 82 : version === 10 ? 84 : version === 9 ? 86 : 79, lift: 0, delta: 0, triggerUntil: 0 })
 
 export function createPinballGame({ record = true, practice = false, replayVersion = PINBALL_REPLAY_VERSION } = {}) {
   return {
@@ -118,7 +135,8 @@ export function createPinballGame({ record = true, practice = false, replayVersi
     rampTimes: ALL_ROUTES.map(() => null),
     snowHits: 0, iceUntil: 0, rushUntil: 0, iceRuns: 0,
     lastOrbit: null, replayVersion, loopCounts: ALL_ROUTES.map(() => 0),
-    routes: replayVersion >= 8 ? ALL_ROUTES : replayVersion >= 6 ? PREVIOUS_ROUTES : replayVersion >= 3 ? PREVIOUS_LOOPS : LEGACY_LOOPS,
+    feeds: replayVersion >= 14 ? REPLAY_FEEDS : ORBIT_FEEDS,
+    routes: replayVersion >= 14 ? REPLAY_ROUTES : replayVersion >= 8 ? ALL_ROUTES : replayVersion >= 6 ? PREVIOUS_ROUTES : replayVersion >= 3 ? PREVIOUS_LOOPS : LEGACY_LOOPS,
     midnightUntil: 0, diamondUntil: 0, streak: 0, maxMultiplier: 1, comboUntil: 0, slowUntil: 0,
     events: [], lastHit: new Map(), inputs: record ? [] : null,
   }
@@ -146,8 +164,9 @@ export function guardianPosition(game) {
   }
   const phase = boss.index === 2 ? boss.progress : 2
   const t = Math.max(0, age - 1.4)
-  return { x: 264 + (78 + phase * 15) * Math.sin(t * (1.45 + phase * .42)),
-    y: 482 + 18 * Math.sin(t * 3), radius: boss.index === 3 ? 36 : 32 - phase * 4 }
+  const sin = game.replayVersion >= 14 ? replaySin : Math.sin
+  return { x: 264 + (78 + phase * 15) * sin(t * (1.45 + phase * .42)),
+    y: 482 + 18 * sin(t * 3), radius: boss.index === 3 ? 36 : 32 - phase * 4 }
 }
 
 function startGuardian(game) {
@@ -406,7 +425,7 @@ export function pinballSight(game, ball) {
   const reach = Math.sqrt(bat.length ** 2 - 27 ** 2)
   if (along < .06 || x > reach || Math.abs(y - x * 27 / reach + 19) > 6) return null
   const angle = bat.direction * shotAngle(Math.min(1, along), bat.length > 79)
-  return { dx: Math.sin(angle) + ball.vx * .09 / (740 + 195 * along), dy: -Math.cos(angle) }
+  return { dx: replaySin(angle) + ball.vx * .09 / (740 + 195 * along), dy: -replayCos(angle) }
 }
 
 function collideSegment(ball, { x1, y1, x2, y2, radius }, restitution, boost = 0, flipper = null, controlled = false) {
@@ -432,8 +451,8 @@ function collideSegment(ball, { x1, y1, x2, y2, radius }, restitution, boost = 0
       const contact = clamp((ball.previousX - flipper.x) * flipper.direction / 74, 0, 1)
       const angle = flipper.direction * shotAngle(contact, flipper.length > 79)
       const speed = (740 + 195 * along) * (flipper.length > 79 ? .92 : 1)
-      ball.vx = Math.sin(angle) * speed + clamp(ball.vx * .09, -45, 45)
-      ball.vy = -Math.cos(angle) * speed
+      ball.vx = (flipper.stable ? replaySin(angle) : Math.sin(angle)) * speed + clamp(ball.vx * .09, -45, 45)
+      ball.vy = -(flipper.stable ? replayCos(angle) : Math.cos(angle)) * speed
       ball.spin = flipper.direction * (along - .5) * 32
       return true
     }
@@ -484,7 +503,7 @@ function enterLoop(game, ball, id) {
 function enterFeed(game, ball, side, crossingX) {
   const id = side + 1
   if (game.balls.some(other => other.loop?.id === id)) return false
-  const feed = ORBIT_FEEDS[side]
+  const feed = game.feeds[side]
   ball.loop = {
     id, distance: -feed.length, offset: crossingX - feed.entry.x,
     speed: clamp(length(ball.vx, ball.vy) * .89, 590, 840),
@@ -500,7 +519,7 @@ function rollThroughLoop(game, ball) {
   const oldX = ball.x, oldY = ball.y
   const distance = Math.min(loop.length, travel.distance + travel.speed * PINBALL_STEP)
   if (distance < 0) {
-    const feed = ORBIT_FEEDS[travel.id - 1]
+    const feed = game.feeds[travel.id - 1]
     const run = feed.length + distance
     placeBallOnPinballLoop(ball, feed, run)
     ball.x += travel.offset * Math.max(0, 1 - run / 54) ** 2
@@ -585,7 +604,7 @@ function playBall(game, ball, flipperSegments) {
   const modern = game.replayVersion >= 3
   if (loopsEnabled && powered && ball.vy < (relaxed ? -270 : -380)) {
     if (controlled) {
-      for (const [side, feed] of ORBIT_FEEDS.entries()) {
+      for (const [side, feed] of game.feeds.entries()) {
         const { x, y } = feed.entry
         if (ball.previousY <= y || ball.y > y) continue
         const crossingX = ball.previousX + (ball.x - ball.previousX) * ((ball.previousY - y) / (ball.previousY - ball.y))
@@ -605,7 +624,7 @@ function playBall(game, ball, flipperSegments) {
   }
   const activeWalls = game.replayVersion >= 4 ? walls : modern ? versionThreeWalls : legacyWalls
   for (const wall of activeWalls) collideSegment(ball, wall, .71)
-  for (const sling of controlled ? slings : game.replayVersion >= 6 ? versionSixSlings : modern ? oldSlings : legacySlingWalls) {
+  for (const sling of game.replayVersion >= 14 ? slings : controlled ? previousSlings : game.replayVersion >= 6 ? versionSixSlings : modern ? oldSlings : legacySlingWalls) {
     if (collideSegment(ball, sling, .74, powered ? (controlled ? 225 : 280) : 0) && powered
       && scoreHit(game, ball.x < 264 ? 'sling-left' : 'sling-right', 'sling', ball.x, ball.y, 4)) {
       ball.vy = Math.min(ball.vy, controlled ? -290 : -340)
@@ -807,7 +826,7 @@ export function verifyPinballReplay(replay) {
 }
 
 export function verifyPinballResult(replay) {
-  if (![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, PINBALL_REPLAY_VERSION].includes(replay?.version) || !Number.isSafeInteger(replay.ticks)
+  if (![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, PINBALL_REPLAY_VERSION].includes(replay?.version) || !Number.isSafeInteger(replay.ticks)
     || replay.ticks < 1 || replay.ticks > maxTicks || !Array.isArray(replay.inputs)
     || replay.inputs.length < 2 || replay.inputs.length > maxInputs) return null
   let previousTick = -1

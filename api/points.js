@@ -64,12 +64,9 @@ async function monthlyGameLeaderboard(profileId, key = gameKey) {
 const lifetimeScoreGames = new Set(['swimgames', 'aljakten', 'sprint100', 'longjump', 'hurdles100', 'rally', 'bottleflip', 'snowrider', 'skijump', 'downhill', 'bobsled'])
 
 
-async function pinballLeaderboard(profileId, week = weekStart()) {
-  const [weekly, lifetime] = await Promise.all([
-    gameLeaderboard(profileId, week, PINBALL_KEY),
-    lifetimeGameLeaderboard(profileId, PINBALL_KEY),
-  ])
-  return { weekly, lifetime, ownProfileId: profileId }
+async function pinballLeaderboard(profileId) {
+  const lifetime = await lifetimeGameLeaderboard(profileId, PINBALL_KEY)
+  return { lifetime, ownProfileId: profileId }
 }
 
 async function pinballPublished() {
@@ -191,7 +188,7 @@ export default async function handler(request, response) {
           const week = weekStart()
           await saveGameBest(profile.id, PINBALL_KEY, week, score)
           if (result.victories === 4) await awardArtifact(profile.id, 'norrland_ragnarok')
-          return sendJson(response, 200, await pinballLeaderboard(profile.id, week))
+          return sendJson(response, 200, await pinballLeaderboard(profile.id))
         }
         const key = ['simpaus', 'vanda', 'swimgames', 'aljakten', 'breakout', 'bikerun', 'twenty48', 'sprint100', 'longjump', 'hurdles100', 'rally', 'dino', 'balance', 'bottleflip', 'snowrider', 'skijump', 'downhill', 'bobsled'].includes(request.body?.gameKey) ? request.body.gameKey : gameKey
         if (key === 'swimgames' && score > SWIMGAMES_MAX_SCORE) return sendJson(response, 400, { error: 'Tiden är för snabb för att vara giltig.' })

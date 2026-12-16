@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  guardianPosition, pinballMultiplier, validPinballScore,
+  guardianPosition, pinballMultiplier, pinballPoints, validPinballScore,
   advancePinball, createPinballGame, doubleChance, iceJackpotLit, iceRampOpen, pinballSight, rampProgress, PINBALL_BALLS, PINBALL_BUMPERS, PINBALL_JACKPOT, PINBALL_LAUNCH,
   PINBALL_LEFT, PINBALL_NUDGE, PINBALL_ORBITS, PINBALL_ROUND_SECONDS, PINBALL_STEP, PINBALL_TARGETS, pinballFrameFraction, pinballMode, pinballReady,
   pinballReplay, setPinballControl, verifyPinballReplay,
@@ -33,6 +33,12 @@ test('a full round uses three balls, and fixed-tick replay reproduces its exact 
   assert.equal(verifyPinballReplay({ ...replay, ticks: replay.ticks - 1 }), null)
   assert.equal(verifyPinballReplay({ ...replay, inputs: [[-1, PINBALL_LAUNCH, 1], ...replay.inputs] }), null)
   assert.equal(verifyPinballReplay({ ...replay, version: 0 }), null)
+})
+
+test('large displayed scores are validated in stored units', () => {
+  assert.equal(pinballPoints(6_093_008), 609_300_800)
+  assert.equal(validPinballScore(6_093_008), true)
+  assert.equal(validPinballScore(609_300_800), false)
 })
 
 test('pre-update v1 replays keep their original final score', () => {

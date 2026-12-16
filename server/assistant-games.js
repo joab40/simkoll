@@ -33,13 +33,15 @@ async function gameStanding(profile, game, today, overall, weekly) {
   const { lifetimeGameLeaderboard, gameLeaderboard, allTimeGameLeaderboard, downhillCourseKey, gameEntry } = await import('./game-boards.js')
   const key = game?.key === 'downhill' ? downhillCourseKey : game?.key
   const rally = !overall && key === 'rally'
-  const week = !overall && !rally && weekly ? diaryMonday(today) : null
+  const pinball = !overall && key === 'norrland'
+  const week = !overall && !rally && !pinball && weekly ? diaryMonday(today) : null
   const board = overall ? await allTimeGameLeaderboard()
     : rally ? await (await import('./rally-times.js')).rallyTimeLeaderboard(profile.id)
     : week ? await gameLeaderboard(profile.id, week, key) : await lifetimeGameLeaderboard(profile.id, key)
   const first = board.leaderboard[0]
   const own = board.leaderboard.find(row => row.profileId === profile.id)
-  const display = row => !row ? null : row.displayTime || row.score.toLocaleString('sv-SE') + ' poäng'
+  const points = pinball ? (await import('../src/pinball-engine.js')).pinballPoints : score => score
+  const display = row => !row ? null : row.displayTime || points(row.score).toLocaleString('sv-SE') + ' poäng'
   const personal = own || (rally ? board.ownBest : board.ownBest ? gameEntry({ score: board.ownBest, game_key: key }, 0) : null)
   return {
     leaderName: first?.displayName,

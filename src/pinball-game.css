@@ -110,12 +110,6 @@
 .pinball-mission-lights > li[data-lit='true'] { background: var(--pinball-accent); color: #041f26; box-shadow: 0 0 9px #67fac94d; }
 .pinball-mission-lights.pinball-distances > li[data-lit='true'] { background: var(--pinball-highlight); color: #1b142c; }
 .pinball-secret h3 { color: #d7bcff; }
-.pinball-board-tabs { display: flex; gap: 4px; padding: 3px; margin-top: 12px; background: #090e1b; border-radius: 9px; }
-.pinball-board-tabs button {
-  flex: 1; min-height: 34px; padding: 3px 4px; border: 1px solid transparent; border-radius: 6px;
-  background: transparent; color: var(--pinball-muted); font-weight: 750; font-size: .72rem;
-}
-.pinball-board-tabs button[aria-pressed='true'] { background: #253044; border-color: #a4b8f03b; color: #f0f5ff; }
 .pinball-ranks { display: grid; gap: 4px; margin: 10px 0 0; padding: 0; list-style: none; }
 .pinball-ranks li {
   display: grid; grid-template-columns: 19px minmax(0, 1fr) auto; align-items: center; gap: 6px;
