@@ -11,12 +11,13 @@ import './coach-account-list.css'
 const count = choices => Object.values(choices).filter(Boolean).length
 const statusNames = { active: 'Aktiv', pending: 'Väntar på godkännande', suspended: 'Avstängd' }
 
-export default function CoachAccountList({ accounts, code, superadmin, ownAccountId, roleLabel, loading, message,
+export default function CoachAccountList({ accounts, groups = [], code, superadmin, ownAccountId, roleLabel, loading, message,
   savingCategories, changeCategory, changeStatus, changeRole, reject, onAssigned }) {
   const [panel, setPanel] = useState(null)
   const [draft, setDraft] = useState(null)
   const [saving, setSaving] = useState(false)
   const [notice, setNotice] = useState('')
+  const invalidReports = draft?.coach.reports && (!draft.reports.types.length || !groups.some(([id]) => draft.reports.groups.includes(id)))
   const pending = accounts.filter(item => item.status === 'pending').length
   const dirty = draft && JSON.stringify(draft) !== JSON.stringify(panel.original)
   function toggle(account, mode) {
@@ -81,12 +82,12 @@ export default function CoachAccountList({ accounts, code, superadmin, ownAccoun
         </div>
         {menuOpen && <div className="directory-panel">
           <fieldset disabled={saving}>
-            <CoachNavigationSettings settings={draft} update={change => { setNotice(''); setDraft(change) }} />
+            <CoachNavigationSettings reportGroups={groups} settings={draft} update={change => { setNotice(''); setDraft(change) }} />
           </fieldset>
           <div className="directory-save">
-            <small>{count(draft.coach)} menyval · {count(draft.overview)} genvägar</small>
+            <small>{invalidReports ? 'Välj rapporttyp och grupp för Rapporter.' : count(draft.coach) + ' menyval · ' + count(draft.overview) + ' genvägar'}</small>
             <button type="button" className="secondary-button" disabled={saving} onClick={() => toggle(account,'menu')}>Stäng</button>
-            <button type="button" className="primary-button" disabled={saving || !dirty} aria-busy={saving} onClick={() => save(account)}>Spara val</button>
+            <button type="button" className="primary-button" disabled={saving || !dirty || invalidReports} aria-busy={saving} onClick={() => save(account)}>Spara val</button>
             {notice && <small role="status">{notice}</small>}
           </div>
         </div>}

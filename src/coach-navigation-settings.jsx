@@ -1,9 +1,10 @@
+import { reportTypes } from '../shared/reports.js'
 import React, { useState } from 'react'
 import { coachShortcutOrder, moveCoachShortcut, COACH_MENU_FEATURES, COACH_MENU_SECTIONS, coachVisibility, changeCoachVisibility } from '../shared/coach-navigation.js'
 
 const labels = new Map(COACH_MENU_FEATURES)
 
-export default function CoachNavigationSettings({ settings, update, allowed }) {
+export default function CoachNavigationSettings({ settings, update, allowed, reportGroups }) {
   const sections = COACH_MENU_SECTIONS.map(([title, keys]) =>
     [title, keys.filter(key => labels.has(key) && (!allowed || allowed.coach[key]))]
   ).filter(([, keys]) => keys.length)
@@ -23,11 +24,14 @@ export default function CoachNavigationSettings({ settings, update, allowed }) {
               update(current => changeCoachVisibility(current, key, column, enabled))
             }} />
         </label>
-        return <div className="coach-visibility-row" key={key}>
+        return <React.Fragment key={key}><div className="coach-visibility-row">
           <span>{labels.get(key)}</span>
           {checkbox('menu', menu, 'Meny')}
           {key === 'community' ? <small>Toppmeny</small> : allowed && !allowed.overview[key] ? <span>–</span> : checkbox('shortcut', shortcut, 'Genväg')}
         </div>
+          {key === 'reports' && menu && reportGroups && <ReportPermissions groups={reportGroups} value={settings.reports}
+            onChange={reports => update(current => ({...current,reports}))} />}
+        </React.Fragment>
       })}
     </section>)}
     <small>Avstängda moduler förblir dolda även när menyvalet är markerat.</small>
@@ -78,4 +82,21 @@ function ShortcutOrder({ settings, update, allowed }) {
     </ol>
     <button className="text-button" type="button" onClick={() => update(current => ({ ...current, overviewOrder: allowed?.overviewOrder || [] }))}>Återställ ordningen</button>
   </details>
+}
+
+function ReportPermissions({ groups, value, onChange }) {
+  const choices = (field, items) => <div>{items.map(([id,label]) => <label key={id}>
+    <input type="checkbox" checked={value[field].includes(id)} onChange={e => onChange({
+      ...value, [field]:e.target.checked ? [...value[field],id] : value[field].filter(v => v !== id),
+    })} />{label}
+  </label>)}</div>
+  return <div className="report-permissions">
+    <strong>Tillåtna rapporter</strong>
+    {choices('types', Object.entries(reportTypes).map(([id,[label]]) => [id,label]))}
+    <strong>Rapportgrupper</strong>
+    <small>Gäller oavsett tränarens visningsfilter. Modulen måste vara aktiv för gruppen.</small>
+    {choices('groups', groups)}
+    <label><input type="checkbox" checked={value.individual} onChange={e => onChange({...value,individual:e.target.checked})} />
+      Tillåt rapporter per simmare i dessa grupper</label>
+  </div>
 }

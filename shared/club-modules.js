@@ -5,6 +5,7 @@ export const CLUB_MODULES = Object.freeze({
   trends: 'Grupptrend',
   competition: 'Tävlingsresultat',
   quiz: 'Quiz',
+  reports: 'Rapporter',
 })
 
 export function trainingGroupId(value) {

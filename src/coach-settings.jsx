@@ -29,6 +29,7 @@ const descriptions = {
   games: 'Veckans spel, spelarkivet, topplistor och betaspel.',
   trends: 'Gemensamma trender och analyser för träningsgrupper.',
   competition: 'Visa tävlingsresultat, synka Tempus och hantera äldre resultat.',
+  reports: 'Verksamhetsuppföljning och export. Tilldela rapporttyper och grupper under Tränarkonton.',
   quiz: 'Publicera frågor och presentera svarsfördelningen.',
 }
 const scopes = [['off', 'Av'], ['groups', 'Valda grupper'], ['all', 'Hela klubben']]

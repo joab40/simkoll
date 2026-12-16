@@ -58,7 +58,7 @@ export function buildCoachWeek(profiles, data, start) {
       } else {
         status = 'Ingen incheckning för passet'
       }
-      return { profileId: profile.id, displayName: profile.displayName, emoji: profile.emoji || '🏊', planned, completed, status, source }
+      return { profileId: profile.id, displayName: profile.displayName, emoji: profile.emoji || '🏊', planned, completed, absent: Boolean(coachDecides && !coach.present), status, source }
     })
     return { key: `${date}|${slot.key}`, date, slot: slot.key, entries, planned: entries.filter((entry) => entry.planned).length, completed: entries.filter((entry) => entry.completed).length, unplanned: entries.filter((entry) => !entry.planned).length }
   }))

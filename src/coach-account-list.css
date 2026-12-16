@@ -36,3 +36,7 @@
   .account-directory .coach-visibility-row, .coach-profile-settings .coach-visibility-row { grid-template-columns: minmax(0,1fr) 3.2rem 4rem; font-size: .86rem; padding-left: .45rem; overflow-wrap: anywhere; }
 }
 .personal-navigation { margin: 1rem 0 0; border: 0; min-width: 0; padding: 0; }
+.report-permissions { padding: .9rem; background: #f5faf9; border-block: 1px solid #d5e5e2; }
+.report-permissions > div { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,13rem),1fr)); margin: .35rem 0 .85rem; }
+.report-permissions label { display: flex; align-items: center; gap: .55rem; min-height: 42px; margin: 0; font-size: .9rem; cursor: pointer; }
+.report-permissions input[type=checkbox] { width: 18px; height: 18px; margin: 0; flex: none; accent-color: #106e70; }
