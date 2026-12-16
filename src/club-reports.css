@@ -65,6 +65,15 @@
 .report-deck { background:#0b303c; color:white; border:0; width:100%; height:100%; max-height:none; max-width:none; padding:clamp(1rem,4vw,4rem); margin:0; }
 .report-deck > div { max-width:1500px; margin:auto; }
 .report-deck p { font-size:clamp(1rem,2vw,2rem); color:#cdf4ee; }
+.report-deck .report-tools button { min-height:44px; border-radius:12px; }
+.report-deck .secondary-button { color:#fff; background:#184853; border-color:#79adae; }
+.report-deck .secondary-button:enabled:hover { background:#235d67; }
+.report-deck .primary-button { color:#0b303c; }
+.report-deck .report-tools button:disabled {
+  color:#b0c9cd; background:#103a45; border:1px solid #41636c; opacity:1;
+  -webkit-text-fill-color:currentColor; box-shadow:none; transform:none; cursor:not-allowed;
+}
+.report-deck button:focus-visible { outline:3px solid #cef568; outline-offset:3px; }
 .report-slides { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1.5vw; margin:2rem 0; }
 .report-slides article { background:#184853; border:1px solid #31606a; border-radius:20px; padding:2vw; font-size:clamp(1rem,2.3vw,2.8rem); }
 .report-slides strong { display:block; color:#cef568; font-size:clamp(2rem,5vw,7rem); }
@@ -79,7 +88,7 @@
   .report-types button:first-child { grid-column:1/-1; display:flex; min-height:70px; }
   .report-range label:first-child,.report-range label:last-child { grid-column:1/-1; }
   .club-reports input[type=date] { padding:.2rem; }
-  .report-submit button,.report-tools > :first-child { width:100%; }
+  .report-submit button,.report-output .report-tools > :first-child { width:100%; }
   .report-tools > button { padding:.5rem .7rem; font-size:.9rem; min-height:44px; }
   .report-range-info small { margin-left:0; }
   .report-highlights :is(article,button) { padding:.8rem; }
