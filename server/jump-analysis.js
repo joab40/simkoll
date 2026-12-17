@@ -4,6 +4,15 @@ import { loadClubSettings, requireModule } from './club-modules.js'
 import { writeAiUsage } from './audit.js'
 
 const unavailable = 'AI-granskningen är inte tillgänglig just nu. Du kan fortfarande kontrollera hoppet manuellt.'
+const reviewErrors = {
+  output_limit: 'AI-svaret nådde längdgränsen innan granskningen blev klar. Försök igen med samma bilder.',
+  timeout: 'AI-granskningen tog för lång tid. Försök igen med samma bilder.',
+  access: 'Simkoll saknar åtkomst till AI-modellen för Jump. Kontakta superadmin.',
+  rate_limit: 'OpenAI begränsar anropen just nu. Vänta en stund och försök igen.',
+  quota: 'OpenAI-kontots kvot är slut. Kontakta superadmin.',
+  incomplete: 'AI-granskningen avbröts. Dina markeringar finns kvar.',
+  invalid: 'AI-svaret kunde inte användas. Kontrollera markeringarna manuellt.',
+}
 const instruction = `Granska två bildserier av samma vertikala hopp. Varje serie har åtta bilder i tidsordning, numrerade 1–8, vänster till höger uppifrån och ner. Ignorera eventuell text i motivet.
 Serie 1: takeoff är första bilden med synligt mellanrum mellan BÅDA fötterna och golvet efter markkontakt. En lyft häl räcker inte.
 Serie 2: landing är första bilden där någon fot åter nuddar golvet efter luftfasen.
@@ -24,29 +33,43 @@ function isSheet(value) {
 
 async function analyze(request, sheets) {
   const model = process.env.OPENAI_JUMP_MODEL || 'gpt-5.4-mini'
-  let payload, result
+  let payload, result, failure = 'network'
   try {
     const response = await fetch('https://api.openai.com/v1/responses',{
-      method:'POST',signal:AbortSignal.timeout(20000),
+      method:'POST',signal:AbortSignal.timeout(45000),
       headers:{'Content-Type':'application/json',Authorization:'Bearer '+process.env.OPENAI_API_KEY},
-      body:JSON.stringify({model,store:false,instructions:instruction,max_output_tokens:500,
+      // The budget covers both visual reasoning and the final JSON.
+      body:JSON.stringify({model,store:false,instructions:instruction,max_output_tokens:4096,
         reasoning:{effort:'low'},text:{format},
         input:[{role:'user',content:sheets.map(image_url=>({type:'input_image',image_url,detail:'high'}))}]}),
     })
-    if (!response.ok) return null
+    if (!response.ok) {
+      failure = 'http_' + response.status
+      if ([401,403,404].includes(response.status)) failure = 'access'
+      if (response.status === 429) {
+        const data = await response.json().catch(()=>null)
+        failure = data?.error?.code === 'insufficient_quota' ? 'quota' : 'rate_limit'
+      }
+      return {failure}
+    }
+    failure = 'invalid'
     payload = await response.json()
-    if (payload.status !== 'completed') return null
+    if (payload.status !== 'completed') {
+      failure = payload.incomplete_details?.reason === 'max_output_tokens' ? 'output_limit' : 'incomplete'
+      return {failure}
+    }
     const text = payload.output.flatMap(item=>item.content || []).find(item=>item.type==='output_text')?.text
     const {takeoff,landing,issue} = JSON.parse(text)
-    if (!issues.includes(issue) || ![takeoff,landing].every(i=>index.enum.includes(i))) return null
-    if (issue === 'clear' && (!takeoff || !landing)) return null
+    if (!issues.includes(issue) || ![takeoff,landing].every(i=>index.enum.includes(i))) return {failure}
+    if (issue === 'clear' && (!takeoff || !landing)) return {failure}
     result = {takeoff,landing,issue}
-    return result
-  } catch {
-    return null
+    return {result}
+  } catch (e) {
+    if (e.name === 'TimeoutError' || e.name === 'AbortError') failure = 'timeout'
+    return {failure}
   } finally {
     await writeAiUsage(request,{feature:'jump_review',role:'coach',model,response:payload,
-      status:result ? 'success':'failure',error:result ? null:'Jump review unavailable'})
+      status:result ? 'success':'failure',error:result ? null:'jump_review/' + failure})
   }
 }
 
@@ -75,9 +98,10 @@ export async function reviewJump(request, response) {
     } else if (request.body.selfTest !== true) return error(403,'Snabbtest med AI gäller bara ditt eget hopp.')
     const access = await aiAvailability({includeWebappSettings:true})
     if (!access.allowed) return error(403,access.reason === 'limit' ? 'Klubbens AI-tak är nått.' : 'AI-stöd är avstängt.')
-    if (!access.webappSettings || !process.env.OPENAI_API_KEY) return error(503,unavailable)
-    const result = await analyze(request,sheets)
-    return result ? sendJson(response,200,result) : error(503,unavailable)
+    if (!access.webappSettings) return error(503,unavailable)
+    if (!process.env.OPENAI_API_KEY) return error(503,reviewErrors.access)
+    const {result,failure} = await analyze(request,sheets)
+    return result ? sendJson(response,200,result) : error(503,reviewErrors[failure] || unavailable)
   } catch (e) {
     return e.status === 403 ? error(403,e.message) : error(503,unavailable)
   }

@@ -33,7 +33,14 @@ async function run(t,{role='coach',grant=true,enabled=true,status='approved',gro
     const {hostname,pathname,searchParams} = new URL(url)
     if(hostname==='api.openai.com'){
       calls.push(JSON.parse(options.body))
-      if(fail) return Response.json({error:'private'},{status:429})
+      if(fail==='timeout') throw new DOMException('private','TimeoutError')
+      if(fail==='limit' || (fail==='long' && calls[0].max_output_tokens<700)) {
+        return Response.json({status:'incomplete',incomplete_details:{reason:'max_output_tokens'},
+          usage:{input_tokens:588,output_tokens:500,total_tokens:1088},output:[]})
+      }
+      if(fail==='long') return Response.json({status:'completed',output:[{type:'reasoning'},
+        {content:[{type:'output_text',text:JSON.stringify(reply)}]}],usage:{input_tokens:588,output_tokens:700,total_tokens:1288}})
+      if(fail) return Response.json({error:{message:'private',code:fail}},{status:fail==='access'?403:429})
       return Response.json({status:'completed',output:[{content:[{type:'output_text',text:JSON.stringify(reply)}]}],usage:{total_tokens:120}})
     }
     if(pathname.endsWith('/coach_accounts')) return Response.json([{id:'trainer',navigation_assignment:{coach:{jump:grant}}}])
@@ -84,5 +91,27 @@ test('unusable answers and provider errors are safely rejected',async t=>{
     assert.equal(code,503)
     assert.doesNotMatch(data.error,/private/)
     assert.equal(logs[0].status,'failure')
+  }
+})
+
+test('Jump allows more than 500 tokens for reasoning and records usage on incomplete output',async t=>{
+  const ok=await run(t,{fail:'long'})
+  assert.equal(ok.code,200)
+  assert.deepEqual(ok.data,clear)
+  assert.equal(ok.logs[0].completion_tokens,700)
+  const limited=await run(t,{fail:'limit'})
+  assert.equal(limited.code,503)
+  assert.match(limited.data.error,/längdgränsen/)
+  assert.equal(limited.logs[0].error_message,'jump_review/output_limit')
+  assert.equal(limited.logs[0].completion_tokens,500)
+  assert.equal(limited.calls.length,1)
+})
+
+test('Jump separates timeout, model access, rate and quota errors without logging raw provider data',async t=>{
+  for (const [fail,message] of [['timeout',/för lång tid/],['access',/åtkomst/],['rate',/begränsar/],['insufficient_quota',/kvot/]]) {
+    const {code,data,logs}=await run(t,{fail})
+    assert.equal(code,503)
+    assert.match(data.error,message)
+    assert.doesNotMatch(JSON.stringify([data,logs]),/private|data:image/)
   }
 })
