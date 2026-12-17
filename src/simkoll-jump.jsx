@@ -262,7 +262,7 @@ export default function SimkollJump({profiles}) {
       <h2>Så får du en bra mätning</h2>
       <ol>
         <li>Ställ mobilen stadigt nära golvet. Filma fötterna framifrån mot ett enfärgat golv.</li>
-        <li>Stå still en sekund. Hoppa rakt upp och landa på samma plats. Ha händerna på höfterna.</li>
+        <li>Stå still under nedräkningen. När det står ”Hoppa nu!” hoppar du rakt upp med händerna på höfterna och landar på samma plats.</li>
         <li>Kontrollera frånskjut och landning. Olika kroppsställningar kan påverka höjden.</li>
       </ol>
       <p><Icon name="lock"/>Filmen stannar på enheten. Resultaten försvinner när du lämnar vyn eller byter gruppfilter.</p>
