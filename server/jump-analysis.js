@@ -1,12 +1,15 @@
 import { aiAvailability, sendJson, supabaseRequest } from './supabase.js'
 import { coachFromRequest } from './coach-auth.js'
 import { loadClubSettings, requireModule } from './club-modules.js'
+import { videoBytes, reviewVideo } from './jump-astra.js'
 import { writeAiUsage } from './audit.js'
 
 const unavailable = 'AI-granskningen är inte tillgänglig just nu. Du kan fortfarande kontrollera hoppet manuellt.'
 const reviewErrors = {
-  output_limit: 'AI-svaret nådde längdgränsen innan granskningen blev klar. Försök igen med samma bilder.',
-  timeout: 'AI-granskningen tog för lång tid. Försök igen med samma bilder.',
+  upload: 'Kunde inte överföra filmen till OpenAI. Prova igen.',
+  no_frames: 'Astra kunde inte läsa bilder ur filmen. Prova bildgranskning istället.',
+  output_limit: 'AI-svaret nådde längdgränsen innan granskningen blev klar. Försök igen.',
+  timeout: 'AI-granskningen tog för lång tid. Försök igen.',
   access: 'Simkoll saknar åtkomst till AI-modellen för Jump. Kontakta superadmin.',
   rate_limit: 'OpenAI begränsar anropen just nu. Vänta en stund och försök igen.',
   quota: 'OpenAI-kontots kvot är slut. Kontakta superadmin.',
@@ -78,9 +81,12 @@ export async function reviewJump(request, response) {
   const error = (status,message)=>sendJson(response,status,{error:message})
   if (!actor?.sub) return error(403,'Logga in med ett tränarkonto.')
   const {sheets,profileId,confirmed} = request.body
-  if (confirmed !== true || !Array.isArray(sheets) || sheets.length !== 2 || !sheets.every(isSheet)
+  const video = request.body.action === 'jump-video-review'
+  const valid = video ? request.body.videoConfirmed === true && !sheets
+    : Array.isArray(sheets) && sheets.length === 2 && sheets.every(isSheet)
+  if (confirmed !== true || !valid
       || (profileId !== null && (typeof profileId !== 'string' || !/^[a-zA-Z0-9_-]{1,64}$/.test(profileId)))) {
-    return error(400,'Kontrollera bildserierna och godkänn granskningen.')
+    return error(400,'Kontrollera underlaget och godkänn granskningen.')
   }
   try {
     const {modules} = await loadClubSettings()
@@ -100,7 +106,9 @@ export async function reviewJump(request, response) {
     if (!access.allowed) return error(403,access.reason === 'limit' ? 'Klubbens AI-tak är nått.' : 'AI-stöd är avstängt.')
     if (!access.webappSettings) return error(503,unavailable)
     if (!process.env.OPENAI_API_KEY) return error(503,reviewErrors.access)
-    const {result,failure} = await analyze(request,sheets)
+    const bytes = video && await videoBytes(request.body.video)
+    if (video && !bytes) return error(400,'Välj en ljudlös Jump-film på högst åtta sekunder.')
+    const {result,failure} = video ? await reviewVideo(request,bytes) : await analyze(request,sheets)
     return result ? sendJson(response,200,result) : error(503,reviewErrors[failure] || unavailable)
   } catch (e) {
     return e.status === 403 ? error(403,e.message) : error(503,unavailable)

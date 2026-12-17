@@ -1,4 +1,5 @@
 import test from 'node:test'
+import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import { reviewProposal, reviewWindows } from '../src/jump-review.js'
 
@@ -32,7 +33,19 @@ async function run(t,{role='coach',grant=true,enabled=true,status='approved',gro
   const mock=t.mock.method(globalThis,'fetch',async (url,options)=>{
     const {hostname,pathname,searchParams} = new URL(url)
     if(hostname==='api.openai.com'){
+      if (pathname==='/v1/files') {
+        calls.push({file:options.body})
+        return Response.json({id:'file-jump'})
+      }
+      if (pathname==='/v1/files/file-jump') {
+        calls.push({method:options.method})
+        return Response.json({deleted:true})
+      }
       calls.push(JSON.parse(options.body))
+      if (calls.at(-1).model==='gpt-6.3-astra' && !fail) return Response.json({
+        status:'completed',output:[{type:'video_read_call_output',output:{frames:[{timestamp_seconds:0.5}]}},
+          {content:[{type:'output_text',text:JSON.stringify(reply)}]}],usage:{input_tokens:5000,output_tokens:1000},
+      })
       if(fail==='timeout') throw new DOMException('private','TimeoutError')
       if(fail==='limit' || (fail==='long' && calls[0].max_output_tokens<700)) {
         return Response.json({status:'incomplete',incomplete_details:{reason:'max_output_tokens'},
@@ -113,5 +126,45 @@ test('Jump separates timeout, model access, rate and quota errors without loggin
     assert.equal(code,503)
     assert.match(data.error,message)
     assert.doesNotMatch(JSON.stringify([data,logs]),/private|data:image/)
+  }
+})
+
+// Two animated bars on a plain background, encoded by makeJumpClip in Chrome.
+const clip = readFileSync(new URL('./fixtures/jump-bars.mp4',import.meta.url)).toString('base64')
+const videoBody = {action:'jump-video-review',video:clip,videoConfirmed:true,sheets:undefined}
+test('Astra requires separate approval and a valid short video, with the same account and profile gates',async t=>{
+  for (const options of [{body:{...videoBody,videoConfirmed:false}},{body:{...videoBody,video:image}},
+    {grant:false},{enabled:false},{status:'pending'},{group:'another'},{settings:{aiEnabled:false}}]) {
+    const {calls,code} = await run(t,{body:videoBody,...options})
+    assert.ok([400,403].includes(code))
+    assert.equal(calls.length,0)
+  }
+})
+test('Astra sends the preview without identifiers, calculates usage and deletes the upload',async t=>{
+  const reply={takeoff:'Frånskjut',landing:'Landning',tip:'Tips'}
+  const {code,data,calls,logs}=await run(t,{body:videoBody,reply})
+  assert.equal(code,200)
+  const [{file},request,cleanup]=calls
+  assert.equal(file.get('purpose'),'user_data')
+  assert.equal(file.get('expires_after[seconds]'),'3600')
+  assert.equal(Buffer.from(await file.get('file').arrayBuffer()).toString('base64'),clip)
+  assert.equal(request.model,'gpt-6.3-astra')
+  assert.deepEqual(request.tools,[{type:'video_read',execution:'server'}])
+  assert.equal(request.store,false)
+  assert.equal(request.input[0].content[0].file_id,'file-jump')
+  assert.deepEqual(data,{...reply,costUsd:.08})
+  assert.equal(cleanup.method,'DELETE')
+  assert.equal(logs[0].feature,'jump_video')
+  assert.doesNotMatch(JSON.stringify(request),/trainer|swimmer123/)
+  assert.equal(logs[0].coach_account_id,'trainer')
+  assert.doesNotMatch(JSON.stringify(logs),/swimmer123/)
+  assert.ok(!JSON.stringify(logs).includes(clip))
+})
+test('Astra deletes temporary files on timeout, rejected access and unusable output',async t=>{
+  for(const fail of ['timeout','access',false]){
+    const {code,calls,logs}=await run(t,{body:videoBody,fail})
+    assert.equal(code,503)
+    assert.equal(calls.at(-1).method,'DELETE')
+    assert.equal(logs[0].status,'failure')
   }
 })

@@ -30,7 +30,7 @@ const descriptions = {
   trends: 'Gemensamma trender och analyser för träningsgrupper.',
   competition: 'Visa tävlingsresultat, synka Tempus och hantera äldre resultat.',
   reports: 'Verksamhetsuppföljning och export. Tilldela rapporttyper och grupper under Tränarkonton.',
-  jump: 'Prototyp för spänsttest i tränarvyn. Mätningen sker på enheten. Vid frivillig AI-granskning skickas beskurna bilder till OpenAI.',
+  jump: 'Prototyp för spänsttest i tränarvyn. Mätningen sker på enheten. Vid frivillig AI-granskning skickas bildutsnitt eller en ljudlös videokopia till OpenAI.',
   quiz: 'Publicera frågor och presentera svarsfördelningen.',
 }
 const scopes = [['off', 'Av'], ['groups', 'Valda grupper'], ['all', 'Hela klubben']]

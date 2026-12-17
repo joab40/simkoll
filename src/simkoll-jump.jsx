@@ -47,6 +47,7 @@ function Frame({frame}) {
 function Review({frames, onSave, onRetry, ai}) {
   const [marks,setMarks] = useState(()=>detectJump(frames) || [null,null])
   const [adjusted,setAdjusted] = useState(false)
+  const [analyzing,setAnalyzing] = useState(false)
   const [previous,setPrevious] = useState(null)
   const [active,setActive] = useState(0)
   const [index,setIndex] = useState(marks[0] ?? 0)
@@ -101,6 +102,7 @@ function Review({frames, onSave, onRetry, ai}) {
       <button className="jump-go" onClick={find}>Sök hopp igen</button>
       <button onClick={()=>setGuide(false)}>Avbryt</button>
     </> : <>
+      <fieldset className="jump-adjust" disabled={analyzing}>
       <div className="jump-pair">{labels.map((label,i)=><button key={label} aria-pressed={active===i} onClick={()=>select(i)}>
         {label}<b>{marks[i] == null ? 'Välj bild' : seconds(marks[i])}</b>
       </button>)}</div>
@@ -117,13 +119,14 @@ function Review({frames, onSave, onRetry, ai}) {
       {previous && <button onClick={()=>{
         setMarks(previous); setIndex(previous[0]); setActive(0); setPrevious(null)
       }}>Ångra AI-förslag</button>}
-      {ai.enabled && result && !dirty && !previous && <JumpAI key={marks.join('-')+'-'+floor} {...ai}
+      </fieldset>
+      {ai.enabled && <JumpAI onBusy={setAnalyzing} canReviewImages={Boolean(result && !dirty && !previous)} key={marks.join('-')+'-'+floor} {...ai}
         frames={frames} marks={marks} floor={floor} onApply={proposal=>{
           setPrevious(marks); setMarks(proposal); setIndex(proposal[0]); setActive(0)
         }}/>}
       <p className="jump-note">{previous ? 'AI-förslag. Kontrollera båda bilderna.' : adjusted ? 'Manuell markering.' : result ? 'Automatiskt förslag. Kontrollera båda bilderna.' : 'Inget säkert hopp hittades.'} {fps} analyserade bilder/s.
         {result && ' En bilds skillnad motsvarar cirka '+cm(result.frameEffect)+' cm.'}</p>
-      <div className="jump-pair"><button onClick={()=>setGuide(true)}>Flytta golvlinjen</button><button onClick={onRetry}>Gör om</button></div>
+      <div className="jump-pair"><button disabled={analyzing} onClick={()=>setGuide(true)}>Flytta golvlinjen</button><button disabled={analyzing} onClick={onRetry}>Gör om</button></div>
     </>}
   </>
 }
@@ -278,7 +281,7 @@ export default function SimkollJump({profiles,code,aiEnabled}) {
         <li>Stå still under nedräkningen. När det står ”Hoppa nu!” hoppar du rakt upp med händerna på höfterna och landar på samma plats.</li>
         <li>Kontrollera frånskjut och landning. Olika kroppsställningar kan påverka höjden.</li>
       </ol>
-      <p><Icon name="lock"/>Filmen stannar på enheten. {ai.enabled && 'Vid frivillig AI-granskning skickas bara de utsnitt du godkänner till OpenAI. '}Resultaten försvinner när du lämnar vyn eller byter gruppfilter.</p>
+      <p><Icon name="lock"/>Originalfilmen stannar på enheten. {ai.enabled && 'Om du väljer AI kan du godkänna att skicka bildutsnitt eller en ljudlös videokopia till OpenAI. '}Resultaten försvinner när du lämnar vyn eller byter gruppfilter.</p>
     </div>
     {capture && <Capture ai={ai} name={name} source={capture.source} onClose={()=>setCapture(null)} onSave={save}/>}
   </section>

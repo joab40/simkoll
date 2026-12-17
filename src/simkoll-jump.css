@@ -61,7 +61,8 @@ body:has(.jump-window[open]) { overflow:hidden; }
   .jump-inner { gap:9px; }
 }
 .jump-ai,.jump-ai [role=status] { display:grid; gap:10px; }
-.jump-ai:has(img) { border-radius:16px; background:#123f4a; padding:14px; }
+.jump-adjust { display:contents; }
+.jump-ai:has(img,video) { border-radius:16px; background:#123f4a; padding:14px; }
 .jump-ai img { width:100%; align-self:center; border-radius:6px; }
 .jump-ai p { font-size:.9rem; }
 .jump-ai b { color:#cbf25e; font-size:1.35rem; }
@@ -69,3 +70,6 @@ body:has(.jump-window[open]) { overflow:hidden; }
 .jump-ai button[aria-busy=true]::before { content:''; width:15px; height:15px; border:2px solid; border-top-color:transparent; border-radius:50%; animation:jump-spin .85s linear infinite; }
 @keyframes jump-spin { to { transform:rotate(360deg); } }
 @media(prefers-reduced-motion:reduce){ .jump-ai button[aria-busy=true]::before { animation:none; } }
+.jump-ai video { width:100%; max-height:30vh; background:#061c23; border-radius:10px; }
+.jump-ai small { color:#b9e8e4; line-height:1.35; }
+.jump-ai button:has(small) { flex-direction:column; gap:3px; width:100%; font-weight:750; }
