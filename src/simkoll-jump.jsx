@@ -115,11 +115,15 @@ function Review({frames, onSave, onRetry, ai}) {
       }}>Ångra AI-förslag</button>}
       </fieldset>
       {ai.enabled && <JumpAI onBusy={setAnalyzing} canReviewImages={Boolean(result && !dirty && !previous)} {...ai}
+        measurement={result} onManual={()=>{
+          select(marks[0]!=null && marks[1]==null ? 1 : 0)
+          readout.current?.scrollIntoView({block:'start'})
+        }}
         frames={frames} marks={marks} floor={floor} onApply={proposal=>{
           setPrevious({marks,index,active}); setMarks(proposal); setIndex(proposal[0]); setActive(0)
           readout.current?.scrollIntoView({block:'start'})
         }}/>}
-      <p className="jump-note">{previous ? 'AI-förslag. Kontrollera båda bilderna.' : adjusted ? 'Manuell markering.' : result ? 'Automatiskt förslag. Kontrollera båda bilderna.' : 'Ingen automatisk mätning. Välj bilder manuellt eller använd ett tillgängligt AI-förslag.'} {fps} analyserade bilder/s.
+      <p className="jump-note">{previous ? 'AI-förslag. Kontrollera båda bilderna.' : adjusted ? 'Manuell markering.' : result ? 'Automatiskt förslag. Kontrollera båda bilderna.' : 'Inga bilder markerade ännu.'} {fps} analyserade bilder/s.
         {result && ' En bilds skillnad motsvarar cirka '+cm(result.frameEffect)+' cm.'}</p>
       <div className="jump-pair"><button disabled={analyzing} onClick={()=>setGuide(true)}>Flytta golvlinjen</button><button disabled={analyzing} onClick={onRetry}>Gör om</button></div>
     </>}

@@ -80,10 +80,13 @@ export async function reviewJump(request, response) {
   const actor = coachFromRequest(request)
   const error = (status,message)=>sendJson(response,status,{error:message})
   if (!actor?.sub) return error(403,'Logga in med ett tränarkonto.')
-  const {sheets,profileId,confirmed} = request.body
+  const {sheets,frameSheets,profileId,confirmed} = request.body
   const video = request.body.action === 'jump-video-review'
-  const valid = video ? request.body.videoConfirmed === true && !sheets
-    : Array.isArray(sheets) && sheets.length === 2 && sheets.every(isSheet)
+  const valid = video ? request.body.videoConfirmed === true && !sheets &&
+      (frameSheets === undefined || (Array.isArray(frameSheets) && frameSheets.length>0 &&
+        frameSheets.length<=8 && frameSheets.every(isSheet) &&
+        frameSheets.reduce((size,s)=>size+s.length,request.body.video?.length)<4000000))
+    : frameSheets === undefined && Array.isArray(sheets) && sheets.length === 2 && sheets.every(isSheet)
   if (confirmed !== true || !valid
       || (profileId !== null && (typeof profileId !== 'string' || !/^[a-zA-Z0-9_-]{1,64}$/.test(profileId)))) {
     return error(400,'Kontrollera underlaget och godkänn granskningen.')
@@ -106,9 +109,10 @@ export async function reviewJump(request, response) {
     if (!access.allowed) return error(403,access.reason === 'limit' ? 'Klubbens AI-tak är nått.' : 'AI-stöd är avstängt.')
     if (!access.webappSettings) return error(503,unavailable)
     if (!process.env.OPENAI_API_KEY) return error(503,reviewErrors.access)
-    const bytes = video && await videoBytes(request.body.video)
-    if (video && !bytes) return error(400,'Välj en ljudlös Jump-film på högst åtta sekunder.')
-    const {result,failure} = video ? await reviewVideo(request,bytes) : await analyze(request,sheets)
+    const clip = video && await videoBytes(request.body.video)
+    if (video && !clip) return error(400,'Välj en ljudlös Jump-film på högst åtta sekunder.')
+    if (frameSheets && frameSheets.length!==Math.ceil(clip.frameCount/30)) return error(400,'Bildserierna stämmer inte med filmen.')
+    const {result,failure} = video ? await reviewVideo(request,clip,frameSheets) : await analyze(request,sheets)
     return result ? sendJson(response,200,result) : error(503,reviewErrors[failure] || unavailable)
   } catch (e) {
     return e.status === 403 ? error(403,e.message) : error(503,unavailable)

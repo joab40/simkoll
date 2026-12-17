@@ -35,6 +35,13 @@ test('no automatic result for still footage, two jumps, truncated flight or a no
     assert.equal(detectJump(clip(60,airborne)),null)
   }
 })
+test('a fixed band beneath the feet does not hide a jump or create one',()=>{
+  for (const airborne of [i=>i>=15 && i<30,()=>false,i=>i>10 && i<19 || i>35 && i<45]) {
+    const frames=clip(30,airborne)
+    for (const {image:{data,width}} of frames) data.fill(20,82*width*4,86*width*4)
+    assert.deepEqual(detectJump(frames),airborne(20) ? [15,30] : null)
+  }
+})
 test('moving the line restores detection when the feet were outside the guide',()=>{
   const frames=clip(30,i=>i>=10 && i<23,53)
   assert.equal(detectJump(frames),null)

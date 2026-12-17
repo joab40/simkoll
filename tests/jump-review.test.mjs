@@ -183,6 +183,35 @@ test('Astra only suggests transitions supported by adjacent video reads',async t
   }
 })
 
+test('numbered Astra images give a measurement even when the video tool skips the transitions',async t=>{
+  const body={...videoBody,frameSheets:[image,image,image]}
+  const reply={takeoff:'Frånskjut',landing:'Landning',tip:'Tips',airFrame:31,contactFrame:46}
+  const frames=Array.from({length:89},(_,i)=>({time:i/30}))
+  const indices=frames.map((_,i)=>i)
+  for (const readTimes of [[0,.5,2],[]]) {
+    const {code,data,calls,logs}=await run(t,{body,reply,readTimes})
+    assert.equal(code,200)
+    assert.deepEqual(data.clipFrames,[30,45])
+    const proposal=videoProposal(frames,indices,data.clipFrames)
+    assert.equal(proposal.ms,500)
+    assert.equal(proposal.cm.toFixed(1),'30.7')
+    assert.deepEqual(calls[1].input[0].content.filter(x=>x.type==='input_image').map(x=>x.image_url),body.frameSheets)
+    assert.ok(calls[1].text.format.schema.required.includes('airFrame'))
+    assert.equal(calls.at(-1).method,'DELETE')
+    assert.doesNotMatch(JSON.stringify(logs),/data:image/)
+  }
+  for (const [airFrame,contactFrame] of [[1,20],[31,90],[30.5,46],[null,null],[46,31]]) {
+    const {data}=await run(t,{body,reply:{...reply,airFrame,contactFrame}})
+    assert.equal(data.clipFrames,undefined)
+    assert.equal(data.tip,reply.tip)
+  }
+  for (const frameSheets of [[],[image],[image,image,'https://example.invalid'],Array(9).fill(image)]) {
+    const {code,calls}=await run(t,{body:{...body,frameSheets}})
+    assert.equal(code,400)
+    assert.equal(calls.length,0)
+  }
+})
+
 test('video proposal measures source times, including skipped and duplicated frames',()=>{
   const frames=Array.from({length:121},(_,i)=>({time:20+i/60}))
   const map=Array.from({length:61},(_,i)=>i*2)

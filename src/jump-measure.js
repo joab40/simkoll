@@ -13,10 +13,9 @@ export function jumpMeasurement(frames, takeoff, landing) {
 
 // Compare each column with the floor beneath the guide. Look for a contiguous
 // patch (shoe/toes) rather than a single bright pixel or speck of noise.
-function lowestEdge({ data, width, height }, guide) {
+function lowestEdge({ data, width, height }, guide, floor) {
   const x0 = Math.floor(width * .12), x1 = width - x0
   const run = Math.max(3, Math.round(width * .035))
-  const floor = Math.min(height - 1, guide + Math.round(height * .11))
   const limit = Math.max(0, guide - Math.round(height * .35))
   for (let y = floor - 2; y >= limit; y--) {
     let count = 0
@@ -34,11 +33,20 @@ export function detectJump(frames, floor = .76) {
   if (frames.length < 8 || !(floor >= .2 && floor <= .93)) return null
   const { width, height } = frames[0].image
   const guide = Math.round(floor * height)
-  const edges = []
-  for (const { image, time } of frames) {
+  for (const [i,{image,time}] of frames.entries()) {
     if (image.width !== width || image.height !== height || !Number.isFinite(time) ||
-      (edges.length && time <= frames[edges.length - 1].time)) return null
-    edges.push(lowestEdge(image, guide))
+      (i && time <= frames[i-1].time)) return null
+  }
+  const sample = offset => {
+    const row = Math.min(height-1,guide+Math.round(height*offset))
+    return frames.map(({image})=>lowestEdge(image,guide,row))
+  }
+  let edges = sample(.11)
+  // A fixed stripe or caption below the feet can obscure the floor reference.
+  // Only retry near the guide when the original reference sees a low, static edge.
+  if (edges.every(edge=>edge>guide+height*.08)) {
+    edges = sample(.04)
+    if (edges.slice(0,6).some(edge=>Math.abs(edge-guide)>height*.025)) return null
   }
   const baseline = edges.slice(0, 6).sort((a,b) => a-b)
   const ground = baseline[3]
