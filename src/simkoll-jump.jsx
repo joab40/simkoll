@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { detectJump, jumpMeasurement } from './jump-measure.js'
-import { sampleJump } from './jump-video.js'
+import { jumpCue, sampleJump } from './jump-video.js'
 import './simkoll-jump.css'
 
 const cm = value => value.toFixed(1).replace('.', ',')
@@ -139,9 +139,9 @@ function Capture({name,source,onClose,onSave}) {
     const signal = controller.current.signal
     try {
       setPhase('recording')
-      setPrompt(live ? 'Stå still' : 'Läser filmen…')
+      setPrompt(live ? 'Startar kameran…' : 'Läser filmen…')
       const images = await sampleJump(video.current,live,signal,(elapsed,limit)=>{
-        setPrompt(live ? (elapsed < 1 ? 'Stå still' : 'Hoppa nu!') : 'Läser filmen · '+Math.floor(100*elapsed/limit)+' %')
+        setPrompt(live ? jumpCue(elapsed) : 'Läser filmen · '+Math.floor(100*elapsed/limit)+' %')
       })
       if (signal.aborted) return
       stop()
@@ -206,11 +206,11 @@ function Capture({name,source,onClose,onSave}) {
         phase==='review' ? <Review frames={frames} onSave={onSave} onRetry={onClose}/> :
         <>
           <div className="jump-live" style={{'--ratio':ratio}}>
-            <video ref={video} playsInline muted preload="auto" disablePictureInPicture/>
+            <video ref={video} autoPlay={live} playsInline muted preload="auto" disablePictureInPicture/>
             {live && <i/>}
           </div>
           {phase==='ready' ? <>
-            <p>Placera båda fötterna precis ovanför linjen. Håll mobilen stilla. Hoppa en gång när texten byts.</p>
+            <p>Placera båda fötterna precis ovanför linjen. Håll mobilen stilla. Efter nedräkningen har du tre sekunder på dig att hoppa en gång.</p>
             <button className="jump-go" onClick={measure}>Starta mätning</button>
           </> : <strong className="jump-prompt" aria-live="polite">{prompt || (live ? 'Öppnar kameran…' : 'Öppnar filmen…')}</strong>}
         </>}

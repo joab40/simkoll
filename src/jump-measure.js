@@ -1,4 +1,4 @@
-// Times are video presentation timestamps in seconds, never wall-clock / playback time.
+// Times in seconds use a single clock per clip (media timestamps or live sample times).
 export function jumpMeasurement(frames, takeoff, landing) {
   if (!Number.isInteger(takeoff) || !Number.isInteger(landing) ||
       takeoff < 1 || landing <= takeoff || landing >= frames.length) return null
