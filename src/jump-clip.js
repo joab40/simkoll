@@ -11,6 +11,9 @@ export async function makeJumpClip(frames,signal) {
   const video = new CanvasSource(canvas,{codec:'avc',bitrate:550000})
   const duration = Math.min(8,frames.at(-1).time-frames[0].time+1/30)
   const count = Math.round(duration*30)
+  // The 30 fps copy can skip or repeat source frames. Save the actual mapping
+  // on the device so flight time still uses the original timestamps.
+  const sourceIndices = []
   output.addVideoTrack(video,{frameRate:30})
   try {
     await output.start()
@@ -18,7 +21,8 @@ export async function makeJumpClip(frames,signal) {
     for (let i=0;i<count;i++) {
       if (signal.aborted) throw new Error('cancel')
       const at = frames[0].time+i/30
-      while (index+1<frames.length && frames[index+1].time<=at) index++
+      while (index+1<frames.length && frames[index+1].time<=at+1e-6) index++
+      sourceIndices.push(index)
       const {image} = frames[index]
       if (image.width!==width || image.height!==height) throw new Error('resize')
       ctx.putImageData(image,0,0)
@@ -33,7 +37,7 @@ export async function makeJumpClip(frames,signal) {
   if (!bytes || bytes.byteLength>2100000) throw new Error('size')
   return new Promise((resolve,reject)=>{
     const reader = new FileReader()
-    reader.onload = ()=>resolve(reader.result)
+    reader.onload = ()=>resolve({clip:reader.result,sourceIndices})
     reader.onerror = ()=>reject(reader.error)
     reader.readAsDataURL(new Blob([bytes],{type:'video/mp4'}))
   })

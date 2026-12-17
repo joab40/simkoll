@@ -14,6 +14,19 @@ export function reviewProposal(frames,starts,reply) {
   return result ? {marks,...result} : null
 }
 
+export function videoProposal(frames,sourceIndices,clipFrames) {
+  if (!Array.isArray(clipFrames) || clipFrames.length!==2) return null
+  const marks = []
+  for (const i of clipFrames) {
+    if (!Number.isInteger(i) || i<1 || i>=sourceIndices.length) return null
+    const before = frames[sourceIndices[i-1]], after = frames[sourceIndices[i]]
+    if (!before || !after || !(after.time>before.time) || after.time-before.time>.067) return null
+    marks.push(sourceIndices[i])
+  }
+  const result = jumpMeasurement(frames,...marks)
+  return result ? {marks,...result} : null
+}
+
 // Only the floor region is drawn onto the outgoing JPEG. No video metadata.
 export function reviewSheet(frames,start,floor) {
   const {width,height} = frames[start].image

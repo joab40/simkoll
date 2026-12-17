@@ -1,7 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { makeJumpClip } from './jump-clip.js'
 import { apiRequest } from './api-request.js'
-import { reviewWindows, reviewProposal, reviewSheet } from './jump-review.js'
+import { reviewWindows, reviewProposal, reviewSheet, videoProposal } from './jump-review.js'
+
+export function Frame({frame}) {
+  const ref = useRef(null)
+  const {image} = frame
+  useEffect(()=>{ ref.current.getContext('2d').putImageData(image,0,0) }, [image])
+  return <canvas ref={ref} width={image.width} height={image.height}/>
+}
 
 const reasons = {
   feet:'Båda fötterna behöver synas i bild.',
@@ -25,11 +32,17 @@ export default function JumpAI({onBusy,canReviewImages,frames,marks,floor,code,p
   useEffect(()=>{
     if (preview || error) panel.current?.scrollIntoView({block:'nearest'})
   },[preview,reply,error])
+  // Video analysis is independent of manual marks. A sheet review is tied to them.
+  useEffect(()=>{
+    if (preview?.sheets && (preview.marks!==marks || preview.floor!==floor)) {
+      setPreview(null); setReply(null); setError('')
+    }
+  },[marks,floor,preview])
   if (!approved) return <p className="jump-note">AI-granskning kräver godkännande för personlig AI-analys på simmarkortet.</p>
   function prepare() {
     try {
       const starts = reviewWindows(frames,marks)
-      setPreview({starts,sheets:starts.map(start=>reviewSheet(frames,start,floor))})
+      setPreview({marks,floor,starts,sheets:starts.map(start=>reviewSheet(frames,start,floor))})
       setError('')
     } catch {
       setError('Det gick inte att skapa bildserierna. Kontrollera golvlinjen och markeringarna.')
@@ -42,8 +55,8 @@ export default function JumpAI({onBusy,canReviewImages,frames,marks,floor,code,p
     setBusy(true)
     setError('')
     try {
-      const clip = await makeJumpClip(frames,abort.signal)
-      if (!abort.signal.aborted) setPreview({clip})
+      const movie = await makeJumpClip(frames,abort.signal)
+      if (!abort.signal.aborted) setPreview(movie)
     } catch {
       if (!abort.signal.aborted) setError('Kunde inte skapa en MP4-film på den här enheten. Prova bildgranskning eller kontrollera hoppet manuellt.')
     } finally {
@@ -74,7 +87,9 @@ export default function JumpAI({onBusy,canReviewImages,frames,marks,floor,code,p
       if (!abort.signal.aborted) setBusy(false)
     }
   }
-  const proposal = reply && !clip ? reviewProposal(frames,preview.starts,reply) : null
+  const proposal = !reply ? null : clip
+    ? videoProposal(frames,preview.sourceIndices,reply.clipFrames)
+    : reviewProposal(frames,preview.starts,reply)
   const same = proposal?.marks.every((m,i)=>m===marks[i])
   return <section className="jump-ai" ref={panel} aria-label="AI-granskning">
     {!preview ? <div className={canReviewImages ? 'jump-pair' : ''}>
@@ -85,13 +100,25 @@ export default function JumpAI({onBusy,canReviewImages,frames,marks,floor,code,p
         <strong>Videoanalys · GPT-6.3 Astra</strong>
         <video playsInline muted controls src={clip} aria-label="Ljudlös film för Astra"/>
         {reply ? <div role="status">
+          {proposal ? <div className="jump-suggestion">
+            <small>Astras förslag · Kontrollera bilderna</small>
+            <b>{proposal.cm.toFixed(1).replace('.',',')} cm · {proposal.ms} ms</b>
+            <div className="jump-pair">
+              {proposal.marks.map((i,n)=><div key={n}>
+                <Frame frame={frames[i]}/>
+                <small>{n ? 'Markkontakt' : 'I luften'} · Bild {i+1}</small>
+              </div>)}
+            </div>
+            {same ? <p>Bilderna stämmer med dina markeringar.</p> :
+              <button onClick={()=>onApply(proposal.marks)}>Använd bilderna och kontrollera</button>}
+          </div> : <p>Astra kunde inte markera båda övergångarna säkert. Välj bilderna manuellt för att mäta höjden.</p>}
           <p><strong>Frånskjut</strong> {reply.takeoff}</p>
           <p><strong>Landning</strong> {reply.landing}</p>
           <p><strong>Nästa försök</strong> {reply.tip}</p>
           {reply.costUsd != null && <small>Beräknad kostnad utifrån tokenåtgången · {reply.costUsd.toFixed(3).replace('.',',')} USD</small>}
           {reply.deletionPending && <p>Radering kunde inte bekräftas. Filen har en timmes giltighetstid.</p>}
         </div> : <>
-          <p>Hela klippet ovan skickas utan ljud till OpenAI. Astra granskar rörelsen. Din mätning ändras inte.</p>
+          <p>Hela klippet ovan skickas utan ljud till OpenAI. Astra granskar rörelsen och föreslår bilder för mätning när det går. Du väljer om du vill använda dem.</p>
           <p>Simkoll begär radering efter analysen. Filen har en timmes giltighetstid.</p>
           <small>Prisexempel · 0,08 USD vid 5 000 in-token och 1 000 ut-token. Kostnaden varierar.</small>
           <p>{profileId ? 'Kontrollera att du får dela hela filmen och att ingen annan syns.' : 'Skicka bara ditt eget hopp. Kontrollera att ingen annan syns.'}</p>

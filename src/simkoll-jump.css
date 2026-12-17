@@ -73,3 +73,6 @@ body:has(.jump-window[open]) { overflow:hidden; }
 .jump-ai video { width:100%; max-height:30vh; background:#061c23; border-radius:10px; }
 .jump-ai small { color:#b9e8e4; line-height:1.35; }
 .jump-ai button:has(small) { flex-direction:column; gap:3px; width:100%; font-weight:750; }
+.jump-suggestion { display:grid; gap:9px; background:#0b303c; padding:12px; border-radius:12px; }
+.jump-suggestion canvas { display:block; width:100%; max-height:19vh; object-fit:contain; background:#061c23; border-radius:8px; margin-bottom:5px; }
+.jump-suggestion .jump-pair { text-align:center; font-size:.94rem; }

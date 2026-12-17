@@ -1,7 +1,7 @@
 import test from 'node:test'
 import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
-import { reviewProposal, reviewWindows } from '../src/jump-review.js'
+import { reviewProposal, reviewWindows, videoProposal } from '../src/jump-review.js'
 
 process.env.SUPABASE_URL = 'https://jump-review.invalid'
 process.env.SUPABASE_SECRET_KEY = 'test'
@@ -27,7 +27,7 @@ test('AI image numbers map to the original timestamps, including near clip bound
   assert.equal(reviewWindows(frames,[null,null]),null)
 })
 
-async function run(t,{role='coach',grant=true,enabled=true,status='approved',group='junior',settings={},body={},reply=clear,fail=false}={}) {
+async function run(t,{role='coach',grant=true,enabled=true,status='approved',group='junior',settings={},body={},reply=clear,fail=false,readTimes=[.5]}={}) {
   const calls=[], logs=[]
   const token=createCoachToken({id:'trainer',role})
   const mock=t.mock.method(globalThis,'fetch',async (url,options)=>{
@@ -43,7 +43,7 @@ async function run(t,{role='coach',grant=true,enabled=true,status='approved',gro
       }
       calls.push(JSON.parse(options.body))
       if (calls.at(-1).model==='gpt-6.3-astra' && !fail) return Response.json({
-        status:'completed',output:[{type:'video_read_call_output',output:{frames:[{timestamp_seconds:0.5}]}},
+        status:'completed',output:[{type:'video_read_call_output',output:{frames:readTimes.map(timestamp_seconds=>({timestamp_seconds}))}},
           {content:[{type:'output_text',text:JSON.stringify(reply)}]}],usage:{input_tokens:5000,output_tokens:1000},
       })
       if(fail==='timeout') throw new DOMException('private','TimeoutError')
@@ -167,4 +167,36 @@ test('Astra deletes temporary files on timeout, rejected access and unusable out
     assert.equal(calls.at(-1).method,'DELETE')
     assert.equal(logs[0].status,'failure')
   }
+})
+
+test('Astra only suggests transitions supported by adjacent video reads',async t=>{
+  const reply={takeoff:'Frånskjut',landing:'Landning',tip:'Tips',airSeconds:.633,contactSeconds:.933}
+  const readTimes=[.6,19/30,.9,28/30]
+  const {data}=await run(t,{body:videoBody,reply,readTimes})
+  assert.deepEqual(data.clipFrames,[19,28])
+  for (const options of [{readTimes:readTimes.slice(1)},{readTimes:[.6,.9,28/30]},
+    {reply:{...reply,contactSeconds:null}},{reply:{...reply,airSeconds:.933}},{reply:{...reply,airSeconds:.62}}]) {
+    const {data,code}=await run(t,{body:videoBody,reply,readTimes,...options})
+    assert.equal(code,200)
+    assert.equal(data.clipFrames,undefined)
+    assert.equal(data.tip,reply.tip)
+  }
+})
+
+test('video proposal measures source times, including skipped and duplicated frames',()=>{
+  const frames=Array.from({length:121},(_,i)=>({time:20+i/60}))
+  const map=Array.from({length:61},(_,i)=>i*2)
+  const proposal=videoProposal(frames,map,[19,28])
+  assert.deepEqual(proposal.marks,[38,56])
+  assert.equal(proposal.ms,300)
+  assert.equal(proposal.cm.toFixed(1),'11.0')
+  map[28]=55
+  assert.equal(videoProposal(frames,map,[19,28]).ms,283)
+  for(const invalid of [null,[0,1],[19,19],[19,21],[19,61],[28,19],[19,28.5]]) {
+    assert.equal(videoProposal(frames,map,invalid),null)
+  }
+  map[28]=map[27]
+  assert.equal(videoProposal(frames,map,[19,28]),null)
+  map[28]=60
+  assert.equal(videoProposal(frames,map,[19,28]),null)
 })

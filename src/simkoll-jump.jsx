@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { detectJump, jumpMeasurement } from './jump-measure.js'
 import { jumpCue, sampleJump } from './jump-video.js'
-import JumpAI from './jump-ai.jsx'
+import JumpAI, { Frame } from './jump-ai.jsx'
 import './simkoll-jump.css'
 
 const cm = value => value.toFixed(1).replace('.', ',')
@@ -37,14 +37,8 @@ function JumpGraphic() {
   </svg>
 }
 
-function Frame({frame}) {
-  const ref = useRef(null)
-  const {image} = frame
-  useEffect(()=>{ ref.current.getContext('2d').putImageData(image,0,0) }, [image])
-  return <canvas ref={ref} width={image.width} height={image.height}/>
-}
-
 function Review({frames, onSave, onRetry, ai}) {
+  const readout = useRef(null)
   const [marks,setMarks] = useState(()=>detectJump(frames) || [null,null])
   const [adjusted,setAdjusted] = useState(false)
   const [analyzing,setAnalyzing] = useState(false)
@@ -85,7 +79,7 @@ function Review({frames, onSave, onRetry, ai}) {
   }
   const dirty = index !== marks[active]
   return <>
-    <div className="jump-readout" aria-live="polite">
+    <div ref={readout} className="jump-readout" aria-live="polite">
       {result ? <><div><span>Uppskattad hopphöjd</span><strong>{cm(result.cm)} cm</strong></div>
         <div><span>Flygtid</span><b>{result.ms} ms</b></div></> :
         <p>{marks.every(m=>m!==null) ? 'Kontrollera ordningen och tiden mellan markeringarna. Vid bildbortfall behöver du filma igen.' :
@@ -117,14 +111,15 @@ function Review({frames, onSave, onRetry, ai}) {
         {active ? 'Markera landning' : 'Markera frånskjut'}</button>}
       {result && !dirty && <button className="jump-go" onClick={()=>onSave({...result,fps})}>Spara i testet</button>}
       {previous && <button onClick={()=>{
-        setMarks(previous); setIndex(previous[0]); setActive(0); setPrevious(null)
+        setMarks(previous.marks); setIndex(previous.index); setActive(previous.active); setPrevious(null)
       }}>Ångra AI-förslag</button>}
       </fieldset>
-      {ai.enabled && <JumpAI onBusy={setAnalyzing} canReviewImages={Boolean(result && !dirty && !previous)} key={marks.join('-')+'-'+floor} {...ai}
+      {ai.enabled && <JumpAI onBusy={setAnalyzing} canReviewImages={Boolean(result && !dirty && !previous)} {...ai}
         frames={frames} marks={marks} floor={floor} onApply={proposal=>{
-          setPrevious(marks); setMarks(proposal); setIndex(proposal[0]); setActive(0)
+          setPrevious({marks,index,active}); setMarks(proposal); setIndex(proposal[0]); setActive(0)
+          readout.current?.scrollIntoView({block:'start'})
         }}/>}
-      <p className="jump-note">{previous ? 'AI-förslag. Kontrollera båda bilderna.' : adjusted ? 'Manuell markering.' : result ? 'Automatiskt förslag. Kontrollera båda bilderna.' : 'Inget säkert hopp hittades.'} {fps} analyserade bilder/s.
+      <p className="jump-note">{previous ? 'AI-förslag. Kontrollera båda bilderna.' : adjusted ? 'Manuell markering.' : result ? 'Automatiskt förslag. Kontrollera båda bilderna.' : 'Ingen automatisk mätning. Välj bilder manuellt eller använd ett tillgängligt AI-förslag.'} {fps} analyserade bilder/s.
         {result && ' En bilds skillnad motsvarar cirka '+cm(result.frameEffect)+' cm.'}</p>
       <div className="jump-pair"><button disabled={analyzing} onClick={()=>setGuide(true)}>Flytta golvlinjen</button><button disabled={analyzing} onClick={onRetry}>Gör om</button></div>
     </>}
