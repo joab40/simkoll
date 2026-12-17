@@ -3475,7 +3475,7 @@ function CoachView({ digestTarget, onDigestOpened, accountRole = 'coach', respon
         ) : view === 'jump' ? (
           modules.jump.scope === 'groups' && !selectedGroups.some(id => moduleAllowsGroup(modules.jump, id))
             ? <p className="empty">Välj en grupp där Simkoll Jump är aktiverat.</p>
-            : <SimkollJump key={JSON.stringify([filterKey,modules.jump])}
+            : <SimkollJump code={code} aiEnabled={aiEnabled} key={JSON.stringify([filterKey,modules.jump])}
                 profiles={groupFilteredProfiles.filter(profile => moduleAllowsGroup(modules.jump, profile.trainingGroup))} />
         ) : view === 'reports' ? (
           <ClubReports key={JSON.stringify([filterKey,modules,coachProfile?.navigation_assignment?.reports])} code={code}

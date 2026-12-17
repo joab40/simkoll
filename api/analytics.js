@@ -1,3 +1,4 @@
+import { reviewJump } from '../server/jump-analysis.js'
 import { createHash } from 'node:crypto'
 import { aiAvailability, getRole, isAiEnabled, sendJson, supabaseRequest } from '../server/supabase.js'
 import { writeAiUsage } from '../server/audit.js'
@@ -292,6 +293,7 @@ Data: ${JSON.stringify(safe)}`
 export default async function handler(request, response) {
   if (!await guardCoachSession(request, response)) return
   const role = getRole(String(request.headers['x-simkoll-code'] || ''))
+  if (request.method === 'POST' && request.body?.action === 'jump-review') return reviewJump(request, response)
   if (request.method === 'POST' && request.body?.action === 'ai-insights') {
     if (role !== 'coach') return sendJson(response, 403, { error: 'AI-sammanfattningar är bara tillgängliga för tränare.' })
     if (String(request.body?.profileId || '').trim()) return createAiInsight(request, response)

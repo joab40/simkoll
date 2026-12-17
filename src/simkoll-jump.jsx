@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { detectJump, jumpMeasurement } from './jump-measure.js'
 import { jumpCue, sampleJump } from './jump-video.js'
+import JumpAI from './jump-ai.jsx'
 import './simkoll-jump.css'
 
 const cm = value => value.toFixed(1).replace('.', ',')
@@ -43,9 +44,10 @@ function Frame({frame}) {
   return <canvas ref={ref} width={image.width} height={image.height}/>
 }
 
-function Review({frames, onSave, onRetry}) {
+function Review({frames, onSave, onRetry, ai}) {
   const [marks,setMarks] = useState(()=>detectJump(frames) || [null,null])
   const [adjusted,setAdjusted] = useState(false)
+  const [previous,setPrevious] = useState(null)
   const [active,setActive] = useState(0)
   const [index,setIndex] = useState(marks[0] ?? 0)
   const [floor,setFloor] = useState(.76)
@@ -61,6 +63,7 @@ function Review({frames, onSave, onRetry}) {
     setIndex(marks[which] ?? (which && marks[0] != null ? Math.min(last,marks[0]+Math.round(fps*.45)) : index))
   }
   function mark() {
+    setPrevious(null)
     setAdjusted(true)
     const next = [...marks]
     next[active] = index
@@ -75,6 +78,7 @@ function Review({frames, onSave, onRetry}) {
     setMarks(found || [null,null])
     setIndex(found?.[0] ?? 0)
     setActive(0)
+    setPrevious(null)
     setAdjusted(false)
     setGuide(false)
   }
@@ -110,14 +114,21 @@ function Review({frames, onSave, onRetry}) {
       {dirty && <button className="jump-go" disabled={index===0 || (active===1 && index<=marks[0])} onClick={mark}>
         {active ? 'Markera landning' : 'Markera frånskjut'}</button>}
       {result && !dirty && <button className="jump-go" onClick={()=>onSave({...result,fps})}>Spara i testet</button>}
-      <p className="jump-note">{adjusted ? 'Manuell markering.' : result ? 'Automatiskt förslag. Kontrollera båda bilderna.' : 'Inget säkert hopp hittades.'} {fps} analyserade bilder/s.
+      {previous && <button onClick={()=>{
+        setMarks(previous); setIndex(previous[0]); setActive(0); setPrevious(null)
+      }}>Ångra AI-förslag</button>}
+      {ai.enabled && result && !dirty && !previous && <JumpAI key={marks.join('-')+'-'+floor} {...ai}
+        frames={frames} marks={marks} floor={floor} onApply={proposal=>{
+          setPrevious(marks); setMarks(proposal); setIndex(proposal[0]); setActive(0)
+        }}/>}
+      <p className="jump-note">{previous ? 'AI-förslag. Kontrollera båda bilderna.' : adjusted ? 'Manuell markering.' : result ? 'Automatiskt förslag. Kontrollera båda bilderna.' : 'Inget säkert hopp hittades.'} {fps} analyserade bilder/s.
         {result && ' En bilds skillnad motsvarar cirka '+cm(result.frameEffect)+' cm.'}</p>
       <div className="jump-pair"><button onClick={()=>setGuide(true)}>Flytta golvlinjen</button><button onClick={onRetry}>Gör om</button></div>
     </>}
   </>
 }
 
-function Capture({name,source,onClose,onSave}) {
+function Capture({name,source,onClose,onSave,ai}) {
   const dialog = useRef(null), video = useRef(null)
   const controller = useRef(null)
   const [phase,setPhase] = useState('opening')
@@ -203,7 +214,7 @@ function Capture({name,source,onClose,onSave}) {
       <header><div><small>SIMKOLL JUMP</small><b>{name}</b></div>
         <button aria-label="Stäng testet" onClick={onClose}><Icon name="close"/></button></header>
       {error ? <><p role="alert">{error}</p><button onClick={onClose}>Tillbaka</button></> :
-        phase==='review' ? <Review frames={frames} onSave={onSave} onRetry={onClose}/> :
+        phase==='review' ? <Review ai={ai} frames={frames} onSave={onSave} onRetry={onClose}/> :
         <>
           <div className="jump-live" style={{'--ratio':ratio}}>
             <video ref={video} autoPlay={live} playsInline muted preload="auto" disablePictureInPicture/>
@@ -218,12 +229,14 @@ function Capture({name,source,onClose,onSave}) {
   </dialog>,document.body)
 }
 
-export default function SimkollJump({profiles}) {
+export default function SimkollJump({profiles,code,aiEnabled}) {
   const [person,setPerson] = useState('')
   const [attempts,setAttempts] = useState([])
   const [capture,setCapture] = useState(null)
   const picker = useRef(null)
-  const name = profiles.find(p=>p.id===person)?.displayName || 'Snabbtest'
+  const swimmer = profiles.find(p=>p.id===person)
+  const name = swimmer?.displayName || 'Snabbtest'
+  const ai = {enabled:aiEnabled && Boolean(code),code,profileId:person || null,approved:!person || swimmer?.aiAnalysisStatus==='approved'}
   const jumps = attempts.filter(item=>item.person===person)
   const best = Math.max(...jumps.map(j=>j.cm))
   const roster = profiles.filter(p=>p.displayName).sort((a,b)=>a.displayName.localeCompare(b.displayName,'sv'))
@@ -265,8 +278,8 @@ export default function SimkollJump({profiles}) {
         <li>Stå still under nedräkningen. När det står ”Hoppa nu!” hoppar du rakt upp med händerna på höfterna och landar på samma plats.</li>
         <li>Kontrollera frånskjut och landning. Olika kroppsställningar kan påverka höjden.</li>
       </ol>
-      <p><Icon name="lock"/>Filmen stannar på enheten. Resultaten försvinner när du lämnar vyn eller byter gruppfilter.</p>
+      <p><Icon name="lock"/>Filmen stannar på enheten. {ai.enabled && 'Vid frivillig AI-granskning skickas bara de utsnitt du godkänner till OpenAI. '}Resultaten försvinner när du lämnar vyn eller byter gruppfilter.</p>
     </div>
-    {capture && <Capture name={name} source={capture.source} onClose={()=>setCapture(null)} onSave={save}/>}
+    {capture && <Capture ai={ai} name={name} source={capture.source} onClose={()=>setCapture(null)} onSave={save}/>}
   </section>
 }

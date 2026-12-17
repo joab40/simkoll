@@ -60,3 +60,12 @@ body:has(.jump-window[open]) { overflow:hidden; }
   .jump-art { right:-2%; }
   .jump-inner { gap:9px; }
 }
+.jump-ai,.jump-ai [role=status] { display:grid; gap:10px; }
+.jump-ai:has(img) { border-radius:16px; background:#123f4a; padding:14px; }
+.jump-ai img { width:100%; align-self:center; border-radius:6px; }
+.jump-ai p { font-size:.9rem; }
+.jump-ai b { color:#cbf25e; font-size:1.35rem; }
+.jump-ai button:first-child,.jump-ai button[aria-busy],.jump-ai [role=status] button { background:#125456; color:#b9fff0; border-color:#6cd8cb; }
+.jump-ai button[aria-busy=true]::before { content:''; width:15px; height:15px; border:2px solid; border-top-color:transparent; border-radius:50%; animation:jump-spin .85s linear infinite; }
+@keyframes jump-spin { to { transform:rotate(360deg); } }
+@media(prefers-reduced-motion:reduce){ .jump-ai button[aria-busy=true]::before { animation:none; } }
