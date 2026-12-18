@@ -1,3 +1,5 @@
+import { decodeInfoImages, insertInfoMessage, readInfoImage, removeInfoImages } from '../server/coach-info-images.js'
+import { infoImageLabel } from '../shared/coach-info-images.js'
 import { infoChannelQuery, visibleInfo, resolveInfoAudience } from '../server/coach-info-audience.js'
 import { waitUntil } from '@vercel/functions'
 import { aiAvailability, getRole, isAiEnabled, sendJson, supabaseRequest } from '../server/supabase.js'
@@ -274,6 +276,9 @@ export default async function handler(request, response) {
   if (!await guardCoachSession(request, response)) return
   const code = String(request.headers['x-simkoll-code'] || '')
   const role = getRole(code)
+  if (request.body?.action === 'open-chat-message' && request.body.images !== undefined && role !== 'coach') {
+    return sendJson(response, 403, { error: 'Endast tränare kan bifoga bilder i Tränarinfo.' })
+  }
   if (request.method === 'POST' && request.body?.action === 'propose-private-reply' && role !== 'coach') return sendJson(response,403,{error:'Endast tränaren kan skapa svarsförslag.'})
 
   try {
@@ -337,6 +342,14 @@ export default async function handler(request, response) {
       const openChatEnabled = webappSettings.openChat?.enabled === true
       const openChatCoachOnly = webappSettings.openChat?.coachOnly === true
       const openChatSwimmerPrivate = webappSettings.openChat?.swimmerPrivate !== false
+      if (request.query?.infoImage !== undefined) {
+        const image = openChatEnabled && await readInfoImage(request.query.infoImage, request.query.index, role, profile)
+        if (!image) return sendJson(response, 404, { error: 'Bilden är inte tillgänglig.' })
+        response.setHeader('Cache-Control', 'private, no-store')
+        response.setHeader('Content-Type', 'image/jpeg')
+        response.setHeader('X-Content-Type-Options', 'nosniff')
+        return response.status(200).end(image)
+      }
       if (request.query?.openChatReadDetails !== undefined) {
         if (!openChatEnabled) return sendJson(response, 404, { error: 'Tränarinfo är avstängd.' })
         const details = await loadOpenChatReadDetails(request.query.openChatReadDetails)
@@ -455,7 +468,7 @@ export default async function handler(request, response) {
         privateKudos = presentPrivateKudos(await privateResult.json(), profiles, profile.id)
       }
       const messages = presentMessages(await messagesResult.json(), profiles)
-      const openChatMessages = openChatEnabled ? (await openChatResult.json()).filter((item) => visibleInfo(item, role, profile)).map((item) => ({ ...(role === 'coach' ? { targetGroups: item.target_groups } : {}), id: item.id, content: item.content, createdAt: item.created_at, senderRole: item.sender_role, senderProfileId: item.sender_profile_id || null, sender: item.sender_profile_id ? profiles[item.sender_profile_id] : { displayName: 'Tränare', emoji: '🧑‍🏫' } })).filter((item) => item.sender).sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt)) : []
+      const openChatMessages = openChatEnabled ? (await openChatResult.json()).filter((item) => visibleInfo(item, role, profile)).map((item) => ({ ...(role === 'coach' ? { targetGroups: item.target_groups } : {}), id: item.id, ...(item.image_count ? { imageCount: item.image_count } : {}), content: item.content, createdAt: item.created_at, senderRole: item.sender_role, senderProfileId: item.sender_profile_id || null, sender: item.sender_profile_id ? profiles[item.sender_profile_id] : { displayName: 'Tränare', emoji: '🧑‍🏫' } })).filter((item) => item.sender).sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt)) : []
       const threaded = await loadPrivateChatReplies(openChatMessages,role,profile?.id)
       return sendJson(response, 200, { items: [...posts, ...groupPep].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)), privateKudos, messages, openChat: { enabled: openChatEnabled, coachOnly: openChatCoachOnly, swimmerPrivate: openChatSwimmerPrivate, backgroundImage: webappSettings.openChat?.backgroundImage || '/assets/open-chat-bg.png', messages: threaded.messages, privateRepliesWarning: threaded.warning } })
     }
@@ -558,10 +571,14 @@ export default async function handler(request, response) {
         return sendJson(response, 200, { ok: true })
       }
       if (request.body?.action === 'open-chat-message') {
-        const content = String(request.body?.content || '').trim()
+        let images
+        try { images = decodeInfoImages(request.body.images) }
+        catch (error) { return sendJson(response, 400, { error: error.message }) }
+        const caption = String(request.body?.content || '').trim()
+        const content = caption || (images.length ? infoImageLabel(images.length) : '')
         if (!content || content.length > 1000) return sendJson(response, 400, { error: 'Meddelandet måste vara 1–1000 tecken.' })
         const [moderation, enabledResult, targetGroups] = await Promise.all([
-          moderateCustomPep(request, content),
+          caption ? moderateCustomPep(request, caption) : { allowed: true },
           supabaseRequest('app_settings?setting_key=eq.webapp&select=setting_value&limit=1'),
           resolveInfoAudience(request.body.targetGroups),
         ])
@@ -569,24 +586,30 @@ export default async function handler(request, response) {
         if (!moderation.allowed) return sendJson(response, 422, { error: moderation.error })
         const settings = enabledResult.ok ? ((await enabledResult.json())[0]?.setting_value || {}) : {}
         if (settings.openChat?.enabled !== true) return sendJson(response, 403, { error: 'Den öppna chatten är avstängd av tränarna.' })
-        const result = await supabaseRequest('open_chat_messages', { method: 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ sender_role: 'coach', visibility: 'group', target_groups: targetGroups, content }) })
-        if (!result.ok) throw new Error(`Open chat insert failed: ${result.status} ${await result.text()}`)
-        const [message] = await result.json()
+        let message
+        try {
+          message = await insertInfoMessage({ sender_role: 'coach', visibility: 'group', target_groups: targetGroups, content }, images)
+        } catch (error) {
+          return sendJson(response, 503, { error: error.status === 503 ? error.message : 'Kunde inte bekräfta att meddelandet skickades. Kontrollera chatten innan du försöker igen.' })
+        }
         queueMessagePush({ kind: 'coach-info', id: message.id, targetGroups, senderCoachId: coachFromRequest(request)?.sub })
-        return sendJson(response, 201, { ok: true, message: { id: message.id, targetGroups, content: message.content, createdAt: message.created_at, senderRole: 'coach', senderProfileId: null, sender: { displayName: 'Tränare', emoji: '🧑‍🏫' }, engagement: { seenCount: 0, likeCount: 0, seen: false, liked: false } } })
+        return sendJson(response, 201, { ok: true, message: { id: message.id, targetGroups, ...(images.length ? { imageCount: images.length } : {}), content: message.content, createdAt: message.created_at, senderRole: 'coach', senderProfileId: null, sender: { displayName: 'Tränare', emoji: '🧑‍🏫' }, engagement: { seenCount: 0, likeCount: 0, seen: false, liked: false } } })
       }
       if (request.body?.action === 'delete-open-chat-message') {
         const id = String(request.body?.id || '')
         if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) return sendJson(response, 400, { error: 'Meddelandet saknar ett giltigt id.' })
         const result = await supabaseRequest(`open_chat_messages?id=eq.${encodeURIComponent(id)}&deleted_at=is.null&limit=1`, { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ deleted_at: new Date().toISOString() }) })
         if (!result.ok) throw new Error(`Open chat delete failed: ${result.status}`)
-        if (!(await result.json()).some((item) => item.id === id)) return sendJson(response, 404, { error: 'Meddelandet finns inte längre i chatten.' })
+        const deleted = await result.json()
+        if (!deleted.some((item) => item.id === id)) return sendJson(response, 404, { error: 'Meddelandet finns inte längre i chatten.' })
+        await removeInfoImages(deleted)
         return sendJson(response, 200, { ok: true })
       }
       if (request.body?.action === 'clear-open-chat') {
         if (!coachFromRequest(request)) return sendJson(response, 403, { error: 'Endast en inloggad tränare kan rensa chatten.' })
-        const result = await supabaseRequest('open_chat_messages?deleted_at=is.null', { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ deleted_at: new Date().toISOString() }) })
+        const result = await supabaseRequest('open_chat_messages?deleted_at=is.null', { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ deleted_at: new Date().toISOString() }) })
         if (!result.ok) throw new Error(`Open chat clear failed: ${result.status}`)
+        await removeInfoImages(await result.json())
         return sendJson(response, 200, { ok: true })
       }
       if (request.body?.action === 'polish-community-post') {

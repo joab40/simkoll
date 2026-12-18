@@ -28,7 +28,7 @@ export async function loadInfoChannel(settings, role, viewer, read = supabaseReq
   if (!result.ok) throw new Error('Information channel unavailable')
   const visibleRows = (await result.json())
     .filter(row => visibleInfo(row, role, viewer))
-  const messages = visibleRows.map(row => ({ ...(role === 'coach' && row.target_groups ? { targetGroups: row.target_groups } : {}), id: row.id, content: row.content, createdAt: row.created_at, senderRole: row.sender_role, senderProfileId: row.sender_profile_id || null }))
+  const messages = visibleRows.map(row => ({ ...(role === 'coach' && row.target_groups ? { targetGroups: row.target_groups } : {}), id: row.id, ...(row.image_count ? { imageCount: row.image_count } : {}), content: row.content, createdAt: row.created_at, senderRole: row.sender_role, senderProfileId: row.sender_profile_id || null }))
     .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt))
 
   const otherSenders = [...new Set(messages.map(row => row.senderProfileId).filter(id => id && id !== profileId))]

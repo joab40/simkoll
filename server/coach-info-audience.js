@@ -16,7 +16,7 @@ export function receivesInfo(targets, group) {
 export function infoChannelQuery(role, viewer) {
   const scope = role === 'coach' ? '' :
     `&or=(visibility.neq.coaches,sender_profile_id.eq.${viewer.id})${infoAudienceQuery(viewer.training_group)}`
-  return `open_chat_messages?deleted_at=is.null${scope}&select=id,sender_role,sender_profile_id,content,visibility,created_at,target_groups&order=created_at.desc&limit=300`
+  return `open_chat_messages?deleted_at=is.null${scope}&select=*&order=created_at.desc&limit=300`
 }
 
 export function visibleInfo(row, role, viewer) {
