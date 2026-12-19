@@ -371,3 +371,43 @@ test('targeted trainer info notifies only swimmers from the selected groups', as
     assert.deepEqual(delivered.sort(), expected)
   }
 })
+
+test('relay changes only alert outgoing, incoming and moved swimmers with competition push enabled', async () => {
+  const { relayChanges, relayPushTarget } = await import('../shared/relay-changes.js')
+  const ids = Array.from({length:8},(_,i)=>'12345678-0000-4000-8000-11111111111'+i)
+  const slot = (index,leg,no=12,team='1')=>({profileId:ids[index],no,team,leg})
+  const previous = [slot(0,1),slot(1,2),slot(2,3),slot(3,4),slot(4,1,12,'2'),slot(0,1,14)]
+  const next = [slot(5,1),slot(2,2),slot(1,3),slot(3,4),slot(6,1,14)]
+  assert.equal(relayChanges(previous,previous.slice(0,4)).size,0)
+  const changes = relayChanges(previous,next)
+  assert.deepEqual([...changes.keys()].sort(),[0,1,2,5,6].map(i=>ids[i]))
+  assert.deepEqual([...changes.get(ids[0])],[12,14])
+  const sent = []
+  let enabled=true
+  globalThis.fetch = async url=>{
+    const path = String(url).split('/rest/v1/')[1]
+    if (path.startsWith('app_settings?setting_key=eq.web_push')) return reply([{setting_value:{enabled:true,competitionEntries:enabled}}])
+    if (path.startsWith('app_settings?setting_key=in.')) return reply([{setting_key:'module_meets',setting_value:{scope:'groups',groupIds:['junior']}}])
+    if (path.startsWith('profiles?')) {
+      assert.match(path,/active=eq.true&approval_status=eq.approved&is_test_profile=eq.false/)
+      return reply(ids.map((id,i)=>({id,training_group:i===6?'other':'junior'})))
+    }
+    if (path.startsWith('push_subscriptions?')) {
+      assert.match(path,/competition_entries=eq.true&profile_id=in\./)
+      assert.ok(!path.includes(ids[3]))
+      return reply(ids.map((id,i)=>row('device-'+i,id)))
+    }
+    throw new Error('Unexpected request')
+  }
+  const send = async (_sub,payload)=>sent.push(JSON.parse(payload))
+  const event={category:'relayChanges',id:ids[7],changes}
+  await deliverCategoryPush(event,send)
+  assert.deepEqual(sent.map(s=>s.ownerKey).sort(),[0,1,2,5].map(i=>'swimmer:'+ids[i]))
+  assert.deepEqual(relayPushTarget(sent[0].screen),{meetId:ids[7],events:[12,14]})
+  assert.deepEqual(relayPushTarget(sent.at(-1).screen),{meetId:ids[7],events:[12]})
+  assert.equal(relayPushTarget('relay:invalid:12'),null)
+  enabled=false
+  await deliverCategoryPush(event,send)
+  await deliverCategoryPush({...event,changes:new Map()},send)
+  assert.equal(sent.length,4)
+})

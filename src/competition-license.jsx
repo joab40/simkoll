@@ -3,15 +3,15 @@ import { apiRequest } from './api-request.js'
 import { licenseHint, normalizeLicense } from '../shared/competition-license.js'
 import './competition-license.css'
 
-export function CompetitionLicense({ code, profileId, meetsEnabled }) {
+export function CompetitionLicense({ code, profileId, meetsEnabled, heading, onSaved }) {
   const [open, setOpen] = useState(false)
   return <details className="competition-license" onToggle={event => setOpen(event.currentTarget.open)}>
-    <summary>Tävlingslicens</summary>
-    {open && <LicenseRecord code={code} profileId={profileId} meetsEnabled={meetsEnabled} />}
+    <summary>{heading || 'Tävlingslicens'}</summary>
+    {open && <LicenseRecord code={code} profileId={profileId} meetsEnabled={meetsEnabled} onSaved={onSaved} />}
   </details>
 }
 
-function LicenseRecord({ code, profileId, meetsEnabled }) {
+function LicenseRecord({ code, profileId, meetsEnabled, onSaved }) {
   const [record, setRecord] = useState(undefined)
   const [value, setValue] = useState('')
   const [verified, setVerified] = useState(false)
@@ -54,6 +54,7 @@ function LicenseRecord({ code, profileId, meetsEnabled }) {
       })
       show(license)
       setNotice(remove ? 'Licensen är borttagen från Simkoll.' : 'Licensen är sparad.')
+      onSaved?.()
     } catch (err) { setError(err.message) }
     finally { setSaving(false) }
   }
@@ -63,7 +64,7 @@ function LicenseRecord({ code, profileId, meetsEnabled }) {
     : <div role="status">Hämtar licens…</div>
 
   const status = record?.verifiedAt
-    ? 'Kontrollerad av klubben ' + new Date(record.verifiedAt).toLocaleDateString('sv-SE')
+    ? 'Kontrollerad · ' + new Date(record.verifiedAt).toLocaleDateString('sv-SE', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Europe/Stockholm' })
     : 'Ej kontrollerad av klubben'
 
   if (!profileId) return <div className="license-content">
@@ -73,17 +74,16 @@ function LicenseRecord({ code, profileId, meetsEnabled }) {
 
   const changed = normalizeLicense(value) !== (record?.code || '') || verified !== Boolean(record?.verifiedAt)
   return <form className="license-content" onSubmit={event => { event.preventDefault(); save(false) }}>
-    <small>Frivilligt fält för klubbens tävlingsadministration. Synligt för simmaren, huvudtränare och superadmin.</small>
+    {record && !changed && <small role="status" className={'license-state'+(record.verifiedAt ? ' checked' : '')}>{record.verifiedAt && '✓ '}{status}</small>}
     <label>Licensnummer
       <input value={value} required disabled={saving} autoComplete="off" autoCapitalize="characters" spellCheck={false}
         onChange={event => { setValue(event.target.value); setVerified(false); setNotice(''); setError('') }} />
     </label>
-    <small>Ange endast licensnumret. Skriv aldrig personnummer.</small>
+    <small>Frivilligt. Synligt för simmaren, huvudtränare och superadmin. Ange aldrig personnummer.</small>
     <label className="license-check"><input type="checkbox" checked={verified} disabled={saving || !value.trim()}
       onChange={event => { setVerified(event.target.checked); setNotice('') }} /> Jag har kontrollerat numret mot klubbens underlag.</label>
-    {record && !changed && <small>{status}</small>}
     {error && <small role="alert">{error}</small>}
-    {notice && <small role="status">{notice}</small>}
+    {notice && !record && <small role="status">{notice}</small>}
     <div>
       <button className="secondary-button" disabled={saving || !changed} aria-busy={saving}>{saving ? 'Sparar…' : 'Spara licens'}</button>
       {record && <button className="back-button" type="button" disabled={saving} onClick={() => save(true)}>Ta bort licens</button>}

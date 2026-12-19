@@ -1,4 +1,6 @@
 import React,{useEffect,useState} from 'react'
+import { CompetitionLicense } from './competition-license.jsx'
+import { relayChanges } from '../shared/relay-changes.js'
 import { apiRequest } from './api-request.js'
 import { readEntries,nameKey } from './tempus-entries.js'
 import { meetDate,legName,teamLabel } from './swim-meet-card.jsx'
@@ -23,9 +25,28 @@ function Metadata({meta,set}){
   return <div className="meet-fields">{[['title','Tävling'],['city','Ort'],['start','Första dag'],['end','Sista dag']].map(([key,title])=>
     <label key={key}>{title}<input type={['start','end'].includes(key)?'date':'text'} value={meta[key]} onChange={e=>set({...meta,[key]:e.target.value})}/></label>)}</div>
 }
-function Entries({initial,roster,save}){
+const matchReason={
+  invalid:'Licens saknas eller är ogiltig i filen',
+  missing:'Ingen sparad licens matchar numret',
+  pending:'Licensförslaget väntar på godkännande',
+  inactive:'Profilen är inaktiv, ej godkänd eller en testprofil',
+  group:'Aktivera Simtävlingar för simmarens grupp',
+  unverified:'Sparad licens behöver kontrolleras',
+}
+const matchLicenses=(code,swimmers)=>post(code,'match',{licenses:swimmers.map(p=>p.license)})
+
+function Entries({initial,save,code,run}){
+  const [match,setMatch]=useState(initial.match)
+  const {roster}=match
+  const [manual,setManual]=useState({})
+  const ids=match.ids.map((id,i)=>Object.hasOwn(manual,i)?manual[i]:id)
+  const refresh=()=>run(async()=>{
+    setReview(false)
+    const result=await matchLicenses(code,initial.swimmers)
+    setManual(prev=>Object.fromEntries(Object.entries(prev).filter(([,id])=>!id || result.roster.some(p=>p.id===id))))
+    setMatch(result)
+  })
   const [meta,setMeta]=useState(initial.meta)
-  const [ids,setIds]=useState(initial.ids)
   const [review,setReview]=useState(false)
   const [missing,setMissing]=useState(false)
   const {swimmers}=initial
@@ -39,15 +60,26 @@ function Entries({initial,roster,save}){
     <Metadata meta={meta} set={setMeta}/>
     <p>{meta.source==='pdf'?'PDF saknar licenser och passindelning. Kontrollera sista tävlingsdag och alla namnförslag.':'Automatisk koppling kräver en kontrollerad licens. Välj profil manuellt om koppling saknas.'} Importen omfattar alla grupper där modulen är aktiv.</p>
     {initial.emptyTeams>0 && <p role="alert">{initial.emptyTeams} lag saknar sträckordning i filen och tas inte med.</p>}
-    <div className="meet-stats"><b>{linked} av {ids.length} kopplade</b><span>{starts.length-relays.length} individuella starter</span><span>{relays.length} sträckor</span></div>
+    <div className="meet-stats"><b>{linked} av {ids.length} kopplade</b><span>{starts.length-relays.length} {starts.length-relays.length===1?'individuell start':'individuella starter'}</span><span>{relays.length} sträckor</span></div>
+    {meta.source==='lef' && <div className="meet-actions">
+      <small>Manuella val behålls när du kontrollerar på nytt.</small>
+      <button className="secondary-button" onClick={refresh}>Kontrollera licenser igen</button>
+    </div>}
     <label className="meet-check"><input type="checkbox" checked={missing} onChange={e=>setMissing(e.target.checked)}/>Visa bara okopplade ({ids.length-linked})</label>
     <div className="meet-list">{swimmers.map((p,i)=>missing && ids[i]?null:
-      <div className="meet-line" key={i}>
+      <div className="meet-line meet-link" key={i}>
         <details><summary>{p.name} · {p.starts.length}</summary>
+          {p.license && <small>Licens i filen · {p.license}</small>}
           {p.starts.map((s,k)=><small key={k}>#{s.no} {meta.events.find(e=>e.no===s.no)?.label} {s.team && ' · '+teamLabel(s.team)+' / '+s.leg} {s.time}</small>)}
         </details>
-        <span>{!ids[i]?'Utelämnas':ids[i]!==initial.ids[i]?'Manuellt':meta.source==='pdf'?'Namnförslag':'Licens'}</span>
-        <ProfileSelect label={p.name} roster={roster} value={ids[i]} placeholder="Ingen koppling" onChange={value=>{setIds(ids.map((id,j)=>i===j?value:id));setReview(false)}}/>
+        <span>{Object.hasOwn(manual,i)?(ids[i]?'Manuellt':'Utelämnas'):ids[i]?(meta.source==='pdf'?'Namnförslag':'Licens'):matchReason[match.issues?.[i]?.reason] || 'Utelämnas'}</span>
+        <ProfileSelect label={p.name} roster={roster} value={ids[i]} placeholder="Ingen koppling" onChange={value=>{
+          const next={...manual,[i]:value}
+          if(value===match.ids[i])delete next[i]
+          setManual(next);setReview(false)
+        }}/>
+        {match.issues?.[i]?.reviewId && !ids[i] && <CompetitionLicense code={code} profileId={match.issues[i].reviewId}
+          heading={'Kontrollera licens för '+person(roster,match.issues[i].reviewId)} onSaved={refresh} />}
       </div>)}</div>
     {duplicate && <p role="alert">En profil är vald för flera personer. Kontrollera kopplingarna.</p>}
     <label className="meet-check"><input type="checkbox" checked={review} onChange={e=>setReview(e.target.checked)}/>Jag har granskat kopplingarna. {ids.length-linked} okopplade simmare lämnas utanför.</label>
@@ -77,6 +109,7 @@ function RelayEditor({meet,starts,roster,save,code,aiEnabled,run}){
   const slots=t=>Array.from({length:t.legs},(_,i)=>({no:t.no,team:t.team.trim(),leg:i+1,profileId:t.ids[i] || '',time:'',pool:''}))
   const next=teams.flatMap(slots)
   const sameTeam=(s,t)=>s.no===t.no && s.team===t.team.trim()
+  const changed=relayChanges(starts,next)
   const old=starts.filter(s=>s.team && teams.some(t=>sameTeam(s,t)))
   const removed=old.filter(s=>!next.some(n=>n.no===s.no && n.profileId===s.profileId))
   const other=starts.filter(s=>!old.includes(s))
@@ -153,8 +186,9 @@ function RelayEditor({meet,starts,roster,save,code,aiEnabled,run}){
     {duplicates && <p role="alert">En simmare finns redan i grenen. Vid byte mellan två lag behöver båda vara med här.</p>}
     {valid ? <>
       {removed.length>0 && <p role="alert">Förlorar sin sträcka · {removed.map(s=>person(roster,s.profileId)+' (#'+s.no+')').join(', ')}</p>}
+      {meet && <small>{changed.size ? 'Ändringen berör '+changed.size+' simmare. De som har tävlingsnotiser på får en pushnotis.' : 'Uppställningen är oförändrad.'}</small>}
       <label className="meet-check"><input type="checkbox" checked={reviewed} onChange={e=>setReviewed(e.target.checked)}/>Jag har kontrollerat gren, lag och sträckordning för {teams.length} lag. Uppställningen ska gälla direkt.</label>
-      <button className="primary-button" disabled={!reviewed} onClick={publish}>Publicera laguppställning</button>
+      <button className="primary-button" disabled={!reviewed || (meet && !changed.size)} onClick={publish}>Publicera laguppställning</button>
     </>:teams.length>0 && <small>Välj en unik kombination av gren och lag och fyll i varje sträcka.</small>}
   </>
 }
@@ -184,7 +218,7 @@ export default function SwimMeets({code,profiles,aiEnabled}){
     run(async()=>{
       const result=await post(code,action,body)
       open('');setData(null)
-      setNotice(action==='delete'?'Tävlingen har tagits bort.':'Publicerat. Simmarnas tävlingskort uppdateras automatiskt.')
+      setNotice(result.unchanged?'Uppställningen är oförändrad.':action==='delete'?'Tävlingen har tagits bort.':'Publicerat. Simmarnas tävlingskort uppdateras automatiskt.')
       await load(action==='delete'?'':result.id)
     })
   }
@@ -206,8 +240,8 @@ export default function SwimMeets({code,profiles,aiEnabled}){
             const file=e.target.files[0];e.target.value=''
             if(file)run(async()=>{
               const {swimmers,emptyTeams,...meta}=await readEntries(file)
-              const ids=meta.source==='lef' ? (await post(code,'match',{licenses:swimmers.map(p=>p.license)})).ids : swimmers.map(p=>uniqueName(roster,p.name))
-              open('import');setDraft({swimmers,emptyTeams,meta,ids})
+              const match=meta.source==='lef' ? await matchLicenses(code,swimmers) : {ids:swimmers.map(p=>uniqueName(roster,p.name)),roster}
+              open('import');setDraft({swimmers,emptyTeams,meta,match:{roster,...match}})
             })
           }}/></label>
           <button className="secondary-button" onClick={()=>open('manual')}>+ Ny tävling med enbart lagkapper</button>
@@ -246,7 +280,7 @@ export default function SwimMeets({code,profiles,aiEnabled}){
           }}>Ta bort tävlingen</button>}
         </>}
       </>}
-      {mode==='import' && <Entries initial={draft} roster={roster} save={save}/>}
+      {mode==='import' && <Entries initial={draft} code={code} run={run} save={save}/>}
       {['edit','manual'].includes(mode) && <RelayEditor meet={mode==='edit'?meet:null} starts={mode==='edit'?starts:[]} {...{roster,save,code,aiEnabled,run}}/>}
     </fieldset>}
     {error && <p role="alert">{error} {!data && <button className="secondary-button" onClick={()=>run(()=>load())}>Försök igen</button>}</p>}

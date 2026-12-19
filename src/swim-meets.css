@@ -65,3 +65,12 @@
   .meet-person,.meet-team,.meet-photo {padding:10px}
   .race-body {padding:14px}
 }
+
+.race-change {display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px;background:#dff5ee;color:#123e44;border:1px solid #9ed5c6;border-radius:16px}
+.race-change p {margin:4px 0 0}
+
+.meets-panel .meet-link > .competition-license {grid-column:1/-1}
+.meets-panel .meet-link > span {line-height:1.35;overflow-wrap:anywhere}
+.meet-link .license-content label.license-check {display:flex}
+.meets-panel .meet-link .license-content input[type=checkbox] {width:20px;min-height:20px}
+@media(min-width:681px){.meet-line.meet-link {grid-template-columns:1fr .95fr 1.25fr}}

@@ -1684,7 +1684,6 @@ button { cursor: pointer; }
 .profile-settings[open] summary { margin-bottom: 12px; }
 .profile-settings .profile-settings-section-title { padding: 0 2px; color: var(--teal); font-size: 9px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
 .profile-settings .profile-settings-section-title.divided, .profile-settings .profile-settings-section-title.account { margin-top: 8px; padding-top: 14px; border-top: 1px solid #e0eae7; }
-.profile-settings .tempus-edit, .profile-settings .swimmer-specialty-editor { margin: 0; }
 .profile-settings .ai-profile-setting { display: grid; gap: 12px; }
 .strength-program-card { display: grid; gap: 13px; margin: 16px 0; padding: 16px; border: 1px solid #cfe1dc; border-radius: 16px; background: linear-gradient(135deg, #f2faf6 0%, #fff 72%); box-shadow: 0 7px 18px rgba(29, 81, 73, .06); }
 .strength-program-card > header { display: flex; align-items: center; gap: 11px; }
@@ -2617,13 +2616,6 @@ button { cursor: pointer; }
 .webapp-settings > section.settings-card:nth-of-type(7)::after { content: 'Synligt och redigerbart för: endast superadmin'; display: block; margin-top: 12px; color: var(--muted); font-size: 11px; }
 .open-chat-settings::after, .session-settings::after, .sportadmin-settings::after { content: 'Synligt och redigerbart för: endast superadmin'; display: block; margin-top: 12px; color: var(--muted); font-size: 11px; }
 @media (max-width: 700px) { .settings-permission-grid { grid-template-columns: 1fr; } .settings-permission-table { overflow-x: auto; } .settings-permission-row { min-width: 620px; } }
-.swimmer-specialty-editor { display: grid; gap: 8px; margin: 10px 0; padding: 12px; border: 1px solid #dbe8e5; border-radius: 12px; background: #f8fcfa; }
-.swimmer-specialty-editor > div:first-child { display: grid; gap: 2px; }
-.swimmer-specialty-editor small { color: var(--muted); font-size: 11px; }
-.specialty-selects { display: flex; align-items: end; gap: 8px; flex-wrap: wrap; }
-.specialty-selects label { display: grid; gap: 4px; flex: 1 1 130px; color: var(--muted); font-size: 11px; font-weight: 700; }
-.specialty-selects select { min-width: 0; }
-.specialty-selects button { min-height: 38px; }
 .backup-tools { margin-top: 18px; }
 .backup-actions { display: flex; gap: 9px; flex-wrap: wrap; margin-top: 14px; }
 .backup-file-button { position: relative; cursor: pointer; display: inline-flex; align-items: center; }
@@ -2761,14 +2753,6 @@ button { cursor: pointer; }
 .competition-history { display: grid; gap: 5px; padding: 6px 4px 10px; color: var(--muted); font-size: 13px; }
 .competition-history > div { display: grid; gap: 4px; }
 .competition-history > div + div { margin-top: 8px; padding-top: 8px; border-top: 1px solid #e5efed; }
-.tempus-edit { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin: 12px 0; padding: 12px 14px; background: #f3f8f6; border: 1px solid #dbe8e5; border-radius: 12px; }
-.tempus-edit > div { display: grid; gap: 2px; }
-.tempus-edit > div small { color: var(--muted); font-size: 12px; }
-.tempus-edit form { display: flex; align-items: center; gap: 8px; margin: 0; }
-.tempus-edit > label { margin: 0; }
-.tempus-edit > label select { min-width: 150px; }
-.tempus-edit input { width: 120px; }
-@media (max-width: 520px) { .tempus-edit { align-items: stretch; flex-direction: column; } .tempus-edit form { width: 100%; } .tempus-edit form label { flex: 1; } .tempus-edit input { width: 100%; } }
 .workout-groups { border: 1px solid #dbe8e5; border-radius: 12px; padding: 12px 14px; }
 .workout-groups > div { display: flex; flex-wrap: wrap; gap: 10px 18px; }
 .workout-groups label { display: flex; align-items: center; gap: 7px; }

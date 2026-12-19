@@ -44,8 +44,10 @@ function Meet({meet,today}){
   </article>
 }
 
-export default function SwimMeetCard({code}){
-  const [meets,setMeets]=useState([])
+export default function SwimMeetCard({code,target}){
+  const [meets,setMeets]=useState(null)
+  const [opened,setOpened]=useState(target)
+  const notice=React.useRef(null)
   const [error,setError]=useState(false)
   const [retry,setRetry]=useState(0)
   useEffect(()=>{
@@ -58,13 +60,29 @@ export default function SwimMeetCard({code}){
     },60000)
     return ()=>{controller.abort();stop()}
   },[code,retry])
+  const loaded=meets!==null
+  useEffect(()=>{
+    if(loaded && opened)notice.current?.scrollIntoView({block:'center'})
+  },[loaded,opened])
   if(error)return <section className="race-error" role="alert">Det gick inte att bekräfta aktuella starter. <button className="secondary-button" onClick={()=>setRetry(n=>n+1)}>Försök igen</button></section>
-  if(!meets.length)return null
+  if(!meets || (!meets.length && !opened))return null
+  const featured=opened && meets.find(m=>m.id===opened.meetId)
+  const others=meets.filter(m=>m!==featured)
   const today=new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Stockholm'})
   const render=m=><Meet key={m.id} meet={m} today={today}/>
-  const past=meets.filter(m=>m.end<today).reverse()
+  const past=others.filter(m=>m.end<today).reverse()
   return <section className="race-agenda">
-    {meets.filter(m=>m.end>=today).map(render)}
+    {opened && <div ref={notice} className="race-change" role="status">
+      <div><strong>Aktuell laguppställning</strong>
+        {opened.events.map(no=>{
+          const start=featured?.starts.find(s=>s.no===no && s.team)
+          return <p key={no}>Gren {no} · {start ? teamLabel(start.team)+' · sträcka '+start.leg : 'Du har ingen sträcka i den här grenen.'}</p>
+        })}
+      </div>
+      <button type="button" className="secondary-button" onClick={()=>setOpened(null)}>Stäng</button>
+    </div>}
+    {featured && render(featured)}
+    {others.filter(m=>m.end>=today).map(render)}
     {past.length>0 && <details><summary>Tidigare tävlingar · {past.length}</summary>{past.map(render)}</details>}
   </section>
 }

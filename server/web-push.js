@@ -235,6 +235,11 @@ const categoryNotifications = {
     column: 'development_talks', module: 'talks', screen: 'talks', title: 'Simkoll · Utvecklingssamtal',
     body: 'Tränaren har öppnat ett utvecklingssamtal för dig. Öppna Simkoll för att förbereda dig.',
   },
+  relayChanges: {
+    column: 'competition_entries', setting: 'competitionEntries', module: 'meets',
+    title: 'Simkoll · Ändrad laguppställning',
+    body: 'En ändring i lagkappen berör dig. Tryck för att se dina aktuella starter.',
+  },
   competitionEntries: {
     column: 'competition_entries', screen: 'competition-entries', title: 'Simkoll · Tävlingsanmälan',
     body: 'En tävling är öppen för anmälan. Öppna Simkoll för att välja grenar.',
@@ -257,6 +262,23 @@ async function categoryRecipients(event, notification, moduleSetting) {
     })
     if (!result.ok) throw new Error('Quiz recipients unavailable')
     return result.json()
+  }
+  if (event.category === 'relayChanges') {
+    const ids = [...event.changes.keys()].filter(id => /^[a-f0-9-]{36}$/.test(id))
+    const recipients = []
+    // Keep requests small, including when a coach publishes a whole meet at once.
+    for (let i = 0; i < ids.length; i += 50) {
+      const batch = ids.slice(i, i + 50)
+      const filter = 'in.(' + batch.join(',') + ')'
+      const [profiles, devices] = await Promise.all([
+        supabaseRequest('profiles?id=' + filter + '&active=eq.true&approval_status=eq.approved&is_test_profile=eq.false&select=id,training_group'),
+        supabaseRequest('push_subscriptions?competition_entries=eq.true&profile_id=' + filter + '&select=id,profile_id,subscription'),
+      ])
+      if (!profiles.ok || !devices.ok) throw new Error('Relay push recipients unavailable')
+      const active = new Set((await profiles.json()).filter(p => batch.includes(p.id) && moduleAllowsGroup(moduleSetting, p.training_group)).map(p => p.id))
+      recipients.push(...(await devices.json()).filter(row => active.has(row.profile_id)))
+    }
+    return recipients
   }
   const profileFilter = event.profileId
     ? `&profile_id=eq.${encodeURIComponent(event.profileId)}`
@@ -283,6 +305,8 @@ export async function deliverCategoryPush(event, send) {
   const notification = categoryNotifications[event.category]
   if (!notification || !vapidDetails()) return
   if (['developmentTalks', 'developmentGoals'].includes(event.category) && !event.profileId) return
+  const relayPush = event.category === 'relayChanges'
+  if (relayPush && (!(event.changes instanceof Map) || !event.changes.size || !event.id)) return
   const quizPush = event.category === 'quizzes'
   if (quizPush && (!isQuizId(event.id) || (event.reminderId != null && !isQuizId(event.reminderId)))) return
   const settings = await readPushSettings()
@@ -300,10 +324,15 @@ export async function deliverCategoryPush(event, send) {
     talkId: event.category === 'developmentTalks' ? event.id : undefined,
     tag: `simkoll-${event.category}-${event.id}`,
   }
+  const notify = row => {
+    if (!relayPush) return sendDevicePush(row, payload, send)
+    const numbers = [...event.changes.get(row.profile_id)].join(',')
+    return sendDevicePush(row, { ...payload, screen: 'relay:' + event.id + ':' + numbers }, send)
+  }
   let next = 0
   const deadline = Date.now() + 45000
   await Promise.all(Array.from({ length: Math.min(12, recipients.length) }, async () => {
-    while (next < recipients.length && Date.now() < deadline) await sendDevicePush(recipients[next++], payload, send)
+    while (next < recipients.length && Date.now() < deadline) await notify(recipients[next++])
   }))
   if (next < recipients.length) console.error('Push dispatch time budget exceeded', { remaining: recipients.length - next })
 }

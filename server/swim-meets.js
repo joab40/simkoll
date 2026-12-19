@@ -6,6 +6,8 @@ import { moduleAllowsGroup } from '../shared/club-modules.js'
 import { normalizeLicense, licenseHint } from '../shared/competition-license.js'
 import { analyticsRows } from './analytics-rows.js'
 import { writeAuditLog } from './audit.js'
+import { queueCategoryPush } from './web-push.js'
+import { relayChanges } from '../shared/relay-changes.js'
 import { readRelayPhoto } from './swim-relay-photo.js'
 
 const uuid = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/
@@ -97,8 +99,8 @@ async function coachData(request,setting,action,body){
     check(account?.navigation_assignment?.coach?.meets===true,'Simtävlingar är inte tilldelat ditt konto.',403)
     check(['list','read','update'].includes(action),'Endast huvudtränare och superadmin kan hantera importen.',403)
   }
-  const roster=(await rows('profiles?active=eq.true&approval_status=eq.approved&is_test_profile=eq.false&select=id,display_name,training_group,ai_analysis_status&order=id'))
-    .filter(p=>moduleAllowsGroup(setting,p.training_group))
+  const active=await rows('profiles?active=eq.true&approval_status=eq.approved&is_test_profile=eq.false&select=id,display_name,training_group,ai_analysis_status&order=id')
+  const roster=active.filter(p=>moduleAllowsGroup(setting,p.training_group))
     .map(p=>({id:p.id,name:p.display_name,group:p.training_group,ai:p.ai_analysis_status==='approved'}))
   const allowed=new Set(roster.map(p=>p.id))
   if(action==='list'){
@@ -113,9 +115,24 @@ async function coachData(request,setting,action,body){
   }
   if(action==='match'){
     check(Array.isArray(body.licenses) && body.licenses.length<=2000,'Ogiltig licenslista.')
-    const records=await rows('swimmer_competition_licenses?verified_at=not.is.null&select=profile_id,license_code&order=profile_id')
-    const lookup=new Map(records.filter(r=>allowed.has(r.profile_id)).map(r=>[r.license_code,r.profile_id]))
-    return {ids:body.licenses.map(v=>lookup.get(normalizeLicense(v)) || '')}
+    const [records,proposals]=await Promise.all([
+      rows('swimmer_competition_licenses?select=profile_id,license_code,verified_at&order=profile_id'),
+      rows('swimmer_license_proposals?select=profile_id,license_code&order=profile_id'),
+    ])
+    const lookup=new Map(records.map(r=>[r.license_code,r]))
+    const pending=new Set(proposals.filter(r=>allowed.has(r.profile_id)).map(r=>r.license_code))
+    const activeIds=new Set(active.map(p=>p.id))
+    const matches=body.licenses.map(value=>{
+      const license=normalizeLicense(value)
+      if(!license)return {reason:'invalid'}
+      const record=lookup.get(license)
+      if(!record)return {reason:pending.has(license)?'pending':'missing'}
+      if(!activeIds.has(record.profile_id))return {reason:'inactive'}
+      if(!allowed.has(record.profile_id))return {reason:'group'}
+      if(!record.verified_at)return {reason:'unverified',reviewId:record.profile_id}
+      return {id:record.profile_id}
+    })
+    return {ids:matches.map(m=>m.id || ''),issues:matches.map(m=>m.reason?m:null),roster}
   }
   if(action==='read')return readRelayPhoto(request,roster)
   check(['publish','update','delete'].includes(action),'Okänd tävlingsåtgärd.')
@@ -140,6 +157,14 @@ async function coachData(request,setting,action,body){
       }
     }
     const starts=meetStarts(body.starts,events,allowed,editing)
+    // The RPC rejects stale revisions, so this snapshot only generates alerts if
+    // nobody else has published in the meantime. Never trust a client recipient list.
+    let changes
+    if(editing){
+      const previous=await rows('swim_meet_starts?meet_id=eq.'+id+'&leg=gt.0&select=profileId:profile_id,no:event_no,team,leg&order=event_no,profile_id')
+      changes=relayChanges(previous,starts.map(s=>({profileId:s.profile_id,no:s.event_no,team:s.team,leg:s.leg})))
+      if(!changes.size)return {id,unchanged:true}
+    }
     const r=await supabaseRequest('rpc/save_swim_meet',{method:'POST',body:JSON.stringify({p_meta:meta,p_starts:starts,p_allowed:[...allowed]})})
     const data=await r.json()
     if(!r.ok){
@@ -149,6 +174,7 @@ async function coachData(request,setting,action,body){
       check(false,'Kunde inte spara. Kontrollera underlaget och försök igen.',503)
     }
     id=data
+    if(changes?.size)queueCategoryPush({category:'relayChanges',id,changes})
   }
   await writeAuditLog(request,{eventType:'swim_meet_'+action,role:'coach',details:{coachAccountId:actor.sub,meetId:id}})
   return {id}

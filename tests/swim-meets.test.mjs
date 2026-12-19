@@ -105,10 +105,10 @@ test('API scopes starts to the session, respects module and assignment, and only
     if(table==='app_settings')return Response.json([{setting_key:'module_meets',setting_value:{scope,groupIds:['junior']}}])
     if(table==='coach_accounts')return Response.json([{id:ids[5],navigation_assignment:{coach:{meets:assigned}}}])
     if(table==='profile_sessions')return Response.json([{profile_id:ids[0]}])
-    if(table==='profiles')return Response.json([{id:ids[0],display_name:'OtherName',training_group:'junior',ai_analysis_status:'approved'},{id:ids[1],training_group:'other'}])
+    if(table==='profiles')return Response.json([{id:ids[0],display_name:'OtherName',training_group:'junior',ai_analysis_status:'approved'},{id:ids[1],training_group:'other'},{id:ids[2],training_group:'junior'}])
     if(table==='swim_meet_starts')return Response.json([{meet:{...meet,id:ids[4]},no:2,leg:0,team:''}])
-    if(table==='swimmer_license_proposals'){proposal=body;return Response.json([])}
-    if(table==='swimmer_competition_licenses')return Response.json([{profile_id:ids[0],license_code:'AB1234'},{profile_id:ids[1],license_code:'CD2345'}])
+    if(table==='swimmer_license_proposals'){proposal=body;return Response.json([{profile_id:ids[2],license_code:'GH0987'}])}
+    if(table==='swimmer_competition_licenses')return Response.json([{profile_id:ids[0],license_code:'AB1234',verified_at:'2026-01-01'},{profile_id:ids[1],license_code:'CD2345',verified_at:'2026-01-01'},{profile_id:ids[2],license_code:'EF0123',verified_at:null},{profile_id:ids[3],license_code:'KL1234',verified_at:'2026-01-01'}])
     if(table==='ai_usage_logs')return Response.json([])
     throw new Error(table)
   })
@@ -129,9 +129,14 @@ test('API scopes starts to the session, respects module and assignment, and only
   assert.equal((await call(coach)).code,403)
   assigned=true
   assert.equal((await call(coach,'match')).code,403)
-  const match=await call(head,'match',{licenses:['AB1234','CD2345']})
-  assert.deepEqual(match.data.ids,[ids[0],''])
-  assert.match(calls.at(-1),/verified_at=not.is.null/)
+  const match=await call(head,'match',{licenses:[' ab1234 ','CD2345','ef0123','GH0987','KL1234','ZZ9999','']})
+  assert.deepEqual(match.data.ids,[ids[0],'','','','','',''])
+  assert.deepEqual(match.data.issues.map(m=>m?.reason),[undefined,'group','unverified','pending','inactive','missing','invalid'])
+  assert.equal(match.data.issues[2].reviewId,ids[2])
+  assert.ok(!JSON.stringify(match.data).includes(ids[1]))
+  assert.doesNotMatch(JSON.stringify(match.data),/AB1234|EF0123|GH0987/)
+  scope='all'
+  assert.deepEqual((await call(head,'match',{licenses:['AB1234','CD2345']})).data.ids,ids.slice(0,2))
   assert.equal((await call(coach,'read',{image})).code,403)
   assert.equal(readAI,false)
   assert.deepEqual((await call(coach,'read',{image,confirmed:true})).data,{teams})

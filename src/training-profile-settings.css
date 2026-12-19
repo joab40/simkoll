@@ -1,0 +1,70 @@
+.profile-tools.profile-settings > summary {font-size:15px;line-height:1.4;padding-block:6px}
+.profile-tools.profile-settings > div {gap:12px;min-width:0;grid-template-columns:minmax(0,1fr)}
+.profile-tools.profile-settings .profile-settings-section-title {font-size:11px;letter-spacing:.13em}
+.training-fields {display:grid;grid-template-columns:minmax(0,1fr);gap:10px;container-type:inline-size}
+.training-fields > :is(form,section,details),.profile-settings .ai-profile-setting section {
+  min-width:0;margin:0;padding:16px;border:1px solid #d5e5e1;border-radius:16px;
+  background:#fff;box-shadow:0 2px 6px #103d3705;
+}
+.training-fields > :is(form,section) {display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+.training-fields .competition-license[open] {border-color:#9fcfc5}
+.profile-settings .training-fields .competition-license > summary {
+  display:flex;align-items:center;justify-content:space-between;gap:12px;list-style:none;margin:0;padding:0;
+}
+.training-fields .competition-license > summary::-webkit-details-marker {display:none}
+.profile-settings .training-fields .competition-license > summary::after {
+  content:"";flex:none;width:8px;height:8px;border:solid var(--teal);border-width:0 2px 2px 0;
+  transform:rotate(45deg);margin:0 6px 4px;position:static;
+}
+.profile-settings .training-fields .competition-license[open] > summary::after {transform:rotate(225deg);margin-block:5px 0}
+.training-fields .training-field-heading {display:flex;align-items:center;gap:11px;text-align:left;overflow-wrap:anywhere}
+.training-field-heading svg {padding:7px;box-sizing:border-box;width:36px;height:36px;border-radius:11px;background:#e4f4ef;color:#076862;flex:none}
+.training-fields .training-field-heading strong,.profile-settings .ai-profile-setting section > strong {
+  display:block;font-size:16px;line-height:1.35;font-weight:800;color:var(--ink);letter-spacing:-.02em;
+}
+.training-fields small,.profile-settings .ai-profile-setting section > small {
+  display:block;color:var(--muted);font-size:13px;font-weight:500;line-height:1.45;letter-spacing:normal
+}
+.training-fields .competition-license .license-content {
+  border-top:1px solid #e1ece9;padding-top:12px;margin:12px 0 0;gap:10px;grid-template-columns:minmax(0,1fr);
+}
+.training-fields .license-content .license-state {
+  justify-self:start;border-radius:20px;padding:4px 10px;font-size:12px;font-weight:750;background:#fff2d6;color:#825418;
+}
+.training-fields .license-content .license-state.checked {background:#e2f5e9;color:#116042}
+.training-fields .training-controls {display:grid;gap:10px;align-items:end;grid-template-columns:minmax(0,1fr) auto}
+.training-fields .training-controls.strokes {grid-template-columns:repeat(2,minmax(0,1fr)) auto}
+.training-fields label:not(.license-check) {display:grid;gap:5px;font-weight:750;font-size:13px;color:#25464c;min-width:0}
+.training-fields .license-content label.license-check {font-size:14px;line-height:1.4;cursor:pointer}
+.training-fields input[type=checkbox] {margin:0}
+.profile-settings .training-fields :is(input:not([type=checkbox]),select),.my-profile-page .competition-license input {
+  width:100%;max-width:none;min-width:0;height:44px;box-sizing:border-box;padding:0 12px;
+  font:inherit;font-weight:550;font-size:16px;color:var(--ink);background:#f8fbfa;border:1px solid #bdd4cf;
+  border-radius:11px;outline-offset:2px;box-shadow:none;
+}
+.profile-settings .training-fields select {
+  appearance:none;padding-right:32px;text-overflow:ellipsis;cursor:pointer;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%230c6666' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='m5 8 5 5 5-5'/%3E%3C/svg%3E") right 10px center / 18px no-repeat #f8fbfa;
+}
+.training-fields :is(select,input):focus-visible {outline:2px solid #087975}
+.training-fields .license-content > div {gap:10px;justify-content:space-between}
+.training-fields button,.profile-settings .ai-profile-setting section > button {
+  min-height:44px;padding:10px 16px;font:inherit;font-weight:750;font-size:14px;
+  color:#fff;background:#0b706e;border:1px solid transparent;border-radius:11px;box-shadow:none;cursor:pointer;
+}
+.training-fields button:hover:enabled {background:#085a59}
+.training-fields button:disabled {background:#e5efec;color:#4f6b6b;cursor:default;opacity:1}
+.training-fields .license-content button.back-button {margin:0;color:#a62339;background:white;padding-inline:8px}
+.training-fields .license-content button.back-button:hover {background:#fff0ef}
+.training-fields [role=status] {color:var(--teal);font-weight:700}
+.training-fields [role=alert] {color:#a62339}
+@container (max-width:440px) {
+  .training-fields > :is(form,section,details) {padding:13px}
+  .training-fields .training-controls.strokes {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .training-fields .strokes button {grid-column:1/-1}
+}
+@container (max-width:345px) {
+  .training-fields .training-controls.strokes {grid-template-columns:minmax(0,1fr)}
+  .training-fields .license-content > div {gap:4px}
+  .training-fields .license-content > div button {flex:1 1 100%}
+}

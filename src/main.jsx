@@ -25,7 +25,8 @@ import { createRoot } from 'react-dom/client'
 import { SpeedInsights } from '@vercel/speed-insights/react'
 import { redactSpeedInsightsUrl } from '../shared/speed-insights.js'
 import { apiRequest } from './api-request.js'
-import { CompetitionLicense } from './competition-license.jsx'
+import { relayPushTarget } from '../shared/relay-changes.js'
+import { TrainingProfileSettings } from './training-profile-settings.jsx'
 import { PrivacyNotice } from './privacy-notice.jsx'
 import { goalCoverage } from './goal-coverage.js'
 import { createCoachInfoPreload } from './coach-info-preload.js'
@@ -218,6 +219,7 @@ const confirmDestructive = (description, phrase = 'RADERA') => window.prompt(`${
 const gameScreens = new Set([...GAME_CATALOG.map(game => game.route), 'bikerun', 'twenty48', 'beta-game', 'alltime-games'])
 
 function App() {
+  const [relayTarget, setRelayTarget] = useState(null)
   const [resetRoute] = useState(() => coachResetRoute(window.location.hash))
   const [auth, setAuth] = useState(null)
   const [coachReturnAuth, setCoachReturnAuth] = useState(null)
@@ -334,6 +336,9 @@ function App() {
     if (screen === 'quiz' && !quizEnabled && (modules || clubSettings.error)) setScreen('home')
     if (screen !== 'quiz') setSelectedQuizId(null)
   }, [screen, quizEnabled, modules, clubSettings.error])
+  useEffect(() => {
+    if (screen !== 'home' || relayTarget?.profileId !== profile?.id) setRelayTarget(null)
+  }, [screen, profile?.id, relayTarget])
   const openQuiz = (value, reminderId) => {
     if (!isQuizId(value) || !profile?.termsAccepted || (modules && !quizEnabled)) return
     const id = value.toLowerCase()
@@ -344,6 +349,12 @@ function App() {
   usePushSession(auth, profile, (target) => {
     if (target.screen === 'coach-briefing' && auth?.role !== 'swimmer') {
       setDigestTarget({ code: auth.code, groups: target.briefingGroups })
+      return
+    }
+    const relay = relayPushTarget(target.screen)
+    if (relay && auth?.role === 'swimmer' && profile?.termsAccepted) {
+      setRelayTarget({ ...relay, profileId: profile.id, key: Date.now() })
+      setScreen('home')
       return
     }
     const quizTarget = quizTargetFromPushScreen(target.screen)
@@ -634,7 +645,8 @@ function App() {
         <Home key={profile?.id || 'guest'} code={auth.code} gamesEnabled={gamesEnabled} onOpenDiary={shortcut => { setDiaryShortcut(shortcut); setScreen('training-diary') }}
           groupChat={profile?.termsAccepted && <React.Suspense fallback={null}><SwimmerGroupChat code={auth.code} target={messageTarget?.channel === 'groups' ? messageTarget : null} onTargetHandled={messageTargetOpened} /></React.Suspense>}
           onOpenQuiz={openQuiz}
-          meetCard={meetsEnabled && <React.Suspense fallback={null}><SwimMeetCard code={auth.code} key={profile.id} /></React.Suspense>}
+          meetCard={meetsEnabled && <React.Suspense fallback={null}><SwimMeetCard code={auth.code} key={profile.id + '-' + (relayTarget?.key || '')}
+            target={relayTarget?.profileId === profile.id ? relayTarget : null} /></React.Suspense>}
           quizzes={quizEnabled && <React.Suspense fallback={null}><QuizHomeCard code={auth.code} onOpen={openQuiz} /></React.Suspense>}
           onPlanning={planningEnabled ? () => setScreen('planning') : undefined} flightRecord={<FlightRecordHomeCard flight={flight} code={auth.code} request={apiRequest} competitions={competitions} />} feedbackJumpRequest={feedbackJumpRequest} responses={responses} responsesLoaded={responsesLoaded} profile={profile} points={points} onPointsChange={setPoints} onNotificationsRead={dismissNotifications} notifications={notifications} newDevelopmentGoals={newDevelopmentGoals} training={training} workout={workout} competitions={competitions} developmentTalks={talksEnabled ? developmentTalks.filter(talk => talk.swimmerId === profile?.id) : []} availableGames={availableGames} previousGames={previousGames} betaGames={betaGames} onBetaGame={(key) => { setBetaGameKey(key); setScreen('beta-game') }} appFeedbackEnabled={appFeedbackEnabled} starsEnabled={starsEnabled} swimmerEffects={swimmerEffects || profile?.isTestProfile} swimmerThemesEnabled={swimmerThemesEnabled || profile?.isTestProfile} swimmerTheme={swimmerTheme} workoutLocked={workoutLocked} workoutFollowUpDate={workoutFollowUpDate} onWorkoutFollowUp={date => {
             fromWorkoutFollowUp.current = true
@@ -1286,21 +1298,6 @@ function ClubBrand({ onAssistant, assistantEnabled = true }) {
       <span>Sundsvalls Simsällskap</span>
     </button>
   )
-}
-
-function SwimmerSpecialtyEditor({ profile, code, onSaved }) {
-  const [primary, setPrimary] = useState(profile.primaryStroke || '')
-  const [secondary, setSecondary] = useState(profile.secondaryStroke || '')
-  const [status, setStatus] = useState('')
-  useEffect(() => { setPrimary(profile.primaryStroke || ''); setSecondary(profile.secondaryStroke || '') }, [profile.id, profile.primaryStroke, profile.secondaryStroke])
-  const save = async (event) => {
-    event.preventDefault(); setStatus('Sparar…')
-    try {
-      const data = await apiRequest('/api/profiles', code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'set-specialties', profileId: profile.id, primaryStroke: primary || null, secondaryStroke: secondary || null }) })
-      onSaved(data.profile); setStatus('Sparat ✓')
-    } catch (error) { setStatus(error.message || 'Kunde inte spara simsätt.') }
-  }
-  return <form className="swimmer-specialty-editor" onSubmit={save}><div><strong>Simsätt</strong><small>Tränarens bedömning av specialinriktning</small></div><div className="specialty-selects"><label>Primärt<select value={primary} onChange={(event) => setPrimary(event.target.value)}><option value="">Välj</option>{STROKE_OPTIONS.map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></label><label>Sekundärt<select value={secondary} onChange={(event) => setSecondary(event.target.value)}><option value="">Välj</option>{STROKE_OPTIONS.map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></label><button type="submit">Spara</button></div>{status && <small>{status}</small>}</form>
 }
 
 function Logo({ compact = false }) {
@@ -6287,7 +6284,6 @@ function SwimmerStrengthProgramCard({ profile, training, code, onChanged, progra
 }
 
 function Swimmers({ availableGroups, profiles, pendingProfiles, onProfilesChange, responses, code, competitions, aiEnabled = true, accountRole = 'coach', goalsEnabled = true, flightModule, talkModule, gameModule, initialProfileId = '', onOpenGoal, onCreateGoal, onOpenTalk }) {
-  const submission = usePendingAction()
   const [assistantProfile, setAssistantProfile] = useState(null)
   const [reset, setReset] = useState(null)
   const [search, setSearch] = useState('')
@@ -6308,7 +6304,6 @@ function Swimmers({ availableGroups, profiles, pendingProfiles, onProfilesChange
   const trafficDate = todayKey(), trafficKey = `${code}:${trafficDate}:${trafficRefresh}`
   const [trainingGoalDrafts, setTrainingGoalDrafts] = useState({})
   const [trainingGoalStatus, setTrainingGoalStatus] = useState({})
-  const [groupStatus, setGroupStatus] = useState({})
   const [tempusResults, setTempusResults] = useState({})
   const [tempusLoading, setTempusLoading] = useState({})
   const [developmentGoals, setDevelopmentGoals] = useState([])
@@ -6428,10 +6423,6 @@ function Swimmers({ availableGroups, profiles, pendingProfiles, onProfilesChange
       setTrainingGoalStatus((current) => ({ ...current, [profile.id]: `Sparat ✓ Simning gäller från idag. Land och styrka gäller från ${goalDateLabel(savedCross.startDate)}.` }))
     } catch (error) { setTrainingGoalStatus((current) => ({ ...current, [profile.id]: error.message })) }
   }
-  const saveGroup = async (profile, trainingGroup) => {
-    setGroupStatus((current) => ({ ...current, [profile.id]: 'Sparar…' }))
-    try { await apiRequest('/api/profiles', code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'set-training-group', profileId: profile.id, trainingGroup: trainingGroup || null }) }); await onProfilesChange(); setGroupStatus((current) => ({ ...current, [profile.id]: 'Sparat ✓' })) } catch (error) { setGroupStatus((current) => ({ ...current, [profile.id]: error.message })) }
-  }
   const loadTempusResults = async (profile) => {
     setTempusLoading((current) => ({ ...current, [profile.id]: true }))
     try { const data = await apiRequest('/api/profiles', code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'get-tempus-results', tempusId: profile.tempusId }) }); setTempusResults((current) => ({ ...current, [profile.id]: data })) } catch (error) { window.alert(error.message) } finally { setTempusLoading((current) => ({ ...current, [profile.id]: false })) }
@@ -6518,11 +6509,8 @@ function Swimmers({ availableGroups, profiles, pendingProfiles, onProfilesChange
             {moduleAllowsGroup(gameModule, profile.trainingGroup) && <CoachCategorizedCard id="swimmer-game-beta"><GameBetaSettings key={`game-beta-${profile.id}`} profile={profile} code={code} /></CoachCategorizedCard>}
             <details className="profile-tools profile-settings"><summary>⚙️ Profilinställningar</summary><div>
               <small className="profile-settings-section-title">Träningsprofil</small>
-              {['head_coach', 'superadmin'].includes(accountRole) && profile.approvalStatus === 'approved' &&
-                <CompetitionLicense key={`license-${profile.id}`} code={code} profileId={profile.id} />}
-              <div className="tempus-edit"><div><strong>Tempus-ID</strong><small>{profile.tempusId ? 'Används i Tävlingsresultat' : 'Lägg till för att koppla resultat'}</small></div><form onSubmit={submitEvent => submission.run((event) => { event.preventDefault(); const value = event.currentTarget.elements.tempusId.value.trim(); return apiRequest('/api/profiles', code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'set-tempus-id', profileId: profile.id, tempusId: value }) }).then(() => onProfilesChange()).catch((error) => window.alert(error.message)) }, submitEvent)}><label><input name="tempusId" inputMode="numeric" pattern="[0-9]{1,12}" maxLength="12" defaultValue={profile.tempusId || ''} placeholder="t.ex. 273688" /></label><button type="submit" disabled={submission.pending} aria-busy={submission.pending}>{submission.pending ? 'Sparar…' : <>Spara</>}</button></form></div>
-              <div className="tempus-edit"><div><strong>Träningsgrupp</strong><small>Styr vilka pass simmaren ser</small></div><label><select value={profile.trainingGroup || ''} onChange={(event) => saveGroup(profile, event.target.value)}><option value="">Utan grupp</option>{availableGroups.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>{groupStatus[profile.id] && <small>{groupStatus[profile.id]}</small>}</div>
-              <SwimmerSpecialtyEditor profile={profile} code={code} onSaved={() => onProfilesChange()} />
+              <TrainingProfileSettings key={`license-${profile.id}`} profile={profile} code={code} availableGroups={availableGroups}
+                strokes={STROKE_OPTIONS} accountRole={accountRole} onSaved={onProfilesChange} />
               <small className="profile-settings-section-title divided">AI-stöd</small>
               <div className="ai-profile-setting"><section><strong>Simkoll-assistenten</strong><small>{aiEnabled ? (profile.assistantEnabled === false ? 'Avstängd för simmaren.' : 'Påslagen för simmaren.') : 'AI-stöd är avstängt globalt i inställningarna.'}</small><button type="button" disabled={!aiEnabled} onClick={async () => { try { await apiRequest('/api/profiles', code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'set-assistant-status', profileId: profile.id, enabled: profile.assistantEnabled === false }) }); await onProfilesChange() } catch (error) { window.alert(error.message) } }}>{profile.assistantEnabled === false ? 'Aktivera assistenten' : 'Stäng av assistenten'}</button></section><section><strong>Personlig AI-analys</strong><small>{profile.aiAnalysisStatus === 'approved' ? 'På för simmaren. Tränaren skapar eller uppdaterar analysen under Visa statistik; simmaren kan läsa den sparade analysen.' : profile.aiAnalysisStatus === 'pending' ? 'Godkännande inväntas. Ingen analys skapas eller visas för simmaren ännu.' : profile.aiAnalysisStatus === 'revoked' ? 'Avstängd. Simmaren kan inte se sin personliga analys.' : 'Avstängd. Inhämta först vårdnadshavarens godkännande enligt klubbens rutin.'}</small>{profile.aiAnalysisStatus === 'approved' ? <button type="button" onClick={async () => { try { await apiRequest('/api/profiles', code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'set-ai-analysis-status', profileId: profile.id, status: 'revoked' }) }); await onProfilesChange() } catch (error) { window.alert(error.message) } }}>Stäng av analysen för simmaren</button> : <button type="button" onClick={async () => { if (!window.confirm('Har vårdnadshavarens godkännande hämtats in enligt klubbens rutin? När du aktiverar detta kan simmaren läsa en analys som tränaren skapar. Aktiveringen i sig kör ingen AI-analys och kostar inget.')) return; try { await apiRequest('/api/profiles', code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'set-ai-analysis-status', profileId: profile.id, status: 'approved' }) }); await onProfilesChange() } catch (error) { window.alert(error.message) } }}>Aktivera analys för simmaren</button>}{profile.aiAnalysisStatus !== 'approved' && <small>Ingen förfrågan skickas automatiskt. Aktivera först när godkännandet är inhämtat.</small>}</section></div>
               {accountRole === 'superadmin' && <SwimmerDataExport key={`data-export-${profile.id}`} profile={profile} code={code} />}
