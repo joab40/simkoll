@@ -1,11 +1,17 @@
 const origin = 'https://www.tempusopen.se'
 
 export function parseTempusPage(html) {
-  const match = String(html).match(/data-page="([^\"]+)"/)
-  if (!match) throw new Error('Tempus-resultaten kunde inte läsas.')
+  // Tempus Open now embeds Inertia state in a JSON script. Older pages
+  // have HTML-encoded JSON in the data-page attribute instead.
+  const source = String(html)
+  const script = source.match(/<script\b(?=[^>]*\bdata-page=["']app["'])(?=[^>]*\btype=["']application\/json["'])[^>]*>([\s\S]*?)<\/script>/i)
+  const legacy = !script && source.match(/data-page="(\{[^"]+)"/)
+  if (!script && !legacy) throw new Error('Tempus-resultaten kunde inte läsas.')
   let page
-  try { page = JSON.parse(match[1].replace(/&quot;/g, '"').replace(/&#(?:0*39|x27);/gi, "'").replace(/&amp;/g, '&').replace(/\\\//g, '/')) } catch { throw new Error('Tempus-resultaten hade ett oväntat format.') }
-  if (!page.props || ![page.props.results_short, page.props.results_long].some((list) => Array.isArray(list?.data))) throw new Error('Tempus-resultaten hade ett oväntat format.')
+  try {
+    page = JSON.parse(script ? script[1] : legacy[1].replace(/&quot;/g, '"').replace(/&#(?:0*39|x27);/gi, "'").replace(/&amp;/g, '&'))
+  } catch { throw new Error('Tempus-resultaten hade ett oväntat format.') }
+  if (!page?.props || ![page.props.results_short, page.props.results_long].some((list) => Array.isArray(list?.data))) throw new Error('Tempus-resultaten hade ett oväntat format.')
   return page.props
 }
 

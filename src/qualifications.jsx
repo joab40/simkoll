@@ -108,7 +108,7 @@ function Board({profiles,api}) {
     return {profile,link,events,qualified:events.filter(e=>e.status==='qualified'),near:events.filter(e=>e.status==='near')}
   })
   const races = [...new Set(meet.standards.filter(s=>!s.event.includes('×')).map(s=>s.event))]
-  const shown = people.filter(p=>filter==='unassigned' ? !p.link : filter==='all' ? !event || p.events.length : p[filter].length)
+  const shown = people.filter(p=>filter==='unassigned' ? !p.link?.category : filter==='all' ? !event || p.events.length : p[filter].length)
   const classes = [...new Set(meet.standards.map(s=>s.category))]
   return <>
     <div className="qual-stats">
@@ -118,7 +118,7 @@ function Board({profiles,api}) {
     </div>
     <section className="qual-card">
       <h2>Simmare i valda grupper</h2>
-      <small>Välj klass för tävlingsåret. Bästa Tempus-tid per bana jämförs med rätt gräns. En gren räknas en gång även vid kval på båda banlängderna.</small>
+      <small>Auto använder födelseår och tävlingsklass från Tempus för tävlingsåret. Saknas en träff? Hämta Tempus-data under Tävlingsresultat eller välj klass själv. Välj Ingen klass för att avstå.</small>
       <div className="qual-fields">
         <label>Simmare<input type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Sök på namn"/></label>
         <label>Gren<select value={event} onChange={e=>setEvent(e.target.value)}><option value="">Alla grenar</option>{races.map(r=><option key={r}>{r}</option>)}</select></label>
@@ -133,7 +133,7 @@ function Board({profiles,api}) {
           <div><b>{profile.displayName}</b><small>{link?.visible?'Visas för simmaren':'Endast tränare'}{!profile.tempusId && ' · Saknar Tempus-ID'}</small></div>
           <ClassPicker profile={profile} meet={summary} link={link} api={api}/>
         </div>
-        {link && <details open={filter!=='all' || !!event}>
+        {link?.category && <details open={filter!=='all' || !!event}>
           <summary>{qualified.length} {qualified.length===1?'kvalad':'kvalade'} · {near.length} nära · {events.length} {events.length===1?'gren':'grenar'}</summary>
           {events.filter(e=>filter==='all' || filter===e.status).map(e=><QualEvent key={e.event} item={e}/>)}
         </details>}
@@ -167,7 +167,7 @@ export default function Qualifications({code,profiles}) {
       {api.feedback}
       {!api.data && id && <button className="secondary-button" onClick={()=>select('')}>Visa alla tävlingar</button>}
       {api.data && !meet && <div className="qual-card"><h2>Följ vägen till mästerskapet</h2>
-        <p>{lead?'Börja med en PDF eller skriv in tiderna. Välj sedan klass på varje simmare du vill följa.':'En huvudtränare eller superadmin kan lägga in den första kvaltävlingen.'}</p>
+        <p>{lead?'Börja med en PDF eller skriv in tiderna. Kvalkollen väljer klass automatiskt när uppgifterna från Tempus matchar en enda klass.':'En huvudtränare eller superadmin kan lägga in den första kvaltävlingen.'}</p>
         <small>Du väljer separat vilka simmare som får se sina kval.</small></div>}
       {meet && <><div className="qual-bar">
         <label>Tävling<select value={meet.id} disabled={api.pending} onChange={e=>select(e.target.value)}>

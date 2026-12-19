@@ -1,3 +1,4 @@
+import { qualificationSync } from '../server/qualification-tempus.js'
 import { randomInt } from 'node:crypto'
 import { removeGameBeta } from '../server/game-beta.js'
 import { aiAvailability, getRole, isAiEnabled, sendJson, supabaseRequest } from '../server/supabase.js'
@@ -66,8 +67,10 @@ async function loadCoachCompetitionResults(setting) {
 }
 
 async function runTempusCron() {
+  const {modules} = await loadClubSettings()
+  const qualifications = qualificationSync(modules.qualifications)
   // Flight Record and lane planning also use the stored competition times.
-  const profilesResult = await supabaseRequest('profiles?active=eq.true&approval_status=eq.approved&tempus_id=not.is.null&select=id,tempus_id')
+  const profilesResult = await supabaseRequest('profiles?active=eq.true&approval_status=eq.approved&tempus_id=not.is.null&select=id,tempus_id,training_group,is_test_profile')
   if (!profilesResult.ok) throw new Error('Tempus profiles lookup failed')
   let synced = 0; let personalBests = 0; let gratifications = 0
   const failures = [], deadline = Date.now() + 45000
@@ -79,6 +82,7 @@ async function runTempusCron() {
     let fetched
     try { fetched = await fetchTempusResults(profile.tempus_id, { deadline: Math.min(deadline, Date.now() + 20000) }) } catch (error) { failures.push(`${profile.id}: ${error.message}`); continue }
     if (!fetched.complete) failures.push(`${profile.id}: ${fetched.warnings.join(' ')}`)
+    qualifications.add(profile,fetched.swimmer)
     const rows = tempusResultRows(profile.id, fetched.results)
     if (!rows.length) continue
     const improved = fetched.complete ? newTempusBests(rows, best) : []
@@ -87,6 +91,7 @@ async function runTempusCron() {
     if (!upsert.ok) { failures.push(`${profile.id}: resultat kunde inte sparas (HTTP ${upsert.status}).`); continue }
     if (improved.length) { gratifications += await awardCompetitionBest(profile.id, improved); personalBests += improved.length }
   }
+  await qualifications.save(supabaseRequest, failures)
   const syncedAt = await saveTempusSyncTimestamp('cron', { synced, personalBests, gratifications, complete: failures.length === 0, failures })
   return { synced, personalBests, gratifications, syncedAt, complete: failures.length === 0, failures }
 }
@@ -577,13 +582,16 @@ export default async function handler(request, response) {
 
     if (action === 'sync-tempus-results') {
       if (groupRole(request) !== 'coach') return sendJson(response, 403, { error: 'Endast tränaren kan synka Tempus-resultat.' })
-      const setting = await requireCompetitionModule()
+      const {modules} = await loadClubSettings()
+      const setting = modules.competition
+      requireModule('competition',setting)
+      const qualifications = qualificationSync(modules.qualifications)
       const requestedProfileId = request.body.profileId ? String(request.body.profileId).trim() : ''
       // En profilsynk ska alltid vara strikt begränsad till det valda UUID:t.
       // Använd eq i stället för in så att ett felaktigt/oväntat filter aldrig
       // kan göra att hela gruppen hämtas av misstag.
       const profileScope = requestedProfileId ? `&id=eq.${encodeURIComponent(requestedProfileId)}` : ''
-      const profilesResult = await supabaseRequest(`profiles?active=eq.true&approval_status=eq.approved&tempus_id=not.is.null&select=id,tempus_id,training_group${profileScope}`)
+      const profilesResult = await supabaseRequest(`profiles?active=eq.true&approval_status=eq.approved&tempus_id=not.is.null&select=id,tempus_id,training_group,is_test_profile${profileScope}`)
       if (!profilesResult.ok) throw new Error(`Tempus profiles lookup failed: ${profilesResult.status}`)
       const profiles = await profilesResult.json()
       if (requestedProfileId) {
@@ -599,6 +607,7 @@ export default async function handler(request, response) {
         let fetched
         try { fetched = await fetchTempusResults(profile.tempus_id, { deadline: Math.min(deadline, Date.now() + 20000) }) } catch (error) { failures.push(`${profile.id}: ${error.message}`); continue }
         if (!fetched.complete) failures.push(`${profile.id}: ${fetched.warnings.join(' ')}`)
+        qualifications.add(profile,fetched.swimmer)
         const rows = tempusResultRows(profile.id, fetched.results)
         attempted += rows.length
         if (rows.length) {
@@ -612,6 +621,7 @@ export default async function handler(request, response) {
           if (upsert.ok) { if (improved.length) await awardCompetitionBest(profile.id, improved) } else failures.push(`${profile.id}: resultat kunde inte sparas (HTTP ${upsert.status}).`)
         }
       }
+      await qualifications.save(supabaseRequest, failures)
       const syncedAt = await saveTempusSyncTimestamp('manual', { synced, attempted, profileId: requestedProfileId || null, profileCount: targetProfiles.length, complete: failures.length === 0, failures })
       return sendJson(response, 200, { synced, attempted, failures, complete: failures.length === 0, profileId: requestedProfileId || null, profileCount: targetProfiles.length, syncedAt })
     }

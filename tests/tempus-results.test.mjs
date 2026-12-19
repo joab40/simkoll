@@ -45,3 +45,12 @@ test('old records and initial imports do not trigger PB awards; newly discovered
   assert.equal(newTempusBests([recent, old], previous, '2026-10-19').length, 0)
   assert.equal(newTempusBests([recent], new Map(), '2026-10-19').length, 0)
 })
+
+test('Tempus JSON script preserves profile data and literal ampersands', async () => {
+  const props = {swimmer:{swimmer_id:123,birth_year:'2013',class_name:'Kvinna',name:'A &amp; B'},results_short:{data:[row()]}}
+  const html = '<script type="application/json" data-page="app">'+JSON.stringify({props})+'</script>'
+  const result = await fetchTempusResults('123',{fetcher:async()=>new Response(html)})
+  assert.deepEqual(result.swimmer,props.swimmer)
+  assert.equal(result.results.length,1)
+  assert.throws(()=>parseTempusPage('<script data-page="app" type="application/json">null</script>'))
+})

@@ -29,7 +29,7 @@ export function useQualifications(code, query='') {
       const result = await apiRequest('/api/profiles',code,{method:'POST',headers:{'Content-Type':'application/json'},
         body:JSON.stringify({action:'qualification-'+action,...body})})
       if (action==='visibility') setData(current=>({...current,links:current.links.map(link=>
-        link.meet_id===body.meetId ? {...link,visible:body.visible} : link)}))
+        link.meet_id===body.meetId ? {...link,automatic:false,visible:body.visible} : link)}))
       onSuccess(result)
     } catch (e) { setError(e.message) }
     finally { setSaving(null) }
@@ -41,12 +41,14 @@ export function useQualifications(code, query='') {
 }
 
 export function ClassPicker({profile,link,meet,api}) {
-  return <select value={link?.category || ''} disabled={api.pending} aria-label={'Kvalklass för '+profile.displayName+' i '+meet.title+' '+meet.season}
+  const selected = !link || link.automatic ? '' : link.category ?? '__none'
+  return <select value={selected} disabled={api.pending} aria-label={'Kvalklass för '+profile.displayName+' i '+meet.title+' '+meet.season}
     onChange={e=>{
       if (link?.visible && !window.confirm('Klassbytet döljer tävlingen för simmaren tills du visar den igen. Fortsätta?')) return
-      api.save('class',{profileId:profile.id,meetId:meet.id,category:e.target.value})
+      api.save('class',{profileId:profile.id,meetId:meet.id,category:e.target.value==='__none' ? null : e.target.value})
     }}>
-    <option value="">Välj klass</option>
+    <option value="">{link?.autoClass ? 'Auto · '+link.autoClass : 'Auto · ingen träff'}</option>
+    <option value="__none">Ingen klass</option>
     {meet.classes.map(name=><option key={name}>{name}</option>)}
   </select>
 }
@@ -54,15 +56,15 @@ export function ClassPicker({profile,link,meet,api}) {
 function Assignment({profile,code}) {
   const api = useQualifications(code,'&profileId='+profile.id)
   return <>
-    <small>Välj klass för tävlingsåret. Bara markerade tävlingar visas på simmarens startsida. Ett klassbyte döljer tävlingen igen.</small>
+    <small>Kontrollera klassen för tävlingsåret. När du visar tävlingen för simmaren sparas klassen som ditt val. Ett klassbyte döljer tävlingen igen.</small>
     {api.data?.meets.length===0 && <p>Skapa först en tävling i Kvalkollen.</p>}
     {api.data?.meets.map(meet=>{
       const link = api.data.links.find(l=>l.meet_id===meet.id)
       return <div key={meet.id} className="qual-link">
         <strong>{meet.title} · {meet.season}</strong>
         <ClassPicker {...{profile,meet,api,link}}/>
-        <label><input type="checkbox" checked={api.saving?.meetId===meet.id && api.saving.action==='visibility' ? api.saving.visible : !!link?.visible} disabled={!link || api.pending}
-          onChange={e=>api.save('visibility',{meetId:meet.id,profileId:profile.id,category:link.category,visible:e.target.checked})}/>
+        <label><input type="checkbox" checked={api.saving?.meetId===meet.id && api.saving.action==='visibility' ? api.saving.visible : !!link?.visible} disabled={!link?.category || api.pending}
+          onChange={e=>api.save('visibility',{meetId:meet.id,profileId:profile.id,category:link.category,automatic:link.automatic===true,visible:e.target.checked})}/>
           Visa i simmarvyn</label>
       </div>
     })}

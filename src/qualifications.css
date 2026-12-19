@@ -11,7 +11,7 @@
   color:#10333f; background:white; border:1px solid #b9d6d2; border-radius:11px; font-weight:600;
 }
 .qual-panel :is(input,select),.qual-link select {font-size:16px; font-family:inherit}
-.qual-panel .qual-person select { width:min(240px,100%); }
+.qual-panel .qual-person select { width:min(280px,100%); }
 .qual-panel .qual-check,.qual-settings .qual-link label { display:flex; gap:10px; align-items:center; font-size:15px; }
 .qual-link input[type=checkbox],.qual-panel input[type=checkbox] { width:21px; height:21px; flex:none; accent-color:var(--teal); }
 .qual-stats { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; padding:clamp(14px,2vw,24px); border-radius:18px; background:linear-gradient(112deg,#0d3340,#0a5b60); }

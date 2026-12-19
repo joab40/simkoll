@@ -30,7 +30,7 @@ const descriptions = {
   trends: 'Gemensamma trender och analyser för träningsgrupper.',
   competition: 'Visa tävlingsresultat, synka Tempus och hantera äldre resultat.',
   reports: 'Verksamhetsuppföljning och export. Tilldela rapporttyper och grupper under Tränarkonton.',
-  qualifications: 'Jämför Tempus-resultat med mästerskapskval. Välj klass i Kvalkollen och visa tävlingen för varje simmare via simmarkortet.',
+  qualifications: 'Jämför Tempus-resultat med mästerskapskval. Vid synk hämtas födelseår och tävlingsklass för automatiskt klassval. Tränaren väljer vad som visas för simmaren via simmarkortet.',
   meets: 'Importera starter från Tempus och publicera lagkapper. Simmarna ser sina egna grenar och sträckor på startsidan.',
   jump: 'Prototyp för spänsttest i tränarvyn. Mätningen sker på enheten. Vid frivillig AI-granskning skickas bildutsnitt eller en ljudlös videokopia till OpenAI.',
   quiz: 'Publicera frågor och presentera svarsfördelningen.',

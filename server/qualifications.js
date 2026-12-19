@@ -1,3 +1,4 @@
+import { matchQualificationClass } from './qualification-tempus.js'
 import { getRole, sendJson, supabaseRequest } from './supabase.js'
 import { getSessionProfile } from './profile-auth.js'
 import { coachFromRequest } from './coach-auth.js'
@@ -16,6 +17,21 @@ async function rows(query) {
   const result = await analyticsRows(query)
   check(result.ok && !result.truncated, 'Kunde inte läsa hela kvalunderlaget. Kontrollera SQL 180 och försök igen.', 503)
   return result.json()
+}
+
+async function classData(profiles) {
+  const linked = profiles.filter(p=>p.tempus_id)
+  const data = new Map()
+  for (let i=0;i<linked.length;i+=50) {
+    const group = linked.slice(i,i+50)
+    const result = await supabaseRequest('qualification_tempus?profile_id=in.('+group.map(p=>p.id).join(',')+
+      ')&select=profile_id,tempus_id,birth_year,division')
+    check(result.ok,'Kunde inte läsa klassuppgifterna. Kontrollera SQL 181.',503)
+    for (const row of await result.json()) {
+      if (group.some(p=>p.id===row.profile_id && String(p.tempus_id)===row.tempus_id)) data.set(row.profile_id,row)
+    }
+  }
+  return data
 }
 
 async function resultsFor(meet, ids) {
@@ -86,7 +102,7 @@ async function coach(request, setting) {
   }
   check(read && profileId===undefined || isTimeId(profileId),'Välj en simmare.')
   const [roster,meets] = await Promise.all([
-    rows('profiles?active=eq.true&approval_status=eq.approved&is_test_profile=eq.false&select=id,training_group'+(profileId?'&id=eq.'+profileId:'')+'&order=id'),
+    rows('profiles?active=eq.true&approval_status=eq.approved&is_test_profile=eq.false&select=id,training_group,tempus_id'+(profileId?'&id=eq.'+profileId:'')+'&order=id'),
     rows('qualification_meets?select='+fields+'&order=season.desc,ends.desc,id'),
   ])
   const allowed = new Set(roster.filter(p=>moduleAllowsGroup(setting,p.training_group)).map(p=>p.id))
@@ -96,23 +112,47 @@ async function coach(request, setting) {
   if (read) {
     const summary = meets.map(({standards,...m})=>({...m,classes:qualificationClasses(standards)}))
     if (!meet) return {lead,meets:[],links:[]}
-    const links = (await rows('qualification_classes?select=profile_id,meet_id,category,visible&'+
-      (profileId?'profile_id=eq.'+profileId:'meet_id=eq.'+meet.id)+'&order=profile_id,meet_id')).filter(l=>allowed.has(l.profile_id))
+    const candidates = roster.filter(p=>allowed.has(p.id) && (!profileId || p.id===profileId))
+    const [saved,details] = await Promise.all([
+      rows('qualification_classes?select=profile_id,meet_id,category,visible&'+
+        (profileId?'profile_id=eq.'+profileId:'meet_id=eq.'+meet.id)+'&order=profile_id,meet_id'),
+      classData(candidates),
+    ])
+    const links = []
+    const overrides = new Map(saved.map(l=>[l.profile_id+'/'+l.meet_id,l]))
+    for (const entry of (profileId ? meets : [meet])) {
+      for (const p of candidates) {
+        const override = overrides.get(p.id+'/'+entry.id)
+        const autoClass = matchQualificationClass(entry,details.get(p.id))
+        if (override || autoClass) links.push({
+          profile_id:p.id,meet_id:entry.id,autoClass,automatic:!override,
+          category:override ? override.category : autoClass,visible:override?.visible===true,
+        })
+      }
+    }
     if (profileId) return {meets:summary,links}
-    const results = await resultsFor(meet,links.map(l=>l.profile_id))
+    const results = await resultsFor(meet,links.filter(l=>l.category).map(l=>l.profile_id))
     return {lead,meets:summary,meet,links:links.map(link=>({...link,events:compareQualification(meet,link.category,results.get(link.profile_id)||[])}))}
   }
   const {category,visible} = body
   const filter = 'qualification_classes?meet_id=eq.'+meet.id+'&profile_id=eq.'+profileId
   let result
   if (action==='qualification-class' && category==='') {
+    // Restore automatic selection, withdrawing any earlier publication.
     result = await supabaseRequest(filter,{method:'DELETE'})
   } else {
-    check(qualificationClasses(meet.standards).includes(category),'Välj en individuell klass från kvaltabellen.')
+    check((action==='qualification-class' && category===null) || qualificationClasses(meet.standards).includes(category),'Välj en individuell klass från kvaltabellen.')
     if (action==='qualification-class') {
-      // Changing class returns the swimmer to coach-only review.
+      // An explicit choice (including no class) always wins over a sync.
       result = await supabaseRequest('qualification_classes?on_conflict=meet_id,profile_id',{method:'POST',
         headers:{Prefer:'resolution=merge-duplicates'},body:JSON.stringify({meet_id:meet.id,profile_id:profileId,category,visible:false})})
+    } else if (body.automatic===true) {
+      // Confirm the exact class reviewed by the coach. Never silently publish a changed match.
+      const current = await classData(roster.filter(p=>p.id===profileId))
+      check(visible===true && matchQualificationClass(meet,current.get(profileId))===category,'Tempus-klassen har ändrats. Uppdatera simmarkortet.',409)
+      result = await supabaseRequest('qualification_classes',{method:'POST',
+        body:JSON.stringify({meet_id:meet.id,profile_id:profileId,category,visible:true})})
+      check(result.status!==409,'Klassen har redan ändrats. Uppdatera simmarkortet.',409)
     } else {
       check(typeof visible==='boolean','Välj synlighet.')
       result = await supabaseRequest(filter+'&category=eq.'+encodeURIComponent(category),{method:'PATCH',

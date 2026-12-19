@@ -1,3 +1,4 @@
+import {tempusClassData,matchQualificationClass,qualificationSync} from '../server/qualification-tempus.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
@@ -45,17 +46,62 @@ test('PDF accounts for hidden text, missing rows, split headers and merged time 
   assert.throws(()=>readQualificationPage(items.filter(i=>i.str!=='50m'),()=>true))
 })
 
-test('SQL 180 is repeatable, denies client roles and cascades removal',{skip:!process.env.SIMKOLL_PGLITE_MODULE},async t=>{
+test('Tempus uses the meet year and an unambiguous individual division',()=>{
+  const data = {id:'a',tempus_id:'12'}
+  const source = {swimmer_id:12,birth_year:'2013',class_name:'Kvinna'}
+  const girl = tempusClassData(data,source)
+  assert.equal(matchQualificationClass(meet,girl),category)
+  const older = 'Flickor 15–16 år'
+  const boys = 'Pojkar 13-14 år'
+  const next = {...meet,standards:[...meet.standards,{...base,category:older},{...base,category:boys},
+    {...base,category:'Flickor 13-16 år',event:'4×100 m frisim'}]}
+  assert.equal(matchQualificationClass(next,girl),category)
+  assert.equal(matchQualificationClass({...next,season:2028},girl),older)
+  assert.equal(matchQualificationClass(next,tempusClassData(data,{...source,class_name:'Man'})),boys)
+  assert.equal(matchQualificationClass({...next,season:2030},girl),null)
+  assert.equal(matchQualificationClass({...meet,standards:[...meet.standards,{...base,category:'Flickor 14-15 år'}]},girl),null)
+  for(const invalid of [{swimmer_id:13},{class_name:'Mix'},{birth_year:null},{birth_year:2100}]) {
+    assert.equal(tempusClassData(data,{...source,...invalid}),null)
+  }
+})
+
+test('Tempus sync limits data to enabled groups, clears missing data and skips tests',async()=>{
+  const sync=qualificationSync({scope:'groups',groupIds:['junior']})
+  const profile={id:'a',tempus_id:'15',training_group:'junior'}
+  const swimmer={id:15,class_name:'Man',birth_year:'2011',license:'unused'}
+  sync.add(profile,swimmer)
+  sync.add({...profile,id:'b'}, {})
+  sync.add({...profile,id:'c',training_group:'other'},swimmer)
+  sync.add({...profile,id:'d',is_test_profile:true},swimmer)
+  const requests=[],failures=[]
+  await sync.save(async(url,opts)=>{requests.push([url,opts]);return {ok:true}},failures)
+  assert.deepEqual(failures,[])
+  assert.equal(requests.length,2)
+  assert.deepEqual(requests[0],['qualification_tempus?profile_id=in.(b)',{method:'DELETE'}])
+  assert.deepEqual(JSON.parse(requests[1][1].body),[{profile_id:'a',tempus_id:'15',division:'M',birth_year:2011}])
+})
+
+test('SQL 180 and 181 are repeatable, denies client roles and cascades removal',{skip:!process.env.SIMKOLL_PGLITE_MODULE},async t=>{
   const {PGlite}=await import(process.env.SIMKOLL_PGLITE_MODULE)
   const db=new PGlite()
   t.after(()=>db.close())
-  await db.exec("create role anon; create role authenticated; create role service_role bypassrls; create table profiles(id uuid primary key default gen_random_uuid()); insert into profiles default values; grant select on profiles to service_role;")
+  await db.exec("create role anon; create role authenticated; create role service_role bypassrls; create table profiles(id uuid primary key default gen_random_uuid(),tempus_id text); insert into profiles default values; grant select on profiles to service_role;")
   const migration=await readFile(new URL('../supabase/migrations/180_qualifications.sql',import.meta.url),'utf8')
   await db.exec(migration)
   await db.exec(migration)
+  const update=await readFile(new URL('../supabase/migrations/181_qualification_tempus.sql',import.meta.url),'utf8')
+  await db.exec(update)
+  await db.exec(update)
   await db.exec("set role service_role; insert into qualification_meets(title,season,starts,ends,standards) values('Test',2027,'2026-01-01','2027-05-01','[{}]'); insert into qualification_classes(meet_id,profile_id,category) select m.id,p.id,'A' from qualification_meets m, profiles p")
   assert.equal((await db.query('select visible from qualification_classes')).rows[0].visible,false)
+  await db.exec("insert into qualification_tempus select id,'10',2013,'F' from profiles; update qualification_classes set visible=true")
+  await db.exec("reset role; update profiles set tempus_id='11'")
+  assert.equal((await db.query('select visible from qualification_classes')).rows[0].visible,false)
+  assert.equal((await db.query('select * from qualification_tempus')).rows.length,0)
+  await db.exec('update qualification_classes set category=null')
+  await assert.rejects(db.query('update qualification_classes set visible=true'),{code:'23514'})
   await db.exec('set role authenticated')
+  await assert.rejects(db.query('select * from qualification_tempus'),{code:'42501'})
   await assert.rejects(db.query('select * from qualification_classes'),{code:'42501'})
   await db.exec('set role service_role; delete from qualification_meets')
   assert.equal((await db.query('select * from qualification_classes')).rows.length,0)
@@ -71,7 +117,7 @@ test('coach grant, module scope, personal opt-in and class reset are checked by 
   const [user,other,id,actor]=Array.from({length:4},(_,i)=>'12345678-0000-4000-8000-11111111111'+i)
   const coach=createCoachToken({id:actor,role:'coach'})
   const lead=createCoachToken({id:actor,role:'head_coach'})
-  let enabled=false,grant=false,link,group='junior'
+  let enabled=false,grant=false,link,year=2013,group='junior'
   t.mock.method(globalThis,'fetch',async(resource,opts={})=>{
     const url=new URL(resource)
     const table=url.pathname.split('/').at(-1)
@@ -80,9 +126,14 @@ test('coach grant, module scope, personal opt-in and class reset are checked by 
     if(table==='app_settings') return reply(enabled?[{setting_key:'module_qualifications',setting_value:{scope:'groups',groupIds:['junior']}}]:[])
     if(table==='coach_accounts')return reply([{id:actor,navigation_assignment:{coach:{qualifications:grant}}}])
     if(table==='profile_sessions')return reply([{profile_id:user}])
-    if(table==='profiles')return reply([{id:user,training_group:group,terms_accepted_at:'2026-01-01'},{id:other,training_group:'senior'}])
+    if(table==='profiles')return reply([{id:user,tempus_id:'10',training_group:group,terms_accepted_at:'2026-01-01'},{id:other,training_group:'senior'}])
     if(table==='qualification_meets')return reply([{id,...meet}])
+    if(table==='qualification_tempus'){
+      assert.equal(url.searchParams.get('profile_id'),'in.('+user+')')
+      return reply([{profile_id:user,tempus_id:'10',birth_year:year,division:'F'}])
+    }
     if(table==='qualification_classes'){
+      if(opts.method==='DELETE') link=null
       if(opts.method==='POST') link=body
       if(opts.method==='PATCH') link={...link,...body}
       if(url.searchParams.has('visible'))assert.equal(url.searchParams.get('profile_id'),'eq.'+user)
@@ -107,7 +158,25 @@ test('coach grant, module scope, personal opt-in and class reset are checked by 
   assert.equal((await call(lead,'create',{meet:draft,reviewed:true})).code,200)
   assert.equal((await call(coach,'class',{profileId:other})).code,403)
   assert.equal((await call(coach,'class',{category:'Mix 13-15 år'})).code,400)
+  const auto=(await call(coach)).data
+  assert.equal(auto.links[0].automatic,true)
+  assert.equal(auto.links[0].visible,false)
+  assert.equal(auto.links[0].category,category)
+  assert.equal(auto.links[0].events[0].status,'qualified')
+  assert.doesNotMatch(JSON.stringify(auto),/birth_year|division|tempus_id/)
+  assert.deepEqual((await call('swimmer')).data.meets,[])
+  year=2010
+  assert.equal((await call(coach,'visibility',{automatic:true,visible:true})).code,409)
+  year=2013
+  assert.equal((await call(coach,'visibility',{automatic:true,visible:true})).code,200)
+  assert.equal((await call('swimmer')).data.meets.length,1)
+  assert.equal((await call(coach,'class',{category:null})).code,200)
+  assert.equal((await call(coach)).data.links[0].category,null)
+  assert.equal((await call(coach,'class',{category:''})).code,200)
+  assert.equal((await call(coach)).data.links[0].automatic,true)
   assert.equal((await call(coach,'class')).code,200)
+  year=2010
+  assert.equal((await call(coach)).data.links[0].category,category)
   assert.deepEqual((await call('swimmer')).data.meets,[])
   assert.equal((await call('swimmer','visibility',{visible:true})).code,403)
   assert.equal((await call(coach,'visibility',{visible:true})).code,200)
