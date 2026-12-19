@@ -6,7 +6,7 @@ import PrivateChatReply, { privateThreadKey } from './private-chat-reply.jsx'
 import OpenChatReadDetails from './open-chat-read-details.jsx'
 import ChatReadDialog from './chat-read-dialog.jsx'
 import ChatEmojiPicker from './chat-emoji-picker.jsx'
-import { DraftImages, ImagePicker, InfoImages, useInfoImages } from './coach-info-images.jsx'
+import { DraftImages, ImagePicker, InfoImages, useInfoImages, uploadInfoImages } from './coach-info-images.jsx'
 import { infoImageLabel } from '../shared/coach-info-images.js'
 import { formatFeedDate } from './community-date.js'
 import { useCommunityChannel } from './use-community-channel.js'
@@ -84,6 +84,7 @@ function InfoRecipients({ groups, targets, onSelect, onClose }) {
 function InfoComposer({ code, coach, profileId, request, setChat, load, onSend, trainingGroups, defaultTargets, active }) {
   const [content, setContent] = useState(''), [status, setStatus] = useState('')
   const [choosing, setChoosing] = useState(false)
+  const [important, setImportant] = useState(false)
   const [override, setOverride] = useState()
   const [sending, setSending] = useState(false)
   const targetGroups = override === undefined ? defaultTargets : override
@@ -107,15 +108,17 @@ function InfoComposer({ code, coach, profileId, request, setChat, load, onSend, 
     onSend()
     const pendingId = `pending-${Date.now()}-${Math.random().toString(36).slice(2)}`
     const pendingMessage = { id: pendingId, targetGroups, content: messageContent, createdAt: new Date().toISOString(), senderRole: coach ? 'coach' : 'swimmer', senderProfileId: profileId || null, sender: coach ? { displayName: 'Tränare', emoji: '🧑‍🏫' } : { displayName: 'Du', emoji: '🏊' }, pending: true }
-    if (hasImages) pendingMessage.pendingImages = attachments.images
+    if (hasImages) pendingMessage.pendingImages = attachments.images.slice(0,3).map(image=>image.preview)
     setChat((current) => ({ ...current, messages: [...(current.messages || []), pendingMessage] }))
     setContent('')
     setStatus('Skickar…')
     try {
-      const result = await request('/api/community', code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'open-chat-message', content: messageContent, ...(coach ? { targetGroups } : {}), ...(hasImages ? { images: attachments.images } : {}) }) })
+      const post = body => request('/api/community', code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      const media = hasImages ? await uploadInfoImages(attachments.images, post, setStatus) : {}
+      const result = await post({ action: 'open-chat-message', content: messageContent, ...(coach ? { targetGroups } : {}), ...(coach && important ? { important:true } : {}), ...media })
       const savedMessage = result.message || { ...pendingMessage, pending: false }
       setChat((current) => ({ ...current, messages: [...(current.messages || []).filter((item) => item.id !== pendingId && item.id !== savedMessage.id), savedMessage].sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt)) }))
-      if (coach) { attachments.clear(); setOverride(undefined); void load() }
+      if (coach) { attachments.clear(); setOverride(undefined); setImportant(false); void load() }
       setStatus('')
     } catch (error) {
       setChat((current) => ({ ...current, messages: (current.messages || []).filter((item) => item.id !== pendingId) }))
@@ -131,9 +134,17 @@ function InfoComposer({ code, coach, profileId, request, setChat, load, onSend, 
         </strong><span>Ändra</span>
       </button>
       <ImagePicker attachments={attachments} sending={sending}/>
+      <button type="button" className="info-important" aria-pressed={important} aria-label="Viktig notis"
+        title="Viktig notis" disabled={sending} onClick={() => setImportant(value => !value)}>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M5 10a7 7 0 0 1 14 0c0 4 2 5 2 7H3c0-2 2-3 2-7M10 20a2.4 2.4 0 0 0 4 0M12 7v4M12 14h.01"/>
+        </svg>
+        <span>Viktig notis</span>
+      </button>
       {active && choosing && <InfoRecipients groups={trainingGroups} targets={targetGroups}
         onClose={() => setChoosing(false)} onSelect={value => { setOverride(value); setChoosing(false) }} />}
     </div>}
+    {coach && important && <small className="info-important-note" role="status">Viktig notis för detta meddelande. Två korta vibrationer om mobilen tillåter det. På iPhone styr mobilens inställningar.</small>}
     {coach && <DraftImages attachments={attachments} sending={sending}/>}
     <div className="chat-compose-input">
       <textarea required={!hasImages} rows={2} aria-label={coach ? 'Tränarinfo till gruppen' : 'Fråga till tränarna'} maxLength={1000} value={content} readOnly={sending}

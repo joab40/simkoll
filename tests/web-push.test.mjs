@@ -59,6 +59,7 @@ test('trainer info excludes inactive recipients and the sending coach', async ()
   await deliverMessagePush({ kind: 'coach-info', id: 'message', senderCoachId: 'sender' }, async (_sub, payload) => delivered.push(JSON.parse(payload)))
   assert.deepEqual(delivered.map((entry) => entry.ownerKey).sort(), ['coach:coach', 'swimmer:active'])
   assert(delivered.every((entry) => entry.screen === 'coach-info'))
+  assert(delivered.every(entry => !entry.important))
 })
 
 test('swimmer questions only query coaches, and private events without a recipient never broadcast', async () => {
@@ -289,6 +290,17 @@ test('service worker displays push and opens or focuses only same-origin Simkoll
   handlers.push({ data: { json: () => ({ title: 'New', ownerKey: 'swimmer:a', screen: 'talks', talkId: 'talk-a' }) }, waitUntil: (promise) => { work = promise } })
   await work
   assert.equal(notifications[0][1].data.ownerKey, 'swimmer:a'); assert.equal(notifications[0][1].data.talkId, 'talk-a')
+  assert.equal(notifications[0][1].vibrate, undefined)
+  for (const [important, ownerKey, screen, expected] of [
+    [true, 'swimmer:a', 'coach-info', [180,110,180]],
+    [false, 'swimmer:a', 'coach-info', []],
+    [true, 'coach:a', 'coach-info', []],
+    [true, 'swimmer:a', 'private', []],
+  ]) {
+    handlers.push({data:{json:()=>({important, ownerKey, screen})}, waitUntil:promise=>{work=promise}})
+    await work
+    assert.deepEqual(Array.from(notifications.pop()[1].vibrate || []), expected)
+  }
   const event = { notification: { close() {}, data: { screen: 'talks', ownerKey: 'swimmer:a', talkId: 'talk-a' } }, waitUntil: (promise) => { work = promise } }
   windows = [{ url: 'https://unrelated.example/', postMessage: () => assert.fail('Wrong origin') }]
   handlers.notificationclick(event); await work
@@ -334,7 +346,14 @@ test('targeted trainer info notifies only swimmers from the selected groups', as
   }
   for (const [targetGroups, expected] of [[['svart'], ['swimmer:one']], [['svart','junior'], ['swimmer:one', 'swimmer:two']], [[], []]]) {
     const delivered = []
-    await deliverMessagePush({ kind: 'coach-info', id: 'message', targetGroups }, async (_sub, payload) => delivered.push(JSON.parse(payload).ownerKey))
+    await deliverMessagePush({ kind: 'coach-info', id: 'message', targetGroups, important:true, content:'privat text' }, async (_sub, payload, options) => {
+      const notice = JSON.parse(payload)
+      assert.equal(options.urgency,'high')
+      assert.equal(notice.important,true)
+      assert.match(notice.title,/Viktigt från tränarna/)
+      assert.doesNotMatch(payload,/privat text|svart|junior/)
+      delivered.push(notice.ownerKey)
+    })
     assert.deepEqual(delivered.sort(), expected)
   }
 })

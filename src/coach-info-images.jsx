@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { maxInfoImages, maxInfoImageBytes } from '../shared/coach-info-images.js'
+import { maxInfoImages, maxInfoImageBytes, infoImageBatchSize } from '../shared/coach-info-images.js'
 import ChatReadDialog from './chat-read-dialog.jsx'
 import './coach-info-images.css'
 
@@ -20,8 +20,17 @@ async function prepareImage(file) {
       ctx.fillStyle = 'white'
       ctx.fillRect(0,0,canvas.width,canvas.height)
       ctx.drawImage(image,0,0,canvas.width,canvas.height)
-      const data = canvas.toDataURL('image/jpeg',quality)
-      if (data.startsWith('data:image/jpeg;base64,') && data.length-23 <= maxInfoImageBytes*4/3) return data
+      const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', quality))
+      if (blob?.type === 'image/jpeg' && blob.size <= maxInfoImageBytes) {
+        // Keep only small draft previews decoded while composing a large album.
+        const scale = Math.min(1, 180 / Math.max(canvas.width, canvas.height))
+        canvas.width = Math.max(1, Math.round(canvas.width * scale))
+        canvas.height = Math.max(1, Math.round(canvas.height * scale))
+        ctx.fillStyle = 'white'
+        ctx.fillRect(0,0,canvas.width,canvas.height)
+        ctx.drawImage(image,0,0,canvas.width,canvas.height)
+        return { blob, preview:canvas.toDataURL('image/jpeg', .75) }
+      }
     }
     throw new Error('Bilden är för stor. Försök med en mindre bild.')
   } finally {
@@ -36,14 +45,17 @@ export function useInfoImages({ onStart, sending, setStatus }) {
   const busy = useRef(false)
   async function add(files) {
     if (!files.length || busy.current || sending) return
-    if (files.length+images.length>maxInfoImages) return setStatus('Du kan bifoga upp till tre bilder per meddelande.')
+    if (files.length+images.length>maxInfoImages) return setStatus(`Du kan bifoga upp till ${maxInfoImages} bilder per meddelande.`)
     onStart()
     busy.current = true
     setPreparing(true)
     setStatus('Förbereder bilder…')
     try {
       const prepared = []
-      for (const file of files) prepared.push(await prepareImage(file))
+      for (const file of files) {
+        setStatus(`Förbereder bild ${prepared.length + 1} av ${files.length}…`)
+        prepared.push(await prepareImage(file))
+      }
       setImages([...images,...prepared])
       setStatus('')
     } catch (error) { setStatus(error.message) }
@@ -68,7 +80,7 @@ export function ImagePicker({ attachments, sending }) {
       event.target.value = ''
       void attachments.add(files)
     }}/>
-    <button type="button" disabled={disabled} aria-busy={attachments.preparing} aria-label="Bifoga bilder" title="Välj upp till tre bilder eller klistra in i textfältet" onClick={()=>input.current.click()}>
+    <button type="button" disabled={disabled} aria-busy={attachments.preparing} aria-label="Bifoga bilder" title={`Välj upp till ${maxInfoImages} bilder eller klistra in i textfältet`} onClick={()=>input.current.click()}>
       <svg width="20" height="20" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round">
         <rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.6"/><path d="m3 17 5-4 3 2 5-5 5 5"/>
       </svg> Bild
@@ -79,39 +91,43 @@ export function ImagePicker({ attachments, sending }) {
 export function DraftImages({ attachments, sending }) {
   if (!attachments.images.length || sending) return null
   return <div className="info-image-draft">
-    {attachments.images.map((src,i)=><button type="button" key={i} aria-label={`Ta bort bild ${i+1}`} disabled={attachments.preparing} onClick={()=>attachments.remove(i)}>
-      <img src={src} alt=""/><span aria-hidden="true">×</span>
-    </button>)}
+    <div>{attachments.images.map(({preview},i)=><button type="button" key={i} aria-label={`Ta bort bild ${i+1}`} disabled={attachments.preparing} onClick={()=>attachments.remove(i)}>
+      <img src={preview} alt=""/><span aria-hidden="true">×</span>
+    </button>)}</div>
     <small>{attachments.images.length} / {maxInfoImages}</small>
   </div>
 }
 
-function ImageViewer({ image, filename, onClose }) {
-  const [zoom, setZoom] = useState(false)
-  const [error, setError] = useState('')
-  const share = typeof navigator.share === 'function' && navigator.canShare?.({ files:[image.file] })
-  async function save() {
-    try { await navigator.share({ files:[image.file] }) }
-    catch (err) { if (err.name!=='AbortError') setError('Det gick inte att dela. Välj Ladda ner istället.') }
-  }
-  return <ChatReadDialog title="Bild från tränarna" eyebrow="Tränarinfo" className="info-image-viewer" closeLabel="Stäng bilden" onClose={onClose}>
-    <div className="info-image-scroll" data-zoom={zoom}>
-      <img src={image.src} alt="Bifogad bild från tränarna"/>
-    </div>
-    <div className="info-image-actions">
-      <button type="button" onClick={()=>setZoom(!zoom)} aria-pressed={zoom}>{zoom ? 'Anpassa' : 'Zooma in'}</button>
-      {share && <button type="button" onClick={save}>Spara / dela</button>}
-      <a href={image.src} download={filename}>Ladda ner</a>
-    </div>
-    {error && <p role="alert">{error}</p>}
-  </ChatReadDialog>
+function encodeImage({blob}) {
+  return new Promise((resolve,reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(reader.result)
+    reader.onerror = () => reject(new Error('Bilden kunde inte läsas. Försök igen.'))
+    reader.readAsDataURL(blob)
+  })
 }
 
-function InfoImage({ id, index, request, code, active }) {
-  const host = useRef(null)
+export async function uploadInfoImages(images, post, setStatus) {
+  const imageCount = images.length
+  if (imageCount <= infoImageBatchSize) return { images:await Promise.all(images.map(encodeImage)) }
+  let uploadId
+  for (let offset=0; offset<imageCount; offset+=infoImageBatchSize) {
+    const batch = images.slice(offset,offset+infoImageBatchSize)
+    setStatus(`Laddar upp bilder · ${offset} av ${imageCount} klara…`)
+    const result = await post({ action:'upload-info-images', uploadId, imageCount, offset, images:await Promise.all(batch.map(encodeImage)) })
+    if (!result.uploadId || (uploadId && uploadId !== result.uploadId) || result.uploaded !== offset+batch.length) {
+      throw new Error('Uppladdningen avbröts. Försök igen.')
+    }
+    uploadId = result.uploadId
+  }
+  setStatus(`Alla ${imageCount} bilder uppladdade. Skickar…`)
+  return {uploadId,imageCount}
+}
+
+// Only the three visible tiles and the current viewer image need object URLs.
+function useInfoImage({id, index, request, code, active}, host) {
   const [image,setImage] = useState(null)
   const [failed,setFailed] = useState(false)
-  const [open,setOpen] = useState(false)
   const filename = `Simkoll-${id.slice(0,8)}-${index+1}.jpg`
   useEffect(()=>{
     if (!active || image || failed) return
@@ -126,7 +142,7 @@ function InfoImage({ id, index, request, code, active }) {
         setImage({file,src:URL.createObjectURL(file)})
       } catch { if (!signal.aborted) setFailed(true) }
     }
-    if (!window.IntersectionObserver) {
+    if (!host || !window.IntersectionObserver) {
       void load()
       return ()=>controller.abort()
     }
@@ -135,20 +151,94 @@ function InfoImage({ id, index, request, code, active }) {
     }, {root:host.current.closest('.open-chat-messages'), rootMargin:'160px'})
     observer.observe(host.current)
     return ()=>{ observer.disconnect(); controller.abort() }
-  },[active,code,failed,filename,id,image,index,request])
+  },[active,code,failed,filename,host,id,image,index,request])
   useEffect(()=>()=>{ if (image) URL.revokeObjectURL(image.src) },[image])
+  return { image, failed, retry:()=>setFailed(false), fail:()=>{setImage(null);setFailed(true)} }
+}
+
+function AlbumSlide({initial, ...props}) {
+  const {image:loaded, failed, retry, fail} = useInfoImage({...props,active:!initial})
+  const image = initial || loaded
+  const [zoom, setZoom] = useState(false)
+  const [error, setError] = useState('')
+  if (failed) return <button type="button" className="secondary-button" onClick={retry}>Försök hämta bilden igen</button>
+  if (!image) return <div className="info-image-loading" role="status">Hämtar bild…</div>
+  const share = typeof navigator.share === 'function' && navigator.canShare?.({ files:[image.file] })
+  async function save() {
+    try { await navigator.share({ files:[image.file] }) }
+    catch (err) { if (err.name!=='AbortError') setError('Det gick inte att dela. Välj Ladda ner istället.') }
+  }
+  return <>
+    <div className="info-image-scroll" data-zoom={zoom}>
+      <img src={image.src} alt={`Bild ${props.index+1} från tränarna`} onError={fail}/>
+    </div>
+    <div className="info-image-actions">
+      <button type="button" onClick={()=>setZoom(!zoom)} aria-pressed={zoom}>{zoom ? 'Anpassa' : 'Zooma in'}</button>
+      {share && <button type="button" onClick={save}>Spara / dela</button>}
+      <a href={image.src} download={image.file.name}>Ladda ner</a>
+    </div>
+    {error && <p role="alert">{error}</p>}
+  </>
+}
+
+function ImageViewer({ count, onClose, start, ...props }) {
+  const [index,setIndex] = useState(start.index)
+  const touch = useRef(null)
+  const move = delta => setIndex(current=>Math.min(count-1,Math.max(0,current+delta)))
+  useEffect(()=>{
+    const keydown = event=>{
+      if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
+        event.preventDefault()
+        move(event.key === 'ArrowRight' ? 1 : -1)
+      }
+    }
+    window.addEventListener('keydown',keydown)
+    return ()=>window.removeEventListener('keydown',keydown)
+  },[count])
+  return <ChatReadDialog title="Bild från tränarna" eyebrow="Tränarinfo" className="info-image-viewer" closeLabel="Stäng bilden" onClose={onClose}>
+    {count > 1 && <div className="info-album-nav">
+      <button type="button" disabled={index===0} onClick={()=>move(-1)}>← Föregående</button>
+      <strong aria-live="polite">{index+1} / {count}</strong>
+      <button type="button" disabled={index===count-1} onClick={()=>move(1)}>Nästa →</button>
+    </div>}
+    <div onTouchStart={event=>{
+      touch.current = event.touches.length===1 && event.target.closest('.info-image-scroll[data-zoom=false]') ? event.touches[0] : null
+    }} onTouchEnd={event=>{
+      if (!touch.current) return
+      const dx = event.changedTouches[0].clientX - touch.current.clientX
+      const dy = event.changedTouches[0].clientY - touch.current.clientY
+      if (Math.abs(dx)>50 && Math.abs(dx)>Math.abs(dy)*1.5) move(dx<0 ? 1 : -1)
+      touch.current = null
+    }}>
+      <AlbumSlide key={index} {...props} index={index} initial={index===start.index ? start.image : null}/>
+    </div>
+  </ChatReadDialog>
+}
+
+function InfoImage({extra, onOpen, ...props}) {
+  const host = useRef(null)
+  const {image,failed,retry,fail} = useInfoImage(props,host)
+  const label = extra ? `Öppna bild ${props.index+1} och ${extra} till` : `Förstora bild ${props.index+1}`
   return <div ref={host}>
-    <button type="button" aria-label={failed ? 'Försök hämta bilden igen' : `Förstora bild ${index+1}`} aria-haspopup="dialog"
-      disabled={!image && !failed} onClick={()=>failed ? setFailed(false) : setOpen(true)}>
-      {failed ? 'Försök igen' : image ? <img src={image.src} alt="" decoding="async" onError={()=>{setImage(null);setFailed(true)}}/> : 'Hämtar…'}
+    <button type="button" aria-label={failed ? 'Försök hämta bilden igen' : label} aria-haspopup="dialog"
+      disabled={!image && !failed} onClick={()=>failed ? retry() : onOpen({index:props.index,image})}>
+      {failed ? 'Försök igen' : image ? <img src={image.src} alt="" decoding="async" onError={fail}/> : 'Hämtar…'}
+      {extra>0 && image && <span className="info-album-extra">+{extra}</span>}
     </button>
-    {active && open && image && <ImageViewer image={image} filename={filename} onClose={()=>setOpen(false)}/>}
   </div>
 }
 
-export function InfoImages({ item, code, request, active }) {
-  if (item.pendingImages?.length) return <div className="info-image-grid">{item.pendingImages.map((src,i)=><img key={i} src={src} alt="Bifogad bild"/>)}</div>
+export function InfoImages({ item, code, request, active, compact = false }) {
+  const [start,setStart] = useState(null)
+  useEffect(()=>{ if (!active) setStart(null) },[active])
+  if (item.pendingImages?.length) return <div className="info-image-grid">{item.pendingImages.slice(0,3).map((src,i)=><img key={i} src={src} alt="Bifogad bild"/>)}</div>
   if (!item.imageCount) return null
-  return <div className="info-image-grid">{Array.from({length:item.imageCount},(_,index)=>
-    <InfoImage key={index} id={item.id} {...{code,request,index,active}}/>)}</div>
+  const count = item.imageCount
+  const visible = Math.min(count, compact ? 1 : 3)
+  const props = {code,request,id:item.id}
+  return <>
+    <div className={compact ? 'info-image-grid info-home-thumbnail' : 'info-image-grid'}>{Array.from({length:visible},(_,index)=>
+      <InfoImage key={index} {...props} index={index} active={active} extra={index===visible-1 ? count-visible : 0} onOpen={setStart}/>)}</div>
+    {active && start && <ImageViewer {...props} count={count} start={start} onClose={()=>setStart(null)}/>}
+  </>
 }

@@ -1,4 +1,5 @@
 import test from 'node:test'
+import {readFile} from 'node:fs/promises'
 import assert from 'node:assert/strict'
 import { createApiRequest } from '../src/api-request.js'
 
@@ -9,7 +10,7 @@ process.env.SUPABASE_SECRET_KEY = 'fixture'
 process.env.OPENAI_API_KEY = 'fixture'
 const {default:handler} = await import('../api/community.js')
 const {loadInfoChannel} = await import('../server/community-channels.js')
-const {decodeInfoImages} = await import('../server/coach-info-images.js')
+const {decodeInfoImages,cleanExpiredInfoUploads} = await import('../server/coach-info-images.js')
 const profile = {id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',training_group:'svart'}
 const settings = {openChat:{enabled:true}}
 // Minimal segment headers for the server checks. No personal images.
@@ -25,7 +26,23 @@ const request = async ({coach=true,body,query={}}={})=>{
 function mock(t) {
   const state={files:new Map(), row:null, viewer:{...profile}, reads:0, moderation:[]}
   t.mock.method(globalThis,'fetch',async (url,options={})=>{
-    const {pathname}=new URL(url)
+    const {pathname,searchParams}=new URL(url)
+    if (pathname.endsWith('/coach_info_uploads')) {
+      if (options.method==='POST') state.draft={...JSON.parse(options.body), uploaded:0}
+      if (options.method==='DELETE') { state.draft=null; return Response.json([]) }
+      if (searchParams.has('order')) return Response.json(state.expired && state.draft ? [state.draft] : [])
+      if (!state.draft || !['owner_key','image_count','uploaded','id'].every(key=>searchParams.get(key)==='eq.'+state.draft[key])) return Response.json([])
+      if (options.method==='PATCH') Object.assign(state.draft,JSON.parse(options.body))
+      return Response.json([state.draft])
+    }
+    if (pathname.endsWith('/publish_coach_info_album')) {
+      const {p_owner,p_id,p_count,p_content,p_groups}=JSON.parse(options.body)
+      const d=state.draft
+      if (!d || d.owner_key!==p_owner || d.id!==p_id || d.uploaded!==p_count || d.image_count!==p_count) return Response.json([])
+      state.row={id:p_id,content:p_content,sender_role:'coach',visibility:'group',target_groups:p_groups,image_count:p_count}
+      state.draft=null
+      return Response.json([state.row])
+    }
     if (pathname==='/v1/moderations') {
       state.moderation.push(JSON.parse(options.body).input)
       return Response.json({results:[{flagged:false}]})
@@ -128,4 +145,98 @@ test('binary image requests keep authentication and parse errors as JSON',async(
   assert.equal(blob.type,'image/jpeg')
   assert.equal(blob.size,jpeg.length)
   await assert.rejects(api('missing','demo',{responseType:'blob'}),/Saknas/)
+})
+
+test('24 images arrive in order as one scoped announcement with a single publication',async t=>{
+  const state=mock(t)
+  const batch={action:'upload-info-images',imageCount:24,offset:0,images:[image,image,image]}
+  assert.equal((await request({body:batch,coach:false})).code,403)
+  for(const imageCount of [0,3,25,100,'24']) assert.equal((await request({body:{...batch,imageCount}})).code,400)
+  const final={action:'open-chat-message',imageCount:24,targetGroups:['svart']}
+  for (let offset=0;offset<24;offset+=3) {
+    const result=await request({body:{...batch,offset,uploadId:final.uploadId}})
+    assert.equal(result.code,200)
+    final.uploadId=result.value.uploadId
+    assert.equal(result.value.uploaded,offset+3)
+    assert.equal(state.files.size,offset+3)
+    assert.equal(state.row,null)
+    if (offset===0) {
+      assert.equal((await request({body:final})).code,409)
+      assert.equal((await request({body:{...batch,offset:6,uploadId:final.uploadId}})).code,409)
+      assert.equal((await request({body:{...batch,offset:3,uploadId:profile.id}})).code,409)
+      assert.equal((await request({body:{...final,images:[image]}})).code,400)
+    }
+  }
+  assert.equal((await request({body:final,coach:false})).code,403)
+  assert.equal((await request({body:{...final,targetGroups:['inactive']}})).code,400)
+  const sent=await request({body:final})
+  assert.equal(sent.code,201)
+  assert.equal(sent.value.message.content,'📷 24 bilder')
+  assert.equal(sent.value.message.imageCount,24)
+  assert.equal((await request({body:final})).code,409)
+  assert.deepEqual(state.row.target_groups,['svart'])
+  const read=index=>request({coach:false,query:{infoImage:final.uploadId,index}})
+  assert.deepEqual((await read('23')).value,jpeg)
+  for (const index of ['24','00','-1','1.5','2e1']) assert.equal((await read(index)).code,404)
+  state.viewer.training_group='orange'
+  assert.equal((await read('23')).code,404)
+  assert.equal(state.reads,1)
+  await request({body:{action:'delete-open-chat-message',id:final.uploadId}})
+  assert.equal(state.files.size,0)
+})
+
+test('incomplete uploads stay private, expired drafts are cleaned up and short last batches work',async t=>{
+  const state=mock(t)
+  const batch={action:'upload-info-images',imageCount:4,offset:0,images:[image,image,image]}
+  state.failUpload=true
+  assert.equal((await request({body:batch})).code,503)
+  assert.equal(state.files.size,2)
+  assert.equal(state.row,null)
+  await cleanExpiredInfoUploads()
+  assert.equal(state.files.size,2)
+  state.expired=true
+  await cleanExpiredInfoUploads()
+  assert.equal(state.files.size,0)
+  assert.equal(state.draft,null)
+  state.failUpload=false
+  const {uploadId}=(await request({body:batch})).value
+  assert.equal((await request({body:{...batch,uploadId,offset:3}})).code,400)
+  assert.equal((await request({body:{...batch,uploadId,offset:3,images:[image]}})).code,200)
+  const sent=await request({body:{action:'open-chat-message',uploadId,imageCount:4,content:'Grenordning'}})
+  assert.equal(sent.code,201)
+  assert.deepEqual(state.moderation,['Grenordning'])
+  await cleanExpiredInfoUploads()
+  assert.equal(state.files.size,4)
+})
+
+test('SQL 175 upgrades the inline limit, enforces owner, completion and expiry, and publishes only once', {skip:!process.env.SIMKOLL_PGLITE_MODULE}, async t=>{
+  const {PGlite}=await import(process.env.SIMKOLL_PGLITE_MODULE)
+  const db=new PGlite()
+  t.after(()=>db.close())
+  await db.exec(`create role anon; create role authenticated; create role service_role bypassrls;
+    create schema storage;
+    create table storage.buckets(id text primary key,name text,public boolean,file_size_limit int,allowed_mime_types text[]);
+    create table public.open_chat_messages(id uuid primary key,sender_role text,visibility text,target_groups text[],content text check(length(content)>0));
+    grant all on public.open_chat_messages to service_role;`)
+  const sql=name=>readFile(new URL('../supabase/migrations/'+name+'.sql',import.meta.url),'utf8')
+  await db.exec(await sql('173_coach_info_images'))
+  const upgrade=await sql('175_coach_info_albums')
+  await db.exec(upgrade)
+  await db.exec(upgrade)
+  const publish=(owner='coach1',content='Hej')=>db.query("select * from publish_coach_info_album($1,$2,24,$3,array['svart'])",[profile.id,owner,content])
+  await db.exec('set role authenticated')
+  await assert.rejects(publish(),{code:'42501'})
+  await db.exec('set role service_role')
+  await db.query("insert into coach_info_uploads(id,owner_key,image_count) values ($1,'coach1',24)",[profile.id])
+  assert.equal((await publish()).rows.length,0)
+  await db.exec("update coach_info_uploads set uploaded=24,expires_at=now()-interval '1 minute'")
+  assert.equal((await publish()).rows.length,0)
+  await db.exec("update coach_info_uploads set expires_at=now()+interval '1 hour'")
+  assert.equal((await publish('coach2')).rows.length,0)
+  await assert.rejects(publish('coach1',''),{code:'23514'})
+  assert.equal((await publish()).rows[0].image_count,24)
+  assert.equal((await publish()).rows.length,0)
+  await assert.rejects(db.exec("update open_chat_messages set image_count=25"),{code:'23514'})
+  await assert.rejects(db.exec("update open_chat_messages set sender_role='swimmer'"),{code:'23514'})
+  await assert.rejects(db.exec("update open_chat_messages set visibility='coaches'"),{code:'23514'})
 })

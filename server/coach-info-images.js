@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { maxInfoImages, maxInfoImageBytes } from '../shared/coach-info-images.js'
+import { maxInfoImages, infoImageBatchSize, maxInfoImageBytes } from '../shared/coach-info-images.js'
 import { visibleInfo } from './coach-info-audience.js'
 import { supabaseRequest, supabaseStorageRequest } from './supabase.js'
 import { decodeExerciseImage } from './strength-images.js'
@@ -33,7 +33,7 @@ function validJpeg(bytes) {
 }
 
 export function decodeInfoImages(images = []) {
-  if (!Array.isArray(images) || images.length > maxInfoImages) throw new Error('Bifoga högst tre bilder.')
+  if (!Array.isArray(images) || images.length > infoImageBatchSize) throw new Error('Ladda upp högst tre bilder åt gången.')
   return images.map(value => {
     const {mime,bytes} = decodeExerciseImage(value)
     if (mime !== 'image/jpeg' || !validJpeg(bytes)) {
@@ -49,20 +49,29 @@ export async function removeInfoImages(rows) {
     const result = await supabaseStorageRequest(`object/${bucket}`, {
       method:'DELETE', headers:json, body:JSON.stringify({prefixes:paths.slice(i,i+100)}),
     }).catch(()=>null)
-    if (!result?.ok) console.warn('coach_info_images/cleanup_failed')
+    if (!result?.ok) { console.warn('coach_info_images/cleanup_failed'); return false }
   }
+  return true
+}
+
+async function checkPrivateBucket() {
+  const storage = await supabaseStorageRequest(`bucket/${bucket}`)
+  if (!storage.ok || (await storage.json()).public !== false) throw invalidStorage('Bildlagringen är inte klar. Kontakta klubbens administratör.')
+}
+
+async function uploadBatch(id, offset, images) {
+  const uploads = await Promise.allSettled(images.map((body,i) =>
+    supabaseStorageRequest(`object/${bucket}/${id}/${offset+i}.jpg`, {
+      method:'POST', headers:{'Content-Type':'image/jpeg','x-upsert':'false'}, body,
+    })))
+  return uploads.every(upload => upload.value?.ok)
 }
 
 export async function insertInfoMessage(row, images) {
   if (images.length) {
-    const storage = await supabaseStorageRequest(`bucket/${bucket}`)
-    if (!storage.ok || (await storage.json()).public !== false) throw invalidStorage('Bildlagringen är inte klar. Kontakta klubbens administratör.')
+    await checkPrivateBucket()
     row = {...row,id:randomUUID(),image_count:images.length}
-    const uploads = await Promise.allSettled(pathsFor(row).map((path,i) =>
-      supabaseStorageRequest(`object/${bucket}/${path}`, {
-        method:'POST', headers:{'Content-Type':'image/jpeg','x-upsert':'false'}, body:images[i],
-      })))
-    if (uploads.some(upload=>!upload.value?.ok)) {
+    if (!await uploadBatch(row.id, 0, images)) {
       await removeInfoImages([row])
       throw invalidStorage('Bilderna kunde inte laddas upp. Försök igen.')
     }
@@ -79,7 +88,7 @@ export async function insertInfoMessage(row, images) {
 
 // Only serve images for a still-visible announcement. Never accept paths from the client.
 export async function readInfoImage(id, index, role, viewer) {
-  if (typeof index!=='string' || !/^[0-2]$/.test(index) || typeof id!=='string' || !idPattern.test(id) || (role!=='coach' && (role!=='swimmer' || !viewer?.id))) return null
+  if (typeof index!=='string' || !/^(0|[1-9]\d?)$/.test(index) || Number(index) >= maxInfoImages || typeof id!=='string' || !idPattern.test(id) || (role!=='coach' && (role!=='swimmer' || !viewer?.id))) return null
   const result = await supabaseRequest(`open_chat_messages?id=eq.${id}&deleted_at=is.null&select=id,image_count,sender_role,visibility,target_groups,deleted_at&limit=1`)
   if (!result.ok) throw new Error('Image lookup failed')
   const [row] = await result.json()
@@ -90,4 +99,70 @@ export async function readInfoImage(id, index, role, viewer) {
   if (image.status===404) return null
   if (!image.ok) throw new Error('Image fetch failed')
   return Buffer.from(await image.arrayBuffer())
+}
+
+const albumError = (status, message) => Object.assign(new Error(message), { status })
+const staleAlbum = () => albumError(409, 'Bilduppladdningen är ofullständig eller har gått ut. Kontrollera chatten innan du försöker igen.')
+export function validAlbum(uploadId, imageCount) {
+  return typeof uploadId === 'string' && idPattern.test(uploadId) && Number.isInteger(imageCount)
+    && imageCount > infoImageBatchSize && imageCount <= maxInfoImages
+}
+
+export async function stageInfoImages({ uploadId, imageCount, offset, images }, owner) {
+  const id = offset === 0 && uploadId === undefined ? randomUUID() : uploadId
+  if (!validAlbum(id, imageCount) || !Number.isInteger(offset) || offset < 0 || offset >= imageCount
+      || offset % infoImageBatchSize !== 0 || !Array.isArray(images)
+      || images.length !== Math.min(infoImageBatchSize, imageCount-offset)) {
+    throw albumError(400, 'Ogiltigt antal bilder eller fel ordning på uppladdningen.')
+  }
+  let batch
+  try { batch = decodeInfoImages(images) }
+  catch (error) { throw albumError(400, error.message) }
+  const filter = 'coach_info_uploads?id=eq.' + id + '&owner_key=eq.' + encodeURIComponent(owner)
+    + '&uploaded=eq.' + offset + '&image_count=eq.' + imageCount + '&expires_at=gt.' + encodeURIComponent(new Date().toISOString())
+  if (offset === 0) {
+    const settings = await supabaseRequest('app_settings?setting_key=eq.webapp&select=setting_value&limit=1')
+    if (!settings.ok || (await settings.json())[0]?.setting_value?.openChat?.enabled !== true) {
+      throw albumError(403, 'Tränarinfo är avstängt.')
+    }
+    const created = await supabaseRequest('coach_info_uploads', {
+      method:'POST', body:JSON.stringify({id, owner_key:owner, image_count:imageCount}),
+    })
+    if (!created.ok) throw invalidStorage('Kunde inte starta bilduppladdningen. Kontrollera att SQL 175 är körd.')
+  } else {
+    const current = await supabaseRequest(filter + '&select=id')
+    if (!current.ok || !(await current.json()).length) throw staleAlbum()
+  }
+  await checkPrivateBucket()
+  if (!await uploadBatch(id, offset, batch)) throw invalidStorage('Uppladdningen avbröts. Bilderna finns kvar i utkastet.')
+  const uploaded = offset + batch.length
+  const result = await supabaseRequest(filter, {
+    method:'PATCH', headers:{Prefer:'return=representation'}, body:JSON.stringify({uploaded}),
+  })
+  if (!result.ok || !(await result.json()).length) throw staleAlbum()
+  return {uploadId:id, uploaded}
+}
+
+export async function publishInfoAlbum({uploadId, imageCount}, owner, content, targetGroups) {
+  const result = await supabaseRequest('rpc/publish_coach_info_album', {
+    method:'POST', body:JSON.stringify({
+      p_id:uploadId, p_owner:owner, p_count:imageCount, p_content:content, p_groups:targetGroups ?? null,
+    }),
+  })
+  if (!result.ok) throw invalidStorage('Meddelandet kunde inte sparas. Försök igen.')
+  const [message] = await result.json()
+  if (!message) throw staleAlbum()
+  return message
+}
+
+// Published rows are atomically removed from the queue. Allow outstanding uploads
+// to finish before cleanup and keep the queue entry on a Storage failure.
+export async function cleanExpiredInfoUploads() {
+  const cutoff = encodeURIComponent(new Date(Date.now() - 10*60*1000).toISOString())
+  const expired = await supabaseRequest('coach_info_uploads?expires_at=lt.' + cutoff + '&select=id,image_count&order=expires_at&limit=40')
+  if (!expired.ok) throw new Error('Album cleanup unavailable')
+  const rows = await expired.json()
+  if (!rows.length || !await removeInfoImages(rows)) return
+  const removed = await supabaseRequest('coach_info_uploads?id=in.(' + rows.map(row=>row.id).join(',') + ')', {method:'DELETE'})
+  if (!removed.ok) throw new Error('Album cleanup incomplete')
 }

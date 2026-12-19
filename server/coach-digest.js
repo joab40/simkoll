@@ -1,3 +1,4 @@
+import { cleanExpiredInfoUploads } from './coach-info-images.js'
 import { sendJson, supabaseRequest } from './supabase.js'
 import { readPushSettings, sendDevicePush, vapidDetails } from './web-push.js'
 import { buildBriefing, loadBriefing } from './coach-briefing.js'
@@ -9,6 +10,7 @@ export async function deliverCoachDigest(request, response) {
       request.headers.authorization !== 'Bearer ' + process.env.CRON_SECRET) {
     return sendJson(response, 401, { error: 'Unauthorized' })
   }
+  await cleanExpiredInfoUploads().catch(() => console.warn('coach_info_images/expired_cleanup_failed'))
   try {
     if (!vapidDetails() || !(await readPushSettings()).enabled) return sendJson(response, 200, { sent: 0 })
     const today = stockholmActivityDay()

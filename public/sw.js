@@ -8,6 +8,8 @@ self.addEventListener('push', (event) => {
     body: payload.body || 'Du har fått ett nytt meddelande. Öppna Simkoll för att läsa.',
     icon: '/assets/simkoll-192.png', badge: '/assets/simkoll-192.png',
     tag: payload.tag || 'simkoll-message',
+    ...(payload.important === true && payload.screen === 'coach-info' && String(payload.ownerKey).startsWith('swimmer:')
+      ? { vibrate: [180, 110, 180] } : {}),
     data: { screen: payload.screen || 'home', ownerKey: payload.ownerKey || '', talkId: payload.talkId || null, groupId: payload.groupId || null },
   }))
 })

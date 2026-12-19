@@ -12,6 +12,44 @@ nya citerade tränarsvar införs (publiceringsschemat saknar sådana fält).
 Tränarna kan ta bort offentliga tränarmeddelanden med samma RADERA-bekräftelse
 som tidigare. Tränarinfo och privata svar behåller befintliga serveråtgärder.
 
+## Bilder i Tränarinfo
+
+Tränare kan välja eller klistra in upp till 24 bilder i ett enda meddelande.
+Bläddra i förhandsraden för att ta bort en viss bild före sändning.
+En mottagare ser upp till tre bilder i chatten. Öppna en bild och svep,
+använd piltangenterna eller välj Föregående och Nästa. Zoom, nedladdning
+och delning gäller den bild som visas.
+
+Kör [SQL 175](../supabase/migrations/175_coach_info_albums.sql) efter SQL 173
+före driftsättning. Lagringen är fortsatt privat. Behörigheten kontrolleras
+mot meddelandet och aktuell grupp vid varje bildhämtning.
+
+Webbläsaren gör JPEG-filer på högst 900 kB och små förhandsbilder, en i taget.
+Upp till tre bilder skickas direkt. Större album laddas upp i omgångar om tre
+för att hålla varje anrop under [Vercels gräns](https://vercel.com/docs/functions/limitations).
+Vid 24 bilder blir det högst 21,6 MB i lagringen och cirka 28,8 MB för själva
+bilddatan under uppladdningen med base64. Mottagare och text kontrolleras
+vid publicering. Databasen förbrukar uppladdningen och sparar meddelandet
+i samma transaktion. Först därefter köas en push för meddelandet.
+
+Ofullständiga uppladdningar förfaller efter en timme. Daglig städning körs
+med den befintliga schemalagda tränarsammanfattningen. Kontrollera att
+`CRON_SECRET` är konfigurerad och att jobbet körs. Städningen har tio minuters
+marginal för pågående anrop och försöker igen vid lagringsfel. Lokala utkast
+försvinner om sidan laddas om.
+
+På simmarens startsida visas den första bilden och antalet ytterligare
+bilder. Hela albumet kan öppnas direkt från kortet.
+
+## Viktig notis
+
+Klockan bredvid Bild gäller ett utskick och är avstängd från början.
+Mottagarurvalet och befintliga notisinställningar gäller även vid hög prioritet.
+Notisen har en särskild rubrik. Simkoll begär två korta vibrationer för
+simmarnas enheter som stöder [vibrationsmönster](https://developer.mozilla.org/en-US/docs/Web/API/ServiceWorkerRegistration/showNotification).
+På [iPhone styr systemets inställningar](https://support.apple.com/sv-se/guide/iphone/iph07c867f28/27/ios/27).
+Markeringen gäller pushnotisen och sparas inte i meddelandehistoriken.
+
 ## Laddning och latens
 
 Tidigare laddade två komponenter samma kompletta `/api/community`-svar: även

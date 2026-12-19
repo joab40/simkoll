@@ -1,4 +1,4 @@
-import { decodeInfoImages, insertInfoMessage, readInfoImage, removeInfoImages } from '../server/coach-info-images.js'
+import { decodeInfoImages, insertInfoMessage, readInfoImage, removeInfoImages, stageInfoImages, validAlbum, publishInfoAlbum } from '../server/coach-info-images.js'
 import { infoImageLabel } from '../shared/coach-info-images.js'
 import { infoChannelQuery, visibleInfo, resolveInfoAudience } from '../server/coach-info-audience.js'
 import { waitUntil } from '@vercel/functions'
@@ -276,7 +276,16 @@ export default async function handler(request, response) {
   if (!await guardCoachSession(request, response)) return
   const code = String(request.headers['x-simkoll-code'] || '')
   const role = getRole(code)
-  if (request.body?.action === 'open-chat-message' && request.body.images !== undefined && role !== 'coach') {
+  const albumOwner = () => coachFromRequest(request)?.sub || 'legacy'
+  if (request.method === 'POST' && request.body?.action === 'upload-info-images') {
+    if (role !== 'coach') return sendJson(response, 403, { error: 'Endast tränare kan bifoga bilder i Tränarinfo.' })
+    try {
+      return sendJson(response, 200, await stageInfoImages(request.body, albumOwner()))
+    } catch (error) {
+      return sendJson(response, error.status || 503, { error: error.status ? error.message : 'Bilderna kunde inte laddas upp. Försök igen.' })
+    }
+  }
+  if (request.body?.action === 'open-chat-message' && (request.body.images !== undefined || request.body.uploadId !== undefined || request.body.imageCount !== undefined) && role !== 'coach') {
     return sendJson(response, 403, { error: 'Endast tränare kan bifoga bilder i Tränarinfo.' })
   }
   if (request.method === 'POST' && request.body?.action === 'propose-private-reply' && role !== 'coach') return sendJson(response,403,{error:'Endast tränaren kan skapa svarsförslag.'})
@@ -571,11 +580,16 @@ export default async function handler(request, response) {
         return sendJson(response, 200, { ok: true })
       }
       if (request.body?.action === 'open-chat-message') {
+        const album = request.body.uploadId !== undefined || request.body.imageCount !== undefined
+        if (album && (request.body.images !== undefined || !validAlbum(request.body.uploadId, request.body.imageCount))) {
+          return sendJson(response, 400, { error: 'Ogiltigt bildalbum.' })
+        }
         let images
         try { images = decodeInfoImages(request.body.images) }
         catch (error) { return sendJson(response, 400, { error: error.message }) }
         const caption = String(request.body?.content || '').trim()
-        const content = caption || (images.length ? infoImageLabel(images.length) : '')
+        const imageCount = album ? request.body.imageCount : images.length
+        const content = caption || (imageCount ? infoImageLabel(imageCount) : '')
         if (!content || content.length > 1000) return sendJson(response, 400, { error: 'Meddelandet måste vara 1–1000 tecken.' })
         const [moderation, enabledResult, targetGroups] = await Promise.all([
           caption ? moderateCustomPep(request, caption) : { allowed: true },
@@ -588,12 +602,14 @@ export default async function handler(request, response) {
         if (settings.openChat?.enabled !== true) return sendJson(response, 403, { error: 'Den öppna chatten är avstängd av tränarna.' })
         let message
         try {
-          message = await insertInfoMessage({ sender_role: 'coach', visibility: 'group', target_groups: targetGroups, content }, images)
+          message = album
+            ? await publishInfoAlbum(request.body, albumOwner(), content, targetGroups)
+            : await insertInfoMessage({ sender_role: 'coach', visibility: 'group', target_groups: targetGroups, content }, images)
         } catch (error) {
-          return sendJson(response, 503, { error: error.status === 503 ? error.message : 'Kunde inte bekräfta att meddelandet skickades. Kontrollera chatten innan du försöker igen.' })
+          return sendJson(response, error.status || 503, { error: error.status ? error.message : 'Kunde inte bekräfta att meddelandet skickades. Kontrollera chatten innan du försöker igen.' })
         }
-        queueMessagePush({ kind: 'coach-info', id: message.id, targetGroups, senderCoachId: coachFromRequest(request)?.sub })
-        return sendJson(response, 201, { ok: true, message: { id: message.id, targetGroups, ...(images.length ? { imageCount: images.length } : {}), content: message.content, createdAt: message.created_at, senderRole: 'coach', senderProfileId: null, sender: { displayName: 'Tränare', emoji: '🧑‍🏫' }, engagement: { seenCount: 0, likeCount: 0, seen: false, liked: false } } })
+        queueMessagePush({ kind: 'coach-info', id: message.id, targetGroups, senderCoachId: coachFromRequest(request)?.sub, important: request.body.important === true })
+        return sendJson(response, 201, { ok: true, message: { id: message.id, targetGroups, ...(imageCount ? { imageCount } : {}), content: message.content, createdAt: message.created_at, senderRole: 'coach', senderProfileId: null, sender: { displayName: 'Tränare', emoji: '🧑‍🏫' }, engagement: { seenCount: 0, likeCount: 0, seen: false, liked: false } } })
       }
       if (request.body?.action === 'delete-open-chat-message') {
         const id = String(request.body?.id || '')

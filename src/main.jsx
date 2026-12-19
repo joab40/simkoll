@@ -33,6 +33,7 @@ import { CoachCategorizedCard, CoachCategoryProvider, CoachCategoryLoadError, re
 import CoachAccountList from './coach-account-list.jsx'
 import { competitionIncludesSwimmer } from '../shared/competition-participation.js'
 import { chatBackgroundUrl } from './chat-background.js'
+import { infoImageLabel } from '../shared/coach-info-images.js'
 import { deferredPanel, lazyPanel } from './deferred-panel.jsx'
 import { createVisibleRefresh, startVisiblePolling } from './visible-refresh.js'
 import { attendanceFromCheckins } from './attendance.js'
@@ -1684,6 +1685,8 @@ function SwimmerHeroCarousel({ children, enabled, initialIndex = 0, infoRequest,
   </div>
 }
 
+const HomeInfoImages = React.lazy(() => import('./coach-info-images.jsx').then(module => ({ default: module.InfoImages })))
+
 function OpenChatCard({ data, code, setData, error = false, onOpen, channel = 'coach' }) {
   const chat = data?.openChat
   const isPep = channel === 'pep'
@@ -1699,9 +1702,25 @@ function OpenChatCard({ data, code, setData, error = false, onOpen, channel = 'c
   const background = chatBackgroundUrl(chat?.backgroundImage || '/assets/open-chat-bg-teal.png')
   return <section className="open-chat-card hero-coach-preview" style={{ backgroundImage: `linear-gradient(rgba(239,250,247,.88),rgba(255,253,248,.94)),url(${background})` }}>
     <div><p className="eyebrow">{isPep ? 'Tillsammans i gruppen' : 'Från tränarna'}</p><h2>{isPep ? 'Peppflödet 🙌' : 'Info från tränarna 💬'}</h2><p>{isPep ? 'Peppa varandra, fråga och snacka simning.' : 'Träningsinfo, samlingar och hälsningar.'}</p></div>
-    {messages.length > 0 ? <div className="open-chat-preview" ref={preview}>{messages.map((item) => <article key={`${item.type || 'chat'}-${item.id}`} className={item.thread ? 'trainer-private-preview' : undefined} data-open-chat-view={trackViews && item.engagement ? item.id : undefined}><span aria-hidden="true">{isPep ? (item.sender?.emoji || '🧑‍🏫') : '🧑‍🏫'}</span><div><strong className={item.thread ? 'trainer-private-label' : undefined}>{item.thread ? '🔒 Privat till dig · Tränare' : item.sender?.displayName || 'Tränare'}</strong><p>{item.content}</p><div className="open-chat-preview-meta"><small>{formatFeedDate(item.createdAt)}</small>
-      {item.thread && <button type="button" className="text-button trainer-preview-open" aria-haspopup="dialog" onClick={() => onOpen?.(item.thread)}>Öppna dialog →</button>}
-      {!isPep && item.engagement && <small className="open-chat-preview-seen" aria-label={`Sett av ${item.engagement.seenCount} simmare`}>Sett av {item.engagement.seenCount}</small>}</div></div></article>)}</div> : <p className="open-chat-empty" role="status">{error ? 'Kunde inte hämta meddelanden just nu.' : !chat ? 'Laddar meddelanden…' : isPep ? 'Bli först med en hälsning till gruppen!' : 'Inga meddelanden från tränarna ännu.'}</p>}
+    {messages.length > 0 ? <div className="open-chat-preview" ref={preview}>{messages.map(item => {
+      const hasImages = !isPep && !item.thread && item.senderRole === 'coach' && item.imageCount > 0
+      return <article key={`${item.type || 'chat'}-${item.id}`} className={item.thread ? 'trainer-private-preview' : undefined}
+        data-open-chat-view={trackViews && item.engagement ? item.id : undefined}>
+        <span aria-hidden="true">{isPep ? (item.sender?.emoji || '🧑‍🏫') : '🧑‍🏫'}</span>
+        <div>
+          <strong className={item.thread ? 'trainer-private-label' : undefined}>{item.thread ? '🔒 Privat till dig · Tränare' : item.sender?.displayName || 'Tränare'}</strong>
+          {(!hasImages || item.content !== infoImageLabel(item.imageCount)) && <p>{item.content}</p>}
+          <div className="open-chat-preview-meta">
+            <small>{formatFeedDate(item.createdAt)}</small>
+            {item.thread && <button type="button" className="text-button trainer-preview-open" aria-haspopup="dialog" onClick={() => onOpen?.(item.thread)}>Öppna dialog →</button>}
+            {!isPep && item.engagement && <small className="open-chat-preview-seen" aria-label={`Sett av ${item.engagement.seenCount} simmare`}>Sett av {item.engagement.seenCount}</small>}
+          </div>
+        </div>
+        {hasImages && <React.Suspense fallback={<div className="info-home-thumbnail" />}>
+          <HomeInfoImages item={item} code={code} request={apiRequest} active compact />
+        </React.Suspense>}
+      </article>
+    })}</div> : <p className="open-chat-empty" role="status">{error ? 'Kunde inte hämta meddelanden just nu.' : !chat ? 'Laddar meddelanden…' : isPep ? 'Bli först med en hälsning till gruppen!' : 'Inga meddelanden från tränarna ännu.'}</p>}
     <button type="button" className="primary-button" onClick={() => onOpen?.()}>{isPep ? 'Öppna peppflödet →' : 'Öppna tränarinfo →'}</button>
     <small>{isPep ? 'Öppen kanal · alla i klubben kan läsa.' : <>Läs hela meddelanden och {chat?.coachOnly ? 'följ informationen från tränarna.' : 'ställ en fråga.'}</>}</small>
   </section>

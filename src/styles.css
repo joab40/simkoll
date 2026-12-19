@@ -3372,3 +3372,21 @@ button[aria-busy="true"]:not(.workout-generation-button, .program-publish-button
 @media (prefers-reduced-motion: reduce) {
   button[aria-busy="true"]::before { animation: none !important; }
 }
+
+.hero-coach-preview .open-chat-preview article > .info-home-thumbnail {
+  flex: 0 0 clamp(58px, 17vw, 78px);
+  width: auto;
+  margin: 0;
+  align-self: center;
+  aspect-ratio: 1;
+  background: #e8f2f1;
+  border-radius: 10px;
+}
+.open-chat-preview .info-home-thumbnail > :only-child > button { aspect-ratio: 1; }
+.open-chat-preview .info-home-thumbnail .info-album-extra {
+  inset: auto 3px 3px auto;
+  padding: 3px 6px;
+  border-radius: 7px;
+  font-size: 13px;
+  background: #092d3ce6;
+}
