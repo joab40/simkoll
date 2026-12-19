@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { maxInfoImages, infoImageBatchSize, maxInfoImageBytes } from '../shared/coach-info-images.js'
 import { visibleInfo } from './coach-info-audience.js'
 import { supabaseRequest, supabaseStorageRequest } from './supabase.js'
@@ -101,7 +101,7 @@ export async function insertInfoMessage(row, images, preview) {
 }
 
 // Check the original message before every read. Never accept paths from the client.
-export async function readInfoImage(id, index, role, viewer, isPrivate = false) {
+export async function readInfoImage(id, index, role, viewer, { isPrivate = false, ifNoneMatch } = {}) {
   const preview = index === 'preview'
   if (!preview && (typeof index!=='string' || !/^(0|[1-9]\d?)$/.test(index) || Number(index) >= maxInfoImages)) return null
   if (typeof id!=='string' || !idPattern.test(id) || (role!=='coach' && (role!=='swimmer' || !viewer?.id))) return null
@@ -118,10 +118,17 @@ export async function readInfoImage(id, index, role, viewer, isPrivate = false) 
   const paths = pathsFor(row)
   const path = preview && paths.length ? id + '/preview.jpg' : paths[Number(index)]
   if (!path) return null
+
+  // Published album paths are immutable (random message ID, no upserts).
+  // Validate the audience above even when the browser already has the JPEG.
+  const etag = role === 'swimmer' && !isPrivate
+    ? '"' + createHash('sha256').update(viewer.id + '/' + path).digest('base64url') + '"'
+    : null
+  if (etag && ifNoneMatch === etag) return { etag, notModified:true }
   const image = await supabaseStorageRequest(`object/${bucket}/${path}`)
   if (image.status===404 || (preview && image.status===400)) return null
   if (!image.ok) throw new Error('Image fetch failed')
-  return Buffer.from(await image.arrayBuffer())
+  return { etag, bytes:Buffer.from(await image.arrayBuffer()) }
 }
 
 const albumError = (status, message) => Object.assign(new Error(message), { status })

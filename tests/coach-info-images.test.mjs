@@ -18,9 +18,9 @@ const jpeg = Buffer.from([255,216,255,192,0,11,8,0,10,0,12,1,1,17,0,255,218,0,8,
 const data = bytes => 'data:image/jpeg;base64,'+bytes.toString('base64')
 const image = data(jpeg)
 const post = {action:'open-chat-message', targetGroups:['svart'], images:[image,image]}
-const request = async ({coach=true,body,query={}}={})=>{
+const request = async ({coach=true,body,query={},headers={}}={})=>{
   const res = {headers:{},setHeader(k,v){this.headers[k]=v},status(code){this.code=code;return this},json(value){this.value=value},end(value){this.value=value}}
-  await handler({method:body?'POST':'GET',headers:{'x-simkoll-code':coach?'coach-fixture':'swimmer-fixture',cookie:'simkoll_session=demo'},body,query},res)
+  await handler({method:body?'POST':'GET',headers:{'x-simkoll-code':coach?'coach-fixture':'swimmer-fixture',cookie:'simkoll_session=demo',...headers},body,query},res)
   return res
 }
 function mock(t) {
@@ -115,7 +115,7 @@ test('coach images follow the message audience, are fetched separately and remov
   const allowed=await read()
   assert.equal(allowed.code,200)
   assert.equal(allowed.headers['Content-Type'],'image/jpeg')
-  assert.match(allowed.headers['Cache-Control'],/no-store/)
+  assert.equal(allowed.headers['Cache-Control'],'private, no-cache, must-revalidate')
   assert.deepEqual(allowed.value,jpeg)
   for(const group of ['orange',null]) {
     state.viewer.training_group=group
@@ -399,4 +399,45 @@ test('one protected preview per album follows group access, optional acknowledge
   state.viewer.training_group='svart'
   assert.equal((await read('preview')).code,404)
   assert.deepEqual((await read('1')).value,jpeg)
+})
+
+test('swimmer album revalidation skips storage only after current access checks', async t=>{
+  const state=mock(t)
+  await request({body:{...post,preview:image}})
+  const query={infoImage:state.row.id,index:'0'}
+  const original=await request({coach:false,query})
+  const tag=original.headers.ETag
+  assert.ok(tag)
+  assert.equal(original.headers.Vary,'Cookie, X-Simkoll-Code')
+  const recheck=(index='0')=>request({coach:false,query:{...query,index},headers:{'if-none-match':tag}})
+  const cached=await recheck()
+  assert.equal(cached.code,304)
+  assert.equal(cached.value,undefined)
+  assert.equal(cached.headers.ETag,tag)
+  assert.equal(state.reads,1)
+  for(const index of ['preview','1']){
+    const other=await recheck(index)
+    assert.equal(other.code,200)
+    assert.notEqual(other.headers.ETag,tag)
+  }
+  const coach=await request({query,headers:{'if-none-match':tag}})
+  assert.equal(coach.code,200)
+  assert.match(coach.headers['Cache-Control'],/no-store/)
+  state.viewer.id='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
+  const other=await recheck()
+  assert.equal(other.code,200)
+  assert.notEqual(other.headers.ETag,tag)
+  state.viewer={...profile}
+  const reads=state.reads
+  state.disabled=true
+  assert.equal((await recheck()).code,404)
+  state.disabled=false
+  state.viewer.training_group='orange'
+  assert.equal((await recheck()).code,404)
+  state.viewer.training_group='svart'
+  state.row.deleted_at=new Date().toISOString()
+  assert.equal((await recheck()).code,404)
+  state.viewer=null
+  assert.equal((await recheck()).code,403)
+  assert.equal(state.reads,reads)
 })

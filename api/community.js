@@ -274,11 +274,18 @@ async function getCoachFeed() {
 }
 
 function sendChatImage(response, image) {
-  response.setHeader('Cache-Control', 'private, no-store')
   if (!image) return sendJson(response, 404, { error: 'Bilden är inte tillgänglig.' })
+  if (image.etag) {
+    response.setHeader('Cache-Control', 'private, no-cache, must-revalidate')
+    response.setHeader('Vary', 'Cookie, X-Simkoll-Code')
+    response.setHeader('ETag', image.etag)
+    if (image.notModified) return response.status(304).end()
+  } else {
+    response.setHeader('Cache-Control', 'private, no-store')
+  }
   response.setHeader('Content-Type', 'image/jpeg')
   response.setHeader('X-Content-Type-Options', 'nosniff')
-  return response.status(200).end(image)
+  return response.status(200).end(image.bytes)
 }
 
 export default async function handler(request, response) {
@@ -389,7 +396,7 @@ export default async function handler(request, response) {
         return sendJson(response, 200, await loadSwimmerPepHistory(profile.id))
       }
       if (request.query?.privateImage !== undefined) {
-        const image = await readInfoImage(request.query.privateImage, request.query.index, role, profile, true)
+        const image = await readInfoImage(request.query.privateImage, request.query.index, role, profile, { isPrivate:true })
         return sendChatImage(response, image)
       }
       const publicOnly = request.query?.channel === 'club'
@@ -400,7 +407,9 @@ export default async function handler(request, response) {
       const openChatCoachOnly = webappSettings.openChat?.coachOnly === true
       const openChatSwimmerPrivate = webappSettings.openChat?.swimmerPrivate !== false
       if (request.query?.infoImage !== undefined) {
-        const image = openChatEnabled && await readInfoImage(request.query.infoImage, request.query.index, role, profile)
+        const image = openChatEnabled && await readInfoImage(request.query.infoImage, request.query.index, role, profile, {
+          ifNoneMatch:request.headers['if-none-match'],
+        })
         return sendChatImage(response, image)
       }
       if (request.query?.openChatReadDetails !== undefined) {

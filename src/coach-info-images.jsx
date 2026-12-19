@@ -1,5 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { maxInfoImages, maxInfoImageBytes, infoImageBatchSize } from '../shared/coach-info-images.js'
+import { createAlbumLoader } from './info-album-loader.js'
 import ChatReadDialog from './chat-read-dialog.jsx'
 import './coach-info-images.css'
 
@@ -182,8 +183,12 @@ export async function uploadInfoImages(images, post, setStatus, thread) {
   return {uploadId,imageCount}
 }
 
-// Keep original blobs only inside the open viewer. Revoke each URL on unmount.
-function useInfoImage({id, index, request, code, active, isPrivate, cache}, host) {
+function requestImage({id, isPrivate, request, code}, index, options) {
+  return request(`/api/community?${isPrivate ? 'privateImage' : 'infoImage'}=${encodeURIComponent(id)}&index=${index}`,code,{...options,responseType:'blob'})
+}
+
+// The message list requests only the cover unless an older album lacks one.
+function useInfoImage({id, index, request, code, active, isPrivate}, host) {
   const [image,setImage] = useState(null)
   const [failed,setFailed] = useState(false)
   const filename = index === 'preview' ? 'preview.jpg' : `Simkoll-${id.slice(0,8)}-${index+1}.jpg`
@@ -193,14 +198,9 @@ function useInfoImage({id, index, request, code, active, isPrivate, cache}, host
     const {signal} = controller
     async function load() {
       try {
-        const blob = cache?.get(index) || await request(`/api/community?${isPrivate ? 'privateImage' : 'infoImage'}=${encodeURIComponent(id)}&index=${index}`,code,{signal,responseType:'blob'})
+        const blob = await requestImage({id, isPrivate, request, code}, index, {signal})
         if (signal.aborted) return
         if (blob.type !== 'image/jpeg') throw new Error('image')
-        if (cache) {
-          cache.delete(index)
-          cache.set(index,blob)
-          if (cache.size > 3) cache.delete(cache.keys().next().value)
-        }
         const file = new File([blob],filename,{type:blob.type})
         setImage({file,src:URL.createObjectURL(file)})
       } catch { if (!signal.aborted) setFailed(true) }
@@ -214,41 +214,103 @@ function useInfoImage({id, index, request, code, active, isPrivate, cache}, host
     }, {root:host.current.closest('.trainer-thread-log, .open-chat-messages'), rootMargin:'160px'})
     observer.observe(host.current)
     return ()=>{ observer.disconnect(); controller.abort() }
-  },[active,cache,code,failed,filename,host,id,image,index,isPrivate,request])
+  },[active,code,failed,filename,host,id,image,index,isPrivate,request])
   useEffect(()=>()=>{ if (image) URL.revokeObjectURL(image.src) },[image])
-  return { image, failed, retry:()=>setFailed(false), fail:()=>{cache?.delete(index);setImage(null);setFailed(true)} }
+  return { image, failed, retry:()=>setFailed(false), fail:()=>{setImage(null);setFailed(true)} }
 }
 
-function AlbumSlide({initial, ...props}) {
-  const {image:loaded, failed, retry, fail} = useInfoImage({...props,active:!initial})
-  const image = initial || loaded
+function AlbumSlide({id, index, active, blob, preview, count, retry, fail}) {
+  const [image,setImage] = useState(null)
+  useEffect(()=>{
+    if (!blob) { setImage(null); return }
+    const file = new File([blob], `Simkoll-${id.slice(0,8)}-${index+1}.jpg`, {type:blob.type})
+    const src = URL.createObjectURL(file)
+    setImage({file,src})
+    return () => URL.revokeObjectURL(src)
+  },[blob,id,index])
   const [zoom, setZoom] = useState(false)
   const [error, setError] = useState('')
-  if (failed) return <button type="button" className="secondary-button" onClick={retry}>Försök hämta bilden igen</button>
-  if (!image) return <div className="info-image-loading" role="status">Hämtar bild…</div>
-  const share = typeof navigator.share === 'function' && navigator.canShare?.({ files:[image.file] })
+  useEffect(()=>{ if (!active) setZoom(false) },[active])
+  if (blob === null) return <div className="info-image-loading">
+    <button type="button" className="secondary-button" onClick={retry}>Försök hämta bilden igen</button>
+  </div>
+  if (!blob || !image) {
+    const tiles = Math.min(count, 3)
+    return <div className="info-image-loading" role="status">
+      {preview && index < tiles && <img src={preview.src} alt="" style={tiles > 1
+        ? {objectFit:'cover',objectPosition:`${index * 100/(tiles-1)}% center`} : undefined}/>}
+      <span>Hämtar bild {index+1} av {count}…</span>
+    </div>
+  }
+  const share = active && typeof navigator.share === 'function' && navigator.canShare?.({ files:[image.file] })
   async function save() {
     try { await navigator.share({ files:[image.file] }) }
     catch (err) { if (err.name!=='AbortError') setError('Det gick inte att dela. Välj Ladda ner istället.') }
   }
   return <>
     <div className="info-image-scroll" data-zoom={zoom}>
-      <img src={image.src} alt={`Bild ${props.index+1} från tränarna`} onError={fail}/>
+      <img src={image.src} alt={`Bild ${index+1} från tränarna`} decoding="async" draggable={false} onError={fail}/>
     </div>
-    <div className="info-image-actions">
+    {active && <div className="info-image-actions">
       <button type="button" onClick={()=>setZoom(!zoom)} aria-pressed={zoom}>{zoom ? 'Anpassa' : 'Zooma in'}</button>
       {share && <button type="button" onClick={save}>Spara / dela</button>}
       <a href={image.src} download={image.file.name}>Ladda ner</a>
-    </div>
-    {error && <p role="alert">{error}</p>}
+    </div>}
+    {active && error && <p role="alert">{error}</p>}
   </>
 }
 
-function ImageViewer({ count, onClose, start, ...props }) {
-  const [cache] = useState(()=>new Map())
+function ImageViewer({ count, onClose, start, preview, ...props }) {
+  const {id, isPrivate, request, code} = props
+  const cache = useMemo(() => createAlbumLoader(count, async (index, options) => {
+    if (index === start.index && start.image) return start.image.file
+    return requestImage({id, isPrivate, request, code}, index, options)
+  }), [count, start, id, isPrivate, request, code])
+  useEffect(() => () => cache.clear(), [cache])
   const [index,setIndex] = useState(start.index)
-  const touch = useRef(null)
-  const move = delta => setIndex(current=>Math.min(count-1,Math.max(0,current+delta)))
+  const [slides,setSlides] = useState({})
+  const [attempt,setAttempt] = useState(0)
+  const track = useRef(null)
+  const position = useRef(start.index)
+
+  useEffect(()=>{
+    let active = true
+    function ready(key, blob) {
+      if (active) setSlides(previous => ({...previous, [key]:blob}))
+    }
+    // Mount the neighbours before the finger moves, keeping only three full images.
+    setSlides(previous => Object.fromEntries(Object.entries(previous).filter(([key]) => Math.abs(key-index)<=1)))
+    cache.show(index,ready).then(blob=>ready(index,blob),()=>ready(index,null))
+    return ()=>{ active = false }
+  },[index,cache,attempt])
+
+  useEffect(()=>{
+    const element = track.current
+    let width = 0
+    const align = () => {
+      if (width === element.clientWidth) return
+      width = element.clientWidth
+      element.scrollLeft = position.current * width
+    }
+    align()
+    if (!window.ResizeObserver) return
+    const observer = new ResizeObserver(align)
+    observer.observe(element)
+    return ()=>observer.disconnect()
+  },[])
+
+  function move(delta) {
+    const element = track.current
+    element.scrollLeft = (position.current + delta) * element.clientWidth
+  }
+  function scroll(event) {
+    const element = event.currentTarget
+    if (!element.clientWidth) return
+    const next = Math.max(0,Math.min(count-1,Math.round(element.scrollLeft / element.clientWidth)))
+    if (position.current === next) return
+    position.current = next
+    setIndex(next)
+  }
   useEffect(()=>{
     const keydown = event=>{
       if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
@@ -265,16 +327,14 @@ function ImageViewer({ count, onClose, start, ...props }) {
       <strong aria-live="polite">{index+1} / {count}</strong>
       <button type="button" disabled={index===count-1} onClick={()=>move(1)}>Nästa →</button>
     </div>}
-    <div onTouchStart={event=>{
-      touch.current = event.touches.length===1 && event.target.closest('.info-image-scroll[data-zoom=false]') ? event.touches[0] : null
-    }} onTouchEnd={event=>{
-      if (!touch.current) return
-      const dx = event.changedTouches[0].clientX - touch.current.clientX
-      const dy = event.changedTouches[0].clientY - touch.current.clientY
-      if (Math.abs(dx)>50 && Math.abs(dx)>Math.abs(dy)*1.5) move(dx<0 ? 1 : -1)
-      touch.current = null
-    }}>
-      <AlbumSlide cache={cache} key={index} {...props} index={index} initial={index===start.index ? start.image : null}/>
+    <div className="info-album-track" onScroll={scroll} ref={track}>
+      {Array.from({length:count},(_,i)=>
+        <div className="info-album-slide" key={i} inert={i!==index}>
+          {Math.abs(i-index)<=1 && <AlbumSlide id={id} index={i} count={count} active={i===index}
+            blob={slides[i]} preview={preview}
+            retry={()=>setAttempt(value=>value+1)}
+            fail={()=>{ cache.remove(i); setSlides(previous=>({...previous,[i]:null})) }}/>}
+        </div>)}
     </div>
   </ChatReadDialog>
 }
@@ -313,6 +373,6 @@ function Album({ item, code, request, active, compact = false }) {
   return <>
     <div ref={host} className={compact ? 'info-image-grid info-home-thumbnail' : 'info-image-grid'}>{Array.from({length:visible},(_,index)=>
       <InfoImage key={index} {...props} cover={cover} tiles={Math.min(count,3)} index={index} active={active} extra={index===visible-1 ? count-visible : 0} onOpen={setStart}/>)}</div>
-    {active && start && <ImageViewer {...props} count={count} start={start} onClose={()=>setStart(null)}/>}
+    {active && start && <ImageViewer {...props} preview={cover.image} count={count} start={start} onClose={()=>setStart(null)}/>}
   </>
 }

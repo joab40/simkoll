@@ -45,9 +45,27 @@ label.info-important-note small { display:block; font-size:12px; font-weight:500
 .info-album-nav { display:flex; gap:4px; justify-content:space-between; align-items:center; margin-bottom:8px; color:#10333f; font-variant-numeric:tabular-nums; }
 .info-album-nav button { border:0; padding:6px 9px; min-height:42px; border-radius:12px; background:#dbefea; color:#095b5b; font-size:13px; font-weight:700; cursor:pointer; }
 .info-album-nav button:disabled { opacity:.5; cursor:default; }
-.info-image-loading { display:grid; min-height:35vh; place-items:center; color:#10333f; }
-.info-album-nav + div .info-image-scroll { max-height:max(120px,calc(94dvh - 218px)); }
-.info-image-scroll[data-zoom=false] { touch-action:pan-y pinch-zoom; }
+.info-image-loading { display:grid; min-height:35vh; place-items:center; align-content:center; gap:12px; color:#10333f; }
+.info-image-loading img { width:min(100%, 42vh, 360px); aspect-ratio:1; object-fit:contain; border-radius:10px; }
+.info-image-loading span { display:flex; align-items:center; gap:8px; }
+.info-image-loading span::before {
+  content:""; width:1em; height:1em; border-radius:50%; border:2px solid #b9dcd5; border-top-color:#0b6868;
+}
+@media (prefers-reduced-motion:no-preference) {
+  .info-image-loading span::before { animation:info-image-spin .85s linear infinite; }
+  @keyframes info-image-spin { to { transform:rotate(360deg); } }
+}
+.info-album-track {
+  display:flex; overflow-x:auto; scroll-snap-type:x mandatory; overscroll-behavior-x:contain; scrollbar-width:none;
+}
+.info-album-track::-webkit-scrollbar { display:none; }
+.info-album-slide { flex:0 0 100%; min-width:0; scroll-snap-align:start; scroll-snap-stop:always; }
+.info-album-track .info-image-scroll, .info-album-track .info-image-loading {
+  height:max(120px, calc(94vh - 218px)); height:max(120px, calc(94dvh - 218px)); min-height:0;
+}
+.info-album-track .info-image-loading img { width:min(100%, max(68px, 94vh - 270px), 360px); }
+.info-image-scroll[data-zoom=false] { overflow:clip; overscroll-behavior:auto; }
+.info-image-scroll[data-zoom=false] img { height:100%; }
 .info-read-dialog.info-image-viewer {
   width:min(1100px, 96vw); max-height:96vh; max-height:96dvh; margin:auto; border:0;
   box-sizing:border-box; border-radius:18px; color:#10333f; background:#f7fbfa;
