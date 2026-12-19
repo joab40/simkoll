@@ -30,6 +30,7 @@ const descriptions = {
   trends: 'Gemensamma trender och analyser för träningsgrupper.',
   competition: 'Visa tävlingsresultat, synka Tempus och hantera äldre resultat.',
   reports: 'Verksamhetsuppföljning och export. Tilldela rapporttyper och grupper under Tränarkonton.',
+  qualifications: 'Jämför Tempus-resultat med mästerskapskval. Välj klass i Kvalkollen och visa tävlingen för varje simmare via simmarkortet.',
   meets: 'Importera starter från Tempus och publicera lagkapper. Simmarna ser sina egna grenar och sträckor på startsidan.',
   jump: 'Prototyp för spänsttest i tränarvyn. Mätningen sker på enheten. Vid frivillig AI-granskning skickas bildutsnitt eller en ljudlös videokopia till OpenAI.',
   quiz: 'Publicera frågor och presentera svarsfördelningen.',
@@ -79,7 +80,7 @@ export function ClubModuleSettings({ code, modules, groups, error, onRetry, requ
     {!modules && !error && <p role="status">Hämtar moduler…</p>}
     {status && <p className="coach-module-feedback" role="status">{status}</p>}
     {modules && <div className="coach-module-list">{Object.entries(CLUB_MODULES).map(([id, name]) => {
-      const setting = modules[id]
+      const setting = modules[id] ?? {scope:'off',groupIds:[]}
       const isEditing = editing === id
       const scope = scopes.find(([value]) => value === setting.scope)[1]
       return <article className="coach-module-card" key={id}>

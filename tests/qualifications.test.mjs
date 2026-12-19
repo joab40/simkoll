@@ -1,0 +1,122 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {readFile} from 'node:fs/promises'
+import {checkedMeet,compareQualification,qualificationClasses} from '../shared/qualifications.js'
+import {readQualificationPage} from '../src/qualification-pdf.js'
+
+const category='Flickor 13-14 år'
+const base={category,event:'100m frisim',pool:25,time:'01:03,63'}
+const draft={season:2027,title:'USM',starts:'2026-01-01',ends:'2027-06-02',standards:[
+  base,{...base,pool:50,time:'01:04,61'},{...base,category:'Mix 13-15 år',event:'4x100m frisim',time:'04:05,71'}
+]}
+const meet=checkedMeet(draft)
+const swim=(time,pool='25m',date=meet.starts)=>({source:'tempus',event:'100 m frisim',pool,result_time:time,result_date:date})
+const compare=(...rows)=>compareQualification(meet,category,rows)[0]
+
+test('qualification uses exact course, inclusive dates and one start across both courses',()=>{
+  assert.deepEqual(qualificationClasses(meet.standards),[category])
+  for (const event of ['100m FR','100 m freestyle','100 meter frisim']) {
+    assert.equal(compare({...swim(6363),event}).status,'qualified')
+  }
+  assert.equal(compare(swim(6364)).status,'near')
+  assert.equal(compare(swim(6364,'50 m')).status,'qualified')
+  assert.equal(compare(swim(6363)).status,'qualified')
+  assert.equal(compare(swim(6461,'långbana',meet.ends)).status,'qualified')
+  assert.equal(compare(swim(6800)).status,'outside')
+  assert.equal(compare(swim(5600,'25m','2025-12-31'),swim(5500,'25m','2027-06-03'),swim(5312,'yards'),
+    {...swim(1000),source:'manual'},{...swim(2400),event:'4×100 m frisim'},{...swim(5600),swim_time:'DSQ'}).status,'missing')
+  const rows=compareQualification(meet,category,[swim(6300),swim(6200),swim(6450,'50m')])
+  assert.equal(rows.length,1)
+  assert.equal(rows[0].courses.length,2)
+  assert.equal(rows[0].top.result.time,6200)
+  assert.equal(compareQualification(meet,'Mix 13-15 år',[swim(100)]).length,0)
+  assert.throws(()=>checkedMeet({...draft,starts:'2027-12-01'}))
+  assert.throws(()=>checkedMeet({...draft,standards:[base,base]}))
+  assert.throws(()=>checkedMeet({...draft,standards:[{...base,time:'1:63,12'}]}))
+})
+
+test('PDF accounts for hidden text, missing rows, split headers and merged time runs',()=>{
+  const text=(str,x,y,width=10)=>({str,transform:[1,0,0,1,x-width/2,y],width})
+  const items=[text('Kvaltider USM 2027-2028',130,240),text('Flickor',200,220),text('13-14 år',125,190),
+    text('25m',100,175),text('50m',150,175),text('50m frisim',20,160),text('100m frisim',20,145),
+    text('01:03,63 01:04,61',125,145,90),text('00:25,44',100,160)]
+  const {standards}=readQualificationPage(items,(_,y)=>y===145)
+  assert.deepEqual(standards,draft.standards.slice(0,2).map(s=>({...s,event:'100 m frisim'})))
+  assert.throws(()=>readQualificationPage(items.filter(i=>i.str!=='50m'),()=>true))
+})
+
+test('SQL 180 is repeatable, denies client roles and cascades removal',{skip:!process.env.SIMKOLL_PGLITE_MODULE},async t=>{
+  const {PGlite}=await import(process.env.SIMKOLL_PGLITE_MODULE)
+  const db=new PGlite()
+  t.after(()=>db.close())
+  await db.exec("create role anon; create role authenticated; create role service_role bypassrls; create table profiles(id uuid primary key default gen_random_uuid()); insert into profiles default values; grant select on profiles to service_role;")
+  const migration=await readFile(new URL('../supabase/migrations/180_qualifications.sql',import.meta.url),'utf8')
+  await db.exec(migration)
+  await db.exec(migration)
+  await db.exec("set role service_role; insert into qualification_meets(title,season,starts,ends,standards) values('Test',2027,'2026-01-01','2027-05-01','[{}]'); insert into qualification_classes(meet_id,profile_id,category) select m.id,p.id,'A' from qualification_meets m, profiles p")
+  assert.equal((await db.query('select visible from qualification_classes')).rows[0].visible,false)
+  await db.exec('set role authenticated')
+  await assert.rejects(db.query('select * from qualification_classes'),{code:'42501'})
+  await db.exec('set role service_role; delete from qualification_meets')
+  assert.equal((await db.query('select * from qualification_classes')).rows.length,0)
+})
+
+process.env.SUPABASE_URL='https://qualifications.invalid'
+process.env.SUPABASE_SECRET_KEY='fixture'
+process.env.COACH_SESSION_SECRET='fixture'
+process.env.SIMKOLL_SWIMMER_CODE='swimmer'
+const {createCoachToken}=await import('../server/coach-auth.js')
+const {default:handler}=await import('../api/profiles.js')
+test('coach grant, module scope, personal opt-in and class reset are checked by the API',async t=>{
+  const [user,other,id,actor]=Array.from({length:4},(_,i)=>'12345678-0000-4000-8000-11111111111'+i)
+  const coach=createCoachToken({id:actor,role:'coach'})
+  const lead=createCoachToken({id:actor,role:'head_coach'})
+  let enabled=false,grant=false,link,group='junior'
+  t.mock.method(globalThis,'fetch',async(resource,opts={})=>{
+    const url=new URL(resource)
+    const table=url.pathname.split('/').at(-1)
+    const body=opts.body && JSON.parse(opts.body)
+    const reply=Response.json
+    if(table==='app_settings') return reply(enabled?[{setting_key:'module_qualifications',setting_value:{scope:'groups',groupIds:['junior']}}]:[])
+    if(table==='coach_accounts')return reply([{id:actor,navigation_assignment:{coach:{qualifications:grant}}}])
+    if(table==='profile_sessions')return reply([{profile_id:user}])
+    if(table==='profiles')return reply([{id:user,training_group:group,terms_accepted_at:'2026-01-01'},{id:other,training_group:'senior'}])
+    if(table==='qualification_meets')return reply([{id,...meet}])
+    if(table==='qualification_classes'){
+      if(opts.method==='POST') link=body
+      if(opts.method==='PATCH') link={...link,...body}
+      if(url.searchParams.has('visible'))assert.equal(url.searchParams.get('profile_id'),'eq.'+user)
+      return reply(link?[{...link,meet:{id,...meet}}]:[])
+    }
+    if(table==='competition_results')return reply([{...swim(6359),profile_id:user},{...swim(4000),profile_id:other}])
+    if(table==='audit_logs')return reply([])
+    throw new Error(table)
+  })
+  async function call(code,action,fields={}){
+    const res={setHeader(){},status(s){this.code=s;return this},json(obj){this.data=obj}}
+    await handler({method:action?'POST':'GET',headers:{cookie:'simkoll_session=test','x-simkoll-code':code},
+      query:{qualifications:'true',...(code==='swimmer'?{profileId:other}:{})},
+      body:action?{action:'qualification-'+action,meetId:id,profileId:user,category,...fields}:undefined},res)
+    return res
+  }
+  assert.equal((await call(lead)).code,403)
+  enabled=true
+  assert.equal((await call(coach)).code,403)
+  grant=true
+  assert.equal((await call(coach,'create',{meet:draft,reviewed:true})).code,403)
+  assert.equal((await call(lead,'create',{meet:draft,reviewed:true})).code,200)
+  assert.equal((await call(coach,'class',{profileId:other})).code,403)
+  assert.equal((await call(coach,'class',{category:'Mix 13-15 år'})).code,400)
+  assert.equal((await call(coach,'class')).code,200)
+  assert.deepEqual((await call('swimmer')).data.meets,[])
+  assert.equal((await call('swimmer','visibility',{visible:true})).code,403)
+  assert.equal((await call(coach,'visibility',{visible:true})).code,200)
+  const data=(await call('swimmer')).data
+  assert.equal(data.meets[0].events[0].top.result.time,6359)
+  assert.doesNotMatch(JSON.stringify(data),/profile_id|Mix/)
+  group='senior'
+  assert.equal((await call('swimmer')).code,403)
+  group='junior'
+  await call(coach,'class')
+  assert.deepEqual((await call('swimmer')).data.meets,[])
+})

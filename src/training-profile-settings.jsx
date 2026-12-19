@@ -38,7 +38,7 @@ function useProfileSave(code, profileId, onSaved) {
     feedback: status && <small role={status === 'Sparat' ? 'status' : 'alert'}>{status}</small> }
 }
 
-export function TrainingProfileSettings({ profile, code, availableGroups, strokes, onSaved, accountRole }) {
+export function TrainingProfileSettings({ profile, code, availableGroups, strokes, onSaved, accountRole, children }) {
   const [id, setId] = useState(String(profile.tempusId || ''))
   const [primary, setPrimary] = useState(profile.primaryStroke || '')
   const [secondary, setSecondary] = useState(profile.secondaryStroke || '')
@@ -71,6 +71,7 @@ export function TrainingProfileSettings({ profile, code, availableGroups, stroke
       </div>
       {tempus.feedback}
     </form>
+    {children}
     <section>
       <Heading icon="group" title="Träningsgrupp">Styr vilka pass simmaren ser. Sparas direkt.</Heading>
       <select aria-label="Träningsgrupp" value={profile.trainingGroup || ''} disabled={group.pending}

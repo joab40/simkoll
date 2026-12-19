@@ -6,6 +6,7 @@ export const CLUB_MODULES = Object.freeze({
   competition: 'Tävlingsresultat',
   quiz: 'Quiz',
   reports: 'Rapporter',
+  qualifications: 'Kvalkollen',
   meets: 'Simtävlingar',
   jump: 'Simkoll Jump',
 })

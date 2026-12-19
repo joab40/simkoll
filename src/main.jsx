@@ -26,6 +26,7 @@ import { SpeedInsights } from '@vercel/speed-insights/react'
 import { redactSpeedInsightsUrl } from '../shared/speed-insights.js'
 import { apiRequest } from './api-request.js'
 import { relayPushTarget } from '../shared/relay-changes.js'
+import { CompetitionLicense } from './competition-license.jsx'
 import { TrainingProfileSettings } from './training-profile-settings.jsx'
 import { PrivacyNotice } from './privacy-notice.jsx'
 import { goalCoverage } from './goal-coverage.js'
@@ -140,6 +141,9 @@ const CoachMessages = deferredPanel(loadCoachMessages, 'Öppnar meddelanden…')
 const CoachSettingsHub = deferredPanel(() => import('./coach-settings.jsx'), 'Öppnar inställningar…')
 const ClubModuleSettings = deferredPanel(() => import('./coach-settings.jsx').then(module => ({ default: module.ClubModuleSettings })))
 const SwimmerGroupChat = React.lazy(() => import('./group-chat.jsx').then(module => ({ default: module.SwimmerGroupChat })))
+const Qualifications = deferredPanel(() => import('./qualifications.jsx'), 'Hämtar kvaltider…')
+const QualificationSettings = lazyPanel(() => import('./qualification-cards.jsx').then(m=>({default:m.QualificationSettings})))
+const QualificationHome = lazyPanel(() => import('./qualification-cards.jsx').then(m=>({default:m.QualificationHome})))
 const SwimMeets = deferredPanel(() => import('./swim-meets.jsx'), 'Hämtar tävlingar…')
 const SwimMeetCard = lazyPanel(() => import('./swim-meet-card.jsx'))
 const SimkollJump = deferredPanel(() => import('./simkoll-jump.jsx'), 'Öppnar Simkoll Jump…')
@@ -645,6 +649,8 @@ function App() {
         <Home key={profile?.id || 'guest'} code={auth.code} gamesEnabled={gamesEnabled} onOpenDiary={shortcut => { setDiaryShortcut(shortcut); setScreen('training-diary') }}
           groupChat={profile?.termsAccepted && <React.Suspense fallback={null}><SwimmerGroupChat code={auth.code} target={messageTarget?.channel === 'groups' ? messageTarget : null} onTargetHandled={messageTargetOpened} /></React.Suspense>}
           onOpenQuiz={openQuiz}
+          qualificationCard={profile?.termsAccepted && !profile.isTestProfile && moduleAllowsGroup(modules?.qualifications,profile.trainingGroup) &&
+            <React.Suspense fallback={null}><QualificationHome code={auth.code} key={profile.id}/></React.Suspense>}
           meetCard={meetsEnabled && <React.Suspense fallback={null}><SwimMeetCard code={auth.code} key={profile.id + '-' + (relayTarget?.key || '')}
             target={relayTarget?.profileId === profile.id ? relayTarget : null} /></React.Suspense>}
           quizzes={quizEnabled && <React.Suspense fallback={null}><QuizHomeCard code={auth.code} onOpen={openQuiz} /></React.Suspense>}
@@ -1472,7 +1478,7 @@ function StarProgress({ stars }) {
   return <div className="star-progress" aria-label="Dina stjärnor">{items.map(([key, label]) => <span key={key} className={stars[key] ? 'earned' : ''} title={`${label}: ${stars[key] ? 'klar' : 'inte klar ännu'}`}>{stars[key] ? '★' : '☆'}</span>)}</div>
 }
 
-function Home({ meetCard, flightRecord, groupChat, quizzes, onOpenQuiz, gamesEnabled, onOpenDiary, onPlanning, code, feedbackJumpRequest = 0, responses, responsesLoaded = false, profile, points, onPointsChange, notifications, onNotificationsRead, newDevelopmentGoals = [], training, workout, competitions, developmentTalks = [], availableGames, previousGames, betaGames = [], onBetaGame, appFeedbackEnabled, openChatEnabled, starsEnabled, swimmerEffects, swimmerThemesEnabled, swimmerTheme, workoutLocked, workoutFollowUpDate, onWorkoutFollowUp, activeProfilesToday, activityDates, onCommunity, onCommunityChat, onGoals, onTalk, onStrengthProgram, onDrylandProgram, onCompetitions, onGame, onAllTime, onToggleSession, onTogglePlan, onStart, onOpenCheckinHistory }) {
+function Home({ qualificationCard, meetCard, flightRecord, groupChat, quizzes, onOpenQuiz, gamesEnabled, onOpenDiary, onPlanning, code, feedbackJumpRequest = 0, responses, responsesLoaded = false, profile, points, onPointsChange, notifications, onNotificationsRead, newDevelopmentGoals = [], training, workout, competitions, developmentTalks = [], availableGames, previousGames, betaGames = [], onBetaGame, appFeedbackEnabled, openChatEnabled, starsEnabled, swimmerEffects, swimmerThemesEnabled, swimmerTheme, workoutLocked, workoutFollowUpDate, onWorkoutFollowUp, activeProfilesToday, activityDates, onCommunity, onCommunityChat, onGoals, onTalk, onStrengthProgram, onDrylandProgram, onCompetitions, onGame, onAllTime, onToggleSession, onTogglePlan, onStart, onOpenCheckinHistory }) {
   const bonusScope = useRef(null)
   useEffect(() => {
     bonusScope.current = {}
@@ -1608,6 +1614,7 @@ function Home({ meetCard, flightRecord, groupChat, quizzes, onOpenQuiz, gamesEna
       {groupChat}
       {quizzes}
       {meetCard}
+      {qualificationCard}
       {profile && <WorkoutCard workout={workout} locked={workoutLocked} followUpDate={workoutFollowUpDate} onFollowUp={onWorkoutFollowUp} />}
       {flightRecord}
       {profile && newDevelopmentGoals.length > 0 && <NewDevelopmentGoalCard goals={newDevelopmentGoals} onOpen={onGoals} />}
@@ -3288,7 +3295,7 @@ function CoachView({ digestTarget, onDigestOpened, accountRole = 'coach', respon
   const overviewVisible = (key) => key === 'today' || key === 'settings' || navigationSettings.overview?.[key] !== false
   const coachVisible = (key) => (key === 'today' || key === 'settings' || navigationSettings.coach?.[key] !== false)
     && (!Object.hasOwn(CLUB_MODULES, key) || moduleActive(modules?.[key]))
-    && ((key !== 'flight-record' && key !== 'quiz' && key !== 'reports' && key !== 'jump' && key !== 'meets') || code?.startsWith('coach.'))
+    && ((key !== 'flight-record' && key !== 'quiz' && key !== 'reports' && key !== 'jump' && key !== 'meets' && key !== 'qualifications') || code?.startsWith('coach.'))
   const overviewItems = COACH_NAV_ITEMS
   const orderedOverviewKeys = coachShortcutOrder(navigationSettings.overviewOrder)
   const orderedOverviewItems = orderedOverviewKeys.map((key) => overviewItems.find((item) => item.key === key)).filter((item) => item && item.key !== 'community')
@@ -3514,6 +3521,9 @@ function CoachView({ digestTarget, onDigestOpened, accountRole = 'coach', respon
           </>
         ) : view === 'rewards' ? (
           <CoachRewards code={code} accountRole={accountRole} />
+        ) : view === 'qualifications' && currentViewAllowed ? (
+          <Qualifications key={JSON.stringify([code,modules.qualifications,filterKey])} code={code}
+            profiles={groupFilteredProfiles.filter(p=>!p.isTestProfile && moduleAllowsGroup(modules.qualifications,p.trainingGroup))} />
         ) : view === 'meets' ? (
           <SwimMeets key={JSON.stringify([code,modules.meets])} code={code} aiEnabled={aiEnabled} profiles={groupFilteredProfiles} />
         ) : view === 'jump' ? (
@@ -3564,7 +3574,7 @@ function CoachView({ digestTarget, onDigestOpened, accountRole = 'coach', respon
         ) : view === 'workout-library' ? (
           <WorkoutLibrary key={code + filterKey} code={code} filter={filter} availableGroups={availableGroups} />
         ) : view === 'swimmers' ? (
-          <Swimmers key={filterKey} availableGroups={availableGroups} competitions={summaryPlanning.competitions.filter(filter.matchesActivity)} profiles={groupFilteredProfiles} pendingProfiles={visiblePending} onProfilesChange={onProfilesChange} responses={groupFilteredResponses} code={code} aiEnabled={aiEnabled} accountRole={accountRole} goalsEnabled={coachVisible('goals')} flightModule={flightModule} talkModule={modules?.talks} gameModule={modules?.games} initialProfileId={focusedSwimmerId} onOpenGoal={(profileId, goalId) => openGoalsForProfile(profileId, goalId)} onCreateGoal={(profileId) => openGoalsForProfile(profileId, '', true)} onOpenTalk={navigationSettings.coach?.talks !== false ? (profileId, talkId) => { setTalkNavigation({ profileId, talkId, key: Date.now() }); setView('talks') } : undefined} />
+          <Swimmers key={filterKey} availableGroups={availableGroups} competitions={summaryPlanning.competitions.filter(filter.matchesActivity)} profiles={groupFilteredProfiles} pendingProfiles={visiblePending} onProfilesChange={onProfilesChange} responses={groupFilteredResponses} code={code} aiEnabled={aiEnabled} accountRole={accountRole} goalsEnabled={coachVisible('goals')} flightModule={flightModule} talkModule={modules?.talks} gameModule={modules?.games} qualificationModule={coachVisible('qualifications') && modules.qualifications} initialProfileId={focusedSwimmerId} onOpenGoal={(profileId, goalId) => openGoalsForProfile(profileId, goalId)} onCreateGoal={(profileId) => openGoalsForProfile(profileId, '', true)} onOpenTalk={navigationSettings.coach?.talks !== false ? (profileId, talkId) => { setTalkNavigation({ profileId, talkId, key: Date.now() }); setView('talks') } : undefined} />
         ) : view === 'competition' && currentViewAllowed ? (
           <CompetitionResults key={`${code}:${filterKey}:${competitionModule.scope}:${competitionModule.groupIds.join(',')}`} code={code} accountRole={accountRole}
             restricted={competitionModule.scope === 'groups'} profiles={groupFilteredProfiles.filter(profile => moduleAllowsGroup(competitionModule, profile.trainingGroup))} />
@@ -6283,7 +6293,7 @@ function SwimmerStrengthProgramCard({ profile, training, code, onChanged, progra
   </details>
 }
 
-function Swimmers({ availableGroups, profiles, pendingProfiles, onProfilesChange, responses, code, competitions, aiEnabled = true, accountRole = 'coach', goalsEnabled = true, flightModule, talkModule, gameModule, initialProfileId = '', onOpenGoal, onCreateGoal, onOpenTalk }) {
+function Swimmers({ availableGroups, profiles, pendingProfiles, onProfilesChange, responses, code, competitions, aiEnabled = true, accountRole = 'coach', goalsEnabled = true, flightModule, talkModule, gameModule, qualificationModule, initialProfileId = '', onOpenGoal, onCreateGoal, onOpenTalk }) {
   const [assistantProfile, setAssistantProfile] = useState(null)
   const [reset, setReset] = useState(null)
   const [search, setSearch] = useState('')
@@ -6510,7 +6520,10 @@ function Swimmers({ availableGroups, profiles, pendingProfiles, onProfilesChange
             <details className="profile-tools profile-settings"><summary>⚙️ Profilinställningar</summary><div>
               <small className="profile-settings-section-title">Träningsprofil</small>
               <TrainingProfileSettings key={`license-${profile.id}`} profile={profile} code={code} availableGroups={availableGroups}
-                strokes={STROKE_OPTIONS} accountRole={accountRole} onSaved={onProfilesChange} />
+                strokes={STROKE_OPTIONS} accountRole={accountRole} onSaved={onProfilesChange}>
+                {!profile.isTestProfile && moduleAllowsGroup(qualificationModule,profile.trainingGroup) &&
+                  <React.Suspense fallback={null}><QualificationSettings profile={profile} code={code}/></React.Suspense>}
+              </TrainingProfileSettings>
               <small className="profile-settings-section-title divided">AI-stöd</small>
               <div className="ai-profile-setting"><section><strong>Simkoll-assistenten</strong><small>{aiEnabled ? (profile.assistantEnabled === false ? 'Avstängd för simmaren.' : 'Påslagen för simmaren.') : 'AI-stöd är avstängt globalt i inställningarna.'}</small><button type="button" disabled={!aiEnabled} onClick={async () => { try { await apiRequest('/api/profiles', code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'set-assistant-status', profileId: profile.id, enabled: profile.assistantEnabled === false }) }); await onProfilesChange() } catch (error) { window.alert(error.message) } }}>{profile.assistantEnabled === false ? 'Aktivera assistenten' : 'Stäng av assistenten'}</button></section><section><strong>Personlig AI-analys</strong><small>{profile.aiAnalysisStatus === 'approved' ? 'På för simmaren. Tränaren skapar eller uppdaterar analysen under Visa statistik; simmaren kan läsa den sparade analysen.' : profile.aiAnalysisStatus === 'pending' ? 'Godkännande inväntas. Ingen analys skapas eller visas för simmaren ännu.' : profile.aiAnalysisStatus === 'revoked' ? 'Avstängd. Simmaren kan inte se sin personliga analys.' : 'Avstängd. Inhämta först vårdnadshavarens godkännande enligt klubbens rutin.'}</small>{profile.aiAnalysisStatus === 'approved' ? <button type="button" onClick={async () => { try { await apiRequest('/api/profiles', code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'set-ai-analysis-status', profileId: profile.id, status: 'revoked' }) }); await onProfilesChange() } catch (error) { window.alert(error.message) } }}>Stäng av analysen för simmaren</button> : <button type="button" onClick={async () => { if (!window.confirm('Har vårdnadshavarens godkännande hämtats in enligt klubbens rutin? När du aktiverar detta kan simmaren läsa en analys som tränaren skapar. Aktiveringen i sig kör ingen AI-analys och kostar inget.')) return; try { await apiRequest('/api/profiles', code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'set-ai-analysis-status', profileId: profile.id, status: 'approved' }) }); await onProfilesChange() } catch (error) { window.alert(error.message) } }}>Aktivera analys för simmaren</button>}{profile.aiAnalysisStatus !== 'approved' && <small>Ingen förfrågan skickas automatiskt. Aktivera först när godkännandet är inhämtat.</small>}</section></div>
               {accountRole === 'superadmin' && <SwimmerDataExport key={`data-export-${profile.id}`} profile={profile} code={code} />}
