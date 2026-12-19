@@ -35,6 +35,21 @@ function mock(t) {
       if (options.method==='PATCH') Object.assign(state.draft,JSON.parse(options.body))
       return Response.json([state.draft])
     }
+    if (pathname.endsWith('/publish_private_message_album')) {
+      const {p_owner,p_id,p_count,p_content,p_recipient,p_question}=JSON.parse(options.body)
+      const d=state.draft
+      if (!d || d.owner_key!==p_owner || d.id!==p_id || d.uploaded!==p_count || d.image_count!==p_count) return Response.json([])
+      state.privateRow={id:p_id,content:p_content,sender_role:'coach',recipient_role:'swimmer',recipient_profile_id:p_recipient,
+        reply_to_open_chat_id:p_question,image_count:p_count,created_at:new Date().toISOString()}
+      state.draft=null
+      return Response.json([state.privateRow])
+    }
+    if (pathname.endsWith('/private_messages')) {
+      if (state.oldSchema && searchParams.get('select')?.includes('image_count')) return Response.json({code:'42703'}, {status:400})
+      const rows=state.privateRow ? [state.privateRow] : []
+      if(options.method==='DELETE') state.privateRow=null
+      return Response.json(rows)
+    }
     if (pathname.endsWith('/publish_coach_info_album')) {
       const {p_owner,p_id,p_count,p_content,p_groups}=JSON.parse(options.body)
       const d=state.draft
@@ -72,7 +87,7 @@ function mock(t) {
         state.row={...JSON.parse(options.body),created_at:new Date().toISOString()}
       }
       if(options.method==='PATCH') Object.assign(state.row, JSON.parse(options.body))
-      return Response.json([state.row])
+      return Response.json(state.row ? [state.row] : [])
     }
     return Response.json([])
   })
@@ -239,4 +254,105 @@ test('SQL 175 upgrades the inline limit, enforces owner, completion and expiry, 
   await assert.rejects(db.exec("update open_chat_messages set image_count=25"),{code:'23514'})
   await assert.rejects(db.exec("update open_chat_messages set sender_role='swimmer'"),{code:'23514'})
   await assert.rejects(db.exec("update open_chat_messages set visibility='coaches'"),{code:'23514'})
+})
+
+test('private albums are bound to one dialog, never appear in the group and require the recipient on every read', async t=>{
+  const state=mock(t)
+  const other='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
+  const thread={kind:'direct',threadId:profile.id}
+  const batch={...thread,action:'upload-private-images',imageCount:24,offset:0,images:[image,image,image]}
+  const final={...thread,action:'trainer-thread-message',imageCount:24,important:true}
+  assert.equal((await request({body:batch,coach:false})).code,403)
+  assert.equal((await request({body:{...batch,imageCount:25}})).code,400)
+  assert.equal((await request({body:{...final,content:'test'},coach:false})).code,403)
+  for(let offset=0;offset<24;offset+=3) {
+    const part=await request({body:{...batch,offset,uploadId:final.uploadId}})
+    assert.equal(part.code,200)
+    final.uploadId=part.value.uploadId
+    if (!offset) {
+      assert.equal((await request({body:final})).code,409)
+      assert.equal((await request({body:{...batch,offset:3,threadId:other,uploadId:final.uploadId}})).code,409)
+      assert.equal((await request({query:{privateImage:final.uploadId,index:'0'}})).code,404)
+    }
+  }
+  state.viewer={...profile,id:other}
+  assert.equal((await request({body:{...final,threadId:other}})).code,409)
+  state.viewer=profile
+  assert.equal((await request({body:{action:'open-chat-message',uploadId:final.uploadId,imageCount:24}})).code,409)
+  const sent=await request({body:final})
+  assert.equal(sent.code,201)
+  assert.equal(sent.value.message.content,'📷 24 bilder')
+  assert.equal(sent.value.message.imageCount,24)
+  assert.equal(state.privateRow.recipient_profile_id,profile.id)
+  assert.equal(state.row,null)
+  assert.equal((await request({body:final})).code,409)
+  const query={privateImage:final.uploadId,index:'23'}
+  assert.equal((await request({query:{infoImage:final.uploadId,index:'0'}})).code,404)
+  state.disabled=true
+  assert.equal((await request({query:{...query,index:'24'}})).code,404)
+  state.viewer={...profile,id:other}
+  assert.equal((await request({query,coach:false})).code,404)
+  assert.equal(state.reads,0)
+  state.viewer=profile
+  for(const coach of [true,false]){
+    const res=await request({query,coach})
+    assert.match(res.headers['Cache-Control'],/no-store/)
+    assert.deepEqual(res.value,jpeg)
+    const threadRead=await request({coach,query:{privateThread:'direct',threadId:profile.id}})
+    assert.equal(threadRead.value.messages[0].imageCount,24)
+  }
+  const preview=await request({coach:false,query:{channel:'trainer-private'}})
+  assert.equal(preview.value.messages[0].imageCount,24)
+  assert.equal((await request({body:{action:'delete-private-message',id:final.uploadId}})).code,200)
+  assert.equal(state.files.size,0)
+  assert.equal((await request({query,coach:false})).code,404)
+})
+
+test('one image can be sent in a private answer and old databases still serve text',async t=>{
+  const state=mock(t)
+  const parent='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
+  state.row={id:parent,sender_role:'swimmer',sender_profile_id:profile.id,content:'Fråga'}
+  const scope={kind:'question',threadId:parent,imageCount:1}
+  const {uploadId}=(await request({body:{...scope,action:'upload-private-images',offset:0,images:[image]}})).value
+  const body={...scope,action:'trainer-thread-message',uploadId,content:'Svar'}
+  const sent=await request({body})
+  assert.equal(sent.code,201)
+  assert.equal(sent.value.message.imageCount,1)
+  assert.equal(state.privateRow.reply_to_open_chat_id,parent)
+  assert.equal(state.privateRow.recipient_profile_id,profile.id)
+  state.oldSchema=true
+  delete state.privateRow.image_count
+  const thread=await request({coach:false,query:{privateThread:'question',threadId:parent}})
+  assert.equal(thread.value.messages[0].content,'Svar')
+})
+
+test('SQL 176 scopes private albums, preserves uploads on rejection and queues cascaded deletion', {skip:!process.env.SIMKOLL_PGLITE_MODULE},async t=>{
+  const {PGlite}=await import(process.env.SIMKOLL_PGLITE_MODULE)
+  const db=new PGlite()
+  t.after(()=>db.close())
+  const sql=name=>readFile(new URL('../supabase/migrations/'+name+'.sql',import.meta.url),'utf8')
+  await db.exec(`create role anon; create role authenticated; create role service_role bypassrls;
+    create table profiles(id uuid primary key,active boolean,approval_status text);
+    create table open_chat_messages(id uuid primary key,sender_role text,sender_profile_id uuid,visibility text,target_groups text[],content text,image_count smallint default 0);`)
+  for (const migration of ['016_private_messages','101_private_chat_replies','175_coach_info_albums','176_private_message_albums','176_private_message_albums']) await db.exec(await sql(migration))
+  const other='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
+  const publish=(owner='private:coach:question:q',recipient=profile.id)=>db.query(
+    'select * from publish_private_message_album($1,$2,1,$3,$4,$5)',[profile.id,owner,'Svar',recipient,other])
+  await db.exec(`grant all on all tables in schema public to service_role;
+    insert into profiles values ('${profile.id}',true,'approved'), ('${other}',true,'approved');
+    insert into open_chat_messages (id,sender_role,sender_profile_id) values ('${other}','swimmer','${profile.id}');
+    set role authenticated`)
+  await assert.rejects(publish(),{code:'42501'})
+  await db.exec('set role service_role')
+  await db.query("insert into coach_info_uploads(id,owner_key,image_count) values ($1,'private:coach:question:q',1)",[profile.id])
+  assert.equal((await publish()).rows.length,0)
+  await db.exec('update coach_info_uploads set uploaded=1')
+  assert.equal((await publish('private:other')).rows.length,0)
+  assert.equal((await publish(undefined,other)).rows.length,0)
+  assert.equal((await publish()).rows[0].image_count,1)
+  assert.equal((await publish()).rows.length,0)
+  await assert.rejects(db.exec("update private_messages set image_count=25"),{code:'23514'})
+  await assert.rejects(db.exec("update private_messages set recipient_role='coach'"),{code:'23514'})
+  await db.query('delete from profiles where id=$1',[profile.id])
+  assert.equal((await db.query('select owner_key from coach_info_uploads')).rows[0].owner_key,'private:deleted')
 })

@@ -41,9 +41,25 @@ försvinner om sidan laddas om.
 På simmarens startsida visas den första bilden och antalet ytterligare
 bilder. Hela albumet kan öppnas direkt från kortet.
 
+## Bilder i privata dialoger
+
+Kör [SQL 176](../supabase/migrations/176_private_message_albums.sql) efter SQL 175.
+Tränare kan bifoga 1–24 bilder under Privat och i privata svar på frågor i
+Tränarinfo. Välj simmare först. Simmaren kan öppna albumet från startsidan
+eller dialogen. Simmarens egna svar är fortfarande textmeddelanden.
+
+Uppladdningen hör till tränaren och den valda dialogen. Även en enstaka
+bild laddas upp före publiceringen. Bara mottagaren och tränarna får
+hämta bilderna. Gruppinställningen för Tränarinfo påverkar inte dialogen.
+När meddelandet tas bort upphör åtkomsten direkt. Om lagringen inte kan
+rensas direkt, eller om simmarens profil tas bort, hanterar det dagliga
+städjobbet filerna.
+
 ## Viktig notis
 
 Klockan bredvid Bild gäller ett utskick och är avstängd från början.
+För privata meddelanden får bara den valda simmarens anslutna enheter
+notisen, förutsatt att privata notiser är aktiverade.
 Mottagarurvalet och befintliga notisinställningar gäller även vid hög prioritet.
 Notisen har en särskild rubrik. Simkoll begär två korta vibrationer för
 simmarnas enheter som stöder [vibrationsmönster](https://developer.mozilla.org/en-US/docs/Web/API/ServiceWorkerRegistration/showNotification).

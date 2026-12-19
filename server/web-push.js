@@ -157,6 +157,7 @@ export async function sendDevicePush(row, payload, send = webpush.sendNotificati
 export async function deliverMessagePush(event, send) {
   if (!vapidDetails()) return
   const settings = await readPushSettings()
+  if (event.kind === 'trainer-private' && (!event.profileId || event.toCoaches)) return
   const category = event.kind === 'coach-info' || event.kind === 'coach-post' ? 'coachMessages' : 'privateMessages'
   if (category === 'privateMessages' && !event.profileId && !event.toCoaches) return
   if (!settings.enabled || settings[category] === false) return
@@ -185,7 +186,7 @@ export async function deliverMessagePush(event, send) {
     body: event.kind === 'goal-reflection' ? 'En simmare har svarat på ett mål. Öppna tränarvyn för att läsa.' : category === 'coachMessages' ? 'Tränarna har skickat ny information. Öppna Simkoll för att läsa.' : 'Du har fått ett nytt privat meddelande. Öppna Simkoll för att läsa.',
     screen: event.kind === 'goal-reflection' ? 'goals' : event.toCoaches ? 'messages' : ['coach-info', 'trainer-private'].includes(event.kind) ? 'coach-info' : event.kind === 'coach-post' ? 'community' : 'private',
     tag: `simkoll-${event.kind}-${event.id}`,
-    ...(event.kind === 'coach-info' && event.important === true
+    ...(['coach-info', 'trainer-private'].includes(event.kind) && event.important === true
       ? { important: true, title: 'Simkoll · Viktigt från tränarna' } : {}),
   }
   // Bound concurrency; all work stays inside Vercel's waitUntil lifetime.

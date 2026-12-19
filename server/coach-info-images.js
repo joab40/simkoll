@@ -86,13 +86,19 @@ export async function insertInfoMessage(row, images) {
   return message
 }
 
-// Only serve images for a still-visible announcement. Never accept paths from the client.
-export async function readInfoImage(id, index, role, viewer) {
+// Check the original message before every read. Never accept paths from the client.
+export async function readInfoImage(id, index, role, viewer, isPrivate = false) {
   if (typeof index!=='string' || !/^(0|[1-9]\d?)$/.test(index) || Number(index) >= maxInfoImages || typeof id!=='string' || !idPattern.test(id) || (role!=='coach' && (role!=='swimmer' || !viewer?.id))) return null
-  const result = await supabaseRequest(`open_chat_messages?id=eq.${id}&deleted_at=is.null&select=id,image_count,sender_role,visibility,target_groups,deleted_at&limit=1`)
+  const recipientFilter = role === 'coach' ? '' : `&recipient_profile_id=eq.${viewer.id}`
+  const result = await supabaseRequest(isPrivate
+    ? `private_messages?id=eq.${id}&sender_role=eq.coach&recipient_role=eq.swimmer${recipientFilter}&select=id,image_count,sender_role,recipient_role,recipient_profile_id&limit=1`
+    : `open_chat_messages?id=eq.${id}&deleted_at=is.null&select=id,image_count,sender_role,visibility,target_groups,deleted_at&limit=1`)
   if (!result.ok) throw new Error('Image lookup failed')
   const [row] = await result.json()
-  if (row?.id!==id || row.sender_role!=='coach' || row.visibility!=='group' || !visibleInfo(row,role,viewer)) return null
+  if (row?.id !== id || row.sender_role !== 'coach') return null
+  if (isPrivate) {
+    if (row.recipient_role !== 'swimmer' || !row.recipient_profile_id || (role !== 'coach' && row.recipient_profile_id !== viewer.id)) return null
+  } else if (row.visibility !== 'group' || !visibleInfo(row,role,viewer)) return null
   const path = pathsFor(row)[Number(index)]
   if (!path) return null
   const image = await supabaseStorageRequest(`object/${bucket}/${path}`)
@@ -103,14 +109,14 @@ export async function readInfoImage(id, index, role, viewer) {
 
 const albumError = (status, message) => Object.assign(new Error(message), { status })
 const staleAlbum = () => albumError(409, 'Bilduppladdningen är ofullständig eller har gått ut. Kontrollera chatten innan du försöker igen.')
-export function validAlbum(uploadId, imageCount) {
+export function validAlbum(uploadId, imageCount, isPrivate = false) {
   return typeof uploadId === 'string' && idPattern.test(uploadId) && Number.isInteger(imageCount)
-    && imageCount > infoImageBatchSize && imageCount <= maxInfoImages
+    && imageCount > (isPrivate ? 0 : infoImageBatchSize) && imageCount <= maxInfoImages
 }
 
-export async function stageInfoImages({ uploadId, imageCount, offset, images }, owner) {
+export async function stageInfoImages({ uploadId, imageCount, offset, images }, owner, isPrivate = false) {
   const id = offset === 0 && uploadId === undefined ? randomUUID() : uploadId
-  if (!validAlbum(id, imageCount) || !Number.isInteger(offset) || offset < 0 || offset >= imageCount
+  if (!validAlbum(id, imageCount, isPrivate) || !Number.isInteger(offset) || offset < 0 || offset >= imageCount
       || offset % infoImageBatchSize !== 0 || !Array.isArray(images)
       || images.length !== Math.min(infoImageBatchSize, imageCount-offset)) {
     throw albumError(400, 'Ogiltigt antal bilder eller fel ordning på uppladdningen.')
@@ -121,14 +127,16 @@ export async function stageInfoImages({ uploadId, imageCount, offset, images }, 
   const filter = 'coach_info_uploads?id=eq.' + id + '&owner_key=eq.' + encodeURIComponent(owner)
     + '&uploaded=eq.' + offset + '&image_count=eq.' + imageCount + '&expires_at=gt.' + encodeURIComponent(new Date().toISOString())
   if (offset === 0) {
-    const settings = await supabaseRequest('app_settings?setting_key=eq.webapp&select=setting_value&limit=1')
-    if (!settings.ok || (await settings.json())[0]?.setting_value?.openChat?.enabled !== true) {
-      throw albumError(403, 'Tränarinfo är avstängt.')
+    if (!isPrivate) {
+      const settings = await supabaseRequest('app_settings?setting_key=eq.webapp&select=setting_value&limit=1')
+      if (!settings.ok || (await settings.json())[0]?.setting_value?.openChat?.enabled !== true) {
+        throw albumError(403, 'Tränarinfo är avstängt.')
+      }
     }
     const created = await supabaseRequest('coach_info_uploads', {
       method:'POST', body:JSON.stringify({id, owner_key:owner, image_count:imageCount}),
     })
-    if (!created.ok) throw invalidStorage('Kunde inte starta bilduppladdningen. Kontrollera att SQL 175 är körd.')
+    if (!created.ok) throw invalidStorage(`Kunde inte starta bilduppladdningen. Kontrollera att SQL ${isPrivate ? 176 : 175} är körd.`)
   } else {
     const current = await supabaseRequest(filter + '&select=id')
     if (!current.ok || !(await current.json()).length) throw staleAlbum()
@@ -150,6 +158,19 @@ export async function publishInfoAlbum({uploadId, imageCount}, owner, content, t
     }),
   })
   if (!result.ok) throw invalidStorage('Meddelandet kunde inte sparas. Försök igen.')
+  const [message] = await result.json()
+  if (!message) throw staleAlbum()
+  return message
+}
+
+export async function publishPrivateAlbum({uploadId, imageCount, owner}, row, read = supabaseRequest) {
+  const result = await read('rpc/publish_private_message_album', {
+    method:'POST', body:JSON.stringify({
+      p_id:uploadId, p_owner:owner, p_count:imageCount, p_content:row.content,
+      p_recipient:row.recipient_profile_id, p_question:row.reply_to_open_chat_id ?? null,
+    }),
+  })
+  if (!result.ok) throw invalidStorage('Det privata meddelandet kunde inte sparas. Kontrollera att SQL 176 är körd.')
   const [message] = await result.json()
   if (!message) throw staleAlbum()
   return message

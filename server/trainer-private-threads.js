@@ -1,8 +1,22 @@
+import { infoImageLabel } from '../shared/coach-info-images.js'
+import { publishPrivateAlbum, validAlbum } from './coach-info-images.js'
 import { supabaseRequest } from './supabase.js'
 
 const isId = value => typeof value === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value)
 const fail = (message, status) => Object.assign(new Error(message), { status })
 export const trainerMessageColumns = 'id,content,created_at,sender_role,recipient_role,sender_profile_id,recipient_profile_id,reply_to_open_chat_id'
+
+// Also support text-only installations while SQL 176 is being rolled out.
+async function readWithImageCount(query, read) {
+  const result = await read(query.replace(trainerMessageColumns, trainerMessageColumns + ',image_count'))
+  if (result.status === 400 && (await result.clone().json().catch(() => null))?.code === '42703') return read(query)
+  return result
+}
+
+export function privateAlbumOwner(owner, kind, id) {
+  if (!['direct', 'question'].includes(kind) || !isId(id)) throw fail('Välj en giltig dialog.', 400)
+  return `private:${owner}:${kind}:${id}`
+}
 
 export function trainerMessageSwimmerId(row) {
   if (row.sender_role === 'coach' && row.recipient_role === 'swimmer') return row.recipient_profile_id
@@ -14,13 +28,14 @@ export function presentTrainerMessage(row) {
   const id = row.reply_to_open_chat_id
   return {
     id: row.id, content: row.content, createdAt: row.created_at, senderRole: row.sender_role,
+    ...(row.sender_role === 'coach' && row.image_count ? { imageCount: row.image_count } : {}),
     thread: id ? { kind: 'question', id } : { kind: 'direct', id: trainerMessageSwimmerId(row) },
   }
 }
 
 export async function loadTrainerPrivateMessages(profileId, limit, read = supabaseRequest) {
   if (!isId(profileId)) return []
-  const result = await read(`private_messages?recipient_profile_id=eq.${profileId}&recipient_role=eq.swimmer&sender_role=eq.coach&select=${trainerMessageColumns}&order=created_at.desc,id.desc&limit=${limit}`)
+  const result = await readWithImageCount(`private_messages?recipient_profile_id=eq.${profileId}&recipient_role=eq.swimmer&sender_role=eq.coach&select=${trainerMessageColumns}&order=created_at.desc,id.desc&limit=${limit}`, read)
   if (!result.ok) throw fail('Privata meddelanden kunde inte hämtas.', 502)
   const rows = (await result.json()).filter(row => row.sender_role === 'coach' && trainerMessageSwimmerId(row) === profileId)
   const threads = new Map()
@@ -57,15 +72,17 @@ function scopedMessages(kind, id, swimmerId) {
 
 export async function loadTrainerThread({ kind, id, role, profileId }, read = supabaseRequest) {
   const context = await threadContext(kind, id, role, profileId, read)
-  const result = await read(`${scopedMessages(kind, id, context.swimmerId)}&select=${trainerMessageColumns}&order=created_at.desc,id.desc&limit=150`)
+  const result = await readWithImageCount(`${scopedMessages(kind, id, context.swimmerId)}&select=${trainerMessageColumns}&order=created_at.desc,id.desc&limit=150`, read)
   if (!result.ok) throw fail('Dialogen kunde inte hämtas.', 502)
   const messages = (await result.json()).filter(row => trainerMessageSwimmerId(row) === context.swimmerId
     && (kind === 'question' ? row.reply_to_open_chat_id === id : !row.reply_to_open_chat_id))
   return { question: context.question, messages: messages.reverse().map(presentTrainerMessage) }
 }
 
-export async function sendTrainerThreadMessage({ kind, id, role, profileId, content }, read = supabaseRequest) {
-  const text = typeof content === 'string' ? content.trim() : ''
+export async function sendTrainerThreadMessage({ kind, id, role, profileId, content, album }, read = supabaseRequest) {
+  if (album && role !== 'coach') throw fail('Endast tränare kan bifoga bilder.', 403)
+  if (album && !validAlbum(album.uploadId, album.imageCount, true)) throw fail('Ogiltigt bildalbum.', 400)
+  const text = (typeof content === 'string' ? content.trim() : '') || (album ? infoImageLabel(album.imageCount) : '')
   if (!text || text.length > 1000) throw fail('Skriv ett meddelande på högst 1000 tecken.', 400)
   const context = await threadContext(kind, id, role, profileId, read)
   if (context.deleted || (kind === 'direct' && role === 'swimmer')) {
@@ -81,7 +98,11 @@ export async function sendTrainerThreadMessage({ kind, id, role, profileId, cont
   const row = role === 'coach'
     ? { sender_role: 'coach', recipient_role: 'swimmer', recipient_profile_id: context.swimmerId }
     : { sender_role: 'swimmer', recipient_role: 'coach', sender_profile_id: context.swimmerId }
-  const { message } = await storeTrainerMessage({ ...row, content: text, ...(kind === 'question' ? { reply_to_open_chat_id: id } : {}) }, read)
+  row.content = text
+  if (kind === 'question') row.reply_to_open_chat_id = id
+  const message = album
+    ? presentTrainerMessage(await publishPrivateAlbum(album, row, read))
+    : (await storeTrainerMessage(row, read)).message
   return { message, recipientId: context.swimmerId }
 }
 

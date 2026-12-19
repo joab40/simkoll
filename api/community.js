@@ -10,7 +10,7 @@ import { queueMessagePush } from '../server/web-push.js'
 import { loadPrivateChatReplies, saveLinkedPrivateReply } from '../server/private-chat-replies.js'
 import { proposePrivateReply } from '../server/private-reply-ai.js'
 import { loadCommunityPreview, loadCoachMessageCount } from '../server/community-preview.js'
-import { loadTrainerPrivateMessages, loadTrainerThread, sendTrainerThreadMessage } from '../server/trainer-private-threads.js'
+import { loadTrainerPrivateMessages, loadTrainerThread, sendTrainerThreadMessage, privateAlbumOwner } from '../server/trainer-private-threads.js'
 import { loadInfoChannel, loadCoachInbox } from '../server/community-channels.js'
 import { loadOpenChatReadDetails, parseOpenChatEngagement, saveOpenChatEngagement } from '../server/open-chat-engagement.js'
 import { handleFeedbackDialog, isFeedbackDialogRequest } from '../server/app-feedback-dialog.js'
@@ -272,15 +272,25 @@ async function getCoachFeed() {
   }).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)).slice(0, 150)
 }
 
+function sendChatImage(response, image) {
+  response.setHeader('Cache-Control', 'private, no-store')
+  if (!image) return sendJson(response, 404, { error: 'Bilden är inte tillgänglig.' })
+  response.setHeader('Content-Type', 'image/jpeg')
+  response.setHeader('X-Content-Type-Options', 'nosniff')
+  return response.status(200).end(image)
+}
+
 export default async function handler(request, response) {
   if (!await guardCoachSession(request, response)) return
   const code = String(request.headers['x-simkoll-code'] || '')
   const role = getRole(code)
   const albumOwner = () => coachFromRequest(request)?.sub || 'legacy'
-  if (request.method === 'POST' && request.body?.action === 'upload-info-images') {
-    if (role !== 'coach') return sendJson(response, 403, { error: 'Endast tränare kan bifoga bilder i Tränarinfo.' })
+  const privateUpload = request.body?.action === 'upload-private-images'
+  if (request.method === 'POST' && (privateUpload || request.body?.action === 'upload-info-images')) {
+    if (role !== 'coach') return sendJson(response, 403, { error: 'Endast tränare kan bifoga bilder.' })
     try {
-      return sendJson(response, 200, await stageInfoImages(request.body, albumOwner()))
+      const owner = privateUpload ? privateAlbumOwner(albumOwner(), request.body.kind, request.body.threadId) : albumOwner()
+      return sendJson(response, 200, await stageInfoImages(request.body, owner, privateUpload))
     } catch (error) {
       return sendJson(response, error.status || 503, { error: error.status ? error.message : 'Bilderna kunde inte laddas upp. Försök igen.' })
     }
@@ -303,9 +313,17 @@ export default async function handler(request, response) {
       try {
         const scope = { ...input, role, profileId: profile?.id }
         if (request.method === 'GET') return sendJson(response, 200, await loadTrainerThread(scope))
+        const { images, uploadId, imageCount, important } = request.body
+        if (role !== 'coach' && (images !== undefined || uploadId !== undefined || imageCount !== undefined || important === true)) {
+          return sendJson(response, 403, { error: 'Endast tränare kan bifoga bilder eller välja Viktig notis.' })
+        }
+        if (images !== undefined) return sendJson(response, 400, { error: 'Ladda upp bilderna innan meddelandet skickas.' })
+        if (uploadId !== undefined || imageCount !== undefined) {
+          scope.album = { uploadId, imageCount, owner: privateAlbumOwner(albumOwner(), input.kind, input.id) }
+        }
         const { message, recipientId } = await sendTrainerThreadMessage(scope)
         queueMessagePush({ kind: role === 'coach' ? 'trainer-private' : 'private', id: message.id,
-          ...(role === 'coach' ? { profileId: recipientId } : { toCoaches: true }) })
+          ...(role === 'coach' ? { profileId: recipientId, important: important === true } : { toCoaches: true }) })
         return sendJson(response, 201, { message })
       } catch (error) {
         return sendJson(response, error.status || 502, { error: error.status ? error.message : 'Dialogen kunde inte behandlas.' })
@@ -343,6 +361,10 @@ export default async function handler(request, response) {
         if (!profile || role !== 'swimmer') return sendJson(response, 403, { error: 'Logga in som simmare för att läsa din privata pepp.' })
         return sendJson(response, 200, await loadSwimmerPepHistory(profile.id))
       }
+      if (request.query?.privateImage !== undefined) {
+        const image = await readInfoImage(request.query.privateImage, request.query.index, role, profile, true)
+        return sendChatImage(response, image)
+      }
       const publicOnly = request.query?.channel === 'club'
       // Message polling needs only the chat settings, not the full webapp configuration.
       const settingsResult = publicOnly && role === 'swimmer' ? null
@@ -353,11 +375,7 @@ export default async function handler(request, response) {
       const openChatSwimmerPrivate = webappSettings.openChat?.swimmerPrivate !== false
       if (request.query?.infoImage !== undefined) {
         const image = openChatEnabled && await readInfoImage(request.query.infoImage, request.query.index, role, profile)
-        if (!image) return sendJson(response, 404, { error: 'Bilden är inte tillgänglig.' })
-        response.setHeader('Cache-Control', 'private, no-store')
-        response.setHeader('Content-Type', 'image/jpeg')
-        response.setHeader('X-Content-Type-Options', 'nosniff')
-        return response.status(200).end(image)
+        return sendChatImage(response, image)
       }
       if (request.query?.openChatReadDetails !== undefined) {
         if (!openChatEnabled) return sendJson(response, 404, { error: 'Tränarinfo är avstängd.' })
@@ -563,8 +581,12 @@ export default async function handler(request, response) {
       if (request.body?.action === 'delete-private-message') {
         const id = String(request.body?.id || '')
         if (!id) return sendJson(response, 400, { error: 'Meddelandet saknar id.' })
-        const result = await supabaseRequest(`private_messages?id=eq.${encodeURIComponent(id)}`, { method: 'DELETE', headers: { Prefer: 'return=minimal' } })
+        const result = await supabaseRequest(`private_messages?id=eq.${encodeURIComponent(id)}`, { method: 'DELETE', headers: { Prefer: 'return=representation' } })
         if (!result.ok) throw new Error(`Private message delete failed: ${result.status}`)
+        const deleted = (await result.json()).filter(row => row.image_count > 0)
+        if (deleted.length && await removeInfoImages(deleted)) {
+          await supabaseRequest(`coach_info_uploads?id=eq.${deleted[0].id}&owner_key=eq.private:deleted`, { method: 'DELETE' }).catch(() => {})
+        }
         return sendJson(response, 200, { ok: true })
       }
       if (request.body?.action === 'delete-coach-feed-event') {

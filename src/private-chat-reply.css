@@ -44,10 +44,17 @@
 .trainer-thread-log article[data-own="true"] { align-self: flex-end; color: #f7fffd; background: #1b5265; border-color: #1b5265; }
 .trainer-thread-log p { margin: 3px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .trainer-thread-log time { font-size: .78rem; }
-.trainer-thread form { display: grid; gap: 8px; max-height: 48dvh; overflow-y: auto; }
+.trainer-thread form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; max-height: min(56dvh, 480px); overflow-y: auto; }
 .trainer-thread form label { display: grid; gap: 6px; font-weight: 700; }
 .trainer-thread textarea { width: 100%; resize: vertical; border: 1px solid #b9d2cc; border-radius: 12px; padding: 10px; background: white; color: var(--ink); font: inherit; font-size: 16px; }
-.trainer-thread form > .primary-button { justify-self: end; }
+.private-ai-options summary { cursor: pointer; color: var(--teal); padding: 6px 0; font-size: 14px; font-weight: 700; }
+.private-message-tools, .private-send-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.private-send-row { justify-content: flex-end; }
+.private-send-row small { margin-right: auto; }
+.private-message-form > [role=status] { margin: 0; font-size: 13px; }
+.trainer-thread-log article { flex-shrink: 0; }
+.trainer-thread-log .info-image-grid { max-width: 100%; }
+.trainer-thread-log .info-image-viewer { color: var(--ink); }
 .trainer-thread-list { margin-bottom: 12px; border: 1px solid #c4dad7; border-radius: 18px; background: #f6faf7; padding: 12px 16px; }
 .trainer-thread-list h2 { font-size: 1.05rem; margin: 0 0 6px; }
 .trainer-thread-list summary { cursor: pointer; color: var(--teal); font-weight: 700; min-height: 32px; padding-block: 6px; }

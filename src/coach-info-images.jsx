@@ -71,6 +71,20 @@ export function useInfoImages({ onStart, sending, setStatus }) {
     remove:index=>{ setImages(images.filter((_,i)=>i!==index)); setStatus('') } }
 }
 
+export function ImportantButton({important, setImportant, sending}) {
+  return <button type="button" className="info-important" aria-pressed={important} aria-label="Viktig notis"
+        title="Viktig notis" disabled={sending} onClick={() => setImportant(value => !value)}>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M5 10a7 7 0 0 1 14 0c0 4 2 5 2 7H3c0-2 2-3 2-7M10 20a2.4 2.4 0 0 0 4 0M12 7v4M12 14h.01"/>
+        </svg>
+        <span>Viktig notis</span>
+      </button>
+}
+
+export function ImportantNote() {
+  return <small className="info-important-note" role="status">Viktig notis för detta meddelande. Två korta vibrationer om mobilen tillåter det. På iPhone styr mobilens inställningar.</small>
+}
+
 export function ImagePicker({ attachments, sending }) {
   const input = useRef(null)
   const disabled = sending || attachments.preparing || attachments.images.length>=maxInfoImages
@@ -107,14 +121,17 @@ function encodeImage({blob}) {
   })
 }
 
-export async function uploadInfoImages(images, post, setStatus) {
+export async function uploadInfoImages(images, post, setStatus, thread) {
   const imageCount = images.length
-  if (imageCount <= infoImageBatchSize) return { images:await Promise.all(images.map(encodeImage)) }
+  if (!thread && imageCount <= infoImageBatchSize) return { images:await Promise.all(images.map(encodeImage)) }
+  const target = thread
+    ? { action:'upload-private-images', kind:thread.kind, threadId:thread.id }
+    : { action:'upload-info-images' }
   let uploadId
   for (let offset=0; offset<imageCount; offset+=infoImageBatchSize) {
     const batch = images.slice(offset,offset+infoImageBatchSize)
     setStatus(`Laddar upp bilder · ${offset} av ${imageCount} klara…`)
-    const result = await post({ action:'upload-info-images', uploadId, imageCount, offset, images:await Promise.all(batch.map(encodeImage)) })
+    const result = await post({ ...target, uploadId, imageCount, offset, images:await Promise.all(batch.map(encodeImage)) })
     if (!result.uploadId || (uploadId && uploadId !== result.uploadId) || result.uploaded !== offset+batch.length) {
       throw new Error('Uppladdningen avbröts. Försök igen.')
     }
@@ -125,7 +142,7 @@ export async function uploadInfoImages(images, post, setStatus) {
 }
 
 // Only the three visible tiles and the current viewer image need object URLs.
-function useInfoImage({id, index, request, code, active}, host) {
+function useInfoImage({id, index, request, code, active, isPrivate}, host) {
   const [image,setImage] = useState(null)
   const [failed,setFailed] = useState(false)
   const filename = `Simkoll-${id.slice(0,8)}-${index+1}.jpg`
@@ -135,7 +152,7 @@ function useInfoImage({id, index, request, code, active}, host) {
     const {signal} = controller
     async function load() {
       try {
-        const blob = await request(`/api/community?infoImage=${encodeURIComponent(id)}&index=${index}`,code,{signal,responseType:'blob'})
+        const blob = await request(`/api/community?${isPrivate ? 'privateImage' : 'infoImage'}=${encodeURIComponent(id)}&index=${index}`,code,{signal,responseType:'blob'})
         if (signal.aborted) return
         if (blob.type !== 'image/jpeg') throw new Error('image')
         const file = new File([blob],filename,{type:blob.type})
@@ -148,10 +165,10 @@ function useInfoImage({id, index, request, code, active}, host) {
     }
     const observer = new IntersectionObserver(entries=>{
       if (entries.some(entry=>entry.isIntersecting)) { observer.disconnect(); void load() }
-    }, {root:host.current.closest('.open-chat-messages'), rootMargin:'160px'})
+    }, {root:host.current.closest('.trainer-thread-log, .open-chat-messages'), rootMargin:'160px'})
     observer.observe(host.current)
     return ()=>{ observer.disconnect(); controller.abort() }
-  },[active,code,failed,filename,host,id,image,index,request])
+  },[active,code,failed,filename,host,id,image,index,isPrivate,request])
   useEffect(()=>()=>{ if (image) URL.revokeObjectURL(image.src) },[image])
   return { image, failed, retry:()=>setFailed(false), fail:()=>{setImage(null);setFailed(true)} }
 }
@@ -195,7 +212,7 @@ function ImageViewer({ count, onClose, start, ...props }) {
     window.addEventListener('keydown',keydown)
     return ()=>window.removeEventListener('keydown',keydown)
   },[count])
-  return <ChatReadDialog title="Bild från tränarna" eyebrow="Tränarinfo" className="info-image-viewer" closeLabel="Stäng bilden" onClose={onClose}>
+  return <ChatReadDialog title="Bild från tränarna" eyebrow={props.isPrivate ? 'Privat meddelande' : 'Tränarinfo'} className="info-image-viewer" closeLabel="Stäng bilden" onClose={onClose}>
     {count > 1 && <div className="info-album-nav">
       <button type="button" disabled={index===0} onClick={()=>move(-1)}>← Föregående</button>
       <strong aria-live="polite">{index+1} / {count}</strong>
@@ -235,7 +252,7 @@ export function InfoImages({ item, code, request, active, compact = false }) {
   if (!item.imageCount) return null
   const count = item.imageCount
   const visible = Math.min(count, compact ? 1 : 3)
-  const props = {code,request,id:item.id}
+  const props = {code,request,id:item.id,isPrivate:Boolean(item.thread)}
   return <>
     <div className={compact ? 'info-image-grid info-home-thumbnail' : 'info-image-grid'}>{Array.from({length:visible},(_,index)=>
       <InfoImage key={index} {...props} index={index} active={active} extra={index===visible-1 ? count-visible : 0} onOpen={setStart}/>)}</div>

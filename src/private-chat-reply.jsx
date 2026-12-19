@@ -2,15 +2,78 @@ import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'reac
 import { formatFeedDate } from './community-date.js'
 import { useCommunityChannel } from './use-community-channel.js'
 import PrivateReplyAi from './private-reply-ai.jsx'
+import { DraftImages, ImagePicker, ImportantButton, ImportantNote, InfoImages, uploadInfoImages, useInfoImages } from './coach-info-images.jsx'
+import { infoImageLabel } from '../shared/coach-info-images.js'
 import './private-chat-reply.css'
 
 export { privateThreadKey } from './private-thread-preview.js'
 
+export function PrivateComposer({ thread, coach, code, request, onSent, busy, setBusy, disabled, question, children }) {
+  const input = useRef(null), sending = useRef(false)
+  const [content, setContent] = useState('')
+  const [important, setImportant] = useState(false)
+  const [status, setStatus] = useState('')
+  const attachments = useInfoImages({ sending:busy, setStatus, onStart: () => {} })
+  const hasImages = coach && attachments.images.length > 0
+  const canSend = thread.id && !busy && !disabled && !attachments.preparing && (hasImages || content.trim())
+  const send = async event => {
+    event.preventDefault()
+    if (sending.current || !canSend) return
+    sending.current = true
+    setBusy(true)
+    setStatus('')
+    try {
+      const post = body => request('/api/community', code, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+      })
+      const media = hasImages ? await uploadInfoImages(attachments.images, post, setStatus, thread) : {}
+      const result = await post({ action:'trainer-thread-message', kind:thread.kind, threadId:thread.id,
+        content:content.trim(), ...(coach && important ? {important:true} : {}), ...media })
+      setContent('')
+      attachments.clear()
+      setImportant(false)
+      setStatus(children ? 'Det privata meddelandet är skickat.' : '')
+      onSent(result.message)
+      window.dispatchEvent(new Event('simkoll-private-messages-changed'))
+    } catch (reason) { setStatus(reason.message || 'Meddelandet kunde inte skickas. Försök igen.') }
+    finally { sending.current = false; setBusy(false) }
+  }
+  if (!thread.id) return <form className="private-message-form" onSubmit={send}>{children}</form>
+  return <form className="private-message-form" onSubmit={send} aria-busy={busy}>
+    {children}
+    {coach && <>
+      <div className="private-message-tools">
+        <ImagePicker attachments={attachments} sending={busy}/>
+        <ImportantButton important={important} setImportant={setImportant} sending={busy}/>
+      </div>
+      {important && <ImportantNote/>}
+      <DraftImages attachments={attachments} sending={busy}/>
+    </>}
+    <label>{children ? 'Meddelande' : 'Privat meddelande'}
+      <textarea ref={input} required={!hasImages} maxLength={1000} rows={children ? 3 : 2}
+        value={content} disabled={busy} onPaste={coach ? attachments.paste : undefined}
+        onChange={event => { setContent(event.target.value); if (!attachments.preparing) setStatus('') }}
+        placeholder={children ? 'Skriv ett privat meddelande…' : 'Skriv ett svar…'} />
+    </label>
+    {coach && question && <details className="private-ai-options">
+      <summary>Svarshjälp med AI</summary>
+      <PrivateReplyAi draft={content} disabled={busy}
+      onUse={text => { setContent(text); setStatus(''); input.current?.focus() }}
+      onGenerate={draft => request('/api/community', code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'propose-private-reply', messageId: thread.id, draft }) })} />
+    </details>}
+    {status && <p role="status">{status}</p>}
+    <div className="private-send-row">
+      {children && <small>🔒 Privat · {content.length}/1000</small>}
+      <button aria-busy={busy} className="primary-button" type="submit" disabled={!canSend}>{busy ? 'Skickar…' : 'Skicka privat ↑'}</button>
+    </div>
+  </form>
+}
+
 export default function PrivateChatReply({ thread, name, coach = false, code, request, onClose, onSent, onViewed }) {
-  const dialog = useRef(null), log = useRef(null), input = useRef(null), sending = useRef(false)
+  const dialog = useRef(null), log = useRef(null)
   const titleId = useId()
   const [deleting, setDeleting] = useState(null)
-  const [content, setContent] = useState(''), [busy, setBusy] = useState(false), [error, setError] = useState('')
+  const [busy, setBusy] = useState(false), [error, setError] = useState('')
   const params = new URLSearchParams({ privateThread: thread.kind, threadId: thread.id })
   const channel = useCommunityChannel({ code, channel: params.toString(), request })
   const follow = useRef(true)
@@ -40,25 +103,11 @@ export default function PrivateChatReply({ thread, name, coach = false, code, re
     if (follow.current && log.current) log.current.scrollTop = log.current.scrollHeight
   }, [latestMessageId])
 
-  const send = async event => {
-    event.preventDefault()
-    const text = content.trim()
-    if (sending.current || !text || !channel.data) return
-    sending.current = true
-    setBusy(true)
+  const sent = message => {
+    follow.current = true
     setError('')
-    try {
-      const result = await request('/api/community', code, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'trainer-thread-message', kind: thread.kind, threadId: thread.id, content: text }),
-      })
-      follow.current = true
-      channel.setData(current => ({ ...current, messages: [...current.messages.filter(item => item.id !== result.message.id), result.message] }))
-      setContent('')
-      onSent?.()
-      window.dispatchEvent(new Event('simkoll-private-messages-changed'))
-    } catch (reason) { setError(reason.message || 'Svaret kunde inte skickas. Försök igen.') }
-    finally { sending.current = false; setBusy(false) }
+    channel.setData(current => ({ ...current, messages: [...current.messages.filter(item => item.id !== message.id), message] }))
+    onSent?.()
   }
   const remove = async item => {
     if (busy || deleting || !window.confirm('Ta bort just det här privata meddelandet?')) return
@@ -75,7 +124,7 @@ export default function PrivateChatReply({ thread, name, coach = false, code, re
     } catch (reason) { setError(reason.message) }
     finally { setDeleting(null) }
   }
-  const close = () => { if (!sending.current) onClose() }
+  const close = () => { if (!busy) onClose() }
   const conversation = channel.data?.question ? [channel.data.question, ...messages] : messages
   return <dialog className="trainer-thread-dialog" ref={dialog} aria-labelledby={titleId}
     onCancel={event => { event.preventDefault(); close() }} onClick={event => { if (event.target === event.currentTarget) close() }}>
@@ -94,7 +143,9 @@ export default function PrivateChatReply({ thread, name, coach = false, code, re
           const own = item.senderRole === (coach ? 'coach' : 'swimmer')
           return <article key={item.id} data-own={own}>
             <strong>{own ? 'Du' : coach ? name || 'Simmaren' : 'Tränare'}</strong>
-            <p>{item.content}</p><time dateTime={item.createdAt}>{formatFeedDate(item.createdAt)}</time>
+            {(!item.imageCount || item.content !== infoImageLabel(item.imageCount)) && <p>{item.content}</p>}
+            {item.imageCount > 0 && <InfoImages item={item} code={code} request={request} active />}
+            <time dateTime={item.createdAt}>{formatFeedDate(item.createdAt)}</time>
             {coach && item.id !== channel.data.question?.id && <button aria-busy={deleting === item.id} type="button" className="trainer-thread-remove"
               disabled={busy || Boolean(deleting)} onClick={() => remove(item)}>{deleting === item.id ? 'Tar bort…' : 'Ta bort'}</button>}
           </article>
@@ -102,15 +153,9 @@ export default function PrivateChatReply({ thread, name, coach = false, code, re
         {channel.loading && !channel.data && <p role="status">Hämtar dialogen…</p>}
         {conversation?.length === 0 && <p>Skriv dialogens första meddelande.</p>}
       </div>
-      {channel.data && <form onSubmit={send} aria-busy={busy}>
-        <label>Privat meddelande<textarea ref={input} required maxLength={1000} rows={2} value={content} disabled={busy}
-          onChange={event => { setContent(event.target.value); setError('') }} placeholder="Skriv ett svar…" /></label>
-        {coach && channel.data.question && <PrivateReplyAi draft={content} disabled={busy}
-          onUse={text => { setContent(text); setError(''); input.current?.focus() }}
-          onGenerate={draft => request('/api/community', code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'propose-private-reply', messageId: thread.id, draft }) })} />}
-        <button aria-busy={busy} className="primary-button" type="submit" disabled={busy || Boolean(deleting) || !content.trim()}>{busy ? 'Skickar…' : 'Skicka privat ↑'}</button>
-        {error && <p className="form-error" role="alert">{error}</p>}
-      </form>}
+      {error && <p className="form-error" role="alert">{error}</p>}
+      {channel.data && <PrivateComposer {...{thread, coach, code, request, busy, setBusy}}
+        onSent={sent} question={channel.data.question} disabled={Boolean(deleting)} />}
     </div>
   </dialog>
 }

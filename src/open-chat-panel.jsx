@@ -6,7 +6,7 @@ import PrivateChatReply, { privateThreadKey } from './private-chat-reply.jsx'
 import OpenChatReadDetails from './open-chat-read-details.jsx'
 import ChatReadDialog from './chat-read-dialog.jsx'
 import ChatEmojiPicker from './chat-emoji-picker.jsx'
-import { DraftImages, ImagePicker, InfoImages, useInfoImages, uploadInfoImages } from './coach-info-images.jsx'
+import { DraftImages, ImportantButton, ImportantNote, ImagePicker, InfoImages, useInfoImages, uploadInfoImages } from './coach-info-images.jsx'
 import { infoImageLabel } from '../shared/coach-info-images.js'
 import { formatFeedDate } from './community-date.js'
 import { useCommunityChannel } from './use-community-channel.js'
@@ -134,17 +134,11 @@ function InfoComposer({ code, coach, profileId, request, setChat, load, onSend, 
         </strong><span>Ändra</span>
       </button>
       <ImagePicker attachments={attachments} sending={sending}/>
-      <button type="button" className="info-important" aria-pressed={important} aria-label="Viktig notis"
-        title="Viktig notis" disabled={sending} onClick={() => setImportant(value => !value)}>
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M5 10a7 7 0 0 1 14 0c0 4 2 5 2 7H3c0-2 2-3 2-7M10 20a2.4 2.4 0 0 0 4 0M12 7v4M12 14h.01"/>
-        </svg>
-        <span>Viktig notis</span>
-      </button>
+      <ImportantButton {...{important, setImportant, sending}} />
       {active && choosing && <InfoRecipients groups={trainingGroups} targets={targetGroups}
         onClose={() => setChoosing(false)} onSelect={value => { setOverride(value); setChoosing(false) }} />}
     </div>}
-    {coach && important && <small className="info-important-note" role="status">Viktig notis för detta meddelande. Två korta vibrationer om mobilen tillåter det. På iPhone styr mobilens inställningar.</small>}
+    {coach && important && <ImportantNote />}
     {coach && <DraftImages attachments={attachments} sending={sending}/>}
     <div className="chat-compose-input">
       <textarea required={!hasImages} rows={2} aria-label={coach ? 'Tränarinfo till gruppen' : 'Fråga till tränarna'} maxLength={1000} value={content} readOnly={sending}

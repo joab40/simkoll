@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { apiRequest } from './api-request.js'
 import OpenChatPanel from './open-chat-panel.jsx'
-import PrivateChatReply from './private-chat-reply.jsx'
+import PrivateChatReply, { PrivateComposer } from './private-chat-reply.jsx'
 import { latestPrivateMessage, privateThreadKey, summarizePrivateThreads } from './private-thread-preview.js'
 import PeppChannelPanel from './pepp-channel.jsx'
 import ChatEmojiPicker from './chat-emoji-picker.jsx'
@@ -53,20 +53,9 @@ function ClubChannel({ code, active, request }) {
 
 function PrivateInbox({ code, profiles, initialRecipientId, active, request, isUnread, markViewed }) {
   const channel = useCommunityChannel({ code, channel: 'channel=private', active, request, refreshOnPrivateChange: true })
-  const [recipientId, setRecipientId] = useState(initialRecipientId || ''), [content, setContent] = useState(''), [status, setStatus] = useState(''), [busy, setBusy] = useState(false)
+  const [recipientId, setRecipientId] = useState(initialRecipientId || ''), [status, setStatus] = useState(''), [busy, setBusy] = useState(false)
   const [thread, setThread] = useState(null)
-  const sending = useRef(false)
   useEffect(() => { if (initialRecipientId) setRecipientId(initialRecipientId) }, [initialRecipientId])
-  const send = async event => {
-    event.preventDefault()
-    if (sending.current || !content.trim() || !recipientId) return
-    sending.current = true; setBusy(true); setStatus('')
-    try {
-      await post(request, code, { action: 'message', recipientId, content: content.trim() })
-      setContent(''); setStatus('Det privata meddelandet är skickat.')
-      window.dispatchEvent(new Event('simkoll-private-messages-changed'))
-    } catch (error) { setStatus(error.message) } finally { sending.current = false; setBusy(false) }
-  }
   const remove = async id => {
     if (!window.confirm('Ta bort det privata meddelandet?')) return
     try {
@@ -78,7 +67,16 @@ function PrivateInbox({ code, profiles, initialRecipientId, active, request, isU
   }
   const messages = (channel.data?.messages || []).filter(item => !recipientId || item.sender?.id === recipientId || item.recipient?.id === recipientId)
   const threads = [...summarizePrivateThreads(messages).values()]
-  return <section className="coach-private-inbox"><header><h2>Privata meddelanden</h2><p>Bara mottagaren och tränarna kan läsa meddelandet.</p></header><form onSubmit={send}><label>Simmare<select required value={recipientId} disabled={busy} onChange={event => setRecipientId(event.target.value)}><option value="">Välj simmare…</option>{profiles.filter(profile => !profile.isTestProfile).map(profile => <option key={profile.id} value={profile.id}>{profile.emoji} {profile.displayName}</option>)}</select></label><label>Meddelande<textarea required maxLength={1000} rows={3} disabled={busy} value={content} onChange={event => setContent(event.target.value)} placeholder="Skriv ett privat meddelande…" /></label><div><small>🔒 Privat · {content.length}/1000</small><button aria-busy={busy} type="submit" className="primary-button" disabled={busy || !content.trim() || !recipientId}>{busy ? 'Skickar…' : 'Skicka privat ↑'}</button></div></form>{status && <p role="status" className="message-channel-error">{status}</p>}{!channel.data ? <ChannelLoading title="Inkorg" channel={channel} /> : <div className="coach-private-history"><div className="private-history-heading"><h3>{recipientId ? 'Tidigare meddelanden med simmaren' : 'Senaste privata meddelanden'}</h3>{recipientId && <button type="button" className="text-button" onClick={() => setRecipientId('')}>Visa alla</button>}</div>{channel.error && <p role="status">Uppdateringen misslyckades. Senast hämtade meddelanden visas.</p>}{threads.length ? threads.map(({ latest: item, latestIncoming }) => <article key={privateThreadKey(item.thread)}><span aria-hidden="true">{item.fromCoach ? '📣' : item.sender?.emoji || '🏊'}</span><div><strong>{item.fromCoach ? `Tränarna → ${item.recipient?.displayName || 'simmare'}` : `${item.sender?.displayName || 'Simmare'} → tränarna`}</strong>{isUnread(item.thread, latestIncoming) && <small className="coach-private-unread">Oläst</small>}<p>{item.content}</p><time dateTime={item.createdAt}>{formatFeedDate(item.createdAt)}</time></div><div>
+  return <section className="coach-private-inbox"><header><h2>Privata meddelanden</h2><p>Bara mottagaren och tränarna kan läsa meddelandet.</p></header>
+    <PrivateComposer key={recipientId} thread={{kind:'direct', id:recipientId}} coach {...{code, request, busy, setBusy}} onSent={() => setStatus('')}>
+      <label>Simmare
+        <select required value={recipientId} disabled={busy} onChange={event => setRecipientId(event.target.value)}>
+          <option value="">Välj simmare…</option>
+          {profiles.filter(profile => !profile.isTestProfile).map(profile => <option key={profile.id} value={profile.id}>{profile.emoji} {profile.displayName}</option>)}
+        </select>
+      </label>
+    </PrivateComposer>
+    {status && <p role="status" className="message-channel-error">{status}</p>}{!channel.data ? <ChannelLoading title="Inkorg" channel={channel} /> : <div className="coach-private-history"><div className="private-history-heading"><h3>{recipientId ? 'Tidigare meddelanden med simmaren' : 'Senaste privata meddelanden'}</h3>{recipientId && <button type="button" className="text-button" disabled={busy} onClick={() => setRecipientId('')}>Visa alla</button>}</div>{channel.error && <p role="status">Uppdateringen misslyckades. Senast hämtade meddelanden visas.</p>}{threads.length ? threads.map(({ latest: item, latestIncoming }) => <article key={privateThreadKey(item.thread)}><span aria-hidden="true">{item.fromCoach ? '📣' : item.sender?.emoji || '🏊'}</span><div><strong>{item.fromCoach ? `Tränarna → ${item.recipient?.displayName || 'simmare'}` : `${item.sender?.displayName || 'Simmare'} → tränarna`}</strong>{isUnread(item.thread, latestIncoming) && <small className="coach-private-unread">Oläst</small>}<p>{item.content}</p><time dateTime={item.createdAt}>{formatFeedDate(item.createdAt)}</time></div><div>
     {item.thread?.id && <button type="button" className="secondary-button" aria-haspopup="dialog"
       onClick={() => setThread({ ...item.thread, name: (item.fromCoach ? item.recipient : item.sender)?.displayName })}>Öppna dialog →</button>}
     <button type="button" className="text-button" onClick={() => remove(item.id)}>Ta bort senaste</button>

@@ -51,12 +51,12 @@
 .coach-private-inbox header h2 { font-size: 19px; margin: 0 0 8px; }
 .coach-private-inbox header p { font-size: 13px; color: #6c8284; margin-bottom: 22px; }
 .coach-private-inbox .message-channel-loading { min-height: 180px; margin-top: 16px; padding: 16px; }
-.coach-private-inbox > form { display: grid; gap: 14px; }
+.coach-private-inbox > form { display: grid; grid-template-columns: minmax(0,1fr); gap: 14px; }
 .coach-private-inbox label { display: grid; gap: 7px; font-size: 12px; font-weight: 700; }
 .coach-private-inbox :is(select,textarea) { width: 100%; box-sizing: border-box; background: #fff; border: 1px solid #caddd3; border-radius: 12px; padding: 12px 14px; font: inherit; font-size: 14px; color: #24474e; }
 .coach-private-inbox select { max-width: 420px; min-height: 46px; }
 .coach-private-inbox textarea { resize: vertical; min-height: 90px; }
-.coach-private-inbox form > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.coach-private-inbox > form > .private-send-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .coach-private-inbox form small { color: #6a8381; font-size: 11px; }
 .private-history-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 20px; margin-top: 20px; border-top: 1px solid #dce8e1; }
 .private-history-heading h3 { font-size: 14px; }

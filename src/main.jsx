@@ -1703,7 +1703,7 @@ function OpenChatCard({ data, code, setData, error = false, onOpen, channel = 'c
   return <section className="open-chat-card hero-coach-preview" style={{ backgroundImage: `linear-gradient(rgba(239,250,247,.88),rgba(255,253,248,.94)),url(${background})` }}>
     <div><p className="eyebrow">{isPep ? 'Tillsammans i gruppen' : 'Från tränarna'}</p><h2>{isPep ? 'Peppflödet 🙌' : 'Info från tränarna 💬'}</h2><p>{isPep ? 'Peppa varandra, fråga och snacka simning.' : 'Träningsinfo, samlingar och hälsningar.'}</p></div>
     {messages.length > 0 ? <div className="open-chat-preview" ref={preview}>{messages.map(item => {
-      const hasImages = !isPep && !item.thread && item.senderRole === 'coach' && item.imageCount > 0
+      const hasImages = !isPep && item.senderRole === 'coach' && item.imageCount > 0
       return <article key={`${item.type || 'chat'}-${item.id}`} className={item.thread ? 'trainer-private-preview' : undefined}
         data-open-chat-view={trackViews && item.engagement ? item.id : undefined}>
         <span aria-hidden="true">{isPep ? (item.sender?.emoji || '🧑‍🏫') : '🧑‍🏫'}</span>

@@ -44,6 +44,20 @@ test('private delivery scopes the database query to one recipient and sends no m
   assert.equal(delivered[0].ownerKey, 'swimmer:swimmer-a')
   assert.equal(delivered[0].screen, 'private')
   assert(!JSON.stringify(delivered).includes('PRIVATE CONTENT'))
+  const send = async (_sub, payload, options) => delivered.push({ ...JSON.parse(payload), urgency:options.urgency })
+  const event = { kind:'trainer-private', id:'dm', content:'PRIVATE CONTENT', profileId:'swimmer-a', important:true }
+  await deliverMessagePush(event, send)
+  await deliverMessagePush({...event,important:false}, send)
+  await deliverMessagePush({...event,profileId:undefined}, send)
+  await deliverMessagePush({...event,toCoaches:true}, send)
+  assert.equal(delivered.length,3)
+  assert.equal(delivered[1].ownerKey,'swimmer:swimmer-a')
+  assert.equal(delivered[1].screen,'coach-info')
+  assert.equal(delivered[1].important,true)
+  assert.equal(delivered[1].urgency,'high')
+  assert.equal(delivered[2].important,undefined)
+  assert.equal(delivered[2].urgency,'normal')
+  assert(!JSON.stringify(delivered).includes('PRIVATE CONTENT'))
 })
 
 test('trainer info excludes inactive recipients and the sending coach', async () => {

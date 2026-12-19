@@ -19,7 +19,7 @@ export default function ChatReadDialog({ title, eyebrow, onClose, children, clos
   }, [])
 
   return <dialog className={`info-read-dialog ${className}`} ref={dialog} aria-labelledby={titleId}
-    onCancel={event => { event.preventDefault(); onClose() }} onClick={event => { if (event.target === event.currentTarget) onClose() }}>
+    onCancel={event => { event.preventDefault(); event.stopPropagation(); onClose() }} onClick={event => { if (event.target === event.currentTarget) onClose() }}>
     <div className="info-read-dialog-content">
       <header>
         <div><p className="eyebrow">{eyebrow}</p><h2 id={titleId}>{title}</h2></div>

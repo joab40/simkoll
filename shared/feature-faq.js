@@ -60,11 +60,11 @@ export const FEATURE_FAQ = [
     'Öppna Mina mål och välj ett mål för att se beskrivning, status och nästa steg. Be assistenten sammanfatta dina aktuella utvecklingsmål eller jämföra med överenskommelsen från ditt utvecklingssamtal.',
     'Utvecklingsmål beskriver vad du vill förbättra med tränaren. Veckomål för antal pass följs separat. Arkiverade utvecklingsmål ingår inte i assistentens lista.',
   ] },
-  { id: 'coach-info-album', section: 'messages', question: 'Hur ser jag alla bilder i Tränarinfo?', answer: [
-    'Tryck på bilden i kortet Tränarinfo på startsidan eller i meddelandet. Ett plustecken med en siffra visar hur många fler bilder det finns. Svep åt sidan eller använd Föregående och Nästa. Välj Ladda ner för att spara bilden som visas.',
+  { id: 'coach-info-album', section: 'messages', question: 'Hur ser jag bilder i Tränarinfo och privata meddelanden?', answer: [
+    'Tryck på bilden i kortet Tränarinfo på startsidan eller öppna meddelandet och tryck på bilden i dialogen. Ett plustecken med en siffra visar hur många fler bilder det finns. Svep åt sidan eller använd Föregående och Nästa. Välj Ladda ner för att spara bilden som visas.',
   ], coachAnswer: [
-    'Välj Bild eller klistra in upp till 24 bilder i Tränarinfo. Kontrollera mottagarna och tryck på Skicka. Håll vyn öppen tills uppladdningen är klar. Alla bilder hör till ett meddelande med en gemensam notis.',
-    'Klockan bredvid Bild markerar nästa pushnotis som viktig. På mobiler med stöd för funktionen begär Simkoll två korta vibrationer. På iPhone styr mobilens inställningar. Valet återställs när meddelandet skickats.',
+    'Välj Bild eller klistra in upp till 24 bilder i Tränarinfo eller i en privat dialog. För en enskild simmare väljer du Privat och sedan simmarens namn. Kontrollera mottagarna och tryck på Skicka. Håll vyn öppen tills uppladdningen är klar. Alla bilder hör till ett meddelande med en gemensam notis.',
+    'Klockan bredvid Bild markerar nästa pushnotis som viktig. I en privat dialog går notisen bara till simmaren om privata notiser är aktiverade. På mobiler med stöd för funktionen begär Simkoll två korta vibrationer. På iPhone styr mobilens inställningar. Valet återställs när meddelandet skickats.',
   ] },
   { id: 'group-chat', section: 'messages', question: 'Var hittar jag gruppchatten för läger och tävling?', answer: [
     'När du är med i en grupp visas gruppkortet mellan Din status idag och Dagens pass. Öppna kortet och välj gruppen. Olästa meddelanden markeras även när kortet är stängt.',
