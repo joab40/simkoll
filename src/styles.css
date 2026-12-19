@@ -564,6 +564,12 @@ button { cursor: pointer; }
 .avatar-picker button { aspect-ratio: 1; border: 1.5px solid #d6e2df; background: white; border-radius: 12px; font-size: 28px; }
 .avatar-picker button.selected { border-color: var(--teal); background: #e9f7f3; box-shadow: inset 0 0 0 1px var(--teal); }
 .profile-form .primary-button { margin-top: 22px; }
+.profile-form .privacy-notice { margin-top: 12px; border: 1px solid #d5e5e0; border-radius: 12px; padding: 14px; }
+.profile-form .privacy-notice summary { color: var(--teal); cursor: pointer; font-weight: 750; }
+.privacy-notice p { font-size: 15px; line-height: 1.55; overflow-wrap: anywhere; }
+.privacy-notice a { color: var(--teal); text-decoration: underline; }
+.faq-list .privacy-notice summary::after { content: '+'; color: var(--teal); }
+.faq-list .privacy-notice[open] summary::after { content: '−'; }
 .form-error { color: #ba4040; font-size: 13px; margin-top: 12px; }
 .form-link { border: 0; background: transparent; color: var(--teal); margin-top: 17px; font-size: 13px; }
 .my-profile-page { padding: 80px max(20px, calc((100vw - 850px) / 2)); }

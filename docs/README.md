@@ -1,5 +1,7 @@
 # Drift och dokumentation
 
+- [Tävlingslicens och integritetsgenomgång för Simkoll](integritet-och-tavlingslicens.md)
+
 - [Produktbacklogg och planerade funktioner](backlog.md)
 - [Prestandaplan och prioriterade förbättringar](prestandaplan.md)
 - [Min träningsdagbok: funktion, underlag och driftsättning](training-diary.md)

@@ -44,6 +44,7 @@ test('profile export selects safe fields, requests only own settings and logs th
   assert.match(queries[1], new RegExp(`id=eq[.]${profileId}&select=id,display_name`))
   assert.doesNotMatch(queries[1], /pin_|select=\*/)
   assert.match(queries[2], new RegExp(`setting_key=eq[.]game_beta%3A${profileId}&`))
+  assert.ok(queries[3].startsWith(`swimmer_competition_licenses?profile_id=eq.${profileId}&select=profile_id,license_code,verified_at,updated_at&`))
   assert.equal(events[0].profileId, profileId)
 })
 

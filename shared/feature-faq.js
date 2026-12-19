@@ -41,6 +41,13 @@ export const FEATURE_FAQ = [
     'Öppna Min träningsdagbok och jämför två lika långa perioder. Be assistenten jämföra till exempel simmeter, antal pass och fartkänsla. Fråga vad som är uppmätt och vad som bygger på en uppskattning.',
     'Ett enstaka resultat säger lite om en trend. Jämför samma gren och bassänglängd över flera tillfällen och ta gärna med en konkret fråga till tränaren.',
   ] },
+  { id: 'competition-license', section: 'messages', question: 'Var hittar jag mitt licensnummer för tävling?', answer: [
+    'Öppna Min profil → Tävlingslicens. Om numret saknas eller är fel, kontakta din huvudtränare. Skriv inte numret i chatten. Assistenten kan förklara hur du hittar numret men kan inte läsa licensfältet.',
+    'En kontrollmarkering betyder att klubben kontrollerat numret manuellt. Fråga klubben om licensen är giltig för en viss tävling.',
+  ], coachAnswer: [
+    'Huvudtränare och superadmin öppnar Simmare → simmarkortet → Profilinställningar → Tävlingslicens. Kontrollera numret mot klubbens underlag innan du markerar det som kontrollerat. Ta bort numret när det inte längre behövs.',
+    'Tempus-ID används för resultathämtning. Licensnumret är ett separat, frivilligt fält och startar ingen synkronisering.',
+  ] },
   { id: 'race-history', section: 'messages', question: 'Vilka tävlingar har jag simmat och var finns mina personbästa (PB)?', answer: [
     'Öppna Tävlingsresultat om funktionen är aktiv. Fråga om en gren, kortbana (25 m) eller långbana (50 m). För att se ett personbästa över tid kan du fråga utan datum. Bästa tid under en viss period kan vara en annan.',
     'Assistenten använder sparade resultat för tävlingshistoriken. Den skiljer Tempus från manuellt tillagda tider och egna testlopp. En tävling utan registrerade resultat kan saknas i listan.',

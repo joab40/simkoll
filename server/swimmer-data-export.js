@@ -25,6 +25,7 @@ const exportSections = {
   profile: [
     table('profiles', { filter: id => `id=eq.${id}`, select: profileFields }),
     table('app_settings', { filter: id => `setting_key=eq.game_beta%3A${id}`, order: 'setting_key' }),
+    table('swimmer_competition_licenses', { order: 'profile_id', select: 'profile_id,license_code,verified_at,updated_at' }),
   ],
   training: [
     table('responses'),
@@ -138,7 +139,7 @@ function exportDateFilter(source, { from, to }) {
   const overlap = (start, end) => [to && `${start}.lte.${to}`, from && `or(${end}.is.null,${end}.gte.${from})`].filter(Boolean).join(',')
   const filter = conditions => `&and=(${conditions})`
   switch (source) {
-    case 'profiles': case 'app_settings': case 'flight_record_metrics': return ''
+    case 'profiles': case 'app_settings': case 'swimmer_competition_licenses': case 'flight_record_metrics': return ''
     case 'app_feedback_reads': case 'open_chat_engagement': return null
     case 'responses': return filter(`or(and(${date('activity_date')}),and(activity_date.is.null,${timestamp('created_at')}))`)
     case 'competition_calendar': return filter(overlap('start_date', 'end_date'))

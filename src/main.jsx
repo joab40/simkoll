@@ -25,6 +25,8 @@ import { createRoot } from 'react-dom/client'
 import { SpeedInsights } from '@vercel/speed-insights/react'
 import { redactSpeedInsightsUrl } from '../shared/speed-insights.js'
 import { apiRequest } from './api-request.js'
+import { CompetitionLicense } from './competition-license.jsx'
+import { PrivacyNotice } from './privacy-notice.jsx'
 import { goalCoverage } from './goal-coverage.js'
 import { createCoachInfoPreload } from './coach-info-preload.js'
 import { CoachCategorizedCard, CoachCategoryProvider, CoachCategoryLoadError, requestCoachCategory, useCoachCardCategories, useCoachCardVisible } from './coach-card-categories.jsx'
@@ -1410,9 +1412,9 @@ function LegalPage({ onBack }) {
     {onBack && <button className="back-button" onClick={onBack}>← Tillbaka</button>}
     <section className="faq-content">
       <p className="eyebrow">Simkoll</p><h1>Info & villkor</h1>
-      <p className="faq-intro">Här beskriver vi hur Simkoll används och hur information hanteras. Klubbens juridiska uppgifter och kontaktväg kompletteras innan skarp lansering.</p>
+      <p className="faq-intro">Information för simmare, vårdnadshavare och tränare.</p>
       <div className="faq-list">
-        <details open><summary>Integritet och data<span>−</span></summary><p>Simkoll samlar in svar om exempelvis energi, kroppskänsla, motivation, RPE, fartkänsla, temperatur och träningsupplevelse. Du väljer själv om ett svar ska vara anonymt eller kopplas till din profil.</p><p>Anonyma svar visas som gruppsammanställningar. Profilkopplade svar kan ses av behöriga tränare och av dig själv. Du kan be om information, rättelse eller radering av uppgifter via klubben.</p></details>
+        <PrivacyNotice expanded />
         <details><summary>Simkoll-assistenten och dina uppgifter<span>+</span></summary>
           <p>När du ställer en fråga skickas frågan och relevant information från din egen profil till en språkmodell via OpenAI API för att skapa svaret. Det kan omfatta namn och grupp, träningsplanering, närvaro, träningsmål, nivå, poäng, spelresultat, gruppmeddelanden från tränarna, tävlingsval och resultat samt dina egna sparade svar i utvecklingssamtal. Assistenten får inte tillgång till andra simmares profiler eller tränarnas interna samtalsanteckningar.</p>
           <p>På den här enheten sparas upp till 40 meddelanden i assistentens historik. De senaste 10 kan skickas med en ny fråga som samtalssammanhang. Simkolls AI-användningslogg sparar modell, roll/profil, tokenantal och status för användningen, inte frågans eller svarets text.</p>
@@ -1422,9 +1424,9 @@ function LegalPage({ onBack }) {
         <details><summary>AI-analys<span>+</span></summary><p>Gruppens trendanalys jämför sammanställda tränings- och upplevelsevärden över valda perioder. Den kräver ett minsta underlag innan gruppresultat visas. En personlig analys är en separat tränarskapad sammanfattning av träningsmått och eventuell dokumentation/fritext som tränaren väljer att ta med. Den visas först när klubben aktiverat den enligt sin rutin. Det innebär att fritext i tränardokumentation kan skickas till språkmodellen för just den analysen. Analys är ett tränings- och samtalsstöd, inte en diagnos, ett automatiskt betyg eller ett beslut om träning, hälsa eller tävling. Kontrollera alltid uppgifterna och ta upp frågor med tränaren.</p></details>
         <details><summary>AI för minderåriga<span>+</span></summary><p>För simmare under 18 år ska klubben inhämta vårdnadshavares godkännande och även informera simmaren på ett begripligt sätt. Godkännandet dokumenteras utanför eller i klubbens beslutade samtyckesflöde. Det ska gå att återkalla utan nackdelar.</p></details>
         <details><summary>Användarvillkor<span>+</span></summary><p>Simkoll är ett frivilligt stöd för träningsfeedback, planering och utveckling. Det ersätter inte kontakt med tränare, vårdnadshavare eller vårdpersonal. Skriv inte diagnoser, personnummer eller andra känsliga uppgifter i fritextfält.</p><p>Pepp och meddelanden ska vara respektfulla. Olämpligt innehåll kan tas bort av tränare.</p></details>
-        <details><summary>Klubbens uppgifter<span>+</span></summary><p>Personuppgiftsansvarig, kontaktadress, lagringstid och information för minderåriga fylls i här innan skarp lansering. Fråga klubben om du vill få information om dina uppgifter, be om rättelse eller radering.</p></details>
+        <details><summary>Drift och lagring<span>+</span></summary><p>Simkoll använder Vercel för webbappen och Supabase för databas och filer. Fråga klubben om lagringstider, mottagare och eventuell behandling utanför EU/EES. Nedladdade filer och säkerhetskopior kan finnas kvar separat.</p></details>
       </div>
-      <small className="legal-disclaimer">Detta är ett informationsutkast och bör granskas av klubben innan skarp användning. Exakt OpenAI-datakontroll och klubbens lagringstider behöver bekräftas.</small>
+      <small className="legal-disclaimer">Klubben behöver bekräfta vilka lagringstider, rättsliga grunder och inställningar hos leverantörerna som gäller för respektive funktion.</small>
     </section>
   </div>
 }
@@ -1434,7 +1436,7 @@ function CoachTermsSection() {
 }
 
 function SwimmerTermsSection() {
-  return <section className="settings-card swimmer-terms-reference" id="swimmer-terms"><p className="eyebrow">För simmare · version 1.0</p><h2>Simmarnas Info & villkor</h2><p>Det här är samma text som simmarna får läsa och godkänna när de skapar profil eller loggar in första gången efter att villkoren införts.</p><p>Simkoll är ett stöd för träningsfeedback, planering och utveckling. Svara så ärligt du vill, men skriv inte diagnoser, personnummer eller andra privata uppgifter i fritext.</p><p>Vissa svar kan sammanställas för tränarna. AI- och språkmodellstöd används bara enligt klubbens regler och är ett stöd – inte ett automatiskt beslut om träning eller hälsa.</p><p>Simmaren kan fråga klubben om vilka uppgifter som finns sparade och be om rättelse eller radering. Godkännandet sparas med datum och villkorsversion.</p></section>
+  return <section className="settings-card swimmer-terms-reference" id="swimmer-terms"><p className="eyebrow">För simmare · version 1.0</p><h2>Simmarnas Info & villkor</h2><p>Kontrollera nödvändiga medgivanden enligt klubbens rutin innan du aktiverar en profil. Kontogodkännandet visar bara att åtkomsten är öppen.</p><p>Simkoll är ett stöd för träningsfeedback, planering och utveckling. Svara så ärligt du vill, men skriv inte diagnoser, personnummer eller andra privata uppgifter i fritext.</p><p>Vissa svar kan sammanställas för tränarna. AI- och språkmodellstöd används bara enligt klubbens regler och är ett stöd – inte ett automatiskt beslut om träning eller hälsa.</p><p>Simmaren kan fråga klubben om vilka uppgifter som finns sparade och be om rättelse eller radering. Simmarens godkännande av användarvillkoren sparas med datum och villkorsversion.</p></section>
 }
 
 function currentStarState(training, profileId) {
@@ -2335,7 +2337,7 @@ function SwimmerTerms({ code, profile, onAccepted, onLogout }) {
     setSaving(true)
     try { const data = await apiRequest('/api/profiles', code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'accept-terms' }) }); onAccepted(data.profile) } catch (error) { window.alert(error.message) } finally { setSaving(false) }
   }
-  return <div className="profile-access-page"><section className="profile-form"><p className="eyebrow">Hej {profile.displayName} {profile.emoji}</p><h1>En viktig sak först</h1><p>Läs igenom hur Simkoll används och hur information hanteras. Du kan alltid hitta texten igen under <strong>Info & villkor</strong>.</p><details open><summary>Info & villkor för simmare</summary><p>Simkoll är ett stöd för träningsfeedback, planering och utveckling. Svara så ärligt du vill, men skriv inte diagnoser, personnummer eller andra privata uppgifter i fritext.</p><p>Vissa svar kan sammanställas för tränarna. AI- och språkmodellstöd används bara enligt klubbens regler och är ett stöd – inte ett automatiskt beslut om träning eller hälsa.</p><p>Du kan fråga klubben om vilka uppgifter som finns sparade och be om rättelse eller radering.</p></details><label className="remember-login"><input type="checkbox" checked={accepted} onChange={(event) => setAccepted(event.target.checked)} /> Jag har läst och godkänner Info & villkor.</label><button className="primary-button" onClick={accept} disabled={saving || !accepted}>{saving ? 'Sparar…' : 'Fortsätt till Simkoll →'}</button><button className="form-link" onClick={onLogout}>Logga ut</button></section></div>
+  return <div className="profile-access-page"><section className="profile-form"><p className="eyebrow">Hej {profile.displayName} {profile.emoji}</p><h1>En viktig sak först</h1><p>Läs igenom hur Simkoll används och hur information hanteras. Du kan alltid hitta texten igen under <strong>Info & villkor</strong>.</p><details open><summary>Info & villkor för simmare</summary><p>Simkoll är ett stöd för träningsfeedback, planering och utveckling. Svara så ärligt du vill, men skriv inte diagnoser, personnummer eller andra privata uppgifter i fritext.</p><p>Vissa svar kan sammanställas för tränarna. AI- och språkmodellstöd används bara enligt klubbens regler och är ett stöd – inte ett automatiskt beslut om träning eller hälsa.</p><p>Du kan fråga klubben om vilka uppgifter som finns sparade och be om rättelse eller radering.</p></details><PrivacyNotice /><label className="remember-login"><input type="checkbox" checked={accepted} onChange={(event) => setAccepted(event.target.checked)} /> Jag har läst informationen och godkänner användarvillkoren.</label><button className="primary-button" onClick={accept} disabled={saving || !accepted}>{saving ? 'Sparar…' : 'Fortsätt till Simkoll →'}</button><button className="form-link" onClick={onLogout}>Logga ut</button></section></div>
 }
 
 function ProfileAccess({ mode, code, onBack, onMode, onSuccess }) {
@@ -2365,7 +2367,7 @@ function ProfileAccess({ mode, code, onBack, onMode, onSuccess }) {
   }
 
   const title = mode === 'create' ? 'Skapa din profil' : mode === 'reset' ? 'Välj en ny PIN' : 'Välkommen tillbaka'
-  if (pending) return <div className="profile-access-page"><button className="back-button" onClick={onBack}>← Tillbaka</button><section className="profile-form pending-profile-message"><span>⏳</span><p className="eyebrow">Profilen är skapad</p><h1>Inväntar medgivande</h1><p>Vi inväntar medgivande från din vårdnadshavare. Se informationsmailet. Tränaren aktiverar sedan din åtkomst.</p><button className="primary-button" onClick={onBack}>Klart</button></section></div>
+  if (pending) return <div className="profile-access-page"><button className="back-button" onClick={onBack}>← Tillbaka</button><section className="profile-form pending-profile-message"><span>⏳</span><p className="eyebrow">Profilen är skapad</p><h1>Väntar på godkännande</h1><p>En tränare behöver godkänna din profil. Om din vårdnadshavare behöver säga ja hjälper klubben er med det.</p><button className="primary-button" onClick={onBack}>Klart</button></section></div>
   return (
     <div className="profile-access-page">
       <button className="back-button" onClick={onBack}>← Tillbaka</button>
@@ -2378,7 +2380,11 @@ function ProfileAccess({ mode, code, onBack, onMode, onSuccess }) {
         <label>Användarnamn<input required minLength="3" maxLength="24" autoCapitalize="none" autoComplete="username" placeholder="t.ex. delfinen7" value={form.username || ''} onChange={(event) => update('username', event.target.value)} /></label>
         {mode === 'reset' && <label>Återställningskod<input required inputMode="numeric" maxLength="8" placeholder="8 siffror" value={form.resetCode || ''} onChange={(event) => update('resetCode', event.target.value.replace(/\D/g, ''))} /></label>}
         <label>{mode === 'reset' ? 'Ny fyrsiffrig PIN' : 'Fyrsiffrig PIN'}<input required inputMode="numeric" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} maxLength="4" placeholder="••••" value={(mode === 'reset' ? form.newPin : form.pin) || ''} onChange={(event) => update(mode === 'reset' ? 'newPin' : 'pin', event.target.value.replace(/\D/g, ''))} /></label>
-        {mode === 'create' && <label className="remember-login"><input type="checkbox" checked={form.acceptedTerms === true} onChange={(event) => update('acceptedTerms', event.target.checked)} /> Jag har läst och godkänner Info & villkor.</label>}
+        {mode === 'create' && <>
+          <p>Simkoll hjälper dig och tränarna att följa din träning. Var respektfull och dela inga känsliga uppgifter i fritext. Läs gärna tillsammans med din vårdnadshavare.</p>
+          <PrivacyNotice />
+        </>}
+        {mode === 'create' && <label className="remember-login"><input type="checkbox" checked={form.acceptedTerms === true} onChange={(event) => update('acceptedTerms', event.target.checked)} /> Jag har läst informationen och godkänner användarvillkoren.</label>}
         {mode === 'login' && <label className="remember-login"><input type="checkbox" checked={form.remember === true} onChange={(event) => update('remember', event.target.checked)} /> Håll mig inloggad på den här enheten</label>}
         {error && <span className="form-error">{error}</span>}
         <button className="primary-button" disabled={loading}>{loading ? 'Vänta…' : mode === 'create' ? 'Skapa profil →' : mode === 'reset' ? 'Spara ny PIN →' : 'Logga in →'}</button>
@@ -2397,7 +2403,7 @@ function PrivacyChoice({ profile, lateEntry = false, onBack, onChoose }) {
         <p>{lateEntry ? 'Efterregistrera gårdagens svar. Du bestämmer om det kopplas till profilen.' : 'Du bestämmer för varje gång.'}</p>
         <div className="account-options">
           <button className="account-option" onClick={() => onChoose(true)}><span>{profile.emoji}</span><div><strong>Som {profile.displayName}</strong><small>Syns i din historik och för tränaren</small></div><b>→</b></button>
-          <button className="account-option anonymous" onClick={() => onChoose(false)}><span>🥷</span><div><strong>Anonymt</strong><small>Kan inte kopplas till din profil</small></div><b>→</b></button>
+          <button className="account-option anonymous" onClick={() => onChoose(false)}><span>🥷</span><div><strong>Anonymt</strong><small>Svaret sparas utan namn. Poäng och pass kan ändå registreras på din profil.</small></div><b>→</b></button>
         </div>
       </section>
     </div>
@@ -2556,6 +2562,7 @@ function MyProfile({ seasonGoal, onGoals, flightRecord, profile, points, code, o
     <div className="my-profile-page">
       <button className="back-button" onClick={onBack}>← Tillbaka</button>
       <section className="profile-summary"><span>{profile.emoji}</span><div><p className="eyebrow">Min profil</p><h1>{profile.displayName}</h1><small>@{profile.username}</small></div>{points?.current && <div className="profile-level"><b>{points.current.emoji} {points.current.name}</b><span>{points.total} poäng</span></div>}</section>
+      <CompetitionLicense key={profile.id} code={code} />
       {!editing ? <button className="profile-edit-button" onClick={() => { setEditForm({ displayName: profile.displayName, emoji: profile.emoji }); setEditError(''); setEditing(true) }}>✏️ Ändra namn eller emoji</button> : <form className="profile-edit-form" onSubmit={async (event) => { event.preventDefault(); setEditError(''); try { const data = await apiRequest('/api/profiles', code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'update-profile', ...editForm }) }); onProfileChange(data.profile); setEditing(false) } catch (error) { setEditError(error.message) } }}><label>Visningsnamn<input maxLength="40" required value={editForm.displayName} onChange={(event) => setEditForm({ ...editForm, displayName: event.target.value })} /></label><fieldset><legend>Välj emoji</legend><div className="avatar-picker">{PROFILE_EMOJIS.map((emoji) => <button type="button" className={editForm.emoji === emoji ? 'selected' : ''} key={emoji} onClick={() => setEditForm({ ...editForm, emoji })}>{emoji}</button>)}</div><input className="custom-emoji-input" maxLength="16" aria-label="Egen emoji" placeholder="Eller skriv en egen emoji" value={editForm.emoji} onChange={(event) => setEditForm({ ...editForm, emoji: event.target.value })} /></fieldset>{editError && <p className="form-error">{editError}</p>}<div><button type="button" className="secondary-button" onClick={() => setEditing(false)}>Avbryt</button><button className="primary-button">Spara ändringar</button></div></form>}
       <button type="button" className="profile-shortcut" onClick={onGoals}>
         <span><strong>🎯 Mina mål</strong>
@@ -2833,7 +2840,7 @@ function Thanks({ responses, profile, identified, activityDate = todayKey(), lat
       <div className="success-mark">✓</div>
       <p className="eyebrow">Klart</p>
       <h1>{historical ? 'Incheckningen är sparad' : lateEntry ? 'Tack för gårdagens check-in!' : 'Tack för din check-in!'}</h1>
-      <p>{identified ? 'Svaret har sparats i din profil.' : 'Svaret är anonymt och hjälper tränaren att göra passen bättre.'}</p>
+      <p>{identified ? 'Svaret har sparats i din profil.' : 'Svaret har sparats utan ditt namn.'}</p>
       {!lateEntry && profile && workout && <p className="unlock-message">🔓 Dagens pass är upplåst!</p>}
       <div className="mini-moods">{todayResponses.slice(-7).map((response) => <span key={response.id}>{FEELINGS[response.feeling - 1]?.emoji}</span>)}</div>
       <button className="primary-button" onClick={onDone}>{returnToWorkout ? 'Till dagens pass →' : historical ? 'Till tidigare incheckningar →' : !lateEntry && profile && workout ? 'Se dagens pass →' : 'Till dagens läge →'}</button>
@@ -4537,7 +4544,7 @@ function BackupTools({ code }) {
       setProgress(100); setStatus(result.warnings?.length ? `Import klar med varningar: ${result.warnings.join(', ')}.` : 'Import klar. Ladda om sidan för att se ändringarna.')
     } catch (error) { setStatus(error instanceof SyntaxError ? 'Filen innehåller inte giltig JSON.' : error.message) } finally { setBusy(false) }
   }
-  return <section className="settings-card backup-tools"><h2>Exportera eller importera databas</h2><p className="settings-help">Säkerhetskopiera data lokalt på den här enheten eller läs in en tidigare Simkoll-backup. Filnamnet innehåller datum och Simkoll-version.</p><div className="backup-actions"><button aria-busy={busy === 'export'} type="button" className="secondary-button" onClick={exportBackup} disabled={busy}>⬇️ {busy === 'export' ? 'Exporterar…' : 'Exportera backup'}</button><label className="secondary-button backup-file-button">⬆️ Importera backup<input type="file" accept="application/json,.json" onChange={importBackup} disabled={busy} /></label></div>{busy || progress > 0 ? <div className="backup-progress" role="progressbar" aria-valuenow={progress}><i style={{ width: `${progress}%` }} /></div> : null}{status && <small className="backup-status">{status}</small>}<small className="settings-note">Backupen sparas eller läses från din lokala enhet. Den skickas inte till en språkmodell. Hantera filen som personuppgift.</small></section>
+  return <section className="settings-card backup-tools"><h2>Exportera eller importera databas</h2><p className="settings-help">Säkerhetskopiera data lokalt på den här enheten eller läs in en tidigare Simkoll-backup. Filen innehåller skyddsvärda uppgifter. Förvara den säkert och radera den när den inte behövs. Tävlingslicenser ingår bara i den enskilda simmarens dataexport.</p><div className="backup-actions"><button aria-busy={busy === 'export'} type="button" className="secondary-button" onClick={exportBackup} disabled={busy}>⬇️ {busy === 'export' ? 'Exporterar…' : 'Exportera backup'}</button><label className="secondary-button backup-file-button">⬆️ Importera backup<input type="file" accept="application/json,.json" onChange={importBackup} disabled={busy} /></label></div>{busy || progress > 0 ? <div className="backup-progress" role="progressbar" aria-valuenow={progress}><i style={{ width: `${progress}%` }} /></div> : null}{status && <small className="backup-status">{status}</small>}<small className="settings-note">Backupen sparas eller läses från din lokala enhet. Den skickas inte till en språkmodell. Hantera filen som personuppgift.</small></section>
 }
 
 function SessionSettings({ code }) {
@@ -6328,8 +6335,12 @@ function Swimmers({ availableGroups, profiles, pendingProfiles, onProfilesChange
     } catch (error) { window.alert(error.message) }
   }
   const removeProfile = async (profile) => {
-    if (!confirmDestructive(`Profilen “${profile.displayName}” och all kopplad historik tas bort permanent. Detta går inte att ångra.`, 'RADERA PROFIL')) return
-    try { await apiRequest('/api/profiles', code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'delete-profile', profileId: profile.id }) }); await onProfilesChange() } catch (error) { window.alert(error.message) }
+    if (!confirmDestructive(`Profilen “${profile.displayName}” tas bort eller arkiveras om historik hindrar radering. Licensnumret tas bort i båda fallen. Åtgärden går inte att ångra.`, 'RADERA PROFIL')) return
+    try {
+      const result = await apiRequest('/api/profiles', code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'delete-profile', profileId: profile.id }) })
+      if (result.archived) window.alert('Profilen arkiverades. Historik finns kvar och behöver hanteras separat vid begäran om radering.')
+      await onProfilesChange()
+    } catch (error) { window.alert(error.message) }
   }
   const trafficLoading = trafficData?.key !== trafficKey, trafficError = !trafficLoading && trafficData.error
   const trafficReport = !trafficLoading && !trafficError ? trafficData.report : null
@@ -6394,7 +6405,7 @@ function Swimmers({ availableGroups, profiles, pendingProfiles, onProfilesChange
       <label className="swimmer-search"><span>🔎</span><input type="search" placeholder="Sök namn eller användarnamn…" value={search} onChange={(event) => setSearch(event.target.value)} /></label>
       <CoachCategorizedCard id="swimmer-traffic"><SwimmerTrafficOverview profiles={searchedProfiles} report={trafficReport} loading={trafficLoading} error={trafficError} filter={trafficFilter} onFilter={setTrafficFilter} onRefresh={() => setTrafficRefresh(value => value + 1)} /></CoachCategorizedCard>
       {artifactError && <p className="form-error">Artefakter kunde inte laddas. Kontrollera att migration 013 är körd i Supabase.</p>}
-      {pendingProfiles.length > 0 && <section className="pending-profiles"><div><p className="eyebrow">Behöver granskas</p><h3>Nya profilförfrågningar</h3></div>{pendingProfiles.map((profile) => <article key={profile.id}><span>{profile.emoji}</span><div><strong>{profile.displayName}</strong><small>@{profile.username} · skapad {new Date(profile.createdAt).toLocaleDateString('sv-SE', { day: 'numeric', month: 'short' })}</small></div><button className="approve-profile" onClick={() => reviewProfile(profile, true)}>Godkänn</button><button onClick={() => reviewProfile(profile, false)}>Avvisa</button></article>)}</section>}
+      {pendingProfiles.length > 0 && <section className="pending-profiles"><div><p className="eyebrow">Behöver granskas</p><h3>Nya profilförfrågningar</h3><small>Kontrollera medgivanden enligt klubbens rutin. Godkänn öppnar bara kontot.</small></div>{pendingProfiles.map((profile) => <article key={profile.id}><span>{profile.emoji}</span><div><strong>{profile.displayName}</strong><small>@{profile.username} · skapad {new Date(profile.createdAt).toLocaleDateString('sv-SE', { day: 'numeric', month: 'short' })}</small></div><button className="approve-profile" onClick={() => reviewProfile(profile, true)}>Godkänn</button><button onClick={() => reviewProfile(profile, false)}>Avvisa</button></article>)}</section>}
       {reset && <div className="reset-banner"><span>{reset.profile.emoji}</span><div><small>Engångskod för {reset.profile.displayName} · giltig 30 minuter</small><strong>{reset.code}</strong></div><button onClick={() => setReset(null)}>×</button></div>}
       {visibleProfiles.length ? <div className="swimmer-grid">{visibleProfiles.map((profile) => {
         const items = responses.filter((item) => item.profileId === profile.id)
@@ -6467,6 +6478,8 @@ function Swimmers({ availableGroups, profiles, pendingProfiles, onProfilesChange
             {moduleAllowsGroup(gameModule, profile.trainingGroup) && <CoachCategorizedCard id="swimmer-game-beta"><GameBetaSettings key={`game-beta-${profile.id}`} profile={profile} code={code} /></CoachCategorizedCard>}
             <details className="profile-tools profile-settings"><summary>⚙️ Profilinställningar</summary><div>
               <small className="profile-settings-section-title">Träningsprofil</small>
+              {['head_coach', 'superadmin'].includes(accountRole) && profile.approvalStatus === 'approved' &&
+                <CompetitionLicense key={`license-${profile.id}`} code={code} profileId={profile.id} />}
               <div className="tempus-edit"><div><strong>Tempus-ID</strong><small>{profile.tempusId ? 'Används i Tävlingsresultat' : 'Lägg till för att koppla resultat'}</small></div><form onSubmit={submitEvent => submission.run((event) => { event.preventDefault(); const value = event.currentTarget.elements.tempusId.value.trim(); return apiRequest('/api/profiles', code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'set-tempus-id', profileId: profile.id, tempusId: value }) }).then(() => onProfilesChange()).catch((error) => window.alert(error.message)) }, submitEvent)}><label><input name="tempusId" inputMode="numeric" pattern="[0-9]{1,12}" maxLength="12" defaultValue={profile.tempusId || ''} placeholder="t.ex. 273688" /></label><button type="submit" disabled={submission.pending} aria-busy={submission.pending}>{submission.pending ? 'Sparar…' : <>Spara</>}</button></form></div>
               <div className="tempus-edit"><div><strong>Träningsgrupp</strong><small>Styr vilka pass simmaren ser</small></div><label><select value={profile.trainingGroup || ''} onChange={(event) => saveGroup(profile, event.target.value)}><option value="">Utan grupp</option>{availableGroups.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>{groupStatus[profile.id] && <small>{groupStatus[profile.id]}</small>}</div>
               <SwimmerSpecialtyEditor profile={profile} code={code} onSaved={() => onProfilesChange()} />

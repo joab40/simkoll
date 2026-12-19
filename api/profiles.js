@@ -7,6 +7,7 @@ import { coachFromRequest } from '../server/coach-auth.js'
 import { handleStorageAdmin } from '../server/storage-admin.js'
 import { handleActivityCorrections } from '../server/activity-corrections.js'
 import { handleSwimmerExport } from '../server/swimmer-data-export.js'
+import { handleCompetitionLicense } from '../server/competition-license.js'
 import { fetchTempusResults, tempusResultRows, storeTempusRows, newTempusBests } from '../server/tempus-results.js'
 import { getSessionDays } from '../server/session-settings.js'
 import { loadClubSettings, requireModule } from '../server/club-modules.js'
@@ -157,6 +158,9 @@ async function updateProfile(id, values) {
 export default async function handler(request, response) {
   if (!await guardCoachSession(request, response)) return
   try {
+    if (request.query?.competitionLicense !== undefined || request.body?.action === 'set-competition-license') {
+      return handleCompetitionLicense(request, response)
+    }
     if (request.query?.swimmerExport === 'true') return handleSwimmerExport(request, response)
     if (request.query?.activityAdmin === 'true' || request.body?.action === 'correct-activity-day') return handleActivityCorrections(request, response)
     if (request.query?.storage === 'true') return handleStorageAdmin(request, response)
@@ -168,6 +172,7 @@ export default async function handler(request, response) {
     if (request.method === 'GET') {
       if (groupRole(request) === 'coach') {
         if (request.query?.backup === 'export') {
+          if (coachFromRequest(request)?.role !== 'superadmin') return sendJson(response, 403, { error: 'Endast superadmin kan exportera en backup.' })
           const tables = {}, warnings = []
           for (const table of BACKUP_TABLES) {
             const result = await supabaseRequest(`${table}?select=*&limit=100000`)
@@ -316,7 +321,7 @@ export default async function handler(request, response) {
     }
 
     if (action === 'backup-import') {
-      if (groupRole(request) !== 'coach') return sendJson(response, 403, { error: 'Endast tränaren kan importera en backup.' })
+      if (coachFromRequest(request)?.role !== 'superadmin') return sendJson(response, 403, { error: 'Endast superadmin kan importera en backup.' })
       const backup = request.body?.backup
       if (!backup || backup.format !== 'simkoll-backup' || backup.formatVersion !== 1 || !backup.tables || typeof backup.tables !== 'object') return sendJson(response, 400, { error: 'Filen är inte en giltig Simkoll-backup.' })
       const imported = {}, warnings = []
@@ -410,7 +415,7 @@ export default async function handler(request, response) {
         return sendJson(response, 401, genericError)
       }
       await updateProfile(profile.id, { failed_attempts: 0, locked_until: null })
-      if (profile.approval_status === 'pending') return sendJson(response, 403, { error: 'Din profil väntar på medgivande från en vårdnadshavare. Se informationsmailet.' })
+      if (profile.approval_status === 'pending') return sendJson(response, 403, { error: 'Din profil väntar på godkännande. Kontakta din tränare om du eller din vårdnadshavare har frågor.' })
       if (profile.approval_status === 'rejected') return sendJson(response, 403, { error: 'Profilen har inte godkänts. Prata med en tränare.' })
       await createSession(response, profile.id, request.body?.remember === false ? 1 : await getSessionDays('swimmer'))
       await touchProfileActivity(profile.id)
@@ -508,6 +513,8 @@ export default async function handler(request, response) {
       const status = String(request.body.status || '')
       if (!profileId || !['not_requested', 'pending', 'approved', 'revoked'].includes(status)) return sendJson(response, 400, { error: 'Ogiltig AI-status.' })
       const updated = await updateProfile(profileId, { ai_analysis_status: status })
+      await writeAuditLog(request, { eventType: 'profile_ai_analysis_status', role: 'coach', profileId,
+        details: { coachAccountId: coachFromRequest(request)?.sub, status } })
       return sendJson(response, 200, { profile: publicProfile(updated) })
     }
 
@@ -516,6 +523,8 @@ export default async function handler(request, response) {
       const profileId = String(request.body.profileId || '')
       if (!profileId || typeof request.body.enabled !== 'boolean') return sendJson(response, 400, { error: 'Profil eller status saknas.' })
       const updated = await updateProfile(profileId, { assistant_enabled: request.body.enabled })
+      await writeAuditLog(request, { eventType: 'profile_assistant_status', role: 'coach', profileId,
+        details: { coachAccountId: coachFromRequest(request)?.sub, enabled: request.body.enabled } })
       return sendJson(response, 200, { profile: publicProfile(updated) })
     }
 
