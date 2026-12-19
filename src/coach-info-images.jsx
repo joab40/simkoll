@@ -4,7 +4,7 @@ import ChatReadDialog from './chat-read-dialog.jsx'
 import './coach-info-images.css'
 
 // Re-encode locally before upload. This also removes the original name and GPS metadata.
-async function prepareImage(file) {
+export async function prepareImage(file) {
   if (!/^image\/(jpeg|png|webp|heic|heif|avif|gif)$/i.test(file.type)) throw new Error('Välj en bild, till exempel JPG eller PNG.')
   const src = URL.createObjectURL(file)
   const canvas = document.createElement('canvas')
@@ -129,7 +129,7 @@ export function DraftImages({ attachments, sending }) {
   </div>
 }
 
-function encodeImage({blob}) {
+export function encodeImage({blob}) {
   return new Promise((resolve,reject) => {
     const reader = new FileReader()
     reader.onload = () => resolve(reader.result)

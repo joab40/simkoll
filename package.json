@@ -15,6 +15,7 @@
     "@vitejs/plugin-react": "latest",
     "js-tiktoken": "1.0.21",
     "mediabunny": "1.66.8",
+    "pdfjs-dist": "5.6.205",
     "react": "latest",
     "react-dom": "latest",
     "three": "0.187.0",

@@ -1,0 +1,67 @@
+.race-agenda,.meets-panel,.meets-panel fieldset,.meet-photo,.meet-team {
+  display:grid; gap:16px; min-width:0; margin:0;
+}
+.race-agenda {margin-block:16px}
+.race-ticket,.meets-panel,.race-agenda>details,.race-error {
+  min-width:0; border-radius:22px; background:#fff; color:#10343e; border:1px solid #c9dedb;
+  box-shadow:0 6px 22px #07394308; overflow-wrap:anywhere;
+}
+.race-ticket {overflow:hidden}
+.race-ticket>header {
+  background:radial-gradient(ellipse at 116% 170%,transparent 47%,#5fdfcc40 47.3%,transparent 47.8%,transparent 51%,#5fdfcc40 51.3%,transparent 51.8%,transparent 55%,#5fdfcc40 55.3%,transparent 55.8%),linear-gradient(112deg,#092d40,#096d71);
+  padding:clamp(18px,4vw,27px); color:#fff;
+}
+.race-ticket .race-eyebrow,.race-counts,.race-start,.meet-actions,.meet-stats,.meets-panel label.meet-check {
+  display:flex; gap:10px; align-items:center;
+}
+.race-eyebrow {color:#b4f8e6;font-size:.76rem;letter-spacing:.14em;text-transform:uppercase;font-weight:800}
+.race-ticket header h2 {margin:12px 0 5px;color:white;font-size:clamp(1.35rem,4vw,1.9rem);line-height:1.15;letter-spacing:-.03em}
+.race-ticket header p {margin:0;color:#d4ede9;font-size:.94rem}
+.race-counts {margin-top:16px;flex-wrap:wrap}
+.race-counts b {background:#ffffff1a;border:1px solid #ffffff3b;border-radius:20px;padding:5px 11px;font-size:.83rem}
+.race-counts b:last-child {color:#dbfa86}
+.race-update {background:#e2faab;padding:10px 18px;font-size:.88rem;font-weight:700}
+.race-body,.race-agenda>details,.race-error {padding:16px 20px}
+.race-body h3 {font-size:.83rem;color:#096c6c;text-transform:uppercase;letter-spacing:.07em;margin:18px 0 8px}
+.race-body h3:first-child {margin-top:0}
+.race-start {padding:11px 6px;gap:14px}
+.race-start+.race-start:not(.relay) {border-top:1px solid #e6eeed}
+.race-start>span {min-width:36px;border-radius:11px;background:#e6f2f1;color:#07575b;line-height:36px;font-weight:800;text-align:center}
+.race-start.relay {background:#e5f8f3;border-radius:14px;margin:6px 0}
+.race-start.relay>span {background:#086a69;color:white}
+.race-start b,.race-start small,.meets-panel small {display:block;font-size:.85rem;color:#48646c;margin:3px 0}
+.race-start b {color:#00635e;font-size:.95rem}
+.race-body button {width:100%;margin-top:12px}
+.race-agenda summary,.meets-panel summary {cursor:pointer;font-weight:700;color:#116769}
+.race-agenda details .race-ticket {margin-top:14px}
+.meets-panel {padding:clamp(14px,3vw,26px)}
+.meets-panel h2,.meets-panel h3,.meets-panel p {margin:0}
+.meets-panel fieldset {border:0;padding:0;grid-template-columns:minmax(0,1fr)}
+.meets-panel label {display:grid;gap:6px;font-weight:700;min-width:0}
+.meets-panel select,.meets-panel input:not([type=checkbox]) {border-radius:11px;min-width:0;padding:10px;border:1px solid #afcfca;background:white;color:#10343e;max-width:100%;min-height:44px;font:inherit;width:100%;box-sizing:border-box}
+.meets-panel input[type=checkbox] {width:19px;height:19px;flex-shrink:0;accent-color:#066963}
+.meets-panel input[type=search] {flex:1 1 190px}
+.meet-actions,.meet-stats {flex-wrap:wrap;justify-content:space-between}
+.meet-stats,.meet-team,.meet-photo,.meet-person {padding:14px;border:1px solid #d5e7e5;border-radius:16px;background:#f4faf9;min-width:0}
+.meet-stats {background:#0b444f;color:white;font-size:.94rem}
+.meet-fields,.meet-line,.meet-person {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:10px}
+.meet-list {max-height:54vh;overflow:auto;overscroll-behavior:contain}
+.meet-line {grid-template-columns:1fr .65fr 1.4fr;align-items:center;padding:9px 0;border-bottom:1px solid #d8e6e5}
+.meet-line span {font-size:.88rem;color:#41656c}
+.meets-panel .meet-file {background:#0b6d6c;color:white;cursor:pointer;position:relative;padding:13px 18px;border-radius:13px;overflow:hidden}
+.meet-file:focus-within {outline:3px solid #3da999;outline-offset:3px}
+.meet-file input {position:absolute;inset:0;opacity:0;cursor:pointer}
+.meet-person {grid-template-columns:1fr 3fr}
+.meet-person>div>div {padding:8px 10px;background:white;border-radius:9px}
+.meet-person>div>div+div {margin-top:4px}
+.meet-person .meet-relay {background:#daf4ec;color:#09595c}
+.meet-person b {font-variant-numeric:tabular-nums;color:#09696b}
+.meet-photo img {width:100%;max-height:52vh;object-fit:contain;background:#e6efee;border-radius:12px}
+.meets-panel [role=alert] {background:#fff0df;color:#81360c;border-radius:12px;padding:12px}
+.meets-panel .meet-status {position:sticky;top:8px;background:#d7f0e9;padding:10px;border-radius:12px;z-index:2}
+@media(max-width:680px){
+  .meet-person,.meet-line {grid-template-columns:minmax(0,1fr);gap:5px}
+  .meet-actions>* {max-width:100%}
+  .meet-person,.meet-team,.meet-photo {padding:10px}
+  .race-body {padding:14px}
+}

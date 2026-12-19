@@ -139,6 +139,8 @@ const CoachMessages = deferredPanel(loadCoachMessages, 'Öppnar meddelanden…')
 const CoachSettingsHub = deferredPanel(() => import('./coach-settings.jsx'), 'Öppnar inställningar…')
 const ClubModuleSettings = deferredPanel(() => import('./coach-settings.jsx').then(module => ({ default: module.ClubModuleSettings })))
 const SwimmerGroupChat = React.lazy(() => import('./group-chat.jsx').then(module => ({ default: module.SwimmerGroupChat })))
+const SwimMeets = deferredPanel(() => import('./swim-meets.jsx'), 'Hämtar tävlingar…')
+const SwimMeetCard = lazyPanel(() => import('./swim-meet-card.jsx'))
 const SimkollJump = deferredPanel(() => import('./simkoll-jump.jsx'), 'Öppnar Simkoll Jump…')
 const ClubReports = deferredPanel(() => import('./club-reports.jsx'), 'Öppnar rapporter…')
 const CoachQuizzes = deferredPanel(() => import('./coach-quizzes.jsx'), 'Öppnar Quiz…')
@@ -287,6 +289,7 @@ function App() {
   const talksEnabled = moduleAllowsGroup(modules?.talks, profile?.trainingGroup)
   const flightEnabled = moduleAllowsGroup(modules?.['flight-record'], profile?.trainingGroup)
   const gamesEnabled = Boolean(profile) && moduleAllowsGroup(modules?.games, profile.trainingGroup)
+  const meetsEnabled = Boolean(profile?.termsAccepted && !profile.isTestProfile) && moduleAllowsGroup(modules?.meets, profile.trainingGroup)
   const quizEnabled = Boolean(profile?.termsAccepted) && moduleAllowsGroup(modules?.quiz, profile.trainingGroup)
   const competitionResultsEnabled = Boolean(profile) && moduleAllowsGroup(modules?.competition, profile.trainingGroup)
   const notifications = notificationInbox && notificationInbox.profileId === profile?.id
@@ -631,6 +634,7 @@ function App() {
         <Home key={profile?.id || 'guest'} code={auth.code} gamesEnabled={gamesEnabled} onOpenDiary={shortcut => { setDiaryShortcut(shortcut); setScreen('training-diary') }}
           groupChat={profile?.termsAccepted && <React.Suspense fallback={null}><SwimmerGroupChat code={auth.code} target={messageTarget?.channel === 'groups' ? messageTarget : null} onTargetHandled={messageTargetOpened} /></React.Suspense>}
           onOpenQuiz={openQuiz}
+          meetCard={meetsEnabled && <React.Suspense fallback={null}><SwimMeetCard code={auth.code} key={profile.id} /></React.Suspense>}
           quizzes={quizEnabled && <React.Suspense fallback={null}><QuizHomeCard code={auth.code} onOpen={openQuiz} /></React.Suspense>}
           onPlanning={planningEnabled ? () => setScreen('planning') : undefined} flightRecord={<FlightRecordHomeCard flight={flight} code={auth.code} request={apiRequest} competitions={competitions} />} feedbackJumpRequest={feedbackJumpRequest} responses={responses} responsesLoaded={responsesLoaded} profile={profile} points={points} onPointsChange={setPoints} onNotificationsRead={dismissNotifications} notifications={notifications} newDevelopmentGoals={newDevelopmentGoals} training={training} workout={workout} competitions={competitions} developmentTalks={talksEnabled ? developmentTalks.filter(talk => talk.swimmerId === profile?.id) : []} availableGames={availableGames} previousGames={previousGames} betaGames={betaGames} onBetaGame={(key) => { setBetaGameKey(key); setScreen('beta-game') }} appFeedbackEnabled={appFeedbackEnabled} starsEnabled={starsEnabled} swimmerEffects={swimmerEffects || profile?.isTestProfile} swimmerThemesEnabled={swimmerThemesEnabled || profile?.isTestProfile} swimmerTheme={swimmerTheme} workoutLocked={workoutLocked} workoutFollowUpDate={workoutFollowUpDate} onWorkoutFollowUp={date => {
             fromWorkoutFollowUp.current = true
@@ -704,7 +708,7 @@ function App() {
       {screen === 'goals' && <MyGoals code={auth.code} onTrainingChange={setTraining} onBack={() => setScreen('home')} />}
       {screen === 'strength-program' && <StrengthProgramPage code={auth.code} onTrainingChange={setTraining} onBack={() => setScreen('home')} />}
       {screen === 'dryland-program' && <DrylandProgramPage code={auth.code} onTrainingChange={setTraining} onBack={() => setScreen('home')} />}
-      {screen === 'profile' && profile && <MyProfile key={profile.id} competitionResultsEnabled={competitionResultsEnabled} talksEnabled={talksEnabled} seasonGoal={currentSeasonGoal(training)} onGoals={() => setScreen('goals')} profile={profile} flightRecord={<FlightRecordProfileSetting flight={flight} />} points={points} code={auth.code} onProfileChange={setProfile} onBack={() => setScreen('home')} onDiary={() => setScreen('training-diary')} onOpenTalk={(talkId) => { setSelectedDevelopmentTalkId(talkId); setScreen('talks') }} onProfileLogout={async () => {
+      {screen === 'profile' && profile && <MyProfile meetsEnabled={meetsEnabled} key={profile.id} competitionResultsEnabled={competitionResultsEnabled} talksEnabled={talksEnabled} seasonGoal={currentSeasonGoal(training)} onGoals={() => setScreen('goals')} profile={profile} flightRecord={<FlightRecordProfileSetting flight={flight} />} points={points} code={auth.code} onProfileChange={setProfile} onBack={() => setScreen('home')} onDiary={() => setScreen('training-diary')} onOpenTalk={(talkId) => { setSelectedDevelopmentTalkId(talkId); setScreen('talks') }} onProfileLogout={async () => {
         await stopDevicePush(auth.code).catch(() => {})
         await apiRequest('/api/profiles', auth.code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'logout' }) })
         setProfile(null)
@@ -1471,7 +1475,7 @@ function StarProgress({ stars }) {
   return <div className="star-progress" aria-label="Dina stjärnor">{items.map(([key, label]) => <span key={key} className={stars[key] ? 'earned' : ''} title={`${label}: ${stars[key] ? 'klar' : 'inte klar ännu'}`}>{stars[key] ? '★' : '☆'}</span>)}</div>
 }
 
-function Home({ flightRecord, groupChat, quizzes, onOpenQuiz, gamesEnabled, onOpenDiary, onPlanning, code, feedbackJumpRequest = 0, responses, responsesLoaded = false, profile, points, onPointsChange, notifications, onNotificationsRead, newDevelopmentGoals = [], training, workout, competitions, developmentTalks = [], availableGames, previousGames, betaGames = [], onBetaGame, appFeedbackEnabled, openChatEnabled, starsEnabled, swimmerEffects, swimmerThemesEnabled, swimmerTheme, workoutLocked, workoutFollowUpDate, onWorkoutFollowUp, activeProfilesToday, activityDates, onCommunity, onCommunityChat, onGoals, onTalk, onStrengthProgram, onDrylandProgram, onCompetitions, onGame, onAllTime, onToggleSession, onTogglePlan, onStart, onOpenCheckinHistory }) {
+function Home({ meetCard, flightRecord, groupChat, quizzes, onOpenQuiz, gamesEnabled, onOpenDiary, onPlanning, code, feedbackJumpRequest = 0, responses, responsesLoaded = false, profile, points, onPointsChange, notifications, onNotificationsRead, newDevelopmentGoals = [], training, workout, competitions, developmentTalks = [], availableGames, previousGames, betaGames = [], onBetaGame, appFeedbackEnabled, openChatEnabled, starsEnabled, swimmerEffects, swimmerThemesEnabled, swimmerTheme, workoutLocked, workoutFollowUpDate, onWorkoutFollowUp, activeProfilesToday, activityDates, onCommunity, onCommunityChat, onGoals, onTalk, onStrengthProgram, onDrylandProgram, onCompetitions, onGame, onAllTime, onToggleSession, onTogglePlan, onStart, onOpenCheckinHistory }) {
   const bonusScope = useRef(null)
   useEffect(() => {
     bonusScope.current = {}
@@ -1606,6 +1610,7 @@ function Home({ flightRecord, groupChat, quizzes, onOpenQuiz, gamesEnabled, onOp
       {profile && pendingDevelopmentTalk && <DevelopmentTalkCard talk={pendingDevelopmentTalk} onOpen={onTalk} />}
       {groupChat}
       {quizzes}
+      {meetCard}
       {profile && <WorkoutCard workout={workout} locked={workoutLocked} followUpDate={workoutFollowUpDate} onFollowUp={onWorkoutFollowUp} />}
       {flightRecord}
       {profile && newDevelopmentGoals.length > 0 && <NewDevelopmentGoalCard goals={newDevelopmentGoals} onOpen={onGoals} />}
@@ -2556,7 +2561,7 @@ function MyGoals({ code, onTrainingChange, onBack }) {
   </>}</div></div>
 }
 
-function MyProfile({ seasonGoal, onGoals, flightRecord, profile, points, code, onProfileChange, onBack, onDiary, onOpenTalk, onProfileLogout, talksEnabled, competitionResultsEnabled }) {
+function MyProfile({ meetsEnabled, seasonGoal, onGoals, flightRecord, profile, points, code, onProfileChange, onBack, onDiary, onOpenTalk, onProfileLogout, talksEnabled, competitionResultsEnabled }) {
   const [responses, setResponses] = useState([])
   const [artifacts, setArtifacts] = useState(null)
   const [competitionResults, setCompetitionResults] = useState([])
@@ -2594,7 +2599,7 @@ function MyProfile({ seasonGoal, onGoals, flightRecord, profile, points, code, o
     <div className="my-profile-page">
       <button className="back-button" onClick={onBack}>← Tillbaka</button>
       <section className="profile-summary"><span>{profile.emoji}</span><div><p className="eyebrow">Min profil</p><h1>{profile.displayName}</h1><small>@{profile.username}</small></div>{points?.current && <div className="profile-level"><b>{points.current.emoji} {points.current.name}</b><span>{points.total} poäng</span></div>}</section>
-      <CompetitionLicense key={profile.id} code={code} />
+      <CompetitionLicense key={profile.id} code={code} meetsEnabled={meetsEnabled} />
       {!editing ? <button className="profile-edit-button" onClick={() => { setEditForm({ displayName: profile.displayName, emoji: profile.emoji }); setEditError(''); setEditing(true) }}>✏️ Ändra namn eller emoji</button> : <form className="profile-edit-form" onSubmit={async (event) => { event.preventDefault(); setEditError(''); try { const data = await apiRequest('/api/profiles', code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'update-profile', ...editForm }) }); onProfileChange(data.profile); setEditing(false) } catch (error) { setEditError(error.message) } }}><label>Visningsnamn<input maxLength="40" required value={editForm.displayName} onChange={(event) => setEditForm({ ...editForm, displayName: event.target.value })} /></label><fieldset><legend>Välj emoji</legend><div className="avatar-picker">{PROFILE_EMOJIS.map((emoji) => <button type="button" className={editForm.emoji === emoji ? 'selected' : ''} key={emoji} onClick={() => setEditForm({ ...editForm, emoji })}>{emoji}</button>)}</div><input className="custom-emoji-input" maxLength="16" aria-label="Egen emoji" placeholder="Eller skriv en egen emoji" value={editForm.emoji} onChange={(event) => setEditForm({ ...editForm, emoji: event.target.value })} /></fieldset>{editError && <p className="form-error">{editError}</p>}<div><button type="button" className="secondary-button" onClick={() => setEditing(false)}>Avbryt</button><button className="primary-button">Spara ändringar</button></div></form>}
       <button type="button" className="profile-shortcut" onClick={onGoals}>
         <span><strong>🎯 Mina mål</strong>
@@ -3286,7 +3291,7 @@ function CoachView({ digestTarget, onDigestOpened, accountRole = 'coach', respon
   const overviewVisible = (key) => key === 'today' || key === 'settings' || navigationSettings.overview?.[key] !== false
   const coachVisible = (key) => (key === 'today' || key === 'settings' || navigationSettings.coach?.[key] !== false)
     && (!Object.hasOwn(CLUB_MODULES, key) || moduleActive(modules?.[key]))
-    && ((key !== 'flight-record' && key !== 'quiz' && key !== 'reports' && key !== 'jump') || code?.startsWith('coach.'))
+    && ((key !== 'flight-record' && key !== 'quiz' && key !== 'reports' && key !== 'jump' && key !== 'meets') || code?.startsWith('coach.'))
   const overviewItems = COACH_NAV_ITEMS
   const orderedOverviewKeys = coachShortcutOrder(navigationSettings.overviewOrder)
   const orderedOverviewItems = orderedOverviewKeys.map((key) => overviewItems.find((item) => item.key === key)).filter((item) => item && item.key !== 'community')
@@ -3512,6 +3517,8 @@ function CoachView({ digestTarget, onDigestOpened, accountRole = 'coach', respon
           </>
         ) : view === 'rewards' ? (
           <CoachRewards code={code} accountRole={accountRole} />
+        ) : view === 'meets' ? (
+          <SwimMeets key={JSON.stringify([code,modules.meets])} code={code} aiEnabled={aiEnabled} profiles={groupFilteredProfiles} />
         ) : view === 'jump' ? (
           modules.jump.scope === 'groups' && !selectedGroups.some(id => moduleAllowsGroup(modules.jump, id))
             ? <p className="empty">Välj en grupp där Simkoll Jump är aktiverat.</p>

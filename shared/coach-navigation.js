@@ -13,6 +13,7 @@ export const COACH_NAV_ITEMS = [
   { key: 'programs', label: 'Träningsprogram', mobile: 'Program' }, { key: 'strength-programs', label: 'Styrkeprogram', mobile: 'Styrka' },
   { key: 'dryland-programs', label: 'Landträningsprogram', mobile: 'Land' },
   { key: 'games', label: 'Veckans spel', mobile: 'Spel' },
+  { key: 'meets', label: 'Simtävlingar', mobile: 'Starter' },
   { key: 'jump', label: 'Simkoll Jump', mobile: 'Jump' },
   { key: 'reports', label: 'Rapporter', mobile: 'Rapporter' },
   { key: 'quiz', label: 'Quiz', mobile: 'Quiz' },
@@ -27,7 +28,7 @@ export const COACH_OVERVIEW_FEATURES = COACH_MENU_FEATURES.filter(([key]) => key
 export const COACH_MENU_SECTIONS = [
   ['Arbeta', ['workout', 'swimmers', 'groups', 'community']],
   ['Följa upp', ['control-panel', 'reports', 'jump', 'flight-record', 'meeting', 'trends', 'history', 'coach-feed', 'competition', 'rewards']],
-  ['Planera & stötta', ['planning', 'competition-calendar', 'talks', 'goals', 'programs', 'strength-programs', 'dryland-programs', 'workout-library', 'quiz', 'games']],
+  ['Planera & stötta', ['planning', 'competition-calendar', 'meets', 'talks', 'goals', 'programs', 'strength-programs', 'dryland-programs', 'workout-library', 'quiz', 'games']],
   ['Övrigt', ['push-settings', 'app-feedback', 'faq', 'legal', 'storage']],
 ]
 

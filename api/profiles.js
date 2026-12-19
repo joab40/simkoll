@@ -158,6 +158,7 @@ async function updateProfile(id, values) {
 export default async function handler(request, response) {
   if (!await guardCoachSession(request, response)) return
   try {
+    if (request.query?.swimMeets === 'true' || String(request.body?.action || '').startsWith('swim-meet-')) return handleSwimMeets(request, response)
     if (request.query?.competitionLicense !== undefined || request.body?.action === 'set-competition-license') {
       return handleCompetitionLicense(request, response)
     }
@@ -693,4 +694,5 @@ export default async function handler(request, response) {
     return sendJson(response, 500, { error: 'Något gick fel. Försök igen.' })
   }
 }
+import { handleSwimMeets } from '../server/swim-meets.js'
 import { guardCoachSession } from '../server/coach-session.js'
