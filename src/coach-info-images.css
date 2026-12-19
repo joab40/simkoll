@@ -6,7 +6,12 @@
 }
 .open-chat-compose .info-important > span { color:inherit; }
 :is(.open-chat-compose, .private-message-tools) .info-important[aria-pressed=true] { background:#ffedc5; border-color:#c67813; color:#794000; }
-.open-chat-compose > small.info-important-note, .private-message-form > small.info-important-note { flex:1 0 100%; color:#794000; font-size:12px; line-height:1.35; }
+.open-chat-compose > label.info-important-note, .private-message-form > label.info-important-note {
+  display:flex; align-items:center; gap:10px; flex:1 0 100%; padding:8px 10px; margin:0;
+  background:#fff3dc; border-radius:12px; color:#713900; font-size:14px; line-height:1.35; cursor:pointer;
+}
+label.info-important-note input[type=checkbox] { width:20px; height:20px; margin:0; flex:none; accent-color:#934600; }
+label.info-important-note small { display:block; font-size:12px; font-weight:500; color:inherit; }
 @media (max-width:560px) { .info-audience .info-important > span { display:none; } }
 .info-image-picker { display:flex; }
 .info-image-picker input[hidden] { display:none; }

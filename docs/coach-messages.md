@@ -41,6 +41,13 @@ försvinner om sidan laddas om.
 På simmarens startsida visas den första bilden och antalet ytterligare
 bilder. Hela albumet kan öppnas direkt från kortet.
 
+Nya album skickar med en liten JPEG med upp till tre bildrutor i första
+uppladdningen. Förhandsbilden läses när albumet närmar sig skärmens
+synliga del. Samma behörighetskontroll och radering gäller som för
+originalen. Om förhandsbild saknas hämtas de synliga originalen.
+Bildvisaren återanvänder upp till tre hämtade bilder medan den är öppen.
+När den stängs släpps de från visaren.
+
 ## Bilder i privata dialoger
 
 Kör [SQL 176](../supabase/migrations/176_private_message_albums.sql) efter SQL 175.
@@ -64,7 +71,21 @@ Mottagarurvalet och befintliga notisinställningar gäller även vid hög priori
 Notisen har en särskild rubrik. Simkoll begär två korta vibrationer för
 simmarnas enheter som stöder [vibrationsmönster](https://developer.mozilla.org/en-US/docs/Web/API/ServiceWorkerRegistration/showNotification).
 På [iPhone styr systemets inställningar](https://support.apple.com/sv-se/guide/iphone/iph07c867f28/27/ios/27).
-Markeringen gäller pushnotisen och sparas inte i meddelandehistoriken.
+Kör hela [SQL 178](../supabase/migrations/178_optional_message_confirmation.sql)
+efter SQL 176 eller 177. Filen innehåller också förutsättningarna från 177.
+Den kan köras igen och behåller tidigare bekräftelser. Kör inte 177 efter 178.
+Viktiga meddelanden markeras i orange. Kräv bekräftelse är avstängt
+från början. Enbart utskick där tränaren väljer detta fästs överst i
+simmarens Tränarinfo tills simmaren väljer ”Jag har läst och förstått”.
+Visningar, reaktioner och pushinställningar är separata från bekräftelsen.
+I chatten öppnar tränaren Visa bekräftelser för att se vilka som återstår.
+
+Mottagarna registreras när meddelandet sparas, även för album. Bara aktiva,
+godkända simmare med fortsatt åtkomst räknas. Testprofiler ingår inte.
+Vid gruppbyte försvinner kravet om simmaren tappar åtkomst. Den som kommer
+in i en grupp senare behöver inte bekräfta gamla utskick. Tränarassistenten
+kan visa återstående namn för senaste grupputskicket med bekräftelsekrav i aktuellt
+urval. Listan skickas inte till språkmodellen och sparas inte i chatthistoriken.
 
 ## Laddning och latens
 

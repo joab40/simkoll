@@ -1,4 +1,5 @@
-import { decodeInfoImages, insertInfoMessage, readInfoImage, removeInfoImages, stageInfoImages, validAlbum, publishInfoAlbum } from '../server/coach-info-images.js'
+import { handleMessageConfirmations, loadImportantInbox } from '../server/message-confirmations.js'
+import { decodeInfoPreview, decodeInfoImages, insertInfoMessage, readInfoImage, removeInfoImages, stageInfoImages, validAlbum, publishInfoAlbum } from '../server/coach-info-images.js'
 import { infoImageLabel } from '../shared/coach-info-images.js'
 import { infoChannelQuery, visibleInfo, resolveInfoAudience } from '../server/coach-info-audience.js'
 import { waitUntil } from '@vercel/functions'
@@ -285,6 +286,13 @@ export default async function handler(request, response) {
   const code = String(request.headers['x-simkoll-code'] || '')
   const role = getRole(code)
   const albumOwner = () => coachFromRequest(request)?.sub || 'legacy'
+  const requiresConfirmation = request.body?.requiresConfirmation === true
+  if (requiresConfirmation) {
+    if (role !== 'coach') return sendJson(response, 403, {error:'Endast tränare kan begära bekräftelse.'})
+    if (request.body.important !== true || !['open-chat-message','trainer-thread-message'].includes(request.body.action)) {
+      return sendJson(response, 400, {error:'Välj Viktig notis för att kräva bekräftelse.'})
+    }
+  }
   const privateUpload = request.body?.action === 'upload-private-images'
   if (request.method === 'POST' && (privateUpload || request.body?.action === 'upload-info-images')) {
     if (role !== 'coach') return sendJson(response, 403, { error: 'Endast tränare kan bifoga bilder.' })
@@ -301,6 +309,10 @@ export default async function handler(request, response) {
   if (request.method === 'POST' && request.body?.action === 'propose-private-reply' && role !== 'coach') return sendJson(response,403,{error:'Endast tränaren kan skapa svarsförslag.'})
 
   try {
+    if ((request.method === 'GET' && (request.query?.importantMessages !== undefined || request.query?.confirmationDetails !== undefined))
+      || (request.method === 'POST' && request.body?.action === 'confirm-important-message')) {
+      return await handleMessageConfirmations(request, response, role)
+    }
     if (isClubQuizRequest(request)) return await handleClubQuiz(request, response, role)
     if (isGroupChatRequest(request)) return await handleGroupChat(request, response, role)
     if ((request.method === 'GET' && request.query?.privateThread !== undefined)
@@ -321,7 +333,7 @@ export default async function handler(request, response) {
         if (uploadId !== undefined || imageCount !== undefined) {
           scope.album = { uploadId, imageCount, owner: privateAlbumOwner(albumOwner(), input.kind, input.id) }
         }
-        const { message, recipientId } = await sendTrainerThreadMessage(scope)
+        const { message, recipientId } = await sendTrainerThreadMessage({ ...scope, important, requiresConfirmation })
         queueMessagePush({ kind: role === 'coach' ? 'trainer-private' : 'private', id: message.id,
           ...(role === 'coach' ? { profileId: recipientId, important: important === true } : { toCoaches: true }) })
         return sendJson(response, 201, { message })
@@ -347,11 +359,26 @@ export default async function handler(request, response) {
         if (!pep) return sendJson(response, 404, { error: 'Meddelandet kunde inte hittas.' })
         return sendJson(response, 200, { status: pep.moderation_status || 'approved', message: pep.moderation_note || null, pointEligible: pep.point_eligible === true })
       }
-      const profile = role === 'coach' ? null : await getSessionProfile(request)
+      // Fetch the channel switch alongside the session, before reading any image or chat.
+      const chatSettings = () => supabaseRequest('app_settings?setting_key=eq.webapp&select=chat:setting_value->openChat&limit=1')
+      const needsChat = request.query?.infoImage !== undefined || request.query?.openChat
+      const [profile, earlySettings] = await Promise.all([
+        role === 'coach' ? null : getSessionProfile(request),
+        needsChat ? chatSettings() : null,
+      ])
       if (role !== 'coach' && !profile) return sendJson(response, 403, { error: 'Klubbflödet visas bara för profiler.' })
       if (request.query?.channel === 'trainer-private') {
         response.setHeader('Cache-Control', 'private, no-store')
         if (role !== 'swimmer' || !profile) return sendJson(response, 403, { error: 'Logga in på din simmarprofil.' })
+        if (request.query.includeConfirmations === 'true') {
+          // Share one authenticated session lookup. A failed side must not hide the other.
+          const [messages, inbox] = await Promise.all([
+            loadTrainerPrivateMessages(profile.id, 100).catch(() => null),
+            loadImportantInbox(profile.id).catch(() => null),
+          ])
+          return sendJson(response, 200, { messages: messages ?? [], privateError: !messages,
+            pending: inbox?.pending ?? [], confirmed: inbox?.confirmed ?? [], confirmationError: !inbox })
+        }
         return sendJson(response, 200, { messages: await loadTrainerPrivateMessages(profile.id, 100) })
       }
       if (request.query?.channel === 'private') {
@@ -367,8 +394,7 @@ export default async function handler(request, response) {
       }
       const publicOnly = request.query?.channel === 'club'
       // Message polling needs only the chat settings, not the full webapp configuration.
-      const settingsResult = publicOnly && role === 'swimmer' ? null
-        : await supabaseRequest('app_settings?setting_key=eq.webapp&select=chat:setting_value->openChat&limit=1')
+      const settingsResult = earlySettings ?? (publicOnly && role === 'swimmer' ? null : await chatSettings())
       const webappSettings = { openChat: settingsResult?.ok ? (await settingsResult.json())[0]?.chat : null }
       const openChatEnabled = webappSettings.openChat?.enabled === true
       const openChatCoachOnly = webappSettings.openChat?.coachOnly === true
@@ -606,8 +632,11 @@ export default async function handler(request, response) {
         if (album && (request.body.images !== undefined || !validAlbum(request.body.uploadId, request.body.imageCount))) {
           return sendJson(response, 400, { error: 'Ogiltigt bildalbum.' })
         }
-        let images
-        try { images = decodeInfoImages(request.body.images) }
+        let images, preview
+        try {
+          images = decodeInfoImages(request.body.images)
+          preview = decodeInfoPreview(request.body.preview, images.length)
+        }
         catch (error) { return sendJson(response, 400, { error: error.message }) }
         const caption = String(request.body?.content || '').trim()
         const imageCount = album ? request.body.imageCount : images.length
@@ -626,12 +655,12 @@ export default async function handler(request, response) {
         try {
           message = album
             ? await publishInfoAlbum(request.body, albumOwner(), content, targetGroups)
-            : await insertInfoMessage({ sender_role: 'coach', visibility: 'group', target_groups: targetGroups, content }, images)
+            : await insertInfoMessage({ sender_role: 'coach', visibility: 'group', target_groups: targetGroups, content, ...(request.body.important === true ? {important:true} : {}), ...(requiresConfirmation ? {requires_confirmation:true} : {}) }, images, preview)
         } catch (error) {
           return sendJson(response, error.status || 503, { error: error.status ? error.message : 'Kunde inte bekräfta att meddelandet skickades. Kontrollera chatten innan du försöker igen.' })
         }
         queueMessagePush({ kind: 'coach-info', id: message.id, targetGroups, senderCoachId: coachFromRequest(request)?.sub, important: request.body.important === true })
-        return sendJson(response, 201, { ok: true, message: { id: message.id, targetGroups, ...(imageCount ? { imageCount } : {}), content: message.content, createdAt: message.created_at, senderRole: 'coach', senderProfileId: null, sender: { displayName: 'Tränare', emoji: '🧑‍🏫' }, engagement: { seenCount: 0, likeCount: 0, seen: false, liked: false } } })
+        return sendJson(response, 201, { ok: true, message: { id: message.id, targetGroups, ...(message.requires_confirmation ? {requiresConfirmation:true} : {}), ...(message.important ? {important:true} : {}), ...(imageCount ? { imageCount } : {}), content: message.content, createdAt: message.created_at, senderRole: 'coach', senderProfileId: null, sender: { displayName: 'Tränare', emoji: '🧑‍🏫' }, engagement: { seenCount: 0, likeCount: 0, seen: false, liked: false } } })
       }
       if (request.body?.action === 'delete-open-chat-message') {
         const id = String(request.body?.id || '')

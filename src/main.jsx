@@ -1,7 +1,7 @@
 import { AsyncButton, usePendingAction } from './async-button.jsx'
 import { coachGroupFilter, matchesCoachGroups, UNASSIGNED } from '../shared/coach-group-filter.js'
 import CoachNavigationSettings from './coach-navigation-settings.jsx'
-import { coachActions, coachAnswer, coachHelp, coachRequest, prepareAnalysis, coachShortcuts } from './coach-briefing.js'
+import { confirmationAnswer, coachActions, coachAnswer, coachHelp, coachRequest, prepareAnalysis, coachShortcuts } from './coach-briefing.js'
 import { PainHistory } from './pain-history.jsx'
 import { dayPainReports } from './day-pain.js'
 import { PainCheck } from './pain-check.jsx'
@@ -33,6 +33,7 @@ import { CoachCategorizedCard, CoachCategoryProvider, CoachCategoryLoadError, re
 import CoachAccountList from './coach-account-list.jsx'
 import { competitionIncludesSwimmer } from '../shared/competition-participation.js'
 import { chatBackgroundUrl } from './chat-background.js'
+import './message-confirmations.css'
 import { infoImageLabel } from '../shared/coach-info-images.js'
 import { deferredPanel, lazyPanel } from './deferred-panel.jsx'
 import { createVisibleRefresh, startVisiblePolling } from './visible-refresh.js'
@@ -1150,7 +1151,7 @@ function SwimmerQuestions({ ask, loading }) {
   </div>
 }
 
-function Assistant({ code, role, profile, onClose, groups, scope, modules, openDigest }) {
+function Assistant({ code, role, profile, onClose, groups, scope, modules, openDigest, messageScope }) {
   const snapshot = useRef(null)
   const isCoach = role === 'coach'
   const greeting = isCoach
@@ -1174,6 +1175,7 @@ function Assistant({ code, role, profile, onClose, groups, scope, modules, openD
   const clearHistory = () => { if (!window.confirm('Rensa assistentens chatthistorik på den här enheten?')) return; try { window.localStorage.removeItem(historyKey) } catch {}; snapshot.current = null; setMessages([{ from: 'assistant', text: 'Historiken är rensad. Vad vill du veta?' }]) }
   const last = messages.at(-1)
   const actions = isCoach ? coachActions(last).filter(([key]) =>
+    (messageScope !== undefined || !['importantHelp','confirmations'].includes(key)) &&
     (!['form','fatigue'].includes(key) || groups?.some(id => moduleAllowsGroup(modules?.trends, id))) &&
     (key !== 'races' || groups?.some(id => moduleAllowsGroup(modules?.competition, id)))) : []
   const ask = async (text = question, action) => {
@@ -1183,6 +1185,16 @@ function Assistant({ code, role, profile, onClose, groups, scope, modules, openD
       setQuestion('')
       setMessages(items => [...items, { from: 'user', text: value, private: true }])
       const reply = answer => setMessages(items => [...items, { from: 'assistant', ...answer, private: true }])
+      if (intent === 'confirmations') {
+        if (!messageScope) return reply({ text:'Välj ett urval med tillgång till Meddelanden i tränarvyn.' })
+        setLoading(true)
+        try {
+          const result = await apiRequest('/api/community?confirmationDetails=latest&kind=group&groups=' + encodeURIComponent(messageScope), code, {retry:false})
+          reply({ ...confirmationAnswer(result), stamp: messageScope === 'all' ? 'Alla simmare' : messageScope === UNASSIGNED ? 'Utan grupp' : scope })
+        } catch { reply({ text:'Jag kunde inte hämta bekräftelserna. Försök igen.' }) }
+        finally { setLoading(false) }
+        return
+      }
       const help = coachHelp(intent, groups.some(id => moduleAllowsGroup(modules?.quiz, id)))
       if (help) return reply(help)
       if (!groups.length) return reply({ text: 'Välj minst en grupp i tränarvyn.' })
@@ -1705,9 +1717,10 @@ function OpenChatCard({ data, code, setData, error = false, onOpen, channel = 'c
     {messages.length > 0 ? <div className="open-chat-preview" ref={preview}>{messages.map(item => {
       const hasImages = !isPep && item.senderRole === 'coach' && item.imageCount > 0
       return <article key={`${item.type || 'chat'}-${item.id}`} className={item.thread ? 'trainer-private-preview' : undefined}
-        data-open-chat-view={trackViews && item.engagement ? item.id : undefined}>
+        data-important={item.important} data-open-chat-view={trackViews && item.engagement ? item.id : undefined}>
         <span aria-hidden="true">{isPep ? (item.sender?.emoji || '🧑‍🏫') : '🧑‍🏫'}</span>
         <div>
+          {item.important && <b className="important-badge">Viktigt</b>}
           <strong className={item.thread ? 'trainer-private-label' : undefined}>{item.thread ? '🔒 Privat till dig · Tränare' : item.sender?.displayName || 'Tränare'}</strong>
           {(!hasImages || item.content !== infoImageLabel(item.imageCount)) && <p>{item.content}</p>}
           <div className="open-chat-preview-meta">
@@ -3422,6 +3435,7 @@ function CoachView({ digestTarget, onDigestOpened, accountRole = 'coach', respon
   return (
     <main className="coach-shell">
       {assistantOpen && <Assistant key={JSON.stringify([code, digestGroups || selectedGroups, modules])} code={code} role="coach" groups={digestGroups || selectedGroups} openDigest={Boolean(digestGroups)}
+        messageScope={coachVisible('community') ? (digestGroups ? digestGroups.join(',') : allGroupsSelected ? 'all' : unassigned ? UNASSIGNED : selectedGroups.join(',')) : undefined}
         scope={groupOptions.filter(([id]) => (digestGroups || selectedGroups).includes(id)).map(([,name]) => name).join(', ')}
         modules={modules} onClose={() => { setDigestGroups(null); setAssistantOpen(false) }} />}
       <CoachHeader brand={<ClubBrand assistantEnabled={aiEnabled} onAssistant={aiEnabled ? () => setAssistantOpen(true) : undefined} />} groups={groupOptions} selectedGroups={selectedGroups} allGroupsSelected={allGroupsSelected} unassigned={unassigned}

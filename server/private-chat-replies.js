@@ -26,7 +26,7 @@ export function attachPrivateReplies(messages, rows, role, profileId) {
   return messages.map((message) => ({...message, privateReplies:rows.filter((row) =>
     row.reply_to_open_chat_id === message.id && row.recipient_profile_id === message.senderProfileId && row.sender_role === 'coach' && row.recipient_role === 'swimmer' &&
     (role === 'coach' || (role === 'swimmer' && profileId && row.recipient_profile_id === profileId))
-  ).map((row) => ({id:row.id,content:row.content,createdAt:row.created_at,recipientId:row.recipient_profile_id,replyToMessageId:row.reply_to_open_chat_id}))}))
+  ).map((row) => ({id:row.id,content:row.content,createdAt:row.created_at,recipientId:row.recipient_profile_id,replyToMessageId:row.reply_to_open_chat_id,...(row.important ? {important:true} : {})}))}))
 }
 
 const unavailable = 'Privata svar kunde inte hämtas. Uppdatera sidan. Om funktionen är ny behöver administratören köra databasuppdatering 101.'
@@ -48,7 +48,7 @@ export async function loadPrivateChatReplies(messages, role, profileId, read = s
     && (role === 'coach' || (role === 'swimmer' && message.senderProfileId === profileId))).map(message => message.id)
   const scope = `&sender_role=eq.coach&recipient_role=eq.swimmer${role === 'coach' ? '' : `&recipient_profile_id=eq.${profileId}`}`
   try {
-    const rows = ids.length ? await readLinkedMessages(ids, scope, 'id,content,created_at,recipient_profile_id,recipient_role,sender_role,reply_to_open_chat_id', read) : []
+    const rows = ids.length ? await readLinkedMessages(ids, scope, 'id,content,created_at,recipient_profile_id,recipient_role,sender_role,reply_to_open_chat_id,important', read) : []
     return { messages: attachPrivateReplies(messages, rows, role, profileId), warning: '' }
   } catch {
     return { messages: attachPrivateReplies(messages, [], role, profileId), warning: unavailable }
@@ -62,7 +62,7 @@ export async function loadCoachQuestionPreviews(messages, read) {
   try {
     const rows = await readLinkedMessages([...owners.keys()],
       '&or=(and(sender_role.eq.coach,recipient_role.eq.swimmer),and(sender_role.eq.swimmer,recipient_role.eq.coach))',
-      trainerMessageColumns, read)
+      trainerMessageColumns + ',important', read)
     const previews = summarizePrivateThreads(rows.filter(row => owners.get(row.reply_to_open_chat_id) === trainerMessageSwimmerId(row))
       .map(presentTrainerMessage))
     return { warning: '', messages: messages.map(message => {

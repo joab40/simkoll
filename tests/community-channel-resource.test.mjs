@@ -91,3 +91,18 @@ test('coach menu hands off only one trainer info request to the same account', a
   assert.ok(calls[4].options.signal.aborted)
   assert.equal(await loader.read(url, 'A'), 6)
 })
+
+test('unchanged background reads leave the rendered conversation and scroll state alone',async()=>{
+  let content = 'Samling'
+  const states = []
+  const resource = createCommunityChannelResource({code:'test', url:'info', onChange:state=>states.push(state),
+    request:async()=>({messages:[{id:1,content}]})})
+  await resource.refresh()
+  const initial = states.length
+  await resource.refresh()
+  assert.equal(states.length, initial)
+  content = 'Ny samlingstid'
+  await resource.refresh()
+  assert.equal(states.length, initial + 1)
+  assert.equal(states.at(-1).data.messages[0].content,content)
+})

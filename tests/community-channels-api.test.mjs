@@ -137,7 +137,8 @@ test('swimmer chat fetches only its active channel and never writes activity as 
   calls.length = 0
   const coachInfo = await read({ openChat: 'true' })
   assert.equal(coachInfo.code, 200)
-  assert.deepEqual(calls, ['profile_sessions', 'profiles', 'app_settings', 'open_chat_messages'])
+  // Channel settings start alongside session lookup. Messages still wait for both.
+  assert.deepEqual(calls, ['profile_sessions', 'app_settings', 'profiles', 'open_chat_messages'])
 })
 
 test('only the authenticated swimmer can record views or likes, and responses contain only totals and own state', async () => {

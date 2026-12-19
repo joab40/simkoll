@@ -60,11 +60,19 @@ export const FEATURE_FAQ = [
     'Öppna Mina mål och välj ett mål för att se beskrivning, status och nästa steg. Be assistenten sammanfatta dina aktuella utvecklingsmål eller jämföra med överenskommelsen från ditt utvecklingssamtal.',
     'Utvecklingsmål beskriver vad du vill förbättra med tränaren. Veckomål för antal pass följs separat. Arkiverade utvecklingsmål ingår inte i assistentens lista.',
   ] },
+  { id: 'important-messages', section: 'messages', question: 'Hur fungerar Viktig notis och bekräftelser för viktiga meddelanden?', answer: [
+    'Viktiga meddelanden markeras i orange. Om tränaren har valt Kräv bekräftelse visas meddelandet också överst i Tränarinfo, även om det är privat. Välj Läs, läs hela meddelandet och tryck på ”Jag har läst och förstått”. Om du är osäker kan du stänga och fråga tränaren först.',
+    'När du har bekräftat försvinner meddelandet från den fästa listan. Det finns kvar i chatten. Att öppna meddelandet eller ge en tumme upp räknas inte som en bekräftelse. Du kan bekräfta även om du har stängt av pushnotiser.',
+  ], coachAnswer: [
+    'Öppna Meddelanden → Tränarinfo och välj mottagare, eller välj Privat och en simmare. Tryck på klockan Viktig notis bredvid Bild innan du skickar. Bocka i Kräv bekräftelse om simmaren ska svara ”Jag har läst och förstått”. Det är avstängt från början och fungerar även för privata svar och bildalbum. Båda valen återställs efter utskicket.',
+    'Tryck på Visa bekräftelser i det viktiga meddelandet. Du ser antalet som har bekräftat och vilka som ännu inte har bekräftat. Sett av registrerar bara en visning. Listan omfattar aktiva mottagare som fortfarande har tillgång. Nya gruppmedlemmar behöver inte bekräfta äldre utskick.',
+    'Fråga tränarassistenten ”Vilka har inte bekräftat det senaste viktiga meddelandet?” för senaste utskicket med bekräftelsekrav i Tränarinfo till ditt urval. Öppna den privata dialogen för att följa upp ett privat meddelande.',
+  ] },
   { id: 'coach-info-album', section: 'messages', question: 'Hur ser jag bilder i Tränarinfo och privata meddelanden?', answer: [
     'Tryck på bilden i kortet Tränarinfo på startsidan eller öppna meddelandet och tryck på bilden i dialogen. Ett plustecken med en siffra visar hur många fler bilder det finns. Svep åt sidan eller använd Föregående och Nästa. Välj Ladda ner för att spara bilden som visas.',
   ], coachAnswer: [
     'Välj Bild eller klistra in upp till 24 bilder i Tränarinfo eller i en privat dialog. För en enskild simmare väljer du Privat och sedan simmarens namn. Kontrollera mottagarna och tryck på Skicka. Håll vyn öppen tills uppladdningen är klar. Alla bilder hör till ett meddelande med en gemensam notis.',
-    'Klockan bredvid Bild markerar nästa pushnotis som viktig. I en privat dialog går notisen bara till simmaren om privata notiser är aktiverade. På mobiler med stöd för funktionen begär Simkoll två korta vibrationer. På iPhone styr mobilens inställningar. Valet återställs när meddelandet skickats.',
+    'Klockan bredvid Bild markerar meddelandet som viktigt och ber mottagarna bekräfta. I en privat dialog går notisen bara till simmaren om privata notiser är aktiverade. På mobiler med stöd för funktionen begär Simkoll två korta vibrationer. På iPhone styr mobilens inställningar. Valet återställs när meddelandet skickats.',
   ] },
   { id: 'group-chat', section: 'messages', question: 'Var hittar jag gruppchatten för läger och tävling?', answer: [
     'När du är med i en grupp visas gruppkortet mellan Din status idag och Dagens pass. Öppna kortet och välj gruppen. Olästa meddelanden markeras även när kortet är stängt.',

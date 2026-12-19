@@ -1,8 +1,9 @@
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { formatFeedDate } from './community-date.js'
 import { useCommunityChannel } from './use-community-channel.js'
+import { MessageConfirmation } from './message-confirmations.jsx'
 import PrivateReplyAi from './private-reply-ai.jsx'
-import { DraftImages, ImagePicker, ImportantButton, ImportantNote, InfoImages, uploadInfoImages, useInfoImages } from './coach-info-images.jsx'
+import { DraftImages, ImagePicker, ImportantButton, ImportantNote, useImportantNotice, InfoImages, uploadInfoImages, useInfoImages } from './coach-info-images.jsx'
 import { infoImageLabel } from '../shared/coach-info-images.js'
 import './private-chat-reply.css'
 
@@ -11,7 +12,7 @@ export { privateThreadKey } from './private-thread-preview.js'
 export function PrivateComposer({ thread, coach, code, request, onSent, busy, setBusy, disabled, question, children }) {
   const input = useRef(null), sending = useRef(false)
   const [content, setContent] = useState('')
-  const [important, setImportant] = useState(false)
+  const {important, setImportant, notice, requiresConfirmation, setRequiresConfirmation} = useImportantNotice()
   const [status, setStatus] = useState('')
   const attachments = useInfoImages({ sending:busy, setStatus, onStart: () => {} })
   const hasImages = coach && attachments.images.length > 0
@@ -28,7 +29,7 @@ export function PrivateComposer({ thread, coach, code, request, onSent, busy, se
       })
       const media = hasImages ? await uploadInfoImages(attachments.images, post, setStatus, thread) : {}
       const result = await post({ action:'trainer-thread-message', kind:thread.kind, threadId:thread.id,
-        content:content.trim(), ...(coach && important ? {important:true} : {}), ...media })
+        content:content.trim(), ...(coach ? notice : {}), ...media })
       setContent('')
       attachments.clear()
       setImportant(false)
@@ -46,7 +47,7 @@ export function PrivateComposer({ thread, coach, code, request, onSent, busy, se
         <ImagePicker attachments={attachments} sending={busy}/>
         <ImportantButton important={important} setImportant={setImportant} sending={busy}/>
       </div>
-      {important && <ImportantNote/>}
+      {important && <ImportantNote {...{requiresConfirmation, setRequiresConfirmation}} sending={busy}/>}
       <DraftImages attachments={attachments} sending={busy}/>
     </>}
     <label>{children ? 'Meddelande' : 'Privat meddelande'}
@@ -141,10 +142,12 @@ export default function PrivateChatReply({ thread, name, coach = false, code, re
       }}>
         {conversation?.map(item => {
           const own = item.senderRole === (coach ? 'coach' : 'swimmer')
-          return <article key={item.id} data-own={own}>
+          return <article key={item.id} data-own={own} data-important={item.important}>
+            {item.important && <span className="important-badge">Viktigt</span>}
             <strong>{own ? 'Du' : coach ? name || 'Simmaren' : 'Tränare'}</strong>
             {(!item.imageCount || item.content !== infoImageLabel(item.imageCount)) && <p>{item.content}</p>}
             {item.imageCount > 0 && <InfoImages item={item} code={code} request={request} active />}
+            {item.requiresConfirmation && <MessageConfirmation {...{item,coach,code,request}} />}
             <time dateTime={item.createdAt}>{formatFeedDate(item.createdAt)}</time>
             {coach && item.id !== channel.data.question?.id && <button aria-busy={deleting === item.id} type="button" className="trainer-thread-remove"
               disabled={busy || Boolean(deleting)} onClick={() => remove(item)}>{deleting === item.id ? 'Tar bort…' : 'Ta bort'}</button>}

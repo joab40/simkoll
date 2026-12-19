@@ -12,7 +12,7 @@ const pathsFor = ({id,image_count}) => idPattern.test(id) && Number.isInteger(im
   ? Array.from({length:image_count}, (_,i)=>`${id}/${i}.jpg`) : []
 
 // Inspect JPEG segment lengths and dimensions before accepting a browser export.
-function validJpeg(bytes) {
+function validJpeg(bytes, maxSide = 2560) {
   if (bytes.length < 100 || bytes.length > maxInfoImageBytes || bytes.at(-2)!==255 || bytes.at(-1)!==217) return false
   let hasFrame = false
   for (let offset=2; offset+4<bytes.length;) {
@@ -24,7 +24,7 @@ function validJpeg(bytes) {
     if (marker===0xc0 || marker===0xc2) {
       if (length<8 || hasFrame) return false
       const height = bytes.readUInt16BE(offset+5), width = bytes.readUInt16BE(offset+7)
-      if (!width || !height || Math.max(width,height)>2560) return false
+      if (!width || !height || Math.max(width,height)>maxSide) return false
       hasFrame = true
     }
     offset += 2+length
@@ -43,8 +43,20 @@ export function decodeInfoImages(images = []) {
   })
 }
 
+// The first three tiles share one small JPEG. Older uploads have originals only.
+export function decodeInfoPreview(value, count) {
+  if (value === undefined) return null
+  if (!count || typeof value !== 'string' || value.length > 200000) throw new Error('Ogiltig förhandsbild.')
+  const {mime,bytes} = decodeExerciseImage(value)
+  if (mime !== 'image/jpeg' || !validJpeg(bytes, 768)) throw new Error('Ogiltig förhandsbild.')
+  return bytes
+}
+
 export async function removeInfoImages(rows) {
-  const paths = rows.flatMap(pathsFor)
+  const paths = rows.flatMap(row => {
+    const originals = pathsFor(row)
+    return originals.length ? [...originals, row.id + '/preview.jpg'] : []
+  })
   for (let i=0; i<paths.length; i+=100) {
     const result = await supabaseStorageRequest(`object/${bucket}`, {
       method:'DELETE', headers:json, body:JSON.stringify({prefixes:paths.slice(i,i+100)}),
@@ -59,19 +71,21 @@ async function checkPrivateBucket() {
   if (!storage.ok || (await storage.json()).public !== false) throw invalidStorage('Bildlagringen är inte klar. Kontakta klubbens administratör.')
 }
 
-async function uploadBatch(id, offset, images) {
-  const uploads = await Promise.allSettled(images.map((body,i) =>
-    supabaseStorageRequest(`object/${bucket}/${id}/${offset+i}.jpg`, {
+async function uploadBatch(id, offset, images, preview) {
+  const files = images.map((body,i) => [offset+i, body])
+  if (preview) files.push(['preview', preview])
+  const uploads = await Promise.allSettled(files.map(([name,body]) =>
+    supabaseStorageRequest(`object/${bucket}/${id}/${name}.jpg`, {
       method:'POST', headers:{'Content-Type':'image/jpeg','x-upsert':'false'}, body,
     })))
-  return uploads.every(upload => upload.value?.ok)
+  return uploads.slice(0,images.length).every(upload => upload.value?.ok)
 }
 
-export async function insertInfoMessage(row, images) {
+export async function insertInfoMessage(row, images, preview) {
   if (images.length) {
     await checkPrivateBucket()
     row = {...row,id:randomUUID(),image_count:images.length}
-    if (!await uploadBatch(row.id, 0, images)) {
+    if (!await uploadBatch(row.id, 0, images, preview)) {
       await removeInfoImages([row])
       throw invalidStorage('Bilderna kunde inte laddas upp. Försök igen.')
     }
@@ -88,7 +102,9 @@ export async function insertInfoMessage(row, images) {
 
 // Check the original message before every read. Never accept paths from the client.
 export async function readInfoImage(id, index, role, viewer, isPrivate = false) {
-  if (typeof index!=='string' || !/^(0|[1-9]\d?)$/.test(index) || Number(index) >= maxInfoImages || typeof id!=='string' || !idPattern.test(id) || (role!=='coach' && (role!=='swimmer' || !viewer?.id))) return null
+  const preview = index === 'preview'
+  if (!preview && (typeof index!=='string' || !/^(0|[1-9]\d?)$/.test(index) || Number(index) >= maxInfoImages)) return null
+  if (typeof id!=='string' || !idPattern.test(id) || (role!=='coach' && (role!=='swimmer' || !viewer?.id))) return null
   const recipientFilter = role === 'coach' ? '' : `&recipient_profile_id=eq.${viewer.id}`
   const result = await supabaseRequest(isPrivate
     ? `private_messages?id=eq.${id}&sender_role=eq.coach&recipient_role=eq.swimmer${recipientFilter}&select=id,image_count,sender_role,recipient_role,recipient_profile_id&limit=1`
@@ -99,10 +115,11 @@ export async function readInfoImage(id, index, role, viewer, isPrivate = false) 
   if (isPrivate) {
     if (row.recipient_role !== 'swimmer' || !row.recipient_profile_id || (role !== 'coach' && row.recipient_profile_id !== viewer.id)) return null
   } else if (row.visibility !== 'group' || !visibleInfo(row,role,viewer)) return null
-  const path = pathsFor(row)[Number(index)]
+  const paths = pathsFor(row)
+  const path = preview && paths.length ? id + '/preview.jpg' : paths[Number(index)]
   if (!path) return null
   const image = await supabaseStorageRequest(`object/${bucket}/${path}`)
-  if (image.status===404) return null
+  if (image.status===404 || (preview && image.status===400)) return null
   if (!image.ok) throw new Error('Image fetch failed')
   return Buffer.from(await image.arrayBuffer())
 }
@@ -114,15 +131,18 @@ export function validAlbum(uploadId, imageCount, isPrivate = false) {
     && imageCount > (isPrivate ? 0 : infoImageBatchSize) && imageCount <= maxInfoImages
 }
 
-export async function stageInfoImages({ uploadId, imageCount, offset, images }, owner, isPrivate = false) {
+export async function stageInfoImages({ uploadId, imageCount, offset, images, preview }, owner, isPrivate = false) {
   const id = offset === 0 && uploadId === undefined ? randomUUID() : uploadId
   if (!validAlbum(id, imageCount, isPrivate) || !Number.isInteger(offset) || offset < 0 || offset >= imageCount
       || offset % infoImageBatchSize !== 0 || !Array.isArray(images)
       || images.length !== Math.min(infoImageBatchSize, imageCount-offset)) {
     throw albumError(400, 'Ogiltigt antal bilder eller fel ordning på uppladdningen.')
   }
-  let batch
-  try { batch = decodeInfoImages(images) }
+  let batch, cover
+  try {
+    batch = decodeInfoImages(images)
+    cover = decodeInfoPreview(preview, offset === 0 && batch.length)
+  }
   catch (error) { throw albumError(400, error.message) }
   const filter = 'coach_info_uploads?id=eq.' + id + '&owner_key=eq.' + encodeURIComponent(owner)
     + '&uploaded=eq.' + offset + '&image_count=eq.' + imageCount + '&expires_at=gt.' + encodeURIComponent(new Date().toISOString())
@@ -133,16 +153,16 @@ export async function stageInfoImages({ uploadId, imageCount, offset, images }, 
         throw albumError(403, 'Tränarinfo är avstängt.')
       }
     }
+    await checkPrivateBucket()
     const created = await supabaseRequest('coach_info_uploads', {
       method:'POST', body:JSON.stringify({id, owner_key:owner, image_count:imageCount}),
     })
     if (!created.ok) throw invalidStorage(`Kunde inte starta bilduppladdningen. Kontrollera att SQL ${isPrivate ? 176 : 175} är körd.`)
   } else {
-    const current = await supabaseRequest(filter + '&select=id')
+    const [current] = await Promise.all([supabaseRequest(filter + '&select=id'), checkPrivateBucket()])
     if (!current.ok || !(await current.json()).length) throw staleAlbum()
   }
-  await checkPrivateBucket()
-  if (!await uploadBatch(id, offset, batch)) throw invalidStorage('Uppladdningen avbröts. Bilderna finns kvar i utkastet.')
+  if (!await uploadBatch(id, offset, batch, cover)) throw invalidStorage('Uppladdningen avbröts. Bilderna finns kvar i utkastet.')
   const uploaded = offset + batch.length
   const result = await supabaseRequest(filter, {
     method:'PATCH', headers:{Prefer:'return=representation'}, body:JSON.stringify({uploaded}),
@@ -151,10 +171,12 @@ export async function stageInfoImages({ uploadId, imageCount, offset, images }, 
   return {uploadId:id, uploaded}
 }
 
-export async function publishInfoAlbum({uploadId, imageCount}, owner, content, targetGroups) {
+export async function publishInfoAlbum({uploadId, imageCount, important, requiresConfirmation}, owner, content, targetGroups) {
   const result = await supabaseRequest('rpc/publish_coach_info_album', {
     method:'POST', body:JSON.stringify({
       p_id:uploadId, p_owner:owner, p_count:imageCount, p_content:content, p_groups:targetGroups ?? null,
+      ...(important === true && requiresConfirmation === true ? {p_requires_confirmation:true} : {}),
+      ...(important === true ? {p_important:true} : {}),
     }),
   })
   if (!result.ok) throw invalidStorage('Meddelandet kunde inte sparas. Försök igen.')
@@ -168,9 +190,11 @@ export async function publishPrivateAlbum({uploadId, imageCount, owner}, row, re
     method:'POST', body:JSON.stringify({
       p_id:uploadId, p_owner:owner, p_count:imageCount, p_content:row.content,
       p_recipient:row.recipient_profile_id, p_question:row.reply_to_open_chat_id ?? null,
+      ...(row.requires_confirmation ? {p_requires_confirmation:true} : {}),
+      ...(row.important ? {p_important:true} : {}),
     }),
   })
-  if (!result.ok) throw invalidStorage('Det privata meddelandet kunde inte sparas. Kontrollera att SQL 176 är körd.')
+  if (!result.ok) throw invalidStorage(`Det privata meddelandet kunde inte sparas. Kontrollera att SQL ${row.requires_confirmation ? 178 : row.important ? 177 : 176} är körd.`)
   const [message] = await result.json()
   if (!message) throw staleAlbum()
   return message

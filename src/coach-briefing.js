@@ -1,5 +1,6 @@
 import { analysisInput } from '../shared/coach-analysis.js'
 const labels = {
+  importantHelp: 'Viktiga meddelanden', confirmations: 'Vilka har inte bekräftat?',
   review: 'Analysera läget', prepare: 'Inför kvällspasset', explain: 'Hur följer jag upp?', progress: 'Lyft framsteg',
   recurring: 'Återkommande smärta', inactive: 'Inaktiva', alerts: 'Att följa upp', evening: 'Planerar kvällspass', today: 'Dagens läge', refresh: 'Uppdatera nu', trends: 'Trender', sick: 'Sjukdom', mild: 'Känningar', illnessTrend: 'Sjuktrend',
   pain: 'Smärta', absence: 'Frånvaro', missing: 'Ej incheckade', done: 'Har tränat',
@@ -29,6 +30,11 @@ const patterns = [
 
 export function coachIntent(value, last) {
   const text = normalize(value)
+  if (last?.topic === 'important' && /^(vilka|vilka da|vem|visa namn|vilka saknas)$/.test(text)) return 'confirmations'
+  if (/\b(bekraft\w*|kvitter\w*)/.test(text) && (/^(vilka|vem|hur manga|har alla|finns det nagon|visa vilka)\b/.test(text) || /saknar bekraftelser/.test(text))
+    && !/tavling|anmal|narvaro|quiz|privat|utvecklings|samtal|incheck/.test(text)
+    && (/meddelande|tranarinfo|viktig|notis|utskick/.test(text) || /^(vilka|vem|hur manga|har alla) (har )?((annu |fortfarande )?(inte |ej ))?(bekraftat|kvitterat)$/.test(text))) return 'confirmations'
+  if (/viktig\w* (meddelande|notis|utskick)|last och forstatt|krav bekraftelse|visa bekraftelser|bekraft\w*.*(meddelande|notis|tranarinfo)|(meddelande|notis|tranarinfo).*bekraft/.test(text)) return 'importantHelp'
   if (last?.choices && /^(ja |och )?(vilka|vilka da|vilka ar det|vem)$/.test(text)) return last.choices.length === 1 ? last.choices[0] : 'clarify'
   if (last?.choices && text === 'vad betyder det') return 'explain'
   if (/^(hur (gor|kan|skapar|fungerar|lagger|hittar|registrerar)|var (finns|hittar)|vad betyder)/.test(text) && !/folja upp|prioritera/.test(text)) return null
@@ -59,8 +65,24 @@ export function coachActions(last) {
 }
 
 export function coachHelp(key, quiz) {
-  if (key === 'news') return { text: 'Nytt i Simkoll\n' + (quiz ? '• Lagtävling har egna lag och tid per fråga i livevyn.\n• Kunskapsquiz kan visa vinnaren eller köras anonymt.\n' : '') + '• Fråga mig om dagens läge och välj en rad för att se vilka det gäller.', links: ['today','tips'] }
+  if (key === 'importantHelp') return {
+    text: 'Välj mottagare i Meddelanden → Tränarinfo eller välj en simmare under Privat. Tryck på klockan Viktig notis bredvid Bild för en orange markering och prioriterad notis. Simkoll begär två korta vibrationer på mobiler som stöder det. Mottagarens notisinställningar gäller.\n\nKräv bekräftelse är avstängt från början. Bocka i det om du vill ha svar. Då ligger meddelandet överst i simmarens Tränarinfo tills simmaren trycker ”Jag har läst och förstått”. Sett av visar bara att meddelandet varit synligt.\n\nTryck på Visa bekräftelser i meddelandet för att se vilka som återstår. Jag kan också visa vilka som saknas för det senaste grupputskicket med bekräftelsekrav i ditt urval.',
+    topic:'important', links:['confirmations'],
+  }
+  if (key === 'news') return { text: 'Nytt i Simkoll\n• Med Viktig notis kan du nu välja Kräv bekräftelse och följa upp svaren.\n' + (quiz ? '• Lagtävling har egna lag och tid per fråga i livevyn.\n• Kunskapsquiz kan visa vinnaren eller köras anonymt.\n' : '') + '• Fråga mig om dagens läge och välj en rad för att se vilka det gäller.', links: ['importantHelp','today','tips'] }
   if (key === 'tips') return { text: 'Öppna Rapporterad smärta under Pass och incheckningar. Tryck på ett namn för att se om samma område återkommer i smärthistoriken på simmarkortet.', links: ['pain','missing'] }
+}
+
+export function confirmationAnswer({sentAt, confirmedCount, recipientCount, missing}) {
+  if (!recipientCount) return {text:'Jag hittar inget utskick med bekräftelsekrav i Tränarinfo med aktiva mottagare i ditt urval.'}
+  const when = new Date(sentAt).toLocaleString('sv-SE', {timeZone:'Europe/Stockholm', dateStyle:'short', timeStyle:'short'})
+  const names = missing.slice(0,12).map(person => person.displayName).join(', ')
+  return {
+    text: [`Senaste utskicket med bekräftelsekrav i Tränarinfo · ${when}`, `${confirmedCount} av ${recipientCount} har bekräftat i ditt urval.`,
+      missing.length ? `Väntar på ${names}${missing.length > 12 ? ' och ' + (missing.length - 12) + ' till' : ''}.` : 'Alla har bekräftat.',
+      missing.length > 12 && 'Öppna Visa bekräftelser i meddelandet för hela listan.'].filter(Boolean).join('\n'),
+    topic:'important', links:['importantHelp','confirmations'],
+  }
 }
 
 export function coachAnswer(intent, snapshot, last) {

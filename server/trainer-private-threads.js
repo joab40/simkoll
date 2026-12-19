@@ -8,9 +8,11 @@ export const trainerMessageColumns = 'id,content,created_at,sender_role,recipien
 
 // Also support text-only installations while SQL 176 is being rolled out.
 async function readWithImageCount(query, read) {
-  const result = await read(query.replace(trainerMessageColumns, trainerMessageColumns + ',image_count'))
-  if (result.status === 400 && (await result.clone().json().catch(() => null))?.code === '42703') return read(query)
-  return result
+  for (const extra of [',image_count,important,requires_confirmation', ',image_count,important', ',image_count']) {
+    const result = await read(query.replace(trainerMessageColumns, trainerMessageColumns + extra))
+    if (result.status !== 400 || (await result.clone().json().catch(() => null))?.code !== '42703') return result
+  }
+  return read(query)
 }
 
 export function privateAlbumOwner(owner, kind, id) {
@@ -28,6 +30,8 @@ export function presentTrainerMessage(row) {
   const id = row.reply_to_open_chat_id
   return {
     id: row.id, content: row.content, createdAt: row.created_at, senderRole: row.sender_role,
+    ...(row.requires_confirmation === true ? { requiresConfirmation:true } : {}),
+    ...(row.sender_role === 'coach' && row.important === true ? { important:true } : {}),
     ...(row.sender_role === 'coach' && row.image_count ? { imageCount: row.image_count } : {}),
     thread: id ? { kind: 'question', id } : { kind: 'direct', id: trainerMessageSwimmerId(row) },
   }
@@ -79,7 +83,7 @@ export async function loadTrainerThread({ kind, id, role, profileId }, read = su
   return { question: context.question, messages: messages.reverse().map(presentTrainerMessage) }
 }
 
-export async function sendTrainerThreadMessage({ kind, id, role, profileId, content, album }, read = supabaseRequest) {
+export async function sendTrainerThreadMessage({ kind, id, role, profileId, content, album, important, requiresConfirmation }, read = supabaseRequest) {
   if (album && role !== 'coach') throw fail('Endast tränare kan bifoga bilder.', 403)
   if (album && !validAlbum(album.uploadId, album.imageCount, true)) throw fail('Ogiltigt bildalbum.', 400)
   const text = (typeof content === 'string' ? content.trim() : '') || (album ? infoImageLabel(album.imageCount) : '')
@@ -98,6 +102,8 @@ export async function sendTrainerThreadMessage({ kind, id, role, profileId, cont
   const row = role === 'coach'
     ? { sender_role: 'coach', recipient_role: 'swimmer', recipient_profile_id: context.swimmerId }
     : { sender_role: 'swimmer', recipient_role: 'coach', sender_profile_id: context.swimmerId }
+  if (role === 'coach' && important === true) row.important = true
+  if (row.important && requiresConfirmation === true) row.requires_confirmation = true
   row.content = text
   if (kind === 'question') row.reply_to_open_chat_id = id
   const message = album

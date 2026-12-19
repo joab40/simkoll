@@ -3,10 +3,11 @@ import { apiRequest } from './api-request.js'
 import { chatBackgroundUrl } from './chat-background.js'
 import { markCoachMessageRead } from './coach-info.js'
 import PrivateChatReply, { privateThreadKey } from './private-chat-reply.jsx'
+import { MessageConfirmation } from './message-confirmations.jsx'
 import OpenChatReadDetails from './open-chat-read-details.jsx'
 import ChatReadDialog from './chat-read-dialog.jsx'
 import ChatEmojiPicker from './chat-emoji-picker.jsx'
-import { DraftImages, ImportantButton, ImportantNote, ImagePicker, InfoImages, useInfoImages, uploadInfoImages } from './coach-info-images.jsx'
+import { DraftImages, ImportantButton, ImportantNote, useImportantNotice, ImagePicker, InfoImages, useInfoImages, uploadInfoImages } from './coach-info-images.jsx'
 import { infoImageLabel } from '../shared/coach-info-images.js'
 import { formatFeedDate } from './community-date.js'
 import { useCommunityChannel } from './use-community-channel.js'
@@ -17,7 +18,7 @@ const emptyChat = { enabled: false, messages: [] }
 
 function PrivateThreadPreview({ name, latest, unread, onOpen, standalone = false }) {
   return <button type="button" className="private-thread-reply coach-thread-preview" aria-haspopup="dialog" onClick={onOpen}>
-    <strong>🔒 Privat {standalone ? 'med' : 'dialog med'} {name}</strong>
+    <strong>{latest.important && <b className="important-badge">Viktigt</b>}🔒 Privat {standalone ? 'med' : 'dialog med'} {name}</strong>
     {unread && <small className="coach-private-unread">Oläst</small>}
     <span className="private-question-content">{latest.content}</span>
     <span className="coach-thread-meta">
@@ -84,7 +85,7 @@ function InfoRecipients({ groups, targets, onSelect, onClose }) {
 function InfoComposer({ code, coach, profileId, request, setChat, load, onSend, trainingGroups, defaultTargets, active }) {
   const [content, setContent] = useState(''), [status, setStatus] = useState('')
   const [choosing, setChoosing] = useState(false)
-  const [important, setImportant] = useState(false)
+  const {important, setImportant, notice, requiresConfirmation, setRequiresConfirmation} = useImportantNotice()
   const [override, setOverride] = useState()
   const [sending, setSending] = useState(false)
   const targetGroups = override === undefined ? defaultTargets : override
@@ -115,7 +116,7 @@ function InfoComposer({ code, coach, profileId, request, setChat, load, onSend, 
     try {
       const post = body => request('/api/community', code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
       const media = hasImages ? await uploadInfoImages(attachments.images, post, setStatus) : {}
-      const result = await post({ action: 'open-chat-message', content: messageContent, ...(coach ? { targetGroups } : {}), ...(coach && important ? { important:true } : {}), ...media })
+      const result = await post({ action: 'open-chat-message', content: messageContent, ...(coach ? { targetGroups } : {}), ...(coach ? notice : {}), ...media })
       const savedMessage = result.message || { ...pendingMessage, pending: false }
       setChat((current) => ({ ...current, messages: [...(current.messages || []).filter((item) => item.id !== pendingId && item.id !== savedMessage.id), savedMessage].sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt)) }))
       if (coach) { attachments.clear(); setOverride(undefined); setImportant(false); void load() }
@@ -138,7 +139,7 @@ function InfoComposer({ code, coach, profileId, request, setChat, load, onSend, 
       {active && choosing && <InfoRecipients groups={trainingGroups} targets={targetGroups}
         onClose={() => setChoosing(false)} onSelect={value => { setOverride(value); setChoosing(false) }} />}
     </div>}
-    {coach && important && <ImportantNote />}
+    {coach && important && <ImportantNote {...{requiresConfirmation, setRequiresConfirmation}} sending={sending}/>}
     {coach && <DraftImages attachments={attachments} sending={sending}/>}
     <div className="chat-compose-input">
       <textarea required={!hasImages} rows={2} aria-label={coach ? 'Tränarinfo till gruppen' : 'Fråga till tränarna'} maxLength={1000} value={content} readOnly={sending}
@@ -305,10 +306,12 @@ function InfoChannelPanel({ code, trainingGroups = [], defaultTargets = null, co
       </button>
       const timestamp = <small>{item.pending ? 'Skickar…' : formatFeedDate(item.createdAt)}</small>
       const original = <>
+        {item.important && <span className="important-badge">Viktigt</span>}
         <strong>{own ? 'Du' : item.sender?.displayName || 'Simmare'}</strong>
         {coach && item.senderRole === 'coach' && <small className="info-target-label">Till {audienceLabel(trainingGroups, item.targetGroups ?? null)}</small>}
         {item.content && (!item.imageCount || item.content !== infoImageLabel(item.imageCount)) && <span className="private-question-content">{item.content}</span>}
         {item.senderRole === 'coach' && <InfoImages {...{item,code,request,active}}/>}
+        {item.requiresConfirmation && <MessageConfirmation {...{item,coach,code,request}} />}
         {coach && !item.engagement ? timestamp : <span className="info-message-meta">
           {timestamp}
           {item.engagement && <MessageEngagement item={item} coach={coach} engagement={engagement} onShowReaders={() => setReadDetailsMessage(item)} />}
@@ -316,7 +319,7 @@ function InfoChannelPanel({ code, trainingGroups = [], defaultTargets = null, co
         </span>}
         {coach && canReply && !latestReply && <small className="private-reply-hint">↩ Svara privat till {item.sender?.displayName || 'simmaren'}</small>}
       </>
-      return <article className={`${item.senderRole === 'swimmer' ? 'swimmer-message' : 'coach-message'}${item.pending ? ' pending-message' : ''}`} key={item.id} data-own={own}>
+      return <article className={`${item.senderRole === 'swimmer' ? 'swimmer-message' : 'coach-message'}${item.pending ? ' pending-message' : ''}`} key={item.id} data-own={own} data-important={item.important}>
         <span aria-hidden="true">{item.senderRole === 'coach' ? '🧑‍🏫' : (item.sender?.emoji || '🏊')}</span>
         <div data-open-chat-view={item.engagement && !coach ? item.id : undefined}>{
           coach && canReply && !latestReply
@@ -325,7 +328,7 @@ function InfoChannelPanel({ code, trainingGroups = [], defaultTargets = null, co
           {latestReply && canReply && coach && <PrivateThreadPreview latest={latestReply} name={item.sender?.displayName || 'simmaren'}
             unread={isPrivateUnread?.({ kind: 'question', id: item.id }, item.privateThread?.latestIncoming)} onOpen={openReply} />}
           {latestReply && canReply && !coach ? <button type="button" className="private-thread-reply" onClick={openReply} aria-haspopup="dialog">
-            <strong>🔒 Privat till dig</strong>
+            <strong>{latestReply.important && <b className="important-badge">Viktigt</b>}🔒 Privat till dig</strong>
             <span className="private-question-content">{latestReply.content}</span>
             <small>Öppna dialog →</small>
           </button> : !coach && canReply && <button type="button" className="text-button" onClick={openReply} aria-haspopup="dialog">🔒 Fortsätt privat →</button>}

@@ -11,14 +11,19 @@ export function createCommunityChannelResource({ request, code, url, onChange, m
       if (pending) return pending
       if (!force && !state.error && maxAge > 0 && Date.now() - loadedAt < maxAge) return Promise.resolve(state.data)
       const current = new AbortController(); controller = current
-      notify({ ...state, refreshing: true })
+      const background = !force && !state.loading && !state.error
+      if (!background) notify({ ...state, refreshing: true })
       const task = Promise.resolve().then(() => {
         if (current.signal.aborted) throw new DOMException('Aborted', 'AbortError')
         return request(url, code, { retry: false, signal: current.signal })
       }).then(data => {
         if (!disposed && !current.signal.aborted) {
           loadedAt = Date.now()
-          notify({ data: merge(state.data, data), loading: false, refreshing: false, error: '' })
+          // Avoid rebuilding message lists and re-running scroll effects on unchanged polls.
+          const next = merge(state.data, data)
+          if (!background || state.refreshing || JSON.stringify(next) !== JSON.stringify(state.data)) {
+            notify({ data: next, loading: false, refreshing: false, error: '' })
+          }
         }
         return data
       }, error => {

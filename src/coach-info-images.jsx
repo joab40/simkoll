@@ -23,7 +23,7 @@ async function prepareImage(file) {
       const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', quality))
       if (blob?.type === 'image/jpeg' && blob.size <= maxInfoImageBytes) {
         // Keep only small draft previews decoded while composing a large album.
-        const scale = Math.min(1, 180 / Math.max(canvas.width, canvas.height))
+        const scale = Math.min(1, 360 / Math.max(canvas.width, canvas.height))
         canvas.width = Math.max(1, Math.round(canvas.width * scale))
         canvas.height = Math.max(1, Math.round(canvas.height * scale))
         ctx.fillStyle = 'white'
@@ -81,8 +81,25 @@ export function ImportantButton({important, setImportant, sending}) {
       </button>
 }
 
-export function ImportantNote() {
-  return <small className="info-important-note" role="status">Viktig notis för detta meddelande. Två korta vibrationer om mobilen tillåter det. På iPhone styr mobilens inställningar.</small>
+export function useImportantNotice() {
+  const [important, toggle] = useState(false)
+  const [requiresConfirmation, setRequiresConfirmation] = useState(false)
+  function setImportant(value) {
+    setRequiresConfirmation(false)
+    toggle(value)
+  }
+  const notice = important ? {important:true, ...(requiresConfirmation ? {requiresConfirmation:true} : {})} : {}
+  return {important, setImportant, notice, requiresConfirmation, setRequiresConfirmation}
+}
+
+export function ImportantNote({requiresConfirmation, setRequiresConfirmation, sending}) {
+  return <label className="info-important-note">
+    <input type="checkbox" checked={requiresConfirmation} disabled={sending}
+      onChange={event=>setRequiresConfirmation(event.target.checked)}/>
+    <span><strong>Kräv bekräftelse</strong>
+      <small>{requiresConfirmation ? 'Fästs tills simmaren väljer ”Jag har läst och förstått”.' : 'Meddelandet markeras som viktigt. Inget svar krävs.'}</small>
+    </span>
+  </label>
 }
 
 export function ImagePicker({ attachments, sending }) {
@@ -121,9 +138,33 @@ function encodeImage({blob}) {
   })
 }
 
+// One strip, one authorized fetch per visible album. Originals stay separate.
+async function albumPreview(images) {
+  if (images.length === 1) return images[0].preview
+  const tiles = images.slice(0,3)
+  const canvas = document.createElement('canvas')
+  const size = 240
+  canvas.width = size * tiles.length
+  canvas.height = size
+  const ctx = canvas.getContext('2d')
+  const photos = await Promise.all(tiles.map(async tile => {
+    const image = new Image()
+    image.src = tile.preview
+    await image.decode()
+    return image
+  }))
+  photos.forEach((photo,i) => {
+    const side = Math.min(photo.width, photo.height)
+    ctx.drawImage(photo, (photo.width-side)/2, (photo.height-side)/2, side, side, i*size, 0, size, size)
+  })
+  return canvas.toDataURL('image/jpeg', .75)
+}
+
 export async function uploadInfoImages(images, post, setStatus, thread) {
   const imageCount = images.length
-  if (!thread && imageCount <= infoImageBatchSize) return { images:await Promise.all(images.map(encodeImage)) }
+  const cover = await albumPreview(images).catch(()=>null)
+  const preview = cover && cover.length <= 200000 ? cover : undefined
+  if (!thread && imageCount <= infoImageBatchSize) return { preview, images:await Promise.all(images.map(encodeImage)) }
   const target = thread
     ? { action:'upload-private-images', kind:thread.kind, threadId:thread.id }
     : { action:'upload-info-images' }
@@ -131,7 +172,7 @@ export async function uploadInfoImages(images, post, setStatus, thread) {
   for (let offset=0; offset<imageCount; offset+=infoImageBatchSize) {
     const batch = images.slice(offset,offset+infoImageBatchSize)
     setStatus(`Laddar upp bilder · ${offset} av ${imageCount} klara…`)
-    const result = await post({ ...target, uploadId, imageCount, offset, images:await Promise.all(batch.map(encodeImage)) })
+    const result = await post({ ...target, uploadId, imageCount, offset, preview:offset===0 ? preview : undefined, images:await Promise.all(batch.map(encodeImage)) })
     if (!result.uploadId || (uploadId && uploadId !== result.uploadId) || result.uploaded !== offset+batch.length) {
       throw new Error('Uppladdningen avbröts. Försök igen.')
     }
@@ -141,20 +182,25 @@ export async function uploadInfoImages(images, post, setStatus, thread) {
   return {uploadId,imageCount}
 }
 
-// Only the three visible tiles and the current viewer image need object URLs.
-function useInfoImage({id, index, request, code, active, isPrivate}, host) {
+// Keep original blobs only inside the open viewer. Revoke each URL on unmount.
+function useInfoImage({id, index, request, code, active, isPrivate, cache}, host) {
   const [image,setImage] = useState(null)
   const [failed,setFailed] = useState(false)
-  const filename = `Simkoll-${id.slice(0,8)}-${index+1}.jpg`
+  const filename = index === 'preview' ? 'preview.jpg' : `Simkoll-${id.slice(0,8)}-${index+1}.jpg`
   useEffect(()=>{
     if (!active || image || failed) return
     const controller = new AbortController()
     const {signal} = controller
     async function load() {
       try {
-        const blob = await request(`/api/community?${isPrivate ? 'privateImage' : 'infoImage'}=${encodeURIComponent(id)}&index=${index}`,code,{signal,responseType:'blob'})
+        const blob = cache?.get(index) || await request(`/api/community?${isPrivate ? 'privateImage' : 'infoImage'}=${encodeURIComponent(id)}&index=${index}`,code,{signal,responseType:'blob'})
         if (signal.aborted) return
         if (blob.type !== 'image/jpeg') throw new Error('image')
+        if (cache) {
+          cache.delete(index)
+          cache.set(index,blob)
+          if (cache.size > 3) cache.delete(cache.keys().next().value)
+        }
         const file = new File([blob],filename,{type:blob.type})
         setImage({file,src:URL.createObjectURL(file)})
       } catch { if (!signal.aborted) setFailed(true) }
@@ -168,9 +214,9 @@ function useInfoImage({id, index, request, code, active, isPrivate}, host) {
     }, {root:host.current.closest('.trainer-thread-log, .open-chat-messages'), rootMargin:'160px'})
     observer.observe(host.current)
     return ()=>{ observer.disconnect(); controller.abort() }
-  },[active,code,failed,filename,host,id,image,index,isPrivate,request])
+  },[active,cache,code,failed,filename,host,id,image,index,isPrivate,request])
   useEffect(()=>()=>{ if (image) URL.revokeObjectURL(image.src) },[image])
-  return { image, failed, retry:()=>setFailed(false), fail:()=>{setImage(null);setFailed(true)} }
+  return { image, failed, retry:()=>setFailed(false), fail:()=>{cache?.delete(index);setImage(null);setFailed(true)} }
 }
 
 function AlbumSlide({initial, ...props}) {
@@ -199,6 +245,7 @@ function AlbumSlide({initial, ...props}) {
 }
 
 function ImageViewer({ count, onClose, start, ...props }) {
+  const [cache] = useState(()=>new Map())
   const [index,setIndex] = useState(start.index)
   const touch = useRef(null)
   const move = delta => setIndex(current=>Math.min(count-1,Math.max(0,current+delta)))
@@ -227,35 +274,45 @@ function ImageViewer({ count, onClose, start, ...props }) {
       if (Math.abs(dx)>50 && Math.abs(dx)>Math.abs(dy)*1.5) move(dx<0 ? 1 : -1)
       touch.current = null
     }}>
-      <AlbumSlide key={index} {...props} index={index} initial={index===start.index ? start.image : null}/>
+      <AlbumSlide cache={cache} key={index} {...props} index={index} initial={index===start.index ? start.image : null}/>
     </div>
   </ChatReadDialog>
 }
 
-function InfoImage({extra, onOpen, ...props}) {
+function InfoImage({extra, onOpen, cover, tiles, ...props}) {
   const host = useRef(null)
-  const {image,failed,retry,fail} = useInfoImage(props,host)
+  const original = useInfoImage({...props,active:props.active && cover.failed},host)
+  const {image,failed,retry,fail} = cover.failed ? original : cover
+  const strip = !cover.failed && tiles > 1
   const label = extra ? `Öppna bild ${props.index+1} och ${extra} till` : `Förstora bild ${props.index+1}`
   return <div ref={host}>
     <button type="button" aria-label={failed ? 'Försök hämta bilden igen' : label} aria-haspopup="dialog"
-      disabled={!image && !failed} onClick={()=>failed ? retry() : onOpen({index:props.index,image})}>
-      {failed ? 'Försök igen' : image ? <img src={image.src} alt="" decoding="async" onError={fail}/> : 'Hämtar…'}
+      disabled={!image && !failed} onClick={()=>failed ? retry() : onOpen({index:props.index,image:original.image})}>
+      {failed ? 'Försök igen' : image ? <img src={image.src} alt="" decoding="async" onError={fail}
+        style={strip ? {objectFit:'cover',objectPosition:`${props.index * 100/(tiles-1)}% center`} : undefined}/> : 'Hämtar…'}
       {extra>0 && image && <span className="info-album-extra">+{extra}</span>}
     </button>
   </div>
 }
 
-export function InfoImages({ item, code, request, active, compact = false }) {
+export function InfoImages(props) {
+  const {item, code} = props
+  if (!item.imageCount && !item.pendingImages?.length) return null
+  return <Album key={JSON.stringify([code, Boolean(item.thread), item.id])} {...props}/>
+}
+
+function Album({ item, code, request, active, compact = false }) {
+  const host = useRef(null)
+  const props = {code,request,id:item.id,isPrivate:Boolean(item.thread)}
+  const cover = useInfoImage({...props,index:'preview',active:active && !!item.imageCount && !item.pendingImages?.length},host)
   const [start,setStart] = useState(null)
   useEffect(()=>{ if (!active) setStart(null) },[active])
   if (item.pendingImages?.length) return <div className="info-image-grid">{item.pendingImages.slice(0,3).map((src,i)=><img key={i} src={src} alt="Bifogad bild"/>)}</div>
-  if (!item.imageCount) return null
   const count = item.imageCount
   const visible = Math.min(count, compact ? 1 : 3)
-  const props = {code,request,id:item.id,isPrivate:Boolean(item.thread)}
   return <>
-    <div className={compact ? 'info-image-grid info-home-thumbnail' : 'info-image-grid'}>{Array.from({length:visible},(_,index)=>
-      <InfoImage key={index} {...props} index={index} active={active} extra={index===visible-1 ? count-visible : 0} onOpen={setStart}/>)}</div>
+    <div ref={host} className={compact ? 'info-image-grid info-home-thumbnail' : 'info-image-grid'}>{Array.from({length:visible},(_,index)=>
+      <InfoImage key={index} {...props} cover={cover} tiles={Math.min(count,3)} index={index} active={active} extra={index===visible-1 ? count-visible : 0} onOpen={setStart}/>)}</div>
     {active && start && <ImageViewer {...props} count={count} start={start} onClose={()=>setStart(null)}/>}
   </>
 }

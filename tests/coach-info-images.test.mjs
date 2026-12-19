@@ -36,13 +36,17 @@ function mock(t) {
       return Response.json([state.draft])
     }
     if (pathname.endsWith('/publish_private_message_album')) {
-      const {p_owner,p_id,p_count,p_content,p_recipient,p_question}=JSON.parse(options.body)
+      const {p_owner,p_id,p_count,p_content,p_recipient,p_question,p_important,p_requires_confirmation}=JSON.parse(options.body)
       const d=state.draft
       if (!d || d.owner_key!==p_owner || d.id!==p_id || d.uploaded!==p_count || d.image_count!==p_count) return Response.json([])
       state.privateRow={id:p_id,content:p_content,sender_role:'coach',recipient_role:'swimmer',recipient_profile_id:p_recipient,
-        reply_to_open_chat_id:p_question,image_count:p_count,created_at:new Date().toISOString()}
+        reply_to_open_chat_id:p_question,image_count:p_count,important:p_important,requires_confirmation:p_requires_confirmation,created_at:new Date().toISOString()}
       state.draft=null
       return Response.json([state.privateRow])
+    }
+    if (pathname.endsWith('/important_message_inbox')) {
+      assert.equal(JSON.parse(options.body).p_profile,profile.id)
+      return state.inboxError ? new Response(null,{status:503}) : Response.json({pending:[{id:state.privateRow.id}],confirmed:[]})
     }
     if (pathname.endsWith('/private_messages')) {
       if (state.oldSchema && searchParams.get('select')?.includes('image_count')) return Response.json({code:'42703'}, {status:400})
@@ -51,10 +55,10 @@ function mock(t) {
       return Response.json(rows)
     }
     if (pathname.endsWith('/publish_coach_info_album')) {
-      const {p_owner,p_id,p_count,p_content,p_groups}=JSON.parse(options.body)
+      const {p_owner,p_id,p_count,p_content,p_groups,p_important,p_requires_confirmation}=JSON.parse(options.body)
       const d=state.draft
       if (!d || d.owner_key!==p_owner || d.id!==p_id || d.uploaded!==p_count || d.image_count!==p_count) return Response.json([])
-      state.row={id:p_id,content:p_content,sender_role:'coach',visibility:'group',target_groups:p_groups,image_count:p_count}
+      state.row={id:p_id,content:p_content,sender_role:'coach',visibility:'group',target_groups:p_groups,image_count:p_count,important:p_important,requires_confirmation:p_requires_confirmation}
       state.draft=null
       return Response.json([state.row])
     }
@@ -75,7 +79,7 @@ function mock(t) {
         return Response.json({})
       }
       state.reads++
-      return new Response(state.files.get(key))
+      return state.files.has(key) ? new Response(state.files.get(key)) : new Response(null,{status:404})
     }
     if(pathname.endsWith('/app_settings')) return Response.json([{setting_value:settings,chat:{enabled:!state.disabled}}])
     if(pathname.endsWith('/profile_sessions')) return Response.json([{profile_id:profile.id}])
@@ -167,7 +171,7 @@ test('24 images arrive in order as one scoped announcement with a single publica
   const batch={action:'upload-info-images',imageCount:24,offset:0,images:[image,image,image]}
   assert.equal((await request({body:batch,coach:false})).code,403)
   for(const imageCount of [0,3,25,100,'24']) assert.equal((await request({body:{...batch,imageCount}})).code,400)
-  const final={action:'open-chat-message',imageCount:24,targetGroups:['svart']}
+  const final={action:'open-chat-message',important:true,requiresConfirmation:true,imageCount:24,targetGroups:['svart']}
   for (let offset=0;offset<24;offset+=3) {
     const result=await request({body:{...batch,offset,uploadId:final.uploadId}})
     assert.equal(result.code,200)
@@ -188,6 +192,8 @@ test('24 images arrive in order as one scoped announcement with a single publica
   assert.equal(sent.code,201)
   assert.equal(sent.value.message.content,'📷 24 bilder')
   assert.equal(sent.value.message.imageCount,24)
+  assert.equal(sent.value.message.important,true)
+  assert.equal(sent.value.message.requiresConfirmation,true)
   assert.equal((await request({body:final})).code,409)
   assert.deepEqual(state.row.target_groups,['svart'])
   const read=index=>request({coach:false,query:{infoImage:final.uploadId,index}})
@@ -261,12 +267,12 @@ test('private albums are bound to one dialog, never appear in the group and requ
   const other='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
   const thread={kind:'direct',threadId:profile.id}
   const batch={...thread,action:'upload-private-images',imageCount:24,offset:0,images:[image,image,image]}
-  const final={...thread,action:'trainer-thread-message',imageCount:24,important:true}
+  const final={...thread,action:'trainer-thread-message',imageCount:24,important:true,requiresConfirmation:true}
   assert.equal((await request({body:batch,coach:false})).code,403)
   assert.equal((await request({body:{...batch,imageCount:25}})).code,400)
   assert.equal((await request({body:{...final,content:'test'},coach:false})).code,403)
   for(let offset=0;offset<24;offset+=3) {
-    const part=await request({body:{...batch,offset,uploadId:final.uploadId}})
+    const part=await request({body:{...batch,offset,preview:offset===0?image:undefined,uploadId:final.uploadId}})
     assert.equal(part.code,200)
     final.uploadId=part.value.uploadId
     if (!offset) {
@@ -283,6 +289,8 @@ test('private albums are bound to one dialog, never appear in the group and requ
   assert.equal(sent.code,201)
   assert.equal(sent.value.message.content,'📷 24 bilder')
   assert.equal(sent.value.message.imageCount,24)
+  assert.equal(sent.value.message.important,true)
+  assert.equal(sent.value.message.requiresConfirmation,true)
   assert.equal(state.privateRow.recipient_profile_id,profile.id)
   assert.equal(state.row,null)
   assert.equal((await request({body:final})).code,409)
@@ -292,8 +300,10 @@ test('private albums are bound to one dialog, never appear in the group and requ
   assert.equal((await request({query:{...query,index:'24'}})).code,404)
   state.viewer={...profile,id:other}
   assert.equal((await request({query,coach:false})).code,404)
+  assert.equal((await request({query:{...query,index:'preview'},coach:false})).code,404)
   assert.equal(state.reads,0)
   state.viewer=profile
+  assert.deepEqual((await request({query:{...query,index:'preview'},coach:false})).value,jpeg)
   for(const coach of [true,false]){
     const res=await request({query,coach})
     assert.match(res.headers['Cache-Control'],/no-store/)
@@ -303,6 +313,14 @@ test('private albums are bound to one dialog, never appear in the group and requ
   }
   const preview=await request({coach:false,query:{channel:'trainer-private'}})
   assert.equal(preview.value.messages[0].imageCount,24)
+  const combined=()=>request({coach:false,query:{channel:'trainer-private',includeConfirmations:'true'}})
+  const inbox=(await combined()).value
+  assert.deepEqual(inbox.pending,[{id:final.uploadId}])
+  assert.deepEqual(inbox.messages,preview.value.messages)
+  state.inboxError=true
+  const partial=(await combined()).value
+  assert.equal(partial.confirmationError,true)
+  assert.deepEqual(partial.messages,inbox.messages)
   assert.equal((await request({body:{action:'delete-private-message',id:final.uploadId}})).code,200)
   assert.equal(state.files.size,0)
   assert.equal((await request({query,coach:false})).code,404)
@@ -355,4 +373,30 @@ test('SQL 176 scopes private albums, preserves uploads on rejection and queues c
   await assert.rejects(db.exec("update private_messages set recipient_role='coach'"),{code:'23514'})
   await db.query('delete from profiles where id=$1',[profile.id])
   assert.equal((await db.query('select owner_key from coach_info_uploads')).rows[0].owner_key,'private:deleted')
+})
+
+test('one protected preview per album follows group access, optional acknowledgements and cleanup',async t=>{
+  const state=mock(t)
+  const compact=Buffer.from(jpeg)
+  compact[30]=42
+  const body={...post,important:true,preview:data(compact)}
+  assert.equal((await request({body:{...body,preview:'broken'}})).code,400)
+  assert.equal((await request({body:{...body,important:false,requiresConfirmation:true}})).code,400)
+  const sent=await request({body})
+  assert.equal(sent.code,201)
+  assert.equal(sent.value.message.important,true)
+  assert.equal(sent.value.message.requiresConfirmation,undefined)
+  assert.equal(state.files.size,3)
+  const read=index=>request({coach:false,query:{infoImage:state.row.id,index}})
+  assert.deepEqual((await read('preview')).value,compact)
+  assert.deepEqual((await read('0')).value,jpeg)
+  state.viewer.training_group='orange'
+  assert.equal((await read('preview')).code,404)
+  assert.equal(state.reads,2)
+  await request({body:{action:'delete-open-chat-message',id:state.row.id}})
+  assert.equal(state.files.size,0)
+  assert.equal((await request({body:post})).code,201)
+  state.viewer.training_group='svart'
+  assert.equal((await read('preview')).code,404)
+  assert.deepEqual((await read('1')).value,jpeg)
 })
