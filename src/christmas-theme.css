@@ -149,7 +149,7 @@
   box-shadow: 0 0 8px 2px #ffc86aaa, 0 0 21px 5px #f1944255;
 }
 
-.home.theme-christmas :is(.start-card, .weekly-training-card, .workout-card) {
+.home.theme-christmas :is(.start-card, .weekly-training-card, .workout-card, .swim-inbox-card) {
   border-color: #e9c9c4;
   background: linear-gradient(120deg, #fffef9, #fff3ef);
   box-shadow: 0 5px 16px #741d3409;

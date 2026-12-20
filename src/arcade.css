@@ -52,6 +52,12 @@
 .arcade-ranking li:nth-child(2) b { background: #d2e0eb; }
 .arcade-ranking li:nth-child(3) b { background: #fac49b; }
 .arcade-common { margin-top: 16px; }
+.arcade-place { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; padding: 14px 16px; background: #e7f7f3; color: #075858; border-radius: 14px; }
+.arcade-place span { display: block; font-size: 14px; font-weight: 750; }
+.arcade-place strong { font-size: 28px; letter-spacing: -.03em; line-height: 1.2; }
+.arcade-place small { font-size: 16px; letter-spacing: normal; font-weight: 600; }
+.arcade-place b { color: #d3fb64; background: #102c3c; border-radius: 10px; white-space: nowrap; padding: 8px 12px; font-size: 18px; }
+.arcade-place p { margin: 4px 0 0; color: inherit; }
 .arcade-common .arcade-ranking { font-size: 16px; }
 .arcade-common li { padding: 13px 6px; }
 @media (min-width: 712px) {

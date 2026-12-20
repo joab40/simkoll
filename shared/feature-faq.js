@@ -29,7 +29,7 @@ export const FEATURE_FAQ = [
     'Frågan, den senaste dialogen och relevanta uppgifter skickas till språkmodellen via OpenAI API. Assistenten kan läsa egna uppgifter och förklara funktioner. Den kan inte ändra en anmälan eller läsa tränarens privata anteckningar. Kontrollera viktiga besked med tränaren.',
   ] },
   { id: 'home-cards', roles: ['swimmer'], section: 'checkin', question: 'Hur byter jag kort och hittar nästa pass?', answer: [
-    'Idag i gruppen visar dagens läge. Tryck på medaljen Min nivå för att se dina poäng. Öppna Meddelanden under incheckningen eller via pratbubblan i toppmenyn för Tränarinfo och Peppflöde. Under incheckningen väljer du Historik, Idag eller Mina tider.',
+    'Idag i gruppen visar dagens läge. Tryck på medaljen Min nivå för att se dina poäng. Öppna Meddelanden direkt under Idag i gruppen eller via pratbubblan i toppmenyn för Tränarinfo och Peppflöde. Under incheckningen väljer du Historik, Idag eller Mina tider.',
     'Fråga ”När och var är nästa simpass?” och jämför med Veckoplanering. Ett publicerat pass kan finnas även om du inte valt det själv. Dagens pass visar upplägget efter dagens incheckning. Om inget pass har publicerats ser du bara en kort rad.',
     'Öppna Visa starter på kortet Tävlingsinfo för att se dina grenar och lagkapper. En ändrad laguppställning markeras även när kortet är stängt.',
   ] },
@@ -78,7 +78,7 @@ export const FEATURE_FAQ = [
     'Klockan bredvid Bild markerar meddelandet som viktigt och ber mottagarna bekräfta. I en privat dialog går notisen bara till simmaren om privata notiser är aktiverade. På mobiler med stöd för funktionen begär Simkoll två korta vibrationer. På iPhone styr mobilens inställningar. Valet återställs när meddelandet skickats.',
   ] },
   { id: 'group-chat', section: 'messages', question: 'Var hittar jag gruppchatten för läger och tävling?', answer: [
-    'Tryck på pratbubblan i toppmenyn eller på Meddelanden under incheckningen och välj Grupper. Fliken visas när du är med i en gruppchatt. Är du med i flera väljer du grupp i listan. Olästa meddelanden markeras på startsidan.',
+    'Tryck på pratbubblan i toppmenyn eller på Meddelanden direkt under Idag i gruppen och välj Grupper. Fliken visas när du är med i en gruppchatt. Är du med i flera väljer du grupp i listan. Olästa meddelanden markeras på startsidan.',
     'Meddelanden i gruppen kan läsas av gruppens deltagare. Be tränaren kontrollera medlemskapet om du saknar gruppen. Assistenten kan förklara funktionen men läser inte gruppchatten.',
   ] },
   { id: 'swimmer-quiz', section: 'messages', question: 'Hur fungerar quiz och livequiz?', answer: [
@@ -420,7 +420,7 @@ export const FEATURE_FAQ = [
   { id: 'games', section: 'games', question: 'Simkoll Arkad, veckans spel och All time-topplistan', answer: [
     'Bottle Flip · Poolside är ett eget Simkoll-spel: håll inne för kraft och släpp för att kasta flaskan mellan plattformar. Du har ett försök och högst 60 sekunder; första missen avslutar rundan. En landning ger 10 poäng; mittlandningar bygger svitbonus och att hoppa över en plattform ger extra poäng. Tränaren hittar det i spelbiblioteket och kan testa utan att spara rekord eller poäng. Det publiceras först när tränaren väljer det i spelplaneringen. Rekord sparas under en egen spelnyckel och ingår i All time-topplistan. Äldre rekord från den tidigare längre varianten finns kvar.',
     'I Simkoll Arkad visas dina mest spelade spel först. Varje kort visar ditt personliga rekord och vem som leder genom tiderna. Tryck på Topp 10 för fler placeringar. Veckans spel har en egen märkning. Bland spelen finns Preppes balansjakt, längdhopp och 100 meter häck. Öppna spelet för dess aktuella kontroller och rekord. I häcklöpning bygger du fart och tajmar tio häckar; träffar kostar fart och snabbaste tiden vinner.',
-    'All time-topplistan sammanför spelens rekord över tid och inkluderar Preppes balansjakt. Spelresultat är inte simprestationer. Tränarens testläge sparar inte simmarresultat eller poäng.',
+    'Öppna Gemensam topplista i Simkoll Arkad för att se din placering och dina poäng även utanför topp 10. Du får en placering när du har nått topp 10 i minst ett spel. All time-topplistan sammanför spelens rekord över tid och inkluderar Preppes balansjakt. Spelresultat är inte simprestationer. Tränarens testläge sparar inte simmarresultat eller poäng.',
   ] },
 ]
 

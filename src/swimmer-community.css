@@ -167,13 +167,13 @@
 .swim-inbox-card {
   display:flex; align-items:center; gap:12px; width:100%;
   margin:16px auto 0; padding:12px 14px; text-align:left; font:inherit;
-  border:1px solid #c8dfda; border-radius:19px; background:#fff; color:var(--teal);
+  border:1px solid #c8dfda; border-radius:19px; background:#fff; color:var(--inbox-accent, var(--teal));
   box-shadow:0 3px 10px #103d3c06; cursor:pointer;
 }
 .swim-inbox-card[data-unread=false] { padding-block:8px; }
 .swim-inbox-card[data-unread=false] .swim-inbox-icon { width:34px; height:34px; border-radius:11px; }
 .swim-inbox-card[data-unread=false] .swim-inbox-icon svg { width:21px; }
-.swim-inbox-card[data-unread=true] { border-color:#8ecac1; background:linear-gradient(115deg,#eefaf6,#fff); }
+.swim-inbox-card[data-unread=true] { background:linear-gradient(115deg,#eefaf6,#fff); }
 .swim-important-alert {
   width:100%; display:flex; align-items:center; gap:10px; text-align:left;
   padding:12px 15px; margin:0 0 14px; border:1px solid #efc074; border-radius:16px;
@@ -181,7 +181,6 @@
 }
 .swim-important-alert span { background:#a04c00; color:white; border-radius:50%; width:24px; line-height:24px; flex:none; text-align:center; font-weight:800; }
 .swim-important-alert b { margin-left:auto; white-space:nowrap; }
-.swim-inbox-card:hover { border-color:var(--teal); }
 .swim-inbox-icon,.swim-inbox-back {
   display:grid; place-items:center; flex:none; width:44px; height:44px;
   background:#e2f4ee; color:var(--teal); border:0; border-radius:14px;
@@ -192,6 +191,35 @@
 .swim-inbox-text small { font-size:14px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .swim-inbox-new,.swim-channels b {
   font-size:12px; padding:4px 8px; border-radius:16px; background:var(--lime); color:var(--ink);
+}
+
+.home.theme-christmas .swim-inbox-card {
+  --inbox-accent: #93263d;
+  --inbox-tint: #f9dedb;
+  --inbox-edge: #d89693;
+}
+.home.theme-snow .swim-inbox-card {
+  --inbox-accent: #22637e;
+  --inbox-tint: #dff1fa;
+  --inbox-edge: #8dbacb;
+}
+.home.theme-halloween .swim-inbox-card {
+  --inbox-accent: #903e13;
+  --inbox-tint: #ffe4c5;
+  --inbox-edge: #e8ad76;
+  border-color: #e5c8ad;
+  background: linear-gradient(120deg, #fffefa, #fff2df);
+}
+.home .swim-inbox-card[data-unread=true] { border-color: var(--inbox-edge, #8ecac1); }
+.home .swim-inbox-card:hover { border-color: currentColor; }
+.swim-inbox-card .swim-inbox-icon { color: inherit; background: var(--inbox-tint, #e2f4ee); }
+.swim-inbox-card .swim-inbox-new {
+  flex: none;
+  background: var(--inbox-accent, var(--lime));
+  color: var(--inbox-badge-text, var(--ink));
+}
+.home:is(.theme-christmas, .theme-snow, .theme-halloween) .swim-inbox-card {
+  --inbox-badge-text: white;
 }
 
 /* Only the message log scrolls. Leave the back arrow and composer in view. */

@@ -64,12 +64,21 @@ function Games({ data, onOpen, onBetaGame, sort, onSort }) {
 }
 
 function SharedRanking({ data }) {
+  const { personal, playerCount } = data
   return <section className="arcade-common">
+    <div className="arcade-place">
+      <div>
+        <span>Din placering</span>
+        {personal ? <strong>{personal.rank} <small>av {playerCount}</small></strong>
+          : <p>Nå topp 10 i ett spel för att få din första placering.</p>}
+      </div>
+      <b>{personal?.score ?? 0} p</b>
+    </div>
     <h2>Topp 10 · Alla spel</h2>
     <p>Förstaplatsen i varje spel ger 10 poäng, andra plats 9 och så vidare ner till 1 poäng för tionde plats.</p>
     {data.leaderboard.length ? <Ranking rows={data.leaderboard.map(row => ({
-      ...row, name: row.displayName, result: row.score + ' p',
-    }))} /> : <p>Ingen har spelat ännu.</p>}
+      ...row, self: personal?.rank === row.rank, name: row.displayName, result: row.score + ' p',
+    }))} /> : <p>Ingen har fått poäng ännu.</p>}
     <p>I Kustrally räknas den snabbaste tiden på tre varv.</p>
   </section>
 }

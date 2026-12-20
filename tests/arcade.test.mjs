@@ -105,3 +105,42 @@ test('SQL 182 seeds historical activity once, keeps best scores, protects counte
   await db.exec('reset role; delete from profiles')
   assert.deepEqual((await db.query('select * from arcade_plays')).rows,[])
 })
+
+test('shared highscore ranks the signed-in swimmer before cutting to ten, without exposing other profiles', async t => {
+  let profileId = 'me'
+  // Multiple saved weeks for the same swimmer only count once. The second game
+  // is on another page, and the two lowest scoring players have the same name.
+  const firstPage = Array.from({length:500}, (_, i) => score('swimmer-' + (i % 10), 1000 - i))
+  const secondPage = Array.from({length:10}, (_, i) => score(i === 9 ? 'me' : 'runner-' + i, 100 - i, 'simpaus'))
+  firstPage[9].profiles.display_name = secondPage[9].profiles.display_name
+  secondPage.push(score('no-points', 5, 'simpaus'))
+  t.mock.method(globalThis, 'fetch', async raw => {
+    const url = new URL(raw)
+    const table = url.pathname.split('/').pop()
+    let rows = []
+    if (table === 'profile_sessions') rows = [{ profile_id: profileId }]
+    if (table === 'profiles') rows = [{ id: profileId }]
+    if (table === 'game_scores' && url.searchParams.get('game_key').startsWith('in.')) {
+      rows = url.searchParams.get('offset') === '500' ? secondPage : firstPage
+    }
+    return { ok:true, json:async () => rows }
+  })
+  async function getBoard() {
+    const res = { setHeader(){}, status(code){this.code=code;return this}, json(body){this.body=body} }
+    await handler({ method:'GET', headers:{'x-simkoll-code':'arcade-test',cookie:'simkoll_session=test'},
+      query:{game:'alltime',profileId:'swimmer-0'} }, res)
+    assert.equal(res.code, 200)
+    return res.body
+  }
+  const board = await getBoard()
+  assert.equal(board.playerCount, 20)
+  assert.equal(board.leaderboard.length, 10)
+  assert.deepEqual(board.personal, { rank:20, score:1 })
+  assert.ok(board.leaderboard.every(row => !('profile_id' in row || 'profileId' in row)))
+  profileId = 'swimmer-0'
+  const top = await getBoard()
+  assert.deepEqual(top.personal, { rank:top.leaderboard.find(row => row.displayName === 'Player swimmer-0').rank, score:10 })
+  assert.deepEqual(top.leaderboard, board.leaderboard)
+  profileId = 'no-points'
+  assert.equal((await getBoard()).personal, null)
+})

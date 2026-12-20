@@ -1,3 +1,4 @@
+import { analyticsRows } from './analytics-rows.js'
 import { supabaseRequest } from './supabase.js'
 import { loadRallyTimeRows } from './rally-times.js'
 import { SPRINT_BASE, SPRINT_MIN_MS, SPRINT_MAX_MS, sprintTime, validSprintScore } from '../src/sprint-engine.js'
@@ -71,13 +72,13 @@ async function gameLeaderboard(profileId, week, key = 'simpaus') {
 }
 export const validAllTimeRecord = (item) => item.game_key !== 'rally' && (item.game_key !== 'swimgames' || Number(item.score) <= SWIMGAMES_MAX_SCORE) && (item.game_key !== 'sprint100' || validSprintScore(Number(item.score))) && (item.game_key !== 'hurdles100' || validHurdleScore(Number(item.score))) && (item.game_key !== 'longjump' || validJumpScore(Number(item.score))) && (item.game_key !== 'balance' || validBalanceScore(Number(item.score))) && (item.game_key !== 'bottleflip' || validBottleScore(Number(item.score))) && validBoardScore(item.game_key, item.score)
 
-async function allTimeGameLeaderboard() {
+async function allTimeGameLeaderboard(profileId) {
   const [result, rally, pinball] = await Promise.all([
-    supabaseRequest(`game_scores?game_key=in.(simpaus,vanda,swimgames,aljakten,breakout,bikerun,twenty48,sprint100,longjump,hurdles100,bottleflip,dino,balance,snowrider,skijump,downhill,bobsled,${downhillCourseKey})&select=profile_id,game_key,score,created_at,profiles(display_name,emoji)&order=score.desc,created_at.asc&limit=10000`),
+    analyticsRows(`game_scores?game_key=in.(simpaus,vanda,swimgames,aljakten,breakout,bikerun,twenty48,sprint100,longjump,hurdles100,bottleflip,dino,balance,snowrider,skijump,downhill,bobsled,${downhillCourseKey})&select=profile_id,game_key,score,created_at,profiles(display_name,emoji)&order=score.desc,created_at.asc,id.asc`),
     loadRallyTimeRows(),
     lifetimeGameLeaderboard(null, PINBALL_KEY),
   ])
-  if (!result.ok) throw new Error(`All-time game leaderboard lookup failed: ${result.status}`)
+  if (!result.ok || result.truncated) throw new Error(`All-time game leaderboard lookup failed: ${result.status}`)
   // Legacy rally points must not contribute alongside rally's time ranking.
   const rows = (await result.json()).filter(validAllTimeRecord)
   rows.push(...rally.map(row=>({profile_id:row.profileId,game_key:'rally',score:-row.durationMs,created_at:row.savedAt,profiles:{display_name:row.displayName,emoji:row.emoji}})))
@@ -86,8 +87,28 @@ async function allTimeGameLeaderboard() {
   rows.forEach((item) => { if (!games.has(item.game_key)) games.set(item.game_key, []); games.get(item.game_key).push(item) })
   if (games.has(downhillCourseKey)) games.delete('downhill')
   const totals = new Map()
-  games.forEach((items) => { const best = new Map(); items.forEach((item) => { const current = best.get(item.profile_id); if (!current || item.score > current.score) best.set(item.profile_id, item) }); [...best.values()].sort((a, b) => b.score - a.score || a.created_at.localeCompare(b.created_at)).slice(0, 10).forEach((item, index) => { const current = totals.get(item.profile_id) || { score: 0, displayName: item.profiles?.display_name || 'Simmare', emoji: item.profiles?.emoji || '🏊' }; current.score += 10 - index; totals.set(item.profile_id, current) }) })
-  return { leaderboard: [...totals.values()].sort((a, b) => b.score - a.score || a.displayName.localeCompare(b.displayName, 'sv')).slice(0, 10).map((item, index) => ({ ...item, rank: index + 1 })), scoring: '10 poäng till vinnaren i varje spel över tid, därefter 9–1.' }
+  for (const items of games.values()) {
+    const best = new Map()
+    for (const item of items) {
+      const current = best.get(item.profile_id)
+      if (!current || item.score > current.score) best.set(item.profile_id, item)
+    }
+    const top = [...best.values()].sort((a, b) => b.score - a.score || a.created_at.localeCompare(b.created_at)).slice(0, 10)
+    top.forEach((item, index) => {
+      const current = totals.get(item.profile_id) || { score: 0, displayName: item.profiles?.display_name || 'Simmare', emoji: item.profiles?.emoji || '🏊' }
+      current.score += 10 - index
+      totals.set(item.profile_id, current)
+    })
+  }
+  // Rank all scoring players before limiting the public list. Keep IDs server-side.
+  const ranked = [...totals.entries()].sort(([, a], [, b]) => b.score - a.score || a.displayName.localeCompare(b.displayName, 'sv'))
+  const index = ranked.findIndex(([id]) => id === profileId)
+  return {
+    leaderboard: ranked.slice(0, 10).map(([, item], i) => ({ ...item, rank: i + 1 })),
+    personal: index < 0 ? null : { rank: index + 1, score: ranked[index][1].score },
+    playerCount: ranked.length,
+    scoring: '10 poäng till vinnaren i varje spel över tid, därefter 9–1.',
+  }
 }
 
 export { gameSelect, downhillCourseKey, SWIMGAMES_MAX_SCORE, gameEntry, winterScoreFilter, validWinterScore, lifetimeGameLeaderboard, gameLeaderboard, allTimeGameLeaderboard }

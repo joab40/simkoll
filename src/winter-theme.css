@@ -18,7 +18,7 @@
 .winter-wave-arm { transform-origin: 91px 81px; }
 .winter-moving .winter-wave-arm { animation: winter-snowman-wave 8s ease-in-out infinite; }
 .winter-landscape-flake { position: absolute; right: 6%; bottom: 61px; color: #f8e9b5; font-size: 21px; }
-.home.theme-snow :is(.start-card, .weekly-training-card, .workout-card) { border-color: #c6dfe9; background: linear-gradient(125deg, #fffefa, #f4fbff); box-shadow: 0 4px 18px #2b607608; }
+.home.theme-snow :is(.start-card, .weekly-training-card, .workout-card, .swim-inbox-card) { border-color: #c6dfe9; background: linear-gradient(125deg, #fffefa, #f4fbff); box-shadow: 0 4px 18px #2b607608; }
 .home.theme-snow .start-card { position: relative; overflow: hidden; }
 .home.theme-snow .start-card::before { content: ''; position: absolute; top: -6px; left: 14px; right: 14px; height: 12px; border-radius: 50%; background: #fff; box-shadow: 0 1px 0 #d9edf4; pointer-events: none; }
 .home.theme-snow .start-card::after { content: ''; position: absolute; right: 14px; top: 7px; width: 22px; height: 22px; background: center / contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2396bdcc' stroke-width='1.4' stroke-linecap='round'%3E%3Cpath d='M12 2v20M3.3 7l17.4 10M3.3 17 20.7 7M9 4l3 3 3-3M9 20l3-3 3 3M4 10l4-1-1-4M17 19l-1-4 4-1M4 14l4 1-1 4M17 5l-1 4 4 1'/%3E%3C/svg%3E"); pointer-events: none; }

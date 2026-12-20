@@ -406,7 +406,7 @@ export default async function handler(request, response) {
         return sendJson(response, 200, await pinballLeaderboard(profile.id))
       }
       if (requestedGame === 'rally' && request.query?.time === 'true') return sendJson(response, 200, await rallyTimeLeaderboard(profile.id))
-      if (requestedGame === 'alltime') return sendJson(response, 200, await allTimeGameLeaderboard())
+      if (requestedGame === 'alltime') return sendJson(response, 200, await allTimeGameLeaderboard(profile.id))
       if (requestedGame === 'downhill' && request.query?.course !== undefined) {
         if (request.query.course !== DOWNHILL_COURSE) return sendJson(response, 400, { error: 'Okänd störtloppsbana.' })
         return sendJson(response, 200, await lifetimeGameLeaderboard(profile.id, downhillCourseKey))
