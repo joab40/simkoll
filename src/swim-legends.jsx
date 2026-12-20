@@ -44,9 +44,10 @@ export function LegendsBeta({ code, profileId, refresh, withPoll }) {
   return <div className="legends-invite">
     {!withPoll && <img src="/swim-legends-studio.jpg" alt="" loading="lazy" />}
     <div className="legends-copy">
-      <small>Swim Legends · Beta</small>
-      <h3>Skapa din simmare</h3>
-      <p>Prova dräkter och utrustning. Din figur sparas i den här webbläsaren.</p>
+      {!withPoll && <>
+        <h3>Skapa din simmare</h3>
+        <p>Prova dräkter och utrustning. Din figur sparas i den här webbläsaren.</p>
+      </>}
       <button className="primary-button" type="button" onClick={open} disabled={pending}>
         {pending ? 'Öppnar…' : 'Öppna Avatarstudion →'}
       </button>
@@ -57,7 +58,7 @@ export function LegendsBeta({ code, profileId, refresh, withPoll }) {
   </div>
 }
 
-export function LegendsPreview({ description, images, choice, onVote, busy, error, onRetry, total, children }) {
+export function LegendsPreview({ description, images, choice, onVote, busy, error, onRetry, total }) {
   const [index, setIndex] = useState(0)
   const [zoom, setZoom] = useState(false)
   const gallery = images?.length ? images : ['/swim-legends-studio.jpg']
@@ -83,8 +84,7 @@ export function LegendsPreview({ description, images, choice, onVote, busy, erro
       </div>
       {error ? <p role="alert">{error} {onRetry && <button type="button" onClick={onRetry}>Hämta igen</button>}</p> :
         <p role="status">{!onVote ? 'Exempel · Inga röster sparas här.' : !images ? 'Hämtar bilder…' : busy ? 'Sparar din röst…' : choice ?
-          'Tack! Du kan ändra ditt svar.' : children ? 'Rösta för att lämna ett eget förslag.' : 'Tränarna ser bara antalet röster per svar.'}</p>}
-      {choice && children}
+          'Du kan ändra ditt svar.' : 'Tränarna ser bara antalet röster per svar.'}</p>}
     </div>
     {zoom && <ChatReadDialog title="Swim Legends" className="legends-zoom" closeLabel="Stäng bilden" onClose={() => setZoom(false)}>
       <img src={gallery[active]} alt={alt} />{controls}
@@ -92,11 +92,13 @@ export function LegendsPreview({ description, images, choice, onVote, busy, erro
   </section>
 }
 
+// Keep the draft and pending save alive when the voter closes the dialog.
 function Suggestion({ code, preview, refresh }) {
-  const [saved, setSaved] = useState(preview.suggestion)
+  const [saved, setSaved] = useState(preview.suggestion ?? '')
   const [draft, setDraft] = useState(saved)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState(null)
+  const [open, setOpen] = useState(false)
   const [message, setMessage] = useState('')
   async function submit(text) {
     if (pending) return
@@ -105,30 +107,40 @@ function Suggestion({ code, preview, refresh }) {
       const result = await sendLegends(code, {action:'suggest', revision:preview.revision, suggestion:text})
       setSaved(result.suggestion)
       setDraft(result.suggestion)
+      setOpen(false)
       setMessage(result.suggestion ? 'Tack för din idé!' : 'Förslaget är borttaget. Din röst är kvar.')
     } catch (e) { setError(e) }
     finally { setPending(false) }
   }
-  return <div className="legends-suggestion">
-    <label>Vad vill du ha med i spelet? <span>Frivilligt</span>
-      <textarea maxLength={LEGENDS_SUGGESTION_LIMIT} rows={3} disabled={pending} value={draft}
-        placeholder="Jag skulle vilja tävla i lagkapp med mina kompisar…"
-        onChange={event => { setDraft(event.target.value); setMessage(''); setError(null) }} />
-    </label>
-    <div><small>Tränarna ser texten utan namn. Undvik personuppgifter.</small>
-      <span>{draft.length}/{LEGENDS_SUGGESTION_LIMIT}</span></div>
-    <div>
-      {saved && <button type="button" disabled={pending} onClick={() => submit('')}>Ta bort förslag</button>}
-      <button type="button" disabled={pending || !draft.trim() || draft.trim() === saved} onClick={() => submit(draft.trim())}>
-        {pending ? 'Sparar…' : !saved ? 'Skicka förslag' : saved === draft.trim() ? '✓ Sparat' : 'Spara ändringar'}
-      </button>
-    </div>
-    {error && <p role="alert">{error.message} {error.status === 409 && <button type="button" onClick={refresh}>Hämta igen</button>}</p>}
-    {message && <p role="status">{message}</p>}
-  </div>
+  return <>
+    <button className="legends-feedback-button" type="button" aria-haspopup="dialog" onClick={() => setOpen(true)}>
+      {saved ? 'Mitt förslag' : 'Lämna förslag'}
+    </button>
+    <span className="sr-only" role="status">{message}</span>
+    {open && createPortal(<ChatReadDialog title="Din idé" className="legends-poll-dialog"
+      closeLabel="Stäng förslaget" onClose={() => setOpen(false)}>
+      <div className="legends-suggestion">
+        <label>Vad vill du ha med i spelet? <span>Frivilligt</span>
+          <textarea maxLength={LEGENDS_SUGGESTION_LIMIT} rows={3} disabled={pending} value={draft}
+            placeholder="Jag skulle vilja tävla i lagkapp med mina kompisar…"
+            onChange={event => { setDraft(event.target.value); setMessage(''); setError(null) }} />
+        </label>
+        <div><small>Tränarna ser texten utan namn. Undvik personuppgifter.</small>
+          <span>{draft.length}/{LEGENDS_SUGGESTION_LIMIT}</span></div>
+        <div>
+          {saved && <button type="button" disabled={pending} onClick={() => submit('')}>Ta bort förslag</button>}
+          <button type="button" disabled={pending || !draft.trim() || draft.trim() === saved} onClick={() => submit(draft.trim())}>
+            {pending ? 'Sparar…' : !saved ? 'Skicka förslag' : saved === draft.trim() ? '✓ Sparat' : 'Spara ändringar'}
+          </button>
+        </div>
+        {error && <p role="alert">{error.message} {error.status === 409 && <button type="button" onClick={refresh}>Hämta igen</button>}</p>}
+      </div>
+    </ChatReadDialog>, document.body)}
+  </>
 }
 
 export function LegendsVote({ code, preview, refresh, active }) {
+  const [open, setOpen] = useState(false)
   const [images, setImages] = useState(preview.imageCount ? null : [])
   const [choice, setChoice] = useState(preview.choice)
   const [busy, setBusy] = useState(false)
@@ -150,12 +162,29 @@ export function LegendsVote({ code, preview, refresh, active }) {
     try {
       const result = await sendLegends(code, {action:'vote', revision:preview.revision, choice:answer})
       setChoice(result.choice)
+      setOpen(false)
     } catch (e) { setError(e.message) }
     finally { setBusy(false) }
   }
-  return <LegendsPreview description={preview.description} images={images} choice={choice} onVote={vote}
-    total={preview.total + (choice && !preview.choice ? 1 : 0)}
-    busy={busy || !images} error={error} onRetry={() => { setError(''); setRetry(n => n+1); refresh() }}>
-    {typeof preview.suggestion === 'string' && <Suggestion code={code} preview={preview} refresh={refresh} />}
-  </LegendsPreview>
+  const total = preview.total + (choice && !preview.choice ? 1 : 0)
+  return <div className="legends-ballot">
+    <button type="button" className="legends-ballot-art" onClick={() => setOpen(true)} aria-label="Visa spelidén" aria-haspopup="dialog">
+      {images ? <img src={images[0] || '/swim-legends-studio.jpg'} draggable="false" alt="" loading="lazy" decoding="async" /> : 'Swim Legends'}
+    </button>
+    <div className="legends-ballot-summary">
+      <small>Spelidé · {total} {total === 1 ? 'röst' : 'röster'}</small>
+      <h3 role="status">{choice ? '✓ Ditt svar: ' + LEGENDS_CHOICES[choice] : 'Vill du spela Swim Legends?'}</h3>
+      <div className="legends-ballot-actions">
+        <button type="button" onClick={() => setOpen(true)} aria-haspopup="dialog">
+          {choice ? 'Ändra svar' : 'Läs mer och rösta →'}
+        </button>
+        {choice && typeof preview.suggestion === 'string' && <Suggestion code={code} preview={preview} refresh={refresh} />}
+      </div>
+    </div>
+    {open && createPortal(<ChatReadDialog title="Swim Legends" className="legends-poll-dialog"
+      closeLabel="Stäng omröstningen" onClose={() => setOpen(false)}>
+      <LegendsPreview description={preview.description} images={images} choice={choice} onVote={vote} total={total}
+        busy={busy || !images} error={error} onRetry={() => { setError(''); setRetry(n => n+1); refresh() }} />
+    </ChatReadDialog>, document.body)}
+  </div>
 }

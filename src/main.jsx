@@ -606,7 +606,7 @@ function App() {
 
   return (
     <Shell key={JSON.stringify([auth.code,profile?.id,profile?.trainingGroup])} screen={screen} messageNotices={notifications.filter(item => item.type === 'message')} messagesOpen={isMessageScreen(screen)} code={auth.code} role="swimmer" profile={profile} onFeedback={() => { setScreen('home'); setFeedbackJumpRequest(value => value + 1) }} coachMode={Boolean(coachReturnAuth)} onSwitchToCoach={async () => { if (!coachReturnAuth) return; try { await apiRequest('/api/auth', coachReturnAuth.code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'coach-exit-own-swimmer' }) }) } catch (error) { window.alert(`${error.message} Du loggas ut för att skydda profilen och kan sedan logga in igen.`); await fetch('/api/auth', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'logout' }) }).catch(() => {}); setAuth(null); setCoachReturnAuth(null); setProfile(null); return } setAuth(coachReturnAuth); setCoachReturnAuth(null); setProfile(null); setScreen('home') }} assistantEnabled={aiEnabled && profile?.assistantEnabled !== false} talksEnabled={talksEnabled} planningEnabled={planningEnabled} onPlanning={() => setScreen('planning')} onStrengthProgram={() => setScreen('strength-program')} onDrylandProgram={() => setScreen('dryland-program')} onDiary={() => setScreen('training-diary')} onCompetitions={() => setScreen('competition-entries')} onCommunity={() => openCoachInfo()} onGoals={() => setScreen('goals')} onTalk={() => setScreen('talks')} onHelp={() => setScreen('faq')} onLegal={() => setScreen('legal')} onProfile={() => setScreen('profile')} onLogout={logout}>
-      {screen === 'training-diary' && profile && <React.Suspense fallback={<p className="empty" role="status">Öppnar träningsdagboken…</p>}><TrainingDiary code={auth.code} request={apiRequest} initialShortcut={diaryShortcut} onBack={() => setScreen('home')} onGoals={() => setScreen('goals')} /></React.Suspense>}
+      {screen === 'training-diary' && profile && <React.Suspense fallback={<p className="empty" role="status">Öppnar träningsdagboken…</p>}><TrainingDiary code={auth.code} request={apiRequest} meetHistory={meetsEnabled && <React.Suspense fallback={null}><SwimMeetCard code={auth.code} historyOnly /></React.Suspense>} initialShortcut={diaryShortcut} onBack={() => setScreen('home')} onGoals={() => setScreen('goals')} /></React.Suspense>}
       {screen === 'quiz' && quizEnabled && selectedQuizId && <SwimmerQuiz key={`${profile.id}:${selectedQuizId}`}
         code={auth.code} quizId={selectedQuizId} onBack={() => setScreen('home')} />}
       {screen === 'quiz' && selectedQuizId && !modules && <p className="empty" role="status">Öppnar quizet…</p>}
@@ -1520,12 +1520,10 @@ function Home({ legendsEnabled, qualificationCard, meetCard, flightRecord, quizz
   }
   const [poll, refreshLegends, beta] = useLegendsPreview(code, legendsEnabled, profile?.id)
   const legends = Boolean(poll || beta)
-  const [legendsActive, setLegendsActive] = useState(false)
-  const heroNav = useRef(null)
-  const groupIndex = legends ? 1 : 0
+  const [hero, setHero] = useState('today')
   const levelCard = profile && points?.current && <RewardCard key={`level-${profile.id}`} points={points} onCommunity={onCommunity}
     onEmblemTap={!profile.isTestProfile ? tapEmblem : undefined} featured />
-  const backToGroup = <button type="button" className="hero-return" onClick={() => heroNav.current(groupIndex)}>Idag i gruppen</button>
+  const backToGroup = <button type="button" className="hero-return" onClick={() => setHero('today')}>Idag i gruppen</button>
   const pendingDevelopmentTalk = latestPendingDevelopmentTalk(developmentTalks)
   const todayResponses = responses.filter((response) => dateKey(responseDate(response)) === todayKey())
   const checkedIn = profile && todayResponses.some(item => item.profileId === profile.id)
@@ -1569,24 +1567,18 @@ function Home({ legendsEnabled, qualificationCard, meetCard, flightRecord, quizz
   return (
     <div className={`page-content home${raceDayActive ? ' race-day-page' : ''}${themeClass}`}>
       <ImportantShortcut onOpen={onCommunityChat} />
-      <SwimmerHeroCarousel enabled={Boolean(levelCard || legends)} initialIndex={groupIndex}
-        labels={[...(legends ? ['Swim Legends'] : []), 'Idag i gruppen', ...(levelCard ? ['Din nivå'] : [])]}
-        navigation={heroNav} onSelect={index => setLegendsActive(Boolean(legends && index === 0))}
-        regionLabel="Gruppen och din profil" className="home-hero-carousel">
+      <HomeHero active={hero} onChange={setHero}>
       {legends && <section key="legends" className="hero-side hero-side-legends">
-        {backToGroup}
+        <header><strong>Swim Legends</strong>{backToGroup}</header>
         {beta && <LegendsBeta key={profile.id} profileId={profile.id} code={code} refresh={refreshLegends} withPoll={Boolean(poll)} />}
-        {poll && <LegendsVote key={poll.revision} preview={poll} code={code} refresh={refreshLegends} active={legendsActive} />}
+        {poll && <LegendsVote key={poll.revision} preview={poll} code={code} refresh={refreshLegends} active={hero === 'legends'} />}
       </section>}
       <section key="today" className={`mood-hero ${energized ? 'energized' : ''} ${contextClass}${themeClass}`}>
         {swimmerThemesEnabled && swimmerTheme === 'halloween' && <div className="halloween-decor" aria-hidden="true"><span className="halloween-web">🕸️</span><span className="halloween-spider">🕷️</span><span className="halloween-pumpkin pumpkin-left">🎃</span><span className="halloween-pumpkin pumpkin-right">🎃</span></div>}
         {winterActive && <WinterHeroDecor animate={swimmerEffects} />}
         <div className={`mood-hero-heading${nextCompetitionLogo ? ' has-competition-logo' : ''}`}>
           <div>
-            <div className="hero-inline-navigation">
-              <p className="eyebrow light">Idag i gruppen</p>
-              {legends && <button type="button" onClick={() => heroNav.current(0)} aria-label="Visa Swim Legends">‹ Legends{beta && ' · Beta'}</button>}
-            </div>
+            <p className="eyebrow light">Idag i gruppen</p>
             <h1>Så här känns det</h1>
             {profile && <div className="mood-context-slot" aria-hidden={!nextCompetition || undefined}>
               {nextCompetition && <p className="mood-context">Nästa tävling: {nextCompetition.title} · {daysToCompetition === 0 ? 'idag' : `${daysToCompetition} ${daysToCompetition === 1 ? 'dag' : 'dagar'} kvar`}</p>}
@@ -1616,7 +1608,7 @@ function Home({ legendsEnabled, qualificationCard, meetCard, flightRecord, quizz
         {backToGroup}
         {levelCard}
       </section>}
-      </SwimmerHeroCarousel>
+      </HomeHero>
       <MessageShortcut onOpen={onCommunityChat} />
       {profile && <SwimmerHeroCarousel enabled shortLabels={['Historik', 'Idag', 'Mina tider']} initialIndex={1}
         labels={['Tidigare dagar', 'Idag', 'Registrera en tid']} regionLabel="Incheckning och tider" className="home-actions-carousel">
@@ -1668,7 +1660,73 @@ function StrengthProgramCard({ training, onOpen, programType = 'strength' }) {
   return <section className="strength-program-card swimmer-program-shortcut"><span className="swimmer-program-shortcut-icon" aria-hidden="true">{kind.icon}</span><div><p className="swimmer-program-shortcut-type">{kind.title}</p><h3>{assignment.program.title}</h3></div><button type="button" className="primary-button" aria-label={`Öppna ${kind.name}: ${assignment.program.title}`} onClick={onOpen}>Öppna →</button></section>
 }
 
-function SwimmerHeroCarousel({ children, enabled, navigation, onSelect, initialIndex = 0, labels, regionLabel, className = '', shortLabels = labels }) {
+// The preview can arrive after the initial render. Keep the selected card by name
+// so inserting it before Today never changes the current view.
+const heroTitles = { legends:'Swim Legends', today:'Idag i gruppen', level:'Din nivå' }
+
+function HomeHero({ children, active, onChange }) {
+  const track = useRef(null)
+  const gesture = useRef(null)
+  const wheel = useRef({ time:0, distance:0, done:false })
+  const slides = []
+  React.Children.forEach(children, slide => { if (slide) slides.push(slide) })
+  const current = slides.some(slide => slide.key === active) ? active : 'today'
+  const index = slides.findIndex(slide => slide.key === current)
+  useLayoutEffect(() => {
+    if (active !== current) onChange(current)
+  }, [active, current, onChange])
+
+  function move(direction) {
+    const next = slides[index + direction]
+    if (next) onChange(next.key)
+  }
+  function start(event) {
+    if (!event.isPrimary || event.button !== 0 || !event.currentTarget.contains(event.target) ||
+        event.target.closest('dialog, input, textarea, select, [contenteditable]')) {
+      gesture.current = null
+      return
+    }
+    gesture.current = { id:event.pointerId, x:event.clientX, y:event.clientY, key:current }
+  }
+  function end(event) {
+    const point = gesture.current
+    gesture.current = null
+    if (!point || point.id !== event.pointerId || point.key !== current) return
+    const dx = event.clientX - point.x
+    const dy = event.clientY - point.y
+    if (Math.abs(dx) >= 40 && Math.abs(dx) > Math.abs(dy) * 1.5) move(dx < 0 ? 1 : -1)
+  }
+  function onWheel(event) {
+    if (!event.currentTarget.contains(event.target) || event.ctrlKey || Math.abs(event.deltaX) <= Math.abs(event.deltaY)) return
+    const swipe = wheel.current
+    if (event.timeStamp - swipe.time > 180) { swipe.distance = 0; swipe.done = false }
+    swipe.time = event.timeStamp
+    swipe.distance += event.deltaX
+    if (!swipe.done && Math.abs(swipe.distance) >= 45) {
+      swipe.done = true
+      move(Math.sign(swipe.distance))
+    }
+  }
+
+  return <div className="swimmer-hero-carousel home-hero-carousel" role="region" aria-label="Gruppen och din profil" aria-roledescription="karusell">
+    <div className="swimmer-hero-track" ref={track} tabIndex={slides.length > 1 ? 0 : -1}
+      aria-keyshortcuts={slides.length > 1 ? 'ArrowLeft ArrowRight' : undefined}
+      onPointerDown={start} onPointerCancel={() => { gesture.current = null }} onPointerUp={end} onWheel={onWheel}
+      onKeyDown={event => {
+        if (event.target !== track.current || !['ArrowLeft', 'ArrowRight'].includes(event.key)) return
+        event.preventDefault()
+        move(event.key === 'ArrowRight' ? 1 : -1)
+      }}>
+      {slides.map((slide, i) => <div key={slide.key} className="swimmer-hero-slide" role="group"
+        aria-roledescription="kort" aria-label={`${i + 1} av ${slides.length}: ${heroTitles[slide.key]}`} inert={slide.key !== current}>
+        {slide}
+      </div>)}
+    </div>
+    <span className="sr-only" aria-live="polite">{heroTitles[current]}</span>
+  </div>
+}
+
+function SwimmerHeroCarousel({ children, enabled, initialIndex = 0, labels, regionLabel, className = '', shortLabels = labels }) {
   const track = useRef(null)
   const activeRef = useRef(initialIndex)
   const activeKey = useRef(null)
@@ -1679,7 +1737,6 @@ function SwimmerHeroCarousel({ children, enabled, navigation, onSelect, initialI
   const select = (index) => {
     activeRef.current = index
     activeKey.current = slides[index]?.key ?? null
-    onSelect?.(index)
     setActive(index)
   }
   const goTo = (index, smooth = true) => {
@@ -1694,7 +1751,6 @@ function SwimmerHeroCarousel({ children, enabled, navigation, onSelect, initialI
       element.scrollTo({ left: slide.offsetLeft, behavior: smooth && !reduceMotion ? 'smooth' : 'instant' })
     }
   }
-  React.useImperativeHandle(navigation, () => goTo)
   useLayoutEffect(() => {
     const element = track.current
     if (!enabled || !element) { select(0); return }
@@ -1724,7 +1780,7 @@ function SwimmerHeroCarousel({ children, enabled, navigation, onSelect, initialI
     }}>
       {slides.map((slide, index) => <div key={slide.key || index} className="swimmer-hero-slide" role="group" aria-roledescription="kort" aria-label={`${index + 1} av ${slides.length}: ${labels[index]}`} inert={active !== index}>{slide}</div>)}
     </div>
-    {!navigation && enabled && slides.length > 1 && <div className="slide-choices">
+    {enabled && slides.length > 1 && <div className="slide-choices">
       {labels.map((label, index) => <button type="button" key={label} aria-pressed={active === index} onClick={() => goTo(index)}>
         {shortLabels[index] || label}
       </button>)}

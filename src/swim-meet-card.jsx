@@ -49,7 +49,7 @@ function Meet({meet,today,initiallyOpen}){
   </article>
 }
 
-export default function SwimMeetCard({code,target}){
+export default function SwimMeetCard({code,target,historyOnly=false}){
   const [meets,setMeets]=useState(null)
   const [opened,setOpened]=useState(target)
   const notice=React.useRef(null)
@@ -57,28 +57,40 @@ export default function SwimMeetCard({code,target}){
   const [retry,setRetry]=useState(0)
   useEffect(()=>{
     const controller=new AbortController()
-    const stop=startVisiblePolling(async ()=>{
+    const scope=historyOnly?'&meetWindow=past':target?'':'&meetWindow=current'
+    const load=async ()=>{
       try{
-        const result=await apiRequest('/api/profiles?swimMeets=true',code,{signal:controller.signal,retry:false})
+        const result=await apiRequest('/api/profiles?swimMeets=true'+scope,code,{signal:controller.signal,retry:false})
         if(!controller.signal.aborted){setMeets(result.meets);setError(false)}
       }catch{ if(!controller.signal.aborted)setError(true) }
-    },60000)
+    }
+    if(historyOnly){void load();return ()=>controller.abort()}
+    const stop=startVisiblePolling(load,60000)
     return ()=>{controller.abort();stop()}
-  },[code,retry])
+  },[code,retry,historyOnly,Boolean(target)])
   const loaded=meets!==null
   useEffect(()=>{
     if(loaded && opened)notice.current?.scrollIntoView({block:'center'})
   },[loaded,opened])
-  if(error)return <section className="race-error" role="alert">Det gick inte att bekräfta aktuella starter. <button className="secondary-button" onClick={()=>setRetry(n=>n+1)}>Försök igen</button></section>
+  if(error)return <section className="race-error" role="alert">{historyOnly?'Tidigare tävlingar kunde inte hämtas.':'Det gick inte att bekräfta aktuella starter.'} <button className="secondary-button" onClick={()=>setRetry(n=>n+1)}>Försök igen</button></section>
   if(!meets || (!meets.length && !opened))return null
   const featured=opened && meets.find(m=>m.id===opened.meetId)
   const others=meets.filter(m=>m!==featured)
   const today=new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Stockholm'})
   const render=m=><Meet key={m.id} meet={m} today={today} initiallyOpen={m===featured}/>
-  const past=others.filter(m=>m.end<today).reverse()
+  if(historyOnly){
+    const past=meets.filter(m=>m.end<today).sort((a,b)=>b.end.localeCompare(a.end))
+    if(!past.length)return null
+    return <section className="race-agenda"><details>
+      <summary>Tidigare tävlingar · {past.length}</summary>
+      {past.map(render)}
+    </details></section>
+  }
+  const current=others.filter(m=>m.end>=today)
+  if(!opened && !current.length)return null
   return <section className="race-agenda">
     {opened && <div ref={notice} className="race-change" role="status">
-      <div><strong>Aktuell laguppställning</strong>
+      <div><strong>{featured && featured.end<today?'Tidigare laguppställning':'Aktuell laguppställning'}</strong>
         {opened.events.map(no=>{
           const start=featured?.starts.find(s=>s.no===no && s.team)
           return <p key={no}>Gren {no} · {start ? teamLabel(start.team)+' · sträcka '+start.leg : 'Du har ingen sträcka i den här grenen.'}</p>
@@ -87,7 +99,6 @@ export default function SwimMeetCard({code,target}){
       <button type="button" className="secondary-button" onClick={()=>setOpened(null)}>Stäng</button>
     </div>}
     {featured && render(featured)}
-    {others.filter(m=>m.end>=today).map(render)}
-    {past.length>0 && <details><summary>Tidigare tävlingar · {past.length}</summary>{past.map(render)}</details>}
+    {current.map(render)}
   </section>
 }

@@ -67,7 +67,12 @@ async function personal(request,setting,action,body){
   check(me && !me.is_test_profile,'Logga in med din simmarprofil.',401)
   requireModule('meets',setting,me.training_group)
   if(action==='list'){
-    const starts=await rows('swim_meet_starts?profile_id=eq.'+me.id+'&select='+startFields+',meet:swim_meets('+meetFields+')&order=meet_id,event_no')
+    // Older clients and explicit relay links still need access to the full list.
+    const scope=request.query?.meetWindow
+    const today=new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Stockholm'})
+    const filter=scope==='past'?'&meet.end_date=lt.'+today:scope==='current'?'&meet.end_date=gte.'+today:''
+    const relation=filter?'meet:swim_meets!inner':'meet:swim_meets'
+    const starts=await rows('swim_meet_starts?profile_id=eq.'+me.id+'&select='+startFields+','+relation+'('+meetFields+')'+filter+'&order=meet_id,event_no')
     const byId=new Map()
     for(const {meet,...start} of starts){
       if(!byId.has(meet.id))byId.set(meet.id,{...meet,events:[],starts:[]})

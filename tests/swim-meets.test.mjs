@@ -115,7 +115,7 @@ test('API scopes starts to the session, respects module and assignment, and only
   async function call(code,action,data={}){
     const res={setHeader(){},status(s){this.code=s;return this},json(obj){this.data=obj}}
     await handler({method:action?'POST':'GET',headers:{cookie:'simkoll_session=test','x-simkoll-code':code},
-      query:{swimMeets:'true',profileId:ids[1]},body:action?{...data,action:'swim-meet-'+action}:undefined},res)
+      query:{swimMeets:'true',profileId:ids[1],meetWindow:data.meetWindow},body:action?{...data,action:'swim-meet-'+action}:undefined},res)
     return res
   }
   const personal=await call('swimmer')
@@ -123,6 +123,15 @@ test('API scopes starts to the session, respects module and assignment, and only
   assert.deepEqual(personal.data.meets[0].events,[events[1]])
   assert.ok(calls.at(-1).includes('profile_id=eq.'+ids[0]))
   assert.doesNotMatch(JSON.stringify(personal.data),/profile_id|OtherName/)
+  const today=new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Stockholm'})
+  for(const [meetWindow,op] of [['current','gte'],['past','lt']]){
+    const before=calls.length
+    assert.equal((await call('swimmer',null,{meetWindow})).code,200)
+    const query=new URLSearchParams(calls.slice(before).find(q=>q.includes('meet.end_date=')))
+    assert.equal(query.get('profile_id'),'eq.'+ids[0])
+    assert.equal(query.get('meet.end_date'),op+'.'+today)
+    assert.match(query.get('select'),/meet:swim_meets!inner/)
+  }
   assert.equal((await call('swimmer','propose',{license:'ab1234',profileId:ids[3]})).code,200)
   assert.deepEqual(proposal,{profile_id:ids[0],license_code:'AB1234'})
   assert.equal((await call('swimmer','update')).code,403)

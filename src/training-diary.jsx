@@ -160,7 +160,7 @@ function DiaryEntryBody({ entry, code, request, reflectionsAvailable, onSaved, o
   </div>
 }
 
-export default function TrainingDiary({ code, request, onBack, onGoals, initialShortcut }) {
+export default function TrainingDiary({ code, request, onBack, onGoals, initialShortcut, meetHistory }) {
   const today = todayKey()
   const [range, setRange] = useState(() => presetRange('month', today)), [draft, setDraft] = useState(() => presetRange('month', today)), [data, setData] = useState(null), [loading, setLoading] = useState(true), [error, setError] = useState(''), [retry, setRetry] = useState(0)
   const activeRange = useRef(''), mounted = useRef(true)
@@ -226,6 +226,7 @@ export default function TrainingDiary({ code, request, onBack, onGoals, initialS
   const current = data?.current, previous = data?.previous
   const compare = (key, unit = '') => previous?.[key] == null ? 'Tidigare period: uppgift saknas' : `Tidigare: ${fmt(previous[key], unit)}`
   return <div className="training-diary-page"><button type="button" className="back-button inline" onClick={() => { if (allowLeave()) onBack() }}>← Tillbaka</button><div className="diary-heading"><div><p className="eyebrow">Min träning · Min utveckling</p><h1>Min träningsdagbok</h1><p>Pass, upplevelser och det jag tar med mig vidare.</p></div><span aria-hidden="true">📖</span></div>
+    {meetHistory}
     <DiaryPeriod draft={draft} onPreset={(value) => changeRange(presetRange(value, today))} onDraft={setDraft} onSubmit={() => changeRange(draft)} />
     <details className="diary-faq"><summary>Frågor om träningsdagboken</summary><FeatureFaq role="swimmer" section="diary" /></details>
     {loading && <p className="diary-loading" role="status">Hämtar din träningsdagbok…</p>}{error && <div className="diary-error" role="alert"><p>{error}</p><button type="button" onClick={() => setRetry((value) => value + 1)}>Försök igen</button></div>}
