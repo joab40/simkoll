@@ -5,6 +5,10 @@ export function createCommunityChannelResource({ request, code, url, onChange, m
   const notify = next => { state = next; onChange(state) }
   return {
     activate() { disposed = false },
+    freshData() {
+      const age = Date.now() - loadedAt
+      return !disposed && !state.error && age >= 0 && age < 35000 ? state.data : null
+    },
     refresh({ force = false, maxAge = 0 } = {}) {
       if (disposed) return Promise.resolve()
       if (force) { controller?.abort(); pending = null }

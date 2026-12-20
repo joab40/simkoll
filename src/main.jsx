@@ -1,3 +1,4 @@
+import { infoImageCache } from './info-image-cache.js'
 import { AsyncButton, usePendingAction } from './async-button.jsx'
 import { coachGroupFilter, matchesCoachGroups, UNASSIGNED } from '../shared/coach-group-filter.js'
 import CoachNavigationSettings from './coach-navigation-settings.jsx'
@@ -225,6 +226,17 @@ function App() {
   const [coachReturnAuth, setCoachReturnAuth] = useState(null)
   const [checkingSession, setCheckingSession] = useState(true)
   const [profile, setProfile] = useState(null)
+  const imageOwner = auth?.role === 'swimmer' ? profile?.id : auth?.code
+  const previousImageOwner = useRef(null)
+  useEffect(() => {
+    if (previousImageOwner.current && imageOwner !== previousImageOwner.current) void infoImageCache.clear()
+    previousImageOwner.current = imageOwner
+  }, [imageOwner])
+  useEffect(() => {
+    void infoImageCache.cleanup()
+    const timer = setInterval(infoImageCache.cleanup, 60 * 60 * 1000)
+    return () => clearInterval(timer)
+  }, [])
   const clubSettings = useClubSettings(auth?.role === 'swimmer' && !profile?.id ? undefined : auth?.code)
   const [responses, setResponses] = useState([])
   const [responsesLoaded, setResponsesLoaded] = useState(false)

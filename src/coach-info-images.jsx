@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { maxInfoImages, maxInfoImageBytes, infoImageBatchSize } from '../shared/coach-info-images.js'
+import { infoImageCache } from './info-image-cache.js'
 import { createAlbumLoader } from './info-album-loader.js'
 import ChatReadDialog from './chat-read-dialog.jsx'
 import './coach-info-images.css'
@@ -183,12 +184,14 @@ export async function uploadInfoImages(images, post, setStatus, thread) {
   return {uploadId,imageCount}
 }
 
-function requestImage({id, isPrivate, request, code}, index, options) {
-  return request(`/api/community?${isPrivate ? 'privateImage' : 'infoImage'}=${encodeURIComponent(id)}&index=${index}`,code,{...options,responseType:'blob'})
+function requestImage({id, isPrivate, request, code, freshData}, index, options) {
+  const getKey = () => !isPrivate && freshData?.()?.openChat?.albumKeys?.[id]
+  const fetchImage = (cacheOptions) => request(`/api/community?${isPrivate ? 'privateImage' : 'infoImage'}=${encodeURIComponent(id)}&index=${index}`,code,{...options,...cacheOptions,responseType:'blob'})
+  return infoImageCache.load(getKey, index, options.signal, fetchImage)
 }
 
 // The message list requests only the cover unless an older album lacks one.
-function useInfoImage({id, index, request, code, active, isPrivate}, host) {
+function useInfoImage({id, index, request, code, active, isPrivate, freshData}, host) {
   const [image,setImage] = useState(null)
   const [failed,setFailed] = useState(false)
   const filename = index === 'preview' ? 'preview.jpg' : `Simkoll-${id.slice(0,8)}-${index+1}.jpg`
@@ -198,7 +201,7 @@ function useInfoImage({id, index, request, code, active, isPrivate}, host) {
     const {signal} = controller
     async function load() {
       try {
-        const blob = await requestImage({id, isPrivate, request, code}, index, {signal})
+        const blob = await requestImage({id, isPrivate, request, code, freshData}, index, {signal})
         if (signal.aborted) return
         if (blob.type !== 'image/jpeg') throw new Error('image')
         const file = new File([blob],filename,{type:blob.type})
@@ -214,7 +217,7 @@ function useInfoImage({id, index, request, code, active, isPrivate}, host) {
     }, {root:host.current.closest('.trainer-thread-log, .open-chat-messages'), rootMargin:'160px'})
     observer.observe(host.current)
     return ()=>{ observer.disconnect(); controller.abort() }
-  },[active,code,failed,filename,host,id,image,index,isPrivate,request])
+  },[active,code,failed,filename,host,id,image,index,isPrivate,request,freshData])
   useEffect(()=>()=>{ if (image) URL.revokeObjectURL(image.src) },[image])
   return { image, failed, retry:()=>setFailed(false), fail:()=>{setImage(null);setFailed(true)} }
 }
@@ -261,11 +264,11 @@ function AlbumSlide({id, index, active, blob, preview, count, retry, fail}) {
 }
 
 function ImageViewer({ count, onClose, start, preview, ...props }) {
-  const {id, isPrivate, request, code} = props
+  const {id, isPrivate, request, code, freshData} = props
   const cache = useMemo(() => createAlbumLoader(count, async (index, options) => {
     if (index === start.index && start.image) return start.image.file
-    return requestImage({id, isPrivate, request, code}, index, options)
-  }), [count, start, id, isPrivate, request, code])
+    return requestImage({id, isPrivate, request, code, freshData}, index, options)
+  }), [count, start, id, isPrivate, request, code, freshData])
   useEffect(() => () => cache.clear(), [cache])
   const [index,setIndex] = useState(start.index)
   const [slides,setSlides] = useState({})
@@ -361,9 +364,9 @@ export function InfoImages(props) {
   return <Album key={JSON.stringify([code, Boolean(item.thread), item.id])} {...props}/>
 }
 
-function Album({ item, code, request, active, compact = false }) {
+function Album({ item, code, request, active, freshData, compact = false }) {
   const host = useRef(null)
-  const props = {code,request,id:item.id,isPrivate:Boolean(item.thread)}
+  const props = {code,request,id:item.id,isPrivate:Boolean(item.thread),freshData}
   const cover = useInfoImage({...props,index:'preview',active:active && !!item.imageCount && !item.pendingImages?.length},host)
   const [start,setStart] = useState(null)
   useEffect(()=>{ if (!active) setStart(null) },[active])

@@ -5,7 +5,8 @@ import { infoChannelQuery, visibleInfo, resolveInfoAudience } from '../server/co
 import { waitUntil } from '@vercel/functions'
 import { aiAvailability, getRole, isAiEnabled, sendJson, supabaseRequest } from '../server/supabase.js'
 import { writeAiUsage } from '../server/audit.js'
-import { awardPoints, getSessionProfile, stockholmDate, touchProfileActivity } from '../server/profile-auth.js'
+import { createHmac } from 'node:crypto'
+import { awardPoints, getSessionProfile, profileSessionToken, stockholmDate, touchProfileActivity } from '../server/profile-auth.js'
 import { coachFromRequest } from '../server/coach-auth.js'
 import { queueMessagePush } from '../server/web-push.js'
 import { loadPrivateChatReplies, saveLinkedPrivateReply } from '../server/private-chat-replies.js'
@@ -422,7 +423,22 @@ export default async function handler(request, response) {
         response.setHeader('Cache-Control', 'private, no-store')
         return sendJson(response, 200, await latestAnnouncement(webappSettings, profile))
       }
-      if (request.query?.openChat) return sendJson(response, 200, await loadInfoChannel(webappSettings, role, profile))
+      if (request.query?.openChat) {
+        const data = await loadInfoChannel(webappSettings, role, profile)
+        // Issue keys only for visible group albums, after audience and session checks.
+        // Shared coach codes cannot identify a session, so they bypass local storage.
+        const account = role === 'coach' ? coachFromRequest(request)?.sub : profile.id
+        const session = role === 'coach' ? code : profileSessionToken(request)
+        if (account && session) {
+          for (const message of data.openChat.messages) {
+            if (message.senderRole !== 'coach' || message.thread || !message.imageCount) continue
+            data.openChat.albumKeys ??= {}
+            data.openChat.albumKeys[message.id] = createHmac('sha256', session)
+              .update(JSON.stringify(['simkoll-album-v1', role, account, message.id])).digest('base64')
+          }
+        }
+        return sendJson(response, 200, data)
+      }
       if (request.query?.messageCount === 'true') {
         const since = Number(request.query.since || 0)
         if (!Number.isFinite(since) || since < 0 || Number.isNaN(new Date(since).getTime())) return sendJson(response, 400, { error: 'Ogiltig lästid.' })

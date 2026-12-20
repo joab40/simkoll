@@ -324,7 +324,7 @@ function InfoChannelPanel({ channel, code, trainingGroups = [], defaultTargets =
         <strong>{own ? 'Du' : item.sender?.displayName || 'Simmare'}</strong>
         {coach && item.senderRole === 'coach' && <small className="info-target-label">Till {audienceLabel(trainingGroups, item.targetGroups ?? null)}</small>}
         {item.content && (!item.imageCount || item.content !== infoImageLabel(item.imageCount)) && <span className="private-question-content">{item.content}</span>}
-        {item.senderRole === 'coach' && <InfoImages {...{item,code,request,active}}/>}
+        {item.senderRole === 'coach' && <InfoImages {...{item,code,request,active}} freshData={channel.freshData}/>}
         {item.requiresConfirmation && <MessageConfirmation {...{item,coach,code,request}} />}
         {coach && !item.engagement ? timestamp : <span className="info-message-meta">
           {timestamp}

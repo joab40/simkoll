@@ -70,8 +70,10 @@ export const FEATURE_FAQ = [
   ] },
   { id: 'coach-info-album', section: 'messages', question: 'Hur ser jag bilder i Tränarinfo och privata meddelanden?', answer: [
     'Öppna Meddelanden → Tränarinfo och tryck på bilden i chatten eller i din privata dialog. Ett plustecken med en siffra visar hur många fler bilder det finns. Svep åt sidan eller använd Föregående och Nästa. Välj Ladda ner för att spara bilden som visas.',
+    'Bilder i Tränarinfo kan öppnas snabbare i samma webbläsare i upp till ett dygn. Den tillfälliga kopian rensas vid utloggning. Det påverkar inte bilder du själv har laddat ner.',
   ], coachAnswer: [
     'Välj Bild eller klistra in upp till 24 bilder i Tränarinfo eller i en privat dialog. För en enskild simmare väljer du Privat och sedan simmarens namn. Kontrollera mottagarna och tryck på Skicka. Håll vyn öppen tills uppladdningen är klar. Alla bilder hör till ett meddelande med en gemensam notis.',
+    'Webbläsaren kan återanvända bilder i Tränarinfo i upp till ett dygn. Bilder i privata dialoger ingår inte i bildcachen.',
     'Klockan bredvid Bild markerar meddelandet som viktigt och ber mottagarna bekräfta. I en privat dialog går notisen bara till simmaren om privata notiser är aktiverade. På mobiler med stöd för funktionen begär Simkoll två korta vibrationer. På iPhone styr mobilens inställningar. Valet återställs när meddelandet skickats.',
   ] },
   { id: 'group-chat', section: 'messages', question: 'Var hittar jag gruppchatten för läger och tävling?', answer: [

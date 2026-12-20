@@ -22,5 +22,5 @@ export function useCommunityChannel({ code, channel, active = true, request = ap
   }, [active, refreshOnPrivateChange, resource])
   const refresh = useCallback(options => resource.refresh(options), [resource])
   const setData = useCallback(updater => resource.update(updater), [resource])
-  return { ...(snapshot?.resource === resource ? snapshot : { data: null, loading: true, refreshing: false, error: '' }), refresh, setData }
+  return { ...(snapshot?.resource === resource ? snapshot : { data: null, loading: true, refreshing: false, error: '' }), refresh, setData, freshData: resource.freshData }
 }

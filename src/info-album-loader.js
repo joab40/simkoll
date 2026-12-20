@@ -1,5 +1,4 @@
-// One viewer owns the current image and its immediate neighbours. Never share
-// these protected files between dialogs, accounts or message threads.
+// Each viewer owns its in-memory slides, neighbours and pending requests.
 export function createAlbumLoader(count, load, canPrefetch = () => {
   const network = navigator.connection
   return !document.hidden && !network?.saveData && !['slow-2g', '2g'].includes(network?.effectiveType)

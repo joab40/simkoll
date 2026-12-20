@@ -22,7 +22,7 @@ och delning gäller den bild som visas.
 
 Kör [SQL 175](../supabase/migrations/175_coach_info_albums.sql) efter SQL 173
 före driftsättning. Lagringen är fortsatt privat. Behörigheten kontrolleras
-mot meddelandet och aktuell grupp vid varje bildhämtning.
+mot meddelandet och aktuell grupp när servern lämnar ut bilder och albumnycklar.
 
 Webbläsaren gör JPEG-filer på högst 900 kB och små förhandsbilder, en i taget.
 Upp till tre bilder skickas direkt. Större album laddas upp i omgångar om tre
@@ -38,8 +38,7 @@ med den befintliga schemalagda tränarsammanfattningen. Kontrollera att
 marginal för pågående anrop och försöker igen vid lagringsfel. Lokala utkast
 försvinner om sidan laddas om.
 
-På simmarens startsida visas den första bilden och antalet ytterligare
-bilder. Hela albumet kan öppnas direkt från kortet.
+Simmaren öppnar Meddelanden på startsidan och väljer Tränarinfo för att se albumet.
 
 Nya album skickar med en liten JPEG med upp till tre bildrutor i första
 uppladdningen. Förhandsbilden läses när albumet närmar sig skärmens
@@ -47,6 +46,22 @@ synliga del. Samma behörighetskontroll och radering gäller som för
 originalen. Om förhandsbild saknas hämtas de synliga originalen.
 Bildvisaren återanvänder upp till tre hämtade bilder medan den är öppen.
 När den stängs släpps de från visaren.
+
+För gruppmeddelanden i Tränarinfo kan webbläsaren återanvända bilder och
+förhandsbilder i upp till 24 timmar från första hämtningen. IndexedDB lagrar
+högst 40 krypterade filer, totalt högst 36 MB bilddata. Den äldsta filen
+tas bort först. En visning förlänger inte tiden. Simkoll kontrollerar åldern
+vid läsning och städar vid start, varje timme och vid nya sparningar. När
+appen är stängd kan utgångna filer ligga kvar till nästa start. Utloggning
+och profilbyte tömmer bildcachen.
+
+Servern skickar nycklar för synliga gruppalbum tillsammans med meddelandena.
+Nycklarna hör till session, konto och meddelande och sparas inte i IndexedDB.
+Bilder återanvänds endast med en lyckad kanalläsning som är yngre än 35 sekunder.
+Vid ändrad grupptillhörighet eller borttagning kan den redan öppna vyn därför
+visa en tidigare hämtad bild fram till nästa uppdatering. Utan aktuell nyckel
+eller fungerande webbläsarlagring hämtas bilden som vanligt. Privata dialoger
+och inloggning med delad tränarkod använder inte bildcachen.
 
 ## Bilder i privata dialoger
 
@@ -116,7 +131,7 @@ har inte mätts. Serverns kallstart/nätverk kan fortfarande påverka laddningen
 
 ## Integritet och bevarade gränser
 
-Resurser lagras endast i komponentminnet, inte globalt/localStorage/sessionStorage.
+Meddelandetexter och albumnycklar stannar i komponentminnet. Bildcachen beskrivs ovan.
 Kod/roll/simmarbyte skapar ny chatinstans och avbryter den tidigare instansens
 begäran. Privata frågor filtreras i både SQL och servermappning; länkade svar
 kräver fortfarande rätt mottagare. Tränarnas privata inkorg kan inte nås med

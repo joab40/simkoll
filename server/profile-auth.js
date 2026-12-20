@@ -94,6 +94,10 @@ function readCookie(request, name) {
   return cookie ? decodeURIComponent(cookie.slice(name.length + 1)) : null
 }
 
+export function profileSessionToken(request) {
+  return readCookie(request, SESSION_COOKIE)
+}
+
 export async function createSession(response, profileId, sessionDays = 30) {
   const token = randomBytes(32).toString('base64url')
   const ttlSeconds = Math.max(60 * 60, (Number(sessionDays) || 0) * 24 * 60 * 60)
@@ -111,7 +115,7 @@ export function clearSessionCookie(response) {
 }
 
 export async function getSessionProfile(request) {
-  const token = readCookie(request, SESSION_COOKIE)
+  const token = profileSessionToken(request)
   if (!token) return null
   const sessionResult = await supabaseRequest(`profile_sessions?token_hash=eq.${hashToken(token)}&expires_at=gt.${encodeURIComponent(new Date().toISOString())}&select=profile_id&limit=1`)
   if (!sessionResult.ok) throw new Error(`Session lookup failed: ${sessionResult.status}`)
@@ -124,7 +128,7 @@ export async function getSessionProfile(request) {
 }
 
 export async function deleteCurrentSession(request) {
-  const token = readCookie(request, SESSION_COOKIE)
+  const token = profileSessionToken(request)
   if (!token) return
   await supabaseRequest(`profile_sessions?token_hash=eq.${hashToken(token)}`, { method: 'DELETE' })
 }

@@ -441,3 +441,26 @@ test('swimmer album revalidation skips storage only after current access checks'
   assert.equal((await recheck()).code,403)
   assert.equal(state.reads,reads)
 })
+
+test('only visible group albums receive cache keys scoped to the logged-in account and session', async t => {
+  const state = mock(t)
+  await request({body:post})
+  const query = {openChat:'true'}
+  const read = headers => request({coach:false, query, headers})
+  const first = await read()
+  assert.equal(first.code, 200)
+  assert.equal(first.headers['Cache-Control'], 'no-store')
+  const id = state.row.id
+  const key = first.value.openChat.albumKeys[id]
+  assert.equal(Buffer.from(key, 'base64').length, 32)
+  assert.equal((await read()).value.openChat.albumKeys[id], key)
+  assert.notEqual((await read({cookie:'simkoll_session=second'})).value.openChat.albumKeys[id], key)
+  assert.equal((await request({query})).value.openChat.albumKeys, undefined)
+  state.viewer.id = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
+  assert.notEqual((await read()).value.openChat.albumKeys[id], key)
+  state.viewer.training_group = 'other'
+  assert.equal((await read()).value.openChat.albumKeys, undefined)
+  state.viewer.training_group = 'svart'
+  state.disabled = true
+  assert.equal((await read()).value.openChat.albumKeys, undefined)
+})
