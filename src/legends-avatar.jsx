@@ -1,5 +1,6 @@
 import React, { useLayoutEffect, useRef, useState } from 'react'
 import { eyes, fabric, hair, paintSwimmer, skin, wearsJammers } from './legends-sprite.js'
+import { capNames, capOrder, drawCap } from './legends-caps.js'
 import './legends-avatar.css'
 
 const raceSuits = [
@@ -15,8 +16,8 @@ const events = [
 
 const options = {
   pool:['25 m inne','50 m ute'], raceSuit:raceSuits.map(suit => suit.name),
-  build:['Standard','Bredare axlar','Kompakt','Lång'], hair:['Knut','Kort','Lockigt','Långt'], suit:['Knälång','Kort','Med ärm'],
-  position:['I pannan','Över ögonen'], pattern:['Blixt','Vågor','Prisma','Panel','Grafit'], goggles:['Utan','Isblå','Guld','Violett','Smaragd'], cap:['Utan','Blå','Marinblå','Sverige','Vit'],
+  build:['Standard','Bredare axlar','Kompakt','Lång'], hair:['Knut','Kort','Lockigt','Långt'], suit:['Knälång','Kort','Med ärm','Lagjacka'],
+  position:['I pannan','Över ögonen'], pattern:['Blixt','Vågor','Prisma','Panel','Grafit'], goggles:['Utan','Isblå','Guld','Violett','Smaragd'], cap:capNames,
   paddles:['Utan','Paddlar'], resistance:['Utan','Fallskärm','Gummiband'],
   boardColor:['Svart','Röd','Blå'], buoyColor:['Svart','Blåvit'], finColor:['Vit','Svart'],
   board:['Utan','Med platta'], buoy:['Utan','Med dolme'],
@@ -28,14 +29,6 @@ const options = {
 const palettes = { skin, hairColor:hair, eyes, color:fabric }
 const face = [29,0,54,53]
 const torso = [12,53,88,84]
-function loadModel(key) {
-  try {
-    const data = key && JSON.parse(localStorage.getItem(key))
-    return Object.fromEntries(Object.entries(initial).map(([field,value]) =>
-      [field, Number.isInteger(data?.[field]) && options[field][data[field]] ? data[field] : value]))
-  } catch { return initial }
-}
-
 function Sprite({ model, crop }) {
   const ref = useRef(null)
   useLayoutEffect(() => paintSwimmer(ref.current, model, crop), [model,crop])
@@ -72,9 +65,27 @@ const presets = [
   { avatar:0, build:2, hair:0, hairColor:2, skin:3, eyes:2, suit:0, pattern:3, color:0, goggles:1 },
   { avatar:1, build:1, hair:2, hairColor:3, skin:0, eyes:1, suit:2, pattern:0, color:0, goggles:0 },
   { avatar:2, build:0, hair:3, hairColor:1, skin:2, eyes:2, suit:0, pattern:3, color:1, goggles:2 },
-  { avatar:3, build:3, hair:1, hairColor:2, skin:1, eyes:2, suit:0, pattern:4, color:6, goggles:2 },
+  { avatar:3, build:3, hair:1, hairColor:2, skin:1, eyes:2, suit:3, pattern:4, color:6, goggles:2 },
 ]
-const initial = { ...presets[0], pool:0, raceSuit:0, cap:0, watch:0, fins:0, board:0, buoy:0, style:0, position:0, paddles:0, resistance:0, boardColor:0, buoyColor:0, finColor:0 }
+const initial = { ...presets[0], raceSuit:0, cap:0, watch:0, fins:0, board:0, buoy:0, style:0, position:0, paddles:0, resistance:0, boardColor:0, buoyColor:0, finColor:0 }
+// Preserve avatar IDs and import the original single-swimmer save into its own slot.
+const relayOrder = [0,3,2,1]
+function loadTeam(key) {
+  let data
+  try { data = key && JSON.parse(localStorage.getItem(key)) } catch { /* Local storage may be disabled. */ }
+  const avatar = Number.isInteger(data?.avatar) && presets[data.avatar] ? data.avatar : 0
+  const members = presets.map((preset,i) => {
+    const saved = Array.isArray(data?.members) ? data.members[i] : i===avatar ? data : null
+    const swimmer = {...initial,...preset}
+    for (const field of Object.keys(swimmer)) {
+      const value = saved?.[field]
+      if (field!=='avatar' && Number.isInteger(value) && options[field][value]) swimmer[field] = value
+    }
+    return swimmer
+  })
+  return { avatar, pool:data?.pool===1 ? 1 : 0, members }
+}
+
 const countries = ['🇸🇪 Sverige','🇫🇮 Finland','🇧🇷 Brasilien','🇯🇵 Japan']
 function Item({ index }) {
   const training = index >= 16
@@ -104,6 +115,91 @@ function Profile({ model }) {
   </aside>
 }
 
+function Cap({ id }) {
+  const ref = useRef(null)
+  useLayoutEffect(() => {
+    const c = ref.current.getContext('2d')
+    c.clearRect(0,0,224,176)
+    c.save()
+    c.scale(2,2)
+    c.translate(6,10)
+    drawCap(c,id)
+    c.restore()
+  },[id])
+  return <canvas className="sl-cap-art" width="224" height="176" aria-hidden="true" ref={ref} />
+}
+
+function CapOptions({ model, change, open, back }) {
+  const current = model.cap
+  const quick = [5,6,8,3]
+  if (current && !quick.includes(current)) quick[1] = current
+  const buttons = (open ? quick : capOrder).map(id =>
+    <button type="button" key={id} title={capNames[id]} aria-label={capNames[id]} aria-pressed={id===current}
+      onClick={() => change(id===current ? 0 : id)}>
+      <Cap id={id} />
+      {!open && capNames[id]}
+    </button>)
+  if (open) return <div className="sl-field sl-cap-quick" role="group" aria-label="Badmössa">
+    <div>Badmössa<small>{capNames[current]}</small></div>
+    <div>{buttons}</div>
+    <button type="button" onClick={open}>Alla badmössor ({capOrder.length}) →</button>
+  </div>
+  return <div className="sl-caps" role="group" aria-label="Badmössor">
+    <div className="sl-cap-header">
+      <button type="button" onClick={back}>← Tillbaka</button>
+      <Sprite model={model} crop={face} />
+      <div aria-live="polite"><small>{options.avatar[model.avatar]} · Badmössa</small>
+        <h3>{current ? capNames[current] : 'Välj mössa'}</h3>
+      </div>
+      {current!==0 && <button type="button" onClick={() => change(0)}>Ta av</button>}
+    </div>
+    <div className="sl-cap-grid">{buttons}</div>
+  </div>
+}
+
+function TeamView({ team, edit, venue }) {
+  const active = team.members[team.avatar]
+  const name = options.avatar[team.avatar]
+  const locker = [
+    ['Dräkt','Badkläder',1], ['Jammers','Badkläder',2], ['Glasögon','Utrustning',5], ['Badmössa','Badmössor'],
+    ['Fenor','Utrustning',12], ['Platta','Utrustning',13], ['Dolme','Utrustning',14], ['Paddlar','Utrustning',18],
+  ]
+  return <div className="sl-team">
+    <Profile model={active} />
+    <div className="sl-lineup">
+      <div className="sl-title">
+        <b>SIMKOLL</b>
+        <svg viewBox="0 0 360 52" aria-hidden="true">
+          <path fill="#008cff" d="M1 51Q36 20 86 23L280 22C310 22 302 -4 342 2L358 13C315 0 342 34 279 34H87Q40 31 1 51"/>
+          <path fill="#53f9ff" d="M3 47Q35 17 86 21L277 20C308 20 304 -3 340 1Q317 3 311 15Q299 26 279 25H83Q38 25 3 47"/>
+        </svg>
+        <strong>SWIM LEGENDS</strong>
+      </div>
+      <div className="sl-roster" role="group" aria-label="Välj en simmare att redigera">
+        {relayOrder.map(i => <button key={i} type="button" aria-label={'Redigera ' + options.avatar[i]}
+          aria-current={i===team.avatar} onClick={() => edit(i)}>
+          <Sprite model={team.members[i]} />
+          <span>{options.avatar[i]} <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+            <path d="M3 13 14 2l4 4L7 17l-5 1zM11 5l4 4" />
+          </svg></span>
+        </button>)}
+      </div>
+    </div>
+    <aside className="sl-card sl-locker">
+      <h3>Simväskan</h3>
+      <div>{locker.map(([label,tab,item]) =>
+        <button key={label} type="button" aria-label={label+' · '+name} title={label+' · '+name} onClick={() => edit(team.avatar,tab)}>
+          {tab==='Badmössor' ? <Cap id={active.cap || 5} /> : <Item index={item} />}
+        </button>)}</div>
+    </aside>
+    <div className="sl-team-footer">
+      {venue}
+      <small>Välj en simmare för att ändra utseende och utrustning.</small>
+      <button type="button" onClick={() => edit(team.avatar)}>Anpassa {name} →</button>
+    </div>
+  </div>
+}
+
 function RaceGuide({ selected, onSelect, event, setEvent }) {
   const [meters, stroke] = event.split(' ')
   const tip = stroke === 'Bröstsim' || stroke === 'Medley' ? 2 : Number(meters) <= 100 ? 1 : Number(meters) >= 400 ? 3 : 0
@@ -130,23 +226,41 @@ function RaceGuide({ selected, onSelect, event, setEvent }) {
 
 export default function LegendsAvatar({ accountId, beta=false }) {
   const key = accountId ? 'simkoll-legends-avatar-v1-' + accountId : null
-  const [model, setModel] = useState(() => loadModel(key))
-  const [history, setHistory] = useState([])
+  const [team, setTeam] = useState(() => loadTeam(key))
+  const model = team.members[team.avatar]
+  const [editing, setEditing] = useState(false)
+  const [histories, setHistories] = useState(() => presets.map(() => []))
+  const history = histories[team.avatar]
   const [event, setEvent] = useState('200 Frisim')
   const [wide, setWide] = useState(false)
   const [tab, setTab] = useState('Utseende')
+  const [capsOpen, setCapsOpen] = useState(false)
   const [status, setStatus] = useState('')
-  function update(next, undo=false) {
-    setHistory(items => undo ? items.slice(0,-1) : [...items.slice(-29), model])
-    setModel(next)
+  function save(next) {
+    setTeam(next)
     try {
       if (key) localStorage.setItem(key,JSON.stringify(next))
       setStatus(key ? 'Sparad i den här webbläsaren' : 'Sparas bara under testet')
     } catch { setStatus('Kunde inte spara lokalt') }
   }
+  function update(next,undo=false) {
+    setHistories(all => all.map((items,i) => i!==team.avatar ? items :
+      undo ? items.slice(0,-1) : [...items.slice(-29),model]))
+    save({...team, members:team.members.map(member => member.avatar===next.avatar ? next : member)})
+  }
+  function select(avatar) {
+    if (team.avatar!==avatar) save({...team,avatar})
+  }
+  function edit(avatar, section='Utseende') {
+    select(avatar)
+    setEditing(true)
+    setCapsOpen(section==='Badmössor')
+    setTab(section==='Badmössor' ? 'Utrustning' : section)
+    setWide(false)
+  }
   function shuffle() {
-    const next = Object.fromEntries(Object.entries(options).map(([k,values]) => [k,Math.floor(Math.random()*values.length)]))
-    update({...next, avatar:model.avatar, pool:model.pool})
+    const next = Object.fromEntries(Object.keys(initial).map(k => [k,Math.floor(Math.random()*options[k].length)]))
+    update({...next, avatar:model.avatar})
   }
   function choices(label,field,crop) {
     const colors = palettes[field]
@@ -157,10 +271,10 @@ export default function LegendsAvatar({ accountId, beta=false }) {
         {options[field].map((option,i) => {
           const name = field==='suit' && i===0 && wearsJammers(model) ? 'Jammers' : option
           const selected = model[field] === i
-          const next = field==='avatar' ? {...model,...presets[i],cap:0,position:0} : {...model,[field]:i,...(uncover ? {cap:0} : {})}
+          const next = field==='avatar' ? team.members[i] : {...model,[field]:i,...(uncover ? {cap:0} : {})}
           const color = colors?.[i]
           return <button type="button" key={name} title={name} aria-label={name} aria-pressed={selected}
-            onClick={() => { if (!selected || (uncover && model.cap)) update(next) }}
+            onClick={() => { if (field==='avatar') select(i); else if (!selected || (uncover && model.cap)) update(next) }}
             style={color ? {'--paint':Array.isArray(color) ? color[1] : color} : undefined}>
             {crop && <Sprite crop={crop} model={next} />}
             {!colors && name}
@@ -198,34 +312,41 @@ export default function LegendsAvatar({ accountId, beta=false }) {
       })}</div>
     </div>
   }
-  return <section className="sl-studio" aria-label="Avatarstudio" data-pool={model.pool} data-wide={wide}>
+  const capPicker = <CapOptions model={model} change={cap => update({...model,cap})}
+    open={capsOpen ? null : () => setCapsOpen(true)} back={() => setCapsOpen(false)} />
+  const venue = <div className="sl-venue" role="group" aria-label="Bassäng">
+    {options.pool.map((label,i) => <button key={label} type="button" aria-pressed={team.pool===i}
+      onClick={() => team.pool!==i && save({...team,pool:i})}>{label}</button>)}
+    {editing && <button type="button" aria-pressed={wide} onClick={() => setWide(!wide)}>{wide?'Redigera':'Helbild'}</button>}
+  </div>
+  if (!editing) return <section className="sl-studio" aria-label="Avatarstudio" data-pool={team.pool}>
+    <TeamView team={team} edit={edit} venue={venue} />
+  </section>
+  return <section className="sl-studio" aria-label="Avatarstudio" data-pool={team.pool} data-wide={wide}>
     <div className="sl-toolbar">
-      <div className="sl-brand">SIMKOLL <strong>SWIM LEGENDS</strong></div>
-      <div className="sl-venue" role="group" aria-label="Bassäng">
-        {options.pool.map((label,i) => <button key={label} type="button" aria-pressed={model.pool===i}
-          onClick={() => model.pool!==i && update({...model,pool:i})}>{label}</button>)}
-        <button type="button" aria-pressed={wide} onClick={() => setWide(!wide)}>{wide?'Redigera':'Helbild'}</button>
-      </div>
+      <button type="button" className="sl-to-team" onClick={() => setEditing(false)}>← Laget</button>
+      {venue}
       <span role="status">{status || (beta ? 'Betatest' : 'Tränarläge')}</span>
       <button type="button" onClick={shuffle}><Icon name="Slumpa" />Slumpa</button>
       <button type="button" disabled={!history.length} onClick={() => update(history.at(-1),true)}><Icon name="Ångra" />Ångra</button>
-      <button type="button" onClick={() => update({...initial,pool:model.pool})}>Återställ</button>
+      <button type="button" onClick={() => update({...initial,...presets[model.avatar]})}>Återställ</button>
     </div>
     <div className="sl-scene">
       <Profile model={model} />
-      <div className="sl-stage" role="img" aria-label={options.avatar[model.avatar] + ' med ' + options.color[model.color].toLowerCase() + ' dräkt · ' + options.pool[model.pool]}>
+      <div className="sl-stage" role="img" aria-label={options.avatar[model.avatar] + ' med ' + options.color[model.color].toLowerCase() + ' dräkt · ' + options.pool[team.pool]}>
         <Sprite model={model} />
       </div>
       <div className="sl-workshop">
         <div className="sl-card sl-panel">
           <div className="sl-tabs" role="group" aria-label="Anpassa simmaren">
             {['Utseende','Badkläder','Utrustning','Stil'].map(name =>
-              <button type="button" key={name} aria-pressed={name===tab} onClick={() => setTab(name)}><Icon name={name} />{name}</button>)}
+              <button type="button" key={name} aria-pressed={name===tab} onClick={() => { setTab(name); setCapsOpen(false) }}><Icon name={name} />{name}</button>)}
           </div>
           <div className="sl-items" key={tab}>
+            {capsOpen ? capPicker : <>
             {tab==='Utseende' && <>
               <div>
-                {choices('Grundfigur','avatar',face)}
+                {choices('Simmare','avatar',face)}
                 {choices('Hudton','skin')}
                 {choices('Frisyr','hair',face)}
                 {choices('Hårfärg','hairColor')}
@@ -235,7 +356,7 @@ export default function LegendsAvatar({ accountId, beta=false }) {
               <div>
                 {rack(wearsJammers(model)?'Jammers':'Tävlingsdräkt','suit',0)}
                 {rack('Glasögon','goggles',4)}
-                {rack('Badmössa','cap',8)}
+                {capPicker}
               </div>
             </>}
             {tab==='Badkläder' && <div>
@@ -250,7 +371,7 @@ export default function LegendsAvatar({ accountId, beta=false }) {
             {tab==='Utrustning' && <><div>
               {rack('Simglasögon','goggles',4)}
               {model.goggles !== 0 && choices('Placering','position')}
-              {rack('Badmössa','cap',8)}
+              {capPicker}
               <p>Tryck igen för att ta av.</p>
             </div>
             <div>
@@ -267,6 +388,7 @@ export default function LegendsAvatar({ accountId, beta=false }) {
                 <small>Profilen ändrar bara spelets exempelvärden. Dina resultat i Simkoll påverkas inte.</small>
               </div>
             </div>}
+            </>}
           </div>
         </div>
         <div className="sl-card sl-kit" role="group" aria-label="Simväskan">

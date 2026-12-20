@@ -1,3 +1,5 @@
+import { drawCap } from './legends-caps.js'
+
 // Each material has a shadow, midtone and highlight. The thumbnails reuse the same layers.
 export const skin = [
   ['#c1786b','#ffcfac','#fff0d6'], ['#b25847','#f7a56c','#ffda94'],
@@ -59,6 +61,10 @@ export function paintSwimmer(canvas, model, crop = [0,0,...spriteSize]) {
   const waist = compact ? 38 : broad ? 40 : 42
   const short = model.suit === 1
   const sleeve = model.suit === 2
+  const jacket = model.suit === 3
+  const relaxed = !model.paddles && !sleeve && !jacket
+  const crossed = relaxed && model.avatar===2 && !model.watch
+  const armDown = sign => !model.paddles && (jacket || crossed || (relaxed && model.avatar===0 && sign===-1))
   const jammers = wearsJammers(model) && model.suit === 0
   const technical = model.pattern >= 3
   const badge = model.color === 6 && model.pattern === 3 ? '#ffc844' : pearl
@@ -115,8 +121,26 @@ export function paintSwimmer(canvas, model, crop = [0,0,...spriteSize]) {
       line(pearl,2,12,126,16,128)
     }
   }
-  // Arms behind the torso
-  if (!model.garmentOnly) sides(() => {
+  // Free hands allow different poses. Paddles always stay visible in the hands.
+  if (!model.garmentOnly) sides(sign => {
+    if (armDown(sign)) {
+      if (jacket) {
+        shape('#8293bc',[41,64,33,65,28,69,23,89,29,101,39,99,36,89,42,76],2)
+        shape(pearl,[41,65,33,66,29,70,25,88,31,96,34,94,32,89,38,77])
+        line(model.avatar===3?'#da2037':mid,3,36,67,31,71,26,86)
+        return
+      }
+      shape(shade,[42,65,34,66,30,71,27,88,28,92,37,93,37,85,42,77],1.7)
+      shape(tone,[40,66,34,67,31,71,29,87,33,90,35,82,40,74])
+      line(light,2,35,68,32,70,31,74)
+      if (!crossed) {
+        shape(shade,[28,87,36,87,35,103,34,109,30,112,27,108,27,96],1.4)
+        shape(tone,[29,85,35,87,33,98,33,107,29,109,28,98])
+        line(light,1.4,29,92,29,102)
+        line(shade,1,32,106,32,109)
+      }
+      return
+    }
     shape(shade,[46,65,shoulder,66,shoulder-5,70,16,87,16,92,20,96,33,105,40,98,27,89,40,78],2)
     shape(tone,[42,67,shoulder,67,shoulder-4,71,17,89,19,92,32,101,34,98,24,90,25,87,38,74])
     line(light,2,shoulder+1,68,shoulder-3,71,shoulder-9,80)
@@ -204,8 +228,28 @@ export function paintSwimmer(canvas, model, crop = [0,0,...spriteSize]) {
         line(dark,1.5,41,65,39,75,shoulder+3,79)
       })
     }
-    line(badge,1.4,52,80,56,79,59,77,62,78,65,78)
-    line(badge,1,56,81,59,80,63,81)
+    if (jacket) {
+      sides(() => {
+        shape('#97a4c4',[56,70,45,62,34,66,39,86,35,100,56,102],1.4)
+        shape(pearl,[56,72,46,63,35,67,41,85,39,98,56,100])
+        shape('#cbdcf1',[56,89,46,84,38,93,46,89,56,96])
+        line(model.avatar===3?'#e02639':mid,3,36,68,46,70,53,75)
+        line(ink,1,37,91,44,96)
+        shape(pearl,[56,70,47,59,42,61,44,67,56,75],1.3)
+      })
+      line(ink,1,56,72,56,101)
+      line('#657591',1.6,58,74,58,78)
+    }
+    const flag = model.avatar
+    shape(flag===0?'#0068be':flag===2?'#009648':pearl,[60,75,71,75,71,82,60,82],.8)
+    if (flag===0 || flag===1) {
+      const cross = flag===0 ? '#ffd829' : '#173777'
+      line(cross,1.6,64,75,64,82)
+      line(cross,1.6,60,78,71,78)
+    } else if (flag===2) {
+      shape('#ffe23e',[60,78,65,75,71,78,65,82])
+      oval('#134595',65,78,2,2)
+    } else oval('#d92133',65,78.5,2.5,2.5)
   }
   if (technical) line(badge,1.2,63,hem-5,66,hem-7,69,hem-6)
   if (model.garmentOnly) c.clearRect(0,0,112,98)
@@ -215,8 +259,21 @@ export function paintSwimmer(canvas, model, crop = [0,0,...spriteSize]) {
     shape('#677181',[52,97,61,97,61,102,52,102],1)
     line(ink,2,55,99,59,99)
   }
+  if (crossed && !model.garmentOnly) {
+    sides(sign => {
+      if(sign===-1) c.translate(0,4)
+      shape(shade,[28,84,32,82,43,83,66,87,74,82,80,83,80,87,75,89,62,92,35,92,29,89],1.6)
+      shape(tone,[29,84,34,83,64,88,73,84,79,84,76,87,61,90,34,90,30,88])
+      line(light,1.4,33,84,42,85,49,86)
+      line(shade,1,71,86,74,85,77,85)
+    })
+  }
   // Hands and wrist bands
   if (!model.garmentOnly) sides(sign => {
+    if (armDown(sign)) {
+      if (jacket && sign===1 && model.watch) oval(mid,30,96,3.8,3.8,1)
+      return
+    }
     if (model.paddles) {
       shape('#252a39',[30,96,39,89,45,91,50,100,48,105,38,108,33,104],1.6)
       line('#849dba',1.3,32,96,39,90,44,92)
@@ -245,16 +302,33 @@ export function paintSwimmer(canvas, model, crop = [0,0,...spriteSize]) {
   c.translate(-56,-60)
   // Hair behind the head
   if (!model.cap && model.hair === 0) {
-    oval(root,42,18,14,14,2)
-    oval(base,41,16,12,11)
-    line(shine,3,32,14,36,9,42,7)
-    line(root,2,38,22,41,15,46,12)
-    line(mid,4,36,26,45,17)
+    if (model.avatar===0) {
+      for (const [x,y] of [[30,24],[32,16],[38,11],[46,12],[51,18],[36,23]]) {
+        oval(root,x,y,8,7,1)
+        oval(base,x,y-1,6,5)
+        line(shine,1.6,x-4,y-2,x-2,y-4,x+1,y-4)
+      }
+    } else {
+      oval(root,42,18,14,14,2)
+      oval(base,41,16,12,11)
+      line(shine,3,32,14,36,9,42,7)
+      line(root,2,38,22,41,15,46,12)
+      line(mid,4,36,26,45,17)
+    }
   }
   if (!model.cap && model.hair === 3) {
     shape(root,[42,20,31,36,28,55,24,61,31,61,29,68,42,63,49,52,69,65,82,65,78,59,84,59,78,49,77,33,68,19],2)
     line(base,3,34,43,31,56,29,58)
     line(base,3,73,41,75,56,79,61)
+  }
+  if (model.avatar===2 && model.hair===3 && !model.cap) {
+    for (let i=0;i<7;i++) {
+      const x=34+i+2*(i%2), y=49+i*5
+      oval(root,x,y,5,5,1.5)
+      oval(base,x-1,y-1,4,3)
+      line(shine,1.4,x-2,y-2,x+1,y)
+    }
+    line(mid,3,39,81,44,80)
   }
   // Face
   oval(shade,55,38,22,21,2)
@@ -277,14 +351,7 @@ export function paintSwimmer(canvas, model, crop = [0,0,...spriteSize]) {
   line('#6c2c32',1.4,55,54,59,55,64,54,65,53)
   line(light,1.1,58,57,61,57)
   if (model.cap) {
-    const cap = [null,fabric[0],[navy,'#163976','#477ce3'],fabric[0],['#839aca','#e0ebff',pearl]][model.cap]
-    shape(cap[0],[32,41,32,30,36,22,44,16,56,14,66,16,74,22,78,31,77,42,70,35,48,35,40,42],2)
-    shape(cap[1],[34,36,34,30,38,22,45,17,57,15,68,19,74,24,76,32,55,30,42,32])
-    line(cap[2],3,38,26,43,21,51,18,59,18)
-    if (model.cap===3) {
-      line('#ffcf07',4,35,30,48,26,66,26,75,29)
-      line('#ffcf07',4,50,16,46,24,45,34)
-    } else if (model.cap!==2) line(model.cap===4 ? navy : pearl,1.8,43,26,50,22,54,24,58,21)
+    drawCap(c,model.cap,true)
   } else {
     shape(root,[33,41,30,30,34,21,46,15,57,15,69,18,77,26,78,35,75,39,70,33,65,35,60,30,49,35,50,31,43,37,41,45,38,41],2)
     shape(base,[33,36,33,28,38,21,47,17,60,16,70,21,75,26,76,34,67,28,67,31,59,26,46,32,47,28])
@@ -309,6 +376,7 @@ export function paintSwimmer(canvas, model, crop = [0,0,...spriteSize]) {
   if (model.goggles) {
     const lens = fabric[[0,0,4,2,3][model.goggles]]
     if (model.position === 1) c.translate(0,16)
+    else if (model.cap) c.translate(0,3)
     const strap = model.position === 1 ? 24 : 34
     line(ink,2,33,strap,44,28)
     line(ink,2,33,strap-5,44,27)
