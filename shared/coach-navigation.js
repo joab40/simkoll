@@ -11,7 +11,7 @@ export const COACH_NAV_ITEMS = [
   { key: 'talks', label: 'Utvecklingssamtal', mobile: 'Samtal' }, { key: 'competition', label: 'Tävlingsresultat', mobile: 'Resultat' },
   { key: 'workout-library', label: 'Passbibliotek', mobile: 'Bibliotek' }, { key: 'goals', label: 'Utvecklingsmål', mobile: 'Mål' },
   { key: 'programs', label: 'Träningsprogram', mobile: 'Program' }, { key: 'strength-programs', label: 'Styrkeprogram', mobile: 'Styrka' },
-  { key: 'dryland-programs', label: 'Landträningsprogram', mobile: 'Land' },
+  { key: 'dryland-programs', label: 'Landprogram', mobile: 'Land' },
   { key: 'games', label: 'Veckans spel', mobile: 'Spel' },
   { key: 'qualifications', label: 'Kvalkollen', mobile: 'Kval' },
   { key: 'meets', label: 'Simtävlingar', mobile: 'Starter' },
