@@ -26,9 +26,9 @@ export function useLegendsPreview(code, enabled, profileId) {
 export function LegendsPreview({ description, images, choice, onVote, busy, error, onRetry, total, children }) {
   const [index, setIndex] = useState(0)
   const [zoom, setZoom] = useState(false)
-  const gallery = images?.length ? images : ['/swim-legends.jpg']
+  const gallery = images?.length ? images : ['/swim-legends-studio.jpg']
   const active = index < gallery.length ? index : 0
-  const alt = images?.length ? 'Swim Legends, bild ' + (active + 1) : 'Swim Legends med två simmaravatarer vid bassängen'
+  const alt = images?.length ? 'Swim Legends, bild ' + (active + 1) : 'Swim Legends med två simmare, profilkort och utrustning i simhallen'
   const controls = gallery.length > 1 && <div className="legends-gallery">
     {gallery.map((_, i) => <button key={i} type="button" aria-pressed={i === active} onClick={() => setIndex(i)}>Bild {i + 1}</button>)}
   </div>

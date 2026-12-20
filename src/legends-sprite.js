@@ -10,12 +10,12 @@ export const hair = [
 ]
 export const eyes = ['#1484de','#329863','#9c532c','#575385']
 export const fabric = [
-  ['#093173','#087eea','#4deaff'], ['#850e3c','#e91b4d','#ff8a75'],
+  ['#093173','#087eea','#4deaff'], ['#790a28','#bd1136','#f84962'],
   ['#44328f','#8846f8','#fb95ff'], ['#056158','#00b994','#85ffd2'],
-  ['#9a4c10','#ffae09','#fff082'], ['#20284c','#506288','#e5fbff'],
+  ['#9a4c10','#ffae09','#fff082'], ['#20284c','#506288','#e5fbff'], ['#11131e','#252736','#626675'],
 ]
 const ink = '#060f26', pearl = '#ecffff', navy = '#101d43'
-export const spriteSize = [112,180]
+export const spriteSize = [112,214]
 
 // Draw in a fixed pixel grid. Sample the center of each cell for clean edges at any display scale.
 export function paintSwimmer(canvas, model, crop = [0,0,...spriteSize]) {
@@ -54,25 +54,65 @@ export function paintSwimmer(canvas, model, crop = [0,0,...spriteSize]) {
   const waist = broad ? 40 : 42
   const short = model.suit === 1
   const sleeve = model.suit === 2
+  const jammers = model.avatar === 1 && model.suit === 0
+  const technical = model.pattern >= 3
+  const badge = model.color === 6 && model.pattern === 3 ? '#ffc844' : pearl
+  // Match the neck at y=50, hips at 112 and knees at 135 across suit lengths.
+  c.save()
+  c.translate(0,112)
+  c.scale(1,1.45)
+  c.translate(0,-110)
   // Feet, shins and knees
-  sides(sign => {
-    shape(shade,[38,107,55,110,52,128,50,136,50,146,46,163,46,171,44,174,29,174,27,171,36,163,37,152,35,142,38,132],2)
-    shape(tone,[39,111,52,116,48,132,48,142,44,158,44,171,30,172,38,164,39,153,37,141,40,130],0)
+  if (!model.garmentOnly) sides(sign => {
+    // Front foot turned towards the viewer. Back foot angled out.
+    if (sign===1) c.transform(1,0,-.045,1.035,5,-4)
+    shape(shade,[38,107,55,110,52,128,50,136,50,146,46,163,46,171,44,174,sign===1?32:26,174,sign===1?31:25,171,36,163,37,152,35,142,38,132],2)
+    shape(tone,[39,111,52,116,48,132,48,142,44,158,44,171,sign===1?32:28,172,38,164,39,153,37,141,40,130],0)
     line(light,2,40,140,41,151,40,157)
     line(shade,1,39,133,43,135,46,134)
     line(light,2,41,130,45,131)
-    line(light,1.4,32,170,38,167)
+    line(light,1.4,sign===1?34:32,170,38,167)
     line(shade,1,39,170,38,173)
+    line(shade,1,33,171,32,173)
+    line(shade,1,36,171,35,173)
+    line(light,1.2,38,115,39,125)
     if (model.fins) {
-      shape(dark,[35,161,46,162,48,172,40,177,20,177,18,173],2)
-      shape(mid,[23,174,36,165,44,167,37,174])
-      line(bright,2,23,174,35,165,40,165)
-      line(bright,1,31,174,39,168)
+      // Short silicone blade, exposed heel and contrasting foot pocket.
+      const black = model.finColor===1
+      shape(black?'#101525':'#a8b7d1',[35,162,42,165,47,164,47,172,37,177,12,177,11,171,26,168],1.7)
+      shape(black?'#2a2b3c':'#f6f9ff',[13,172,26,169,35,163,40,166,45,165,45,171,36,175,14,175])
+      line('#c4cfdf',1.4,22,172,34,165,41,167)
+      line(black?'#848ea5':'#cd2643',2,32,169,36,170)
+      line('#dce5fc',1.6,36,162,39,164,46,162)
+      line('#96a7bf',1,15,175,27,173,32,173)
     }
   })
+  c.restore()
+  c.save()
+  c.translate(0,112)
+  c.scale(1,1.23)
+  c.translate(0,-110)
+  if (model.resistance && !model.garmentOnly) {
+    line(ink,2,41,98,28,102,17,121,13,137)
+    if (model.resistance===1) {
+      line(ink,1.5,17,120,4,144,11,150,26,145,17,120)
+      shape('#da7206',[5,140,14,137,25,141,31,151,23,161,9,160,1,152],1.6)
+      shape('#ffdf14',[5,141,14,138,24,142,30,151,17,155,8,157,2,151])
+      line('#fff48a',2,4,147,10,142,14,141)
+      line('#f59a00',1,14,138,15,151,7,158)
+      line('#faaf08',1,23,143,15,151,26,153)
+    } else {
+      for (let i=0;i<4;i++) {
+        oval('#0000',15+i*2,143,8,17,3)
+        line('#465675',1,14+i*2,127,11+i*2,131,9+i*2,137)
+      }
+      line('#8796b7',1,7,139,10,131,13,128)
+      line(pearl,2,12,126,16,128)
+    }
+  }
   // Arms behind the torso
-  sides(() => {
-    shape(shade,[46,65,shoulder,66,shoulder-5,70,15,88,16,93,33,105,40,98,27,89,40,78],2)
+  if (!model.garmentOnly) sides(() => {
+    shape(shade,[46,65,shoulder,66,shoulder-5,70,16,87,16,92,20,96,33,105,40,98,27,89,40,78],2)
     shape(tone,[42,67,shoulder,67,shoulder-4,71,17,89,19,92,32,101,34,98,24,90,25,87,38,74])
     line(light,2,shoulder+1,68,shoulder-3,71,shoulder-9,80)
     line(light,2,19,89,22,91)
@@ -84,11 +124,25 @@ export function paintSwimmer(canvas, model, crop = [0,0,...spriteSize]) {
     }
   })
   // Racing suits
-  const hem = short ? 112 : 126
-  shape(navy,[46,64,66,64,111-shoulder,67,110-shoulder,79,112-waist,92,75,105,75,hem,60,hem,56,110,52,hem,37,hem,37,105,waist,92,shoulder+2,79,shoulder+1,67],2)
+  const hem = short ? 112 : 128
+  const suitColor = !technical && (model.color === 0 || sleeve) ? navy : dark
+  shape(suitColor,[46,64,66,64,111-shoulder,67,110-shoulder,79,112-waist,92,75,105,75,hem,60,hem,56,110,52,hem,37,hem,37,105,waist,92,shoulder+2,79,shoulder+1,67],2)
+  line(ink,1,48,105,56,110,64,105)
   sides(() => {
     shape(dark,[shoulder+2,68,45,71,44,83,48,93,44,hem-1,38,hem-1,38,106,waist+1,92,shoulder+3,78])
-    if (model.pattern === 0) {
+    if (technical) {
+      const panel = model.color===0 ? '#12499a' : mid
+      shape(panel,[shoulder+3,68,44,68,51,78,56,86,46,91,waist+1,88])
+      shape(panel,[waist+1,94,47,98,54,108,49,hem-2,38,hem-2,38,106])
+      line(bright,1,39,108,39,hem-5)
+      line(bright,1,shoulder+3,70,shoulder+5,78)
+      if (model.pattern === 4) {
+        line(bright,1,39,109,48,103,44,109,52,108)
+        line(bright,1,41,124,44,116,49,112,50,109)
+        line(bright,1,39,112,46,119,50,120)
+        if (!short) line(bright,1.3,40,126,44,121,50,118)
+      }
+    } else if (model.pattern === 0) {
       shape(mid,[shoulder+2,68,shoulder+6,72,waist+4,91,42,107,40,hem-2,38,hem-2,38,106,waist+1,92])
       line(bright,1.5,shoulder+3,73,waist+3,92,40,105)
     } else if (model.pattern === 1) {
@@ -104,25 +158,63 @@ export function paintSwimmer(canvas, model, crop = [0,0,...spriteSize]) {
       }
     }
     line(dark,2,39,hem-2,51,hem-2)
-    line(bright,1,39,hem-2,44,hem-2)
+    if (!technical) line(bright,1,39,hem-2,44,hem-2)
   })
-  shape(tone,[49,54,63,54,63,63,69,65,64,73,59,76,53,76,48,73,43,65,49,63],1.5)
-  shape(shade,[49,56,63,57,63,62,54,69,47,65,50,63])
-  line(light,1.5,60,70,65,67)
-  line(bright,1.6,42,66,48,74,53,77,59,77,65,74,70,66)
-  if (sleeve) {
-    shape(mid,[46,64,52,67,60,67,66,64,65,70,56,73,47,70],1)
-    line(navy,1.4,56,73,56,94)
-    line(pearl,1,57,73,57,78)
+  if (jammers) {
+    shape(tone,[49,54,63,54,64,62,76,66,79,71,75,82,72,93,72,99,60,101,41,99,40,90,35,80,33,69,48,62],1.4)
+    shape(shade,[49,56,63,57,63,62,54,69,47,65,50,63])
+    shape(shade,[34,72,39,78,42,85,44,98,40,98,39,88])
+    line(shade,1.1,43,78,50,80,55,80,60,78)
+    line(shade,1.1,63,78,68,80,74,79)
+    line(shade,1,46,85,53,83,58,84,59,90)
+    line(shade,1,63,84,68,84,71,86)
+    line(light,1.6,67,65,74,68)
+    line(light,1,37,68,43,66)
+    line(shade,1.7,59,94,59,95)
+    line(ink,2.4,41,99,56,101,72,99)
+    line(mid,1,42,101,56,103,71,101)
+  } else {
+    shape(tone,[49,54,63,54,63,63,67,65,63,71,59,73,53,73,48,71,45,65,49,63],1.5)
+    shape(shade,[49,56,63,57,63,62,54,69,47,65,50,63])
+    line(light,1.5,60,70,64,67)
+    line(technical ? mid : bright,1.6,44,66,48,72,53,74,59,74,64,72,68,66)
+    if (sleeve) {
+      shape(mid,[46,64,52,67,60,67,66,64,65,70,56,73,47,70],1)
+      line(navy,1.4,56,73,56,94)
+      line(pearl,1,57,73,57,78)
+    } else {
+      sides(() => {
+        shape(tone,[shoulder,66,40,64,37,74,shoulder+2,79,shoulder,76])
+        line(dark,1.5,41,65,39,75,shoulder+3,79)
+      })
+    }
+    line(badge,1.4,52,80,56,79,59,77,62,78,65,78)
+    line(badge,1,56,81,59,80,63,81)
   }
-  line(pearl,1.6,58,81,61,79,64,81,67,79)
-  line(pearl,1,59,84,62,82,65,84)
+  if (technical) line(badge,1.2,63,hem-5,66,hem-7,69,hem-6)
+  if (model.garmentOnly) c.clearRect(0,0,112,98)
+  if (model.resistance && !model.garmentOnly) {
+    line(ink,5,39,98,55,100,72,98)
+    line('#506383',1,39,97,55,99,72,97)
+    shape('#677181',[52,97,61,97,61,102,52,102],1)
+    line(ink,2,55,99,59,99)
+  }
   // Hands and wrist bands
-  sides(sign => {
+  if (!model.garmentOnly) sides(sign => {
+    if (model.paddles) {
+      shape('#252a39',[30,96,39,89,45,91,50,100,48,105,38,108,33,104],1.6)
+      line('#849dba',1.3,32,96,39,90,44,92)
+      for (const [x,y] of [[35,96],[38,94],[41,93],[44,95],[46,98],[47,102],[43,104],[39,105]]) oval(pearl,x,y,0.8,0.8)
+    }
     shape(tone,[31,97,37,94,42,95,46,99,44,101,41,100,42,105,36,106,31,103],1.5)
+    line(shade,1,38,99,42,100)
     line(light,1.5,34,98,38,96,41,97)
     line(shade,1,37,101,41,102)
     line(shade,1,36,103,40,104)
+    if (model.paddles) {
+      line(ink,2,35,102,40,96)
+      line(ink,2,39,105,44,99)
+    }
     if (sign===1 && model.watch) {
       line(ink,5,27,100,32,94)
       oval(mid,29,97,3.8,3.8,1)
@@ -130,6 +222,11 @@ export function paintSwimmer(canvas, model, crop = [0,0,...spriteSize]) {
     }
   })
 
+  c.restore()
+  c.save()
+  c.translate(56,50)
+  c.scale(.82,.84)
+  c.translate(-56,-60)
   // Hair behind the head
   if (!model.cap && model.hair === 0) {
     oval(root,42,18,14,14,2)
@@ -152,23 +249,26 @@ export function paintSwimmer(canvas, model, crop = [0,0,...spriteSize]) {
   line(light,1.5,64,35,70,36,73,39)
   for(const x of [51,68]){
     line(root,2,x-4,39,x-2,38,x+3,39)
-    oval(pearl,x,46,4.7,4.6)
-    oval(ink,x+.5,46,3.4,4.6)
-    oval(eyes[model.eyes],x+1,47,2.4,3)
-    oval(ink,x+.9,45,1.9,2.8)
-    line(ink,1.8,x-4,43,x-2,41,x+3,42,x+4,44)
+    oval(pearl,x,46,4.5,4)
+    oval(ink,x+.5,46,3,3.9)
+    oval(eyes[model.eyes],x+1,47,2.2,2.9)
+    oval(ink,x+.9,45,1.6,2.4)
+    line(ink,1.6,x-4,44,x-2,42,x+3,42,x+4,43)
     oval(pearl,x,44,1.2,1.2)
-    line(light,1.4,x-2,51,x+1,51)
+    line(light,1.2,x-3,51,x+1,51)
   }
   line(shade,1.3,61,48,62,50,60,50)
   line('#6c2c32',1.4,55,54,59,55,64,54,65,53)
   line(light,1.1,58,57,61,57)
   if (model.cap) {
-    const cap = model.cap === 1 ? fabric[model.color] : fabric[5]
+    const cap = [null,fabric[0],[navy,'#163976','#477ce3'],fabric[0],['#839aca','#e0ebff',pearl]][model.cap]
     shape(cap[0],[32,41,32,30,36,22,44,16,56,14,66,16,74,22,78,31,77,42,70,35,48,35,40,42],2)
     shape(cap[1],[34,36,34,30,38,22,45,17,57,15,68,19,74,24,76,32,55,30,42,32])
     line(cap[2],3,38,26,43,21,51,18,59,18)
-    line(pearl,1.5,46,25,50,22,54,24,58,21)
+    if (model.cap===3) {
+      line('#ffcf07',4,35,30,48,26,66,26,75,29)
+      line('#ffcf07',4,50,16,46,24,45,34)
+    } else if (model.cap!==2) line(model.cap===4 ? navy : pearl,1.8,43,26,50,22,54,24,58,21)
   } else {
     shape(root,[33,41,30,30,34,21,46,15,57,15,69,18,77,26,78,35,75,39,70,33,65,35,60,30,49,35,50,31,43,37,41,45,38,41],2)
     shape(base,[33,36,33,28,38,21,47,17,60,16,70,21,75,26,76,34,67,28,67,31,59,26,46,32,47,28])
@@ -191,16 +291,43 @@ export function paintSwimmer(canvas, model, crop = [0,0,...spriteSize]) {
     }
   }
   if (model.goggles) {
-    const lens = fabric[[0,0,4,2][model.goggles]]
-    line(ink,5,33,35,46,30,76,30)
-    line(lens[1],1.8,33,35,46,30,76,30)
-    for (const x of [49,69]) {
-      shape(lens[0],[x-8,28,x-6,24,x+6,24,x+8,27,x+7,34,x+4,36,x-5,36,x-8,33],2)
-      shape(lens[1],[x-6,28,x-4,25,x+5,25,x+6,28,x+5,32,x-5,34])
-      line(lens[2],3,x-5,29,x-3,27,x+4,27)
-      line(pearl,1.6,x-5,31,x-1,26)
-      line(pearl,1,x+2,34,x+5,32)
+    const lens = fabric[[0,0,4,2,3][model.goggles]]
+    if (model.position === 1) c.translate(0,16)
+    const strap = model.position === 1 ? 24 : 34
+    line(ink,2,33,strap,44,28)
+    line(ink,2,33,strap-5,44,27)
+    line(pearl,3,56,30,62,30)
+    for (const sign of [-1,1]) {
+      c.save()
+      c.translate(59,30)
+      c.scale(sign,1)
+      shape(lens[0],[2,1,5,-3,17,-4,19,-3,15,3,11,5,6,5],1.7)
+      shape(lens[1],[3,1,6,-3,18,-3,14,2,10,4,6,4])
+      line('#fa438c',1.3,3,-2,7,-4,16,-4)
+      line(lens[2],2.2,6,2,10,-3,15,-3)
+      line(pearl,1.3,11,1,14,-4)
+      c.restore()
     }
+  }
+  c.restore()
+  // Training gear packed by the pool, separate from the worn equipment.
+  if (model.board) {
+    const [rim, foam, accent] = [
+      ['#191c2b','#373b49','#7c8798'], ['#960728','#e11b2c',pearl], ['#063da5','#008bff','#87eeff'],
+    ][model.boardColor]
+    shape(rim,[82,184,86,149,91,145,104,145,108,149,108,186,104,189,84,188],1.7)
+    shape(foam,[84,186,88,149,92,146,103,146,106,150,106,186])
+    line(accent,1,85,173,88,150,92,146,102,146)
+    line(ink,3,90,155,95,153)
+    line(ink,3,100,153,104,155)
+    for (const y of [168,174]) line(accent,2,86,y,91,y-1,100,y+4,105,y+3)
+  }
+  if (model.buoy) {
+    const black = model.buoyColor===0
+    shape(black?'#252738':'#1d4eba',[91,184,98,181,108,183,110,187,107,196,110,205,105,208,92,206,90,202,93,193,90,188],1.8)
+    line(black?'#98a1bd':'#46cbff',1.5,92,186,98,183,106,185)
+    line(black?'#52576c':pearl,4,97,187,99,195,96,203)
+    line(black?'#81899c':pearl,1,101,186,103,194,100,204)
   }
   const [x,y,w,h]=crop
   canvas.width=w
