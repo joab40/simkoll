@@ -3,16 +3,42 @@ import { supabaseRequest } from './supabase.js'
 import { loadTrainerPrivateMessages } from './trainer-private-threads.js'
 import { loadOpenChatEngagement } from './open-chat-engagement.js'
 
-// The home shortcut needs one announcement, without albums or read receipts.
-export async function latestAnnouncement(settings, profile, read = supabaseRequest) {
-  if (!profile || settings.openChat?.enabled !== true) return { latest: null }
+// Keep the shortcut to a single preview. PostgREST counts new announcements
+// in the same query. Never count the whole archive on a swimmer's first visit.
+async function announcement(settings, profile, read, since) {
+  if (settings.openChat?.enabled !== true) return { latest: null }
   const scope = infoAudienceQuery(profile.training_group)
-  const result = await read('open_chat_messages?deleted_at=is.null&sender_role=eq.coach&visibility=neq.coaches'+scope+
-    '&select=id,content,important,target_groups,image_count,created_at&order=created_at.desc,id.desc&limit=1')
+  const after = since ? '&created_at=gt.' + encodeURIComponent(since) : ''
+  const order = since ? 'important.desc,created_at.desc,id.desc' : 'created_at.desc,id.desc'
+  const result = await read('open_chat_messages?deleted_at=is.null&sender_role=eq.coach&visibility=neq.coaches'+scope+after+
+    '&select=id,content,important,target_groups,image_count,created_at&order='+order+'&limit=1',
+    since ? { headers: { Prefer:'count=exact' } } : {})
   if (!result.ok) throw new Error('Coach preview unavailable')
   const [row] = await result.json()
   if (!row || !receivesInfo(row.target_groups,profile.training_group)) return { latest: null }
-  return { latest: { id:row.id, content:(row.content || '').slice(0,120), important:row.important===true, imageCount:row.image_count, createdAt:row.created_at } }
+  const count = since && Number(result.headers?.get('content-range')?.split('/')[1])
+  return {
+    ...(count > 0 ? { unread:count } : {}),
+    latest: { id:row.id, content:(row.content || '').slice(0,120), important:row.important===true, imageCount:row.image_count, createdAt:row.created_at },
+  }
+}
+
+async function pendingKeys(profile, read) {
+  const result = await read('visible_message_confirmations?profile_id=eq.' + encodeURIComponent(profile.id) +
+    '&confirmed_at=is.null&select=kind,message_id')
+  if (!result.ok) return []
+  return (await result.json()).map(row => row.kind + ':' + row.message_id)
+}
+
+export async function latestAnnouncement(settings, profile, read = supabaseRequest, query = {}) {
+  if (!profile) return { latest:null }
+  if (query.summary !== '1') return announcement(settings, profile, read)
+  const since = typeof query.since === 'string' && Number.isFinite(Date.parse(query.since)) ? query.since : null
+  const [preview, pending] = await Promise.all([
+    announcement(settings, profile, read, since),
+    pendingKeys(profile, read).catch(() => []),
+  ])
+  return { ...preview, pending }
 }
 
 export async function loadCommunityPreview(settings, templates, { profileId = null, trainingGroup, read = supabaseRequest } = {}) {

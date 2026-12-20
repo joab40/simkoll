@@ -29,8 +29,9 @@ export const FEATURE_FAQ = [
     'Frågan, den senaste dialogen och relevanta uppgifter skickas till språkmodellen via OpenAI API. Assistenten kan läsa egna uppgifter och förklara funktioner. Den kan inte ändra en anmälan eller läsa tränarens privata anteckningar. Kontrollera viktiga besked med tränaren.',
   ] },
   { id: 'home-cards', roles: ['swimmer'], section: 'checkin', question: 'Hur byter jag kort och hittar nästa pass?', answer: [
-    'Svep eller tryck på namnet under kortet. Gruppen visar dagens läge. Du kan också se Min nivå. Öppna Meddelanden högst upp för Tränarinfo och Peppflöde. Under incheckningen väljer du Historik, Idag eller Mina tider.',
-    'Fråga ”När och var är nästa simpass?” och jämför med Veckoplanering. Ett publicerat pass kan finnas även om du inte valt det själv. Dagens pass visar upplägget efter dagens incheckning.',
+    'Idag i gruppen visar dagens läge. Tryck på medaljen Min nivå för att se dina poäng. Öppna Meddelanden under incheckningen eller via pratbubblan i toppmenyn för Tränarinfo och Peppflöde. Under incheckningen väljer du Historik, Idag eller Mina tider.',
+    'Fråga ”När och var är nästa simpass?” och jämför med Veckoplanering. Ett publicerat pass kan finnas även om du inte valt det själv. Dagens pass visar upplägget efter dagens incheckning. Om inget pass har publicerats ser du bara en kort rad.',
+    'Öppna Visa starter på kortet Tävlingsinfo för att se dina grenar och lagkapper. En ändrad laguppställning markeras även när kortet är stängt.',
   ] },
   { id: 'attendance-summary', section: 'diary', question: 'Hur räknas min närvaro och närvaroprocent?', answer: [
     'Assistenten jämför registrerade pass med dina egna planerade pass på samma datum och passdel. Tre genomförda av fyra planerade ger 75 %. Ett extra pass visas separat. Utan plan visas ingen procent.',
@@ -61,7 +62,7 @@ export const FEATURE_FAQ = [
     'Utvecklingsmål beskriver vad du vill förbättra med tränaren. Veckomål för antal pass följs separat. Arkiverade utvecklingsmål ingår inte i assistentens lista.',
   ] },
   { id: 'important-messages', section: 'messages', question: 'Hur fungerar Viktig notis och bekräftelser för viktiga meddelanden?', answer: [
-    'Viktiga meddelanden markeras i orange. Om tränaren har valt Kräv bekräftelse visas meddelandet också överst i Tränarinfo, även om det är privat. Välj Läs, läs hela meddelandet och tryck på ”Jag har läst och förstått”. Om du är osäker kan du stänga och fråga tränaren först.',
+    'Viktiga meddelanden markeras i orange. På startsidan ligger påminnelsen högst upp. Om tränaren har valt Kräv bekräftelse visas meddelandet också överst i Tränarinfo, även om det är privat. Välj Läs, läs hela meddelandet och tryck på ”Jag har läst och förstått”. Om du är osäker kan du stänga och fråga tränaren först.',
     'När du har bekräftat försvinner meddelandet från den fästa listan. Det finns kvar i chatten. Att öppna meddelandet eller ge en tumme upp räknas inte som en bekräftelse. Du kan bekräfta även om du har stängt av pushnotiser.',
   ], coachAnswer: [
     'Öppna Meddelanden → Tränarinfo och välj mottagare, eller välj Privat och en simmare. Tryck på klockan Viktig notis bredvid Bild innan du skickar. Bocka i Kräv bekräftelse om simmaren ska svara ”Jag har läst och förstått”. Det är avstängt från början och fungerar även för privata svar och bildalbum. Båda valen återställs efter utskicket.',
@@ -77,7 +78,7 @@ export const FEATURE_FAQ = [
     'Klockan bredvid Bild markerar meddelandet som viktigt och ber mottagarna bekräfta. I en privat dialog går notisen bara till simmaren om privata notiser är aktiverade. På mobiler med stöd för funktionen begär Simkoll två korta vibrationer. På iPhone styr mobilens inställningar. Valet återställs när meddelandet skickats.',
   ] },
   { id: 'group-chat', section: 'messages', question: 'Var hittar jag gruppchatten för läger och tävling?', answer: [
-    'Tryck på Meddelanden högst upp på startsidan och välj Grupper. Fliken visas när du är med i en gruppchatt. Är du med i flera väljer du grupp i listan. Olästa meddelanden markeras på startsidan.',
+    'Tryck på pratbubblan i toppmenyn eller på Meddelanden under incheckningen och välj Grupper. Fliken visas när du är med i en gruppchatt. Är du med i flera väljer du grupp i listan. Olästa meddelanden markeras på startsidan.',
     'Meddelanden i gruppen kan läsas av gruppens deltagare. Be tränaren kontrollera medlemskapet om du saknar gruppen. Assistenten kan förklara funktionen men läser inte gruppchatten.',
   ] },
   { id: 'swimmer-quiz', section: 'messages', question: 'Hur fungerar quiz och livequiz?', answer: [
@@ -87,7 +88,7 @@ export const FEATURE_FAQ = [
     'I livequiz ansluter du till lobbyn och väntar på att tränaren startar. Svara på mobilen innan tiden går ut. Rätt svar och snabbhet kan ge poäng. Tränaren styr när resultat och nästa fråga visas.',
   ] },
   { id: 'score-level', section: 'games', question: 'Hur många poäng har jag och hur långt är det till nästa nivå?', answer: [
-    'Tryck på Min nivå under det översta kortet. Fråga assistenten om dina profilpoäng, din nivå och hur många poäng som återstår. Spelrekord, quizpoäng och AQUA-poäng är separata mått.',
+    'Tryck på medaljen Min nivå på kortet Din status idag. Före dagens första incheckning finns den på incheckningskortet. Fråga assistenten om dina profilpoäng, din nivå och hur många poäng som återstår. Spelrekord, quizpoäng och AQUA-poäng är separata mått.',
     'Checka in före träning och följ upp efter passet. En incheckning före ger en poäng per aktivitetsdag. Återkoppling efteråt ger tre poäng per separat pass eller aktivitet.',
   ] },
   { id: 'game-ranking', section: 'games', question: 'Vem leder veckans spel och vilka spel har jag inte spelat?', answer: [

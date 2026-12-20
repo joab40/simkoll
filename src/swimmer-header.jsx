@@ -2,6 +2,12 @@ import React, { useEffect, useId, useRef, useState } from 'react'
 import { swimmerNavigation } from '../shared/swimmer-navigation.js'
 import './swimmer-header.css'
 
+export function InboxIcon() {
+  return <svg width="23" height="23" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M5 4h13a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H9l-5 4V7a3 3 0 0 1 3-3Z"/><path d="M8 9h8M8 13h5"/>
+  </svg>
+}
+
 function SwimmerMenuIcon({ kind }) {
   const paths = {
     calendar: 'M8 3v4m8-4v4M4 10h16M5 5h14a1 1 0 0 1 1 1v14H4V6a1 1 0 0 1 1-1Z',
@@ -14,7 +20,7 @@ function SwimmerMenuIcon({ kind }) {
   return <svg className="swimmer-menu-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d={paths[kind]} /></svg>
 }
 
-export default function SwimmerHeader({ brand, profile, planningEnabled = true, actions = {}, feedbackNotice, onProfile, onLogout }) {
+export default function SwimmerHeader({ brand, inbox, profile, planningEnabled = true, actions = {}, feedbackNotice, onProfile, onLogout }) {
   const [menuOpen, setMenuOpen] = useState(false), [moreOpen, setMoreOpen] = useState(false)
   const root = useRef(null), more = useRef(null), moreButton = useRef(null), mobileButton = useRef(null)
   const navId = useId(), moreId = useId()
@@ -42,6 +48,12 @@ export default function SwimmerHeader({ brand, profile, planningEnabled = true, 
   const link = item => <button type="button" key={item.key} className={`menu-link swimmer-nav-link${item.key === 'legal' ? ' swimmer-menu-legal' : ''}`} onClick={go(actions[item.key])}><SwimmerMenuIcon kind={item.icon} /><span>{item.label}</span>{item.key === 'feedback' && feedbackNotice}</button>
   return <header className="swimmer-top-header" ref={root}>
     {brand}
+    {inbox && <button className="swimmer-inbox-button" type="button" onClick={go(actions.community)}
+      onPointerEnter={inbox.prepare} onPointerDown={inbox.prepare} onFocus={inbox.prepare}
+      aria-label={inbox.count ? 'Meddelanden, ' + inbox.count + (inbox.count === 1 ? ' nytt' : ' nya') : 'Meddelanden'} title="Meddelanden">
+      <InboxIcon/>
+      {inbox.count > 0 && <b aria-hidden="true">{inbox.badge}</b>}
+    </button>}
     <button ref={mobileButton} className="mobile-menu-toggle" type="button" aria-expanded={menuOpen} aria-controls={navId} onClick={() => setMenuOpen(value => !value)}>{menuOpen ? 'Stäng' : 'Meny'} {feedbackNotice}<span aria-hidden="true">{menuOpen ? '×' : '☰'}</span></button>
     <nav id={navId} aria-label="Simmarmeny" className={`header-actions swimmer-header-navigation${menuOpen ? ' open' : ''}`}>
       <div className="swimmer-nav-primary">{items.filter(item => item.primary).map(link)}</div>

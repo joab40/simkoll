@@ -1,7 +1,8 @@
+import { InboxIcon } from './swimmer-header.jsx'
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { apiRequest } from './api-request.js'
 import { ImportantMessages } from './message-confirmations.jsx'
-import { coachInfoReadKey } from './coach-info.js'
+import { coachInfoReadKey, swimmerInboxSummary } from './coach-info.js'
 import { GroupDirectory, GroupThread, unreadGroupMessages, useGroupChats } from './group-chat.jsx'
 import OpenChatPanel, { useInfoChannel } from './open-chat-panel.jsx'
 import PrivateChatReply, { privateThreadKey } from './private-chat-reply.jsx'
@@ -38,20 +39,25 @@ function ChannelPlaceholder({ label, channel }) {
 
 export const isMessageScreen = screen => ['coach-info','trainer-inbox','community','private-messages','group-chat'].includes(screen)
 
-function MessageShortcut({latest, profileId, privateNotice, unread, prepare, navigate}) {
-  let fresh = false
-  try { fresh = !!latest && localStorage.getItem(coachInfoReadKey(profileId)) !== latest.id } catch {}
-  const hint = privateNotice ? 'Nytt privat meddelande från tränarna'
-    : unread ? (unread === 1 ? '1 oläst gruppmeddelande' : unread+' olästa gruppmeddelanden')
-    : latest ? (latest.important ? 'Viktigt · ' : '') + (latest.imageCount ? '📷 ' : '') + latest.content
-    : 'Tränarinfo och peppflöde'
-  return <button type="button" className="swim-inbox-card" onPointerEnter={prepare} onPointerDown={prepare} onFocus={prepare}
-    onClick={() => navigate('coach-info')}>
-    <span className="swim-inbox-icon"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M5 4h13a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H9l-6 4V7a3 3 0 0 1 2-3Z"/><path d="M8 9h8M8 13h5"/>
-    </svg></span>
-    <span className="swim-inbox-text"><strong>Meddelanden</strong><small>{hint}</small></span>
-    {(privateNotice || fresh || unread>0) && <b className="swim-inbox-new">Nytt</b>}
+export const SwimmerInbox = React.createContext(null)
+
+export function ImportantShortcut({onOpen}) {
+  const inbox = React.useContext(SwimmerInbox)
+  if (!inbox?.important) return null
+  return <button type="button" className="swim-important-alert" onClick={()=>onOpen(inbox.thread)}>
+    <span aria-hidden="true">!</span><strong>{inbox.important}</strong><b>Öppna →</b>
+  </button>
+}
+
+export function MessageShortcut({onOpen}) {
+  const inbox = React.useContext(SwimmerInbox)
+  if (!inbox) return null
+  const {count, badge, hint, prepare} = inbox
+  return <button type="button" className="swim-inbox-card" data-unread={count>0} onPointerEnter={prepare} onPointerDown={prepare} onFocus={prepare}
+    onClick={() => onOpen()}>
+    <span className="swim-inbox-icon"><InboxIcon/></span>
+    <span className="swim-inbox-text"><strong>Meddelanden</strong>{hint && <small>{hint}</small>}</span>
+    {count>0 && <b className="swim-inbox-new">{badge} {count===1?'nytt':'nya'}</b>}
     <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m9 5 7 7-7 7"/></svg>
   </button>
 }
@@ -84,30 +90,46 @@ function useInboxViewport(open) {
 
 // Keep requests and recent data local to the signed-in swimmer. A preview or
 // pointer intent must never mark messages as read or mount an image gallery.
-export function SwimmerMessages({code,profile,screen,navigate,thread,onThread,groupId,privateNotice,
-  onPrivateMessagesViewed,customPepEnabled=true,request=apiRequest}) {
-  const home = screen==='home'
-  const panel = useInboxViewport(!home)
-  const info = screen==='coach-info'
-  const inbox = screen==='trainer-inbox'
-  const pep = screen==='community'
-  const privatePep = screen==='private-messages'
-  const inGroups = screen==='group-chat'
-  const preview = useCommunityChannel({code,request,channel:'openChat=latest',active:home,interval:60000})
-  const directory = useGroupChats(code,request)
+export function useSwimmerInbox({code,profile,screen,notices,request=apiRequest}) {
+  const enabled = !!profile?.termsAccepted
+  const home = enabled && screen==='home'
+  const info = enabled && screen==='coach-info'
+  const inbox = enabled && screen==='trainer-inbox'
+  let since = '', lastRead = ''
+  if (enabled) {
+    try {
+      lastRead = localStorage.getItem(coachInfoReadKey(profile.id))
+      since = localStorage.getItem(coachInfoReadKey(profile.id)+'-at')
+    } catch { /* The inbox still works without browser storage. */ }
+  }
+  const query = 'openChat=latest&summary=1' + (since ? '&since='+encodeURIComponent(since) : '')
+  const preview = useCommunityChannel({code,request,channel:query,active:home,interval:60000})
+  const directory = useGroupChats(code,request,home || (enabled && isMessageScreen(screen)))
   const groups = directory.data?.groups || noItems
   const unread = unreadGroupMessages(groups)
   const channel = useInfoChannel({code,active:info,request})
   const personal = useCommunityChannel({code,request,active:info || inbox,channel:'channel=trainer-private&includeConfirmations=true'})
-  const messages = personal.data?.messages || noItems
   const prepare = () => {
     const previous = channel.data?.openChat?.messages
     const newer = preview.data?.latest?.id && previous && !previous.some(item=>item.id===preview.data.latest.id)
     void channel.refresh({maxAge:newer ? 0 : 10000}).catch(()=>{})
     void personal.refresh({maxAge:10000}).catch(()=>{})
   }
-  if (home) return <MessageShortcut {...{unread,privateNotice,prepare,navigate}} latest={preview.data?.latest} profileId={profile.id}/>
+  if (!enabled) return null
+  const summary = swimmerInboxSummary({preview:preview.data,lastRead,notices,groupCount:unread,confirmed:personal.data?.confirmed})
+  return {...summary,prepare,directory,groups,unread,channel,personal,privateNotice:notices[0]}
+}
 
+export function SwimmerMessages({code,profile,screen,navigate,thread,onThread,groupId,
+  onPrivateMessagesViewed,customPepEnabled=true,request=apiRequest}) {
+  const panel = useInboxViewport(true)
+  const info = screen==='coach-info'
+  const inbox = screen==='trainer-inbox'
+  const pep = screen==='community'
+  const privatePep = screen==='private-messages'
+  const inGroups = screen==='group-chat'
+  const {prepare,directory,groups,unread,channel,personal,privateNotice} = React.useContext(SwimmerInbox)
+  const messages = personal.data?.messages || noItems
   const groupList = inGroups && groupId && groups.length>1
   const back = () => navigate(groupList ? 'group-chat' : inbox ? 'coach-info' : privatePep ? 'community' : 'home')
   const goGroup = () => navigate('group-chat',groups.length===1 ? groups[0].id : null)

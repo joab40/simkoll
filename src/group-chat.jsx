@@ -11,10 +11,10 @@ const get = (request, code, params, signal) => request(`/api/community?${new URL
 const post = (request, code, body) => request('/api/community', code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
 const unreadLabel = count => count === 1 ? '1 oläst' : `${count > 99 ? '99+' : count} olästa`
 export const unreadGroupMessages = groups => (groups ?? []).reduce((total, group) => total + group.unread, 0)
-export function useGroupChats(code, request = apiRequest) {
+export function useGroupChats(code, request = apiRequest, active = true) {
   // A thread can be marked read before its directory arrives. Keep the read
   // cursor across in-flight polls, without hiding messages newer than it.
-  const channel = useCommunityChannel({ code, request, channel: 'groupChat=list', interval: 15000 })
+  const channel = useCommunityChannel({ code, request, active, channel: 'groupChat=list', interval: 15000 })
   const [reads, setReads] = useState(null)
   const onRead = (id, seq) => setReads(current => {
     const cursors = new Map(current?.code === code ? current.cursors : [])

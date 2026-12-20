@@ -109,3 +109,35 @@ test('swimmer shortcut reads just one permitted announcement, without albums or 
   group='other'
   assert.equal((await call({openChat:'latest'})).data.latest,null)
 })
+
+test('inbox summary counts announcements since opening the channel and scopes confirmation keys to the viewer', async t=>{
+  const since='2026-10-29T11:00:00.123456+00:00'
+  let announcements=0
+  t.mock.method(globalThis,'fetch',async (raw,options)=>{
+    const url=new URL(raw), table=url.pathname.split('/').at(-1)
+    if(table==='profile_sessions') return json([{profile_id:id}])
+    if(table==='profiles') return json([{id,training_group:'junior'}])
+    if(table==='app_settings') return json([{chat:{enabled:true}}])
+    if(table==='visible_message_confirmations'){
+      assert.equal(url.searchParams.get('profile_id'),'eq.'+id)
+      assert.equal(url.searchParams.get('confirmed_at'),'is.null')
+      assert.equal(url.searchParams.get('select'),'kind,message_id')
+      return json([{kind:'group',message_id:id}])
+    }
+    if(table==='open_chat_messages'){
+      announcements++
+      assert.equal(options.headers.Prefer,'count=exact')
+      assert.equal(url.searchParams.get('limit'),'1')
+      assert.equal(url.searchParams.get('created_at'),'gt.'+since)
+      assert.match(url.searchParams.get('and'),/junior/)
+      return json([{id,content:'Samling',target_groups:['junior'],important:true}],{'Content-Range':'0-0/3'})
+    }
+    return json([])
+  })
+  const response=await call({openChat:'latest',summary:'1',since})
+  assert.equal(response.code,200)
+  assert.equal(announcements,1)
+  assert.equal(response.data.unread,3)
+  assert.equal(response.data.latest.important,true)
+  assert.deepEqual(response.data.pending,['group:'+id])
+})

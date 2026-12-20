@@ -220,17 +220,19 @@ function InfoChannelPanel({ channel, code, trainingGroups = [], defaultTargets =
     anchor.current = null
   }, [limit])
   const load = () => channel.refresh({ force: true }).catch(() => {})
-  const latestCoachId = chat.messages.findLast(item => item.senderRole === 'coach' && !item.pending)?.id
+  const latestCoach = chat.messages.findLast(item => item.senderRole === 'coach' && !item.pending)
+  const latestCoachId = latestCoach?.id
   useEffect(() => {
     if (!coach && profileId && chat.enabled && active && latestCoachId) {
       try {
-        if (localStorage.getItem(coachInfoReadKey(profileId)) !== latestCoachId && markCoachMessageRead(localStorage,profileId,latestCoachId)) {
+        const isNew = localStorage.getItem(coachInfoReadKey(profileId)) !== latestCoachId
+        if (markCoachMessageRead(localStorage,profileId,latestCoachId,latestCoach.createdAt) && isNew) {
           void request('/api/points',code,{method:'POST',headers:{'Content-Type':'application/json'},
             body:JSON.stringify({action:'coach-info-opened',sourceKey:latestCoachId})}).catch(()=>{})
         }
       } catch { /* Storage can be disabled. Reading the chat still works. */ }
     }
-  }, [coach, profileId, chat.enabled, active, latestCoachId, code, request])
+  }, [coach, profileId, chat.enabled, active, latestCoachId, latestCoach?.createdAt, code, request])
   useLayoutEffect(() => {
     if (!active || channel.loading) return
     const ids = new Set(entries.map(entry => entry.key))

@@ -40,3 +40,25 @@
 @media (max-width: 500px) {
   .app-shell > header.swimmer-top-header .swimmer-header-navigation.open { grid-template-columns: minmax(0, 1fr); }
 }
+
+.swimmer-inbox-button {
+  position:relative; flex:none; width:44px; height:44px; display:grid; place-items:center;
+  border:1px solid #c4dbd6; border-radius:14px; background:white; color:var(--teal);
+}
+.swimmer-inbox-button:hover { background:#e2f2ec; }
+.swimmer-inbox-button b {
+  position:absolute; top:-6px; right:-6px; border:2px solid white; border-radius:99px;
+  min-width:21px; padding:0 4px; background:#b92536; color:white; font-size:11px; line-height:17px;
+}
+@media (min-width:1101px) {
+  .app-shell > header.swimmer-top-header .swimmer-inbox-button { margin-left:auto; }
+  .app-shell > header.swimmer-top-header .swimmer-inbox-button ~ .swimmer-header-navigation { flex:0 1 auto; }
+}
+@media (max-width:380px) {
+  .app-shell > header.swimmer-top-header { padding-inline:12px; gap:8px; }
+  .app-shell > header.swimmer-top-header .mobile-menu-toggle { padding-inline:9px; }
+  .app-shell > header.swimmer-top-header .logo.compact { font-size:15px; gap:6px; }
+}
+@media (max-width:520px) {
+  .app-shell > header.swimmer-top-header:has(.swimmer-inbox-button) .club-brand > span { display:none; }
+}

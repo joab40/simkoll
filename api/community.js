@@ -421,7 +421,7 @@ export default async function handler(request, response) {
       }
       if (request.query?.openChat === 'latest' && role === 'swimmer') {
         response.setHeader('Cache-Control', 'private, no-store')
-        return sendJson(response, 200, await latestAnnouncement(webappSettings, profile))
+        return sendJson(response, 200, await latestAnnouncement(webappSettings, profile, supabaseRequest, request.query))
       }
       if (request.query?.openChat) {
         const data = await loadInfoChannel(webappSettings, role, profile)

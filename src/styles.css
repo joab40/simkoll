@@ -92,12 +92,6 @@ button { cursor: pointer; }
 .swimmer-hero-slide { flex: 0 0 100%; min-width: 0; scroll-snap-align: start; scroll-snap-stop: always; display: flex; }
 .swimmer-hero-slide > section { width: 100%; min-width: 0; }
 @media (max-width: 640px) {
-  .home-hero-carousel .swimmer-hero-track {
-    height: clamp(23rem, 46svh, 25rem);
-    overflow-y: hidden;
-  }
-  .home-hero-carousel .swimmer-hero-slide > section { min-height: 0; overflow-y: auto; }
-  .home-hero-carousel .swimmer-hero-slide[inert] .mood-hero * { animation-play-state: paused; }
   .home-hero-carousel .mood-context-slot { min-height: 32px; margin-top: -22px; margin-bottom: 22px; }
   .home-hero-carousel .mood-context { margin: 0; line-height: 16px; }
   .home-hero-carousel .emoji-cloud {
@@ -3338,3 +3332,29 @@ button[aria-busy="true"]:not(.workout-generation-button, .program-publish-button
   font-size: 13px;
   background: #092d3ce6;
 }
+
+/* Swimmer overview */
+.home .daily-progress-card { flex-direction:row; align-items:center; gap:10px; }
+.my-level-button {
+  display:inline-grid; justify-items:center; gap:3px; flex:none; margin:0; padding:7px 10px;
+  color:#66501b; background:linear-gradient(145deg,#fffdf5,#fff2c9);
+  border:1px solid #ead8a1; border-radius:15px; font-size:12px; font-weight:800;
+}
+.my-level-button span { font-size:23px; line-height:1.15; }
+.my-level-button:hover { border-color:#ae832e; }
+.start-card-copy { flex:1; min-width:0; }
+.start-card-copy .my-level-button { float:right; margin:0 0 6px 12px; }
+.start-card-copy .eyebrow { overflow-wrap:anywhere; }
+.my-level-dialog.info-read-dialog { width:min(490px,100% - 20px); max-height:92dvh; }
+.my-level-dialog .info-read-dialog-content { padding:8px; }
+.my-level-dialog .info-read-dialog-content > header { align-items:center; padding:4px 8px; margin-bottom:6px; }
+.my-level-dialog .info-read-dialog-content > header h2 { font-size:20px; margin:0; }
+.my-level-dialog header .eyebrow:empty { display:none; }
+.my-level-dialog .reward-card.hero-level-card { padding:74px 18px 22px; gap:16px; }
+.home .workout-card.workout-empty {
+  display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between;
+  padding:12px 15px; gap:6px 12px; border-radius:18px;
+}
+.home .workout-empty h2 { font-size:17px; margin:0; }
+.home .workout-empty h2 span { margin-right:7px; }
+.home .workout-empty > p { font-size:14px; margin:0; }

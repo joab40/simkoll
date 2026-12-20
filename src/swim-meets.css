@@ -9,15 +9,24 @@
 .race-ticket {overflow:hidden}
 .race-ticket>header {
   background:radial-gradient(ellipse at 116% 170%,transparent 47%,#5fdfcc40 47.3%,transparent 47.8%,transparent 51%,#5fdfcc40 51.3%,transparent 51.8%,transparent 55%,#5fdfcc40 55.3%,transparent 55.8%),linear-gradient(112deg,#092d40,#096d71);
-  padding:clamp(18px,4vw,27px); color:#fff;
+  padding:15px 18px; color:#fff;
 }
 .race-ticket .race-eyebrow,.race-counts,.race-start,.meet-actions,.meet-stats,.meets-panel label.meet-check {
   display:flex; gap:10px; align-items:center;
 }
 .race-eyebrow {color:#b4f8e6;font-size:.76rem;letter-spacing:.14em;text-transform:uppercase;font-weight:800}
-.race-ticket header h2 {margin:12px 0 5px;color:white;font-size:clamp(1.35rem,4vw,1.9rem);line-height:1.15;letter-spacing:-.03em}
-.race-ticket header p {margin:0;color:#d4ede9;font-size:.94rem}
-.race-counts {margin-top:16px;flex-wrap:wrap}
+.race-ticket header h2 {margin:0;color:white}
+.race-toggle {
+  display:grid; grid-template-columns:1fr auto; align-items:center; gap:5px 10px;
+  padding:0; width:100%; border:0; background:transparent; color:inherit; text-align:left;
+}
+.race-toggle:focus-visible {outline:2px solid #fff; outline-offset:4px; border-radius:6px}
+.race-toggle .race-eyebrow {font-size:11px}
+.race-toggle-label {grid-area:1/2; color:#e7ffad; font-size:13px; font-weight:800; white-space:nowrap}
+.race-name,.race-date {grid-column:1/-1; overflow-wrap:anywhere}
+.race-name {font:800 clamp(18px,4vw,22px)/1.22 Manrope,sans-serif; letter-spacing:-.02em}
+.race-date {color:#d4ede9; font-size:14px; font-weight:500}
+.race-counts {margin-top:10px;flex-wrap:wrap}
 .race-counts b {background:#ffffff1a;border:1px solid #ffffff3b;border-radius:20px;padding:5px 11px;font-size:.83rem}
 .race-counts b:last-child {color:#dbfa86}
 .race-update {background:#e2faab;padding:10px 18px;font-size:.88rem;font-weight:700}

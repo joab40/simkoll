@@ -6,8 +6,12 @@ import { workoutStartLabel } from '../shared/workout-start.js'
 export default function WorkoutCard({ workout, locked, followUpDate, onFollowUp, initiallyExpanded = false }) {
   const [expanded, setExpanded] = useState(initiallyExpanded)
   const workouts = (Array.isArray(workout) ? workout : workout ? [workout] : []).filter(Boolean)
+  if (!workouts.length && !locked) return <section className="workout-card workout-empty">
+    <h2><span aria-hidden="true">🏊</span>Dagens pass</h2>
+    <p>Inget publicerat ännu</p>
+  </section>
   return (
-    <section className={`workout-card ${workouts.length ? '' : 'workout-empty'}`}>
+    <section className="workout-card">
       <div className="workout-label"><span>🏊</span><div><h2>Dagens pass</h2></div>{workouts.length > 0 && !locked && <button type="button" className="workout-expand-button" aria-expanded={expanded} onClick={() => setExpanded((value) => !value)}>{expanded ? 'Dölj ↑' : 'Visa pass ↓'}</button>}</div>
       {locked && followUpDate ? <div className="locked-workout workout-follow-up">
         <span aria-hidden="true">🔒</span><div>
@@ -16,7 +20,7 @@ export default function WorkoutCard({ workout, locked, followUpDate, onFollowUp,
           <button type="button" className="secondary-button" onClick={() => onFollowUp(followUpDate)}>Följ upp gårdagens pass →</button>
           {workouts.map(item => <article className="workout-day-item" key={item.id}><h3>{item.title}</h3><WorkoutMeta workout={item} /></article>)}
         </div>
-      </div> : locked ? <div className="locked-workout"><span>🔒</span><div><strong>Checka in för att se passet</strong><small>Du kan fortfarande välja att svara anonymt.</small></div></div> : workouts.length ? <div className="workout-body">{workouts.map((item) => <article className="workout-day-item" key={item.id}><h3>{item.title}</h3><WorkoutMeta workout={item} />{expanded && <><WorkoutContent content={item.content} />{item.note && <aside><strong>Kommentar från tränaren</strong>{item.note}</aside>}</>}</article>)}</div> : <p className="empty">Tränaren har inte lagt upp något pass idag.</p>}
+      </div> : locked ? <div className="locked-workout"><span>🔒</span><div><strong>Checka in för att se passet</strong><small>Du kan fortfarande välja att svara anonymt.</small></div></div> : <div className="workout-body">{workouts.map((item) => <article className="workout-day-item" key={item.id}><h3>{item.title}</h3><WorkoutMeta workout={item} />{expanded && <><WorkoutContent content={item.content} />{item.note && <aside><strong>Kommentar från tränaren</strong>{item.note}</aside>}</>}</article>)}</div>}
     </section>
   )
 }

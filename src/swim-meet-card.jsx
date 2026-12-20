@@ -9,22 +9,27 @@ const stamp = t=>new Date(t).toLocaleString('sv-SE',{timeZone:'Europe/Stockholm'
 export const legName = (event,leg)=> 'Sträcka '+leg+' av '+event.legs+(/medley/i.test(event.label) && event.legs===4 ? ' · '+['Ryggsim','Bröstsim','Fjärilsim','Frisim'][leg-1] : '')
 export const teamLabel = team=>/^\d+$/.test(team)?'Lag '+team:team
 
-function Meet({meet,today}){
+function Meet({meet,today,initiallyOpen}){
+  const [expanded,setExpanded]=useState(initiallyOpen)
   const races=meet.starts.map(s=>({...s,event:meet.events.find(e=>e.no===s.no)})).sort((a,b)=>
     a.event.day.localeCompare(b.event.day) || a.event.session.localeCompare(b.event.session,'sv',{numeric:true}) || a.no-b.no)
   const relays=races.filter(s=>s.team)
   const updated=relays.filter(s=>s.changed_at).map(s=>s.changed_at).sort().at(-1)
   const [showAll,setShowAll]=useState(false)
-  const focus=races.find(s=>s.event.day>=today)?.event.day || races[0].event.day
+  const focus=races.find(s=>s.event.day>=today)?.event.day || races[0]?.event.day
   const visible=showAll ? races : races.filter(s=>s.event.day===focus || !s.event.day || s.changed_at)
   return <article className="race-ticket">
     <header>
+      <h2><button className="race-toggle" type="button" aria-expanded={expanded} onClick={()=>setExpanded(value=>!value)}>
       <span className="race-eyebrow"><svg width="23" height="19" viewBox="0 0 24 20" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M3 19V2M4 3C10 0 14 7 21 3V12C15 16 10 9 4 12"/></svg>Tävlingsinfo</span>
-      <h2>{meet.title}</h2><p>{meetDate(meet)}</p>
+      <span className="race-name">{meet.title}</span>
+      <span className="race-date">{meetDate(meet)}</span>
+      <span className="race-toggle-label">{expanded?'Dölj':'Visa starter'} <span aria-hidden="true">{expanded?'↑':'↓'}</span></span>
+      </button></h2>
       <div className="race-counts"><b>{races.length-relays.length} {races.length-relays.length===1?'individuell start':'individuella starter'}</b><b>{relays.length} {relays.length===1?'lagkapp':'lagkapper'}</b></div>
     </header>
     {updated && <div className="race-update">Laguppställning uppdaterad · {stamp(updated)}</div>}
-    <div className="race-body">
+    {expanded && <div className="race-body">
       {visible.map(({no,event,time,pool,team,leg,changed_at},i)=>{
         const prev=visible[i-1]?.event
         return <React.Fragment key={no}>
@@ -40,7 +45,7 @@ function Meet({meet,today}){
         </React.Fragment>
       })}
       {(showAll || visible.length<races.length) && <button type="button" className="secondary-button" aria-expanded={showAll} onClick={()=>setShowAll(!showAll)}>{showAll?'Visa färre':'Visa hela tävlingen · '+races.length+' starter'}</button>}
-    </div>
+    </div>}
   </article>
 }
 
@@ -69,7 +74,7 @@ export default function SwimMeetCard({code,target}){
   const featured=opened && meets.find(m=>m.id===opened.meetId)
   const others=meets.filter(m=>m!==featured)
   const today=new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Stockholm'})
-  const render=m=><Meet key={m.id} meet={m} today={today}/>
+  const render=m=><Meet key={m.id} meet={m} today={today} initiallyOpen={m===featured}/>
   const past=others.filter(m=>m.end<today).reverse()
   return <section className="race-agenda">
     {opened && <div ref={notice} className="race-change" role="status">
