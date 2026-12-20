@@ -6,6 +6,7 @@ const settingKeys = {
   talks: 'module_development_talks',
   'flight-record': 'module_flight_record',
   games: 'module_weekly_games',
+  legends: 'module_swim_legends',
   trends: 'module_group_trends',
   competition: 'module_competition_results',
   quiz: 'module_quiz',
@@ -35,7 +36,7 @@ export function resolveClubModules(rows) {
       try { return [id, parseModuleSetting(settings.get(key))] }
       catch { return [id, { scope: 'off', groupIds: [] }] }
     }
-    const disabled = id === 'qualifications' || id === 'meets' || id === 'jump' || id === 'reports' || id === 'quiz' || (id === 'talks' && settings.get('development_talks')?.enabled === false)
+    const disabled = id === 'legends' || id === 'qualifications' || id === 'meets' || id === 'jump' || id === 'reports' || id === 'quiz' || (id === 'talks' && settings.get('development_talks')?.enabled === false)
     return [id, { scope: disabled ? 'off' : 'all', groupIds: [] }]
   }))
 }

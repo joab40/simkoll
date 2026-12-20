@@ -117,6 +117,11 @@ export default async function handler(request, response) {
   if (!await guardCoachSession(request, response)) return
   const role = getRole(String(request.headers['x-simkoll-code'] || ''))
   try {
+    if (request.query?.legends === 'true') {
+      const { swimLegends } = await import('../server/swim-legends.js')
+      response.setHeader('Cache-Control', 'private, no-store')
+      return sendJson(response, 200, await swimLegends(request, role))
+    }
     if (request.body?.action === 'tap-emblem') {
       if (request.method !== 'POST') return sendJson(response, 405, { error: 'Metoden stöds inte.' })
       if (role !== 'swimmer') return sendJson(response, 403, { error: 'Logga in på din egen simmarprofil för emblembonus.' })

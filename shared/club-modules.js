@@ -2,6 +2,7 @@ export const CLUB_MODULES = Object.freeze({
   talks: 'Utvecklingssamtal',
   'flight-record': 'Flight Record',
   games: 'Veckans spel',
+  legends: 'Swim Legends',
   trends: 'Grupptrend',
   competition: 'Tävlingsresultat',
   quiz: 'Quiz',

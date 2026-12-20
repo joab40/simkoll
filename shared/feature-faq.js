@@ -91,6 +91,12 @@ export const FEATURE_FAQ = [
     'Tryck på medaljen Min nivå på kortet Din status idag. Före dagens första incheckning finns den på incheckningskortet. Fråga assistenten om dina profilpoäng, din nivå och hur många poäng som återstår. Spelrekord, quizpoäng och AQUA-poäng är separata mått.',
     'Checka in före träning och följ upp efter passet. En incheckning före ger en poäng per aktivitetsdag. Återkoppling efteråt ger tre poäng per separat pass eller aktivitet.',
   ] },
+  { id: 'swim-legends', section: 'games', question: 'Hur röstar jag om Swim Legends?', answer: [
+    'Svep åt höger på Idag i gruppen eller tryck på Legends när tränaren har publicerat förhandsvisningen för din grupp. Tryck på bilden för att förstora den. Välj Ja, gärna, Kanske eller Nej, tack. Du kan ändra din röst genom att välja ett annat svar. Tränarna ser bara sammanräknade röster.',
+    'Svep åt vänster från Idag i gruppen för att öppna Din nivå.',
+  ], coachAnswer: [
+    'Superadmin aktiverar Swim Legends under Inställningar och Moduler. Vanliga tränare behöver också menyvalet under Tränarkonton. Öppna Swim Legends, använd exempelbilden eller lägg till upp till tre bilder, skriv en kort presentation, välj grupper och publicera. Dölj kortet när du vill pausa. Tidigare röster ligger kvar vid ändringar.',
+  ] },
   { id: 'game-ranking', section: 'games', question: 'Vem leder veckans spel och vilka spel har jag inte spelat?', answer: [
     'Öppna Simkoll Arkad på startsidan. Välj Topp 10 på ett spel eller Gemensam topplista för alla spel. Fråga ”Vem leder veckans spel?” för spelets rekord eller ”Vem leder All time-topplistan?” för den sammanlagda ställningen.',
     'Ledarnamnet visas direkt från topplistan. Assistenten kan se resultatet och din egen placering bland de tio första. Ett spel utan sparat resultat kan vara ett spel som du provat utan att registrera ett resultat.',

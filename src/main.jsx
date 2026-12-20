@@ -1,3 +1,4 @@
+import { useLegendsPreview, LegendsVote } from './swim-legends.jsx'
 import ArcadeShortcut from './arcade-shortcut.jsx'
 import { infoImageCache } from './info-image-cache.js'
 import { AsyncButton, usePendingAction } from './async-button.jsx'
@@ -140,6 +141,7 @@ const loadCoachMessages = () => import('./coach-messages.jsx')
 const CoachMessages = deferredPanel(loadCoachMessages, 'Öppnar meddelanden…')
 const CoachSettingsHub = deferredPanel(() => import('./coach-settings.jsx'), 'Öppnar inställningar…')
 const ClubModuleSettings = deferredPanel(() => import('./coach-settings.jsx').then(module => ({ default: module.ClubModuleSettings })))
+const SwimLegendsCoach = deferredPanel(() => import('./swim-legends-coach.jsx'), 'Öppnar Swim Legends…')
 const Qualifications = deferredPanel(() => import('./qualifications.jsx'), 'Hämtar kvaltider…')
 const QualificationSettings = lazyPanel(() => import('./qualification-cards.jsx').then(m=>({default:m.QualificationSettings})))
 const QualificationHome = lazyPanel(() => import('./qualification-cards.jsx').then(m=>({default:m.QualificationHome})))
@@ -670,6 +672,7 @@ function App() {
       {screen === 'home' && (
         <Home key={profile?.id || 'guest'} code={auth.code} gamesEnabled={gamesEnabled} onOpenDiary={shortcut => { setDiaryShortcut(shortcut); setScreen('training-diary') }}
           onOpenQuiz={openQuiz}
+          legendsEnabled={Boolean(profile?.termsAccepted && !profile.isTestProfile && moduleAllowsGroup(modules?.legends,profile.trainingGroup))}
           qualificationCard={profile?.termsAccepted && !profile.isTestProfile && moduleAllowsGroup(modules?.qualifications,profile.trainingGroup) &&
             <React.Suspense fallback={null}><QualificationHome code={auth.code} key={profile.id}/></React.Suspense>}
           meetCard={meetsEnabled && <React.Suspense fallback={null}><SwimMeetCard code={auth.code} key={profile.id + '-' + (relayTarget?.key || '')}
@@ -1498,7 +1501,7 @@ function StarProgress({ stars }) {
   return <div className="star-progress" aria-label="Dina stjärnor">{items.map(([key, label]) => <span key={key} className={stars[key] ? 'earned' : ''} title={`${label}: ${stars[key] ? 'klar' : 'inte klar ännu'}`}>{stars[key] ? '★' : '☆'}</span>)}</div>
 }
 
-function Home({ qualificationCard, meetCard, flightRecord, quizzes, onOpenQuiz, gamesEnabled, onOpenDiary, onPlanning, code, feedbackJumpRequest = 0, responses, responsesLoaded = false, profile, points, onPointsChange, notifications, onNotificationsRead, newDevelopmentGoals = [], training, workout, competitions, developmentTalks = [], onArcade, appFeedbackEnabled, starsEnabled, swimmerEffects, swimmerThemesEnabled, swimmerTheme, workoutLocked, workoutFollowUpDate, onWorkoutFollowUp, activeProfilesToday, activityDates, onCommunity, onCommunityChat, onGoals, onTalk, onStrengthProgram, onDrylandProgram, onCompetitions, onGame, onToggleSession, onTogglePlan, onStart, onOpenCheckinHistory }) {
+function Home({ legendsEnabled, qualificationCard, meetCard, flightRecord, quizzes, onOpenQuiz, gamesEnabled, onOpenDiary, onPlanning, code, feedbackJumpRequest = 0, responses, responsesLoaded = false, profile, points, onPointsChange, notifications, onNotificationsRead, newDevelopmentGoals = [], training, workout, competitions, developmentTalks = [], onArcade, appFeedbackEnabled, starsEnabled, swimmerEffects, swimmerThemesEnabled, swimmerTheme, workoutLocked, workoutFollowUpDate, onWorkoutFollowUp, activeProfilesToday, activityDates, onCommunity, onCommunityChat, onGoals, onTalk, onStrengthProgram, onDrylandProgram, onCompetitions, onGame, onToggleSession, onTogglePlan, onStart, onOpenCheckinHistory }) {
   const bonusScope = useRef(null)
   useEffect(() => {
     bonusScope.current = {}
@@ -1516,11 +1519,18 @@ function Home({ qualificationCard, meetCard, flightRecord, quizzes, onOpenQuiz, 
     if (!item.thread) onNotificationsRead([item.id])
     onCommunityChat(item.thread)
   }
+  const [legends, refreshLegends] = useLegendsPreview(code, legendsEnabled)
+  const [legendsActive, setLegendsActive] = useState(false)
+  const heroNav = useRef(null)
+  const groupIndex = legends ? 1 : 0
   const [levelOpen, setLevelOpen] = useState(false)
   const levelButton = profile && points?.current && <button type="button" className="my-level-button" aria-haspopup="dialog"
     aria-label={'Min nivå, ' + points.current.name} onClick={() => setLevelOpen(true)}>
     <span aria-hidden="true">🏅</span>Min nivå
   </button>
+  const levelCard = levelButton && <RewardCard key={`level-${profile.id}`} points={points} onCommunity={onCommunity}
+    onEmblemTap={!profile.isTestProfile ? tapEmblem : undefined} featured />
+  const backToGroup = <button type="button" className="hero-return" onClick={() => heroNav.current(groupIndex)}>Idag i gruppen</button>
   const pendingDevelopmentTalk = latestPendingDevelopmentTalk(developmentTalks)
   const todayResponses = responses.filter((response) => dateKey(responseDate(response)) === todayKey())
   const checkedIn = profile && todayResponses.some(item => item.profileId === profile.id)
@@ -1564,13 +1574,24 @@ function Home({ qualificationCard, meetCard, flightRecord, quizzes, onOpenQuiz, 
   return (
     <div className={`page-content home${raceDayActive ? ' race-day-page' : ''}${themeClass}`}>
       <ImportantShortcut onOpen={onCommunityChat} />
-      <div className="home-hero-carousel">
+      <SwimmerHeroCarousel enabled={Boolean(levelCard || legends)} initialIndex={groupIndex}
+        labels={[...(legends ? ['Swim Legends'] : []), 'Idag i gruppen', ...(levelCard ? ['Din nivå'] : [])]}
+        navigation={heroNav} onSelect={index => setLegendsActive(Boolean(legends && index === 0))}
+        regionLabel="Gruppen och din profil" className="home-hero-carousel">
+      {legends && <section key="legends" className="hero-side hero-side-legends">
+        {backToGroup}
+        <LegendsVote key={legends.revision} preview={legends} code={code} refresh={refreshLegends} active={legendsActive} />
+      </section>}
       <section key="today" className={`mood-hero ${energized ? 'energized' : ''} ${contextClass}${themeClass}`}>
         {swimmerThemesEnabled && swimmerTheme === 'halloween' && <div className="halloween-decor" aria-hidden="true"><span className="halloween-web">🕸️</span><span className="halloween-spider">🕷️</span><span className="halloween-pumpkin pumpkin-left">🎃</span><span className="halloween-pumpkin pumpkin-right">🎃</span></div>}
         {winterActive && <WinterHeroDecor animate={swimmerEffects} />}
         <div className={`mood-hero-heading${nextCompetitionLogo ? ' has-competition-logo' : ''}`}>
           <div>
-            <p className="eyebrow light">Idag i gruppen</p>
+            <div className="hero-inline-navigation">
+              <p className="eyebrow light">Idag i gruppen</p>
+              {legends && <button type="button" onClick={() => heroNav.current(0)} aria-label="Visa Swim Legends">‹ Legends</button>}
+              {levelCard && <button type="button" onClick={() => heroNav.current(groupIndex + 1)} aria-label="Visa din nivå">🏅 ›</button>}
+            </div>
             <h1>Så här känns det</h1>
             {profile && <div className="mood-context-slot" aria-hidden={!nextCompetition || undefined}>
               {nextCompetition && <p className="mood-context">Nästa tävling: {nextCompetition.title} · {daysToCompetition === 0 ? 'idag' : `${daysToCompetition} ${daysToCompetition === 1 ? 'dag' : 'dagar'} kvar`}</p>}
@@ -1596,7 +1617,11 @@ function Home({ qualificationCard, meetCard, flightRecord, quizzes, onOpenQuiz, 
         </div>}
         {christmasActive && <ChristmasHeroDecor animate={swimmerEffects} />}
       </section>
-      </div>
+      {levelCard && <section key="level" className="hero-side hero-side-level">
+        {backToGroup}
+        {!levelOpen && levelCard}
+      </section>}
+      </SwimmerHeroCarousel>
       <MessageShortcut onOpen={onCommunityChat} />
       {profile && <SwimmerHeroCarousel enabled shortLabels={['Historik', 'Idag', 'Mina tider']} initialIndex={1}
         labels={['Tidigare dagar', 'Idag', 'Registrera en tid']} regionLabel="Incheckning och tider" className="home-actions-carousel">
@@ -1617,7 +1642,7 @@ function Home({ qualificationCard, meetCard, flightRecord, quizzes, onOpenQuiz, 
       {checkedIn && <DailyProgressCard levelButton={levelButton} responses={responses.filter(item => item.profileId === profile.id)} />}
       {levelOpen && levelButton && <ChatReadDialog title="Min nivå" className="my-level-dialog" closeLabel="Stäng nivåkortet" onClose={() => setLevelOpen(false)}>
         <div className="swimmer-hero-slide">
-          <RewardCard key={`level-${profile.id}`} points={points} onCommunity={onCommunity} onEmblemTap={!profile.isTestProfile ? tapEmblem : undefined} featured />
+          {levelCard}
         </div>
       </ChatReadDialog>}
       {profile && <SwimmerHighlights items={highlights} onDismiss={onNotificationsRead} onGame={onGame} />}
@@ -1653,7 +1678,7 @@ function StrengthProgramCard({ training, onOpen, programType = 'strength' }) {
   return <section className="strength-program-card swimmer-program-shortcut"><span className="swimmer-program-shortcut-icon" aria-hidden="true">{kind.icon}</span><div><p className="swimmer-program-shortcut-type">{kind.title}</p><h3>{assignment.program.title}</h3></div><button type="button" className="primary-button" aria-label={`Öppna ${kind.name}: ${assignment.program.title}`} onClick={onOpen}>Öppna →</button></section>
 }
 
-function SwimmerHeroCarousel({ children, enabled, initialIndex = 0, labels, regionLabel, className = '', shortLabels = labels }) {
+function SwimmerHeroCarousel({ children, enabled, navigation, onSelect, initialIndex = 0, labels, regionLabel, className = '', shortLabels = labels }) {
   const track = useRef(null)
   const activeRef = useRef(initialIndex)
   const activeKey = useRef(null)
@@ -1664,6 +1689,7 @@ function SwimmerHeroCarousel({ children, enabled, initialIndex = 0, labels, regi
   const select = (index) => {
     activeRef.current = index
     activeKey.current = slides[index]?.key ?? null
+    onSelect?.(index)
     setActive(index)
   }
   const goTo = (index, smooth = true) => {
@@ -1678,6 +1704,7 @@ function SwimmerHeroCarousel({ children, enabled, initialIndex = 0, labels, regi
       element.scrollTo({ left: slide.offsetLeft, behavior: smooth && !reduceMotion ? 'smooth' : 'instant' })
     }
   }
+  React.useImperativeHandle(navigation, () => goTo)
   useLayoutEffect(() => {
     const element = track.current
     if (!enabled || !element) { select(0); return }
@@ -1707,7 +1734,7 @@ function SwimmerHeroCarousel({ children, enabled, initialIndex = 0, labels, regi
     }}>
       {slides.map((slide, index) => <div key={slide.key || index} className="swimmer-hero-slide" role="group" aria-roledescription="kort" aria-label={`${index + 1} av ${slides.length}: ${labels[index]}`} inert={active !== index}>{slide}</div>)}
     </div>
-    {enabled && slides.length > 1 && <div className="slide-choices">
+    {!navigation && enabled && slides.length > 1 && <div className="slide-choices">
       {labels.map((label, index) => <button type="button" key={label} aria-pressed={active === index} onClick={() => goTo(index)}>
         {shortLabels[index] || label}
       </button>)}
@@ -3219,7 +3246,7 @@ function CoachView({ digestTarget, onDigestOpened, accountRole = 'coach', respon
   const overviewVisible = (key) => key === 'today' || key === 'settings' || navigationSettings.overview?.[key] !== false
   const coachVisible = (key) => (key === 'today' || key === 'settings' || navigationSettings.coach?.[key] !== false)
     && (!Object.hasOwn(CLUB_MODULES, key) || moduleActive(modules?.[key]))
-    && ((key !== 'flight-record' && key !== 'quiz' && key !== 'reports' && key !== 'jump' && key !== 'meets' && key !== 'qualifications') || code?.startsWith('coach.'))
+    && ((key !== 'flight-record' && key !== 'quiz' && key !== 'reports' && key !== 'jump' && key !== 'meets' && key !== 'legends' && key !== 'qualifications') || code?.startsWith('coach.'))
   const overviewItems = COACH_NAV_ITEMS
   const orderedOverviewKeys = coachShortcutOrder(navigationSettings.overviewOrder)
   const orderedOverviewItems = orderedOverviewKeys.map((key) => overviewItems.find((item) => item.key === key)).filter((item) => item && item.key !== 'community')
@@ -3467,6 +3494,8 @@ function CoachView({ digestTarget, onDigestOpened, accountRole = 'coach', respon
           <CoachStrengthPrograms code={code} profiles={groupFilteredProfiles} accountRole={accountRole} aiEnabled={aiEnabled} />
         ) : view === 'dryland-programs' ? (
           <CoachStrengthPrograms key="dryland" programType="dryland" code={code} profiles={groupFilteredProfiles} accountRole={accountRole} aiEnabled={aiEnabled} />
+        ) : view === 'legends' && currentViewAllowed ? (
+          <SwimLegendsCoach key={JSON.stringify([code,modules.legends])} code={code} groups={availableGroups} setting={modules.legends} />
         ) : view === 'games' && currentViewAllowed ? (
           <CoachGameLibrary code={code} />
         ) : view === 'quiz' && currentViewAllowed ? (

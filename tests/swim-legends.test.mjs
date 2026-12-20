@@ -1,0 +1,100 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import {readFile} from 'node:fs/promises'
+process.env.SUPABASE_URL='https://legends.invalid'
+process.env.SUPABASE_SECRET_KEY='fixture'
+process.env.COACH_SESSION_SECRET='legends'
+process.env.SIMKOLL_SWIMMER_CODE='swim'
+const { createCoachToken }=await import('../server/coach-auth.js')
+const { default:handler }=await import('../api/points.js')
+
+test('Swim Legends requires module, coach grant, publication and matching group. The voter is always the session profile',async t=>{
+  const actor='12345678-0000-4000-8000-111111111111'
+  const coach=createCoachToken({id:actor,role:'coach'})
+  const lead=createCoachToken({id:actor,role:'head_coach'})
+  let enabled=false, grant=false, group='junior', vote, testProfile=false
+  const row={description:'',group_ids:[],revision:1,published:false,images:[]}
+  t.mock.method(globalThis,'fetch',async(resource,options={})=>{
+    const url=new URL(resource)
+    const table=url.pathname.split('/').at(-1)
+    const body=options.body && JSON.parse(options.body)
+    if(table==='app_settings')return Response.json(enabled?[{setting_key:'module_swim_legends',setting_value:{scope:'groups',groupIds:['junior','orange']}}]:[])
+    if(table==='coach_accounts')return Response.json([{id:actor,navigation_assignment:{coach:{legends:grant}}}])
+    if(table==='profile_sessions')return Response.json([{profile_id:'me'}])
+    if(table==='profiles')return Response.json([{id:'me',training_group:group,is_test_profile:testProfile,terms_accepted_at:'2026-01-01'}])
+    if(table==='training_groups')return Response.json([{id:'junior'}])
+    if(table==='swim_legends_preview'){
+      if(body){
+        if(url.searchParams.get('revision')!=='eq.'+row.revision)return Response.json([])
+        Object.assign(row,body)
+      }
+      return Response.json([{...row,image_count:row.images.length}])
+    }
+    if(table==='swim_legends_results')return Response.json(vote?[{choice:vote.p_choice,votes:1}]:[])
+    if(table==='swim_legends_votes')return Response.json(vote?[{choice:vote.p_choice}]:[])
+    if(table==='vote_swim_legends'){vote=body;return Response.json(true)}
+    throw new Error(table)
+  })
+  async function call(code,body,extra={}){
+    const res={setHeader(){},status(s){this.code=s;return this},json(data){this.data=data}}
+    await handler({method:body?'POST':'GET',headers:{cookie:'simkoll_session=test','x-simkoll-code':code},query:{legends:'true',...extra},body},res)
+    return res
+  }
+  assert.equal((await call(lead)).code,403)
+  enabled=true
+  assert.equal((await call(coach)).code,403)
+  grant=true
+  assert.equal((await call(coach)).data.published,false)
+  const publish={action:'publish',description:'En egen simmare',groupIds:['junior'],images:[],revision:1}
+  const submit={action:'vote',revision:2,choice:'yes',profileId:'other'}
+  assert.equal((await call('swim')).data.preview,null)
+  assert.equal((await call('swim',submit)).code,409)
+  assert.equal((await call(lead,{...publish,groupIds:['outside']})).code,400)
+  assert.equal((await call(lead,{...publish,images:['javascript:invalid']})).code,400)
+  assert.equal((await call(lead,publish)).data.published,true)
+  assert.equal((await call(lead,publish)).code,409)
+  group='orange'
+  assert.equal((await call('swim',undefined,{images:'2'})).data.preview,null)
+  assert.equal((await call('swim',submit)).code,409)
+  group='outside'
+  assert.equal((await call('swim')).code,403)
+  group='junior'
+  testProfile=true
+  assert.equal((await call('swim',submit)).code,403)
+  testProfile=false
+  assert.equal((await call('swim',{...submit,choice:'oops'})).code,400)
+  assert.equal(vote,undefined)
+  assert.equal((await call('swim',submit)).code,200)
+  assert.equal(vote.p_profile_id,'me')
+  assert.equal((await call('swim',{...submit,choice:'maybe'})).code,200)
+  const current=(await call('swim')).data.preview
+  assert.deepEqual(current,{total:1,revision:2,description:publish.description,choice:'maybe',imageCount:0})
+  assert.deepEqual((await call(lead)).data.results,{maybe:1})
+  assert.equal((await call(lead,{action:'hide',revision:2})).data.published,false)
+  assert.equal((await call('swim')).data.preview,null)
+})
+
+test('SQL 183 uses one changeable vote per swimmer, blocks stale submissions and protects raw votes', {skip:!process.env.SIMKOLL_PGLITE_MODULE},async t=>{
+  const {PGlite}=await import(process.env.SIMKOLL_PGLITE_MODULE)
+  const db=new PGlite()
+  t.after(()=>db.close())
+  await db.exec("create role anon; create role authenticated; create role service_role bypassrls; create table profiles(id uuid primary key default gen_random_uuid()); insert into profiles default values;")
+  const sql=await readFile(new URL('../supabase/migrations/183_swim_legends.sql',import.meta.url),'utf8')
+  await db.exec(sql)
+  await db.exec(sql)
+  const id=(await db.query('select id from profiles')).rows[0].id
+  const cast=async choice=>(await db.query('select vote_swim_legends($1,1,$2) as ok',[id,choice])).rows[0].ok
+  await db.exec('set role service_role')
+  assert.equal(await cast('yes'),false)
+  await db.exec('update swim_legends_preview set published=true')
+  assert.equal(await cast('yes'),true)
+  assert.equal(await cast('no'),true)
+  assert.deepEqual((await db.query('select choice,votes::int from swim_legends_results')).rows,[{choice:'no',votes:1}])
+  await db.exec('update swim_legends_preview set revision=2')
+  assert.equal(await cast('yes'),false)
+  await db.exec('set role authenticated')
+  await assert.rejects(db.exec('select * from swim_legends_votes'),/permission denied/)
+  await assert.rejects(cast('yes'),/permission denied/)
+  await db.exec('reset role; delete from profiles')
+  assert.deepEqual((await db.query('select * from swim_legends_results')).rows,[])
+})
