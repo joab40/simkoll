@@ -3,6 +3,7 @@ export const CLUB_MODULES = Object.freeze({
   'flight-record': 'Flight Record',
   games: 'Veckans spel',
   legends: 'Swim Legends',
+  meeting: 'Veckomöte',
   trends: 'Grupptrend',
   competition: 'Tävlingsresultat',
   quiz: 'Quiz',

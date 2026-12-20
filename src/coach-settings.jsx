@@ -28,6 +28,7 @@ const descriptions = {
   'flight-record': 'Formkurvor, toppningsprofiler och tillgång per simmare.',
   legends: 'Förhandsvisa Swim Legends och låt simmarna rösta om spelidén. Du publicerar kortet separat i tränarvyn.',
   games: 'Simkoll Arkad med veckans spel, tidigare spel, topplistor och betaspel.',
+  meeting: 'Veckobilden för tränarmötet med närvaro, simmeter, incheckningar och personbästan för valda grupper.',
   trends: 'Gemensamma trender och analyser för träningsgrupper.',
   competition: 'Visa tävlingsresultat, synka Tempus och hantera äldre resultat.',
   reports: 'Verksamhetsuppföljning och export. Tilldela rapporttyper och grupper under Tränarkonton.',

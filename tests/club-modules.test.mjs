@@ -8,6 +8,7 @@ process.env.COACH_SESSION_SECRET = 'club-modules-test-secret'
 process.env.SIMKOLL_SWIMMER_CODE = 'swimmer-fixture'
 process.env.SIMKOLL_COACH_CODE = 'shared-fixture'
 const { default: goals } = await import('../api/goals.js')
+const { default: weeklyReport } = await import('../api/weekly-report.js')
 const { default: analytics } = await import('../api/analytics.js')
 const { default: notifications } = await import('../api/notifications.js')
 const { default: points } = await import('../api/points.js')
@@ -32,7 +33,7 @@ async function call(code, body, query = {}) {
 test('existing settings seed availability while an invalid saved scope stays closed', () => {
   const legacy = { setting_key: 'development_talks', setting_value: { enabled: false } }
   assert.deepEqual(resolveClubModules([legacy]), {
-    talks: off, 'flight-record': all, games: all, trends: all, competition: all, quiz: off, reports: off, jump: off, meets: off, qualifications: off, legends: off,
+    talks: off, 'flight-record': all, games: all, meeting: all, trends: all, competition: all, quiz: off, reports: off, jump: off, meets: off, qualifications: off, legends: off,
   })
   const rows = [
     legacy,
@@ -92,14 +93,15 @@ test('only an active superadmin can change module scope and saved module choices
   assert.equal((await call(token('superadmin'), moduleBody('trends', 'all'))).code, 200)
   assert.equal((await call(token('superadmin'), moduleBody('competition', 'groups', ['junior']))).code, 200)
   assert.equal((await call(token('superadmin'), moduleBody('jump', 'groups', ['junior']))).code, 200)
+  assert.equal((await call(token('superadmin'), moduleBody('meeting', 'groups', ['junior']))).code, 200)
   const snapshot = await call(token('head_coach'), null, { settings: 'true' })
   assert.deepEqual(snapshot.data.modules, {
-    talks: all, 'flight-record': juniors, games: off, trends: all, competition: juniors, quiz: off, reports: off, jump: juniors, meets: off, qualifications: off, legends: off,
+    talks: all, 'flight-record': juniors, games: off, meeting: juniors, trends: all, competition: juniors, quiz: off, reports: off, jump: juniors, meets: off, qualifications: off, legends: off,
   })
   assert.deepEqual(snapshot.data.settings.coach, { talks: false })
   assert.equal(settings.get('development_talks').enabled, false)
   assert.deepEqual(audits.map(item => [item.module, item.coachAccountId]),
-    ['flight-record', 'talks', 'games', 'trends', 'competition', 'jump'].map(module => [module, actor]))
+    ['flight-record', 'talks', 'games', 'trends', 'competition', 'jump', 'meeting'].map(module => [module, actor]))
 })
 
 const junior = '22222222-2222-4222-8222-222222222222'
@@ -215,4 +217,56 @@ test('module scope follows the real training group and Group Trend excludes anon
   const empty = await respond(analytics, { ...period, profileIds: youth, includeAnonymous: 'true' })
   assert.equal(empty.data.current.checkins, 0)
   assert.equal((await respond(analytics, {}, { action: 'ai-insights', profileIds: junior, groupScopeKey: 'group' })).code, 409)
+})
+
+test('weekly meetings intersect the coach selection with active module groups for swimmers and shared sessions', async t => {
+  let setting = off
+  const week = { ...period, startDay: '2026-10-12', endDay: '2026-10-19' }
+  const swimmers = [
+    { id: junior, training_group:'Junior', display_name:'A' },
+    { id: youth, training_group:'Ungdom Svart', display_name:'B' },
+    { id:'test', training_group:'junior', display_name:'Test', is_test_profile:true },
+    { id:'unassigned', training_group:null, display_name:'C' },
+  ]
+  const workout = (id, target_groups) => ({ id, title:id, workout_date:week.startDay, distance_meters:1000, target_groups })
+  let reads = 0
+  t.mock.method(globalThis,'fetch',async resource => {
+    const url = new URL(resource)
+    const table = url.pathname.split('/').at(-1)
+    if (table === 'coach_accounts') return Response.json([{id:actor}])
+    if (table === 'app_settings') {
+      assert.match(url.searchParams.get('setting_key'),/module_weekly_meeting/)
+      return Response.json([{setting_key:'module_weekly_meeting',setting_value:setting}])
+    }
+    reads++
+    if (table === 'profiles') return Response.json(swimmers)
+    if (table === 'daily_workouts') return Response.json([
+      workout('shared',['junior','ungdom_svart']), workout('youth',['ungdom_svart']), workout('club',[]),
+    ])
+    if (table === 'responses') return Response.json(swimmers.map(({id}) => ({profile_id:id,feeling:id===junior ? 5 : 1})))
+    if (table === 'kudos') return Response.json([{sender_profile_id:youth,recipient_profile_id:'unassigned'}])
+    if (table === 'program_goals') return Response.json(swimmers.map(({id}) => ({program_assignments:{profile_id:id}})))
+    return Response.json([])
+  })
+  assert.equal((await respond(weeklyReport,week)).code,403)
+  assert.equal(reads,0)
+  setting = juniors
+  for (const query of [week,{...week,profileIds:[junior,youth,'test','unassigned'].join(',')}]) {
+    const {code,data} = await respond(weeklyReport,query)
+    assert.equal(code,200)
+    assert.deepEqual(data.attendanceProfiles.map(profile => profile.profileId),[junior])
+    assert.equal(data.checkins,1)
+    assert.equal(data.feeling,5)
+    assert.equal(data.approvedGoals,1)
+    assert.equal(data.kudos,0)
+    assert.equal(data.offeredMeters,2000)
+  }
+  const excluded = await respond(weeklyReport,{...week,profileIds:youth})
+  assert.deepEqual(excluded.data.attendanceProfiles,[])
+  assert.equal(excluded.data.offeredMeters,0)
+  assert.equal(excluded.data.checkins,0)
+  setting = all
+  const selected = await respond(weeklyReport,{...week,profileIds:youth})
+  assert.deepEqual(selected.data.attendanceProfiles.map(profile => profile.profileId),[youth])
+  assert.equal(selected.data.offeredMeters,3000)
 })

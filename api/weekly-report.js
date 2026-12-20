@@ -1,3 +1,5 @@
+import { loadClubSettings, requireModule } from '../server/club-modules.js'
+import { moduleAllowsGroup, trainingGroupId } from '../shared/club-modules.js'
 import { clubReport } from '../server/club-reports.js'
 import { coachBriefing } from '../server/coach-briefing.js'
 import { getRole, sendJson, supabaseRequest } from '../server/supabase.js'
@@ -42,10 +44,11 @@ export default async function handler(request, response) {
   const startDay = String(request.query?.startDay || '')
   const endDay = String(request.query?.endDay || '')
   const requestedProfileIds = new Set(String(request.query?.profileIds || '').split(',').map((value) => value.trim()).filter(Boolean))
-  const inSelectedGroups = (profileId) => request.query?.profileIds == null || requestedProfileIds.has(profileId)
   if (!start || !end || Number.isNaN(Date.parse(start)) || Number.isNaN(Date.parse(end)) || end <= start || !/^\d{4}-\d{2}-\d{2}$/.test(startDay) || !/^\d{4}-\d{2}-\d{2}$/.test(endDay)) return sendJson(response, 400, { error: 'Ogiltig vecka.' })
   const range = `&created_at=gte.${encodeURIComponent(start)}&created_at=lt.${encodeURIComponent(end)}`
   try {
+    const { modules: { meeting } } = await loadClubSettings()
+    requireModule('meeting', meeting)
     const [responsesResult, activityResult, kudosResult, sessionsResult, programGoalsResult, goalUpdatesResult, personalBestResult, plansResult, workoutsResult, swimGoalsResult, profilesResult] = await Promise.all([
       supabaseRequest(`responses?select=profile_id,created_at,feeling,body,rpe,pass_rating,setup_rating,day_type${range}&limit=5000`),
       supabaseRequest(`profile_daily_activity?select=profile_id,activity_date&activity_date=gte.${startDay}&activity_date=lt.${endDay}&limit=5000`),
@@ -61,27 +64,27 @@ export default async function handler(request, response) {
     ])
     const results = [responsesResult, activityResult, kudosResult, sessionsResult, programGoalsResult, goalUpdatesResult, personalBestResult, plansResult, workoutsResult, swimGoalsResult, profilesResult]
     if (!results.every((result) => result.ok)) throw new Error('Weekly report lookup failed')
+    const reportProfiles = (await profilesResult.json()).filter(profile =>
+      !profile.is_test_profile && moduleAllowsGroup(meeting, profile.training_group)
+      && (request.query?.profileIds == null || requestedProfileIds.has(profile.id)))
+    const allowedIds = new Set(reportProfiles.map(profile => profile.id))
+    const inSelectedGroups = profileId => allowedIds.has(profileId)
     let checkins = await responsesResult.json()
     let activities = await activityResult.json()
     const kudos = (await kudosResult.json()).filter((item) => inSelectedGroups(item.sender_profile_id) || inSelectedGroups(item.recipient_profile_id))
     let sessions = await sessionsResult.json()
-    const allProfiles = await profilesResult.json()
-    const testProfiles = await supabaseRequest('profiles?is_test_profile=eq.true&select=id')
-    if (!testProfiles.ok) throw new Error('Test profile lookup failed')
-    const testIds = new Set((await testProfiles.json()).map((item) => item.id))
-    checkins = checkins.filter((item) => !testIds.has(item.profile_id) && inSelectedGroups(item.profile_id))
-    activities = activities.filter((item) => !testIds.has(item.profile_id) && inSelectedGroups(item.profile_id))
-    sessions = sessions.filter((item) => !testIds.has(item.profile_id) && inSelectedGroups(item.profile_id))
+    checkins = checkins.filter((item) => inSelectedGroups(item.profile_id))
+    activities = activities.filter((item) => inSelectedGroups(item.profile_id))
+    sessions = sessions.filter((item) => inSelectedGroups(item.profile_id))
     const programGoals = (await programGoalsResult.json()).filter((item) => inSelectedGroups(item.program_assignments?.profile_id))
     const goalUpdates = (await goalUpdatesResult.json()).filter((item) => inSelectedGroups(item.development_goals?.profile_id))
     const personalBestRows = (await personalBestResult.json()).filter((item) => inSelectedGroups(item.profile_id))
     const personalBests = findPersonalBests(personalBestRows, startDay, endDay)
     const plans = await plansResult.json()
     const workouts = await workoutsResult.json()
-    const swimGoals = (await swimGoalsResult.json()).filter((item) => !testIds.has(item.profile_id) && inSelectedGroups(item.profile_id))
-    const reportProfiles = allProfiles.filter((item) => !item.is_test_profile && !testIds.has(item.id) && inSelectedGroups(item.id))
-    const selectedGroups = new Set(reportProfiles.map((item) => item.training_group).filter(Boolean))
-    const plannedActivities = !selectedGroups.size && request.query?.profileIds != null ? [] : deduplicatePlannedActivities({ plans, workouts, from: startDay, to: endDay, selectedGroups })
+    const swimGoals = (await swimGoalsResult.json()).filter((item) => inSelectedGroups(item.profile_id))
+    const selectedGroups = new Set(reportProfiles.map(item => trainingGroupId(item.training_group)).filter(Boolean))
+    const plannedActivities = !selectedGroups.size ? [] : deduplicatePlannedActivities({ plans, workouts, from: startDay, to: endDay, selectedGroups })
     const plannedSwimPlans = plannedActivities.filter((item) => item.activityType === 'swim' && Number(item.distanceMeters) > 0)
     const offeredMeters = plannedSwimPlans.reduce((sum, item) => sum + Number(item.distanceMeters || 0), 0)
     const periodStart = new Date(`${startDay}T12:00:00Z`)
@@ -139,6 +142,7 @@ export default async function handler(request, response) {
       signals: { lowBody, highRpe, lowPass },
     })
   } catch (error) {
+    if (error.status === 403 || error.status === 503) return sendJson(response, error.status, { error: error.message })
     console.error(error)
     return sendJson(response, 500, { error: 'Kunde inte skapa veckorapporten.' })
   }

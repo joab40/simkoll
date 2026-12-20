@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { LEGENDS_CHOICES, LEGENDS_IMAGE_LIMIT, LEGENDS_INTRO } from '../shared/swim-legends.js'
+import LegendsAvatar from './legends-avatar.jsx'
 import { moduleAllowsGroup } from '../shared/club-modules.js'
 import { apiRequest } from './api-request.js'
 import { LegendsPreview, legendsUrl, sendLegends } from './swim-legends.jsx'
@@ -54,7 +55,8 @@ function Results({ results, suggestions, refresh, busy }) {
 }
 
 const example = { description: LEGENDS_INTRO, images:[], groupIds:[] }
-export default function SwimLegendsCoach({ code, groups, setting }) {
+export default function SwimLegendsCoach({ code, groups, setting, accountId }) {
+  const [studio, setStudio] = useState(null) // Load the pool only on first open, then keep undo history during tab switches.
   const [saved, setSaved] = useState(null)
   const [draft, setDraft] = useState(example)
   const [all, setAll] = useState(true)
@@ -111,10 +113,15 @@ export default function SwimLegendsCoach({ code, groups, setting }) {
   }
 
   return <section className="legends-coach">
-    <div className="period-heading"><div><p className="eyebrow">Spelidé · Version 1</p><h1>Swim Legends</h1></div>
-      {saved && <b>{saved.published ? 'Publicerad' : 'Dold för simmarna'}</b>}
+    <div className="period-heading"><div><p className="eyebrow">Spelidé · Prototyp</p><h1>Swim Legends</h1></div>
+      {studio ? <b>Endast tränarvy</b> : saved && <b>{saved.published ? 'Publicerad' : 'Dold för simmarna'}</b>}
     </div>
-    <div className="legends-columns">
+    <div className="sl-mode" role="group" aria-label="Välj vy i Swim Legends">
+      <button type="button" aria-pressed={!studio} onClick={() => studio && setStudio(false)}>Omröstning</button>
+      <button type="button" aria-pressed={Boolean(studio)} onClick={() => setStudio(true)}>Avatarstudio <span>Test</span></button>
+    </div>
+    {studio !== null && <div hidden={!studio}><LegendsAvatar key={accountId} accountId={accountId} /></div>}
+    <div className="legends-columns" hidden={studio}>
       <div>
         <h2>Simmarens förhandsvisning</h2>
         <LegendsPreview description={draft.description} images={draft.images} />

@@ -7,6 +7,7 @@ const settingKeys = {
   'flight-record': 'module_flight_record',
   games: 'module_weekly_games',
   legends: 'module_swim_legends',
+  meeting: 'module_weekly_meeting',
   trends: 'module_group_trends',
   competition: 'module_competition_results',
   quiz: 'module_quiz',

@@ -3243,9 +3243,20 @@ function CoachView({ digestTarget, onDigestOpened, accountRole = 'coach', respon
     return () => document.removeEventListener('click', closeMenus)
   }, [])
   const aiEnabled = navigationSettings.aiEnabled !== false
+  const groupOptions = availableGroups
+  const defaults = coachProfile?.managed_groups
+  const defaultSelection = defaults?.[0] === UNASSIGNED ? UNASSIGNED : defaults?.length ? defaults : null
+  const selection = groupChoice === undefined ? defaultSelection : groupChoice
+  const filter = useMemo(() => coachGroupFilter(groupOptions, selection, profiles), [groupOptions, selection, profiles])
+  const { groups: selectedGroups, all: allGroupsSelected, unassigned, profiles: groupFilteredProfiles } = filter
+  const filterKey = JSON.stringify(selection)
+  const selectedOptions = useMemo(() => groupOptions.filter(([id]) => selectedGroups.includes(id)), [groupOptions, selectedGroups])
+  const meetingGroups = selectedOptions.filter(([id]) => moduleAllowsGroup(modules?.meeting, id))
+  const meetingProfiles = groupFilteredProfiles.filter(profile => !profile.isTestProfile && moduleAllowsGroup(modules?.meeting, profile.trainingGroup))
   const overviewVisible = (key) => key === 'today' || key === 'settings' || navigationSettings.overview?.[key] !== false
   const coachVisible = (key) => (key === 'today' || key === 'settings' || navigationSettings.coach?.[key] !== false)
     && (!Object.hasOwn(CLUB_MODULES, key) || moduleActive(modules?.[key]))
+    && (key !== 'meeting' || modules?.meeting?.scope !== 'groups' || meetingGroups.length > 0)
     && ((key !== 'flight-record' && key !== 'quiz' && key !== 'reports' && key !== 'jump' && key !== 'meets' && key !== 'legends' && key !== 'qualifications') || code?.startsWith('coach.'))
   const overviewItems = COACH_NAV_ITEMS
   const orderedOverviewKeys = coachShortcutOrder(navigationSettings.overviewOrder)
@@ -3266,14 +3277,6 @@ function CoachView({ digestTarget, onDigestOpened, accountRole = 'coach', respon
     }).catch(() => { if (!controller.signal.aborted) setGroupsError(true) })
     return () => controller.abort()
   }, [code, groupRevision])
-  const groupOptions = availableGroups
-  const defaults = coachProfile?.managed_groups
-  const defaultSelection = defaults?.[0] === UNASSIGNED ? UNASSIGNED : defaults?.length ? defaults : null
-  const selection = groupChoice === undefined ? defaultSelection : groupChoice
-  const filter = useMemo(() => coachGroupFilter(groupOptions, selection, profiles), [groupOptions, selection, profiles])
-  const { groups: selectedGroups, all: allGroupsSelected, unassigned, profiles: groupFilteredProfiles } = filter
-  const filterKey = JSON.stringify(selection)
-  const selectedOptions = useMemo(() => groupOptions.filter(([id]) => selectedGroups.includes(id)), [groupOptions, selectedGroups])
   const goalReplyCount = goalReplies.filter(id => filter.profileIds.has(id)).length
   const visiblePending = allGroupsSelected || unassigned ? pendingProfiles : []
   const activeProfilesToday = coachActiveIds.filter(id => filter.profileIds.has(id)).length
@@ -3486,7 +3489,8 @@ function CoachView({ digestTarget, onDigestOpened, accountRole = 'coach', respon
           <ClubReports key={JSON.stringify([filterKey,modules,coachProfile?.navigation_assignment?.reports])} code={code}
             selectedGroups={selectedGroups} unassigned={unassigned} allGroupsSelected={allGroupsSelected} aiEnabled={aiEnabled} />
         ) : view === 'meeting' ? (
-          groupFilteredProfiles.length ? <WeeklyMeeting key={filterKey} code={code} profiles={groupFilteredProfiles} />
+          meetingProfiles.length ? <WeeklyMeeting key={JSON.stringify([filterKey,modules.meeting])} code={code}
+            profiles={meetingProfiles} groupLabel={allGroupsSelected && modules.meeting.scope === 'all' ? 'Alla simmare' : meetingGroups.map(([,name]) => name).join(' · ') || 'Utan grupp'} />
             : <p className="empty">Inga simmare i urvalet.</p>
         ) : view === 'programs' ? (
           <CoachPrograms code={code} onOpenDryland={coachVisible('dryland-programs') ? () => setView('dryland-programs') : undefined} profiles={groupFilteredProfiles} />
@@ -3495,7 +3499,7 @@ function CoachView({ digestTarget, onDigestOpened, accountRole = 'coach', respon
         ) : view === 'dryland-programs' ? (
           <CoachStrengthPrograms key="dryland" programType="dryland" code={code} profiles={groupFilteredProfiles} accountRole={accountRole} aiEnabled={aiEnabled} />
         ) : view === 'legends' && currentViewAllowed ? (
-          <SwimLegendsCoach key={JSON.stringify([code,modules.legends])} code={code} groups={availableGroups} setting={modules.legends} />
+          <SwimLegendsCoach accountId={coachProfile?.id} key={JSON.stringify([code,modules.legends])} code={code} groups={availableGroups} setting={modules.legends} />
         ) : view === 'games' && currentViewAllowed ? (
           <CoachGameLibrary code={code} />
         ) : view === 'quiz' && currentViewAllowed ? (
@@ -3938,7 +3942,7 @@ function CompetitionDaySummary({ date, plans = [], responses = [], profiles = []
   </section>
 }
 
-function WeeklyMeeting({ code, profiles = [] }) {
+function WeeklyMeeting({ code, profiles = [], groupLabel }) {
   const [report, setReport] = useState(null)
   const [error, setError] = useState('')
   const [period, setPeriod] = useState('this_week')
@@ -3965,7 +3969,11 @@ function WeeklyMeeting({ code, profiles = [] }) {
   useEffect(() => {
     setReport(null); setError('')
     const query = new URLSearchParams({ start: range.start.toISOString(), end: range.end.toISOString(), startDay: dateKey(range.start), endDay: dateKey(range.end), profileIds })
-    apiRequest(`/api/weekly-report?${query}`, code).then(setReport).catch((nextError) => setError(nextError.message))
+    const controller = new AbortController()
+    apiRequest(`/api/weekly-report?${query}`, code, { signal: controller.signal })
+      .then(data => { if (!controller.signal.aborted) setReport(data) })
+      .catch(nextError => { if (!controller.signal.aborted) setError(nextError.message) })
+    return () => controller.abort()
   }, [code, range, profileIds])
   const label = `${range.start.toLocaleDateString('sv-SE', { day: 'numeric', month: 'short' })}–${new Date(range.end.getTime() - 1).toLocaleDateString('sv-SE', { day: 'numeric', month: 'short' })}`
   if (error) return <EmptyPeriod title={error} periodLabel="Veckomöte" />
@@ -3983,7 +3991,7 @@ function WeeklyMeeting({ code, profiles = [] }) {
     report.signals.lowPass > 0 && `${report.signals.lowPass} svar gav passet lägsta betyg.`,
   ].filter(Boolean)
   const attendanceRows = [...(report.attendanceProfiles || [])].sort((a, b) => (b.percentage ?? -1) - (a.percentage ?? -1) || a.displayName.localeCompare(b.displayName, 'sv'))
-  return <section className="weekly-meeting"><div className="period-heading"><div><p className="eyebrow">Underlag för söndags- eller måndagsmötet</p><h2>Veckobilden</h2></div><div className="big-count"><strong>{label}</strong><span>{period === 'this_week' ? 'den här veckan' : period === 'previous_week' ? 'förra veckan' : period === 'term' ? 'avslutade veckor i terminen' : period === 'four_weeks' ? 'senaste fyra avslutade veckorna' : 'senast avslutade vecka'}</span></div></div><div className="meeting-period-switcher" role="group" aria-label="Välj period"><button className={period === 'this_week' ? 'active' : ''} onClick={() => setPeriod('this_week')}>Den här veckan</button><button className={period === 'previous_week' ? 'active' : ''} onClick={() => setPeriod('previous_week')}>Förra veckan</button><button className={period === 'four_weeks' ? 'active' : ''} onClick={() => setPeriod('four_weeks')}>Senaste 4 veckorna</button><button className={period === 'term' ? 'active' : ''} onClick={() => setPeriod('term')}>Terminen</button></div><div className="meeting-stats"><Stat title="Aktiva profiler" value={report.activeProfiles} note={`${report.activeDays} aktiva dagar`} /><Stat title="Incheckningar" value={report.checkins} note={`${report.afterSessions} efter simpass`} /><Stat title="Registrerad träning" value={report.swims + report.strength + report.dryland} note={`${report.swims} sim · ${report.strength} styrka · ${report.dryland} land`} /><Stat title="Erbjudna simmeter" value={report.offeredMeters ? `${report.offeredMeters.toLocaleString('sv-SE')} m` : '–'} note="Planerade eller publicerade pass" /><Stat title="Uppskattat snitt" value={report.estimatedMeters == null ? '–' : `${report.estimatedMeters.toLocaleString('sv-SE')} m`} note={report.completedPassesPerSwimmer == null ? 'Registrerade pass per simmare' : `${report.completedPassesPerSwimmer.toLocaleString('sv-SE', { maximumFractionDigits: 1 })} simpass per simmare i snitt`} /><Stat title="Närvaro mot mål" value={report.attendancePercentage == null ? '–' : `${report.attendancePercentage}%`} note={report.expectedSwimPasses ? `${report.completedSwimPasses} av ${report.expectedSwimPasses} överenskomna simpass` : 'Inga överenskomna simmål'} /><Stat title="Pepp i gruppen" value={report.kudos} note={`${report.approvedGoals} godkända mål`} /><Stat title="Personbästa" value={report.personalBests || 0} note="Nya Tempus-resultat" /></div><details className="coach-card meeting-attendance"><summary className="meeting-attendance-summary"><div><p className="eyebrow">Individuell uppföljning</p><h2>Närvaro mot eget mål</h2></div><small>{report.expectedSwimPasses ? `${report.completedSwimPasses} av ${report.expectedSwimPasses} överenskomna pass totalt` : 'Visa simmarlistan'}</small></summary><div className="meeting-attendance-body">{attendanceRows.length ? <div className="attendance-goal-list">{attendanceRows.map((item) => <article key={item.profileId}><span>{item.emoji}</span><div><strong>{item.displayName}</strong><small>{item.expected ? `${item.completed} av ${item.expected} pass` : 'Inget simmål registrerat'}</small></div><b className={item.percentage == null ? 'muted' : item.percentage >= 100 ? 'good' : item.percentage >= 75 ? 'ok' : 'low'}>{item.percentage == null ? '–' : `${item.percentage}%`}</b></article>)}</div> : <p className="empty">Inga simmarprofiler hittades i perioden.</p>}<small className="attendance-goal-note">Procenten visar genomförda simpass i förhållande till den överenskomna mängden. Extra pass syns som över 100 %, till exempel 5 av 4 pass = 125 %.</small></div></details><div className="meeting-columns"><section className="coach-card meeting-highlights"><p className="eyebrow">Det här tar vi med oss</p><h2>Veckans positiva</h2>{positives.length ? positives.map((item) => <p key={item}><span>✓</span>{item}</p>) : <p className="empty">Mer data behövs för att skapa positiva highlights.</p>}</section><section className="coach-card meeting-attention"><p className="eyebrow">Följ upp tillsammans</p><h2>Signaler att vara nyfiken på</h2>{attention.length ? attention.map((item) => <p key={item}><span>!</span>{item}</p>) : <p><span>✓</span>Inga tydliga varningssignaler i veckans svar.</p>}<small>Visas endast på gruppnivå. Prata med gruppen och dra inte slutsatser om enskilda simmare från en ensam skattning.</small></section></div><section className="coach-card meeting-ratings"><h2>Träningsupplevelsen</h2><div><Stat title="Känsla" value={report.feeling == null ? '–' : `${report.feeling}/5`} note="Alla incheckningar" /><Stat title="Kroppen" value={report.body == null ? '–' : `${report.body}/5`} note="Självskattning" /><Stat title="Ansträngning" value={report.rpe == null ? '–' : `${report.rpe}/10`} note="Efter pass" /><Stat title="Passet" value={report.passRating == null ? '–' : `${report.passRating}/5`} note="Simmarnas betyg" /></div></section></section>
+  return <section className="weekly-meeting"><div className="period-heading"><div><p className="eyebrow">Underlag för söndags- eller måndagsmötet</p><h2>Veckobilden</h2><small>{groupLabel} · {attendanceRows.length} simmare</small></div><div className="big-count"><strong>{label}</strong><span>{period === 'this_week' ? 'den här veckan' : period === 'previous_week' ? 'förra veckan' : period === 'term' ? 'avslutade veckor i terminen' : period === 'four_weeks' ? 'senaste fyra avslutade veckorna' : 'senast avslutade vecka'}</span></div></div><div className="meeting-period-switcher" role="group" aria-label="Välj period"><button className={period === 'this_week' ? 'active' : ''} onClick={() => setPeriod('this_week')}>Den här veckan</button><button className={period === 'previous_week' ? 'active' : ''} onClick={() => setPeriod('previous_week')}>Förra veckan</button><button className={period === 'four_weeks' ? 'active' : ''} onClick={() => setPeriod('four_weeks')}>Senaste 4 veckorna</button><button className={period === 'term' ? 'active' : ''} onClick={() => setPeriod('term')}>Terminen</button></div><div className="meeting-stats"><Stat title="Aktiva profiler" value={report.activeProfiles} note={`${report.activeDays} aktiva dagar`} /><Stat title="Incheckningar" value={report.checkins} note={`${report.afterSessions} efter simpass`} /><Stat title="Registrerad träning" value={report.swims + report.strength + report.dryland} note={`${report.swims} sim · ${report.strength} styrka · ${report.dryland} land`} /><Stat title="Erbjudna simmeter" value={report.offeredMeters ? `${report.offeredMeters.toLocaleString('sv-SE')} m` : '–'} note="Planerade eller publicerade pass" /><Stat title="Uppskattat snitt" value={report.estimatedMeters == null ? '–' : `${report.estimatedMeters.toLocaleString('sv-SE')} m`} note={report.completedPassesPerSwimmer == null ? 'Registrerade pass per simmare' : `${report.completedPassesPerSwimmer.toLocaleString('sv-SE', { maximumFractionDigits: 1 })} simpass per simmare i snitt`} /><Stat title="Närvaro mot mål" value={report.attendancePercentage == null ? '–' : `${report.attendancePercentage}%`} note={report.expectedSwimPasses ? `${report.completedSwimPasses} av ${report.expectedSwimPasses} överenskomna simpass` : 'Inga överenskomna simmål'} /><Stat title="Pepp i gruppen" value={report.kudos} note={`${report.approvedGoals} godkända mål`} /><Stat title="Personbästa" value={report.personalBests || 0} note="Nya Tempus-resultat" /></div><details className="coach-card meeting-attendance"><summary className="meeting-attendance-summary"><div><p className="eyebrow">Individuell uppföljning</p><h2>Närvaro mot eget mål</h2></div><small>{report.expectedSwimPasses ? `${report.completedSwimPasses} av ${report.expectedSwimPasses} överenskomna pass totalt` : 'Visa simmarlistan'}</small></summary><div className="meeting-attendance-body">{attendanceRows.length ? <div className="attendance-goal-list">{attendanceRows.map((item) => <article key={item.profileId}><span>{item.emoji}</span><div><strong>{item.displayName}</strong><small>{item.expected ? `${item.completed} av ${item.expected} pass` : 'Inget simmål registrerat'}</small></div><b className={item.percentage == null ? 'muted' : item.percentage >= 100 ? 'good' : item.percentage >= 75 ? 'ok' : 'low'}>{item.percentage == null ? '–' : `${item.percentage}%`}</b></article>)}</div> : <p className="empty">Inga simmarprofiler hittades i perioden.</p>}<small className="attendance-goal-note">Procenten visar genomförda simpass i förhållande till den överenskomna mängden. Extra pass syns som över 100 %, till exempel 5 av 4 pass = 125 %.</small></div></details><div className="meeting-columns"><section className="coach-card meeting-highlights"><p className="eyebrow">Det här tar vi med oss</p><h2>Veckans positiva</h2>{positives.length ? positives.map((item) => <p key={item}><span>✓</span>{item}</p>) : <p className="empty">Mer data behövs för att skapa positiva highlights.</p>}</section><section className="coach-card meeting-attention"><p className="eyebrow">Följ upp tillsammans</p><h2>Signaler att vara nyfiken på</h2>{attention.length ? attention.map((item) => <p key={item}><span>!</span>{item}</p>) : <p><span>✓</span>Inga tydliga varningssignaler i veckans svar.</p>}<small>Visas endast på gruppnivå. Prata med gruppen och dra inte slutsatser om enskilda simmare från en ensam skattning.</small></section></div><section className="coach-card meeting-ratings"><h2>Träningsupplevelsen</h2><div><Stat title="Känsla" value={report.feeling == null ? '–' : `${report.feeling}/5`} note="Alla incheckningar" /><Stat title="Kroppen" value={report.body == null ? '–' : `${report.body}/5`} note="Självskattning" /><Stat title="Ansträngning" value={report.rpe == null ? '–' : `${report.rpe}/10`} note="Efter pass" /><Stat title="Passet" value={report.passRating == null ? '–' : `${report.passRating}/5`} note="Simmarnas betyg" /></div></section></section>
 }
 
 const ANALYSIS_PERIODS = [
