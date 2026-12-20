@@ -36,7 +36,6 @@ import CoachAccountList from './coach-account-list.jsx'
 import { competitionIncludesSwimmer } from '../shared/competition-participation.js'
 import { chatBackgroundUrl } from './chat-background.js'
 import './message-confirmations.css'
-import { infoImageLabel } from '../shared/coach-info-images.js'
 import { deferredPanel, lazyPanel } from './deferred-panel.jsx'
 import { createVisibleRefresh, startVisiblePolling } from './visible-refresh.js'
 import { attendanceFromCheckins } from './attendance.js'
@@ -104,20 +103,18 @@ import SleepHistory, { SleepQuestion } from './daily-sleep.jsx'
 import IllnessHistory, { IllnessQuestion } from './daily-illness.jsx'
 import Scale from './checkin-scale.jsx'
 import { TodayIllnessCards } from './coach-mild-illness.jsx'
-import { useOpenChatEngagement } from './use-open-chat-engagement.js'
 import CoachFeelingTrend from './coach-feeling-trend.jsx'
 import { CHECKIN_FEELINGS as FEELINGS, checkinScaleIcons } from '../shared/checkin-scale-icons.js'
 import { illnessLabel } from '../shared/illness.js'
 import { SavedCompetitionLogo } from './competition-logo.jsx'
 import { showCompetitionLogoThisWeek } from '../shared/competition-logo-presets.js'
-import { CoachInfoPage, Community } from './swimmer-community.jsx'
+import { SwimmerMessages, isMessageScreen } from './swimmer-community.jsx'
 import { TALK_STEPS, TALK_FIELD_LABELS } from '../shared/development-talk-form.js'
 import GoalCreationTools, { GoalAnalysisImage } from './goal-creation-tools.jsx'
 import { GoalMediaEditor } from './goal-video.jsx'
 import { uploadGoalVideo } from './goal-video-upload.js'
 import { coachMetricDetails } from './coach-metric-details.js'
 import { readSeenNotifications, rememberSeenNotifications } from './swimmer-notification-state.js'
-import { latestCoachMessageId, coachInfoReadKey, markCoachMessageRead } from './coach-info.js'
 import './styles.css'
 import './swimmer-community.css'
 import './planning-editor.css'
@@ -140,7 +137,6 @@ const loadCoachMessages = () => import('./coach-messages.jsx')
 const CoachMessages = deferredPanel(loadCoachMessages, 'Öppnar meddelanden…')
 const CoachSettingsHub = deferredPanel(() => import('./coach-settings.jsx'), 'Öppnar inställningar…')
 const ClubModuleSettings = deferredPanel(() => import('./coach-settings.jsx').then(module => ({ default: module.ClubModuleSettings })))
-const SwimmerGroupChat = React.lazy(() => import('./group-chat.jsx').then(module => ({ default: module.SwimmerGroupChat })))
 const Qualifications = deferredPanel(() => import('./qualifications.jsx'), 'Hämtar kvaltider…')
 const QualificationSettings = lazyPanel(() => import('./qualification-cards.jsx').then(m=>({default:m.QualificationSettings})))
 const QualificationHome = lazyPanel(() => import('./qualification-cards.jsx').then(m=>({default:m.QualificationHome})))
@@ -307,7 +303,6 @@ function App() {
   const starsEnabled = swimmerSettings.stars !== false
   const appFeedbackEnabled = swimmerSettings.appFeedback !== false
   const customPepEnabled = swimmerSettings.customPep !== false
-  const openChatEnabled = webapp.openChat?.enabled === true
   const aiEnabled = webapp.aiEnabled !== false
   const swimmerEffects = webapp.swimmerEffects !== false
   const swimmerThemesEnabled = (webapp.swimmerThemesEnabled ?? swimmerSettings.themesEnabled) !== false
@@ -368,7 +363,7 @@ function App() {
     }
     if (target.screen === 'group-chat' && target.groupId) {
       setMessageTarget({ channel: 'groups', id: target.groupId })
-      if (auth?.role === 'swimmer') setScreen('home')
+      if (auth?.role === 'swimmer') setScreen('group-chat')
     }
     else if (auth?.role !== 'swimmer') window.dispatchEvent(new Event(target.screen === 'goals' ? 'simkoll-coach-open-goals' : 'simkoll-coach-open-messages'))
     else if (target.screen === 'talks') { setSelectedDevelopmentTalkId(target.talkId || null); setScreen('talks') }
@@ -596,7 +591,7 @@ function App() {
   }
 
   return (
-    <Shell code={auth.code} role="swimmer" profile={profile} onFeedback={() => { setScreen('home'); setFeedbackJumpRequest(value => value + 1) }} coachMode={Boolean(coachReturnAuth)} onSwitchToCoach={async () => { if (!coachReturnAuth) return; try { await apiRequest('/api/auth', coachReturnAuth.code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'coach-exit-own-swimmer' }) }) } catch (error) { window.alert(`${error.message} Du loggas ut för att skydda profilen och kan sedan logga in igen.`); await fetch('/api/auth', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'logout' }) }).catch(() => {}); setAuth(null); setCoachReturnAuth(null); setProfile(null); return } setAuth(coachReturnAuth); setCoachReturnAuth(null); setProfile(null); setScreen('home') }} assistantEnabled={aiEnabled && profile?.assistantEnabled !== false} talksEnabled={talksEnabled} planningEnabled={planningEnabled} onPlanning={() => setScreen('planning')} onStrengthProgram={() => setScreen('strength-program')} onDrylandProgram={() => setScreen('dryland-program')} onDiary={() => setScreen('training-diary')} onCompetitions={() => setScreen('competition-entries')} onCommunity={() => setScreen('community')} onGoals={() => setScreen('goals')} onTalk={() => setScreen('talks')} onHelp={() => setScreen('faq')} onLegal={() => setScreen('legal')} onProfile={() => setScreen('profile')} onLogout={logout}>
+    <Shell messagesOpen={isMessageScreen(screen)} code={auth.code} role="swimmer" profile={profile} onFeedback={() => { setScreen('home'); setFeedbackJumpRequest(value => value + 1) }} coachMode={Boolean(coachReturnAuth)} onSwitchToCoach={async () => { if (!coachReturnAuth) return; try { await apiRequest('/api/auth', coachReturnAuth.code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'coach-exit-own-swimmer' }) }) } catch (error) { window.alert(`${error.message} Du loggas ut för att skydda profilen och kan sedan logga in igen.`); await fetch('/api/auth', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'logout' }) }).catch(() => {}); setAuth(null); setCoachReturnAuth(null); setProfile(null); return } setAuth(coachReturnAuth); setCoachReturnAuth(null); setProfile(null); setScreen('home') }} assistantEnabled={aiEnabled && profile?.assistantEnabled !== false} talksEnabled={talksEnabled} planningEnabled={planningEnabled} onPlanning={() => setScreen('planning')} onStrengthProgram={() => setScreen('strength-program')} onDrylandProgram={() => setScreen('dryland-program')} onDiary={() => setScreen('training-diary')} onCompetitions={() => setScreen('competition-entries')} onCommunity={() => openCoachInfo()} onGoals={() => setScreen('goals')} onTalk={() => setScreen('talks')} onHelp={() => setScreen('faq')} onLegal={() => setScreen('legal')} onProfile={() => setScreen('profile')} onLogout={logout}>
       {screen === 'training-diary' && profile && <React.Suspense fallback={<p className="empty" role="status">Öppnar träningsdagboken…</p>}><TrainingDiary code={auth.code} request={apiRequest} initialShortcut={diaryShortcut} onBack={() => setScreen('home')} onGoals={() => setScreen('goals')} /></React.Suspense>}
       {screen === 'quiz' && quizEnabled && selectedQuizId && <SwimmerQuiz key={`${profile.id}:${selectedQuizId}`}
         code={auth.code} quizId={selectedQuizId} onBack={() => setScreen('home')} />}
@@ -645,9 +640,18 @@ function App() {
         />
       )}
       {screen === 'swimmer-terms' && profile && <SwimmerTerms code={auth.code} profile={profile} onAccepted={(nextProfile) => { setProfile(nextProfile); setScreen('home') }} onLogout={logout} />}
+      {profile?.termsAccepted && (screen === 'home' || isMessageScreen(screen)) &&
+        <SwimmerMessages key={auth.code + ':' + profile.id + ':' + profile.trainingGroup} profile={profile} code={auth.code} screen={screen}
+          customPepEnabled={customPepEnabled} privateNotice={notifications.find(item => item.type === 'message')}
+          thread={['coach-info','trainer-inbox'].includes(screen) ? coachInfoThread : null} onThread={setCoachInfoThread}
+          onPrivateMessagesViewed={viewTrainerMessages} groupId={screen === 'group-chat' ? messageTarget?.id : null}
+          navigate={(next,groupId) => {
+            setCoachInfoThread(null)
+            setMessageTarget(groupId ? {channel:'groups',id:groupId} : null)
+            setScreen(next)
+          }} />}
       {screen === 'home' && (
         <Home key={profile?.id || 'guest'} code={auth.code} gamesEnabled={gamesEnabled} onOpenDiary={shortcut => { setDiaryShortcut(shortcut); setScreen('training-diary') }}
-          groupChat={profile?.termsAccepted && <React.Suspense fallback={null}><SwimmerGroupChat code={auth.code} target={messageTarget?.channel === 'groups' ? messageTarget : null} onTargetHandled={messageTargetOpened} /></React.Suspense>}
           onOpenQuiz={openQuiz}
           qualificationCard={profile?.termsAccepted && !profile.isTestProfile && moduleAllowsGroup(modules?.qualifications,profile.trainingGroup) &&
             <React.Suspense fallback={null}><QualificationHome code={auth.code} key={profile.id}/></React.Suspense>}
@@ -721,8 +725,6 @@ function App() {
         setScreen(historicalCheckin && !fromWorkoutFollowUp.current ? 'checkin-history' : 'home')
         fromWorkoutFollowUp.current = false
       }} />}
-      {['community', 'private-messages'].includes(screen) && <Community key={profile.id} profile={profile} code={auth.code} points={points} customPepEnabled={customPepEnabled} initialView={screen === 'private-messages' ? 'private' : 'group'} onBack={() => setScreen('home')} />}
-      {screen === 'coach-info' && <CoachInfoPage key={profile?.id} code={auth.code} profile={profile} initialThread={coachInfoThread} onPrivateMessagesViewed={viewTrainerMessages} onBack={() => setScreen('home')} />}
       {screen === 'goals' && <MyGoals code={auth.code} onTrainingChange={setTraining} onBack={() => setScreen('home')} />}
       {screen === 'strength-program' && <StrengthProgramPage code={auth.code} onTrainingChange={setTraining} onBack={() => setScreen('home')} />}
       {screen === 'dryland-program' && <DrylandProgramPage code={auth.code} onTrainingChange={setTraining} onBack={() => setScreen('home')} />}
@@ -736,7 +738,7 @@ function App() {
       }} />}
       {screen === 'faq' && <Faq role="swimmer" onBack={() => setScreen('home')} />}
       {screen === 'legal' && <><LegalPurpose /><LegalPage onBack={() => setScreen('home')} /></>}
-      {!['coach-info', 'restoring-profile'].includes(screen) && <footer className="app-meta swimmer-app-meta"><span>Simkoll v{APP_VERSION}</span><span>Build {COMMIT_SHA}</span><span>Uppdaterad {new Date(BUILD_TIME).toLocaleString('sv-SE', { dateStyle: 'medium', timeStyle: 'short' })}</span></footer>}
+      {!isMessageScreen(screen) && screen !== 'restoring-profile' && <footer className="app-meta swimmer-app-meta"><span>Simkoll v{APP_VERSION}</span><span>Build {COMMIT_SHA}</span><span>Uppdaterad {new Date(BUILD_TIME).toLocaleString('sv-SE', { dateStyle: 'medium', timeStyle: 'short' })}</span></footer>}
     </Shell>
   )
 }
@@ -1110,14 +1112,14 @@ function SwimmerCompetitionEntries({ code, onBack }) {
   </section>
 }
 
-function Shell({ children, code, role, profile, onFeedback, coachMode = false, onSwitchToCoach, assistantEnabled = true, talksEnabled, planningEnabled, onPlanning, onDiary, onStrengthProgram, onDrylandProgram, onCompetitions, onCommunity, onGoals, onTalk, onHelp, onLegal, onProfile, onLogout }) {
+function Shell({ children, messagesOpen, code, role, profile, onFeedback, coachMode = false, onSwitchToCoach, assistantEnabled = true, talksEnabled, planningEnabled, onPlanning, onDiary, onStrengthProgram, onDrylandProgram, onCompetitions, onCommunity, onGoals, onTalk, onHelp, onLegal, onProfile, onLogout }) {
   const [assistantOpen, setAssistantOpen] = useState(false)
   const feedbackCount = useFeedbackCount(code, role === 'swimmer' && Boolean(profile), apiRequest, profile?.id)
   return (
-    <main className="app-shell">
-      <SwimmerHeader brand={<ClubBrand assistantEnabled={assistantEnabled} onAssistant={assistantEnabled ? () => setAssistantOpen(true) : undefined} />} profile={profile} planningEnabled={planningEnabled} feedbackNotice={profile && <FeedbackBadge state={feedbackCount} />} actions={{ feedback: onFeedback, planning: onPlanning, diary: onDiary, strength: onStrengthProgram, dryland: onDrylandProgram, competitions: onCompetitions, community: onCommunity, goals: onGoals, help: onHelp, legal: onLegal }} onProfile={onProfile} onLogout={onLogout} />
-      {coachMode && <aside className="coach-swimmer-mode-banner"><span>Du använder din egen simmarvy{profile?.displayName ? ` · ${profile.displayName}` : ''}</span><button type="button" onClick={onSwitchToCoach}>Tillbaka till tränarvyn</button></aside>}
-      {assistantOpen && <Assistant code={code} role={role} profile={profile} onClose={() => setAssistantOpen(false)} />}
+    <main className={messagesOpen ? 'app-shell messages-open' : 'app-shell'}>
+      {!messagesOpen && <SwimmerHeader brand={<ClubBrand assistantEnabled={assistantEnabled} onAssistant={assistantEnabled ? () => setAssistantOpen(true) : undefined} />} profile={profile} planningEnabled={planningEnabled} feedbackNotice={profile && <FeedbackBadge state={feedbackCount} />} actions={{ feedback: onFeedback, planning: onPlanning, diary: onDiary, strength: onStrengthProgram, dryland: onDrylandProgram, competitions: onCompetitions, community: onCommunity, goals: onGoals, help: onHelp, legal: onLegal }} onProfile={onProfile} onLogout={onLogout} />}
+      {!messagesOpen && coachMode && <aside className="coach-swimmer-mode-banner"><span>Du använder din egen simmarvy{profile?.displayName ? ` · ${profile.displayName}` : ''}</span><button type="button" onClick={onSwitchToCoach}>Tillbaka till tränarvyn</button></aside>}
+      {!messagesOpen && assistantOpen && <Assistant code={code} role={role} profile={profile} onClose={() => setAssistantOpen(false)} />}
       {children}
     </main>
   )
@@ -1400,7 +1402,7 @@ function Faq({ role, onBack }) {
         <details open><summary>Kom igång och logga in<span>−</span></summary><p>Logga in med klubbkoden och välj sedan din profil. Om profilen väntar på vårdnadshavares medgivande visas ett meddelande och tränaren aktiverar åtkomsten. En sparad profil gör att du snabbare kommer tillbaka till rätt vy.</p></details>
         <details><summary>Simmarens riktning i statistiken<span>+</span></summary><p>Tränaren hittar kortet överst under <strong>Simmare → Visa statistik</strong>. Vald period jämförs med föregående lika långa period. Känsla och kropp bygger på dagsgenomsnitt, så många svar samma dag inte väger tyngre. Minst tre dagar med giltiga värden behövs för varje skattning i båda perioderna. Pilarna visar förbättring, stabilt, minskning eller blandad utveckling; gränsen är 0,2 på skalan 1–5. Kontinuitet jämför registrerade simpass per vecka. Mer träning är inte automatiskt bättre. Kortet beräknas utan AI och visar inte bevisad prestationsutveckling.</p></details>
         <details><summary>Poäng, stjärnor och artefakter<span>+</span></summary><p>Poäng ges för positiva appvanor, till exempel planering, pepp, spel, mål och träningsreflektion. Föreincheckning ger 1 poäng högst en gång per dag. Återkoppling efter ett pass ger 3 poäng per separat pass eller vald aktivitet, utan dubbelpoäng för samma registrering. Den vanliga dagliga aktivitetspoängen kan också tjänas in en gång per dag genom att använda en profilfunktion.</p><p>Träningsstjärnorna visar fyra vanor: planerad vecka, aktiva styrke- och landmål, simmål och att följa simplanen över de senaste fyra avslutade veckorna. En stjärna ger 1 poäng när den låses upp. Artefakter tilldelas av tränaren och ger normalt 5 poäng.</p></details>
-        <details><summary>Meddelanden och pepp<span>+</span></summary><p>Svep mellan korten på startsidan till <strong>Peppflödet</strong>, som ligger bredvid Info från tränarna. Kortet visar de senaste inläggen. Tryck <strong>Öppna peppflödet</strong> för att läsa den öppna kanalen i ett chattfönster. Här kan alla i klubben läsa hälsningarna. Välj <strong>Färdig pepp</strong> eller skriv en egen pepp eller fråga om tränarna har tillåtit egna meddelanden. Du kan också lägga till emojis. Dina inlägg visas till höger och andras till vänster.</p><p>Egna texter kontrolleras innan de skickas och tydliga svordomar eller personangrepp stoppas. De första fyra peppen per dag ger 1 poäng vardera, inklusive privat pepp. I den öppna kanalen kan du fortsätta prata utan fler poäng. Frågor där läses av hela klubben. Tryck Svara på ett inlägg för att citera det. Datumavdelare och Nya meddelanden-knappen hjälper dig hitta rätt. Under <strong>Min privata pepp</strong> kan du fortfarande skicka en hälsning direkt till en simmare. <strong>Info från tränarna</strong> är en separat kanal för tränarnas information och frågor till tränarna.</p></details>
+        <details><summary>Meddelanden och pepp<span>+</span></summary><p>Öppna <strong>Meddelanden</strong> högst upp på startsidan. Välj Tränarinfo, Peppflöde eller Grupper om du är med i en gruppchatt. Pilen uppe till vänster tar dig tillbaka. I Peppflödet kan alla i klubben läsa hälsningarna. Välj <strong>Färdig pepp</strong> eller skriv en egen pepp eller fråga om tränarna har tillåtit egna meddelanden. Du kan också lägga till emojis. Dina inlägg visas till höger och andras till vänster.</p><p>Egna texter kontrolleras innan de skickas och tydliga svordomar eller personangrepp stoppas. De första fyra peppen per dag ger 1 poäng vardera, inklusive privat pepp. I den öppna kanalen kan du fortsätta prata utan fler poäng. Frågor där läses av hela klubben. Tryck Svara på ett inlägg för att citera det. Datumavdelare och Nya meddelanden-knappen hjälper dig hitta rätt. Under <strong>Privat pepp</strong> kan du fortfarande skicka en hälsning direkt till en simmare. <strong>Info från tränarna</strong> är en separat kanal för tränarnas information och frågor till tränarna.</p></details>
         <details><summary>Simkoll-assistenten, data och AI<span>+</span></summary><p>Assistenten svarar på dina frågor med Simkolls hjälpinformation och, när det behövs, uppgifter kopplade till din egen profil. Det kan till exempel vara din grupp, planerade och genomförda pass, träningsstatistik, närvaro, poäng, nivå, spelresultat, mål, träningstider och testlopp, tävlingsval och resultat, dina egna utvecklingssamtal samt de senaste gruppmeddelandena från tränarna. Om du frågar vad du skrivit i din dagbok eller incheckning kan utdrag av din egen text skickas som underlag. Den får inte läsa andra simmares profiler eller tränarnas interna anteckningar. Den kan ändå svara fel, så kontrollera viktig information med tränaren. Den kan inte ändra dina uppgifter eller fatta beslut om träning eller tävling och ger inte medicinska råd.</p><p>Frågan och relevant underlag skickas till en språkmodell via OpenAI API. Assistentens chatt sparas lokalt på enheten; högst 40 meddelanden behålls och de senaste 10 kan följa med som sammanhang när du frågar igen. Simkolls AI-logg sparar modell, roll/profil, tokenantal och status – inte fråge- eller svarstexten. OpenAI uppger att API-data inte används för modellträning som standard. Standardloggar för missbruksövervakning kan däremot innehålla innehåll och sparas i upp till 30 dagar. Klubbens exakta inställning kan inte läsas i appen. Läs mer i <a href="https://platform.openai.com/docs/guides/your-data" target="_blank" rel="noreferrer">OpenAI:s dokumentation om API-data</a>. Skriv inte känsliga uppgifter i chatten.</p><p><strong>Personlig AI-analys är en annan funktion:</strong> den skapas av tränaren för en vald simmare och period. Den kan använda simmarens egna check-in-svar och kommentarer, pass kopplade till simmarens registrerade träning, styrkeprogram och loggade vikter/noteringar, tävlingsresultat och personliga rekord, mål samt tränaranteckningar som är kopplade till simmaren. Äldre upplevelse- och träningsdata sammanfattas som jämförelse. Privata meddelanden och andra simmares profiler ingår inte. Fritext behandlas som innehåll, inte som instruktioner. Underlaget skickas till den språkmodell klubben har konfigurerat; större underlag kan påverka kostnaden. Analysen kräver klubbens godkännandeflöde.</p><p>Du hittar mer information i menyn under <strong>Info & villkor</strong>.</p></details>
         <details><summary>Hur fungerar den personliga AI-analysen?<span>+</span></summary><p>Tränaren aktiverar analysen efter inhämtat godkännande under <strong>Profilinställningar → AI-stöd</strong> på simmarkortet. Under Visa statistik väljer tränaren period och skapar eller uppdaterar analysen. Simmaren kan läsa den sparade analysen för samma period men inte starta egna analyser. Att aktivera eller läsa en analys gör inget nytt AI-anrop.</p><p>Nya analyser visar en sammanfattning och en utfällbar fördjupning med daterade belägg, möjliga förklaringar och konkret uppföljning. Ett återkommande mönster behöver minst tre olika datum; en enskild stark prestation kan ändå lyftas. Analysen skiljer mellan observation och tolkning, och osäkra kopplingar till morgon-/eftermiddagspass redovisas. Passens meter och minuter är kopplade planeringsvärden, inte uppmätt faktisk träning. Detaljer om en prestation måste finnas i en kommentar eller tränaranteckning för att analysen ska kunna använda dem.</p><p>En ny analys ersätter den sparade analysen för samma period. Äldre analyser uppdateras när tränaren skapar en ny. Tränaranteckningarnas råa källtext visas bara för tränare; simmaren kan läsa analysens resonemang. AI är ett samtalsstöd och ska inte användas för medicinska slutsatser.</p></details>
         {Object.entries(HELP_TEXT).map(([term, description]) => <details key={term}><summary>{term}<span>+</span></summary><p>{description}</p>{FAQ_SCALES[term] && <div className={`rpe-guide scale-${FAQ_SCALES[term].length}`}>{FAQ_SCALES[term].map(([value, label]) => <span key={value}><b>{value}</b>{label}</span>)}</div>}</details>)}
@@ -1478,7 +1480,7 @@ function StarProgress({ stars }) {
   return <div className="star-progress" aria-label="Dina stjärnor">{items.map(([key, label]) => <span key={key} className={stars[key] ? 'earned' : ''} title={`${label}: ${stars[key] ? 'klar' : 'inte klar ännu'}`}>{stars[key] ? '★' : '☆'}</span>)}</div>
 }
 
-function Home({ qualificationCard, meetCard, flightRecord, groupChat, quizzes, onOpenQuiz, gamesEnabled, onOpenDiary, onPlanning, code, feedbackJumpRequest = 0, responses, responsesLoaded = false, profile, points, onPointsChange, notifications, onNotificationsRead, newDevelopmentGoals = [], training, workout, competitions, developmentTalks = [], availableGames, previousGames, betaGames = [], onBetaGame, appFeedbackEnabled, openChatEnabled, starsEnabled, swimmerEffects, swimmerThemesEnabled, swimmerTheme, workoutLocked, workoutFollowUpDate, onWorkoutFollowUp, activeProfilesToday, activityDates, onCommunity, onCommunityChat, onGoals, onTalk, onStrengthProgram, onDrylandProgram, onCompetitions, onGame, onAllTime, onToggleSession, onTogglePlan, onStart, onOpenCheckinHistory }) {
+function Home({ qualificationCard, meetCard, flightRecord, quizzes, onOpenQuiz, gamesEnabled, onOpenDiary, onPlanning, code, feedbackJumpRequest = 0, responses, responsesLoaded = false, profile, points, onPointsChange, notifications, onNotificationsRead, newDevelopmentGoals = [], training, workout, competitions, developmentTalks = [], availableGames, previousGames, betaGames = [], onBetaGame, appFeedbackEnabled, starsEnabled, swimmerEffects, swimmerThemesEnabled, swimmerTheme, workoutLocked, workoutFollowUpDate, onWorkoutFollowUp, activeProfilesToday, activityDates, onCommunity, onCommunityChat, onGoals, onTalk, onStrengthProgram, onDrylandProgram, onCompetitions, onGame, onAllTime, onToggleSession, onTogglePlan, onStart, onOpenCheckinHistory }) {
   const bonusScope = useRef(null)
   useEffect(() => {
     bonusScope.current = {}
@@ -1491,25 +1493,13 @@ function Home({ qualificationCard, meetCard, flightRecord, groupChat, quizzes, o
     if (bonusScope.current === scope) onPointsChange(current => current ? { ...current, ...result } : current)
     return result
   }
-  const [communityPreview, setCommunityPreview] = useState(null)
-  const [communityPreviewError, setCommunityPreviewError] = useState(false)
-  const chatVisible = Boolean(communityPreview?.trainerPrivate?.length) || (communityPreview?.openChat?.enabled ?? (openChatEnabled === true))
-  const [coachPreviewRequest, setCoachPreviewRequest] = useState(0)
   const highlights = notifications.filter(isSwimmerHighlight)
-  const unreadTrainerMessage = notifications.find(item => item.type === 'message')
   const openTrainerNotice = item => {
     if (!item.thread) onNotificationsRead([item.id])
     onCommunityChat(item.thread)
   }
   const levelVisible = Boolean(profile && points?.current)
   const pendingDevelopmentTalk = latestPendingDevelopmentTalk(developmentTalks)
-  useEffect(() => {
-    if (!profile) return
-    let active = true
-    setCommunityPreview(null); setCommunityPreviewError(false)
-    const stop = startVisiblePolling(() => apiRequest('/api/community?preview=true', code, { retry: false }).then((data) => { if (active) { setCommunityPreview(data); setCommunityPreviewError(false) } }).catch((error) => { if (active) setCommunityPreviewError(true); throw error }), 120000)
-    return () => { active = false; stop() }
-  }, [code, profile?.id])
   const todayResponses = responses.filter((response) => dateKey(responseDate(response)) === todayKey())
   const todayResponseIds = todayResponses.map((response) => response.id).join('|')
   const knownMoodResponseIds = useRef(null)
@@ -1550,14 +1540,12 @@ function Home({ qualificationCard, meetCard, flightRecord, groupChat, quizzes, o
   useEffect(() => { if (profile) apiRequest('/api/points', code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'sync-stars', stars, weekStart: stars.weekStart, goalKey: stars.goalKey, month: stars.month }) }).catch(() => {}) }, [code, profile?.id, stars.weeklyPlan, stars.crossGoals, stars.swimGoal, stars.monthlySwim, stars.weekStart, stars.goalKey, stars.month])
   return (
     <div className={`page-content home${raceDayActive ? ' race-day-page' : ''}${themeClass}`}>
-      <SwimmerHeroCarousel className="home-hero-carousel" shortLabels={[...(levelVisible ? ['Min nivå'] : []), 'Gruppen', ...(profile && chatVisible ? ['Tränarinfo'] : []), ...(profile ? ['Pepp'] : [])]} enabled={Boolean(levelVisible || profile)} initialIndex={levelVisible ? 1 : 0} infoRequest={coachPreviewRequest} infoIndex={levelVisible ? 2 : 1} labels={[...(levelVisible ? ['Din nivå'] : []), 'Idag i gruppen', ...(profile && chatVisible ? ['Info från tränarna'] : []), ...(profile ? ['Peppflödet'] : [])]} regionLabel="Din nivå, gruppens läge, tränarinfo och peppflöde">
+      <SwimmerHeroCarousel className="home-hero-carousel" shortLabels={levelVisible ? ['Min nivå','Gruppen'] : ['Gruppen']}
+        enabled={levelVisible} initialIndex={levelVisible ? 1 : 0} labels={levelVisible ? ['Din nivå','Idag i gruppen'] : ['Idag i gruppen']} regionLabel="Din nivå och gruppens läge">
       {levelVisible && <RewardCard key={`level-${profile.id}`} points={points} onCommunity={onCommunity} onEmblemTap={!profile.isTestProfile ? tapEmblem : undefined} featured />}
       <section key="today" className={`mood-hero ${energized ? 'energized' : ''} ${contextClass}${themeClass}`}>
         {swimmerThemesEnabled && swimmerTheme === 'halloween' && <div className="halloween-decor" aria-hidden="true"><span className="halloween-web">🕸️</span><span className="halloween-spider">🕷️</span><span className="halloween-pumpkin pumpkin-left">🎃</span><span className="halloween-pumpkin pumpkin-right">🎃</span></div>}
         {winterActive && <WinterHeroDecor animate={swimmerEffects} />}
-        {profile && (chatVisible || unreadTrainerMessage) && <CoachLetterBadge code={code} chat={communityPreview?.openChat}
-          profileId={profile.id} privateNotice={unreadTrainerMessage} onOpenPrivate={openTrainerNotice}
-          onOpen={() => setCoachPreviewRequest(value => value + 1)} />}
         <div className={`mood-hero-heading${nextCompetitionLogo ? ' has-competition-logo' : ''}`}>
           <div>
             <p className="eyebrow light">Idag i gruppen</p>
@@ -1586,8 +1574,6 @@ function Home({ qualificationCard, meetCard, flightRecord, groupChat, quizzes, o
         </div>}
         {christmasActive && <ChristmasHeroDecor animate={swimmerEffects} />}
       </section>
-      {profile && chatVisible && <OpenChatCard key={`coach-info-${profile.id}`} code={code} setData={setCommunityPreview} data={communityPreview} error={communityPreviewError} onOpen={onCommunityChat || onCommunity} />}
-      {profile && <OpenChatCard key="pep-feed" data={communityPreview} error={communityPreviewError} channel="pep" onOpen={onCommunity} />}
       </SwimmerHeroCarousel>
       {profile && <SwimmerHeroCarousel enabled shortLabels={['Historik', 'Idag', 'Mina tider']} initialIndex={1}
         labels={['Tidigare dagar', 'Idag', 'Registrera en tid']} regionLabel="Incheckning och tider" className="home-actions-carousel">
@@ -1611,7 +1597,6 @@ function Home({ qualificationCard, meetCard, flightRecord, groupChat, quizzes, o
       {profile && responses.some((item) => item.profileId === profile.id && dateKey(responseDate(item)) === todayKey()) && <DailyProgressCard responses={responses.filter((item) => item.profileId === profile.id)} />}
 
       {profile && pendingDevelopmentTalk && <DevelopmentTalkCard talk={pendingDevelopmentTalk} onOpen={onTalk} />}
-      {groupChat}
       {quizzes}
       {meetCard}
       {qualificationCard}
@@ -1642,7 +1627,7 @@ function StrengthProgramCard({ training, onOpen, programType = 'strength' }) {
   return <section className="strength-program-card swimmer-program-shortcut"><span className="swimmer-program-shortcut-icon" aria-hidden="true">{kind.icon}</span><div><p className="swimmer-program-shortcut-type">{kind.title}</p><h3>{assignment.program.title}</h3></div><button type="button" className="primary-button" aria-label={`Öppna ${kind.name}: ${assignment.program.title}`} onClick={onOpen}>Öppna →</button></section>
 }
 
-function SwimmerHeroCarousel({ children, enabled, initialIndex = 0, infoRequest, infoIndex = 1, labels = ['Idag i gruppen', 'Info från tränarna'], regionLabel = 'Gruppens läge och tränarinfo', className = '', shortLabels = labels }) {
+function SwimmerHeroCarousel({ children, enabled, initialIndex = 0, labels, regionLabel, className = '', shortLabels = labels }) {
   const track = useRef(null)
   const activeRef = useRef(initialIndex)
   const activeKey = useRef(null)
@@ -1685,7 +1670,6 @@ function SwimmerHeroCarousel({ children, enabled, initialIndex = 0, infoRequest,
     observer.observe(element)
     return () => observer.disconnect()
   }, [enabled, initialIndex, slideKeys])
-  useEffect(() => { if (enabled && infoRequest > 0) goTo(infoIndex) }, [infoRequest, enabled, infoIndex])
   return <div className={`swimmer-hero-carousel ${className}`} role="region" aria-label={regionLabel} aria-roledescription="karusell">
     <div className="swimmer-hero-track" ref={track} tabIndex={enabled ? 0 : -1} onScroll={(event) => {
       if (!enabled || !slideStep.current || slideStep.current !== event.currentTarget.children[1]?.offsetLeft) return
@@ -1704,72 +1688,6 @@ function SwimmerHeroCarousel({ children, enabled, initialIndex = 0, infoRequest,
       <span className="sr-only" aria-live="polite">{labels[active]}</span>
     </div>}
   </div>
-}
-
-const HomeInfoImages = React.lazy(() => import('./coach-info-images.jsx').then(module => ({ default: module.InfoImages })))
-
-function OpenChatCard({ data, code, setData, error = false, onOpen, channel = 'coach' }) {
-  const chat = data?.openChat
-  const isPep = channel === 'pep'
-  const messages = useMemo(() => {
-    if (isPep) return (data?.items || []).slice(0, 2)
-    const announcements = (chat?.messages || []).filter(item => item.senderRole === 'coach').slice(-2).reverse()
-    const privateMessage = data?.trainerPrivate?.[0]
-    return privateMessage ? [privateMessage, ...announcements.slice(0, 1)] : announcements
-  }, [data, chat, isPep])
-  const preview = useRef(null)
-  const trackViews = !isPep && Boolean(chat?.enabled && setData)
-  useOpenChatEngagement({ active: trackViews, messages, scroller: preview, code, request: apiRequest, setData })
-  const background = chatBackgroundUrl(chat?.backgroundImage || '/assets/open-chat-bg-teal.png')
-  return <section className="open-chat-card hero-coach-preview" style={{ backgroundImage: `linear-gradient(rgba(239,250,247,.88),rgba(255,253,248,.94)),url(${background})` }}>
-    <div><p className="eyebrow">{isPep ? 'Tillsammans i gruppen' : 'Från tränarna'}</p><h2>{isPep ? 'Peppflödet 🙌' : 'Info från tränarna 💬'}</h2><p>{isPep ? 'Peppa varandra, fråga och snacka simning.' : 'Träningsinfo, samlingar och hälsningar.'}</p></div>
-    {messages.length > 0 ? <div className="open-chat-preview" ref={preview}>{messages.map(item => {
-      const hasImages = !isPep && item.senderRole === 'coach' && item.imageCount > 0
-      return <article key={`${item.type || 'chat'}-${item.id}`} className={item.thread ? 'trainer-private-preview' : undefined}
-        data-important={item.important} data-open-chat-view={trackViews && item.engagement ? item.id : undefined}>
-        <span aria-hidden="true">{isPep ? (item.sender?.emoji || '🧑‍🏫') : '🧑‍🏫'}</span>
-        <div>
-          {item.important && <b className="important-badge">Viktigt</b>}
-          <strong className={item.thread ? 'trainer-private-label' : undefined}>{item.thread ? '🔒 Privat till dig · Tränare' : item.sender?.displayName || 'Tränare'}</strong>
-          {(!hasImages || item.content !== infoImageLabel(item.imageCount)) && <p>{item.content}</p>}
-          <div className="open-chat-preview-meta">
-            <small>{formatFeedDate(item.createdAt)}</small>
-            {item.thread && <button type="button" className="text-button trainer-preview-open" aria-haspopup="dialog" onClick={() => onOpen?.(item.thread)}>Öppna dialog →</button>}
-            {!isPep && item.engagement && <small className="open-chat-preview-seen" aria-label={`Sett av ${item.engagement.seenCount} simmare`}>Sett av {item.engagement.seenCount}</small>}
-          </div>
-        </div>
-        {hasImages && <React.Suspense fallback={<div className="info-home-thumbnail" />}>
-          <HomeInfoImages item={item} code={code} request={apiRequest} active compact />
-        </React.Suspense>}
-      </article>
-    })}</div> : <p className="open-chat-empty" role="status">{error ? 'Kunde inte hämta meddelanden just nu.' : !chat ? 'Laddar meddelanden…' : isPep ? 'Bli först med en hälsning till gruppen!' : 'Inga meddelanden från tränarna ännu.'}</p>}
-    <button type="button" className="primary-button" onClick={() => onOpen?.()}>{isPep ? 'Öppna peppflödet →' : 'Öppna tränarinfo →'}</button>
-    <small>{isPep ? 'Öppen kanal · alla i klubben kan läsa.' : <>Läs hela meddelanden och {chat?.coachOnly ? 'följ informationen från tränarna.' : 'ställ en fråga.'}</>}</small>
-  </section>
-}
-
-function CoachLetterBadge({ code, chat, profileId, privateNotice, onOpenPrivate, onOpen }) {
-  const [hasMessage, setHasMessage] = useState(false)
-  const [messageKey, setMessageKey] = useState('')
-  const [readKey, setReadKey] = useState('')
-  const opened = Boolean(messageKey && messageKey === readKey)
-  useEffect(() => {
-    const latest = latestCoachMessageId(chat?.messages)
-    setHasMessage(Boolean(latest)); setMessageKey(latest)
-    try { setReadKey(localStorage.getItem(coachInfoReadKey(profileId)) || '') } catch { setReadKey('') }
-  }, [chat, profileId])
-  if (!privateNotice && (!hasMessage || opened)) return null
-  const label = privateNotice ? 'Nytt privat meddelande från tränarna – öppna' : 'Nytt meddelande från tränarna – öppna'
-  const open = () => {
-    if (privateNotice) { onOpenPrivate(privateNotice); return }
-    if (!opened && messageKey) {
-      setReadKey(messageKey)
-      markCoachMessageRead(window.localStorage, profileId, messageKey)
-      void apiRequest('/api/points', code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'coach-info-opened', sourceKey: messageKey }) }).catch(() => {})
-    }
-    onOpen()
-  }
-  return <button type="button" className="coach-letter-badge" onClick={open} aria-label={label} title={label}><span className="coach-letter-envelope" aria-hidden="true"><svg viewBox="0 0 48 36" focusable="false"><rect x="2" y="2" width="44" height="32" rx="5" fill="#ffdc59" stroke="#b77916" strokeWidth="2" /><path d="M3 30 18 17M45 30 30 17" fill="none" stroke="#d79928" strokeWidth="2" /><path d="m3 5 18 15a5 5 0 0 0 6 0L45 5" fill="#ffe995" stroke="#b77916" strokeWidth="2" strokeLinejoin="round" /></svg></span></button>
 }
 
 function CompetitionSignupCard({ competitions = [], onOpen }) {

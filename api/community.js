@@ -10,7 +10,7 @@ import { coachFromRequest } from '../server/coach-auth.js'
 import { queueMessagePush } from '../server/web-push.js'
 import { loadPrivateChatReplies, saveLinkedPrivateReply } from '../server/private-chat-replies.js'
 import { proposePrivateReply } from '../server/private-reply-ai.js'
-import { loadCommunityPreview, loadCoachMessageCount } from '../server/community-preview.js'
+import { latestAnnouncement, loadCommunityPreview, loadCoachMessageCount } from '../server/community-preview.js'
 import { loadTrainerPrivateMessages, loadTrainerThread, sendTrainerThreadMessage, privateAlbumOwner } from '../server/trainer-private-threads.js'
 import { loadInfoChannel, loadCoachInbox } from '../server/community-channels.js'
 import { loadOpenChatReadDetails, parseOpenChatEngagement, saveOpenChatEngagement } from '../server/open-chat-engagement.js'
@@ -417,6 +417,10 @@ export default async function handler(request, response) {
         const details = await loadOpenChatReadDetails(request.query.openChatReadDetails)
         if (!details) return sendJson(response, 404, { error: 'Gruppmeddelandet kunde inte hittas.' })
         return sendJson(response, 200, details)
+      }
+      if (request.query?.openChat === 'latest' && role === 'swimmer') {
+        response.setHeader('Cache-Control', 'private, no-store')
+        return sendJson(response, 200, await latestAnnouncement(webappSettings, profile))
       }
       if (request.query?.openChat) return sendJson(response, 200, await loadInfoChannel(webappSettings, role, profile))
       if (request.query?.messageCount === 'true') {

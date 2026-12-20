@@ -83,3 +83,29 @@ test('message counts reject swimmers and anonymous callers before database acces
   for(const code of ['swimmer-fixture',''])assert.equal((await call({messageCount:'true'},code)).code,403)
   assert.equal((await call({preview:'true'},'','')).code,403)
 })
+
+test('swimmer shortcut reads just one permitted announcement, without albums or receipts', async t=>{
+  const queries=[]
+  let group='junior'
+  t.mock.method(globalThis,'fetch',async raw=>{
+    const url=new URL(raw), table=url.pathname.split('/').at(-1)
+    if(table==='profile_sessions') return json([{profile_id:id}])
+    if(table==='profiles') return json([{id,training_group:'junior'}])
+    if(table==='app_settings') return json([{chat:{enabled:true}}])
+    if(table==='profile_daily_activity'||table==='point_events') return json([])
+    queries.push(url)
+    return json([{id,content:'Samling',target_groups:[group],image_count:24,important:true}])
+  })
+  const response=await call({openChat:'latest'})
+  assert.equal(response.code,200)
+  assert.equal(response.data.latest.content,'Samling')
+  assert.equal(response.data.latest.imageCount,24)
+  assert.equal(queries.length,1)
+  assert.match(queries[0].pathname,/open_chat_messages$/)
+  assert.equal(queries[0].searchParams.get('limit'),'1')
+  assert.match(queries[0].searchParams.get('and'),/junior/)
+  assert.equal(queries[0].searchParams.get('sender_role'),'eq.coach')
+  assert.equal(queries[0].searchParams.get('visibility'),'neq.coaches')
+  group='other'
+  assert.equal((await call({openChat:'latest'})).data.latest,null)
+})

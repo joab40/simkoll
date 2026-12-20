@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { apiRequest } from './api-request.js'
 import ChatReadDialog from './chat-read-dialog.jsx'
 import { formatFeedDate } from './community-date.js'
@@ -51,7 +51,7 @@ function mergeMessages(previous, next) {
   return [...byId.values()].sort((a, b) => (a.seq ?? Infinity) - (b.seq ?? Infinity))
 }
 
-function GroupDirectory({ groups, selectedId, onSelect }) {
+export function GroupDirectory({ groups, selectedId, onSelect }) {
   return <ul className="group-chat-directory" aria-label="Dina grupper">
     {groups.map(group => <li key={group.id}>
       <button type="button" className="group-chat-row" aria-pressed={selectedId === group.id} onClick={() => onSelect(group.id)}>
@@ -63,7 +63,7 @@ function GroupDirectory({ groups, selectedId, onSelect }) {
   </ul>
 }
 
-function GroupThread({ code, request, groupId, created, onRead, onManage, onBack, onUnavailable }) {
+export function GroupThread({ code, request, groupId, created, onRead, onManage, onBack, onUnavailable }) {
   const [room, setRoom] = useState(() => created?.id === groupId ? created : null)
   const [messages, setMessages] = useState([])
   const [older, setOlder] = useState(false)
@@ -410,46 +410,6 @@ export function CoachGroupChats({ code, accountId, request, channel, target, onT
         : selected ? <GroupThread key={selected} created={created} code={code} groupId={selected} request={request} onBack={closeThread}
           onManage={room => { setEditing({ room }); setStatus('') }} onRead={channel.onRead} onUnavailable={update} />
         : groups.length > 0 && <div className="group-chat-state group-chat-coach-placeholder">Välj en grupp för att öppna chatten.</div>}
-    </div>}
-  </section>
-}
-
-export function SwimmerGroupChat({ code, request = apiRequest, target, onTargetHandled }) {
-  const channel = useGroupChats(code, request)
-  const groups = channel.data?.groups ?? []
-  const unread = unreadGroupMessages(groups)
-  const [expanded, setExpanded] = useState(Boolean(target))
-  const [selected, setSelected] = useState(target?.id ?? '')
-  const region = useId()
-  const card = useRef(null)
-  useEffect(() => {
-    if (!target) return
-    setExpanded(true)
-    setSelected(target.id)
-    onTargetHandled?.(target)
-    card.current?.scrollIntoView({ block: 'start' })
-  }, [target, onTargetHandled])
-  if (!groups.length && !target && (!expanded || !selected)) return null
-  const summary = groups.length === 1 ? groups[0].name : groups.length ? `${groups.length} grupper` : 'Öppna gruppen'
-
-  return <section className="swimmer-group-chat" data-unread={unread > 0} ref={card} aria-label="Gruppchatt">
-    <button className="swimmer-group-toggle" type="button" aria-expanded={expanded} aria-controls={region} onClick={() => {
-      if (!expanded) {
-        if (groups.length === 1) setSelected(groups[0].id)
-        else if (!groups.some(group => group.id === selected)) setSelected('')
-      }
-      setExpanded(value => !value)
-    }}>
-      <span className="group-chat-icon" aria-hidden="true">💬</span>
-      <span className="group-chat-row-name"><strong>Gruppchatt</strong><small>{summary}</small></span>
-      <span className="swimmer-group-status" aria-live="polite">{unread > 0 && <strong className="group-chat-unread">{unreadLabel(unread)} {unread === 1 ? 'meddelande' : 'meddelanden'}</strong>}</span>
-      <span className="swimmer-group-chevron" aria-hidden="true" />
-    </button>
-    {expanded && <div className="swimmer-group-content" id={region}>
-      {(groups.length > 1 || !selected) && <GroupDirectory groups={groups} selectedId={selected} onSelect={setSelected} />}
-      {selected && <GroupThread key={selected} code={code} request={request} groupId={selected}
-        onRead={channel.onRead} onUnavailable={() => { setSelected(''); void channel.refresh({ force: true }).catch(() => {}) }} />}
-      {channel.error && <p className="group-chat-error" role="status">{channel.error}</p>}
     </div>}
   </section>
 }

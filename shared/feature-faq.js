@@ -29,7 +29,7 @@ export const FEATURE_FAQ = [
     'Frågan, den senaste dialogen och relevanta uppgifter skickas till språkmodellen via OpenAI API. Assistenten kan läsa egna uppgifter och förklara funktioner. Den kan inte ändra en anmälan eller läsa tränarens privata anteckningar. Kontrollera viktiga besked med tränaren.',
   ] },
   { id: 'home-cards', roles: ['swimmer'], section: 'checkin', question: 'Hur byter jag kort och hittar nästa pass?', answer: [
-    'Svep eller tryck på namnet under kortet. Gruppen visar dagens läge. Tränarinfo, Pepp och Min nivå visas när de är tillgängliga. Under incheckningen väljer du Historik, Idag eller Mina tider.',
+    'Svep eller tryck på namnet under kortet. Gruppen visar dagens läge. Du kan också se Min nivå. Öppna Meddelanden högst upp för Tränarinfo och Peppflöde. Under incheckningen väljer du Historik, Idag eller Mina tider.',
     'Fråga ”När och var är nästa simpass?” och jämför med Veckoplanering. Ett publicerat pass kan finnas även om du inte valt det själv. Dagens pass visar upplägget efter dagens incheckning.',
   ] },
   { id: 'attendance-summary', section: 'diary', question: 'Hur räknas min närvaro och närvaroprocent?', answer: [
@@ -69,13 +69,13 @@ export const FEATURE_FAQ = [
     'Fråga tränarassistenten ”Vilka har inte bekräftat det senaste viktiga meddelandet?” för senaste utskicket med bekräftelsekrav i Tränarinfo till ditt urval. Öppna den privata dialogen för att följa upp ett privat meddelande.',
   ] },
   { id: 'coach-info-album', section: 'messages', question: 'Hur ser jag bilder i Tränarinfo och privata meddelanden?', answer: [
-    'Tryck på bilden i kortet Tränarinfo på startsidan eller öppna meddelandet och tryck på bilden i dialogen. Ett plustecken med en siffra visar hur många fler bilder det finns. Svep åt sidan eller använd Föregående och Nästa. Välj Ladda ner för att spara bilden som visas.',
+    'Öppna Meddelanden → Tränarinfo och tryck på bilden i chatten eller i din privata dialog. Ett plustecken med en siffra visar hur många fler bilder det finns. Svep åt sidan eller använd Föregående och Nästa. Välj Ladda ner för att spara bilden som visas.',
   ], coachAnswer: [
     'Välj Bild eller klistra in upp till 24 bilder i Tränarinfo eller i en privat dialog. För en enskild simmare väljer du Privat och sedan simmarens namn. Kontrollera mottagarna och tryck på Skicka. Håll vyn öppen tills uppladdningen är klar. Alla bilder hör till ett meddelande med en gemensam notis.',
     'Klockan bredvid Bild markerar meddelandet som viktigt och ber mottagarna bekräfta. I en privat dialog går notisen bara till simmaren om privata notiser är aktiverade. På mobiler med stöd för funktionen begär Simkoll två korta vibrationer. På iPhone styr mobilens inställningar. Valet återställs när meddelandet skickats.',
   ] },
   { id: 'group-chat', section: 'messages', question: 'Var hittar jag gruppchatten för läger och tävling?', answer: [
-    'När du är med i en grupp visas gruppkortet mellan Din status idag och Dagens pass. Öppna kortet och välj gruppen. Olästa meddelanden markeras även när kortet är stängt.',
+    'Tryck på Meddelanden högst upp på startsidan och välj Grupper. Fliken visas när du är med i en gruppchatt. Är du med i flera väljer du grupp i listan. Olästa meddelanden markeras på startsidan.',
     'Meddelanden i gruppen kan läsas av gruppens deltagare. Be tränaren kontrollera medlemskapet om du saknar gruppen. Assistenten kan förklara funktionen men läser inte gruppchatten.',
   ] },
   { id: 'swimmer-quiz', section: 'messages', question: 'Hur fungerar quiz och livequiz?', answer: [
@@ -180,7 +180,7 @@ export const FEATURE_FAQ = [
     'Kortet Rapporterad sjukdom under Veckan räknar både vanliga Sjuk-incheckningar och dagsvaret Jag känner mig sjuk, högst en gång per simmare och aktivitetsdag. Lite känningar visas separat och räknas inte som sjukdagar. Det är egna rapporter, inte medicinskt bekräftad sjukdom.',
   ] },
   { id: 'swimmer-menu', section: 'checkin', question: 'Var hittar jag program, grenar och hjälp i simmarvyn?', answer: [
-    'På datorn finns Veckoplanering, Min träningsdagbok och Mina mål som genvägar i toppmenyn. Under Mer ligger Mitt styrkeprogram, Mina landträningsprogram, Mina grenar, Peppflödet, FAQ och Info & villkor. Din profil öppnas med namnknappen bredvid. På mindre skärmar öppnar Meny hela navigationen. Vilka profilval som finns beror på inloggning och aktiverade funktioner.',
+    'På datorn finns Veckoplanering, Min träningsdagbok och Mina mål som genvägar i toppmenyn. Under Mer ligger Mitt styrkeprogram, Mina landträningsprogram, Mina grenar, Meddelanden, FAQ och Info & villkor. Din profil öppnas med namnknappen bredvid. På mindre skärmar öppnar Meny hela navigationen. Vilka profilval som finns beror på inloggning och aktiverade funktioner.',
   ] },
   { id: 'checkin', section: 'checkin', question: 'Checka in och följ upp passet', answer: [
     'Välj Checka in och svara på hur det känns idag. Välj om du ska träna, har tränat, tävlar, vilar eller är sjuk. ”Jag ska träna” är en avsikt, inte ett genomfört pass. Efter träningen lämnar du en efterrapport för rätt aktivitet och pass.',
@@ -329,10 +329,10 @@ export const FEATURE_FAQ = [
     'Öppna utvecklingssamtalet går till exakt det samtalet för läsning och redigering. Spara där och välj Tillbaka till simmarkortet, eller Uppdatera i kortet. Läsfel skiljs från att överenskommelse saknas. Kortet visar inga interna anteckningar och skapar varken AI-analys eller nya mål.',
   ] },
   { id: 'coach-info-views', section: 'messages', question: 'Hur räknas visningar av tränarmeddelanden?', answer: [
-    'Sett av visar hur många simmarprofiler som har haft det gemensamma tränarmeddelandet synligt. Visning i startkortet och i Info från tränarna använder samma räknare. Varje profil räknas en gång per meddelande.',
+    'Sett av visar hur många simmarprofiler som har haft det gemensamma tränarmeddelandet synligt. Förhandsvisningen på startsidan räknas inte. Öppna Meddelanden → Tränarinfo för att läsa hela meddelandet. Varje profil räknas en gång per meddelande.',
   ] },
   { id: 'private-reply', section: 'messages', question: 'Privata svar i Info från tränarna', answer: [
-    'Tränaren kan klicka på simmarens meddelande och skriva ett privat svar inbakat under det i samma chattfönster. Svaret märks med 🔒 och visas för mottagaren och tränarna, inte övriga simmare. Simmaren kan även läsa det under privata meddelanden. Tränarens vanliga skrivfält längst ner skickar fortfarande till gruppen.',
+    'Tränaren kan klicka på simmarens meddelande och skriva ett privat svar inbakat under det i samma chattfönster. Svaret märks med 🔒 och visas för mottagaren och tränarna, inte övriga simmare. Simmaren hittar också dialogen under Meddelanden → Tränarinfo → Privat. Tränarens vanliga skrivfält längst ner skickar fortfarande till gruppen.',
   ], coachAnswer: [
     'Skriv själv eller välj Föreslå svar med AI. Valt meddelande, ditt utkast och relevant hjälp-, pass-, tävlings- och tränarinfo för simmarens grupp skickas då till OpenAI. Andra simmares privata svar, sömn och interna tränaranteckningar ingår inte. Granska källor och kontrollpunkter. Använd förslaget ändrar bara svarstexten; Skicka privat skickar. AI kan ha fel och följer klubbens AI-inställning och budget.',
   ] },

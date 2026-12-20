@@ -8,6 +8,7 @@ test('desktop has three primary links and retains every other existing destinati
   assert.deepEqual(items.filter(item => item.primary).map(item => item.key), ['planning', 'diary', 'goals'])
   assert.deepEqual(items.filter(item => !item.primary).map(item => item.key), ['strength', 'dryland', 'competitions', 'community', 'feedback', 'help', 'legal'])
   assert.equal(new Set(items.map(item => item.key)).size, items.length)
+  assert.equal(items.find(item => item.key === 'community').label, 'Meddelanden')
 })
 
 test('profile and planning visibility rules are unchanged and menu definitions are not mutable', () => {

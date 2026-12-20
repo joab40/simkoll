@@ -3,18 +3,12 @@
   --chat-wash: #edf5f2;
   --chat-own: #dbeee9;
   --chat-pad: clamp(12px, 2.4vw, 22px);
-  --chat-height: clamp(360px, calc(100svh - 160px), 46rem);
 }
-.swimmer-chat-page.pep-channel-page { --chat-height: clamp(360px, calc(100svh - 215px), 46rem); }
-.swimmer-chat-page .coach-info-header .back-button { width: 44px; height: 44px; }
-.swimmer-chat-page .feed-tabs { margin-top: 16px; border: 1px solid var(--chat-edge); border-radius: 14px; }
-.swimmer-chat-page .feed-tabs button { min-height: 42px; padding: 7px 6px; font-size: 13px; color: #45636b; }
-.swimmer-chat-page .feed-tabs button.active { color: var(--teal); }
 .swimmer-chat-page .swimmer-message-channel {
   position: relative;
   display: flex;
   flex-direction: column;
-  height: var(--chat-height);
+  flex: 1;
   min-height: 0;
   padding: 0;
   margin: 14px 0 0;
@@ -169,8 +163,71 @@
 .swimmer-chat-page .kudos-panel textarea { min-height: 44px; font-size: 16px; }
 .swimmer-chat-page :is(button, summary):focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
 
-@media (max-width: 640px) {
-  .swimmer-chat-page { --chat-height: clamp(320px, calc(100svh - 135px), 46rem); }
-  .swimmer-chat-page.pep-channel-page { --chat-height: clamp(320px, calc(100svh - 190px), 46rem); }
-  .swimmer-chat-page .swimmer-message-channel { border-radius: 18px; }
+/* One compact shortcut above the swimmer dashboard. */
+.swim-inbox-card {
+  display:flex; align-items:center; gap:12px; width:min(100% - 32px,1060px);
+  margin:16px auto 0; padding:12px 14px; text-align:left; font:inherit;
+  border:1px solid #c8dfda; border-radius:19px; background:#fff; color:var(--teal);
+  box-shadow:0 3px 10px #103d3c06; cursor:pointer;
+}
+.swim-inbox-card + .home { padding-top:14px; }
+.swim-inbox-card:hover { border-color:var(--teal); }
+.swim-inbox-icon,.swim-inbox-back {
+  display:grid; place-items:center; flex:none; width:44px; height:44px;
+  background:#e2f4ee; color:var(--teal); border:0; border-radius:14px;
+}
+.swim-inbox-icon svg { width:26px; }
+.swim-inbox-text { display:grid; min-width:0; flex:1; gap:3px; }
+.swim-inbox-text strong { color:var(--ink); font-size:17px; }
+.swim-inbox-text small { font-size:14px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.swim-inbox-new,.swim-channels b {
+  font-size:12px; padding:4px 8px; border-radius:16px; background:var(--lime); color:var(--ink);
+}
+
+/* Only the message log scrolls. Leave the back arrow and composer in view. */
+.app-shell.messages-open { min-height:0; height:100vh; height:100dvh; overflow:hidden; }
+.swim-inbox {
+  position:fixed; inset:0 0 auto; height:100dvh;
+  display:flex; flex-direction:column; min-height:0;
+  width:min(100%,1060px); margin:0 auto; padding-top:env(safe-area-inset-top);
+  background:var(--paper); color:var(--ink);
+}
+.swim-inbox-heading { display:flex; align-items:center; gap:12px; padding:10px 14px; }
+.swim-inbox-heading h1 { margin:0; flex:1; font-size:clamp(20px,4.7vw,25px); letter-spacing:-.04em; }
+.swim-private {
+  font:inherit; font-weight:700; font-size:14px; background:transparent; color:var(--teal);
+  border:1px solid var(--chat-edge); border-radius:12px; padding:0 11px; min-height:42px;
+}
+.swim-private b { color:#b53d19; }
+.swim-channels { display:flex; padding:0 10px; border-bottom:1px solid var(--chat-edge); }
+.swim-channels button {
+  flex:1; font:inherit; font-weight:700; font-size:clamp(13px,3.8vw,16px);
+  padding:0 2px; min-height:44px; color:var(--muted); background:none; border:0;
+  border-bottom:3px solid transparent;
+}
+.swim-inbox-heading button,.swim-channels button { cursor:pointer; }
+.swim-channels button[aria-pressed=true] { border-color:var(--teal); color:var(--teal); }
+.swim-channels b { margin-left:4px; padding:2px 6px; }
+.swim-channel:not([hidden]) { display:flex; flex-direction:column; min-height:0; flex:1; }
+.swim-channel-scroll:not([hidden]) { overflow:auto; overscroll-behavior:contain; min-height:0; flex:1; padding:12px; }
+.swim-inbox .swimmer-message-channel,.swim-inbox .swimmer-group-chat {
+  flex:1; min-height:0; height:auto; max-height:none; margin:0; border:0; border-radius:0;
+}
+.swim-inbox .swimmer-group-chat { display:flex; flex-direction:column; padding-bottom:env(safe-area-inset-bottom); }
+.swim-inbox .group-chat-thread { flex:1; min-height:0; height:auto; border:0; border-radius:0; }
+.swim-inbox .group-chat-thread-heading { padding:9px 16px; }
+.swim-inbox .open-chat-messages,.swim-inbox .pep-modern-messages { flex:1; min-height:0; max-height:none; }
+.swim-inbox .swimmer-message-channel :is(.open-chat-heading,.pep-modern-heading) { padding:7px 14px; gap:8px; }
+.swim-inbox .pep-modern-heading strong { display:none; }
+.swim-inbox .important-pin { width:calc(100% - 20px); margin:7px 10px; padding:9px 12px; }
+.swim-inbox .group-chat-directory { display:grid; gap:9px; }
+.swim-inbox .trainer-thread-list { background:var(--chat-wash); }
+.swim-inbox .trainer-thread-list .trainer-thread-open { margin:0 0 8px; padding:14px; font-size:16px; }
+.swim-inbox .trainer-thread-open small { margin-top:5px; }
+@media (max-height:500px) {
+  .swim-inbox-heading { padding:2px 10px; }
+  .swim-inbox-heading h1 { font-size:19px; }
+  .swim-channels button { min-height:36px; }
+  .swim-inbox .swimmer-message-channel :is(.open-chat-heading,.pep-modern-heading) { padding-block:4px; }
+  .swim-inbox :is(.channel-heading-icon,.pep-modern-heading > span,.important-pin > span > span) { display:none; }
 }

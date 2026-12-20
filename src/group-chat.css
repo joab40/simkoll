@@ -15,7 +15,7 @@
 .group-chat-workspace { display: grid; grid-template-columns: minmax(185px, .34fr) minmax(0, 1fr); align-items: start; gap: 13px; margin-top: 15px; }
 .group-chat-directory, .group-chat-log { margin: 0; padding: 0; list-style: none; }
 .group-chat-directory { display: grid; gap: 6px; }
-.group-chat-row, .swimmer-group-toggle { display: flex; align-items: center; gap: 10px; text-align: left; width: 100%; color: var(--group-ink); cursor: pointer; font: inherit; }
+.group-chat-row { display: flex; align-items: center; gap: 10px; text-align: left; width: 100%; color: var(--group-ink); cursor: pointer; font: inherit; }
 .group-chat-row { min-height: 58px; padding: 8px 9px; border: 1px solid var(--group-line); border-radius: 11px; background: #fff; }
 .group-chat-row:hover, .group-chat-row[aria-pressed="true"] { background: #e7f4ef; border-color: #9dc9bf; }
 .group-chat-icon { flex: 0 0 33px; height: 33px; display: grid; place-items: center; background: #d9efea; border-radius: 10px; font-size: .93rem; }
@@ -87,17 +87,6 @@
 .group-chat-editor-actions .group-chat-delete { margin-inline-start: auto; color: #9c3d37; }
 
 .swimmer-group-chat { margin-top: 18px; overflow: hidden; background: #f4fbf8; }
-.swimmer-group-chat[data-unread="true"] { border-color: #dabb71; background: #fff8df; }
-.swimmer-group-toggle { min-height: 70px; padding: 12px clamp(11px, 2.5vw, 22px); border: 0; background: transparent; }
-.swimmer-group-toggle > .group-chat-icon { flex-basis: 39px; height: 39px; border-radius: 12px; }
-.swimmer-group-chat[data-unread="true"] .swimmer-group-toggle > .group-chat-icon { background: #ffebac; }
-.swimmer-group-toggle .group-chat-row-name > strong { font-size: clamp(1rem, 2vw, 1.2rem); }
-.swimmer-group-status:empty { display: none; }
-.swimmer-group-status { flex: 0 1 auto; }
-.swimmer-group-chevron { flex: 0 0 7px; height: 7px; margin-inline: 5px 4px; border: solid #23666a; border-width: 0 2px 2px 0; transform: rotate(45deg); }
-.swimmer-group-toggle[aria-expanded="true"] .swimmer-group-chevron { transform: rotate(225deg); }
-.swimmer-group-content { display: grid; gap: 8px; padding: 0 clamp(8px, 2vw, 14px) 12px; }
-.swimmer-group-content .group-chat-directory { grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); }
 .group-chat-coach :is(button,input,textarea):focus-visible, .swimmer-group-chat :is(button,input,textarea):focus-visible { outline: 2px solid #18757a; outline-offset: -2px; }
 @media (pointer: coarse) {
   .group-chat-receipt { min-height: 40px; }

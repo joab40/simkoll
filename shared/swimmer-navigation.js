@@ -4,7 +4,7 @@ const items = [
   { key: 'strength', label: 'Mitt styrkeprogram', icon: 'goal' },
   { key: 'dryland', label: 'Mina landträningsprogram', icon: 'goal' },
   { key: 'competitions', label: 'Mina grenar', icon: 'calendar' },
-  { key: 'community', label: 'Peppflödet', icon: 'heart' },
+  { key: 'community', label: 'Meddelanden', icon: 'message' },
   { key: 'goals', label: 'Mina mål', icon: 'goal', primary: true },
   { key: 'feedback', label: 'Svar från utvecklaren', icon: 'message' },
   { key: 'help', label: 'FAQ', icon: 'help', public: true },

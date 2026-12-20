@@ -1,7 +1,7 @@
 import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { apiRequest } from './api-request.js'
 import { chatBackgroundUrl } from './chat-background.js'
-import { markCoachMessageRead } from './coach-info.js'
+import { coachInfoReadKey, markCoachMessageRead } from './coach-info.js'
 import PrivateChatReply, { privateThreadKey } from './private-chat-reply.jsx'
 import { MessageConfirmation } from './message-confirmations.jsx'
 import OpenChatReadDetails from './open-chat-read-details.jsx'
@@ -51,8 +51,18 @@ const mergeChat = (current, data) => {
   return { ...data, openChat: { ...next, privateThreads, messages: [...visible, ...pending].sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt)) } }
 }
 
+export function useInfoChannel({ code, active, request, coach = false }) {
+  return useCommunityChannel({ code, channel: 'openChat=true', active, request, merge: mergeChat, refreshOnPrivateChange: coach })
+}
+
+function ManagedInfoPanel(props) {
+  const channel = useInfoChannel({ ...props, active: props.active ?? true })
+  return <InfoChannelPanel {...props} channel={channel} />
+}
+
 export default function OpenChatPanel(props) {
-  return <InfoChannelPanel key={`${props.code}:${props.coach ? 'coach' : props.profileId || 'no-profile'}`} {...props} />
+  const Panel = props.channel ? InfoChannelPanel : ManagedInfoPanel
+  return <Panel key={`${props.code}:${props.coach ? 'coach' : props.profileId || 'no-profile'}`} {...props} />
 }
 
 function audienceLabel(groups, targets) {
@@ -153,10 +163,9 @@ function InfoComposer({ code, coach, profileId, request, setChat, load, onSend, 
 
 const pageSize = 40
 
-function InfoChannelPanel({ code, trainingGroups = [], defaultTargets = null, coach = false, profileId = '', fitViewport = false, active = true, request = apiRequest, onOpenThread, isPrivateUnread, onPrivateViewed }) {
+function InfoChannelPanel({ channel, code, trainingGroups = [], defaultTargets = null, coach = false, profileId = '', fitViewport = false, active = true, request = apiRequest, onOpenThread, isPrivateUnread, onPrivateViewed }) {
   const [privateReply, setPrivateReply] = useState(null)
   const [readDetailsMessage, setReadDetailsMessage] = useState(null)
-  const channel = useCommunityChannel({ code, channel: 'openChat=true', active, request, merge: mergeChat, refreshOnPrivateChange: coach })
   const chat = channel.data?.openChat || emptyChat
   const entries = useMemo(() => {
     const messages = chat.messages.map(item => ({ key: item.id, item, activityAt: item.privateThread?.latest.createdAt || item.createdAt }))
@@ -214,9 +223,14 @@ function InfoChannelPanel({ code, trainingGroups = [], defaultTargets = null, co
   const latestCoachId = chat.messages.findLast(item => item.senderRole === 'coach' && !item.pending)?.id
   useEffect(() => {
     if (!coach && profileId && chat.enabled && active && latestCoachId) {
-      markCoachMessageRead(window.localStorage, profileId, latestCoachId)
+      try {
+        if (localStorage.getItem(coachInfoReadKey(profileId)) !== latestCoachId && markCoachMessageRead(localStorage,profileId,latestCoachId)) {
+          void request('/api/points',code,{method:'POST',headers:{'Content-Type':'application/json'},
+            body:JSON.stringify({action:'coach-info-opened',sourceKey:latestCoachId})}).catch(()=>{})
+        }
+      } catch { /* Storage can be disabled. Reading the chat still works. */ }
     }
-  }, [coach, profileId, chat.enabled, active, latestCoachId])
+  }, [coach, profileId, chat.enabled, active, latestCoachId, code, request])
   useLayoutEffect(() => {
     if (!active || channel.loading) return
     const ids = new Set(entries.map(entry => entry.key))

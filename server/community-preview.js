@@ -3,6 +3,18 @@ import { supabaseRequest } from './supabase.js'
 import { loadTrainerPrivateMessages } from './trainer-private-threads.js'
 import { loadOpenChatEngagement } from './open-chat-engagement.js'
 
+// The home shortcut needs one announcement, without albums or read receipts.
+export async function latestAnnouncement(settings, profile, read = supabaseRequest) {
+  if (!profile || settings.openChat?.enabled !== true) return { latest: null }
+  const scope = infoAudienceQuery(profile.training_group)
+  const result = await read('open_chat_messages?deleted_at=is.null&sender_role=eq.coach&visibility=neq.coaches'+scope+
+    '&select=id,content,important,target_groups,image_count,created_at&order=created_at.desc,id.desc&limit=1')
+  if (!result.ok) throw new Error('Coach preview unavailable')
+  const [row] = await result.json()
+  if (!row || !receivesInfo(row.target_groups,profile.training_group)) return { latest: null }
+  return { latest: { id:row.id, content:(row.content || '').slice(0,120), important:row.important===true, imageCount:row.image_count, createdAt:row.created_at } }
+}
+
 export async function loadCommunityPreview(settings, templates, { profileId = null, trainingGroup, read = supabaseRequest } = {}) {
   const chat = settings.openChat || {}
   const [postsResult, pepResult, chatResult, privateMessages] = await Promise.all([

@@ -1,7 +1,9 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { apiRequest } from './api-request.js'
 import { ImportantMessages } from './message-confirmations.jsx'
-import OpenChatPanel from './open-chat-panel.jsx'
+import { coachInfoReadKey } from './coach-info.js'
+import { GroupDirectory, GroupThread, unreadGroupMessages, useGroupChats } from './group-chat.jsx'
+import OpenChatPanel, { useInfoChannel } from './open-chat-panel.jsx'
 import PrivateChatReply, { privateThreadKey } from './private-chat-reply.jsx'
 import PeppChannelPanel from './pepp-channel.jsx'
 import ChatEmojiPicker from './chat-emoji-picker.jsx'
@@ -34,58 +36,132 @@ function ChannelPlaceholder({ label, channel }) {
   </section>
 }
 
-function ChatPageHeading({ title, onBack, points }) {
-  return <header className="coach-info-header">
-    <button type="button" className="back-button" onClick={onBack} aria-label="Tillbaka">←</button>
-    <h1>{title}</h1>
-    {points?.current && <small className="pep-points">{points.current.emoji} {points.total} p</small>}
-  </header>
+export const isMessageScreen = screen => ['coach-info','trainer-inbox','community','private-messages','group-chat'].includes(screen)
+
+function MessageShortcut({latest, profileId, privateNotice, unread, prepare, navigate}) {
+  let fresh = false
+  try { fresh = !!latest && localStorage.getItem(coachInfoReadKey(profileId)) !== latest.id } catch {}
+  const hint = privateNotice ? 'Nytt privat meddelande från tränarna'
+    : unread ? (unread === 1 ? '1 oläst gruppmeddelande' : unread+' olästa gruppmeddelanden')
+    : latest ? (latest.important ? 'Viktigt · ' : '') + (latest.imageCount ? '📷 ' : '') + latest.content
+    : 'Tränarinfo och peppflöde'
+  return <button type="button" className="swim-inbox-card" onPointerEnter={prepare} onPointerDown={prepare} onFocus={prepare}
+    onClick={() => navigate('coach-info')}>
+    <span className="swim-inbox-icon"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M5 4h13a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H9l-6 4V7a3 3 0 0 1 2-3Z"/><path d="M8 9h8M8 13h5"/>
+    </svg></span>
+    <span className="swim-inbox-text"><strong>Meddelanden</strong><small>{hint}</small></span>
+    {(privateNotice || fresh || unread>0) && <b className="swim-inbox-new">Nytt</b>}
+    <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m9 5 7 7-7 7"/></svg>
+  </button>
 }
 
-export function CoachInfoPage({ code, profile, initialThread, onPrivateMessagesViewed, onBack, request = apiRequest }) {
-  const [thread, setThread] = useState(initialThread)
-  const privateChannel = useCommunityChannel({ code, request, active: Boolean(profile), channel: 'channel=trainer-private&includeConfirmations=true' })
-  const messages = privateChannel.data?.messages || noItems
-  const privateError = privateChannel.error || privateChannel.data?.privateError
-  return <main className="page-content coach-info-page swimmer-chat-page">
-    <ChatPageHeading title="Info från tränarna" onBack={onBack} />
-    <ImportantMessages code={code} request={request} channel={privateChannel}>
-      {(messages.length > 0 || privateError) && <section className="trainer-thread-list" aria-label="Privata dialoger">
-        <h2>🔒 Privata meddelanden till dig</h2>
-        {messages.slice(0, 1).map(item => <TrainerPrivateCard key={item.id} item={item} onOpen={setThread} />)}
-        {messages.length > 1 && <details><summary>Fler privata dialoger</summary>
-          {messages.slice(1).map(item => <TrainerPrivateCard key={item.id} item={item} onOpen={setThread} />)}
-        </details>}
-        {privateError && <p role="status">Kunde inte uppdatera privata meddelanden. <button type="button" className="text-button" onClick={() => privateChannel.refresh({ force: true }).catch(() => {})}>Försök igen</button></p>}
-      </section>}
-      <OpenChatPanel code={code} profileId={profile?.id} fitViewport request={request} onOpenThread={setThread} />
-      {thread && <PrivateChatReply key={privateThreadKey(thread)} thread={thread} code={code} request={request} onViewed={onPrivateMessagesViewed} onClose={() => setThread(null)} />}
-    </ImportantMessages>
-  </main>
+// iOS can shrink the visible area without resizing the layout viewport.
+function useInboxViewport(open) {
+  const panel = useRef(null)
+  useLayoutEffect(() => {
+    const viewport = window.visualViewport
+    if (!open || !viewport) return
+    const node = panel.current
+    const resize = () => {
+      if (viewport.scale !== 1) return
+      const log = node.querySelector('.swim-channel:not([hidden]) > .swimmer-message-channel :is(.open-chat-messages,.pep-modern-messages), .group-chat-scroll')
+      const atEnd = log && log.scrollHeight-log.scrollTop-log.clientHeight < 48
+      node.style.height = viewport.height+'px'
+      node.style.top = viewport.offsetTop+'px'
+      if (atEnd) log.scrollTop = log.scrollHeight
+    }
+    resize()
+    viewport.addEventListener('resize',resize)
+    viewport.addEventListener('scroll',resize)
+    return () => {
+      viewport.removeEventListener('resize',resize)
+      viewport.removeEventListener('scroll',resize)
+    }
+  },[open])
+  return panel
+}
+
+// Keep requests and recent data local to the signed-in swimmer. A preview or
+// pointer intent must never mark messages as read or mount an image gallery.
+export function SwimmerMessages({code,profile,screen,navigate,thread,onThread,groupId,privateNotice,
+  onPrivateMessagesViewed,customPepEnabled=true,request=apiRequest}) {
+  const home = screen==='home'
+  const panel = useInboxViewport(!home)
+  const info = screen==='coach-info'
+  const inbox = screen==='trainer-inbox'
+  const pep = screen==='community'
+  const privatePep = screen==='private-messages'
+  const inGroups = screen==='group-chat'
+  const preview = useCommunityChannel({code,request,channel:'openChat=latest',active:home,interval:60000})
+  const directory = useGroupChats(code,request)
+  const groups = directory.data?.groups || noItems
+  const unread = unreadGroupMessages(groups)
+  const channel = useInfoChannel({code,active:info,request})
+  const personal = useCommunityChannel({code,request,active:info || inbox,channel:'channel=trainer-private&includeConfirmations=true'})
+  const messages = personal.data?.messages || noItems
+  const prepare = () => {
+    const previous = channel.data?.openChat?.messages
+    const newer = preview.data?.latest?.id && previous && !previous.some(item=>item.id===preview.data.latest.id)
+    void channel.refresh({maxAge:newer ? 0 : 10000}).catch(()=>{})
+    void personal.refresh({maxAge:10000}).catch(()=>{})
+  }
+  if (home) return <MessageShortcut {...{unread,privateNotice,prepare,navigate}} latest={preview.data?.latest} profileId={profile.id}/>
+
+  const groupList = inGroups && groupId && groups.length>1
+  const back = () => navigate(groupList ? 'group-chat' : inbox ? 'coach-info' : privatePep ? 'community' : 'home')
+  const goGroup = () => navigate('group-chat',groups.length===1 ? groups[0].id : null)
+  return <section ref={panel} className="swimmer-chat-page swim-inbox" aria-label="Meddelanden">
+    <header className="swim-inbox-heading">
+      <button type="button" className="swim-inbox-back" onClick={back} aria-label={groupList ? 'Tillbaka till grupper' : inbox || privatePep ? 'Tillbaka' : 'Tillbaka till startsidan'}>
+        <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 12H4m7-7-7 7 7 7"/></svg>
+      </button>
+      <h1>{inbox ? 'Privata dialoger' : privatePep ? 'Privat pepp' : 'Meddelanden'}</h1>
+      {info && (messages.length>0 || privateNotice || personal.error || personal.data?.privateError) &&
+        <button type="button" className="swim-private" onClick={()=>navigate('trainer-inbox')}>Privat{privateNotice && <b aria-label="Nytt meddelande"> •</b>}</button>}
+      {pep && <button type="button" className="swim-private" onClick={()=>navigate('private-messages')}>Privat pepp</button>}
+    </header>
+    <nav className="swim-channels" aria-label="Meddelandekanaler">
+      <button type="button" aria-pressed={info || inbox} onClick={()=>navigate('coach-info')}>Tränarinfo</button>
+      <button type="button" aria-pressed={pep || privatePep} onClick={()=>navigate('community')}>Peppflöde</button>
+      {(groups.length>0 || inGroups || directory.error) && <button type="button" aria-pressed={inGroups} onClick={goGroup}>Grupper{unread>0 && <b>{unread>99 ? '99+' : unread}</b>}</button>}
+    </nav>
+    <div className="swim-channel" hidden={!info && !inbox}>
+      {(info || inbox) && personal.error && <p role="status">Privata svar och bekräftelser kunde inte hämtas. <button className="text-button" type="button" onClick={prepare}>Försök igen</button></p>}
+      <ImportantMessages code={code} request={request} channel={personal}>
+        {inbox && <section className="trainer-thread-list swim-channel-scroll" aria-label="Privata dialoger">
+          {messages.map(item => <TrainerPrivateCard key={item.id} item={item} onOpen={onThread}/>)}
+          {personal.data?.privateError && <p role="status">Kunde inte uppdatera privata meddelanden. <button type="button" className="text-button" onClick={() => personal.refresh({force:true}).catch(()=>{})}>Försök igen</button></p>}
+          {!messages.length && !personal.error && !personal.data?.privateError && <p role="status">{personal.loading?'Hämtar dialoger…':'Inga privata dialoger ännu.'}</p>}
+        </section>}
+        <div className="swim-channel" hidden={!info}>
+          <OpenChatPanel code={code} profileId={profile.id} active={info && !thread} channel={channel} request={request} onOpenThread={onThread} />
+        </div>
+        {thread && <PrivateChatReply key={privateThreadKey(thread)} thread={thread} code={code} request={request} onViewed={onPrivateMessagesViewed} onClose={() => onThread(null)} />}
+      </ImportantMessages>
+    </div>
+    <div className="swim-channel" hidden={!pep}>
+      <SwimmerClubFeed active={pep} code={code} profileId={profile.id} request={request} customPepEnabled={customPepEnabled} />
+    </div>
+    <div className="swim-channel-scroll" hidden={!privatePep}>
+      <SwimmerPrivatePep active={privatePep} code={code} profileId={profile.id} request={request} customPepEnabled={customPepEnabled} />
+    </div>
+    {inGroups && <div className="swimmer-group-chat">
+      {groupId ? <GroupThread key={groupId} code={code} request={request} groupId={groupId}
+        onRead={directory.onRead} onUnavailable={()=>{navigate('group-chat');void directory.refresh({force:true}).catch(()=>{})}}/>
+        : <div className="swim-channel-scroll">
+          {directory.error && <p role="status">Kunde inte uppdatera grupper. <button type="button" className="text-button" onClick={()=>directory.refresh().catch(()=>{})}>Försök igen</button></p>}
+          {groups.length ? <GroupDirectory groups={groups} onSelect={id=>navigate('group-chat',id)}/>
+            : !directory.error && <p role="status">{directory.loading?'Hämtar grupper…':'Du har inga aktiva gruppchattar.'}</p>}
+        </div>}
+    </div>}
+  </section>
 }
 
 function TrainerPrivateCard({ item, onOpen }) {
   return <button type="button" className="trainer-thread-open" aria-haspopup="dialog" onClick={() => onOpen(item.thread)}>
     <span>{item.important && <b className="important-badge">Viktigt</b>}{item.content}</span><small>{formatFeedDate(item.createdAt)} · Öppna dialog →</small>
   </button>
-}
-
-export function Community({ profile, code, points, customPepEnabled = true, initialView = 'group', onBack, request = apiRequest }) {
-  const [feedView, setFeedView] = useState(initialView)
-  useEffect(() => { setFeedView(initialView) }, [initialView])
-  return <main className="community-page pep-channel-page swimmer-chat-page">
-    <ChatPageHeading title="Peppflödet" points={points} onBack={onBack} />
-    <nav className="feed-tabs" aria-label="Peppkanaler">
-      <button type="button" aria-pressed={feedView === 'group'} className={feedView === 'group' ? 'active' : ''} onClick={() => setFeedView('group')}>Öppen kanal</button>
-      <button type="button" aria-pressed={feedView === 'private'} className={feedView === 'private' ? 'active' : ''} onClick={() => setFeedView('private')}>Min privata pepp</button>
-    </nav>
-    <div hidden={feedView !== 'group'}>
-      <SwimmerClubFeed active={feedView === 'group'} code={code} profileId={profile.id} request={request} customPepEnabled={customPepEnabled} />
-    </div>
-    <div hidden={feedView !== 'private'}>
-      <SwimmerPrivatePep active={feedView === 'private'} code={code} profileId={profile.id} request={request} customPepEnabled={customPepEnabled} />
-    </div>
-  </main>
 }
 
 function SwimmerClubFeed({ active, code, profileId, request, customPepEnabled }) {
