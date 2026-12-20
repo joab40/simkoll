@@ -1,3 +1,4 @@
+import { pinkStarAsset } from './pink-star-art.js'
 import { supabaseRequest, supabaseStorageRequest, supabaseStorageUrl, aiAvailability, sendJson } from './supabase.js'
 import { coachFromRequest } from './coach-auth.js'
 import { decodeExerciseImage } from './strength-images.js'
@@ -39,7 +40,8 @@ const styleComposition = {
   origami: { background:'Layer broad folded paper forms around the borders like an elegant paper seascape; keep a spacious dark petrol middle and restrained peach accents.', emblem:'Construct the actual reference symbol from folded paper planes, preserving its silhouette and character, with dimensional folds and no surrounding paper scenery.' },
 }
 export function artworkUrl(path) {
-  return pathPattern.test(path || '') ? supabaseStorageUrl(`/object/public/${bucket}/${path}`) : null
+  if (!pathPattern.test(path || '')) return null
+  return pinkStarAsset(path)?.url ?? supabaseStorageUrl(`/object/public/${bucket}/${path}`)
 }
 // Backgrounds are reusable club artwork. Emblems still belong to one emoji/level.
 // The original storage directory remains unchanged, including after its level is deleted.

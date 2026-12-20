@@ -85,3 +85,51 @@ test('selection helpers mix backgrounds/emblems independently, allow originals a
   assert(savedRewardCombination([{name:'Min favorit',backgroundId:bg,emblemId:emblem,compatible:true}],' Min favorit ',{backgroundId:bg,emblemId:emblem}))
   assert(!savedRewardCombination([{name:'Min favorit',backgroundId:bg,emblemId:emblem,compatible:true}],'Min favorit',{backgroundId:null,emblemId:emblem}))
 })
+
+test('Pink Star artwork previews are read-only and published through the normal level library',async()=>{
+  const { levelArtwork }=await import('../server/reward-art.js')
+  const { readFile }=await import('node:fs/promises')
+  const level={id:8,name:'The Pink Star Diamond',emoji:'💎'}
+  let rows=[],published
+  const read=async(path,options={})=>{
+    if(path.startsWith('reward_levels?'))return json([level])
+    if(path.startsWith('reward_level_cards?'))return json([])
+    if(path==='reward_level_art?on_conflict=id'){
+      assert.equal(options.headers.Prefer,'resolution=ignore-duplicates,return=minimal')
+      rows=JSON.parse(options.body)
+      return json(null)
+    }
+    if(path.startsWith('reward_level_art?'))return json(rows)
+    assert.equal(path,'rpc/configure_reward_level_card')
+    published=JSON.parse(options.body)
+    return json({ok:true})
+  }
+  async function library(){
+    const response=res()
+    await handleRewardCardLibrary(request(),response,{read})
+    assert.equal(response.code,200)
+    return response.data.assets
+  }
+  const assets=await library()
+  assert.equal(assets.length,6)
+  assert.equal(rows.length,0)
+  for(const item of assets){
+    assert.ok(item.compatible)
+    assert.match(item.url,/^\/pink-star\/[a-z-]+\.webp$/)
+    assert.equal((await readFile(new URL('../public'+item.url,import.meta.url))).toString('ascii',8,12),'WEBP')
+  }
+  const response=res()
+  const [background,,,star]=assets
+  await handleRewardCardLibrary(request({action:'publish-level-card',confirmed:true,sourceEmoji:level.emoji,
+    backgroundId:background.id,emblemId:star.id,expectedBackgroundId:null,expectedEmblemId:null},'head_coach','POST'),response,{read})
+  assert.equal(response.code,200)
+  assert.equal(rows.length,2)
+  assert.equal(published.p_emblem_id,star.id)
+  assert.equal((await library()).length,6)
+  const art=await levelArtwork([{...level,background_art_id:background.id,emblem_art_id:star.id}],read)
+  assert.deepEqual(art.get(8),{backgroundUrl:'/pink-star/norrsken.webp',emblemUrl:'/pink-star/pink-star.webp'})
+  level.emoji='🩷'
+  const updated=await library()
+  assert.equal(updated.find(item=>item.id===star.id).compatible,false)
+  assert.notEqual(updated[3].id,star.id)
+})

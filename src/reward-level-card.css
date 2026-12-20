@@ -61,3 +61,10 @@
 @keyframes reward-scene-drift { to { transform:scale(1.05) translate(1%,1%); } }
 @media (prefers-reduced-motion:reduce) { .reward-card *, .reward-card *::after { animation:none !important; transition:none !important; } .reward-tap-sparkles { display:none; } }
 @media (max-width:640px) { .swimmer-hero-slide .reward-card.hero-level-card { padding:78px 22px 30px; gap:22px; } .reward-card.hero-level-card > .reward-card-topline { inset:18px 16px auto; font-size:9px; letter-spacing:.06em; } .reward-card.hero-level-card > .reward-emblem { width:104px; height:104px; font-size:58px; } }
+
+/* Keep the coloured edges of the Pink Star landscapes visible on both card shapes. */
+.reward-card:has(.reward-emblem img[src^="/pink-star/"]) { --level-accent:#ffabd9; }
+.reward-scene .reward-art-background[src^="/pink-star/"] { inset:0; width:100%; height:100%; object-fit:fill; opacity:1; }
+.reward-scene:has(.reward-art-background[src^="/pink-star/"])::after {
+  background:radial-gradient(ellipse at 50% 62%,#051428cf 0%,#05142877 52%,transparent 90%),linear-gradient(transparent 65%,#060f285c);
+}
