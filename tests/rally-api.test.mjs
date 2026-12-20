@@ -63,7 +63,7 @@ test('both real app entry points lazy-load rally and coach preview cannot save',
   const main=readFileSync(new URL('../src/main.jsx',import.meta.url),'utf8'),component=readFileSync(new URL('../src/rally-game.jsx',import.meta.url),'utf8')
   assert.match(main,/deferredPanel\(\(\) => import\('\.\/rally-game.jsx'\)/)
   assert.equal(GAME_CATALOG.find(game => game.key === 'rally').route, 'rally')
-  assert.match(main,/onClick=\{\(\) => onOpen\(game\.route\)\}/)
+  assert.match(readFileSync(new URL('../src/arcade.jsx', import.meta.url), 'utf8'),/onClick=\{\(\) => onOpen\(game\.route\)\}/)
   assert.match(main,/screen === 'rally' && <RallyGame/)
   assert.ok(main.includes("{testing === 'rally' && <RallyGame code={code} onBack={() => setTesting('')} preview request={apiRequest} />"))
   assert.match(component,/if\(preview\|\|!validRallyReplay\(replay\)\|\|saveLock.current\)return/)

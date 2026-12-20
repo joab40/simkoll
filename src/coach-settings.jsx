@@ -26,7 +26,7 @@ export default function CoachSettingsHub({ pages }) {
 const descriptions = {
   talks: 'Bokning, förberedelser och uppföljning av samtal.',
   'flight-record': 'Formkurvor, toppningsprofiler och tillgång per simmare.',
-  games: 'Veckans spel, spelarkivet, topplistor och betaspel.',
+  games: 'Simkoll Arkad med veckans spel, tidigare spel, topplistor och betaspel.',
   trends: 'Gemensamma trender och analyser för träningsgrupper.',
   competition: 'Visa tävlingsresultat, synka Tempus och hantera äldre resultat.',
   reports: 'Verksamhetsuppföljning och export. Tilldela rapporttyper och grupper under Tränarkonton.',

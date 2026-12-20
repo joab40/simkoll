@@ -1,0 +1,13 @@
+.home button.arcade-shortcut {
+  width: 100%; margin-top: 12px; padding: 15px clamp(13px, 4vw, 22px);
+  display: flex; align-items: center; gap: clamp(10px, 3vw, 18px); text-align: left;
+  border: 1px solid #19425b; border-radius: 20px; color: white;
+  background: radial-gradient(ellipse at 98% 140%, #237689, transparent 56%),
+    linear-gradient(110deg, #123d50, #10213e 60%);
+}
+.arcade-shortcut svg { width: clamp(36px, 11vw, 52px); transform: rotate(-9deg); flex: none; }
+.arcade-shortcut strong, .arcade-shortcut small { display: block; line-height: 1.35; }
+.arcade-shortcut strong { font-size: 19px; font-weight: 850; letter-spacing: -.03em; }
+.arcade-shortcut small { font-size: 13px; font-weight: 500; color: #bde8ed; }
+.arcade-shortcut b { display: grid; place-items: center; margin-left: auto; width: 32px; height: 32px; flex: none; border-radius: 50%; font-size: 20px; background: #cff75d; color: #10243c; }
+.arcade-shortcut:hover b { background: white; }

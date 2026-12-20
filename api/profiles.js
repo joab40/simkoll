@@ -144,7 +144,7 @@ ${String(content).slice(0, 3000)}`
     return { text: content, usedAi: false }
   }
 }
-const BACKUP_TABLES = ['profiles', 'responses', 'daily_workouts', 'training_plans', 'competition_calendar', 'competition_events', 'competition_entries', 'training_groups', 'profile_daily_activity', 'workout_unlocks', 'season_swim_goals', 'cross_training_goals', 'personal_training_sessions', 'training_programs', 'program_assignments', 'program_goals', 'development_goals', 'goal_updates', 'development_talks', 'group_pep', 'private_messages', 'community_posts', 'kudos', 'point_events', 'reward_levels', 'artifact_catalog', 'profile_artifacts', 'game_scores', 'competition_results', 'session_attendance', 'app_feedback', 'app_settings', 'ai_insights', 'coach_activity_notes', 'coach_swimmer_notes', 'coach_form_observations', 'coach_taper_goals', 'training_swim_times']
+const BACKUP_TABLES = ['profiles', 'responses', 'daily_workouts', 'training_plans', 'competition_calendar', 'competition_events', 'competition_entries', 'training_groups', 'profile_daily_activity', 'workout_unlocks', 'season_swim_goals', 'cross_training_goals', 'personal_training_sessions', 'training_programs', 'program_assignments', 'program_goals', 'development_goals', 'goal_updates', 'development_talks', 'group_pep', 'private_messages', 'community_posts', 'kudos', 'point_events', 'reward_levels', 'artifact_catalog', 'profile_artifacts', 'game_scores', 'arcade_plays', 'competition_results', 'session_attendance', 'app_feedback', 'app_settings', 'ai_insights', 'coach_activity_notes', 'coach_swimmer_notes', 'coach_form_observations', 'coach_taper_goals', 'training_swim_times']
 
 async function findProfile(username) {
   const result = await supabaseRequest(`profiles?username=eq.${encodeURIComponent(username)}&select=*&limit=1`)
@@ -335,7 +335,8 @@ export default async function handler(request, response) {
       for (const table of BACKUP_TABLES) {
         const rows = Array.isArray(backup.tables[table]) ? backup.tables[table].filter((row) => row && typeof row === 'object').slice(0, 100000) : []
         if (!rows.length) continue
-        const result = await supabaseRequest(`${table}?on_conflict=id`, { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify(rows) })
+        const conflict = table === 'arcade_plays' ? 'profile_id,game_key' : 'id'
+        const result = await supabaseRequest(`${table}?on_conflict=${conflict}`, { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify(rows) })
         if (!result.ok) warnings.push(table)
         else imported[table] = rows.length
       }

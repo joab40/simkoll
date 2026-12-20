@@ -69,6 +69,8 @@ async function gameLeaderboard(profileId, week, key = 'simpaus') {
   }
   return { weekStart: week, leaderboard: rows.map((item, index) => gameEntry(item, index)), ownBest }
 }
+export const validAllTimeRecord = (item) => item.game_key !== 'rally' && (item.game_key !== 'swimgames' || Number(item.score) <= SWIMGAMES_MAX_SCORE) && (item.game_key !== 'sprint100' || validSprintScore(Number(item.score))) && (item.game_key !== 'hurdles100' || validHurdleScore(Number(item.score))) && (item.game_key !== 'longjump' || validJumpScore(Number(item.score))) && (item.game_key !== 'balance' || validBalanceScore(Number(item.score))) && (item.game_key !== 'bottleflip' || validBottleScore(Number(item.score))) && validBoardScore(item.game_key, item.score)
+
 async function allTimeGameLeaderboard() {
   const [result, rally, pinball] = await Promise.all([
     supabaseRequest(`game_scores?game_key=in.(simpaus,vanda,swimgames,aljakten,breakout,bikerun,twenty48,sprint100,longjump,hurdles100,bottleflip,dino,balance,snowrider,skijump,downhill,bobsled,${downhillCourseKey})&select=profile_id,game_key,score,created_at,profiles(display_name,emoji)&order=score.desc,created_at.asc&limit=10000`),
@@ -77,7 +79,7 @@ async function allTimeGameLeaderboard() {
   ])
   if (!result.ok) throw new Error(`All-time game leaderboard lookup failed: ${result.status}`)
   // Legacy rally points must not contribute alongside rally's time ranking.
-  const rows = (await result.json()).filter((item) => item.game_key !== 'rally' && (item.game_key !== 'swimgames' || Number(item.score) <= SWIMGAMES_MAX_SCORE) && (item.game_key !== 'sprint100' || validSprintScore(Number(item.score))) && (item.game_key !== 'hurdles100' || validHurdleScore(Number(item.score))) && (item.game_key !== 'longjump' || validJumpScore(Number(item.score))) && (item.game_key !== 'balance' || validBalanceScore(Number(item.score))) && (item.game_key !== 'bottleflip' || validBottleScore(Number(item.score))) && validBoardScore(item.game_key, item.score))
+  const rows = (await result.json()).filter(validAllTimeRecord)
   rows.push(...rally.map(row=>({profile_id:row.profileId,game_key:'rally',score:-row.durationMs,created_at:row.savedAt,profiles:{display_name:row.displayName,emoji:row.emoji}})))
   rows.push(...pinball.leaderboard.map(row => ({ profile_id: row.profileId, game_key: PINBALL_KEY, score: row.score, created_at: '', profiles: { display_name: row.displayName, emoji: row.emoji } })))
   const games = new Map()

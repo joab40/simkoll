@@ -64,7 +64,9 @@ test('replays save only the signed-in swimmer and updates cannot overwrite a hig
   assert.equal(insert.query.get('on_conflict'), 'profile_id,game_key,week_start')
   assert.equal(update.query.get('score'), 'lt.' + round.score)
   assert.equal(update.query.get('week_start'), 'eq.' + insert.body.week_start)
-  assert.equal(calls.filter(item => item.method).length, 2)
+  const writes = calls.filter(item => item.method)
+  assert.deepEqual(writes.map(item => item.path), ['game_scores', 'game_scores', 'rpc/record_arcade_round'])
+  assert.deepEqual(writes[2].body, { p_profile_id: 'player', p_game_key: 'norrland' })
 })
 
 test('a mismatched score, a test profile or an unpublished game cannot write highscores', async () => {

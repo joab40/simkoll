@@ -92,7 +92,7 @@ export const FEATURE_FAQ = [
     'Checka in före träning och följ upp efter passet. En incheckning före ger en poäng per aktivitetsdag. Återkoppling efteråt ger tre poäng per separat pass eller aktivitet.',
   ] },
   { id: 'game-ranking', section: 'games', question: 'Vem leder veckans spel och vilka spel har jag inte spelat?', answer: [
-    'Välj Veckans spel, Tidigare eller Topplista under spelkortet. Fråga ”Vem leder veckans spel?” för spelets rekord eller ”Vem leder All time-topplistan?” för den sammanlagda ställningen.',
+    'Öppna Simkoll Arkad på startsidan. Välj Topp 10 på ett spel eller Gemensam topplista för alla spel. Fråga ”Vem leder veckans spel?” för spelets rekord eller ”Vem leder All time-topplistan?” för den sammanlagda ställningen.',
     'Ledarnamnet visas direkt från topplistan. Assistenten kan se resultatet och din egen placering bland de tio första. Ett spel utan sparat resultat kan vara ett spel som du provat utan att registrera ett resultat.',
   ] },
   ...GAME_CATALOG.map(game => ({ id: 'tip-' + game.key, section: 'games', question: 'Hur får jag bättre highscore i ' + game.title + '?', answer: [GAME_TIPS[game.key]] })),
@@ -137,7 +137,7 @@ export const FEATURE_FAQ = [
   ] },
   { id: 'game-beta', section: 'messages', question: 'Hur fungerar betatest av spel för utvalda simmare?', answer: [
     'Tränaren öppnar Simmare, fäller ut simmarkortet och öppnar Betatesta spel. Markera ett eller flera spel och välj Spara betaspel. Tilldelningen gäller bara den simmaren, inte hela gruppen. Det krävs en aktiv, godkänd simmarprofil. Detta är inte samma sak som att markera en profil som testprofil: simmarens riktiga träning och gruppstatistik påverkas inte.',
-    'Simmaren får en egen ruta Prova nya spel på startsidan med de tilldelade betaspelen. Uppdatera startsidan eller öppna appen igen om rutan inte syns direkt. Spelen kan testas även innan vanlig publicering. Tillgången kontrolleras igen när ett betaspel öppnas. Inga testresultat, rekord eller spelpoäng sparas; även en rallyghost finns bara kvar under det aktuella betatestbesöket.',
+    'Simmaren hittar tilldelade betaspel under Prova nya spel i Simkoll Arkad. Öppna Arkad igen om rutan inte syns direkt. Spelen kan testas även innan vanlig publicering. Tillgången kontrolleras igen när ett betaspel öppnas. Inga testresultat, rekord eller spelpoäng sparas; även en rallyghost finns bara kvar under det aktuella betatestbesöket.',
     'Avmarkera spelet och spara för att återkalla betatest. Vanligt publicerade spel och tidigare intjänade rekord påverkas inte. En redan pågående testomgång kan slutföras, men nästa öppning kontrollerar tillgången på nytt. Spelbibliotekets vanliga publiceringsplanering fortsätter fungera som tidigare. Betatilldelning behöver ingen ny SQL.',
   ] },
   { id: 'rally-game', section: 'messages', question: 'Hur spelar jag Simkoll Kustrally?', answer: [
@@ -417,9 +417,9 @@ export const FEATURE_FAQ = [
     'Budgetar anges manuellt i GB. Kvar betyder kvar till angiven budget, inte en avläst Supabase-abonnemangsgräns. Okänd budget eller filstorlek visas som okänd, inte säkert ledigt utrymme. Gul varning gäller 80 % och röd 90 %, utan automatisk radering eller uppladdningsblockering.',
     'Uppdatera och spara mätpunkt uppdaterar dagens punkt. Historik börjar från aktivering; äldre nivåer kan inte återskapas. Loggen är inte fullständig för ändringar utanför Simkoll och visar inga privata texter eller filinnehåll. Detta är inte en faktureringsvy; verifiera kapacitet i Supabase Dashboard. Chattassistenten kan inte läsa aktuell användning eller budget och ska inte gissa siffror.',
   ] },
-  { id: 'games', section: 'games', question: 'Veckans spel och All time-topplistan', answer: [
+  { id: 'games', section: 'games', question: 'Simkoll Arkad, veckans spel och All time-topplistan', answer: [
     'Bottle Flip · Poolside är ett eget Simkoll-spel: håll inne för kraft och släpp för att kasta flaskan mellan plattformar. Du har ett försök och högst 60 sekunder; första missen avslutar rundan. En landning ger 10 poäng; mittlandningar bygger svitbonus och att hoppa över en plattform ger extra poäng. Tränaren hittar det i spelbiblioteket och kan testa utan att spara rekord eller poäng. Det publiceras först när tränaren väljer det i spelplaneringen. Rekord sparas under en egen spelnyckel och ingår i All time-topplistan. Äldre rekord från den tidigare längre varianten finns kvar.',
-    'Spelkorten visar Veckans spel, Tidigare veckors spel och All time-topplista när funktionen är aktiverad. Bland spelen finns Preppes balansjakt, längdhopp och 100 meter häck. Öppna spelet för dess aktuella kontroller och rekord. I häcklöpning bygger du fart och tajmar tio häckar; träffar kostar fart och snabbaste tiden vinner.',
+    'I Simkoll Arkad visas dina mest spelade spel först. Varje kort visar ditt personliga rekord och vem som leder genom tiderna. Tryck på Topp 10 för fler placeringar. Veckans spel har en egen märkning. Bland spelen finns Preppes balansjakt, längdhopp och 100 meter häck. Öppna spelet för dess aktuella kontroller och rekord. I häcklöpning bygger du fart och tajmar tio häckar; träffar kostar fart och snabbaste tiden vinner.',
     'All time-topplistan sammanför spelens rekord över tid och inkluderar Preppes balansjakt. Spelresultat är inte simprestationer. Tränarens testläge sparar inte simmarresultat eller poäng.',
   ] },
 ]

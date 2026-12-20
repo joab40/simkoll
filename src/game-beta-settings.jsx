@@ -21,7 +21,7 @@ export default function GameBetaSettings({ profile, code, request = apiRequest }
     setSaving(true);setError('');setMessage('')
     try{
       const result=await request('/api/points',code,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'save-game-beta',profileId:profile.id,games:selected,revision:data.revision})})
-      setData(current=>({...current,...result}));setSelected(result.games);setMessage('Sparat. Simmaren ser betaspelen vid nästa uppdatering av startsidan.')
+      setData(current=>({...current,...result}));setSelected(result.games);setMessage('Sparat. Simmaren ser betaspelen nästa gång Simkoll Arkad öppnas.')
     }catch(err){setError(err.message||'Betaspelen kunde inte sparas.')}
     finally{setSaving(false)}
   }

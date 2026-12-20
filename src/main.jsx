@@ -1,3 +1,4 @@
+import ArcadeShortcut from './arcade-shortcut.jsx'
 import { infoImageCache } from './info-image-cache.js'
 import { AsyncButton, usePendingAction } from './async-button.jsx'
 import { coachGroupFilter, matchesCoachGroups, UNASSIGNED } from '../shared/coach-group-filter.js'
@@ -20,7 +21,7 @@ import SwimmerPeriodization from './swimmer-periodization.jsx'
 import { calendarPlanComplements } from '../shared/calendar-plan-complements.js'
 import { linkedWorkoutForPlan } from '../shared/planning-workout-link.js'
 import PlanningFoundation from './planning-foundation.jsx'
-import GameBetaSettings, { GameBetaList } from './game-beta-settings.jsx'
+import GameBetaSettings from './game-beta-settings.jsx'
 import { FlightRecordCoachCard, FlightRecordHomeCard, FlightRecordProfileSetting, useFlightRecordAccess } from './flight-record-access.jsx'
 import { createRoot } from 'react-dom/client'
 import { SpeedInsights } from '@vercel/speed-insights/react'
@@ -218,7 +219,8 @@ const average = (key, items) => {
 }
 
 const confirmDestructive = (description, phrase = 'RADERA') => window.prompt(`${description}\n\nSkriv ${phrase} för att bekräfta.`) === phrase
-const gameScreens = new Set([...GAME_CATALOG.map(game => game.route), 'bikerun', 'twenty48', 'beta-game', 'alltime-games'])
+const Arcade = deferredPanel(() => import('./arcade.jsx'), 'Öppnar Simkoll Arkad…')
+const gameScreens = new Set(['arcade', ...GAME_CATALOG.map(game => game.route), 'bikerun', 'twenty48', 'beta-game', 'alltime-games'])
 
 function App() {
   const [relayTarget, setRelayTarget] = useState(null)
@@ -324,24 +326,22 @@ function App() {
   const [competitions, setCompetitions] = useState([])
   const [competitionsLoaded, setCompetitionsLoaded] = useState(false)
   const flight = useFlightRecordAccess(auth?.role === 'swimmer' && profile?.termsAccepted && flightEnabled ? profile.id : null, auth?.code, apiRequest)
-  const [gameShelf, setGameShelf] = useState(null)
   const [betaGameKey, setBetaGameKey] = useState('')
-  const { catalog: availableGames = [], previousGames = [], betaGames = [] } = gamesEnabled
-    && gameShelf?.profileId === profile.id && gameShelf.code === auth?.code ? gameShelf : {}
+  const arcadeOrigin = useRef(null)
+  const [arcadeSort, setArcadeSort] = useState('plays')
+  const openArcade = () => {
+    setArcadeSort('plays')
+    arcadeOrigin.current = { profileId: profile.id, scroll: 0 }
+    setScreen('arcade')
+  }
+  const playFromArcade = route => {
+    arcadeOrigin.current = { profileId: profile.id, scroll: window.scrollY, route }
+    setScreen(route)
+    window.scrollTo(0, 0)
+  }
+  const backFromGame = () => setScreen(arcadeOrigin.current?.profileId === profile?.id ? 'arcade' : 'home')
   useEffect(() => {
-    if (!gamesEnabled) {
-      setGameShelf(null)
-      setBetaGameKey('')
-      return
-    }
-    const request = new AbortController()
-    const stop = startVisiblePolling(async () => {
-      const data = await apiRequest('/api/points?games=true', auth.code, { signal: request.signal })
-      if (!request.signal.aborted) setGameShelf({ ...data, profileId: profile.id, code: auth.code })
-    }, 300000, { freshFor: 300000 })
-    return () => { request.abort(); stop() }
-  }, [auth?.code, gamesEnabled, profile?.id])
-  useEffect(() => {
+    if (!gamesEnabled || !gameScreens.has(screen)) arcadeOrigin.current = null
     if (!gamesEnabled && gameScreens.has(screen)) setScreen('home')
   }, [gamesEnabled, screen])
   useEffect(() => {
@@ -610,27 +610,31 @@ function App() {
         code={auth.code} quizId={selectedQuizId} onBack={() => setScreen('home')} />}
       {screen === 'quiz' && selectedQuizId && !modules && <p className="empty" role="status">Öppnar quizet…</p>}
       {gamesEnabled && <>
-        {screen === 'game' && <Simpaus code={auth.code} onBack={() => setScreen('home')} />}
-        {screen === 'vanda' && <Vandningsmastaren code={auth.code} onBack={() => setScreen('home')} />}
-        {screen === 'swimgames' && <Swimgames code={auth.code} onBack={() => setScreen('home')} />}
-        {screen === 'aljakten' && <Aljakten code={auth.code} onBack={() => setScreen('home')} />}
-        {screen === 'breakout' && <PreppeBreakout code={auth.code} onBack={() => setScreen('home')} />}
-        {screen === 'sprint100' && <SprintGame code={auth.code} onBack={() => setScreen('home')} request={apiRequest} />}
-        {screen === 'longjump' && <LongJumpGame code={auth.code} onBack={() => setScreen('home')} request={apiRequest} />}
-        {screen === 'hurdles100' && <HurdlesGame code={auth.code} onBack={() => setScreen('home')} request={apiRequest} />}
-        {screen === 'dino' && <DinoRunner code={auth.code} onBack={() => setScreen('home')} request={apiRequest} />}
-        {screen === 'rally' && <RallyGame key={profile?.id || 'guest'} profileId={profile?.id} code={auth.code} onBack={() => setScreen('home')} request={apiRequest} />}
-        {screen === 'balance' && <BalanceGame code={auth.code} onBack={() => setScreen('home')} request={apiRequest} />}
-        {screen === 'bottleflip' && <BottleFlipGame code={auth.code} onBack={() => setScreen('home')} request={apiRequest} />}
-        {screen === 'norrland' && profile && <PinballGame key={profile.id} code={auth.code} onBack={() => setScreen('home')} preview={profile.isTestProfile === true} request={apiRequest} />}
-        {screen === 'snowrider' && <SnowRiderGame code={auth.code} onBack={() => setScreen('home')} request={apiRequest} />}
-        {screen === 'skijump' && <SkiJumpGame code={auth.code} onBack={() => setScreen('home')} request={apiRequest} />}
-        {screen === 'downhill' && <DownhillGame code={auth.code} onBack={() => setScreen('home')} request={apiRequest} />}
-        {screen === 'bobsled' && <BobsledGame code={auth.code} onBack={() => setScreen('home')} request={apiRequest} />}
-        {screen === 'bikerun' && <BikeRun code={auth.code} onBack={() => setScreen('home')} />}
-        {screen === 'twenty48' && <Twenty48 code={auth.code} onBack={() => setScreen('home')} />}
-        {screen === 'beta-game' && profile && <BetaGamePanel key={`${profile.id}:${betaGameKey}`} game={betaGames.find(game => game.key === betaGameKey)} code={auth.code} onBack={() => setScreen('home')} />}
-        {screen === 'alltime-games' && <AllTimeGames code={auth.code} onBack={() => setScreen('home')} />}
+        {(screen === 'arcade' || screen === 'alltime-games') && <Arcade
+          key={screen} code={auth.code} request={apiRequest} common={screen === 'alltime-games'}
+          origin={arcadeOrigin.current} sort={arcadeSort} onSort={setArcadeSort} onOpen={playFromArcade}
+          onBetaGame={key => { setBetaGameKey(key); playFromArcade('beta-game') }}
+          onBack={() => setScreen(screen === 'alltime-games' ? 'arcade' : 'home')} />}
+        {screen === 'game' && <Simpaus code={auth.code} onBack={backFromGame} />}
+        {screen === 'vanda' && <Vandningsmastaren code={auth.code} onBack={backFromGame} />}
+        {screen === 'swimgames' && <Swimgames code={auth.code} onBack={backFromGame} />}
+        {screen === 'aljakten' && <Aljakten code={auth.code} onBack={backFromGame} />}
+        {screen === 'breakout' && <PreppeBreakout code={auth.code} onBack={backFromGame} />}
+        {screen === 'sprint100' && <SprintGame code={auth.code} onBack={backFromGame} request={apiRequest} />}
+        {screen === 'longjump' && <LongJumpGame code={auth.code} onBack={backFromGame} request={apiRequest} />}
+        {screen === 'hurdles100' && <HurdlesGame code={auth.code} onBack={backFromGame} request={apiRequest} />}
+        {screen === 'dino' && <DinoRunner code={auth.code} onBack={backFromGame} request={apiRequest} />}
+        {screen === 'rally' && <RallyGame key={profile?.id || 'guest'} profileId={profile?.id} code={auth.code} onBack={backFromGame} request={apiRequest} />}
+        {screen === 'balance' && <BalanceGame code={auth.code} onBack={backFromGame} request={apiRequest} />}
+        {screen === 'bottleflip' && <BottleFlipGame code={auth.code} onBack={backFromGame} request={apiRequest} />}
+        {screen === 'norrland' && profile && <PinballGame key={profile.id} code={auth.code} onBack={backFromGame} preview={profile.isTestProfile === true} request={apiRequest} />}
+        {screen === 'snowrider' && <SnowRiderGame code={auth.code} onBack={backFromGame} request={apiRequest} />}
+        {screen === 'skijump' && <SkiJumpGame code={auth.code} onBack={backFromGame} request={apiRequest} />}
+        {screen === 'downhill' && <DownhillGame code={auth.code} onBack={backFromGame} request={apiRequest} />}
+        {screen === 'bobsled' && <BobsledGame code={auth.code} onBack={backFromGame} request={apiRequest} />}
+        {screen === 'bikerun' && <BikeRun code={auth.code} onBack={backFromGame} />}
+        {screen === 'twenty48' && <Twenty48 code={auth.code} onBack={backFromGame} />}
+        {screen === 'beta-game' && profile && <BetaGamePanel key={`${profile.id}:${betaGameKey}`} game={GAME_CATALOG.find(game => game.key === betaGameKey)} code={auth.code} onBack={backFromGame} />}
       </>}
       {screen === 'talks' && <DevelopmentTalkSwimmer key={profile?.id} code={auth.code} talkId={selectedDevelopmentTalkId} moduleEnabled={talksEnabled} onBack={() => { setSelectedDevelopmentTalkId(null); setScreen('home') }} />}
       {screen === 'planning' && <SwimmerPlanning code={auth.code} onBack={() => setScreen('home')} />}
@@ -671,10 +675,10 @@ function App() {
           meetCard={meetsEnabled && <React.Suspense fallback={null}><SwimMeetCard code={auth.code} key={profile.id + '-' + (relayTarget?.key || '')}
             target={relayTarget?.profileId === profile.id ? relayTarget : null} /></React.Suspense>}
           quizzes={quizEnabled && <React.Suspense fallback={null}><QuizHomeCard code={auth.code} onOpen={openQuiz} /></React.Suspense>}
-          onPlanning={planningEnabled ? () => setScreen('planning') : undefined} flightRecord={<FlightRecordHomeCard flight={flight} code={auth.code} request={apiRequest} competitions={competitions} />} feedbackJumpRequest={feedbackJumpRequest} responses={responses} responsesLoaded={responsesLoaded} profile={profile} points={points} onPointsChange={setPoints} onNotificationsRead={dismissNotifications} notifications={notifications} newDevelopmentGoals={newDevelopmentGoals} training={training} workout={workout} competitions={competitions} developmentTalks={talksEnabled ? developmentTalks.filter(talk => talk.swimmerId === profile?.id) : []} availableGames={availableGames} previousGames={previousGames} betaGames={betaGames} onBetaGame={(key) => { setBetaGameKey(key); setScreen('beta-game') }} appFeedbackEnabled={appFeedbackEnabled} starsEnabled={starsEnabled} swimmerEffects={swimmerEffects || profile?.isTestProfile} swimmerThemesEnabled={swimmerThemesEnabled || profile?.isTestProfile} swimmerTheme={swimmerTheme} workoutLocked={workoutLocked} workoutFollowUpDate={workoutFollowUpDate} onWorkoutFollowUp={date => {
+          onPlanning={planningEnabled ? () => setScreen('planning') : undefined} flightRecord={<FlightRecordHomeCard flight={flight} code={auth.code} request={apiRequest} competitions={competitions} />} feedbackJumpRequest={feedbackJumpRequest} responses={responses} responsesLoaded={responsesLoaded} profile={profile} points={points} onPointsChange={setPoints} onNotificationsRead={dismissNotifications} notifications={notifications} newDevelopmentGoals={newDevelopmentGoals} training={training} workout={workout} competitions={competitions} developmentTalks={talksEnabled ? developmentTalks.filter(talk => talk.swimmerId === profile?.id) : []} onArcade={openArcade} appFeedbackEnabled={appFeedbackEnabled} starsEnabled={starsEnabled} swimmerEffects={swimmerEffects || profile?.isTestProfile} swimmerThemesEnabled={swimmerThemesEnabled || profile?.isTestProfile} swimmerTheme={swimmerTheme} workoutLocked={workoutLocked} workoutFollowUpDate={workoutFollowUpDate} onWorkoutFollowUp={date => {
             fromWorkoutFollowUp.current = true
             setCheckinActivityDate(date); setHistoricalCheckin(true); setIdentified(true); setScreen('checkin')
-          }} activeProfilesToday={activeProfilesToday} activityDates={activityDates} onCommunity={() => setScreen('community')} onCommunityChat={openCoachInfo} onGoals={() => setScreen('goals')} onTalk={(talkId) => { setSelectedDevelopmentTalkId(talkId || null); setScreen('talks') }} onStrengthProgram={() => setScreen('strength-program')} onDrylandProgram={() => setScreen('dryland-program')} onCompetitions={() => setScreen('competition-entries')} onGame={(game = 'game') => setScreen(game)} onAllTime={() => setScreen('alltime-games')} onToggleSession={weeklyTrainingSync.saveSession} onTogglePlan={async (date, slot, planned) => apiRequest('/api/training', auth.code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'toggle-plan', date, slot, planned }) })} onStart={() => {
+          }} activeProfilesToday={activeProfilesToday} activityDates={activityDates} onCommunity={() => setScreen('community')} onCommunityChat={openCoachInfo} onGoals={() => setScreen('goals')} onTalk={(talkId) => { setSelectedDevelopmentTalkId(talkId || null); setScreen('talks') }} onStrengthProgram={() => setScreen('strength-program')} onDrylandProgram={() => setScreen('dryland-program')} onCompetitions={() => setScreen('competition-entries')} onGame={(game = 'game') => setScreen(game)} onToggleSession={weeklyTrainingSync.saveSession} onTogglePlan={async (date, slot, planned) => apiRequest('/api/training', auth.code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'toggle-plan', date, slot, planned }) })} onStart={() => {
           setHistoricalCheckin(false)
           setCheckinActivityDate(todayKey())
           if (profile) setScreen('privacy-choice')
@@ -1494,7 +1498,7 @@ function StarProgress({ stars }) {
   return <div className="star-progress" aria-label="Dina stjärnor">{items.map(([key, label]) => <span key={key} className={stars[key] ? 'earned' : ''} title={`${label}: ${stars[key] ? 'klar' : 'inte klar ännu'}`}>{stars[key] ? '★' : '☆'}</span>)}</div>
 }
 
-function Home({ qualificationCard, meetCard, flightRecord, quizzes, onOpenQuiz, gamesEnabled, onOpenDiary, onPlanning, code, feedbackJumpRequest = 0, responses, responsesLoaded = false, profile, points, onPointsChange, notifications, onNotificationsRead, newDevelopmentGoals = [], training, workout, competitions, developmentTalks = [], availableGames, previousGames, betaGames = [], onBetaGame, appFeedbackEnabled, starsEnabled, swimmerEffects, swimmerThemesEnabled, swimmerTheme, workoutLocked, workoutFollowUpDate, onWorkoutFollowUp, activeProfilesToday, activityDates, onCommunity, onCommunityChat, onGoals, onTalk, onStrengthProgram, onDrylandProgram, onCompetitions, onGame, onAllTime, onToggleSession, onTogglePlan, onStart, onOpenCheckinHistory }) {
+function Home({ qualificationCard, meetCard, flightRecord, quizzes, onOpenQuiz, gamesEnabled, onOpenDiary, onPlanning, code, feedbackJumpRequest = 0, responses, responsesLoaded = false, profile, points, onPointsChange, notifications, onNotificationsRead, newDevelopmentGoals = [], training, workout, competitions, developmentTalks = [], onArcade, appFeedbackEnabled, starsEnabled, swimmerEffects, swimmerThemesEnabled, swimmerTheme, workoutLocked, workoutFollowUpDate, onWorkoutFollowUp, activeProfilesToday, activityDates, onCommunity, onCommunityChat, onGoals, onTalk, onStrengthProgram, onDrylandProgram, onCompetitions, onGame, onToggleSession, onTogglePlan, onStart, onOpenCheckinHistory }) {
   const bonusScope = useRef(null)
   useEffect(() => {
     bonusScope.current = {}
@@ -1632,8 +1636,7 @@ function Home({ qualificationCard, meetCard, flightRecord, quizzes, onOpenQuiz, 
       {profile && <NotificationCard notifications={notifications.filter(item => !isSwimmerHighlight(item))} onRead={onNotificationsRead} onOpenTrainer={openTrainerNotice} onOpenQuiz={onOpenQuiz} onCommunity={onCommunity} onGoals={onGoals} />}
       {profile && <PushNotificationControl code={code} compact />}
       {profile && <WeeklySwimCard code={code} training={training} showStars={starsEnabled} halloween={swimmerThemesEnabled && swimmerTheme === 'halloween'} winter={winterActive} onOpen={onGoals} onPlanning={onPlanning} onToggle={onToggleSession} onPlan={onTogglePlan} />}
-      {gamesEnabled && <GameBetaList games={betaGames} onPlay={onBetaGame} />}
-      {gamesEnabled && <GameCard games={availableGames} previousGames={previousGames} onOpen={onGame} onAllTime={onAllTime} />}
+      {gamesEnabled && <ArcadeShortcut onOpen={onArcade} />}
       {profile && <FeedbackSection jumpRequest={feedbackJumpRequest}>
         {appFeedbackEnabled && <AppFeedbackCard code={code} />}
         <FeedbackInbox key={profile.id} code={code} />
@@ -1762,14 +1765,6 @@ function StartCard({ profile, levelButton, onStart, followUp = false, raceFollow
   return <section className="start-card"><div className="start-card-copy">{levelButton}<p className="eyebrow">{profile ? `${profile.emoji} ${profile.displayName}` : 'Din tur'}</p><h2>{followUp || raceFollowUp ? followUpTitle : 'Hur är läget?'}</h2><p>{raceFollowUp ? 'Berätta kort hur tävlingen gick.' : followUp ? 'Berätta kort hur passet kändes efteråt.' : 'Det tar mindre än 20 sekunder.'}</p></div><div className="start-card-actions"><button type="button" className="primary-button" onClick={onStart}>{followUp || raceFollowUp ? 'Svara efteråt' : 'Checka in'} <span>→</span></button></div></section>
 }
 
-function GameCard({ games = GAME_CATALOG, previousGames = [], onOpen, onAllTime }) {
-  return <SwimmerHeroCarousel enabled labels={['Veckans spel', 'Tidigare veckors spel', 'All time-topplista']} regionLabel="Spel och topplistor" className="games-carousel" shortLabels={['Veckans spel', 'Tidigare', 'Topplista']}>
-    <section className="game-card"><div><p className="eyebrow">Veckans spel</p><h2>{games.length ? games[0].title : 'Inga spel just nu'} {games.length ? games[0].emoji : '🎮'}</h2><p>{games.length ? games[0].description : 'Tränaren har inte publicerat något spel ännu.'}</p><div className="game-choice">{games.map((game, index) => <button type="button" key={game.key} className={index === 0 ? 'primary-button' : 'secondary-button'} onClick={() => onOpen(game.route)}>{game.title} {game.emoji} →</button>)}</div></div></section>
-    <section className="game-card game-archive"><div><p className="eyebrow">Spelhistorik</p><h2>Tidigare veckors spel 📚</h2><p>{previousGames.length ? `${previousGames.length} tidigare spel att välja mellan.` : 'Här samlas spelen när en ny spelvecka börjar.'}</p><div className="previous-games-list">{previousGames.map((game) => <button type="button" className="secondary-button" key={game.key} onClick={() => onOpen(game.route)}>{game.title} {game.emoji} →</button>)}</div></div></section>
-    <section className="game-card game-records"><div><p className="eyebrow">Rekord genom tiderna</p><h2>All time-topplista 🏆</h2><p>Se de bästa resultaten från alla spel och tidigare veckor.</p><button type="button" className="primary-button" onClick={onAllTime}>Öppna topplistan →</button></div></section>
-  </SwimmerHeroCarousel>
-}
-
 function BetaGamePanel({ game, code, onBack }) {
   const [access,setAccess] = useState('loading')
   useEffect(() => {
@@ -1802,18 +1797,6 @@ function AppFeedbackCard({ code, coach = false }) {
   const submit = async (event) => { event.preventDefault(); if (!form.rating) return; try { await apiRequest('/api/community', code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'app-feedback', ...form }) }); setSent(true); setOpen(false) } catch (error) { window.alert(error.message) } }
   if (sent) return <section className="app-feedback-card compact"><span>✓</span><div><strong>Tack för feedbacken!</strong><small>Den hjälper oss att göra Simkoll bättre.</small></div></section>
   return <section className={`app-feedback-card${open ? ' open' : ''}`}><button type="button" className="app-feedback-trigger" onClick={() => setOpen((value) => !value)}><span>💬</span><div><strong>Hur kan vi göra Simkoll bättre?</strong><small>{coach ? 'Tränarfeedback · tar mindre än en minut.' : 'En snabb fråga – tar mindre än en minut.'}</small></div><b>{open ? '×' : '→'}</b></button>{open && <form onSubmit={submit} className="app-feedback-form"><fieldset><legend>Hur känns appen hittills?</legend><div className="app-rating">{['😕', '😐', '🙂', '😄', '🤩'].map((emoji, index) => <button type="button" className={form.rating === index + 1 ? 'selected' : ''} key={emoji} onClick={() => set('rating', index + 1)}>{emoji}<small>{index + 1}</small></button>)}</div></fieldset><label>Vad gillar du mest?<select value={form.bestArea} onChange={(event) => set('bestArea', event.target.value)}><option value="">Välj ett alternativ…</option><option value="checkin">Check-in</option><option value="goals">Mina mål</option><option value="games">Veckans spel</option><option value="planning">Träningsplanering</option><option value="messages">Pepp och meddelanden</option><option value="other">Annat</option></select></label><label>Vad kan bli bättre?<select value={form.improveArea} onChange={(event) => set('improveArea', event.target.value)}><option value="">Välj ett alternativ…</option><option value="speed">Snabbhet och enkelhet</option><option value="design">Design och utseende</option><option value="content">Innehåll</option><option value="features">Funktioner</option><option value="other">Annat</option></select></label><label>Vilken funktion vill du helst se?<select value={form.featureRequest} onChange={(event) => set('featureRequest', event.target.value)}><option value="">Välj ett alternativ…</option><option value="statistics">Mer statistik</option><option value="games">Fler spel</option><option value="messages">Chatt och pepp</option><option value="planning">Planering</option><option value="other">Annat</option></select></label><textarea maxLength={500} placeholder="Något du vill skriva? (frivilligt)" value={form.comment} onChange={(event) => set('comment', event.target.value)} /><button className="primary-button" disabled={!form.rating}>Skicka feedback →</button></form>}</section>
-}
-
-function AllTimeGames({ code, onBack }) {
-  const [data, setData] = useState(null)
-  const [loadError, setLoadError] = useState(false), [retry, setRetry] = useState(0)
-  useEffect(() => {
-    let active = true
-    setLoadError(false); setData(null)
-    apiRequest('/api/points?game=alltime', code).then(result => { if (active) setData(result) }).catch(() => { if (active) setLoadError(true) })
-    return () => { active = false }
-  }, [code, retry])
-  return <section className="game-page"><button className="back-button inline" onClick={onBack}>← Tillbaka</button><div className="game-layout"><div><p className="eyebrow">Veckans spel</p><h1>All time-topplistan 🏆</h1><p className="game-intro">En permanent ranking från alla spel över tid. Vinnaren i varje spel får 10 poäng, sedan 9–1. I Kustrally avgör snabbaste trevarvstiden, inte placeringen mot datorbilarna. Äldre konverterade tider märks med ≈ i rallyts tidslista.</p></div><section className="game-scoreboard"><p className="eyebrow">Alla spel tillsammans</p><h2>Top 10</h2>{loadError ? <div role="alert"><p>Topplistan kunde inte hämtas. Det betyder inte att rekorden är borta.</p><button type="button" className="secondary-button" onClick={() => setRetry(value => value + 1)}>Försök igen</button></div> : !data ? <p role="status">Hämtar topplistan…</p> : data.leaderboard?.length ? <div>{data.leaderboard.map((item) => <article key={item.displayName}><b>{item.rank}</b><span>{item.emoji}</span><strong>{item.displayName}</strong><em>{item.score}</em></article>)}</div> : <p className="empty">Ingen har spelat ännu.</p>}</section></div></section>
 }
 
 const formatRaceTime = (milliseconds) => { const total = Math.max(0, Math.round(milliseconds)); const minutes = Math.floor(total / 60000); const seconds = Math.floor((total % 60000) / 1000); const hundredths = Math.floor((total % 1000) / 10); return `${minutes}:${String(seconds).padStart(2, '0')}.${String(hundredths).padStart(2, '0')}` }
@@ -4217,7 +4200,7 @@ function CoachAppFeedback({ code, accountRole = 'coach' }) {
   const load = () => apiRequest('/api/community?appFeedback=true', code).then(setData).catch(() => setData({ total: 0, comments: [], counts: {}, feedback: [] }))
   useEffect(() => { load() }, [code])
   const list = (values = {}) => Object.entries(values).sort((a, b) => b[1] - a[1])
-  const labels = { checkin: 'Check-in', goals: 'Mina mål', games: 'Veckans spel', planning: 'Träningsplanering', messages: 'Pepp och meddelanden', speed: 'Snabbhet och enkelhet', design: 'Design och utseende', content: 'Innehåll', features: 'Funktioner', statistics: 'Mer statistik', other: 'Annat' }
+  const labels = { checkin: 'Check-in', goals: 'Mina mål', games: 'Simkoll Arkad', planning: 'Träningsplanering', messages: 'Pepp och meddelanden', speed: 'Snabbhet och enkelhet', design: 'Design och utseende', content: 'Innehåll', features: 'Funktioner', statistics: 'Mer statistik', other: 'Annat' }
   const post = (body) => apiRequest('/api/community', code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
   const reset = async () => { if (!window.confirm('Nollställ all appfeedback? Detta går inte att ångra.')) return; await post({ action: 'reset-app-feedback' }); setData({ total: 0, comments: [], counts: {}, feedback: [] }) }
   const items = (data?.feedback || []).filter((item) => Boolean(item.archivedAt) === (tab === 'archive'))

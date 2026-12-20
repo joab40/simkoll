@@ -33,10 +33,12 @@ async function call(body,query={},code='snow-swimmer'){
 test('Snow Rider saves the current week and returns the all-time record without awarding daily or team points',async()=>{
   const db=fixture(),result=await call({action:'submit-game-score',gameKey:'snowrider',score:350,profileId:'other'})
   assert.equal(result.code,200);assert.equal(result.data.ownBest,350)
-  assert.equal(db.writes.length,1);assert.equal(db.writes[0].body.profile_id,'snow-player');assert.equal(db.writes[0].body.game_key,'snowrider')
+  assert.deepEqual(db.writes.map(row => row.path), ['game_scores', 'rpc/record_arcade_round'])
+  assert.deepEqual(db.writes[1].body,{p_profile_id:'snow-player',p_game_key:'snowrider'})
+  assert.equal(db.writes[0].body.profile_id,'snow-player');assert.equal(db.writes[0].body.game_key,'snowrider')
   assert.match(db.writes[0].body.week_start, /^\d{4}-\d{2}-\d{2}$/)
   assert(!db.reads.some(r=>['point_events','personal_training_sessions','responses','profile_daily_activity'].includes(r.path)))
-  const unchanged=fixture({existing:[{id:'best',score:500}]});await call({action:'submit-game-score',gameKey:'snowrider',score:350});assert.equal(unchanged.writes.length,0)
+  const unchanged=fixture({existing:[{id:'best',score:500}]});await call({action:'submit-game-score',gameKey:'snowrider',score:350});assert.deepEqual(unchanged.writes.map(row => row.path), ['rpc/record_arcade_round'])
 })
 test('a lower score in a new week keeps the older personal record and ranking', async () => {
   const rows = [{ ...row, score: 620, created_at: '2026-11-11T10:00:00Z' }, row]

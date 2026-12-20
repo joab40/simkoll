@@ -100,7 +100,7 @@ test('lazy game is wired to library, swimmer home, archive and beta with a non-p
   assert.match(main, /deferredPanel\(\(\) => import\('\.\/bottle-flip-game.jsx'\)/)
   assert.match(main, /screen === 'bottleflip'/)
   assert.equal(GAME_CATALOG.find(game => game.key === 'bottleflip').route, 'bottleflip')
-  assert.match(main, /onClick=\{\(\) => onOpen\(game\.route\)\}/)
+  assert.match(readFileSync(new URL('../src/arcade.jsx', import.meta.url), 'utf8'), /onClick=\{\(\) => onOpen\(game\.route\)\}/)
   assert.match(main, /bottleflip: BottleFlipGame/)
   assert.match(main, /<BottleFlipGame code=\{code\} onBack=\{\(\) => setTesting\(''\)\} preview request=\{apiRequest\}/)
   assert.match(game, /if \(preview\) return/); assert.match(game, /if \(preview \|\| !pending.current/)

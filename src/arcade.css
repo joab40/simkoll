@@ -1,0 +1,78 @@
+.arcade-page { width: min(1120px, 94%); margin: 0 auto; padding: 10px 0 64px; color: #102c3c; }
+.arcade-page.shared { max-width: 700px; }
+.arcade-page > .back-button { margin: 0 0 6px; min-height: 42px; }
+.arcade-page button { cursor: pointer; }
+.arcade-hero {
+  isolation: isolate; overflow: hidden; position: relative; border-radius: 24px;
+  padding: clamp(22px, 4vw, 42px);
+  background: linear-gradient(90deg, #0d213d, transparent 90%), radial-gradient(ellipse at 82% 66%, #ca548b 0, #51448f 36%, #132954 74%);
+}
+.arcade-sunset { position: absolute; z-index: -1; height: 100%; right: 0; bottom: 0; mask-image: linear-gradient(90deg, transparent, black 44%); }
+.arcade-hero h1 { font-size: clamp(36px, 6vw, 66px); font-weight: 900; line-height: 1; letter-spacing: -.055em; color: white; margin: 0 0 18px; }
+.arcade-hero em { color: #8cfff3; text-shadow: 0 3px #187685; }
+.arcade-hero button, .arcade-hero p { display: inline-flex; align-items: center; gap: 12px; color: #132642; font-weight: 800; font-size: 15px; }
+.arcade-hero p { margin: 0; color: white; }
+.arcade-hero button { border-radius: 13px; padding: 0 16px; border: 0; min-height: 46px; background: #d3fb64; box-shadow: 0 3px #8cab4f; }
+.arcade-hero button span { font-size: 20px; }
+.arcade-hero button:hover { background: white; }
+.arcade-toolbar, .arcade-error { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin: 24px 0 14px; }
+.arcade-page h2 { font-size: 24px; margin: 0; letter-spacing: -.04em; }
+.arcade-toolbar h2 span { display: inline-block; vertical-align: middle; font-size: 13px; border-radius: 12px; padding: 3px 8px; color: #256464; background: #dcece9; }
+.arcade-toolbar select { width: auto; max-width: 100%; padding: 8px 10px; min-height: 42px; background-color: white; color: #15555a; border: 1px solid #c6dbd8; border-radius: 12px; font-size: 14px; font-weight: 700; }
+.arcade-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 326px), 1fr)); gap: 16px; align-items: start; }
+.arcade-game, .arcade-common { min-width: 0; border-radius: 20px; background: white; border: 1px solid #d5e5e3; padding: 18px; box-shadow: 0 3px 6px #163a5010; }
+.arcade-game-title { display: flex; align-items: center; gap: 13px; }
+.arcade-game-title small { font-size: 11px; font-weight: 850; text-transform: uppercase; letter-spacing: .09em; color: #087575; }
+.arcade-game-title h3 { margin: 0; font-size: 21px; letter-spacing: -.035em; line-height: 1.15; overflow-wrap: anywhere; }
+.arcade-icon { display: grid; place-items: center; flex: none; width: 52px; height: 52px; border-radius: 15px; background: linear-gradient(140deg, #234669, #101c3a); box-shadow: inset 0 -4px #071834; color: #50edbb; }
+.arcade-icon.pink { color: #ff7b99; background: linear-gradient(140deg, #71365d, #2c183a); }
+.arcade-icon.gold { color: #ffce58; }
+.arcade-icon.violet { color: #c5abff; background: linear-gradient(140deg, #533783, #21183d); }
+.arcade-icon svg { width: 32px; }
+.arcade-game p, .arcade-common p { margin: 12px 0; font-size: 14px; line-height: 1.42; color: #506773; }
+.arcade-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 12px; background: #f0f7f6; border-radius: 13px; }
+.arcade-stats div { min-width: 0; display: flex; flex-direction: column; justify-content: space-between; }
+.arcade-stats div + div { border-left: 1px solid #cddfdf; padding-left: 12px; }
+.arcade-stats span { display: block; font-size: 13px; font-weight: 700; line-height: 20px; color: #106461; overflow-wrap: anywhere; }
+.arcade-stats div + div span { color: #925411; }
+.arcade-stats b { display: inline-block; background: #cbece5; color: #075858; border-radius: 7px; padding: 0 5px; font-size: 12px; margin-left: 6px; }
+.arcade-stats strong { font-size: clamp(15px, 4.5vw, 18px); font-weight: 800; letter-spacing: -.025em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.arcade-actions { display: flex; gap: 10px; margin-top: 14px; }
+.arcade-actions button { min-height: 44px; border-radius: 12px; border: 1px solid #cadeda; background: white; color: #126869; font-size: 15px; font-weight: 750; padding: 8px 16px; }
+.arcade-actions button.arcade-play { background: #096f70; color: white; border-color: transparent; flex: 1; }
+.arcade-actions button:hover, .arcade-actions button[aria-expanded=true] { background: #103c50; color: white; }
+.arcade-play span { font-size: 12px; margin-right: 4px; }
+.arcade-detail h4 { font-size: 15px; margin: 16px 0 6px; }
+.arcade-ranking { list-style: none; padding: 0; margin: 0; font-size: 14px; }
+.arcade-ranking li { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; border-bottom: 1px solid #ebf1f0; padding: 9px 4px; }
+.arcade-ranking li span { overflow-wrap: anywhere; }
+.arcade-ranking li.mine { background: #ebfaf7; }
+.arcade-ranking b { background: #eff5f5; text-align: center; border-radius: 7px; min-width: 25px; padding: 3px; }
+.arcade-ranking li:nth-child(1) b { background: #ffdc72; }
+.arcade-ranking li:nth-child(2) b { background: #d2e0eb; }
+.arcade-ranking li:nth-child(3) b { background: #fac49b; }
+.arcade-common { margin-top: 16px; }
+.arcade-common .arcade-ranking { font-size: 16px; }
+.arcade-common li { padding: 13px 6px; }
+@media (min-width: 712px) {
+  .arcade-game > p { min-height: 4.26em; }
+}
+@media (max-width: 700px) {
+  .arcade-hero h1 { font-size: clamp(30px, 8.5vw, 44px); }
+  .arcade-hero em { display: block; }
+  .shared .arcade-hero p { font-size: 13px; padding: 5px 8px; border-radius: 8px; background: #102644; }
+  .arcade-sunset { right: -40px; height: 93%; mask-image: linear-gradient(90deg, transparent 35%, black 57%); }
+  .arcade-hero { padding: 19px; }
+  .arcade-hero button { font-size: 14px; min-height: 42px; padding: 0 12px; }
+  .arcade-game { padding: 15px; scroll-margin-block: 10px; }
+  .arcade-toolbar { margin: 17px 0 12px; }
+  .arcade-toolbar h2 { font-size: 21px; }
+  .arcade-game-title h3 { font-size: 20px; }
+  .arcade-toolbar select { max-width: 48%; padding: 6px; }
+}
+@media (max-width: 365px) {
+  .arcade-sunset { height: 80%; }
+  .arcade-stats { padding: 9px; gap: 6px; }
+  .arcade-stats div + div { padding-left: 7px; }
+  .arcade-actions button { padding: 8px 12px; }
+}

@@ -1,3 +1,4 @@
+import { arcadeStandings, countArcadeRound } from '../server/arcade.js'
 import { getRole, sendJson, supabaseRequest } from '../server/supabase.js'
 import { awardArtifact, awardPoints, getSessionProfile } from '../server/profile-auth.js'
 import { loadActivityDates } from '../server/activity-history.js'
@@ -149,6 +150,7 @@ export default async function handler(request, response) {
       await saveRallyTime(profile.id, replay.duration, replay.version, restoring ? 'recovered' : 'recorded')
       let teamBonus = null
       if (!restoring) {
+        countArcadeRound(profile, 'rally')
         await awardPoints(profile.id, 'game_played', 1, `rally:${stockholmDate()}`)
         teamBonus = await awardTeamGameBonus('rally')
       }
@@ -187,6 +189,7 @@ export default async function handler(request, response) {
           if (result?.score !== score) return sendJson(response, 400, { error: 'Flipperresultatet kunde inte verifieras. Spela en ny omgång.' })
           const week = weekStart()
           await saveGameBest(profile.id, PINBALL_KEY, week, score)
+          countArcadeRound(profile, PINBALL_KEY)
           if (result.victories === 4) await awardArtifact(profile.id, 'norrland_ragnarok')
           return sendJson(response, 200, await pinballLeaderboard(profile.id))
         }
@@ -206,6 +209,7 @@ export default async function handler(request, response) {
           if (!validWinterScore(scoreKey, score)) return sendJson(response, 400, { error: key === 'downhill' ? 'Ogiltig störtloppstid.' : key === 'bobsled' ? 'Ogiltig tid för bobsläde.' : 'Ogiltig poäng för backhoppning.' })
           const week = weekStart()
           await saveGameBest(profile.id, scoreKey, week, score)
+          countArcadeRound(profile, key)
           return sendJson(response, 200, await lifetimeGameLeaderboard(profile.id, scoreKey))
         }
         const week = weekStart()
@@ -225,6 +229,7 @@ export default async function handler(request, response) {
           const converted = convertedRallyTime(score)
           if (converted) await saveRallyTime(profile.id, converted.durationMs, converted.trackVersion, 'converted')
         }
+        countArcadeRound(profile, key)
         if(key!=='snowrider') await awardPoints(profile.id, 'game_played', 1, `${key}:${stockholmDate()}`)
         const teamBonus = key==='snowrider'?{unlocked:false,participants:0}:await awardTeamGameBonus(key)
         const board = key === 'balance' ? await gameLeaderboard(profile.id, week, key)
@@ -383,9 +388,14 @@ export default async function handler(request, response) {
         .sort((a, b) => String(b.endDate).localeCompare(String(a.endDate)))
         .map((item) => item.gameKey))]
       const previousGames = previousKeys.map((key) => GAME_CATALOG.find((game) => game.key === key)).filter(Boolean)
-      const beta = profile ? await loadGameBeta(profile.id, GAME_CATALOG) : { games: [] }
+      const arcade = request.query.arcade === 'true'
+      if (arcade && !profile) return sendJson(response, 403, { error: 'Logga in för att se dina rekord.' })
+      const [beta, standings] = await Promise.all([
+        profile ? loadGameBeta(profile.id, GAME_CATALOG) : { games: [] },
+        arcade ? arcadeStandings(profile.id, [...currentGames, ...previousGames].map(game => game.key)) : undefined,
+      ])
       const betaGames = GAME_CATALOG.filter(game => beta.games.includes(game.key))
-      return sendJson(response, 200, { catalog: currentGames, previousGames, betaGames, schedule: [] })
+      return sendJson(response, 200, { catalog: currentGames, previousGames, betaGames, schedule: [], ...(arcade && { standings }) })
     }
     if (requestedGame) {
       const profile = await getSessionProfile(request)
