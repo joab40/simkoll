@@ -26,7 +26,7 @@ export default function CoachSettingsHub({ pages }) {
 const descriptions = {
   talks: 'Bokning, förberedelser och uppföljning av samtal.',
   'flight-record': 'Formkurvor, toppningsprofiler och tillgång per simmare.',
-  legends: 'Förhandsvisa Swim Legends och låt simmarna rösta om spelidén. Du publicerar kortet separat i tränarvyn.',
+  legends: 'Välj vilka grupper som kan delta. I Swim Legends väljer du separat vilka som får rösta och vilken grupp som får testa Avatarstudion.',
   games: 'Simkoll Arkad med veckans spel, tidigare spel, topplistor och betaspel.',
   meeting: 'Veckobilden för tränarmötet med närvaro, simmeter, incheckningar och personbästan för valda grupper.',
   trends: 'Gemensamma trender och analyser för träningsgrupper.',

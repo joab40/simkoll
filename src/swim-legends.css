@@ -101,3 +101,26 @@
 .legends-feedback small { margin-top:6px; }
 .legends-feedback ul { padding:0; list-style:none; margin:12px 0 0; display:grid; gap:8px; }
 .legends-feedback li { border-radius:12px; color:var(--ink); background:#ecf7f4; padding:12px 14px; font-size:15px; line-height:1.45; white-space:pre-wrap; overflow-wrap:anywhere; }
+
+.legends-beta-settings {
+  display:flex; align-items:center; flex-wrap:wrap; gap:12px 20px; margin-bottom:16px;
+  padding:16px 20px; border:1px solid #bcdad7; border-radius:18px; background:var(--paper,#fff);
+}
+.legends-beta-settings > div { flex:1 1 270px; }
+.legends-beta-settings h2 { font-size:19px; margin:0; }
+.legends-beta-settings p { margin:4px 0 0; font-size:14px; color:#385e64; }
+.legends-beta-settings > p { flex-basis:100%; }
+.legends-beta-settings [role=alert] { color:#a32538; }
+.legends-beta-settings label { flex:0 1 240px; min-width:0; font-weight:700; font-size:14px; }
+.legends-beta-settings select { display:block; width:100%; padding:10px; margin-top:4px; background:white; color:#0a3f4a; border:1px solid #91b9b8; border-radius:10px; font:inherit; }
+.legends-beta-settings button { align-self:flex-end; min-height:44px; }
+.legends-invite { text-align:center; background:linear-gradient(130deg,#10436b,#071835); }
+.legends-invite > img { display:block; width:100%; max-height:285px; object-fit:contain; }
+.legends-invite .legends-copy { color:white; }
+.info-read-dialog.legends-dialog { width:min(1280px,98vw); max-width:100%; max-height:96dvh; overscroll-behavior:contain; }
+.legends-dialog .info-read-dialog-content { padding:8px; }
+.legends-dialog .info-read-dialog-content > header { align-items:center; margin:4px 6px 12px; }
+.legends-dialog h2 { font-size:20px; }
+@media (max-width:620px) {
+  .legends-beta-settings label, .legends-beta-settings button { flex-basis:100%; }
+}

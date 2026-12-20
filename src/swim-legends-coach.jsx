@@ -54,10 +54,48 @@ function Results({ results, suggestions, refresh, busy }) {
   </section>
 }
 
+function BetaSettings({ code, eligible, savedGroup, onSaved, disabled }) {
+  const [group, setGroup] = useState(savedGroup || '')
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState('')
+  const [message, setMessage] = useState('')
+  const current = eligible.find(([id]) => id === savedGroup)
+  const valid = !group || eligible.some(([id]) => id === group)
+  async function save() {
+    if (pending || disabled || !valid) return
+    setPending(true); setError(''); setMessage('')
+    try {
+      const result = await sendLegends(code, {action:'beta', groupId:group || null})
+      onSaved(result.betaGroupId)
+      setMessage(group ? 'Sparat. Gruppen kan öppna Avatarstudion via Legends på startsidan.' : 'Betatestet är avstängt.')
+    } catch (e) { setError(e.message) }
+    finally { setPending(false) }
+  }
+  return <section className="legends-beta-settings">
+    <div><h2>Betatest för simmare</h2>
+      <p>En grupp i taget får prova Avatarstudion. Omröstningen påverkas inte.</p>
+    </div>
+    <label>Testgrupp
+      <select value={group} disabled={pending || disabled} onChange={e => { setGroup(e.target.value); setMessage(''); setError('') }}>
+        <option value="">Avstängt</option>
+        {savedGroup && !current && <option value={savedGroup} disabled>Grupp ej tillgänglig</option>}
+        {eligible.map(([id,name]) => <option key={id} value={id}>{name}</option>)}
+      </select>
+    </label>
+    <button className="primary-button" type="button" onClick={save} disabled={disabled || pending || !valid || group === (savedGroup || '')}>
+      {pending ? 'Sparar…' : 'Spara testgrupp'}
+    </button>
+    {error && <p role="alert">{error}</p>}
+    {message && <p role="status">{message}</p>}
+    {!eligible.length && <p>Aktivera Swim Legends för en träningsgrupp under Inställningar → Moduler.</p>}
+  </section>
+}
+
 const example = { description: LEGENDS_INTRO, images:[], groupIds:[] }
 export default function SwimLegendsCoach({ code, groups, setting, accountId }) {
   const [studio, setStudio] = useState(null) // Load the pool only on first open, then keep undo history during tab switches.
   const [saved, setSaved] = useState(null)
+  const [betaGroup, setBetaGroup] = useState(null)
   const [draft, setDraft] = useState(example)
   const [all, setAll] = useState(true)
   const [busy, setBusy] = useState('Hämtar…')
@@ -76,6 +114,7 @@ export default function SwimLegendsCoach({ code, groups, setting, accountId }) {
     setBusy('Hämtar…'); setError(''); setMessage('')
     try {
       const data = await apiRequest(legendsUrl, code)
+      setBetaGroup(data.betaGroupId || null)
       if (onlyResults) {
         setSaved(prev => ({...prev,results:data.results,suggestions:data.suggestions}))
         if (data.revision !== saved.revision) setError('En annan tränare har gjort ändringar. Hämta den senaste versionen.')
@@ -107,20 +146,24 @@ export default function SwimLegendsCoach({ code, groups, setting, accountId }) {
         ...(!hide && {...draft, groupIds:all ? [] : draft.groupIds})})
       if (hide) setSaved(data)
       else apply(data)
-      setMessage(hide ? 'Kortet är dolt. Rösterna finns kvar.' : 'Publicerat! Kortet visas när simmarna öppnar startsidan.')
+      setMessage(hide ? 'Omröstningen är dold. Rösterna finns kvar.' : 'Publicerat! Kortet visas när simmarna öppnar startsidan.')
     } catch (e) { setError(e.message) }
     finally { setBusy('') }
   }
 
   return <section className="legends-coach">
     <div className="period-heading"><div><p className="eyebrow">Spelidé · Prototyp</p><h1>Swim Legends</h1></div>
-      {studio ? <b>Endast tränarvy</b> : saved && <b>{saved.published ? 'Publicerad' : 'Dold för simmarna'}</b>}
+      {studio ? <b>{betaGroup ? 'Testgrupp · ' + (eligible.find(([id]) => id === betaGroup)?.[1] || 'Ej tillgänglig') : 'Endast tränarvy'}</b> : saved && <b>{saved.published ? 'Publicerad' : 'Dold för simmarna'}</b>}
     </div>
     <div className="sl-mode" role="group" aria-label="Välj vy i Swim Legends">
       <button type="button" aria-pressed={!studio} onClick={() => studio && setStudio(false)}>Omröstning</button>
       <button type="button" aria-pressed={Boolean(studio)} onClick={() => setStudio(true)}>Avatarstudio <span>Test</span></button>
     </div>
-    {studio !== null && <div hidden={!studio}><LegendsAvatar key={accountId} accountId={accountId} /></div>}
+    {studio !== null && <div hidden={!studio}>
+      {saved ? <BetaSettings code={code} eligible={eligible} savedGroup={betaGroup} onSaved={setBetaGroup} disabled={Boolean(busy)} /> :
+        <p role="status">{busy || error} {!busy && <button type="button" className="text-button" onClick={() => load()}>Försök igen</button>}</p>}
+      <LegendsAvatar key={accountId} accountId={accountId} />
+    </div>}
     <div className="legends-columns" hidden={studio}>
       <div>
         <h2>Simmarens förhandsvisning</h2>
@@ -154,7 +197,7 @@ export default function SwimLegendsCoach({ code, groups, setting, accountId }) {
             <button type="button" className="primary-button" disabled={!draft.description.trim() || !audience} onClick={() => save('publish')}>
               {saved?.published ? 'Publicera ändringar' : 'Publicera omröstning'}
             </button>
-            {saved?.published && <button type="button" className="secondary-button" onClick={() => save('hide')}>Dölj kortet</button>}
+            {saved?.published && <button type="button" className="secondary-button" onClick={() => save('hide')}>Dölj omröstning</button>}
           </div>
         </fieldset>
         <p role="status">{busy || message}</p>

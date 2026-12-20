@@ -29,7 +29,7 @@ export const FEATURE_FAQ = [
     'Frågan, den senaste dialogen och relevanta uppgifter skickas till språkmodellen via OpenAI API. Assistenten kan läsa egna uppgifter och förklara funktioner. Den kan inte ändra en anmälan eller läsa tränarens privata anteckningar. Kontrollera viktiga besked med tränaren.',
   ] },
   { id: 'home-cards', roles: ['swimmer'], section: 'checkin', question: 'Hur byter jag kort och hittar nästa pass?', answer: [
-    'Idag i gruppen visar dagens läge. Tryck på medaljen Min nivå för att se dina poäng. Öppna Meddelanden direkt under Idag i gruppen eller via pratbubblan i toppmenyn för Tränarinfo och Peppflöde. Under incheckningen väljer du Historik, Idag eller Mina tider.',
+    'Idag i gruppen visar dagens läge. Svep åt vänster på kortet för att se din nivå och dina poäng. Öppna Meddelanden direkt under Idag i gruppen eller via pratbubblan i toppmenyn för Tränarinfo och Peppflöde. Under incheckningen väljer du Historik, Idag eller Mina tider.',
     'Fråga ”När och var är nästa simpass?” och jämför med Veckoplanering. Ett publicerat pass kan finnas även om du inte valt det själv. Dagens pass visar upplägget efter dagens incheckning. Om inget pass har publicerats ser du bara en kort rad.',
     'Öppna Visa starter på kortet Tävlingsinfo för att se dina grenar och lagkapper. En ändrad laguppställning markeras även när kortet är stängt.',
   ] },
@@ -88,15 +88,17 @@ export const FEATURE_FAQ = [
     'I livequiz ansluter du till lobbyn och väntar på att tränaren startar. Svara på mobilen innan tiden går ut. Rätt svar och snabbhet kan ge poäng. Tränaren styr när resultat och nästa fråga visas.',
   ] },
   { id: 'score-level', section: 'games', question: 'Hur många poäng har jag och hur långt är det till nästa nivå?', answer: [
-    'Tryck på medaljen Min nivå på kortet Din status idag. Före dagens första incheckning finns den på incheckningskortet. Fråga assistenten om dina profilpoäng, din nivå och hur många poäng som återstår. Spelrekord, quizpoäng och AQUA-poäng är separata mått.',
+    'Svep åt vänster på Idag i gruppen för att se Din nivå. På datorn kan du fokusera kortet och trycka på högerpilen. Fråga assistenten om dina profilpoäng, din nivå och hur många poäng som återstår. Spelrekord, quizpoäng och AQUA-poäng är separata mått.',
     'Checka in före träning och följ upp efter passet. En incheckning före ger en poäng per aktivitetsdag. Återkoppling efteråt ger tre poäng per separat pass eller aktivitet.',
   ] },
   { id: 'swim-legends', section: 'games', question: 'Hur röstar jag om Swim Legends?', answer: [
     'Svep åt höger på Idag i gruppen eller tryck på Legends när tränaren har publicerat förhandsvisningen för din grupp. Tryck på bilden för att förstora den. Välj Ja, gärna, Kanske eller Nej, tack. Du kan ändra din röst genom att välja ett annat svar. Tränarna ser sammanräknade röster.',
     'Efter att du har röstat kan du skriva ett frivilligt förslag på upp till 300 tecken. Tryck på Skicka förslag. Du kan ändra eller ta bort förslaget senare. Tränarna ser texten utan namn. Skriv inga personuppgifter.',
+    'Om din grupp är med i betatestet kan du öppna Avatarstudion via Legends utan att rösta. Din figur sparas i den här webbläsaren.',
     'Svep åt vänster från Idag i gruppen för att öppna Din nivå.',
   ], coachAnswer: [
-    'Superadmin aktiverar Swim Legends under Inställningar och Moduler. Vanliga tränare behöver också menyvalet under Tränarkonton. Öppna Swim Legends, använd exempelbilden eller lägg till upp till tre bilder, skriv en kort presentation, välj grupper och publicera. Dölj kortet när du vill pausa. Tidigare röster ligger kvar vid ändringar.',
+    'Superadmin aktiverar Swim Legends under Inställningar och Moduler. Vanliga tränare behöver också menyvalet under Tränarkonton. Öppna Swim Legends, använd exempelbilden eller lägg till upp till tre bilder, skriv en kort presentation, välj grupper och publicera. Välj Dölj omröstning när du vill pausa. Tidigare röster ligger kvar vid ändringar.',
+    'Öppna Swim Legends och välj Avatarstudio. Välj en testgrupp och spara. Välj Avstängt och spara för att avsluta testet. Detta är oberoende av omröstningen.',
     'Under röstresultatet ser du Simmarnas förslag. Tryck på Uppdatera för att hämta nya idéer. Förslagen visas utan namn eller svarsalternativ.',
   ] },
   { id: 'game-ranking', section: 'games', question: 'Vem leder veckans spel och vilka spel har jag inte spelat?', answer: [

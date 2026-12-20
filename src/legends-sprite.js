@@ -17,7 +17,10 @@ export const fabric = [
 const ink = '#060f26', pearl = '#ecffff', navy = '#101d43'
 export const spriteSize = [112,214]
 
+export const wearsJammers = model => model.avatar === 1 || model.avatar === 3
+
 // Draw in a fixed pixel grid. Sample the center of each cell for clean edges at any display scale.
+
 export function paintSwimmer(canvas, model, crop = [0,0,...spriteSize]) {
   const temp = document.createElement('canvas')
   const scale = 3
@@ -50,17 +53,19 @@ export function paintSwimmer(canvas, model, crop = [0,0,...spriteSize]) {
   const [root,base,shine] = hair[model.hairColor]
   const [dark,mid,bright] = fabric[model.color]
   const broad = model.build === 1
-  const shoulder = broad ? 31 : 35
-  const waist = broad ? 40 : 42
+  const compact = model.build === 2
+  const tall = model.build === 3
+  const shoulder = broad ? 31 : compact ? 33 : 35
+  const waist = compact ? 38 : broad ? 40 : 42
   const short = model.suit === 1
   const sleeve = model.suit === 2
-  const jammers = model.avatar === 1 && model.suit === 0
+  const jammers = wearsJammers(model) && model.suit === 0
   const technical = model.pattern >= 3
   const badge = model.color === 6 && model.pattern === 3 ? '#ffc844' : pearl
   // Match the neck at y=50, hips at 112 and knees at 135 across suit lengths.
   c.save()
   c.translate(0,112)
-  c.scale(1,1.45)
+  c.scale(1,compact ? 1.21 : 1.45)
   c.translate(0,-110)
   // Feet, shins and knees
   if (!model.garmentOnly) sides(sign => {
@@ -156,6 +161,17 @@ export function paintSwimmer(canvas, model, crop = [0,0,...spriteSize]) {
         shape(mid,[x,y,x+7,y+3,x+3,y+7])
         line(bright,1,x,y,x+3,y+2)
       }
+    }
+    // Each racing fabric has its own seam layout, independent of the print.
+    if (model.raceSuit === 1) {
+      line(bright,2,42,99,49,105,46,hem-2)
+      line(pearl,1,39,102,45,106,42,hem-2)
+    } else if (model.raceSuit === 2) {
+      shape(mid,[40,100,48,103,54,109,47,107,38,109])
+      line(pearl,1,39,109,47,107,53,109)
+      line(bright,1,40,100,48,103,53,108)
+    } else if (model.raceSuit === 3) {
+      line(bright,1,40,100,39,hem-5,50,hem-5)
     }
     line(dark,2,39,hem-2,51,hem-2)
     if (!technical) line(bright,1,39,hem-2,44,hem-2)
@@ -310,7 +326,8 @@ export function paintSwimmer(canvas, model, crop = [0,0,...spriteSize]) {
     }
   }
   c.restore()
-  // Training gear packed by the pool, separate from the worn equipment.
+  // Training gear stays on the deck even when the swimmer is shorter.
+  if (compact) c.translate(0,-15)
   if (model.board) {
     const [rim, foam, accent] = [
       ['#191c2b','#373b49','#7c8798'], ['#960728','#e11b2c',pearl], ['#063da5','#008bff','#87eeff'],
@@ -334,5 +351,7 @@ export function paintSwimmer(canvas, model, crop = [0,0,...spriteSize]) {
   canvas.height=h
   const target=canvas.getContext('2d')
   target.imageSmoothingEnabled=false
-  target.drawImage(temp,x*scale,y*scale,w*scale,h*scale,0,0,w,h)
+  const offset = compact && y===0 && h===spriteSize[1] ? 15 : 0
+  const inset = tall && h===spriteSize[1] ? 4 : 0
+  target.drawImage(temp,x*scale,y*scale,w*scale,h*scale, inset,offset,w-2*inset,h)
 }

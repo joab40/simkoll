@@ -13,17 +13,31 @@ test('Swim Legends requires module, coach grant, publication and matching group.
   const coach=createCoachToken({id:actor,role:'coach'})
   const lead=createCoachToken({id:actor,role:'head_coach'})
   let enabled=false, grant=false, group='junior', vote, testProfile=false
-  let suggestion=null, migrated=false
+  let suggestion=null, migrated=false, betaGroupId=null, active=['junior','orange']
   const row={description:'',group_ids:[],revision:1,published:false,images:[]}
   t.mock.method(globalThis,'fetch',async(resource,options={})=>{
     const url=new URL(resource)
     const table=url.pathname.split('/').at(-1)
     const body=options.body && JSON.parse(options.body)
-    if(table==='app_settings')return Response.json(enabled?[{setting_key:'module_swim_legends',setting_value:{scope:'groups',groupIds:['junior','orange']}}]:[])
+    if(table==='app_settings'){
+      if(body){
+        assert.equal(body.setting_key,'swim_legends_beta')
+        betaGroupId=body.setting_value.groupId
+        return new Response(null,{status:204})
+      }
+      assert.match(url.searchParams.get('setting_key'),/swim_legends_beta/)
+      return Response.json(enabled?[
+        {setting_key:'module_swim_legends',setting_value:{scope:'groups',groupIds:['junior','orange']}},
+        {setting_key:'swim_legends_beta',setting_value:{groupId:betaGroupId}},
+      ]:[])
+    }
     if(table==='coach_accounts')return Response.json([{id:actor,navigation_assignment:{coach:{legends:grant}}}])
     if(table==='profile_sessions')return Response.json([{profile_id:'me'}])
     if(table==='profiles')return Response.json([{id:'me',training_group:group,is_test_profile:testProfile,terms_accepted_at:'2026-01-01'}])
-    if(table==='training_groups')return Response.json([{id:'junior'}])
+    if(table==='training_groups'){
+      assert.equal(url.searchParams.get('active'),'eq.true')
+      return Response.json(active.map(id=>({id})))
+    }
     if(table==='swim_legends_preview'){
       if(body){
         if(url.searchParams.get('revision')!=='eq.'+row.revision)return Response.json([])
@@ -106,7 +120,39 @@ test('Swim Legends requires module, coach grant, publication and matching group.
   await call('swim',{...idea,suggestion:'  '})
   assert.deepEqual((await call(lead)).data.suggestions,[])
   assert.deepEqual((await call(lead)).data.results,{maybe:1})
+  const beta=groupId=>({action:'beta',groupId})
+  const open=()=>call('swim',undefined,{studio:'true',groupId:'junior'})
+  assert.equal((await open()).code,403)
+  assert.equal((await call(coach,beta('junior'))).code,403)
+  for(const id of ['outside','','ALL',[],undefined])assert.equal((await call(lead,beta(id))).code,400)
+  assert.equal((await call('swim',beta('junior'))).code,409)
+  assert.equal(betaGroupId,null)
+  active=['junior']
+  assert.equal((await call(lead,beta('orange'))).code,400)
+  grant=true
+  assert.deepEqual((await call(coach,beta('junior'))).data,{betaGroupId:'junior'})
+  assert.equal((await call(lead)).data.betaGroupId,'junior')
+  const both=(await call('swim')).data
+  assert.equal(both.beta,true)
+  assert.deepEqual(both.preview,{...current,suggestion:''})
   assert.equal((await call(lead,{action:'hide',revision:2})).data.published,false)
+  assert.deepEqual((await call('swim')).data,{preview:null,beta:true})
+  assert.deepEqual((await open()).data,{beta:true})
+  assert.equal((await call('swim',submit)).code,409)
+  assert.equal((await call('swim',undefined,{images:'3'})).data.images,undefined)
+  active=['orange']
+  assert.equal((await open()).code,403)
+  active.push('junior')
+  assert.equal((await call(lead,beta('orange'))).code,200)
+  assert.deepEqual((await call('swim')).data,{preview:null,beta:false})
+  assert.equal((await open()).code,403)
+  group='orange'
+  assert.equal((await open()).code,200)
+  testProfile=true
+  assert.equal((await open()).code,403)
+  testProfile=false
+  assert.equal((await call(lead,beta(null))).code,200)
+  assert.equal((await open()).code,403)
   assert.equal((await call('swim')).data.preview,null)
 })
 

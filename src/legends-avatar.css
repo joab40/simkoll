@@ -8,13 +8,13 @@
   color:#f4fbff; box-shadow:0 12px 30px #002f542b; border:2px solid #082749; line-height:1.3;
 }
 .sl-studio * { box-sizing:border-box; }
-.sl-studio button, .sl-active {
+.sl-studio button {
   display:flex; align-items:center; justify-content:center; gap:5px; background:#0b2545; color:#e4f2ff; border:1px solid #305479;
   border-radius:9px; font-size:13px; font-weight:700; padding:6px; cursor:pointer; min-width:0;
 }
 .sl-studio button:hover { border-color:#97ebff; }
 .sl-studio button:focus-visible { outline:3px solid #ffdc5d; outline-offset:2px; }
-.sl-studio button[aria-pressed=true], .sl-active {
+.sl-studio button[aria-pressed=true] {
   border-color:#63ecff; box-shadow:inset 0 0 0 1px #51dfff,inset 0 0 14px #0eabff55,0 0 8px #00aaff55;
   background:linear-gradient(#145da8,#092e62); color:white;
 }
@@ -26,19 +26,20 @@
 .sl-toolbar { display:flex; align-items:center; gap:7px; padding:6px 12px; background:linear-gradient(#102e50,#061930); border-bottom:2px solid #1b6298; }
 .sl-toolbar button { min-height:38px; padding:7px 12px; }
 .sl-toolbar span { margin-left:auto; margin-right:6px; }
-.sl-active { cursor:default; font-size:15px; padding:11px 20px; }
+.sl-venue { display:flex; gap:5px; margin-right:auto; }
 .sl-brand { width:23%; font-size:clamp(20px,2.4cqw,29px); font-weight:1000; line-height:1; display:grid; letter-spacing:-.045em; transform:skewX(-11deg); text-shadow:0 2px #087ec6,0 4px #041635; }
 .sl-brand strong { font-size:.62em; margin:4px 0 0 18px; letter-spacing:0; font-weight:950; color:#ffdb58; text-shadow:0 2px #873813,0 3px #011022; }
 .sl-scene {
   display:grid; grid-template-columns:24% 29% 47%; padding:16px 10px 24px;
-  background:url('/swim-legends-deck.jpg') center / 100% 100% no-repeat;
+  --pool:url('/swim-legends-indoor.jpg');
+  background:linear-gradient(90deg,#06142a 6%,transparent 23% 58%,#06142a 70%), var(--pool) 16% center / 67% 100% no-repeat;
 }
 .sl-card { padding:14px; border-radius:15px; border:2px solid #366695; background:linear-gradient(140deg,#102d50fa,#061934fa 52%,#04142afc); box-shadow:0 3px 0 #03112c,inset 0 0 0 2px #071a34,inset 0 0 14px #2c82e041; }
 .sl-profile, .sl-workshop { min-width:0; display:flex; flex-direction:column; gap:12px; }
 .sl-id { display:grid; grid-template-columns:30% 1fr; gap:8px 12px; align-items:center; }
 .sl-id canvas { width:100%; aspect-ratio:1; background:#103665; border:2px solid #39b9f1; border-radius:50%; }
 .sl-id strong { display:block; font-size:clamp(18px,2.1cqw,26px); }
-.sl-id small { color:#e7f6ff; font-weight:650; }
+.sl-id small { display:block; color:#e7f6ff; font-weight:650; }
 .sl-xp { grid-column:1/-1; font-size:12px; font-weight:700; text-align:right; }
 .sl-meter { height:10px; background:#123961; border:1px solid #1d5486; border-radius:2px; overflow:hidden; }
 .sl-meter i { display:block; height:100%; background:repeating-linear-gradient(120deg,transparent 0 10px,#fff2 10px 14px),linear-gradient(#0cf,#9bffff 35%,#0ce0ff 60%,#199af4); }
@@ -49,7 +50,7 @@
 .sl-attributes span i { font-style:normal; font-size:1.3em; }
 .sl-attributes b { text-align:right; }
 .sl-stage { position:relative; min-height:clamp(570px,48cqw,630px); }
-.sl-stage canvas { position:absolute; width:100%; height:100%; filter:drop-shadow(0 3px 1px #08153670); }
+.sl-stage canvas { position:absolute; object-position:center bottom; width:100%; height:100%; filter:drop-shadow(0 3px 1px #08153670); }
 .sl-stage::before { content:''; position:absolute; bottom:1%; height:5%; left:23%; width:54%; background:#03143b9e; border-radius:50%; filter:blur(4px); }
 .sl-panel { padding:0; overflow:hidden; flex:1; display:flex; flex-direction:column; }
 .sl-tabs { display:flex; border-bottom:2px solid #217ec8; background:#061831; }
@@ -65,7 +66,8 @@
 .sl-options button, .sl-rack button { flex:1; flex-direction:column; }
 .sl-options canvas { width:100%; height:72px; }
 .sl-items > div:not(:only-child) .sl-options button { padding:4px 1px; font-size:12px; }
-.sl-items > div:not(:only-child) .sl-options canvas { height:40px; }
+.sl-items > div:not(:only-child) .sl-options canvas { height:36px; }
+.sl-items > div:not(:only-child) .sl-field[aria-label="Grundfigur"] canvas { height:30px; }
 .sl-colors button { flex:1; max-width:44px; padding:0; border:2px solid #051931; box-shadow:0 0 0 1px #315981,inset 0 -4px #0002; border-radius:8px; min-height:30px; }
 .sl-colors button[style] { background:var(--paint); }
 .sl-colors button[aria-pressed=true] { border-color:#051931; box-shadow:0 0 0 2px #66ecff,0 0 10px #00aaff66; }
@@ -87,12 +89,12 @@
   .sl-items > div:not(:only-child) .sl-options button { font-size:11px; }
 }
 @container (max-width:880px) {
-  .sl-scene { grid-template-columns:42% 58%; padding:9px; gap:10px 0; background-size:auto 455px; background-position:39% top; }
+  .sl-scene { grid-template-columns:42% 58%; padding:9px; gap:10px 0; background:var(--pool) -28% top / 126% 410px no-repeat; }
   .sl-profile { gap:6px; }
   .sl-stage { min-height:380px; }
   .sl-workshop { grid-column:1/-1; gap:8px; }
   .sl-toolbar span { display:none; }
-  .sl-active { margin-right:auto; }
+
   .sl-brand { width:28%; }
   .sl-attributes { gap:5px; }
   .sl-attributes > div { font-size:12px; }
@@ -107,7 +109,7 @@
 }
 @container (max-width:560px) {
   .sl-stage { min-height:365px; }
-  .sl-active { display:none; }
+
   .sl-toolbar { gap:4px; padding:7px; }
   .sl-brand { margin-right:auto; width:auto; font-size:18px; }
   .sl-brand strong { margin-left:3px; }
@@ -165,4 +167,42 @@
   .sl-kit.sl-card button { font-size:11px; min-height:58px; }
   .sl-kit .sl-item { width:36px; }
   .sl-items .sl-rack .sl-training { max-width:50px; }
+}
+
+.sl-studio[data-pool="1"] .sl-scene { --pool:url('/swim-legends-outdoor.jpg'); }
+.sl-studio[data-wide="true"] .sl-scene { grid-template-columns:1fr; background:var(--pool) center / cover no-repeat; }
+.sl-studio[data-wide="true"] .sl-profile, .sl-studio[data-wide="true"] .sl-workshop { display:none; }
+.sl-studio[data-wide="true"] .sl-stage { width:100%; max-width:330px; margin:auto; }
+.sl-guide { display:grid; gap:8px; background:#0b2d50; border:1px solid #20547b; padding:10px; border-radius:11px; }
+.sl-guide > div { display:flex; align-items:center; gap:10px; }
+.sl-guide select { flex:1; min-width:0; border-radius:7px; color:#fff; background:#071e39; border:1px solid #49749e; font-weight:650; font-size:14px; padding:7px; }
+.sl-guide button { color:#80eeff; border-color:#4bc0da; }
+.sl-guide button:disabled { opacity:1; color:#d5fa87; border-color:transparent; }
+.sl-specs > div { flex:1; font-size:12px; font-weight:650; }
+.sl-specs .sl-meter { margin-top:4px; height:7px; }
+.sl-specs > div + div i { background:#9cf2c0; }
+.sl-guide strong { color:white; }
+.sl-guide small { font-size:11px; }
+.sl-cut { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.sl-cut .sl-options button { font-size:12px; padding:4px 1px; }
+.sl-items > div:has(.sl-guide) { padding:10px; gap:7px; }
+.sl-items > div:has(.sl-guide) .sl-options:has(> :nth-child(5)) canvas { height:38px; }
+.sl-items > div:has(.sl-guide) .sl-options button { font-size:12px; padding:4px 1px; }
+@container (max-width:435px) {
+  .sl-cut { grid-template-columns:1fr; }
+}
+@container (max-width:1020px) {
+  .sl-toolbar span { display:none; }
+  .sl-toolbar button { padding:5px 7px; }
+}
+@container (max-width:760px) {
+  .sl-toolbar { flex-wrap:wrap; }
+  .sl-brand { margin-right:auto; width:auto; }
+  .sl-venue { order:1; width:100%; }
+  .sl-venue button { flex:1; font-size:13px; }
+}
+@container (max-width:510px) {
+  .sl-guide select { font-size:16px; }
+  .sl-guide button, .sl-field[aria-label="Dräktprofil"] button { font-size:11px; padding:4px 1px; }
+  .sl-guide { gap:7px; padding:8px; }
 }

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { LEGENDS_CHOICES, LEGENDS_SUGGESTION_LIMIT } from '../shared/swim-legends.js'
 import { apiRequest } from './api-request.js'
+import { createPortal } from 'react-dom'
 import ChatReadDialog from './chat-read-dialog.jsx'
 import './swim-legends.css'
 
@@ -16,11 +17,44 @@ export function useLegendsPreview(code, enabled, profileId) {
     if (!enabled) { setPreview(null); return }
     const controller = new AbortController()
     apiRequest(legendsUrl, code, { signal:controller.signal }).then(data => {
-      if (!controller.signal.aborted) setPreview({ profileId, data:data.preview })
+      if (!controller.signal.aborted) setPreview({ profileId, data:data.preview, beta:data.beta === true })
     }).catch(() => { if (!controller.signal.aborted) setPreview(null) })
     return () => controller.abort()
   }, [code, enabled, revision, profileId])
-  return [enabled && preview?.profileId === profileId ? preview?.data : null, () => refresh(n => n + 1)]
+  const current = enabled && preview?.profileId === profileId ? preview : null
+  return [current?.data, () => refresh(n => n + 1), current?.beta]
+}
+
+export function LegendsBeta({ code, profileId, refresh, withPoll }) {
+  const [studio, setStudio] = useState(null)
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState('')
+  async function open() {
+    setPending(true); setError('')
+    try {
+      const data = await apiRequest(legendsUrl + '&studio=true', code)
+      if (!data.beta) throw new Error('Betatestet är inte öppet för din grupp.')
+      const {default:Avatar} = await import('./legends-avatar.jsx')
+      setStudio(<Avatar accountId={'swimmer-' + profileId} beta />)
+    } catch (e) {
+      setError(e.message)
+      if (e.status === 403) refresh()
+    } finally { setPending(false) }
+  }
+  return <div className="legends-invite">
+    {!withPoll && <img src="/swim-legends-studio.jpg" alt="" loading="lazy" />}
+    <div className="legends-copy">
+      <small>Swim Legends · Beta</small>
+      <h3>Skapa din simmare</h3>
+      <p>Prova dräkter och utrustning. Din figur sparas i den här webbläsaren.</p>
+      <button className="primary-button" type="button" onClick={open} disabled={pending}>
+        {pending ? 'Öppnar…' : 'Öppna Avatarstudion →'}
+      </button>
+      {error && <p role="alert">{error}</p>}
+    </div>
+    {studio && createPortal(<ChatReadDialog title="Swim Legends" eyebrow="Betatest" className="legends-dialog"
+      closeLabel="Stäng Avatarstudion" onClose={() => setStudio(null)}>{studio}</ChatReadDialog>, document.body)}
+  </div>
 }
 
 export function LegendsPreview({ description, images, choice, onVote, busy, error, onRetry, total, children }) {
@@ -28,7 +62,7 @@ export function LegendsPreview({ description, images, choice, onVote, busy, erro
   const [zoom, setZoom] = useState(false)
   const gallery = images?.length ? images : ['/swim-legends-studio.jpg']
   const active = index < gallery.length ? index : 0
-  const alt = images?.length ? 'Swim Legends, bild ' + (active + 1) : 'Swim Legends med två simmare, profilkort och utrustning i simhallen'
+  const alt = images?.length ? 'Swim Legends, bild ' + (active + 1) : 'Swim Legends med fyra juniorer från Sverige, Japan, Brasilien och Finland vid bassängen'
   const controls = gallery.length > 1 && <div className="legends-gallery">
     {gallery.map((_, i) => <button key={i} type="button" aria-pressed={i === active} onClick={() => setIndex(i)}>Bild {i + 1}</button>)}
   </div>

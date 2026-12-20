@@ -1,15 +1,26 @@
 import React, { useLayoutEffect, useRef, useState } from 'react'
-import { eyes, fabric, hair, paintSwimmer, skin } from './legends-sprite.js'
+import { eyes, fabric, hair, paintSwimmer, skin, wearsJammers } from './legends-sprite.js'
 import './legends-avatar.css'
 
-const initial = { build:0, skin:1, hair:0, hairColor:0, eyes:0, suit:0, pattern:3, color:0, goggles:1, cap:0, watch:0, fins:0, board:0, buoy:0, style:0, avatar:0, position:0, paddles:0, resistance:0, boardColor:0, buoyColor:0, finColor:0 }
+const raceSuits = [
+  { name:'Allround', material:'Stretchväv med kolfiberband', compression:3, flex:4, detail:'Balanserat stöd för medeldistans och flera simsätt.' },
+  { name:'Sprint', material:'Tät kolfiberväv med dubbla stödband', compression:5, flex:2, detail:'Fast känsla över låren för korta lopp med explosiv benspark.' },
+  { name:'Flex', material:'Elastisk TPU-väv med flexibla höftpaneler', compression:4, flex:5, detail:'Plats för bröstsimsparken och byten av simsätt i medley.' },
+  { name:'Distans', material:'Lätt stretchväv med få sömmar', compression:2, flex:5, detail:'Mjukare tryck över benen för långa frisimslopp.' },
+]
+const events = [
+  ['Frisim',[50,100,200,400,800,1500]], ['Ryggsim',[50,100,200]], ['Bröstsim',[50,100,200]],
+  ['Fjäril',[50,100,200]], ['Medley',[200,400]],
+]
+
 const options = {
-  build:['Standard','Bredare axlar'], hair:['Knut','Kort','Lockigt','Långt'], suit:['Knälång','Kort','Med ärm'],
+  pool:['25 m inne','50 m ute'], raceSuit:raceSuits.map(suit => suit.name),
+  build:['Standard','Bredare axlar','Kompakt','Lång'], hair:['Knut','Kort','Lockigt','Långt'], suit:['Knälång','Kort','Med ärm'],
   position:['I pannan','Över ögonen'], pattern:['Blixt','Vågor','Prisma','Panel','Grafit'], goggles:['Utan','Isblå','Guld','Violett','Smaragd'], cap:['Utan','Blå','Marinblå','Sverige','Vit'],
   paddles:['Utan','Paddlar'], resistance:['Utan','Fallskärm','Gummiband'],
   boardColor:['Svart','Röd','Blå'], buoyColor:['Svart','Blåvit'], finColor:['Vit','Svart'],
   board:['Utan','Med platta'], buoy:['Utan','Med dolme'],
-  style:['Allround','Sprint','Distans'], avatar:['Nova','Leo'],
+  style:['Allround','Sprint','Distans'], avatar:['Nova','Leo','Lia','Ren'],
   watch:['Utan','Med klocka'], fins:['Utan','Med fenor'],
   skin:['Ljus','Persika','Gyllene','Brun','Mörk'], hairColor:['Blond','Brun','Svart','Röd','Lila','Silver'],
   eyes:['Blå','Grön','Brun','Gråviolett'], color:['Havsblå','Korall','Violett','Mint','Guld','Stål','Svart'],
@@ -58,9 +69,13 @@ const gear = [
 ]
 const styles = ['Jämna egenskaper för flera distanser.', 'Snabba starter och hög toppfart.', 'Uthållighet för längre lopp.']
 const presets = [
-  { avatar:0, build:0, hair:0, hairColor:0, skin:1, eyes:0, suit:0, pattern:3, color:0, goggles:1 },
-  { avatar:1, build:1, hair:2, hairColor:2, skin:2, eyes:2, suit:0, pattern:4, color:6, goggles:2 },
+  { avatar:0, build:2, hair:0, hairColor:2, skin:3, eyes:2, suit:0, pattern:3, color:0, goggles:1 },
+  { avatar:1, build:1, hair:2, hairColor:3, skin:0, eyes:1, suit:2, pattern:0, color:0, goggles:0 },
+  { avatar:2, build:0, hair:3, hairColor:1, skin:2, eyes:2, suit:0, pattern:3, color:1, goggles:2 },
+  { avatar:3, build:3, hair:1, hairColor:2, skin:1, eyes:2, suit:0, pattern:4, color:6, goggles:2 },
 ]
+const initial = { ...presets[0], pool:0, raceSuit:0, cap:0, watch:0, fins:0, board:0, buoy:0, style:0, position:0, paddles:0, resistance:0, boardColor:0, buoyColor:0, finColor:0 }
+const countries = ['🇸🇪 Sverige','🇫🇮 Finland','🇧🇷 Brasilien','🇯🇵 Japan']
 function Item({ index }) {
   const training = index >= 16
   const side = training ? 3 : 4
@@ -74,7 +89,7 @@ function Profile({ model }) {
   return <aside className="sl-profile">
     <div className="sl-card sl-id">
       <Sprite model={model} crop={face} />
-      <div><strong>{options.avatar[model.avatar]}</strong><small>Nivå 12 · {options.style[model.style]}</small></div>
+      <div><strong>{options.avatar[model.avatar]}</strong><small>{countries[model.avatar]}</small><small>Nivå 12 · {options.style[model.style]}</small></div>
       <div className="sl-xp"><div className="sl-meter"><i style={{width:'85.5%'}} /></div>3 420 / 4 000 XP</div>
     </div>
     <div className="sl-card sl-attributes">
@@ -89,10 +104,36 @@ function Profile({ model }) {
   </aside>
 }
 
-export default function LegendsAvatar({ accountId }) {
+function RaceGuide({ selected, onSelect, event, setEvent }) {
+  const [meters, stroke] = event.split(' ')
+  const tip = stroke === 'Bröstsim' || stroke === 'Medley' ? 2 : Number(meters) <= 100 ? 1 : Number(meters) >= 400 ? 3 : 0
+  const suit = raceSuits[selected]
+  return <section className="sl-guide" aria-label="Dräktguide">
+    <div>
+      <select aria-label="Prova en gren" value={event} onChange={e => setEvent(e.target.value)}>
+        {events.map(([name, distances]) => <optgroup key={name} label={name}>
+          {distances.map(m => <option key={m} value={m+' '+name}>{m} m {name.toLowerCase()}</option>)}
+        </optgroup>)}
+      </select>
+      <button type="button" disabled={selected===tip} onClick={() => onSelect(tip)}>
+        {selected===tip ? '✓ ' : 'Prova '}{raceSuits[tip].name}
+      </button>
+    </div>
+    <div className="sl-specs">
+      {[['Kompression',suit.compression],['Flex',suit.flex]].map(([label,score]) =>
+        <div key={label}>{label} {score}/5<div className="sl-meter"><i style={{width:score*20+'%'}} /></div></div>)}
+    </div>
+    <p aria-live="polite"><strong>{suit.material}</strong> · {suit.detail}</p>
+    <small>Spelvärden. Välj den känsla du gillar.</small>
+  </section>
+}
+
+export default function LegendsAvatar({ accountId, beta=false }) {
   const key = accountId ? 'simkoll-legends-avatar-v1-' + accountId : null
   const [model, setModel] = useState(() => loadModel(key))
   const [history, setHistory] = useState([])
+  const [event, setEvent] = useState('200 Frisim')
+  const [wide, setWide] = useState(false)
   const [tab, setTab] = useState('Utseende')
   const [status, setStatus] = useState('')
   function update(next, undo=false) {
@@ -105,7 +146,7 @@ export default function LegendsAvatar({ accountId }) {
   }
   function shuffle() {
     const next = Object.fromEntries(Object.entries(options).map(([k,values]) => [k,Math.floor(Math.random()*values.length)]))
-    update({...next, avatar:model.avatar})
+    update({...next, avatar:model.avatar, pool:model.pool})
   }
   function choices(label,field,crop) {
     const colors = palettes[field]
@@ -114,9 +155,9 @@ export default function LegendsAvatar({ accountId }) {
       <div>{label}{colors && <small>{options[field][model[field]]}</small>}</div>
       <div className={colors ? 'sl-colors' : 'sl-options'}>
         {options[field].map((option,i) => {
-          const name = field==='suit' && i===0 && model.avatar===1 ? 'Jammers' : option
+          const name = field==='suit' && i===0 && wearsJammers(model) ? 'Jammers' : option
           const selected = model[field] === i
-          const next = field==='avatar' ? {...model,...presets[i],cap:0} : {...model,[field]:i,...(uncover ? {cap:0} : {})}
+          const next = field==='avatar' ? {...model,...presets[i],cap:0,position:0} : {...model,[field]:i,...(uncover ? {cap:0} : {})}
           const color = colors?.[i]
           return <button type="button" key={name} title={name} aria-label={name} aria-pressed={selected}
             onClick={() => { if (!selected || (uncover && model.cap)) update(next) }}
@@ -141,7 +182,7 @@ export default function LegendsAvatar({ accountId }) {
   }
   function rack(label,field,start) {
     const suit = field === 'suit'
-    const jammers = suit && model.avatar===1
+    const jammers = suit && wearsJammers(model)
     const colors = [0,1,6,3]
     const pattern = jammers ? 4 : 3
     const selectedSuit = model.suit===0 && model.pattern===pattern ? colors.indexOf(model.color) : -1
@@ -157,18 +198,22 @@ export default function LegendsAvatar({ accountId }) {
       })}</div>
     </div>
   }
-  return <section className="sl-studio" aria-label="Avatarstudio">
+  return <section className="sl-studio" aria-label="Avatarstudio" data-pool={model.pool} data-wide={wide}>
     <div className="sl-toolbar">
       <div className="sl-brand">SIMKOLL <strong>SWIM LEGENDS</strong></div>
-      <div className="sl-active"><Icon name="Utseende" />Avataren</div>
-      <span role="status">{status || 'Testläge · Bara för tränare'}</span>
+      <div className="sl-venue" role="group" aria-label="Bassäng">
+        {options.pool.map((label,i) => <button key={label} type="button" aria-pressed={model.pool===i}
+          onClick={() => model.pool!==i && update({...model,pool:i})}>{label}</button>)}
+        <button type="button" aria-pressed={wide} onClick={() => setWide(!wide)}>{wide?'Redigera':'Helbild'}</button>
+      </div>
+      <span role="status">{status || (beta ? 'Betatest' : 'Tränarläge')}</span>
       <button type="button" onClick={shuffle}><Icon name="Slumpa" />Slumpa</button>
       <button type="button" disabled={!history.length} onClick={() => update(history.at(-1),true)}><Icon name="Ångra" />Ångra</button>
-      <button type="button" onClick={() => update(initial)}>Återställ</button>
+      <button type="button" onClick={() => update({...initial,pool:model.pool})}>Återställ</button>
     </div>
     <div className="sl-scene">
       <Profile model={model} />
-      <div className="sl-stage" role="img" aria-label={options.avatar[model.avatar] + ' med ' + options.color[model.color].toLowerCase() + ' dräkt'}>
+      <div className="sl-stage" role="img" aria-label={options.avatar[model.avatar] + ' med ' + options.color[model.color].toLowerCase() + ' dräkt · ' + options.pool[model.pool]}>
         <Sprite model={model} />
       </div>
       <div className="sl-workshop">
@@ -180,7 +225,7 @@ export default function LegendsAvatar({ accountId }) {
           <div className="sl-items" key={tab}>
             {tab==='Utseende' && <>
               <div>
-                {choices('Grundfigur','avatar')}
+                {choices('Grundfigur','avatar',face)}
                 {choices('Hudton','skin')}
                 {choices('Frisyr','hair',face)}
                 {choices('Hårfärg','hairColor')}
@@ -188,14 +233,18 @@ export default function LegendsAvatar({ accountId }) {
                 {model.cap !== 0 && <small>Hårval tar av mössan.</small>}
               </div>
               <div>
-                {rack(model.avatar===1?'Jammers':'Tävlingsdräkt','suit',0)}
+                {rack(wearsJammers(model)?'Jammers':'Tävlingsdräkt','suit',0)}
                 {rack('Glasögon','goggles',4)}
                 {rack('Badmössa','cap',8)}
               </div>
             </>}
             {tab==='Badkläder' && <div>
-              {choices('Modell','suit',torso)}
-              {choices('Färg','color')}
+              {choices('Dräktprofil','raceSuit')}
+              <RaceGuide event={event} setEvent={setEvent} selected={model.raceSuit} onSelect={raceSuit => update({...model,raceSuit})} />
+              <div className="sl-cut">
+                {choices('Modell','suit')}
+                {choices('Färg','color')}
+              </div>
               {choices('Mönster','pattern',torso)}
             </div>}
             {tab==='Utrustning' && <><div>

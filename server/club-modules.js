@@ -42,13 +42,16 @@ export function resolveClubModules(rows) {
   }))
 }
 
-export async function loadClubSettings({ includeWebapp = false } = {}) {
-  const keys = includeWebapp ? ['webapp', ...MODULE_SETTING_KEYS] : MODULE_SETTING_KEYS
+export async function loadClubSettings({ includeWebapp = false, includeLegendsBeta = false } = {}) {
+  const keys = [...MODULE_SETTING_KEYS]
+  if (includeWebapp) keys.push('webapp')
+  if (includeLegendsBeta) keys.push('swim_legends_beta')
   const response = await supabaseRequest(`app_settings?setting_key=in.(${keys.join(',')})&select=setting_key,setting_value`)
   if (!response.ok) throw fail(503, 'Klubbens inställningar kunde inte hämtas. Försök igen.')
   const rows = await response.json()
   return {
     modules: resolveClubModules(rows),
+    ...(includeLegendsBeta && { betaGroupId: trainingGroupId(rows.find(row => row.setting_key === 'swim_legends_beta')?.setting_value?.groupId) }),
     webapp: rows.find(row => row.setting_key === 'webapp')?.setting_value ?? {},
   }
 }

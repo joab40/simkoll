@@ -3309,22 +3309,8 @@ button[aria-busy="true"]:not(.workout-generation-button, .program-publish-button
 
 /* Swimmer overview */
 .home .daily-progress-card { flex-direction:row; align-items:center; gap:10px; }
-.my-level-button {
-  display:inline-grid; justify-items:center; gap:3px; flex:none; margin:0; padding:7px 10px;
-  color:#66501b; background:linear-gradient(145deg,#fffdf5,#fff2c9);
-  border:1px solid #ead8a1; border-radius:15px; font-size:12px; font-weight:800;
-}
-.my-level-button span { font-size:23px; line-height:1.15; }
-.my-level-button:hover { border-color:#ae832e; }
 .start-card-copy { flex:1; min-width:0; }
-.start-card-copy .my-level-button { float:right; margin:0 0 6px 12px; }
 .start-card-copy .eyebrow { overflow-wrap:anywhere; }
-.my-level-dialog.info-read-dialog { width:min(490px,100% - 20px); max-height:92dvh; }
-.my-level-dialog .info-read-dialog-content { padding:8px; }
-.my-level-dialog .info-read-dialog-content > header { align-items:center; padding:4px 8px; margin-bottom:6px; }
-.my-level-dialog .info-read-dialog-content > header h2 { font-size:20px; margin:0; }
-.my-level-dialog header .eyebrow:empty { display:none; }
-.my-level-dialog .reward-card.hero-level-card { padding:74px 18px 22px; gap:16px; }
 .home .workout-card.workout-empty {
   display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between;
   padding:12px 15px; gap:6px 12px; border-radius:18px;

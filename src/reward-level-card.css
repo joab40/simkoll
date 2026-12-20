@@ -61,9 +61,3 @@
 @keyframes reward-scene-drift { to { transform:scale(1.05) translate(1%,1%); } }
 @media (prefers-reduced-motion:reduce) { .reward-card *, .reward-card *::after { animation:none !important; transition:none !important; } .reward-tap-sparkles { display:none; } }
 @media (max-width:640px) { .swimmer-hero-slide .reward-card.hero-level-card { padding:78px 22px 30px; gap:22px; } .reward-card.hero-level-card > .reward-card-topline { inset:18px 16px auto; font-size:9px; letter-spacing:.06em; } .reward-card.hero-level-card > .reward-emblem { width:104px; height:104px; font-size:58px; } }
-@media (max-width:640px) {
-  .my-level-dialog .swimmer-hero-slide .reward-card.hero-level-card { padding: 65px 20px 22px; gap: 14px; justify-content: flex-start; overflow-y: auto; }
-  .my-level-dialog .reward-card.hero-level-card > .reward-emblem { flex: none; width: 92px; height: 92px; font-size: 51px; }
-  .my-level-dialog .reward-card.hero-level-card .reward-total { margin-bottom: 12px; }
-  .my-level-dialog .reward-next-preview { margin-top: 12px; padding: 10px 12px; }
-}

@@ -1,4 +1,4 @@
-import { useLegendsPreview, LegendsVote } from './swim-legends.jsx'
+import { useLegendsPreview, LegendsBeta, LegendsVote } from './swim-legends.jsx'
 import ArcadeShortcut from './arcade-shortcut.jsx'
 import { infoImageCache } from './info-image-cache.js'
 import { AsyncButton, usePendingAction } from './async-button.jsx'
@@ -111,7 +111,6 @@ import { CHECKIN_FEELINGS as FEELINGS, checkinScaleIcons } from '../shared/check
 import { illnessLabel } from '../shared/illness.js'
 import { SavedCompetitionLogo } from './competition-logo.jsx'
 import { showCompetitionLogoThisWeek } from '../shared/competition-logo-presets.js'
-import ChatReadDialog from './chat-read-dialog.jsx'
 import { SwimmerMessages, SwimmerInbox, useSwimmerInbox, ImportantShortcut, MessageShortcut, isMessageScreen } from './swimmer-community.jsx'
 import { TALK_STEPS, TALK_FIELD_LABELS } from '../shared/development-talk-form.js'
 import GoalCreationTools, { GoalAnalysisImage } from './goal-creation-tools.jsx'
@@ -1519,16 +1518,12 @@ function Home({ legendsEnabled, qualificationCard, meetCard, flightRecord, quizz
     if (!item.thread) onNotificationsRead([item.id])
     onCommunityChat(item.thread)
   }
-  const [legends, refreshLegends] = useLegendsPreview(code, legendsEnabled, profile?.id)
+  const [poll, refreshLegends, beta] = useLegendsPreview(code, legendsEnabled, profile?.id)
+  const legends = Boolean(poll || beta)
   const [legendsActive, setLegendsActive] = useState(false)
   const heroNav = useRef(null)
   const groupIndex = legends ? 1 : 0
-  const [levelOpen, setLevelOpen] = useState(false)
-  const levelButton = profile && points?.current && <button type="button" className="my-level-button" aria-haspopup="dialog"
-    aria-label={'Min nivå, ' + points.current.name} onClick={() => setLevelOpen(true)}>
-    <span aria-hidden="true">🏅</span>Min nivå
-  </button>
-  const levelCard = levelButton && <RewardCard key={`level-${profile.id}`} points={points} onCommunity={onCommunity}
+  const levelCard = profile && points?.current && <RewardCard key={`level-${profile.id}`} points={points} onCommunity={onCommunity}
     onEmblemTap={!profile.isTestProfile ? tapEmblem : undefined} featured />
   const backToGroup = <button type="button" className="hero-return" onClick={() => heroNav.current(groupIndex)}>Idag i gruppen</button>
   const pendingDevelopmentTalk = latestPendingDevelopmentTalk(developmentTalks)
@@ -1580,7 +1575,8 @@ function Home({ legendsEnabled, qualificationCard, meetCard, flightRecord, quizz
         regionLabel="Gruppen och din profil" className="home-hero-carousel">
       {legends && <section key="legends" className="hero-side hero-side-legends">
         {backToGroup}
-        <LegendsVote key={legends.revision} preview={legends} code={code} refresh={refreshLegends} active={legendsActive} />
+        {beta && <LegendsBeta key={profile.id} profileId={profile.id} code={code} refresh={refreshLegends} withPoll={Boolean(poll)} />}
+        {poll && <LegendsVote key={poll.revision} preview={poll} code={code} refresh={refreshLegends} active={legendsActive} />}
       </section>}
       <section key="today" className={`mood-hero ${energized ? 'energized' : ''} ${contextClass}${themeClass}`}>
         {swimmerThemesEnabled && swimmerTheme === 'halloween' && <div className="halloween-decor" aria-hidden="true"><span className="halloween-web">🕸️</span><span className="halloween-spider">🕷️</span><span className="halloween-pumpkin pumpkin-left">🎃</span><span className="halloween-pumpkin pumpkin-right">🎃</span></div>}
@@ -1589,8 +1585,7 @@ function Home({ legendsEnabled, qualificationCard, meetCard, flightRecord, quizz
           <div>
             <div className="hero-inline-navigation">
               <p className="eyebrow light">Idag i gruppen</p>
-              {legends && <button type="button" onClick={() => heroNav.current(0)} aria-label="Visa Swim Legends">‹ Legends</button>}
-              {levelCard && <button type="button" onClick={() => heroNav.current(groupIndex + 1)} aria-label="Visa din nivå">🏅 ›</button>}
+              {legends && <button type="button" onClick={() => heroNav.current(0)} aria-label="Visa Swim Legends">‹ Legends{beta && ' · Beta'}</button>}
             </div>
             <h1>Så här känns det</h1>
             {profile && <div className="mood-context-slot" aria-hidden={!nextCompetition || undefined}>
@@ -1619,7 +1614,7 @@ function Home({ legendsEnabled, qualificationCard, meetCard, flightRecord, quizz
       </section>
       {levelCard && <section key="level" className="hero-side hero-side-level">
         {backToGroup}
-        {!levelOpen && levelCard}
+        {levelCard}
       </section>}
       </SwimmerHeroCarousel>
       <MessageShortcut onOpen={onCommunityChat} />
@@ -1631,7 +1626,7 @@ function Home({ legendsEnabled, qualificationCard, meetCard, flightRecord, quizz
             <button type="button" className="primary-button" onClick={onOpenCheckinHistory}>Visa tidigare dagar →</button>
           </div>
         </section>
-        <StartCard key="today" levelButton={!checkedIn && levelButton} profile={profile} onStart={onStart} followUp={followUp} raceFollowUp={raceFollowUp} />
+        <StartCard key="today" profile={profile} onStart={onStart} followUp={followUp} raceFollowUp={raceFollowUp} />
         <section key="times" className="start-card">
           <div><p className="eyebrow">Mina tider</p><h2>Registrera en tid</h2><p>Spara en träningstid, ett testlopp eller ett tävlingsresultat.</p></div>
           <div className="start-card-actions">
@@ -1639,12 +1634,7 @@ function Home({ legendsEnabled, qualificationCard, meetCard, flightRecord, quizz
           </div>
         </section>
       </SwimmerHeroCarousel>}
-      {checkedIn && <DailyProgressCard levelButton={levelButton} responses={responses.filter(item => item.profileId === profile.id)} />}
-      {levelOpen && levelButton && <ChatReadDialog title="Min nivå" className="my-level-dialog" closeLabel="Stäng nivåkortet" onClose={() => setLevelOpen(false)}>
-        <div className="swimmer-hero-slide">
-          {levelCard}
-        </div>
-      </ChatReadDialog>}
+      {checkedIn && <DailyProgressCard responses={responses.filter(item => item.profileId === profile.id)} />}
       {profile && <SwimmerHighlights items={highlights} onDismiss={onNotificationsRead} onGame={onGame} />}
       {profile && points?.recentRewards?.length > 0 && <RewardCelebration rewards={points.recentRewards} />}
 
@@ -1768,11 +1758,11 @@ function DevelopmentTalkCard({ talk, onOpen }) {
   </section>
 }
 
-function DailyProgressCard({ responses, levelButton }) {
+function DailyProgressCard({ responses }) {
   const todayResponse = latestCheckinForDay(responses, todayKey())
   const todayDone = Boolean(todayResponse)
   const status = checkinStatus(todayResponse)
-  return <section className="daily-progress-card"><div><p className="eyebrow">Din status idag</p><h2>{todayDone ? 'Du är incheckad ✓' : 'Hur är läget?'}</h2><small>{todayDone ? `Senaste status: ${status || 'svar registrerat'}` : 'En snabb check-in hjälper dig och tränaren.'}</small></div>{levelButton}</section>
+  return <section className="daily-progress-card"><div><p className="eyebrow">Din status idag</p><h2>{todayDone ? 'Du är incheckad ✓' : 'Hur är läget?'}</h2><small>{todayDone ? `Senaste status: ${status || 'svar registrerat'}` : 'En snabb check-in hjälper dig och tränaren.'}</small></div></section>
 }
 
 function NotificationCard({ notifications: unread, onRead, onOpenTrainer, onOpenQuiz, onCommunity, onGoals }) {
@@ -1787,9 +1777,9 @@ function NotificationCard({ notifications: unread, onRead, onOpenTrainer, onOpen
   return <section className="notification-card"><div className="notification-heading"><div><p className="eyebrow">Nytt för dig</p><h2>Du har fått något</h2></div><span>{unread.length}</span></div><div className="notification-list">{unread.slice(0, 4).map((item) => <article key={item.id}><span className="notification-icon">{item.icon}</span><button className="notification-content" onClick={() => open(item)}><strong>{item.title}</strong><p>{item.text}</p><small>{formatFeedDate(item.createdAt)} · {item.type === 'quiz' ? 'Öppna quiz' : 'Visa'} →</small></button><button className="notification-dismiss" aria-label="Markera som läst" onClick={() => onRead([item.id])}>×</button></article>)}</div>{unread.length > 4 && <button className="notification-more" onClick={() => onRead(unread.map(item => item.id))}>Markera alla som lästa</button>}</section>
 }
 
-function StartCard({ profile, levelButton, onStart, followUp = false, raceFollowUp = false }) {
+function StartCard({ profile, onStart, followUp = false, raceFollowUp = false }) {
   const followUpTitle = raceFollowUp ? 'Hur gick simtävlingen?' : 'Hur gick simträningen?'
-  return <section className="start-card"><div className="start-card-copy">{levelButton}<p className="eyebrow">{profile ? `${profile.emoji} ${profile.displayName}` : 'Din tur'}</p><h2>{followUp || raceFollowUp ? followUpTitle : 'Hur är läget?'}</h2><p>{raceFollowUp ? 'Berätta kort hur tävlingen gick.' : followUp ? 'Berätta kort hur passet kändes efteråt.' : 'Det tar mindre än 20 sekunder.'}</p></div><div className="start-card-actions"><button type="button" className="primary-button" onClick={onStart}>{followUp || raceFollowUp ? 'Svara efteråt' : 'Checka in'} <span>→</span></button></div></section>
+  return <section className="start-card"><div className="start-card-copy"><p className="eyebrow">{profile ? `${profile.emoji} ${profile.displayName}` : 'Din tur'}</p><h2>{followUp || raceFollowUp ? followUpTitle : 'Hur är läget?'}</h2><p>{raceFollowUp ? 'Berätta kort hur tävlingen gick.' : followUp ? 'Berätta kort hur passet kändes efteråt.' : 'Det tar mindre än 20 sekunder.'}</p></div><div className="start-card-actions"><button type="button" className="primary-button" onClick={onStart}>{followUp || raceFollowUp ? 'Svara efteråt' : 'Checka in'} <span>→</span></button></div></section>
 }
 
 function BetaGamePanel({ game, code, onBack }) {
