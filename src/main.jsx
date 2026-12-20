@@ -1519,7 +1519,7 @@ function Home({ legendsEnabled, qualificationCard, meetCard, flightRecord, quizz
     if (!item.thread) onNotificationsRead([item.id])
     onCommunityChat(item.thread)
   }
-  const [legends, refreshLegends] = useLegendsPreview(code, legendsEnabled)
+  const [legends, refreshLegends] = useLegendsPreview(code, legendsEnabled, profile?.id)
   const [legendsActive, setLegendsActive] = useState(false)
   const heroNav = useRef(null)
   const groupIndex = legends ? 1 : 0

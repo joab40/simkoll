@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { LEGENDS_CHOICES } from '../shared/swim-legends.js'
+import { LEGENDS_CHOICES, LEGENDS_SUGGESTION_LIMIT } from '../shared/swim-legends.js'
 import { apiRequest } from './api-request.js'
 import ChatReadDialog from './chat-read-dialog.jsx'
 import './swim-legends.css'
@@ -9,21 +9,21 @@ export const sendLegends = (code, body) => apiRequest(legendsUrl, code, {
   method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify(body),
 })
 
-export function useLegendsPreview(code, enabled) {
+export function useLegendsPreview(code, enabled, profileId) {
   const [preview, setPreview] = useState(null)
   const [revision, refresh] = useState(0)
   useEffect(() => {
     if (!enabled) { setPreview(null); return }
     const controller = new AbortController()
     apiRequest(legendsUrl, code, { signal:controller.signal }).then(data => {
-      if (!controller.signal.aborted) setPreview(data.preview)
+      if (!controller.signal.aborted) setPreview({ profileId, data:data.preview })
     }).catch(() => { if (!controller.signal.aborted) setPreview(null) })
     return () => controller.abort()
-  }, [code, enabled, revision])
-  return [enabled ? preview : null, () => refresh(n => n + 1)]
+  }, [code, enabled, revision, profileId])
+  return [enabled && preview?.profileId === profileId ? preview?.data : null, () => refresh(n => n + 1)]
 }
 
-export function LegendsPreview({ description, images, choice, onVote, busy, error, onRetry, total }) {
+export function LegendsPreview({ description, images, choice, onVote, busy, error, onRetry, total, children }) {
   const [index, setIndex] = useState(0)
   const [zoom, setZoom] = useState(false)
   const gallery = images?.length ? images : ['/swim-legends.jpg']
@@ -49,12 +49,49 @@ export function LegendsPreview({ description, images, choice, onVote, busy, erro
       </div>
       {error ? <p role="alert">{error} {onRetry && <button type="button" onClick={onRetry}>Hämta igen</button>}</p> :
         <p role="status">{!onVote ? 'Exempel · Inga röster sparas här.' : !images ? 'Hämtar bilder…' : busy ? 'Sparar din röst…' : choice ?
-          'Tack! Du kan ändra ditt svar.' : 'Tränarna ser bara antalet röster per svar.'}</p>}
+          'Tack! Du kan ändra ditt svar.' : children ? 'Rösta för att lämna ett eget förslag.' : 'Tränarna ser bara antalet röster per svar.'}</p>}
+      {choice && children}
     </div>
     {zoom && <ChatReadDialog title="Swim Legends" className="legends-zoom" closeLabel="Stäng bilden" onClose={() => setZoom(false)}>
       <img src={gallery[active]} alt={alt} />{controls}
     </ChatReadDialog>}
   </section>
+}
+
+function Suggestion({ code, preview, refresh }) {
+  const [saved, setSaved] = useState(preview.suggestion)
+  const [draft, setDraft] = useState(saved)
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState(null)
+  const [message, setMessage] = useState('')
+  async function submit(text) {
+    if (pending) return
+    setPending(true); setError(null); setMessage('')
+    try {
+      const result = await sendLegends(code, {action:'suggest', revision:preview.revision, suggestion:text})
+      setSaved(result.suggestion)
+      setDraft(result.suggestion)
+      setMessage(result.suggestion ? 'Tack för din idé!' : 'Förslaget är borttaget. Din röst är kvar.')
+    } catch (e) { setError(e) }
+    finally { setPending(false) }
+  }
+  return <div className="legends-suggestion">
+    <label>Vad vill du ha med i spelet? <span>Frivilligt</span>
+      <textarea maxLength={LEGENDS_SUGGESTION_LIMIT} rows={3} disabled={pending} value={draft}
+        placeholder="Jag skulle vilja tävla i lagkapp med mina kompisar…"
+        onChange={event => { setDraft(event.target.value); setMessage(''); setError(null) }} />
+    </label>
+    <div><small>Tränarna ser texten utan namn. Undvik personuppgifter.</small>
+      <span>{draft.length}/{LEGENDS_SUGGESTION_LIMIT}</span></div>
+    <div>
+      {saved && <button type="button" disabled={pending} onClick={() => submit('')}>Ta bort förslag</button>}
+      <button type="button" disabled={pending || !draft.trim() || draft.trim() === saved} onClick={() => submit(draft.trim())}>
+        {pending ? 'Sparar…' : !saved ? 'Skicka förslag' : saved === draft.trim() ? '✓ Sparat' : 'Spara ändringar'}
+      </button>
+    </div>
+    {error && <p role="alert">{error.message} {error.status === 409 && <button type="button" onClick={refresh}>Hämta igen</button>}</p>}
+    {message && <p role="status">{message}</p>}
+  </div>
 }
 
 export function LegendsVote({ code, preview, refresh, active }) {
@@ -84,5 +121,7 @@ export function LegendsVote({ code, preview, refresh, active }) {
   }
   return <LegendsPreview description={preview.description} images={images} choice={choice} onVote={vote}
     total={preview.total + (choice && !preview.choice ? 1 : 0)}
-    busy={busy || !images} error={error} onRetry={() => { setError(''); setRetry(n => n+1); refresh() }} />
+    busy={busy || !images} error={error} onRetry={() => { setError(''); setRetry(n => n+1); refresh() }}>
+    {typeof preview.suggestion === 'string' && <Suggestion code={code} preview={preview} refresh={refresh} />}
+  </LegendsPreview>
 }

@@ -92,10 +92,12 @@ export const FEATURE_FAQ = [
     'Checka in före träning och följ upp efter passet. En incheckning före ger en poäng per aktivitetsdag. Återkoppling efteråt ger tre poäng per separat pass eller aktivitet.',
   ] },
   { id: 'swim-legends', section: 'games', question: 'Hur röstar jag om Swim Legends?', answer: [
-    'Svep åt höger på Idag i gruppen eller tryck på Legends när tränaren har publicerat förhandsvisningen för din grupp. Tryck på bilden för att förstora den. Välj Ja, gärna, Kanske eller Nej, tack. Du kan ändra din röst genom att välja ett annat svar. Tränarna ser bara sammanräknade röster.',
+    'Svep åt höger på Idag i gruppen eller tryck på Legends när tränaren har publicerat förhandsvisningen för din grupp. Tryck på bilden för att förstora den. Välj Ja, gärna, Kanske eller Nej, tack. Du kan ändra din röst genom att välja ett annat svar. Tränarna ser sammanräknade röster.',
+    'Efter att du har röstat kan du skriva ett frivilligt förslag på upp till 300 tecken. Tryck på Skicka förslag. Du kan ändra eller ta bort förslaget senare. Tränarna ser texten utan namn. Skriv inga personuppgifter.',
     'Svep åt vänster från Idag i gruppen för att öppna Din nivå.',
   ], coachAnswer: [
     'Superadmin aktiverar Swim Legends under Inställningar och Moduler. Vanliga tränare behöver också menyvalet under Tränarkonton. Öppna Swim Legends, använd exempelbilden eller lägg till upp till tre bilder, skriv en kort presentation, välj grupper och publicera. Dölj kortet när du vill pausa. Tidigare röster ligger kvar vid ändringar.',
+    'Under röstresultatet ser du Simmarnas förslag. Tryck på Uppdatera för att hämta nya idéer. Förslagen visas utan namn eller svarsalternativ.',
   ] },
   { id: 'game-ranking', section: 'games', question: 'Vem leder veckans spel och vilka spel har jag inte spelat?', answer: [
     'Öppna Simkoll Arkad på startsidan. Välj Topp 10 på ett spel eller Gemensam topplista för alla spel. Fråga ”Vem leder veckans spel?” för spelets rekord eller ”Vem leder All time-topplistan?” för den sammanlagda ställningen.',

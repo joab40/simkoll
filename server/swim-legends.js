@@ -4,7 +4,7 @@ import { coachFromRequest } from './coach-auth.js'
 import { loadClubSettings, requireModule } from './club-modules.js'
 import { moduleAllowsGroup, trainingGroupId } from '../shared/club-modules.js'
 import { decodeExerciseImage } from './strength-images.js'
-import { LEGENDS_CHOICES, LEGENDS_IMAGE_LIMIT, LEGENDS_INTRO } from '../shared/swim-legends.js'
+import { LEGENDS_CHOICES, LEGENDS_IMAGE_LIMIT, LEGENDS_INTRO, LEGENDS_SUGGESTION_LIMIT } from '../shared/swim-legends.js'
 
 const stale = 'Förhandsvisningen har ändrats. Hämta den igen.'
 function check(ok, message, status = 400) {
@@ -26,6 +26,23 @@ async function configuration(withImages) {
 async function results() {
   const rows = await db('swim_legends_results?select=choice,votes')
   return Object.fromEntries(rows.map(row => [row.choice, Number(row.votes)]))
+}
+
+// Keep the poll available during rollout, before SQL 184 has been applied.
+async function feedbackRows(query) {
+  const response = await supabaseRequest('swim_legends_votes?' + query)
+  if (response.ok) return response.json()
+  const { code } = await response.json().catch(() => ({}))
+  if (code === '42703' || code === 'PGRST204') return null
+  check(false, 'Kunde inte hämta förslag. Försök igen.', 503)
+}
+
+async function ownVote(profileId) {
+  const filter = 'profile_id=eq.' + encodeURIComponent(profileId)
+  const rows = await feedbackRows(filter + '&select=choice,suggestion')
+  if (rows) return { choice: rows[0]?.choice || null, suggestion: rows[0]?.suggestion || '' }
+  const [vote] = await db('swim_legends_votes?' + filter + '&select=choice')
+  return { choice: vote?.choice || null, suggestion: null }
 }
 
 async function coach(request, setting) {
@@ -64,8 +81,11 @@ async function coach(request, setting) {
     check(saved.length, stale, 409)
     row = saved[0]
   }
+  const [tally, feedback] = await Promise.all([
+    results(), feedbackRows('select=suggestion&suggestion=not.is.null&order=updated_at.desc'),
+  ])
   return { published: row.published, revision: row.revision, description: row.description || LEGENDS_INTRO,
-    groupIds: row.group_ids, images: row.images, results: await results() }
+    groupIds: row.group_ids, images: row.images, results: tally, suggestions: feedback?.map(item => item.suggestion) ?? null }
 }
 
 async function swimmer(request, setting) {
@@ -84,6 +104,17 @@ async function swimmer(request, setting) {
   if (voting) {
     const { choice, revision, action } = request.body || {}
     check(allowed && revision === row.revision, stale, 409)
+    if (action === 'suggest') {
+      const { suggestion } = request.body
+      check(typeof suggestion === 'string' && suggestion.length <= LEGENDS_SUGGESTION_LIMIT && !suggestion.includes('\0'),
+        'Skriv högst ' + LEGENDS_SUGGESTION_LIMIT + ' tecken.')
+      const text = suggestion.trim()
+      const saved = await db('rpc/suggest_swim_legends', { method:'POST', body:JSON.stringify({
+        p_profile_id:profile.id, p_revision:revision, p_suggestion:text || null,
+      }) })
+      check(saved === true, 'Hämta omröstningen igen och kontrollera att du har röstat.', 409)
+      return { suggestion:text }
+    }
     check(action === 'vote' && typeof choice === 'string' && Object.hasOwn(LEGENDS_CHOICES, choice), 'Välj ett svar.')
     const ok = await db('rpc/vote_swim_legends', { method:'POST', body:JSON.stringify({
       p_profile_id:profile.id, p_revision:revision, p_choice:choice,
@@ -91,12 +122,9 @@ async function swimmer(request, setting) {
     check(ok === true, stale, 409)
     return { choice }
   }
-  const [[own], tally] = await Promise.all([
-    db('swim_legends_votes?profile_id=eq.' + encodeURIComponent(profile.id) + '&select=choice'),
-    results(),
-  ])
+  const [own, tally] = await Promise.all([ownVote(profile.id), results()])
   const total = Object.values(tally).reduce((sum, votes) => sum + votes, 0)
-  return { preview: { total, description:row.description, revision:row.revision, imageCount:row.image_count, choice:own?.choice || null } }
+  return { preview: { total, description:row.description, revision:row.revision, imageCount:row.image_count, ...own } }
 }
 
 export async function swimLegends(request, role) {

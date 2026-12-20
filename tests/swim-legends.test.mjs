@@ -13,6 +13,7 @@ test('Swim Legends requires module, coach grant, publication and matching group.
   const coach=createCoachToken({id:actor,role:'coach'})
   const lead=createCoachToken({id:actor,role:'head_coach'})
   let enabled=false, grant=false, group='junior', vote, testProfile=false
+  let suggestion=null, migrated=false
   const row={description:'',group_ids:[],revision:1,published:false,images:[]}
   t.mock.method(globalThis,'fetch',async(resource,options={})=>{
     const url=new URL(resource)
@@ -31,7 +32,22 @@ test('Swim Legends requires module, coach grant, publication and matching group.
       return Response.json([{...row,image_count:row.images.length}])
     }
     if(table==='swim_legends_results')return Response.json(vote?[{choice:vote.p_choice,votes:1}]:[])
-    if(table==='swim_legends_votes')return Response.json(vote?[{choice:vote.p_choice}]:[])
+    if(table==='swim_legends_votes'){
+      const select=url.searchParams.get('select')
+      if(!migrated && select.includes('suggestion'))return Response.json({code:'42703'},{status:400})
+      if(select==='suggestion'){
+        assert.equal(url.searchParams.get('suggestion'),'not.is.null')
+        return Response.json(suggestion?[{suggestion}]:[])
+      }
+      assert.equal(url.searchParams.get('profile_id'),'eq.me')
+      return Response.json(vote?[{choice:vote.p_choice,suggestion}]:[])
+    }
+    if(table==='suggest_swim_legends'){
+      assert.equal(body.p_profile_id,'me')
+      if(!vote)return Response.json(false)
+      suggestion=body.p_suggestion
+      return Response.json(true)
+    }
     if(table==='vote_swim_legends'){vote=body;return Response.json(true)}
     throw new Error(table)
   })
@@ -64,17 +80,37 @@ test('Swim Legends requires module, coach grant, publication and matching group.
   testProfile=false
   assert.equal((await call('swim',{...submit,choice:'oops'})).code,400)
   assert.equal(vote,undefined)
+  assert.equal((await call(lead)).data.suggestions,null)
+  assert.equal((await call('swim')).data.preview.suggestion,null)
+  migrated=true
+  const idea={action:'suggest',revision:2,suggestion:'  Lagkapp!  ',profileId:'someone-else'}
+  assert.equal((await call('swim',idea)).code,409)
   assert.equal((await call('swim',submit)).code,200)
+  assert.equal((await call('swim',{...idea,suggestion:'x'.repeat(301)})).code,400)
+  assert.equal((await call('swim',{...idea,suggestion:42})).code,400)
+  assert.equal((await call('swim',{...idea,revision:1})).code,409)
+  group='orange'
+  assert.equal((await call('swim',idea)).code,409)
+  group='junior'
+  assert.deepEqual((await call('swim',idea)).data,{suggestion:'Lagkapp!'})
+  grant=false
+  assert.equal((await call(coach)).code,403)
+  assert.deepEqual((await call(lead)).data.suggestions,['Lagkapp!'])
   assert.equal(vote.p_profile_id,'me')
   assert.equal((await call('swim',{...submit,choice:'maybe'})).code,200)
   const current=(await call('swim')).data.preview
-  assert.deepEqual(current,{total:1,revision:2,description:publish.description,choice:'maybe',imageCount:0})
+  assert.deepEqual(current,{suggestion:'Lagkapp!',total:1,revision:2,description:publish.description,choice:'maybe',imageCount:0})
+  assert.deepEqual((await call(lead)).data.results,{maybe:1})
+  await call('swim',{...idea,suggestion:'Utrustning'})
+  assert.deepEqual((await call(lead)).data.suggestions,['Utrustning'])
+  await call('swim',{...idea,suggestion:'  '})
+  assert.deepEqual((await call(lead)).data.suggestions,[])
   assert.deepEqual((await call(lead)).data.results,{maybe:1})
   assert.equal((await call(lead,{action:'hide',revision:2})).data.published,false)
   assert.equal((await call('swim')).data.preview,null)
 })
 
-test('SQL 183 uses one changeable vote per swimmer, blocks stale submissions and protects raw votes', {skip:!process.env.SIMKOLL_PGLITE_MODULE},async t=>{
+test('SQL 183 and 184 protect the vote and optional suggestion, including during edits', {skip:!process.env.SIMKOLL_PGLITE_MODULE},async t=>{
   const {PGlite}=await import(process.env.SIMKOLL_PGLITE_MODULE)
   const db=new PGlite()
   t.after(()=>db.close())
@@ -82,18 +118,35 @@ test('SQL 183 uses one changeable vote per swimmer, blocks stale submissions and
   const sql=await readFile(new URL('../supabase/migrations/183_swim_legends.sql',import.meta.url),'utf8')
   await db.exec(sql)
   await db.exec(sql)
+  const migration=await readFile(new URL('../supabase/migrations/184_swim_legends_suggestions.sql',import.meta.url),'utf8')
+  await db.exec(migration)
+  await db.exec(migration)
   const id=(await db.query('select id from profiles')).rows[0].id
   const cast=async choice=>(await db.query('select vote_swim_legends($1,1,$2) as ok',[id,choice])).rows[0].ok
+  const suggest=async text=>(await db.query('select suggest_swim_legends($1,1,$2) as ok',[id,text])).rows[0].ok
+  const read=async ()=>(await db.query('select suggestion from swim_legends_votes')).rows[0]?.suggestion
   await db.exec('set role service_role')
   assert.equal(await cast('yes'),false)
   await db.exec('update swim_legends_preview set published=true')
+  assert.equal(await suggest('No vote'),false)
   assert.equal(await cast('yes'),true)
+  assert.equal(await suggest('Test'),true)
+  await assert.rejects(suggest('x'.repeat(301)),/check constraint/)
   assert.equal(await cast('no'),true)
+  assert.equal(await read(),'Test')
+  assert.equal(await suggest(null),true)
+  assert.equal(await read(),null)
+  assert.equal(await suggest('Ny idé'),true)
+  await db.exec('update swim_legends_preview set published=false')
+  assert.equal(await suggest('Hidden'),false)
   assert.deepEqual((await db.query('select choice,votes::int from swim_legends_results')).rows,[{choice:'no',votes:1}])
-  await db.exec('update swim_legends_preview set revision=2')
+  await db.exec('update swim_legends_preview set revision=2,published=true')
+  assert.equal(await suggest('Stale'),false)
+  assert.equal(await read(),'Ny idé')
   assert.equal(await cast('yes'),false)
   await db.exec('set role authenticated')
   await assert.rejects(db.exec('select * from swim_legends_votes'),/permission denied/)
+  await assert.rejects(suggest('Unauthorized'),/permission denied/)
   await assert.rejects(cast('yes'),/permission denied/)
   await db.exec('reset role; delete from profiles')
   assert.deepEqual((await db.query('select * from swim_legends_results')).rows,[])

@@ -42,7 +42,7 @@
 }
 .legends-answers button { flex:1 0 auto; max-width:145px; }
 .legends-answers button:disabled { cursor:default; opacity:.85; }
-.legends-answers button:hover:not(:disabled), .legends-gallery button:hover { border-color:#a6eaff; background:#245272; }
+.legends-answers button:hover:not(:disabled):not([aria-pressed=true]), .legends-gallery button:hover:not([aria-pressed=true]) { border-color:#a6eaff; background:#245272; }
 .legends-answers button[aria-pressed=true], .legends-gallery button[aria-pressed=true] {
   background:#ffd861; color:#102644; border-color:#ffe798;
 }
@@ -80,3 +80,24 @@
   .hero-inline-navigation button { font-size:13px; padding:5px 8px; }
   .hero-inline-navigation .eyebrow { font-size:11px; letter-spacing:.1em; }
 }
+
+.legends-suggestion {
+  max-width: 500px; margin: 15px auto 0; padding-top: 15px; border-top: 1px solid #ffffff35;
+  text-align: left; font-size: 15px; line-height: 1.35;
+}
+.legends-suggestion label { font-weight: 750; color: white; }
+.legends-suggestion span, .legends-suggestion small { font-size: 12px; font-weight: 500; color: #b7d6e8; }
+.legends-suggestion span { margin-left: 4px; white-space: nowrap; }
+.legends-suggestion textarea {
+  display:block; width:100%; margin-top:8px; resize:vertical; border-radius:12px;
+  padding:10px 12px; font-family:inherit; font-size:16px; font-weight:400;
+  line-height:1.35; color:#102644; background:#f6fbff; border:1px solid #96cdea;
+}
+.legends-suggestion > div { display:flex; align-items:baseline; gap:8px; margin-top:9px; justify-content:space-between; }
+.legends-suggestion > div button { background:none; color:#d5e8f4; cursor:pointer; padding:6px; min-height:42px; border:0; font-size:14px; }
+.legends-suggestion > div button:last-child { background:#85e6ff; color:#102644; border-radius:12px; font-weight:750; padding:8px 14px; margin-left:auto; }
+.legends-suggestion > div button:disabled { opacity:.65; cursor:default; }
+.legends-feedback { border-top:1px solid #cfe0dd; padding-top:18px; margin-top:18px; }
+.legends-feedback small { margin-top:6px; }
+.legends-feedback ul { padding:0; list-style:none; margin:12px 0 0; display:grid; gap:8px; }
+.legends-feedback li { border-radius:12px; color:var(--ink); background:#ecf7f4; padding:12px 14px; font-size:15px; line-height:1.45; white-space:pre-wrap; overflow-wrap:anywhere; }

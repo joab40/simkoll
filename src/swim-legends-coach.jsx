@@ -26,7 +26,8 @@ async function compress(file) {
   } finally { URL.revokeObjectURL(img.src) }
 }
 
-function Results({ results, refresh, busy }) {
+function Results({ results, suggestions, refresh, busy }) {
+  const [limit, setLimit] = useState(5)
   const count = Object.values(results).reduce((a,b) => a+b, 0)
   return <section className="legends-results">
     <div><h3>{count} {count === 1 ? 'röst' : 'röster'}</h3>
@@ -40,6 +41,15 @@ function Results({ results, refresh, busy }) {
       </div>
     })}
     <small>En röst per simmare. Hela omröstningen räknas, även om du ändrar text, bilder eller grupper.</small>
+    <section className="legends-feedback">
+      <h3>Simmarnas förslag{suggestions && ' · ' + suggestions.length}</h3>
+      {!suggestions ? <small>Kör SQL 184 för att ta emot förslag.</small> : suggestions.length === 0 ?
+        <small>Inga förslag ännu. Efter att ha röstat kan simmarna lämna en idé här.</small> : <>
+          <small>Visas utan namn och utan koppling till svarsalternativ.</small>
+          <ul>{suggestions.slice(0,limit).map((text,index) => <li key={index}>{text}</li>)}</ul>
+          {suggestions.length > limit && <button type="button" className="text-button" onClick={() => setLimit(n => n+10)}>Visa fler förslag</button>}
+        </>}
+    </section>
   </section>
 }
 
@@ -65,7 +75,7 @@ export default function SwimLegendsCoach({ code, groups, setting }) {
     try {
       const data = await apiRequest(legendsUrl, code)
       if (onlyResults) {
-        setSaved(prev => ({...prev,results:data.results}))
+        setSaved(prev => ({...prev,results:data.results,suggestions:data.suggestions}))
         if (data.revision !== saved.revision) setError('En annan tränare har gjort ändringar. Hämta den senaste versionen.')
       } else apply(data)
     } catch (e) { setError(e.message) }
@@ -108,7 +118,7 @@ export default function SwimLegendsCoach({ code, groups, setting }) {
       <div>
         <h2>Simmarens förhandsvisning</h2>
         <LegendsPreview description={draft.description} images={draft.images} />
-        {saved && <Results results={saved.results} refresh={() => load(true)} busy={Boolean(busy)} />}
+        {saved && <Results results={saved.results} suggestions={saved.suggestions} refresh={() => load(true)} busy={Boolean(busy)} />}
       </div>
       <div className="legends-form">
         <h2>Presentera spelidén</h2>
