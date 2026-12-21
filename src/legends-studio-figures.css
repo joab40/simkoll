@@ -1,0 +1,43 @@
+.sl-preview {
+  display:grid; grid-template-columns:minmax(150px,1fr) auto minmax(140px,1fr) 2fr;
+  gap:12px; align-items:end; padding:10px 16px 14px;
+  background:linear-gradient(110deg,#081b37,#10355b);
+  border-bottom:1px solid #33719c;
+}
+.sl-preview label { min-width:0; display:grid; gap:5px; font-size:12px; font-weight:700; color:#afe5ff; }
+.sl-preview select {
+  min-width:0; width:100%; min-height:40px; margin:0; padding:6px 9px;
+  color-scheme:dark; background:#051932; border:1px solid #3c78a7; border-radius:9px;
+  color:#fff; font:inherit; font-size:14px;
+}
+.sl-preview :is(input,select):focus-visible { outline:2px solid #ffdc5d; outline-offset:2px; }
+.sl-preview small, .sl-gainz { align-self:center; padding:0 10px; }
+.sl-preview small { max-width:42ch; line-height:1.55; }
+.sl-gainz span { display:flex; gap:5px; flex-wrap:wrap; justify-content:space-between; }
+.sl-gainz strong { color:#ffe07a; }
+.sl-preview .sl-gainz input { margin:0; padding:0; height:30px; min-height:0; width:100%; cursor:pointer; accent-color:#36edff; }
+.sl-studio .sl-play { min-height:40px; padding:7px 12px; color:#aff7ff; background:#092844; border-color:#3376a0; }
+.sl-play svg { width:16px; height:16px; }
+.sl-studio .sl-roster canvas, .sl-studio .sl-stage canvas, .sl-studio .sl-id canvas, .sl-studio .sl-items canvas { image-rendering:auto; }
+.sl-studio .sl-stage canvas { left:-8%; width:116%; pointer-events:none; }
+.sl-studio .sl-stage { isolation:isolate; }
+.sl-studio .sl-workshop, .sl-studio .sl-profile { position:relative; z-index:1; }
+@container (max-width:760px) {
+  .sl-preview { grid-template-columns:minmax(120px,1fr) auto minmax(110px,1fr); gap:5px; padding:8px; }
+  .sl-preview .sl-play { font-size:12px; padding:4px; }
+  .sl-preview select { font-size:12px; padding:4px; }
+  .sl-preview small, .sl-gainz { grid-column:1/-1; padding:0; max-width:none; }
+  .sl-preview .sl-gainz { display:flex; gap:12px; align-items:center; }
+  .sl-preview .sl-gainz span { flex:none; }
+  .sl-preview .sl-gainz input { min-width:0; flex:1; }
+  .sl-studio .sl-team-footer .sl-play { order:-1; }
+  .sl-team-footer { justify-content:center; }
+}
+@container (max-width:440px) {
+  .sl-preview { grid-template-columns:1fr 1fr; }
+  .sl-preview .sl-play { grid-column:2; grid-row:1; }
+  .sl-preview .sl-gainz, .sl-preview small { grid-column:2; font-size:11px; }
+  .sl-preview .sl-gainz { display:grid; gap:1px; align-self:end; }
+  .sl-studio .sl-team-footer .sl-play { font-size:0; gap:0; padding:6px; min-width:40px; }
+  .sl-studio .sl-team-footer .sl-venue button { white-space:nowrap; }
+}

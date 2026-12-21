@@ -1,4 +1,4 @@
-// Art direction for Nova only. These are bounded drawing weights, never
+// Art direction for the illustrated studio swimmers. These are bounded drawing weights, never
 // measurements or predictions about the swimmer. Distance is a preview input.
 // Start with the former default distance preview. This is purely a drawing
 // reference, so a new avatar still has zero Gainz.

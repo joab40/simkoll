@@ -6,7 +6,7 @@ spelet och ska fungera även när illustrationerna byts ut.
 
 * `materials.js` innehåller paletter. Befintliga färger och val i
   `shared/legends-player.js` har sparade index. Lägg nya val sist.
-* `portrait.js` ritar helfigur och utsnitt för bland annat avatarstudion.
+* `portrait.js` ritar helfigur och utsnitt för spelarkarriären.
   Behåll registreringen för ansikte, axlar, höfter och fötter när en
   illustration ändras. Kontrollera även ansikts- och klädminiatyrerna.
 * `caps.js` ritar samma mössmotiv i porträtt, profil och utrustningsval.
@@ -25,17 +25,22 @@ Rekordskuggan och spelaren använder samma figur med olika tidsförlopp.
 Beräkningarna för Startakademin ligger i `shared/legends-academy.js` och
 testas med `node --test tests/legends-academy.test.mjs`.
 
-## Nova i tränarvyn
+## Avatarstudio och Nova i tränarvyn
 
-Fliken Nova · Prototyp laddar `legends-nova.jsx` separat. Den jämför
-grundmodellen från `portrait.js` med en fristående tecknad Nova i `nova/`.
-När en träningsprofil väljs visas två synkroniserade versioner av den nya
-Nova med och utan träning. `build.js` ger begränsade vikter för konturerna.
-Gym, Sprint och Distans simuleras. Mitt testspel läser bara sparade Gainz
-från tränarens lokala testspel. Prototypen skriver inga speldata.
+Avatarstudion laddar den illustrerade grafiken i `nova/` separat. Nova,
+Ren, Lia och Leo har samma sparade id:n som i `shared/legends-player.js`.
+`legends-wardrobe.jsx` läser både äldre enskilda figurer och hela lag.
+Spelarkarriären och minispelen använder sina befintliga figurer.
 
-Axlar och dräkt följer samma transform. Den bortre armen ritas bakom
-dräkten under hela firandet. `motion.js` beräknar en pose
-från rörelsens id och en tid mellan 0 och 1. `render.js` använder samma
-pose för animering, tidsreglage och miniatyrer. Testa rörelserna med
+`legends-studio-figures.jsx` håller förhandsvisad träning per lagmedlem
+separat från utseendet. Gym, Sprint och Distans simuleras. Mitt testspel
+läser bara sparade Gainz från tränarens lokala testspel. `build.js` ger
+begränsade vikter för konturerna. Träningsvalen sparas aldrig på kontot.
+
+`motion.js` beräknar en pose från rörelsens id och en tid mellan 0 och 1.
+Dräkt och axlar använder samma koordinater. I streamline följer händerna
+axelbredden och möts ovanför huvudet. `render.js` styr hur händer,
+armar och kläder överlappar. Samma renderer används i Nova · Prototyp
+för jämförelsen med den äldre pixelgrafiken. Kontrollera alla fem
+rörelser, särskilt axelbanden på vägen upp och ner. Testa med
 `node --test tests/legends-nova.test.mjs`.

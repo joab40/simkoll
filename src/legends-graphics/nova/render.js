@@ -3,6 +3,8 @@ import { paintSwimmer } from '../portrait.js'
 import { paintArm } from './arms.js'
 import { paintLegs, paintSuit } from './body.js'
 import { paintCurls, paintFace } from './face.js'
+import { materials } from './materials.js'
+import { belt, handKit, poolKit } from './gear.js'
 import { novaPose } from './motion.js'
 
 function tools(ctx){
@@ -42,43 +44,95 @@ function texture(width,height,paint){
   return card
 }
 
-// These resources live only while the coach's prototype is mounted.
+// The studio and prototype share the same rig. Hold only the reusable
+// textures and the last material selection for each mounted canvas.
 export function novaArtist(){
-  const original=document.createElement('canvas')
-  paintSwimmer(original,initial)
-  const curls=texture(312,288,art=>{
-    art.ctx.scale(3,3);art.ctx.translate(76,70)
-    paintCurls(art)
-  })
+  let original
+  const buns=new Map()
   const dots=texture(5,5,({oval})=>{
     oval(1,1,.65,.65,'#8bd9ff30');oval(3.5,3.5,.65,.65,'#8bd9ff30')
   })
   const painters=new WeakMap()
-  return function draw(canvas,id,time,{legacy=false,thumb=false,build}={}){
+  return function draw(canvas,id,time,{legacy=false,thumb=false,build,model=initial,view}={}){
     let art=painters.get(canvas)
     if(!art){
       art=tools(canvas.getContext('2d'))
       art.mesh=art.ctx.createPattern(dots,'repeat')
       painters.set(canvas,art)
     }
+    if(model!==art.model)Object.assign(art,materials(model),{model})
     const {ctx}=art
-    const scale=canvas.height/(thumb?270:600)
+    const scale=canvas.height/({face:119,torso:251,garment:145}[view]??(thumb?270:600))
     ctx.clearRect(0,0,canvas.width,canvas.height)
     ctx.save()
     ctx.translate(canvas.width/2,0);ctx.scale(scale,scale)
-    ctx.translate(thumb&&id==='wave'?28:0,thumb?60:72)
     if(legacy){
-      ctx.drawImage(original,-152,-69,304,581)
+      if(!original){
+        original=document.createElement('canvas')
+        paintSwimmer(original,initial)
+      }
+      ctx.drawImage(original,-152,3,304,581)
     }else{
-      const pose=novaPose(id,time,build)
-      // Nova faces slightly to the right. Her far shoulder stays under the
-      // suit strap throughout the lift, even as the arm passes horizontal.
-      paintArm(art,pose.right,pose)
-      paintLegs(art,pose)
-      paintSuit(art,pose)
-      paintFace(art,pose,curls)
-      paintArm(art,pose.left,pose)
+      const pose=novaPose(id,time,build,model)
+      if(view==='face')ctx.translate(0,7)
+      else if(view==='torso')ctx.translate(0,-95)
+      else if(view==='garment')ctx.translate(0,-200)
+      else if(view==='team'||view==='stage'){
+        const height=[.956,1,.91,1][model.build]*(view==='team'?1.09:1)
+        const width=[.97,1.02,1,.965][model.build]*(view==='team'?1.06:1)
+        ctx.translate(0,577-500*height)
+        ctx.scale(width,height)
+      }else ctx.translate(thumb&&id==='wave'?28:0,thumb?60:72)
+      if(view==='garment'){
+        paintSuit(art,pose)
+        ctx.clearRect(-85,0,170,226)
+      }else{
+        let bun
+        if(!model.hair&&!model.cap){
+          if(!buns.has(model.hairColor))buns.set(model.hairColor,texture(312,288,brush=>{
+            brush.ctx.scale(3,3);brush.ctx.translate(76,70)
+            paintCurls(brush,art.hair)
+          }))
+          bun=buns.get(model.hairColor)
+        }
+        drawSwimmer(art,pose,bun,view)
+      }
     }
     ctx.restore()
   }
+}
+
+function drawSwimmer(art,pose,bun,view){
+  const {ctx,model}=art
+  const {left,right,lift}=pose
+  if(view==='face')return paintFace(art,pose,bun)
+  paintArm(art,right,pose)
+  handKit(art,right)
+  if(lift)paintArm(art,left,pose)
+  if(view!=='torso')paintLegs(art,pose)
+  paintSuit(art,pose)
+  if(model.resistance && view!=='torso')belt(art,pose)
+  // Only the forearm crosses the chest on the way out of a pocket
+  // or a folded pose. Never repaint the far shoulder over the suit.
+  if((right.onHip || right.crossed || right.pocket) && right.raised<.12){
+    paintArm(art,right,pose,true)
+    handKit(art,right)
+  }
+  if(!lift){
+    paintFace(art,pose,bun)
+    paintArm(art,left,pose)
+  }else{
+    // Turn the near arm behind the strap as it rises. Slide the occlusion
+    // boundary across the shoulder, leaving the hand in front at the hip.
+    if(lift<.48){
+      const edge=left.shoulder[0]+37-96*lift/.48
+      ctx.save()
+      ctx.clip(new Path2D('M-235 -100H'+edge+'V133Q'+edge+' 167 18 174H165V315H-235Z'))
+      paintArm(art,left,pose)
+      ctx.restore()
+    }
+    paintFace(art,pose,bun)
+  }
+  handKit(art,left)
+  if(view!=='torso')poolKit(art)
 }

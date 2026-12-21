@@ -1,21 +1,13 @@
-import React, { useLayoutEffect, useRef, useState } from 'react'
-import { eyes, fabric, hair, paintSwimmer, skin, wearsJammers, capNames, capOrder, drawCap } from './legends-graphics/index.js'
+import React, { useState } from 'react'
+import { wearsJammers, capNames, capOrder } from './legends-graphics/index.js'
 import { raceSuits, options, presets, initial } from '../shared/legends-player.js'
-import './legends-avatar.css'
+import { Cap, face, Item, LegendsLogo, loadTeam, palettes, relayOrder, torso } from './legends-wardrobe.jsx'
+import { Studio, StudioFigure as Sprite, StudioControls, PlayButton } from './legends-studio-figures.jsx'
 
 const events = [
   ['Frisim',[50,100,200,400,800,1500]], ['Ryggsim',[50,100,200]], ['Bröstsim',[50,100,200]],
   ['Fjäril',[50,100,200]], ['Medley',[200,400]],
 ]
-
-export const palettes = { skin, hairColor:hair, eyes, color:fabric }
-export const face = [29,3,54,53]
-export const torso = [12,53,88,84]
-export function Sprite({ model, crop }) {
-  const ref = useRef(null)
-  useLayoutEffect(() => paintSwimmer(ref.current, model, crop), [model,crop])
-  return <canvas aria-hidden="true" ref={ref} />
-}
 
 const icons = {
   Utseende:'M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M4 21v-2a6 5 0 0 1 6-5h4a6 5 0 0 1 6 5v2z',
@@ -43,34 +35,7 @@ const gear = [
   ['resistance','Fallskärm',19,1], ['resistance','Gummiband',20,2], ['watch','Klocka',15],
 ]
 const styles = ['Jämna egenskaper för flera distanser.', 'Snabba starter och hög toppfart.', 'Uthållighet för längre lopp.', 'Teknik, vändningar och undervattenssim.']
-// Preserve avatar IDs and import the original single-swimmer save into its own slot.
-export const relayOrder = [0,3,2,1]
-export function loadTeam(key) {
-  let data
-  try { data = key && JSON.parse(localStorage.getItem(key)) } catch { /* Local storage may be disabled. */ }
-  const avatar = Number.isInteger(data?.avatar) && presets[data.avatar] ? data.avatar : 0
-  const members = presets.map((preset,i) => {
-    const saved = Array.isArray(data?.members) ? data.members[i] : i===avatar ? data : null
-    const swimmer = {...initial,...preset}
-    for (const field of Object.keys(swimmer)) {
-      const value = saved?.[field]
-      if (field!=='avatar' && Number.isInteger(value) && options[field][value]) swimmer[field] = value
-    }
-    return swimmer
-  })
-  return { avatar, pool:data?.pool===1 ? 1 : 0, members }
-}
-
 const countries = ['🇸🇪 Sverige','🇫🇮 Finland','🇧🇷 Brasilien','🇯🇵 Japan']
-export function Item({ index }) {
-  const training = index >= 16
-  const side = training ? 3 : 4
-  const cell = training ? index-16 : index
-  const step = 100/(side-1)
-  return <i className={training?'sl-item sl-training':'sl-item'} aria-hidden="true"
-    style={{backgroundPosition:(cell%side)*step+'% '+Math.floor(cell/side)*step+'%'}} />
-}
-
 function Profile({ model }) {
   return <aside className="sl-profile">
     <div className="sl-card sl-id">
@@ -88,20 +53,6 @@ function Profile({ model }) {
       <small>Exempelvärden för spelet</small>
     </div>
   </aside>
-}
-
-export function Cap({ id }) {
-  const ref = useRef(null)
-  useLayoutEffect(() => {
-    const c = ref.current.getContext('2d')
-    c.clearRect(0,0,224,176)
-    c.save()
-    c.scale(2,2)
-    c.translate(6,10)
-    drawCap(c,id)
-    c.restore()
-  },[id])
-  return <canvas className="sl-cap-art" width="224" height="176" aria-hidden="true" ref={ref} />
 }
 
 function CapOptions({ model, change, open, back }) {
@@ -132,17 +83,6 @@ function CapOptions({ model, change, open, back }) {
   </div>
 }
 
-export function LegendsLogo() {
-  return <div className="sl-title">
-    <b>SIMKOLL</b>
-    <svg viewBox="0 0 360 52" aria-hidden="true">
-      <path fill="#008cff" d="M1 51Q36 20 86 23L280 22C310 22 302 -4 342 2L358 13C315 0 342 34 279 34H87Q40 31 1 51"/>
-      <path fill="#53f9ff" d="M3 47Q35 17 86 21L277 20C308 20 304 -3 340 1Q317 3 311 15Q299 26 279 25H83Q38 25 3 47"/>
-    </svg>
-    <strong>SWIM LEGENDS</strong>
-  </div>
-}
-
 function TeamView({ team, edit, venue }) {
   const active = team.members[team.avatar]
   const name = options.avatar[team.avatar]
@@ -157,7 +97,7 @@ function TeamView({ team, edit, venue }) {
       <div className="sl-roster" role="group" aria-label="Välj en simmare att redigera">
         {relayOrder.map(i => <button key={i} type="button" aria-label={'Redigera ' + options.avatar[i]}
           aria-current={i===team.avatar} onClick={() => edit(i)}>
-          <Sprite model={team.members[i]} />
+          <Sprite model={team.members[i]} view="team" />
           <span>{options.avatar[i]} <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
             <path d="M3 13 14 2l4 4L7 17l-5 1zM11 5l4 4" />
           </svg></span>
@@ -173,7 +113,7 @@ function TeamView({ team, edit, venue }) {
     </aside>
     <div className="sl-team-footer">
       {venue}
-      <small>Välj en simmare för att ändra utseende och utrustning.</small>
+      <PlayButton team />
       <button type="button" onClick={() => edit(team.avatar)}>Anpassa {name} →</button>
     </div>
   </div>
@@ -203,7 +143,13 @@ function RaceGuide({ selected, onSelect, event, setEvent }) {
   </section>
 }
 
-export default function LegendsAvatar({ accountId, beta=false }) {
+export default function LegendsAvatar({accountId, beta=false, visible=true}) {
+  return <Studio accountId={accountId} visible={visible}>
+    <Wardrobe accountId={accountId} beta={beta}/>
+  </Studio>
+}
+
+function Wardrobe({ accountId, beta }) {
   const key = accountId ? 'simkoll-legends-avatar-v1-' + accountId : null
   const [team, setTeam] = useState(() => loadTeam(key))
   const model = team.members[team.avatar]
@@ -311,6 +257,7 @@ export default function LegendsAvatar({ accountId, beta=false }) {
       <button type="button" disabled={!history.length} onClick={() => update(history.at(-1),true)}><Icon name="Ångra" />Ångra</button>
       <button type="button" onClick={() => update({...initial,...presets[model.avatar]})}>Återställ</button>
     </div>
+    <StudioControls model={model}/>
     <div className="sl-scene">
       <Profile model={model} />
       <div className="sl-stage" role="img" aria-label={options.avatar[model.avatar] + ' med ' + options.color[model.color].toLowerCase() + ' dräkt · ' + options.pool[team.pool]}>

@@ -1,0 +1,120 @@
+import React, { createContext, useContext, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { options } from '../shared/legends-player.js'
+import { demoPlayerKey, readDemoTraining } from './legends-demo.js'
+import { novaArtist } from './legends-graphics/nova/render.js'
+import { motions } from './legends-graphics/nova/motion.js'
+import { baseBuild, novaBuild, programs, programBuild } from './legends-graphics/nova/build.js'
+import { face, torso } from './legends-wardrobe.jsx'
+import './legends-studio-figures.css'
+
+const StudioContext=createContext(null)
+const standard={program:'base',amount:800}
+
+// Keep each swimmer's preview independent from the persisted wardrobe and career.
+export function Studio({accountId,visible,children}){
+  const [paint]=useState(()=>novaArtist())
+  const [playing,setPlaying]=useState(()=>!window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+  const [motion,setMotion]=useState(motions[0])
+  const [profiles,setProfiles]=useState({})
+  const demo=useMemo(()=>{
+    const key=visible && demoPlayerKey(accountId)
+    return novaBuild(key ? readDemoTraining(key+'-training')?.state?.gainz : {})
+  },[accountId,visible])
+  return <StudioContext.Provider value={{paint,playing,setPlaying,visible,motion,setMotion,profiles,setProfiles,demo}}>
+    {children}
+  </StudioContext.Provider>
+}
+
+export function PlayButton({team=false}){
+  const {playing,setPlaying}=useContext(StudioContext)
+  return <button type="button" className="sl-play" aria-label={(playing?'Pausa':'Spela')+(team?' laget':'')} onClick={()=>setPlaying(!playing)}>
+    <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+      <path d={playing?'M4 3H8V17H4ZM12 3H16V17H12Z':'M5 2L18 10L5 18Z'}/>
+    </svg>
+    {playing?'Pausa':'Spela'}{team?' laget':''}
+  </button>
+}
+
+function motionLabel(motion,model){
+  if(motion.id!=='glasses' || model.goggles)return motion.label
+  return model.cap?'Justera mössan':'Justera håret'
+}
+
+export function StudioControls({model}){
+  const {profiles,setProfiles,demo,motion,setMotion}=useContext(StudioContext)
+  const {avatar}=model
+  const current=profiles[avatar]??standard
+  const update=change=>setProfiles(all=>({...all,[avatar]:{...current,...change}}))
+  const program=current.program==='demo'&&!demo.total?'base':current.program
+  return <div className="sl-preview" role="group" aria-label={'Förhandsvisa '+options.avatar[avatar]}>
+    <label>Rörelse
+      <select value={motion.id} onChange={e=>setMotion(motions.find(m=>m.id===e.target.value))}>
+        {motions.map(m=><option key={m.id} value={m.id}>{motionLabel(m,model)}</option>)}
+      </select>
+    </label>
+    <PlayButton/>
+    <label>Träningsprofil
+      <select value={program} onChange={e=>update({program:e.target.value})}>
+        <option value="base">Grundform</option>
+        {Object.entries(programs).map(([id,p])=><option value={id} key={id}>{p.label}</option>)}
+        {demo.total>0 && <option value="demo">Mitt testspel</option>}
+      </select>
+    </label>
+    {programs[program] ? <label className="sl-gainz">
+      <span>Simulerad träning <strong>{current.amount} Gainz</strong></span>
+      <input type="range" min="0" max="1200" step="25" value={current.amount}
+        aria-valuetext={current.amount+' Gainz'} onChange={e=>update({amount:Number(e.target.value)})}/>
+    </label> : <small>{program==='demo'?
+      demo.total+' Gainz från övningar i ditt lokala testspel.':
+      'Prova Gym, Sprint eller Distans för att se hur träningen påverkar '+options.avatar[avatar]+'.'}</small>}
+  </div>
+}
+
+const sizes={team:[520,1200],stage:[848,1200],face:[224,224],torso:[256,300],garment:[220,220]}
+export function StudioFigure({model,crop,view=crop===face?'face':crop===torso?'torso':crop?'garment':'stage'}){
+  const {paint,playing,visible,profiles,demo,motion}=useContext(StudioContext)
+  const preview=profiles[model.avatar]??standard
+  const build=useMemo(()=>{
+    if(preview.program==='demo')return demo
+    if(programs[preview.program])return programBuild(preview.program,preview.amount)
+    return baseBuild
+  },[preview,demo])
+  const ref=useRef(null)
+  const cursor=useRef({})
+  const moving=view==='team'||view==='stage'
+  const action=view==='stage'?motion:motions[0]
+  const running=visible && playing && moving
+  const [width,height]=sizes[view]
+
+  useLayoutEffect(()=>{
+    const canvas=ref.current
+    const clock=cursor.current
+    const team=view==='team'
+    if(clock.action!==action){
+      clock.action=action
+      clock.time=team ? [.04,.21,.56,.73][model.avatar] : running?0:action.pose
+    }
+    const draw=()=>paint(canvas,action.id,clock.time,{model,build,view})
+    draw()
+    if(!running)return
+    let frame,then
+    const duration=action.duration*1000+(team?model.avatar*330:0)
+    function tick(now){
+      if(then===undefined)then=now
+      if(now-then>=(action.id==='idle'?49:24)){
+        clock.time=(clock.time+Math.min(now-then,90)/duration)%1
+        then=now
+        draw()
+      }
+      frame=requestAnimationFrame(tick)
+    }
+    const observer=new IntersectionObserver(([entry])=>{
+      cancelAnimationFrame(frame)
+      then=undefined
+      if(entry.isIntersecting)frame=requestAnimationFrame(tick)
+    })
+    observer.observe(canvas)
+    return ()=>{observer.disconnect();cancelAnimationFrame(frame)}
+  },[action,build,model,paint,running,view])
+  return <canvas aria-hidden="true" ref={ref} width={width} height={height} data-motion={action.id}/>
+}

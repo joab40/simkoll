@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { initial, options, presets } from '../shared/legends-player.js'
 import { baseBuild, novaBuild, programBuild } from '../src/legends-graphics/nova/build.js'
 import { motions, novaPose } from '../src/legends-graphics/nova/motion.js'
 
@@ -102,5 +103,50 @@ test('The celebrating shoulder follows the suit, lifts toward the head and stays
     }
     const line=novaPose('line',.5,build)
     assert.ok(distance(line.left.wrist,line.right.wrist)<6)
+  }
+})
+
+test('The four studio swimmers have distinct stances and all gestures return to their own rest pose',()=>{
+  const stances=new Set()
+  for(const preset of presets){
+    const model=Object.freeze({...initial,...preset})
+    const rest=novaPose('idle',0,baseBuild,model)
+    stances.add(JSON.stringify([rest.left.wrist,rest.right.wrist]))
+    for(const {id} of motions){
+      assert.deepEqual(novaPose(id,0,baseBuild,model),rest)
+      const end=novaPose(id,1,baseBuild,model)
+      for(const side of ['left','right']){
+        for(const key of ['shoulder','elbow','wrist']){
+          assert.ok(distance(end[side][key],rest[side][key])<1e-8)
+        }
+      }
+    }
+  }
+  assert.equal(stances.size,4)
+})
+
+test('Streamline keeps the shoulders anchored to the suit throughout the lift for every swimmer and build',()=>{
+  const builds=[baseBuild,...['gym','sprint','distance'].map(name=>programBuild(name,1200))]
+  for(const preset of presets)for(const build of builds)for(const shape of options.build.keys()){
+    const model={...initial,...preset,build:shape}
+    let previous=novaPose('line',0,build,model)
+    for(let i=1;i<=200;i++){
+      const frame=novaPose('line',i/200,build,model)
+      const [a,b,c,d,tx,ty]=frame.torso
+      for(const [side,x,y,sign] of [['left',-39,126,-1],['right',32,128,1]]){
+        const {shoulder,elbow,wrist}=frame[side]
+        const anchor=x+sign*build.shoulders*4
+        const joint=[frame.hip[0]+a*anchor+c*y+tx,frame.hip[1]+b*anchor+d*y+ty-12*frame.lift]
+        assert.ok(distance(joint,shoulder)<1e-8)
+        assert.ok(distance(shoulder,previous[side].shoulder)<1.5)
+        if(frame.lift===1){
+          assert.ok(wrist[1]<elbow[1] && elbow[1]<shoulder[1])
+          assert.ok(Math.abs(wrist[0]-frame.head[0])<3)
+          assert.ok(distance(shoulder,wrist)>125)
+        }
+      }
+      if(frame.lift===1)assert.ok(distance(frame.left.wrist,frame.right.wrist)<6)
+      previous=frame
+    }
   }
 })

@@ -4,7 +4,7 @@ import { product, families, stationGainz, kitTier, equipmentName } from '../shar
 import { Academy, AcademyPlay, AcademyResult } from './legends-academy.jsx'
 import Shop, { LoadoutButton } from './legends-shop.jsx'
 import { trainingArtist } from './legends-graphics/index.js'
-import { Sprite, face } from './legends-avatar.jsx'
+import { Sprite, face } from './legends-wardrobe.jsx'
 import { readDemoTraining } from './legends-demo.js'
 import './legends-training.css'
 

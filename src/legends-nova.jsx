@@ -154,8 +154,8 @@ export default function NovaPrototype({accountId}){
       <div className="nova-main">
         <div ref={scene} className="nova-scene" data-motion={motion.id} data-training={!baseline} data-studio={studio} data-portrait={portrait} data-compare={compare}>
           {compare&&<div className="nova-view nova-before">
-            <span>{baseline?'Nuvarande':'Grundform'}</span>
-            <canvas width="984" height="1440" ref={original} role="img" aria-label={baseline?'Nova i den nuvarande avatarstudion':'Novas grundform · '+motion.label}/>
+            <span>{baseline?'Tidigare':'Grundform'}</span>
+            <canvas width="984" height="1440" ref={original} role="img" aria-label={baseline?'Nova med den tidigare grafiken':'Novas grundform · '+motion.label}/>
           </div>}
           <div className="nova-view nova-after">
             <span>{label}</span>
