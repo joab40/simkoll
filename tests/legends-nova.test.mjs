@@ -53,6 +53,20 @@ test('The key frames show distinct gestures and stacked hands in streamline',()=
   assert.ok(line.right.wrist[1]<line.head[1]-55)
 })
 
+test('Nova starts with the former distance preview at zero Gainz and stays within the original distance limit',()=>{
+  const keys=['shoulders','arms','thighs','calves']
+  const distance=programBuild('distance',1200)
+  const limits=[-.63,-.65,-.59,-.54]
+  assert.equal(baseBuild.total,0)
+  keys.forEach((key,i)=>{
+    const previous=limits[i]*(1-Math.exp(-800/400))
+    assert.ok(Math.abs(baseBuild[key]-previous)<1e-8)
+    assert.ok(distance[key]>=limits[i] && distance[key]<baseBuild[key])
+  })
+  assert.equal(novaBuild({bench:800}).calves,baseBuild.calves)
+  assert.equal(novaBuild({pullup:800}).thighs,baseBuild.thighs)
+})
+
 test('Training changes the silhouette gradually with bounded, exercise-specific weights',()=>{
   const gym=programBuild('gym',800), sprint=programBuild('sprint',800)
   assert.ok(gym.arms>sprint.arms && gym.shoulders>sprint.shoulders)
@@ -64,7 +78,7 @@ test('Training changes the silhouette gradually with bounded, exercise-specific 
     const light=programBuild(name,100), trained=programBuild(name,800), limit=programBuild(name,1e6)
     for(const key of ['shoulders','arms','thighs','calves']){
       const sign=name==='distance'?-1:1
-      assert.ok(sign*light[key]>0 && sign*light[key]<sign*trained[key])
+      assert.ok(sign*light[key]>sign*baseBuild[key] && sign*light[key]<sign*trained[key])
       assert.ok(sign*trained[key]<sign*limit[key] && Math.abs(limit[key])<=1)
     }
   }

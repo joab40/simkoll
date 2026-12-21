@@ -1,5 +1,10 @@
 // Art direction for Nova only. These are bounded drawing weights, never
 // measurements or predictions about the swimmer. Distance is a preview input.
+// Start with the former default distance preview. This is purely a drawing
+// reference, so a new avatar still has zero Gainz.
+const distanceShape = [-.63, -.65, -.59, -.54]
+const startingShape = distanceShape.map(limit => limit * -Math.expm1(-800/400))
+
 const influences = {
   //      shoulders, arms, thighs, calves
   bench:   [1, 1, .1, 0],
@@ -9,7 +14,7 @@ const influences = {
   rope:    [.1, .16, .5, 1],
   launch:  [.6, .35, 1, 1],
   fifteen: [.85, .7, .83, .67],
-  distance:[-.63, -.65, -.59, -.54],
+  distance:distanceShape,
 }
 
 export function novaBuild(gainz = {}) {
@@ -20,11 +25,17 @@ export function novaBuild(gainz = {}) {
     if (!Number.isFinite(value) || value <= 0) continue
     const amount = Math.min(value, Number.MAX_SAFE_INTEGER)
     total += amount
-    weights.forEach((weight,i) => { sums[i] += weight*amount })
+    weights.forEach((weight,i) => {
+      // Only move the contours used by this exercise. Distance eases toward
+      // its original limit instead of shrinking the new base a second time.
+      const start = startingShape[i]
+      const change = mode === 'distance' ? weight-start : weight*(1-start)
+      sums[i] += change*amount
+    })
   }
   // The mix sets the silhouette. Total effort gradually approaches its limit.
   const scale = total ? -Math.expm1(-total/400)/total : 0
-  const [shoulders,arms,thighs,calves] = sums.map(sum => sum*scale)
+  const [shoulders,arms,thighs,calves] = startingShape.map((start,i) => start+sums[i]*scale)
   return {shoulders,arms,thighs,calves,total}
 }
 

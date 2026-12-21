@@ -45,7 +45,7 @@ function TrainingProfile({choice,change,amount,setAmount,demo}){
     base:'Prova en träningsprofil för att se hur Novas form förändras.',
     gym:'Bänkpress, pullups och knäböj ger mer markerade axlar, armar och lår.',
     sprint:'Starter, hopp och korta lopp ger mer markerade ben och axlar.',
-    distance:'Distans ger Nova en smäckrare silhuett. Det här är ett exempel i spelet.',
+    distance:'Distans ligger nära Novas grundform. Silhuetten förändras bara lite.',
     demo:'Bygger på sparade Gainz i ditt lokala testspel. Ändrar inga speldata.',
   }
   return <section className="nova-training" aria-label="Träningsprofil">
@@ -83,7 +83,7 @@ export default function NovaPrototype({accountId}){
   },[accountId])
   const build=useMemo(()=>choice==='base'?baseBuild:choice==='demo'?demo:programBuild(choice,amount),[choice,amount,demo])
   const baseline=choice==='base'
-  const label=baseline?'Prototyp':choice==='demo'?'Mitt testspel':programs[choice].label
+  const label=baseline?'Grundform':choice==='demo'?'Mitt testspel':programs[choice].label
   const [playing,setPlaying]=useState(()=>!window.matchMedia('(prefers-reduced-motion: reduce)').matches)
   const [speed,setSpeed]=useState(1)
   const [compare,setCompare]=useState(true), [portrait,setPortrait]=useState(false)
