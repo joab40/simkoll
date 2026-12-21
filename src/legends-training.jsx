@@ -5,11 +5,11 @@ import { Academy, AcademyPlay, AcademyResult } from './legends-academy.jsx'
 import Shop, { LoadoutButton } from './legends-shop.jsx'
 import { trainingArtist } from './legends-graphics/index.js'
 import { Sprite, face } from './legends-avatar.jsx'
+import { readDemoTraining } from './legends-demo.js'
 import './legends-training.css'
 
 function DemoCenter(key) {
-  let saved
-  try {saved=key&&JSON.parse(localStorage.getItem(key))} catch { /* session only */ }
+  const saved=readDemoTraining(key)
   const week={
     swim:{target:4,done:2,earned:50}, strength:{target:2,done:1,earned:50}, dryland:{target:2,done:1,earned:50},
   }

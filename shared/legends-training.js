@@ -53,7 +53,7 @@ export function trainingView(state,week,points,revision) {
     const available=Math.max(0,row.earned-(state.spent?.[id]||0))
     return [id,{...row, reserve, energy:available+reserve}]
   }))
-  return { revision, week:state.week, areas, owned, coins:Math.max(0,points-(state.cost||0)), points,
+  return { revision, week:state.week, areas, owned, coins:Math.max(0,points+(state.giftCoins||0)-(state.cost||0)), points,
     bests:state.bests||{}, gainz:state.gainz||{}, records:state.records||{}, kits:state.kits||{}, extras:state.extras||{} }
 }
 
@@ -64,7 +64,9 @@ export function trainingAction({state,week,points,revision},body,now,newId) {
   if (body.action==='center') return {center:view}
   if (body.action==='round-end' && body.roundId && body.roundId===state.last?.id)
     return {center:view, result:state.last}
-  check(body.revision===revision,'Spelet har uppdaterats. Hämta dina framsteg igen.',409)
+  const creditedRound = body.action==='round-end' && state.round?.id===body.roundId &&
+    Number.isInteger(body.revision) && body.revision===state.round?.beforeGrant
+  check(body.revision===revision || creditedRound,'Spelet har uppdaterats. Hämta dina framsteg igen.',409)
   const next={...state}
   let roundId, result
   if (body.action==='gear' || body.action==='equip') {

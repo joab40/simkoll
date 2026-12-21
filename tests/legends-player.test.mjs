@@ -107,11 +107,12 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
       if(options.method==='PATCH') {
         if(!current || (data.model && url.searchParams.get('revision')!=='eq.'+current.revision))return Response.json([])
         if(data.training_state && url.searchParams.get('training_revision')!=='eq.'+current.training_revision)return Response.json([])
+        if(url.searchParams.has('first_relay') && ['revision','first_start','first_relay'].some(k=>url.searchParams.get(k)!=='eq.'+current[k]))return Response.json([])
         rows.set(profile,{...current,...data})
       }
     }
     const row=rows.get(profile)
-    return Response.json(row?[{...row,game_id:row.training_state.gameId??null}]:[])
+    return Response.json(row?[{...row,gift_coins:row.training_state.giftCoins,game_id:row.training_state.gameId??null}]:[])
   })
   async function call(body,player=profile,code='swim',cookie='simkoll_session=test'){
     const result={setHeader(){},status(s){this.code=s;return this},json(data){this.data=data}}
@@ -203,7 +204,7 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
 
   await t.test('Only assigned coaches can inspect and confirm the current beta game',async()=>{
     const snapshot=(await manage(a)).data.tester
-    assert.deepEqual(snapshot,{profileId:a,nickname:'Mira',gameId:currentGameId,revision:2,trainingRevision:6,firstStart:true,firstRelay:true})
+    assert.deepEqual(snapshot,{profileId:a,nickname:'Mira',gameId:currentGameId,revision:2,trainingRevision:6,giftCoins:0,firstStart:true,firstRelay:true})
     const reset={action:'reset-player',confirmed:true,snapshot}
     assert.equal((await call(reset)).code,403)
     assert.equal((await manage(a,undefined,'swim')).code,403)
@@ -245,6 +246,46 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
     assert.deepEqual(audits,[{event_type:'swim_legends_reset',role:'coach',profile_id:a,status:'success',ip_hash:null,details:{coachAccountId:b}}])
     assert.deepEqual((await manage(a)).data,{tester:null})
     assert.deepEqual((await call()).data,{player:null})
+  })
+
+  await t.test('A beta coach can grant spendable coins once per snapshot, without changing points or interrupting a round',async()=>{
+    currentGameId=undefined
+    const player=(await call(create)).data.player
+    currentGameId=player.gameId
+    const started=await call({action:'round-start',mode:'rope',tier:0,limit:25,revision:0})
+    const snapshot=(await manage(a)).data.tester
+    const grant={action:'add-coins',confirmed:true,amount:500,snapshot}
+    assert.equal((await manage(a,grant,'swim')).code,403)
+    assert.equal((await call(grant)).code,403)
+    assert.equal((await manage(a,{...grant,confirmed:false})).code,400)
+    assert.equal((await manage(a,{...grant,snapshot:{...snapshot,profileId:b}})).code,400)
+    for(const amount of [0,-5,1.5,10001,'500',null]){
+      assert.equal((await manage(a,{...grant,amount})).code,400)
+    }
+    invites=[]
+    assert.equal((await manage(a,grant)).code,403)
+    invites=[a]
+    const results=await Promise.all([manage(a,grant),manage(a,grant)])
+    assert.deepEqual(results.map(r=>r.code).sort(),[200,409])
+    assert.equal((await manage(a,grant)).code,409)
+    assert.equal((await manage(a)).data.tester.giftCoins,500)
+    assert.equal(audits.at(-1).event_type,'swim_legends_coins')
+    assert.equal(audits.at(-1).details.amount,500)
+    const second=await manage(a,{...grant,snapshot:(await manage(a)).data.tester,amount:100})
+    assert.equal(second.data.giftCoins,600)
+    rows.get(a).training_state.round.start-=20000
+    const finish={action:'round-end',roundId:started.data.roundId,moves:Array(10).fill(1094),revision:1}
+    const result=await call(finish)
+    assert.equal(result.code,200)
+    assert.equal(result.data.center.coins,1600)
+    assert.equal(result.data.center.points,1000)
+    const shop=await call({action:'gear',mode:'rope',tier:1,revision:result.data.center.revision,giftCoins:5000})
+    assert.equal(shop.data.center.coins,1525)
+    assert.deepEqual((await call()).data.player,player)
+    assert.equal((await manage(a,{action:'reset-player',confirmed:true,snapshot})).code,409)
+    const updated=(await manage(a)).data.tester
+    assert.equal((await manage(a,{action:'reset-player',confirmed:true,snapshot:updated})).code,200)
+    assert.equal((await manage(a,grant)).code,409)
   })
 
   await t.test('A swimmer can choose, reload and change a specialty without losing milestones',async()=>{

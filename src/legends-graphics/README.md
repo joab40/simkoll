@@ -29,7 +29,13 @@ testas med `node --test tests/legends-academy.test.mjs`.
 
 Fliken Nova · Prototyp laddar `legends-nova.jsx` separat. Den jämför
 grundmodellen från `portrait.js` med en fristående tecknad Nova i `nova/`.
-Prototypen använder inga sparade avatarer. `motion.js` beräknar en pose
+När en träningsprofil väljs visas två synkroniserade versioner av den nya
+Nova med och utan träning. `build.js` ger begränsade vikter för konturerna.
+Gym, Sprint och Distans simuleras. Mitt testspel läser bara sparade Gainz
+från tränarens lokala testspel. Prototypen skriver inga speldata.
+
+Axlar och dräkt följer samma transform. Den bortre armen ritas bakom
+dräkten under hela firandet. `motion.js` beräknar en pose
 från rörelsens id och en tid mellan 0 och 1. `render.js` använder samma
 pose för animering, tidsreglage och miniatyrer. Testa rörelserna med
 `node --test tests/legends-nova.test.mjs`.

@@ -2,14 +2,15 @@
 // independently while the fabric seams follow the same leg contours.
 export function paintLegs({at,fill,line,oval,gradient},pose){
   const [hip,y]=pose.hip
+  const calf=pose.build.calves
   for(const near of [false,true]){
     const x=near?-28:23
     const ankle=near?-46:21
     const knee=x+hip*.57+(near?-4:3)*pose.bend
     const k=345+y*.54
     const d='M'+(knee-20)+' 308L'+(knee+21)+' 308Q'+(knee+17)+' '+k+' '+(knee+13)+' '+(k+11)+
-      'C'+(knee+13)+' 391 '+(ankle+8)+' 402 '+(ankle+10)+' 466L'+(ankle+14)+' 474L'+(ankle-13)+' 474Q'+
-      (ankle-9)+' 451 '+(ankle-16)+' 412Q'+(ankle-22)+' 382 '+(knee-19)+' '+(k+14)+'Z'
+      'C'+(knee+13+5*calf)+' 391 '+(ankle+8+3*calf)+' 402 '+(ankle+10)+' 466L'+(ankle+14)+' 474L'+(ankle-13)+' 474Q'+
+      (ankle-9)+' 451 '+(ankle-16-2*calf)+' 412Q'+(ankle-22-5*calf)+' 382 '+(knee-19)+' '+(k+14)+'Z'
     fill(d,gradient(knee-16,342,knee+19,365,['#ffb865','#d87537','#9a3823']),2.4)
     fill('M'+(knee-17)+' 331L'+(knee+16)+' 331L'+(knee+13)+' '+(k+9)+
       'Q'+(knee-2)+' '+(k+23)+' '+(knee-17)+' 340Z','#bc5629')
@@ -18,8 +19,8 @@ export function paintLegs({at,fill,line,oval,gradient},pose){
       line('M-12 -7Q-5 -2 0 -5','#ffbd6d',2.4)
       line('M-13 9L-8 12','#a14627',1.3)
     })
-    line('M'+(knee-15)+' '+(k+16)+'Q'+(ankle-20)+' 385 '+(ankle-12)+' 419L'+(ankle-10)+' 440','#ffd085',2.1)
-    line('M'+(knee+8)+' '+(k+18)+'Q'+(ankle+5)+' 407 '+(ankle+5)+' 456','#a44322',3.3)
+    line('M'+(knee-15)+' '+(k+16)+'Q'+(ankle-20-4*calf)+' 385 '+(ankle-12-calf)+' 419L'+(ankle-10)+' 440','#ffd085',2.1)
+    line('M'+(knee+8)+' '+(k+18)+'Q'+(ankle+5+3*calf)+' 407 '+(ankle+5)+' 456','#a44322',3.3)
     at(ankle,466,0,()=>{
       const foot=near?'M-11 -5Q-11 0 -14 5L-13 17Q-14 28 -5 33L24 34Q37 33 31 25L19 12L10 0':
         'M-11 -4L-14 14Q-15 24 -7 25L4 25L24 32Q46 40 44 29L21 15L10 -1'
@@ -44,15 +45,14 @@ export function paintLegs({at,fill,line,oval,gradient},pose){
 // stretch panels, edge light and a halftone print matching the team artwork.
 export function paintSuit({ctx,at,fill,line,gradient,mesh},pose){
   const [x,y]=pose.hip
-  const [topX,topY]=pose.top
+  const thigh=pose.build.thighs
   at(x,y,0,()=>{
-    const shift=topX-x, up=topY-y
     const near=-28-x*.43-4*pose.bend,far=23-x*.43+3*pose.bend
     const hem=330-y*.55
-    const bottom='M-37 210Q-63 244 -52 295L'+(near-20)+' '+(hem-3)+
+    const bottom='M-37 210Q'+(-63-8*thigh)+' 244 '+(-52-4*thigh)+' 295L'+(near-20)+' '+(hem-3)+
       'Q'+near+' '+(hem+2)+' '+(near+21)+' '+hem+
-      'L7 267L'+(far-18)+' '+hem+'Q'+(far+3)+' '+(hem+4)+' '+(far+21)+' '+hem+
-      'Q58 241 33 210Z'
+      'Q'+(1+4*thigh)+' 286 7 267Q'+(6-4*thigh)+' 288 '+(far-18)+' '+hem+'Q'+(far+3)+' '+(hem+4)+' '+(far+21)+' '+hem+
+      'Q'+(58+9*thigh)+' 241 33 210Z'
     fill(bottom,gradient(-55,245,47,276,['#111845','#103173','#081341','#142560','#060e31']),2.6)
     ctx.save();ctx.clip(new Path2D(bottom))
     fill('M-48 200Q-17 230 7 267L-2 326L-14 313L-24 260Q-31 240 -48 238Z','#071130')
@@ -64,7 +64,7 @@ export function paintSuit({ctx,at,fill,line,gradient,mesh},pose){
     line('M-39 221Q-28 231 -23 245','#f1ffff',3)
     line('M41 220Q42 263 14 330','#1575d2',6)
     line('M41 222Q41 265 13 330','#46faff',2.7)
-    line('M-52 241Q-57 277 -47 325','#468efa',2)
+    line('M'+(-52-4*thigh)+' 241Q'+(-57-6*thigh)+' 277 -47 325','#468efa',2)
     for(const knee of [near,far]){
       line('M'+(knee-22)+' '+(hem-6)+'q20 3 46 1','#050e2b',3)
       line('M'+(knee-19)+' '+(hem-4)+'l9 1','#598deb',1.4)
@@ -72,7 +72,7 @@ export function paintSuit({ctx,at,fill,line,gradient,mesh},pose){
     ctx.restore()
     at(0,0,0,()=>{
       // Let the shoulders tilt while the side seams stay aligned at the hips.
-      ctx.transform(1,pose.roll*.009,-shift/212,1-up/212,shift,up)
+      ctx.transform(...pose.torso)
       fill('M-18 83L10 82L12 104L34 115L26 139L-22 146L-41 121L-20 107Z',
         gradient(-4,92,3,121,['#8d3322','#dc7532','#f79846']),2.2)
       fill('M-18 86L12 89L11 105L4 113L-17 103Z','#8a3023')

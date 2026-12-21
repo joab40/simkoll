@@ -1,5 +1,7 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { motions } from './legends-graphics/nova/motion.js'
+import { baseBuild, novaBuild, programBuild, programs } from './legends-graphics/nova/build.js'
+import { demoPlayerKey, readDemoTraining } from './legends-demo.js'
 import { novaArtist } from './legends-graphics/nova/render.js'
 import './legends-nova.css'
 
@@ -11,6 +13,9 @@ const icons={
   cover:'M3 4H21V20H3ZM3 17L9 11L13 15L16 12L21 17M16 8V8.1',
   compare:'M3 5H9V19H3ZM15 5H21V19H15Z',
   pool:'M2 8Q5 5 8 8T14 8T20 8M2 13Q5 10 8 13T14 13T20 13M2 18Q5 15 8 18T14 18T20 18',
+  gym:'M2 10V14M5 7V17M8 5V19M8 12H16M16 5V19M19 7V17M22 10V14',
+  sprint:'M14 2L4 14H11L10 22L20 10H13Z',
+  distance:'M4 7H17A5 5 0 0 1 17 17H7A3 3 0 0 1 7 11H15M8 3L4 7L8 11',
   studio:'M4 4H20V20H4ZM12 4V20M4 12H20',
 }
 function Icon({name}){
@@ -34,9 +39,51 @@ function Cover({close}){
 }
 
 const seconds=s=>s.toFixed(1).replace('.',',')
-export default function NovaPrototype(){
+function TrainingProfile({choice,change,amount,setAmount,demo}){
+  const preview=programs[choice]
+  const description={
+    base:'Prova en träningsprofil för att se hur Novas form förändras.',
+    gym:'Bänkpress, pullups och knäböj ger mer markerade axlar, armar och lår.',
+    sprint:'Starter, hopp och korta lopp ger mer markerade ben och axlar.',
+    distance:'Distans ger Nova en smäckrare silhuett. Det här är ett exempel i spelet.',
+    demo:'Bygger på sparade Gainz i ditt lokala testspel. Ändrar inga speldata.',
+  }
+  return <section className="nova-training" aria-label="Träningsprofil">
+    <div>
+      <h3>Träningsprofil</h3>
+      <div className="nova-programs" role="group" aria-label="Träningsinriktning">
+        <button type="button" aria-pressed={choice==='base'} onClick={()=>change('base')}>Grundform</button>
+        {Object.entries(programs).map(([id,{label}])=>
+          <button key={id} type="button" aria-pressed={choice===id} onClick={()=>change(id)}>
+            <Icon name={id}/>{label}
+          </button>)}
+        {demo.total>0 && <button type="button" aria-pressed={choice==='demo'} onClick={()=>change('demo')}>Mitt testspel</button>}
+      </div>
+    </div>
+    <div>
+      {preview && <label>Simulerad träning <strong>{amount} Gainz</strong>
+        <input type="range" min="0" max="1200" step="25" value={amount} aria-label="Simulerad träning"
+          aria-valuetext={amount+' Gainz'} style={{'--played':amount/12+'%'}} onChange={e=>setAmount(Number(e.target.value))}/>
+      </label>}
+      {choice==='demo' && <strong>{demo.total} Gainz från övningar som påverkar formen</strong>}
+      <p>{description[choice]}</p>
+    </div>
+  </section>
+}
+
+export default function NovaPrototype({accountId}){
   const [paint]=useState(()=>novaArtist())
   const [motion,setMotion]=useState(motions[0])
+  const [choice,change]=useState('base')
+  const [amount,setAmount]=useState(800)
+  const demo=useMemo(()=>{
+    const key=demoPlayerKey(accountId)
+    const saved=key ? readDemoTraining(key+'-training') : null
+    return novaBuild(saved?.state?.gainz ?? {})
+  },[accountId])
+  const build=useMemo(()=>choice==='base'?baseBuild:choice==='demo'?demo:programBuild(choice,amount),[choice,amount,demo])
+  const baseline=choice==='base'
+  const label=baseline?'Prototyp':choice==='demo'?'Mitt testspel':programs[choice].label
   const [playing,setPlaying]=useState(()=>!window.matchMedia('(prefers-reduced-motion: reduce)').matches)
   const [speed,setSpeed]=useState(1)
   const [compare,setCompare]=useState(true), [portrait,setPortrait]=useState(false)
@@ -51,17 +98,18 @@ export default function NovaPrototype(){
     return ()=>observer.disconnect()
   },[])
   useLayoutEffect(()=>{
-    motions.forEach((m,i)=>paint(thumbs.current[i],m.id,m.pose,{thumb:true}))
-  },[paint])
+    motions.forEach((m,i)=>paint(thumbs.current[i],m.id,m.pose,{thumb:true,build}))
+  },[paint,build])
   useLayoutEffect(()=>{
-    if(compare)paint(original.current,'idle',0,{legacy:true})
-  },[paint,compare])
+    if(compare&&baseline)paint(original.current,'idle',0,{legacy:true})
+  },[paint,compare,baseline])
 
   // The scrubber and animation share a normalized clock. Drawing a frame
   // never rerenders the rest of the coach view or updates player data.
   function show(t){
     cursor.current=t
-    paint(current.current,motion.id,t)
+    if(compare&&!baseline)paint(original.current,motion.id,t)
+    paint(current.current,motion.id,t,{build})
     progress.current.value=String(Math.round(t*1000))
     progress.current.style.setProperty('--played',t*100+'%')
     const time=seconds(motion.duration*t)
@@ -85,7 +133,7 @@ export default function NovaPrototype(){
     }
     frame=requestAnimationFrame(advance)
     return ()=>cancelAnimationFrame(frame)
-  },[motion,playing,speed,visible,cover])
+  },[motion,playing,speed,visible,cover,build,compare])
   function choose(m){
     const t=playing?0:m.pose
     if(m===motion)show(t)
@@ -104,14 +152,14 @@ export default function NovaPrototype(){
     </div>
     <div className="nova-layout">
       <div className="nova-main">
-        <div ref={scene} className="nova-scene" data-motion={motion.id} data-studio={studio} data-portrait={portrait} data-compare={compare}>
+        <div ref={scene} className="nova-scene" data-motion={motion.id} data-training={!baseline} data-studio={studio} data-portrait={portrait} data-compare={compare}>
           {compare&&<div className="nova-view nova-before">
-            <span>Nuvarande</span>
-            <canvas width="984" height="1440" ref={original} role="img" aria-label="Nova i den nuvarande avatarstudion"/>
+            <span>{baseline?'Nuvarande':'Grundform'}</span>
+            <canvas width="984" height="1440" ref={original} role="img" aria-label={baseline?'Nova i den nuvarande avatarstudion':'Novas grundform · '+motion.label}/>
           </div>}
           <div className="nova-view nova-after">
-            <span>Prototyp</span>
-            <canvas width="984" height="1440" ref={current} role="img" aria-label={'Nya Nova · '+motion.label}/>
+            <span>{label}</span>
+            <canvas width="984" height="1440" ref={current} role="img" aria-label={'Nova · '+label+' · '+motion.label}/>
           </div>
         </div>
         <div className="nova-player" role="group" aria-label="Uppspelning">
@@ -141,6 +189,7 @@ export default function NovaPrototype(){
           <button type="button" aria-pressed={studio} onClick={()=>setStudio(true)}><Icon name="studio"/>Studio</button>
         </div>
       </aside>
+      <TrainingProfile choice={choice} change={change} amount={amount} setAmount={setAmount} demo={demo}/>
     </div>
     {cover&&<Cover close={()=>setCover(false)}/>}
   </section>

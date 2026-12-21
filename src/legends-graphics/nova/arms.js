@@ -6,14 +6,15 @@ function along([x,y],angle,length,width=0){
 const angle=([x,y],[a,b])=>Math.atan2(b-y,a-x)
 
 // Draw both sides of a single outline, blending the normal at the bend.
-function outline(root,elbow,wrist){
+function outline(root,elbow,wrist,size){
   const upper=angle(root,elbow),lower=angle(elbow,wrist)
   const bisect=Math.atan2(Math.sin(upper)+Math.sin(lower),Math.cos(upper)+Math.cos(lower))
   const a=(x,y)=>along(root,upper,x,y),b=(x,y)=>along(elbow,lower,x,y)
   const e=y=>along(elbow,bisect,0,y),w=(x,y)=>along(wrist,lower,x,y)
-  return 'M'+a(-1,-18)+'C'+a(20,-22)+' '+a(49,-12)+' '+a(58,-12)+
-    'Q'+e(-18)+' '+b(8,-12)+'Q'+b(24,-15)+' '+w(0,-8)+'L'+w(0,8)+'Q'+b(24,16)+' '+b(9,12)+'Q'+e(18)+' '+a(58,12)+
-    'C'+a(49,12)+' '+a(23,18)+' '+a(-1,18)+'C'+a(-23,16)+' '+a(-25,-13)+' '+a(-1,-18)+'Z'
+  const radius=18+3*size
+  return 'M'+a(-1,-radius)+'C'+a(20,-22-7*size)+' '+a(49,-12-4*size)+' '+a(58,-12)+
+    'Q'+e(-18)+' '+b(8,-12)+'Q'+b(24,-15-4*size)+' '+w(0,-8)+'L'+w(0,8)+'Q'+b(24,16+4*size)+' '+b(9,12)+'Q'+e(18)+' '+a(58,12)+
+    'C'+a(49,12+4*size)+' '+a(23,18+6*size)+' '+a(-1,radius)+'C'+a(-23,16)+' '+a(-25,-13)+' '+a(-1,-radius)+'Z'
 }
 function handOnHip({fill,line}){
   fill('M-7 -5Q-4 -9 3 -12L16 -17Q21 -19 25 -15L35 -10Q38 -5 34 -4L26 -7L34 -1Q37 4 33 4L29 3Q32 8 27 9L24 8Q25 12 21 12L9 8L0 8L-5 5',
@@ -62,12 +63,14 @@ export function paintArm(art,arm,pose){
   const w=(x,y)=>along(wrist,lower,x,y)
   // While reaching for the goggles the forearm crosses the upper arm in
   // projection. Give it its own contour so the elbow never turns inside out.
+  const size=pose.build.arms
+  const radius=18+3*size
   const folded=near&&(pose.reach>0||raised===0)
   const path=folded?
-    'M'+a(-1,-18)+'Q'+a(17,-22)+' '+along(elbow,upper,0,-12)+
-    'a12 12 0 0 1 '+along([0,0],upper,0,24)+'Q'+a(22,18)+' '+a(-1,18)+
-    'C'+a(-23,16)+' '+a(-25,-13)+' '+a(-1,-18)+'Z':
-    outline(shoulder,elbow,wrist)
+    'M'+a(-1,-radius)+'Q'+a(21,-22-9*size)+' '+along(elbow,upper,0,-12)+
+    'a12 12 0 0 1 '+along([0,0],upper,0,24)+'Q'+a(24,18+7*size)+' '+a(-1,radius)+
+    'C'+a(-23,16)+' '+a(-25,-13)+' '+a(-1,-radius)+'Z':
+    outline(shoulder,elbow,wrist,size)
   fill(path,gradient(...a(12,-18),...a(12,18),near?
     ['#ac4624','#d86c2e','#ed883c','#ffbe65']:['#a23c1e','#c45c28','#ee883e','#ae4223']),2.35)
   ctx.save();ctx.clip(new Path2D(path))
@@ -76,12 +79,19 @@ export function paintArm(art,arm,pose){
     gradient(...b(20,-11),...b(20,11),near?['#c45b2a','#e47a35','#ffad54']:['#9b3c23','#c05b28','#e47834']))
   line('M'+a(-10,11)+'Q'+a(-2,20)+' '+a(20,14),light,2.1)
   line('M'+a(23,13)+'L'+a(35,12)+'M'+b(6,10)+'Q'+b(11,13)+' '+b(29,10),light,1.9)
+  if(size>0){
+    ctx.save()
+    ctx.globalAlpha=size
+    fill('M'+a(12,-10)+'Q'+a(21,-4)+' '+a(38,-12)+'Q'+a(28,-2)+' '+a(12,-10),'#8f381d90')
+    line('M'+a(25,14)+'Q'+a(37,13)+' '+a(46,8),'#ffce87',1.65)
+    ctx.restore()
+  }
   line('M'+a(44,-7)+'L'+a(52,-7),'#a84b28',1.2)
   ctx.restore()
   if(folded){
-    fill('M'+b(-3,-11)+'Q'+b(20,-16)+' '+w(1,-8)+'L'+w(1,8)+'Q'+b(22,15)+' '+b(0,11)+
+    fill('M'+b(-3,-11)+'Q'+b(20,-16-4*size)+' '+w(1,-8)+'L'+w(1,8)+'Q'+b(22,15+4*size)+' '+b(0,11)+
       'Q'+b(-20,4)+' '+b(-3,-11),gradient(...b(20,-11),...b(20,11),['#bb5328','#eb8038','#ffad54']))
-    line('M'+b(-3,-11)+'Q'+b(20,-16)+' '+w(1,-8)+'M'+w(1,8)+'Q'+b(22,15)+' '+b(5,11),'#130f21',2.2)
+    line('M'+b(-3,-11)+'Q'+b(20,-16-4*size)+' '+w(1,-8)+'M'+w(1,8)+'Q'+b(22,15+4*size)+' '+b(5,11),'#130f21',2.2)
     line('M'+b(3,9)+'Q'+b(13,11)+' '+b(29,9),light,2.1)
   }
   if(near&&raised>0){

@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { baseBuild, novaBuild, programBuild } from '../src/legends-graphics/nova/build.js'
 import { motions, novaPose } from '../src/legends-graphics/nova/motion.js'
 
 const distance = ([x,y],[a,b]) => Math.hypot(x-a,y-b)
@@ -50,4 +51,42 @@ test('The key frames show distinct gestures and stacked hands in streamline',()=
   assert.ok(distance(line.left.wrist,line.right.wrist)<6)
   assert.ok(line.left.wrist[1]<line.head[1]-55)
   assert.ok(line.right.wrist[1]<line.head[1]-55)
+})
+
+test('Training changes the silhouette gradually with bounded, exercise-specific weights',()=>{
+  const gym=programBuild('gym',800), sprint=programBuild('sprint',800)
+  assert.ok(gym.arms>sprint.arms && gym.shoulders>sprint.shoulders)
+  assert.ok(sprint.thighs>gym.thighs && sprint.calves>gym.calves)
+  assert.deepEqual(novaBuild({turn:200,bench:-1,squat:NaN,rope:Infinity,jump:'5'}),baseBuild)
+  assert.equal(novaBuild({squat:400,pullup:350,jump:150,turn:77}).total,900)
+  for(const name of ['gym','sprint','distance']){
+    assert.deepEqual(programBuild(name,0),baseBuild)
+    const light=programBuild(name,100), trained=programBuild(name,800), limit=programBuild(name,1e6)
+    for(const key of ['shoulders','arms','thighs','calves']){
+      const sign=name==='distance'?-1:1
+      assert.ok(sign*light[key]>0 && sign*light[key]<sign*trained[key])
+      assert.ok(sign*trained[key]<sign*limit[key] && Math.abs(limit[key])<=1)
+    }
+  }
+})
+
+test('The celebrating shoulder follows the suit, lifts toward the head and stays connected for every build',()=>{
+  for(const build of [baseBuild,...['gym','sprint','distance'].map(id=>programBuild(id,1200))]){
+    const rest=novaPose('win',0,build), cheer=novaPose('win',.38,build)
+    assert.ok(cheer.right.shoulder[1]-cheer.head[1]<rest.right.shoulder[1]-rest.head[1]-6)
+    assert.deepEqual(cheer.head,novaPose('win',.38).head)
+    assert.deepEqual(cheer.hip,novaPose('win',.38).hip)
+    let prev=rest.right.shoulder
+    for(let i=1;i<=500;i++){
+      const frame=novaPose('win',i/500,build)
+      const [a,b,c,d,x,y]=frame.torso
+      const socket=32+build.shoulders*4
+      const {shoulder,raised}=frame.right
+      assert.ok(distance(prev,shoulder)<1)
+      assert.ok(distance(shoulder,[frame.hip[0]+a*socket+c*128+x,frame.hip[1]+b*socket+d*128+y-12*raised])<1e-8)
+      prev=shoulder
+    }
+    const line=novaPose('line',.5,build)
+    assert.ok(distance(line.left.wrist,line.right.wrist)<6)
+  }
 })

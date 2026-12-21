@@ -6,6 +6,7 @@ import LegendsRelay, { clearOldRelayProgress } from './legends-relay.jsx'
 import { favoriteBonus, medleyPracticeBonus, relayTime } from './legends-relay.js'
 import './legends-career.css'
 import TrainingCenter from './legends-training.jsx'
+import { demoPlayerKey } from './legends-demo.js'
 
 const steps = ['Vem är du?', 'Ditt utseende', 'Din stil', 'Din simprofil', 'Ditt favoritsimsätt']
 const profiles = [
@@ -261,7 +262,7 @@ function previewPlayer(key) {
 
 export default function LegendsCareer({ accountId, initialPlayer, save, closeGuard, onRevoked }) {
   const demo = !save
-  const demoKey = demo && accountId ? 'simkoll-legends-demo-' + accountId : null
+  const demoKey = demo ? demoPlayerKey(accountId) : null
   const [temporaryDemo,setTemporaryDemo] = useState(!demoKey)
   const [player,setPlayer] = useState(() => demo ? previewPlayer(demoKey) : initialPlayer)
   const recordId = player?.gameId ? accountId + '-' + player.gameId : accountId

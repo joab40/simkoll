@@ -54,7 +54,7 @@ export function novaArtist(){
     oval(1,1,.65,.65,'#8bd9ff30');oval(3.5,3.5,.65,.65,'#8bd9ff30')
   })
   const painters=new WeakMap()
-  return function draw(canvas,id,time,{legacy=false,thumb=false}={}){
+  return function draw(canvas,id,time,{legacy=false,thumb=false,build}={}){
     let art=painters.get(canvas)
     if(!art){
       art=tools(canvas.getContext('2d'))
@@ -70,12 +70,12 @@ export function novaArtist(){
     if(legacy){
       ctx.drawImage(original,-152,-69,304,581)
     }else{
-      const pose=novaPose(id,time)
-      const raised=pose.right.raised>.43
-      if(!raised)paintArm(art,pose.right,pose)
+      const pose=novaPose(id,time,build)
+      // Nova faces slightly to the right. Her far shoulder stays under the
+      // suit strap throughout the lift, even as the arm passes horizontal.
+      paintArm(art,pose.right,pose)
       paintLegs(art,pose)
       paintSuit(art,pose)
-      if(raised)paintArm(art,pose.right,pose)
       paintFace(art,pose,curls)
       paintArm(art,pose.left,pose)
     }

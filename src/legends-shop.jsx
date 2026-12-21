@@ -116,7 +116,7 @@ export default function Shop({initial,center,send,pending,train}){
     </div>
     <details>
       <summary>Hur låser jag upp utrustning?</summary>
-      <p>Varje område har en egen nivå. Alla övningar i samma område bidrar. För varje 100 Gainz stiger du en nivå. Du behöver också spelmynt. En poäng i Min nivå ger ett mynt och du behåller dina nivåpoäng när du handlar.</p>
+      <p>Varje område har en egen nivå. Alla övningar i samma område bidrar. För varje 100 Gainz stiger du en nivå. Du behöver också spelmynt. En poäng i Min nivå ger ett mynt och du behåller dina nivåpoäng när du handlar. Under betatestet kan din tränare ge dig extra spelmynt.</p>
       <p>Du kan välja en grundutrustning per område och ett tillbehör per övning. Byt eller ta av när du vill. Alla effekter gäller i spelet.</p>
     </details>
   </div>

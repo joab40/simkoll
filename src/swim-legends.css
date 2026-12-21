@@ -175,6 +175,20 @@
 .legends-players p { line-height:1.5; }
 .legends-player-game p { margin:0; }
 .legends-player-game strong { color:var(--ink); }
+.legends-player-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.legends-player-game .legends-receipt { flex:1 1 100%; color:var(--teal); font-weight:700; }
+.legends-grant {
+  flex:1 1 100%; min-width:0; display:grid; gap:12px; padding:16px;
+  background:#edf8f6; border:1px solid #bee0d9; border-radius:14px;
+}
+.legends-grant h3 { margin:0; font-size:18px; }
+.legends-grant label { flex-basis:160px; }
+.legends-grant input {
+  display:block; width:100%; min-height:44px; margin-top:4px;
+  padding:8px 12px; border:1px solid #91b9b8; border-radius:10px; font-size:16px;
+}
+.legends-grant button[aria-pressed=true] { background:var(--teal); color:white; }
+.legends-grant .legends-player-actions:last-child { justify-content:flex-end; }
 .legends-reset {
   flex:1; min-width:0; background:#fff8f5; border:1px solid #efcfc6; border-radius:14px;
   padding:clamp(14px,2vw,22px); display:grid; gap:8px;
@@ -197,6 +211,7 @@
 .legends-dialog h2 { font-size:20px; }
 @media (max-width:620px) {
   .legends-beta-settings label, .legends-beta-settings button { flex-basis:100%; }
+  .legends-grant .legends-player-actions button[aria-pressed] { flex:1; min-width:0; padding-inline:4px; }
 }
 
 .legends-testers {

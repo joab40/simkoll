@@ -82,6 +82,10 @@ async function coach(request, setting, betaGroupId, betaProfileIds) {
     check(betaGroupId || betaProfileIds.includes(id), 'Simmaren ingår inte i betatestet.', 403)
     await validateTesters([id], setting, betaGroupId)
     const result = await coachBetaPlayer(request, id)
+    if (result.added) {
+      await writeAuditLog(request, { eventType:'swim_legends_coins', role:'coach', profileId:id,
+        details:{ coachAccountId:actor.sub, amount:result.added } })
+    }
     if (result.reset) {
       await writeAuditLog(request, { eventType:'swim_legends_reset', role:'coach', profileId:id, details:{ coachAccountId:actor.sub } })
     }
@@ -193,8 +197,8 @@ async function swimmer(request, setting, betaGroupId, betaProfileIds) {
 export async function swimLegends(request, role) {
   check(['GET','POST'].includes(request.method), 'Metoden stöds inte.', 405)
   check(role === 'coach' || role === 'swimmer', 'Logga in för att fortsätta.', 403)
-  if (request.query.tester !== undefined || request.body?.action === 'reset-player') {
-    check(role === 'coach' && request.query.tester !== undefined, 'Endast behöriga tränare kan nollställa spelet.', 403)
+  if (request.query.tester !== undefined || ['reset-player','add-coins'].includes(request.body?.action)) {
+    check(role === 'coach' && request.query.tester !== undefined, 'Endast behöriga tränare kan hantera betaspelare.', 403)
   }
   if (request.query.player !== undefined) check(role === 'swimmer', 'Logga in med din simmarprofil.', 403)
   const { modules: { legends }, betaGroupId, betaProfileIds } = await loadClubSettings({ includeLegendsBeta:true })

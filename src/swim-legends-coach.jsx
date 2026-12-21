@@ -1,7 +1,7 @@
 import { CoachTitle } from './module-help.jsx'
 import React, { useEffect, useState } from 'react'
 import { deferredPanel } from './deferred-panel.jsx'
-import { LEGENDS_CHOICES, LEGENDS_IMAGE_LIMIT, LEGENDS_INTRO } from '../shared/swim-legends.js'
+import { LEGENDS_CHOICES, LEGENDS_IMAGE_LIMIT, LEGENDS_INTRO, validCoinGrant } from '../shared/swim-legends.js'
 import LegendsAvatar from './legends-avatar.jsx'
 import LegendsCareer from './legends-career.jsx'
 import { moduleAllowsGroup, trainingGroupId } from '../shared/club-modules.js'
@@ -68,10 +68,16 @@ function BetaPlayers({ code, players }) {
   const [error, setError] = useState('')
   const player = players.find(p => p.id === id)
   const url = legendsUrl + '&tester=' + encodeURIComponent(id)
-  const saving = status === 'saving'
+  const [amount, setAmount] = useState('')
+  const [receipt, setReceipt] = useState('')
+  const saving = status === 'saving' || status === 'crediting'
+  const coins = Number(amount)
+  const valid = /^\d+$/.test(amount) && validCoinGrant(coins)
 
   function reload() {
     setStatus('loading')
+    setReceipt('')
+    setAmount('')
     setSnapshot(null)
     setChecked(false)
     setRetry(n => n + 1)
@@ -92,6 +98,26 @@ function BetaPlayers({ code, players }) {
     return () => controller.abort()
   }, [code, id, url, retry])
 
+  async function grant() {
+    if (status !== 'review' || !valid || snapshot?.profileId !== id) return
+    setStatus('crediting')
+    const unknown = 'Tilldelningen kunde inte bekräftas. Hämta spelaren och kontrollera tilldelade mynt.'
+    try {
+      const result = await apiRequest(url, code, {
+        method:'POST', headers:{ 'Content-Type':'application/json' },
+        body:JSON.stringify({ action:'add-coins', confirmed:true, snapshot, amount:coins }),
+      })
+      if (result.profileId !== id || result.added !== coins || result.trainingRevision !== snapshot.trainingRevision+1) throw new Error(unknown)
+      setSnapshot({ ...snapshot, giftCoins:result.giftCoins, trainingRevision:result.trainingRevision })
+      setReceipt(player.name+' fick '+coins+' spelmynt. Öppna materialshoppen igen för att se det nya saldot.')
+      setAmount('')
+      setStatus('ready')
+    } catch (e) {
+      setError(e.status ? e.message : unknown)
+      setStatus('error')
+    }
+  }
+
   async function reset() {
     if (status !== 'confirm' || !checked || snapshot?.profileId !== id) return
     setStatus('saving')
@@ -110,7 +136,7 @@ function BetaPlayers({ code, players }) {
 
   return <section className="legends-beta-settings legends-players">
     <div><h2>Betaspelare</h2>
-      <p>Hjälp en simmare att börja om. Simmaren kan själv ändra sin avatar i spelet.</p>
+      <p>Ge extra spelmynt eller låt en betaspelare börja om. Simmaren ändrar själv sin avatar.</p>
     </div>
     <label>Välj simmare
       <select disabled={saving} value={id} onChange={e => { setId(e.target.value); reload() }}>
@@ -125,12 +151,46 @@ function BetaPlayers({ code, players }) {
       {status === 'empty' && <p>{player.name} har inget sparat spel.</p>}
       {status === 'done' && <p role="status"><strong>Spelet är nollställt.</strong> {player.name} får skapa en ny simmare nästa gång spelet öppnas.</p>}
       {status === 'ready' && <>
-        <p>Sparad avatar · <strong>{snapshot.nickname}</strong></p>
-        <button type="button" className="secondary-button" onClick={() => setStatus('confirm')}>Nollställ spel…</button>
+        <div>
+          <p>Sparad avatar · <strong>{snapshot.nickname}</strong></p>
+          <p>Tilldelat av tränare i det här spelet · <strong>{snapshot.giftCoins ?? 0} mynt</strong></p>
+        </div>
+        <div className="legends-player-actions">
+          <button type="button" className="secondary-button" onClick={() => { setReceipt(''); setStatus('coins') }}>Lägg till spelmynt</button>
+          <button type="button" className="text-button" onClick={() => { setReceipt(''); setStatus('confirm') }}>Nollställ spel…</button>
+        </div>
+        {receipt && <p className="legends-receipt" role="status">{receipt}</p>}
       </>}
-      {(status === 'confirm' || saving) && <div className="legends-reset">
+      {status === 'coins' && <div className="legends-grant">
+        <h3>Spelmynt till {player.name}</h3>
+        <div className="legends-player-actions">
+          <label>Antal spelmynt
+            <input inputMode="numeric" value={amount} placeholder="1–10 000" onChange={e => setAmount(e.target.value)}
+              aria-invalid={Boolean(amount) && !valid} />
+          </label>
+          {[100,500,1000].map(n => <button key={n} type="button" className="secondary-button" aria-pressed={valid && coins===n}
+            onClick={() => setAmount(String(n))}>{n}</button>)}
+        </div>
+        {amount && !valid && <p role="alert">Ange ett heltal mellan 1 och 10 000.</p>}
+        <p>Mynten gäller i materialshoppen. Min nivå och spelarens Gainz påverkas inte.</p>
+        <div className="legends-player-actions">
+          <button type="button" className="text-button" onClick={() => { setAmount(''); setStatus('ready') }}>Avbryt</button>
+          <button type="button" className="secondary-button" disabled={!valid} onClick={() => setStatus('review')}>Granska</button>
+        </div>
+      </div>}
+      {(status === 'review' || status === 'crediting') && <div className="legends-grant">
+        <h3>Ge {coins} spelmynt till {player.name}?</h3>
+        <p>{player.label} · Avatar <strong>{snapshot.nickname}</strong></p>
+        <div className="legends-player-actions">
+          <button type="button" className="text-button" disabled={saving} onClick={() => setStatus('coins')}>Tillbaka</button>
+          <button type="button" className="primary-button" disabled={saving} onClick={grant}>
+            {saving ? 'Lägger till…' : 'Ge '+coins+' spelmynt'}
+          </button>
+        </div>
+      </div>}
+      {(status === 'confirm' || status === 'saving') && <div className="legends-reset">
         <h3>Nollställ spelet för {player.name}?</h3>
-        <p>Avataren <strong>{snapshot.nickname}</strong>, uppdragen, rekorden, köpen, Gainz och sparad energi försvinner. Det går inte att ångra.</p>
+        <p>Avataren <strong>{snapshot.nickname}</strong>, uppdragen, rekorden, köpen, extra spelmynt, Gainz och sparad energi försvinner. Det går inte att ångra.</p>
         <p>Simkoll-profilen, träningen, nivåpoängen, rösten och betaplatsen finns kvar. Det nya spelet ger mynt utifrån Min nivå och energi utifrån veckans pass.</p>
         <label><input type="checkbox" checked={checked} disabled={saving} onChange={e => setChecked(e.target.checked)} />
           Jag vill radera det sparade spelet för {player.label}.</label>
@@ -313,7 +373,7 @@ export default function SwimLegendsCoach({ code, groups, profiles = [], setting,
     {visited && <div hidden={view!=='studio'}>
       <LegendsAvatar key={accountId} accountId={accountId} />
     </div>}
-    {view==='nova' && <NovaPrototype />}
+    {view==='nova' && <NovaPrototype key={accountId} accountId={accountId} />}
     {view==='game' && <LegendsCareer key={accountId} accountId={accountId} />}
     <div className="legends-columns" hidden={view!=='poll'}>
       <div>
