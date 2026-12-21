@@ -1,12 +1,13 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { nicknameForPlayer, options, validPlayerModel } from '../shared/legends-player.js'
+import { favoriteStrokes, nicknameForPlayer, options, strokeName, validPlayerModel } from '../shared/legends-player.js'
 import { Cap, face, Item, LegendsLogo, loadTeam, palettes, relayOrder, Sprite, torso } from './legends-avatar.jsx'
 import { wearsJammers } from './legends-sprite.js'
 import LegendsRelay, { clearOldRelayProgress } from './legends-relay.jsx'
+import { favoriteBonus, medleyPracticeBonus, relayTime } from './legends-relay.js'
 import './legends-career.css'
 import TrainingCenter from './legends-training.jsx'
 
-const steps = ['Vem är du?', 'Ditt utseende', 'Din stil', 'Din simprofil']
+const steps = ['Vem är du?', 'Ditt utseende', 'Din stil', 'Din simprofil', 'Ditt favoritsimsätt']
 const profiles = [
   ['Allround', 'Jag vill prova alla distanser.', 'water'],
   ['Sprinter', 'Jag gillar fart och snabba starter.', 'bolt'],
@@ -101,13 +102,65 @@ function Outfit({ model, change, bag }) {
   </>
 }
 
+// Tiny lane pictograms, viewed from the front or the side.
+function StrokeIcon({ stroke }) {
+  const water = 'M3 32q5-4 10 0t10 0 10 0 10 0 10 0'
+  return <svg className="sc-stroke-icon" viewBox="0 0 56 40" fill="none" stroke="currentColor"
+    strokeLinecap="round" strokeLinejoin="round" strokeWidth="4" aria-hidden="true">
+    {stroke === 'medley' ? ['#85f6ff','#a6ff82','#ffc65c','#fa91ca'].map((color,i) =>
+      <path key={color} d={water} transform={'translate(0 '+(i*8-24)+')'} stroke={color} />) : <>
+      {stroke === 'butterfly' && <>
+        <circle cx="28" cy="15" r="6" fill="currentColor" stroke="none"/>
+        <path d="M3 19 11 10 21 21H35L45 10 53 19M23 23l2 3h6l2-3"/>
+      </>}
+      {stroke === 'breaststroke' && <>
+        <circle cx="28" cy="10" r="6" fill="currentColor" stroke="none"/>
+        <path d="M24 18H20L9 24l13 1m10-7h4l11 6-13 1M21 19l7 5 7-5"/>
+      </>}
+      {stroke === 'backstroke' && <>
+        <circle cx="40" cy="19" r="6" fill="currentColor" stroke="none"/>
+        <path d="M6 25h18l7-1-10-19M27 24l9 1"/>
+      </>}
+      {stroke === 'freestyle' && <>
+        <circle cx="36" cy="17" r="6" fill="currentColor" stroke="none"/>
+        <path d="M7 25l19-4-10-9L28 5M24 23l27 2"/>
+      </>}
+      <path d={water} stroke="#71e6ff" strokeWidth="2.6"/>
+    </>}
+  </svg>
+}
+
+function FavoritePicker({ model, change }) {
+  const favorite = model.favoriteStroke
+  return <>
+    <p>Välj din favorit. Du kan byta senare.</p>
+    <div className="sc-strokes" role="group" aria-label="Favoritsimsätt">
+      {favoriteStrokes.map(id => <button type="button" key={id} aria-pressed={favorite === id}
+        onClick={() => change({...model, favoriteStroke:id})}>
+        <StrokeIcon stroke={id} />{strokeName(id)}
+        {favorite === id && <i aria-hidden="true">✓</i>}
+      </button>)}
+    </div>
+    <div className="sc-bonus" aria-live="polite">
+      <SymbolIcon name="bolt" />
+      <div><strong>{favorite ? strokeName(favorite) : 'Favoritbonus'} · −{relayTime(favoriteBonus)}</strong>
+        <p>{favorite === 'medley'
+          ? 'Gäller din sträcka i medleylagkapp. Vid startträning får du −' + relayTime(medleyPracticeBonus) + ' i alla simsätt.'
+          : 'På dina 25 meter i favoritgrenen, både i startträning och lagkapp.'}</p>
+      </div>
+    </div>
+  </>
+}
+
 function Creator({ step, team, draft, setDraft, bag }) {
   const { model, nickname } = draft
   const change = next => setDraft({ ...draft, model:next })
   const choose = i => {
     if (model.avatar === i) return
     const autoName = !nickname || nickname === options.avatar[model.avatar]
-    setDraft({ ...draft, nickname:autoName ? options.avatar[i] : nickname, model:team.members[i] })
+    const next = { ...team.members[i], style:model.style }
+    if (model.favoriteStroke) next.favoriteStroke = model.favoriteStroke
+    setDraft({ ...draft, nickname:autoName ? options.avatar[i] : nickname, model:next })
   }
   function shuffle() {
     const next = { ...model, cap:0 }
@@ -141,15 +194,16 @@ function Creator({ step, team, draft, setDraft, bag }) {
     <button className="sc-quiet" type="button" onClick={shuffle}><SymbolIcon name="shuffle" /> Slumpa utseende</button>
   </>
   if (step === 2) return <Outfit model={model} change={change} />
+  if (step === steps.length - 1) return <FavoritePicker model={model} change={change} />
   return <>
-    <p>Vad vill du bli riktigt bra på?</p>
+    <p>Vilken typ av simmare är du?</p>
     <div className="sc-profiles" role="group" aria-label="Simprofil">
       {profiles.map(([name,desc,icon],i) => <button type="button" key={name} aria-pressed={model.style === i}
         onClick={() => change({...model,style:i})}>
         <SymbolIcon name={icon} /><span>{name}<small>{desc}</small></span>
       </button>)}
     </div>
-    <p>Alla profiler har samma chans i loppet. Du kan byta när du vill.</p>
+    <p>I nästa steg väljer du ditt favoritsimsätt.</p>
   </>
 }
 
@@ -158,7 +212,13 @@ function HomeMenu({ player, go, edit }) {
   const completed = Number(firstStart) + Number(firstRelay)
   const [style,,symbol] = profiles[model.style]
   return <div className="sc-home">
-    <Athlete model={model} name={nickname}><span><SymbolIcon name={symbol} /> {style}</span></Athlete>
+    <Athlete model={model} name={nickname}>
+      <span><SymbolIcon name={symbol} /> {style}</span>
+      <button type="button" className="sc-favorite" onClick={() => edit(false, steps.length - 1)}
+        aria-label={model.favoriteStroke ? 'Byt favoritsimsätt, nu ' + strokeName(model.favoriteStroke) : 'Välj favoritsimsätt'}>
+        <i aria-hidden="true">★</i>{model.favoriteStroke ? strokeName(model.favoriteStroke) : 'Välj favoritsimsätt'}<SymbolIcon name="edit" />
+      </button>
+    </Athlete>
     <div className="sc-dashboard">
       <div className="sc-panel sc-mission">
         <div className="sc-caption">{completed === 2 ? 'Grundträning klar' : 'Ditt nästa uppdrag'} <span>{completed} / 2</span></div>
@@ -227,6 +287,7 @@ export default function LegendsCareer({ accountId, initialPlayer, save, closeGua
   const names = members.map((member,i) => i === 0 && player ? player.nickname : options.avatar[member.avatar])
   const dirty = editing && draft && (draft.nickname !== player?.nickname || draft.model !== player?.model)
   const ready = bag || step === steps.length-1
+  const canSubmit = editing && !busy && nicknameForPlayer(draft.nickname) && (bag || !ready || favoriteStrokes.includes(draft.model.favoriteStroke))
   const firstView = useRef(true)
   useLayoutEffect(() => {
     if (!closeGuard) return
@@ -247,10 +308,10 @@ export default function LegendsCareer({ accountId, initialPlayer, save, closeGua
     setProblem(null)
     setScreen(to)
   }
-  function edit(gear=false) {
+  function edit(gear=false, startStep=0) {
     const selected = team.members[team.avatar]
     setDraft(player || {nickname:options.avatar[team.avatar],model:selected})
-    setStep(0)
+    setStep(startStep)
     go(gear ? 'bag' : 'create')
   }
   function cancel() {
@@ -312,11 +373,11 @@ export default function LegendsCareer({ accountId, initialPlayer, save, closeGua
           <button className="sc-primary" type="button" onClick={() => edit()}>Skapa min simmare <span>→</span></button>
         </div>
       </div>}
-      {editing && <div className="sc-studio">
+      {editing && <div className={ready && !bag ? 'sc-studio sc-choose-stroke' : 'sc-studio'}>
         <Athlete model={draft.model} name={draft.nickname}><span>{profiles[draft.model.style][0]}</span></Athlete>
         <form className="sc-panel sc-custom" onSubmit={e => {
           e.preventDefault()
-          if (!busy && nicknameForPlayer(draft.nickname)) {
+          if (canSubmit) {
             if (ready) persist()
             else setStep(step+1)
           }
@@ -333,14 +394,14 @@ export default function LegendsCareer({ accountId, initialPlayer, save, closeGua
           {problemBox}
           <div className="sc-actions">
             {!bag && step > 0 && <button type="button" disabled={busy} onClick={() => {setProblem(null);setStep(step-1)}}>← Bakåt</button>}
-            <button type="submit" className="sc-primary" disabled={busy || !nicknameForPlayer(draft.nickname)}>
+            <button type="submit" className="sc-primary" disabled={!canSubmit}>
               {busy ? 'Sparar…' : ready ? player ? 'Spara ändringar' : 'Skapa simmare' : 'Nästa'} <span>→</span>
             </button>
           </div>
         </form>
       </div>}
       {screen === 'welcome' && <div className="sc-home">
-        <Athlete model={model} name={player.nickname}><span>{profiles[model.style][0]}</span></Athlete>
+        <Athlete model={model} name={player.nickname}><span>{profiles[model.style][0]} · {strokeName(model.favoriteStroke)}</span></Athlete>
         <div className="sc-panel sc-pack">
           <div className="sc-caption">{demo ? 'Din testfigur är klar' : 'Sparad på ditt konto ✓'}</div>
           <h2>Välkommen, {player.nickname}!</h2>

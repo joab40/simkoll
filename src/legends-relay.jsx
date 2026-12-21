@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { fabric, skin } from './legends-sprite.js'
-import { legDuration, markerAt, relaySplit, relayTarget, relayTime } from './legends-relay.js'
+import { favoriteStrokes, strokeName } from '../shared/legends-player.js'
+import { defaultEvent, isRelayRecord, legDuration, markerAt, raceRecordKey, relaySplit, relayTarget, relayTime, strokeBonus, strokeForLeg } from './legends-relay.js'
 import './legends-relay.css'
 
 const relayPrefix = accountId => accountId ? 'simkoll-legends-relay-' + accountId : null
@@ -14,7 +15,7 @@ export function clearOldRelayProgress(accountId, gameId) {
       if (!key?.startsWith(prefix)) continue
       const suffix = key.slice(prefix.length)
       if (gameId && suffix.startsWith(gameId + '-')) continue
-      if (/^(?:[0-9a-f-]{36}-)?(?:calm|(?:practice-)?(?:easy|normal))$/.test(suffix)) localStorage.removeItem(key)
+      if (isRelayRecord(suffix)) localStorage.removeItem(key)
     }
   } catch { /* New games use separate keys even if storage is blocked. */ }
 }
@@ -23,17 +24,17 @@ function readLocal(key) {
   try { return key && localStorage.getItem(key) } catch { return null }
 }
 
-function Pool({ model, leg, progress, moving }) {
+function Pool({ model, leg, progress, moving, stroke }) {
   const [dark, mid, light] = fabric[model.color]
   const tone = skin[model.skin][1]
   return <div className="sl-water" aria-hidden="true">
     <div className="sl-lane">
-      <div className="sl-freestyle" ref={progress} style={{left:'0%'}} key={leg}>
+      <div className="sl-freestyle" data-stroke={stroke} ref={progress} style={{left:'0%'}} key={leg}>
         <svg viewBox="0 0 124 78" className={moving ? 'is-swimming' : ''}>
           <path fill="#d2fbff99" d="M92 37 26 19l17 12-36-5 14 9L0 40l23 3L8 55l36-6-18 10 66-16z"/>
           {[1,-1].map(side => <g key={side} transform={'translate(0 39) scale(1 ' + side + ')'}>
             <g className={side===1?'sl-kick':'sl-kick opposite'}>
-              <path d="M54 4 35 5 17 4" stroke={tone} strokeWidth="6" strokeLinecap="round" fill="none"/>
+              <path className="sl-shin" d="M40 4 17 4" stroke={tone} strokeWidth="6" strokeLinecap="round" fill="none"/>
               <path d="M58 4 40 4" stroke={dark} strokeWidth="9" strokeLinecap="round"/>
             </g>
             <g className={side===1?'sl-arm':'sl-arm opposite'}>
@@ -44,8 +45,13 @@ function Pool({ model, leg, progress, moving }) {
           <path d="M46 34 Q62 34 71 27 Q82 26 83 39 Q82 52 71 51 Q62 44 46 44Z" fill={dark}/>
           <path d="M55 39 74 31 79 39 74 47Z" fill={mid}/>
           <circle cx="87" cy="39" r="9" fill={tone}/>
-          <circle cx="89" cy="39" r="8" fill={light} stroke="#062346"/>
-          <path d="M91 31 Q88 39 91 47" fill="none" stroke={dark} strokeWidth="3"/>
+          {stroke === 'backstroke' ? <>
+            <path d="M90 31a9 9 0 0 1 0 16z" fill={light}/>
+            <path d="M87 33v12" stroke={dark} strokeWidth="4" strokeDasharray="5 2" />
+          </> : <>
+            <circle cx="89" cy="39" r="8" fill={light} stroke="#062346"/>
+            <path d="M91 31 Q88 39 91 47" fill="none" stroke={dark} strokeWidth="3"/>
+          </>}
           <path d="M34 22l22 10m-13 22 17-8M6 38l22 1" stroke="#fff" strokeWidth="2" strokeLinecap="round"/>
         </svg>
       </div>
@@ -55,12 +61,14 @@ function Pool({ model, leg, progress, moving }) {
 
 export default function LegendsRelay({ accountId, members, names, portrait, onFinish }) {
   const solo = members.length === 1
+  const favorite = members[0].favoriteStroke
+  const [event,setEvent] = useState(() => defaultEvent(favorite, solo))
+  const bonus = strokeBonus(favorite, event, solo)
   const finish = useRef(onFinish)
   useEffect(() => { finish.current = onFinish }, [onFinish])
   const prefix = relayPrefix(accountId)
   const [calm,setCalm] = useState(() => readLocal(prefix && prefix+'-calm') === 'true')
-  const recordPrefix = prefix && prefix + (solo ? '-practice' : '')
-  const recordKey = recordPrefix && recordPrefix + (calm ? '-easy' : '-normal')
+  const recordKey = raceRecordKey(prefix, solo, event, calm)
   const [best,setBest] = useState(() => Number(readLocal(recordKey)))
   const [phase,setPhase] = useState('ready')
   const [times,setTimes] = useState([])
@@ -110,10 +118,22 @@ export default function LegendsRelay({ accountId, members, names, portrait, onFi
     return () => cancelAnimationFrame(frame)
   }, [phase,playing,swimming,leg,calm,best,total,recordKey,split,members.length,solo])
 
+  function changeRace(nextEvent, nextCalm) {
+    if (playing) return
+    setEvent(nextEvent)
+    setCalm(nextCalm)
+    setPhase('ready'); setRecord(false); setTimes([])
+    pointer.current.style.left='0%'
+    setBest(Number(readLocal(raceRecordKey(prefix, solo, nextEvent, nextCalm))))
+    if (calm !== nextCalm && prefix) {
+      try { localStorage.setItem(prefix+'-calm',String(nextCalm)) } catch { /* Session only. */ }
+    }
+  }
+
   function act() {
     if (swimming) return
     if (phase === 'aim') {
-      setTimes([...times,relaySplit(position.current)])
+      setTimes([...times,relaySplit(position.current, favorite, event, solo, leg)])
       setPhase('swim')
     } else {
       position.current=0
@@ -127,12 +147,23 @@ export default function LegendsRelay({ accountId, members, names, portrait, onFi
       <div><small>SWIM LEGENDS · TEST</small><h2>{solo ? "Startträning · 25 m" : "Lagkapp 4 × 25 m"}</h2></div>
       <div><small>{solo ? 'Din tid' : 'Lagets tid'}</small><strong>{relayTime(total)}</strong></div>
     </div>
+    <div className="sl-race-event">
+      <label>{solo ? 'Simsätt' : 'Gren'}
+        <select aria-label={solo ? 'Simsätt' : 'Gren'} value={event} disabled={playing} onChange={e => changeRace(e.target.value, calm)}>
+          {favoriteStrokes.filter(id => !solo || id !== 'medley').map(id =>
+            <option key={id} value={id}>{strokeName(id)}{favorite === id ? ' ★' : ''}</option>)}
+        </select>
+      </label>
+      {bonus > 0 && <strong>★ Din bonus · −{relayTime(bonus)}</strong>}
+    </div>
     <div className={solo ? 'sl-splits solo' : 'sl-splits'}>
       {members.map((model,i)=><div key={model.avatar} aria-current={i===leg && !done}>
-        {portrait(model)}<b>{names[i]}</b><span>{times[i] ? relayTime(times[i]) : solo ? '25 m' : (i+1) + ' / ' + members.length}</span>
+        {portrait(model)}<b title={names[i]}>{names[i]}</b>
+        {event === 'medley' && <small>{strokeName(strokeForLeg(event,i))}</small>}
+        <span>{times[i] ? relayTime(times[i]) : solo ? '25 m' : (i+1) + ' / ' + members.length}</span>
       </div>)}
     </div>
-    <Pool model={members[leg]} leg={leg} progress={progress} moving={swimming}/>
+    <Pool model={members[leg]} stroke={strokeForLeg(event,leg)} leg={leg} progress={progress} moving={swimming}/>
     <div className="sl-timing" aria-hidden="true"><i ref={pointer}/></div>
     <p role="status">{done ? (record ? 'Nytt personbästa! ' : '') + (solo ? (total < relayTarget / 4 ? 'Bra start! Du kom under 15 sekunder.' : 'Starten är klar! Sikta på mitten för en snabbare tid.') : total < relayTarget ? 'Ni klarade minuten!' : 'Försök komma under 60 sekunder.')
       : swimming ? (split <= 1400 ? 'Perfekt!' : split <= 1500 ? 'Bra!' : 'Sikta närmare mitten.') + ' ' + name + ' · ' + relayTime(split)
@@ -142,14 +173,8 @@ export default function LegendsRelay({ accountId, members, names, portrait, onFi
       {done ? 'Spela igen ↻' : swimming ? name + ' simmar…' : phase==='ready' ? (solo ? 'Starta övning →' : 'Starta lagkapp →') : (leg ? 'Växla till ' : 'Starta med ') + name}
     </button>
     <div className="sl-race-foot"><span>Mitt rekord · {best ? relayTime(best) : '–'}</span>
-      <label><input type="checkbox" checked={calm} disabled={playing} onChange={e=>{
-        const next=e.target.checked
-        setCalm(next); setPhase('ready'); setRecord(false); setTimes([])
-        pointer.current.style.left='0%'
-        setBest(Number(readLocal(recordPrefix && recordPrefix + (next ? '-easy' : '-normal'))))
-        try { if (prefix) localStorage.setItem(prefix+'-calm',String(next)) } catch { /* Session only. */ }
-      }}/>Lugnare tempo</label>
+      <label><input type="checkbox" checked={calm} disabled={playing} onChange={e=>changeRace(event, e.target.checked)}/>Lugnare tempo</label>
     </div>
-    <small>Speltiderna är simulerade. Rekord sparas per tempo i den här webbläsaren.</small>
+    <small>Speltiderna är simulerade. Rekord sparas per gren och tempo i den här webbläsaren.</small>
   </section>
 }

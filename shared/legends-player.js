@@ -1,3 +1,9 @@
+import { TIME_STROKES } from './swim-times.js'
+
+// The favorite is optional on saves made before the stroke picker.
+export const favoriteStrokes = ['breaststroke', 'butterfly', 'backstroke', 'freestyle', 'medley']
+export const strokeName = id => TIME_STROKES[id]
+
 // Choice indices are persisted on swimmer accounts and in older browser teams. Append new choices at the end.
 export const raceSuits = [
   { name:'Allround', material:'Stretchväv med kolfiberband', compression:3, flex:4, detail:'Balanserat stöd för medeldistans och flera simsätt.' },
@@ -35,7 +41,9 @@ export function nicknameForPlayer(input) {
 // Only accept complete, renderable presets. Never accept scores or other extra fields.
 const fields = Object.keys(initial)
 export function validPlayerModel(model) {
-  return model != null && typeof model === 'object' && !Array.isArray(model) &&
-    Object.keys(model).length === fields.length && fields.every(field =>
+  if (model == null || typeof model !== 'object' || Array.isArray(model)) return false
+  const hasFavorite = Object.hasOwn(model,'favoriteStroke')
+  if (hasFavorite && !favoriteStrokes.includes(model.favoriteStroke)) return false
+  return Object.keys(model).length === fields.length + Number(hasFavorite) && fields.every(field =>
       Object.hasOwn(model,field) && Number.isInteger(model[field]) && model[field] >= 0 && model[field] < options[field].length)
 }

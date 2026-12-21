@@ -260,3 +260,67 @@
 @keyframes sc-arrive { from { opacity:0; translate: 0 10px; } }
 @keyframes sc-glint { 0%,55% { translate:-110%; } 85%,100% { translate:110%; } }
 @keyframes sc-shine { to { box-shadow:0 0 28px #42caff, inset 0 0 24px #70f8ff; } }
+
+.sc-strokes { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; }
+.sc-game .sc-strokes button:not(.sl-race-button) {
+  position:relative; flex-direction:column; gap:4px; padding:10px 6px; min-height:84px; font-size:16px;
+  background:linear-gradient(155deg,#103e69,#082342);
+}
+.sc-game .sc-strokes button:last-child { grid-column:1/-1; flex-direction:row; min-height:57px; gap:12px; }
+.sc-game .sc-strokes .sc-stroke-icon { width:52px; height:37px; color:#e6f4ff; }
+.sc-game .sc-strokes [aria-pressed=true]:not(.sl-race-button) {
+  background:linear-gradient(150deg,#146295,#0b3961); border-color:var(--cyan);
+}
+.sc-strokes i {
+  position:absolute; top:7px; right:8px; width:19px; line-height:19px; font-size:13px;
+  font-style:normal; font-weight:900; border-radius:50%; background:var(--gold); color:#061d39;
+}
+.sc-bonus {
+  display:flex; gap:10px; align-items:flex-start; background:#051932; border-radius:12px;
+  color:var(--gold); padding:12px 14px; border:1px solid #335677;
+}
+.sc-bonus svg { fill:currentColor; }
+.sc-bonus strong { font-size:15px; }
+.sc-bonus p { margin-top:3px; }
+.sc-game .sc-actions button:disabled { cursor:default; }
+.sc-game .sc-id .sc-favorite:not(.sl-race-button) {
+  min-height:38px; margin:4px auto 0; padding:5px 10px; border-color:#c49a46;
+  background:#302b29; color:#ffdf75; font-size:14px; gap:6px;
+}
+.sc-favorite i { font-style:normal; }
+.sc-game .sc-id .sc-favorite svg { width:14px; height:14px; }
+@container career (max-width:740px) {
+  .sc-id { flex-wrap:wrap; justify-content:center; gap:4px 10px; }
+  .sc-game .sc-id .sc-favorite:not(.sl-race-button) { margin:0; }
+  .sc-game .sc-strokes button:not(.sl-race-button) { padding:6px 4px; min-height:71px; font-size:15px; }
+  .sc-game .sc-strokes button:last-child { min-height:46px; }
+  .sc-game .sc-strokes .sc-stroke-icon { width:46px; height:32px; }
+  .sc-bonus { padding:9px 10px; gap:6px; }
+  .sc-custom .sc-bonus p { font-size:13px; }
+}
+
+/* On short screens the final choice needs room for the entire bonus and actions. */
+@media (max-height:810px) {
+  @container career (max-width:740px) {
+    .sc-choose-stroke .sc-athlete {
+      display:flex; align-items:center; justify-content:center; gap:10px; position:static;
+      padding-block:6px; background:linear-gradient(#04163055,#041630ce),var(--arena) center/cover;
+    }
+    .sc-choose-stroke .sc-athlete::before, .sc-choose-stroke .sc-stage::before { display:none; }
+    .sc-choose-stroke .sc-stage {
+      flex:none; height:54px; width:54px; overflow:hidden; border-radius:50%; border:1px solid var(--cyan); background:#10395d;
+    }
+    .sc-choose-stroke .sc-stage canvas { max-width:none; width:186%; height:auto; top:-27%; }
+    .sc-choose-stroke .sc-id { flex-direction:column; align-items:flex-start; margin:0; gap:1px; }
+    .sc-choose-stroke .sc-custom { gap:8px; }
+    .sc-choose-stroke .sc-custom button { scroll-margin-top:60px; }
+    .sc-choose-stroke .sc-actions { position:static; }
+    @media (max-height:680px) {
+      .sc-choose-stroke { padding-block:0 10px; gap:6px; }
+      .sc-choose-stroke .sc-custom fieldset, .sc-choose-stroke .sc-strokes { gap:6px; }
+      .sc-choose-stroke .sc-strokes button:not(.sl-race-button) { min-height:40px; padding:4px; gap:2px; }
+      .sc-choose-stroke .sc-strokes button:last-child { gap:12px; }
+      .sc-choose-stroke .sc-strokes .sc-stroke-icon { width:37px; height:26px; }
+    }
+  }
+}

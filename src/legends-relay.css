@@ -66,3 +66,61 @@
 .sl-splits.solo canvas { margin:0; width:56px; }
 .sl-splits.solo span:empty { display:none; }
 .sl-splits b, .sl-race-button { overflow-wrap:anywhere; }
+
+.sl-race-event {
+  display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between;
+  margin-top:14px; gap:7px; color:#bcd8ec; font-size:14px;
+}
+.sl-race-event label { display:flex; align-items:center; gap:10px; font:inherit; }
+.sl-race-event select {
+  font:inherit; font-weight:750; font-size:16px; background:#0b3258; color:white; border-radius:11px;
+  min-height:44px; padding:6px 10px; border:1px solid #4986ae; cursor:pointer;
+}
+.sl-race-event select:focus-visible { outline:3px solid white; outline-offset:2px; }
+.sl-race-event select:disabled { opacity:.9; cursor:default; }
+.sl-race-event strong { color:#ffdf75; font-size:14px; }
+.sl-splits:not(.solo) b { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; padding-inline:3px; }
+.sl-splits small { display:block; line-height:1.6; }
+@container career (max-width:480px) {
+  .sl-race-event { margin-top:9px; }
+  .sl-race-event label { font-size:0; gap:0; }
+  .sl-race-event select { padding:5px; }
+  .sl-race-event strong { font-size:12px; }
+  .sl-splits { margin:10px 0; gap:4px; }
+  .sl-splits small { font-size:11px; }
+}
+
+@media (prefers-reduced-motion:no-preference) {
+  /* Simultaneous recovery and two close kicks for each butterfly stroke. */
+  [data-stroke=butterfly] .is-swimming .sl-arm { animation-delay:0s; }
+  [data-stroke=butterfly] .is-swimming .sl-kick { animation:sl-dolphin .41s ease-in-out infinite; }
+  [data-stroke=backstroke] .is-swimming .sl-arm { animation-name:sl-backstroke; }
+  [data-stroke=breaststroke] .is-swimming .sl-arm { animation:sl-sweep 1.16s infinite ease-in-out; }
+  [data-stroke=breaststroke] .is-swimming .sl-kick { animation:sl-whip 1.16s infinite ease-in-out; }
+  [data-stroke=breaststroke] .is-swimming .sl-shin { transform-origin:40px 4px; animation:sl-heel 1.16s infinite ease-in-out; }
+}
+@keyframes sl-backstroke {
+  0%,100% { transform:rotate(0); }
+  25% { transform:rotate(70deg) scaleX(.75); }
+  52% { transform:rotate(180deg); }
+  76% { transform:rotate(95deg) scaleX(.12); }
+}
+@keyframes sl-dolphin {
+  0%,100% { transform:scaleX(1); }
+  55% { transform:scaleX(.82); }
+}
+@keyframes sl-sweep {
+  0%,18%,80%,100% { transform:rotate(-5deg); }
+  40% { transform:rotate(56deg) scaleX(.8); }
+  55% { transform:rotate(80deg) scaleX(.42); }
+  65% { transform:rotate(0) scaleX(.5); }
+}
+@keyframes sl-whip {
+  0%,35%,88%,100% { transform:none; }
+  60% { transform:rotate(-43deg); }
+  73% { transform:rotate(-30deg); }
+}
+@keyframes sl-heel {
+  0%,35%,76%,100% { transform:none; }
+  60% { transform:rotate(56deg) scaleX(.6); }
+}

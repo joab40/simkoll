@@ -96,10 +96,16 @@ export const FEATURE_FAQ = [
   ] },
   { id:'swim-legends-test', section:'games', question:'Hur spelar jag Swim Legends Test?', answer:[
     'Om tränaren har valt dig eller din grupp till betatestet kan du svepa åt höger på Idag i gruppen och trycka på Spela Swim Legends Test. Du behöver inte rösta.',
-    'Välj Skapa min simmare. Välj en figur, ett smeknamn, utseende, badkläder och simprofil. Tryck på Skapa simmare och sedan Till simhallen. Nästa gång kommer du direkt till din egen meny.',
+    'Välj Skapa min simmare. Välj en figur, ett smeknamn, utseende, badkläder, simprofil och favoritsimsätt. Tryck på Skapa simmare och sedan Till simhallen. Nästa gång kommer du direkt till din egen meny.',
     'Välj Starter för att öva starten på 25 m. Tryck på Starta övning och tryck igen när markören är mitt i det gröna fältet. Under Mitt lag ser du de tre datorsimmarna som simmar med dig.',
     'I lagkappen på 4 × 25 m ska du trycka när markören är mitt i det gröna fältet. Tajma först starten och sedan de tre växlingarna. Försök komma under 60 sekunder. Du kan välja Lugnare tempo före loppet.',
-    'Ändra min simmare öppnar avataren igen. Byt utrustning i Simväskan och välj Spara ändringar. Din simmare och dina första uppdrag sparas på ditt Simkoll-konto. Rekorden för start och lagkapp per tempo sparas i webbläsaren. De simulerade tiderna påverkar varken tävlingsresultat eller poäng i Simkoll.',
+    'Ändra min simmare öppnar avataren igen. Byt utrustning i Simväskan och välj Spara ändringar. Din simmare och dina första uppdrag sparas på ditt Simkoll-konto. Rekorden för start och lagkapp sparas per gren och tempo i webbläsaren. De simulerade tiderna påverkar varken tävlingsresultat eller poäng i Simkoll.',
+  ] },
+  { id:'swim-legends-favorite', section:'games', question:'Vad ger mitt favoritsimsätt i Swim Legends?', answer:[
+    'Välj bröstsim, fjärilsim, ryggsim, frisim eller medley i sista steget när du skapar din simmare. Tryck på stjärnan vid namnet i simhallen för att välja eller byta favorit. Välj Spara ändringar. Dina framsteg finns kvar.',
+    'Bröstsim, fjärilsim, ryggsim och frisim ger 0,20 sekunder snabbare tid på dina egna 25 meter i favoritgrenen. Det gäller både i startträning och lagkapp. Byt gren före loppet med menyn ovanför simmarna.',
+    'Medley ger 0,20 sekunders bonus på din sträcka i medleylagkappen. Du börjar med ryggsim. Lagkamraterna simmar bröstsim, fjärilsim och frisim i den ordningen. Vid startträning ger medley 0,10 sekunders bonus i alla fyra simsätten.',
+    'Bonusen gäller bara i spelet. Den påverkar varken dina tider eller dina poäng i Simkoll.',
   ] },
   { id:'swim-legends-reset', section:'games', question:'Hur börjar jag om i Swim Legends Test?', answer:[
     'Be en tränare med behörighet till Swim Legends att nollställa ditt spel. Nästa gång du öppnar spelet skapar du en ny simmare. Vill du bara byta utseende kan du själv välja Ändra min simmare och behålla dina framsteg.',

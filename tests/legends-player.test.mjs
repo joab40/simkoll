@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
-import { initial, options, presets, validPlayerModel, nicknameForPlayer } from '../shared/legends-player.js'
+import { favoriteStrokes, initial, options, presets, validPlayerModel, nicknameForPlayer } from '../shared/legends-player.js'
 
 const a = '10000000-0000-4000-8000-111111111111'
 const b = '20000000-0000-4000-8000-111111111111'
@@ -17,6 +17,11 @@ test('Only known drawable swimmer choices and short nicknames can be saved', () 
   }
   assert.equal(validPlayerModel({...initial,credits:300}),false)
   assert.equal(validPlayerModel({avatar:1}),false)
+  for(const favoriteStroke of favoriteStrokes) assert.ok(validPlayerModel({...initial,favoriteStroke}))
+  for(const favoriteStroke of ['__proto__','invalid',-1,null,false,[],{},'']) {
+    assert.equal(validPlayerModel({...initial,favoriteStroke}),false)
+  }
+  assert.equal(validPlayerModel({...initial,favoriteStroke:'medley',bonus:99}),false)
   assert.equal(nicknameForPlayer('  Åska-7 '),'Åska-7')
   for (const value of [null, 8, '', '   ', '<img>', 'a'.repeat(17), 'Nami\nHej']) assert.equal(nicknameForPlayer(value),null)
 })
@@ -240,6 +245,25 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
     assert.deepEqual(audits,[{event_type:'swim_legends_reset',role:'coach',profile_id:a,status:'success',ip_hash:null,details:{coachAccountId:b}}])
     assert.deepEqual((await manage(a)).data,{tester:null})
     assert.deepEqual((await call()).data,{player:null})
+  })
+
+  await t.test('A swimmer can choose, reload and change a specialty without losing milestones',async()=>{
+    currentGameId=undefined
+    const model={...create.model,favoriteStroke:'butterfly'}
+    const saved=(await call({...create,model})).data.player
+    currentGameId=saved.gameId
+    assert.deepEqual((await call()).data.player.model,model)
+    await call({action:'finish',event:'start'})
+    const change=favoriteStroke=>call({...create,model:{...model,favoriteStroke},revision:1})
+    assert.equal((await change('invalid')).code,400)
+    assert.equal((await change('medley')).code,200)
+    assert.equal((await change('freestyle')).code,409)
+    const player=(await call()).data.player
+    assert.deepEqual(player.model,{...model,favoriteStroke:'medley'})
+    assert.equal(player.firstStart,true)
+    assert.equal(player.gameId,currentGameId)
+    const snapshot=(await manage(a)).data.tester
+    assert.equal((await manage(a,{action:'reset-player',confirmed:true,snapshot})).code,200)
   })
 
   await t.test('A fresh game restarts onboarding with the same Simkoll totals and rejects old tabs',async()=>{
