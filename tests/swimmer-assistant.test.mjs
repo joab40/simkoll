@@ -194,7 +194,11 @@ test('illness state is not disclosed through unselected health fields; dated goa
 test('UI uses a native modal, no persistent chat storage, separate emoji button, scope resets and explicit destination confirmation', () => {
   const ui = readFileSync(new URL('../src/swimmer-assistant.jsx', import.meta.url), 'utf8')
   const header = readFileSync(new URL('../src/swimmer-card-header.jsx', import.meta.url), 'utf8')
-  assert.match(ui, /<dialog/); assert.match(ui, /showModal\(\)/); assert.match(ui, /onCancel=/)
+  const dialog = readFileSync(new URL('../src/assistant-ui.jsx', import.meta.url), 'utf8')
+  assert.match(ui, /<dialog/)
+  assert.match(ui, /useAssistantDialog\(dialog\)/)
+  assert.match(dialog, /showModal\(\)/)
+  assert.match(ui, /onCancel=/)
   assert.doesNotMatch(ui, /localStorage|sessionStorage|dangerouslySetInnerHTML/)
   assert.match(ui, /setHistory\(\[\]\)/); assert.match(ui, /bekräftar.*OpenAI:s API/s)
   assert.match(header, /aria-label=\{`Öppna simmarassistenten/)

@@ -15,7 +15,10 @@ simmarkommentarer, tränaranteckningar, sömn/sjukdom samt toppningsmål/kommand
 avstängda i grundurvalet. ”Välj allt relevant” väljer alla erbjudna kategorier.
 28 dagar, 90 dagar, ett år eller all sparad historik till och med idag stöds.
 
-1. `swimmer-assistant-preview` läser valda uppgifter på servern utan AI-anrop.
+Välj en snabbfråga eller skriv en egen. Snabbfrågorna fyller bara i frågefältet.
+Välj period och öppna ”Underlag och modell” om du vill ändra kategorier eller modell.
+
+1. ”Granska underlag” (`swimmer-assistant-preview`) läser valda uppgifter på servern utan AI-anrop.
 2. Tränaren kan läsa alla källposter, dagsberäkningar och begränsningar.
 3. En aktiv bekräftelse anger destinationen OpenAI, även för känslig fritext.
 4. Först Skicka fråga till OpenAI anropar modellen. Klubbens AI-switch/budget

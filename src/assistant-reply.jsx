@@ -5,7 +5,7 @@ function formatted(text) {
   return emphasizedParts(text).map((part, index) => index % 2 ? <strong key={index}>{part}</strong> : part)
 }
 
-function AnswerText({ text }) {
+export function AnswerText({ text }) {
   return answerBlocks(text).map(({ type, lines, start }, index) => {
     if (type === 'heading') return <h3 key={index}>{formatted(lines[0])}</h3>
     if (type === 'p') return <p key={index}>{formatted(lines.join('\n'))}</p>
