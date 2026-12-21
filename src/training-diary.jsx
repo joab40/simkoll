@@ -61,7 +61,7 @@ function DiaryConnections({ days, byType, raceResults, goals, onDay }) {
   ].filter(Boolean).join(' · ') : null
   if (!selected) return null
   return <section className="diary-connections" aria-label="Träningens samband"><div className="diary-section-heading"><div><p className="eyebrow">Samma vecka · fyra perspektiv</p><h2>Så hänger min träning ihop</h2></div></div>
-    <p className="diary-connections-intro">Välj en vecka och se träning, ansträngning, kontinuitet och tecken på utveckling tillsammans. Staplarna hjälper dig jämföra veckor; siffrorna nedan visar underlaget.</p>
+    <p className="diary-connections-intro">Välj en vecka för att se hur många pass du genomförde och hur de kändes.</p>
     <div className="diary-connection-key" aria-hidden="true"><span><i className="sessions" /> Pass</span><span><i className="effort" /> RPE</span><span><i className="continuity" /> Aktiva dagar</span><span><i className="development" /> Fartkänsla</span></div>
     <div className="diary-week-selector" role="group" aria-label="Välj träningsvecka">{weeks.slice().reverse().map((week) => <button type="button" key={week.start} aria-pressed={week === selected} onClick={() => setSelectedStart(week.start)}><strong>{dateLabel(week.days[0].date)}–{dateLabel(week.end)}</strong><span className="diary-connection-bars" aria-hidden="true"><i className="sessions" style={{ height: `${week.sessions / maxSessions * 100}%` }} /><i className="effort" style={{ height: week.rpe == null ? 0 : `${week.rpe * 10}%` }} /><i className="continuity" style={{ height: `${week.activeDays / week.calendarDays * 100}%` }} /><i className="development" style={{ height: week.speedFeeling == null ? 0 : `${week.speedFeeling * 20}%` }} /></span><small>{week.sessions} pass · {week.activeDays}/{week.calendarDays} dagar</small></button>)}</div>
     <h3 className="diary-connection-week-title">{dateLabel(selected.days[0].date)}–{dateLabel(selected.end)}</h3>
@@ -77,6 +77,7 @@ function DiaryConnections({ days, byType, raceResults, goals, onDay }) {
 
 export function DiaryCalendar({ range, entries, selectedDay, onDay, onMonthChange, today = todayKey(), checkinHistory = false }) {
   const month = range.end.slice(0, 7)
+  const hasMissing = entries.some(entry => entry.date.startsWith(month) && missingSwimDetails(entry).length)
   const first = `${month}-01`, offset = (new Date(`${first}T12:00:00Z`).getUTCDay() + 6) % 7
   const nextMonth = new Date(`${first}T12:00:00Z`); nextMonth.setUTCMonth(nextMonth.getUTCMonth() + 1)
   const last = diaryAddDays(nextMonth.toISOString().slice(0, 10), -1)
@@ -88,7 +89,7 @@ export function DiaryCalendar({ range, entries, selectedDay, onDay, onMonthChang
     const incomplete = dayEntries.filter(entry => missingSwimDetails(entry).length), missing = [...new Set(incomplete.flatMap(missingSwimDetails))]
     const issue = incomplete.length ? `${incomplete.length} simpass saknar uppgifter: ${missing.join(', ')}` : ''
     return <button type="button" key={date} disabled={outside} className={`${dayEntries.length ? 'has-entries' : ''} ${incomplete.length ? 'missing-details' : ''} ${selectedDay === date ? 'selected' : ''}`} aria-pressed={selectedDay === date} title={issue || undefined} aria-label={`${dateLabel(date, { weekday: 'long', day: 'numeric', month: 'long' })}: ${dayEntries.length} registreringar${issue ? `. ${issue}` : ''}`} onClick={() => onDay(selectedDay === date ? null : date)}><strong>{Number(date.slice(-2))}</strong>{incomplete.length > 0 && <span className="diary-calendar-missing" aria-hidden="true">?</span>}<span>{types.slice(0, 3).map(type => <i key={type} title={TYPES[type]?.[1]}>{TYPES[type]?.[0] || '•'}</i>)}</span>{dayEntries.some(entry => entry.state === 'planned') && <small>Planerat</small>}</button>
-  })}</div>{!checkinHistory && <><small>Tryck på en dag för dess pass och reflektioner. Pilarna byter perioden till vald månad.</small><p className="diary-calendar-key"><span aria-hidden="true">?</span> Rosa markering = ett genomfört simpass saknar meter, tid eller inriktning. Det är en uppgiftslucka, inte en bedömning av träningen.</p></>}</section>
+  })}</div>{!checkinHistory && <><small>Välj en dag för att se passen. Pilarna byter månad.</small>{hasMissing && <p className="diary-calendar-key"><span aria-hidden="true">?</span> Meter, tid eller inriktning saknas för ett simpass.</p>}</>}</section>
 }
 
 function ReflectionEditor({ entry, code, request, available, onSaved, onDirty }) {
@@ -126,7 +127,26 @@ export function DiaryEntry({ entry, code, request, reflectionsAvailable, onSaved
   const state = { completed: 'Genomfört', planned: 'Planerat · ej bekräftat', status: 'Dagsstatus', feedback: 'Upplevelse · pass ej entydigt kopplat' }[entry.state]
   const missing = missingSwimDetails(entry)
   const reflection = (entry.reflection?.updatedAt || '') >= (detail?.entry.reflection?.updatedAt || '') ? entry.reflection : detail.entry.reflection
-  return <details className={`diary-entry ${entry.type}${missing.length ? ' diary-entry-missing' : ''}`} onToggle={event => { if (event.currentTarget.open) setOpened(true) }}><summary><span className="diary-entry-emoji">{type[0]}</span><span><strong>{entry.title || type[1]}</strong><small>{dateLabel(entry.date, { weekday: 'short', day: 'numeric', month: 'short' })} {slotLabel(entry.slot) && `· ${slotLabel(entry.slot)}`} · {state}</small>{missing.length > 0 && <small className="diary-missing-label">? Saknas: {missing.join(', ')}</small>}</span><span className="diary-entry-value">{entry.reportedMeters != null ? fmt(entry.reportedMeters, 'm') : entry.estimatedMeters != null ? `≈ ${fmt(entry.estimatedMeters, 'm')}` : entry.rpe != null ? `RPE ${entry.rpe}/10` : 'Visa'} <b>⌄</b></span></summary>
+  const amount = entry.reportedMeters != null ? fmt(entry.reportedMeters, 'm')
+    : entry.estimatedMeters != null ? `≈ ${fmt(entry.estimatedMeters, 'm')}`
+    : entry.reportedMinutes != null ? fmt(entry.reportedMinutes, 'min')
+    : entry.estimatedMinutes != null ? `≈ ${fmt(entry.estimatedMinutes, 'min')}`
+    : entry.rpe != null ? `RPE ${entry.rpe}/10` : ''
+  return <details className={`diary-entry ${entry.type}${missing.length ? ' diary-entry-missing' : ''}`}
+    onToggle={event => { if (event.currentTarget.open) setOpened(true) }}>
+    <summary>
+      <span className="diary-entry-emoji" aria-hidden="true">{type[0]}</span>
+      <span>
+        <strong>{entry.title || type[1]}</strong>
+        <small>{[dateLabel(entry.date, { weekday: 'short', day: 'numeric', month: 'short' }), slotLabel(entry.slot)].filter(Boolean).join(' · ')}
+          {state && <span className={entry.state === 'completed' ? 'sr-only' : undefined}> · {state}</span>}
+        </small>
+        {missing.length > 0 && <small className="diary-missing-label">Saknas · {missing.join(', ')}</small>}
+      </span>
+      <span className="diary-entry-value">{amount}
+        <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="m4 7 5 5 5-5"/></svg>
+      </span>
+    </summary>
     {opened && (detail || !loadDetails
       ? <DiaryEntryBody entry={detail ? { ...detail.entry, reflection } : entry}
           code={code} request={request} reflectionsAvailable={detail?.reflectionsAvailable ?? reflectionsAvailable}
@@ -151,7 +171,7 @@ function DiaryEntryBody({ entry, code, request, reflectionsAvailable, onSaved, o
     {entry.workoutChoiceSource === 'diary' && entry.linked && <p className="diary-source-note">✓ Pass valt i efterhand. Ursprungliga incheckningssvar är oförändrade.</p>}
     {entry.linked && <p className="diary-source-note">Kopplat pass: {fmt(entry.plannedMeters, 'm')} · {fmt(entry.plannedMinutes, 'min')} i planeringen. {entry.partial ? 'Delvis genomfört: planerad tid används om egen tid saknas, men inte hela planerade distansen. Ange egna minuter om du tränade kortare eller längre.' : 'Planerad mängd är en uppskattning, inte uppmätt simmad mängd.'}</p>}
     {entry.focus && <p><strong>Fokus:</strong> {FOCUS[entry.focus] || entry.focus}</p>}{strokes.length > 0 && <p><strong>Simsätt nämnda i passet:</strong> {strokes.join(', ')}</p>}
-    {entry.contentLocked && <p>Checka in idag för att se dagens upplägg.</p>}{entry.content && <div className="diary-pass-content"><h3>Passets upplägg och tekniska instruktioner</h3><p>{entry.content}</p></div>}{entry.note && <p className="diary-pass-content">{entry.note}</p>}
+    {entry.contentLocked && <p>Checka in idag för att se dagens upplägg.</p>}{entry.content && <details className="diary-pass-content"><summary>Passets upplägg och instruktioner</summary><p>{entry.content}</p></details>}{entry.note && <p className="diary-pass-content">{entry.note}</p>}
     {entry.strengthLogs.map((log, index) => <section className="diary-strength-log" key={index}><h3>{log.title} · pass {log.pass}</h3>{Object.entries(log.weights).map(([exercise, weight]) => <p key={exercise}><strong>{exercise}</strong> {weight}</p>)}{log.notes && <p>{log.notes}</p>}{log.content && <details><summary>Visa programmets instruktioner</summary><p className="diary-pass-content">{log.content}</p></details>}</section>)}
     {(entry.drylandLogs || []).map((log, index) => <section className="diary-strength-log" key={`land-${index}`}><h3>{log.title} · {log.passTitle}</h3>{entry.state !== 'completed' && <p>Resultat sparat, men dagen är inte markerad som genomförd.</p>}{Object.entries(log.results).map(([exercise, value]) => <p key={exercise}><strong>{value.completed ? '✓' : '–'} {exercise}</strong> {value.result}</p>)}{log.notes && <p>{log.notes}</p>}{log.content && <details><summary>Visa instruktionerna vid registreringen</summary><p className="diary-pass-content">{log.content}</p></details>}</section>)}
     {entry.results.length > 0 && <section><h3>Tävlingsresultat</h3>{entry.results.map((result, index) => <p key={index}>{result.event} · {result.pool || 'Bassäng saknas'} · <strong>{result.time}</strong>{result.source === 'manual' ? ' · Manuellt registrerat' : ''}</p>)}</section>}
@@ -160,7 +180,21 @@ function DiaryEntryBody({ entry, code, request, reflectionsAvailable, onSaved, o
   </div>
 }
 
-export default function TrainingDiary({ code, request, onBack, onGoals, initialShortcut, meetHistory }) {
+function DiaryTotals({ current }) {
+  const amount = (reported, estimated) => {
+    if (estimated != null) return `≈ ${fmt((reported ?? 0) + estimated)}`
+    return reported == null ? '–' : fmt(reported)
+  }
+  return <div className="diary-totals" role="group" aria-label="Genomförd träning i perioden">
+    <div><strong>{current.sessions}</strong><span>Pass</span></div>
+    <div><strong>{amount(current.swimMeters, current.estimatedSwimMeters)}</strong><span>Simmeter</span></div>
+    <div><strong>{amount(current.minutes, current.estimatedMinutes)}</strong><span>Minuter</span></div>
+    {(current.estimatedSwimMeters != null || current.estimatedMinutes != null) &&
+      <small>≈ Inkluderar uppskattningar från kopplade pass.</small>}
+  </div>
+}
+
+export default function TrainingDiary({ code, request, onBack, onGoals, initialShortcut, meetHistory, theme = 'none' }) {
   const today = todayKey()
   const [range, setRange] = useState(() => presetRange('month', today)), [draft, setDraft] = useState(() => presetRange('month', today)), [data, setData] = useState(null), [loading, setLoading] = useState(true), [error, setError] = useState(''), [retry, setRetry] = useState(0)
   const activeRange = useRef(''), mounted = useRef(true)
@@ -168,7 +202,12 @@ export default function TrainingDiary({ code, request, onBack, onGoals, initialS
   useEffect(() => { mounted.current = true; return () => { mounted.current = false } }, [])
   const [day, setDay] = useState(null), [type, setType] = useState('all'), [search, setSearch] = useState(''), [limit, setLimit] = useState(20), [metric, setMetric] = useState('rpe'), [dirtyKeys, setDirtyKeys] = useState(new Set())
   const volumeScroll = useRef(null), metricScroll = useRef(null)
-  const timesSection = useRef(null), historySection = useRef(null)
+  const [view, setView] = useState(initialShortcut === 'training' || initialShortcut === 'test' ? 'times' : 'history')
+  const [timesVisited, setTimesVisited] = useState(view === 'times')
+  const [tools, setTools] = useState(initialShortcut === 'calendar' ? 'calendar' : null)
+  const [helpOpen, setHelpOpen] = useState(false)
+  const [periodOpen, setPeriodOpen] = useState(false)
+  const navigation = useRef(null)
   const calendarSection = useRef(null), calendarNavigation = useRef(null)
   const openCalendar = useRef(initialShortcut === 'calendar')
   const [timeState, setTimeState] = useState({ rows: [], loading: true })
@@ -179,10 +218,26 @@ export default function TrainingDiary({ code, request, onBack, onGoals, initialS
       calendarSection.current.scrollIntoView({ block: 'start' })
     }
   }, [data])
-  const showHistory = (activity) => { if (!allowLeave()) return; setType(activity); setDay(null); setSearch(''); setLimit(20); historySection.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }
+  const switchView = next => {
+    setView(next)
+    if (next !== 'history') setTimesVisited(true)
+    setPeriodOpen(false)
+    setHelpOpen(false)
+    if (navigation.current?.getBoundingClientRect().top < 0) navigation.current.scrollIntoView({ block: 'start' })
+  }
+  const showHistory = (activity, date = null) => {
+    if (!allowHistoryChange()) return
+    setType(activity)
+    setDay(date)
+    setSearch('')
+    setLimit(20)
+    setTools(null)
+    switchView('history')
+  }
   const syncCharts = (event) => { const other = event.currentTarget === volumeScroll.current ? metricScroll.current : volumeScroll.current; if (other && other.scrollLeft !== event.currentTarget.scrollLeft) other.scrollLeft = event.currentTarget.scrollLeft }
   const onDirty = (key, dirty) => setDirtyKeys((current) => { if (current.has(key) === dirty) return current; const next = new Set(current); if (dirty) next.add(key); else next.delete(key); return next })
-  const allowLeave = () => !dirtyKeys.size || window.confirm('Du har osparade reflektioner eller tider. Lämna dem utan att spara?')
+  const allowLeave = () => !dirtyKeys.size || window.confirm('Du har osparade ändringar i dagboken. Vill du fortsätta utan att spara?')
+  const allowHistoryChange = () => !Array.from(dirtyKeys).some(key => key !== 'swim-time-form') || window.confirm('Du har en osparad reflektion eller ett osparat passval. Ändra urvalet ändå?')
   useEffect(() => { if (!dirtyKeys.size) return; const warn = (event) => { event.preventDefault(); event.returnValue = '' }; window.addEventListener('beforeunload', warn); return () => window.removeEventListener('beforeunload', warn) }, [dirtyKeys.size])
   const overviewUrl = `/api/training?diary=true&start=${range.start}&end=${range.end}&view=overview`
   const loadDetails = useCallback(async (date, key, signal) => {
@@ -200,7 +255,14 @@ export default function TrainingDiary({ code, request, onBack, onGoals, initialS
       .finally(() => { if (!signal.aborted) setLoading(false) })
     return () => controller.abort()
   }, [code, overviewUrl, request, retry])
-  const changeRange = (next) => { if (!allowLeave()) return false; calendarNavigation.current = null; setRange(next); setDraft(next); setDay(null); setLimit(20); return true }
+  const changeRange = (next) => {
+    if (!allowLeave()) return false
+    calendarNavigation.current = null
+    setPeriodOpen(false)
+    setRange(next); setDraft(next); setDay(null); setLimit(20)
+    if (view === 'history' && (next.start !== range.start || next.end !== range.end)) setTimesVisited(false)
+    return true
+  }
   const changeCalendarMonth = (next) => {
     const top = calendarSection.current?.getBoundingClientRect().top || 0
     if (changeRange(next)) calendarNavigation.current = { ...next, top }
@@ -213,7 +275,7 @@ export default function TrainingDiary({ code, request, onBack, onGoals, initialS
     window.scrollBy({ top: calendarSection.current.getBoundingClientRect().top - pending.top, behavior: 'auto' })
     calendarNavigation.current = null
   }, [data])
-  const onDay = (next) => { if (!allowLeave()) return; setDay(next); setLimit(20) }
+  const onDay = next => showHistory('all', next)
   const onSaved = (key, reflection) => setData((current) => ({ ...current, entries: current.entries.map((entry) => entry.key === key ? { ...entry, reflection } : entry) }))
   const onChoiceSaved = async () => {
     const requestedRange = `${range.start}:${range.end}`
@@ -225,32 +287,113 @@ export default function TrainingDiary({ code, request, onBack, onGoals, initialS
   const filtered = (data?.entries || []).filter((entry) => (!day || entry.date === day) && (type === 'all' || entry.type === type || (type === 'other' && ['unknown', 'cycling'].includes(entry.type))) && `${entry.title} ${entry.focus} ${entry.comments.map((comment) => comment.text).join(' ')} ${entry.reflection?.whatWorked || ''} ${entry.reflection?.nextTime || ''}`.toLocaleLowerCase('sv-SE').includes(search.toLocaleLowerCase('sv-SE')))
   const current = data?.current, previous = data?.previous
   const compare = (key, unit = '') => previous?.[key] == null ? 'Tidigare period: uppgift saknas' : `Tidigare: ${fmt(previous[key], unit)}`
-  return <div className="training-diary-page"><button type="button" className="back-button inline" onClick={() => { if (allowLeave()) onBack() }}>← Tillbaka</button><div className="diary-heading"><div><p className="eyebrow">Min träning · Min utveckling</p><h1>Min träningsdagbok</h1><p>Pass, upplevelser och det jag tar med mig vidare.</p></div><span aria-hidden="true">📖</span></div>
-    {meetHistory}
-    <DiaryPeriod draft={draft} onPreset={(value) => changeRange(presetRange(value, today))} onDraft={setDraft} onSubmit={() => changeRange(draft)} />
-    <details className="diary-faq"><summary>Frågor om träningsdagboken</summary><FeatureFaq role="swimmer" section="diary" /></details>
+  const period = new Intl.DateTimeFormat('sv-SE', {
+    day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Stockholm',
+  }).formatRange(new Date(range.start), new Date(range.end))
+  const hasFilters = day || type !== 'all' || search
+  const toggleTool = tool => setTools(current => current === tool ? null : tool)
+
+  return <div className={`training-diary-page diary-book theme-${theme}`}>
+    <div className="schedule-links">
+      <button type="button" onClick={() => { if (allowLeave()) onBack() }}>← Tillbaka</button>
+      <button type="button" aria-expanded={helpOpen} onClick={() => setHelpOpen(!helpOpen)}>
+        {helpOpen ? 'Stäng hjälp' : 'Hjälp med dagboken'}
+      </button>
+    </div>
+    {helpOpen && <section className="diary-faq">
+      <h2>Frågor om träningsdagboken</h2>
+      <FeatureFaq role="swimmer" section="diary" />
+      <p className="diary-footnote">Dagboken använder din profilkopplade historik. Anonyma svar kopplas inte tillbaka till dig. Ingen AI-analys körs när du öppnar dagboken eller sparar en reflektion.</p>
+    </section>}
+    <header className="diary-cover">
+      <div className="diary-heading">
+        <h1>Min träningsdagbok</h1>
+        <button type="button" aria-expanded={periodOpen} onClick={() => { setDraft(range); setPeriodOpen(!periodOpen) }}>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18" />
+          </svg>
+          <span>{period}</span>
+          <span className="sr-only">Byt period</span>
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg>
+        </button>
+      </div>
+      {periodOpen && <DiaryPeriod draft={draft} onPreset={(value) => changeRange(presetRange(value, today))} onDraft={setDraft} onSubmit={() => changeRange(draft)} />}
+      {current && data.entries.length > 0 && <DiaryTotals current={current} />}
+    </header>
+    <div className="diary-nav" ref={navigation} role="group" aria-label="Visa i dagboken">
+      {[['history', 'Mina pass'], ['times', 'Mina tider'], ['development', 'Utveckling']].map(([key, label]) =>
+        <button type="button" key={key} aria-pressed={view === key} onClick={() => switchView(key)}>{label}</button>)}
+    </div>
     {loading && <p className="diary-loading" role="status">Hämtar din träningsdagbok…</p>}{error && <div className="diary-error" role="alert"><p>{error}</p><button type="button" onClick={() => setRetry((value) => value + 1)}>Försök igen</button></div>}
-    {data && <><p className="diary-period-caption">{dateLabel(range.start)}–{dateLabel(range.end)} · jämfört med {dateLabel(data.range.previousStart)}–{dateLabel(data.range.previousEnd)}</p>{data.warnings.length > 0 && <p className="diary-source-note" role="status">Vissa uppgifter kunde inte hämtas: {data.warnings.join('; ')}. Sammanfattningen kan vara ofullständig.</p>}
-      <SwimmerDevelopment data={data} range={range} timeState={timeState} onTest={() => setCreateTime({ kind: 'test' })} onTimes={() => timesSection.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })} onHistory={showHistory} onGoals={() => { if (allowLeave()) onGoals() }} />
-      <details className="diary-period-numbers"><summary>Periodens siffror och jämförelse</summary><section className="diary-stats" aria-label="Min period i siffror"><article><small>Genomförd träning</small><strong>{current.sessions} <em>pass</em></strong><span>{compare('sessions', 'pass')}</span><small>{current.competitionDays} tävlingsdagar redovisade separat{current.plannedCompetitionDays ? ` · ${current.plannedCompetitionDays} planerade` : ''}</small></article><article><small>Rapporterade simmeter</small><strong>{fmt(current.swimMeters, 'm')}</strong><span>{compare('swimMeters', 'm')}</span><small>{current.estimatedSwimMeters != null ? `Dessutom ≈ ${fmt(current.estimatedSwimMeters, 'm')} från kopplade pass` : 'Planerad mängd visas separat vid passet'}</small></article><article><small>Rapporterad träningstid</small><strong>{fmt(current.minutes, 'min')}</strong><span>{compare('minutes', 'min')}</span><small>{current.estimatedMinutes != null ? `Dessutom ≈ ${fmt(current.estimatedMinutes, 'min')} från kopplade pass` : 'Omfattar aktiviteter med angiven tid'}</small></article><article><small>Träningskontinuitet</small><strong>{current.activeDays} <em>aktiva dagar</em></strong><span>{compare('activeDays', 'dagar')}</span><small>Vilodagar och saknade uppgifter bedöms inte som sämre prestation.</small></article></section></details>
-      <div ref={timesSection}><SwimTimes code={code} request={request} range={range} entries={data.entries} onDirty={onDirty} onData={setTimeState} createRequest={createTime} onCreateHandled={setCreateTime} /></div>
-      <DiaryConnections key={`${range.start}:${range.end}`} days={current.days} byType={current.byType} raceResults={data.raceResults || []} goals={data.goals} onDay={onDay} />
-      <SleepHistory code={code} request={request} start={range.start} end={range.end} days={current.days} />
-      <IllnessHistory code={code} request={request} start={range.start} end={range.end} />
-      <section className="diary-development">
+    {data && <>
+      {data.warnings.length > 0 && <p className="diary-source-note" role="status">Vissa uppgifter kunde inte hämtas ({data.warnings.join(', ')}). Sammanfattningen kan vara ofullständig.</p>}
+      <div hidden={view !== 'history'}>
+        <div className="diary-tools">
+          <button type="button" aria-expanded={tools === 'calendar'} onClick={() => toggleTool('calendar')}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18M8 15h2m3 0h2"/></svg>
+            Kalender
+          </button>
+          <button type="button" aria-expanded={tools === 'filters'} onClick={() => toggleTool('filters')}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+            Sök och filtrera
+          </button>
+        </div>
+        {tools === 'calendar' && <div ref={calendarSection}><DiaryCalendar range={range} entries={data.entries} selectedDay={day} onDay={onDay} onMonthChange={changeCalendarMonth} /></div>}
+        <section className="diary-history" aria-label="Pass och reflektioner">
+          {tools === 'filters' && <div className="diary-filters"><label>Aktivitet<select value={type} onChange={(event) => { if (allowHistoryChange()) { setType(event.target.value); setLimit(20) } }}><option value="all">Alla aktiviteter</option>{Object.entries(TYPES).filter(([key]) => !['unknown', 'cycling'].includes(key)).map(([key, [, label]]) => <option value={key} key={key}>{label}</option>)}</select></label><label>Sök<input type="search" value={search} onChange={(event) => { if (allowHistoryChange()) { setSearch(event.target.value); setLimit(20) } }} placeholder="Pass, fokus eller reflektion…" /></label></div>}
+          {hasFilters && <div className="diary-selection">
+            <strong>{[day && dateLabel(day, { weekday: 'long', day: 'numeric', month: 'long' }), type !== 'all' && TYPES[type]?.[1], search && `”${search}”`].filter(Boolean).join(' · ')}</strong>
+            <button type="button" onClick={() => showHistory('all')}>{day && type === 'all' && !search ? 'Visa hela perioden' : 'Rensa filter'}</button>
+          </div>}
+          {filtered.slice(0, limit).map((entry) => <DiaryEntry key={entry.key} entry={entry} code={code} request={request} reflectionsAvailable={data.reflectionsAvailable} onSaved={onSaved} onDirty={onDirty} onChoiceSaved={onChoiceSaved} loadDetails={loadDetails} />)}
+          {!filtered.length && <div className="diary-blank" role="status">
+            <strong>{hasFilters ? 'Inga träffar' : 'Inga pass registrerade under perioden'}</strong>
+            <p>{hasFilters ? 'Prova ett annat datum eller rensa filtret.' : 'Här visas dina pass och incheckningar. Välj ett annat datum ovan för att se äldre pass.'}</p>
+          </div>}
+          {filtered.length > limit && <button className="secondary-button" onClick={() => setLimit((value) => value + 20)}>Visa fler ({filtered.length - limit} kvar)</button>}
+        </section>
+      </div>
+      {/* Keep active forms mounted when switching views so drafts survive. */}
+      {timesVisited && <div hidden={view !== 'times'}>
+        <SwimTimes code={code} request={request} range={range} entries={data.entries} onDirty={onDirty} onData={setTimeState} createRequest={createTime} onCreateHandled={setCreateTime} />
+        {view === 'times' && meetHistory}
+      </div>}
+      {view === 'development' && <div className="diary-insights">
+        <details className="diary-fold"><summary>Min utveckling i korthet</summary>
+          <SwimmerDevelopment data={data} range={range} timeState={timeState} onTest={() => { switchView('times'); setCreateTime({ kind: 'test' }) }} onTimes={() => switchView('times')} onHistory={showHistory} onGoals={() => { if (allowLeave()) onGoals() }} />
+        </details>
+        <details className="diary-fold"><summary>Periodens siffror och jämförelse</summary>
+          <p className="diary-period-caption">Jämför med {dateLabel(data.range.previousStart)}–{dateLabel(data.range.previousEnd)}</p>
+          <section className="diary-stats" aria-label="Min period i siffror"><article><small>Genomförd träning</small><strong>{current.sessions} <em>pass</em></strong><span>{compare('sessions', 'pass')}</span><small>{current.competitionDays} tävlingsdagar redovisade separat{current.plannedCompetitionDays ? ` · ${current.plannedCompetitionDays} planerade` : ''}</small></article><article><small>Rapporterade simmeter</small><strong>{fmt(current.swimMeters, 'm')}</strong><span>{compare('swimMeters', 'm')}</span><small>{current.estimatedSwimMeters != null ? `Dessutom ≈ ${fmt(current.estimatedSwimMeters, 'm')} från kopplade pass` : 'Planerad mängd visas separat vid passet'}</small></article><article><small>Rapporterad träningstid</small><strong>{fmt(current.minutes, 'min')}</strong><span>{compare('minutes', 'min')}</span><small>{current.estimatedMinutes != null ? `Dessutom ≈ ${fmt(current.estimatedMinutes, 'min')} från kopplade pass` : 'Omfattar aktiviteter med angiven tid'}</small></article><article><small>Träningskontinuitet</small><strong>{current.activeDays} <em>aktiva dagar</em></strong><span>{compare('activeDays', 'dagar')}</span><small>Vilodagar och saknade uppgifter bedöms inte som sämre prestation.</small></article></section></details>
+        <details className="diary-fold"><summary>Mängd och känsla över tid</summary>
+          <section className="diary-development">
         <div className="diary-section-heading"><div><p className="eyebrow">Min utveckling</p><h2>Mängd och upplevelse över tid</h2></div></div>
         <div className="diary-legend"><span><i style={{ background: SWIM_METER_COLOR }} /> Simmeter · rapporterat + uppskattat från kopplade pass</span><span><i className="race" /> Tävlingsdag / planerad tävling</span></div>
         <DiaryChart days={current.days} metric="volume" onDay={onDay} scrollRef={volumeScroll} onScroll={syncCharts} />
         <div className="diary-metric-tabs" role="group" aria-label="Visa upplevelse">{[['rpe', 'RPE · 1–10'], ['feeling', 'Känsla · 1–5'], ['body', 'Kropp · 1–5'], ['speedFeeling', 'Fartkänsla · 1–5']].map(([key, label]) => <button type="button" aria-pressed={metric === key} key={key} onClick={() => setMetric(key)}>{label}</button>)}</div>
         <DiaryChart days={current.days} metric={metric} onDay={onDay} scrollRef={metricScroll} onScroll={syncCharts} />
-        <p className="diary-chart-note">Svep i graferna för att följa samma datum. Svart linje visar simmeter; 0 m betyder ingen registrerad simning, inte en okänd distans för ett genomfört simpass. Källa och mängd visas per dag. Streckade färgade förbindelser går över saknade svar mellan två kända mätpunkter, utan att fylla i några mellanvärden. Ingen linje dras före första eller efter sista svaret. Samband innebär inte att mängden orsakat känslan eller resultatet.</p>
+        <details className="diary-chart-note"><summary>Så läser du graferna</summary><p>Svep för att följa samma dag i båda graferna. Den svarta linjen visar simmeter. En dag utan registrerad simning visas som 0 m. Om distansen saknas för ett simpass lämnas en lucka. Streckade linjer binder ihop svar över dagar utan uppgifter. Graferna visar hur värdena varierar tillsammans, men kan inte förklara varför.</p></details>
         <details><summary>Visa grafens värden som tabell</summary><div className="diary-table-scroll"><table><thead><tr><th>Datum</th><th>Träningspass</th><th>Rapporterade m</th><th>Uppskattade m</th><th>Minuter</th><th>RPE /10</th><th>Känsla /5</th></tr></thead><tbody>{current.days.map((item) => <tr key={item.date}><td>{dateLabel(item.date)}{item.competition ? ' 🏁' : ''}</td><td>{item.sessions}</td><td>{fmt(item.swimMeters)}</td><td>{fmt(item.estimatedSwimMeters)}</td><td>{fmt(item.minutes)}</td><td>{fmt(item.rpe)}</td><td>{fmt(item.feeling)}</td></tr>)}</tbody></table></div></details>
         <div className="diary-comparison"><span>RPE: {fmt(current.rpe, '/10')} · tidigare {fmt(previous.rpe, '/10')}</span><span>Känsla: {fmt(current.feeling, '/5')} · tidigare {fmt(previous.feeling, '/5')}</span><span>Fartkänsla: {fmt(current.speedFeeling, '/5')} · tidigare {fmt(previous.speedFeeling, '/5')}</span></div>
       </section>
-      <div ref={calendarSection}><DiaryCalendar range={range} entries={data.entries} selectedDay={day} onDay={onDay} onMonthChange={changeCalendarMonth} /></div>
-      <section className="diary-history" ref={historySection}><div className="diary-section-heading"><div><p className="eyebrow">Min träningshistorik</p><h2>{day ? dateLabel(day, { weekday: 'long', day: 'numeric', month: 'long' }) : 'Pass och reflektioner'}</h2></div>{day && <button type="button" className="secondary-button" onClick={() => onDay(null)}>Visa hela perioden</button>}</div><div className="diary-filters"><label>Aktivitet<select value={type} onChange={(event) => { if (allowLeave()) { setType(event.target.value); setLimit(20) } }}><option value="all">Alla aktiviteter</option>{Object.entries(TYPES).filter(([key]) => !['unknown', 'cycling'].includes(key)).map(([key, [, label]]) => <option value={key} key={key}>{label}</option>)}</select></label><label>Sök<input type="search" value={search} onChange={(event) => { if (allowLeave()) { setSearch(event.target.value); setLimit(20) } }} placeholder="Pass, fokus eller reflektion…" /></label></div>{filtered.slice(0, limit).map((entry) => <DiaryEntry key={entry.key} entry={entry} code={code} request={request} reflectionsAvailable={data.reflectionsAvailable} onSaved={onSaved} onDirty={onDirty} onChoiceSaved={onChoiceSaved} loadDetails={loadDetails} />)}{!filtered.length && <p className="empty">Inga registreringar för det här urvalet. Kopplade pass och profilsvar visas här när de finns.</p>}{filtered.length > limit && <button className="secondary-button" onClick={() => setLimit((value) => value + 20)}>Visa fler ({filtered.length - limit} kvar)</button>}</section>
-      <section className="diary-goals"><div className="diary-section-heading"><h2>Mina utvecklingsmål</h2><button type="button" className="secondary-button" onClick={() => { if (allowLeave()) onGoals() }}>Öppna Mina mål →</button></div>{data.goals.length ? data.goals.map((goal) => <details key={goal.id}><summary>{goal.title} <small>{goal.status === 'complete' ? 'Avslutat' : 'Utvecklingsmål'}</small></summary><p>{goal.description}</p>{goal.next_step && <p><strong>Nästa steg:</strong> {goal.next_step}</p>}</details>) : <p>Tränaren skapar utvecklingsmål tillsammans med dig. Dina mål visas här när de finns.</p>}</section>
-      <p className="diary-footnote">Dagboken använder din profilkopplade historik. Anonyma svar kopplas inte tillbaka till dig. Ingen AI-analys körs när du öppnar dagboken eller sparar en reflektion.</p>
+        </details>
+        <details className="diary-fold"><summary>Jämför veckor</summary>
+          <DiaryConnections key={`${range.start}:${range.end}`} days={current.days} byType={current.byType} raceResults={data.raceResults || []} goals={data.goals} onDay={onDay} />
+        </details>
+        <SleepHistory code={code} request={request} start={range.start} end={range.end} days={current.days} />
+        <IllnessHistory code={code} request={request} start={range.start} end={range.end} />
+        <section className="diary-goals">
+          <div className="diary-section-heading">
+            <h2>Mina utvecklingsmål</h2>
+            <button type="button" onClick={() => { if (allowLeave()) onGoals() }}>Öppna Mina mål →</button>
+          </div>
+          {data.goals.length ? data.goals.map(goal => <details key={goal.id}>
+            <summary>{goal.title} <small>{goal.status === 'complete' ? 'Avslutat' : 'Utvecklingsmål'}</small></summary>
+            <p>{goal.description}</p>
+            {goal.next_step && <p><strong>Nästa steg</strong> {goal.next_step}</p>}
+          </details>) : <p>Här visas mål som du sätter med din tränare.</p>}
+        </section>
+      </div>}
     </>}
   </div>
 }

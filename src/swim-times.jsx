@@ -20,6 +20,7 @@ async function saveTime({ editor, code, request, profileId }) {
 
 function SwimTimeEditor({ editor, editorRef, change, onSave, onCancel, busy, error, entries, coachView, inCheckin = false }) {
   const select = (key, label, values) => <label>{label}<select value={editor[key]} onChange={(event) => change(key, event.target.value)}>{Object.entries(values).map(([value, title]) => <option value={value} key={value}>{title}</option>)}</select></label>
+  const validPasses = (entries || []).filter(entry => entry.date === editor.date && entry.type === 'swim' && entry.state === 'completed')
   const conditions = <div className="swim-time-fields">
     {select('startType', 'Start', TIME_STARTS)}{select('exercise', 'Utförande', TIME_EXERCISES)}{select('timingMethod', 'Tidtagning', TIME_METHODS)}
   </div>
@@ -39,17 +40,17 @@ function SwimTimeEditor({ editor, editorRef, change, onSave, onCancel, busy, err
         <label>Tid<input name="time" type="text" inputMode="text" required maxLength={12} value={editor.time} placeholder="t.ex. 1:08,42" onChange={(event) => change('time', event.target.value)} /></label>
         {select('kind', 'Typ av tid', TIME_KINDS)}
       </div>
-      {inCheckin ? <details className="swim-time-conditions">
-        <summary>Förutsättningar och hjälpmedel
-          <small>{[TIME_STARTS[editor.startType], TIME_EXERCISES[editor.exercise], TIME_METHODS[editor.timingMethod], ...editor.equipment.map(item => TIME_EQUIPMENT[item])].join(' · ')}</small>
+      {!coachView ? <details className="swim-time-conditions">
+        <summary>{inCheckin ? 'Förutsättningar och hjälpmedel' : 'Start, hjälpmedel och kommentar'}
+          <small>{[TIME_STARTS[editor.startType], TIME_EXERCISES[editor.exercise], TIME_METHODS[editor.timingMethod], ...editor.equipment.map(item => TIME_EQUIPMENT[item])].join(' · ')}{!inCheckin && editor.note && ' · Med kommentar'}</small>
         </summary>
         <div>{conditions}{equipment}{notes}</div>
       </details> : <>
         {conditions}{equipment}
-        {!coachView && <label>Koppla till ett genomfört simpass (valfritt)<select value={editor.entryKey} onChange={(event) => change('entryKey', event.target.value)}><option value="">Fristående tidsregistrering</option>{entries.filter((entry) => entry.date === editor.date && entry.type === 'swim' && entry.state === 'completed').map((entry) => <option key={entry.key} value={entry.key}>{entry.title || 'Simpass'} · {entry.slot === 'morning_swim' ? 'Morgon' : entry.slot === 'afternoon_swim' ? 'Eftermiddag / kväll' : 'Tid ej angiven'}</option>)}</select></label>}
-        {coachView && editor.entryKey && <p className="swim-times-help">Kopplingen till simmarens genomförda pass behålls. <button type="button" className="text-button" onClick={() => change('entryKey', '')}>Koppla loss från passet</button></p>}
+        {editor.entryKey && <p className="swim-times-help">Kopplingen till simmarens genomförda pass behålls. <button type="button" className="text-button" onClick={() => change('entryKey', '')}>Koppla loss från passet</button></p>}
         {notes}
       </>}
+      {!coachView && !inCheckin && (editor.entryKey || validPasses.length > 0) && <label>Koppla till ett genomfört simpass (valfritt)<select value={editor.entryKey} onChange={(event) => change('entryKey', event.target.value)}><option value="">Inget pass valt</option>{validPasses.map((entry) => <option key={entry.key} value={entry.key}>{entry.title || 'Simpass'} · {entry.slot === 'morning_swim' ? 'Morgon' : entry.slot === 'afternoon_swim' ? 'Eftermiddag / kväll' : 'Tid ej angiven'}</option>)}</select></label>}
       {error && <p role="alert" className="form-error">{error}</p>}
       <div className="swim-time-actions">
         <button type="submit" className="primary-button">{busy ? 'Sparar…' : inCheckin ? 'Spara tid och fortsätt' : 'Spara tid'}</button>
@@ -174,13 +175,13 @@ export default function SwimTimes({ code, request, range, entries = [], profileI
     } catch (reason) { setStatus(reason.message) } finally { busyRef.current = false; setBusy(false) }
   }
   return <section className="swim-times-panel" aria-label={coachView ? 'Simmarens träningstider' : 'Mina egna träningstider'}>
-    <div className="swim-times-heading"><div>{!coachView && <p className="eyebrow">Träning och testlopp</p>}<h2>{coachView ? 'Tider och utveckling' : 'Mina egna tider och testlopp'}</h2></div>{!readOnly && !loading && !error && <button type="button" className="secondary-button" disabled={busy} onClick={() => openEditor()}>Registrera en tid +</button>}</div>
-    <p className="swim-times-help">{coachView ? 'Följ tider med samma förutsättningar och rätta vid behov tillsammans med simmaren.' : 'Följ exempelvis 75 m arm med dolme eller 100 m frisim över tid. Tränarna kan också läsa och rätta tiderna.'} Egna registreringar visas separat från importerade tävlingsresultat och officiella personbästan. De ger inga PB-poäng och skapar inga extra pass eller simmeter.</p>
+    <div className="swim-times-heading"><h2>{coachView ? 'Tider och utveckling' : 'Mina egna tider och testlopp'}</h2>{!editor && !readOnly && !loading && !error && <button type="button" className="secondary-button" disabled={busy} onClick={() => openEditor()}>Registrera en tid +</button>}</div>
+    <p className="swim-times-help">{coachView ? 'Följ tider med samma förutsättningar och rätta vid behov tillsammans med simmaren.' : 'Tränarna kan läsa och rätta dina tider.'} Egna tider visas separat från tävlingsresultat och officiella personbästan. De ger inga PB-poäng eller extra träningsmängd.</p>
     {!range && <div className="swim-times-period"><label>Från<input type="date" value={ownRange.start} max={ownRange.end} onChange={(event) => setOwnRange({ ...ownRange, start: event.target.value })} /></label><label>Till<input type="date" value={ownRange.end} min={ownRange.start} max={today} onChange={(event) => setOwnRange({ ...ownRange, end: event.target.value })} /></label></div>}
     {loading && <p role="status">Hämtar tider…</p>}{error && <p role="alert">{error} <button type="button" className="text-button" onClick={() => setReload((value) => value + 1)}>Försök igen</button></p>}{status && <p role="status" className="swim-times-status">{status}</p>}{limited && <p>Historiken är begränsad. Välj en kortare period för ett fullständigare underlag.</p>}
     {editor && !readOnly && <SwimTimeEditor editor={editor} editorRef={editorRef} change={change} onSave={save}
       onCancel={closeEditor} busy={busy} error={formError} coachView={coachView} entries={entries} />}
-    {!loading && !error && <>{group ? <><label className="swim-time-series">Jämför samma förutsättningar<select value={group.key} onChange={(event) => setSelected(event.target.value)}>{groups.map((item) => <option key={item.key} value={item.key}>{item.description} · {item.items.length} tider</option>)}</select></label><p className="swim-time-best"><strong>Bästa egna tid i vald period: {formatTrainingTime(group.best)}</strong><span>{group.description}</span></p><TimeProgress group={group} /></> : <p>Inga egna tider i den valda perioden.</p>}
-      <details className="swim-time-history" open={visibleTimes.length > 0 && visibleTimes.length < 6}><summary>Alla egna tider i perioden ({visibleTimes.length})</summary><ul>{visibleTimes.map((row) => <li key={row.id}><div><strong>{formatTrainingTime(row.result_time)} · {row.distance_meters} m {TIME_STROKES[row.stroke]}</strong><small>{dateLabel(row.result_date)} · {TIME_KINDS[row.kind]} · Manuellt registrerat</small><p>{swimTimeDescription(row)}</p>{row.entry_key && <small>Kopplad till ett simpass i dagboken</small>}{row.note && <p className="swim-time-note">{row.note}</p>}</div>{!readOnly && <div className="swim-time-actions"><button type="button" className="text-button" disabled={busy} onClick={() => openEditor(row)}>Ändra</button>{!coachView && <button type="button" className="text-button danger-text" disabled={busy} onClick={() => remove(row)}>Ta bort</button>}</div>}</li>)}</ul></details></>}
+    {!loading && !error && <>{group ? <><label className="swim-time-series">Jämför samma förutsättningar<select value={group.key} onChange={(event) => setSelected(event.target.value)}>{groups.map((item) => <option key={item.key} value={item.key}>{item.description} · {item.items.length} tider</option>)}</select></label><p className="swim-time-best"><strong>Bästa egna tid i vald period: {formatTrainingTime(group.best)}</strong><span>{group.description}</span></p><TimeProgress group={group} /></> : !editor && <p>Inga egna tider i den valda perioden.</p>}
+      {visibleTimes.length > 0 && <details className="swim-time-history" open={visibleTimes.length < 6}><summary>Alla egna tider i perioden ({visibleTimes.length})</summary><ul>{visibleTimes.map((row) => <li key={row.id}><div><strong>{formatTrainingTime(row.result_time)} · {row.distance_meters} m {TIME_STROKES[row.stroke]}</strong><small>{dateLabel(row.result_date)} · {TIME_KINDS[row.kind]} · Manuellt registrerat</small><p>{swimTimeDescription(row)}</p>{row.entry_key && <small>Kopplad till ett simpass i dagboken</small>}{row.note && <p className="swim-time-note">{row.note}</p>}</div>{!readOnly && <div className="swim-time-actions"><button type="button" className="text-button" disabled={busy} onClick={() => openEditor(row)}>Ändra</button>{!coachView && <button type="button" className="text-button danger-text" disabled={busy} onClick={() => remove(row)}>Ta bort</button>}</div>}</li>)}</ul></details>}</>}
   </section>
 }

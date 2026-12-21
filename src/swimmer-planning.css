@@ -1,6 +1,6 @@
-.app-shell:has(> .swimmer-planning.theme-christmas) { background: #fff8f4; }
-.app-shell:has(> .swimmer-planning.theme-snow) { background: #f4faff; }
-.app-shell:has(> .swimmer-planning.theme-halloween) { background: #fff8ef; }
+.app-shell:has(> :is(.swimmer-planning, .training-diary-page).theme-christmas) { background: #fff8f4; }
+.app-shell:has(> :is(.swimmer-planning, .training-diary-page).theme-snow) { background: #f4faff; }
+.app-shell:has(> :is(.swimmer-planning, .training-diary-page).theme-halloween) { background: #fff8ef; }
 
 .swimmer-planning {
   --gutter: clamp(16px, 3vw, 24px);
@@ -30,11 +30,12 @@
   position: relative; isolation: isolate; overflow: hidden; border-radius: 19px 19px 0 0;
   padding: var(--gutter); background: linear-gradient(110deg, #fff, var(--swimmer-surface) 40%, var(--swimmer-tint));
 }
-.schedule-heading::before {
+.schedule-heading::before, .diary-heading::before {
+  border-radius: inherit;
   content: ''; position: absolute; inset: 0; z-index: -1;
   background: url('./coach-waves.svg') right center / max(60%, 340px) 100% no-repeat;
 }
-:is(.theme-christmas, .theme-halloween) .schedule-heading::before { filter: grayscale(1); }
+:is(.theme-christmas, .theme-halloween) :is(.schedule-heading, .diary-heading)::before { filter: grayscale(1); }
 .schedule-heading .eyebrow { color: var(--swimmer-accent); margin: 0 0 6px; font-size: 11px; }
 .schedule-title { flex-wrap: wrap; gap: 6px 12px; }
 .schedule-title h1 { font-size: clamp(27px, 5vw, 36px); line-height: 1.16; margin: 0; }

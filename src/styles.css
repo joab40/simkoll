@@ -82,26 +82,26 @@ button { cursor: pointer; }
 .feed-link { border: 0; background: transparent; color: var(--teal); font-size: 12px; font-weight: 700; }
 .menu-link { border: 0; background: transparent; color: var(--teal); font-size: 12px; font-weight: 700; }
 .text-button { border: 0; background: transparent; color: var(--muted); font-size: 13px; }
-/* Shared accents for the swimmer's shortcuts and weekly schedule. */
-:is(.home, .swimmer-planning) {
+/* Shared accents for the swimmer's home, weekly schedule and diary. */
+:is(.home, .swimmer-planning, .training-diary-page) {
   --swimmer-accent: var(--teal);
   --swimmer-tint: #e2f4ee;
   --swimmer-line: #c8dfda;
   --swimmer-surface: #f5fcf9;
 }
-:is(.home, .swimmer-planning).theme-christmas {
+:is(.home, .swimmer-planning, .training-diary-page).theme-christmas {
   --swimmer-accent: #93263d;
   --swimmer-tint: #f9dedb;
   --swimmer-line: #e9c9c4;
   --swimmer-surface: #fff3ef;
 }
-:is(.home, .swimmer-planning).theme-snow {
+:is(.home, .swimmer-planning, .training-diary-page).theme-snow {
   --swimmer-accent: #22637e;
   --swimmer-tint: #dff1fa;
   --swimmer-line: #c6dfe9;
   --swimmer-surface: #f4fbff;
 }
-:is(.home, .swimmer-planning).theme-halloween {
+:is(.home, .swimmer-planning, .training-diary-page).theme-halloween {
   --swimmer-accent: #903e13;
   --swimmer-tint: #ffe4c5;
   --swimmer-line: #e5c8ad;
