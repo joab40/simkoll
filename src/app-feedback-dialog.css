@@ -35,3 +35,49 @@
 .feedback-composer small { color:#5b7279; }
 .feedback-inbox button:focus-visible,.feedback-dialog button:focus-visible { outline:3px solid #158788; outline-offset:3px; }
 @media(max-width:640px){.feedback-inbox{padding:16px}.feedback-inbox-heading{align-items:flex-start;flex-direction:column;gap:0}.feedback-dialog>header,.feedback-dialog-body,.feedback-composer{padding:16px}.feedback-dialog h2{font-size:20px}.feedback-messages li{max-width:96%}.feedback-composer>div{align-items:stretch;flex-direction:column}}
+
+/* Keep the swimmer's feedback card aligned with the arcade shortcut. */
+.home .app-feedback-card {
+  --feedback-gutter: clamp(13px, 4vw, 20px);
+  padding: 0;
+  background: linear-gradient(115deg, white, var(--swimmer-surface));
+  border: 1px solid var(--swimmer-line);
+  border-radius: 20px;
+  box-shadow: 0 4px 14px #103d3c06;
+}
+.home .app-feedback-trigger, .home .app-feedback-card.compact {
+  gap: clamp(10px, 3vw, 16px);
+  padding: 14px var(--feedback-gutter);
+  border-radius: 20px;
+  min-height: 70px;
+}
+.home .app-feedback-trigger > span, .home .app-feedback-card.compact > span,
+.home .app-feedback-trigger > b {
+  display: grid; place-items: center; flex: none;
+  width: clamp(34px, 10.5vw, 46px); aspect-ratio: 1;
+  background: var(--swimmer-tint); color: var(--swimmer-accent); border-radius: 13px;
+}
+.home .app-feedback-trigger > b { width: 32px; border-radius: 50%; }
+.home .app-feedback-trigger[aria-expanded=true] b svg { transform: rotate(180deg); }
+.home .app-feedback-trigger:is(:hover, :focus-visible) b { background: var(--swimmer-accent); color: white; }
+.home .app-feedback-card strong { font-size: 16px; line-height: 1.3; letter-spacing: -.02em; text-wrap: balance; }
+.home .app-feedback-card small, .home .app-feedback-card.compact small { font-size: 13px; line-height: 1.4; }
+.home .app-feedback-card :focus-visible { outline: 2px solid var(--swimmer-accent); outline-offset: 2px; }
+.home .app-feedback-form {
+  padding: 16px var(--feedback-gutter); gap: 16px;
+  border-top-color: var(--swimmer-line); grid-template-columns: minmax(0, 1fr);
+}
+.home .app-feedback-form :is(legend, label) { font-size: 14px; font-weight: 700; }
+.home .app-feedback-form legend { padding: 0; }
+.home .app-feedback-form :is(fieldset, label) { min-width: 0; }
+.home .app-feedback-form :is(select, textarea) {
+  width: 100%; min-width: 0; padding: 10px; min-height: 44px; font-size: 16px; font-weight: 500;
+  background: white; border: 1px solid var(--swimmer-line); border-radius: 12px; color: var(--ink);
+}
+.home .app-rating { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); max-width: 390px; }
+.home .app-rating button { min-width: 0; background: white; border-color: var(--swimmer-line); font-size: 22px; }
+.home .app-rating button.selected {
+  border-color: var(--swimmer-accent); background: var(--swimmer-tint); box-shadow: inset 0 0 0 1px var(--swimmer-accent);
+}
+.home .app-feedback-form .primary-button { background: var(--swimmer-accent); border-color: var(--swimmer-accent); color: white; }
+.home .feedback-home-section .feedback-inbox-quiet button { color: var(--swimmer-accent); }

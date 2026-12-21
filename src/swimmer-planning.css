@@ -1,0 +1,124 @@
+.app-shell:has(> .swimmer-planning.theme-christmas) { background: #fff8f4; }
+.app-shell:has(> .swimmer-planning.theme-snow) { background: #f4faff; }
+.app-shell:has(> .swimmer-planning.theme-halloween) { background: #fff8ef; }
+
+.swimmer-planning {
+  --gutter: clamp(16px, 3vw, 24px);
+  width: min(100% - 32px, 820px);
+  margin: 0 auto;
+  padding: 12px 0 42px;
+  overflow-wrap: anywhere;
+}
+.swimmer-planning :is(button, summary):focus-visible {
+  outline: 3px solid var(--swimmer-accent);
+  outline-offset: 3px;
+}
+.schedule-links, .schedule-heading, .schedule-controls, .schedule-title, .schedule-empty, .schedule-meta,
+.swimmer-planning-list .planning-day-heading { display: flex; align-items: center; gap: 10px; }
+.schedule-links, .schedule-heading { justify-content: space-between; }
+.schedule-links { margin: 0 0 8px; }
+.schedule-links button {
+  padding: 0 2px; min-height: 44px; border: 0; background: none;
+  color: var(--swimmer-accent); font-size: 14px; font-weight: 700;
+}
+.schedule-links button:hover { text-decoration: underline; }
+.schedule-overview, .swimmer-planning .personal-training-planner {
+  background: white; border: 1px solid var(--swimmer-line); border-radius: 20px;
+  box-shadow: 0 5px 16px #11333b06;
+}
+.schedule-heading {
+  position: relative; isolation: isolate; overflow: hidden; border-radius: 19px 19px 0 0;
+  padding: var(--gutter); background: linear-gradient(110deg, #fff, var(--swimmer-surface) 40%, var(--swimmer-tint));
+}
+.schedule-heading::before {
+  content: ''; position: absolute; inset: 0; z-index: -1;
+  background: url('./coach-waves.svg') right center / max(60%, 340px) 100% no-repeat;
+}
+:is(.theme-christmas, .theme-halloween) .schedule-heading::before { filter: grayscale(1); }
+.schedule-heading .eyebrow { color: var(--swimmer-accent); margin: 0 0 6px; font-size: 11px; }
+.schedule-title { flex-wrap: wrap; gap: 6px 12px; }
+.schedule-title h1 { font-size: clamp(27px, 5vw, 36px); line-height: 1.16; margin: 0; }
+.schedule-title span, .swimmer-planning-list .planning-day-heading > span {
+  font-size: 13px; font-weight: 750; line-height: 1.35; padding: 4px 10px; border-radius: 20px;
+  color: var(--swimmer-accent); background: var(--swimmer-tint);
+}
+.schedule-period { margin: 6px 0 0; color: #35535b; font-size: 16px; font-weight: 550; }
+.schedule-controls { gap: 7px; flex: none; }
+.schedule-controls button {
+  display: grid; place-items: center; width: 44px; height: 44px;
+  color: var(--swimmer-accent); border: 1px solid var(--swimmer-line);
+  background: white; border-radius: 14px; box-shadow: 0 2px 6px #11333b08;
+}
+.schedule-controls button:hover { border-color: currentColor; }
+.schedule-controls svg, .schedule-empty svg {
+  width: 24px; height: 24px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+}
+.schedule-empty, .schedule-status, .schedule-stats {
+  margin: 0; padding: 16px var(--gutter); border-top: 1px solid var(--swimmer-line);
+}
+.schedule-empty { gap: 14px; }
+.schedule-empty svg { padding: 10px; width: 46px; height: 46px; flex: none; border-radius: 15px; color: var(--swimmer-accent); background: var(--swimmer-surface); stroke-width: 1.7; }
+.schedule-empty p, .schedule-status { color: var(--muted); line-height: 1.5; font-size: 14px; }
+.schedule-empty p { margin: 3px 0 0; }
+.schedule-stats { display: grid; grid-template-columns: 1fr 1.45fr 1.1fr; text-align: center; }
+.schedule-stats > div { display: grid; align-content: center; gap: 2px; padding: 0 6px; }
+.schedule-stats > div + div { border-left: 1px solid var(--swimmer-line); }
+.schedule-stats strong { font-size: clamp(17px, 3vw, 23px); color: var(--swimmer-accent); }
+.schedule-stats span { color: var(--muted); font-size: 13px; }
+.schedule-overview .swimmer-planning-loading { margin: 0; border: 0; background: transparent; padding: 22px; }
+@media (prefers-reduced-motion: reduce) { .swimmer-planning-loading > span { animation: none; } }
+
+.swimmer-planning-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin-top: 16px; }
+.swimmer-planning-list .planning-day-heading { flex-wrap: wrap; margin: 10px 2px 0; }
+.swimmer-planning-list .planning-day-heading strong { font-size: 18px; text-transform: capitalize; }
+.swimmer-planning-list .planning-day-heading small { font-size: 14px; color: var(--muted); }
+.swimmer-planning-list .planning-past-day { background: #ffffffa6; border-color: var(--swimmer-line); }
+.swimmer-planning-list .planning-past-day > summary > span:first-child { display: flex; align-items: baseline; gap: 8px; }
+.swimmer-planning-list .swim-occasion { margin: 0; }
+.swimmer-planning-list .planning-past-day[open] > :not(summary) { margin: 0 8px 8px; }
+.swimmer-planning-list article {
+  min-width: 0; padding: 16px var(--gutter); background: white;
+  border: 1px solid var(--swimmer-line); border-radius: 16px;
+}
+.swimmer-planning-list article.planning-today { box-shadow: inset 4px 0 var(--swimmer-accent); }
+.schedule-meta { flex-wrap: wrap; gap: 6px 10px; font-size: 13px; color: var(--muted); }
+.schedule-meta strong { color: var(--swimmer-accent); font-size: 16px; font-variant-numeric: tabular-nums; }
+.schedule-meta .planning-type { font-size: 12px; }
+.swimmer-planning-list article > h2 { font-size: 18px; line-height: 1.35; margin: 7px 0 0; letter-spacing: -.025em; }
+.schedule-details:not(:empty), .swimmer-planning-list article > small {
+  display: block; font-size: 14px; color: var(--muted); margin-top: 6px; line-height: 1.5; white-space: pre-line;
+}
+.swimmer-planning-list .planning-checkin-lock { font-size: 14px; line-height: 1.5; }
+.swimmer-planning-list .planning-checkin-lock small { font-size: 13px; color: #71511b; }
+.swimmer-planning-list .swimmer-planning-pm summary { color: var(--swimmer-accent); font-size: 15px; min-height: 34px; }
+
+.swimmer-planning .personal-training-planner { padding: var(--gutter); margin-top: 16px; }
+.swimmer-planning .personal-training-planner > header { margin: 0; gap: 16px; }
+.swimmer-planning .personal-training-planner h2 { font-size: 20px; letter-spacing: -.035em; margin: 0; }
+.swimmer-planning .personal-training-planner header p { color: var(--muted); font-size: 14px; line-height: 1.5; max-width: 50ch; margin: 6px 0 0; }
+.swimmer-planning .personal-training-planner > header button {
+  background: var(--swimmer-accent); color: white; border: 0; font-size: 15px;
+  min-height: 46px; flex: none; padding: 10px 16px; border-radius: 13px;
+}
+.swimmer-planning .personal-training-planner > header button:hover { filter: brightness(.9); }
+.swimmer-planning .personal-plan-list { margin-top: 16px; }
+.swimmer-planning .personal-plan-list small { font-size: 14px; line-height: 1.45; color: var(--muted); }
+.swimmer-planning .personal-plan-list strong { font-size: 16px; }
+.swimmer-planning .personal-plan-editor { background: var(--swimmer-surface); border-color: var(--swimmer-line); }
+@media (max-width: 640px) {
+  .swimmer-planning { padding-top: 2px; }
+  .schedule-heading > div:first-child { display: grid; gap: 5px; }
+  .schedule-heading .eyebrow { margin: 0; }
+  .schedule-heading .eyebrow, .schedule-title { padding-right: 100px; }
+  .schedule-title { display: block; }
+  .schedule-title span { display: inline-block; margin-top: 6px; }
+  .schedule-controls { position: absolute; top: var(--gutter); right: var(--gutter); }
+  .schedule-period { font-size: 15px; margin: 2px 0 0; }
+  .schedule-stats { padding: 14px 4px; }
+  .schedule-stats span { font-size: 12px; }
+  .swimmer-planning .personal-training-planner > header button { width: 100%; }
+  .swimmer-planning .personal-kind-grid button { padding: 12px 8px; }
+}
+@media (max-width: 380px) {
+  .swimmer-planning .personal-kind-grid { grid-template-columns: 1fr; }
+}

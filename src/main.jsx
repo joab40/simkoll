@@ -122,6 +122,7 @@ import { coachMetricDetails } from './coach-metric-details.js'
 import { readSeenNotifications, rememberSeenNotifications } from './swimmer-notification-state.js'
 import './styles.css'
 import './swimmer-community.css'
+import './swimmer-planning.css'
 import './planning-editor.css'
 import './interface.css'
 import './coach-heading.css'
@@ -643,7 +644,7 @@ function App() {
         {screen === 'beta-game' && profile && <BetaGamePanel key={`${profile.id}:${betaGameKey}`} game={GAME_CATALOG.find(game => game.key === betaGameKey)} code={auth.code} onBack={backFromGame} />}
       </>}
       {screen === 'talks' && <DevelopmentTalkSwimmer key={profile?.id} code={auth.code} talkId={selectedDevelopmentTalkId} moduleEnabled={talksEnabled} onBack={() => { setSelectedDevelopmentTalkId(null); setScreen('home') }} />}
-      {screen === 'planning' && <SwimmerPlanning code={auth.code} onBack={() => setScreen('home')} />}
+      {screen === 'planning' && <SwimmerPlanning code={auth.code} theme={swimmerThemesEnabled ? swimmerTheme : 'none'} onBack={() => setScreen('home')} />}
       {screen === 'competition-entries' && <SwimmerCompetitionEntries code={auth.code} onBack={() => setScreen('home')} />}
       {screen === 'restoring-profile' && <section className="profile-restore-placeholder" aria-hidden="true" />}
       {screen === 'account' && <AccountChoice
@@ -910,7 +911,7 @@ function SwimmerPlanningWorkout({ code, id }) {
   </details>
 }
 
-function SwimmerPlanning({ code, onBack }) {
+function SwimmerPlanning({ code, onBack, theme = 'none' }) {
   const [weekOffset, setWeekOffset] = useState(0)
   const [weekAttempt, retryWeek] = useState(0)
   const [calendarAttempt, retryCalendar] = useState(0)
@@ -1004,8 +1005,9 @@ function SwimmerPlanning({ code, onBack }) {
     if (duplicate) matchedCalendarIds.add(item.id)
   })
   const visiblePlans = [...mergedPlans, ...calendarRows.filter((item) => !matchedCalendarIds.has(item.id))].sort((a, b) => a.date.localeCompare(b.date) || String(a.time || '').localeCompare(String(b.time || '')))
-  const weekDate = date => new Date(`${date}T12:00:00Z`).toLocaleDateString('sv-SE', { day: 'numeric', month: 'short', timeZone: 'Europe/Stockholm' })
-  const weekLabel = `${weekDate(startKey)}–${weekDate(endKey)}`
+  const weekLabel = new Intl.DateTimeFormat('sv-SE', {
+    day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Stockholm',
+  }).formatRange(new Date(startKey), new Date(endKey))
   const groupLabels = { ungdom_orange: 'Orange', ungdom_svart: 'Svart', junior: 'Junior' }
   const activityLabels = { swim: ['🏊', 'Simning'], strength: ['🏋️', 'Styrka'], dryland: ['🤸', 'Landträning'], sportadmin: ['📅', 'Kalender'], competition: ['🏆', 'Tävling'] }
   const swimmerPlanningMeters = amountRangeLabel(planningAmountRange(visiblePlans, 'distanceMeters'))
@@ -1030,67 +1032,89 @@ function SwimmerPlanning({ code, onBack }) {
   const publishedIds = new Set(workouts.map(workout => workout.id))
   const dateClass = date => date < currentDate ? ' planning-past' : date === currentDate ? ' planning-today' : ''
 
-  return <section className="swimmer-planning">
-    <button type="button" className="back-button inline" onClick={onBack}>← Tillbaka</button>
-    <div className="period-heading"><div>
-      <p className="eyebrow">Planering</p>
-      <h1>{weekOffset === 0 ? 'Den här veckan' : weekOffset === -1 ? 'Förra veckan' : weekOffset === 1 ? 'Nästa vecka' : 'Veckoplanering'}</h1>
-      <small>Planerade aktiviteter och kalenderhändelser för din grupp.</small>
-    </div></div>
-    <div className="swimmer-planning-week-controls">
-      <button type="button" className="secondary-button" onClick={() => setWeekOffset(value => value - 1)}>← Förra veckan</button>
-      <div className="swimmer-planning-week-title" aria-live="polite">
-        <strong>Vecka {isoWeek(startKey).week} · {weekLabel}</strong>
-        {PLANNING_WEEK_TYPES[weekType] && <span className="planning-type">Veckotyp · {PLANNING_WEEK_TYPES[weekType]}</span>}
-      </div>
-      <button type="button" className="secondary-button" onClick={() => setWeekOffset(value => value + 1)}>Nästa vecka →</button>
+  const published = week && !week.error
+  const rest = weekType === 'rest'
+  const calendarPartial = calendar?.error || calendar?.data?.incomplete
+
+  return <section className={`swimmer-planning theme-${theme}`} aria-label="Veckoplanering">
+    <div className="schedule-links">
+      <button type="button" onClick={onBack}>← Tillbaka</button>
+      {weekOffset !== 0 && <button type="button" onClick={() => setWeekOffset(0)}>Till den här veckan</button>}
     </div>
-    {!week ? <div className="swimmer-planning-loading" role="status"><span aria-hidden="true">〰</span><strong>Hämtar din veckoplanering…</strong></div>
-      : week.error ? <p className="empty" role="status">Veckoplaneringen kunde inte hämtas. <button type="button" className="text-button" onClick={() => retryWeek(value => value + 1)}>Försök igen</button></p>
-      : <>
-        {(weekType !== 'rest' || occasions.length > 0) && <div className="swimmer-planning-summary">
-          <div><strong>{swimmerPlanningMeters}</strong><span>simmetrar</span></div>
-          <div><strong>{swimmerPlanningMinutes}</strong><span>minuter</span></div>
-          <div><strong>{occasions.length}</strong><span>träningstillfällen / aktiviteter</span></div>
+    <div className="schedule-overview">
+      <header className="schedule-heading">
+        <div aria-live="polite" aria-atomic="true">
+          <p className="eyebrow">Veckoplanering</p>
+          <div className="schedule-title">
+            <h1>Vecka {isoWeek(startKey).week}</h1>
+            {PLANNING_WEEK_TYPES[weekType] && <span>{PLANNING_WEEK_TYPES[weekType]}</span>}
+          </div>
+          <p className="schedule-period">{weekLabel}</p>
+        </div>
+        <div className="schedule-controls" role="group" aria-label="Byt vecka">
+          <button type="button" aria-label="Förra veckan" title="Förra veckan" onClick={() => setWeekOffset(value => value - 1)}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6" /></svg>
+          </button>
+          <button type="button" aria-label="Nästa vecka" title="Nästa vecka" onClick={() => setWeekOffset(value => value + 1)}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
+          </button>
+        </div>
+      </header>
+      {!week ? <div className="swimmer-planning-loading" role="status"><span aria-hidden="true">〰</span><strong>Hämtar din veckoplanering…</strong></div>
+        : week.error ? <p className="schedule-status" role="status">Veckoplaneringen kunde inte hämtas. <button type="button" className="text-button" onClick={() => retryWeek(value => value + 1)}>Försök igen</button></p>
+        : <>
+          {occasions.length > 0 ? <div className="schedule-stats" role="group" aria-label="Gruppens planering">
+            <div><strong>{occasions.length}</strong><span>{occasions.length === 1 ? 'Aktivitet' : 'Aktiviteter'}</span></div>
+            <div><strong>{swimmerPlanningMeters}</strong><span>Simmeter</span></div>
+            <div><strong>{swimmerPlanningMinutes}</strong><span>Minuter</span></div>
+          </div> : calendar && !calendarPartial && <div className="schedule-empty">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              {rest ? <path d="M4 14a8 8 0 0 1 7-11 7 7 0 0 0 9 9l-1 2M2 17q2-1.6 5 0t5 0 5 0 5 0M2 21q2-1.6 5 0t5 0 5 0 5 0" />
+                : <path d="M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2ZM7 3v4m10-4v4M3 10h18m-12 5h6" />}
+            </svg>
+            <div><strong>{rest ? 'Ledigt från gruppträningen' : 'Inga gruppaktiviteter ännu'}</strong>
+              <p>{rest ? 'Du kan fortfarande planera egna pass.' : 'Här visas passen när tränaren publicerar dem.'}</p>
+            </div>
+          </div>}
+          {!calendar ? <p className="schedule-status" role="status">Hämtar händelser från SportAdmin…</p>
+            : calendarPartial && <p className="schedule-status" role="status">Vissa kalenderhändelser kunde inte hämtas. <button type="button" className="text-button" onClick={() => retryCalendar(value => value + 1)}>Försök igen</button></p>}
+        </>}
+    </div>
+    {published && occasions.length > 0 && <div className="swimmer-planning-list">{[...occasionsByDate].map(([date, dayOccasions]) => {
+      const headingDate = new Date(`${date}T12:00:00Z`)
+      return <PlanningPastDay key={date} date={date} past={date < currentDate}>
+        {date >= currentDate && <div className={`planning-day-heading${dateClass(date)}`}>
+          <strong>{headingDate.toLocaleDateString('sv-SE', { weekday: 'long', timeZone: 'Europe/Stockholm' })}</strong>
+          <small>{headingDate.toLocaleDateString('sv-SE', { day: 'numeric', month: 'long', timeZone: 'Europe/Stockholm' })}</small>
+          {date === currentDate && <span>Idag</span>}
         </div>}
-        {occasions.length > 0 && <div className="swimmer-planning-list">{[...occasionsByDate].map(([date, dayOccasions]) => {
-          const headingDate = new Date(`${date}T12:00:00Z`)
-          return <PlanningPastDay key={date} date={date} past={date < currentDate}>
-            {date >= currentDate && <div className={`planning-day-heading${dateClass(date)}`}>
-              <strong>{headingDate.toLocaleDateString('sv-SE', { weekday: 'long', timeZone: 'Europe/Stockholm' })}</strong>
-              <small>{headingDate.toLocaleDateString('sv-SE', { day: 'numeric', month: 'long', timeZone: 'Europe/Stockholm' })}{date === currentDate ? ' · Idag' : ''}</small>
-            </div>}
-            {dayOccasions.map(occasion => <SwimOccasion key={occasion.key} occasion={occasion}>{occasion.items.map(plan => {
-              const requiresCheckIn = plan.date === currentDate && plan.activityType === 'swim' && Boolean(plan.sourceWorkoutId) && locked
-              const activity = activityLabels[plan.activityType] || ['•', 'Aktivitet']
-              const fromCalendar = plan.source === 'SportAdmin' || plan.activityType === 'sportadmin'
-              const competitionInfo = !requiresCheckIn && (plan.activityType === 'competition' || fromCalendar) ? competitionInfoFor(plan) : ''
-              return <article key={plan.id} className={`${fromCalendar ? 'calendar-planning-item' : ''}${dateClass(plan.date)}${requiresCheckIn ? ' planning-locked-item' : ''}`}>
-                <p className="eyebrow">{plan.date}</p>
-                <div className="swimmer-planning-title"><span className="planning-type">{activity[0]} {activity[1]}</span><h2>{plan.title}</h2></div>
-                {plan.focus && <span className="workout-focus-pill">{plan.focus}</span>}
-                <div className="workout-library-stats">
-                  {plan.time && plan.time !== '00:00' && <span>⏰ {plan.time}</span>}
-                  {plan.distanceMeters && <span>{Number(plan.distanceMeters).toLocaleString('sv-SE')} m</span>}
-                  {plan.durationMinutes && <span>{plan.durationMinutes} min</span>}
-                  {plan.location && <span>{plan.location}</span>}
-                </div>
-                {plan.targetGroups?.length > 0 && <div className="planning-group-pills">{plan.targetGroups.map(group => <span className="planning-type" key={group}>{groupLabels[group] || group}</span>)}</div>}
-                {requiresCheckIn ? <div className="planning-checkin-lock"><strong>{followUpDate ? '🔒 Du checkade in före träningen igår' : '🔒 Checka in för att se passets upplägg'}</strong>
-                    <small>{followUpDate ? 'Vi saknar svaret efteråt. Följ upp gårdagens pass under Dagens pass på startsidan.' : 'Serier och tränarens instruktioner låses upp efter dagens check-in.'}</small></div>
-                  : competitionInfo ? <details className="swimmer-planning-pm"><summary>{plan.activityType === 'competition' ? '📄 Tävlingsinformation' : '📅 Information från SportAdmin'} <span>Visa</span></summary><div>{competitionInfo.split('\n').map((line, index) => <React.Fragment key={index}>{index ? <br /> : null}{line}</React.Fragment>)}</div></details>
-                  : !fromCalendar && <small>{plan.notes}</small>}
-                {!requiresCheckIn && date <= currentDate && publishedIds.has(plan.sourceWorkoutId) &&
-                  <SwimmerPlanningWorkout key={plan.sourceWorkoutId} id={plan.sourceWorkoutId} code={code} />}
-              </article>
-            })}</SwimOccasion>)}
-          </PlanningPastDay>
-        })}</div>}
-        {!calendar ? <p className="swimmer-planning-calendar-status" role="status">Hämtar händelser från SportAdmin…</p>
-          : calendar.error || calendar.data.incomplete ? <p className="swimmer-planning-calendar-status" role="status">Vissa kalenderhändelser kunde inte hämtas. <button type="button" className="text-button" onClick={() => retryCalendar(value => value + 1)}>Försök igen</button></p>
-          : !occasions.length && <p className="empty">{weekType === 'rest' ? 'Din grupp har ledigt från ordinarie träning den här veckan.' : 'Ingen planering publicerad för den här veckan.'}</p>}
-      </>}
-    <PersonalTrainingPlanner key={startKey} code={code} start={startKey} end={endKey} />
+        {dayOccasions.map(occasion => <SwimOccasion key={occasion.key} occasion={occasion}>{occasion.items.map(plan => {
+          const requiresCheckIn = plan.date === currentDate && plan.activityType === 'swim' && Boolean(plan.sourceWorkoutId) && locked
+          const activity = activityLabels[plan.activityType] || ['•', 'Aktivitet']
+          const fromCalendar = plan.source === 'SportAdmin' || plan.activityType === 'sportadmin'
+          const competitionInfo = !requiresCheckIn && (plan.activityType === 'competition' || fromCalendar) ? competitionInfoFor(plan) : ''
+          return <article key={plan.id} className={`${fromCalendar ? 'calendar-planning-item' : ''}${dateClass(plan.date)}${requiresCheckIn ? ' planning-locked-item' : ''}`}>
+            <div className="schedule-meta">
+              {plan.time && plan.time !== '00:00' && <strong>{plan.time}</strong>}
+              <span className={`planning-type planning-type-${plan.activityType}`}>{activity[0]} {activity[1]}</span>
+              {plan.targetGroups?.length > 0 && <span>{plan.targetGroups.map(group => groupLabels[group] || group).join(' · ')}</span>}
+            </div>
+            <h2>{plan.title}</h2>
+            {plan.focus && <span className="workout-focus-pill">{plan.focus}</span>}
+            <div className="schedule-details">
+              {[plan.location, plan.distanceMeters && `${Number(plan.distanceMeters).toLocaleString('sv-SE')} m`, plan.durationMinutes && `${plan.durationMinutes} min`].filter(Boolean).join(' · ')}
+            </div>
+            {requiresCheckIn ? <div className="planning-checkin-lock"><strong>{followUpDate ? '🔒 Du checkade in före träningen igår' : '🔒 Checka in för att se passets upplägg'}</strong>
+                <small>{followUpDate ? 'Vi saknar svaret efteråt. Följ upp gårdagens pass under Dagens pass på startsidan.' : 'Serier och tränarens instruktioner låses upp efter dagens check-in.'}</small></div>
+              : competitionInfo ? <details className="swimmer-planning-pm"><summary>{plan.activityType === 'competition' ? '📄 Tävlingsinformation' : '📅 Information från SportAdmin'} <span>Visa</span></summary><div>{competitionInfo.split('\n').map((line, index) => <React.Fragment key={index}>{index ? <br /> : null}{line}</React.Fragment>)}</div></details>
+              : !fromCalendar && plan.notes && <small>{plan.notes}</small>}
+            {!requiresCheckIn && date <= currentDate && publishedIds.has(plan.sourceWorkoutId) &&
+              <SwimmerPlanningWorkout key={plan.sourceWorkoutId} id={plan.sourceWorkoutId} code={code} />}
+          </article>
+        })}</SwimOccasion>)}
+      </PlanningPastDay>
+    })}</div>}
+    <PersonalTrainingPlanner weeklyView key={startKey} code={code} start={startKey} end={endKey} />
   </section>
 }
 
@@ -1864,10 +1888,51 @@ function useLegacyGameFullscreen(selector) {
 }
 
 function AppFeedbackCard({ code, coach = false }) {
-  const [open, setOpen] = useState(false); const [sent, setSent] = useState(false); const [form, setForm] = useState({ rating: 0, bestArea: '', improveArea: '', featureRequest: '', comment: '' }); const set = (key, value) => setForm((current) => ({ ...current, [key]: value }))
-  const submit = async (event) => { event.preventDefault(); if (!form.rating) return; try { await apiRequest('/api/community', code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'app-feedback', ...form }) }); setSent(true); setOpen(false) } catch (error) { window.alert(error.message) } }
-  if (sent) return <section className="app-feedback-card compact"><span>✓</span><div><strong>Tack för feedbacken!</strong><small>Den hjälper oss att göra Simkoll bättre.</small></div></section>
-  return <section className={`app-feedback-card${open ? ' open' : ''}`}><button type="button" className="app-feedback-trigger" onClick={() => setOpen((value) => !value)}><span>💬</span><div><strong>Hur kan vi göra Simkoll bättre?</strong><small>{coach ? 'Tränarfeedback · tar mindre än en minut.' : 'En snabb fråga – tar mindre än en minut.'}</small></div><b>{open ? '×' : '→'}</b></button>{open && <form onSubmit={submit} className="app-feedback-form"><fieldset><legend>Hur känns appen hittills?</legend><div className="app-rating">{['😕', '😐', '🙂', '😄', '🤩'].map((emoji, index) => <button type="button" className={form.rating === index + 1 ? 'selected' : ''} key={emoji} onClick={() => set('rating', index + 1)}>{emoji}<small>{index + 1}</small></button>)}</div></fieldset><label>Vad gillar du mest?<select value={form.bestArea} onChange={(event) => set('bestArea', event.target.value)}><option value="">Välj ett alternativ…</option><option value="checkin">Check-in</option><option value="goals">Mina mål</option><option value="games">Veckans spel</option><option value="planning">Träningsplanering</option><option value="messages">Pepp och meddelanden</option><option value="other">Annat</option></select></label><label>Vad kan bli bättre?<select value={form.improveArea} onChange={(event) => set('improveArea', event.target.value)}><option value="">Välj ett alternativ…</option><option value="speed">Snabbhet och enkelhet</option><option value="design">Design och utseende</option><option value="content">Innehåll</option><option value="features">Funktioner</option><option value="other">Annat</option></select></label><label>Vilken funktion vill du helst se?<select value={form.featureRequest} onChange={(event) => set('featureRequest', event.target.value)}><option value="">Välj ett alternativ…</option><option value="statistics">Mer statistik</option><option value="games">Fler spel</option><option value="messages">Chatt och pepp</option><option value="planning">Planering</option><option value="other">Annat</option></select></label><textarea maxLength={500} placeholder="Något du vill skriva? (frivilligt)" value={form.comment} onChange={(event) => set('comment', event.target.value)} /><button className="primary-button" disabled={!form.rating}>Skicka feedback →</button></form>}</section>
+  const [open, setOpen] = useState(false)
+  const [sent, setSent] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const [form, setForm] = useState({ rating: 0, bestArea: '', improveArea: '', featureRequest: '', comment: '' })
+  const set = (key, value) => setForm(current => ({ ...current, [key]: value }))
+  async function submit(event) {
+    event.preventDefault()
+    if (!form.rating || saving) return
+    setSaving(true)
+    setError('')
+    try {
+      await apiRequest('/api/community', code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'app-feedback', ...form }) })
+      setSent(true)
+    } catch (reason) { setError(reason.message) }
+    finally { setSaving(false) }
+  }
+  if (sent) return <section className="app-feedback-card compact" role="status">
+    <span aria-hidden="true">✓</span><div><strong>Tack för feedbacken!</strong><small>Den hjälper oss att göra Simkoll bättre.</small></div>
+  </section>
+  return <section className={`app-feedback-card${open ? ' open' : ''}`}>
+    <button type="button" className="app-feedback-trigger" aria-expanded={open} onClick={() => setOpen(value => !value)}>
+      <span aria-hidden="true">{coach ? '💬' : <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M7.5 18.5 3 21V8a5 5 0 0 1 5-5h8a5 5 0 0 1 5 5v5.5a5 5 0 0 1-5 5z" />
+        <path strokeWidth="2.6" d="M8 11h0m4 0h0m4 0h0" />
+      </svg>}</span>
+      <div><strong>Hur kan vi göra Simkoll bättre?</strong><small>{coach ? 'Tränarfeedback · tar mindre än en minut.' : 'Tar mindre än en minut'}</small></div>
+      <b aria-hidden="true">{coach ? (open ? '×' : '→') : <svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m5 8 5 5 5-5" /></svg>}</b>
+    </button>
+    {open && <form onSubmit={submit} className="app-feedback-form">
+      <fieldset><legend>Hur känns appen hittills?</legend>
+        <div className="app-rating">{['😕', '😐', '🙂', '😄', '🤩'].map((emoji, index) =>
+          <button type="button" className={form.rating === index + 1 ? 'selected' : ''} key={emoji}
+            aria-pressed={form.rating === index + 1} aria-label={`Betyg ${index + 1} av 5`} onClick={() => set('rating', index + 1)}>
+            {emoji}<small>{index + 1}</small>
+          </button>)}</div>
+      </fieldset>
+      <label>Vad gillar du mest?<select value={form.bestArea} onChange={(event) => set('bestArea', event.target.value)}><option value="">Välj ett alternativ…</option><option value="checkin">Check-in</option><option value="goals">Mina mål</option><option value="games">Simkoll Arkad</option><option value="planning">Träningsplanering</option><option value="messages">Pepp och meddelanden</option><option value="other">Annat</option></select></label>
+      <label>Vad kan bli bättre?<select value={form.improveArea} onChange={(event) => set('improveArea', event.target.value)}><option value="">Välj ett alternativ…</option><option value="speed">Snabbhet och enkelhet</option><option value="design">Design och utseende</option><option value="content">Innehåll</option><option value="features">Funktioner</option><option value="other">Annat</option></select></label>
+      <label>Vilken funktion vill du helst se?<select value={form.featureRequest} onChange={(event) => set('featureRequest', event.target.value)}><option value="">Välj ett alternativ…</option><option value="statistics">Mer statistik</option><option value="games">Fler spel</option><option value="messages">Chatt och pepp</option><option value="planning">Planering</option><option value="other">Annat</option></select></label>
+      <textarea aria-label="Kommentar" maxLength={500} placeholder="Något du vill skriva? (frivilligt)" value={form.comment} onChange={event => set('comment', event.target.value)} />
+      {error && <p className="form-error" role="alert">{error}</p>}
+      <button className="primary-button" disabled={!form.rating || saving} aria-busy={saving}>{saving ? 'Skickar…' : 'Skicka feedback →'}</button>
+    </form>}
+  </section>
 }
 
 const formatRaceTime = (milliseconds) => { const total = Math.max(0, Math.round(milliseconds)); const minutes = Math.floor(total / 60000); const seconds = Math.floor((total % 60000) / 1000); const hundredths = Math.floor((total % 1000) / 10); return `${minutes}:${String(seconds).padStart(2, '0')}.${String(hundredths).padStart(2, '0')}` }

@@ -67,7 +67,7 @@ function personalCheckinTitle(form) {
   try { return personalCheckinDetails(form).title } catch { return 'Ditt pass' }
 }
 
-export default function PersonalTrainingPlanner({ code, start, end, request = apiRequest }) {
+export default function PersonalTrainingPlanner({ code, start, end, request = apiRequest, weeklyView = false }) {
   const state = usePersonalTraining(code, start, end, true, request)
   const weekSessions = state.sessions.filter(session => session.date >= start && session.date <= end)
   const [editing, setEditing] = useState(false), [form, setForm] = useState({ type: 'before' }), [date, setDate] = useState(todayKey()), [saving, setSaving] = useState(false), [error, setError] = useState(''), [message, setMessage] = useState('')
@@ -93,7 +93,17 @@ export default function PersonalTrainingPlanner({ code, start, end, request = ap
     } catch (reason) { if (alive.current) setError(reason.message) }
     finally { busy.current = false; if (alive.current) setSaving(false) }
   }
-  return <section className="personal-training-planner" aria-label="NIU och egna träningspass"><header><div><p className="eyebrow">Min egen planering</p><h3>NIU och egna träningspass</h3></div><button type="button" className="secondary-button" disabled={saving} onClick={() => begin(null)}>＋ Planera ett pass</button></header><p>Simning, styrka, landträning och annan träning. Egna pass räknas i din träningsmängd, inte som närvaro på klubbens pass.</p>
+  return <section className="personal-training-planner" aria-label="NIU och egna träningspass">
+    <header>
+      <div>
+        {weeklyView ? <>
+          <h2>NIU och egna pass</h2>
+          <p>Egna pass räknas in i din träningsmängd. De påverkar inte närvaron på klubbens pass.</p>
+        </> : <><p className="eyebrow">Min egen planering</p><h3>NIU och egna träningspass</h3></>}
+      </div>
+      <button type="button" className="secondary-button" disabled={saving} onClick={() => begin(null)}>＋ Planera ett pass</button>
+    </header>
+    {!weeklyView && <p>Simning, styrka, landträning och annan träning. Egna pass räknas i din träningsmängd, inte som närvaro på klubbens pass.</p>}
     {state.loading && <p role="status">Hämtar egna pass…</p>}{state.error && <p className="form-error" role="alert">{state.error} <button type="button" onClick={state.refresh}>Försök igen</button></p>}
     {!!weekSessions.length && <ul className="personal-plan-list">{weekSessions.map(plan => <li key={plan.id}><div><strong>{personalEmoji(plan)} {plan.title}</strong><small>{plan.date}{plan.timeOfDay ? ` · ${plan.timeOfDay === 'morning' ? 'Morgon' : 'Eftermiddag / kväll'}` : ''} · {plan.completed ? '✓ Genomfört' : 'Planerat'}{plan.focus ? ` · ${PERSONAL_FOCUSES.find(([key]) => key === plan.focus)?.[1] || plan.focus}` : ''}</small><small>{[plan.distanceMeters && `${plan.distanceMeters.toLocaleString('sv-SE')} m`, plan.durationMinutes && `${plan.durationMinutes} min`].filter(Boolean).join(' · ')}{plan.completed ? ' · planerade uppgifter; rapporterad mängd finns i dagboken' : ''}</small></div>{!plan.completed && <div className="personal-plan-actions">{plan.date >= todayKey() && <button type="button" className="text-button" disabled={saving} onClick={() => begin(plan)}>Ändra</button>}<button type="button" className="text-button" disabled={saving} onClick={() => remove(plan)}>Ta bort</button></div>}</li>)}</ul>}
     {editing && <div className="personal-plan-editor"><div className="personal-editor-heading"><h4>Planera eget pass</h4><button type="button" className="text-button" disabled={saving} onClick={() => setEditing(false)}>Stäng ×</button></div><label>Datum<input type="date" min={todayKey()} required value={date} disabled={saving} onChange={event => setDate(event.target.value)}/></label><fieldset disabled={saving}><PersonalPassPicker planning form={form} onChange={patch => setForm(current => ({ ...current, ...patch }))} onContinue={save} saving={saving}/></fieldset></div>}
