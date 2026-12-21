@@ -52,3 +52,21 @@ sig åt vänster, så kontrollera även flaggornas riktning.
 Kontrollera alla fem
 rörelser, särskilt axelbanden på vägen upp och ner. Testa med
 `node --test tests/legends-nova.test.mjs`.
+
+## Leo i tränarvyn
+
+Leo · Prototyp visar en stillastående, illustrerad grundpose. Fliken hämtar
+`leo/leo.png` först när den öppnas. Utrustningen och ångrahistoriken finns
+bara i den öppna förhandsvisningen. Jämförelsen använder Avatarstudions
+grundfigur och det ordinarie omslaget utan att läsa någons sparade lag.
+
+* `leo/kit.js` beskriver de oberoende valen. Mössor och glasögon använder
+  befintliga id:n. Valen för prototypen ingår inte i spelarens sparformat.
+* `leo/fabric.js` använder grundbildens blå nyanser för tyg och vita detaljer.
+  Mönster färgas med detaljfärgen. Flaggan och händerna ska förbli orörda.
+* `leo/render.js` placerar mössa, glasögon och handledstillbehör på grundposen.
+  Koordinaterna är anpassade för 1024 × 1536. Nya poser behöver egna fästpunkter
+  och materialytor. Kontrollera särskilt hårfäste, öron, ärmar och handleder.
+
+Kör `node --test tests/legends-leo.test.mjs`. Prova jämförelserna i alla
+tre utsnitten och kontrollera att Återställ tar tillbaka omslagets färger.

@@ -8,21 +8,10 @@ export const capOrder = [5,6,7,8,9,10,11,12,1,2,3,4]
 // One drawing for the shop, the portraits and the full swimmer. Only the lower
 // edge changes shape when worn, leaving the forehead clear for the goggles.
 export function drawCap(c, id, worn=false, mirrored=false) {
-  const base = bases[id]
   const ink = '#040b20'
   function fill(color, path) {
     c.fillStyle = color
     c.fill(new Path2D(path))
-  }
-  function dot(color,x,y,r) {
-    c.fillStyle=color
-    c.beginPath()
-    c.arc(x,y,r,0,Math.PI*2)
-    c.fill()
-  }
-  function rect(color,x,y,w,h) {
-    c.fillStyle=color
-    c.fillRect(x,y,w,h)
   }
   c.save()
   if (worn) {
@@ -43,7 +32,39 @@ export function drawCap(c, id, worn=false, mirrored=false) {
     (worn?'Q84 54 74 56L40 56Q26 57 19 74L4 73Z':'Q50 68 4 73Z'))
   c.save()
   c.clip(shell)
-  rect(base,0,0,100,75)
+  drawCapPrint(c,id,mirrored)
+  const sheen=c.createRadialGradient(39,29,13,48,41,54)
+  sheen.addColorStop(0,'#ffffff08')
+  sheen.addColorStop(.5,'#12245600')
+  sheen.addColorStop(1,'#031039a6')
+  c.fillStyle=sheen
+  c.fillRect(0,0,100,75)
+  fill('#ffffff59','M9 39Q14 15 44 6L32 12L35 12Q18 19 9 39Z')
+  fill('#ffffff4a','M78 15Q91 24 93 47L89 40Z')
+  c.restore()
+  c.stroke(shell)
+  c.restore()
+}
+
+// Draw the same 100 × 75 design inside any fitted cap silhouette.
+export function drawCapPrint(c,id,mirrored=false) {
+  const base = bases[id]
+  const ink = '#040b20'
+  function fill(color, path) {
+    c.fillStyle = color
+    c.fill(new Path2D(path))
+  }
+  function dot(color,x,y,r) {
+    c.fillStyle=color
+    c.beginPath()
+    c.arc(x,y,r,0,Math.PI*2)
+    c.fill()
+  }
+  function rect(color,x,y,w,h) {
+    c.fillStyle=color
+    c.fillRect(x,y,w,h)
+  }
+  rect(base,-60,-60,220,220)
   const gold=c.createLinearGradient(22,10,65,58)
   for(const [offset,color] of [[0,'#ffb132'],[.33,'#fff6b8'],[.55,'#ffbf35'],[.85,'#ffe58f'],[1,'#b97918']]) gold.addColorStop(offset,color)
   // Keep the flag on a left-facing swimmer oriented as in the wardrobe.
@@ -118,15 +139,5 @@ export function drawCap(c, id, worn=false, mirrored=false) {
       break
     }
   }
-  c.restore()
-  const sheen=c.createRadialGradient(39,29,13,48,41,54)
-  sheen.addColorStop(0,'#ffffff08')
-  sheen.addColorStop(.5,'#12245600')
-  sheen.addColorStop(1,'#031039a6')
-  rect(sheen,0,0,100,75)
-  fill('#ffffff59','M9 39Q14 15 44 6L32 12L35 12Q18 19 9 39Z')
-  fill('#ffffff4a','M78 15Q91 24 93 47L89 40Z')
-  c.restore()
-  c.stroke(shell)
   c.restore()
 }
