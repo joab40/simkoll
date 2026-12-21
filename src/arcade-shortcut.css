@@ -1,13 +1,63 @@
-.home button.arcade-shortcut {
-  width: 100%; margin-top: 12px; padding: 15px clamp(13px, 4vw, 22px);
-  display: flex; align-items: center; gap: clamp(10px, 3vw, 18px); text-align: left;
-  border: 1px solid #19425b; border-radius: 20px; color: white;
-  background: radial-gradient(ellipse at 98% 140%, #237689, transparent 56%),
-    linear-gradient(110deg, #123d50, #10213e 60%);
+.home .arcade-shortcut {
+  --arcade-deep: #10243c;
+  --arcade-glow: #196b79;
+  --arcade-light: #d8fff6;
+  --arcade-edge: #35b3c4;
+  --arcade-accent: var(--lime);
+  display: flex;
+  align-items: center;
+  gap: clamp(10px, 3vw, 16px);
+  width: 100%;
+  padding: 14px clamp(13px, 4vw, 20px);
+  text-align: left;
+  border: 1px solid var(--arcade-glow);
+  border-radius: 20px;
+  color: white;
+  background:
+    radial-gradient(ellipse at 98% 110%, var(--arcade-glow), transparent 64%),
+    linear-gradient(110deg, var(--arcade-glow) -75%, var(--arcade-deep) 68%);
+  box-shadow: inset 0 1px 0 #ffffff20, 0 5px 16px #132f400c;
 }
-.arcade-shortcut svg { width: clamp(36px, 11vw, 52px); transform: rotate(-9deg); flex: none; }
+.home.theme-christmas .arcade-shortcut {
+  --arcade-deep: #66142c;
+  --arcade-glow: #ad3b4e;
+  --arcade-light: #fff1de;
+  --arcade-edge: #e19c83;
+  --arcade-accent: #ffda8b;
+}
+.home.theme-snow .arcade-shortcut {
+  --arcade-deep: #153a55;
+  --arcade-glow: #247289;
+  --arcade-light: #e4f6ff;
+  --arcade-edge: #67b9d5;
+  --arcade-accent: #afeaff;
+}
+.home.theme-halloween .arcade-shortcut {
+  --arcade-deep: #2b173a;
+  --arcade-glow: #95402f;
+  --arcade-light: #ffe9d0;
+  --arcade-edge: #db8463;
+  --arcade-accent: #ffad45;
+}
+
+.home > .arcade-shortcut,
+.home > .arcade-shortcut + .feedback-home-section { margin-top: 14px; }
+.home > .arcade-shortcut + .feedback-home-section > :first-child { margin-top: 0; }
+
+.arcade-shortcut > svg { width: clamp(34px, 10.5vw, 46px); transform: rotate(-9deg); flex: none; }
 .arcade-shortcut strong, .arcade-shortcut small { display: block; line-height: 1.35; }
-.arcade-shortcut strong { font-size: 19px; font-weight: 850; letter-spacing: -.03em; }
-.arcade-shortcut small { font-size: 13px; font-weight: 500; color: #bde8ed; }
-.arcade-shortcut b { display: grid; place-items: center; margin-left: auto; width: 32px; height: 32px; flex: none; border-radius: 50%; font-size: 20px; background: #cff75d; color: #10243c; }
-.arcade-shortcut:hover b { background: white; }
+.arcade-shortcut strong { font-size: 18px; font-weight: 800; letter-spacing: -.025em; }
+.arcade-shortcut small { font-size: 13px; font-weight: 500; color: var(--arcade-light); }
+.arcade-go {
+  position: relative; display: grid; place-items: center; margin-left: auto;
+  width: 32px; height: 32px; flex: none; border-radius: 50%;
+  background: var(--arcade-accent); color: var(--arcade-deep);
+}
+.arcade-go::before, .arcade-go::after {
+  content: ''; position: absolute; width: 10px; height: 10px;
+  background: var(--arcade-accent); opacity: .8;
+  clip-path: polygon(50% 0, 64% 36%, 100% 50%, 64% 64%, 50% 100%, 36% 64%, 0 50%, 36% 36%);
+}
+.arcade-go::before { top: -8px; left: -9px; }
+.arcade-go::after { bottom: -7px; right: -6px; width: 7px; height: 7px; }
+.arcade-shortcut:is(:hover, :focus-visible) .arcade-go { background: white; }

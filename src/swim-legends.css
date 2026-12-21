@@ -3,19 +3,6 @@
   min-height:36px; font-size:14px; padding:5px 10px; font-weight:750; cursor:pointer;
 }
 .hero-return:hover { background:#0d3154; }
-/* Stack the three cards in one responsive cell. No horizontal scroll offset to
-   restore when the vote arrives, the viewport changes or focus moves. */
-.home-hero-carousel .swimmer-hero-track {
-  display:grid; grid-template-columns:minmax(0,1fr); gap:0; overflow:clip;
-  touch-action:pan-y pinch-zoom; scroll-snap-type:none; background:#091e35;
-}
-.home-hero-carousel .swimmer-hero-slide { grid-area:1 / 1; scroll-snap-align:none; }
-.home-hero-carousel :is(.hero-side, .mood-hero, .emoji-cloud, .hero-level-card) { touch-action:pan-y pinch-zoom; }
-.home-hero-carousel .swimmer-hero-slide[inert] { visibility:hidden; pointer-events:none; }
-@media (prefers-reduced-motion:no-preference) {
-  .home-hero-carousel .swimmer-hero-slide:not([inert]) { animation:hero-reveal .18s ease-out; }
-  @keyframes hero-reveal { from { opacity:.55; } to { opacity:1; } }
-}
 .home-hero-carousel .hero-side {
   display:flex; flex-direction:column; background:#091e35; min-height:0;
   color:#fff; overflow:hidden;

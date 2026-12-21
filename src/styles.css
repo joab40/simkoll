@@ -88,9 +88,10 @@ button { cursor: pointer; }
 .swimmer-hero-carousel { min-width: 0; }
 .swimmer-hero-track { position: relative; display: flex; gap: 16px; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; border-radius: 30px; }
 .swimmer-hero-track::-webkit-scrollbar { display: none; }
+.swimmer-hero-track[data-dragging] { scroll-snap-type: none; cursor: grabbing; user-select: none; }
 .swimmer-hero-track:focus-visible { outline: 3px solid var(--teal); outline-offset: 4px; }
-.swimmer-hero-slide { flex: 0 0 100%; min-width: 0; scroll-snap-align: start; scroll-snap-stop: always; display: flex; }
-.swimmer-hero-slide > section { width: 100%; min-width: 0; }
+.swimmer-hero-slide { flex: 0 0 100%; min-width: 0; scroll-snap-align: start; scroll-snap-stop: always; display: flex; border-radius: inherit; }
+.swimmer-hero-slide > section { width: 100%; min-width: 0; border-radius: inherit; }
 @media (max-width: 640px) {
   .home-hero-carousel .mood-context-slot { min-height: 32px; margin-top: -22px; margin-bottom: 22px; }
   .home-hero-carousel .mood-context { margin: 0; line-height: 16px; }
@@ -100,7 +101,6 @@ button { cursor: pointer; }
     align-content: center;
     align-content: safe center;
     overflow-y: auto;
-    overscroll-behavior-y: contain;
     scrollbar-width: thin;
   }
   .home-hero-carousel .emoji-cloud span { line-height: 1.25; }

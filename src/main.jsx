@@ -1529,9 +1529,10 @@ function Home({ legendsEnabled, qualificationCard, meetCard, flightRecord, quizz
   const [poll, refreshLegends, beta] = useLegendsPreview(code, legendsEnabled, profile?.id)
   const legends = Boolean(poll || beta)
   const [hero, setHero] = useState('today')
+  const heroNavigation = useRef(null)
   const levelCard = profile && points?.current && <RewardCard key={`level-${profile.id}`} points={points} onCommunity={onCommunity}
     onEmblemTap={!profile.isTestProfile ? tapEmblem : undefined} featured />
-  const backToGroup = <button type="button" className="hero-return" onClick={() => setHero('today')}>Idag i gruppen</button>
+  const backToGroup = <button type="button" className="hero-return" onClick={() => heroNavigation.current('today')}>Idag i gruppen</button>
   const pendingDevelopmentTalk = latestPendingDevelopmentTalk(developmentTalks)
   const todayResponses = responses.filter((response) => dateKey(responseDate(response)) === todayKey())
   const checkedIn = profile && todayResponses.some(item => item.profileId === profile.id)
@@ -1575,7 +1576,8 @@ function Home({ legendsEnabled, qualificationCard, meetCard, flightRecord, quizz
   return (
     <div className={`page-content home${raceDayActive ? ' race-day-page' : ''}${themeClass}`}>
       <ImportantShortcut onOpen={onCommunityChat} />
-      <HomeHero active={hero} onChange={setHero}>
+      <SwimmerHeroCarousel navigation={heroNavigation} onSelect={setHero} labels={heroTitles}
+        regionLabel="Gruppen och din profil" className="home-hero-carousel">
       {legends && <section key="legends" className="hero-side hero-side-legends">
         <header><strong>Swim Legends</strong>{backToGroup}</header>
         {beta && <LegendsBeta key={profile.id} profileId={profile.id} code={code} refresh={refreshLegends} withPoll={Boolean(poll)} />}
@@ -1616,10 +1618,10 @@ function Home({ legendsEnabled, qualificationCard, meetCard, flightRecord, quizz
         {backToGroup}
         {levelCard}
       </section>}
-      </HomeHero>
+      </SwimmerHeroCarousel>
       <MessageShortcut onOpen={onCommunityChat} />
-      {profile && <SwimmerHeroCarousel enabled shortLabels={['Historik', 'Idag', 'Mina tider']} initialIndex={1}
-        labels={['Tidigare dagar', 'Idag', 'Registrera en tid']} regionLabel="Incheckning och tider" className="home-actions-carousel">
+      {profile && <SwimmerHeroCarousel shortLabels={{ previous:'Historik', today:'Idag', times:'Mina tider' }}
+        labels={{ previous:'Tidigare dagar', today:'Idag', times:'Registrera en tid' }} regionLabel="Incheckning och tider" className="home-actions-carousel">
         <section key="previous" className="start-card">
           <div><p className="eyebrow">Incheckning</p><h2>Tidigare dagar</h2><p>Välj en dag för att korrigera eller komplettera en äldre incheckning.</p></div>
           <div className="start-card-actions">
@@ -1672,128 +1674,116 @@ function StrengthProgramCard({ training, onOpen, programType = 'strength' }) {
 // so inserting it before Today never changes the current view.
 const heroTitles = { legends:'Swim Legends', today:'Idag i gruppen', level:'Din nivå' }
 
-function HomeHero({ children, active, onChange }) {
+// Both home carousels use the browser's native pan and scroll snap. Keep the
+// selected card by key when a poll or level arrives before/after "today".
+function SwimmerHeroCarousel({ children, labels, regionLabel, className, shortLabels, navigation, onSelect }) {
   const track = useRef(null)
-  const gesture = useRef(null)
-  const wheel = useRef({ time:0, distance:0, done:false })
+  const drag = useRef(null)
+  const [active, setActive] = useState('today')
+  const activeKey = useRef('today')
+  const step = useRef(0)
   const slides = []
   React.Children.forEach(children, slide => { if (slide) slides.push(slide) })
-  const current = slides.some(slide => slide.key === active) ? active : 'today'
-  const index = slides.findIndex(slide => slide.key === current)
-  useLayoutEffect(() => {
-    if (active !== current) onChange(current)
-  }, [active, current, onChange])
+  const keys = slides.map(slide => slide.key)
+  const enabled = keys.length > 1
 
-  function move(direction) {
-    const next = slides[index + direction]
-    if (next) onChange(next.key)
-  }
-  function start(event) {
-    if (!event.isPrimary || event.button !== 0 || !event.currentTarget.contains(event.target) ||
-        event.target.closest('dialog, input, textarea, select, [contenteditable]')) {
-      gesture.current = null
-      return
-    }
-    gesture.current = { id:event.pointerId, x:event.clientX, y:event.clientY, key:current }
-  }
-  function end(event) {
-    const point = gesture.current
-    gesture.current = null
-    if (!point || point.id !== event.pointerId || point.key !== current) return
-    const dx = event.clientX - point.x
-    const dy = event.clientY - point.y
-    if (Math.abs(dx) >= 40 && Math.abs(dx) > Math.abs(dy) * 1.5) move(dx < 0 ? 1 : -1)
-  }
-  function onWheel(event) {
-    if (!event.currentTarget.contains(event.target) || event.ctrlKey || Math.abs(event.deltaX) <= Math.abs(event.deltaY)) return
-    const swipe = wheel.current
-    if (event.timeStamp - swipe.time > 180) { swipe.distance = 0; swipe.done = false }
-    swipe.time = event.timeStamp
-    swipe.distance += event.deltaX
-    if (!swipe.done && Math.abs(swipe.distance) >= 45) {
-      swipe.done = true
-      move(Math.sign(swipe.distance))
+  function select(index) {
+    const key = keys[index]
+    if (key && key !== activeKey.current) {
+      activeKey.current = key
+      setActive(key)
+      onSelect?.(key)
     }
   }
 
-  return <div className="swimmer-hero-carousel home-hero-carousel" role="region" aria-label="Gruppen och din profil" aria-roledescription="karusell">
-    <div className="swimmer-hero-track" ref={track} tabIndex={slides.length > 1 ? 0 : -1}
-      aria-keyshortcuts={slides.length > 1 ? 'ArrowLeft ArrowRight' : undefined}
-      onPointerDown={start} onPointerCancel={() => { gesture.current = null }} onPointerUp={end} onWheel={onWheel}
-      onKeyDown={event => {
-        if (event.target !== track.current || !['ArrowLeft', 'ArrowRight'].includes(event.key)) return
-        event.preventDefault()
-        move(event.key === 'ArrowRight' ? 1 : -1)
-      }}>
-      {slides.map((slide, i) => <div key={slide.key} className="swimmer-hero-slide" role="group"
-        aria-roledescription="kort" aria-label={`${i + 1} av ${slides.length}: ${heroTitles[slide.key]}`} inert={slide.key !== current}>
-        {slide}
-      </div>)}
-    </div>
-    <span className="sr-only" aria-live="polite">{heroTitles[current]}</span>
-  </div>
-}
-
-function SwimmerHeroCarousel({ children, enabled, initialIndex = 0, labels, regionLabel, className = '', shortLabels = labels }) {
-  const track = useRef(null)
-  const activeRef = useRef(initialIndex)
-  const activeKey = useRef(null)
-  const slideStep = useRef(0)
-  const [active, setActive] = useState(initialIndex)
-  const slides = React.Children.toArray(children)
-  const slideKeys = JSON.stringify(slides.map(slide => slide.key))
-  const select = (index) => {
-    activeRef.current = index
-    activeKey.current = slides[index]?.key ?? null
-    setActive(index)
-  }
-  const goTo = (index, smooth = true) => {
+  function goTo(index, smooth = true) {
     const element = track.current
-    if (!element) return
-    const targetIndex = Math.max(0, Math.min(slides.length - 1, index))
-    const slide = element.children[targetIndex]
+    const slide = element?.children[index]
     if (!slide) return
-    select(targetIndex)
-    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    if (Math.abs(element.scrollLeft - slide.offsetLeft) > 1) {
-      element.scrollTo({ left: slide.offsetLeft, behavior: smooth && !reduceMotion ? 'smooth' : 'instant' })
-    }
+    const left = slide.offsetLeft
+    const animate = smooth && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (Math.abs(element.scrollLeft - left) <= 1) return select(index)
+    element.scrollTo({ left, behavior: animate ? 'smooth' : 'instant' })
+    // During a smooth scroll, let onScroll update the selection as the cards pass.
+    if (!animate) select(index)
   }
+
+  React.useImperativeHandle(navigation, () => key => goTo(keys.indexOf(key)))
+
   useLayoutEffect(() => {
     const element = track.current
-    if (!enabled || !element) { select(0); return }
-    const measureStep = () => { slideStep.current = element.children[1]?.offsetLeft ?? 0 }
-    const current = slides.findIndex(slide => slide.key === activeKey.current)
-    measureStep()
-    goTo(current >= 0 ? current : initialIndex, false)
-    let width = element.clientWidth
-    const observer = new ResizeObserver(() => {
-      const nextWidth = element.clientWidth
-      if (nextWidth === width) return
-      width = nextWidth
-      measureStep()
-      goTo(activeRef.current, false)
-    })
+    let width
+    function align() {
+      if (width === element.clientWidth) return
+      width = element.clientWidth
+      step.current = element.children[1]?.offsetLeft ?? 0
+      const index = keys.indexOf(activeKey.current)
+      goTo(index < 0 ? keys.indexOf('today') : index, false)
+    }
+    align()
+    const observer = new ResizeObserver(align)
     observer.observe(element)
     return () => observer.disconnect()
-  }, [enabled, initialIndex, slideKeys])
-  return <div className={`swimmer-hero-carousel ${className}`} role="region" aria-label={regionLabel} aria-roledescription="karusell">
-    <div className="swimmer-hero-track" ref={track} tabIndex={enabled ? 0 : -1} onScroll={(event) => {
-      if (!enabled || !slideStep.current || slideStep.current !== event.currentTarget.children[1]?.offsetLeft) return
-      const index = Math.max(0, Math.min(slides.length - 1, Math.round(event.currentTarget.scrollLeft / slideStep.current)))
-      if (index !== activeRef.current) select(index)
-    }} onKeyDown={(event) => {
-      if (event.target !== event.currentTarget || !['ArrowLeft', 'ArrowRight'].includes(event.key)) return
-      event.preventDefault(); goTo(activeRef.current + (event.key === 'ArrowRight' ? 1 : -1))
-    }}>
-      {slides.map((slide, index) => <div key={slide.key || index} className="swimmer-hero-slide" role="group" aria-roledescription="kort" aria-label={`${index + 1} av ${slides.length}: ${labels[index]}`} inert={active !== index}>{slide}</div>)}
+  }, [JSON.stringify(keys)])
+
+  function onScroll(event) {
+    if (!step.current || drag.current?.moving) return
+    const nearest = Math.round(event.currentTarget.scrollLeft / step.current)
+    select(Math.max(0, Math.min(slides.length - 1, nearest)))
+  }
+
+  // Touch and trackpad gestures are native. Only a mouse needs drag handling.
+  function startDrag(event) {
+    const element = event.currentTarget
+    if (!enabled || event.pointerType !== 'mouse' || event.button !== 0 || !element.contains(event.target) ||
+        event.target.closest('dialog, input, textarea, select, [contenteditable]')) return
+    drag.current = { id:event.pointerId, x:event.clientX, y:event.clientY, left:element.scrollLeft, index:keys.indexOf(activeKey.current) }
+  }
+  function moveDrag(event) {
+    const start = drag.current
+    if (!start || start.id !== event.pointerId) return
+    const dx = event.clientX - start.x
+    const element = event.currentTarget
+    if (!start.moving) {
+      if (!(event.buttons & 1) || Math.abs(event.clientY - start.y) > 8) { drag.current = null; return }
+      if (Math.abs(dx) < 6) return
+      element.setPointerCapture(event.pointerId)
+      element.dataset.dragging = 'true'
+      start.moving = true
+    }
+    element.scrollLeft = start.left - dx
+  }
+  function endDrag(event) {
+    const start = drag.current
+    if (!start || start.id !== event.pointerId) return
+    drag.current = null
+    if (!start.moving) return
+    delete event.currentTarget.dataset.dragging
+    const dx = start.x - event.clientX
+    const direction = event.type === 'pointerup' && Math.abs(dx) >= 40 ? Math.sign(dx) : 0
+    goTo(Math.max(0, Math.min(slides.length - 1, start.index + direction)))
+  }
+
+  return <div className={'swimmer-hero-carousel ' + className} role="region" aria-label={regionLabel} aria-roledescription="karusell">
+    <div className="swimmer-hero-track" ref={track} tabIndex={enabled ? 0 : -1}
+      aria-keyshortcuts={enabled ? 'ArrowLeft ArrowRight' : undefined}
+      onScroll={onScroll} onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={endDrag} onLostPointerCapture={endDrag}
+      onKeyDown={event => {
+        if (event.target !== event.currentTarget || !['ArrowLeft', 'ArrowRight'].includes(event.key)) return
+        event.preventDefault()
+        goTo(keys.indexOf(activeKey.current) + (event.key === 'ArrowRight' ? 1 : -1))
+      }}>
+      {keys.map((key, index) => <div key={key} className="swimmer-hero-slide" role="group"
+        aria-roledescription="kort" aria-label={`${index + 1} av ${slides.length}: ${labels[key]}`} inert={active !== key}>
+        {slides[index]}
+      </div>)}
     </div>
-    {enabled && slides.length > 1 && <div className="slide-choices">
-      {labels.map((label, index) => <button type="button" key={label} aria-pressed={active === index} onClick={() => goTo(index)}>
-        {shortLabels[index] || label}
+    {shortLabels && enabled && <div className="slide-choices">
+      {keys.map((key, index) => <button type="button" key={key} aria-pressed={active === key} onClick={() => goTo(index)}>
+        {shortLabels[key] || labels[key]}
       </button>)}
-      <span className="sr-only" aria-live="polite">{labels[active]}</span>
     </div>}
+    <span className="sr-only" aria-live="polite">{labels[active]}</span>
   </div>
 }
 
