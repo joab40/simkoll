@@ -1827,18 +1827,43 @@ button { cursor: pointer; }
 .new-program-goal button, .review-goal button { border: 0; border-radius: 9px; padding: 9px 11px; font-weight: 700; }
 .review-goal { grid-template-columns: 1fr auto auto; }
 .review-goal .approve { background: var(--lime); }
-.meeting-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 12px; }
+.meeting-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
 .meeting-period-switcher { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
 .meeting-period-switcher button { border: 1px solid var(--line); border-radius: 999px; background: var(--paper); color: var(--ink); padding: 9px 13px; font: inherit; font-size: .86rem; font-weight: 700; }
 .meeting-period-switcher button.active { border-color: var(--teal); background: var(--teal); color: white; }
-.meeting-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.meeting-highlights > p, .meeting-attention > p { display: grid; grid-template-columns: 25px 1fr; gap: 9px; align-items: start; border-top: 1px solid #e2ebe8; margin: 0; padding: 13px 0; line-height: 1.45; }
-.meeting-highlights > p > span, .meeting-attention > p > span { width: 23px; height: 23px; display: grid; place-items: center; border-radius: 50%; background: var(--lime); font-weight: 800; }
-.meeting-attention > p > span { background: #ffe5a8; }
-.meeting-attention > small { display: block; color: var(--muted); line-height: 1.45; margin-top: 12px; }
+.meeting-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.meeting-columns .eyebrow { margin: 0 0 6px; }
+.meeting-columns h2, .meeting-ratings h2 { font-size: 22px; line-height: 1.25; margin: 0 0 14px; }
+.meeting-columns ul { list-style: none; padding: 0; margin: 0; }
+.meeting-columns li {
+  display: grid;
+  grid-template-columns: 23px minmax(0, 1fr);
+  align-items: start;
+  gap: 10px;
+  padding: 11px 0;
+  border-top: 1px solid var(--line, #e2ebe8);
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+.meeting-columns li:last-child { padding-bottom: 0; }
+.meeting-columns li > span {
+  width: 23px;
+  height: 23px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  font-weight: 800;
+  color: #0c6258;
+  background: #d7f3e7;
+}
+.meeting-attention li > span:not(.meeting-ok) { background: #ffebba; color: #834d06; }
+.meeting-attention > small, .meeting-empty { display: block; color: var(--muted); line-height: 1.5; margin: 14px 0 0; text-wrap: pretty; }
 .meeting-ratings { margin-top: 12px; }
-.meeting-ratings > div { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
-.meeting-ratings .stat { background: #edf5f2; }
+.meeting-ratings > div { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.meeting-ratings .stat { background: #edf5f2; padding: 16px 18px; border-radius: 14px; }
+.weekly-meeting .stat strong { font-family: Manrope, sans-serif; font-variant-numeric: tabular-nums; }
+.meeting-ratings .stat strong { margin: 10px 0 3px; font-size: 25px; line-height: 1.2; }
+.weekly-meeting .stat-title { min-height: 22px; font-size: 14px; font-weight: 650; line-height: 1.4; color: var(--ink); }
 .meeting-attendance { margin: 12px 0; }
 .meeting-attendance { padding: 0; overflow: hidden; }
 .meeting-attendance-summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 20px 24px; cursor: pointer; list-style: none; }
@@ -2280,7 +2305,10 @@ button { cursor: pointer; }
   .program-form-grid, .season-overview > div, .coach-program-list { grid-template-columns: 1fr; }
   .program-form-grid .wide { grid-column: 1; }
   .new-program-goal, .review-goal { grid-template-columns: 1fr; }
-  .meeting-stats, .meeting-ratings > div { grid-template-columns: repeat(2, 1fr); }
+  .meeting-stats, .meeting-ratings > div { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .weekly-meeting .stat { padding: 12px; }
+  .weekly-meeting .stat-title { font-size: 13px; overflow-wrap: anywhere; }
+  .meeting-columns h2, .meeting-ratings h2 { font-size: 20px; }
   .audit-stats { grid-template-columns: 1fr; }
   .audit-events .audit-list { max-height: 300px; }
   .meeting-columns { grid-template-columns: 1fr; }
