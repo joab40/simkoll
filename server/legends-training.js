@@ -50,13 +50,13 @@ async function rows(query) {
   return result.json()
 }
 
-export async function legendsTraining(profileId,trainingGroup,body) {
+export async function legendsTraining(profileId,trainingGroup,body,gameFilter) {
   const mine='profile_id=eq.'+encodeURIComponent(profileId)
-  const path='swim_legends_players?'+mine
+  const path='swim_legends_players?'+mine+gameFilter
   const read=await supabaseRequest(path+'&select=training_state,training_revision,training_since')
   if(!read.ok) fail('Kunde inte öppna träningscentret. Kontrollera SQL 187.')
   const [player]=await read.json()
-  if(!player) fail('Skapa din simmare först.',409)
+  if(!player) fail('Spelet har ändrats. Stäng och öppna Swim Legends igen.',409)
   const {training_revision:revision, training_state:stored}=player
   const since=stored.week||player.training_since
   const today=stockholmDate(),group=trainingGroupId(trainingGroup)

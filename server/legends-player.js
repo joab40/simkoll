@@ -1,9 +1,10 @@
+import { randomUUID } from 'node:crypto'
 import { legendsTraining } from './legends-training.js'
 import { supabaseRequest } from './supabase.js'
 import { nicknameForPlayer, validPlayerModel } from '../shared/legends-player.js'
 
 const table = 'swim_legends_players'
-const fields = 'nickname,model,revision,first_start,first_relay'
+const fields = 'nickname,model,revision,first_start,first_relay,game_id:training_state->>gameId'
 const conflict = 'Din simmare har ändrats på en annan enhet. Hämta den sparade versionen.'
 
 function fail(message, status = 400) {
@@ -23,17 +24,60 @@ async function rows(query, method = 'GET', data) {
   if (!player) return { player: null }
   if (!validPlayerModel(player.model) || !nicknameForPlayer(player.nickname)) fail('Den sparade simmaren kunde inte läsas.', 503)
   return { player: { nickname: player.nickname, model: player.model, revision: player.revision,
+    gameId:player.game_id ?? null,
     firstStart: player.first_start, firstRelay: player.first_relay } }
+}
+
+// Careers predating resets have no game ID. A new one must never accept
+// writes from an old tab, even if the revision numbers happen to match.
+function careerFilter(gameId) {
+  if (gameId != null && (typeof gameId !== 'string' || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(gameId))) {
+    fail('Ogiltigt spel.')
+  }
+  return '&training_state->>gameId=' + (gameId ? 'eq.' + gameId : 'is.null')
+}
+
+// Only called after checking the coach grant and saved beta audience.
+// No avatar model, training history or poll data is returned to the coach.
+export async function coachBetaPlayer(request, profileId) {
+  const path = table + '?profile_id=eq.' + encodeURIComponent(profileId)
+  if (request.method === 'GET') {
+    const read = await supabaseRequest(path + '&select=nickname,revision,first_start,first_relay,training_revision,game_id:training_state->>gameId')
+    if (!read.ok) fail('Kunde inte hämta spelarens sparade spel.',503)
+    const [row] = await read.json()
+    return {tester:row ? {
+      profileId, nickname:row.nickname, gameId:row.game_id ?? null, revision:row.revision,
+      trainingRevision:row.training_revision, firstStart:row.first_start, firstRelay:row.first_relay,
+    } : null}
+  }
+  const { action, confirmed, snapshot } = request.body || {}
+  if (action !== 'reset-player' || confirmed !== true || snapshot?.profileId !== profileId) {
+    fail('Bekräfta vilken spelares spel som ska nollställas.')
+  }
+  const { gameId, revision, trainingRevision, firstStart, firstRelay } = snapshot
+  if (gameId === undefined || !Number.isSafeInteger(revision) || revision < 1 ||
+      !Number.isSafeInteger(trainingRevision) || trainingRevision < 0 ||
+      typeof firstStart !== 'boolean' || typeof firstRelay !== 'boolean') fail('Hämta spelaren igen.')
+  // One conditional delete covers the avatar, milestones and training data.
+  const result = await supabaseRequest(path + careerFilter(gameId) + '&revision=eq.' + revision +
+    '&training_revision=eq.' + trainingRevision + '&first_start=eq.' + firstStart + '&first_relay=eq.' + firstRelay +
+    '&select=profile_id', {method:'DELETE',headers:{Prefer:'return=representation'}})
+  if (!result.ok) fail('Kunde inte nollställa spelet. Hämta spelaren igen.',503)
+  const deleted = await result.json()
+  if (deleted.length !== 1 || deleted[0].profile_id !== profileId) fail('Spelet har ändrats. Hämta spelaren igen.',409)
+  return {reset:true,profileId}
 }
 
 // Caller has checked module, session, active group and beta eligibility.
 export function legendsPlayer(request, profileId, trainingGroup) {
   // A stale tab must not save its draft to a different signed-in swimmer.
   if (request.query.player !== profileId) fail('Öppna spelet igen med rätt simmarprofil.', 403)
-  const mine = 'profile_id=eq.' + encodeURIComponent(profileId) + '&select=' + fields
-  if (request.method === 'GET') return rows(mine)
-  const { action, model, nickname, revision, event } = request.body || {}
-  if (['center','gear','equip','round-start','round-end'].includes(action)) return legendsTraining(profileId,trainingGroup,request.body)
+  const owner = 'profile_id=eq.' + encodeURIComponent(profileId)
+  if (request.method === 'GET') return rows(owner + '&select=' + fields)
+  const { action, model, nickname, revision, event, gameId } = request.body || {}
+  const gameFilter = careerFilter(gameId)
+  const mine = owner + gameFilter + '&select=' + fields
+  if (['center','gear','equip','round-start','round-end'].includes(action)) return legendsTraining(profileId,trainingGroup,request.body,gameFilter)
   const updated_at = new Date().toISOString()
   if (action === 'finish' && (event === 'start' || event === 'relay')) {
     // Separate idempotent milestones, never synced back from the appearance editor.
@@ -45,6 +89,6 @@ export function legendsPlayer(request, profileId, trainingGroup) {
   const name = nicknameForPlayer(nickname)
   if (!name) fail('Välj ett smeknamn på 1–16 tecken som börjar med en bokstav eller siffra.')
   const changes = { nickname: name, model, revision: revision + 1, updated_at }
-  if (!revision) return rows('select=' + fields, 'POST', { ...changes, profile_id: profileId })
+  if (!revision) return rows('select=' + fields, 'POST', { ...changes, profile_id: profileId, training_state:{gameId:randomUUID()} })
   return rows(mine + '&revision=eq.' + revision, 'PATCH', changes)
 }

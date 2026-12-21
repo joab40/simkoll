@@ -101,6 +101,13 @@ export const FEATURE_FAQ = [
     'I lagkappen på 4 × 25 m ska du trycka när markören är mitt i det gröna fältet. Tajma först starten och sedan de tre växlingarna. Försök komma under 60 sekunder. Du kan välja Lugnare tempo före loppet.',
     'Ändra min simmare öppnar avataren igen. Byt utrustning i Simväskan och välj Spara ändringar. Din simmare och dina första uppdrag sparas på ditt Simkoll-konto. Rekorden för start och lagkapp per tempo sparas i webbläsaren. De simulerade tiderna påverkar varken tävlingsresultat eller poäng i Simkoll.',
   ] },
+  { id:'swim-legends-reset', section:'games', question:'Hur börjar jag om i Swim Legends Test?', answer:[
+    'Be en tränare med behörighet till Swim Legends att nollställa ditt spel. Nästa gång du öppnar spelet skapar du en ny simmare. Vill du bara byta utseende kan du själv välja Ändra min simmare och behålla dina framsteg.',
+    'Din avatar, dina uppdrag, rekord, köp, Gainz och sparad energi tas bort permanent. Din Simkoll-profil, din träning och dina nivåpoäng finns kvar. Det nya spelet räknar spelmynt från Min nivå och energi från den aktuella veckans genomförda pass.',
+  ], coachAnswer:[
+    'Öppna Swim Legends → Inställningar → Betaspelare. Välj en simmare i det sparade betatestet och kontrollera namnet på avataren. Välj Nollställ spel, läs vad som raderas, kryssa i rutan och välj Nollställ spelet.',
+    'Omstarten går inte att ångra. Simkoll-profilen, träningshistoriken, nivåpoängen, rösten och betaplatsen finns kvar. Simmaren ändrar själv sin avatar i spelet.',
+  ] },
   { id:'swim-legends-training', section:'games', question:'Hur får jag energi, Gainz och mynt i Swim Legends?', answer:[
     'Öppna Träningscenter i Swim Legends Test. Simning, styrka och landträning har var sitt energisaldo. Ett genomfört pass av fyra i veckomålet ger 25 energi. Du kan få högst 100 per område och vecka. Planerade pass ger ingen energi.',
     'När gruppen har Vila / ledigt eller du saknar mål får du ingen ny energi för det området. Oanvänd energi sparas. Du kan alltid öva fritt och slå rekord.',

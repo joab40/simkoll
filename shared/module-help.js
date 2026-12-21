@@ -16,7 +16,7 @@ export const MODULE_HELP = {
   ],
   legends: [
     'Prova Swim Legends med en egen testfigur och samla in simmarnas röster och förslag.',
-    'Publicera en omröstning för valda grupper. Simmarna sveper åt höger på Idag i gruppen för att rösta. I Avatarstudio kan du anpassa laget. Under Inställningar väljer du Enskilda simmare eller en hel grupp och trycker på Spara betatest. I Swim Legends Test kan de skapa en egen simmare, öva starter och köra lagkapp oberoende av omröstningen. I Träningscenter ger genomförda pass energi utifrån simmarens veckomål. Nivåpoängen ger spelmynt. I Materialshoppen låser simmarna upp utrustning med Gainz och köper den med spelmynt. Avataren och framstegen sparas på simmarkontot. Som tränare spelar du med en exempelvecka som sparas lokalt i webbläsaren.',
+    'Publicera en omröstning för valda grupper. Simmarna sveper åt höger på Idag i gruppen för att rösta. I Avatarstudio kan du anpassa laget. Under Inställningar väljer du Enskilda simmare eller en hel grupp och trycker på Spara betatest. I Swim Legends Test kan de skapa en egen simmare, öva starter och köra lagkapp oberoende av omröstningen. I Träningscenter ger genomförda pass energi utifrån simmarens veckomål. Nivåpoängen ger spelmynt. I Materialshoppen låser simmarna upp utrustning med Gainz och köper den med spelmynt. Avataren och framstegen sparas på simmarkontot. Under Inställningar → Betaspelare kan du nollställa en spelares sparade spel. Simmaren ändrar själv sin avatar. Som tränare spelar du med en exempelvecka som sparas lokalt i webbläsaren.',
   ],
   meeting: [
     'Veckobilden samlar närvaro, simmeter, incheckningar och personbästan inför tränarmötet.',

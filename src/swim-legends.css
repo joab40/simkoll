@@ -167,6 +167,27 @@
 .legends-beta-settings label { flex:0 1 240px; min-width:0; font-weight:700; font-size:14px; }
 .legends-beta-settings select { display:block; width:100%; padding:10px; margin-top:4px; background:white; color:#0a3f4a; border:1px solid #91b9b8; border-radius:10px; font:inherit; }
 .legends-beta-settings button { align-self:flex-end; min-height:44px; }
+.legends-players > label { flex-basis:320px; }
+.legends-players > .legends-player-game {
+  flex:1 1 100%; min-width:0; display:flex; flex-wrap:wrap; align-items:center;
+  justify-content:space-between; gap:12px; border-top:1px solid #d5e7e4; padding-top:14px; overflow-wrap:anywhere;
+}
+.legends-players p { line-height:1.5; }
+.legends-player-game p { margin:0; }
+.legends-player-game strong { color:var(--ink); }
+.legends-reset {
+  flex:1; min-width:0; background:#fff8f5; border:1px solid #efcfc6; border-radius:14px;
+  padding:clamp(14px,2vw,22px); display:grid; gap:8px;
+}
+.legends-reset h3 { margin:0; font-size:18px; color:#8b2539; }
+.legends-reset label { display:flex; align-items:center; gap:10px; min-height:44px; cursor:pointer; }
+.legends-reset input { flex:none; width:19px; height:19px; margin:0; accent-color:#92233d; }
+.legends-reset > div { display:flex; justify-content:flex-end; flex-wrap:wrap; gap:10px; }
+.legends-reset-button {
+  background:#98263f; color:white; padding:10px 18px; border:none; border-radius:12px; font:inherit; font-weight:750; cursor:pointer;
+}
+.legends-reset-button:disabled { opacity:.5; cursor:default; }
+.legends-reset-button:hover:not(:disabled) { background:#74152a; }
 .legends-invite { text-align:center; background:linear-gradient(130deg,#10436b,#071835); }
 .legends-invite > img { display:block; width:100%; max-height:285px; object-fit:contain; }
 .legends-invite .legends-copy { color:white; }

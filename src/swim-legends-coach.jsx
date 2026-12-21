@@ -56,7 +56,93 @@ function Results({ results, suggestions, refresh, busy }) {
   </section>
 }
 
-function BetaSettings({ code, eligible, profiles, setting, saved, onSaved, disabled }) {
+function BetaPlayers({ code, players }) {
+  const [id, setId] = useState('')
+  const [retry, setRetry] = useState(0)
+  const [status, setStatus] = useState('loading')
+  const [snapshot, setSnapshot] = useState(null)
+  const [checked, setChecked] = useState(false)
+  const [error, setError] = useState('')
+  const player = players.find(p => p.id === id)
+  const url = legendsUrl + '&tester=' + encodeURIComponent(id)
+  const saving = status === 'saving'
+
+  function reload() {
+    setStatus('loading')
+    setSnapshot(null)
+    setChecked(false)
+    setRetry(n => n + 1)
+  }
+
+  useEffect(() => {
+    if (!id) return
+    const controller = new AbortController()
+    const { signal } = controller
+    apiRequest(url, code, { signal }).then(({tester}) => {
+      if (signal.aborted) return
+      if (tester !== null && tester?.profileId !== id) throw new Error('Kunde inte läsa spelet. Hämta igen.')
+      setSnapshot(tester)
+      setStatus(tester ? 'ready' : 'empty')
+    }).catch(e => {
+      if (!signal.aborted) { setError(e.message); setStatus('error') }
+    })
+    return () => controller.abort()
+  }, [code, id, url, retry])
+
+  async function reset() {
+    if (status !== 'confirm' || !checked || snapshot?.profileId !== id) return
+    setStatus('saving')
+    try {
+      const result = await apiRequest(url, code, {
+        method:'POST', headers:{ 'Content-Type':'application/json' },
+        body:JSON.stringify({ action:'reset-player', confirmed:true, snapshot }),
+      })
+      if (result.reset !== true || result.profileId !== id) throw new Error('Omstarten kunde inte bekräftas. Hämta igen.')
+      setStatus('done')
+    } catch (e) {
+      setError(e.status ? e.message : 'Omstarten kunde inte bekräftas. Hämta igen.')
+      setStatus('error')
+    } finally { setSnapshot(null); setChecked(false) }
+  }
+
+  return <section className="legends-beta-settings legends-players">
+    <div><h2>Betaspelare</h2>
+      <p>Hjälp en simmare att börja om. Simmaren kan själv ändra sin avatar i spelet.</p>
+    </div>
+    <label>Välj simmare
+      <select disabled={saving} value={id} onChange={e => { setId(e.target.value); reload() }}>
+        <option value="">Välj en betaspelare</option>
+        {players.map(p => <option key={p.id} value={p.id}>{p.label}</option>)}
+      </select>
+    </label>
+    {player && <div className="legends-player-game" aria-live="polite">
+      {status === 'loading' && <p>Hämtar sparat spel…</p>}
+      {status === 'error' && <><p role="alert">{error}</p>
+        <button type="button" className="secondary-button" onClick={reload}>Hämta igen</button></>}
+      {status === 'empty' && <p>{player.name} har inget sparat spel.</p>}
+      {status === 'done' && <p role="status"><strong>Spelet är nollställt.</strong> {player.name} får skapa en ny simmare nästa gång spelet öppnas.</p>}
+      {status === 'ready' && <>
+        <p>Sparad avatar · <strong>{snapshot.nickname}</strong></p>
+        <button type="button" className="secondary-button" onClick={() => setStatus('confirm')}>Nollställ spel…</button>
+      </>}
+      {(status === 'confirm' || saving) && <div className="legends-reset">
+        <h3>Nollställ spelet för {player.name}?</h3>
+        <p>Avataren <strong>{snapshot.nickname}</strong>, uppdragen, rekorden, köpen, Gainz och sparad energi försvinner. Det går inte att ångra.</p>
+        <p>Simkoll-profilen, träningen, nivåpoängen, rösten och betaplatsen finns kvar. Det nya spelet ger mynt utifrån Min nivå och energi utifrån veckans pass.</p>
+        <label><input type="checkbox" checked={checked} disabled={saving} onChange={e => setChecked(e.target.checked)} />
+          Jag vill radera det sparade spelet för {player.label}.</label>
+        <div>
+          <button type="button" className="secondary-button" disabled={saving} onClick={() => { setChecked(false); setStatus('ready') }}>Avbryt</button>
+          <button type="button" className="legends-reset-button" disabled={!checked || saving} onClick={reset}>
+            {saving ? 'Nollställer…' : 'Nollställ spelet'}
+          </button>
+        </div>
+      </div>}
+    </div>}
+  </section>
+}
+
+function BetaSettings({ code, eligible, profiles, setting, saved, onSaved, disabled, visible }) {
   const { betaGroupId, betaProfileIds = [] } = saved
   const savedChoice = betaProfileIds.length ? 'individual' : betaGroupId ? 'group:' + betaGroupId : ''
   const [draft, setDraft] = useState(null)
@@ -70,9 +156,18 @@ function BetaSettings({ code, eligible, profiles, setting, saved, onSaved, disab
   const groups = new Map(eligible)
   const swimmers = profiles.filter(p => p.termsAccepted && !p.isTestProfile && moduleAllowsGroup(setting, p.trainingGroup)
     && (!p.trainingGroup || groups.has(trainingGroupId(p.trainingGroup))))
-    .map(p => ({ id:p.id, name:p.displayName || p.username, group:groups.get(trainingGroupId(p.trainingGroup)) || 'Utan grupp' }))
-  const names = new Map(swimmers.map(p => [p.id, p.name]))
-  const matches = swimmers.filter(p => (p.name + ' ' + p.group).toLowerCase().includes(query.trim().toLowerCase()))
+    .map(p => {
+      const groupId = trainingGroupId(p.trainingGroup)
+      const group = groups.get(groupId) || 'Utan grupp'
+      const name = p.displayName || p.username
+      const identity = p.username && p.username !== name ? name + ' · ' + p.username : name
+      return { id:p.id, name, group, groupId, identity, label:identity + ' · ' + group }
+    })
+  const players = swimmers.filter(p => betaGroupId ? p.groupId === betaGroupId : betaProfileIds.includes(p.id))
+  const counts = new Map()
+  for (const {name} of swimmers) counts.set(name, (counts.get(name) || 0) + 1)
+  const names = new Map(swimmers.map(p => [p.id, counts.get(p.name) > 1 ? p.identity : p.name]))
+  const matches = swimmers.filter(p => p.label.toLowerCase().includes(query.trim().toLowerCase()))
   const valid = individual ? ids.length && ids.every(id => names.has(id)) : !groupId || groups.has(groupId)
   const changed = choice !== savedChoice || (individual && (ids.length !== betaProfileIds.length || ids.some(id => !betaProfileIds.includes(id))))
   const locked = pending || disabled
@@ -92,7 +187,7 @@ function BetaSettings({ code, eligible, profiles, setting, saved, onSaved, disab
     } catch (e) { setError(e.message) }
     finally { setPending(false) }
   }
-  return <section className="legends-beta-settings">
+  return <><section className="legends-beta-settings">
     <div><h2>Betatest för simmare</h2>
       <p>Valda simmare kan skapa en egen avatar och spela Swim Legends Test. Omröstningen påverkas inte.</p>
     </div>
@@ -112,9 +207,9 @@ function BetaSettings({ code, eligible, profiles, setting, saved, onSaved, disab
         return <button type="button" key={id} onClick={() => remove(id)} aria-label={'Ta bort ' + name}>{name} ×</button>
       })}</div>}
       <div className="legends-test-list">
-        {matches.map(({id,name,group}) => <label key={id}>
+        {matches.map(({id,group}) => <label key={id}>
           <input type="checkbox" checked={ids.includes(id)} onChange={e => e.target.checked ? change(choice,[...ids,id]) : remove(id)} />
-          <span>{name}<small>{group}</small></span>
+          <span>{names.get(id)}<small>{group}</small></span>
         </label>)}
       </div>
       {!matches.length && <p>{swimmers.length ? 'Ingen träff. Prova ett annat sökord.' : 'Inga simmare kan delta just nu.'}</p>}
@@ -128,6 +223,9 @@ function BetaSettings({ code, eligible, profiles, setting, saved, onSaved, disab
     {message && <p role="status">{message}</p>}
     {!eligible.length && setting.scope !== 'all' && <p>Aktivera Swim Legends för en träningsgrupp under Inställningar → Moduler.</p>}
   </section>
+    {visible && !changed && !locked && players.length > 0 &&
+      <BetaPlayers code={code} players={players} />}
+  </>
 }
 
 const example = { description: LEGENDS_INTRO, images:[], groupIds:[] }
@@ -206,7 +304,7 @@ export default function SwimLegendsCoach({ code, groups, profiles = [], setting,
         }}>{label}</button>)}
     </div>
     <div hidden={view!=='settings'}>
-      {saved ? <BetaSettings code={code} eligible={eligible} profiles={profiles} setting={setting} saved={beta} onSaved={setBeta} disabled={Boolean(busy)} /> :
+      {saved ? <BetaSettings visible={view === 'settings'} code={code} eligible={eligible} profiles={profiles} setting={setting} saved={beta} onSaved={setBeta} disabled={Boolean(busy)} /> :
         <p role="status">{busy || error} {!busy && <button type="button" className="text-button" onClick={() => load()}>Försök igen</button>}</p>}
     </div>
     {visited && <div hidden={view!=='studio'}>

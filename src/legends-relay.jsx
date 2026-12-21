@@ -3,6 +3,22 @@ import { fabric, skin } from './legends-sprite.js'
 import { legDuration, markerAt, relaySplit, relayTarget, relayTime } from './legends-relay.js'
 import './legends-relay.css'
 
+const relayPrefix = accountId => accountId ? 'simkoll-legends-relay-' + accountId : null
+// The coach cannot reach the swimmer's browser. Discard this swimmer's
+// retired records on open, keeping the current career and other accounts.
+export function clearOldRelayProgress(accountId, gameId) {
+  const prefix = relayPrefix(accountId) + '-'
+  try {
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+      const key = localStorage.key(i)
+      if (!key?.startsWith(prefix)) continue
+      const suffix = key.slice(prefix.length)
+      if (gameId && suffix.startsWith(gameId + '-')) continue
+      if (/^(?:[0-9a-f-]{36}-)?(?:calm|(?:practice-)?(?:easy|normal))$/.test(suffix)) localStorage.removeItem(key)
+    }
+  } catch { /* New games use separate keys even if storage is blocked. */ }
+}
+
 function readLocal(key) {
   try { return key && localStorage.getItem(key) } catch { return null }
 }
@@ -41,7 +57,7 @@ export default function LegendsRelay({ accountId, members, names, portrait, onFi
   const solo = members.length === 1
   const finish = useRef(onFinish)
   useEffect(() => { finish.current = onFinish }, [onFinish])
-  const prefix = accountId ? 'simkoll-legends-relay-' + accountId : null
+  const prefix = relayPrefix(accountId)
   const [calm,setCalm] = useState(() => readLocal(prefix && prefix+'-calm') === 'true')
   const recordPrefix = prefix && prefix + (solo ? '-practice' : '')
   const recordKey = recordPrefix && recordPrefix + (calm ? '-easy' : '-normal')

@@ -2,7 +2,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { nicknameForPlayer, options, validPlayerModel } from '../shared/legends-player.js'
 import { Cap, face, Item, LegendsLogo, loadTeam, palettes, relayOrder, Sprite, torso } from './legends-avatar.jsx'
 import { wearsJammers } from './legends-sprite.js'
-import LegendsRelay from './legends-relay.jsx'
+import LegendsRelay, { clearOldRelayProgress } from './legends-relay.jsx'
 import './legends-career.css'
 import TrainingCenter from './legends-training.jsx'
 
@@ -201,7 +201,15 @@ export default function LegendsCareer({ accountId, initialPlayer, save, closeGua
   const demoKey = demo && accountId ? 'simkoll-legends-demo-' + accountId : null
   const [temporaryDemo,setTemporaryDemo] = useState(!demoKey)
   const [player,setPlayer] = useState(() => demo ? previewPlayer(demoKey) : initialPlayer)
-  const [team] = useState(() => loadTeam(accountId && 'simkoll-legends-avatar-v1-' + accountId))
+  const recordId = player?.gameId ? accountId + '-' + player.gameId : accountId
+  const teamKey = accountId && 'simkoll-legends-avatar-v1-' + accountId
+  const legacy = initialPlayer && !initialPlayer.gameId
+  const [team] = useState(() => loadTeam(demo || legacy ? teamKey : null))
+  useEffect(() => {
+    if (demo || legacy || !accountId) return
+    clearOldRelayProgress(accountId, initialPlayer?.gameId)
+    try { localStorage.removeItem(teamKey) } catch { /* Local storage may be disabled. */ }
+  }, [demo, legacy, accountId, initialPlayer, teamKey])
   const [screen,setScreen] = useState(player ? 'home' : 'splash')
   const [draft,setDraft] = useState(null)
   const [step,setStep] = useState(0)
@@ -249,6 +257,10 @@ export default function LegendsCareer({ accountId, initialPlayer, save, closeGua
     if (!dirty || window.confirm('Avbryt utan att spara ändringarna?')) go(player ? 'home' : 'splash')
   }
 
+  function saveGame(body) {
+    return save({ ...body, gameId:player?.gameId })
+  }
+
   async function persist(event) {
     if (lock.current || (event && player[event === 'start' ? 'firstStart' : 'firstRelay'])) return
     lock.current = true
@@ -266,7 +278,7 @@ export default function LegendsCareer({ accountId, initialPlayer, save, closeGua
           catch { setTemporaryDemo(true) }
         }
       } else {
-        const data = await save(body)
+        const data = await saveGame(body)
         next = data.player
         if (!validPlayerModel(next?.model)) throw new Error('Sparandet kunde inte bekräftas.')
       }
@@ -347,7 +359,7 @@ export default function LegendsCareer({ accountId, initialPlayer, save, closeGua
         </div>
         <HomeMenu player={player} edit={edit} go={go} />
       </>}
-      {(screen === 'center'||screen === 'shop') && <TrainingCenter initialShop={screen==='shop'} player={player} save={save} demoKey={demoKey} onRevoked={onRevoked}
+      {(screen === 'center'||screen === 'shop') && <TrainingCenter initialShop={screen==='shop'} player={player} save={demo ? null : saveGame} demoKey={demoKey} onRevoked={onRevoked}
         guard={trainingGuard} back={()=>go('home')} start={()=>go('start')}/>}
       {(race || screen === 'team') && <div className="sc-sub">
         <div className="sc-top">
@@ -355,7 +367,7 @@ export default function LegendsCareer({ accountId, initialPlayer, save, closeGua
           <b>SWIM <em>LEGENDS</em></b>
         </div>
         {race ? <>
-          <LegendsRelay key={screen} accountId={accountId} members={screen === 'start' ? [model] : members} names={names}
+          <LegendsRelay key={screen} accountId={recordId} members={screen === 'start' ? [model] : members} names={names}
             portrait={member => <Sprite model={member} crop={face} />} onFinish={persist} />
           {problemBox}
           <div className="sc-after" role="status">{busy ? 'Sparar uppdrag…' : player[screen === 'start' ? 'firstStart' : 'firstRelay'] &&

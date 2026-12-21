@@ -1,7 +1,8 @@
 import { supabaseRequest } from './supabase.js'
-import { legendsPlayer } from './legends-player.js'
+import { coachBetaPlayer, legendsPlayer } from './legends-player.js'
 import { getSessionProfile } from './profile-auth.js'
 import { coachFromRequest } from './coach-auth.js'
+import { writeAuditLog } from './audit.js'
 import { loadClubSettings, requireModule } from './club-modules.js'
 import { moduleAllowsGroup, trainingGroupId } from '../shared/club-modules.js'
 import { decodeExerciseImage } from './strength-images.js'
@@ -51,7 +52,7 @@ async function activeGroup(id) {
   return groups.some(group => group.id === id)
 }
 
-async function validateTesters(ids, setting) {
+async function validateTesters(ids, setting, requiredGroup = null) {
   check(Array.isArray(ids) && ids.length && ids.every(id => typeof id === 'string' &&
     /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id)), 'Välj minst en simmare.')
   const selected = [...new Set(ids)]
@@ -62,6 +63,7 @@ async function validateTesters(ids, setting) {
     const batch = selected.slice(i, i + 75)
     const rows = await db('profiles?active=eq.true&approval_status=eq.approved&is_test_profile=eq.false&terms_accepted_at=not.is.null&select=id,training_group&id=in.(' + batch.join(',') + ')')
     const eligible = new Set(rows.filter(row => moduleAllowsGroup(setting, row.training_group) &&
+      (!requiredGroup || trainingGroupId(row.training_group) === requiredGroup) &&
       (!row.training_group || active.has(trainingGroupId(row.training_group)))).map(row => row.id))
     check(batch.every(id => eligible.has(id)), 'Någon vald simmare kan inte delta. Uppdatera sidan och kontrollera urvalet.')
   }
@@ -74,6 +76,16 @@ async function coach(request, setting, betaGroupId, betaProfileIds) {
   if (!['head_coach','superadmin'].includes(actor.role)) {
     const [account] = await db('coach_accounts?id=eq.' + encodeURIComponent(actor.sub) + '&status=eq.active&role=eq.coach&select=navigation_assignment')
     check(actor.role === 'coach' && account?.navigation_assignment?.coach?.legends === true, 'Swim Legends är inte tilldelat ditt konto.', 403)
+  }
+  if (request.query.tester !== undefined) {
+    const id = request.query.tester
+    check(betaGroupId || betaProfileIds.includes(id), 'Simmaren ingår inte i betatestet.', 403)
+    await validateTesters([id], setting, betaGroupId)
+    const result = await coachBetaPlayer(request, id)
+    if (result.reset) {
+      await writeAuditLog(request, { eventType:'swim_legends_reset', role:'coach', profileId:id, details:{ coachAccountId:actor.sub } })
+    }
+    return result
   }
   if (request.method === 'POST' && request.body?.action === 'beta') {
     const { groupId, profileIds } = request.body
@@ -181,6 +193,9 @@ async function swimmer(request, setting, betaGroupId, betaProfileIds) {
 export async function swimLegends(request, role) {
   check(['GET','POST'].includes(request.method), 'Metoden stöds inte.', 405)
   check(role === 'coach' || role === 'swimmer', 'Logga in för att fortsätta.', 403)
+  if (request.query.tester !== undefined || request.body?.action === 'reset-player') {
+    check(role === 'coach' && request.query.tester !== undefined, 'Endast behöriga tränare kan nollställa spelet.', 403)
+  }
   if (request.query.player !== undefined) check(role === 'swimmer', 'Logga in med din simmarprofil.', 403)
   const { modules: { legends }, betaGroupId, betaProfileIds } = await loadClubSettings({ includeLegendsBeta:true })
   requireModule('legends', legends)

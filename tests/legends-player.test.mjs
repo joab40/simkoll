@@ -29,20 +29,33 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
   const {default:handler}=await import('../api/points.js')
   const {createCoachToken}=await import('../server/coach-auth.js')
   const coach=createCoachToken({id:a,role:'head_coach'})
+  const assistant=createCoachToken({id:b,role:'coach'})
+  let granted=false, currentGameId, group='junior'
   let enabled=true,active=true,invites=[a,b],betaGroup=null,unavailable=false,accesses=0
   let profile=a,testProfile=false,terms=true
   const {stockholmDate}=await import('../server/profile-auth.js')
   const {planningMonday}=await import('../shared/weekly-planning.js')
   const today=stockholmDate(),monday=planningMonday(today)
-  const rows=new Map()
+  const rows=new Map(), audits=[]
   t.mock.method(globalThis,'fetch',async(resource,options={})=>{
     const url=new URL(resource)
     const table=url.pathname.split('/').at(-1)
+    if(table==='audit_logs'){
+      audits.push(JSON.parse(options.body))
+      return new Response(null,{status:201})
+    }
     if(table==='app_settings')return Response.json(enabled?[
       {setting_key:'module_swim_legends',setting_value:{scope:'groups',groupIds:['junior']}},
       {setting_key:'swim_legends_beta',setting_value:{groupId:betaGroup,profileIds:invites}},
     ]:[])
-    if(table==='coach_accounts')return Response.json([{id:a,role:'head_coach'}])
+    if(table==='coach_accounts')return Response.json([{id:url.searchParams.get('id').slice(3),navigation_assignment:{coach:{legends:granted}}}])
+    if(table==='profiles' && url.searchParams.get('id')?.startsWith('in.')){
+      for (const [key,value] of Object.entries({active:'eq.true',approval_status:'eq.approved',is_test_profile:'eq.false',terms_accepted_at:'not.is.null'})){
+        assert.equal(url.searchParams.get(key),value)
+      }
+      const id=url.searchParams.get('id').slice(4,-1)
+      return Response.json(terms && !testProfile && [a,b].includes(id)?[{id,training_group:group}]:[])
+    }
     if(table==='profile_sessions')return Response.json([{profile_id:profile}])
     if(table==='profiles')return Response.json([{id:profile,training_group:'junior',is_test_profile:testProfile,terms_accepted_at:terms?'2026-01-01':null}])
     if(table==='training_groups')return Response.json(active?[{id:'junior'}]:[])
@@ -68,23 +81,36 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
     if(unavailable)return Response.json({code:'42P01'},{status:404})
     const data=options.body && JSON.parse(options.body)
     const current=rows.get(profile)
+    const gameFilter=url.searchParams.get('training_state->>gameId')
     if(options.method==='POST') {
       assert.equal(data.profile_id,profile)
       if(current)return Response.json({code:'23505'},{status:409})
-      rows.set(profile,{...data,first_start:false,first_relay:false,training_since:monday,training_state:{},training_revision:0})
+      rows.set(profile,{...data,first_start:false,first_relay:false,training_since:monday,training_revision:0})
     } else {
       assert.equal(url.searchParams.get('profile_id'),'eq.'+profile)
+      if(gameFilter || ['PATCH','DELETE'].includes(options.method)){
+        const key=current?.training_state.gameId
+        if(gameFilter!==(key?'eq.'+key:'is.null'))return Response.json([])
+      }
+      if(options.method==='DELETE'){
+        assert.equal(options.headers.Prefer,'return=representation')
+        assert.equal(url.searchParams.get('select'),'profile_id')
+        if(!current || ['revision','training_revision','first_start','first_relay'].some(k=>url.searchParams.get(k)!=='eq.'+current[k]))return Response.json([])
+        rows.delete(profile)
+        return Response.json([{profile_id:profile}])
+      }
       if(options.method==='PATCH') {
         if(!current || (data.model && url.searchParams.get('revision')!=='eq.'+current.revision))return Response.json([])
         if(data.training_state && url.searchParams.get('training_revision')!=='eq.'+current.training_revision)return Response.json([])
         rows.set(profile,{...current,...data})
       }
     }
-    return Response.json(rows.has(profile)?[rows.get(profile)]:[])
+    const row=rows.get(profile)
+    return Response.json(row?[{...row,game_id:row.training_state.gameId??null}]:[])
   })
   async function call(body,player=profile,code='swim',cookie='simkoll_session=test'){
     const result={setHeader(){},status(s){this.code=s;return this},json(data){this.data=data}}
-    await handler({method:body?'POST':'GET',headers:{cookie,'x-simkoll-code':code},query:{legends:'true',player},body},result)
+    await handler({method:body?'POST':'GET',headers:{cookie,'x-simkoll-code':code},query:{legends:'true',player},body:body && {gameId:currentGameId,...body}},result)
     return result
   }
   assert.equal((await call(create,a,coach)).code,403)
@@ -103,7 +129,9 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
   assert.equal(accesses,0)
   assert.deepEqual((await call()).data,{player:null})
   const saved=(await call({...create,profileId:b,first_start:true})).data.player
-  assert.deepEqual(saved,{nickname:'Nami',model:create.model,revision:1,firstStart:false,firstRelay:false})
+  currentGameId=saved.gameId
+  assert.match(currentGameId,/^[a-f0-9-]{36}$/)
+  assert.deepEqual(saved,{nickname:'Nami',model:create.model,revision:1,firstStart:false,firstRelay:false,gameId:currentGameId})
   assert.deepEqual((await call()).data.player,saved)
   assert.equal((await call(create)).code,409)
   profile=b
@@ -161,6 +189,90 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
   assert.equal((await call()).code,503)
   unavailable=false
   assert.deepEqual((await call()).data.player,expected)
+
+  async function manage(tester,body,code=coach){
+    const result={setHeader(){},status(s){this.code=s;return this},json(data){this.data=data}}
+    await handler({method:body?'POST':'GET',headers:{'x-simkoll-code':code},query:{legends:'true',tester},body},result)
+    return result
+  }
+
+  await t.test('Only assigned coaches can inspect and confirm the current beta game',async()=>{
+    const snapshot=(await manage(a)).data.tester
+    assert.deepEqual(snapshot,{profileId:a,nickname:'Mira',gameId:currentGameId,revision:2,trainingRevision:6,firstStart:true,firstRelay:true})
+    const reset={action:'reset-player',confirmed:true,snapshot}
+    assert.equal((await call(reset)).code,403)
+    assert.equal((await manage(a,undefined,'swim')).code,403)
+    assert.equal((await manage(a,reset,'swim')).code,403)
+    assert.equal((await manage(a,reset,assistant)).code,403)
+    assert.equal((await manage(a,undefined,assistant)).code,403)
+    assert.equal((await manage(a,create)).code,400)
+    assert.equal((await manage(a,{...reset,confirmed:false})).code,400)
+    assert.equal((await manage(b,reset)).code,400)
+    assert.equal((await manage(a+'&x',reset)).code,400)
+    assert.equal((await manage(a,{...reset,snapshot:{...snapshot,gameId:'bad'}})).code,400)
+    for(const delta of [{revision:1},{trainingRevision:5},{firstStart:false},{firstRelay:false},{gameId:null}]){
+      assert.equal((await manage(a,{...reset,snapshot:{...snapshot,...delta}})).code,409)
+    }
+    group='senior'
+    assert.equal((await manage(a,reset)).code,400)
+    group='junior'
+    terms=false
+    assert.equal((await manage(a,reset)).code,400)
+    terms=true
+    active=false
+    assert.equal((await manage(a,reset)).code,400)
+    active=true
+    betaGroup=null
+    assert.equal((await manage(a,reset)).code,403)
+    invites=[b]
+    assert.equal((await manage(a,reset)).code,403)
+    invites=[a]
+    enabled=false
+    assert.equal((await manage(a,reset)).code,403)
+    enabled=true
+    assert.deepEqual((await call()).data.player,expected)
+    rows.set(b,{...rows.get(a),profile_id:b})
+    const other=structuredClone(rows.get(b))
+    granted=true
+    assert.deepEqual((await manage(a,reset,assistant)).data,{reset:true,profileId:a})
+    assert.deepEqual(rows.get(b),other)
+    assert.equal((await manage(a,reset)).code,409)
+    assert.deepEqual(audits,[{event_type:'swim_legends_reset',role:'coach',profile_id:a,status:'success',ip_hash:null,details:{coachAccountId:b}}])
+    assert.deepEqual((await manage(a)).data,{tester:null})
+    assert.deepEqual((await call()).data,{player:null})
+  })
+
+  await t.test('A fresh game restarts onboarding with the same Simkoll totals and rejects old tabs',async()=>{
+    const previous=currentGameId
+    currentGameId=undefined
+    const fresh=(await call(create)).data.player
+    currentGameId=fresh.gameId
+    assert.notEqual(currentGameId,previous)
+    assert.deepEqual(fresh,{...saved,gameId:currentGameId})
+    const {center}=(await call({action:'center'})).data
+    assert.equal(center.coins,1000)
+    assert.equal(center.areas.swim.energy,25)
+    assert.deepEqual(center.owned,[])
+    assert.deepEqual(center.gainz,{})
+    const snapshot=(await manage(a)).data.tester
+    for(const gameId of [previous,null]){
+      for(const payload of [update,buy,{action:'finish',event:'start'},{action:'center'}]){
+        assert.equal((await call({...payload,gameId})).code,409)
+      }
+      assert.equal((await manage(a,{action:'reset-player',confirmed:true,snapshot:{...snapshot,gameId}})).code,409)
+    }
+    assert.deepEqual((await call()).data.player,fresh)
+    // Saves from before this feature have no game ID.
+    delete rows.get(a).training_state.gameId
+    currentGameId=undefined
+    assert.equal((await call(update)).code,200)
+    betaGroup='junior'
+    invites=[]
+    const legacy=(await manage(a)).data.tester
+    assert.equal(legacy.gameId,null)
+    assert.equal((await manage(a,{action:'reset-player',confirmed:true,snapshot:legacy})).code,200)
+    assert.deepEqual((await call()).data,{player:null})
+  })
 })
 
 test('SQL 186 and 187 protect avatars and training, enforces one per profile and cascades deletions', {skip:!process.env.SIMKOLL_PGLITE_MODULE},async t=>{
@@ -196,7 +308,14 @@ test('SQL 186 and 187 protect avatars and training, enforces one per profile and
     await db.exec('reset role; set role '+role)
     await assert.rejects(db.exec('select * from swim_legends_players'),/permission denied/)
     await assert.rejects(update(),/permission denied/)
+    await assert.rejects(db.exec('delete from swim_legends_players'),/permission denied/)
   }
+  await db.exec('reset role; set role service_role')
+  const reset=()=>db.query("delete from swim_legends_players where profile_id=$1 and training_state->>'gameId' is null and revision=2 and training_revision=1 and not first_start and not first_relay returning profile_id",[a])
+  assert.deepEqual((await reset()).rows,[{profile_id:a}])
+  await insert(a,'Ny')
+  assert.deepEqual((await reset()).rows,[])
+  assert.deepEqual((await db.query('select nickname,training_state,revision,training_revision from swim_legends_players')).rows,[{nickname:'Ny',training_state:{},revision:1,training_revision:0}])
   await db.exec('reset role; delete from profiles')
   assert.deepEqual((await db.query('select * from swim_legends_players')).rows,[])
 })
