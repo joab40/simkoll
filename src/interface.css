@@ -106,8 +106,6 @@
   color: var(--teal);
   font-variant-numeric: tabular-nums;
 }
-.today-workout-summary .competition-day-total { flex: none; }
-.today-workout-summary .competition-day-heading h2 { font-size: clamp(21px, 2.8vw, 26px); }
 .competition-day-group > summary > strong { font-size: 15px; }
 .competition-day-group > summary > small { font-size: 13px; }
 .home .workout-meta span { font-size: 12px; }
@@ -121,10 +119,6 @@
   .coach-day-stats { justify-content: space-evenly; }
   .coach-day-stats > div { flex: 1; padding: 0 3px; font-size: 13px; }
   .coach-day-stats strong { font-size: 26px; }
-  .today-workout-summary .competition-day-heading { flex-direction: column; align-items: flex-start; gap: 10px; }
-  .today-workout-summary .competition-day-total { padding: 6px 10px; gap: 5px; }
-  .today-workout-summary .competition-day-total strong { font-size: 16px; }
-  .today-workout-summary .competition-day-total small { font-size: 13px; }
   .home-hero-carousel .mood-context-slot:empty, .mood-footer:empty { display: none; }
   .home-actions-carousel .start-card { padding: 20px; }
   .home-actions-carousel .start-card h2 { font-size: 23px; }
@@ -143,21 +137,5 @@
   .coach-day-picker svg { display: none; }
   .slide-choices button { padding-inline: 2px; }
 }
-
-.today-workout-summary .checkin-empty {
-  display: grid;
-  grid-template-columns: 26px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 7px;
-  padding: 11px 12px;
-  color: var(--muted);
-  font-size: 15px;
-}
-.today-workout-summary .checkin-empty small { grid-column: 2 / -1; font-size: 13px; }
-.today-workout-summary .checkin-empty strong { min-width: 0; overflow-wrap: anywhere; }
-.today-workout-summary .checkin-empty b { font-size: 18px; }
-.today-workout-summary details[open] > summary .show-names,
-.today-workout-summary details:not([open]) > summary .hide-names { display: none; }
-.today-workout-summary .competition-day-group > summary > small { color: var(--teal); font-weight: 700; }
 
 .feature-faq .faq-search { display: block; width: 100%; padding: 12px; margin-bottom: 14px; border-radius: 12px; border: 1px solid #b1ccc8; font-size: 16px; }

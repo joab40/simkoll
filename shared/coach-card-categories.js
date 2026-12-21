@@ -4,9 +4,9 @@ const CATEGORY_RANK = Object.keys(COACH_CATEGORY_LABELS)
 
 export const COACH_CARD_LABELS = Object.freeze({
   'competition-day': 'Dagens tävling',
-  'today-workouts': 'Pass och inriktning',
+  'today-workouts': 'Pass och incheckningar',
   'today-planning': 'Ska träna idag',
-  'today-completed': 'Har tränat idag',
+  'today-completed': 'Har simtränat',
   'today-other': 'Tävling, vila eller annan aktivitet',
   'today-unreported': 'Ingen incheckning idag',
   'today-pain': 'Rapporterad smärta idag',

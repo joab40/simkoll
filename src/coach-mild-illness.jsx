@@ -5,6 +5,7 @@ import { startVisiblePolling } from './visible-refresh.js'
 import { apiRequest } from './api-request.js'
 import { CoachCategorizedCard } from './coach-card-categories.jsx'
 import './coach-mild-illness.css'
+import { DayRow } from './coach-day.jsx'
 
 const dayLabel = date => new Date(`${date}T12:00:00Z`).toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm', day: 'numeric', month: 'short' })
 
@@ -20,24 +21,15 @@ export default function CoachMildIllnessCard({ summary, loading = false, error =
   return categoryId ? <CoachCategorizedCard id={categoryId}>{card}</CoachCategorizedCard> : card
 }
 
-function DayIllnessCard({ title, icon, tone, profiles, loading, error, onRetry, onOpenSwimmer }) {
-  const count = profiles.length
-  const partial = Boolean(error && count)
-  return <details className={`competition-day-group${count ? ` ${tone}` : ''}`}>
-    <summary>
-      <span aria-hidden="true">{icon}</span><strong>{title}</strong>
-      <b>{loading || (error && !count) ? '–' : partial ? `≥${count}` : count}</b>
-      <small>{loading ? 'Hämtar sjukdomskoll…' : partial ? 'Delvis underlag · Visa namn' : error ? 'Underlag saknas' : count ? 'Visa namn' : 'Inga rapporter'}</small>
-    </summary>
-    <div>
-      {profiles.map(profile => <article key={profile.id}>
-        <span aria-hidden="true">{profile.emoji || '🏊'}</span>
-        {onOpenSwimmer ? <button type="button" className="text-button" onClick={() => onOpenSwimmer(profile.id)}>{profile.displayName || profile.username || 'Simmare'} →</button> : profile.displayName}
-      </article>)}
-      {error && <small role="alert">{error}</small>}
-      {error && <button type="button" className="text-button" onClick={onRetry}>Försök igen</button>}
-    </div>
-  </details>
+function DayIllnessCard({ title, tone, profiles, loading, error, onRetry, onOpenSwimmer }) {
+  return <DayRow title={title} tone={tone} count={profiles.length} loading={loading} error={error}>
+    {profiles.map(profile => <article key={profile.id}>
+      <span aria-hidden="true">{profile.emoji || '🏊'}</span>
+      {onOpenSwimmer ? <button type="button" className="text-button" onClick={() => onOpenSwimmer(profile.id)}>{profile.displayName || profile.username || 'Simmare'} →</button> : profile.displayName}
+    </article>)}
+    {error && <small role="alert">{error}</small>}
+    {error && <button type="button" className="text-button" onClick={onRetry}>Försök igen</button>}
+  </DayRow>
 }
 
 export function TodayIllnessCards({ code, profiles, dayResponses, date, asOf, onOpenSwimmer, request = apiRequest }) {
@@ -62,7 +54,7 @@ export function TodayIllnessCards({ code, profiles, dayResponses, date, asOf, on
   const onRetry = () => setRevision(value => value + 1)
   const state = { loading, error, onRetry, onOpenSwimmer }
   return <React.Fragment key={date}>
-    <CoachCategorizedCard id="today-illness"><DayIllnessCard title="Rapporterad sjukdom" icon="🤒" tone="reported-sick" profiles={summary.sick} {...state} /></CoachCategorizedCard>
-    <CoachCategorizedCard id="today-symptoms"><DayIllnessCard title="Lite känningar" icon="🤧" tone="reported-mild" profiles={summary.mild} {...state} /></CoachCategorizedCard>
+    <CoachCategorizedCard id="today-illness"><DayIllnessCard title="Rapporterad sjukdom" tone="reported-sick" profiles={summary.sick} {...state} /></CoachCategorizedCard>
+    <CoachCategorizedCard id="today-symptoms"><DayIllnessCard title="Lite känningar" tone="reported-mild" profiles={summary.mild} {...state} /></CoachCategorizedCard>
   </React.Fragment>
 }

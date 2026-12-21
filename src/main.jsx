@@ -35,7 +35,8 @@ import { TrainingProfileSettings } from './training-profile-settings.jsx'
 import { PrivacyNotice } from './privacy-notice.jsx'
 import { goalCoverage } from './goal-coverage.js'
 import { createCoachInfoPreload } from './coach-info-preload.js'
-import { CoachCategorizedCard, CoachCategoryProvider, CoachCategoryLoadError, requestCoachCategory, useCoachCardCategories, useCoachCardVisible } from './coach-card-categories.jsx'
+import { DayIcon, DayRow } from './coach-day.jsx'
+import { cardVisible, CoachCategorizedCard, CoachCategoryProvider, CoachCategoryLoadError, requestCoachCategory, useCoachCardCategories, useCoachCardVisible } from './coach-card-categories.jsx'
 import CoachAccountList from './coach-account-list.jsx'
 import { competitionIncludesSwimmer } from '../shared/competition-participation.js'
 import { chatBackgroundUrl } from './chat-background.js'
@@ -2959,6 +2960,8 @@ function Coach(props) {
 
 function CoachView({ digestTarget, onDigestOpened, accountRole = 'coach', responses, profiles, pendingProfiles, onProfilesChange, coachActiveIds, code, loading, onLogout, onSwitchToSwimmer, onClear, messageTarget, onMessageTargetChange, onMessageTargetOpened, clubSettings }) {
   const feedbackCount = useFeedbackCount(code, accountRole === 'superadmin')
+  const categories = useCoachCardCategories()
+  const [editDayCategories, setEditDayCategories] = useState(false)
   const [view, setView] = useState('today')
   const [openFlightOverview, setOpenFlightOverview] = useState(false)
   const [focusedSwimmerId, setFocusedSwimmerId] = useState('')
@@ -2987,7 +2990,8 @@ function CoachView({ digestTarget, onDigestOpened, accountRole = 'coach', respon
   useEffect(() => { const open = () => setAssistantOpen(true); window.addEventListener('simkoll-assistant-open', open); return () => window.removeEventListener('simkoll-assistant-open', open) }, [])
   const [summaryDate, setSummaryDate] = useState(todayKey())
   const [summaryWorkoutDay, setSummaryWorkoutDay] = useState(null)
-  const summaryWorkouts = summaryWorkoutDay?.date === summaryDate && summaryWorkoutDay.code === code ? summaryWorkoutDay.workouts : []
+  const [workoutRetry, setWorkoutRetry] = useState(0)
+  const workoutDay = summaryWorkoutDay?.date === summaryDate && summaryWorkoutDay.code === code ? summaryWorkoutDay : null
   const [summaryPlanning, setSummaryPlanning] = useState({ plans: [], competitions: [] })
   const [groupChoice, setGroupChoice] = useState()
   const [availableGroups, setAvailableGroups] = useState([])
@@ -3160,9 +3164,9 @@ function CoachView({ digestTarget, onDigestOpened, accountRole = 'coach', respon
     }
     apiRequest(`/api/workouts?date=${summaryDate}`, code, { signal: request.signal })
       .then(data => apply(data.workouts || (data.workout ? [data.workout] : [])))
-      .catch(() => apply([]))
+      .catch(() => apply(null))
     return () => request.abort()
-  }, [code, summaryDate, view])
+  }, [code, summaryDate, view, workoutRetry])
   useEffect(() => {
     if (!code || !['today', 'swimmers'].includes(view)) return
     let active = true
@@ -3226,7 +3230,7 @@ function CoachView({ digestTarget, onDigestOpened, accountRole = 'coach', respon
           {coachProfile && <button type="button" onClick={() => openViewFromMenu('coach-profile')}>Mitt tränarkonto</button>}
           {['head_coach','superadmin'].includes(accountRole) && <button type="button" onClick={() => openViewFromMenu('coach-accounts')}>Tränarkonton</button>}<button type="button" onClick={onLogout}>Logga ut</button></div></details>
       </CoachHeader>
-      <div className="coach-content">
+      <div className="coach-content" data-day-mode={view === 'today' ? (editDayCategories ? 'edit' : 'overview') : undefined}>
         {noGroupTargets && !unassigned && !allGroupsSelected && <p role="status">Ditt förval saknar aktiva grupper. Välj ett nytt förval i gruppmenyn.</p>}
         <CoachShortcuts items={orderedOverviewItems.filter((item) => overviewVisible(item.key) && coachVisible(item.key))}
           view={view} onSelect={selectCoachView} pendingCount={visiblePending.length} goalReplyCount={goalReplyCount}
@@ -3256,9 +3260,19 @@ function CoachView({ digestTarget, onDigestOpened, accountRole = 'coach', respon
               {summaryDate === todayKey() ? 'aktiva profiler idag' : 'profiler med svar'}</div>
             <div><strong>{selectedDateResponses.length}</strong>svar</div>
           </div>
+          {categories?.canEdit && !categories.error && <button type="button" className="day-edit-categories"
+            aria-pressed={editDayCategories} onClick={() => setEditDayCategories(value => !value)}>
+            <DayIcon name="settings" />{editDayCategories ? 'Dölj kategorier' : 'Kortkategorier'}
+          </button>}
         </section>}
         {view === 'today' && <CoachCategorizedCard id="competition-day"><CompetitionDaySummary date={summaryDate} plans={summaryCompetitionPlans} responses={selectedDateResponses} profiles={groupFilteredProfiles} /></CoachCategorizedCard>}
-        {view === 'today' && <CoachCategorizedCard id="today-workouts"><TodayWorkoutSummary key={summaryDate + filterKey} workouts={summaryWorkouts.filter(filter.matchesActivity)} groups={groupOptions} hasCompetition={hasCompetitionOnSummaryDate} date={summaryDate} responses={selectedDateResponses} profiles={groupFilteredProfiles} code={code} onOpenSwimmer={coachVisible('swimmers') ? profileId => { setFocusedSwimmerId(profileId); setView('swimmers') } : undefined} /></CoachCategorizedCard>}
+        {view === 'today' && <CoachCategorizedCard id="today-workouts">
+          <TodayWorkoutSummary key={summaryDate + filterKey} date={summaryDate} responses={selectedDateResponses} profiles={groupFilteredProfiles}
+            code={code} groups={groupOptions} hasCompetition={hasCompetitionOnSummaryDate}
+            workouts={workoutDay?.workouts?.filter(filter.matchesActivity)} loading={!workoutDay}
+            onRetry={workoutDay?.workouts === null ? () => { setSummaryWorkoutDay(null); setWorkoutRetry(n => n + 1) } : undefined}
+            onOpenSwimmer={coachVisible('swimmers') ? profileId => { setFocusedSwimmerId(profileId); setView('swimmers') } : undefined} />
+        </CoachCategorizedCard>}
 
         {!currentViewAllowed ? null : loading ? <section className="empty-period"><span>≈</span><h2>Hämtar svar…</h2></section> : noGroupTargets && groupOnlyView ? (
           <header className="coach-module-heading"><div><h1>{navItem(view)?.label || 'Pushnotiser'}<ModuleHelp moduleKey={view} /></h1>
@@ -3366,7 +3380,11 @@ function CoachView({ digestTarget, onDigestOpened, accountRole = 'coach', respon
         ) : view === 'history' ? (
           <History responses={groupFilteredResponses} />
         ) : (
-          <>{view === 'today' && <><CoachCategorizedCard id="attendance"><AttendancePanel key={filterKey} groups={selectedOptions} code={code} profiles={groupFilteredProfiles} responses={selectedDateResponses} date={summaryDate} /></CoachCategorizedCard><CoachCategorizedCard id="lane-usage"><LaneUsagePanel key={`${code}:${summaryDate}`} code={code} date={summaryDate} /></CoachCategorizedCard></>}<PeriodOverview
+          <>{view === 'today' && <div className="day-pool-tools">
+            <CoachCategorizedCard id="attendance"><AttendancePanel key={filterKey} groups={selectedOptions} code={code} profiles={groupFilteredProfiles} responses={selectedDateResponses} date={summaryDate} /></CoachCategorizedCard>
+            <CoachCategorizedCard id="lane-usage"><LaneUsagePanel key={`${code}:${summaryDate}`} code={code} date={summaryDate} /></CoachCategorizedCard>
+          </div>}
+          <PeriodOverview dayView={view === 'today'}
             responses={selectedDateResponses}
             title={summaryDate === todayKey() ? 'Idag' : 'Vald dag'}
             profiles={groupFilteredProfiles}
@@ -3674,7 +3692,7 @@ function LaneAssignmentAssistantNewDraft({ code, profiles, onClose }) {
   return <div className="lane-planner-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onClose()}><section ref={plannerRef} className={`lane-planner-modal${fullScreen ? ' lane-planner-fullscreen' : ''}`} role="dialog" aria-modal="true" aria-labelledby="lane-planner-title"><div className="lane-planner-heading"><div><p className="eyebrow">Närvarande idag · {profiles.length} simmare</p><h2 id="lane-planner-title">Banindelning</h2></div><div className="lane-planner-heading-actions"><button type="button" className="secondary-button" onClick={toggleFullscreen}>{fullScreen || document.fullscreenElement ? '↙ Lämna fullskärm' : '⛶ Fullskärm'}</button><button type="button" className="text-button" onClick={onClose}>Stäng ×</button></div></div><div className="lane-planner-form"><label>Antal ordinarie banor<input type="number" min="1" max="20" value={lanes} onChange={(event) => { setLanes(event.target.value); setGenerated(false) }} /></label><label>Relevant distans<select value={distance} onChange={(event) => { setDistance(Number(event.target.value)); setGenerated(false) }}><option value="50">50 m · fart</option><option value="100">100 m</option><option value="200">200 m · längre serie</option><option value="400">400 m+</option></select></label><label>Snabb bana<select value={fastLane} onChange={(event) => { setFastLane(event.target.value); setGenerated(false) }}><option value="none">Ingen – jämna heat</option>{Array.from({ length: count }, (_, index) => <option key={index + 1} value={index + 1}>Bana {index + 1} – snabbaste gruppen</option>)}</select></label><label className="lane-extra-toggle"><span>Extra bana</span><input type="checkbox" checked={extraLane} onChange={(event) => { setExtraLane(event.target.checked); setGenerated(false); setPublished(false) }} /> Visa Bana X</label></div><p className="lane-planner-help">{loading ? 'Hämtar sparade tider…' : 'Snabbaste simmarna placeras först på bana 1, 2, 3 osv. Välj snabb bana om de ska samlas på samma bana.'}</p><button type="button" className="primary-button" onClick={create}>Skapa banfördelning →</button>{generated && <><div className="lane-planner-results">{assignments.map((lane, index) => <article key={index}><strong>{index === count ? 'Bana X' : `Bana ${index + 1}`}</strong>{lane.length ? lane.map((profile) => <span key={profile.id}><span>{profile.emoji} {profile.displayName}</span><small>{timeLabel(profile)}</small><select aria-label={`Flytta ${profile.displayName}`} value={laneMap[profile.id]} onChange={(event) => moveProfile(profile.id, event.target.value)}>{Array.from({ length: totalLanes }, (_, laneIndex) => <option key={laneIndex + 1} value={laneIndex + 1}>{laneIndex === count ? 'Bana X' : `Bana ${laneIndex + 1}`}</option>)}</select></span>) : <small>Tom</small>}</article>)}</div><div className="lane-planner-publish-actions"><button type="button" className="secondary-button" onClick={() => setPublished(true)}>Publicera banfördelning</button>{published && <span>Publicerad för närvarande grupp</span>}</div>{published && <section className="lane-published-view"><p className="eyebrow">Publicerad banfördelning</p><h3>Så här ser dagens upplägg ut</h3><div>{assignments.map((lane, index) => <article key={index}><strong>{index === count ? 'Bana X' : `Bana ${index + 1}`}</strong><small>{index === count ? 'Extra simmare' : 'Jämnt heat'}</small>{lane.length ? lane.map((profile) => <span key={profile.id}>{profile.emoji} {profile.displayName}</span>) : <em>Tom bana</em>}</article>)}</div></section>}</>}</section></div>
 }
 
-function TodayWorkoutSummary({ workouts: visible = [], groups, hasCompetition = false, date = todayKey(), responses = [], profiles = [], code, onOpenSwimmer }) {
+function TodayWorkoutSummary({ workouts: visible = [], loading, onRetry, groups, hasCompetition = false, date = todayKey(), responses = [], profiles = [], code, onOpenSwimmer }) {
   const [selected, setSelected] = useState(null)
   const [presentation, setPresentation] = useState(null)
   const focusLabel = (workout) => WORKOUT_FOCUSES.find(([value]) => value === workout.focus)?.[1] || workout.focus || 'Träningspass'
@@ -3689,37 +3707,42 @@ function TodayWorkoutSummary({ workouts: visible = [], groups, hasCompetition = 
   const otherResponses = participants.filter(({ item }) => item.type !== 'sick' && !intending.some((entry) => entry.profile.id === item.profileId) && !completed.some((entry) => entry.profile.id === item.profileId))
   const answeredIds = new Set(latestByProfile.keys())
   const notReported = profiles.filter((profile) => !answeredIds.has(profile.id))
+  const categories = useCoachCardCategories()
   const rows = [
-    { id: 'today-planning', title: 'Ska träna idag', items: intending, icon: '→', tone: 'planned', detail: ({ item }) => item.activityType === 'strength' ? 'Planerad styrketräning' : 'Planerat simpass' },
-    { id: 'today-completed', title: 'Har tränat idag', items: completed, icon: '✓', tone: 'done', detail: ({ item }) => item.lateEntry ? 'Efterregistrerat' : item.activityType === 'swim' ? 'Simträning rapporterad' : 'Träning rapporterad' },
-    { id: 'today-other', title: 'Tävling, vila eller annan aktivitet', items: otherResponses, icon: 'ℹ', tone: 'other', detail: ({ item }) => item.competition ? (item.type === 'after' ? 'Har tävlat idag' : 'Ska tävla idag') : item.type === 'rest' ? 'Har anmält vila' : item.activityType ? `${activityLabel(item.activityType)} · räknas inte som simpass` : item.type === 'before' ? 'Ska träna · simpass ej bekräftat' : 'Aktivitet ej angiven' },
-    { id: 'today-unreported', title: 'Ingen incheckning idag', items: notReported.map((profile) => ({ profile, item: null })), icon: '…', tone: 'not-reported', detail: () => 'Ej rapporterat' },
-    { id: 'today-pain', title: 'Rapporterad smärta', items: dayPainReports(responses, profileById, date), icon: '🩹', tone: 'reported-pain',
+    { id: 'today-planning', title: 'Ska träna', items: intending, tone: 'planned', detail: ({ item }) => item.activityType === 'strength' ? 'Planerad styrketräning' : 'Planerat simpass' },
+    { id: 'today-completed', title: 'Har simtränat', items: completed, tone: 'done', detail: ({ item }) => item.lateEntry ? 'Efterregistrerat' : item.activityType === 'swim' ? 'Simträning rapporterad' : 'Träning rapporterad' },
+    { id: 'today-other', title: 'Tävling, vila eller annan aktivitet', items: otherResponses, tone: 'other', detail: ({ item }) => item.competition ? (item.type === 'after' ? 'Har tävlat' : 'Ska tävla') : item.type === 'rest' ? 'Har anmält vila' : item.activityType ? `${activityLabel(item.activityType)} · räknas inte som simpass` : item.type === 'before' ? 'Ska träna · simpass ej bekräftat' : 'Aktivitet ej angiven' },
+    { id: 'today-unreported', title: 'Ingen incheckning', items: notReported.map((profile) => ({ profile, item: null })), tone: 'not-reported', detail: () => 'Ej rapporterat' },
+  ]
+  const pain = { id: 'today-pain', title: 'Rapporterad smärta', items: dayPainReports(responses, profileById, date), tone: 'reported-pain',
       detail: ({ answers }) => answers.map(answer => <span className="day-pain-answer" key={answer.id}>
         <strong>{answer.type === 'before' ? 'Före' : 'Efter'}{answer.trainingSlot === 'morning_swim' ? ' · morgon' : answer.trainingSlot === 'afternoon_swim' ? ' · em/kväll' : ''}</strong>
         {painSummary(answer.pain)}
-      </span>) },
-  ]
-  const dayLabel = new Date(`${date}T12:00:00`).toLocaleDateString('sv-SE', { weekday: 'long', day: 'numeric', month: 'long' })
-  return <section className="today-workout-summary coach-card">
-    <div className="competition-day-heading"><div><p className="eyebrow">{dayLabel}</p><h2>Pass och incheckningar</h2>{!visible.length && <small>{hasCompetition ? 'Inget simpass upplagt · tävlingsläget visas ovan' : 'Ingen träningsplanering upplagd för dagen'}</small>}</div><span className="competition-day-total"><strong>{latestByProfile.size}</strong><small>{latestByProfile.size === 1 ? 'profil har svarat' : 'profiler har svarat'}</small></span></div>
+      </span>) }
+  const renderRow = row => <CoachCategorizedCard key={row.id} id={row.id} footerOutside>
+    <DayRow title={row.title} tone={row.tone} count={row.items.length}>
+      {row.items.map(entry => <article key={entry.profile.id}>
+        <span aria-hidden="true">{entry.profile.emoji || '🏊'}</span>
+        {onOpenSwimmer
+          ? <button type="button" className="text-button" onClick={() => onOpenSwimmer(entry.profile.id)}>{entry.profile.displayName} →</button>
+          : <strong>{entry.profile.displayName}</strong>}
+        <small>{row.detail(entry)}</small>
+      </article>)}
+    </DayRow>
+  </CoachCategorizedCard>
+  const showHealth = ['today-pain', 'today-illness', 'today-symptoms'].some(id => cardVisible(categories, id))
+  return <section className="today-workout-summary coach-card" aria-label="Pass och incheckningar">
     <div className="competition-day-groups">
-      {rows.map((row) => {
-        const heading = <><span aria-hidden="true">{row.icon}</span><strong>{row.title}</strong><b>{row.items.length}</b></>
-        return <CoachCategorizedCard key={row.id} id={row.id} footerOutside>
-          {row.items.length ? <details className={`competition-day-group ${row.tone}`}>
-            <summary>{heading}<small className="show-names">Visa namn ↓</small><small className="hide-names">Dölj namn ↑</small></summary>
-            <div>{row.items.map((entry) => <article key={entry.profile.id}>
-              <span>{entry.profile.emoji || '🏊'}</span>
-              {row.id === 'today-pain' && onOpenSwimmer
-                ? <button type="button" className="text-button" onClick={() => onOpenSwimmer(entry.profile.id)}>{entry.profile.displayName} →</button>
-                : <strong>{entry.profile.displayName}</strong>}
-              <small>{row.detail(entry)}</small>
-            </article>)}</div>
-          </details> : <div className={`competition-day-group checkin-empty ${row.tone}`}>{heading}<small>{row.id === 'today-pain' ? 'Inga rapporter' : 'Inga simmare'}</small></div>}
-        </CoachCategorizedCard>
-      })}
-      <TodayIllnessCards code={code} profiles={profiles} dayResponses={responses} date={date} asOf={todayKey()} onOpenSwimmer={onOpenSwimmer} />
+      {rows.some(row => cardVisible(categories, row.id)) && <section className="day-column">
+        <header><h2>Incheckningar</h2><span className="day-participation">{latestByProfile.size} av {profiles.length} har svarat</span></header>
+        {rows.map(renderRow)}
+      </section>}
+      {showHealth && <section className="day-column">
+        <header><h2>Hälsosignaler</h2></header>
+        {renderRow(pain)}
+        <TodayIllnessCards code={code} profiles={profiles} dayResponses={responses} date={date} asOf={todayKey()} onOpenSwimmer={onOpenSwimmer} />
+        <p className="day-health-note">En simmare kan ha tränat och samtidigt rapporterat besvär.</p>
+      </section>}
     </div>
     {visible.length ? <>
       <div className="today-workout-list-heading">
@@ -3727,7 +3750,9 @@ function TodayWorkoutSummary({ workouts: visible = [], groups, hasCompetition = 
         <button type="button" className="secondary-button" aria-haspopup="dialog"
           onClick={() => setPresentation(visible)}><span aria-hidden="true">⛶ </span>Presentera pass</button>
       </div>
-      <div className="today-workout-summary-list">{visible.map((workout) => <button type="button" className="today-workout-summary-item" key={workout.id} onClick={() => setSelected(workout)}><span className="today-workout-focus">{focusLabel(workout)}</span><strong>{workout.title || 'Träningspass'}</strong><small>{[workout.distanceMeters ? `${Number(workout.distanceMeters).toLocaleString('sv-SE')} m` : '', workout.durationMinutes ? `${workout.durationMinutes} min` : '', workout.timeOfDay === 'morning' ? 'Morgon' : workout.timeOfDay === 'afternoon' ? 'Eftermiddag / kväll' : 'Tid ej angiven'].filter(Boolean).join(' · ') || 'Öppna passet'}</small><b>→</b></button>)}</div></> : <small className="competition-day-note">Svarslistan visar bara simmare i valda grupper. Tävling, vila, sjukdom och annan aktivitet hålls isär från rapporterad simträning.</small>}
+      <div className="today-workout-summary-list">{visible.map((workout) => <button type="button" className="today-workout-summary-item" key={workout.id} onClick={() => setSelected(workout)}><span className="today-workout-focus">{focusLabel(workout)}</span><strong>{workout.title || 'Träningspass'}</strong><small>{[workout.distanceMeters ? `${Number(workout.distanceMeters).toLocaleString('sv-SE')} m` : '', workout.durationMinutes ? `${workout.durationMinutes} min` : '', workout.timeOfDay === 'morning' ? 'Morgon' : workout.timeOfDay === 'afternoon' ? 'Eftermiddag / kväll' : 'Tid ej angiven'].filter(Boolean).join(' · ') || 'Öppna passet'}</small><b>→</b></button>)}</div></> : <div className="day-workout-empty" role="status"><DayIcon name="other" />
+        {loading ? 'Hämtar pass…' : onRetry ? <>Kunde inte hämta dagens pass. <button type="button" className="text-button" onClick={onRetry}>Försök igen</button></>
+          : hasCompetition ? 'Inget simpass planerat på tävlingsdagen.' : 'Inga pass planerade för dagen.'}</div>}
     {presentation && <WorkoutPresentation workouts={presentation} date={date} groups={groups} onClose={() => setPresentation(null)} />}
     {selected && <div className="workout-preview-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setSelected(null) }}><section className="workout-preview-modal" role="dialog" aria-modal="true" aria-labelledby="today-workout-title"><button type="button" className="workout-preview-close" onClick={() => setSelected(null)} aria-label="Stäng">×</button><p className="eyebrow">{focusLabel(selected)}</p><h2 id="today-workout-title">{selected.title || 'Träningspass'}</h2><WorkoutMeta workout={selected} /><WorkoutContent content={selected.content} />{selected.note && <aside><strong>Kommentar från tränaren</strong>{selected.note}</aside>}</section></div>}
   </section>
@@ -6378,11 +6403,21 @@ function Swimmers({ availableGroups, profiles, pendingProfiles, onProfilesChange
   )
 }
 
-function PeriodOverview({ responses, profiles, title, periodLabel, showDays, weekStart, feelingComparison, checkinComparison, hideComments = false }) {
+function PeriodOverview({ dayView = false, responses, profiles, title, periodLabel, showDays, weekStart, feelingComparison, checkinComparison, hideComments = false }) {
   const [selectedFeeling, setSelectedFeeling] = useState(null)
   const [selectedMetric, setSelectedMetric] = useState(null)
   useEffect(() => { setSelectedMetric(null); setSelectedFeeling(null) }, [periodLabel])
   const metricSummaries = useMemo(() => Object.fromEntries(['feeling', 'rpe', 'pass', 'setup'].map((key) => [key, coachMetricDetails(key, responses, profiles)])), [responses, profiles])
+  function metricCard(key, description, helpTerm) {
+    const { metric, entries, average } = metricSummaries[key]
+    const empty = dayView && !entries.length
+    const score = dayView ? average.replace('.', ',') : average
+    return <Stat categoryId={`checkin-${key}`} title={metric.title} helpTerm={helpTerm}
+      value={empty ? '–' : `${score} / ${metric.max}`}
+      note={empty ? 'Inga svar ännu' : `${entries.length} svar${description}`}
+      trend={<CoachCheckinTrend comparison={checkinComparison} metric={key} />}
+      onOpen={empty ? undefined : () => setSelectedMetric(key)} />
+  }
   const profileById = useMemo(() => new Map((profiles || []).map((profile) => [profile.id, profile])), [profiles])
   const distribution = useMemo(() => FEELINGS.map((feeling) => ({
     ...feeling,
@@ -6398,17 +6433,20 @@ function PeriodOverview({ responses, profiles, title, periodLabel, showDays, wee
   const signalFor = (item) => item.raceConcern === 'sick_or_pain' ? '⚠️ Sjuk eller ont inför tävling' : item.type === 'sick' ? '🤒 Känner sig sjuk' : item.type === 'rest' ? '⏸️ Tränar inte idag' : item.body <= 2 ? `Kroppen ${item.body}/5` : item.feeling <= 2 ? `Känsla ${item.feeling}/5` : ''
 
   if (!responses.length && !feelingComparison) {
-    return <EmptyPeriod title={title} periodLabel={periodLabel} />
+    return dayView ? <p className="day-no-answers">När simmarna har svarat visas gruppens snitt här.</p> : <EmptyPeriod title={title} periodLabel={periodLabel} />
   }
 
   return (
     <>
-      <div className="period-heading"><div><p className="eyebrow">{periodLabel}</p><h2>{title}</h2></div><div className="big-count"><strong>{anonymousCount}</strong><span>anonyma svar</span></div></div>
+      {dayView ? <div className="day-results-heading">
+        <h2>Gruppens snitt</h2>
+        {anonymousCount > 0 && <span>{anonymousCount} {anonymousCount === 1 ? 'anonymt svar' : 'anonyma svar'}</span>}
+      </div> : <div className="period-heading"><div><p className="eyebrow">{periodLabel}</p><h2>{title}</h2></div><div className="big-count"><strong>{anonymousCount}</strong><span>anonyma svar</span></div></div>}
       <section className="stats-grid">
-        <Stat categoryId="checkin-feeling" title="Gruppens känsla" helpTerm="Känsla" value={`${metricSummaries.feeling.average} / 5`} note={`${metricSummaries.feeling.entries.length} svar · alla incheckningar`} trend={<CoachCheckinTrend comparison={checkinComparison} metric="feeling" />} onOpen={() => setSelectedMetric('feeling')} />
-        <Stat categoryId="checkin-rpe" title="Upplevd ansträngning" helpTerm="RPE" value={`${metricSummaries.rpe.average} / 10`} note={`${metricSummaries.rpe.entries.length} svar efter träning`} trend={<CoachCheckinTrend comparison={checkinComparison} metric="rpe" />} onOpen={() => setSelectedMetric('rpe')} />
-        <Stat categoryId="checkin-pass" title="Passet" value={`${metricSummaries.pass.average} / 5`} note={`${metricSummaries.pass.entries.length} svar · simmarnas betyg`} trend={<CoachCheckinTrend comparison={checkinComparison} metric="pass" />} onOpen={() => setSelectedMetric('pass')} />
-        <Stat categoryId="checkin-setup" title="Upplägget" value={`${metricSummaries.setup.average} / 5`} note={`${metricSummaries.setup.entries.length} svar · hur det fungerade`} trend={<CoachCheckinTrend comparison={checkinComparison} metric="setup" />} onOpen={() => setSelectedMetric('setup')} />
+        {metricCard('feeling', ' · alla incheckningar', 'Känsla')}
+        {metricCard('rpe', ' efter träning', 'RPE')}
+        {metricCard('pass', ' · simmarnas betyg')}
+        {metricCard('setup', ' · hur det fungerade')}
       </section>
       {selectedMetric && <CoachMetricDetails key={selectedMetric} metricKey={selectedMetric} responses={responses} profiles={profiles} periodLabel={periodLabel} onClose={() => setSelectedMetric(null)} />}
 

@@ -22,14 +22,6 @@
 .pain-rating input::-webkit-slider-thumb { appearance: none; width: 25px; height: 25px; background: white; border: 4px solid #144653; border-radius: 50%; }
 .pain-rating input::-moz-range-thumb { width: 18px; height: 18px; background: white; border: 4px solid #144653; border-radius: 50%; }
 
-.competition-day-group.reported-pain:not(.checkin-empty) { background: #fff3ea; border-color: #efc5aa; }
-.competition-day-group.reported-pain > summary > b { background: #a63c16; color: white; border-radius: 20px; padding: 1px 9px; }
 .reported-pain .day-pain-answer { display: block; color: #354e53; }
 .day-pain-answer + .day-pain-answer { margin-top: 8px; }
 .day-pain-answer strong { display: block; margin-bottom: 2px; }
-.today-workout-summary { container-type: inline-size; }
-@container (min-width: 960px) {
-  .today-workout-summary .competition-day-groups:has(> :nth-child(7):last-child) { grid-template-columns: repeat(12, minmax(0, 1fr)); }
-  .today-workout-summary .competition-day-groups:has(> :nth-child(7):last-child) > * { grid-column: span 3; }
-  .today-workout-summary .competition-day-groups:has(> :nth-child(7):last-child) > :nth-child(-n+3) { grid-column: span 4; }
-}

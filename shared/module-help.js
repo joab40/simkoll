@@ -68,7 +68,7 @@ export const COACH_HELP = {
   ...Object.fromEntries(Object.entries(CLUB_MODULES).map(([key,title]) => [key, {title, answer:MODULE_HELP[key]}])),
   today: view('Gruppens läge',
     'Få en snabb bild av hur gruppen mår idag.',
-    'Välj datum för att se incheckningar och svar efter träningen. Byt grupper i toppmenyn för att se vilka simmare som behöver följas upp.'),
+    'Välj datum och byt grupp i toppmenyn. Öppna en rad med pil under Incheckningar eller Hälsosignaler för att se namn. Gruppens snitt bygger på svar, så en simmare kan bidra flera gånger.'),
   'control-panel': view('Veckan',
     'Jämför veckans planerade pass med vad simmarna har genomfört.',
     'Bläddra med pilarna för att byta vecka. Titta på närvaro och incheckningar för att se hur träningen har fungerat i de valda grupperna.'),
