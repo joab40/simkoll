@@ -59,23 +59,58 @@ async function requireTalkProfile(setting, profileId) {
   requireModule('talks', setting, profile?.training_group)
 }
 
-async function loadGoals(profileId = null, { includeOwners = false, includeArchived = false } = {}) {
-  const filter = profileId ? `&profile_id=eq.${profileId}` : ''
-  const archiveFilter = includeArchived ? '' : '&archived_at=is.null'
+async function readGoals(profileId, { includeOwners, includeArchived }) {
+  const filter = profileId ? `&profile_id=eq.${encodeURIComponent(profileId)}` : ''
   const select = includeOwners ? '*,owner:profiles!development_goals_profile_id_fkey(display_name,emoji)' : '*'
-  const goalsResult = await supabaseRequest(`development_goals?select=${select}${filter}${archiveFilter}&order=updated_at.desc`)
-  if (!goalsResult.ok) throw new Error(`Goals GET failed: ${goalsResult.status} ${await goalsResult.text()}`)
-  const goals = await goalsResult.json()
-  if (!goals.length) return []
-  const updatesResult = await supabaseRequest(`goal_updates?goal_id=in.(${goals.map((goal) => goal.id).join(',')})&select=*&order=created_at.desc`)
-  if (!updatesResult.ok) throw new Error(`Goal updates GET failed: ${updatesResult.status}`)
-  const updates = await updatesResult.json()
-  return Promise.all(goals.map(async (goal) => {
+  const read = archiveFilter => supabaseRequest(`development_goals?select=${select}${filter}${archiveFilter}&order=updated_at.desc`)
+  let result = await read(includeArchived ? '' : '&archived_at=is.null')
+  if (profileId && result.status === 400) {
+    // Older installations can lack SQL 155. Keep the session filter in both
+    // queries and check the returned rows before loading any media or replies.
+    const error = await result.json().catch(() => null)
+    if (error?.code === '42703' && /\barchived_at\b/.test(error.message)) result = await read('')
+  }
+  if (!result.ok) throw new Error(`Goals GET failed: ${result.status}`)
+  const rows = await result.json()
+  return rows.filter(row => (!profileId || row.profile_id === profileId) && (includeArchived || !row.archived_at))
+}
+
+async function readGoalUpdates(goals) {
+  // Bound the URL length even when a coach opens the club's entire archive.
+  const updates = []
+  for (let offset = 0; offset < goals.length; offset += 80) {
+    const ids = goals.slice(offset, offset + 80).map(goal => encodeURIComponent(goal.id))
+    const result = await supabaseRequest(`goal_updates?goal_id=in.(${ids.join(',')})&select=*&order=created_at.desc`)
+    if (!result.ok) throw new Error(`Goal updates GET failed: ${result.status}`)
+    updates.push(...await result.json())
+  }
+  return updates
+}
+
+async function loadGoals(profileId, options = {}) {
+  let rows
+  try {
+    rows = await readGoals(profileId, options)
+  } catch (error) {
+    console.error('Development goal list unavailable', error.message)
+    throw Object.assign(new Error('Kunde inte hämta utvecklingsmålen. Försök igen.'), { status: 502 })
+  }
+  let updates = []
+  let updatesUnavailable = false
+  try {
+    updates = await readGoalUpdates(rows)
+  } catch (error) {
+    if (!profileId) throw error
+    console.error('Swimmer goal replies unavailable', error.message)
+    updatesUnavailable = true
+  }
+  const goals = await Promise.all(rows.map(async goal => {
     const [image, poster] = await Promise.all([goalImageUrl(goal).catch(() => null), signedGoalVideo(goal, true).catch(() => null)])
     const mapped = mapGoal(goal, updates, image, poster)
-    if (includeOwners && goal.owner) mapped.owner = { displayName: goal.owner.display_name, emoji: goal.owner.emoji }
+    if (options.includeOwners && goal.owner) mapped.owner = { displayName: goal.owner.display_name, emoji: goal.owner.emoji }
     return mapped
   }))
+  return updatesUnavailable ? { goals, updatesUnavailable } : { goals }
 }
 
 async function findGoal(id, profileId = null) {
@@ -163,11 +198,11 @@ export default async function handler(request, response) {
         const includeOwners = request.query?.owners === 'true'
         const includeArchived = request.query?.includeArchived === 'true'
         if (includeOwners || includeArchived) response.setHeader('Cache-Control', 'private, no-store')
-        return sendJson(response, 200, { goals: await loadGoals(null, { includeOwners, includeArchived }) })
+        return sendJson(response, 200, await loadGoals(null, { includeOwners, includeArchived }))
       }
       const profile = await getSessionProfile(request)
-      if (!profile) return sendJson(response, 403, { error: 'Mål visas bara för inloggade profiler.' })
-      return sendJson(response, 200, { goals: await loadGoals(profile.id) })
+      if (!profile?.id) return sendJson(response, 403, { error: 'Mål visas bara för inloggade profiler.' })
+      return sendJson(response, 200, await loadGoals(profile.id))
     }
 
     if (request.method === 'POST' && role === 'coach') {

@@ -184,3 +184,71 @@ test('swimmer GET ignores requested profile and signs images only for session pr
   assert.equal(result.data.goals[0].owner, undefined)
   assert.equal(signed, 1)
 })
+
+function swimmerList(read) {
+  globalThis.fetch = async url => {
+    const { pathname, searchParams } = new URL(url)
+    if (pathname.endsWith('/profile_sessions')) return json([{ profile_id: profileId }])
+    if (pathname.endsWith('/profiles')) return json([{ id: profileId }])
+    return read(pathname.split('/').at(-1), searchParams)
+  }
+  return call(null, 'fixture-swimmer', { method: 'GET', headers: {
+    'x-simkoll-code': 'fixture-swimmer', cookie: 'simkoll_session=fixture',
+  } })
+}
+
+test('swimmer can still read their own current goals if the archive column is unavailable', async () => {
+  const calls = []
+  const result = await swimmerList((table, query) => {
+    calls.push(table)
+    if (table === 'development_goals') {
+      assert.equal(query.get('profile_id'), 'eq.' + profileId)
+      if (query.has('archived_at')) return json({ code: '42703', message: 'column development_goals.archived_at does not exist' }, 400)
+      return json([{ id: 'hidden', profile_id: profileId, archived_at: '2026-10-12' },
+        { id: 'current', profile_id: profileId }, { id: 'other', profile_id: 'another' }])
+    }
+    assert.equal(query.get('goal_id'), 'in.(current)')
+    return json([{ id: 'reply', goal_id: 'current', content: 'Bra jobbat' }])
+  })
+  assert.equal(result.code, 200)
+  assert.deepEqual(calls, ['development_goals', 'development_goals', 'goal_updates'])
+  assert.deepEqual(result.data.goals.map(goal => goal.id), ['current'])
+  assert.equal(result.data.goals[0].updates[0].content, 'Bra jobbat')
+})
+
+test('swimmer can read goals and retry missing replies without marking them read', async () => {
+  const result = await swimmerList(table => table === 'development_goals'
+    ? json([{ id: 'current', profile_id: profileId }])
+    : json({ message: 'private error text' }, 503))
+  assert.equal(result.code, 200)
+  assert.equal(result.data.goals[0].id, 'current')
+  assert.equal(result.data.updatesUnavailable, true)
+  assert.equal(JSON.stringify(result.data).includes('private error text'), false)
+})
+
+test('swimmer goal read failure is distinct from an empty goal list and does not expose database details', async () => {
+  let total = 0
+  const result = await swimmerList(() => {
+    total++
+    return json({ code: '42501', message: 'private error text' }, 403)
+  })
+  assert.equal(result.code, 502)
+  assert.equal(total, 1)
+  assert.equal(result.data.goals, undefined)
+  assert.equal(JSON.stringify(result.data).includes('private error text'), false)
+})
+
+test('swimmer with a long goal history gets replies in bounded, profile-filtered requests', async () => {
+  const rows = Array.from({ length: 225 }, (_, index) => ({ id: 'goal-' + index, profile_id: profileId }))
+  const requested = []
+  const result = await swimmerList((table, query) => {
+    if (table === 'development_goals') return json(rows)
+    const ids = query.get('goal_id').slice(4, -1).split(',')
+    requested.push(...ids)
+    assert.ok(ids.length <= 80)
+    return json(ids.map(goal_id => ({ id: goal_id + '-reply', goal_id })))
+  })
+  assert.equal(result.code, 200)
+  assert.deepEqual(requested, rows.map(row => row.id))
+  assert.equal(result.data.goals.at(-1).updates[0].id, 'goal-224-reply')
+})

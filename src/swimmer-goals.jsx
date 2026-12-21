@@ -1,3 +1,4 @@
+import { useSwimmerData } from './use-swimmer-data.js'
 import React, { useEffect, useRef, useState } from 'react'
 import { apiRequest } from './api-request.js'
 import { GoalAnalysisImage } from './goal-creation-tools.jsx'
@@ -61,7 +62,7 @@ function GoalMessages({ updates }) {
   </section>
 }
 
-function DevelopmentGoal({ code, goal, visible, reload, draft, setDraft }) {
+function DevelopmentGoal({ code, goal, visible, reload, draft, setDraft, updatesUnavailable }) {
   const [open, setOpen] = useState(false)
   const [sending, setSending] = useState(false)
   const [error, setError] = useState('')
@@ -95,7 +96,7 @@ function DevelopmentGoal({ code, goal, visible, reload, draft, setDraft }) {
         <b>Nästa steg</b><span>{goal.nextStep}</span>
       </span>}
       {!open && <span className="goal-card-action">
-        {complete ? 'Visa mål' : 'Läs och svara'}
+        {complete || updatesUnavailable ? 'Visa mål' : 'Läs och svara'}
         {updates.length > 0 && <span> · {updates.length} svar</span>}
         {goal.hasVideo ? ' · Video' : goal.hasImage ? ' · Bild' : ''}
         {draft.trim() ? ' · Utkast' : ''}
@@ -106,7 +107,7 @@ function DevelopmentGoal({ code, goal, visible, reload, draft, setDraft }) {
       {complete && goal.nextStep && <p><strong>Nästa steg</strong> {goal.nextStep}</p>}
       {visible && <GoalAnalysisImage goal={goal} code={code} />}
       <GoalMessages updates={updates} />
-      {!complete && <form onSubmit={send} className="goal-reply">
+      {!complete && !updatesUnavailable && <form onSubmit={send} className="goal-reply">
         <label>Mitt svar till tränarna
           <span>Bara du och tränarna ser ditt svar.</span>
           <textarea maxLength={1000} rows={3} value={draft} disabled={sending} placeholder="Hur går det? Vad vill du fråga om?"
@@ -174,33 +175,13 @@ function GoalProgram({ training, assignment, code, reload, StrengthRunner }) {
   </details>
 }
 
-// A failed refresh should leave existing forms and any unsent text in place.
-function useSwimmerData(url, code, onLoaded) {
-  const [data, setData] = useState(null)
-  const [failed, setFailed] = useState(false)
-  const pending = useRef(null)
-  const reload = async () => {
-    pending.current?.abort()
-    const controller = new AbortController()
-    pending.current = controller
-    setFailed(false)
-    try {
-      const result = await apiRequest(url, code, { signal: controller.signal })
-      if (controller.signal.aborted) return
-      setData(result)
-      onLoaded?.(result)
-    } catch { if (!controller.signal.aborted) setFailed(true) }
-  }
-  useEffect(() => {
-    reload()
-    return () => pending.current?.abort()
-  }, [code, url])
-  return { data, failed, reload }
-}
-
 function LoadingState({ resource, label }) {
   if (resource.failed) return <div role="alert" className="goal-notice">
-    Kunde inte hämta {label}. <button type="button" onClick={resource.reload}>Försök igen</button>
+    Kunde inte hämta {label}.{' '}
+    {resource.status === 401 || resource.status === 403
+      ? 'Kontrollera att du är inloggad på din profil.'
+      : resource.status >= 500 && `Serverfel (${resource.status}).`}{' '}
+    <button type="button" onClick={resource.reload}>Försök igen</button>
   </div>
   if (!resource.data) return <p className="goal-notice" role="status">Hämtar {label}…</p>
   return null
@@ -223,7 +204,7 @@ export default function MyGoals({ code, profileId, onTrainingChange, setNewGoals
     return () => window.removeEventListener('beforeunload', warn)
   }, [hasDraft])
   useEffect(() => {
-    if (view !== 'current' || !development.data) return
+    if (view !== 'current' || !development.data || development.data.updatesUnavailable) return
     const ids = development.data.goals
       .filter(goal => !goal.swimmerSeenAt && !goal.archivedAt && goal.status !== 'complete' && !viewed.current.has(goal.id))
       .map(goal => goal.id)
@@ -246,7 +227,7 @@ export default function MyGoals({ code, profileId, onTrainingChange, setNewGoals
     ['programs', 'Program', assignments.length],
   ]
   const card = (goal, visible) => <DevelopmentGoal key={goal.id} goal={goal} code={code} visible={visible}
-    reload={development.reload} draft={drafts[goal.id] || ''}
+    updatesUnavailable={development.data?.updatesUnavailable} reload={development.reload} draft={drafts[goal.id] || ''}
     setDraft={text => setDrafts(previous => ({ ...previous, [goal.id]: text }))} />
 
   return <div className={'swimmer-goals theme-' + theme}>
@@ -273,6 +254,9 @@ export default function MyGoals({ code, profileId, onTrainingChange, setNewGoals
       </button>)}
     </div>
     {view !== 'programs' && <LoadingState resource={development} label="utvecklingsmål" />}
+    {view !== 'programs' && development.data?.updatesUnavailable && !development.failed && <div role="alert" className="goal-notice">
+      Målen visas, men svaren kunde inte hämtas. <button type="button" onClick={development.reload}>Hämta svar igen</button>
+    </div>}
     <section hidden={view !== 'current'} aria-label="Aktuella utvecklingsmål">
       {current.map(goal => card(goal, view === 'current'))}
       {development.data && !current.length && <div className="goal-empty">
