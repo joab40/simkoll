@@ -60,3 +60,9 @@
 .sl-race-foot { margin:18px 0 8px; font-size:14px; }
 .sl-race-foot label { display:flex; align-items:center; cursor:pointer; font:inherit; gap:6px; color:white; }
 .sl-race-foot input { width:20px; height:20px; accent-color:#39dcff; }
+
+.sl-splits.solo { grid-template-columns: 1fr; }
+.sl-splits.solo > div { display:flex; align-items:center; justify-content:center; gap:12px; }
+.sl-splits.solo canvas { margin:0; width:56px; }
+.sl-splits.solo span:empty { display:none; }
+.sl-splits b, .sl-race-button { overflow-wrap:anywhere; }

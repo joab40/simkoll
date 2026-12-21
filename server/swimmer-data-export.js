@@ -94,6 +94,7 @@ const exportSections = {
     table('game_scores'),
     table('arcade_plays', { order: 'game_key' }),
     table('swim_legends_votes', { order: 'profile_id' }),
+    table('swim_legends_players', { order: 'profile_id' }),
     table('club_quiz_answers', { order: 'submitted_at,quiz_id', select: '*,club_quizzes(id,title,questions,published_at,closed_at)' }),
     table('rally_times', { order: 'track_version' }),
     table('rally_weekly_ghosts', { order: 'week_start,track_version' }),
@@ -143,6 +144,7 @@ function exportDateFilter(source, { from, to }) {
   const overlap = (start, end) => [to && `${start}.lte.${to}`, from && `or(${end}.is.null,${end}.gte.${from})`].filter(Boolean).join(',')
   const filter = conditions => `&and=(${conditions})`
   switch (source) {
+    case 'swim_legends_players':
     case 'swim_legends_votes': return filter(timestamp('updated_at'))
     case 'arcade_plays': case 'profiles': case 'app_settings': case 'swimmer_license_proposals': case 'swimmer_competition_licenses': case 'flight_record_metrics': return ''
     case 'app_feedback_reads': case 'open_chat_engagement': return null

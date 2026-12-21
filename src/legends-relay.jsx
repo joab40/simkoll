@@ -37,10 +37,14 @@ function Pool({ model, leg, progress, moving }) {
   </div>
 }
 
-export default function LegendsRelay({ accountId, members, names, portrait }) {
+export default function LegendsRelay({ accountId, members, names, portrait, onFinish }) {
+  const solo = members.length === 1
+  const finish = useRef(onFinish)
+  useEffect(() => { finish.current = onFinish }, [onFinish])
   const prefix = accountId ? 'simkoll-legends-relay-' + accountId : null
   const [calm,setCalm] = useState(() => readLocal(prefix && prefix+'-calm') === 'true')
-  const recordKey = prefix && prefix + (calm ? '-easy' : '-normal')
+  const recordPrefix = prefix && prefix + (solo ? '-practice' : '')
+  const recordKey = recordPrefix && recordPrefix + (calm ? '-easy' : '-normal')
   const [best,setBest] = useState(() => Number(readLocal(recordKey)))
   const [phase,setPhase] = useState('ready')
   const [times,setTimes] = useState([])
@@ -63,10 +67,10 @@ export default function LegendsRelay({ accountId, members, names, portrait }) {
     const draw = now => {
       const elapsed = Math.max(0,now-start)
       if (swimming) {
-        const distance = Math.min(1,elapsed / (legDuration * split / (relayTarget / members.length)))
+        const distance = Math.min(1,elapsed / (legDuration * split / (relayTarget / 4)))
         progress.current.style.left = distance * 100 + '%'
         if (distance === 1) {
-          if (leg < 3) {
+          if (leg < members.length - 1) {
             position.current=0
             pointer.current.style.left='0%'
             setPhase('aim')
@@ -76,6 +80,7 @@ export default function LegendsRelay({ accountId, members, names, portrait }) {
               try { if (recordKey) localStorage.setItem(recordKey,String(total)) } catch { /* Session best only. */ }
             }
             setPhase('done')
+            finish.current?.(solo ? 'start' : 'relay')
           }
           return
         }
@@ -87,7 +92,7 @@ export default function LegendsRelay({ accountId, members, names, portrait }) {
     }
     frame=requestAnimationFrame(draw)
     return () => cancelAnimationFrame(frame)
-  }, [phase,playing,swimming,leg,calm,best,total,recordKey,split,members.length])
+  }, [phase,playing,swimming,leg,calm,best,total,recordKey,split,members.length,solo])
 
   function act() {
     if (swimming) return
@@ -101,31 +106,31 @@ export default function LegendsRelay({ accountId, members, names, portrait }) {
     }
   }
 
-  return <section className="sl-relay" aria-label="Swim Legends Test">
+  return <section className="sl-relay" aria-label={solo ? "Startträning" : "Lagkapp"}>
     <div className="sl-relay-top">
-      <div><small>SWIM LEGENDS · TEST</small><h2>Lagkapp 4 × 25 m</h2></div>
-      <div><small>Lagets tid</small><strong>{relayTime(total)}</strong></div>
+      <div><small>SWIM LEGENDS · TEST</small><h2>{solo ? "Startträning · 25 m" : "Lagkapp 4 × 25 m"}</h2></div>
+      <div><small>{solo ? 'Din tid' : 'Lagets tid'}</small><strong>{relayTime(total)}</strong></div>
     </div>
-    <div className="sl-splits">
+    <div className={solo ? 'sl-splits solo' : 'sl-splits'}>
       {members.map((model,i)=><div key={model.avatar} aria-current={i===leg && !done}>
-        {portrait(model)}<b>{names[i]}</b><span>{times[i] ? relayTime(times[i]) : (i+1) + ' / 4'}</span>
+        {portrait(model)}<b>{names[i]}</b><span>{times[i] ? relayTime(times[i]) : solo ? '25 m' : (i+1) + ' / ' + members.length}</span>
       </div>)}
     </div>
     <Pool model={members[leg]} leg={leg} progress={progress} moving={swimming}/>
     <div className="sl-timing" aria-hidden="true"><i ref={pointer}/></div>
-    <p role="status">{done ? (record ? 'Nytt personbästa! ' : '') + (total < relayTarget ? 'Ni klarade minuten!' : 'Försök komma under 60 sekunder.')
+    <p role="status">{done ? (record ? 'Nytt personbästa! ' : '') + (solo ? (total < relayTarget / 4 ? 'Bra start! Du kom under 15 sekunder.' : 'Starten är klar! Sikta på mitten för en snabbare tid.') : total < relayTarget ? 'Ni klarade minuten!' : 'Försök komma under 60 sekunder.')
       : swimming ? (split <= 1400 ? 'Perfekt!' : split <= 1500 ? 'Bra!' : 'Sikta närmare mitten.') + ' ' + name + ' · ' + relayTime(split)
-      : phase==='ready' ? 'Tajma starten och tre växlingar. Klarar ni det på under en minut?'
+      : phase==='ready' ? (solo ? 'Starta övningen. Tryck sedan när markören är mitt i det gröna fältet.' : 'Tajma starten och tre växlingar. Klarar ni det på under en minut?')
       : 'Tryck när markören är mitt i det gröna fältet.'}</p>
     <button type="button" className="sl-race-button" onClick={act} aria-disabled={swimming}>
-      {done ? 'Spela igen ↻' : swimming ? name + ' simmar…' : phase==='ready' ? 'Starta lagkapp →' : (leg ? 'Växla till ' : 'Starta med ') + name}
+      {done ? 'Spela igen ↻' : swimming ? name + ' simmar…' : phase==='ready' ? (solo ? 'Starta övning →' : 'Starta lagkapp →') : (leg ? 'Växla till ' : 'Starta med ') + name}
     </button>
     <div className="sl-race-foot"><span>Mitt rekord · {best ? relayTime(best) : '–'}</span>
       <label><input type="checkbox" checked={calm} disabled={playing} onChange={e=>{
         const next=e.target.checked
         setCalm(next); setPhase('ready'); setRecord(false); setTimes([])
         pointer.current.style.left='0%'
-        setBest(Number(readLocal(prefix && prefix + (next ? '-easy' : '-normal'))))
+        setBest(Number(readLocal(recordPrefix && recordPrefix + (next ? '-easy' : '-normal'))))
         try { if (prefix) localStorage.setItem(prefix+'-calm',String(next)) } catch { /* Session only. */ }
       }}/>Lugnare tempo</label>
     </div>

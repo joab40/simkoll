@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { LEGENDS_CHOICES, LEGENDS_SUGGESTION_LIMIT } from '../shared/swim-legends.js'
 import { apiRequest } from './api-request.js'
 import { createPortal } from 'react-dom'
@@ -26,18 +26,27 @@ export function useLegendsPreview(code, enabled, profileId) {
 }
 
 export function LegendsBeta({ code, profileId, refresh, withPoll }) {
-  const [Studio, setStudio] = useState(null)
-  const [game, setGame] = useState(true)
+  const [game, setGame] = useState(null)
+  const closeGuard = useRef(null)
+  const playerUrl = legendsUrl + '&player=' + encodeURIComponent(profileId)
+  function close() {
+    if (!closeGuard.current || closeGuard.current()) setGame(null)
+  }
+  async function save(body) {
+    return apiRequest(playerUrl, code, {
+      method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify(body),
+    })
+  }
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
   async function open() {
     setPending(true); setError('')
     try {
-      const data = await apiRequest(legendsUrl + '&studio=true', code)
-      if (!data.beta) throw new Error('Betatestet är inte öppet för dig.')
-      const {default:Avatar} = await import('./legends-avatar.jsx')
-      setGame(true)
-      setStudio(() => Avatar)
+      const [data, { default: Career }] = await Promise.all([
+        apiRequest(playerUrl, code), import('./legends-career.jsx'),
+      ])
+      if (!Object.hasOwn(data, 'player')) throw new Error('Ditt spelkonto kunde inte läsas. Försök igen.')
+      setGame({ Career, player:data.player })
     } catch (e) {
       setError(e.message)
       if (e.status === 403) refresh()
@@ -47,21 +56,18 @@ export function LegendsBeta({ code, profileId, refresh, withPoll }) {
     {!withPoll && <img src="/swim-legends-studio.jpg" alt="" loading="lazy" />}
     <div className="legends-copy">
       {!withPoll && <>
-        <h3>Simma lagkapp med ditt lag</h3>
-        <p>Prova 4 × 25 m och skapa egna simmare i Avatarstudion.</p>
+        <h3>Din simmare i Swim Legends</h3>
+        <p>Skapa din simmare, träna starter och kör lagkapp på 4 × 25 m.</p>
       </>}
       <button className="primary-button" type="button" onClick={open} disabled={pending}>
         {pending ? 'Öppnar…' : 'Spela Swim Legends Test →'}
       </button>
       {error && <p role="alert">{error}</p>}
     </div>
-    {Studio && createPortal(<ChatReadDialog title="Swim Legends" eyebrow="Betatest" className="legends-dialog"
-      closeLabel="Stäng Swim Legends" onClose={() => setStudio(null)}>
-      <div className="sl-mode" role="group" aria-label="Välj vy i Swim Legends">
-        <button type="button" aria-pressed={game} onClick={() => setGame(true)}>Swim Legends Test</button>
-        <button type="button" aria-pressed={!game} onClick={() => setGame(false)}>Avatarstudio</button>
-      </div>
-      <Studio accountId={'swimmer-' + profileId} beta game={game} />
+    {game && createPortal(<ChatReadDialog title="Swim Legends" eyebrow="Betatest" className="legends-dialog"
+      closeLabel="Stäng Swim Legends" onClose={close}>
+      <game.Career accountId={'swimmer-' + profileId} initialPlayer={game.player} save={save}
+        closeGuard={closeGuard} onRevoked={refresh} />
     </ChatReadDialog>, document.body)}
   </div>
 }

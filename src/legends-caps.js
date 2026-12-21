@@ -1,17 +1,14 @@
+import { options } from '../shared/legends-player.js'
 // IDs are saved with the swimmer. Keep the four original colours in their slots.
 const black = '#141522', blue = '#0859df', white = '#f3faff'
-const caps = [
-  ['Utan'], ['Blå',blue], ['Marinblå','#11285b'], ['Sverige',blue], ['Vit',white],
-  ['Eldlejon',black], ['Guldvarg',black], ['Svartguld',black], ['Dino','#00c9ec'],
-  ['Blågult',white], ['Tyskland',black], ['Norge',white], ['Solnedgång',black],
-]
-export const capNames = caps.map(([name]) => name)
+const bases = [null, blue, '#11285b', blue, white, black, black, black, '#00c9ec', white, black, white, black]
+export const capNames = options.cap
 export const capOrder = [5,6,7,8,9,10,11,12,1,2,3,4]
 
 // One drawing for the shop, the portraits and the full swimmer. Only the lower
 // edge changes shape when worn, leaving the forehead clear for the goggles.
 export function drawCap(c, id, worn=false) {
-  const [,base] = caps[id]
+  const base = bases[id]
   const ink = '#040b20'
   function fill(color, path) {
     c.fillStyle = color

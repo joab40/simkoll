@@ -1,36 +1,18 @@
 import React, { useLayoutEffect, useRef, useState } from 'react'
 import { eyes, fabric, hair, paintSwimmer, skin, wearsJammers } from './legends-sprite.js'
 import { capNames, capOrder, drawCap } from './legends-caps.js'
-import LegendsRelay from './legends-relay.jsx'
+import { raceSuits, options, presets, initial } from '../shared/legends-player.js'
 import './legends-avatar.css'
 
-const raceSuits = [
-  { name:'Allround', material:'Stretchväv med kolfiberband', compression:3, flex:4, detail:'Balanserat stöd för medeldistans och flera simsätt.' },
-  { name:'Sprint', material:'Tät kolfiberväv med dubbla stödband', compression:5, flex:2, detail:'Fast känsla över låren för korta lopp med explosiv benspark.' },
-  { name:'Flex', material:'Elastisk TPU-väv med flexibla höftpaneler', compression:4, flex:5, detail:'Plats för bröstsimsparken och byten av simsätt i medley.' },
-  { name:'Distans', material:'Lätt stretchväv med få sömmar', compression:2, flex:5, detail:'Mjukare tryck över benen för långa frisimslopp.' },
-]
 const events = [
   ['Frisim',[50,100,200,400,800,1500]], ['Ryggsim',[50,100,200]], ['Bröstsim',[50,100,200]],
   ['Fjäril',[50,100,200]], ['Medley',[200,400]],
 ]
 
-const options = {
-  pool:['25 m inne','50 m ute'], raceSuit:raceSuits.map(suit => suit.name),
-  build:['Standard','Bredare axlar','Kompakt','Lång'], hair:['Knut','Kort','Lockigt','Långt'], suit:['Knälång','Kort','Med ärm','Lagjacka'],
-  position:['I pannan','Över ögonen'], pattern:['Blixt','Vågor','Prisma','Panel','Grafit'], goggles:['Utan','Isblå','Guld','Violett','Smaragd'], cap:capNames,
-  paddles:['Utan','Paddlar'], resistance:['Utan','Fallskärm','Gummiband'],
-  boardColor:['Svart','Röd','Blå'], buoyColor:['Svart','Blåvit'], finColor:['Vit','Svart'],
-  board:['Utan','Med platta'], buoy:['Utan','Med dolme'],
-  style:['Allround','Sprint','Distans'], avatar:['Nova','Leo','Lia','Ren'],
-  watch:['Utan','Med klocka'], fins:['Utan','Med fenor'],
-  skin:['Ljus','Persika','Gyllene','Brun','Mörk'], hairColor:['Blond','Brun','Svart','Röd','Lila','Silver'],
-  eyes:['Blå','Grön','Brun','Gråviolett'], color:['Havsblå','Korall','Violett','Mint','Guld','Stål','Svart'],
-}
-const palettes = { skin, hairColor:hair, eyes, color:fabric }
-const face = [29,3,54,53]
-const torso = [12,53,88,84]
-function Sprite({ model, crop }) {
+export const palettes = { skin, hairColor:hair, eyes, color:fabric }
+export const face = [29,3,54,53]
+export const torso = [12,53,88,84]
+export function Sprite({ model, crop }) {
   const ref = useRef(null)
   useLayoutEffect(() => paintSwimmer(ref.current, model, crop), [model,crop])
   return <canvas aria-hidden="true" ref={ref} />
@@ -49,9 +31,9 @@ function Icon({ name }) {
 }
 
 const disciplines = [
-  ['⚡','Fart',78,95,71], ['💪','Styrka',72,88,70], ['❤️','Uthållighet',85,63,97],
-  ['🎯','Teknik',80,76,83], ['🚀','Starter',74,90,64], ['🔄','Vändningar',76,75,77],
-  ['🌊','Undervattensim',77,80,72], ['🍃','Återhämtning',69,64,77],
+  ['⚡','Fart',78,95,71,69], ['💪','Styrka',72,88,70,65], ['❤️','Uthållighet',85,63,97,72],
+  ['🎯','Teknik',80,76,83,93], ['🚀','Starter',74,90,64,74], ['🔄','Vändningar',76,75,77,89],
+  ['🌊','Undervattensim',77,80,72,85], ['🍃','Återhämtning',69,64,77,64],
 ]
 // Items 0–15 are the wardrobe sheet, 16–24 are the training sheet.
 const variants = {
@@ -61,17 +43,10 @@ const gear = [
   ['fins','Fenor'], ['board','Platta'], ['buoy','Dolme'], ['paddles','Paddlar',18],
   ['resistance','Fallskärm',19,1], ['resistance','Gummiband',20,2], ['watch','Klocka',15],
 ]
-const styles = ['Jämna egenskaper för flera distanser.', 'Snabba starter och hög toppfart.', 'Uthållighet för längre lopp.']
-const presets = [
-  { avatar:0, build:2, hair:0, hairColor:2, skin:3, eyes:2, suit:0, pattern:3, color:0, goggles:1 },
-  { avatar:1, build:1, hair:2, hairColor:3, skin:0, eyes:1, suit:2, pattern:0, color:0, goggles:0 },
-  { avatar:2, build:0, hair:3, hairColor:1, skin:2, eyes:2, suit:0, pattern:3, color:1, goggles:2 },
-  { avatar:3, build:3, hair:1, hairColor:2, skin:1, eyes:2, suit:3, pattern:4, color:6, goggles:2 },
-]
-const initial = { ...presets[0], raceSuit:0, cap:0, watch:0, fins:0, board:0, buoy:0, style:0, position:0, paddles:0, resistance:0, boardColor:0, buoyColor:0, finColor:0 }
+const styles = ['Jämna egenskaper för flera distanser.', 'Snabba starter och hög toppfart.', 'Uthållighet för längre lopp.', 'Teknik, vändningar och undervattenssim.']
 // Preserve avatar IDs and import the original single-swimmer save into its own slot.
-const relayOrder = [0,3,2,1]
-function loadTeam(key) {
+export const relayOrder = [0,3,2,1]
+export function loadTeam(key) {
   let data
   try { data = key && JSON.parse(localStorage.getItem(key)) } catch { /* Local storage may be disabled. */ }
   const avatar = Number.isInteger(data?.avatar) && presets[data.avatar] ? data.avatar : 0
@@ -88,7 +63,7 @@ function loadTeam(key) {
 }
 
 const countries = ['🇸🇪 Sverige','🇫🇮 Finland','🇧🇷 Brasilien','🇯🇵 Japan']
-function Item({ index }) {
+export function Item({ index }) {
   const training = index >= 16
   const side = training ? 3 : 4
   const cell = training ? index-16 : index
@@ -116,7 +91,7 @@ function Profile({ model }) {
   </aside>
 }
 
-function Cap({ id }) {
+export function Cap({ id }) {
   const ref = useRef(null)
   useLayoutEffect(() => {
     const c = ref.current.getContext('2d')
@@ -158,6 +133,17 @@ function CapOptions({ model, change, open, back }) {
   </div>
 }
 
+export function LegendsLogo() {
+  return <div className="sl-title">
+    <b>SIMKOLL</b>
+    <svg viewBox="0 0 360 52" aria-hidden="true">
+      <path fill="#008cff" d="M1 51Q36 20 86 23L280 22C310 22 302 -4 342 2L358 13C315 0 342 34 279 34H87Q40 31 1 51"/>
+      <path fill="#53f9ff" d="M3 47Q35 17 86 21L277 20C308 20 304 -3 340 1Q317 3 311 15Q299 26 279 25H83Q38 25 3 47"/>
+    </svg>
+    <strong>SWIM LEGENDS</strong>
+  </div>
+}
+
 function TeamView({ team, edit, venue }) {
   const active = team.members[team.avatar]
   const name = options.avatar[team.avatar]
@@ -168,14 +154,7 @@ function TeamView({ team, edit, venue }) {
   return <div className="sl-team">
     <Profile model={active} />
     <div className="sl-lineup">
-      <div className="sl-title">
-        <b>SIMKOLL</b>
-        <svg viewBox="0 0 360 52" aria-hidden="true">
-          <path fill="#008cff" d="M1 51Q36 20 86 23L280 22C310 22 302 -4 342 2L358 13C315 0 342 34 279 34H87Q40 31 1 51"/>
-          <path fill="#53f9ff" d="M3 47Q35 17 86 21L277 20C308 20 304 -3 340 1Q317 3 311 15Q299 26 279 25H83Q38 25 3 47"/>
-        </svg>
-        <strong>SWIM LEGENDS</strong>
-      </div>
+      <LegendsLogo />
       <div className="sl-roster" role="group" aria-label="Välj en simmare att redigera">
         {relayOrder.map(i => <button key={i} type="button" aria-label={'Redigera ' + options.avatar[i]}
           aria-current={i===team.avatar} onClick={() => edit(i)}>
@@ -225,7 +204,7 @@ function RaceGuide({ selected, onSelect, event, setEvent }) {
   </section>
 }
 
-export default function LegendsAvatar({ accountId, beta=false, game=false }) {
+export default function LegendsAvatar({ accountId, beta=false }) {
   const key = accountId ? 'simkoll-legends-avatar-v1-' + accountId : null
   const [team, setTeam] = useState(() => loadTeam(key))
   const model = team.members[team.avatar]
@@ -321,8 +300,6 @@ export default function LegendsAvatar({ accountId, beta=false, game=false }) {
       onClick={() => team.pool!==i && save({...team,pool:i})}>{label}</button>)}
     {editing && <button type="button" aria-pressed={wide} onClick={() => setWide(!wide)}>{wide?'Redigera':'Helbild'}</button>}
   </div>
-  if (game) return <LegendsRelay accountId={accountId} members={relayOrder.map(i=>team.members[i])}
-    names={relayOrder.map(i=>options.avatar[i])} portrait={member=><Sprite model={member} crop={face} />} />
   if (!editing) return <section className="sl-studio" aria-label="Avatarstudio" data-pool={team.pool}>
     <TeamView team={team} edit={edit} venue={venue} />
   </section>

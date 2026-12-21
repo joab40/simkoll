@@ -15,8 +15,8 @@ export const MODULE_HELP = {
     'Prova spelen i tränarvyn utan att registrera poäng eller rekord. Planera sedan när ett spel ska vara tillgängligt eller låt utvalda simmare testa ett betaspel.',
   ],
   legends: [
-    'Testa lagkapp med fyra avatarer och samla in simmarnas röster och förslag.',
-    'Publicera en omröstning för valda grupper. Simmarna sveper åt höger på Idag i gruppen för att rösta. I Avatarstudio kan du anpassa laget. Under Inställningar väljer du Enskilda simmare eller en hel grupp och trycker på Spara betatest. De får tillgång till både Avatarstudion och Swim Legends Test oberoende av omröstningen.',
+    'Prova Swim Legends med en egen testfigur och samla in simmarnas röster och förslag.',
+    'Publicera en omröstning för valda grupper. Simmarna sveper åt höger på Idag i gruppen för att rösta. I Avatarstudio kan du anpassa laget. Under Inställningar väljer du Enskilda simmare eller en hel grupp och trycker på Spara betatest. I Swim Legends Test kan de skapa en egen simmare, öva starter och köra lagkapp oberoende av omröstningen. Deras avatar sparas på simmarkontot. Din testfigur som tränare sparas lokalt i webbläsaren.',
   ],
   meeting: [
     'Veckobilden samlar närvaro, simmeter, incheckningar och personbästan inför tränarmötet.',

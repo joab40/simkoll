@@ -1,4 +1,5 @@
 import { supabaseRequest } from './supabase.js'
+import { legendsPlayer } from './legends-player.js'
 import { getSessionProfile } from './profile-auth.js'
 import { coachFromRequest } from './coach-auth.js'
 import { loadClubSettings, requireModule } from './club-modules.js'
@@ -134,7 +135,12 @@ async function swimmer(request, setting, betaGroupId, betaProfileIds) {
   // The beta is opt-in. Unlike the poll, an empty audience never means everyone.
   const group = trainingGroupId(profile.training_group)
   const invited = betaGroupId ? betaGroupId === group : betaProfileIds.includes(profile.id)
-  const beta = !voting && !imageRevision && invited && (!profile.training_group || Boolean(group && await activeGroup(group)))
+  const playerRequest = request.query.player !== undefined
+  const beta = (!voting || playerRequest) && !imageRevision && invited && (!profile.training_group || Boolean(group && await activeGroup(group)))
+  if (playerRequest) {
+    check(beta, 'Betatestet är inte öppet för dig.', 403)
+    return legendsPlayer(request, profile.id)
+  }
   if (!voting && request.query.studio === 'true') {
     check(beta, 'Betatestet är inte öppet för dig.', 403)
     return { beta:true }
@@ -175,6 +181,7 @@ async function swimmer(request, setting, betaGroupId, betaProfileIds) {
 export async function swimLegends(request, role) {
   check(['GET','POST'].includes(request.method), 'Metoden stöds inte.', 405)
   check(role === 'coach' || role === 'swimmer', 'Logga in för att fortsätta.', 403)
+  if (request.query.player !== undefined) check(role === 'swimmer', 'Logga in med din simmarprofil.', 403)
   const { modules: { legends }, betaGroupId, betaProfileIds } = await loadClubSettings({ includeLegendsBeta:true })
   requireModule('legends', legends)
   return role === 'coach' ? coach(request, legends, betaGroupId, betaProfileIds) : swimmer(request, legends, betaGroupId, betaProfileIds)

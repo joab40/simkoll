@@ -2,6 +2,7 @@ import { CoachTitle } from './module-help.jsx'
 import React, { useEffect, useState } from 'react'
 import { LEGENDS_CHOICES, LEGENDS_IMAGE_LIMIT, LEGENDS_INTRO } from '../shared/swim-legends.js'
 import LegendsAvatar from './legends-avatar.jsx'
+import LegendsCareer from './legends-career.jsx'
 import { moduleAllowsGroup, trainingGroupId } from '../shared/club-modules.js'
 import { apiRequest } from './api-request.js'
 import { LegendsPreview, legendsUrl, sendLegends } from './swim-legends.jsx'
@@ -87,13 +88,13 @@ function BetaSettings({ code, eligible, profiles, setting, saved, onSaved, disab
       const result = await sendLegends(code, {action:'beta', groupId, ...(individual && { profileIds:ids })})
       onSaved(result)
       setDraft(null); setQuery('')
-      setMessage(choice ? 'Sparat. De valda kan öppna spelet och Avatarstudion från startsidan.' : 'Betatestet är avstängt.')
+      setMessage(choice ? 'Sparat. De valda kan öppna Swim Legends Test från startsidan.' : 'Betatestet är avstängt.')
     } catch (e) { setError(e.message) }
     finally { setPending(false) }
   }
   return <section className="legends-beta-settings">
     <div><h2>Betatest för simmare</h2>
-      <p>Urvalet gäller både Avatarstudion och Swim Legends Test. Omröstningen påverkas inte.</p>
+      <p>Valda simmare kan skapa en egen avatar och spela Swim Legends Test. Omröstningen påverkas inte.</p>
     </div>
     <label>Vilka får testa?
       <select value={choice} disabled={locked} onChange={e => { change(e.target.value, ids); setQuery('') }}>
@@ -200,7 +201,7 @@ export default function SwimLegendsCoach({ code, groups, profiles = [], setting,
     <div className="sl-mode" role="group" aria-label="Välj vy i Swim Legends">
       {Object.entries({poll:'Omröstning', studio:'Avatarstudio', game:'Swim Legends Test', settings:'Inställningar'}).map(([id,label]) =>
         <button key={id} type="button" aria-pressed={view===id} onClick={() => {
-          if (id==='studio' || id==='game') setVisited(true)
+          if (id==='studio') setVisited(true)
           setView(id)
         }}>{label}</button>)}
     </div>
@@ -208,9 +209,10 @@ export default function SwimLegendsCoach({ code, groups, profiles = [], setting,
       {saved ? <BetaSettings code={code} eligible={eligible} profiles={profiles} setting={setting} saved={beta} onSaved={setBeta} disabled={Boolean(busy)} /> :
         <p role="status">{busy || error} {!busy && <button type="button" className="text-button" onClick={() => load()}>Försök igen</button>}</p>}
     </div>
-    {visited && <div hidden={view!=='studio' && view!=='game'}>
-      <LegendsAvatar key={accountId} accountId={accountId} game={view==='game'} />
+    {visited && <div hidden={view!=='studio'}>
+      <LegendsAvatar key={accountId} accountId={accountId} />
     </div>}
+    {view==='game' && <LegendsCareer key={accountId} accountId={accountId} />}
     <div className="legends-columns" hidden={view!=='poll'}>
       <div>
         <h2>Simmarens förhandsvisning</h2>
