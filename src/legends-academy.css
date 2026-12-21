@@ -1,0 +1,97 @@
+.sc-game .sc-dashboard .tc-enter.sa-enter,.sc-game .tc .gear-open.sa-enter {
+  color:white; background:linear-gradient(112deg,#12316e 5%,#075d94 64%,#06718d);
+  border:1px solid #5aefff; box-shadow:inset 0 1px #b0faff52,0 6px 24px #0003;
+}
+.sc-dashboard .sa-enter svg { fill:none; color:var(--cyan) }
+.sa { display:grid; gap:clamp(12px,2cqw,20px); grid-template-columns:minmax(0,1fr); font-variant-numeric:tabular-nums }
+.sa-heading,.sa-modes,.sa-spend { display:flex; align-items:center; gap:10px }
+.sa-heading { justify-content:space-between; flex-wrap:wrap }
+.sa .sa-heading h2 { font-size:clamp(25px,4cqw,40px); letter-spacing:-.05em }
+.sa-heading strong { color:var(--gold); font-size:clamp(14px,1.7cqw,18px) }
+.sa-modes,.sa-spend { align-items:stretch }
+.sa .sa-modes button,.sa .sa-spend button { flex:1; padding:10px 6px; background:#0b2445; color:var(--pale) }
+.sa .sa-modes button { font-size:clamp(14px,1.9cqw,19px); font-weight:850; letter-spacing:-.03em; min-height:55px }
+.sa .sa-modes i { color:var(--cyan); font-size:.8em; letter-spacing:.03em }
+.sa .sa-modes button[aria-pressed=true],.sa .sa-spend button[aria-pressed=true] {
+  background:linear-gradient(160deg,#086a98,#0a426e); border-color:#6bfaff; color:white;
+}
+.sa-setup { display:grid; grid-template-columns:minmax(0,1.63fr) minmax(297px,1fr); gap:18px; align-items:start }
+.sa-hero,.sa-pool { border-radius:20px; overflow:hidden; background:#041b36; border:1px solid #3574a3 }
+.sa-pool { position:relative; isolation:isolate; background:linear-gradient(#01112e44 0%,#001f5066 56%,#00548b99 70%),var(--arena) center 42% / cover }
+.sa-hero .sa-pool { border:none; border-radius:0 }
+.sa-pool canvas { width:100%; aspect-ratio:800/420 }
+.sa-hero .sa-pool { background-position:50% 67% }
+.sa-badge {
+  position:absolute; right:3%; top:6%; background:#031835ed; border:1px solid #5ce5ff99; border-radius:9px;
+  color:#e4ffff; font-size:clamp(12px,1.55cqw,16px); font-weight:850; padding:5px 12px;
+}
+.sa-badge:empty { display:none }
+.sa-stats { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:15px 0; padding:16px 0; text-align:center }
+.sa-stats div { display:grid; gap:4px }
+.sa-stats div:not(:nth-child(3n+1)) { border-left:1px solid #265177 }
+.sa-stats small,.sa-panel small,.sa-skills small { color:var(--pale); font-size:clamp(12px,1.4cqw,14px) }
+.sa-stats b { font-size:clamp(16px,2cqw,21px); color:var(--cyan); letter-spacing:-.025em }
+.sa-hero .sa-stats div:last-child b { color:var(--gold) }
+.sa .sa-panel { padding:clamp(16px,2.4cqw,26px); display:grid; gap:16px; height:100%; align-content:center }
+.sa .sa-panel h3 { font-size:clamp(19px,2.6cqw,25px); letter-spacing:-.035em; line-height:1.16; color:white }
+.sa .sa-panel p,.sa-skills p { font-size:clamp(14px,1.6cqw,17px) }
+.sa-spend { gap:8px }
+.sa .sa-panel small { text-align:center }
+.sa .sa-skills { margin:0; border-top:1px solid #3878a599; padding:12px 0 0; color:var(--pale) }
+.sa-skills summary { cursor:pointer; padding:6px 0; color:var(--cyan); font-weight:750 }
+.sa-skills>div { display:grid; grid-template-columns:repeat(auto-fit,minmax(156px,1fr)); gap:8px; margin:14px 0; font-size:14px }
+.sa-skills>div>div { background:#06203b; border-radius:10px; padding:10px }
+.sa-skills b { color:white }
+.sa-skills small { display:block; color:var(--cyan) }
+.sa-live,.tc .sa-result { width:min(100%,720px); margin:auto }
+.sa-live { gap:12px; user-select:none; -webkit-user-select:none }
+.sa-live .sa-heading h2 { font-size:clamp(21px,3cqw,30px) }
+.sa-live .sa-badge { font-size:clamp(18px,2.6cqw,26px); color:var(--gold) }
+.sa-hud { display:grid; gap:16px; margin:auto; width:min(550px,96%); text-align:center }
+.sa-hud [role=status] { font-weight:800; font-size:clamp(15px,2cqw,19px); display:grid; place-items:center; min-height:2.7em }
+.sa-track { position:relative; border-radius:7px; background:#153d61; height:16px; box-shadow:inset 0 2px 6px #0006 }
+.sa-track i { position:absolute; top:0; left:calc(var(--target) - var(--zone)); width:calc(2 * var(--zone)); height:100%; background:#44f6aa; border-radius:4px; box-shadow:0 0 14px #51ffd490 }
+.sa-track b { position:absolute; left:var(--pos); top:-7px; border-radius:5px; background:white; width:8px; height:30px; transform:translateX(-50%); box-shadow:0 0 0 2px #052343 }
+.sa .sa-hud .sc-primary { touch-action:none; -webkit-touch-callout:none; min-height:64px; transform:none; font-size:21px }
+.sa-live[data-stage=wait] .sa-hud .sc-primary { background:#123454; border-color:#397fab; color:#d5eeff; box-shadow:none }
+.sa-live[data-stage=signal] .sa-hud .sc-primary { background:#53ffae; border-color:#d6fffc; box-shadow:0 0 20px #5affa080 }
+.sa-live:not([data-stage=aim],[data-stage=hold],[data-stage=ready],[data-stage=dive]) .sa-track { visibility:hidden }
+.tc .sa-result { text-align:center; gap:10px; padding:clamp(16px,3cqw,32px) }
+.sa-result h2 { font-size:clamp(42px,6cqw,62px); color:var(--gold) }
+.sa-result .sa-stats { border-block:1px solid #295980; margin:8px 0 }
+.sa-result strong { margin:4px 0; color:var(--cyan) }
+.sa-result .sa-tip { color:white; font-size:16px }
+@container career (max-width:760px) {
+  .sa-setup { grid-template-columns:minmax(0,1fr); gap:12px }
+  .sa .sa-panel { gap:11px }
+  .sa-modes { gap:6px }
+  .sa .sa-modes button { flex-direction:column; gap:3px; padding:8px 2px; line-height:1.18 }
+  .sa-stats { padding:12px 0 }
+  .sa-result .sa-stats b { font-size:14px }
+  .sa .sa-spend button { font-size:14px }
+}
+@container career (max-width:420px) {
+  .sa .sa-modes button { font-size:clamp(12px,3.55cqw,14px); justify-content:flex-start; text-wrap:balance }
+  .sa-modes span { hyphens:auto }
+  .sa .sa-heading h2 { font-size:22px }
+  .sa-heading { gap:6px }
+  .sa .sa-heading strong { font-size:13px }
+  .sa .sa-stats small { font-size:11px }
+  .sa-result .sa-stats b { font-size:13px }
+}
+@media (max-height:700px) {
+  .tc .sa-live { width:min(100%,75dvh); gap:6px }
+  .sa-hud { gap:10px }
+  .sa .sa-hud .sc-primary { min-height:48px }
+}
+@media (max-height:510px) {
+  @container career (min-width:540px) {
+    .tc:has(.sa-live) { gap:8px; padding-bottom:12px }
+    .tc:has(.sa-live) .tc-top { padding-block:4px }
+    .tc .sa-live { width:100%; grid-template-columns:1.35fr 1fr; align-items:center }
+    .sa-live .sa-heading { grid-column:1/-1 }
+    .sa-live .sa-pool { width:min(100%,98dvh); justify-self:center }
+    .sa-live .sa-hud { gap:14px }
+    .sa .sa-hud .sc-primary { font-size:17px }
+  }
+}

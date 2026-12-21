@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { fabric, skin } from './legends-sprite.js'
+import { fabric, skin } from './legends-graphics/index.js'
 import { favoriteStrokes, strokeName } from '../shared/legends-player.js'
 import { defaultEvent, isRelayRecord, legDuration, markerAt, raceRecordKey, relaySplit, relayTarget, relayTime, strokeBonus, strokeForLeg } from './legends-relay.js'
 import './legends-relay.css'

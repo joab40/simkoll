@@ -1,4 +1,5 @@
 import { stations, stationFor, tiers, product, availability } from './legends-shop.js'
+import { isDrill, drills, academyResult, validDrill } from './legends-academy.js'
 export { stations, stationFor, tiers, level, equipmentName } from './legends-shop.js'
 
 export const exercises = {
@@ -53,7 +54,7 @@ export function trainingView(state,week,points,revision) {
     return [id,{...row, reserve, energy:available+reserve}]
   }))
   return { revision, week:state.week, areas, owned, coins:Math.max(0,points-(state.cost||0)), points,
-    gainz:state.gainz||{}, records:state.records||{}, kits:state.kits||{}, extras:state.extras||{} }
+    bests:state.bests||{}, gainz:state.gainz||{}, records:state.records||{}, kits:state.kits||{}, extras:state.extras||{} }
 }
 
 // Same transitions for the local coach demo and the server. No balances, rewards,
@@ -104,12 +105,25 @@ export function trainingAction({state,week,points,revision},body,now,newId) {
   } else {
     const round=state.round
     check(body.action==='round-end' && round && round.id===body.roundId,'Omgången är inte längre aktiv.',409)
-    const {mode,tier}=round, {id}=stationFor(mode), rules=roundRules(mode,tier,round.extra)
+    const {mode,tier}=round, {id}=stationFor(mode)
     const ms=body.moves
-    check(Array.isArray(ms) && ms.length===rules.count && ms.every(n=>n===null || (Number.isInteger(n) && n>=0 && n<=rules.period)),
-      'Omgången kunde inte läsas.')
-    check(now-round.start>=rules.period*rules.count-150,'Omgången är inte klar.')
-    const {score,hits,saves}=scoreMoves(rules,ms)
+    let rules, outcome
+    if(isDrill(mode)){
+      check(validDrill(mode,ms,now-round.start,round.id),'Kontrollera tiderna och starta om övningen.')
+      rules={count:drills[mode].count,bonus:tiers[tier].bonus}
+      const run=academyResult(mode,view.gainz,ms)
+      const best=view.bests[mode]
+      const record=!best || (mode==='fifteen'?run.value<best.value:run.value>best.value)
+      if(record)next.bests={...view.bests,[mode]:{value:run.value,replay:run.replay}}
+      outcome={score:run.value,hits:run.hits,saves:0,run,record,previous:best?.value}
+    }else{
+      rules=roundRules(mode,tier,round.extra)
+      check(Array.isArray(ms) && ms.length===rules.count && ms.every(n=>n===null || (Number.isInteger(n) && n>=0 && n<=rules.period)),
+        'Omgången kunde inte läsas.')
+      check(now-round.start>=rules.period*rules.count-150,'Omgången är inte klar.')
+      outcome=scoreMoves(rules,ms)
+    }
+    const {score,hits}=outcome
     // A missed attempt still earns its base Gainz. Skipped repetitions leave
     // the corresponding energy available for another exercise.
     const attempts=ms.filter(n=>n!==null).length
@@ -121,8 +135,11 @@ export function trainingAction({state,week,points,revision},body,now,newId) {
     next.reserve={...state.reserve,[id]:reserve-used}
     next.spent={...state.spent,[id]:(state.spent?.[id]||0)+energy-used}
     next.gainz={...view.gainz,[mode]:(view.gainz[mode]||0)+energy+bonus}
-    next.records={...view.records,[key]:Math.max(score,view.records[key]||0)}
-    result={id:round.id,score,energy,bonus,saved:available-energy,hits,saves,record:score>(view.records[key]||0)}
+    if(!isDrill(mode)){
+      next.records={...view.records,[key]:Math.max(score,view.records[key]||0)}
+      outcome.record=score>(view.records[key]||0)
+    }
+    result={id:round.id,energy,bonus,saved:available-energy,...outcome}
     next.last=result
     delete next.round
   }

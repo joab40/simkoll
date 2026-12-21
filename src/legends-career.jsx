@@ -1,7 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { favoriteStrokes, nicknameForPlayer, options, strokeName, validPlayerModel } from '../shared/legends-player.js'
 import { Cap, face, Item, LegendsLogo, loadTeam, palettes, relayOrder, Sprite, torso } from './legends-avatar.jsx'
-import { wearsJammers } from './legends-sprite.js'
+import { wearsJammers } from './legends-graphics/index.js'
 import LegendsRelay, { clearOldRelayProgress } from './legends-relay.jsx'
 import { favoriteBonus, medleyPracticeBonus, relayTime } from './legends-relay.js'
 import './legends-career.css'
@@ -230,6 +230,9 @@ function HomeMenu({ player, go, edit }) {
           {!firstStart ? 'Börja träna' : 'Kör lagkapp'} <span>→</span>
         </button>
       </div>
+      <button type="button" className="tc-enter sa-enter" onClick={()=>go('academy')}>
+        <SymbolIcon name="target"/> Startakademin <span>→</span>
+      </button>
       <div className="gear-links">
         <button type="button" className="tc-enter" onClick={()=>go('center')}>
           <SymbolIcon name="bolt"/> Träningscenter
@@ -420,7 +423,7 @@ export default function LegendsCareer({ accountId, initialPlayer, save, closeGua
         </div>
         <HomeMenu player={player} edit={edit} go={go} />
       </>}
-      {(screen === 'center'||screen === 'shop') && <TrainingCenter initialShop={screen==='shop'} player={player} save={demo ? null : saveGame} demoKey={demoKey} onRevoked={onRevoked}
+      {['center','shop','academy'].includes(screen) && <TrainingCenter initialAcademy={screen==='academy'} initialShop={screen==='shop'} player={player} save={demo ? null : saveGame} demoKey={demoKey} onRevoked={onRevoked}
         guard={trainingGuard} back={()=>go('home')} start={()=>go('start')}/>}
       {(race || screen === 'team') && <div className="sc-sub">
         <div className="sc-top">

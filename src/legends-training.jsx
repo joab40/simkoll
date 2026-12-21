@@ -1,8 +1,9 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { stations, exercises, level, roundRules, scoreMoves, shotPoints, trainingAction } from '../shared/legends-training.js'
 import { product, families, stationGainz, kitTier, equipmentName } from '../shared/legends-shop.js'
+import { Academy, AcademyPlay, AcademyResult } from './legends-academy.jsx'
 import Shop, { LoadoutButton } from './legends-shop.jsx'
-import { trainingArtist } from './legends-training-art.js'
+import { trainingArtist } from './legends-graphics/index.js'
 import { Sprite, face } from './legends-avatar.jsx'
 import './legends-training.css'
 
@@ -142,10 +143,11 @@ function Play({model,mode,tier,extra,onComplete}){
   </div>
 }
 
-export default function TrainingCenter({player,save,demoKey,back,start,guard,onRevoked,initialShop}){
+export default function TrainingCenter({player,save,demoKey,back,start,guard,onRevoked,initialShop,initialAcademy}){
   const [demo]=useState(()=>save?null:DemoCenter(demoKey&&demoKey+'-training'))
-  const [center,setCenter]=useState(null), [limit,setLimit]=useState(100)
-  const [area,setArea]=useState(null), [mode,setMode]=useState(null)
+  const [center,setCenter]=useState(null), [limit,setLimit]=useState(initialAcademy?0:100)
+  const [academy,setAcademy]=useState(initialAcademy)
+  const [area,setArea]=useState(null), [mode,setMode]=useState(initialAcademy?'launch':null)
   const [shop,setShop]=useState(initialShop?'dryland':null)
   const [fromHome,setFromHome]=useState(initialShop)
   const [game,setGame]=useState(null),[result,setResult]=useState(null)
@@ -158,9 +160,11 @@ export default function TrainingCenter({player,save,demoKey,back,start,guard,onR
   },[live,guard])
   useLayoutEffect(()=>{
     const node=view.current
-    if(node.closest('dialog'))node.closest('dialog').scrollTop=0
+    const dialog=node.closest('dialog')
+    if(dialog)dialog.scrollTop=0
+    else if(academy&&game&&!result)node.querySelector('.sa-live')?.scrollIntoView({block:'center',behavior:'instant'})
     else if(node.getBoundingClientRect().top<0)node.scrollIntoView({block:'start'})
-  },[area,game,result,shop])
+  },[area,game,result,shop,academy])
 
   async function send(body){
     if(locked.current)return
@@ -177,6 +181,7 @@ export default function TrainingCenter({player,save,demoKey,back,start,guard,onR
       setError({text:e.message||'Kunde inte spara.',body,refresh:e.status===409||['gear','equip'].includes(body.action)})
     } finally {locked.current=false;setPending(false)}
   }
+  function complete(moves){send({action:'round-end',roundId:game,moves,revision:center.revision})}
   function load(){setGame(null);setResult(null);setArea(null);send({action:'center'})}
   useEffect(()=>{load()},[])
   function choose(s,m=s.modes[0]){
@@ -188,22 +193,26 @@ export default function TrainingCenter({player,save,demoKey,back,start,guard,onR
     setError(null)
     if(shop){if(fromHome)back();else setShop(null)}
     else if(game){setGame(null);setResult(null)}
+    else if(academy&&!initialAcademy){setAcademy(false);setMode(null)}
     else if(area)setArea(null)
     else back()
   }
-  const row=area&&center.areas[area.id]
-  const tier=area?kitTier(center,area):0
+  const station=academy?stations.find(s=>s.id==='swim'):area
+  const row=station&&center?.areas[station.id]
+  const tier=row?kitTier(center,station):0
   const extra=area&&center.extras[mode]
-  const rules=mode&&roundRules(mode,tier,extra)
+  const rules=!academy&&mode&&roundRules(mode,tier,extra)
   const reward=row&&Math.min(limit,row.energy)
   const record=area&&center.records[mode+'-'+tier]
   const score=area&&center.gainz[mode]||0
-  const areaGainz=result&&stationGainz(center,area)
+  const areaGainz=result&&stationGainz(center,station)
   const areaUp=result&&level(areaGainz)>level(areaGainz-result.energy-result.bonus)
   const request=action=>send({action,mode,tier,limit,revision:center.revision})
-  return <section className="tc" ref={view} aria-label={shop?'Materialshoppen':'Träningscenter'}>
+  const backLabel=game||(shop&&area)?'Övning':
+    area||(academy&&!initialAcademy)||(shop&&!fromHome)?'Träningscenter':'Simhallen'
+  return <section className="tc" ref={view} aria-label={academy?'Startakademin':shop?'Materialshoppen':'Träningscenter'}>
     <div className="tc-top">
-      <button type="button" disabled={pending} onClick={leave}>← {game||(shop&&area)?'Övning':area||(shop&&!fromHome)?'Träningscenter':'Simhallen'}</button>
+      <button type="button" disabled={pending} onClick={leave}>← {backLabel}</button>
       {center&&<Coin value={center.coins}/>}
     </div>
     {error && <div role="alert" className="sc-error">{error.text}
@@ -212,7 +221,9 @@ export default function TrainingCenter({player,save,demoKey,back,start,guard,onR
       </button></div>}
     {!center&&!error&&<p role="status">Hämtar din träning…</p>}
     {center&&shop&&<Shop initial={shop} center={center} pending={pending} send={send} train={choose}/>}
-    {center&&!shop&&!area&&<>
+    {center&&academy&&!game&&<Academy model={player.model} center={center} mode={mode} choose={setMode}
+      limit={limit} setLimit={setLimit} tier={tier} pending={pending} play={()=>request('round-start')}/>}
+    {center&&!shop&&!area&&!academy&&<>
       <div className="tc-header">
         <Sprite model={player.model} crop={face}/>
         <div><div className="sc-caption">{player.nickname} · {demo?'Exempelvecka':'Min träning'}</div>
@@ -221,6 +232,10 @@ export default function TrainingCenter({player,save,demoKey,back,start,guard,onR
       </div>
       <div className="tc-areas">{stations.map(s=>
         <StationCard key={s.id} area={s} center={center} player={player} onChoose={()=>choose(s)}/>)}</div>
+      <button type="button" className="gear-open sa-enter" disabled={pending}
+        onClick={()=>{setMode('launch');setLimit(0);setAcademy(true)}}>
+        Startakademin <span>Starter och glid →</span>
+      </button>
       <button type="button" className="gear-open" disabled={pending} onClick={()=>setShop('dryland')}>
         Materialshoppen <span>Utrustning och tillbehör →</span>
       </button>
@@ -259,11 +274,13 @@ export default function TrainingCenter({player,save,demoKey,back,start,guard,onR
         {!reward&&<small>Du kan slå rekord i fritt spel. Energi och Gainz påverkas inte.</small>}
       </div>
     </div>}
-    {live&&!pending&&!error&&<Play model={player.model} mode={mode} tier={tier} extra={extra} onComplete={moves=>{
-      send({action:'round-end',roundId:game,moves,revision:center.revision})
-    }}/>}
+    {live&&!pending&&!error&&(academy?
+      <AcademyPlay model={player.model} mode={mode} id={game} center={center} onComplete={complete}/>:
+      <Play model={player.model} mode={mode} tier={tier} extra={extra} onComplete={complete}/>)}
     {live&&pending&&<p role="status">Sparar din omgång…</p>}
-    {result&&<div className="sc-panel tc-result" role="status">
+    {result&&academy&&<AcademyResult mode={mode} result={result} center={center} energy={reward} pending={pending}
+      again={()=>request('round-start')} back={leave}/>}
+    {result&&!academy&&<div className="sc-panel tc-result" role="status">
       <Sprite model={player.model} crop={face}/>
       <div className="sc-caption">{result.record?'Nytt rekord!':rules.title}</div>
       <h2>{result.energy?'+'+(result.energy+result.bonus)+' Gainz':result.score+' poäng'}</h2>

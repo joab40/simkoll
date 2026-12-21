@@ -1,4 +1,4 @@
-import { options } from '../shared/legends-player.js'
+import { options } from '../../shared/legends-player.js'
 // IDs are saved with the swimmer. Keep the four original colours in their slots.
 const black = '#141522', blue = '#0859df', white = '#f3faff'
 const bases = [null, blue, '#11285b', blue, white, black, black, black, '#00c9ec', white, black, white, black]

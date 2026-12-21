@@ -1,21 +1,6 @@
-import { drawCap } from './legends-caps.js'
+import { drawCap } from './caps.js'
+import { skin, hair, eyes, fabric } from './materials.js'
 
-// Each material has a shadow, midtone and highlight. The thumbnails reuse the same layers.
-export const skin = [
-  ['#c1786b','#ffcfac','#fff0d6'], ['#b25847','#f7a56c','#ffda94'],
-  ['#914539','#d77c48','#ffb46f'], ['#683235','#aa5739','#e18a55'], ['#401f2b','#774131','#b36648'],
-]
-export const hair = [
-  ['#8c4231','#f5a735','#ffe586'], ['#421d2f','#884025','#d77f3a'],
-  ['#100f25','#27233c','#53567a'], ['#681c37','#d64726','#ff9860'],
-  ['#493283','#9565e4','#f2acff'], ['#555781','#b3c9df','#fff9ec'],
-]
-export const eyes = ['#1484de','#329863','#9c532c','#575385']
-export const fabric = [
-  ['#093173','#087eea','#4deaff'], ['#790a28','#bd1136','#f84962'],
-  ['#44328f','#8846f8','#fb95ff'], ['#056158','#00b994','#85ffd2'],
-  ['#9a4c10','#ffae09','#fff082'], ['#20284c','#506288','#e5fbff'], ['#11131e','#252736','#626675'],
-]
 const ink = '#060f26', pearl = '#ecffff', navy = '#101d43'
 export const spriteSize = [112,214]
 
@@ -130,7 +115,11 @@ export function paintSwimmer(canvas, model, crop = [0,0,...spriteSize]) {
   })
   c.restore()
   c.save()
+  // Shift shoulders over the supporting leg, keeping the hips and the
+  // separate portrait crops aligned with the same outfit anchors.
+  const stance=model.garmentOnly?0:[-3,1.5,3,-2][model.avatar]
   c.translate(0,112)
+  c.transform(1,0,-stance/59,1,0,0)
   c.scale(1,1.23)
   c.translate(0,-110)
   if (model.resistance && !model.garmentOnly) {
@@ -160,24 +149,28 @@ export function paintSwimmer(canvas, model, crop = [0,0,...spriteSize]) {
         line(model.avatar===3?'#da2037':mid,3,36,67,31,71,26,86)
         return
       }
-      shape(shade,[42,65,34,66,30,71,27,88,28,92,37,93,37,85,42,77],1.7)
-      shape(tone,[40,66,34,67,31,71,29,87,33,90,35,82,40,74])
-      line(light,2,35,68,32,70,31,74)
+      const relaxedArm=new Path2D(crossed?
+        'M42 65Q30 62 28 76L26 86Q28 94 37 89L41 75Z':
+        'M42 65Q32 61 29 70Q26 77 27 84C24 90 28 97 28 102Q26 107 30 113L33 114L36 110L35 102Q34 98 36 92L38 81L42 75Z')
+      c.fillStyle=gradient(26,72,40,76,light,tone,tone,shade)
+      c.fill(relaxedArm);c.strokeStyle=ink;c.lineWidth=1.1;c.stroke(relaxedArm)
+      line(light,1.6,36,66,32,68,30,72)
       if (!crossed) {
-        shape(shade,[28,86,36,86,34,101,36,106,35,111,32,115,29,113,27,105,28,101,26,93],1.3)
-        shape(tone,[28,84,35,86,32,101,35,106,32,113,29,111,28,103,27,92])
-        line(light,1.3,29,91,29,98)
-        line(shade,.85,30,108,31,113)
-        line(shade,.85,32,108,33,112)
-        line(shade,.85,34,104,33,107,34,108)
+        line(shade,1.25,36,79,34,85,32,86)
+        line(light,1,28,88,29,97)
+        line(shade,.8,30,107,31,112)
+        line(shade,.8,32,108,33,112)
+        line(shade,.9,34,104,33,107,34,108)
       }
       return
     }
-    shape(shade,[46,65,shoulder,66,shoulder-5,70,16,87,16,92,20,96,33,105,40,98,27,89,40,78],2)
-    shape(tone,[42,67,shoulder,67,shoulder-4,71,17,89,19,92,32,101,34,98,24,90,25,87,38,74])
-    line(light,2,shoulder+1,68,shoulder-3,71,shoulder-9,80)
-    line(light,2,19,89,22,91)
-    line(shade,1.5,26,83,29,82)
+    const bentArm=new Path2D('M44 65Q'+shoulder+' 61 '+(shoulder-6)+' 70Q22 77 16 86Q13 89 17 93Q22 99 34 104L39 98Q33 91 26 88Q37 82 40 77Z')
+    c.fillStyle=gradient(23,75,35,93,light,tone,tone,shade)
+    c.fill(bentArm);c.lineWidth=1.1;c.strokeStyle=ink;c.stroke(bentArm)
+    shape(tone,[17,88,22,88,33,97,32,101,22,96,17,91])
+    line(light,1.4,shoulder+2,66,shoulder-2,67,shoulder-5,71)
+    line(light,1.6,18,89,20,92,27,96)
+    line(shade,1,26,84,31,82)
     if (sleeve) {
       shape(navy,[44,65,shoulder,65,shoulder-5,69,shoulder-10,77,shoulder+1,83,42,76],1.7)
       line(mid,3,shoulder-7,75,shoulder+1,79)
@@ -335,7 +328,7 @@ export function paintSwimmer(canvas, model, crop = [0,0,...spriteSize]) {
 
   c.restore()
   c.save()
-  c.translate(56,50)
+  c.translate(56+(crop[3]===spriteSize[1]?stance:0),50)
   c.rotate([.065,-.14,.135,-.06][model.avatar])
   c.scale(.72,.76)
   c.translate(-56,-60)
@@ -394,9 +387,14 @@ export function paintSwimmer(canvas, model, crop = [0,0,...spriteSize]) {
   }
   line(shade,1.1,61,47,62,49,60,49.5)
   line(light,.9,59,48,60,47)
-  shape('#691c29',[52,51.5,59,52.8,68,51,65,56,61,58,57,57],.7)
-  shape('#ff897c',[57,56,61,55,64,56,61,57.5])
-  shape(pearl,[53,52,59,53,67,51.5,65,54,59,55,55,54])
+  if(model.avatar===3){
+    line('#681e34',1.45,54,53,59,54.8,63,54.5,67,52)
+    line(light,1,59,56,62,56)
+  }else{
+    shape('#691c29',[52,51.5,59,52.8,68,51,65,56,61,58,57,57],.7)
+    shape('#ff897c',[57,56,61,55,64,56,61,57.5])
+    shape(pearl,[53,52,59,53,67,51.5,65,54,59,55,55,54])
+  }
   line(light,.7,59,59,62,58.7)
   if (model.cap) {
     drawCap(c,model.cap,true)

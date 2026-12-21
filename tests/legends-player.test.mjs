@@ -262,6 +262,17 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
     assert.deepEqual(player.model,{...model,favoriteStroke:'medley'})
     assert.equal(player.firstStart,true)
     assert.equal(player.gameId,currentGameId)
+    const start=await call({action:'round-start',mode:'fifteen',tier:0,limit:25,revision:0})
+    const race={action:'round-end',roundId:start.data.roundId,moves:[235,990,2010],revision:1,score:1}
+    assert.equal((await call(race)).code,400)
+    rows.get(a).training_state.round.start-=10000
+    const savedRace=(await call(race)).data
+    assert.ok(savedRace.result.score>500)
+    const refreshed=(await call({action:'center'})).data.center
+    assert.equal(refreshed.bests.fifteen.value,savedRace.result.score)
+    assert.equal(refreshed.gainz.fifteen,25)
+    assert.equal(refreshed.areas.swim.energy,0)
+    assert.deepEqual((await call()).data.player,player)
     const snapshot=(await manage(a)).data.tester
     assert.equal((await manage(a,{action:'reset-player',confirmed:true,snapshot})).code,200)
   })
@@ -278,6 +289,7 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
     assert.equal(center.areas.swim.energy,25)
     assert.deepEqual(center.owned,[])
     assert.deepEqual(center.gainz,{})
+    assert.deepEqual(center.bests,{})
     const snapshot=(await manage(a)).data.tester
     for(const gameId of [previous,null]){
       for(const payload of [update,buy,{action:'finish',event:'start'},{action:'center'}]){

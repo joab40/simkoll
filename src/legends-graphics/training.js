@@ -1,5 +1,7 @@
-import { tiers } from '../shared/legends-shop.js'
-import { fabric, skin, paintSwimmer } from './legends-sprite.js'
+import { tiers } from '../../shared/legends-shop.js'
+import { fabric, skin } from './materials.js'
+import { paintSwimmer } from './portrait.js'
+import { drawLimb } from './limb.js'
 
 // Render scenery and the player's portrait once per station. The moving parts
 // use joint coordinates so the feet, hands, bar and rope stay in contact.
@@ -198,13 +200,13 @@ export function trainingArtist(canvas,model,mode,tier,accessory) {
       // Side view, bench and rack behind the swimmer.
       box(ink,168,198,219,23);box('#4677b7',168,198,219,6)
       for(const x of [181,363])box('#253959',x,218,11,45)
-      limb(329,186,387,180,24,dark,mid);limb(387,180,411,249,17,tone,highlight)
+      drawLimb(c,[329,186],[387,180],[411,249],[14,9,6],skin[model.skin])
+      limb(329,186,375,181,23,dark,mid)
       line(white,13,408,254,436,254)
       limb(238,175,330,186,34,mid,bright)
       c.save();c.translate(208,170);c.rotate(-1.22);c.drawImage(head,-32,-33,64,58);c.restore()
       const y=77+effort*68
-      limb(250,174,279+effort*14,130+effort*41,14,tone,highlight)
-      limb(279+effort*14,130+effort*41,262,y,12,tone,highlight)
+      drawLimb(c,[250,174],[279+effort*14,130+effort*41],[262,y],[9,6,4],skin[model.skin])
       hand(262,y);plate(262,y,40,accent)
       return
     }
@@ -223,31 +225,55 @@ export function trainingArtist(canvas,model,mode,tier,accessory) {
       const knee=hip+(footY-hip)*.48
       const kx=300+s*(barbell?31+effort*22:hop?13+tuck*.5:19)
       const fx=300+s*(barbell?42:hop?13:28)
-      limb(kx,knee,fx,footY,16,tone,highlight)
-      limb(300+s*12,hip,kx,knee,20,dark,mid)
-      line(ink,15,fx-3*s,footY,fx+10*s,footY+2)
+      const startX=300+s*11
+      drawLimb(c,[startX,hip],[kx,knee],[fx,footY],[13,8,5],skin[model.skin])
+      c.save();c.translate(startX,hip);c.rotate(-Math.atan2(kx-startX,knee-hip))
+      const hem=Math.hypot(knee-hip,kx-startX)*.82
+      fill(ink,-14,-9,14,-9,10,hem+1,-10,hem+1)
+      fill(dark,-12,-6,12,-6,9,hem,-9,hem)
+      line(mid,3,10*s,-4,7*s,hem-2)
+      line(bright,1,7*s,-4,4*s,hem-2);c.restore()
       const shoe=accessory?.icon==='shoes'||accessory?.icon==='sneakers'
-      line(shoe?accessory.color:white,11,fx-3*s,footY,fx+10*s,footY+2)
-      line(shoe?ink:accent,4,fx,footY,fx+11*s,footY+1)
-      if(shoe)line(white,3,fx-5*s,footY+5,fx+12*s,footY+6)
+      c.save();c.translate(fx,footY);c.scale(s,1)
+      fill(ink,-8,-5,4,-6,10,0,17,1,18,8,-8,8)
+      fill(shoe?accessory.color:white,-6,-4,4,-4,8,1,15,2,16,6,-6,6)
+      line(shoe?ink:accent,2,-4,-1,3,2,8,1)
+      line(white,1.5,-5,6,15,6);c.restore()
     }
     if(barbell)bar(300,top+1,108)
     const cx=300-lean*65
     for(const s of [-1,1]){
       const ex=cx+s*(balance?59:pull?45+effort*17:45),ey=pull?top-19+effort*53:barbell?top+33:balance?top+10:top+38
       const ax=cx+s*(balance?94:pull?64:62),ay=pull?64:barbell?top+2:balance?top+lean*90*s:top+54
-      limb(cx+23*s,top+8,ex,ey,14,tone,highlight)
-      limb(ex,ey,ax,ay,12,tone,highlight)
+      drawLimb(c,[cx+23*s,top+8],[ex,ey],[ax,ay],[9,6,4],skin[model.skin])
       if(mode==='rope')line(ink,7,ax-8*s,ay-2,ax+10*s,ay+3)
       hand(ax,ay)
     }
-    fill(ink,cx-31,top,cx-10,top-5,cx+10,top-5,cx+31,top,324,hip+9,276,hip+9)
-    fill(wash(top,hip,bright,mid,dark),cx-28,top+1,cx+28,top+1,321,hip-3,279,hip-3)
-    line(accent,3,cx-22,top+19,300,hip-24,cx+23,top+19)
-    text('SL',cx,top+25,16,white)
+    // A fitted jersey follows the lean from waist to shoulders.
+    const jersey=new Path2D()
+    jersey.moveTo(cx-13,top-4)
+    jersey.quadraticCurveTo(cx,top+13,cx+13,top-4)
+    jersey.quadraticCurveTo(cx+33,top-2,cx+35,top+14)
+    jersey.lineTo(cx+25,top+20)
+    jersey.quadraticCurveTo(317,hip-16,323,hip+2)
+    jersey.quadraticCurveTo(300,hip+6,277,hip+2)
+    jersey.quadraticCurveTo(283,hip-16,cx-25,top+20)
+    jersey.lineTo(cx-35,top+14)
+    jersey.quadraticCurveTo(cx-33,top-2,cx-13,top-4)
+    c.fillStyle=wash(top,hip,mid,dark,ink);c.fill(jersey)
+    c.strokeStyle=ink;c.lineWidth=2;c.stroke(jersey)
+    for(const s of [-1,1]){
+      line(bright,2,cx+14*s,top,cx+23*s,top+3,cx+30*s,top+12)
+      line(mid,2,cx+22*s,top+20,300+16*s,hip-17,300+19*s,hip-2)
+    }
+    line(accent,1.6,cx-19,top+25,300,hip-25,cx+19,top+25)
+    text('SL',cx,top+23,14,white)
     if(pull){line(ink,9,276,hip-4,324,hip-4);line(light,3,280,hip,300,hip+34,320,hip);plate(300,hip+37,16,accent)}
     line(shadow,15,cx,top-8,cx,top+1)
-    c.drawImage(head,cx-38,top-64,76,69)
+    c.save();c.translate(cx,top-4);c.rotate(lean*.65)
+    const headSize=barbell?54:pull?50:58
+    c.drawImage(head,-headSize/2,-headSize*.88,headSize,headSize*.91)
+    c.restore()
     if(mode==='rope'&&Math.sin(angle)<=0)rope()
   }
 }

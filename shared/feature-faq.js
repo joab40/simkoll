@@ -101,6 +101,12 @@ export const FEATURE_FAQ = [
     'I lagkappen på 4 × 25 m ska du trycka när markören är mitt i det gröna fältet. Tajma först starten och sedan de tre växlingarna. Försök komma under 60 sekunder. Du kan välja Lugnare tempo före loppet.',
     'Ändra min simmare öppnar avataren igen. Byt utrustning i Simväskan och välj Spara ändringar. Din simmare och dina första uppdrag sparas på ditt Simkoll-konto. Rekorden för start och lagkapp sparas per gren och tempo i webbläsaren. De simulerade tiderna påverkar varken tävlingsresultat eller poäng i Simkoll.',
   ] },
+  { id:'swim-legends-academy', section:'games', question:'Hur tränar jag starter och glid i Startakademin?', answer:[
+    'Öppna Startakademin i Simhallen eller Träningscenter. I Startjakten trycker du på Hoppa! och sedan igen när vinkelmätaren är i grönt. I Glidmästaren håller du in knappen och släpper i grönt.',
+    'I 15-metersjakten trycker du på signalen, håller in vid rätt vinkel och släpper vid grönt under vattnet. Din tidigare bästa simning syns som en skugga. Du kan också använda mellanslag eller Enter.',
+    'Hopprep, upphopp och knäböj bygger kraft i frånskjutet. Bålbalans och glidträning hjälper avataren att behålla farten. Startjakten ger startteknik och 15-metersjakten tränar övergången till simning.',
+    'Öva fritt är förvalt. Du kan slå personbästa utan att använda energi. Välj simenergi före ett försök för att få Gainz. Avbrutna försök och tjuvstarter kostar ingen energi.',
+  ] },
   { id:'swim-legends-favorite', section:'games', question:'Vad ger mitt favoritsimsätt i Swim Legends?', answer:[
     'Välj bröstsim, fjärilsim, ryggsim, frisim eller medley i sista steget när du skapar din simmare. Tryck på stjärnan vid namnet i simhallen för att välja eller byta favorit. Välj Spara ändringar. Dina framsteg finns kvar.',
     'Bröstsim, fjärilsim, ryggsim och frisim ger 0,20 sekunder snabbare tid på dina egna 25 meter i favoritgrenen. Det gäller både i startträning och lagkapp. Byt gren före loppet med menyn ovanför simmarna.',

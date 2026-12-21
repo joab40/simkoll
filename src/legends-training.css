@@ -5,7 +5,7 @@
 }
 .tc-enter svg { color:var(--gold); fill:currentColor }
 .tc-enter span { margin-left:auto; font-size:23px; color:var(--cyan) }
-.sc-game :is(.sc-screen-center,.sc-screen-shop) {
+.sc-game :is(.sc-screen-center,.sc-screen-shop,.sc-screen-academy) {
   background:linear-gradient(130deg,#061631fa 5%,#032a4cdd 65%,#04152bee), var(--arena) center/cover;
   align-content:start; grid-template-columns:minmax(0,1fr);
 }

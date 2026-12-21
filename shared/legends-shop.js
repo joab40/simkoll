@@ -1,3 +1,5 @@
+import { drills, isDrill } from './legends-academy.js'
+
 // Persisted keys for the original three kits must stay stable across upgrades.
 export const tiers = [
   {label:'Bas',    cost:0,   level:1, speed:1,    bonus:0,  color:'#76c8f2'},
@@ -7,13 +9,13 @@ export const tiers = [
   {label:'Legend', cost:1500,level:8, speed:1.65, bonus:35, color:'#ff7996'},
 ]
 export const level = gainz => Math.floor(gainz/100)+1
-export const stationGainz = (center,area) => area.modes.reduce((sum,key)=>sum+(center.gainz[key]||0),0)
+export const stationGainz = (center,area) => (area.id==='swim' ? [...area.modes,...Object.keys(drills)] : area.modes).reduce((sum,key)=>sum+(center.gainz[key]||0),0)
 export const stations = [
   { id:'swim', name:'Simhallen', label:'Simning', title:'Vändningsjakten', equipment:'Simglasögon', modes:['turn'] },
   { id:'strength', name:'Gymmet', label:'Styrka', title:'Kraftprovet', equipment:'Gympaket', modes:['squat','bench','pullup'] },
   { id:'dryland', name:'Landträningen', label:'Land', title:'Hitta rytmen', equipment:'Landpaket', modes:['rope','jump','core'] },
 ]
-export const stationFor = mode => stations.find(s=>s.modes.includes(mode))
+export const stationFor = mode => stations.find(s=>s.modes.includes(mode) || (s.id==='swim' && isDrill(mode)))
 const ropes=['Träningsrep','Speed Rope','Turbo Rope','Apex Rope','Legend Rope']
 export const equipmentName = (area,tier,mode) => mode==='rope' ? ropes[tier] : area.equipment+' '+tiers[tier].label
 

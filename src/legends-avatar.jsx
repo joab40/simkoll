@@ -1,6 +1,5 @@
 import React, { useLayoutEffect, useRef, useState } from 'react'
-import { eyes, fabric, hair, paintSwimmer, skin, wearsJammers } from './legends-sprite.js'
-import { capNames, capOrder, drawCap } from './legends-caps.js'
+import { eyes, fabric, hair, paintSwimmer, skin, wearsJammers, capNames, capOrder, drawCap } from './legends-graphics/index.js'
 import { raceSuits, options, presets, initial } from '../shared/legends-player.js'
 import './legends-avatar.css'
 
