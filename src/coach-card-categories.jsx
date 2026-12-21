@@ -62,6 +62,16 @@ export function useCoachCardVisible(id) {
   return cardVisible(useCoachCardCategories(), id)
 }
 
+export function CoachCategoryToggle({ editing, onChange }) {
+  const categories = useCoachCardCategories()
+  if (!categories?.canEdit || categories.error) return null
+  return <button type="button" className="coach-edit-categories" aria-pressed={editing} onClick={() => onChange(!editing)}>
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8"
+      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 7h3m4 0h11M3 17h11m4 0h3M10 7a2 2 0 1 1-4 0 2 2 0 0 1 4 0Zm8 10a2 2 0 1 1-4 0 2 2 0 0 1 4 0Z" /></svg>
+    {editing ? 'Dölj kategorier' : 'Kortkategorier'}
+  </button>
+}
+
 export function CoachCategoryOptions() {
   return Object.entries(COACH_CATEGORY_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)
 }

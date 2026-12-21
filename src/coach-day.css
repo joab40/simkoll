@@ -1,21 +1,3 @@
-/* The category editors stay mounted so toggling them preserves open lists. */
-.coach-content[data-day-mode="overview"] .coach-card-category { display: none; }
-.coach-content[data-day-mode] .coach-day .day-edit-categories {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  padding: 10px 13px;
-  color: var(--teal);
-  background: #ffffffcf;
-  font-size: 13px;
-  font-weight: 700;
-}
-.coach-content .coach-day .day-edit-categories[aria-pressed=true] {
-  background: var(--teal);
-  color: white;
-}
-.coach-content .coach-day .day-edit-categories:focus-visible,
 .day-row > summary:focus-visible { outline: 3px solid var(--teal); outline-offset: 2px; }
 
 .coach-content .today-workout-summary {
@@ -184,7 +166,7 @@
 .coach-content[data-day-mode] > .stats-grid .stat:not(.stat-drilldown) > strong { color: var(--muted); }
 .coach-content[data-day-mode] > .stats-grid .stat small { line-height: 1.4; }
 @media (max-width: 990px) {
-  .coach-content .coach-day .day-edit-categories { margin-left: auto; }
+  .coach-content .coach-day .coach-edit-categories { margin-left: auto; }
 }
 @media (max-width: 897px) {
   .coach-content[data-day-mode] > .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }

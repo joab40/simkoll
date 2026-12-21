@@ -17,7 +17,13 @@ export default function CoachMildIllnessCard({ summary, loading = false, error =
       </>}
       {onRetry && <button type="button" className="text-button" onClick={onRetry} disabled={loading}>{error ? 'Försök igen' : 'Uppdatera'}</button>}
     </div>
-  const card = <article><small>Lite känningar</small><strong>{loading || error ? '–' : summary.count} <em>simmare</em></strong>{trend}<span>{error ? 'Underlaget för känningar kunde inte hämtas.' : `${summary.days} dagar med rapporterade känningar under perioden. Varje simmare räknas en gång per dag.`}</span><details><summary>Visa vilka</summary>{content}</details></article>
+  const card = <article>
+    <small>Lite känningar</small>
+    <strong>{loading || error ? '–' : summary.count} <em>simmare</em></strong>
+    {trend}
+    <span>{error ? 'Ofullständigt underlag' : summary.days === 1 ? '1 dag med känningar' : `${summary.days} dagar med känningar`}</span>
+    {(summary.count > 0 || error) && <details><summary>{error ? 'Visa fel' : 'Visa vilka'}</summary>{content}</details>}
+  </article>
   return categoryId ? <CoachCategorizedCard id={categoryId}>{card}</CoachCategorizedCard> : card
 }
 

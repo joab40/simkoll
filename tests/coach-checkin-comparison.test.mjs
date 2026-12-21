@@ -52,7 +52,7 @@ test('all four trends receive the shared selected-week scope, and comparison dis
   const overview = main.slice(main.indexOf('function PeriodOverview('), main.indexOf('function Stat('))
   for (const metric of ['feeling', 'rpe', 'pass', 'setup']) assert.ok(overview.includes(`{metricCard('${metric}',`))
   assert.ok(overview.includes('<CoachCheckinTrend comparison={checkinComparison} metric={key} />'))
-  assert.ok(overview.includes('const empty = dayView && !entries.length'))
+  assert.ok(overview.includes('const empty = !entries.length'))
   assert.ok(overview.includes('onOpen={empty ? undefined : () => setSelectedMetric(key)}'))
   assert.match(panel, /buildCoachCheckinComparison\(responses.filter\(row => row.profileId \? ids.has\(row.profileId\) : includeAnonymous\), weekStart, observedEnd\)/)
   assert.match(main, /checkinComparison=\{checkinComparison\}/)

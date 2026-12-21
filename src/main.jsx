@@ -36,7 +36,7 @@ import { PrivacyNotice } from './privacy-notice.jsx'
 import { goalCoverage } from './goal-coverage.js'
 import { createCoachInfoPreload } from './coach-info-preload.js'
 import { DayIcon, DayRow } from './coach-day.jsx'
-import { cardVisible, CoachCategorizedCard, CoachCategoryProvider, CoachCategoryLoadError, requestCoachCategory, useCoachCardCategories, useCoachCardVisible } from './coach-card-categories.jsx'
+import { cardVisible, CoachCategorizedCard, CoachCategoryToggle, CoachCategoryProvider, CoachCategoryLoadError, requestCoachCategory, useCoachCardCategories, useCoachCardVisible } from './coach-card-categories.jsx'
 import CoachAccountList from './coach-account-list.jsx'
 import { competitionIncludesSwimmer } from '../shared/competition-participation.js'
 import { chatBackgroundUrl } from './chat-background.js'
@@ -2960,7 +2960,6 @@ function Coach(props) {
 
 function CoachView({ digestTarget, onDigestOpened, accountRole = 'coach', responses, profiles, pendingProfiles, onProfilesChange, coachActiveIds, code, loading, onLogout, onSwitchToSwimmer, onClear, messageTarget, onMessageTargetChange, onMessageTargetOpened, clubSettings }) {
   const feedbackCount = useFeedbackCount(code, accountRole === 'superadmin')
-  const categories = useCoachCardCategories()
   const [editDayCategories, setEditDayCategories] = useState(false)
   const [view, setView] = useState('today')
   const [openFlightOverview, setOpenFlightOverview] = useState(false)
@@ -3260,10 +3259,7 @@ function CoachView({ digestTarget, onDigestOpened, accountRole = 'coach', respon
               {summaryDate === todayKey() ? 'aktiva profiler idag' : 'profiler med svar'}</div>
             <div><strong>{selectedDateResponses.length}</strong>svar</div>
           </div>
-          {categories?.canEdit && !categories.error && <button type="button" className="day-edit-categories"
-            aria-pressed={editDayCategories} onClick={() => setEditDayCategories(value => !value)}>
-            <DayIcon name="settings" />{editDayCategories ? 'Dölj kategorier' : 'Kortkategorier'}
-          </button>}
+          <CoachCategoryToggle editing={editDayCategories} onChange={setEditDayCategories} />
         </section>}
         {view === 'today' && <CoachCategorizedCard id="competition-day"><CompetitionDaySummary date={summaryDate} plans={summaryCompetitionPlans} responses={selectedDateResponses} profiles={groupFilteredProfiles} /></CoachCategorizedCard>}
         {view === 'today' && <CoachCategorizedCard id="today-workouts">
@@ -6441,8 +6437,8 @@ function PeriodOverview({ dayView = false, responses, profiles, title, periodLab
   const metricSummaries = useMemo(() => Object.fromEntries(['feeling', 'rpe', 'pass', 'setup'].map((key) => [key, coachMetricDetails(key, responses, profiles)])), [responses, profiles])
   function metricCard(key, description, helpTerm) {
     const { metric, entries, average } = metricSummaries[key]
-    const empty = dayView && !entries.length
-    const score = dayView ? average.replace('.', ',') : average
+    const empty = !entries.length
+    const score = average.replace('.', ',')
     return <Stat categoryId={`checkin-${key}`} title={metric.title} helpTerm={helpTerm}
       value={empty ? '–' : `${score} / ${metric.max}`}
       note={empty ? 'Inga svar ännu' : `${entries.length} svar${description}`}
@@ -6469,10 +6465,10 @@ function PeriodOverview({ dayView = false, responses, profiles, title, periodLab
 
   return (
     <>
-      {dayView ? <div className="day-results-heading">
-        <h2>Gruppens snitt</h2>
+      <div className="day-results-heading">
+        <h2>{dayView ? 'Gruppens snitt' : title}</h2>
         {anonymousCount > 0 && <span>{anonymousCount} {anonymousCount === 1 ? 'anonymt svar' : 'anonyma svar'}</span>}
-      </div> : <div className="period-heading"><div><p className="eyebrow">{periodLabel}</p><h2>{title}</h2></div><div className="big-count"><strong>{anonymousCount}</strong><span>anonyma svar</span></div></div>}
+      </div>
       <section className="stats-grid">
         {metricCard('feeling', ' · alla incheckningar', 'Känsla')}
         {metricCard('rpe', ' efter träning', 'RPE')}

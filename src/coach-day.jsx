@@ -9,7 +9,6 @@ const icons = {
   'reported-pain': 'M4 13l9-9a5 5 0 0 1 7 7l-9 9a5 5 0 0 1-7-7ZM8 9l7 7m-5-4h.1m3 0h.1',
   'reported-sick': 'M10 14V5a3 3 0 0 1 6 0v9a5 5 0 1 1-6 0ZM13 9v8m-8-7h2M5 6h2',
   'reported-mild': 'M2 12h5l3-8 4 16 3-8h5',
-  settings: 'M3 7h3m4 0h11M3 17h11m4 0h3M10 7a2 2 0 1 1-4 0 2 2 0 0 1 4 0Zm8 10a2 2 0 1 1-4 0 2 2 0 0 1 4 0Z',
   chevron: 'M6 9l6 6 6-6',
 }
 

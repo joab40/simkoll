@@ -28,9 +28,9 @@ export function followupSignals({ responses = [], illness = [], sleepReasons = [
   const sleepRed = sleepWarning?.level === 'red' || sleepReasons.some(reason => reason !== sleepWarning?.label)
   const reasons = []
   if (currentPositive) reasons.push(`${currentPositive.status === 'sick' ? 'Känner sig sjuk' : 'Lite sjukdomskänningar'} · ${currentPositive.activity_date}`)
-  else if (positives.length) reasons.push(`Sjukdomskänningar rapporterade ${positives.length} dagar senaste veckan (senast ${positives.at(-1).activity_date})`)
+  else if (positives.length) reasons.push(`Sjukdomskänningar rapporterade ${positives.length} ${positives.length === 1 ? 'dag' : 'dagar'} senaste veckan (senast ${positives.at(-1).activity_date})`)
   if (current?.status === 'mild' && mild.length >= 3) reasons.push(`Lite sjukdomskänningar ${mild.length} olika dagar senaste veckan`)
-  if (sick.length) reasons.push(`Sjukfrånvaro rapporterad ${sick.length} dagar senaste veckan`)
+  if (sick.length) reasons.push(`Sjukfrånvaro rapporterad ${sick.length} ${sick.length === 1 ? 'dag' : 'dagar'} senaste veckan`)
   if (body.some(day => day >= start)) reasons.push(`Tung kropp (1/5) ${body.length} ${body.length === 1 ? 'dag' : 'olika dagar'} under 14 dagar${heavy.body.persistent ? ' · ihållande mönster' : ''}`)
   if (feeling.some(day => day >= start)) reasons.push(`Tung dagskänsla (1/5) ${feeling.length} ${feeling.length === 1 ? 'dag' : 'olika dagar'} under 14 dagar${heavy.feeling.persistent ? ' · ihållande mönster' : ''}`)
   if (highRpe.length >= 2) reasons.push(`Hög ansträngning (RPE 8–10) ${highRpe.length} dagar senaste veckan`)

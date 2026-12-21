@@ -71,7 +71,7 @@ export const COACH_HELP = {
     'Välj datum och byt grupp i toppmenyn. Öppna en rad med pil under Incheckningar eller Hälsosignaler för att se namn. Gruppens snitt bygger på svar, så en simmare kan bidra flera gånger.'),
   'control-panel': view('Veckan',
     'Jämför veckans planerade pass med vad simmarna har genomfört.',
-    'Bläddra med pilarna för att byta vecka. Titta på närvaro och incheckningar för att se hur träningen har fungerat i de valda grupperna.'),
+    'Välj vecka med pilarna. Öppna Ta en dialog eller Bevaka utvecklingen för att se vilka simmare som kan behöva stöd. I tabellen visar första talet hur många som planerat passet och det andra hur många som genomfört det, inklusive markerad närvaro. Välj en ruta för namn och status.'),
   swimmers: view('Simmare',
     'Öppna ett simmarkort för att se simmarens träning, mål och utveckling.',
     'Översikt visar veckans träning och hur simmaren mår. Fäll ut Uppföljning · simmål för att se närvaro månad för månad om modulen är aktiverad. Under Mål & pass hittar du utvecklingsmål och träningsprogram. Analys samlar form, tider och statistik. Ändra inställningar under Profil.'),

@@ -62,3 +62,25 @@
 .competition-day-groups:empty {
   display: none;
 }
+
+/* The category editors stay mounted so toggling them preserves open lists. */
+.coach-content[data-day-mode="overview"] .coach-card-category,
+.coach-control-panel[data-category-mode="overview"] .coach-card-category { display: none; }
+.coach-content .coach-module-heading .coach-edit-categories {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 10px 13px;
+  color: var(--teal);
+  background: #ffffffcf;
+  border: 1px solid #c6ded8;
+  border-radius: 11px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 700;
+}
+.coach-content .coach-module-heading .coach-edit-categories[aria-pressed=true] {
+  background: var(--teal);
+  color: white;
+}
