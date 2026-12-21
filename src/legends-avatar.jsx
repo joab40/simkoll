@@ -1,8 +1,10 @@
 import React, { useState } from 'react'
+import { kitChoice, selectKit } from '../shared/legends-outfit.js'
+import { DesignPanel } from './legends-design.jsx'
 import { wearsJammers, capNames, capOrder } from './legends-graphics/index.js'
 import { raceSuits, options, presets, initial } from '../shared/legends-player.js'
 import { Cap, face, Item, LegendsLogo, loadTeam, palettes, relayOrder, torso } from './legends-wardrobe.jsx'
-import { Studio, StudioFigure as Sprite, StudioControls, PlayButton } from './legends-studio-figures.jsx'
+import { Studio, useCoverSwitch, StudioFigure as Sprite, StudioControls, PlayButton } from './legends-studio-figures.jsx'
 
 const events = [
   ['Frisim',[50,100,200,400,800,1500]], ['Ryggsim',[50,100,200]], ['Bröstsim',[50,100,200]],
@@ -11,6 +13,7 @@ const events = [
 
 const icons = {
   Utseende:'M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M4 21v-2a6 5 0 0 1 6-5h4a6 5 0 0 1 6 5v2z',
+  Design:'M4 20L5 15L17 3L21 7L9 19ZM14 6L18 10',
   Badkläder:'M6 3h3c0 6 6 6 6 0h3l1 7-2 4 2 7h-6l-1-4-1 4H5l2-7-2-4z',
   Utrustning:'M2 10q5-4 9 0v3q-1 4-6 3-3-1-3-6z M22 10q-5-4-9 0v3q1 4 6 3 3-1 3-6z M11 11h2',
   Stil:'M12 2l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z',
@@ -153,6 +156,7 @@ function Wardrobe({ accountId, beta }) {
   const key = accountId ? 'simkoll-legends-avatar-v1-' + accountId : null
   const [team, setTeam] = useState(() => loadTeam(key))
   const model = team.members[team.avatar]
+  const setCover=useCoverSwitch()
   const [editing, setEditing] = useState(false)
   const [histories, setHistories] = useState(() => presets.map(() => []))
   const history = histories[team.avatar]
@@ -169,6 +173,7 @@ function Wardrobe({ accountId, beta }) {
     } catch { setStatus('Kunde inte spara lokalt') }
   }
   function update(next,undo=false) {
+    if(next.hair!==model.hair || next.suit!==model.suit || next.build!==model.build || next.raceSuit!==model.raceSuit)setCover(false)
     setHistories(all => all.map((items,i) => i!==team.avatar ? items :
       undo ? items.slice(0,-1) : [...items.slice(-29),model]))
     save({...team, members:team.members.map(member => member.avatar===next.avatar ? next : member)})
@@ -176,7 +181,7 @@ function Wardrobe({ accountId, beta }) {
   function select(avatar) {
     if (team.avatar!==avatar) save({...team,avatar})
   }
-  function edit(avatar, section='Utseende') {
+  function edit(avatar, section='Design') {
     select(avatar)
     setEditing(true)
     setCapsOpen(section==='Badmössor')
@@ -185,24 +190,25 @@ function Wardrobe({ accountId, beta }) {
   }
   function shuffle() {
     const next = Object.fromEntries(Object.keys(initial).map(k => [k,Math.floor(Math.random()*options[k].length)]))
-    update({...next, avatar:model.avatar})
+    update({...next, avatar:model.avatar,...(model.outfits && {outfits:model.outfits})})
   }
   function choices(label,field,crop) {
+    const current=kitChoice(model,field)
     const colors = palettes[field]
     const uncover = field === 'hair' || field === 'hairColor'
     return <div className="sl-field" role="group" aria-label={label}>
-      <div>{label}{colors && <small>{options[field][model[field]]}</small>}</div>
+      <div>{label}{colors && <small>{options[field][current]??'Egen'}</small>}</div>
       <div className={colors ? 'sl-colors' : 'sl-options'}>
         {options[field].map((option,i) => {
           const name = field==='suit' && i===0 && wearsJammers(model) ? 'Jammers' :
             field==='position' && i===0 && model.suit===3 ? 'Runt halsen' : option
-          const selected = model[field] === i
-          const next = field==='avatar' ? team.members[i] : {...model,[field]:i,...(uncover ? {cap:0} : {})}
+          const selected = current === i
+          const next = field==='avatar' ? team.members[i] : selectKit(model,{[field]:i,...(uncover ? {cap:0} : {})})
           const color = colors?.[i]
           return <button type="button" key={name} title={name} aria-label={name} aria-pressed={selected}
             onClick={() => { if (field==='avatar') select(i); else if (!selected || (uncover && model.cap)) update(next) }}
             style={color ? {'--paint':Array.isArray(color) ? color[1] : color} : undefined}>
-            {crop && <Sprite crop={crop} model={next} />}
+            {crop && <Sprite crop={crop} model={next} animated={['suit','hair','pattern'].includes(field)}/>}
             {!colors && name}
           </button>
         })}
@@ -225,15 +231,15 @@ function Wardrobe({ accountId, beta }) {
     const jammers = suit && wearsJammers(model)
     const colors = [0,1,6,3]
     const pattern = jammers ? 4 : 3
-    const selectedSuit = model.suit===0 && model.pattern===pattern ? colors.indexOf(model.color) : -1
+    const selectedSuit = model.suit===0 && kitChoice(model,'pattern')===pattern ? colors.indexOf(kitChoice(model,'color')) : -1
     const selected = suit ? selectedSuit : model[field]-1
     return <div className={'sl-field sl-rack sl-'+field} role="group" aria-label={label}>
       <div>{label}{!suit && <small>{options[field][model[field]]}</small>}</div>
       <div>{[0,1,2,3].map(i=>{
         const name = suit ? options.color[colors[i]]+(jammers?' jammers':' tävlingsdräkt') : options[field][i+1]
         return <button key={i} type="button" title={name} aria-label={name} aria-pressed={selected===i}
-          onClick={() => update(suit ? {...model,color:colors[i],suit:0,pattern} : {...model,[field]:selected===i ? 0 : i+1})}>
-          {jammers ? <Sprite model={{...model,color:colors[i],suit:0,pattern,garmentOnly:true}} crop={[32,99,48,39]} /> : <Item index={start+i} />}
+          onClick={() => update(suit ? selectKit(model,{color:colors[i],suit:0,pattern}) : {...model,[field]:selected===i ? 0 : i+1})}>
+          {jammers ? <Sprite model={selectKit(model,{color:colors[i],suit:0,pattern,garmentOnly:true})} crop={[32,99,48,39]} /> : <Item index={start+i} />}
         </button>
       })}</div>
     </div>
@@ -260,17 +266,18 @@ function Wardrobe({ accountId, beta }) {
     <StudioControls model={model}/>
     <div className="sl-scene">
       <Profile model={model} />
-      <div className="sl-stage" role="img" aria-label={options.avatar[model.avatar] + ' med ' + options.color[model.color].toLowerCase() + ' dräkt · ' + options.pool[team.pool]}>
+      <div className="sl-stage" role="img" aria-label={options.avatar[model.avatar] + ' · ' + options.pool[team.pool]}>
         <Sprite model={model} />
       </div>
       <div className="sl-workshop">
         <div className="sl-card sl-panel">
           <div className="sl-tabs" role="group" aria-label="Anpassa simmaren">
-            {['Utseende','Badkläder','Utrustning','Stil'].map(name =>
+            {['Design','Utseende','Badkläder','Utrustning','Stil'].map(name =>
               <button type="button" key={name} aria-pressed={name===tab} onClick={() => { setTab(name); setCapsOpen(false) }}><Icon name={name} />{name}</button>)}
           </div>
           <div className="sl-items" key={tab}>
             {capsOpen ? capPicker : <>
+            {tab==='Design' && <DesignPanel key={model.avatar} model={model} update={update}/>}
             {tab==='Utseende' && <>
               <div>
                 {choices('Simmare','avatar',face)}

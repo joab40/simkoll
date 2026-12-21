@@ -6,7 +6,8 @@ spelet och ska fungera även när illustrationerna byts ut.
 
 * `materials.js` innehåller paletter. Befintliga färger och val i
   `shared/legends-player.js` har sparade index. Lägg nya val sist.
-* `portrait.js` ritar helfigur och utsnitt för spelarkarriären.
+* `legends-illustration.jsx` ritar helfigur och utsnitt för spelet, studion
+  och provrummet. `portrait.js` ger reservgrafik om en bild inte kan hämtas.
   Behåll registreringen för ansikte, axlar, höfter och fötter när en
   illustration ändras. Kontrollera även ansikts- och klädminiatyrerna.
 * `caps.js` ritar samma mössmotiv i porträtt, profil och utrustningsval.
@@ -30,7 +31,7 @@ testas med `node --test tests/legends-academy.test.mjs`.
 Avatarstudion laddar den illustrerade grafiken i `nova/` separat. Nova,
 Ren, Lia och Leo har samma sparade id:n som i `shared/legends-player.js`.
 `legends-wardrobe.jsx` läser både äldre enskilda figurer och hela lag.
-Spelarkarriären och minispelen använder sina befintliga figurer.
+Spelarkarriären använder omslagsfigurerna. Minispelen ritar rörelser med egna leder och samma klädfärger.
 
 `legends-studio-figures.jsx` håller förhandsvisad träning per lagmedlem
 separat från utseendet. Gym, Sprint och Distans simuleras. Mitt testspel
@@ -53,16 +54,27 @@ Kontrollera alla fem
 rörelser, särskilt axelbanden på vägen upp och ner. Testa med
 `node --test tests/legends-nova.test.mjs`.
 
+## Kläder och illustrerade poser
+
+Samma val i `shared/legends-outfit.js` används för Nova, Ren, Lia och Leo.
+`team/` och `leo/` innehåller grundposerna. Kontrollera fästpunkter för
+glasögon, mössa, handleder och fenor i `leo/render.js`. Varje pose har
+egna färgytor i `leo/fabric.js`. Omslagen har fasta frisyrer och snitt.
+Rörelserna ritas separat med spelmodellens frisyr, kroppsform och klädval.
+
+`shared/legends-player.js` validerar design och tre kompakta kläduppsättningar.
+Köp och träningsbonusar ligger separat i `training_state`. Vid köp med
+provning kontrolleras båda versionerna och allt sparas i samma skrivning.
+
 ## Leo i tränarvyn
 
-Leo · Prototyp visar en stillastående, illustrerad grundpose. Fliken hämtar
-`leo/leo.png` först när den öppnas. Utrustningen och ångrahistoriken finns
+Leo · Prototyp visar en stillastående, illustrerad grundpose. Utrustningen och ångrahistoriken finns
 bara i den öppna förhandsvisningen. Jämförelsen använder Avatarstudions
 grundfigur och det ordinarie omslaget utan att läsa någons sparade lag.
 
 * `leo/kit.js` beskriver de oberoende valen. Mössor och glasögon använder
-  befintliga id:n. Valen för prototypen ingår inte i spelarens sparformat.
-* `leo/fabric.js` använder grundbildens blå nyanser för tyg och vita detaljer.
+  befintliga id:n. Prototypens egna val sparas bara i minnet.
+* `leo/fabric.js` använder färgytor för tyg och detaljer.
   Mönster färgas med detaljfärgen. Flaggan och händerna ska förbli orörda.
 * `leo/render.js` placerar mössa, glasögon och handledstillbehör på grundposen.
   Koordinaterna är anpassade för 1024 × 1536. Nya poser behöver egna fästpunkter

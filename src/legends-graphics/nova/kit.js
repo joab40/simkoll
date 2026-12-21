@@ -1,7 +1,8 @@
 // The trim moves with the fabric and is clipped to the selected cut.
-export function print({model,line,fill,cloth},upper){
-  const [ink,,mid,rim]=cloth
-  if(model.pattern===0){
+export function print({model,line,fill,cloth,shorts},upper){
+  const [ink,,mid,rim]=upper?cloth:shorts
+  const pattern=model.design?['bolt','wave','prism','plain','graphite','pixel'].indexOf(model.design.print):model.pattern
+  if(pattern===0){
     if(!upper&&model.suit===2){
       line('M-16 245L-41 279L-32 275L-43 314M43 248L27 280L36 276L17 327',rim,2.4)
       line('M-42 291L-36 285M30 302L36 290','#e4fbff',1.8)
@@ -9,17 +10,22 @@ export function print({model,line,fill,cloth},upper){
       line('M-34 124L-8 168L-30 170L-2 225M33 223L17 270L39 262L18 331',rim,4)
       line('M-33 213L-19 260L-42 250L-22 306',mid,6)
     }
-  }else if(model.pattern===1){
+  }else if(pattern===1){
     for(let i=0;i<3;i++)line('M-56 '+(162+i*10)+'q26 -28 55 -5t57 -6M-59 '+(273+i*10)+'q26 -28 55 -5t57 -6',i===1?rim:mid,5)
-  }else if(model.pattern===2){
+  }else if(pattern===2){
     for(let i=0;i<7;i++){
       const y=135+i*31
       fill('M-52 '+y+'l53 2 -29 34ZM58 '+y+'l-40 23 25 8Z',i%2?mid:rim)
       line('M-42 '+y+'l45 27 49 -20',ink,2)
     }
-  }else if(model.pattern===4){
+  }else if(pattern===4){
     line('M-33 99L-12 165L-36 247L-23 316M10 150L42 212L5 262L39 332M-53 290L44 195M17 126L-52 179M-23 329L52 222',rim,2.2)
     line('M-42 212L-7 316M-52 270L38 171M4 289L33 321',mid,3)
+  }
+  if(pattern===5){
+    for(let i=0;i<8;i++)for(let j=0;j<4;j++){
+      fill('M'+(-45+12*i)+' '+((upper?158:260)+(j+(i%3))*10)+'h6v6h-6Z',rim)
+    }
   }
   if(!upper){
     const seam=model.raceSuit
@@ -66,10 +72,11 @@ export function top(art,pose){
     line('M-41 210Q1 218 39 210',rim,2)
     return
   }
-  fill(torso,gradient(-39,164,45,158,jacketOn?
-    ['#acb8df','#f3f5ff','#fff','#b9ceee']:[ink,shade,shade,ink]),2.4)
+  fill(torso,gradient(-39,164,45,158,jacketOn&&!model.design?
+    ['#acb8df','#f3f5ff','#fff','#b9ceee']:[ink,shade,cloth[2],shade,ink]),2.4)
   ctx.save();ctx.clip(new Path2D(torso))
   if(jacketOn){
+    if(model.design)print(art,true)
     // The seams go under the sleeves and the cuffs end inside the pockets.
     fill('M-49 151L-32 166L-27 192L-17 209L-29 201L-20 220L-8 228L-29 222L-45 236Z','#a1b0d7')
     fill('M-40 143L-19 159L-13 185L-20 176L-17 198L-34 171ZM36 153L21 204L34 196L26 213L11 225L34 215L23 231L43 233Z','#d4dcf0')
@@ -85,7 +92,7 @@ export function top(art,pose){
     line('M6 140L7 151','#d7ad3d',3)
   }else{
     fill(torso,mesh)
-    if(model.pattern!==0)print(art,true)
+    if(model.design||model.pattern!==0)print(art,true)
     else fill('M-22 255L16 188L-3 194L32 150L10 188L26 183Z',mid+'44')
     fill('M-49 145Q-30 162 -6 157L-11 177L-5 187L-18 180L-23 205L-31 187L-31 217L-24 209L-22 226L6 218L-30 244L-14 243L-31 255H-52Z',ink+'bb')
     fill('M-32 128L-3 120L16 121L38 134L33 159Q20 167 -5 154Q-20 159 -32 152Z',mid+'29')
@@ -111,8 +118,8 @@ export function sleeve({ctx,fill,line,gradient,model,cloth,jacket},path,a,b,w,si
   const seam='M'+a(38,-30)+'Q'+a(44,0)+' '+a(38,30)
   ctx.save()
   if(!long)ctx.clip(new Path2D(seam+'L'+a(-30,30)+'L'+a(-30,-30)+'Z'))
-  fill(path,gradient(...a(12,-18),...a(12,18),long?
-    ['#a5accf','#f4f6ff','#fff','#ced6f2']:[ink,shade,shade,ink]),2.5)
+  fill(path,gradient(...a(12,-18),...a(12,18),long&&!model.design?
+    ['#a5accf','#f4f6ff','#fff','#ced6f2']:[ink,shade,cloth[2],shade,ink]),2.5)
   ctx.clip(new Path2D(path))
   if(long){
     fill('M'+b(4,-17)+'L'+b(13,-6)+'L'+b(14,-10)+'L'+b(21,-2)+'L'+b(18,-15)+'Z','#adbadd')

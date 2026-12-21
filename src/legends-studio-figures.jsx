@@ -5,34 +5,44 @@ import { novaArtist } from './legends-graphics/nova/render.js'
 import { motions } from './legends-graphics/nova/motion.js'
 import { baseBuild, novaBuild, programs, programBuild } from './legends-graphics/nova/build.js'
 import { face, torso } from './legends-wardrobe.jsx'
+import { Illustration } from './legends-illustration.jsx'
 import './legends-studio-figures.css'
 
 const StudioContext=createContext(null)
 const standard={program:'base',amount:800}
 
 // Keep each swimmer's preview independent from the persisted wardrobe and career.
-export function Studio({accountId,visible,children}){
+export function Studio({accountId,visible,children,animated=false,gainz}){
+  const [cover,setCover]=useState(!animated)
   const [paint]=useState(()=>novaArtist())
   const [playing,setPlaying]=useState(()=>!window.matchMedia('(prefers-reduced-motion: reduce)').matches)
   const [motion,setMotion]=useState(motions[0])
   const [profiles,setProfiles]=useState({})
+  const trained=useMemo(()=>gainz ? novaBuild(gainz) : baseBuild,[gainz])
   const demo=useMemo(()=>{
     const key=visible && demoPlayerKey(accountId)
     return novaBuild(key ? readDemoTraining(key+'-training')?.state?.gainz : {})
   },[accountId,visible])
-  return <StudioContext.Provider value={{paint,playing,setPlaying,visible,motion,setMotion,profiles,setProfiles,demo}}>
+  return <StudioContext.Provider value={{trained,cover,setCover,paint,playing,setPlaying,visible,motion,setMotion,profiles,setProfiles,demo}}>
     {children}
   </StudioContext.Provider>
 }
 
+export function useCoverSwitch(){
+  return useContext(StudioContext).setCover
+}
+
 export function PlayButton({team=false}){
-  const {playing,setPlaying}=useContext(StudioContext)
-  return <button type="button" className="sl-play" aria-label={(playing?'Pausa':'Spela')+(team?' laget':'')} onClick={()=>setPlaying(!playing)}>
+  const {playing,setPlaying,cover,setCover}=useContext(StudioContext)
+  if(cover)return <button type="button" className="sl-play" onClick={()=>{setCover(false);setPlaying(true)}}>▷ Visa rörelser</button>
+  return <div className="sl-motion-buttons"><button type="button" className="sl-play" aria-label={(playing?'Pausa':'Spela')+(team?' laget':'')} onClick={()=>setPlaying(!playing)}>
     <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
       <path d={playing?'M4 3H8V17H4ZM12 3H16V17H12Z':'M5 2L18 10L5 18Z'}/>
     </svg>
     {playing?'Pausa':'Spela'}{team?' laget':''}
   </button>
+    <button type="button" className="sl-play" onClick={()=>setCover(true)}>Omslag</button>
+  </div>
 }
 
 function motionLabel(motion,model){
@@ -41,11 +51,14 @@ function motionLabel(motion,model){
 }
 
 export function StudioControls({model}){
-  const {profiles,setProfiles,demo,motion,setMotion}=useContext(StudioContext)
+  const {cover,profiles,setProfiles,demo,motion,setMotion}=useContext(StudioContext)
   const {avatar}=model
   const current=profiles[avatar]??standard
   const update=change=>setProfiles(all=>({...all,[avatar]:{...current,...change}}))
   const program=current.program==='demo'&&!demo.total?'base':current.program
+  if(cover)return <div className="sl-preview sl-cover-switch">
+    <PlayButton/><small>Prova frisyrer, dräktmodeller och träningsprofiler i rörelse.</small>
+  </div>
   return <div className="sl-preview" role="group" aria-label={'Förhandsvisa '+options.avatar[avatar]}>
     <label>Rörelse
       <select value={motion.id} onChange={e=>setMotion(motions.find(m=>m.id===e.target.value))}>
@@ -71,14 +84,20 @@ export function StudioControls({model}){
 }
 
 const sizes={team:[520,1200],stage:[848,1200],face:[224,224],torso:[256,300],garment:[220,220]}
-export function StudioFigure({model,crop,view=crop===face?'face':crop===torso?'torso':crop?'garment':'stage'}){
-  const {paint,playing,visible,profiles,demo,motion}=useContext(StudioContext)
+export function StudioFigure({model,crop,animated=false,view=crop===face?'face':crop===torso?'torso':crop?'garment':'stage'}){
+  const studio=useContext(StudioContext)
+  if(studio.cover && !animated && !model.garmentOnly)return <Illustration model={model} view={view}/>
+  return <MovingFigure model={model} view={view} studio={studio}/>
+}
+
+function MovingFigure({model,view,studio}){
+  const {paint,playing,visible,profiles,demo,motion,trained}=studio
   const preview=profiles[model.avatar]??standard
   const build=useMemo(()=>{
     if(preview.program==='demo')return demo
     if(programs[preview.program])return programBuild(preview.program,preview.amount)
-    return baseBuild
-  },[preview,demo])
+    return trained
+  },[preview,demo,trained])
   const ref=useRef(null)
   const cursor=useRef({})
   const moving=view==='team'||view==='stage'

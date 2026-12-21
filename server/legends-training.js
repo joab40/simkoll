@@ -6,6 +6,9 @@ import { stockholmDate } from './profile-auth.js'
 import { trainingGroupId } from '../shared/club-modules.js'
 import { planningMonday, planningAddDays } from '../shared/weekly-planning.js'
 import { stations, trainingAction } from '../shared/legends-training.js'
+import { product } from '../shared/legends-shop.js'
+import { wearable, wearProduct } from '../shared/legends-outfit.js'
+import { validPlayerModel } from '../shared/legends-player.js'
 
 function fail(message,status=503) { throw Object.assign(new Error(message),{status}) }
 
@@ -53,11 +56,15 @@ async function rows(query) {
 export async function legendsTraining(profileId,trainingGroup,body,gameFilter) {
   const mine='profile_id=eq.'+encodeURIComponent(profileId)
   const path='swim_legends_players?'+mine+gameFilter
-  const read=await supabaseRequest(path+'&select=training_state,training_revision,training_since')
+  const fitting=['gear','equip'].includes(body.action) && !body.remove && body.wearRevision!==undefined && wearable(product(body.product))
+  const read=await supabaseRequest(path+'&select=training_state,training_revision,training_since'+(fitting?',model,revision':''))
   if(!read.ok) fail('Kunde inte öppna träningscentret. Kontrollera SQL 187.')
   const [player]=await read.json()
   if(!player) fail('Spelet har ändrats. Stäng och öppna Swim Legends igen.',409)
   const {training_revision:revision, training_state:stored}=player
+  if(fitting && (player.revision!==body.wearRevision || !validPlayerModel(player.model))) {
+    fail('Avataren har ändrats. Öppna spelet igen innan du provar utrustningen.',409)
+  }
   const since=stored.week||player.training_since
   const today=stockholmDate(),group=trainingGroupId(trainingGroup)
   const goals=mine+'&start_date=lte.'+today+'&or=(end_date.is.null,end_date.gte.'+since+')&order=start_date.desc,created_at.desc,id.desc'
@@ -71,12 +78,17 @@ export async function legendsTraining(profileId,trainingGroup,body,gameFilter) {
   const context=trainingWeeks({today,since,state:stored,sessions,swim,cross,rests})
   const {next,...response}=trainingAction({...context,points:totals[profileId],revision},body,Date.now(),randomUUID())
   if(next){
-    const changed=await supabaseRequest(path+'&training_revision=eq.'+revision+'&select=training_revision',{
+    // Charge, equip and dress the swimmer in one conditional write. A concurrent
+    // avatar edit or purchase invalidates the entire operation, including the cost.
+    const outfit=fitting ? {model:wearProduct(player.model,product(body.product)),revision:player.revision+1} : null
+    const guard=fitting ? '&revision=eq.'+player.revision : ''
+    const changed=await supabaseRequest(path+'&training_revision=eq.'+revision+guard+'&select=training_revision',{
       method:'PATCH',headers:{Prefer:'return=representation'},
-      body:JSON.stringify({training_state:next,training_revision:revision+1,updated_at:new Date().toISOString()}),
+      body:JSON.stringify({...outfit,training_state:next,training_revision:revision+1,updated_at:new Date().toISOString()}),
     })
     if(!changed.ok) fail('Kunde inte spara träningscentret. Försök igen.')
     if(!(await changed.json()).length) fail('Spelet har uppdaterats på en annan enhet. Hämta igen.',409)
+    if(outfit)response.outfit=outfit
   }
   return response
 }

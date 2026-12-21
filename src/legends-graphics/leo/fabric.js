@@ -1,12 +1,14 @@
-import { original } from './kit.js'
+import { clubColors } from '../../../shared/legends-outfit.js'
+import { presets } from '../../../shared/legends-player.js'
+import { eyes, hair, skin } from '../materials.js'
 
-const region={x:278,y:228,width:477,height:739}
+const region={x:192,y:0,width:624,height:1536}
 
 // Material zones are in the 1024 × 1536 pose's texture coordinates.
 // Classify once on load. The shading, seams, crest and line art belong to
 // this pose, while the chosen colours are independent of the illustration.
 export function fabricAt(x,y,r,g,b) {
-  if (y<region.y || y>=region.y+region.height || x<region.x || x>=region.x+region.width || (x>=510 && x<=578 && y>=335 && y<=383)) return
+  if (y<228 || y>=967 || x<278 || x>=755 || (x>=510 && x<=578 && y>=335 && y<=383)) return
   const top = y < 715 - .014*(x-473) - .00044*(x-473)**2
   // The shirt's shoulder stripes and the piping on the legs share a colour.
   if (r>106 && b>=r-5 && g>105 && (!top || (y<446 && (x<448 || x>544)))) return 'trim'
@@ -47,6 +49,19 @@ function printMask(pattern,texture) {
         'M657 352L502 498L565 475L370 672L464 538L408 553Z M346 566L480 451L397 543Z M550 551L620 483L608 501Z'+
         'M307 918L405 822L382 882L458 834L352 967L385 899L354 926L371 874Z M659 749L575 839L605 823L552 918L652 790L615 810Z'))
       break
+    case 'graphite':
+      ctx.strokeStyle='#fff'
+      ctx.lineWidth=5
+      for(let y=330;y<1200;y+=68){
+        ctx.stroke(new Path2D('M212 '+y+'l333 -135 -170 127 352 -124'))
+      }
+      break
+    case 'prism':
+      for(let y=276;y<1000;y+=64)for(let x=256;x<768;x+=56){
+        ctx.globalAlpha=.12+.63*Math.abs(Math.sin(x*y))
+        ctx.fill(new Path2D('M'+x+' '+y+'l53 24 -25 36Z'))
+      }
+      break
     case 'pixel':
       for(let y=382;y<970;y+=18) {
         for(let x=318;x<655;x+=18) {
@@ -60,48 +75,91 @@ function printMask(pattern,texture) {
   return ctx.getImageData(0,0,sheet.width,sheet.height).data
 }
 
-export function createJersey(image) {
-  const canvas = document.createElement('canvas')
-  canvas.width = image.naturalWidth
-  canvas.height = image.naturalHeight
-  const ctx = canvas.getContext('2d',{willReadFrequently:true})
-  ctx.drawImage(image,0,0)
-  const texture = ctx.getImageData(region.x,region.y,region.width,region.height)
-  const pixels = texture.data
-  const source = pixels.slice()
-  const zones = {shirt:[], shorts:[], trim:[]}
-  for (let y=0;y<texture.height;y++) {
-    for (let x=0;x<texture.width;x++) {
-      const i = (y*texture.width+x)*4
-      if (source[i+3]<120) continue
-      const part = fabricAt(x+region.x,y+region.y,source[i],source[i+1],source[i+2])
-      if (part) zones[part].push(i)
-    }
+// Each illustration has different seams, piping, iris positions and base dyes.
+// Keep the original ink, highlights and national patches out of the dye masks.
+export function teamFabricAt(id,x,y,r,g,b) {
+  if(id===1)return fabricAt(x,y,r,g,b)
+  if(id===0) {
+    if(y<310 || y>991 || x<338 || x>680 || (x>534 && x<608 && y>394 && y<446))return
+    if(b>r+15 && g>109 && g>b*.64)return 'trim'
+    if(b>r+14 && b>g+6)return y<660?'shirt':'shorts'
   }
-  let last = original
-  let mask
-  return kit => {
-    const changed = kit.pattern!==last.pattern
-    if (changed) mask=kit.pattern===original.pattern ? null : printMask(kit.pattern,texture)
-    const printChanged = changed || (mask && last.trim!==kit.trim)
-    let redraw = false
-    for (const [part,indices] of Object.entries(zones)) {
-      if (last[part]===kit[part] && !printChanged) continue
-      redraw = true
-      const midpoint={shirt:125,shorts:222,trim:252}[part]
-      const table = kit[part]===original[part] ? null : ramp(kit[part],midpoint)
-      const print = mask && part!=='trim' ? ramp(kit.trim,midpoint) : null
-      for (const i of indices) {
-        const sample = 3*source[i+2]
-        const alpha = print ? mask[i+3]/255*.9 : 0
-        for (let n=0;n<3;n++) {
-          const color = table ? table[sample+n] : source[i+n]
-          pixels[i+n] = alpha ? color*(1-alpha)+print[sample+n]*alpha : color
+  if(id===2) {
+    if(y<258 || y>962 || x<327 || x>692 || (x>505 && x<583 && y>335 && y<385))return
+    if(r>170 && b>g+6 && g>62)return 'trim'
+    if(r>g+15 && b>g+4 && r>b+10)return y<585?'shirt':'shorts'
+  }
+  if(id===3) {
+    if(y<213 || y>983 || (x>558 && x<629 && y>342 && y<395))return
+    const top=y<742-.00052*(x-507)**2
+    if(top && r>g*1.7 && r>40 && (y>305 || x<450 || x>528))return 'trim'
+    if(b>r-8 && b>=g-6 && (b>66 || (!top && b>r+9)))return top?'shirt':'shorts'
+  }
+}
+
+const irises=[[[496,189],[564,196]],[[440,136],[502,123]],[[503,128],[567,146]],[[488,123],[545,133]]]
+const brightness=[
+  {shirt:94,shorts:94,trim:230,skin:230,hairColor:56,eyes:144},
+  {shirt:125,shorts:222,trim:252,skin:255,hairColor:220,eyes:115},
+  {shirt:172,shorts:172,trim:243,skin:255,hairColor:108,eyes:144},
+  {shirt:240,shorts:65,trim:216,skin:255,hairColor:63,eyes:124},
+]
+function detailAt(id,x,y,r,g,b) {
+  if(y<222 && irises[id].some(([u,v])=>((x-u)/10.7)**2+((y-v)/12.6)**2<1) && r<192 && Math.max(r,g)>48)return 'eyes'
+  const locks = id===0 ? (y<285 && (x<455 || y<103 || (x>577 && y<158)) && r<173 && r-g<56) :
+    id===1 ? y<149 && (y<104-.17*(x-390) || x<407 || x>535) && g<164 && r>g+20 && b<71 :
+    id===2 ? y<391 && (x<456 || (y<55 || x>592) && y<223) && r<196 && g<114 && b<90 && (y<260||x<461) :
+    y<198 && (x<455 || y<100 || x>557) && b>g && b>r-5 && b<187
+  if(locks && Math.max(r,g,b)>28)return 'hairColor'
+  if(r>g+22 && g>b+8 && r>85 && (id!==3 || y<310 || y>950))return 'skin'
+}
+
+// Lazily make one reusable texture per swimmer, shared between portrait and
+// full-body crops. No copies of the large bitmaps are stored on the account.
+export function createJersey(image,id=1) {
+  const [shirt,shorts,trim]=clubColors[id]
+  const preset=presets[id]
+  const original={shirt,shorts,trim,pattern:'plain',skin:skin[preset.skin][1],eyes:eyes[preset.eyes],hairColor:hair[preset.hairColor][1]}
+  const canvas=document.createElement('canvas')
+  canvas.width=image.naturalWidth
+  canvas.height=image.naturalHeight
+  const ctx=canvas.getContext('2d',{willReadFrequently:true})
+  ctx.drawImage(image,0,0)
+  const texture=ctx.getImageData(region.x,region.y,region.width,region.height)
+  const pixels=texture.data
+  const source=pixels.slice()
+  const zones={shirt:[],shorts:[],trim:[],skin:[],eyes:[],hairColor:[]}
+  for(let y=0;y<texture.height;y++)for(let x=0;x<texture.width;x++){
+    const i=(y*texture.width+x)*4
+    if(source[i+3]<120)continue
+    const u=x+region.x,r=source[i],g=source[i+1],b=source[i+2]
+    const part=teamFabricAt(id,u,y,r,g,b) || detailAt(id,u,y,r,g,b)
+    if(part)zones[part].push(i)
+  }
+  let last=original,mask
+  return (kit,model=preset)=>{
+    const next={...kit,skin:skin[model.skin][1],eyes:eyes[model.eyes],hairColor:hair[model.hairColor][1]}
+    const changed=next.pattern!==last.pattern
+    if(changed)mask=next.pattern==='plain'?null:printMask(next.pattern,texture)
+    let redraw=false
+    for(const [part,indices] of Object.entries(zones)){
+      const cloth=part==='shirt'||part==='shorts'
+      if(last[part]===next[part] && !(cloth && (changed || (mask && last.trim!==next.trim))))continue
+      redraw=true
+      const midpoint=brightness[id][part]
+      const table=next[part]===original[part]?null:ramp(next[part],midpoint)
+      const print=mask && cloth?ramp(next.trim,midpoint):null
+      for(const i of indices){
+        const sample=3*Math.max(source[i],source[i+1],source[i+2])
+        const alpha=print?mask[i+3]/255*.9:0
+        for(let n=0;n<3;n++){
+          const color=table ? table[sample+n] : source[i+n]
+          pixels[i+n]=alpha?color*(1-alpha)+print[sample+n]*alpha:color
         }
       }
     }
-    if (redraw) ctx.putImageData(texture,region.x,region.y)
-    last = kit
+    if(redraw)ctx.putImageData(texture,region.x,region.y)
+    last=next
     return canvas
   }
 }

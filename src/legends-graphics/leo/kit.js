@@ -1,12 +1,12 @@
 import { capOrder } from '../caps.js'
 import { options } from '../../../shared/legends-player.js'
 
-// The prototype is a fitting room. Never write these options to a player model.
+// Editing state. The saved model only receives validated choices via customize().
 export const palette = {
   '#182f70':'Marinblå', '#0645d8':'Kungsblå', '#05c7bb':'Turkos', '#f13c53':'Korall',
   '#ffbb19':'Guld', '#984aff':'Violett', '#242735':'Grafit', '#ffffff':'Vit',
 }
-export const patterns = {plain:'Utan', wave:'Vågor', bolt:'Blixt', pixel:'Pixel'}
+export const patterns = {plain:'Utan', wave:'Vågor', bolt:'Blixt', pixel:'Pixel', prism:'Prisma', graphite:'Grafit'}
 export const watches = ['Utan', 'Digital', 'Analog']
 export const bands = ['Utan', 'Smalt', 'Brett']
 export const original = {

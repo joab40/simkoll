@@ -1,4 +1,4 @@
-import { eyes, fabric } from '../materials.js'
+import { eyes, gameFabric } from '../materials.js'
 
 // Key light, ambient light and reflected pool light are shared by all the
 // moving parts. Each row runs from deepest shadow to the specular edge.
@@ -29,12 +29,12 @@ const lenses = [
 
 export function materials(model) {
   const [ink,shade,deep,shadow,mid,tone,light,rim]=tones[model.skin]
-  const [dark,color,bright]=fabric[model.color]
+  const cloth=['#110f28',...gameFabric(model)]
+  const shorts=['#110f28',...gameFabric(model,'shorts')]
   return {
     skin:{ink,shade,deep,shadow,mid,tone,light,rim},
     hair:hair[model.hairColor],
     iris:eyes[model.eyes],lens:lenses[model.goggles],
-    cloth:model.color===0 ? ['#081341','#132e68','#087ecb','#29f6ff'] : ['#110f28',dark,color,bright],
-    jacket:model.avatar===3 && model.color===6 ? '#df1930' : color,
+    cloth,shorts,jacket:cloth[3],
   }
 }

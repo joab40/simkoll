@@ -2,6 +2,7 @@ import { options } from '../../shared/legends-player.js'
 // IDs are saved with the swimmer. Keep the four original colours in their slots.
 const black = '#141522', blue = '#0859df', white = '#f3faff'
 const bases = [null, blue, '#11285b', blue, white, black, black, black, '#00c9ec', white, black, white, black]
+export const capColor = id => bases[id]
 export const capNames = options.cap
 export const capOrder = [5,6,7,8,9,10,11,12,1,2,3,4]
 

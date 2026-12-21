@@ -1,3 +1,5 @@
+import { designFor } from '../../shared/legends-outfit.js'
+
 // Each material has a shadow, midtone and highlight. The thumbnails reuse the same layers.
 export const skin = [
   ['#c1786b','#ffcfac','#fff0d6'], ['#b25847','#f7a56c','#ffda94'],
@@ -14,3 +16,12 @@ export const fabric = [
   ['#44328f','#8846f8','#fb95ff'], ['#056158','#00b994','#85ffd2'],
   ['#9a4c10','#ffae09','#fff082'], ['#20284c','#506288','#e5fbff'], ['#11131e','#252736','#626675'],
 ]
+
+export function gameFabric(model,part='shirt'){
+  const design=designFor(model)
+  const color=design[part]
+  const dark='#'+color.slice(1).match(/../g).map(hex=>
+    Math.round(parseInt(hex,16)*.55).toString(16).padStart(2,'0')).join('')
+  return [dark,color,design.trim]
+}
+export const lensColor=['#67ebff','#26bcff','#ffb526','#d598ff','#40ffb9']

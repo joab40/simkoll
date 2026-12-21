@@ -8,7 +8,7 @@ import { materials } from './materials.js'
 import { belt, handKit, poolKit } from './gear.js'
 import { novaPose } from './motion.js'
 
-function tools(ctx){
+export function tools(ctx){
   function at(x,y,angle,paint){
     ctx.save()
     ctx.translate(x,y)

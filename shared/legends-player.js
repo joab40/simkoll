@@ -38,12 +38,46 @@ export function nicknameForPlayer(input) {
   return /^[\p{L}\p{N}][\p{L}\p{M}\p{N} ._'’-]{0,15}$/u.test(name) ? name : null
 }
 
+// Outfits contain only clothing, never identity, training bonuses or shop ownership.
+// Compact tuples keep all three slots well inside the model's 2048 byte limit.
+export const outfitSlots = ['Träning','Tävling','Klubb']
+export const prints = ['plain','wave','bolt','pixel','prism','graphite']
+const clothing = ['suit','raceSuit','pattern','color','cap','goggles','position','watch','fins','finColor',
+  'paddles','resistance','board','boardColor','buoy','buoyColor']
+const color = value => typeof value === 'string' && /^#[a-f0-9]{6}$/i.test(value)
+export function validDesign(design) {
+  return design && typeof design==='object' && !Array.isArray(design) && Object.keys(design).length===8 &&
+    ['shirt','shorts','trim','strap','cuff'].every(key=>color(design[key])) &&
+    prints.includes(design.print) && [1,2].includes(design.dial) && [0,1,2].includes(design.band)
+}
+const choice = (field,value) => Number.isInteger(value) && value>=0 && value<options[field].length
+function validOutfit(item) {
+  return item===null || (Array.isArray(item) && item.length===clothing.length+1 &&
+    clothing.every((key,i)=>choice(key,item[i])) && (item.at(-1)===null || validDesign(item.at(-1))))
+}
+export function saveOutfit(model,index) {
+  const outfits = model.outfits?.slice() ?? outfitSlots.map(()=>null)
+  outfits[index] = [...clothing.map(key=>model[key]), model.design ?? null]
+  return {...model,outfits}
+}
+export function wearOutfit(model,index) {
+  const saved = model.outfits?.[index]
+  if (!saved) return model
+  const result = {...model}
+  clothing.forEach((key,i)=>{result[key]=saved[i]})
+  if (saved.at(-1)) result.design=saved.at(-1)
+  else delete result.design
+  return result
+}
+
 // Only accept complete, renderable presets. Never accept scores or other extra fields.
 const fields = Object.keys(initial)
 export function validPlayerModel(model) {
   if (model == null || typeof model !== 'object' || Array.isArray(model)) return false
-  const hasFavorite = Object.hasOwn(model,'favoriteStroke')
-  if (hasFavorite && !favoriteStrokes.includes(model.favoriteStroke)) return false
-  return Object.keys(model).length === fields.length + Number(hasFavorite) && fields.every(field =>
-      Object.hasOwn(model,field) && Number.isInteger(model[field]) && model[field] >= 0 && model[field] < options[field].length)
+  if (Object.hasOwn(model,'favoriteStroke') && !favoriteStrokes.includes(model.favoriteStroke)) return false
+  if (Object.hasOwn(model,'design') && !validDesign(model.design)) return false
+  if (Object.hasOwn(model,'outfits') && !(Array.isArray(model.outfits) && model.outfits.length===outfitSlots.length &&
+      outfitSlots.every((_,i)=>validOutfit(model.outfits[i])))) return false
+  return Object.keys(model).every(key=>fields.includes(key)||['favoriteStroke','design','outfits'].includes(key)) &&
+    fields.every(field=>Object.hasOwn(model,field) && choice(field,model[field]))
 }

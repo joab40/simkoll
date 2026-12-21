@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { fabric, skin } from './legends-graphics/index.js'
+import { gameFabric, hair, lensColor, skin } from './legends-graphics/materials.js'
+import { capColor } from './legends-graphics/caps.js'
 import { favoriteStrokes, strokeName } from '../shared/legends-player.js'
 import { defaultEvent, isRelayRecord, legDuration, markerAt, raceRecordKey, relaySplit, relayTarget, relayTime, strokeBonus, strokeForLeg } from './legends-relay.js'
 import './legends-relay.css'
@@ -25,7 +26,9 @@ function readLocal(key) {
 }
 
 function Pool({ model, leg, progress, moving, stroke }) {
-  const [dark, mid, light] = fabric[model.color]
+  const [dark, mid, trim] = gameFabric(model)
+  const [,shorts]=gameFabric(model,'shorts')
+  const light=capColor(model.cap)??hair[model.hairColor][1]
   const tone = skin[model.skin][1]
   return <div className="sl-water" aria-hidden="true">
     <div className="sl-lane">
@@ -35,7 +38,7 @@ function Pool({ model, leg, progress, moving, stroke }) {
           {[1,-1].map(side => <g key={side} transform={'translate(0 39) scale(1 ' + side + ')'}>
             <g className={side===1?'sl-kick':'sl-kick opposite'}>
               <path className="sl-shin" d="M40 4 17 4" stroke={tone} strokeWidth="6" strokeLinecap="round" fill="none"/>
-              <path d="M58 4 40 4" stroke={dark} strokeWidth="9" strokeLinecap="round"/>
+              <path d="M58 4 40 4" stroke={shorts} strokeWidth="9" strokeLinecap="round"/>
             </g>
             <g className={side===1?'sl-arm':'sl-arm opposite'}>
               <path d="M76 8 Q87 12 96 10 L113 6" stroke={tone} strokeWidth="6" strokeLinecap="round" fill="none"/>
@@ -43,14 +46,14 @@ function Pool({ model, leg, progress, moving, stroke }) {
             </g>
           </g>)}
           <path d="M46 34 Q62 34 71 27 Q82 26 83 39 Q82 52 71 51 Q62 44 46 44Z" fill={dark}/>
-          <path d="M55 39 74 31 79 39 74 47Z" fill={mid}/>
+          <path d="M55 39 74 31 79 39 74 47Z" fill={mid} stroke={trim} strokeWidth="1.5"/>
           <circle cx="87" cy="39" r="9" fill={tone}/>
           {stroke === 'backstroke' ? <>
             <path d="M90 31a9 9 0 0 1 0 16z" fill={light}/>
-            <path d="M87 33v12" stroke={dark} strokeWidth="4" strokeDasharray="5 2" />
+            <path d="M87 33v12" stroke={lensColor[model.goggles]} strokeWidth="4" strokeDasharray="5 2" />
           </> : <>
             <circle cx="89" cy="39" r="8" fill={light} stroke="#062346"/>
-            <path d="M91 31 Q88 39 91 47" fill="none" stroke={dark} strokeWidth="3"/>
+            <path d="M91 31 Q88 39 91 47" fill="none" stroke={lensColor[model.goggles]} strokeWidth="3"/>
           </>}
           <path d="M34 22l22 10m-13 22 17-8M6 38l22 1" stroke="#fff" strokeWidth="2" strokeLinecap="round"/>
         </svg>

@@ -19,7 +19,7 @@ export const stationFor = mode => stations.find(s=>s.modes.includes(mode) || (s.
 const ropes=['Träningsrep','Speed Rope','Turbo Rope','Apex Rope','Legend Rope']
 export const equipmentName = (area,tier,mode) => mode==='rope' ? ropes[tier] : area.equipment+' '+tiers[tier].label
 
-// One optional accessory per exercise. New products never change the avatar editor.
+// One bonus per exercise, independent of how many cosmetics the player wears.
 const effects={
   shield:[1,2,3], precision:[10,20,30], control:[4,7,10], boost:[2,4,6],
 }

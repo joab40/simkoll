@@ -3,9 +3,11 @@ import { validCoinGrant } from '../shared/swim-legends.js'
 import { legendsTraining } from './legends-training.js'
 import { supabaseRequest } from './supabase.js'
 import { nicknameForPlayer, validPlayerModel } from '../shared/legends-player.js'
+import { product } from '../shared/legends-shop.js'
+import { wearable } from '../shared/legends-outfit.js'
 
 const table = 'swim_legends_players'
-const fields = 'nickname,model,revision,first_start,first_relay,game_id:training_state->>gameId'
+const fields = 'nickname,model,revision,first_start,first_relay,game_id:training_state->>gameId,owned:training_state->owned,gainz:training_state->gainz'
 const conflict = 'Din simmare har ändrats på en annan enhet. Hämta den sparade versionen.'
 
 function fail(message, status = 400) {
@@ -24,7 +26,10 @@ async function rows(query, method = 'GET', data) {
   const player = list[0]
   if (!player) return { player: null }
   if (!validPlayerModel(player.model) || !nicknameForPlayer(player.nickname)) fail('Den sparade simmaren kunde inte läsas.', 503)
+  const collection=(player.owned||[]).filter(id=>wearable(product(id)))
   return { player: { nickname: player.nickname, model: player.model, revision: player.revision,
+    ...(player.gainz && {gainz:player.gainz}),
+    ...(collection.length && {collection}),
     gameId:player.game_id ?? null,
     firstStart: player.first_start, firstRelay: player.first_relay } }
 }

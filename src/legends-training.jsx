@@ -5,6 +5,7 @@ import { Academy, AcademyPlay, AcademyResult } from './legends-academy.jsx'
 import Shop, { LoadoutButton } from './legends-shop.jsx'
 import { trainingArtist } from './legends-graphics/index.js'
 import { Sprite, face } from './legends-wardrobe.jsx'
+import { wearProduct } from '../shared/legends-outfit.js'
 import { readDemoTraining } from './legends-demo.js'
 import './legends-training.css'
 
@@ -143,12 +144,12 @@ function Play({model,mode,tier,extra,onComplete}){
   </div>
 }
 
-export default function TrainingCenter({player,save,demoKey,back,start,guard,onRevoked,initialShop,initialAcademy}){
+export default function TrainingCenter({player,save,demoKey,back,start,guard,onRevoked,initialShop,initialAcademy,onProgress,openStudio}){
   const [demo]=useState(()=>save?null:DemoCenter(demoKey&&demoKey+'-training'))
   const [center,setCenter]=useState(null), [limit,setLimit]=useState(initialAcademy?0:100)
   const [academy,setAcademy]=useState(initialAcademy)
   const [area,setArea]=useState(null), [mode,setMode]=useState(initialAcademy?'launch':null)
-  const [shop,setShop]=useState(initialShop?'dryland':null)
+  const [shop,setShop]=useState(initialShop?'swim':null)
   const [fromHome,setFromHome]=useState(initialShop)
   const [game,setGame]=useState(null),[result,setResult]=useState(null)
   const [pending,setPending]=useState(false), [error,setError]=useState(null)
@@ -172,6 +173,10 @@ export default function TrainingCenter({player,save,demoKey,back,start,guard,onR
     try{
       const data=await (demo||save)(body)
       if(!data.center)throw new Error('Träningscentret kunde inte öppnas.')
+      if(demo && body.wearRevision!==undefined){
+        data.outfit={model:wearProduct(player.model,product(body.product)),revision:player.revision+1}
+      }
+      if(body.action!=='round-start')onProgress(data)
       setCenter(data.center)
       if(data.roundId){setGame(data.roundId);setResult(null)}
       if(data.result)setResult(data.result)
@@ -220,7 +225,7 @@ export default function TrainingCenter({player,save,demoKey,back,start,guard,onR
         {error.refresh?'Hämta igen':'Försök igen'}
       </button></div>}
     {!center&&!error&&<p role="status">Hämtar din träning…</p>}
-    {center&&shop&&<Shop initial={shop} center={center} pending={pending} send={send} train={choose}/>}
+    {center&&shop&&<Shop player={player} openStudio={openStudio} initial={shop} center={center} pending={pending} send={send} train={choose}/>}
     {center&&academy&&!game&&<Academy model={player.model} center={center} mode={mode} choose={setMode}
       limit={limit} setLimit={setLimit} tier={tier} pending={pending} play={()=>request('round-start')}/>}
     {center&&!shop&&!area&&!academy&&<>
@@ -236,7 +241,7 @@ export default function TrainingCenter({player,save,demoKey,back,start,guard,onR
         onClick={()=>{setMode('launch');setLimit(0);setAcademy(true)}}>
         Startakademin <span>Starter och glid →</span>
       </button>
-      <button type="button" className="gear-open" disabled={pending} onClick={()=>setShop('dryland')}>
+      <button type="button" className="gear-open" disabled={pending} onClick={()=>setShop('swim')}>
         Materialshoppen <span>Utrustning och tillbehör →</span>
       </button>
       <div className="tc-foot"><details><summary>Hur fungerar energi och mynt?</summary>

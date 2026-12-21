@@ -52,8 +52,12 @@ export function fin({fill,line,model,gradient},near){
 export function handKit({ctx,at,fill,line,oval,model},arm){
   const {wrist,turn,side,elbow}=arm
   const angle=Math.atan2(wrist[1]-elbow[1],wrist[0]-elbow[0])*180/Math.PI
+  if(model.design?.band && side>0)at(...wrist,angle,()=>{
+    fill('M-10 -9H-2V9H-10Z',model.design.cuff,1.5)
+    if(model.design.band===2)line('M-8 -8V8','#fff8',1.8)
+  })
   if(model.watch && side<0)at(...wrist,angle,()=>{
-    fill('M-11 -10H-1V10H-11Z','#192034',1.6)
+    fill('M-11 -10H-1V10H-11Z',model.design?.strap??'#192034',1.6)
     oval(-6,1,7,7,'#061527')
     oval(-6,1,5,5,'#24e0de')
     line('M-8 2L-6 0L-6 -2','#122645',1.6)

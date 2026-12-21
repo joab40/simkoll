@@ -1,15 +1,14 @@
 import React, { useLayoutEffect, useRef } from 'react'
-import { eyes, fabric, hair, paintSwimmer, skin, drawCap } from './legends-graphics/index.js'
-import { options, presets, initial } from '../shared/legends-player.js'
+import { eyes, fabric, hair, skin, drawCap } from './legends-graphics/index.js'
+import { options, presets, initial, validPlayerModel } from '../shared/legends-player.js'
+import { Illustration } from './legends-illustration.jsx'
 import './legends-avatar.css'
 
 export const palettes = { skin, hairColor:hair, eyes, color:fabric }
 export const face = [29,3,54,53]
 export const torso = [12,53,88,84]
-export function Sprite({ model, crop }) {
-  const ref = useRef(null)
-  useLayoutEffect(() => paintSwimmer(ref.current, model, crop), [model,crop])
-  return <canvas aria-hidden="true" ref={ref} />
+export function Sprite({model,crop,view}) {
+  return <Illustration model={model} view={view ?? (crop===face?'face':crop===torso?'torso':'stage')} />
 }
 
 // Preserve avatar IDs and import the original single-swimmer save into its own slot.
@@ -24,6 +23,10 @@ export function loadTeam(key) {
     for (const field of Object.keys(swimmer)) {
       const value = saved?.[field]
       if (field!=='avatar' && Number.isInteger(value) && options[field][value]) swimmer[field] = value
+    }
+    if(saved && validPlayerModel(saved)){
+      if(saved.design)swimmer.design=saved.design
+      if(saved.outfits)swimmer.outfits=saved.outfits
     }
     return swimmer
   })

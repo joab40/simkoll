@@ -1,4 +1,4 @@
-import { fabric, skin, hair } from './materials.js'
+import { gameFabric, lensColor, skin, hair } from './materials.js'
 import { drawCap } from './caps.js'
 import { drawLimb } from './limb.js'
 
@@ -10,11 +10,11 @@ const ink='#06132d'
 // Pose is expressed at the hip. Extension straightens the legs first, then
 // brings the arms past the head. All segments keep their lengths in flight.
 export function drawSideSwimmer(c,model,{x,y,angle,extension=1,stroke=0,beat=0}) {
-  const suit=fabric[model.color], body=skin[model.skin], locks=hair[model.hairColor]
+  const suit=gameFabric(model), shorts=gameFabric(model,'shorts'), body=skin[model.skin], locks=hair[model.hairColor]
   const [dark,mid,bright]=suit
   const [shade,tone,light]=body
   const build=[1,1.1,.94,.97][model.build]
-  const trim=['#edffff',bright,'#fccc52','#6bfaff','#91a3cf'][model.pattern]
+  const trim=bright
   function paint(color,d,width=0){
     const path=new Path2D(d)
     c.fillStyle=color;c.fill(path)
@@ -52,7 +52,7 @@ export function drawSideSwimmer(c,model,{x,y,angle,extension=1,stroke=0,beat=0})
       paint(ink,'M-16 -4L13 -3L13 0L-16 -1Z')
       oval(tone,-5,2,3.8,4.6);oval(shade,-6,2,1.6,2)
       paint(ink,'M3 -5L16 -5L16 0Q15 6 8 4L3 1Z')
-      paint(['#67ebff','#26bcff','#ffb526','#d598ff','#40ffb9'][model.goggles],'M5 -3L15 -4L14 1L10 3L6 0Z')
+      paint(lensColor[model.goggles],'M5 -3L15 -4L14 1L10 3L6 0Z')
       paint('#fff','M6 -3L12 -3L8 0Z')
       paint(ink,'M8 8L13 7L12 9Z')
     })
@@ -71,6 +71,7 @@ export function drawSideSwimmer(c,model,{x,y,angle,extension=1,stroke=0,beat=0})
       paint(colors[2],'M1 -2L13 2L5 2Z')
     })
     at([0,0],thigh,()=>{
+      const [dark,mid,bright]=shorts
       paint(dark,'M-7 -11Q12 -16 39 -8L39 7Q11 10 -7 11Q-16 0 -7 -11Z',1.6)
       paint(mid,'M0 -10Q12 -10 36 -7L34 2L12 -1Z')
       paint(trim,'M-3 -8Q14 -4 23 0L38 0L38 3L23 2Z')
@@ -90,7 +91,8 @@ export function drawSideSwimmer(c,model,{x,y,angle,extension=1,stroke=0,beat=0})
     drawLimb(c,shoulder,elbow,wrist,[6.7,4.6,2.7],colors)
     at(wrist,forearm,()=>{
       paint(colors[1],'M-2 -3Q4 -5 14 -2L15 0L5 3L-2 2Z',1.1)
-      if(model.watch&&side>0)paint(dark,'M-6 -4L-2 -4L-2 4L-6 4Z')
+      if(model.design?.band&&side<0)paint(model.design.cuff,'M-7 -4H-3V4H-7Z')
+      if(model.watch&&side>0)paint(model.design?.strap??dark,'M-6 -4L-2 -4L-2 4L-6 4Z')
     })
   }
   const shoulder=[53,0]

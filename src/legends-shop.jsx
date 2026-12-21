@@ -1,6 +1,8 @@
 import React, { useState } from 'react'
 import { exercises } from '../shared/legends-training.js'
 import { catalog, families, stations, product, level, stationGainz, availability, owns, effectText } from '../shared/legends-shop.js'
+import { wearable, wearProduct } from '../shared/legends-outfit.js'
+import { Illustration } from './legends-illustration.jsx'
 import GearArt from './legends-shop-art.jsx'
 import './legends-shop.css'
 
@@ -22,7 +24,7 @@ export function LoadoutButton({item,label,onClick,disabled}){
   </button>
 }
 
-export default function Shop({initial,center,send,pending,train}){
+export default function Shop({initial,center,send,pending,train,player,openStudio}){
   const first=families.find(f=>f.key===initial)
   const [family,setFamily]=useState(first)
   const [item,setItem]=useState(()=>defaultProduct(center,first))
@@ -33,6 +35,7 @@ export default function Shop({initial,center,send,pending,train}){
   const inventory=families.filter(f=>f.area===area)
   const mode=item.mode||area.modes[0]
   const current=product(center.extras[mode])
+  const preview=wearable(item) && wearProduct(player.model,item)
   const equip=owned&&!active
   const selectable=!pending&&!missing&&!short&&(!active||item.mode)
   function select(next,choice=defaultProduct(center,next)){
@@ -43,8 +46,9 @@ export default function Shop({initial,center,send,pending,train}){
   async function purchase(){
     if(!selectable)return
     const action=owned?'equip':'gear'
-    const ok=await send({action,product:item.id,remove:active,revision:center.revision})
-    if(ok)setReceipt(!owned?'Köpt! Du använder nu '+item.name+'.':active?'Tillbehöret är avtaget.':'Utrustningen är vald.')
+    const ok=await send({action,product:item.id,remove:active,revision:center.revision,
+      ...(preview&&!active && {wearRevision:player.revision})})
+    if(ok)setReceipt(!owned?'Köpt! Du använder nu '+item.name+'.':active?'Träningsbonusen är av.':'Utrustningen är vald.')
   }
   const stationLabel=area.id==='swim'?'simhallen':area.id==='strength'?'gymmet':'landträningen'
   const note=item.mode
@@ -93,12 +97,18 @@ export default function Shop({initial,center,send,pending,train}){
         })}
       </div>
       <div className="gear-display">
-        <div className="gear-spot"><GearArt item={item}/></div>
+        <div className="gear-spot">
+          {preview ? <div className="kit-fitting">
+            <Illustration model={preview} view={['swim','cap'].includes(item.icon)?'face':item.icon==='fins'?'stage':'torso'}/>
+            <small>Provrum · {player.nickname}</small>
+          </div>:<GearArt item={item}/>}
+        </div>
         <div className="gear-description">
           <div className="sc-caption">{item.mode?'Tillbehör · '+exercises[mode].title:'Grundutrustning · '+area.name}</div>
           <h3>{item.name}</h3>
           <b>{effectText(item).replaceAll(' %','\u00a0%')}</b>
           <p>{note}</p>
+          {preview && <small>{active?'Ändra stilen fritt i Avatarstudion.': 'När du väljer den här får din avatar stilen direkt.'}</small>}
           {item.mode&&current&&!active&&<small>Ersätter {current.name} i {exercises[mode].title.toLowerCase()}. Du behåller båda.</small>}
         </div>
         <div className="gear-payment">
@@ -106,8 +116,11 @@ export default function Shop({initial,center,send,pending,train}){
             missing?'Samla '+missing+' Gainz till i '+stationLabel+' för nivå '+item.level+'.':
               short?'Du saknar '+short+' mynt.':'Efter köpet har du '+(center.coins-item.cost)+' mynt kvar.')}</div>
           <button type="button" disabled={!selectable} className={owned?'gear-use':'sc-primary'} onClick={purchase}>
-            {pending?'Sparar…':missing?'Låst · nivå '+item.level:equip?'Använd':active?(item.mode?'Ta av':'Vald'):
+            {pending?'Sparar…':missing?'Låst · nivå '+item.level:equip?'Använd':active?(item.mode?'Ta bort bonus':'Vald'):
             'Köp och använd · '+item.cost+' mynt'}</button>
+          {preview && <button type="button" className="sc-quiet" disabled={pending} onClick={openStudio}>
+            Avatarstudio →
+          </button>}
           <button type="button" className="sc-quiet" onClick={()=>train(area,mode)} disabled={pending}>
             Till övningen · {exercises[mode].title} →
           </button>

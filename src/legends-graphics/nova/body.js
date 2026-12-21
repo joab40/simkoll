@@ -62,7 +62,7 @@ export function paintLegs(art,pose){
 // stretch panels, edge light and a halftone print matching the team artwork.
 export function paintSuit(art,pose){
   const {ctx,at,fill,line,gradient,mesh,skin,model,cloth}=art
-  const [ink,shade,mid,rim]=cloth
+  const [ink,shade,mid,rim]=art.shorts
   const [x,y]=pose.hip
   const thigh=pose.build.thighs+(model.build===1?.37:.16)
   at(x,y,0,()=>{
@@ -90,7 +90,7 @@ export function paintSuit(art,pose){
     line('M-52 250Q-57 275 -50 308M49 259Q53 285 46 306',rim+'92',2.4)
     fill(bottom,mesh)
     print(art,false)
-    if(model.pattern===3){
+    if(!model.design && model.pattern===3){
       line('M-44 215Q-3 251 '+(near+9)+' 331',mid,7)
       line('M-44 216Q-6 253 '+(near+9)+' 331',rim,3.6)
       line('M-39 221Q-28 231 -23 245','#f1ffff',3)
@@ -104,6 +104,7 @@ export function paintSuit(art,pose){
     }
     ctx.restore()
     at(0,0,0,()=>{
+      const [ink,shade,mid,rim]=cloth
       // Let the shoulders tilt while the side seams stay aligned at the hips.
       ctx.transform(...pose.torso)
       // Carry the neck under the jaw even when the head turns or leans.
@@ -130,7 +131,7 @@ export function paintSuit(art,pose){
       ctx.clip(new Path2D(upper))
       print(art,true)
       ctx.restore()
-      if(model.pattern===3){
+      if(!model.design && model.pattern===3){
         line('M-29 111Q-16 140 -39 163Q-42 166 -39 169Q-15 180 -13 211Q-9 223 -2 239',mid,5)
         line('M-29 111Q-16 140 -39 163Q-42 166 -39 169Q-16 181 -13 209Q-10 225 1 240M38 171Q31 193 35 214L16 245',rim,2.7)
         line('M-24 119L-23 132M-31 174L-25 179M-14 201L-12 211M34 192L34 202','#c0ffff',2.1)

@@ -41,3 +41,13 @@
   .sl-studio .sl-team-footer .sl-play { font-size:0; gap:0; padding:6px; min-width:40px; }
   .sl-studio .sl-team-footer .sl-venue button { white-space:nowrap; }
 }
+
+.sl-motion-buttons,.sl-cover-switch { display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
+.sl-cover-switch { justify-content:center; padding:8px; }
+.sl-cover-switch small { max-width:none; }
+.sl-studio .sl-tabs button { flex-direction:column; }
+.sl-studio .sl-preview:has(.sl-motion-buttons) { grid-template-columns: minmax(110px,1fr) auto minmax(110px,1fr) 1.5fr; }
+@container (max-width:760px){
+  .sl-studio .sl-preview:has(.sl-motion-buttons) {grid-template-columns: minmax(104px,1fr) 74px minmax(100px,1fr);}
+  .sl-motion-buttons { justify-content:center; }
+}

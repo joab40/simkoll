@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
-import { favoriteStrokes, initial, options, presets, validPlayerModel, nicknameForPlayer } from '../shared/legends-player.js'
+import { customize } from '../shared/legends-outfit.js'
+import { favoriteStrokes, saveOutfit, initial, options, presets, validPlayerModel, nicknameForPlayer } from '../shared/legends-player.js'
 
 const a = '10000000-0000-4000-8000-111111111111'
 const b = '20000000-0000-4000-8000-111111111111'
@@ -112,7 +113,11 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
       }
     }
     const row=rows.get(profile)
-    return Response.json(row?[{...row,gift_coins:row.training_state.giftCoins,game_id:row.training_state.gameId??null}]:[])
+    const select=url.searchParams.get('select')
+    return Response.json(row?[{...row,
+      owned:select?.includes('owned:training_state->owned')?row.training_state.owned:undefined,
+      gainz:select?.includes('gainz:training_state->gainz')?row.training_state.gainz:undefined,
+      gift_coins:row.training_state.giftCoins,game_id:row.training_state.gameId??null}]:[])
   })
   async function call(body,player=profile,code='swim',cookie='simkoll_session=test'){
     const result={setHeader(){},status(s){this.code=s;return this},json(data){this.data=data}}
@@ -168,6 +173,7 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
   rows.get(a).training_state.round.start-=20000
   assert.equal((await call(finish)).data.center.gainz.rope,55)
   assert.equal((await call(finish)).data.center.gainz.rope,55)
+  expected.gainz={rope:55}
   assert.deepEqual((await call()).data.player,expected)
   const shoes=await call({action:'gear',product:'shoes-1',revision:3,cost:0})
   assert.equal(shoes.data.center.coins,870)
@@ -281,7 +287,7 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
     assert.equal(result.data.center.points,1000)
     const shop=await call({action:'gear',mode:'rope',tier:1,revision:result.data.center.revision,giftCoins:5000})
     assert.equal(shop.data.center.coins,1525)
-    assert.deepEqual((await call()).data.player,player)
+    assert.deepEqual((await call()).data.player,{...player,gainz:{rope:25}})
     assert.equal((await manage(a,{action:'reset-player',confirmed:true,snapshot})).code,409)
     const updated=(await manage(a)).data.tester
     assert.equal((await manage(a,{action:'reset-player',confirmed:true,snapshot:updated})).code,200)
@@ -313,7 +319,7 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
     assert.equal(refreshed.bests.fifteen.value,savedRace.result.score)
     assert.equal(refreshed.gainz.fifteen,25)
     assert.equal(refreshed.areas.swim.energy,0)
-    assert.deepEqual((await call()).data.player,player)
+    assert.deepEqual((await call()).data.player,{...player,gainz:{fifteen:25}})
     const snapshot=(await manage(a)).data.tester
     assert.equal((await manage(a,{action:'reset-player',confirmed:true,snapshot})).code,200)
   })
@@ -350,6 +356,31 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
     assert.equal((await manage(a,{action:'reset-player',confirmed:true,snapshot:legacy})).code,200)
     assert.deepEqual((await call()).data,{player:null})
   })
+
+  await t.test('A fitting updates the wardrobe and balance together, and a stale fitting charges nothing',async()=>{
+    const fresh=(await call(create)).data.player
+    currentGameId=fresh.gameId
+    const order={action:'gear',product:'swim-1',revision:0,wearRevision:fresh.revision}
+    const bought=await call(order)
+    assert.equal(bought.code,200)
+    assert.equal(bought.data.center.coins,925)
+    const {outfit}=bought.data
+    assert.equal(outfit.revision,2)
+    assert.equal(outfit.model.goggles,4)
+    assert.deepEqual((await call()).data.player,{...fresh,...outfit,collection:['swim-1']})
+    const cap={...order,product:'cap-1',revision:1}
+    assert.equal((await call(cap)).code,409)
+    assert.equal((await call({action:'center'})).data.center.coins,925)
+    const saved=saveOutfit(customize(outfit.model,{trim:'#124abc',band:1}),2)
+    assert.equal((await call({...create,revision:2,model:saved})).code,200)
+    const simultaneous=await Promise.all([call({...cap,wearRevision:3}),call({...cap,wearRevision:3})])
+    assert.deepEqual(simultaneous.map(result=>result.code).sort(),[200,409])
+    const loaded=(await call()).data.player
+    assert.equal(loaded.model.cap,9)
+    assert.deepEqual(loaded.model.outfits,saved.outfits)
+    assert.deepEqual(loaded.collection,['swim-1','cap-1'])
+    assert.equal((await call({action:'center'})).data.center.coins,905)
+  })
 })
 
 test('SQL 186 and 187 protect avatars and training, enforces one per profile and cascades deletions', {skip:!process.env.SIMKOLL_PGLITE_MODULE},async t=>{
@@ -372,6 +403,10 @@ test('SQL 186 and 187 protect avatars and training, enforces one per profile and
   await db.exec(training)
   await db.exec(training)
   await db.exec('set role service_role')
+  let model=customize({...initial,cap:12,favoriteStroke:'breaststroke'},{pattern:'graphite',watch:2,band:2})
+  for(let i=0;i<3;i++)model=saveOutfit(model,i)
+  const stored=await db.query('update swim_legends_players set model=$1 returning model',[JSON.stringify(model)])
+  assert.deepEqual(stored.rows[0].model,model)
   const progress=await db.query('select training_state, training_revision, extract(isodow from training_since)::int as weekday from swim_legends_players')
   assert.deepEqual(progress.rows,[{training_state:{},training_revision:0,weekday:1}])
   await assert.rejects(db.exec("update swim_legends_players set training_state='[]'"),/check constraint/)
