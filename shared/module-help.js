@@ -74,7 +74,7 @@ export const COACH_HELP = {
     'Bläddra med pilarna för att byta vecka. Titta på närvaro och incheckningar för att se hur träningen har fungerat i de valda grupperna.'),
   swimmers: view('Simmare',
     'Öppna ett simmarkort för att se simmarens träning, mål och utveckling.',
-    'Sök på namn eller användarnamn och öppna kortet. Om Uppföljning är aktiverad kan du fälla ut Uppföljning · simmål för att se närvaro månad för månad.'),
+    'Översikt visar veckans träning och hur simmaren mår. Fäll ut Uppföljning · simmål för att se närvaro månad för månad om modulen är aktiverad. Under Mål & pass hittar du utvecklingsmål och träningsprogram. Analys samlar form, tider och statistik. Ändra inställningar under Profil.'),
   groups: view('Grupper',
     'Hantera träningsgrupper och se vilka simmare som ingår.',
     'Kontrollera gruppindelningen när en simmare börjar eller byter grupp. Gruppen styr bland annat vilka pass simmaren ser.'),

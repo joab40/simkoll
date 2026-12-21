@@ -44,13 +44,22 @@ test('illness precedes the single-line comment in the upper header; full comment
   assert.match(main, /<SwimmerTodayComment comment=\{todayComment\}/)
 })
 
-test('trainer-facing expanded card places Flight Record and test times below the weekly plan', () => {
+test('swimmer card keeps today in view and groups each coach tool once by task', () => {
   const main = readFileSync(new URL('../src/main.jsx', import.meta.url), 'utf8')
   const details = main.slice(main.indexOf('{isExpanded && <div className="swimmer-card-details">'), main.indexOf('function PeriodOverview'))
-  const markers = ['swimmer-traffic-reasons', '<SwimmerTodayComment', '<SwimmerTrainingGoals', '<SwimmerCompactWeek', '<FlightRecordCoachCard', '<SwimmerTrainingTimesCard', 'className="swimmer-trend-card"', '<FormKollenCard', '<SwimmerPeriodization', '<SwimmerAgreementCard', '<SwimmerDevelopmentGoalsCard', '<SwimmerStrengthProgramCard', '<SleepHistory', '<IllnessHistory', '<SwimmerNotes', 'Profilinställningar']
-  const positions = markers.map(marker => details.indexOf(marker))
-  assert.ok(positions.every(index => index >= 0))
-  assert.deepEqual(positions, [...positions].sort((a, b) => a - b))
+  const header = details.slice(0, details.indexOf('<SwimmerCardPages'))
+  assert.match(header, /swimmer-traffic-reasons[\s\S]*<SwimmerTodayComment/)
+  assert.match(main, /showComment = useCoachCardVisible\('swimmer-comment'\)/)
+  assert.match(main, /todayComment = showComment \? latestSwimmerComment/)
+  const groups = [...details.matchAll(/<SwimmerCardGroup page="(\w+)"[^>]*>([\s\S]*?)<\/SwimmerCardGroup>/g)]
+  const cards = page => groups.filter(([,name]) => name === page)
+    .flatMap(([, , body]) => [...body.matchAll(/<CoachCategorizedCard id="swimmer-([^"]+)"/g)].map(([,id]) => id))
+  assert.deepEqual(cards('overview'), ['training-goals','week','followup','trend','notes','pain','sleep','illness'])
+  assert.deepEqual(cards('goals'), ['development-goals','agreement','strength','dryland'])
+  assert.deepEqual(cards('analysis'), ['form','taper','periodization','flight','times','stats','recent'])
+  assert.deepEqual(cards('profile'), ['artifacts','game-beta'])
+  assert.match(details, /page="profile" title="Profilinställningar"[\s\S]*<TrainingProfileSettings/)
+  assert.match(details, /trainingLoadStatus === 'ready' \? <SwimmerCompactWeek/)
   for (const component of ['SwimmerTrainingGoals', 'SwimmerCompactWeek', 'FormKollenCard']) assert.equal((details.match(new RegExp(`<${component}\\b`, 'g')) || []).length, 1)
   const form = readFileSync(new URL('../src/form-kollen.jsx', import.meta.url), 'utf8')
   assert.match(form, /\[expanded, setExpanded\] = useState\(false\)/)

@@ -1,0 +1,190 @@
+.swimmers-section .swimmer-card.expanded {
+  --card-inset: clamp(12px, 2vw, 24px);
+  --swimmer-copy-size: 13px;
+  --swimmer-meta-size: 12px;
+  grid-column: 1 / -1;
+  background: white;
+  border-color: #9dcfc5;
+  box-shadow: 0 10px 28px #0745410c;
+}
+.swimmer-card.expanded .swimmer-card-details { padding: 16px var(--card-inset, 16px) 22px; }
+.swimmer-card-details > .test-profile-badge { margin: 0 0 12px; }
+.swimmer-card-details > .swimmer-traffic-reasons.red { color: #943d3b; }
+.swimmer-card-details .swimmer-today-comment {
+  border-left: 3px solid #309386;
+  background: #f1f8f6;
+  margin-top: 0;
+  border-radius: 4px 12px 12px 4px;
+}
+.swimmer-card .swimmer-today-comment p { margin: 3px 0 0; font-size: 14px; }
+
+.swimmer-card-nav {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 4px;
+  padding: 4px;
+  border-radius: 15px;
+  background: #eaf4f1;
+}
+.swimmer-card-nav button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 44px;
+  padding: 6px 2px;
+  border: none;
+  border-radius: 11px;
+  font-size: 14px;
+  font-weight: 750;
+  color: #245751;
+  background: none;
+}
+.swimmer-card-nav button:hover { background: #ffffffa6; }
+.swimmer-card-nav button[aria-pressed=true] {
+  background: var(--teal);
+  color: white;
+  box-shadow: 0 2px 6px #083a3c25;
+}
+.swimmer-card-nav svg { width: 18px; height: 18px; }
+.swimmer-card-nav button:focus-visible, .swimmer-card .swimmer-ask:focus-visible { outline: 3px solid #35887f; outline-offset: 2px; }
+.swimmer-card-page:not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 385px), 1fr));
+  align-items: start;
+  gap: 22px;
+  margin-top: 20px;
+}
+.swimmer-card-group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 10px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  container-type: inline-size;
+}
+.swimmer-card-group > h3 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--ink);
+  font: 800 17px/1.35 Manrope, sans-serif;
+  letter-spacing: -.025em;
+}
+.swimmer-card-group > h3::after { content: ''; flex: 1; height: 1px; background: #dcebe7; }
+.swimmer-card-page .swimmer-card-group > *,
+.swimmer-card-group > .coach-card-category-slot > :first-child { min-width: 0; margin: 0; }
+.swimmer-card-group .swimmer-card-summary-copy > strong,
+.swimmer-card-group .swimmer-notes > summary strong,
+.swimmer-card-group .swimmer-followup > summary { font-size: 14px; }
+.swimmer-card-group .swimmer-card-summary-copy > small,
+.swimmer-card-group .swimmer-notes > summary small,
+.swimmer-card-group .swimmer-trend-copy > span,
+.swimmer-card-group .swimmer-trend-open,
+.swimmer-card-group .swimmer-stats small,
+.swimmer-card-group .swimmer-development-goals-card header :is(small,button) { font-size: 12px; }
+.swimmer-card-group .swimmer-card-summary-copy > .swimmer-card-summary-eyebrow,
+.swimmer-card-group .swimmer-trend-copy small,
+.swimmer-card-group .swimmer-development-goals-card .eyebrow { font-size: 10px; }
+.swimmer-card-group .swimmer-disclosure > .swimmer-card-summary { gap: 10px; padding: 13px 38px 13px 14px; }
+.swimmer-card-group .swimmer-trend-card { background: #f4faf8; }
+.swimmer-card-group .swimmer-trend-open { justify-self: start; }
+.swimmer-card-group .swimmer-followup { overflow: hidden; }
+.swimmer-card-group .swimmer-development-goals-empty { border: 1px dashed #9bc9c1; border-radius: 12px; background: #f3fbf9; color: var(--teal); }
+.swimmer-card-group .swimmer-development-goals-empty strong { font-size: 13px; }
+.swimmer-card-group .swimmer-development-goals-empty small { font-size: 11px; }
+.swimmer-card-group .profile-settings { border-top: 0; padding: 0; }
+.swimmer-card-group :is(details.profile-settings, details.artifact-picker) {
+  padding: 0;
+  border: 1px solid #d5e7e1;
+  background: #f7fbfa;
+  border-radius: 14px;
+}
+.swimmer-card-group :is(details.profile-settings,details.artifact-picker) > summary {
+  padding: 17px 38px 17px 15px;
+  color: var(--ink);
+  font-size: 14px;
+  margin: 0;
+}
+.swimmer-card-group :is(details.profile-settings,details.artifact-picker) > :not(summary) { margin: 0 12px 12px; }
+.swimmer-card-group .activity-correction-entry > button {
+  background: #fff;
+  border: 1px solid #cddcd8;
+  color: var(--teal);
+  border-radius: 9px;
+  padding: 10px 12px;
+  min-height: 42px;
+  font-weight: 700;
+}
+.swimmer-card-group .profile-settings .profile-created-date { font-size: 12px; }
+.swimmer-card-group .profile-settings .profile-settings-section-title { font-size: 11px; }
+.swimmer-card-group .profile-settings > div > button { font-size: 13px; min-height: 42px; }
+.swimmer-card-group > .swimmer-details > summary { padding-block: 12px; font-size: 14px; }
+
+.swimmer-card-group .swimmer-training-goals,
+.swimmer-card-group .swimmer-compact-week {
+  padding: 15px;
+  border-radius: 15px;
+  background: #f7fbfa;
+  border: 1px solid #d5e7e1;
+  box-shadow: none;
+}
+.swimmer-card-group .swimmer-training-goals > .eyebrow,
+.swimmer-card-group .swimmer-compact-week > header h3 { font: 800 15px/1.3 Manrope, sans-serif; color: var(--ink); }
+.swimmer-card-group .swimmer-training-goals > div { gap: 12px; grid-template-columns: repeat(3,minmax(0,1fr)); }
+.swimmer-card-group .swimmer-training-goals > div > div { display: block; min-width: 0; }
+.swimmer-card-group .swimmer-training-goals > div > div > span { display: none; }
+.swimmer-card-group .swimmer-training-goals p strong { color: var(--muted); }
+.swimmer-goal-score { display: block; font-size: 14px; font-weight: 750; margin: 2px 0 6px; font-variant-numeric: tabular-nums; }
+.swimmer-card-group .swimmer-training-goals i { height: 7px; background: #daebe6; }
+.swimmer-card-group .swimmer-goal-edit { padding-top: 0; }
+.swimmer-card-group .swimmer-goal-edit summary { padding-top: 10px; padding-bottom: 5px; }
+.swimmer-card-group .swimmer-goal-edit form { grid-template-columns: repeat(2, minmax(0,1fr)); }
+.swimmer-card-group .swimmer-goal-edit :is(input,button) { min-height: 42px; min-width: 0; }
+.swimmer-card-group .swimmer-compact-week > header { align-items: center; flex-wrap: wrap; gap: 5px; }
+.swimmer-card-group .swimmer-compact-week > header > small,
+.swimmer-card-group .swimmer-compact-week > header > small b { font-size: 12px; }
+.swimmer-card-group .compact-week-help :is(summary,p) { font-size: 12px; }
+.swimmer-card-group .compact-week-grid > [role=columnheader] { gap: 2px; min-height: 35px; }
+.swimmer-card-group .compact-week-grid > [role=columnheader] b,
+.swimmer-card-group .compact-week-grid > [role=columnheader] small { font-size: 11px; }
+.swimmer-card-group .compact-week-cell { height: 32px; }
+.swimmer-card-group .compact-week-grid { grid-template-columns: 80px repeat(7, minmax(0, 1fr)); }
+.swimmer-card-group .compact-week-slot { justify-content: start; color: var(--muted); font-weight: 700; }
+.swimmer-card-group .compact-week-slot span { display: none; }
+.swimmer-card-group .compact-week-slot small { font-size: 12px; }
+.swimmer-card-group .compact-week-corner { font-size: 10px; }
+.swimmer-card-group .compact-week-cell.planned i { color: #236d6b; background: #d2eae6; }
+.swimmer-card-group .compact-week-cell:not(.planned) b,
+.swimmer-card-group .compact-week-cell:not(.completed) i { grid-column: 1 / -1; }
+.swimmer-card-group .compact-week-cell:not(.planned) i,
+.swimmer-card-group .compact-week-cell:not(.completed) b { display: none; }
+@container (max-width: 560px) {
+  .swimmer-card-nav { gap: 2px; }
+  .swimmer-card-nav button { flex-direction: column; font-size: 12px; gap: 4px; min-height: 54px; }
+  .swimmer-card-group .swimmer-notes > summary { padding-right: 36px; }
+}
+@container (max-width: 430px) {
+  .swimmer-card-group .swimmer-training-goals > div, .swimmer-card-group .swimmer-goal-edit form { grid-template-columns: minmax(0,1fr); }
+  .swimmer-card-group .swimmer-training-goals p { display: grid; grid-template-columns: 1fr auto; align-items: baseline; }
+  .swimmer-goal-score { margin: 0; font-size: 13px; }
+  .swimmer-card-group .swimmer-training-goals p :is(i,small) { grid-column: 1 / -1; }
+  .swimmer-card-group .swimmer-training-goals .swimmer-goal-edit input { font-size: 16px; }
+  .swimmer-card-group .swimmer-notes > summary { grid-template-columns: minmax(0,1fr); gap: 5px; }
+  .swimmer-card-group .swimmer-notes-summary-meta { text-align: left; }
+  .swimmer-card-group .swimmer-compact-week { padding: 11px; }
+  .swimmer-card-group .compact-week-corner { visibility: hidden; }
+  .swimmer-card-group .compact-week-slot span { display: block; }
+  .swimmer-card-group .compact-week-slot small { display: none; }
+  .swimmer-card-group .compact-week-grid { grid-template-columns: 22px repeat(7, minmax(0, 1fr)); gap: 3px; }
+}
+@container (max-width: 325px) {
+  .swimmer-card-nav { grid-auto-columns: auto; }
+  .swimmer-card-nav button { font-size: 11px; padding-inline: 1px; }
+  .swimmer-card-group .compact-week-grid > [role=columnheader] b { font-size: 10px; white-space: nowrap; }
+  .swimmer-card-group .swimmer-disclosure > .swimmer-card-summary { grid-template-columns: minmax(0,1fr) auto; gap: 6px; padding-left: 10px; }
+  .swimmer-card-group .swimmer-card-summary-icon { display: none; }
+  .swimmer-card-group .swimmer-training-goals p { grid-template-columns: minmax(0, 1fr) auto; }
+}

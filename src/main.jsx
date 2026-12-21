@@ -68,6 +68,7 @@ import CompetitionEntryChoices from './competition-entry-choices.jsx'
 import { PROGRAM_ROUNDS } from './competition-program.js'
 import './competition-entries.css'
 import SwimmerCardHeader from './swimmer-card-header.jsx'
+import SwimmerCardPages, { SwimmerCardGroup } from './swimmer-card-pages.jsx'
 import { activeProfileGoals, swimmerProfileSetup, profileTrainingGoals, goalDateLabel, trainingGoalValues, swimGoalEndDate } from '../shared/swimmer-profile-setup.js'
 import SwimmerTrainingGoals from './swimmer-training-goals.jsx'
 import SwimmerCardFocus, { SwimmerTodayComment } from './swimmer-card-focus.jsx'
@@ -2118,12 +2119,12 @@ function SwimmerCompactWeek({ training, profileId }) {
   const plannedKeys = new Set(plans.map((item) => `${item.date}|${item.slot}`))
 
   return <section className="swimmer-compact-week" aria-labelledby={`compact-week-${profileId}`}>
-    <header><div><p className="eyebrow">Veckoplanering</p><h3 id={`compact-week-${profileId}`}>Veckan i korthet</h3></div><small><b>{completedKeys.size}</b> genomförda · <b>{plannedKeys.size}</b> planerade</small></header>
+    <header><div><h3 id={`compact-week-${profileId}`}>Veckoschema</h3></div><small><b>{completedKeys.size}</b> genomförda · <b>{plannedKeys.size}</b> planerade</small></header>
     <div className="compact-week-grid" role="table" aria-label="Planerade och genomförda pass denna vecka">
       <span className="compact-week-corner" aria-hidden="true">Pass</span>
       {days.map((day) => <span role="columnheader" className={day.date === today ? 'today' : ''} key={day.date}><b>{day.label}</b><small>{day.number}</small></span>)}
       {WEEK_SLOTS.map((slot) => <React.Fragment key={slot.key}>
-        <span role="rowheader" className="compact-week-slot" title={slot.short} aria-label={slot.short}>{slot.icon}</span>
+        <span role="rowheader" className="compact-week-slot" title={slot.short} aria-label={slot.short}><span aria-hidden="true">{slot.icon}</span><small>{slot.short}</small></span>
         {days.map((day) => {
           const key = `${day.date}|${slot.key}`
           const completed = completedKeys.has(key), planned = plannedKeys.has(key)
@@ -2134,7 +2135,7 @@ function SwimmerCompactWeek({ training, profileId }) {
         })}
       </React.Fragment>)}
     </div>
-    <details className="compact-week-help swimmer-disclosure"><summary>Så läses veckan</summary><p><span>◆ Planerat</span><span>✓ Genomfört</span><span>Markerad kolumn = idag</span></p></details>
+    <details className="compact-week-help swimmer-disclosure"><summary>Så läses veckan</summary><p><span>◆ Planerat</span><span>✓ Genomfört</span><span>Den markerade kolumnen visar idag.</span><span>Översta och nedersta raden är simpass på morgonen respektive eftermiddagen.</span></p></details>
   </section>
 }
 
@@ -6088,6 +6089,7 @@ function Swimmers({ availableGroups, profiles, pendingProfiles, onProfilesChange
   const [search, setSearch] = useState('')
   const [selectedTrafficFilter, setTrafficFilter] = useState('all')
   const trafficFilter = useCoachCardVisible('swimmer-traffic') ? selectedTrafficFilter : 'all'
+  const showComment = useCoachCardVisible('swimmer-comment')
   const [expandedProfile, setExpandedProfile] = useState(null)
   const [setupHelpProfile, setSetupHelpProfile] = useState(null)
   const [selectedProfile, setSelectedProfile] = useState(null)
@@ -6244,7 +6246,7 @@ function Swimmers({ availableGroups, profiles, pendingProfiles, onProfilesChange
       {visibleProfiles.length ? <div className="swimmer-grid">{visibleProfiles.map((profile) => {
         const items = responses.filter((item) => item.profileId === profile.id)
         const todayItem = latestCheckinForDay(items, todayKey())
-        const todayComment = latestSwimmerComment(items, trafficDate)
+        const todayComment = showComment ? latestSwimmerComment(items, trafficDate) : null
         const after = items.filter((item) => item.type === 'after')
         const profileStars = currentStarState(training, profile.id)
         const starCount = [profileStars.weeklyPlan, profileStars.crossGoals, profileStars.swimGoal, profileStars.monthlySwim].filter(Boolean).length
@@ -6255,7 +6257,9 @@ function Swimmers({ availableGroups, profiles, pendingProfiles, onProfilesChange
         const raceBefore = todayItem?.type === 'before' && todayItem.competition === true
         const raceAfter = todayItem?.type === 'after' && todayItem.competition === true
         const status = hasSwimToday && !todayItem ? ['after', '✓ Har tränat idag'] : todayItem && ({ sick: ['sick', '🤒 Sjuk idag'], rest: ['rest', '⏸️ Tränar inte idag'], before: [raceBefore ? 'race' : 'before', raceBefore ? '🏁 Ska tävla idag' : '→ Ska träna idag'], after: [raceAfter ? 'race' : 'after', raceAfter ? '🏅 Har tävlat idag' : `✓ ${checkinStatus(todayItem)} idag`] }[todayItem.type])
-        const attention = hasSwimToday && !todayItem ? '🏊 Tränat idag' : raceBefore ? '🏁 Ska tävla idag' : raceAfter ? '🏅 Har tävlat idag' : todayItem?.type === 'after' ? `✓ ${checkinStatus(todayItem)} idag` : todayItem?.type === 'sick' ? '🤒 Sjuk idag' : todayItem?.type === 'rest' ? '⏸️ Tränar inte idag' : todayItem?.body <= 2 ? `⚠️ Kroppen ${todayItem.body}/5` : todayItem?.feeling <= 2 ? `⚠️ Känsla ${todayItem.feeling}/5` : todayItem ? '✓ Aktiv idag' : 'Ingen aktivitet idag'
+        const lowBody = todayItem?.body != null && todayItem.body <= 2
+        const lowFeeling = todayItem?.feeling != null && todayItem.feeling <= 2
+        const attention = lowBody ? `Kroppen ${todayItem.body}/5` : lowFeeling ? `Känsla ${todayItem.feeling}/5` : ''
         const { swimGoal } = activeProfileGoals(training, profile.id, todayKey())
         const trendSummary = swimmerTrendSummaries[profile.id]?.trend
         const trendStates = { up: { arrow: '↗', title: 'Högre rapporterad kropp- och dagskänsla', tone: 'up' }, down: { arrow: '↘', title: 'Lägre rapporterad kropp- och dagskänsla', tone: 'down' }, steady: { arrow: '→', title: 'Liknande rapporterad kropp- och dagskänsla', tone: 'neutral' }, mixed: { arrow: '↕', title: 'Blandad utveckling', tone: 'mixed' }, insufficient: { arrow: '—', title: 'För lite underlag', tone: 'neutral' } }
@@ -6270,10 +6274,18 @@ function Swimmers({ availableGroups, profiles, pendingProfiles, onProfilesChange
         const setup = swimmerProfileSetup(profile, training, todayKey(), trainingLoadStatus)
         const isExpanded = expandedProfile === profile.id
         return <article key={profile.id} className={`swimmer-card ${isExpanded ? 'expanded' : 'compact'}`}>
-          <SwimmerCardHeader profile={profile} expanded={isExpanded} onToggle={() => setExpandedProfile(isExpanded ? null : profile.id)} onOpenAssistant={aiEnabled && canUseSwimmerAssistant(accountRole) ? () => setAssistantProfile(profile) : undefined} setup={setup} setupOpen={setupHelpProfile === profile.id} onSetupToggle={() => setSetupHelpProfile(setupHelpProfile === profile.id ? null : profile.id)} setupControls={`profile-setup-${profile.id}`} focus={<SwimmerCardFocus illness={currentIllness} comment={todayComment} />} speed={<SwimmerSpeed signal={trafficReport?.profiles.find(row => row.profileId === profile.id)?.speed} />}>
+          <SwimmerCardHeader profile={profile} groupName={availableGroups.find(([id]) => id === profile.trainingGroup)?.[1]}
+            expanded={isExpanded} onToggle={() => setExpandedProfile(isExpanded ? null : profile.id)}
+            onOpenAssistant={aiEnabled && canUseSwimmerAssistant(accountRole) ? () => setAssistantProfile(profile) : undefined}
+            setup={setup} setupOpen={setupHelpProfile === profile.id} onSetupToggle={() => setSetupHelpProfile(setupHelpProfile === profile.id ? null : profile.id)} setupControls={`profile-setup-${profile.id}`}
+            focus={<SwimmerCardFocus illness={currentIllness} comment={todayComment} expanded={isExpanded} />}
+            speed={<SwimmerSpeed signal={trafficReport?.profiles.find(row => row.profileId === profile.id)?.speed} />}>
             <span className="swimmer-stars" title={`${starCount} av 4 träningsstjärnor`}>★ {starCount}/4</span>
             <span className="swimmer-card-health"><span className={`swimmer-traffic ${traffic.color}`} title={signalReasons.length ? signalReasons.join(' · ') : traffic.label}><i className="swimmer-traffic-dot" aria-hidden="true" /><small>{traffic.label}</small></span><span className="swimmer-mood" title={todayItem?.feeling ? 'Simmarens känsla idag' : undefined}>{todayItem?.feeling ? FEELINGS[Number(todayItem.feeling) - 1]?.emoji : ''}</span></span>
-            <span title={attention} className={`swimmer-attention ${todayItem?.type === 'sick' || todayItem?.body <= 2 || todayItem?.feeling <= 2 ? 'needs-attention' : ''}`}>{attention}</span>
+            <span className="swimmer-attention">
+              {status ? <span className={`swimmer-status ${status[0]}`}>{status[1]}</span> : todayItem ? 'Aktiv idag' : 'Ingen aktivitet idag'}
+              {attention && <strong>{attention}</strong>}
+            </span>
             <span className="swimmer-card-actions">{!isExpanded && aiEnabled && profile.assistantEnabled !== false && <span className="swimmer-feature-icon" title="Simkoll-assistenten är aktiverad" aria-label="Simkoll-assistenten är aktiverad">🦉</span>}{!isExpanded && aiEnabled && profile.aiAnalysisStatus === 'approved' && <span className="swimmer-feature-icon" title="Personlig AI-analys är aktiverad" aria-label="Personlig AI-analys är aktiverad">🔍</span>}<span className="swimmer-expand-hint">{isExpanded ? 'Dölj' : 'Visa mer'}<i aria-hidden="true" /></span></span>
           </SwimmerCardHeader>
           {!isExpanded && setup.show && setupHelpProfile === profile.id && <div id={`profile-setup-${profile.id}`} className={`swimmer-setup-help ${setup.color}`} role="status"><div><strong>{setup.heading}</strong><button type="button" onClick={() => setSetupHelpProfile(null)} aria-label="Stäng informationen">×</button></div>{setup.informational && <p>Ingen komplettering behövs.</p>}{setup.missing.length > 0 && <p>Saknas: {setup.missing.join(', ')}.</p>}{setup.scheduled.length > 0 && <div>{setup.scheduled.map(note => <p key={note}>Planerat: {note}.</p>)}</div>}{setup.unknown && <p>{setup.title}</p>}{trainingLoadStatus === 'error' && <button type="button" onClick={() => loadTraining().catch(() => {})}>Försök hämta målen igen</button>}</div>}
@@ -6282,53 +6294,83 @@ function Swimmers({ availableGroups, profiles, pendingProfiles, onProfilesChange
             {signalReasons.length > 0 && <div className={`swimmer-traffic-reasons ${traffic.color}`}><strong>{traffic.icon} {traffic.color === 'red' ? 'Ta en dialog' : 'Bevaka utvecklingen'}</strong><span>{signalReasons.join(' · ')}</span></div>}
             <CoachCategorizedCard id="swimmer-comment"><SwimmerTodayComment comment={todayComment} /></CoachCategorizedCard>
             {traffic.planningNotes?.length > 0 && <p className="swimmer-planning-note"><span><strong>Planering: </strong>{traffic.planningNotes.join(' · ')}.</span><small>Påverkar inte hälsotrafikljuset.</small></p>}
-            {status && <div className={`swimmer-status ${status[0]}`}>{status[1]}</div>}
-            {!profile.isTestProfile && <CoachCategorizedCard id="swimmer-pain"><PainHistory profileId={profile.id} code={code} /></CoachCategorizedCard>}
-            <CoachCategorizedCard id="swimmer-training-goals"><SwimmerTrainingGoals goals={trainingGoals} sessions={profileSessions} draft={trainingGoalDrafts[profile.id]} status={trainingGoalStatus[profile.id]} onChange={(key, value) => setTrainingGoalDrafts(current => ({ ...current, [profile.id]: { ...(current[profile.id] || {}), [key]: value } }))} onSave={() => saveTrainingGoals(profile, swimGoal)} /></CoachCategorizedCard>
-            {moduleAllowsGroup(followupModule, profile.trainingGroup) && !profile.isTestProfile && profile.active !== false
-              && (!profile.approvalStatus || profile.approvalStatus === 'approved') && <CoachCategorizedCard id="swimmer-followup">
-                <SwimmerFollowup profileId={profile.id} group={trainingGroupId(profile.trainingGroup) || UNASSIGNED}
-                  code={code} revision={goalRevision} />
-              </CoachCategorizedCard>}
-            <CoachCategorizedCard id="swimmer-week"><SwimmerCompactWeek training={training} profileId={profile.id} /></CoachCategorizedCard>
-            {code?.startsWith('coach.') && moduleAllowsGroup(flightModule, profile.trainingGroup) && <CoachCategorizedCard id="swimmer-flight"><FlightRecordCoachCard key={`flight-record-${profile.id}`} profileId={profile.id} swimmerName={profile.displayName} code={code} request={apiRequest} competitions={competitions.filter(item => competitionIncludesSwimmer(item, profile))} /></CoachCategorizedCard>}
-            <CoachCategorizedCard id="swimmer-times"><SwimmerTrainingTimesCard profile={profile} code={code} request={apiRequest} /></CoachCategorizedCard>
-            <CoachCategorizedCard id="swimmer-trend"><button type="button" className="swimmer-trend-card" onClick={() => setSelectedProfile(profile)} aria-label={`Öppna statistik för ${profile.displayName}`}>
-              <span className={`swimmer-trend-arrow ${trendState.tone}`} aria-hidden="true">{trendLoading && !trendSummary ? '…' : trendState.arrow}</span>
-              <span className="swimmer-trend-copy"><small>Simmarens riktning</small><strong>{trendLoading && !trendSummary ? 'Hämtar riktning…' : trendError ? 'Riktningen kunde inte hämtas' : trendState.title}</strong><span>{trendSummary?.periods ? `${trendDate(trendSummary.periods.start)}–${trendLastDay(trendSummary.periods.end)} jämfört med ${trendDate(trendSummary.periods.previousStart)}–${trendLastDay(trendSummary.periods.previousEnd)}` : 'Senaste 7 dagarna jämfört med föregående 7 dagar'}</span></span>
-              <b className="swimmer-trend-open">Öppna statistik →</b>
-            </button></CoachCategorizedCard>
-            <CoachCategorizedCard id="swimmer-form"><FormKollenCard profile={profile} code={code} asOf={trafficDate} excluded={profile.isTestProfile || profile.active === false || Boolean(profile.approvalStatus && profile.approvalStatus !== 'approved')} /></CoachCategorizedCard>
-            <CoachCategorizedCard id="swimmer-taper"><TaperKollenCard key={`taper-${code}:${profile.id}:${trafficDate}`} profile={profile} code={code} accountRole={accountRole} aiEnabled={aiEnabled} excluded={profile.isTestProfile || profile.active === false || Boolean(profile.approvalStatus && profile.approvalStatus !== 'approved')} /></CoachCategorizedCard>
-            <CoachCategorizedCard id="swimmer-periodization"><SwimmerPeriodization key={`periodization-${profile.id}`} profile={profile} code={code} request={apiRequest} /></CoachCategorizedCard>
-            {talkModule && <CoachCategorizedCard id="swimmer-agreement">{moduleAllowsGroup(talkModule, profile.trainingGroup)
-              ? <SwimmerAgreementCard profile={profile} code={code} request={apiRequest} onOpenTalk={onOpenTalk ? (talkId) => onOpenTalk(profile.id, talkId) : undefined} />
-              : onOpenTalk ? <button type="button" className="secondary-button" onClick={() => onOpenTalk(profile.id)}>Samtalshistorik →</button> : null}
-            </CoachCategorizedCard>}
-            {goalsEnabled && <CoachCategorizedCard id="swimmer-development-goals"><SwimmerDevelopmentGoalsCard code={code} profile={profile} goals={developmentGoals.filter((goal) => goal.profileId === profile.id)} onOpenGoal={onOpenGoal} onCreateGoal={onCreateGoal} /></CoachCategorizedCard>}
-            <CoachCategorizedCard id="swimmer-strength"><SwimmerStrengthProgramCard profile={profile} training={training} code={code} onChanged={loadTraining} /></CoachCategorizedCard>
-            <CoachCategorizedCard id="swimmer-dryland"><SwimmerStrengthProgramCard programType="dryland" profile={profile} training={training} code={code} onChanged={loadTraining} /></CoachCategorizedCard>
-            <CoachCategorizedCard id="swimmer-sleep"><SleepHistory profileId={profile.id} code={code} request={apiRequest} responses={responses.filter((item) => item.profileId === profile.id)} /></CoachCategorizedCard>
-            <CoachCategorizedCard id="swimmer-illness"><IllnessHistory key={`illness-${profile.id}`} profileId={profile.id} code={code} request={apiRequest} /></CoachCategorizedCard>
-            <CoachCategorizedCard id="swimmer-stats" footerOutside><div className="swimmer-stats"><div><strong>{items.length}</strong><small>svar</small></div><div><strong>{average('feeling', items)}</strong><small>känsla</small></div><div><strong>{average('rpe', after)}</strong><small>RPE</small></div></div></CoachCategorizedCard>
-            <CoachCategorizedCard id="swimmer-notes"><SwimmerNotes profile={profile} code={code} /></CoachCategorizedCard>
-            {items.length > 0 && <CoachCategorizedCard id="swimmer-recent"><details className="swimmer-details"><summary>Visa senaste svar</summary>{items.slice(0, 5).map((item) => <div key={item.id}><span>{FEELINGS[item.feeling - 1]?.emoji}</span><p><strong>{new Date(item.createdAt).toLocaleDateString('sv-SE', { day: 'numeric', month: 'short' })}</strong><small>{item.rpe ? `RPE ${item.rpe}` : DAY_TYPES.find((type) => type.value === item.type)?.title}{item.temperature ? ` · 🌡️ ${TEMPERATURE_LABELS[Number(item.temperature) - 1] || `${item.temperature}/5`}` : ''}{item.comment ? ` · “${item.comment}”` : ''}</small>{item.pain && <small>{item.type === 'before' ? 'Före' : 'Efter'} · {painSummary(item.pain)}</small>}</p></div>)}</details></CoachCategorizedCard>}
-            {artifactCatalog.length > 0 && <CoachCategorizedCard id="swimmer-artifacts"><details className="artifact-picker"><summary>⭐ Artefakter för {profile.displayName}</summary><div>{artifactCatalog.filter(artifact => artifact.artifact_key !== 'norrland_ragnarok').map((artifact) => { const key = `${profile.id}-${artifact.artifact_key}`; const assigned = earnedArtifacts.some((item) => item.id === artifact.id); const busy = artifactStatus[key] === 'Sparar…' || artifactStatus[key] === 'Återkallar…'; return <button type="button" key={artifact.id} disabled={busy} className={assigned ? 'assigned' : ''} onClick={() => assigned ? revokeArtifact(profile, artifact) : grantArtifact(profile, artifact)} title={artifact.description}>{artifact.emoji} <span>{assigned ? 'Återkalla' : `Ge ${artifact.name}`}</span>{artifactStatus[key] && <small>{artifactStatus[key]}</small>}</button> })}</div></details></CoachCategorizedCard>}
-            {moduleAllowsGroup(gameModule, profile.trainingGroup) && <CoachCategorizedCard id="swimmer-game-beta"><GameBetaSettings key={`game-beta-${profile.id}`} profile={profile} code={code} /></CoachCategorizedCard>}
-            <details className="profile-tools profile-settings"><summary>⚙️ Profilinställningar</summary><div>
-              <small className="profile-settings-section-title">Träningsprofil</small>
-              <TrainingProfileSettings key={`license-${profile.id}`} profile={profile} code={code} availableGroups={availableGroups}
-                strokes={STROKE_OPTIONS} accountRole={accountRole} onSaved={onProfilesChange}>
-                {!profile.isTestProfile && moduleAllowsGroup(qualificationModule,profile.trainingGroup) &&
-                  <React.Suspense fallback={null}><QualificationSettings profile={profile} code={code}/></React.Suspense>}
-              </TrainingProfileSettings>
-              <small className="profile-settings-section-title divided">AI-stöd</small>
-              <div className="ai-profile-setting"><section><strong>Simkoll-assistenten</strong><small>{aiEnabled ? (profile.assistantEnabled === false ? 'Avstängd för simmaren.' : 'Påslagen för simmaren.') : 'AI-stöd är avstängt globalt i inställningarna.'}</small><button type="button" disabled={!aiEnabled} onClick={async () => { try { await apiRequest('/api/profiles', code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'set-assistant-status', profileId: profile.id, enabled: profile.assistantEnabled === false }) }); await onProfilesChange() } catch (error) { window.alert(error.message) } }}>{profile.assistantEnabled === false ? 'Aktivera assistenten' : 'Stäng av assistenten'}</button></section><section><strong>Personlig AI-analys</strong><small>{profile.aiAnalysisStatus === 'approved' ? 'På för simmaren. Tränaren skapar eller uppdaterar analysen under Visa statistik; simmaren kan läsa den sparade analysen.' : profile.aiAnalysisStatus === 'pending' ? 'Godkännande inväntas. Ingen analys skapas eller visas för simmaren ännu.' : profile.aiAnalysisStatus === 'revoked' ? 'Avstängd. Simmaren kan inte se sin personliga analys.' : 'Avstängd. Inhämta först vårdnadshavarens godkännande enligt klubbens rutin.'}</small>{profile.aiAnalysisStatus === 'approved' ? <button type="button" onClick={async () => { try { await apiRequest('/api/profiles', code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'set-ai-analysis-status', profileId: profile.id, status: 'revoked' }) }); await onProfilesChange() } catch (error) { window.alert(error.message) } }}>Stäng av analysen för simmaren</button> : <button type="button" onClick={async () => { if (!window.confirm('Har vårdnadshavarens godkännande hämtats in enligt klubbens rutin? När du aktiverar detta kan simmaren läsa en analys som tränaren skapar. Aktiveringen i sig kör ingen AI-analys och kostar inget.')) return; try { await apiRequest('/api/profiles', code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'set-ai-analysis-status', profileId: profile.id, status: 'approved' }) }); await onProfilesChange() } catch (error) { window.alert(error.message) } }}>Aktivera analys för simmaren</button>}{profile.aiAnalysisStatus !== 'approved' && <small>Ingen förfrågan skickas automatiskt. Aktivera först när godkännandet är inhämtat.</small>}</section></div>
-              {accountRole === 'superadmin' && <SwimmerDataExport key={`data-export-${profile.id}`} profile={profile} code={code} />}
-              <small className="profile-settings-section-title account">Konto och åtkomst</small>
-              {accountRole === 'superadmin' && <ActivityCorrection profile={profile} code={code} />}
-              <small className="profile-created-date">Profil skapad <strong>{profile.createdAt ? new Date(profile.createdAt).toLocaleDateString('sv-SE', { day: 'numeric', month: 'long', year: 'numeric' }) : 'datum saknas'}</strong></small><button onClick={() => toggleProfileAccess(profile)}>{profile.approvalStatus === 'approved' ? 'Stäng av simmaråtkomst' : 'Aktivera simmaråtkomst'}</button><small className="profile-access-status">{profile.approvalStatus === 'approved' ? 'Åtkomst aktiv · medgivande registrerat' : 'Åtkomst avstängd · inväntar medgivande'}</small><button onClick={() => createReset(profile)}>Återställ PIN</button><button className="test-profile-toggle" onClick={() => toggleTestProfile(profile)}>{profile.isTestProfile ? 'Ta med i statistik igen' : 'Markera som testprofil'}</button><button className="delete-profile-button" onClick={() => removeProfile(profile)}>Radera profil</button>
-            </div></details>
+            <SwimmerCardPages name={profile.displayName}>
+              <SwimmerCardGroup page="overview" title="Veckans träning">
+                <CoachCategorizedCard id="swimmer-training-goals"><SwimmerTrainingGoals goals={trainingGoals} sessions={profileSessions} draft={trainingGoalDrafts[profile.id]} status={trainingGoalStatus[profile.id]} onChange={(key, value) => setTrainingGoalDrafts(current => ({ ...current, [profile.id]: { ...(current[profile.id] || {}), [key]: value } }))} onSave={() => saveTrainingGoals(profile, swimGoal)} /></CoachCategorizedCard>
+                <CoachCategorizedCard id="swimmer-week">
+                  {trainingLoadStatus === 'ready' ? <SwimmerCompactWeek training={training} profileId={profile.id} />
+                    : trainingLoadStatus === 'error' ? <div className="swimmer-week-error" role="alert">Veckans pass kunde inte hämtas. <button className="text-button" type="button" onClick={() => loadTraining().catch(() => {})}>Försök igen</button></div>
+                    : <p role="status">Hämtar veckans pass…</p>}
+                </CoachCategorizedCard>
+                {moduleAllowsGroup(followupModule, profile.trainingGroup) && !profile.isTestProfile && profile.active !== false
+                  && (!profile.approvalStatus || profile.approvalStatus === 'approved') && <CoachCategorizedCard id="swimmer-followup">
+                    <SwimmerFollowup profileId={profile.id} group={trainingGroupId(profile.trainingGroup) || UNASSIGNED}
+                      code={code} revision={goalRevision} />
+                  </CoachCategorizedCard>}
+              </SwimmerCardGroup>
+              <SwimmerCardGroup page="overview" title="Mående och dialog">
+                <CoachCategorizedCard id="swimmer-trend"><button type="button" className="swimmer-trend-card" onClick={() => setSelectedProfile(profile)} aria-label={`Öppna statistik för ${profile.displayName}`}>
+                  <span className={`swimmer-trend-arrow ${trendState.tone}`} aria-hidden="true">{trendLoading && !trendSummary ? '…' : trendState.arrow}</span>
+                  <span className="swimmer-trend-copy"><small>Simmarens riktning</small><strong>{trendLoading && !trendSummary ? 'Hämtar riktning…' : trendError ? 'Riktningen kunde inte hämtas' : trendState.title}</strong><span>{trendSummary?.periods ? `${trendDate(trendSummary.periods.start)}–${trendLastDay(trendSummary.periods.end)} jämfört med ${trendDate(trendSummary.periods.previousStart)}–${trendLastDay(trendSummary.periods.previousEnd)}` : 'Senaste 7 dagarna jämfört med föregående 7 dagar'}</span></span>
+                  <b className="swimmer-trend-open">Öppna statistik →</b>
+                </button></CoachCategorizedCard>
+                <CoachCategorizedCard id="swimmer-notes"><SwimmerNotes profile={profile} code={code} /></CoachCategorizedCard>
+                {!profile.isTestProfile && <CoachCategorizedCard id="swimmer-pain"><PainHistory profileId={profile.id} code={code} /></CoachCategorizedCard>}
+                <CoachCategorizedCard id="swimmer-sleep"><SleepHistory profileId={profile.id} code={code} request={apiRequest} responses={responses.filter((item) => item.profileId === profile.id)} /></CoachCategorizedCard>
+                <CoachCategorizedCard id="swimmer-illness"><IllnessHistory key={`illness-${profile.id}`} profileId={profile.id} code={code} request={apiRequest} /></CoachCategorizedCard>
+              </SwimmerCardGroup>
+              <SwimmerCardGroup page="analysis" title="Form och belastning">
+                <CoachCategorizedCard id="swimmer-form"><FormKollenCard profile={profile} code={code} asOf={trafficDate} excluded={profile.isTestProfile || profile.active === false || Boolean(profile.approvalStatus && profile.approvalStatus !== 'approved')} /></CoachCategorizedCard>
+                <CoachCategorizedCard id="swimmer-taper"><TaperKollenCard key={`taper-${code}:${profile.id}:${trafficDate}`} profile={profile} code={code} accountRole={accountRole} aiEnabled={aiEnabled} excluded={profile.isTestProfile || profile.active === false || Boolean(profile.approvalStatus && profile.approvalStatus !== 'approved')} /></CoachCategorizedCard>
+                <CoachCategorizedCard id="swimmer-periodization"><SwimmerPeriodization key={`periodization-${profile.id}`} profile={profile} code={code} request={apiRequest} /></CoachCategorizedCard>
+              </SwimmerCardGroup>
+              <SwimmerCardGroup page="analysis" title="Tider och statistik">
+                {code?.startsWith('coach.') && moduleAllowsGroup(flightModule, profile.trainingGroup) && <CoachCategorizedCard id="swimmer-flight"><FlightRecordCoachCard key={`flight-record-${profile.id}`} profileId={profile.id} swimmerName={profile.displayName} code={code} request={apiRequest} competitions={competitions.filter(item => competitionIncludesSwimmer(item, profile))} /></CoachCategorizedCard>}
+                <CoachCategorizedCard id="swimmer-times"><SwimmerTrainingTimesCard profile={profile} code={code} request={apiRequest} /></CoachCategorizedCard>
+                <CoachCategorizedCard id="swimmer-stats" footerOutside><div className="swimmer-stats"><div><strong>{items.length}</strong><small>svar</small></div><div><strong>{average('feeling', items)}</strong><small>känsla i snitt</small></div><div><strong>{average('rpe', after)}</strong><small>RPE i snitt</small></div></div></CoachCategorizedCard>
+                {items.length > 0 && <CoachCategorizedCard id="swimmer-recent"><details className="swimmer-details"><summary>Senaste svar</summary>{items.slice().sort(compareCheckinsNewest).slice(0, 5).map((item) => <div key={item.id}><span>{FEELINGS[item.feeling - 1]?.emoji}</span><p><strong>{new Date(checkinDay(item) + 'T12:00:00').toLocaleDateString('sv-SE', { day: 'numeric', month: 'short' })}</strong><small>{item.rpe ? `RPE ${item.rpe}` : DAY_TYPES.find((type) => type.value === item.type)?.title}{item.temperature ? ` · 🌡️ ${TEMPERATURE_LABELS[Number(item.temperature) - 1] || `${item.temperature}/5`}` : ''}{item.comment ? ` · “${item.comment}”` : ''}</small>{item.pain && <small>{item.type === 'before' ? 'Före' : 'Efter'} · {painSummary(item.pain)}</small>}</p></div>)}</details></CoachCategorizedCard>}
+              </SwimmerCardGroup>
+              <SwimmerCardGroup page="goals" title="Mål och samtal">
+                {goalsEnabled && <CoachCategorizedCard id="swimmer-development-goals"><SwimmerDevelopmentGoalsCard code={code} profile={profile} goals={developmentGoals.filter((goal) => goal.profileId === profile.id)} onOpenGoal={onOpenGoal} onCreateGoal={onCreateGoal} /></CoachCategorizedCard>}
+                {talkModule && (moduleAllowsGroup(talkModule, profile.trainingGroup) || onOpenTalk) && <CoachCategorizedCard id="swimmer-agreement">{moduleAllowsGroup(talkModule, profile.trainingGroup)
+                  ? <SwimmerAgreementCard profile={profile} code={code} request={apiRequest} onOpenTalk={onOpenTalk ? (talkId) => onOpenTalk(profile.id, talkId) : undefined} />
+                  : onOpenTalk ? <button type="button" className="secondary-button" onClick={() => onOpenTalk(profile.id)}>Samtalshistorik →</button> : null}
+                </CoachCategorizedCard>}
+              </SwimmerCardGroup>
+              <SwimmerCardGroup page="goals" title="Träningsprogram">
+                <CoachCategorizedCard id="swimmer-strength"><SwimmerStrengthProgramCard profile={profile} training={training} code={code} onChanged={loadTraining} /></CoachCategorizedCard>
+                <CoachCategorizedCard id="swimmer-dryland"><SwimmerStrengthProgramCard programType="dryland" profile={profile} training={training} code={code} onChanged={loadTraining} /></CoachCategorizedCard>
+              </SwimmerCardGroup>
+              <SwimmerCardGroup page="profile" title="Profilinställningar">
+                <div className="profile-tools profile-settings"><div>
+                  <small className="profile-settings-section-title">Träningsprofil</small>
+                  <TrainingProfileSettings key={`license-${profile.id}`} profile={profile} code={code} availableGroups={availableGroups}
+                    strokes={STROKE_OPTIONS} accountRole={accountRole} onSaved={onProfilesChange}>
+                    {!profile.isTestProfile && moduleAllowsGroup(qualificationModule,profile.trainingGroup) &&
+                      <React.Suspense fallback={null}><QualificationSettings profile={profile} code={code}/></React.Suspense>}
+                  </TrainingProfileSettings>
+                </div></div>
+              </SwimmerCardGroup>
+              <SwimmerCardGroup page="profile" title="Konto och tillval">
+                <details className="profile-tools profile-settings">
+                  <summary>Konto och åtkomst</summary>
+                  <div>
+                    {accountRole === 'superadmin' && <ActivityCorrection profile={profile} code={code} />}
+                    <small className="profile-created-date">Profil skapad <strong>{profile.createdAt ? new Date(profile.createdAt).toLocaleDateString('sv-SE', { day: 'numeric', month: 'long', year: 'numeric' }) : 'datum saknas'}</strong></small><button onClick={() => toggleProfileAccess(profile)}>{profile.approvalStatus === 'approved' ? 'Stäng av simmaråtkomst' : 'Aktivera simmaråtkomst'}</button><small className="profile-access-status">{profile.approvalStatus === 'approved' ? 'Åtkomst aktiv · medgivande registrerat' : 'Åtkomst avstängd · inväntar medgivande'}</small><button onClick={() => createReset(profile)}>Återställ PIN</button><button className="test-profile-toggle" onClick={() => toggleTestProfile(profile)}>{profile.isTestProfile ? 'Ta med i statistik igen' : 'Markera som testprofil'}</button><button className="delete-profile-button" onClick={() => removeProfile(profile)}>Radera profil</button>
+                  </div>
+                </details>
+                <details className="profile-tools profile-settings">
+                  <summary>AI-stöd</summary>
+                  <div className="ai-profile-setting"><section><strong>Simkoll-assistenten</strong><small>{aiEnabled ? (profile.assistantEnabled === false ? 'Avstängd för simmaren.' : 'Påslagen för simmaren.') : 'AI-stöd är avstängt globalt i inställningarna.'}</small><button type="button" disabled={!aiEnabled} onClick={async () => { try { await apiRequest('/api/profiles', code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'set-assistant-status', profileId: profile.id, enabled: profile.assistantEnabled === false }) }); await onProfilesChange() } catch (error) { window.alert(error.message) } }}>{profile.assistantEnabled === false ? 'Aktivera assistenten' : 'Stäng av assistenten'}</button></section><section><strong>Personlig AI-analys</strong><small>{profile.aiAnalysisStatus === 'approved' ? 'På för simmaren. Tränaren skapar eller uppdaterar analysen via Översikt → Öppna statistik. Simmaren kan läsa den sparade analysen.' : profile.aiAnalysisStatus === 'pending' ? 'Godkännande inväntas. Ingen analys skapas eller visas för simmaren ännu.' : profile.aiAnalysisStatus === 'revoked' ? 'Avstängd. Simmaren kan inte se sin personliga analys.' : 'Avstängd. Inhämta först vårdnadshavarens godkännande enligt klubbens rutin.'}</small>{profile.aiAnalysisStatus === 'approved' ? <button type="button" onClick={async () => { try { await apiRequest('/api/profiles', code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'set-ai-analysis-status', profileId: profile.id, status: 'revoked' }) }); await onProfilesChange() } catch (error) { window.alert(error.message) } }}>Stäng av analysen för simmaren</button> : <button type="button" onClick={async () => { if (!window.confirm('Har vårdnadshavarens godkännande hämtats in enligt klubbens rutin? När du aktiverar detta kan simmaren läsa en analys som tränaren skapar. Aktiveringen i sig kör ingen AI-analys och kostar inget.')) return; try { await apiRequest('/api/profiles', code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'set-ai-analysis-status', profileId: profile.id, status: 'approved' }) }); await onProfilesChange() } catch (error) { window.alert(error.message) } }}>Aktivera analys för simmaren</button>}{profile.aiAnalysisStatus !== 'approved' && <small>Ingen förfrågan skickas automatiskt. Aktivera först när godkännandet är inhämtat.</small>}</section></div>
+                </details>
+                {accountRole === 'superadmin' && <details className="profile-tools profile-settings">
+                  <summary>Exportera simmardata</summary>
+                  <SwimmerDataExport key={`data-export-${profile.id}`} profile={profile} code={code} />
+                </details>}
+                {artifactCatalog.length > 0 && <CoachCategorizedCard id="swimmer-artifacts"><details className="artifact-picker"><summary>⭐ Artefakter för {profile.displayName}</summary><div>{artifactCatalog.filter(artifact => artifact.artifact_key !== 'norrland_ragnarok').map((artifact) => { const key = `${profile.id}-${artifact.artifact_key}`; const assigned = earnedArtifacts.some((item) => item.id === artifact.id); const busy = artifactStatus[key] === 'Sparar…' || artifactStatus[key] === 'Återkallar…'; return <button type="button" key={artifact.id} disabled={busy} className={assigned ? 'assigned' : ''} onClick={() => assigned ? revokeArtifact(profile, artifact) : grantArtifact(profile, artifact)} title={artifact.description}>{artifact.emoji} <span>{assigned ? 'Återkalla' : `Ge ${artifact.name}`}</span>{artifactStatus[key] && <small>{artifactStatus[key]}</small>}</button> })}</div></details></CoachCategorizedCard>}
+                {moduleAllowsGroup(gameModule, profile.trainingGroup) && <CoachCategorizedCard id="swimmer-game-beta"><GameBetaSettings key={`game-beta-${profile.id}`} profile={profile} code={code} /></CoachCategorizedCard>}
+              </SwimmerCardGroup>
+            </SwimmerCardPages>
           </div>}
         </article>
       })}</div> : (trafficLoading || trafficError) && trafficFilter !== 'all' ? null : <EmptyPeriod title={profiles.length ? 'Ingen simmare matchar urvalet' : 'Inga profiler ännu'} periodLabel="Simmare" />}

@@ -51,7 +51,7 @@ export function useCoachCardCategories() {
   return useContext(CategoryContext)
 }
 
-function cardVisible(categories, id) {
+export function cardVisible(categories, id) {
   if (!categories) return true
   const { layout, error } = categories
   if (!layout && !error) return false
