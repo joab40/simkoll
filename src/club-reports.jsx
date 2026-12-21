@@ -1,3 +1,4 @@
+import ModuleHelp from './module-help.jsx'
 import React, { useEffect, useRef, useState } from 'react'
 import { UNASSIGNED } from '../shared/coach-group-filter.js'
 import { apiRequest } from './api-request.js'
@@ -30,9 +31,12 @@ export default function ClubReports({ code, selectedGroups, allGroupsSelected, u
     }).catch(e => { if (!controller.signal.aborted) setError(e.message) })
     return () => controller.abort()
   },[code,attempt,request])
-  if (error) return <p role="alert">{error} <button type="button" className="secondary-button" onClick={() => setAttempt(n => n+1)}>Försök igen</button></p>
-  if (!options) return <p role="status">Hämtar rapportval…</p>
-  if (!options.groups.length || !options.types.length) return <p>Du saknar rapporttyper eller grupper. Be huvudtränaren kontrollera dina val under Tränarkonton.</p>
+  if (error || !options?.groups.length || !options.types.length) return <>
+    <header className="coach-module-heading"><h1>Rapporter<ModuleHelp moduleKey="reports" /></h1></header>
+    {error ? <p role="alert">{error} <button type="button" className="secondary-button" onClick={() => setAttempt(n => n+1)}>Försök igen</button></p>
+      : !options ? <p role="status">Hämtar rapportval…</p>
+      : <p>Du saknar rapporttyper eller grupper. Be huvudtränaren kontrollera dina val under Tränarkonton.</p>}
+  </>
   const generate = body => request(endpoint,code,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
   const initial = unassigned ? [UNASSIGNED] : allGroupsSelected ? options.groups.map(g=>g.id) : selectedGroups
   return <ReportBuilder options={options} generate={generate} selectedGroups={initial} aiEnabled={aiEnabled} />
@@ -83,8 +87,8 @@ function ReportBuilder({options,generate,selectedGroups,aiEnabled}) {
     {result ? <ReportOutput report={result} scope={scope} onEdit={() => show(null)}
       ask={aiEnabled && !person && !board && type !== 'health' && result.count >= 5 ? question => generate({...criteria,question}) : null} /> :
     <form onSubmit={submit} onChange={() => setError('')}>
-      <header><p className="eyebrow">Verksamhetsuppföljning</p><h1>Rapporter</h1>
-        <p>Välj vad du vill följa upp. Du kan jämföra perioder, presentera resultatet och exportera siffrorna.</p>
+      <header className="coach-module-heading"><div><h1>Rapporter<ModuleHelp moduleKey="reports" /></h1>
+        <p>Välj vad du vill följa upp. Du kan jämföra perioder, presentera resultatet och exportera siffrorna.</p></div>
       </header>
       <fieldset disabled={pending}>
         <legend>Välj rapport</legend>

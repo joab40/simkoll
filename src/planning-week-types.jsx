@@ -41,6 +41,7 @@ function WeekTypeRow({ name, groupId, weekStart, saved, suggestion, request, cod
       </select>
     </label>
     <button aria-busy={saving} type="submit" className="secondary-button" disabled={saving || selected === saved}>{saving ? 'Sparar…' : 'Spara'}</button>
+    {selected === 'rest' && <p className="planning-week-type-hint">Gruppen har ledigt från ordinarie träning. Redan inlagda pass och tävlingar ligger kvar.</p>}
     {suggestion && !selected && <p className="planning-week-type-hint">Förslag från {suggestion.name} · <button type="button" className="text-button" disabled={saving}
       onClick={() => change(suggestion.type)}>{PLANNING_WEEK_TYPES[suggestion.type]}</button></p>}
     {status && <p className={status.error ? 'form-error' : 'planning-week-type-hint'} role={status.error ? 'alert' : 'status'}>{status.text}</p>}

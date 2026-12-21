@@ -1,3 +1,4 @@
+import ModuleHelp from './module-help.jsx'
 import React, { useEffect, useState } from 'react'
 import { LEGENDS_CHOICES, LEGENDS_IMAGE_LIMIT, LEGENDS_INTRO } from '../shared/swim-legends.js'
 import LegendsAvatar from './legends-avatar.jsx'
@@ -193,7 +194,7 @@ export default function SwimLegendsCoach({ code, groups, profiles = [], setting,
     : beta.betaGroupId ? 'Testgrupp · ' + (eligible.find(([id]) => id === beta.betaGroupId)?.[1] || 'Ej tillgänglig')
     : 'Endast tränarvy'
   return <section className="legends-coach">
-    <div className="period-heading"><div><p className="eyebrow">Spelidé · Prototyp</p><h1>Swim Legends</h1></div>
+    <div className="coach-module-heading period-heading"><div><h1>Swim Legends<ModuleHelp moduleKey="legends" /></h1><small>Spelidé och prototyp</small></div>
       {saved && <b>{view !== 'poll' ? betaStatus : saved.published ? 'Publicerad' : 'Dold för simmarna'}</b>}
     </div>
     <div className="sl-mode" role="group" aria-label="Välj vy i Swim Legends">

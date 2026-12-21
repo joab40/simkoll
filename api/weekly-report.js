@@ -1,5 +1,6 @@
 import { loadClubSettings, requireModule } from '../server/club-modules.js'
 import { moduleAllowsGroup, trainingGroupId } from '../shared/club-modules.js'
+import { coachFollowup } from '../server/coach-followup.js'
 import { clubReport } from '../server/club-reports.js'
 import { coachBriefing } from '../server/coach-briefing.js'
 import { getRole, sendJson, supabaseRequest } from '../server/supabase.js'
@@ -35,6 +36,7 @@ const findPersonalBests = (rows, startDay, endDay) => {
 
 export default async function handler(request, response) {
   if (!await guardCoachSession(request, response)) return
+  if (request.query?.report === 'followup') return coachFollowup(request, response)
   if (request.query?.report === 'club') return clubReport(request, response)
   if (request.method !== 'GET') return sendJson(response, 405, { error: 'Method not allowed' })
   if (getRole(String(request.headers['x-simkoll-code'] || '')) !== 'coach') return sendJson(response, 403, { error: 'Endast tränare kan se veckorapporten.' })

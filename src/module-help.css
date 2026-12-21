@@ -1,0 +1,20 @@
+.app-shell button.module-help-trigger, button.module-help-trigger {
+  position:relative; display:inline-grid; place-items:center; vertical-align:middle; flex:none;
+  width:32px; height:32px; min-width:32px; min-height:32px; padding:0; margin:0 0 0 8px;
+  border:1px solid #a6cfca; border-radius:50%; box-shadow:none; background:#edf8f6; color:#086968;
+  letter-spacing:normal; font:750 17px/1 system-ui,sans-serif; cursor:help; touch-action:manipulation;
+}
+button.module-help-trigger::before { content:''; position:absolute; inset:-5px; }
+.app-shell button.module-help-trigger:is(:hover,[aria-expanded=true]), button.module-help-trigger[aria-expanded=true] {
+  background:#096e6e; border-color:#096e6e; color:white;
+}
+button.module-help-trigger:focus-visible { outline:3px solid #46bdb1; outline-offset:3px; }
+.module-help-panel {
+  position:fixed; z-index:2000; width:min(340px,calc(100vw - 24px)); box-sizing:border-box;
+  overflow:auto; overscroll-behavior:contain; overflow-wrap:anywhere; padding:16px 18px;
+  border:1px solid #c1dcd7; border-radius:16px; background:white; color:#173847;
+  box-shadow:0 10px 32px #052d4229; font-size:15px; line-height:1.5; text-align:left;
+}
+.module-help-panel strong { color:#086968; font-size:16px; }
+.module-help-panel p { margin:8px 0 0; }
+.module-help-panel p + p { color:#3e5863; font-size:14px; }

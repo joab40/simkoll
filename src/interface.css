@@ -63,20 +63,7 @@
 }
 
 /* Group overview */
-.coach-day {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 14px;
-  background: linear-gradient(110deg, #fcfefa, #def3ed);
-  border: 1px solid #c6e1d9;
-  border-radius: 20px;
-  padding: clamp(14px, 2.3vw, 26px);
-  margin-bottom: 16px;
-}
 .coach-day-title { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
-.coach-day h1 { margin: 0; font-size: clamp(21px, 3vw, 28px); }
 .coach-day button, .coach-day-picker label {
   border-radius: 11px;
   background: #fff;

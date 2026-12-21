@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { coachSessionFixture } from './helpers/coach-session-fixture.mjs'
-import { flightWeekAnnotations, suggestPlanningWeekType } from '../shared/planning-week-types.js'
+import { PLANNING_WEEK_TYPES, flightWeekAnnotations, suggestPlanningWeekType } from '../shared/planning-week-types.js'
 
 process.env.SUPABASE_URL = 'https://planning-week-fixture.invalid'
 process.env.SUPABASE_SECRET_KEY = 'fixture'
@@ -45,6 +45,7 @@ test('Flight Record annotates intersecting weeks and represents different group 
 
 test('coach API saves and clears one group and week, validates inputs and reads competitions independently', async t => {
   const rows = new Map(), reads = []
+  let restEnabled = false
   t.mock.method(globalThis, 'fetch', async (raw, options = {}) => {
     const url = new URL(raw), table = url.pathname.split('/').at(-1)
     assert.equal(url.hostname, 'planning-week-fixture.invalid')
@@ -63,6 +64,7 @@ test('coach API saves and clears one group and week, validates inputs and reads 
     if (options.method === 'POST') {
       assert.equal(url.searchParams.get('on_conflict'), 'week_start,group_id')
       const row = JSON.parse(options.body)
+      if (!restEnabled && row.week_type === 'rest') return json({ code: '23514' }, 400)
       rows.set(`${row.week_start}:${row.group_id}`, row)
       return new Response(null, { status: 204 })
     }
@@ -88,13 +90,21 @@ test('coach API saves and clears one group and week, validates inputs and reads 
   const { data } = await call({ query })
   assert.deepEqual(data.weekTypes, [{ weekStart: monday, groupId: 'junior', type: 'taper' }, { weekStart: monday, groupId: 'ungdom_svart', type: 'build' }])
   assert.equal(data.competitions[0].title, 'USM')
+  const pendingMigration = await write('rest')
+  assert.equal(pendingMigration.code, 503)
+  assert.match(pendingMigration.data.error, /185/)
+  restEnabled = true
+  assert.equal((await write('rest')).code, 200)
+  const updated = (await call({ query })).data.weekTypes
+  assert.deepEqual(updated, [{ weekStart: monday, groupId: 'junior', type: 'rest' }, { weekStart: monday, groupId: 'ungdom_svart', type: 'build' }])
+  assert.equal(flightWeekAnnotations(updated.slice(0, 1), monday, monday)[0].text, 'Vila / ledigt')
   assert.equal((await write(null)).code, 200)
   reads.length = 0
   assert.deepEqual((await call({ query: { ...query, includeCompetitions: 'false' } })).data.weekTypes, [{ weekStart: monday, groupId: 'ungdom_svart', type: 'build' }])
   assert.deepEqual(reads, ['planning_week_types'])
 })
 
-test('SQL 143 enforces one private typed record per Monday and group', { skip: !process.env.SIMKOLL_PGLITE_MODULE }, async () => {
+test('SQL 143 and 185 allow rest weeks while retaining group records, permissions and constraints', { skip: !process.env.SIMKOLL_PGLITE_MODULE }, async () => {
   const { PGlite } = await import(process.env.SIMKOLL_PGLITE_MODULE), db = new PGlite()
   const sql = async filename => readFile(new URL(`../supabase/migrations/${filename}`, import.meta.url), 'utf8')
   const insert = (week, group, type) => db.query('insert into planning_week_types(week_start,group_id,week_type) values ($1,$2,$3)', [week, group, type])
@@ -104,11 +114,18 @@ test('SQL 143 enforces one private typed record per Monday and group', { skip: !
     const migration = await sql('143_planning_week_types.sql')
     await db.exec(migration)
     await db.exec(migration)
+    await insert(monday, 'junior', 'taper')
+    const restWeek = await sql('185_planning_week_rest.sql')
+    await db.exec(restWeek)
+    await db.exec(restWeek)
     await db.exec('set role authenticated')
     await assert.rejects(db.query('select * from planning_week_types'), /permission denied/)
     await db.exec('set role service_role')
-    await insert(monday, 'junior', 'taper')
-    await insert(monday, 'ungdom_svart', 'build')
+    assert.deepEqual((await db.query('select week_type from planning_week_types')).rows, [{ week_type:'taper' }])
+    await insert(monday, 'ungdom_svart', 'rest')
+    for (const type of Object.keys(PLANNING_WEEK_TYPES)) {
+      await db.query('update planning_week_types set week_type=$1 where group_id=$2', [type, 'junior'])
+    }
     await assert.rejects(insert(monday, 'junior', 'recovery'), /duplicate key/)
     await assert.rejects(insert('2026-11-24', 'junior', 'taper'), /check constraint/)
     await assert.rejects(insert(monday, 'unknown_group', 'taper'), /foreign key/)

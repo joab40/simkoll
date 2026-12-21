@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 160" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="tide" x1="0" x2="1" y1="0" y2="0">
+      <stop stop-color="#1bafa3" stop-opacity="0"/>
+      <stop offset="1" stop-color="#1bafa3" stop-opacity=".11"/>
+    </linearGradient>
+    <path id="wake" d="M0 164C190 173 250 35 419 62S585 62 680 -43"/>
+  </defs>
+  <path d="M0 164C190 173 250 35 419 62S585 62 680 -43V180H0Z" fill="url(#tide)"/>
+  <g fill="none" stroke="#fff" opacity=".64">
+    <use href="#wake"/>
+    <use href="#wake" y="12"/>
+    <use href="#wake" y="24"/>
+    <use href="#wake" y="36"/>
+    <use href="#wake" y="48"/>
+  </g>
+  <path d="M0 163C230 70 308 218 555 94Q620 66 680 64V180H0Z" fill="url(#tide)"/>
+</svg>

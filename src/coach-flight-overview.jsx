@@ -1,3 +1,4 @@
+import ModuleHelp from './module-help.jsx'
 import React, { useEffect, useState } from 'react'
 import { coachWeekAddDays } from '../shared/coach-week.js'
 import { builtInFlightDefaults, flightGroupCurve, flightGroupId, FLIGHT_OVERVIEW_BATCH } from '../shared/flight-defaults.js'
@@ -99,6 +100,7 @@ export default function CoachFlightOverview({ profiles, availableGroups = [], as
     </summary>
     <div className="coach-flight-overview-body">
       <div className="coach-flight-overview-tools">
+        <ModuleHelp moduleKey="flight-record" />
         <div className="flight-segments" role="group" aria-label="Period för Flight Record">
           {FLIGHT_PERIODS.map(days => <button key={days} type="button" aria-pressed={period === days}
             onClick={() => { setPeriod(days); setDay(null) }}>{days} dagar</button>)}

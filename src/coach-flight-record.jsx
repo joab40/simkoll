@@ -1,3 +1,4 @@
+import ModuleHelp from './module-help.jsx'
 import React, { useEffect, useRef, useState } from 'react'
 import { changeFlightWeight } from '../shared/flight-line.js'
 import { changePracticeBoost } from '../shared/flight-pb.js'
@@ -65,8 +66,8 @@ export default function CoachFlightRecord({ code, request, groups, onOpenOvervie
   }
 
   return <section className="coach-flight-settings">
-    <header className="period-heading">
-      <div><h1>Flight Record</h1><p>Standardvärden för simmare och träningsgrupper.</p></div>
+    <header className="coach-module-heading period-heading">
+      <div><h1>Flight Record<ModuleHelp moduleKey="flight-record" /></h1><p>Standardvärden för simmare och träningsgrupper.</p></div>
       {onOpenOverview && <button type="button" className="secondary-button" disabled={saving} onClick={() => {
         if (!dirty || window.confirm('Öppna gruppöversikten och lämna dina osparade ändringar?')) onOpenOverview()
       }}>Öppna gruppöversikten →</button>}

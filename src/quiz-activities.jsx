@@ -1,3 +1,4 @@
+import ModuleHelp from './module-help.jsx'
 import React from 'react'
 import { activityNames } from '../shared/quiz.js'
 
@@ -30,17 +31,19 @@ export function ActivityIcon({ kind = 'knowledge' }) {
 }
 
 export function ActivityPicker({ choose }) {
-  return <section className="qa-picker">
-    <header><h1>Quiz</h1><p>Välj aktivitet, skriv dina frågor och bjud in simmarna.</p></header>
-    <div className="qa-grid">
-      {Object.entries(activities).map(([kind, [ink, , description, example]]) =>
-        <button type="button" key={kind} style={{'--accent':ink}} onClick={() => choose(kind)}>
-          <ActivityIcon kind={kind}/><strong>{activityNames[kind]}</strong><span aria-hidden="true">→</span>
-          <span>{description}</span><em>“{example}”</em>
-        </button>)}
-    </div>
-    <p>Efter publicering får simmarna ett kort på startsidan. Välj <b>Presentera</b> för att gå igenom svaren på storbild.</p>
-  </section>
+  return <>
+    <header className="coach-module-heading"><div><h1>Quiz<ModuleHelp moduleKey="quiz" /></h1><p>Välj aktivitet, skriv dina frågor och bjud in simmarna.</p></div></header>
+    <section className="qa-picker">
+      <div className="qa-grid">
+        {Object.entries(activities).map(([kind, [ink, , description, example]]) =>
+          <button type="button" key={kind} style={{'--accent':ink}} onClick={() => choose(kind)}>
+            <ActivityIcon kind={kind}/><strong>{activityNames[kind]}</strong><span aria-hidden="true">→</span>
+            <span>{description}</span><em>“{example}”</em>
+          </button>)}
+      </div>
+      <p>Efter publicering får simmarna ett kort på startsidan. Välj <b>Presentera</b> för att gå igenom svaren på storbild.</p>
+    </section>
+  </>
 }
 
 export function ActivityHint({ kind }) {

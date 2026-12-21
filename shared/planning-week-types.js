@@ -9,6 +9,7 @@ export const PLANNING_WEEK_TYPES = Object.freeze({
   pre_taper: 'Förtoppning',
   taper: 'Toppning',
   recovery: 'Återhämtning',
+  rest: 'Vila / ledigt',
 })
 
 export const isPlanningWeekType = value => typeof value === 'string' && Object.hasOwn(PLANNING_WEEK_TYPES, value)

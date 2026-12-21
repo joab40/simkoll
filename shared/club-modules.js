@@ -7,6 +7,7 @@ export const CLUB_MODULES = Object.freeze({
   trends: 'Grupptrend',
   competition: 'Tävlingsresultat',
   quiz: 'Quiz',
+  followup: 'Uppföljning',
   reports: 'Rapporter',
   qualifications: 'Kvalkollen',
   meets: 'Simtävlingar',

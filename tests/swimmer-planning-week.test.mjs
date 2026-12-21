@@ -24,7 +24,7 @@ async function call(query, cookie = 'simkoll_session=fixture') {
 }
 
 test('swimmer week reads only selected-week metadata and its own week type without waiting on calendars', async t => {
-  let unlocked = false, previousStatus = null
+  let unlocked = false, previousStatus = null, weekType = 'taper'
   const reads = []
   t.mock.method(globalThis, 'fetch', async (raw, options = {}) => {
     assert.ok(!options.method || options.method === 'GET', 'opening planning must be read-only')
@@ -61,7 +61,7 @@ test('swimmer week reads only selected-week metadata and its own week type witho
     if (table === 'planning_week_types') {
       assert.equal(params.get('week_start'), `eq.${monday}`)
       assert.equal(params.get('group_id'), 'eq.junior')
-      return json([{ week_type: 'taper' }])
+      return json([{ week_type: weekType }])
     }
     assert.fail(`Unexpected read: ${raw}`)
   })
@@ -77,6 +77,11 @@ test('swimmer week reads only selected-week metadata and its own week type witho
   assert.equal(result.data.plans[0].notes, '')
   assert.equal(result.data.weekType, 'taper')
   assert.equal(reads.length, 7)
+  weekType = 'rest'
+  const holiday = await call({ planningWeek: monday })
+  assert.equal(holiday.data.weekType, 'rest')
+  assert.deepEqual(holiday.data.plans, result.data.plans)
+  assert.deepEqual(holiday.data.workouts, result.data.workouts)
   unlocked = true
   assert.equal((await call({ planningWeek: monday })).data.plans[0].notes, 'Workout instructions')
   previousStatus = 'before'

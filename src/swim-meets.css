@@ -57,8 +57,16 @@
 .meet-list {max-height:54vh;overflow:auto;overscroll-behavior:contain}
 .meet-line {grid-template-columns:1fr .65fr 1.4fr;align-items:center;padding:9px 0;border-bottom:1px solid #d8e6e5}
 .meet-line span {font-size:.88rem;color:#41656c}
-.meets-panel .meet-file {background:#0b6d6c;color:white;cursor:pointer;position:relative;padding:13px 18px;border-radius:13px;overflow:hidden}
-.meet-file:focus-within {outline:3px solid #3da999;outline-offset:3px}
+.coach-module-heading .meet-actions {justify-content:flex-start}
+.coach-module-heading .meet-file {
+  display:flex; align-items:center; justify-content:center; text-align:center;
+  min-height:44px; padding:10px 14px; cursor:pointer; position:relative; overflow:hidden;
+  background:#c9ef5a; color:#183527; font-weight:750; border-radius:11px;
+}
+.coach-module-heading .meet-file:hover {background:#ddff88}
+.coach-module-heading .meet-file:has(:disabled) {opacity:.55}
+@media (max-width:660px) { .coach-module-heading .meet-actions > * {width:100%} }
+.meet-file:focus-within {outline:3px solid #097070;outline-offset:3px}
 .meet-file input {position:absolute;inset:0;opacity:0;cursor:pointer}
 .meet-person {grid-template-columns:1fr 3fr}
 .meet-person>div>div {padding:8px 10px;background:white;border-radius:9px}

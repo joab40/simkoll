@@ -14,7 +14,7 @@ const fail = (status, message) => Object.assign(new Error(message), { status })
 const forbidden = () => fail(403,'Rapporten eller urvalet är inte tilldelat ditt tränarkonto.')
 const boardKeys = ['swims','active','attendance','offered','meters','checkins']
 
-async function readRows(query) {
+export async function readRows(query) {
   const result = await analyticsRows(query, supabaseRequest, {maxRows:100000})
   if (!result.ok) throw fail(503,'Underlaget kunde inte hämtas. Försök igen.')
   if (result.truncated) throw fail(422,'För stort underlag. Välj färre grupper eller en kortare period.')
@@ -42,7 +42,7 @@ async function reportAccess(actor) {
   return {groups, types, clubWide, individual: !restricted || access.individual, modules}
 }
 
-async function roster(groups, names) {
+export async function roster(groups, names) {
   const ids = new Set(groups.map(g => g.id))
   const fields = names ? 'id,training_group,display_name' : 'id,training_group'
   const rows = await readRows('profiles?active=eq.true&approval_status=eq.approved&is_test_profile=eq.false&select='+fields+'&order=id')
@@ -50,7 +50,16 @@ async function roster(groups, names) {
     .filter(p => ids.has(p.group))
 }
 
-async function loadData(profiles, ranges, keys) {
+export async function profileRows(profiles, query, owner = 'profile_id') {
+  const rows = []
+  for (let i=0; i<profiles.length; i+=70) {
+    const ids = profiles.slice(i,i+70).map(p => encodeURIComponent(p.id))
+    rows.push(...await readRows(query+'&'+owner+'=in.('+ids.join(',')+')'))
+  }
+  return rows
+}
+
+export async function loadData(profiles, ranges, keys) {
   const start = ranges.map(p => p.start).sort()[0]
   const end = ranges.map(p => p.end).sort().at(-1)
   const within = field => '&'+field+'=gte.'+start+'&'+field+'=lte.'+end
@@ -59,18 +68,10 @@ async function loadData(profiles, ranges, keys) {
   const training = need('swims','planned','perSwimmer')
   // Only select the required columns for the current report. Bound URL size for large clubs.
   function read(name, query, owner = 'profile_id') {
-    requests[name] = async () => {
-      if (!owner) return readRows(query)
-      const rows = []
-      for (let i=0; i<profiles.length; i+=70) {
-        const ids = profiles.slice(i,i+70).map(p => encodeURIComponent(p.id))
-        rows.push(...await readRows(query+'&'+owner+'=in.('+ids.join(',')+')'))
-      }
-      return rows
-    }
+    requests[name] = () => owner ? profileRows(profiles,query,owner) : readRows(query)
   }
   if (training) {
-    read('plans','planned_training_sessions?select=profile_id,planned_date,session_slot'+within('planned_date')+'&order=planned_date,id')
+    if (need('planned')) read('plans','planned_training_sessions?select=profile_id,planned_date,session_slot'+within('planned_date')+'&order=planned_date,id')
     read('sessions','personal_training_sessions?select=profile_id,session_date,session_slot,activity_type,source,completed_at'+within('session_date')+'&order=session_date,id')
     read('attendance','session_attendance?select=profile_id,attendance_date,session_slot,present,marked_at'+within('attendance_date')+'&order=attendance_date,id')
   }

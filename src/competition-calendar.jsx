@@ -127,7 +127,7 @@ export default function CompetitionCalendarView({ filter, code, request, today, 
     finally { busy.current.delete(competition.id); setCardBusy((current) => ({ ...current, [competition.id]: '' })) }
   }
   return <section className="competition-calendar competition-calendar-v2">
-    <div className="period-heading"><div><p className="eyebrow">Planera & följa upp</p><h1>Tävlingskalender</h1><small>Spara tävlingen, välj deltagare och lägg in grenprogram.</small></div><div className="big-count"><strong>{competitions.length}</strong><span>tävlingar</span></div></div>
+    <div className="coach-module-heading period-heading"><div><h1>Tävlingskalender</h1><small>Spara tävlingen, välj deltagare och lägg in grenprogram.</small></div><div className="big-count"><strong>{competitions.length}</strong><span>tävlingar</span></div></div>
     {message && <p className="competition-feedback" role="status">{message}</p>}
     <details className="competition-add-card" open={open} onToggle={(event) => setOpen(event.currentTarget.open)}><summary>{form.id ? 'Redigera tävling' : '＋ Lägg till tävling'}</summary>
       <form className="competition-form" onSubmit={save} ref={formRef}><fieldset className="competition-form-fields" disabled={saving}>

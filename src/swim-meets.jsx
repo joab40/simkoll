@@ -1,3 +1,4 @@
+import ModuleHelp from './module-help.jsx'
 import React,{useEffect,useState} from 'react'
 import { CompetitionLicense } from './competition-license.jsx'
 import { relayChanges } from '../shared/relay-changes.js'
@@ -227,62 +228,64 @@ export default function SwimMeets({code,profiles,aiEnabled}){
   const visible=new Set(profiles.map(p=>p.id))
   const people=roster.filter(p=>visible.has(p.id) && nameKey(p.name).includes(nameKey(search)))
     .map(p=>({...p,entries:starts.filter(s=>s.profileId===p.id && (!onlyRelay || s.team))})).filter(p=>p.entries.length)
-  return <section className="meets-panel">
-    <div className="meet-actions"><div><p className="eyebrow">Tävlingsinfo</p><h2>Simtävlingar</h2></div>
+  return <>
+    <header className="coach-module-heading"><h1>Simtävlingar<ModuleHelp moduleKey="meets" /></h1>
+      {!mode && lead && <div className="meet-actions">
+        <label className="meet-file">Importera från Tempus<input type="file" disabled={busy} accept=".lef,.pdf" onChange={e=>{
+          const file=e.target.files[0];e.target.value=''
+          if(file)run(async()=>{
+            const {swimmers,emptyTeams,...meta}=await readEntries(file)
+            const match=meta.source==='lef' ? await matchLicenses(code,swimmers) : {ids:swimmers.map(p=>uniqueName(roster,p.name)),roster}
+            open('import');setDraft({swimmers,emptyTeams,meta,match:{roster,...match}})
+          })
+        }}/></label>
+        <button className="secondary-button" disabled={busy} onClick={()=>open('manual')}>+ Ny tävling med enbart lagkapper</button>
+      </div>}
       {mode && <button className="secondary-button" disabled={busy} onClick={()=>open('')}>Avbryt</button>}
-    </div>
-    {busy && <p className="meet-status" role="status">Arbetar…</p>}
-    {notice && <p role="status">{notice}</p>}
-    {data && <fieldset disabled={busy}>
-      {!mode && <>
-        {lead && <div className="meet-actions">
-          <label className="meet-file">Importera från Tempus<input type="file" accept=".lef,.pdf" onChange={e=>{
-            const file=e.target.files[0];e.target.value=''
-            if(file)run(async()=>{
-              const {swimmers,emptyTeams,...meta}=await readEntries(file)
-              const match=meta.source==='lef' ? await matchLicenses(code,swimmers) : {ids:swimmers.map(p=>uniqueName(roster,p.name)),roster}
-              open('import');setDraft({swimmers,emptyTeams,meta,match:{roster,...match}})
-            })
-          }}/></label>
-          <button className="secondary-button" onClick={()=>open('manual')}>+ Ny tävling med enbart lagkapper</button>
-        </div>}
-        {lead && proposals.length>0 && <details className="meet-team"><summary>Licenser att kontrollera · {proposals.length}</summary>
-          {proposals.map(p=><div key={p.profile_id} className="meet-actions"><strong>{person(roster,p.profile_id)} · {p.license_code}</strong>
-            <button className="secondary-button" onClick={()=>run(async()=>{
-              if(!window.confirm('Har du kontrollerat numret mot klubbens underlag? Det ersätter eventuell tidigare licens.'))return
-              await apiRequest('/api/profiles',code,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'set-competition-license',profileId:p.profile_id,licenseCode:p.license_code,verified:true})})
-              await load(selected)
-            })}>Bekräfta licens</button></div>)}
-        </details>}
-        {!meet ? <p>{lead?'Välj en LEF-fil med klubbens anmälningar för automatisk licensmatchning, eller Tempus PDF ”Anmälda simmare” för manuell kontroll. Du kan också börja med ett foto av en laguppställning.':'Inga tävlingar är publicerade ännu.'}</p> : <>
-          <label>Tävling<select value={selected} onChange={e=>run(()=>load(e.target.value))}>
-            {meets.map(m=><option key={m.id} value={m.id}>{m.title} · {m.start}</option>)}
-          </select></label>
-          <div className="meet-actions"><div><strong>{meetDate(meet)}</strong><small>{meet.source==='manual'?'Laguppställning':meet.source.toUpperCase()} · Uppdaterad {new Date(meet.updated_at).toLocaleString('sv-SE')}</small></div>
-            <button className="primary-button" onClick={()=>run(async()=>{await load(selected);open('edit')})}>Ändra lagkapper · bild eller manuellt</button>
-          </div>
-          <div className="meet-actions">
-            <input type="search" aria-label="Sök simmare" placeholder="Sök simmare" value={search} onChange={e=>setSearch(e.target.value)}/>
-            <label className="meet-check"><input type="checkbox" checked={onlyRelay} onChange={e=>setOnlyRelay(e.target.checked)}/>Bara lagkapper</label>
-            <button className="secondary-button" onClick={()=>run(()=>load(selected))}>Uppdatera</button>
-          </div>
-          <strong>{people.length} simmare i urvalet · {people.reduce((n,p)=>n+p.entries.length,0)} starter</strong>
-          {people.map(p=><article className="meet-person" key={p.id}><div><strong>{p.name}</strong><small>{group(p)}</small></div>
-            <div>{p.entries.map(s=>{
-              const e=meet.events.find(e=>e.no===s.no)
-              return <div key={s.no} className={s.team?'meet-relay':''}><b>#{s.no}</b> {e.label} {e.session && ' · Pass '+e.session}
-                {s.team && <strong> · {teamLabel(s.team)} · {legName(e,s.leg)}</strong>}
-                {s.time && <small>Anmälningstid {s.time} {s.pool}</small>}
-              </div>
-            })}</div></article>)}
-          {lead && <button className="back-button" onClick={()=>{
-            if(window.confirm('Ta bort '+meet.title+' och alla starter för hela klubben? Det går inte att ångra.'))save('delete',{id:selected,revision:meet.revision})
-          }}>Ta bort tävlingen</button>}
+    </header>
+    <section className="meets-panel">
+      {busy && <p className="meet-status" role="status">Arbetar…</p>}
+      {notice && <p role="status">{notice}</p>}
+      {data && <fieldset disabled={busy}>
+        {!mode && <>
+          {lead && proposals.length>0 && <details className="meet-team"><summary>Licenser att kontrollera · {proposals.length}</summary>
+            {proposals.map(p=><div key={p.profile_id} className="meet-actions"><strong>{person(roster,p.profile_id)} · {p.license_code}</strong>
+              <button className="secondary-button" onClick={()=>run(async()=>{
+                if(!window.confirm('Har du kontrollerat numret mot klubbens underlag? Det ersätter eventuell tidigare licens.'))return
+                await apiRequest('/api/profiles',code,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'set-competition-license',profileId:p.profile_id,licenseCode:p.license_code,verified:true})})
+                await load(selected)
+              })}>Bekräfta licens</button></div>)}
+          </details>}
+          {!meet ? <p>{lead?'Välj en LEF-fil med klubbens anmälningar för automatisk licensmatchning, eller Tempus PDF ”Anmälda simmare” för manuell kontroll. Du kan också börja med ett foto av en laguppställning.':'Inga tävlingar är publicerade ännu.'}</p> : <>
+            <label>Tävling<select value={selected} onChange={e=>run(()=>load(e.target.value))}>
+              {meets.map(m=><option key={m.id} value={m.id}>{m.title} · {m.start}</option>)}
+            </select></label>
+            <div className="meet-actions"><div><strong>{meetDate(meet)}</strong><small>{meet.source==='manual'?'Laguppställning':meet.source.toUpperCase()} · Uppdaterad {new Date(meet.updated_at).toLocaleString('sv-SE')}</small></div>
+              <button className="primary-button" onClick={()=>run(async()=>{await load(selected);open('edit')})}>Ändra lagkapper · bild eller manuellt</button>
+            </div>
+            <div className="meet-actions">
+              <input type="search" aria-label="Sök simmare" placeholder="Sök simmare" value={search} onChange={e=>setSearch(e.target.value)}/>
+              <label className="meet-check"><input type="checkbox" checked={onlyRelay} onChange={e=>setOnlyRelay(e.target.checked)}/>Bara lagkapper</label>
+              <button className="secondary-button" onClick={()=>run(()=>load(selected))}>Uppdatera</button>
+            </div>
+            <strong>{people.length} simmare i urvalet · {people.reduce((n,p)=>n+p.entries.length,0)} starter</strong>
+            {people.map(p=><article className="meet-person" key={p.id}><div><strong>{p.name}</strong><small>{group(p)}</small></div>
+              <div>{p.entries.map(s=>{
+                const e=meet.events.find(e=>e.no===s.no)
+                return <div key={s.no} className={s.team?'meet-relay':''}><b>#{s.no}</b> {e.label} {e.session && ' · Pass '+e.session}
+                  {s.team && <strong> · {teamLabel(s.team)} · {legName(e,s.leg)}</strong>}
+                  {s.time && <small>Anmälningstid {s.time} {s.pool}</small>}
+                </div>
+              })}</div></article>)}
+            {lead && <button className="back-button" onClick={()=>{
+              if(window.confirm('Ta bort '+meet.title+' och alla starter för hela klubben? Det går inte att ångra.'))save('delete',{id:selected,revision:meet.revision})
+            }}>Ta bort tävlingen</button>}
+          </>}
         </>}
-      </>}
-      {mode==='import' && <Entries initial={draft} code={code} run={run} save={save}/>}
-      {['edit','manual'].includes(mode) && <RelayEditor meet={mode==='edit'?meet:null} starts={mode==='edit'?starts:[]} {...{roster,save,code,aiEnabled,run}}/>}
-    </fieldset>}
-    {error && <p role="alert">{error} {!data && <button className="secondary-button" onClick={()=>run(()=>load())}>Försök igen</button>}</p>}
-  </section>
+        {mode==='import' && <Entries initial={draft} code={code} run={run} save={save}/>}
+        {['edit','manual'].includes(mode) && <RelayEditor meet={mode==='edit'?meet:null} starts={mode==='edit'?starts:[]} {...{roster,save,code,aiEnabled,run}}/>}
+      </fieldset>}
+      {error && <p role="alert">{error} {!data && <button className="secondary-button" onClick={()=>run(()=>load())}>Försök igen</button>}</p>}
+    </section>
+  </>
 }

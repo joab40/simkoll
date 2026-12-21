@@ -397,7 +397,7 @@ test('flight direction respects recent support and manual settings; plane size s
 
 test('automatic pitch follows the planned week before the recent trend', () => {
   const points = [64, 59, 55].map((value, index) => ({ date: coachWeekAddDays(today, index - 2), value }))
-  for (const [type, angle] of Object.entries({ regular: 0, high_load: -10, pre_taper: 10, taper: 15, recovery: 12 })) {
+  for (const [type, angle] of Object.entries({ regular: 0, high_load: -10, pre_taper: 10, taper: 15, recovery: 12, rest: 0 })) {
     assert.deepEqual(flightDirection(points, today, defaultFlightPresentation, type), { angle, days: 2 })
   }
   assert.equal(flightDirection(points, today, defaultFlightPresentation).angle, -30)

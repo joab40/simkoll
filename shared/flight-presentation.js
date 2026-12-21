@@ -40,7 +40,7 @@ export function flightAircraft(point) {
 const dateOffset = (start, end) => (Date.parse(end) - Date.parse(start)) / 86400000
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value))
 
-const weekPitch = { regular: 0, build: 0, specific: 0, high_load: -10, pre_taper: 10, taper: 15, recovery: 12 }
+const weekPitch = { regular: 0, build: 0, specific: 0, high_load: -10, pre_taper: 10, taper: 15, recovery: 12, rest: 0 }
 
 export function flightDirection(points, asOf, presentation, weekType) {
   const latest = points.findLast(point => Number.isFinite(point.value))

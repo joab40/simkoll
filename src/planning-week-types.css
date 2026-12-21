@@ -61,7 +61,10 @@
 }
 .planning-week-type-row > button { min-height: 44px; }
 .planning-week-type-row > button:disabled { opacity: .55; cursor: default; }
-.planning-week-type-row p { grid-column: 1 / -1; }
+.planning-week-type-row p { grid-column: 1 / -1; contain: inline-size; }
+@media (max-width: 360px) {
+  .planning-week-type-row { grid-template-columns: minmax(0, 1fr); }
+}
 .planning-week-type-hint, .planning-week-competitions small { color: var(--muted); font-size: .86rem; }
 .planning-week-type-hint button { color: var(--teal); padding: 5px 2px; font-weight: 700; text-decoration: underline; }
 .planning-week-competitions h3 { margin: 2px 0 7px; font-size: 1rem; }

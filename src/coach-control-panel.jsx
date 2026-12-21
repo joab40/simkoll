@@ -63,15 +63,19 @@ export default function CoachControlPanel({ profiles, asOf, code, request, onOpe
   const checkinComparison = buildCoachCheckinComparison(responses.filter(row => row.profileId ? ids.has(row.profileId) : includeAnonymous), weekStart, observedEnd)
   const periodLabel = dayLabel(weekStart) + '–' + dayLabel(weekEnd)
   return <section className="coach-control-panel">
-    <div className="period-heading"><div><p className="eyebrow">Gruppen i korthet</p><h1>Veckan</h1><small>{periodLabel} · {report.profileCount} simmare i valda grupper</small></div></div>
-    <nav className="coach-panel-week-navigation" aria-label="Välj vecka">
-      <button type="button" className="secondary-button" aria-label="Föregående vecka" onClick={() => setWeekStart(coachWeekAddDays(weekStart, -7))}>←</button>
-      <strong aria-live="polite">{periodLabel}</strong>
-      <button type="button" className="secondary-button" aria-label="Nästa vecka" onClick={() => setWeekStart(coachWeekAddDays(weekStart, 7))}>→</button>
-      <button type="button" className="secondary-button" aria-pressed={weekStart === coachWeekMonday(asOf)} onClick={() => setWeekStart(coachWeekMonday(asOf))}>Denna vecka</button>
-      <button type="button" className="secondary-button" aria-pressed={weekStart === coachWeekAddDays(coachWeekMonday(asOf), -7)} onClick={() => setWeekStart(coachWeekAddDays(coachWeekMonday(asOf), -7))}>Förra veckan</button>
-      <button type="button" className="text-button" disabled={loading} onClick={() => setRefresh((value) => value + 1)}>Uppdatera</button>
-    </nav>
+    <header className="coach-module-heading">
+      <div><h1>Veckan</h1>
+        <nav className="coach-panel-week-navigation" aria-label="Välj vecka">
+          <button type="button" className="secondary-button" aria-label="Föregående vecka" onClick={() => setWeekStart(coachWeekAddDays(weekStart, -7))}>←</button>
+          <strong aria-live="polite">{periodLabel}</strong>
+          <button type="button" className="secondary-button" aria-label="Nästa vecka" onClick={() => setWeekStart(coachWeekAddDays(weekStart, 7))}>→</button>
+          <button type="button" className="secondary-button" aria-pressed={weekStart === coachWeekMonday(asOf)} onClick={() => setWeekStart(coachWeekMonday(asOf))}>Denna vecka</button>
+          <button type="button" className="secondary-button" aria-pressed={weekStart === coachWeekAddDays(coachWeekMonday(asOf), -7)} onClick={() => setWeekStart(coachWeekAddDays(coachWeekMonday(asOf), -7))}>Förra veckan</button>
+          <button type="button" className="text-button" disabled={loading} onClick={() => setRefresh((value) => value + 1)}>Uppdatera</button>
+        </nav>
+      </div>
+      <div className="coach-day-stats"><div><strong>{report.profileCount}</strong>simmare i urvalet</div></div>
+    </header>
     <CoachCategorizedCard id="coach-week"><CoachWeek profiles={profiles} asOf={asOf} code={code} request={request} onOpenSwimmer={onOpenSwimmer} weekStart={weekStart} refreshKey={refresh} /></CoachCategorizedCard>
     <p className="coach-panel-intro">Översikten följer den valda veckan; pågående vecka visar svar till och med idag. Träningspassen räknas från simmarnas efterrapporter; närvaro utan efterrapport syns i veckomatrisen men ingår inte i dessa rapportkort. Individuell uppföljning använder 14 dagar för ihållande tung kropp/dagskänsla och sju dagar för sjukdom, sömn och RPE. Signaler nollställs inte vid veckoskiftet.</p>
     {future && <p role="status">Kommande vecka: planeringen visas ovan. Det finns ännu inga genomförda pass att sammanställa.</p>}

@@ -140,7 +140,7 @@ export default function CoachMessages({ code, trainingGroups, defaultTargets, ac
     } else if (initialRecipientId) open('private')
   }, [initialRecipientId, messageTarget, onMessageTargetOpened])
   return <section className="coach-messages-workspace">
-    <header className="coach-messages-title"><div><p className="eyebrow">Samtal & gemenskap</p><h1>Meddelanden</h1></div></header>
+    <header className="coach-messages-title coach-module-heading"><div><h1>Meddelanden</h1></div></header>
     <nav className="coach-channel-tabs" aria-label="Meddelandekanaler">
       {TABS.map(([key, title, description]) => <button type="button" key={key} aria-pressed={tab === key}
         aria-controls={`coach-channel-${key}`} className={tab === key ? 'active' : ''} onClick={() => open(key)}>

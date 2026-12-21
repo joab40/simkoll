@@ -1,3 +1,5 @@
+import ModuleHelp from './module-help.jsx'
+import { MODULE_HELP } from '../shared/module-help.js'
 import React, { useEffect, useRef, useState } from 'react'
 import { CLUB_MODULES } from '../shared/club-modules.js'
 import './coach-settings.css'
@@ -11,9 +13,10 @@ export default function CoachSettingsHub({ pages }) {
   return <section className="coach-settings-hub" ref={top}>
     {page ? <>
       <button type="button" className="text-button coach-settings-back" onClick={() => setSelected(null)}>← Inställningar</button>
+      {page.id !== 'modules' && <header className="coach-module-heading"><h1>{page.title}</h1></header>}
       <div className="coach-settings-stack">{page.content}</div>
     </> : <>
-      <h1>Inställningar</h1>
+      <header className="coach-module-heading"><h1>Inställningar</h1></header>
       <div className="coach-settings-links">
         {pages.map(item => <button key={item.id} type="button" onClick={() => setSelected(item.id)}>
           <span><strong>{item.title}</strong><small>{item.description}</small></span><i aria-hidden="true">›</i>
@@ -23,20 +26,6 @@ export default function CoachSettingsHub({ pages }) {
   </section>
 }
 
-const descriptions = {
-  talks: 'Bokning, förberedelser och uppföljning av samtal.',
-  'flight-record': 'Formkurvor, toppningsprofiler och tillgång per simmare.',
-  legends: 'Välj vilka grupper som kan delta. I Swim Legends väljer du separat vilka som får rösta och vilken grupp som får testa Avatarstudion.',
-  games: 'Simkoll Arkad med veckans spel, tidigare spel, topplistor och betaspel.',
-  meeting: 'Veckobilden för tränarmötet med närvaro, simmeter, incheckningar och personbästan för valda grupper.',
-  trends: 'Gemensamma trender och analyser för träningsgrupper.',
-  competition: 'Visa tävlingsresultat, synka Tempus och hantera äldre resultat.',
-  reports: 'Verksamhetsuppföljning och export. Tilldela rapporttyper och grupper under Tränarkonton.',
-  qualifications: 'Jämför Tempus-resultat med mästerskapskval. Vid synk hämtas födelseår och tävlingsklass för automatiskt klassval. Tränaren väljer vad som visas för simmaren via simmarkortet.',
-  meets: 'Importera starter från Tempus och publicera lagkapper. Simmarna ser sina egna grenar och sträckor på startsidan.',
-  jump: 'Prototyp för spänsttest i tränarvyn. Mätningen sker på enheten. Vid frivillig AI-granskning skickas bildutsnitt eller en ljudlös videokopia till OpenAI.',
-  quiz: 'Publicera frågor och presentera svarsfördelningen.',
-}
 const scopes = [['off', 'Av'], ['groups', 'Valda grupper'], ['all', 'Hela klubben']]
 
 export function ClubModuleSettings({ code, modules, groups, error, onRetry, request }) {
@@ -76,7 +65,7 @@ export function ClubModuleSettings({ code, modules, groups, error, onRetry, requ
   }
 
   return <section className="coach-module-settings" aria-labelledby="coach-modules-title">
-    <h1 id="coach-modules-title">Moduler</h1>
+    <header className="coach-module-heading"><h1 id="coach-modules-title">Moduler</h1></header>
     <p>Välj vilka träningsgrupper som kan använda varje modul.</p>
     {error && <div className="coach-module-feedback" role="status">{error} <button type="button" className="text-button" onClick={onRetry}>Försök igen</button></div>}
     {!modules && !error && <p role="status">Hämtar moduler…</p>}
@@ -87,7 +76,7 @@ export function ClubModuleSettings({ code, modules, groups, error, onRetry, requ
       const scope = scopes.find(([value]) => value === setting.scope)[1]
       return <article className="coach-module-card" key={id}>
         <div className="coach-module-summary">
-          <div><h2>{name}</h2><p>{descriptions[id]}</p></div>
+          <div><h2>{name}<ModuleHelp moduleKey={id} /></h2><p>{MODULE_HELP[id][0]}</p></div>
           <span className="coach-module-status" data-scope={setting.scope}>{setting.scope === 'groups' ? setting.groupIds.map(group => labels.get(group) ?? group).join(', ') : scope}</span>
           <button type="button" className="secondary-button" disabled={saving} aria-expanded={isEditing}
             aria-label={`Hantera ${name}`} onClick={() => edit(id, setting)}>Hantera</button>

@@ -11,6 +11,7 @@ const settingKeys = {
   trends: 'module_group_trends',
   competition: 'module_competition_results',
   quiz: 'module_quiz',
+  followup: 'module_followup',
   reports: 'module_reports',
   qualifications: 'module_qualifications',
   meets: 'module_meets',
@@ -37,7 +38,7 @@ export function resolveClubModules(rows) {
       try { return [id, parseModuleSetting(settings.get(key))] }
       catch { return [id, { scope: 'off', groupIds: [] }] }
     }
-    const disabled = id === 'legends' || id === 'qualifications' || id === 'meets' || id === 'jump' || id === 'reports' || id === 'quiz' || (id === 'talks' && settings.get('development_talks')?.enabled === false)
+    const disabled = id === 'legends' || id === 'qualifications' || id === 'meets' || id === 'jump' || id === 'reports' || id === 'followup' || id === 'quiz' || (id === 'talks' && settings.get('development_talks')?.enabled === false)
     return [id, { scope: disabled ? 'off' : 'all', groupIds: [] }]
   }))
 }

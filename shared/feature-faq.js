@@ -5,6 +5,7 @@ import { TRAINING_STATE_RULES } from './training-heart-state.js'
 import { FOLLOWUP_RULES } from './followup-signals.js'
 import { HEAVY_PATTERN_RULE } from './heavy-training-pattern.js'
 import { GAME_CATALOG } from './game-catalog.js'
+import { MODULE_FAQ } from './module-help.js'
 import { GAME_TIPS } from './game-tips.js'
 export const FEATURE_FAQ_UPDATED = '2026-12-21'
 export const FEATURE_FAQ_SECTIONS = [
@@ -14,9 +15,11 @@ export const FEATURE_FAQ_SECTIONS = [
   ['messages', 'Meddelanden, notiser och tävlingar'],
   ['games', 'Spel, poäng och nivåer'],
   ['coach', 'Veckan och tränarens verktyg'],
+  ['modules', 'Moduler i tränarvyn'],
 ]
 
 export const FEATURE_FAQ = [
+  ...MODULE_FAQ,
   { id: 'checkin-pain', roles: ['swimmer'], section: 'checkin', question: 'Hur berättar jag var jag har ont?', answer: [
     'Checka in med din profil före eller efter träningen. Efter frågan om kroppen kan du välja Ja, visa var. Tryck på ett eller flera områden fram eller bak, eller välj i listan. Höger och vänster är dina egna sidor.',
     'Ange hur ont det gör på varje ställe från 1 (knappt märkbart) till 10 (värsta tänkbara). Välj Nej om du inte har ont. Du kan också hoppa över frågan.',
@@ -31,7 +34,7 @@ export const FEATURE_FAQ = [
   { id: 'home-cards', roles: ['swimmer'], section: 'checkin', question: 'Hur byter jag kort och hittar nästa pass?', answer: [
     'Idag i gruppen visar dagens läge. Svep åt vänster på kortet för att se din nivå och dina poäng. Öppna Meddelanden direkt under Idag i gruppen eller via pratbubblan i toppmenyn för Tränarinfo och Peppflöde. Under incheckningen väljer du Historik, Idag eller Mina tider.',
     'Fråga ”När och var är nästa simpass?” och jämför med Veckoplanering. Ett publicerat pass kan finnas även om du inte valt det själv. Dagens pass visar upplägget efter dagens incheckning. Om inget pass har publicerats ser du bara en kort rad.',
-    'Öppna Visa starter på kortet Tävlingsinfo för att se dina grenar och lagkapper. En ändrad laguppställning markeras även när kortet är stängt.',
+    'Öppna Visa starter på kortet Tävlingsinfo för att se dina grenar och lagkapper. En ändrad laguppställning markeras även när kortet är stängt. Efter sista tävlingsdagen hittar du dina starter under Min träningsdagbok → Tidigare tävlingar.',
   ] },
   { id: 'attendance-summary', section: 'diary', question: 'Hur räknas min närvaro och närvaroprocent?', answer: [
     'Assistenten jämför registrerade pass med dina egna planerade pass på samma datum och passdel. Tre genomförda av fyra planerade ger 75 %. Ett extra pass visas separat. Utan plan visas ingen procent.',
@@ -213,6 +216,11 @@ export const FEATURE_FAQ = [
   { id: 'late-checkin', section: 'checkin', question: 'Måste jag efterregistrera gårdagen?', answer: [
     'Om du missade hela gårdagens incheckning är det frivilligt att svara i efterhand. Om du valde ”Jag ska träna” och svaret efteråt saknas behöver du följa upp gårdagen för att se dagens upplägg. Välj ”Följ upp gårdagens pass” under Dagens pass och berätta om du tränade, vilade eller var sjuk. Du behöver också checka in för idag.',
     'En närvaromarkering och en incheckning är olika saker: närvaro kan finnas utan svar om hur passet kändes. Anonyma svar kan inte säkert kännas igen som just din tidigare incheckning. Kontrollera datumet i formuläret innan du skickar.',
+  ] },
+  { id: 'rest-week', section: 'checkin', question: 'Vad betyder veckotypen Vila / ledigt?', answer: [
+    'Gruppen har ledigt från ordinarie träning. Veckotypen visas i Veckoplanering och i Flight Record. Kolla kalendern för eventuella aktiviteter som ligger kvar.',
+  ], coachAnswer: [
+    'Under Planering → Veckotyp väljer du Vila / ledigt för den aktuella gruppen och sparar. Använd Återhämtning för en lugnare träningsvecka. Valet ändrar inga pass, tävlingar, individuella mål eller närvaroregistreringar.',
   ] },
   { id: 'week-planning', section: 'checkin', question: 'Min träning och veckoplanering', answer: [
     'I Min träning den här veckan väljer du Denna vecka eller Nästa vecka ovanför rutnätet. Planering kan ändras från idag till söndag nästa vecka. Genomfört kan bara markeras för pågående vecka till och med idag. Summeringen ovanför rutnätet gäller alltid pågående vecka.',

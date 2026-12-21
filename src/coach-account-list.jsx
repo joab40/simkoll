@@ -45,8 +45,8 @@ export default function CoachAccountList({ accounts, groups = [], code, superadm
     finally { setSaving(false) }
   }
   return <section className="account-directory">
-    <div className="period-heading">
-      <div><p className="eyebrow">{superadmin ? 'Administration' : 'Tränarvy'}</p><h1>Tränarkonton</h1>
+    <div className="coach-module-heading period-heading">
+      <div><h1>Tränarkonton</h1>
         <small>Tilldela menyer och genvägar per tränare. Tränaren kan sedan dölja och ordna sina val under Mitt tränarkonto.</small>
       </div>
       {!loading && <div className="directory-counts">

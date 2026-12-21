@@ -47,7 +47,7 @@ details[open] > .coach-panel-disclosure { margin-bottom: 14px; }
 details[open] > .coach-panel-disclosure .coach-panel-chevron { transform: translateY(2px) rotate(225deg); }
 .coach-panel-disclosure:focus-visible, .coach-panel-week-navigation button:focus-visible { outline: 3px solid var(--teal); outline-offset: 4px; }
 .coach-panel-week-overview { display: grid; gap: 18px; padding-top: 12px; border-top: 1px solid var(--line); min-width: 0; }
-@media (max-width: 500px) { .coach-panel-week-navigation { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); } .coach-panel-week-navigation > strong { min-width: 0; grid-column: span 8; } .coach-panel-week-navigation > button { padding: 8px; grid-column: span 4; font-size: 12px; } .coach-panel-week-navigation > button:nth-of-type(-n+2) { grid-column: span 2; } .coach-panel-disclosure { gap: 8px; } .coach-panel-followup-title { font-size: 16px; } }
+@media (max-width: 500px) { .coach-panel-disclosure { gap: 8px; } .coach-panel-followup-title { font-size: 16px; } }
 .coach-panel-intro, .coach-panel-method, .coach-panel-roster > small { color: var(--muted); line-height: 1.5; font-size: 13px; }
 .coach-panel-intro { margin: 0; }
 .coach-panel-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }

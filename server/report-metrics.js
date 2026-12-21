@@ -10,7 +10,7 @@ const percentage = (n,d) => d ? 100 * n / d : null
 const inside = ({start,end}, date) => date >= start && date <= end
 
 // Build each week once, including corrections and attendance overrides exactly as in Veckan.
-function passRows(profiles, data, ranges) {
+export function passRows(profiles, data, ranges) {
   const roster = profiles.map(p => ({id:p.id,displayName:p.id}))
   const weeks = new Map()
   for (const {start,end} of ranges) {
@@ -49,7 +49,7 @@ function raceRows(results) {
   return races
 }
 
-function targetDays(targets, ranges) {
+export function targetDays(targets, ranges) {
   const days = new Map()
   // The query orders overlapping goals by newest start first.
   for (const row of targets) {

@@ -72,7 +72,12 @@ export async function handlePlanningWeekTypes(request, response, role) {
         method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
         body: JSON.stringify({ week_start: weekStart, group_id: groupId, week_type: type, updated_at: new Date().toISOString() }),
       })
-    if (!result.ok) return sendJson(response, 503, { error: 'Veckotypen kunde inte sparas. Försök igen.' })
+    if (!result.ok) {
+      const detail = type === 'rest' ? await result.json().catch(() => null) : null
+      return sendJson(response, 503, { error: detail?.code === '23514'
+        ? 'Vila / ledigt kräver databasuppdatering 185.'
+        : 'Veckotypen kunde inte sparas. Försök igen.' })
+    }
     return sendJson(response, 200, { weekStart, groupId, type })
   }
   return sendJson(response, 405, { error: 'Åtgärden stöds inte.' })

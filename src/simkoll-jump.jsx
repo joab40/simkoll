@@ -1,3 +1,4 @@
+import ModuleHelp from './module-help.jsx'
 import React, { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { detectJump, jumpMeasurement } from './jump-measure.js'
@@ -247,10 +248,10 @@ export default function SimkollJump({profiles,code,aiEnabled}) {
     setCapture(null)
   }
   return <section className="jump-page">
-    <header className="jump-hero">
+    <header className="coach-module-heading jump-hero">
       <JumpGraphic/>
-      <div><span>SPÄNSTTEST · PROTOTYP</span><h1>Simkoll <em>Jump</em></h1>
-        <p>Mät flygtid och hopphöjd med mobilkameran.</p></div>
+      <div><h1>Simkoll Jump<ModuleHelp moduleKey="jump" /></h1>
+        <p>Spänsttest i testversion. Mät flygtid och hopphöjd med mobilkameran.</p></div>
     </header>
     <div className="jump-card">
       <label>Simmare

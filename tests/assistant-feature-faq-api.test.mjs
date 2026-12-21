@@ -359,3 +359,9 @@ test('two-day briefing includes tomorrow’s group celebration and ongoing meet 
   }
   assert(!reads.some(row => ['responses','development_talks','coach_activity_notes'].includes(row.table)))
 })
+
+test('coach assistant receives the same Simtävlingar guidance as the module help', async () => {
+  const { system } = await ask('coach', 'Hur fungerar Simtävlingar?')
+  const entry = featureFaqFor('coach', 'modules').find(item => item.id === 'module-meets')
+  for (const text of entry.answer) assert.ok(system.includes(text))
+})

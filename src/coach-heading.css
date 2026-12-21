@@ -1,0 +1,95 @@
+/* One surface for the top-level heading of every coach view. Keep the
+   decoration in the background so dates, menus and help stay interactive. */
+.coach-shell .coach-content .coach-module-heading {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:14px 22px;
+  min-width:0;
+  width:100%;
+  min-height:112px;
+  margin:0 0 16px;
+  padding:clamp(16px,2.4vw,26px);
+  border:1px solid #bddfd8;
+  border-radius:20px;
+  background:
+    url('./coach-waves.svg') right center / max(56%, 380px) 100% no-repeat,
+    linear-gradient(110deg,#fcfffb 3%,#ebf9f5 51%,#cbf0e9);
+  box-shadow:inset 0 1px 0 #ffffffbf,0 5px 16px #10464206;
+  color:#102f3a;
+  text-align:left;
+}
+.coach-content .coach-module-heading > * { min-width:0; max-width:100%; }
+.coach-content .coach-module-heading > div:first-child:not(:only-child) { flex:1 1 min(22rem,100%); }
+.coach-shell .coach-content .coach-module-heading :is(h1,h2) {
+  font:800 clamp(1.55rem,2.7vw,2rem)/1.16 'Manrope',sans-serif;
+  letter-spacing:-.043em;
+  color:#102f3a;
+  margin:0;
+  text-transform:none;
+  text-wrap:balance;
+  overflow-wrap:anywhere;
+  hyphens:auto;
+}
+.coach-content .coach-module-heading > div > :is(p:not(.eyebrow),small) {
+  display:block;
+  font-size:.93rem;
+  font-weight:500;
+  line-height:1.45;
+  letter-spacing:normal;
+  color:#385d63;
+  max-width:68ch;
+  margin:6px 0 0;
+}
+.coach-content .coach-module-heading :is(.coach-day-stats,.big-count,.big-count span) {
+  font-size:.875rem;
+  font-weight:550;
+  color:#31565f;
+  line-height:1.35;
+}
+.coach-content .coach-module-heading :is(.coach-day-stats,.big-count) strong {
+  color:#086968;
+  font:800 2.1rem/1.1 'Manrope',sans-serif;
+  letter-spacing:-.035em;
+  font-variant-numeric:tabular-nums;
+}
+.coach-content .coach-module-heading .coach-day-stats > div + div { border-color:#a6d5cc; }
+.coach-content .coach-module-heading .coach-panel-week-navigation { margin:12px 0 0; }
+.coach-content .coach-day > div:first-child { max-width:365px; }
+.coach-content .coach-module-heading .text-button { color:#0b6264; }
+.coach-content .coach-module-heading .module-help-trigger { background:#ffffffd9; color:#096767; }
+.coach-content .coach-module-heading .module-help-trigger:is(:hover,[aria-expanded=true]) { background:#096e6e; color:white; }
+.coach-content .coach-module-heading button:focus-visible { outline:3px solid #097070; outline-offset:3px; }
+.coach-shell .coach-content :is(.coach-control-panel,.workout-editor-studio,.jump-page,.qual-panel,.account-directory,
+  .coach-programs,.coach-planning,.coach-activity-feed,.app-feedback-page,.game-library,.coach-groups) > .coach-module-heading { margin-bottom:0; }
+.coach-content .jump-hero .jump-art { filter:brightness(.55) saturate(1.4); max-height:96%; }
+.coach-content :is(.jump-page,.coach-settings-hub,.qual-panel) { max-width:none; }
+.coach-content .quiz-coach.quiz-library { width:100%; }
+.coach-content .faq-page { padding:0; }
+.coach-content .jump-page > :not(.jump-hero) { width:min(100%,740px); margin-inline:auto; }
+
+@media (max-width:660px) {
+  .coach-shell .coach-content .coach-module-heading {
+    min-height:88px;
+    padding:16px;
+    border-radius:17px;
+    gap:16px;
+    background-size:90% 100%,auto;
+  }
+  .coach-content .coach-module-heading > div:first-child:not(:only-child) { flex-basis:auto; }
+  .coach-content .coach-module-heading :is(.coach-day-stats,.editor-import-actions) { width:100%; }
+  .coach-content .coach-module-heading .coach-day-stats > div { flex:1; padding-inline:6px; }
+  .coach-content .coach-module-heading :is(.coach-day-stats,.big-count) strong { font-size:1.7rem; }
+  .coach-content .coach-module-heading :is(.coach-day-stats,.big-count span) { font-size:.8rem; }
+  .coach-content .coach-module-heading .coach-panel-week-navigation { display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); gap:5px; }
+  .coach-content .coach-panel-week-navigation > strong { grid-column:span 8; min-width:0; font-size:.92rem; }
+  .coach-content .coach-module-heading .coach-panel-week-navigation button { grid-column:span 2; padding:8px 3px; }
+  .coach-content .coach-panel-week-navigation > button:nth-of-type(n+3) { grid-column:span 4; font-size:.78rem; }
+  .coach-content .coach-module-heading .editor-import-actions button { flex:auto; }
+  .coach-content .coach-module-heading .jump-art { right:0; width:34%; }
+  .coach-content .coach-module-heading.jump-hero div { width:67%; }
+  .coach-content .coach-day > div:first-child { width:100%; max-width:none; }
+  .coach-content .coach-module-heading .coach-day-picker { grid-template-columns:40px minmax(0,1fr) 40px; }
+  .coach-content .coach-module-heading .coach-day-picker label { padding:5px; text-align:center; font-size:.88rem; white-space:normal; }
+}

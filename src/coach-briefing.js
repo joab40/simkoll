@@ -1,3 +1,4 @@
+import { CLUB_MODULES } from '../shared/club-modules.js'
 import { analysisInput } from '../shared/coach-analysis.js'
 const labels = {
   importantHelp: 'Viktiga meddelanden', confirmations: 'Vilka har inte bekräftat?',
@@ -8,6 +9,7 @@ const labels = {
   test: 'Testlopp', training: 'Farttider', races: 'Tävlingsresultat', news: 'Nyheter', tips: 'Funktionstips',
 }
 const normalize = text => text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g,' ').trim()
+const moduleNames = new Set(Object.values(CLUB_MODULES).map(normalize))
 const patterns = [
   ['recurring', /aterkommande.*(smart|ont)|ont.*samma stalle/],
   ['inactive', /inaktiv|inte.*(inloggad|loggat in|aktiv|anvant simkoll)|senast.*(aktiv|inlogg)|inte varit inne/],
@@ -37,7 +39,9 @@ export function coachIntent(value, last) {
   if (/viktig\w* (meddelande|notis|utskick)|last och forstatt|krav bekraftelse|visa bekraftelser|bekraft\w*.*(meddelande|notis|tranarinfo)|(meddelande|notis|tranarinfo).*bekraft/.test(text)) return 'importantHelp'
   if (last?.choices && /^(ja |och )?(vilka|vilka da|vilka ar det|vem)$/.test(text)) return last.choices.length === 1 ? last.choices[0] : 'clarify'
   if (last?.choices && text === 'vad betyder det') return 'explain'
-  if (/^(hur (gor|kan|skapar|fungerar|lagger|hittar|registrerar)|var (finns|hittar)|vad betyder)/.test(text) && !/folja upp|prioritera/.test(text)) return null
+  const about = text.match(/^vad (?:gor|ar|innebar) (.+)$/)
+  if (/\bmodul(en|er|erna)?\b/.test(text) || (about && moduleNames.has(about[1]))) return null
+  if (/^(hur (gor|kan|skapar|funkar|fungerar|lagger|hittar|registrerar)|var (finns|hittar)|vad betyder)/.test(text) && !/folja upp|prioritera/.test(text)) return null
   if (/vilka.*(ikvall|i kvall|kvallspass)|hur manga.*(ikvall|i kvall|kvallspass)/.test(text)) return 'evening'
   if (/infor (dagens|kvallens|traningen|passet|kvallspass)|hur ser det ut.*(ikvall|i kvall)|kvallens traning/.test(text)) return 'prepare'
   if (/framsteg|uppmarksamma.*resultat|vem.*berom/.test(text)) return 'progress'
