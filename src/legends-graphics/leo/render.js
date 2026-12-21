@@ -84,7 +84,7 @@ function goggles(ctx,kit,fit) {
   })
 }
 
-function wrist(ctx,kit,fit) {
+export function wrist(ctx,kit,fit) {
   if (kit.band) place(ctx,...fit.band,()=>{
     ctx.scale(.95, kit.band===1?.46:1)
     paint(ctx,'M-28 -18Q-1 -12 30 -18L31 16Q0 24 -30 16Z',kit.cuff,4)

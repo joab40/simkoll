@@ -9,6 +9,7 @@ import { LegendsPreview, legendsUrl, sendLegends } from './swim-legends.jsx'
 
 const LegendsAvatar = deferredPanel(() => import('./legends-avatar.jsx'), 'Hämtar avatarstudion…')
 const LeoPrototype = deferredPanel(() => import('./legends-leo.jsx'), 'Hämtar Leo…')
+const AnimationStudio = deferredPanel(() => import('./legends-animation.jsx'), 'Hämtar Animationsstudion…')
 const NovaPrototype = deferredPanel(() => import('./legends-nova.jsx'), 'Hämtar Nova…')
 
 async function compress(file) {
@@ -358,10 +359,10 @@ export default function SwimLegendsCoach({ code, groups, profiles = [], setting,
     : 'Endast tränarvy'
   return <section className="legends-coach">
     <div className="coach-module-heading period-heading"><div><CoachTitle moduleKey="legends" /></div>
-      {(view==='nova' || view==='leo') ? <b>Endast tränarvy</b> : saved && <b>{view !== 'poll' ? betaStatus : saved.published ? 'Publicerad' : 'Dold för simmarna'}</b>}
+      {['nova','leo','animation'].includes(view) ? <b>Endast tränarvy</b> : saved && <b>{view !== 'poll' ? betaStatus : saved.published ? 'Publicerad' : 'Dold för simmarna'}</b>}
     </div>
     <div className="sl-mode" role="group" aria-label="Välj vy i Swim Legends">
-      {Object.entries({poll:'Omröstning', studio:'Avatarstudio', nova:'Nova · Prototyp', leo:'Leo · Prototyp', game:'Swim Legends Test', settings:'Inställningar'}).map(([id,label]) =>
+      {Object.entries({poll:'Omröstning', studio:'Avatarstudio', animation:'Animationsstudio', nova:'Nova · Prototyp', leo:'Leo · Prototyp', game:'Swim Legends Test', settings:'Inställningar'}).map(([id,label]) =>
         <button key={id} type="button" aria-pressed={view===id} onClick={() => {
           if (id==='studio') setVisited(true)
           setView(id)
@@ -376,6 +377,7 @@ export default function SwimLegendsCoach({ code, groups, profiles = [], setting,
     </div>}
     {view==='nova' && <NovaPrototype key={accountId} accountId={accountId} />}
     {view==='leo' && <LeoPrototype />}
+    {view==='animation' && <AnimationStudio />}
     {view==='game' && <LegendsCareer key={accountId} accountId={accountId} />}
     <div className="legends-columns" hidden={view!=='poll'}>
       <div>

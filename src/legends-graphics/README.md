@@ -82,3 +82,20 @@ grundfigur och det ordinarie omslaget utan att läsa någons sparade lag.
 
 Kör `node --test tests/legends-leo.test.mjs`. Prova jämförelserna i alla
 tre utsnitten och kontrollera att Återställ tar tillbaka omslagets färger.
+
+## Animationsstudio i tränarvyn
+
+Studion använder bara Leo och sparar inget. `animation/motion.js` ger en pose
+vid valfri tid i en slinga. Axlarna följer bröstkorgen. Händerna låses mot
+höfterna i vila och rör sig med armarna när Leo släpper greppet. Samma pose
+styr ärmar, händer, klocka och ledmarkeringar. Benen står kvar på bassängkanten.
+
+`animation/render.js` delar en klädtextur mellan scenen och miniatyrerna.
+`body.js` och `arm.js` ritar överkropp, armar och händer i varje bildruta.
+Grundbilden är `leo/leo.png`. Jämförelsens andra referens använder Leos
+kontur i `public/swim-legends-studio.jpg` (1500 × 750). Kontrollera
+utsnittet i `coverLeo` om omslaget ändras.
+
+Kör `node --test tests/legends-animation.test.mjs` och granska även
+armarnas ytterlägen i Jämför på mobil. Pausa vid streamline och växla
+mellan Grundform och Gym med Visa leder aktiverat.

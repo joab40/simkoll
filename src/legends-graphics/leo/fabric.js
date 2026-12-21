@@ -37,6 +37,12 @@ function printMask(pattern,texture) {
   const ctx=sheet.getContext('2d')
   ctx.translate(-region.x,-region.y)
   ctx.fillStyle='white'
+  drawFabricPattern(ctx,pattern)
+  return ctx.getImageData(0,0,sheet.width,sheet.height).data
+}
+
+export function drawFabricPattern(ctx,pattern) {
+  ctx.save()
   switch (pattern) {
     case 'wave':
       ctx.fill(new Path2D(
@@ -50,7 +56,7 @@ function printMask(pattern,texture) {
         'M307 918L405 822L382 882L458 834L352 967L385 899L354 926L371 874Z M659 749L575 839L605 823L552 918L652 790L615 810Z'))
       break
     case 'graphite':
-      ctx.strokeStyle='#fff'
+      ctx.strokeStyle=ctx.fillStyle
       ctx.lineWidth=5
       for(let y=330;y<1200;y+=68){
         ctx.stroke(new Path2D('M212 '+y+'l333 -135 -170 127 352 -124'))
@@ -72,7 +78,7 @@ function printMask(pattern,texture) {
       }
       break
   }
-  return ctx.getImageData(0,0,sheet.width,sheet.height).data
+  ctx.restore()
 }
 
 // Each illustration has different seams, piping, iris positions and base dyes.
