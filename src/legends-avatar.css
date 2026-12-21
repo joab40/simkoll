@@ -1,8 +1,11 @@
 .legends-columns[hidden] { display:none; }
-.sl-mode { display:flex; gap:4px; background:#e4f1ef; border:1px solid #cfe0dd; padding:4px; width:fit-content; border-radius:17px; margin:0 0 16px; }
+.sl-mode { display:flex; max-width:100%; flex-wrap:wrap; gap:4px; background:#e4f1ef; border:1px solid #cfe0dd; padding:4px; width:fit-content; border-radius:17px; margin:0 0 16px; }
 .sl-mode button { background:transparent; color:#205455; border:0; border-radius:13px; font-size:15px; font-weight:750; padding:11px 16px; cursor:pointer; }
 .sl-mode button[aria-pressed=true] { background:#0b7071; color:#fff; }
-.sl-mode span { padding:3px 7px; color:#0d3449; background:#cdf261; border-radius:8px; margin-left:3px; font-size:12px; }
+@media(max-width:720px) {
+  .legends-coach .sl-mode { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); width:100%; }
+  .sl-mode button { min-height:44px; min-width:0; text-wrap:balance; }
+}
 .sl-studio {
   container-type:inline-size; max-width:1240px; margin:auto; overflow:hidden; background:#06142a; border-radius:20px;
   color:#f4fbff; box-shadow:0 12px 30px #002f542b; border:2px solid #082749; line-height:1.3;
@@ -19,7 +22,7 @@
   background:linear-gradient(#145da8,#092e62); color:white;
 }
 .sl-studio button:disabled { opacity:.55; cursor:default; }
-.sl-studio canvas { image-rendering:pixelated; display:block; object-fit:contain; }
+.sl-studio canvas { display:block; object-fit:contain; }
 .sl-studio svg { width:20px; height:20px; flex:none; }
 .sl-studio h3 { margin:0; color:white; font-size:18px; letter-spacing:-.02em; }
 .sl-studio small, .sl-toolbar span { font-size:12px; font-weight:500; color:#b3d3ee; }
@@ -141,7 +144,7 @@
 }
 @media (max-width:760px) {
   .sl-mode { width:100%; }
-  .sl-mode button { flex:1 0 auto; padding:10px 4px; font-size:14px; }
+  .sl-mode button { flex:1 1 0; padding:10px 4px; font-size:14px; }
 }
 
 .sl-suit canvas { width:100%; aspect-ratio:1; height:auto; }

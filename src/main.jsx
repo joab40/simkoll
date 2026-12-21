@@ -3545,7 +3545,7 @@ function CoachView({ digestTarget, onDigestOpened, accountRole = 'coach', respon
         ) : view === 'dryland-programs' ? (
           <CoachStrengthPrograms key="dryland" programType="dryland" code={code} profiles={groupFilteredProfiles} accountRole={accountRole} aiEnabled={aiEnabled} />
         ) : view === 'legends' && currentViewAllowed ? (
-          <SwimLegendsCoach accountId={coachProfile?.id} key={JSON.stringify([code,modules.legends])} code={code} groups={availableGroups} setting={modules.legends} />
+          <SwimLegendsCoach profiles={profiles} accountId={coachProfile?.id} key={JSON.stringify([code,modules.legends])} code={code} groups={availableGroups} setting={modules.legends} />
         ) : view === 'games' && currentViewAllowed ? (
           <CoachGameLibrary code={code} />
         ) : view === 'quiz' && currentViewAllowed ? (

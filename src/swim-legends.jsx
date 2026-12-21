@@ -26,16 +26,18 @@ export function useLegendsPreview(code, enabled, profileId) {
 }
 
 export function LegendsBeta({ code, profileId, refresh, withPoll }) {
-  const [studio, setStudio] = useState(null)
+  const [Studio, setStudio] = useState(null)
+  const [game, setGame] = useState(true)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
   async function open() {
     setPending(true); setError('')
     try {
       const data = await apiRequest(legendsUrl + '&studio=true', code)
-      if (!data.beta) throw new Error('Betatestet är inte öppet för din grupp.')
+      if (!data.beta) throw new Error('Betatestet är inte öppet för dig.')
       const {default:Avatar} = await import('./legends-avatar.jsx')
-      setStudio(<Avatar accountId={'swimmer-' + profileId} beta />)
+      setGame(true)
+      setStudio(() => Avatar)
     } catch (e) {
       setError(e.message)
       if (e.status === 403) refresh()
@@ -45,16 +47,22 @@ export function LegendsBeta({ code, profileId, refresh, withPoll }) {
     {!withPoll && <img src="/swim-legends-studio.jpg" alt="" loading="lazy" />}
     <div className="legends-copy">
       {!withPoll && <>
-        <h3>Skapa din simmare</h3>
-        <p>Prova dräkter och utrustning. Din figur sparas i den här webbläsaren.</p>
+        <h3>Simma lagkapp med ditt lag</h3>
+        <p>Prova 4 × 25 m och skapa egna simmare i Avatarstudion.</p>
       </>}
       <button className="primary-button" type="button" onClick={open} disabled={pending}>
-        {pending ? 'Öppnar…' : 'Öppna Avatarstudion →'}
+        {pending ? 'Öppnar…' : 'Spela Swim Legends Test →'}
       </button>
       {error && <p role="alert">{error}</p>}
     </div>
-    {studio && createPortal(<ChatReadDialog title="Swim Legends" eyebrow="Betatest" className="legends-dialog"
-      closeLabel="Stäng Avatarstudion" onClose={() => setStudio(null)}>{studio}</ChatReadDialog>, document.body)}
+    {Studio && createPortal(<ChatReadDialog title="Swim Legends" eyebrow="Betatest" className="legends-dialog"
+      closeLabel="Stäng Swim Legends" onClose={() => setStudio(null)}>
+      <div className="sl-mode" role="group" aria-label="Välj vy i Swim Legends">
+        <button type="button" aria-pressed={game} onClick={() => setGame(true)}>Swim Legends Test</button>
+        <button type="button" aria-pressed={!game} onClick={() => setGame(false)}>Avatarstudio</button>
+      </div>
+      <Studio accountId={'swimmer-' + profileId} beta game={game} />
+    </ChatReadDialog>, document.body)}
   </div>
 }
 

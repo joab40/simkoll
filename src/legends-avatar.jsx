@@ -1,6 +1,7 @@
 import React, { useLayoutEffect, useRef, useState } from 'react'
 import { eyes, fabric, hair, paintSwimmer, skin, wearsJammers } from './legends-sprite.js'
 import { capNames, capOrder, drawCap } from './legends-caps.js'
+import LegendsRelay from './legends-relay.jsx'
 import './legends-avatar.css'
 
 const raceSuits = [
@@ -27,7 +28,7 @@ const options = {
   eyes:['Blå','Grön','Brun','Gråviolett'], color:['Havsblå','Korall','Violett','Mint','Guld','Stål','Svart'],
 }
 const palettes = { skin, hairColor:hair, eyes, color:fabric }
-const face = [29,0,54,53]
+const face = [29,3,54,53]
 const torso = [12,53,88,84]
 function Sprite({ model, crop }) {
   const ref = useRef(null)
@@ -224,7 +225,7 @@ function RaceGuide({ selected, onSelect, event, setEvent }) {
   </section>
 }
 
-export default function LegendsAvatar({ accountId, beta=false }) {
+export default function LegendsAvatar({ accountId, beta=false, game=false }) {
   const key = accountId ? 'simkoll-legends-avatar-v1-' + accountId : null
   const [team, setTeam] = useState(() => loadTeam(key))
   const model = team.members[team.avatar]
@@ -269,7 +270,8 @@ export default function LegendsAvatar({ accountId, beta=false }) {
       <div>{label}{colors && <small>{options[field][model[field]]}</small>}</div>
       <div className={colors ? 'sl-colors' : 'sl-options'}>
         {options[field].map((option,i) => {
-          const name = field==='suit' && i===0 && wearsJammers(model) ? 'Jammers' : option
+          const name = field==='suit' && i===0 && wearsJammers(model) ? 'Jammers' :
+            field==='position' && i===0 && model.suit===3 ? 'Runt halsen' : option
           const selected = model[field] === i
           const next = field==='avatar' ? team.members[i] : {...model,[field]:i,...(uncover ? {cap:0} : {})}
           const color = colors?.[i]
@@ -319,6 +321,8 @@ export default function LegendsAvatar({ accountId, beta=false }) {
       onClick={() => team.pool!==i && save({...team,pool:i})}>{label}</button>)}
     {editing && <button type="button" aria-pressed={wide} onClick={() => setWide(!wide)}>{wide?'Redigera':'Helbild'}</button>}
   </div>
+  if (game) return <LegendsRelay accountId={accountId} members={relayOrder.map(i=>team.members[i])}
+    names={relayOrder.map(i=>options.avatar[i])} portrait={member=><Sprite model={member} crop={face} />} />
   if (!editing) return <section className="sl-studio" aria-label="Avatarstudio" data-pool={team.pool}>
     <TeamView team={team} edit={edit} venue={venue} />
   </section>

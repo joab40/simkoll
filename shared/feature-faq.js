@@ -6,7 +6,7 @@ import { FOLLOWUP_RULES } from './followup-signals.js'
 import { HEAVY_PATTERN_RULE } from './heavy-training-pattern.js'
 import { GAME_CATALOG } from './game-catalog.js'
 import { GAME_TIPS } from './game-tips.js'
-export const FEATURE_FAQ_UPDATED = '2026-12-13'
+export const FEATURE_FAQ_UPDATED = '2026-12-21'
 export const FEATURE_FAQ_SECTIONS = [
   ['checkin', 'Incheckning och planering'],
   ['diary', 'Min träningsdagbok'],
@@ -91,14 +91,19 @@ export const FEATURE_FAQ = [
     'Svep åt vänster på Idag i gruppen för att se Din nivå. På datorn kan du fokusera kortet och trycka på högerpilen. Fråga assistenten om dina profilpoäng, din nivå och hur många poäng som återstår. Spelrekord, quizpoäng och AQUA-poäng är separata mått.',
     'Checka in före träning och följ upp efter passet. En incheckning före ger en poäng per aktivitetsdag. Återkoppling efteråt ger tre poäng per separat pass eller aktivitet.',
   ] },
+  { id:'swim-legends-test', section:'games', question:'Hur spelar jag Swim Legends Test?', answer:[
+    'Om tränaren har valt dig eller din grupp till betatestet kan du svepa åt höger på Idag i gruppen och trycka på Spela Swim Legends Test. Du behöver inte rösta.',
+    'I lagkappen på 4 × 25 m ska du trycka när markören är mitt i det gröna fältet. Tajma först starten och sedan de tre växlingarna. Försök komma under 60 sekunder. Du kan välja Lugnare tempo före loppet.',
+    'I Avatarstudio väljer du hur de fyra simmarna ser ut. Laget och rekordet för varje tempo sparas i din webbläsare. Speltiderna är simulerade och påverkar inte dina tävlingsresultat eller poäng i Simkoll.',
+  ] },
   { id: 'swim-legends', section: 'games', question: 'Hur röstar jag om Swim Legends?', answer: [
-    'Svep åt höger på Idag i gruppen eller tryck på Legends när tränaren har publicerat förhandsvisningen för din grupp. Tryck på bilden för att förstora den. Välj Ja, gärna, Kanske eller Nej, tack. Du kan ändra din röst genom att välja ett annat svar. Tränarna ser sammanräknade röster.',
-    'Efter att du har röstat kan du skriva ett frivilligt förslag på upp till 300 tecken. Tryck på Skicka förslag. Du kan ändra eller ta bort förslaget senare. Tränarna ser texten utan namn. Skriv inga personuppgifter.',
-    'Om din grupp är med i betatestet kan du öppna Avatarstudion via Legends utan att rösta. Din figur sparas i den här webbläsaren.',
+    'Svep åt höger på Idag i gruppen när tränaren har publicerat förhandsvisningen för din grupp. Tryck på Läs mer och rösta. Välj Ja, gärna, Kanske eller Nej, tack. När rösten sparats återgår du till kortet. Välj Ändra svar för att rösta på nytt. Tränarna ser sammanräknade röster.',
+    'Efter att du har röstat kan du trycka på Lämna förslag och skriva ett frivilligt förslag på upp till 300 tecken. Tryck på Skicka förslag. Du kan ändra eller ta bort förslaget senare. Tränarna ser texten utan namn. Skriv inga personuppgifter.',
+    'Om du eller din grupp har valts ut till betatestet kan du svepa åt höger på Idag i gruppen och välja Spela Swim Legends Test → Avatarstudio utan att rösta. Din figur sparas i den här webbläsaren.',
     'Svep åt vänster från Idag i gruppen för att öppna Din nivå.',
   ], coachAnswer: [
     'Superadmin aktiverar Swim Legends under Inställningar och Moduler. Vanliga tränare behöver också menyvalet under Tränarkonton. Öppna Swim Legends, använd exempelbilden eller lägg till upp till tre bilder, skriv en kort presentation, välj grupper och publicera. Välj Dölj omröstning när du vill pausa. Tidigare röster ligger kvar vid ändringar.',
-    'Öppna Swim Legends och välj Avatarstudio. Välj en testgrupp och spara. Välj Avstängt och spara för att avsluta testet. Detta är oberoende av omröstningen.',
+    'Öppna Swim Legends → Inställningar → Vilka får testa? Välj Enskilda simmare, sök på namn eller grupp och kryssa i simmarna. Du kan också välja en hel testgrupp. Tryck på Spara betatest. Välj Avstängt och spara för att avsluta testet. Omröstningen påverkas inte.',
     'Under röstresultatet ser du Simmarnas förslag. Tryck på Uppdatera för att hämta nya idéer. Förslagen visas utan namn eller svarsalternativ.',
   ] },
   { id: 'game-ranking', section: 'games', question: 'Vem leder veckans spel och vilka spel har jag inte spelat?', answer: [

@@ -114,6 +114,8 @@
 }
 .info-read-dialog.legends-zoom { width:min(1100px,96vw); }
 .legends-zoom img { display:block; width:100%; max-height:65dvh; object-fit:contain; }
+.legends-coach > .period-heading { gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:14px; }
+.legends-coach > .period-heading h1 { margin:3px 0 0; font-size:clamp(25px,6vw,36px); }
 .legends-coach .period-heading > b { background:#e1f3eb; color:#086263; padding:8px 13px; border-radius:12px; font-size:14px; }
 .legends-columns { display:grid; grid-template-columns:minmax(0,1.08fr) minmax(0,1fr); align-items:start; gap:20px; }
 .legends-columns > div { min-width:0; }
@@ -188,3 +190,29 @@
 @media (max-width:620px) {
   .legends-beta-settings label, .legends-beta-settings button { flex-basis:100%; }
 }
+
+.legends-testers {
+  flex:1 0 100%; min-width:0; margin:0; border:0; border-top:1px solid #d5e7e4; padding:10px 0 0;
+}
+.legends-testers legend { padding:0 10px 0 0; font-weight:750; }
+.legends-testers input[type=search] {
+  width:100%; min-height:44px; padding:10px 14px; border:1px solid #91b9b8; border-radius:12px;
+  color:#0a3f4a; background:white; font:inherit;
+}
+.legends-selected { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
+.legends-selected button {
+  flex:0 1 auto; background:#d8f2ed; color:#075b5b; border:0; border-radius:18px; padding:6px 12px;
+  min-height:36px; font-size:14px; font-weight:700; overflow-wrap:anywhere; cursor:pointer;
+}
+.legends-test-list {
+  display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr));
+  max-height:218px; overflow:auto; gap:6px; margin:10px 0;
+}
+.legends-test-list label {
+  display:flex; align-items:center; gap:10px; cursor:pointer; padding:8px;
+  background:white; border:1px solid #d5e7e4; border-radius:10px; overflow-wrap:anywhere;
+}
+.legends-test-list label:has(:checked) { background:#edf9f7; border-color:#36988d; }
+.legends-test-list input { width:20px; height:20px; flex:none; accent-color:#096e6e; }
+.legends-test-list small { display:block; font-weight:500; color:#385e64; }
+.legends-testers + button { margin-left:auto; }

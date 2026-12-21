@@ -49,9 +49,13 @@ export async function loadClubSettings({ includeWebapp = false, includeLegendsBe
   const response = await supabaseRequest(`app_settings?setting_key=in.(${keys.join(',')})&select=setting_key,setting_value`)
   if (!response.ok) throw fail(503, 'Klubbens inställningar kunde inte hämtas. Försök igen.')
   const rows = await response.json()
+  const beta = includeLegendsBeta && rows.find(row => row.setting_key === 'swim_legends_beta')?.setting_value
   return {
     modules: resolveClubModules(rows),
-    ...(includeLegendsBeta && { betaGroupId: trainingGroupId(rows.find(row => row.setting_key === 'swim_legends_beta')?.setting_value?.groupId) }),
+    ...(includeLegendsBeta && {
+      betaGroupId: trainingGroupId(beta?.groupId),
+      betaProfileIds: Array.isArray(beta?.profileIds) && beta.groupId === null ? beta.profileIds : [],
+    }),
     webapp: rows.find(row => row.setting_key === 'webapp')?.setting_value ?? {},
   }
 }

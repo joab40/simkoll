@@ -50,7 +50,24 @@ async function activeGroup(id) {
   return groups.some(group => group.id === id)
 }
 
-async function coach(request, setting, betaGroupId) {
+async function validateTesters(ids, setting) {
+  check(Array.isArray(ids) && ids.length && ids.every(id => typeof id === 'string' &&
+    /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id)), 'Välj minst en simmare.')
+  const selected = [...new Set(ids)]
+  const groups = await db('training_groups?active=eq.true&select=id')
+  const active = new Set(groups.map(group => group.id))
+  // Keep the ID filter within the URL limit even for a large selection.
+  for (let i = 0; i < selected.length; i += 75) {
+    const batch = selected.slice(i, i + 75)
+    const rows = await db('profiles?active=eq.true&approval_status=eq.approved&is_test_profile=eq.false&terms_accepted_at=not.is.null&select=id,training_group&id=in.(' + batch.join(',') + ')')
+    const eligible = new Set(rows.filter(row => moduleAllowsGroup(setting, row.training_group) &&
+      (!row.training_group || active.has(trainingGroupId(row.training_group)))).map(row => row.id))
+    check(batch.every(id => eligible.has(id)), 'Någon vald simmare kan inte delta. Uppdatera sidan och kontrollera urvalet.')
+  }
+  return selected
+}
+
+async function coach(request, setting, betaGroupId, betaProfileIds) {
   const actor = coachFromRequest(request)
   check(actor?.sub, 'Logga in med ditt tränarkonto.', 403)
   if (!['head_coach','superadmin'].includes(actor.role)) {
@@ -58,17 +75,19 @@ async function coach(request, setting, betaGroupId) {
     check(actor.role === 'coach' && account?.navigation_assignment?.coach?.legends === true, 'Swim Legends är inte tilldelat ditt konto.', 403)
   }
   if (request.method === 'POST' && request.body?.action === 'beta') {
-    const { groupId } = request.body
+    const { groupId, profileIds } = request.body
+    check(groupId === null || profileIds === undefined, 'Välj antingen en grupp eller enskilda simmare.')
     if (groupId !== null) {
       check(typeof groupId === 'string' && trainingGroupId(groupId) === groupId &&
         moduleAllowsGroup(setting, groupId) && await activeGroup(groupId), 'Välj en aktiv grupp som har Swim Legends.')
     }
+    const selected = profileIds === undefined ? [] : await validateTesters(profileIds, setting)
     const saved = await supabaseRequest('app_settings?on_conflict=setting_key', {
       method:'POST', headers:{ Prefer:'resolution=merge-duplicates,return=minimal' },
-      body:JSON.stringify({setting_key:'swim_legends_beta',setting_value:{groupId},updated_at:new Date().toISOString()}),
+      body:JSON.stringify({setting_key:'swim_legends_beta',setting_value:{groupId, profileIds:selected},updated_at:new Date().toISOString()}),
     })
-    check(saved.ok, 'Kunde inte spara testgruppen. Försök igen.', 503)
-    return { betaGroupId:groupId }
+    check(saved.ok, 'Kunde inte spara betatestet. Försök igen.', 503)
+    return { betaGroupId:groupId, betaProfileIds:selected }
   }
   let row
   if (request.method === 'GET') row = await configuration(true)
@@ -102,21 +121,22 @@ async function coach(request, setting, betaGroupId) {
   const [tally, feedback] = await Promise.all([
     results(), feedbackRows('select=suggestion&suggestion=not.is.null&order=updated_at.desc'),
   ])
-  return { betaGroupId, published: row.published, revision: row.revision, description: row.description || LEGENDS_INTRO,
+  return { betaGroupId, betaProfileIds, published: row.published, revision: row.revision, description: row.description || LEGENDS_INTRO,
     groupIds: row.group_ids, images: row.images, results: tally, suggestions: feedback?.map(item => item.suggestion) ?? null }
 }
 
-async function swimmer(request, setting, betaGroupId) {
+async function swimmer(request, setting, betaGroupId, betaProfileIds) {
   const profile = await getSessionProfile(request)
   check(profile?.terms_accepted_at && !profile.is_test_profile, 'Logga in med din simmarprofil.', 403)
   requireModule('legends', setting, profile.training_group)
   const voting = request.method === 'POST'
   const imageRevision = request.query.images
   // The beta is opt-in. Unlike the poll, an empty audience never means everyone.
-  const beta = !voting && !imageRevision && Boolean(betaGroupId) &&
-    betaGroupId === trainingGroupId(profile.training_group) && await activeGroup(betaGroupId)
+  const group = trainingGroupId(profile.training_group)
+  const invited = betaGroupId ? betaGroupId === group : betaProfileIds.includes(profile.id)
+  const beta = !voting && !imageRevision && invited && (!profile.training_group || Boolean(group && await activeGroup(group)))
   if (!voting && request.query.studio === 'true') {
-    check(beta, 'Betatestet är inte öppet för din grupp.', 403)
+    check(beta, 'Betatestet är inte öppet för dig.', 403)
     return { beta:true }
   }
   const row = await configuration(!voting && Boolean(imageRevision))
@@ -155,7 +175,7 @@ async function swimmer(request, setting, betaGroupId) {
 export async function swimLegends(request, role) {
   check(['GET','POST'].includes(request.method), 'Metoden stöds inte.', 405)
   check(role === 'coach' || role === 'swimmer', 'Logga in för att fortsätta.', 403)
-  const { modules: { legends }, betaGroupId } = await loadClubSettings({ includeLegendsBeta:true })
+  const { modules: { legends }, betaGroupId, betaProfileIds } = await loadClubSettings({ includeLegendsBeta:true })
   requireModule('legends', legends)
-  return role === 'coach' ? coach(request, legends, betaGroupId) : swimmer(request, legends, betaGroupId)
+  return role === 'coach' ? coach(request, legends, betaGroupId, betaProfileIds) : swimmer(request, legends, betaGroupId, betaProfileIds)
 }

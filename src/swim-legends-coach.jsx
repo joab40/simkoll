@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { LEGENDS_CHOICES, LEGENDS_IMAGE_LIMIT, LEGENDS_INTRO } from '../shared/swim-legends.js'
 import LegendsAvatar from './legends-avatar.jsx'
-import { moduleAllowsGroup } from '../shared/club-modules.js'
+import { moduleAllowsGroup, trainingGroupId } from '../shared/club-modules.js'
 import { apiRequest } from './api-request.js'
 import { LegendsPreview, legendsUrl, sendLegends } from './swim-legends.jsx'
 
@@ -54,48 +54,86 @@ function Results({ results, suggestions, refresh, busy }) {
   </section>
 }
 
-function BetaSettings({ code, eligible, savedGroup, onSaved, disabled }) {
-  const [group, setGroup] = useState(savedGroup || '')
+function BetaSettings({ code, eligible, profiles, setting, saved, onSaved, disabled }) {
+  const { betaGroupId, betaProfileIds = [] } = saved
+  const savedChoice = betaProfileIds.length ? 'individual' : betaGroupId ? 'group:' + betaGroupId : ''
+  const [draft, setDraft] = useState(null)
+  const [query, setQuery] = useState('')
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
-  const current = eligible.find(([id]) => id === savedGroup)
-  const valid = !group || eligible.some(([id]) => id === group)
+  const { choice, ids } = draft || { choice:savedChoice, ids:betaProfileIds }
+  const individual = choice === 'individual'
+  const groupId = choice.startsWith('group:') ? choice.slice(6) : null
+  const groups = new Map(eligible)
+  const swimmers = profiles.filter(p => p.termsAccepted && !p.isTestProfile && moduleAllowsGroup(setting, p.trainingGroup)
+    && (!p.trainingGroup || groups.has(trainingGroupId(p.trainingGroup))))
+    .map(p => ({ id:p.id, name:p.displayName || p.username, group:groups.get(trainingGroupId(p.trainingGroup)) || 'Utan grupp' }))
+  const names = new Map(swimmers.map(p => [p.id, p.name]))
+  const matches = swimmers.filter(p => (p.name + ' ' + p.group).toLowerCase().includes(query.trim().toLowerCase()))
+  const valid = individual ? ids.length && ids.every(id => names.has(id)) : !groupId || groups.has(groupId)
+  const changed = choice !== savedChoice || (individual && (ids.length !== betaProfileIds.length || ids.some(id => !betaProfileIds.includes(id))))
+  const locked = pending || disabled
+  function change(choice, ids) {
+    setDraft({choice,ids})
+    setMessage(''); setError('')
+  }
+  function remove(id) { change(choice, ids.filter(key => key !== id)) }
   async function save() {
-    if (pending || disabled || !valid) return
+    if (locked || !valid || !changed) return
     setPending(true); setError(''); setMessage('')
     try {
-      const result = await sendLegends(code, {action:'beta', groupId:group || null})
-      onSaved(result.betaGroupId)
-      setMessage(group ? 'Sparat. Gruppen kan öppna Avatarstudion via Legends på startsidan.' : 'Betatestet är avstängt.')
+      const result = await sendLegends(code, {action:'beta', groupId, ...(individual && { profileIds:ids })})
+      onSaved(result)
+      setDraft(null); setQuery('')
+      setMessage(choice ? 'Sparat. De valda kan öppna spelet och Avatarstudion från startsidan.' : 'Betatestet är avstängt.')
     } catch (e) { setError(e.message) }
     finally { setPending(false) }
   }
   return <section className="legends-beta-settings">
     <div><h2>Betatest för simmare</h2>
-      <p>En grupp i taget får prova Avatarstudion. Omröstningen påverkas inte.</p>
+      <p>Urvalet gäller både Avatarstudion och Swim Legends Test. Omröstningen påverkas inte.</p>
     </div>
-    <label>Testgrupp
-      <select value={group} disabled={pending || disabled} onChange={e => { setGroup(e.target.value); setMessage(''); setError('') }}>
+    <label>Vilka får testa?
+      <select value={choice} disabled={locked} onChange={e => { change(e.target.value, ids); setQuery('') }}>
         <option value="">Avstängt</option>
-        {savedGroup && !current && <option value={savedGroup} disabled>Grupp ej tillgänglig</option>}
-        {eligible.map(([id,name]) => <option key={id} value={id}>{name}</option>)}
+        <option value="individual">Enskilda simmare</option>
+        {betaGroupId && !groups.has(betaGroupId) && <option value={savedChoice} disabled>Grupp ej tillgänglig</option>}
+        {eligible.map(([id,name]) => <option key={id} value={'group:' + id}>{name}</option>)}
       </select>
     </label>
-    <button className="primary-button" type="button" onClick={save} disabled={disabled || pending || !valid || group === (savedGroup || '')}>
-      {pending ? 'Sparar…' : 'Spara testgrupp'}
+    {individual && <fieldset className="legends-testers" disabled={locked}>
+      <legend>Välj simmare · {ids.length} {ids.length === 1 ? 'vald' : 'valda'}</legend>
+      <input type="search" aria-label="Sök på namn eller grupp" placeholder="Sök på namn eller grupp" value={query} onChange={e => setQuery(e.target.value)} />
+      {ids.length > 0 && <div className="legends-selected">{ids.map(id => {
+        const name = names.get(id) || 'Ej tillgänglig'
+        return <button type="button" key={id} onClick={() => remove(id)} aria-label={'Ta bort ' + name}>{name} ×</button>
+      })}</div>}
+      <div className="legends-test-list">
+        {matches.map(({id,name,group}) => <label key={id}>
+          <input type="checkbox" checked={ids.includes(id)} onChange={e => e.target.checked ? change(choice,[...ids,id]) : remove(id)} />
+          <span>{name}<small>{group}</small></span>
+        </label>)}
+      </div>
+      {!matches.length && <p>{swimmers.length ? 'Ingen träff. Prova ett annat sökord.' : 'Inga simmare kan delta just nu.'}</p>}
+      <p>Här visas simmare som godkänt villkoren och har Swim Legends aktiverat.</p>
+      {ids.some(id => !names.has(id)) && <p role="alert">Ta bort simmare som inte längre är tillgängliga innan du sparar.</p>}
+    </fieldset>}
+    <button className="primary-button" type="button" onClick={save} disabled={locked || !valid || !changed}>
+      {pending ? 'Sparar…' : 'Spara betatest'}
     </button>
     {error && <p role="alert">{error}</p>}
     {message && <p role="status">{message}</p>}
-    {!eligible.length && <p>Aktivera Swim Legends för en träningsgrupp under Inställningar → Moduler.</p>}
+    {!eligible.length && setting.scope !== 'all' && <p>Aktivera Swim Legends för en träningsgrupp under Inställningar → Moduler.</p>}
   </section>
 }
 
 const example = { description: LEGENDS_INTRO, images:[], groupIds:[] }
-export default function SwimLegendsCoach({ code, groups, setting, accountId }) {
-  const [studio, setStudio] = useState(null) // Load the pool only on first open, then keep undo history during tab switches.
+export default function SwimLegendsCoach({ code, groups, profiles = [], setting, accountId }) {
+  const [view, setView] = useState('poll')
+  const [visited, setVisited] = useState(false)
   const [saved, setSaved] = useState(null)
-  const [betaGroup, setBetaGroup] = useState(null)
+  const [beta, setBeta] = useState({})
   const [draft, setDraft] = useState(example)
   const [all, setAll] = useState(true)
   const [busy, setBusy] = useState('Hämtar…')
@@ -114,7 +152,7 @@ export default function SwimLegendsCoach({ code, groups, setting, accountId }) {
     setBusy('Hämtar…'); setError(''); setMessage('')
     try {
       const data = await apiRequest(legendsUrl, code)
-      setBetaGroup(data.betaGroupId || null)
+      setBeta({betaGroupId:data.betaGroupId, betaProfileIds:data.betaProfileIds})
       if (onlyResults) {
         setSaved(prev => ({...prev,results:data.results,suggestions:data.suggestions}))
         if (data.revision !== saved.revision) setError('En annan tränare har gjort ändringar. Hämta den senaste versionen.')
@@ -151,20 +189,28 @@ export default function SwimLegendsCoach({ code, groups, setting, accountId }) {
     finally { setBusy('') }
   }
 
+  const betaStatus = beta.betaProfileIds?.length ? 'Betatest · ' + beta.betaProfileIds.length + ' simmare'
+    : beta.betaGroupId ? 'Testgrupp · ' + (eligible.find(([id]) => id === beta.betaGroupId)?.[1] || 'Ej tillgänglig')
+    : 'Endast tränarvy'
   return <section className="legends-coach">
     <div className="period-heading"><div><p className="eyebrow">Spelidé · Prototyp</p><h1>Swim Legends</h1></div>
-      {studio ? <b>{betaGroup ? 'Testgrupp · ' + (eligible.find(([id]) => id === betaGroup)?.[1] || 'Ej tillgänglig') : 'Endast tränarvy'}</b> : saved && <b>{saved.published ? 'Publicerad' : 'Dold för simmarna'}</b>}
+      {saved && <b>{view !== 'poll' ? betaStatus : saved.published ? 'Publicerad' : 'Dold för simmarna'}</b>}
     </div>
     <div className="sl-mode" role="group" aria-label="Välj vy i Swim Legends">
-      <button type="button" aria-pressed={!studio} onClick={() => studio && setStudio(false)}>Omröstning</button>
-      <button type="button" aria-pressed={Boolean(studio)} onClick={() => setStudio(true)}>Avatarstudio <span>Test</span></button>
+      {Object.entries({poll:'Omröstning', studio:'Avatarstudio', game:'Swim Legends Test', settings:'Inställningar'}).map(([id,label]) =>
+        <button key={id} type="button" aria-pressed={view===id} onClick={() => {
+          if (id==='studio' || id==='game') setVisited(true)
+          setView(id)
+        }}>{label}</button>)}
     </div>
-    {studio !== null && <div hidden={!studio}>
-      {saved ? <BetaSettings code={code} eligible={eligible} savedGroup={betaGroup} onSaved={setBetaGroup} disabled={Boolean(busy)} /> :
+    <div hidden={view!=='settings'}>
+      {saved ? <BetaSettings code={code} eligible={eligible} profiles={profiles} setting={setting} saved={beta} onSaved={setBeta} disabled={Boolean(busy)} /> :
         <p role="status">{busy || error} {!busy && <button type="button" className="text-button" onClick={() => load()}>Försök igen</button>}</p>}
-      <LegendsAvatar key={accountId} accountId={accountId} />
+    </div>
+    {visited && <div hidden={view!=='studio' && view!=='game'}>
+      <LegendsAvatar key={accountId} accountId={accountId} game={view==='game'} />
     </div>}
-    <div className="legends-columns" hidden={studio}>
+    <div className="legends-columns" hidden={view!=='poll'}>
       <div>
         <h2>Simmarens förhandsvisning</h2>
         <LegendsPreview description={draft.description} images={draft.images} />

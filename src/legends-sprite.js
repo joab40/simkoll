@@ -21,7 +21,7 @@ export const spriteSize = [112,214]
 
 export const wearsJammers = model => model.avatar === 1 || model.avatar === 3
 
-// Draw in a fixed pixel grid. Sample the center of each cell for clean edges at any display scale.
+// Keep the full drawing resolution for the editor and the team lineup.
 
 export function paintSwimmer(canvas, model, crop = [0,0,...spriteSize]) {
   const temp = document.createElement('canvas')
@@ -31,17 +31,37 @@ export function paintSwimmer(canvas, model, crop = [0,0,...spriteSize]) {
   const c = temp.getContext('2d')
   c.scale(scale,scale)
   c.lineJoin = c.lineCap = 'round'
-  function path(points) {
+  function path(points, rounded=false) {
     c.beginPath()
-    for (let i=0; i<points.length; i+=2) c.lineTo(points[i],points[i+1])
+    if (!rounded) {
+      for (let i=0; i<points.length; i+=2) c.lineTo(points[i],points[i+1])
+      return
+    }
+    // Soften the vertices of the silhouette but keep the printed details crisp.
+    const n=points.length
+    for (let i=0; i<n; i+=2) {
+      const x=points[i], y=points[i+1]
+      function corner(j) {
+        const dx=points[j]-x, dy=points[j+1]-y
+        const k=Math.min(.38, 3/(Math.hypot(dx,dy)||1))
+        return [x+k*dx,y+k*dy]
+      }
+      c.lineTo(...corner((i+n-2)%n))
+      c.quadraticCurveTo(x,y,...corner((i+2)%n))
+    }
+  }
+  function gradient(x1,y1,x2,y2,...colors) {
+    const g=c.createLinearGradient(x1,y1,x2,y2)
+    colors.forEach((color,i)=>g.addColorStop(i/(colors.length-1),color))
+    return g
   }
   function finish(color, width) {
     c.fillStyle=color
     c.fill()
-    if (width) { c.lineWidth=width; c.strokeStyle=ink; c.stroke() }
+    if (width) { c.lineWidth=width*.69; c.strokeStyle=ink; c.stroke() }
   }
-  function shape(color,points,width=0) { path(points); c.closePath(); finish(color,width) }
-  function line(color,width,...points) { path(points); c.strokeStyle=color; c.lineWidth=width; c.stroke() }
+  function shape(color,points,width=0) { path(points,true); c.closePath(); finish(color,width) }
+  function line(color,width,...points) { path(points); c.strokeStyle=color; c.lineWidth=width*.8; c.stroke() }
   function oval(color,x,y,w,h,width=0) { c.beginPath(); c.ellipse(x,y,w,h,0,0,Math.PI*2); finish(color,width) }
   function sides(draw) {
     for (const sign of [1,-1]) {
@@ -77,16 +97,26 @@ export function paintSwimmer(canvas, model, crop = [0,0,...spriteSize]) {
   if (!model.garmentOnly) sides(sign => {
     // Front foot turned towards the viewer. Back foot angled out.
     if (sign===1) c.transform(1,0,-.045,1.035,5,-4)
-    shape(shade,[38,107,55,110,52,128,50,136,50,146,46,163,46,171,44,174,sign===1?32:26,174,sign===1?31:25,171,36,163,37,152,35,142,38,132],2)
-    shape(tone,[39,111,52,116,48,132,48,142,44,158,44,171,sign===1?32:28,172,38,164,39,153,37,141,40,130],0)
-    line(light,2,40,140,41,151,40,157)
-    line(shade,1,39,133,43,135,46,134)
-    line(light,2,41,130,45,131)
-    line(light,1.4,sign===1?34:32,170,38,167)
-    line(shade,1,39,170,38,173)
-    line(shade,1,33,171,32,173)
-    line(shade,1,36,171,35,173)
-    line(light,1.2,38,115,39,125)
+    const front = sign===1
+    const leg = new Path2D(front
+      ? 'M37 110 L55 110 Q53 122 50 131 C51 145 45 150 46 163 Q46 168 48 171 Q49 175 45 175 L33 175 Q29 174 32 170 L37 164 Q39 161 36 145 Q34 139 37 131 Z'
+      : 'M37 110 L55 110 Q55 120 51 130 C53 140 45 151 46 163 L47 171 Q46 174 43 174 L28 174 Q22 174 25 171 Q34 167 36 162 C38 155 32 145 35 138 L37 131 Z')
+    c.fillStyle=gradient(35,0,50,0,tone,tone,shade)
+    c.fill(leg)
+    c.strokeStyle=ink; c.lineWidth=1; c.stroke(leg)
+    c.save()
+    c.clip(leg)
+    shape(tone,[34,117,51,121,47,135,49,139,43,156,43,166,49,172,26,174,37,161])
+    shape(shade,[36,130,44,132,51,129,48,134,42,135])
+    shape(light,[38,136,41,134,43,138,39,154,38,142])
+    line(light,1.3,39,129,42,130)
+    line(light,1,39,153,39,160,37,164)
+    line(light,1.4,front?35:30,170,39,166)
+    for (let i=0;i<4;i++) {
+      const x=front?34+3*i:27+2*i
+      line(shade,.7,x,175,x+(front?0:1),172-i*.18)
+    }
+    c.restore()
     if (model.fins) {
       // Short silicone blade, exposed heel and contrasting foot pocket.
       const black = model.finColor===1
@@ -134,10 +164,12 @@ export function paintSwimmer(canvas, model, crop = [0,0,...spriteSize]) {
       shape(tone,[40,66,34,67,31,71,29,87,33,90,35,82,40,74])
       line(light,2,35,68,32,70,31,74)
       if (!crossed) {
-        shape(shade,[28,87,36,87,35,103,34,109,30,112,27,108,27,96],1.4)
-        shape(tone,[29,85,35,87,33,98,33,107,29,109,28,98])
-        line(light,1.4,29,92,29,102)
-        line(shade,1,32,106,32,109)
+        shape(shade,[28,86,36,86,34,101,36,106,35,111,32,115,29,113,27,105,28,101,26,93],1.3)
+        shape(tone,[28,84,35,86,32,101,35,106,32,113,29,111,28,103,27,92])
+        line(light,1.3,29,91,29,98)
+        line(shade,.85,30,108,31,113)
+        line(shade,.85,32,108,33,112)
+        line(shade,.85,34,104,33,107,34,108)
       }
       return
     }
@@ -155,15 +187,18 @@ export function paintSwimmer(canvas, model, crop = [0,0,...spriteSize]) {
   // Racing suits
   const hem = short ? 112 : 128
   const suitColor = !technical && (model.color === 0 || sleeve) ? navy : dark
-  shape(suitColor,[46,64,66,64,111-shoulder,67,110-shoulder,79,112-waist,92,75,105,75,hem,60,hem,56,110,52,hem,37,hem,37,105,waist,92,shoulder+2,79,shoulder+1,67],2)
+  const suitShade = gradient(36,67,78,91,suitColor,dark,suitColor,ink)
+  shape(suitShade,[46,64,66,64,111-shoulder,67,110-shoulder,79,112-waist,92,76,105,76,117,74,hem,59,hem,56,110,53,hem,38,hem,36,117,36,105,waist,92,shoulder+2,79,shoulder+1,67],1.6)
   line(ink,1,48,105,56,110,64,105)
   sides(() => {
     shape(dark,[shoulder+2,68,45,71,44,83,48,93,44,hem-1,38,hem-1,38,106,waist+1,92,shoulder+3,78])
     if (technical) {
       const panel = model.color===0 ? '#12499a' : mid
-      shape(panel,[shoulder+3,68,44,68,51,78,56,86,46,91,waist+1,88])
-      shape(panel,[waist+1,94,47,98,54,108,49,hem-2,38,hem-2,38,106])
-      line(bright,1,39,108,39,hem-5)
+      shape(gradient(36,76,52,89,panel,dark),[shoulder+3,68,44,68,51,78,56,86,46,91,waist+1,88])
+      shape(gradient(36,96,55,104,dark,panel,dark),[waist+1,94,47,98,54,108,49,hem-2,38,hem-2,37,106])
+      line(bright,1.3,shoulder+3,77,waist+3,92,40,101,39,110,42,hem-3)
+      line(bright,.8,waist+3,92,50,99,54,108)
+      line('#ffffff99',.7,40,104,40,111,42,hem-7)
       line(bright,1,shoulder+3,70,shoulder+5,78)
       if (model.pattern === 4) {
         line(bright,1,39,109,48,103,44,109,52,108)
@@ -220,6 +255,8 @@ export function paintSwimmer(canvas, model, crop = [0,0,...spriteSize]) {
     line(technical ? mid : bright,1.6,44,66,48,72,53,74,59,74,64,72,68,66)
     if (sleeve) {
       shape(mid,[46,64,52,67,60,67,66,64,65,70,56,73,47,70],1)
+      shape(navy,[shoulder+1,65,46,64,53,72,61,72,66,64,111-shoulder,66,111-waist,92,75,99,55,102,37,99,waist+1,91])
+      line('#5970aa',.9,42,68,37,78,39,89)
       line(navy,1.4,56,73,56,94)
       line(pearl,1,57,73,57,78)
     } else {
@@ -279,11 +316,12 @@ export function paintSwimmer(canvas, model, crop = [0,0,...spriteSize]) {
       line('#849dba',1.3,32,96,39,90,44,92)
       for (const [x,y] of [[35,96],[38,94],[41,93],[44,95],[46,98],[47,102],[43,104],[39,105]]) oval(pearl,x,y,0.8,0.8)
     }
-    shape(tone,[31,97,37,94,42,95,46,99,44,101,41,100,42,105,36,106,31,103],1.5)
-    line(shade,1,38,99,42,100)
-    line(light,1.5,34,98,38,96,41,97)
-    line(shade,1,37,101,41,102)
-    line(shade,1,36,103,40,104)
+    shape(tone,[30,98,36,94,42,93,47,95,46,97,42,96,46,99,46,101,44,103,43,105,39,106,33,104,30,102],1.2)
+    line(light,1.2,34,97,39,95,42,95)
+    line(shade,1,39,96,43,97,46,100)
+    line(shade,.95,39,99,42,100,45,102)
+    line(shade,.95,37,101,40,102,43,104)
+    line(shade,.9,36,103,39,105)
     if (model.paddles) {
       line(ink,2,35,102,40,96)
       line(ink,2,39,105,44,99)
@@ -298,7 +336,8 @@ export function paintSwimmer(canvas, model, crop = [0,0,...spriteSize]) {
   c.restore()
   c.save()
   c.translate(56,50)
-  c.scale(.82,.84)
+  c.rotate([.065,-.14,.135,-.06][model.avatar])
+  c.scale(.72,.76)
   c.translate(-56,-60)
   // Hair behind the head
   if (!model.cap && model.hair === 0) {
@@ -330,26 +369,35 @@ export function paintSwimmer(canvas, model, crop = [0,0,...spriteSize]) {
     }
     line(mid,3,39,81,44,80)
   }
-  // Face
-  oval(shade,55,38,22,21,2)
-  shape(tone,[37,32,45,23,66,24,75,34,75,48,72,55,64,60,53,60,44,56,38,50],1.8)
-  shape(shade,[37,34,70,30,73,37,50,35,44,39,43,48,47,54,55,59,65,59,59,60,51,59,42,54,38,49])
-  oval(tone,37,46,5,6,1.5)
-  line(shade,2,35,45,37,44,39,47,37,48)
-  line(light,1.5,64,35,70,36,73,39)
+  // Keep the eyes aligned with the two goggle positions in three-quarter view.
+  const leo=model.avatar===1
+  const head = gradient(42,32,71,55,shade,tone,tone,light)
+  oval(shade,55,38,22,21,1)
+  shape(head,[36,31,45,21,67,23,75,32,76,45,74,52,68,58,61,61,55,61,46,57,38,50],1.2)
+  shape(shade,[37,34,72,29,74,35,54,34,46,36,43,45,46,53,56,60,48,57,39,50])
+  oval(tone,37,46,5,6,1)
+  line(shade,1.6,34,45,36,43,39,46,37,48)
+  line(light,1,34,43,36,42,38,43)
   for(const x of [51,68]){
-    line(root,2,x-4,39,x-2,38,x+3,39)
-    oval(pearl,x,46,4.5,4)
-    oval(ink,x+.5,46,3,3.9)
-    oval(eyes[model.eyes],x+1,47,2.2,2.9)
-    oval(ink,x+.9,45,1.6,2.4)
-    line(ink,1.6,x-4,44,x-2,42,x+3,42,x+4,43)
-    oval(pearl,x,44,1.2,1.2)
-    line(light,1.2,x-3,51,x+1,51)
+    const left=x===51
+    line(root,1.6,x-5,39,x-2,37,x+1,37,x+4,38.5)
+    oval(pearl,x,45,4.7,4.1)
+    oval(ink,x+.5,45,3.3,4)
+    oval(eyes[model.eyes],x+.6,46,2.4,2.8)
+    oval(ink,x+.4,44.3,1.9,2.5)
+    line(ink,1.6,x-5,44,x-3,41.5,x,40.5,x+3,41,x+4.5,43)
+    if (!wearsJammers(model)) line(ink,1.1,x-3,42,x-6,41)
+    oval(pearl,x-.5,43,1.2,1.2)
+    oval(pearl,x+1.6,46.6,.65,.65)
+    oval('#fd624438',x,50.4,4,1.4)
+    if (leo) for (const [dx,dy] of [[-3,0],[-1,1],[1,-.4],[2.5,.9]]) oval(shade,x+dx+(left?1:-1),50+dy,.5,.5)
   }
-  line(shade,1.3,61,48,62,50,60,50)
-  line('#6c2c32',1.4,55,54,59,55,64,54,65,53)
-  line(light,1.1,58,57,61,57)
+  line(shade,1.1,61,47,62,49,60,49.5)
+  line(light,.9,59,48,60,47)
+  shape('#691c29',[52,51.5,59,52.8,68,51,65,56,61,58,57,57],.7)
+  shape('#ff897c',[57,56,61,55,64,56,61,57.5])
+  shape(pearl,[53,52,59,53,67,51.5,65,54,59,55,55,54])
+  line(light,.7,59,59,62,58.7)
   if (model.cap) {
     drawCap(c,model.cap,true)
   } else {
@@ -361,10 +409,17 @@ export function paintSwimmer(canvas, model, crop = [0,0,...spriteSize]) {
       line(shine,2.5,41,25,53,19,49,24,61,19)
       line(shine,2,60,20,68,17,73,19)
     } else if(model.hair === 2) {
-      for (const [x,y] of [[35,33],[36,25],[42,20],[49,19],[58,17],[66,20],[73,24],[74,30],[48,27],[60,25]]) {
-        oval(root,x,y,7,7,1)
-        oval(base,x,y-1,6,5)
-        line(shine,1.7,x-4,y-2,x-2,y-4,x+1,y-4)
+      // Swept curls, with irregular outlines and reflected light on the tips.
+      const locks = new Path2D('M33 40 Q23 35 32 29 Q22 25 32 21 Q28 13 40 15 Q45 6 54 12 Q61 4 69 14 Q78 12 77 21 Q86 24 78 31 L80 35 Q75 37 71 30 Q62 36 58 30 Q51 39 46 33 L40 43Z')
+      c.fillStyle=gradient(45,12,51,36,shine,base,root)
+      c.fill(locks); c.lineWidth=1.6; c.strokeStyle=ink; c.stroke(locks)
+      for (const [x,y,r] of [[36,26,-.5],[46,19,-.4],[62,17,.4],[71,24,.75],[53,25,-.6],[43,31,-.85],[65,29,.2],[34,34,.5]]) {
+        c.save(); c.translate(x,y); c.rotate(r)
+        c.fillStyle=gradient(0,-5,1,5,shine,base,root)
+        c.fill(new Path2D('M-7 0 Q-6 -6 1 -5 Q6 -5 8 -1 Q4 5 -4 5 L-1 3 Q-4 3 -7 0'))
+        line(shine,1.3,-4,-1,-1,-3,3,-3)
+        line(root,1,-6,1,-4,3,0,3)
+        c.restore()
       }
     } else {
       line(shine,3,36,28,42,22,51,19,48,23,58,18)
@@ -375,7 +430,8 @@ export function paintSwimmer(canvas, model, crop = [0,0,...spriteSize]) {
   }
   if (model.goggles) {
     const lens = fabric[[0,0,4,2,3][model.goggles]]
-    if (model.position === 1) c.translate(0,16)
+    if (jacket && !model.position) { c.translate(-3,45); c.rotate(-.08) }
+    else if (model.position === 1) c.translate(0,15)
     else if (model.cap) c.translate(0,3)
     const strap = model.position === 1 ? 24 : 34
     line(ink,2,33,strap,44,28)
@@ -386,9 +442,9 @@ export function paintSwimmer(canvas, model, crop = [0,0,...spriteSize]) {
       c.translate(59,30)
       c.scale(sign,1)
       shape(lens[0],[2,1,5,-3,17,-4,19,-3,15,3,11,5,6,5],1.7)
-      shape(lens[1],[3,1,6,-3,18,-3,14,2,10,4,6,4])
-      line('#fa438c',1.3,3,-2,7,-4,16,-4)
-      line(lens[2],2.2,6,2,10,-3,15,-3)
+      shape(gradient(3,-1,18,3,lens[0],lens[1],lens[2],lens[1]),[3,1,6,-3,18,-3,14,2,10,4,6,4])
+      line(pearl,1,3,-2,7,-4,16,-4)
+      line(lens[2],1.4,6,2,10,-3,15,-3)
       line(pearl,1.3,11,1,14,-4)
       c.restore()
     }
@@ -415,10 +471,10 @@ export function paintSwimmer(canvas, model, crop = [0,0,...spriteSize]) {
     line(black?'#81899c':pearl,1,101,186,103,194,100,204)
   }
   const [x,y,w,h]=crop
-  canvas.width=w
-  canvas.height=h
+  canvas.width=w*scale
+  canvas.height=h*scale
   const target=canvas.getContext('2d')
-  target.imageSmoothingEnabled=false
+  target.scale(scale,scale)
   const offset = compact && y===0 && h===spriteSize[1] ? 15 : 0
   const inset = tall && h===spriteSize[1] ? 4 : 0
   target.drawImage(temp,x*scale,y*scale,w*scale,h*scale, inset,offset,w-2*inset,h)
