@@ -5,6 +5,12 @@ export const normalizeAssistantText = text => text.toLocaleLowerCase('sv-SE').no
 const words = text => normalizeAssistantText(text).match(/[a-z0-9]{3,}/g) || []
 const commonWords = new Set('vad var vart vilka vilken vilket vem det den som kan jag man hur att med till och for finns fungerar hittar betyder mina ditt min mitt ska fran'.split(' '))
 
+// Leave questions about a specific race, time period or comparison to the usual assistant.
+export function isPersonalBestsOverview(question) {
+  const text = normalizeAssistantText(question).trim().replace(/\s+/g, ' ')
+  return /^(?:(?:visa|vilka ar|kan du visa) )?(?:mina )?(?:personbasta|pb|pers)(?: per gren(?: och bassanglangd)?)?[?!.]*$/.test(text)
+}
+
 export function assistantQuestionTopic(question, history) {
   const recentQuestion = history.findLast(item => item.role === 'user')?.content || ''
   const followUp = /^(?:hur manga saknas|vilka grenar|vem leder|hur far jag hogre|hur blir jag battre|och |men |aven |hur ar det med |vad sags om |nar da|var da|hur da|vilken tid|vilka da|(?:imorgon|igar|idag) da|(?:forra|senaste|sista|den har) (?:veck|manad|ar)\w*|pa \d{2,4}\s*(?:m\b|frisim|fri|rygg))/.test(normalizeAssistantText(question))

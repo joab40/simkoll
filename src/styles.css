@@ -79,25 +79,25 @@ button { cursor: pointer; }
 .menu-link { border: 0; background: transparent; color: var(--teal); font-size: 12px; font-weight: 700; }
 .text-button { border: 0; background: transparent; color: var(--muted); font-size: 13px; }
 /* Shared accents for the swimmer's home, weekly schedule, goals and diary. */
-:is(.home, .swimmer-planning, .training-diary-page, .swimmer-goals, .my-profile-page) {
+:is(.home, .swimmer-planning, .training-diary-page, .swimmer-goals, .my-profile-page, .assistant-panel) {
   --swimmer-accent: var(--teal);
   --swimmer-tint: #e2f4ee;
   --swimmer-line: #c8dfda;
   --swimmer-surface: #f5fcf9;
 }
-:is(.home, .swimmer-planning, .training-diary-page, .swimmer-goals, .my-profile-page).theme-christmas {
+:is(.home, .swimmer-planning, .training-diary-page, .swimmer-goals, .my-profile-page, .assistant-panel).theme-christmas {
   --swimmer-accent: #93263d;
   --swimmer-tint: #f9dedb;
   --swimmer-line: #e9c9c4;
   --swimmer-surface: #fff3ef;
 }
-:is(.home, .swimmer-planning, .training-diary-page, .swimmer-goals, .my-profile-page).theme-snow {
+:is(.home, .swimmer-planning, .training-diary-page, .swimmer-goals, .my-profile-page, .assistant-panel).theme-snow {
   --swimmer-accent: #22637e;
   --swimmer-tint: #dff1fa;
   --swimmer-line: #c6dfe9;
   --swimmer-surface: #f4fbff;
 }
-:is(.home, .swimmer-planning, .training-diary-page, .swimmer-goals, .my-profile-page).theme-halloween {
+:is(.home, .swimmer-planning, .training-diary-page, .swimmer-goals, .my-profile-page, .assistant-panel).theme-halloween {
   --swimmer-accent: #903e13;
   --swimmer-tint: #ffe4c5;
   --swimmer-line: #e5c8ad;
@@ -2774,29 +2774,6 @@ button { cursor: pointer; }
 }
 
 .club-brand { border: 0; background: transparent; font: inherit; color: inherit; display: inline-flex; align-items: center; gap: .65rem; padding: .2rem; cursor: pointer; text-align: left; }
-.assistant-overlay { position: fixed; inset: 0; z-index: 1000; background: rgba(19, 43, 61, .22); display: grid; place-items: end center; padding: 1rem; }
-.assistant-panel { width: min(100%, 560px); height: min(720px, calc(100vh - 2rem)); min-height: 0; overflow: hidden; display: flex; flex-direction: column; background: #fff; border: 1px solid rgba(71, 133, 164, .2); border-radius: 24px; box-shadow: var(--assistant-shadow); }
-.assistant-panel > header { display: flex; align-items: center; justify-content: space-between; padding: 1rem 1.1rem; background: linear-gradient(135deg, #e9f7fa, #f8fcf7); border-bottom: 1px solid #e4eef0; }
-.assistant-panel > header > div { display: flex; align-items: center; gap: .65rem; }
-.assistant-panel > header .assistant-header-actions { gap: .35rem; }
-.assistant-avatar { display: grid; place-items: center; width: 2.7rem; height: 2.7rem; border-radius: 50%; background: #fff; box-shadow: 0 5px 15px rgba(45, 107, 128, .14); font-size: 1.72rem; line-height: 1; animation: assistant-float 2.8s ease-in-out infinite; transform-origin: 50% 75%; }
-.assistant-avatar::after { content: ''; position: absolute; width: 2.7rem; height: 2.7rem; border-radius: 50%; pointer-events: none; }
-@keyframes assistant-float { 0%, 100% { transform: translateY(0) rotate(-2deg); } 50% { transform: translateY(-3px) rotate(2deg); } }
-@media (prefers-reduced-motion: reduce) { .assistant-avatar { animation: none; } }
-.assistant-panel header strong, .assistant-panel header small { display: block; }
-.assistant-panel header small { color: #55717b; margin-top: .12rem; }
-.assistant-panel > header, .assistant-suggestions, .assistant-input, .assistant-disclaimer { flex: 0 0 auto; }
-.assistant-messages { flex: 1 1 auto; min-height: 0; min-width: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; padding: 1rem; display: grid; align-content: start; gap: .65rem; }
-.assistant-messages p { margin: 0; padding: .7rem .85rem; max-width: 88%; border-radius: 16px; line-height: 1.45; white-space: pre-wrap; }
-.assistant-messages p.assistant { justify-self: start; background: #edf7f8; color: #183e4b; }
-.assistant-messages p.user { justify-self: end; background: #236b75; color: #fff; }
-.assistant-thinking { opacity: .65; font-style: italic; }
-.assistant-suggestions { display: flex; align-items: center; gap: .45rem; min-width: 0; overflow-x: auto; padding: 0 1rem .75rem; scrollbar-width: thin; }
-.assistant-suggestions button { white-space: nowrap; border: 1px solid #c8e1e4; background: #f7fcfc; color: #24626d; border-radius: 999px; padding: .5rem .7rem; cursor: pointer; }
-.assistant-input { display: flex; align-items: flex-end; gap: .5rem; padding: .75rem 1rem; border-top: 1px solid #e4eef0; }
-.assistant-input textarea { flex: 1; min-width: 0; resize: vertical; border: 1px solid #cbdde0; border-radius: 14px; padding: .65rem .7rem; font: inherit; }
-.assistant-input button { min-height: 2.7rem; }
-.assistant-disclaimer { padding: 0 1rem 1rem; color: #71858a; font-size: .75rem; }
 .profile-restore-placeholder { min-height: 8rem; }
 .bike-run-shell { position: relative; overflow: hidden; min-height: 300px; border: 1px solid #c7e3e4; border-radius: 20px; background: #bee9ef; box-shadow: 0 12px 30px rgba(31, 75, 83, .12); }
 .bike-run-canvas { display: block; width: 100%; height: 360px; touch-action: none; }
@@ -2839,7 +2816,6 @@ button { cursor: pointer; }
 .twenty48-tile:not(.tile-0) { color: #5b3d30; background: #f8e8d4; box-shadow: inset 0 -3px 0 rgba(89,52,35,.1); }
 .twenty48-tile.tile-4 { background: #f4d4a7; }.twenty48-tile.tile-8 { background: #f1a76d; color: #fff; }.twenty48-tile.tile-16 { background: #e47d59; color: #fff; }.twenty48-tile.tile-32 { background: #d85b59; color: #fff; }.twenty48-tile.tile-64 { background: #c73d58; color: #fff; }.twenty48-tile.tile-128 { background: #f0c85a; }.twenty48-tile.tile-256 { background: #e8b33c; }.twenty48-tile.tile-512 { background: #d99a2b; color: #fff; }.twenty48-tile.tile-1024, .twenty48-tile.tile-2048 { background: #f3d36a; color: #5b3d30; }
 .twenty48-new { margin-top: .8rem; width: 100%; }
-@media (max-width: 560px) { .assistant-overlay { padding: .5rem; align-items: end; } .assistant-panel { height: calc(100vh - 1rem); max-height: calc(100vh - 1rem); border-radius: 20px; } .assistant-input .primary-button { padding-inline: .7rem; } }
 .open-chat-card{display:flex;flex-direction:column;align-items:stretch;gap:1rem;margin:1.25rem 0;padding:1.25rem 1.4rem;border:1px solid rgba(24,110,112,.18);border-radius:1.25rem;background-color:#f5fbf8;background-size:cover;background-position:center;box-shadow:0 10px 24px rgba(17,58,70,.08)}
 .strength-program-card{display:flex;align-items:center;justify-content:space-between;gap:1.25rem;margin:1.25rem 0;padding:1.25rem 1.4rem;border:1px solid rgba(24,110,112,.16);border-radius:1.25rem;background:linear-gradient(135deg,#fffaf0,#eef9f7);box-shadow:0 10px 24px rgba(17,58,70,.07)}.strength-program-card h2{margin:.15rem 0 .35rem}.strength-program-card h3{margin:.25rem 0}.strength-program-card p{margin:0;max-width:42rem}
 .strength-program-library{margin-bottom:1.25rem}.strength-program-library-list{display:grid;gap:.65rem}.strength-program-library-list article{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.8rem 0;border-top:1px solid rgba(17,58,70,.1)}.strength-program-library-list article div{display:grid;gap:.2rem}.strength-program-library-list small{color:#658083}.program-edit-form{display:grid;gap:.7rem}.program-edit-form label{display:grid;gap:.3rem;font-weight:700}.program-edit-form textarea,.program-edit-form input{width:100%}.program-edit-form>div{display:flex;gap:.6rem;flex-wrap:wrap}
@@ -3143,12 +3119,6 @@ button { cursor: pointer; }
 .workout-follow-up .secondary-button { align-self: flex-start; margin-block: 10px 4px; }
 .workout-follow-up .workout-day-item { margin-top: 8px; }
 
-.coach-brief-stamp { display: block; margin-bottom: .35rem; color: #42636b; font-size: .78rem; font-weight: 600; }
-
-.assistant-suggestions .coach-brief-menu { order: 1; width: 8rem; min-height: 0; flex: none; padding: .5rem; border-radius: 999px; font-size: .9rem; }
-.assistant-panel .assistant-suggestions:has(.coach-brief-menu) { flex-wrap: wrap; gap: .35rem; }
-.assistant-suggestions:has(.coach-brief-menu) button { font-size: .9rem; }
-.assistant-suggestions:has(.coach-brief-menu) button:first-of-type { background: #106e70; color: white; }
 
 .coach-visibility > section { margin: 1rem 0; border: 1px solid #d5e5e2; border-radius: 12px; overflow: hidden; }
 .coach-visibility-row { display: grid; grid-template-columns: minmax(0,1fr) repeat(2,clamp(4.4rem,14%,7rem)); align-items: center; padding-left: .75rem; min-height: 44px; overflow-wrap: anywhere; }

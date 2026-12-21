@@ -19,8 +19,8 @@ import { assistantCoachMessages } from '../server/assistant-messages.js'
 import { assistantScheduleLabels, buildAssistantSwimCalendar, addScheduleWeekdays } from '../server/assistant-schedule.js'
 import { assistantSystemPrompt } from '../server/assistant-style.js'
 import { handleAssistantBonus, isAssistantBonusQuestion } from '../server/assistant-bonus.js'
-import { assistantChatDefaultModel, assistantChatFaq, assistantChatRequest, assistantChatSources, assistantQuestionTopic, swimmerAssistantView } from '../server/assistant-chat.js'
-import { assistantAttendance, assistantCompetitionResults, assistantDataPeriod, assistantDiary, assistantLoginActivity, assistantPracticeTimes, assistantRecentAchievements } from '../server/assistant-swimmer-data.js'
+import { assistantChatDefaultModel, assistantChatFaq, assistantChatRequest, assistantChatSources, assistantQuestionTopic, isPersonalBestsOverview, swimmerAssistantView } from '../server/assistant-chat.js'
+import { assistantAttendance, assistantCompetitionResults, assistantPersonalBests, assistantDataPeriod, assistantDiary, assistantLoginActivity, assistantPracticeTimes, assistantRecentAchievements } from '../server/assistant-swimmer-data.js'
 import { assistantGames, assistantRewards } from '../server/assistant-games.js'
 import { buildCoachAssistantFeatureSnapshot, COACH_ASSISTANT_FEATURE_GUIDE } from '../server/assistant-feature-guide.js'
 import { MODULE_SETTING_KEYS, resolveClubModules, loadClubSettings } from '../server/club-modules.js'
@@ -153,6 +153,11 @@ async function answerAssistant(request, role, profile, webappSettings) {
   const canUseModule = async id => moduleAllowsGroup((await moduleSettings)?.[id], profile?.training_group)
   const profileFilter = profile ? encodeURIComponent(profile.id) : ''
   const today = stockholmDate()
+  if (role === 'swimmer' && sources.results && isPersonalBestsOverview(question)) {
+    if (!await canUseModule('competition')) return { text: 'Jag har inte tillgång till dina tävlingsresultat just nu.' }
+    try { return await assistantPersonalBests(profile, today) }
+    catch { return { error: 'Jag kunde inte hämta dina tävlingstider just nu.' } }
+  }
   const period = profile && (sources.results || sources.practiceTimes || sources.diary || sources.recentMilestones || sources.attendance) ? assistantDataPeriod(topic, today) : null
   const overviewTestRaces = sources.progress && !sources.practiceTimes
   const practiceTopic = overviewTestRaces ? `${topic}\nTestlopp` : topic

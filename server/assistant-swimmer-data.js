@@ -1,3 +1,4 @@
+import { raceName } from '../shared/qualifications.js'
 import { buildCoachWeek } from '../shared/coach-week.js'
 import { loadSwimmerSessionRange } from './coach-week.js'
 import { supabaseRequest } from './supabase.js'
@@ -110,8 +111,7 @@ function timeSelections(rows, key, centis, present) {
   }
 }
 
-export async function assistantCompetitionResults(profile, topic, today, period) {
-  if (periodOutside(period, today)) return invalidPeriod
+async function competitionRows(profile, today, period) {
   const range = period ? `&result_date=gte.${period.start}&result_date=lte.${period.end < today ? period.end : today}` : ''
   const rows = [], owner = encodeURIComponent(profile.id)
   let limited = true
@@ -122,6 +122,38 @@ export async function assistantCompetitionResults(profile, topic, today, period)
     rows.push(...page)
     if (page.length < 500) { limited = false; break }
   }
+  return { rows, limited }
+}
+
+// The all-events shortcut can show measured times directly, without a model
+// retyping them. Keep results from Tempus and manual entries separate.
+export async function assistantPersonalBests(profile, today) {
+  const { rows, limited } = await competitionRows(profile, today)
+  const best = new Map()
+  for (const row of rows) {
+    const event = raceName(row.event)
+    const pool = racePool(row.pool)
+    const time = row.result_time == null ? parseTrainingTime(row.swim_time) : Number(row.result_time)
+    if (!pool || !event || event.includes('×') || !Number.isSafeInteger(time) || time <= 0 ||
+      /^\s*(dsq|dns|dq|disk|dnf)/i.test(row.swim_time) || sortableDate(row) > today) continue
+    const source = ['manual', 'tempus'].includes(row.source) ? row.source : 'unknown'
+    const key = [event, pool, source].join('|')
+    if (!best.has(key) || best.get(key).time > time) {
+      best.set(key, { event, pool, source, time, competition: row.competition_name || '',
+        date: isTimeDate(row.result_date) ? row.result_date : null, year: row.result_year || null })
+    }
+  }
+  const records = [...best.values()].sort((a, b) => a.event.localeCompare(b.event, 'sv', { numeric: true }) || a.pool - b.pool)
+    .map(row => ({ ...row, time: formatTrainingTime(row.time) }))
+  if (!records.length) return { text: limited
+    ? 'Jag hittade inga jämförbara tider bland de 6 000 senaste resultaten.'
+    : 'Jag hittar inga individuella tävlingstider för 25 eller 50 m bassäng i Simkoll ännu.' }
+  return { text: limited ? 'Bästa tider bland de 6 000 senaste resultaten' : 'Dina bästa tävlingstider', records }
+}
+
+export async function assistantCompetitionResults(profile, topic, today, period) {
+  if (periodOutside(period, today)) return invalidPeriod
+  const { rows, limited } = await competitionRows(profile, today, period)
   const filter = eventFilter(topic)
   const parts = row => normalizeAssistantText(row.event || '').trim().match(/^(\d+)\s*(?:meter\s+|m\s+)?(.+)$/)
   const shorterNames = rows.map(row => normalizeAssistantText(row.competition_name || '').trim())

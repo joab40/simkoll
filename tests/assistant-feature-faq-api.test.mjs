@@ -365,3 +365,43 @@ test('coach assistant receives the same Simtävlingar guidance as the module hel
   const entry = featureFaqFor('coach', 'modules').find(item => item.id === 'module-meets')
   for (const text of entry.answer) assert.ok(system.includes(text))
 })
+
+const personalBestsQuestion = 'Vilka är mina personbästa per gren och bassänglängd?'
+test('swimmer shortcut returns actual personal bests per event, pool and source without a model', async () => {
+  const race = { source: 'tempus', event: '100 m Freestyle', pool: '25 m', result_time: 6203,
+    result_date: stockholmDate(), competition_name: 'Testcupen' }
+  const { response, reads, requests } = await ask('swimmer', personalBestsQuestion, {
+    tables: { competition_results: [
+      race, { ...race, event: '100m frisim', result_time: 6100 },
+      { ...race, pool: 'Långbana', result_time: null, swim_time: '1:04.15' },
+      { ...race, source: 'manual', result_time: 6012 },
+      { ...race, event: '50 m fjäril', result_time: 2897 },
+      { ...race, event: '4x100m frisim' }, { ...race, pool: 'yards' },
+      { ...race, result_time: 15, swim_time: 'DQ' }, { ...race, result_time: 0 },
+      { ...race, result_time: 1, result_date: '2999-12-01' },
+    ] },
+  })
+  assert.equal(response.code, 200)
+  assert.equal(requests.length, 0)
+  assert.equal(reads.find(row => row.table === 'competition_results').query.get('profile_id'), 'eq.' + profileId)
+  assert.deepEqual(response.data.records.map(row => [row.event, row.pool, row.source, row.time]), [
+    ['50 m fjärilsim', 25, 'tempus', '28,97'],
+    ['100 m frisim', 25, 'tempus', '1:01,00'],
+    ['100 m frisim', 25, 'manual', '1:00,12'],
+    ['100 m frisim', 50, 'tempus', '1:04,15'],
+  ])
+  assert.equal(response.data.records[1].competition, 'Testcupen')
+  assert.equal(response.data.records[1].date, stockholmDate())
+})
+
+test('personal bests respect disabled competition access and distinguish no results', async () => {
+  const blocked = await ask('swimmer', personalBestsQuestion, { tables: {
+    app_settings: [{ setting_key: 'module_competition_results', setting_value: { scope: 'off' } }],
+  } })
+  assert.equal(blocked.requests.length, 0)
+  assert(!blocked.reads.some(row => row.table === 'competition_results'))
+  assert.match(blocked.response.data.text, /inte tillgång/)
+  const empty = await ask('swimmer', 'Visa mina PB!')
+  assert.equal(empty.requests.length, 0)
+  assert.match(empty.response.data.text, /inga individuella/)
+})
