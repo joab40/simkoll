@@ -1,5 +1,6 @@
 import { CoachTitle } from './module-help.jsx'
-import React, { lazy, Suspense, useEffect, useState } from 'react'
+import React, { useEffect, useState } from 'react'
+import { deferredPanel } from './deferred-panel.jsx'
 import { LEGENDS_CHOICES, LEGENDS_IMAGE_LIMIT, LEGENDS_INTRO } from '../shared/swim-legends.js'
 import LegendsAvatar from './legends-avatar.jsx'
 import LegendsCareer from './legends-career.jsx'
@@ -7,7 +8,7 @@ import { moduleAllowsGroup, trainingGroupId } from '../shared/club-modules.js'
 import { apiRequest } from './api-request.js'
 import { LegendsPreview, legendsUrl, sendLegends } from './swim-legends.jsx'
 
-const NovaPrototype=lazy(()=>import('./legends-nova.jsx'))
+const NovaPrototype = deferredPanel(() => import('./legends-nova.jsx'), 'Hämtar Nova…')
 
 async function compress(file) {
   if (!file.type.startsWith('image/') || file.size > 20000000) throw new Error('Välj en bild på högst 20 MB.')
@@ -312,7 +313,7 @@ export default function SwimLegendsCoach({ code, groups, profiles = [], setting,
     {visited && <div hidden={view!=='studio'}>
       <LegendsAvatar key={accountId} accountId={accountId} />
     </div>}
-    {view==='nova' && <Suspense fallback={<p role="status">Hämtar Nova…</p>}><NovaPrototype /></Suspense>}
+    {view==='nova' && <NovaPrototype />}
     {view==='game' && <LegendsCareer key={accountId} accountId={accountId} />}
     <div className="legends-columns" hidden={view!=='poll'}>
       <div>

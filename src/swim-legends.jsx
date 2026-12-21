@@ -25,8 +25,16 @@ export function useLegendsPreview(code, enabled, profileId) {
   return [current?.data, () => refresh(n => n + 1), current?.beta]
 }
 
+// Vite remembers preload attempts, including failed stylesheets. Keep that
+// failure until a reload so reopening the card cannot launch an unstyled game.
+let careerModule
+function loadCareer() {
+  return careerModule ??= import('./legends-career.jsx').catch(() => null)
+}
+
 export function LegendsBeta({ code, profileId, refresh, withPoll }) {
   const [game, setGame] = useState(null)
+  const [loadFailed, setLoadFailed] = useState(false)
   const closeGuard = useRef(null)
   const playerUrl = legendsUrl + '&player=' + encodeURIComponent(profileId)
   function close() {
@@ -42,11 +50,10 @@ export function LegendsBeta({ code, profileId, refresh, withPoll }) {
   async function open() {
     setPending(true); setError('')
     try {
-      const [data, { default: Career }] = await Promise.all([
-        apiRequest(playerUrl, code), import('./legends-career.jsx'),
-      ])
+      const [data, module] = await Promise.all([apiRequest(playerUrl, code), loadCareer()])
       if (!Object.hasOwn(data, 'player')) throw new Error('Ditt spelkonto kunde inte läsas. Försök igen.')
-      setGame({ Career, player:data.player })
+      if (!module) { setLoadFailed(true); return }
+      setGame({ Career:module.default, player:data.player })
     } catch (e) {
       setError(e.message)
       if (e.status === 403) refresh()
@@ -59,9 +66,14 @@ export function LegendsBeta({ code, profileId, refresh, withPoll }) {
         <h3>Din simmare i Swim Legends</h3>
         <p>Skapa din simmare, träna i träningscentret och kör lagkapp på 4 × 25 m.</p>
       </>}
-      <button className="primary-button" type="button" onClick={open} disabled={pending}>
+      {loadFailed ? <>
+        <p role="alert">Spelet kunde inte laddas. Ladda om Simkoll och öppna spelet igen.</p>
+        <div className="legends-ballot-actions">
+          <button type="button" onClick={() => window.location.reload()}>Ladda om Simkoll</button>
+        </div>
+      </> : <button className="primary-button" type="button" onClick={open} disabled={pending}>
         {pending ? 'Öppnar…' : 'Spela Swim Legends Test →'}
-      </button>
+      </button>}
       {error && <p role="alert">{error}</p>}
     </div>
     {game && createPortal(<ChatReadDialog title="Swim Legends" eyebrow="Betatest" className="legends-dialog"
