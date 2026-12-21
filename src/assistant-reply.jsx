@@ -41,7 +41,23 @@ function RecordTable({ source, records }) {
   </section>
 }
 
-export default function AssistantReply({ message }) {
+function CoachReport({ report, coach, ask, busy }) {
+  const { title, counts, rows, note } = report
+  return <section className="chat-report" aria-label="Gruppöversikt">
+    {counts ? <div className="chat-counts">
+      <div><strong>{counts.checked} <span>av {counts.total}</span></strong>Incheckade</div>
+      <div><strong>{counts.done}</strong>Rapporterat träning</div>
+    </div> : <h3>{title}</h3>}
+    {rows.filter(row => coach.allowed(row.key)).map(row => <button key={row.key} type="button" disabled={busy}
+      onClick={() => ask(row.label, row.key)}>
+      {row.headline}
+      <svg width="16" height="16" aria-hidden="true" viewBox="0 0 16 16"><path d="M6 3l5 5-5 5" fill="none" stroke="currentColor" strokeWidth="2" /></svg>
+    </button>)}
+    {note && <small>{note}</small>}
+  </section>
+}
+
+export default function AssistantReply({ message, coach, ask, busy }) {
   const { leader, stamp, text, pending, records } = message
   return <>
     {leader && <div className="assistant-leader">
@@ -49,7 +65,9 @@ export default function AssistantReply({ message }) {
       <strong>🏆 {leader.name} · {leader.leaderResult}</strong>
     </div>}
     {stamp && <small className="coach-brief-stamp">{stamp}</small>}
-    {records?.length ? <>
+    {coach && message.private && message.report
+      ? <CoachReport report={message.report} coach={coach} ask={ask} busy={busy} />
+      : records?.length ? <>
       <h3>{text}</h3>
       <small>Tryck på en gren för att se tävling och datum.</small>
       {Object.keys(sourceLabels).map(source => {
@@ -57,6 +75,12 @@ export default function AssistantReply({ message }) {
         return rows.length ? <RecordTable key={source} source={source} records={rows} /> : null
       })}
     </> : <AnswerText text={text} />}
-    {pending && <small className="coach-brief-stamp">Tar fram ett AI-förslag…</small>}
+    {pending && <small>Tar fram ett AI-förslag…</small>}
+    {message.suggestion && <div className="chat-suggestion">
+      <strong>AI-förslag</strong>
+      <p>{message.suggestion.reflection}</p>
+      <p>{message.suggestion.question}</p>
+    </div>}
+    {message.suggestion === null && <small>AI-förslag saknas just nu.</small>}
   </>
 }

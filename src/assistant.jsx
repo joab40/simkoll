@@ -2,7 +2,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { moduleAllowsGroup } from '../shared/club-modules.js'
 import { UNASSIGNED } from '../shared/coach-group-filter.js'
 import { stockholmActivityDay } from '../shared/activity-streak.js'
-import { confirmationAnswer, coachActions, coachAnswer, coachHelp, coachRequest, prepareAnalysis, coachShortcuts } from './coach-briefing.js'
+import { confirmationAnswer, coachMenu, coachAnswer, coachHelp, coachRequest, prepareAnalysis, coachFollowUps } from './coach-briefing.js'
 import { apiRequest } from './api-request.js'
 import AssistantReply from './assistant-reply.jsx'
 import './assistant.css'
@@ -60,39 +60,39 @@ const swimmerQuestions = {
   ],
 }
 
-function SwimmerQuestions({ ask, category, onCategory, onBack, busy }) {
+function QuickQuestions({ ask, topics, featured, category, onCategory, onBack, busy }) {
+  const names = Object.keys(topics)
+  const current = topics[category] ? category : names[0]
   return <section className="chat-questions" aria-label="Snabbfrågor">
     {onBack ? <button className="chat-back" type="button" onClick={onBack}><Icon name="back" />Tillbaka till chatten</button>
       : <h2>Vad vill du veta?</h2>}
-    <button className="chat-brief" type="button" disabled={busy} onClick={() => ask(briefing)}>
+    {featured ? <button className="chat-brief" type="button" disabled={busy} onClick={featured.open}>
       <Icon name="calendar" />
-      <span><strong>Idag och imorgon</strong><small>Få en snabb överblick</small></span>
+      <span><strong>{featured.title}</strong><small>{featured.subtitle}</small></span>
       <Icon name="arrow" />
-    </button>
+    </button> : <p className="chat-scope-note">Välj en träningsgrupp i tränarvyn för att se dagens läge.</p>}
     <div role="group" aria-label="Välj ämne" className="chat-topics">
-      {Object.keys(swimmerQuestions).map(name => <button key={name} type="button" aria-pressed={name === category}
+      {names.map(name => <button key={name} type="button" aria-pressed={name === current}
         onClick={() => onCategory(name)}>{name}</button>)}
     </div>
     <div className="chat-options">
-      {swimmerQuestions[category].map(([label, prompt]) => <button key={label} type="button" disabled={busy}
-        title={prompt} onClick={() => ask(prompt)}>{label}<Icon name="arrowUpRight" /></button>)}
+      {topics[current].map(([label, prompt, key]) => <button key={label} type="button" disabled={busy}
+        title={prompt} onClick={() => ask(prompt, key)}>{label}<Icon name="arrowUpRight" /></button>)}
     </div>
   </section>
 }
 
-function CoachQuestions({ ask, actions, busy }) {
-  return <div className="chat-coach-options">
-    {actions.slice(0, 4).map(([key, label]) => <button type="button" key={key} disabled={busy} onClick={() => ask(label, key)}>{label}</button>)}
-    <select aria-label="Fler frågor" value="" disabled={busy} onChange={event => {
-      const value = event.target.value
-      if (coachShortcuts.includes(value)) return ask(value)
-      const action = actions.find(([id]) => id === value)
-      if (action) ask(action[1], action[0])
-    }}>
-      <option value="" disabled>Fler frågor</option>
-      {actions.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-      {coachShortcuts.map(prompt => <option key={prompt} value={prompt}>{prompt}</option>)}
-    </select>
+function CoachFollowUps({ actions, ask, busy }) {
+  if (!actions.length) return null
+  const visible = actions.length <= 4 ? actions.length : 3
+  const buttons = actions.map(([label, prompt, key]) => <button type="button" key={key} disabled={busy}
+    onClick={() => ask(prompt, key)}>{label}</button>)
+  return <div role="group" className="chat-followups" aria-label="Följdfrågor">
+    {buttons.slice(0, visible)}
+    {buttons.length > visible && <details>
+      <summary>Fler följdfrågor ({buttons.length - visible})</summary>
+      <div>{buttons.slice(visible)}</div>
+    </details>}
   </div>
 }
 
@@ -114,7 +114,7 @@ export default function Assistant({ code, role, profile, onClose, groups, scope,
   const isCoach = role === 'coach'
   const historyKey = `simkoll-assistant-history:${role}:${code}:${profile?.id || 'coach'}`
   const [messages, setMessages] = useState(() => conversation(historyKey))
-  const [category, setCategory] = useState('Träning')
+  const [category, setCategory] = useState(isCoach ? 'Idag' : 'Träning')
   const [menu, setMenu] = useState(false)
   const [question, setQuestion] = useState('')
   const [loading, setLoading] = useState(false)
@@ -124,9 +124,10 @@ export default function Assistant({ code, role, profile, onClose, groups, scope,
   const recorderRef = useRef(null)
   const dialog = useRef(null)
   const messagesRef = useRef(null)
+  const analysisScroll = useRef(null)
   const inputRef = useRef(null)
   const busy = loading || !!voice
-  const showingQuestions = !isCoach && (menu || !messages.length)
+  const showingQuestions = menu || !messages.length
 
   useLayoutEffect(() => {
     const node = dialog.current
@@ -165,14 +166,20 @@ export default function Assistant({ code, role, profile, onClose, groups, scope,
     } catch {}
   }, [historyKey, messages])
 
+  const last = messages.at(-1)
   useLayoutEffect(() => {
     const node = messagesRef.current
-    if (!node) return
-    // Keep the question and the start of a long reply in view.
+    if (!node || node.hidden) return
+    // A delayed AI suggestion may expand the reply. Keep the question in view
+    // unless the coach has scrolled away to read earlier messages.
     const prompts = node.querySelectorAll('.chat-sent')
     const prompt = prompts[prompts.length - 1]
+    const previous = analysisScroll.current
+    analysisScroll.current = null
+    if (previous && previous.prompt === prompt && node.scrollTop !== previous.top) return
     node.scrollTop = prompt ? prompt.offsetTop - 14 : 0
-  }, [messages.length, loading, failure])
+    if (last?.pending) analysisScroll.current = { prompt, top: node.scrollTop }
+  }, [messages.length, last?.pending, loading, failure])
 
   useLayoutEffect(() => {
     const input = inputRef.current
@@ -188,11 +195,9 @@ export default function Assistant({ code, role, profile, onClose, groups, scope,
     setMenu(false)
   }
 
-  const last = messages.at(-1)
-  const actions = isCoach ? coachActions(last).filter(([key]) =>
-    (messageScope !== undefined || !['importantHelp','confirmations'].includes(key)) &&
-    (!['form','fatigue'].includes(key) || groups?.some(id => moduleAllowsGroup(modules?.trends, id))) &&
-    (key !== 'races' || groups?.some(id => moduleAllowsGroup(modules?.competition, id)))) : []
+  const coach = isCoach ? coachMenu({ groups, modules, messageScope }) : null
+  const followUps = coach ? coachFollowUps(last, coach.allowed) : []
+  const scopeLabel = scope || groups?.join(', ')
   const ask = async (text = question, action, retry = false) => {
     const value = String(text || '').trim()
     if (!value || busy) return
@@ -209,8 +214,8 @@ export default function Assistant({ code, role, profile, onClose, groups, scope,
         setLoading(true)
         try {
           const result = await apiRequest('/api/community?confirmationDetails=latest&kind=group&groups=' + encodeURIComponent(messageScope), code, {retry:false})
-          reply({ ...confirmationAnswer(result), stamp: messageScope === 'all' ? 'Alla simmare' : messageScope === UNASSIGNED ? 'Utan grupp' : scope })
-        } catch { reply({ text:'Jag kunde inte hämta bekräftelserna. Försök igen.' }) }
+          reply({ ...confirmationAnswer(result), stamp: messageScope === 'all' ? 'Alla simmare' : messageScope === UNASSIGNED ? 'Utan grupp' : scopeLabel })
+        } catch { reply({ text: 'Jag kunde inte hämta bekräftelserna.', links: ['confirmations'] }) }
         finally { setLoading(false) }
         return
       }
@@ -228,7 +233,7 @@ export default function Assistant({ code, role, profile, onClose, groups, scope,
         const analysis = prepareAnalysis(intent, data, last)
         const answer = analysis?.answer || coachAnswer(intent, data, last)
         const token = analysis?.input ? Symbol() : null
-        reply({ ...answer, pending: token, stamp: scope + ' · ' + data.today + ' · ' + new Date(at).toLocaleTimeString('sv-SE', { timeZone: 'Europe/Stockholm', hour: '2-digit', minute: '2-digit' }) })
+        reply({ ...answer, pending: token, stamp: scopeLabel + ' · ' + data.today + ' · ' + new Date(at).toLocaleTimeString('sv-SE', { timeZone: 'Europe/Stockholm', hour: '2-digit', minute: '2-digit' }) })
         if (token) {
           const finish = extra => setMessages(items => items.map(item =>
             item.pending === token ? { ...item, pending: null, ...extra } : item))
@@ -237,13 +242,13 @@ export default function Assistant({ code, role, profile, onClose, groups, scope,
             body: JSON.stringify({ action: 'coach-analysis', ...analysis.input }),
             signal: AbortSignal.timeout(8000),
           }).then(result => finish(result.available ? {
-            text: answer.text + '\n\nAI-förslag · ' + result.reflection + '\n' + result.question,
+            suggestion: { reflection: result.reflection, question: result.question },
             links: [...new Set([...result.topics, ...answer.links])],
-          } : { text: answer.text + '\nAI-förslag saknas just nu.' }))
-            .catch(() => finish({ text: answer.text + '\nAI-förslag saknas just nu.' }))
+          } : { suggestion: null }))
+            .catch(() => finish({ suggestion: null }))
         }
       } catch {
-        reply({ text: 'Jag kunde inte hämta gruppens läge. Försök igen.' })
+        reply({ text: 'Jag kunde inte hämta gruppens läge.', links: ['refresh'] })
       } finally { setLoading(false) }
       return
     }
@@ -333,6 +338,9 @@ export default function Assistant({ code, role, profile, onClose, groups, scope,
     }
   }
 
+  const featured = !isCoach
+    ? { title: 'Idag och imorgon', subtitle: 'Få en snabb överblick', open: () => ask(briefing) }
+    : groups?.length ? { title: 'Dagens läge', subtitle: scopeLabel, open: () => ask('Dagens läge', 'today') } : null
   const recording = voice === 'recording'
   const voiceLabel = recording ? 'Stoppa inspelning' : 'Tala in din fråga'
   return <dialog ref={dialog} className={'assistant-panel theme-' + theme} aria-label="Simkoll-assistenten"
@@ -344,13 +352,16 @@ export default function Assistant({ code, role, profile, onClose, groups, scope,
       <button type="button" autoFocus onClick={onClose} title="Stäng" aria-label="Stäng"><Icon name="close" /></button>
     </header>
 
-    {showingQuestions && <SwimmerQuestions ask={ask} category={category} onCategory={setCategory}
+    {showingQuestions && <QuickQuestions ask={ask} topics={coach?.topics || swimmerQuestions} featured={featured}
+      category={category} onCategory={setCategory}
       onBack={messages.length ? () => setMenu(false) : null} busy={busy} />}
     <div className="chat-log" tabIndex={0} ref={messagesRef} hidden={showingQuestions} role="log" aria-label="Konversation">
-      {isCoach && !messages.length && <div className="chat-reply">Fråga om gruppens läge, form eller resultat. Du kan följa upp med ”Vilka?” eller välja ett ämne.</div>}
       {messages.map((message, index) => message.from === 'user'
         ? <p key={index} className="chat-sent">{message.text}</p>
-        : <div key={index} className={'chat-reply' + (message.records?.length ? ' with-records' : '')}><AssistantReply message={message} /></div>)}
+        : <div key={index} className={'chat-reply' + (message.records?.length ? ' with-records' : message.report ? ' with-report' : '')}>
+          <AssistantReply message={message} coach={coach} ask={ask} busy={busy} />
+        </div>)}
+      {isCoach && <CoachFollowUps key={messages.length} actions={followUps} ask={ask} busy={busy} />}
       {loading && <div className="chat-thinking">Hämtar svar…</div>}
       {failure && <div role="alert" className="chat-failure">{failure}
         <button type="button" disabled={busy} onClick={() => ask(last.text, null, true)}>Försök igen</button>
@@ -358,10 +369,10 @@ export default function Assistant({ code, role, profile, onClose, groups, scope,
     </div>
 
     <footer className="chat-footer">
-      {isCoach ? <CoachQuestions ask={ask} actions={actions} busy={busy} /> : !showingQuestions &&
+      {!showingQuestions &&
         <div className="chat-links">
           <button type="button" disabled={busy} onClick={() => setMenu(true)}><Icon name="grid" />Snabbfrågor</button>
-          <button type="button" disabled={busy} onClick={() => ask(briefing)}><Icon name="calendar" />Idag och imorgon</button>
+          {featured && <button type="button" disabled={busy} onClick={featured.open}><Icon name="calendar" />{featured.title}</button>}
         </div>}
       {voiceError && <p role="alert">{voiceError}</p>}
       {voice && <p role="status">{recording ? 'Lyssnar… Tryck på stopp när du är klar.' : voice === 'starting' ? 'Startar mikrofonen…' : 'Skriver din fråga…'}</p>}

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 process.env.SUPABASE_URL = 'https://brief.invalid'
 process.env.SUPABASE_SECRET_KEY = 'test'
 const { buildBriefing, formSignals } = await import('../server/coach-briefing.js')
-import { coachAnswer, coachIntent, coachHelp } from '../src/coach-briefing.js'
+import { coachAnswer, coachIntent, coachHelp, coachMenu, coachFollowUps } from '../src/coach-briefing.js'
 
 const today = '2026-12-14'
 const groups = new Set(['junior'])
@@ -143,4 +143,60 @@ test('inactivity alerts only at milestones, no history is not inactivity, pain r
   assert.deepEqual(snapshot.sections.inactive.lines,['Ada · 7 dagar · senast 7/12'])
   assert.deepEqual(report({activity:[{profile_id:0,last_active:'2026-12-06'}],responses:[response,response]}).alerts,[])
   assert.deepEqual(report({activity:[{profile_id:0,last_active:'2026-11-30'}]}).alerts,['inactive'])
+})
+
+test('coach shortcuts cover the four topics, route free questions separately and respect active modules', () => {
+  const menu = coachMenu({ groups: ['junior'], modules, messageScope: 'junior' })
+  assert.deepEqual(Object.keys(menu.topics), ['Idag', 'Mående', 'Träning', 'Hjälp'])
+  const options = Object.values(menu.topics).flat()
+  for (const [label, prompt, key] of options) {
+    assert.ok(label && prompt)
+    assert.equal(coachRequest(prompt, null, key), key || null)
+  }
+  for (const key of ['review', 'prepare', 'alerts', 'form', 'fatigue', 'races', 'confirmations', 'importantHelp']) {
+    assert.ok(options.some(item => item[2] === key), key)
+  }
+  assert.equal(options.filter(item => !item[2]).length, 3)
+  const restricted = coachMenu({ groups: ['junior'], modules: { trends: { scope: 'groups', groupIds: ['other'] } } })
+  const hidden = ['form','fatigue','races','importantHelp','confirmations']
+  assert(!Object.values(restricted.topics).flat().some(item => hidden.includes(item[2])))
+  const reply = { from: 'assistant', private: true, links: [...hidden, 'missing'] }
+  assert.deepEqual(coachFollowUps(reply, restricted.allowed).map(item => item[2]), ['missing'])
+  assert.deepEqual(coachFollowUps({ ...reply, private: false }, menu.allowed), [])
+  assert.deepEqual(Object.keys(coachMenu({ groups: [], modules }).topics), ['Träning','Hjälp'])
+})
+
+test('daily report counts unique swimmers and links directly to the right section without repeating actions', () => {
+  const snapshot = report({
+    responses: ['before','after'].map(day_type => ({profile_id:0, activity_date:today, day_type})),
+    illness: [{profile_id:1, activity_date:today, status:'sick'}],
+    attendance: [{profile_id:1, present:false}],
+  })
+  const answer = coachAnswer('today', snapshot)
+  assert.deepEqual(answer.report.counts, { checked: 1, total: 2, done: 1 })
+  assert.deepEqual(answer.report.rows.map(row => row.key), ['sick', 'absence'])
+  assert(!JSON.stringify(answer.report).includes('Alva'))
+  const row = answer.report.rows[0]
+  assert.match(coachAnswer(coachRequest(row.label, answer, row.key), snapshot, answer).text, /Alva/)
+  const actions = coachFollowUps({ ...answer, from:'assistant', private:true }, () => true)
+  assert.deepEqual(actions.map(action => action[2]), ['refresh', 'review', 'done', 'missing'])
+  const partial = coachAnswer('today', report({responses:null}))
+  assert.equal(partial.report.counts, null)
+  assert.match(partial.report.title, /kunde inte hämtas/)
+  assert.match(partial.report.note, /saknas|kunde inte hämtas/)
+})
+
+test('private drill-down keeps pagination, follow-ups and the selected cohort together', () => {
+  const snapshot = report({
+    profiles: Array.from({length:8}, (_,id) => ({ id, display_name:'Simmare ' + id, training_group:'junior' })),
+    illness: Array.from({length:7}, (_,profile_id) => ({profile_id, activity_date:today, status:'sick'})),
+  })
+  const answer = coachAnswer('sick', snapshot)
+  const actions = coachFollowUps({ ...answer, from:'assistant', private:true }, () => true)
+  assert.deepEqual(actions.map(action => action[2]), ['sick/6', 'illnessTrend', 'mild', 'explain', 'related-test'])
+  const more = coachAnswer(actions[0][2], snapshot, answer)
+  assert.match(more.text, /Simmare 6/)
+  assert.doesNotMatch(more.text, /Simmare 0/)
+  assert.equal(coachAnswer('alerts', snapshot).report.rows[0].key, 'sick')
+  assert.equal(prepareAnalysis('review', snapshot).answer.report.rows[0].key, 'sick')
 })

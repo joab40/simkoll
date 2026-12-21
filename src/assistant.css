@@ -95,7 +95,8 @@
 .chat-brief small { display: block; font-size: .86rem; font-weight: 500; margin-top: 3px; }
 .chat-topics {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   margin: 24px 0 14px;
   background: var(--swimmer-tint);
   border-radius: 15px;
@@ -103,8 +104,8 @@
   font-size: .93rem;
 }
 .chat-topics button[aria-pressed=true] { color: white; background: var(--swimmer-accent); box-shadow: 0 2px 6px #0001; }
-.chat-options, .chat-coach-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.chat-options button, .chat-coach-options :is(button,select) {
+.chat-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.chat-options button {
   min-height: 58px;
   padding: 10px 14px;
   font-size: .93rem;
@@ -192,10 +193,52 @@
 .chat-links { display: flex; justify-content: space-around; gap: 5px; margin: -6px 0 6px; }
 .chat-links button { font-size: .88rem; }
 .chat-links svg { width: 17px; }
-.chat-coach-options { gap: 6px; margin-bottom: 10px; max-height: calc(var(--chat-height) * .24); overflow-y: auto; padding: 3px; }
-.chat-coach-options :is(button,select) { min-height: 40px; padding: 6px 12px; border-radius: 12px; font-size: .87rem; }
-.chat-coach-options button:first-child { background: var(--swimmer-accent); color: white; }
-.chat-coach-options select { grid-column: 1 / -1; width: 100%; font: inherit; }
+.chat-scope-note { padding: 14px; border-radius: 12px; background: var(--swimmer-surface); }
+.chat-reply.with-report { width: 100%; max-width: 100%; padding: 0; background: transparent; }
+.chat-report { border: 1px solid var(--swimmer-line); border-radius: 16px; }
+.chat-report > h3, .chat-counts {
+  padding: 14px;
+  color: var(--swimmer-accent);
+  background: linear-gradient(110deg, var(--swimmer-surface), var(--swimmer-tint));
+  border-radius: 15px 15px 0 0;
+}
+.chat-counts { display: grid; grid-template-columns: 1fr 1fr; text-align: center; padding-inline: 0; }
+.chat-counts div { color: var(--ink); font-size: .86rem; font-weight: 600; padding-inline: 5px; }
+.chat-counts div + div { border-left: 1px solid var(--swimmer-line); }
+.chat-counts strong { display: block; color: var(--swimmer-accent); font: 800 1.65rem Manrope, sans-serif; }
+.chat-counts strong span { font-size: 1rem; }
+.chat-report button {
+  width: 100%;
+  justify-content: space-between;
+  min-height: 48px;
+  padding: 12px 14px;
+  text-align: left;
+  border-top: 1px solid var(--swimmer-line);
+  border-radius: 0;
+  color: var(--ink);
+  line-height: 1.4;
+  font-size: .95rem;
+}
+.chat-report svg { color: var(--swimmer-accent); }
+.chat-report > small { padding: 10px 14px; border-top: 1px solid var(--swimmer-line); }
+.chat-report > :last-child { border-bottom-left-radius: 15px; border-bottom-right-radius: 15px; }
+.chat-suggestion { background: var(--swimmer-surface); padding: 14px; border-radius: 14px; }
+.chat-suggestion strong { color: var(--swimmer-accent); font-size: .87rem; }
+.chat-suggestion p + p { margin-top: .5em; font-weight: 600; }
+.chat-followups, .chat-followups details > div { display: flex; flex-wrap: wrap; gap: 7px; }
+.chat-followups:has(> button:nth-child(4)) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.chat-followups button {
+  font-size: .86rem;
+  background: var(--swimmer-surface);
+  border: 1px solid var(--swimmer-line);
+  border-radius: 24px;
+  padding: 7px 12px;
+}
+.chat-followups details { width: 100%; }
+.chat-followups summary { color: var(--swimmer-accent); font-weight: 700; font-size: .89rem; padding: 12px 5px; cursor: pointer; }
 .chat-input {
   display: flex;
   align-items: flex-end;
@@ -223,7 +266,7 @@
 .chat-input .chat-recording { color: white; background: #a61f37; }
 @media (hover: hover) {
   .assistant-panel button:enabled:hover { background-color: var(--swimmer-tint); }
-  .assistant-panel :is(.chat-brief, .chat-send, .chat-recording, [aria-pressed=true], .chat-coach-options button:first-child):enabled:hover { background-color: var(--swimmer-accent); filter: brightness(.92); }
+  .assistant-panel :is(.chat-brief, .chat-send, .chat-recording, [aria-pressed=true]):enabled:hover { background-color: var(--swimmer-accent); filter: brightness(.92); }
   .chat-records details:hover { background: var(--swimmer-surface); }
 }
 @media (max-width: 560px) {
@@ -248,5 +291,4 @@
 @media (max-height: 480px) {
   .chat-header, .chat-footer { padding-block: 4px; }
   .chat-footer > small { display: none; }
-  .chat-coach-options { max-height: 54px; }
 }

@@ -116,7 +116,7 @@ export const FEATURE_FAQ = [
   ...GAME_CATALOG.map(game => ({ id: 'tip-' + game.key, section: 'games', question: 'Hur får jag bättre highscore i ' + game.title + '?', answer: [GAME_TIPS[game.key]] })),
 
   { id: 'coach-briefing', section: 'coach', roles: ['coach'], question: 'Hur får jag en snabb uppdatering om gruppen?', answer: [
-    'Välj grupper i tränarvyn och öppna assistenten. Tryck på Dagens läge för högst tre punkter. Fråga ”vilka?” eller välj ett ämne under Fler frågor. Uppdatera nu hämtar nya uppgifter.',
+    'Välj grupper i tränarvyn och öppna assistenten. Tryck på Dagens läge för att se incheckningar, rapporterad träning och upp till tre saker att följa upp. Tryck på en rad för detaljer eller fråga ”vilka?”. Uppdatera nu hämtar nya uppgifter. Under Snabbfrågor hittar du Idag, Mående, Träning och Hjälp.',
     'Formtecken och Sjunkande värden jämför fartkänsla och kropp efter simpass under två sjudagarsperioder. Båda måtten behöver minst tre svarsdagar per period. Använd signalerna som underlag för samtal.',
     'Snabbsvaren sparas inte i chatthistoriken. Analysera läget och Inför kvällspasset kan ge AI-förslag för grupper med minst fem profiler. Språkmodellen får ämnen och grova gruppuppgifter utan namn eller fritext. Vanliga fria chattfrågor skickas till språkmodellen.',
     'Välj dina grupper och slå på Dagens uppföljning under Notiser på min enhet. Du kan få högst en notis per enhet och dag vid 7, 14 eller 28 dagar utan registrerad appaktivitet, minst tre sjuka eller smärta på samma ställe idag och en annan dag senaste veckan. Slå av och på valet för att ändra grupper.',
