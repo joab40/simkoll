@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {REWARD_LEVEL_TONES,rewardLevelTheme} from '../src/reward-level-theme.js'
+import {REWARD_LEVEL_TONES,rewardLevelTheme,rewardLevelProgress} from '../src/reward-level-theme.js'
 
 test('level medal, not name or points, chooses bronze/silver/gold/diamond gradient',()=>{
   for(const [emoji,tone] of [['🥉','bronze'],['🥈','silver'],['🥇','gold'],['💎','diamond']]){
@@ -42,7 +42,7 @@ test('real reward card uses theme in compact and hero variants and preserves pro
   assert.match(component,/featured \? ' hero-level-card'/)
   assert.match(component,/onClick=\{onCommunity\}/)
   assert.match(component,/role="progressbar"/)
-  assert.match(component,/\(\(points.total - points.current.minPoints\) \/ range\) \* 100/)
+  assert.match(component,/rewardLevelProgress\(points\)/)
   assert.match(component,/Du har nått högsta nivån/)
   assert.match(main,/!featured && points.recentRewards\?\.length > 0 && <RewardCelebration/)
   assert.match(main,/<RewardLevelCard points=\{points\} onCommunity=\{onCommunity\} featured=\{featured\}/)
@@ -68,4 +68,12 @@ test('next unlock uses the next active emblem, falls back independently on image
   assert.match(css,/\.reward-next-preview > span > img \{ width:100%; height:100%; object-fit:contain;/)
   assert.match(component,/\[failedEmblem, setFailedEmblem\] = useState\(null\)/)
   assert.match(component,/\[failedNextEmblem, setFailedNextEmblem\] = useState\(null\)/)
+})
+
+test('profile and level card use the same progress within the current tier', () => {
+  const level = { current: { minPoints: 250 }, next: { minPoints: 500 } }
+  assert.deepEqual(rewardLevelProgress({ ...level, total: 375 }), { progress: 50, remaining: 125 })
+  assert.equal(rewardLevelProgress({ ...level, total: 15 }).progress, 0)
+  assert.deepEqual(rewardLevelProgress({ ...level, total: 501 }), { progress: 100, remaining: 0 })
+  assert.deepEqual(rewardLevelProgress({ ...level, total: 600, next: null }), { progress: 100, remaining: 0 })
 })

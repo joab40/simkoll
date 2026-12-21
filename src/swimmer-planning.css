@@ -1,6 +1,6 @@
-.app-shell:has(> :is(.swimmer-planning, .training-diary-page, .swimmer-goals).theme-christmas) { background: #fff8f4; }
-.app-shell:has(> :is(.swimmer-planning, .training-diary-page, .swimmer-goals).theme-snow) { background: #f4faff; }
-.app-shell:has(> :is(.swimmer-planning, .training-diary-page, .swimmer-goals).theme-halloween) { background: #fff8ef; }
+.app-shell:has(> :is(.swimmer-planning, .training-diary-page, .swimmer-goals, .my-profile-page).theme-christmas) { background: #fff8f4; }
+.app-shell:has(> :is(.swimmer-planning, .training-diary-page, .swimmer-goals, .my-profile-page).theme-snow) { background: #f4faff; }
+.app-shell:has(> :is(.swimmer-planning, .training-diary-page, .swimmer-goals, .my-profile-page).theme-halloween) { background: #fff8ef; }
 
 .swimmer-planning {
   --gutter: clamp(16px, 3vw, 24px);

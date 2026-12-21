@@ -1,9 +1,5 @@
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap');
 
-.profile-shortcut { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 18px; margin: 16px 0; border: 1px solid #c8ded6; border-radius: 16px; background: #ebf6ef; color: var(--ink); text-align: left; font: inherit; }
-.profile-shortcut span { display: grid; min-width: 0; gap: 5px; overflow-wrap: anywhere; }
-.profile-shortcut { gap: 12px; cursor: pointer; }
-.profile-shortcut small { color: var(--muted); }
 
 :root {
   font-family: 'DM Sans', sans-serif;
@@ -83,25 +79,25 @@ button { cursor: pointer; }
 .menu-link { border: 0; background: transparent; color: var(--teal); font-size: 12px; font-weight: 700; }
 .text-button { border: 0; background: transparent; color: var(--muted); font-size: 13px; }
 /* Shared accents for the swimmer's home, weekly schedule, goals and diary. */
-:is(.home, .swimmer-planning, .training-diary-page, .swimmer-goals) {
+:is(.home, .swimmer-planning, .training-diary-page, .swimmer-goals, .my-profile-page) {
   --swimmer-accent: var(--teal);
   --swimmer-tint: #e2f4ee;
   --swimmer-line: #c8dfda;
   --swimmer-surface: #f5fcf9;
 }
-:is(.home, .swimmer-planning, .training-diary-page, .swimmer-goals).theme-christmas {
+:is(.home, .swimmer-planning, .training-diary-page, .swimmer-goals, .my-profile-page).theme-christmas {
   --swimmer-accent: #93263d;
   --swimmer-tint: #f9dedb;
   --swimmer-line: #e9c9c4;
   --swimmer-surface: #fff3ef;
 }
-:is(.home, .swimmer-planning, .training-diary-page, .swimmer-goals).theme-snow {
+:is(.home, .swimmer-planning, .training-diary-page, .swimmer-goals, .my-profile-page).theme-snow {
   --swimmer-accent: #22637e;
   --swimmer-tint: #dff1fa;
   --swimmer-line: #c6dfe9;
   --swimmer-surface: #f4fbff;
 }
-:is(.home, .swimmer-planning, .training-diary-page, .swimmer-goals).theme-halloween {
+:is(.home, .swimmer-planning, .training-diary-page, .swimmer-goals, .my-profile-page).theme-halloween {
   --swimmer-accent: #903e13;
   --swimmer-tint: #ffe4c5;
   --swimmer-line: #e5c8ad;
@@ -497,7 +493,7 @@ button { cursor: pointer; }
 .primary-button { border: 0; background: var(--lime); border-radius: 13px; min-height: 52px; padding: 0 22px; font-weight: 700; white-space: nowrap; box-shadow: 0 6px 14px rgba(107,140,26,.12); }
 .primary-button:hover { background: #d5f877; transform: translateY(-1px); }
 .primary-button span { margin-left: 20px; font-size: 20px; }
-.account-page, .profile-access-page, .privacy-choice-page, .my-profile-page { min-height: calc(100vh - 72px); background: var(--paper); }
+.account-page, .profile-access-page, .privacy-choice-page { min-height: calc(100vh - 72px); background: var(--paper); }
 .account-page, .privacy-choice-page { display: grid; place-items: center; padding: 50px 20px; }
 .account-intro, .privacy-choice-page > section { width: min(100%, 650px); }
 .account-intro h1, .privacy-choice-page h1, .profile-form h1 { font-size: clamp(38px, 7vw, 56px); margin-bottom: 13px; }
@@ -511,10 +507,10 @@ button { cursor: pointer; }
 .account-option small { color: var(--muted); margin-top: 3px; }
 .account-option b { font-size: 20px; }
 .account-option.anonymous { background: #f1f7f5; }
-.privacy-choice-page, .profile-access-page, .my-profile-page { position: relative; }
+.privacy-choice-page, .profile-access-page { position: relative; }
 .privacy-choice-page > .back-button { position: absolute; top: 25px; left: 0; }
 .profile-access-page { padding: 45px 20px; }
-.profile-access-page > .back-button, .my-profile-page > .back-button { position: absolute; top: 22px; left: 5px; }
+.profile-access-page > .back-button { position: absolute; top: 22px; left: 5px; }
 .profile-form { width: min(100%, 500px); margin: 30px auto 0; display: flex; flex-direction: column; }
 .profile-form label, .profile-form legend { font-size: 12px; font-weight: 700; margin-bottom: 7px; }
 .profile-form label { display: flex; flex-direction: column; margin-top: 16px; }
@@ -533,31 +529,7 @@ button { cursor: pointer; }
 .faq-list .privacy-notice[open] summary::after { content: '−'; }
 .form-error { color: #ba4040; font-size: 13px; margin-top: 12px; }
 .form-link { border: 0; background: transparent; color: var(--teal); margin-top: 17px; font-size: 13px; }
-.my-profile-page { padding: 80px max(20px, calc((100vw - 850px) / 2)); }
-.profile-summary { display: flex; align-items: center; gap: 24px; margin-bottom: 38px; }
-.profile-summary > span { width: 86px; height: 86px; display: grid; place-items: center; background: #dff1ed; border-radius: 50%; font-size: 47px; }
-.profile-summary h1 { font-size: 42px; margin: 0 0 2px; }
-.profile-summary small { color: var(--muted); }
-.profile-edit-button { border: 1px solid #cddcd8; background: white; color: var(--teal); border-radius: 10px; padding: 10px 13px; font-weight: 700; margin-bottom: 14px; }
-.profile-edit-form { background: #eef6f3; border-radius: 16px; padding: 18px; margin-bottom: 14px; }
-.profile-edit-form label { display: flex; flex-direction: column; gap: 6px; font-size: 11px; font-weight: 700; }
-.profile-edit-form input { border: 1.5px solid #d6e2df; border-radius: 10px; background: white; padding: 11px; font-size: 15px; }
-.profile-edit-form fieldset { border: 0; padding: 0; margin: 14px 0; }
-.profile-edit-form legend { font-size: 11px; font-weight: 700; margin-bottom: 7px; }
-.profile-edit-form .custom-emoji-input { margin-top: 9px; }
-.profile-edit-form > div:last-child { display: flex; justify-content: flex-end; gap: 8px; }
-.profile-edit-form .primary-button, .profile-edit-form .secondary-button { margin: 0; }
 .secondary-button { border: 1px solid #cddcd8; background: white; border-radius: 10px; padding: 10px 13px; font-weight: 700; }
-.profile-level { margin-left: auto; background: #e4f2ee; border-radius: 13px; padding: 11px 15px; display: flex; flex-direction: column; }
-.profile-level b { font-size: 13px; }
-.profile-level span { color: var(--muted); font-size: 10px; }
-.artifact-collection { background: #fff8e7; border: 1px solid #ead79a; border-radius: 19px; margin-bottom: 14px; }
-.artifact-collection > summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-radius: inherit; padding: 14px 18px; cursor: pointer; list-style: none; }
-.artifact-collection > summary::-webkit-details-marker { display: none; }
-.artifact-collection > summary > span:first-child { display: grid; gap: 3px; }
-.artifact-collection > summary small, .artifact-grid small { color: var(--muted); }
-.collection-chevron { color: var(--teal); font-size: 1.4rem; line-height: 1; }
-.artifact-collection[open] .collection-chevron { transform: rotate(180deg); }
 .collection-content { padding: 0 18px 18px; }
 .collection-content h3 { margin: 0 0 8px; font-size: 1rem; }
 .collection-content h3:not(:first-child) { margin-top: 20px; }
@@ -571,23 +543,6 @@ button { cursor: pointer; }
 .artifact-grid .collected-level-emblem { display: grid; place-items: center; width: 53px; height: 53px; border-radius: 12px; background: var(--level-end); }
 .collected-level-emblem img { width: 100%; height: 100%; object-fit: contain; }
 .collected-level > div { width: 100%; margin-top: auto; padding: 4px; border-radius: 7px; background: var(--level-end); }
-.my-history { background: white; border: 1px solid #dbe6e3; border-radius: 19px; padding: 26px; }
-.my-history > div:first-child { margin-bottom: 18px; }
-.my-history h2 { margin-bottom: 4px; }
-.my-history > div > small { color: var(--muted); }
-.my-history article { display: grid; grid-template-columns: 42px 1fr auto; align-items: center; border-top: 1px solid #e4ece9; padding: 13px 0; }
-.my-history article > span { font-size: 28px; }
-.my-history article > div { display: flex; flex-direction: column; text-transform: capitalize; }
-.my-history article small { color: var(--muted); font-size: 11px; }
-.my-history article b { font-size: 12px; color: var(--teal); }
-.my-history > summary, .my-competition-results > summary { list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 14px; cursor: pointer; }
-.my-history > summary::-webkit-details-marker, .my-competition-results > summary::-webkit-details-marker { display: none; }
-.my-history > summary > span, .my-competition-results > summary > span { min-width: 0; }
-.my-history > summary h2, .my-competition-results > summary h2 { margin-bottom: 4px; }
-.my-history > summary small, .my-competition-results > summary small { color: var(--muted); }
-.my-history > summary > b, .my-competition-results > summary > b { color: var(--teal); font-size: 22px; }
-.my-history[open] > summary > b, .my-competition-results[open] > summary > b { transform: rotate(45deg); }
-.profile-stats-button { display: block; margin: 18px auto 0; }
 .attendance-panel, .lane-panel {
   margin: 0 0 18px;
   background: var(--paper);
@@ -699,7 +654,6 @@ button { cursor: pointer; }
 .missing-weekly-goals > div { display: flex; flex-wrap: wrap; gap: 8px; }
 .missing-weekly-goals > div > span { display: inline-flex; gap: 6px; align-items: baseline; padding: 8px 10px; border-radius: 10px; background: var(--wash); font-weight: 700; }
 .missing-weekly-goals small { color: var(--muted); font-weight: 500; }
-.profile-logout { display: block; margin: 22px auto; border: 0; background: transparent; color: #956262; font-size: 12px; }
 .community-page { min-height: calc(100vh - 72px); position: relative; padding: 75px max(20px, calc((100vw - 1050px) / 2)); background: #eff6f4; }
 .community-page > .back-button { position: absolute; top: 18px; left: max(5px, calc((100vw - 1120px) / 2)); }
 .community-layout { display: grid; grid-template-columns: 1.45fr .75fr; gap: 16px; align-items: start; }
@@ -2291,7 +2245,6 @@ button { cursor: pointer; }
   .notification-card { padding: 18px 15px; }
   .community-layout { grid-template-columns: 1fr; }
   .kudos-panel { position: static; grid-row: 1; }
-  .profile-level { margin-left: 0; }
   .goal-form { grid-template-columns: 1fr; }
   .goal-form .wide, .goal-form > .primary-button { grid-column: 1; }
   .feedback-form { grid-template-columns: 1fr; }
@@ -2650,9 +2603,6 @@ button { cursor: pointer; }
 .workout-groups label { display: flex; align-items: center; gap: 7px; }
 .workout-groups input { width: auto; }
 .workout-groups small { display: block; margin-top: 6px; color: var(--muted); }
-.my-competition-results { display: grid; gap: 8px; padding: 20px; background: var(--paper); border: 1px solid #dbe8e5; border-radius: 14px; }
-.my-competition-results h2 { margin: 0; }
-.my-competition-results > small { color: var(--muted); }
 .swimmer-card-details .tempus-results, .swimmer-card-details .tempus-history { display: none; }
  .talk-coach-row { display: flex; gap: 8px; align-items: center; }
  .talk-coach-row > button:first-child { flex: 1; }

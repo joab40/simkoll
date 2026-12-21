@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useState } from 'react'
-import { rewardLevelTheme } from './reward-level-theme.js'
+import { rewardLevelTheme, rewardLevelProgress } from './reward-level-theme.js'
 import { emblemBonusCount, useRewardEmblemTap } from './reward-emblem-tap.js'
 import './reward-level-card.css'
 
@@ -19,9 +19,7 @@ export default function RewardLevelCard({ points, onCommunity, featured = false,
   const [failedNextEmblem, setFailedNextEmblem] = useState(null)
   if (!points?.current) return null
   const theme = rewardLevelTheme(points.current.emoji)
-  const remaining = points.next ? Math.max(0, points.next.minPoints - points.total) : 0
-  const range = points.next ? Math.max(1, points.next.minPoints - points.current.minPoints) : 1
-  const progress = points.next ? Math.max(0, Math.min(100, ((points.total - points.current.minPoints) / range) * 100)) : 100
+  const { remaining, progress } = rewardLevelProgress(points)
   const art = points.current.artwork || {}
   const emblemUrl = art.emblemUrl && art.emblemUrl !== failedEmblem ? art.emblemUrl : null
   const nextArtwork = points.next?.artwork || {}

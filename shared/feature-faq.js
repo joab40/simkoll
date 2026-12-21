@@ -46,7 +46,7 @@ export const FEATURE_FAQ = [
     'Ett enstaka resultat säger lite om en trend. Jämför samma gren och bassänglängd över flera tillfällen och ta gärna med en konkret fråga till tränaren.',
   ] },
   { id: 'competition-license', section: 'messages', question: 'Var hittar jag mitt licensnummer för tävling?', answer: [
-    'Öppna Min profil → Tävlingslicens. Om numret saknas eller är fel, kontakta din huvudtränare. Skriv inte numret i chatten. Assistenten kan förklara hur du hittar numret men kan inte läsa licensfältet.',
+    'Öppna Min profil → Inställningar → Tävlingslicens. Om numret saknas eller är fel kan du föreslå rätt nummer när funktionen är aktiverad. Annars kontaktar du din huvudtränare. Skriv inte numret i chatten. Assistenten kan förklara hur du hittar numret men kan inte läsa licensfältet.',
     'En kontrollmarkering betyder att klubben kontrollerat numret manuellt. Fråga klubben om licensen är giltig för en viss tävling.',
   ], coachAnswer: [
     'Huvudtränare och superadmin öppnar Simmare → simmarkortet → Profilinställningar → Tävlingslicens. Kontrollera numret mot klubbens underlag innan du markerar det som kontrollerat. Ta bort numret när det inte längre behövs.',
@@ -202,6 +202,7 @@ export const FEATURE_FAQ = [
   ] },
   { id: 'swimmer-menu', section: 'checkin', question: 'Var hittar jag program, grenar och hjälp i simmarvyn?', answer: [
     'På datorn finns Veckoplanering, Min träningsdagbok och Mina mål som genvägar i toppmenyn. Under Mer ligger Mitt styrkeprogram, Mina landträningsprogram, Mina grenar, Meddelanden, FAQ och Info & villkor. Din profil öppnas med namnknappen bredvid. På mindre skärmar öppnar Meny hela navigationen. Vilka profilval som finns beror på inloggning och aktiverade funktioner.',
+    'Tryck på Ändra i Min profil för att byta visningsnamn eller emoji. Under Översikt finns Mina mål, Min träningsdagbok, Min statistik och Min samling. I Historik hittar du sparade incheckningar, utvecklingssamtal och tävlingsresultat om de är aktiverade. Under Inställningar finns tävlingslicens, notiser och Flight Record om tränaren har erbjudit det.',
   ] },
   { id: 'checkin', section: 'checkin', question: 'Checka in och följ upp passet', answer: [
     'Välj Checka in och svara på hur det känns idag. Välj om du ska träna, har tränat, tävlar, vilar eller är sjuk. ”Jag ska träna” är en avsikt, inte ett genomfört pass. Efter träningen lämnar du en efterrapport för rätt aktivitet och pass.',
@@ -338,7 +339,7 @@ export const FEATURE_FAQ = [
   ] },
   { id: 'talks', section: 'programs', question: 'Mina utvecklingssamtal', answer: [
     'Öppna det aktiva samtalskortet under Dagens pass när tränaren aktiverat det. Svara på förberedelserna steg för steg eller välj Spara och fortsätt senare. Redo för samtalet skickar förberedelserna till tränarna; det betyder inte att mötet är genomfört.',
-    'I Mina utvecklingssamtal under din profil ser du sparad gemensam överenskommelse, samtalsdatum och eventuellt uppföljningsdatum. Dina förberedelser kan fällas ut i samma grupper och ordning som formuläret. Överenskommelsen visas när tränaren sparat den, även innan mötet markerats genomfört. Interna tränaranteckningar och tränarens förberedande AI-underlag visas inte för dig.',
+    'Under Min profil → Historik → Mina utvecklingssamtal ser du sparad gemensam överenskommelse, samtalsdatum och eventuellt uppföljningsdatum. Dina förberedelser kan fällas ut i samma grupper och ordning som formuläret. Överenskommelsen visas när tränaren sparat den, även innan mötet markerats genomfört. Interna tränaranteckningar och tränarens förberedande AI-underlag visas inte för dig.',
   ] },
   { id: 'talk-meeting', section: 'programs', roles: ['coach'], question: 'Hur går jag vidare när simmaren är redo för samtal?', answer: [
     'Öppna Utvecklingssamtal → Gruppens förberedelser → Öppna på rätt simmare. Kryssrutorna används för att boka nya samtal, inte öppna befintliga. Tränaren ser samma frågor, rubriker och ordning som simmaren; tomma frågor visas som Ej besvarad.',
@@ -371,7 +372,7 @@ export const FEATURE_FAQ = [
     'Markeringen nollställs när du öppnar meddelandevyn och är inte en individuell läskvittens. Antalet uppdateras ungefär var 15:e sekund när appen är synlig och när du återvänder. Meddelanden finns även i tränarmenyn men inte som extra översiktsflik.',
   ] },
   { id: 'push', section: 'messages', question: 'Pushnotiser och träningspåminnelser', answer: [
-    'Superadmin aktiverar Pushnotiser för klubben. Varje användare godkänner sedan Aktivera notiser på varje enhet: simmare under profilen, tränare via Notiser på min enhet. På iPhone/iPad behöver Simkoll öppnas från hemskärmen som webbapp; telefonen måste stödja Web Push. På Android används en webbläsare med Web Push-stöd.',
+    'Superadmin aktiverar Pushnotiser för klubben. Varje användare godkänner sedan Aktivera notiser på varje enhet: simmare under Min profil → Inställningar, tränare via Notiser på min enhet. På iPhone/iPad behöver Simkoll öppnas från hemskärmen som webbapp; telefonen måste stödja Web Push. På Android används en webbläsare med Web Push-stöd.',
     'Kategorier omfattar Info från tränarna, privata meddelanden, utvecklingsmål/samtal, öppnad tävlingsanmälan och Nya publicerade simpass. Nya pass-notisen gäller berörda grupper när tränaren publicerar, inte bara sparar ett utkast. Flera passalternativ i en gemensam publicering ger en gemensam notis. Passet öppnas fortfarande enligt incheckningsreglerna.',
     'Om tränaren aktiverat efterrapportpåminnelse kan en notis skickas ungefär 2,5 timmar efter Jag ska träna när efterrapport för samma pass saknas. Tiden räknas från incheckningen, inte verifierad passstart eller sluttid. En separat kvällspåminnelse omkring kl. 20 svensk tid kan gälla planerad träning utan dagens incheckning. Högst en träningspåminnelse per simmare och dag. Du kan stänga av kategorin Påminnelser om träningsincheckning på varje enhet.',
     'Push är ingen leverans- eller läsgaranti. Fokusläge, uppkoppling och telefonens inställningar kan påverka. Reaktioner och öppna peppinlägg ger inga pushnotiser. Utloggning kopplar bort enheten. Chattassistenten kan varken se enhetens godkännande eller aktivera notiser åt dig.',

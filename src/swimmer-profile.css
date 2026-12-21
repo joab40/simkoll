@@ -1,0 +1,141 @@
+.my-profile-page {
+  --gutter: clamp(14px, 3vw, 22px);
+  --line: var(--swimmer-line);
+  --accent: var(--swimmer-accent);
+  width: min(100% - 32px, 920px); margin: 0 auto; padding: 12px 0 42px;
+  overflow-wrap: anywhere;
+}
+.my-profile-page :is(button, summary, input):focus-visible {
+  outline: 3px solid var(--accent); outline-offset: 3px;
+}
+.my-profile-page > section[hidden] { display: none; }
+.my-profile-page .swimmer-tabs { grid-template-columns: 1fr 1fr 1.28fr; }
+.my-profile-page .schedule-heading { border-radius: 19px; gap: clamp(10px, 2vw, 16px); }
+.my-profile-page .schedule-heading:not(:last-child) { border-radius: 19px 19px 0 0; }
+.profile-avatar {
+  flex: none; width: clamp(48px, 12vw, 72px); aspect-ratio: 1; background: white;
+  border-radius: 50%; display: grid; place-items: center; overflow: hidden;
+  font-size: clamp(26px, 7vw, 38px); line-height: 1.2; border: 1px solid var(--line);
+  box-shadow: 0 3px 8px #13283008;
+}
+.profile-name { flex: 1; min-width: 0; }
+.my-profile-page .profile-name .eyebrow { padding: 0; margin: 0 0 3px; }
+.profile-name h1 { font-size: clamp(23px, 4vw, 32px); line-height: 1.14; margin: 0 0 3px; }
+.profile-name > span, .profile-rank small, .profile-row small, .profile-expanded, .profile-help {
+  font-size: 14px; color: var(--muted); line-height: 1.45; font-weight: 500;
+}
+.profile-action {
+  display: inline-flex; gap: 7px; align-items: center; justify-content: center;
+  font-size: 14px; font-weight: 750; color: var(--accent); background: white;
+  border-radius: 13px; padding: 9px 14px; border: 1px solid var(--line); min-height: 44px;
+}
+.profile-action svg { width: 16px; height: 16px; }
+.profile-rank, .swimmer-identity-form, .profile-saved { border-top: 1px solid var(--line); padding: 16px var(--gutter); }
+.profile-rank { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 14px; }
+.profile-rank > span { display: grid; place-items: center; width: 46px; font-size: 32px; }
+.profile-rank img { width: 100%; aspect-ratio: 1; object-fit: contain; }
+.profile-rank-title, .profile-actions {
+  display: flex; align-items: center; justify-content: space-between; gap: 4px 10px; flex-wrap: wrap;
+}
+.profile-rank-title b { color: var(--accent); font-size: 14px; }
+.profile-meter { margin: 8px 0 5px; background: var(--swimmer-tint); border-radius: 8px; }
+.profile-meter div { height: 8px; border-radius: inherit; background: var(--accent); }
+.profile-saved { color: var(--accent); margin: 0; font-size: 14px; font-weight: 700; }
+.swimmer-identity-form fieldset { border: 0; min-width: 0; padding: 0; margin: 16px 0; }
+.swimmer-identity-form label, .swimmer-identity-form legend { display: block; font-size: 14px; font-weight: 700; padding: 0; }
+.swimmer-identity-form input {
+  display: block; margin-top: 5px; width: min(100%, 520px); border: 1px solid var(--line);
+  min-height: 44px; padding: 10px; border-radius: 11px; font-size: 16px; background: white; color: var(--ink);
+}
+.profile-emojis {
+  display: grid; width: min(100%, 520px); grid-template-columns: repeat(10, 1fr);
+  gap: 6px; margin: 8px 0 14px;
+}
+.profile-emojis button {
+  min-height: 44px; font-size: 22px; background: var(--swimmer-surface);
+  border: 1px solid var(--line); border-radius: 12px; padding: 0;
+}
+.profile-emojis button[aria-pressed=true] {
+  border-color: var(--accent); background: var(--swimmer-tint); box-shadow: inset 0 0 0 1px var(--accent);
+}
+.profile-actions { justify-content: flex-end; gap: 8px; }
+.profile-actions button[type=submit], .swimmer-preferences .primary-button {
+  background: var(--accent); border-color: var(--accent); color: white;
+}
+.profile-list, .swimmer-preferences { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.profile-row, .profile-help, .swimmer-preferences > :is(.competition-license,.flight-profile-setting,.push-device-card) {
+  border: 1px solid var(--line); border-radius: 18px; background: white; padding: 0; margin: 0;
+  min-width: 0; box-shadow: 0 4px 14px #14363204; color: var(--ink);
+}
+button.profile-row, .profile-row > summary {
+  width: 100%; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 14px;
+  align-items: center; padding: 16px var(--gutter); text-align: left; cursor: pointer; list-style: none;
+  border-radius: 17px; color: var(--ink);
+}
+.profile-row > summary::-webkit-details-marker { display: none; }
+.profile-row > summary > svg, button.profile-row > svg { color: var(--accent); }
+.profile-row[open] > summary > svg { transform: rotate(180deg); }
+.profile-row[open] > summary { background: var(--swimmer-surface); border-radius: 17px 17px 0 0; }
+.profile-row > :is(summary, span) strong, .profile-help h2 { font-size: 17px; line-height: 1.3; margin: 0; }
+.profile-row small { display: block; margin-top: 3px; }
+.profile-row .profile-expanded small { font-size: 13px; }
+.profile-icon {
+  width: 44px; height: 44px; border-radius: 14px; background: var(--swimmer-tint);
+  color: var(--accent); display: grid; place-items: center;
+}
+.profile-expanded { border-top: 1px solid var(--line); padding: var(--gutter); color: var(--ink); }
+.profile-expanded p:only-child, .profile-help p:last-child { margin: 0; }
+.profile-expanded .collection-content { padding: 0; }
+.profile-expanded .artifact-grid article:not(.collected-level) { background: var(--swimmer-surface); border-color: var(--line); }
+.profile-expanded .analysis-periods { flex-wrap: wrap; background: var(--swimmer-tint); }
+.profile-expanded .analysis-periods button.active { color: var(--accent); }
+.profile-entries { padding: 0; margin: 0; list-style: none; }
+.profile-entries li { display: flex; align-items: center; gap: 10px; padding: 11px 0; }
+.profile-entries li + li, .profile-event + .profile-event { border-top: 1px solid var(--line); }
+.profile-feeling { font-size: 24px; }
+.profile-entries li > div { flex: 1; }
+.profile-entries li b, .profile-event > summary b { color: var(--accent); font-variant-numeric: tabular-nums; }
+.profile-event > .profile-action { margin-bottom: 12px; }
+.profile-event > summary { font-weight: 700; padding: 14px 0; cursor: pointer; }
+.profile-event > summary b { display: inline-block; margin-left: 12px; }
+.profile-help, .swimmer-preferences > :is(.competition-license,.flight-profile-setting,.push-device-card) {
+  --flight-teal: var(--accent); padding: var(--gutter);
+}
+.swimmer-preferences :is(.competition-license summary, .secondary-button, .text-button) { color: var(--accent); }
+.swimmer-preferences .push-card-title > span { background: var(--swimmer-tint); }
+.swimmer-preferences .settings-toggle-row input { accent-color: var(--accent); }
+.swimmer-preferences .settings-actions { flex-wrap: wrap; }
+.swimmer-preferences .license-content label input:not([type=checkbox]) {
+  border-color: var(--line); background: var(--swimmer-surface); color: var(--ink);
+}
+.swimmer-preferences .license-content [role=status] { color: var(--accent); }
+.swimmer-preferences .secondary-button { border-color: var(--line); min-height: 44px; }
+.swimmer-preferences .competition-license[open] > summary { margin-bottom: 12px; }
+.swimmer-preferences .push-device-card > p { margin: 14px 0 0; font-size: 14px; line-height: 1.5; }
+.swimmer-preferences .push-card-title h2 { font-size: 17px; margin-bottom: 3px; }
+.swimmer-preferences .push-card-title p { font-size: 14px; }
+.swimmer-preferences .push-device-card > small { font-size: 13px; line-height: 1.45; }
+.swimmer-preferences .flight-toggle strong { font-size: 16px; }
+.swimmer-preferences .flight-toggle small { font-size: 14px; }
+.profile-help { margin-bottom: 12px; }
+.profile-logout { text-align: center; margin-top: 14px; }
+.profile-logout button {
+  color: var(--muted); font-weight: 650; background: transparent; padding: 10px;
+  border: none; min-height: 44px; font-size: 14px;
+}
+@media (hover: hover) {
+  button.profile-row:hover, .profile-row > summary:hover, .profile-action:hover { background: var(--swimmer-surface); }
+  .profile-logout button:hover { text-decoration: underline; }
+}
+@media (max-width: 560px) {
+  .profile-emojis { grid-template-columns: repeat(5, 1fr); }
+  .profile-rank { gap: 10px; }
+  .profile-rank > span { width: 34px; font-size: 26px; }
+  .profile-rank small, .profile-row small { font-size: 13px; }
+  button.profile-row, .profile-row > summary { gap: 10px; padding-block: 14px; }
+  .profile-action { padding: 8px 11px; }
+}
+@media (max-width: 360px) {
+  .profile-action svg { display: none; }
+  .profile-icon { width: 36px; height: 38px; }
+}

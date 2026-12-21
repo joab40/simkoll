@@ -30,3 +30,10 @@ export function rewardLevelTheme(emoji) {
   const tone = emojiTones.get(normalized) || 'neutral', palette = REWARD_LEVEL_TONES[tone]
   return { tone, style:Object.fromEntries(Object.entries(palette).map(([key,value])=>[`--level-${key}`,value])) }
 }
+
+export function rewardLevelProgress(points) {
+  const remaining = points.next ? Math.max(0, points.next.minPoints - points.total) : 0
+  const range = points.next ? Math.max(1, points.next.minPoints - points.current.minPoints) : 1
+  const progress = points.next ? Math.max(0, Math.min(100, ((points.total - points.current.minPoints) / range) * 100)) : 100
+  return { remaining, progress }
+}

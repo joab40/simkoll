@@ -17,7 +17,7 @@ import { AssistantUsageLog } from './assistant-usage.jsx'
 import CoachPasswordReset, { coachResetRoute } from './coach-password-reset.jsx'
 import FeatureFaq from './feature-faq.jsx'
 import RewardLevelCard from './reward-level-card.jsx'
-import SwimmerCollection from './swimmer-collection.jsx'
+import MyProfile from './swimmer-profile.jsx'
 import FeedbackInbox, { FeedbackBadge, FeedbackSection, FeedbackThreadButton, useFeedbackCount } from './app-feedback-dialog.jsx'
 import { rewardProgress, rewardDistribution } from '../shared/reward-levels.js'
 import SwimmerPeriodization from './swimmer-periodization.jsx'
@@ -31,7 +31,6 @@ import { SpeedInsights } from '@vercel/speed-insights/react'
 import { redactSpeedInsightsUrl } from '../shared/speed-insights.js'
 import { apiRequest } from './api-request.js'
 import { relayPushTarget } from '../shared/relay-changes.js'
-import { CompetitionLicense } from './competition-license.jsx'
 import { TrainingProfileSettings } from './training-profile-settings.jsx'
 import { PrivacyNotice } from './privacy-notice.jsx'
 import { goalCoverage } from './goal-coverage.js'
@@ -755,14 +754,24 @@ function App() {
         StrengthRunner={StrengthProgramRunner} onTrainingChange={setTraining} setNewGoals={setNewDevelopmentGoals} onBack={() => setScreen('home')} />}
       {screen === 'strength-program' && <StrengthProgramPage code={auth.code} onTrainingChange={setTraining} onBack={() => setScreen('home')} />}
       {screen === 'dryland-program' && <DrylandProgramPage code={auth.code} onTrainingChange={setTraining} onBack={() => setScreen('home')} />}
-      {screen === 'profile' && profile && <MyProfile meetsEnabled={meetsEnabled} key={profile.id} competitionResultsEnabled={competitionResultsEnabled} talksEnabled={talksEnabled} seasonGoal={currentSeasonGoal(training)} onGoals={() => setScreen('goals')} profile={profile} flightRecord={<FlightRecordProfileSetting flight={flight} />} points={points} code={auth.code} onProfileChange={setProfile} onBack={() => setScreen('home')} onDiary={() => setScreen('training-diary')} onOpenTalk={(talkId) => { setSelectedDevelopmentTalkId(talkId); setScreen('talks') }} onProfileLogout={async () => {
-        await stopDevicePush(auth.code).catch(() => {})
-        await apiRequest('/api/profiles', auth.code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'logout' }) })
-        setProfile(null)
-        setPoints(null)
-        setTraining(null)
-        setScreen('account')
-      }} />}
+      {screen === 'profile' && profile && <MyProfile key={profile.id}
+        theme={swimmerThemesEnabled ? swimmerTheme : 'none'} meetsEnabled={meetsEnabled}
+        competitionResultsEnabled={competitionResultsEnabled} talksEnabled={talksEnabled}
+        emojis={PROFILE_EMOJIS} dayTypes={DAY_TYPES} TalkHistory={SwimmerTalkHistory}
+        statistics={<AnalysisDashboard code={auth.code} profile={profile} selfView />}
+        seasonGoal={activeProfileGoals(training, profile.id, todayKey()).swimGoal}
+        profile={profile} points={points} code={auth.code} onProfileChange={setProfile}
+        flightRecord={<FlightRecordProfileSetting flight={flight} />}
+        onGoals={() => setScreen('goals')} onBack={() => setScreen('home')} onDiary={() => setScreen('training-diary')}
+        onOpenTalk={talkId => { setSelectedDevelopmentTalkId(talkId); setScreen('talks') }}
+        onProfileLogout={async () => {
+          await stopDevicePush(auth.code).catch(() => {})
+          await apiRequest('/api/profiles', auth.code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'logout' }) })
+          setProfile(null)
+          setPoints(null)
+          setTraining(null)
+          setScreen('account')
+        }} />}
       {screen === 'faq' && <Faq role="swimmer" onBack={() => setScreen('home')} />}
       {screen === 'legal' && <><LegalPurpose /><LegalPage onBack={() => setScreen('home')} /></>}
       {!isMessageScreen(screen) && screen !== 'restoring-profile' && <footer className="app-meta swimmer-app-meta"><span>Simkoll v{APP_VERSION}</span><span>Build {COMMIT_SHA}</span><span>Uppdaterad {new Date(BUILD_TIME).toLocaleString('sv-SE', { dateStyle: 'medium', timeStyle: 'short' })}</span></footer>}
@@ -2560,70 +2569,6 @@ function StrengthProgramPage({ code, onTrainingChange, onBack }) {
   useEffect(() => { load().catch(() => setLoading(false)) }, [code])
   const assignment = training?.assignments?.find((item) => item.program?.type === 'strength')
   return <div className="goals-page strength-program-page"><button className="back-button" onClick={onBack}>← Tillbaka</button><div className="goals-content"><p className="eyebrow">Från tränarna</p><h1>Mitt styrkeprogram 🏋️</h1>{loading ? <p className="empty">Hämtar programmet…</p> : assignment ? <section className="assigned-programs"><article><header><span>🏋️</span><div><strong>{assignment.program.title}</strong><small>Styrketräning</small></div></header><p>{assignment.program.description}</p><StrengthProgramRunner assignment={assignment} logs={training.strengthLogs || []} code={code} onSaved={load} /></article></section> : <p className="empty">Du har inget aktivt styrkeprogram just nu.</p>}</div></div>
-}
-
-function MyProfile({ meetsEnabled, seasonGoal, onGoals, flightRecord, profile, points, code, onProfileChange, onBack, onDiary, onOpenTalk, onProfileLogout, talksEnabled, competitionResultsEnabled }) {
-  const [responses, setResponses] = useState([])
-  const [artifacts, setArtifacts] = useState(null)
-  const [competitionResults, setCompetitionResults] = useState([])
-  const [developmentTalks, setDevelopmentTalks] = useState(null)
-  const [talkHistoryOpen, setTalkHistoryOpen] = useState(false)
-  const [talkHistoryError, setTalkHistoryError] = useState('')
-  const [loading, setLoading] = useState(true)
-  const [showAnalytics, setShowAnalytics] = useState(false)
-  const [editing, setEditing] = useState(false)
-  const [editForm, setEditForm] = useState({ displayName: profile.displayName, emoji: profile.emoji })
-  const [editError, setEditError] = useState('')
-  useEffect(() => {
-    apiRequest('/api/responses?mine=true', code).then((data) => setResponses(data.responses)).finally(() => setLoading(false))
-    apiRequest('/api/points?artifacts=true', code).then((data) => setArtifacts(data.artifacts || [])).catch(() => setArtifacts(false))
-  }, [code])
-  useEffect(() => {
-    setCompetitionResults([])
-    if (!competitionResultsEnabled) return
-    const request = new AbortController()
-    apiRequest('/api/profiles?competitionResults=true', code, { signal: request.signal }).then(data => {
-      if (!request.signal.aborted) setCompetitionResults(data.results || [])
-    }).catch(() => {})
-    return () => request.abort()
-  }, [code, competitionResultsEnabled])
-  useEffect(() => {
-    if (!talkHistoryOpen) return
-    const request = new AbortController()
-    setTalkHistoryError('')
-    apiRequest('/api/goals?talks=true', code, { signal: request.signal }).then(data => {
-      if (!request.signal.aborted) setDevelopmentTalks(data.talks ?? [])
-    }).catch(error => { if (!request.signal.aborted) setTalkHistoryError(error.message) })
-    return () => request.abort()
-  }, [code, profile.id, talkHistoryOpen])
-  return (
-    <div className="my-profile-page">
-      <button className="back-button" onClick={onBack}>← Tillbaka</button>
-      <section className="profile-summary"><span>{profile.emoji}</span><div><p className="eyebrow">Min profil</p><h1>{profile.displayName}</h1><small>@{profile.username}</small></div>{points?.current && <div className="profile-level"><b>{points.current.emoji} {points.current.name}</b><span>{points.total} poäng</span></div>}</section>
-      <CompetitionLicense key={profile.id} code={code} meetsEnabled={meetsEnabled} />
-      {!editing ? <button className="profile-edit-button" onClick={() => { setEditForm({ displayName: profile.displayName, emoji: profile.emoji }); setEditError(''); setEditing(true) }}>✏️ Ändra namn eller emoji</button> : <form className="profile-edit-form" onSubmit={async (event) => { event.preventDefault(); setEditError(''); try { const data = await apiRequest('/api/profiles', code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'update-profile', ...editForm }) }); onProfileChange(data.profile); setEditing(false) } catch (error) { setEditError(error.message) } }}><label>Visningsnamn<input maxLength="40" required value={editForm.displayName} onChange={(event) => setEditForm({ ...editForm, displayName: event.target.value })} /></label><fieldset><legend>Välj emoji</legend><div className="avatar-picker">{PROFILE_EMOJIS.map((emoji) => <button type="button" className={editForm.emoji === emoji ? 'selected' : ''} key={emoji} onClick={() => setEditForm({ ...editForm, emoji })}>{emoji}</button>)}</div><input className="custom-emoji-input" maxLength="16" aria-label="Egen emoji" placeholder="Eller skriv en egen emoji" value={editForm.emoji} onChange={(event) => setEditForm({ ...editForm, emoji: event.target.value })} /></fieldset>{editError && <p className="form-error">{editError}</p>}<div><button type="button" className="secondary-button" onClick={() => setEditing(false)}>Avbryt</button><button className="primary-button">Spara ändringar</button></div></form>}
-      <button type="button" className="profile-shortcut" onClick={onGoals}>
-        <span><strong>🎯 Mina mål</strong>
-          <small>{seasonGoal ? `${seasonGoal.title} · ${seasonGoal.target} simpass per vecka` : 'Se dina träningsmål och utvecklingsmål'}</small>
-        </span>
-        <b aria-hidden="true">→</b>
-      </button>
-      <SwimmerCollection artifacts={artifacts} points={points} />
-      <button type="button" className="profile-shortcut" onClick={onDiary}><span><strong>📖 Min träningsdagbok</strong><small>Pass, träningsmängd, utveckling och egna reflektioner</small></span><b>→</b></button>
-      {flightRecord}
-      <PushNotificationControl code={code} />
-      {competitionResultsEnabled && competitionResults.length > 0 && <details className="my-competition-results"><summary><span><p className="eyebrow">Tävlingsresultat</p><h2>Mina tävlingsresultat</h2><small>{competitionResults.length} sparade resultat · tryck för att visa</small></span><b>＋</b></summary><div className="competition-event-list">{[...new Set(competitionResults.map((item) => item.event))].sort((a, b) => a.localeCompare(b, 'sv')).map((event) => { const items = competitionResults.filter((item) => item.event === event); const best = items.slice().sort((a, b) => (a.result_time || 999999) - (b.result_time || 999999))[0]; return <details key={event}><summary><span>{event}</span><b>{best.swim_time}</b></summary><div className="competition-history">{items.slice(0, 20).map((item) => <span key={item.id}>{item.pool || 'Bassäng saknas'} · {item.result_date ? new Date(`${item.result_date}T12:00:00`).toLocaleDateString('sv-SE') : item.result_year ? `Cirka ${item.result_year}` : 'Datum okänt'} · {item.swim_time}{item.source === 'manual' ? ' · Manuellt tillagt' : ''}</span>)}</div></details> })}</div></details>}
-      <details className="my-history" onToggle={event => setTalkHistoryOpen(event.currentTarget.open)}>
-        <summary><span><h2>Mina utvecklingssamtal</h2></span><b aria-hidden="true">＋</b></summary>
-        {talkHistoryOpen && (talkHistoryError ? <p role="status">{talkHistoryError}</p> : developmentTalks
-          ? <SwimmerTalkHistory talks={developmentTalks} onOpenTalk={onOpenTalk} readOnly={!talksEnabled} showHeading={false} />
-          : <p role="status">Hämtar samtalshistoriken…</p>)}
-      </details>
-      <details className="my-history"><summary><span><h2>Min historik</h2><small>Endast svar du valde att koppla till profilen</small></span><b>＋</b></summary>{loading ? <p className="empty">Hämtar…</p> : responses.length ? responses.map((item) => <article key={item.id}><span>{FEELINGS[item.feeling - 1]?.emoji}</span><div><strong>{responseDate(item).toLocaleDateString('sv-SE', { weekday: 'long', day: 'numeric', month: 'short' })}</strong><small>{DAY_TYPES.find((type) => type.value === item.type)?.title}{item.lateEntry && ` · Efterregistrerad ${new Date(item.submittedAt || item.createdAt).toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' })}`}</small></div>{item.rpe && <b>RPE {item.rpe}</b>}</article>) : <p className="empty">Inga profilsvar ännu.</p>}</details>
-      {!showAnalytics ? <button className="primary-button profile-stats-button" onClick={() => setShowAnalytics(true)}>📊 Visa min statistik →</button> : <AnalysisDashboard code={code} profile={profile} selfView onBack={() => setShowAnalytics(false)} />}
-      <button className="profile-logout" onClick={onProfileLogout}>Logga ut från profilen</button>
-    </div>
-  )
 }
 
 export function CheckIn({ code, activityDate, identified, hasProfile, competitionToday, competitionStatusLoaded = true, lateEntry = false, historical = false, followUp = false, raceFollowUp = false, plannedWorkouts = [], onBack, onSubmit, request = apiRequest }) {
