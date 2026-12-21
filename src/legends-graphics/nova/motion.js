@@ -29,20 +29,27 @@ export function novaPose(id,t,build=baseBuild,model={}){
   const breath=Math.sin(cycle*(id==='idle'?2:1))
   const sway=Math.sin(cycle)
   const lean=(1-lift)*(sway*3+wave*3+reach*2-4*win)
-  const hip=[lean,bend*9-lift*2]
-  const top=[lean*1.35,hip[1]-breath*1.65-lift*6-win*3]
-  const roll=(1-lift)*(sway*.9-2*wave-3*reach-win*4)
-  const head=[top[0]+5-3*lift,top[1]+62+reach*3-2*win]
-  const tilt=(1-lift)*([4,-7,7,-4][model.avatar]??4)+(1-lift)*1.6*sway+3*wave+5*reach-8*win
+  // Settle over the supporting leg, then centre the weight for streamline.
+  const balance=(1-lift)*(1-win)
+  const weight=([6,-3.5,-5,3][model.avatar]??6)*balance
+  const hip=[lean-weight,bend*9-lift*2]
+  const top=[lean*1.35+weight*.48,hip[1]-breath*1.65-lift*6-win*3]
+  const roll=(1-lift)*(sway*.9-2*wave-3*reach-win*4)+weight*.37
+  const facing=model.avatar===1?-1:1
+  const head=[top[0]+facing*(3-2*lift),top[1]+61+reach*3-2*win]
+  const tilt=(1-lift)*([.6,-2.8,3,-1.7][model.avatar]??4)+(1-lift)*1.6*sway+3*wave+5*reach-8*win
   const blink=Math.max(span(t,.31,.327,.331,.35),span(t,.81,.825,.828,.845),pump)
-  const smile=Math.min(1,.32+.1*sway+.52*wave+.68*win)
+  const smile=.06*(1+sway)+.58*wave+.88*win
   const nudge=reach*span(t,.39,.45,.51,.6)
   const bounce=1.5*Math.sin(cycle*2-.5)+3.5*(win-pump)-2.5*bend
 
   // Bind the shoulder sockets to the same transform as the suit. The hips
   // stay over the feet as the ribcage inclines towards the raised arm.
   const shift=top[0]-hip[0], up=top[1]-hip[1]
-  const torso=[1+build.shoulders*.045+(model.build===1?.085:0),roll*.009,-shift/212,1-up/212,shift,up]
+  // Width describes the swimmer's frame. Previewing Gainz adds to it.
+  // Use the same frame for clothing and sockets, including raised arms.
+  const frame=[1.11,1.22,1.07,1.14][model.build]??1.07
+  const torso=[frame+build.shoulders*.064-.07*lift,roll*.009,-shift/212,1-up/212,shift,up]
   function joint(x,y){
     return [top[0]+x*torso[0]+y*torso[2],top[1]+x*torso[1]+y*torso[3]]
   }
@@ -62,15 +69,15 @@ export function novaPose(id,t,build=baseBuild,model={}){
     const pocket=model.suit===3 && !model.paddles
     const onHip=!pocket && !crossed && (near || model.avatar===1)
     const release=ease(raised/.34)
-    const restUpper=pocket?21:crossed?18:onHip?49:12
-    const restLower=pocket?-49:crossed?(near?-100:-97):onHip?-49:9
+    const restUpper=pocket?16:crossed?12:onHip?(model.avatar===1?41:48):12
+    const restLower=pocket?-46:crossed?(near?-102:-96):onHip?(model.avatar===1?-31:-38):5
     const length=near?66:68
     const forearm=near?63:64
     // Share the reach between shoulder and elbow. Aim both hands at one
     // point above the crown, even with broader shoulders.
     const inward=Math.asin(Math.abs(socket[0]-top[0])/(length+forearm))
-    const overhead=180+inward/rad-7
-    const finish=180+Math.asin((Math.abs(socket[0]-top[0])-length*Math.sin(inward-7*rad))/forearm)/rad
+    const overhead=180+inward/rad-3.5
+    const finish=180+Math.asin((Math.abs(socket[0]-top[0])-length*Math.sin(inward-3.5*rad))/forearm)/rad
     const swing=hello*Math.sin((t-.3)*Math.PI*10)
     const collar=model.suit===3 && model.goggles && !model.position
     const reachAngle=collar?59:model.position?109:126
@@ -83,7 +90,7 @@ export function novaPose(id,t,build=baseBuild,model={}){
       cheer*(170+9*pump)+32*Math.sin(cheer*Math.PI)
     const forward=Math.sin(raised*Math.PI)
     const elbow=bone(shoulder,side,upper,length-17*Math.sin(adjust*Math.PI))
-    const projected=pocket?38:forearm
+    const projected=pocket?47:forearm
     const wrist=bone(elbow,side,lower,mix(projected,forearm,release)-(22-10*cheer)*forward)
     // In streamline the palms overlap and the fingertips point straight up.
     let turn=side*(180-lower+(finish-180)*lift)+hello*11*Math.sin((t-.3)*Math.PI*10)

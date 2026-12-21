@@ -41,6 +41,14 @@ begränsade vikter för konturerna. Träningsvalen sparas aldrig på kontot.
 Dräkt och axlar använder samma koordinater. I streamline följer händerna
 axelbredden och möts ovanför huvudet. `render.js` styr hur händer,
 armar och kläder överlappar. Samma renderer används i Nova · Prototyp
-för jämförelsen med den äldre pixelgrafiken. Kontrollera alla fem
+för jämförelsen med den äldre pixelgrafiken.
+
+`face.js` ritar ansiktsdragen och styr ögonlock och leenden. I `hair.js`
+ritas hårfästet separat från knuten och flätan som rör sig med huvudet.
+Frisyrer och mössor återanvänds i både miniatyrer och helfigur. Kontrollera
+flätan vid axeln och handen när simmaren justerar glasögonen. Leo vänder
+sig åt vänster, så kontrollera även flaggornas riktning.
+
+Kontrollera alla fem
 rörelser, särskilt axelbanden på vägen upp och ner. Testa med
 `node --test tests/legends-nova.test.mjs`.

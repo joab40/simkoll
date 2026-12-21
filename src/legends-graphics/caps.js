@@ -7,7 +7,7 @@ export const capOrder = [5,6,7,8,9,10,11,12,1,2,3,4]
 
 // One drawing for the shop, the portraits and the full swimmer. Only the lower
 // edge changes shape when worn, leaving the forehead clear for the goggles.
-export function drawCap(c, id, worn=false) {
+export function drawCap(c, id, worn=false, mirrored=false) {
   const base = bases[id]
   const ink = '#040b20'
   function fill(color, path) {
@@ -46,6 +46,12 @@ export function drawCap(c, id, worn=false) {
   rect(base,0,0,100,75)
   const gold=c.createLinearGradient(22,10,65,58)
   for(const [offset,color] of [[0,'#ffb132'],[.33,'#fff6b8'],[.55,'#ffbf35'],[.85,'#ffe58f'],[1,'#b97918']]) gold.addColorStop(offset,color)
+  // Keep the flag on a left-facing swimmer oriented as in the wardrobe.
+  c.save()
+  if(mirrored && [3,9,11].includes(id)){
+    c.translate(100,0)
+    c.scale(-1,1)
+  }
   switch(id) {
     case 1:
     case 2:
@@ -112,6 +118,7 @@ export function drawCap(c, id, worn=false) {
       break
     }
   }
+  c.restore()
   const sheen=c.createRadialGradient(39,29,13,48,41,54)
   sheen.addColorStop(0,'#ffffff08')
   sheen.addColorStop(.5,'#12245600')

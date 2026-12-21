@@ -150,3 +150,30 @@ test('Streamline keeps the shoulders anchored to the suit throughout the lift fo
     }
   }
 })
+
+test('Expressions stay relaxed at rest and respond to the wave and celebration',()=>{
+  for(const preset of presets){
+    const pose=(id,t)=>novaPose(id,t,baseBuild,preset)
+    for(const {id} of motions){
+      for(let i=0;i<=200;i++){
+        const {smile,blink}=pose(id,i/200)
+        assert.ok(smile>=0 && smile<=1 && blink>=0 && blink<=1)
+        if(id==='idle'||id==='line')assert.ok(smile<.18)
+      }
+    }
+    assert.ok(pose('wave',.43).smile>pose('idle',.43).smile)
+    assert.ok(pose('win',.52).smile>pose('wave',.52).smile)
+    assert.equal(pose('win',.535).blink,1)
+  }
+})
+
+test('Each stance recentres over the hips in streamline',()=>{
+  for(const preset of presets){
+    const rest=novaPose('idle',0,baseBuild,preset)
+    assert.notEqual(rest.hip[0],rest.top[0])
+    const line=novaPose('line',.5,baseBuild,preset)
+    assert.equal(line.hip[0],line.top[0])
+    assert.equal(line.tilt,0)
+    assert.ok(Math.abs(line.head[0]-line.top[0])<=1)
+  }
+})

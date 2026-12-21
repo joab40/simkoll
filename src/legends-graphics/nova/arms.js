@@ -13,10 +13,10 @@ function outline(root,elbow,wrist,size){
   const bisect=Math.atan2(Math.sin(upper)+Math.sin(lower),Math.cos(upper)+Math.cos(lower))
   const a=(x,y)=>along(root,upper,x,y),b=(x,y)=>along(elbow,lower,x,y)
   const e=y=>along(elbow,bisect,0,y),w=(x,y)=>along(wrist,lower,x,y)
-  const radius=18+3*size
-  return 'M'+a(-1,-radius)+'C'+a(20,-22-7*size)+' '+a(49,-12-4*size)+' '+a(58,-12)+
-    'Q'+e(-18)+' '+b(8,-12)+'Q'+b(24,-15-4*size)+' '+w(0,-8)+'L'+w(0,8)+'Q'+b(24,16+4*size)+' '+b(9,12)+'Q'+e(18)+' '+a(58,12)+
-    'C'+a(49,12+4*size)+' '+a(23,18+6*size)+' '+a(-1,radius)+'C'+a(-23,16)+' '+a(-25,-13)+' '+a(-1,-radius)+'Z'
+  const radius=20+3*size
+  return 'M'+a(-1,-radius)+'C'+a(19,-25-6*size)+' '+a(43,-14-3*size)+' '+a(58,-13)+
+    'Q'+e(-16.5)+' '+b(8,-12.5)+'Q'+b(24,-17-3*size)+' '+w(0,-8)+'L'+w(0,8)+'Q'+b(24,17+3*size)+' '+b(9,12)+'Q'+e(16.5)+' '+a(58,12)+
+    'C'+a(44,14+4*size)+' '+a(23,20+5*size)+' '+a(-1,radius)+'C'+a(-25,18)+' '+a(-26,-15)+' '+a(-1,-radius)+'Z'
 }
 function handOnHip({fill,line,skin}){
   fill('M-7 -5Q-4 -9 3 -12L16 -17Q21 -19 25 -15L35 -10Q38 -5 34 -4L26 -7L34 -1Q37 4 33 4L29 3Q32 8 27 9L24 8Q25 12 21 12L9 8L0 8L-5 5',
@@ -65,17 +65,29 @@ export function paintArm(art,arm,pose,forearmOnly=false){
   const w=(x,y)=>along(wrist,lower,x,y)
   // While reaching for the goggles the forearm crosses the upper arm in
   // projection. Give it its own contour so the elbow never turns inside out.
-  const size=pose.build.arms
-  const radius=18+3*size
+  const size=pose.build.arms+(model.build===1?.38:model.build===3?.24:.12)+(model.suit===3?.24:0)
+  const radius=20+3*size
   const folded=model.suit!==3 && (near&&pose.reach>0 || (arm.onHip||arm.crossed) && raised<.12)
   if(!forearmOnly){
     const path=folded?
-      'M'+a(-1,-radius)+'Q'+a(21,-22-9*size)+' '+along(elbow,upper,0,-12)+
-      'a12 12 0 0 1 '+along([0,0],upper,0,24)+'Q'+a(24,18+7*size)+' '+a(-1,radius)+
-      'C'+a(-23,16)+' '+a(-25,-13)+' '+a(-1,-radius)+'Z':
+      'M'+a(-1,-radius)+'C'+a(19,-25-7*size)+' '+a(40,-13-3*size)+' '+along(elbow,upper,0,-12)+
+      'a12 12 0 0 1 '+along([0,0],upper,0,24)+'C'+a(45,14+3*size)+' '+a(23,20+5*size)+' '+a(-1,radius)+
+      'C'+a(-25,18)+' '+a(-26,-15)+' '+a(-1,-radius)+'Z':
       outline(shoulder,elbow,wrist,size)
-    fill(path,gradient(...a(12,-18),...a(12,18),near?
-      [skin.deep,skin.mid,skin.tone,skin.light]:[skin.deep,skin.shadow,skin.tone,skin.deep]),2.35)
+    const tone=gradient(...a(12,-18),...a(12,18),near?
+      [skin.deep,skin.mid,skin.tone,skin.light]:[skin.deep,skin.shadow,skin.tone,skin.deep])
+    fill(path,tone,2.35)
+    // Let the near deltoid flow into the collarbone in the resting pose.
+    if(near&&model.suit<2&&raised<.34){
+      at(...shoulder,0,()=>{
+        ctx.globalAlpha=1-raised/.34
+        const local=(x,y)=>along([0,0],upper,x,y)
+        fill('M-8 -14Q-5 -20 11 -18Q18 -8 10 5L-3 7Z',
+          gradient(...local(12,-18),...local(12,18),[skin.deep,skin.mid,skin.tone,skin.light]))
+        line('M-15 -9Q-9 -20 9 -18','#130f21',2.2)
+        line('M-11 -9Q-5 -16 5 -15',skin.rim,1.8)
+      })
+    }
     ctx.save();ctx.clip(new Path2D(path))
     fill('M'+a(5,-16)+'Q'+a(29,-5)+' '+a(43,-11)+'L'+a(55,-16)+'Z',skin.ink+'8c')
     fill('M'+b(-4,0)+'Q'+b(21,-16)+' '+w(4,-6)+'L'+w(2,8)+'Q'+b(12,14)+' '+b(-4,0),
@@ -91,16 +103,21 @@ export function paintArm(art,arm,pose,forearmOnly=false){
     }
     line('M'+a(44,-7)+'L'+a(52,-7),skin.deep,1.2)
     ctx.restore()
-    if(model.suit>=2)sleeve(art,path,a,b,w)
+    if(model.suit>=2)sleeve(art,path,a,b,w,side)
+    else if(near){
+      // A soft crease between the deltoid and triceps follows the humerus.
+      line('M'+a(17,-12)+'Q'+a(26,-8)+' '+a(37,-11),skin.deep+'bb',1.45)
+      fill('M'+a(12,13)+'Q'+a(34,8)+' '+a(47,12)+'L'+a(31,14)+'Z',skin.light+'b0')
+    }
   }
   if(forearmOnly && model.suit===3){
-    const cuff='M'+b(-3,-13)+'Q'+b(17,-16)+' '+w(1,-10)+'L'+w(1,10)+'Q'+b(17,17)+' '+b(-3,13)+'Q'+b(-18,1)+' '+b(-3,-13)+'Z'
-    sleeve(art,cuff,a,b,w)
+    const cuff='M'+b(-1,-13)+'Q'+b(14,-18)+' '+w(2,-11)+'L'+w(3,10)+'Q'+b(19,21)+' '+b(0,14)+'Q'+b(-13,10)+' '+b(-11,1)+'Q'+b(-9,-12)+' '+b(-1,-13)+'Z'
+    sleeve(art,cuff,a,b,w,side)
   }
   if(folded){
-    fill('M'+b(-3,-11)+'Q'+b(20,-16-4*size)+' '+w(1,-8)+'L'+w(1,8)+'Q'+b(22,15+4*size)+' '+b(0,11)+
+    fill('M'+b(-3,-11)+'Q'+b(20,-18-3*size)+' '+w(1,-8)+'L'+w(1,8)+'Q'+b(22,17+3*size)+' '+b(0,11)+
       'Q'+b(-20,4)+' '+b(-3,-11),gradient(...b(20,-11),...b(20,11),[skin.shadow,skin.tone,skin.light]))
-    line('M'+b(-3,-11)+'Q'+b(20,-16-4*size)+' '+w(1,-8)+'M'+w(1,8)+'Q'+b(22,15+4*size)+' '+b(5,11),'#130f21',2.2)
+    line('M'+b(-3,-11)+'Q'+b(20,-18-3*size)+' '+w(1,-8)+'M'+w(1,8)+'Q'+b(22,17+3*size)+' '+b(5,11),'#130f21',2.2)
     line('M'+b(3,9)+'Q'+b(13,11)+' '+b(29,9),light,2.1)
   }
   if(near&&raised>0&&model.suit<2){
@@ -121,7 +138,8 @@ export function paintArm(art,arm,pose,forearmOnly=false){
     return
   }
   if(arm.onHip&&raised<.34){
-    at(...wrist,near?turn-90:turn+131,()=>{
+    at(...wrist,near?turn-90:turn+133,()=>{
+      ctx.scale(.94,.97)
       if(!near)ctx.scale(-1,1)
       handOnHip(art)
     })

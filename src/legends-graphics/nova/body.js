@@ -10,25 +10,35 @@ export function paintLegs(art,pose){
   const calf=pose.build.calves
   for(const near of [false,true]){
     const x=near?-28:23
-    const ankle=near?[-46,-38,-31,-35][model.avatar]:[21,39,34,29][model.avatar]
+    const ankle=near?[-44,-40,-44,-42][model.avatar]:[23,41,28,25][model.avatar]
     const knee=x+hip*.57+(near?-4:3)*pose.bend
-    const k=345+y*.54
-    const d='M'+(knee-20)+' 308L'+(knee+21)+' 308Q'+(knee+17)+' '+k+' '+(knee+13)+' '+(k+11)+
-      'C'+(knee+13+5*calf)+' 391 '+(ankle+8+3*calf)+' 402 '+(ankle+10)+' 466L'+(ankle+14)+' 474L'+(ankle-13)+' 474Q'+
-      (ankle-9)+' 451 '+(ankle-16-2*calf)+' 412Q'+(ankle-22-5*calf)+' 382 '+(knee-19)+' '+(k+14)+'Z'
-    fill(d,gradient(knee-16,342,knee+19,365,[skin.light,skin.mid,skin.shade]),2.4)
-    fill('M'+(knee-17)+' 331L'+(knee+16)+' 331L'+(knee+13)+' '+(k+9)+
-      'Q'+(knee-2)+' '+(k+23)+' '+(knee-17)+' 340Z',skin.shadow)
+    const k=346+y*.54
+    // Two calf contours, tapering to a fixed Achilles and planted foot.
+    const outer=21+3.8*calf,inner=18+3.7*calf
+    const shin=knee+(ankle-knee)*.35
+    const l=shin-(near?outer:inner),r=shin+(near?inner:outer)
+    const d='M'+(knee-21)+' 308H'+(knee+21)+'Q'+(knee+19)+' '+k+' '+(knee+15)+' '+(k+11)+
+      'C'+(r+4)+' 382 '+(r+1)+' 396 '+(ankle+11)+' 432Q'+(ankle+9)+' 451 '+(ankle+11)+' 471L'+(ankle-12)+' 471Q'+
+      (ankle-10)+' 451 '+(ankle-12)+' 432C'+(l-2)+' 396 '+(l-4)+' 387 '+(knee-17)+' '+(k+9)+'Z'
+    fill(d,gradient(knee-17,340,knee+19,350,[skin.light,skin.mid,skin.shadow]),2.35)
+    art.ctx.save()
+    art.ctx.clip(new Path2D(d))
+    fill('M'+(knee-22)+' 330H'+(knee+22)+'L'+(knee+13)+' '+(k+9)+
+      'Q'+(knee-3)+' '+(k+23)+' '+(knee-21)+' 341Z',skin.shadow)
     at(knee,k,0,()=>{
-      fill('M-16 -13L9 -10L8 4L-1 10L-12 5Z',skin.tone)
+      fill('M-16 -14L11 -11L8 3L-2 10L-12 5Z',skin.tone)
       line('M-12 -7Q-5 -2 0 -5',skin.light,2.4)
-      line('M-13 9L-8 12',skin.shade,1.3)
+      line('M-13 9L-8 12M6 4L11 -3',skin.deep,1.3)
     })
-    line('M'+(knee-15)+' '+(k+16)+'Q'+(ankle-20-4*calf)+' 385 '+(ankle-12-calf)+' 419L'+(ankle-10)+' 440',skin.rim,2.1)
-    line('M'+(knee+8)+' '+(k+18)+'Q'+(ankle+5+3*calf)+' 407 '+(ankle+5)+' 456',skin.shade,3.3)
+    fill('M'+(knee+9)+' '+(k+11)+'Q'+(r-4)+' 378 '+(shin+4)+' 399L'+(ankle+4)+' 465L'+(ankle+21)+' 477L'+(r+12)+' 354Z',skin.deep+'92')
+    fill('M'+(knee-10)+' '+(k+15)+'Q'+(l-4)+' 394 '+(ankle-9)+' 431L'+(shin-4)+' 395Z',skin.tone)
+    line('M'+(knee-16)+' '+(k+15)+'Q'+(l-6)+' 388 '+(l+4)+' 415L'+(ankle-11)+' 444',skin.rim,2.1)
+    line('M'+(r-3)+' 382L'+(r-3)+' 395M'+(ankle+10)+' 433L'+(ankle+8)+' 444',skin.light,1.4)
+    art.ctx.restore()
     at(ankle,466,0,()=>{
       if(model.fins)return fin(art,near)
       if(near && wearsJammers(model))art.ctx.scale(-1,1)
+      if(near)art.ctx.scale(.9,1)
       const foot=near?'M-11 -5Q-11 0 -14 5L-13 17Q-14 28 -5 33L24 34Q37 33 31 25L19 12L10 0':
         'M-11 -4L-14 14Q-15 24 -7 25L4 25L24 32Q46 40 44 29L21 15L10 -1'
       fill(foot,gradient(-8,0,15,32,[skin.shadow,skin.mid,skin.tone]),2.4)
@@ -54,15 +64,15 @@ export function paintSuit(art,pose){
   const {ctx,at,fill,line,gradient,mesh,skin,model,cloth}=art
   const [ink,shade,mid,rim]=cloth
   const [x,y]=pose.hip
-  const thigh=pose.build.thighs
+  const thigh=pose.build.thighs+(model.build===1?.37:.16)
   at(x,y,0,()=>{
     const near=-28-x*.43-4*pose.bend,far=23-x*.43+3*pose.bend
     const short=model.suit===1
     const hem=(short?295:330)-y*.55
-    const bottom='M-37 210Q'+(-63-8*thigh)+' 244 '+(-52-4*thigh)+' 295L'+(near-20)+' '+(hem-3)+
-      'Q'+near+' '+(hem+2)+' '+(near+21)+' '+hem+
-      'Q'+(1+4*thigh)+' 286 7 267Q'+(6-4*thigh)+' 288 '+(far-18)+' '+hem+'Q'+(far+3)+' '+(hem+4)+' '+(far+21)+' '+hem+
-      'Q'+(58+9*thigh)+' 241 33 210Z'
+    const bottom='M-41 210C'+(-58-7*thigh)+' 237 '+(-63-7*thigh)+' 275 '+(near-22)+' '+(hem-1)+
+      'Q'+near+' '+(hem+3)+' '+(near+22)+' '+hem+
+      'Q'+(1+3*thigh)+' 298 4 269Q'+(4-3*thigh)+' 298 '+(far-19)+' '+hem+'Q'+(far+3)+' '+(hem+5)+' '+(far+23)+' '+hem+
+      'C'+(56+7*thigh)+' 285 '+(57+7*thigh)+' 242 35 210Z'
     if(short){
       for(const knee of [near,far]){
         at(knee,hem,0,()=>{
@@ -75,7 +85,9 @@ export function paintSuit(art,pose){
     ctx.save();ctx.clip(new Path2D(bottom))
     fill('M-48 200Q-17 230 7 267L-2 326L-14 313L-24 260Q-31 240 -48 238Z',ink)
     fill('M7 268Q30 245 37 206L46 264L33 316L15 324Z',shade)
-    fill('M-52 230Q-20 247 -18 333L-55 328Z',mid+'7a')
+    fill('M-57 232Q-21 245 -19 277Q-28 312 -20 333L-55 328Z',mid+'75')
+    fill('M9 269Q30 246 47 240Q31 260 30 277L14 327L7 321Z',mid+'68')
+    line('M-52 250Q-57 275 -50 308M49 259Q53 285 46 306',rim+'92',2.4)
     fill(bottom,mesh)
     print(art,false)
     if(model.pattern===3){
@@ -94,21 +106,25 @@ export function paintSuit(art,pose){
     at(0,0,0,()=>{
       // Let the shoulders tilt while the side seams stay aligned at the hips.
       ctx.transform(...pose.torso)
-      fill('M-18 83L10 82L12 104L32 114L26 139L-22 146L-32 112L-20 107Z',
-        gradient(-4,92,3,121,[skin.ink,skin.mid,skin.tone]))
-      line('M-29 110L-20 107L-18 83M10 82L12 104L23 109','#130f21',2.2)
-      fill('M-18 86L12 89L11 105L4 113L-17 103Z',skin.ink)
-      line('M-27 113L-22 111M9 112L14 110',skin.light,2)
+      // Carry the neck under the jaw even when the head turns or leans.
+      fill('M-14 74L9 72Q7 98 13 103L32 114L26 139L-22 146L-32 112L-19 106Q-13 103 -14 74Z',
+        gradient(-15,96,10,109,[skin.deep,skin.mid,skin.tone]))
+      line('M-29 110L-19 106Q-13 104 -14 74M9 72Q7 99 13 103L24 109','#130f21',2.1)
+      fill('M-14 74L8 78L9 97L4 101L-9 94L-13 98Z',skin.shade)
+      fill('M-12 94L-4 103L1 114L-6 109Z',skin.shadow)
+      line('M-19 108L-10 111M8 111L14 108',skin.light,1.6)
       if(model.suit>=2 || (model.suit===0&&wearsJammers(model)))return top(art,pose)
       // Blend the armpit into the rising arm without a seam across the joint.
-      fill('M-45 109L-26 109L-17 127L-26 153L-41 165L-47 129Z',
+      fill('M-45 109L-26 109L-17 127L-26 153L-39 165L-45 134Z',
         gradient(-38,109,-36,143,[skin.shadow+'00',skin.deep]))
-      line('M-41 165Q-44 152 -47 134','#130f21',1.8)
-      const upper='M-32 109L-23 108Q-8 126 8 126Q25 124 17 107L26 109Q50 132 43 165Q32 191 36 215L8 265Q-10 237 -42 217Q-28 192 -39 170Q-41 166 -38 163Q-16 139 -32 109Z'
+      line('M-39 164Q-43 152 -45 134','#130f21',1.8)
+      const upper='M-32 109L-23 108Q-8 126 8 126Q25 124 17 107L26 109Q50 132 43 165Q31 189 36 215L5 268Q-10 237 -42 217Q-28 192 -39 170Q-41 166 -38 163Q-16 139 -32 109Z'
       fill(upper,gradient(-45,152,45,158,[shade,shade,ink,shade,ink]),2.3)
       fill('M-43 165Q-22 150 -22 125L-10 160Q-7 178 16 168Q-14 192 7 239L-19 220L-29 182Z',ink)
       fill('M-19 120Q2 134 22 125L36 145Q5 142 -8 151Z',mid+'60')
       fill('M14 177Q28 175 39 164L34 195L35 213L13 247Z',shade)
+      fill('M-29 142Q-19 164 -4 160Q9 159 14 152Q30 164 42 150L39 167Q29 171 19 167Q8 163 0 170Q-23 181 -29 142Z',ink+'8a')
+      fill('M-33 213Q-21 192 -24 180L-13 212L-7 231Z',mid+'44')
       fill(upper,mesh)
       ctx.save()
       ctx.clip(new Path2D(upper))

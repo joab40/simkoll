@@ -2,8 +2,13 @@
 export function print({model,line,fill,cloth},upper){
   const [ink,,mid,rim]=cloth
   if(model.pattern===0){
-    line('M-34 124L-8 168L-30 170L-2 225M33 223L17 270L39 262L18 331',rim,4)
-    line('M-33 213L-19 260L-42 250L-22 306',mid,6)
+    if(!upper&&model.suit===2){
+      line('M-16 245L-41 279L-32 275L-43 314M43 248L27 280L36 276L17 327',rim,2.4)
+      line('M-42 291L-36 285M30 302L36 290','#e4fbff',1.8)
+    }else{
+      line('M-34 124L-8 168L-30 170L-2 225M33 223L17 270L39 262L18 331',rim,4)
+      line('M-33 213L-19 260L-42 250L-22 306',mid,6)
+    }
   }else if(model.pattern===1){
     for(let i=0;i<3;i++)line('M-56 '+(162+i*10)+'q26 -28 55 -5t57 -6M-59 '+(273+i*10)+'q26 -28 55 -5t57 -6',i===1?rim:mid,5)
   }else if(model.pattern===2){
@@ -48,7 +53,11 @@ export function top(art,pose){
   const {ctx,model,fill,gradient,cloth,jacket,line,at,mesh,skin}=art
   const [ink,shade,mid,rim]=cloth
   const jacketOn=model.suit===3
-  const torso='M-17 108Q-9 123 12 108L38 115Q51 132 46 153L38 189L41 221Q-3 228 -45 219Q-37 195 -46 158Q-52 131 -42 116Z'
+  const torso=model.suit===0?
+    'M-17 108Q-9 123 12 108L38 115Q51 132 46 153L38 189L41 221Q-3 228 -45 219Q-37 195 -46 158Q-52 131 -42 116Z':
+    jacketOn?
+      'M-21 102L13 101Q32 109 40 123Q41 134 34 174L39 214L41 224L38 232L39 246Q-2 251 -44 246L-45 235L-48 230Q-44 192 -46 167Q-53 132 -45 115Z':
+      'M-17 103Q-9 119 14 103Q48 109 45 131L42 157Q41 171 38 181L34 211L37 229L36 237L39 253Q-3 256 -45 251L-43 238L-46 233Q-39 202 -45 183Q-56 157 -51 134Q-52 115 -36 110Z'
   if(model.suit===0){
     fill(torso,gradient(-45,140,46,161,[skin.deep,skin.tone,skin.light,skin.mid]),2.4)
     line('M-32 120Q-16 128 0 126M14 126L28 123M-27 157Q4 168 28 158',skin.shadow,2.4)
@@ -61,44 +70,61 @@ export function top(art,pose){
     ['#acb8df','#f3f5ff','#fff','#b9ceee']:[ink,shade,shade,ink]),2.4)
   ctx.save();ctx.clip(new Path2D(torso))
   if(jacketOn){
-    fill('M-49 190L-16 206L-42 180L-23 191L-35 161L-10 190L-19 179L-23 149L-11 161L-10 133L-5 161L-15 194L-11 198L-13 207L-4 206L-40 221Z','#bcc6e5')
-    line('M-43 120L-19 122L1 142M38 116L17 124L7 142',jacket,9)
-    line('M-41 118L-19 121L-4 135','#fffcf6',2)
-    line('M-32 208L-23 178M34 206L29 181','#535778',2.2)
-    line('M4 111L7 217','#303653',3)
-    line('M7 139L8 149','#d7ad3d',4)
-    line('M-44 214Q0 223 42 215','#6b7294',1.6)
+    // The seams go under the sleeves and the cuffs end inside the pockets.
+    fill('M-49 151L-32 166L-27 192L-17 209L-29 201L-20 220L-8 228L-29 222L-45 236Z','#a1b0d7')
+    fill('M-40 143L-19 159L-13 185L-20 176L-17 198L-34 171ZM36 153L21 204L34 196L26 213L11 225L34 215L23 231L43 233Z','#d4dcf0')
+    fill('M-44 117L-9 134L-23 120L-9 145ZM34 127L29 149L37 140L39 154L43 118Z','#fff')
+    line('M-47 176Q-45 141 -32 122L1 143M47 176Q41 136 32 121L8 143',jacket,10)
+    line('M-39 154L-30 129L-7 141M31 130L39 153','#fff',1.8)
+    line('M-32 222L-22 186M34 224L28 189','#5b6681',3)
+    line('M-32 217L-24 185M31 221L26 189','#fff',1.5)
+    line('M-46 230Q-6 239 43 232','#8999ba',1.45)
+    line('M-46 241L39 243','#fff',2.2)
+    line('M5 116L8 187L5 220L6 247','#1b2840',3.3)
+    line('M7 139L9 190M8 211L7 225','#888fb8',1.25)
+    line('M6 140L7 151','#d7ad3d',3)
   }else{
     fill(torso,mesh)
-    print(art,true)
-    fill('M-47 144L-18 156L-39 155L-26 188L-15 195L-29 195L-19 208L-34 200L-34 218L-47 225Z',ink)
-    line('M-42 116L-20 110Q-3 137 15 110L40 117','#f4faff',3)
-    line('M-32 157Q-10 168 22 161M-19 208L19 192','#80b6fc56',2.5)
+    if(model.pattern!==0)print(art,true)
+    else fill('M-22 255L16 188L-3 194L32 150L10 188L26 183Z',mid+'44')
+    fill('M-49 145Q-30 162 -6 157L-11 177L-5 187L-18 180L-23 205L-31 187L-31 217L-24 209L-22 226L6 218L-30 244L-14 243L-31 255H-52Z',ink+'bb')
+    fill('M-32 128L-3 120L16 121L38 134L33 159Q20 167 -5 154Q-20 159 -32 152Z',mid+'29')
+    fill('M38 169L8 213L24 206L5 227L23 219L35 208ZM-40 229L-32 220L-32 228L-8 218L-23 233Z',mid+'39')
+    line('M-44 116L-21 106Q-6 129 16 106L39 116','#f4faff',3)
+    line('M-41 137L-33 118L-19 111M35 113Q27 123 31 145Q35 154 43 157','#a2d0fc',1.2)
+    line('M-30 159Q-12 165 -6 161M-19 239L12 221M10 233L31 223','#80b6fc60',2.5)
+    line('M-44 246Q3 251 39 248',ink,2.8)
   }
   ctx.restore()
   if(jacketOn){
+    fill('M-23 98L-15 93Q0 103 11 95L20 100L6 122Z','#16223b')
     fill('M-17 105L-26 96L-30 110L5 133Q-8 115 -17 105ZM15 103L21 99L27 111L5 133Z','#f3f8ff',2)
     line('M-24 101L-26 109L-8 121M19 104L21 110L15 115',jacket,3.8)
   }
-  at(11,135,-3,()=>flag(art))
+  at(jacketOn?14:7,jacketOn?144:133,-2,()=>flag(art))
 }
 
-export function sleeve({ctx,fill,line,gradient,model,cloth,jacket},path,a,b,w){
+export function sleeve({ctx,fill,line,gradient,model,cloth,jacket},path,a,b,w,side){
   const long=model.suit===3
+  const stripe=-side
   const [ink,shade,,rim]=cloth
-  const seam='M'+a(38,-24)+'Q'+a(44,0)+' '+a(38,24)
+  const seam='M'+a(38,-30)+'Q'+a(44,0)+' '+a(38,30)
   ctx.save()
-  if(!long)ctx.clip(new Path2D(seam+'L'+a(-30,25)+'L'+a(-30,-25)+'Z'))
+  if(!long)ctx.clip(new Path2D(seam+'L'+a(-30,30)+'L'+a(-30,-30)+'Z'))
   fill(path,gradient(...a(12,-18),...a(12,18),long?
     ['#a5accf','#f4f6ff','#fff','#ced6f2']:[ink,shade,shade,ink]),2.5)
   ctx.clip(new Path2D(path))
   if(long){
-    line('M'+a(-14,6)+'Q'+a(9,8)+' '+a(62,11)+'Q'+b(24,16)+' '+w(0,5),jacket,9)
+    fill('M'+b(4,-17)+'L'+b(13,-6)+'L'+b(14,-10)+'L'+b(21,-2)+'L'+b(18,-15)+'Z','#adbadd')
+    fill('M'+a(37,-23)+'L'+a(51,3)+'L'+a(44,-5)+'L'+a(45,0)+'Z','#aebbe2')
+    line('M'+a(-15,8*stripe)+'Q'+a(9,9*stripe)+' '+a(62,11*stripe)+'Q'+b(24,15*stripe)+' '+w(0,7*stripe),jacket,10)
+    fill('M'+a(24,-14)+'L'+a(49,-3)+'L'+a(44,-10)+'L'+a(56,-4)+'L'+a(60,-13)+'Z','#8492bf')
     line('M'+a(34,8)+'L'+a(46,-8)+'L'+a(38,-5)+'M'+b(16,12)+'L'+b(22,-12)+'M'+b(26,-15)+'L'+b(33,8),'#a4b2d8',3)
-    line('M'+w(-9,-16)+'L'+w(-9,16),'#232b4b',3)
+    line('M'+w(-9,-16)+'Q'+w(-7,1)+' '+w(-9,16),'#232b4b',2.4)
+    line('M'+w(-5,-16)+'L'+w(-5,16),'#eaf3ff',5)
   }else{
-    line('M'+a(-15,8)+'L'+a(43,13),'#f5faff',4)
-    line('M'+a(-11,3)+'L'+a(43,7),rim,2)
+    line('M'+a(-16,9*stripe)+'Q'+a(6,16*stripe)+' '+a(43,12*stripe),'#f5faff',4)
+    line('M'+a(-11,4*stripe)+'Q'+a(6,11*stripe)+' '+a(43,7*stripe),rim,1.4)
     line(seam,ink,6)
   }
   ctx.restore()
