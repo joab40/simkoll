@@ -82,26 +82,26 @@ button { cursor: pointer; }
 .feed-link { border: 0; background: transparent; color: var(--teal); font-size: 12px; font-weight: 700; }
 .menu-link { border: 0; background: transparent; color: var(--teal); font-size: 12px; font-weight: 700; }
 .text-button { border: 0; background: transparent; color: var(--muted); font-size: 13px; }
-/* Shared accents for the swimmer's home, weekly schedule and diary. */
-:is(.home, .swimmer-planning, .training-diary-page) {
+/* Shared accents for the swimmer's home, weekly schedule, goals and diary. */
+:is(.home, .swimmer-planning, .training-diary-page, .swimmer-goals) {
   --swimmer-accent: var(--teal);
   --swimmer-tint: #e2f4ee;
   --swimmer-line: #c8dfda;
   --swimmer-surface: #f5fcf9;
 }
-:is(.home, .swimmer-planning, .training-diary-page).theme-christmas {
+:is(.home, .swimmer-planning, .training-diary-page, .swimmer-goals).theme-christmas {
   --swimmer-accent: #93263d;
   --swimmer-tint: #f9dedb;
   --swimmer-line: #e9c9c4;
   --swimmer-surface: #fff3ef;
 }
-:is(.home, .swimmer-planning, .training-diary-page).theme-snow {
+:is(.home, .swimmer-planning, .training-diary-page, .swimmer-goals).theme-snow {
   --swimmer-accent: #22637e;
   --swimmer-tint: #dff1fa;
   --swimmer-line: #c6dfe9;
   --swimmer-surface: #f4fbff;
 }
-:is(.home, .swimmer-planning, .training-diary-page).theme-halloween {
+:is(.home, .swimmer-planning, .training-diary-page, .swimmer-goals).theme-halloween {
   --swimmer-accent: #903e13;
   --swimmer-tint: #ffe4c5;
   --swimmer-line: #e5c8ad;
@@ -731,17 +731,11 @@ button { cursor: pointer; }
 .goals-page { min-height: calc(100vh - 72px); position: relative; background: #eff6f4; padding: 75px max(20px, calc((100vw - 850px) / 2)); }
 .goals-page > .back-button { position: absolute; top: 18px; left: max(5px, calc((100vw - 920px) / 2)); }
 .goals-content > h1 { font-size: clamp(38px, 6vw, 52px); }
-.goal-list { display: grid; gap: 12px; }
-.goal-card { background: var(--paper); border: 1px solid #dbe6e3; border-radius: 18px; }
-.goal-card { padding: 23px; }
-.goal-card > header { display: flex; justify-content: space-between; align-items: center; }
-.goal-card > header > small { color: var(--muted); }
 .goal-status { border-radius: 14px; padding: 5px 9px; background: #e5efec; color: var(--teal); font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
 .goal-status.complete { background: #e8f4c3; color: #526b10; }
 .goal-status.paused { background: #f1ece2; color: #78694e; }
 .goal-status.archived { background: #e7ecea; color: #4a6368; }
-.goal-card h2 { margin: 20px 0 8px; }
-.goal-card > p, .coach-goal-content > p { color: #52666a; line-height: 1.55; }
+.coach-goal-content > p { color: #52666a; line-height: 1.55; }
 .next-step { background: #e9f4f1; border-left: 3px solid var(--aqua); border-radius: 8px; padding: 11px 13px; display: flex; flex-direction: column; }
 .next-step strong { color: var(--teal); font-size: 10px; text-transform: uppercase; letter-spacing: .08em; margin-bottom: 3px; }
 .goal-timeline { border-top: 1px solid #e0e9e7; margin-top: 17px; padding-top: 8px; }
@@ -751,9 +745,6 @@ button { cursor: pointer; }
 .goal-timeline p strong { font-size: 11px; }
 .goal-timeline p strong b { color: var(--teal); margin-left: 4px; }
 .goal-timeline p small { color: #52666a; margin-top: 2px; }
-.reflection-box { display: flex; gap: 7px; margin-top: 15px; }
-.reflection-box input { flex: 1; min-width: 0; border: 1px solid #d5e1de; border-radius: 10px; padding: 10px 12px; }
-.reflection-box button { border: 0; background: var(--lime); border-radius: 10px; padding: 0 15px; font-weight: 700; }
 .primary-button.small { min-height: 46px; }
 .primary-button.small { box-shadow: 0 4px 0 #91b832, 0 7px 14px rgba(16,45,55,.12); transition: transform .08s ease, box-shadow .08s ease, background .15s ease; }
 .primary-button.small:active { transform: translateY(3px); box-shadow: 0 1px 0 #91b832, 0 3px 8px rgba(16,45,55,.1); }
@@ -1604,7 +1595,6 @@ button { cursor: pointer; }
 .swimmer-development-goal-image .goal-analysis-image { margin: 0; }
 .swimmer-development-goal-image .goal-analysis-image img { max-height: 170px; }
 .swimmer-development-goal-image .goal-analysis-image figcaption { font-size: 9px; }
-.development-guidance { margin: -3px 0 16px; color: var(--muted); font-size: 13px; line-height: 1.5; }
 .swimmer-development-goals-empty { display: grid !important; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; min-height: 58px !important; padding: 10px 12px; text-align: left; }
 .swimmer-development-goals-empty > span:first-child { font-size: 23px; }
 .swimmer-development-goals-empty > span:nth-child(2) { display: grid; gap: 2px; }
@@ -1620,8 +1610,6 @@ button { cursor: pointer; }
 .swimmer-previous-goals button small { color: var(--muted); font-size: 9px; }
 .swimmer-previous-goals button > span:last-child { color: var(--teal); }
 .goal-compliance > form { display: none; }
-.season-goal-section .season-form { display: none; }
-.season-goal-section:has(.season-form)::after { content: 'Tränaren sätter simmålet i dialog med dig.'; display: block; margin-top: 12px; color: var(--muted); font-size: 12px; }
 .swimmer-stats > div { background: #edf5f2; border-radius: 10px; padding: 10px; display: flex; flex-direction: column; }
 .swimmer-stats small { color: var(--muted); font-size: 10px; }
 .swimmer-details { border-top: 1px solid #e0eae7; margin: 0 0 15px; padding-top: 12px; }
@@ -1707,11 +1695,11 @@ button { cursor: pointer; }
 @media (max-width: 600px) { .daily-progress-card { align-items: flex-start; flex-direction: column; } .daily-progress-actions { justify-content: space-between; width: 100%; } }
 @media (max-width: 600px) { .editor-import-actions { justify-content: flex-start; } .workout-picker-criteria { grid-template-columns: 1fr; } }
 
-.weekly-card, .season-goal-section, .assigned-programs, .development-section { background: var(--paper); border: 1px solid #dbe6e3; border-radius: 20px; padding: 24px; margin-top: 14px; }
+.weekly-card, .assigned-programs { background: var(--paper); border: 1px solid #dbe6e3; border-radius: 20px; padding: 24px; margin-top: 14px; }
 .weekly-card { display: flex; align-items: center; gap: 18px; cursor: pointer; text-align: left; width: 100%; color: var(--ink); }
 .weekly-card > span { font-size: 34px; }
 .weekly-card > div { flex: 1; display: flex; flex-direction: column; }
-.weekly-card small, .season-active small, .program-goal span { color: var(--muted); }
+.weekly-card small { color: var(--muted); }
 .weekly-card > b { font: 800 22px 'Manrope'; color: var(--teal); }
 .session-dots { display: flex; gap: 6px; margin: 12px 0; flex-wrap: wrap; }
 .session-dots i { width: 21px; height: 8px; border-radius: 5px; background: #dbe7e4; }
@@ -1774,17 +1762,13 @@ button { cursor: pointer; }
 .cheer-message { display: grid; grid-template-columns: 28px 1fr auto; align-items: center; gap: 8px; background: #f5f8dc; border-radius: 11px; padding: 12px; margin-top: 9px; }
 .cheer-message button { border: 0; background: transparent; font-size: 18px; }
 .section-title { display: flex; justify-content: space-between; align-items: end; gap: 15px; }
-.section-title h2, .assigned-programs h2, .development-section h2 { margin: 0 0 16px; }
+.section-title h2, .assigned-programs h2 { margin: 0 0 16px; }
 .section-title > span { color: var(--teal); font-weight: 700; }
-.season-active { display: grid; grid-template-columns: 120px 1fr; gap: 22px; align-items: center; background: #eef6f3; border-radius: 16px; padding: 20px; }
-.big-session-count { display: flex; flex-direction: column; align-items: center; border-right: 1px solid #d3e2de; }
-.big-session-count strong { font: 800 42px 'Manrope'; color: var(--teal); }
-.season-form, .program-form-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 13px; }
-.season-form label, .program-form label { display: flex; flex-direction: column; gap: 6px; font-size: 11px; font-weight: 700; }
-.season-form .wide, .program-form-grid .wide { grid-column: 1 / -1; }
-.season-form input, .season-form textarea, .program-form input, .program-form textarea, .program-form select, .new-program-goal input, .new-program-goal select, .review-goal input { border: 1.5px solid #d6e2df; border-radius: 10px; background: white; padding: 10px 11px; outline: 0; }
-.season-form textarea, .program-form textarea { resize: vertical; min-height: 80px; }
-.season-form button { grid-column: 2; }
+.program-form-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 13px; }
+.program-form label { display: flex; flex-direction: column; gap: 6px; font-size: 11px; font-weight: 700; }
+.program-form-grid .wide { grid-column: 1 / -1; }
+.program-form input, .program-form textarea, .program-form select, .new-program-goal input, .new-program-goal select, .review-goal input { border: 1.5px solid #d6e2df; border-radius: 10px; background: white; padding: 10px 11px; outline: 0; }
+.program-form textarea { resize: vertical; min-height: 80px; }
 .assigned-programs > article, .coach-program-list > article { border-top: 1px solid #dfe9e6; padding: 20px 0; }
 .assigned-programs article > header, .coach-program-list article > header { display: flex; align-items: center; gap: 11px; }
 .assigned-programs article > header > span, .coach-program-list article > header > span { font-size: 30px; }
@@ -1813,9 +1797,6 @@ button { cursor: pointer; }
 .strength-full-content { margin-top: 14px; }
 .strength-full-content pre { margin: 8px 0 0; max-height: 260px; overflow: auto; }
 @media (max-width: 640px) { .strength-pass-picker { grid-template-columns: 1fr; } .strength-exercise-list label { align-items: flex-start; } .strength-exercise-list input { width: 92px; } }
-.program-goal { background: #f4f7e7; border-radius: 12px; padding: 14px; margin-top: 13px; }
-.program-goal p { margin: 6px 0; }
-.program-goal button { display: block; margin-top: 10px; border: 0; border-radius: 8px; padding: 9px 11px; background: var(--lime); font-weight: 700; }
 .coach-programs { display: grid; gap: 14px; }
 .coach-programs > .period-heading { margin-bottom: 0; }
 .strength-page-heading > span { display: grid; place-items: center; width: 58px; height: 58px; border-radius: 18px; background: linear-gradient(135deg, #dff1eb, #eff8cd); font-size: 31px; }
@@ -2343,10 +2324,8 @@ button { cursor: pointer; }
   .workout-meta-fields { grid-template-columns: 1fr; }
   .editor-actions { flex-wrap: wrap; }
   .app-meta { flex-wrap: wrap; gap: 7px 14px; }
-  .season-active { grid-template-columns: 1fr; }
-  .big-session-count { border-right: 0; border-bottom: 1px solid #d3e2de; padding-bottom: 14px; }
-  .season-form, .program-form-grid, .season-overview > div, .coach-program-list { grid-template-columns: 1fr; }
-  .season-form .wide, .program-form-grid .wide, .season-form button { grid-column: 1; }
+  .program-form-grid, .season-overview > div, .coach-program-list { grid-template-columns: 1fr; }
+  .program-form-grid .wide { grid-column: 1; }
   .new-program-goal, .review-goal { grid-template-columns: 1fr; }
   .meeting-stats, .meeting-ratings > div { grid-template-columns: repeat(2, 1fr); }
   .audit-stats { grid-template-columns: 1fr; }

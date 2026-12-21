@@ -195,15 +195,6 @@
 .diary-totals div + div { border-left: 1px solid var(--line); }
 .diary-totals strong { font-size: clamp(18px, 3.8vw, 24px); color: var(--accent); }
 .diary-totals small { grid-column: 1 / -1; color: var(--muted); margin: 10px 0 0; font-size: 12px; }
-.diary-nav {
-  display: grid; grid-template-columns: 1fr 1fr 1.1fr; margin: 16px 0 12px;
-  background: var(--tint); padding: 4px; border-radius: 16px; scroll-margin-top: 12px;
-}
-.diary-nav button {
-  background: transparent; padding: 8px 2px; border: 0; min-height: 44px; border-radius: 13px;
-  color: var(--accent); font-size: clamp(13px, 3.4vw, 15px); font-weight: 750;
-}
-.diary-nav [aria-pressed=true] { color: white; background: var(--accent); box-shadow: 0 2px 6px #103d3c1a; }
 .diary-tools, .diary-selection { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; }
 .diary-tools button[aria-expanded=true], .diary-heading button:hover, .diary-tools button:hover { border-color: var(--accent); }
 .diary-tools svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; }

@@ -1,0 +1,124 @@
+.swimmer-goals {
+  --gutter: clamp(14px, 3vw, 22px);
+  --line: var(--swimmer-line);
+  --accent: var(--swimmer-accent);
+  width: min(100% - 32px, 920px); margin: 0 auto; padding: 12px 0 42px;
+  overflow-wrap: anywhere;
+}
+.swimmer-goals :is(button, summary, textarea, input):focus-visible {
+  outline: 3px solid var(--accent); outline-offset: 3px;
+}
+.swimmer-goals .schedule-heading h1 { font-size: clamp(24px, 4vw, 32px); line-height: 1.24; margin: 0; }
+.swimmer-goals h2 { font-size: 17px; margin: 0; line-height: 1.3; }
+.swimmer-goals .swimmer-tabs { grid-template-columns: 1.1fr 1fr 1.1fr; }
+.swimmer-goals .swimmer-tabs button { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 5px; }
+.swimmer-goals .swimmer-tabs span {
+  font-size: 12px; line-height: 20px; min-width: 20px; padding: 0 4px; background: #ffffffb3;
+  color: var(--accent); border-radius: 999px;
+}
+.swimmer-goals .swimmer-tabs [aria-pressed=true] span { background: #ffffff24; color: white; }
+.goal-week { padding: var(--gutter); border-top: 1px solid var(--line); }
+.goal-week header, .goal-progress, .goal-reply > div, .goal-message > div {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+}
+.goal-week header span, .goal-week p, .goal-empty p, .goal-help p, .goal-notice {
+  font-size: 14px; color: var(--muted); line-height: 1.5; margin: 0;
+}
+.goal-week p, .goal-empty p, .goal-help p { margin-top: 6px; }
+.goal-week details { margin-top: 6px; font-size: 14px; }
+.goal-week details:not([open]) { margin-bottom: -10px; }
+.goal-week details > summary, .goal-messages summary {
+  cursor: pointer; color: var(--accent); font-weight: 700; padding: 12px 0; min-height: 44px;
+}
+.goal-progress {
+  display: grid; grid-template-columns: 6em minmax(0, 1fr) 7em;
+  font-size: 14px; font-weight: 600; margin-top: 12px;
+}
+.goal-progress strong { grid-column: 3; font-variant-numeric: tabular-nums; color: var(--accent); text-align: right; }
+.goal-meter { height: 8px; border-radius: 10px; background: var(--swimmer-tint); }
+.goal-meter i { display: block; height: 100%; background: var(--accent); border-radius: inherit; }
+.swimmer-goal-card, .goal-empty, .goal-help {
+  margin-bottom: 12px; border-radius: 18px; background: white; border: 1px solid var(--line);
+  box-shadow: 0 4px 14px #103d3c06;
+}
+.goal-empty, .goal-help, .goal-notice { padding: var(--gutter); }
+.goal-notice button { color: var(--accent); font-weight: 700; background: none; border: none; min-height: 44px; }
+.swimmer-goal-card > summary {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center;
+  gap: 9px; cursor: pointer; list-style: none; border-radius: inherit; padding: var(--gutter);
+}
+.swimmer-goal-card > summary::-webkit-details-marker { display: none; }
+.swimmer-goal-card > summary::after {
+  content: ''; grid-area: 1 / 2; width: 9px; height: 9px; border-right: 2px solid; border-bottom: 2px solid;
+  transform: rotate(45deg); color: var(--accent); margin: -4px 4px 0 0;
+}
+.swimmer-goal-card[open] > summary::after { transform: rotate(225deg); margin-top: 4px; }
+.swimmer-goal-card[open], .swimmer-goal-card:has(> summary:hover) { border-color: var(--accent); }
+.goal-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; font-size: 13px; color: var(--muted); }
+.goal-meta .goal-status, .goal-meta > b {
+  font-size: 12px; font-weight: 750; padding: 4px 10px; border-radius: 18px; letter-spacing: 0; text-transform: none;
+}
+.goal-meta .goal-status:is(.active, .planned) { background: var(--swimmer-tint); color: var(--accent); }
+.goal-meta > b { background: var(--accent); color: white; }
+.goal-name, .goal-step, .goal-card-action { grid-column: 1 / -1; }
+.goal-name { font: 800 clamp(18px, 3vw, 21px)/1.32 'Manrope', sans-serif; letter-spacing: -.025em; }
+.goal-step {
+  display: grid; gap: 3px; padding: 10px 12px; background: var(--swimmer-surface);
+  border-left: 3px solid var(--accent); border-radius: 4px 12px 12px 4px; font-size: 15px; line-height: 1.45;
+}
+.goal-step b, .goal-card-action { font-weight: 750; color: var(--accent); font-size: 14px; }
+.goal-step span, .swimmer-goal-body > p, .goal-message p { white-space: pre-wrap; }
+.swimmer-goal-card:not([open]) .goal-step span {
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.goal-card-action span, .goal-reply small { color: var(--muted); font-weight: 500; }
+.swimmer-goal-body { padding: 0 var(--gutter) var(--gutter); font-size: 15px; line-height: 1.5; }
+.swimmer-goal-body > p { margin: 0 0 14px; }
+.goal-messages { border-top: 1px solid var(--line); padding-top: 4px; }
+.goal-messages summary { font-size: 14px; }
+.goal-message { margin: 8px 0; padding: 12px 14px; border-radius: 12px; background: var(--swimmer-surface); }
+.goal-message > div { justify-content: flex-start; font-size: 13px; color: var(--accent); }
+.goal-message time { margin-left: auto; font-size: 12px; color: var(--muted); }
+.goal-message p, .goal-reply p { margin: 5px 0 0; }
+.goal-reply { margin-top: 16px; }
+.goal-reply label { display: grid; gap: 7px; font-size: 14px; font-weight: 700; }
+.goal-reply label span { font-size: 13px; font-weight: 400; color: var(--muted); }
+.goal-reply textarea {
+  width: 100%; min-width: 0; padding: 12px; border: 1px solid var(--line); border-radius: 12px;
+  font: inherit; font-size: 16px; font-weight: 400; resize: vertical; color: var(--ink);
+}
+.goal-reply > div { margin-top: 10px; }
+.swimmer-goals .primary-button {
+  background: var(--accent); box-shadow: none; color: white; white-space: normal;
+  padding: 10px 16px; min-height: 44px; font-size: 15px;
+}
+.swimmer-goals .primary-button:hover:not(:disabled) { background: var(--accent); filter: brightness(.92); }
+.swimmer-goals .primary-button:disabled {
+  transform: none; background: var(--swimmer-tint); color: var(--accent); opacity: 1; cursor: not-allowed;
+}
+.swimmer-goals [role=alert] { color: #902a39; }
+.swimmer-program-goal { margin: 14px 0; padding: 14px; background: var(--swimmer-surface); border-radius: 14px; }
+.swimmer-program-goal p { margin: 6px 0; }
+.swimmer-goals :is(.strength-program-runner, .dryland-exercises article) { background: var(--swimmer-surface); border-color: var(--line); }
+.swimmer-goals :is(.dryland-note, .dryland-status) { background: var(--swimmer-surface); color: var(--accent); }
+.swimmer-goals .dryland-runner input[type=checkbox] { accent-color: var(--accent); }
+.swimmer-goals .strength-pass-form-heading { flex-wrap: wrap; }
+.swimmer-goals :is(.strength-exercise-list input, .strength-notes-field textarea) { font-size: 16px; max-width: 100%; }
+.swimmer-goals .strength-pass-picker button.completed { color: var(--accent); background: var(--swimmer-tint); }
+.swimmer-goals :is(.strength-pass-picker button, .strength-exercise-list label, .strength-program-runner input,
+  .strength-pass-form, .dryland-pass-form input, .dryland-pass-form textarea, .strength-notes-field textarea) { border-color: var(--line); }
+.swimmer-goals .strength-pass-form-heading .eyebrow { color: var(--accent); }
+.swimmer-goals .strength-pass-picker button.selected { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.swimmer-goals :is(.strength-full-content, .dryland-pass-form) pre { white-space: pre-wrap; font: inherit; }
+@media (max-width: 640px) {
+  .swimmer-goals { padding-top: 2px; }
+  .swimmer-goals .strength-program-runner { padding: 10px; }
+  .swimmer-goals .strength-exercise-list label { flex-direction: column; align-items: stretch; }
+  .swimmer-goals .strength-exercise-list input { width: 100%; }
+  .swimmer-goals :is(.strength-program-runner, .dryland-runner) .primary-button { width: 100%; }
+}
+@media (max-width: 370px) {
+  .goal-progress { font-size: 13px; gap: 5px; }
+  .swimmer-goals .swimmer-tabs button { gap: 3px; font-size: 12px; }
+  .goal-reply .primary-button { flex: 1; }
+}

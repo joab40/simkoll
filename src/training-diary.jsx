@@ -320,7 +320,7 @@ export default function TrainingDiary({ code, request, onBack, onGoals, initialS
       {periodOpen && <DiaryPeriod draft={draft} onPreset={(value) => changeRange(presetRange(value, today))} onDraft={setDraft} onSubmit={() => changeRange(draft)} />}
       {current && data.entries.length > 0 && <DiaryTotals current={current} />}
     </header>
-    <div className="diary-nav" ref={navigation} role="group" aria-label="Visa i dagboken">
+    <div className="swimmer-tabs" ref={navigation} role="group" aria-label="Visa i dagboken">
       {[['history', 'Mina pass'], ['times', 'Mina tider'], ['development', 'Utveckling']].map(([key, label]) =>
         <button type="button" key={key} aria-pressed={view === key} onClick={() => switchView(key)}>{label}</button>)}
     </div>

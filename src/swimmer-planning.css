@@ -1,6 +1,6 @@
-.app-shell:has(> :is(.swimmer-planning, .training-diary-page).theme-christmas) { background: #fff8f4; }
-.app-shell:has(> :is(.swimmer-planning, .training-diary-page).theme-snow) { background: #f4faff; }
-.app-shell:has(> :is(.swimmer-planning, .training-diary-page).theme-halloween) { background: #fff8ef; }
+.app-shell:has(> :is(.swimmer-planning, .training-diary-page, .swimmer-goals).theme-christmas) { background: #fff8f4; }
+.app-shell:has(> :is(.swimmer-planning, .training-diary-page, .swimmer-goals).theme-snow) { background: #f4faff; }
+.app-shell:has(> :is(.swimmer-planning, .training-diary-page, .swimmer-goals).theme-halloween) { background: #fff8ef; }
 
 .swimmer-planning {
   --gutter: clamp(16px, 3vw, 24px);
@@ -13,6 +13,16 @@
   outline: 3px solid var(--swimmer-accent);
   outline-offset: 3px;
 }
+.swimmer-tabs {
+  display: grid; grid-template-columns: 1fr 1fr 1.1fr; margin: 16px 0 12px;
+  background: var(--swimmer-tint); padding: 4px; border-radius: 16px; scroll-margin-top: 12px;
+}
+.swimmer-tabs button {
+  background: transparent; padding: 8px 2px; border: 0; min-height: 44px; border-radius: 13px;
+  color: var(--swimmer-accent); font-size: clamp(13px, 3.4vw, 15px); font-weight: 750;
+}
+.swimmer-tabs [aria-pressed=true] { color: white; background: var(--swimmer-accent); box-shadow: 0 2px 6px #103d3c1a; }
+
 .schedule-links, .schedule-heading, .schedule-controls, .schedule-title, .schedule-empty, .schedule-meta,
 .swimmer-planning-list .planning-day-heading { display: flex; align-items: center; gap: 10px; }
 .schedule-links, .schedule-heading { justify-content: space-between; }

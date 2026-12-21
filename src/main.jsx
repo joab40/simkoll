@@ -76,7 +76,8 @@ import { latestSwimmerComment } from './swimmer-card-focus.js'
 import { strengthPasses, strengthExercises } from '../shared/strength-program.js'
 import { indexRowsBy } from '../shared/index-rows.js'
 import { programKind } from '../shared/program-kind.js'
-import DrylandProgramPage, { DrylandProgramRunner, DrylandHistory } from './dryland-program.jsx'
+import MyGoals, { GOAL_STATUS } from './swimmer-goals.jsx'
+import DrylandProgramPage, { DrylandHistory } from './dryland-program.jsx'
 import ProgramManagementCard from './program-management-card.jsx'
 import WorkoutOccasionChoice from './workout-occasion-choice.jsx'
 import { clearOccasionTarget, hasOccasionTarget, occasionValidationKey } from '../shared/workout-occasion-selection.js'
@@ -750,7 +751,8 @@ function App() {
         setScreen(historicalCheckin && !fromWorkoutFollowUp.current ? 'checkin-history' : 'home')
         fromWorkoutFollowUp.current = false
       }} />}
-      {screen === 'goals' && <MyGoals code={auth.code} onTrainingChange={setTraining} onBack={() => setScreen('home')} />}
+      {screen === 'goals' && <MyGoals code={auth.code} profileId={profile?.id} theme={swimmerThemesEnabled ? swimmerTheme : 'none'}
+        StrengthRunner={StrengthProgramRunner} onTrainingChange={setTraining} setNewGoals={setNewDevelopmentGoals} onBack={() => setScreen('home')} />}
       {screen === 'strength-program' && <StrengthProgramPage code={auth.code} onTrainingChange={setTraining} onBack={() => setScreen('home')} />}
       {screen === 'dryland-program' && <DrylandProgramPage code={auth.code} onTrainingChange={setTraining} onBack={() => setScreen('home')} />}
       {screen === 'profile' && profile && <MyProfile meetsEnabled={meetsEnabled} key={profile.id} competitionResultsEnabled={competitionResultsEnabled} talksEnabled={talksEnabled} seasonGoal={currentSeasonGoal(training)} onGoals={() => setScreen('goals')} profile={profile} flightRecord={<FlightRecordProfileSetting flight={flight} />} points={points} code={auth.code} onProfileChange={setProfile} onBack={() => setScreen('home')} onDiary={() => setScreen('training-diary')} onOpenTalk={(talkId) => { setSelectedDevelopmentTalkId(talkId); setScreen('talks') }} onProfileLogout={async () => {
@@ -2517,8 +2519,6 @@ function formatFeedDate(value) {
   return isToday ? `Idag ${date.toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' })}` : date.toLocaleDateString('sv-SE', { day: 'numeric', month: 'short' })
 }
 
-const GOAL_STATUS = { planned: 'Planerat', active: 'Pågår', paused: 'Pausat', complete: 'Klart' }
-
 function strengthResultPlaceholder(name) {
   const value = String(name || '').toLowerCase()
   if (value.includes('planka') || value.includes('håll') || value.includes('rygglyft')) return 't.ex. 30 sek'
@@ -2560,69 +2560,6 @@ function StrengthProgramPage({ code, onTrainingChange, onBack }) {
   useEffect(() => { load().catch(() => setLoading(false)) }, [code])
   const assignment = training?.assignments?.find((item) => item.program?.type === 'strength')
   return <div className="goals-page strength-program-page"><button className="back-button" onClick={onBack}>← Tillbaka</button><div className="goals-content"><p className="eyebrow">Från tränarna</p><h1>Mitt styrkeprogram 🏋️</h1>{loading ? <p className="empty">Hämtar programmet…</p> : assignment ? <section className="assigned-programs"><article><header><span>🏋️</span><div><strong>{assignment.program.title}</strong><small>Styrketräning</small></div></header><p>{assignment.program.description}</p><StrengthProgramRunner assignment={assignment} logs={training.strengthLogs || []} code={code} onSaved={load} /></article></section> : <p className="empty">Du har inget aktivt styrkeprogram just nu.</p>}</div></div>
-}
-
-function MyGoals({ code, onTrainingChange, onBack }) {
-  const [goals, setGoals] = useState(null)
-  const [training, setTraining] = useState(null)
-  const [goalError, setGoalError] = useState(false)
-  const [trainingError, setTrainingError] = useState(false)
-  const [reflection, setReflection] = useState({})
-  const [sendingReflection, setSendingReflection] = useState('')
-  const [seasonForm, setSeasonForm] = useState({ title: 'Mitt höstmål', target: 4, startDate: localDateValue(), endDate: `${new Date().getFullYear()}-12-20`, reflection: '' })
-  const loadGoals = async (signal) => {
-    setGoalError(false)
-    try {
-      const data = await apiRequest('/api/goals', code, { signal })
-      if (signal?.aborted) return
-      const unseenIds = data.goals.filter(goal => !goal.swimmerSeenAt && goal.status !== 'complete').map(goal => goal.id)
-      setGoals(data.goals)
-      if (unseenIds.length) apiRequest('/api/goals', code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'mark-viewed', goalIds: unseenIds }) }).catch(() => {})
-    } catch { if (!signal?.aborted) setGoalError(true) }
-  }
-  const loadTraining = async (signal) => {
-    setTrainingError(false)
-    try {
-      const data = await apiRequest('/api/training', code, { signal })
-      if (signal?.aborted) return
-      setTraining(data)
-      onTrainingChange(data)
-    } catch { if (!signal?.aborted) setTrainingError(true) }
-  }
-  useEffect(() => {
-    const controller = new AbortController()
-    loadGoals(controller.signal)
-    loadTraining(controller.signal)
-    return () => controller.abort()
-  }, [code])
-  const addReflection = async (goalId) => {
-    const content = String(reflection[goalId] || '').trim()
-    if (!content || sendingReflection) return
-    setSendingReflection(goalId)
-    try {
-      await apiRequest('/api/goals', code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ goalId, content }) })
-      setReflection({ ...reflection, [goalId]: '' }); await loadGoals()
-    } catch (error) { window.alert(error.message) } finally { setSendingReflection('') }
-  }
-  const saveSeasonGoal = async (event) => {
-    event.preventDefault()
-    try { await apiRequest('/api/training', code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'season-goal', ...seasonForm, target: Number(seasonForm.target) }) }); await loadTraining() } catch (error) { window.alert(error.message) }
-  }
-  const completeProgram = async (assignment) => {
-    try { await apiRequest('/api/training', code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'complete-program', assignmentId: assignment.id, programType: assignment.program.type }) }); await loadTraining() } catch (error) { window.alert(error.message) }
-  }
-  const submitProgramGoal = async (goalId) => {
-    try { await apiRequest('/api/training', code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'submit-program-goal', goalId }) }); await loadTraining() } catch (error) { window.alert(error.message) }
-  }
-  const activeSeason = currentSeasonGoal(training)
-  const weekCount = currentWeekSwims(training)
-  return <div className="goals-page"><button className="back-button" onClick={onBack}>← Tillbaka</button><div className="goals-content"><p className="eyebrow">Ditt ansvar · din utveckling</p><h1>Min träning och mina mål</h1>{trainingError ? <p role="alert">Kunde inte hämta terminsmål och träningsprogram. <button className="text-button" onClick={() => loadTraining()}>Försök igen</button></p> : !training ? <p role="status">Hämtar träning…</p> : <>
-    <section className="season-goal-section"><div className="section-title"><div><p className="eyebrow">Simmål per vecka</p><h2>Mitt terminsmål</h2></div>{activeSeason && <span>{weekCount} / {activeSeason.target} den här veckan</span>}</div>{activeSeason ? <div className="season-active"><div className="big-session-count"><strong>{weekCount}</strong><span>av {activeSeason.target} simpass</span></div><div><h3>{activeSeason.title}</h3><p>Du har själv valt {activeSeason.target} pass per vecka.</p><div className="session-dots">{Array.from({ length: activeSeason.target }, (_, index) => <i className={index < weekCount ? 'done' : ''} key={index} />)}</div><small>{activeSeason.startDate} – {activeSeason.endDate}</small></div></div> : <form className="season-form" onSubmit={saveSeasonGoal}><label>Vad kallar du målet?<input required value={seasonForm.title} onChange={(event) => setSeasonForm({ ...seasonForm, title: event.target.value })} /></label><label>Antal simpass per vecka<input type="number" min="1" max="14" required value={seasonForm.target} onChange={(event) => setSeasonForm({ ...seasonForm, target: event.target.value })} /></label><label>Från<input type="date" required value={seasonForm.startDate} onChange={(event) => setSeasonForm({ ...seasonForm, startDate: event.target.value })} /></label><label>Till<input type="date" required value={seasonForm.endDate} onChange={(event) => setSeasonForm({ ...seasonForm, endDate: event.target.value })} /></label><label className="wide">Min tanke efter utvecklingssamtalet<textarea maxLength="1000" value={seasonForm.reflection} onChange={(event) => setSeasonForm({ ...seasonForm, reflection: event.target.value })} /></label><button className="primary-button">Spara mitt mål →</button></form>}</section>
-    <section className="assigned-programs"><p className="eyebrow">Från tränarna</p><h2>Mina program</h2>{training?.assignments?.length ? training.assignments.map((assignment) => { const programGoals = training.programGoals.filter((goal) => goal.assignmentId === assignment.id); return <article key={assignment.id}><header><span>{assignment.program.type === 'strength' ? '🏋️' : '🤸'}</span><div><strong>{assignment.program.title}</strong><small>{assignment.program.type === 'strength' ? 'Styrketräning' : 'Landträning'}</small></div></header><p>{assignment.program.description}</p>{assignment.program.type === 'strength' ? <StrengthProgramRunner assignment={assignment} logs={training.strengthLogs || []} code={code} onSaved={load} /> : <DrylandProgramRunner assignment={assignment} logs={training.drylandLogs || []} sessions={training.sessions || []} code={code} onSaved={load} />}{programGoals.map((goal) => <div className="program-goal" key={goal.id}><strong>🎯 {goal.title} · {goal.rewardPoints} poäng</strong><p>{goal.description}</p><span>{goal.status === 'approved' ? `Godkänt! ${goal.coachFeedback}` : goal.status === 'submitted' ? 'Väntar på tränaren' : goal.status === 'continue' ? `Fortsätt jobba · ${goal.coachFeedback}` : ''}</span>{['active', 'continue'].includes(goal.status) && <button onClick={() => submitProgramGoal(goal.id)}>Redo för godkännande →</button>}</div>)}</article> }) : <p className="empty">Inga styrke- eller landträningsprogram ännu.</p>}</section>
-  </>}
-    {goalError ? <p role="alert">Kunde inte hämta dina utvecklingsmål. <button className="text-button" onClick={() => loadGoals()}>Försök igen</button></p> : !goals ? <p role="status">Hämtar mål…</p> : <>
-    <section className="development-section"><p className="eyebrow">Privat mellan dig och tränarna</p><h2>Mina utvecklingsmål</h2><p className="development-guidance">Läs målet och skriv gärna vad du tänker eller undrar. Ditt svar går till tränarna här på målet. De kan svara med återkoppling, och ni kan fortsätta prata om det tillsammans.</p>{goals.length ? <div className="goal-list">{goals.map((goal) => <article className="goal-card" key={goal.id}><header><span className={`goal-status ${goal.status}`}>{GOAL_STATUS[goal.status]}</span><small>{goal.targetDate ? `Mål: ${new Date(`${goal.targetDate}T12:00:00`).toLocaleDateString('sv-SE', { day: 'numeric', month: 'short' })}` : 'Inget slutdatum'}</small></header><h2>{goal.title}</h2><p>{goal.description}</p><GoalAnalysisImage goal={goal} code={code} />{goal.nextStep && <div className="next-step"><strong>Nästa steg</strong><span>{goal.nextStep}</span></div>}<div className="goal-timeline">{goal.updates.map((update) => <div key={update.id}><span>{update.authorRole === 'coach' ? '🎯' : '💭'}</span><p><strong>{update.authorRole === 'coach' ? 'Tränarna' : 'Mitt svar'} {update.points > 0 && <b>+{update.points} poäng</b>}</strong><small>{update.content}</small></p></div>)}</div>{goal.status !== 'complete' && <div className="reflection-box"><input maxLength="1000" placeholder="Vad tänker du om målet?" value={reflection[goal.id] || ''} onChange={(event) => setReflection({ ...reflection, [goal.id]: event.target.value })} /><button type="button" disabled={Boolean(sendingReflection)} onClick={() => addReflection(goal.id)}>{sendingReflection === goal.id ? 'Skickar…' : 'Skicka till tränarna'}</button></div>}</article>)}</div> : <p className="empty">Inga utvecklingsmål ännu.</p>}</section>
-  </>}</div></div>
 }
 
 function MyProfile({ meetsEnabled, seasonGoal, onGoals, flightRecord, profile, points, code, onProfileChange, onBack, onDiary, onOpenTalk, onProfileLogout, talksEnabled, competitionResultsEnabled }) {

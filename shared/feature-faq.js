@@ -61,8 +61,8 @@ export const FEATURE_FAQ = [
     'Nästa tävling i kalendern kan vara en annan än nästa tävling som du skickat in grenval till. Be assistenten visa de inskickade grenarna och utkasten var för sig.',
   ] },
   { id: 'swimmer-goals', section: 'programs', question: 'Var hittar jag mina utvecklingsmål och nästa steg?', answer: [
-    'Öppna Mina mål och välj ett mål för att se beskrivning, status och nästa steg. Be assistenten sammanfatta dina aktuella utvecklingsmål eller jämföra med överenskommelsen från ditt utvecklingssamtal.',
-    'Utvecklingsmål beskriver vad du vill förbättra med tränaren. Veckomål för antal pass följs separat. Arkiverade utvecklingsmål ingår inte i assistentens lista.',
+    'Öppna Mina mål → Aktuella för att se nästa steg. Tryck på ett mål för att läsa mer och svara tränarna. Under Klara finns avslutade mål och tidigare svar. Be assistenten sammanfatta dina aktuella utvecklingsmål eller jämföra med överenskommelsen från ditt utvecklingssamtal.',
+    'Utvecklingsmål beskriver vad du vill förbättra med tränaren. Högst upp ser du veckans genomförda pass mot dina mål för simning, landträning och styrka. Under Program kan du registrera pass och skicka programmål för godkännande. Arkiverade utvecklingsmål ingår inte i assistentens lista.',
   ] },
   { id: 'important-messages', section: 'messages', question: 'Hur fungerar Viktig notis och bekräftelser för viktiga meddelanden?', answer: [
     'Viktiga meddelanden markeras i orange. På startsidan ligger påminnelsen högst upp. Om tränaren har valt Kräv bekräftelse visas meddelandet också överst i Tränarinfo, även om det är privat. Välj Läs, läs hela meddelandet och tryck på ”Jag har läst och förstått”. Om du är osäker kan du stänga och fråga tränaren först.',
@@ -330,7 +330,7 @@ export const FEATURE_FAQ = [
     'Huvudtränare och superadmin kan lägga till övningsbilder under importen eller via bibliotekets Övningsbilder. Ladda upp JPG/PNG/WebP under 3 MB eller generera ett AI-förslag. Justera Bildinstruktion för start-/slutläge, utrustning och kameravinkel. Det ändrar inte övningstexten. Granska och välj Använd den här bilden, spara sedan programmet. Varje omgenerering kostar ett nytt AI-anrop. Egna bildfiler skickas till privat lagring, inte till AI-tolkning.',
   ] },
   { id: 'goal-media', section: 'programs', question: 'Utvecklingsmål med bild eller video', answer: [
-    'Tränaren skapar och redigerar utvecklingsmål i samråd med dig. Du läser målet under Mina mål → Mina utvecklingsmål och kan skriva ett privat svar som tränarna kan besvara. Du kan inte själv skapa eller ändra tränarens mål eller bilaga.',
+    'Tränaren skapar och redigerar utvecklingsmål i samråd med dig. Du läser målet under Mina mål → Aktuella och kan skriva ett privat svar som tränarna kan besvara. Du kan inte själv skapa eller ändra tränarens mål eller bilaga.',
     'Ett mål kan ha en bild eller ett kort teknikklipp. Tryck Spela upp video; normal hastighet, 0,5×, 0,25× och helskärm finns. Bilagan lagras privat och kan ses av målets simmare och behöriga tränare via tidsbegränsad länk. Videon skickas inte till AI och assistenten kan inte se eller analysera innehållet.',
   ], coachAnswer: [
     'Bifoga på nytt mål eller välj Bild eller video på målet på ett sparat mål. Video: högst 30 sekunder och 25 MB, MP4/MOV med H.264 eller HEVC; MP4/H.264 fungerar på flest enheter. Ingen automatisk komprimering eller klippning görs. För stora klipp måste kortas/exporteras först. En ny sparad bilaga ersätter den gamla men behåller måltext och återkoppling. Vid misslyckad videouppladdning kan målet redan vara sparat; försök då igen på samma mål.',
