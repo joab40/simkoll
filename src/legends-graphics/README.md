@@ -24,3 +24,12 @@ och vid övergång till simning. Spela även mot ett tidigare rekord.
 Rekordskuggan och spelaren använder samma figur med olika tidsförlopp.
 Beräkningarna för Startakademin ligger i `shared/legends-academy.js` och
 testas med `node --test tests/legends-academy.test.mjs`.
+
+## Nova i tränarvyn
+
+Fliken Nova · Prototyp laddar `legends-nova.jsx` separat. Den jämför
+grundmodellen från `portrait.js` med en fristående tecknad Nova i `nova/`.
+Prototypen använder inga sparade avatarer. `motion.js` beräknar en pose
+från rörelsens id och en tid mellan 0 och 1. `render.js` använder samma
+pose för animering, tidsreglage och miniatyrer. Testa rörelserna med
+`node --test tests/legends-nova.test.mjs`.

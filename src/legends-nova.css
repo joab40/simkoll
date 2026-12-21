@@ -1,0 +1,265 @@
+.nova {
+  container-type:inline-size;
+  max-width:1240px;
+  margin:auto;
+  overflow:hidden;
+  color:#f5fbff;
+  background:#061629;
+  border:1px solid #163e60;
+  border-radius:20px;
+  box-shadow:0 12px 32px #002f542b;
+  line-height:1.3;
+}
+.nova * { box-sizing:border-box; }
+.nova :is(h2,h3) { color:inherit; margin:0; line-height:1.15; }
+.nova button {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  min-width:0;
+  min-height:40px;
+  gap:7px;
+  cursor:pointer;
+  background:#102a47;
+  color:#e4f2ff;
+  border:1px solid #345270;
+  border-radius:11px;
+  padding:7px 12px;
+  font:inherit;
+  font-weight:700;
+  font-size:14px;
+}
+.nova button[aria-pressed=true] {
+  background:linear-gradient(115deg,#124b80,#07365e);
+  border-color:#4adcff;
+  box-shadow:inset 0 0 14px #0eabff33,0 0 9px #0eabff22;
+  color:white;
+}
+.nova button:hover { border-color:#97ebff; }
+.nova :focus-visible { outline:3px solid #ffdc5d; outline-offset:2px; }
+.nova svg { width:18px; height:18px; flex:none; }
+.nova-head,.nova-row,.nova-cover header {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+}
+.nova-head {
+  background:linear-gradient(110deg,#0e385d,#081d37 55%);
+  padding:15px 20px;
+  border-bottom:1px solid #396587;
+}
+.nova-name,.nova-tools,.nova-bg { display:flex; align-items:center; gap:8px; }
+.nova-name { gap:12px; }
+.nova-name h2 { font-size:30px; letter-spacing:-.04em; font-weight:850; }
+.nova-name i {
+  width:32px;
+  height:20px;
+  background:linear-gradient(transparent 40%,#ffda27 40% 60%,transparent 60%),
+    linear-gradient(90deg,#066bc4 31%,#ffda27 31% 44%,#066bc4 44%);
+  box-shadow:0 0 0 1px #ffffff38;
+  border-radius:4px;
+}
+.nova-tools svg,.nova-bg svg,.nova-row svg { color:#80e7ff; }
+.nova-layout { display:grid; grid-template-columns:minmax(0,1fr) clamp(254px,28cqw,320px); }
+.nova-main { min-width:0; display:grid; grid-template-rows:1fr auto; }
+.nova-scene {
+  display:flex;
+  position:relative;
+  min-height:clamp(450px,46cqw,575px);
+  container-type:size;
+  background:linear-gradient(#01142b80,transparent 23% 68%,#001f45a1),
+    radial-gradient(ellipse,#1077ca20,#04193277),url('/swim-legends-deck.jpg') center bottom/cover;
+}
+.nova-scene[data-studio=true] {
+  background:linear-gradient(#75cdff12 1px,transparent 1px) center bottom/36px 36px,
+    linear-gradient(90deg,#75cdff12 1px,transparent 1px) center bottom/36px 36px,
+    radial-gradient(ellipse at 50% 70%,#1d577b,#0d2844 60%,#07192f);
+}
+.nova-view {
+  flex:1;
+  container-type:inline-size;
+  position:relative;
+  overflow:hidden;
+  text-align:center;
+}
+.nova-before { background:#011a382e; border-right:1px solid #92defd66; }
+.nova-view span {
+  position:relative;
+  z-index:1;
+  display:inline-flex;
+  align-items:center;
+  gap:7px;
+  padding:5px 13px;
+  margin-top:13px;
+  border:1px solid #b2d8fa8a;
+  border-radius:30px;
+  font-size:13px;
+  font-weight:750;
+  color:#e6f4ff;
+  background:#051832eb;
+}
+.nova-after span { border-color:#50ecff; box-shadow:0 0 16px #00b3fc55; color:#a0f4ff; }
+.nova-after span::before,.nova-list i {
+  content:"";
+  width:7px;
+  height:7px;
+  border-radius:50%;
+  background:#64f5ff;
+  box-shadow:0 0 9px #00daff;
+}
+.nova-view::before {
+  content:"";
+  position:absolute;
+  bottom:2%;
+  left:50%;
+  transform:translateX(-50%);
+  width:min(80%,47cqh);
+  height:5.5%;
+  border-radius:50%;
+  background:radial-gradient(ellipse,#01143ff0 5%,#061d3a80 45%,#24537b38 70%);
+  border:1px solid #adcfff8a;
+}
+.nova-after::before { border-color:#88faff; box-shadow:inset 0 0 10px #08ceffab,0 0 14px #00d9ffab; }
+.nova-view canvas {
+  display:block;
+  position:absolute;
+  bottom:0;
+  left:50%;
+  transform:translateX(-50%);
+  width:100%;
+  height:calc(100% - var(--label-space,35px));
+  object-fit:contain;
+  object-position:center bottom;
+  filter:drop-shadow(0 3px 4px #00132dcc);
+}
+.nova-scene[data-portrait=true] canvas {
+  top:var(--label-space,35px);
+  bottom:auto;
+  height:min(195cqw,calc((100% - var(--label-space,35px))*1.92));
+  object-fit:cover;
+  object-position:center top;
+}
+.nova-scene[data-portrait=true][data-motion=wave] .nova-after canvas { object-position:left top; }
+.nova-scene[data-portrait=true][data-motion=win] .nova-after canvas { object-position:right top; }
+.nova-scene[data-portrait=true] .nova-view::before { display:none; }
+.nova-player {
+  display:flex;
+  align-items:center;
+  gap:10px;
+  background:#081d37;
+  border-top:1px solid #224464;
+  padding:12px 17px;
+}
+.nova-player button { flex:none; padding:7px; min-width:40px; }
+.nova-player .nova-play {
+  border-radius:50%;
+  background:linear-gradient(#ffeb82,#ffbf31);
+  color:#082342;
+  border-color:#fff1a7;
+  box-shadow:0 2px 14px #ffcb3224;
+}
+.nova-play:hover { background:#ffeb82; }
+.nova-player input[type=range] {
+  appearance:none;
+  flex:1;
+  min-width:0;
+  width:0;
+  height:40px;
+  cursor:pointer;
+  padding:0;
+  margin:0 5px;
+  background:linear-gradient(to right,#42dfff var(--played),#315271 var(--played)) center / 100% 5px no-repeat;
+  accent-color:#59e2ff;
+  border:none;
+  box-shadow:none;
+  touch-action:pan-y;
+}
+.nova-player input::-webkit-slider-thumb {
+  appearance:none;
+  width:15px;
+  height:15px;
+  border-radius:50%;
+  background:#fff;
+  box-shadow:0 0 0 2px #52dfff,0 0 12px #00bbff;
+}
+.nova-clock { color:#aec6df; font-size:13px; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.nova-clock b { color:#fff; }
+.nova-side {
+  min-width:0;
+  padding:14px 16px;
+  display:grid;
+  grid-template-rows:auto 1fr auto;
+  gap:14px;
+  border-left:1px solid #244362;
+  background:linear-gradient(#0b2440,#06172f);
+}
+.nova-row h3 { font-size:19px; letter-spacing:-.03em; }
+.nova-row button { padding:6px 9px; font-size:13px; background:transparent; }
+.nova-list { display:grid; grid-template-rows:repeat(5,1fr); gap:8px; }
+.nova-list button { padding:5px 12px 5px 5px; gap:10px; text-align:left; justify-content:start; }
+.nova-list canvas {
+  display:block;
+  width:clamp(58px,6.35cqw,78px);
+  aspect-ratio:7/6;
+  flex:none;
+  border-radius:7px;
+  background:radial-gradient(ellipse at 50% 85%,#3784a8,#0b203d);
+}
+.nova-list i { flex:none; margin-left:auto; background:#0b223d; box-shadow:0 0 0 1px #6386a5; }
+.nova-list [aria-pressed=true] i { background:#64f5ff; box-shadow:0 0 0 1px #64f5ff,0 0 9px #00daff; }
+.nova-bg { border-top:1px solid #23415e; padding-top:14px; }
+.nova-bg button { flex:1; padding-inline:5px; }
+.nova-cover {
+  position:fixed;
+  inset:0;
+  margin:auto;
+  width:min(96vw,1280px);
+  max-width:none;
+  padding:0;
+  border:1px solid #407fb1;
+  border-radius:16px;
+  background:#061629;
+  color:white;
+}
+.nova-cover::backdrop { background:#020b19e8; }
+.nova-cover header { padding:10px 16px; font-weight:700; font-size:15px; }
+.nova-cover img { display:block; width:100%; max-height:80dvh; object-fit:contain; }
+
+@container (max-width:760px) {
+  .nova-layout { grid-template-columns:1fr; }
+  .nova-head { padding:11px 14px; }
+  .nova-tools { gap:5px; }
+  .nova-tools button { font-size:13px; padding:6px 9px; gap:5px; }
+  .nova-scene { min-height:clamp(245px,73cqw,450px); }
+  .nova-scene[data-compare=false] { min-height:clamp(336px,104cqw,475px); }
+  .nova-view span { font-size:12px; margin-top:8px; padding:3px 10px; }
+  .nova-view { --label-space:27px; }
+  .nova-player { gap:7px; padding:9px 12px; }
+  .nova-side { padding:10px 12px 12px; gap:9px; border-left:0; border-top:1px solid #264769; }
+  .nova-list { grid-template-rows:auto; grid-template-columns:repeat(5,minmax(0,1fr)); gap:6px; }
+  .nova-list button { flex-flow:column; padding:3px 3px 7px; gap:5px; font-size:clamp(10px,2.95cqw,13px); text-align:center; }
+  .nova-list button > span::first-letter { text-transform:uppercase; }
+  .nova-list canvas { width:100%; max-width:94px; height:auto; }
+  .nova-list i,.nova-full { display:none; }
+  .nova-bg { padding:0; border:none; }
+}
+@container (max-width:490px) {
+  .nova-head { padding:9px 12px 10px; display:grid; grid-template-columns:1fr; gap:8px; }
+  .nova-name { gap:8px; }
+  .nova-name i { width:24px; height:15px; }
+  .nova-name h2 { font-size:23px; }
+  .nova-tools button { flex:1; padding-inline:3px; }
+  .nova-tools svg { width:16px; }
+  .nova-clock { font-size:12px; }
+  .nova-list { gap:4px; }
+  .nova-side { padding-inline:8px; }
+}
+@container (max-width:350px) {
+  .nova-player { padding-inline:6px; gap:5px; }
+  .nova-tools button { font-size:12px; }
+  .nova-list { grid-template-columns:repeat(6,1fr); }
+  .nova-list button { grid-column:span 2; font-size:12px; }
+  .nova-list button:nth-child(4) { grid-column:2/span 2; }
+  .nova-list canvas { max-width:62px; }
+}

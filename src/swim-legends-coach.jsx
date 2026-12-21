@@ -1,11 +1,13 @@
 import { CoachTitle } from './module-help.jsx'
-import React, { useEffect, useState } from 'react'
+import React, { lazy, Suspense, useEffect, useState } from 'react'
 import { LEGENDS_CHOICES, LEGENDS_IMAGE_LIMIT, LEGENDS_INTRO } from '../shared/swim-legends.js'
 import LegendsAvatar from './legends-avatar.jsx'
 import LegendsCareer from './legends-career.jsx'
 import { moduleAllowsGroup, trainingGroupId } from '../shared/club-modules.js'
 import { apiRequest } from './api-request.js'
 import { LegendsPreview, legendsUrl, sendLegends } from './swim-legends.jsx'
+
+const NovaPrototype=lazy(()=>import('./legends-nova.jsx'))
 
 async function compress(file) {
   if (!file.type.startsWith('image/') || file.size > 20000000) throw new Error('Välj en bild på högst 20 MB.')
@@ -294,10 +296,10 @@ export default function SwimLegendsCoach({ code, groups, profiles = [], setting,
     : 'Endast tränarvy'
   return <section className="legends-coach">
     <div className="coach-module-heading period-heading"><div><CoachTitle moduleKey="legends" /></div>
-      {saved && <b>{view !== 'poll' ? betaStatus : saved.published ? 'Publicerad' : 'Dold för simmarna'}</b>}
+      {view==='nova' ? <b>Endast tränarvy</b> : saved && <b>{view !== 'poll' ? betaStatus : saved.published ? 'Publicerad' : 'Dold för simmarna'}</b>}
     </div>
     <div className="sl-mode" role="group" aria-label="Välj vy i Swim Legends">
-      {Object.entries({poll:'Omröstning', studio:'Avatarstudio', game:'Swim Legends Test', settings:'Inställningar'}).map(([id,label]) =>
+      {Object.entries({poll:'Omröstning', studio:'Avatarstudio', nova:'Nova · Prototyp', game:'Swim Legends Test', settings:'Inställningar'}).map(([id,label]) =>
         <button key={id} type="button" aria-pressed={view===id} onClick={() => {
           if (id==='studio') setVisited(true)
           setView(id)
@@ -310,6 +312,7 @@ export default function SwimLegendsCoach({ code, groups, profiles = [], setting,
     {visited && <div hidden={view!=='studio'}>
       <LegendsAvatar key={accountId} accountId={accountId} />
     </div>}
+    {view==='nova' && <Suspense fallback={<p role="status">Hämtar Nova…</p>}><NovaPrototype /></Suspense>}
     {view==='game' && <LegendsCareer key={accountId} accountId={accountId} />}
     <div className="legends-columns" hidden={view!=='poll'}>
       <div>
