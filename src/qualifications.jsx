@@ -1,4 +1,4 @@
-import ModuleHelp from './module-help.jsx'
+import { CoachTitle } from './module-help.jsx'
 import React, { useState } from 'react'
 import { ClassPicker, QualEvent, useQualifications } from './qualification-cards.jsx'
 import { formatTrainingTime } from '../shared/swim-times.js'
@@ -161,7 +161,7 @@ export default function Qualifications({code,profiles}) {
   }
   return <section className="qual-panel">
     <div className="coach-module-heading qual-bar">
-      <div><h1>Kvalkollen<ModuleHelp moduleKey="qualifications" /></h1></div>
+      <div><CoachTitle moduleKey="qualifications" /></div>
       {lead && !edit && <button className="primary-button" disabled={api.pending} onClick={()=>setEdit(true)}>+ Ny kvaltävling</button>}
     </div>
     {edit ? <Editor api={api} cancel={()=>setEdit(false)} select={select}/> : <>

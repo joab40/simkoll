@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { followupActions, followupPeriod, followupTrends, attendanceBand } from '../shared/coach-followup.js'
+import { followupActions, followupPeriod, swimmerFollowupRange, followupTrends, attendanceBand } from '../shared/coach-followup.js'
 import { followupSheets } from '../src/followup-export.js'
 import { UNASSIGNED } from '../shared/coach-group-filter.js'
 
@@ -63,12 +63,15 @@ test('partial weeks retain fractions and the action list ignores paused and comp
 
 const grants = {followup:true,goals:true,talks:true}
 const input = {from:'2024-01',to:'2024-02',groupIds:null}
-function mock(t,{access=grants,scope='groups',booked=true}={}) {
+function mock(t,{access=grants,scope='groups',booked=true,requests=[],override}={}) {
   const calls=[]
   t.mock.method(globalThis,'fetch',async uri=>{
     const url=new URL(uri)
+    requests.push(url)
     const table=url.pathname.split('/').pop()
     calls.push(table)
+    const response=override?.(table,url)
+    if (response) return response
     const junior={scope:'groups',groupIds:['junior']}
     const fixtures={
       coach_accounts:[{id:'staff',navigation_assignment:{coach:access}}],
@@ -79,7 +82,8 @@ function mock(t,{access=grants,scope='groups',booked=true}={}) {
       season_swim_goals:[goal('a','2024-01-22','2024-02-11',4)],
       planning_week_types:rest,
       development_goals:[{id:'g',title:'Vändning',next_step:'Testa',status:'active',target_date:'2024-03-05',profile_id:'a',
-        updated_at:'2024-02-20T13:00Z',description:'PRIVATE',goal_updates:[{created_at:'2024-02-27T23:45Z',content:'PRIVATE'}]}],
+        updated_at:'2024-02-20T13:00Z',description:'PRIVATE'}],
+      goal_updates:[{goal_id:'g',created_at:'2024-02-27T23:45Z',content:'PRIVATE'},{goal_id:'g',created_at:'2024-02-11T13:00Z'}],
       development_talks:[...(booked?[{id:'new',swimmer_id:'a',meeting_date:'2024-03-29',enabled:true,status:'prepared',coach_notes:'PRIVATE'}]:[]),
         {id:'done',swimmer_id:'a',meeting_date:'2024-02-07',enabled:true,status:'completed',follow_up_date:'2024-04-01'}],
     }
@@ -131,5 +135,88 @@ test('attendance permission alone never fetches talks or goals',async t=>{
   assert.equal(code,200)
   assert.equal(value.canGoals,false)
   assert.equal(value.canTalks,false)
-  assert.ok(!calls.includes('development_goals')&&!calls.includes('development_talks'))
+  assert.ok(!calls.includes('development_goals')&&!calls.includes('goal_updates')&&!calls.includes('development_talks'))
+})
+
+test('swimmer card ranges cover the current month and adjacent full twelve month periods',()=>{
+  assert.deepEqual(swimmerFollowupRange('2024-01-31'),{from:'2023-02',to:'2024-01'})
+  assert.deepEqual(swimmerFollowupRange('2024-01-31',1),{from:'2022-02',to:'2023-01'})
+  assert.deepEqual(swimmerFollowupRange('2024-02-29',24),{from:'2000-01',to:'2000-02'})
+  const {from,to}=swimmerFollowupRange(today)
+  assert.equal(followupPeriod(from,to,today).months.length,12)
+  assert.equal(followupPeriod(from,to,today).end,today)
+})
+test('swimmer card queries only that profile and returns the same monthly attendance without other goal or talk data',async t=>{
+  const requests=[]
+  const calls=mock(t,{scope:'all',requests})
+  const {code,value}=await run({...input,groupIds:['junior'],profileId:'a'})
+  assert.equal(code,200)
+  assert.deepEqual(value.rows.map(p=>p.id),['a'])
+  assert.equal(value.canGoals||value.canTalks,false)
+  assert.ok(!calls.includes('development_goals')&&!calls.includes('goal_updates')&&!calls.includes('development_talks'))
+  const query=table=>requests.find(url=>url.pathname.endsWith('/'+table)).searchParams
+  assert.equal(query('profiles').get('id'),'eq.a')
+  assert.equal(query('season_swim_goals').get('profile_id'),'in.(a)')
+  assert.equal(query('planning_week_types').get('group_id'),'eq.junior')
+  const groupReport=await run(input)
+  const row=groupReport.value.rows.find(p=>p.id==='a')
+  assert.deepEqual(value.rows[0].months,row.months)
+  assert.deepEqual(value.rows[0].total,row.total)
+  const unassigned=await run({...input,groupIds:[UNASSIGNED],profileId:'u'})
+  assert.deepEqual(unassigned.value.rows.map(p=>p.id),['u'])
+})
+test('invalid or out-of-scope profile selection cannot fall back to a group report',async t=>{
+  const calls=mock(t)
+  for(const profileId of [null,'','a,b',['a']]) assert.equal((await run({...input,profileId})).code,400)
+  for(const profileId of ['u','b','missing']) assert.equal((await run({...input,profileId})).code,403)
+  assert.ok(!calls.includes('season_swim_goals'))
+})
+
+test('October–November report works without an embedded relationship and queries only goal IDs and dates',async t=>{
+  t.mock.timers.enable({apis:['Date'],now:new Date('2026-12-21T12:00Z')})
+  const requests=[]
+  mock(t,{requests,override:(table,url)=>url.searchParams.get('select')?.includes('goal_updates(')
+    ? Response.json({code:'PGRST200'},{status:400}) : null})
+  const {code,value}=await run({from:'2026-10',to:'2026-11',groupIds:['junior']},'superadmin')
+  assert.equal(code,200)
+  assert.deepEqual(value.months,['2026-10','2026-11'])
+  assert.equal(value.rows[0].goals[0].updated,'2024-02-28')
+  const updates=requests.find(url=>url.pathname.endsWith('/goal_updates')).searchParams
+  assert.equal(updates.get('goal_id'),'in.(g)')
+  assert.equal(updates.get('select'),'goal_id,created_at')
+})
+for (const missing of ['development_goals','goal_updates','development_talks']) {
+  test('unavailable '+missing+' leaves attendance and other permitted panels usable',async t=>{
+    mock(t,{override:table=>table===missing ? Response.json({code:'42703',message:'PRIVATE',details:'PRIVATE'},{status:400}):null})
+    const {code,value}=await run()
+    assert.equal(code,200)
+    assert.equal(value.rows[0].total.restDays,7)
+    assert.equal(value.canGoals,missing==='development_talks')
+    assert.equal(value.canTalks,!value.canGoals)
+    assert.equal(value.rows[0].goals.length,Number(value.canGoals))
+    assert.equal(value.rows[0].talks.length,Number(value.canTalks))
+    assert.match(value.warnings[0],/42703/)
+    assert.doesNotMatch(JSON.stringify(value),/PRIVATE/)
+  })
+}
+test('incomplete attendance fails closed with a safe, specific error for the affected data source',async t=>{
+  mock(t,{override:table=>table==='planning_week_types' ? Response.json({message:'PRIVATE',code:'42P01'},{status:404}) : null})
+  const {code,value}=await run({...input,profileId:'a'})
+  assert.equal(code,503)
+  assert.match(value.error,/veckotyperna.*42P01/)
+  assert.doesNotMatch(value.error,/PRIVATE/)
+  assert.equal(value.rows,undefined)
+})
+test('followup retries a transient database failure and retains the last full page',async t=>{
+  let attempt=0
+  const calls=mock(t,{override:(table,url)=>{
+    if(table!=='responses') return
+    if(!attempt++) return Response.json({},{status:502})
+    if(url.searchParams.get('offset')==='500') return new Response(null,{status:416,headers:{'Content-Range':'*/500'}})
+    return Response.json(Array.from({length:500},()=>({profile_id:'a',activity_date:'2024-01-23',session_slot:'afternoon_swim',day_type:'after',activity_type:'swim',training_registered:true,created_at:'2024-01-23T12:00Z'})))
+  }})
+  const {code,value}=await run()
+  assert.equal(code,200)
+  assert.equal(calls.filter(item=>item==='responses').length,3)
+  assert.equal(value.rows[0].total.completed,1)
 })

@@ -1,3 +1,4 @@
+import { CoachTitle } from './module-help.jsx'
 import React, { useEffect, useMemo, useState } from 'react'
 import { buildCoachMetricComparison } from '../shared/coach-metric-comparison.js'
 import CoachMetricTrend from './coach-metric-trend.jsx'
@@ -64,7 +65,7 @@ export default function CoachControlPanel({ profiles, asOf, code, request, onOpe
   const periodLabel = dayLabel(weekStart) + '–' + dayLabel(weekEnd)
   return <section className="coach-control-panel">
     <header className="coach-module-heading">
-      <div><h1>Veckan</h1>
+      <div><CoachTitle moduleKey="control-panel" />
         <nav className="coach-panel-week-navigation" aria-label="Välj vecka">
           <button type="button" className="secondary-button" aria-label="Föregående vecka" onClick={() => setWeekStart(coachWeekAddDays(weekStart, -7))}>←</button>
           <strong aria-live="polite">{periodLabel}</strong>

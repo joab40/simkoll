@@ -17,6 +17,7 @@ import { saveCoachFormContext } from '../server/form-context.js'
 import { normalizeFormContext } from '../shared/form-context.js'
 import { planningWeekStart, planningGoalWeeks } from '../shared/weekly-planning.js'
 import { sessionSwimMetrics } from '../server/session-swim-metrics.js'
+import { swimGoalEndDate } from '../shared/swimmer-profile-setup.js'
 import { validProgramType } from '../shared/program-kind.js'
 import { mapDrylandLog } from '../shared/dryland-program.js'
 import { loadPersonalTraining, savePersonalTraining } from '../server/personal-training.js'
@@ -559,7 +560,7 @@ export default async function handler(request, response) {
     }
     if (action === 'coach-season-goal') {
       const profileId = String(request.body.profileId || ''), target = Number(request.body.target)
-      const title = String(request.body.title || 'Mitt simmål').trim(), startDate = String(request.body.startDate || stockholmDate()), endDate = String(request.body.endDate || `${new Date().getFullYear()}-12-20`), reflection = String(request.body.reflection || '').trim()
+      const title = String(request.body.title || 'Mitt simmål').trim(), startDate = String(request.body.startDate || stockholmDate()), endDate = String(request.body.endDate || swimGoalEndDate(startDate)), reflection = String(request.body.reflection || '').trim()
       if (!profileId || !Number.isInteger(target) || target < 1 || target > 14 || !title || !/^\d{4}-\d{2}-\d{2}$/.test(startDate) || !/^\d{4}-\d{2}-\d{2}$/.test(endDate) || endDate < startDate || reflection.length > 1000) return sendJson(response, 400, { error: 'Kontrollera simmålet.' })
       const closeResult = await supabaseRequest(`season_swim_goals?profile_id=eq.${profileId}&active=eq.true`, { method: 'PATCH', body: JSON.stringify({ active: false }) })
       if (!closeResult.ok) throw new Error('Season goal close failed')

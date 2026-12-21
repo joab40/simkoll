@@ -14,9 +14,39 @@ const fail = (status, message) => Object.assign(new Error(message), { status })
 const forbidden = () => fail(403,'Rapporten eller urvalet är inte tilldelat ditt tränarkonto.')
 const boardKeys = ['swims','active','attendance','offered','meters','checkins']
 
+const reportSources = {
+  coach_accounts:'tränarbehörigheterna', training_groups:'träningsgrupperna', profiles:'simmarna',
+  personal_training_sessions:'träningspassen', session_attendance:'närvaromarkeringarna', responses:'incheckningarna',
+  season_swim_goals:'simmålen', planning_week_types:'veckotyperna', development_goals:'utvecklingsmålen',
+  goal_updates:'målens uppdateringar', development_talks:'utvecklingssamtalen',
+}
+
+// Retry a transient read once, at the failed page. Never return raw database details or profile IDs.
+async function reportPage(query) {
+  const source = reportSources[query.split('?')[0]] || 'underlaget'
+  for (let attempt=0; attempt<2; attempt++) {
+    let result
+    try { result = await supabaseRequest(query) }
+    catch {
+      if (attempt) throw fail(503,'Kunde inte nå databasen för att hämta '+source+'.')
+    }
+    if (result?.ok) return result
+    if (result && (attempt || result.status<500)) {
+      // A full last page can cause the next range to start exactly at the row count.
+      const offset = Number(new URLSearchParams(query.split('?')[1]).get('offset'))
+      if (result.status===416 && offset>0 && result.headers?.get('content-range')==='*/'+offset) {
+        return {ok:true,json:async()=>[]}
+      }
+      const error = await result.json().catch(()=>null)
+      const code = typeof error?.code==='string' && /^(?:\d[0-9A-Z]{4}|PGRST\d{3})$/.test(error.code) ? error.code : result.status
+      throw fail(503,'Kunde inte hämta '+source+' (felkod '+code+').')
+    }
+    await new Promise(resolve=>setTimeout(resolve,250))
+  }
+}
+
 export async function readRows(query) {
-  const result = await analyticsRows(query, supabaseRequest, {maxRows:100000})
-  if (!result.ok) throw fail(503,'Underlaget kunde inte hämtas. Försök igen.')
+  const result = await analyticsRows(query, reportPage, {maxRows:100000})
   if (result.truncated) throw fail(422,'För stort underlag. Välj färre grupper eller en kortare period.')
   return result.json()
 }
@@ -42,18 +72,21 @@ async function reportAccess(actor) {
   return {groups, types, clubWide, individual: !restricted || access.individual, modules}
 }
 
-export async function roster(groups, names) {
+export async function roster(groups, names, profileId) {
   const ids = new Set(groups.map(g => g.id))
   const fields = names ? 'id,training_group,display_name' : 'id,training_group'
-  const rows = await readRows('profiles?active=eq.true&approval_status=eq.approved&is_test_profile=eq.false&select='+fields+'&order=id')
+  const one = profileId ? '&id=eq.' + encodeURIComponent(profileId) : ''
+  const rows = await readRows('profiles?active=eq.true&approval_status=eq.approved&is_test_profile=eq.false&select='+fields+one+'&order=id')
   return rows.map(p => ({id:p.id,group:trainingGroupId(p.training_group) || UNASSIGNED,...(names ? {name:p.display_name} : {})}))
-    .filter(p => ids.has(p.group))
+    .filter(p => ids.has(p.group) && (!profileId || p.id === profileId))
 }
 
 export async function profileRows(profiles, query, owner = 'profile_id') {
   const rows = []
-  for (let i=0; i<profiles.length; i+=70) {
-    const ids = profiles.slice(i,i+70).map(p => encodeURIComponent(p.id))
+  // Keep the full URL below 2 KB even with UUIDs, filters and pagination.
+  const batchSize = 40
+  for (let i=0; i<profiles.length; i+=batchSize) {
+    const ids = profiles.slice(i,i+batchSize).map(p => encodeURIComponent(p.id))
     rows.push(...await readRows(query+'&'+owner+'=in.('+ids.join(',')+')'))
   }
   return rows

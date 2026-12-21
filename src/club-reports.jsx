@@ -1,4 +1,4 @@
-import ModuleHelp from './module-help.jsx'
+import ModuleHelp, { CoachTitle } from './module-help.jsx'
 import React, { useEffect, useRef, useState } from 'react'
 import { UNASSIGNED } from '../shared/coach-group-filter.js'
 import { apiRequest } from './api-request.js'
@@ -32,7 +32,7 @@ export default function ClubReports({ code, selectedGroups, allGroupsSelected, u
     return () => controller.abort()
   },[code,attempt,request])
   if (error || !options?.groups.length || !options.types.length) return <>
-    <header className="coach-module-heading"><h1>Rapporter<ModuleHelp moduleKey="reports" /></h1></header>
+    <header className="coach-module-heading"><div><CoachTitle moduleKey="reports" /></div></header>
     {error ? <p role="alert">{error} <button type="button" className="secondary-button" onClick={() => setAttempt(n => n+1)}>Försök igen</button></p>
       : !options ? <p role="status">Hämtar rapportval…</p>
       : <p>Du saknar rapporttyper eller grupper. Be huvudtränaren kontrollera dina val under Tränarkonton.</p>}

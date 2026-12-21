@@ -18,6 +18,16 @@ export function followupPeriod(from, to, today) {
   return {start:from+'-01',end:last < today ? last : today,months}
 }
 
+// Twelve months ending in the current month, then non-overlapping earlier periods.
+export function swimmerFollowupRange(today, previous = 0) {
+  const end = new Date(today.slice(0,7)+'-01T12:00Z')
+  end.setUTCFullYear(end.getUTCFullYear()-previous)
+  const to = end.toISOString().slice(0,7)
+  end.setUTCMonth(end.getUTCMonth()-11)
+  const from = end.toISOString().slice(0,7)
+  return {from:from < '2000-01' ? '2000-01' : from,to}
+}
+
 export function followupTrendMonths({months,today}) {
   return months.filter(month => month < today.slice(0,7)).slice(-2)
 }

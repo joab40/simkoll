@@ -1,3 +1,4 @@
+import { CoachTitle } from './module-help.jsx'
 import React, { useState } from 'react'
 import { assignedNavigation } from '../shared/coach-navigation.js'
 import { DEFAULT_COACH_CATEGORY } from '../shared/coach-card-categories.js'
@@ -46,8 +47,7 @@ export default function CoachAccountList({ accounts, groups = [], code, superadm
   }
   return <section className="account-directory">
     <div className="coach-module-heading period-heading">
-      <div><h1>Tränarkonton</h1>
-        <small>Tilldela menyer och genvägar per tränare. Tränaren kan sedan dölja och ordna sina val under Mitt tränarkonto.</small>
+      <div><CoachTitle moduleKey="coach-accounts" />
       </div>
       {!loading && <div className="directory-counts">
         <span>{accounts.filter(item => item.status === 'active').length} aktiva</span>

@@ -1,3 +1,4 @@
+import { CoachTitle } from './module-help.jsx'
 import React, { useEffect, useRef, useState } from 'react'
 import { apiRequest } from './api-request.js'
 import { storageBytes, storageBudgetInput, parseStorageBudget, storageBudgetState, STORAGE_BUCKET_NAMES, STORAGE_BUCKET_NOTES, STORAGE_KIND_NAMES } from '../shared/storage-usage.js'
@@ -63,7 +64,7 @@ export default function StorageAdmin({ code, request = apiRequest }) {
     finally { running.current = false; if (active.current) setBusy(false) }
   }
   const current = data?.current
-  return <section className="storage-admin"><div className="coach-module-heading period-heading"><div><h1>Lagring och historik</h1><small>Databas och fillagring mäts separat för hela projektet. Inga filer eller simmardata raderas här.</small></div><button aria-busy={busy === 'capture'} className="secondary-button" disabled={busy} onClick={() => load(true)}>{busy === 'capture' ? 'Arbetar…' : 'Uppdatera och spara mätpunkt'}</button></div>
+  return <section className="storage-admin"><div className="coach-module-heading period-heading"><div><CoachTitle moduleKey="storage" /></div><button aria-busy={busy === 'capture'} className="secondary-button" disabled={busy} onClick={() => load(true)}>{busy === 'capture' ? 'Arbetar…' : 'Uppdatera och spara mätpunkt'}</button></div>
     {error && <div className="storage-error" role="alert"><p>{error}</p><button className="secondary-button" disabled={busy} aria-busy={busy === 'load'} onClick={() => load()}>Hämta aktuella uppgifter igen</button></div>}{message && <p className="storage-status" role="status">{message}</p>}
     {!data && !error && <p role="status">Hämtar lagringsanvändning…</p>}
     {current && <><p className="storage-measured">Mätt {timestamp(current.measuredAt)} · {Number(current.fileCount).toLocaleString('sv-SE')} filer · {data.dailyScheduleEnabled ? 'Daglig mätning är schemalagd' : 'Daglig mätning saknar aktivt schema'}</p>

@@ -58,7 +58,14 @@
 .coach-content .coach-module-heading .coach-panel-week-navigation { margin:12px 0 0; }
 .coach-content .coach-day > div:first-child { max-width:365px; }
 .coach-content .coach-module-heading .text-button { color:#0b6264; }
-.coach-content .coach-module-heading .module-help-trigger { background:#ffffffd9; color:#096767; }
+.coach-content .coach-module-heading :is(h1,h2):has(> .module-help-trigger) {
+  display:flex;
+  align-items:center;
+  min-width:0;
+}
+.coach-content .coach-module-heading .coach-day-title { margin-bottom:0; flex-wrap:wrap; gap:8px; }
+.coach-content .coach-module-heading .coach-day-picker { margin-top:10px; }
+.coach-content .coach-module-heading .module-help-trigger { padding:0; border-radius:50%; font:750 17px/1 system-ui,sans-serif; background:#ffffffd9; color:#096767; }
 .coach-content .coach-module-heading .module-help-trigger:is(:hover,[aria-expanded=true]) { background:#096e6e; color:white; }
 .coach-content .coach-module-heading button:focus-visible { outline:3px solid #097070; outline-offset:3px; }
 .coach-shell .coach-content :is(.coach-control-panel,.workout-editor-studio,.jump-page,.qual-panel,.account-directory,

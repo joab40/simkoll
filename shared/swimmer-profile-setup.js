@@ -1,6 +1,12 @@
 const dateActive = (goal, asOf) => goal.startDate <= asOf && (!goal.endDate || goal.endDate >= asOf)
 const target = (value, minimum = 0) => value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value)) && Number(value) >= minimum
 export const goalDateLabel = value => new Date(`${value}T12:00:00Z`).toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm', day: 'numeric', month: 'short', year: 'numeric' })
+// The standard season runs through 20 December, including that day.
+export function swimGoalEndDate(startDate) {
+  const year = Number(startDate.slice(0,4))
+  return (startDate > year+'-12-20' ? year+1 : year)+'-12-20'
+}
+
 export function activeProfileGoals(training, profileId, asOf) {
   const latest = goals => goals.slice().sort((a, b) => b.startDate.localeCompare(a.startDate))[0]
   return {

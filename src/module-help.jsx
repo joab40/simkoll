@@ -1,11 +1,18 @@
 import React, { useId, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { CLUB_MODULES } from '../shared/club-modules.js'
-import { MODULE_HELP } from '../shared/module-help.js'
+import { COACH_HELP } from '../shared/module-help.js'
 import './module-help.css'
 
+export function CoachTitle({ moduleKey, as: Heading = 'h1', children, intro, ...props }) {
+  const { title, answer } = COACH_HELP[moduleKey]
+  return <>
+    <Heading {...props}>{children ?? title}<ModuleHelp moduleKey={moduleKey} /></Heading>
+    {intro !== false && <small>{intro ?? answer[0]}</small>}
+  </>
+}
+
 export default function ModuleHelp({ moduleKey }) {
-  const title = CLUB_MODULES[moduleKey]
+  const { title, answer } = COACH_HELP[moduleKey]
   const id = useId()
   const button = useRef(null)
   const panel = useRef(null)
@@ -38,7 +45,7 @@ export default function ModuleHelp({ moduleKey }) {
       const above = rect.top - 20
       const useTop = below < box.scrollHeight && above > below
       box.style.maxHeight = Math.max(0, useTop ? above : below) + 'px'
-      box.style.left = Math.max(12, Math.min(rect.right - box.offsetWidth, width - box.offsetWidth - 12)) + 'px'
+      box.style.left = Math.max(12, Math.min(rect.left + (rect.width - box.offsetWidth) / 2, width - box.offsetWidth - 12)) + 'px'
       box.style.top = (useTop ? rect.top - 8 - box.offsetHeight : rect.bottom + 8) + 'px'
     }
     function outside(event) {
@@ -76,7 +83,7 @@ export default function ModuleHelp({ moduleKey }) {
     {open && createPortal(<div className="module-help-panel" id={id} role="tooltip" ref={panel}
       onPointerEnter={cancelClose} onPointerLeave={leave}>
       <strong>{title}</strong>
-      {MODULE_HELP[moduleKey].map(text => <p key={text}>{text}</p>)}
+      {answer.map(text => <p key={text}>{text}</p>)}
     </div>, document.body)}
   </>
 }

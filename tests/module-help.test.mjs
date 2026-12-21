@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { CLUB_MODULES } from '../shared/club-modules.js'
-import { MODULE_HELP } from '../shared/module-help.js'
+import { COACH_NAV_ITEMS } from '../shared/coach-navigation.js'
+import { COACH_HELP, MODULE_HELP } from '../shared/module-help.js'
 import { featureFaqFor } from '../shared/feature-faq.js'
 import { assistantChatFaq } from '../server/assistant-chat.js'
 import { coachRequest } from '../src/coach-briefing.js'
@@ -20,4 +21,20 @@ test('Each club module has the same help in the coach FAQ and assistant', () => 
     }
   }
   assert.deepEqual(featureFaqFor('swimmer', 'modules'), [])
+})
+
+test('coach views, settings and account tools have help in the coach FAQ and assistant', () => {
+  const entries = featureFaqFor('coach', 'modules')
+  const keys = [...COACH_NAV_ITEMS.map(item => item.key), 'competition-entries', 'coach-accounts', 'coach-profile',
+    'push-settings', 'logs', 'storage', 'settings', 'modules', 'views', 'club', 'reminders', 'integrations', 'accounts']
+  for (const key of keys) {
+    const {title,answer} = COACH_HELP[key]
+    assert.ok(title && answer.length >= 2 && answer.every(text => text.length > 30), key)
+    const entry = entries.find(item => item.id === 'module-' + key)
+    assert.deepEqual(entry.answer, answer)
+    for (const question of [entry.question, 'Vad gör ' + title + '?']) {
+      assert.equal(coachRequest(question), null, question)
+      assert.ok(assistantChatFaq('coach', question).includes(answer[0]), question)
+    }
+  }
 })

@@ -41,6 +41,7 @@ export const COACH_CARD_LABELS = Object.freeze({
   'swimmer-traffic': 'Trafikljus för simmarlistan',
   'swimmer-comment': 'Simmarens kommentar idag',
   'swimmer-training-goals': 'Simmarens träningsmål',
+  'swimmer-followup': 'Uppföljning av simmål per månad',
   'swimmer-week': 'Simmarens veckoplanering',
   'swimmer-flight': 'Simmarens Flight Record',
   'swimmer-times': 'Träningstider och testlopp',

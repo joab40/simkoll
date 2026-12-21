@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { profileTrainingGoals, swimmerProfileSetup, trainingGoalValues } from '../shared/swimmer-profile-setup.js'
+import { profileTrainingGoals, swimmerProfileSetup, trainingGoalValues, swimGoalEndDate } from '../shared/swimmer-profile-setup.js'
 import { readFileSync } from 'node:fs'
 
 const asOf = '2026-11-14'
@@ -107,4 +107,10 @@ test('card, setup and save feedback share goal states and never manufacture cros
   assert.match(main, /setup.scheduled.map/)
   assert.match(view, /Mål saknas/); assert.match(view, /goalDateLabel\(goal.startsOn\)/)
   assert.match(view, /required disabled=\{unknown\}/)
+})
+
+test('coach swim goal can start after 20 December without an expired end date',()=>{
+  assert.equal(swimGoalEndDate('2026-12-20'),'2026-12-20')
+  assert.equal(swimGoalEndDate('2026-12-21'),'2027-12-20')
+  assert.equal(swimGoalEndDate('2027-01-01'),'2027-12-20')
 })

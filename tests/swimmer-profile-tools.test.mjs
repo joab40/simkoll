@@ -13,7 +13,7 @@ test('swimmer details keep compact strength assignment while full management has
   assert.match(source, /Byt eller ta bort program/)
   assert.match(swimmerSection, /<SwimmerStrengthProgramCard profile=\{profile\}/)
   assert.match(source, /function CoachStrengthPrograms/)
-  assert.match(source, /<h2>\{kind\.title\}<\/h2>/)
+  assert.match(source, /<CoachTitle moduleKey=\{programType === 'dryland' \? 'dryland-programs' : 'strength-programs'\} as="h2">\{kind\.title\}<\/CoachTitle>/)
   assert.match(source, /Tilldela \{kind\.name\}/)
   assert.equal(programKind('strength').title, 'Styrkeprogram')
   assert.equal(programKind('strength').name, 'styrkeprogram')

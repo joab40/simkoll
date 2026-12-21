@@ -1,4 +1,4 @@
-import ModuleHelp from './module-help.jsx'
+import ModuleHelp, { CoachTitle } from './module-help.jsx'
 import { MODULE_HELP } from '../shared/module-help.js'
 import React, { useEffect, useRef, useState } from 'react'
 import { CLUB_MODULES } from '../shared/club-modules.js'
@@ -13,10 +13,10 @@ export default function CoachSettingsHub({ pages }) {
   return <section className="coach-settings-hub" ref={top}>
     {page ? <>
       <button type="button" className="text-button coach-settings-back" onClick={() => setSelected(null)}>← Inställningar</button>
-      {page.id !== 'modules' && <header className="coach-module-heading"><h1>{page.title}</h1></header>}
+      {page.id !== 'modules' && <header className="coach-module-heading"><div><CoachTitle moduleKey={page.helpKey ?? page.id}>{page.title}</CoachTitle></div></header>}
       <div className="coach-settings-stack">{page.content}</div>
     </> : <>
-      <header className="coach-module-heading"><h1>Inställningar</h1></header>
+      <header className="coach-module-heading"><div><CoachTitle moduleKey="settings" /></div></header>
       <div className="coach-settings-links">
         {pages.map(item => <button key={item.id} type="button" onClick={() => setSelected(item.id)}>
           <span><strong>{item.title}</strong><small>{item.description}</small></span><i aria-hidden="true">›</i>
@@ -65,7 +65,7 @@ export function ClubModuleSettings({ code, modules, groups, error, onRetry, requ
   }
 
   return <section className="coach-module-settings" aria-labelledby="coach-modules-title">
-    <header className="coach-module-heading"><h1 id="coach-modules-title">Moduler</h1></header>
+    <header className="coach-module-heading"><div><CoachTitle moduleKey="modules" id="coach-modules-title" /></div></header>
     <p>Välj vilka träningsgrupper som kan använda varje modul.</p>
     {error && <div className="coach-module-feedback" role="status">{error} <button type="button" className="text-button" onClick={onRetry}>Försök igen</button></div>}
     {!modules && !error && <p role="status">Hämtar moduler…</p>}

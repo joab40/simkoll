@@ -54,8 +54,14 @@ export function followupAttendance(profiles,period,data,holidays) {
 
 async function currentGoals(profiles) {
   // The latest entry may be newer than the goal itself. No message text or media is needed.
-  const query = 'development_goals?select=id,profile_id,title,next_step,status,target_date,updated_at,goal_updates(created_at)&archived_at=is.null&order=target_date.asc.nullslast,id&goal_updates.order=created_at.desc&goal_updates.limit=1'
-  return profileRows(profiles,query)
+  const goals = await profileRows(profiles,'development_goals?select=id,profile_id,title,next_step,status,target_date,updated_at&archived_at=is.null&order=target_date.asc.nullslast,id')
+  // As in the goals API, avoid depending on an embedded PostgREST relationship.
+  const updates = await profileRows(goals,'goal_updates?select=goal_id,created_at&order=created_at.desc,id','goal_id')
+  const latest = new Map()
+  for (const update of updates) {
+    if (!latest.has(update.goal_id)) latest.set(update.goal_id,update.created_at)
+  }
+  return goals.map(goal=>({...goal,lastUpdate:latest.get(goal.id)}))
 }
 
 async function currentTalks(profiles) {
@@ -65,7 +71,7 @@ async function currentTalks(profiles) {
 function addProgress(rows, goals, talks) {
   const people = new Map(rows.map(person=>[person.id,person]))
   for(const g of goals) {
-    const updated = Math.max(Date.parse(g.updated_at),Date.parse(g.goal_updates?.[0]?.created_at) || 0)
+    const updated = Math.max(Date.parse(g.updated_at),Date.parse(g.lastUpdate) || 0)
     people.get(g.profile_id)?.goals.push({id:g.id,title:g.title,step:g.next_step,status:g.status,
       target:g.target_date,updated:stockholmActivityDay(new Date(updated))})
   }
@@ -91,7 +97,11 @@ export async function coachFollowup(request,response) {
     if (request.method !== 'POST') return send(405,{error:'Ogiltig metod.'})
     const actor = coachFromRequest(request)
     if (!actor?.sub || !['head_coach','superadmin','coach'].includes(actor.role) || request.body?.action) return denied()
-    const {from,to,groupIds} = request.body || {}
+    const {from,to,groupIds,profileId} = request.body || {}
+    const single = profileId !== undefined
+    if (single && (typeof profileId !== 'string' || !/^[a-zA-Z0-9_-]{1,64}$/.test(profileId))) {
+      return send(400,{error:'Välj en giltig simmare.'})
+    }
     const today = stockholmActivityDay()
     const period = followupPeriod(from,to,today)
     if (!period || (groupIds !== null && (!Array.isArray(groupIds) || !groupIds.length))) {
@@ -107,18 +117,31 @@ export async function coachFollowup(request,response) {
     if (modules.followup.scope==='all') allowed.push({id:UNASSIGNED,name:'Utan grupp'})
     const groups = groupIds === null ? allowed : allowed.filter(g=>groupIds.includes(g.id))
     if (groupIds && groupIds.length!==groups.length) return denied()
-    const profiles = groups.length ? await roster(groups,true) : []
-    const canGoals = (!restricted || grants.goals === true) && request.body.goals !== false
-    const talkProfiles = (!restricted || grants.talks === true) && request.body.talks !== false
+    const profiles = groups.length ? await roster(groups,true,profileId) : []
+    if (single && !profiles.length) return denied()
+    const canGoals = !single && (!restricted || grants.goals === true) && request.body.goals !== false
+    const talkProfiles = !single && (!restricted || grants.talks === true) && request.body.talks !== false
       ? profiles.filter(p=>moduleAllowsGroup(modules.talks,p.group)) : []
     const result = {...period,today,groups:groups.filter(g=>profiles.some(p=>p.group===g.id)),canGoals,canTalks:talkProfiles.length>0,rows:[]}
     if (!profiles.length) return send(200,result)
+    // Optional panels are independent of attendance. Never calculate percentages
+    // with an incomplete set of sessions, targets, attendance or rest weeks.
+    const warnings = []
+    function optional(request,flag,label) {
+      return request.catch(error=>{
+        result[flag]=false
+        warnings.push(error.status===503 ? error.message : label+' kunde inte hämtas.')
+        return []
+      })
+    }
     const [data,rest,goals,talks] = await Promise.all([
       loadData(profiles,[period],['swims','attendance']),
-      readRows('planning_week_types?select=week_start,group_id&week_type=eq.rest&week_start=gte.'+coachWeekMonday(period.start)+'&week_start=lte.'+period.end+'&order=week_start,group_id'),
-      canGoals ? currentGoals(profiles) : [],
-      currentTalks(talkProfiles),
+      readRows('planning_week_types?select=week_start,group_id&week_type=eq.rest&week_start=gte.'+coachWeekMonday(period.start)+'&week_start=lte.'+period.end
+        +(single ? '&group_id=eq.'+encodeURIComponent(profiles[0].group) : '')+'&order=week_start,group_id'),
+      canGoals ? optional(currentGoals(profiles),'canGoals','Utvecklingsmål') : [],
+      talkProfiles.length ? optional(currentTalks(talkProfiles),'canTalks','Utvecklingssamtal') : [],
     ])
+    if (warnings.length) result.warnings=warnings
     result.rows=followupAttendance(profiles,period,data,rest)
     addProgress(result.rows,goals,talks)
     result.rows.sort((a,b)=>a.name.localeCompare(b.name,'sv'))

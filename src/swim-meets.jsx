@@ -1,4 +1,4 @@
-import ModuleHelp from './module-help.jsx'
+import { CoachTitle } from './module-help.jsx'
 import React,{useEffect,useState} from 'react'
 import { CompetitionLicense } from './competition-license.jsx'
 import { relayChanges } from '../shared/relay-changes.js'
@@ -229,7 +229,7 @@ export default function SwimMeets({code,profiles,aiEnabled}){
   const people=roster.filter(p=>visible.has(p.id) && nameKey(p.name).includes(nameKey(search)))
     .map(p=>({...p,entries:starts.filter(s=>s.profileId===p.id && (!onlyRelay || s.team))})).filter(p=>p.entries.length)
   return <>
-    <header className="coach-module-heading"><h1>Simtävlingar<ModuleHelp moduleKey="meets" /></h1>
+    <header className="coach-module-heading"><div><CoachTitle moduleKey="meets" /></div>
       {!mode && lead && <div className="meet-actions">
         <label className="meet-file">Importera från Tempus<input type="file" disabled={busy} accept=".lef,.pdf" onChange={e=>{
           const file=e.target.files[0];e.target.value=''

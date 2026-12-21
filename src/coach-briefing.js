@@ -1,4 +1,4 @@
-import { CLUB_MODULES } from '../shared/club-modules.js'
+import { COACH_HELP } from '../shared/module-help.js'
 import { analysisInput } from '../shared/coach-analysis.js'
 const labels = {
   importantHelp: 'Viktiga meddelanden', confirmations: 'Vilka har inte bekräftat?',
@@ -9,7 +9,7 @@ const labels = {
   test: 'Testlopp', training: 'Farttider', races: 'Tävlingsresultat', news: 'Nyheter', tips: 'Funktionstips',
 }
 const normalize = text => text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g,' ').trim()
-const moduleNames = new Set(Object.values(CLUB_MODULES).map(normalize))
+const moduleNames = new Set(Object.values(COACH_HELP).map(({title}) => normalize(title)))
 const patterns = [
   ['recurring', /aterkommande.*(smart|ont)|ont.*samma stalle/],
   ['inactive', /inaktiv|inte.*(inloggad|loggat in|aktiv|anvant simkoll)|senast.*(aktiv|inlogg)|inte varit inne/],

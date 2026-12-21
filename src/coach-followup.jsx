@@ -2,12 +2,12 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { apiRequest } from './api-request.js'
 import { AsyncButton } from './async-button.jsx'
-import ModuleHelp from './module-help.jsx'
+import { CoachTitle } from './module-help.jsx'
 import { UNASSIGNED } from '../shared/coach-group-filter.js'
 import { moduleAllowsGroup } from '../shared/club-modules.js'
 import { stockholmActivityDay } from '../shared/activity-streak.js'
 import { attendanceBand, followupActions, followupPeriod, followupTabs, followupTrendMonths, followupTrends,
-  changeText, goalStatuses, monthLabel, percentText, targetText } from '../shared/coach-followup.js'
+  changeText, goalStatuses, monthLabel, percentText, targetText, swimmerFollowupRange } from '../shared/coach-followup.js'
 import { attendanceNote, groupNames, selectionLabel, periodLabel, exportFollowup, followupSheets } from './followup-export.js'
 import './coach-followup.css'
 
@@ -174,17 +174,10 @@ function Overview({data,...links}) {
   </section>
 }
 
-export default function CoachFollowup({code,selection,setting,request=apiRequest,...links}) {
-  const today=stockholmActivityDay()
-  const [from,setFrom]=useState(today.slice(0,4)+'-01')
-  const [to,setTo]=useState(today.slice(0,7))
+function useFollowup(code, request, body, problem, revision=0) {
   const [reload,setReload]=useState(0)
   const [result,setResult]=useState(null)
-  const groupIds = selection===null ? null : (selection===UNASSIGNED ? [UNASSIGNED] : selection).filter(id=>moduleAllowsGroup(setting,id))
-  const body=JSON.stringify({groupIds,from,to,goals:!!links.onOpenGoal,talks:!!links.onOpenTalk})
-  const key=JSON.stringify([body,code,reload])
-  const problem=groupIds?.length===0 ? 'Välj en grupp där Uppföljning är aktiverat.' :
-    !followupPeriod(from,to,today) ? 'Välj en sammanhängande period på högst tolv månader fram till idag.' : ''
+  const key=JSON.stringify([body,code,reload,revision])
   useEffect(()=>{
     if (problem) return
     const controller=new AbortController()
@@ -195,14 +188,26 @@ export default function CoachFollowup({code,selection,setting,request=apiRequest
   },[request,key,body,code,problem])
   const {data,error}=!problem && result?.key===key ? result : {}
   const busy=!problem&&!data&&!error
+  return {data,error,busy,retry:()=>setReload(n=>n+1)}
+}
+
+export default function CoachFollowup({code,selection,setting,request=apiRequest,...links}) {
+  const today=stockholmActivityDay()
+  const [from,setFrom]=useState(today.slice(0,4)+'-01')
+  const [to,setTo]=useState(today.slice(0,7))
+  const groupIds = selection===null ? null : (selection===UNASSIGNED ? [UNASSIGNED] : selection).filter(id=>moduleAllowsGroup(setting,id))
+  const body=JSON.stringify({groupIds,from,to,goals:!!links.onOpenGoal,talks:!!links.onOpenTalk})
+  const problem=groupIds?.length===0 ? 'Välj en grupp där Uppföljning är aktiverat.' :
+    !followupPeriod(from,to,today) ? 'Välj en sammanhängande period på högst tolv månader fram till idag.' : ''
+  const {data,error,busy,retry}=useFollowup(code,request,body,problem)
   return <section className="coach-followup">
     <header className="coach-module-heading">
-      <div><h1>Uppföljning<ModuleHelp moduleKey="followup"/></h1>
+      <div><CoachTitle moduleKey="followup" />
         <div className="fu-dates">
           <label>Från<input type="month" value={from} max={today.slice(0,7)} onChange={e=>setFrom(e.target.value)}/></label>
           <label>Till<input type="month" value={to} max={today.slice(0,7)} onChange={e=>setTo(e.target.value)}/></label>
           <button type="button" className="secondary-button" disabled={busy||!!problem} aria-busy={busy}
-            onClick={()=>setReload(n=>n+1)}>{busy?'Hämtar…':'Uppdatera'}</button>
+            onClick={retry}>{busy?'Hämtar…':'Uppdatera'}</button>
         </div>
         {data?.rows.length>0 && <small>{selectionLabel(data)}</small>}
       </div>
@@ -213,7 +218,65 @@ export default function CoachFollowup({code,selection,setting,request=apiRequest
     </header>
     {busy && <p className="fu-empty" role="status">Hämtar uppföljning…</p>}
     {problem && <p className="fu-empty" role="status">{problem}</p>}
-    {error && <p className="fu-empty" role="alert">{error} <button type="button" className="secondary-button" onClick={()=>setReload(n=>n+1)}>Försök igen</button></p>}
+    {error && <p className="fu-empty" role="alert">{error} <button type="button" className="secondary-button" onClick={retry}>Försök igen</button></p>}
+    {data?.warnings?.length>0 && <p className="fu-empty" role="status">
+      Närvaron är hämtad. {data.warnings.join(' ')} De uppgifterna saknas även i exporten.{' '}
+      <button type="button" className="secondary-button" onClick={retry}>Försök igen</button>
+    </p>}
     {data && (data.rows.length ? <Overview data={data} {...links}/> : <p className="fu-empty">Inga aktiva simmare i urvalet.</p>)}
   </section>
+}
+
+const fullMonth = new Intl.DateTimeFormat('sv-SE',{month:'long',year:'numeric',timeZone:'UTC'})
+const monthName = month => fullMonth.format(new Date(month+'-01T12:00Z'))
+
+function goalSummary(cell) {
+  if (cell.target) return cell.completed+' av '+targetText(cell.target)+' pass'
+  if (cell.restDays && !cell.withoutGoal) return 'Vila / ledigt'
+  return 'Simmål saknas'
+}
+
+function MonthlyResult({label,cell}) {
+  const details = [cell.restDays > 0 && cell.restDays+' d ledigt', cell.withoutGoal > 0 && cell.withoutGoal+' d utan mål']
+    .filter(Boolean).join(' · ')
+  return <div className="sf-row">
+    <span>{label}{cell.target>0 && details && <small>{details}</small>}</span>
+    <span>{goalSummary(cell)}</span>
+    <b data-band={attendanceBand(cell.percent)}>{percentText(cell.percent)}</b>
+  </div>
+}
+
+export function SwimmerFollowup({code,profileId,group,revision,request=apiRequest}) {
+  const today=stockholmActivityDay()
+  const [previous,setPrevious]=useState(0)
+  const {from,to}=swimmerFollowupRange(today,previous)
+  const body=JSON.stringify({from,to,profileId,groupIds:[group],goals:false,talks:false})
+  const {data,error,busy,retry}=useFollowup(code,request,body,'',revision)
+  const person=data?.rows.find(row=>row.id===profileId)
+  const latest=person?.months[to]
+  return <details className="swimmer-followup">
+    <summary>
+      <span><strong>Uppföljning · simmål</strong>
+        <small>{busy ? 'Hämtar närvaro…' : latest
+          ? (previous ? monthName(to) : monthName(to)+' hittills')+' · '+goalSummary(latest)
+          : 'Kunde inte visa närvaro'}</small>
+      </span>
+      {latest && <b data-band={attendanceBand(latest.percent)}>{percentText(latest.percent)}</b>}
+    </summary>
+    <div className="sf-content">
+      <div className="sf-period">
+        <button type="button" aria-label="Föregående tolv månader" disabled={busy || from==='2000-01'} onClick={()=>setPrevious(n=>n+1)}>←</button>
+        <strong aria-live="polite">{monthLabel(from)} – {monthLabel(to)}</strong>
+        <button type="button" aria-label="Nästa tolv månader" disabled={busy || !previous} onClick={()=>setPrevious(n=>n-1)}>→</button>
+      </div>
+      {busy ? <p role="status">Hämtar närvaro…</p> : error || !person ? <p role="alert">
+        {error || 'Simmaren kunde inte hittas i urvalet.'} <button type="button" className="secondary-button" onClick={retry}>Försök igen</button>
+      </p> : <>
+        <MonthlyResult label="Hela perioden" cell={person.total}/>
+        {data.months.slice().reverse().map(month=><MonthlyResult key={month}
+          label={monthName(month)+(month===today.slice(0,7)?' hittills':'')} cell={person.months[month]}/>)}
+        <p>Varje dag motsvarar en sjundedel av veckomålet. Vi räknar till och med idag och hoppar över dagar utan mål och lediga veckor i nuvarande grupp. Extrapass kan ge över 100 %.</p>
+      </>}
+    </div>
+  </details>
 }
