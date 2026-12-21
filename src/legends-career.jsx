@@ -4,6 +4,7 @@ import { Cap, face, Item, LegendsLogo, loadTeam, palettes, relayOrder, Sprite, t
 import { wearsJammers } from './legends-sprite.js'
 import LegendsRelay from './legends-relay.jsx'
 import './legends-career.css'
+import TrainingCenter from './legends-training.jsx'
 
 const steps = ['Vem är du?', 'Ditt utseende', 'Din stil', 'Din simprofil']
 const profiles = [
@@ -168,8 +169,11 @@ function HomeMenu({ player, go, edit }) {
           {!firstStart ? 'Börja träna' : 'Kör lagkapp'} <span>→</span>
         </button>
       </div>
+      <button type="button" className="tc-enter" onClick={()=>go('center')}>
+        <SymbolIcon name="bolt"/> Träningscenter <span>→</span>
+      </button>
       <div className="sc-nav">
-        {[['Träna','clock','start'], ['Simväskan','bag','bag'], ['Tävla','trophy','relay'], ['Mitt lag','team','team']].map(([label,icon,to]) =>
+        {[['Starter','clock','start'], ['Simväskan','bag','bag'], ['Tävla','trophy','relay'], ['Mitt lag','team','team']].map(([label,icon,to]) =>
           <button type="button" key={to} onClick={() => to === 'bag' ? edit(true) : go(to)}>
             <SymbolIcon name={icon} />{label}
           </button>)}
@@ -199,6 +203,7 @@ export default function LegendsCareer({ accountId, initialPlayer, save, closeGua
   const [problem,setProblem] = useState(null)
   const [outdoors,setOutdoors] = useState(Boolean(team.pool))
   const frame = useRef(null)
+  const trainingGuard = useRef(null)
   const lock = useRef(false)
   const editing = screen === 'create' || screen === 'bag'
   const race = screen === 'start' || screen === 'relay'
@@ -211,7 +216,7 @@ export default function LegendsCareer({ accountId, initialPlayer, save, closeGua
   const firstView = useRef(true)
   useLayoutEffect(() => {
     if (!closeGuard) return
-    closeGuard.current = () => !lock.current && (!dirty || window.confirm('Stäng utan att spara dina ändringar?'))
+    closeGuard.current = () => !lock.current && (trainingGuard.current?.() ?? true) && (!dirty || window.confirm('Stäng utan att spara dina ändringar?'))
     return () => { closeGuard.current = null }
   },[closeGuard,dirty])
   useEffect(() => {
@@ -275,7 +280,7 @@ export default function LegendsCareer({ accountId, initialPlayer, save, closeGua
     {demo && <div className="sc-demo">Tränartest · {temporaryDemo ? 'Gäller bara medan spelet är öppet' : 'Sparas bara i den här webbläsaren'}
       {player && !busy && <button type="button" onClick={() => {
         if (window.confirm('Starta om din lokala testfigur? Simmarnas konton påverkas inte.')) {
-          try { if (demoKey) localStorage.removeItem(demoKey) } catch { /* session only */ }
+          try { if (demoKey) { localStorage.removeItem(demoKey); localStorage.removeItem(demoKey+'-training') } } catch { /* session only */ }
           setPlayer(null); go('splash')
         }
       }}>Börja om</button>}
@@ -336,6 +341,8 @@ export default function LegendsCareer({ accountId, initialPlayer, save, closeGua
         </div>
         <HomeMenu player={player} edit={edit} go={go} />
       </>}
+      {screen === 'center' && <TrainingCenter player={player} save={save} demoKey={demoKey} onRevoked={onRevoked}
+        guard={trainingGuard} back={()=>go('home')} start={()=>go('start')}/>}
       {(race || screen === 'team') && <div className="sc-sub">
         <div className="sc-top">
           <button type="button" disabled={busy} onClick={() => go('home')}>← Simhallen</button>

@@ -139,7 +139,7 @@ async function swimmer(request, setting, betaGroupId, betaProfileIds) {
   const beta = (!voting || playerRequest) && !imageRevision && invited && (!profile.training_group || Boolean(group && await activeGroup(group)))
   if (playerRequest) {
     check(beta, 'Betatestet är inte öppet för dig.', 403)
-    return legendsPlayer(request, profile.id)
+    return legendsPlayer(request, profile.id, profile.training_group)
   }
   if (!voting && request.query.studio === 'true') {
     check(beta, 'Betatestet är inte öppet för dig.', 403)

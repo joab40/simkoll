@@ -57,7 +57,7 @@ export function LegendsBeta({ code, profileId, refresh, withPoll }) {
     <div className="legends-copy">
       {!withPoll && <>
         <h3>Din simmare i Swim Legends</h3>
-        <p>Skapa din simmare, träna starter och kör lagkapp på 4 × 25 m.</p>
+        <p>Skapa din simmare, träna i träningscentret och kör lagkapp på 4 × 25 m.</p>
       </>}
       <button className="primary-button" type="button" onClick={open} disabled={pending}>
         {pending ? 'Öppnar…' : 'Spela Swim Legends Test →'}

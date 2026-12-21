@@ -1,3 +1,4 @@
+import { legendsTraining } from './legends-training.js'
 import { supabaseRequest } from './supabase.js'
 import { nicknameForPlayer, validPlayerModel } from '../shared/legends-player.js'
 
@@ -26,12 +27,13 @@ async function rows(query, method = 'GET', data) {
 }
 
 // Caller has checked module, session, active group and beta eligibility.
-export function legendsPlayer(request, profileId) {
+export function legendsPlayer(request, profileId, trainingGroup) {
   // A stale tab must not save its draft to a different signed-in swimmer.
   if (request.query.player !== profileId) fail('Öppna spelet igen med rätt simmarprofil.', 403)
   const mine = 'profile_id=eq.' + encodeURIComponent(profileId) + '&select=' + fields
   if (request.method === 'GET') return rows(mine)
   const { action, model, nickname, revision, event } = request.body || {}
+  if (['center','gear','round-start','round-end'].includes(action)) return legendsTraining(profileId,trainingGroup,request.body)
   const updated_at = new Date().toISOString()
   if (action === 'finish' && (event === 'start' || event === 'relay')) {
     // Separate idempotent milestones, never synced back from the appearance editor.

@@ -97,9 +97,15 @@ export const FEATURE_FAQ = [
   { id:'swim-legends-test', section:'games', question:'Hur spelar jag Swim Legends Test?', answer:[
     'Om tränaren har valt dig eller din grupp till betatestet kan du svepa åt höger på Idag i gruppen och trycka på Spela Swim Legends Test. Du behöver inte rösta.',
     'Välj Skapa min simmare. Välj en figur, ett smeknamn, utseende, badkläder och simprofil. Tryck på Skapa simmare och sedan Till simhallen. Nästa gång kommer du direkt till din egen meny.',
-    'Välj Träna för att öva starten på 25 m. Tryck på Starta övning och tryck igen när markören är mitt i det gröna fältet. Under Mitt lag ser du de tre datorsimmarna som simmar med dig.',
+    'Välj Starter för att öva starten på 25 m. Tryck på Starta övning och tryck igen när markören är mitt i det gröna fältet. Under Mitt lag ser du de tre datorsimmarna som simmar med dig.',
     'I lagkappen på 4 × 25 m ska du trycka när markören är mitt i det gröna fältet. Tajma först starten och sedan de tre växlingarna. Försök komma under 60 sekunder. Du kan välja Lugnare tempo före loppet.',
-    'Ändra min simmare öppnar avataren igen. Byt utrustning i Simväskan och välj Spara ändringar. Din simmare och dina första uppdrag sparas på ditt Simkoll-konto. Spelrekorden per tempo sparas i webbläsaren. De simulerade tiderna påverkar varken tävlingsresultat eller poäng i Simkoll.',
+    'Ändra min simmare öppnar avataren igen. Byt utrustning i Simväskan och välj Spara ändringar. Din simmare och dina första uppdrag sparas på ditt Simkoll-konto. Rekorden för start och lagkapp per tempo sparas i webbläsaren. De simulerade tiderna påverkar varken tävlingsresultat eller poäng i Simkoll.',
+  ] },
+  { id:'swim-legends-training', section:'games', question:'Hur får jag energi, Gainz och mynt i Swim Legends?', answer:[
+    'Öppna Träningscenter i Swim Legends Test. Simning, styrka och landträning har var sitt energisaldo. Ett genomfört pass av fyra i veckomålet ger 25 energi. Du kan få högst 100 per område och vecka. Planerade pass ger ingen energi.',
+    'När gruppen har Vila / ledigt eller du saknar mål får du ingen ny energi för det området. Oanvänd energi sparas. Du kan alltid öva fritt och slå rekord.',
+    'Välj Vändningsjakten, Kraftprovet eller Hitta rytmen. Välj övning, utrustning och hur mycket energi du vill använda. Du får 1 Gainz per använd energi även om du missar. Hoppar du över ett försök sparas den delen av energin. Vid 100 Gainz höjs nivån i den övningen.',
+    'En poäng i Min nivå motsvarar ett spelmynt. Köp påverkar bara spelsaldot. Bas är gratis. Pro och Elite ger högre tempo och upp till 10 respektive 20 procent extra Gainz för träffar. Ett köp gäller alla övningar i samma område. Utrustning, Gainz och träningsrekord sparas på ditt konto.',
   ] },
   { id: 'swim-legends', section: 'games', question: 'Hur röstar jag om Swim Legends?', answer: [
     'Svep åt höger på Idag i gruppen när tränaren har publicerat förhandsvisningen för din grupp. Tryck på Läs mer och rösta. Välj Ja, gärna, Kanske eller Nej, tack. När rösten sparats återgår du till kortet. Välj Ändra svar för att rösta på nytt. Tränarna ser sammanräknade röster.',

@@ -31,6 +31,9 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
   const coach=createCoachToken({id:a,role:'head_coach'})
   let enabled=true,active=true,invites=[a,b],betaGroup=null,unavailable=false,accesses=0
   let profile=a,testProfile=false,terms=true
+  const {stockholmDate}=await import('../server/profile-auth.js')
+  const {planningMonday}=await import('../shared/weekly-planning.js')
+  const today=stockholmDate(),monday=planningMonday(today)
   const rows=new Map()
   t.mock.method(globalThis,'fetch',async(resource,options={})=>{
     const url=new URL(resource)
@@ -43,6 +46,23 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
     if(table==='profile_sessions')return Response.json([{profile_id:profile}])
     if(table==='profiles')return Response.json([{id:profile,training_group:'junior',is_test_profile:testProfile,terms_accepted_at:terms?'2026-01-01':null}])
     if(table==='training_groups')return Response.json(active?[{id:'junior'}]:[])
+    if(table==='reward_point_totals'){
+      assert.deepEqual(JSON.parse(options.body),{p_profile_ids:[profile]})
+      return Response.json({[profile]:1000})
+    }
+    if(table==='planning_week_types'){
+      assert.equal(url.searchParams.get('group_id'),'eq.junior')
+      assert.equal(url.searchParams.get('week_type'),'eq.rest')
+      return Response.json([])
+    }
+    if(['season_swim_goals','personal_training_sessions','cross_training_goals'].includes(table)){
+      assert.equal(url.searchParams.get('profile_id'),'eq.'+profile)
+      if(table==='personal_training_sessions'){
+        assert.deepEqual(url.searchParams.getAll('session_date'),['gte.'+monday,'lte.'+today])
+        return Response.json(['swim','strength','dryland'].map(activity_type=>({activity_type,session_date:today})))
+      }
+      return Response.json([{start_date:monday,active:true,target_sessions_per_week:4,strength_sessions_per_week:3,dryland_sessions_per_week:2}])
+    }
     assert.equal(table,'swim_legends_players')
     accesses++
     if(unavailable)return Response.json({code:'42P01'},{status:404})
@@ -51,11 +71,12 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
     if(options.method==='POST') {
       assert.equal(data.profile_id,profile)
       if(current)return Response.json({code:'23505'},{status:409})
-      rows.set(profile,{...data,first_start:false,first_relay:false})
+      rows.set(profile,{...data,first_start:false,first_relay:false,training_since:monday,training_state:{},training_revision:0})
     } else {
       assert.equal(url.searchParams.get('profile_id'),'eq.'+profile)
       if(options.method==='PATCH') {
         if(!current || (data.model && url.searchParams.get('revision')!=='eq.'+current.revision))return Response.json([])
+        if(data.training_state && url.searchParams.get('training_revision')!=='eq.'+current.training_revision)return Response.json([])
         rows.set(profile,{...current,...data})
       }
     }
@@ -95,8 +116,26 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
   assert.equal((await call(update)).code,409)
   const expected={...saved,firstStart:true,firstRelay:true,nickname:'Mira',revision:2}
   assert.deepEqual((await call()).data.player,expected)
+  const center=await call({action:'center',profileId:b})
+  assert.equal(center.code,200)
+  const {areas,coins}=center.data.center
+  assert.deepEqual([areas.swim.energy,areas.strength.energy,areas.dryland.energy,coins],[25,33,50,1000])
+  const buy={action:'gear',mode:'rope',tier:2,revision:0,coins:9000}
+  assert.equal((await call(buy,b)).code,403)
+  const both=await Promise.all([call(buy),call(buy)])
+  assert.deepEqual(both.map(r=>r.code).sort(),[200,409])
+  assert.equal((await call({action:'center'})).data.center.coins,750)
+  const started=await call({action:'round-start',mode:'rope',tier:2,revision:1})
+  assert.equal(started.code,200)
+  const finish={action:'round-end',roundId:started.data.roundId,moves:Array(10).fill(829),revision:2}
+  assert.equal((await call(finish)).code,400)
+  rows.get(a).training_state.round.start-=20000
+  assert.equal((await call(finish)).data.center.gainz.rope,60)
+  assert.equal((await call(finish)).data.center.gainz.rope,60)
+  assert.deepEqual((await call()).data.player,expected)
   const before=accesses
   invites=[]
+  for(const payload of [{action:'center'},buy,finish])assert.equal((await call(payload)).code,403)
   assert.equal((await call()).code,403)
   assert.equal((await call(update)).code,403)
   assert.equal((await call({action:'finish',event:'relay'})).code,403)
@@ -114,7 +153,7 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
   assert.deepEqual((await call()).data.player,expected)
 })
 
-test('SQL 186 protects avatars, enforces one per profile and cascades deletions', {skip:!process.env.SIMKOLL_PGLITE_MODULE},async t=>{
+test('SQL 186 and 187 protect avatars and training, enforces one per profile and cascades deletions', {skip:!process.env.SIMKOLL_PGLITE_MODULE},async t=>{
   const {PGlite}=await import(process.env.SIMKOLL_PGLITE_MODULE)
   const db=new PGlite()
   t.after(()=>db.close())
@@ -129,6 +168,17 @@ test('SQL 186 protects avatars, enforces one per profile and cascades deletions'
   await assert.rejects(insert(b,'Nami'),/foreign key/)
   await insert(a,'Nami')
   await assert.rejects(insert(a,'Nami'),/duplicate key/)
+  await db.exec('reset role')
+  const training=await readFile(new URL('../supabase/migrations/187_swim_legends_training.sql',import.meta.url),'utf8')
+  await db.exec(training)
+  await db.exec(training)
+  await db.exec('set role service_role')
+  const progress=await db.query('select training_state, training_revision, extract(isodow from training_since)::int as weekday from swim_legends_players')
+  assert.deepEqual(progress.rows,[{training_state:{},training_revision:0,weekday:1}])
+  await assert.rejects(db.exec("update swim_legends_players set training_state='[]'"),/check constraint/)
+  const buy=()=>db.query("update swim_legends_players set training_state='{\"cost\":75}', training_revision=1 where profile_id=$1 and training_revision=0 returning training_revision",[a])
+  assert.deepEqual((await buy()).rows,[{training_revision:1}])
+  assert.deepEqual((await buy()).rows,[])
   const update=()=>db.query('update swim_legends_players set revision=2 where profile_id=$1 and revision=1 returning first_start',[a])
   assert.deepEqual((await update()).rows,[{first_start:false}])
   assert.deepEqual((await update()).rows,[])
