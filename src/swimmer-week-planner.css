@@ -1,35 +1,200 @@
-.swimmer-week-picker { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
-.swimmer-week-options { display: inline-flex; gap: 4px; padding: 4px; border-radius: 12px; background: #e8f2ef; }
-.swimmer-week-options button { padding: 10px 14px; min-height: 42px; border: 1px solid transparent; border-radius: 9px; background: transparent; color: var(--teal); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
-.swimmer-week-options button[aria-pressed="true"] { background: white; border-color: #d1e3dc; box-shadow: 0 2px 5px #163f3110; }
-.swimmer-week-options button:focus-visible { outline: 3px solid #8cd2cc; outline-offset: 2px; }
-.swimmer-week-options button:disabled { cursor: wait; opacity: .6; }
-.swimmer-week-picker p { display: grid; gap: 3px; margin: 0; color: var(--teal); font-size: 13px; }
-.swimmer-week-picker p span, .swimmer-next-week-help { color: var(--muted); font-size: 12px; line-height: 1.5; }
-.swimmer-next-week-help { margin: 10px 0 0; }
-.weekly-training-card .weekly-summary small { display: block; }
-@media (max-width: 550px) { .swimmer-week-options { width: 100%; } .swimmer-week-options button { flex: 1; } .swimmer-week-picker p { grid-template-columns: auto auto; gap: 10px; } }
-
-.week-log-row:not(.week-log-personal-row):has(.week-personal-marker) .week-cell { grid-template-rows: minmax(32px, auto) minmax(22px, auto); }
-.week-personal-marker {
-  grid-column: 1 / -1;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  align-items: center;
-  gap: 0 3px;
-  min-width: 0;
-  padding: 2px 3px;
-  border-radius: 6px;
-  background: #d9eeed;
-  color: #245b63;
-  font-size: 11px;
-  line-height: 1.35;
+.training-overview, .swimmer-week-planner {
+  --week-accent: var(--swimmer-accent, var(--teal));
+  --week-tint: var(--swimmer-tint, #e2f4ee);
+  --week-surface: var(--swimmer-surface, #f5fcf9);
+  --week-line: var(--swimmer-line, #c8dfda);
+  --week-gutter: clamp(14px, 3vw, 22px);
+  font-variant-numeric: tabular-nums;
 }
-.week-personal-marker.done { background: #e1efd8; color: #465f30; }
-.week-personal-label { font-weight: 700; }
-.week-log-personal-row .week-cell { align-items: center; }
-@media (max-width: 700px) {
+.home .training-overview { padding: 0; border-color: var(--week-line); background: white; }
+.training-overview .schedule-heading {
+  --gutter: var(--week-gutter);
+  padding-block: 16px;
+  border-bottom: 1px solid var(--week-line);
+}
+.training-overview h2 { font-size: clamp(22px, 3vw, 26px); line-height: 1.2; margin: 0; }
+.training-overview .schedule-heading .eyebrow { padding: 0; }
+.training-overview .schedule-heading > div:first-child { margin-right: auto; }
+.training-overview .winter-training-buddy { margin: 0; }
+.training-overview .weekly-halloween-spider { position: static; }
+.training-link {
+  min-height: 42px; padding: 0; background: none; border: 0; cursor: pointer;
+  font-size: 14px; font-weight: 700; color: var(--week-accent);
+}
+.training-link:hover { text-decoration: underline; }
+.training-overview .schedule-heading .training-link {
+  flex: none; background: #ffffffeb; border: 1px solid var(--week-line); border-radius: 12px; padding: 6px 12px;
+}
+.training-overview :is(button, summary):focus-visible,
+.week-cell :is(button:focus-visible, label:focus-within) { outline: 2px solid var(--week-accent); outline-offset: 1px; }
+.training-progress { padding: var(--week-gutter); background: white; }
+.training-goals { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 26px; }
+.training-goal { display: grid; gap: 8px; align-content: start; }
+.training-goal > div:first-child { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+.training-goal b { color: var(--week-accent); }
+.training-goal small, .weekly-volume-summary, .training-stars small { color: var(--muted); font-size: 13px; }
+.training-goal .training-link { justify-self: start; min-height: 32px; }
+.training-track { height: 8px; border-radius: 8px; background: var(--week-tint); }
+.training-track i { display: block; height: 100%; background: var(--week-accent); border-radius: inherit; }
+.weekly-volume-summary { margin-top: 16px; }
+.weekly-volume-summary > div {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); text-align: center;
+  padding: 12px 16px; border-radius: 12px; background: var(--swimmer-surface, #edf5f2);
+}
+.weekly-volume-summary span + span { border-left: 1px solid var(--swimmer-line, #c8dfda); }
+.weekly-volume-summary strong { color: var(--ink); font-size: 16px; padding-right: 2px; }
+.weekly-volume-summary small { display: block; margin-top: 6px; line-height: 1.4; font-size: 13px; }
+.training-stars { margin: 8px 0 -12px; font-size: 14px; }
+.training-stars summary {
+  display: grid; grid-template-columns: auto auto 1fr auto; align-items: center; gap: 12px;
+  list-style: none; min-height: 44px; cursor: pointer; color: var(--week-accent); font-weight: 700;
+}
+.training-stars summary::-webkit-details-marker { display: none; }
+.training-stars .star-progress { margin: 0; gap: 3px; }
+.training-stars small { font-weight: 500; text-align: right; }
+.training-chevron { width: 8px; height: 8px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); margin: 0 4px 3px; grid-column: -2; }
+.training-stars[open] .training-chevron { transform: rotate(225deg); margin-bottom: -3px; }
+.training-stars ul { margin: 2px 0 0; padding: 0 0 12px; list-style: none; }
+.training-stars li { display: flex; gap: 10px; align-items: baseline; line-height: 1.5; }
+.training-stars li > span:first-child { color: var(--muted); font-size: 18px; }
+.training-stars li > span.earned { color: #c38405; }
+
+.swimmer-week-planner { border-top: 1px solid var(--week-line); padding: 18px var(--week-gutter) 14px; background: white; }
+.swimmer-week-picker, .swimmer-week-picker p, .plan-hint {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px;
+}
+.swimmer-week-options { display: flex; gap: 4px; padding: 4px; border-radius: 14px; background: var(--week-surface); }
+.swimmer-week-options button {
+  padding: 8px 14px; min-height: 40px; border: 0; border-radius: 10px;
+  background: transparent; color: var(--week-accent); font-size: 14px; font-weight: 700; cursor: pointer;
+}
+.swimmer-week-options button[aria-pressed=true] { background: var(--week-accent); color: white; box-shadow: 0 2px 5px #163f3115; }
+.swimmer-week-options button:disabled { cursor: wait; }
+.swimmer-week-picker .training-link { margin-left: auto; }
+.swimmer-week-picker p { margin: 0; gap: 6px 10px; font-size: 14px; }
+.swimmer-week-picker p span { color: var(--muted); }
+.swimmer-week-picker .planned-goal-met { color: var(--week-accent); font-weight: 600; }
+.plan-hint, .week-guidance { color: var(--muted); font-size: 13px; line-height: 1.45; }
+.plan-hint { margin: 14px 0 6px; }
+.plan-hint b {
+  display: inline-grid; place-items: center; margin-right: 3px; border-radius: 6px;
+  width: 22px; height: 22px; color: var(--week-accent); background: var(--week-tint);
+}
+.plan-hint > span:first-child b { font-size: 16px; }
+.plan-hint > span:nth-child(2) b { color: white; background: var(--week-accent); }
+.plan-hint small { font-size: inherit; margin-left: auto; }
+.week-guidance { margin: 5px 0 0; }
+.week-log { width: 100%; table-layout: fixed; border-spacing: 4px; font-size: 14px; }
+.week-log :is(th, td) { padding: 0; text-align: center; }
+.week-log th { color: var(--muted); height: 32px; font-weight: 650; }
+.week-log th:first-child { width: 104px; text-align: left; }
+.week-log th span { text-transform: capitalize; }
+.week-log th.is-today { background: var(--week-accent); color: white; text-align: center; border-radius: 9px; }
+.week-cell {
+  display: flex; align-items: center; gap: 2px; padding: 2px; border-radius: 10px;
+  background: color-mix(in srgb, var(--week-line) 22%, white);
+}
+.week-cell.is-today { box-shadow: inset 0 0 0 1px var(--week-line); }
+.week-cell :is(button, label), .week-was-planned {
+  flex: 1; display: grid; place-items: center; min-width: 0; min-height: 40px;
+  border: none; padding: 0; color: var(--week-accent); font-size: 18px;
+  background: transparent; border-radius: 8px; cursor: pointer;
+}
+.week-cell .plan-toggle { font-size: 21px; }
+.week-was-planned { cursor: default; }
+.week-cell .plan-toggle[aria-pressed=true], .week-was-planned { background: var(--week-tint); font-size: 19px; }
+.week-cell label { position: relative; }
+.week-cell label input { margin: 0; position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.week-cell label i {
+  display: grid; place-items: center; font-style: normal; font-size: 16px; font-weight: 700;
+  width: 20px; height: 20px; border: 1.5px solid var(--muted); border-radius: 6px; background: white;
+}
+.week-cell label.marked { background: var(--week-accent); color: white; }
+.week-cell label.marked i { border: 0; background: none; font-size: 19px; }
+.week-cell .plan-toggle[aria-busy=true], .week-cell label:has(input:disabled) { background: var(--week-tint); color: var(--week-accent); }
+@media (hover: hover) {
+  .week-cell :is(button, label):hover { box-shadow: inset 0 0 0 1.5px var(--week-accent); }
+}
+.week-personal-marker {
+  display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0 3px;
+  margin-top: 2px; padding: 3px; border-radius: 6px; background: var(--week-tint); color: var(--week-accent);
+  font-size: 12px; line-height: 1.35; font-weight: 700;
+}
+.week-personal-marker.done { background: var(--week-accent); color: white; }
+.week-log tr:has(.week-personal-marker) td { vertical-align: top; }
+.week-save-status {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 14px;
+  padding: 6px 12px; min-height: 46px; background: var(--week-tint); color: var(--week-accent);
+  margin: 0 var(--week-gutter) 14px; border-radius: 10px;
+}
+.week-save-status:empty { display: none; }
+.week-save-status button { color: inherit; background: none; border: 0; padding: 0; width: 36px; min-height: 36px; flex: none; font-size: 22px; }
+.training-overview .personal-training-planner {
+  margin: 0; padding: 16px var(--week-gutter); background: var(--week-surface);
+  border: 0; border-top: 1px solid var(--week-line); border-radius: 0;
+}
+.training-overview .personal-training-planner > header { margin: 0; }
+.training-overview .personal-training-planner h2 { font-size: 17px; }
+.training-overview .personal-training-planner header p { margin: 5px 0 0; font-size: 13px; color: var(--muted); line-height: 1.45; }
+.training-overview .personal-training-planner header button {
+  flex: none; background: white; border: 1px solid var(--week-line); padding: 10px 14px;
+  font-size: 14px; color: var(--week-accent); border-radius: 12px; min-height: 44px;
+}
+.training-overview .personal-plan-list { margin-top: 14px; }
+.training-overview :is(.personal-plan-editor, .personal-kind-grid button, .personal-pills button, .personal-selected) { border-color: var(--week-line); }
+.training-overview .personal-selected { background: var(--week-surface); }
+.training-overview .personal-plan-editor [aria-pressed=true] {
+  border-color: var(--week-accent); background: var(--week-tint); box-shadow: inset 0 0 0 1px var(--week-accent);
+}
+.training-overview .personal-plan-editor .primary-button { background: var(--week-accent); color: white; }
+.training-overview .personal-plan-editor .personal-kind-grid button { padding: 12px 8px; }
+@media (max-width: 380px) {
+  .training-overview .personal-kind-grid { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 760px) {
+  .training-goals { grid-auto-flow: row; gap: 12px; }
+  .training-goal { grid-template-columns: 1fr auto; gap: 6px; align-items: center; }
+  .training-goal > div:first-child { justify-content: start; gap: 4px 10px; font-size: 14px; }
+  .training-track { grid-column: 1 / -1; grid-row: 2; height: 6px; }
+  .training-goal small { grid-column: 2; grid-row: 1; font-size: 12px; }
+  .weekly-volume-summary > div { padding: 10px 0; font-size: 12px; }
+  .weekly-volume-summary span { display: grid; gap: 2px; }
+  .training-stars { margin-bottom: -6px; }
+  .training-stars summary { grid-template-columns: auto 1fr auto; gap: 5px 10px; padding-block: 6px; font-size: 13px; }
+  .training-stars small { grid-column: 1 / -1; text-align: left; font-size: 12px; }
+  .training-chevron { grid-row: 1; }
+  .swimmer-week-picker { justify-content: space-between; gap: 6px; }
+  .swimmer-week-picker p { display: grid; gap: 0; font-size: 13px; }
+  .swimmer-week-picker .training-link { font-size: 13px; }
+  .plan-hint { margin-top: 8px; gap: 6px 10px; }
+  .plan-hint small { width: 100%; }
+  .week-log.compact { border-spacing: 3px; font-size: 12px; }
+  .week-log.compact th:first-child { width: 48px; }
+  .week-log.compact th[scope=row] { text-align: center; }
   .week-personal-label { display: none; }
-  .week-personal-marker { padding-inline: 0; gap: 0 1px; font-size: 10px; }
+  .week-personal-marker { padding-inline: 0; font-size: 11px; }
+}
+@media (max-width: 640px) {
+  .swimmer-week-options, .training-overview .personal-training-planner header button { width: 100%; }
+  .swimmer-week-options button { flex: 1; padding-inline: 5px; }
+  .training-overview .winter-training-buddy span { display: none; }
+}
+@media (max-width: 510px) {
+  .week-cell.is-today { flex-direction: column; }
+  .week-cell.is-today :is(button, label) { width: 100%; }
+  .week-was-planned { font-size: 12px; flex: none; width: 16px; }
+  .week-cell label i { width: 17px; height: 17px; }
+}
+@media (max-width: 374px) {
+  .training-overview .schedule-heading { gap: 4px; }
+  .training-overview .schedule-heading .training-link { font-size: 13px; padding-inline: 8px; }
+  .training-goal small { font-size: 11px; }
+  .training-stars .star-progress span { font-size: 16px; }
+  .training-overview .winter-training-buddy, .training-overview .weekly-halloween-spider { display: none; }
+  .week-log.compact th:first-child { width: 36px; }
+  .week-log.compact .week-was-planned { width: 10px; }
+  .week-log.compact .week-cell { gap: 1px; }
+  .week-log.compact th { font-size: 11px; }
+  .week-log.compact th[scope=row] span { display: block; }
 }

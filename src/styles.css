@@ -1670,49 +1670,7 @@ button { cursor: pointer; }
 .weekly-summary h3 { margin: 2px 0; }
 .weekly-summary small { color: var(--muted); }
 .weekly-summary small button { border: 0; background: transparent; color: var(--teal); padding: 0; text-decoration: underline; }
-.weekly-summary > button, .weekly-summary-links button { border: 0; background: transparent; color: var(--teal); font-weight: 700; }
-.weekly-summary-links { display: grid; justify-items: end; flex: none; }
-.weekly-summary-links button { min-height: 44px; padding: 4px 0; }
-@media (max-width: 420px) {
-  .weekly-summary:has(.weekly-summary-links) { flex-wrap: wrap; row-gap: 6px; }
-  .weekly-summary-links { justify-items: start; }
-}
-.week-log { margin-top: 19px; overflow-x: auto; }
-.week-log-head, .week-log-row { min-width: 600px; display: grid; grid-template-columns: 125px repeat(7, 1fr); gap: 5px; align-items: center; }
-.week-log-head { margin-bottom: 5px; }
-.week-log-head > span { color: var(--muted); font-size: 10px; }
-.week-log-head b { display: flex; flex-direction: column; align-items: center; text-transform: capitalize; font-size: 10px; }
-.week-log-head small { color: var(--muted); font-weight: 500; }
-.week-log-row { margin-bottom: 5px; }
-.week-log-row > span { display: flex; align-items: center; gap: 7px; font-size: 19px; }
-.week-log-row > span small { color: var(--muted); font-size: 10px; }
-.week-log-row label { display: grid; place-items: center; min-height: 39px; border-radius: 9px; background: #edf5f2; cursor: pointer; }
-.week-log-row label input { position: absolute; opacity: 0; pointer-events: none; }
-.week-log-row label i { width: 23px; height: 23px; display: grid; place-items: center; border: 1.5px solid #bfd2cd; border-radius: 7px; color: var(--ink); font-style: normal; font-weight: 800; }
-.week-log-row label.marked { background: #eaf4cb; }
-.week-log-row label.marked i { border-color: var(--lime); background: var(--lime); }
-.week-log-row label.future { opacity: .38; cursor: not-allowed; }
-.plan-hint { color: var(--muted); font-size: 10px; margin: 14px 0 5px; }
-.week-cell { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; min-height: 39px; border-radius: 9px; background: #edf5f2; padding: 3px; }
-.week-cell .plan-toggle { border: 0; border-radius: 6px; background: transparent; color: #9bb2ac; font-size: 10px; cursor: pointer; }
-.week-cell .plan-toggle.planned { background: #dcebb0; color: #627e1d; }
-.week-cell .plan-toggle:disabled { opacity: .35; cursor: not-allowed; }
-.week-cell .plan-toggle.planned:disabled { opacity: 1; }
-.week-cell .plan-toggle.saving, .week-cell label.saving { background: #fff2cc !important; color: #765a00; }
-.week-cell .plan-toggle.saving { cursor: pointer; }
-.week-status-slot { min-height: 48px; margin-top: 8px; }
-.week-save-status { box-sizing: border-box; min-height: 48px; display: flex; align-items: center; gap: 8px; margin: 0; padding: 9px 12px; border-radius: 9px; background: #eef7f5; color: var(--teal); font-size: 13px; }
-.week-save-status:empty { visibility: hidden; }
-.week-save-status strong { font-weight: 700; }
-.week-save-status button { margin-left: auto; border: 0; background: transparent; color: inherit; font-size: 18px; line-height: 1; }
-.week-cell label { min-height: 32px !important; background: transparent !important; }
-.cross-progress { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 16px; }
-.cross-progress > div { display: grid; grid-template-columns: 32px 1fr; gap: 8px; align-items: center; background: #edf5f2; border-radius: 11px; padding: 11px; }
-.cross-progress > div > span { font-size: 23px; }
-.cross-progress p { display: flex; flex-direction: column; margin: 0; }
-.cross-progress p > i { height: 6px; background: #d3e1dd; border-radius: 5px; margin: 6px 0 4px; overflow: hidden; }
-.cross-progress p > i b { display: block; height: 100%; background: var(--lime); }
-.cross-progress small { color: var(--muted); }
+.weekly-summary > button { border: 0; background: transparent; color: var(--teal); font-weight: 700; }
 .cheer-message { display: grid; grid-template-columns: 28px 1fr auto; align-items: center; gap: 8px; background: #f5f8dc; border-radius: 11px; padding: 12px; margin-top: 9px; }
 .cheer-message button { border: 0; background: transparent; font-size: 18px; }
 .section-title { display: flex; justify-content: space-between; align-items: end; gap: 15px; }
@@ -2336,7 +2294,6 @@ button { cursor: pointer; }
   .workout-focus-metrics { justify-content: flex-start; }
   .workload-trend { grid-template-columns: repeat(2, 1fr); }
   .goal-compliance { grid-template-columns: 1fr; }
-  .cross-progress { grid-template-columns: 1fr; }
   .analysis-columns { grid-template-columns: 1fr; }
   .point-progress.compact { width: 100%; min-width: 0; }
   .analysis-dashboard .period-heading { flex-direction: column; gap: 12px; }
@@ -2344,14 +2301,6 @@ button { cursor: pointer; }
   .rpe-guide.scale-3 { grid-template-columns: repeat(3, 1fr); }
   .weekly-summary { align-items: flex-start; }
   .weekly-summary > button { white-space: nowrap; }
-  .week-log { overflow-x: hidden; }
-  .week-log-head, .week-log-row { min-width: 0; grid-template-columns: 54px repeat(7, minmax(0, 1fr)); gap: 2px; }
-  .week-log-head b { font-size: 8px; }
-  .week-log-row > span { justify-content: center; gap: 0; font-size: 16px; }
-  .week-log-row > span small { display: none; }
-  .week-cell { gap: 1px; padding: 2px; }
-  .week-cell .plan-toggle { padding: 0; font-size: 8px; }
-  .week-log-row label i { width: 17px; height: 17px; border-radius: 5px; font-size: 10px; }
 }
 
 @media (max-width: 390px) {
@@ -2545,10 +2494,6 @@ button { cursor: pointer; }
 .swimmer-planning-loading strong { color: var(--ink); font-size: 1rem; }
 .swimmer-planning-loading small { font-size: .82rem; }
 @keyframes swimmer-planning-wave { 0%, 100% { transform: translateX(-8px) rotate(-6deg); opacity: .55; } 50% { transform: translateX(8px) rotate(6deg); opacity: 1; } }
-.weekly-volume-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 10px 0 8px; }
-.weekly-volume-summary span { display: grid; gap: 2px; padding: 9px 10px; background: #eef7f4; border: 1px solid #d5e8e2; border-radius: 10px; }
-.weekly-volume-summary strong { color: var(--ink); font-size: 1rem; }
-.weekly-volume-summary small { color: var(--muted); font-size: .74rem; }
 @media (max-width: 600px) { .coach-settings-stack { gap: 18px; } .coach-settings-stack .settings-card { padding: 16px; } }
 .swimmer-planning-pm { margin-top: 12px; border-top: 1px solid #dbe8e5; padding-top: 10px; }
 .swimmer-planning-pm summary { display: flex; align-items: center; justify-content: space-between; gap: 10px; cursor: pointer; color: var(--teal); font-weight: 800; list-style: none; }

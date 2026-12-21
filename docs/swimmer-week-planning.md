@@ -1,10 +1,13 @@
 # Planera denna vecka och nästa vecka
 
 I simmarvyn finns **Denna vecka** och **Nästa vecka** ovanför rutnätet i
-**Min träning den här veckan**. Veckoväljaren ändrar datum och planering i
-rutnätet. Träningssummeringen, volymen och måluppföljningen ovanför gäller
-alltid pågående vecka.
+**Min träning**. På mobilen visas en dag per rad och på större skärmar en
+dag per kolumn. Veckoväljaren ändrar datum, rutnät och egna pass.
+Träningssummeringen, volymen och måluppföljningen ovanför gäller alltid
+pågående vecka.
 
+Tryck på ◇ för att planera ett pass och på ◆ för att ta bort en planering.
+Kryssa i den fyrkantiga rutan för att markera ett pass som genomfört.
 Planering kan ändras från idag till och med söndag nästa vecka. Genomförd
 träning kan markeras för pågående vecka, till och med idag. Framtida
 genomföranden blockeras både i formuläret och i API:et.

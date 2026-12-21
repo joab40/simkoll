@@ -2149,15 +2149,13 @@ function WeeklySwimCard({ code, training, showStars, halloween, winter, onOpen, 
   const [planWeek, setPlanWeek] = useState(0)
   const [sessionEdits,setSessionEdits]=useState(()=>new Map())
   const localSessions=pendingWeeklySessions(training?.sessions,sessionEdits)
-  const [localPlans, setLocalPlans] = useState(null)
+  const [localPlans, setLocalPlans] = useState(() => training?.plannedSessions || [])
   useEffect(() => { setLocalPlans(training?.plannedSessions || []) }, [training?.plannedSessions])
   const goal = currentSeasonGoal(training)
-  const completed = currentWeekSwims({ sessions: localSessions || training?.sessions || [] })
-  const start = weekStart(), today = todayKey()
-  const personalStart = planningAddDays(planningMonday(today), planWeek * 7)
-  const weeklySessions = (localSessions || []).filter((item) => item.date >= dateKey(start) && item.date <= today)
-  const plannedSessions = (localPlans || []).filter((item) => item.weekStart === dateKey(start))
-  const plannedDays = new Set(plannedSessions.map((item) => item.date)).size
+  const completed = currentWeekSwims({ sessions: localSessions })
+  const today = todayKey(), start = planningMonday(today)
+  const personalStart = planningAddDays(start, planWeek * 7)
+  const weeklySessions = localSessions.filter(item => item.date >= start && item.date <= today)
   const crossGoal = training?.crossGoals?.find((item) => item.startDate <= today && (!item.endDate || item.endDate >= today))
   const typeProgress = {
     strength: { completed: weeklySessions.filter((item) => item.type === 'strength').length, target: crossGoal?.strengthTarget || 0 },
@@ -2183,12 +2181,15 @@ function WeeklySwimCard({ code, training, showStars, halloween, winter, onOpen, 
   }
   const togglePlan = async (date, slot) => {
     const key = `plan-${date}-${slot}`
-    const currentPlans = localPlans || training?.plannedSessions || []
-    const previousItem = currentPlans.find((item) => item.date === date && item.slot === slot)
+    const matches = item => item.date === date && item.slot === slot
+    const previousItem = localPlans.find(matches)
     const planned = planDesiredRef.current.has(key) ? planDesiredRef.current.get(key) : Boolean(previousItem)
     const nextValue = !planned
     planDesiredRef.current.set(key, nextValue)
-    setLocalPlans((current) => { const base = current || training?.plannedSessions || []; return nextValue ? [...base.filter((item) => !(item.date === date && item.slot === slot)), { date, slot, weekStart: planningMonday(date) }] : base.filter((item) => !(item.date === date && item.slot === slot)) })
+    setLocalPlans(current => {
+      const remaining = current.filter(item => !matches(item))
+      return nextValue ? [...remaining, { date, slot, weekStart: planningMonday(date) }] : remaining
+    })
     if (planWorkersRef.current.has(key)) return
     planWorkersRef.current.add(key)
     setSavingKey(key, true)
@@ -2209,7 +2210,10 @@ function WeeklySwimCard({ code, training, showStars, halloween, winter, onOpen, 
         }
       }
       if (lastError) {
-        setLocalPlans((current) => { const base = (current || training?.plannedSessions || []).filter((item) => !(item.date === date && item.slot === slot)); return previousItem ? [...base, previousItem] : base })
+        setLocalPlans(current => {
+          const remaining = current.filter(item => !matches(item))
+          return previousItem ? [...remaining, previousItem] : remaining
+        })
         window.alert(lastError.message)
       } else {
         setCheer(lastResult?.message || (finalValue ? 'Passet är planerat! 🗓️' : 'Planeringen är uppdaterad.'))
@@ -2221,20 +2225,66 @@ function WeeklySwimCard({ code, training, showStars, halloween, winter, onOpen, 
   }
   const savingPlan = [...saving].some((key) => key.startsWith('plan-'))
   const savingTraining = [...saving].some((key) => !key.startsWith('plan-'))
-  const percentage = goal ? Math.round((completed / goal.target) * 100) : null
-  return <section className="weekly-training-card">
-    {winter && <WinterTrainingBuddy />}
-    <div className="weekly-summary"><div><p className="eyebrow">Min träning den här veckan</p><h3>{goal ? `${completed} av ${goal.target} simpass · ${percentage} %` : `${completed} simpass`}</h3><WeeklyTrainingVolume sessions={weeklySessions}/>{goal ? <><div className="session-dots">{Array.from({ length: goal.target }, (_, index) => <i className={index < completed ? 'done' : ''} key={index} />)}</div><small>{completed >= goal.target ? 'Veckomålet är uppnått!' : `${goal.target - completed} simpass kvar enligt din överenskommelse`} · {weeklySessions.length} pass totalt</small></> : <small>{weeklySessions.length} pass totalt · <button onClick={onOpen}>sätt ett simmål</button></small>}<small>{plannedDays} planerade dagar · planera minst 3 dagar för +2 poäng</small>{showStars && <><StarProgress stars={stars} /><small className="star-status">{stars.fourWeeksExpected ? `Simmål senaste 4 veckorna: ${stars.fourWeeksCompleted} av ${stars.fourWeeksExpected} · ${stars.fourWeeksPercentage} %` : 'Sätt ett simmål för att följa simstjärnan.'}</small></>}</div><div className="weekly-summary-links"><button type="button" onClick={onOpen}>Mina mål →</button>{onPlanning && <button type="button" onClick={onPlanning}>Veckoplanering →</button>}</div>{halloween && <span className="weekly-halloween-spider" aria-hidden="true">🕷️</span>}</div>
-    {crossGoal && <div className="cross-progress"><MiniGoal icon="🏋️" label="Styrka" {...typeProgress.strength} /><MiniGoal icon="🤸" label="Landträning" {...typeProgress.dryland} /></div>}
-    {showStars && <details className="star-guide"><summary>Vad ger stjärnorna?</summary><small>Planera minst tre dagar · ha mål för simning, styrka och landträning · genomför simmålet under de fyra senaste avslutade veckorna.</small></details>}
-    <SwimmerWeekPlanner today={today} sessions={localSessions || []} plans={localPlans || []} saving={saving} onToggle={toggle} onPlan={togglePlan} onWeekChange={offset => { setPlanWeek(offset); setCheer('') }} /><div className="week-status-slot"><div className="week-save-status" role="status" aria-live="polite">{savingPlan || savingTraining ? <><span aria-hidden="true">⏳</span>{savingPlan && savingTraining ? 'Sparar planering och genomförd träning…' : savingPlan ? 'Sparar din planering…' : 'Sparar genomförd träning…'}</> : cheer ? <><span aria-hidden="true">✨</span><strong>{cheer}</strong><button type="button" aria-label="Dölj bekräftelsen" onClick={() => setCheer('')}>×</button></> : null}</div></div>
-    <PersonalTrainingPlanner code={code} start={personalStart} end={planningAddDays(personalStart, 6)} />
+  return <section className="weekly-training-card training-overview" aria-label="Min träning den här veckan">
+    <header className="schedule-heading">
+      <div>
+        <p className="eyebrow">Den här veckan</p>
+        <h2>Min träning</h2>
+      </div>
+      {winter && <WinterTrainingBuddy />}
+      {halloween && <span className="weekly-halloween-spider" aria-hidden="true">🕷️</span>}
+      <button className="training-link" type="button" onClick={onOpen}>Mina mål →</button>
+    </header>
+    <div className="training-progress">
+      <div className="training-goals">
+        <MiniGoal label="Simning" completed={completed} target={goal?.target} onOpen={onOpen} />
+        {typeProgress.strength.target > 0 && <MiniGoal label="Styrka" {...typeProgress.strength} />}
+        {typeProgress.dryland.target > 0 && <MiniGoal label="Landträning" {...typeProgress.dryland} />}
+      </div>
+      <WeeklyTrainingVolume sessions={weeklySessions} />
+      {showStars && <TrainingStars stars={stars} />}
+    </div>
+    <SwimmerWeekPlanner today={today} sessions={localSessions} plans={localPlans} saving={saving}
+      onToggle={toggle} onPlan={togglePlan} onPlanning={onPlanning}
+      onWeekChange={offset => { setPlanWeek(offset); setCheer('') }} />
+    <div className="week-save-status" role="status" aria-live="polite">
+      {savingPlan || savingTraining ? <>{savingPlan && savingTraining ? 'Sparar planering och genomförd träning…' : savingPlan ? 'Sparar din planering…' : 'Sparar genomförd träning…'}</>
+        : cheer ? <><strong>{cheer}</strong><button type="button" aria-label="Dölj bekräftelsen" onClick={() => setCheer('')}>×</button></> : null}
+    </div>
+    <PersonalTrainingPlanner weeklyView code={code} start={personalStart} end={planningAddDays(personalStart, 6)} />
   </section>
 }
 
-function MiniGoal({ icon, label, completed, target }) {
+function MiniGoal({ label, completed, target, onOpen }) {
   const percentage = target ? Math.round((completed / target) * 100) : 0
-  return <div><span>{icon}</span><p><strong>{label}: {completed} av {target}</strong><i><b style={{ width: `${Math.min(100, percentage)}%` }} /></i><small>{completed >= target ? 'Målet är klart!' : `${target - completed} pass kvar`}</small></p></div>
+  return <div className="training-goal">
+    <div><strong>{label}</strong><b>{completed} {target ? `av ${target}` : 'simpass'}</b></div>
+    {target ? <>
+      <div className="training-track" aria-hidden="true"><i style={{ width: `${Math.min(100, percentage)}%` }} /></div>
+      <small>{completed >= target ? '✓ Målet nått' : `${target - completed} pass kvar`} · {percentage} %</small>
+    </> : <button className="training-link" type="button" onClick={onOpen}>Sätt ett simmål →</button>}
+  </div>
+}
+
+function TrainingStars({ stars }) {
+  const habits = [
+    [stars.weeklyPlan, 'Planera träning på minst tre dagar den här veckan.'],
+    [stars.crossGoals, 'Ha mål för både styrka och landträning.'],
+    [stars.swimGoal, 'Sätt ett mål för antal simpass per vecka.'],
+    [stars.monthlySwim, 'Nå ditt sammanlagda simmål för de fyra senaste avslutade veckorna.'],
+  ]
+  return <details className="training-stars">
+    <summary>
+      <StarProgress stars={stars} />
+      <span>Vad ger stjärnorna?</span>
+      {stars.fourWeeksExpected > 0 && <small>Simmål senaste 4 veckorna · {stars.fourWeeksCompleted} av {stars.fourWeeksExpected} · {stars.fourWeeksPercentage} %</small>}
+      <span className="training-chevron" aria-hidden="true" />
+    </summary>
+    <ul>{habits.map(([earned, title]) => <li key={title}>
+      <span aria-hidden="true" className={earned ? 'earned' : ''}>{earned ? '★' : '☆'}</span>
+      <span><span className="sr-only">{earned ? 'Klar' : 'Kvar'}. </span>{title}</span>
+    </li>)}</ul>
+  </details>
 }
 
 function RewardCard({ points, onCommunity, featured = false, onEmblemTap }) {

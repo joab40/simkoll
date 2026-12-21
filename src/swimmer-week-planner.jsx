@@ -1,13 +1,14 @@
-import React, { useMemo, useState } from 'react'
+import React, { useMemo, useState, useSyncExternalStore } from 'react'
 import { planningDates } from '../shared/weekly-planning.js'
 import { personalTrainingWeekSlots } from '../shared/personal-training.js'
 import './swimmer-week-planner.css'
 
 const slots = [
-  { key: 'morning_swim', short: 'Morgon', icon: '🌅' }, { key: 'strength', short: 'Styrka', icon: '🏋️' },
-  { key: 'dryland', short: 'Land', icon: '🤸' }, { key: 'afternoon_swim', short: 'Eftermiddag', icon: '🌇' },
+  { key: 'morning_swim', short: 'Simning fm', compact: 'Sim fm' },
+  { key: 'strength', short: 'Styrka', compact: 'Styrka' },
+  { key: 'dryland', short: 'Landträning', compact: 'Land' },
+  { key: 'afternoon_swim', short: 'Simning em', compact: 'Sim em' },
 ]
-const dateLabel = (date) => new Date(`${date}T12:00:00Z`).toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm', day: 'numeric', month: 'short' })
 const dayLabel = (date) => new Date(`${date}T12:00:00Z`).toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm', weekday: 'short' }).replace('.', '')
 
 function PersonalWeekMarker({ entries, date }) {
@@ -24,32 +25,87 @@ function PersonalWeekMarker({ entries, date }) {
   </span>
 }
 
-export default function SwimmerWeekPlanner({ today, sessions, plans, saving, onToggle, onPlan, onWeekChange }) {
+const dateRange = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm', day: 'numeric', month: 'short' })
+const smallScreen = '(max-width: 760px)'
+function watchScreen(onChange) {
+  const media = window.matchMedia(smallScreen)
+  media.addEventListener('change', onChange)
+  return () => media.removeEventListener('change', onChange)
+}
+
+function WeekCell({ slot, date, today, marked, planned, saving, entries, onPlan, onToggle }) {
+  const key = `${date}-${slot.key}`
+  const savingPlan = saving.has(`plan-${key}`), savingSession = saving.has(key)
+  const planLabel = `${savingPlan ? 'Sparar planering för' : planned ? 'Ta bort planering för' : 'Planera'} ${slot.short} ${date}`
+  const doneLabel = `Genomfört ${slot.short} ${date}`
+  return <td>
+    <div className={`week-cell${date === today ? ' is-today' : ''}`}>
+      {date >= today ? <button type="button" className="plan-toggle" onClick={() => onPlan(date, slot.key)}
+        aria-pressed={planned} aria-busy={savingPlan} aria-label={planLabel} title={planLabel}>
+        {savingPlan ? '…' : planned ? '◆' : '◇'}
+      </button> : planned && <span className="week-was-planned" role="img" aria-label="Planerat" title="Planerat">◆</span>}
+      {date <= today && <label className={marked ? 'marked' : ''} title={doneLabel}>
+        <input type="checkbox" disabled={savingSession} checked={marked} aria-label={doneLabel} aria-busy={savingSession}
+          onChange={event => onToggle(date, slot.key, event.target.checked)} />
+        <i aria-hidden="true">{savingSession ? '…' : marked ? '✓' : ''}</i>
+      </label>}
+    </div>
+    <PersonalWeekMarker entries={entries} date={date} />
+  </td>
+}
+
+export default function SwimmerWeekPlanner({ today, sessions, plans, saving, onToggle, onPlan, onWeekChange, onPlanning }) {
   const [offset, setOffset] = useState(0)
+  const compact = useSyncExternalStore(watchScreen, () => window.matchMedia(smallScreen).matches, () => false)
   const days = planningDates(today, offset)
   const start = days[0], end = days[6]
+  const range = dateRange.formatRange(new Date(start), new Date(end))
   const personal = useMemo(() => personalTrainingWeekSlots(plans, sessions, start, end), [plans, sessions, start, end])
   const personalRow = days.some(date => personal.has(`${date}|personal`))
-  const shownPlans = plans.filter((item) => item.date >= days[0] && item.date <= days[6])
-  const plannedDays = new Set(shownPlans.map((item) => item.date)).size
-  const select = (next) => { setOffset(next); onWeekChange?.(next) }
+  const visibleSlots = personalRow ? [...slots, { key: 'personal', short: 'Egna pass', compact: 'Egna' }] : slots
+  const shownPlans = plans.filter(item => item.date >= start && item.date <= end)
+  const plannedDays = new Set(shownPlans.map(item => item.date)).size
+  const select = next => { setOffset(next); onWeekChange?.(next) }
+  const dayHeading = date => <th scope={compact ? 'row' : 'col'} key={date} className={date === today ? 'is-today' : ''}>
+    <span>{date === today ? 'Idag' : dayLabel(date)}</span> {Number(date.slice(-2))}
+  </th>
+  const slotHeading = slot => <th scope={compact ? 'col' : 'row'} key={slot.key} title={slot.short}>
+    {compact ? slot.compact : slot.short}
+  </th>
+  const cell = (date, slot) => {
+    const entries = personal.get(`${date}|${slot.key}`)
+    if (slot.key === 'personal') return <td key={date}><PersonalWeekMarker entries={entries} date={date} /></td>
+    const matches = item => item.date === date && item.slot === slot.key
+    return <WeekCell key={`${date}-${slot.key}`} date={date} slot={slot} today={today} entries={entries}
+      planned={shownPlans.some(matches)} marked={sessions.some(matches)} saving={saving} onPlan={onPlan} onToggle={onToggle} />
+  }
   return <div className="swimmer-week-planner">
-    <div className="swimmer-week-picker"><div className="swimmer-week-options" role="group" aria-label="Välj vecka att planera"><button type="button" aria-pressed={offset === 0} disabled={saving.size > 0} onClick={() => select(0)}>Denna vecka</button><button type="button" aria-pressed={offset === 1} disabled={saving.size > 0} onClick={() => select(1)}>Nästa vecka</button></div><p aria-live="polite"><strong>{dateLabel(days[0])}–{dateLabel(days[6])}</strong><span>{plannedDays} {plannedDays === 1 ? 'planerad dag' : 'planerade dagar'}</span></p></div>
-    {offset === 1 && <p className="swimmer-next-week-help">Planera passen med ◆. Minst tre planerade dagar ger +2 poäng, en gång per vecka. Genomförd träning kan registreras till och med idag.</p>}
-    <p className="plan-hint">◆ Planerat · ✓ Genomfört{personal.size > 0 && <> · 💧 Eget simpass · 🎓 NIU</>}</p>
-    <div className="week-log" role="group" aria-label={`Träningsplanering ${dateLabel(days[0])}–${dateLabel(days[6])}`}>
-      <div className="week-log-head"><span>Pass</span>{days.map((date) => <b key={date}>{dayLabel(date)}<small>{Number(date.slice(-2))}</small></b>)}</div>
-      {slots.map((slot) => <div className="week-log-row" key={slot.key}><span title={slot.short}>{slot.icon}<small>{slot.short}</small></span>{days.map((date) => {
-        const marked = sessions.some((item) => item.date === date && item.slot === slot.key)
-        const planned = shownPlans.some((item) => item.date === date && item.slot === slot.key)
-        const key = `${date}-${slot.key}`, planKey = `plan-${key}`, future = date > today
-        return <div className="week-cell" key={date}><button type="button" className={`plan-toggle ${planned ? 'planned' : ''} ${saving.has(planKey) ? 'saving' : ''}`} disabled={date < today} onClick={() => onPlan(date, slot.key)} aria-busy={saving.has(planKey)} aria-label={`${saving.has(planKey) ? 'Sparar planering för' : planned ? 'Ta bort planering för' : 'Planera'} ${slot.short} ${date}`}>{saving.has(planKey) ? '…' : '◆'}</button><label className={`${marked ? 'marked' : ''} ${future ? 'future' : ''} ${saving.has(key) ? 'saving' : ''}`}><input type="checkbox" disabled={future || saving.has(key)} checked={marked} onChange={(event) => onToggle(date, slot.key, event.target.checked)} aria-label={`Genomfört ${slot.short} ${date}`} aria-busy={saving.has(key)} /><i>{saving.has(key) ? '…' : marked ? '✓' : ''}</i></label>
-          <PersonalWeekMarker entries={personal.get(`${date}|${slot.key}`)} date={date} />
-        </div>
-      })}</div>)}
-      {personalRow && <div className="week-log-row week-log-personal-row"><span title="Egna pass" aria-label="Egna pass">🗓️<small>Egna pass</small></span>
-        {days.map(date => <div className="week-cell" key={date}><PersonalWeekMarker entries={personal.get(`${date}|personal`)} date={date} /></div>)}
-      </div>}
+    <div className="swimmer-week-picker">
+      <div className="swimmer-week-options" role="group" aria-label="Välj vecka att planera">
+        {['Denna vecka', 'Nästa vecka'].map((name, index) => <button key={name} type="button" aria-pressed={offset === index}
+          disabled={saving.size > 0} onClick={() => select(index)}>{name}</button>)}
+      </div>
+      <p aria-live="polite">
+        <strong>{range}</strong>
+        <span className={plannedDays >= 3 ? 'planned-goal-met' : ''}>
+          {plannedDays >= 3 && '✓ '}{plannedDays} {plannedDays === 1 ? 'planerad dag' : 'planerade dagar'}
+        </span>
+      </p>
+      {onPlanning && <button className="training-link" type="button" onClick={onPlanning}>Veckoplanering →</button>}
     </div>
+    <div className="plan-hint">
+      <span><b aria-hidden="true">◆</b> Planerat</span>
+      {!offset && <span><b aria-hidden="true">✓</b> Genomfört</span>}
+      {personal.size > 0 && <span>💧 Eget simpass · 🎓 NIU</span>}
+      <small>+2 poäng för minst 3 planerade dagar</small>
+    </div>
+    <table className={`week-log${compact ? ' compact' : ''}`} aria-label={`Träningsplanering ${range}`}>
+      <thead><tr><th scope="col">{compact ? 'Dag' : 'Pass'}</th>
+        {compact ? visibleSlots.map(slotHeading) : days.map(dayHeading)}
+      </tr></thead>
+      <tbody>{compact ? days.map(date => <tr key={date}>{dayHeading(date)}{visibleSlots.map(slot => cell(date, slot))}</tr>)
+        : visibleSlots.map(slot => <tr key={slot.key}>{slotHeading(slot)}{days.map(date => cell(date, slot))}</tr>)}</tbody>
+    </table>
+    <p className="week-guidance">Tryck på ◇ för att planera.{offset === 0 && ' Kryssa i rutan när du är klar.'}</p>
   </div>
 }

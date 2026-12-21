@@ -224,7 +224,7 @@ export const FEATURE_FAQ = [
     'Under Planering → Veckotyp väljer du Vila / ledigt för den aktuella gruppen och sparar. Använd Återhämtning för en lugnare träningsvecka. Valet ändrar inga pass, tävlingar, individuella mål eller närvaroregistreringar.',
   ] },
   { id: 'week-planning', section: 'checkin', question: 'Min träning och veckoplanering', answer: [
-    'I Min träning den här veckan väljer du Denna vecka eller Nästa vecka ovanför rutnätet. Planering kan ändras från idag till söndag nästa vecka. Genomfört kan bara markeras för pågående vecka till och med idag. Summeringen ovanför rutnätet gäller alltid pågående vecka.',
+    'I Min träning väljer du Denna vecka eller Nästa vecka. Tryck på en tom romb (◇) för att planera ett pass och på en fylld romb (◆) för att ta bort planeringen. Du kan planera från idag till söndag nästa vecka. Bocka av genomförda pass i den fyrkantiga rutan, från måndag den här veckan till och med idag. Summeringen ovanför rutnätet gäller alltid pågående vecka.',
     'Planera minst tre olika dagar för +2 poäng, högst en gång för veckan som planeringen gäller. Tränaren ser nästa veckas planering när den veckan väljs under Veckan. Under Veckoplanering ser du gruppens publicerade pass och kalenderaktiviteter; ett publicerat pass är inte automatiskt personligen planerat av dig.',
   ] },
   { id: 'workout-alternatives', section: 'checkin', question: 'Flera passalternativ vid samma träning – vad räknas?', answer: [
