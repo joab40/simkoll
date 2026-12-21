@@ -1,8 +1,9 @@
+import { tiers } from '../shared/legends-shop.js'
 import { fabric, skin, paintSwimmer } from './legends-sprite.js'
 
 // Render scenery and the player's portrait once per station. The moving parts
 // use joint coordinates so the feet, hands, bar and rope stay in contact.
-export function trainingArtist(canvas,model,mode,tier) {
+export function trainingArtist(canvas,model,mode,tier,accessory) {
   const scale=2, w=600,h=296
   canvas.width=w*scale
   canvas.height=h*scale
@@ -13,7 +14,7 @@ export function trainingArtist(canvas,model,mode,tier) {
   const ink='#041327',ice='#6fedff',white='#efffff',gold='#ffd65a',light='#90c6eb'
   const [shadow,tone,highlight]=skin[model.skin]
   const [dark,mid,bright]=fabric[model.color]
-  const accent=[ice,'#b49aff',gold][tier]
+  const accent=tiers[tier].color
   const pool=mode==='turn',gym=['bench','squat','pullup'].includes(mode)
   function setup(){ c.scale(scale,scale);c.lineJoin='round';c.lineCap='round' }
   function box(color,x,y,a,b){c.fillStyle=color;c.fillRect(x,y,a,b)}
@@ -225,8 +226,10 @@ export function trainingArtist(canvas,model,mode,tier) {
       limb(kx,knee,fx,footY,16,tone,highlight)
       limb(300+s*12,hip,kx,knee,20,dark,mid)
       line(ink,15,fx-3*s,footY,fx+10*s,footY+2)
-      line(white,11,fx-3*s,footY,fx+10*s,footY+2)
-      line(accent,4,fx,footY,fx+11*s,footY+1)
+      const shoe=accessory?.icon==='shoes'||accessory?.icon==='sneakers'
+      line(shoe?accessory.color:white,11,fx-3*s,footY,fx+10*s,footY+2)
+      line(shoe?ink:accent,4,fx,footY,fx+11*s,footY+1)
+      if(shoe)line(white,3,fx-5*s,footY+5,fx+12*s,footY+6)
     }
     if(barbell)bar(300,top+1,108)
     const cx=300-lean*65

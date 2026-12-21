@@ -19,6 +19,7 @@ const paths = {
   clock: 'M10 2h4m-2 0v3m6 2 2-2M12 9v5l3 1M4 13a8 8 0 1 0 16 0 8 8 0 1 0-16 0',
   target: 'M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0M8 12a4 4 0 1 0 8 0 4 4 0 1 0-8 0M12 12 21 3',
   team: 'M3 20v-1a5 5 0 0 1 5-5h2a5 5 0 0 1 5 5v1M9 10a3.5 3.5 0 1 0 0-7 3.5 3.5 0 1 0 0 7M16 4q6 3 0 6m1 4q4 1 4 6',
+  store: 'M3 9 5 3H19L21 9Q19 14 15 10Q12 14 9 10Q5 14 3 9ZM5 12V21H19V12M10 21V15H14V21',
   bag: 'M4 8h16l2 12H2zM8 8V6a4 3 0 0 1 8 0v2M6 12v5m12-5v5M10 13h4',
   trophy: 'M7 3h10v5q0 7-5 7T7 8zM7 5H3q0 7 5 7m9-7h4q0 7-5 7m-4 3v5m-4 1h8',
   edit: 'M4 15 16 3l5 5L9 20l-6 1zM13 6l5 5',
@@ -169,9 +170,14 @@ function HomeMenu({ player, go, edit }) {
           {!firstStart ? 'Börja träna' : 'Kör lagkapp'} <span>→</span>
         </button>
       </div>
-      <button type="button" className="tc-enter" onClick={()=>go('center')}>
-        <SymbolIcon name="bolt"/> Träningscenter <span>→</span>
-      </button>
+      <div className="gear-links">
+        <button type="button" className="tc-enter" onClick={()=>go('center')}>
+          <SymbolIcon name="bolt"/> Träningscenter
+        </button>
+        <button type="button" className="tc-enter gear-enter" onClick={()=>go('shop')}>
+          <SymbolIcon name="store"/> Materialshoppen
+        </button>
+      </div>
       <div className="sc-nav">
         {[['Starter','clock','start'], ['Simväskan','bag','bag'], ['Tävla','trophy','relay'], ['Mitt lag','team','team']].map(([label,icon,to]) =>
           <button type="button" key={to} onClick={() => to === 'bag' ? edit(true) : go(to)}>
@@ -341,7 +347,7 @@ export default function LegendsCareer({ accountId, initialPlayer, save, closeGua
         </div>
         <HomeMenu player={player} edit={edit} go={go} />
       </>}
-      {screen === 'center' && <TrainingCenter player={player} save={save} demoKey={demoKey} onRevoked={onRevoked}
+      {(screen === 'center'||screen === 'shop') && <TrainingCenter initialShop={screen==='shop'} player={player} save={save} demoKey={demoKey} onRevoked={onRevoked}
         guard={trainingGuard} back={()=>go('home')} start={()=>go('start')}/>}
       {(race || screen === 'team') && <div className="sc-sub">
         <div className="sc-top">

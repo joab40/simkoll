@@ -105,7 +105,13 @@ export const FEATURE_FAQ = [
     'Öppna Träningscenter i Swim Legends Test. Simning, styrka och landträning har var sitt energisaldo. Ett genomfört pass av fyra i veckomålet ger 25 energi. Du kan få högst 100 per område och vecka. Planerade pass ger ingen energi.',
     'När gruppen har Vila / ledigt eller du saknar mål får du ingen ny energi för det området. Oanvänd energi sparas. Du kan alltid öva fritt och slå rekord.',
     'Välj Vändningsjakten, Kraftprovet eller Hitta rytmen. Välj övning, utrustning och hur mycket energi du vill använda. Du får 1 Gainz per använd energi även om du missar. Hoppar du över ett försök sparas den delen av energin. Vid 100 Gainz höjs nivån i den övningen.',
-    'En poäng i Min nivå motsvarar ett spelmynt. Köp påverkar bara spelsaldot. Bas är gratis. Pro och Elite ger högre tempo och upp till 10 respektive 20 procent extra Gainz för träffar. Ett köp gäller alla övningar i samma område. Utrustning, Gainz och träningsrekord sparas på ditt konto.',
+    'En poäng i Min nivå motsvarar ett spelmynt. Köp påverkar bara spelsaldot. Bas är gratis. Grundutrustningen gäller i hela området och tillbehör gäller för en viss övning. Utrustning, Gainz och träningsrekord sparas på ditt konto.',
+  ] },
+  { id:'swim-legends-shop', section:'games', question:'Hur köper och byter jag utrustning i Materialshoppen?', answer:[
+    'Öppna Materialshoppen i Swim Legends Test eller tryck på utrustningen i en övning. Välj område, utrustningstyp och modell. Du ser effekten och priset innan du trycker på Köp och använd.',
+    'Simhallen, gymmet och landträningen har egna nivåer. Alla övningar i samma område bidrar med Gainz. Vid 100 Gainz går området upp en nivå. Legend Rope kräver nivå 8 i landträning och 1 500 spelmynt.',
+    'Grundutrustningen styr tempot och bonusen för området. Välj också ett tillbehör per övning. Lyftarskor räddar upp till tre missar i spelets knäböj. Ett räddat försök ger 50 spelpoäng. Överhoppade försök räddas inte.',
+    'Tryck på en modell som du äger och välj Använd för att byta gratis. Tryck på Ta av för att spela utan tillbehör. Dina köp finns kvar på simmarkontot.',
   ] },
   { id: 'swim-legends', section: 'games', question: 'Hur röstar jag om Swim Legends?', answer: [
     'Svep åt höger på Idag i gruppen när tränaren har publicerat förhandsvisningen för din grupp. Tryck på Läs mer och rösta. Välj Ja, gärna, Kanske eller Nej, tack. När rösten sparats återgår du till kortet. Välj Ändra svar för att rösta på nytt. Tränarna ser sammanräknade röster.',

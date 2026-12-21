@@ -1,9 +1,6 @@
-// Stable keys are used in saved games. Energy belongs to a discipline, Gainz to a skill.
-export const stations = [
-  { id:'swim', name:'Simhallen', label:'Simning', title:'Vändningsjakten', equipment:'Simglasögon', modes:['turn'] },
-  { id:'strength', name:'Gymmet', label:'Styrka', title:'Kraftprovet', equipment:'Gympaket', modes:['squat','bench','pullup'] },
-  { id:'dryland', name:'Landträningen', label:'Land', title:'Hitta rytmen', equipment:'Landpaket', modes:['rope','jump','core'] },
-]
+import { stations, stationFor, tiers, product, availability } from './legends-shop.js'
+export { stations, stationFor, tiers, level, equipmentName } from './legends-shop.js'
+
 export const exercises = {
   turn: { title:'Vändningar', skill:'Vändningar', tap:'Vänd', count:6, period:2450, target:.88, window:.11,
     guide:'Tryck när simmaren når den gröna zonen vid väggen. Växla mellan höger och vänster vägg.' },
@@ -17,26 +14,33 @@ export const exercises = {
   core: { title:'Bålbalans', skill:'Bålstyrka', tap:'Balansera', count:7, period:2150, target:.5, window:.13,
     guide:'Tryck när balansbrädan är vågrät och markören står i mitten.' },
 }
-export const tiers = [
-  {label:'Bas',cost:0,speed:1,bonus:0},
-  {label:'Pro',cost:75,speed:1.15,bonus:10},
-  {label:'Elite',cost:250,speed:1.32,bonus:20},
-]
-export const stationFor = mode => stations.find(s=>s.modes.includes(mode))
-export const level = gainz => Math.floor(gainz/100)+1
-export const equipmentName = (area,tier,mode) => mode==='rope'
-  ? ['Träningsrep','Speed Rope','Turbo Rope'][tier] : area.equipment+' '+tiers[tier].label
 
-export function roundRules(mode,tier) {
-  const exercise=exercises[mode], kit=tiers[tier]
+export function roundRules(mode,tier,extraId) {
+  const exercise=exercises[mode], kit=tiers[tier], extra=product(extraId)
   const hold=stationFor(mode).id==='strength'
-  return { ...exercise, hold, period:Math.round(exercise.period/kit.speed),
+  const value=effect=>extra?.mode===mode && extra.effect===effect ? extra.value : 0
+  const speed=kit.speed*(1-value('control')/100)
+  const window=exercise.window*(1+value('precision')/100)
+  return { ...exercise, hold, speed, period:Math.round(exercise.period/speed),
+    window, target:Math.min(exercise.target,1-window),
+    shields:value('shield'), bonus:kit.bonus+value('boost'),
     guide:hold ? 'Håll in knappen och släpp i det gröna fältet. En repetition per varv.' : exercise.guide }
 }
 export function shotPoints(rules, ms) {
   if (ms===null) return 0
   const gap=Math.abs(ms/rules.period-rules.target)
   return gap>rules.window ? 0 : Math.round(100-50*gap/rules.window)
+}
+// A shield converts an attempted miss into a minimum hit. It cannot play for you.
+export function scoreMoves(rules,moves) {
+  let saves=0
+  const scores=moves.map(ms=>{
+    const points=shotPoints(rules,ms)
+    if(ms===null || points || saves>=rules.shields)return points
+    saves++
+    return 50
+  })
+  return {scores,saves,hits:scores.filter(Boolean).length,score:scores.reduce((a,b)=>a+b,0)}
 }
 function check(ok,message,status=400) {
   if (!ok) throw Object.assign(new Error(message),{status})
@@ -49,7 +53,7 @@ export function trainingView(state,week,points,revision) {
     return [id,{...row, reserve, energy:available+reserve}]
   }))
   return { revision, week:state.week, areas, owned, coins:Math.max(0,points-(state.cost||0)), points,
-    gainz:state.gainz||{}, records:state.records||{} }
+    gainz:state.gainz||{}, records:state.records||{}, kits:state.kits||{}, extras:state.extras||{} }
 }
 
 // Same transitions for the local coach demo and the server. No balances, rewards,
@@ -62,47 +66,63 @@ export function trainingAction({state,week,points,revision},body,now,newId) {
   check(body.revision===revision,'Spelet har uppdaterats. Hämta dina framsteg igen.',409)
   const next={...state}
   let roundId, result
-  if (body.action==='gear' || body.action==='round-start') {
+  if (body.action==='gear' || body.action==='equip') {
+    // Older clients buy station kits with mode + tier. Both routes use the
+    // same catalog, skill requirements and server-calculated balance.
+    let item=product(body.product)
+    if (body.product===undefined && body.action==='gear' && Number.isInteger(body.tier)) {
+      const area=stationFor(body.mode)
+      if(area)item=product(area.id+'-'+body.tier)
+    }
+    check(item,'Välj utrustning i materialshoppen.')
+    const {owned,missing,short,active}=availability(view,item)
+    if (body.action==='gear') {
+      check(!owned,'Du äger redan utrustningen.')
+      check(!missing,'Du behöver nivå '+item.level+' för att köpa den här utrustningen.')
+      check(!short,'Du har inte tillräckligt med spelmynt.')
+      next.cost=(state.cost||0)+item.cost
+      next.owned=[...view.owned,item.id]
+    } else {
+      check(owned,'Välj utrustning som du äger.')
+      if(body.remove)check(item.mode && active,'Tillbehöret används inte.')
+    }
+    if(item.mode){
+      next.extras={...view.extras,[item.mode]:item.id}
+      if(body.action==='equip' && body.remove)delete next.extras[item.mode]
+    }else next.kits={...view.kits,[item.station]:item.tier}
+  } else if (body.action==='round-start') {
     const {mode,tier}=body
     const area=stationFor(mode)
     check(area && Number.isInteger(tier) && tier>=0 && tier<tiers.length,'Välj övning och utrustning.')
-    const key=area.id+'-'+tier
-    const owned=tier===0||view.owned.includes(key)
-    if (body.action==='gear') {
-      check(!owned,'Du äger redan utrustningen.')
-      check(view.coins>=tiers[tier].cost,'Du har inte tillräckligt med spelmynt.')
-      next.cost=(state.cost||0)+tiers[tier].cost
-      next.owned=[...view.owned,key]
-    } else {
-      check(owned,'Välj utrustning som du äger.')
-      const limit=body.limit??100
-      check([0,25,100].includes(limit),'Välj hur mycket energi du vill använda.')
-      roundId=newId
-      next.round={id:roundId,mode,tier,start:now,energy:Math.min(limit,view.areas[area.id].energy)}
-    }
+    check(!tier||view.owned.includes(area.id+'-'+tier),'Välj utrustning som du äger.')
+    const limit=body.limit??100
+    check([0,25,100].includes(limit),'Välj hur mycket energi du vill använda.')
+    const extra=view.extras[mode]
+    check(!extra || (view.owned.includes(extra) && product(extra)?.mode===mode),'Kontrollera ditt tillbehör.')
+    roundId=newId
+    next.round={id:roundId,mode,tier,extra,start:now,energy:Math.min(limit,view.areas[area.id].energy)}
   } else {
     const round=state.round
     check(body.action==='round-end' && round && round.id===body.roundId,'Omgången är inte längre aktiv.',409)
-    const {mode,tier}=round, {id}=stationFor(mode), rules=roundRules(mode,tier)
+    const {mode,tier}=round, {id}=stationFor(mode), rules=roundRules(mode,tier,round.extra)
     const ms=body.moves
     check(Array.isArray(ms) && ms.length===rules.count && ms.every(n=>n===null || (Number.isInteger(n) && n>=0 && n<=rules.period)),
       'Omgången kunde inte läsas.')
     check(now-round.start>=rules.period*rules.count-150,'Omgången är inte klar.')
-    const hits=ms.map(n=>shotPoints(rules,n)).filter(Boolean)
-    const score=hits.reduce((a,b)=>a+b,0)
+    const {score,hits,saves}=scoreMoves(rules,ms)
     // A missed attempt still earns its base Gainz. Skipped repetitions leave
     // the corresponding energy available for another exercise.
     const attempts=ms.filter(n=>n!==null).length
     const available=Math.min(round.energy,view.areas[id].energy)
     const energy=Math.round(available*attempts/rules.count)
-    const bonus=Math.round(available*tiers[tier].bonus/100*hits.length/rules.count)
+    const bonus=Math.round(available*rules.bonus/100*hits/rules.count)
     const reserve=view.areas[id].reserve, key=mode+'-'+tier
     const used=Math.min(reserve,energy)
     next.reserve={...state.reserve,[id]:reserve-used}
     next.spent={...state.spent,[id]:(state.spent?.[id]||0)+energy-used}
     next.gainz={...view.gainz,[mode]:(view.gainz[mode]||0)+energy+bonus}
     next.records={...view.records,[key]:Math.max(score,view.records[key]||0)}
-    result={id:round.id,score,energy,bonus,saved:available-energy,hits:hits.length,record:score>(view.records[key]||0)}
+    result={id:round.id,score,energy,bonus,saved:available-energy,hits,saves,record:score>(view.records[key]||0)}
     next.last=result
     delete next.round
   }

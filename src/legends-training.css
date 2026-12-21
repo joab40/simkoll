@@ -5,7 +5,7 @@
 }
 .tc-enter svg { color:var(--gold); fill:currentColor }
 .tc-enter span { margin-left:auto; font-size:23px; color:var(--cyan) }
-.sc-game .sc-screen-center {
+.sc-game :is(.sc-screen-center,.sc-screen-shop) {
   background:linear-gradient(130deg,#061631fa 5%,#032a4cdd 65%,#04152bee), var(--arena) center/cover;
   align-content:start; grid-template-columns:minmax(0,1fr);
 }
@@ -98,11 +98,7 @@
   .tc-details,.tc-skill,.tc-coins { font-size:13px }
   .tc .tc-top button { font-size:14px; padding:5px 9px }
   .tc .sc-caption { font-size:10px }
-  .tc .tc-kit p,.tc .tc-options button,.tc .tc-spend { grid-template-columns:repeat(auto-fit,minmax(28%,1fr)) }
-.tc .tc-spend button { min-height:40px; font-size:13px }
-.tc-round-time { background:#2a5379; border-radius:6px; overflow:hidden; height:5px }
-.tc-round-time i { display:block; height:100%; transform-origin:left; background:var(--cyan) }
-.tc-info { font-size:13px }
+  .tc .tc-kit p,.tc .tc-options button,.tc-info { font-size:13px }
   .tc-live .tc-details { font-size:15px }
   .tc .tc-live .tc-input { min-height:64px }
 }

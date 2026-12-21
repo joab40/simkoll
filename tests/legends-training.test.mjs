@@ -12,6 +12,7 @@ const source={
   sessions:[slot('swim'),slot('strength'),slot('dryland'),slot('dryland','2026-12-15'),slot('swim','2026-12-21'),slot('swim','2026-12-13')],
 }
 const setup=()=>({...trainingWeeks(source),points:1000,revision:0})
+const advanced=()=>{const base=setup();return {...base,state:{...base.state,gainz:{core:200}}}}
 const act=(data,body,now=0,id='round')=>trainingAction(data,{revision:data.revision,...body},now,id)
 const apply=(data,{next})=>({...data,state:next,revision:data.revision+1})
 const view=data=>trainingView(data.state,data.week,data.points,data.revision)
@@ -48,9 +49,9 @@ test('Unspent energy rolls over once through rest weeks, using previous savings 
 })
 
 test('Kits are permanent for a station and only spend available game coins',()=>{
-  const base=setup()
+  const base=advanced()
   assert.throws(()=>act({...base,points:249},{...buy,coins:9000}),/tillräckligt/)
-  for(const tier of [0,-1,1.1,'2',3])assert.throws(()=>act(base,{...buy,tier}))
+  for(const tier of [0,-1,1.1,'2',5])assert.throws(()=>act(base,{...buy,tier}))
   assert.throws(()=>act(base,{...start,tier:2}),/äger/)
   const data=apply(base,act(base,buy))
   assert.equal(view(data).coins,750)
@@ -76,7 +77,7 @@ test('Each exercise has a reachable scoring zone with shorter timing windows for
 })
 
 test('Only server-timed rounds grant Gainz and gear bonus scales with successful moves',()=>{
-  const base=setup(),bought=apply(base,act(base,buy))
+  const base=advanced(),bought=apply(base,act(base,buy))
   const begun=apply(bought,act(bought,{...start,tier:2,limit:25}))
   const moves=Array(10).fill(829)
   assert.throws(()=>act(begun,{...finish,moves},100),/klar/)

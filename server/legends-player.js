@@ -33,7 +33,7 @@ export function legendsPlayer(request, profileId, trainingGroup) {
   const mine = 'profile_id=eq.' + encodeURIComponent(profileId) + '&select=' + fields
   if (request.method === 'GET') return rows(mine)
   const { action, model, nickname, revision, event } = request.body || {}
-  if (['center','gear','round-start','round-end'].includes(action)) return legendsTraining(profileId,trainingGroup,request.body)
+  if (['center','gear','equip','round-start','round-end'].includes(action)) return legendsTraining(profileId,trainingGroup,request.body)
   const updated_at = new Date().toISOString()
   if (action === 'finish' && (event === 'start' || event === 'relay')) {
     // Separate idempotent milestones, never synced back from the appearance editor.

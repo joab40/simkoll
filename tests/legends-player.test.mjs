@@ -120,22 +120,32 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
   assert.equal(center.code,200)
   const {areas,coins}=center.data.center
   assert.deepEqual([areas.swim.energy,areas.strength.energy,areas.dryland.energy,coins],[25,33,50,1000])
-  const buy={action:'gear',mode:'rope',tier:2,revision:0,coins:9000}
+  const buy={action:'gear',mode:'rope',tier:1,revision:0,coins:9000}
+  assert.equal((await call({...buy,tier:2})).code,400)
+  assert.equal((await call({...buy,product:'dryland-4',gainz:{rope:800},points:9000})).code,400)
   assert.equal((await call(buy,b)).code,403)
   const both=await Promise.all([call(buy),call(buy)])
   assert.deepEqual(both.map(r=>r.code).sort(),[200,409])
-  assert.equal((await call({action:'center'})).data.center.coins,750)
-  const started=await call({action:'round-start',mode:'rope',tier:2,revision:1})
+  assert.equal((await call({action:'center'})).data.center.coins,925)
+  const started=await call({action:'round-start',mode:'rope',tier:1,revision:1})
   assert.equal(started.code,200)
-  const finish={action:'round-end',roundId:started.data.roundId,moves:Array(10).fill(829),revision:2}
+  const finish={action:'round-end',roundId:started.data.roundId,moves:Array(10).fill(952),revision:2}
   assert.equal((await call(finish)).code,400)
   rows.get(a).training_state.round.start-=20000
-  assert.equal((await call(finish)).data.center.gainz.rope,60)
-  assert.equal((await call(finish)).data.center.gainz.rope,60)
+  assert.equal((await call(finish)).data.center.gainz.rope,55)
+  assert.equal((await call(finish)).data.center.gainz.rope,55)
   assert.deepEqual((await call()).data.player,expected)
+  const shoes=await call({action:'gear',product:'shoes-1',revision:3,cost:0})
+  assert.equal(shoes.data.center.coins,870)
+  assert.equal(shoes.data.center.extras.squat,'shoes-1')
+  const remove={action:'equip',product:'shoes-1',remove:true,revision:4}
+  assert.equal((await call(remove,b)).code,403)
+  assert.deepEqual((await call(remove)).data.center.extras,{})
+  assert.equal((await call({...remove,remove:false,revision:5})).data.center.coins,870)
+  assert.equal((await call({action:'center'})).data.center.extras.squat,'shoes-1')
   const before=accesses
   invites=[]
-  for(const payload of [{action:'center'},buy,finish])assert.equal((await call(payload)).code,403)
+  for(const payload of [{action:'center'},buy,finish,remove])assert.equal((await call(payload)).code,403)
   assert.equal((await call()).code,403)
   assert.equal((await call(update)).code,403)
   assert.equal((await call({action:'finish',event:'relay'})).code,403)

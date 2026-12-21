@@ -1,0 +1,76 @@
+// Persisted keys for the original three kits must stay stable across upgrades.
+export const tiers = [
+  {label:'Bas',    cost:0,   level:1, speed:1,    bonus:0,  color:'#76c8f2'},
+  {label:'Pro',    cost:75,  level:1, speed:1.15, bonus:10, color:'#60f8d7'},
+  {label:'Elite',  cost:250, level:3, speed:1.32, bonus:20, color:'#ffd65a'},
+  {label:'Apex',   cost:650, level:5, speed:1.48, bonus:28, color:'#c299ff'},
+  {label:'Legend', cost:1500,level:8, speed:1.65, bonus:35, color:'#ff7996'},
+]
+export const level = gainz => Math.floor(gainz/100)+1
+export const stationGainz = (center,area) => area.modes.reduce((sum,key)=>sum+(center.gainz[key]||0),0)
+export const stations = [
+  { id:'swim', name:'Simhallen', label:'Simning', title:'Vändningsjakten', equipment:'Simglasögon', modes:['turn'] },
+  { id:'strength', name:'Gymmet', label:'Styrka', title:'Kraftprovet', equipment:'Gympaket', modes:['squat','bench','pullup'] },
+  { id:'dryland', name:'Landträningen', label:'Land', title:'Hitta rytmen', equipment:'Landpaket', modes:['rope','jump','core'] },
+]
+export const stationFor = mode => stations.find(s=>s.modes.includes(mode))
+const ropes=['Träningsrep','Speed Rope','Turbo Rope','Apex Rope','Legend Rope']
+export const equipmentName = (area,tier,mode) => mode==='rope' ? ropes[tier] : area.equipment+' '+tiers[tier].label
+
+// One optional accessory per exercise. New products never change the avatar editor.
+const effects={
+  shield:[1,2,3], precision:[10,20,30], control:[4,7,10], boost:[2,4,6],
+}
+const accessories=[
+  ['cap','Badmössa','turn','shield',[20,110,400]],
+  ['fins','Fenor','turn','precision',[40,150,480]],
+  ['watch','Simklocka','turn','control',[60,230,620]],
+  ['suit','Tävlingsdräkt','turn','boost',[90,320,900]],
+  ['shoes','Lyftarskor','squat','shield',[55,180,550]],
+  ['wraps','Handledslindor','bench','shield',[25,110,360]],
+  ['straps','Dragremmar','pullup','precision',[35,140,450]],
+  ['belt','Lyftarbälte','squat','boost',[65,220,650]],
+  ['grips','Rephandtag','rope','precision',[15,95,320]],
+  ['sneakers','Hoppskor','jump','shield',[50,190,560]],
+  ['mat','Balansmatta','core','control',[30,130,420]],
+  ['band','Pulsband','rope','boost',[45,175,500]],
+]
+
+export const families=stations.flatMap(area=>[
+  {key:area.id,name:area.id==='dryland'?'Hopprep':area.equipment,area,items:tiers.map((t,tier)=>({
+    ...t,id:area.id+'-'+tier,icon:area.id,station:area.id,tier,name:equipmentName(area,tier,area.modes[0]),
+  }))},
+  ...accessories.filter(([, ,mode])=>area.modes.includes(mode)).map(([key,name,mode,effect,prices])=>({
+    key,name,area,mode,items:prices.map((cost,i)=>({
+      id:key+'-'+(i+1),icon:key,station:area.id,mode,effect,value:effects[effect][i],
+      name:name+' '+['Start','Plus','Max'][i],label:['Start','Plus','Max'][i],
+      cost,level:[1,2,4][i],color:tiers[i+1].color,
+    })),
+  })),
+])
+export const catalog=families.flatMap(f=>f.items)
+const byId=new Map(catalog.map(item=>[item.id,item]))
+export const product=id=>byId.get(id)
+export function effectText(item){
+  switch(item.effect){
+    case 'shield': return 'Räddar '+(item.value===1?'1 miss':item.value+' missar')+' per omgång'
+    case 'precision': return item.value+' % bredare träffzon'
+    case 'control': return item.value+' % lugnare tempo'
+    case 'boost': return 'Upp till +'+item.value+' % Gainz'
+    default: return Math.round(item.speed*100)+' % tempo · '+(item.bonus?'upp till +'+item.bonus+' % Gainz':'grundbelöning')
+  }
+}
+export const owns = (center,item) => item.cost===0||center.owned.includes(item.id)
+export function kitTier(center,area) {
+  // Before the shop was added the highest owned tier was selected automatically.
+  return center.kits?.[area.id]??tiers.reduce((best,_,i)=>center.owned.includes(area.id+'-'+i)?i:best,0)
+}
+export const activeItem = (center,area,item) => item.mode
+  ? center.extras?.[item.mode]===item.id : kitTier(center,area)===item.tier
+export function availability(center,item){
+  const area=stations.find(s=>s.id===item.station)
+  const owned=owns(center,item)
+  return {owned,active:activeItem(center,area,item),
+    missing:owned?0:Math.max(0,(item.level-1)*100-stationGainz(center,area)),
+    short:owned?0:Math.max(0,item.cost-center.coins)}
+}
