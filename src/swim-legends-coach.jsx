@@ -6,6 +6,7 @@ import LegendsCareer from './legends-career.jsx'
 import { moduleAllowsGroup, trainingGroupId } from '../shared/club-modules.js'
 import { apiRequest } from './api-request.js'
 import { LegendsInviteCard, LegendsPreview, legendsUrl, sendLegends } from './swim-legends.jsx'
+import LegendsInfo from './legends-info.jsx'
 
 const LegendsAvatar = deferredPanel(() => import('./legends-avatar.jsx'), 'Hämtar avatarstudion…')
 const LeoPrototype = deferredPanel(() => import('./legends-leo.jsx'), 'Hämtar Leo…')
@@ -440,16 +441,17 @@ export default function SwimLegendsCoach({ code, groups, profiles = [], setting,
     : 'Endast tränarvy'
   return <section className="legends-coach">
     <div className="coach-module-heading period-heading"><div><CoachTitle moduleKey="legends" /></div>
-      {['nova','leo','david','animation','development','arena'].includes(view) ? <b>Endast tränarvy</b> : saved && <b>{view !== 'poll' ? betaStatus : saved.published ? 'Publicerad' : 'Dold för simmarna'}</b>}
+      {['info','nova','leo','david','animation','development','arena'].includes(view) ? <b>Endast tränarvy</b> : saved && <b>{view !== 'poll' ? betaStatus : saved.published ? 'Publicerad' : 'Dold för simmarna'}</b>}
     </div>
     <div className="sl-mode" role="group" aria-label="Välj vy i Swim Legends">
-      {Object.entries({poll:'Omröstning', club:'Lagbyggaren', km:'Tävlingar', arena:'Arenastudio', studio:'Avatarstudio', animation:'Animationsstudio', development:'Utvecklingsstudio', nova:'Nova · Prototyp', leo:'Leo · Prototyp', david:'David · Prototyp', game:'Swim Legends Test', settings:'Inställningar'}).map(([id,label]) =>
+      {Object.entries({poll:'Omröstning', info:'Info', club:'Lagbyggaren', km:'Tävlingar', arena:'Arenastudio', studio:'Avatarstudio', animation:'Animationsstudio', development:'Utvecklingsstudio', nova:'Nova · Prototyp', leo:'Leo · Prototyp', david:'David · Prototyp', game:'Swim Legends Test', settings:'Inställningar'}).map(([id,label]) =>
         <button key={id} type="button" aria-pressed={view===id} onClick={() => {
           if (['club','km'].includes(view) && id!==view && clubGuard.current?.()===false) return
           if (id==='studio') setVisited(true)
           setView(id)
         }}>{label}</button>)}
     </div>
+    {view==='info' && <LegendsInfo />}
     <div hidden={view!=='settings'}>
       {saved ? <BetaSettings visible={view === 'settings'} code={code} eligible={eligible} profiles={profiles} setting={setting} saved={beta} onSaved={setBeta} disabled={Boolean(busy)} /> :
         <p role="status">{busy || error} {!busy && <button type="button" className="text-button" onClick={() => load()}>Försök igen</button>}</p>}

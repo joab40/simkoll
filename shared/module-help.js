@@ -16,6 +16,7 @@ export const MODULE_HELP = {
   ],
   legends: [
     'Arrangera KM och lagkapper för simmarnas avatarer, prova spelet och samla in förslag.',
+    'Under Info finns vårt manifest och frågor att ta med till gruppen. Swim Legends ska hjälpa ungdomar och juniorer att förstå sin egen simning. Vi uppmuntrar planering, återhämtning och samarbete och undviker att jämföra kroppar. Energin räknas utifrån varje simmares egna veckomål.',
     'I Arenastudion kan du prova alla fem avatarerna eller se David mot Leo på 50 m frisim i en 25-metersbassäng. Välj kamera och hastighet eller hoppa direkt till starten, vändningen och målgången. Testloppet påverkar inga spelare eller KM-resultat.',
     'Under Tävlingar skapar du ett KM för spelare i Klubbrummet. Välj bassäng och grenar, sätt ihop lag och publicera. Du kan låta simmarna anmäla sig under KM. Skapa heat när startlistan är klar. Simulera ett heat i taget eller hela tävlingen. Välj ett avgjort individuellt heat och tryck på Se heatet i 3D. Tryck på ett porträtt för att följa en simmare. Lagkapper kan ses i 2D. I Övningsläge kan du prova allt med exempelspelare.',
     'I Lagbyggaren sätter du ihop lag om fyra för veckans lagkapp. Byt plats på två simmare, provsimma lagen och välj om simmarna kör själva eller om du publicerar en simulering. Under Simulera tävling kan du starta ett eget heat eller välja en gren i tävlingskalendern. Simmarna går själva med i Klubbrummet via simhallen. Under Mina starter kan de provsimma inskickade och godkända individuella grenar. Speltiderna påverkar inga riktiga resultat.',
