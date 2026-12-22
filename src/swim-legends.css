@@ -63,7 +63,7 @@
   .legends-ballot-art { width:55%; max-width:560px; }
   .legends-ballot-summary { flex:1; max-width:360px; }
 }
-.info-read-dialog.legends-poll-dialog { background:#091e35; color:white; border:1px solid #346285; overscroll-behavior:contain; }
+.info-read-dialog.legends-poll-dialog { background:#091e35; color:white; border:1px solid #346285; overscroll-behavior:contain; max-height:92dvh; }
 .legends-poll-dialog .info-read-dialog-content { padding:12px; }
 .legends-poll-dialog .info-read-dialog-content > header { align-items:center; margin:0 4px 12px; }
 .legends-poll-dialog .info-read-dialog-content > header .secondary-button { color:#102644; background:#e5f5ff; }
@@ -239,3 +239,41 @@
 .legends-test-list input { width:20px; height:20px; flex:none; accent-color:#096e6e; }
 .legends-test-list small { display:block; font-weight:500; color:#385e64; }
 .legends-testers + button { margin-left:auto; }
+
+/* The same invitation is shown to the coach and the selected swimmers. */
+.legends-announce { padding-top:16px; border-top:1px solid #cfe0dd; margin-top:18px }
+.legends-announce h3 { margin-top:0 }
+.legends-announce .primary-button { margin:13px 0 0 }
+.legends-announce .legends-spotlight { margin:14px 0; font-size:14px }
+.home > .legends-spotlight, .home > .legends-thanks { margin:18px 0 0 }
+.legends-thanks { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; padding:10px 16px; border-radius:14px; background:#0a2844; color:white }
+.legends-thanks .text-button { color:#80edff }
+.legends-spotlight {
+  container-type:inline-size; display:flex; flex-wrap:wrap; align-items:stretch; width:100%; overflow:hidden;
+  color:#fff; border:1px solid #255579; border-radius:18px; padding:0; text-align:left;
+  font:inherit; line-height:1.35; box-shadow:0 6px 18px #05254818;
+  background:radial-gradient(ellipse at 75% 100%,#145584 0%,transparent 65%),#061d37;
+}
+.legends-spotlight > img { display:block; min-width:0; width:44%; object-fit:cover; object-position:50% 50% }
+.legends-spotlight > span { flex:1; align-self:center; padding:clamp(16px,3cqw,26px); display:grid; justify-items:start; gap:5px }
+.legends-spotlight > span > small { color:#80edff; font-size:11px; font-weight:800; letter-spacing:.12em; text-transform:uppercase }
+.legends-spotlight strong { font-size:clamp(23px,4cqw,32px); line-height:1.05; letter-spacing:-.03em }
+.legends-spotlight > span > span { max-width:42ch; font-size:clamp(14px,2.1cqw,16px); line-height:1.42; color:#def1ff }
+.legends-spotlight b { display:flex; align-items:center; gap:12px; margin-top:7px; color:#061d37; border-radius:11px; padding:11px 16px; background:#ffdb58; font-size:15px }
+button.legends-spotlight { cursor:pointer }
+button.legends-spotlight:hover b { background:#ffec96 }
+button.legends-spotlight:focus-visible { outline:3px solid var(--teal); outline-offset:3px }
+@container (max-width:575px) {
+  .legends-spotlight > img { width:100%; height:auto; aspect-ratio:2; flex:0 0 100%; object-fit:contain }
+  .legends-spotlight > span { flex:0 0 100% }
+}
+.legends-steps { display:grid; gap:10px; text-align:left; list-style:none; margin:12px 0 16px; padding:12px 0; border-block:1px solid #83caff42; counter-reset:step }
+.legends-preview .legends-steps li { display:grid; grid-template-columns:30px 1fr; gap:1px 10px; padding:0; border:0; align-items:start; font-size:14px; color:#c6e0f6; line-height:1.4 }
+.legends-steps li::before { counter-increment:step; content:counter(step); grid-row:1/3; display:grid; place-items:center; width:30px; height:30px; color:#77f2ff; font-weight:850; background:#103d63; border:1px solid #3075a4; border-radius:50% }
+.legends-steps b { color:#fff; font-size:15px }
+.legends-preview .legends-copy .legends-vote-hint { font-size:13px; margin:0 auto 13px }
+@media (max-width:520px) {
+  .legends-poll-dialog .legends-copy { padding:12px }
+  .legends-poll-dialog .legends-copy h3 { margin:8px 0 5px }
+  .legends-poll-dialog .legends-answers button { padding:6px; font-size:13px }
+}

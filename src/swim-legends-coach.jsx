@@ -5,7 +5,7 @@ import { LEGENDS_CHOICES, LEGENDS_IMAGE_LIMIT, LEGENDS_INTRO, validCoinGrant } f
 import LegendsCareer from './legends-career.jsx'
 import { moduleAllowsGroup, trainingGroupId } from '../shared/club-modules.js'
 import { apiRequest } from './api-request.js'
-import { LegendsPreview, legendsUrl, sendLegends } from './swim-legends.jsx'
+import { LegendsInviteCard, LegendsPreview, legendsUrl, sendLegends } from './swim-legends.jsx'
 
 const LegendsAvatar = deferredPanel(() => import('./legends-avatar.jsx'), 'Hämtar avatarstudion…')
 const LeoPrototype = deferredPanel(() => import('./legends-leo.jsx'), 'Hämtar Leo…')
@@ -307,15 +307,19 @@ export default function SwimLegendsCoach({ code, groups, profiles = [], setting,
   const [beta, setBeta] = useState({})
   const [draft, setDraft] = useState(example)
   const [all, setAll] = useState(true)
+  const [push, setPush] = useState(false)
   const [busy, setBusy] = useState('Hämtar…')
   const [error,setError] = useState('')
   const [message,setMessage] = useState('')
   const eligible = groups.filter(([id]) => moduleAllowsGroup(setting,id))
   const ready = saved && !busy
   const audience = all || (draft.groupIds.length && draft.groupIds.every(id => eligible.some(([key]) => key === id)))
+  const changed = saved && (draft.description !== saved.description || draft.images !== saved.images ||
+    JSON.stringify(all ? [] : draft.groupIds) !== JSON.stringify(saved.groupIds))
   const patch = fields => { setDraft(current => ({...current,...fields})); setMessage(''); setError('') }
   function apply(data) {
     setSaved(data)
+    setPush(false)
     setDraft({description:data.description,images:data.images,groupIds:data.groupIds})
     setAll(!data.groupIds.length)
   }
@@ -325,7 +329,8 @@ export default function SwimLegendsCoach({ code, groups, profiles = [], setting,
       const data = await apiRequest(legendsUrl, code)
       setBeta({betaGroupId:data.betaGroupId, betaProfileIds:data.betaProfileIds})
       if (onlyResults) {
-        setSaved(prev => ({...prev,results:data.results,suggestions:data.suggestions}))
+        setSaved(prev => ({...prev,results:data.results,suggestions:data.suggestions,
+          ...(prev.revision === data.revision ? {invite:data.invite} : {})}))
         if (data.revision !== saved.revision) setError('En annan tränare har gjort ändringar. Hämta den senaste versionen.')
       } else apply(data)
     } catch (e) { setError(e.message) }
@@ -346,6 +351,18 @@ export default function SwimLegendsCoach({ code, groups, profiles = [], setting,
     } catch { setError('Bilden kunde inte läsas. Prova JPG, PNG eller WebP på högst 20 MB.') }
     finally { setBusy('') }
   }
+  async function announce() {
+    if (!ready || !saved.published || changed || saved.invite) return
+    setBusy('Publicerar startkort…'); setError(''); setMessage('')
+    try {
+      const {invite} = await sendLegends(code, {action:'announce',revision:saved.revision,push})
+      setSaved(prev => ({...prev,invite}))
+      setMessage('Startkort och notis är publicerade.' + (push ? ' Push har begärts för enheter med notiser aktiverade.' : ''))
+      setPush(false)
+    } catch (e) { setError(e.message) }
+    finally { setBusy('') }
+  }
+
   async function save(action) {
     if (!ready) return
     const hide = action === 'hide'
@@ -355,7 +372,7 @@ export default function SwimLegendsCoach({ code, groups, profiles = [], setting,
         ...(!hide && {...draft, groupIds:all ? [] : draft.groupIds})})
       if (hide) setSaved(data)
       else apply(data)
-      setMessage(hide ? 'Omröstningen är dold. Rösterna finns kvar.' : 'Publicerat! Kortet visas när simmarna öppnar startsidan.')
+      setMessage(hide ? 'Omröstningen är dold. Rösterna finns kvar.' : 'Omröstningen är publicerad. Nu kan du lyfta den på startsidan.')
     } catch (e) { setError(e.message) }
     finally { setBusy('') }
   }
@@ -401,7 +418,7 @@ export default function SwimLegendsCoach({ code, groups, profiles = [], setting,
       </div>
       <div className="legends-form">
         <h2>Presentera spelidén</h2>
-        <p>Simmarna kan svepa åt höger på Idag i gruppen för att se idén och rösta. Rösterna hjälper oss att bestämma hur spelet ska utvecklas.</p>
+        <p>Publicera först text och bilder för de grupper som får rösta. Sedan kan du lyfta spelidén på simmarnas startsida.</p>
         <fieldset disabled={!ready}>
           <label>Presentation
             <textarea rows="4" maxLength="180" value={draft.description} onChange={e => patch({description:e.target.value})} />
@@ -423,12 +440,29 @@ export default function SwimLegendsCoach({ code, groups, profiles = [], setting,
             onChange={e => patch({groupIds:e.target.checked ? [...draft.groupIds,id] : draft.groupIds.filter(key => key !== id)})} />{name}</label>)}
           {!audience && <small>Välj minst en tillgänglig grupp.</small>}
           <div className="legends-publish">
-            <button type="button" className="primary-button" disabled={!draft.description.trim() || !audience} onClick={() => save('publish')}>
+            <button type="button" className="primary-button" disabled={!draft.description.trim() || !audience || (saved?.published && !changed)} onClick={() => save('publish')}>
               {saved?.published ? 'Publicera ändringar' : 'Publicera omröstning'}
             </button>
             {saved?.published && <button type="button" className="secondary-button" onClick={() => save('hide')}>Dölj omröstning</button>}
           </div>
         </fieldset>
+        {saved?.published && <section className="legends-announce">
+          <h3>Lyft spelidén på startsidan</h3>
+          <p>Visas för dem som ännu inte har röstat i {saved.groupIds.length
+            ? saved.groupIds.map(id=>eligible.find(([key])=>key===id)?.[1] || id).join(', ')
+            : 'alla grupper med Swim Legends'}.</p>
+          <LegendsInviteCard />
+          {saved.invite ? <p><b>✓ Startkort och notis publicerade</b>{saved.invite.push && ' · Push begärd'}</p> :
+            <fieldset disabled={!ready || Boolean(changed)}>
+              <label><input type="checkbox" checked={push} onChange={e=>setPush(e.target.checked)} />
+                Skicka även pushnotis</label>
+              <small>Push kräver att klubben och simmaren tillåter info från tränarna. Varje version kan aviseras en gång.</small>
+              <button type="button" className="primary-button" onClick={announce}>
+                {push ? 'Publicera kort och skicka push' : 'Publicera kort och notis i Simkoll'}
+              </button>
+            </fieldset>}
+          {changed && <small>Publicera ändringarna först. Då försvinner det tidigare kortet tills du lyfter den nya versionen.</small>}
+        </section>}
         <p role="status">{busy || message}</p>
         {error && <div role="alert">{error} <button type="button" className="text-button" disabled={Boolean(busy)} onClick={() => load()}>Hämta sparad version</button></div>}
       </div>

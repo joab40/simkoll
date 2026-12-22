@@ -1,3 +1,5 @@
+import { claimInvite, readInvite } from './legends-invite.js'
+import { queueCategoryPush } from './web-push.js'
 import { supabaseRequest } from './supabase.js'
 import { careerFilter, coachBetaPlayer, legendsPlayer } from './legends-player.js'
 import { legendsClub } from './legends-club.js'
@@ -120,6 +122,15 @@ async function coach(request, setting, betaGroupId, betaProfileIds) {
     check(saved.ok, 'Kunde inte spara betatestet. Försök igen.', 503)
     return { betaGroupId:groupId, betaProfileIds:selected }
   }
+  if (request.method === 'POST' && request.body?.action === 'announce') {
+    const { revision, push } = request.body
+    check(typeof push === 'boolean' && Number.isSafeInteger(revision) && revision > 0, 'Kontrollera notisvalet.')
+    const row = await configuration(false)
+    check(row.published && row.revision === revision, stale, 409)
+    const invite = await claimInvite(revision, push)
+    if (push) queueCategoryPush({ category:'legends', id:revision })
+    return { invite }
+  }
   let row
   if (request.method === 'GET') row = await configuration(true)
   else {
@@ -149,10 +160,11 @@ async function coach(request, setting, betaGroupId, betaProfileIds) {
     check(saved.length, stale, 409)
     row = saved[0]
   }
-  const [tally, feedback] = await Promise.all([
+  const [tally, feedback, invite] = await Promise.all([
     results(), feedbackRows('select=suggestion&suggestion=not.is.null&order=updated_at.desc'),
+    row.published ? readInvite(row.revision).catch(() => null) : null,
   ])
-  return { betaGroupId, betaProfileIds, published: row.published, revision: row.revision, description: row.description || LEGENDS_INTRO,
+  return { betaGroupId, betaProfileIds, invite, published: row.published, revision: row.revision, description: row.description || LEGENDS_INTRO,
     groupIds: row.group_ids, images: row.images, results: tally, suggestions: feedback?.map(item => item.suggestion) ?? null }
 }
 
@@ -212,9 +224,10 @@ async function swimmer(request, setting, betaGroupId, betaProfileIds) {
     check(ok === true, stale, 409)
     return { choice }
   }
-  const [own, tally] = await Promise.all([ownVote(profile.id), results()])
+  const [own, tally, invite] = await Promise.all([ownVote(profile.id), results(), readInvite(row.revision).catch(() => null)])
   const total = Object.values(tally).reduce((sum, votes) => sum + votes, 0)
-  return { beta, preview: { total, description:row.description, revision:row.revision, imageCount:row.image_count, ...own } }
+  return { beta, preview: { total, description:row.description, revision:row.revision, imageCount:row.image_count, ...own,
+    ...(invite && !own.choice ? { inviteAt:invite.at } : {}) } }
 }
 
 export async function swimLegends(request, role) {

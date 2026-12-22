@@ -411,3 +411,44 @@ test('relay changes only alert outgoing, incoming and moved swimmers with compet
   await deliverCategoryPush({...event,changes:new Map()},send)
   assert.equal(sent.length,4)
 })
+
+test('Swim Legends push targets only eligible non-voters on the still-published revision',async t=>{
+  let published=true, push=true, allowed=true
+  const sent=[]
+  t.mock.method(globalThis,'fetch',async input=>{
+    const url=new URL(input),query=url.searchParams
+    const table=url.pathname.split('/').at(-1)
+    if(table==='app_settings'){
+      const key=query.get('setting_key')
+      if(key==='eq.web_push')return reply([{setting_value:{enabled:true,coachMessages:allowed}}])
+      if(key.startsWith('eq.swim_legends_invite_'))return reply([{setting_value:{push}}])
+      return reply([{setting_key:'module_swim_legends',setting_value:{scope:'groups',groupIds:['junior','orange','inactive']}}])
+    }
+    if(table==='swim_legends_preview')return reply([{published,revision:4,group_ids:['junior','inactive','outside']}])
+    if(table==='profiles'){
+      assert.equal(query.get('approval_status'),'eq.approved')
+      assert.equal(query.get('is_test_profile'),'eq.false')
+      assert.equal(query.get('terms_accepted_at'),'not.is.null')
+      assert.equal(query.get('active'),'eq.true')
+      return reply(['junior','junior','orange','inactive','outside'].map((training_group,i)=>({id:'s'+i,training_group})))
+    }
+    if(table==='training_groups')return reply(['junior','orange','outside'].map(id=>({id})))
+    if(table==='swim_legends_votes')return reply([{profile_id:'s1'}])
+    if(table==='push_subscriptions'){
+      assert.equal(query.get('coach_messages'),'eq.true')
+      return reply(Array.from({length:6},(_,i)=>row('device'+i,'s'+i)))
+    }
+    throw new Error(table)
+  })
+  const deliver=id=>deliverCategoryPush({category:'legends',id,targetGroups:['orange'],body:'private text'},
+    async (_,data)=>sent.push(JSON.parse(data)))
+  await deliver(4)
+  assert.deepEqual(sent.map(r=>r.ownerKey),['swimmer:s0'])
+  assert.equal(sent[0].screen,'legends/4')
+  assert.ok(!sent[0].body.includes('private text'))
+  await deliver(3)
+  published=false;await deliver(4)
+  published=true;push=false;await deliver(4)
+  push=true;allowed=false;await deliver(4)
+  assert.equal(sent.length,1)
+})

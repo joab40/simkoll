@@ -1,3 +1,4 @@
+import { inviteDevices } from './legends-invite.js'
 import { receivesInfo } from './coach-info-audience.js'
 import { createHash } from 'node:crypto'
 import webpush from 'web-push'
@@ -248,6 +249,10 @@ const categoryNotifications = {
     column: 'published_workouts', screen: 'planning', title: 'Simkoll · Nytt simpass',
     body: 'Ett nytt simpass har publicerats. Öppna veckoplaneringen i Simkoll.',
   },
+  legends: {
+    setting: 'coachMessages', module: 'legends', title: 'Simkoll · Swim Legends',
+    body: 'Vill du skapa en egen simmare och tävla med klubben? Se spelidén och rösta.',
+  },
   quizzes: {
     setting: 'coachMessages', module: 'quiz', title: 'Simkoll · Quiz',
     body: 'Du har fått en ny aktivitet från tränaren. Tryck för att öppna den.',
@@ -255,6 +260,7 @@ const categoryNotifications = {
 }
 
 async function categoryRecipients(event, notification, moduleSetting) {
+  if (event.category === 'legends') return inviteDevices(event.id, moduleSetting)
   if (event.category === 'quizzes') {
     const result = await supabaseRequest('rpc/club_quiz_push_devices', {
       method: 'POST', body: JSON.stringify({ p_quiz: event.id, p_reminder: event.reminderId ?? null,
@@ -320,7 +326,8 @@ export async function deliverCategoryPush(event, send) {
     body: event.category === 'publishedWorkouts' && /^\d{4}-\d{2}-\d{2}$/.test(event.date || '')
       ? `${event.workoutCount > 1 ? `${event.workoutCount} nya passalternativ har publicerats` : 'Ett nytt simpass har publicerats'} för ${new Intl.DateTimeFormat('sv-SE', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(`${event.date}T12:00:00Z`))}${event.timeOfDay === 'morning' ? ' · morgonpass' : event.timeOfDay === 'afternoon' ? ' · eftermiddag / kväll' : ''}. Öppna veckoplaneringen i Simkoll.`
       : reminder ? 'Du har ett quiz kvar att svara på. Tryck för att öppna det.' : notification.body,
-    screen: quizPush ? quizPushScreen(event.id, event.reminderId) : notification.screen,
+    screen: event.category === 'legends' ? 'legends/' + event.id
+      : quizPush ? quizPushScreen(event.id, event.reminderId) : notification.screen,
     talkId: event.category === 'developmentTalks' ? event.id : undefined,
     tag: `simkoll-${event.category}-${event.id}`,
   }

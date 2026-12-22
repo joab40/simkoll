@@ -133,7 +133,7 @@ export const FEATURE_FAQ = [
     'Tryck på en modell som du äger och välj Använd för att byta gratis. Tryck på Ta av för att spela utan tillbehör. Dina köp finns kvar på simmarkontot.',
   ] },
   { id: 'swim-legends', section: 'games', question: 'Hur röstar jag om Swim Legends?', answer: [
-    'Svep åt höger på Idag i gruppen när tränaren har publicerat förhandsvisningen för din grupp. Tryck på Läs mer och rösta. Välj Ja, gärna, Kanske eller Nej, tack. När rösten sparats återgår du till kortet. Välj Ändra svar för att rösta på nytt. Tränarna ser sammanräknade röster.',
+    'Tryck på Se spelidén och rösta på startsidan eller öppna notisen i Nytt för dig om tränaren har lyft spelidén för din grupp. Du kan också svepa åt höger på Idag i gruppen och trycka på Läs mer och rösta. Välj Ja, gärna, Kanske eller Nej, tack. Startkortet försvinner när du röstat. Du kan fortfarande svepa till Swim Legends och välja Ändra svar. Tränarna ser sammanräknade röster.',
     'Efter att du har röstat kan du trycka på Lämna förslag och skriva ett frivilligt förslag på upp till 300 tecken. Tryck på Skicka förslag. Du kan ändra eller ta bort förslaget senare. Tränarna ser texten utan namn. Skriv inga personuppgifter.',
     'Om du eller din grupp har valts ut till betatestet kan du svepa åt höger på Idag i gruppen och välja Spela Swim Legends Test utan att rösta. Din egen simmare sparas på ditt Simkoll-konto.',
     'Svep åt vänster från Idag i gruppen för att öppna Din nivå.',

@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { LEGENDS_CHOICES, LEGENDS_SUGGESTION_LIMIT } from '../shared/swim-legends.js'
+import { startVisiblePolling } from './visible-refresh.js'
+import { readSeenNotifications } from './swimmer-notification-state.js'
 import { apiRequest } from './api-request.js'
 import { createPortal } from 'react-dom'
 import ChatReadDialog from './chat-read-dialog.jsx'
@@ -10,19 +12,72 @@ export const sendLegends = (code, body) => apiRequest(legendsUrl, code, {
   method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify(body),
 })
 
-export function useLegendsPreview(code, enabled, profileId) {
+export function useLegendsPreview(code, enabled, profileId, target, onRead) {
   const [preview, setPreview] = useState(null)
   const [revision, refresh] = useState(0)
+  const [dialog, setDialog] = useState(null)
+  const [dismissed, setDismissed] = useState(null)
+  const [thanked, setThanked] = useState(null)
+  const handled = useRef(null)
   useEffect(() => {
     if (!enabled) { setPreview(null); return }
     const controller = new AbortController()
-    apiRequest(legendsUrl, code, { signal:controller.signal }).then(data => {
-      if (!controller.signal.aborted) setPreview({ profileId, data:data.preview, beta:data.beta === true })
-    }).catch(() => { if (!controller.signal.aborted) setPreview(null) })
-    return () => controller.abort()
-  }, [code, enabled, revision, profileId])
+    const stop = startVisiblePolling(async () => {
+      try {
+        const data = await apiRequest(legendsUrl, code, { signal:controller.signal })
+        if (!controller.signal.aborted) setPreview({ profileId, data:data.preview, beta:data.beta === true, target })
+      } catch (e) {
+        if (!controller.signal.aborted && e.status === 403) setPreview(null)
+      }
+    }, 180000)
+    return () => { controller.abort(); stop() }
+  }, [code, enabled, revision, profileId, target])
   const current = enabled && preview?.profileId === profileId ? preview : null
-  return [current?.data, () => refresh(n => n + 1), current?.beta]
+  const poll = current?.data
+  const id = poll ? 'legends-' + poll.revision : null
+  const invited = Boolean(poll?.inviteAt && !poll.choice)
+  const unread = invited && dismissed !== id && !readSeenNotifications(profileId).has(id)
+  const notice = unread ? {
+    id, type:'legends', icon:'🏊', title:'Vad tycker du om Swim Legends?',
+    text:'Se hur spelet skulle fungera och rösta.', createdAt:poll.inviteAt,
+  } : null
+  function read(ids) {
+    if (ids.includes(id)) setDismissed(id)
+    onRead(ids)
+  }
+  function show() {
+    if (unread) read([id])
+    setDialog(id)
+  }
+  useEffect(() => {
+    if (!target || current?.target !== target || handled.current === target) return
+    handled.current = target
+    if (poll?.revision === target.revision) show()
+  }, [target, current])
+  function voted(choice) {
+    if (invited) setThanked(id)
+    setDialog(null)
+    setPreview(prev => prev?.data?.revision === poll.revision ? {
+      ...prev, data:{...prev.data, choice, total:prev.data.total + (prev.data.choice ? 0 : 1)},
+    } : prev)
+    refresh(n => n+1)
+  }
+  return [poll, () => refresh(n => n + 1), current?.beta, {
+    invited, thanked:Boolean(poll?.choice && thanked === id), notice, show, read,
+    open:Boolean(id && id===dialog), close:()=>setDialog(null), voted,
+  }]
+}
+
+export function LegendsInviteCard({ onOpen }) {
+  const Card = onOpen ? 'button' : 'div'
+  return <Card className="legends-spotlight" {...(onOpen ? {type:'button', onClick:onOpen, 'aria-haspopup':'dialog'} : {})}>
+    <img alt="" src="/swim-legends-studio.jpg" />
+    <span><small>Spelidé från tränarna</small>
+      <strong>Swim Legends</strong>
+      <span>Tänk om din träning i Simkoll kunde hjälpa din egen spelfigur att tävla i klubbens KM?</span>
+      <b>Se spelidén och rösta <span aria-hidden="true">→</span></b>
+    </span>
+  </Card>
 }
 
 // Vite remembers preload attempts, including failed stylesheets. Keep that
@@ -96,12 +151,18 @@ export function LegendsPreview({ description, images, choice, onVote, busy, erro
   return <section className="legends-preview" aria-label="Swim Legends">
     {images ? <button className="legends-cover" type="button" aria-label="Förstora bild" onClick={() => setZoom(true)}>
       <img loading="lazy" decoding="async" src={gallery[active]} alt={alt} /><span aria-hidden="true">⤢</span>
-    </button> : <div className="legends-placeholder">Swim Legends</div>}
+    </button> : <div className="legends-placeholder">Hämtar bilder…</div>}
     {controls}
     <div className="legends-copy">
       <small>Spelidé · Swim Legends{total > 0 && (' · ' + total + (total === 1 ? ' röst' : ' röster'))}</small>
       <p>{description}</p>
+      <ol className="legends-steps">
+        <li><b>Skapa din simmare</b>Välj stil och favoritsimsätt.</li>
+        <li><b>Träna i spelet</b>Dina pass i Simkoll hjälper din figur att utvecklas. Öva starter i minispel.</li>
+        <li><b>Tävla med klubben</b>Simma KM eller kör lagkapp med tre kompisar.</li>
+      </ol>
       <h3>Vill du spela Swim Legends?</h3>
+      <p className="legends-vote-hint">Din röst är ingen anmälan.</p>
       <div className="legends-answers" role="group" aria-label="Rösta om Swim Legends">
         {Object.entries(LEGENDS_CHOICES).map(([id, label]) => <button key={id} type="button"
           disabled={!onVote || busy} aria-pressed={choice === id} onClick={() => onVote(id)}>
@@ -165,15 +226,15 @@ function Suggestion({ code, preview, refresh }) {
   </>
 }
 
-export function LegendsVote({ code, preview, refresh, active }) {
-  const [open, setOpen] = useState(false)
+export function LegendsVote({ code, preview, refresh, active, invite }) {
+  const { open, show, close, voted } = invite
   const [images, setImages] = useState(preview.imageCount ? null : [])
-  const [choice, setChoice] = useState(preview.choice)
+  const choice = preview.choice
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [retry, setRetry] = useState(0)
   useEffect(() => {
-    if (!active || images) return
+    if ((!active && !open) || images) return
     const controller = new AbortController()
     apiRequest(legendsUrl + '&images=' + preview.revision, code, {signal:controller.signal}).then(data => {
       if (controller.signal.aborted) return
@@ -181,34 +242,33 @@ export function LegendsVote({ code, preview, refresh, active }) {
       else refresh()
     }).catch(e => { if (!controller.signal.aborted) setError(e.message) })
     return () => controller.abort()
-  }, [active, images, code, preview.revision, retry])
+  }, [active, open, images, code, preview.revision, retry])
   async function vote(answer) {
     if (busy || choice === answer) return
     setBusy(true); setError('')
     try {
       const result = await sendLegends(code, {action:'vote', revision:preview.revision, choice:answer})
-      setChoice(result.choice)
-      setOpen(false)
+      voted(result.choice)
     } catch (e) { setError(e.message) }
     finally { setBusy(false) }
   }
-  const total = preview.total + (choice && !preview.choice ? 1 : 0)
+  const total = preview.total
   return <div className="legends-ballot">
-    <button type="button" className="legends-ballot-art" onClick={() => setOpen(true)} aria-label="Visa spelidén" aria-haspopup="dialog">
+    <button type="button" className="legends-ballot-art" onClick={show} aria-label="Visa spelidén" aria-haspopup="dialog">
       {images ? <img src={images[0] || '/swim-legends-studio.jpg'} draggable="false" alt="" loading="lazy" decoding="async" /> : 'Swim Legends'}
     </button>
     <div className="legends-ballot-summary">
       <small>Spelidé · {total} {total === 1 ? 'röst' : 'röster'}</small>
       <h3 role="status">{choice ? '✓ Ditt svar: ' + LEGENDS_CHOICES[choice] : 'Vill du spela Swim Legends?'}</h3>
       <div className="legends-ballot-actions">
-        <button type="button" onClick={() => setOpen(true)} aria-haspopup="dialog">
+        <button type="button" onClick={show} aria-haspopup="dialog">
           {choice ? 'Ändra svar' : 'Läs mer och rösta →'}
         </button>
         {choice && typeof preview.suggestion === 'string' && <Suggestion code={code} preview={preview} refresh={refresh} />}
       </div>
     </div>
     {open && createPortal(<ChatReadDialog title="Swim Legends" className="legends-poll-dialog"
-      closeLabel="Stäng omröstningen" onClose={() => setOpen(false)}>
+      closeLabel="Stäng omröstningen" onClose={close}>
       <LegendsPreview description={preview.description} images={images} choice={choice} onVote={vote} total={total}
         busy={busy || !images} error={error} onRetry={() => { setError(''); setRetry(n => n+1); refresh() }} />
     </ChatReadDialog>, document.body)}

@@ -16,12 +16,21 @@ test('Swim Legends requires module, coach grant, publication and matching group.
   const first='10000000-0000-4000-8000-111111111111', second='20000000-0000-4000-8000-111111111111'
   let betaProfileIds, sessionId='me'
   let suggestion=null, migrated=false, betaGroupId=null, active=['junior','orange']
+  const invites=new Map()
   const row={description:'',group_ids:[],revision:1,published:false,images:[]}
   t.mock.method(globalThis,'fetch',async(resource,options={})=>{
     const url=new URL(resource)
     const table=url.pathname.split('/').at(-1)
     const body=options.body && JSON.parse(options.body)
     if(table==='app_settings'){
+      if(body?.setting_key?.startsWith('swim_legends_invite_')){
+        assert.equal(options.headers.Prefer,'resolution=ignore-duplicates,return=representation')
+        if(invites.has(body.setting_key))return Response.json([])
+        invites.set(body.setting_key,body)
+        return Response.json([body])
+      }
+      const key=url.searchParams.get('setting_key')
+      if(key?.startsWith('eq.swim_legends_invite_'))return Response.json([invites.get(key.slice(3))].filter(Boolean))
       if(body){
         assert.equal(body.setting_key,'swim_legends_beta')
         betaGroupId=body.setting_value.groupId
@@ -91,7 +100,23 @@ test('Swim Legends requires module, coach grant, publication and matching group.
   assert.equal((await call(lead,{...publish,images:['javascript:invalid']})).code,400)
   assert.equal((await call(lead,publish)).data.published,true)
   assert.equal((await call(lead,publish)).code,409)
+  const announce={action:'announce',revision:2,push:false}
+  assert.equal((await call('swim')).data.preview.inviteAt,undefined)
+  assert.equal((await call('swim',announce)).code,400)
+  assert.equal((await call(coach,{...announce,push:'true'})).code,400)
+  assert.equal((await call(lead,{...announce,revision:1})).code,409)
+  grant=false
+  assert.equal((await call(coach,announce)).code,403)
+  grant=true
+  const result=await call(coach,announce)
+  assert.equal(result.code,200)
+  assert.equal(result.data.invite.push,false)
+  assert.ok(Date.parse(result.data.invite.at))
+  assert.equal((await call(lead,announce)).code,409)
+  assert.deepEqual((await call(lead)).data.invite,result.data.invite)
+  assert.equal((await call('swim')).data.preview.inviteAt,result.data.invite.at)
   group='orange'
+  assert.equal((await call('swim')).data.preview,null)
   assert.equal((await call('swim',undefined,{images:'2'})).data.preview,null)
   assert.equal((await call('swim',submit)).code,409)
   group='outside'
@@ -144,6 +169,7 @@ test('Swim Legends requires module, coach grant, publication and matching group.
   assert.equal(both.beta,true)
   assert.deepEqual(both.preview,{...current,suggestion:''})
   assert.equal((await call(lead,{action:'hide',revision:2})).data.published,false)
+  assert.equal((await call(coach,{...announce,revision:3})).code,409)
   assert.deepEqual((await call('swim')).data,{preview:null,beta:true})
   assert.deepEqual((await open()).data,{beta:true})
   assert.equal((await call('swim',submit)).code,409)

@@ -1,6 +1,6 @@
 import { COACH_HELP } from '../shared/module-help.js'
 import ModuleHelp, { CoachTitle } from './module-help.jsx'
-import { useLegendsPreview, LegendsBeta, LegendsVote } from './swim-legends.jsx'
+import { useLegendsPreview, LegendsBeta, LegendsVote, LegendsInviteCard } from './swim-legends.jsx'
 import ArcadeShortcut from './arcade-shortcut.jsx'
 import { infoImageCache } from './info-image-cache.js'
 import { AsyncButton, usePendingAction } from './async-button.jsx'
@@ -233,6 +233,7 @@ const gameScreens = new Set(['arcade', ...GAME_CATALOG.map(game => game.route), 
 
 function App() {
   const [relayTarget, setRelayTarget] = useState(null)
+  const [legendsTarget, setLegendsTarget] = useState(null)
   const [resetRoute] = useState(() => coachResetRoute(window.location.hash))
   const [auth, setAuth] = useState(null)
   const [coachReturnAuth, setCoachReturnAuth] = useState(null)
@@ -358,8 +359,9 @@ function App() {
     if (screen !== 'quiz') setSelectedQuizId(null)
   }, [screen, quizEnabled, modules, clubSettings.error])
   useEffect(() => {
+    if (screen !== 'home' || legendsTarget?.profileId !== profile?.id) setLegendsTarget(null)
     if (screen !== 'home' || relayTarget?.profileId !== profile?.id) setRelayTarget(null)
-  }, [screen, profile?.id, relayTarget])
+  }, [screen, profile?.id, relayTarget, legendsTarget])
   const openQuiz = (value, reminderId) => {
     if (!isQuizId(value) || !profile?.termsAccepted || (modules && !quizEnabled)) return
     const id = value.toLowerCase()
@@ -370,6 +372,12 @@ function App() {
   usePushSession(auth, profile, (target) => {
     if (target.screen === 'coach-briefing' && auth?.role !== 'swimmer') {
       setDigestTarget({ code: auth.code, groups: target.briefingGroups })
+      return
+    }
+    const invite = /^legends\/(\d+)$/.exec(target.screen)
+    if (invite && auth?.role === 'swimmer' && profile?.termsAccepted) {
+      setLegendsTarget({ revision:Number(invite[1]), profileId:profile.id })
+      setScreen('home')
       return
     }
     const relay = relayPushTarget(target.screen)
@@ -679,6 +687,7 @@ function App() {
       {screen === 'home' && (
         <Home key={profile?.id || 'guest'} code={auth.code} gamesEnabled={gamesEnabled} onOpenDiary={shortcut => { setDiaryShortcut(shortcut); setScreen('training-diary') }}
           onOpenQuiz={openQuiz}
+          legendsTarget={legendsTarget?.profileId === profile?.id ? legendsTarget : null}
           legendsEnabled={Boolean(profile?.termsAccepted && !profile.isTestProfile && moduleAllowsGroup(modules?.legends,profile.trainingGroup))}
           qualificationCard={profile?.termsAccepted && !profile.isTestProfile && moduleAllowsGroup(modules?.qualifications,profile.trainingGroup) &&
             <React.Suspense fallback={null}><QualificationHome code={auth.code} key={profile.id}/></React.Suspense>}
@@ -1371,7 +1380,7 @@ function StarProgress({ stars }) {
   return <div className="star-progress" aria-label="Dina stjärnor">{items.map(([key, label]) => <span key={key} className={stars[key] ? 'earned' : ''} title={`${label}: ${stars[key] ? 'klar' : 'inte klar ännu'}`}>{stars[key] ? '★' : '☆'}</span>)}</div>
 }
 
-function Home({ legendsEnabled, qualificationCard, meetCard, flightRecord, quizzes, onOpenQuiz, gamesEnabled, onOpenDiary, onPlanning, code, feedbackJumpRequest = 0, responses, responsesLoaded = false, profile, points, onPointsChange, notifications, onNotificationsRead, newDevelopmentGoals = [], training, workout, competitions, developmentTalks = [], onArcade, appFeedbackEnabled, starsEnabled, swimmerEffects, swimmerThemesEnabled, swimmerTheme, workoutLocked, workoutFollowUpDate, onWorkoutFollowUp, activeProfilesToday, activityDates, onCommunity, onCommunityChat, onGoals, onTalk, onStrengthProgram, onDrylandProgram, onCompetitions, onGame, onToggleSession, onTogglePlan, onStart, onOpenCheckinHistory }) {
+function Home({ legendsEnabled, legendsTarget, qualificationCard, meetCard, flightRecord, quizzes, onOpenQuiz, gamesEnabled, onOpenDiary, onPlanning, code, feedbackJumpRequest = 0, responses, responsesLoaded = false, profile, points, onPointsChange, notifications, onNotificationsRead, newDevelopmentGoals = [], training, workout, competitions, developmentTalks = [], onArcade, appFeedbackEnabled, starsEnabled, swimmerEffects, swimmerThemesEnabled, swimmerTheme, workoutLocked, workoutFollowUpDate, onWorkoutFollowUp, activeProfilesToday, activityDates, onCommunity, onCommunityChat, onGoals, onTalk, onStrengthProgram, onDrylandProgram, onCompetitions, onGame, onToggleSession, onTogglePlan, onStart, onOpenCheckinHistory }) {
   const bonusScope = useRef(null)
   useEffect(() => {
     bonusScope.current = {}
@@ -1389,7 +1398,9 @@ function Home({ legendsEnabled, qualificationCard, meetCard, flightRecord, quizz
     if (!item.thread) onNotificationsRead([item.id])
     onCommunityChat(item.thread)
   }
-  const [poll, refreshLegends, beta] = useLegendsPreview(code, legendsEnabled, profile?.id)
+  const [poll, refreshLegends, beta, invite] = useLegendsPreview(code, legendsEnabled, profile?.id, legendsTarget, onNotificationsRead)
+  const inbox = notifications.filter(item => !isSwimmerHighlight(item))
+  if (invite.notice) inbox.unshift(invite.notice)
   const legends = Boolean(poll || beta)
   const [hero, setHero] = useState('today')
   const heroNavigation = useRef(null)
@@ -1444,7 +1455,7 @@ function Home({ legendsEnabled, qualificationCard, meetCard, flightRecord, quizz
       {legends && <section key="legends" className="hero-side hero-side-legends">
         <header><strong>Swim Legends</strong>{backToGroup}</header>
         {beta && <LegendsBeta key={profile.id} profileId={profile.id} code={code} refresh={refreshLegends} withPoll={Boolean(poll)} />}
-        {poll && <LegendsVote key={poll.revision} preview={poll} code={code} refresh={refreshLegends} active={hero === 'legends'} />}
+        {poll && <LegendsVote invite={invite} key={poll.revision} preview={poll} code={code} refresh={refreshLegends} active={hero === 'legends'} />}
       </section>}
       <section key="today" className={`mood-hero ${energized ? 'energized' : ''} ${contextClass}${themeClass}`}>
         {swimmerThemesEnabled && swimmerTheme === 'halloween' && <div className="halloween-decor" aria-hidden="true"><span className="halloween-web">🕸️</span><span className="halloween-spider">🕷️</span><span className="halloween-pumpkin pumpkin-left">🎃</span><span className="halloween-pumpkin pumpkin-right">🎃</span></div>}
@@ -1499,6 +1510,10 @@ function Home({ legendsEnabled, qualificationCard, meetCard, flightRecord, quizz
           </div>
         </section>
       </SwimmerHeroCarousel>}
+      {invite.invited && <LegendsInviteCard onOpen={invite.show} />}
+      {invite.thanked && <p className="legends-thanks" role="status">Tack för din röst om Swim Legends!
+        <button type="button" className="text-button" onClick={invite.show}>Visa mitt svar</button>
+      </p>}
       {checkedIn && <DailyProgressCard responses={responses.filter(item => item.profileId === profile.id)} />}
       {profile && <SwimmerHighlights items={highlights} onDismiss={onNotificationsRead} onGame={onGame} />}
       {profile && points?.recentRewards?.length > 0 && <RewardCelebration rewards={points.recentRewards} />}
@@ -1513,7 +1528,7 @@ function Home({ legendsEnabled, qualificationCard, meetCard, flightRecord, quizz
       {profile && <CompetitionSignupCard competitions={competitions} onOpen={onCompetitions} />}
       {profile && training?.assignments?.some((assignment) => assignment.program?.type === 'strength') && <StrengthProgramCard training={training} onOpen={onStrengthProgram || onGoals} />}
       {profile && training?.assignments?.some((assignment) => assignment.program?.type === 'dryland') && <StrengthProgramCard programType="dryland" training={training} onOpen={onDrylandProgram || onGoals} />}
-      {profile && <NotificationCard notifications={notifications.filter(item => !isSwimmerHighlight(item))} onRead={onNotificationsRead} onOpenTrainer={openTrainerNotice} onOpenQuiz={onOpenQuiz} onCommunity={onCommunity} onGoals={onGoals} />}
+      {profile && <NotificationCard notifications={inbox} onRead={invite.read} onLegends={invite.show} onOpenTrainer={openTrainerNotice} onOpenQuiz={onOpenQuiz} onCommunity={onCommunity} onGoals={onGoals} />}
       {profile && <PushNotificationControl code={code} compact />}
       {profile && <WeeklySwimCard code={code} training={training} showStars={starsEnabled} halloween={swimmerThemesEnabled && swimmerTheme === 'halloween'} winter={winterActive} onOpen={onGoals} onPlanning={onPlanning} onToggle={onToggleSession} onPlan={onTogglePlan} />}
       {gamesEnabled && <ArcadeShortcut onOpen={onArcade} />}
@@ -1682,10 +1697,11 @@ function DailyProgressCard({ responses }) {
   return <section className="daily-progress-card"><div><p className="eyebrow">Din status idag</p><h2>{todayDone ? 'Du är incheckad ✓' : 'Hur är läget?'}</h2><small>{todayDone ? `Senaste status: ${status || 'svar registrerat'}` : 'En snabb check-in hjälper dig och tränaren.'}</small></div></section>
 }
 
-function NotificationCard({ notifications: unread, onRead, onOpenTrainer, onOpenQuiz, onCommunity, onGoals }) {
+function NotificationCard({ notifications: unread, onRead, onLegends, onOpenTrainer, onOpenQuiz, onCommunity, onGoals }) {
   if (!unread.length) return null
   const open = item => {
     if (item.type === 'message') { onOpenTrainer(item); return }
+    if (item.type === 'legends') { onLegends(); return }
     if (item.type === 'quiz') { onOpenQuiz(item.quizId, item.reminderId); return }
     onRead([item.id])
     if (item.type === 'goal') onGoals()
