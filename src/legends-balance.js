@@ -1,0 +1,96 @@
+import { stations, tiers } from '../shared/legends-shop.js'
+import { exercises } from '../shared/legends-training.js'
+import { gameXp, trainingXp, xpPerLevel } from './legends-graphics/development.js'
+
+export const seasonWeeks=52
+export const liveRules={
+  gear:tiers.slice(1).map(({label,cost,bonus,level})=>({label,cost,bonus,level})),
+  tradeIn:false,energy:100,gainzPerLevel:100,xpPerLevel,average:false,coinsPerPoint:1,
+}
+export const proposedRules={
+  ...liveRules,tradeIn:true,
+  gear:liveRules.gear.map((item,i)=>({...item,cost:[75,200,400,650][i]})),
+}
+export const profiles=[
+  {name:'Ny simmare',coins:0,points:27,goals:1,completion:100},
+  {name:'Erfaren simmare',coins:1000,points:27,goals:1,completion:100},
+  {name:'Tre träningsmål',coins:0,points:27,goals:3,completion:100},
+  {name:'Halva veckomålet',coins:0,points:12,goals:1,completion:50},
+]
+export const defaultPlan={area:'swim',hits:4,use:100,save:false,rest:[]}
+
+export function exerciseFor(area){
+  const station=stations.find(s=>s.id===area)
+  return exercises[station.modes[0]]
+}
+
+// At most 100 energy can be spent in a single round. Round the bonus per
+// round, just like trainingAction; a partially filled last round counts too.
+function play(spent,bonus,hits,count){
+  const extra=amount=>Math.round(amount*bonus/100*hits/count)
+  return Math.floor(spent/100)*extra(100)+extra(spent%100)
+}
+
+// Each step is reduced only by what has actually been paid in this series.
+// This also handles hypothetical non-monotone prices without granting coins.
+export function pricePath(rules,save){
+  let total=0
+  return rules.gear.map((gear,i)=>{
+    const skipped=save && i<rules.gear.length-1
+    const price=skipped?0:Math.max(0,gear.cost-(rules.tradeIn?total:0))
+    total+=price
+    return {...gear,price,total,skipped,required:(gear.level-1)*rules.gainzPerLevel}
+  })
+}
+
+// Earlier purchases may have stricter requirements than the final one when
+// a coach edits the prices and levels. Only count steps the player will take.
+export function purchaseGap({purchases,end},index){
+  const required=purchases.slice(0,index+1).reduce((max,p)=>p.skipped?max:Math.max(max,p.required),0)
+  return {
+    coins:Math.max(0,purchases[index].total-end.coins-end.paid),
+    gainz:Math.max(0,required-end.areaGainz),
+  }
+}
+
+// No user data or writes. Both scenarios get the exact same schedule. Income
+// is an assumption, separate from the number of goals, to isolate each effect.
+export function simulateSeason(profile,plan,rules){
+  const {count}=exerciseFor(plan.area)
+  const purchases=pricePath(rules,plan.save)
+  const path=purchases.filter(item=>!item.skipped)
+  const rows=[]
+  let coins=profile.coins,paid=0,energy=0,used=0,gainz=0,areaGainz=0,tier=0,bonusTotal=0
+  for(let week=0;week<=seasonWeeks;week++){
+    const rest=plan.rest.includes(week)
+    const active=week>0&&!rest
+    const income=active?profile.points*rules.coinsPerPoint:0
+    const earned=active?Math.round(profile.completion*rules.energy/100):0
+    const spent=Math.round(earned*plan.use/100)
+    const bonus=play(spent,path[tier-1]?.bonus||0,plan.hits,count)
+    coins+=income
+    energy+=earned*profile.goals
+    used+=spent*profile.goals
+    areaGainz+=spent+bonus
+    gainz+=spent*profile.goals+bonus
+    bonusTotal+=bonus
+    // Week zero is the initial shop visit. Subsequent purchases happen
+    // after that week's rounds and can only improve future workouts.
+    const bought=[]
+    while(tier<path.length){
+      const item=path[tier]
+      if(areaGainz<item.required||coins<item.price)break
+      coins-=item.price
+      paid+=item.price
+      item.week=week
+      bought.push(item.label)
+      tier++
+    }
+    const xp=Math.round((trainingXp(energy)+gameXp(gainz))/(rules.average?profile.goals:1))
+    rows.push({week,rest,coins,paid,energy,used,gainz,areaGainz,bonusTotal,xp,
+      level:1+Math.floor(xp/rules.xpPerLevel),areaLevel:1+Math.floor(areaGainz/rules.gainzPerLevel),
+      income,earned:earned*profile.goals,spent:spent*profile.goals,bonus,bought,
+      model:path[tier-1]?.label||tiers[0].label})
+  }
+  return {rows,purchases,end:rows.at(-1)}
+}

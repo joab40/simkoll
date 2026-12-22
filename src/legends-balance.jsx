@@ -1,0 +1,294 @@
+import React, { useId, useMemo, useRef, useState } from 'react'
+import { families, tiers } from '../shared/legends-shop.js'
+import GearArt from './legends-shop-art.jsx'
+import {
+  seasonWeeks, profiles, defaultPlan, liveRules, proposedRules, simulateSeason, exerciseFor, purchaseGap,
+} from './legends-balance.js'
+import './legends-balance.css'
+
+const initial = {profile:profiles[0], plan:defaultPlan, rules:proposedRules, week:seasonWeeks, metric:'coins'}
+const metrics = {coins:'Mynt kvar', energy:'Energi', gainz:'Gainz', xp:'XP', level:'Nivå'}
+const kits = families.filter(f=>!f.mode)
+const number = new Intl.NumberFormat('sv-SE')
+const fmt = value => number.format(value)
+const when = week => week === 0 ? 'Vid start' : week ? 'V. ' + week : 'Ej köpt'
+const weekName = week => week ? 'Vecka ' + week : 'Start'
+const gapText = ({coins,gainz}) => [coins && fmt(coins)+' mynt',gainz && fmt(gainz)+' Gainz'].filter(Boolean).join(' och ')
+
+function Headline({runs,kit}){
+  const legend = kit.items.at(-1)
+  return <div className="bal-highlight">
+    <div><GearArt item={legend}/><b>{kit.name} · Legend</b></div>
+    {runs.map((run,i)=>{
+      const {week} = run.purchases.at(-1)
+      return <div key={i}>{i?'Ditt test':'Dagens spel'}
+        <strong>{week===undefined?'Saknar '+gapText(purchaseGap(run,run.purchases.length-1)):weekName(week)}</strong>
+      </div>
+    })}
+  </div>
+}
+
+function Numeric({label, value, onChange, min=0, max=9999, compact=false}){
+  // Let the coach clear an input and type a new value without changing the
+  // simulation to zero or dividing by zero in the middle of the edit.
+  const [empty,setEmpty] = useState(false)
+  const input = <input type="number" inputMode="numeric" min={min} max={max} aria-label={label}
+    value={empty?'':value} onBlur={()=>setEmpty(false)} onFocus={e=>e.target.select()}
+    onChange={e=>{
+      const n = e.target.valueAsNumber
+      setEmpty(!Number.isFinite(n))
+      if(Number.isFinite(n)) onChange(Math.min(max,Math.max(min,Math.round(n))))
+    }}/>
+  return compact ? input : <label>{label}{input}</label>
+}
+
+function Player({profile, plan, onProfile, onPlan}){
+  const exercise = exerciseFor(plan.area)
+  function changeArea(area){
+    onPlan({area, hits:Math.round(plan.hits * exerciseFor(area).count / exercise.count)})
+  }
+  function toggleRest(week){
+    onPlan({rest:plan.rest.includes(week) ? plan.rest.filter(w=>w!==week) : [...plan.rest,week]})
+  }
+  return <section className="bal-panel bal-player">
+    <h3>Simulerad spelare</h3>
+    <div className="bal-fields">
+      <label className="bal-wide">Spelarprofil
+        <select value={profiles.indexOf(profile)} onChange={e=>onProfile(profiles[+e.target.value])}>
+          {!profiles.includes(profile) && <option value="-1" disabled>Egen profil</option>}
+          {profiles.map((p,i)=><option key={p.name} value={i}>{p.name}</option>)}
+        </select>
+      </label>
+      <Numeric label="Mynt vid start" value={profile.coins} onChange={coins=>onProfile({...profile,coins})}/>
+      <Numeric label="Poäng per vecka" value={profile.points} max={999} onChange={points=>onProfile({...profile,points})}/>
+      <label>Träningsmål
+        <select value={profile.goals} onChange={e=>onProfile({...profile,goals:+e.target.value})}>
+          {[1,2,3].map(n=><option key={n} value={n}>{n} {n===1?'område':'områden'}</option>)}
+        </select>
+      </label>
+      <label>Andel av varje mål
+        <select value={profile.completion} onChange={e=>onProfile({...profile,completion:+e.target.value})}>
+          {[0,25,50,75,100].map(n=><option key={n} value={n}>{n} %</option>)}
+        </select>
+      </label>
+      <label className="bal-wide">Utrustning
+        <select value={plan.area} onChange={e=>changeArea(e.target.value)}>
+          {kits.map(k=><option key={k.key} value={k.key}>{k.name} · {k.area.name}</option>)}
+        </select>
+      </label>
+    </div>
+    <label className="bal-check"><input type="checkbox" checked={plan.save} onChange={e=>onPlan({save:e.target.checked})}/>Spara direkt till Legend</label>
+    <details>
+      <summary>Träning och vila <span>{plan.rest.length} {plan.rest.length===1?'vilovecka':'viloveckor'}</span></summary>
+      <label>{exercise.title} · {plan.hits} av {exercise.count} träffar
+        <input type="range" min="0" max={exercise.count} value={plan.hits} onChange={e=>onPlan({hits:+e.target.value})}/>
+      </label>
+      <label>Använd energi per vecka · {plan.use} %
+        <input type="range" min="0" max="100" step="5" value={plan.use} onChange={e=>onPlan({use:+e.target.value})}/>
+      </label>
+      <p>Markera viloveckor. Då pausas träning, poäng och ny energi.</p>
+      <div className="bal-weeks">
+        {Array.from({length:seasonWeeks},(_,i)=>i+1).map(w=><button type="button" key={w}
+          aria-label={'Vila vecka '+w} aria-pressed={plan.rest.includes(w)} onClick={()=>toggleRest(w)}>{w}</button>)}
+      </div>
+      <button type="button" className="bal-link" onClick={()=>onPlan({rest:[]})}>Rensa viloveckor</button>
+    </details>
+  </section>
+}
+
+function Rules({rules,onRules,onShow}){
+  const update = delta => onRules({...rules,...delta})
+  function edit(i,field,value){
+    update({gear:rules.gear.map((item,k)=>k===i?{...item,[field]:value}:item)})
+  }
+  return <section className="bal-panel bal-rules">
+    <div className="bal-head"><h3>Testregler</h3>{![liveRules,proposedRules].includes(rules) && <span>Eget test</span>}</div>
+    <div className="bal-options">
+      {[liveRules,proposedRules].map((r,i)=><button type="button" key={i} aria-pressed={r===rules}
+        onClick={()=>onRules(r)}>{i?'Prisförslaget':'Dagens regler'}</button>)}
+    </div>
+    <div className="bal-matrix">
+      <span>Modell</span><span>Mynt</span><span>Bonus %</span><span>Nivåkrav</span>
+      {rules.gear.map(({label,cost,bonus,level},i)=><React.Fragment key={label}>
+        <b style={{color:tiers[i+1].color}}>{label}</b>
+        <Numeric compact label={'Pris för '+label} value={cost} onChange={n=>edit(i,'cost',n)}/>
+        <Numeric compact label={'Bonus i procent för '+label} value={bonus} max={100} onChange={n=>edit(i,'bonus',n)}/>
+        <Numeric compact label={'Områdesnivå för '+label} value={level} min={1} max={999} onChange={n=>edit(i,'level',n)}/>
+      </React.Fragment>)}
+    </div>
+    <label className="bal-check"><input type="checkbox" checked={rules.tradeIn}
+      onChange={e=>update({tradeIn:e.target.checked})}/>Betala bara mellanskillnaden</label>
+    <p>Bonus ger extra Gainz vid träffar. Nivåkravet gäller utrustningens träningsområde.</p>
+    <div className="bal-fields">
+      <Numeric label="Mynt per nivåpoäng" value={rules.coinsPerPoint} max={20} onChange={coinsPerPoint=>update({coinsPerPoint})}/>
+      <Numeric label="Energi per helt mål" value={rules.energy} max={300} onChange={energy=>update({energy})}/>
+      <Numeric label="XP per avatarnivå" min={1} value={rules.xpPerLevel} onChange={xpPerLevel=>update({xpPerLevel})}/>
+      <Numeric label="Gainz per områdesnivå" min={1} value={rules.gainzPerLevel} onChange={gainzPerLevel=>update({gainzPerLevel})}/>
+    </div>
+    <label className="bal-check"><input type="checkbox" checked={rules.average} onChange={e=>update({average:e.target.checked})}/>Dela XP med antalet mål</label>
+    <p>Testa jämnare nivåutveckling för spelare med olika många mål. Energi och Gainz behålls.</p>
+    <button className="bal-show" type="button" onClick={onShow}>Visa säsongens utveckling ↑</button>
+  </section>
+}
+
+function Timeline({runs,metric,week,onWeek}){
+  const id = useId()
+  const values = runs.map(run=>run.rows.map(row=>row[metric]))
+  const max = Math.max(4,...values.flat())
+  const unit = 10 ** Math.floor(Math.log10(max/4))
+  const ceiling = Math.ceil(max/4/unit)*unit*4
+  const x = w=>w/seasonWeeks*100
+  const y = n=>100-n/ceiling*100
+  const path = series=>'M'+series.map((n,w)=>x(w)+','+y(n)).join(' L')
+  return <>
+    <div className="bal-plot" role="img" aria-label={metrics[metric]+' · '+weekName(week)+'. Dagens spel '+fmt(values[0][week])+', ditt test '+fmt(values[1][week])}
+      onClick={e=>{
+        const rect = e.currentTarget.getBoundingClientRect()
+        onWeek(Math.round((e.clientX-rect.left)/rect.width*seasonWeeks))
+      }}>
+      {[0,1,2,3,4].map(t=><div key={t} className="bal-gridline" style={{bottom:t*25+'%'}}><span>{fmt(ceiling*t/4)}</span></div>)}
+      {runs[1].rows.filter(r=>r.rest).map(r=><i key={r.week} className="bal-rest" style={{left:x(r.week-1)+'%',width:x(1)+'%'}}/>)}
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+        <defs><linearGradient id={id} x1="0" x2="0" y1="0" y2="1">
+          <stop stopColor="#32e4ff" stopOpacity=".33"/><stop offset="1" stopColor="#32e4ff" stopOpacity=".015"/>
+        </linearGradient></defs>
+        <path d={path(values[1])+' L100,100 L0,100 Z'} fill={'url(#'+id+')'}/>
+        <path d={path(values[1])} fill="none" stroke="var(--ice)" strokeWidth="3" vectorEffect="non-scaling-stroke"/>
+        <path d={path(values[0])} fill="none" stroke="var(--sun)" strokeDasharray="5 6" strokeWidth="2.5" vectorEffect="non-scaling-stroke"/>
+      </svg>
+      <i className="bal-cursor" style={{left:x(week)+'%'}}/>
+      {values.map((series,i)=><i key={i} className="bal-dot" style={{left:x(week)+'%',top:y(series[week])+'%',color:i?'var(--ice)':'var(--sun)'}}/>)}
+    </div>
+    <div className="bal-ticks">{[0,13,26,39,52].map(w=><span key={w}>{w?'v. '+w:'Start'}</span>)}</div>
+    <div className="bal-scrub">
+      <button type="button" disabled={!week} aria-label="Föregående vecka" onClick={()=>onWeek(week-1)}>←</button>
+      <input type="range" min="0" max={seasonWeeks} value={week} aria-label="Vecka i säsongen" aria-valuetext={weekName(week)}
+        onChange={e=>onWeek(+e.target.value)}/>
+      <button type="button" disabled={week===seasonWeeks} aria-label="Nästa vecka" onClick={()=>onWeek(week+1)}>→</button>
+    </div>
+  </>
+}
+
+function Results({runs,week,metric,change,chartRef}){
+  const [base,test] = runs.map(run=>run.rows[week])
+  const prior = runs[1].rows[week-1]
+  return <section ref={chartRef} className="bal-panel bal-results">
+    <div className="bal-head"><h3>Säsongens utveckling</h3><span>{weekName(week)}</span></div>
+    <div className="bal-legend"><span>Ditt test</span><span>Dagens spel</span></div>
+    <div className="bal-stats" role="group" aria-label="Välj kurva">
+      {Object.entries(metrics).map(([id,label])=><button type="button" key={id} onClick={()=>change({metric:id})}
+        aria-pressed={metric===id} aria-label={label+(id==='energy'?' totalt intjänad':'')}>
+        {label}<strong>{fmt(test[id])}</strong><small>{fmt(base[id])}</small>
+      </button>)}
+    </div>
+    <Timeline runs={runs} week={week} metric={metric} onWeek={w=>change({week:Math.max(0,Math.min(w,seasonWeeks))})}/>
+    <div className="bal-recap" aria-live="polite">
+      <b>{weekName(week)} · ditt test</b>
+      {test.rest ? 'Vilovecka' : !prior ? 'Startsaldo före köp '+fmt(test.coins+test.paid)+' mynt' :
+        '+'+fmt(test.income)+' mynt · +'+fmt(test.earned)+' energi · +'+fmt(test.gainz-prior.gainz)+' Gainz · +'+fmt(test.xp-prior.xp)+' XP'}
+      <span>{test.model} · Områdesnivå {fmt(test.areaLevel)} · {fmt(test.used)} av {fmt(test.energy)} energi använd totalt</span>
+      {runs.map(({rows},i)=>{
+        const {bought,paid} = rows[week]
+        const cost = paid-(rows[week-1]?.paid||0)
+        return bought.length>0 && <strong key={i}>{i?'Ditt test':'Dagens spel'} · Köp av {bought.join(', ')} för {fmt(cost)} mynt</strong>
+      })}
+    </div>
+  </section>
+}
+
+function Purchase({run,index,onWeek}){
+  const item = run.purchases[index]
+  if(item.skipped) return <span>Hoppas över</span>
+  if(item.week!==undefined) return <button type="button" onClick={()=>onWeek(item.week)}
+    aria-label={'Visa '+item.label+' · '+when(item.week)+' · '+fmt(item.price)+' mynt'}>{when(item.week)} <small>{fmt(item.price)} mynt</small></button>
+  return <span>Saknas <small>{gapText(purchaseGap(run,index))}</small></span>
+}
+
+function Milestones({runs,kit,onWeek}){
+  const [base,test] = runs
+  return <section className="bal-panel bal-milestones">
+    <div className="bal-head"><h3>Vägen till Legend</h3><span>Hela säsongen</span></div>
+    <div className="bal-buys">
+      <span>{kit.name}</span><span>Dagens spel</span><span>Ditt test</span>
+      {test.purchases.map((item,i)=>{
+        const gear = kit.items[i+1]
+        return <React.Fragment key={item.label}>
+          <div style={{color:gear.color}}><GearArt item={gear}/>{item.label}</div>
+          {runs.map((run,j)=><div key={j}><Purchase run={run} index={i} onWeek={onWeek}/></div>)}
+        </React.Fragment>
+      })}
+    </div>
+    <p>Tryck på ett köp för att se veckan i diagrammet. Ett lägre saldo kan bero på ett tidigare köp.</p>
+    <div className="bal-total">
+      <div>Spenderat i testet<b>{fmt(test.end.paid)} mynt</b></div>
+      <div>Bonus från utrustning<b>+{fmt(test.end.bonusTotal)} Gainz</b></div>
+      <div>Skillnad mot idag<b>{test.end.gainz>=base.end.gainz?'+':'−'}{fmt(Math.abs(test.end.gainz-base.end.gainz))} Gainz</b></div>
+    </div>
+  </section>
+}
+
+function Comparison({plan,rules,onProfile,profile}){
+  const examples = useMemo(()=>profiles.map(p=>simulateSeason(p,plan,rules)),[plan,rules])
+  return <section className="bal-panel bal-comparison">
+    <div className="bal-head"><h3>Jämför spelare</h3><span>Vecka {seasonWeeks} · ditt test</span></div>
+    <p>Samma testregler, utrustningsval och viloveckor. Välj en av exempelprofilerna för att se hela kurvan.</p>
+    <div className="bal-examples">
+      {profiles.map((p,i)=>{
+        const {end,purchases} = examples[i]
+        return <button type="button" key={p.name} aria-pressed={profile===p} onClick={()=>onProfile(p)}>
+          <b>{p.name}</b>
+          <small>{fmt(p.coins)} mynt vid start · {p.points} p/vecka</small>
+          <small>{p.goals} mål · {p.completion} % uppnått</small>
+          <strong>Nivå {fmt(end.level)}</strong>
+          <small>{fmt(end.xp)} XP · {fmt(end.gainz)} Gainz</small>
+          <span>Legend <b>{when(purchases.at(-1).week)}</b></span>
+        </button>
+      })}
+    </div>
+    <details>
+      <summary>Så räknar vi</summary>
+      <p>Vi utgår från en ny avatar med nivå 1. Startmynten kan motsvara tidigare nivåpoäng. Poängen per aktiv vecka anges separat. Ett exempel är 20 poäng för incheckning och återkoppling under fyra dagar, 2 för planering och 5 för uppnått simmål.</p>
+      <p>Varje mål ger energi i proportion till hur stor del som uppnås. Kurvan visar totalt intjänad energi. Spelaren använder vald andel av veckans nya energi i omgångar om högst 100. Överbliven energi används inte senare i simuleringen.</p>
+      <p>En använd energi ger en Gainz. Utrustningens bonus multipliceras med andelen träffar och avrundas per omgång. Vi håller träffsäkerheten konstant även när tempot ökar. I övriga områden används Bas. XP är 40 % av intjänad energi plus 60 % av Gainz.</p>
+      <p>Spelaren köper utrustning i den valda serien vid start och efter varje aktiv vecka så snart mynt och områdesnivå räcker. Köpet ger bonus från nästa pass. Prisförslaget räknar av tidigare köp i serien. Inga tillbehör eller andra utgifter ingår.</p>
+    </details>
+  </section>
+}
+
+export default function BalanceStudio({draft,onChange}){
+  const results = useRef(null)
+  const state = draft || initial
+  const {profile,plan,rules,week,metric} = state
+  const kit = kits.find(k=>k.key===plan.area)
+  const runs = useMemo(()=>[liveRules,rules].map(r=>simulateSeason(profile,plan,r)),[profile,plan,rules])
+  const change = delta => onChange({...state,...delta})
+  const onProfile = player => change({profile:player})
+  const showResults = delta => {
+    change(delta)
+    results.current.scrollIntoView({block:'start'})
+  }
+  return <div className="bal-studio">
+    <div className="bal-banner">
+      <div className="bal-intro"><span>Swim Legends · {seasonWeeks} veckor</span>
+        <h2>Balansstudion</h2>
+        <p>Jämför dagens spel med egna regler. Testet använder fiktiva spelare och påverkar inga spelkonton.</p>
+      </div>
+      <Headline kit={kit} runs={runs}/>
+    </div>
+    <div className="bal-layout">
+      <div className="bal-stack">
+        <Player profile={profile} plan={plan} onProfile={onProfile} onPlan={delta=>change({plan:{...plan,...delta}})}/>
+        <Rules rules={rules} onRules={next=>change({rules:next})} onShow={()=>showResults({week:seasonWeeks})}/>
+      </div>
+      <div className="bal-stack">
+        <Results chartRef={results} runs={runs} week={week} metric={metric} change={change}/>
+        <Milestones runs={runs} kit={kit} onWeek={w=>showResults({week:w,metric:'coins'})}/>
+      </div>
+      <Comparison profile={profile} plan={plan} rules={rules} onProfile={p=>showResults({profile:p})}/>
+    </div>
+    <div className="bal-foot">
+      Inställningarna finns kvar så länge du har Swim Legends öppet.
+      <button type="button" onClick={()=>onChange(null)}>↺ Återställ allt</button>
+    </div>
+  </div>
+}
