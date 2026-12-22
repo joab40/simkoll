@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useLayoutEffect, useRef, useState } from 'react'
 import { options, outfitSlots, saveOutfit, wearOutfit } from '../shared/legends-player.js'
 import { kitFor, customize, wearable, wearProduct } from '../shared/legends-outfit.js'
 import { product } from '../shared/legends-shop.js'
@@ -6,6 +6,7 @@ import { Cap } from './legends-wardrobe.jsx'
 import GearArt from './legends-shop-art.jsx'
 import { capNames, capOrder } from './legends-graphics/caps.js'
 import { palette, patterns, watches, bands, randomKit } from './legends-graphics/leo/kit.js'
+import { clearGoggles, drawCups } from './legends-graphics/leo/headgear.js'
 import { lenses } from './legends-graphics/leo/render.js'
 import './legends-leo.css'
 import './legends-design.css'
@@ -80,6 +81,18 @@ function Clothes({kit,change,avatar=1}) {
   </>
 }
 
+export function GoggleIcon({id}) {
+  const ref=useRef(null)
+  useLayoutEffect(()=>{
+    const c=ref.current.getContext('2d')
+    c.setTransform(2,0,0,2,118,50)
+    c.clearRect(-59,-25,125,50)
+    c.lineJoin='round'
+    drawCups(c,lenses[id],id===clearGoggles)
+  },[id])
+  return <canvas className="leo-goggle-icon" width="250" height="100" aria-hidden="true" ref={ref}/>
+}
+
 function Headgear({kit,change}) {
   return <>
     <div className="leo-field" role="group" aria-label="Badmössa">
@@ -93,7 +106,7 @@ function Headgear({kit,change}) {
       <div className="leo-options leo-lenses">{lenses.map((lens,i)=>
         <button type="button" key={i} title={options.goggles[i]} aria-label={options.goggles[i]} aria-pressed={kit.goggles===i}
           onClick={()=>change({goggles:i})}>
-          {lens ? <i style={{'--lens':'linear-gradient(150deg,'+lens.join(',')+')'}}/> : <Icon name="none"/>}
+          {lens ? <GoggleIcon id={i}/> : <Icon name="none"/>}
         </button>)}</div>
     </div>
     {!!kit.goggles && <Choices label="Placering" items={options.position} value={kit.position} change={position=>change({position})}/>}

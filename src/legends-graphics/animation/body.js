@@ -1,3 +1,4 @@
+import { fittings } from '../leo/render.js'
 import { fill, gradient, ink, line, skin } from './ink.js'
 
 // The legs form the planted base for these poolside exercises. Keep the
@@ -112,7 +113,7 @@ function eyelid(c,x,y,amount) {
   c.restore()
 }
 
-export function face(c,art,pose,kit) {
+export function face(c,portrait,pose,kit) {
   const {head,blink}=pose
   c.save()
   c.translate(head.x,head.y)
@@ -120,10 +121,11 @@ export function face(c,art,pose,kit) {
   c.translate(-498,-207)
   // Rigid head pivot at the base of the skull, following the original jaw.
   c.clip(new Path2D('M335 0H620V207H548L541 169Q528 202 492 222Q476 231 459 222L421 198L390 199H335Z'))
-  c.drawImage(art,334,0,292,234,334,0,292,234)
-  if(blink>0 && !(kit.position && kit.goggles)){
+  c.drawImage(portrait.base,...fittings[1].face)
+  if(blink>0 && (portrait.glass || !kit.position || !kit.goggles)){
     eyelid(c,435,136,blink)
     eyelid(c,499,123,blink)
   }
+  if(portrait.glass)c.drawImage(portrait.glass,...fittings[1].face)
   c.restore()
 }

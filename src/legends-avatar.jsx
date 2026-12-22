@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import { kitChoice, selectKit } from '../shared/legends-outfit.js'
-import { DesignPanel } from './legends-design.jsx'
+import { DesignPanel, GoggleIcon } from './legends-design.jsx'
 import { wearsJammers, capNames, capOrder } from './legends-graphics/index.js'
 import { raceSuits, options, presets, initial } from '../shared/legends-player.js'
 import { Cap, face, Item, LegendsLogo, loadTeam, palettes, relayOrder, torso } from './legends-wardrobe.jsx'
@@ -235,11 +235,11 @@ function Wardrobe({ accountId, beta }) {
     const selected = suit ? selectedSuit : model[field]-1
     return <div className={'sl-field sl-rack sl-'+field} role="group" aria-label={label}>
       <div>{label}{!suit && <small>{options[field][model[field]]}</small>}</div>
-      <div>{[0,1,2,3].map(i=>{
+      <div>{(suit ? colors : options.goggles.slice(1)).map((_,i)=>{
         const name = suit ? options.color[colors[i]]+(jammers?' jammers':' tävlingsdräkt') : options[field][i+1]
         return <button key={i} type="button" title={name} aria-label={name} aria-pressed={selected===i}
           onClick={() => update(suit ? selectKit(model,{color:colors[i],suit:0,pattern}) : {...model,[field]:selected===i ? 0 : i+1})}>
-          {jammers ? <Sprite model={selectKit(model,{color:colors[i],suit:0,pattern,garmentOnly:true})} crop={[32,99,48,39]} /> : <Item index={start+i} />}
+          {!suit ? <GoggleIcon id={i+1}/> : jammers ? <Sprite model={selectKit(model,{color:colors[i],suit:0,pattern,garmentOnly:true})} crop={[32,99,48,39]} /> : <Item index={start+i} />}
         </button>
       })}</div>
     </div>

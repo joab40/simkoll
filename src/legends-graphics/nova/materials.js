@@ -25,6 +25,7 @@ const lenses = [
   ['#ff266a','#ff6f00','#ffca0b','#ff8600','#fff596'],
   ['#09dfff','#4164fd','#8c0bd6','#ff249d','#ff97ff'],
   ['#27c3ff','#02d6cd','#007772','#02ce93','#d2ffd2'],
+  ['#deeaff','#8ba4c9','#374669','#a4bdd9','#effaff'],
 ]
 
 export function materials(model) {

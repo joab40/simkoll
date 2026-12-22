@@ -76,6 +76,8 @@
 .sl-colors button[aria-pressed=true]::after { content:'✓'; color:white; font-size:18px; text-shadow:0 1px 3px #00132d,0 0 5px #00132d; }
 .sl-studio .sl-rack button, .sl-studio .sl-kit button { padding:1px; overflow:hidden; background:#051b32; }
 .sl-item { display:block; width:100%; aspect-ratio:1; background:url('/swim-legends-items.jpg') no-repeat; background-size:400% 400%; }
+.sl-goggles button { min-width:0; }
+.sl-goggles > div:first-child { flex-wrap:wrap; gap:2px; }
 .sl-suit .sl-item { width:142%; clip-path:inset(0 15%); }
 .sl-kit button { gap:1px; flex-direction:column; min-height:72px; }
 .sl-kit .sl-item { width:46px; }

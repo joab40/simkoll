@@ -427,7 +427,7 @@ export function paintSwimmer(canvas, model, crop = [0,0,...spriteSize]) {
     }
   }
   if (model.goggles) {
-    const lens = fabric[[0,0,4,2,3][model.goggles]]
+    const lens = fabric[[0,0,4,2,3,5][model.goggles]]
     if (jacket && !model.position) { c.translate(-3,45); c.rotate(-.08) }
     else if (model.position === 1) c.translate(0,15)
     else if (model.cap) c.translate(0,3)

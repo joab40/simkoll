@@ -110,10 +110,17 @@ const brightness=[
   {shirt:172,shorts:172,trim:243,skin:255,hairColor:108,eyes:144},
   {shirt:240,shorts:65,trim:216,skin:255,hairColor:63,eyes:124},
 ]
-function detailAt(id,x,y,r,g,b) {
+// The ear shadows and the upper eyebrow in Leo's portrait have copper
+// midtones too. Keep those out of the dye mask even when the cap is off.
+function leoLocks(x,y) {
+  if(x<407)return y<141
+  if(x>535)return y<116 || (x>572 && y<149)
+  return y<(x>465 ? 82 : 104-.17*(x-390))
+}
+export function detailAt(id,x,y,r,g,b) {
   if(y<222 && irises[id].some(([u,v])=>((x-u)/10.7)**2+((y-v)/12.6)**2<1) && r<192 && Math.max(r,g)>48)return 'eyes'
   const locks = id===0 ? (y<285 && (x<455 || y<103 || (x>577 && y<158)) && r<173 && r-g<56) :
-    id===1 ? y<149 && (y<104-.17*(x-390) || x<407 || x>535) && g<164 && r>g+20 && b<71 :
+    id===1 ? leoLocks(x,y) && g<164 && r>g+20 && b<71 :
     id===2 ? y<391 && (x<456 || (y<55 || x>592) && y<223) && r<196 && g<114 && b<90 && (y<260||x<461) :
     y<198 && (x<455 || y<100 || x>557) && b>g && b>r-5 && b<187
   if(locks && Math.max(r,g,b)>28)return 'hairColor'

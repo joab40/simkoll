@@ -24,4 +24,4 @@ export function gameFabric(model,part='shirt'){
     Math.round(parseInt(hex,16)*.55).toString(16).padStart(2,'0')).join('')
   return [dark,color,design.trim]
 }
-export const lensColor=['#67ebff','#26bcff','#ffb526','#d598ff','#40ffb9']
+export const lensColor=['#67ebff','#26bcff','#ffb526','#d598ff','#40ffb9','#d6e8fa']

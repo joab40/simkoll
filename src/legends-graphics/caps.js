@@ -1,10 +1,10 @@
 import { options } from '../../shared/legends-player.js'
 // IDs are saved with the swimmer. Keep the four original colours in their slots.
 const black = '#141522', blue = '#0859df', white = '#f3faff'
-const bases = [null, blue, '#11285b', blue, white, black, black, black, '#00c9ec', white, black, white, black]
+const bases = [null, blue, '#11285b', blue, white, black, black, black, '#00c9ec', white, black, white, black, white]
 export const capColor = id => bases[id]
 export const capNames = options.cap
-export const capOrder = [5,6,7,8,9,10,11,12,1,2,3,4]
+export const capOrder = [13,5,6,7,8,9,10,11,12,1,2,3,4]
 
 // One drawing for the shop, the portraits and the full swimmer. Only the lower
 // edge changes shape when worn, leaving the forehead clear for the goggles.
@@ -70,7 +70,7 @@ export function drawCapPrint(c,id,mirrored=false) {
   for(const [offset,color] of [[0,'#ffb132'],[.33,'#fff6b8'],[.55,'#ffbf35'],[.85,'#ffe58f'],[1,'#b97918']]) gold.addColorStop(offset,color)
   // Keep the flag on a left-facing swimmer oriented as in the wardrobe.
   c.save()
-  if(mirrored && [3,9,11].includes(id)){
+  if(mirrored && [3,9,11,13].includes(id)){
     c.translate(100,0)
     c.scale(-1,1)
   }
@@ -139,6 +139,28 @@ export function drawCapPrint(c,id,mirrored=false) {
       fill(sun,'M9 43H91L57 46L74 48L38 49L46 46ZM28 52L65 51L48 55ZM39 58L60 57L50 60Z')
       break
     }
+    case 13:
+      // Vector lettering keeps the print independent of device fonts.
+      c.save()
+      c.translate(35,22)
+      c.rotate(-.25)
+      c.scale(.75,.97)
+      c.translate(-29,-5)
+      fill('#0a255c',
+        'M7 0H2L0 2V5L5 6V8H0V10H6L8 8V5L3 4V2H7Z M9 0H12V10H9Z '+
+        'M13 0H16L18 4L20 0H23V10H20V5L18 8L16 5V10H13Z M24 0H27V4L30 0H33L29 5L33 10H30L27 6V10H24Z '+
+        'M35 0H40L42 2V8L40 10H35L33 8V2Z M43 0H46V8H50V10H43Z M51 0H54V8H58V10H51Z')
+      rect(white,36,2,3,6)
+      c.restore()
+      c.save()
+      c.translate(79,27.5)
+      c.transform(.79,.36,.07,.87,0,0)
+      rect(ink,-11,-8,22,16)
+      rect(white,-10,-7,20,14)
+      rect('#07399a',-5,-7,3.8,14)
+      rect('#07399a',-10,-2,20,4)
+      c.restore()
+      break
   }
   c.restore()
 }

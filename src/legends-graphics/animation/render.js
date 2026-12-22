@@ -1,5 +1,6 @@
 import { drawFabricPattern } from '../leo/fabric.js'
-import { leoArtist } from '../leo/render.js'
+import { fittings, leoArtist, lenses } from '../leo/render.js'
+import { clearGoggles, drawLeoGoggles } from '../leo/headgear.js'
 import { paintArm } from './arm.js'
 import { collar, face, legs, torso } from './body.js'
 import { poseAt } from './motion.js'
@@ -54,7 +55,7 @@ function shirtPrint(kit) {
   return sheet
 }
 
-function paintPose(c,art,pose,kit,dots,print) {
+function paintPose(c,art,portrait,pose,kit,dots,print) {
   legs(c,art,pose.build,kit)
   torso(c,pose,kit,print)
   for(const arm of pose.arms)paintArm(c,arm,pose.build,kit)
@@ -64,7 +65,7 @@ function paintPose(c,art,pose,kit,dots,print) {
   c.fillStyle=dots
   c.fillRect(-120,-220,1260,920)
   c.restore()
-  face(c,art,pose,kit)
+  face(c,portrait,pose,kit)
 }
 
 // Leo is the rightmost swimmer in the four-person cover. Register the
@@ -86,18 +87,40 @@ function coverLeo(c,cover) {
   c.drawImage(cover,0,0)
 }
 
-// One wardrobe texture per studio, shared by the playback and all thumbnails.
-// Never recolour the illustration in the frame loop.
+// Use the same portrait as the wardrobe, at 3× for close-ups. The head and
+// body textures are shared by all cameras and only updated when their kit changes.
 export function animationArtist(image) {
   const texture=document.createElement('canvas')
   texture.width=1024
   texture.height=1540
+  const [x,y,w,h]=fittings[1].face
+  const portrait={base:document.createElement('canvas'),glass:null}
+  portrait.base.width=w*3
+  portrait.base.height=h*3
   const paint=leoArtist(image)
   let current,dots,print
   return (canvas,{id,time,kit,build,zoom=0,rig=false,reference=false,cover,thumbnail=false})=>{
     if(!reference && kit!==current){
-      paint(texture,{...kit,watch:0,band:0})
-      print=shirtPrint(kit)
+      if(!current || kit.cap!==current.cap || kit.goggles!==current.goggles || kit.position!==current.position){
+        // Cache clear cups separately so animated eyelids pass beneath the lenses.
+        if(kit.goggles===clearGoggles && kit.position){
+          paint(portrait.base,{...kit,goggles:0},'face')
+          const glass=portrait.glass??=document.createElement('canvas')
+          glass.width=portrait.base.width
+          glass.height=portrait.base.height
+          const ctx=glass.getContext('2d')
+          ctx.setTransform(3,0,0,3,-x*3,-y*3)
+          ctx.lineJoin='round'
+          drawLeoGoggles(ctx,kit,fittings[1],lenses[kit.goggles])
+        } else {
+          portrait.glass=null
+          paint(portrait.base,kit,'face')
+        }
+      }
+      if(!current || kit.shirt!==current.shirt || kit.shorts!==current.shorts || kit.trim!==current.trim || kit.pattern!==current.pattern){
+        paint(texture,{...kit,watch:0,band:0,cap:0,goggles:0})
+        print=shirtPrint(kit)
+      }
       current=kit
     }
     const pose=poseAt(id,time,build)
@@ -132,7 +155,7 @@ export function animationArtist(image) {
     if(reference && cover)coverLeo(c,cover)
     else if(reference)c.drawImage(image,0,0)
     else {
-      paintPose(c,texture,pose,kit,dots??=screen(c),print)
+      paintPose(c,texture,portrait,pose,kit,dots??=screen(c),print)
       if(rig)joints(c,pose,scale/(width/(canvas.clientWidth||width)))
     }
     c.restore()

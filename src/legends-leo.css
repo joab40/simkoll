@@ -239,11 +239,7 @@
 .leo-caps { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:5px; }
 .leo-caps button { padding:3px; min-height:38px; }
 .leo-caps canvas { display:block; width:100%; height:auto; }
-.leo-lenses i { width:42px; max-width:100%; height:16px; position:relative; background:linear-gradient(#aac5eb,#aac5eb) center / 100% 3px no-repeat; }
-.leo-lenses i::before,.leo-lenses i::after {
-  content:""; position:absolute; inset:0 55% 0 0; border-radius:5px 8px 8px 15px; background:var(--lens); border:1px solid #ffffff99;
-}
-.leo-lenses i::after { inset:0 0 0 55%; transform:scaleX(-1); }
+.leo-goggle-icon { display:block; width:54px; height:auto; max-width:100%; filter:drop-shadow(0 0 1px #91daff99); }
 .leo-bottom { margin-top:auto; display:grid; gap:10px; text-align:center; }
 .leo-bottom svg { color:#86eaff; }
 @container (min-width:761px) and (max-width:980px) {

@@ -15,7 +15,7 @@ export const raceSuits = [
 export const options = {
   pool:['25 m inne','50 m ute'], raceSuit:raceSuits.map(suit => suit.name),
   build:['Standard','Bredare axlar','Kompakt','Lång'], hair:['Knut','Kort','Lockigt','Långt'], suit:['Knälång','Kort','Med ärm','Lagjacka'],
-  position:['I pannan','Över ögonen'], pattern:['Blixt','Vågor','Prisma','Panel','Grafit'], goggles:['Utan','Isblå','Guld','Violett','Smaragd'], cap:['Utan', 'Blå', 'Marinblå', 'Sverige', 'Vit', 'Eldlejon', 'Guldvarg', 'Svartguld', 'Dino', 'Blågult', 'Tyskland', 'Norge', 'Solnedgång'],
+  position:['I pannan','Över ögonen'], pattern:['Blixt','Vågor','Prisma','Panel','Grafit'], goggles:['Utan','Isblå','Guld','Violett','Smaragd','Swedish Goggles'], cap:['Utan', 'Blå', 'Marinblå', 'Sverige', 'Vit', 'Eldlejon', 'Guldvarg', 'Svartguld', 'Dino', 'Blågult', 'Tyskland', 'Norge', 'Solnedgång', 'Simkoll Finland'],
   paddles:['Utan','Paddlar'], resistance:['Utan','Fallskärm','Gummiband'],
   boardColor:['Svart','Röd','Blå'], buoyColor:['Svart','Blåvit'], finColor:['Vit','Svart'],
   board:['Utan','Med platta'], buoy:['Utan','Med dolme'],
