@@ -22,7 +22,9 @@ function ramp(hex,midpoint) {
     for (let light=0;light<256;light++) {
       const t = light/midpoint
       const shade = Math.min(1,t) * Math.min(1,t*1.65)
-      values[3*light+channel] = target*shade + Math.max(0,t-1)*(255-target)*.42
+      // On very dark fabrics keep the reflected light instead of clipping to white.
+      const highlight = midpoint<50 ? Math.max(0,light-midpoint)/(255-midpoint) : Math.max(0,t-1)*.42
+      values[3*light+channel] = target*shade + highlight*(255-target)
     }
   }
   return values
@@ -133,6 +135,12 @@ export function createJersey(image,id=1) {
   const [shirt,shorts,trim]=clubColors[id]
   const preset=presets[id]
   const original={shirt,shorts,trim,pattern:'plain',skin:skin[preset.skin][1],eyes:eyes[preset.eyes],hairColor:hair[preset.hairColor][1]}
+  const dye=createDyedTexture(image,original,brightness[id],(x,y,r,g,b)=>
+    teamFabricAt(id,x,y,r,g,b) || detailAt(id,x,y,r,g,b))
+  return (kit,model=preset)=>dye({...kit,skin:skin[model.skin][1],eyes:eyes[model.eyes],hairColor:hair[model.hairColor][1]})
+}
+
+export function createDyedTexture(image,original,levels,zoneAt) {
   const canvas=document.createElement('canvas')
   canvas.width=image.naturalWidth
   canvas.height=image.naturalHeight
@@ -141,17 +149,16 @@ export function createJersey(image,id=1) {
   const texture=ctx.getImageData(region.x,region.y,region.width,region.height)
   const pixels=texture.data
   const source=pixels.slice()
-  const zones={shirt:[],shorts:[],trim:[],skin:[],eyes:[],hairColor:[]}
+  const zones=Object.fromEntries(Object.keys(levels).map(part=>[part,[]]))
   for(let y=0;y<texture.height;y++)for(let x=0;x<texture.width;x++){
     const i=(y*texture.width+x)*4
     if(source[i+3]<120)continue
     const u=x+region.x,r=source[i],g=source[i+1],b=source[i+2]
-    const part=teamFabricAt(id,u,y,r,g,b) || detailAt(id,u,y,r,g,b)
+    const part=zoneAt(u,y,r,g,b)
     if(part)zones[part].push(i)
   }
   let last=original,mask
-  return (kit,model=preset)=>{
-    const next={...kit,skin:skin[model.skin][1],eyes:eyes[model.eyes],hairColor:hair[model.hairColor][1]}
+  return next=>{
     const changed=next.pattern!==last.pattern
     if(changed)mask=next.pattern==='plain'?null:printMask(next.pattern,texture)
     let redraw=false
@@ -159,7 +166,7 @@ export function createJersey(image,id=1) {
       const cloth=part==='shirt'||part==='shorts'
       if(last[part]===next[part] && !(cloth && (changed || (mask && last.trim!==next.trim))))continue
       redraw=true
-      const midpoint=brightness[id][part]
+      const midpoint=levels[part]
       const table=next[part]===original[part]?null:ramp(next[part],midpoint)
       const print=mask && cloth?ramp(next.trim,midpoint):null
       for(const i of indices){

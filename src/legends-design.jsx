@@ -20,6 +20,7 @@ const icons = {
   expand:'M4 10V4H10M14 4H20V10M20 14V20H14M10 20H4V14',
   close:'M5 5L19 19M5 19L19 5',
   shirt:'M8 3Q12 10 16 3L22 7L19 12L17 11V21H7V11L5 12L2 7Z',
+  jammers:'M5 3H19L21 20H14L12 11L10 20H3ZM5 6H19M4 13L8 6M20 13L16 6',
   cap:'M2 17C2 1 22 1 22 17V19Q12 17 2 19ZM6 13Q7 10 10 9',
   watch:'M8 6L9 2H15L16 6M8 18L9 22H15L16 18M19 12A7 7 0 1 1 5 12A7 7 0 1 1 19 12M12 9V12L14 13',
 }
@@ -29,7 +30,7 @@ export function Icon({name}) {
   </svg>
 }
 
-function Colors({label,value,change}) {
+export function Colors({label,value,change}) {
   const custom = !palette[value]
   return <div className="leo-field" role="group" aria-label={label}>
     <h4>{label}<small>{palette[value] || value.toUpperCase()}</small></h4>
@@ -48,7 +49,7 @@ function Colors({label,value,change}) {
   </div>
 }
 
-function Choices({label,items,value,change}) {
+export function Choices({label,items,value,change}) {
   return <div className="leo-field" role="group" aria-label={label}>
     <h4>{label}</h4>
     <div className="leo-options">{Object.entries(items).map(([id,name])=>
@@ -113,7 +114,7 @@ function Headgear({kit,change}) {
   </>
 }
 
-function Extras({kit,change}) {
+export function Extras({kit,change}) {
   return <>
     <Choices label="Simklocka" items={watches} value={kit.watch} change={watch=>change({watch})}/>
     <Colors label="Klockarmband" value={kit.strap} change={strap=>change({watch:kit.watch||1,strap})}/>

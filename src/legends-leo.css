@@ -149,6 +149,11 @@
 .leo-stage[data-zoom="1"]:not([data-compare=""]) .leo-pose { height:min(184cqh,246cqw); }
 .leo-stage[data-zoom="2"]:not([data-compare=""]) .leo-pose { height:min(338cqh,486cqw); }
 .leo-stage[data-zoom="2"] .leo-name { display:none; }
+/* David's hands rest at his sides, lower than Leo's hands on his hips. */
+.leo-stage[data-figure="David"][data-zoom="1"] .leo-pose { height:min(166cqh,230cqw); }
+.leo-stage[data-figure="David"][data-zoom="1"]:not([data-compare=""]) .leo-pose { height:min(150cqh,224cqw); }
+.leo-stage[data-figure="David"][data-zoom="2"] .leo-pose { left:50%; }
+.leo-stage[data-figure="David"][data-zoom="1"] .leo-name { display:none; }
 .leo-stage[data-zoom="2"] .leo-print img { left:-353%; }
 /* All three sources share a hairline and floor in the 2:3 pose box. */
 .leo-pose .leo-old { top:-15.3%; left:-12%; width:124%; height:117%; }
