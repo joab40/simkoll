@@ -103,9 +103,18 @@ och glasögon. När handen når tinningen beräknas även armbågens djup.
 Tidslinjen, miniatyrerna och alla jämförelsevyer använder samma poser.
 
 `animation/render.js` används också av `MovingFigure` i Avatarstudio och
-spelets läge I rörelse. `arm.js` ritar armar, händer och tillbehör.
+spelets läge I rörelse. `arm.js` ritar överarmen bakom bröstkorgen och
+underarmen framför den. `hand.js` styr hur de fyra fingrarna och tummen
+böjs i varje gest. Samma koordinater används när pekfingret når glasögonen.
 `body.js` ritar Leos tröja. `swimmers.js` hanterar övriga dräkter och
-benen som står kvar på bassängkanten. Minispelen har egna rörelser.
+benen som står kvar på bassängkanten. Minispelen har egna rörelser och använder
+`gameDimensions` för att visa samma storlek och kroppsform.
+
+`proportions.js` kombinerar avatarens storlek och kroppsform. Storlek
+saknas på äldre konton och visas då som M. Både grundbild och rörelse
+skalas kring fötterna i helfigur. Beskärningar och lager för animering
+använder originalmåtten. Eventuell tillväxt kan senare justera skalan i
+`avatarScale` utan att skriva över simmarens val eller ändra Gainz.
 
 Animationsstudion läser en kopia av tränarens lokala lag när den öppnas.
 Ändringarna stannar i förhandsvisningen. Jämför kan visa grundbilden med

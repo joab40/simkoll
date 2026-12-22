@@ -1,4 +1,5 @@
 import { initial } from '../../../shared/legends-player.js'
+import { avatarScale } from '../proportions.js'
 import { paintSwimmer } from '../portrait.js'
 import { paintArm } from './arms.js'
 import { paintLegs, paintSuit } from './body.js'
@@ -81,7 +82,7 @@ export function novaArtist(){
       else if(view==='garment')ctx.translate(0,-200)
       else if(view==='team'||view==='stage'){
         // Pull the camera back gradually as the hands rise above the crown.
-        const framing=head?1+.09*(1-Math.max(pose.lift,pose.win,pose.wave)):1
+        const framing=avatarScale(model)*(head?1+.09*(1-Math.max(pose.lift,pose.win,pose.wave)):1)
         const height=[.956,1,.91,1][model.build]*framing
         const width=[1.01,1.02,1.025,.99][model.build]*framing
         ctx.translate(0,577-500*height)

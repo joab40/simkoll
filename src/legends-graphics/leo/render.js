@@ -1,3 +1,4 @@
+import { fitSwimmer } from '../proportions.js'
 import { drawCapPrint } from '../caps.js'
 import { drawDavidHeadgear } from '../david/headgear.js'
 import { headCrop, headMask } from '../team/head.js'
@@ -173,7 +174,9 @@ export function teamArtist(image,id) {
   return (canvas,model,view='stage',kit=kitFor(model))=>{
     const ctx=canvas.getContext('2d')
     const preset=presets[id]
-    const full=view==='stage'||view==='team'
+    // The animation layers are sampled in original artwork coordinates.
+    const raw=view==='source'
+    const full=raw||view==='stage'||view==='team'
     const crop=(view==='head'||view==='glasses')?headCrop:view==='face'?fit.face:view==='torso'?[176,192,672,808]:
       view==='garment'?[264,595,480,480]:view==='team'?[200,0,624,1540]:[0,0,1024,1540]
     const [x,y,w,h]=crop
@@ -190,11 +193,7 @@ export function teamArtist(image,id) {
       ctx.restore()
       return
     }
-    if(view==='team'){
-      const size=[.93,1,.94,1,1][id]
-      ctx.translate(512*(1-size),height*(1-size))
-      ctx.scale(size,size)
-    }
+    if(full && !raw)fitSwimmer(ctx,model,view==='team')
     ctx.save()
     const restyled=!kit.cap && model.hair!==preset.hair
     // Keep only the swimmer's texture region, excluding the unused margins.
@@ -223,7 +222,7 @@ export function teamArtist(image,id) {
       if(kit.goggles)goggles(ctx,kit,fit)
     }
     if(view!=='face' && view!=='head')wrist(ctx,kit,fit)
-    if(view==='stage' && (model.board||model.fins||model.paddles||model.resistance||model.buoy))poolside(ctx,model,fit)
+    if((raw||view==='stage') && (model.board||model.fins||model.paddles||model.resistance||model.buoy))poolside(ctx,model,fit)
     if(view==='team' && model.fins)poolside(ctx,{avatar:id,fins:1,finColor:model.finColor},fit)
     ctx.restore()
   }

@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
-import { customize } from '../shared/legends-outfit.js'
-import { avatarOrder, relayTeam, favoriteStrokes, saveOutfit, initial, options, presets, validPlayerModel, nicknameForPlayer } from '../shared/legends-player.js'
+import { customize, kitChoice } from '../shared/legends-outfit.js'
+import { avatarOrder, relayTeam, favoriteStrokes, saveOutfit, wearOutfit, initial, options, presets, validPlayerModel, nicknameForPlayer } from '../shared/legends-player.js'
 
 const a = '10000000-0000-4000-8000-111111111111'
 const b = '20000000-0000-4000-8000-111111111111'
@@ -22,6 +22,19 @@ test('All five base swimmers preserve existing IDs and lead a four-leg relay',()
       assert.equal(new Set(lineup.map(m=>m.avatar)).size,4)
     }
   }
+})
+
+test('Legacy players start at M and changing outfits keeps the selected size and body type',()=>{
+  assert.ok(validPlayerModel(initial))
+  assert.equal(options.size[kitChoice(initial,'size')],'M')
+  const saved=saveOutfit(initial,0)
+  for(const size of options.size.keys()){
+    const player=wearOutfit({...saved,size,build:1},0)
+    assert.ok(validPlayerModel(player))
+    assert.equal(kitChoice(player,'size'),size)
+    assert.equal(player.build,1)
+  }
+  for(const size of [-1,5,0.5,'1',null,undefined,false])assert.equal(validPlayerModel({...initial,size}),false)
 })
 
 test('Only known drawable swimmer choices and short nicknames can be saved', () => {
@@ -166,10 +179,10 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
   assert.equal((await call(create,a)).code,403)
   profile=a
   for(const event of ['start','start','relay']) assert.equal((await call({action:'finish',event})).code,200)
-  const update={...create,revision:1,nickname:'Mira'}
+  const update={...create,revision:1,nickname:'Mira',model:{...create.model,size:4}}
   assert.equal((await call(update)).code,200)
   assert.equal((await call(update)).code,409)
-  const expected={...saved,firstStart:true,firstRelay:true,nickname:'Mira',revision:2}
+  const expected={...saved,model:update.model,firstStart:true,firstRelay:true,nickname:'Mira',revision:2}
   assert.deepEqual((await call()).data.player,expected)
   const center=await call({action:'center',profileId:b})
   assert.equal(center.code,200)

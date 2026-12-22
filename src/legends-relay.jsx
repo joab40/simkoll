@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { gameFabric, hair, lensColor, skin } from './legends-graphics/materials.js'
 import { capColor } from './legends-graphics/caps.js'
+import { gameDimensions } from './legends-graphics/proportions.js'
 import { favoriteStrokes, strokeName } from '../shared/legends-player.js'
 import { defaultEvent, isRelayRecord, legDuration, markerAt, raceRecordKey, relaySplit, relayTarget, relayTime, strokeBonus, strokeForLeg } from './legends-relay.js'
 import './legends-relay.css'
@@ -26,12 +27,13 @@ function readLocal(key) {
 }
 
 function Pool({ model, leg, progress, moving, stroke }) {
+  const {height,width}=gameDimensions(model)
   const [dark, mid, trim] = gameFabric(model)
   const [,shorts]=gameFabric(model,'shorts')
   const light=capColor(model.cap)??hair[model.hairColor][1]
   const tone = skin[model.skin][1]
   return <div className="sl-water" aria-hidden="true">
-    <div className="sl-lane">
+    <div className="sl-lane" style={{'--swimmer-length':height,'--swimmer-width':width/height}}>
       <div className="sl-freestyle" data-stroke={stroke} ref={progress} style={{left:'0%'}} key={leg}>
         <svg viewBox="0 0 124 78" className={moving ? 'is-swimming' : ''}>
           <path fill="#d2fbff99" d="M92 37 26 19l17 12-36-5 14 9L0 40l23 3L8 55l36-6-18 10 66-16z"/>

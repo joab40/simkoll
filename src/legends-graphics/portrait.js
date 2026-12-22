@@ -1,4 +1,5 @@
 import { drawCap } from './caps.js'
+import { avatarScale, scaleAt } from './proportions.js'
 import { skin, hair, eyes, fabric } from './materials.js'
 
 const ink = '#060f26', pearl = '#ecffff', navy = '#101d43'
@@ -473,6 +474,10 @@ export function paintSwimmer(canvas, model, crop = [0,0,...spriteSize]) {
   canvas.height=h*scale
   const target=canvas.getContext('2d')
   target.scale(scale,scale)
+  if(h===spriteSize[1]){
+    const size=avatarScale(model)
+    scaleAt(target,w/2,h,{width:size,height:size})
+  }
   const offset = compact && y===0 && h===spriteSize[1] ? 15 : 0
   const inset = tall && h===spriteSize[1] ? 4 : 0
   target.drawImage(temp,x*scale,y*scale,w*scale,h*scale, inset,offset,w-2*inset,h)

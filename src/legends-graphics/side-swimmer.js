@@ -1,6 +1,7 @@
 import { gameFabric, lensColor, skin, hair } from './materials.js'
 import { drawCap } from './caps.js'
 import { drawLimb } from './limb.js'
+import { gameDimensions, scaleAt } from './proportions.js'
 
 const rad=Math.PI/180
 const mix=(from,to,t)=>from+(to-from)*t
@@ -13,7 +14,7 @@ export function drawSideSwimmer(c,model,{x,y,angle,extension=1,stroke=0,beat=0})
   const suit=gameFabric(model), shorts=gameFabric(model,'shorts'), body=skin[model.skin], locks=hair[model.hairColor]
   const [dark,mid,bright]=suit
   const [shade,tone,light]=body
-  const build=[1,1.1,.94,.97][model.build]
+  const {width,height}=gameDimensions(model)
   const trim=bright
   function paint(color,d,width=0){
     const path=new Path2D(d)
@@ -97,15 +98,15 @@ export function drawSideSwimmer(c,model,{x,y,angle,extension=1,stroke=0,beat=0})
   }
   const shoulder=[53,0]
   c.save();c.translate(x,y);c.rotate(rad*angle)
+  // From feet on the block to fingertips on the measured entry line.
+  scaleAt(c,129*extension,78*(1-extension),{width:height,height:width})
   c.lineCap=c.lineJoin='round'
   leg(-1);arm(-1)
   paint(shade,'M49 -7L73 -8L73 8L49 10Z',1)
-  c.save();c.scale(1,build)
   paint(dark,'M-8 -10C13 -10 26 -18 48 -14Q63 -14 59 3Q58 13 42 13L-5 11Q-17 1 -8 -10Z',1.8)
   paint(mid,'M-9 -7Q27 -10 33 -13L54 -12Q63 0 41 2L13 0Z')
   paint(bright,'M1 -7L27 -12L46 -13L21 -9Z')
   paint(trim,'M2 -6L26 0L50 -8L28 3Z')
-  c.restore()
   leg(1)
   face();arm(1)
   if(model.suit>=2)oval(mid,53,0,7.8,6)

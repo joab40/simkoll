@@ -1,5 +1,5 @@
 import { kitFor } from '../../../shared/legends-outfit.js'
-import { presets } from '../../../shared/legends-player.js'
+import { fitSwimmer } from '../proportions.js'
 import { drawFabricPattern } from '../leo/fabric.js'
 import { fittings, poolside } from '../leo/render.js'
 import { tools } from '../nova/render.js'
@@ -8,7 +8,7 @@ import { belt, handKit } from '../nova/gear.js'
 import { makeHead } from '../team/head.js'
 import { paintArm } from './arm.js'
 import { collar, torso } from './body.js'
-import { legLayer, sockets, trunk } from './swimmers.js'
+import { legLayer, trunk } from './swimmers.js'
 import { poseAt, rigs } from './motion.js'
 
 function joints(c,pose,scale) {
@@ -62,7 +62,7 @@ function shirtPrint(kit) {
 }
 
 function paintPose(c,actor,pose,id) {
-  const {texture,head,model,kit,rig,dots,print,palette}=actor
+  const {texture,head,model,kit,dots,print,palette}=actor
   const art={...tools(c),...palette,model,mesh:dots}
   const leo=model.avatar===1 && model.suit===2
   c.save()
@@ -74,11 +74,11 @@ function paintPose(c,actor,pose,id) {
   }
   c.drawImage(actor.legs,0,0)
   c.restore()
+  // Keep the upper arm behind the rib cage. Only the forearm and hand
+  // can come forward over the suit, belt and face.
+  for(const arm of pose.arms)paintArm(c,arm,pose,kit,art)
   if(leo)torso(c,pose,kit,print)
-  else {
-    sockets(c,pose,art,kit)
-    trunk(c,texture,pose,art,kit,print,rig)
-  }
+  else trunk(c,texture,pose,art,kit,print)
   if(model.resistance){
     c.save()
     c.translate(512,-20)
@@ -86,7 +86,7 @@ function paintPose(c,actor,pose,id) {
     belt(art,{hip:[0,0]})
     c.restore()
   }
-  for(const arm of pose.arms)paintArm(c,arm,pose.build,kit,art)
+  for(const arm of pose.arms)paintArm(c,arm,pose,kit,art,true)
   if(leo)collar(c,texture,pose,kit,art.skin)
   c.save()
   c.globalCompositeOperation='source-atop'
@@ -99,7 +99,7 @@ function paintPose(c,actor,pose,id) {
   head(art,pose)
   c.restore()
   for(const arm of pose.arms){
-    if(id==='glasses' && arm.wrist.y<pose.head.y+185)paintArm(c,arm,pose.build,kit,art,true)
+    if(id==='glasses' && arm.wrist.y<pose.head.y+185)paintArm(c,arm,pose,kit,art,true)
     if(model.paddles){
       c.save()
       c.translate(arm.wrist.x,arm.wrist.y)
@@ -137,9 +137,9 @@ export function animationArtist(paint,model) {
   const texture=document.createElement('canvas')
   texture.width=1024
   texture.height=1540
-  paint(texture,{...model,board:0,fins:0,buoy:0,resistance:0,paddles:0},'stage',{...kit,watch:0,band:0})
+  paint(texture,{...model,board:0,fins:0,buoy:0,resistance:0,paddles:0},'source',{...kit,watch:0,band:0})
   const profile=rigs[model.avatar]
-  const actor={model,kit,rig:profile,texture,head:makeHead(paint,model,profile.neck),
+  const actor={model,kit,texture,head:makeHead(paint,model,profile.neck),
     palette:materials(model),print:shirtPrint(kit),dots:screen(texture.getContext('2d'))}
   let source
   return (canvas,{id,time,build,zoom=0,rig=false,reference=false,cover,thumbnail=false,view,lineup=false})=>{
@@ -164,12 +164,7 @@ export function animationArtist(paint,model) {
     c.translate(-cx,-cy)
     c.lineJoin=c.lineCap='round'
     if(!zoom && !thumbnail){
-      const shape=[.957,1,.91,1]
-      const size=shape[model.build]/shape[presets[model.avatar].build]
-      const height=(view==='team'?[.93,1,.94,1,1][model.avatar]:1)*size
-      c.translate(502,1520)
-      c.scale([1,1.065,1,.98][model.build]/[1,1.065,1,.98][presets[model.avatar].build],height)
-      c.translate(-502,-1520)
+      fitSwimmer(c,model,view==='team')
       if(!view){
         c.save()
         c.translate(484,1478)
@@ -192,7 +187,7 @@ export function animationArtist(paint,model) {
         source=document.createElement('canvas')
         source.width=1024
         source.height=model.fins?1570:1540
-        paint(source,model)
+        paint(source,model,'source')
       }
       c.drawImage(source,0,0)
     }else{

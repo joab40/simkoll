@@ -1,5 +1,6 @@
 import { clamp, glideMeters } from '../../shared/legends-academy.js'
 import { drawSideSwimmer } from './side-swimmer.js'
+import { gameDimensions } from './proportions.js'
 
 const W=800,H=420,surface=222,wall=163,block=surface-76,unit=100
 const aqua='#69ffff', sun='#ffda52', white='#f6ffff', ink='#021834'
@@ -34,6 +35,7 @@ function replayPose(run,t) {
 }
 
 export function poolArtist(canvas,model){
+  const pushLength=240*gameDimensions(model).height
   const scale=2
   canvas.width=W*scale;canvas.height=H*scale
   const c=canvas.getContext('2d')
@@ -114,7 +116,8 @@ export function poolArtist(canvas,model){
     preview=false,push=false,finish=false,reduced=false}={}){
     const divingNow=air<1&&!push
     const pose=divingNow?diving(air,flight,angle):underwaterPose(flight,angle,distance,stroke,beat)
-    const offset=push?240:0
+    // Measure the push from the hands with the feet against the wall.
+    const offset=push?pushLength:0
     pose.x+=offset
     const pan=Math.max(0,pose.x-435)
     c.clearRect(0,0,W,H)

@@ -243,8 +243,12 @@
 .motion-camera h3 { display:flex; gap:8px; align-items:center; margin-bottom:11px; font-size:15px; }
 .motion-camera button { flex:1; }
 .motion-sidebar > small { font-size:12px; color:#aecbe5; text-align:center; }
-.motion-body { display:grid; gap:17px; padding:8px 0; }
+.motion-body { display:grid; gap:12px; }
+.motion-body h3 { margin:0; font-size:15px; }
+.motion-body h3 small { font-size:14px; color:var(--ice); }
 .motion-body [role=group] { display:grid; grid-template-columns:1fr 1fr; gap:7px; }
+.motion-body [role=group].motion-size { grid-template-columns:repeat(5,minmax(0,1fr)); }
+.motion-body button { padding:7px 3px; font-size:14px; }
 .motion-body label { font-size:14px; font-weight:700; color:#e4f0ff; }
 .motion-body label b { float:right; color:var(--ice); }
 .motion-body input:disabled { cursor:default; opacity:.5; }

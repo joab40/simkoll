@@ -24,6 +24,7 @@ export function loadTeam(key) {
       if (field!=='avatar' && Number.isInteger(value) && options[field][value]) swimmer[field] = value
     }
     if(saved && validPlayerModel(saved)){
+      if(saved.size!=null)swimmer.size=saved.size
       if(saved.design)swimmer.design=saved.design
       if(saved.outfits)swimmer.outfits=saved.outfits
     }

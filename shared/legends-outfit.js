@@ -1,4 +1,4 @@
-import { presets } from './legends-player.js'
+import { defaultSize, presets } from './legends-player.js'
 
 // One source of truth for the cover, clothing editor, shop preview and purchase.
 // Old accounts keep their indexed colours and prints until the first custom edit.
@@ -34,6 +34,7 @@ export function selectKit(model,changes) {
   return {...next,design}
 }
 export function kitChoice(model,field) {
+  if(field==='size')return model.size??defaultSize
   if(!model.design)return model[field]
   const {shirt,shorts,trim,print}=model.design
   if(field==='pattern')return legacyPrints.indexOf(print)

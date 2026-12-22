@@ -3,10 +3,12 @@ import { gameFabric, hair, lensColor, skin } from './materials.js'
 import { novaArtist } from './nova/render.js'
 import { capColor } from './caps.js'
 import { drawLimb } from './limb.js'
+import { gameDimensions, scaleAt } from './proportions.js'
 
 // Render scenery and the player's portrait once per station. The moving parts
 // use joint coordinates so the feet, hands, bar and rope stay in contact.
 export function trainingArtist(canvas,model,mode,tier,accessory) {
+  const dimensions=gameDimensions(model)
   const scale=2, w=600,h=296
   canvas.width=w*scale
   canvas.height=h*scale
@@ -152,8 +154,10 @@ export function trainingArtist(canvas,model,mode,tier,accessory) {
     if(i%2){c.translate(w,0);c.scale(-1,1)}
     box('#63ffc855',448,64,128,169)
     line('#92ffcb',3,448,65,448,232)
-    const x=88+424*Math.min(1,f/.95)
+    const reach=60*dimensions.height
+    const x=28+reach+(544-2*reach)*Math.min(1,f/.95)
     c.translate(x,148)
+    c.scale(dimensions.height,dimensions.width)
     // Tuck, roll into the next length, and push off at the wall.
     const flip=Math.max(0,(f-.88)/.12)
     if(flip>0){
@@ -201,6 +205,9 @@ export function trainingArtist(canvas,model,mode,tier,accessory) {
       box(ink,x-16,227,32,34);box(accent,x-15,228,30,8)
       for(let j=0;j<3;j++)line(gold,4,x-12+j*10,249,x-8+j*10,240)
     }
+    // Keep the bar, bench, board and floor in contact throughout each rep.
+    c.save()
+    scaleAt(c,300,pull?64:base,{width:mode==='bench'?dimensions.height:dimensions.width,height:dimensions.height})
     if(mode==='bench'){
       // Side view, bench and rack behind the swimmer.
       box(ink,168,198,219,23);box('#4677b7',168,198,219,6)
@@ -213,6 +220,7 @@ export function trainingArtist(canvas,model,mode,tier,accessory) {
       const y=77+effort*68
       drawLimb(c,[250,174],[279+effort*14,130+effort*41],[262,y],[9,6,4],skin[model.skin])
       hand(262,y);plate(262,y,40,accent)
+      c.restore()
       return
     }
     if(balance){
@@ -281,5 +289,6 @@ export function trainingArtist(canvas,model,mode,tier,accessory) {
     c.drawImage(head,-headSize/2,-headSize*.88,headSize,headSize*.91)
     c.restore()
     if(mode==='rope'&&Math.sin(angle)<=0)rope()
+    c.restore()
   }
 }

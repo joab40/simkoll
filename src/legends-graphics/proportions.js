@@ -1,0 +1,44 @@
+import { defaultSize, presets } from '../../shared/legends-player.js'
+
+// Uniform scale and build are independent of the training mix. Keep a little
+// headroom for the largest swimmer and anchor all sizes at the same floor.
+const sizes=[.8,.87,.93,.97,1]
+const shapes=[
+  {width:1,     height:.98, shoulder:0,   muscle:0},
+  {width:1.065, height:.98, shoulder:.5,  muscle:.34},
+  {width:.99,   height:.94, shoulder:.05, muscle:.18},
+  {width:.97,   height:1,   shoulder:-.2, muscle:-.12},
+]
+
+export const avatarScale=model=>sizes[model.size??defaultSize]
+
+// Minigames start from a common skeleton. The detailed illustrations
+// already include the swimmer's own shoulder width and muscle definition.
+export function gameDimensions(model){
+  const shape=shapes[model.build]??shapes[presets[model.avatar].build]
+  const size=avatarScale(model)
+  return {width:size*shape.width,height:size*shape.height}
+}
+
+export function proportions(model,team=false){
+  const original=shapes[presets[model.avatar].build]
+  const shape=shapes[model.build]??original
+  const {width,height}=gameDimensions(model)
+  const lineup=team?[.93,1,.94,1,1][model.avatar]:1
+  return {
+    width:lineup*width/original.width,
+    height:lineup*height,
+    shoulder:shape.shoulder-original.shoulder,
+    muscle:shape.muscle-original.muscle,
+  }
+}
+
+export function scaleAt(c,x,y,{width,height}){
+  c.translate(x,y)
+  c.scale(width,height)
+  c.translate(-x,-y)
+}
+
+export function fitSwimmer(c,model,team=false){
+  scaleAt(c,512,1520,proportions(model,team))
+}

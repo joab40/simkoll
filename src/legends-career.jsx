@@ -181,7 +181,8 @@ function Appearance({model,change}){
     {model.cap > 0 && <p>När du väljer hår tas mössan av.</p>}
     <Choices label="Hårfärg" field="hairColor" model={model} change={change} />
     <Choices label="Ögonfärg" field="eyes" model={model} change={change} />
-    <Choices label="Kroppsform i rörelse" field="build" model={model} change={change} />
+    <Choices label="Avatarstorlek" field="size" model={model} change={change} />
+    <Choices label="Kroppsform" field="build" model={model} change={change} />
     <Choices label="Dräkt i rörelse" field="suit" model={model} change={change} />
   </>
 }
@@ -191,6 +192,7 @@ function Creator({ step, team, draft, setDraft, bag, onView, shopLink, demo }) {
   const change = next => {
     if(next.avatar!==model.avatar)onView('stage')
     else if(needsMotionPreview(model,next))onView('motion')
+    else if(next.size!==model.size)onView(view=>view==='face'?'stage':view)
     setDraft({ ...draft, model:next })
   }
   const choose = i => {

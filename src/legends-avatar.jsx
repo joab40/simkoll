@@ -191,7 +191,7 @@ function Wardrobe({ accountId, beta }) {
   }
   function shuffle() {
     const next = Object.fromEntries(Object.keys(initial).map(k => [k,Math.floor(Math.random()*options[k].length)]))
-    update({...next, avatar:model.avatar,...(model.outfits && {outfits:model.outfits})})
+    update({...next, avatar:model.avatar,...(model.size!=null && {size:model.size}),...(model.outfits && {outfits:model.outfits})})
   }
   function choices(label,field,crop) {
     const current=kitChoice(model,field)
@@ -315,6 +315,7 @@ function Wardrobe({ accountId, beta }) {
               {equipment('Dolme','buoy')}
             </div></>}
             {tab==='Stil' && <div>
+              {choices('Avatarstorlek','size')}
               {choices('Kroppsform','build')}
               {choices('Simmarprofil','style')}
               <div className="sl-specialty">

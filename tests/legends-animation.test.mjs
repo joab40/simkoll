@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { presets, initial } from '../shared/legends-player.js'
+import { presets, initial, options, defaultSize } from '../shared/legends-player.js'
+import { proportions, fitSwimmer, gameDimensions, scaleAt } from '../src/legends-graphics/proportions.js'
 import { clips, fps, poseAt, rigs } from '../src/legends-graphics/animation/motion.js'
 import { baseBuild, programBuild, programs } from '../src/legends-graphics/nova/build.js'
 
@@ -115,8 +116,82 @@ test('Adjustment reaches the correct temple and the elbow bends towards the view
     const {neck,temple}=rigs[model.avatar]
     assert.equal(nudge,1)
     assert.ok(arm.elbow.z>0)
+    const [little,ring,middle,index]=arm.handPose.fingers
+    assert.ok(Math.max(little[3],ring[3])+25<Math.min(middle[3],index[3]))
     assert.ok((arm.elbow.x-head.x)*arm.side>100)
     assert.ok(Math.abs(arm.tip.x-(head.x+temple[0]-neck[0]))<19)
     assert.ok(Math.abs(arm.tip.y-(head.y+temple[1]-neck[1]-(position?0:54)))<16)
+  }
+})
+
+test('Fingers stay ordered as the hand opens, bends and closes on every swimmer',()=>{
+  for(const preset of presets)for(const [id,clip] of Object.entries(clips)){
+    const frames=clip.seconds*fps
+    for(let i=0;i<=frames;i++){
+      const {arms}=poseAt(id,i/frames,baseBuild,preset)
+      for(const {handPose:{fingers,thumb,width}} of arms){
+        assert.equal(fingers.length,4)
+        assert.ok(thumb.every(Number.isFinite) && width>0)
+        for(let j=1;j<4;j++){
+          const previous=fingers[j-1]
+          assert.ok(fingers[j][0]>previous[0] && fingers[j][2]>=previous[2]+12)
+        }
+      }
+    }
+  }
+})
+
+test('Each body type scales from the deck without moving the joints relative to the swimmer',()=>{
+  for(const preset of presets)for(const build of options.build.keys()){
+    const model={...preset,build}
+    const base=proportions(model)
+    assert.deepEqual(base,proportions({...model,size:defaultSize}))
+    const pose=poseAt('streamline',.5,baseBuild,model)
+    for(const team of [false,true]){
+      let previous=0
+      for(const size of options.size.keys()){
+        const player={...model,size}
+        const {height,width}=proportions(player,team)
+        assert.ok(height>previous && height<=1)
+        previous=height
+        close(width/height,base.width/base.height)
+        let floor=0,scale=1
+        fitSwimmer({translate:(_,y)=>{floor+=scale*y},scale:(_,y)=>{scale*=y}},player,team)
+        close(floor+1520*scale,1520)
+        assert.deepEqual(poseAt('streamline',.5,baseBuild,player),pose)
+      }
+    }
+  }
+})
+
+test('Minigame rigs share the body scale and keep the active contact point fixed',()=>{
+  for(const preset of presets)for(const build of options.build.keys())for(const size of options.size.keys()){
+    const model={...preset,build,size}
+    const shape=gameDimensions(model)
+    close(shape.height,proportions(model).height)
+    for(const [x,y] of [[300,64],[300,260],[129,0]]){
+      let a=1,b=1,tx=0,ty=0
+      scaleAt({
+        translate:(dx,dy)=>{tx+=a*dx;ty+=b*dy},
+        scale:(sx,sy)=>{a*=sx;b*=sy},
+      },x,y,shape)
+      close(tx+a*x,x)
+      close(ty+b*y,y)
+    }
+  }
+})
+
+test('Body choices change the silhouette and keep both shoulders lateral across training profiles',()=>{
+  for(const model of presets)for(const training of builds){
+    const rest=options.build.map((_,build)=>poseAt('idle',0,training,{...model,build}))
+    const span=pose=>pose.arms[1].shoulder.x-pose.arms[0].shoulder.x
+    assert.ok(span(rest[1])>span(rest[0]))
+    assert.ok(proportions({...model,build:2}).height<proportions({...model,build:3}).height)
+    for(const [build,pose] of rest.entries()){
+      for(const arm of pose.arms)assert.ok((arm.shoulder.x-pose.chest.x)*arm.side>105)
+      const {arms}=poseAt('streamline',.5,training,{...model,build})
+      assert.ok(distance(arms[0].tip,arms[1].tip)<20)
+      for(const arm of arms)assert.ok(arm.shoulder.y<pose.chest.y-60)
+    }
   }
 })

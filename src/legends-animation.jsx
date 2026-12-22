@@ -1,7 +1,7 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { groups, Icon, Choices } from './legends-design.jsx'
 import { baseBuild, programs, programBuild } from './legends-graphics/nova/build.js'
-import { options } from '../shared/legends-player.js'
+import { defaultSize, options } from '../shared/legends-player.js'
 import { customize, kitFor } from '../shared/legends-outfit.js'
 import { loadTeam } from './legends-wardrobe.jsx'
 import { Illustration } from './legends-illustration.jsx'
@@ -72,8 +72,18 @@ function Thumbnail({artist,id,build}){
   return <canvas aria-hidden="true" ref={ref} width="214" height="206"/>
 }
 
-function BodySettings({program,setProgram,amount,setAmount}){
+function BodySettings({model,update,program,setProgram,amount,setAmount}){
   return <div className="motion-body">
+    <h3>Avatarstorlek <small>· {options.avatar[model.avatar]}</small></h3>
+    <div role="group" aria-label="Avatarstorlek" className="motion-size">
+      {options.size.map((label,size)=><button type="button" key={label}
+        aria-pressed={size===(model.size??defaultSize)} onClick={()=>update({...model,size})}>{label}</button>)}
+    </div>
+    <h3>Kroppsform</h3>
+    <div role="group" aria-label="Kroppsform">
+      {options.build.map((label,build)=><button type="button" key={label}
+        aria-pressed={model.build===build} onClick={()=>update({...model,build})}>{label}</button>)}
+    </div>
     <h3>Träningsprofil</h3>
     <div role="group" aria-label="Träningsprofil">
       {Object.entries({base:{label:'Grundform'},...programs}).map(([id,{label}])=>
@@ -83,12 +93,14 @@ function BodySettings({program,setProgram,amount,setAmount}){
       <input type="range" min="0" max="1200" step="25" value={program==='base'?0:amount}
         disabled={program==='base'} onChange={e=>setAmount(e.target.valueAsNumber)}/>
     </label>
-    <p>Välj ett träningssätt och dra i reglaget för att se hur kroppsformen förändras. Pausa rörelsen för att jämföra samma pose.</p>
+    <p>Storlek och kroppsform gäller {options.avatar[model.avatar]}. I jämförelsen tränar alla fem med samma profil.</p>
   </div>
 }
 
 function KitSettings({model,update,original}){
   const kit=kitFor(model)
+  const saved=kitFor(original)
+  const changed=model.hair!==original.hair || Object.keys(kit).some(key=>kit[key]!==saved[key])
   const [tab,setTab]=useState(1)
   const Panel=groups[tab][2]
   return <div className="kit-editor">
@@ -101,7 +113,8 @@ function KitSettings({model,update,original}){
         change={hair=>update({...model,hair,cap:0})}/>}
       <Panel kit={kit} avatar={model.avatar} change={patch=>update(customize(model,patch))}/>
     </div>
-    <button type="button" onClick={()=>update(original)} disabled={model===original}><Icon name="reset"/>Återställ utrustning</button>
+    <button type="button" onClick={()=>update({...original,build:model.build,size:model.size??defaultSize})}
+      disabled={!changed}><Icon name="reset"/>Återställ utrustning</button>
   </div>
 }
 
@@ -299,7 +312,8 @@ export default function AnimationStudio({accountId}){
               <b>{clip.seconds} s</b>
             </button>)}
         </div>}
-        {tab===1 && <BodySettings {...{program,setProgram,amount,setAmount}}/>}
+        {tab===1 && <BodySettings {...{model,program,setProgram,amount,setAmount}}
+          update={next=>{setZoom(0);update(next)}}/>}
         {tab===2 && <KitSettings model={model} update={update} original={original[selected]}/>}
         <div className="motion-camera">
           <h3><SymbolIcon name="zoom"/>Utsnitt</h3>

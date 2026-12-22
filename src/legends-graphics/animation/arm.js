@@ -1,27 +1,51 @@
+import { paintHand } from './hand.js'
 import { wrist } from '../leo/render.js'
 import { at, fill, gradient, ink, line } from './ink.js'
 
-// One outer ink pass around the connected shapes keeps the inside of a
-// bending elbow clean. Lighting and the elbow crease are painted separately.
-function armPaths(size,jacket) {
-  const b=49+size*9, f=38+size*5
-  if(jacket)return {
-    upper:new Path2D('M-42 -34Q0 -86 55 -32Q70 -13 60 49L62 99L55 120L61 148Q64 188 42 212Q-21 260 -48 198L-58 168L-55 126L-62 121Z'),
-    lower:new Path2D('M-47 -14Q1 -68 50 -11L54 32L49 48L52 76L47 100L48 132L38 155L37 166H-36L-40 139L-48 131L-46 103L-56 68L-52 31Z'),
-  }
-  const outer=`M-49 32 Q-${b+8} 73 -${b} 111 Q-${b-3} 150 -35 179
-    C-35 226 35 230 36 183 Q${b+2} 138 ${b} 97 L48 71 Q67 34 56 -5 Q49 -41 6 -51`
-  const upper=new Path2D(outer+'Q-59 -65 -49 32Z')
-  const lower=new Path2D(`M-34 -6 Q-25 -37 6 -34 Q37 -31 36 2
-    C${f+6} 52 24 118 26 172 C26 203 -25 203 -25 172 C-23 120 -${f+15} 79 -34 -6Z`)
-  return {upper,lower,outer}
+// The visible shoulder is a continuous contour from collarbone to elbow
+// and back to the armpit. Transform the torso landmarks into arm space:
+// an overhead reach exposes the underarm, never a rotating end cap.
+function shoulderContour(arm,pose,width,length,b,suit) {
+  const {side,a,shoulder,reach}=arm
+  const u=(shoulder.x-pose.chest.x)*side,v=shoulder.y-pose.chest.y
+  const sin=Math.sin(a),cos=Math.cos(a)
+  const point=(x,y)=>[(cos*(x-u)-sin*(y-v))/width,(sin*(x-u)+cos*(y-v))/length].join(' ')
+  const lift=Math.max(0,Math.min(1,(a-1.42)/1.44))
+  const tuck=Math.max(0,1-a/.72)
+  const armpit=u-15-51*tuck+42*lift
+  const y=69-45*lift
+  const cap=(suit>=2?65:55)+pose.build.arms*6+(u-120)*.17
+  const chest=point(32,-83)
+  const slope=point(u-49-lift*17,v-cap-6*lift)
+  const crown=point(u-14-lift*42,v-cap-13*lift)
+  const limb=suit===2?`L${b} 109 Q0 96 -${b} 109 L-${b} 96`:
+    suit===3?`L62 99L55 120L61 148Q64 188 42 212Q-21 260 -48 198L-58 168L-55 126L-62 121L-61 96`:
+    `Q${b+6} 133 36 183 C35 230 -35 226 -35 179 Q-${b+2} 138 -${b} 96`
+  const contour=`M${chest} Q${point(57,-65)} ${slope}
+    C${crown} ${cap+20-21*lift} ${-54+85*lift} ${b} 77
+    ${limb}
+    C-${b} 65 ${point(armpit+22+reach*8-12*tuck,y-32)} ${point(armpit,y)}
+    Q${point(armpit-9,y+19)} ${point(52,104)}`
+  return {upper:new Path2D(contour+`L${point(22,0)}Z`),outer:contour}
 }
 
-function sleeve(c,size,kit) {
-  const w=56+size*9
-  const shape=new Path2D(`M-${w} 109 Q0 96 ${w} 109 L${w+3} 59
-    Q${w+7} 55 ${w+5} 43 C${w+17} -54 33 -71 -5 -69 C-62 -66 -76 -2 -${w+5} 49 Z`)
-  fill(c,shape,kit.shirt,6)
+function armPaths(arm,pose,width,length,model,frontOnly) {
+  const size=pose.build.arms
+  const b=49+size*9, f=38+size*5
+  const jacket=model.suit===3
+  const lower=jacket?new Path2D('M-47 -14Q1 -68 50 -11L54 32L49 48L52 76L47 100L48 132L38 155L37 166H-36L-40 139L-48 131L-46 103L-56 68L-52 31Z'):
+    new Path2D(`M-34 -6 Q-25 -37 6 -34 Q37 -31 36 2
+    C${f+6} 52 24 118 26 172 C26 203 -25 203 -25 172 C-23 120 -${f+15} 79 -34 -6Z`)
+  if(frontOnly)return {lower}
+  if(model.suit!==2)return {...shoulderContour(arm,pose,width,length,jacket?61:b,model.suit),lower}
+  const sleeve=shoulderContour(arm,pose,width,length,b+9,2)
+  const upper=new Path2D(`M-${b} 80 Q-${b+2} 138 -35 179 C-35 226 35 230 36 183 Q${b+6} 133 ${b} 80Z`)
+  return {upper,lower,outer:upper,sleeve}
+}
+
+function sleeve(c,{upper:shape,outer},kit) {
+  fill(c,shape,kit.shirt)
+  line(c,outer,ink,5)
   c.save()
   c.clip(shape)
   fill(c,shape,gradient(c,-60,10,66,9,'#020624b3','#01092d05','#466ad228','#d6e8ff40'))
@@ -31,60 +55,12 @@ function sleeve(c,size,kit) {
   c.restore()
 }
 
-function hand(c,arm,outline,tones) {
-  const {mid:skin,light,rim,shadow,deep}=tones
-  const {fist,spread,hand,stretch,relax}=arm
-  c.scale(1-.21*relax,1+.17*relax)
-  const grip=Math.max(0,1-Math.abs(hand+1.43))
-  const palm=new Path2D('M-24 0 Q-24 8 -34 26 Q-42 44 -30 51 Q1 67 31 52 Q41 36 25 6 C25 -29 -24 -30 -24 0Z')
-  const fingers=[.88,1,.95,.75].map((length,i)=>{
-    const x=(i-1.5)*(16+grip*3-stretch*2)
-    const y=42-Math.abs(i-1)*3
-    const dy=((65-6*grip)*length)*(1-fist)+13*fist-9*relax
-    const dx=(i-1.5)*(spread*14+grip*4)+grip*17+fist*5-relax*(28+i*3)
-    const stroke=new Path2D()
-    stroke.moveTo(x,y)
-    stroke.quadraticCurveTo(x+(dx-grip*15)*.6+relax*29,y+dy*.57+relax*15,x+dx,y+dy)
-    return stroke
-  })
-  const thumb=new Path2D()
-  thumb.moveTo(-21,21)
-  thumb.quadraticCurveTo(-46-spread*12,32,-45-spread*17+fist*20+stretch*13-relax*5,48)
-  thumb.lineTo(-39-spread*26+fist*41+stretch*12-relax*10,72+grip*4-fist*26)
-  if(outline){
-    line(c,palm,ink,9)
-    fingers.forEach(d=>line(c,d,ink,24))
-    line(c,thumb,ink,27)
-    return
-  }
-  fill(c,palm,gradient(c,-34,5,39,30,skin,skin,shadow))
-  fingers.forEach((d,i)=>{
-    line(c,d,deep,18)
-    line(c,d,i===3?shadow:skin,14)
-    line(c,d,rim+'55',5)
-  })
-  fill(c,'M-26 8Q-45 42 -27 52Q-16 40 -9 51Q2 40 8 51Q21 39 27 48Q40 35 22 8Z',skin)
-  line(c,thumb,deep,22)
-  line(c,thumb,skin,18)
-  fill(c,'M-27 4Q-31 16 -36 32Q-23 39 -5 24L-1 14',skin)
-  line(c,'M-34 34Q-26 16 -13 14M-23 39L-17 38',rim,4)
-  if(fist>.35){
-    c.globalAlpha=(fist-.35)/.65
-    fill(c,'M-34 40Q-31 31 -21 35L24 36Q35 36 34 47Q31 56 24 55L-23 51Z',shadow,2)
-    line(c,'M-17 36L-16 50M0 37L2 52M17 37L19 52',deep,2)
-    line(c,'M-29 31Q-20 47 -1 41',deep,22)
-    line(c,'M-29 31Q-20 47 -1 41',skin,17)
-    c.globalAlpha=1
-  }
-  if(spread>.35)line(c,'M-20 27Q-7 32 -9 43M-4 22Q4 32 22 31','#cf714b88',2.4)
-}
-
 function jacketSleeve(c,path,kit,lower) {
   fill(c,path,kit.shirt)
   c.save()
   c.clip(path)
   fill(c,path,gradient(c,-60,12,56,-20,'#14225b77','#34479a29','#ffffff29','#162c705e'))
-  line(c,lower?'M40 -3Q37 58 22 161':'M25 -55Q52 -11 33 192',kit.trim,21)
+  line(c,lower?'M40 -3Q37 58 22 161':'M-73 -55Q38 -32 38 60L33 192',kit.trim,21)
   fill(c,lower?'M-52 49L27 17L-16 51L6 47L-53 93ZM-42 102L13 85L-19 108L4 105L-34 134Z':
     'M-65 33L-32 64L-49 10L13 115L-14 95L6 137L-53 83ZM44 97L-15 175L35 134L15 174L56 137Z','#141c6944')
   line(c,lower?'M-47 8L-11 0L9 6M-42 73L-20 62':'M-12 -44Q37 -40 39 15M-44 133L-14 152','#fff9',5)
@@ -95,14 +71,14 @@ function jacketSleeve(c,path,kit,lower) {
   c.restore()
 }
 
-export function paintArm(c,arm,build,kit,art,frontOnly=false) {
+export function paintArm(c,arm,pose,kit,art,frontOnly=false) {
   const {skin:tones,model}=art
   const {shadow,mid,light,deep,rim}=tones
   const {shoulder,elbow,wrist:joint,side,a,b,hand:angle}=arm
   const jacket=model.suit===3
-  const {upper,lower,outer}=armPaths(build.arms,jacket)
-  const width=[.87,1,.86,.97,1.14][model.avatar]
+  const {width}=arm
   const l1=Math.hypot(elbow.x-shoulder.x,elbow.y-shoulder.y)
+  const {upper,lower,outer,sleeve:shirt}=armPaths(arm,pose,width,l1/183,model,frontOnly)
   const l2=Math.hypot(joint.x-elbow.x,joint.y-elbow.y)
   const part=(joint,angle,w,h)=>draw=>at(c,joint,side,angle,()=>{
     c.scale(w,h)
@@ -111,9 +87,12 @@ export function paintArm(c,arm,build,kit,art,frontOnly=false) {
   const humerus=part(shoulder,a,width,l1/183)
   const forearm=part(elbow,b,width,l2/169)
   const palm=part(joint,angle,width,1)
-  if(!frontOnly)humerus(()=>line(c,jacket || model.suit===2 || arm.reach>.4?upper:outer,ink,9))
-  forearm(()=>line(c,lower,ink,10))
-  palm(()=>hand(c,arm,true,tones))
+  if(!frontOnly)humerus(()=>line(c,outer,ink,8))
+  forearm(()=>{
+    if(frontOnly)c.clip(new Path2D('M-80 32H80V210H-80Z'))
+    line(c,lower,ink,10)
+  })
+
   if(!frontOnly)humerus(()=>{
     if(jacket)return jacketSleeve(c,upper,kit,false)
     fill(c,upper,gradient(c,-53,93,55,59,shadow,mid,mid,light))
@@ -125,8 +104,18 @@ export function paintArm(c,arm,build,kit,art,frontOnly=false) {
     fill(c,'M-18 140Q24 131 42 98L24 148L8 156L13 144L-17 153Z',deep+'5c')
     fill(c,'M-12 -33Q30 -46 48 -6Q39 -22 27 -21L30 -17Z',rim+'aa')
     line(c,'M42 97Q43 133 32 162',rim,4)
+    if(arm.reach>0){
+      c.globalAlpha=arm.reach
+      fill(c,'M-49 -102Q-3 -32 -26 76L-16 46Q-14 102 23 125Q-7 32 15 -52Z',deep+'55')
+      line(c,'M-44 -61Q-5 -12 -23 62',shadow,4)
+    }
     c.restore()
   })
+  if(!frontOnly){
+    if(model.suit===2)humerus(()=>sleeve(c,shirt,kit))
+    return
+  }
+  palm(()=>paintHand(c,arm,true,tones))
   forearm(()=>{
     if(jacket)return jacketSleeve(c,lower,kit,true)
     fill(c,lower,gradient(c,-40,32,40,34,shadow,mid,mid,light))
@@ -139,7 +128,6 @@ export function paintArm(c,arm,build,kit,art,frontOnly=false) {
       fill(c,'M-37 19Q-20 3 -8 0Q-26 1 -37 12M-34 10L-27 1L-30 13',deep)
     }
   })
-  if(model.suit===2 && !frontOnly)humerus(()=>sleeve(c,build.arms,kit))
-  palm(()=>hand(c,arm,false,tones))
+  palm(()=>paintHand(c,arm,false,tones))
   forearm(()=>wrist(c,side>0?{...kit,band:0}:{...kit,watch:0},{watch:[0,137,0],band:[0,137,0]}))
 }

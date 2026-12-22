@@ -59,23 +59,6 @@ export function legLayer(sheet,build,model,skin,kit) {
   return base
 }
 
-// A socket fills the space between the collarbone and the rotating deltoid.
-// These are behind the arm contour and must rise with it on a high reach.
-export function sockets(c,pose,art,kit){
-  for(const {side,shoulder,reach} of pose.arms){
-    c.save()
-    c.translate(shoulder.x,shoulder.y)
-    c.scale(side,1)
-    const v=reach*52
-    const cap=`M-112 ${v-73}Q-30 -65 10 -44Q44 37 -17 83L-69 ${v+92}L-105 ${v+32}Z`
-    const {skin,model}=art
-    const color=model.suit===3?kit.trim:model.suit===2?kit.shirt:gradient(c,0,-55,0,88,skin.light,skin.mid,skin.shadow)
-    fill(c,cap,color)
-    line(c,`M-104 ${v-71}Q-30 -65 10 -44`,ink,5)
-    c.restore()
-  }
-}
-
 // Render the centre panel of David's chest and Ren's jacket as rigid artwork.
 // The moving side panels bridge to the fixed waistband below.
 function centre(c,sheet,pose,art,kit){
@@ -89,11 +72,19 @@ function centre(c,sheet,pose,art,kit){
   c.save()
   c.translate(x,y)
   const cut=david?
-    'M318 276L433 217L441 176L468 183L497 225L544 251L568 254L677 277L664 367L667 417L635 488L632 523L646 580L624 642Q501 668 408 640L385 577L386 541L363 492L378 426Z':
-    'M402 265L407 218L446 190L450 168L492 213L518 220L550 200L589 237L570 269L638 294L628 354L615 454L620 544L633 635L650 740H364L384 653L392 567L366 450L382 352L356 305Z'
+    'M358 299L384 255L433 217L441 176L468 183L497 225L544 251L568 245L644 283Q665 340 658 412L635 488L632 523L646 580L624 642Q501 668 408 640L385 577L386 541L363 492L378 426Q416 363 358 299Z':
+    'M402 265L407 218L446 190L450 168L492 213L518 220L550 200L589 237L570 269L633 294L648 363L632 454L620 544L633 635L650 740H364L384 653L392 567L366 450L365 352L356 305Z'
   c.clip(new Path2D(cut))
   c.drawImage(sheet,0,0)
   c.restore()
+  if(david){
+    c.save()
+    c.translate(x,y)
+    c.globalCompositeOperation='source-atop'
+    fill(c,'M357 309Q399 348 379 399L363 419Q375 382 341 362L367 368Q377 347 357 309ZM614 313Q656 342 649 408L668 381L650 383Q654 339 614 313Z',shadow+'70')
+    line(c,'M384 360Q382 396 363 411M642 350Q656 375 642 404',art.skin.deep+'ae',4)
+    c.restore()
+  }
 }
 
 function raceTop(c,pose,art,kit,print){
@@ -119,14 +110,14 @@ function raceTop(c,pose,art,kit,print){
   c.restore()
 }
 
-export function trunk(c,sheet,pose,art,kit,print,rig){
+export function trunk(c,sheet,pose,art,kit,print){
   const {model,skin}=art
   const {x,y}=pose.chest
   const {x:hx,y:hy}=pose.head
   const neck=`M${hx-54} ${hy-41}L${hx+41} ${hy-42}Q${hx+30} ${hy+51} ${x+72} ${y-50}
-    L${x+62} ${y+28}H${x-70}L${x-76} ${y-57}Q${hx-42} ${hy+48} ${hx-54} ${hy-41}Z`
+    Q${x+39} ${y-16} ${x} ${y+15}Q${x-40} ${y-35} ${x-76} ${y-57}Q${hx-42} ${hy+48} ${hx-54} ${hy-41}Z`
   fill(c,neck,gradient(c,hx-53,hy,hx+51,hy+69,skin.deep,skin.mid,skin.light))
-  line(c,`M${hx-54} ${hy-41}Q${hx-42} ${hy+48} ${x-76} ${y-57}M${hx+41} ${hy-42}Q${hx+30} ${hy+51} ${x+72} ${y-50}`,ink,5)
+  line(c,`M${hx-54} ${hy-41}Q${hx-42} ${hy+48} ${x-58} ${y-66}M${hx+41} ${hy-42}Q${hx+30} ${hy+51} ${x+72} ${y-50}`,ink,5)
   fill(c,`M${hx-43} ${hy-7}l69 8l-29 54l-14 -24l-4 12Z`,skin.deep+'a6')
   // Expose the waistband when a swimmer removes a shirt or a jacket.
   if((model.avatar===1 || model.avatar===3) && model.suit!==3){
@@ -151,7 +142,9 @@ export function trunk(c,sheet,pose,art,kit,print,rig){
   }else if(model.suit>=2){
     c.save()
     c.translate(x,y)
-    c.scale((rig.span+pose.build.width*12)/41,(754-y)/130)
+    // Garment width follows the rib cage, independently of shoulder span.
+    const chestWidth=[108,120,112,123,136][model.avatar]
+    c.scale((chestWidth+pose.build.width*12)/41,(754-y)/130)
     c.translate(0,-115)
     top(art,pose)
     c.restore()
