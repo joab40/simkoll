@@ -1,5 +1,4 @@
 export const ink='#0b0c1e'
-export const skin='#ffba80'
 
 export function fill(c,path,tone,width=0) {
   const shape=typeof path==='string'?new Path2D(path):path

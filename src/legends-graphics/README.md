@@ -28,7 +28,7 @@ testas med `node --test tests/legends-academy.test.mjs`.
 
 ## Avatarstudio och Nova i tränarvyn
 
-Avatarstudion laddar den illustrerade grafiken i `nova/` separat. Nova,
+Avatarstudion laddar illustrationerna via `legends-illustration.jsx`. Nova,
 Ren, Lia, Leo och David har samma sparade id:n som i `shared/legends-player.js`.
 `legends-wardrobe.jsx` läser både äldre enskilda figurer och hela lag.
 Spelarkarriären använder omslagsfigurerna. Minispelen ritar rörelser med egna leder och samma klädfärger.
@@ -38,7 +38,7 @@ separat från utseendet. Gym, Sprint och Distans simuleras. Mitt testspel
 läser bara sparade Gainz från tränarens lokala testspel. `build.js` ger
 begränsade vikter för konturerna. Träningsvalen sparas aldrig på kontot.
 
-`motion.js` beräknar en pose från rörelsens id och en tid mellan 0 och 1.
+I den äldre prototypen beräknar `nova/motion.js` en pose från rörelsens id och en tid mellan 0 och 1.
 Dräkt och axlar använder samma koordinater. I streamline följer händerna
 axelbredden och möts ovanför huvudet. `render.js` styr hur händer,
 armar och kläder överlappar. Samma renderer används i Nova · Prototyp
@@ -66,7 +66,7 @@ Davids klubbmössa och glasögon ritas separat i `david/headgear.js`.
 
 `team/head.js` använder samma ansikte och frisyr i rörelse. Den fäster
 huvudet vid nacken och håller glasögonen på ett eget lager. Själva
-rörelsekroppen använder lederna i `nova/`. Vid ett frisyrbyte behåller
+rörelsekroppen använder lederna i `animation/`. Vid ett frisyrbyte behåller
 både studion och spelet vald vy. Kontrollera genom att byta mellan Kort
 och Lockigt på Leo, med och utan mössa, i helfigur och i rörelse.
 
@@ -97,17 +97,22 @@ tre utsnitten och kontrollera att Återställ tar tillbaka omslagets färger.
 
 ## Animationsstudio i tränarvyn
 
-Studion använder bara Leo och sparar inget. `animation/motion.js` ger en pose
-vid valfri tid i en slinga. Axlarna följer bröstkorgen. Händerna låses mot
-höfterna i vila och rör sig med armarna när Leo släpper greppet. Samma pose
-styr ärmar, händer, klocka och ledmarkeringar. Benen står kvar på bassängkanten.
+`animation/motion.js` ger en pose vid valfri tid i en slinga. Varje simmare
+har egna mått för axlar och armar samt egna fästpunkter för nacke, händer
+och glasögon. När handen når tinningen beräknas även armbågens djup.
+Tidslinjen, miniatyrerna och alla jämförelsevyer använder samma poser.
 
-`animation/render.js` delar en klädtextur mellan scenen och miniatyrerna.
-`body.js` och `arm.js` ritar överkropp, armar och händer i varje bildruta.
-Grundbilden är `leo/leo.png`. Jämförelsens andra referens använder Leos
-kontur i `public/swim-legends-studio.jpg` (1500 × 750). Kontrollera
-utsnittet i `coverLeo` om omslaget ändras.
+`animation/render.js` används också av `MovingFigure` i Avatarstudio och
+spelets läge I rörelse. `arm.js` ritar armar, händer och tillbehör.
+`body.js` ritar Leos tröja. `swimmers.js` hanterar övriga dräkter och
+benen som står kvar på bassängkanten. Minispelen har egna rörelser.
 
-Kör `node --test tests/legends-animation.test.mjs` och granska även
-armarnas ytterlägen i Jämför på mobil. Pausa vid streamline och växla
-mellan Grundform och Gym med Visa leder aktiverat.
+Animationsstudion läser en kopia av tränarens lokala lag när den öppnas.
+Ändringarna stannar i förhandsvisningen. Jämför kan visa grundbilden med
+vald utrustning, spelets utsnitt eller alla fem i samma bildruta. Leo har
+även ett utsnitt från `public/swim-legends-studio.jpg` (1500 × 750).
+Kontrollera konturen i `coverLeo` om omslaget ändras.
+
+Kör `node --test tests/legends-animation.test.mjs`. Pausa vid streamline
+och växla mellan Grundform och Gym med Visa leder aktiverat. Granska
+även händerna vid glasögonen och jämför med I rörelse på mobil.

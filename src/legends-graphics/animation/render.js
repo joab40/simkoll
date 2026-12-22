@@ -1,9 +1,15 @@
+import { kitFor } from '../../../shared/legends-outfit.js'
+import { presets } from '../../../shared/legends-player.js'
 import { drawFabricPattern } from '../leo/fabric.js'
-import { fittings, leoArtist, lenses } from '../leo/render.js'
-import { clearGoggles, drawLeoGoggles } from '../leo/headgear.js'
+import { fittings, poolside } from '../leo/render.js'
+import { tools } from '../nova/render.js'
+import { materials } from '../nova/materials.js'
+import { belt, handKit } from '../nova/gear.js'
+import { makeHead } from '../team/head.js'
 import { paintArm } from './arm.js'
-import { collar, face, legs, torso } from './body.js'
-import { poseAt } from './motion.js'
+import { collar, torso } from './body.js'
+import { legLayer, sockets, trunk } from './swimmers.js'
+import { poseAt, rigs } from './motion.js'
 
 function joints(c,pose,scale) {
   function bone(points) {
@@ -55,17 +61,54 @@ function shirtPrint(kit) {
   return sheet
 }
 
-function paintPose(c,art,portrait,pose,kit,dots,print) {
-  legs(c,art,pose.build,kit)
-  torso(c,pose,kit,print)
-  for(const arm of pose.arms)paintArm(c,arm,pose.build,kit)
-  collar(c,art,pose,kit)
+function paintPose(c,actor,pose,id) {
+  const {texture,head,model,kit,rig,dots,print,palette}=actor
+  const art={...tools(c),...palette,model,mesh:dots}
+  const leo=model.avatar===1 && model.suit===2
+  c.save()
+  if(model.fins)c.clip(new Path2D('M0 -450H1024V1400H0Z'))
+  if(actor.thighs!==pose.build.thighs || actor.calves!==pose.build.calves){
+    actor.legs=legLayer(texture,pose.build,model,art.skin,kit)
+    actor.thighs=pose.build.thighs
+    actor.calves=pose.build.calves
+  }
+  c.drawImage(actor.legs,0,0)
+  c.restore()
+  if(leo)torso(c,pose,kit,print)
+  else {
+    sockets(c,pose,art,kit)
+    trunk(c,texture,pose,art,kit,print,rig)
+  }
+  if(model.resistance){
+    c.save()
+    c.translate(512,-20)
+    c.scale(3,3)
+    belt(art,{hip:[0,0]})
+    c.restore()
+  }
+  for(const arm of pose.arms)paintArm(c,arm,pose.build,kit,art)
+  if(leo)collar(c,texture,pose,kit,art.skin)
   c.save()
   c.globalCompositeOperation='source-atop'
   c.fillStyle=dots
-  c.fillRect(-120,-220,1260,920)
+  c.fillRect(-120,-300,1260,1040)
   c.restore()
-  face(c,portrait,pose,kit)
+  c.save()
+  c.translate(pose.head.x,pose.head.y)
+  c.rotate(pose.head.tilt)
+  head(art,pose)
+  c.restore()
+  for(const arm of pose.arms){
+    if(id==='glasses' && arm.wrist.y<pose.head.y+185)paintArm(c,arm,pose.build,kit,art,true)
+    if(model.paddles){
+      c.save()
+      c.translate(arm.wrist.x,arm.wrist.y)
+      c.scale(3,3)
+      handKit({...art,model:{paddles:true}},{wrist:[0,0],turn:180-arm.hand*arm.side*180/Math.PI,elbow:[0,0]})
+      c.restore()
+    }
+  }
+  if(model.fins || model.board || model.buoy || model.resistance)poolside(c,{...model,paddles:0},fittings[model.avatar])
 }
 
 // Leo is the rightmost swimmer in the four-person cover. Register the
@@ -87,75 +130,73 @@ function coverLeo(c,cover) {
   c.drawImage(cover,0,0)
 }
 
-// Use the same portrait as the wardrobe, at 3× for close-ups. The head and
-// body textures are shared by all cameras and only updated when their kit changes.
-export function animationArtist(image) {
+// Decode and colour the illustration once for the actor. Every view, including
+// the game's preview, samples the same pose without owning a second timeline.
+export function animationArtist(paint,model) {
+  const kit=kitFor(model)
   const texture=document.createElement('canvas')
   texture.width=1024
   texture.height=1540
-  const [x,y,w,h]=fittings[1].face
-  const portrait={base:document.createElement('canvas'),glass:null}
-  portrait.base.width=w*3
-  portrait.base.height=h*3
-  const paint=leoArtist(image)
-  let current,dots,print
-  return (canvas,{id,time,kit,build,zoom=0,rig=false,reference=false,cover,thumbnail=false})=>{
-    if(!reference && kit!==current){
-      if(!current || kit.cap!==current.cap || kit.goggles!==current.goggles || kit.position!==current.position){
-        // Cache clear cups separately so animated eyelids pass beneath the lenses.
-        if(kit.goggles===clearGoggles && kit.position){
-          paint(portrait.base,{...kit,goggles:0},'face')
-          const glass=portrait.glass??=document.createElement('canvas')
-          glass.width=portrait.base.width
-          glass.height=portrait.base.height
-          const ctx=glass.getContext('2d')
-          ctx.setTransform(3,0,0,3,-x*3,-y*3)
-          ctx.lineJoin='round'
-          drawLeoGoggles(ctx,kit,fittings[1],lenses[kit.goggles])
-        } else {
-          portrait.glass=null
-          paint(portrait.base,kit,'face')
-        }
-      }
-      if(!current || kit.shirt!==current.shirt || kit.shorts!==current.shorts || kit.trim!==current.trim || kit.pattern!==current.pattern){
-        paint(texture,{...kit,watch:0,band:0,cap:0,goggles:0})
-        print=shirtPrint(kit)
-      }
-      current=kit
-    }
-    const pose=poseAt(id,time,build)
+  paint(texture,{...model,board:0,fins:0,buoy:0,resistance:0,paddles:0},'stage',{...kit,watch:0,band:0})
+  const profile=rigs[model.avatar]
+  const actor={model,kit,rig:profile,texture,head:makeHead(paint,model,profile.neck),
+    palette:materials(model),print:shirtPrint(kit),dots:screen(texture.getContext('2d'))}
+  let source
+  return (canvas,{id,time,build,zoom=0,rig=false,reference=false,cover,thumbnail=false,view,lineup=false})=>{
+    const pose=poseAt(id,time,build,model)
     const c=canvas.getContext('2d')
     const {width,height}=canvas
-    const top={idle:-55,wave:-62,cheer:-218,streamline:-240}[id]
-    const [cx,cy,w,h]=thumbnail?[504,(top+692)/2,660,692-top]:
-      zoom===2?[482,160,368,411]:zoom===1?[505,332,800,807]:
-      [502,(top+1556)/2,id==='idle'?716:1232,1556-top]
+    const top={idle:-55,glasses:-55,wave:-90,cheer:-232,streamline:-260}[id]
+    const [x,y,size]=fittings[model.avatar].face
+    const bottom=model.fins?1572:1556
+    // Hold the camera still for the entire clip, including the widest frame.
+    const extra=lineup || model.avatar===4?180:0
+    const span={idle:716,glasses:805+extra,wave:1200+extra,cheer:1140+extra,streamline:1296+extra}[id]
+    const [cx,cy,w,h]=thumbnail?[id==='wave'?653:504,(top+692)/2,id==='wave'?945:742,692-top]:
+      zoom===2?[x+size/2,y+size/2,size+55,size+85]:zoom===1?[505,332,800,807]:
+      [502,(top+bottom)/2,view==='team'?665:span,bottom-top]
     const scale=Math.min(width/w,height/h)
     c.clearRect(0,0,width,height)
     c.save()
-    c.translate(width/2,height/2)
+    const floor=!zoom && !thumbnail && (lineup || view==='stage')
+    c.translate(width/2,floor?height-h*scale/2:height/2)
     c.scale(scale,scale)
     c.translate(-cx,-cy)
     c.lineJoin=c.lineCap='round'
     if(!zoom && !thumbnail){
-      c.save()
-      c.translate(484,1478)
-      c.scale(1,.15)
-      const glow=c.createRadialGradient(0,0,20,0,0,399)
-      glow.addColorStop(0,'#000922da')
-      glow.addColorStop(.64,'#041336aa')
-      glow.addColorStop(.76,'#03edff55')
-      glow.addColorStop(.78,'#74faffd6')
-      glow.addColorStop(.8,'#03edff44')
-      glow.addColorStop(1,'#00cbff00')
-      c.fillStyle=glow
-      c.fillRect(-400,-400,800,800)
-      c.restore()
+      const shape=[.957,1,.91,1]
+      const size=shape[model.build]/shape[presets[model.avatar].build]
+      const height=(view==='team'?[.93,1,.94,1,1][model.avatar]:1)*size
+      c.translate(502,1520)
+      c.scale([1,1.065,1,.98][model.build]/[1,1.065,1,.98][presets[model.avatar].build],height)
+      c.translate(-502,-1520)
+      if(!view){
+        c.save()
+        c.translate(484,1478)
+        c.scale(1,.15)
+        const glow=c.createRadialGradient(0,0,20,0,0,399)
+        glow.addColorStop(0,'#000922da')
+        glow.addColorStop(.64,'#041336aa')
+        glow.addColorStop(.76,'#03edff55')
+        glow.addColorStop(.78,'#74faffd6')
+        glow.addColorStop(.8,'#03edff44')
+        glow.addColorStop(1,'#00cbff00')
+        c.fillStyle=glow
+        c.fillRect(-400,-400,800,800)
+        c.restore()
+      }
     }
-    if(reference && cover)coverLeo(c,cover)
-    else if(reference)c.drawImage(image,0,0)
-    else {
-      paintPose(c,texture,portrait,pose,kit,dots??=screen(c),print)
+    if(reference && cover && model.avatar===1)coverLeo(c,cover)
+    else if(reference){
+      if(!source){
+        source=document.createElement('canvas')
+        source.width=1024
+        source.height=model.fins?1570:1540
+        paint(source,model)
+      }
+      c.drawImage(source,0,0)
+    }else{
+      paintPose(c,actor,pose,id)
       if(rig)joints(c,pose,scale/(width/(canvas.clientWidth||width)))
     }
     c.restore()

@@ -21,7 +21,7 @@ export function headMask(model){
 
 // Rasterize once per wardrobe edit, never per animation frame. A jacket's
 // neck strap is drawn on the rig and does not belong to the head texture.
-export function makeHead(paint,model){
+export function makeHead(paint,model,origin){
   const [x,y,w,h]=headCrop
   const {pivot:[cx,cy],scale}=heads[model.avatar]
   function layer(view,kit){
@@ -36,8 +36,11 @@ export function makeHead(paint,model){
   const glasses=kit.goggles && (model.suit!==3 || model.position) && layer('glasses',kit)
   return (art,{blink,nudge})=>{
     const {ctx}=art
-    ctx.scale(scale,scale)
-    ctx.translate(-cx,-cy)
+    if(origin)ctx.translate(-origin[0],-origin[1])
+    else {
+      ctx.scale(scale,scale)
+      ctx.translate(-cx,-cy)
+    }
     ctx.drawImage(base,x,y)
     if(blink>0 && !(glasses && model.position))blinkEyes(art,blink)
     if(glasses)ctx.drawImage(glasses,x,y-8*nudge)

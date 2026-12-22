@@ -4,7 +4,7 @@ import { Cap, face, Item, LegendsLogo, loadTeam, palettes, Sprite, torso } from 
 import { wearsJammers } from './legends-graphics/index.js'
 import { needsMotionPreview } from './legends-graphics/leo/render.js'
 import { DesignPanel } from './legends-design.jsx'
-import { Studio, StudioFigure } from './legends-studio-figures.jsx'
+import { GameMotionControls, Studio, StudioFigure } from './legends-studio-figures.jsx'
 import { product } from '../shared/legends-shop.js'
 import { changeSwimmer, kitChoice, selectKit, wearable } from '../shared/legends-outfit.js'
 import LegendsRelay, { clearOldRelayProgress } from './legends-relay.jsx'
@@ -45,9 +45,10 @@ function Lineup({ members, names }) {
 
 function Athlete({ model, name, children, gainz, view='stage', onView }) {
   return <div className="sc-athlete">
-    <div className="sc-stage" data-view={view}>
-      {view==='motion'?<Studio visible animated gainz={gainz}><StudioFigure model={model}/></Studio>:<Sprite model={model} view={view}/>}
-    </div>
+    {view==='motion'?<Studio visible animated gainz={gainz}>
+      <div className="sc-stage" data-view={view}><StudioFigure model={model}/></div>
+      <GameMotionControls model={model}/>
+    </Studio>:<div className="sc-stage" data-view={view}><Sprite model={model} view={view}/></div>}
     {onView && <div role="group" aria-label="Visa avatar" className="kit-view">
       {Object.entries({stage:'Helfigur',face:'Porträtt',motion:'I rörelse'}).map(([id,title])=>
         <button type="button" key={id} aria-pressed={view===id} onClick={()=>onView(id)}>{title}</button>)}

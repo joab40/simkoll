@@ -1,7 +1,7 @@
 import { baseBuild } from '../nova/build.js'
 
 // Author in the cover illustration's coordinates. Angles start at the hanging
-// arm and increase outwards on each side. All tracks loop through the hip pose.
+// arm and increase outwards on each side. Each clip returns to the swimmer's own stance.
 // time, upper arm, forearm, hand, finger spread, fist, torso shift, rise, head tilt
 const rest = [0,36,-36,-82,0,0,0,0,0]
 const end = [1,...rest.slice(1)]
@@ -10,6 +10,11 @@ export const clips = {
   idle: {
     title:'Grundpose', detail:'Andning och blinkningar', seconds:4, preview:.38, blinks:[.28,.82],
     keys:[rest,[.42,36,-36,-82,0,0,6,6,2],[.76,36,-36,-82,0,0,1,1,-1],end],
+  },
+  glasses: {
+    title:'Justera', detail:'Glasögon, mössa eller hår', seconds:3, preview:.48, blinks:[.22,.55],
+    keys:[rest,[.12,36,-36,-82,0,0,-4,-4,1],[.38,36,-36,-82,0,0,-10,1,3],
+      [.49,36,-36,-82,0,0,-8,4,2],[.62,36,-36,-82,0,0,-9,2,3],end],
   },
   wave: {
     title:'Hälsning', detail:'Vinkning med öppen hand', seconds:3, preview:.41, blinks:[.09,.74],
@@ -60,39 +65,107 @@ function joint(from,side,angle,len) {
   return {x:from.x+side*Math.sin(angle)*len,y:from.y+Math.cos(angle)*len}
 }
 
-export function poseAt(id,time,build=baseBuild) {
+// Shoulder centre, half span, upper arm and forearm, then two rest targets
+// (wrist x/y, palm angle). Positions share the illustration's 1024 px space.
+export const rigs=[
+  {neck:[496,268],chest:[488,386],span:104,lengths:[184,179],hands:[[380,648,-80],[698,789,7]],temple:[469,189]},
+  {neck:[498,207],chest:[510,332],span:120,lengths:[183,169],hands:[[337,617,-82],[639,617,-82]],temple:[534,127]},
+  {neck:[506,201],chest:[505,340],span:112,lengths:[182,178],hands:[[343,726,7],[642,611,-76]],temple:[468,129]},
+  {neck:[492,202],chest:[504,345],span:123,lengths:[184,175],hands:[[371,619,-69],[640,615,-72]],temple:[449,121]},
+  {neck:[510,220],chest:[501,368],span:158,lengths:[211,206],hands:[[247,778,6],[769,777,7]],temple:[507,143]},
+]
+
+function solve(shoulder,side,hx,hy,l1,l2) {
+  const x=(hx-shoulder.x)*side,y=hy-shoulder.y
+  const bend=Math.acos(Math.max(-1,Math.min(1,(x*x+y*y-l1*l1-l2*l2)/(2*l1*l2))))
+  const a=Math.atan2(x,y)+Math.atan2(l2*Math.sin(bend),l1+l2*Math.cos(bend))
+  return [a,a-bend]
+}
+
+// The elbow moves towards the camera as the hand approaches the temple.
+// Intersect the two bone spheres around the shoulder and wrist, then project
+// the preferred elbow direction onto the resulting circle. Keep depth for
+// foreshortening the ink and checking true bone lengths.
+function reachFace(shoulder,side,wx,wy,l1,l2,t){
+  const wrist={x:wx,y:wy,z:t*l1*.82}
+  const dx=(wx-shoulder.x)*side,dy=wy-shoulder.y
+  const desired=Math.hypot(dx,dy,wrist.z)
+  const distance=Math.min(desired,l1+l2)
+  const x=dx/desired,y=dy/desired,z=wrist.z/desired
+  if(distance<desired){
+    wrist.x=shoulder.x+side*x*distance
+    wrist.y=shoulder.y+y*distance
+    wrist.z=z*distance
+  }
+  const along=(l1*l1-l2*l2+distance*distance)/(2*distance)
+  const radius=Math.sqrt(Math.max(0,l1*l1-along*along))
+  const out=1-.13*t, down=t, forward=t*.19
+  const dot=x*out+y*down+z*forward
+  const ox=out-x*dot,oy=down-y*dot,oz=forward-z*dot
+  const r=radius/Math.hypot(ox,oy,oz)
+  const elbow={x:shoulder.x+side*(x*along+ox*r),y:shoulder.y+y*along+oy*r,z:z*along+oz*r}
+  const angle=(a,b)=>Math.atan2((b.x-a.x)*side,b.y-a.y)
+  return {elbow,wrist,a:angle(shoulder,elbow),b:angle(elbow,wrist)}
+}
+
+export function poseAt(id,time,build=baseBuild,model={avatar:1}) {
   const t=clamp(time)
   const clip=clips[id]
+  const rig=rigs[model.avatar]
   const [,upper,lower,palm,spread,fist,dx,rise,angle]=sample(clip.keys,t)
-  const breath=Math.sin(t*Math.PI)**2
+  const breath=t===1?0:Math.sin(t*Math.PI)**2
   const blink=Math.max(...clip.blinks.map(at=>ease(clamp(1-Math.abs(t-at)*clip.seconds/.095))))
   const arms=build.arms-baseBuild.arms, width=build.shoulders-baseBuild.shoulders
-  const chest={x:510+dx,y:332-rise-4*breath}
   const both=id==='streamline'
+  const adjusting=id==='glasses'
+  const near=adjusting && model.avatar!==1?-1:1
+  const touch=adjusting ? ease(clamp((t-.05)/.33))*ease(clamp((.97-t)/.35)) : 0
+  const nudge=adjusting && t>.37 && t<.61 ? ease(clamp((t-.37)/.11))*ease(clamp((.61-t)/.12)) : 0
+  const offset={x:dx*near||0,y:0-rise-4*breath}
+  const chest={x:rig.chest[0]+offset.x,y:rig.chest[1]+offset.y}
   const stretch=both ? ease(clamp((upper-140)/53)) : 0
-  const head={x:chest.x-12+stretch*7,y:chest.y-125-3*breath+stretch*13,tilt:angle*rad}
+  // Rotate around the top of the neck, not around the centre of the face.
+  const head={x:rig.neck[0]+offset.x+stretch*7,y:rig.neck[1]+offset.y-3*breath+stretch*13,tilt:angle*rad*near||0}
+  const [l1,l2]=rig.lengths
   function arm(side) {
-    const active=both || side===1
+    const active=both || side===near
     const reach=active ? ease(clamp((upper-54)/127)) : 0
+    const raisedSpan=(l1+l2)*.24+20
     const shoulder={
-      x:chest.x+side*mix(120+width*16+3*breath,104,reach),
+      x:chest.x+side*mix(rig.span+width*15+3*breath,raisedSpan,reach),
       y:chest.y-48*reach+(side===-1&&!both ? 5*ease(clamp((upper-40)/110)) : 0),
     }
-    // Solve the resting arm against a fixed hand target on the hip, regardless
-    // of rib cage expansion or the width of the shoulders.
-    const hx=488+side*151, hy=617
-    const x=(hx-shoulder.x)*side,y=hy-shoulder.y
-    const l1=183,l2=169
-    const bend=Math.acos(Math.max(-1,Math.min(1,(x*x+y*y-l1*l1-l2*l2)/(2*l1*l2))))
-    const start=Math.atan2(x,y)+Math.atan2(l2*Math.sin(bend),l1+l2*Math.cos(bend))
+    const [hx,hy,restPalm]=rig.hands[side===1?1:0]
+    const hanging=restPalm>0
+    // Relaxed wrists move with the rib cage. Hands on hips stay anchored.
+    const rx=hx+(hanging ? offset.x*.7+side*width*14 : 0)
+    const ry=hy+(hanging ? offset.y : 0)
+    const [start,finish]=solve(shoulder,side,rx,ry,l1,l2)
     const free=active ? ease(clamp((lower+36)/40)) : 0
-    const a=mix(start,upper*rad,free),b=mix(start-bend,lower*rad,free)
-    const elbow=joint(shoulder,side,a,l1)
-    const wrist=joint(elbow,side,b,l2)
-    const hand=(active?palm:-82)*rad
-    return {side,shoulder,elbow,wrist,a,b,reach,hand,stretch,spread:active?spread:0,
-      fist:active?fist:0,tip:joint(wrist,side,hand,111-54*(active?fist:0))}
+    let a=mix(start,upper*rad,free), b=mix(finish,lower*rad,free)
+    let hand=mix(restPalm,active?palm:restPalm,free)*rad
+    let grip=active?fist:0
+    let elbow=joint(shoulder,side,a,l1)
+    let wrist=joint(elbow,side,b,l2)
+    if(active && touch){
+      // A curved approach gives the elbow room to fold before the index
+      // finger contacts the outer lens. Follow the head during the push.
+      const [tx,ty]=rig.temple
+      const lift=model.goggles && model.position?0:54
+      const wx=mix(wrist.x,tx+head.x-rig.neck[0]+side*78,touch)+side*105*Math.sin(Math.PI*touch)
+      const wy=mix(wrist.y,ty+head.y-rig.neck[1]+84-lift-nudge*8,touch)
+      const contact=reachFace(shoulder,side,wx,wy,l1,l2,touch)
+      elbow=contact.elbow
+      wrist=contact.wrist
+      a=contact.a
+      b=contact.b
+      hand=mix(restPalm,-138,touch)*rad
+      grip=touch*.23
+    }
+    const relax=hanging?(1-free)*(active?1-touch:1):0
+    return {side,shoulder,elbow,wrist,a,b,reach,hand,stretch,relax,spread:active?spread:0,
+      fist:grip,tip:joint(wrist,side,hand,111-54*grip)}
   }
-  return {head,blink,chest,stretch,arms:[arm(-1),arm(1)],build:{arms,width,
+  return {head,blink,chest,stretch,nudge,offset,arms:[arm(-1),arm(1)],build:{arms,width,
     thighs:build.thighs-baseBuild.thighs,calves:build.calves-baseBuild.calves}}
 }

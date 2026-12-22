@@ -324,3 +324,34 @@
     }
   }
 }
+
+.sc-motion-controls {
+  display:flex;
+  align-items:center;
+  gap:6px;
+  max-width:100%;
+  margin-top:10px;
+}
+.sc-motion-controls select {
+  min-width:0;
+  max-width:48cqw;
+  min-height:38px;
+  padding:6px;
+  color-scheme:dark;
+  border-radius:9px;
+  background:#061932;
+  color:#e4fbff;
+  border:1px solid #3376a0;
+  font:inherit;
+  font-size:14px;
+}
+.sc-game .sc-motion-controls button:not(.sl-race-button) {
+  min-height:38px;
+  padding:6px 12px;
+  color:#88f5ff;
+  font-size:14px;
+}
+@container (max-width:560px) {
+  .sc-motion-controls { margin-top:4px; }
+  .sc-motion-controls select { font-size:12px; }
+}

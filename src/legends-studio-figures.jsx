@@ -5,8 +5,9 @@ import { novaArtist } from './legends-graphics/nova/render.js'
 import { motions } from './legends-graphics/nova/motion.js'
 import { baseBuild, novaBuild, programs, programBuild } from './legends-graphics/nova/build.js'
 import { face, torso } from './legends-wardrobe.jsx'
-import { makeHead } from './legends-graphics/team/head.js'
-import { Illustration, requestArtist } from './legends-illustration.jsx'
+import { gameFrame, useMotionArtist } from './legends-motion.js'
+import { clips } from './legends-graphics/animation/motion.js'
+import { Illustration } from './legends-illustration.jsx'
 import './legends-studio-figures.css'
 
 const StudioContext=createContext(null)
@@ -55,6 +56,16 @@ function motionLabel(motion,model){
   return model.cap?'Justera mössan':'Justera håret'
 }
 
+export function GameMotionControls({model}){
+  const {motion,setMotion,playing,setPlaying}=useContext(StudioContext)
+  return <div className="sc-motion-controls">
+    <select aria-label="Rörelse" value={motion.id} onChange={e=>setMotion(motions.find(m=>m.id===e.target.value))}>
+      {motions.map(m=><option key={m.id} value={m.id}>{motionLabel(m,model)}</option>)}
+    </select>
+    <button type="button" onClick={()=>setPlaying(!playing)}>{playing?'Pausa':'Spela'}</button>
+  </div>
+}
+
 export function StudioControls({model}){
   const {cover,profiles,setProfiles,demo,motion,setMotion}=useContext(StudioContext)
   const {avatar}=model
@@ -88,7 +99,7 @@ export function StudioControls({model}){
   </div>
 }
 
-const sizes={team:[520,1200],stage:[848,1200],face:[224,224],torso:[256,300],garment:[220,220]}
+const sizes={team:[520,1200],stage:gameFrame,face:[224,224],torso:[256,300],garment:[220,220]}
 export function StudioFigure({model,crop,animated=false,view=crop===face?'face':crop===torso?'torso':crop?'garment':'stage'}){
   const studio=useContext(StudioContext)
   if(view==='face' || (studio.cover && !animated && !model.garmentOnly))return <Illustration model={model} view={view}/>
@@ -107,38 +118,32 @@ function MovingFigure({model,view,studio}){
   const cursor=useRef({})
   const moving=view==='team'||view==='stage'
   const action=view==='stage'?motion:motions[0]
+  const id=({line:'streamline',win:'cheer'})[action.id]??action.id
   const running=visible && playing && moving
   const [width,height]=sizes[view]
 
+  const [actor]=useMotionArtist(model,moving)
   useLayoutEffect(()=>{
+    if(moving && actor===null)return
     const canvas=ref.current
     const clock=cursor.current
     const team=view==='team'
     if(clock.action!==action){
       clock.action=action
-      clock.time=team ? [.04,.21,.56,.73,.88][model.avatar] : running?0:action.pose
+      clock.time=team ? [.04,.21,.56,.73,.88][model.avatar] : running?0:clips[id].preview
     }
-    let head
-    const draw=()=>paint(canvas,action.id,clock.time,{model,build,view,head})
-    // Never flash the older face between two illustrated choices.
-    const release=moving ? requestArtist(model,artist=>{
-      head=makeHead(artist,model)
-      canvas.dataset.art='illustrated-motion'
-      draw()
-    },()=>{
-      canvas.dataset.art='fallback'
-      draw()
-    }) : undefined
-    if(!moving)draw()
-    if(!running)return release
+    const draw=()=>actor?actor(canvas,{id,time:clock.time,build,view}):paint(canvas,action.id,clock.time,{model,build,view})
+    if(moving)canvas.dataset.art=actor?'illustrated-motion':'fallback'
+    draw()
+    if(!running)return
     let frame,then
-    const duration=action.duration*1000+(team?model.avatar*330:0)
+    const duration=clips[id].seconds*1000+(team?model.avatar*330:0)
     function tick(now){
       if(then===undefined)then=now
-      if(now-then>=(action.id==='idle'?49:24)){
+      if(now-then>=(team?49:15)){
         clock.time=(clock.time+Math.min(now-then,90)/duration)%1
         then=now
-        if(head || canvas.dataset.art==='fallback')draw()
+        draw()
       }
       frame=requestAnimationFrame(tick)
     }
@@ -148,7 +153,7 @@ function MovingFigure({model,view,studio}){
       if(entry.isIntersecting)frame=requestAnimationFrame(tick)
     })
     observer.observe(canvas)
-    return ()=>{release();observer.disconnect();cancelAnimationFrame(frame)}
-  },[action,build,model,paint,running,view])
+    return ()=>{observer.disconnect();cancelAnimationFrame(frame)}
+  },[action,id,build,model,paint,running,view,moving,actor])
   return <canvas aria-hidden="true" ref={ref} width={width} height={height} data-motion={action.id}/>
 }

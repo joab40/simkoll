@@ -142,7 +142,7 @@ export const fittings=[
     clip:'M0 236H407L421 193L412 154L489 66L568 55L590 80L613 124H1024V1536H0Z',
     face:[331,-8,344,344],feet:[[342,1390],[608,1390]]},
 ]
-function poolside(ctx,model,fit) {
+export function poolside(ctx,model,fit) {
   const art={...tools(ctx),model}
   ctx.save()
   ctx.translate(512,-20)

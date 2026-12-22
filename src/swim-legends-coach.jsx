@@ -379,7 +379,7 @@ export default function SwimLegendsCoach({ code, groups, profiles = [], setting,
     {view==='nova' && <NovaPrototype key={accountId} accountId={accountId} />}
     {view==='leo' && <LeoPrototype />}
     {view==='david' && <DavidPrototype />}
-    {view==='animation' && <AnimationStudio />}
+    {view==='animation' && <AnimationStudio key={accountId} accountId={accountId} />}
     {view==='game' && <LegendsCareer key={accountId} accountId={accountId} />}
     <div className="legends-columns" hidden={view!=='poll'}>
       <div>

@@ -1,13 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { clips, fps, poseAt } from '../src/legends-graphics/animation/motion.js'
+import { presets, initial } from '../shared/legends-player.js'
+import { clips, fps, poseAt, rigs } from '../src/legends-graphics/animation/motion.js'
 import { baseBuild, programBuild, programs } from '../src/legends-graphics/nova/build.js'
 
 const builds=[baseBuild,...Object.keys(programs).map(id=>programBuild(id,1200))]
-const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
+const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,(a.z??0)-(b.z??0))
 const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-6,`${a} != ${b}`)
 
-test('All four clips have the same continuous start and finish, with deterministic seeking',()=>{
+test('All five clips have the same continuous start and finish, with deterministic seeking',()=>{
   assert.equal(fps,60)
   for(const build of builds){
     const base=poseAt('idle',0,build)
@@ -69,5 +70,53 @@ test('Hand shape, blink and breathing belong to the pose, independent of playbac
   for(const [id,clip] of Object.entries(clips)){
     assert.equal(poseAt(id,0).blink,0)
     for(const t of clip.blinks)assert.equal(poseAt(id,t).blink,1)
+  }
+})
+
+
+test('All five registered athletes keep bone lengths and close every loop across training profiles',()=>{
+  assert.equal(presets.length,5)
+  assert.equal(rigs.length,presets.length)
+  for(const preset of presets)for(const build of builds){
+    const model={...initial,...preset}
+    const idle=poseAt('idle',0,build,model)
+    const [upper,lower]=rigs[model.avatar].lengths
+    for(const [id,clip] of Object.entries(clips)){
+      const sample=time=>poseAt(id,time,build,model)
+      assert.deepEqual(sample(0),idle)
+      assert.deepEqual(sample(1),idle)
+      let previous=idle
+      for(let frame=1;frame<=clip.seconds*fps;frame++){
+        const pose=sample(frame/(clip.seconds*fps))
+        for(const [i,arm] of pose.arms.entries()){
+          close(distance(arm.shoulder,arm.elbow),upper)
+          close(distance(arm.elbow,arm.wrist),lower)
+          assert.ok(distance(previous.arms[i].tip,arm.tip)<71)
+          assert.ok(distance(previous.arms[i].shoulder,arm.shoulder)<16)
+          assert.ok((arm.shoulder.x-pose.chest.x)*arm.side>90)
+        }
+        previous=pose
+      }
+    }
+    const {arms}=poseAt('streamline',.5,build,model)
+    assert.ok(distance(arms[0].tip,arms[1].tip)<20)
+    for(const arm of arms){
+      assert.ok(arm.tip.y<arm.wrist.y && arm.wrist.y<0)
+      assert.ok(Math.abs(arm.a-arm.b)<.08)
+    }
+  }
+})
+
+test('Adjustment reaches the correct temple and the elbow bends towards the viewer',()=>{
+  for(const preset of presets)for(const position of [0,1]){
+    const model={...initial,...preset,goggles:1,position}
+    const {nudge,head,arms}=poseAt('glasses',.48,baseBuild,model)
+    const arm=arms[model.avatar===1?1:0]
+    const {neck,temple}=rigs[model.avatar]
+    assert.equal(nudge,1)
+    assert.ok(arm.elbow.z>0)
+    assert.ok((arm.elbow.x-head.x)*arm.side>100)
+    assert.ok(Math.abs(arm.tip.x-(head.x+temple[0]-neck[0]))<19)
+    assert.ok(Math.abs(arm.tip.y-(head.y+temple[1]-neck[1]-(position?0:54)))<16)
   }
 })

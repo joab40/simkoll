@@ -1,19 +1,4 @@
-import { fittings } from '../leo/render.js'
-import { fill, gradient, ink, line, skin } from './ink.js'
-
-// The legs form the planted base for these poolside exercises. Keep the
-// printed jammers and feet intact. Extra contours sit under the original ink.
-export function legs(c,art,build,kit) {
-  const d=build.thighs*12, s=build.calves*10
-  if(d>0){
-    fill(c,`M352 695Q${297-d*2} 840 341 948L433 943L478 758L548 941L640 945Q${671+d*2} 837 623 690Z`,kit.shorts,5)
-  }
-  if(s>0){
-    fill(c,`M358 1043C${303-s} 1160 ${364-s*3} 1224 347 1342L395 1332L423 1034Z
-      M583 1049L620 1332H666C${682+s} 1224 ${695+s*2} 1134 642 1044Z`,skin,5)
-  }
-  c.drawImage(art,210,688,525,848,210,688,525,848)
-}
+import { fill, gradient, ink, line } from './ink.js'
 
 export function torso(c,pose,kit,print) {
   const {chest:{x,y},arms,build}=pose
@@ -48,7 +33,8 @@ export function torso(c,pose,kit,print) {
   c.restore()
 }
 
-export function collar(c,art,pose,kit) {
+export function collar(c,art,pose,kit,tones) {
+  const {mid:skin,light,shadow,deep}=tones
   const {chest:{x,y},arms}=pose
   // Draw raglan inserts across the sleeve roots. The upper seam moves with
   // the shoulder blade, independent of the rotation of the sleeve hem.
@@ -85,47 +71,10 @@ export function collar(c,art,pose,kit) {
   c.translate(x-510,y-332)
   fill(c,'M446 251Q428 267 441 286C478 324 585 259 573 241L555 229Z',kit.shirt,5)
   fill(c,'M438 269Q449 317 541 270Q449 325 438 269','#05052270')
-  fill(c,'M442 177L454 251L449 261Q448 278 471 282Q530 283 563 241C543 229 547 192 541 149Z',gradient(c,445,177,544,246,'#e8814d',skin,'#ffcb94'),5)
-  fill(c,'M445 186L464 240L464 219L481 251L533 189L497 212Z','#b6482b99')
-  fill(c,'M457 206L468 256L467 234L482 242L520 203Z','#9f341e5c')
-  fill(c,'M461 238L478 277L470 269ZM496 279L524 216L510 265Z','#cf663770')
+  fill(c,'M442 177L454 251L449 261Q448 278 471 282Q530 283 563 241C543 229 547 192 541 149Z',gradient(c,445,177,544,246,shadow,skin,light),5)
+  fill(c,'M445 186L464 240L464 219L481 251L533 189L497 212Z',deep+'99')
+  fill(c,'M457 206L468 256L467 234L482 242L520 203Z',deep+'5c')
+  fill(c,'M461 238L478 277L470 269ZM496 279L524 216L510 265Z',shadow+'70')
   line(c,'M538 183Q540 228 557 240','#fff3dc',4)
-  c.restore()
-}
-
-function eyelid(c,x,y,amount) {
-  c.save()
-  c.translate(x,y)
-  c.rotate(-.16)
-  const edge=-17+amount*20
-  const arc=`M-19 ${edge}Q0 ${edge-14+amount*20} 19 ${edge}`
-  c.clip(new Path2D('M-22 -6Q-4 -28 18 -10Q23 0 18 11Q-2 19 -16 11Z'))
-  const shade=gradient(c,0,-18,0,13,'#ed935e','#ffca96','#ffc28d')
-  if(amount>.5){
-    c.globalAlpha=Math.min(1,(amount-.5)*2.8)
-    fill(c,'M-24 18H23V-19H-24Z',shade)
-    c.globalAlpha=1
-  }
-  fill(c,arc+'L25 -25H-28Z',shade)
-  const lash=new Path2D(arc+`Q0 ${edge-24+amount*22} -19 ${edge}Z`)
-  fill(c,lash,'#351610')
-  line(c,arc,'#381b11',1.8)
-  c.restore()
-}
-
-export function face(c,portrait,pose,kit) {
-  const {head,blink}=pose
-  c.save()
-  c.translate(head.x,head.y)
-  c.rotate(head.tilt)
-  c.translate(-498,-207)
-  // Rigid head pivot at the base of the skull, following the original jaw.
-  c.clip(new Path2D('M335 0H620V207H548L541 169Q528 202 492 222Q476 231 459 222L421 198L390 199H335Z'))
-  c.drawImage(portrait.base,...fittings[1].face)
-  if(blink>0 && (portrait.glass || !kit.position || !kit.goggles)){
-    eyelid(c,435,136,blink)
-    eyelid(c,499,123,blink)
-  }
-  if(portrait.glass)c.drawImage(portrait.glass,...fittings[1].face)
   c.restore()
 }
