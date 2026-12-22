@@ -36,7 +36,7 @@ async function rows(query, method = 'GET', data) {
 
 // Careers predating resets have no game ID. A new one must never accept
 // writes from an old tab, even if the revision numbers happen to match.
-function careerFilter(gameId) {
+export function careerFilter(gameId) {
   if (gameId != null && (typeof gameId !== 'string' || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(gameId))) {
     fail('Ogiltigt spel.')
   }

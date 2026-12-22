@@ -26,7 +26,7 @@ function readLocal(key) {
   try { return key && localStorage.getItem(key) } catch { return null }
 }
 
-function Pool({ model, leg, progress, moving, stroke }) {
+export function Pool({ model, leg, progress, moving, stroke }) {
   const {height,width}=gameDimensions(model)
   const [dark, mid, trim] = gameFabric(model)
   const [,shorts]=gameFabric(model,'shorts')

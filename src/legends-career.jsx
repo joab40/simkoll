@@ -13,6 +13,9 @@ import './legends-career.css'
 import MyProgress, { ProgressLink, useCareerProgress } from './legends-progress.jsx'
 import TrainingCenter from './legends-training.jsx'
 import { demoPlayerKey, readDemoTraining } from './legends-demo.js'
+import { deferredPanel } from './deferred-panel.jsx'
+
+const ClubRoom=deferredPanel(()=>import('./legends-club.jsx'),'Hämtar Klubbrummet…')
 
 const steps = ['Vem är du?', 'Ditt utseende', 'Din stil', 'Din simprofil', 'Ditt favoritsimsätt']
 const profiles = [
@@ -275,15 +278,18 @@ function HomeMenu({ player, go, edit, progress }) {
     </Athlete>
     <div className="sc-dashboard">
       <ProgressLink progress={progress} open={()=>go('progress')}/>
+      <button className="lp-open sc-club-link" type="button" onClick={()=>go('club')}>
+        <SymbolIcon name="team"/><span>Klubbrummet<small>Mitt lag och veckans lagkapp</small></span><b>→</b>
+      </button>
       <button className="kit-open" type="button" onClick={()=>edit('studio')}>
         <SymbolIcon name="edit"/>Avatarstudio <span>Min stil →</span>
       </button>
       <div className="sc-panel sc-mission">
         <div className="sc-caption">{completed === 2 ? 'Grundträning klar' : 'Ditt nästa uppdrag'} <span>{completed} / 2</span></div>
         <div className="sc-meter"><i style={{width:completed*50+'%'}} /></div>
-        <h2>{!firstStart ? 'Din första start' : !firstRelay ? 'Din första lagkapp' : 'Slå ditt lagrekord'}</h2>
+        <h2>{!firstStart ? 'Din första start' : !firstRelay ? 'Din första lagkapp' : 'Slå ditt övningsrekord'}</h2>
         <p>{!firstStart ? 'Tajma starten och simma 25 meter i din egen bana.' :
-          !firstRelay ? 'Ta första sträckan och växla till dina tre lagkompisar.' : 'Hur snabbt kan ni simma 4 × 25 meter?'}</p>
+          !firstRelay ? 'Ta första sträckan och växla till ditt övningslag.' : 'Hur snabbt kan du och dina tre datorsimmare simma 4 × 25 meter?'}</p>
         <button type="button" className="sc-primary" onClick={() => go(!firstStart ? 'start' : 'relay')}>
           {!firstStart ? 'Börja träna' : 'Kör lagkapp'} <span>→</span>
         </button>
@@ -300,7 +306,7 @@ function HomeMenu({ player, go, edit, progress }) {
         </button>
       </div>
       <div className="sc-nav">
-        {[['Starter','clock','start'], ['Simväskan','bag','bag'], ['Tävla','trophy','relay'], ['Mitt lag','team','team']].map(([label,icon,to]) =>
+        {[['Starter','clock','start'], ['Simväskan','bag','bag'], ['Mina starter','trophy','calendar'], ['Övningslag','team','team']].map(([label,icon,to]) =>
           <button type="button" key={to} onClick={() => to === 'bag' ? edit(true) : go(to)}>
             <SymbolIcon name={icon} />{label}
           </button>)}
@@ -508,6 +514,8 @@ export default function LegendsCareer({ accountId, initialPlayer, save, closeGua
       </>}
       {screen==='progress' && <MyProgress player={player} progress={progress} demo={demo}
         back={()=>go('home')} train={()=>go('center')}/>}
+      {(screen==='club'||screen==='calendar') && <ClubRoom initialTab={screen==='calendar'?'heat':'relay'} player={player} save={save} showGrowth={progress.show} level={progress.now?.level||1}
+        onRevoked={onRevoked} guard={trainingGuard} back={()=>go('home')}/>}
       {['center','shop','academy'].includes(screen) && <TrainingCenter playingModel={playingModel} showProgress={()=>go('progress')} onProgress={updateProgress} openStudio={()=>edit('studio')} initialAcademy={screen==='academy'} initialShop={screen==='shop'} player={player} save={demo ? null : saveGame} demoKey={demoKey} onRevoked={onRevoked}
         guard={trainingGuard} back={()=>go('home')} start={()=>go('start')}/>}
       {(race || screen === 'team') && <div className="sc-sub">
@@ -522,7 +530,7 @@ export default function LegendsCareer({ accountId, initialPlayer, save, closeGua
           <div className="sc-after" role="status">{busy ? 'Sparar uppdrag…' : player[screen === 'start' ? 'firstStart' : 'firstRelay'] &&
             <><b>✓ Uppdrag klart</b><button type="button" onClick={() => go(screen === 'start' ? 'relay' : 'home')}>{screen === 'start' ? 'Till lagkappen →' : 'Till simhallen →'}</button></>}</div>
         </> : <div className="sc-team-intro">
-          <h2>Mitt lag</h2>
+          <h2>Övningslag</h2>
           <p>Du startar. Tre datorsimmare tar de andra sträckorna.</p>
           <Lineup members={members} names={names} />
           <button type="button" className="sc-primary" onClick={() => go('relay')}>Till lagkappen <span>→</span></button>

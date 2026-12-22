@@ -1,0 +1,501 @@
+import React,{useEffect,useRef,useState} from 'react'
+import { apiRequest } from './api-request.js'
+import { legendsUrl } from './swim-legends.jsx'
+import { favoriteStrokes,strokeName,wearOutfit } from '../shared/legends-player.js'
+import { planningAddDays } from '../shared/weekly-planning.js'
+import { assign,clubColors,clubEvents,crests,distribute,individualHeat,lineupProblem,maxAttempts,maxTeams,newTeam,placement } from '../shared/legends-club.js'
+import { relayTime,strokeForLeg } from './legends-relay.js'
+import { requestArtist } from './legends-illustration.jsx'
+import { animationArtist } from './legends-graphics/animation/render.js'
+import { ClubLeg,FinishBoard,Playback } from './legends-club-race.jsx'
+import { practiceClub,practiceRace,playPractice } from './legends-club-demo.js'
+import './legends-club.css'
+
+const badges=[
+  'M1 22Q14 15 13 3Q25 7 28 21L21 19L16 22L9 20ZM2 24L10 22L17 24L25 22L31 24L25 25L17 27L10 25L2 27Z',
+  'M14 1H29L19 11H28L7 28L13 16H4Z',
+  'M16 1L20 10L31 11L23 18L25 28L16 23L7 28L9 18L1 11L12 10Z',
+  'M1 23Q12 21 15 12Q19 2 31 8Q18 7 27 19L20 17Q18 12 16 21L10 24ZM2 26L15 23L21 21L30 24L19 25L13 28Z',
+  'M15 1Q30 11 20 17Q21 13 28 12Q28 26 17 28Q23 19 14 15Q17 23 12 28Q1 23 6 10L10 16Q17 12 15 1Z',
+  'M2 5L10 12L16 2L22 12L30 5L26 21H6ZM6 23H26V27H6Z',
+]
+const date=d=>new Date(d+'T12:00Z').toLocaleDateString('sv-SE',{day:'numeric',month:'short',timeZone:'Europe/Stockholm'})
+const practiceId='@demo'
+const empty={}
+const weekLabel=['Förra veckan','Denna vecka','Nästa vecka']
+
+// Render a single still per visible member, with the same hands and proportions
+// as the studio. Don't retain a full animation rig for every club member.
+function Figure({person}){
+  const ref=useRef(null)
+  const [failed,setFailed]=useState(false)
+  useEffect(()=>{
+    const canvas=ref.current
+    let release
+    setFailed(false)
+    function paint(){
+      release=requestArtist(person.model,artist=>{
+        const draw=animationArtist(artist,person.model)
+        draw(canvas,{id:'idle',time:.38,build:person.build,growth:person.growth})
+      },()=>setFailed(true))
+    }
+    const observer=new IntersectionObserver(entries=>{
+      if(!entries.some(entry=>entry.isIntersecting))return
+      observer.disconnect()
+      paint()
+    },{rootMargin:'200px'})
+    observer.observe(canvas)
+    return ()=>{observer.disconnect();release?.()}
+  },[person])
+  return <span className="lc-figure">
+    <canvas ref={ref} width="272" height="544" aria-hidden="true"/>
+    {failed&&<b>{person.nickname[0]}</b>}
+  </span>
+}
+
+function Slot({person,me,detail,onClick,selected,emptyLabel,leg,displayName}){
+  const Element=onClick?'button':'div'
+  return <Element className={'lc-person'+(me?' lc-me':'')} {...(onClick&&{type:'button',onClick,'aria-pressed':selected})}>
+    {leg!=null&&<span className="lc-number">{leg+1}</span>}
+    {person?<Figure person={person}/>:<span className="lc-figure lc-blank">{onClick?'＋':'–'}</span>}
+    {selected&&<span className="lc-check" aria-hidden="true">✓</span>}
+    <strong>{me?'Du':person?.nickname||emptyLabel}</strong>
+    {displayName&&displayName!==person?.nickname&&<small>{displayName}</small>}
+    <small>{detail}</small>
+  </Element>
+}
+
+function TeamStyle({team,update}){
+  return <div className="lc-style">
+    <label>Lagnamn<input value={team.name} maxLength={22} onChange={e=>update({name:e.target.value})}/></label>
+    <div role="group" aria-label="Lagfärg">{clubColors.map((c,i)=>
+      <button type="button" key={c} aria-label={['Turkos','Gul','Lila','Grön','Rosa','Orange'][i]} aria-pressed={i===team.color}
+        onClick={()=>update({color:i})}><span style={{background:c}}>{team.color===i?'✓':''}</span></button>)}</div>
+    <div role="group" aria-label="Lagets märke">{crests.map((c,i)=>
+      <button type="button" key={i} aria-label={c} aria-pressed={i===team.crest} onClick={()=>update({crest:i})}>
+        <svg viewBox="0 0 32 30" fill="currentColor"><path d={badges[i]}/></svg>
+      </button>)}</div>
+  </div>
+}
+
+function defaultDraft(data){
+  if(data.board){
+    const members=new Set(data.people.map(p=>p.id))
+    const {event,teams,simulated}=data.board
+    return {event,simulated,teams:teams.map(team=>({...team,ids:team.ids.map(id=>members.has(id)?id:null)}))}
+  }
+  const count=Math.max(1,Math.min(maxTeams,Math.floor(data.people.length/4)))
+  return {event:'freestyle',teams:distribute(data.people,Array.from({length:count},(_,i)=>newTeam(i)),data.week)}
+}
+
+function Lineups({data,draft,edit,coach,profiles,send,busy,practice}){
+  const {board,people,me,offset,week}=data
+  const editing=Boolean(draft)
+  const {teams,event,splits=empty,started=[]}=draft||board||{teams:[]}
+  const [preview,setPreview]=useState(false)
+  const [selected,select]=useState(null)
+  const [styling,style]=useState(null)
+  const [swap,substitute]=useState(false)
+  const members=new Map(people.map(person=>[person.id,person]))
+  const names=new Map(profiles.map(p=>[p.id,p.displayName||p.username]))
+  const taken=new Set(teams.flatMap(t=>t.ids))
+  const reserves=people.filter(p=>!taken.has(p.id))
+  const canSub=coach&&!editing&&offset>=0&&board?.published&&reserves.length>0&&teams.some(t=>t.ids.some(id=>!started.includes(id)))
+  const publishError=editing&&lineupProblem(teams,people,true)
+  const draftError=editing&&lineupProblem(teams,people,false)
+  const mine=me&&placement(teams,me)
+  const ordered=teams.map((team,index)=>({team,index}))
+  if(mine)ordered.unshift(...ordered.splice(mine.team,1))
+  const hint=swap?'Välj en sträcka som inte har startat och en reserv.':
+    selected?((members.get(selected.id)?.nickname||'Ledig plats')+' vald · Välj den andra platsen.'):
+    'Välj två simmare för att byta plats. Du kan också välja en ledig sträcka.'
+  function update(teams){
+    edit({...draft,teams})
+    select(null)
+  }
+  function choose(slot){
+    if(selected?.team===slot.team&&selected?.leg===slot.leg&&selected?.id===slot.id){select(null);return}
+    if(!selected || slot.team==null&&selected.team==null || swap&&slot.team!=null&&selected.team!=null){
+      select(slot)
+      return
+    }
+    if(swap){
+      const target=slot.team==null?selected:slot
+      const reserve=slot.team==null?slot:selected
+      if(window.confirm('Sätta in '+members.get(reserve.id).nickname+' på sträcka '+(target.leg+1)+' i '+teams[target.team].name+'?')){
+        send({action:'club-substitute',week,revision:board.revision,team:target.team,leg:target.leg,id:reserve.id})
+        select(null)
+        substitute(false)
+      }
+    }else update(assign(teams,selected,slot))
+  }
+  function slot(id,team,leg){
+    const person=members.get(id)
+    const reserved=team==null
+    const interactive=editing || swap&&!started.includes(id)
+    const detail=reserved?'Nivå '+person.level:splits[id]?relayTime(splits[id]):
+      (event==='medley'?strokeName(strokeForLeg(event,leg)):'Sträcka '+(leg+1))
+    return <Slot key={reserved?id:leg} leg={leg} person={person} detail={detail} me={Boolean(me&&id===me)}
+      emptyLabel={id?'Utgått':'Ledig'} displayName={coach&&names.get(person?.profileId)}
+      selected={selected?.team===team&&selected?.leg===leg&&selected?.id===id}
+      onClick={interactive?()=>choose({id,team,leg}):null}/>
+  }
+  function save(action){
+    if(action==='club-publish' && draft.simulated && !practice && !window.confirm('Publicera det simulerade resultatet? Veckans lagkapp låses och simmarna kan inte köra egna sträckor.'))return
+    send({action,week,revision:board?.revision||0,teams,event,simulated:!!draft.simulated})
+    setPreview(false)
+    select(null)
+    style(null)
+  }
+  return <>
+    {editing&&<div className="lc-tools">
+      <div className="lc-line">
+        <label>Gren<select value={event} onChange={e=>edit({...draft,event:e.target.value})}>
+          {Object.entries(clubEvents).map(([id,label])=><option key={id} value={id}>{label}</option>)}
+        </select></label>
+        {!practice&&<label>Genomförande<select value={draft.simulated?'sim':'play'} onChange={e=>edit({...draft,simulated:e.target.value==='sim'})}>
+          <option value="play">Simmarna kör</option><option value="sim">Simulera hela loppet</option>
+        </select></label>}
+        <div className="lc-count">
+          <button type="button" aria-label="Ta bort sista laget" disabled={teams.length===1} onClick={()=>{
+            if(teams.at(-1).ids.every(id=>!id)||window.confirm('Flytta simmarna i sista laget till reserverna?')){
+              style(null);update(teams.slice(0,-1))
+            }
+          }}>−</button>
+          <b>{teams.length} lag</b>
+          <button type="button" aria-label="Lägg till ett lag" disabled={teams.length>=maxTeams} onClick={()=>update([...teams,newTeam(teams.length)])}>＋</button>
+        </div>
+        <button type="button" disabled={!people.length} onClick={()=>update(distribute(people,teams,week))}>Fördela efter nivå</button>
+      </div>
+      <div className="lc-line">
+        <p role="status">{hint}</p>
+        {selected?.team!=null&&selected.id&&<button type="button" onClick={()=>update(assign(teams,selected,{id:null}))}>Flytta till reserver</button>}
+      </div>
+    </div>}
+    {!editing&&board&&<div className="lc-line">
+      <h3>{clubEvents[event]} · {teams.length} lag</h3>
+      {canSub&&<button type="button" onClick={()=>{substitute(!swap);select(null)}}>{swap?'Avbryt byte':'Sätt in reserv'}</button>}
+      {swap&&<p role="status">{hint} {selected&&'Vald · '+(members.get(selected.id)?.nickname||'Ledig sträcka')}</p>}
+    </div>}
+    {Boolean(teams.length)&&<div className="lc-teams">{ordered.map(({team,index})=>{
+      const teamStyle=changes=>update(teams.map((t,i)=>i===index?{...t,...changes}:t))
+      const count=team.ids.filter(id=>splits[id]).length
+      return <section key={index} className="lc-team" style={{'--team':clubColors[team.color]}}>
+        <div className="lc-heading">
+          <svg viewBox="0 0 32 30" fill="currentColor" aria-hidden="true"><path d={badges[team.crest]}/></svg>
+          <h3>{team.name||'Lag '+(index+1)}{mine?.team===index&&<small>Mitt lag</small>}</h3>
+          {editing?<button type="button" aria-expanded={styling===index} onClick={()=>style(styling===index?null:index)}>
+            {styling===index?'Klar':'Namn & stil'}</button>:<strong>{count} / 4 i mål</strong>}
+        </div>
+        {editing&&styling===index&&<TeamStyle team={team} update={teamStyle}/>}
+        <div className="lc-lineup">{team.ids.map((id,leg)=>slot(id,index,leg))}</div>
+      </section>
+    })}</div>}
+    {reserves.length>0&&<div className={teams.length?'lc-bench lc-reserves':'lc-bench'}>
+      <h3>{teams.length?'Reserver':'Simmare i klubbrummet'} · {reserves.length}</h3>
+      <div>{reserves.map(p=>slot(p.id))}</div>
+    </div>}
+    {editing&&<div className="lc-save">
+      <p>{publishError|| (practice?'Testloppet använder exempelspelare och simulerade tider.':
+        draft.simulated?'Vid publicering låses resultatet. Simmarna kan se loppet i repris.':
+        'Lagen låses vid första starten. Du kan sätta in reserver på sträckor som inte har startat.')}</p>
+      <div className="lc-line">
+        {!practice&&<button type="button" disabled={busy||!!publishError} aria-expanded={preview&&!publishError} onClick={()=>setPreview(!preview)}>
+          {preview?'Dölj simulering':'Provsimma lagen'}</button>}
+        {!practice&&!board?.published&&<button type="button" disabled={busy||!!draftError} onClick={()=>save('club-draft')}>Spara utkast</button>}
+        <button type="button" className="sc-primary" disabled={busy||!!publishError} onClick={()=>save('club-publish')}>
+          {practice?'Prova lagkappen':draft.simulated?'Publicera simulering':board?.published?'Publicera ändringar':'Publicera lagkapp'} →</button>
+      </div>
+    </div>}
+    {editing&&preview&&!publishError&&<FinishBoard key={JSON.stringify(draft)} board={practiceRace(teams,event,people,null,week)} people={members} demo/>}
+    {!editing&&board&&<FinishBoard key={week+board.revision} board={board} people={members} past={offset<0} demo={practice}/>}
+  </>
+}
+
+function MyLeg({data,send,busy}){
+  const {board,me,week,offset}=data
+  const spot=board&&placement(board.teams,me)
+  if(offset<0)return null
+  if(board?.simulated)return <div className="lc-note">Tränaren har simulerat veckans lagkapp. Se lagens tider och spela upp loppet nedan.</div>
+  if(!spot)return <div className="lc-note">{board?'Du är reserv den här veckan. Tränaren kan sätta in dig på en ledig sträcka.':
+    'Ingen lagkapp är publicerad än. Här ser du gruppens simmare så länge.'}</div>
+  const {team,leg}=spot
+  const completed=board.attempts.filter(Boolean).length
+  const pending=board.attempts.includes(null)
+  return <div className="lc-entry">
+    <div>
+      <small>{board.teams[team].name} · Sträcka {leg+1}</small>
+      <h3>25 m {strokeName(strokeForLeg(board.event,leg)).toLowerCase()}</h3>
+      <p>{completed} av {maxAttempts} försök{completed?' · Bäst '+relayTime(board.splits[me]):' · Bästa tiden räknas'}</p>
+      {completed>0&&<p>{board.attempts.filter(Boolean).map(relayTime).join(' · ')}</p>}
+    </div>
+    {completed<maxAttempts?<button type="button" className="sc-primary" disabled={busy} onClick={()=>
+      send({action:'club-start',week,team,leg,event:board.event,completed})}>
+      {pending?'Fortsätt försöket':completed?'Försök igen':'Kör min sträcka'} →</button>:<b>✓ Alla försök klara</b>}
+  </div>
+}
+
+function Meet({data,coach,player,level,getCalendar}){
+  const [heats,setHeats]=useState(null)
+  const [failed,setFailed]=useState(false)
+  const [refresh,reload]=useState(0)
+  const [eventId,setEvent]=useState('')
+  const [stroke,setStroke]=useState('freestyle')
+  const [distance,setDistance]=useState(50)
+  const [selected,select]=useState(()=>data.people?.slice(0,4).map(p=>p.id)||[])
+  const [lanes,start]=useState(null)
+  const stage=useRef(null)
+  useEffect(()=>{if(lanes)stage.current?.scrollIntoView({block:'start'})},[lanes])
+  const calendar=data.calendar!==false
+  useEffect(()=>{
+    if(!calendar)return
+    let current=true
+    setHeats(null);setFailed(false)
+    getCalendar().then(list=>{
+      if(!Array.isArray(list))throw new Error()
+      if(!current)return
+      setHeats(list)
+      if(!coach)setEvent(list[0]?.id||'')
+    }).catch(()=>{if(current)setFailed(true)})
+    return ()=>{current=false}
+  },[refresh])
+  const heat=heats?.find(h=>h.id===eventId)
+  const race=heat||{id:data.week+'-'+distance+'-'+stroke,distance,stroke}
+  const own=data.people?.find(p=>p.id===data.me)
+  const swimmers=coach?data.people.filter(p=>!heat||heat.ids.includes(p.id)):[
+    {id:data.me||'me',nickname:player.nickname,model:wearOutfit(player.model,1),level:own?.level||level,build:own?.build,growth:own?.growth}]
+  const active=coach?swimmers.filter(p=>selected.includes(p.id)):swimmers
+  const label=h=>h.distance+' m '+strokeName(h.stroke).toLowerCase()
+  if(lanes)return <div className="lc-score" ref={stage}>
+    <div className="lc-line">
+      <h3>{heat?heat.title:'Tränarheat'} · {label(race)}</h3>
+      <button type="button" onClick={()=>start(null)}>← Till startlistan</button>
+    </div>
+    <Playback lanes={lanes} individual/>
+    <p>Speltider i Swim Legends · Inga resultat skickas till Simkoll.</p>
+  </div>
+  return <>
+    <div className="lc-tools">
+      <div className="lc-line">
+        <h3>{coach?'Individuell tävling':'Mina starter i Simkoll'}</h3>
+        {calendar&&<button type="button" onClick={()=>{setEvent('');reload(refresh+1)}}>Hämta igen ↻</button>}
+      </div>
+      {calendar&&<p>{coach?'Välj ett eget heat eller en gren från tävlingskalendern. Bara spelare som gått med i Klubbrummet visas.':
+        'Här kan din avatar simma dina inskickade och godkända individuella grenar. Bara du ser din simulering.'}</p>}
+      {calendar&&failed&&<p role="alert">Tävlingskalendern kunde inte hämtas. Försök igen.</p>}
+      {calendar&&!failed&&!heats&&<p role="status">Hämtar grenval…</p>}
+      {heats?.length===0&&<p>Inga kommande eller pågående individuella starter hittades.</p>}
+      {heats?.length>(coach?0:1)&&<label>Start<select value={eventId} onChange={e=>{
+        const id=e.target.value
+        setEvent(id)
+        if(coach)select(heats.find(h=>h.id===id)?.ids.slice(0,8)||data.people.slice(0,4).map(p=>p.id))
+      }}>
+        {coach&&<option value="">Eget heat</option>}
+        {heats.map(h=><option key={h.id} value={h.id}>{date(h.start)} · {h.title} · {h.number?'#'+h.number+' ':''}{label(h)}</option>)}
+      </select></label>}
+      {!heat&&coach&&<div className="lc-line">
+        <label>Simsätt<select value={stroke} onChange={e=>{
+          setStroke(e.target.value)
+          if(e.target.value==='medley'&&distance<100)setDistance(100)
+        }}>{favoriteStrokes.map(id=><option key={id} value={id}>{strokeName(id)}</option>)}</select></label>
+        <label>Distans<select value={distance} onChange={e=>setDistance(Number(e.target.value))}>
+          {[25,50,100,200,400].filter(d=>stroke!=='medley'||d>=100).map(d=><option key={d} value={d}>{d} m</option>)}
+        </select></label>
+      </div>}
+    </div>
+    {(coach||heat)&&<>
+      {coach&&<div className="lc-bench lc-roster">
+        <div className="lc-line"><h3>Välj upp till 8 simmare · {active.length} valda</h3>
+          <button type="button" onClick={()=>select([])}>Rensa urval</button></div>
+        {swimmers.length===0&&<p>Ingen simmare att välja ännu. Be gruppen gå med i Klubbrummet eller prova Övningsläge.</p>}
+        <div>{swimmers.map(person=><Slot key={person.id} person={person} detail={'Nivå '+person.level}
+          selected={selected.includes(person.id)} onClick={()=>{
+            if(selected.includes(person.id))select(selected.filter(id=>id!==person.id))
+            else if(selected.length<8)select([...selected,person.id])
+          }}/>)}</div>
+      </div>}
+      <div className="lc-entry lc-heat">
+        {!coach&&<Figure person={swimmers[0]}/>}
+        <div><small>{heat?<>{heat.title}<br/>{date(heat.start)}{heat.start!==heat.end&&' – '+date(heat.end)}{heat.number&&' · #'+heat.number}</>:'Eget heat'}</small>
+          <h3>{label(race)}</h3>
+          <p>Simulerat lopp i 25 m-bassäng. Tider och anmälningar i Simkoll påverkas inte.</p>
+        </div>
+        <button type="button" className="sc-primary" disabled={!active.length}
+          onClick={()=>start(individualHeat(active,race))}>{coach?'Starta simulering':'Simma med '+player.nickname} →</button>
+      </div>
+    </>}
+  </>
+}
+
+function ClubWeek({coach,practice,player,level,initialTab,save,showGrowth,guard,code,group,profiles,offset,onRevoked,back,changeWeek,changeGroup}){
+  const [tab,setTab]=useState(initialTab||'relay')
+  const [data,setData]=useState(null)
+  const [draft,setDraft]=useState(null)
+  const [busy,setBusy]=useState(false)
+  const [error,setError]=useState('')
+  const [note,setNote]=useState('')
+  const [dirty,setDirty]=useState(false)
+  const alive=useRef(false)
+  const lock=useRef(false)
+  const top=useRef(null)
+  const url=legendsUrl+'&club='+encodeURIComponent(group)+'&offset='+offset
+  const board=data?.board
+  const spot=board&&data.me&&placement(board.teams,data.me)
+  const locked=board?.locked??Boolean(board?.started.length)
+  function load(){send({action:'club-open',sync:true})}
+  const relay=tab==='relay'
+  async function getCalendar(){
+    if(practice)return [{id:'demo',number:1,title:'Simkoll Cup',start:data.week,end:planningAddDays(data.week,6),
+      distance:100,stroke:'medley',ids:coach?data.people.slice(0,4).map(p=>p.id):['me']}]
+    const result=coach?await apiRequest(url,code,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'club-calendar'})}):
+      await save({action:'club-calendar',gameId:player.gameId})
+    return result.heats
+  }
+  useEffect(()=>{
+    alive.current=true
+    load()
+    return ()=>{alive.current=false}
+  },[])
+  useEffect(()=>{
+    if(!guard)return
+    guard.current=()=>!lock.current && (!dirty||window.confirm('Lämna dina osparade lagändringar?'))
+    return ()=>{guard.current=null}
+  },[guard,dirty])
+  async function send(body){
+    if(lock.current)return
+    lock.current=true
+    setBusy(true);setError('');setNote('')
+    const action=body.action
+    try{
+      let next
+      if(practice){
+        if(action==='club-open')next=practice&&data?{...data,round:null}:practiceClub(player)
+        else if(coach)next={...data,board:practiceRace(body.teams,body.event,data.people,null,data.week)}
+        else next=playPractice(data,action,body.taps)
+      }else if(coach){
+        next=await apiRequest(url,code,action==='club-open'?{}:{
+          method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,offset}),
+        })
+      }else next=await save({...body,gameId:player.gameId,offset,showGrowth})
+      if(!alive.current)return
+      if(!next?.week)throw new Error('Klubbrummet kunde inte hämtas.')
+      setData(next)
+      if(!coach&&!next.me&&tab==='roster')setTab('relay')
+      const editing=coach && offset>=0 && (!next.board?.published || practice&&action==='club-open')
+      setDraft(editing?defaultDraft(next):null)
+      setDirty(false)
+      if(action==='club-finish')setNote('I mål på '+relayTime(next.board.attempts.at(-1))+'! Din bästa tid räknas för laget.')
+      if(action==='club-publish'&&!practice)setNote('Lagkappen är publicerad för '+next.group+'.')
+      if(action==='club-draft')setNote('Utkast sparat. Bara tränare kan se det.')
+      if(action==='club-substitute')setNote('Reserven har tagit plats i laget.')
+      if(action!=='club-open')top.current?.scrollIntoView({block:'start'})
+    }catch(e){
+      if(!alive.current)return
+      if(e.status===403||e.status===401){
+        setData(null);setDraft(null)
+        onRevoked?.()
+      }
+      setError(e.message||'Försök igen.')
+    }finally{
+      lock.current=false
+      if(alive.current)setBusy(false)
+    }
+  }
+  function allowChange(){
+    return !busy&&(guard?.current?.()??true)
+  }
+  const round=data?.round
+  const joined=data&&(data.me||coach)
+  return <div ref={top} className="lc-body">
+    <div className="lc-line lc-nav">
+      {!coach&&<button type="button" disabled={busy} onClick={back}>← Simhallen</button>}
+      {coach&&changeGroup(allowChange)}
+      {!practice&&!round&&tab!=='heat'&&<button type="button" disabled={busy} onClick={()=>allowChange()&&load()}>Uppdatera ↻</button>}
+      <b>SWIM <em>LEGENDS</em></b>
+    </div>
+    {practice&&<div className="lc-note">Övningsläge · Exempelspelare och speltider. Inget sparas.</div>}
+    <div className="lc-line lc-title">
+      <div><small>{data?data.group+(joined?' · '+data.people.length+' simmare':''):'Swim Legends'}</small>
+        <h2>{coach?'Lagbyggaren':'Klubbrummet'}</h2></div>
+      {joined&&!practice&&!round&&relay&&<div className="lc-toggle" role="group" aria-label="Välj tävlingsvecka">
+        {weekLabel.slice(0,coach?3:2).map((text,index)=><button type="button" key={text} aria-pressed={offset===index-1}
+          onClick={()=>index-1!==offset&&allowChange()&&changeWeek(index-1)}>{text}</button>)}
+      </div>}
+    </div>
+    {!round&&error&&<div className="lc-line"><p role="alert">{error}</p>
+      <button type="button" disabled={busy} onClick={()=>allowChange()&&load()}>Hämta igen</button></div>}
+    {note&&relay&&<p className="lc-success" role="status">{note}</p>}
+    {busy&&!round&&<p role="status">{data?'Uppdaterar…':'Hämtar klubbrummet…'}</p>}
+    {data&&!round&&<div className="lc-toggle lc-tabs" role="group" aria-label="Välj aktivitet">
+      <button type="button" disabled={busy} aria-pressed={relay} onClick={()=>setTab('relay')}>Lagkapp</button>
+      <button type="button" disabled={busy} aria-pressed={tab==='heat'} onClick={()=>setTab('heat')}>{coach?'Simulera tävling':'Mina starter'}</button>
+      {joined&&<button type="button" disabled={busy} aria-pressed={tab==='roster'} onClick={()=>setTab('roster')}>Alla simmare</button>}
+    </div>}
+    {data&&tab==='heat'&&!round&&<Meet key={data.week} data={data} coach={coach} player={player} level={level} getCalendar={getCalendar}/>}
+    {joined&&tab==='roster'&&!round&&<div className="lc-bench lc-roster">
+      <h3>{data.group} · {data.people.length} simmare</h3>
+      <div>{data.people.map(person=><Slot key={person.id} person={person} detail={'Nivå '+person.level}
+        displayName={coach?profiles.find(p=>p.id===person.profileId)?.displayName:person.id===data.me?'Du':''}/>)}</div>
+    </div>}
+    {data&&relay&&!joined&&<div className="lc-entry lc-join">
+      <div>
+        <h3>Simma med {data.group}</h3>
+        <p>Gruppen och tränarna ser din avatar, ditt smeknamn, din spelnivå och dina tider i lagkappen. Din träningsdagbok är privat.</p>
+        <p>Vi visar din sparade klubbstil om du har en. Tränare med tillgång till kalendern kan provsimma dina grenval. Du kan lämna Klubbrummet när du vill.</p>
+      </div>
+      <button type="button" className="sc-primary" disabled={busy} onClick={()=>send({action:'club-join',groupId:data.groupId})}>Gå med i Klubbrummet →</button>
+    </div>}
+    {joined&&relay&&!round&&<>
+      <div className="lc-line">
+        <div><h3>{offset<0?'Förra veckans lagkapp':offset>0?'Nästa veckas lagkapp':'Veckans lagkapp'}</h3>
+          <p>{date(data.week)} – {date(planningAddDays(data.week,6))}{offset<0?' · Avslutad':' · Till söndag 23.59, svensk tid'}</p>
+        </div>
+        {coach&&board&&<div className="lc-line">
+          <b>{practice?'Tränartest':!board.published?'Utkast':board.simulated?'Simulerad':locked?'Startad':'Publicerad'}</b>
+          {!draft&&offset>=0&&(!locked||practice)&&<button type="button" onClick={()=>setDraft(defaultDraft(data))}>Ändra lagen</button>}
+          {draft&&board.published&&!practice&&<button type="button" onClick={()=>{setDraft(null);setDirty(false)}}>Avbryt</button>}
+        </div>}
+      </div>
+      {coach&&!data.people.length&&<p className="lc-note">Inga spelare har gått med ännu. Be betaspelarna öppna Klubbrummet i simhallen och välja Gå med.</p>}
+      {offset<0&&!board&&<p>Ingen lagkapp förra veckan.</p>}
+      {!coach&&<MyLeg data={data} send={send} busy={busy}/>}
+      {(offset>=0||board)&&<fieldset disabled={busy} className="lc-field">
+        <Lineups key={data.week+'-'+data.people.map(p=>p.id).join()+'-'+(board?.revision||0)+'-'+Boolean(draft)} data={data} profiles={profiles}
+          coach={coach} draft={draft} edit={next=>{setDraft(next);setDirty(true);setNote('')}} busy={busy} practice={practice} send={send}/>
+      </fieldset>}
+      {!coach&&!practice&&<details><summary>Min synlighet i klubben</summary>
+        <p>Gruppen ser din klubbstil, ditt smeknamn, din nivå och dina speltider. Om du lämnar döljs avataren och namnet. Redan simmade tider ingår i lagets resultat.</p>
+        <button type="button" disabled={busy} onClick={()=>window.confirm('Lämna Klubbrummet? Din avatar finns kvar i spelet.')&&send({action:'club-leave'})}>Lämna Klubbrummet</button>
+      </details>}
+    </>}
+    {round&&spot&&<>
+      <ClubLeg round={round} event={board.event} leg={spot.leg} busy={busy} error={error}
+        person={data.people.find(p=>p.id===data.me)} attempt={board.attempts.filter(Boolean).length+1}
+        finish={taps=>send({action:'club-finish',week:data.week,...spot,event:board.event,token:round.token,taps})}/>
+      {!busy&&<button type="button" onClick={load}>Tillbaka till laget</button>}
+    </>}
+  </div>
+}
+
+export default function ClubRoom({coach=false,groups=[],profiles=[],...props}){
+  const [chosen,setGroup]=useState('')
+  const [offset,setOffset]=useState(0)
+  const group=chosen===practiceId||groups.some(([id])=>id===chosen)?chosen:groups[0]?.[0]||''
+  const practice=coach?group===practiceId:!props.save
+  function changeGroup(allow){
+    return <label>Grupp<select value={group} onChange={e=>{
+      if(allow()){setGroup(e.target.value);setOffset(0)}
+    }}>
+      {!groups.length&&<option value="">Inget betaurval</option>}
+      {groups.map(([id,label])=><option key={id} value={id}>{label}</option>)}
+      <option value={practiceId}>Övningsläge</option>
+    </select></label>
+  }
+  return <div className={coach?'sc-game lc-club':'lc-club'}>
+    {coach&&!group?<div className="lc-body">
+      <h2>Lagbyggaren</h2><p>Välj en testgrupp eller enskilda betaspelare under Inställningar. Simmarna går sedan med i Klubbrummet i spelet.</p>
+      <button type="button" className="sc-primary" onClick={()=>setGroup(practiceId)}>Prova med exempellag →</button>
+    </div>:<ClubWeek {...props} key={group+'-'+offset} coach={coach} group={group} practice={practice}
+      offset={offset} changeWeek={setOffset} profiles={profiles} changeGroup={changeGroup}/>}
+  </div>
+}

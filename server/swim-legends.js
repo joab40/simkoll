@@ -1,5 +1,6 @@
 import { supabaseRequest } from './supabase.js'
-import { coachBetaPlayer, legendsPlayer } from './legends-player.js'
+import { careerFilter, coachBetaPlayer, legendsPlayer } from './legends-player.js'
+import { legendsClub } from './legends-club.js'
 import { getSessionProfile } from './profile-auth.js'
 import { coachFromRequest } from './coach-auth.js'
 import { writeAuditLog } from './audit.js'
@@ -73,9 +74,18 @@ async function validateTesters(ids, setting, requiredGroup = null) {
 async function coach(request, setting, betaGroupId, betaProfileIds) {
   const actor = coachFromRequest(request)
   check(actor?.sub, 'Logga in med ditt tränarkonto.', 403)
+  let calendar=true
   if (!['head_coach','superadmin'].includes(actor.role)) {
     const [account] = await db('coach_accounts?id=eq.' + encodeURIComponent(actor.sub) + '&status=eq.active&role=eq.coach&select=navigation_assignment')
+    calendar=account?.navigation_assignment?.coach?.['competition-calendar']===true
     check(actor.role === 'coach' && account?.navigation_assignment?.coach?.legends === true, 'Swim Legends är inte tilldelat ditt konto.', 403)
+  }
+  if (request.query.club !== undefined) {
+    const group=request.query.club
+    check(typeof group==='string' && trainingGroupId(group)===group && moduleAllowsGroup(setting,group) &&
+      (betaGroupId ? group===betaGroupId : betaProfileIds.length>0),'Välj en aktiv betagrupp.',403)
+    const body=request.method==='GET'?{action:'club-open',offset:Number(request.query.offset||0)}:request.body||{}
+    return legendsClub({group,body,calendar,invited:betaGroupId?null:betaProfileIds})
   }
   if (request.query.tester !== undefined) {
     const id = request.query.tester
@@ -155,6 +165,11 @@ async function swimmer(request, setting, betaGroupId, betaProfileIds) {
   const beta = (!voting || playerRequest) && !imageRevision && invited && (!profile.training_group || Boolean(group && await activeGroup(group)))
   if (playerRequest) {
     check(beta, 'Betatestet är inte öppet för dig.', 403)
+    if (voting && typeof request.body?.action==='string' && request.body.action.startsWith('club-')) {
+      check(request.query.player===profile.id,'Öppna spelet igen med rätt simmarprofil.',403)
+      check(group,'Du behöver en träningsgrupp för Klubbrummet.')
+      return legendsClub({group,profile,body:request.body,filter:careerFilter(request.body.gameId),invited:betaGroupId?null:betaProfileIds})
+    }
     return legendsPlayer(request, profile.id, profile.training_group)
   }
   if (!voting && request.query.studio === 'true') {
@@ -197,6 +212,7 @@ async function swimmer(request, setting, betaGroupId, betaProfileIds) {
 export async function swimLegends(request, role) {
   check(['GET','POST'].includes(request.method), 'Metoden stöds inte.', 405)
   check(role === 'coach' || role === 'swimmer', 'Logga in för att fortsätta.', 403)
+  if (request.query.club !== undefined) check(role==='coach' && request.query.tester===undefined,'Endast tränare kan bygga lag.',403)
   if (request.query.tester !== undefined || ['reset-player','add-coins'].includes(request.body?.action)) {
     check(role === 'coach' && request.query.tester !== undefined, 'Endast behöriga tränare kan hantera betaspelare.', 403)
   }

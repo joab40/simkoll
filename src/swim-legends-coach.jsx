@@ -1,5 +1,5 @@
 import { CoachTitle } from './module-help.jsx'
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { deferredPanel } from './deferred-panel.jsx'
 import { LEGENDS_CHOICES, LEGENDS_IMAGE_LIMIT, LEGENDS_INTRO, validCoinGrant } from '../shared/swim-legends.js'
 import LegendsCareer from './legends-career.jsx'
@@ -12,6 +12,7 @@ const LeoPrototype = deferredPanel(() => import('./legends-leo.jsx'), 'Hämtar L
 const DavidPrototype = deferredPanel(() => import('./legends-david.jsx'), 'Hämtar David…')
 const AnimationStudio = deferredPanel(() => import('./legends-animation.jsx'), 'Hämtar Animationsstudion…')
 const DevelopmentStudio = deferredPanel(() => import('./legends-development.jsx'), 'Hämtar Utvecklingsstudion…')
+const ClubBuilder = deferredPanel(() => import('./legends-club.jsx'), 'Hämtar lagbyggaren…')
 const NovaPrototype = deferredPanel(() => import('./legends-nova.jsx'), 'Hämtar Nova…')
 
 async function compress(file) {
@@ -298,6 +299,7 @@ function BetaSettings({ code, eligible, profiles, setting, saved, onSaved, disab
 const example = { description: LEGENDS_INTRO, images:[], groupIds:[] }
 export default function SwimLegendsCoach({ code, groups, profiles = [], setting, accountId }) {
   const [view, setView] = useState('poll')
+  const clubGuard=useRef(null)
   const [visited, setVisited] = useState(false)
   const [saved, setSaved] = useState(null)
   const [beta, setBeta] = useState({})
@@ -364,8 +366,9 @@ export default function SwimLegendsCoach({ code, groups, profiles = [], setting,
       {['nova','leo','david','animation','development'].includes(view) ? <b>Endast tränarvy</b> : saved && <b>{view !== 'poll' ? betaStatus : saved.published ? 'Publicerad' : 'Dold för simmarna'}</b>}
     </div>
     <div className="sl-mode" role="group" aria-label="Välj vy i Swim Legends">
-      {Object.entries({poll:'Omröstning', studio:'Avatarstudio', animation:'Animationsstudio', development:'Utvecklingsstudio', nova:'Nova · Prototyp', leo:'Leo · Prototyp', david:'David · Prototyp', game:'Swim Legends Test', settings:'Inställningar'}).map(([id,label]) =>
+      {Object.entries({poll:'Omröstning', club:'Lagbyggaren', studio:'Avatarstudio', animation:'Animationsstudio', development:'Utvecklingsstudio', nova:'Nova · Prototyp', leo:'Leo · Prototyp', david:'David · Prototyp', game:'Swim Legends Test', settings:'Inställningar'}).map(([id,label]) =>
         <button key={id} type="button" aria-pressed={view===id} onClick={() => {
+          if (view==='club' && id!==view && clubGuard.current?.()===false) return
           if (id==='studio') setVisited(true)
           setView(id)
         }}>{label}</button>)}
@@ -382,6 +385,9 @@ export default function SwimLegendsCoach({ code, groups, profiles = [], setting,
     {view==='david' && <DavidPrototype />}
     {view==='animation' && <AnimationStudio key={accountId} accountId={accountId} />}
     {view==='development' && <DevelopmentStudio key={accountId} accountId={accountId} />}
+    {view==='club' && <ClubBuilder key={accountId} guard={clubGuard} coach code={code} profiles={profiles}
+      groups={eligible.filter(([id])=>beta.betaGroupId ? id===beta.betaGroupId :
+        profiles.some(p=>trainingGroupId(p.trainingGroup)===id && beta.betaProfileIds?.includes(p.id)))}/>}
     {view==='game' && <LegendsCareer key={accountId} accountId={accountId} />}
     <div className="legends-columns" hidden={view!=='poll'}>
       <div>
