@@ -1,6 +1,7 @@
 import { supabaseRequest } from './supabase.js'
 import { analyticsRows } from './analytics-rows.js'
 import { relayHistory } from './legends-relay-history.js'
+import { seasons } from './legends-season.js'
 import { roster } from './legends-club.js'
 import { moduleAllowsGroup,trainingGroupId } from '../shared/club-modules.js'
 import { checkKm,dressedForMeet,kmSettings,mergeRecords,personalEntry,runMeet,seedMeet } from '../shared/legends-km.js'
@@ -81,17 +82,33 @@ async function enter(current,body,me,load){
   }
 }
 
+// Both the KM editor and a new season can start with the latest published
+// weekly lineups. Only include teams still eligible in that same group.
+async function latestTeams(scope,people){
+  const groups=new Map(people.map(p=>[p.id,p.group]))
+  const boards=await read('swim_legends_relays?group_id=in.('+scope.join(',')+')&published=eq.true&select=group_id,teams&order=week_start.desc,group_id')
+  const seen=new Set()
+  const teams=[]
+  for(const row of boards){
+    if(seen.has(row.group_id))continue
+    seen.add(row.group_id)
+    teams.push(...row.teams.filter(t=>t.ids.every(id=>groups.get(id)===row.group_id)))
+  }
+  return teams
+}
+
 export async function championships({setting,betaGroupId,invited,body,profile,filter,group}){
   const coach=!profile
   const {action,id}=body
-  const viewing=['km-list','km-get','km-history'].includes(action)
+  const series=action.startsWith('km-season-')||action==='km-get'&&typeof id==='string'&&id.startsWith('season-')
+  const viewing=series||['km-list','km-get','km-history'].includes(action)
   checkKm(viewing||(coach?['km-save','km-publish','km-reopen','km-seed','km-race','km-delete','km-goal'].includes(action):action==='km-enter'),
     'Åtgärden är inte tillåten.',403)
   const groups=coach?await coachGroups(setting,betaGroupId,invited):[{id:group}]
   const scope=groups.map(g=>g.id)
   if(!scope.length){
-    checkKm(action==='km-list','Välj en aktiv betagrupp.',403)
-    return {groups,people:[],meets:[]}
+    checkKm(action==='km-list'||action==='km-season-list','Välj en aktiv betagrupp.',403)
+    return {groups,people:[],meets:[],seasons:[]}
   }
   const audience=betaGroupId?null:invited
   const people=(await Promise.all(scope.map(g=>roster(g,audience,coach,false,true)))).flat()
@@ -99,8 +116,9 @@ export async function championships({setting,betaGroupId,invited,body,profile,fi
   if(!coach){
     const [mine]=await rows(await supabaseRequest('swim_legends_players?profile_id=eq.'+profile.id+filter+'&club_group=eq.'+group+'&select=club_key'))
     me=mine?.club_key
-    checkKm(me&&people.some(p=>p.id===me),'Gå med i Klubbrummet för att se KM.',403)
+    checkKm(me&&people.some(p=>p.id===me),'Gå med i Klubbrummet för att se tävlingar.',403)
   }
+  if(series)return seasons({body,groups,people,me,coach,read,latestTeams})
   const data={groups,me,people:people.map(({skills,...publicPlayer})=>publicPlayer)}
   const allowed=coach?'group_ids=cd.{'+scope.join(',')+'}':'group_ids=cs.{'+group+'}&status=neq.draft'
   if(action==='km-history'||action==='km-goal'){
@@ -108,17 +126,7 @@ export async function championships({setting,betaGroupId,invited,body,profile,fi
   }
   if(action==='km-list'){
     const meets=await read(table+allowed+'&select='+summary+'&order=meet_date.desc,id')
-    const teams=[]
-    if(coach){
-      const ids=new Set(people.map(p=>p.id))
-      const boards=await read('swim_legends_relays?group_id=in.('+scope.join(',')+')&published=eq.true&select=group_id,teams&order=week_start.desc,group_id')
-      const seen=new Set()
-      for(const row of boards){
-        if(seen.has(row.group_id))continue
-        seen.add(row.group_id)
-        teams.push(...row.teams.filter(t=>t.ids.every(id=>ids.has(id))))
-      }
-    }
+    const teams=coach?await latestTeams(scope,people):[]
     return {...data,meets,teams}
   }
   const creating=id==null&&['km-save','km-publish'].includes(action)

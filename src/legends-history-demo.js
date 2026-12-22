@@ -7,9 +7,9 @@ import { planningAddDays } from '../shared/weekly-planning.js'
 export function historyExample(people,me,example,meets=new Map(),race){
   const archive=new Map()
   const goals={}
-  const relay=example.events.find(e=>e.relay)
+  const relay=example?.events.find(e=>e.relay)
   const titles=['Vintercupen','Klubbkampen','Sprintcupen','KM • omgång 1','KM • omgång 2','Simkoll Open']
-  for(let i=0;i<6;i++){
+  for(let i=0;example&&i<6;i++){
     const fixture={...example,id:'history-'+i,title:titles[i],format:'direct',events:[relay],
       meet_date:planningAddDays(example.meet_date,(i-(race?5:6))*28)}
     const roster=people.map((p,j)=>({...p,skills:{...p.skills,start:30+8*i+j%4*3}}))

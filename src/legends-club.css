@@ -122,6 +122,9 @@
   .lc-club .lc-line {gap:8px}
   .lc-club .lc-body .lc-toggle {width:100%}
   .lc-club .lc-toggle button:not(.sl-race-button) {font-size:13px;white-space:normal;padding:5px}
+  .lc-club .lc-tabs:has(>button:nth-child(5)) {display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}
+  .lc-club .lc-tabs>button {grid-column:span 2;overflow-wrap:normal}
+  .lc-club .lc-tabs>button:nth-child(-n+2) {grid-column:span 3}
 }
 @container career (max-width:455px) {
   .lc-club .lc-body .lc-lineup {padding-inline:3px}

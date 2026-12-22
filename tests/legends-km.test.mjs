@@ -121,7 +121,7 @@ test('KM API restricts access, hides drafts and private stats, and commits an of
     club_group:i===9?'other':'junior',profiles:{training_group:i===9?'other':'junior'},
     club_stats:i?{level:p.level,skills:{power:80}}:null,gainz:{turn:15}}))
   const id='30000000-0000-4000-8000-000000000001'
-  let stored=null,missing=false,goals=[],goalTable=true
+  let stored=null,missing=false,goals=[],goalTable=true,season=null,seriesTable=true
   t.mock.method(globalThis,'fetch',async(resource,options={})=>{
     const url=new URL(resource)
     const table=url.pathname.split('/').at(-1)
@@ -142,6 +142,31 @@ test('KM API restricts access, hides drafts and private stats, and commits an of
       return ok(matching)
     }
     if(table==='swim_legends_relays')return ok([{group_id:'junior',teams}])
+    if(table==='planning_week_types'){
+      assert.equal(q.get('week_type'),'eq.rest')
+      return ok([{group_id:'junior',week_start:'2019-12-30'}])
+    }
+    if(table==='swim_legends_relay_seasons'){
+      if(!seriesTable)return ok({code:'42P01'},{status:404})
+      if(options.method==='PATCH'||options.method==='DELETE'){
+        assert.equal(q.get('id'),'eq.'+id)
+        if(q.get('revision')!=='eq.'+season.revision)return ok([])
+        if(options.method==='DELETE'){
+          assert.equal(q.get('status'),'eq.draft')
+          season=null
+          return ok([{id}])
+        }
+      }
+      if(body)season={id,...season,...body}
+      else{
+        assert.match(q.get('group_id'),/^in\.\(junior(,other)?\)$/)
+        if(q.get('group_id')==='in.(junior)')assert.equal(q.get('status'),'neq.draft')
+        if(!season||q.get('status')==='neq.draft'&&season.status==='draft')return ok([])
+        if(q.has('id')&&q.get('id')!=='eq.'+id)return ok([])
+        return ok([Object.fromEntries(q.get('select').split(',').map(k=>[k,season[k]]))])
+      }
+      return ok([season])
+    }
     if(table==='swim_legends_relay_goals'){
       if(!goalTable)return ok({code:'PGRST205'},{status:404})
       if(!body)return ok(goals)
@@ -251,7 +276,60 @@ test('KM API restricts access, hides drafts and private stats, and commits an of
   assert.equal(noGoals.data.results.length,2)
   assert.match(noGoals.data.goalError,/190/)
   assert.equal((await call(coach,'km-goal',goal)).code,503)
+  seriesTable=false
+  assert.equal((await play('km-season-list')).code,503)
+  assert.equal((await call(coach,'km-history')).data.results.length,2)
+  seriesTable=true
+  assert.equal((await call(assistant,'km-season-list')).code,403)
+  const cup={title:'Vintercupen',group_id:'junior',teams,first_date:'2020-01-05',interval_weeks:2}
+  const create={settings:cup}
+  const options=await call(coach,'km-season-list')
+  assert.deepEqual(options.data.breaks.junior,['2019-12-30'])
+  assert.deepEqual(options.data.weekly,teams)
+  assert.equal((await play('km-season-list')).data.weekly,undefined)
+  assert.equal((await play('km-season-open',create)).code,403)
+  assert.equal((await call(coach,'km-season-open',{settings:{...cup,teams:[teams[0],mixed]}})).code,400)
+  assert.equal((await call(coach,'km-season-save',create)).code,200)
+  assert.equal(season.rounds[0].date,'2020-01-12')
+  assert.deepEqual((await play('km-season-list')).data.seasons,[])
+  assert.equal((await play('km-season-get',{id})).code,404)
+  assert.equal((await call(coach,'km-season-delete',{id,revision:1})).code,200)
+  assert.equal(season,null)
+  assert.equal((await call(coach,'km-season-open',create)).code,200)
+  assert.equal((await call(coach,'km-season-delete',{id,revision:1})).code,409)
+  assert.equal((await play('km-season-list')).data.seasons.length,1)
+  const duel={id,revision:1,round:0,opponent:1,practiceTeam:1,me:key(1)}
+  assert.equal((await call(coach,'km-season-challenge',duel)).code,403)
+  const sent=await play('km-season-challenge',duel)
+  assert.equal(sent.code,200)
+  assert.equal(sent.data.season.rounds[0].pairs[0].from,0)
+  const accept={id,revision:2,round:0,opponent:0}
+  assert.equal((await play('km-season-accept',accept)).code,403)
+  assert.equal((await call('swim','km-season-accept',accept,ids[1])).code,200)
+  assert.equal((await play('km-season-run',{id,revision:3,round:0})).code,403)
+  const runRound=()=>call(coach,'km-season-run',{id,revision:3,round:0,heats:[{total:1}]})
+  const duelRuns=await Promise.all([runRound(),runRound()])
+  assert.deepEqual(duelRuns.map(r=>r.code).sort(),[200,409])
+  const waiting=await play('km-season-get',{id})
+  assert.equal(waiting.data.season.rounds[0].locked,true)
+  assert.doesNotMatch(JSON.stringify(waiting.data),/profileId|10000000-|looks|lineup|skills|gainz|heats|result|Player 9/)
+  const replayId='season-'+id+'-0'
+  assert.equal((await play('km-get',{id:replayId})).code,404)
+  assert.equal((await call(coach,'km-get',{id:replayId})).code,200)
+  assert.equal((await call(coach,'km-history')).data.results.length,2)
+  assert.equal((await play('km-season-publish',{id,revision:4,round:0})).code,403)
+  assert.equal((await call(coach,'km-season-publish',{id,revision:4,round:0})).code,200)
+  const replay=await play('km-get',{id:replayId})
+  assert.equal(replay.code,200)
+  assert.equal(replay.data.meet.heats[0].entries[0].total,season.rounds[0].result.heats[0].entries[0].total)
+  assert.equal(replay.data.people.find(p=>p.id===key(3)).model.cap,6)
+  assert.doesNotMatch(JSON.stringify(replay.data),/profileId|10000000-|looks|lineup|skills|gainz|Player 9/)
+  assert.equal((await call(coach,'km-history')).data.results.length,4)
+  players[3].club_group=null
+  assert.ok(!JSON.stringify((await play('km-get',{id:replayId})).data).includes(key(3)))
+  assert.ok(!JSON.stringify((await play('km-season-get',{id})).data).includes(key(3)))
   players[0].club_group=null
+  assert.equal((await play('km-season-get',{id})).code,403)
   assert.equal((await play('km-history')).code,403)
   assert.equal((await play('km-get',{id})).code,403)
   missing=true

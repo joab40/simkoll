@@ -1,6 +1,7 @@
 import { HistoryContext,HistoryEntry } from './legends-history-entry.jsx'
 import React,{useCallback,useEffect,useRef,useState} from 'react'
 import { apiRequest } from './api-request.js'
+import { deferredPanel } from './deferred-panel.jsx'
 import { legendsUrl } from './swim-legends.jsx'
 import { statuses } from '../shared/legends-km.js'
 import { Figure } from './legends-club.jsx'
@@ -9,6 +10,8 @@ import { Competition } from './legends-km-results.jsx'
 import { exampleKm,newChampionship } from './legends-km-demo.js'
 import './legends-club.css'
 import './legends-km.css'
+
+const SeasonDesk=deferredPanel(()=>import('./legends-season.jsx'),'Hämtar lagkappsserien…')
 
 function Cup(){
   return <svg className="km-cup" viewBox="0 0 100 104" aria-hidden="true">
@@ -45,9 +48,17 @@ function Banner({meet,people,coach}){
   </div>
 }
 
-function List({meets,coach,groups,people,create,open}){
+function List({meets,coach,groups,people,create,open,series}){
   return <>
     <Banner {...{people,coach}}/>
+    {coach&&<button type="button" className="km-arena-open km-series-open" onClick={series}>
+      <svg viewBox="0 0 36 36" width="36" height="36" aria-hidden="true">
+        <circle cx="18" cy="18" r="17" fill="#ffda59"/>
+        <path d="M10 26V9Q15 6 20 9T28 9V21Q24 24 19 21T10 21" fill="#0b2a46" stroke="#0b2a46" strokeWidth="2"/>
+        <path d="M12 12H16V16H12ZM16 16H20V20H16ZM20 12H24V16H20Z" fill="#ffda59"/>
+      </svg>
+      <span>Lagkappsserien<small>Bygg lag, följ utmaningar och avgör säsongen i 3D</small></span><b aria-hidden="true">→</b>
+    </button>}
     <HistoryEntry/>
     <div className="km-line km-split">
       <div><h3>Klubbmästerskap</h3><p>{people.length} {people.length===1?'avatar':'avatarer'} i Klubbrummet</p></div>
@@ -75,7 +86,7 @@ function List({meets,coach,groups,people,create,open}){
   </>
 }
 
-function Desk({coach,code,save,player,profiles=[],demo,guard,switchMode}){
+function Desk({coach,code,save,player,profiles=[],demo,guard,switchMode,series}){
   const [data,setData]=useState(null)
   const [draft,setDraft]=useState(null)
   const [dirty,setDirty]=useState(false)
@@ -153,7 +164,7 @@ function Desk({coach,code,save,player,profiles=[],demo,guard,switchMode}){
       {draft?<><Editor {...{draft,profiles,send,back}} groups={data.groups} people={data.people} teams={data.teams}
         change={next=>{setDraft(next);setDirty(true);setNote('')}}/>
         {draft.id&&<button type="button" className="km-delete" onClick={()=>send({action:'km-delete'})}>Ta bort utkast</button>}</>:
-      !meet?<List {...{...data,coach,open}} create={()=>{setDraft(newChampionship(data.groups));setNote('')}}/>:
+      !meet?<List {...{...data,coach,open,series}} create={()=>{setDraft(newChampionship(data.groups));setNote('')}}/>:
       <>
         <button type="button" className="km-back" onClick={back}>← Alla KM</button>
         <Banner {...{coach,meet,people:data.people}}/>
@@ -165,6 +176,8 @@ function Desk({coach,code,save,player,profiles=[],demo,guard,switchMode}){
 
 export default function Championships(props){
   const [demo,switchDemo]=useState(!!props.demoOnly)
-  const desk=<Desk key={String(demo)} {...props} demo={demo} switchMode={()=>switchDemo(!demo)}/>
+  const [series,setSeries]=useState(!!props.seriesOnly)
+  const Panel=series?SeasonDesk:Desk
+  const desk=<Panel key={String(demo)} {...props} demo={demo} switchMode={()=>switchDemo(!demo)} series={()=>setSeries(!series)}/>
   return props.coach?<div className="sc-game lc-club"><div className="lc-body">{desk}</div></div>:desk
 }

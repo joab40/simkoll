@@ -17,7 +17,7 @@ const Arena=deferredPanel(()=>import('./legends-arena.jsx'),'Hämtar tävlingsar
 
 const StartingTeams=deferredPanel(()=>import('./legends-relay-intro.jsx'),'Hämtar lagen…')
 
-function ArenaReplay({meet,event,heat,lanes,people,me}){
+export function ArenaReplay({meet,event,heat,people,me,lanes=replayLanes(meet,event,heat,people)}){
   const [open,setOpen]=useState(false)
   if(!heat.done&&!event.relay)return null
   const teams=heat.done?lanes:startingTeams(heat.entries,event,meet.pool,people)
@@ -147,6 +147,15 @@ function Results({people,me,meet,event,rows,done,overall=false,qualifying=false,
   </div>
 }
 
+function replayLanes(meet,event,heat,people){
+  const strokes=lengthsFor(event,meet.pool)
+  return heat.entries.filter(row=>row.total&&members(event,row).every(id=>people.has(id))).map(row=>{
+    const ids=members(event,row)
+    const swimmers=strokes.map((_,i)=>people.get(ids[Math.floor(i*meet.pool/event.distance)]))
+    return {...row,swimmers,pool:meet.pool,strokes,title:row.lane+' · '+entryName(event,people,row)}
+  })
+}
+
 function RaceDesk({meet,people,me,coach,send}){
   const {heats,events}=meet
   const next=heats.findIndex(h=>!h.done)
@@ -165,13 +174,8 @@ function RaceDesk({meet,people,me,coach,send}){
   const pendingFinals=new Set(heats.filter(h=>h.round==='qualify'&&!h.done).map(h=>h.event)).size
   const total=heats.length+pendingFinals
   const stage=useRef(null)
-  const strokes=lengthsFor(event,meet.pool)
   const replay=overall&&final?.done?final:heat
-  const lanes=replay.entries.filter(row=>row.total&&members(event,row).every(id=>people.has(id))).map(row=>{
-    const ids=members(event,row)
-    const swimmers=strokes.map((_,i)=>people.get(ids[Math.floor(i*meet.pool/event.distance)]))
-    return {...row,swimmers,pool:meet.pool,strokes,title:row.lane+' · '+entryName(event,people,row)}
-  })
+  const lanes=replayLanes(meet,event,replay,people)
   function go(i,all=false){
     pick(i);showAll(all)
     stage.current?.scrollIntoView({block:'start'})

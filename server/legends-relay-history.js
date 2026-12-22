@@ -1,6 +1,7 @@
 import { supabaseRequest } from './supabase.js'
 import { analyticsRows } from './analytics-rows.js'
 import { checkKm } from '../shared/legends-km.js'
+import { publishedRounds } from './legends-season.js'
 import { checkedGoals,discipline,relayResults,seriesKey } from '../shared/legends-relay-history.js'
 
 const table='swim_legends_relay_goals?'
@@ -19,13 +20,14 @@ async function goalRows(response){
 const pgArray=values=>'{'+values.join(',')+'}'
 
 export async function relayHistory({scope,people,me,coach,body,read,allowed}){
-  const [meets,boards]=await Promise.all([
+  const [meets,boards,series]=await Promise.all([
     read('swim_legends_championships?'+allowed+'&status=in.(finished,racing)'+
       '&select=id,group_ids,title,meet_date,updated_at,status,pool,events,heats&order=meet_date,id'),
     read('swim_legends_relays?group_id=in.('+scope.join(',')+')&published=eq.true'+
-      '&select=group_id,week_start,teams,event,simulated,published,swims&order=week_start,group_id')
+      '&select=group_id,week_start,teams,event,simulated,published,swims&order=week_start,group_id'),
+    publishedRounds(scope)
   ])
-  const results=relayResults(meets,boards,people)
+  const results=relayResults([...meets,...series],boards,people)
   const groups=new Map(people.map(p=>[p.id,p.group]))
   const teamGroups=r=>[...new Set(r.team.ids.map(id=>groups.get(id)))].sort()
   if(body.action==='km-goal'){

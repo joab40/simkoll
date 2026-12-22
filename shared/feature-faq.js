@@ -7,7 +7,7 @@ import { HEAVY_PATTERN_RULE } from './heavy-training-pattern.js'
 import { GAME_CATALOG } from './game-catalog.js'
 import { MODULE_FAQ } from './module-help.js'
 import { GAME_TIPS } from './game-tips.js'
-export const FEATURE_FAQ_UPDATED = '2026-12-21'
+export const FEATURE_FAQ_UPDATED = '2026-12-22'
 export const FEATURE_FAQ_SECTIONS = [
   ['checkin', 'Incheckning och planering'],
   ['diary', 'Min träningsdagbok'],
@@ -101,6 +101,11 @@ export const FEATURE_FAQ = [
     'I lagkappen på 4 × 25 m ska du trycka när markören är mitt i det gröna fältet. Tajma först starten och sedan de tre växlingarna. Försök komma under 60 sekunder. Du kan välja Lugnare tempo före loppet.',
     'Ändra min simmare öppnar avataren igen. Byt utrustning i Simväskan och välj Spara ändringar. Din simmare och dina första uppdrag sparas på ditt Simkoll-konto. Rekorden för start och lagkapp sparas per gren och tempo i webbläsaren. De simulerade tiderna påverkar varken tävlingsresultat eller poäng i Simkoll.',
     'Vill du se ett lopp från klubbmästerskapet? Öppna KM i Klubbrummet och välj ett avgjort heat. Tryck på Se heatet i 3D. För lagkapper ser du först de fyra simmarna i startordning. Välj Hela loppet och tryck på ett porträtt för att följa en bana eller välj Översikt för hela startfältet. Under Växlingar kan du se ett byte i slowmotion. Tryck på Hand i väggen eller Fötterna lämnar pallen. Jämför med visar två lag sida vid sida från samma väggkontakt. I Lagets utveckling ser du hur lagets tider förändras och vilka mål tränaren har satt för ditt lag. Ni kan jämföra två KM-lopp i 3D med samma fyra avatarer i samma ordning, gren och bassänglängd. Veckans lagkapp har en egen historik med sträcktider. Alla tider gäller spelet.',
+  ] },
+  { id:'swim-legends-season', section:'games', question:'Hur utmanar vi ett lag i Lagkappsserien i Swim Legends?', answer:[
+    'Gå med i Klubbrummet och öppna Lagkappsserien. När tränaren har publicerat en säsong ser du ert lag och era motståndare. Ni är fyra simmare som möter varje lag en gång i 4 × 50 m fritt och en gång i 4 × 50 m medley.',
+    'Välj ett kommande möte i den del av serien som pågår. Tryck på Utmana eller Tacka ja för hela laget. Det räcker att en av er svarar. Tränaren kör loppet även om ingen har svarat. Under viloveckor pausar utmaningarna.',
+    'Efter publicering kan ni se loppet i 3D, följa tabellen och jämföra växlingar i Lagets utveckling. En vinst ger 2 poäng, oavgjort ger 1 och en förlust ger 0. Poängen gäller bara laget i serien.',
   ] },
   { id:'swim-legends-academy', section:'games', question:'Hur tränar jag starter och glid i Startakademin?', answer:[
     'Öppna Startakademin i Simhallen eller Träningscenter. I Startjakten trycker du på Hoppa! och sedan igen när vinkelmätaren är i grönt. I Glidmästaren håller du in knappen och släpper i grönt.',
