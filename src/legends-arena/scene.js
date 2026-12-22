@@ -1,65 +1,93 @@
 import * as T from 'three'
-import { swimmers,turn,finish,ramp,mix } from './race.js'
+import { ramp,mix,cameraSwimmer } from './race.js'
 import { makeAthlete } from './athlete.js'
 import { buildHall } from './hall.js'
 import { spray,waterPass } from './water.js'
 
-export const cameras=[['tv','TV-kamera'],['david','Följ David'],['leo','Följ Leo'],['under','Under vatten'],['wide','Översikt']]
-
-function direct(cam,poses,t,mode){
-  const [a,b]=poses.map(p=>p.m)
-  const m=mode==='leo'?b:a
-  const x=(a.x+b.x)/2
+// TV follows the field at the start, then a close-up and the fastest
+// finish. A manual lane camera stays on that swimmer through every turn.
+function direct(cam,poses,t,mode,race){
+  const {swimmers,pool,lanes,back}=race
+  const focus=typeof mode==='number'
+  const main=swimmers.indexOf(cameraSwimmer(race,mode,t))
+  const m=poses[main].m
+  const xs=poses.map(p=>p.m.x)
+  const low=Math.min(...xs),high=Math.max(...xs)
+  const middle=(swimmers[0].z+swimmers.at(-1).z)/2
+  const across=Math.abs(swimmers[0].z-swimmers.at(-1).z)
   const mobile=Math.max(1,1.72/cam.aspect)
-  const dir=m.returning?-1:1
-  const focus=mode==='david'||mode==='leo'
-  const side=mode==='leo'?-1:1
+  const {dir,x,z}=m
+  const side=z>lanes*1.25-3.85?-1:1
   const target=new T.Vector3()
+  let tags=false
   function frame(fov,px,py,pz,tx,ty,tz){
-    cam.fov=fov*Math.min(1.52,Math.pow(mobile,.78))
+    cam.fov=fov*Math.min(1.48,Math.pow(mobile,.78))
     cam.position.set(px,py,pz)
     target.set(tx,ty,tz)
   }
+  function field(){
+    const mid=(low+high)*.5
+    // See all lanes including gaps. Frame long races from the side
+    // when the field stretches out along the length of the pool.
+    const long=high-low+4
+    const width=across+2.9
+    if(long>width*1.25){
+      const height=Math.max(width*1.32,long*.72/cam.aspect,6)
+      frame(54,mid,height,middle+3,mid,0,middle)
+    }else{
+      const height=Math.max(5.8,long*1.12,width*1.04/cam.aspect)
+      frame(54,mid+height*.31,height,middle,mid,0,middle)
+    }
+    tags=true
+  }
   if(mode==='wide'){
-    const high=6.4*Math.min(1.2,mobile)
-    frame(48,x,high,high*.52,x,0,0)
-  }else if(t<.78){
-    const z=focus?m.z:0
+    field()
+  }else if(t<.78&&mode!=='under'){
     const pull=ramp(t,-1.7,-.12)
-    const zoom=focus?3.21:4.7
-    frame(34,zoom+pull*.5,2.1-pull*.45,z+side*zoom*.59,-.34,1.59-.34*pull,z)
-  }else if(t<1.74){
-    frame(38,x+.8,1.25,5.5,x+.07,.72,0)
-  }else if(t>finish-.88){
-    const rise=ramp(t,finish,finish+1.17)
-    const z=focus?m.z:0
-    frame(37,2.46+rise*.55,2.89-rise*1.98,z+side*(focus?2.4:4.36),mix(x,.31,rise),rise*.1,z)
-  }else if(Math.abs(t-turn)<1.17){
-    const offset=Math.min(0,x-23.8)
-    const z=focus?m.z:.72
-    frame(42,22.58+offset,-.49,z+side*(focus?3.33:4.08),24.06+offset,-.34,z)
-  }else if(mode==='under'||t<3.36||t>turn&&t<turn+2.57){
-    const z=focus?m.z:.92
-    frame(38,m.x+dir*.59,-.63,z+side*3.21,m.x+dir*.03,Math.min(-.26,m.y+.07),z)
-  }else if(mode==='tv'&&(t>turn-3.68&&t<turn||t>finish-4.48)){
-    frame(37,x+.23,4.18,4.52,x,-.1,0)
+    const zoom=focus?3.12:Math.max(4.65,(across+2.35)/(.635*cam.aspect))
+    const y=back?.05:1.55-.32*pull
+    const center=focus?z:middle
+    const tilt=focus?.59:Math.min(.42,1.05/zoom)
+    frame(focus?36:39,zoom+pull*.5,back?.82:2.06-pull*.38+Math.max(0,zoom-5)*.24,
+      center+side*zoom*tilt,back?.42:-.3,y,center)
+    tags=!focus&&swimmers.length>1
+  }else if(mode==='under'&&m.launch<.8&&!back){
+    frame(43,2.51,-.66,z+side*1.89,1.66,-.02,z)
+  }else if(t<1.68&&!back&&mode!=='under'){
+    if(focus||across<=3)frame(38,x+.8,1.25,z+side*4.2,x+.07,.72,z)
+    else field()
+  }else if(m.done>-.94&&mode!=='under'){
+    const rise=ramp(m.done,0,1.17)
+    const pad=x+dir*m.gap
+    frame(37,pad-dir*(2.46+rise*.55),2.89-rise*1.98,z+side*2.74,pad-dir*mix(m.gap,.31,rise),rise*.1,z)
+  }else if(Math.abs(m.wall)<1.17){
+    const toward=m.wall<0?dir:-dir
+    const pad=toward>0?pool:0
+    const offset=Math.min(0,Math.abs(x-(pool-pad))-(pool-1.2))
+    frame(54,pad-toward*(2.14-offset),-.59,z+side*1.89,pad-toward*(1.17-offset),-.37,z)
+  }else if(mode==='under'||m.since<2.65){
+    frame(47,x+dir*Math.min(.59,m.gap-.2),-.66,z+side*1.93,x+dir*.03,Math.min(-.26,m.y+.07),z)
+  }else if(mode==='tv'&&(m.until<3.68||m.done> -4.48||m.index>0&&m.since<5.4)){
+    field()
   }else{
-    const pull=mode==='tv'?1-ramp(t,3.36,5.47):0
-    const look=dir*.344
-    frame(34,m.x+dir*(1.37+.34*pull),.56+.95*pull,m.z+side*(1.67+1.1*pull+.32*(mobile-1)),
-      m.x+look,.153,m.z-side*.15)
+    const pull=mode==='tv'?1-ramp(m.since,2.65,4.76):0
+    const fov=m.stroke==='freestyle'?34:41
+    frame(fov,x+dir*(1.37+.34*pull),.56+.55*pull,z+side*Math.min(2.04,1.67+.34*pull+.32*(mobile-1)),
+      x+dir*.344,.108,z-side*.15)
   }
   cam.lookAt(target)
   cam.updateProjectionMatrix()
+  return tags
 }
 
-export function buildScene(canvas,onChange){
+export function buildScene(canvas,onChange,race,markers){
+  const {swimmers}=race
   const renderer=new T.WebGLRenderer({canvas,alpha:false,antialias:false,powerPreference:'high-performance'})
   const scene=new T.Scene()
   const camera=new T.PerspectiveCamera(38,1,.045,100)
-  const water=waterPass()
-  buildHall(scene,onChange)
-  const actors=swimmers.map(p=>({move:makeAthlete(scene,p),drops:spray(scene,p.lane)}))
+  const water=waterPass(race)
+  const rigging=buildHall(scene,onChange,race)
+  const actors=swimmers.map(p=>({move:makeAthlete(scene,p),drops:spray(scene,p.lane,race.pool)}))
   let ratio=Math.min(1.6,window.devicePixelRatio||1)
   let frames=0,avg=0
   return {
@@ -84,8 +112,21 @@ export function buildScene(canvas,onChange){
         actor.drops(pose,time,height)
         return pose
       })
-      direct(camera,poses,time,view)
+      const show=direct(camera,poses,time,view,race)
+      rigging(camera)
       water.render(renderer,scene,camera,time,poses)
+      markers.forEach((el,i)=>{
+        if(!el)return
+        el.hidden=!show
+        if(!show)return
+        const {m,center}=poses[i]
+        const pos=center.clone()
+        if(time<.78&&view!=='wide')pos.y+=race.back?1.18:1.29
+        else pos.x+=m.dir*1.6
+        pos.project(camera)
+        el.style.left=50*(1+pos.x)+'%'
+        el.style.top=50*(1-pos.y)+'%'
+      })
     },
     dispose(){
       water.dispose()

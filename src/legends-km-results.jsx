@@ -1,4 +1,7 @@
 import React,{useRef,useState} from 'react'
+import { createPortal } from 'react-dom'
+import ChatReadDialog from './chat-read-dialog.jsx'
+import { deferredPanel } from './deferred-panel.jsx'
 import { eventLabel,kmTime,lengthsFor,placings } from '../shared/legends-km-engine.js'
 import { fieldSize,participantIds,roundNames } from '../shared/legends-km.js'
 import { strokeName } from '../shared/legends-player.js'
@@ -9,6 +12,27 @@ const label=h=>roundNames[h.round]+(h.round==='final'?'':' '+h.number)
 const members=(e,row)=>e.relay?e.teams[row.id].ids:[row.id]
 const nickname=(map,id)=>map.get(id)?.nickname||'Ej synlig'
 const entryName=(e,map,row)=>e.relay?e.teams[row.id].name:nickname(map,row.id)
+const Arena=deferredPanel(()=>import('./legends-arena.jsx'),'Hämtar tävlingsarenan…')
+
+function ArenaReplay({meet,event,heat,lanes}){
+  const [open,setOpen]=useState(false)
+  if(event.relay||!heat.done||!lanes.length)return null
+  const partial=lanes.length<heat.entries.filter(e=>e.total).length
+  const round=label(heat)
+  return <>
+    <button className="km-arena-open" type="button" onClick={()=>setOpen(true)} aria-haspopup="dialog">
+      <svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true">
+        <circle cx="16" cy="16" r="15" fill="#ffdb43"/><path d="M12 9L23 16L12 23Z" fill="#082044"/>
+      </svg>
+      <span>Se heatet i 3D<small>{round} · {meet.pool} m · {lanes.length} simmare</small></span>
+      <b aria-hidden="true">→</b>
+    </button>
+    {open&&createPortal(<ChatReadDialog title={meet.title} eyebrow={'Repris · '+eventLabel(event)+' · '+round}
+      className="km-arena-dialog" onClose={()=>setOpen(false)} closeLabel="Stäng reprisen">
+      <Arena heat={{lanes,event,pool:meet.pool,laneCount:meet.lanes,round,partial}}/>
+    </ChatReadDialog>,document.body)}
+  </>
+}
 
 function Entries({meet,me,people,coach,send,markDirty}){
   const previous=meet.events.flatMap((e,i)=>!e.relay&&e.ids.includes(me)?[i]:[])
@@ -133,7 +157,8 @@ function RaceDesk({meet,people,me,coach,send}){
   const total=heats.length+pendingFinals
   const stage=useRef(null)
   const strokes=lengthsFor(event,meet.pool)
-  const lanes=heat.entries.filter(row=>row.total&&members(event,row).every(id=>people.has(id))).map(row=>{
+  const replay=overall&&final?.done?final:heat
+  const lanes=replay.entries.filter(row=>row.total&&members(event,row).every(id=>people.has(id))).map(row=>{
     const ids=members(event,row)
     const swimmers=strokes.map((_,i)=>people.get(ids[Math.floor(i*meet.pool/event.distance)]))
     return {...row,swimmers,pool:meet.pool,strokes,title:row.lane+' · '+entryName(event,people,row)}
@@ -178,7 +203,10 @@ function RaceDesk({meet,people,me,coach,send}){
           {section.some(h=>h.done)&&<button type="button" aria-pressed={overall} onClick={()=>showAll(true)}>
             {complete?'Resultat':'Ställning'}</button>}
         </div>
+        {(!overall||section.length===1||final?.done)&&<ArenaReplay key={heats.indexOf(replay)}
+          meet={meet} event={event} heat={replay} lanes={lanes}/>}
         {overall?<>{complete&&<Winners {...{people,event,rows}}/>}
+          {!event.relay&&section.length>1&&!final?.done&&<p>Välj ett avgjort heat ovan för att se det i 3D.</p>}
           <Results {...{people,me,meet,event,rows,final}} overall done qualifying={!!final&&!complete}/>
           {!!outside.length&&<details><summary>Övriga försökstider · {outside.length}</summary>
             <Results {...{people,me,meet,event}} rows={outside} overall done/>

@@ -64,8 +64,9 @@ function List({meets,coach,groups,people,create,open}){
     })}
     {coach&&<details className="km-guide"><summary>Så fungerar ett KM</summary>
       <p>Publicera grenprogrammet i Klubbrummet. Vid egen anmälan kan spelarna välja grenar fram tills du skapar heaten. Lagkapperna sätter du alltid ihop själv.</p>
-      <p>Seedningen utgår från tidigare KM-tider i samma bassänglängd. Saknas en tid används avatarens egenskaper. Egenskaperna uppdateras när simmaren öppnar Klubbrummet och låses för tävlingen när du skapar heaten. En simmare som lämnat Klubbrummet får ingen ny tid.</p>
+      <p>Seedningen utgår från tidigare KM-tider i samma bassänglängd. Saknas en tid används avatarens egenskaper. Egenskaperna uppdateras när simmaren öppnar Klubbrummet. När du skapar heaten sparas både egenskaperna och tävlingsutseendet för detta KM. En simmare som lämnat Klubbrummet får ingen ny tid.</p>
       <p>Explosivitet och starter hjälper sprintrar. Uthållighet, teknik och glid betyder mer på distans. Favoritsimsätt, tidigare spelstarter, vändningar och tävlingsdräkt påverkar också. En liten variation i dagsformen ingår.</p>
+      <p>Välj ett avgjort individuellt heat och tryck på Se heatet i 3D. Välj ett porträtt för att följa simmaren. Reprisen använder de sparade tiderna. Lagkapper visas i 2D.</p>
       <p>Spelresultaten påverkar aldrig riktiga tävlingstider eller anmälningar.</p>
     </details>}
   </>

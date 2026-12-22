@@ -112,7 +112,7 @@ export function Playback({lanes,people,event,individual=false,championship=false
   useEffect(()=>{if(tick===end)setPlaying(false)},[tick,end])
   return <>
     <div className="lc-line">
-      <span>{individual?'Simulering':'Repris'} · {lanes.length} {championship?'banor':individual?'simmare':'lag'}</span>
+      <span>{individual?'Simulering':championship?'Repris i 2D':'Repris'} · {lanes.length} {championship?'banor':individual?'simmare':'lag'}</span>
       <button type="button" onClick={()=>{
         if(tick===null||tick===end)setTick(0)
         setPlaying(!playing)

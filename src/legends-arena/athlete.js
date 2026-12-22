@@ -1,4 +1,7 @@
 import * as T from 'three'
+import { drawCapPrint } from '../legends-graphics/caps.js'
+import { skin as tones, hair, eyes } from '../legends-graphics/materials.js'
+import { designFor } from '../../shared/legends-outfit.js'
 import { vec,skeleton } from './skeleton.js'
 
 const pi=Math.PI
@@ -93,24 +96,12 @@ function profile(parent,mat,rows,shape){
     return v
   })
 }
-function capPrint(david){
-  return texture(512,256,(c,w,h)=>{
-    c.fillStyle=david?'#10152a':'#075be5'
-    c.fillRect(0,0,w,h)
-    if(david){
-      c.fillStyle='#ffcf21'
-      c.beginPath()
-      for(const [x,y] of [[264,20],[189,107],[224,107],[193,174],[290,81],[250,81]])c.lineTo(x,y)
-      c.closePath();c.fill()
-    }else{
-      c.fillStyle='#ffffff'
-      c.fillRect(0,94,w,50);c.fillRect(219,0,60,h)
-    }
-  })
-}
-function cap(parent,david){
+function cap(parent,id){
   const mat=material(0xffffff,0x677487)
-  mat.map=capPrint(david)
+  mat.map=texture(400,300,c=>{
+    c.scale(4,4)
+    drawCapPrint(c,id)
+  })
   const points=[],uv=[],index=[],n=48,rows=22
   // Crown with the temples cut above the ears.
   for(let i=0;i<=rows;i++)for(let j=0;j<=n;j++){
@@ -119,7 +110,7 @@ function cap(parent,david){
     const r=Math.sin(theta)
     const x=.132*Math.cos(theta),y=.115*r*Math.cos(a)+.003,z=.102*r*Math.sin(a)
     points.push(x,y,z)
-    uv.push(.5+(y-.008)/.33,(x+.035)/.175)
+    uv.push(.5+(y-.008)/.243,(x+.056)/.19)
     const k=i*(n+1)+j
     if(i<rows&&j<n)index.push(k,k+1,k+n+1,k+1,k+n+2,k+n+1)
   }
@@ -129,13 +120,38 @@ function cap(parent,david){
   geo.setIndex(index);geo.computeVertexNormals()
   mesh(parent,geo,mat)
 }
-function face(parent,david,skin,shade){
+// Tied or swept hair when a swimmer chooses no cap. Keep the volume
+// close to the skull so the outline clears the arms in streamline.
+function hairstyle(head,model){
+  const [shadow,color,shine]=hair[model.hairColor]
+  const base=material(shadow),locks=material(color,0x493438)
+  ellipsoid(head,base,[.091,.108,.099],[.049,.012,0])
+  ellipsoid(head,base,[.089,.061,.084],[.012,.052,0])
+  const curly=model.hair===2
+  for(let i=0;i<11;i++){
+    const a=pi*i/10
+    ellipsoid(head,locks,[curly?.044:.036,.069,.032],
+      [.063+.047*Math.sin(a),-.021+.011*Math.cos(a*4),.072*Math.cos(a)],[.19,-.45+.4*Math.cos(a),.33])
+  }
+  if(model.hair===0||model.hair===3){
+    ellipsoid(head,locks,[.061,.052,.059],[.086,.099,0])
+    ellipsoid(head,material(shine),[.044,.012,.046],[.078,.075,0])
+  }
+}
+function face(parent,model,skin,shade){
   const head=group(parent)
-  head.scale.setScalar(1.14)
+  head.scale.set(1.14,1.12,[1.06,1.12,1.08,1.09,1.16][model.avatar])
   const rim=material(0x071325),glass=material(0xffffff,0xcceeff),seal=material(0x9facbc)
-  glass.map=texture(128,128,c=>{
+  if(model.goggles)glass.map=texture(128,128,c=>{
     const g=c.createLinearGradient(36,5,76,108)
-    const palette=david?['#042c69','#197fff','#94ffff','#19ffca','#008b9e','#08234b']:['#4a0e44','#eb3852','#ffc332','#fff581','#ff741a','#a01f25']
+    const palette=[
+      null,
+      ['#042c69','#197fff','#94ffff','#19ffca','#008b9e','#08234b'],
+      ['#4a0e44','#eb3852','#ffc332','#fff581','#ff741a','#a01f25'],
+      ['#29075e','#843def','#f496ff','#ffeafb','#ff5cb6','#40087a'],
+      ['#081a55','#0075cf','#a6fcff','#14ed98','#008b8a','#052240'],
+      ['#102441','#738eaa','#d9f8ff','#a9bfd5','#4a6781','#182741'],
+    ][model.goggles]
     palette.forEach((v,i)=>g.addColorStop(i/5,v))
     c.fillStyle=g;c.fillRect(0,0,128,128)
     c.fillStyle='#ffffffa8';c.rotate(.35);c.fillRect(61,-32,7,150)
@@ -146,20 +162,29 @@ function face(parent,david,skin,shade){
     // Flatten the planes under the lenses.
     if(c<-.58)v.y-=.008*Math.sin((c+1)*pi/.42)
   })
-  cap(head,david)
+  if(model.cap)cap(head,model.cap)
+  else hairstyle(head,model)
   for(const s of [-1,1]){
     ellipsoid(head,skin,[.03,.021,.013],[-.039,.014,s*.086],[0,0,.2])
     ellipsoid(head,shade,[.018,.011,.005],[-.04,.011,s*.096])
-    const g=group(head)
-    g.position.set(.004,-.096,s*.045);g.rotation.x=-s*.32
-    ellipsoid(g,rim,[.031,.02,.044],[0,0,0])
-    ellipsoid(g,seal,[.026,.016,.042],[0,-.013,0])
-    ellipsoid(g,glass,[.023,.014,.039],[0,-.018,0])
-    curve(head,rim,.006,[[.005,-.078,s*.074],[.006,-.047,s*.095],[.01,.003,s*.104],[.019,.063,s*.09],[.036,.115,s*.018]])
-    curve(head,seal,.0028,[[.009,-.078,s*.074],[.012,-.047,s*.092],[.017,.003,s*.105],[.024,.063,s*.091],[.041,.114,s*.018]])
+    if(!model.goggles){
+      ellipsoid(head,material(0xfff9e9),[.01,.006,.02],[.002,-.096,s*.042],[-s*.37,0,0])
+      ellipsoid(head,material(eyes[model.eyes]),[.01,.006,.009],[.002,-.1,s*.041])
+      ellipsoid(head,rim,[.007,.004,.006],[.002,-.105,s*.041])
+      curve(head,shade,.004,[[.019,-.098,s*.02],[.024,-.093,s*.045],[.017,-.079,s*.064]])
+    }else{
+      const g=group(head)
+      g.position.set(.004,-.096,s*.045);g.rotation.x=-s*.32
+      ellipsoid(g,rim,[.031,.02,.044],[0,0,0])
+      ellipsoid(g,seal,[.026,.016,.042],[0,-.013,0])
+      ellipsoid(g,glass,[.023,.014,.039],[0,-.018,0])
+      curve(head,rim,.006,[[.005,-.078,s*.074],[.006,-.047,s*.095],[.01,.003,s*.104],[.019,.063,s*.09],[.036,.115,s*.018]])
+      curve(head,seal,.0028,[[.009,-.078,s*.074],[.012,-.047,s*.092],[.017,.003,s*.105],[.024,.063,s*.091],[.041,.114,s*.018]])
+      if(model.goggles===5)g.scale.set(.85,1,.91)
+    }
     curve(head,shade,.0025,[[-.048,-.107,s*.017],[-.044,-.111,s*.012],[-.044,-.114,s*.007]])
   }
-  curve(head,rim,.006,[[.005,-.116,-.02],[.006,-.12,0],[.005,-.116,.02]])
+  if(model.goggles)curve(head,rim,.006,[[.005,-.116,-.02],[.006,-.12,0],[.005,-.116,.02]])
   ellipsoid(head,skin,[.034,.018,.015],[-.022,-.099,0],[0,0,.41])
   ellipsoid(head,skin,[.012,.013,.018],[-.041,-.111,0])
   curve(head,shade,.003,[[-.07,-.099,-.029],[-.078,-.103,0],[-.07,-.099,.029]])
@@ -221,36 +246,70 @@ const legRows=[[.64,.063],[.73,.074],[.85,.065],[.96,.059],[1,.058],[1.12,.06],[
 const suitRows=[[-.27,.044],[-.19,.088],[-.08,.106,1.14],[.1,.107,1.16],[.27,.11,1.1],[.51,.101,1.08],
   [.7,.089],[.79,.08],[.795,.071]]
 
+function fabric(color,kit){
+  const mat=material(color,0x383c57)
+  if(kit.print==='plain')return mat
+  mat.color.set(0xffffff)
+  mat.map=texture(256,256,(c,w,h)=>{
+    c.fillStyle=color;c.fillRect(0,0,w,h)
+    c.lineWidth=kit.print==='bolt'?6:3;c.strokeStyle=kit.trim
+    c.globalAlpha=kit.print==='graphite'?.2:.72
+    for(let i=-1;i<4;i++){
+      c.beginPath()
+      for(let x=0;x<=w;x++){
+        const offset={bolt:x*.4-(x%84)*.89,wave:Math.sin(x*.04)*16,prism:Math.abs(x-128)*.64,
+          pixel:Math.floor(x/20)*11,graphite:x*.84}[kit.print]
+        c.lineTo(x,offset+i*82)
+      }
+      c.stroke()
+    }
+  })
+  mat.map.wrapS=T.RepeatWrapping
+  return mat
+}
+
 export function makeAthlete(scene,p){
-  const david=p.avatar===4
-  const skin=wetSkin(david?0xa4572e:0xffae72)
-  const shade=material(david?0x622816:0xb25536)
-  const shorts=material(david?0x081329:0x1042ae,0x383c57)
-  const accent=material(david?0x00d6ff:0xf0faff)
+  const {model,build,width:size}=p
+  const onePiece=p.avatar===0||p.avatar===2
+  const kit=designFor(model)
+  const [shadow,tone]=tones[model.skin]
+  const skin=wetSkin(tone)
+  const shade=material(shadow)
+  const shorts=fabric(kit.shorts,kit)
+  const accent=material(kit.trim)
   const torso=group(scene),legs=group(scene)
-  const size=david?1:.93
-  profile(torso,skin,[[-.09,.07,.092],[-.033,.116,.16],[.05,.119,.162],[.128,.107,.144],
+  const top=onePiece?fabric(kit.shirt,kit):skin
+  profile(torso,top,[[-.09,.07,.092],[-.033,.116,.16],[.05,.119,.162],[.128,.107,.144],
     [.205,.099,.134],[.278,.113,.149],[.363,.128,.173],[.432,.139,.191],[.5,.131,.205],
-    [.548,.115,.218],[.581,.094,.198],[.612,.078,.129],[.636,.067,.078],[.72,.062,.059],[.742,.028,.03]],
+    [.548,.115,.218],[.581,.094,.198],[.612,.078,.129],[.631,.068,.075]],
     (v,c,s)=>{
       const bell=(x,w)=>Math.exp(-((v.x-x)**2)/w)
       const pecs=bell(.468,.0045)*(.024-.027*Math.exp(-s*s*55))
       const abs=bell(.28,.019)*.007*Math.sin(v.x*79)*Math.exp(-s*s*5)
       const back=bell(.461,.01)*.016*(1-Math.exp(-s*s*30))
       v.y+=c<0?(pecs+abs)*c:back*c
-      v.z*=size
+      v.z*=size*(1+.07*(build?.shoulders??0)*bell(.514,.018))
     })
+  profile(torso,skin,[[.61,.064,.071],[.637,.067,.073],[.72,.062,.059],[.742,.028,.03]])
+  if(onePiece){
+    profile(torso,accent,[[.611,.079,.13*size],[.623,.073,.097*size]])
+    for(const side of [-1,1]){
+      curve(torso,accent,.007,[[.086,.038,side*.155],[.23,.035,side*.133*size],[.4,.046,side*.174*size],[.525,.08,side*.159*size]])
+      curve(torso,accent,.005,[[.13,-.086,side*.099*size],[.292,-.086,side*.106*size],[.455,-.108,side*.136*size],[.61,-.049,side*.094*size]])
+    }
+  }
   profile(torso,shorts,[[-.101,.065,.114],[-.049,.132,.178],[.01,.131,.173],[.09,.12,.158],[.119,.114,.152]])
   profile(torso,accent,[[.092,.122,.16],[.101,.12,.159]])
-  const moveHead=face(torso,david,skin,shade)
+  const moveHead=face(torso,model,skin,shade)
   const movers=[1,-1].map(side=>{
-    const moveArm=limb(torso,skin,armRows,size)
-    const moveLeg=limb(legs,skin,legRows,size)
-    const suit=limb(legs,shorts,suitRows,size)
-    const stripe=limb(legs,accent,[[.733,.087],[.769,.084]],size)
+    const moveArm=limb(torso,skin,armRows,size*(1+.11*(build?.arms??0)))
+    const moveLeg=limb(legs,skin,legRows,size*(1+.09*(build?.calves??0)))
+    const thigh=size*(1+.095*(build?.thighs??0))
+    const suit=limb(legs,shorts,suitRows,thigh)
+    const stripe=limb(legs,accent,[[.733,.087],[.769,.084]],thigh)
     const palm=hand(torso,skin,side),toe=foot(legs,skin)
     const seam=group(legs)
-    curve(seam,accent,.005,[[0,0,side*.1*size],[.106,-.027,side*.109*size],[.25,.004,side*.1*size],[.337,.012,side*.083*size]])
+    curve(seam,accent,.005,[[0,0,side*.1*thigh],[.106,-.027,side*.109*thigh],[.25,.004,side*.1*thigh],[.337,.012,side*.083*thigh]])
     return ({arm,leg})=>{
       const {shoulder,elbow,wrist,hand}=arm
       moveArm(shoulder,elbow,wrist,Z)
@@ -261,6 +320,7 @@ export function makeAthlete(scene,p){
       toe.position.copy(ankle);toe.quaternion.setFromUnitVectors(X,foot)
     }
   })
+  torso.scale.setScalar(p.size);legs.scale.setScalar(p.size)
   return time=>{
     const pose=skeleton(p,time)
     torso.position.copy(pose.center);torso.quaternion.copy(pose.trunk)

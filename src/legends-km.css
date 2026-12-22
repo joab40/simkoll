@@ -139,3 +139,27 @@
   .km-splits {font-size:12px;padding:8px;gap:4px}
   .km .km-pane .lc-line {font-size:13px}
 }
+
+.sc-game .km button.km-arena-open:not(.sl-race-button) {
+  display:flex; gap:13px; align-items:center; justify-content:flex-start; text-align:left;
+  min-height:70px; padding:12px 18px; border-radius:14px; color:white; border:1px solid #45d9ff;
+  background:linear-gradient(110deg,#082852 0%,#075195f7 50%,#08345c78),var(--arena) center 61%/cover;
+  box-shadow:inset 0 1px 5px #5feaff36,0 6px 16px #01112440; font-size:17px;
+}
+.km .km-arena-open svg { flex:none }
+.km .km-arena-open small { display:block; font-size:13px; color:#baf1ff; margin-top:3px; font-weight:600 }
+.km .km-arena-open b { color:#ffdf4a; margin-left:auto; font-size:24px }
+.sc-game .km button.km-arena-open:hover { filter:brightness(1.16) }
+.info-read-dialog.km-arena-dialog {
+  width:min(1220px,98vw,142dvh); max-width:98vw; max-height:97dvh;
+  background:#061932; color:#fff; border:1px solid #2478ad; overscroll-behavior:contain;
+}
+.km-arena-dialog .info-read-dialog-content { padding:0 }
+.km-arena-dialog .info-read-dialog-content > header { margin:0; padding:10px 16px; align-items:center; flex-wrap:nowrap }
+.km-arena-dialog .info-read-dialog-content > header h2 { color:white; font-size:clamp(16px,2vw,21px); overflow-wrap:anywhere; margin:3px 0 0 }
+.km-arena-dialog .info-read-dialog-content > header .eyebrow { color:#89eaff; font-size:11px; letter-spacing:.08em }
+.km-arena-dialog .info-read-dialog-content > header button { padding:9px 14px; min-height:38px; background:#0b3258; color:white; border-color:#306790 }
+.km-arena-dialog .arena3d { border:0; border-radius:0 }
+@media (orientation:landscape) and (max-height:620px) {
+  .info-read-dialog.km-arena-dialog { width:95vw }
+}

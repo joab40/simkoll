@@ -120,29 +120,50 @@
 .arena3d button:hover { filter: brightness(1.14); border-color: var(--ar-cyan) }
 .arena3d :is(button,input,select):focus-visible { outline: 3px solid #91faff; outline-offset: 2px }
 .arena3d input[type=range] { appearance: auto; accent-color: var(--ar-cyan); cursor: pointer; display: block; padding: 0; margin: .55em 0 0; background: none; width: 100%; min-height: 26px; border: 0; box-shadow: none }
-.arena3d .ar-lanes { display: grid; grid-template-columns: repeat(2,1fr); gap: .88em; margin-top: .9em }
-.arena3d .ar-lane { display: flex; align-items: center; padding: .57em .86em; gap: 1.5em; border-radius: 10px; background: #102b49; border: 1px solid #21486c }
-.arena3d .ar-lane strong { display: flex; align-items: center; gap: .64em; margin-right: auto; font-size: 1.1em }
-.arena3d .ar-lane i { display: grid; place-items: center; background: #061125; color: var(--ar-gold); width: 1.83em; height: 1.64em; border-radius: 6px; border: 1px solid #886d26 }
-.arena3d .ar-lane[data-lane="5"] i { background: #1056b5; border-color: #619aff; color: white }
-.arena3d .ar-lane span { color: #b7d4ee; font-size: .9em }
-.arena3d .ar-lane b { display: inline-block; color: white; text-align: right; width: 3.35em; font-size: 1.12em }
+.arena3d .ar-caption { text-align:center; font-size:.8em; color:#98c6e8; margin:.6em 0 }
+.arena3d .ar-lanes { display:grid; grid-template-columns:repeat(auto-fit,minmax(158px,1fr)); gap:.5em }
+.arena3d .ar-lanes.ar-many { grid-template-columns:repeat(4,minmax(0,1fr)) }
+.arena3d .ar-lane {
+  display:flex; justify-content:flex-start; align-items:center; gap:.68em; min-width:0; padding:.46em .58em;
+  text-align:left; background:linear-gradient(130deg,#10375f,#0a2343); border-color:#285781;
+}
+.arena3d .ar-lane[aria-pressed=true] { border-color:#56edff; background:linear-gradient(130deg,#0c699d,#0a3667); box-shadow:0 0 9px #39e9ff3b }
+.arena3d .ar-portrait { position:relative; flex:none; width:2.56em; height:2.56em; border:1px solid #4382bf; background:#0d4376; border-radius:50% }
+.arena3d .ar-portrait canvas { display:block; width:100%; height:100%; border-radius:50% }
+.arena3d .ar-portrait i, .arena3d .ar-marker, .arena3d .ar-tracking b {
+  position:absolute; color:#07203c; background:var(--ar-gold); font-size:.78em; font-weight:900;
+  border-radius:5px; width:1.55em; line-height:1.46; text-align:center; bottom:-.27em; left:-.3em;
+}
+.arena3d .ar-id { display:grid; gap:.24em; min-width:0; flex:1 }
+.arena3d .ar-id strong { white-space:nowrap; text-overflow:ellipsis; overflow:hidden; font-size:1.02em }
+.arena3d .ar-id span { display:flex; align-items:center; gap:.36em; font-weight:500; color:#bdd9f3; font-size:.78em; flex-wrap:wrap }
+.arena3d .ar-id b { color:#9cf4ff; font-weight:750 }
+.arena3d .ar-marker { transform:translate(-50%,-50%); bottom:auto; font-size:clamp(10px,1.55cqw,20px); font-style:italic; box-shadow:0 2px 6px #00163599; pointer-events:none }
+.arena3d .ar-tracking { position:absolute; bottom:5%; left:3%; background:#051932e8; font-weight:750; font-size:clamp(13px,1.8cqw,22px); padding:.36em .9em .36em .5em; border-radius:7px; color:white }
+.arena3d .ar-tracking b { position:static; display:inline-block; margin-right:.6em; font-size:1em }
+.arena3d .ar-win { max-width:96%; white-space:normal; overflow-wrap:anywhere; width:max-content }
+.arena-picker { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px; margin-bottom:12px }
+.arena-picker > div:first-child { display:grid; gap:1px }
+.arena-picker b { font-size:1.25rem }
+.arena-picker span { color:var(--muted); font-size:.87rem }
+.arena-picker [role=group] { display:flex; gap:4px; background:#092447; padding:4px; border-radius:13px }
+.arena-picker button { background:none; border:0; border-radius:9px; color:#c0e8ff; cursor:pointer; padding:11px 16px; font-weight:800 }
+.arena-picker [aria-pressed=true] { background:#1262a3; color:white; box-shadow:inset 0 0 0 1px #49d9ff }
 .arena3d .ar-error { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 10px; text-align: center; padding: 12px; font-size: clamp(14px,1.6cqw,19px) }
 
 @container (max-width: 865px) {
   .arena3d .ar-toolbar { flex-wrap: wrap }
   .arena3d .ar-play { margin-right: auto; min-height: 42px }
-  .arena3d .ar-cameras { order: 4; width: 100%; display: grid; grid-template-columns: repeat(5,1fr) }
+  .arena3d .ar-cameras { order: 4; width: 100%; display: grid; grid-template-columns: repeat(3,1fr) }
   .arena3d .ar-cameras button { padding: .5em .1em; white-space: normal }
-  .arena3d .ar-lane { gap: .55em }
+  .arena3d .ar-lane { gap:.6em }
 }
 @container (max-width: 615px) {
   .arena3d .ar-screen { aspect-ratio: 1.5 }
-  .arena3d .ar-lanes { grid-template-columns: 1fr; gap: .4em; margin-top: .52em }
+  .arena3d .ar-lanes, .arena3d .ar-lanes.ar-many { grid-template-columns:repeat(2,minmax(0,1fr));gap:.36em }
   .arena3d .ar-chapters { flex-wrap: wrap; justify-content: center }
   .arena3d .ar-chapters button { min-height: 36px; padding: .4em .62em; flex-grow: 1 }
   .arena3d .ar-cameras button { min-height: 44px; font-size: 11px; line-height: 1.25 }
-  .arena3d .ar-lane span { font-size: .93em; margin-left: .5em }
   .arena3d .ar-lane { padding: .5em .74em }
   .arena3d .ar-play { min-width: 0 }
 }
@@ -151,11 +172,32 @@
   .arena3d.ar-full .ar-screen { height: auto; aspect-ratio: 1.32 }
 }
 @media (max-height: 650px) and (orientation: landscape) {
-  .arena3d.ar-full .ar-lanes, .arena3d.ar-full .ar-chapters { display: none }
+  .arena3d.ar-full .ar-lanes, .arena3d.ar-full .ar-caption, .arena3d.ar-full .ar-chapters { display: none }
   .arena3d.ar-full .ar-desk { font-size: 12px; padding: 4px 8px }
   .arena3d.ar-full .ar-cameras { display: flex; width: auto; order: 0; gap: 0 }
   .arena3d.ar-full .ar-cameras button { padding: .25em .48em; min-height: 32px; white-space: nowrap }
   .arena3d.ar-full .ar-play { min-width: 0; margin: 0 }
   .arena3d.ar-full input[type=range] { margin: 0; min-height: 22px }
   .arena3d.ar-full .ar-toolbar { gap: 3px }
+}
+
+/* The native dialog also has a title bar. Keep camera selection and all
+   lane buttons within reach without covering the finish. */
+@media (min-width:750px) and (min-height:621px) {
+  .km-arena-dialog .arena3d:not(.ar-full) .ar-screen {
+    max-height:calc(97dvh - 294px);
+  }
+  .km-arena-dialog .arena3d:not(.ar-full):has(.ar-many) .ar-screen {
+    max-height:calc(97dvh - 355px);
+  }
+  .km-arena-dialog .arena3d:not(.ar-full) .ar-desk { font-size:14px; padding:8px 14px 12px }
+  .km-arena-dialog .arena3d:not(.ar-full) .ar-lanes:not(.ar-many) { grid-template-columns:repeat(auto-fit,minmax(135px,1fr)) }
+  .km-arena-dialog .arena3d:not(.ar-full) .ar-caption { margin:5px 0 }
+}
+@container (min-width:720px) and (max-width:865px) {
+  .arena3d .ar-cameras { display:flex; width:auto; order:0; margin:auto }
+  .arena3d .ar-cameras button { padding: .5em .7em }
+}
+@media (max-height:650px) and (orientation:landscape) {
+  .arena3d.ar-full .ar-lanes.ar-many { display:none }
 }

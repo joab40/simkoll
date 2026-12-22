@@ -1,22 +1,70 @@
-import { swimRace } from '../../shared/legends-km-engine.js'
-import { presets, initial } from '../../shared/legends-player.js'
+import { swimRace, eventLabel, lengthsFor } from '../../shared/legends-km-engine.js'
+import { presets, initial, options, strokeName } from '../../shared/legends-player.js'
 
-// The studio uses the KM clock, including reaction in the first split. Seeking
-// and switching cameras evaluate the same two performances, never a new roll.
+export const intro=-4.4
+// Lane numbers live in pool space. Empty lanes (DNS or hidden athletes)
+// stay empty, even when the visible field contains a single swimmer.
+const laneZ=(lane,count)=>((count+1)/2-lane)*2.5
+function swimmer(p,pool,count,strokes){
+  const marks=[]
+  let total=0
+  for(const time of p.times)marks.push((total+=time)/100)
+  const {avatar}=p.model
+  const breadth=(p.growth?.width??1)/(p.growth?.height??1)
+  const size=1+((p.model.size??2)-2)*.034+(p.model.build===3?.025:0)+((p.growth?.height??1)-1)*.52
+  const width=[.87,.94,.85,.91,1][avatar]*[1,1.02,.985,.975][p.model.build]*breadth
+  const shoulder=.196*width*(1+.07*(p.build?.shoulders??0))
+  const tempo=p.tempo??Math.max(.7,Math.min(1.12,.93*pool*strokes.length*60/p.total+.02*(p.lane%3)))
+  return {...p,avatar,size,width,shoulder,pool,strokes,marks,z:laneZ(p.lane,count),split:marks[0],finish:p.total/100,
+    reaction:p.reactions[0]/100,tempo}
+}
+
+export function raceField(swimmers,event,pool,lanes,round,partial=false){
+  const sorted=[...swimmers].sort((a,b)=>a.total-b.total||a.lane-b.lane)
+  const winner=sorted[0],finish=sorted.at(-1).finish
+  const firstTurn=Math.min(...swimmers.map(p=>p.split))
+  const chapters=[[intro,'Presentation'],[-1.55,'Start'],[.89,winner.strokes[0]==='backstroke'?'Ryggstart':'Dyk'],
+    [4.3,strokeName(winner.strokes[0])]]
+  if(winner.marks.length===2)chapters.push([firstTurn-1.07,'Vändning'],[firstTurn+.28,'Frånskjut'])
+  else if(winner.marks.length>2){
+    const step=Math.ceil(winner.marks.length/4)
+    for(let i=step;i<winner.marks.length;i+=step)chapters.push([winner.marks[i-1]-1,i*pool+' m'])
+  }
+  chapters.push([winner.finish-2.7,'Målgång'])
+  return {swimmers,sorted,winner,finish,end:finish+3,chapters,pool,lanes,round,partial,
+    event:eventLabel(event),distance:event.distance,back:winner.strokes[0]==='backstroke'}
+}
+
+// Input is the same visibility-filtered lane list as the 2D replay. There
+// is no call to the simulator, no new randomness and no results write.
+export function raceFromHeat({lanes,event,pool,laneCount,round,partial}){
+  const strokes=lengthsFor(event,pool)
+  const swimmers=lanes.map(row=>{
+    const {model,nickname,build,growth}=row.swimmers[0]
+    return swimmer({model,name:nickname,build,growth,lane:row.lane,times:row.times,
+      total:row.total,reactions:row.reactions},pool,laneCount,strokes)
+  }).sort((a,b)=>a.lane-b.lane)
+  return raceField(swimmers,event,pool,laneCount,round,partial)
+}
+
+// Fixed studio examples are independent of real meets.
 const event={stroke:'freestyle',distance:50,relay:false}
 const entries=[
-  {name:'David',avatar:4,lane:4,z:1.25,tempo:1.04,skills:{strength:88,power:94,endurance:53,start:86,turn:54,technique:62,line:57}},
-  {name:'Leo',avatar:1,lane:5,z:-1.25,tempo:1.063,skills:{strength:72,power:72,endurance:82,start:68,turn:93,technique:82,line:86}},
+  {avatar:4,lane:4,tempo:1.04,skills:{strength:88,power:94,endurance:53,start:86,turn:54,technique:62,line:57}},
+  {avatar:1,lane:5,tempo:1.063,skills:{strength:72,power:72,endurance:82,start:68,turn:93,technique:82,line:86}},
+  {avatar:0,lane:3,skills:{strength:70,power:81,endurance:89,start:92,turn:70,technique:75,line:72}},
+  {avatar:2,lane:6,skills:{strength:64,power:71,endurance:94,start:74,turn:86,technique:79,line:91}},
+  {avatar:3,lane:2,skills:{strength:86,power:68,endurance:80,start:84,turn:72,technique:64,line:75}},
 ]
-export const swimmers=entries.map(p=>{
-  const model={...initial,...presets[p.avatar],raceSuit:1,favoriteStroke:'freestyle'}
-  const {times,reactions,total}=swimRace(event,25,[{...p,model}],()=>.5)
-  return {...p,model,times,total,split:times[0]/100,finish:total/100,reaction:reactions[0]/100}
+const examples=entries.map(p=>{
+  const model={...initial,...presets[p.avatar],raceSuit:1,favoriteStroke:'freestyle',
+    cap:[3,13,12,4,14][p.avatar],goggles:[1,2,3,5,4][p.avatar],position:1}
+  const timing=swimRace(event,25,[{...p,model}],()=>.5)
+  return swimmer({...p,...timing,model,name:options.avatar[p.avatar]},25,8,['freestyle','freestyle'])
 })
-export const winner=swimmers.reduce((a,b)=>a.total<b.total?a:b)
-export const intro=-4.4
-export const finish=Math.max(...swimmers.map(p=>p.finish))
-export const end=finish+3
+export const duel=raceField(examples.slice(0,2),event,25,8,'Final')
+export const studio=raceField([...examples].sort((a,b)=>a.lane-b.lane),event,25,8,'Final')
+export const {swimmers,winner,finish,end,chapters}=duel
 export const turn=swimmers[0].split
 export const clamp=x=>Math.min(1,Math.max(0,x))
 export const mix=(a,b,t)=>a+(b-a)*t
@@ -38,77 +86,122 @@ export function track(t,frames){
   })
 }
 
+const back=stroke=>stroke==='backstroke'
+const tumble=(stroke,next)=>stroke===next && (back(stroke)||stroke==='freestyle')
+export function lengthAt(p,t){
+  const next=p.marks.findIndex(at=>at>t)
+  return next<0?p.marks.length-1:next
+}
+// Cut to a different athlete on the free-swimming part of each length.
+// Use a single clock for the cuts so seeking always selects the same lane.
+export function cameraSwimmer(race,mode,t){
+  const {swimmers,winner}=race
+  const picked=swimmers.find(p=>p.lane===mode)
+  if(picked)return picked
+  const i=lengthAt(winner,t),into=t-(winner.marks[i-1]??0)
+  if(mode==='wide'||t>=winner.finish-4.5||t>=winner.marks[i]-3.7)return winner
+  if(i>0&&into<5.4)return winner
+  const offset=Math.max(0,Math.floor((into-3)/6))
+  return swimmers[(Math.floor((swimmers.length-1)/2)+i+offset)%swimmers.length]
+}
 export function phaseAt(p,t){
   if(t< -1.6)return 'Presentation'
   if(t<0)return 'På era platser'
   if(t<p.reaction)return 'Startsignal'
-  if(t<p.reaction+.84)return 'Dyk'
-  if(t<3.45)return 'Undervatten'
-  if(t<p.split-1.1)return 'Frisim'
-  if(t<p.split)return 'Voltvändning'
-  if(t<p.split+.55)return 'Frånskjut'
-  if(t<p.split+2.65)return 'Undervatten'
-  if(t<p.finish-3)return 'Frisim'
-  return t<p.finish?'Upplopp':'I mål'
+  if(t<p.reaction+.84)return back(p.strokes[0])?'Ryggstart':'Dyk'
+  if(t<p.reaction+2.8)return 'Undervatten'
+  if(t>=p.finish)return 'I mål'
+  const i=lengthAt(p,t)
+  if(i && t<p.marks[i-1]+2.65)return t<p.marks[i-1]+.55?'Frånskjut':'Undervatten'
+  if(t>p.finish-3)return 'Upplopp'
+  if(t>=p.marks[i]-1.1)return tumble(p.strokes[i],p.strokes[i+1])?'Voltvändning':'Vändning'
+  return strokeName(p.strokes[i])
 }
 
+// Evaluate each length in local coordinates, mirroring it at alternate
+// walls. The dive, push-off and finish keep their physical dimensions in
+// either pool. Only the free swimming portion stretches to fit the split.
 export function motion(p,t){
-  const launch=t-p.reaction,flip=t-p.split,done=t-p.finish
-  const returning=flip>=0
+  const i=lengthAt(p,t),stroke=p.strokes[i]
+  const launch=t-p.reaction,done=t-p.finish
+  const since=i?t-p.marks[i-1]:launch
+  const until=p.marks[i]-t
+  const last=i===p.marks.length-1
+  const returning=i%2===1,dir=returning?-1:1
   const set=ramp(t,-1.85,-.56)
-  let x,y,pitch,roll=0,fold=0
-  // Local axes point along the spine, out of the back and to the right.
-  // Positions are in metres, with water at y=0 and the walls at x=0 and x=25.
-  if(launch<0){
-    x=mix(-.27,-.408,set)
+  const wall=i&&since<until?since:last?-Infinity:-until
+  const flip=i&&since<until?tumble(p.strokes[i-1],stroke)?since:Infinity:
+    tumble(stroke,p.strokes[i+1])?-until:-Infinity
+  const openTurn=i>0&&!tumble(p.strokes[i-1],stroke)
+  const touch=last||!tumble(stroke,p.strokes[i+1])
+  const backStart=!i&&back(stroke)
+  const from=i?openTurn?6.24:7.27:7.62
+  const out=touch?.52:1.15
+  const into=p.pool-(touch?2.15:1.95)
+  let distance,y,pitch,roll=back(stroke)?-Math.PI:0,fold=0
+  if(backStart&&launch<2.8){
+    ;[distance,y,pitch]=track(launch,[
+      [-2,.64,-.42,2.1],[-.65,.45,-.293,1.8],[0,.45,-.293,1.8],
+      [.19,.76,-.065,.97],[.38,1.41,.25,.13],[.67,2.23,.19,-.22],
+      [1.1,3.54,-.54,-.34],[1.68,5.1,-.73,.09],[2.8,7.62,-.17,.095],
+    ])
+  }else if(launch<0){
+    distance=mix(-.27,-.408,set)
     y=mix(1.69,1.42,set)+.006*Math.sin(5*t)*(1-set)
     pitch=mix(1.52,-.72,set)
   }else if(launch<2.8){
-    ;[x,y,pitch]=track(launch,[
+    ;[distance,y,pitch]=track(launch,[
       [0,-.408,1.42,-.72],[.17,.08,1.47,-.28],[.31,.73,1.42,-.09],
       [.53,1.72,1.14,-.27],[.78,2.77,.33,-.46],[1.02,3.55,-.33,-.39],
       [1.46,4.7,-.83,-.06],[1.9,5.72,-.72,.17],[2.5,7.02,-.35,.17],[2.8,7.62,-.17,.095],
     ])
-  }else if(flip< -1.15){
-    x=mix(7.62,23.05,(launch-2.8)/(p.split-1.15-p.reaction-2.8))
+  }else if(since<2.8){
+    if(openTurn){
+      ;[distance,y,pitch]=track(since,[[0,1.303,-.125,Math.PI-.065],[.2,.96,-.27,2.42],
+        [.43,.64,-.43,1.32],[.66,.68,-.54,.21],[1.01,1.71,-.68,.04],
+        [1.6,3.58,-.61,.14],[2.8,from,-.135,.064]])
+      fold=ramp(since,.035,.43)*(1-ramp(since,.61,.92))
+      const startRoll=back(p.strokes[i-1])?0:-Math.PI
+      roll=mix(startRoll,roll,ramp(since,.22,.93))
+    }else{
+      ;[distance,y,pitch]=track(since,[
+        [0,.555,-.48,0],[.22,.94,-.57,.14],[.5,1.86,-.71,.15],
+        [1.2,3.87,-.78,.07],[1.8,5.26,-.61,.14],[2.5,6.7,-.25,.16],[2.8,from,-.135,.064],
+      ])
+      fold=1-ramp(since,0,.235)
+      roll=mix(-Math.PI,roll,ramp(since,.1,1.02))
+    }
+  }else if(until>out){
+    distance=mix(from,into,(since-2.8)/(since+until-out-2.8))
     y=mix(-.17,-.135,ramp(launch,2.8,3.24))
     pitch=mix(.095,.064,ramp(launch,2.8,3.24))
-  }else if(!returning){
-    ;[x,y,pitch]=track(flip,[
-      [-1.15,23.05,-.135,.064],[-.81,23.64,-.14,-.09],[-.59,24,-.18,-.71],
-      [-.4,24.21,-.205,-1.66],[-.18,24.37,-.34,-2.76],[0,24.445,-.48,-Math.PI],
+  }else if(!touch){
+    let gap
+    ;[gap,y,pitch]=track(-until,[
+      [-1.15,1.95,-.135,.064],[-.81,1.36,-.14,-.09],[-.59,1,-.18,-.71],
+      [-.4,.79,-.205,-1.66],[-.18,.63,-.34,-2.76],[0,.555,-.48,-Math.PI],
     ])
-    fold=ramp(flip,-.74,-.32)
-  }else if(flip<2.8){
-    ;[x,y,pitch]=track(flip,[
-      [0,24.445,-.48,0],[.22,24.06,-.57,.14],[.5,23.14,-.71,.15],
-      [1.2,21.13,-.78,.07],[1.8,19.74,-.61,.14],[2.5,18.3,-.25,.16],[2.8,17.73,-.135,.064],
-    ])
-    fold=1-ramp(flip,0,.235)
-    roll=-Math.PI*(1-ramp(flip,.1,1.02))
-  }else if(done<-.52){
-    x=mix(17.73,2.15,(flip-2.8)/(p.finish-.52-p.split-2.8))
-    y=-.135
-    pitch=.064
+    distance=p.pool-gap
+    fold=ramp(-until,-.74,-.32)
   }else{
-    ;[x,y,pitch]=track(done,[[-.52,2.15,-.135,.064],[0,1.303,-.125,.065],[.2,1.075,-.255,.32],
+    let gap
+    ;[gap,y,pitch]=track(-until,[[-.52,2.15,-.135,.064],[0,1.303,-.125,.065],[.2,1.075,-.255,.32],
       [.59,.67,-.455,1.05],[1,.54,-.48,1.41],[1.6,.59,-.44,1.39],[3,.57,-.46,1.38]])
+    distance=p.pool-gap
   }
-  const clock=(returning?flip-2.05:launch-(p.avatar===1?2.055:2.18))*p.tempo
-  const swim=returning?ramp(flip,1.95,2.75)*(1-ramp(done,-.69,-.21)):
-    ramp(launch,2.1,2.98)*(1-ramp(flip,-1.16,-.71))
-  const breath=swim*ramp(Math.cos((clock-.596)*Math.PI),.56,.98)
-  roll+=swim*.54*Math.cos((clock-.12)*2*Math.PI)
+  if(back(stroke))roll*=1-ramp(flip,-1.68,-.87)*(flip<0?1:0)-ramp(done,.07,.87)
+  const tempo=p.tempo*({breaststroke:.69,butterfly:.82,backstroke:.9}[stroke]||1)
+  const clock=(since-(i?2.05:p.avatar===1?2.055:2.18))*tempo
+  const swim=ramp(since,i?1.95:2.1,i?2.75:2.98)*(1-ramp(-until,touch?-.69:-1.16,touch?-.21:-.71))
+  const breath=swim*(back(stroke)?0:stroke==='freestyle'?ramp(Math.cos((clock-.596)*Math.PI),.56,.98):
+    ramp(Math.cos((clock-.4)*2*Math.PI),-.23,.94))
+  if(stroke==='freestyle'||back(stroke))roll+=swim*.54*Math.cos((clock-.12)*2*Math.PI)
   y+=swim*(.013*Math.sin(clock*4*Math.PI)+.066*breath)
   pitch+=swim*.041+.084*breath
-  const dolphin=returning?ramp(flip,.46,.91)*(1-ramp(flip,1.93,2.72)):
-    ramp(launch,1.02,1.37)*(1-ramp(launch,2.15,2.96))
-  const kick=Math.sin(t*12+p.lane)
-  pitch+=dolphin*kick*.085
-  return {x,y,z:p.z,pitch,roll,set,fold,launch,flip,done,returning,swim,breath,clock,tempo:p.tempo,dolphin}
+  const dolphin=stroke==='breaststroke'?0:ramp(since,i?.46:1.02,i?.91:1.37)*(1-ramp(since,i?1.93:2.15,i?2.72:2.96))
+  pitch+=dolphin*Math.sin(t*12+p.lane)*.085
+  if(stroke==='butterfly')pitch+=swim*.15*Math.sin(clock*4*Math.PI-.51)
+  return {x:returning?p.pool-distance:distance,y,z:p.z,pitch,roll,set,fold,launch,flip,done,
+    returning,swim,breath,clock,tempo,dolphin,dir,stroke,backStart,wall,until,since,
+    distance,gap:p.pool-distance,openTurn,touch,index:i,previous:p.strokes[i-1]}
 }
-
-export const chapters=[
-  [intro,'Presentation'],[-1.55,'Start'],[.89,'Dyk'],[4.3,'Frisim'],
-  [turn-1.07,'Vändning'],[turn+.28,'Frånskjut'],[finish-2.7,'Målgång'],
-]

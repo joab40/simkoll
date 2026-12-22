@@ -100,6 +100,7 @@ export const FEATURE_FAQ = [
     'Välj Starter för att öva starten på 25 m. Tryck på Starta övning och tryck igen när markören är mitt i det gröna fältet. Under Mitt lag ser du de tre datorsimmarna som simmar med dig.',
     'I lagkappen på 4 × 25 m ska du trycka när markören är mitt i det gröna fältet. Tajma först starten och sedan de tre växlingarna. Försök komma under 60 sekunder. Du kan välja Lugnare tempo före loppet.',
     'Ändra min simmare öppnar avataren igen. Byt utrustning i Simväskan och välj Spara ändringar. Din simmare och dina första uppdrag sparas på ditt Simkoll-konto. Rekorden för start och lagkapp sparas per gren och tempo i webbläsaren. De simulerade tiderna påverkar varken tävlingsresultat eller poäng i Simkoll.',
+    'Vill du se ett lopp från klubbmästerskapet? Öppna KM i Klubbrummet och välj ett avgjort individuellt heat. Tryck på Se heatet i 3D. Välj en simmares porträtt för att följa banan eller välj Översikt för att se hela startfältet.',
   ] },
   { id:'swim-legends-academy', section:'games', question:'Hur tränar jag starter och glid i Startakademin?', answer:[
     'Öppna Startakademin i Simhallen eller Träningscenter. I Startjakten trycker du på Hoppa! och sedan igen när vinkelmätaren är i grönt. I Glidmästaren håller du in knappen och släpper i grönt.',

@@ -57,7 +57,9 @@ function number(i){
   })
 }
 
-export function buildHall(scene,onChange){
+export function buildHall(scene,onChange,{pool,lanes}){
+  const mid=pool/2,edge=lanes*1.25
+  const span=pool+11,sections=pool===50?4:2
   scene.background=new T.Color(0x9bdcff)
   scene.fog=new T.FogExp2(0x88c8ff,.017)
   scene.add(new T.HemisphereLight(0xfffaff,0x68bded,1.79))
@@ -69,18 +71,20 @@ export function buildHall(scene,onChange){
   const shade=shadow()
   const dummy=new T.Object3D()
   const bins=new Map()
+  const roof=[],flags=[]
+  let overhead=false
   function instance(id,color,pos,scale,rot=[0,0,0]){
     if(!bins.has(id))bins.set(id,[])
     dummy.position.set(...pos);dummy.scale.set(...scale);dummy.rotation.set(...rot)
     dummy.updateMatrix()
     bins.get(id).push([color,dummy.matrix.clone()])
   }
-  const box=(color,x,y,z,w,h,d,r)=>instance('box',color,[x,y,z],[w,h,d],r)
+  const box=(color,x,y,z,w,h,d,r)=>instance(overhead?'roof':'box',color,[x,y,z],[w,h,d],r)
   const sky=new T.TextureLoader().load(standUrl,onChange)
   sky.colorSpace=T.SRGBColorSpace
   sky.anisotropy=4
   const sweden=flag(),title=banner('SWIM LEGENDS'),club=banner('SIMKOLL')
-  const boardNumbers=Array.from({length:8},(_,i)=>number(i+1))
+  const boardNumbers=Array.from({length:lanes},(_,i)=>number(i+1))
   const tile=tiles()
   function panel(map,x,y,z,w,h,ry=0,rx=0,repeat=false,color=0xffffff){
     const g=new T.PlaneGeometry(w,h)
@@ -92,18 +96,18 @@ export function buildHall(scene,onChange){
     o.position.set(x,y,z);o.rotation.set(rx,ry,0);scene.add(o)
     return o
   }
-  panel(tile,12.5,-2.36,0,25.1,20.1,0,-pi/2,true)
+  panel(tile,mid,-2.36,0,pool+.1,edge*2+.1,0,-pi/2,true)
   for(const s of [-1,1]){
-    panel(tile,12.5,-1.06,10*s,25,2.6,s>0?pi:0,0,true,0x7bbfea)
-    panel(tile,12.5+s*12.5,-1.06,0,20,2.6,-s*pi/2,0,true)
-    box(white,12.5,.1,10.06*s,25,.1,.17)
-    box(steel,12.5,-.05,10.3*s,36,.37,.45)
-    box(0xcae2fc,12.5,.04,11.67*s,25,.18,2.95)
-    box(steel,12.5,.07,12.38*s,25,.159,.05)
-    panel(tile,12.5+s*15.3,.14,0,5.6,26.5,0,-pi/2,true,0xd4e5fd)
-    box(navy,12.5+s*12.53,.036,0,.1,.193,20)
-    for(let lane=1;lane<=8;lane++){
-      const z=11.25-lane*2.5,x=12.5+s*12.5
+    panel(tile,mid,-1.06,edge*s,pool,2.6,s>0?pi:0,0,true,0x7bbfea)
+    panel(tile,mid+s*mid,-1.06,0,edge*2,2.6,-s*pi/2,0,true)
+    box(white,mid,.1,(edge+.06)*s,pool,.1,.17)
+    box(steel,mid,-.05,(edge+.3)*s,span,.37,.45)
+    box(0xcae2fc,mid,.04,(edge+13.25)*.5*s,pool,.18,13.25-edge)
+    box(steel,mid,.07,12.38*s,pool,.159,.05)
+    panel(tile,mid+s*(mid+2.8),.14,0,5.6,26.5,0,-pi/2,true,0xd4e5fd)
+    box(navy,mid+s*(mid+.03),.036,0,.1,.193,edge*2)
+    for(let lane=1;lane<=lanes;lane++){
+      const z=edge+1.25-lane*2.5,x=mid+s*mid
       box(navy,x-s*.007,-1.25,z,.012,2.15,.225)
       box(navy,x-s*.012,-.79,z,.01,.215,.91)
       box(navy,x-s*2,-2.352,z,.25,.012,1.23)
@@ -119,38 +123,39 @@ export function buildHall(scene,onChange){
       for(const dz of [-.21,.21])box(navy,x-s*.027,.42,z+dz,.032,.44,.025)
     }
     // End wall, windows, suspended pennants and deck rail.
-    box(navy,12.5+s*18.15,5,0,.2,11,28)
-    const end=panel(sky,12.5+s*18,4.87,0,38,9.76,-s*pi/2)
+    box(navy,mid+s*(mid+5.65),5,0,.2,11,28)
+    const end=panel(sky,mid+s*(mid+5.5),4.87,0,38,9.76,-s*pi/2)
     const uv=end.geometry.attributes.uv
     for(let i=0;i<4;i++)uv.setY(i,.418+.582*uv.getY(i))
-    for(let j=-13;j<=13;j+=4.5)box(0x244671,12.5+s*17.88,5,j,.23,10,.095)
-    box(navy,12.5+s*17.87,.33,0,.24,.68,26)
-    for(let j=-12;j<=12;j+=4)panel(title,12.5+s*17.68,.74,j,3.8,.89,-s*pi/2)
-    const fx=12.5+s*7.5
-    box(navy,fx,2.66,0,.014,.014,21)
+    for(let j=-13;j<=13;j+=4.5)box(0x244671,mid+s*(mid+5.38),5,j,.23,10,.095)
+    box(navy,mid+s*(mid+5.37),.33,0,.24,.68,26)
+    for(let j=-12;j<=12;j+=4)panel(title,mid+s*(mid+5.18),.74,j,3.8,.89,-s*pi/2)
+    const fx=mid+s*(mid-5)
+    instance('cord',navy,[fx,2.66,0],[.014,.014,21])
     for(let i=0;i<42;i++)instance('flag',i%2?blue:white,[fx,2.485,i*.5-10.25],[.008,.35,.47],[pi,0,0])
     // Spectator gallery and decorated fascia.
-    for(let i=0;i<2;i++)panel(sky,3.5+i*18,3.34,s*13.2,18.002,6.17,s>0?pi:0)
-    box(0x0b2548,12.5,8,s*13.2,36,3.52,.17)
-    panel(tile,12.5,.257,s*12.97,36,.52,s>0?pi:0,0,true,0x3984d8)
-    box(white,12.5,.56,s*13,36,.091,.18)
-    for(let j=0;j<9;j++){
+    for(let i=0;i<sections;i++)panel(sky,-5.5+(i+.5)*span/sections,3.34,s*13.2,span/sections+.002,6.17,s>0?pi:0)
+    box(0x0b2548,mid,8,s*13.2,span,3.52,.17)
+    panel(tile,mid,.257,s*12.97,span,.52,s>0?pi:0,0,true,0x3984d8)
+    box(white,mid,.56,s*13,span,.091,.18)
+    for(let j=0;j<Math.floor(span/4);j++){
       panel([title,sweden,club][j%3],j*4-3.5,.74,s*12.89,3.83,.81,s>0?pi:0)
     }
   }
-  for(let i=0;i<8;i++)box(navy,12.5,-2.355,8.75-2.5*i,21,.012,.234)
-  for(let i=0;i<=8;i++){
-    const z=10-2.5*i
-    box(navy,12.5,.01,z,25,.024,.024)
-    for(let j=0;j<200;j++){
+  for(let i=0;i<lanes;i++)box(navy,mid,-2.355,edge-1.25-2.5*i,pool-4,.012,.234)
+  for(let i=0;i<=lanes;i++){
+    const z=edge-2.5*i
+    box(navy,mid,.01,z,pool,.024,.024)
+    for(let j=0;j<pool*8;j++){
       const x=(j+.5)/8
-      const color=j<40||j>=160?0xf42837:Math.floor(j/6)%2?yellow:0x0657c7
+      const color=j<40||j>=pool*8-40?0xf42837:Math.floor(j/6)%2?yellow:0x0657c7
       instance('float',color,[x,.025+.003*Math.sin(j),z],[.078,.119,.078],[0,0,pi/2])
       instance('float',color,[x,.025+.003*Math.sin(j),z],[.086,.03,.086],[0,0,pi/2])
     }
   }
-  box(0x0b2548,12.5,10,0,37,.2,37)
-  for(let x=-5;x<31;x+=3.5){
+  overhead=true
+  box(0x0b2548,mid,10,0,span+1,.2,37)
+  for(let x=-5;x<pool+6;x+=3.5){
     for(let i=0;i<2;i++)box(0x142c4b,x,8.5+i*1.12,0,.18,.17,36)
     for(let i=0;i<23;i++)box(0x274470,x,9.065,i*1.55-17,.1,.1,1.92,[i%2?.63:-.63,0,0])
     for(let z=-12;z<=12;z+=6){
@@ -166,5 +171,11 @@ export function buildHall(scene,onChange){
     const inst=new T.InstancedMesh(geometry,mat,items.length)
     items.forEach(([color,m],i)=>{inst.setMatrixAt(i,m);inst.setColorAt(i,new T.Color(color))})
     scene.add(inst)
+    if(id==='roof'||id==='lamp')roof.push(inst)
+    if(id==='cord'||id==='flag')flags.push(inst)
+  }
+  return camera=>{
+    roof.forEach(obj=>{obj.visible=camera.position.y<7.8})
+    flags.forEach(obj=>{obj.visible=camera.position.y<2.48})
   }
 }

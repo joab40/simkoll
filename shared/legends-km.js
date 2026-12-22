@@ -56,8 +56,23 @@ export function personalEntry(meet,me,choices){
   return {...meet,events}
 }
 
-// Snapshot game attributes at seeding. No real results, gear inventory or
-// health data are persisted on the start list. Club exits still cause DNS.
+// The roster has already applied the competition outfit. Keep only the look,
+// never a nickname, profile ID, inventory or diary in the race snapshot.
+function raceLook({model,build,growth}){
+  const {outfits,...kit}=model
+  return {model:kit,...(build&&growth?{build,growth}:{})}
+}
+
+// Only apply a snapshot to a member who is still visible. Older KMs use
+// today's outfit, and opting out of sharing growth also affects replays.
+export function dressedForMeet(people,meet){
+  return people.map(person=>{
+    const look=meet.lineup?.[person.id]?.look
+    if(!look)return person
+    return {...person,model:look.model,build:person.build&&look.build,growth:person.growth&&look.growth}
+  })
+}
+
 export function seedMeet(meet,people,history={}){
   checkKm(meet.status==='open')
   const ids=participants(meet)
@@ -70,7 +85,7 @@ export function seedMeet(meet,people,history={}){
       experience[stroke]=(experience[stroke]||0)+(records[p.id]?.starts||0)
     }
     const {favoriteStroke,raceSuit}=p.model
-    lineup[p.id]={id:p.id,model:{favoriteStroke,raceSuit},level:p.level,skills:p.skills,experience}
+    lineup[p.id]={id:p.id,model:{favoriteStroke,raceSuit},look:raceLook(p),level:p.level,skills:p.skills,experience}
   }
   checkKm(Object.keys(lineup).length===ids.size,'En simmare har lämnat Klubbrummet. Öppna utkastet igen och justera startlistan.')
   const heats=seedProgramme(meet,Object.values(lineup),history)

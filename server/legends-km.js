@@ -2,7 +2,7 @@ import { supabaseRequest } from './supabase.js'
 import { analyticsRows } from './analytics-rows.js'
 import { roster } from './legends-club.js'
 import { moduleAllowsGroup,trainingGroupId } from '../shared/club-modules.js'
-import { checkKm,kmSettings,mergeRecords,personalEntry,runMeet,seedMeet } from '../shared/legends-km.js'
+import { checkKm,dressedForMeet,kmSettings,mergeRecords,personalEntry,runMeet,seedMeet } from '../shared/legends-km.js'
 
 const table='swim_legends_championships?'
 const summary='id,title,venue,meet_date,pool,lanes,format,entry_mode,status,revision,group_ids'
@@ -125,10 +125,14 @@ export async function championships({setting,betaGroupId,invited,body,profile,fi
       'Tävlingen är inte tillgänglig.',404)
     return current
   }
+  function present(meet){
+    const members=meet.status==='draft'?data.people:data.people.filter(p=>meet.group_ids.includes(p.group))
+    return {...data,people:dressedForMeet(members,meet),meet:visible(meet,members,coach)}
+  }
   const current=creating?null:await load()
   if(current){
-    if(action==='km-get')return {...data,meet:visible(current,people,coach)}
-    if(action==='km-enter')return {...data,meet:visible(await enter(current,body,me,load),people,false)}
+    if(action==='km-get')return present(current)
+    if(action==='km-enter')return present(await enter(current,body,me,load))
     checkKm(current.revision===body.revision)
   }
   let values
@@ -165,5 +169,5 @@ export async function championships({setting,betaGroupId,invited,body,profile,fi
     default:checkKm(false,'Okänd åtgärd.',400)
   }
   const next=await commit(current,values)
-  return {...data,meet:visible(next,people,coach)}
+  return present(next)
 }

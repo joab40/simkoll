@@ -46,7 +46,8 @@ uniform sampler2D frame,depth,ripples;
 uniform mat4 invViewProj;
 uniform vec3 eye;
 uniform float time;
-uniform vec4 laneA,laneB;
+uniform vec4 lanes[8];
+uniform float pool,edge;
 vec3 world(vec2 uv) {
   vec4 p=invViewProj*vec4(uv*2.-1.,texture2D(depth,uv).r*2.-1.,1.);
   return p.xyz/p.w;
@@ -74,12 +75,13 @@ void main(){
   vec3 ray=normalize(p-eye);
   float dy=abs(ray.y)<.0001?.0001:ray.y;
   vec2 q=eye.xz-ray.xz*(eye.y/dy);
-  vec3 w=wake(q,laneA)+wake(q,laneB);
+  int lane=int(clamp(floor((edge-q.y)/2.5),0.,7.));
+  vec3 w=wake(q,lanes[lane]);
   vec3 n=shimmer(q);
   float level=(n.x*.046+w.x*.04)*smoothstep(.012,.22,abs(dy));
   vec3 color=texture2D(frame,coord).rgb;
   float d=distance(eye,p);
-  if(eye.y>=0. && p.y<level && ray.y<0. && q.x>-.06 && q.x<25.06 && abs(q.y)<10.08){
+  if(eye.y>=0. && p.y<level && ray.y<0. && q.x>-.06 && q.x<pool+.06 && abs(q.y)<edge+.08){
     float len=abs(eye.y/dy);
     float path=max(0.,d-len);
     vec3 normal=normalize(vec3(n.x*.25+w.x*.22,1.,n.y*.23+w.y*.2));
@@ -136,14 +138,15 @@ void main(){
   #include <colorspace_fragment>
 }`
 
-export function waterPass(){
+export function waterPass(race){
   const scene=new T.Scene(),camera=new T.Camera()
   const target=new T.WebGLRenderTarget(1,1,{depthTexture:new T.DepthTexture(1,1),samples:2})
   const ripples=rippleMap()
   const uniforms={
     frame:{value:target.texture},depth:{value:target.depthTexture},eye:{value:new T.Vector3()},
     invViewProj:{value:new T.Matrix4()},time:{value:0},ripples:{value:ripples},
-    laneA:{value:new T.Vector4()},laneB:{value:new T.Vector4()},
+    lanes:{value:Array.from({length:8},()=>new T.Vector4(0,0,0,0))},
+    pool:{value:race.pool},edge:{value:race.lanes*1.25},
   }
   const material=new T.ShaderMaterial({vertexShader,fragmentShader,uniforms,depthTest:false,depthWrite:false})
   const quad=new T.Mesh(new T.PlaneGeometry(2,2),material)
@@ -158,7 +161,7 @@ export function waterPass(){
       uniforms.eye.value.copy(cam.position)
       uniforms.invViewProj.value.multiplyMatrices(cam.matrixWorld,cam.projectionMatrixInverse)
       uniforms.time.value=time
-      poses.forEach(({m},i)=>uniforms[i?'laneB':'laneA'].value.set(m.x,m.returning?-1:1,m.z,m.swim+.45*m.dolphin))
+      poses.forEach(({m},i)=>uniforms.lanes.value[race.swimmers[i].lane-1].set(m.x,m.dir,m.z,m.swim+.45*m.dolphin))
       renderer.render(scene,camera)
     },
     dispose(){ripples.dispose();target.dispose();material.dispose();quad.geometry.dispose()},
@@ -167,7 +170,7 @@ export function waterPass(){
 
 // Deterministic ballistic spray and trailing bubbles. No stateful simulation
 // to drift when the coach pauses or scrubs back across the wall.
-export function spray(scene,lane){
+export function spray(scene,lane,pool){
   const count=1590,positions=new T.BufferAttribute(new Float32Array(count*3),3)
   const random=randomSequence(53+lane)
   const drops=Array.from({length:count},()=>Array.from({length:6},random))
@@ -194,24 +197,24 @@ export function spray(scene,lane){
   return (pose,t,height)=>{
     const {m,limbs,center,trunk}=pose
     const dir=m.returning?-1:1
-    const hands=limbs.map(({arm})=>arm.tip.clone().applyQuaternion(trunk).add(center))
+    const hands=limbs.map(({arm})=>arm.tip.clone().multiplyScalar(pose.scale).applyQuaternion(trunk).add(center))
     mat.uniforms.scale.value=height
     drops.forEach(([offset,u,v,s,h,k],i)=>{
       const age=((t+6)*1.72+offset)%1
       const dive=m.launch-.685-offset*.364
-      const splash=dive>0&&dive<.65
+      const splash=!m.backStart&&dive>0&&dive<.65
       const a=splash?dive:age*.49
       const hand=hands[i%2]
       const entry=i<191&&Math.abs(hand.y)<.105&&m.swim>.1
-      const turn=m.flip>-.65&&m.flip<.22
-      const bubble=m.y<-.31&&!splash&&m.done<0&&!turn
+      const turn=m.wall>-.65&&m.wall<.22
+      const bubble=m.launch>0&&m.y<-.31&&!splash&&m.done<0&&!turn
       let x=m.x-dir*(.76+age*1.13),y=.011,z=m.z+(s-.5)*.37
       let speed=.55+2.03*u*u
       if(splash){
         x=3.12+u*.88
         speed=1.2+v*2.7
       }else if(turn){
-        x=24.35-.6*u;speed=2*v
+        x=(m.wall<0?dir:-dir)>0?pool-.65-.6*u:.65+.6*u;speed=2*v
       }else if(bubble){
         x=m.x-dir*(age*2+.6)
         y=m.y+.32*age

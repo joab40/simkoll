@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { kmTime } from '../shared/legends-km-engine.js'
-import { intro, end, finish, swimmers, phaseAt, chapters, winner } from './legends-arena/race.js'
-import { buildScene, cameras } from './legends-arena/scene.js'
+import { Illustration } from './legends-illustration.jsx'
+import { intro, duel, studio, raceFromHeat, phaseAt, lengthAt, cameraSwimmer } from './legends-arena/race.js'
+import { buildScene } from './legends-arena/scene.js'
 import './legends-arena.css'
 
 const openingShot = 5.38
@@ -18,13 +19,37 @@ function Icon({name}) {
   </svg>
 }
 
-function Lanes({time}) {
-  return <div className="ar-lanes">
-    {swimmers.map(p=><div key={p.name} className="ar-lane" data-lane={p.lane}>
-      <strong><i aria-label={'Bana '+p.lane}>{p.lane}</i>{p.name}</strong>
-      <span>25 m <b>{kmTime(time>=p.split?p.times[0]:null)}</b></span>
-      <span>50 m <b>{kmTime(time>=p.finish?p.total:null)}</b></span>
-    </div>)}
+function Lanes({time,race,camera,switchTo}){
+  return <div className={'ar-lanes'+(race.swimmers.length>5?' ar-many':'')} aria-label="Följ en simmare">
+    {race.swimmers.map(p=>{
+      const selected=camera===p.lane
+      const done=time>=p.finish
+      const place=1+race.sorted.findIndex(a=>a.total===p.total)
+      const i=lengthAt(p,time)
+      const label=done?(race.partial?'I mål':place+' · Mål'):time<0?'Bana '+p.lane:
+        !i?'Reaktion':i*p.pool+' m'
+      const result=done?p.total:i?Math.round(p.marks[i-1]*100):time>=p.reaction?p.reactions[0]:null
+      return <button type="button" className="ar-lane" key={p.lane} aria-pressed={selected}
+        aria-label={'Följ '+p.name+' på bana '+p.lane} title={selected?'Till TV-kameran':'Följ '+p.name}
+        onClick={()=>switchTo(selected?'tv':p.lane)}>
+        <span className="ar-portrait"><Illustration model={p.model} view="face"/><i>{p.lane}</i></span>
+        <span className="ar-id"><strong>{p.name}</strong>
+          <span>{label}{result!=null&&<b>{kmTime(result)}</b>}</span>
+        </span>
+      </button>
+    })}
+  </div>
+}
+
+function Winner({race}){
+  const {winner,sorted,partial}=race
+  const tied=sorted.filter(p=>p.total===winner.total)
+  const shared=tied.length>1
+  const gap=sorted[1]&&!shared&&((sorted[1].total-winner.total)/100).toFixed(2).replace('.',',')
+  return <div className="ar-win" role="status">
+    <small>{partial?'Synliga banor':shared?'Delad seger':sorted.length>1?'Heatsegrare':'I mål'} · {shared?'Banor '+tied.map(p=>p.lane).join(', '):'Bana '+winner.lane}</small>
+    <strong>{tied.length>2?tied.length+' simmare':shared?tied.map(p=>p.name).join(' & '):winner.name} <b>{kmTime(winner.total)}</b></strong>
+    {gap&&!partial&&<span>{gap} s före {sorted[1].name}</span>}
   </div>
 }
 
@@ -52,7 +77,26 @@ function useScreen(root) {
   return [full,toggle]
 }
 
-export default function ArenaStudio() {
+export default function ArenaStudio({heat}){
+  const [duo,setDuo]=useState(false)
+  const [official]=useState(()=>heat?raceFromHeat(heat):null)
+  if(official)return <Player race={official}/>
+  return <>
+    <div className="arena-picker">
+      <div><b>Arenastudio</b><span>Testlopp · 50 m frisim · 25 m</span></div>
+      <div role="group" aria-label="Startfält">
+        <button type="button" aria-pressed={!duo} onClick={()=>setDuo(false)}>Alla fem</button>
+        <button type="button" aria-pressed={duo} onClick={()=>setDuo(true)}>David mot Leo</button>
+      </div>
+    </div>
+    <Player key={String(duo)} race={duo?duel:studio}/>
+  </>
+}
+
+const cameras=[['tv','TV-kamera'],['under','Under vatten'],['wide','Översikt']]
+function Player({race}) {
+  const {swimmers,finish,end,chapters}=race
+  const markers=useRef([])
   const root=useRef(null)
   const canvas=useRef(null)
   const [full,toggleFull]=useScreen(root)
@@ -80,7 +124,7 @@ export default function ArenaStudio() {
     node.addEventListener('webglcontextlost',fail)
     document.addEventListener('visibilitychange',hide)
     try{
-      engine.current=buildScene(node,redraw)
+      engine.current=buildScene(node,redraw,race,markers.current)
       observer.observe(node)
       redraw()
     }catch{ fail() }
@@ -92,7 +136,7 @@ export default function ArenaStudio() {
       engine.current?.dispose()
       engine.current=null
     }
-  },[retry])
+  },[retry,race])
 
   useEffect(()=>{
     if(!playing||failed)return
@@ -109,7 +153,7 @@ export default function ArenaStudio() {
     }
     id=requestAnimationFrame(tick)
     return ()=>cancelAnimationFrame(id)
-  },[playing,speed,failed])
+  },[playing,speed,failed,end])
 
   function seek(t,play=false){
     setPoster(false)
@@ -129,27 +173,28 @@ export default function ArenaStudio() {
   }
 
   const clock=kmTime(Math.max(0,Math.floor(Math.min(time,finish)*100+.00001)))
-  const follow=camera==='leo'?swimmers[1]:swimmers[0]
+  const follow=cameraSwimmer(race,camera,time)
   const phase=phaseAt(follow,time)
-  const gap=Math.max(...swimmers.map(p=>p.total))-winner.total
+  const focused=typeof camera==='number'
+  const raceName=race.event+' · '+race.round
+  const readout=poster?race.pool+' m':clock.includes(':')?clock:'00:'+clock
   return <section ref={root} className={'arena3d'+(full?' ar-full':'')} aria-label="Arenastudio">
     <div className="ar-screen">
-      <canvas key={retry} ref={canvas} aria-label="50 m frisim i 25-metersbassäng. David på bana 4 mot Leo på bana 5."/>
+      <canvas key={retry} ref={canvas} aria-label={raceName+'. '+swimmers.map(p=>p.name+' på bana '+p.lane).join(', ')}/>
       {failed?<div className="ar-error" role="alert">
         <b>3D-vyn kunde inte visas</b>
         <span>Kontrollera att WebGL 2 är aktiverat i webbläsaren.</span>
         <button type="button" onClick={()=>{setFailed(false);setRetry(v=>v+1)}}>Försök igen</button>
         {full&&<button type="button" onClick={toggleFull}>Avsluta helskärm</button>}
       </div>:<>
-        <div className="ar-brand"><b>Swim Legends</b><span>KM &nbsp;·&nbsp; 50 m frisim &nbsp;·&nbsp; Final</span></div>
-        <div className="ar-clock"><b>{poster?'25 m':'00:'+clock}</b><span>{poster?'Kortbana':phase}</span></div>
-        {time<0&&<div className="ar-ready">{time< -1.6?'David mot Leo':'På era platser'}</div>}
+        {swimmers.map((p,i)=><span key={p.lane} aria-hidden="true" className="ar-marker" ref={el=>{markers.current[i]=el}}>{p.lane}</span>)}
+        <div className="ar-brand"><b>Swim Legends</b><span>{raceName}</span></div>
+        <div className="ar-clock"><b>{readout}</b><span>{poster?race.pool===25?'Kortbana':'Långbana':phase}</span></div>
+        {time<0&&<div className="ar-ready">{time< -1.6?(race===duel?'David mot Leo':race.event):'På era platser'}</div>}
+        {time<finish&&(focused||camera==='under'||camera==='tv'&&time>=1.68)&&
+          <div className="ar-tracking"><b>{follow.lane}</b>{follow.name}</div>}
         {time>=0&&time<.48&&<div className="ar-ready">Start!</div>}
-        {time>=finish&&<div className="ar-win" role="status">
-          <small>Vinnare · Bana {winner.lane}</small>
-          <strong>{winner.name} <b>{kmTime(winner.total)}</b></strong>
-          <span>{(gap/100).toFixed(2).replace('.',',')} s före {swimmers.find(p=>p!==winner).name}</span>
-        </div>}
+        {time>=finish&&<Winner race={race}/>}
       </>}
     </div>
     {!failed&&<div className="ar-desk">
@@ -162,17 +207,18 @@ export default function ArenaStudio() {
           {cameras.map(([id,label])=><button type="button" key={id} aria-pressed={camera===id} onClick={()=>switchTo(id)}>{label}</button>)}
         </div>
         <select value={speed} aria-label="Uppspelningshastighet" onChange={e=>setSpeed(Number(e.target.value))}>
-          {[.25,.5,1,2].map(rate=><option key={rate} value={rate}>{String(rate).replace('.',',')}×</option>)}
+          {(race.distance>100?[.25,.5,1,2,5,10,20]:[.25,.5,1,2]).map(rate=><option key={rate} value={rate}>{String(rate).replace('.',',')}×</option>)}
         </select>
         <button className="ar-zoom" type="button" onClick={toggleFull} aria-label={full?'Avsluta helskärm':'Helskärm'}><Icon name={full?'exit':'full'}/></button>
       </div>
       <input type="range" min={intro} max={end} step=".01" aria-label="Spola i loppet" aria-valuetext={poster?'Före start':phase+' · '+clock}
         value={poster?intro:time} onChange={e=>seek(Number(e.target.value))} />
       <div className="ar-chapters" role="group" aria-label="Hoppa till">
-        {chapters.map(([t,label],i)=><button type="button" key={label} onClick={()=>seek(t,playing)}
+        {chapters.map(([t,label],i)=><button type="button" key={t} onClick={()=>seek(t,playing)}
           aria-current={!poster&&time>=t&&time<(chapters[i+1]?.[0]??Infinity)?'step':undefined}>{label}</button>)}
       </div>
-      <Lanes time={poster?intro:time}/>
+      <div className="ar-caption">{race.partial?'Endast synliga banor visas · ':''}Välj en simmare för att följa banan</div>
+      <Lanes {...{race,camera,switchTo}} time={poster?intro:time}/>
     </div>}
   </section>
 }

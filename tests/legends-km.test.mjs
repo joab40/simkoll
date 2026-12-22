@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises'
 import { initial,presets } from '../shared/legends-player.js'
 import { distribute,newTeam } from '../shared/legends-club.js'
 import { eventChoices,eventCode,kmTime,lengthsFor,placings,swimRace } from '../shared/legends-km-engine.js'
-import { kmSettings,mergeRecords,personalEntry,runMeet,seedMeet } from '../shared/legends-km.js'
+import { dressedForMeet,kmSettings,mergeRecords,personalEntry,runMeet,seedMeet } from '../shared/legends-km.js'
 
 const ids=Array.from({length:10},(_,i)=>'10000000-0000-4000-8000-'+String(i+1).padStart(12,'0'))
 const key=i=>ids[i].replace(/^1/,'2')
@@ -90,6 +90,23 @@ test('KM seeds by pool PB, locks skills, creates finals once and skips withdrawn
   assert.deepEqual(direct.heats.map(h=>h.entries.length),[2,3,4])
 })
 
+test('KM freezes the competition look only, honours growth opt-out and handles pre-arena lineups',()=>{
+  const member={...people[0],nickname:'Visible',profileId:'private',build:{arms:.3},growth:{height:1.04,width:1.08},
+    model:{...people[0].model,cap:13,outfits:[null,null,null]}}
+  const meet=seedMeet(configure(),[member,...people.slice(1)])
+  const look=meet.lineup[member.id].look
+  assert.equal(look.model.cap,13)
+  assert.doesNotMatch(JSON.stringify(look),/nickname|private|profileId|outfits|level|skills/)
+  const changed={...people[0],nickname:'New name'}
+  const [runner]=dressedForMeet([changed],meet)
+  assert.equal(runner.nickname,'New name')
+  assert.equal(runner.model.cap,13)
+  assert.equal(runner.growth,undefined)
+  assert.equal(runner.build,undefined)
+  assert.deepEqual(dressedForMeet([],meet),[])
+  assert.equal(dressedForMeet([changed],{lineup:{[changed.id]:{}}})[0],changed)
+})
+
 test('KM API restricts access, hides drafts and private stats, and commits an official swim only once',async t=>{
   process.env.SUPABASE_URL='https://km.invalid'
   process.env.SUPABASE_SECRET_KEY='km-fixture'
@@ -171,7 +188,9 @@ test('KM API restricts access, hides drafts and private stats, and commits an of
   assert.equal((await play('km-enter',{id,revision:2,previous:[0],choices:[0]})).code,409)
   assert.equal((await play('km-enter',{id,revision:1,previous:[],choices:[0]})).code,409)
   assert.equal((await call(coach,'km-seed',{id,revision:2})).code,409)
+  players[3].model={...players[3].model,cap:13}
   assert.equal((await call(coach,'km-seed',{id,revision:4})).code,200)
+  players[3].model={...players[3].model,cap:6}
   assert.equal((await play('km-enter',{id,revision:5,choices:[0]})).code,409)
   const run=()=>call(coach,'km-race',{id,revision:5,index:0,all:true,heats:[{total:1}]})
   const attempts=await Promise.all([run(),run()])
@@ -181,6 +200,8 @@ test('KM API restricts access, hides drafts and private stats, and commits an of
   assert.equal((await call(coach,'km-reopen',{id,revision:6})).code,409)
   const view=await play('km-get',{id})
   assert.equal(view.code,200)
+  assert.equal(view.data.people.find(p=>p.id===key(3)).model.cap,13)
+  assert.equal(view.data.people.some(p=>p.id===key(9)),false)
   assert.equal(view.data.meet.heats[0].entries[0].total,stored.heats[0].entries[0].total)
   assert.doesNotMatch(JSON.stringify(view.data),/profileId|10000000-|lineup|skills|gainz|records|Player 9/)
   assert.ok(!JSON.stringify(view.data).includes(key(9)))
