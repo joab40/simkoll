@@ -113,8 +113,17 @@ benen som står kvar på bassängkanten. Minispelen har egna rörelser och anvä
 `proportions.js` kombinerar avatarens storlek och kroppsform. Storlek
 saknas på äldre konton och visas då som M. Både grundbild och rörelse
 skalas kring fötterna i helfigur. Beskärningar och lager för animering
-använder originalmåtten. Eventuell tillväxt kan senare justera skalan i
-`avatarScale` utan att skriva över simmarens val eller ändra Gainz.
+använder originalmåtten. I Utvecklingsstudion läggs en extra
+skala för tillväxt ovanpå avatarens valda proportioner, med samma fästpunkt
+och ett fast kamerautsnitt för hela tidslinjen.
+
+`development.js` simulerar upp till 24 månader med fyra likadana veckor per
+månad. Simenergin delas proportionellt mellan sprint, distans och teknik.
+Gym och landträning har var sin energipott. Finjustering påverkar bara
+utseendet. Karriärnivåerna och egenskaperna gäller endast i studion.
+Tränarens lokala lag läses vid start. Inget skrivs till spelkonton.
+Kör `node --test tests/legends-development.test.mjs` för att kontrollera
+tillväxt, träningsmix och poäng.
 
 Animationsstudion läser en kopia av tränarens lokala lag när den öppnas.
 Ändringarna stannar i förhandsvisningen. Jämför kan visa grundbilden med

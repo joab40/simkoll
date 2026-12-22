@@ -28,7 +28,7 @@ export const clips = {
   cheer: {
     title:'Firande', detail:'Två snabba segergester', seconds:3, preview:.34, blinks:[.14,.47,.86],
     keys:[rest,[.09,26,-14,-44,.12,.6,1,-7,2],[.15,32,65,57,0,1,8,-17,4],
-      [.21,79,167,168,0,1,3,-9,3],[.315,161,172,174,0,1,-30,20,-7],
+      [.22,79,167,168,0,1,3,-9,3],[.315,161,172,174,0,1,-30,20,-7],
       [.39,153,176,179,0,1,-25,14,-4],[.49,92,181,186,0,1,-6,-8,3],
       [.61,158,176,174,0,1,-26,17,-6],[.71,149,174,177,0,1,-23,10,-4],
       [.81,66,150,149,0,.96,-5,-3,1],[.91,28,21,32,.25,.3,5,-6,2],end],
@@ -135,7 +135,7 @@ export function poseAt(id,time,build=baseBuild,model={avatar:1}) {
   function arm(side) {
     const active=both || side===near
     const reach=active ? ease(clamp((upper-45)/142)) : 0
-    const raisedSpan=(l1+l2)*.24+20
+    const raisedSpan=(l1+l2)*.24+26
     const index=side===1?1:0
     const shoulder={
       x:chest.x+side*mix(rig.span[index]+width*15+3*breath,raisedSpan,reach),

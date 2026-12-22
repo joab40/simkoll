@@ -124,6 +124,22 @@ test('Adjustment reaches the correct temple and the elbow bends towards the view
   }
 })
 
+test('A clenched fist retains palm length and the open hand extends well beyond the wrist',()=>{
+  for(const preset of presets){
+    const active=(id,t)=>poseAt(id,t,baseBuild,preset).arms[1]
+    const fist=active('cheer',.315),wave=active('wave',.4)
+    assert.equal(fist.fist,1)
+    assert.ok(distance(fist.wrist,fist.tip)>=85)
+    assert.ok(distance(fist.wrist,fist.tip)>.6*distance(wave.wrist,wave.tip))
+    assert.ok(distance(wave.wrist,wave.tip)>130)
+    assert.ok(fist.handPose.width*fist.width>1)
+  }
+  for(const arm of poseAt('idle',0,baseBuild,presets[4]).arms){
+    assert.ok(Math.max(...arm.handPose.fingers.map(finger=>finger[3]))>=120)
+    assert.ok(distance(arm.wrist,arm.tip)>110)
+  }
+})
+
 test('Fingers stay ordered as the hand opens, bends and closes on every swimmer',()=>{
   for(const preset of presets)for(const [id,clip] of Object.entries(clips)){
     const frames=clip.seconds*fps

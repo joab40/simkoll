@@ -241,7 +241,7 @@
 .motion-list button[aria-pressed=true] b { color:var(--ice); }
 .motion-camera { margin-top:auto; padding-top:14px; border-top:1px solid var(--line); }
 .motion-camera h3 { display:flex; gap:8px; align-items:center; margin-bottom:11px; font-size:15px; }
-.motion-camera button { flex:1; }
+.motion-camera button { flex:1; padding-inline:5px; }
 .motion-sidebar > small { font-size:12px; color:#aecbe5; text-align:center; }
 .motion-body { display:grid; gap:12px; }
 .motion-body h3 { margin:0; font-size:15px; }

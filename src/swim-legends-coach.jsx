@@ -11,6 +11,7 @@ const LegendsAvatar = deferredPanel(() => import('./legends-avatar.jsx'), 'Hämt
 const LeoPrototype = deferredPanel(() => import('./legends-leo.jsx'), 'Hämtar Leo…')
 const DavidPrototype = deferredPanel(() => import('./legends-david.jsx'), 'Hämtar David…')
 const AnimationStudio = deferredPanel(() => import('./legends-animation.jsx'), 'Hämtar Animationsstudion…')
+const DevelopmentStudio = deferredPanel(() => import('./legends-development.jsx'), 'Hämtar Utvecklingsstudion…')
 const NovaPrototype = deferredPanel(() => import('./legends-nova.jsx'), 'Hämtar Nova…')
 
 async function compress(file) {
@@ -360,10 +361,10 @@ export default function SwimLegendsCoach({ code, groups, profiles = [], setting,
     : 'Endast tränarvy'
   return <section className="legends-coach">
     <div className="coach-module-heading period-heading"><div><CoachTitle moduleKey="legends" /></div>
-      {['nova','leo','david','animation'].includes(view) ? <b>Endast tränarvy</b> : saved && <b>{view !== 'poll' ? betaStatus : saved.published ? 'Publicerad' : 'Dold för simmarna'}</b>}
+      {['nova','leo','david','animation','development'].includes(view) ? <b>Endast tränarvy</b> : saved && <b>{view !== 'poll' ? betaStatus : saved.published ? 'Publicerad' : 'Dold för simmarna'}</b>}
     </div>
     <div className="sl-mode" role="group" aria-label="Välj vy i Swim Legends">
-      {Object.entries({poll:'Omröstning', studio:'Avatarstudio', animation:'Animationsstudio', nova:'Nova · Prototyp', leo:'Leo · Prototyp', david:'David · Prototyp', game:'Swim Legends Test', settings:'Inställningar'}).map(([id,label]) =>
+      {Object.entries({poll:'Omröstning', studio:'Avatarstudio', animation:'Animationsstudio', development:'Utvecklingsstudio', nova:'Nova · Prototyp', leo:'Leo · Prototyp', david:'David · Prototyp', game:'Swim Legends Test', settings:'Inställningar'}).map(([id,label]) =>
         <button key={id} type="button" aria-pressed={view===id} onClick={() => {
           if (id==='studio') setVisited(true)
           setView(id)
@@ -380,6 +381,7 @@ export default function SwimLegendsCoach({ code, groups, profiles = [], setting,
     {view==='leo' && <LeoPrototype />}
     {view==='david' && <DavidPrototype />}
     {view==='animation' && <AnimationStudio key={accountId} accountId={accountId} />}
+    {view==='development' && <DevelopmentStudio key={accountId} accountId={accountId} />}
     {view==='game' && <LegendsCareer key={accountId} accountId={accountId} />}
     <div className="legends-columns" hidden={view!=='poll'}>
       <div>

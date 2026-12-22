@@ -1,5 +1,5 @@
 import { kitFor } from '../../../shared/legends-outfit.js'
-import { fitSwimmer } from '../proportions.js'
+import { fitSwimmer, scaleAt } from '../proportions.js'
 import { drawFabricPattern } from '../leo/fabric.js'
 import { fittings, poolside } from '../leo/render.js'
 import { tools } from '../nova/render.js'
@@ -142,28 +142,35 @@ export function animationArtist(paint,model) {
   const actor={model,kit,texture,head:makeHead(paint,model,profile.neck),
     palette:materials(model),print:shirtPrint(kit),dots:screen(texture.getContext('2d'))}
   let source
-  return (canvas,{id,time,build,zoom=0,rig=false,reference=false,cover,thumbnail=false,view,lineup=false})=>{
+  return (canvas,{id,time,build,zoom=0,rig=false,reference=false,cover,thumbnail=false,view,lineup=false,growth})=>{
     const pose=poseAt(id,time,build,model)
     const c=canvas.getContext('2d')
     const {width,height}=canvas
-    const top={idle:-55,glasses:-55,wave:-90,cheer:-232,streamline:-260}[id]
+    const top={idle:-55,glasses:-55,wave:-90,cheer:-232,streamline:-285}[id]
     const [x,y,size]=fittings[model.avatar].face
     const bottom=model.fins?1572:1556
     // Hold the camera still for the entire clip, including the widest frame.
     const extra=lineup || model.avatar===4?180:0
-    const span={idle:716,glasses:805+extra,wave:1200+extra,cheer:1140+extra,streamline:1296+extra}[id]
+    const span=growth?
+      {idle:766,glasses:940,wave:1510,cheer:1440,streamline:1650}[id]:
+      {idle:716,glasses:805+extra,wave:1200+extra,cheer:1140+extra,streamline:1296+extra}[id]
+    const hand=pose.arms[id==='glasses' && model.avatar!==1?0:1]
     const [cx,cy,w,h]=thumbnail?[id==='wave'?653:504,(top+692)/2,id==='wave'?945:742,692-top]:
+      zoom===3?[(hand.wrist.x+hand.tip.x)/2,(hand.wrist.y+hand.tip.y)/2,390,400]:
       zoom===2?[x+size/2,y+size/2,size+55,size+85]:zoom===1?[505,332,800,807]:
       [502,(top+bottom)/2,view==='team'?665:span,bottom-top]
-    const scale=Math.min(width/w,height/h)
+    // Both sides of a development comparison keep the same framing at
+    // every month. Leave space for the largest silhouette and lifted hands.
+    const scale=Math.min(width/w,height/h)/(growth?1.13:1)
     c.clearRect(0,0,width,height)
     c.save()
-    const floor=!zoom && !thumbnail && (lineup || view==='stage')
+    const floor=!zoom && !thumbnail && (lineup || view==='stage' || growth)
     c.translate(width/2,floor?height-h*scale/2:height/2)
     c.scale(scale,scale)
     c.translate(-cx,-cy)
     c.lineJoin=c.lineCap='round'
     if(!zoom && !thumbnail){
+      if(growth)scaleAt(c,512,1520,growth)
       fitSwimmer(c,model,view==='team')
       if(!view){
         c.save()

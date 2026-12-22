@@ -4,38 +4,9 @@ import { baseBuild, programs, programBuild } from './legends-graphics/nova/build
 import { defaultSize, options } from '../shared/legends-player.js'
 import { customize, kitFor } from '../shared/legends-outfit.js'
 import { loadTeam } from './legends-wardrobe.jsx'
-import { Illustration } from './legends-illustration.jsx'
+import { order, squads, Swimmers, SymbolIcon } from './legends-motion-ui.jsx'
 import { gameFrame, useMotionArtist } from './legends-motion.js'
 import { clips, fps } from './legends-graphics/animation/motion.js'
-import './legends-animation.css'
-
-const squads=['Sverige','Finland','Brasilien','Japan','Sundsvall']
-const order=[4,1,0,3,2]
-
-function Swimmers({members,selected,select}){
-  return <div className="motion-roster" role="group" aria-label="Välj simmare">
-    {order.map(i=><button type="button" key={i} aria-pressed={i===selected}
-      aria-label={options.avatar[i]} onClick={()=>select(i)}>
-      <Illustration model={members[i]} view="face"/>
-      <span>{options.avatar[i]}<small>{squads[i]}</small></span>
-    </button>)}
-  </div>
-}
-
-const symbols={
-  play:'M7 4L20 12L7 20Z',pause:'M8 5H10V19H8ZM15 5H17V19H15Z',
-  prev:'M5 5V19M19 5L9 12L19 19Z',next:'M19 5V19M5 5L15 12L5 19Z',
-  rig:'M12 7V14M7 10L12 8L17 10M12 14L7 20M12 14L17 20M14 4A2 2 0 1 1 10 4A2 2 0 1 1 14 4M3 8L6 10M21 8L18 10',
-  compare:'M3 5H9V19H3ZM15 5H21V19H15ZM12 3V21',
-  film:'M3 5H21V19H3ZM3 10H7M3 14H7M17 10H21M17 14H21M7 5V19M17 5V19',
-  zoom:'M15 15L21 21M17 10A7 7 0 1 1 3 10A7 7 0 1 1 17 10M7 10H13M10 7V13',
-}
-function SymbolIcon({name}) {
-  return <svg viewBox="0 0 24 24" fill={['play','pause'].includes(name)?'currentColor':'none'}
-    stroke="currentColor" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">
-    <path d={symbols[name]}/>
-  </svg>
-}
 
 // Extra lanes subscribe to the player's clock. Joining a paused comparison
 // paints the current frame immediately, even when the image decodes later.
@@ -172,7 +143,7 @@ function Player({id,artist,model,members,build,compare,zoom,rig,playing,setPlayi
         reference.current.width=gameFrame[0]
         reference.current.height=gameFrame[1]
       }else if(compare && !team){
-        artist(reference.current,{id,time:0,build,reference:true,cover:source==='cover' && cover,zoom})
+        artist(reference.current,{id,time:0,build,reference:true,cover:source==='cover' && cover,zoom:zoom===3?0:zoom})
       }
       drawn=undefined
       render()
@@ -318,8 +289,8 @@ export default function AnimationStudio({accountId}){
         <div className="motion-camera">
           <h3><SymbolIcon name="zoom"/>Utsnitt</h3>
           <div role="group" aria-label="Utsnitt">
-            {['Helfigur','Axlar','Ansikte'].map((name,i)=><button type="button" key={name}
-              aria-pressed={zoom===i} onClick={()=>setZoom(i)}>{name}</button>)}
+            {['Helfigur','Axlar','Ansikte','Hand'].map((name,i)=><button type="button" key={name}
+              aria-pressed={zoom===i} onClick={()=>{setZoom(i);if(i===3)setPlaying(false)}}>{name}</button>)}
           </div>
         </div>
         <small>Dina testval påverkar inga simmarkonton.</small>
