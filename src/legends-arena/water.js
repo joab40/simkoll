@@ -1,0 +1,235 @@
+import * as T from 'three'
+import { randomSequence } from './hall.js'
+
+// A periodic height field with two independent wave spectra. The first
+// two channels hold surface slopes, the others light ripples and foam.
+function rippleMap(){
+  const n=256,rand=randomSequence(400)
+  const data=new Uint8Array(n*n*4)
+  const waves=Array.from({length:23},(_,i)=>{
+    const a=rand()*Math.PI,k=(i+1)*1.3
+    return [Math.round(Math.cos(a)*k),Math.round(Math.sin(a)*k),rand()*6.28,1/Math.sqrt(k)]
+  })
+  for(let i=0;i<n;i++)for(let j=0;j<n;j++){
+    const x=i*2*Math.PI/n,y=j*2*Math.PI/n
+    let r=0,g=0,h=0
+    waves.forEach(([a,b,c,f])=>{
+      const s=x*a+y*b+c
+      r+=Math.sin(s)*f
+      g+=Math.cos(s)*f
+      h+=Math.sin(s*3)
+    })
+    const byte=f=>Math.round(Math.max(0,Math.min(255,128+f*39)))
+    data.set([byte(r),byte(g),byte(h*.39),rand()*255],4*(i+n*j))
+  }
+  const texture=new T.DataTexture(data,n,n)
+  texture.wrapS=texture.wrapT=T.RepeatWrapping
+  texture.generateMipmaps=true
+  texture.minFilter=T.LinearMipmapLinearFilter;texture.magFilter=T.LinearFilter
+  texture.needsUpdate=true
+  return texture
+}
+
+const vertexShader=`
+varying vec2 coord;
+void main(){
+  coord=uv;
+  gl_Position=vec4(position.xy,0.,1.);
+}`
+
+// The opaque pass supplies both sides of the waterline. Intersect the eye
+// ray with the surface in world coordinates, so a diving hand or an airborne
+// swimmer masks the refraction, even as the TV camera crosses the surface.
+const fragmentShader=`
+varying vec2 coord;
+uniform sampler2D frame,depth,ripples;
+uniform mat4 invViewProj;
+uniform vec3 eye;
+uniform float time;
+uniform vec4 laneA,laneB;
+vec3 world(vec2 uv) {
+  vec4 p=invViewProj*vec4(uv*2.-1.,texture2D(depth,uv).r*2.-1.,1.);
+  return p.xyz/p.w;
+}
+vec3 wake(vec2 q,vec4 lane){
+  vec2 rel=vec2((q.x-lane.x)*lane.y,q.y-lane.z);
+  float mask=smoothstep(-3.,-.6,rel.x)*(1.-smoothstep(.38,1.1,rel.x));
+  float wave=abs(rel.y)+rel.x*.29-.32;
+  float foam=exp(-19.*wave*wave)+exp(-8.*dot(rel+vec2(.83,0),rel+vec2(.83,0)));
+  return vec3(sin(wave*22.-time*6.)*vec2(.65,sign(rel.y)),foam)*lane.w*mask*exp(-wave*wave*3.);
+}
+vec3 shimmer(vec2 q){
+  vec2 scroll=time*vec2(.11,-.079);
+  vec3 a=texture2D(ripples,(q+scroll)*.385).rgb-.5;
+  vec3 b=texture2D(ripples,(q.yx-scroll)*.72+a.rg*.079).rgb-.5;
+  return a+b*.59;
+}
+float caustics(vec2 q){
+  vec2 v=shimmer(q*.72).xy;
+  float line=abs(v.x*v.y);
+  return .72*exp(-line*220.)+.35*exp(-line*39.);
+}
+void main(){
+  vec3 p=world(coord);
+  vec3 ray=normalize(p-eye);
+  float dy=abs(ray.y)<.0001?.0001:ray.y;
+  vec2 q=eye.xz-ray.xz*(eye.y/dy);
+  vec3 w=wake(q,laneA)+wake(q,laneB);
+  vec3 n=shimmer(q);
+  float level=(n.x*.046+w.x*.04)*smoothstep(.012,.22,abs(dy));
+  vec3 color=texture2D(frame,coord).rgb;
+  float d=distance(eye,p);
+  if(eye.y>=0. && p.y<level && ray.y<0. && q.x>-.06 && q.x<25.06 && abs(q.y)<10.08){
+    float len=abs(eye.y/dy);
+    float path=max(0.,d-len);
+    vec3 normal=normalize(vec3(n.x*.25+w.x*.22,1.,n.y*.23+w.y*.2));
+    vec3 R=reflect(ray,normal);
+    float fresnel=pow(1.-clamp(-dot(ray,normal),0.,1.),3.);
+    vec2 shift=normal.xz*.19*min(path,.75)/max(1.,len*.46);
+    vec2 uv=clamp(coord+shift,.001,.999);
+    vec3 hit=world(uv);
+    if(hit.y>.012){uv=coord;hit=p;}
+    vec3 wet=texture2D(frame,uv).rgb;
+    float c=caustics(q*.54+hit.xz*.19+hit.y*.24);
+    wet*=vec3(.69,.94,1.)*(.6+c*.96);
+    vec3 sea=mix(vec3(.001,.115,.294),vec3(.001,.35,.47),smoothstep(.06,.68,-ray.y));
+    float strands=exp(-19.*abs(n.y+.18*n.z));
+    sea*=.48+.85*c;
+    sea+=vec3(.01,.18,.19)*strands;
+    wet=mix(wet,sea,1.-exp(-path*1.1));
+    wet.r*=exp(-path*.86);
+    wet.gb*=vec2(1.,1.04);
+    vec3 sky=mix(vec3(.007,.079,.215),vec3(.09,.48,.73),smoothstep(-.04,.34,R.y));
+    vec2 window=R.xy/(.12+abs(R.z));
+    float bars=step(.16,fract(window.x*9.))*step(.09,fract(window.y*7.));
+    sky+=vec3(.24,.31,.39)*bars*smoothstep(.04,.31,R.y)*smoothstep(.27,.75,abs(R.z));
+    color=mix(wet,sky,.03+.36*fresnel);
+    float flash=pow(max(0.,dot(R,normalize(vec3(-.26,.42,-.9)))),145.);
+    float glitter=smoothstep(.24,.56,n.x+n.z*.37+w.x*.3);
+    color+=vec3(1.,.94,.7)*flash*.32+glitter*vec3(.36,.64,.76)*(.21+fresnel);
+    float foam=smoothstep(.6,1.52,w.z*(.49+n.z+n.x+.87*texture2D(ripples,q*.75).a));
+    float sprayDetail=texture2D(ripples,q*.32).a;
+    foam=max(foam,w.z*smoothstep(.64,.97,sprayDetail)*.61);
+    color=mix(color,vec3(.83,.98,1.),min(1.,foam*.91));
+    color+=vec3(.055,.105,.126)*exp(-path*49.);
+  }else if(eye.y<0.){
+    float above=step(0.,p.y);
+    float dist=mix(d,abs(eye.y/dy),above);
+    float c=caustics(p.xz+p.y*.41);
+    color*=vec3(.66,.93,1.)*(.72+c*.79);
+    if(above>.5){
+      color=mix(vec3(.006,.21,.45),vec3(.31,.9,1.),.36+n.x*.85+n.y*.55);
+      color+=smoothstep(.49,.79,ray.y)*.45;
+    }
+    color=mix(color,vec3(.002,.25,.49),1.-exp(-.092*dist));
+    color+=vec3(.04,.12,.15)*pow(max(0.,.5+.5*sin(ray.x*46.+ray.y*21.+time*.8)),8.)*.47;
+  }
+  if(eye.y>0. && abs(p.y)<.07 && color.r>color.b*1.1){
+    // Broken water edge on shoulders, hands and cap straps.
+    vec3 edge=shimmer(p.xz*2.7);
+    float line=p.y-edge.r*.084;
+    float froth=exp(-abs(line)*82.)*(.46+edge.b+edge.g);
+    color=mix(color,vec3(.72,.96,1.),clamp(froth,0.,.87));
+  }
+  color*=1.067-.36*dot(coord-.5,coord-.5);
+  gl_FragColor=vec4(color,1.);
+  #include <colorspace_fragment>
+}`
+
+export function waterPass(){
+  const scene=new T.Scene(),camera=new T.Camera()
+  const target=new T.WebGLRenderTarget(1,1,{depthTexture:new T.DepthTexture(1,1),samples:2})
+  const ripples=rippleMap()
+  const uniforms={
+    frame:{value:target.texture},depth:{value:target.depthTexture},eye:{value:new T.Vector3()},
+    invViewProj:{value:new T.Matrix4()},time:{value:0},ripples:{value:ripples},
+    laneA:{value:new T.Vector4()},laneB:{value:new T.Vector4()},
+  }
+  const material=new T.ShaderMaterial({vertexShader,fragmentShader,uniforms,depthTest:false,depthWrite:false})
+  const quad=new T.Mesh(new T.PlaneGeometry(2,2),material)
+  quad.frustumCulled=false
+  scene.add(quad)
+  return {
+    render(renderer,world,cam,time,poses){
+      target.setSize(renderer.domElement.width,renderer.domElement.height)
+      renderer.setRenderTarget(target)
+      renderer.render(world,cam)
+      renderer.setRenderTarget(null)
+      uniforms.eye.value.copy(cam.position)
+      uniforms.invViewProj.value.multiplyMatrices(cam.matrixWorld,cam.projectionMatrixInverse)
+      uniforms.time.value=time
+      poses.forEach(({m},i)=>uniforms[i?'laneB':'laneA'].value.set(m.x,m.returning?-1:1,m.z,m.swim+.45*m.dolphin))
+      renderer.render(scene,camera)
+    },
+    dispose(){ripples.dispose();target.dispose();material.dispose();quad.geometry.dispose()},
+  }
+}
+
+// Deterministic ballistic spray and trailing bubbles. No stateful simulation
+// to drift when the coach pauses or scrubs back across the wall.
+export function spray(scene,lane){
+  const count=1590,positions=new T.BufferAttribute(new Float32Array(count*3),3)
+  const random=randomSequence(53+lane)
+  const drops=Array.from({length:count},()=>Array.from({length:6},random))
+  const geo=new T.BufferGeometry()
+  geo.setAttribute('position',positions)
+  const mat=new T.ShaderMaterial({
+    transparent:true,depthWrite:true,uniforms:{scale:{value:1}},
+    vertexShader:`
+      uniform float scale;
+      void main(){
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+        gl_PointSize=clamp(scale*(.003+.014*fract(float(gl_VertexID)*.7721))/gl_Position.w,1.,12.);
+      }`,
+    fragmentShader:`
+      void main(){
+        float r=distance(gl_PointCoord,vec2(.5));
+        if(r>.5)discard;
+        gl_FragColor=vec4(.83,.99,1.,.95-.64*smoothstep(.09,.5,r));
+      }`,
+  })
+  const cloud=new T.Points(geo,mat)
+  cloud.frustumCulled=false
+  scene.add(cloud)
+  return (pose,t,height)=>{
+    const {m,limbs,center,trunk}=pose
+    const dir=m.returning?-1:1
+    const hands=limbs.map(({arm})=>arm.tip.clone().applyQuaternion(trunk).add(center))
+    mat.uniforms.scale.value=height
+    drops.forEach(([offset,u,v,s,h,k],i)=>{
+      const age=((t+6)*1.72+offset)%1
+      const dive=m.launch-.685-offset*.364
+      const splash=dive>0&&dive<.65
+      const a=splash?dive:age*.49
+      const hand=hands[i%2]
+      const entry=i<191&&Math.abs(hand.y)<.105&&m.swim>.1
+      const turn=m.flip>-.65&&m.flip<.22
+      const bubble=m.y<-.31&&!splash&&m.done<0&&!turn
+      let x=m.x-dir*(.76+age*1.13),y=.011,z=m.z+(s-.5)*.37
+      let speed=.55+2.03*u*u
+      if(splash){
+        x=3.12+u*.88
+        speed=1.2+v*2.7
+      }else if(turn){
+        x=24.35-.6*u;speed=2*v
+      }else if(bubble){
+        x=m.x-dir*(age*2+.6)
+        y=m.y+.32*age
+        speed=.25
+      }else if(entry){
+        x=hand.x-dir*a;z=hand.z
+      }else if(i>835&&m.swim>.18){
+        x=m.x+dir*(.78-age*1.02)
+        z=m.z+(s>.5?1:-1)*.201
+        speed=.26+u*u*1.38
+      }else if(m.swim<.1||m.done>0||i<191){
+        positions.setXYZ(i,0,-12,0);return
+      }
+      x+=(s-.5)*a*1.3
+      z+=(h-.5)*(.1+2.06*a)
+      y+=bubble?(k-.5)*.38:Math.max(-.1*k,a*(speed-4.9*a))+.024*k
+      positions.setXYZ(i,x,y,z)
+    })
+    positions.needsUpdate=true
+  }
+}

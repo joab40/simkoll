@@ -1,0 +1,272 @@
+import * as T from 'three'
+import { vec,skeleton } from './skeleton.js'
+
+const pi=Math.PI
+const X=vec(1),Z=vec(0,0,1)
+const material=(color,shine=0x493932)=>new T.MeshPhongMaterial({color,specular:shine,shininess:76})
+// The wet layer uses coordinates attached to the skin, so its highlights
+// stay on the same part of a moving limb even when the camera cuts.
+function wetSkin(color){
+  const skin=material(color,0x735648)
+  skin.onBeforeCompile=shader=>{
+    shader.vertexShader='varying vec2 skinUV;\n'+shader.vertexShader.replace(
+      '#include <begin_vertex>', '#include <begin_vertex>\n skinUV=uv;')
+    shader.fragmentShader='varying vec2 skinUV;\n'+shader.fragmentShader.replace(
+      '#include <opaque_fragment>',`
+        float fresnel=1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.);
+        vec2 cell=skinUV*vec2(23.,31.);
+        vec2 seed=fract(sin(vec2(dot(floor(cell),vec2(9.319,48.76)),
+                                 dot(floor(cell),vec2(67.98,7.53))))*1753.);
+        vec2 drop=fract(cell)-(.21+.58*seed);
+        float bead=step(.73,seed.x)*exp(-125.*dot(drop,drop));
+        outgoingLight*=.95+.07*normal.y;
+        outgoingLight+=vec3(.54,.77,1.)*pow(fresnel,3.)*.28;
+        outgoingLight+=vec3(1.,.92,.8)*bead*max(0.,.49+normal.y);
+        #include <opaque_fragment>`)
+  }
+  return skin
+}
+function mesh(parent,geometry,mat){
+  const obj=new T.Mesh(geometry,mat)
+  parent.add(obj)
+  return obj
+}
+function group(parent){
+  const g=new T.Group()
+  parent.add(g)
+  return g
+}
+function ellipsoid(parent,mat,radii,center,rotation=[0,0,0]){
+  const o=mesh(parent,new T.SphereGeometry(1,24,16),mat)
+  o.scale.set(...radii)
+  o.position.set(...center)
+  o.rotation.set(...rotation)
+  return o
+}
+function curve(parent,mat,r,points){
+  const path=new T.CatmullRomCurve3(points.map(x=>vec(...x)))
+  return mesh(parent,new T.TubeGeometry(path,16,r,8),mat)
+}
+function texture(w,h,draw){
+  const canvas=document.createElement('canvas')
+  canvas.width=w;canvas.height=h
+  draw(canvas.getContext('2d'),w,h)
+  const map=new T.CanvasTexture(canvas)
+  map.colorSpace=T.SRGBColorSpace
+  map.anisotropy=4
+  return map
+}
+
+// A continuous ring mesh follows the bone axes. Intermediate rings blend
+// the two tangents at each joint so the skin never separates at the elbow.
+function surface(parent,mat,count,segments=22){
+  const g=new T.BufferGeometry()
+  const n=segments*count
+  const attr=new T.BufferAttribute(new Float32Array(n*3),3)
+  g.setAttribute('position',attr)
+  const indices=[]
+  for(let i=1;i<count;i++)for(let j=0;j<segments;j++){
+    const a=(i-1)*segments+j,b=(i-1)*segments+(j+1)%segments
+    indices.push(a,b,a+segments,a+segments,b,b+segments)
+  }
+  g.setIndex(indices)
+  mesh(parent,g,mat).frustumCulled=false
+  const cos=Array.from({length:segments},(_,j)=>Math.cos(j*2*pi/segments))
+  const sin=cos.map((_,j)=>Math.sin(j*2*pi/segments))
+  const uv=new T.BufferAttribute(new Float32Array(n*2),2)
+  for(let i=0;i<n;i++)uv.setXY(i,cos[i%segments]*.53+sin[i%segments]*.25,Math.floor(i/segments)/count)
+  g.setAttribute('uv',uv)
+  return fn=>{
+    for(let i=0;i<count;i++)for(let j=0;j<segments;j++){
+      const v=fn(i,cos[j],sin[j])
+      attr.setXYZ(i*segments+j,v.x,v.y,v.z)
+    }
+    attr.needsUpdate=true
+    g.computeVertexNormals()
+  }
+}
+function profile(parent,mat,rows,shape){
+  surface(parent,mat,rows.length,40)((i,c,s)=>{
+    const [x,y,z,offset=0]=rows[i]
+    const v=vec(x,y*c+offset,z*s)
+    if(shape)shape(v,c,s)
+    return v
+  })
+}
+function capPrint(david){
+  return texture(512,256,(c,w,h)=>{
+    c.fillStyle=david?'#10152a':'#075be5'
+    c.fillRect(0,0,w,h)
+    if(david){
+      c.fillStyle='#ffcf21'
+      c.beginPath()
+      for(const [x,y] of [[264,20],[189,107],[224,107],[193,174],[290,81],[250,81]])c.lineTo(x,y)
+      c.closePath();c.fill()
+    }else{
+      c.fillStyle='#ffffff'
+      c.fillRect(0,94,w,50);c.fillRect(219,0,60,h)
+    }
+  })
+}
+function cap(parent,david){
+  const mat=material(0xffffff,0x677487)
+  mat.map=capPrint(david)
+  const points=[],uv=[],index=[],n=48,rows=22
+  // Crown with the temples cut above the ears.
+  for(let i=0;i<=rows;i++)for(let j=0;j<=n;j++){
+    const a=2*pi*j/n
+    const theta=(1.65+.54*Math.cos(a))*(1-i/rows)
+    const r=Math.sin(theta)
+    const x=.132*Math.cos(theta),y=.115*r*Math.cos(a)+.003,z=.102*r*Math.sin(a)
+    points.push(x,y,z)
+    uv.push(.5+(y-.008)/.33,(x+.035)/.175)
+    const k=i*(n+1)+j
+    if(i<rows&&j<n)index.push(k,k+1,k+n+1,k+1,k+n+2,k+n+1)
+  }
+  const geo=new T.BufferGeometry()
+  geo.setAttribute('position',new T.Float32BufferAttribute(points,3))
+  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+  geo.setIndex(index);geo.computeVertexNormals()
+  mesh(parent,geo,mat)
+}
+function face(parent,david,skin,shade){
+  const head=group(parent)
+  head.scale.setScalar(1.14)
+  const rim=material(0x071325),glass=material(0xffffff,0xcceeff),seal=material(0x9facbc)
+  glass.map=texture(128,128,c=>{
+    const g=c.createLinearGradient(36,5,76,108)
+    const palette=david?['#042c69','#197fff','#94ffff','#19ffca','#008b9e','#08234b']:['#4a0e44','#eb3852','#ffc332','#fff581','#ff741a','#a01f25']
+    palette.forEach((v,i)=>g.addColorStop(i/5,v))
+    c.fillStyle=g;c.fillRect(0,0,128,128)
+    c.fillStyle='#ffffffa8';c.rotate(.35);c.fillRect(61,-32,7,150)
+  })
+  profile(head,skin,[[-.128,.01,.015,-.052],[-.12,.037,.039,-.049],[-.097,.064,.066,-.025],
+    [-.063,.081,.082,-.011],[-.036,.094,.088,-.003],[.005,.099,.091],[.038,.098,.09],
+    [.075,.077,.073],[.108,.04,.038],[.117,.002,.002]],(v,c)=>{
+    // Flatten the planes under the lenses.
+    if(c<-.58)v.y-=.008*Math.sin((c+1)*pi/.42)
+  })
+  cap(head,david)
+  for(const s of [-1,1]){
+    ellipsoid(head,skin,[.03,.021,.013],[-.039,.014,s*.086],[0,0,.2])
+    ellipsoid(head,shade,[.018,.011,.005],[-.04,.011,s*.096])
+    const g=group(head)
+    g.position.set(.004,-.096,s*.045);g.rotation.x=-s*.32
+    ellipsoid(g,rim,[.031,.02,.044],[0,0,0])
+    ellipsoid(g,seal,[.026,.016,.042],[0,-.013,0])
+    ellipsoid(g,glass,[.023,.014,.039],[0,-.018,0])
+    curve(head,rim,.006,[[.005,-.078,s*.074],[.006,-.047,s*.095],[.01,.003,s*.104],[.019,.063,s*.09],[.036,.115,s*.018]])
+    curve(head,seal,.0028,[[.009,-.078,s*.074],[.012,-.047,s*.092],[.017,.003,s*.105],[.024,.063,s*.091],[.041,.114,s*.018]])
+    curve(head,shade,.0025,[[-.048,-.107,s*.017],[-.044,-.111,s*.012],[-.044,-.114,s*.007]])
+  }
+  curve(head,rim,.006,[[.005,-.116,-.02],[.006,-.12,0],[.005,-.116,.02]])
+  ellipsoid(head,skin,[.034,.018,.015],[-.022,-.099,0],[0,0,.41])
+  ellipsoid(head,skin,[.012,.013,.018],[-.041,-.111,0])
+  curve(head,shade,.003,[[-.07,-.099,-.029],[-.078,-.103,0],[-.07,-.099,.029]])
+  const mouth=ellipsoid(head,material(0x421f23),[.008,.007,.026],[-.074,-.102,0])
+  const teeth=ellipsoid(head,material(0xfff8ef),[.0028,.003,.017],[-.069,-.1085,0])
+  return (pose)=>{
+    teeth.visible=pose.m.breath>.62
+    head.position.copy(pose.head);head.quaternion.copy(pose.headRotation)
+    mouth.scale.x=.003+.007*pose.m.breath
+  }
+}
+
+// Parallel transport a radial frame down the limb, maintaining a stable
+// plane for the wrist and the five fingers even in full streamline.
+function limb(parent,mat,rows,width){
+  const update=surface(parent,mat,rows.length)
+  return (a,b,c,guide)=>{
+    const u=b.clone().sub(a).normalize(),v=c.clone().sub(b).normalize()
+    let axis=u,radial=guide.clone().cross(u).normalize()
+    const rings=rows.map(([t,r,ratio=1])=>{
+      const center=t<1?a.clone().lerp(b,t):b.clone().lerp(c,t-1)
+      if(Math.abs(t-1)<.18)center.addScaledVector(v.clone().sub(u),.012*(1-Math.abs(t-1)/.18))
+      const dir=u.clone().lerp(v,Math.min(1,Math.max(0,(t-.82)/.36))).normalize()
+      radial.applyQuaternion(new T.Quaternion().setFromUnitVectors(axis,dir))
+      axis=dir
+      return [center,radial.clone().multiplyScalar(width*r*ratio),dir.clone().cross(radial).multiplyScalar(width*r)]
+    })
+    update((i,co,si)=>{
+      const [o,y,z]=rings[i]
+      return o.clone().addScaledVector(y,co).addScaledVector(z,si)
+    })
+  }
+}
+function hand(parent,skin,side){
+  const palm=group(parent)
+  profile(palm,skin,[[-.023,.008,.01],[0,.027,.032],[.033,.026,.043],[.076,.022,.044],[.1,.017,.041],[.107,.008,.031]])
+  for(let i=0;i<4;i++){
+    const z=side*(i-1.5)*.021
+    const l=[.081,.089,.082,.067][i]
+    const r=i===3?.009:.0105
+    curve(palm,skin,r,[[.087,0,z],[.105+l*.46,-.004,z*1.04],[.099+l,-.016,z*1.12]])
+    ellipsoid(palm,skin,[r,r,r],[.099+l,-.016,z*1.12])
+  }
+  curve(palm,skin,.013,[[.018,-.003,-side*.024],[.054,-.014,-side*.047],[.092,-.025,-side*.059]])
+  ellipsoid(palm,skin,[.013,.013,.013],[.092,-.025,-side*.059])
+  return palm
+}
+function foot(parent,skin){
+  const foot=group(parent)
+  profile(foot,skin,[[-.066,.015,.017],[-.047,.042,.034],[-.012,.05,.037],[.035,.04,.039],
+    [.089,.029,.045],[.132,.022,.046],[.164,.018,.04],[.18,.006,.029]])
+  return foot
+}
+const armRows=[[-.28,.018],[-.222,.063],[-.145,.081],[-.07,.091],[.018,.094],[.14,.088],[.25,.075],[.39,.066,1.14],
+  [.5,.062,1.18],[.64,.058,1.12],[.8,.048],[.89,.044],[.96,.044],[1,.043],[1.04,.043],[1.12,.044],[1.26,.05,1.08],[1.46,.046],
+  [1.71,.036],[1.92,.029],[2,.028],[2.05,.021],[2.08,.005]]
+const legRows=[[.64,.063],[.73,.074],[.85,.065],[.96,.059],[1,.058],[1.12,.06],[1.32,.066,1.1],
+  [1.45,.062,1.09],[1.62,.05],[1.85,.036],[2,.033],[2.07,.018]]
+const suitRows=[[-.27,.044],[-.19,.088],[-.08,.106,1.14],[.1,.107,1.16],[.27,.11,1.1],[.51,.101,1.08],
+  [.7,.089],[.79,.08],[.795,.071]]
+
+export function makeAthlete(scene,p){
+  const david=p.avatar===4
+  const skin=wetSkin(david?0xa4572e:0xffae72)
+  const shade=material(david?0x622816:0xb25536)
+  const shorts=material(david?0x081329:0x1042ae,0x383c57)
+  const accent=material(david?0x00d6ff:0xf0faff)
+  const torso=group(scene),legs=group(scene)
+  const size=david?1:.93
+  profile(torso,skin,[[-.09,.07,.092],[-.033,.116,.16],[.05,.119,.162],[.128,.107,.144],
+    [.205,.099,.134],[.278,.113,.149],[.363,.128,.173],[.432,.139,.191],[.5,.131,.205],
+    [.548,.115,.218],[.581,.094,.198],[.612,.078,.129],[.636,.067,.078],[.72,.062,.059],[.742,.028,.03]],
+    (v,c,s)=>{
+      const bell=(x,w)=>Math.exp(-((v.x-x)**2)/w)
+      const pecs=bell(.468,.0045)*(.024-.027*Math.exp(-s*s*55))
+      const abs=bell(.28,.019)*.007*Math.sin(v.x*79)*Math.exp(-s*s*5)
+      const back=bell(.461,.01)*.016*(1-Math.exp(-s*s*30))
+      v.y+=c<0?(pecs+abs)*c:back*c
+      v.z*=size
+    })
+  profile(torso,shorts,[[-.101,.065,.114],[-.049,.132,.178],[.01,.131,.173],[.09,.12,.158],[.119,.114,.152]])
+  profile(torso,accent,[[.092,.122,.16],[.101,.12,.159]])
+  const moveHead=face(torso,david,skin,shade)
+  const movers=[1,-1].map(side=>{
+    const moveArm=limb(torso,skin,armRows,size)
+    const moveLeg=limb(legs,skin,legRows,size)
+    const suit=limb(legs,shorts,suitRows,size)
+    const stripe=limb(legs,accent,[[.733,.087],[.769,.084]],size)
+    const palm=hand(torso,skin,side),toe=foot(legs,skin)
+    const seam=group(legs)
+    curve(seam,accent,.005,[[0,0,side*.1*size],[.106,-.027,side*.109*size],[.25,.004,side*.1*size],[.337,.012,side*.083*size]])
+    return ({arm,leg})=>{
+      const {shoulder,elbow,wrist,hand}=arm
+      moveArm(shoulder,elbow,wrist,Z)
+      palm.position.copy(wrist);palm.quaternion.setFromUnitVectors(X,hand)
+      const {hip,knee,ankle,foot}=leg
+      moveLeg(hip,knee,ankle,Z);suit(hip,knee,ankle,Z);stripe(hip,knee,ankle,Z)
+      seam.position.copy(hip);seam.quaternion.setFromUnitVectors(X,knee.clone().sub(hip).normalize())
+      toe.position.copy(ankle);toe.quaternion.setFromUnitVectors(X,foot)
+    }
+  })
+  return time=>{
+    const pose=skeleton(p,time)
+    torso.position.copy(pose.center);torso.quaternion.copy(pose.trunk)
+    legs.position.copy(pose.center);legs.quaternion.copy(pose.lower)
+    moveHead(pose)
+    pose.limbs.forEach((limb,i)=>movers[i](limb))
+    return pose
+  }
+}

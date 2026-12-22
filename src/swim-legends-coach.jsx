@@ -12,6 +12,7 @@ const LeoPrototype = deferredPanel(() => import('./legends-leo.jsx'), 'Hämtar L
 const DavidPrototype = deferredPanel(() => import('./legends-david.jsx'), 'Hämtar David…')
 const AnimationStudio = deferredPanel(() => import('./legends-animation.jsx'), 'Hämtar Animationsstudion…')
 const DevelopmentStudio = deferredPanel(() => import('./legends-development.jsx'), 'Hämtar Utvecklingsstudion…')
+const ArenaStudio = deferredPanel(() => import('./legends-arena.jsx'), 'Hämtar Arenastudion…')
 const Championships = deferredPanel(() => import('./legends-km.jsx'), 'Hämtar Tävlingscentralen…')
 const ClubBuilder = deferredPanel(() => import('./legends-club.jsx'), 'Hämtar lagbyggaren…')
 const NovaPrototype = deferredPanel(() => import('./legends-nova.jsx'), 'Hämtar Nova…')
@@ -364,10 +365,10 @@ export default function SwimLegendsCoach({ code, groups, profiles = [], setting,
     : 'Endast tränarvy'
   return <section className="legends-coach">
     <div className="coach-module-heading period-heading"><div><CoachTitle moduleKey="legends" /></div>
-      {['nova','leo','david','animation','development'].includes(view) ? <b>Endast tränarvy</b> : saved && <b>{view !== 'poll' ? betaStatus : saved.published ? 'Publicerad' : 'Dold för simmarna'}</b>}
+      {['nova','leo','david','animation','development','arena'].includes(view) ? <b>Endast tränarvy</b> : saved && <b>{view !== 'poll' ? betaStatus : saved.published ? 'Publicerad' : 'Dold för simmarna'}</b>}
     </div>
     <div className="sl-mode" role="group" aria-label="Välj vy i Swim Legends">
-      {Object.entries({poll:'Omröstning', club:'Lagbyggaren', km:'Tävlingar', studio:'Avatarstudio', animation:'Animationsstudio', development:'Utvecklingsstudio', nova:'Nova · Prototyp', leo:'Leo · Prototyp', david:'David · Prototyp', game:'Swim Legends Test', settings:'Inställningar'}).map(([id,label]) =>
+      {Object.entries({poll:'Omröstning', club:'Lagbyggaren', km:'Tävlingar', arena:'Arenastudio', studio:'Avatarstudio', animation:'Animationsstudio', development:'Utvecklingsstudio', nova:'Nova · Prototyp', leo:'Leo · Prototyp', david:'David · Prototyp', game:'Swim Legends Test', settings:'Inställningar'}).map(([id,label]) =>
         <button key={id} type="button" aria-pressed={view===id} onClick={() => {
           if (['club','km'].includes(view) && id!==view && clubGuard.current?.()===false) return
           if (id==='studio') setVisited(true)
@@ -386,6 +387,7 @@ export default function SwimLegendsCoach({ code, groups, profiles = [], setting,
     {view==='david' && <DavidPrototype />}
     {view==='animation' && <AnimationStudio key={accountId} accountId={accountId} />}
     {view==='development' && <DevelopmentStudio key={accountId} accountId={accountId} />}
+    {view==='arena' && <ArenaStudio />}
     {view==='km' && <Championships key={accountId} coach guard={clubGuard} code={code} profiles={profiles}/>}
     {view==='club' && <ClubBuilder key={accountId} guard={clubGuard} coach code={code} profiles={profiles}
       groups={eligible.filter(([id])=>beta.betaGroupId ? id===beta.betaGroupId :
