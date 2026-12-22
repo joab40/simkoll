@@ -54,7 +54,7 @@ export function novaArtist(){
     oval(1,1,.65,.65,'#8bd9ff30');oval(3.5,3.5,.65,.65,'#8bd9ff30')
   })
   const painters=new WeakMap()
-  return function draw(canvas,id,time,{legacy=false,thumb=false,build,model=initial,view}={}){
+  return function draw(canvas,id,time,{legacy=false,thumb=false,build,model=initial,view,head}={}){
     let art=painters.get(canvas)
     if(!art){
       art=tools(canvas.getContext('2d'))
@@ -62,6 +62,7 @@ export function novaArtist(){
       painters.set(canvas,art)
     }
     if(model!==art.model)Object.assign(art,materials(model),{model})
+    art.head=head
     const {ctx}=art
     const scale=canvas.height/({face:119,torso:251,garment:145}[view]??(thumb?270:600))
     ctx.clearRect(0,0,canvas.width,canvas.height)
@@ -79,8 +80,10 @@ export function novaArtist(){
       else if(view==='torso')ctx.translate(0,-95)
       else if(view==='garment')ctx.translate(0,-200)
       else if(view==='team'||view==='stage'){
-        const height=[.956,1,.91,1][model.build]*(view==='team'?1.09:1)
-        const width=[1.01,1.02,1.025,.99][model.build]*(view==='team'?1.06:1)
+        // Pull the camera back gradually as the hands rise above the crown.
+        const framing=head?1+.09*(1-Math.max(pose.lift,pose.win,pose.wave)):1
+        const height=[.956,1,.91,1][model.build]*framing
+        const width=[1.01,1.02,1.025,.99][model.build]*framing
         ctx.translate(0,577-500*height)
         ctx.scale(width,height)
       }else ctx.translate(thumb&&id==='wave'?28:0,thumb?60:72)
@@ -89,8 +92,8 @@ export function novaArtist(){
         ctx.clearRect(-85,0,170,226)
       }else{
         const key=model.cap?'cap-'+model.cap+'-'+(model.avatar===1):model.hair+'-'+model.hairColor
-        if(!haircuts.has(key)){
-          // Keep the four team members plus a few wardrobe options in memory.
+        if(!head && !haircuts.has(key)){
+          // Keep the team members plus a few wardrobe options in memory.
           if(haircuts.size>=8)haircuts.delete(haircuts.keys().next().value)
           haircuts.set(key,hairLayers(texture,model,art.hair))
         }

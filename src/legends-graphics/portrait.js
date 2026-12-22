@@ -4,7 +4,7 @@ import { skin, hair, eyes, fabric } from './materials.js'
 const ink = '#060f26', pearl = '#ecffff', navy = '#101d43'
 export const spriteSize = [112,214]
 
-export const wearsJammers = model => model.avatar === 1 || model.avatar === 3
+export const wearsJammers = model => [1,3,4].includes(model.avatar)
 
 // Keep the full drawing resolution for the editor and the team lineup.
 
@@ -117,7 +117,7 @@ export function paintSwimmer(canvas, model, crop = [0,0,...spriteSize]) {
   c.save()
   // Shift shoulders over the supporting leg, keeping the hips and the
   // separate portrait crops aligned with the same outfit anchors.
-  const stance=model.garmentOnly?0:[-3,1.5,3,-2][model.avatar]
+  const stance=model.garmentOnly?0:[-3,1.5,3,-2,0][model.avatar]
   c.translate(0,112)
   c.transform(1,0,-stance/59,1,0,0)
   c.scale(1,1.23)
@@ -270,7 +270,7 @@ export function paintSwimmer(canvas, model, crop = [0,0,...spriteSize]) {
       line(ink,1,56,72,56,101)
       line('#657591',1.6,58,74,58,78)
     }
-    const flag = model.avatar
+    const flag = model.avatar===4?0:model.avatar
     shape(flag===0?'#0068be':flag===2?'#009648':pearl,[60,75,71,75,71,82,60,82],.8)
     if (flag===0 || flag===1) {
       const cross = flag===0 ? '#ffd829' : '#173777'
@@ -329,7 +329,7 @@ export function paintSwimmer(canvas, model, crop = [0,0,...spriteSize]) {
   c.restore()
   c.save()
   c.translate(56+(crop[3]===spriteSize[1]?stance:0),50)
-  c.rotate([.065,-.14,.135,-.06][model.avatar])
+  c.rotate([.065,-.14,.135,-.06,.02][model.avatar])
   c.scale(.72,.76)
   c.translate(-56,-60)
   // Hair behind the head

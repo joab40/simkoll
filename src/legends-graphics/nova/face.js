@@ -6,6 +6,7 @@ const features=[
   {jaw:'L31 16Q30 20 25 25L17 32Q14 35 5 34L-18 23L-22 17',eye:.86,span:1.04,brow:'M-10 -7Q-8 -11 -4 -11L7 -9L8 -6.5L-4 -8Z',smirk:3},
   {jaw:'Q32 19 24 24L16 31Q10 35 4 33Q-9 29 -21 19',eye:.99,span:.92,brow:'M-10 -7Q-4 -14 6 -9L8 -7Q-3 -10 -10 -5Z',smirk:.4},
   {jaw:'Q32 17 27 23L16 34Q12 37 5 35L-17 23L-22 17',eye:.78,span:.97,brow:'M-10 -6Q-6 -12 -3 -11L8 -9L7 -6.5L-4 -8Z',smirk:1.4},
+  {jaw:'L32 14Q32 21 24 28L17 35Q13 37 4 35L-17 23L-24 16',eye:.76,span:1,brow:'M-10 -10Q-4 -14 6 -8L8 -6Q-3 -9 -10 -6Z',smirk:.6},
 ]
 
 function eye(art,pose,far){
@@ -47,11 +48,11 @@ function eye(art,pose,far){
 function expression({at,ctx,fill,line,skin,model},{smile,lift}){
   // Ren and Lia show a hint of teeth at rest. All four relax in
   // streamline and open their smiles further for the celebration.
-  const resting=[0,0,.24,.36][model.avatar]*(1-lift)
+  const resting=[0,0,.24,.36,0][model.avatar]*(1-lift)
   const open=resting+(1-resting)*Math.max(0,(smile-.18)/.82)
   const corner=features[model.avatar].smirk
   at(11,19,0,()=>{
-    ctx.scale([.93,1.1,.88,.94][model.avatar]+smile*.23,1)
+    ctx.scale([.93,1.1,.88,.94,.97][model.avatar]+smile*.23,1)
     const start='M-10 '+(-.75-smile*2)
     const seam=start+'Q-1 '+(1.7-3*open)+' 8 '+(-corner-2*smile)
     if(open>0){
@@ -101,7 +102,12 @@ export function paintFace(art,pose,haircut,portrait=false){
   const {head,tilt,nudge,bounce}=pose
   const {avatar}=model
   at(...head,tilt,()=>{
-    const scale=portrait?1:[.96,.965,.948,.93][avatar]
+    if(art.head){
+      at(0,0,0,()=>art.head(art,pose))
+      if(model.suit===3 && !model.position)goggles(art,nudge)
+      return
+    }
+    const scale=portrait?1:[.96,.965,.948,.93,1][avatar]
     ctx.scale(avatar===1?-scale:scale,scale)
     if(haircut.back)at(-26,-13+bounce*.38,-bounce*.8,()=>haircut.back(ctx))
     // Separate the warm key light on the cheek from the shadow below

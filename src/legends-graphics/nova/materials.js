@@ -28,8 +28,10 @@ const lenses = [
   ['#deeaff','#8ba4c9','#374669','#a4bdd9','#effaff'],
 ]
 
+// The studio key light is warmer on the original Nova plate than David's.
+const davidTone=['#391e23','#4c281d','#64331e','#864223','#a85a30','#c77741','#ec9851','#ffd693']
 export function materials(model) {
-  const [ink,shade,deep,shadow,mid,tone,light,rim]=tones[model.skin]
+  const [ink,shade,deep,shadow,mid,tone,light,rim]=model.avatar===4 && model.skin===3 ? davidTone : tones[model.skin]
   const cloth=['#110f28',...gameFabric(model)]
   const shorts=['#110f28',...gameFabric(model,'shorts')]
   return {

@@ -239,7 +239,7 @@
 .sl-title b { font-weight:1000; transform:scaleX(1.25); }
 .sl-title strong { font-size:.62em; margin-top:.8cqw; color:#ffdf29; font-weight:1000; letter-spacing:-.02em; }
 .sl-title svg { position:absolute; width:39cqw; height:auto; top:3.3cqw; filter:drop-shadow(0 2px 2px #042c6e); }
-.sl-roster { display:grid; grid-template-columns:repeat(4,1fr); flex:1; margin:0 1.6cqw; min-height:35cqw; }
+.sl-roster { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); flex:1; margin:0 1.6cqw; min-height:35cqw; }
 .sl-roster button {
   position:relative; padding:0; border:none; background:none; display:block; min-height:100%;
   color:white; border-radius:12px;
@@ -250,7 +250,7 @@
 }
 .sl-roster button[aria-current=true]::before { background:#093261; box-shadow:0 0 8px 4px #34fcff; }
 .sl-roster canvas {
-  position:absolute; left:-15%; width:130%; height:calc(100% - 4cqw); bottom:4cqw;
+  position:absolute; left:-6%; width:112%; height:calc(100% - 4cqw); bottom:4cqw;
   object-position:center bottom; filter:drop-shadow(0 3px 1px #02173499);
   pointer-events:none; transition:transform .18s ease; transform-origin:bottom;
 }
@@ -295,10 +295,12 @@
   .sl-team-footer .sl-venue { order:0; width:auto; flex:1; }
   .sl-team-footer button { padding:6px; font-size:12px; }
 }
+@container (max-width:430px) {
+  .sl-roster span svg { display:none; }
+}
 @container (max-width:350px) {
   .sl-team-footer button { font-size:11px; padding:4px; }
   .sl-team-footer { padding:10px 6px; }
-  .sl-roster span svg { display:none; }
 }
 @media (prefers-reduced-motion:reduce) { .sl-roster canvas { transition:none; } }
 

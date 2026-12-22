@@ -1,9 +1,10 @@
 import React, { useState } from 'react'
 import { kitChoice, selectKit } from '../shared/legends-outfit.js'
+import { needsMotionPreview } from './legends-graphics/leo/render.js'
 import { DesignPanel, GoggleIcon } from './legends-design.jsx'
 import { wearsJammers, capNames, capOrder } from './legends-graphics/index.js'
-import { raceSuits, options, presets, initial } from '../shared/legends-player.js'
-import { Cap, face, Item, LegendsLogo, loadTeam, palettes, relayOrder, torso } from './legends-wardrobe.jsx'
+import { avatarOrder, raceSuits, options, presets, initial } from '../shared/legends-player.js'
+import { Cap, face, Item, LegendsLogo, loadTeam, palettes, torso } from './legends-wardrobe.jsx'
 import { Studio, useCoverSwitch, StudioFigure as Sprite, StudioControls, PlayButton } from './legends-studio-figures.jsx'
 
 const events = [
@@ -38,7 +39,7 @@ const gear = [
   ['resistance','Fallskärm',19,1], ['resistance','Gummiband',20,2], ['watch','Klocka',15],
 ]
 const styles = ['Jämna egenskaper för flera distanser.', 'Snabba starter och hög toppfart.', 'Uthållighet för längre lopp.', 'Teknik, vändningar och undervattenssim.']
-const countries = ['🇸🇪 Sverige','🇫🇮 Finland','🇧🇷 Brasilien','🇯🇵 Japan']
+const countries = ['🇸🇪 Sverige','🇫🇮 Finland','🇧🇷 Brasilien','🇯🇵 Japan','Sundsvall']
 function Profile({ model }) {
   return <aside className="sl-profile">
     <div className="sl-card sl-id">
@@ -98,7 +99,7 @@ function TeamView({ team, edit, venue }) {
     <div className="sl-lineup">
       <LegendsLogo />
       <div className="sl-roster" role="group" aria-label="Välj en simmare att redigera">
-        {relayOrder.map(i => <button key={i} type="button" aria-label={'Redigera ' + options.avatar[i]}
+        {avatarOrder.map(i => <button key={i} type="button" aria-label={'Redigera ' + options.avatar[i]}
           aria-current={i===team.avatar} onClick={() => edit(i)}>
           <Sprite model={team.members[i]} view="team" />
           <span>{options.avatar[i]} <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
@@ -173,7 +174,7 @@ function Wardrobe({ accountId, beta }) {
     } catch { setStatus('Kunde inte spara lokalt') }
   }
   function update(next,undo=false) {
-    if(next.hair!==model.hair || next.suit!==model.suit || next.build!==model.build || next.raceSuit!==model.raceSuit)setCover(false)
+    if(needsMotionPreview(model,next))setCover(false)
     setHistories(all => all.map((items,i) => i!==team.avatar ? items :
       undo ? items.slice(0,-1) : [...items.slice(-29),model]))
     save({...team, members:team.members.map(member => member.avatar===next.avatar ? next : member)})
@@ -208,7 +209,7 @@ function Wardrobe({ accountId, beta }) {
           return <button type="button" key={name} title={name} aria-label={name} aria-pressed={selected}
             onClick={() => { if (field==='avatar') select(i); else if (!selected || (uncover && model.cap)) update(next) }}
             style={color ? {'--paint':Array.isArray(color) ? color[1] : color} : undefined}>
-            {crop && <Sprite crop={crop} model={next} animated={['suit','hair','pattern'].includes(field)}/>}
+            {crop && <Sprite crop={crop} model={next} animated={['suit','pattern'].includes(field)}/>}
             {!colors && name}
           </button>
         })}

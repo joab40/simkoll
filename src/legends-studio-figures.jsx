@@ -5,7 +5,8 @@ import { novaArtist } from './legends-graphics/nova/render.js'
 import { motions } from './legends-graphics/nova/motion.js'
 import { baseBuild, novaBuild, programs, programBuild } from './legends-graphics/nova/build.js'
 import { face, torso } from './legends-wardrobe.jsx'
-import { Illustration } from './legends-illustration.jsx'
+import { makeHead } from './legends-graphics/team/head.js'
+import { Illustration, requestArtist } from './legends-illustration.jsx'
 import './legends-studio-figures.css'
 
 const StudioContext=createContext(null)
@@ -34,14 +35,18 @@ export function useCoverSwitch(){
 
 export function PlayButton({team=false}){
   const {playing,setPlaying,cover,setCover}=useContext(StudioContext)
-  if(cover)return <button type="button" className="sl-play" onClick={()=>{setCover(false);setPlaying(true)}}>▷ Visa rörelser</button>
+  if(cover)return <button type="button" className="sl-play" onClick={()=>{setCover(false);setPlaying(true)}}>
+    <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M5 2L18 10L5 18Z"/></svg> Visa rörelser
+  </button>
   return <div className="sl-motion-buttons"><button type="button" className="sl-play" aria-label={(playing?'Pausa':'Spela')+(team?' laget':'')} onClick={()=>setPlaying(!playing)}>
     <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
       <path d={playing?'M4 3H8V17H4ZM12 3H16V17H12Z':'M5 2L18 10L5 18Z'}/>
     </svg>
     {playing?'Pausa':'Spela'}{team?' laget':''}
   </button>
-    <button type="button" className="sl-play" onClick={()=>setCover(true)}>Omslag</button>
+    <button type="button" className="sl-play" onClick={()=>setCover(true)}>
+      <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><rect x="2" y="3" width="16" height="14" rx="2"/><path d="m3 14 4-5 4 4 2-2 4 4"/><circle cx="13" cy="7" r="1"/></svg> Omslag
+    </button>
   </div>
 }
 
@@ -57,7 +62,7 @@ export function StudioControls({model}){
   const update=change=>setProfiles(all=>({...all,[avatar]:{...current,...change}}))
   const program=current.program==='demo'&&!demo.total?'base':current.program
   if(cover)return <div className="sl-preview sl-cover-switch">
-    <PlayButton/><small>Prova frisyrer, dräktmodeller och träningsprofiler i rörelse.</small>
+    <PlayButton/><small>Prova dräktmodeller och träningsprofiler i rörelse.</small>
   </div>
   return <div className="sl-preview" role="group" aria-label={'Förhandsvisa '+options.avatar[avatar]}>
     <label>Rörelse
@@ -86,7 +91,7 @@ export function StudioControls({model}){
 const sizes={team:[520,1200],stage:[848,1200],face:[224,224],torso:[256,300],garment:[220,220]}
 export function StudioFigure({model,crop,animated=false,view=crop===face?'face':crop===torso?'torso':crop?'garment':'stage'}){
   const studio=useContext(StudioContext)
-  if(studio.cover && !animated && !model.garmentOnly)return <Illustration model={model} view={view}/>
+  if(view==='face' || (studio.cover && !animated && !model.garmentOnly))return <Illustration model={model} view={view}/>
   return <MovingFigure model={model} view={view} studio={studio}/>
 }
 
@@ -111,11 +116,21 @@ function MovingFigure({model,view,studio}){
     const team=view==='team'
     if(clock.action!==action){
       clock.action=action
-      clock.time=team ? [.04,.21,.56,.73][model.avatar] : running?0:action.pose
+      clock.time=team ? [.04,.21,.56,.73,.88][model.avatar] : running?0:action.pose
     }
-    const draw=()=>paint(canvas,action.id,clock.time,{model,build,view})
-    draw()
-    if(!running)return
+    let head
+    const draw=()=>paint(canvas,action.id,clock.time,{model,build,view,head})
+    // Never flash the older face between two illustrated choices.
+    const release=moving ? requestArtist(model,artist=>{
+      head=makeHead(artist,model)
+      canvas.dataset.art='illustrated-motion'
+      draw()
+    },()=>{
+      canvas.dataset.art='fallback'
+      draw()
+    }) : undefined
+    if(!moving)draw()
+    if(!running)return release
     let frame,then
     const duration=action.duration*1000+(team?model.avatar*330:0)
     function tick(now){
@@ -123,7 +138,7 @@ function MovingFigure({model,view,studio}){
       if(now-then>=(action.id==='idle'?49:24)){
         clock.time=(clock.time+Math.min(now-then,90)/duration)%1
         then=now
-        draw()
+        if(head || canvas.dataset.art==='fallback')draw()
       }
       frame=requestAnimationFrame(tick)
     }
@@ -133,7 +148,7 @@ function MovingFigure({model,view,studio}){
       if(entry.isIntersecting)frame=requestAnimationFrame(tick)
     })
     observer.observe(canvas)
-    return ()=>{observer.disconnect();cancelAnimationFrame(frame)}
+    return ()=>{release();observer.disconnect();cancelAnimationFrame(frame)}
   },[action,build,model,paint,running,view])
   return <canvas aria-hidden="true" ref={ref} width={width} height={height} data-motion={action.id}/>
 }

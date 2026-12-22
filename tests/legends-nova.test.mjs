@@ -106,7 +106,7 @@ test('The celebrating shoulder follows the suit, lifts toward the head and stays
   }
 })
 
-test('The four studio swimmers have distinct stances and all gestures return to their own rest pose',()=>{
+test('The studio swimmers have distinct stances and all gestures return to their own rest pose',()=>{
   const stances=new Set()
   for(const preset of presets){
     const model=Object.freeze({...initial,...preset})
@@ -122,7 +122,7 @@ test('The four studio swimmers have distinct stances and all gestures return to 
       }
     }
   }
-  assert.equal(stances.size,4)
+  assert.equal(stances.size,presets.length)
 })
 
 test('Streamline keeps the shoulders anchored to the suit throughout the lift for every swimmer and build',()=>{

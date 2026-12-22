@@ -83,9 +83,20 @@ export function drawFabricPattern(ctx,pattern) {
   ctx.restore()
 }
 
+export function davidGarment(x,y,r,g,b) {
+  if(y<646 || y>1005 || x<338 || x>680 || r>g+5 || b<10)return
+  if(g>92 && g>b*.62 && b>r+55)return 'trim'
+  if(b>r+34 && b>g+18)return 'panels'
+  if(b<100 && b>=r-3)return 'shorts'
+}
+
 // Each illustration has different seams, piping, iris positions and base dyes.
 // Keep the original ink, highlights and national patches out of the dye masks.
 export function teamFabricAt(id,x,y,r,g,b) {
+  if(id===4){
+    const part=davidGarment(x,y,r,g,b)
+    return part==='panels'?'shirt':part
+  }
   if(id===1)return fabricAt(x,y,r,g,b)
   if(id===0) {
     if(y<310 || y>991 || x<338 || x>680 || (x>534 && x<608 && y>394 && y<446))return
@@ -105,12 +116,13 @@ export function teamFabricAt(id,x,y,r,g,b) {
   }
 }
 
-const irises=[[[496,189],[564,196]],[[440,136],[502,123]],[[503,128],[567,146]],[[488,123],[545,133]]]
+export const irises=[[[496,189],[564,196]],[[440,136],[502,123]],[[503,128],[567,146]],[[488,123],[545,133]],[[568,142],[606,146]]]
 const brightness=[
   {shirt:94,shorts:94,trim:230,skin:230,hairColor:56,eyes:144},
   {shirt:125,shorts:222,trim:252,skin:255,hairColor:220,eyes:115},
   {shirt:172,shorts:172,trim:243,skin:255,hairColor:108,eyes:144},
   {shirt:240,shorts:65,trim:216,skin:255,hairColor:63,eyes:124},
+  {shirt:144,shorts:34,trim:225,skin:202,hairColor:56,eyes:118},
 ]
 // The ear shadows and the upper eyebrow in Leo's portrait have copper
 // midtones too. Keep those out of the dye mask even when the cap is off.
@@ -121,8 +133,9 @@ function leoLocks(x,y) {
 }
 export function detailAt(id,x,y,r,g,b) {
   if(y<222 && irises[id].some(([u,v])=>((x-u)/10.7)**2+((y-v)/12.6)**2<1) && r<192 && Math.max(r,g)>48)return 'eyes'
-  const locks = id===0 ? (y<285 && (x<455 || y<103 || (x>577 && y<158)) && r<173 && r-g<56) :
-    id===1 ? leoLocks(x,y) && g<164 && r>g+20 && b<71 :
+  const locks = id===4 ? (y<84 || (x<531 && y<136)) && r<94 && g>r-24 :
+    id===0 ? (y<285 && (x<455 || y<103 || (x>577 && y<158)) && r<173 && r-g<56) :
+    id===1 ? leoLocks(x,y) && r>g+12 && g>b+20 && (y<64 || b<78) :
     id===2 ? y<391 && (x<456 || (y<55 || x>592) && y<223) && r<196 && g<114 && b<90 && (y<260||x<461) :
     y<198 && (x<455 || y<100 || x>557) && b>g && b>r-5 && b<187
   if(locks && Math.max(r,g,b)>28)return 'hairColor'

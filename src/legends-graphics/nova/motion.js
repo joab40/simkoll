@@ -31,13 +31,13 @@ export function novaPose(id,t,build=baseBuild,model={}){
   const lean=(1-lift)*(sway*3+wave*3+reach*2-4*win)
   // Settle over the supporting leg, then centre the weight for streamline.
   const balance=(1-lift)*(1-win)
-  const weight=([6,-3.5,-5,3][model.avatar]??6)*balance
+  const weight=([6,-3.5,-5,3,1.6][model.avatar]??6)*balance
   const hip=[lean-weight,bend*9-lift*2]
   const top=[lean*1.35+weight*.48,hip[1]-breath*1.65-lift*6-win*3]
   const roll=(1-lift)*(sway*.9-2*wave-3*reach-win*4)+weight*.37
   const facing=model.avatar===1?-1:1
   const head=[top[0]+facing*(3-2*lift),top[1]+61+reach*3-2*win]
-  const tilt=(1-lift)*([.6,-2.8,3,-1.7][model.avatar]??4)+(1-lift)*1.6*sway+3*wave+5*reach-8*win
+  const tilt=(1-lift)*([.6,-2.8,3,-1.7,.2][model.avatar]??4)+(1-lift)*1.6*sway+3*wave+5*reach-8*win
   const blink=Math.max(span(t,.31,.327,.331,.35),span(t,.81,.825,.828,.845),pump)
   const smile=.06*(1+sway)+.58*wave+.88*win
   const nudge=reach*span(t,.39,.45,.51,.6)
@@ -67,9 +67,9 @@ export function novaPose(id,t,build=baseBuild,model={}){
     const shoulder=[socket[0],socket[1]-7*raised-5*(cheer+lift)]
     const crossed=model.avatar===2 && !model.paddles && !model.watch && model.suit<2
     const pocket=model.suit===3 && !model.paddles
-    const onHip=!pocket && !crossed && (near || model.avatar===1)
+    const onHip=model.avatar!==4 && !pocket && !crossed && (near || model.avatar===1)
     const release=ease(raised/.34)
-    const restUpper=pocket?16:crossed?12:onHip?(model.avatar===1?41:48):12
+    const restUpper=pocket?16:crossed?12:onHip?(model.avatar===1?41:48):model.avatar===4?18:12
     const restLower=pocket?-46:crossed?(near?-102:-96):onHip?(model.avatar===1?-31:-38):5
     const length=near?66:68
     const forearm=near?63:64

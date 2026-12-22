@@ -7,7 +7,7 @@ import { gameFabric } from '../src/legends-graphics/materials.js'
 import { materials } from '../src/legends-graphics/nova/materials.js'
 import { patterns,randomKit } from '../src/legends-graphics/leo/kit.js'
 
-test('All four original swimmers have a matching illustrated kit and motion palette',()=>{
+test('All base swimmers have a matching illustrated kit and motion palette',()=>{
   assert.deepEqual(Object.keys(patterns),prints)
   for(const preset of presets){
     const model={...initial,...preset}

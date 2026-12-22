@@ -38,6 +38,7 @@ export function print({model,line,fill,cloth,shorts},upper){
 export function flag({model,fill,line,oval}){
   fill('M0 0H22V15H0Z','#f3ffff',1.1)
   switch(model.avatar){
+    case 4:
     case 0:
       fill('M1 1H21V14H1Z','#0a45b0')
       line('M8 1V14M1 7.5H21','#ffde3d',2.8)
@@ -65,6 +66,17 @@ export function top(art,pose){
       'M-21 102L13 101Q32 109 40 123Q41 134 34 174L39 214L41 224L38 232L39 246Q-2 251 -44 246L-45 235L-48 230Q-44 192 -46 167Q-53 132 -45 115Z':
       'M-17 103Q-9 119 14 103Q48 109 45 131L42 157Q41 171 38 181L34 211L37 229L36 237L39 253Q-3 256 -45 251L-43 238L-46 233Q-39 202 -45 183Q-56 157 -51 134Q-52 115 -36 110Z'
   if(model.suit===0){
+    if(model.avatar===4){
+      fill(torso,gradient(-44,145,45,158,[skin.deep,skin.mid,skin.tone,skin.mid,skin.shadow]),2.3)
+      fill('M-42 145Q-37 159 -12 157L7 151Q20 158 41 147L37 166L26 176L20 194L3 209L15 187L19 170L10 158L1 163L-16 160L-21 182L-15 198L-35 178Z',skin.deep+'88')
+      fill('M-35 135L-23 125L-4 129L-18 129ZM9 127L26 122L39 132L26 127Z',skin.light+'85')
+      line('M-38 145Q-30 165 0 154L5 150M10 151Q32 162 42 143',skin.ink,1.8)
+      line('M-34 119L-7 125M14 123L29 118M6 138L5 149M1 168L-3 176L1 184M2 194L4 195',skin.shadow,2.1)
+      fill('M-18 163L-5 167L-13 171L-21 169ZM-17 179L-6 181L-15 186ZM17 166L22 161L20 169L10 175ZM14 177L17 179L9 190Z',skin.shadow+'96')
+      line('M-41 211Q0 220 39 212',ink,9)
+      line('M0 217L4 213M6 217L10 213',rim,3)
+      return
+    }
     fill(torso,gradient(-45,140,46,161,[skin.deep,skin.tone,skin.light,skin.mid]),2.4)
     line('M-32 120Q-16 128 0 126M14 126L28 123M-27 157Q4 168 28 158',skin.shadow,2.4)
     fill('M-40 155Q-27 179 -27 213L-41 215Z',skin.shadow)

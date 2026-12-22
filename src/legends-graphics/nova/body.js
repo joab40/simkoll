@@ -10,7 +10,7 @@ export function paintLegs(art,pose){
   const calf=pose.build.calves
   for(const near of [false,true]){
     const x=near?-28:23
-    const ankle=near?[-44,-40,-44,-42][model.avatar]:[23,41,28,25][model.avatar]
+    const ankle=near?[-44,-40,-44,-42,-48][model.avatar]:[23,41,28,25,36][model.avatar]
     const knee=x+hip*.57+(near?-4:3)*pose.bend
     const k=346+y*.54
     // Two calf contours, tapering to a fixed Achilles and planted foot.
@@ -90,7 +90,11 @@ export function paintSuit(art,pose){
     line('M-52 250Q-57 275 -50 308M49 259Q53 285 46 306',rim+'92',2.4)
     fill(bottom,mesh)
     print(art,false)
-    if(!model.design && model.pattern===3){
+    if(model.avatar===4){
+      const path='M-47 222Q-40 243 -45 257Q-24 292 -25 337M43 224Q47 251 50 259Q29 293 29 337'
+      line(path,cloth[2],12)
+      line(path,rim,1.8)
+    }else if(!model.design && model.pattern===3){
       line('M-44 215Q-3 251 '+(near+9)+' 331',mid,7)
       line('M-44 216Q-6 253 '+(near+9)+' 331',rim,3.6)
       line('M-39 221Q-28 231 -23 245','#f1ffff',3)

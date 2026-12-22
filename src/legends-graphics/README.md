@@ -19,7 +19,7 @@ spelet och ska fungera även när illustrationerna byts ut.
 
 ## Kontroll vid grafikbyte
 
-Jämför de fyra grundfigurerna med och utan mössa, olika kroppsbyggnader
+Jämför de fem grundfigurerna med och utan mössa, olika kroppsbyggnader
 och dräkter. Kontrollera händer och fötter på pallen, genom vattenytan
 och vid övergång till simning. Spela även mot ett tidigare rekord.
 Rekordskuggan och spelaren använder samma figur med olika tidsförlopp.
@@ -29,7 +29,7 @@ testas med `node --test tests/legends-academy.test.mjs`.
 ## Avatarstudio och Nova i tränarvyn
 
 Avatarstudion laddar den illustrerade grafiken i `nova/` separat. Nova,
-Ren, Lia och Leo har samma sparade id:n som i `shared/legends-player.js`.
+Ren, Lia, Leo och David har samma sparade id:n som i `shared/legends-player.js`.
 `legends-wardrobe.jsx` läser både äldre enskilda figurer och hela lag.
 Spelarkarriären använder omslagsfigurerna. Minispelen ritar rörelser med egna leder och samma klädfärger.
 
@@ -56,11 +56,23 @@ rörelser, särskilt axelbanden på vägen upp och ner. Testa med
 
 ## Kläder och illustrerade poser
 
-Samma val i `shared/legends-outfit.js` används för Nova, Ren, Lia och Leo.
-`team/` och `leo/` innehåller grundposerna. Kontrollera fästpunkter för
+Samma val i `shared/legends-outfit.js` används för alla fem figurerna.
+`team/`, `leo/` och `david/` innehåller grundposerna. Kontrollera fästpunkter för
 glasögon, mössa, handleder och fenor i `leo/render.js`. Varje pose har
-egna färgytor i `leo/fabric.js`. Omslagen har fasta frisyrer och snitt.
-Rörelserna ritas separat med spelmodellens frisyr, kroppsform och klädval.
+egna färgytor i `leo/fabric.js`. Frisyrer, mössor och glasögon
+ritas ovanpå grundposen i samma skala. `team/hair.js` passar in håret
+vid öronen. När Lias fläta döljs används en grundbild med synlig axel.
+Davids klubbmössa och glasögon ritas separat i `david/headgear.js`.
+
+`team/head.js` använder samma ansikte och frisyr i rörelse. Den fäster
+huvudet vid nacken och håller glasögonen på ett eget lager. Själva
+rörelsekroppen använder lederna i `nova/`. Vid ett frisyrbyte behåller
+både studion och spelet vald vy. Kontrollera genom att byta mellan Kort
+och Lockigt på Leo, med och utan mössa, i helfigur och i rörelse.
+
+`avatarOrder` i `shared/legends-player.js` styr figurvalets ordning.
+`relayTeam` ger den valda spelaren första sträckan och väljer tre andra
+simmare. Lagkappen har alltid fyra sträckor.
 
 `shared/legends-player.js` validerar design och tre kompakta kläduppsättningar.
 Köp och träningsbonusar ligger separat i `training_state`. Vid köp med

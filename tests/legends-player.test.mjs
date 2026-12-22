@@ -2,11 +2,27 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 import { customize } from '../shared/legends-outfit.js'
-import { favoriteStrokes, saveOutfit, initial, options, presets, validPlayerModel, nicknameForPlayer } from '../shared/legends-player.js'
+import { avatarOrder, relayTeam, favoriteStrokes, saveOutfit, initial, options, presets, validPlayerModel, nicknameForPlayer } from '../shared/legends-player.js'
 
 const a = '10000000-0000-4000-8000-111111111111'
 const b = '20000000-0000-4000-8000-111111111111'
 const create = { action:'save-avatar', nickname:' Nami ', model:{...initial,...presets[2], style:3, cap:12}, revision:0 }
+
+test('All five base swimmers preserve existing IDs and lead a four-leg relay',()=>{
+  assert.deepEqual(options.avatar,['Nova','Leo','Lia','Ren','David'])
+  const members=presets.map(preset=>({...initial,...preset}))
+  assert.deepEqual(avatarOrder.map(id=>options.avatar[id]),['Nova','Ren','Lia','Leo','David'])
+  for (const swimmer of members) {
+    for(const hair of options.hair.keys()){
+      const player={...swimmer,hair,cap:0}
+      assert.ok(validPlayerModel(player))
+      const lineup=relayTeam(members,player)
+      assert.equal(lineup.length,4)
+      assert.equal(lineup[0],player)
+      assert.equal(new Set(lineup.map(m=>m.avatar)).size,4)
+    }
+  }
+})
 
 test('Only known drawable swimmer choices and short nicknames can be saved', () => {
   for (const preset of presets) assert.ok(validPlayerModel({...initial,...preset}))
@@ -296,7 +312,7 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
 
   await t.test('A swimmer can choose, reload and change a specialty without losing milestones',async()=>{
     currentGameId=undefined
-    const model={...create.model,favoriteStroke:'butterfly'}
+    const model={...initial,...presets[4],favoriteStroke:'butterfly'}
     const saved=(await call({...create,model})).data.player
     currentGameId=saved.gameId
     assert.deepEqual((await call()).data.player.model,model)
@@ -403,7 +419,7 @@ test('SQL 186 and 187 protect avatars and training, enforces one per profile and
   await db.exec(training)
   await db.exec(training)
   await db.exec('set role service_role')
-  let model=customize({...initial,cap:12,favoriteStroke:'breaststroke'},{pattern:'graphite',watch:2,band:2})
+  let model=customize({...initial,...presets[4],favoriteStroke:'breaststroke'},{pattern:'graphite',watch:2,band:2})
   for(let i=0;i<3;i++)model=saveOutfit(model,i)
   const stored=await db.query('update swim_legends_players set model=$1 returning model',[JSON.stringify(model)])
   assert.deepEqual(stored.rows[0].model,model)

@@ -1,10 +1,10 @@
 import { options } from '../../shared/legends-player.js'
 // IDs are saved with the swimmer. Keep the four original colours in their slots.
 const black = '#141522', blue = '#0859df', white = '#f3faff'
-const bases = [null, blue, '#11285b', blue, white, black, black, black, '#00c9ec', white, black, white, black, white]
+const bases = [null, blue, '#11285b', blue, white, black, black, black, '#00c9ec', white, black, white, black, white, '#15151c']
 export const capColor = id => bases[id]
 export const capNames = options.cap
-export const capOrder = [13,5,6,7,8,9,10,11,12,1,2,3,4]
+export const capOrder = [13,5,6,7,8,9,10,11,12,1,2,3,4,14]
 
 // One drawing for the shop, the portraits and the full swimmer. Only the lower
 // edge changes shape when worn, leaving the forehead clear for the goggles.
@@ -70,11 +70,29 @@ export function drawCapPrint(c,id,mirrored=false) {
   for(const [offset,color] of [[0,'#ffb132'],[.33,'#fff6b8'],[.55,'#ffbf35'],[.85,'#ffe58f'],[1,'#b97918']]) gold.addColorStop(offset,color)
   // Keep the flag on a left-facing swimmer oriented as in the wardrobe.
   c.save()
-  if(mirrored && [3,9,11,13].includes(id)){
+  if(mirrored && [3,9,11,13,14].includes(id)){
     c.translate(100,0)
     c.scale(-1,1)
   }
   switch(id) {
+    case 14: {
+      const crest=new Path2D('M38 22L40 17L46 16L53 12L57 16Q63 20 57 28L52 33Q59 37 63 29L66 32Q64 39 61 39L63 43Q53 51 39 44L38 39L42 38Q39 32 48 24L39 27Z')
+      c.strokeStyle=white
+      c.lineWidth=4
+      c.stroke(crest)
+      c.fillStyle='#ffdb0b'
+      c.fill(crest)
+      c.strokeStyle=ink
+      c.lineWidth=1.6
+      c.stroke(crest)
+      fill(ink,'M43 38Q50 42 61 37Q56 44 43 40ZM40 21L44 18L54 17L48 20Z')
+      dot(ink,48,21,1.3)
+      c.fillStyle=white
+      c.font='900 10px sans-serif'
+      c.textAlign='center'
+      c.fillText('1871',51,58)
+      break
+    }
     case 1:
     case 2:
     case 4:

@@ -1,4 +1,4 @@
-import { createDyedTexture } from '../leo/fabric.js'
+import { createDyedTexture, davidGarment } from '../leo/fabric.js'
 import { randomKit } from '../leo/kit.js'
 import { wrist } from '../leo/render.js'
 
@@ -23,10 +23,7 @@ export function davidZone(x,y,r,g,b) {
     // The hem rises over the temple. Keep the seahorse, lettering and strap.
     if(x>=395 && x<=612 && y<95+.42*(611-x) && b>=r-4 && b<164 && r>9)return 'cap'
   }
-  if(y<646 || y>1005 || x<338 || x>680 || r>g+5 || b<10)return
-  if(g>92 && g>b*.62 && b>r+55)return 'trim'
-  if(b>r+34 && b>g+18)return 'panels'
-  if(b<100 && b>=r-3)return 'shorts'
+  return davidGarment(x,y,r,g,b)
 }
 
 export function davidArtist(image) {

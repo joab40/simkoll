@@ -22,6 +22,18 @@ export function hairLayers(texture,model,colors){
   return {front}
 }
 
+// The cover and animated rig share the same silhouettes and dye palette.
+// Keep the knot and braid separate so they can be positioned behind the ear.
+export function drawHair(art,hair,colors){
+  if(hair===0)art.at(-26,-7,0,()=>{
+    art.ctx.scale(.82,.77)
+    puff(art,colors)
+  })
+  if(hair===3)art.at(-26,-13,0,()=>braid(art,colors))
+  const front=[tied,fringe,waves,parting][hair]
+  front(art,colors)
+}
+
 // Nova. Tight curls form larger, overlapping masses. Light catches the
 // upper ridge of each cluster and a few fine wisps around the hairline.
 function puff({fill,line,gradient},[root,shadow,base,light,rim]){

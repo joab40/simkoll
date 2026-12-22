@@ -2,6 +2,7 @@ import React, { useLayoutEffect, useRef, useState } from 'react'
 import { options, outfitSlots, saveOutfit, wearOutfit } from '../shared/legends-player.js'
 import { kitFor, customize, wearable, wearProduct } from '../shared/legends-outfit.js'
 import { product } from '../shared/legends-shop.js'
+import { wearsJammers } from './legends-graphics/portrait.js'
 import { Cap } from './legends-wardrobe.jsx'
 import GearArt from './legends-shop-art.jsx'
 import { capNames, capOrder } from './legends-graphics/caps.js'
@@ -75,8 +76,8 @@ function Clothes({kit,change,avatar=1}) {
           </button>)}
       </div>
     </div>
-    <Colors label={["Överdel","Tröja","Överdel","Jacka"][avatar]} value={kit.shirt} change={shirt=>change({shirt})}/>
-    <Colors label={avatar%2?"Badbyxor":"Ben"} value={kit.shorts} change={shorts=>change({shorts})}/>
+    <Colors label={["Överdel","Tröja","Överdel","Jacka","Sidopaneler"][avatar]} value={kit.shirt} change={shirt=>change({shirt})}/>
+    <Colors label={wearsJammers({avatar})?"Badbyxor":"Ben"} value={kit.shorts} change={shorts=>change({shorts})}/>
     <Colors label="Detaljfärg" value={kit.trim} change={trim=>change({trim})}/>
     <Choices label="Mönster" items={patterns} value={kit.pattern} change={pattern=>change({pattern})}/>
   </>

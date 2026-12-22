@@ -1,7 +1,8 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { favoriteStrokes, nicknameForPlayer, options, strokeName, validPlayerModel } from '../shared/legends-player.js'
-import { Cap, face, Item, LegendsLogo, loadTeam, palettes, relayOrder, Sprite, torso } from './legends-wardrobe.jsx'
+import { avatarOrder, relayTeam, favoriteStrokes, nicknameForPlayer, options, strokeName, validPlayerModel } from '../shared/legends-player.js'
+import { Cap, face, Item, LegendsLogo, loadTeam, palettes, Sprite, torso } from './legends-wardrobe.jsx'
 import { wearsJammers } from './legends-graphics/index.js'
+import { needsMotionPreview } from './legends-graphics/leo/render.js'
 import { DesignPanel } from './legends-design.jsx'
 import { Studio, StudioFigure } from './legends-studio-figures.jsx'
 import { product } from '../shared/legends-shop.js'
@@ -73,6 +74,7 @@ function Choices({ label, field, model, change, crop }) {
           {color ? <i style={{ backgroundColor:Array.isArray(color) ? color[1] : color }} /> :
             field === 'cap' && i ? <Cap id={i}/> :
             field === 'goggles' && i ? <Sprite model={next} crop={face} /> :
+            crop === face ? <><Sprite model={next} crop={face}/>{name}</> :
             crop ? <><Studio visible animated><StudioFigure model={next} crop={crop}/></Studio>{name}</> : name}
         </button>
       })}
@@ -174,7 +176,7 @@ function FavoritePicker({ model, change }) {
 function Appearance({model,change}){
   return <>
     <Choices label="Hudton" field="skin" model={model} change={change} />
-    <Choices label="Frisyr i rörelse" field="hair" crop={face} model={model} change={change} />
+    <Choices label="Frisyr" field="hair" crop={face} model={model} change={change} />
     {model.cap > 0 && <p>När du väljer hår tas mössan av.</p>}
     <Choices label="Hårfärg" field="hairColor" model={model} change={change} />
     <Choices label="Ögonfärg" field="eyes" model={model} change={change} />
@@ -187,8 +189,7 @@ function Creator({ step, team, draft, setDraft, bag, onView, shopLink, demo }) {
   const { model, nickname } = draft
   const change = next => {
     if(next.avatar!==model.avatar)onView('stage')
-    else if(next.hair!==model.hair || next.build!==model.build || next.suit!==model.suit)onView('motion')
-    else if(step===1 || next.skin!==model.skin || next.hairColor!==model.hairColor || next.eyes!==model.eyes)onView('face')
+    else if(needsMotionPreview(model,next))onView('motion')
     setDraft({ ...draft, model:next })
   }
   const choose = i => {
@@ -211,7 +212,7 @@ function Creator({ step, team, draft, setDraft, bag, onView, shopLink, demo }) {
   if (step === 0) return <>
     <p>Välj en grundfigur. Du kan ändra allt senare.</p>
     <div className="sc-bases" role="group" aria-label="Grundfigur">
-      {relayOrder.map(i => <button type="button" key={i} onClick={() => choose(i)} aria-pressed={model.avatar === i}>
+      {avatarOrder.map(i => <button type="button" key={i} onClick={() => choose(i)} aria-pressed={model.avatar === i}>
         <Sprite model={team.members[i]} crop={face} />{options.avatar[i]}
       </button>)}
     </div>
@@ -229,7 +230,7 @@ function Creator({ step, team, draft, setDraft, bag, onView, shopLink, demo }) {
   if (step === 2) return <DesignPanel model={model} update={change} onView={onView} collection={draft.collection||[]}
     appearance={shopLink ? apply=><>
       <div className="sc-bases" role="group" aria-label="Byt grundfigur">
-        {relayOrder.map(i=><button type="button" key={i} aria-pressed={model.avatar===i}
+        {avatarOrder.map(i=><button type="button" key={i} aria-pressed={model.avatar===i}
           onClick={()=>apply(changeSwimmer(model,i))}><Sprite model={team.members[i]} crop={face}/>{options.avatar[i]}</button>)}
       </div>
       {demo && <button className="sc-quiet" type="button" onClick={()=>apply({
@@ -340,7 +341,7 @@ export default function LegendsCareer({ accountId, initialPlayer, save, closeGua
   const race = screen === 'start' || screen === 'relay'
   const bag = screen === 'bag'
   const model = player?.model
-  const members = model ? [model,...relayOrder.filter(i => i !== model.avatar).map(i => team.members[i])] : relayOrder.map(i => team.members[i])
+  const members = model ? relayTeam(team.members,model) : avatarOrder.map(i => team.members[i])
   const names = members.map((member,i) => i === 0 && player ? player.nickname : options.avatar[member.avatar])
   const dirty = editing && draft && (draft.nickname !== player?.nickname || draft.model !== player?.model)
   const ready = studio || bag || step === steps.length-1

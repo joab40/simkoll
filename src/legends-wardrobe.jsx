@@ -12,7 +12,6 @@ export function Sprite({model,crop,view}) {
 }
 
 // Preserve avatar IDs and import the original single-swimmer save into its own slot.
-export const relayOrder = [0,3,2,1]
 export function loadTeam(key) {
   let data
   try { data = key && JSON.parse(localStorage.getItem(key)) } catch { /* Local storage may be disabled. */ }
