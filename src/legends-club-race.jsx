@@ -55,13 +55,13 @@ export function ClubLeg({round,person,event,leg,attempt,finish,busy,error}){
 
 function ReplayLane({row,people,tick,event,playing}){
   const {leg,progress}=replayAt(row.times,tick)
-  const member=row.person||people.get(row.team.ids[leg])
+  const member=row.swimmers?.[leg]||row.person||people.get(row.team.ids[leg])
   const stroke=row.strokes?.[leg]||strokeForLeg(event,leg)
   const position=useRef(null)
   useEffect(()=>{position.current.style.left=progress*100+'%'},[progress,leg])
   return <div className="lc-replay-lane">
-    <div className="lc-line"><b>{row.person?.nickname||row.team.name}</b>
-      <span>{row.person?(leg+1)+' / '+row.times.length+' längder':(leg+1)+' · '+member.nickname} · {strokeName(stroke)}</span>
+    <div className="lc-line"><b>{row.title||row.person?.nickname||row.team.name}</b>
+      <span>{row.swimmers?(leg+1)*row.pool+' m · '+member.nickname:row.person?(leg+1)+' / '+row.times.length+' längder':(leg+1)+' · '+member.nickname} · {strokeName(stroke)}</span>
       <strong>{relayTime(Math.min(row.total,tick))}</strong>
     </div>
     <div className={leg%2?'lc-return':''}>
@@ -88,7 +88,7 @@ export function FinishBoard({board,people,past,demo=false}){
   </div>
 }
 
-export function Playback({lanes,people,event,individual=false}){
+export function Playback({lanes,people,event,individual=false,championship=false}){
   const [tick,setTick]=useState(individual?0:null)
   const [playing,setPlaying]=useState(individual)
   const fast=Math.max(5,Math.round(lanes[0].total/1400))
@@ -112,7 +112,7 @@ export function Playback({lanes,people,event,individual=false}){
   useEffect(()=>{if(tick===end)setPlaying(false)},[tick,end])
   return <>
     <div className="lc-line">
-      <span>{individual?'Simulering':'Repris'} · {lanes.length} {individual?'simmare':'lag'}</span>
+      <span>{individual?'Simulering':'Repris'} · {lanes.length} {championship?'banor':individual?'simmare':'lag'}</span>
       <button type="button" onClick={()=>{
         if(tick===null||tick===end)setTick(0)
         setPlaying(!playing)

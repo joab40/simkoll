@@ -1,0 +1,169 @@
+import { supabaseRequest } from './supabase.js'
+import { analyticsRows } from './analytics-rows.js'
+import { roster } from './legends-club.js'
+import { moduleAllowsGroup,trainingGroupId } from '../shared/club-modules.js'
+import { checkKm,kmSettings,mergeRecords,personalEntry,runMeet,seedMeet } from '../shared/legends-km.js'
+
+const table='swim_legends_championships?'
+const summary='id,title,venue,meet_date,pool,lanes,format,entry_mode,status,revision,group_ids'
+const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/
+async function rows(response){
+  if(!response.ok){
+    const error=await response.json().catch(()=>({}))
+    checkKm(false,['42P01','PGRST205','42703','PGRST204'].includes(error?.code)?
+      'Tävlingscentralen behöver SQL 189.':'Tävlingscentralen kunde inte nås. Försök igen.',503)
+  }
+  checkKm(!response.truncated,'Alla tävlingar kunde inte hämtas.',503)
+  return response.json()
+}
+const read=async query=>rows(await analyticsRows(query))
+async function coachGroups(setting,betaGroupId,invited){
+  if(!betaGroupId&&!invited.length)return []
+  const active=await read('training_groups?active=eq.true&select=id,name&order=id')
+  const candidates=new Set()
+  if(betaGroupId)candidates.add(betaGroupId)
+  else for(let i=0;i<invited.length;i+=75){
+    const list=await read('profiles?active=eq.true&approval_status=eq.approved&is_test_profile=eq.false&terms_accepted_at=not.is.null'+
+      '&id=in.('+invited.slice(i,i+75).join(',')+')&select=training_group&order=id')
+    for(const row of list)candidates.add(trainingGroupId(row.training_group))
+  }
+  return active.filter(g=>trainingGroupId(g.id)===g.id&&candidates.has(g.id)&&moduleAllowsGroup(setting,g.id))
+}
+
+// Swimmers see only clubmates in their own training group. Retain the lane
+// and its time if a player withdraws or the meet includes other groups.
+function visible(meet,people,coach){
+  const {records,lineup,updated_at,published_revision,...view}=meet
+  if(coach)return view
+  const allowed=new Set(people.map(p=>p.id))
+  const aliases=new Map()
+  function name(id){
+    if(allowed.has(id))return id
+    if(!aliases.has(id))aliases.set(id,'hidden-'+aliases.size)
+    return aliases.get(id)
+  }
+  view.events=meet.events.map(e=>e.relay?
+    {...e,teams:e.teams.map(t=>({...t,ids:t.ids.map(name)}))}:{...e,ids:e.ids.map(name)})
+  view.heats=meet.heats.map(h=>meet.events[h.event].relay?h:{
+    ...h,entries:h.entries.map(r=>({...r,id:name(r.id)}))})
+  return view
+}
+
+async function commit(current,values,retry=false){
+  // Persist the entire transition (including qualifying finalists and PBs)
+  // in one conditional write. A stale browser cannot reroll an official heat.
+  const path=current?'id=eq.'+current.id+'&revision=eq.'+current.revision:''
+  const result=await supabaseRequest(table+path,{
+    method:current?'PATCH':'POST',headers:{Prefer:'return=representation'},
+    body:JSON.stringify({...values,revision:(current?.revision||0)+1,updated_at:new Date().toISOString()}),
+  })
+  checkKm(result.status!==409)
+  const [next]=await rows(result)
+  checkKm(next||retry)
+  return next
+}
+
+// Different swimmers can submit the same version of a published programme.
+// Merge only the caller's choices. Never carry them into a new publication
+// or overwrite changes to that swimmer's own entries from another device.
+async function enter(current,body,me,load){
+  for(let attempt=0;attempt<4;attempt++){
+    if(current.revision!==body.revision){
+      const previous=current.events.flatMap((e,i)=>!e.relay&&e.ids.includes(me)?[i]:[])
+      checkKm(Number.isInteger(body.revision)&&body.revision>=current.published_revision&&body.revision<current.revision&&
+        Array.isArray(body.previous)&&previous.length===body.previous.length&&previous.every((value,i)=>value===body.previous[i]))
+    }
+    const {events}=personalEntry(current,me,body.choices)
+    const saved=await commit(current,{events},attempt<3)
+    if(saved)return saved
+    current=await load()
+  }
+}
+
+export async function championships({setting,betaGroupId,invited,body,profile,filter,group}){
+  const coach=!profile
+  const {action,id}=body
+  const viewing=action==='km-list'||action==='km-get'
+  checkKm(viewing||(coach?['km-save','km-publish','km-reopen','km-seed','km-race','km-delete'].includes(action):action==='km-enter'),
+    'Åtgärden är inte tillåten.',403)
+  const groups=coach?await coachGroups(setting,betaGroupId,invited):[{id:group}]
+  const scope=groups.map(g=>g.id)
+  if(!scope.length){
+    checkKm(action==='km-list','Välj en aktiv betagrupp.',403)
+    return {groups,people:[],meets:[]}
+  }
+  const audience=betaGroupId?null:invited
+  const people=(await Promise.all(scope.map(g=>roster(g,audience,coach,false,true)))).flat()
+  let me=null
+  if(!coach){
+    const [mine]=await rows(await supabaseRequest('swim_legends_players?profile_id=eq.'+profile.id+filter+'&club_group=eq.'+group+'&select=club_key'))
+    me=mine?.club_key
+    checkKm(me&&people.some(p=>p.id===me),'Gå med i Klubbrummet för att se KM.',403)
+  }
+  const data={groups,me,people:people.map(({skills,...publicPlayer})=>publicPlayer)}
+  const allowed=coach?'group_ids=cd.{'+scope.join(',')+'}':'group_ids=cs.{'+group+'}&status=neq.draft'
+  if(action==='km-list'){
+    const meets=await read(table+allowed+'&select='+summary+'&order=meet_date.desc,id')
+    const teams=[]
+    if(coach){
+      const ids=new Set(people.map(p=>p.id))
+      const boards=await read('swim_legends_relays?group_id=in.('+scope.join(',')+')&published=eq.true&select=group_id,teams&order=week_start.desc,group_id')
+      const seen=new Set()
+      for(const row of boards){
+        if(seen.has(row.group_id))continue
+        seen.add(row.group_id)
+        teams.push(...row.teams.filter(t=>t.ids.every(id=>ids.has(id))))
+      }
+    }
+    return {...data,meets,teams}
+  }
+  const creating=id==null&&['km-save','km-publish'].includes(action)
+  async function load(){
+    checkKm(typeof id==='string'&&uuid.test(id),'Välj en tävling.',400)
+    const [current]=await rows(await supabaseRequest(table+allowed+'&id=eq.'+id+'&select=*'))
+    checkKm(current&&(!coach||current.group_ids.every(g=>scope.includes(g)))&&(coach||current.status!=='draft'&&current.group_ids.includes(group)),
+      'Tävlingen är inte tillgänglig.',404)
+    return current
+  }
+  const current=creating?null:await load()
+  if(current){
+    if(action==='km-get')return {...data,meet:visible(current,people,coach)}
+    if(action==='km-enter')return {...data,meet:visible(await enter(current,body,me,load),people,false)}
+    checkKm(current.revision===body.revision)
+  }
+  let values
+  switch(action){
+    case 'km-save':
+    case 'km-publish':
+      checkKm(!current||current.status==='draft')
+      values=kmSettings(body.settings,scope,people,action==='km-publish')
+      if(action==='km-publish')values.published_revision=(current?.revision||0)+1
+      break
+    case 'km-reopen':
+      checkKm(['open','seeded'].includes(current.status)&&!current.heats.some(h=>h.done))
+      values={status:'draft',heats:[],lineup:{}}
+      break
+    case 'km-delete':{
+      checkKm(current.status==='draft')
+      const result=await rows(await supabaseRequest(table+'id=eq.'+id+'&revision=eq.'+current.revision+'&status=eq.draft',{
+        method:'DELETE',headers:{Prefer:'return=representation'},
+      }))
+      checkKm(result.length===1)
+      return {deleted:true}
+    }
+    case 'km-seed':{
+      const history=await read(table+allowed+'&status=in.(finished,racing)&id=neq.'+id+'&select=records&order=id')
+      const next=seedMeet(current,people.filter(p=>current.group_ids.includes(p.group)),mergeRecords(history))
+      values={status:next.status,lineup:next.lineup,heats:next.heats}
+      break
+    }
+    case 'km-race':{
+      const next=runMeet(current,people.filter(p=>current.group_ids.includes(p.group)),body.index,body.all===true)
+      values={status:next.status,heats:next.heats,records:next.records}
+      break
+    }
+    default:checkKm(false,'Okänd åtgärd.',400)
+  }
+  const next=await commit(current,values)
+  return {...data,meet:visible(next,people,coach)}
+}

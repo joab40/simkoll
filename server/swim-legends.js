@@ -1,6 +1,7 @@
 import { supabaseRequest } from './supabase.js'
 import { careerFilter, coachBetaPlayer, legendsPlayer } from './legends-player.js'
 import { legendsClub } from './legends-club.js'
+import { championships } from './legends-km.js'
 import { getSessionProfile } from './profile-auth.js'
 import { coachFromRequest } from './coach-auth.js'
 import { writeAuditLog } from './audit.js'
@@ -79,6 +80,9 @@ async function coach(request, setting, betaGroupId, betaProfileIds) {
     const [account] = await db('coach_accounts?id=eq.' + encodeURIComponent(actor.sub) + '&status=eq.active&role=eq.coach&select=navigation_assignment')
     calendar=account?.navigation_assignment?.coach?.['competition-calendar']===true
     check(actor.role === 'coach' && account?.navigation_assignment?.coach?.legends === true, 'Swim Legends är inte tilldelat ditt konto.', 403)
+  }
+  if (request.method==='POST' && typeof request.body?.action==='string' && request.body.action.startsWith('km-')) {
+    return championships({setting,betaGroupId,invited:betaProfileIds,body:request.body})
   }
   if (request.query.club !== undefined) {
     const group=request.query.club
@@ -165,6 +169,10 @@ async function swimmer(request, setting, betaGroupId, betaProfileIds) {
   const beta = (!voting || playerRequest) && !imageRevision && invited && (!profile.training_group || Boolean(group && await activeGroup(group)))
   if (playerRequest) {
     check(beta, 'Betatestet är inte öppet för dig.', 403)
+    if (voting && typeof request.body?.action==='string' && request.body.action.startsWith('km-')) {
+      check(group&&request.query.player===profile.id,'Öppna spelet igen med rätt simmarprofil.',403)
+      return championships({setting,betaGroupId,invited:betaProfileIds,body:request.body,profile,group,filter:careerFilter(request.body.gameId)})
+    }
     if (voting && typeof request.body?.action==='string' && request.body.action.startsWith('club-')) {
       check(request.query.player===profile.id,'Öppna spelet igen med rätt simmarprofil.',403)
       check(group,'Du behöver en träningsgrupp för Klubbrummet.')

@@ -1,0 +1,141 @@
+.km,.km-field,.km-pane,.km-form,.km-columns,.km-desk,.km-programme,.km-results,.km-foot {
+  display:grid;grid-template-columns:minmax(0,1fr);align-content:start;min-width:0;gap:16px;scroll-margin-top:94px
+}
+.km .km-field {border:0;margin:0;padding:0;min-inline-size:0}
+.km {overflow-wrap:anywhere}
+.km .lc-person .lc-figure canvas {left:0;width:100%}
+.km-line,.km-name,.km-steps,.km-distances,.km-team,.km-banner>div {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.km-split {justify-content:space-between}
+.km .km-brand {font-size:clamp(17px,2.4cqw,24px);letter-spacing:-.05em;font-weight:1000;font-style:italic}
+.km-brand em,.km .km-result strong,.km .km-progress,.km .km-tag {color:var(--gold)}
+.sc-game .lc-body .km .km-highlight,.sc-game .lc-body .km .km-hint {color:#90f7d8}
+.km-hint {border-left:3px solid #56f9c9;padding:7px 12px;background:#50dec412;border-radius:4px}
+.km-banner {
+  position:relative;display:grid;grid-template-columns:minmax(0,1fr) 42%;isolation:isolate;overflow:hidden;
+  background:linear-gradient(90deg,#021733 0%,#062754f5 36%,#082a5766 67%,#041f4033),var(--arena) center 55%/cover;
+  border:1px solid #3c96c9;border-radius:20px;box-shadow:inset 0 0 36px #07162f,0 8px 18px #01112455
+}
+.km-banner:after {content:"";position:absolute;inset:0;pointer-events:none;z-index:-1;
+  background:linear-gradient(120deg,transparent 30%,#57ecff0a 30% 43%,#4beaef1c 43% 43.3%,transparent 43.3%),
+    linear-gradient(0deg,#03214cb3,transparent 30%)}
+.km-banner>div:first-child {padding:clamp(18px,3cqw,38px);gap:clamp(12px,2cqw,24px);flex-wrap:nowrap}
+.km-banner span {min-width:0}
+.sc-game .km .km-banner svg.km-cup {width:clamp(62px,8cqw,108px);height:auto;filter:drop-shadow(0 6px 6px #051730)}
+.km-banner small {font-size:12px;letter-spacing:.15em;font-weight:900;color:var(--gold);text-transform:uppercase}
+.sc-game .km .km-banner h2 {font-size:clamp(24px,3.8cqw,46px);letter-spacing:-.05em;text-shadow:0 3px #011231;margin:6px 0}
+.sc-game .lc-body .km-banner p {font-size:clamp(14px,1.55cqw,18px);font-weight:550;color:#dbf4ff}
+.km .km-small {display:block;background:linear-gradient(90deg,#061633,#073264df 68%,#07396891),var(--arena) center 56%/cover}
+.km .km-small>div:first-child {padding:16px 21px}
+.sc-game .km .km-small h2 {font-size:clamp(21px,2.6cqw,30px)}
+.sc-game .km .km-small svg.km-cup {width:52px}
+.km .km-team {flex-wrap:nowrap;gap:0;justify-content:center;align-items:end;padding:12px 4% 6px 0}
+.km-team .lc-figure {display:block;position:relative;width:25%;max-width:125px;aspect-ratio:1/2.1}
+.km-team .lc-figure canvas {position:absolute;width:110%;max-width:none;bottom:0;left:-5%;filter:drop-shadow(0 4px 6px #03234ccc)}
+.km-winner {
+  display:flex;align-items:center;justify-content:space-between;border:1px solid #e6b851;isolation:isolate;
+  background:linear-gradient(100deg,#021332 4%,#0a2853f7 35%,#04579566 85%),var(--arena) center 64%/cover;
+  box-shadow:inset 0 0 38px #03133088;border-radius:14px;overflow:hidden
+}
+.km-winner>div:first-child {padding:clamp(12px,2.4cqw,26px);min-width:0}
+.km-winner small {letter-spacing:.13em;color:var(--gold);font-size:clamp(10px,1.3cqw,13px);font-weight:900}
+.lc-body .km-winner h3 {margin:5px 0;font-size:clamp(20px,3cqw,34px);line-height:1.04;text-shadow:0 2px #00112e}
+.km-winner b {color:#ffdc63;font-size:clamp(18px,2.4cqw,27px);font-variant-numeric:tabular-nums}
+.km .km-winner .km-team {flex:0 0 53%;justify-content:flex-end;padding:6px 6% 3px 0;gap:0}
+.km-winner .km-team .lc-figure {width:25%;max-width:90px}
+.km-winner .km-team .lc-figure:only-child {width:70%;margin-inline:auto}
+.km-pane,.km-guide,.km-foot,.km-event,.km .km-pick {padding:clamp(12px,1.9cqw,23px);border:1px solid #295d85;border-radius:15px;background:linear-gradient(115deg,#103456,#071f3e)}
+.km .km-guide {padding-block:3px;background:#061c34}
+.km .km-guide p {margin-bottom:10px}
+.sc-game .km button.km-meet:not(.sl-race-button) {
+  display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;text-align:left;padding:14px 18px;gap:16px;
+  background:linear-gradient(100deg,#123f67,#0a2b50 62%,#091e3c);border-color:#36719e;border-radius:15px}
+.km-meet b {font-weight:850;font-size:clamp(18px,2cqw,23px);letter-spacing:-.02em}
+.km-meet small,.km-people small,.km-programme small,.km-name small {font-weight:550;display:block;font-size:13px;margin-top:3px;color:#c5e1f8}
+.km-meet i {font-size:24px;color:var(--cyan);font-style:normal}
+.km-date {width:62px;background:#0a1f3a;border-radius:11px;display:grid;text-align:center;padding:6px 8px;
+  color:#90f5ff;font-size:12px;font-weight:850;text-transform:uppercase}
+.km-date b {font-size:25px;line-height:1.15;color:white}
+.km-tag {background:#f9d14b18;border-radius:18px;padding:7px 13px;font-size:13px}
+.km .km-tag:is(.km-open,.km-seeded) {background:#2cfddf17;color:#87ffd8}
+.km .km-tag:is(.km-finished,.km-draft) {background:#7a99b932;color:#c2dff7}
+.sc-game .km .km-delete:not(.sl-race-button),.sc-game .km .km-back:not(.sl-race-button) {justify-self:start}
+.sc-game .km .km-delete:not(.sl-race-button) {background:transparent;color:#ffb4bc;border-color:#ab727b}
+.km-steps {flex-wrap:nowrap;gap:6px;scroll-margin-top:94px}
+.sc-game .km .km-steps button:not(.sl-race-button) {flex:1;min-height:54px}
+.km-steps i,.km-no,.km-people i {font-size:14px;font-style:normal;background:#041e39;min-width:27px;height:27px;border-radius:9px;
+  font-weight:800;display:inline-grid;place-items:center;color:var(--cyan);font-variant-numeric:tabular-nums}
+.km-steps button[aria-pressed=true] i,.km-people button[aria-pressed=true] i {background:var(--cyan);color:#082244}
+.km-form {grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr))}
+.lc-club .km .km-form label {display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
+.sc-game .km .km-form :is(input,select) {width:100%}
+.km-columns {grid-template-columns:1.15fr 1fr;align-items:start}
+.km-distances {border-top:1px solid #295776;padding-top:12px;align-items:baseline}
+.km-distances>b {min-width:85px}
+.km-distances .km-line {flex:1 1 175px}
+.sc-game .km .km-distances button:not(.sl-race-button) {padding:8px 11px;min-width:52px}
+.km .km-order {gap:5px}
+.km-order>b {flex:1;font-size:15px;margin-left:4px}
+.sc-game .km .km-order button:not(.sl-race-button) {font-size:17px;padding:6px 10px;min-width:38px;min-height:39px}
+.km .km-pick,.km .km-line.km-foot {justify-content:space-between;display:flex}
+.km .km-foot {background:#041930;grid-template-columns:minmax(0,1fr);align-items:center}
+.km .km-foot p {flex:1 1 210px}
+.km .km-foot .sc-primary {justify-self:start}
+.km-people {display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(100%,205px),1fr))}
+.sc-game .km .km-people button:not(.sl-race-button) {display:grid;grid-template-columns:auto minmax(0,1fr) auto;text-align:left;padding:6px 9px}
+.km-people i {border-radius:50%;border:1px solid #477597;min-width:23px;height:23px}
+.km :is(.km-people,.km-results) .lc-figure {position:relative;display:block;width:48px;height:54px;border-radius:10px;overflow:hidden;background:linear-gradient(#0c2952,#13618e)}
+.km :is(.km-people,.km-results) .lc-figure canvas {position:absolute;width:165%;max-width:none;left:-32.5%;top:-12%}
+.km-event details {flex:1;min-width:0}
+.km .km-event summary {font-weight:800;color:#fff;padding:6px 0}
+.km-event small {font-weight:500;color:#b1d7f0}
+.km-progress {background:#031630;border-radius:15px;height:9px;overflow:hidden}
+.km-progress i {display:block;background:linear-gradient(90deg,#19a8ff,var(--cyan));height:100%;border-radius:inherit}
+.km-desk {grid-template-columns:minmax(220px,28%) minmax(0,1fr);align-items:start}
+.km-programme {gap:7px}
+.sc-game .km .km-programme button:not(.sl-race-button) {justify-content:flex-start;text-align:left;padding:13px}
+.km-results {gap:0}
+.sc-game .km .km-results .km-result {display:grid;grid-template-columns:42px minmax(0,1fr) auto;align-items:center;gap:10px;padding:9px 5px;
+  border-bottom:1px solid #39648a;font-size:15px;color:white}
+.km-results summary::-webkit-details-marker {display:none}
+.km-result small {color:#b9daf3}
+.km-result strong {font-variant-numeric:tabular-nums}
+.km-result .km-no {width:32px;height:32px}
+.km-name {flex-wrap:nowrap}
+.km-name>div {flex:1;min-width:0}
+.km-own {background:#2584b959;border-radius:9px}
+.km-splits {display:grid;grid-template-columns:repeat(4,auto);font-size:14px;color:#bfe4ff;font-variant-numeric:tabular-nums;
+  background:#031b32;gap:6px 10px;padding:12px;border-radius:9px;max-height:300px;overflow:auto}
+.km .km-splits p {grid-column:1/-1;color:var(--cyan);font-weight:700}
+.km .km-splits b {text-align:right;color:#fff}
+.km-results>p {margin-top:8px}
+@container career (max-width:850px) {
+  .km-columns,.km-desk {grid-template-columns:minmax(0,1fr)}
+  .km-programme {display:flex;overflow:auto;padding:5px}
+  .km .km-programme button {flex:none}
+  .km .km-banner:not(.km-small) {grid-template-columns:minmax(0,1fr)}
+  .km .km-banner:not(.km-small):after {background:linear-gradient(#011a3fd9,transparent 70%)}
+  .km-team .lc-figure {max-width:85px}
+  .km .km-team {padding:0 6px}
+  .km .km-banner>div:first-child {padding:15px}
+}
+@container career (max-width:545px) {
+  .km-winner:has(.lc-figure:nth-child(2)) {display:grid;grid-template-columns:100%;text-align:center}
+  .km .km-winner .km-team {padding:4px 8%}
+  .km-winner .km-team .lc-figure:only-child {max-width:67px}
+  .km,.km-field,.km-pane,.km-form,.km-desk {gap:11px}
+  .km-line,.km-steps {gap:6px}
+  .km-team .lc-figure {width:24%}
+  .sc-game .km .km-banner svg.km-cup {width:45px}
+  .sc-game .km button.km-meet:not(.sl-race-button) {gap:6px 10px;padding:10px;grid-template-columns:auto minmax(0,1fr) auto}
+  .km-date {grid-row:span 2;width:50px}
+  .km-tag {grid-row:2;grid-column:2;justify-self:start;padding:4px 8px;font-size:11px}
+  .km-meet i {grid-row:1/3;grid-column:3}
+  .sc-game .km .km-steps button:not(.sl-race-button) {flex-direction:column;font-size:12px;padding:7px 2px;gap:4px}
+  .km .km-foot .km-line {width:100%}
+  .sc-game .km .km-results .km-result {grid-template-columns:30px minmax(0,1fr) auto;gap:6px;font-size:13px;padding:6px 0}
+  .km-results .km-name .lc-figure {width:32px;height:40px}
+  .km-name {gap:5px}
+  .km-result .km-no {width:26px;height:26px;min-width:23px}
+  .km-splits {font-size:12px;padding:8px;gap:4px}
+  .km .km-pane .lc-line {font-size:13px}
+}

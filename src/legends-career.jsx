@@ -279,7 +279,7 @@ function HomeMenu({ player, go, edit, progress }) {
     <div className="sc-dashboard">
       <ProgressLink progress={progress} open={()=>go('progress')}/>
       <button className="lp-open sc-club-link" type="button" onClick={()=>go('club')}>
-        <SymbolIcon name="team"/><span>Klubbrummet<small>Mitt lag och veckans lagkapp</small></span><b>→</b>
+        <SymbolIcon name="team"/><span>Klubbrummet<small>Mitt lag, veckans lagkapp och KM</small></span><b>→</b>
       </button>
       <button className="kit-open" type="button" onClick={()=>edit('studio')}>
         <SymbolIcon name="edit"/>Avatarstudio <span>Min stil →</span>

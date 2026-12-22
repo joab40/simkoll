@@ -31,8 +31,15 @@ const players='swim_legends_players?'
 const relays='swim_legends_relays?'
 const monday=()=>planningMonday(stockholmDate())
 
-// Only a derived visual and level leave the player's private career. Reuse
-// the same progression as Min utveckling, without querying teammates' diaries.
+function raceSkills({scores,played}){
+  const skills=Object.fromEntries(scores.map(s=>[s.id,s.value]))
+  const turnPractice=100*(1-Math.exp(-(played?.turn||0)/5000))
+  skills.turn=Math.round(.5*skills.technique+.5*turnPractice)
+  return skills
+}
+
+// Reuse Min utveckling without querying teammates' diaries. Only derived
+// scores are stored for the race engine and never returned in the roster.
 async function membership(profile,filter,body,group){
   const path=players+'profile_id=eq.'+encodeURIComponent(profile.id)+filter
   const fields='&select=club_key,club_group,club_stats,training_revision'
@@ -63,9 +70,11 @@ async function membership(profile,filter,body,group){
       if(joined && mine.club_stats && error.status===503)return mine.club_key
       throw error
     }
-    const {build,growth,level}=careerProgress(snapshot.development.now)
+    const progress=careerProgress(snapshot.development.now)
+    const {build,growth,level}=progress
+    const skills=raceSkills(progress)
     const {shoulders,arms,thighs,calves}=build
-    const stats={level,...(body.showGrowth!==false && {build:{shoulders,arms,thighs,calves},growth})}
+    const stats={level,skills,...(body.showGrowth!==false && {build:{shoulders,arms,thighs,calves},growth})}
     if(!joined || !isDeepStrictEqual(mine.club_stats,stats)){
       await change({club_group:group,club_stats:stats},'&training_revision=eq.'+mine.training_revision)
     }
@@ -73,9 +82,9 @@ async function membership(profile,filter,body,group){
   return mine.club_key
 }
 
-async function roster(group,invited,coach,calendarOnly=false){
+export async function roster(group,invited,coach,calendarOnly=false,km=false){
   const query=players+'club_group=eq.'+group+
-    '&select=profile_id,club_key,club_stats,nickname,model,profiles!inner(training_group)'+
+    '&select=profile_id,club_key,club_stats,nickname,model,'+(km?'gainz:training_state->gainz,':'')+'profiles!inner(training_group)'+
     '&profiles.active=eq.true&profiles.approval_status=eq.approved&profiles.is_test_profile=eq.false&profiles.terms_accepted_at=not.is.null&order=club_key.asc'
   const response=await analyticsRows(query)
   check(!response.truncated,'Hela gruppen kunde inte hämtas.',503)
@@ -84,9 +93,14 @@ async function roster(group,invited,coach,calendarOnly=false){
     validPlayerModel(p.model))
   if(calendarOnly)return members.map(p=>({id:p.profile_id,training_group:p.profiles.training_group,clubKey:p.club_key}))
   return members.map(p=>{
-    const {outfits,...model}=wearOutfit(p.model,2)
+    const {outfits,...model}=wearOutfit(p.model,km?1:2)
     const {level=1,build,growth}=p.club_stats||{}
-    return {id:p.club_key,nickname:p.nickname,model,level,build,growth,...(coach&&{profileId:p.profile_id})}
+    const person={id:p.club_key,nickname:p.nickname,model,level,build,growth,...(coach&&{profileId:p.profile_id})}
+    if(km){
+      person.group=group
+      person.skills=p.club_stats?.skills||raceSkills(careerProgress({played:p.gainz||{}}))
+    }
+    return person
   }).sort((a,b)=>a.nickname.localeCompare(b.nickname,'sv'))
 }
 

@@ -1,0 +1,213 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import { initial,presets } from '../shared/legends-player.js'
+import { distribute,newTeam } from '../shared/legends-club.js'
+import { eventChoices,eventCode,kmTime,lengthsFor,placings,swimRace } from '../shared/legends-km-engine.js'
+import { kmSettings,mergeRecords,personalEntry,runMeet,seedMeet } from '../shared/legends-km.js'
+
+const ids=Array.from({length:10},(_,i)=>'10000000-0000-4000-8000-'+String(i+1).padStart(12,'0'))
+const key=i=>ids[i].replace(/^1/,'2')
+const people=ids.map((_,i)=>({id:key(i),group:'junior',level:10-i,model:{...initial,...presets[i%5]}}))
+const teams=distribute(people,[newTeam(0),newTeam(1)])
+const event=code=>eventChoices(25).find(e=>eventCode(e)===code)
+const free={...event('50-freestyle'),ids:people.map(p=>p.id)}
+const relay={...event('4x50-medley'),teams}
+const settings={title:'KM',venue:'Himlabadet',meet_date:'2026-12-23',pool:25,lanes:4,
+  entry_mode:'self',format:'qualify',group_ids:['junior'],events:[free,relay]}
+const configure=(overrides={},publish=true)=>kmSettings({...settings,...overrides},['junior'],people,publish)
+const normal=()=>.5
+
+test('KM accepts only compatible events, club members and unique complete relay lineups',()=>{
+  assert.equal(configure({events:[]},false).status,'draft')
+  for(const bad of [{pool:20},{lanes:5},{group_ids:['youth']},{meet_date:'2026-02-29'},{events:[]},
+    {events:[free,free]},{events:[{...free,ids:['bad']}]},{events:[{...free,ids:[key(0),key(0)]}]},
+    {pool:50,events:[{...event('100-medley'),ids:free.ids}]},{pool:50,events:[{...event('4x25-freestyle'),teams}]},
+    {events:[{...relay,teams:[newTeam(0)]}]},{events:[{...relay,teams:[teams[0],teams[0]]}]}]){
+    assert.throws(()=>configure(bad),{status:400})
+  }
+  const open=configure({status:'finished',heats:[{done:true}],records:{cheat:1}})
+  assert.equal(open.status,'open')
+  assert.deepEqual(open.heats,[])
+  const updated=personalEntry(open,key(0),[])
+  assert.deepEqual(updated.events[0].ids,free.ids.slice(1))
+  assert.deepEqual(updated.events[1].teams,teams)
+  assert.throws(()=>personalEntry(open,key(0),[1]),{status:400})
+  assert.throws(()=>personalEntry({...open,entry_mode:'coach'},key(0),[0]),{status:409})
+  assert.throws(()=>seedMeet(open,people.slice(1)),{status:409})
+})
+
+test('KM individual and relay medley use different stroke orders, starts and splits',()=>{
+  const im=event('100-medley')
+  assert.deepEqual(lengthsFor(im,25),['butterfly','backstroke','breaststroke','freestyle'])
+  assert.deepEqual(lengthsFor(relay,50),['backstroke','breaststroke','butterfly','freestyle'])
+  for(const pool of [25,50])for(const e of eventChoices(pool)){
+    const row=swimRace(e,pool,people.slice(0,e.relay?4:1),normal)
+    assert.equal(row.times.length,e.distance*(e.relay?4:1)/pool)
+    assert.equal(row.reactions.length,e.relay?4:1)
+    assert.ok(row.times.every(t=>t>0&&Number.isInteger(t)))
+    assert.equal(row.total,row.times.reduce((a,b)=>a+b))
+  }
+  assert.equal(kmTime(6324),'1:03,24')
+  assert.equal(kmTime(2999),'29,99')
+})
+
+test('Sprint and distance favour different game skills and do not use appearance',()=>{
+  const swim=(distance,skills,model={})=>swimRace(event(distance+'-freestyle'),25,[{level:1,skills,model}],normal)
+  const sprinter={power:95,start:100,strength:90},distance={endurance:100,line:98,turn:90}
+  assert.ok(swim(50,sprinter).total<swim(50,distance).total)
+  assert.ok(swim(1500,sprinter).total>swim(1500,distance).total)
+  assert.ok(swim(50,{}, {favoriteStroke:'freestyle'}).total<swim(50,{}).total)
+  assert.deepEqual(swim(100,{},{size:4,skin:3}),swim(100,{},{size:1,skin:1}))
+  const race=swim(800,{})
+  assert.ok(race.times.at(-1)>race.times[1])
+})
+
+test('KM seeds by pool PB, locks skills, creates finals once and skips withdrawn club members',()=>{
+  const history=mergeRecords([9000,8000].map(best=>({records:{'25-50-freestyle':{[key(9)]:{best,starts:1}},'50-50-freestyle':{[key(0)]:{best:1000,starts:1}}}})))
+  const meet=seedMeet(configure(),people,history)
+  assert.equal(meet.lineup[key(9)].experience.freestyle,2)
+  assert.equal(meet.heats.length,4)
+  assert.equal(meet.heats[2].entries.find(r=>r.lane===2).id,key(9))
+  assert.equal(meet.heats[2].entries.find(r=>r.lane===2).seed,8000)
+  assert.equal(meet.heats.flatMap(h=>h.entries).find(r=>r.id===key(0)).seed,null)
+  const result=runMeet(meet,people,0,true,normal)
+  assert.equal(result.status,'finished')
+  assert.equal(result.heats[3].round,'final')
+  assert.equal(result.heats[4].round,'direct')
+  const qualified=placings(result.heats.slice(0,3)).slice(0,4)
+  assert.deepEqual(result.heats[3].entries.map(r=>r.id).sort(),qualified.map(r=>r.id).sort())
+  assert.equal(result.heats[2].entries.find(r=>r.id===key(9)).pb,true)
+  const first=runMeet(meet,people.map(p=>({...p,skills:{power:100}})),0,false,normal)
+  assert.deepEqual(first.heats[0],result.heats[0])
+  assert.throws(()=>runMeet(first,people,0),{status:409})
+  assert.throws(()=>runMeet(result,people,0),{status:409})
+  const withdrawn=runMeet(meet,people.slice(1),0,true,normal)
+  assert.equal(withdrawn.heats.flatMap(h=>h.entries).find(r=>r.id===key(0)).dns,true)
+  assert.equal(withdrawn.heats.at(-1).entries.filter(r=>r.dns).length,1)
+  assert.deepEqual(placings([{done:true,entries:[{total:300},{total:250},{total:250}]}]).map(r=>r.place),[1,1,3])
+  const direct=seedMeet(configure({format:'direct',events:[{...free,ids:free.ids.slice(0,9)}]}),people)
+  assert.deepEqual(direct.heats.map(h=>h.entries.length),[2,3,4])
+})
+
+test('KM API restricts access, hides drafts and private stats, and commits an official swim only once',async t=>{
+  process.env.SUPABASE_URL='https://km.invalid'
+  process.env.SUPABASE_SECRET_KEY='km-fixture'
+  process.env.SIMKOLL_SWIMMER_CODE='swim'
+  process.env.COACH_SESSION_SECRET='legends'
+  const {default:handler}=await import('../api/points.js')
+  const {createCoachToken}=await import('../server/coach-auth.js')
+  const {hashToken}=await import('../server/profile-auth.js')
+  const coach=createCoachToken({id:ids[1],role:'head_coach'})
+  const assistant=createCoachToken({id:ids[2],role:'coach'})
+  const players=people.map((p,i)=>({profile_id:ids[i],club_key:p.id,model:p.model,nickname:'Player '+i,
+    club_group:i===9?'other':'junior',profiles:{training_group:i===9?'other':'junior'},
+    club_stats:i?{level:p.level,skills:{power:80}}:null,gainz:{turn:15}}))
+  const id='30000000-0000-4000-8000-000000000001'
+  let stored=null,missing=false
+  t.mock.method(globalThis,'fetch',async(resource,options={})=>{
+    const url=new URL(resource)
+    const table=url.pathname.split('/').at(-1)
+    const q=url.searchParams
+    const body=options.body&&JSON.parse(options.body)
+    const ok=Response.json
+    if(table==='coach_accounts')return ok([{id:q.get('id').slice(3),navigation_assignment:{coach:{legends:false}}}])
+    if(table==='app_settings')return ok([{setting_key:'module_swim_legends',setting_value:{scope:'all'}},
+      {setting_key:'swim_legends_beta',setting_value:{groupId:null,profileIds:ids}}])
+    if(table==='profile_sessions')return ok([{profile_id:ids.find(value=>'eq.'+hashToken(value)===q.get('token_hash'))}])
+    if(table==='profiles')return ok(q.get('select')==='training_group'?players.map(p=>p.profiles):[{id:q.get('id').slice(3),training_group:'junior',terms_accepted_at:'2026-01-01'}])
+    if(table==='training_groups')return ok([{id:'junior',name:'Junior'},{id:'other',name:'Other'}])
+    if(table==='swim_legends_players'){
+      const matching=players.filter(p=>'eq.'+p.club_group===q.get('club_group'))
+      if(q.has('profile_id'))return ok(matching.filter(p=>'eq.'+p.profile_id===q.get('profile_id')&&q.get('training_state->>gameId')==='eq.'+p.profile_id))
+      assert.equal(q.get('profiles.active'),'eq.true')
+      assert.equal(q.get('profiles.approval_status'),'eq.approved')
+      return ok(matching)
+    }
+    if(table==='swim_legends_relays')return ok([{group_id:'junior',teams}])
+    if(table==='swim_legends_championships'){
+      if(missing)return ok({code:'42P01'},{status:404})
+      if(!body){
+        if(q.get('select')==='records'||!stored)return ok([])
+        if(q.get('group_ids')==='cs.{junior}'){
+          assert.equal(q.get('status'),'neq.draft')
+          if(stored.status==='draft')return ok([])
+        }else assert.equal(q.get('group_ids'),'cd.{junior,other}')
+        return ok([stored])
+      }
+      if(options.method==='PATCH'&&q.get('revision')!=='eq.'+stored.revision)return ok([])
+      stored={id,...stored,...body}
+      return ok([stored])
+    }
+    throw new Error(table)
+  })
+  async function call(code,action,extra={},as){
+    const res={setHeader(){},status(s){this.code=s;return this},json(data){this.data=data}}
+    const query={legends:'true',...(as&&{player:as})}
+    await handler({method:'POST',headers:{'x-simkoll-code':code,cookie:'simkoll_session='+as},query,
+      body:{action,gameId:as,...extra}},res)
+    return res
+  }
+  const play=(action,body={})=>call('swim',action,body,ids[0])
+  assert.equal((await call(assistant,'km-list')).code,403)
+  assert.equal((await play('km-race')).code,403)
+  assert.equal((await play('km-list',{gameId:ids[1]})).code,403)
+  const list=await call(coach,'km-list')
+  assert.equal(list.code,200,JSON.stringify(list.data.error))
+  assert.equal(list.data.people.length,10)
+  assert.equal(list.data.teams.length,2)
+  assert.equal((await call(coach,'km-save',{settings})).code,400)
+  const both={...settings,group_ids:['junior','other']}
+  const draft=await call(coach,'km-save',{settings:both})
+  assert.equal(draft.code,200)
+  const hidden=await play('km-get',{id})
+  assert.equal(hidden.code,404,hidden.data.error)
+  assert.equal((await call(coach,'km-publish',{id,revision:1,settings:both})).code,200)
+  const joins=await Promise.all([0,1].map(i=>call('swim','km-enter',{id,revision:2,previous:[0],choices:[],me:key(2)},ids[i])))
+  assert.deepEqual(joins.map(r=>r.code),[200,200])
+  assert.ok(!stored.events[0].ids.includes(key(0)))
+  assert.ok(!stored.events[0].ids.includes(key(1)))
+  assert.ok(stored.events[0].ids.includes(key(2)))
+  assert.equal((await play('km-enter',{id,revision:2,previous:[0],choices:[0]})).code,409)
+  assert.equal((await play('km-enter',{id,revision:1,previous:[],choices:[0]})).code,409)
+  assert.equal((await call(coach,'km-seed',{id,revision:2})).code,409)
+  assert.equal((await call(coach,'km-seed',{id,revision:4})).code,200)
+  assert.equal((await play('km-enter',{id,revision:5,choices:[0]})).code,409)
+  const run=()=>call(coach,'km-race',{id,revision:5,index:0,all:true,heats:[{total:1}]})
+  const attempts=await Promise.all([run(),run()])
+  assert.deepEqual(attempts.map(r=>r.code).sort(),[200,409])
+  assert.equal(stored.status,'finished')
+  assert.equal(stored.revision,6)
+  assert.equal((await call(coach,'km-reopen',{id,revision:6})).code,409)
+  const view=await play('km-get',{id})
+  assert.equal(view.code,200)
+  assert.equal(view.data.meet.heats[0].entries[0].total,stored.heats[0].entries[0].total)
+  assert.doesNotMatch(JSON.stringify(view.data),/profileId|10000000-|lineup|skills|gainz|records|Player 9/)
+  assert.ok(!JSON.stringify(view.data).includes(key(9)))
+  players[0].club_group=null
+  assert.equal((await play('km-get',{id})).code,403)
+  missing=true
+  assert.match((await call(coach,'km-list')).data.error,/189/)
+})
+
+test('SQL 189 can be applied twice, restricts access to the service and defaults to an empty meet',{skip:!process.env.SIMKOLL_PGLITE_MODULE},async t=>{
+  const {PGlite}=await import(process.env.SIMKOLL_PGLITE_MODULE)
+  const db=new PGlite()
+  t.after(()=>db.close())
+  await db.exec('create role anon; create role authenticated; create role service_role bypassrls;')
+  const sql=await readFile(new URL('../supabase/migrations/189_swim_legends_championships.sql',import.meta.url),'utf8')
+  await db.exec(sql)
+  await db.exec(sql)
+  for(const role of ['anon','authenticated']){
+    await db.exec('set role '+role)
+    await assert.rejects(db.exec('select * from swim_legends_championships'),/permission denied/)
+    await db.exec('reset role')
+  }
+  await db.exec('set role service_role')
+  const insert=lanes=>db.query("insert into swim_legends_championships(group_ids,title,venue,meet_date,pool,lanes,format,entry_mode,status,events) values ('{junior}','Test','Hallen',current_date,25,$1,'direct','coach','draft','[]') returning *",[lanes])
+  const row=(await insert(6)).rows[0]
+  assert.deepEqual(row.records,{})
+  assert.deepEqual(row.heats,[])
+  assert.equal(row.revision,1)
+  await assert.rejects(insert(5),/check constraint/)
+})

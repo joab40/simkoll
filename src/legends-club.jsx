@@ -9,7 +9,10 @@ import { requestArtist } from './legends-illustration.jsx'
 import { animationArtist } from './legends-graphics/animation/render.js'
 import { ClubLeg,FinishBoard,Playback } from './legends-club-race.jsx'
 import { practiceClub,practiceRace,playPractice } from './legends-club-demo.js'
+import { deferredPanel } from './deferred-panel.jsx'
 import './legends-club.css'
+
+const Championships=deferredPanel(()=>import('./legends-km.jsx'),'Hämtar klubbmästerskap…')
 
 const badges=[
   'M1 22Q14 15 13 3Q25 7 28 21L21 19L16 22L9 20ZM2 24L10 22L17 24L25 22L31 24L25 25L17 27L10 25L2 27Z',
@@ -26,7 +29,7 @@ const weekLabel=['Förra veckan','Denna vecka','Nästa vecka']
 
 // Render a single still per visible member, with the same hands and proportions
 // as the studio. Don't retain a full animation rig for every club member.
-function Figure({person}){
+export function Figure({person}){
   const ref=useRef(null)
   const [failed,setFailed]=useState(false)
   useEffect(()=>{
@@ -88,7 +91,7 @@ function defaultDraft(data){
   return {event:'freestyle',teams:distribute(data.people,Array.from({length:count},(_,i)=>newTeam(i)),data.week)}
 }
 
-function Lineups({data,draft,edit,coach,profiles,send,busy,practice}){
+export function Lineups({data,draft,edit,coach,profiles,send,busy,practice,km=false}){
   const {board,people,me,offset,week}=data
   const editing=Boolean(draft)
   const {teams,event,splits=empty,started=[]}=draft||board||{teams:[]}
@@ -150,10 +153,10 @@ function Lineups({data,draft,edit,coach,profiles,send,busy,practice}){
   return <>
     {editing&&<div className="lc-tools">
       <div className="lc-line">
-        <label>Gren<select value={event} onChange={e=>edit({...draft,event:e.target.value})}>
+        {!km&&<label>Gren<select value={event} onChange={e=>edit({...draft,event:e.target.value})}>
           {Object.entries(clubEvents).map(([id,label])=><option key={id} value={id}>{label}</option>)}
-        </select></label>
-        {!practice&&<label>Genomförande<select value={draft.simulated?'sim':'play'} onChange={e=>edit({...draft,simulated:e.target.value==='sim'})}>
+        </select></label>}
+        {!practice&&!km&&<label>Genomförande<select value={draft.simulated?'sim':'play'} onChange={e=>edit({...draft,simulated:e.target.value==='sim'})}>
           <option value="play">Simmarna kör</option><option value="sim">Simulera hela loppet</option>
         </select></label>}
         <div className="lc-count">
@@ -195,7 +198,7 @@ function Lineups({data,draft,edit,coach,profiles,send,busy,practice}){
       <h3>{teams.length?'Reserver':'Simmare i klubbrummet'} · {reserves.length}</h3>
       <div>{reserves.map(p=>slot(p.id))}</div>
     </div>}
-    {editing&&<div className="lc-save">
+    {editing&&!km&&<div className="lc-save">
       <p>{publishError|| (practice?'Testloppet använder exempelspelare och simulerade tider.':
         draft.simulated?'Vid publicering låses resultatet. Simmarna kan se loppet i repris.':
         'Lagen låses vid första starten. Du kan sätta in reserver på sträckor som inte har startat.')}</p>
@@ -357,10 +360,10 @@ function ClubWeek({coach,practice,player,level,initialTab,save,showGrowth,guard,
     return ()=>{alive.current=false}
   },[])
   useEffect(()=>{
-    if(!guard)return
+    if(!guard||tab==='km')return
     guard.current=()=>!lock.current && (!dirty||window.confirm('Lämna dina osparade lagändringar?'))
     return ()=>{guard.current=null}
-  },[guard,dirty])
+  },[guard,dirty,tab])
   async function send(body){
     if(lock.current)return
     lock.current=true
@@ -404,13 +407,16 @@ function ClubWeek({coach,practice,player,level,initialTab,save,showGrowth,guard,
   function allowChange(){
     return !busy&&(guard?.current?.()??true)
   }
+  function chooseTab(next){
+    if(tab!=='km'||next===tab||allowChange())setTab(next)
+  }
   const round=data?.round
   const joined=data&&(data.me||coach)
   return <div ref={top} className="lc-body">
     <div className="lc-line lc-nav">
-      {!coach&&<button type="button" disabled={busy} onClick={back}>← Simhallen</button>}
+      {!coach&&<button type="button" disabled={busy} onClick={()=>allowChange()&&back()}>← Simhallen</button>}
       {coach&&changeGroup(allowChange)}
-      {!practice&&!round&&tab!=='heat'&&<button type="button" disabled={busy} onClick={()=>allowChange()&&load()}>Uppdatera ↻</button>}
+      {!practice&&!round&&tab!=='heat'&&tab!=='km'&&<button type="button" disabled={busy} onClick={()=>allowChange()&&load()}>Uppdatera ↻</button>}
       <b>SWIM <em>LEGENDS</em></b>
     </div>
     {practice&&<div className="lc-note">Övningsläge · Exempelspelare och speltider. Inget sparas.</div>}
@@ -427,10 +433,12 @@ function ClubWeek({coach,practice,player,level,initialTab,save,showGrowth,guard,
     {note&&relay&&<p className="lc-success" role="status">{note}</p>}
     {busy&&!round&&<p role="status">{data?'Uppdaterar…':'Hämtar klubbrummet…'}</p>}
     {data&&!round&&<div className="lc-toggle lc-tabs" role="group" aria-label="Välj aktivitet">
-      <button type="button" disabled={busy} aria-pressed={relay} onClick={()=>setTab('relay')}>Lagkapp</button>
-      <button type="button" disabled={busy} aria-pressed={tab==='heat'} onClick={()=>setTab('heat')}>{coach?'Simulera tävling':'Mina starter'}</button>
-      {joined&&<button type="button" disabled={busy} aria-pressed={tab==='roster'} onClick={()=>setTab('roster')}>Alla simmare</button>}
+      <button type="button" disabled={busy} aria-pressed={relay} onClick={()=>chooseTab('relay')}>Lagkapp</button>
+      <button type="button" disabled={busy} aria-pressed={tab==='heat'} onClick={()=>chooseTab('heat')}>{coach?'Simulera tävling':'Mina starter'}</button>
+      {joined&&!coach&&<button type="button" disabled={busy} aria-pressed={tab==='km'} onClick={()=>chooseTab('km')}>KM</button>}
+      {joined&&<button type="button" disabled={busy} aria-pressed={tab==='roster'} onClick={()=>chooseTab('roster')}>Alla simmare</button>}
     </div>}
+    {joined&&tab==='km'&&!round&&!coach&&<Championships save={save} player={player} demoOnly={practice} guard={guard}/>}
     {data&&tab==='heat'&&!round&&<Meet key={data.week} data={data} coach={coach} player={player} level={level} getCalendar={getCalendar}/>}
     {joined&&tab==='roster'&&!round&&<div className="lc-bench lc-roster">
       <h3>{data.group} · {data.people.length} simmare</h3>
@@ -440,8 +448,8 @@ function ClubWeek({coach,practice,player,level,initialTab,save,showGrowth,guard,
     {data&&relay&&!joined&&<div className="lc-entry lc-join">
       <div>
         <h3>Simma med {data.group}</h3>
-        <p>Gruppen och tränarna ser din avatar, ditt smeknamn, din spelnivå och dina tider i lagkappen. Din träningsdagbok är privat.</p>
-        <p>Vi visar din sparade klubbstil om du har en. Tränare med tillgång till kalendern kan provsimma dina grenval. Du kan lämna Klubbrummet när du vill.</p>
+        <p>Gruppen och tränarna ser din avatar, ditt smeknamn, din spelnivå och dina speltider i lagkapp och KM. Din träningsdagbok är privat.</p>
+        <p>I KM visas din tävlingsstil. Andra grupper i samma KM ser tiderna utan ditt namn och din avatar. Tränare med tillgång till kalendern kan provsimma dina grenval. Du kan lämna Klubbrummet när du vill.</p>
       </div>
       <button type="button" className="sc-primary" disabled={busy} onClick={()=>send({action:'club-join',groupId:data.groupId})}>Gå med i Klubbrummet →</button>
     </div>}
@@ -464,7 +472,7 @@ function ClubWeek({coach,practice,player,level,initialTab,save,showGrowth,guard,
           coach={coach} draft={draft} edit={next=>{setDraft(next);setDirty(true);setNote('')}} busy={busy} practice={practice} send={send}/>
       </fieldset>}
       {!coach&&!practice&&<details><summary>Min synlighet i klubben</summary>
-        <p>Gruppen ser din klubbstil, ditt smeknamn, din nivå och dina speltider. Om du lämnar döljs avataren och namnet. Redan simmade tider ingår i lagets resultat.</p>
+        <p>Gruppen ser din klubbstil, ditt smeknamn, din nivå och dina speltider. I KM visas din tävlingsstil. Om du lämnar döljs avataren och namnet. Redan simmade tider finns kvar i resultaten.</p>
         <button type="button" disabled={busy} onClick={()=>window.confirm('Lämna Klubbrummet? Din avatar finns kvar i spelet.')&&send({action:'club-leave'})}>Lämna Klubbrummet</button>
       </details>}
     </>}
