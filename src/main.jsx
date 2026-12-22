@@ -1510,7 +1510,7 @@ function Home({ legendsEnabled, legendsTarget, qualificationCard, meetCard, flig
           </div>
         </section>
       </SwimmerHeroCarousel>}
-      {invite.invited && <LegendsInviteCard onOpen={invite.show} />}
+      {invite.invited && <LegendsInviteCard onOpen={invite.show} answered={Boolean(poll.choice)} />}
       {invite.thanked && <p className="legends-thanks" role="status">Tack för din röst om Swim Legends!
         <button type="button" className="text-button" onClick={invite.show}>Visa mitt svar</button>
       </p>}

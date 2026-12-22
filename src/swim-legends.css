@@ -243,7 +243,23 @@
 /* The same invitation is shown to the coach and the selected swimmers. */
 .legends-announce { padding-top:16px; border-top:1px solid #cfe0dd; margin-top:18px }
 .legends-announce h3 { margin-top:0 }
-.legends-announce .primary-button { margin:13px 0 0 }
+.legends-audience { display:flex; flex-wrap:wrap; gap:4px; background:#e5f1ee; border-radius:14px; padding:4px; margin:12px 0 }
+.legends-audience button {
+  flex:1 1 155px; min-height:44px; padding:9px; color:#235559; border:0; border-radius:10px;
+  background:transparent; font:inherit; font-size:14px; font-weight:750; cursor:pointer;
+}
+.legends-audience button[aria-pressed=true] { color:white; background:var(--teal) }
+.legends-announce .legends-testers { border:0; padding:0 }
+.legends-announce .legends-test-list button, .legends-recipient {
+  display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 12px;
+  min-width:0; overflow-wrap:anywhere; border:1px solid #cfe0dd; border-radius:12px; color:var(--ink);
+  font:inherit; font-size:15px; font-weight:700; text-align:left; background:white;
+}
+.legends-announce .legends-test-list button { cursor:pointer }
+.legends-announce .legends-test-list button:hover, .legends-recipient { background:#f0faf7; border-color:#84bdb3 }
+.legends-recipient { flex-wrap:wrap }
+.legends-recipient .text-button { color:var(--teal); min-height:40px }
+.legends-announce .primary-button { margin:13px 0 0; white-space:normal; overflow-wrap:anywhere; max-width:100% }
 .legends-announce .legends-spotlight { margin:14px 0; font-size:14px }
 .home > .legends-spotlight, .home > .legends-thanks { margin:18px 0 0 }
 .legends-thanks { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; padding:10px 16px; border-radius:14px; background:#0a2844; color:white }

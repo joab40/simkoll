@@ -414,6 +414,8 @@ test('relay changes only alert outgoing, incoming and moved swimmers with compet
 
 test('Swim Legends push targets only eligible non-voters on the still-published revision',async t=>{
   let published=true, push=true, allowed=true
+  const target='12345678-1000-4000-8000-111111111111'
+  let personalPush=false, notified=[]
   const sent=[]
   t.mock.method(globalThis,'fetch',async input=>{
     const url=new URL(input),query=url.searchParams
@@ -421,6 +423,9 @@ test('Swim Legends push targets only eligible non-voters on the still-published 
     if(table==='app_settings'){
       const key=query.get('setting_key')
       if(key==='eq.web_push')return reply([{setting_value:{enabled:true,coachMessages:allowed}}])
+      if(key.startsWith('like.swim_legends_invite_'))return reply(notified)
+      if(key==='eq.swim_legends_invite_4-'+target)return reply([{setting_value:{push:personalPush}}])
+      if(key.includes('swim_legends_invite_4-'))return reply([])
       if(key.startsWith('eq.swim_legends_invite_'))return reply([{setting_value:{push}}])
       return reply([{setting_key:'module_swim_legends',setting_value:{scope:'groups',groupIds:['junior','orange','inactive']}}])
     }
@@ -430,13 +435,13 @@ test('Swim Legends push targets only eligible non-voters on the still-published 
       assert.equal(query.get('is_test_profile'),'eq.false')
       assert.equal(query.get('terms_accepted_at'),'not.is.null')
       assert.equal(query.get('active'),'eq.true')
-      return reply(['junior','junior','orange','inactive','outside'].map((training_group,i)=>({id:'s'+i,training_group})))
+      return reply([{id:target,training_group:'orange'},...['junior','junior','orange','inactive','outside'].map((training_group,i)=>({id:'s'+i,training_group}))])
     }
     if(table==='training_groups')return reply(['junior','orange','outside'].map(id=>({id})))
     if(table==='swim_legends_votes')return reply([{profile_id:'s1'}])
     if(table==='push_subscriptions'){
       assert.equal(query.get('coach_messages'),'eq.true')
-      return reply(Array.from({length:6},(_,i)=>row('device'+i,'s'+i)))
+      return reply([row('personal',target),...Array.from({length:6},(_,i)=>row('device'+i,'s'+i))])
     }
     throw new Error(table)
   })
@@ -451,4 +456,21 @@ test('Swim Legends push targets only eligible non-voters on the still-published 
   published=true;push=false;await deliver(4)
   push=true;allowed=false;await deliver(4)
   assert.equal(sent.length,1)
+  const direct=profileId=>deliverCategoryPush({category:'legends',id:4,profileId},async (_,data)=>sent.push(JSON.parse(data)))
+  allowed=true
+  await direct(target)
+  personalPush=true
+  await direct('other')
+  await direct('12345678-1000-4000-8000-222222222222')
+  allowed=false;await direct(target)
+  allowed=true;published=false;await direct(target)
+  assert.equal(sent.length,1)
+  published=true;push=false
+  await direct(target)
+  assert.deepEqual(sent.slice(1).map(p=>p.ownerKey),['swimmer:'+target])
+  assert.equal(sent[1].screen,'legends/4')
+  push=true
+  notified=[{setting_key:'swim_legends_invite_4-s0',setting_value:{push:true}}]
+  await deliver(4)
+  assert.equal(sent.length,2)
 })

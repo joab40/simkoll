@@ -34,12 +34,12 @@ export function useLegendsPreview(code, enabled, profileId, target, onRead) {
   }, [code, enabled, revision, profileId, target])
   const current = enabled && preview?.profileId === profileId ? preview : null
   const poll = current?.data
-  const id = poll ? 'legends-' + poll.revision : null
-  const invited = Boolean(poll?.inviteAt && !poll.choice)
-  const unread = invited && dismissed !== id && !readSeenNotifications(profileId).has(id)
+  const id = poll ? 'legends-' + poll.revision + (poll.personalInvite ? '-personal' : '') : null
+  const unread = Boolean(poll?.inviteAt) && dismissed !== id && !readSeenNotifications(profileId).has(id)
+  const invited = Boolean(poll?.inviteAt && (!poll.choice || (poll.personalInvite && unread)))
   const notice = unread ? {
-    id, type:'legends', icon:'🏊', title:'Vad tycker du om Swim Legends?',
-    text:'Se hur spelet skulle fungera och rösta.', createdAt:poll.inviteAt,
+    id, type:'legends', icon:'🏊', title:poll.personalInvite ? 'Din tränare tipsar om Swim Legends' : 'Vad tycker du om Swim Legends?',
+    text:poll.choice ? 'Se spelidén och ditt tidigare svar.' : 'Se hur spelet skulle fungera och rösta.', createdAt:poll.inviteAt,
   } : null
   function read(ids) {
     if (ids.includes(id)) setDismissed(id)
@@ -58,7 +58,7 @@ export function useLegendsPreview(code, enabled, profileId, target, onRead) {
     if (invited) setThanked(id)
     setDialog(null)
     setPreview(prev => prev?.data?.revision === poll.revision ? {
-      ...prev, data:{...prev.data, choice, total:prev.data.total + (prev.data.choice ? 0 : 1)},
+      ...prev, data:{...prev.data, inviteAt:null, choice, total:prev.data.total + (prev.data.choice ? 0 : 1)},
     } : prev)
     refresh(n => n+1)
   }
@@ -68,14 +68,14 @@ export function useLegendsPreview(code, enabled, profileId, target, onRead) {
   }]
 }
 
-export function LegendsInviteCard({ onOpen }) {
+export function LegendsInviteCard({ onOpen, answered }) {
   const Card = onOpen ? 'button' : 'div'
   return <Card className="legends-spotlight" {...(onOpen ? {type:'button', onClick:onOpen, 'aria-haspopup':'dialog'} : {})}>
     <img alt="" src="/swim-legends-studio.jpg" />
     <span><small>Spelidé från tränarna</small>
       <strong>Swim Legends</strong>
       <span>Tänk om din träning i Simkoll kunde hjälpa din egen spelfigur att tävla i klubbens KM?</span>
-      <b>Se spelidén och rösta <span aria-hidden="true">→</span></b>
+      <b>{answered ? 'Se spelidén och ditt svar' : 'Se spelidén och rösta'} <span aria-hidden="true">→</span></b>
     </span>
   </Card>
 }

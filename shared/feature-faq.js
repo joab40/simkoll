@@ -134,12 +134,13 @@ export const FEATURE_FAQ = [
     'Tryck på en modell som du äger och välj Använd för att byta gratis. Tryck på Ta av för att spela utan tillbehör. Dina köp finns kvar på simmarkontot.',
   ] },
   { id: 'swim-legends', section: 'games', question: 'Hur röstar jag om Swim Legends?', answer: [
-    'Tryck på Se spelidén och rösta på startsidan eller öppna notisen i Nytt för dig om tränaren har lyft spelidén för din grupp. Du kan också svepa åt höger på Idag i gruppen och trycka på Läs mer och rösta. Välj Ja, gärna, Kanske eller Nej, tack. Startkortet försvinner när du röstat. Du kan fortfarande svepa till Swim Legends och välja Ändra svar. Tränarna ser sammanräknade röster.',
+    'Tryck på Se spelidén och rösta på startsidan eller öppna notisen i Nytt för dig om tränaren har skickat spelidén till dig eller din grupp. Du kan också svepa åt höger på Idag i gruppen och trycka på Läs mer och rösta. Välj Ja, gärna, Kanske eller Nej, tack. Startkortet försvinner när du röstat. Du kan fortfarande svepa till Swim Legends och välja Ändra svar. Tränarna ser sammanräknade röster.',
     'Efter att du har röstat kan du trycka på Lämna förslag och skriva ett frivilligt förslag på upp till 300 tecken. Tryck på Skicka förslag. Du kan ändra eller ta bort förslaget senare. Tränarna ser texten utan namn. Skriv inga personuppgifter.',
     'Om du eller din grupp har valts ut till betatestet kan du svepa åt höger på Idag i gruppen och välja Spela Swim Legends Test utan att rösta. Din egen simmare sparas på ditt Simkoll-konto.',
     'Svep åt vänster från Idag i gruppen för att öppna Din nivå.',
   ], coachAnswer: [
     'Superadmin aktiverar Swim Legends under Inställningar och Moduler. Vanliga tränare behöver också menyvalet under Tränarkonton. Öppna Swim Legends, använd exempelbilden eller lägg till upp till tre bilder, skriv en kort presentation, välj grupper och publicera. Välj Dölj omröstning när du vill pausa. Tidigare röster ligger kvar vid ändringar.',
+    'Under Lyft spelidén på startsidan väljer du Omröstningens grupper eller Enskild simmare. Sök efter simmaren, kontrollera namn och grupp och välj Skicka kort och notis. Du kan välja en simmare utanför omröstningens grupper om Swim Legends är aktiverat för profilen. Du kan också välja Skicka även pushnotis. En personlig inbjudan ändrar varken grupper eller betatillgång.',
     'Öppna Swim Legends → Inställningar → Vilka får testa? Välj Enskilda simmare, sök på namn eller grupp och kryssa i simmarna. Du kan också välja en hel testgrupp. Tryck på Spara betatest. Välj Avstängt och spara för att avsluta testet. Omröstningen påverkas inte.',
     'Under Swim Legends Test kan du prova hela starten med en egen testfigur. Tränartestet sparas i din webbläsare. Du kan börja om utan att påverka simmarnas konton.',
     'Under röstresultatet ser du Simmarnas förslag. Tryck på Uppdatera för att hämta nya idéer. Förslagen visas utan namn eller svarsalternativ.',

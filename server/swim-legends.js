@@ -1,4 +1,4 @@
-import { claimInvite, readInvite } from './legends-invite.js'
+import { claimInvite, personalInvites, readInvite, swimmerInvite } from './legends-invite.js'
 import { queueCategoryPush } from './web-push.js'
 import { supabaseRequest } from './supabase.js'
 import { careerFilter, coachBetaPlayer, legendsPlayer } from './legends-player.js'
@@ -45,10 +45,10 @@ async function feedbackRows(query) {
 
 async function ownVote(profileId) {
   const filter = 'profile_id=eq.' + encodeURIComponent(profileId)
-  const rows = await feedbackRows(filter + '&select=choice,suggestion')
-  if (rows) return { choice: rows[0]?.choice || null, suggestion: rows[0]?.suggestion || '' }
-  const [vote] = await db('swim_legends_votes?' + filter + '&select=choice')
-  return { choice: vote?.choice || null, suggestion: null }
+  const rows = await feedbackRows(filter + '&select=choice,suggestion,updated_at')
+  if (rows) return { choice: rows[0]?.choice || null, suggestion: rows[0]?.suggestion || '', updatedAt:rows[0]?.updated_at }
+  const [vote] = await db('swim_legends_votes?' + filter + '&select=choice,updated_at')
+  return { choice: vote?.choice || null, suggestion: null, updatedAt:vote?.updated_at }
 }
 
 async function activeGroup(id) {
@@ -56,7 +56,7 @@ async function activeGroup(id) {
   return groups.some(group => group.id === id)
 }
 
-async function validateTesters(ids, setting, requiredGroup = null) {
+async function validateSwimmers(ids, setting, requiredGroup = null) {
   check(Array.isArray(ids) && ids.length && ids.every(id => typeof id === 'string' &&
     /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id)), 'Välj minst en simmare.')
   const selected = [...new Set(ids)]
@@ -96,7 +96,7 @@ async function coach(request, setting, betaGroupId, betaProfileIds) {
   if (request.query.tester !== undefined) {
     const id = request.query.tester
     check(betaGroupId || betaProfileIds.includes(id), 'Simmaren ingår inte i betatestet.', 403)
-    await validateTesters([id], setting, betaGroupId)
+    await validateSwimmers([id], setting, betaGroupId)
     const result = await coachBetaPlayer(request, id)
     if (result.added) {
       await writeAuditLog(request, { eventType:'swim_legends_coins', role:'coach', profileId:id,
@@ -114,7 +114,7 @@ async function coach(request, setting, betaGroupId, betaProfileIds) {
       check(typeof groupId === 'string' && trainingGroupId(groupId) === groupId &&
         moduleAllowsGroup(setting, groupId) && await activeGroup(groupId), 'Välj en aktiv grupp som har Swim Legends.')
     }
-    const selected = profileIds === undefined ? [] : await validateTesters(profileIds, setting)
+    const selected = profileIds === undefined ? [] : await validateSwimmers(profileIds, setting)
     const saved = await supabaseRequest('app_settings?on_conflict=setting_key', {
       method:'POST', headers:{ Prefer:'resolution=merge-duplicates,return=minimal' },
       body:JSON.stringify({setting_key:'swim_legends_beta',setting_value:{groupId, profileIds:selected},updated_at:new Date().toISOString()}),
@@ -122,13 +122,17 @@ async function coach(request, setting, betaGroupId, betaProfileIds) {
     check(saved.ok, 'Kunde inte spara betatestet. Försök igen.', 503)
     return { betaGroupId:groupId, betaProfileIds:selected }
   }
-  if (request.method === 'POST' && request.body?.action === 'announce') {
-    const { revision, push } = request.body
+  if (request.method === 'POST' && ['announce','announce-one'].includes(request.body?.action)) {
+    const { revision, push, action, profileId } = request.body
     check(typeof push === 'boolean' && Number.isSafeInteger(revision) && revision > 0, 'Kontrollera notisvalet.')
+    // An empty or invalid single-recipient selection must never become a broadcast.
+    const personal = action === 'announce-one'
+    check(request.body.profileIds === undefined && (personal || profileId === undefined), 'Välj en mottagare.')
+    if (personal) await validateSwimmers([profileId], setting)
     const row = await configuration(false)
     check(row.published && row.revision === revision, stale, 409)
-    const invite = await claimInvite(revision, push)
-    if (push) queueCategoryPush({ category:'legends', id:revision })
+    const invite = await claimInvite(revision, push, profileId)
+    if (push) queueCategoryPush({ category:'legends', id:revision, profileId })
     return { invite }
   }
   let row
@@ -160,11 +164,12 @@ async function coach(request, setting, betaGroupId, betaProfileIds) {
     check(saved.length, stale, 409)
     row = saved[0]
   }
-  const [tally, feedback, invite] = await Promise.all([
+  const [tally, feedback, invite, individualInvites] = await Promise.all([
     results(), feedbackRows('select=suggestion&suggestion=not.is.null&order=updated_at.desc'),
-    row.published ? readInvite(row.revision).catch(() => null) : null,
+    row.published ? readInvite(row.revision) : null,
+    row.published ? personalInvites(row.revision) : [],
   ])
-  return { betaGroupId, betaProfileIds, invite, published: row.published, revision: row.revision, description: row.description || LEGENDS_INTRO,
+  return { betaGroupId, betaProfileIds, invite, individualInvites, published: row.published, revision: row.revision, description: row.description || LEGENDS_INTRO,
     groupIds: row.group_ids, images: row.images, results: tally, suggestions: feedback?.map(item => item.suggestion) ?? null }
 }
 
@@ -197,7 +202,11 @@ async function swimmer(request, setting, betaGroupId, betaProfileIds) {
     return { beta:true }
   }
   const row = await configuration(!voting && Boolean(imageRevision))
-  const allowed = row.published && (!row.group_ids.length || row.group_ids.includes(trainingGroupId(profile.training_group)))
+  const inGroup = !row.group_ids.length || row.group_ids.includes(group)
+  // A personal invitation grants access to this published poll only.
+  const invite = row.published && (!inGroup || (!voting && !imageRevision))
+    ? await swimmerInvite(row.revision,profile.id,inGroup) : null
+  const allowed = row.published && (inGroup || (invite?.personal && (!profile.training_group || (group && await activeGroup(group)))))
   if (!voting && !allowed) return { preview:null, beta }
   if (imageRevision && !voting) {
     check(String(row.revision) === imageRevision, stale, 409)
@@ -224,10 +233,11 @@ async function swimmer(request, setting, betaGroupId, betaProfileIds) {
     check(ok === true, stale, 409)
     return { choice }
   }
-  const [own, tally, invite] = await Promise.all([ownVote(profile.id), results(), readInvite(row.revision).catch(() => null)])
+  const [{updatedAt,...own}, tally] = await Promise.all([ownVote(profile.id), results()])
   const total = Object.values(tally).reduce((sum, votes) => sum + votes, 0)
+  const showInvite = invite && (!own.choice || (invite.personal && Date.parse(invite.at) > Date.parse(updatedAt)))
   return { beta, preview: { total, description:row.description, revision:row.revision, imageCount:row.image_count, ...own,
-    ...(invite && !own.choice ? { inviteAt:invite.at } : {}) } }
+    ...(showInvite ? { inviteAt:invite.at, ...(invite.personal && {personalInvite:true}) } : {}) } }
 }
 
 export async function swimLegends(request, role) {

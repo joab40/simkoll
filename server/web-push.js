@@ -260,7 +260,7 @@ const categoryNotifications = {
 }
 
 async function categoryRecipients(event, notification, moduleSetting) {
-  if (event.category === 'legends') return inviteDevices(event.id, moduleSetting)
+  if (event.category === 'legends') return inviteDevices(event.id, moduleSetting, event.profileId)
   if (event.category === 'quizzes') {
     const result = await supabaseRequest('rpc/club_quiz_push_devices', {
       method: 'POST', body: JSON.stringify({ p_quiz: event.id, p_reminder: event.reminderId ?? null,
@@ -325,6 +325,7 @@ export async function deliverCategoryPush(event, send) {
     title: reminder ? 'Simkoll · Quizpåminnelse' : event.category === 'publishedWorkouts' && event.workoutCount > 1 ? 'Simkoll · Nya passalternativ' : notification.title,
     body: event.category === 'publishedWorkouts' && /^\d{4}-\d{2}-\d{2}$/.test(event.date || '')
       ? `${event.workoutCount > 1 ? `${event.workoutCount} nya passalternativ har publicerats` : 'Ett nytt simpass har publicerats'} för ${new Intl.DateTimeFormat('sv-SE', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(`${event.date}T12:00:00Z`))}${event.timeOfDay === 'morning' ? ' · morgonpass' : event.timeOfDay === 'afternoon' ? ' · eftermiddag / kväll' : ''}. Öppna veckoplaneringen i Simkoll.`
+      : event.category === 'legends' && event.profileId ? 'Din tränare har skickat spelidén till dig. Öppna Swim Legends i Simkoll.'
       : reminder ? 'Du har ett quiz kvar att svara på. Tryck för att öppna det.' : notification.body,
     screen: event.category === 'legends' ? 'legends/' + event.id
       : quizPush ? quizPushScreen(event.id, event.reminderId) : notification.screen,

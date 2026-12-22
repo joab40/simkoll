@@ -212,6 +212,73 @@ function BetaPlayers({ code, players }) {
   </section>
 }
 
+function eligibleSwimmers(profiles, groups, setting) {
+  return profiles.filter(p => p.termsAccepted && !p.isTestProfile && moduleAllowsGroup(setting, p.trainingGroup)
+    && (!p.trainingGroup || groups.has(trainingGroupId(p.trainingGroup))))
+    .map(p => {
+      const groupId = trainingGroupId(p.trainingGroup)
+      const group = groups.get(groupId) || 'Utan grupp'
+      const name = p.displayName || p.username
+      const identity = p.username && p.username !== name ? name + ' · ' + p.username : name
+      return { id:p.id, name, group, groupId, identity, label:identity + ' · ' + group }
+    })
+}
+
+function InviteSettings({ saved, eligible, profiles, setting, disabled, changed, announce }) {
+  const [single,setSingle] = useState(false)
+  const [query,setQuery] = useState('')
+  const [selected,setSelected] = useState(null)
+  const [push,setPush] = useState(false)
+  const groups = new Map(eligible)
+  const swimmers = single ? eligibleSwimmers(profiles,groups,setting) : []
+  const matches = swimmers.filter(p => p.label.toLowerCase().includes(query.trim().toLowerCase()))
+  const recipient = swimmers.find(p => p.id === selected)
+  const sent = single ? saved.individualInvites?.find(i => i.profileId === recipient?.id) : saved.invite
+  function choose(one, id = null) {
+    setSingle(one); setSelected(id); setPush(false); setQuery('')
+  }
+  return <section className="legends-announce">
+    <h3>Lyft spelidén på startsidan</h3>
+    <fieldset disabled={disabled || changed}>
+      <div className="legends-audience" role="group" aria-label="Mottagare av startkortet">
+        <button type="button" aria-pressed={!single} onClick={()=>choose(false)}>Omröstningens grupper</button>
+        <button type="button" aria-pressed={single} onClick={()=>choose(true)}>Enskild simmare</button>
+      </div>
+      {!single ? <p>Visas för dem som ännu inte har röstat i {saved.groupIds.length
+        ? saved.groupIds.map(id=>groups.get(id) || id).join(', ')
+        : 'alla grupper med Swim Legends'}.</p> :
+        recipient ? <div className="legends-recipient">
+          <div><small>Endast till</small><strong>{recipient.label}</strong></div>
+          <button type="button" className="text-button" onClick={()=>choose(true)}>Byt simmare</button>
+        </div> : <div className="legends-testers">
+          <p>Välj en simmare med Swim Legends aktiverat. Du kan välja någon utanför omröstningens grupper.</p>
+          <input type="search" aria-label="Sök simmare" placeholder="Sök namn, användarnamn eller grupp" value={query} onChange={e=>setQuery(e.target.value)} />
+          <div className="legends-test-list">
+            {matches.map(p=><button type="button" key={p.id} onClick={()=>choose(true,p.id)}>
+              <span>{p.identity}<small>{p.group}</small></span><span aria-hidden="true">→</span>
+            </button>)}
+          </div>
+          {!matches.length && <small>{swimmers.length ? 'Ingen träff. Prova ett annat sökord.' : 'Inga tillgängliga simmare. Kontrollera modulens inställningar och simmarnas godkända villkor.'}</small>}
+        </div>}
+      {(!single || recipient) && <>
+        <LegendsInviteCard />
+        {sent ? <p role="status"><b>✓ {single ? 'Startkort och notis skickade till ' + recipient.name : 'Startkort och notis publicerade'}</b>{sent.push && ' · Push begärd'}</p> : <>
+          <label><input type="checkbox" checked={push} onChange={e=>setPush(e.target.checked)} />
+            Skicka även pushnotis</label>
+          <small>Push kräver att klubben och simmaren tillåter info från tränarna. {single
+            ? 'Kortet kan skickas en gång per simmare och version. Tidigare svar finns kvar.'
+            : 'Varje version kan aviseras en gång till grupperna.'}</small>
+          <button type="button" className="primary-button" onClick={()=>announce(single ? recipient.id : null,push)}>
+            {single ? (push ? 'Skicka kort och push till ' : 'Skicka kort och notis till ') + recipient.name
+              : push ? 'Publicera kort och skicka push' : 'Publicera kort och notis i Simkoll'}
+          </button>
+        </>}
+      </>}
+    </fieldset>
+    {changed && <small>Publicera ändringarna först. Då försvinner tidigare startkort tills du lyfter den nya versionen.</small>}
+  </section>
+}
+
 function BetaSettings({ code, eligible, profiles, setting, saved, onSaved, disabled, visible }) {
   const { betaGroupId, betaProfileIds = [] } = saved
   const savedChoice = betaProfileIds.length ? 'individual' : betaGroupId ? 'group:' + betaGroupId : ''
@@ -224,15 +291,7 @@ function BetaSettings({ code, eligible, profiles, setting, saved, onSaved, disab
   const individual = choice === 'individual'
   const groupId = choice.startsWith('group:') ? choice.slice(6) : null
   const groups = new Map(eligible)
-  const swimmers = profiles.filter(p => p.termsAccepted && !p.isTestProfile && moduleAllowsGroup(setting, p.trainingGroup)
-    && (!p.trainingGroup || groups.has(trainingGroupId(p.trainingGroup))))
-    .map(p => {
-      const groupId = trainingGroupId(p.trainingGroup)
-      const group = groups.get(groupId) || 'Utan grupp'
-      const name = p.displayName || p.username
-      const identity = p.username && p.username !== name ? name + ' · ' + p.username : name
-      return { id:p.id, name, group, groupId, identity, label:identity + ' · ' + group }
-    })
+  const swimmers = eligibleSwimmers(profiles,groups,setting)
   const players = swimmers.filter(p => betaGroupId ? p.groupId === betaGroupId : betaProfileIds.includes(p.id))
   const counts = new Map()
   for (const {name} of swimmers) counts.set(name, (counts.get(name) || 0) + 1)
@@ -307,7 +366,6 @@ export default function SwimLegendsCoach({ code, groups, profiles = [], setting,
   const [beta, setBeta] = useState({})
   const [draft, setDraft] = useState(example)
   const [all, setAll] = useState(true)
-  const [push, setPush] = useState(false)
   const [busy, setBusy] = useState('Hämtar…')
   const [error,setError] = useState('')
   const [message,setMessage] = useState('')
@@ -319,7 +377,6 @@ export default function SwimLegendsCoach({ code, groups, profiles = [], setting,
   const patch = fields => { setDraft(current => ({...current,...fields})); setMessage(''); setError('') }
   function apply(data) {
     setSaved(data)
-    setPush(false)
     setDraft({description:data.description,images:data.images,groupIds:data.groupIds})
     setAll(!data.groupIds.length)
   }
@@ -330,7 +387,7 @@ export default function SwimLegendsCoach({ code, groups, profiles = [], setting,
       setBeta({betaGroupId:data.betaGroupId, betaProfileIds:data.betaProfileIds})
       if (onlyResults) {
         setSaved(prev => ({...prev,results:data.results,suggestions:data.suggestions,
-          ...(prev.revision === data.revision ? {invite:data.invite} : {})}))
+          ...(prev.revision === data.revision ? {invite:data.invite,individualInvites:data.individualInvites} : {})}))
         if (data.revision !== saved.revision) setError('En annan tränare har gjort ändringar. Hämta den senaste versionen.')
       } else apply(data)
     } catch (e) { setError(e.message) }
@@ -351,14 +408,15 @@ export default function SwimLegendsCoach({ code, groups, profiles = [], setting,
     } catch { setError('Bilden kunde inte läsas. Prova JPG, PNG eller WebP på högst 20 MB.') }
     finally { setBusy('') }
   }
-  async function announce() {
-    if (!ready || !saved.published || changed || saved.invite) return
+  async function announce(profileId,push) {
+    const single = profileId !== null
+    if (!ready || !saved.published || changed || (!single && saved.invite)) return
     setBusy('Publicerar startkort…'); setError(''); setMessage('')
     try {
-      const {invite} = await sendLegends(code, {action:'announce',revision:saved.revision,push})
-      setSaved(prev => ({...prev,invite}))
-      setMessage('Startkort och notis är publicerade.' + (push ? ' Push har begärts för enheter med notiser aktiverade.' : ''))
-      setPush(false)
+      const {invite} = await sendLegends(code, {action:single ? 'announce-one' : 'announce',revision:saved.revision,push,
+        ...(single && {profileId})})
+      setSaved(prev => single ? {...prev,individualInvites:[...(prev.individualInvites || []),{profileId,...invite}]} : {...prev,invite})
+      setMessage('')
     } catch (e) { setError(e.message) }
     finally { setBusy('') }
   }
@@ -446,23 +504,7 @@ export default function SwimLegendsCoach({ code, groups, profiles = [], setting,
             {saved?.published && <button type="button" className="secondary-button" onClick={() => save('hide')}>Dölj omröstning</button>}
           </div>
         </fieldset>
-        {saved?.published && <section className="legends-announce">
-          <h3>Lyft spelidén på startsidan</h3>
-          <p>Visas för dem som ännu inte har röstat i {saved.groupIds.length
-            ? saved.groupIds.map(id=>eligible.find(([key])=>key===id)?.[1] || id).join(', ')
-            : 'alla grupper med Swim Legends'}.</p>
-          <LegendsInviteCard />
-          {saved.invite ? <p><b>✓ Startkort och notis publicerade</b>{saved.invite.push && ' · Push begärd'}</p> :
-            <fieldset disabled={!ready || Boolean(changed)}>
-              <label><input type="checkbox" checked={push} onChange={e=>setPush(e.target.checked)} />
-                Skicka även pushnotis</label>
-              <small>Push kräver att klubben och simmaren tillåter info från tränarna. Varje version kan aviseras en gång.</small>
-              <button type="button" className="primary-button" onClick={announce}>
-                {push ? 'Publicera kort och skicka push' : 'Publicera kort och notis i Simkoll'}
-              </button>
-            </fieldset>}
-          {changed && <small>Publicera ändringarna först. Då försvinner det tidigare kortet tills du lyfter den nya versionen.</small>}
-        </section>}
+        {saved?.published && <InviteSettings key={saved.revision} {...{saved,eligible,profiles,setting,changed,announce}} disabled={!ready} />}
         <p role="status">{busy || message}</p>
         {error && <div role="alert">{error} <button type="button" className="text-button" disabled={Boolean(busy)} onClick={() => load()}>Hämta sparad version</button></div>}
       </div>
