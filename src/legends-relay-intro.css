@@ -1,0 +1,90 @@
+.lr-studio {
+  container-type:inline-size;
+  --lr-edge:#295376;
+  --lr-muted:#b1cfe9;
+  --lr-accent:#61eeff;
+  color:#f5fbff;
+  color-scheme:dark;
+  background:linear-gradient(120deg,#103458,#06162e 72%);
+  font-variant-numeric:tabular-nums;
+  border-radius:18px;
+  min-width:0;
+  overflow:clip;
+}
+.km-arena-dialog .lr-studio { border-radius:0 }
+.lr-top,.lr-tabs,.lr-teams,.lr-actions,.lr-name,.lr-intro h3 { display:flex; align-items:center }
+.lr-top { justify-content:space-between; padding:9px 14px; gap:8px; border-bottom:1px solid var(--lr-edge); flex-wrap:wrap }
+.lr-studio :is(.lr-top,.lr-intro,.lr-review) :is(button,select) {
+  font:inherit; font-size:14px; line-height:1.2; margin:0; width:auto; min-width:0; font-weight:700;
+  letter-spacing:0; box-shadow:none; padding:10px 14px; min-height:42px; border-radius:10px;
+  cursor:pointer; color:#e7f6ff; border:1px solid var(--lr-edge); background:#103358;
+}
+.lr-studio :is(.lr-top,.lr-intro,.lr-review) :is(button,select):hover { filter:brightness(1.18); border-color:#92eaf6 }
+.lr-studio :is(.lr-top,.lr-intro,.lr-review) :is(button,select,input):focus-visible { outline:3px solid #fff681; outline-offset:2px }
+.lr-studio :is(.lr-top,.lr-review) select { appearance:auto; padding-inline:8px; max-width:100%; text-overflow:ellipsis }
+.lr-top .lr-tabs,.lr-top .lr-teams { gap:3px; min-width:0; max-width:100% }
+.lr-top .lr-teams { background:#04162c; border-radius:13px; padding:3px }
+.lr-studio .lr-top :is(.lr-tabs,.lr-teams) button {
+  display:flex; align-items:center; justify-content:center; gap:8px;
+  background:none; border-color:transparent; color:var(--lr-muted); padding:9px 11px;
+}
+.lr-studio .lr-top .lr-tabs i { font-style:normal; font-size:.8em; color:#82bedb }
+.lr-studio .lr-top :is(.lr-tabs,.lr-teams) [aria-pressed=true] {
+  border-color:var(--lr-accent); background:linear-gradient(#164c79,#11365f); color:white;
+}
+.lr-studio .lr-top .lr-tabs [aria-pressed=true] i { color:var(--lr-accent) }
+.lr-teams button span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:15ch }
+.lr-teams svg { flex:none; width:24px; height:23px; color:var(--lr-accent) }
+.lr-teams select { flex:1; max-width:min(36cqw,310px) }
+.lr-only { overflow-wrap:anywhere; color:var(--lr-accent); font-size:14px }
+.lr-intro {
+  position:relative; isolation:isolate; padding:clamp(16px,2.1cqw,26px) 2%; text-align:center;
+  background:linear-gradient(#031531ef,#08346636 42%,#041a398c 66%,#04132afc 89%),
+    url('/swim-legends-indoor.jpg') center 53%/cover;
+}
+.lr-intro small,.lr-review small {
+  color:var(--lr-accent); font-size:clamp(11px,1.14cqw,14px); font-weight:800;
+  line-height:1.3; letter-spacing:.13em; text-transform:uppercase;
+}
+.lr-studio .lr-intro h3 {
+  justify-content:center; margin:5px 0 0; gap:.3em; color:white; text-shadow:0 4px #062042;
+  font:italic 1000 clamp(28px,5.2cqw,62px)/1.07 'Arial Black',system-ui,sans-serif;
+  letter-spacing:-.055em; text-transform:uppercase; overflow-wrap:anywhere;
+}
+.lr-intro h3 svg { flex:none; color:var(--lr-accent); width:1.05em; height:1em; filter:drop-shadow(0 3px #041e39) }
+.lr-intro ol { display:grid; grid-template-columns:repeat(4,1fr); list-style:none; padding:0; margin:8px auto 0; max-width:1040px }
+.lr-intro li { min-width:0; padding:0; display:block; margin:0; text-align:center }
+.lr-figure { display:flex; justify-content:center; height:clamp(220px,min(39cqw,48dvh),465px); pointer-events:none }
+.lr-studio .lr-figure canvas { flex:none; height:100%; width:auto; max-width:none; filter:drop-shadow(0 7px 8px #00102e82) }
+.lr-name { justify-content:center; gap:.4em; font-size:clamp(16px,2.3cqw,26px); line-height:1.12; padding:0 .25em; margin:5px 0 3px }
+.lr-name strong { font-weight:800; letter-spacing:-.03em; overflow-wrap:anywhere; color:white }
+.lr-name b { flex:none; background:var(--lr-accent); font:italic 950 .66em/1.53 system-ui; color:#052341; border-radius:5px; width:1.55em }
+.lr-intro li>span { font-size:clamp(13px,1.65cqw,17px); font-weight:600; color:#c3e3fb }
+.lr-actions { justify-content:center; gap:10px; margin-top:clamp(16px,2cqw,24px); flex-wrap:wrap }
+.lr-studio :is(.lr-actions,.lr-controls) button.lr-primary {
+  background:linear-gradient(#ffeb82,#ffca3b); color:#081c36; border-color:#ffea80; font-weight:800;
+}
+.lr-studio .lr-actions button { padding:13px 20px; font-size:16px }
+@container (max-width:825px) {
+  .lr-top { padding:8px; justify-content:center }
+  .lr-top .lr-tabs,.lr-top .lr-teams { width:100%; justify-content:center }
+  .lr-top .lr-tabs button,.lr-teams button[aria-pressed] { flex:auto }
+  .lr-teams button span { max-width:none }
+  .lr-studio .lr-top .lr-teams button { min-height:36px; padding-block:5px }
+}
+@container (max-width:590px) {
+  .lr-studio .lr-top .lr-tabs i { display:none }
+  .lr-studio .lr-top :is(.lr-teams,.lr-tabs) button { font-size:clamp(11px,3.55cqw,14px); padding-inline:4px; gap:4px }
+  .lr-studio .lr-top .lr-teams button { padding-inline:10px }
+  .lr-intro ol { grid-template-columns:repeat(2,1fr); gap:13px 0 }
+  .lr-figure { height:clamp(132px,min(43cqw,24dvh),214px) }
+  .lr-name { text-shadow:0 1px 5px #03173e,0 1px 1px #03173e }
+  .lr-name b { text-shadow:none }
+  .lr-intro li>span { color:white; background:#051831d4; border-radius:8px; padding:2px 6px }
+  .lr-studio .lr-actions button { padding:10px 9px; font-size:13px }
+  .lr-actions { gap:6px }
+}
+@media (min-width:750px) and (min-height:621px) {
+  .km-arena-dialog .lr-studio .arena3d:not(.ar-full) .ar-screen { max-height:calc(97dvh - 365px) }
+  .km-arena-dialog .lr-studio .arena3d:not(.ar-full):has(.ar-many) .ar-screen { max-height:calc(97dvh - 428px) }
+}

@@ -5,6 +5,8 @@ import { strokeName } from '../shared/legends-player.js'
 import { Illustration } from './legends-illustration.jsx'
 import { intro, duel, studio, relayExample, raceFromHeat, phaseAt, lengthAt, cameraSwimmer, legAt, exchangeAt, chaptersFor } from './legends-arena/race.js'
 import { buildScene } from './legends-arena/scene.js'
+import { Presentation, TeamPicker } from './legends-relay-intro.jsx'
+import RelayReview from './legends-relay-review.jsx'
 import './legends-arena.css'
 
 const paths = {
@@ -107,7 +109,7 @@ export default function ArenaStudio({heat}){
     if(mode==='Lagkapp')return relayExample(relay.stroke,relay.distance,pool)
     return mode==='Alla fem'?studio:duel
   },[heat,mode,pool,relay])
-  if(heat)return <Player race={race}/>
+  if(heat)return <RaceView race={race} preferred={heat.preferred}/>
   const events=eventChoices(pool).filter(e=>e.relay)
   return <>
     <div className="arena-picker">
@@ -130,28 +132,79 @@ export default function ArenaStudio({heat}){
         <span>Exempellag · Se dina egna lag under Tävlingar.</span>
       </div>}
     </div>
-    <Player key={mode+race.event+race.pool} race={race}/>
+    <RaceView key={mode+race.event+race.pool} race={race}/>
   </>
 }
 
+function RaceView({race,preferred}){
+  if(!race.relay)return <Player race={race}/>
+  return <RelayStudio race={race} preferred={preferred}/>
+}
+
+function RelayStudio({race,preferred}){
+  const [lane,setLane]=useState(preferred)
+  const [screen,setScreen]=useState(0)
+  const [autoplay,setAutoplay]=useState(false)
+  const [change,choose]=useState(0)
+  const bookmark=useRef(null)
+  const team=race.swimmers.find(p=>p.lane===lane)??race.swimmers[0]
+  function show(index,play=false){
+    if(play)bookmark.current=null
+    if(screen===1&&index===2&&bookmark.current){
+      const {time,camera}=bookmark.current
+      const followed=cameraSwimmer(race,camera,time)
+      const next=exchangeAt(followed,time)
+      if(next){
+        setLane(followed.lane)
+        choose(next.number-2)
+      }
+    }
+    setScreen(index)
+    setAutoplay(play)
+  }
+  return <div className="lr-studio" style={{'--lr-accent':clubColors[team.color]}}>
+    <div className="lr-top">
+      <div className="lr-tabs" role="group" aria-label="Lagkapp">
+        {['Lagpresentation','Hela loppet','Växlingar'].map((label,i)=>
+          <button type="button" key={label} aria-pressed={i===screen} onClick={()=>show(i)}>
+            <i aria-hidden="true">0{i+1}</i>{label}
+          </button>)}
+      </div>
+      {screen!==1&&<TeamPicker teams={race.swimmers} team={team} onPick={setLane}/>}
+    </div>
+    {screen===0&&<Presentation team={team}>
+      <div className="lr-actions">
+        <button type="button" className="lr-primary" onClick={()=>show(1,true)}>▶ Se hela loppet</button>
+        <button type="button" onClick={()=>show(2)}>Granska växlingar →</button>
+      </div>
+    </Presentation>}
+    {screen===1&&<Player race={race} initialLane={team.lane} onFollow={setLane} autoplay={autoplay} bookmark={bookmark}/>}
+    {screen===2&&<RelayReview race={race} team={team} index={change} choose={choose}/>}
+  </div>
+}
+
 const cameras=[['tv','TV-kamera'],['under','Under vatten'],['wide','Översikt']]
-function Player({race}) {
+function Player({race,initialLane='tv',onFollow,autoplay=false,bookmark}) {
   const {swimmers,finish,end}=race
-  const openingShot=race.relay?race.exchanges[0].start+.46:5.38
+  const resume=bookmark?.current
+  const openingShot=resume?.time??(autoplay?intro:race.relay?swimmers.find(t=>t.lane===initialLane).legs[1].start+.46:5.38)
   const markers=useRef([])
   const root=useRef(null)
   const canvas=useRef(null)
   const [full,toggleFull]=useScreen(root)
   const [retry,setRetry]=useState(0)
   const [failed,setFailed]=useState(false)
-  const [poster,setPoster]=useState(true)
+  const [poster,setPoster]=useState(!autoplay&&!resume)
   const [time,setTime]=useState(openingShot)
-  const [playing,setPlaying]=useState(false)
-  const [camera,setCamera]=useState('tv')
+  const [playing,setPlaying]=useState(autoplay)
+  const [camera,setCamera]=useState(initialLane)
   const chapters=useMemo(()=>chaptersFor(race,camera),[race,camera])
   const [speed,setSpeed]=useState(1)
-  const frame=useRef({time:openingShot,camera:'tv'})
+  const frame=useRef({time:openingShot,camera:initialLane})
   const engine=useRef(null)
+  useEffect(()=>{
+    if(bookmark&&!poster)bookmark.current=frame.current
+  },[bookmark,poster])
 
   useEffect(()=>{
     let active=true
@@ -182,7 +235,7 @@ function Player({race}) {
   },[retry,race])
 
   useEffect(()=>{
-    if(!playing||failed)return
+    if(!playing||failed||!engine.current)return
     let id,previous
     function tick(now){
       const dt=previous===undefined?0:now-previous
@@ -212,6 +265,7 @@ function Player({race}) {
   function switchTo(id){
     frame.current.camera=id
     setCamera(id)
+    if(typeof id==='number')onFollow?.(id)
     engine.current.render(frame.current.time,id,0)
   }
 

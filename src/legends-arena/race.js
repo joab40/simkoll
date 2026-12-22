@@ -28,7 +28,7 @@ function swimmer(p,pool,count,strokes){
 // starting on the incoming touch, including (not adding) the takeover time.
 function relayLane(row,team,pool,count,strokes){
   const {lane,times,total,reactions}=row
-  const entry=timeline({lane,name:team.name,color:team.color,times,total,reactions},pool,count,strokes)
+  const entry=timeline({lane,name:team.name,color:team.color,crest:team.crest,times,total,reactions},pool,count,strokes)
   const n=strokes.length/4
   entry.legs=reactions.map((reaction,i)=>{
     const first=i*n,end=first+n
@@ -111,7 +111,7 @@ const examples=entries.map(p=>{
 export const duel=raceField(examples.slice(0,2),event,25,8,'Final')
 export const studio=raceField([...examples].sort((a,b)=>a.lane-b.lane),event,25,8,'Final')
 export function relayExample(stroke,distance,pool){
-  const teams=[{name:'Hajarna',color:0},{name:'Blixtarna',color:1}]
+  const teams=[{name:'Hajarna',color:0,crest:0},{name:'Blixtarna',color:1,crest:1}]
   const event={relay:true,stroke,distance,teams}
   const lanes=[[0,3,2,4],[1,2,4,0]].map((ids,id)=>{
     const people=ids.map(avatar=>examples.find(p=>p.avatar===avatar))

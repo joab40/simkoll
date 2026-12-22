@@ -22,8 +22,8 @@ function direct(cam,poses,t,mode,race){
   const side=z>lanes*1.25-3.85?-1:1
   const target=new T.Vector3()
   let tags=false
-  function frame(fov,px,py,pz,tx,ty,tz){
-    cam.fov=fov*Math.min(1.48,Math.pow(mobile,.78))
+  function frame(fov,px,py,pz,tx,ty,tz,zoom=Math.min(1.48,Math.pow(mobile,.78))){
+    cam.fov=fov*zoom
     cam.position.set(px,py,pz)
     target.set(tx,ty,tz)
   }
@@ -42,7 +42,27 @@ function direct(cam,poses,t,mode,race){
     }
     tags=true
   }
-  if(mode==='wide'){
+  if(race.review&&exchange){
+    // Isolate the same wall in both panes. Keep the dive moving screen
+    // right even on the opposite end of the pool or the outer lanes.
+    const sign=exchange.fromFar?-1:1
+    const wall=exchange.fromFar?pool:0
+    const dt=t-exchange.start
+    const flight=dt-exchange.reaction
+    if(flight<.88){
+      const inwards=1-ramp(dt,-1.92,-.27)
+      const dive=ramp(flight,.02,1.05)
+      const aim=.5+inwards*1.12+dive*2.85
+      frame(42+inwards*13+dive*5,wall+sign*(aim+1.85+1.45*inwards),
+        1.77+inwards*.7,z+sign*(2.99+inwards*.64),wall+sign*aim,.71+inwards*.49-dive*.38,z,
+        Math.min(1.47,Math.max(1,1.26/cam.aspect)))
+    }else{
+      // The underwater lens must remain inside the tiled side walls.
+      const outward=sign*z>lanes*1.25-2.7
+      frame(outward?94:51,x+sign*.22,-.65,z+sign*(outward?1.19:2.52),x,Math.min(-.26,m.y+.07),z,
+        Math.min(1.24,Math.max(1,1.08/cam.aspect)))
+    }
+  }else if(mode==='wide'){
     field()
   }else if(exchange&&t<exchange.start+1.15&&mode!=='under'){
     // Keep both swimmers in the shot across the touch. Do not pan with

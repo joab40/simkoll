@@ -6,6 +6,7 @@ import { eventLabel,kmTime,lengthsFor,placings } from '../shared/legends-km-engi
 import { fieldSize,participantIds,roundNames } from '../shared/legends-km.js'
 import { strokeName } from '../shared/legends-player.js'
 import { Playback } from './legends-club-race.jsx'
+import { startingTeams } from './legends-arena/relay.js'
 import { Figure } from './legends-club.jsx'
 
 const label=h=>roundNames[h.round]+(h.round==='final'?'':' '+h.number)
@@ -14,25 +15,30 @@ const nickname=(map,id)=>map.get(id)?.nickname||'Ej synlig'
 const entryName=(e,map,row)=>e.relay?e.teams[row.id].name:nickname(map,row.id)
 const Arena=deferredPanel(()=>import('./legends-arena.jsx'),'Hämtar tävlingsarenan…')
 
-function ArenaReplay({meet,event,heat,lanes}){
+const StartingTeams=deferredPanel(()=>import('./legends-relay-intro.jsx'),'Hämtar lagen…')
+
+function ArenaReplay({meet,event,heat,lanes,people,me}){
   const [open,setOpen]=useState(false)
-  if(!heat.done)return null
-  const partial=lanes.length<heat.entries.filter(e=>e.total).length
-  const visibilityNote=partial&&<p>Repris visas för banor där alla avatarer är synliga.</p>
-  if(!lanes.length)return visibilityNote
+  if(!heat.done&&!event.relay)return null
+  const teams=heat.done?lanes:startingTeams(heat.entries,event,meet.pool,people)
+  const preferred=event.relay?heat.entries.find(row=>members(event,row).includes(me))?.lane:undefined
+  const partial=teams.length<heat.entries.filter(e=>heat.done?e.total:!e.dns).length
+  const visibilityNote=partial&&<p>Endast banor där alla avatarer är synliga visas.</p>
+  if(!teams.length)return visibilityNote
   const round=label(heat)
   return <>
     <button className="km-arena-open" type="button" onClick={()=>setOpen(true)} aria-haspopup="dialog">
       <svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true">
         <circle cx="16" cy="16" r="15" fill="#ffdb43"/><path d="M12 9L23 16L12 23Z" fill="#082044"/>
       </svg>
-      <span>Se heatet i 3D<small>{round} · {meet.pool} m · {lanes.length} {event.relay?'lag':'simmare'}</small></span>
+      <span>{heat.done?'Se heatet i 3D':'Visa lagpresentation'}<small>{round} · {meet.pool} m · {teams.length} {event.relay?'lag':'simmare'}</small></span>
       <b aria-hidden="true">→</b>
     </button>
     {visibilityNote}
-    {open&&createPortal(<ChatReadDialog title={meet.title} eyebrow={'Repris · '+eventLabel(event)+' · '+round}
-      className="km-arena-dialog" onClose={()=>setOpen(false)} closeLabel="Stäng reprisen">
-      <Arena heat={{lanes,event,pool:meet.pool,laneCount:meet.lanes,round,partial}}/>
+    {open&&createPortal(<ChatReadDialog title={meet.title} eyebrow={(heat.done?'Repris':'Startfält')+' · '+eventLabel(event)+' · '+round}
+      className="km-arena-dialog" onClose={()=>setOpen(false)} closeLabel={heat.done?'Stäng reprisen':'Stäng lagpresentationen'}>
+      {heat.done?<Arena heat={{lanes,event,pool:meet.pool,laneCount:meet.lanes,round,partial,preferred}}/>:
+        <StartingTeams teams={teams} preferred={preferred}/>}
     </ChatReadDialog>,document.body)}
   </>
 }
@@ -207,7 +213,7 @@ function RaceDesk({meet,people,me,coach,send}){
             {complete?'Resultat':'Ställning'}</button>}
         </div>
         {(!overall||section.length===1||final?.done)&&<ArenaReplay key={heats.indexOf(replay)}
-          meet={meet} event={event} heat={replay} lanes={lanes}/>}
+          meet={meet} event={event} heat={replay} lanes={lanes} people={people} me={me}/>}
         {overall?<>{complete&&<Winners {...{people,event,rows}}/>}
           {section.length>1&&!final?.done&&<p>Välj ett avgjort heat ovan för att se det i 3D.</p>}
           <Results {...{people,me,meet,event,rows,final}} overall done qualifying={!!final&&!complete}/>

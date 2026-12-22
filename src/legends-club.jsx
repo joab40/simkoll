@@ -1,3 +1,4 @@
+import { teamBadges as badges } from './legends-team-badges.js'
 import React,{useEffect,useRef,useState} from 'react'
 import { apiRequest } from './api-request.js'
 import { legendsUrl } from './swim-legends.jsx'
@@ -14,14 +15,6 @@ import './legends-club.css'
 
 const Championships=deferredPanel(()=>import('./legends-km.jsx'),'Hämtar klubbmästerskap…')
 
-const badges=[
-  'M1 22Q14 15 13 3Q25 7 28 21L21 19L16 22L9 20ZM2 24L10 22L17 24L25 22L31 24L25 25L17 27L10 25L2 27Z',
-  'M14 1H29L19 11H28L7 28L13 16H4Z',
-  'M16 1L20 10L31 11L23 18L25 28L16 23L7 28L9 18L1 11L12 10Z',
-  'M1 23Q12 21 15 12Q19 2 31 8Q18 7 27 19L20 17Q18 12 16 21L10 24ZM2 26L15 23L21 21L30 24L19 25L13 28Z',
-  'M15 1Q30 11 20 17Q21 13 28 12Q28 26 17 28Q23 19 14 15Q17 23 12 28Q1 23 6 10L10 16Q17 12 15 1Z',
-  'M2 5L10 12L16 2L22 12L30 5L26 21H6ZM6 23H26V27H6Z',
-]
 const date=d=>new Date(d+'T12:00Z').toLocaleDateString('sv-SE',{day:'numeric',month:'short',timeZone:'Europe/Stockholm'})
 const practiceId='@demo'
 const empty={}
