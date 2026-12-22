@@ -69,13 +69,14 @@ function joint(from,side,angle,len) {
 
 // Rib cage, left/right shoulder offsets (the artwork is in three-quarter
 // view), upper arm and forearm, then two rest targets
-// (wrist x/y, palm angle). Positions share the illustration's 1024 px space.
+// (wrist x/y, optional palm angle). Omit the angle for a free hand.
+// Positions share the illustration's 1024 px space.
 export const rigs=[
-  {neck:[496,268],chest:[488,386],span:[115,145],armWidth:.87,lengths:[184,179],hands:[[380,648,-80],[698,789,7]],temple:[469,189]},
+  {neck:[496,268],chest:[488,386],span:[115,145],armWidth:.87,lengths:[184,179],hands:[[380,648,-80],[698,789]],temple:[469,189]},
   {neck:[498,207],chest:[510,332],span:[120,120],armWidth:1,lengths:[183,169],hands:[[337,617,-82],[639,617,-82]],temple:[534,127]},
-  {neck:[506,201],chest:[505,340],span:[135,136],armWidth:.86,lengths:[182,178],hands:[[343,726,7],[642,611,-76]],temple:[468,129]},
+  {neck:[506,201],chest:[505,340],span:[135,136],armWidth:.86,lengths:[182,178],hands:[[343,726],[642,611,-76]],temple:[468,129]},
   {neck:[492,202],chest:[504,345],span:[139,143],armWidth:.97,lengths:[184,175],hands:[[371,619,-69],[640,615,-72]],temple:[449,121]},
-  {neck:[510,220],chest:[501,368],span:[171,172],armWidth:1.14,lengths:[211,206],hands:[[247,778,6],[769,777,7]],temple:[507,143]},
+  {neck:[510,220],chest:[501,368],span:[171,172],armWidth:1.14,lengths:[211,206],hands:[[247,778],[769,777]],temple:[507,143]},
 ]
 
 function solve(shoulder,side,hx,hy,l1,l2) {
@@ -142,7 +143,7 @@ export function poseAt(id,time,build=baseBuild,model={avatar:1}) {
       y:chest.y-67*reach+(side===-1&&!both ? 5*ease(clamp((upper-40)/110)) : 0),
     }
     const [hx,hy,restPalm]=rig.hands[index]
-    const hanging=restPalm>0
+    const hanging=restPalm===undefined
     // Relaxed wrists move with the rib cage. Hands on hips stay anchored.
     const rx=hx+(hanging ? offset.x*.7+side*width*14 : 0)
     const ry=hy+(hanging ? offset.y : 0)
@@ -151,7 +152,9 @@ export function poseAt(id,time,build=baseBuild,model={avatar:1}) {
       solve(shoulder,side,rx,ry,l1,l2)
     const free=active ? ease(clamp((lower+36)/40)) : 0
     let a=mix(start,upper*rad,free), b=mix(finish,lower*rad,free)
-    let hand=mix(restPalm,active?palm:restPalm,free)*rad
+    // The resting palm trails the forearm slightly towards the thigh.
+    const restAngle=hanging?finish*.24+side*.035:restPalm*rad
+    let hand=mix(restAngle,palm*rad,free)
     let elbow=joint(shoulder,side,a,l1)
     let wrist=joint(elbow,side,b,l2)
     if(active && touch){
@@ -166,7 +169,7 @@ export function poseAt(id,time,build=baseBuild,model={avatar:1}) {
       wrist=contact.wrist
       a=contact.a
       b=contact.b
-      hand=mix(restPalm,-151,touch)*rad
+      hand=mix(restAngle,-151*rad,touch)
     }
     const relax=hanging?(1-free)*(active?1-touch:1):0
     const hipGrip=hanging?0:1-free
@@ -176,7 +179,7 @@ export function poseAt(id,time,build=baseBuild,model={avatar:1}) {
     // The guide follows the hand centre, shifting to the index at the lens.
     const [,ring,middle,point]=palmPose.fingers
     const lateral=mix((ring[2]+middle[2])/2,point[2],arm.touch)*palmPose.width*arm.width
-    const tip=joint(wrist,side,hand,mix(middle[3],point[3],arm.touch))
+    const tip=joint(wrist,side,hand,mix(middle[3],point[3],arm.touch)*palmPose.length)
     tip.x+=side*Math.cos(hand)*lateral
     tip.y-=Math.sin(hand)*lateral
     return {...arm,handPose:palmPose,tip}

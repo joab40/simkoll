@@ -140,6 +140,20 @@ test('A clenched fist retains palm length and the open hand extends well beyond 
   }
 })
 
+test('Free hands curl towards the thigh with space under the thumb throughout breathing',()=>{
+  for(const [avatar,index] of [[4,0],[4,1],[0,1],[2,0]]){
+    for(const build of builds)for(const time of [0,.42,.76,1]){
+      const arm=poseAt('idle',time,build,presets[avatar]).arms[index]
+      const {thumb,fingers}=arm.handPose
+      assert.equal(arm.relax,1)
+      assert.ok(thumb[0]<-30 && thumb[1]<fingers[0][3]-10)
+      assert.ok(fingers.every(([mx,my,x,y])=>x<mx && y>my))
+      assert.ok((arm.tip.x-arm.wrist.x)*arm.side < -8)
+      assert.ok(distance(arm.tip,arm.wrist)>110)
+    }
+  }
+})
+
 test('Fingers stay ordered as the hand opens, bends and closes on every swimmer',()=>{
   for(const preset of presets)for(const [id,clip] of Object.entries(clips)){
     const frames=clip.seconds*fps
