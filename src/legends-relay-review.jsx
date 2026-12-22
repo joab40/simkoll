@@ -64,7 +64,7 @@ function Moments({team,change,position,seek,compare}){
 }
 
 const percent=x=>(x-clipStart)/(clipEnd-clipStart)*100+'%'
-function Clip({race,views,selection}){
+export function Clip({race,views,selection}){
   const [speed,setSpeed]=useState(.5)
   const [stop,setStop]=useState(false)
   const [position,setPosition]=useState(0)
@@ -110,12 +110,12 @@ function Clip({race,views,selection}){
     }
   },[playing,speed,stop])
   return <section className={'lr-clip'+(compare?' lr-compare':'')} aria-label="Växlingsrepris">
-    <div className="lr-cameras">{views.map(({team,change})=>
-      <Camera key={team.lane} {...{team,race,change,position,compare}}/>)}</div>
+    <div className="lr-cameras">{views.map(({team,change,race:pool=race,key})=>
+      <Camera key={key??team.lane} race={pool} {...{team,change,position,compare}}/>)}</div>
     <div className="lr-console">
-      {compare&&<p>Växling {views[0].change.outgoing.number-1} · Lagens repriser är synkade vid väggkontakten.</p>}
-      <div className="lr-readouts">{views.map(({team,change})=>
-        <Moments key={team.lane} {...{team,change,position,seek,compare}}/>)}</div>
+      {compare&&<p>Växling {views[0].change.outgoing.number-1} · Repriserna är synkade vid väggkontakten.</p>}
+      <div className="lr-readouts">{views.map(({team,change,key})=>
+        <Moments key={key??team.lane} {...{team,change,position,seek,compare}}/>)}</div>
       <div className="lr-scrub" style={{'--hand':percent(0),'--toe':percent(views[0].change.delay)}}>
         <input aria-label="Spola i växlingen" type="range" min={clipStart} max={clipEnd} step="1" value={position}
           aria-valuetext={position===0?'Hand i väggen':seconds(Math.abs(position))+(position<0?' före väggkontakt':' efter väggkontakt')}

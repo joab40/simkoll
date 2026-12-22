@@ -1,4 +1,7 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import { RelayHistory,HistoryContext } from './legends-history-entry.jsx'
+import { studioHistory } from './legends-history-demo.js'
+import { resultKey } from '../shared/legends-relay-history.js'
+import React, { useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { eventChoices, eventLabel, kmTime } from '../shared/legends-km-engine.js'
 import { clubColors } from '../shared/legends-club.js'
 import { strokeName } from '../shared/legends-player.js'
@@ -109,7 +112,7 @@ export default function ArenaStudio({heat}){
     if(mode==='Lagkapp')return relayExample(relay.stroke,relay.distance,pool)
     return mode==='Alla fem'?studio:duel
   },[heat,mode,pool,relay])
-  if(heat)return <RaceView race={race} preferred={heat.preferred}/>
+  if(heat)return <RaceView race={race} heat={heat}/>
   const events=eventChoices(pool).filter(e=>e.relay)
   return <>
     <div className="arena-picker">
@@ -136,13 +139,16 @@ export default function ArenaStudio({heat}){
   </>
 }
 
-function RaceView({race,preferred}){
+function RaceView({race,heat}){
   if(!race.relay)return <Player race={race}/>
-  return <RelayStudio race={race} preferred={preferred}/>
+  return <RelayStudio race={race} heat={heat}/>
 }
 
-function RelayStudio({race,preferred}){
-  const [lane,setLane]=useState(preferred)
+function RelayStudio({race,heat}){
+  const context=useContext(HistoryContext)
+  const demo=useMemo(()=>heat?null:studioHistory(race),[race,heat])
+  const source=heat?context:demo
+  const [lane,setLane]=useState(heat?.preferred)
   const [screen,setScreen]=useState(0)
   const [autoplay,setAutoplay]=useState(false)
   const [change,choose]=useState(0)
@@ -165,7 +171,7 @@ function RelayStudio({race,preferred}){
   return <div className="lr-studio" style={{'--lr-accent':clubColors[team.color]}}>
     <div className="lr-top">
       <div className="lr-tabs" role="group" aria-label="Lagkapp">
-        {['Lagpresentation','Hela loppet','Växlingar'].map((label,i)=>
+        {['Lagpresentation','Hela loppet','Växlingar',...(source?['Utveckling']:[])].map((label,i)=>
           <button type="button" key={label} aria-pressed={i===screen} onClick={()=>show(i)}>
             <i aria-hidden="true">0{i+1}</i>{label}
           </button>)}
@@ -180,6 +186,7 @@ function RelayStudio({race,preferred}){
     </Presentation>}
     {screen===1&&<Player race={race} initialLane={team.lane} onFollow={setLane} autoplay={autoplay} bookmark={bookmark}/>}
     {screen===2&&<RelayReview race={race} team={team} index={change} choose={choose}/>}
+    {screen===3&&<RelayHistory source={source} anchor={resultKey(heat?.meetId??'history-5',heat?.heatIndex??0,team.lane)}/>}
   </div>
 }
 

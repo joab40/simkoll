@@ -1,5 +1,6 @@
 import { supabaseRequest } from './supabase.js'
 import { analyticsRows } from './analytics-rows.js'
+import { relayHistory } from './legends-relay-history.js'
 import { roster } from './legends-club.js'
 import { moduleAllowsGroup,trainingGroupId } from '../shared/club-modules.js'
 import { checkKm,dressedForMeet,kmSettings,mergeRecords,personalEntry,runMeet,seedMeet } from '../shared/legends-km.js'
@@ -83,8 +84,8 @@ async function enter(current,body,me,load){
 export async function championships({setting,betaGroupId,invited,body,profile,filter,group}){
   const coach=!profile
   const {action,id}=body
-  const viewing=action==='km-list'||action==='km-get'
-  checkKm(viewing||(coach?['km-save','km-publish','km-reopen','km-seed','km-race','km-delete'].includes(action):action==='km-enter'),
+  const viewing=['km-list','km-get','km-history'].includes(action)
+  checkKm(viewing||(coach?['km-save','km-publish','km-reopen','km-seed','km-race','km-delete','km-goal'].includes(action):action==='km-enter'),
     'Åtgärden är inte tillåten.',403)
   const groups=coach?await coachGroups(setting,betaGroupId,invited):[{id:group}]
   const scope=groups.map(g=>g.id)
@@ -102,6 +103,9 @@ export async function championships({setting,betaGroupId,invited,body,profile,fi
   }
   const data={groups,me,people:people.map(({skills,...publicPlayer})=>publicPlayer)}
   const allowed=coach?'group_ids=cd.{'+scope.join(',')+'}':'group_ids=cs.{'+group+'}&status=neq.draft'
+  if(action==='km-history'||action==='km-goal'){
+    return relayHistory({scope,people,me,coach,body,read,allowed})
+  }
   if(action==='km-list'){
     const meets=await read(table+allowed+'&select='+summary+'&order=meet_date.desc,id')
     const teams=[]

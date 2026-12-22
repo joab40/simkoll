@@ -37,7 +37,7 @@ function ArenaReplay({meet,event,heat,lanes,people,me}){
     {visibilityNote}
     {open&&createPortal(<ChatReadDialog title={meet.title} eyebrow={(heat.done?'Repris':'Startfält')+' · '+eventLabel(event)+' · '+round}
       className="km-arena-dialog" onClose={()=>setOpen(false)} closeLabel={heat.done?'Stäng reprisen':'Stäng lagpresentationen'}>
-      {heat.done?<Arena heat={{lanes,event,pool:meet.pool,laneCount:meet.lanes,round,partial,preferred}}/>:
+      {heat.done?<Arena heat={{lanes,event,pool:meet.pool,laneCount:meet.lanes,round,partial,preferred,meetId:meet.id,heatIndex:meet.heats.indexOf(heat)}}/>:
         <StartingTeams teams={teams} preferred={preferred}/>}
     </ChatReadDialog>,document.body)}
   </>

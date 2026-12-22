@@ -1,3 +1,4 @@
+import { historyExample } from './legends-history-demo.js'
 import { practiceClub } from './legends-club-demo.js'
 import { distribute,newTeam } from '../shared/legends-club.js'
 import { kmSettings,mergeRecords,personalEntry,runMeet,seedMeet } from '../shared/legends-km.js'
@@ -26,9 +27,11 @@ export function exampleKm(player){
   const sample={...newChampionship(groups),title:'Simkoll Cup',venue:'Himlabadet',format:'qualify',entry_mode:'self',
     id:'sample',events,records:{},status:'open',revision:1,heats:[]}
   const meets=new Map([[sample.id,sample]])
+  const history=historyExample(people,me,sample,meets)
   let counter=0
   return body=>{
     const {action,id}=body
+    if(['km-history','km-goal'].includes(action)||action==='km-get'&&id?.startsWith('history-'))return history(body)
     const base={people,me,groups,teams}
     if(action==='km-list')return {...base,meets:[...meets.values()].reverse()}
     let meet=meets.get(id)

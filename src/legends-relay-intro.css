@@ -14,14 +14,14 @@
 .km-arena-dialog .lr-studio { border-radius:0 }
 .lr-top,.lr-tabs,.lr-teams,.lr-actions,.lr-name,.lr-intro h3 { display:flex; align-items:center }
 .lr-top { justify-content:space-between; padding:9px 14px; gap:8px; border-bottom:1px solid var(--lr-edge); flex-wrap:wrap }
-.lr-studio :is(.lr-top,.lr-intro,.lr-review) :is(button,select) {
+.lr-studio :is(.lr-top,.lr-intro,.lr-review,.lh-wrap) :is(button,select) {
   font:inherit; font-size:14px; line-height:1.2; margin:0; width:auto; min-width:0; font-weight:700;
   letter-spacing:0; box-shadow:none; padding:10px 14px; min-height:42px; border-radius:10px;
   cursor:pointer; color:#e7f6ff; border:1px solid var(--lr-edge); background:#103358;
 }
-.lr-studio :is(.lr-top,.lr-intro,.lr-review) :is(button,select):hover { filter:brightness(1.18); border-color:#92eaf6 }
-.lr-studio :is(.lr-top,.lr-intro,.lr-review) :is(button,select,input):focus-visible { outline:3px solid #fff681; outline-offset:2px }
-.lr-studio :is(.lr-top,.lr-review) select { appearance:auto; padding-inline:8px; max-width:100%; text-overflow:ellipsis }
+.lr-studio :is(.lr-top,.lr-intro,.lr-review,.lh-wrap) :is(button,select):hover { filter:brightness(1.18); border-color:#92eaf6 }
+.lr-studio :is(.lr-top,.lr-intro,.lr-review,.lh-wrap) :is(button,select,input):focus-visible { outline:3px solid #fff681; outline-offset:2px }
+.lr-studio :is(.lr-top,.lr-review,.lh-wrap) select { appearance:auto; padding-inline:8px; max-width:100%; text-overflow:ellipsis }
 .lr-top .lr-tabs,.lr-top .lr-teams { gap:3px; min-width:0; max-width:100% }
 .lr-top .lr-teams { background:#04162c; border-radius:13px; padding:3px }
 .lr-studio .lr-top :is(.lr-tabs,.lr-teams) button {

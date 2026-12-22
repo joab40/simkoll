@@ -1,4 +1,5 @@
-import React,{useEffect,useRef,useState} from 'react'
+import { HistoryContext,HistoryEntry } from './legends-history-entry.jsx'
+import React,{useCallback,useEffect,useRef,useState} from 'react'
 import { apiRequest } from './api-request.js'
 import { legendsUrl } from './swim-legends.jsx'
 import { statuses } from '../shared/legends-km.js'
@@ -47,6 +48,7 @@ function Banner({meet,people,coach}){
 function List({meets,coach,groups,people,create,open}){
   return <>
     <Banner {...{people,coach}}/>
+    <HistoryEntry/>
     <div className="km-line km-split">
       <div><h3>Klubbmästerskap</h3><p>{people.length} {people.length===1?'avatar':'avatarer'} i Klubbrummet</p></div>
       {coach&&<button type="button" className="sc-primary" disabled={!groups.length} onClick={create}>＋ Nytt KM</button>}
@@ -67,6 +69,7 @@ function List({meets,coach,groups,people,create,open}){
       <p>Seedningen utgår från tidigare KM-tider i samma bassänglängd. Saknas en tid används avatarens egenskaper. Egenskaperna uppdateras när simmaren öppnar Klubbrummet. När du skapar heaten sparas både egenskaperna och tävlingsutseendet för detta KM. En simmare som lämnat Klubbrummet får ingen ny tid.</p>
       <p>Explosivitet och starter hjälper sprintrar. Uthållighet, teknik och glid betyder mer på distans. Favoritsimsätt, tidigare spelstarter, vändningar och tävlingsdräkt påverkar också. En liten variation i dagsformen ingår.</p>
       <p>Välj ”Visa lagpresentation” före start eller ”Se heatet i 3D” efter loppet. Följ en bana via porträttet eller öppna Växlingar för att se avstampet i slowmotion och jämföra två lag. Reprisen använder de sparade tiderna.</p>
+      <p>I Lagets utveckling jämför du samma fyra avatarer i samma ordning, gren och bassäng. Välj två lopp för en synkad 3D-repris. Sätt ett gemensamt mål för sluttid, växlingstid eller jämnhet. Veckans lagkapper har egna sträcktider.</p>
       <p>Spelresultaten påverkar aldrig riktiga tävlingstider eller anmälningar.</p>
     </details>}
   </>
@@ -95,6 +98,9 @@ function Desk({coach,code,save,player,profiles=[],demo,guard,switchMode}){
     send({action:'km-list'})
     return ()=>{alive.current=false}
   },[])
+  const request=useCallback(payload=>session?session(payload):coach?
+    apiRequest(legendsUrl,code,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)}):
+    save({...payload,gameId:player.gameId}),[session,coach,code,save,player?.gameId])
   async function send(input){
     if(lock.current)return
     const {action}=input
@@ -103,9 +109,6 @@ function Desk({coach,code,save,player,profiles=[],demo,guard,switchMode}){
     if(action==='km-delete'&&!window.confirm('Ta bort utkastet '+draft.title+'?'))return
     lock.current=true
     setBusy(true);setError('');setNote('')
-    const request=payload=>session?session(payload):coach?
-      apiRequest(legendsUrl,code,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)}):
-      save({...payload,gameId:player.gameId})
     try{
       let next=await request(body)
       if(!alive.current)return
@@ -132,7 +135,7 @@ function Desk({coach,code,save,player,profiles=[],demo,guard,switchMode}){
   const open=id=>send({action:'km-get',id})
   const back=()=>{if(leave())send({action:'km-list'})}
   const refresh=()=>{if(leave())meet?open(meet.id):back()}
-  return <div className="km" ref={top}>
+  return <HistoryContext.Provider value={{request,coach,demo}}><div className="km" ref={top}>
     <div className="km-line km-split">
       {coach?<b className="km-brand">SWIM <em>LEGENDS</em></b>:<b>KM · Swim Legends</b>}
       <div className="km-line">
@@ -157,7 +160,7 @@ function Desk({coach,code,save,player,profiles=[],demo,guard,switchMode}){
         <Competition key={meet.id} {...{...data,coach,send}} markDirty={changed=>{setDirty(changed);setNote('')}}/>
       </>}
     </fieldset>}
-  </div>
+  </div></HistoryContext.Provider>
 }
 
 export default function Championships(props){

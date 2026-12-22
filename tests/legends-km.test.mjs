@@ -121,7 +121,7 @@ test('KM API restricts access, hides drafts and private stats, and commits an of
     club_group:i===9?'other':'junior',profiles:{training_group:i===9?'other':'junior'},
     club_stats:i?{level:p.level,skills:{power:80}}:null,gainz:{turn:15}}))
   const id='30000000-0000-4000-8000-000000000001'
-  let stored=null,missing=false
+  let stored=null,missing=false,goals=[],goalTable=true
   t.mock.method(globalThis,'fetch',async(resource,options={})=>{
     const url=new URL(resource)
     const table=url.pathname.split('/').at(-1)
@@ -142,6 +142,21 @@ test('KM API restricts access, hides drafts and private stats, and commits an of
       return ok(matching)
     }
     if(table==='swim_legends_relays')return ok([{group_id:'junior',teams}])
+    if(table==='swim_legends_relay_goals'){
+      if(!goalTable)return ok({code:'PGRST205'},{status:404})
+      if(!body)return ok(goals)
+      if(options.method==='POST'){
+        if(goals.length)return ok(null,{status:409})
+        goals.push(body)
+      }else{
+        assert.equal(q.get('group_ids'),'eq.{junior}')
+        assert.equal(q.get('members'),'eq.{'+goals[0].members.join(',')+'}')
+        assert.equal(q.get('discipline'),'eq.km-25-50-medley')
+        if(q.get('revision')!=='eq.'+goals[0].revision)return ok([])
+        Object.assign(goals[0],body)
+      }
+      return ok(goals)
+    }
     if(table==='swim_legends_championships'){
       if(missing)return ok({code:'42P01'},{status:404})
       if(!body){
@@ -174,7 +189,8 @@ test('KM API restricts access, hides drafts and private stats, and commits an of
   assert.equal(list.data.people.length,10)
   assert.equal(list.data.teams.length,2)
   assert.equal((await call(coach,'km-save',{settings})).code,400)
-  const both={...settings,group_ids:['junior','other']}
+  const mixed={...teams[1],ids:[...teams[1].ids.slice(0,3),key(9)]}
+  const both={...settings,group_ids:['junior','other'],events:[free,{...relay,teams:[teams[0],mixed]}]}
   const draft=await call(coach,'km-save',{settings:both})
   assert.equal(draft.code,200)
   const hidden=await play('km-get',{id})
@@ -205,7 +221,38 @@ test('KM API restricts access, hides drafts and private stats, and commits an of
   assert.equal(view.data.meet.heats[0].entries[0].total,stored.heats[0].entries[0].total)
   assert.doesNotMatch(JSON.stringify(view.data),/profileId|10000000-|lineup|skills|gainz|records|Player 9/)
   assert.ok(!JSON.stringify(view.data).includes(key(9)))
+  const history=await call(coach,'km-history')
+  assert.equal(history.code,200,history.data.error)
+  assert.equal(history.data.results.length,2)
+  const result=history.data.results.find(r=>!r.team.ids.includes(key(9)))
+  const targets={exchange:72,total:11355,spread:6}
+  const goal={resultKey:result.key,revision:0,targets}
+  const seeAs=k=>call('swim','km-history',{},ids[people.findIndex(p=>p.id===k)])
+  assert.equal((await play('km-goal',goal)).code,403)
+  assert.equal((await call(coach,'km-goal',{...goal,resultKey:'other'})).code,404)
+  assert.equal((await call(coach,'km-goal',{...goal,targets:{exchange:-4}})).code,400)
+  const created=await call(coach,'km-goal',{...goal,members:[key(9)],group_ids:['other']})
+  assert.deepEqual(created.data,{revision:1,targets})
+  assert.deepEqual(goals[0].members,result.team.ids)
+  assert.equal((await call(coach,'km-goal',goal)).code,409)
+  const mine=await seeAs(result.team.ids[0])
+  assert.equal(mine.code,200,mine.data.error)
+  assert.equal(mine.data.results.length,1)
+  assert.deepEqual(Object.values(mine.data.goals),[created.data])
+  assert.doesNotMatch(JSON.stringify(mine.data),/profileId|10000000-|lineup|skills|gainz|records|Player 9/)
+  assert.ok(!JSON.stringify(mine.data).includes(key(9)))
+  const other=people.find(p=>!result.team.ids.includes(p.id)&&p.id!==key(9))
+  assert.deepEqual((await seeAs(other.id)).data.goals,{})
+  const clear={...goal,targets:{},revision:1}
+  assert.deepEqual((await call(coach,'km-goal',clear)).data,{revision:2,targets:{}})
+  assert.equal((await call(coach,'km-goal',clear)).code,409)
+  goalTable=false
+  const noGoals=await call(coach,'km-history')
+  assert.equal(noGoals.data.results.length,2)
+  assert.match(noGoals.data.goalError,/190/)
+  assert.equal((await call(coach,'km-goal',goal)).code,503)
   players[0].club_group=null
+  assert.equal((await play('km-history')).code,403)
   assert.equal((await play('km-get',{id})).code,403)
   missing=true
   assert.match((await call(coach,'km-list')).data.error,/189/)
