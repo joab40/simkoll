@@ -1,8 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { swimmers, intro, end, winner, chapters, motion, phaseAt, studio, raceFromHeat, cameraSwimmer } from '../src/legends-arena/race.js'
+import { swimmers, intro, end, winner, chapters, motion, phaseAt, studio, raceFromHeat, cameraSwimmer,
+  relayExample, legAt, exchangeAt, chaptersFor } from '../src/legends-arena/race.js'
 import { skeleton } from '../src/legends-arena/skeleton.js'
 import { eventChoices, lengthsFor, swimRace } from '../shared/legends-km-engine.js'
+import { newTeam } from '../shared/legends-club.js'
 
 const world=(point,rotation,center)=>point.clone().applyQuaternion(rotation).add(center)
 const near=(a,b,tol=1e-5)=>assert.ok(Math.abs(a-b)<tol,`${a} != ${b}`)
@@ -135,4 +137,90 @@ test('all individual KM events use their actual pool, stroke sequence, contacts 
       }
     }
   }
+})
+
+test('all KM relays preserve the four saved looks, split clocks, stroke order and takeover walls',()=>{
+  for(const pool of [25,50])for(const event of eventChoices(pool).filter(e=>e.relay)){
+    const race=relayExample(event.stroke,event.distance,pool)
+    const strokes=lengthsFor(event,pool)
+    const n=event.distance/pool
+    assert.equal(race.distance,4*event.distance)
+    assert.deepEqual(race.swimmers.map(p=>p.legs.map(l=>l.name)),[['Nova','Ren','Lia','David'],['Leo','Lia','David','Nova']])
+    for(const team of race.swimmers){
+      let total=0
+      for(const [i,leg] of team.legs.entries()){
+        assert.equal(leg.start,total/100)
+        assert.equal(leg.reaction,team.reactions[i]/100)
+        assert.deepEqual(leg.strokes,strokes.slice(i*n,(i+1)*n))
+        assert.equal(legAt(team,leg.start),leg)
+        assert.equal(legAt(team,leg.start-.01),team.legs[Math.max(0,i-1)])
+        const fromFar=i*n%2===1
+        const ready=skeleton(leg,-.1)
+        assert.equal(ready.m.backStart,i===0&&event.stroke==='medley')
+        assert.equal(ready.m.returning,fromFar)
+        if(i){
+          const wall=fromFar?pool:0
+          const foot=ready.limbs[0].leg.ankle.clone().multiplyScalar(ready.scale)
+          near(world(foot,ready.lower,ready.center).x,wall-ready.m.dir*.127*ready.scale,.002)
+          near(motion(leg,leg.reaction).launch,.118)
+          assert.equal(exchangeAt(team,leg.start-.3),leg)
+          assert.equal(phaseAt(team,leg.start),'Växling '+i)
+          assert.equal(motion(leg,leg.reaction+.8).dir,fromFar?-1:1)
+          assert.ok(Math.abs(motion(leg,leg.reaction+.8).x-wall)>2)
+        }
+        for(const [k,mark] of leg.marks.entries()){
+          total+=team.times[i*n+k]
+          near(leg.start+mark,total/100)
+          const wall=(i*n+k)%2?0:pool
+          const s=skeleton(leg,mark)
+          if(k===n-1){
+            for(const {arm} of s.limbs.slice(0,['breaststroke','butterfly'].includes(s.m.stroke)?2:1)){
+              near(world(arm.tip.clone().multiplyScalar(s.scale),s.trunk,s.center).x,wall,.005)
+            }
+          }else{
+            assert.equal(exchangeAt(team,total/100),undefined)
+            assert.ok(s.center.distanceTo(skeleton(leg,mark-.001).center)<.015)
+          }
+        }
+      }
+      assert.equal(total,team.total)
+      assert.equal(phaseAt(team,team.finish),'I mål')
+    }
+  }
+})
+
+test('eight independent relay clocks follow the leading exchange or the selected team through seeks',()=>{
+  const teams=Array.from({length:8},(_,i)=>newTeam(i))
+  const event={relay:true,distance:50,stroke:'medley',teams}
+  const lanes=teams.map((team,id)=>{
+    const swimmers=Array.from({length:4},(_,j)=>heatLane(event,25,(j+id)%8+1).swimmers[0])
+    const times=[1300+id,1350,1490-id*2,1600,1250+id*3,1300,1230,1250]
+    return {id,lane:8-id,swimmers:swimmers.flatMap(p=>[p,p]),times,reactions:[68,28,21,32],
+      total:times.reduce((a,b)=>a+b,0)}
+  })
+  const saved=structuredClone(lanes)
+  const heat={lanes,event,pool:25,laneCount:8,round:'Final'}
+  const race=raceFromHeat(heat)
+  assert.deepEqual(race.exchanges.map(x=>x.lane),[8,1,8])
+  for(const [index,entry] of race.swimmers.entries()){
+    const row=lanes[7-index]
+    assert.equal(entry.name,teams[row.id].name)
+    assert.equal(entry.lane,row.lane)
+    const chapters=chaptersFor(race,entry.lane)
+    for(const i of [3,1,2]){
+      const leg=entry.legs[i],at=chapters[i+1][0]
+      assert.equal(cameraSwimmer(race,entry.lane,at),entry)
+      assert.equal(exchangeAt(entry,at),leg)
+      assert.equal(leg.model,row.swimmers[i*2].model)
+      assert.equal(leg.growth,row.swimmers[i*2].growth)
+      assert.equal(leg.build,row.swimmers[i*2].build)
+      assert.equal(cameraSwimmer(race,'tv',race.chapters[i+1][0]).lane,race.exchanges[i-1].lane)
+    }
+    near(chapters.at(-1)[0],entry.finish-2.7)
+  }
+  assert.deepEqual(lanes,saved)
+  const partial=raceFromHeat({...heat,lanes:[lanes[1],lanes[7]],partial:true})
+  assert.equal(partial.partial,true)
+  assert.deepEqual(partial.swimmers.map(p=>p.lane),[1,7])
+  assert.equal(partial.swimmers[0].z,8.75)
 })

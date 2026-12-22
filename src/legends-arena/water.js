@@ -211,7 +211,8 @@ export function spray(scene,lane,pool){
       let x=m.x-dir*(.76+age*1.13),y=.011,z=m.z+(s-.5)*.37
       let speed=.55+2.03*u*u
       if(splash){
-        x=3.12+u*.88
+        const entryX=3.12+u*.88
+        x=dir>0?entryX:pool-entryX
         speed=1.2+v*2.7
       }else if(turn){
         x=(m.wall<0?dir:-dir)>0?pool-.65-.6*u:.65+.6*u;speed=2*v

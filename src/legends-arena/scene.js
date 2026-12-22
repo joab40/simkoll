@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { ramp,mix,cameraSwimmer } from './race.js'
+import { ramp,mix,cameraSwimmer,exchangeAt,legAt } from './race.js'
 import { makeAthlete } from './athlete.js'
 import { buildHall } from './hall.js'
 import { spray,waterPass } from './water.js'
@@ -9,7 +9,9 @@ import { spray,waterPass } from './water.js'
 function direct(cam,poses,t,mode,race){
   const {swimmers,pool,lanes,back}=race
   const focus=typeof mode==='number'
-  const main=swimmers.indexOf(cameraSwimmer(race,mode,t))
+  const following=cameraSwimmer(race,mode,t)
+  const exchange=exchangeAt(following,t)
+  const main=swimmers.indexOf(following)
   const m=poses[main].m
   const xs=poses.map(p=>p.m.x)
   const low=Math.min(...xs),high=Math.max(...xs)
@@ -42,6 +44,26 @@ function direct(cam,poses,t,mode,race){
   }
   if(mode==='wide'){
     field()
+  }else if(exchange&&t<exchange.start+1.15&&mode!=='under'){
+    // Keep both swimmers in the shot across the touch. Do not pan with
+    // the active body here: the hip jumps from the water to the block.
+    const dt=t-exchange.start
+    const from=exchange.fromFar?pool:0
+    const sign=exchange.fromFar?-1:1
+    // Leave room for the athlete standing upright and the final strokes,
+    // then ease into a closer angle as the arms swing back.
+    const approach=1-ramp(dt,-2.55,-.29)
+    const offset=approach*1.67+ramp(dt,.3,1.34)*2.65
+    if(focus||swimmers.length===1){
+      frame(44+approach*3,from+sign*(3.47+offset),1.86+approach*.8,z+side*(3.54+approach*2.35),
+        from+sign*(.72+offset),.85+approach*.38,z)
+    }else{
+      const center=across<=2.5?middle:z+side*1.25
+      frame(39+approach*6,from+sign*(5.8+.78*offset),3.54-.68*approach,center+side*(3.74+3*approach),
+        from+sign*(.81+offset),.78+approach*.47,center+side*.08)
+    }
+  }else if(race.relay&&mode==='tv'&&t>=race.winner.finish+1.15&&swimmers.length>1){
+    field()
   }else if(t<.78&&mode!=='under'){
     const pull=ramp(t,-1.7,-.12)
     const zoom=focus?3.12:Math.max(4.65,(across+2.35)/(.635*cam.aspect))
@@ -51,8 +73,9 @@ function direct(cam,poses,t,mode,race){
     frame(focus?36:39,zoom+pull*.5,back?.82:2.06-pull*.38+Math.max(0,zoom-5)*.24,
       center+side*zoom*tilt,back?.42:-.3,y,center)
     tags=!focus&&swimmers.length>1
-  }else if(mode==='under'&&m.launch<.8&&!back){
-    frame(43,2.51,-.66,z+side*1.89,1.66,-.02,z)
+  }else if(mode==='under'&&m.launch<.8&&!m.backStart){
+    const pad=dir>0?0:pool
+    frame(43,pad+dir*2.51,-.66,z+side*1.89,pad+dir*1.66,-.02,z)
   }else if(t<1.68&&!back&&mode!=='under'){
     if(focus||across<=3)frame(38,x+.8,1.25,z+side*4.2,x+.07,.72,z)
     else field()
@@ -80,6 +103,39 @@ function direct(cam,poses,t,mode,race){
   return tags
 }
 
+// Only animate the swimmers visible around the wall. A lane shares its
+// particle buffer and wake across all four legs. Derive visibility from
+// the clock on every seek (including backwards and skipping whole legs).
+function laneActor(scene,p,pool){
+  const drops=spray(scene,p.lane,pool)
+  const actors=(p.legs??[p]).map(leg=>({leg}))
+  return (time,height)=>{
+    const current=legAt(p,time)
+    let active
+    for(const actor of actors){
+      const {leg}=actor
+      const local=time-leg.start
+      const visible=leg===current||(local<0&&local>=-6)||(local>=leg.finish&&local<leg.finish+4)
+      if(!visible){
+        if(actor.group)actor.group.visible=false
+        continue
+      }
+      if(!actor.group){
+        actor.group=new T.Group()
+        scene.add(actor.group)
+        actor.move=makeAthlete(actor.group,leg)
+      }
+      actor.group.visible=true
+      const pose=actor.move(local)
+      if(leg===current){
+        active=pose
+        drops(pose,local,height)
+      }
+    }
+    return active
+  }
+}
+
 export function buildScene(canvas,onChange,race,markers){
   const {swimmers}=race
   const renderer=new T.WebGLRenderer({canvas,alpha:false,antialias:false,powerPreference:'high-performance'})
@@ -87,7 +143,7 @@ export function buildScene(canvas,onChange,race,markers){
   const camera=new T.PerspectiveCamera(38,1,.045,100)
   const water=waterPass(race)
   const rigging=buildHall(scene,onChange,race)
-  const actors=swimmers.map(p=>({move:makeAthlete(scene,p),drops:spray(scene,p.lane,race.pool)}))
+  const actors=swimmers.map(p=>laneActor(scene,p,race.pool))
   let ratio=Math.min(1.6,window.devicePixelRatio||1)
   let frames=0,avg=0
   return {
@@ -107,11 +163,7 @@ export function buildScene(canvas,onChange,race,markers){
       const width=Math.round(w*scale),height=Math.round(h*scale)
       if(canvas.width!==width||canvas.height!==height)renderer.setSize(width,height,false)
       camera.aspect=w/h
-      const poses=actors.map(actor=>{
-        const pose=actor.move(time)
-        actor.drops(pose,time,height)
-        return pose
-      })
+      const poses=actors.map(actor=>actor(time,height))
       const show=direct(camera,poses,time,view,race)
       rigging(camera)
       water.render(renderer,scene,camera,time,poses)

@@ -201,3 +201,48 @@
 @media (max-height:650px) and (orientation:landscape) {
   .arena3d.ar-full .ar-lanes.ar-many { display:none }
 }
+
+/* Relay coverage uses club colours while preserving each swimmer's own kit. */
+.arena-picker .ar-example { flex-basis:100%; display:flex; align-items:center; flex-wrap:wrap; gap:9px }
+.arena-picker .ar-example select {
+  width:auto; min-width:0; max-width:100%; min-height:42px; margin:0;
+  padding:8px 10px; border:1px solid #295780; border-radius:10px;
+  color:#e7faff; background:#0b2949; font:inherit; font-weight:700; appearance:auto; color-scheme:dark;
+}
+.arena-picker .ar-example span { margin-left:auto }
+.ar-relay .ar-portrait { border-color:var(--team) }
+.ar-relay .ar-portrait i { background:var(--team) }
+.arena3d.ar-relay .ar-lane { border-left:3px solid var(--team) }
+.ar-relay .ar-id { grid-template-columns:minmax(0,1fr) }
+.arena3d .ar-id > span > span { font-size:inherit; display:block; overflow:hidden; text-overflow:ellipsis }
+.ar-relay .ar-id > span { flex-wrap:nowrap }
+.ar-relay .ar-id b { color:var(--team) }
+.ar-relay .ar-team-focus {
+  display:flex; position:absolute; align-items:center; gap:.75em;
+  bottom:4%; left:2%; max-width:96%; padding:.55em .9em;
+  font-size:clamp(12px,1.58cqw,20px); font-weight:650;
+  border-radius:5px 14px 14px 5px; background:linear-gradient(110deg,#06162ff7,#07274cec);
+  border-left:.25em solid var(--team); box-shadow:0 6px 20px #02133042;
+}
+.ar-relay .ar-team-focus > div { display:grid; min-width:0; gap:.13em }
+.ar-relay .ar-team-focus > div > * { white-space:nowrap; text-overflow:ellipsis; overflow:hidden }
+.ar-relay .ar-team-focus small { font-size:.72em; color:var(--team); letter-spacing:.025em }
+.ar-relay .ar-team-focus strong { font-weight:800; line-height:1.15; color:white }
+.ar-relay .ar-team-focus b { color:var(--team) }
+.ar-relay .ar-team-focus > div span { color:#c6e4ff; font-size:.75em }
+.ar-relay .ar-team-focus em { font-weight:850; white-space:nowrap; color:var(--ar-gold) }
+.ar-relay .ar-team-focus .ar-portrait { width:3em; height:3em }
+@container (max-width:615px) {
+  .ar-relay .ar-team-focus { padding:.35em .6em; gap:.55em }
+  .ar-relay .ar-team-focus .ar-portrait { width:2.5em; height:2.5em }
+  .arena3d.ar-relay:not(.ar-full) .ar-chapters { display:grid; grid-template-columns:repeat(3,1fr) }
+  .arena3d.ar-relay .ar-chapters button { padding:.2em .25em }
+  .ar-relay .ar-brand { font-size:clamp(8px,2.4cqw,12px) }
+  .ar-relay .ar-clock { font-size:clamp(9px,2.5cqw,12px) }
+}
+@media (max-width:560px) {
+  .arena-picker [role=group] { width:100%; flex-wrap:wrap }
+  .arena-picker button { padding:11px 6px; flex:auto; font-size:13px }
+  .arena-picker .ar-example select { font-size:13px; flex:auto; padding-inline:4px }
+  .arena-picker .ar-example span { margin-left:0 }
+}

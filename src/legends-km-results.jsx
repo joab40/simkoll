@@ -16,17 +16,20 @@ const Arena=deferredPanel(()=>import('./legends-arena.jsx'),'Hämtar tävlingsar
 
 function ArenaReplay({meet,event,heat,lanes}){
   const [open,setOpen]=useState(false)
-  if(event.relay||!heat.done||!lanes.length)return null
+  if(!heat.done)return null
   const partial=lanes.length<heat.entries.filter(e=>e.total).length
+  const visibilityNote=partial&&<p>Repris visas för banor där alla avatarer är synliga.</p>
+  if(!lanes.length)return visibilityNote
   const round=label(heat)
   return <>
     <button className="km-arena-open" type="button" onClick={()=>setOpen(true)} aria-haspopup="dialog">
       <svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true">
         <circle cx="16" cy="16" r="15" fill="#ffdb43"/><path d="M12 9L23 16L12 23Z" fill="#082044"/>
       </svg>
-      <span>Se heatet i 3D<small>{round} · {meet.pool} m · {lanes.length} simmare</small></span>
+      <span>Se heatet i 3D<small>{round} · {meet.pool} m · {lanes.length} {event.relay?'lag':'simmare'}</small></span>
       <b aria-hidden="true">→</b>
     </button>
+    {visibilityNote}
     {open&&createPortal(<ChatReadDialog title={meet.title} eyebrow={'Repris · '+eventLabel(event)+' · '+round}
       className="km-arena-dialog" onClose={()=>setOpen(false)} closeLabel="Stäng reprisen">
       <Arena heat={{lanes,event,pool:meet.pool,laneCount:meet.lanes,round,partial}}/>
@@ -206,7 +209,7 @@ function RaceDesk({meet,people,me,coach,send}){
         {(!overall||section.length===1||final?.done)&&<ArenaReplay key={heats.indexOf(replay)}
           meet={meet} event={event} heat={replay} lanes={lanes}/>}
         {overall?<>{complete&&<Winners {...{people,event,rows}}/>}
-          {!event.relay&&section.length>1&&!final?.done&&<p>Välj ett avgjort heat ovan för att se det i 3D.</p>}
+          {section.length>1&&!final?.done&&<p>Välj ett avgjort heat ovan för att se det i 3D.</p>}
           <Results {...{people,me,meet,event,rows,final}} overall done qualifying={!!final&&!complete}/>
           {!!outside.length&&<details><summary>Övriga försökstider · {outside.length}</summary>
             <Results {...{people,me,meet,event}} rows={outside} overall done/>
@@ -214,7 +217,6 @@ function RaceDesk({meet,people,me,coach,send}){
         </>:<>
           <Results {...{people,me,meet,event,final}} rows={heat.entries} done={heat.done} qualifying={heat.round==='qualify'}/>
           {lanes.length>0&&<Playback key={index} championship lanes={lanes}/>}
-          {heat.done&&lanes.length<heat.entries.filter(e=>e.total).length&&<p>Repris visas för banor där alla avatarer är synliga.</p>}
         </>}
         {action&&(next===index&&!overall?<div className="km-foot">
           <p>Officiellt spellopp. Tiden sparas en gång. Därefter kan du se loppet i repris.</p>

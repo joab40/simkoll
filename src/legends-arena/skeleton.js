@@ -1,5 +1,5 @@
 import { Vector3,Quaternion } from 'three'
-import { motion,ramp,mix,track } from './race.js'
+import { motion,ramp,mix,track,footRelease } from './race.js'
 
 export const vec=(x=0,y=0,z=0)=>new Vector3(x,y,z)
 const X=vec(1),Y=vec(0,1),Z=vec(0,0,1)
@@ -107,6 +107,16 @@ function arm(m,side,shoulder,toWorld,local){
       v.z+=Math.sin(pi*f)*.9
       v.normalize()
     }
+    // A circular backswing loads the legs before takeoff. Angles are in
+    // pool space, independent of how far the torso leans forward.
+    if(m.exchange && m.launch<.34){
+      const [a]=track(m.launch,[
+        [-4,-1.69],[-1.28,-1.70],[-.83,-.2],[-.56,1.56],[-.31,2.95],[-.12,3.8],[.06,5.45],[.26,6.17],[.34,6.2]
+      ])
+      const swing=a-m.pitch-(i===0?0:.18)
+      const reach=vec(Math.cos(swing),Math.sin(swing),.14+.24*ramp(m.launch,-.7,-.27)*(1-ramp(m.launch,-.04,.22)))
+      v.copy(reach.normalize()).lerp(line,ramp(m.launch,.08,.34)).normalize()
+    }
     v.z*=side
     return v
   }
@@ -116,7 +126,7 @@ function arm(m,side,shoulder,toWorld,local){
   let hand=lower.clone()
   hand.y-=m.swim*.36*Math.sin(pi*ramp(u,.54,.88))
   hand.normalize()
-  const block=(m.backStart?1:m.set)*(1-ramp(m.launch,.015,.29))
+  const block=(m.exchange?0:m.backStart?1:m.set)*(1-ramp(m.launch,.015,.29))
   if(block>0){
     const target=local(m.backStart?vec(.082,.22,-side*.174):vec(.012,.825,side*.245))
     const [e,w]=bend(shoulder,target,vec(-.9,.35,side),.322,.282)
@@ -168,7 +178,7 @@ function leg(m,t,side,hip,base){
   const knee=hip.clone().add(polar(-.456,thigh).applyAxisAngle(Y,side*.28*tuck))
   const ankle=knee.clone().add(polar(-.44,calf).applyAxisAngle(Y,side*.59*sweep))
   const foot=polar(-1,calf+.09+.77*m.fold)
-  const plant=m.backStart?1-ramp(m.launch,.226,.48):1-ramp(m.launch,side>0?.118:.016,side>0?.41:.308)
+  const plant=m.backStart?1-ramp(m.launch,.226,.48):1-ramp(m.launch,side>0?footRelease:.016,side>0?.41:.308)
   if(m.backStart&&plant>0){
     const angle=m.pitch*ramp(m.launch,0,.4)
     const target=vec(.053-m.x,-.32-m.y,-side*.12).applyAxisAngle(Z,-angle).applyAxisAngle(X,pi)
@@ -177,7 +187,7 @@ function leg(m,t,side,hip,base){
     dir(foot,vec(.03,-1,0).applyAxisAngle(Z,angle),plant)
   }else if(plant>0){
     const raised=m.set*(side<0?1:0)
-    const target=vec(mix(-.127,-.58,raised)-m.x,.826+raised*.118-m.y,side*.125)
+    const target=vec(mix(-.127,-.58,raised)-m.distance,.826+raised*.118-m.y,side*.125)
     const angle=Math.atan2(-target.y,-target.x)*plant
     const length=mix(.896,target.clone().sub(hip).length(),plant)
     const release=hip.clone().add(polar(-length,angle))
@@ -214,7 +224,7 @@ export function skeleton(p,t){
   const center=vec(m.x,m.y,m.z)
   const inv=trunk.clone().invert()
   const local=v=>v.sub(vec(m.x,m.y,0)).applyQuaternion(inv)
-  const flex=(m.backStart?-.27:.36*m.set)*(1-ramp(m.launch,.04,.48))+.59*ramp(m.flip,-.96,-.48)*(1-ramp(m.flip,-.44,-.06))
+  const flex=(m.exchange?-.15-.14*m.set:m.backStart?-.27:.36*m.set)*(1-ramp(m.launch,.04,.48))+.59*ramp(m.flip,-.96,-.48)*(1-ramp(m.flip,-.44,-.06))
   const breathe=m.breath
   const glance=(1-m.set)*Math.sin(t*1.35+p.lane)
   const lateral=m.stroke==='freestyle'?breathe:0

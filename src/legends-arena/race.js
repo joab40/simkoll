@@ -2,26 +2,72 @@ import { swimRace, eventLabel, lengthsFor } from '../../shared/legends-km-engine
 import { presets, initial, options, strokeName } from '../../shared/legends-player.js'
 
 export const intro=-4.4
+export const footRelease=.118
+const runUp=2.6
 // Lane numbers live in pool space. Empty lanes (DNS or hidden athletes)
 // stay empty, even when the visible field contains a single swimmer.
 const laneZ=(lane,count)=>((count+1)/2-lane)*2.5
-function swimmer(p,pool,count,strokes){
+function timeline(p,pool,count,strokes){
   const marks=[]
   let total=0
   for(const time of p.times)marks.push((total+=time)/100)
+  return {...p,pool,strokes,marks,z:laneZ(p.lane,count),split:marks[0],finish:p.total/100,
+    reaction:p.reactions[0]/100}
+}
+function swimmer(p,pool,count,strokes){
   const {avatar}=p.model
   const breadth=(p.growth?.width??1)/(p.growth?.height??1)
   const size=1+((p.model.size??2)-2)*.034+(p.model.build===3?.025:0)+((p.growth?.height??1)-1)*.52
   const width=[.87,.94,.85,.91,1][avatar]*[1,1.02,.985,.975][p.model.build]*breadth
   const shoulder=.196*width*(1+.07*(p.build?.shoulders??0))
   const tempo=p.tempo??Math.max(.7,Math.min(1.12,.93*pool*strokes.length*60/p.total+.02*(p.lane%3)))
-  return {...p,avatar,size,width,shoulder,pool,strokes,marks,z:laneZ(p.lane,count),split:marks[0],finish:p.total/100,
-    reaction:p.reactions[0]/100,tempo}
+  return {...timeline(p,pool,count,strokes),avatar,size,width,shoulder,tempo,start:0}
+}
+
+// A team has one continuous clock. Each swimmer has their own local clock
+// starting on the incoming touch, including (not adding) the takeover time.
+function relayLane(row,team,pool,count,strokes){
+  const {lane,times,total,reactions}=row
+  const entry=timeline({lane,name:team.name,color:team.color,times,total,reactions},pool,count,strokes)
+  const n=strokes.length/4
+  entry.legs=reactions.map((reaction,i)=>{
+    const first=i*n,end=first+n
+    // The shared KM playback supplies the visible athlete for each length.
+    const {model,nickname,build,growth}=row.swimmers[first]
+    const splits=times.slice(first,end)
+    const leg=swimmer({model,name:nickname,build,growth,lane,times:splits,
+      total:splits.reduce((sum,t)=>sum+t,0),reactions:[reaction]},pool,count,strokes.slice(first,end))
+    return {...leg,number:i+1,start:entry.marks[first-1]??0,exchange:i>0,fromFar:first%2===1}
+  })
+  return entry
+}
+
+export function legAt(p,t){
+  return p.legs?.findLast(leg=>leg.start<=t)??p.legs?.[0]??p
+}
+export function exchangeAt(p,t){
+  return p.legs?.find(leg=>leg.exchange&&t>=leg.start-runUp&&t<leg.start+2.7)
+}
+function relayChapters(legs,finish){
+  return [[intro,'Presentation'],[-1.55,'Start'],
+    ...legs.map((leg,i)=>[leg.start-runUp,'Växling '+(i+1)]),[finish-2.7,'Målgång']]
+}
+export function chaptersFor(race,mode){
+  const team=race.relay&&race.swimmers.find(p=>p.lane===mode)
+  return team?relayChapters(team.legs.slice(1),team.finish):race.chapters
 }
 
 export function raceField(swimmers,event,pool,lanes,round,partial=false){
   const sorted=[...swimmers].sort((a,b)=>a.total-b.total||a.lane-b.lane)
   const winner=sorted[0],finish=sorted.at(-1).finish
+  const field={swimmers,sorted,winner,finish,end:finish+3,pool,lanes,round,partial,
+    event:eventLabel(event),distance:event.distance,back:winner.strokes[0]==='backstroke'}
+  if(event.relay){
+    // The leader can change between exchanges. Never use the final winner
+    // to schedule a camera cut at an earlier wall.
+    const exchanges=[1,2,3].map(i=>swimmers.map(p=>p.legs[i]).sort((a,b)=>a.start-b.start)[0])
+    return {...field,relay:true,distance:event.distance*4,exchanges,chapters:relayChapters(exchanges,winner.finish)}
+  }
   const firstTurn=Math.min(...swimmers.map(p=>p.split))
   const chapters=[[intro,'Presentation'],[-1.55,'Start'],[.89,winner.strokes[0]==='backstroke'?'Ryggstart':'Dyk'],
     [4.3,strokeName(winner.strokes[0])]]
@@ -31,8 +77,7 @@ export function raceField(swimmers,event,pool,lanes,round,partial=false){
     for(let i=step;i<winner.marks.length;i+=step)chapters.push([winner.marks[i-1]-1,i*pool+' m'])
   }
   chapters.push([winner.finish-2.7,'Målgång'])
-  return {swimmers,sorted,winner,finish,end:finish+3,chapters,pool,lanes,round,partial,
-    event:eventLabel(event),distance:event.distance,back:winner.strokes[0]==='backstroke'}
+  return {...field,chapters}
 }
 
 // Input is the same visibility-filtered lane list as the 2D replay. There
@@ -40,6 +85,7 @@ export function raceField(swimmers,event,pool,lanes,round,partial=false){
 export function raceFromHeat({lanes,event,pool,laneCount,round,partial}){
   const strokes=lengthsFor(event,pool)
   const swimmers=lanes.map(row=>{
+    if(event.relay)return relayLane(row,event.teams[row.id],pool,laneCount,strokes)
     const {model,nickname,build,growth}=row.swimmers[0]
     return swimmer({model,name:nickname,build,growth,lane:row.lane,times:row.times,
       total:row.total,reactions:row.reactions},pool,laneCount,strokes)
@@ -64,6 +110,16 @@ const examples=entries.map(p=>{
 })
 export const duel=raceField(examples.slice(0,2),event,25,8,'Final')
 export const studio=raceField([...examples].sort((a,b)=>a.lane-b.lane),event,25,8,'Final')
+export function relayExample(stroke,distance,pool){
+  const teams=[{name:'Hajarna',color:0},{name:'Blixtarna',color:1}]
+  const event={relay:true,stroke,distance,teams}
+  const lanes=[[0,3,2,4],[1,2,4,0]].map((ids,id)=>{
+    const people=ids.map(avatar=>examples.find(p=>p.avatar===avatar))
+    const swimmers=people.flatMap(p=>Array(distance/pool).fill({...p,nickname:p.name}))
+    return {lane:4+id,id,swimmers,...swimRace(event,pool,people,()=>.5)}
+  })
+  return raceFromHeat({lanes,event,pool,laneCount:8,round:'Testlopp'})
+}
 export const {swimmers,winner,finish,end,chapters}=duel
 export const turn=swimmers[0].split
 export const clamp=x=>Math.min(1,Math.max(0,x))
@@ -98,6 +154,8 @@ export function cameraSwimmer(race,mode,t){
   const {swimmers,winner}=race
   const picked=swimmers.find(p=>p.lane===mode)
   if(picked)return picked
+  const exchange=race.exchanges?.find(leg=>t>=leg.start-runUp&&t<leg.start+3.6)
+  if(exchange)return swimmers.find(p=>p.lane===exchange.lane)
   const i=lengthAt(winner,t),into=t-(winner.marks[i-1]??0)
   if(mode==='wide'||t>=winner.finish-4.5||t>=winner.marks[i]-3.7)return winner
   if(i>0&&into<5.4)return winner
@@ -111,6 +169,12 @@ export function phaseAt(p,t){
   if(t<p.reaction+.84)return back(p.strokes[0])?'Ryggstart':'Dyk'
   if(t<p.reaction+2.8)return 'Undervatten'
   if(t>=p.finish)return 'I mål'
+  if(p.legs){
+    const next=exchangeAt(p,t)
+    if(next)return 'Växling '+(next.number-1)
+    const leg=legAt(p,t)
+    return phaseAt(leg,t-leg.start)
+  }
   const i=lengthAt(p,t)
   if(i && t<p.marks[i-1]+2.65)return t<p.marks[i-1]+.55?'Frånskjut':'Undervatten'
   if(t>p.finish-3)return 'Upplopp'
@@ -123,12 +187,13 @@ export function phaseAt(p,t){
 // either pool. Only the free swimming portion stretches to fit the split.
 export function motion(p,t){
   const i=lengthAt(p,t),stroke=p.strokes[i]
-  const launch=t-p.reaction,done=t-p.finish
+  // The front foot stays planted through the first 118 ms of extension.
+  const launch=t-p.reaction+(p.exchange?footRelease:0),done=t-p.finish
   const since=i?t-p.marks[i-1]:launch
   const until=p.marks[i]-t
   const last=i===p.marks.length-1
-  const returning=i%2===1,dir=returning?-1:1
-  const set=ramp(t,-1.85,-.56)
+  const returning=(i%2===1)!==Boolean(p.fromFar),dir=returning?-1:1
+  const set=p.exchange?ramp(launch,-1.42,-.125):ramp(t,-1.85,-.56)
   const wall=i&&since<until?since:last?-Infinity:-until
   const flip=i&&since<until?tumble(p.strokes[i-1],stroke)?since:Infinity:
     tumble(stroke,p.strokes[i+1])?-until:-Infinity
@@ -144,6 +209,11 @@ export function motion(p,t){
       [-2,.64,-.42,2.1],[-.65,.45,-.293,1.8],[0,.45,-.293,1.8],
       [.19,.76,-.065,.97],[.38,1.41,.25,.13],[.67,2.23,.19,-.22],
       [1.1,3.54,-.54,-.34],[1.68,5.1,-.73,.09],[2.8,7.62,-.17,.095],
+    ])
+  }else if(p.exchange&&launch<0){
+    ;[distance,y,pitch]=track(launch,[
+      [-4,-.23,1.66,1.29],[-1.42,-.21,1.664,1.24],[-.82,-.26,1.61,.71],
+      [-.32,-.393,1.448,-.54],[-.14,-.457,1.355,-.75],[0,-.408,1.42,-.72],
     ])
   }else if(launch<0){
     distance=mix(-.27,-.408,set)
@@ -201,7 +271,7 @@ export function motion(p,t){
   const dolphin=stroke==='breaststroke'?0:ramp(since,i?.46:1.02,i?.91:1.37)*(1-ramp(since,i?1.93:2.15,i?2.72:2.96))
   pitch+=dolphin*Math.sin(t*12+p.lane)*.085
   if(stroke==='butterfly')pitch+=swim*.15*Math.sin(clock*4*Math.PI-.51)
-  return {x:returning?p.pool-distance:distance,y,z:p.z,pitch,roll,set,fold,launch,flip,done,
+  return {exchange:p.exchange,x:returning?p.pool-distance:distance,y,z:p.z,pitch,roll,set,fold,launch,flip,done,
     returning,swim,breath,clock,tempo,dolphin,dir,stroke,backStart,wall,until,since,
     distance,gap:p.pool-distance,openTurn,touch,index:i,previous:p.strokes[i-1]}
 }
