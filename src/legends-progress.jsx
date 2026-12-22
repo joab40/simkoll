@@ -1,0 +1,234 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react'
+import { careerProgress, disciplines, ranks, skills, trainingXp, xpPerLevel } from './legends-graphics/development.js'
+import { useComparisonClock, useComparisonFigure } from './legends-comparison.js'
+import { demoDevelopment } from './legends-demo.js'
+import { exercises } from '../shared/legends-training.js'
+import { drills } from '../shared/legends-academy.js'
+import './legends-progress.css'
+
+const exerciseList=Object.entries({...exercises,...drills})
+
+const origin=careerProgress()
+const number=n=>n.toLocaleString('sv-SE')
+const periods={week:'I veckan',month:'4 veckor',quarter:'12 veckor',start:'Från start'}
+const labels={week:'Veckans start',month:'För 4 veckor sedan',quarter:'För 12 veckor sedan',start:'Vid start'}
+const modes={strength:'M4 6v12m16-12v12M1 9v6m22-6v6M4 12h16M8 4v16m8-16v16',
+  power:'M14 2L4 14h7l-1 8 10-13h-7z',
+  endurance:'M12 21L3 12C-3 4 7 0 12 7c5-7 15-3 9 5ZM5 13h4l2-4 3 7 2-4h4',
+  line:'M2 9q2-3 5 0t5 0 5 0 5 0M2 15q2-3 5 0t5 0 5 0 5 0',
+  start:'M4 5l7 7-7 7m9-14 7 7-7 7',
+  technique:'M21 12a9 9 0 1 1-9-9m4 9a4 4 0 1 1-4-4m0 4 9-9m-4 0v4h4',
+  trend:'M3 18l6-6 4 4 8-10m-7 0h7v7',
+  play:'M7 4v16l13-8Z',pause:'M8 5v14m8-14v14'}
+function Icon({id}){
+  return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={modes[id]}/></svg>
+}
+
+// A read is independent of wardrobe saves, in-flight rounds and coin purchases.
+// Discard stale reads on leave or reset. Refresh when returning from training.
+export function useCareerProgress({screen,player,recordId,demo,save,onRevoked}){
+  const [history,setHistory]=useState(null)
+  const [error,setError]=useState('')
+  const [request,reload]=useState(0)
+  const [loading,setLoading]=useState(false)
+  const preference='simkoll-legends-fixed-'+recordId
+  const [show,setShow]=useState(()=>{
+    try{return localStorage.getItem(preference)!=='1'}catch{return true}
+  })
+  const gameId=player?.gameId
+  const visible=screen==='home'||screen==='progress'
+  // Parent renders can recreate both callbacks without changing the account.
+  const api=useRef()
+  useEffect(()=>{api.current={save,onRevoked}},[save,onRevoked])
+  useEffect(()=>{
+    if(demo || !visible)return
+    let current=true
+    setLoading(true)
+    setError('')
+    api.current.save({action:'development',gameId}).then(data=>{
+      if(!current)return
+      if(!data.development?.now)throw new Error()
+      setHistory(data.development)
+    }).catch(e=>{
+      if(!current)return
+      if(e.status===403 || e.status===409)setHistory(null)
+      if(e.status===403)api.current.onRevoked?.()
+      setError(e.status===409?'Spelet har ändrats. Öppna Swim Legends igen.':'Kunde inte hämta din utveckling.')
+    }).finally(()=>{if(current)setLoading(false)})
+    return ()=>{current=false}
+  },[visible,request,gameId,demo,recordId])
+  const data=useMemo(()=>demo?demoDevelopment(player?.gainz):history,[demo,player?.gainz,history])
+  const now=useMemo(()=>data?careerProgress(data.now):null,[data])
+  function played(gainz){
+    // TrainingCenter returns confirmed lifetime totals after a round. Use
+    // them immediately when the player opens the editor from the shop.
+    if(!demo)setHistory(prev=>prev && {...prev,now:{...prev.now,played:gainz}})
+  }
+  function toggle(){
+    try{localStorage.setItem(preference,show?'1':'0')}catch{ /* Session only. */ }
+    setShow(!show)
+  }
+  return {data,now,show,toggle,error,loading,played,display:show && now?now:origin,refresh:()=>reload(n=>n+1)}
+}
+
+function Crest({level}){
+  return <span className="lp-crest" aria-hidden="true"><b>{level}</b></span>
+}
+export function ProgressLink({progress,open}){
+  const {now,error}=progress
+  return <button className="lp-open" type="button" onClick={open}>
+    {now?<Crest level={now.level}/>:<Icon id="trend"/>}
+    <span>Min utveckling<small>{error?'Visa detaljer':now?now.rank+' · Nivå '+now.level:'Mina pass och framsteg'}</small></span>
+    {now && !error && <span className="lp-mini">{now.xp%xpPerLevel} / {xpPerLevel} XP
+      <i><i style={{width:100*(now.xp%xpPerLevel)/xpPerLevel+'%'}}/></i></span>}
+    <b>→</b>
+  </button>
+}
+
+function Swimmer({clock,model,result,label}){
+  const {ref,artist,retry}=useComparisonFigure(clock,model,result)
+  return <div className="lp-figure">
+    <canvas ref={ref} role="img" aria-label={label}/>
+    <strong>{label}</strong>
+    {!artist && <div role="status">{artist===false?<button type="button" onClick={retry}>Försök igen</button>:'Hämtar…'}</div>}
+  </div>
+}
+function Compare({player,show,now,previous,period,toggle}){
+  const [playing,setPlaying]=useState(()=>!window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+  const clock=useComparisonClock('idle',playing)
+  return <div className="lp-compare">
+    <div className="lp-deck">
+      {show && <Swimmer clock={clock} model={player.model} result={previous} label={labels[period]}/>}
+      <Swimmer clock={clock} model={player.model} result={show?now:origin} label={show?'Nu':'Min grundform'}/>
+    </div>
+    <div className="lp-controls">
+      <button type="button" aria-label={playing?'Pausa rörelsen':'Spela rörelsen'} onClick={()=>setPlaying(!playing)}>
+        <Icon id={playing?'pause':'play'}/>
+      </button>
+      <label><input type="checkbox" checked={show} onChange={toggle}/> Visa kroppens utveckling</label>
+    </div>
+  </div>
+}
+
+function Skills({now,previous,period}){
+  return <div className="lp-skills">
+    <div className="lp-heading"><h3>Egenskaper</h3><span>{periods[period]}</span></div>
+    {now.scores.map(({id,label,value,progress},i)=>{
+      const before=previous.scores[i].value
+      const increased=progress>previous.scores[i].progress+1e-8 && value<100
+      return <div className="lp-stat" key={id} data-skill={id}>
+        <Icon id={id}/><span>{label}</span>
+        <div className="lp-track" role="meter" aria-label={label} aria-valuenow={value} aria-valuemin={0} aria-valuemax={100}>
+          <div style={{width:value+'%'}}/><i style={{width:before+'%'}}/>
+        </div>
+        <b>{value}</b><small>{value>before?'+'+(value-before):increased?
+          <span title="Närmare nästa poäng">↗<span className="lp-sr"> Närmare nästa poäng</span></span>:'–'}</small>
+      </div>
+    })}
+  </div>
+}
+
+function Training({now,previous,areas,period,train}){
+  const earned=now.xp-previous.xp
+  const playing=now.gainz-previous.gainz
+  const share=playing?Math.min(earned,Math.round(trainingXp(now.training-previous.training))):earned
+  const activities=exerciseList.map(([id,item])=>({
+    id,title:item.title,delta:(now.played[id]||0)-(previous.played[id]||0),
+    focus:Object.values(skills).filter(s=>s.weights[id]).sort((a,b)=>b.weights[id]-a.weights[id])
+      .slice(0,2).map(s=>s.label.toLowerCase()).join(' och '),
+  })).filter(a=>a.delta>0).sort((a,b)=>b.delta-a.delta)
+  const total=Object.values(now.points).reduce((a,b)=>a+b,0)
+  const mix=Object.entries(now.points).filter(([,n])=>n>0).sort((a,b)=>b[1]-a[1])
+  return <div className="lp-training">
+    <div>
+      <div className="lp-heading"><h3>{periods[period]}</h3><strong>+{number(earned)} XP</strong></div>
+      <div className="lp-sources">
+        <div><span>Simkoll</span><b>+{number(share)} XP</b></div>
+        <div><span>Swim Legends</span><b>+{number(earned-share)} XP</b></div>
+      </div>
+      {playing?<details className="lp-exercises">
+        <summary>{number(playing)} Gainz från spelet</summary>
+        {activities.map(({id,title,delta,focus})=><div key={id}>
+          <div className="lp-heading"><b>{title}</b><strong>+{number(delta)}</strong></div>
+          <span>Utvecklar {focus}</span>
+        </div>)}
+      </details>:<p>Använd energi i träningscentret för att få Gainz och välja vad din avatar ska bli bättre på.</p>}
+    </div>
+    <div>
+      <div className="lp-heading"><h3>Veckans pass</h3><span>Simkoll</span></div>
+      {areas.swim.rest?<p>Vila / ledigt. Du behåller dina framsteg och kan använda sparad energi.</p>:
+        Object.entries({swim:'Simning',strength:'Styrka',dryland:'Landträning'}).map(([id,title])=>{
+          const {done,target,earned}=areas[id]
+          return <div className="lp-session" key={id}>
+            <span>{title}</span><b>{target?done+' av '+target:'Inget mål'}</b>
+            <strong>{earned} <Icon id="power"/><span className="lp-sr">energi</span></strong>
+          </div>
+        })}
+    </div>
+    <div>
+      <div className="lp-heading"><h3>Min träningsprofil</h3><span>Totalt</span></div>
+      {total?<><div className="lp-mix">{mix.map(([id,n])=>
+        <span key={id} data-area={id} style={{width:100*n/total+'%'}}/>)}</div>
+        <div className="lp-legend">{mix.map(([id,n])=><span key={id} data-area={id}>
+          {disciplines[id].label} {Math.round(100*n/total)} %</span>)}</div></>:
+        <p>Registrera ett pass mot ditt veckomål för att komma igång.</p>}
+      <button className="sc-primary" type="button" onClick={train}>Till träningscentret →</button>
+    </div>
+  </div>
+}
+
+export default function MyProgress({player,progress,back,train,demo}){
+  const {data,now,show,toggle,loading,error,refresh}=progress
+  const [choice,choose]=useState('start')
+  const period=data?.[choice]?choice:'start'
+  const previous=useMemo(()=>period==='start'?origin:careerProgress(data[period]),[period,data])
+  const next=now?.nextRank
+  return <section className="lp-page" aria-label="Min utveckling">
+    <div className="sc-top">
+      <button type="button" onClick={back}>← Simhallen</button>
+      <b>SWIM <em>LEGENDS</em></b>
+    </div>
+    <div className="lp-body" aria-busy={loading}>
+      <div className="lp-heading">
+        <h2>Min utveckling</h2>
+        {!demo && <button type="button" className="sc-quiet" onClick={refresh} disabled={loading}>{loading?'Hämtar…':'Uppdatera ↻'}</button>}
+      </div>
+      {demo && <p>Tränartest med 16 exempelveckor. Lokala spelomgångar räknas till den här veckan.</p>}
+      {error && <p role="alert">{error} {now?'Senast hämtade uppgifter visas.':''}</p>}
+      {now && <>
+        <div className="lp-hero">
+          <div className="lp-person">
+            <Crest level={now.level}/>
+            <div><h3>{player.nickname}</h3><span>Nivå {now.level} · {now.rank}</span></div>
+          </div>
+          <div className="lp-xp">
+            <div className="lp-heading"><span>{number(now.xp)} XP totalt</span><b>{xpPerLevel-now.xp%xpPerLevel} XP till nivå {now.level+1}</b></div>
+            <div className="lp-track"><div style={{width:100*(now.xp%xpPerLevel)/xpPerLevel+'%'}}/></div>
+            <small>{next?'Nästa titel · '+next[1]+' på nivå '+next[0]:'Du har nått den högsta titeln!'}</small>
+          </div>
+        </div>
+        <div className="lp-period" role="group" aria-label="Jämför utveckling">
+          {Object.entries(periods).map(([id,name])=><button type="button" key={id} disabled={id!=='start'&&!data[id]}
+            aria-pressed={period===id} onClick={()=>choose(id)}>{name}</button>)}
+        </div>
+        {!now.xp && <p className="lp-start">{data.areas.swim.rest?
+          'Din grupp har ledigt. Du kan öva fritt i träningscentret.':
+          'Första steget är att registrera ett genomfört pass mot ditt veckomål i Simkoll. Ett av fyra simpass ger 25 energi och 10 XP.'}</p>}
+        <div className="lp-grid">
+          <Compare {...{player,show,now,previous,period,toggle}}/>
+          <Skills {...{now,previous,period}}/>
+        </div>
+        <Training {...{now,previous,period,areas:data.areas,train}}/>
+        <details className="lp-info">
+          <summary>Så fungerar min utveckling</summary>
+          <p>Dina genomförda pass ger 0,4 XP per intjänad energi. Varje Gainz från spelet ger 0,6 XP. Vi avrundar totalsumman. Dina Gainz finns kvar i träningscentret.</p>
+          <p>Simning, styrka och landträning ger högst 100 energi vardera per vecka utifrån dina egna mål. Simpass utan känt fokus utvecklar sprint, distans och teknik lika mycket. Viloveckor ger ingen ny energi.</p>
+          <p>Jämförelsen använder din nuvarande avatar och utrustning. Vi räknar från måndagen i den valda veckan. En period blir valbar när det finns historik. Äldre Gainz utan datum ingår i totalsumman.</p>
+          <p>En pil ↗ visar att du närmar dig nästa poäng. Öppna Gainz från spelet för att se vilka övningar du gjort. Upphopp ger till exempel explosivitet medan bålbalans förbättrar vattenläget.</p>
+          <p>Utseendet är en speleffekt. Du kan stänga av den på den här enheten och behålla all utveckling. Byter du grundfigur följer din karriär med.</p>
+          <ol>{ranks.map(([level,title])=><li key={level} data-earned={level<=now.level}>{level<=now.level?'✓ ':''}{title} · nivå {level}</li>)}</ol>
+        </details>
+      </>}
+    </div>
+  </section>
+}

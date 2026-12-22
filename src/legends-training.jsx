@@ -4,17 +4,16 @@ import { product, families, stationGainz, kitTier, equipmentName } from '../shar
 import { Academy, AcademyPlay, AcademyResult } from './legends-academy.jsx'
 import Shop, { LoadoutButton } from './legends-shop.jsx'
 import { trainingArtist } from './legends-graphics/index.js'
+import { gameXp } from './legends-graphics/development.js'
 import { Sprite, face } from './legends-wardrobe.jsx'
 import { wearProduct } from '../shared/legends-outfit.js'
-import { readDemoTraining } from './legends-demo.js'
+import { demoGainz, demoWeek, readDemoTraining } from './legends-demo.js'
 import './legends-training.css'
 
 function DemoCenter(key) {
   const saved=readDemoTraining(key)
-  const week={
-    swim:{target:4,done:2,earned:50}, strength:{target:2,done:1,earned:50}, dryland:{target:2,done:1,earned:50},
-  }
-  let state=saved?.state||{week:'test',gainz:{rope:50,squat:25,turn:75}},revision=saved?.revision||0
+  const week=demoWeek
+  let state=saved?.state||{week:'test',gainz:demoGainz},revision=saved?.revision||0
   return body=>{
     const {next,...response}=trainingAction({state,revision,week,points:1000},body,Date.now(),String(revision+1))
     if(next){
@@ -46,12 +45,12 @@ function Skill({value=0,mode}){
     <Meter value={value%100}/>
   </div>
 }
-function StationCard({area,center,player,onChoose}){
+function StationCard({area,center,playingModel,onChoose}){
   const row=center.areas[area.id]
   const mode=area.modes[0]
   const gains=stationGainz(center,area)
   return <button type="button" className={'tc-card tc-'+area.id} onClick={onChoose}>
-    <Canvas mode={mode} model={player.model} tier={kitTier(center,area)} extra={center.extras[mode]}/>
+    <Canvas mode={mode} model={playingModel} tier={kitTier(center,area)} extra={center.extras[mode]}/>
     <div className="tc-card-copy">
       <small>{area.name} · {gains} Gainz</small>
       <b>{area.title} <span>→</span></b>
@@ -144,7 +143,7 @@ function Play({model,mode,tier,extra,onComplete}){
   </div>
 }
 
-export default function TrainingCenter({player,save,demoKey,back,start,guard,onRevoked,initialShop,initialAcademy,onProgress,openStudio}){
+export default function TrainingCenter({player,playingModel=player.model,showProgress,save,demoKey,back,start,guard,onRevoked,initialShop,initialAcademy,onProgress,openStudio}){
   const [demo]=useState(()=>save?null:DemoCenter(demoKey&&demoKey+'-training'))
   const [center,setCenter]=useState(null), [limit,setLimit]=useState(initialAcademy?0:100)
   const [academy,setAcademy]=useState(initialAcademy)
@@ -226,7 +225,7 @@ export default function TrainingCenter({player,save,demoKey,back,start,guard,onR
       </button></div>}
     {!center&&!error&&<p role="status">Hämtar din träning…</p>}
     {center&&shop&&<Shop player={player} openStudio={openStudio} initial={shop} center={center} pending={pending} send={send} train={choose}/>}
-    {center&&academy&&!game&&<Academy model={player.model} center={center} mode={mode} choose={setMode}
+    {center&&academy&&!game&&<Academy model={playingModel} center={center} mode={mode} choose={setMode}
       limit={limit} setLimit={setLimit} tier={tier} pending={pending} play={()=>request('round-start')}/>}
     {center&&!shop&&!area&&!academy&&<>
       <div className="tc-header">
@@ -236,7 +235,7 @@ export default function TrainingCenter({player,save,demoKey,back,start,guard,onR
         <button type="button" className="tc-refresh" disabled={pending} onClick={load} aria-label="Uppdatera träning">↻</button>
       </div>
       <div className="tc-areas">{stations.map(s=>
-        <StationCard key={s.id} area={s} center={center} player={player} onChoose={()=>choose(s)}/>)}</div>
+        <StationCard key={s.id} area={s} center={center} playingModel={playingModel} onChoose={()=>choose(s)}/>)}</div>
       <button type="button" className="gear-open sa-enter" disabled={pending}
         onClick={()=>{setMode('launch');setLimit(0);setAcademy(true)}}>
         Startakademin <span>Starter och glid →</span>
@@ -254,7 +253,7 @@ export default function TrainingCenter({player,save,demoKey,back,start,guard,onR
       <div className="tc-preview">
         <div className="sc-caption">{area.name} · {row.energy} energi</div>
         <h2>{area.title}</h2>
-        <Canvas model={player.model} mode={mode} tier={tier} extra={extra}/>
+        <Canvas model={playingModel} mode={mode} tier={tier} extra={extra}/>
         <Skill value={score} mode={mode}/>
       </div>
       <div className="sc-panel tc-kit">
@@ -280,9 +279,12 @@ export default function TrainingCenter({player,save,demoKey,back,start,guard,onR
       </div>
     </div>}
     {live&&!pending&&!error&&(academy?
-      <AcademyPlay model={player.model} mode={mode} id={game} center={center} onComplete={complete}/>:
-      <Play model={player.model} mode={mode} tier={tier} extra={extra} onComplete={complete}/>)}
+      <AcademyPlay model={playingModel} mode={mode} id={game} center={center} onComplete={complete}/>:
+      <Play model={playingModel} mode={mode} tier={tier} extra={extra} onComplete={complete}/>)}
     {live&&pending&&<p role="status">Sparar din omgång…</p>}
+    {result?.energy>0 && showProgress && <button type="button" className="lp-reward" disabled={pending} onClick={showProgress}>
+      +{gameXp(result.energy+result.bonus).toLocaleString('sv-SE',{maximumFractionDigits:1})} XP · Min utveckling →
+    </button>}
     {result&&academy&&<AcademyResult mode={mode} result={result} center={center} energy={reward} pending={pending}
       again={()=>request('round-start')} back={leave}/>}
     {result&&!academy&&<div className="sc-panel tc-result" role="status">

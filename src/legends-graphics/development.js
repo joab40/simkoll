@@ -16,54 +16,79 @@ export const plans={
   distance:{label:'Distans',week:{sprint:0,distance:3,technique:1,gym:0,land:1}},
   gym:{label:'Styrka',week:{sprint:1,distance:0,technique:1,gym:2,land:1}},
 }
+// The same XP can lead to different skills, even within a single station.
 export const skills={
-  strength:{label:'Styrka',weights:{gym:1,land:.18}},
-  power:{label:'Explosivitet',weights:{land:.7,sprint:.55,gym:.25}},
-  endurance:{label:'Uthållighet',weights:{distance:1,land:.12}},
-  line:{label:'Vattenläge',weights:{technique:.8,land:.35,distance:.2}},
-  start:{label:'Starter',weights:{sprint:.7,land:.4,gym:.18}},
-  technique:{label:'Teknik',weights:{technique:1,distance:.25,sprint:.12}},
+  strength:{label:'Styrka',weights:{bench:1.1,pullup:1,squat:1,core:.4,jump:.1}},
+  power:{label:'Explosivitet',weights:{jump:1,rope:.65,launch:.8,fifteen:.45,squat:.5,bench:.2,turn:.3}},
+  endurance:{label:'Uthållighet',weights:{distance:1,rope:.5,core:.12,pullup:.1}},
+  line:{label:'Vattenläge',weights:{glide:1,turn:.5,core:1,distance:.2,fifteen:.35}},
+  start:{label:'Starter',weights:{launch:1,fifteen:.7,jump:.65,rope:.2,squat:.35}},
+  technique:{label:'Teknik',weights:{turn:1,glide:.9,distance:.25,fifteen:.35,pullup:.15}},
 }
-const ranks=[[100,'Icon'],[80,'Legend'],[50,'Elit'],[25,'Utmanare'],[10,'Talang'],[1,'Rookie']]
+export const ranks=[[1,'Rookie'],[10,'Talent'],[25,'Challenger'],[50,'Elite'],[75,'Champion'],[100,'Legend'],[150,'Swim Legends Icon']]
+export const xpPerLevel=250
+export const trainingXp=energy=>energy*.4
+export const gameXp=gainz=>gainz*.6
 const curve=x=>-Math.expm1(-x)
 const clamp=(x,max)=>Number.isFinite(x)?Math.max(0,Math.min(x,max)):0
+const quantity=n=>clamp(n,Number.MAX_SAFE_INTEGER)
 
-// The simulator assumes 4 weeks per month and targets of 4/2/2 sessions.
-// Split the capped swim energy between its three disciplines. Assume all
-// available energy is used, with no purchases, reserve or equipment bonuses.
-export function simulate(week,month,{grow=true,effects={}}={}){
-  const weeks=clamp(month,monthsMax)*4
-  const targets={swim:4,strength:2,dryland:2}
-  const totals={swim:0,strength:0,dryland:0}
-  const counts={},points={},visual={},gainz={}
-  for(const [id,{area}] of Object.entries(disciplines)){
-    counts[id]=clamp(week[id],targets[area])
-    totals[area]+=counts[id]
-  }
-  let total=0
-  for(const [id,{area,mix}] of Object.entries(disciplines)){
-    const amount=weeks*100*counts[id]/Math.max(targets[area],totals[area])
-    points[id]=amount
-    total+=amount
-    visual[id]=amount*clamp(effects[id]??100,150)/100
+// One progression curve for the personal career and the coach's sandbox.
+// Each completed pass provides base credit. Energy spent in a game directs
+// further development to the exercise actually played, including gear bonuses.
+export function careerProgress({real={},played={}}={}, {grow=true,effects={}}={}){
+  const points={},visual={},gainz={},experience={}
+  let training=0,game=0
+  for(const [id,{mix}] of Object.entries(disciplines)){
+    const base=quantity(real[id])
+    training+=base
+    const effect=clamp(effects[id]??100,150)/100
+    points[id]=0
     for(const [exercise,weight] of Object.entries(mix)){
-      gainz[exercise]=(gainz[exercise]||0)+visual[id]*weight
+      const earned=quantity(played[exercise])
+      game+=earned
+      const value=trainingXp(base)*weight+gameXp(earned)
+      experience[exercise]=value
+      points[id]+=value
+      gainz[exercise]=value*effect
     }
+    visual[id]=points[id]*effect
   }
   const scores=Object.entries(skills).map(([id,{label,weights}])=>{
-    const dose=Object.entries(weights).reduce((sum,[key,weight])=>sum+points[key]*weight,0)
-    return {id,label,value:Math.round(100*curve(dose/4200))}
+    const dose=Object.entries(weights).reduce((sum,[key,weight])=>sum+experience[key]*weight,0)
+    const progress=100*curve(dose/4200)
+    return {id,label,value:Math.round(progress),progress}
   })
   // Map turns and core work to the leg and trunk contours. Slow the
   // existing Gainz curve down to career scale, independently of scores.
   gainz.jump+=gainz.turn*.45
   gainz.pullup+=gainz.glide*.2+gainz.core*.15
   const trained=novaBuild(Object.fromEntries(Object.entries(gainz).map(([key,n])=>[key,n/18])))
-  const build={...trained,total:Math.round(total)}
-  const activity=weeks?Math.min(1,total/(weeks*100)):0
-  const height=grow?1+.13*curve(weeks/53)*activity:1
+  const xp=Math.round(trainingXp(training)+gameXp(game))
+  const build={...trained,total:xp}
+  // Career progress replaces elapsed time so a rest week never shrinks the figure.
+  const height=grow?1+.13*curve(xp/10600):1
   const breadth=.055*curve((visual.gym+.45*visual.sprint)/3500)-.048*curve(visual.distance/3500)
-  const level=1+Math.floor(build.total/250)
-  return {build,growth:{height,width:height*(1+breadth)},scores,level,
-    rank:ranks.find(([min])=>level>=min)[1],gainz:build.total}
+  const level=1+Math.floor(xp/xpPerLevel)
+  return {build,growth:{height,width:height*(1+breadth)},scores,level,xp,points,
+    rank:ranks.findLast(([min])=>level>=min)[1],nextRank:ranks.find(([min])=>level<min),
+    gainz:Math.round(game),training:Math.round(training),played}
+}
+
+// Four weeks per month and targets of 4/2/2 sessions. All simulated energy
+// is used in the corresponding exercises without equipment bonuses.
+export function simulate(week,month,options){
+  const weeks=clamp(month,monthsMax)*4
+  const targets={swim:4,strength:2,dryland:2}
+  const totals={swim:0,strength:0,dryland:0}
+  const counts={},real={},played={}
+  for(const [id,{area}] of Object.entries(disciplines)){
+    counts[id]=clamp(week[id],targets[area])
+    totals[area]+=counts[id]
+  }
+  for(const [id,{area,mix}] of Object.entries(disciplines)){
+    real[id]=weeks*100*counts[id]/Math.max(targets[area],totals[area])
+    for(const [exercise,weight] of Object.entries(mix))played[exercise]=real[id]*weight
+  }
+  return careerProgress({real,played},options)
 }

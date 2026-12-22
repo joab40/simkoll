@@ -98,6 +98,13 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
       assert.deepEqual(JSON.parse(options.body),{p_profile_ids:[profile]})
       return Response.json({[profile]:1000})
     }
+    if(['responses','daily_workouts','training_plans'].includes(table)){
+      const date={responses:'activity_date',daily_workouts:'workout_date',training_plans:'plan_date'}[table]
+      assert.equal(url.searchParams.get(date),'in.('+today+')')
+      assert.doesNotMatch(url.searchParams.get('select'),/comment|feeling|body|note/)
+      if(table==='responses')assert.equal(url.searchParams.get('profile_id'),'eq.'+profile)
+      return Response.json(table==='daily_workouts'?[{id:'one',focus:'sprint',workout_date:today,target_groups:['junior']}]:[])
+    }
     if(table==='planning_week_types'){
       assert.equal(url.searchParams.get('group_id'),'eq.junior')
       assert.equal(url.searchParams.get('week_type'),'eq.rest')
@@ -188,6 +195,15 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
   assert.equal(center.code,200)
   const {areas,coins}=center.data.center
   assert.deepEqual([areas.swim.energy,areas.strength.energy,areas.dryland.energy,coins],[25,33,50,1000])
+  const development={action:'development',profileId:b,real:{gym:700},gainz:{rope:800},xp:9000}
+  assert.equal((await call(development,b)).code,403)
+  assert.equal((await call({...development,gameId:b})).code,409)
+  const beforeRead=structuredClone(rows.get(a))
+  const progress=(await call(development)).data.development
+  assert.deepEqual(progress.now,{real:{gym:33,land:50,sprint:25,distance:0,technique:0},played:{}})
+  assert.equal(progress.areas.swim.earned,25)
+  assert.equal(progress.month,null)
+  assert.deepEqual(rows.get(a),beforeRead)
   const buy={action:'gear',mode:'rope',tier:1,revision:0,coins:9000}
   assert.equal((await call({...buy,tier:2})).code,400)
   assert.equal((await call({...buy,product:'dryland-4',gainz:{rope:800},points:9000})).code,400)
@@ -202,6 +218,10 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
   rows.get(a).training_state.round.start-=20000
   assert.equal((await call(finish)).data.center.gainz.rope,55)
   assert.equal((await call(finish)).data.center.gainz.rope,55)
+  const afterReplay=(await call(development)).data.development
+  assert.deepEqual(afterReplay.now.played,{rope:55})
+  assert.deepEqual(afterReplay.week.played,{rope:0})
+  assert.deepEqual(rows.get(a).training_state.history.recent,{[monday]:{rope:55}})
   expected.gainz={rope:55}
   assert.deepEqual((await call()).data.player,expected)
   const shoes=await call({action:'gear',product:'shoes-1',revision:3,cost:0})
@@ -223,6 +243,7 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
   assert.equal((await call(update)).code,403)
   active=true
   enabled=false
+  assert.equal((await call(development)).code,403)
   assert.equal((await call()).code,403)
   assert.equal(accesses,before)
   enabled=true
@@ -368,7 +389,7 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
     assert.deepEqual(center.bests,{})
     const snapshot=(await manage(a)).data.tester
     for(const gameId of [previous,null]){
-      for(const payload of [update,buy,{action:'finish',event:'start'},{action:'center'}]){
+      for(const payload of [update,buy,{action:'finish',event:'start'},{action:'center'},development]){
         assert.equal((await call({...payload,gameId})).code,409)
       }
       assert.equal((await manage(a,{action:'reset-player',confirmed:true,snapshot:{...snapshot,gameId}})).code,409)

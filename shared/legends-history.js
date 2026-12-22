@@ -1,0 +1,36 @@
+import { planningAddDays } from './weekly-planning.js'
+
+// The lifetime balance is canonical. Keep only the recent increments needed
+// to reconstruct a comparison, never copies of actual workouts on the avatar.
+export function recordGainz(state,mode,amount){
+  if(!amount)return state.history
+  const week=state.week
+  const recent={...state.history?.recent}
+  recent[week]={...recent[week],[mode]:(recent[week]?.[mode]||0)+amount}
+  // 13 distinct weeks cover this week and both historical views.
+  for(const key of Object.keys(recent).sort().slice(0,-13))delete recent[key]
+  const legacy=state.history?state.history.legacy:Object.values(state.gainz||{}).some(n=>n>0)
+  return {since:state.history?.since||week,legacy,recent}
+}
+
+function add(target,values,factor=1){
+  for(const [key,n] of Object.entries(values))target[key]=(target[key]||0)+n*factor
+}
+
+// Compare against the opening of a week, so a replay today is counted once.
+// Pre-history accounts keep all Gainz. Do not invent dates for prior rounds.
+export function careerHistory({state,since,week,training,areas}){
+  const gainz=state.gainz||{}
+  const legacy=state.history?state.history.legacy:Object.values(gainz).some(n=>n>0)
+  function snapshot(weeksAgo){
+    const from=planningAddDays(week,-7*weeksAgo)
+    if(from<since || (legacy && (!state.history || from<state.history.since)))return null
+    const real={},played={...gainz}
+    for(const [date,values] of Object.entries(training))if(date<from)add(real,values)
+    for(const [date,values] of Object.entries(state.history?.recent||{}))if(date>=from)add(played,values,-1)
+    return {real,played}
+  }
+  const real={}
+  for(const values of Object.values(training))add(real,values)
+  return {areas,now:{real,played:gainz},week:snapshot(0),month:snapshot(4),quarter:snapshot(12)}
+}

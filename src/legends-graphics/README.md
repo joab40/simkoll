@@ -31,7 +31,9 @@ testas med `node --test tests/legends-academy.test.mjs`.
 Avatarstudion laddar illustrationerna via `legends-illustration.jsx`. Nova,
 Ren, Lia, Leo och David har samma sparade id:n som i `shared/legends-player.js`.
 `legends-wardrobe.jsx` läser både äldre enskilda figurer och hela lag.
-Spelarkarriären använder omslagsfigurerna. Minispelen ritar rörelser med egna leder och samma klädfärger.
+Spelarkarriären visar omslagsfigurerna vid figurval och i porträtt.
+I simhallen och Min utveckling visas den personliga figuren med
+rörelsegrafiken. Minispelen ritar rörelser med egna leder och samma klädfärger.
 
 `legends-studio-figures.jsx` håller förhandsvisad träning per lagmedlem
 separat från utseendet. Gym, Sprint och Distans simuleras. Mitt testspel
@@ -113,17 +115,33 @@ benen som står kvar på bassängkanten. Minispelen har egna rörelser och anvä
 `proportions.js` kombinerar avatarens storlek och kroppsform. Storlek
 saknas på äldre konton och visas då som M. Både grundbild och rörelse
 skalas kring fötterna i helfigur. Beskärningar och lager för animering
-använder originalmåtten. I Utvecklingsstudion läggs en extra
+använder originalmåtten. I Utvecklingsstudion och Min utveckling läggs en extra
 skala för tillväxt ovanpå avatarens valda proportioner, med samma fästpunkt
 och ett fast kamerautsnitt för hela tidslinjen.
 
 `development.js` simulerar upp till 24 månader med fyra likadana veckor per
 månad. Simenergin delas proportionellt mellan sprint, distans och teknik.
 Gym och landträning har var sin energipott. Finjustering påverkar bara
-utseendet. Karriärnivåerna och egenskaperna gäller endast i studion.
-Tränarens lokala lag läses vid start. Inget skrivs till spelkonton.
-Kör `node --test tests/legends-development.test.mjs` för att kontrollera
-tillväxt, träningsmix och poäng.
+utseendet. Tränarens lokala lag läses vid start. Simuleringen skriver inget
+till spelkonton. Den delar `careerProgress` med spelarens Min utveckling.
+
+## Min utveckling
+
+Varje spelkonto har en karriär. Grundfiguren är ett utseende. Servern
+läser bara den inloggade simmarens registrerade pass från startveckan
+och matchar simträningens fokus enligt träningsdagbokens regler. Varje
+intjänad energipoäng ger 0,4 XP och varje Gainz ger 0,6 XP. Beräkningen
+utgår från aktuella registreringar och mål, så rättelser räknas med.
+I en vilovecka kan tidigare sparad energi användas. Avatarens storlek
+och form har ingen påverkan på tävlingstider eller poäng.
+
+`shared/legends-history.js` sparar de senaste 13 spelveckornas tillskott
+per övning i samma villkorade skrivning som omgången. Det räcker för
+jämförelserna med veckans start och måndagen för fyra och tolv veckor
+sedan. Äldre Gainz utan datum räknas bara där underlaget är tillräckligt.
+En ny karriär efter en nollställning får egen historik.
+Kör `node --test tests/legends-{development,progress,player}.test.mjs`
+för att kontrollera tillväxt, träningsmix, historik och kontogränser.
 
 Animationsstudion läser en kopia av tränarens lokala lag när den öppnas.
 Ändringarna stannar i förhandsvisningen. Jämför kan visa grundbilden med

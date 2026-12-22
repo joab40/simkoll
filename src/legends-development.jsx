@@ -1,7 +1,7 @@
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import { options } from '../shared/legends-player.js'
 import { loadTeam } from './legends-wardrobe.jsx'
-import { useMotionArtist } from './legends-motion.js'
+import { useComparisonClock, useComparisonFigure } from './legends-comparison.js'
 import { order, Swimmers, SymbolIcon } from './legends-motion-ui.jsx'
 import { Icon } from './legends-design.jsx'
 import { clips } from './legends-graphics/animation/motion.js'
@@ -29,33 +29,8 @@ function Mark({id}){
 // One playback clock drives every canvas, even when changing the training plan
 // or scrubbing through months while paused.
 function Figure({clock,model,result,label,active,plan}){
-  const [artist,retry]=useMotionArtist(model)
-  const ref=useRef(null)
-  const render=useRef(null)
+  const {ref,artist,retry}=useComparisonFigure(clock,model,result)
   const name=options.avatar[model.avatar]
-  useLayoutEffect(()=>{
-    if(!artist)return
-    const draw=()=>artist(ref.current,{id:clock.id,time:clock.time,build:result.build,growth:result.growth})
-    if(render.current)draw()
-    render.current=draw
-    clock.views.add(draw)
-    return ()=>clock.views.delete(draw)
-  },[result,artist,clock])
-  useLayoutEffect(()=>{
-    if(!artist)return
-    const node=ref.current
-    function resize(){
-      const ratio=Math.min(2,Math.max(1.5,window.devicePixelRatio || 1))
-      const width=Math.max(1,Math.round(node.clientWidth*ratio))
-      const height=Math.max(1,Math.round(node.clientHeight*ratio))
-      if(node.width!==width)node.width=width
-      if(node.height!==height)node.height=height
-      render.current()
-    }
-    const observer=new ResizeObserver(resize)
-    observer.observe(node)
-    return ()=>observer.disconnect()
-  },[artist])
   return <div className="dev-figure" data-current={active}>
     <canvas ref={ref} role="img" aria-label={name+' · '+(plan??label)}/>
     <div className="dev-tag"><b>{label}</b><span>{plan??result.rank} · Nivå {result.level}</span></div>
@@ -68,25 +43,7 @@ function Stage({members,results,month,selected,team,weeks}){
   const [id,setId]=useState('idle')
   const [playing,setPlaying]=useState(()=>!window.matchMedia('(prefers-reduced-motion: reduce)').matches)
   const [slow,setSlow]=useState(false)
-  const [clock]=useState(()=>({id,time:clips[id].preview,views:new Set()}))
-  useLayoutEffect(()=>{
-    let token,previous
-    if(clock.id!==id){
-      clock.id=id
-      clock.time=playing?0:clips[id].preview
-      for(const draw of clock.views)draw()
-    }
-    function frame(now){
-      if(previous==null || now-previous>=30){
-        if(previous!=null)clock.time=(clock.time+Math.min(now-previous,80)/(clips[id].seconds*(slow?2500:1000)))%1
-        previous=now
-        for(const draw of clock.views)draw()
-      }
-      token=requestAnimationFrame(frame)
-    }
-    if(playing)token=requestAnimationFrame(frame)
-    return ()=>cancelAnimationFrame(token)
-  },[clock,id,playing,slow])
+  const clock=useComparisonClock(id,playing,slow)
   return <>
     <div className="dev-deck" data-team={team} data-clip={id}>
       {team?order.map(i=><Figure key={i} clock={clock} model={members[i]} result={results[i]}
@@ -173,7 +130,7 @@ function Training({name,week,setWeek,team,copy,identical,grow,setGrow,effects,se
       <details>
         <summary>Så räknar vi</summary>
         <p>Vi upprepar varje simmares vecka fyra gånger per månad. Fyra simpass, två gympass och två landpass ger upp till 100 energi per område och vecka. Simenergin fördelas mellan sprint, distans och teknik.</p>
-        <p>En energipoäng ger en Gainz. Vi använder all energi utan utrustningsbonus. Avataren går upp en nivå för varje 250 Gainz i studion. Längdtillväxten planar ut och stannar under 13 %.</p>
+        <p>En energipoäng ger en Gainz. Vi använder all energi utan utrustningsbonus. Träningspassen ger 40 % och spelet 60 % av karriärens XP. 250 XP ger en ny nivå. Längdtillväxten planar ut och stannar under 13 %.</p>
       </details>
     </div>
   </aside>

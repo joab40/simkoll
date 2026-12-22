@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { avatarOrder, relayTeam, favoriteStrokes, nicknameForPlayer, options, strokeName, validPlayerModel } from '../shared/legends-player.js'
 import { Cap, face, Item, LegendsLogo, loadTeam, palettes, Sprite, torso } from './legends-wardrobe.jsx'
 import { wearsJammers } from './legends-graphics/index.js'
@@ -10,6 +10,7 @@ import { changeSwimmer, kitChoice, selectKit, wearable } from '../shared/legends
 import LegendsRelay, { clearOldRelayProgress } from './legends-relay.jsx'
 import { favoriteBonus, medleyPracticeBonus, relayTime } from './legends-relay.js'
 import './legends-career.css'
+import MyProgress, { ProgressLink, useCareerProgress } from './legends-progress.jsx'
 import TrainingCenter from './legends-training.jsx'
 import { demoPlayerKey, readDemoTraining } from './legends-demo.js'
 
@@ -43,11 +44,11 @@ function Lineup({ members, names }) {
     <div key={model.avatar}><Sprite model={model} view="team" />{names && <b>{names[i]}</b>}</div>)}</div>
 }
 
-function Athlete({ model, name, children, gainz, view='stage', onView }) {
+function Athlete({ model, name, children, gainz, development, view='stage', onView }) {
   return <div className="sc-athlete">
-    {view==='motion'?<Studio visible animated gainz={gainz}>
+    {view==='motion'||(view==='stage' && development)?<Studio visible={view==='motion'} animated gainz={gainz} development={development}>
       <div className="sc-stage" data-view={view}><StudioFigure model={model}/></div>
-      <GameMotionControls model={model}/>
+      {view==='motion' && <GameMotionControls model={model}/>}
     </Studio>:<div className="sc-stage" data-view={view}><Sprite model={model} view={view}/></div>}
     {onView && <div role="group" aria-label="Visa avatar" className="kit-view">
       {Object.entries({stage:'Helfigur',face:'Porträtt',motion:'I rörelse'}).map(([id,title])=>
@@ -197,8 +198,10 @@ function Creator({ step, team, draft, setDraft, bag, onView, shopLink, demo }) {
   }
   const choose = i => {
     if (model.avatar === i) return
+    onView('stage')
     const autoName = !nickname || nickname === options.avatar[model.avatar]
     const next = { ...team.members[i], style:model.style }
+    if(model.size!=null)next.size=model.size
     if(model.outfits)next.outfits=model.outfits
     if(model.design)next.design=model.design
     if (model.favoriteStroke) next.favoriteStroke = model.favoriteStroke
@@ -213,7 +216,7 @@ function Creator({ step, team, draft, setDraft, bag, onView, shopLink, demo }) {
   }
   if (bag) return <Outfit bag model={model} change={change} />
   if (step === 0) return <>
-    <p>Välj en grundfigur. Du kan ändra allt senare.</p>
+    <p>Du har en personlig avatar. Du kan byta grundfigur senare och behålla dina framsteg.</p>
     <div className="sc-bases" role="group" aria-label="Grundfigur">
       {avatarOrder.map(i => <button type="button" key={i} onClick={() => choose(i)} aria-pressed={model.avatar === i}>
         <Sprite model={team.members[i]} crop={face} />{options.avatar[i]}
@@ -258,12 +261,12 @@ function Creator({ step, team, draft, setDraft, bag, onView, shopLink, demo }) {
   </>
 }
 
-function HomeMenu({ player, go, edit }) {
+function HomeMenu({ player, go, edit, progress }) {
   const { model, nickname, firstStart, firstRelay } = player
   const completed = Number(firstStart) + Number(firstRelay)
   const [style,,symbol] = profiles[model.style]
   return <div className="sc-home">
-    <Athlete model={model} name={nickname}>
+    <Athlete model={model} name={nickname} development={progress.display}>
       <span><SymbolIcon name={symbol} /> {style}</span>
       <button type="button" className="sc-favorite" onClick={() => edit(false, steps.length - 1)}
         aria-label={model.favoriteStroke ? 'Byt favoritsimsätt, nu ' + strokeName(model.favoriteStroke) : 'Välj favoritsimsätt'}>
@@ -271,6 +274,7 @@ function HomeMenu({ player, go, edit }) {
       </button>
     </Athlete>
     <div className="sc-dashboard">
+      <ProgressLink progress={progress} open={()=>go('progress')}/>
       <button className="kit-open" type="button" onClick={()=>edit('studio')}>
         <SymbolIcon name="edit"/>Avatarstudio <span>Min stil →</span>
       </button>
@@ -330,6 +334,7 @@ export default function LegendsCareer({ accountId, initialPlayer, save, closeGua
     try { localStorage.removeItem(teamKey) } catch { /* Local storage may be disabled. */ }
   }, [demo, legacy, accountId, initialPlayer, teamKey])
   const [screen,setScreen] = useState(player ? 'home' : 'splash')
+  const progress=useCareerProgress({screen,player,recordId,demo,save,onRevoked})
   const [draft,setDraft] = useState(null)
   const [step,setStep] = useState(0)
   const [busy,setBusy] = useState(false)
@@ -344,6 +349,9 @@ export default function LegendsCareer({ accountId, initialPlayer, save, closeGua
   const race = screen === 'start' || screen === 'relay'
   const bag = screen === 'bag'
   const model = player?.model
+  // Rendering only. Never include growth on the editable or persisted model.
+  const growth=progress.display?.growth
+  const playingModel=useMemo(()=>model && growth?{...model,careerGrowth:growth}:model,[model,growth])
   const members = model ? relayTeam(team.members,model) : avatarOrder.map(i => team.members[i])
   const names = members.map((member,i) => i === 0 && player ? player.nickname : options.avatar[member.avatar])
   const dirty = editing && draft && (draft.nickname !== player?.nickname || draft.model !== player?.model)
@@ -384,6 +392,7 @@ export default function LegendsCareer({ accountId, initialPlayer, save, closeGua
     const collection=data.center.owned.filter(id=>wearable(product(id)))
     const next={...player,...data.outfit,collection,gainz:data.center.gainz}
     setPlayer(next)
+    progress.played(next.gainz)
     if(demoKey){
       try{ localStorage.setItem(demoKey,JSON.stringify(next)) }
       catch{ setTemporaryDemo(true) }
@@ -446,7 +455,7 @@ export default function LegendsCareer({ accountId, initialPlayer, save, closeGua
         </div>
       </div>}
       {editing && <div className={ready && !bag && !studio ? 'sc-studio sc-choose-stroke' : 'sc-studio'}>
-        <Athlete model={draft.model} name={draft.nickname} view={view} gainz={player?.gainz}
+        <Athlete model={draft.model} name={draft.nickname} view={view} gainz={player?.gainz} development={player && progress.display}
           onView={studio||bag||step===1||step===2?setView:null}>
           {!studio && <span>{profiles[draft.model.style][0]}</span>}</Athlete>
         <form className="sc-panel sc-custom" onSubmit={e => {
@@ -495,9 +504,11 @@ export default function LegendsCareer({ accountId, initialPlayer, save, closeGua
             <SymbolIcon name="water" />{options.pool[Number(outdoors)]} ⇄
           </button>
         </div>
-        <HomeMenu player={player} edit={edit} go={go} />
+        <HomeMenu player={player} edit={edit} go={go} progress={progress}/>
       </>}
-      {['center','shop','academy'].includes(screen) && <TrainingCenter onProgress={updateProgress} openStudio={()=>edit('studio')} initialAcademy={screen==='academy'} initialShop={screen==='shop'} player={player} save={demo ? null : saveGame} demoKey={demoKey} onRevoked={onRevoked}
+      {screen==='progress' && <MyProgress player={player} progress={progress} demo={demo}
+        back={()=>go('home')} train={()=>go('center')}/>}
+      {['center','shop','academy'].includes(screen) && <TrainingCenter playingModel={playingModel} showProgress={()=>go('progress')} onProgress={updateProgress} openStudio={()=>edit('studio')} initialAcademy={screen==='academy'} initialShop={screen==='shop'} player={player} save={demo ? null : saveGame} demoKey={demoKey} onRevoked={onRevoked}
         guard={trainingGuard} back={()=>go('home')} start={()=>go('start')}/>}
       {(race || screen === 'team') && <div className="sc-sub">
         <div className="sc-top">
@@ -505,7 +516,7 @@ export default function LegendsCareer({ accountId, initialPlayer, save, closeGua
           <b>SWIM <em>LEGENDS</em></b>
         </div>
         {race ? <>
-          <LegendsRelay key={screen} accountId={recordId} members={screen === 'start' ? [model] : members} names={names}
+          <LegendsRelay key={screen} accountId={recordId} members={screen === 'start' ? [playingModel] : [playingModel,...members.slice(1)]} names={names}
             portrait={member => <Sprite model={member} crop={face} />} onFinish={persist} />
           {problemBox}
           <div className="sc-after" role="status">{busy ? 'Sparar uppdrag…' : player[screen === 'start' ? 'firstStart' : 'firstRelay'] &&

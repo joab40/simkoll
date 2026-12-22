@@ -9,12 +9,14 @@ import { stations, trainingAction } from '../shared/legends-training.js'
 import { product } from '../shared/legends-shop.js'
 import { wearable, wearProduct } from '../shared/legends-outfit.js'
 import { validPlayerModel } from '../shared/legends-player.js'
+import { careerHistory } from '../shared/legends-history.js'
+import { buildSwimmerPasses } from './individual-analysis.js'
 
 function fail(message,status=503) { throw Object.assign(new Error(message),{status}) }
 
 // Session rows are the canonical completed slots (also for attendance and program
 // logs). Don't combine them with check-ins, plans, or logs a second time.
-export function trainingWeeks({today,since,state,sessions,swim,cross,rests}) {
+export function trainingWeeks({today,since,state,sessions,swim,cross,rests},onWeek) {
   const monday=planningMonday(today)
   const counts=new Map()
   for (const row of sessions) {
@@ -24,8 +26,9 @@ export function trainingWeeks({today,since,state,sessions,swim,cross,rests}) {
   }
   const off=new Set(rests.map(r=>r.week_start))
   const reserve={...state.reserve}
-  const week={}
+  let week
   for(let start=since;start<=monday;start=planningAddDays(start,7)){
+    const areas={}
     const current=start===monday
     const end=current?today:planningAddDays(start,6)
     // An earlier season is deactivated when the next one is created. For
@@ -37,20 +40,72 @@ export function trainingWeeks({today,since,state,sessions,swim,cross,rests}) {
       const target=targets[id]||0, done=counts.get(start+'/'+id)||0
       const rest=off.has(start)
       const earned=!rest && target ? Math.min(100,Math.round(done*100/target)) : 0
-      if(current) week[id]={target,done,rest,earned}
-      else {
+      areas[id]={target,done,rest,earned}
+      if(!current){
         const used=state.week===start ? state.spent?.[id]||0 : 0
         reserve[id]=(reserve[id]||0)+Math.max(0,earned-used)
       }
     }
+    if(current)week=areas
+    onWeek?.(start,areas)
   }
   return {state:{...state,week:monday,reserve,spent:state.week===monday?state.spent:{}},week}
+}
+
+const focusTypes={
+  sprint:'sprint',fart:'sprint',syra:'sprint',
+  distans:'distance',kondition_frisim:'distance',kondition_special:'distance',troskel:'distance',
+  f2_frisim:'distance',f2_spec:'distance',teknik:'technique',
+}
+
+// Only completed slots create progress. Diary links describe the swim mix.
+// Plans, attendance and check-ins never add a second training credit.
+export function developmentHistory(input){
+  const swims=new Map()
+  for(const pass of buildSwimmerPasses({workouts:[],responses:[],...input})){
+    if(pass.date<input.since || pass.date>input.today)continue
+    const monday=planningMonday(pass.date)
+    if(!swims.has(monday))swims.set(monday,[])
+    const focus=String(pass.focus||'').trim().toLowerCase().replaceAll(' ','_').replaceAll('ö','o')
+    swims.get(monday).push(Object.hasOwn(focusTypes,focus)?focusTypes[focus]:null)
+  }
+  const training={}
+  const {week}=trainingWeeks(input,(start,{swim,strength,dryland})=>{
+    const points={gym:strength.earned,land:dryland.earned,sprint:0,distance:0,technique:0}
+    const sessions=(swims.get(start)||[]).slice(0,swim.target)
+    for(const focus of sessions){
+      const share=swim.earned/sessions.length
+      if(focus)points[focus]+=share
+      else for(const key of ['sprint','distance','technique'])points[key]+=share/3
+    }
+    training[start]=points
+  })
+  return careerHistory({state:input.state,since:input.since,week:planningMonday(input.today),training,areas:week})
 }
 
 async function rows(query) {
   const result=await analyticsRows(query)
   if(!result.ok || result.truncated) fail('Kunde inte hämta hela träningsveckan. Försök igen.')
   return result.json()
+}
+
+// A long career can span years of the club calendar. Limit each lookup to
+// actual swim dates and page independently to avoid sampling the first 10k rows.
+async function swimSources(mine,sessions){
+  const dates=[...new Set(sessions.filter(s=>s.activity_type==='swim').map(s=>s.session_date))]
+  const responses=[],workouts=[],plans=[]
+  for(let i=0;i<dates.length;i+=100){
+    const days='=in.('+dates.slice(i,i+100).join(',')+')'
+    const [reports,published,planned]=await Promise.all([
+      rows('responses?'+mine+'&activity_date'+days+'&day_type=eq.after&competition=not.is.true&select=id,activity_date,created_at,day_type,activity_type,session_slot,activity_focus,workout_reference&order=activity_date.asc,id.asc'),
+      rows('daily_workouts?workout_date'+days+'&select=id,workout_date,focus,time_of_day,target_groups&order=workout_date.asc,id.asc'),
+      rows('training_plans?plan_date'+days+'&activity_type=eq.swim&select=id,plan_date,activity_type,focus,time_of_day,target_groups,source_workout_id,calendar_link,location,sync_status&order=plan_date.asc,id.asc'),
+    ])
+    responses.push(...reports)
+    workouts.push(...published)
+    plans.push(...planned)
+  }
+  return {responses,workouts,plans}
 }
 
 export async function legendsTraining(profileId,trainingGroup,body,gameFilter) {
@@ -65,17 +120,25 @@ export async function legendsTraining(profileId,trainingGroup,body,gameFilter) {
   if(fitting && (player.revision!==body.wearRevision || !validPlayerModel(player.model))) {
     fail('Avataren har ändrats. Öppna spelet igen innan du provar utrustningen.',409)
   }
-  const since=stored.week||player.training_since
+  const development=body.action==='development'
+  const since=development?player.training_since:stored.week||player.training_since
   const today=stockholmDate(),group=trainingGroupId(trainingGroup)
   const goals=mine+'&start_date=lte.'+today+'&or=(end_date.is.null,end_date.gte.'+since+')&order=start_date.desc,created_at.desc,id.desc'
+  const fields=development?',session_slot,workout_reference,focus:personal_details->>focus':''
   const [sessions,swim,cross,rests,totals]=await Promise.all([
-    rows('personal_training_sessions?'+mine+'&session_date=gte.'+since+'&session_date=lte.'+today+'&select=session_date,activity_type&order=session_date.asc,id.asc'),
+    rows('personal_training_sessions?'+mine+'&session_date=gte.'+since+'&session_date=lte.'+today+'&select=session_date,activity_type'+fields+'&order=session_date.asc,id.asc'),
     rows('season_swim_goals?'+goals+'&select=start_date,end_date,active,target_sessions_per_week'),
     rows('cross_training_goals?'+goals+'&select=start_date,end_date,strength_sessions_per_week,dryland_sessions_per_week'),
     group?rows('planning_week_types?group_id=eq.'+encodeURIComponent(group)+'&week_start=gte.'+since+'&week_start=lte.'+today+'&week_type=eq.rest&select=week_start&order=week_start.asc'):[],
-    rewardTotals([profileId]),
+    development?null:rewardTotals([profileId]),
   ])
-  const context=trainingWeeks({today,since,state:stored,sessions,swim,cross,rests})
+  const inputs={today,since,state:stored,sessions,swim,cross,rests}
+  if(development){
+    const sources=await swimSources(mine,sessions)
+    return {development:developmentHistory({...inputs,trainingGroup,...sources,
+      sessions:sessions.map(s=>({...s,personal_details:{focus:s.focus}}))})}
+  }
+  const context=trainingWeeks(inputs)
   const {next,...response}=trainingAction({...context,points:totals[profileId],revision},body,Date.now(),randomUUID())
   if(next){
     // Charge, equip and dress the swimmer in one conditional write. A concurrent

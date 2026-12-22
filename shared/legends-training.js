@@ -1,5 +1,6 @@
 import { stations, stationFor, tiers, product, availability } from './legends-shop.js'
 import { isDrill, drills, academyResult, validDrill } from './legends-academy.js'
+import { recordGainz } from './legends-history.js'
 export { stations, stationFor, tiers, level, equipmentName } from './legends-shop.js'
 
 export const exercises = {
@@ -137,6 +138,7 @@ export function trainingAction({state,week,points,revision},body,now,newId) {
     next.reserve={...state.reserve,[id]:reserve-used}
     next.spent={...state.spent,[id]:(state.spent?.[id]||0)+energy-used}
     next.gainz={...view.gainz,[mode]:(view.gainz[mode]||0)+energy+bonus}
+    if(energy+bonus)next.history=recordGainz(state,mode,energy+bonus)
     if(!isDrill(mode)){
       next.records={...view.records,[key]:Math.max(score,view.records[key]||0)}
       outcome.record=score>(view.records[key]||0)

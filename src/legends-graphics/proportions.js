@@ -14,10 +14,14 @@ export const avatarScale=model=>sizes[model.size??defaultSize]
 
 // Minigames start from a common skeleton. The detailed illustrations
 // already include the swimmer's own shoulder width and muscle definition.
+// Only drawing copies get growth. Keep the largest stage within the
+// existing camera limits and leave event timings and scoring unchanged.
 export function gameDimensions(model){
   const shape=shapes[model.build]??shapes[presets[model.avatar].build]
   const size=avatarScale(model)
-  return {width:size*shape.width,height:size*shape.height}
+  const growth=model.careerGrowth
+  if(!growth)return {width:size*shape.width,height:size*shape.height}
+  return {width:size*shape.width*growth.width/1.2,height:size*shape.height*growth.height/1.13}
 }
 
 export function proportions(model,team=false){

@@ -14,7 +14,7 @@ const StudioContext=createContext(null)
 const standard={program:'base',amount:800}
 
 // Keep each swimmer's preview independent from the persisted wardrobe and career.
-export function Studio({accountId,visible,children,animated=false,gainz}){
+export function Studio({accountId,visible,children,animated=false,gainz,development}){
   const [cover,setCover]=useState(!animated)
   const [paint]=useState(()=>novaArtist())
   const [playing,setPlaying]=useState(()=>!window.matchMedia('(prefers-reduced-motion: reduce)').matches)
@@ -25,7 +25,7 @@ export function Studio({accountId,visible,children,animated=false,gainz}){
     const key=visible && demoPlayerKey(accountId)
     return novaBuild(key ? readDemoTraining(key+'-training')?.state?.gainz : {})
   },[accountId,visible])
-  return <StudioContext.Provider value={{trained,cover,setCover,paint,playing,setPlaying,visible,motion,setMotion,profiles,setProfiles,demo}}>
+  return <StudioContext.Provider value={{trained,development,cover,setCover,paint,playing,setPlaying,visible,motion,setMotion,profiles,setProfiles,demo}}>
     {children}
   </StudioContext.Provider>
 }
@@ -112,8 +112,9 @@ function MovingFigure({model,view,studio}){
   const build=useMemo(()=>{
     if(preview.program==='demo')return demo
     if(programs[preview.program])return programBuild(preview.program,preview.amount)
-    return trained
-  },[preview,demo,trained])
+    return studio.development?.build??trained
+  },[preview,demo,trained,studio.development])
+  const growth=studio.development?.growth
   const ref=useRef(null)
   const cursor=useRef({})
   const moving=view==='team'||view==='stage'
@@ -132,7 +133,7 @@ function MovingFigure({model,view,studio}){
       clock.action=action
       clock.time=team ? [.04,.21,.56,.73,.88][model.avatar] : running?0:clips[id].preview
     }
-    const draw=()=>actor?actor(canvas,{id,time:clock.time,build,view}):paint(canvas,action.id,clock.time,{model,build,view})
+    const draw=()=>actor?actor(canvas,{id,time:clock.time,build,view,growth}):paint(canvas,action.id,clock.time,{model,build,view})
     if(moving)canvas.dataset.art=actor?'illustrated-motion':'fallback'
     draw()
     if(!running)return
@@ -154,6 +155,6 @@ function MovingFigure({model,view,studio}){
     })
     observer.observe(canvas)
     return ()=>{observer.disconnect();cancelAnimationFrame(frame)}
-  },[action,id,build,model,paint,running,view,moving,actor])
+  },[action,id,build,model,paint,running,view,moving,actor,growth])
   return <canvas aria-hidden="true" ref={ref} width={width} height={height} data-motion={action.id}/>
 }
