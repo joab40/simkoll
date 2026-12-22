@@ -5,7 +5,7 @@ import { rewardTotals } from './reward-points.js'
 import { stockholmDate } from './profile-auth.js'
 import { trainingGroupId } from '../shared/club-modules.js'
 import { planningMonday, planningAddDays } from '../shared/weekly-planning.js'
-import { stations, trainingAction } from '../shared/legends-training.js'
+import { homeBalances, stations, trainingAction, trainingView } from '../shared/legends-training.js'
 import { product } from '../shared/legends-shop.js'
 import { wearable, wearProduct } from '../shared/legends-outfit.js'
 import { validPlayerModel } from '../shared/legends-player.js'
@@ -130,13 +130,20 @@ export async function legendsTraining(profileId,trainingGroup,body,gameFilter) {
     rows('season_swim_goals?'+goals+'&select=start_date,end_date,active,target_sessions_per_week'),
     rows('cross_training_goals?'+goals+'&select=start_date,end_date,strength_sessions_per_week,dryland_sessions_per_week'),
     group?rows('planning_week_types?group_id=eq.'+encodeURIComponent(group)+'&week_start=gte.'+since+'&week_start=lte.'+today+'&week_type=eq.rest&select=week_start&order=week_start.asc'):[],
-    development?null:rewardTotals([profileId]),
+    development ? (body.home===true ? rewardTotals([profileId]).catch(()=>null) : null) : rewardTotals([profileId]),
   ])
   const inputs={today,since,state:stored,sessions,swim,cross,rests}
   if(development){
     const sources=await swimSources(mine,sessions)
-    return {development:developmentHistory({...inputs,trainingGroup,...sources,
-      sessions:sessions.map(s=>({...s,personal_details:{focus:s.focus}}))})}
+    const history=developmentHistory({...inputs,trainingGroup,...sources,
+      sessions:sessions.map(s=>({...s,personal_details:{focus:s.focus}}))})
+    // History spans the whole career. The reserve already includes weeks
+    // before the last training save. Use the same window as the shop.
+    if(totals){
+      const {state,week}=trainingWeeks({...inputs,since:stored.week||since})
+      history.balances=homeBalances(trainingView(state,week,totals[profileId],revision))
+    }
+    return {development:history}
   }
   const context=trainingWeeks(inputs)
   const {next,...response}=trainingAction({...context,points:totals[profileId],revision},body,Date.now(),randomUUID())

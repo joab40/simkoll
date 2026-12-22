@@ -203,6 +203,9 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
   assert.deepEqual(progress.now,{real:{gym:33,land:50,sprint:25,distance:0,technique:0},played:{}})
   assert.equal(progress.areas.swim.earned,25)
   assert.equal(progress.month,null)
+  assert.equal(progress.balances,undefined)
+  const home=async()=> (await call({...development,home:true,points:8000,coins:9000})).data.development.balances
+  assert.deepEqual(await home(),{points:1000,coins:1000,gifts:0,energy:{swim:25,strength:33,dryland:50}})
   assert.deepEqual(rows.get(a),beforeRead)
   const buy={action:'gear',mode:'rope',tier:1,revision:0,coins:9000}
   assert.equal((await call({...buy,tier:2})).code,400)
@@ -221,6 +224,7 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
   const afterReplay=(await call(development)).data.development
   assert.deepEqual(afterReplay.now.played,{rope:55})
   assert.deepEqual(afterReplay.week.played,{rope:0})
+  assert.deepEqual(await home(),{points:1000,coins:925,gifts:0,energy:{swim:25,strength:33,dryland:0}})
   assert.deepEqual(rows.get(a).training_state.history.recent,{[monday]:{rope:55}})
   expected.gainz={rope:55}
   assert.deepEqual((await call()).data.player,expected)
@@ -335,6 +339,7 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
     assert.equal(result.code,200)
     assert.equal(result.data.center.coins,1600)
     assert.equal(result.data.center.points,1000)
+    assert.deepEqual(await home(),{points:1000,coins:1600,gifts:600,energy:{swim:25,strength:33,dryland:25}})
     const shop=await call({action:'gear',mode:'rope',tier:1,revision:result.data.center.revision,giftCoins:5000})
     assert.equal(shop.data.center.coins,1525)
     assert.deepEqual((await call()).data.player,{...player,gainz:{rope:25}})

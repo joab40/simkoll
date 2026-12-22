@@ -1,0 +1,15 @@
+import { xpPerLevel } from './legends-graphics/development.js'
+
+// A receipt is only a display hint for this career. All balances, spending
+// and XP come from the game, never from the browser's last receipt.
+export function rewardReceipt(now,balances) {
+  return {points:balances.points,gifts:balances.gifts,training:now.training,xp:now.xp}
+}
+
+export function rewardChanges(current,previous) {
+  const keys=Object.keys(current)
+  if(!previous || keys.some(k=>!Number.isSafeInteger(previous[k]) || previous[k]<0))return null
+  const gains=Object.fromEntries(keys.map(k=>[k,Math.max(0,current[k]-previous[k])]))
+  const level=1+Math.floor(current.xp/xpPerLevel)
+  return {...gains,levelUp:level>1+Math.floor(previous.xp/xpPerLevel)}
+}

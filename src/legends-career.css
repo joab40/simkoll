@@ -152,7 +152,8 @@
 .sc-game [role=alert] { color: #ffcdaf; font-size: 14px; }
 .sc-game .sc-error { padding: 12px; background: #461f29; display: grid; gap: 8px; border-radius: 12px; }
 
-.sc-screen-home, .sc-screen-team .sc-sub { display: grid; grid-template-rows: auto 1fr; }
+.sc-screen-home { grid-template-rows:auto auto 1fr; grid-template-columns:minmax(0,1fr) }
+.sc-screen-team .sc-sub { display: grid; grid-template-rows: auto 1fr; }
 .sc-top { display: flex; align-items: center; justify-content: space-between; padding: 14px var(--pad); gap: 8px; background: linear-gradient(#001127da, transparent); }
 .sc-top b { font-style: italic; letter-spacing: -.03em; text-shadow: 0 3px 0 #041630; font-size: clamp(17px,2.4cqw,25px); font-weight: 950; }
 .sc-top em { color: var(--gold); }
@@ -195,6 +196,13 @@
   .sc-team-intro { gap: 24px; }
   .sc-begin { gap: 20px; }
   .sc-home, .sc-studio { grid-template-columns: minmax(0,1fr); align-content: start; padding: 10px var(--pad) 24px; gap: 12px; }
+  /* The reward row changes height. Keep the deck anchored to the swimmer. */
+  .sc-scene.sc-screen-home { background:linear-gradient(155deg,#0b3558,#03172f 32%) }
+  .sc-screen-home .sc-athlete { position:relative; isolation:isolate }
+  .sc-screen-home .sc-athlete::before {
+    content:""; position:absolute; inset:-10px calc(-1 * var(--pad)) -12px; z-index:-1;
+    background:linear-gradient(#041931,transparent 23%,#01172f16 70%,#03172f 99%),var(--arena) center 68% / cover;
+  }
   .sc-panel { width: min(100%,520px); margin-inline: auto; gap: 11px; padding: 16px; border-radius: 17px; }
   .sc-id { display: flex; gap: 10px; align-items: center; padding: 6px 12px; margin-top: 6px; }
   .sc-id span { flex: none; font-size: 13px; }

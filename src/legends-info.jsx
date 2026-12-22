@@ -1,4 +1,5 @@
 import React, { useState } from 'react'
+import LegendsFaq from './legends-faq.jsx'
 import './legends-info.css'
 
 const principles = [
@@ -63,6 +64,7 @@ export default function LegendsInfo() {
         <p>Båda har nått halva sitt veckomål. Simning, styrka och landträning ger var för sig högst 100 energi per vecka.</p>
       </section>
     </div>
+    <LegendsFaq />
     <footer>
       <div>
         <span>Fråga gruppen</span>

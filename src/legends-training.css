@@ -50,9 +50,7 @@
 .tc-track { height:8px; border-radius:12px; background:#264c70; overflow:hidden }
 .tc-track i { display:block; height:100%; border-radius:inherit; background:linear-gradient(90deg,#28a7f0,var(--glow,var(--cyan))) }
 .tc-foot { align-items:flex-start }
-.tc-foot details { flex:1 1 270px; margin:0; border:0; padding:10px 2px; color:var(--cyan); font-size:14px }
-.tc-foot summary { cursor:pointer; font-weight:700 }
-.tc-foot details p { margin:9px 0 0; max-width:65ch }
+.tc-foot .legends-faq { flex:1 1 320px; min-width:0 }
 .tc-setup { display:grid; grid-template-columns:minmax(0,1.3fr) minmax(325px,1fr); align-items:center; gap:clamp(14px,3cqw,36px) }
 .tc-preview { display:grid; gap:12px; min-width:0 }
 .tc-preview>canvas,.tc-live canvas { width:100%; border:1px solid #4196c2; border-radius:16px; box-shadow:0 8px 28px #0004 }

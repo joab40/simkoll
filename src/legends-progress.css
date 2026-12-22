@@ -3,16 +3,13 @@
   background:linear-gradient(112deg,#0b4676,#062446 55%,#083754); border-color:#4bc7ea;
   box-shadow:inset 0 1px 9px #20c9ff30,0 5px 16px #04132859;
 }
-.lp-open small,.lp-mini {display:block; font-size:12px; color:var(--pale)}
+.lp-open small {display:block; font-size:12px; color:var(--pale)}
 .lp-open > b {color:var(--cyan);font-size:21px}
 .lp-open > span:nth-child(2) {margin-right:auto; font-size:17px}
-.lp-mini {white-space:nowrap; text-align:right}
 .sc-screen-home .sc-stage {height:clamp(355px,46cqw,540px)}
 @container career (max-width:740px) {
   .sc-screen-home .sc-stage {height:clamp(190px,33dvh,310px)}
 }
-.lp-mini i {display:block;height:6px;border-radius:4px;background:#011936;margin-top:4px}
-.lp-mini i i {background:var(--cyan)}
 .lp-crest {
   --badge:polygon(50% 0,97% 16%,90% 72%,50% 100%,10% 72%,3% 16%);
   position:relative;display:grid;place-items:center;isolation:isolate;flex:none;
@@ -140,7 +137,6 @@
   .lp-controls label {font-size:13px}
 }
 @container career (max-width:380px) {
-  .lp-mini {display:none}
   .sc-game .lp-period button:not(.sl-race-button) {font-size:12px}
   .sc-game .lp-body > .lp-heading button:not(.sl-race-button) {padding:5px;font-size:12px}
   .sc-game .lp-body h2 {font-size:21px}

@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { careerProgress, disciplines, ranks, skills, trainingXp, xpPerLevel } from './legends-graphics/development.js'
 import { useComparisonClock, useComparisonFigure } from './legends-comparison.js'
-import { demoDevelopment } from './legends-demo.js'
-import { exercises } from '../shared/legends-training.js'
+import { demoDevelopment, readDemoTraining } from './legends-demo.js'
+import { exercises, homeBalances } from '../shared/legends-training.js'
 import { drills } from '../shared/legends-academy.js'
 import './legends-progress.css'
 
@@ -26,7 +26,7 @@ function Icon({id}){
 
 // A read is independent of wardrobe saves, in-flight rounds and coin purchases.
 // Discard stale reads on leave or reset. Refresh when returning from training.
-export function useCareerProgress({screen,player,recordId,demo,save,onRevoked}){
+export function useCareerProgress({screen,player,recordId,demo,demoKey,save,onRevoked}){
   const [history,setHistory]=useState(null)
   const [error,setError]=useState('')
   const [request,reload]=useState(0)
@@ -45,7 +45,7 @@ export function useCareerProgress({screen,player,recordId,demo,save,onRevoked}){
     let current=true
     setLoading(true)
     setError('')
-    api.current.save({action:'development',gameId}).then(data=>{
+    api.current.save({action:'development',gameId,home:true}).then(data=>{
       if(!current)return
       if(!data.development?.now)throw new Error()
       setHistory(data.development)
@@ -57,12 +57,14 @@ export function useCareerProgress({screen,player,recordId,demo,save,onRevoked}){
     }).finally(()=>{if(current)setLoading(false)})
     return ()=>{current=false}
   },[visible,request,gameId,demo,recordId])
-  const data=useMemo(()=>demo?demoDevelopment(player?.gainz):history,[demo,player?.gainz,history])
+  const data=useMemo(()=>demo
+    ? demoDevelopment(player?.gainz,readDemoTraining(demoKey && demoKey+'-training')?.state)
+    : history,[demo,demoKey,player,history])
   const now=useMemo(()=>data?careerProgress(data.now):null,[data])
-  function played(gainz){
+  function played(center){
     // TrainingCenter returns confirmed lifetime totals after a round. Use
     // them immediately when the player opens the editor from the shop.
-    if(!demo)setHistory(prev=>prev && {...prev,now:{...prev.now,played:gainz}})
+    if(!demo)setHistory(prev=>prev && {...prev,balances:homeBalances(center),now:{...prev.now,played:center.gainz}})
   }
   function toggle(){
     try{localStorage.setItem(preference,show?'1':'0')}catch{ /* Session only. */ }
@@ -71,18 +73,8 @@ export function useCareerProgress({screen,player,recordId,demo,save,onRevoked}){
   return {data,now,show,toggle,error,loading,played,display:show && now?now:origin,refresh:()=>reload(n=>n+1)}
 }
 
-function Crest({level}){
+export function Crest({level}){
   return <span className="lp-crest" aria-hidden="true"><b>{level}</b></span>
-}
-export function ProgressLink({progress,open}){
-  const {now,error}=progress
-  return <button className="lp-open" type="button" onClick={open}>
-    {now?<Crest level={now.level}/>:<Icon id="trend"/>}
-    <span>Min utveckling<small>{error?'Visa detaljer':now?now.rank+' · Nivå '+now.level:'Mina pass och framsteg'}</small></span>
-    {now && !error && <span className="lp-mini">{now.xp%xpPerLevel} / {xpPerLevel} XP
-      <i><i style={{width:100*(now.xp%xpPerLevel)/xpPerLevel+'%'}}/></i></span>}
-    <b>→</b>
-  </button>
 }
 
 function Swimmer({clock,model,result,label}){

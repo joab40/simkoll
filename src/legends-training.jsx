@@ -7,7 +7,8 @@ import { trainingArtist } from './legends-graphics/index.js'
 import { gameXp } from './legends-graphics/development.js'
 import { Sprite, face } from './legends-wardrobe.jsx'
 import { wearProduct } from '../shared/legends-outfit.js'
-import { demoGainz, demoWeek, readDemoTraining } from './legends-demo.js'
+import { demoGainz, demoPoints, demoWeek, readDemoTraining } from './legends-demo.js'
+import LegendsFaq from './legends-faq.jsx'
 import './legends-training.css'
 
 function DemoCenter(key) {
@@ -15,7 +16,7 @@ function DemoCenter(key) {
   const week=demoWeek
   let state=saved?.state||{week:'test',gainz:demoGainz},revision=saved?.revision||0
   return body=>{
-    const {next,...response}=trainingAction({state,revision,week,points:1000},body,Date.now(),String(revision+1))
+    const {next,...response}=trainingAction({state,revision,week,points:demoPoints},body,Date.now(),String(revision+1))
     if(next){
       state=next;revision++
       try {if(key)localStorage.setItem(key,JSON.stringify({state,revision}))}catch { /* session only */ }
@@ -243,11 +244,7 @@ export default function TrainingCenter({player,playingModel=player.model,showPro
       <button type="button" className="gear-open" disabled={pending} onClick={()=>setShop('swim')}>
         Materialshoppen <span>Utrustning och tillbehör →</span>
       </button>
-      <div className="tc-foot"><details><summary>Hur fungerar energi och mynt?</summary>
-        <p>Registrerade pass i Min träning fyller upp till 100 energi per område och vecka. Två av fyra pass ger 50 energi. Oanvänd energi sparas.</p>
-        <p>Du kan spela fritt även under lediga veckor. Välj upp till 100 energi per omgång. Du får 1 Gainz per använd energi, även när du missar. Hoppar du över ett försök sparas den delen av energin. Vid 100 Gainz går övningen upp en nivå.</p>
-        <p>Varje nivåpoäng i Simkoll ger ett spelmynt. Köp påverkar bara spelsaldot. Grundutrustningen gäller för hela området. Välj ett tillbehör per övning i Materialshoppen.</p>
-      </details><button type="button" onClick={start}>Startträning · 25 m →</button></div>
+      <div className="tc-foot"><LegendsFaq/><button type="button" onClick={start}>Startträning · 25 m →</button></div>
     </>}
     {area&&!shop&&!game&&<div className="tc-setup">
       <div className="tc-preview">

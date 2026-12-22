@@ -1,0 +1,57 @@
+.legends-faq {
+  --lf-accent:#066667;
+  --lf-title:#102e39;
+  --lf-line:#cae3df;
+  --lf-panel:#e8f7f3;
+  container:legends-faq / inline-size;
+  background:#fff;
+  border:1px solid var(--lf-line);
+  border-radius:16px;
+  color:#36545c;
+  text-align:left;
+  font-size:15px;
+  line-height:1.5;
+}
+.legends-info > .legends-faq { margin:0 clamp(15px,3.8cqw,50px) 24px }
+.sc-game .legends-faq {
+  --lf-accent:var(--cyan);
+  --lf-title:#fff;
+  --lf-line:#285478;
+  --lf-panel:#10365b;
+  background:#061e39;
+  color:#d5eaff;
+}
+.legends-faq summary {
+  display:flex;
+  align-items:center;
+  gap:10px;
+  padding:11px 16px;
+  min-height:48px;
+  cursor:pointer;
+  color:var(--lf-accent);
+  font-weight:800;
+  list-style:none;
+  line-height:1.35;
+}
+.legends-faq summary::-webkit-details-marker { display:none }
+.legends-faq summary:focus-visible { outline:2px solid currentColor; outline-offset:-3px; border-radius:14px }
+.legends-faq summary span {
+  display:grid; place-items:center; flex:none;
+  width:26px; height:26px; border:1px solid currentColor; border-radius:50%;
+}
+.legends-faq summary::after {
+  content:""; flex:none; margin:0 4px 4px auto; width:8px; height:8px;
+  border:solid currentColor; border-width:0 2px 2px 0; transform:rotate(45deg);
+}
+.legends-faq[open] summary::after { transform:rotate(225deg); margin-block:4px 0 }
+.legends-faq .lf-example { margin:0 10px; padding:14px; border-radius:10px; background:var(--lf-panel) }
+.legends-faq .lf-example strong { color:var(--gold,var(--lf-accent)) }
+.legends-faq .lf-example p,.legends-faq dd { margin:4px 0 0; color:inherit; text-wrap:pretty }
+.legends-faq dl { display:grid; column-gap:26px; margin:0; padding:0 clamp(16px,3cqw,24px) 5px }
+.legends-faq dl > div { padding:15px 0; border-top:1px solid var(--lf-line) }
+.legends-faq dl > div:first-child { border:0 }
+.legends-faq dt { color:var(--lf-title); font-weight:800; font-size:16px }
+@container legends-faq (min-width:660px) {
+  .legends-faq dl { grid-template-columns:1fr 1fr }
+  .legends-faq dl > div:nth-child(2) { border:0 }
+}

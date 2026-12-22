@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { trainingWeeks } from '../server/legends-training.js'
 import { level, roundRules, shotPoints, stations, trainingAction, trainingView } from '../shared/legends-training.js'
+import { stationFor, stationGainz, product } from '../shared/legends-shop.js'
+import { careerProgress } from '../src/legends-graphics/development.js'
 
 const since='2026-12-14'
 const swim=[{start_date:since,target_sessions_per_week:4,active:true}]
@@ -31,6 +33,23 @@ test('Energy is tied to completed slots and separate weekly goals, capped and di
     const paused=trainingWeeks({...source,...params})
     for(const {id} of stations)assert.equal(paused.week[id].earned,0)
   }
+})
+
+test('FAQ examples match a shop purchase, a full turn round and the two types of level',()=>{
+  const base=setup()
+  const real={technique:base.week.swim.earned}
+  assert.equal(careerProgress({real}).xp,10)
+  assert.equal(product('dryland-1').name,'Speed Rope')
+  const bought=apply(base,act(base,{action:'gear',product:'dryland-1'}))
+  assert.equal(view(bought).coins,925)
+  assert.equal(view(bought).points,1000)
+  const begun=apply(bought,act(bought,{...start,mode:'turn',limit:25}))
+  const {center}=act(begun,{...finish,moves:Array(6).fill(2156)},16000)
+  assert.equal(center.gainz.turn,25)
+  assert.equal(careerProgress({real,played:center.gainz}).xp,25)
+  const gainz={rope:60,jump:40}
+  assert.equal(level(gainz.rope),1)
+  assert.equal(level(stationGainz({gainz},stationFor('rope'))),2)
 })
 
 test('Unspent energy rolls over once through rest weeks, using previous savings first',()=>{

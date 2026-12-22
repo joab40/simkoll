@@ -54,8 +54,17 @@ export function trainingView(state,week,points,revision) {
     const available=Math.max(0,row.earned-(state.spent?.[id]||0))
     return [id,{...row, reserve, energy:available+reserve}]
   }))
-  return { revision, week:state.week, areas, owned, coins:Math.max(0,points+(state.giftCoins||0)-(state.cost||0)), points,
+  const gifts=state.giftCoins||0
+  return { revision, week:state.week, areas, owned, coins:Math.max(0,points+gifts-(state.cost||0)), points, gifts,
     bests:state.bests||{}, gainz:state.gainz||{}, records:state.records||{}, kits:state.kits||{}, extras:state.extras||{} }
+}
+
+// Only send the balances needed on the player's home screen. Lifetime points
+// and coach grants stay separate so a purchase cannot hide a new reward.
+export function homeBalances(center) {
+  const {points,coins,areas}=center
+  const energy=Object.fromEntries(stations.map(({id})=>[id,areas[id].energy]))
+  return {points,coins,energy,gifts:center.gifts}
 }
 
 // Same transitions for the local coach demo and the server. No balances, rewards,

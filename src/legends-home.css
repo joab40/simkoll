@@ -1,0 +1,95 @@
+.sl-home-overview {
+  margin-inline:var(--pad);
+  border:1px solid #399cce;
+  border-radius:18px;
+  background:linear-gradient(112deg,#0d3a66f7,#041a37fa 57%,#063253fa);
+  box-shadow:inset 0 1px 9px #20c9ff26,0 6px 18px #01102970;
+  font-variant-numeric:tabular-nums;
+}
+.sl-home-stats { display:grid; grid-template-columns:1.55fr .84fr 1.24fr; align-items:stretch; padding:5px }
+.sc-game .sl-home-stats button:not(.sl-race-button) {
+  position:relative; gap:clamp(8px,1.3cqw,18px); padding:10px clamp(8px,1.6cqw,22px);
+  border:none; background:none; text-align:left; color:white;
+}
+.sl-home-stats button + button::before {
+  content:""; position:absolute; left:0; height:62%; width:1px; background:#428aba8f;
+}
+.sl-home-stats small { display:block; font-size:13px; font-weight:650; color:var(--pale) }
+.sl-home-stats strong { display:block; font-size:clamp(21px,2.4cqw,28px); line-height:1.15; font-weight:900; letter-spacing:-.03em }
+.sl-home-progress .lp-crest { font-size:clamp(20px,2.4cqw,28px) }
+.sl-home-progress > span:last-child { flex:1; min-width:0 }
+.sl-home-line { display:flex; align-items:baseline; gap:4px; justify-content:space-between }
+.sl-home-line b { color:var(--cyan); font-size:clamp(15px,1.8cqw,19px); font-weight:850; white-space:nowrap }
+.sl-home-line strong span { color:var(--pale); font-size:14px; letter-spacing:0; font-weight:650 }
+.sl-home-line small:first-child { color:#fff }
+.sl-home-meter {
+  display:block; margin:6px 0; border-radius:8px; overflow:hidden; background:#011731;
+  box-shadow:0 1px 0 #4080a999;
+}
+.sl-home-meter i {
+  display:block; height:8px; border-radius:8px;
+  background:repeating-linear-gradient(118deg,transparent 0 14px,#ffffff40 14px 18px),linear-gradient(95deg,#149efb,#65ffea);
+  box-shadow:0 0 12px #00d9ffab;
+}
+.sl-home-coins i {
+  flex:none; display:grid; place-items:center; width:1.4em; height:1.4em; border-radius:50%;
+  font-size:clamp(22px,2.5cqw,30px); line-height:1; font-weight:1000; font-style:normal;
+  background:linear-gradient(135deg,#fff89f,#ffcf40 45%,#fff399 46%,#ffb415);
+  border:2px solid #fff3a8; box-shadow:inset 0 0 0 2px #fbaa20,0 3px #b3610e,0 0 18px #ffb41544;
+  color:#a15908; text-shadow:0 1px #fff0a8;
+}
+.sl-home-coins strong { color:var(--gold) }
+.sl-home-energy strong { color:#74ffdd }
+.sc-game .sl-home-energy svg:not(.sl-title svg, .sl-water svg) {
+  width:clamp(28px,3.8cqw,44px); height:auto; color:#74ffdd; filter:drop-shadow(0 0 8px #2cfcef70);
+}
+.sl-home-areas { display:grid; gap:2px; padding-left:1cqw; font-size:12px; color:var(--pale); font-weight:550 }
+.sl-home-areas span { display:flex; gap:10px; justify-content:space-between }
+.sl-home-areas b { color:white }
+.sl-home-reward,.sl-home-error {
+  display:flex; align-items:center; gap:12px; padding:5px 8px 5px 18px;
+  font-size:14px; background:linear-gradient(110deg,#124d65,#093754); color:#e4fffe;
+  border-radius:0 0 17px 17px; border-top:1px solid #32728b;
+}
+.sl-home-reward [role=status] { display:flex; flex-wrap:wrap; align-items:center; gap:4px 16px }
+.sl-home-reward strong { font-size:16px; color:#ffea89; font-weight:850 }
+.sl-home-star { position:relative; font-size:25px; color:var(--gold); text-shadow:0 2px #9a5706,0 0 14px #ffae00ad }
+.sl-home-star::after,.sl-home-star::before {
+  content:'✦'; position:absolute; top:-1px; right:-5px; font-size:12px; color:white; text-shadow:0 0 6px #fff;
+}
+.sl-home-star::before { top:auto; bottom:-1px; left:-4px; right:auto; font-size:10px }
+.sc-game .sl-home-reward button:not(.sl-race-button) {
+  flex:none; margin-left:auto; width:44px; padding:0; border:none; background:transparent; color:var(--pale); font-size:24px;
+}
+@media (hover:hover) {
+  .sc-game .sl-home-overview button:not(.sl-race-button):hover { background:#7ce6ff12 }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .sl-home-star { animation:sl-home-pop .55s ease-out }
+  .sl-home-star::after,.sl-home-star::before { animation:sl-home-shine .85s ease-in-out 2 }
+  .sl-home-star::before { animation-delay:.21s }
+  .sl-home-reward { animation:sl-home-sweep 1.4s ease-out; background-image:linear-gradient(113deg,#124d65 28%,#286c7d 42%,#124d65 54%,#093754 75%); background-size:250% 100%; background-position:100% 0 }
+}
+@keyframes sl-home-pop { 0% { transform:scale(.6) rotate(-35deg) } 60% { transform:scale(1.25) rotate(9deg) } }
+@keyframes sl-home-shine { 50% { transform:scale(1.6) rotate(60deg); color:#ffde5d } }
+@keyframes sl-home-sweep { from { background-position:0 0 } }
+@container career (max-width:760px) {
+  .sl-home-stats { grid-template-columns:1fr 1fr; padding:3px 6px }
+  .sl-home-stats .sl-home-progress { grid-column:1 / -1 }
+  .sl-home-stats .sl-home-coins::before,.sl-home-areas { display:none }
+  .sc-game .sl-home-stats button:not(.sl-race-button) { padding:7px; gap:10px }
+  .sl-home-stats .sl-home-progress::after { content:""; position:absolute; left:8px; bottom:0; right:8px; height:1px; background:#428aba8f }
+  .sl-home-stats small { font-size:12px }
+  .sl-home-meter { margin:4px 0 }
+  .sl-home-meter i { height:6px }
+  .sl-home-reward { padding:9px 3px 9px 12px; gap:10px; font-size:13px }
+  .sl-home-reward strong { width:100%; font-size:15px }
+  .sl-home-reward [role=status] { gap:3px 10px }
+}
+@container career (max-width:370px) {
+  .sl-home-line strong span { display:none }
+  .sl-home-line small:last-child { font-size:11px }
+  .sl-home-progress .lp-crest { font-size:16px }
+  .sl-home-stats strong { font-size:18px }
+  .sc-game .sl-home-stats button:not(.sl-race-button) { padding-inline:4px; gap:7px }
+}

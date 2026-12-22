@@ -10,7 +10,8 @@ import { changeSwimmer, kitChoice, selectKit, wearable } from '../shared/legends
 import LegendsRelay, { clearOldRelayProgress } from './legends-relay.jsx'
 import { favoriteBonus, medleyPracticeBonus, relayTime } from './legends-relay.js'
 import './legends-career.css'
-import MyProgress, { ProgressLink, useCareerProgress } from './legends-progress.jsx'
+import MyProgress, { useCareerProgress } from './legends-progress.jsx'
+import HomeOverview from './legends-home.jsx'
 import TrainingCenter from './legends-training.jsx'
 import { demoPlayerKey, readDemoTraining } from './legends-demo.js'
 import { deferredPanel } from './deferred-panel.jsx'
@@ -277,7 +278,6 @@ function HomeMenu({ player, go, edit, progress }) {
       </button>
     </Athlete>
     <div className="sc-dashboard">
-      <ProgressLink progress={progress} open={()=>go('progress')}/>
       <button className="lp-open sc-club-link" type="button" onClick={()=>go('club')}>
         <SymbolIcon name="team"/><span>Klubbrummet<small>Mitt lag, veckans lagkapp och KM</small></span><b>→</b>
       </button>
@@ -340,7 +340,8 @@ export default function LegendsCareer({ accountId, initialPlayer, save, closeGua
     try { localStorage.removeItem(teamKey) } catch { /* Local storage may be disabled. */ }
   }, [demo, legacy, accountId, initialPlayer, teamKey])
   const [screen,setScreen] = useState(player ? 'home' : 'splash')
-  const progress=useCareerProgress({screen,player,recordId,demo,save,onRevoked})
+  const progress=useCareerProgress({screen,player,recordId,demo,demoKey,save,onRevoked})
+  const lastRewards=useRef(null)
   const [draft,setDraft] = useState(null)
   const [step,setStep] = useState(0)
   const [busy,setBusy] = useState(false)
@@ -398,7 +399,7 @@ export default function LegendsCareer({ accountId, initialPlayer, save, closeGua
     const collection=data.center.owned.filter(id=>wearable(product(id)))
     const next={...player,...data.outfit,collection,gainz:data.center.gainz}
     setPlayer(next)
-    progress.played(next.gainz)
+    progress.played(data.center)
     if(demoKey){
       try{ localStorage.setItem(demoKey,JSON.stringify(next)) }
       catch{ setTemporaryDemo(true) }
@@ -446,6 +447,7 @@ export default function LegendsCareer({ accountId, initialPlayer, save, closeGua
     {demo && <div className="sc-demo">Tränartest · {temporaryDemo ? 'Gäller bara medan spelet är öppet' : 'Sparas bara i den här webbläsaren'}
       {player && !busy && <button type="button" onClick={() => {
         if (window.confirm('Starta om din lokala testfigur? Simmarnas konton påverkas inte.')) {
+          lastRewards.current=null
           try { if (demoKey) { localStorage.removeItem(demoKey); localStorage.removeItem(demoKey+'-training') } } catch { /* session only */ }
           setPlayer(null); go('splash')
         }
@@ -510,6 +512,7 @@ export default function LegendsCareer({ accountId, initialPlayer, save, closeGua
             <SymbolIcon name="water" />{options.pool[Number(outdoors)]} ⇄
           </button>
         </div>
+        <HomeOverview progress={progress} nickname={player.nickname} go={go} recordId={demo?null:recordId} lastRewards={lastRewards}/>
         <HomeMenu player={player} edit={edit} go={go} progress={progress}/>
       </>}
       {screen==='progress' && <MyProgress player={player} progress={progress} demo={demo}
