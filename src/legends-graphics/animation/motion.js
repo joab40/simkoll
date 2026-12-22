@@ -1,4 +1,4 @@
-import { handPose } from './hand.js'
+import { handPose, indexOffset } from './hand.js'
 import { proportions } from '../proportions.js'
 import { baseBuild } from '../nova/build.js'
 
@@ -21,8 +21,8 @@ export const clips = {
   wave: {
     title:'Hälsning', detail:'Vinkning med öppen hand', seconds:3, preview:.41, blinks:[.09,.74],
     keys:[rest,[.1,30,-15,-47,.2,0,-6,-5,2],[.2,38,61,38,.44,0,-10,0,4],
-      [.32,66,164,179,1,0,-18,6,6],[.42,70,181,207,1,0,-20,8,7],
-      [.52,65,161,137,1,0,-16,7,5],[.62,68,181,204,1,0,-18,6,6],
+      [.32,66,164,172,1,0,-18,6,6],[.42,70,181,194,1,0,-20,8,7],
+      [.52,65,161,149,1,0,-16,7,5],[.62,68,181,193,1,0,-18,6,6],
       [.71,61,158,158,.9,0,-14,5,4],[.86,32,31,43,.35,0,3,-4,-1],end],
   },
   cheer: {
@@ -70,13 +70,14 @@ function joint(from,side,angle,len) {
 // Rib cage, left/right shoulder offsets (the artwork is in three-quarter
 // view), upper arm and forearm, then two rest targets
 // (wrist x/y, optional palm angle). Omit the angle for a free hand.
-// Positions share the illustration's 1024 px space.
+// The last two anchors are on the upper outer rim, on the eyes and on
+// the forehead respectively, in the illustration's 1024 px space.
 export const rigs=[
-  {neck:[496,268],chest:[488,386],span:[115,145],armWidth:.87,lengths:[184,179],hands:[[380,648,-80],[698,789]],temple:[469,189]},
-  {neck:[498,207],chest:[510,332],span:[120,120],armWidth:1,lengths:[183,169],hands:[[337,617,-82],[639,617,-82]],temple:[534,127]},
-  {neck:[506,201],chest:[505,340],span:[135,136],armWidth:.86,lengths:[182,178],hands:[[343,726],[642,611,-76]],temple:[468,129]},
-  {neck:[492,202],chest:[504,345],span:[139,143],armWidth:.97,lengths:[184,175],hands:[[371,619,-69],[640,615,-72]],temple:[449,121]},
-  {neck:[510,220],chest:[501,368],span:[171,172],armWidth:1.14,lengths:[211,206],hands:[[247,778],[769,777]],temple:[507,143]},
+  {neck:[496,268],chest:[488,386],span:[115,145],armWidth:.87,lengths:[184,179],hands:[[380,648,-80],[698,789]],eyes:[483,168],brow:[484,102]},
+  {neck:[498,207],chest:[510,332],span:[120,120],armWidth:1,lengths:[183,169],hands:[[337,617,-82],[639,617,-82]],eyes:[516,106],brow:[506,43]},
+  {neck:[506,201],chest:[505,340],span:[135,136],armWidth:.86,lengths:[182,178],hands:[[343,726],[642,611,-76]],eyes:[493,104],brow:[504,48]},
+  {neck:[492,202],chest:[504,345],span:[139,143],armWidth:.97,lengths:[184,175],hands:[[371,619,-69],[640,615,-72]],eyes:[470,100],brow:[475,38]},
+  {neck:[510,220],chest:[501,368],span:[171,172],armWidth:1.14,lengths:[211,206],hands:[[247,778],[769,777]],eyes:[539,133],brow:[539,82]},
 ]
 
 function solve(shoulder,side,hx,hy,l1,l2) {
@@ -103,7 +104,7 @@ function reachFace(shoulder,side,wx,wy,l1,l2,t){
   }
   const along=(l1*l1-l2*l2+distance*distance)/(2*distance)
   const radius=Math.sqrt(Math.max(0,l1*l1-along*along))
-  const out=1-.13*t, down=t, forward=t*.19
+  const out=1+.2*t, down=t*.85, forward=t*.19
   const dot=x*out+y*down+z*forward
   const ox=out-x*dot,oy=down-y*dot,oz=forward-z*dot
   const r=radius/Math.hypot(ox,oy,oz)
@@ -126,7 +127,9 @@ export function poseAt(id,time,build=baseBuild,model={avatar:1}) {
   const adjusting=id==='glasses'
   const near=adjusting && model.avatar!==1?-1:1
   const touch=adjusting ? ease(clamp((t-.05)/.33))*ease(clamp((.97-t)/.35)) : 0
-  const nudge=adjusting && t>.37 && t<.61 ? ease(clamp((t-.37)/.11))*ease(clamp((.61-t)/.12)) : 0
+  // When the goggles hang on the jacket, brush the hair or cap instead.
+  const onHead=model.goggles && (model.suit!==3 || model.position)
+  const nudge=adjusting && onHead && t>.37 && t<.61 ? ease(clamp((t-.37)/.11))*ease(clamp((.61-t)/.12)) : 0
   const offset={x:dx*near||0,y:0-rise-4*breath}
   const chest={x:rig.chest[0]+offset.x,y:rig.chest[1]+offset.y}
   const stretch=both ? ease(clamp((upper-140)/53)) : 0
@@ -160,21 +163,24 @@ export function poseAt(id,time,build=baseBuild,model={avatar:1}) {
     if(active && touch){
       // A curved approach gives the elbow room to fold before the index
       // finger contacts the outer lens. Follow the head during the push.
-      const [tx,ty]=rig.temple
-      const lift=model.goggles && model.position?0:54
-      const wx=mix(wrist.x,tx+head.x-rig.neck[0]+side*78,touch)+side*105*Math.sin(Math.PI*touch)
-      const wy=mix(wrist.y,ty+head.y-rig.neck[1]+84-lift-nudge*8,touch)
+      const [tx,ty]=model.goggles && model.position?rig.eyes:rig.brow
+      const x=tx-rig.neck[0],y=ty-rig.neck[1]-nudge*8
+      const sin=Math.sin(head.tilt),cos=Math.cos(head.tilt)
+      const angle=-144*rad-side*head.tilt
+      const [px,py]=indexOffset(angle,rig.armWidth,onHead)
+      const wx=mix(wrist.x,head.x+x*cos-y*sin-side*px,touch)+side*105*Math.sin(Math.PI*touch)
+      const wy=mix(wrist.y,head.y+x*sin+y*cos-py,touch)
       const contact=reachFace(shoulder,side,wx,wy,l1,l2,touch)
       elbow=contact.elbow
       wrist=contact.wrist
       a=contact.a
       b=contact.b
-      hand=mix(restAngle,-151*rad,touch)
+      hand=mix(restAngle,angle,touch)
     }
     const relax=hanging?(1-free)*(active?1-touch:1):0
     const hipGrip=hanging?0:1-free
     const arm={hipGrip,side,shoulder,elbow,wrist,a,b,reach,hand,stretch,relax,width:rig.armWidth,
-      touch:active?touch:0,spread:active?spread:0,fist:active?fist:0}
+      touch:active?touch:0,pinch:active && onHead?touch:0,spread:active?spread:0,fist:active?fist:0}
     const palmPose=handPose(arm)
     // The guide follows the hand centre, shifting to the index at the lens.
     const [,ring,middle,point]=palmPose.fingers

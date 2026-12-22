@@ -90,6 +90,7 @@ function paintPose(c,actor,pose,id) {
   if(leo)collar(c,texture,pose,kit,art.skin)
   c.save()
   c.globalCompositeOperation='source-atop'
+  if(model.avatar===4)c.globalAlpha=.22
   c.fillStyle=dots
   c.fillRect(-120,-300,1260,1040)
   c.restore()

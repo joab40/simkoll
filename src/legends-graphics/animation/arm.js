@@ -1,3 +1,4 @@
+import { davidUpper, davidForearm, davidBicep, davidLower } from './david.js'
 import { paintHand } from './hand.js'
 import { wrist } from '../leo/render.js'
 import { at, fill, gradient, ink, line } from './ink.js'
@@ -5,11 +6,12 @@ import { at, fill, gradient, ink, line } from './ink.js'
 // The visible shoulder is a continuous contour from collarbone to elbow
 // and back to the armpit. Transform the torso landmarks into arm space:
 // an overhead reach exposes the underarm, never a rotating end cap.
-function shoulderContour(arm,pose,width,length,b,suit) {
+function shoulderContour(arm,pose,width,length,b,suit,david) {
   const {side,a,shoulder,reach}=arm
   const u=(shoulder.x-pose.chest.x)*side,v=shoulder.y-pose.chest.y
   const sin=Math.sin(a),cos=Math.cos(a)
   const point=(x,y)=>[(cos*(x-u)-sin*(y-v))/width,(sin*(x-u)+cos*(y-v))/length].join(' ')
+  if(david)return davidUpper(arm,pose,point,u,v)
   const lift=Math.max(0,Math.min(1,(a-1.42)/1.44))
   const tuck=Math.max(0,1-a/.72)
   const armpit=u-15-51*tuck+42*lift
@@ -33,11 +35,12 @@ function armPaths(arm,pose,width,length,model,frontOnly) {
   const size=pose.build.arms
   const b=49+size*9, f=38+size*5
   const jacket=model.suit===3
-  const lower=jacket?new Path2D('M-47 -14Q1 -68 50 -11L54 32L49 48L52 76L47 100L48 132L38 155L37 166H-36L-40 139L-48 131L-46 103L-56 68L-52 31Z'):
+  const david=model.avatar===4 && !jacket
+  const lower=david?davidForearm(size):jacket?new Path2D('M-47 -14Q1 -68 50 -11L54 32L49 48L52 76L47 100L48 132L38 155L37 166H-36L-40 139L-48 131L-46 103L-56 68L-52 31Z'):
     new Path2D(`M-34 -6 Q-25 -37 6 -34 Q37 -31 36 2
     C${f+6} 52 24 118 26 172 C26 203 -25 203 -25 172 C-23 120 -${f+15} 79 -34 -6Z`)
   if(frontOnly)return {lower}
-  if(model.suit!==2)return {...shoulderContour(arm,pose,width,length,jacket?61:b,model.suit),lower}
+  if(model.suit!==2)return {...shoulderContour(arm,pose,width,length,jacket?61:b,model.suit,david),lower}
   const sleeve=shoulderContour(arm,pose,width,length,b+9,2)
   const upper=new Path2D(`M-${b} 80 Q-${b+2} 138 -35 179 C-35 226 35 230 36 183 Q${b+6} 133 ${b} 80Z`)
   return {upper,lower,outer:upper,sleeve}
@@ -76,6 +79,8 @@ export function paintArm(c,arm,pose,kit,art,frontOnly=false) {
   const {shadow,mid,light,deep,rim}=tones
   const {shoulder,elbow,wrist:joint,side,a,b,hand:angle}=arm
   const jacket=model.suit===3
+  const david=model.avatar===4 && !jacket
+  const outline=david?tones.ink:ink
   const {width}=arm
   const l1=Math.hypot(elbow.x-shoulder.x,elbow.y-shoulder.y)
   const {upper,lower,outer,sleeve:shirt}=armPaths(arm,pose,width,l1/183,model,frontOnly)
@@ -87,14 +92,15 @@ export function paintArm(c,arm,pose,kit,art,frontOnly=false) {
   const humerus=part(shoulder,a,width,l1/183)
   const forearm=part(elbow,b,width,l2/169)
   const palm=part(joint,angle,width,1)
-  if(!frontOnly)humerus(()=>line(c,outer,ink,8))
+  if(!frontOnly)humerus(()=>line(c,outer,outline,david?7:8))
   forearm(()=>{
     if(frontOnly)c.clip(new Path2D('M-80 32H80V210H-80Z'))
-    line(c,lower,ink,10)
+    line(c,lower,outline,david?7:10)
   })
 
   if(!frontOnly)humerus(()=>{
     if(jacket)return jacketSleeve(c,upper,kit,false)
+    if(david)return davidBicep(c,upper,arm,tones)
     fill(c,upper,gradient(c,-53,93,55,59,shadow,mid,mid,light))
     c.save()
     c.clip(upper)
@@ -115,9 +121,10 @@ export function paintArm(c,arm,pose,kit,art,frontOnly=false) {
     if(model.suit===2)humerus(()=>sleeve(c,shirt,kit))
     return
   }
-  palm(()=>paintHand(c,arm,true,tones))
+  palm(()=>paintHand(c,arm,true,tones,outline))
   forearm(()=>{
     if(jacket)return jacketSleeve(c,lower,kit,true)
+    if(david)return davidLower(c,lower,arm,tones)
     fill(c,lower,gradient(c,-40,32,40,34,shadow,mid,mid,light))
     fill(c,'M30 2Q43 36 14 95L28 55L20 57Q31 34 30 2M-34 5Q-39 52 -21 85L-28 44Z',deep+'55')
     line(c,'M32 13Q36 24 32 41M31 49L29 54',rim,4)
@@ -128,6 +135,6 @@ export function paintArm(c,arm,pose,kit,art,frontOnly=false) {
       fill(c,'M-37 19Q-20 3 -8 0Q-26 1 -37 12M-34 10L-27 1L-30 13',deep)
     }
   })
-  palm(()=>paintHand(c,arm,false,tones))
+  palm(()=>paintHand(c,arm,false,tones,outline))
   forearm(()=>wrist(c,side>0?{...kit,band:0}:{...kit,watch:0},{watch:[0,137,0],band:[0,137,0]}))
 }

@@ -124,6 +124,20 @@ const brightness=[
   {shirt:240,shorts:65,trim:216,skin:255,hairColor:63,eyes:124},
   {shirt:144,shorts:34,trim:225,skin:202,hairColor:56,eyes:118},
 ]
+// Key colours of David's illustrated chest, from the deepest crease to
+// the narrow highlight. His articulated skin uses the same dye ramp as
+// the torso texture, including the unmodified colours of the original.
+const davidBase=['#130a08','#4d2717','#683417','#904f26','#c57339','#cf7c42','#e8a26c','#ffe9d5']
+export function davidTones(index){
+  if(index===presets[4].skin)return davidBase
+  const dye=ramp(skin[index][1],brightness[4].skin)
+  return davidBase.map((color,i)=>{
+    if(i===0||i===7)return color
+    const offset=3*parseInt(color.slice(1,3),16)
+    return '#'+Array.from(dye.subarray(offset,offset+3),v=>v.toString(16).padStart(2,'0')).join('')
+  })
+}
+
 // The ear shadows and the upper eyebrow in Leo's portrait have copper
 // midtones too. Keep those out of the dye mask even when the cap is off.
 function leoLocks(x,y) {

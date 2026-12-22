@@ -68,11 +68,14 @@ function centre(c,sheet,pose,art,kit){
   const band=david?
     `M${402+x} ${526+y}L${613+x} ${525+y}Q${627+x} 605 630 657Q529 685 404 653L${405+x} 588Z`:
     `M${405+x} ${484+y}H${603+x}L643 729Q510 738 379 728Z`
-  fill(c,band,david?gradient(c,403,570,630,570,shadow,mid,shadow):kit.shirt,5)
+  if(david){
+    fill(c,band,gradient(c,395,570,645,570,shadow,mid,mid,mid,shadow))
+    line(c,band,art.skin.ink,4)
+  }else fill(c,band,kit.shirt,5)
   c.save()
   c.translate(x,y)
   const cut=david?
-    'M358 299L384 255L433 217L441 176L468 183L497 225L544 251L568 245L644 283Q665 340 658 412L635 488L632 523L646 580L624 642Q501 668 408 640L385 577L386 541L363 492L378 426Q416 363 358 299Z':
+    'M347 298L384 255L433 217L441 176L468 183L497 225L544 251L568 245L646 287Q667 327 666 410L653 456L639 487L628 523L634 580L622 643Q501 689 406 644L394 595L394 559Q356 520 358 490L372 426Q420 353 347 298Z':
     'M402 265L407 218L446 190L450 168L492 213L518 220L550 200L589 237L570 269L633 294L648 363L632 454L620 544L633 635L650 740H364L384 653L392 567L366 450L365 352L356 305Z'
   c.clip(new Path2D(cut))
   c.drawImage(sheet,0,0)
@@ -81,8 +84,8 @@ function centre(c,sheet,pose,art,kit){
     c.save()
     c.translate(x,y)
     c.globalCompositeOperation='source-atop'
-    fill(c,'M357 309Q399 348 379 399L363 419Q375 382 341 362L367 368Q377 347 357 309ZM614 313Q656 342 649 408L668 381L650 383Q654 339 614 313Z',shadow+'70')
-    line(c,'M384 360Q382 396 363 411M642 350Q656 375 642 404',art.skin.deep+'ae',4)
+    fill(c,'M376 402Q391 388 412 360Q395 386 387 414L367 431ZM653 364Q675 388 666 421L658 443Q665 386 653 364Z',art.skin.deep+'90')
+    line(c,'M394 388Q383 410 374 428M661 388Q667 411 653 437',art.skin.ink+'c4',3.3)
     c.restore()
   }
 }

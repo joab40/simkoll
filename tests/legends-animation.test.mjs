@@ -4,6 +4,7 @@ import { presets, initial, options, defaultSize } from '../shared/legends-player
 import { proportions, fitSwimmer, gameDimensions, scaleAt } from '../src/legends-graphics/proportions.js'
 import { clips, fps, poseAt, rigs } from '../src/legends-graphics/animation/motion.js'
 import { baseBuild, programBuild, programs } from '../src/legends-graphics/nova/build.js'
+import { materials } from '../src/legends-graphics/nova/materials.js'
 
 const builds=[baseBuild,...Object.keys(programs).map(id=>programBuild(id,1200))]
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,(a.z??0)-(b.z??0))
@@ -108,19 +109,62 @@ test('All five registered athletes keep bone lengths and close every loop across
   }
 })
 
-test('Adjustment reaches the correct temple and the elbow bends towards the viewer',()=>{
-  for(const preset of presets)for(const position of [0,1]){
-    const model={...initial,...preset,goggles:1,position}
-    const {nudge,head,arms}=poseAt('glasses',.48,baseBuild,model)
+test('Index and thumb follow the outer eyecup through the push, with the other fingers clear',()=>{
+  for(const preset of presets)for(const position of [0,1])for(const t of [.38,.48,.55,.62]){
+    const model={...initial,...preset,suit:0,goggles:1,position}
+    const {nudge,head,arms}=poseAt('glasses',t,baseBuild,model)
     const arm=arms[model.avatar===1?1:0]
-    const {neck,temple}=rigs[model.avatar]
-    assert.equal(nudge,1)
+    const rig=rigs[model.avatar]
+    const [x,y]=position?rig.eyes:rig.brow
+    const [nx,ny]=rig.neck
+    const cos=Math.cos(head.tilt),sin=Math.sin(head.tilt)
+    if(t===.48)assert.equal(nudge,1)
     assert.ok(arm.elbow.z>0)
-    const [little,ring,middle,index]=arm.handPose.fingers
-    assert.ok(Math.max(little[3],ring[3])+25<Math.min(middle[3],index[3]))
     assert.ok((arm.elbow.x-head.x)*arm.side>100)
-    assert.ok(Math.abs(arm.tip.x-(head.x+temple[0]-neck[0]))<19)
-    assert.ok(Math.abs(arm.tip.y-(head.y+temple[1]-neck[1]-(position?0:54)))<16)
+    assert.equal(arm.pinch,1)
+    close(arm.tip.x,head.x+(x-nx)*cos-(y-ny-8*nudge)*sin)
+    close(arm.tip.y,head.y+(x-nx)*sin+(y-ny-8*nudge)*cos)
+    const {thumb,fingers,width,length}=arm.handPose
+    function pad(x,y){
+      const across=x*arm.width*width,along=y*length
+      return {x:arm.wrist.x+arm.side*(Math.sin(arm.hand)*along+Math.cos(arm.hand)*across),
+        y:arm.wrist.y+Math.cos(arm.hand)*along-Math.sin(arm.hand)*across}
+    }
+    const lower=pad(...thumb)
+    assert.ok(Math.abs(arm.tip.x-lower.x)<10)
+    assert.ok(lower.y-arm.tip.y>23 && lower.y-arm.tip.y<31)
+    for(const [,,fx,fy] of fingers.slice(0,3)){
+      assert.ok((pad(fx,fy).x-arm.tip.x)*arm.side>34)
+    }
+  }
+})
+
+test('An uncovered forehead gets a brushing gesture without a pinch or a moving lens',()=>{
+  for(const preset of presets)for(const gear of [{goggles:0},{suit:3,goggles:2,position:0}]){
+    const {arms,nudge}=poseAt('glasses',.48,baseBuild,{...initial,...preset,...gear})
+    assert.equal(nudge,0)
+    assert.ok(arms.some(a=>a.touch===1))
+    assert.ok(arms.every(a=>a.pinch===0))
+  }
+})
+
+test('Waving keeps a relaxed wrist and an arched fan of fingers',()=>{
+  for(const preset of presets)for(const t of [.32,.42,.52,.62]){
+    const arm=poseAt('wave',t,baseBuild,preset).arms[1]
+    const [little,ring,middle,index]=arm.handPose.fingers
+    assert.ok(Math.abs(arm.hand-arm.b)<Math.PI/10)
+    assert.ok(little[3]<ring[3] && ring[3]<middle[3] && index[3]<middle[3])
+    assert.ok(arm.handPose.thumb[0]>index[2]+15)
+  }
+})
+
+test('David keeps the illustrated contours and chest midtones across wardrobe skin choices',()=>{
+  const chest=['#f9caa8','#f1a169','#d27946','#c57339','#743f30']
+  for(const [skin,color] of chest.entries()){
+    const tones=materials({...initial,...presets[4],skin}).skin
+    assert.equal(tones.ink,'#130a08')
+    assert.equal(tones.mid,color)
+    assert.ok(tones.deep<tones.shadow && tones.shadow<tones.mid && tones.mid<tones.light)
   }
 })
 
