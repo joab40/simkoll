@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { drawCapPrint } from '../legends-graphics/caps.js'
 import { skin as tones, hair, eyes } from '../legends-graphics/materials.js'
 import { designFor } from '../../shared/legends-outfit.js'
@@ -39,10 +40,30 @@ function group(parent){
   parent.add(g)
   return g
 }
+// Rigid details move together with the head or palm. Batch their draw calls
+// before adding anything independently animated (mouth and teeth).
+function batchDetails(parent){
+  const parts=new Map()
+  for(const child of parent.children){
+    if(!child.isMesh)continue
+    if(!parts.has(child.material))parts.set(child.material,[])
+    parts.get(child.material).push(child)
+  }
+  for(const [mat,meshes] of parts){
+    if(meshes.length<2)continue
+    const geometry=mergeGeometries(meshes.map(child=>{
+      child.updateMatrix()
+      return child.geometry.clone().applyMatrix4(child.matrix)
+    }))
+    if(!geometry)continue
+    parent.remove(...meshes)
+    mesh(parent,geometry,mat)
+  }
+}
 // One immutable mesh geometry for all the eyes, hair and fingertips of
 // this swimmer. Transforms and materials stay independent.
-function ellipsoids(){
-  const sphere=new T.SphereGeometry(1,24,16)
+function ellipsoids(mobile){
+  const sphere=mobile?new T.SphereGeometry(1,12,8):new T.SphereGeometry(1,24,16)
   return (parent,mat,radii,center,rotation=[0,0,0])=>{
     const o=mesh(parent,sphere,mat)
     o.scale.set(...radii)
@@ -143,7 +164,7 @@ function hairstyle(head,model,ellipsoid){
     ellipsoid(head,material(shine),[.044,.012,.046],[.078,.075,0])
   }
 }
-function face(parent,model,skin,shade,ellipsoid){
+function face(parent,model,skin,shade,ellipsoid,mobile){
   const head=group(parent)
   head.scale.set(1.14,1.12,[1.06,1.12,1.08,1.09,1.16][model.avatar])
   const rim=material(0x071325),glass=material(0xffffff,0xcceeff),seal=material(0x9facbc)
@@ -193,6 +214,7 @@ function face(parent,model,skin,shade,ellipsoid){
   ellipsoid(head,skin,[.034,.018,.015],[-.022,-.099,0],[0,0,.41])
   ellipsoid(head,skin,[.012,.013,.018],[-.041,-.111,0])
   curve(head,shade,.003,[[-.07,-.099,-.029],[-.078,-.103,0],[-.07,-.099,.029]])
+  if(mobile)batchDetails(head)
   const mouth=ellipsoid(head,material(0x421f23),[.008,.007,.026],[-.074,-.102,0])
   const teeth=ellipsoid(head,material(0xfff8ef),[.0028,.003,.017],[-.069,-.1085,0])
   return (pose)=>{
@@ -204,8 +226,8 @@ function face(parent,model,skin,shade,ellipsoid){
 
 // Parallel transport a radial frame down the limb, maintaining a stable
 // plane for the wrist and the five fingers even in full streamline.
-function limb(parent,mat,rows,width){
-  const update=surface(parent,mat,rows.length)
+function limb(parent,mat,rows,width,segments){
+  const update=surface(parent,mat,rows.length,segments)
   // Keep the frame of each ring for the life of the limb. The surface
   // copies each point into its position buffer before reading the next.
   const rings=rows.map(([t,r,ratio=1])=>({
@@ -288,7 +310,7 @@ function fabric(color,kit){
   return mat
 }
 
-export function makeAthlete(scene,p){
+export function makeAthlete(scene,p,mobile=false){
   const {model,build,width:size}=p
   const onePiece=p.avatar===0||p.avatar===2
   const kit=designFor(model)
@@ -320,15 +342,17 @@ export function makeAthlete(scene,p){
   }
   profile(torso,shorts,[[-.101,.065,.114],[-.049,.132,.178],[.01,.131,.173],[.09,.12,.158],[.119,.114,.152]])
   profile(torso,accent,[[.092,.122,.16],[.101,.12,.159]])
-  const ellipsoid=ellipsoids()
-  const moveHead=face(torso,model,skin,shade,ellipsoid)
+  const ellipsoid=ellipsoids(mobile)
+  const segments=mobile?12:22
+  const moveHead=face(torso,model,skin,shade,ellipsoid,mobile)
   const movers=[1,-1].map(side=>{
-    const moveArm=limb(torso,skin,armRows,size*(1+.11*(build?.arms??0)))
-    const moveLeg=limb(legs,skin,legRows,size*(1+.09*(build?.calves??0)))
+    const moveArm=limb(torso,skin,armRows,size*(1+.11*(build?.arms??0)),segments)
+    const moveLeg=limb(legs,skin,legRows,size*(1+.09*(build?.calves??0)),segments)
     const thigh=size*(1+.095*(build?.thighs??0))
-    const suit=limb(legs,shorts,suitRows,thigh)
-    const stripe=limb(legs,accent,[[.733,.087],[.769,.084]],thigh)
+    const suit=limb(legs,shorts,suitRows,thigh,segments)
+    const stripe=limb(legs,accent,[[.733,.087],[.769,.084]],thigh,segments)
     const palm=hand(torso,skin,side,ellipsoid),toe=foot(legs,skin)
+    if(mobile)batchDetails(palm)
     const seam=group(legs)
     curve(seam,accent,.005,[[0,0,side*.1*thigh],[.106,-.027,side*.109*thigh],[.25,.004,side*.1*thigh],[.337,.012,side*.083*thigh]])
     return ({arm,leg})=>{
@@ -342,8 +366,7 @@ export function makeAthlete(scene,p){
     }
   })
   torso.scale.setScalar(p.size);legs.scale.setScalar(p.size)
-  return time=>{
-    const pose=skeleton(p,time)
+  return (time,pose=skeleton(p,time))=>{
     torso.position.copy(pose.center);torso.quaternion.copy(pose.trunk)
     legs.position.copy(pose.center);legs.quaternion.copy(pose.lower)
     moveHead(pose)

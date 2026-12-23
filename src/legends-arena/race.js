@@ -154,6 +154,9 @@ export function lengthAt(p,t){
 // Use a single clock for the cuts so seeking always selects the same lane.
 export function cameraSwimmer(race,mode,t){
   const {swimmers,winner}=race
+  // An isolated relay replay still carries the full heat's winner and
+  // exchange schedule. Its camera must always follow the visible lane.
+  if(swimmers.length===1)return swimmers[0]
   const lane=mode==='tv'||mode==='under'&&race.clip?race.followLane:mode
   const picked=swimmers.find(p=>p.lane===lane)
   if(picked)return picked

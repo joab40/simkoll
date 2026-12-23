@@ -8,7 +8,7 @@ import { mountViewport } from './legends-arena/viewport.js'
 import { clipStart, clipEnd, clipPosition, clipFrame, relayAnalysis, seconds, exchangeQuestion } from './legends-arena/relay.js'
 import './legends-relay-review.css'
 
-function Camera({team,race,change,position,compare}){
+function Camera({team,race,change,position,compare,frameTime}){
   const canvas=useRef(null)
   const engine=useRef(null)
   const [failed,setFailed]=useState(false)
@@ -26,7 +26,7 @@ function Camera({team,race,change,position,compare}){
     }
   },[race,team,attempt])
   useLayoutEffect(()=>{
-    engine.current?.render(stamp/100,team.lane)
+    engine.current?.render(stamp/100,team.lane,frameTime.current)
   },[stamp,race,team,attempt])
   return <div className="lr-movie" style={{'--lr-accent':clubColors[team.color]}}>
     <canvas key={attempt} ref={canvas} aria-label={team.name+' · '+change.incoming.name+' till '+change.outgoing.name}/>
@@ -58,6 +58,7 @@ export function Clip({race,views,selection}){
   // null shows a still at the wall. Play starts with the approach unless
   // the user has scrubbed or explicitly selected a particular moment.
   const cursor=useRef(null)
+  const frameTime=useRef(0)
   const compare=views.length>1
   // Rewind without recreating the WebGL contexts when switching legs.
   useLayoutEffect(()=>{
@@ -66,21 +67,26 @@ export function Clip({race,views,selection}){
     setPosition(0)
   },[selection])
   function seek(t){
+    frameTime.current=0
     cursor.current=t
     setPosition(t)
     setPlaying(false)
   }
   function replay(){
+    frameTime.current=0
     cursor.current=clipStart
     setPosition(clipStart)
     setPlaying(true)
   }
   useEffect(()=>{
     if(!playing)return
-    let frame,start
+    let frame,start,previous
     const origin=cursor.current
     function tick(now){
       start??=now
+      // Both cameras use the same real frame duration, independent of slow motion.
+      frameTime.current=now-(previous??now)
+      previous=now
       const next=clipPosition(origin,now-start,speed,stop)
       cursor.current=next.position
       setPosition(next.position)
@@ -91,13 +97,14 @@ export function Clip({race,views,selection}){
     document.addEventListener('visibilitychange',hide)
     frame=requestAnimationFrame(tick)
     return ()=>{
+      frameTime.current=0
       cancelAnimationFrame(frame)
       document.removeEventListener('visibilitychange',hide)
     }
   },[playing,speed,stop])
   return <section className={'lr-clip'+(compare?' lr-compare':'')} aria-label="Växlingsrepris">
     <div className="lr-cameras">{views.map(({team,change,race:pool=race,key})=>
-      <Camera key={key??team.lane} race={pool} {...{team,change,position,compare}}/>)}</div>
+      <Camera key={key??team.lane} race={pool} {...{team,change,position,compare,frameTime}}/>)}</div>
     <div className="lr-console">
       {compare&&<p>Växling {views[0].change.outgoing.number-1} · Repriserna är synkade vid väggkontakten.</p>}
       <div className="lr-readouts">{views.map(({team,change,key})=>

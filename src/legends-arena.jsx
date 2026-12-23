@@ -1,7 +1,7 @@
 import { RelayHistory,HistoryContext } from './legends-history-entry.jsx'
 import { studioHistory } from './legends-history-demo.js'
 import { resultKey } from '../shared/legends-relay-history.js'
-import React, { useContext, useEffect, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { eventChoices, eventLabel, kmTime } from '../shared/legends-km-engine.js'
 import { clubColors } from '../shared/legends-club.js'
 import { strokeName } from '../shared/legends-player.js'
@@ -26,6 +26,20 @@ function Icon({name}) {
   </svg>
 }
 
+// The race clock advances every frame. Lane cards change only at a split,
+// a takeover, a camera switch or the finish.
+const Lane=React.memo(function Lane({p,current,label,result,selected,switchTo,relay}){
+  return <button type="button" className="ar-lane" aria-pressed={selected}
+    style={p.legs?{'--team':clubColors[p.color]}:undefined}
+    aria-label={'Följ '+p.name+' på bana '+p.lane} title={selected?'Till TV-kameran':'Följ '+p.name}
+    onClick={()=>switchTo(selected?'tv':p.lane)}>
+    <span className="ar-portrait"><Illustration model={current.model} view="face"/><i>{p.lane}</i></span>
+    <span className="ar-id"><strong>{p.name}</strong>
+      <span>{relay&&<b>{current.number}/4</b>}<span>{label}</span>{result!=null&&<b>{kmTime(result)}</b>}</span>
+    </span>
+  </button>
+})
+
 function Lanes({time,race,camera,switchTo}){
   return <div className={'ar-lanes'+(race.swimmers.length>5?' ar-many':'')} aria-label={race.relay?'Följ ett lag':'Följ en simmare'}>
     {race.swimmers.map(p=>{
@@ -38,15 +52,7 @@ function Lanes({time,race,camera,switchTo}){
       const label=done?(race.partial?'I mål':place+' · Mål'):race.relay?current.name:time<0?'Bana '+p.lane:
         !i?'Reaktion':i*p.pool+' m'
       const result=done?p.total:race.relay?null:i?Math.round(p.marks[i-1]*100):local>=p.reaction?p.reactions[0]:null
-      return <button type="button" className="ar-lane" key={p.lane} aria-pressed={selected}
-        style={race.relay?{'--team':clubColors[p.color]}:undefined}
-        aria-label={'Följ '+p.name+' på bana '+p.lane} title={selected?'Till TV-kameran':'Följ '+p.name}
-        onClick={()=>switchTo(selected?'tv':p.lane)}>
-        <span className="ar-portrait"><Illustration model={current.model} view="face"/><i>{p.lane}</i></span>
-        <span className="ar-id"><strong>{p.name}</strong>
-          <span>{race.relay&&!done&&<b>{current.number}/4</b>}<span>{label}</span>{result!=null&&<b>{kmTime(result)}</b>}</span>
-        </span>
-      </button>
+      return <Lane key={p.lane} {...{p,current,label,result,selected,switchTo}} relay={race.relay&&!done}/>
     })}
   </div>
 }
@@ -256,7 +262,12 @@ function Player({race,initialLane='tv',onFollow,autoplay=false,bookmark}) {
     if(!playing||failed||!engine.current)return
     let id,previous
     function tick(now){
-      const dt=previous===undefined?0:now-previous
+      if(previous===undefined){
+        previous=now
+        id=requestAnimationFrame(tick)
+        return
+      }
+      const dt=now-previous
       previous=now
       const t=Math.min(end,frame.current.time+speed*dt/1000)
       if(!engine.current?.render(t,frame.current.camera,dt))return
@@ -280,12 +291,12 @@ function Player({race,initialLane='tv',onFollow,autoplay=false,bookmark}) {
     if(poster||time>=end)seek(from,true)
     else setPlaying(v=>!v)
   }
-  function switchTo(id){
+  const switchTo=useCallback(id=>{
     frame.current.camera=id
     setCamera(id)
     if(typeof id==='number')onFollow?.(id)
     engine.current?.render(frame.current.time,id)
-  }
+  },[onFollow])
 
   const follow=cameraSwimmer(race,camera,time)
   const local=laneTime(race,follow,time)

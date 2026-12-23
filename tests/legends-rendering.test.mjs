@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Group, Scene } from 'three'
 import { mountViewport } from '../src/legends-arena/viewport.js'
+import { arenaResolution } from '../src/legends-arena/quality.js'
 import { rippleMap } from '../src/legends-arena/procedural.js'
 import { spray } from '../src/legends-arena/water.js'
 import { studio, swimmers } from '../src/legends-arena/race.js'
@@ -96,6 +97,64 @@ test('parallel replays share the water pixels but release their own textures',()
   assert.equal(disposed,false)
   b.dispose()
   assert.equal(disposed,true)
+})
+
+test('mobile resolution reacts to sustained slow frames and recovers gradually',()=>{
+  const resolution=arenaResolution(true)
+  const next=elapsed=>resolution(360,240,3,elapsed)
+  const start=next(0)
+  // A shader compilation stall followed by normal frames is not sustained load.
+  next(325)
+  for(let i=0;i<16;i++)assert.deepEqual(next(16),start)
+  for(let i=0;i<9;i++)next(210)
+  const reduced=next(0)
+  assert.ok(reduced.width<start.width)
+  assert.ok(reduced.width>=360*.95)
+  for(const ms of [0,0,5000,0])assert.deepEqual(next(ms),reduced)
+  for(let i=0;i<60;i++)assert.deepEqual(next(16),reduced)
+  for(let i=0;i<150;i++)next(16)
+  assert.ok(next(0).width>reduced.width)
+  for(let i=0;i<600;i++)next(16)
+  assert.ok(next(0).width<=360*1.5)
+})
+
+test('fullscreen and paired mobile replays have bounded independent pixel budgets',()=>{
+  const full=arenaResolution(true)
+  const pane=arenaResolution(true,true)
+  const px=({width,height})=>width*height
+  const single=full(1024,768,3)
+  const half=pane(1024,768,3)
+  assert.ok(px(single)<=521000)
+  assert.ok(px(half)<=261000)
+  assert.ok(px(half)<px(single))
+  assert.ok(Math.abs(half.width/half.height-4/3)<.01)
+  const rotated=full(375,250,3)
+  assert.deepEqual(rotated,arenaResolution(true)(375,250,3))
+  assert.equal(arenaResolution(true)(390,260,1).width,390)
+  assert.deepEqual(arenaResolution(false)(800,450,2),{width:1280,height:720})
+})
+
+test('mobile meshes preserve all five swimming poses while reducing draw calls and triangles',()=>{
+  for(const p of studio.swimmers){
+    const swimmer={...p,model:{...p.model,cap:0,goggles:0}}
+    function setup(mobile){
+      const root=new Group()
+      const move=makeAthlete(root,swimmer,mobile)
+      let meshes=0,triangles=0
+      root.traverse(obj=>{
+        if(!obj.isMesh)return
+        meshes++
+        triangles+=obj.geometry.index.count/3
+      })
+      return {move,meshes,triangles}
+    }
+    const phone=setup(true),regular=setup(false)
+    assert.ok(phone.meshes<regular.meshes)
+    assert.ok(phone.triangles<regular.triangles*.6)
+    for(const t of [-1,1.2,5,p.split,p.finish,2]){
+      assert.deepEqual(phone.move(t),regular.move(t))
+    }
+  }
 })
 
 test('spray skips idle frames and can be scrubbed backwards from the finish to the dive',()=>{

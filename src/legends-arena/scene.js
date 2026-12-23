@@ -1,8 +1,10 @@
 import * as T from 'three'
 import { ramp,mix,cameraSwimmer,exchangeAt,legAt,laneTime } from './race.js'
 import { makeAthlete } from './athlete.js'
+import { skeleton } from './skeleton.js'
 import { buildHall } from './hall.js'
 import { spray,waterPass } from './water.js'
+import { arenaResolution,mobileArena } from './quality.js'
 
 // TV follows the field at the start, then a close-up and the fastest
 // finish. A manual lane camera stays on that swimmer through every turn.
@@ -37,7 +39,10 @@ function direct(cam,poses,t,mode,race){
       const height=Math.max(width*1.32,long*.72/cam.aspect,6)
       frame(54,mid,height,middle+3,mid,0,middle)
     }else{
-      const height=Math.max(5.8,long*1.12,width*1.04/cam.aspect)
+      // Allow for swimmers standing above the surface at the edge of a
+      // landscape screen. Ease back down as the field dives into the pool.
+      const clearance=back?0:2.35*(1-ramp(t,-1.7,1.65))
+      const height=Math.max(5.8,long*1.12,width*1.04/cam.aspect+clearance)
       frame(54,mid+height*.31,height,middle,mid,0,middle)
     }
     tags=true
@@ -136,12 +141,13 @@ function direct(cam,poses,t,mode,race){
 // Only animate the swimmers visible around the wall. A lane shares its
 // particle buffer and wake across all four legs. Derive visibility from
 // the clock on every seek (including backwards and skipping whole legs).
-function laneActor(scene,p,pool){
-  const drops=p.ghost?null:spray(scene,p.lane,pool)
+function laneActor(scene,p,pool,mobile){
+  const drops=p.ghost?null:spray(scene,p.lane,pool,mobile)
   const actors=(p.legs??[p]).map(leg=>({leg}))
-  return (time,height)=>{
+  const bounds=new T.Sphere()
+  return (time,height,active,frustum)=>{
     const current=legAt(p,time)
-    let active
+    drops?.(active,time-current.start,height)
     for(const actor of actors){
       const {leg}=actor
       const local=time-leg.start
@@ -153,7 +159,7 @@ function laneActor(scene,p,pool){
       if(!actor.group){
         actor.group=new T.Group()
         scene.add(actor.group)
-        actor.move=makeAthlete(actor.group,leg)
+        actor.move=makeAthlete(actor.group,leg,mobile)
         if(leg.ghost){
           const seen=new Set()
           actor.group.traverse(({material})=>{
@@ -166,22 +172,24 @@ function laneActor(scene,p,pool){
           })
         }
       }
-      actor.group.visible=true
-      const pose=actor.move(local)
-      if(leg===current){
-        active=pose
-        drops?.(pose,local,height)
-      }
+      const pose=leg===current?active:skeleton(leg,local)
+      // Include the full reach of the arms. The clock, water and markers
+      // still use the current pose when the mesh is outside the camera.
+      actor.group.visible=!frustum||frustum.intersectsSphere(bounds.set(pose.center,1.7*pose.scale))
+      if(actor.group.visible)actor.move(local,pose)
     }
-    return active
   }
 }
 
 export function buildScene(canvas,onChange,race,markers){
   const {swimmers}=race
+  const mobile=mobileArena()
+  const resolution=arenaResolution(mobile,race.review)
   const renderer=new T.WebGLRenderer({canvas,alpha:false,antialias:false,powerPreference:'high-performance'})
   const scene=new T.Scene()
   const camera=new T.PerspectiveCamera(38,1,.045,100)
+  const frustum=mobile?new T.Frustum():null
+  const projection=new T.Matrix4()
   let water,rigging,actors
   function dispose(){
     try{
@@ -195,38 +203,38 @@ export function buildScene(canvas,onChange,race,markers){
       })
       resources.forEach(r=>r.dispose())
     }finally{
+      // React may reuse this canvas for the next heat. Clear texture upload
+      // flags before Three initialises the next renderer on the same context.
+      if(!renderer.getContext().isContextLost())renderer.resetState()
       renderer.dispose()
     }
   }
   try{
-    water=waterPass(race)
-    rigging=buildHall(scene,onChange,race)
-    actors=swimmers.map(p=>laneActor(scene,p,race.pool))
+    water=waterPass(race,mobile)
+    rigging=buildHall(scene,onChange,race,mobile)
+    actors=swimmers.map(p=>laneActor(scene,p,race.pool,mobile))
   }catch(error){
     dispose()
     throw error
   }
-  let ratio=Math.min(1.6,window.devicePixelRatio||1)
-  let frames=0,avg=0
   return {
     render(time,view,elapsed){
-      // Reduce pixel cost on slower devices, keeping the race clock untouched.
-      if(elapsed>0&&elapsed<180){
-        avg+=elapsed
-        if(++frames===45){
-          if(avg/frames>30)ratio=Math.max(.7,ratio*.82)
-          else if(avg/frames<19)ratio=Math.min(ratio*1.08,window.devicePixelRatio,1.6)
-          avg=0;frames=0
-        }
-      }
       const w=canvas.clientWidth,h=canvas.clientHeight
       if(!w||!h)return
-      const scale=Math.min(ratio,1920/w,1152/h)
-      const width=Math.round(w*scale),height=Math.round(h*scale)
+      const {width,height}=resolution(w,h,window.devicePixelRatio,elapsed)
       if(canvas.width!==width||canvas.height!==height)renderer.setSize(width,height,false)
       camera.aspect=w/h
-      const poses=actors.map((actor,i)=>actor(laneTime(race,swimmers[i],time),height))
+      const times=swimmers.map(p=>laneTime(race,p,time))
+      const poses=swimmers.map((p,i)=>{
+        const leg=legAt(p,times[i])
+        return skeleton(leg,times[i]-leg.start)
+      })
       const show=direct(camera,poses,time,view,race)
+      if(frustum){
+        camera.updateMatrixWorld()
+        frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+      }
+      actors.forEach((draw,i)=>draw(times[i],height,poses[i],frustum))
       rigging(camera)
       water.render(renderer,scene,camera,time,poses)
       markers.forEach((el,i)=>{

@@ -9,6 +9,17 @@ import { newTeam } from '../shared/legends-club.js'
 const world=(point,rotation,center)=>point.clone().applyQuaternion(rotation).add(center)
 const near=(a,b,tol=1e-5)=>assert.ok(Math.abs(a-b)<tol,`${a} != ${b}`)
 
+test('a single relay replay keeps its visible team even when another lane wins the heat',()=>{
+  const heat=relayExample('medley',50,50)
+  const team=heat.swimmers.find(p=>p!==heat.winner)
+  const review={...heat,review:true,swimmers:[team]}
+  for(const view of ['wide','tv','under',team.lane]){
+    for(const time of [-1,heat.exchanges[0].start,heat.winner.finish]){
+      assert.equal(cameraSwimmer(review,view,time),team)
+    }
+  }
+})
+
 test('arena reuses KM reaction and split clocks for two fixed 50 m performances',()=>{
   assert.deepEqual(swimmers.map(p=>[p.lane,p.name]),[[4,'David'],[5,'Leo']])
   for(const p of swimmers){

@@ -55,7 +55,20 @@ function number(i){
   })
 }
 
-export function buildHall(scene,onChange,{pool,lanes}){
+// On a phone the rings are only a few pixels wide. Keep the 5 m end
+// markings and alternating floats on one textured cylinder per rope.
+function laneRope(pool){
+  return canvas(8,pool*8*8,(c,w,h)=>{
+    for(let i=0;i<h;i+=8){
+      c.fillStyle=i<320||i>=h-320?'#f42837':Math.floor(i/48)%2?'#ffc913':'#0657c7'
+      c.fillRect(0,i,w,8)
+      c.fillStyle='#06133491';c.fillRect(0,i,w,1)
+      c.fillStyle='#ffffff50';c.fillRect(0,i+3,w,2)
+    }
+  })
+}
+
+export function buildHall(scene,onChange,{pool,lanes},mobile=false){
   const mid=pool/2,edge=lanes*1.25
   const span=pool+11,sections=pool===50?4:2
   scene.background=new T.Color(0x9bdcff)
@@ -144,6 +157,10 @@ export function buildHall(scene,onChange,{pool,lanes}){
   for(let i=0;i<=lanes;i++){
     const z=edge-2.5*i
     box(navy,mid,.01,z,pool,.024,.024)
+    if(mobile){
+      instance('float',0xffffff,[mid,.025,z],[.082,pool,.082],[0,0,pi/2])
+      continue
+    }
     for(let j=0;j<pool*8;j++){
       const x=(j+.5)/8
       const color=j<40||j>=pool*8-40?0xf42837:Math.floor(j/6)%2?yellow:0x0657c7
@@ -166,6 +183,7 @@ export function buildHall(scene,onChange,{pool,lanes}){
     const geometry=id==='float'?new T.CylinderGeometry(1,1,1,12):
       id==='flag'?new T.ConeGeometry(.5,1,4):new T.BoxGeometry()
     const mat=id==='lamp'?new T.MeshBasicMaterial():new T.MeshPhongMaterial({shininess:30,specular:id==='float'?0x777777:0x171717})
+    if(mobile&&id==='float')mat.map=laneRope(pool)
     const inst=new T.InstancedMesh(geometry,mat,items.length)
     items.forEach(([color,m],i)=>{inst.setMatrixAt(i,m);inst.setColorAt(i,new T.Color(color))})
     scene.add(inst)

@@ -109,9 +109,9 @@ void main(){
   #include <colorspace_fragment>
 }`
 
-export function waterPass(race){
+export function waterPass(race,mobile=false){
   const scene=new T.Scene(),camera=new T.Camera()
-  const target=new T.WebGLRenderTarget(1,1,{depthTexture:new T.DepthTexture(1,1),samples:2})
+  const target=new T.WebGLRenderTarget(1,1,{depthTexture:new T.DepthTexture(1,1),samples:mobile?0:2})
   const ripples=rippleMap()
   const uniforms={
     frame:{value:target.texture},depth:{value:target.depthTexture},eye:{value:new T.Vector3()},
@@ -141,8 +141,9 @@ export function waterPass(race){
 
 // Deterministic ballistic spray and trailing bubbles. No stateful simulation
 // to drift when the coach pauses or scrubs back across the wall.
-export function spray(scene,lane,pool){
-  const count=1590,positions=new T.BufferAttribute(new Float32Array(count*3),3)
+export function spray(scene,lane,pool,mobile=false){
+  const count=mobile?795:1590,positions=new T.BufferAttribute(new Float32Array(count*3),3)
+  const handDrops=mobile?96:191,trailStart=mobile?418:836
   const random=randomSequence(53+lane)
   const drops=new Float64Array(count*6)
   for(let i=0;i<drops.length;i++)drops[i]=random()
@@ -184,7 +185,7 @@ export function spray(scene,lane,pool){
       const splash=diving&&dive>0&&dive<.65
       const a=splash?dive:age*.49
       const hand=hands[i%2]
-      const entry=i<191&&Math.abs(hand.y)<.105&&m.swim>.1
+      const entry=i<handDrops&&Math.abs(hand.y)<.105&&m.swim>.1
       const bubble=underwater&&!splash
       let x=m.x-dir*(.76+age*1.13),y=.011,z=m.z+(s-.5)*.37
       let speed=.55+2.03*u*u
@@ -200,11 +201,11 @@ export function spray(scene,lane,pool){
         speed=.25
       }else if(entry){
         x=hand.x-dir*a;z=hand.z
-      }else if(i>835&&m.swim>.18){
+      }else if(i>=trailStart&&m.swim>.18){
         x=m.x+dir*(.78-age*1.02)
         z=m.z+(s>.5?1:-1)*.201
         speed=.26+u*u*1.38
-      }else if(m.swim<.1||m.done>0||i<191){
+      }else if(m.swim<.1||m.done>0||i<handDrops){
         positions.setXYZ(i,0,-12,0);continue
       }
       x+=(s-.5)*a*1.3
