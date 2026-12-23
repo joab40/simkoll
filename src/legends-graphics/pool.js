@@ -35,7 +35,7 @@ function replayPose(run,t) {
   return underwaterPose(run.flight,run.angle,distance,smooth(swim*6),swim*Math.PI*7)
 }
 
-export function poolArtist(canvas,model,head={}){
+export function poolArtist(canvas,model,head={},technique){
   const look=athleteLook(model)
   const pushLength=240*look.dimensions.height
   const scale=sceneScale(canvas.clientWidth,W,window.devicePixelRatio)
@@ -121,6 +121,11 @@ export function poolArtist(canvas,model,head={}){
     // Measure the push from the hands with the feet against the wall.
     const offset=push?pushLength:0
     pose.x+=offset
+    if(technique){
+      // Keep entry and distance targets fixed for the timing drill.
+      if(divingNow)pose.angle-=technique.dive*Math.sin(air*Math.PI)*air
+      else pose.angle-=(push?technique.push:technique.line)*smooth(distance/.75)*(1-smooth(distance/3.5))
+    }
     const pan=Math.max(0,pose.x-435)
     c.clearRect(0,0,W,H)
     const closeup=preview&&!push
@@ -150,7 +155,7 @@ export function poolArtist(canvas,model,head={}){
     if(preview&&!push)trajectory()
     if(ghost&&!preview&&!reduced){
       c.save();c.globalAlpha=.35;c.translate(offset,27)
-      drawSideSwimmer(c,model,replayPose(ghost,time),head.current,look);c.restore()
+      drawSideSwimmer(c,model,replayPose(ghost,time),head.current,look,technique);c.restore()
     }
     if(!divingNow&&!reduced){
       for(let i=0;i<62;i++){
@@ -165,7 +170,7 @@ export function poolArtist(canvas,model,head={}){
     }
     c.save()
     if(preview){c.shadowColor=divingNow?'#e7ffff80':'#52fcff80';c.shadowBlur=5}
-    drawSideSwimmer(c,model,pose,head.current,look)
+    drawSideSwimmer(c,model,pose,head.current,look,technique)
     c.restore()
     if(!divingNow&&!push&&distance<2.8&&!reduced){
       const size=Math.sin(distance/2.8*Math.PI)

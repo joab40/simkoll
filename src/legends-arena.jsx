@@ -7,6 +7,7 @@ import { clubColors } from '../shared/legends-club.js'
 import { strokeName } from '../shared/legends-player.js'
 import { Illustration } from './legends-illustration.jsx'
 import { intro, duel, studio, relayExample, raceFromHeat, phaseAt, lengthAt, cameraSwimmer, legAt, exchangeAt, chaptersFor, laneTime } from './legends-arena/race.js'
+import { usePublished } from './legends-studio-context.js'
 import { buildScene } from './legends-arena/scene.js'
 import { mountViewport } from './legends-arena/viewport.js'
 import { Presentation, TeamPicker } from './legends-relay-intro.jsx'
@@ -112,6 +113,7 @@ function useScreen(root) {
 }
 
 export default function ArenaStudio({heat,clip}){
+  const techniques=usePublished('technique')?.value
   const [mode,setMode]=useState('Alla fem')
   const [pool,setPool]=useState(25)
   const [relay,setRelay]=useState({stroke:'medley',distance:50,relay:true})
@@ -120,9 +122,13 @@ export default function ArenaStudio({heat,clip}){
       const field=raceFromHeat(heat)
       return heat.trial?{...field,clip,followLane:4}:field
     }
-    if(mode==='Lagkapp')return relayExample(relay.stroke,relay.distance,pool)
-    return mode==='Alla fem'?studio:duel
-  },[heat,mode,pool,relay,clip])
+    const example=mode==='Lagkapp'?relayExample(relay.stroke,relay.distance,pool):mode==='Alla fem'?studio:duel
+    if(!techniques)return example
+    // Keep references between the camera, lane list and results intact.
+    const copy=structuredClone(example)
+    for(const lane of copy.swimmers)for(const p of lane.legs||[lane])p.techniques=techniques
+    return copy
+  },[heat,mode,pool,relay,clip,techniques])
   if(heat)return <RaceView race={race} heat={heat}/>
   const events=eventChoices(pool).filter(e=>e.relay)
   return <>

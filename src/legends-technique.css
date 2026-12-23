@@ -123,3 +123,30 @@
   .st .st-play svg { display:none }
   .st .st-play { min-width:52px }
 }
+.st .st-clips {grid-template-columns:repeat(3,minmax(0,1fr))}
+.st .ls-versions small {text-transform:none;letter-spacing:normal;color:#ffdd91}
+.st-demo,.st-key,.st-orbit {display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 18px;font-size:14px;color:#b9d1e8;border-bottom:1px solid var(--edge)}
+.st-demo button {color:var(--cyan);flex:none}
+.st-key {justify-content:center;gap:18px;font-weight:700;color:#52ffec}
+.st-key span:nth-child(2) {color:#ffcb58}
+.st-key span:last-child {color:#ff89df}
+.st-orbit label {flex:1;color:#c1ddfc;font-size:13px;margin:0}
+.st-orbit input {display:block}
+.st-stage[data-free=true] canvas {touch-action:none;cursor:grab}
+.st-stage :is(span,b),.st-stage::after {pointer-events:none}
+.st-stage[data-free=true] canvas:active {cursor:grabbing}
+.st-settings {gap:6px}
+.st-settings details {background:none;border:none;padding:0;border-top:1px solid var(--edge);margin:0;border-radius:0}
+.st-settings summary {cursor:pointer;padding:12px 0;font-weight:750;color:#e3f2ff;font-size:15px}
+.st-settings summary b,.st-settings label[data-changed=true] b {color:#ffdd7c}
+.st-settings label {margin:4px 0 8px}
+.st-settings button {min-height:35px}
+.st .st-tools {gap:7px}
+.st .st-tools button {padding-inline:7px;font-size:13px}
+.st .st-tools [role=group] {gap:4px}
+@container(max-width:620px){
+  .st-demo {justify-content:center}
+  .st-demo span {display:none}
+  .st .st-tools button {padding-inline:3px;font-size:12px}
+  .st .st-tools [role=group] {flex-wrap:wrap}
+}

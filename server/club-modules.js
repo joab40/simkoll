@@ -46,14 +46,19 @@ export function resolveClubModules(rows) {
 export async function loadClubSettings({ includeWebapp = false, includeLegendsBeta = false } = {}) {
   const keys = [...MODULE_SETTING_KEYS]
   if (includeWebapp) keys.push('webapp')
-  if (includeLegendsBeta) keys.push('swim_legends_beta')
+  if (includeLegendsBeta) keys.push('swim_legends_beta','swim_legends_technique','swim_legends_shop')
   const response = await supabaseRequest(`app_settings?setting_key=in.(${keys.join(',')})&select=setting_key,setting_value`)
   if (!response.ok) throw fail(503, 'Klubbens inställningar kunde inte hämtas. Försök igen.')
   const rows = await response.json()
+  const studio = Object.fromEntries(['technique','shop'].flatMap(kind=>{
+    const item=rows.find(row=>row.setting_key==='swim_legends_'+kind)?.setting_value
+    return item?.revision&&item.value?[[kind,item]]:[]
+  }))
   const beta = includeLegendsBeta && rows.find(row => row.setting_key === 'swim_legends_beta')?.setting_value
   return {
     modules: resolveClubModules(rows),
     ...(includeLegendsBeta && {
+      ...(Object.keys(studio).length && {studio}),
       betaGroupId: trainingGroupId(beta?.groupId),
       betaProfileIds: Array.isArray(beta?.profileIds) && beta.groupId === null ? beta.profileIds : [],
     }),

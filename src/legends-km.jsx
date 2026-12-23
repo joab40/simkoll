@@ -1,5 +1,6 @@
 import { HistoryContext,HistoryEntry } from './legends-history-entry.jsx'
 import React,{useCallback,useEffect,useRef,useState} from 'react'
+import { usePublished } from './legends-studio-context.js'
 import { apiRequest } from './api-request.js'
 import { deferredPanel } from './deferred-panel.jsx'
 import { legendsUrl } from './swim-legends.jsx'
@@ -93,7 +94,8 @@ function Desk({coach,code,save,player,profiles=[],demo,guard,switchMode,series})
   const [error,setError]=useState('')
   const [note,setNote]=useState('')
   const [busy,setBusy]=useState(false)
-  const [session]=useState(()=>demo?exampleKm(player):null)
+  const techniques=usePublished('technique')?.value
+  const [session]=useState(()=>demo?exampleKm(player,techniques):null)
   const alive=useRef(false),lock=useRef(false),top=useRef(null)
   const meet=data?.meet
   function leave(){

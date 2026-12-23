@@ -68,10 +68,11 @@ const editions = {
 export function wearable(item) {
   return !!item && Object.hasOwn(editions,item.icon)
 }
+export const editionFor=item=>editions[item.icon]?.[Number(item.id.split('-')[1])]
 export function wearProduct(model,item) {
   if(!wearable(item)) return model
   const tier=Number(item.id.split('-')[1])
-  const choice=editions[item.icon][tier]
+  const choice=editionFor(item)
   switch(item.icon) {
     case 'swim': return {...model,goggles:choice,position:tier===4?0:1}
     case 'cap': return {...model,cap:choice}

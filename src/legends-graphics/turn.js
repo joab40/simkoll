@@ -1,3 +1,4 @@
+import { standardTechnique } from '../../shared/legends-technique.js'
 import { drawCapPrint } from './caps.js'
 import { lensColor } from './materials.js'
 import { drawLimb } from './limb.js'
@@ -10,10 +11,10 @@ function ease(t,a,b){
 // Top view in the short timing drill. Project the roll onto the lane
 // axis, so the swimmer's legs pass over the head without sweeping across
 // the lane. The kick ends at the same wall as the next push-off starts.
-export function turnPose(f){
+export function turnPose(f,settings=standardTechnique){
   const flip=ease(f,.86,.992)
   const angle=Math.PI*flip
-  const curl=Math.sin(angle)
+  const curl=Math.sin(angle)*settings.tuck/85
   const facing=Math.cos(angle)
   const chest=21*facing
   const head=chest+15*Math.cos(angle+.8*curl)
@@ -22,7 +23,7 @@ export function turnPose(f){
   return {flip,curl,facing,chest,head,knee,ankle}
 }
 
-export function turnArtist(c,model,look){
+export function turnArtist(c,model,look,settings=standardTechnique){
   const {body:[shade,skin,light],palette,onePiece,breadth}=look
   const [,dark,shorts,trim]=palette.shorts
   const back=onePiece?palette.cloth[2]:skin
@@ -86,7 +87,7 @@ export function turnArtist(c,model,look){
     c.stroke()
   }
   return f=>{
-    const {curl,facing,chest,head,knee,ankle}=turnPose(f)
+    const {curl,facing,chest,head,knee,ankle}=turnPose(f,settings)
     const swim=ease(f,.05,.17)*(1-ease(f,.73,.855))
     const push=1-ease(f,.05,.17),stack=ease(f,.92,.995)
     const extend=push+stack
@@ -95,16 +96,16 @@ export function turnArtist(c,model,look){
     for(const s of [-1,1]){
       const phase=f*Math.PI*6+(s>0?0:Math.PI)
       const ex=chest+16*(reach+swim*Math.cos(phase))
-      const wx=ex+16*(reach+swim*Math.cos(phase-.65))
+      const wx=ex+16*(reach+swim*Math.cos(phase-.65*settings.elbow/100))
       const ey=s*(width+6+swim*(5+6*Math.sin(phase))+curl*8-extend*12)
-      const wy=s*(width+2+swim*7-extend*13)
+      const wy=s*(width+2+swim*(7+settings.entry*.35)-extend*13)
       drawLimb(c,[chest,width*s],[ex,ey],[wx,wy],[5.3,3.8,2.4],look.body)
       oval(skin,wx,wy,5,2.9)
     }
     function legs(){
       for(const s of [-1,1]){
         const ky=s*(7+4*curl)
-        const ay=s*8+swim*2.7*Math.sin(f*45)
+        const ay=s*8+swim*2.7*settings.legs/100*Math.sin(f*45)
         drawLimb(c,[0,6*s],[knee,ky],[ankle,ay],[6.9,5.2,3],look.body)
         line(skin,5,ankle,ay,ankle-6*facing,ay)
         line(dark,14,0,6*s,.87*knee,ky)

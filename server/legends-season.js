@@ -30,7 +30,7 @@ export async function publishedRounds(scope){
   return list.flatMap(s=>s.rounds.flatMap((r,i)=>r.published?[seasonMeet(s,i)]:[]))
 }
 
-export async function seasons({body,groups,people,me,coach,read,latestTeams}){
+export async function seasons({studio,body,groups,people,me,coach,read,latestTeams}){
   const {action}=body
   const replay=action==='km-get'
   const [,id,index]=replay?body.id.match(/^season-([a-f0-9-]+)-(\d{1,2})$/)||[]:[null,body.id]
@@ -82,6 +82,9 @@ export async function seasons({body,groups,people,me,coach,read,latestTeams}){
   const present=s=>({...data,off,weekly,breaks:s.status==='draft'?dates:undefined,season:seasonView(s,people,coach)})
   if(action==='km-season-get')return present(current)
   const changes=seasonChange(current,body,{coach,groups,me,people,off,today})
+  if(action==='km-season-run'&&studio?.technique)changes.rounds.forEach((round,i)=>{
+    if(!current.rounds[i]?.result&&round.result)for(const heat of round.result.heats)heat.techniqueRevision=studio.technique.revision
+  })
   const [next]=await rows(await supabaseRequest(table+filter,{
     method:current?'PATCH':'POST',headers,body:JSON.stringify({...changes,revision:(current?.revision||0)+1,updated_at:new Date().toISOString()})
   }))

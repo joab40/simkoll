@@ -83,7 +83,19 @@ function arm(m,side,shoulder,toWorld,local){
   const pose=track(u,strokes[m.stroke])
   const lineUp=!m.legacy
   function direction(i){
-    const stroke=vec(...pose.slice(i,i+3)).normalize()
+    const stroke=vec(...pose.slice(i,i+3))
+    const s=m.settings
+    const recovery=ramp(u,.48,.62)*(1-ramp(u,.78,.96))
+    if(m.stroke==='freestyle'){
+      stroke.y*=1+recovery*(s.elbow/100-1)
+      stroke.x+=(100-s.reach)*.022*ramp(u,.16,.28)*(1-ramp(u,.32,.44))
+    }else if(m.stroke==='backstroke'&&i===3){
+      stroke.x-=(100-s.straight)*.013*recovery
+    }else if(m.stroke==='breaststroke'){
+      if(stroke.z>0)stroke.z*=s.sweep/100
+    }else if(m.stroke==='butterfly')stroke.y*=1+recovery*(s.recovery/100-1)
+    stroke.z+=Math.cos(2*pi*u)**4*Math.max(0,stroke.x)*Math.sin(s.entry*pi/180)
+    stroke.normalize()
     const line=reach.clone()
     if(lineUp){
       // Guide the upper arms past the ears and converge at the wrists.
@@ -215,11 +227,13 @@ function arm(m,side,shoulder,toWorld,local){
 
 function leg(m,side,hip){
   const fly=m.stroke==='butterfly',breast=m.stroke==='breaststroke'
-  const beat=(fly?1.32:breast?0:side)*m.swim
+  const s=m.settings
+  const kicks=fly?mix(s.kickOne,s.kickTwo,.5-.5*Math.cos(2*pi*m.clock)):s.legs
+  const beat=(fly?1.32:breast?0:side)*m.swim*kicks/100
   const a=(fly?4:6)*pi*m.clock
   const underwater=m.pullout
   const recovery=breast && underwater>=0?ramp(underwater,.89,1.26)*(1-ramp(underwater,1.27,1.61)):0
-  const tuck=breast?ramp(Math.cos(2*pi*(m.clock-.53)),-.1,1)*m.swim+recovery:0
+  const tuck=breast?(ramp(Math.cos(2*pi*(m.clock-.53)),-.1,1)*m.swim+recovery)*s.heels/100:0
   const kick=breast && underwater>=0?ramp(underwater,0,.21)*(1-ramp(underwater,.36,.63)):0
   const thigh=1.3*m.fold+1.12*m.curl+.17*beat*Math.sin(a)+m.dolphin*.24*Math.sin(m.pulse-.82)+tuck*.59+
     (kick?kick*.26*Math.sin(underwater*10-1):0)
@@ -228,8 +242,8 @@ function leg(m,side,hip){
   const sweep=breast?ramp(Math.cos(2*pi*(m.clock-.666)),.12,1)*m.swim+
     (underwater>=0?ramp(underwater,1.09,1.37)*(1-ramp(underwater,1.37,1.65)):0):0
   const knee=hip.clone().add(polar(-.456,thigh).applyAxisAngle(Y,side*.28*tuck))
-  const ankle=knee.clone().add(polar(-.44,calf).applyAxisAngle(Y,side*.59*sweep))
-  const foot=polar(-1,calf+.09+.77*m.fold)
+  const ankle=knee.clone().add(polar(-.44,calf).applyAxisAngle(Y,side*.59*sweep*s.legs/100))
+  const foot=polar(-1,calf+.09+.77*m.fold).applyAxisAngle(Y,side*(s.feet-25)*pi/180*sweep)
   const plant=m.backStart?1-ramp(m.launch,.226,.48):1-ramp(m.launch,side>0?footRelease:.016,side>0?.41:.308)
   if(m.backStart&&plant>0){
     const angle=m.pitch*ramp(m.launch,0,.4)
@@ -283,7 +297,7 @@ export function skeleton(p,t){
   const lateral=m.stroke==='freestyle'?breathe:0
   const headRoll=crawl?.22*glance*(1-ramp(m.launch,-1,0))-m.lateral:.22*glance-.53*lateral
   const headRotation=rot(Y,.41*lateral)
-    .multiply(rot(Z,-flex+.72*breathe+.16*ramp(m.done,.05,.71)))
+    .multiply(rot(Z,-flex+m.settings.chin*m.swim*pi/180+.72*breathe+.16*ramp(m.done,.05,.71)))
     .multiply(rot(X,headRoll+.24*ramp(m.done,.52,1.18)))
   const head=vec(.631,.004+.012*m.swim).add(vec(.138,-.012).applyQuaternion(headRotation))
   head.lerp(vec(.762,.034),breathe)

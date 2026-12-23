@@ -1,3 +1,4 @@
+import { editStudio, replaySettings } from './legends-studio.js'
 import { claimInvite, personalInvites, readInvite, swimmerInvite } from './legends-invite.js'
 import { queueCategoryPush } from './web-push.js'
 import { supabaseRequest } from './supabase.js'
@@ -77,7 +78,7 @@ async function validateSwimmers(ids, setting, requiredGroup = null) {
   return { selected, trainingGroups }
 }
 
-async function coach(request, setting, betaGroupId, betaProfileIds) {
+async function coach(request, setting, betaGroupId, betaProfileIds, studio) {
   const actor = coachFromRequest(request)
   check(actor?.sub, 'Logga in med ditt tränarkonto.', 403)
   let calendar=true
@@ -87,14 +88,15 @@ async function coach(request, setting, betaGroupId, betaProfileIds) {
     check(actor.role === 'coach' && account?.navigation_assignment?.coach?.legends === true, 'Swim Legends är inte tilldelat ditt konto.', 403)
   }
   if (request.method==='POST' && typeof request.body?.action==='string' && request.body.action.startsWith('km-')) {
-    return championships({setting,betaGroupId,invited:betaProfileIds,body:request.body})
+    return replaySettings(await championships({setting,betaGroupId,invited:betaProfileIds,body:request.body,studio}),studio)
   }
+  if (request.method==='POST' && request.body?.action?.startsWith?.('studio-')) return editStudio(actor,request.body)
   if (request.query.club !== undefined) {
     const group=request.query.club
     check(typeof group==='string' && trainingGroupId(group)===group && moduleAllowsGroup(setting,group) &&
       (betaGroupId ? group===betaGroupId : betaProfileIds.length>0),'Välj en aktiv betagrupp.',403)
     const body=request.method==='GET'?{action:'club-open',offset:Number(request.query.offset||0)}:request.body||{}
-    return legendsClub({group,body,calendar,invited:betaGroupId?null:betaProfileIds})
+    return replaySettings(await legendsClub({group,body,calendar,invited:betaGroupId?null:betaProfileIds,studio}),studio)
   }
   if (request.query.tester !== undefined) {
     const id = request.query.tester
@@ -178,11 +180,11 @@ async function coach(request, setting, betaGroupId, betaProfileIds) {
     row.published ? readInvite(row.revision) : null,
     row.published ? personalInvites(row.revision) : [],
   ])
-  return { betaGroupId, betaProfileIds, invite, individualInvites, published: row.published, revision: row.revision, description: row.description || LEGENDS_INTRO,
+  return { ...(studio&&{studio}), betaGroupId, betaProfileIds, invite, individualInvites, published: row.published, revision: row.revision, description: row.description || LEGENDS_INTRO,
     groupIds: row.group_ids, images: row.images, results: tally, suggestions: feedback?.map(item => item.suggestion) ?? null }
 }
 
-async function swimmer(request, setting, betaGroupId, betaProfileIds) {
+async function swimmer(request, setting, betaGroupId, betaProfileIds, studio) {
   const profile = await getSessionProfile(request)
   check(profile?.terms_accepted_at && !profile.is_test_profile, 'Logga in med din simmarprofil.', 403)
   requireModule('legends', setting, profile.training_group)
@@ -197,14 +199,16 @@ async function swimmer(request, setting, betaGroupId, betaProfileIds) {
     check(beta, 'Betatestet är inte öppet för dig.', 403)
     if (voting && typeof request.body?.action==='string' && request.body.action.startsWith('km-')) {
       check(group&&request.query.player===profile.id,'Öppna spelet igen med rätt simmarprofil.',403)
-      return championships({setting,betaGroupId,invited:betaProfileIds,body:request.body,profile,group,filter:careerFilter(request.body.gameId)})
+      return replaySettings(await championships({setting,betaGroupId,invited:betaProfileIds,body:request.body,profile,group,filter:careerFilter(request.body.gameId)}),studio)
     }
     if (voting && typeof request.body?.action==='string' && request.body.action.startsWith('club-')) {
       check(request.query.player===profile.id,'Öppna spelet igen med rätt simmarprofil.',403)
       check(group,'Du behöver en träningsgrupp för Klubbrummet.')
-      return legendsClub({group,profile,body:request.body,filter:careerFilter(request.body.gameId),invited:betaGroupId?null:betaProfileIds})
+      return replaySettings(await legendsClub({group,profile,body:request.body,filter:careerFilter(request.body.gameId),invited:betaGroupId?null:betaProfileIds,studio}),studio)
     }
-    return legendsPlayer(request, profile.id, profile.training_group)
+    const game=await legendsPlayer(request, profile.id, profile.training_group,studio)
+    if(!voting&&studio)return {...game,studio}
+    return request.body?.action?.startsWith?.('trial-')?replaySettings(game,studio):game
   }
   if (!voting && request.query.studio === 'true') {
     check(beta, 'Betatestet är inte öppet för dig.', 403)
@@ -257,7 +261,7 @@ export async function swimLegends(request, role) {
     check(role === 'coach' && request.query.tester !== undefined, 'Endast behöriga tränare kan hantera betaspelare.', 403)
   }
   if (request.query.player !== undefined) check(role === 'swimmer', 'Logga in med din simmarprofil.', 403)
-  const { modules: { legends }, betaGroupId, betaProfileIds } = await loadClubSettings({ includeLegendsBeta:true })
+  const { modules: { legends }, betaGroupId, betaProfileIds, studio } = await loadClubSettings({ includeLegendsBeta:true })
   requireModule('legends', legends)
-  return role === 'coach' ? coach(request, legends, betaGroupId, betaProfileIds) : swimmer(request, legends, betaGroupId, betaProfileIds)
+  return role === 'coach' ? coach(request, legends, betaGroupId, betaProfileIds,studio) : swimmer(request, legends, betaGroupId, betaProfileIds,studio)
 }

@@ -1,5 +1,6 @@
 import React, { useId, useMemo, useRef, useState } from 'react'
 import { families, tiers } from '../shared/legends-shop.js'
+import { usePublished } from './legends-studio-context.js'
 import GearArt from './legends-shop-art.jsx'
 import {
   seasonWeeks, profiles, defaultPlan, liveRules, beforeSharedRules, previousRules, simulateSeason, exerciseFor, purchaseGap,
@@ -7,7 +8,7 @@ import {
 import './legends-balance.css'
 
 const initial = {profile:profiles[2], plan:defaultPlan, rules:beforeSharedRules, week:seasonWeeks, metric:'level'}
-const scenarios = [['Dagens regler',liveRules],['Separat energi',beforeSharedRules],['Före Materialshoppen 2.0',previousRules]]
+const scenarios = [['Dagens regler',liveRules],['Separat energi',beforeSharedRules],['Före Simbutiken',previousRules]]
 const metrics = {coins:'Mynt kvar', energy:'Energi', gainz:'Gainz', xp:'XP', level:'Nivå'}
 const kits = families.filter(f=>!f.mode)
 const number = new Intl.NumberFormat('sv-SE')
@@ -97,10 +98,11 @@ function Player({profile, plan, onProfile, onPlan}){
   </section>
 }
 
-function Rules({rules,onRules,onShow}){
-  const update = delta => onRules({...rules,...delta})
+function Rules({rules,onRules,onShow,current}){
+  const base=rules===liveRules?current:rules
+  const update = delta => onRules({...base,...delta})
   function edit(i,field,value){
-    update({gear:rules.gear.map((item,k)=>k===i?{...item,[field]:value}:item)})
+    update({gear:base.gear.map((item,k)=>k===i?{...item,[field]:value}:item)})
   }
   return <section className="bal-panel bal-rules">
     <div className="bal-head"><h3>Testregler</h3>{!scenarios.some(([,preset])=>preset===rules) && <span>Eget test</span>}</div>
@@ -110,7 +112,7 @@ function Rules({rules,onRules,onShow}){
     </div>
     <div className="bal-matrix">
       <span>Modell</span><span>Mynt</span><span>Bonus %</span><span>Nivåkrav</span>
-      {rules.gear.map(({label,cost,bonus,level},i)=><React.Fragment key={label}>
+      {base.gear.map(({label,cost,bonus,level},i)=><React.Fragment key={label}>
         <b style={{color:tiers[i+1].color}}>{label}</b>
         <Numeric compact label={'Pris för '+label} value={cost} onChange={n=>edit(i,'cost',n)}/>
         <Numeric compact label={'Bonus i procent för '+label} value={bonus} max={100} onChange={n=>edit(i,'bonus',n)}/>
@@ -261,7 +263,12 @@ export default function BalanceStudio({draft,onChange}){
   const state = draft || initial
   const {profile,plan,rules,week,metric} = state
   const kit = kits.find(k=>k.key===plan.area)
-  const runs = useMemo(()=>[liveRules,rules].map(r=>simulateSeason(profile,plan,r)),[profile,plan,rules])
+  const shop=usePublished('shop')
+  const current=useMemo(()=>!shop?liveRules:{...liveRules,gear:liveRules.gear.map((row,i)=>({
+    ...row,...shop.value.items[plan.area+'-'+(i+1)],
+  }))},[shop,plan.area])
+  const testRules=rules===liveRules?current:rules
+  const runs = useMemo(()=>[current,testRules].map(r=>simulateSeason(profile,plan,r)),[profile,plan,current,testRules])
   const change = delta => onChange({...state,...delta})
   const onProfile = player => change({profile:player})
   const showResults = delta => {
@@ -279,13 +286,13 @@ export default function BalanceStudio({draft,onChange}){
     <div className="bal-layout">
       <div className="bal-stack">
         <Player profile={profile} plan={plan} onProfile={onProfile} onPlan={delta=>change({plan:{...plan,...delta}})}/>
-        <Rules rules={rules} onRules={next=>change({rules:next})} onShow={()=>showResults({week:seasonWeeks})}/>
+        <Rules rules={rules} current={current} onRules={next=>change({rules:next})} onShow={()=>showResults({week:seasonWeeks})}/>
       </div>
       <div className="bal-stack">
         <Results chartRef={results} runs={runs} week={week} metric={metric} change={change}/>
         <Milestones runs={runs} kit={kit} onWeek={w=>showResults({week:w,metric:'coins'})}/>
       </div>
-      <Comparison profile={profile} plan={plan} rules={rules} onProfile={p=>showResults({profile:p})}/>
+      <Comparison profile={profile} plan={plan} rules={testRules} onProfile={p=>showResults({profile:p})}/>
     </div>
     <div className="bal-foot">
       Inställningarna finns kvar så länge du har Swim Legends öppet.

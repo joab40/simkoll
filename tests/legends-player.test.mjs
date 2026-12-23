@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
+import { defaultShop } from '../shared/legends-shop.js'
+import { defaultTechniques } from '../shared/legends-technique.js'
 import { customize, kitChoice } from '../shared/legends-outfit.js'
 import { avatarOrder, relayTeam, favoriteStrokes, saveOutfit, wearOutfit, initial, options, presets, validPlayerModel, nicknameForPlayer } from '../shared/legends-player.js'
 
@@ -67,7 +69,7 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
   const assistant=createCoachToken({id:b,role:'coach'})
   let granted=false, currentGameId, group='junior'
   let enabled=true,active=true,invites=[a,b],betaGroup=null,unavailable=false,accesses=0
-  const playerReads=[]
+  const playerReads=[],published=[]
   let profile=a,testProfile=false,terms=true
   const {stockholmDate}=await import('../server/profile-auth.js')
   const {planningMonday}=await import('../shared/weekly-planning.js')
@@ -83,6 +85,7 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
     if(table==='app_settings')return Response.json(enabled?[
       {setting_key:'module_swim_legends',setting_value:{scope:'groups',groupIds:['junior']}},
       {setting_key:'swim_legends_beta',setting_value:{groupId:betaGroup,profileIds:invites}},
+      ...published,
     ]:[])
     if(table==='coach_accounts')return Response.json([{id:url.searchParams.get('id').slice(3),navigation_assignment:{coach:{legends:granted}}}])
     if(table==='profiles' && url.searchParams.get('id')?.startsWith('in.')){
@@ -606,6 +609,33 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
     assert.equal(rows.get(a).training_revision,revision+2)
     assert.equal(rows.get(a).training_state.shopRefund,145)
     assert.equal(rows.get(a).revision,row.revision+1)
+  })
+
+  await t.test('opening, fitting and racing use the published club versions, never a request override',async()=>{
+    const shop={revision:21,value:structuredClone(defaultShop)}
+    shop.value.items['cap-3']={level:6,cost:425}
+    const technique={revision:4,value:defaultTechniques}
+    published.push({setting_key:'swim_legends_shop',setting_value:shop},{setting_key:'swim_legends_technique',setting_value:technique})
+    const {player,studio}=(await call()).data
+    assert.deepEqual(studio,{shop,technique})
+    const {center}=(await call({action:'center'})).data
+    assert.deepEqual(center.shop,shop)
+    const order={action:'gear',product:'cap-3',revision:center.revision,wearRevision:player.revision,
+      shopRevision:21,quotedPrice:315,shop:defaultShop}
+    assert.equal((await call(order)).code,400)
+    shop.value.items['cap-3'].level=5
+    shop.revision=22
+    assert.equal((await call(order)).code,409)
+    const {center:next,outfit}=(await call({...order,shopRevision:22})).data
+    assert.equal(next.coins,center.coins-315)
+    assert.equal(outfit.model.cap,5)
+    assert.equal(rows.get(a).training_state.shop,undefined)
+    const {revision}=(await call({action:'trial-open'})).data
+    const {active,techniqueVersions}=(await call({action:'trial-start',stroke:'freestyle',distance:50,pool:25,
+      revision,avatarRevision:outfit.revision,techniqueRevision:28})).data
+    assert.equal(active.techniqueRevision,4)
+    assert.deepEqual(techniqueVersions,{4:defaultTechniques})
+    assert.equal(rows.get(a).trial_state.active.techniques,undefined)
   })
 })
 

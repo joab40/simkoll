@@ -102,18 +102,21 @@ function boardView(board,people,me){
   if(!board || me && !board.published)return null
   const {revision,event,teams,published,swims}=board
   const ids=new Set(people.map(p=>p.id))
-  const splits={},started=[]
+  const splits={},started=[],techniqueRevisions={}
   const visible=teams.map((team,i)=>({...team,ids:team.ids.map((key,j)=>{
     if(!key)return null
-    const scores=(swims[key]||[]).flatMap(a=>a.time?[a.time]:[])
+    const best=swims[key]?.reduce((winner,a)=>a.time&&(!winner||a.time<winner.time)?a:winner,null)
     // A withdrawn or reset player cannot be identified via an old lineup.
     const id=ids.has(key)?key:'absent-'+i+'-'+j
-    if(scores.length || ids.has(key)&&swims[key]?.length)started.push(id)
-    if(scores.length)splits[id]=Math.min(...scores)
+    if(best || ids.has(key)&&swims[key]?.length)started.push(id)
+    if(best){
+      splits[id]=best.time
+      if(best.techniqueRevision)techniqueRevisions[id]=best.techniqueRevision
+    }
     return id
   })}))
   return {revision,event,published,locked:Object.keys(swims).length>0,simulated:!!board.simulated,teams:visible,splits,started,
-    attempts:me?(swims[me]||[]).map(a=>a.time??null):[]}
+    techniqueRevisions,attempts:me?(swims[me]||[]).map(a=>a.time??null):[]}
 }
 
 async function saveBoard(path,board,changes){
@@ -125,7 +128,7 @@ async function saveBoard(path,board,changes){
   return (await read(response))[0]||null
 }
 
-async function manage(path,board,people,group,week,body){
+async function manage(path,board,people,group,week,body,version){
   const {event,teams,action}=body
   const publish=action==='club-publish'
   check(week>=monday() && body.week===week && body.revision===(board?.revision||0))
@@ -151,7 +154,7 @@ async function manage(path,board,people,group,week,body){
   const simulated=body.simulated===true
   const swims={}
   if(publish&&simulated){
-    for(const [id,time] of Object.entries(simulateRelay(clean,event,people,week)))swims[id]=[{time}]
+    for(const [id,time] of Object.entries(simulateRelay(clean,event,people,week)))swims[id]=[{time,...version}]
   }
   const result=await saveBoard(path,board,{group_id:group,week_start:week,published:publish,event,teams:clean,simulated,swims})
   check(result)
@@ -160,7 +163,7 @@ async function manage(path,board,people,group,week,body){
 
 // The server owns the attempt number, challenge, bonus and result. A retry
 // reuses the pending start or the same receipt. Parallel legs merge via CAS.
-async function compete(path,initial,swimmer,week,body){
+async function compete(path,initial,swimmer,week,body,version){
   let board=initial
   for(let tries=0;tries<5;tries++){
     check(week===monday() && body.week===week && board?.published && !board.simulated)
@@ -174,7 +177,7 @@ async function compete(path,initial,swimmer,week,body){
       check(attempts.filter(a=>a.time).length===body.completed)
       if(last&&!last.time)return {board,round:last}
       check(attempts.length<maxAttempts,'Du har använt dina tre försök.')
-      round={token:randomUUID(),pace:randomInt(1080,1361),start:Date.now(),
+      round={...version,token:randomUUID(),pace:randomInt(1080,1361),start:Date.now(),
         bonus:relayBonus(swimmer.level,swimmer.model.favoriteStroke,board.event,spot.leg)}
       attempts.push(round)
     }else{
@@ -192,7 +195,7 @@ async function compete(path,initial,swimmer,week,body){
   check(false,'Flera simmare är i mål samtidigt. Försök igen.')
 }
 
-export async function legendsClub({group,invited,profile,filter,body,calendar=true}){
+export async function legendsClub({group,invited,profile,filter,body,calendar=true,studio}){
   const {action,offset=0}=body
   const coach=!profile
   check([-1,0,1].includes(offset) && (coach||offset!==1),'Ogiltig vecka.',400)
@@ -217,10 +220,11 @@ export async function legendsClub({group,invited,profile,filter,body,calendar=tr
   const [people,[current]]=await Promise.all([roster(group,invited,coach),get(path)])
   const swimmer=people.find(p=>p.id===me)
   check(coach||swimmer,'Du tillhör inte den här gruppen.',403)
+  const version=studio?.technique?{techniqueRevision:studio.technique.revision}:{}
   let board=current,round
-  if(coach && action!=='club-open')board=await manage(path,current,people,group,week,body)
+  if(coach && action!=='club-open')board=await manage(path,current,people,group,week,body,version)
   if(!coach && ['club-start','club-finish'].includes(action)){
-    const race=await compete(path,current,swimmer,week,body)
+    const race=await compete(path,current,swimmer,week,body,version)
     board=race.board
     round=race.round
   }

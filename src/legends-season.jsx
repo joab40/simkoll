@@ -1,4 +1,5 @@
 import React,{useCallback,useEffect,useRef,useState} from 'react'
+import { usePublished } from './legends-studio-context.js'
 import { apiRequest } from './api-request.js'
 import { legendsUrl } from './swim-legends.jsx'
 import { distribute,lineupProblem,newTeam } from '../shared/legends-club.js'
@@ -104,7 +105,8 @@ function Editor({draft,data,profiles,send,change,cancel}){
 }
 
 export default function SeasonDesk({code,coach=false,profiles=[],player,save,guard,series,demo,demoOnly,switchMode}){
-  const [session]=useState(()=>demo?exampleSeason(player):null)
+  const techniques=usePublished('technique')?.value
+  const [session]=useState(()=>demo?exampleSeason(player,techniques):null)
   const [data,setData]=useState(null)
   const [draft,setDraft]=useState(null)
   const [dirty,setDirty]=useState(false)

@@ -15,7 +15,7 @@ function historicalLane(result,{meet,people}){
     throw new Error('Laget är inte längre tillgängligt för repris. Uppdatera historiken.')
   }
   const lane={...row,swimmers:swimmers.flatMap(person=>Array(event.distance/meet.pool).fill(person))}
-  return raceFromHeat({lanes:[lane],event,pool:meet.pool,laneCount:meet.lanes,round:result.round})
+  return raceFromHeat({lanes:[lane],event,techniques:heat.techniques,pool:meet.pool,laneCount:meet.lanes,round:result.round})
 }
 
 export async function replayPair(request,a,b){

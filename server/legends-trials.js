@@ -20,7 +20,7 @@ async function competitions(key){
   return competitionBook(await response.json(),key)
 }
 
-export async function legendsTrials(profileId,group,body,gameFilter){
+export async function legendsTrials(profileId,group,body,gameFilter,techniqueRevision){
   const path='swim_legends_players?profile_id=eq.'+encodeURIComponent(profileId)+gameFilter
   const {action}=body
   // Compute the swimmer and the conditional write from the same player snapshot.
@@ -41,6 +41,7 @@ export async function legendsTrials(profileId,group,body,gameFilter){
       trainingContext(profileId,group,player,{development:true,balances:false})])
     const progress=careerProgress(development.now)
     const active=beginTrial(body,player.model,progress,{tests:state.tests,km},randomUUID(),Date.now())
+    if(techniqueRevision)active.techniqueRevision=techniqueRevision
     next={...state,active}
     extra={active,km,build:progress.build,growth:progress.growth}
     guard='&revision=eq.'+player.revision+'&training_revision=eq.'+player.training_revision

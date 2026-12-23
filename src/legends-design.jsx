@@ -154,8 +154,8 @@ function SavedLooks({model,update}){
 function Collection({model,update,collection}){
   const items=collection.map(product).filter(wearable)
   return <>
-    <p>{items.length?'Tryck på en pryl för att använda stilen. Du väljer träningsbonus i Materialshoppen.':
-      'Här hamnar dina köp som du kan ha på dig. Prova dem i Materialshoppen.'}</p>
+    <p>{items.length?'Tryck på en pryl för att använda stilen. Du väljer träningsbonus i Simbutiken.':
+      'Här hamnar dina köp som du kan ha på dig. Prova dem i Simbutiken.'}</p>
     <div className="kit-collection">
       {items.map(item=><button type="button" key={item.id} onClick={()=>update(wearProduct(model,item))}>
         <GearArt item={item}/>{item.name}

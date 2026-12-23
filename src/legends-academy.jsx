@@ -1,3 +1,4 @@
+import { usePublished } from './legends-studio-context.js'
 import { gamePortrait } from './legends-illustration.jsx'
 import React, { useLayoutEffect, useRef, useState } from 'react'
 import { drills } from '../shared/legends-academy.js'
@@ -19,14 +20,15 @@ const effects=[
 ]
 
 function Preview({model,mode}){
+  const technique=usePublished('technique')?.value.freestyle
   const scene=useRef(null)
   useLayoutEffect(()=>{
     const head={}
-    const draw=poolArtist(scene.current,model,head)
+    const draw=poolArtist(scene.current,model,head,technique)
     const preview={preview:true,...(mode==='glide'?{air:1,angle:0,push:true,flight:0,distance:.85}:{})}
     draw(preview)
     return gamePortrait(model,true,portrait=>{head.current=portrait;draw(preview)})
-  },[mode,model])
+  },[mode,model,technique])
   return <div className="sa-pool">
     <canvas ref={scene} aria-hidden="true"/>
     <span className="sa-badge">{mode==='glide'?'Frånskjut':'Pall 4'} · {mode==='fifteen'?'15 m':'Teknik'}</span>
@@ -94,6 +96,7 @@ function promptFor(stage,mode){
   }
 }
 export function AcademyPlay({model,id,mode,center,onComplete}){
+  const technique=usePublished('technique')?.value.freestyle
   const [stage,setStage]=useState('wait')
   const ctl=useRef(null),button=useRef(null),scene=useRef(null),gauge=useRef(null),readout=useRef(null)
   const finish=useRef(onComplete)
@@ -103,12 +106,12 @@ export function AcademyPlay({model,id,mode,center,onComplete}){
     const head={}
     const release=gamePortrait(model,true,portrait=>{head.current=portrait})
     const control=runDrill({mode,id,gainz:center.gainz,ghost:best?.replay,change:setStage,
-      draw:poolArtist(scene.current,model,head),gauge:gauge.current,readout:readout.current,
+      draw:poolArtist(scene.current,model,head,technique),gauge:gauge.current,readout:readout.current,
       reduced:window.matchMedia('(prefers-reduced-motion: reduce)').matches,finish:moves=>finish.current(moves)})
     ctl.current=control
     button.current.focus({preventScroll:true})
     return ()=>{release();control.stop();ctl.current=null}
-  },[mode,id,model,center,best])
+  },[mode,id,model,center,best,technique])
   const [tap,hint]=promptFor(stage,mode)
   const move=(e,down)=>{
     if(!['Space','Enter'].includes(e.code))return

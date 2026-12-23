@@ -1,3 +1,4 @@
+import { StudioContext } from './legends-studio-context.js'
 import React, { useEffect, useRef, useState } from 'react'
 import { LEGENDS_CHOICES, LEGENDS_SUGGESTION_LIMIT } from '../shared/swim-legends.js'
 import { startVisiblePolling } from './visible-refresh.js'
@@ -108,7 +109,7 @@ export function LegendsBeta({ code, profileId, refresh, withPoll }) {
       const [data, module] = await Promise.all([apiRequest(playerUrl, code), loadCareer()])
       if (!Object.hasOwn(data, 'player')) throw new Error('Ditt spelkonto kunde inte läsas. Försök igen.')
       if (!module) { setLoadFailed(true); return }
-      setGame({ Career:module.default, player:data.player })
+      setGame({ Career:module.default, player:data.player,studio:data.studio })
     } catch (e) {
       setError(e.message)
       if (e.status === 403) refresh()
@@ -133,8 +134,10 @@ export function LegendsBeta({ code, profileId, refresh, withPoll }) {
     </div>
     {game && createPortal(<ChatReadDialog title="Swim Legends" eyebrow="Betatest" className="legends-dialog"
       closeLabel="Stäng Swim Legends" onClose={close}>
-      <game.Career accountId={'swimmer-' + profileId} initialPlayer={game.player} save={save}
-        closeGuard={closeGuard} onRevoked={refresh} />
+      <StudioContext.Provider value={{studio:game.studio}}>
+        <game.Career accountId={'swimmer-' + profileId} initialPlayer={game.player} save={save}
+          closeGuard={closeGuard} onRevoked={refresh} />
+      </StudioContext.Provider>
     </ChatReadDialog>, document.body)}
   </div>
 }

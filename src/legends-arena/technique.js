@@ -1,8 +1,4 @@
-// These are visual controls, in arm strokes, degrees, percent, seconds
-// and kicks per second. They never enter swimRace or the saved results.
-export const standardTechnique=Object.freeze({
-  first:2, interval:3, side:1, head:74, tuck:85, glide:0, kick:1.9, pull:0,
-})
+export { standardTechnique } from '../../shared/legends-technique.js'
 
 export const breakoutTime=(avatar,afterTurn)=>afterTurn?2.05:avatar===1?2.055:2.18
 export const firstBreathClock=settings=>.61+settings.first*.5

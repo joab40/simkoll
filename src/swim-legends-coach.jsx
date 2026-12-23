@@ -1,3 +1,4 @@
+import { StudioContext } from './legends-studio-context.js'
 import { CoachTitle } from './module-help.jsx'
 import React, { useEffect, useRef, useState } from 'react'
 import { deferredPanel } from './deferred-panel.jsx'
@@ -9,6 +10,7 @@ import { LegendsInviteCard, LegendsPreview, legendsUrl, sendLegends } from './sw
 import LegendsInfo from './legends-info.jsx'
 
 const GraphicsStudio = deferredPanel(() => import('./legends-graphics-studio.jsx'), 'Hämtar Grafikstudion…')
+const ShopStudio = deferredPanel(() => import('./legends-shop-studio.jsx'), 'Hämtar Simbutiken…')
 const BalanceStudio = deferredPanel(() => import('./legends-balance.jsx'), 'Hämtar Balansstudion…')
 const Championships = deferredPanel(() => import('./legends-km.jsx'), 'Hämtar Tävlingscentralen…')
 const ClubBuilder = deferredPanel(() => import('./legends-club.jsx'), 'Hämtar lagbyggaren…')
@@ -113,7 +115,7 @@ function BetaPlayers({ code, players }) {
       })
       if (result.profileId !== id || result.added !== coins || result.trainingRevision !== snapshot.trainingRevision+1) throw new Error(unknown)
       setSnapshot({ ...snapshot, giftCoins:result.giftCoins, trainingRevision:result.trainingRevision })
-      setReceipt(player.name+' fick '+coins+' spelmynt. Öppna materialshoppen igen för att se det nya saldot.')
+      setReceipt(player.name+' fick '+coins+' spelmynt. Öppna Simbutiken igen för att se det nya saldot.')
       setAmount('')
       setStatus('ready')
     } catch (e) {
@@ -176,7 +178,7 @@ function BetaPlayers({ code, players }) {
             onClick={() => setAmount(String(n))}>{n}</button>)}
         </div>
         {amount && !valid && <p role="alert">Ange ett heltal mellan 1 och 10 000.</p>}
-        <p>Mynten gäller i materialshoppen. Min nivå och spelarens Gainz påverkas inte.</p>
+        <p>Mynten gäller i Simbutiken. Min nivå och spelarens Gainz påverkas inte.</p>
         <div className="legends-player-actions">
           <button type="button" className="text-button" onClick={() => { setAmount(''); setStatus('ready') }}>Avbryt</button>
           <button type="button" className="secondary-button" disabled={!valid} onClick={() => setStatus('review')}>Granska</button>
@@ -358,7 +360,9 @@ const example = { description: LEGENDS_INTRO, images:[], groupIds:[] }
 export default function SwimLegendsCoach({ code, groups, profiles = [], setting, accountId }) {
   const [view, setView] = useState('poll')
   const [destination,setDestination]=useState({})
+  const studioGuard=useRef(null)
   function navigate(id,options={}){
+    if(studioGuard.current?.()===false)return
     if(['club','km'].includes(view)&&id!==view&&clubGuard.current?.()===false)return
     if(id==='graphics')setGraphicsVisited(true)
     setDestination(options)
@@ -445,12 +449,16 @@ export default function SwimLegendsCoach({ code, groups, profiles = [], setting,
   const betaStatus = beta.betaProfileIds?.length ? 'Betatest · ' + beta.betaProfileIds.length + ' simmare'
     : beta.betaGroupId ? 'Testgrupp · ' + (eligible.find(([id]) => id === beta.betaGroupId)?.[1] || 'Ej tillgänglig')
     : 'Endast tränarvy'
-  return <section className="legends-coach">
+  function publish(kind,snapshot){
+    setSaved(prev=>prev?{...prev,studio:{...prev.studio,[kind]:snapshot}}:prev)
+  }
+  return <StudioContext.Provider value={{code,studio:saved?.studio,publish,guard:studioGuard}}>
+  <section className="legends-coach">
     <div className="coach-module-heading period-heading"><div><CoachTitle moduleKey="legends" /></div>
-      {['info','graphics','balance'].includes(view) ? <b>Endast tränarvy</b> : saved && <b>{view !== 'poll' ? betaStatus : saved.published ? 'Publicerad' : 'Dold för simmarna'}</b>}
+      {['info','graphics','balance','shop'].includes(view) ? <b>Endast tränarvy</b> : saved && <b>{view !== 'poll' ? betaStatus : saved.published ? 'Publicerad' : 'Dold för simmarna'}</b>}
     </div>
     <div className="sl-mode" role="group" aria-label="Välj vy i Swim Legends">
-      {Object.entries({poll:'Omröstning', info:'Info', players:'Spelare & lag', club:'Lagbyggaren', km:'Tävlingar', graphics:'Grafikstudio', balance:'Balansstudio', game:'Swim Legends Test', settings:'Inställningar'}).map(([id,label]) =>
+      {Object.entries({poll:'Omröstning', info:'Info', players:'Spelare & lag', club:'Lagbyggaren', km:'Tävlingar', graphics:'Grafikstudio', balance:'Balansstudio', shop:'Simbutiken', game:'Swim Legends Test', settings:'Inställningar'}).map(([id,label]) =>
         <button key={id} type="button" aria-pressed={view===id} onClick={()=>navigate(id)}>{label}</button>)}
     </div>
     {view==='info' && <LegendsInfo />}
@@ -459,7 +467,8 @@ export default function SwimLegendsCoach({ code, groups, profiles = [], setting,
         <p role="status">{busy || error} {!busy && <button type="button" className="text-button" onClick={() => load()}>Försök igen</button>}</p>}
     </div>
     {graphicsVisited && <GraphicsStudio key={accountId} accountId={accountId} visible={view==='graphics'}
-      destination={destination} onNavigate={setDestination}/>}
+      destination={destination} onNavigate={next=>{if(studioGuard.current?.()!==false)setDestination(next)}}/>}
+    {view==='shop' && <ShopStudio/>}
     {view==='balance' && <BalanceStudio draft={balanceDraft} onChange={setBalanceDraft} />}
     {view==='players' && (saved?<PlayerDesk key={accountId} code={code} groups={clubGroups} profiles={profiles} navigate={navigate}/>:
       <p role="status">{busy||error} {!busy&&<button type="button" className="text-button" onClick={()=>load()}>Försök igen</button>}</p>)}
@@ -509,4 +518,5 @@ export default function SwimLegendsCoach({ code, groups, profiles = [], setting,
       </div>
     </div>
   </section>
+  </StudioContext.Provider>
 }

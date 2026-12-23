@@ -9,7 +9,7 @@ import { sceneScale } from './resolution.js'
 
 // Render scenery and the player's portrait once per station. The moving parts
 // use joint coordinates so the feet, hands, bar and rope stay in contact.
-export function trainingArtist(canvas,model,mode,tier,accessory,portrait={}) {
+export function trainingArtist(canvas,model,mode,tier,accessory,portrait={},technique) {
   const look=athleteLook(model)
   const {dimensions,body}=look
   const w=600,h=296
@@ -153,7 +153,7 @@ export function trainingArtist(canvas,model,mode,tier,accessory,portrait={}) {
     line(lit,size*.25,x-size*.19,y,u-size*.19,v)
   }
   function hand(x,y) {oval(ink,x,y,8,9);oval(tone,x,y,6,7);oval(highlight,x-1,y-2,4,2)}
-  const swimmer=pool && turnArtist(c,model,look)
+  const swimmer=pool && turnArtist(c,model,look,technique)
   function poolFrame(i,f,best) {
     c.save()
     if(i%2){c.translate(w,0);c.scale(-1,1)}

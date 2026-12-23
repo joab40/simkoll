@@ -47,13 +47,17 @@ laddas först när den öppnas och dess val stannar i förhandsvisningen.
 
 Välj en grundfigur och ett simsätt för att granska 50 m i en 25-metersbassäng.
 Välj Avatarstudion för att använda tränarens lokala utseenden. Jämför visar
-tidigare och ny rörelse vid samma tidpunkt med samma kamera. Pausa och stega
+utkastet och klubbens publicerade rörelse vid samma tidpunkt med samma kamera. Pausa och stega
 1/60 sekund i taget. Använd Leder för att kontrollera händer och väggkontakt.
 
 `legends-arena/technique-scene.js` använder arenans figur och skelett.
-Standardvärdena i `technique.js` gäller även i lopp och repriser. Reglagen
-i studion påverkar bara förhandsvisningen och ändrar inga tävlingstider.
-Kör `node --test tests/legends-{arena,technique,rendering}.test.mjs` för
+I `shared/legends-technique.js` finns reglagen och deras gränser. SQL 193
+sparar klubbens utkast och publicerade versioner separat för rörelser och
+Simbutiken. Nya lopp får den publicerade rörelsens versionsnummer.
+Vid repris läser servern samma version. Äldre lopp utan nummer använder
+grundrörelserna. Minispel använder relevanta delar av den publicerade
+profilen när spelet öppnas. Rörelserna påverkar varken poäng eller tider.
+Kör `node --test tests/legends-{arena,technique,rendering,studio}.test.mjs` för
 att kontrollera bland annat andningssida, voltvändningar och svaldrag.
 
 ## Avatarstudio och Nova i Grafiklabbet

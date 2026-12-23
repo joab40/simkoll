@@ -95,14 +95,49 @@ export function kitTier(center,area) {
 export const activeItem = (center,area,item) => item.mode
   ? center.extras?.[item.mode]===item.id : kitTier(center,area)===item.tier
 export function availability(center,item){
+  item=priced(item,center.shop)
   const area=stations.find(s=>s.id===item.station)
   const owned=owns(center,item)
   // Prices increase within a series. Changing equipped gear never changes
   // the credit, nor do we add together the costs of earlier tiers.
   const best=bestOwned(center,series.get(item.id))
-  const credit=Math.min(item.cost,best?.cost||0)
+  const value=best?priced(best,center.shop).cost:0
+  const credit=Math.min(item.cost,value)
   const price=upgradeCost(item.cost,credit)
   return {owned,active:activeItem(center,area,item),best,credit,price,
     missing:owned?0:Math.max(0,(item.level-1)*100-stationGainz(center,area)),
     short:Math.max(0,price-center.coins)}
 }
+
+// Presentation order is independent of upgrade order and saved ownership.
+export const defaultShop={
+  featured:{},
+  order:families.map(f=>f.key),
+  items:Object.fromEntries(catalog.filter(p=>p.cost).map(({id,cost,level})=>[id,{cost,level}])),
+}
+export function shopError(value){
+  const {order,items,featured}=value||{}
+  if(!featured||typeof featured!=='object'||Array.isArray(featured)||
+    Object.entries(featured).some(([key,id])=>series.get(id)?.key!==key))return 'Välj en modell som hör till utrustningen.'
+  if(!Array.isArray(order)||order.length!==families.length||!families.every(f=>order.includes(f.key))||
+    !items||Object.keys(items).length!==Object.keys(defaultShop.items).length)return 'Kontrollera sortimentet.'
+  for(const family of families){
+    let previous
+    for(const entry of family.items){
+      if(!entry.cost)continue
+      const item=items[entry.id]
+      if(!item||Object.keys(item).length!==2||!Number.isInteger(item.cost)||item.cost<1||item.cost>9999||
+        !Number.isInteger(item.level)||item.level<1||item.level>50)return entry.name+' behöver ett pris på 1–9 999 mynt och en nivå mellan 1 och 50.'
+      if(previous&&(item.cost<=previous.cost||item.level<previous.level))
+        return entry.name+' behöver ett högre pris och minst samma nivå som föregående modell.'
+      previous=item
+    }
+  }
+  return ''
+}
+export function priced(item,shop){
+  const rule=shop?.value?.items?.[item.id]
+  return rule&&item.cost?{...item,cost:rule.cost,level:rule.level}:item
+}
+export const selection=(area,shop)=>(shop?.value?.order||defaultShop.order)
+  .map(key=>families.find(f=>f.key===key)).filter(f=>f?.area===area)

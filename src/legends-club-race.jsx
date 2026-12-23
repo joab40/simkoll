@@ -44,7 +44,7 @@ export function ClubLeg({round,person,event,leg,attempt,finish,busy,error}){
     </div>
     <div className="lc-stages">{phases.map((label,i)=><span key={label} aria-current={step===i?'step':undefined}>
       {step>i?'✓':i+1} {leg&&i===0?'Växling':label}</span>)}</div>
-    <Pool model={{...person.model,careerGrowth:person.growth}} progress={progress} moving={step>0&&!done} stroke={stroke} leg={leg}/>
+    <Pool techniques={round.techniques} model={{...person.model,careerGrowth:person.growth}} progress={progress} moving={step>0&&!done} stroke={stroke} leg={leg}/>
     <div className="sl-timing" aria-hidden="true"><i ref={pointer}/></div>
     <p role="status">{done?(busy?'Sparar din tid…':'I mål!'):(leg&&step===0?'Tajma växlingen.':prompts[step])+' Sikta på mitten av det gröna fältet.'}</p>
     {error&&<p role="alert">{error}</p>}
@@ -65,7 +65,7 @@ function ReplayLane({row,people,tick,event,playing}){
       <strong>{relayTime(Math.min(row.total,tick))}</strong>
     </div>
     <div className={leg%2?'lc-return':''}>
-      <Pool model={{...member.model,careerGrowth:member.growth}} progress={position} moving={playing&&row.total>tick} stroke={stroke} leg={leg}/>
+      <Pool techniques={row.legTechniques?.[leg]??row.techniques} model={{...member.model,careerGrowth:member.growth}} progress={position} moving={playing&&row.total>tick} stroke={stroke} leg={leg}/>
     </div>
   </div>
 }
@@ -73,7 +73,11 @@ function ReplayLane({row,people,tick,event,playing}){
 export function FinishBoard({board,people,past,demo=false}){
   const order=standings(board.teams,board.splits)
   const ready=order.filter(row=>row.total)
-  const lanes=ready.filter(row=>row.team.ids.every(id=>people.has(id)))
+  const lanes=ready.filter(row=>row.team.ids.every(id=>people.has(id))).map(row=>{
+    if(demo)return row
+    const legTechniques=row.team.ids.map(id=>board.techniqueVersions?.[board.techniqueRevisions?.[id]]||{})
+    return {...row,legTechniques}
+  })
   if(!order.length)return null
   return <div className="lc-score">
     <h3>{demo?'Testresultat':board.simulated?'Simulerat resultat':past?'Slutresultat':'Ställning just nu'}</h3>

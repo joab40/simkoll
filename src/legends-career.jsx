@@ -287,8 +287,8 @@ function HomeMenu({ player, go, edit, progress }) {
           <button type="button" className="tc-enter" aria-label="Träningscenter" onClick={()=>go('center')}>
             <SymbolIcon name="bolt"/> <b>Träna</b><strong>Träningscenter</strong>
           </button>
-          <button type="button" className="tc-enter gear-enter" aria-label="Materialshoppen" onClick={()=>go('shop')}>
-            <SymbolIcon name="store"/> <b>Shoppen</b><strong>Materialshoppen</strong>
+          <button type="button" className="tc-enter gear-enter" aria-label="Simbutiken" onClick={()=>go('shop')}>
+            <SymbolIcon name="store"/> <b>Shoppen</b><strong>Simbutiken</strong>
           </button>
         </div>
       </div>
@@ -493,7 +493,7 @@ export default function LegendsCareer({ accountId, initialPlayer, save, closeGua
           <fieldset disabled={busy}>
             <Creator demo={demo} key={screen+step} step={step} team={team} draft={draft} setDraft={setDraft} bag={bag} onView={setView}
               shopLink={studio && <button type="button" className="sc-quiet" onClick={()=>dirty?persist(null,'shop'):go('shop')}>
-                {dirty?'Spara och öppna Materialshoppen':'Till Materialshoppen'} →
+                {dirty?'Spara och öppna Simbutiken':'Till Simbutiken'} →
               </button>}/>
           </fieldset>
           {problemBox}

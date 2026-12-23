@@ -1,3 +1,4 @@
+import { standardTechnique } from '../../shared/legends-technique.js'
 import { athleteLook } from './identity.js'
 import { gameFabric, lensColor, hair } from './materials.js'
 import { drawCap } from './caps.js'
@@ -11,7 +12,7 @@ const ink='#06132d'
 
 // Pose is expressed at the hip. Extension straightens the legs first, then
 // brings the arms past the head. All segments keep their lengths in flight.
-export function drawSideSwimmer(c,model,{x,y,angle,extension=1,stroke=0,beat=0},portrait,look=athleteLook(model)) {
+export function drawSideSwimmer(c,model,{x,y,angle,extension=1,stroke=0,beat=0},portrait,look=athleteLook(model),settings=standardTechnique) {
   const {body,onePiece}=look
   const suit=onePiece?gameFabric(model):body, shorts=gameFabric(model,'shorts'), locks=hair[model.hairColor]
   const [dark,mid,bright]=suit
@@ -67,7 +68,7 @@ export function drawSideSwimmer(c,model,{x,y,angle,extension=1,stroke=0,beat=0},
   }
   function leg(side){
     const back=side===-1
-    const kick=stroke*side*Math.sin(beat*2)
+    const kick=stroke*side*settings.legs/100*Math.sin(beat*2)
     const thigh=mix(back?90:31,180-8*kick,extension)
     const shin=mix(back?146:109,180-14*kick,extension)
     const knee=end([0,side*1.7],thigh,46)
@@ -91,9 +92,9 @@ export function drawSideSwimmer(c,model,{x,y,angle,extension=1,stroke=0,beat=0},
     // out of streamline half a stroke behind the near one.
     const cycle=Math.max(0,beat-(side<0?Math.PI:0))
     const pull=Math.sin(cycle)
-    const upper=cycle*180/Math.PI-23*pull
+    const upper=cycle*180/Math.PI-23*pull*settings.reach/100
     const elbow=end(shoulder,mix(86,side*2,extension)+stroke*upper,33)
-    const forearm=mix(111,side,extension)+stroke*(upper+Math.abs(pull)*47)
+    const forearm=mix(111,side,extension)+stroke*(upper+Math.abs(pull)*47*settings.elbow/100)
     const wrist=end(elbow,forearm,29)
     const colors=side<0?[shade,shade,tone]:body
     drawLimb(c,shoulder,elbow,wrist,[6.7,4.6,2.7],colors)

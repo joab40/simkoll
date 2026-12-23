@@ -97,7 +97,7 @@ async function latestTeams(scope,people){
   return teams
 }
 
-export async function championships({setting,betaGroupId,invited,body,profile,filter,group}){
+export async function championships({setting,betaGroupId,invited,body,profile,filter,group,studio}){
   const coach=!profile
   const {action,id}=body
   const series=action.startsWith('km-season-')||action==='km-get'&&typeof id==='string'&&id.startsWith('season-')
@@ -118,7 +118,7 @@ export async function championships({setting,betaGroupId,invited,body,profile,fi
     me=mine?.club_key
     checkKm(me&&people.some(p=>p.id===me),'Gå med i Klubbrummet för att se tävlingar.',403)
   }
-  if(series)return seasons({body,groups,people,me,coach,read,latestTeams})
+  if(series)return seasons({studio,body,groups,people,me,coach,read,latestTeams})
   const data={groups,me,people:people.map(({skills,...publicPlayer})=>publicPlayer)}
   const allowed=coach?'group_ids=cd.{'+scope.join(',')+'}':'group_ids=cs.{'+group+'}&status=neq.draft'
   if(action==='km-history'||action==='km-goal'){
@@ -175,6 +175,9 @@ export async function championships({setting,betaGroupId,invited,body,profile,fi
     }
     case 'km-race':{
       const next=runMeet(current,people.filter(p=>current.group_ids.includes(p.group)),body.index,body.all===true)
+      if(studio?.technique)next.heats.forEach((heat,i)=>{
+        if(heat.done&&!current.heats[i]?.done)heat.techniqueRevision=studio.technique.revision
+      })
       values={status:next.status,heats:next.heats,records:next.records}
       break
     }

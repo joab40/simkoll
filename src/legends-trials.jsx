@@ -1,7 +1,8 @@
 import React,{useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react'
+import { usePublished } from './legends-studio-context.js'
 import { eventLabel, kmTime } from '../shared/legends-km-engine.js'
 import { strokeName, wearOutfit } from '../shared/legends-player.js'
-import { beginTrial, finishTrial, recordsFor, trialEvents, trialKey } from '../shared/legends-trials.js'
+import { attachTrialTechniques, beginTrial, finishTrial, recordsFor, trialEvents, trialKey } from '../shared/legends-trials.js'
 import { deferredPanel } from './deferred-panel.jsx'
 import { Illustration } from './legends-illustration.jsx'
 import TrialReview from './legends-trial-review.jsx'
@@ -14,7 +15,7 @@ const source=row=>(row.km?'KM':'Testlopp')+' · '+when(row.date)
 const seconds=row=>row?kmTime(row.total):'–'
 const pbLabel=(row,best)=>row.total===best.total?'★ PB':'+'+difference(row.total-best.total)
 
-function localTrials(key,store,player,progress){
+function localTrials(key,store,player,progress,techniques){
   if(!store.current){
     try{store.current=key&&JSON.parse(localStorage.getItem(key+'-records'))}catch{ /* Local session. */ }
     store.current??={tests:{}}
@@ -25,10 +26,15 @@ function localTrials(key,store,player,progress){
     if(body.action==='trial-open')return {book}
     if(body.action==='trial-start'){
       const active=beginTrial(body,player.model,progress,book,crypto.randomUUID(),Date.now())
+      if(techniques)active.techniques=techniques
+      const previous=recordsFor(book,active.key).best
+      if(previous?.techniques)active.ghost.techniques=previous.techniques
       store.current={...state,active}
       return {active,km:{},build:progress.build,growth:progress.growth}
     }
     const next=finishTrial(state,body,Date.now(),new Date().toLocaleDateString('sv-SE'))
+    if(state.active.techniques)next.last.result.techniques=state.active.techniques
+    if(state.active.ghost?.techniques)next.last.result.ghost.techniques=state.active.ghost.techniques
     store.current=next
     let temporary=!key
     try{if(key)localStorage.setItem(key+'-records',JSON.stringify(next))}catch{temporary=true}
@@ -162,7 +168,8 @@ export default function Trials({initial,pool:initialPool,initialEvent,train,play
   const event=events.find(e=>e.stroke===stroke&&e.distance===distance)
   const key=trialKey(pool,event)
   const record=book&&recordsFor(book,key)
-  const [local]=useState(()=>save?null:localTrials(demoKey,demoRecords,player,progress.now))
+  const techniques=usePublished('technique')?.value
+  const [local]=useState(()=>save?null:localTrials(demoKey,demoRecords,player,progress.now,techniques))
   const ask=async body=>{
     if(lock.current)return
     lock.current=true;wait(true);fail(null)
@@ -176,6 +183,7 @@ export default function Trials({initial,pool:initialPool,initialEvent,train,play
         (body.action==='trial-finish'&&(next.result?.id!==body.id||!next.tests)))){
         throw new Error('Kunde inte bekräfta svaret från simhallen.')
       }
+      attachTrialTechniques(next)
       revision.current=next.revision
       if(next.book){setBook(next.book);change(null);pick(null)}
       if(next.active){

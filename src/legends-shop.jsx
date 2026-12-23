@@ -1,16 +1,18 @@
 import React, { useMemo, useState } from 'react'
 import { exercises } from '../shared/legends-training.js'
-import { catalog, families, stations, product, level, stationGainz, availability, bestOwned, effectText } from '../shared/legends-shop.js'
+import { catalog, families, stations, product, level, stationGainz, availability, bestOwned, effectText, priced, selection } from '../shared/legends-shop.js'
 import { wearable, wearProduct } from '../shared/legends-outfit.js'
 import { Illustration } from './legends-illustration.jsx'
 import GearArt from './legends-shop-art.jsx'
 import './legends-shop.css'
 
-const shortNames = {
+export const shortNames = {
   swim:'Glasögon',cap:'Mössa',suit:'Dräkt',watch:'Klocka',strength:'Vikter',shoes:'Lyftskor',wraps:'Lindor',straps:'Remmar',
   belt:'Bälte',grips:'Handtag',sneakers:'Skor',mat:'Matta',band:'Pulsband',
 }
 function defaultProduct(center,family){
+  const featured=family.items.find(item=>item.id===center.shop?.value.featured?.[family.key])
+  if(featured)return featured
   const best=bestOwned(center,family)
   return family.items.find(item=>item.cost>(best?.cost||0))||best
 }
@@ -45,22 +47,24 @@ function PriceBreakdown({item,price,credit,best}){
 export function LoadoutButton({item,label,onClick,disabled}){
   return <button type="button" className="gear-equipped" onClick={onClick} disabled={disabled}>
     {item?<GearArt item={item}/>:<b aria-hidden="true">+</b>}
-    <span>{label||item?.name||'Välj tillbehör'}<small>{item?.mode?effectText(item):'Materialshoppen'}</small></span>
+    <span>{label||item?.name||'Välj tillbehör'}<small>{item?.mode?effectText(item):'Simbutiken'}</small></span>
     <i aria-hidden="true">›</i>
   </button>
 }
 
-export default function Shop({initial,center,send,pending,train,player,openStudio}){
-  const first=families.find(f=>f.key===initial)
+export default function Shop({initial,center,send,pending,train,player,openStudio,testing=false}){
+  const first=families.find(f=>f.key===initial)||selection(stations[0],center.shop)[0]
   const [family,setFamily]=useState(first)
-  const [item,setItem]=useState(()=>defaultProduct(center,first))
+  const [choice,setItem]=useState(()=>defaultProduct(center,first))
+  const [fitting,setFitting]=useState(false)
+  const item=useMemo(()=>priced(choice,center.shop),[choice,center.shop])
   const [receipt,setReceipt]=useState(null)
   const area=family.area
   const gainz=stationGainz(center,area)
   const {owned,active,missing,short,best,credit,price}=availability(center,item)
   const upgrade=!owned && credit>0 && price>0
   const compare=!owned && price>0 && best
-  const inventory=families.filter(f=>f.area===area)
+  const inventory=selection(area,center.shop)
   const mode=item.mode||area.modes[0]
   const current=product(center.extras[mode])
   const preview=useMemo(()=>wearable(item) && wearProduct(player.model,item),[player.model,item])
@@ -69,13 +73,14 @@ export default function Shop({initial,center,send,pending,train,player,openStudi
   function select(next,choice=defaultProduct(center,next)){
     setFamily(next)
     setItem(choice)
+    if(!wearable(choice))setFitting(false)
     setReceipt(null)
   }
   async function purchase(){
     if(!selectable)return
     const action=owned?'equip':'gear'
     const ok=await send({action,product:item.id,remove:active,revision:center.revision,
-      ...(!owned && {quotedPrice:price}),
+      ...(!owned && {quotedPrice:price,shopRevision:center.shop?.revision||0}),
       ...(preview&&!active && {wearRevision:player.revision})})
     if(ok)setReceipt(!owned?{text:(upgrade?'Uppgraderat till ':'Du använder nu ')+item.name,price}:
       {text:active?'Träningsbonusen är av.':'Utrustningen är vald.'})
@@ -90,12 +95,12 @@ export default function Shop({initial,center,send,pending,train,player,openStudi
       'Styr tempot och bonusen i Vändningsjakten.'
   return <div className="gear-shop" style={{'--gear':item.color}}>
     <div className="gear-heading">
-      <h2>Materialshoppen</h2>
+      <h2>Simbutiken</h2>
       <span>{center.owned.length} av {catalog.filter(x=>x.cost).length} <span>i samlingen</span></span>
     </div>
     <div className="gear-tabs" role="group" aria-label="Träningsområde">
       {stations.map(a=><button type="button" key={a.id} aria-pressed={a===area} disabled={pending}
-        onClick={()=>select(families.find(f=>f.area===a))}>{a.name}</button>)}
+        onClick={()=>select(selection(a,center.shop)[0])}>{a.name}</button>)}
     </div>
     <div className="gear-level">
       <b>Nivå {level(gainz)}</b>
@@ -106,9 +111,10 @@ export default function Shop({initial,center,send,pending,train,player,openStudi
       {inventory.map(f=>{
         const chosen=f.items.find(k=>availability(center,k).active)
         const owned=Boolean(bestOwned(center,f)?.cost)
+        const display=f===family?item:defaultProduct(center,f)
         return <button type="button" key={f.key} aria-label={f.name} disabled={pending}
           aria-pressed={family.key===f.key} onClick={()=>select(f)}>
-          <GearArt item={chosen||f.items[0]}/>
+          <GearArt item={display}/>
           <span>{shortNames[f.key]||f.name}</span>
           {owned&&<i aria-label={chosen?.cost?'Används':'Äger'}>{chosen?.cost?'✓':'•'}</i>}
         </button>
@@ -116,33 +122,35 @@ export default function Shop({initial,center,send,pending,train,player,openStudi
     </div>
     <div className="gear-rack">
       <div className="gear-variants" role="group" aria-label="Modell" style={{'--columns':family.items.length}}>
-        {family.items.map(entry=>{
+        {family.items.map(base=>{
+          const entry=priced(base,center.shop)
           const status=availability(center,entry)
-          return <button key={entry.id} type="button" aria-pressed={item===entry} disabled={pending}
-            onClick={()=>select(family,entry)} style={{'--hue':entry.color}}
+          return <button key={entry.id} type="button" aria-pressed={item.id===entry.id} disabled={pending}
+            onClick={()=>select(family,base)} style={{'--hue':entry.color}}
             aria-label={entry.name+', '+(status.active?'vald':status.owned?'ägs':
               (status.missing?'kräver nivå '+entry.level+', ':'')+(status.price?status.price+' mynt':'gratis'))}>
             <GearArt item={entry}/>
             <span>{entry.label}<small>{status.active?'Vald':status.owned?'Äger':status.missing?'Nivå '+entry.level:'Upplåst'}</small></span>
-            <b>{status.owned?'✓':status.price?status.price+' S':'Gratis'}</b>
+            <b>{status.owned?'✓':status.price?number(status.price)+' ◉':'Gratis'}</b>
           </button>
         })}
       </div>
       <div className="gear-display" data-purchased={receipt?.price!=null}>
         <div className="gear-spot">
-          {preview ? <div className="kit-fitting">
+          {preview && fitting ? <div className="kit-fitting">
             <Illustration model={preview} view={['swim','cap'].includes(item.icon)?'face':item.icon==='fins'?'stage':'torso'}/>
-            <small>Provrum · {player.nickname}</small>
           </div>:<GearArt item={item}/>}
+          {preview&&<button type="button" className="gear-try" aria-pressed={fitting} disabled={pending}
+            onClick={()=>setFitting(!fitting)}>{fitting?'Visa produkt':'Prova på '+player.nickname}</button>}
           {receipt?.price!=null && <div className="gear-sparkles" aria-hidden="true">
             {[0,1,2,3,4,5,6,7].map(i=><i style={{'--angle':i*45+'deg'}} key={i}>✦</i>)}
           </div>}
         </div>
         <div className="gear-description">
-          <div className="sc-caption">{item.mode?'Tillbehör · '+exercises[mode].title:'Grundutrustning · '+area.name}</div>
+          <div className="sc-caption">{area.name} · {owned?'I samlingen':'Nivå '+item.level}</div>
           <h3 aria-live="polite">{item.name}</h3>
           <GearEffects item={item} compare={compare}/>
-          <p>{note}</p>
+          <p>{item.mode?exercises[mode].title+' · ':''}{note}</p>
           {preview && <small>{active?'Ändra stilen fritt i Avatarstudion.':'Din avatar får stilen när du väljer modellen.'}</small>}
           {item.mode&&current&&!active&&<small>Ersätter {current.name} i {exercises[mode].title.toLowerCase()}. Du behåller båda.</small>}
         </div>
@@ -162,21 +170,21 @@ export default function Shop({initial,center,send,pending,train,player,openStudi
           <button type="button" disabled={!selectable} className={owned?'gear-use':'sc-primary'} onClick={purchase}>
             {pending?'Sparar…':missing?'Låst · nivå '+item.level:equip?'Använd':active?(item.mode?'Ta bort bonus':'Vald'):
               !price?'Hämta och använd gratis':(upgrade?'Uppgradera':'Köp och använd')+' · '+number(price)+' mynt'}</button>
-          <div className="gear-actions">
+          {!testing&&<div className="gear-actions">
             <button type="button" className="sc-quiet" onClick={()=>train(area,mode)} disabled={pending}>
               {exercises[mode].title} →
             </button>
             {preview && <button type="button" className="sc-quiet" disabled={pending} onClick={openStudio}>
               Avatarstudio →
             </button>}
-          </div>
+          </div>}
         </div>
       </div>
     </div>
     <details>
       <summary>Hur fungerar uppgraderingar och nivåer?</summary>
       <p>Priserna i listan visar vad du betalar. Vi drar av värdet på den bästa modellen du äger i samma serie, även när du använder en annan. Du kan hoppa över steg och hämta enklare modeller gratis senare.</p>
-      {center.shopRefund>0 && <p>Du har fått tillbaka {number(center.shopRefund)} mynt för dina tidigare köp vid bytet till Materialshoppen 2.0. De ingår redan i ditt saldo.</p>}
+      {center.shopRefund>0 && <p>Du har fått tillbaka {number(center.shopRefund)} mynt för dina tidigare köp när vi införde uppgraderingar. De ingår redan i ditt saldo.</p>}
       <p>Varje område har en egen nivå. Alla övningar i samma område bidrar. För varje 100 Gainz stiger du en nivå. Du behöver också spelmynt. En poäng i Min nivå ger ett mynt och du behåller dina nivåpoäng när du handlar. Under betatestet kan din tränare ge dig extra spelmynt.</p>
       <p>Du kan välja en grundutrustning per område och ett tillbehör per övning. Byt eller ta av när du vill. Alla effekter gäller i spelet.</p>
     </details>

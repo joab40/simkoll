@@ -1,0 +1,58 @@
+.ls-store {container-type:inline-size;color-scheme:dark;--edge:#2b557a;--ice:#6bf8ff;border-radius:22px;overflow:hidden;color:#f5fbff;background:radial-gradient(ellipse at 60% -28%,#175785,transparent 58%),#061931;border:1px solid #163e62;box-shadow:0 12px 30px #08294922;font-variant-numeric:tabular-nums}
+.ls-store * {box-sizing:border-box;min-width:0}
+.ls-store :is(h2,h3,p) {margin:0;color:inherit;line-height:1.2}
+.ls-store header,.ls-test {display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:clamp(16px,2.4cqw,30px)}
+.ls-store header h2 {font-size:clamp(28px,3.8cqw,42px);letter-spacing:-.05em;margin:4px 0}
+.ls-store header small,.ls-prices>div:first-child small {color:var(--ice);font-size:12px;letter-spacing:.1em;font-weight:800;text-transform:uppercase}
+.ls-store p,.ls-store .sc-game>p {font-size:14px;line-height:1.5;color:#b9d1e8}
+.ls-store :is(header,nav,aside) button,.ls-store .ls-test :is(select,input,button),.ls-store .ls-prices input,.ls-store .ls-feature select {
+  font:inherit;font-weight:700;font-size:14px;color:#e5f4ff;background:#0d2b4c;border:1px solid var(--edge);border-radius:11px;min-height:44px;cursor:pointer;margin:0;padding:9px 13px;width:auto
+}
+.ls-store :is(header,nav,aside) button[aria-pressed=true] {color:white;background:linear-gradient(145deg,#13648f,#0e385f);border-color:var(--ice);box-shadow:inset 0 0 0 1px var(--ice),0 0 14px #00cdff24}
+.ls-store :is(header,nav,aside) button:enabled:hover {border-color:var(--ice)}
+.ls-store :disabled {opacity:.55;cursor:default}
+.ls-store :is(button,input,select):focus-visible {outline:3px solid #ffdc61;outline-offset:2px}
+.ls-store header [role=group],.ls-shelf nav,.ls-shelf aside>div {display:flex;gap:6px;flex-wrap:wrap}
+.ls-shelf {display:grid;grid-template-columns:minmax(232px,30%) minmax(0,1fr);padding:clamp(12px,2cqw,22px);gap:clamp(12px,2cqw,22px)}
+.ls-shelf nav {grid-column:1/-1}
+.ls-shelf :is(nav,aside>div) button {flex:1;padding-inline:5px}
+.ls-shelf aside {display:grid;align-content:start;gap:7px}
+.ls-shelf aside h3 {font-size:15px;margin-bottom:6px;color:#b9d1e8}
+.ls-shelf aside>button {display:flex;align-items:center;gap:10px;font-size:16px;text-align:left;background:linear-gradient(125deg,#11395a,#081e39)}
+.ls-shelf aside span {font-size:12px;color:var(--ice)}
+.ls-shelf .gear-art {width:clamp(54px,6cqw,83px);height:auto;flex:none;filter:drop-shadow(0 5px 5px #0006)}
+.ls-prices {border-radius:17px;border:1px solid var(--edge);background:linear-gradient(120deg,#0d3051,#061931);padding:clamp(12px,2cqw,24px)}
+.ls-short {display:none}
+.ls-feature {display:flex;justify-content:space-between;align-items:end;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.ls-feature label {display:grid;gap:3px;color:#b9d1e8;font-size:13px;margin:0}
+.ls-prices h3 {font-size:26px;margin:3px 0;letter-spacing:-.035em}
+.ls-columns {display:grid;grid-template-columns:minmax(0,1fr) clamp(75px,10cqw,125px) clamp(63px,8cqw,100px);gap:10px;align-items:center;border-bottom:1px solid #38648888;padding-block:9px;color:#a7cae7;font-weight:700;font-size:14px}
+.ls-columns>div {display:flex;gap:12px;align-items:center}
+.ls-columns b {color:var(--hue);font-size:17px}
+.ls-columns small {display:block;font-size:13px;font-weight:500;line-height:1.35;color:#c0dcf1}
+.ls-columns label {margin:0}
+.ls-columns label small {color:#ffd86c}
+.ls-store .ls-prices input,.ls-store .ls-test input {width:100%;background:#041833;font-size:16px;cursor:text}
+.ls-prices p {margin-top:15px}
+.ls-store .sc-game {padding-bottom:18px;background:linear-gradient(120deg,#08254aea,#021835e8),url('/swim-legends-indoor.jpg') center/cover}
+.ls-store .ls-test {justify-content:start;padding-bottom:10px;align-items:end}
+.ls-test label {display:grid;gap:5px;color:var(--pale);margin:0;font-size:13px}
+.ls-store .ls-test input {width:113px}
+.ls-test strong {color:#ffd34c;margin-left:auto;font-size:20px;align-self:center}
+.ls-store .sc-game>p {padding:0 3cqw 18px}
+@container (max-width:740px) {
+  .ls-shelf {grid-template-columns:1fr}
+  .ls-shelf aside {grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+  .ls-shelf aside>button {display:flex;flex-direction:column;font-size:11px;gap:2px;text-align:center;padding:6px 1px;overflow-wrap:anywhere;hyphens:auto}
+  .ls-shelf aside .gear-art {width:90%;max-width:72px}
+  .ls-shelf aside span,.ls-wide {display:none}
+  .ls-short {display:block}
+  .ls-feature label {flex:1 1 175px}
+  .ls-shelf aside :is(h3,div) {grid-column:1/-1}
+  .ls-store :is(header,nav) button {font-size:13px;padding:6px}
+  .ls-columns {gap:6px;font-size:12px}
+  .ls-columns>div {display:block}
+  .ls-columns small {font-size:12px}
+  .ls-store .ls-prices input {padding:6px}
+  .ls-columns .gear-art {display:none}
+}

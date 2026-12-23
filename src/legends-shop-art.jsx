@@ -1,10 +1,14 @@
 import React, { useId } from 'react'
+import { editionFor } from '../shared/legends-outfit.js'
+import { Cap } from './legends-wardrobe.jsx'
 
 // Small vector illustrations double as inventory icons and full-size previews.
 function GearArt({item}){
   const key=useId().replace(/:/g,'')
+  if(item.icon==='cap')return <Cap id={editionFor(item)} className="gear-art gear-cap"/>
   const paint='url(#'+key+'paint)',metal='url(#'+key+'metal)',lens='url(#'+key+'lens)'
   const color=item.color, night='#122747', ink='#020d25', white='#f4fdff'
+  const tint=[['#052369','#39deff','#2068ef'],['#053861','#4effcf','#0ba8cc'],['#b11649','#fff647','#ff7015'],['#3c128d','#ff8bef','#a53bff'],['#950832','#ffcb5c','#fc124b']][item.tier||0]
   const mirror=draw=>[0,1].map(i=><g key={i} transform={i?'translate(160) scale(-1 1)':undefined}>{draw(i)}</g>)
   function shape(){
     switch(item.icon){
@@ -32,11 +36,15 @@ function GearArt({item}){
       case 'swim':return <g transform="rotate(-9 80 50)">
         <path d="M11 49Q80 -25 149 49L145 64Q80 2 15 64Z" fill={night}/>
         <path d="M15 44Q80 -12 145 44" fill="none" stroke={color}/>
-        <path d="M60 66Q80 47 100 66" fill="none" stroke={white} strokeWidth="8"/>
+        <path d="M14 48C31 13 120 11 146 48" fill="none" stroke="#688db7" strokeWidth="1.5"/>
+        <path d="M60 69Q80 45 100 69" fill="none" stroke={ink} strokeWidth="10"/>
+        <path d="M60 69Q80 45 100 69" fill="none" stroke={metal} strokeWidth="5"/>
         {mirror(()=><>
           <path d="M6 38Q17 33 53 41C91 47 66 92 37 83Q10 76 6 38Z" fill={paint}/>
-          <path d="M14 44Q45 44 60 51C78 66 26 100 14 44Z" fill={lens}/>
-          <path d="M23 51 35 52M28 66 47 51" stroke={white} opacity=".82"/>
+          <path d="M13 46Q19 40 56 48C78 53 56 86 34 78Q20 75 13 46Z" fill={lens}/>
+          <path d="M20 49Q30 46 53 51M22 56L30 70" fill="none" stroke={white} opacity=".88" strokeWidth="2"/>
+          <path d="M28 47L42 49L33 75L30 73ZM45 49L50 50L39 78L36 78Z" fill={white} opacity=".41" stroke="none"/>
+          <path d="M6 46L15 51L19 64L9 60Z" fill={metal} strokeWidth="2"/>
         </>)}</g>
       case 'shoes':case 'sneakers':return <g transform="rotate(-10 80 60)">
         <path d="M23 33 46 27Q56 42 68 35L83 25 101 55 138 70 142 84 120 90 18 80Z" fill={paint}/>
@@ -47,17 +55,12 @@ function GearArt({item}){
         <path d="M96 53 88 60M106 58 99 65M115 62 109 69" stroke={white}/>
         <path d="M19 82 66 87M84 89 119 92 138 87" strokeWidth="5"/>
       </g>
-      case 'cap':return <>
-        <path d="M23 85Q16 15 76 11C128 7 141 52 136 89Q83 81 23 85Z" fill={paint}/>
-        <path d="M22 67 72 55 98 32 86 54 137 44 87 70 51 65 22 79Z" fill={night}/>
-        <path d="M32 46Q39 23 65 20" fill="none" stroke={white}/>
-        <path d="M60 63 87 44 75 59 95 56 69 73 76 62Z" fill={color} stroke="none"/>
-      </>
       case 'fins':return mirror(()=><g transform="rotate(13 52 54)">
-        <path d="M34 34C32 0 69 0 69 31L74 96 48 89 21 93Z" fill={paint}/>
-        <path d="M37 33Q45 2 63 22L61 45 36 42Z" fill={night}/>
-        <path d="M35 53 29 85M65 49 67 87" stroke={white}/>
-        <path d="M41 57H57L50 71H36Z" fill={night}/>
+        <path d="M34 34C33 0 69 0 69 31L76 93Q78 99 72 98Q50 93 24 97Q17 98 20 91Z" fill={editionFor(item)?night:white}/>
+        <path d="M36 32Q49 0 65 23L61 35Q45 30 36 32Z" fill={ink} stroke="#6983a9" strokeWidth="2"/>
+        <path d="M35 53 28 88M64 49 69 89M31 49L20 93M69 41L76 94" stroke={editionFor(item)?'#7790af':'#a2b9d1'}/>
+        <path d="M36 44L59 42L61 49L34 51Z" fill="#ee2646" stroke="none"/>
+        <path d="M26 92Q46 89 70 93" stroke={color} fill="none" strokeWidth="2"/>
       </g>)
       case 'watch':case 'band':return <g transform="rotate(17 80 53)">
         <rect x="62" y="4" width="36" height="98" rx="9" fill={paint}/>
@@ -102,7 +105,7 @@ function GearArt({item}){
         <stop stopColor="#83aeeb"/><stop offset=".38" stopColor="white"/><stop offset="1" stopColor="#52769d"/>
       </linearGradient>
       <linearGradient id={key+'lens'} x2="1" y2=".6">
-        <stop stopColor={color}/><stop offset=".45" stopColor="#2766ff"/><stop offset="1" stopColor="#fd56cc"/>
+        <stop stopColor={tint[0]}/><stop offset=".42" stopColor={tint[1]}/><stop offset=".7" stopColor={tint[2]}/><stop offset="1" stopColor={tint[0]}/>
       </linearGradient>
     </defs>
     <g stroke={ink} strokeWidth="3.4" strokeLinejoin="round" strokeLinecap="round">{shape()}</g>

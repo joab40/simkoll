@@ -37,7 +37,7 @@ export function ArenaReplay({meet,event,heat,people,me,lanes=replayLanes(meet,ev
     {visibilityNote}
     {open&&createPortal(<ChatReadDialog title={meet.title} eyebrow={(heat.done?'Repris':'Startfält')+' · '+eventLabel(event)+' · '+round}
       className="km-arena-dialog" onClose={()=>setOpen(false)} closeLabel={heat.done?'Stäng reprisen':'Stäng lagpresentationen'}>
-      {heat.done?<Arena heat={{lanes,event,pool:meet.pool,laneCount:meet.lanes,round,partial,preferred,meetId:meet.id,heatIndex:meet.heats.indexOf(heat)}}/>:
+      {heat.done?<Arena heat={{lanes,event,techniques:heat.techniques,pool:meet.pool,laneCount:meet.lanes,round,partial,preferred,meetId:meet.id,heatIndex:meet.heats.indexOf(heat)}}/>:
         <StartingTeams teams={teams} preferred={preferred}/>}
     </ChatReadDialog>,document.body)}
   </>
@@ -152,7 +152,7 @@ function replayLanes(meet,event,heat,people){
   return heat.entries.filter(row=>row.total&&members(event,row).every(id=>people.has(id))).map(row=>{
     const ids=members(event,row)
     const swimmers=strokes.map((_,i)=>people.get(ids[Math.floor(i*meet.pool/event.distance)]))
-    return {...row,swimmers,pool:meet.pool,strokes,title:row.lane+' · '+entryName(event,people,row)}
+    return {...row,swimmers,techniques:heat.techniques||{},pool:meet.pool,strokes,title:row.lane+' · '+entryName(event,people,row)}
   })
 }
 

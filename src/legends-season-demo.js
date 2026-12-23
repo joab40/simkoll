@@ -4,7 +4,7 @@ import { practiceClub } from './legends-club-demo.js'
 import { historyExample } from './legends-history-demo.js'
 
 // A practice season uses the real rules but has no network or storage.
-export function exampleSeason(player){
+export function exampleSeason(player,techniques){
   const today=new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Stockholm'})
   const club=practiceClub(null)
   const roster=club.people
@@ -36,6 +36,9 @@ export function exampleSeason(player){
     if(action==='km-season-get')return present(s)
     const actor=me||s?.teams[body.practiceTeam]?.ids[0]
     const patch=seasonChange(s,body,{...data,me:actor,coach:!actor,practice:true})
+    if(action==='km-season-run'&&techniques){
+      for(const heat of patch.rounds[body.round].result.heats)heat.techniques=techniques
+    }
     const next={...s,...patch,id:id||'example'+(++count),revision:(s?.revision||0)+1}
     seasons.set(next.id,next)
     if(action==='km-season-publish'){

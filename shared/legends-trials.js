@@ -31,10 +31,29 @@ export function competitionBook(meets,clubKey){
       if(!row||row.dns||!row.total||row.times?.length!==event.distance/meet.pool||
         row.reactions?.length!==1||row.times.reduce((a,b)=>a+b,0)!==row.total)continue
       book=withSwim(book,trialKey(meet.pool,event),{date:meet.meet_date,km:true,
-        times:row.times,reactions:row.reactions,total:row.total})
+        ...version(heat),times:row.times,reactions:row.reactions,total:row.total})
     }
   }
   return book
+}
+
+// One trial response can include every event and its older PB opponents.
+// Share one copy of each movement profile across all its results.
+export function trialRows(data){
+  const rows=[data.active,data.result]
+  for(const book of [data.tests,data.km,data.book?.tests,data.book?.km]){
+    for(const entry of Object.values(book||{}))rows.push(entry.best,...(entry.recent||[]))
+  }
+  return rows.flatMap(row=>row?.ghost?[row,row.ghost]:row?[row]:[])
+}
+export function attachTrialTechniques(data){
+  if(data?.techniqueVersions){
+    for(const row of trialRows(data)){
+      const profile=data.techniqueVersions[row.techniqueRevision]
+      if(profile)row.techniques=profile
+    }
+  }
+  return data
 }
 
 export function recordsFor({tests={},km={}},key){
@@ -47,10 +66,11 @@ export function recordsFor({tests={},km={}},key){
 
 // Retain the actual opponent even after a new PB or when the old record
 // leaves the recent list. Never nest another race's history in a ghost.
+const version=row=>row.techniqueRevision?{techniqueRevision:row.techniqueRevision}:{}
 function reference(row){
   if(!row)return null
   const {times,total,reactions,date,km,moves}=row
-  return {times,total,reactions,date,...(km&&{km}),...(moves&&{moves})}
+  return {...version(row),times,total,reactions,date,...(km&&{km}),...(moves&&{moves})}
 }
 
 export function beginTrial(input,model,progress,book,id,now){
@@ -87,7 +107,7 @@ export function finishTrial(state,body,now,date){
   check(attempt&&attempt.id===body.id,'Testloppet är inte längre aktivt. Hämta dina tider igen.',409)
   const score=trialScore(attempt,body.moves)
   check(now-attempt.started>=score.total*10+trialIntro*1000-150,'Loppet är inte klart.')
-  const result={...score,date,id:attempt.id,moves:[...body.moves],ghost:reference(attempt.ghost)}
+  const result={...score,...version(attempt),date,id:attempt.id,moves:[...body.moves],ghost:reference(attempt.ghost)}
   const tests=withSwim(state.tests||{},attempt.key,result)
   return {tests,last:{id:attempt.id,result}}
 }

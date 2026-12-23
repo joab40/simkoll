@@ -102,7 +102,7 @@ export async function coachBetaPlayer(request, profileId) {
 }
 
 // Caller has checked module, session, active group and beta eligibility.
-export function legendsPlayer(request, profileId, trainingGroup) {
+export function legendsPlayer(request, profileId, trainingGroup,studio) {
   // A stale tab must not save its draft to a different signed-in swimmer.
   if (request.query.player !== profileId) fail('Öppna spelet igen med rätt simmarprofil.', 403)
   const owner = 'profile_id=eq.' + encodeURIComponent(profileId)
@@ -110,8 +110,8 @@ export function legendsPlayer(request, profileId, trainingGroup) {
   const { action, model, nickname, revision, event, gameId } = request.body || {}
   const gameFilter = careerFilter(gameId)
   const mine = owner + gameFilter + '&select=' + fields
-  if (['trial-open','trial-start','trial-finish'].includes(action)) return legendsTrials(profileId,trainingGroup,request.body,gameFilter)
-  if (['development','center','gear','equip','round-start','round-end'].includes(action)) return legendsTraining(profileId,trainingGroup,request.body,gameFilter)
+  if (['trial-open','trial-start','trial-finish'].includes(action)) return legendsTrials(profileId,trainingGroup,request.body,gameFilter,studio?.technique?.revision)
+  if (['development','center','gear','equip','round-start','round-end'].includes(action)) return legendsTraining(profileId,trainingGroup,request.body,gameFilter,studio?.shop)
   const updated_at = new Date().toISOString()
   if (action === 'finish' && (event === 'start' || event === 'relay')) {
     // Separate idempotent milestones, never synced back from the appearance editor.

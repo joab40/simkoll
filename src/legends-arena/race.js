@@ -86,12 +86,16 @@ export function raceField(swimmers,event,pool,lanes,round,partial=false){
 
 // Input is the same visibility-filtered lane list as the 2D replay. There
 // is no call to the simulator, no new randomness and no results write.
-export function raceFromHeat({lanes,event,pool,laneCount,round,partial}){
+export function raceFromHeat({lanes,event,pool,laneCount,round,partial,techniques}){
   const strokes=lengthsFor(event,pool)
   const swimmers=lanes.map(row=>{
-    if(event.relay)return relayLane(row,event.teams[row.id],pool,laneCount,strokes)
+    if(event.relay){
+      const team=relayLane(row,event.teams[row.id],pool,laneCount,strokes)
+      for(const leg of team.legs)leg.techniques=techniques
+      return team
+    }
     const {model,nickname,build,growth}=row.swimmers[0]
-    return swimmer({model,name:nickname,build,growth,ghost:row.ghost,lane:row.lane,times:row.times,
+    return swimmer({model,name:nickname,build,growth,techniques:row.techniques??techniques,ghost:row.ghost,lane:row.lane,times:row.times,
       total:row.total,reactions:row.reactions},pool,laneCount,strokes)
   }).sort((a,b)=>a.lane-b.lane)
   return raceField(swimmers,event,pool,laneCount,round,partial)
@@ -269,36 +273,52 @@ export function motion(p,t){
   }
   if(back(stroke))roll*=1-ramp(flip,-1.68,-.87)*(flip<0?1:0)-ramp(done,.07,.87)
   const tempo=p.tempo*({breaststroke:.69,butterfly:.82,backstroke:.9}[stroke]||1)
-  const settings=p.technique??standardTechnique
+  const custom=p.technique??p.techniques?.[stroke]
+  const settings=custom?{...standardTechnique,...custom}:standardTechnique
+  const rad=Math.PI/180
+  // Fade angle offsets out at the contact planes. Position along the
+  // lane is determined exclusively by the original race clock.
+  if(!i)pitch+=rad*settings.dive*ramp(launch,.48,.78)*(1-ramp(launch,.84,1.34))
+  else{
+    const release=openTurn?.97:.364
+    pitch+=rad*settings.push*ramp(since,release,release+.29)*(1-ramp(since,release+.34,release+.9))
+    if(openTurn)roll+=(settings.pivot-100)*.009*Math.sin(Math.PI*ramp(since,.12,.87))
+  }
   const legacy=!!p.legacyMotion
   const crawl=stroke==='freestyle'&&!legacy
   const breast=stroke==='breaststroke'&&!legacy
   const glide=legacy?0:settings.glide
   const elapsed=since-glide
-  const clock=(elapsed-(breast?2.8:breakoutTime(p.avatar,i)))*tempo
+  let clock=(elapsed-(breast?2.8:breakoutTime(p.avatar,i)))*tempo
+  if(breast)clock-=(settings.pause-100)*.002*Math.sin(2*Math.PI*clock)
   const swim=ramp(elapsed,breast?2.63:i?1.95:2.1,breast?3.04:i?2.75:2.98)*(1-ramp(-until,touch?-.69:-1.16,touch?-.21:-.71))
   // The chosen first side determines which arm breaks streamline first.
   const mirror=crawl && ((settings.first%2===1)!==(settings.side<0))
   const air=crawl?crawlBreath(clock,settings):null
   const breath=swim*(back(stroke)?0:crawl?air.amount:stroke==='freestyle'?ramp(Math.cos((clock-.596)*Math.PI),.56,.98):
-    ramp(Math.cos((clock-.4)*2*Math.PI),-.23,.94))
+    ramp(Math.cos((clock-.4-settings.breathAt*tempo)*2*Math.PI),-.23,.94))
   const lateral=crawl?air.side*breath*settings.head*Math.PI/180:0
-  if(crawl)roll+=(mirror?-1:1)*swim*.63*Math.cos((clock-.11)*2*Math.PI)
-  else if(stroke==='freestyle'||back(stroke))roll+=swim*.54*Math.cos((clock-.12)*2*Math.PI)
+  if(crawl)roll+=(mirror?-1:1)*swim*.63*settings.rotation/100*Math.cos((clock-.11)*2*Math.PI)
+  else if(stroke==='freestyle'||back(stroke))roll+=swim*.54*settings.rotation/100*Math.cos((clock-.12)*2*Math.PI)
   // Crawl rolls around the spine. Only the simultaneous strokes rise
   // to breathe. Gliding longer delays the ascent, never the finish.
   const lift=crawl?0:breath
   y+=swim*(.013*Math.sin(clock*4*Math.PI)+.066*lift)
   y-=glide*.36*ramp(since,1.3,2.4)*(1-ramp(elapsed,2.5,3.35))
+  y+=swim*settings.hips/100
   pitch+=swim*.041+.084*lift
   const pullout=breast?elapsed-pulloutTime(i,settings):undefined
   const dolphin=stroke==='breaststroke'?0:ramp(since,i?.46:1.02,i?.91:1.37)*(1-ramp(elapsed,i?1.93:2.15,i?2.72:2.96))
   const pulse=(legacy?t*12:(since-(i?.46:1.02))*settings.kick*2*Math.PI)+p.lane
   pitch+=dolphin*Math.sin(pulse)*.085
-  if(stroke==='butterfly')pitch+=swim*.15*Math.sin(clock*4*Math.PI-.51)
+  pitch+=rad*settings.line*ramp(since,i?.91:1.04,1.48)*(1-ramp(elapsed,1.86,2.52))
+  if(stroke==='butterfly'){
+    pitch+=swim*.15*settings.wave/100*Math.sin(clock*4*Math.PI-.51)
+    y+=swim*.0015*(settings.hipWave-100)*Math.sin(clock*4*Math.PI-1.6)
+  }
   // Keep the deep tuck separate from foot contact and wall extension.
   const curl=legacy?0:ramp(flip,-.79,-.49)*(1-ramp(flip,-.35,-.14))*settings.tuck/100
-  return {exchange:p.exchange,x:returning?p.pool-distance:distance,y,z:p.z,pitch,roll,set,fold,launch,flip,done,
+  return {settings,exchange:p.exchange,x:returning?p.pool-distance:distance,y,z:p.z,pitch,roll,set,fold,launch,flip,done,
     returning,swim,breath,clock,tempo,dolphin,pulse,lateral,curl,pullout,legacy,mirror,dir,stroke,backStart,wall,until,since,
     distance,gap:p.pool-distance,openTurn,touch,index:i,previous:p.strokes[i-1]}
 }

@@ -42,7 +42,7 @@ export function Item({ index }) {
     style={{backgroundPosition:(cell%side)*step+'% '+Math.floor(cell/side)*step+'%'}} />
 }
 
-export function Cap({ id }) {
+export function Cap({ id, className='sl-cap-art' }) {
   const ref = useRef(null)
   useLayoutEffect(() => {
     const c = ref.current.getContext('2d')
@@ -53,7 +53,7 @@ export function Cap({ id }) {
     drawCap(c,id)
     c.restore()
   },[id])
-  return <canvas className="sl-cap-art" width="224" height="176" aria-hidden="true" ref={ref} />
+  return <canvas className={className} width="224" height="176" aria-hidden="true" ref={ref} />
 }
 
 export function LegendsLogo() {

@@ -3,14 +3,18 @@ import { loadTeam } from './legends-wardrobe.jsx'
 import { options, strokeName } from '../shared/legends-player.js'
 import { Illustration } from './legends-illustration.jsx'
 import { techniqueSwimmer, phaseAt } from './legends-arena/race.js'
-import { breakoutTime, firstBreathClock, pulloutTime, standardTechnique } from './legends-arena/technique.js'
+import { groupsFor, defaultTechniques } from '../shared/legends-technique.js'
+import { StudioBar, useStudioEditor } from './legends-studio-editor.jsx'
+import { deferredPanel } from './deferred-panel.jsx'
+import { breakoutTime, firstBreathClock, pulloutTime } from './legends-arena/technique.js'
 import { techniqueScene } from './legends-arena/technique-scene.js'
 import { mountViewport } from './legends-arena/viewport.js'
 import './legends-technique.css'
 
+const Arena=deferredPanel(()=>import('./legends-arena.jsx'),'Laddar provlopp…')
 const order=[4,1,0,2,3]
 const strokes=['freestyle','breaststroke','butterfly','backstroke']
-const cameras={side:'Sida',under:'Under vatten',front:'Framifrån',above:'Ovanifrån'}
+const cameras={side:'Sida',under:'Under vatten',front:'Framifrån',above:'Ovanifrån',free:'Fri vy'}
 const speeds=[.25,.5,1]
 const decimal=(v,digits=2)=>v.toFixed(digits).replace('.',',')
 const seconds=v=>decimal(v)+' s'
@@ -31,6 +35,8 @@ function clipsFor(p,stroke,settings){
   const {reaction:r,split:t,finish:f}=p
   const back=stroke==='backstroke',breast=stroke==='breaststroke',crawl=stroke==='freestyle'
   const flip=crawl||back
+  const cycle=1/(p.tempo*(breast?.69:back?.9:crawl?1:.82))
+  const from=r+settings.glide+(breast?2.8:breakoutTime(p.avatar,false))+cycle*2
   const breath=r+settings.glide+breakoutTime(p.avatar,false)+firstBreathClock(settings)/p.tempo
   const pull=r+settings.glide+pulloutTime(false,settings)+.78
   return {
@@ -45,6 +51,7 @@ function clipsFor(p,stroke,settings){
     swim:[crawl?'Andning':'Ytsimning',r+2.7,t-1.2,crawl?breath:r+4.7,crawl?
       'Se hur huvudet vrids med kroppen. Använd kameran framifrån för att granska andningssidan.':
       'Granska samspelet mellan armtag, ben och kroppsläge under en hel cykel.'],
+    cycle:['Ett simtag',from,from+cycle,from+.28*cycle,'Granska en hel cykel. Aktivera spåren för att följa handen, foten och höften.'],
     turn:[flip?'Voltvändning':'Vändning',t-1.23,t+.45,t-(flip?.36:.43),flip?
       'Följ hakan in mot bröstet och knäna mot magen. Stega vidare till fötternas kontakt med väggen.':
       'Pausa vid isättningen av båda händerna. Följ sedan hur kroppen vrids och fötterna sätts i väggen.'],
@@ -54,38 +61,54 @@ function clipsFor(p,stroke,settings){
   }
 }
 
-function Settings({stroke,settings,change}){
-  const crawl=stroke==='freestyle'
-  const set=(key,value)=>change({...settings,[key]:value})
-  function slider(id,label,min,max,step,value){
-    return <label className="st-slider"><span>{label}</span><b>{value}</b>
-      <input type="range" min={min} max={max} step={step} value={settings[id]} aria-label={label}
-        aria-valuetext={value} onChange={e=>set(id,Number(e.target.value))}/></label>
+function Settings({stroke,settings,change,busy,live}){
+  const groups=groupsFor(stroke)
+  function field([id,label,,min,max,step,unit]){
+    const value=settings[id]
+    const formatted=value.toLocaleString('sv-SE')+(unit==='°'||unit==='-takt'?'':' ')+unit
+    const set=e=>change({...settings,[id]:Number(e.target.value)},stroke+id)
+    const changed=live[id]!==value
+    if(id==='side'||id==='interval')return <label key={id} data-changed={changed}>{label}
+      <select aria-label={label} disabled={busy} value={value} onChange={set}>
+        {id==='side'?<><option value="1">Höger</option><option value="-1">Vänster</option></>:
+          [2,3,4].map(n=><option key={n} value={n}>{n}-takt</option>)}
+      </select>
+    </label>
+    return <label key={id} className="st-slider" data-changed={changed}><span>{label}</span><b>{formatted}</b>
+      <input type="range" min={min} max={max} step={step} value={value} aria-label={label}
+        disabled={busy} aria-valuetext={formatted} onChange={set}/></label>
   }
   return <aside className="st-settings">
-    <div><h3>Finjustera</h3><button type="button" onClick={()=>change(standardTechnique)}><Icon id="reset"/>Återställ</button></div>
-    {crawl&&<>
-      <label>Första andningssida<select value={settings.side} onChange={e=>set('side',Number(e.target.value))}>
-        <option value="1">Höger</option><option value="-1">Vänster</option></select></label>
-      <label>Andningsrytm<select value={settings.interval} onChange={e=>set('interval',Number(e.target.value))}>
-        {[2,3,4].map(n=><option key={n} value={n}>{n}-takt</option>)}</select></label>
-      {slider('first','Armtag före andning',1,5,1,settings.first+' st')}
-      {slider('head','Huvudvridning',54,84,1,settings.head+'°')}
-    </>}
-    {(crawl||stroke==='backstroke')&&slider('tuck','Knäuppdragning',20,100,5,settings.tuck+' %')}
-    {stroke==='breaststroke'?slider('pull','Förskjut svaldrag',-.15,.15,.05,seconds(settings.pull)):
-      slider('kick','Delfinkickar per sekund',1.2,2.6,.1,decimal(settings.kick,1))}
-    {slider('glide','Förskjut uppgång',-.25,.45,.05,seconds(settings.glide))}
-    <p>Ändringarna gäller bara här och försvinner när du lämnar studion. Loppets tider är låsta.</p>
+    <div><h3>{strokeName(stroke)}</h3><button type="button" disabled={busy}
+      onClick={()=>change(defaultTechniques[stroke])}><Icon id="reset"/>Återställ simsätt</button></div>
+    {groups.map(([name,...fields],i)=><details key={name} open={i===0}>
+      <summary>{name}{fields.some(([id])=>settings[id]!==live[id])&&<b aria-label="Ändrad"> •</b>}</summary>
+      {fields.map(field)}
+      <button type="button" disabled={busy} onClick={()=>change({...settings,...Object.fromEntries(fields.map(([id,,v])=>[id,v]))})}>
+        <Icon id="reset"/>Återställ moment</button>
+    </details>)}
+    <p>Varje simsätt har egna inställningar för alla fem avatarer. Tider, poäng och energi påverkas inte.</p>
   </aside>
 }
 
-function Player({swimmer,stroke,settings,change,chapter,setChapter,view,selectView}){
+function Player({swimmer,stroke,settings,change,chapter,setChapter,view,selectView,live,busy}){
   const clips=useMemo(()=>clipsFor(swimmer,stroke,settings),[swimmer,stroke,settings])
   const [speed,setSpeed]=useState(.5)
   const [playing,setPlaying]=useState(false)
   const [loop,setLoop]=useState(true)
-  const {camera,compare,rig}=view
+  const {camera,compare,rig,trails,orbit,zoom}=view
+  const drag=useRef(null)
+  const orbitBy=(yaw,tilt)=>selectView({...view,orbit:{yaw,tilt:Math.max(-1.35,Math.min(1.35,tilt))}})
+  function pointerDown(e){
+    if(camera!=='free')return
+    e.currentTarget.setPointerCapture(e.pointerId)
+    drag.current={x:e.clientX,y:e.clientY,...orbit}
+  }
+  function pointerMove(e){
+    const from=drag.current
+    if(!from||!e.currentTarget.hasPointerCapture(e.pointerId))return
+    orbitBy(from.yaw+(from.x-e.clientX)*.013,from.tilt+(e.clientY-from.y)*.012)
+  }
   const setCamera=camera=>selectView({...view,camera})
   const setCompare=compare=>selectView({...view,compare})
   const setRig=rig=>selectView({...view,rig})
@@ -107,9 +130,16 @@ function Player({swimmer,stroke,settings,change,chapter,setChapter,view,selectVi
     return ()=>{mounted.dispose();viewport.current=null}
   },[swimmer,attempt,failed])
   useLayoutEffect(()=>{
-    sceneOptions.current={view:camera,compare,rig,settings}
+    // Moving the breakout can shift a single-stroke loop past the playhead.
+    if(clock.current<start||clock.current>end){
+      clock.current=Math.max(start,Math.min(end,clock.current))
+      setTime(clock.current)
+    }
+  },[start,end])
+  useLayoutEffect(()=>{
+    sceneOptions.current={view:camera,compare,rig,trails,orbit,zoom,settings,live}
     viewport.current?.render(clock.current,sceneOptions.current)
-  },[camera,compare,rig,settings,attempt,failed,swimmer])
+  },[camera,compare,rig,trails,orbit,zoom,settings,live,attempt,failed,swimmer])
   useEffect(()=>{
     if(!playing)return
     let frame,last,readout=0
@@ -151,17 +181,24 @@ function Player({swimmer,stroke,settings,change,chapter,setChapter,view,selectVi
           <button type="button" key={id} aria-pressed={camera===id} onClick={()=>setCamera(id)}>{name}</button>)}</div>
         <div role="group" aria-label="Visning">
           <button type="button" aria-pressed={rig} onClick={()=>setRig(!rig)}><Icon id="rig"/>Leder</button>
+          <button type="button" aria-pressed={!!trails} onClick={()=>selectView({...view,trails:!trails})}>Spår</button>
           <button type="button" aria-pressed={compare} onClick={()=>setCompare(!compare)}><Icon id="compare"/>Jämför</button>
         </div>
       </div>
-      <div className="st-stage" data-compare={compare}>
+      {camera==='free'&&<div className="st-orbit">
+        <label>Vrid<input type="range" aria-label="Vrid" min={-3.15} max={3.15} step=".01" value={Math.atan2(Math.sin(orbit.yaw),Math.cos(orbit.yaw))} onChange={e=>orbitBy(Number(e.target.value),orbit.tilt)}/></label>
+        <label>Luta<input type="range" aria-label="Luta" min={-1.35} max={1.35} step=".01" value={orbit.tilt} onChange={e=>orbitBy(orbit.yaw,Number(e.target.value))}/></label>
+        <label>Zoom<input type="range" aria-label="Zoom" min=".65" max="2.25" step=".05" value={zoom} onChange={e=>selectView({...view,zoom:Number(e.target.value)})}/></label>
+      </div>}
+      <div className="st-stage" data-compare={compare} data-free={camera==='free'}>
         {failed?<div role="alert">3D-vyn kunde inte starta.<button type="button" onClick={()=>{setFailed(false);setAttempt(n=>n+1)}}>Försök igen</button></div>:
-          <><canvas ref={canvas} aria-label={swimmer.name+' · '+label+' · '+cameras[camera]}/>
-            <span>{compare?'Ny rörelse':chapter==='all'?phaseAt(swimmer,time):label}</span>
-            {compare&&<span className="st-old">Tidigare rörelse</span>}
+          <><canvas ref={canvas} onPointerDown={pointerDown} onPointerMove={pointerMove} onLostPointerCapture={()=>{drag.current=null}} aria-label={swimmer.name+' · '+label+' · '+cameras[camera]}/>
+            <span>{compare?'Utkast':chapter==='all'?phaseAt(swimmer,time):label}</span>
+            {compare&&<span className="st-old">I spelet</span>}
             <b>{seconds(time)}</b>
           </>}
       </div>
+      {trails&&<div className="st-key"><span>● Hand</span><span>● Fot</span><span>● Höft</span></div>}
       <div className="st-clock">
         <span>{seconds(start)}</span>
         <input aria-label="Spola i momentet" type="range" min={start} max={end} step="any"
@@ -183,7 +220,7 @@ function Player({swimmer,stroke,settings,change,chapter,setChapter,view,selectVi
       </div>
       <p className="st-hint">{description}</p>
     </div>
-    <Settings {...{stroke,settings,change}}/>
+    <Settings {...{stroke,settings,change,busy,live}}/>
   </div>
 }
 
@@ -191,12 +228,19 @@ export default function TechniqueStudio({accountId}){
   const [team]=useState(()=>loadTeam(accountId && 'simkoll-legends-avatar-v1-'+accountId))
   const [wardrobe,setWardrobe]=useState(false)
   const [chapter,setChapter]=useState('swim')
-  const [view,selectView]=useState({camera:'side',compare:false,rig:false})
+  const [view,selectView]=useState({camera:'side',compare:false,rig:false,orbit:{yaw:.55,tilt:.1},zoom:1})
   const [avatar,setAvatar]=useState(4)
   const [stroke,setStroke]=useState('freestyle')
-  const [settings,change]=useState(standardTechnique)
+  const editor=useStudioEditor('technique',defaultTechniques)
+  const [arena,setArena]=useState(false)
+  const settings=editor.value[stroke]
+  const change=(next,field)=>editor.change({...editor.value,[stroke]:next},field)
   const swimmers=useMemo(()=>order.map(id=>techniqueSwimmer(id,stroke,wardrobe?team.members[id]:null)),[stroke,team,wardrobe])
   const swimmer=swimmers.find(p=>p.avatar===avatar)
+  const heat=useMemo(()=>({
+    pool:25,laneCount:8,round:'Provlopp',event:{stroke,distance:50,relay:false},techniques:editor.value,
+    lanes:swimmers.map(({lane,times,total,reactions,name,model})=>({lane,times,total,reactions,swimmers:[{nickname:name,model}]})),
+  }),[swimmers,stroke,editor.value])
   return <section className="st" aria-label="Simteknikstudion">
     <div className="st-top">
       <div><small>50 m · 25-metersbassäng</small><h2>Simteknikstudion</h2></div>
@@ -214,6 +258,12 @@ export default function TechniqueStudio({accountId}){
       </select>
       </div>
     </div>
-    <Player key={avatar+stroke} {...{swimmer,stroke,settings,change,chapter,setChapter,view,selectView}}/>
+    <StudioBar editor={editor}/>
+    <div className="st-demo">
+      <span>{arena?'Provlopp med utkastet · Alla fem avatarer':'Jämför utkastet med rörelsen i spelet'}</span>
+      <button type="button" onClick={()=>setArena(!arena)}>{arena?'← Tillbaka till reglagen':'Prova i 3D-arenan →'}</button>
+    </div>
+    {arena?<Arena key={stroke+wardrobe} heat={heat}/>:<Player key={avatar+stroke} busy={editor.busy} live={editor.live[stroke]}
+      {...{swimmer,stroke,settings,change,chapter,setChapter,view,selectView}}/>}
   </section>
 }

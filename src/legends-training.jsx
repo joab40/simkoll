@@ -12,12 +12,14 @@ import { demoGainz, demoPoints, demoWeek, readDemoTraining } from './legends-dem
 import LegendsFaq from './legends-faq.jsx'
 import './legends-training.css'
 
-function DemoCenter(key) {
+import { usePublished } from './legends-studio-context.js'
+
+function DemoCenter(key,shop) {
   const saved=readDemoTraining(key)
   const week=demoWeek
   let state=saved?.state||{week:'test',gainz:demoGainz},revision=saved?.revision||0
   return body=>{
-    const {next,...response}=trainingAction({state,revision,week,points:demoPoints},body,Date.now(),String(revision+1))
+    const {next,...response}=trainingAction({state,revision,week,shop,points:demoPoints},body,Date.now(),String(revision+1))
     if(next){
       state=next;revision++
       try {if(key)localStorage.setItem(key,JSON.stringify({state,revision}))}catch { /* session only */ }
@@ -28,14 +30,15 @@ function DemoCenter(key) {
 
 function Canvas({model,mode,tier=0,extra,artist}) {
   const ref=useRef(null)
+  const technique=usePublished('technique')?.value.freestyle
   useLayoutEffect(()=>{
     const head={}
-    const draw=trainingArtist(ref.current,model,mode,tier,product(extra),head)
+    const draw=trainingArtist(ref.current,model,mode,tier,product(extra),head,technique)
     let last={f:mode==='turn'?.45:.29,effort:mode==='pullup'?.24:0}
     draw(last)
     if(artist)artist.current=frame=>{last=frame;draw(frame)}
     if(mode!=='turn')return gamePortrait(model,false,portrait=>{head.current=portrait;draw(last)})
-  },[model,mode,tier,extra,artist])
+  },[model,mode,tier,extra,artist,technique])
   return <canvas aria-hidden="true" ref={ref} />
 }
 function Coin({value}){
@@ -152,7 +155,8 @@ function Play({model,mode,tier,extra,onComplete}){
 }
 
 export default function TrainingCenter({player,playingModel=player.model,showProgress,save,demoKey,back,start,guard,onRevoked,initialShop,initialAcademy,initialDrill,onProgress,openStudio}){
-  const [demo]=useState(()=>save?null:DemoCenter(demoKey&&demoKey+'-training'))
+  const publishedShop=usePublished('shop')
+  const [demo]=useState(()=>save?null:DemoCenter(demoKey&&demoKey+'-training',publishedShop))
   const [center,setCenter]=useState(null), [limit,setLimit]=useState(initialAcademy||initialDrill?0:100)
   const [academy,setAcademy]=useState(initialAcademy)
   const [area,setArea]=useState(null), [mode,setMode]=useState(initialDrill||(initialAcademy?'launch':null))
@@ -227,7 +231,7 @@ export default function TrainingCenter({player,playingModel=player.model,showPro
   const request=action=>send({action,mode,tier,limit,revision:center.revision})
   const backLabel=game||(shop&&area)?'Övning':
     initialDrill?'Testlopp':area||(academy&&!initialAcademy)||(shop&&!fromHome)?'Träningscenter':'Simhallen'
-  return <section className="tc" ref={view} aria-label={academy?'Startakademin':shop?'Materialshoppen':'Träningscenter'}>
+  return <section className="tc" ref={view} aria-label={academy?'Startakademin':shop?'Simbutiken':'Träningscenter'}>
     <div className="tc-top">
       <button type="button" disabled={pending} onClick={leave}>← {backLabel}</button>
       {center&&<Coin value={center.coins}/>}
@@ -237,7 +241,7 @@ export default function TrainingCenter({player,playingModel=player.model,showPro
         {error.refresh?'Hämta igen':'Försök igen'}
       </button></div>}
     {!center&&!error&&<p role="status">Hämtar din träning…</p>}
-    {center&&shop&&<Shop player={player} openStudio={openStudio} initial={shop} center={center} pending={pending} send={send} train={choose}/>}
+    {center&&shop&&<Shop player={player} openStudio={openStudio} initial={fromHome||!area?null:shop} center={center} pending={pending} send={send} train={choose}/>}
     {center&&academy&&!game&&<Academy model={playingModel} center={center} mode={mode} choose={setMode}
       limit={limit} setLimit={setLimit} tier={tier} pending={pending} play={()=>request('round-start')}/>}
     {center&&!shop&&!area&&!academy&&<>
@@ -263,7 +267,7 @@ export default function TrainingCenter({player,playingModel=player.model,showPro
         Startakademin <span>Starter och glid →</span>
       </button>
       <button type="button" className="gear-open" disabled={pending} onClick={()=>setShop('swim')}>
-        Materialshoppen <span>Utrustning →</span>
+        Simbutiken <span>Utrustning →</span>
       </button>
       <div className="tc-foot"><LegendsFaq/><button type="button" onClick={start}>Startträning · 25 m →</button></div>
     </>}
@@ -317,7 +321,7 @@ export default function TrainingCenter({player,playingModel=player.model,showPro
       <Skill value={score} mode={mode}/>
       {areaUp&&<button type="button" className="gear-level-up" disabled={pending}
         onClick={()=>{setResult(null);setGame(null);setShop(area.id)}}>
-        {area.name} · nivå {level(areaGainz)}! Se materialshoppen →
+        {area.name} · nivå {level(areaGainz)}! Se Simbutiken →
       </button>}
       <button type="button" className="sc-primary" disabled={pending} onClick={()=>request('round-start')}>
         {reward?'Spela igen · '+reward+' energi':'Spela igen fritt'}</button>

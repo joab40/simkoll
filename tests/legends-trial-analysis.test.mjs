@@ -115,6 +115,7 @@ test('all events retain the PB at race start after a new record without nesting 
       const before=state.tests[key]?.best
       const id=String(++counter).padStart(36,'0')
       const active=beginTrial({pool,...entry},initial,progress,state,id,0)
+      active.techniqueRevision=counter
       const moves=active.base.times.map((_,j)=>j?-450+i*10:650-i*10)
       state=finishTrial({...state,active},{id,moves,ghost:{total:1}},1e8,'2026-09-10')
       const {best,recent}=state.tests[key]

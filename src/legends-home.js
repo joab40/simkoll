@@ -9,7 +9,7 @@ export function rewardReceipt(now,balances) {
 }
 
 export function rewardChanges(current,previous) {
-  // Receipts saved before Materialshoppen 2.0 have no refund field.
+  // Receipts saved before Simbutiken have no refund field.
   if(previous && current.shopRefund)previous={shopRefund:0,...previous}
   if(previous && current.giftEnergy)previous={giftEnergy:0,...previous}
   const keys=Object.keys(current)

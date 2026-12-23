@@ -59,7 +59,7 @@ function Rewards({now,balances,recordId,lastRewards,nickname,go}){
       <span className="sl-home-star" aria-hidden="true">★</span>
       <div role="status">
         {refund>0 ? <>
-          <strong>Materialshoppen 2.0 · +{number(refund)} mynt</strong>
+          <strong>Simbutiken · +{number(refund)} mynt</strong>
           <span>Du har fått tillbaka mellanskillnaden för dina tidigare köp och behåller all utrustning. Tack för att du testar, {nickname}!</span>
           {changes?.levelUp && <strong>Nivå {now.level}! Bra jobbat!</strong>}
         </> : <>
@@ -86,7 +86,7 @@ function Balances({now,balances,go,level=now?.level,xp=now?.xp,currentCoins,curr
       </span>
     </button>
     <button type="button" className="sl-home-coins" onClick={()=>go('shop')}
-      aria-label={'Materialshoppen, '+number(balances?.coins)+' mynt'}>
+      aria-label={'Simbutiken, '+number(balances?.coins)+' mynt'}>
       <i aria-hidden="true">≈</i>
       <span><small>Mynt</small><strong>{number(currentCoins)}</strong></span>
     </button>

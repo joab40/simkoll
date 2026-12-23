@@ -94,7 +94,8 @@ test('Club API scopes the roster, protects drafts and merges concurrent starts w
         {...base,competition_events:{...base.competition_events,id:'relay',label:'4x50 m frisim'}},
         {...base,competition_events:{...base.competition_events,competition_id:'other'}}])
     }
-    if(table==='app_settings')return ok([{setting_key:'module_swim_legends',setting_value:{scope:'groups',groupIds:['junior']}},
+    if(table==='app_settings')return ok([{setting_key:'swim_legends_technique',setting_value:{revision:7,value:{freestyle:{entry:10}}}},
+      {setting_key:'module_swim_legends',setting_value:{scope:'groups',groupIds:['junior']}},
       {setting_key:'swim_legends_beta',setting_value:allowed?{groupId:null,profileIds:allowed}:{groupId:'junior'}}])
     if(table==='profile_sessions'){
       const {hashToken}=await import('../server/profile-auth.js')
@@ -182,6 +183,8 @@ test('Club API scopes the roster, protects drafts and merges concurrent starts w
   assert.equal(simulated.data.board.simulated,true)
   assert.equal(simulated.data.board.locked,true)
   assert.equal(simulated.data.board.started.length,8)
+  assert.equal(simulated.data.board.techniqueRevisions[key(0)],7)
+  assert.equal(simulated.data.board.techniqueVersions[7].freestyle.entry,10)
   assert.ok(simulated.data.board.splits[key(0)]>1200)
   assert.equal((await manage({...future,action:'club-publish',revision:2})).code,409)
   const current=boards.get(week)
@@ -195,6 +198,8 @@ test('Club API scopes the roster, protects drafts and merges concurrent starts w
   assert.equal(a.code,200)
   assert.equal(b.code,200)
   assert.equal((await start(0)).data.round.token,a.data.round.token)
+  assert.equal(a.data.round.techniqueRevision,7)
+  assert.equal(a.data.round.techniques.freestyle.entry,10)
   const after=(await manage()).data.board
   assert.equal(after.started.length,2)
   assert.doesNotMatch(JSON.stringify(after),/token|pace/)

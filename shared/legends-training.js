@@ -1,4 +1,4 @@
-import { stations, stationFor, tiers, product, availability, settleShop } from './legends-shop.js'
+import { stations, stationFor, tiers, product, priced, availability, settleShop } from './legends-shop.js'
 import { isDrill, drills, academyResult, validDrill } from './legends-academy.js'
 import { recordGainz } from './legends-history.js'
 export { stations, stationFor, tiers, level, equipmentName } from './legends-shop.js'
@@ -72,13 +72,13 @@ export function weeklyBudget(areas) {
 export const pooled=values=>Object.values(values||{}).reduce((sum,n)=>sum+n,0)
 export const earnedTotal=week=>stations.reduce((sum,{id})=>sum+week[id].earned,0)
 
-export function trainingView(state,week,points,revision) {
+export function trainingView(state,week,points,revision,shop) {
   state=settleShop(state,revision)
   const owned=state.owned||[]
   const reserve=pooled(state.reserve),earned=earnedTotal(week)
   const energy=reserve+Math.max(0,earned-pooled(state.spent))
   const gifts=state.giftCoins||0
-  return { revision, week:state.week, areas:week, energy, reserve, earned, gearBonus:state.gearBonus||0,
+  return { revision, ...(shop&&{shop}), week:state.week, areas:week, energy, reserve, earned, gearBonus:state.gearBonus||0,
     owned, coins:Math.max(0,points+gifts-(state.cost||0)), points, gifts,
     ...(state.giftEnergy && {giftEnergy:state.giftEnergy}),
     ...(state.shopRefund && {shopRefund:state.shopRefund}),
@@ -95,9 +95,9 @@ export function homeBalances(center) {
 
 // Same transitions for the local coach demo and the server. No balances, rewards,
 // identity, points or unlocked items are read from the browser request.
-export function trainingAction({state,week,points,revision},body,now,newId) {
+export function trainingAction({state,week,points,revision,shop},body,now,newId) {
   state=settleShop(state,revision)
-  const view=trainingView(state,week,points,revision)
+  const view=trainingView(state,week,points,revision,shop)
   if (body.action==='center') return {center:view}
   if (body.action==='round-end' && body.roundId && body.roundId===state.last?.id)
     return {center:view, result:state.last}
@@ -114,9 +114,11 @@ export function trainingAction({state,week,points,revision},body,now,newId) {
       const area=stationFor(body.mode)
       if(area)item=product(area.id+'-'+body.tier)
     }
-    check(item,'Välj utrustning i materialshoppen.')
+    check(item,'Välj utrustning i Simbutiken.')
+    item=priced(item,shop)
     const {owned,missing,short,active,price}=availability(view,item)
     if (body.action==='gear') {
+      check((body.shopRevision??0)===(shop?.revision??0)&&(!shop||body.quotedPrice===price),'Butiken har uppdaterats. Hämta sortimentet igen.',409)
       check(!owned,'Du äger redan utrustningen.')
       check(!missing,'Du behöver nivå '+item.level+' för att köpa den här utrustningen.')
       check(!short,'Du har inte tillräckligt med spelmynt.')
@@ -186,5 +188,5 @@ export function trainingAction({state,week,points,revision},body,now,newId) {
     next.last=result
     delete next.round
   }
-  return { next, center:trainingView(next,week,points,revision+1), roundId, result }
+  return { next, center:trainingView(next,week,points,revision+1,shop), roundId, result }
 }

@@ -141,9 +141,9 @@ export const FEATURE_FAQ = [
   ] },
   { id:'swim-legends-training', section:'games', question:'Hur hänger Simkoll, energi, Gainz, XP och spelmynt (coins) ihop i Swim Legends?',
     answer:[legendsTrainingExample, ...legendsTrainingFaq.map(item => item.answer)] },
-  { id:'swim-legends-shop', section:'games', question:'Hur köper och byter jag utrustning i Materialshoppen?', answer:[
-    'Öppna Materialshoppen i Swim Legends Test eller tryck på utrustningen i en övning. Välj område, utrustningstyp och modell. Du ser effekten och priset innan du trycker på Köp och använd.',
-    'Simhallen, gymmet och landträningen har egna nivåer. Alla övningar i samma område bidrar med Gainz. Vid 100 Gainz går området upp en nivå. Grundutrustningen kostar 75 mynt för Pro, 200 för Elite, 400 för Apex och 650 för Legend. Legend Rope kräver nivå 8 i landträning.',
+  { id:'swim-legends-shop', section:'games', question:'Hur köper och byter jag utrustning i Simbutiken?', answer:[
+    'Öppna Simbutiken i Swim Legends Test eller tryck på utrustningen i en övning. Välj område, utrustningstyp och modell. Du ser effekten och priset innan du trycker på Köp och använd.',
+    'Simhallen, gymmet och landträningen har egna nivåer. Alla övningar i samma område bidrar med Gainz. Vid 100 Gainz går området upp en nivå. På varje modell ser du aktuellt pris och nivåkrav. Tränarna kan ändra dem. Du behåller utrustning du redan äger.',
     shopUpgradeExample,
     'Du kan hoppa över steg. Billigare modeller som du hoppat över går att hämta gratis när du når rätt nivå. Avdraget för ett hopprep gäller andra hopprep och kan aldrig användas för simglasögon.',
     shopRefundExample,

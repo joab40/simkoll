@@ -138,7 +138,7 @@ async function settleOnOpen(path,player){
   const saved=await supabaseRequest(path+'&training_revision=eq.'+revision+'&select=training_revision',{
     method:'PATCH',headers:{Prefer:'return=representation'},body:JSON.stringify(changes),
   })
-  if(!saved.ok)fail('Kunde inte uppdatera Materialshoppen. Försök igen.')
+  if(!saved.ok)fail('Kunde inte uppdatera Simbutiken. Försök igen.')
   if((await saved.json()).length)return {...player,...changes}
   // Another device may already have settled this career, or a coach
   // could have sent a grant. Never write the stale snapshot back.
@@ -180,7 +180,7 @@ export async function trainingContext(profileId,trainingGroup,player,{developmen
   return {...trainingWeeks(inputs),points:totals[profileId],revision}
 }
 
-export async function legendsTraining(profileId,trainingGroup,body,gameFilter) {
+export async function legendsTraining(profileId,trainingGroup,body,gameFilter,shop) {
   const path='swim_legends_players?profile_id=eq.'+encodeURIComponent(profileId)+gameFilter
   const fitting=['gear','equip'].includes(body.action) && !body.remove && body.wearRevision!==undefined && wearable(product(body.product))
   const development=body.action==='development'
@@ -192,7 +192,7 @@ export async function legendsTraining(profileId,trainingGroup,body,gameFilter) {
   }
   const context=await trainingContext(profileId,trainingGroup,player,{development,balances:body.home===true})
   if(development)return context
-  const {next,...response}=trainingAction(context,body,Date.now(),randomUUID())
+  const {next,...response}=trainingAction({...context,shop},body,Date.now(),randomUUID())
   if(next){
     // Charge, equip and dress the swimmer in one conditional write. A concurrent
     // avatar edit or purchase invalidates the entire operation, including the cost.

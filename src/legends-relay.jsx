@@ -2,6 +2,8 @@ import React, { useEffect, useRef, useState } from 'react'
 import { gameFabric, hair, lensColor, skin } from './legends-graphics/materials.js'
 import { capColor } from './legends-graphics/caps.js'
 import { gameDimensions } from './legends-graphics/proportions.js'
+import { usePublished } from './legends-studio-context.js'
+import { standardTechnique } from '../shared/legends-technique.js'
 import { favoriteStrokes, strokeName } from '../shared/legends-player.js'
 import { defaultEvent, isRelayRecord, legDuration, markerAt, raceRecordKey, relaySplit, relayTarget, relayTime, strokeBonus, strokeForLeg } from './legends-relay.js'
 import './legends-relay.css'
@@ -26,7 +28,15 @@ function readLocal(key) {
   try { return key && localStorage.getItem(key) } catch { return null }
 }
 
-export function Pool({ model, leg, progress, moving, stroke }) {
+export function Pool({ model, leg, progress, moving, stroke, techniques }) {
+  const live=usePublished('technique')
+  const s={...standardTechnique,...(techniques??live?.value)?.[stroke]}
+  const movement={
+    '--entry':(-5+s.entry)+'deg','--catch':(s.rotation*.7)+'deg',
+    '--sweep':(s.sweep*.56)+'deg','--heels':(s.heels*.56)+'deg','--kick':(-7*s.legs/100)+'deg',
+    '--recovery':.52*100/(stroke==='butterfly'?s.recovery:s.elbow),
+    '--first':1-.18*s.kickOne/100,'--second':1-.18*s.kickTwo/100,
+  }
   const {height,width}=gameDimensions(model)
   const [dark, mid, trim] = gameFabric(model)
   const [,shorts]=gameFabric(model,'shorts')
@@ -34,7 +44,7 @@ export function Pool({ model, leg, progress, moving, stroke }) {
   const tone = skin[model.skin][1]
   return <div className="sl-water" aria-hidden="true">
     <div className="sl-lane" style={{'--swimmer-length':height,'--swimmer-width':width/height}}>
-      <div className="sl-freestyle" data-stroke={stroke} ref={progress} style={{left:'0%'}} key={leg}>
+      <div className="sl-freestyle" data-stroke={stroke} ref={progress} style={{left:'0%',...movement}} key={leg}>
         <svg viewBox="0 0 124 78" className={moving ? 'is-swimming' : ''}>
           <path fill="#d2fbff99" d="M92 37 26 19l17 12-36-5 14 9L0 40l23 3L8 55l36-6-18 10 66-16z"/>
           {[1,-1].map(side => <g key={side} transform={'translate(0 39) scale(1 ' + side + ')'}>

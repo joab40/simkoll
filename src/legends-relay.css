@@ -39,12 +39,12 @@
   .is-swimming .sl-kick.opposite { animation-delay:-.205s; }
 }
 @keyframes sl-stroke {
-  0%,100% { transform:rotate(-5deg); }
-  26% { transform:rotate(70deg) scaleX(.58); }
+  0%,100% { transform:rotate(var(--entry,-5deg)); }
+  26% { transform:rotate(var(--catch,70deg)) scaleX(.58); }
   55% { transform:rotate(168deg) scaleX(.97); }
-  78% { transform:rotate(90deg) scaleX(.52); }
+  78% { transform:rotate(90deg) scaleX(var(--recovery,.52)); }
 }
-@keyframes sl-flutter { 50% { transform:rotate(-7deg) scaleX(.85); } }
+@keyframes sl-flutter { 50% { transform:rotate(var(--kick,-7deg)) scaleX(.85); } }
 .sl-timing {
   margin:22px 4px 12px; position:relative; height:19px; border-radius:8px;
   background:linear-gradient(90deg,#245081,#5588ae 39.9%,#b5ef50 40% 49.5%,white 49.5% 50.5%,#b5ef50 50.5% 60%,#5588ae 60.1%,#245081);
@@ -93,7 +93,7 @@
 @media (prefers-reduced-motion:no-preference) {
   /* Simultaneous recovery and two close kicks for each butterfly stroke. */
   [data-stroke=butterfly] .is-swimming .sl-arm { animation-delay:0s; }
-  [data-stroke=butterfly] .is-swimming .sl-kick { animation:sl-dolphin .41s ease-in-out infinite; }
+  [data-stroke=butterfly] .is-swimming .sl-kick { animation:sl-dolphin .82s ease-in-out infinite; }
   [data-stroke=backstroke] .is-swimming .sl-arm { animation-name:sl-backstroke; }
   [data-stroke=breaststroke] .is-swimming .sl-arm { animation:sl-sweep 1.16s infinite ease-in-out; }
   [data-stroke=breaststroke] .is-swimming .sl-kick { animation:sl-whip 1.16s infinite ease-in-out; }
@@ -101,17 +101,18 @@
 }
 @keyframes sl-backstroke {
   0%,100% { transform:rotate(0); }
-  25% { transform:rotate(70deg) scaleX(.75); }
+  25% { transform:rotate(var(--catch,70deg)) scaleX(.75); }
   52% { transform:rotate(180deg); }
   76% { transform:rotate(95deg) scaleX(.12); }
 }
 @keyframes sl-dolphin {
-  0%,100% { transform:scaleX(1); }
-  55% { transform:scaleX(.82); }
+  0%,50%,100% { transform:scaleX(1); }
+  27% { transform:scaleX(var(--first,.82)); }
+  77% { transform:scaleX(var(--second,.82)); }
 }
 @keyframes sl-sweep {
-  0%,18%,80%,100% { transform:rotate(-5deg); }
-  40% { transform:rotate(56deg) scaleX(.8); }
+  0%,18%,80%,100% { transform:rotate(var(--entry,-5deg)); }
+  40% { transform:rotate(var(--sweep,56deg)) scaleX(.8); }
   55% { transform:rotate(80deg) scaleX(.42); }
   65% { transform:rotate(0) scaleX(.5); }
 }
@@ -122,5 +123,5 @@
 }
 @keyframes sl-heel {
   0%,35%,76%,100% { transform:none; }
-  60% { transform:rotate(56deg) scaleX(.6); }
+  60% { transform:rotate(var(--heels,56deg)) scaleX(.6); }
 }

@@ -135,6 +135,35 @@ function guides(scene){
   }
 }
 
+// Sample in lane coordinates, so scrubbing backwards gives the
+// same trails. Only do the extra pose work when the coach asks for it.
+function traces(scene,mobile){
+  const count=mobile?9:15
+  const lines=[0x52ffec,0xffcb58,0xff89df].map(color=>{
+    const geometry=new T.BufferGeometry()
+    const points=new T.BufferAttribute(new Float32Array(count*3),3)
+    geometry.setAttribute('position',points)
+    const line=new T.Line(geometry,new T.LineBasicMaterial({color,transparent:true,opacity:.88,depthTest:false,depthWrite:false}))
+    line.frustumCulled=false
+    line.renderOrder=7
+    scene.add(line)
+    return {points,line}
+  })
+  return (swimmer,time,show)=>{
+    for(const {line} of lines)line.visible=show
+    if(!show)return
+    for(let i=0;i<count;i++){
+      const sample=skeleton(swimmer,time-.78*(1-i/(count-1)))
+      const {limbs,trunk,lower,center,scale}=sample
+      const {arm,leg}=limbs[0]
+      const hand=arm.tip.applyQuaternion(trunk).multiplyScalar(scale).add(center)
+      const foot=leg.ankle.addScaledVector(leg.foot,.18).applyQuaternion(lower).multiplyScalar(scale).add(center)
+      for(const [j,p] of [hand,foot,center].entries())lines[j].points.setXYZ(i,p.x,p.y,p.z)
+    }
+    for(const {points} of lines)points.needsUpdate=true
+  }
+}
+
 // Reuse the same context and mesh for the two takes. The clock, camera,
 // size and equipment are identical when comparing with the old motion.
 export function techniqueScene(canvas,swimmer){
@@ -144,7 +173,7 @@ export function techniqueScene(canvas,swimmer){
   const scene=new T.Scene()
   const camera=new T.OrthographicCamera(-2,2,1,-1,.01,40)
   const athlete={...swimmer,z:0}
-  const before={...athlete,legacyMotion:true}
+  const before={...athlete}
   function dispose(){
     const resources=new Set()
     scene.traverse(({material,geometry})=>{
@@ -167,12 +196,14 @@ export function techniqueScene(canvas,swimmer){
     const deck=lane(scene,athlete.pool)
     const move=makeAthlete(scene,athlete,mobile)
     const mark=guides(scene)
-    function render(time,{view,compare,rig,settings},elapsed){
+    const trace=traces(scene,mobile)
+    function render(time,{view,compare,rig,trails,settings,live,orbit,zoom=1},elapsed){
       const {width,height}=resolution(canvas.clientWidth,canvas.clientHeight,window.devicePixelRatio,elapsed)
       if(!width||!height)return
       if(canvas.width!==width||canvas.height!==height)renderer.setSize(width,height,false)
       const stack=compare&&canvas.clientWidth<620
       const w=compare&&!stack?Math.floor(width/2):width,h=stack?Math.floor(height/2):height
+      before.technique=live
       athlete.technique=settings
       const pose=skeleton(athlete,time)
       const {x,y,dir,launch,done,wall}=pose.m
@@ -184,26 +215,32 @@ export function techniqueScene(canvas,swimmer){
       const span=front?1.88:under?2.92:3.16
       const vertical=Math.max(span*h/w,top?1.6:mix(mix(front?1.42:1.72,2.24,close),2.34,dive))
       const horizontal=vertical*w/h
-      Object.assign(camera,{left:-horizontal/2,right:horizontal/2,top:vertical/2,bottom:-vertical/2})
+      Object.assign(camera,{zoom:view==='free'?zoom:1,left:-horizontal/2,right:horizontal/2,top:vertical/2,bottom:-vertical/2})
       camera.up.set(0,top?0:1,top?-1:0)
       // Follow the tumble around the wall instead of jumping 180° at contact.
       const angle=Math.atan2(6,1.7)-Math.PI*ramp(time-athlete.split,-.54,.48)
-      if(front)camera.position.set(cx+6.24*Math.sin(angle),cy-1.42,6.24*Math.cos(angle))
+      if(view==='free'){
+        const {yaw,tilt}=orbit
+        const reach=6*Math.cos(tilt)
+        camera.position.set(cx+reach*Math.sin(yaw),cy+6*Math.sin(tilt),reach*Math.cos(yaw))
+      }else if(front)camera.position.set(cx+6.24*Math.sin(angle),cy-1.42,6.24*Math.cos(angle))
       else if(top)camera.position.set(cx,6,0)
       else camera.position.set(cx+(under?2.5:0),cy-(under?1.65:0),6)
       camera.lookAt(cx,cy,0)
       camera.updateProjectionMatrix()
-      deck(view,cx,angle)
+      if(view==='free')deck('front',cx,orbit.yaw)
+      else deck(view,cx,angle)
       renderer.setScissorTest(true)
-      function draw(frame,left,bottom){
+      function draw(frame,left,bottom,subject){
         renderer.setViewport(left,bottom,w,h)
         renderer.setScissor(left,bottom,w,h)
         move(time,frame)
         mark(frame,rig)
+        trace(subject,time,trails)
         renderer.render(scene,camera)
       }
-      draw(pose,0,stack?height-h:0)
-      if(compare)draw(skeleton(before,time),stack?0:width-w,0)
+      draw(pose,0,stack?height-h:0,athlete)
+      if(compare)draw(skeleton(before,time),stack?0:width-w,0,before)
     }
     return {render,dispose}
   }catch(error){

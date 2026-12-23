@@ -11,7 +11,7 @@ export function newChampionship(groups){
 }
 
 // Everything, including seeding and results, lives for this preview only.
-export function exampleKm(player){
+export function exampleKm(player,techniques){
   const {people,me}=practiceClub(player)
   const groups=[{id:'junior',name:'Junior'},{id:'youth',name:'Ungdom'}]
   people.forEach((p,i)=>{
@@ -45,7 +45,10 @@ export function exampleKm(player){
       case 'km-reopen':meet={...meet,status:'draft',heats:[]};break
       case 'km-enter':meet=personalEntry(meet,me,body.choices);break
       case 'km-seed':meet=seedMeet(meet,people,mergeRecords([...meets.values()]));break
-      case 'km-race':meet=runMeet(meet,people,body.index,body.all);break
+      case 'km-race':
+        meet=runMeet(meet,people,body.index,body.all)
+        if(techniques)for(const heat of meet.heats)if(heat.done)heat.techniques=techniques
+        break
       default:throw new Error('Okänd åtgärd.')
     }
     meet={...meet,revision:meet.revision+1}
