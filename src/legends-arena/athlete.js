@@ -1,34 +1,31 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { drawCapPrint } from '../legends-graphics/caps.js'
-import { skin as tones, hair, eyes } from '../legends-graphics/materials.js'
-import { designFor } from '../../shared/legends-outfit.js'
+import { athleteLook } from '../legends-graphics/identity.js'
+import { hair, eyes } from '../legends-graphics/materials.js'
 import { vec,skeleton } from './skeleton.js'
 
 const pi=Math.PI
 const X=vec(1),Z=vec(0,0,1)
 const material=(color,shine=0x493932)=>new T.MeshPhongMaterial({color,specular:shine,shininess:76})
-// The wet layer uses coordinates attached to the skin, so its highlights
-// stay on the same part of a moving limb even when the camera cuts.
-function wetSkin(color){
-  const skin=material(color,0x735648)
-  skin.onBeforeCompile=shader=>{
-    shader.vertexShader='varying vec2 skinUV;\n'+shader.vertexShader.replace(
-      '#include <begin_vertex>', '#include <begin_vertex>\n skinUV=uv;')
-    shader.fragmentShader='varying vec2 skinUV;\n'+shader.fragmentShader.replace(
-      '#include <opaque_fragment>',`
-        float fresnel=1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.);
-        vec2 cell=skinUV*vec2(23.,31.);
-        vec2 seed=fract(sin(vec2(dot(floor(cell),vec2(9.319,48.76)),
-                                 dot(floor(cell),vec2(67.98,7.53))))*1753.);
-        vec2 drop=fract(cell)-(.21+.58*seed);
-        float bead=step(.73,seed.x)*exp(-125.*dot(drop,drop));
-        outgoingLight*=.95+.07*normal.y;
-        outgoingLight+=vec3(.54,.77,1.)*pow(fresnel,3.)*.28;
-        outgoingLight+=vec3(1.,.92,.8)*bead*max(0.,.49+normal.y);
-        #include <opaque_fragment>`)
+// Three bands and a narrow ink edge in the existing lighting pass.
+// The soft transition limits shimmer on distant swimmers and mobile.
+function illustrated(color,shine){
+  const mat=material(color,shine)
+  mat.onBeforeCompile=shader=>{
+    shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+      float edge = clamp(dot(normal,normalize(vViewPosition)),0.,1.);
+      float light = dot(normal, normalize(vec3(-.25,.84,.48)));
+      float bands = .56 + .33*smoothstep(-.21,-.14,light)
+                          + .21*smoothstep(.43,.50,light)
+                          + .14*smoothstep(.87,.93,light);
+      vec3 cel = diffuseColor.rgb * bands;
+      outgoingLight = mix(outgoingLight,cel,.52);
+      outgoingLight += vec3(.14,.28,.37)*smoothstep(.64,.99,light)*(1.-edge);
+      outgoingLight = mix(vec3(.006,.011,.035),outgoingLight,smoothstep(.06,.27,edge));
+      #include <opaque_fragment>`)
   }
-  return skin
+  return mat
 }
 function mesh(parent,geometry,mat){
   const obj=new T.Mesh(geometry,mat)
@@ -123,7 +120,7 @@ function profile(parent,mat,rows,shape){
   })
 }
 function cap(parent,id){
-  const mat=material(0xffffff,0x677487)
+  const mat=illustrated(0xffffff,0x677487)
   mat.map=texture(400,300,c=>{
     c.scale(4,4)
     drawCapPrint(c,id)
@@ -154,19 +151,31 @@ function hairstyle(head,model,ellipsoid){
   ellipsoid(head,base,[.091,.108,.099],[.049,.012,0])
   ellipsoid(head,base,[.089,.061,.084],[.012,.052,0])
   const curly=model.hair===2
+  const glint=material(shine)
   for(let i=0;i<11;i++){
     const a=pi*i/10
     ellipsoid(head,locks,[curly?.044:.036,.069,.032],
       [.063+.047*Math.sin(a),-.021+.011*Math.cos(a*4),.072*Math.cos(a)],[.19,-.45+.4*Math.cos(a),.33])
   }
-  if(model.hair===0||model.hair===3){
-    ellipsoid(head,locks,[.061,.052,.059],[.086,.099,0])
-    ellipsoid(head,material(shine),[.044,.012,.046],[.078,.075,0])
+  if(curly){
+    for(let i=0;i<8;i++){
+      const a=i*pi/4
+      ellipsoid(head,locks,[.049,.058,.044],[.1+.012*Math.sin(3*a),.07*Math.sin(a),.067*Math.cos(a)],[a,.21,.65])
+      ellipsoid(head,glint,[.009,.018,.009],[.141,.088*Math.sin(a),.075*Math.cos(a)],[a,.28,.65])
+    }
+  }else if(model.hair===0){
+    ellipsoid(head,locks,[.065,.054,.062],[.086,.099,0])
+    ellipsoid(head,glint,[.044,.012,.046],[.078,.075,0])
+  }else if(model.hair===3){
+    for(let i=0;i<5;i++){
+      const r=.044-.004*i
+      ellipsoid(head,locks,[.05,r,r],[.053-i*.055,.102+.014*Math.sin(i),.013*(i%2)],[0,.09,.26])
+    }
   }
 }
-function face(parent,model,skin,shade,ellipsoid,mobile){
+function face(parent,model,skin,shade,ellipsoid,look,mobile){
   const head=group(parent)
-  head.scale.set(1.14,1.12,[1.06,1.12,1.08,1.09,1.16][model.avatar])
+  head.scale.set(1.17,1.12,look.skull)
   const rim=material(0x071325),glass=material(0xffffff,0xcceeff),seal=material(0x9facbc)
   if(model.goggles)glass.map=texture(128,128,c=>{
     const g=c.createLinearGradient(36,5,76,108)
@@ -185,19 +194,25 @@ function face(parent,model,skin,shade,ellipsoid,mobile){
   profile(head,skin,[[-.128,.01,.015,-.052],[-.12,.037,.039,-.049],[-.097,.064,.066,-.025],
     [-.063,.081,.082,-.011],[-.036,.094,.088,-.003],[.005,.099,.091],[.038,.098,.09],
     [.075,.077,.073],[.108,.04,.038],[.117,.002,.002]],(v,c)=>{
+    v.z*=1+(look.jaw-1)*Math.max(0,-v.x/.128)
     // Flatten the planes under the lenses.
     if(c<-.58)v.y-=.008*Math.sin((c+1)*pi/.42)
   })
+  const whites=material(0xfff9e9),iris=material(eyes[model.eyes]),brow=material(look.palette.hair[0])
   if(model.cap)cap(head,model.cap)
   else hairstyle(head,model,ellipsoid)
   for(const s of [-1,1]){
     ellipsoid(head,skin,[.03,.021,.013],[-.039,.014,s*.086],[0,0,.2])
     ellipsoid(head,shade,[.018,.011,.005],[-.04,.011,s*.096])
+    curve(head,brow,.005*look.brow,[[.024,-.098,s*.018],[.032,-.092,s*.042],[.021,-.078,s*.064]])
+    if(look.freckles)for(const [x,y,z] of [[-.028,-.095,.036],[-.034,-.09,.046],[-.027,-.085,.054]]){
+      ellipsoid(head,shade,[.002,.002,.002],[x,y,s*z])
+    }
     if(!model.goggles){
-      ellipsoid(head,material(0xfff9e9),[.01,.006,.02],[.002,-.096,s*.042],[-s*.37,0,0])
-      ellipsoid(head,material(eyes[model.eyes]),[.01,.006,.009],[.002,-.1,s*.041])
-      ellipsoid(head,rim,[.007,.004,.006],[.002,-.105,s*.041])
-      curve(head,shade,.004,[[.019,-.098,s*.02],[.024,-.093,s*.045],[.017,-.079,s*.064]])
+      ellipsoid(head,whites,[.014,.007,.022],[.002,-.096,s*.042],[-s*.37,0,0])
+      ellipsoid(head,iris,[.013,.007,.012],[.002,-.1,s*.041])
+      ellipsoid(head,rim,[.009,.005,.007],[.002,-.105,s*.041])
+      ellipsoid(head,whites,[.003,.002,.003],[.007,-.11,s*.04])
     }else{
       const g=group(head)
       g.position.set(.004,-.096,s*.045);g.rotation.x=-s*.32
@@ -289,7 +304,7 @@ const suitRows=[[-.27,.044],[-.19,.088],[-.08,.106,1.14],[.1,.107,1.16],[.27,.11
   [.7,.089],[.79,.08],[.795,.071]]
 
 function fabric(color,kit){
-  const mat=material(color,0x383c57)
+  const mat=illustrated(color,0x383c57)
   if(kit.print==='plain')return mat
   mat.color.set(0xffffff)
   mat.map=texture(256,256,(c,w,h)=>{
@@ -312,10 +327,9 @@ function fabric(color,kit){
 
 export function makeAthlete(scene,p,mobile=false){
   const {model,build,width:size}=p
-  const onePiece=p.avatar===0||p.avatar===2
-  const kit=designFor(model)
-  const [shadow,tone]=tones[model.skin]
-  const skin=wetSkin(tone)
+  const look=athleteLook(model)
+  const {onePiece,kit,body:[shadow,tone]}=look
+  const skin=illustrated(tone,0x543a2b)
   const shade=material(shadow)
   const shorts=fabric(kit.shorts,kit)
   const accent=material(kit.trim)
@@ -344,7 +358,7 @@ export function makeAthlete(scene,p,mobile=false){
   profile(torso,accent,[[.092,.122,.16],[.101,.12,.159]])
   const ellipsoid=ellipsoids(mobile)
   const segments=mobile?12:22
-  const moveHead=face(torso,model,skin,shade,ellipsoid,mobile)
+  const moveHead=face(torso,model,skin,shade,ellipsoid,look,mobile)
   const movers=[1,-1].map(side=>{
     const moveArm=limb(torso,skin,armRows,size*(1+.11*(build?.arms??0)),segments)
     const moveLeg=limb(legs,skin,legRows,size*(1+.09*(build?.calves??0)),segments)

@@ -1,3 +1,5 @@
+import { characterTraits } from '../legends-graphics/identity.js'
+import { breakoutTime, crawlBreath, pulloutTime, standardTechnique } from './technique.js'
 import { swimRace, eventLabel, lengthsFor } from '../../shared/legends-km-engine.js'
 import { presets, initial, options, strokeName } from '../../shared/legends-player.js'
 
@@ -18,7 +20,7 @@ function swimmer(p,pool,count,strokes){
   const {avatar}=p.model
   const breadth=(p.growth?.width??1)/(p.growth?.height??1)
   const size=1+((p.model.size??2)-2)*.034+(p.model.build===3?.025:0)+((p.growth?.height??1)-1)*.52
-  const width=[.87,.94,.85,.91,1][avatar]*[1,1.02,.985,.975][p.model.build]*breadth
+  const width=characterTraits(avatar).breadth*[1,1.02,.985,.975][p.model.build]*breadth
   const shoulder=.196*width*(1+.07*(p.build?.shoulders??0))
   const tempo=p.tempo??Math.max(.7,Math.min(1.12,.93*pool*strokes.length*60/p.total+.02*(p.lane%3)))
   return {...timeline(p,pool,count,strokes),avatar,size,width,shoulder,tempo,start:0}
@@ -267,17 +269,46 @@ export function motion(p,t){
   }
   if(back(stroke))roll*=1-ramp(flip,-1.68,-.87)*(flip<0?1:0)-ramp(done,.07,.87)
   const tempo=p.tempo*({breaststroke:.69,butterfly:.82,backstroke:.9}[stroke]||1)
-  const clock=(since-(i?2.05:p.avatar===1?2.055:2.18))*tempo
-  const swim=ramp(since,i?1.95:2.1,i?2.75:2.98)*(1-ramp(-until,touch?-.69:-1.16,touch?-.21:-.71))
-  const breath=swim*(back(stroke)?0:stroke==='freestyle'?ramp(Math.cos((clock-.596)*Math.PI),.56,.98):
+  const settings=p.technique??standardTechnique
+  const legacy=!!p.legacyMotion
+  const crawl=stroke==='freestyle'&&!legacy
+  const breast=stroke==='breaststroke'&&!legacy
+  const glide=legacy?0:settings.glide
+  const elapsed=since-glide
+  const clock=(elapsed-(breast?2.8:breakoutTime(p.avatar,i)))*tempo
+  const swim=ramp(elapsed,breast?2.63:i?1.95:2.1,breast?3.04:i?2.75:2.98)*(1-ramp(-until,touch?-.69:-1.16,touch?-.21:-.71))
+  // The chosen first side determines which arm breaks streamline first.
+  const mirror=crawl && ((settings.first%2===1)!==(settings.side<0))
+  const air=crawl?crawlBreath(clock,settings):null
+  const breath=swim*(back(stroke)?0:crawl?air.amount:stroke==='freestyle'?ramp(Math.cos((clock-.596)*Math.PI),.56,.98):
     ramp(Math.cos((clock-.4)*2*Math.PI),-.23,.94))
-  if(stroke==='freestyle'||back(stroke))roll+=swim*.54*Math.cos((clock-.12)*2*Math.PI)
-  y+=swim*(.013*Math.sin(clock*4*Math.PI)+.066*breath)
-  pitch+=swim*.041+.084*breath
-  const dolphin=stroke==='breaststroke'?0:ramp(since,i?.46:1.02,i?.91:1.37)*(1-ramp(since,i?1.93:2.15,i?2.72:2.96))
-  pitch+=dolphin*Math.sin(t*12+p.lane)*.085
+  const lateral=crawl?air.side*breath*settings.head*Math.PI/180:0
+  if(crawl)roll+=(mirror?-1:1)*swim*.63*Math.cos((clock-.11)*2*Math.PI)
+  else if(stroke==='freestyle'||back(stroke))roll+=swim*.54*Math.cos((clock-.12)*2*Math.PI)
+  // Crawl rolls around the spine. Only the simultaneous strokes rise
+  // to breathe. Gliding longer delays the ascent, never the finish.
+  const lift=crawl?0:breath
+  y+=swim*(.013*Math.sin(clock*4*Math.PI)+.066*lift)
+  y-=glide*.36*ramp(since,1.3,2.4)*(1-ramp(elapsed,2.5,3.35))
+  pitch+=swim*.041+.084*lift
+  const pullout=breast?elapsed-pulloutTime(i,settings):undefined
+  const dolphin=stroke==='breaststroke'?0:ramp(since,i?.46:1.02,i?.91:1.37)*(1-ramp(elapsed,i?1.93:2.15,i?2.72:2.96))
+  const pulse=(legacy?t*12:(since-(i?.46:1.02))*settings.kick*2*Math.PI)+p.lane
+  pitch+=dolphin*Math.sin(pulse)*.085
   if(stroke==='butterfly')pitch+=swim*.15*Math.sin(clock*4*Math.PI-.51)
+  // Keep the deep tuck separate from foot contact and wall extension.
+  const curl=legacy?0:ramp(flip,-.79,-.49)*(1-ramp(flip,-.35,-.14))*settings.tuck/100
   return {exchange:p.exchange,x:returning?p.pool-distance:distance,y,z:p.z,pitch,roll,set,fold,launch,flip,done,
-    returning,swim,breath,clock,tempo,dolphin,dir,stroke,backStart,wall,until,since,
+    returning,swim,breath,clock,tempo,dolphin,pulse,lateral,curl,pullout,legacy,mirror,dir,stroke,backStart,wall,until,since,
     distance,gap:p.pool-distance,openTurn,touch,index:i,previous:p.strokes[i-1]}
+}
+
+// Studio-only examples share the 25 m duel and the meet engine. No
+// account or archived result is ever used to tune a movement.
+export function techniqueSwimmer(avatar,stroke,look){
+  const example=examples.find(p=>p.avatar===avatar)
+  if(stroke==='freestyle')return look?swimmer({...example,model:{...look,position:1}},25,8,example.strokes):example
+  const race={stroke,distance:50,relay:false}
+  const timing=swimRace(race,25,[example],()=>.5)
+  return swimmer({...example,...timing,model:look?{...look,position:1}:example.model},25,8,lengthsFor(race,25))
 }

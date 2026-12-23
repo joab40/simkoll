@@ -1,3 +1,4 @@
+import { gamePortrait } from './legends-illustration.jsx'
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { stations, exercises, level, roundRules, scoreMoves, shotPoints, trainingAction } from '../shared/legends-training.js'
 import { product, families, stationGainz, kitTier, equipmentName } from '../shared/legends-shop.js'
@@ -28,9 +29,12 @@ function DemoCenter(key) {
 function Canvas({model,mode,tier=0,extra,artist}) {
   const ref=useRef(null)
   useLayoutEffect(()=>{
-    const draw=trainingArtist(ref.current,model,mode,tier,product(extra))
-    draw({f:mode==='turn'?.45:.29,effort:mode==='pullup'?.24:0})
-    if(artist) artist.current=draw
+    const head={}
+    const draw=trainingArtist(ref.current,model,mode,tier,product(extra),head)
+    let last={f:mode==='turn'?.45:.29,effort:mode==='pullup'?.24:0}
+    draw(last)
+    if(artist)artist.current=frame=>{last=frame;draw(frame)}
+    if(mode!=='turn')return gamePortrait(model,false,portrait=>{head.current=portrait;draw(last)})
   },[model,mode,tier,extra,artist])
   return <canvas aria-hidden="true" ref={ref} />
 }

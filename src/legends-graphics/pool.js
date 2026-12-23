@@ -1,6 +1,6 @@
 import { clamp, glideMeters } from '../../shared/legends-academy.js'
 import { drawSideSwimmer } from './side-swimmer.js'
-import { gameDimensions } from './proportions.js'
+import { athleteLook } from './identity.js'
 import { sceneScale } from './resolution.js'
 
 const W=800,H=420,surface=222,wall=163,block=surface-76,unit=100
@@ -35,8 +35,9 @@ function replayPose(run,t) {
   return underwaterPose(run.flight,run.angle,distance,smooth(swim*6),swim*Math.PI*7)
 }
 
-export function poolArtist(canvas,model){
-  const pushLength=240*gameDimensions(model).height
+export function poolArtist(canvas,model,head={}){
+  const look=athleteLook(model)
+  const pushLength=240*look.dimensions.height
   const scale=sceneScale(canvas.clientWidth,W,window.devicePixelRatio)
   canvas.width=W*scale;canvas.height=H*scale
   const c=canvas.getContext('2d')
@@ -149,7 +150,7 @@ export function poolArtist(canvas,model){
     if(preview&&!push)trajectory()
     if(ghost&&!preview&&!reduced){
       c.save();c.globalAlpha=.35;c.translate(offset,27)
-      drawSideSwimmer(c,model,replayPose(ghost,time));c.restore()
+      drawSideSwimmer(c,model,replayPose(ghost,time),head.current,look);c.restore()
     }
     if(!divingNow&&!reduced){
       for(let i=0;i<62;i++){
@@ -164,7 +165,7 @@ export function poolArtist(canvas,model){
     }
     c.save()
     if(preview){c.shadowColor=divingNow?'#e7ffff80':'#52fcff80';c.shadowBlur=5}
-    drawSideSwimmer(c,model,pose)
+    drawSideSwimmer(c,model,pose,head.current,look)
     c.restore()
     if(!divingNow&&!push&&distance<2.8&&!reduced){
       const size=Math.sin(distance/2.8*Math.PI)

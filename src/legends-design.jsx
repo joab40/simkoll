@@ -64,7 +64,8 @@ const sets = [
   ['Lava','#f13c53','#242735','#ffbb19'],
   ['Norrsken','#242735','#984aff','#05c7bb'],
 ]
-function Clothes({kit,change,avatar=1}) {
+function Clothes({kit,change,avatar=1,suit}) {
+  const top=suit===3?'Lagjacka':suit===2?'Tröja':["Överdel","Tröja","Överdel","Jacka","Sidopaneler"][avatar]
   return <>
     <div className="leo-field" role="group" aria-label="Färgkombinationer">
       <h4>Färgkombinationer</h4>
@@ -76,7 +77,7 @@ function Clothes({kit,change,avatar=1}) {
           </button>)}
       </div>
     </div>
-    <Colors label={["Överdel","Tröja","Överdel","Jacka","Sidopaneler"][avatar]} value={kit.shirt} change={shirt=>change({shirt})}/>
+    <Colors label={top} value={kit.shirt} change={shirt=>change({shirt})}/>
     <Colors label={wearsJammers({avatar})?"Badbyxor":"Ben"} value={kit.shorts} change={shorts=>change({shorts})}/>
     <Colors label="Detaljfärg" value={kit.trim} change={trim=>change({trim})}/>
     <Choices label="Mönster" items={patterns} value={kit.pattern} change={pattern=>change({pattern})}/>
@@ -178,7 +179,7 @@ export function DesignPanel({model,update,collection,onView,shopLink,appearance,
         onClick={()=>{setTab(i);onView?.(i===1||i===5?'face':'stage')}}>{label}</button>)}
     </div>
     <div className="leo-items">
-      {Panel && <Panel kit={kitFor(model)} avatar={model.avatar} change={patch=>apply(customize(model,patch))}/>}
+      {Panel && <Panel kit={kitFor(model)} avatar={model.avatar} suit={model.suit} change={patch=>apply(customize(model,patch))}/>}
       {tab===3 && <SavedLooks model={model} update={apply}/>}
       {tab===2 && tools?.(apply)}
       {tab===4 && <><Collection model={model} update={apply} collection={collection}/>{shopLink}</>}

@@ -11,6 +11,9 @@ spelet och ska fungera även när illustrationerna byts ut.
   Behåll registreringen för ansikte, axlar, höfter och fötter när en
   illustration ändras. Kontrollera även ansikts- och klädminiatyrerna.
 * `caps.js` ritar samma mössmotiv i porträtt, profil och utrustningsval.
+* `identity.js` samlar figurernas proportioner, material och klädval för
+  minispelen och 3D-arenan. `gamePortrait` använder samma ansiktslager som
+  Avatarstudion. Bilden ritas om när den har laddats utan att övningen startar om.
 * `training.js` ritar stationerna i träningscentret. Gym och landträning
   delar konturer för böjda armar och ben med simmaren i `limb.js`.
 * `pool.js` översätter flykt, glid och simning till position och kroppsvinkel.
@@ -29,7 +32,7 @@ testas med `node --test tests/legends-academy.test.mjs`.
 ## Grafikstudio i tränarvyn
 
 I `legends-graphics-studio.jsx` finns ingångarna till Avatarstudio,
-Animationsstudio, Utvecklingsstudio, Arenastudio och Grafiklabbet.
+Animationsstudio, Simteknikstudio, Utvecklingsstudio, Arenastudio och Grafiklabbet.
 Översikten använder spelets grundfigurer. David och Leo är bildreferenser
 för alla fem. `references.js` anger visningsordningen och väljer den andra
 referensen om båda platserna annars skulle visa samma figur.
@@ -39,6 +42,19 @@ När Animationsstudion öppnas direkt använder den tränarens lokala lag.
 Både jämförelsen i par och Alla fem delar bildruta, hastighet och träningsprofil.
 Grafiklabbet samlar prototyperna för Nova, Leo och David. Varje prototyp
 laddas först när den öppnas och dess val stannar i förhandsvisningen.
+
+## Simteknikstudion
+
+Välj en grundfigur och ett simsätt för att granska 50 m i en 25-metersbassäng.
+Välj Avatarstudion för att använda tränarens lokala utseenden. Jämför visar
+tidigare och ny rörelse vid samma tidpunkt med samma kamera. Pausa och stega
+1/60 sekund i taget. Använd Leder för att kontrollera händer och väggkontakt.
+
+`legends-arena/technique-scene.js` använder arenans figur och skelett.
+Standardvärdena i `technique.js` gäller även i lopp och repriser. Reglagen
+i studion påverkar bara förhandsvisningen och ändrar inga tävlingstider.
+Kör `node --test tests/legends-{arena,technique,rendering}.test.mjs` för
+att kontrollera bland annat andningssida, voltvändningar och svaldrag.
 
 ## Avatarstudio och Nova i Grafiklabbet
 

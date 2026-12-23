@@ -1,3 +1,4 @@
+import { gamePortrait } from './legends-illustration.jsx'
 import React, { useLayoutEffect, useRef, useState } from 'react'
 import { drills } from '../shared/legends-academy.js'
 import { level, tiers } from '../shared/legends-shop.js'
@@ -20,7 +21,11 @@ const effects=[
 function Preview({model,mode}){
   const scene=useRef(null)
   useLayoutEffect(()=>{
-    poolArtist(scene.current,model)({preview:true,...(mode==='glide'?{air:1,angle:0,push:true,flight:0,distance:.85}:{})})
+    const head={}
+    const draw=poolArtist(scene.current,model,head)
+    const preview={preview:true,...(mode==='glide'?{air:1,angle:0,push:true,flight:0,distance:.85}:{})}
+    draw(preview)
+    return gamePortrait(model,true,portrait=>{head.current=portrait;draw(preview)})
   },[mode,model])
   return <div className="sa-pool">
     <canvas ref={scene} aria-hidden="true"/>
@@ -95,12 +100,14 @@ export function AcademyPlay({model,id,mode,center,onComplete}){
   useLayoutEffect(()=>{finish.current=onComplete})
   const best=center.bests?.[mode]
   useLayoutEffect(()=>{
+    const head={}
+    const release=gamePortrait(model,true,portrait=>{head.current=portrait})
     const control=runDrill({mode,id,gainz:center.gainz,ghost:best?.replay,change:setStage,
-      draw:poolArtist(scene.current,model),gauge:gauge.current,readout:readout.current,
+      draw:poolArtist(scene.current,model,head),gauge:gauge.current,readout:readout.current,
       reduced:window.matchMedia('(prefers-reduced-motion: reduce)').matches,finish:moves=>finish.current(moves)})
     ctl.current=control
     button.current.focus({preventScroll:true})
-    return ()=>{control.stop();ctl.current=null}
+    return ()=>{release();control.stop();ctl.current=null}
   },[mode,id,model,center,best])
   const [tap,hint]=promptFor(stage,mode)
   const move=(e,down)=>{

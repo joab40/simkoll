@@ -205,7 +205,7 @@ function Creator({ step, team, draft, setDraft, bag, onView, shopLink, demo }) {
     if (model.avatar === i) return
     onView('stage')
     const autoName = !nickname || nickname === options.avatar[model.avatar]
-    const next = { ...team.members[i], style:model.style }
+    const next = { ...team.members[i], style:model.style, fins:model.fins, finColor:model.finColor }
     if(model.size!=null)next.size=model.size
     if(model.outfits)next.outfits=model.outfits
     if(model.design)next.design=model.design
@@ -368,7 +368,7 @@ export default function LegendsCareer({ accountId, initialPlayer, save, closeGua
   // Rendering only. Never include growth on the editable or persisted model.
   const growth=progress.display?.growth
   const playingModel=useMemo(()=>model && growth?{...model,careerGrowth:growth}:model,[model,growth])
-  const members = model ? relayTeam(team.members,model) : avatarOrder.map(i => team.members[i])
+  const members = model ? relayTeam(team.members,model) : avatarOrder.map(i => ({...team.members[i],fins:0}))
   const names = members.map((member,i) => i === 0 && player ? player.nickname : options.avatar[member.avatar])
   const dirty = editing && draft && (draft.nickname !== player?.nickname || draft.model !== player?.model)
   const ready = studio || bag || step === steps.length-1
@@ -396,7 +396,7 @@ export default function LegendsCareer({ accountId, initialPlayer, save, closeGua
   }
   function edit(gear=false, startStep=0) {
     const selected = team.members[team.avatar]
-    setDraft(player || {nickname:options.avatar[team.avatar],model:selected})
+    setDraft(player || {nickname:options.avatar[team.avatar],model:{...selected,fins:0}})
     setStep(gear==='studio'?2:startStep)
     setView('stage')
     go(gear==='studio'?'studio':gear?'bag':'create')

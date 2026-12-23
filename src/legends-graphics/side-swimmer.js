@@ -1,7 +1,8 @@
-import { gameFabric, lensColor, skin, hair } from './materials.js'
+import { athleteLook } from './identity.js'
+import { gameFabric, lensColor, hair } from './materials.js'
 import { drawCap } from './caps.js'
 import { drawLimb } from './limb.js'
-import { gameDimensions, scaleAt } from './proportions.js'
+import { scaleAt } from './proportions.js'
 
 const rad=Math.PI/180
 const mix=(from,to,t)=>from+(to-from)*t
@@ -10,11 +11,12 @@ const ink='#06132d'
 
 // Pose is expressed at the hip. Extension straightens the legs first, then
 // brings the arms past the head. All segments keep their lengths in flight.
-export function drawSideSwimmer(c,model,{x,y,angle,extension=1,stroke=0,beat=0}) {
-  const suit=gameFabric(model), shorts=gameFabric(model,'shorts'), body=skin[model.skin], locks=hair[model.hairColor]
+export function drawSideSwimmer(c,model,{x,y,angle,extension=1,stroke=0,beat=0},portrait,look=athleteLook(model)) {
+  const {body,onePiece}=look
+  const suit=onePiece?gameFabric(model):body, shorts=gameFabric(model,'shorts'), locks=hair[model.hairColor]
   const [dark,mid,bright]=suit
   const [shade,tone,light]=body
-  const {width,height}=gameDimensions(model)
+  const {width,height}=look.dimensions
   const trim=bright
   function paint(color,d,width=0){
     const path=new Path2D(d)
@@ -30,6 +32,11 @@ export function drawSideSwimmer(c,model,{x,y,angle,extension=1,stroke=0,beat=0})
   function face(){
     const t=extension
     at(end(shoulder,12,23),mix(24,78,t),()=>{
+      if(portrait){
+        if(model.avatar===1)c.scale(-1,1)
+        c.drawImage(portrait,-20,-22,40,40)
+        return
+      }
       paint(tone,'M-13 3Q-19 -13 -3 -17Q13 -18 15 -7L14 0L17 4L14 5Q13 13 9 14L0 13Q-9 10 -13 3Z',1.8)
       paint(shade,'M-12 -1L1 11L11 12Q9 16 -1 13L-13 6Z')
       paint(light,'M9 4L13 3L12 6Z')
@@ -106,9 +113,9 @@ export function drawSideSwimmer(c,model,{x,y,angle,extension=1,stroke=0,beat=0})
   paint(dark,'M-8 -10C13 -10 26 -18 48 -14Q63 -14 59 3Q58 13 42 13L-5 11Q-17 1 -8 -10Z',1.8)
   paint(mid,'M-9 -7Q27 -10 33 -13L54 -12Q63 0 41 2L13 0Z')
   paint(bright,'M1 -7L27 -12L46 -13L21 -9Z')
-  paint(trim,'M2 -6L26 0L50 -8L28 3Z')
+  if(onePiece)paint(trim,'M2 -6L26 0L50 -8L28 3Z')
   leg(1)
   face();arm(1)
-  if(model.suit>=2)oval(mid,53,0,7.8,6)
+  if(onePiece)oval(mid,53,0,7.8,6)
   c.restore()
 }

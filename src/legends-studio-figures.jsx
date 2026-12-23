@@ -103,7 +103,7 @@ export function StudioControls({model}){
 const sizes={team:[520,1200],stage:gameFrame,face:[224,224],torso:[256,300],garment:[220,220]}
 export function StudioFigure({model,crop,animated=false,view=crop===face?'face':crop===torso?'torso':crop?'garment':'stage'}){
   const studio=useContext(StudioContext)
-  if(view==='face' || (studio.cover && !animated && !model.garmentOnly))return <Illustration model={model} view={view}/>
+  if(view==='face' || (view==='torso' && model.suit===3) || (studio.cover && !animated && !model.garmentOnly))return <Illustration model={model} view={view}/>
   return <MovingFigure model={model} view={view} studio={studio}/>
 }
 

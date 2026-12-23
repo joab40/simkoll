@@ -1,0 +1,213 @@
+import * as T from 'three'
+import { makeAthlete } from './athlete.js'
+import { mix, ramp } from './race.js'
+import { skeleton, vec } from './skeleton.js'
+import { arenaResolution, mobileArena } from './quality.js'
+
+// A clear cutaway for coaches. The wall, block, surface and tile grid
+// are in race metres. No reflection pass or spray obscures a joint.
+function lane(scene,pool){
+  function box(x,y,z,w,h,d,color){
+    const object=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshPhongMaterial({color}))
+    object.position.set(x,y,z)
+    scene.add(object)
+    return object
+  }
+  function backdrop(){
+    const paper=document.createElement('canvas')
+    paper.width=1024
+    paper.height=1024
+    const c=paper.getContext('2d')
+    const tint=c.createLinearGradient(0,0,0,1024)
+    for(const [at,color] of [[0,'#071931'],[.46,'#105282'],[.499,'#3c99c2'],[.5,'#38dafa'],[.56,'#1294c2'],[.72,'#08619e'],[1,'#031e49']])tint.addColorStop(at,color)
+    c.fillStyle=tint
+    c.fillRect(0,0,1024,1024)
+    for(let i=0;i<1024;i+=32){
+      c.fillStyle='#04163321'
+      c.fillRect(i,0,1,1024)
+      c.fillRect(0,i,1024,1)
+      c.fillStyle='#a1f7ff24'
+      c.fillRect(i+1,0,1,1024)
+      c.fillRect(0,i+1,1024,1)
+    }
+    for(let i=0;i<16;i++){
+      const x=64*i
+      c.fillStyle='#c9ffff15'
+      c.beginPath()
+      c.moveTo(x,512);c.lineTo(x+38,512);c.lineTo(x-112,804);c.fill()
+      c.fillStyle='#9ff8ff'
+      c.fillRect(x+5,449,53,4)
+      c.fillStyle='#084674'
+      c.fillRect(x,490,64,15)
+      c.fillStyle=i%4<2?'#8adaff':'#0d2f67'
+      c.fillRect(x,491,62,7)
+    }
+    const map=new T.CanvasTexture(paper)
+    map.colorSpace=T.SRGBColorSpace
+    map.wrapS=T.RepeatWrapping
+    map.repeat.set(5,1)
+    return map
+  }
+  const back=new T.Mesh(new T.PlaneGeometry(40,8),new T.MeshBasicMaterial({map:backdrop(),side:T.DoubleSide}))
+  back.position.set(pool/2,0,-1.7)
+  scene.add(back)
+  const endWall=back.clone()
+  scene.add(endWall)
+  const floor=back.clone()
+  floor.material=back.material.clone()
+  const floorMap=back.material.map.clone()
+  floorMap.repeat.set(5,.26)
+  floorMap.offset.set(0,.1)
+  floorMap.needsUpdate=true
+  floor.material.map=floorMap
+  floor.rotation.x=-Math.PI/2
+  floor.position.set(pool/2,-1.9,0)
+  scene.add(floor)
+  box(pool/2,-1.88,0,pool-1.6,.02,.18,0x072454)
+  for(const x of [.8,pool-.8])box(x,-1.88,0,.18,.02,1.05,0x072454)
+  const ropes=[]
+  for(const z of [-1.22,1.22]){
+    ropes.push(box(pool/2,0,z,pool,.018,.018,0xbcfaff),box(pool/2,-.01,z,pool,.006,.02,0x30a9e3))
+  }
+  const walls=[]
+  for(const sign of [-1,1]){
+    const x=sign<0?0:pool
+    walls.push([
+      box(x+sign*.17,-.87,0,.34,2,2.4,0x194979),
+      box(x+sign*.014,-.48,0,.035,1.18,1.9,0x0b2353),
+      box(x+sign*.009,.09,0,.04,.055,2,0xffcb37),
+      box(x+sign*.44,.4,0,.29,.7,.39,0xc0e6f9),
+      box(x+sign*.39,.726,0,.78,.08,.68,0x127dbb),
+      box(x+sign*.39,.757,0,.78,.017,.69,0xb7f6ff),
+    ])
+  }
+  return (view,cx,angle)=>{
+    back.visible=view!=='above'&&view!=='front'
+    floor.visible=view==='above'
+    endWall.visible=view==='front'
+    if(endWall.visible){
+      endWall.rotation.y=angle
+      endWall.position.set(cx-3*Math.sin(angle),0,-3*Math.cos(angle))
+    }
+    for(const rope of ropes)rope.visible=view==='above'
+    for(const wall of walls)for(const part of wall){
+      part.visible=view!=='front'
+    }
+  }
+}
+
+function guides(scene){
+  const bone=new T.BufferGeometry(),dots=new T.BufferGeometry()
+  const lines=new T.BufferAttribute(new Float32Array(2*18*3),3)
+  const joints=new T.BufferAttribute(new Float32Array(19*3),3)
+  bone.setAttribute('position',lines)
+  dots.setAttribute('position',joints)
+  const material={transparent:true,depthTest:false,depthWrite:false}
+  const chain=new T.LineSegments(bone,new T.LineBasicMaterial({...material,color:0x9fffff}))
+  const pins=new T.Points(dots,new T.PointsMaterial({...material,color:0xffdd52,size:6,sizeAttenuation:false}))
+  chain.frustumCulled=pins.frustumCulled=false
+  chain.renderOrder=8;pins.renderOrder=9
+  scene.add(chain,pins)
+  return (pose,show)=>{
+    chain.visible=pins.visible=show
+    if(!show)return
+    let i=0,j=0
+    const {trunk,lower,center,scale,head,limbs}=pose
+    const project=(v,q)=>v.clone().applyQuaternion(q).multiplyScalar(scale).add(center)
+    const neck=project(vec(.57),trunk)
+    const point=v=>joints.setXYZ(j++,v.x,v.y,v.z)
+    const link=(start,...points)=>{
+      for(const end of points){
+        lines.setXYZ(i++,start.x,start.y,start.z)
+        lines.setXYZ(i++,end.x,end.y,end.z)
+        point(end)
+        start=end
+      }
+    }
+    point(center)
+    link(center,neck,project(head,trunk))
+    for(const {arm,leg} of limbs){
+      link(neck,...[arm.shoulder,arm.elbow,arm.wrist,arm.tip].map(v=>project(v,trunk)))
+      link(center,...[leg.hip,leg.knee,leg.ankle,leg.ankle.clone().addScaledVector(leg.foot,.18)].map(v=>project(v,lower)))
+    }
+    bone.setDrawRange(0,i);dots.setDrawRange(0,j)
+    lines.needsUpdate=joints.needsUpdate=true
+  }
+}
+
+// Reuse the same context and mesh for the two takes. The clock, camera,
+// size and equipment are identical when comparing with the old motion.
+export function techniqueScene(canvas,swimmer){
+  const mobile=mobileArena()
+  const resolution=arenaResolution(mobile)
+  const renderer=new T.WebGLRenderer({canvas,antialias:!mobile,alpha:false})
+  const scene=new T.Scene()
+  const camera=new T.OrthographicCamera(-2,2,1,-1,.01,40)
+  const athlete={...swimmer,z:0}
+  const before={...athlete,legacyMotion:true}
+  function dispose(){
+    const resources=new Set()
+    scene.traverse(({material,geometry})=>{
+      if(geometry)resources.add(geometry)
+      if(material)resources.add(material)
+      if(material?.map)resources.add(material.map)
+    })
+    for(const item of resources)item.dispose()
+    if(!renderer.getContext().isContextLost())renderer.resetState()
+    renderer.dispose()
+  }
+  try{
+    scene.background=new T.Color(0x092e58)
+    scene.add(new T.HemisphereLight(0xfffaf4,0x73cfee,1.95))
+    const key=new T.DirectionalLight(0xfff0d7,2.25)
+    key.position.set(1,5,4)
+    const rim=new T.DirectionalLight(0x98e7ff,1.6)
+    rim.position.set(-2,2,-5)
+    scene.add(key,rim)
+    const deck=lane(scene,athlete.pool)
+    const move=makeAthlete(scene,athlete,mobile)
+    const mark=guides(scene)
+    function render(time,{view,compare,rig,settings},elapsed){
+      const {width,height}=resolution(canvas.clientWidth,canvas.clientHeight,window.devicePixelRatio,elapsed)
+      if(!width||!height)return
+      if(canvas.width!==width||canvas.height!==height)renderer.setSize(width,height,false)
+      const stack=compare&&canvas.clientWidth<620
+      const w=compare&&!stack?Math.floor(width/2):width,h=stack?Math.floor(height/2):height
+      athlete.technique=settings
+      const pose=skeleton(athlete,time)
+      const {x,y,dir,launch,done,wall}=pose.m
+      const front=view==='front',top=view==='above',under=view==='under'
+      const close=Math.max(1-ramp(Math.abs(wall),.55,1.26),ramp(done,-1.18,-.43))
+      const dive=1-ramp(launch,.62,1.48)
+      const cx=x+.1*dir*(1-close)
+      const cy=top?0:y+.12*dive
+      const span=front?1.88:under?2.92:3.16
+      const vertical=Math.max(span*h/w,top?1.6:mix(mix(front?1.42:1.72,2.24,close),2.34,dive))
+      const horizontal=vertical*w/h
+      Object.assign(camera,{left:-horizontal/2,right:horizontal/2,top:vertical/2,bottom:-vertical/2})
+      camera.up.set(0,top?0:1,top?-1:0)
+      // Follow the tumble around the wall instead of jumping 180° at contact.
+      const angle=Math.atan2(6,1.7)-Math.PI*ramp(time-athlete.split,-.54,.48)
+      if(front)camera.position.set(cx+6.24*Math.sin(angle),cy-1.42,6.24*Math.cos(angle))
+      else if(top)camera.position.set(cx,6,0)
+      else camera.position.set(cx+(under?2.5:0),cy-(under?1.65:0),6)
+      camera.lookAt(cx,cy,0)
+      camera.updateProjectionMatrix()
+      deck(view,cx,angle)
+      renderer.setScissorTest(true)
+      function draw(frame,left,bottom){
+        renderer.setViewport(left,bottom,w,h)
+        renderer.setScissor(left,bottom,w,h)
+        move(time,frame)
+        mark(frame,rig)
+        renderer.render(scene,camera)
+      }
+      draw(pose,0,stack?height-h:0)
+      if(compare)draw(skeleton(before,time),stack?0:width-w,0)
+    }
+    return {render,dispose}
+  }catch(error){
+    dispose()
+    throw error
+  }
+}

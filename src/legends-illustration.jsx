@@ -1,4 +1,6 @@
 import React, { useLayoutEffect, useRef } from 'react'
+import { animationArtist } from './legends-graphics/animation/render.js'
+import { makeHead } from './legends-graphics/team/head.js'
 import { teamArtist } from './legends-graphics/leo/render.js'
 import { paintSwimmer } from './legends-graphics/portrait.js'
 import nova from './legends-graphics/team/nova.png'
@@ -38,6 +40,21 @@ export function requestArtist(model,ready,fallback) {
   }
 }
 
+// The same head layers as the studio, rasterised once per station.
+// Passing a mutable canvas lets the drill keep its clock during decoding.
+export function gamePortrait(model,swimming,ready){
+  const look=swimming?{...model,position:1}:{...model,cap:0,goggles:0}
+  return requestArtist(look,paint=>{
+    const canvas=document.createElement('canvas')
+    canvas.width=canvas.height=224
+    const ctx=canvas.getContext('2d')
+    ctx.translate(112,126)
+    ctx.scale(1.95,1.95)
+    makeHead(paint,look)({ctx},{blink:0,nudge:0})
+    ready(canvas)
+  },()=>{})
+}
+
 const sizes={stage:[768,1155],team:[400,987],face:[300,300],torso:[437,525],garment:[220,220]}
 export function Illustration({model,view='stage'}) {
   const ref=useRef(null)
@@ -49,7 +66,9 @@ export function Illustration({model,view='stage'}) {
         canvas.width=width
         canvas.height=height
       }
-      paint(canvas,model,view)
+      if((view==='stage'||view==='team'||view==='torso') && model.suit===3 && model.avatar!==3){
+        animationArtist(paint,model)(canvas,{id:'idle',time:0,view,zoom:view==='torso'?1:0})
+      }else paint(canvas,model,view)
       canvas.dataset.art='cover'
     },()=>{
       paintSwimmer(canvas,model,view==='face'?[29,3,54,53]:undefined)

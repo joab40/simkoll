@@ -1,3 +1,4 @@
+import { jacket } from './jacket.js'
 import { wearsJammers } from '../portrait.js'
 import { flag, top } from '../nova/kit.js'
 import { fill, gradient, ink, line } from './ink.js'
@@ -142,7 +143,9 @@ export function trunk(c,sheet,pose,art,kit,print){
     line(c,'M-112 52Q-58 103 -8 75M5 74Q68 105 109 57M-92 -18L-21 -10M22 -13L81 -25M-11 236L-4 237',skin.deep+'a6',5)
     c.restore()
     line(c,`M369 ${waist-29}Q500 ${waist-7} 625 ${waist-30}`,ink,6)
-  }else if(model.suit>=2){
+  }else if(model.suit===3){
+    jacket(c,pose,art,kit,print)
+  }else if(model.suit===2){
     c.save()
     c.translate(x,y)
     // Garment width follows the rib cage, independently of shoulder span.

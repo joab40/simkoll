@@ -1,15 +1,17 @@
 import { tiers } from '../../shared/legends-shop.js'
-import { gameFabric, hair, lensColor, skin } from './materials.js'
+import { athleteLook } from './identity.js'
+import { gameFabric } from './materials.js'
 import { novaArtist } from './nova/render.js'
-import { capColor } from './caps.js'
+import { turnArtist } from './turn.js'
 import { drawLimb } from './limb.js'
-import { gameDimensions, scaleAt } from './proportions.js'
+import { scaleAt } from './proportions.js'
 import { sceneScale } from './resolution.js'
 
 // Render scenery and the player's portrait once per station. The moving parts
 // use joint coordinates so the feet, hands, bar and rope stay in contact.
-export function trainingArtist(canvas,model,mode,tier,accessory) {
-  const dimensions=gameDimensions(model)
+export function trainingArtist(canvas,model,mode,tier,accessory,portrait={}) {
+  const look=athleteLook(model)
+  const {dimensions,body}=look
   const w=600,h=296
   const scale=sceneScale(canvas.clientWidth,w,window.devicePixelRatio)
   canvas.width=w*scale
@@ -22,7 +24,7 @@ export function trainingArtist(canvas,model,mode,tier,accessory) {
   }
   let c=back.getContext('2d')
   const ink='#041327',ice='#6fedff',white='#efffff',gold='#ffd65a',light='#90c6eb'
-  const [shadow,tone,highlight]=skin[model.skin]
+  const [shadow,tone,highlight]=body
   const [dark,mid,bright]=gameFabric(model)
   const [hemDark,shorts]=gameFabric(model,'shorts')
   const accent=tiers[tier].color
@@ -151,40 +153,26 @@ export function trainingArtist(canvas,model,mode,tier,accessory) {
     line(lit,size*.25,x-size*.19,y,u-size*.19,v)
   }
   function hand(x,y) {oval(ink,x,y,8,9);oval(tone,x,y,6,7);oval(highlight,x-1,y-2,4,2)}
+  const swimmer=pool && turnArtist(c,model,look)
   function poolFrame(i,f,best) {
     c.save()
     if(i%2){c.translate(w,0);c.scale(-1,1)}
     box('#63ffc855',448,64,128,169)
     line('#92ffcb',3,448,65,448,232)
-    const reach=60*dimensions.height
-    const x=28+reach+(544-2*reach)*Math.min(1,f/.95)
+    const reach=59.5*dimensions.height
+    const x=24+reach+(552-2*reach)*Math.min(1,f/.95)
     c.translate(x,148)
     c.scale(dimensions.height,dimensions.width)
     // Tuck, roll into the next length, and push off at the wall.
     const flip=Math.max(0,(f-.88)/.12)
     if(flip>0){
-      const curl=Math.sin(flip*Math.PI)
-      c.rotate(Math.PI*flip)
-      c.scale(1-.48*curl,1)
       for(let j=0;j<12;j++){
         const a=j*2.4+flip,r=29+32*flip
         oval('#f5ffffaa',r*Math.cos(a),r*Math.sin(a),j%4+1,j%4+1)
       }
     }
     for(let j=0;j<24;j++)oval('#bcffff99',-45-(f*350+j*34)%120,(j%2?1:-1)*(6+(j*13%25)),j%3+1,j%3+1)
-    for(const s of [-1,1]){
-      const kick=5*Math.sin(f*45)*s
-      line(ink,11,-12,s*6,-60,s*8+kick)
-      line(tone,8,-12,s*6,-60,s*8+kick)
-      line(shorts,12,-10,s*6,-34,s*7)
-      const beat=f*Math.PI*6+(s===1?0:Math.PI),elbowX=12+19*Math.cos(beat)
-      limb(10,s*10,elbowX,s*(20+7*Math.sin(beat)),8,tone,highlight)
-      limb(elbowX,s*(20+7*Math.sin(beat)),elbowX+19*Math.cos(beat),s*17,7,tone,highlight)
-    }
-    oval(ink,0,0,30,14);oval(mid,0,0,28,12)
-    line(bright,4,-21,0,0,-9,16,-7)
-    oval(ink,27,0,14,14);oval(tone,28,0,12,12);oval(capColor(model.cap)??hair[model.hairColor][1],26,0,11,11)
-    line(lensColor[model.goggles],4,30,-10,32,0,30,10)
+    swimmer(f)
     if(best)line(gold,3,-50,-15,-80,-19,-117,-10)
     c.restore()
   }
@@ -214,13 +202,13 @@ export function trainingArtist(canvas,model,mode,tier,accessory) {
       // Side view, bench and rack behind the swimmer.
       box(ink,168,198,219,23);box('#4677b7',168,198,219,6)
       for(const x of [181,363])box('#253959',x,218,11,45)
-      drawLimb(c,[329,186],[387,180],[411,249],[14,9,6],skin[model.skin])
+      drawLimb(c,[329,186],[387,180],[411,249],[14,9,6],body)
       limb(329,186,375,181,23,hemDark,shorts)
       line(white,13,408,254,436,254)
       limb(238,175,330,186,34,mid,bright)
-      c.save();c.translate(208,170);c.rotate(-1.22);c.drawImage(head,-32,-33,64,58);c.restore()
+      c.save();c.translate(208,170);c.rotate(-1.22);c.drawImage(portrait.current||head,-32,-33,64,58);c.restore()
       const y=77+effort*68
-      drawLimb(c,[250,174],[279+effort*14,130+effort*41],[262,y],[9,6,4],skin[model.skin])
+      drawLimb(c,[250,174],[279+effort*14,130+effort*41],[262,y],[9,6,4],body)
       hand(262,y);plate(262,y,40,accent)
       c.restore()
       return
@@ -241,7 +229,7 @@ export function trainingArtist(canvas,model,mode,tier,accessory) {
       const kx=300+s*(barbell?31+effort*22:hop?13+tuck*.5:19)
       const fx=300+s*(barbell?42:hop?13:28)
       const startX=300+s*11
-      drawLimb(c,[startX,hip],[kx,knee],[fx,footY],[13,8,5],skin[model.skin])
+      drawLimb(c,[startX,hip],[kx,knee],[fx,footY],[13,8,5],body)
       c.save();c.translate(startX,hip);c.rotate(-Math.atan2(kx-startX,knee-hip))
       const hem=Math.hypot(knee-hip,kx-startX)*.82
       fill(ink,-14,-9,14,-9,10,hem+1,-10,hem+1)
@@ -260,7 +248,7 @@ export function trainingArtist(canvas,model,mode,tier,accessory) {
     for(const s of [-1,1]){
       const ex=cx+s*(balance?59:pull?45+effort*17:45),ey=pull?top-19+effort*53:barbell?top+33:balance?top+10:top+38
       const ax=cx+s*(balance?94:pull?64:62),ay=pull?64:barbell?top+2:balance?top+lean*90*s:top+54
-      drawLimb(c,[cx+23*s,top+8],[ex,ey],[ax,ay],[9,6,4],skin[model.skin])
+      drawLimb(c,[cx+23*s,top+8],[ex,ey],[ax,ay],[9,6,4],body)
       if(mode==='rope')line(ink,7,ax-8*s,ay-2,ax+10*s,ay+3)
       hand(ax,ay)
     }
@@ -288,7 +276,7 @@ export function trainingArtist(canvas,model,mode,tier,accessory) {
     line(tone,8,cx+1,top-8,cx+1,top+1)
     c.save();c.translate(cx,top-4);c.rotate(lean*.65)
     const headSize=barbell?54:pull?50:58
-    c.drawImage(head,-headSize/2,-headSize*.88,headSize,headSize*.91)
+    c.drawImage(portrait.current||head,-headSize/2,-headSize*.88,headSize,headSize*.91)
     c.restore()
     if(mode==='rope'&&Math.sin(angle)<=0)rope()
     c.restore()
