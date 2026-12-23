@@ -1,0 +1,86 @@
+import { mix, openTurnRelease, ramp } from './race.js'
+
+const cycle=2*Math.PI
+
+// All displacements are in the swimmer's frame (positive towards the back).
+// The same wave travels down the spine whether swimming prone or supine.
+// Analytic phase delays also work when seeking backwards in a replay.
+export function bodyWave(m){
+  if(m.legacy)return null
+  const {settings:s,clock,pulse,dolphin}=m
+  // The arms may start an early pullout while the feet are still planted.
+  const pullout=m.openTurn && m.pullout!=null?Math.min(m.pullout,m.since-openTurnRelease):m.pullout
+  const fly=m.stroke==='butterfly'?m.swim:0
+  const single=pullout>=0 && pullout<.73 ? 1-ramp(pullout,.43,.73) : 0
+  if(!dolphin && !fly && !single)return null
+
+  // Two waves per arm cycle. Preserve the coach's independent settings
+  // for trunk motion, hip amplitude and the two kicks.
+  const beat=2*cycle*clock+Math.PI
+  const power=mix(s.kickOne,s.kickTwo,.5-.5*Math.cos(cycle*(clock-.12)))/100
+  const phase=single?pullout*11:pulse
+  const strength=single||dolphin
+  function displacement(delay,amplitude,control){
+    const onset=ramp(phase,delay,delay+1.15)
+    return -amplitude*(strength*onset*Math.sin(phase-delay)+fly*control*Math.sin(beat-delay))
+  }
+  const chest=displacement(0,.042,s.wave/100)
+  const abdomen=displacement(1,.052,(s.wave+s.hipWave)/200)
+  const hip=displacement(2,.066,s.hipWave/100)
+  const drive=strength*ramp(phase,3.1,4.25)
+  const knee=displacement(3.1,.105,power)-.046*(drive+fly*power)
+  // The heel trails the thigh on the downbeat. A one-way knee hinge
+  // avoids bending the joint backwards when both legs straighten.
+  const bend=.26*(drive*(1-Math.sin(phase-5.15))+fly*power*(1-Math.sin(beat-5.15)))
+  const thigh=Math.asin((hip-knee)/.456)
+  const ankle=displacement(5.8,.115,power)
+  return {hip,abdomen,chest,neck:chest*.24,thigh,calf:thigh-bend,ankle}
+}
+
+// Cubic Hermite segments with common tangents at the abdomen and ribs.
+// Upper arms, neck, skin and suit all sample this same centreline.
+const step=.21
+export function spineOffset(wave,x,slope=false){
+  if(!wave || x<=0)return 0
+  const {hip,abdomen,chest,neck}=wave
+  if(x>=3*step)return slope?0:neck-hip
+  const segment=Math.floor(x/step)
+  const u=x/step-segment
+  const a=segment===0?hip:segment===1?abdomen:chest
+  const b=segment===0?abdomen:segment===1?chest:neck
+  const ta=segment===0?0:segment===1?(chest-hip)*.5:(neck-abdomen)*.5
+  const tb=segment===0?(chest-hip)*.5:segment===1?(neck-abdomen)*.5:0
+  const c=3*(b-a)-2*ta-tb, d=2*(a-b)+ta+tb
+  return slope ? (ta+u*(2*c+3*u*d))/step : a-hip+u*(ta+u*(c+u*d))
+}
+
+// Bind the rest pose once. Each cross-section shares one displacement
+// and inverse-transpose normal correction. No new draw calls or textures.
+export function bindSpine(meshes){
+  const sections=new Map()
+  const buffers=[]
+  for(const {geometry} of meshes){
+    const {position,normal}=geometry.attributes
+    buffers.push(position,normal)
+    for(let i=0;i<position.count;i++){
+      const x=position.getX(i)
+      if(x<=0)continue
+      if(!sections.has(x))sections.set(x,[])
+      sections.get(x).push({position,normal,i,y:position.getY(i),nx:normal.getX(i),ny:normal.getY(i)})
+    }
+  }
+  let bent=false
+  return wave=>{
+    if(!wave && !bent)return
+    for(const [x,points] of sections){
+      const offset=spineOffset(wave,x)
+      const slope=spineOffset(wave,x,true)
+      for(const {position,normal,i,y,nx,ny} of points){
+        position.setY(i,y+offset)
+        normal.setX(i,nx-slope*ny)
+      }
+    }
+    for(const buffer of buffers)buffer.needsUpdate=true
+    bent=!!wave
+  }
+}

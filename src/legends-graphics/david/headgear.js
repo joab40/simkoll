@@ -1,26 +1,11 @@
-import { drawCapPrint } from '../caps.js'
+import { drawRaceCap } from '../team/cap.js'
 import { tools } from '../nova/render.js'
 
 // David faces further to the side. The far lens foreshortens almost to a
 // sliver and the strap meets the hem of the cap just above the near ear.
 export function drawDavidHeadgear(ctx,kit,lens) {
-  const {at,fill,line,gradient}=tools(ctx)
-  if(kit.cap){
-    const shell='M421 167C357 69 432 -6 512 10Q585 20 611 95Q526 94 433 180Z'
-    if(kit.cap===8)fill('M415 79L402 49L436 45L440 13L477 22L499 0L516 24L553 13L560 46L592 49L582 70Z','#fb6c42',4)
-    ctx.save()
-    ctx.clip(new Path2D(shell))
-    at(473,85,-21,()=>{
-      ctx.scale(kit.cap===14?1.55:2,1.58)
-      ctx.translate(-50,-37)
-      drawCapPrint(ctx,kit.cap)
-    })
-    fill(shell,gradient(407,58,453,159,['#fff4','#fff0','#02102918','#040412aa']))
-    fill('M402 114Q391 19 482 11Q526 6 563 32Q487 -1 433 40Q409 62 402 114M488 16Q542 4 569 33Q531 16 488 16M521 38Q560 22 588 57Q553 29 521 38','#ffffffab')
-    line('M425 165Q524 79 609 86','#080b2090',3)
-    ctx.restore()
-    line(shell,'#080a18',4)
-  }
+  const {at,fill,gradient}=tools(ctx)
+  if(kit.cap)drawRaceCap(ctx,4,kit.cap)
   if(!lens)return
   at(0,kit.position?0:-51,0,()=>{
     const glass=gradient(535,134,586,149,kit.goggles===4?

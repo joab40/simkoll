@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { drawCapPrint } from '../legends-graphics/caps.js'
 import { athleteLook } from '../legends-graphics/identity.js'
 import { hair, eyes } from '../legends-graphics/materials.js'
+import { bindSpine } from './body-wave.js'
 import { vec,skeleton } from './skeleton.js'
 
 const pi=Math.PI
@@ -391,6 +392,7 @@ export function makeAthlete(scene,p,mobile=false){
   }
   profile(torso,shorts,[[-.101,.065,.114],[-.049,.132,.178],[.01,.131,.173],[.09,.12,.158],[.119,.114,.152]])
   profile(torso,accent,[[.092,.122,.16],[.101,.12,.159]])
+  const moveSpine=bindSpine(torso.children)
   const ellipsoid=ellipsoids(mobile)
   const segments=mobile?12:22
   const moveHead=face(torso,model,skin,shade,ellipsoid,look,mobile)
@@ -422,6 +424,7 @@ export function makeAthlete(scene,p,mobile=false){
   return (time,pose=skeleton(p,time))=>{
     torso.position.copy(pose.center);torso.quaternion.copy(pose.trunk)
     legs.position.copy(pose.center);legs.quaternion.copy(pose.lower)
+    moveSpine(pose.wave)
     moveHead(pose)
     pose.limbs.forEach((limb,i)=>movers[i](limb))
     return pose

@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { makeAthlete } from './athlete.js'
 import { mix, ramp } from './race.js'
+import { spineOffset } from './body-wave.js'
 import { skeleton, vec } from './skeleton.js'
 import { arenaResolution, mobileArena } from './quality.js'
 
@@ -98,8 +99,8 @@ function lane(scene,pool){
 
 function guides(scene){
   const bone=new T.BufferGeometry(),dots=new T.BufferGeometry()
-  const lines=new T.BufferAttribute(new Float32Array(2*18*3),3)
-  const joints=new T.BufferAttribute(new Float32Array(19*3),3)
+  const lines=new T.BufferAttribute(new Float32Array(2*20*3),3)
+  const joints=new T.BufferAttribute(new Float32Array(21*3),3)
   bone.setAttribute('position',lines)
   dots.setAttribute('position',joints)
   const material={transparent:true,depthTest:false,depthWrite:false}
@@ -114,7 +115,8 @@ function guides(scene){
     let i=0,j=0
     const {trunk,lower,center,scale,head,limbs}=pose
     const project=(v,q)=>v.clone().applyQuaternion(q).multiplyScalar(scale).add(center)
-    const neck=project(vec(.57),trunk)
+    const spine=x=>project(vec(x,spineOffset(pose.wave,x)),trunk)
+    const neck=spine(.57)
     const point=v=>joints.setXYZ(j++,v.x,v.y,v.z)
     const link=(start,...points)=>{
       for(const end of points){
@@ -125,7 +127,7 @@ function guides(scene){
       }
     }
     point(center)
-    link(center,neck,project(head,trunk))
+    link(center,spine(.21),spine(.42),neck,project(head,trunk))
     for(const {arm,leg} of limbs){
       link(neck,...[arm.shoulder,arm.elbow,arm.wrist,arm.tip].map(v=>project(v,trunk)))
       link(center,...[leg.hip,leg.knee,leg.ankle,leg.ankle.clone().addScaledVector(leg.foot,.18)].map(v=>project(v,lower)))

@@ -5,6 +5,7 @@ import { presets, initial, options, strokeName } from '../../shared/legends-play
 
 export const intro=-4.4
 export const footRelease=.118
+export const openTurnRelease=.97
 const runUp=2.6
 // Lane numbers live in pool space. Empty lanes (DNS or hidden athletes)
 // stay empty, even when the visible field contains a single swimmer.
@@ -280,7 +281,7 @@ export function motion(p,t){
   // lane is determined exclusively by the original race clock.
   if(!i)pitch+=rad*settings.dive*ramp(launch,.48,.78)*(1-ramp(launch,.84,1.34))
   else{
-    const release=openTurn?.97:.364
+    const release=openTurn?openTurnRelease:.364
     pitch+=rad*settings.push*ramp(since,release,release+.29)*(1-ramp(since,release+.34,release+.9))
     if(openTurn)roll+=(settings.pivot-100)*.009*Math.sin(Math.PI*ramp(since,.12,.87))
   }
@@ -303,16 +304,19 @@ export function motion(p,t){
   // Crawl rolls around the spine. Only the simultaneous strokes rise
   // to breathe. Gliding longer delays the ascent, never the finish.
   const lift=crawl?0:breath
-  y+=swim*(.013*Math.sin(clock*4*Math.PI)+.066*lift)
+  y+=swim*((stroke==='butterfly'&&!legacy?0:.013*Math.sin(clock*4*Math.PI))+.066*lift)
   y-=glide*.36*ramp(since,1.3,2.4)*(1-ramp(elapsed,2.5,3.35))
   y+=swim*settings.hips/100
   pitch+=swim*.041+.084*lift
   const pullout=breast?elapsed-pulloutTime(i,settings):undefined
-  const dolphin=stroke==='breaststroke'?0:ramp(since,i?.46:1.02,i?.91:1.37)*(1-ramp(elapsed,i?1.93:2.15,i?2.72:2.96))
-  const pulse=(legacy?t*12:(since-(i?.46:1.02))*settings.kick*2*Math.PI)+p.lane
-  pitch+=dolphin*Math.sin(pulse)*.085
+  // Wait for the feet to leave the wall, including the longer open turn.
+  const kickoff=!i ? 1.02 : openTurn&&!legacy ? openTurnRelease : .46
+  const buildup=legacy&&i ? .45 : .35
+  const dolphin=stroke==='breaststroke'?0:ramp(since,kickoff,kickoff+buildup)*(1-ramp(elapsed,i?1.93:2.15,i?2.72:2.96))
+  const pulse=legacy?t*12+p.lane:(since-kickoff)*settings.kick*2*Math.PI
+  if(legacy)pitch+=dolphin*Math.sin(pulse)*.085
   pitch+=rad*settings.line*ramp(since,i?.91:1.04,1.48)*(1-ramp(elapsed,1.86,2.52))
-  if(stroke==='butterfly'){
+  if(legacy&&stroke==='butterfly'){
     pitch+=swim*.15*settings.wave/100*Math.sin(clock*4*Math.PI-.51)
     y+=swim*.0015*(settings.hipWave-100)*Math.sin(clock*4*Math.PI-1.6)
   }

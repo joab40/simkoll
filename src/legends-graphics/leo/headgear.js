@@ -1,15 +1,11 @@
-import { capColor, drawCapPrint } from '../caps.js'
+import { drawRaceCap } from '../team/cap.js'
 
 // Traced on Leo's 1024 × 1536 portrait. Keep the two original ears, the
 // side of the jaw and the neck when tucking the curls inside the cap.
 export const leoHairMask = 'M0 197H396V155L401 141Q397 120 398 96L498 32L570 87L570 121L572 147Q564 171 544 172L546 182L548 194L553 210H1024V1536H0Z'
 const ink='#070d24'
 export const clearGoggles=5
-// A single tensioned hem runs from the forehead to the back of the head.
-// The ear begins at y=117. Leave the temples and the tops of the ears free.
-const hem='M396 113C414 99 454 88 483 82C517 78 547 91 573 112'
 const dome='C578 53 539 9 484 9C434 9 388 47 396 113Z'
-const crown=hem+dome
 
 function shape(c,path,fill,width=0) {
   const p=new Path2D(path)
@@ -24,57 +20,6 @@ function shape(c,path,fill,width=0) {
 function blend(g,stops) {
   for(const [at,color] of stops)g.addColorStop(at,color)
   return g
-}
-
-// The art stays registered on the dome when the goggles move.
-function cap(c,id) {
-  if(id===8) {
-    shape(c,'M402 78L389 48Q388 45 392 44L422 43L419 13Q419 9 424 11L446 22L464 3Q466 1 468 4L481 14L516 3Q520 2 520 6L519 25L555 19Q559 19 558 24L552 46L580 49Q584 49 582 54L569 74L590 91Q594 94 590 96L572 109L532 54L463 40Z','#fa5a23',3)
-    shape(c,'M392 47L398 60L396 50L415 46ZM422 14L423 29L425 18L439 23ZM466 6L457 14L466 10L473 10ZM517 6L501 10L514 10L516 17ZM555 22L536 25L550 26L553 33ZM566 52L579 52L574 61L575 55Z','#ffde75')
-  }
-  // Sideburn contours and the short shadow beneath the stretched silicone.
-  shape(c,'M395 109Q396 130 400 144L402 143Q400 121 400 107ZM569 106L573 109L569 126Q574 143 565 155Q571 139 565 124Z',ink)
-  shape(c,hem+'L570 118Q522 84 483 87C450 93 416 105 398 119Z','#36142766')
-  const shell=new Path2D(crown)
-  c.save()
-  c.clip(shell)
-  // The compact prints cover just the front of the cap.
-  c.fillStyle=capColor(id)
-  c.fillRect(385,0,200,170)
-  c.save()
-  if(id===13){
-    c.translate(488,56)
-    c.scale(1.7,1.27)
-  } else if(id===3){
-    c.translate(484,74)
-    c.rotate(-.27)
-    c.scale(2.16,2.1)
-  } else {
-    c.translate(484,35)
-    c.rotate(-.078)
-    if(id===10 || id===11)c.scale(.93,.73)
-    else if(id===8)c.scale(1.23,.99)
-    else c.scale(.96,.75)
-  }
-  c.translate(-50,-37)
-  drawCapPrint(c,id)
-  c.restore()
-
-  // Broad, diffuse pool light and fine folds at the sides of the thin rim.
-  c.fillStyle=blend(c.createRadialGradient(444,36,13,479,60,106),[
-    [0,'#e1faff42'],[.46,'#88aff80c'],[.69,'#17244414'],[.97,'#16244963'],[1,'#699edd59']])
-  c.fillRect(385,0,200,125)
-  shape(c,'M398 85Q408 28 473 13Q413 31 398 85M408 67Q417 42 443 34Q421 45 408 67','#e0f6ff77')
-  shape(c,'M522 18Q567 33 575 101Q566 44 522 18M548 41Q560 51 564 67Z','#caebff9c')
-  shape(c,'M396 104Q423 88 448 87Q419 93 396 108ZM528 81Q552 85 574 101L563 92L574 98L574 105Q555 89 528 81','#19265a2e')
-  shape(c,'M397 108Q420 93 441 91Q414 99 397 111ZM537 85Q557 90 573 104Q553 90 537 85','#e1faff66')
-  c.strokeStyle='#02133440'
-  c.lineWidth=7
-  c.stroke(new Path2D(hem))
-  c.restore()
-  c.lineWidth=2.7
-  c.strokeStyle=ink
-  c.stroke(shell)
 }
 
 // A narrow elastic passes through the outer holes of the two cups.
@@ -159,6 +104,6 @@ export function drawCups(c,colors,clear) {
 }
 
 export function drawLeoHeadgear(c,kit,fit,colors) {
-  if(kit.cap)cap(c,kit.cap)
+  if(kit.cap)drawRaceCap(c,1,kit.cap)
   if(kit.goggles)drawLeoGoggles(c,kit,fit,colors)
 }

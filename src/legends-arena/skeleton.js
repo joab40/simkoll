@@ -1,5 +1,6 @@
 import { Vector3,Quaternion } from 'three'
-import { motion,ramp,mix,track,footRelease } from './race.js'
+import { bodyWave, spineOffset } from './body-wave.js'
+import { motion,ramp,mix,track,footRelease,openTurnRelease } from './race.js'
 
 export const vec=(x=0,y=0,z=0)=>new Vector3(x,y,z)
 const X=vec(1),Y=vec(0,1),Z=vec(0,0,1)
@@ -225,25 +226,24 @@ function arm(m,side,shoulder,toWorld,local){
   return {shoulder,elbow,wrist,hand,tip:wrist.clone().addScaledVector(hand,.19)}
 }
 
-function leg(m,side,hip){
+function leg(m,side,hip,wave){
   const fly=m.stroke==='butterfly',breast=m.stroke==='breaststroke'
   const s=m.settings
-  const kicks=fly?mix(s.kickOne,s.kickTwo,.5-.5*Math.cos(2*pi*m.clock)):s.legs
-  const beat=(fly?1.32:breast?0:side)*m.swim*kicks/100
+  const kicks=fly&&m.legacy?1.32*mix(s.kickOne,s.kickTwo,.5-.5*Math.cos(2*pi*m.clock)):0
+  const beat=(fly?kicks:breast?0:side*s.legs)*m.swim/100
   const a=(fly?4:6)*pi*m.clock
   const underwater=m.pullout
   const recovery=breast && underwater>=0?ramp(underwater,.89,1.26)*(1-ramp(underwater,1.27,1.61)):0
   const tuck=breast?(ramp(Math.cos(2*pi*(m.clock-.53)),-.1,1)*m.swim+recovery)*s.heels/100:0
-  const kick=breast && underwater>=0?ramp(underwater,0,.21)*(1-ramp(underwater,.36,.63)):0
-  const thigh=1.3*m.fold+1.12*m.curl+.17*beat*Math.sin(a)+m.dolphin*.24*Math.sin(m.pulse-.82)+tuck*.59+
-    (kick?kick*.26*Math.sin(underwater*10-1):0)
-  const calf=-.83*m.fold+.58*m.curl+beat*Math.sin(a-1)*.186-.035*Math.abs(beat)+m.dolphin*(.39*Math.sin(m.pulse-1.6)-.11)-tuck*1.14+
-    (kick?kick*.42*Math.sin(underwater*10-2):0)
+  const thigh=1.3*m.fold+1.12*m.curl+.17*beat*Math.sin(a)+tuck*.59+
+    (m.legacy?m.dolphin*.24*Math.sin(m.pulse-.82):wave?.thigh??0)
+  const calf=-.83*m.fold+.58*m.curl+beat*Math.sin(a-1)*.186-.035*Math.abs(beat)-tuck*1.14+
+    (m.legacy?m.dolphin*(.39*Math.sin(m.pulse-1.6)-.11):wave?.calf??0)
   const sweep=breast?ramp(Math.cos(2*pi*(m.clock-.666)),.12,1)*m.swim+
     (underwater>=0?ramp(underwater,1.09,1.37)*(1-ramp(underwater,1.37,1.65)):0):0
   const knee=hip.clone().add(polar(-.456,thigh).applyAxisAngle(Y,side*.28*tuck))
   const ankle=knee.clone().add(polar(-.44,calf).applyAxisAngle(Y,side*.59*sweep*s.legs/100))
-  const foot=polar(-1,calf+.09+.77*m.fold).applyAxisAngle(Y,side*(s.feet-25)*pi/180*sweep)
+  const foot=polar(-1,calf+.09+.77*m.fold+(wave?.ankle??0)).applyAxisAngle(Y,side*(s.feet-25)*pi/180*sweep)
   const plant=m.backStart?1-ramp(m.launch,.226,.48):1-ramp(m.launch,side>0?footRelease:.016,side>0?.41:.308)
   if(m.backStart&&plant>0){
     const angle=m.pitch*ramp(m.launch,0,.4)
@@ -271,8 +271,8 @@ function leg(m,side,hip){
     const upright=ramp(m.flip,-.25,-.025)*(1-ramp(m.flip,.224,.364))
     dir(foot,vec(.02,-1,0),upright)
   }
-  if(m.openTurn&&m.since<.97){
-    const u=ramp(m.since,.22,.59)*(1-ramp(m.since,.68,.97))
+  if(m.openTurn&&m.since<openTurnRelease){
+    const u=ramp(m.since,.22,.59)*(1-ramp(m.since,.68,openTurnRelease))
     const target=vec(.05-m.distance,-.07,side*.115).applyAxisAngle(Z,-m.pitch)
     const [k,f]=bend(hip,ankle.lerp(target,u),vec(0,-1,side*.28),.456,.44)
     knee.copy(k);ankle.copy(f)
@@ -287,7 +287,9 @@ export function skeleton(p,t){
   const trunk=heading.clone().multiply(rot(Z,m.pitch-.19*m.curl)).multiply(rot(X,m.roll))
   const baseRoll=m.stroke==='backstroke'?-pi:0
   const lower=heading.clone().multiply(rot(Z,m.pitch*ramp(m.launch,0,.4)+.14*m.curl)).multiply(rot(X,m.roll-(m.roll-baseRoll)*.63*m.swim))
+  const wave=bodyWave(m)
   const center=vec(m.x,m.y,m.z)
+  if(wave)center.addScaledVector(vec(0,1).applyQuaternion(trunk),wave.hip*p.size)
   const inv=trunk.clone().invert()
   const local=v=>v.sub(vec(m.x,m.y,0)).applyQuaternion(inv)
   const flex=(m.exchange?-.15-.14*m.set:m.backStart?-.27:.36*m.set)*(1-ramp(m.launch,.04,.48))+.59*ramp(m.flip,-.96,-.48)*(1-ramp(m.flip,-.44,-.06))
@@ -301,14 +303,16 @@ export function skeleton(p,t){
     .multiply(rot(X,headRoll+.24*ramp(m.done,.52,1.18)))
   const head=vec(.631,.004+.012*m.swim).add(vec(.138,-.012).applyQuaternion(headRotation))
   head.lerp(vec(.762,.034),breathe)
+  head.y+=spineOffset(wave,.631)
+  const shoulderY=.002+spineOffset(wave,.514)
   const limbs=[1,-1].map(side=>{
-    const shoulder=vec(.514,.002,side*p.shoulder)
-    return {side,arm:arm(m,side,shoulder,trunk,local),leg:leg(m,side,vec(0,0,side*.092))}
+    const shoulder=vec(.514,shoulderY,side*p.shoulder)
+    return {side,arm:arm(m,side,shoulder,trunk,local),leg:leg(m,side,vec(0,0,side*.092),wave)}
   })
   // Scale around the contact plane, not the hip. The block, soles and
   // reaching hand then stay planted even on XS and XL swimmers.
   const scale=p.size
   center.x+=(scale-1)*m.dir*(m.distance*(1-ramp(m.distance,1.4,4))-m.gap*(1-ramp(m.gap,1.4,4)))
   center.y+=(scale-1)*(m.y-(m.backStart?0:.74))*(1-ramp(m.launch,.16,.78))
-  return {m,center,trunk,lower,head,headRotation,limbs,scale}
+  return {m,center,trunk,lower,head,headRotation,limbs,scale,wave}
 }
