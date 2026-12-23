@@ -4,7 +4,7 @@ import { availability, catalog, families, kitTier, product, settleShop, stations
 import { roundRules, scoreMoves, trainingAction, trainingView } from '../shared/legends-training.js'
 
 function account(gainz={},points=1000,previous={}) {
-  const week=Object.fromEntries(stations.map(a=>[a.id,{earned:100}]))
+  const week=Object.fromEntries(stations.map(a=>[a.id,{earned:a.id==='swim'?100:0}]))
   let state={gainz,...previous},revision=0,roundId
   function act(body,now=0){
     const value=trainingAction({state,points,revision,week},{revision,...body},now,'round-'+revision)

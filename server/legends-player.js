@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { validCoinGrant } from '../shared/swim-legends.js'
 import { legendsTraining } from './legends-training.js'
+import { legendsTrials } from './legends-trials.js'
 import { supabaseRequest } from './supabase.js'
 import { nicknameForPlayer, validPlayerModel } from '../shared/legends-player.js'
 import { product } from '../shared/legends-shop.js'
@@ -109,6 +110,7 @@ export function legendsPlayer(request, profileId, trainingGroup) {
   const { action, model, nickname, revision, event, gameId } = request.body || {}
   const gameFilter = careerFilter(gameId)
   const mine = owner + gameFilter + '&select=' + fields
+  if (['trial-open','trial-start','trial-finish'].includes(action)) return legendsTrials(profileId,trainingGroup,request.body,gameFilter)
   if (['development','center','gear','equip','round-start','round-end'].includes(action)) return legendsTraining(profileId,trainingGroup,request.body,gameFilter)
   const updated_at = new Date().toISOString()
   if (action === 'finish' && (event === 'start' || event === 'relay')) {

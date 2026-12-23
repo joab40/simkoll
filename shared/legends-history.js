@@ -2,15 +2,20 @@ import { planningAddDays } from './weekly-planning.js'
 
 // The lifetime balance is canonical. Keep only the recent increments needed
 // to reconstruct a comparison, never copies of actual workouts on the avatar.
-export function recordGainz(state,mode,amount){
+export function recordGainz(state,mode,amount,bonus=0){
   if(!amount)return state.history
   const week=state.week
   const recent={...state.history?.recent}
   recent[week]={...recent[week],[mode]:(recent[week]?.[mode]||0)+amount}
   // 13 distinct weeks cover this week and both historical views.
-  for(const key of Object.keys(recent).sort().slice(0,-13))delete recent[key]
+  const bonuses={...state.history?.bonuses}
+  if(bonus)bonuses[week]=(bonuses[week]||0)+bonus
+  for(const key of Object.keys(recent).sort().slice(0,-13)){
+    delete recent[key]
+    delete bonuses[key]
+  }
   const legacy=state.history?state.history.legacy:Object.values(state.gainz||{}).some(n=>n>0)
-  return {since:state.history?.since||week,legacy,recent}
+  return {since:state.history?.since||week,legacy,recent,bonuses}
 }
 
 function add(target,values,factor=1){
@@ -28,9 +33,11 @@ export function careerHistory({state,since,week,training,areas}){
     const real={},played={...gainz}
     for(const [date,values] of Object.entries(training))if(date<from)add(real,values)
     for(const [date,values] of Object.entries(state.history?.recent||{}))if(date>=from)add(played,values,-1)
-    return {real,played}
+    let gearBonus=state.gearBonus||0
+    for(const [date,value] of Object.entries(state.history?.bonuses||{}))if(date>=from)gearBonus-=value
+    return {real,played,gearBonus}
   }
   const real={}
   for(const values of Object.values(training))add(real,values)
-  return {areas,now:{real,played:gainz},week:snapshot(0),month:snapshot(4),quarter:snapshot(12)}
+  return {areas,now:{real,played:gainz,gearBonus:state.gearBonus||0},week:snapshot(0),month:snapshot(4),quarter:snapshot(12)}
 }

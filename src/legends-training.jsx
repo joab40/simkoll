@@ -56,9 +56,9 @@ function StationCard({area,center,playingModel,onChoose}){
       <small>{area.name} · {gains} Gainz</small>
       <b>{area.title} <span>→</span></b>
       <div className="tc-details"><span>{row.rest?'Vila / ledigt':row.target?row.done+' av '+row.target+' pass':'Veckomål saknas'}</span>
-        <strong>{row.energy?'ϟ '+row.energy+' energi':'Fritt spel'}</strong></div>
-      <Meter value={row.earned}/>
-      <span>{row.reserve?row.reserve+' energi sparad sedan tidigare':area.modes.map(id=>exercises[id].title).join(' · ')}</span>
+        <strong>{row.target&&!row.rest?'+'+row.earned+' energi':center.energy?'Använd energi':'Öva fritt'}</strong></div>
+      <Meter value={row.target&&!row.rest?row.done*100/row.target:0}/>
+      <span>{area.modes.map(id=>exercises[id].title).join(' · ')}</span>
     </div>
   </button>
 }
@@ -207,7 +207,7 @@ export default function TrainingCenter({player,playingModel=player.model,showPro
   const tier=row?kitTier(center,station):0
   const extra=area&&center.extras[mode]
   const rules=!academy&&mode&&roundRules(mode,tier,extra)
-  const reward=row&&Math.min(limit,row.energy)
+  const reward=row&&Math.min(limit,center.energy)
   const record=area&&center.records[mode+'-'+tier]
   const score=area&&center.gainz[mode]||0
   const areaGainz=result&&stationGainz(center,station)
@@ -235,6 +235,15 @@ export default function TrainingCenter({player,playingModel=player.model,showPro
           <h2>Träningscenter</h2></div>
         <button type="button" className="tc-refresh" disabled={pending} onClick={load} aria-label="Uppdatera träning">↻</button>
       </div>
+      <div className="tc-budget">
+        <div><b>ϟ {center.energy} energi kvar</b><span>Välj fritt mellan alla övningar</span></div>
+        <div><strong>+{center.earned} i veckan · {center.reserve} sparade</strong>
+          <Meter value={center.earned}/></div>
+        <p>{center.areas.swim.rest?'Vila / ledigt. Du kan använda det du har sparat.':
+          Object.values(center.areas).some(s=>s.legacy)?'Du har kvar energin från tidigare regler. Från nästa vecka kan du få upp till 100 energi totalt.':
+          Object.values(center.areas).some(s=>s.target)?'Dina veckomål väger lika. När du nått alla har du tjänat 100 energi.':
+          'Du har inga veckomål just nu. Du kan alltid öva fritt och köra testlopp.'}</p>
+      </div>
       <div className="tc-areas">{stations.map(s=>
         <StationCard key={s.id} area={s} center={center} playingModel={playingModel} onChoose={()=>choose(s)}/>)}</div>
       <button type="button" className="gear-open sa-enter" disabled={pending}
@@ -248,7 +257,7 @@ export default function TrainingCenter({player,playingModel=player.model,showPro
     </>}
     {area&&!shop&&!game&&<div className="tc-setup">
       <div className="tc-preview">
-        <div className="sc-caption">{area.name} · {row.energy} energi</div>
+        <div className="sc-caption">{area.name} · {center.energy} energi</div>
         <h2>{area.title}</h2>
         <Canvas model={playingModel} mode={mode} tier={tier} extra={extra}/>
         <Skill value={score} mode={mode}/>
@@ -265,10 +274,10 @@ export default function TrainingCenter({player,playingModel=player.model,showPro
           {rules.bonus>0?' · Upp till +'+rules.bonus+' % Gainz':' · Grundbelöning'}
           {record>0&&<div>Rekord · {record} / {rules.count*100}</div>}
         </div>
-        {row.energy>0&&<div className="tc-options tc-spend" role="group" aria-label="Energi per omgång">
-          {[0,...(row.energy>25?[25]:[]),100].map(n=>
+        {center.energy>0&&<div className="tc-options tc-spend" role="group" aria-label="Energi per omgång">
+          {[0,...(center.energy>25?[25]:[]),100].map(n=>
             <button type="button" key={n} disabled={pending} onClick={()=>setLimit(n)}
-              aria-pressed={reward===Math.min(n,row.energy)}>{n?Math.min(n,row.energy)+' energi':'Öva fritt'}</button>)}
+              aria-pressed={reward===Math.min(n,center.energy)}>{n?Math.min(n,center.energy)+' energi':'Öva fritt'}</button>)}
         </div>}
         <button type="button" className="sc-primary" disabled={pending} onClick={()=>request('round-start')}>
           {pending?'Förbereder…':reward?'Spela · '+reward+' energi →':'Spela fritt →'}</button>
@@ -280,7 +289,7 @@ export default function TrainingCenter({player,playingModel=player.model,showPro
       <Play model={playingModel} mode={mode} tier={tier} extra={extra} onComplete={complete}/>)}
     {live&&pending&&<p role="status">Sparar din omgång…</p>}
     {result?.energy>0 && showProgress && <button type="button" className="lp-reward" disabled={pending} onClick={showProgress}>
-      +{gameXp(result.energy+result.bonus).toLocaleString('sv-SE',{maximumFractionDigits:1})} XP · Min utveckling →
+      +{gameXp(result.energy).toLocaleString('sv-SE',{maximumFractionDigits:1})} XP · Min utveckling →
     </button>}
     {result&&academy&&<AcademyResult mode={mode} result={result} center={center} energy={reward} pending={pending}
       again={()=>request('round-start')} back={leave}/>}

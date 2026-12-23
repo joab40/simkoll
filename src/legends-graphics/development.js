@@ -1,4 +1,5 @@
 import { novaBuild } from './nova/build.js'
+import { weeklyBudget } from '../../shared/legends-training.js'
 
 // Fictional, repeatable training weeks for the coach's sandbox. There is
 // deliberately no link to a swimmer's measurements, attendance or account.
@@ -36,7 +37,7 @@ const quantity=n=>clamp(n,Number.MAX_SAFE_INTEGER)
 // One progression curve for the personal career and the coach's sandbox.
 // Each completed pass provides base credit. Energy spent in a game directs
 // further development to the exercise actually played, including gear bonuses.
-export function careerProgress({real={},played={}}={}, {grow=true,effects={}}={}){
+export function careerProgress({real={},played={},gearBonus=0}={}, {grow=true,effects={}}={}){
   const points={},visual={},gainz={},experience={}
   let training=0,game=0
   for(const [id,{mix}] of Object.entries(disciplines)){
@@ -64,7 +65,9 @@ export function careerProgress({real={},played={}}={}, {grow=true,effects={}}={}
   gainz.jump+=gainz.turn*.45
   gainz.pullup+=gainz.glide*.2+gainz.core*.15
   const trained=novaBuild(Object.fromEntries(Object.entries(gainz).map(([key,n])=>[key,n/18])))
-  const xp=Math.round(trainingXp(training)+gameXp(game))
+  // Bonus Gainz improve the skill above, but only spent energy advances
+  // the career. Bonuses awarded under the old rules retain their XP.
+  const xp=Math.round(trainingXp(training)+gameXp(game-clamp(gearBonus,game)))
   const build={...trained,total:xp}
   // Career progress replaces elapsed time so a rest week never shrinks the figure.
   const height=grow?1+.13*curve(xp/10600):1
@@ -86,8 +89,9 @@ export function simulate(week,month,options){
     counts[id]=clamp(week[id],targets[area])
     totals[area]+=counts[id]
   }
+  const budget=weeklyBudget(Object.fromEntries(Object.entries(totals).map(([id,done])=>[id,{done,target:done?targets[id]:0}])))
   for(const [id,{area,mix}] of Object.entries(disciplines)){
-    real[id]=weeks*100*counts[id]/Math.max(targets[area],totals[area])
+    real[id]=weeks*budget[area]*counts[id]/Math.max(1,totals[area])
     for(const [exercise,weight] of Object.entries(mix))played[exercise]=real[id]*weight
   }
   return careerProgress({real,played},options)

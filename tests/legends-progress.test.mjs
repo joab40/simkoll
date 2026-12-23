@@ -31,8 +31,8 @@ test('Only completed sessions count. Resolve same-day swims, personal sessions a
   ]
   const responses=[{activity_date:date(4),day_type:'after',comment:'Private comment'}]
   const result=developmentHistory({...input,workouts,plans,sessions,responses})
-  assert.deepEqual(result.now.real,{sprint:50,distance:25,technique:25,gym:50,land:50})
-  assert.equal(careerProgress(result.now).xp,80)
+  assert.deepEqual(result.now.real,{sprint:16.5,distance:8.25,technique:8.25,gym:17,land:17})
+  assert.equal(careerProgress(result.now).xp,27)
   assert.equal(careerProgress(result.week).xp,0)
   assert.equal(result.month,null)
   assert.doesNotMatch(JSON.stringify(result),/Private|workout|session|junior/)
@@ -41,7 +41,7 @@ test('Only completed sessions count. Resolve same-day swims, personal sessions a
 
 test('One of four swims gives 25 energy. Unknown and out-of-group focuses provide all-round development',()=>{
   for(const workouts of [[],[workout('a',0,'sprint','other')],[workout('a',0,'sprint'),workout('b',0,'distans')]]){
-    const result=developmentHistory({...input,workouts,sessions:[swim(0)]})
+    const result=developmentHistory({...input,cross:[],workouts,sessions:[swim(0)]})
     assert.equal(result.areas.swim.earned,25)
     for(const id of ['sprint','distance','technique'])assert.equal(result.now.real[id],25/3)
     assert.equal(careerProgress(result.now).xp,10)
@@ -50,7 +50,7 @@ test('One of four swims gives 25 energy. Unknown and out-of-group focuses provid
 
 test('Progress shares weekly caps and rest rules with the training center, ignoring future and pre-career sessions',()=>{
   const sessions=[-1,0,1,2,3,4,7,9,15].map(day=>swim(day))
-  const batch={...input,sessions,today:date(14),rests:[{week_start:date(7)}],
+  const batch={...input,cross:[],sessions,today:date(14),rests:[{week_start:date(7)}],
     swim:[{start_date:date(7),target_sessions_per_week:3},{...input.swim[0],end_date:date(6),active:false}],
     state:{week:date(7),spent:{swim:25},reserve:{swim:90},gainz:{jump:50}}}
   const before=structuredClone(batch)
@@ -94,6 +94,24 @@ test('Old Gainz stay in the career without guessing dates. Short histories do no
   assert.equal(next.month,null)
   assert.equal(next.quarter,null)
   assert.equal(careerHistory({state:{},week:date(28),since,training:{}}).quarter,null)
+})
+
+test('gear improves skills without level XP, even across a week boundary with existing Gainz',()=>{
+  let state={week:since,gainz:{turn:100}}
+  const play=week=>{
+    state.week=week
+    state.history=recordGainz(state,'turn',120,20)
+    state.gearBonus=(state.gearBonus||0)+20
+    state.gainz.turn+=120
+  }
+  play(since)
+  play(date(7))
+  const history=careerHistory({state,since,week:state.week,training:{}})
+  assert.equal(careerProgress(history.week).xp,120)
+  assert.equal(careerProgress(history.now).xp,180)
+  assert.equal(careerProgress(history.now).gainz,340)
+  const technique=stats=>stats.scores.find(s=>s.id==='technique').progress
+  assert.ok(technique(careerProgress(history.now))>technique(careerProgress({played:{turn:300}})))
 })
 
 test('Training and game award 40 and 60 XP per hundred. Each exercise specializes the same avatar',()=>{

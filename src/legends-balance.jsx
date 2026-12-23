@@ -2,11 +2,12 @@ import React, { useId, useMemo, useRef, useState } from 'react'
 import { families, tiers } from '../shared/legends-shop.js'
 import GearArt from './legends-shop-art.jsx'
 import {
-  seasonWeeks, profiles, defaultPlan, liveRules, previousRules, simulateSeason, exerciseFor, purchaseGap,
+  seasonWeeks, profiles, defaultPlan, liveRules, beforeSharedRules, previousRules, simulateSeason, exerciseFor, purchaseGap,
 } from './legends-balance.js'
 import './legends-balance.css'
 
-const initial = {profile:profiles[0], plan:defaultPlan, rules:previousRules, week:seasonWeeks, metric:'coins'}
+const initial = {profile:profiles[2], plan:defaultPlan, rules:beforeSharedRules, week:seasonWeeks, metric:'level'}
+const scenarios = [['Dagens regler',liveRules],['Separat energi',beforeSharedRules],['Före Materialshoppen 2.0',previousRules]]
 const metrics = {coins:'Mynt kvar', energy:'Energi', gainz:'Gainz', xp:'XP', level:'Nivå'}
 const kits = families.filter(f=>!f.mode)
 const number = new Intl.NumberFormat('sv-SE')
@@ -102,10 +103,10 @@ function Rules({rules,onRules,onShow}){
     update({gear:rules.gear.map((item,k)=>k===i?{...item,[field]:value}:item)})
   }
   return <section className="bal-panel bal-rules">
-    <div className="bal-head"><h3>Testregler</h3>{![liveRules,previousRules].includes(rules) && <span>Eget test</span>}</div>
+    <div className="bal-head"><h3>Testregler</h3>{!scenarios.some(([,preset])=>preset===rules) && <span>Eget test</span>}</div>
     <div className="bal-options">
-      {[liveRules,previousRules].map((r,i)=><button type="button" key={i} aria-pressed={r===rules}
-        onClick={()=>onRules(r)}>{i?'Tidigare priser':'Dagens regler'}</button>)}
+      {scenarios.map(([label,r])=><button type="button" key={label} aria-pressed={r===rules}
+        onClick={()=>onRules(r)}>{label}</button>)}
     </div>
     <div className="bal-matrix">
       <span>Modell</span><span>Mynt</span><span>Bonus %</span><span>Nivåkrav</span>
@@ -121,12 +122,12 @@ function Rules({rules,onRules,onShow}){
     <p>Bonus ger extra Gainz vid träffar. Nivåkravet gäller utrustningens träningsområde.</p>
     <div className="bal-fields">
       <Numeric label="Mynt per nivåpoäng" value={rules.coinsPerPoint} max={20} onChange={coinsPerPoint=>update({coinsPerPoint})}/>
-      <Numeric label="Energi per helt mål" value={rules.energy} max={300} onChange={energy=>update({energy})}/>
+      <Numeric label={rules.shared?'Energi per hel vecka':'Energi per helt mål'} value={rules.energy} max={300} onChange={energy=>update({energy})}/>
       <Numeric label="XP per avatarnivå" min={1} value={rules.xpPerLevel} onChange={xpPerLevel=>update({xpPerLevel})}/>
       <Numeric label="Gainz per områdesnivå" min={1} value={rules.gainzPerLevel} onChange={gainzPerLevel=>update({gainzPerLevel})}/>
     </div>
-    <label className="bal-check"><input type="checkbox" checked={rules.average} onChange={e=>update({average:e.target.checked})}/>Dela XP med antalet mål</label>
-    <p>Testa jämnare nivåutveckling för spelare med olika många mål. Energi och Gainz behålls.</p>
+    <label className="bal-check"><input type="checkbox" checked={rules.shared} onChange={e=>update({shared:e.target.checked})}/>Gemensam energi för alla mål</label>
+    <label className="bal-check"><input type="checkbox" checked={rules.gearXp} onChange={e=>update({gearXp:e.target.checked})}/>Låt utrustningsbonus ge XP</label>
     <button className="bal-show" type="button" onClick={onShow}>Visa säsongens utveckling ↑</button>
   </section>
 }
@@ -249,7 +250,7 @@ function Comparison({plan,rules,onProfile,profile}){
       <summary>Så räknar vi</summary>
       <p>Vi utgår från en ny avatar med nivå 1. Startmynten kan motsvara tidigare nivåpoäng. Poängen per aktiv vecka anges separat. Ett exempel är 20 poäng för incheckning och återkoppling under fyra dagar, 2 för planering och 5 för uppnått simmål.</p>
       <p>Varje mål ger energi i proportion till hur stor del som uppnås. Kurvan visar totalt intjänad energi. Spelaren använder vald andel av veckans nya energi i omgångar om högst 100. Överbliven energi används inte senare i simuleringen.</p>
-      <p>En använd energi ger en Gainz. Utrustningens bonus multipliceras med andelen träffar och avrundas per omgång. Vi håller träffsäkerheten konstant även när tempot ökar. I övriga områden används Bas. XP är 40 % av intjänad energi plus 60 % av Gainz.</p>
+      <p>Med gemensam energi väger målen lika och all träning sker i valt område. Med separata mål använder övriga områden Bas. En använd energi ger en Gainz. Bonusen beror på andelen träffar och avrundas per omgång. XP är 40 % av intjänad energi plus 60 % av använd energi. Du kan även testa att ge XP för bonusen.</p>
       <p>Spelaren köper utrustning i den valda serien vid start och efter varje aktiv vecka så snart mynt och områdesnivå räcker. Köpet ger bonus från nästa pass. I dagens spel dras värdet av den bästa ägda modellen i serien av vid uppgradering. Inga tillbehör eller andra utgifter ingår.</p>
     </details>
   </section>

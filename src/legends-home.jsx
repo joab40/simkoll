@@ -1,12 +1,10 @@
 import React, { useEffect, useState } from 'react'
 import { xpPerLevel } from './legends-graphics/development.js'
-import { stations } from '../shared/legends-training.js'
 import { Crest } from './legends-progress.jsx'
 import { rewardChanges, rewardReceipt } from './legends-home.js'
 import './legends-home.css'
 
 const number=n=>n==null?'–':n.toLocaleString('sv-SE')
-const total=energy=>energy.swim+energy.strength+energy.dryland
 
 function readReceipt(key,lastRewards){
   try { if(key)return JSON.parse(localStorage.getItem(key)) }
@@ -20,7 +18,7 @@ function Rewards({now,balances,recordId,lastRewards,nickname,go}){
   const [changes]=useState(()=>rewardChanges(receipt,readReceipt(key,lastRewards)))
   const [dismissed,dismiss]=useState(false)
   const {coins,energy}=balances
-  const available=total(energy)
+  const available=energy
   const first=!changes
   const refund=first?receipt.shopRefund:changes.shopRefund
   const highlights=[]
@@ -92,11 +90,11 @@ function Balances({now,balances,go,level=now?.level,xp=now?.xp,currentCoins,curr
       <span><small>Mynt</small><strong>{number(currentCoins)}</strong></span>
     </button>
     <button type="button" className="sl-home-energy" onClick={()=>go('center')}
-      aria-label={'Träningscenter, '+number(energy && total(energy))+' energi'+(energy?', simning '+energy.swim+', styrka '+energy.strength+', landträning '+energy.dryland:'')}>
+      aria-label={'Träningscenter, '+number(energy)+' energi att använda i alla övningar'}>
       <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M14 1 3 14h7l-1 9 12-14h-8z"/></svg>
       <span><small>Energi</small><strong>{number(currentEnergy)}</strong></span>
-      <span className="sl-home-areas">{stations.map(({id,label})=>
-        <span key={id}>{label} <b>{number(energy?.[id])}</b></span>)}</span>
+      <span className="sl-home-areas"><span>Intjänat i veckan <b>{number(balances?.earned)}</b></span>
+        <span>Sparat sen tidigare <b>{number(balances?.reserve)}</b></span></span>
     </button>
   </div>
 }

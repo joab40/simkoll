@@ -35,6 +35,14 @@ export function lengthsFor(event,pool){
   })
 }
 
+// A single skill profile for a player's time trials and club championships.
+export function raceSkills({scores,played}){
+  const skills=Object.fromEntries(scores.map(s=>[s.id,s.value]))
+  const turnPractice=100*(1-Math.exp(-(played?.turn||0)/5000))
+  skills.turn=Math.round(.5*skills.technique+.5*turnPractice)
+  return skills
+}
+
 // Race times are fictional hundredths. The weights interpolate from the
 // sprint to the distance profile; height, body type and skin never enter.
 export function raceWeights(distance){

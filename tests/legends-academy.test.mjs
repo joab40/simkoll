@@ -44,7 +44,7 @@ test('Isolated glide has a fixed push. Training improves drag and timing. Waitin
 
 function game(state={},energy=50){
   let revision=0
-  const week={swim:{earned:energy},strength:{earned:55},dryland:{earned:45}}
+  const week={swim:{earned:energy},strength:{earned:0},dryland:{earned:0}}
   function send(body,now=0){
     const out=trainingAction({state,revision,week,points:1000},{revision,...body},now,'id'+revision)
     if(out.next){state=out.next;revision++}
@@ -55,7 +55,7 @@ function game(state={},energy=50){
   return {begin,end,read:()=>send({action:'center'}).center}
 }
 
-test('Swimming energy and owned goggles apply to Gainz once. Records use the pre-award avatar.',()=>{
+test('Shared energy and owned goggles apply to Gainz once. Records use the pre-award avatar.',()=>{
   const player=game({owned:['swim-1'],reserve:{swim:10},gainz:{turn:20}})
   assert.throws(()=>player.begin('fifteen',25,2),/äger/)
   const id=player.begin('fifteen',25,1)
@@ -70,9 +70,9 @@ test('Swimming energy and owned goggles apply to Gainz once. Records use the pre
   assert.equal(result.hits,3)
   assert.deepEqual(result.run,academyResult('fifteen',{},moves))
   assert.deepEqual(center.gainz,{turn:20,fifteen:28})
-  assert.equal(center.areas.swim.energy,35)
-  assert.equal(center.areas.strength.energy,55)
-  assert.equal(center.areas.dryland.energy,45)
+  assert.equal(center.energy,35)
+  assert.equal(center.reserve,0)
+  assert.equal(center.earned,50)
   assert.equal(stationGainz(center,stationFor('fifteen')),48)
   assert.deepEqual(player.end(id,moves).result,result)
   assert.deepEqual(player.read(),center)
@@ -101,5 +101,5 @@ test('Free play, abandoned attempts, retries and different record directions are
   }
   assert.equal(Object.keys(player.read().bests).length,3)
   const full=game()
-  assert.equal(full.end(full.begin('glide',0),[2000]).center.areas.swim.energy,50)
+  assert.equal(full.end(full.begin('glide',0),[2000]).center.energy,50)
 })

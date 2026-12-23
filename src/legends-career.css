@@ -64,6 +64,14 @@
   .sc-game button:not(:disabled):hover { filter: brightness(1.17); }
 }
 .sc-game button:active:not(:disabled) { transform: translateY(2px); }
+.sc-game .sc-dashboard .pb-links button.tc-enter {
+  justify-content:center; background:linear-gradient(112deg,#123973,#134e80);
+  color:#f7fdff; border-color:#64cbff; padding:9px;
+}
+.sc-game .sc-dashboard .pb-links button.tc-enter:last-child {
+  color:#ffe494; border-color:#ffd571; background:linear-gradient(118deg,#564340,#20264a 95%);
+}
+.sc-game .sc-dashboard .pb-links button.tc-enter svg { fill:none; color:currentColor }
 .sc-intro, .sc-team-intro {
   position: relative; display: grid; align-content: center; justify-items: center; text-align: center;
   padding: clamp(14px, 2cqw, 26px) var(--pad) 34px; gap: 14px; overflow: hidden;

@@ -10,6 +10,7 @@ import { validPlayerModel, wearOutfit } from '../shared/legends-player.js'
 import { clubEvents, clubSplit, lineupProblem, maxAttempts, placement, relayBonus, simulateRelay } from '../shared/legends-club.js'
 import { careerProgress } from '../src/legends-graphics/development.js'
 import { legendsTraining } from './legends-training.js'
+import { raceSkills } from '../shared/legends-km-engine.js'
 
 const conflict='Laget har ändrats. Uppdatera Klubbrummet och försök igen.'
 function check(ok,message=conflict,status=409){
@@ -30,13 +31,6 @@ const write=async(path,method,body)=>supabaseRequest(path,{
 const players='swim_legends_players?'
 const relays='swim_legends_relays?'
 const monday=()=>planningMonday(stockholmDate())
-
-function raceSkills({scores,played}){
-  const skills=Object.fromEntries(scores.map(s=>[s.id,s.value]))
-  const turnPractice=100*(1-Math.exp(-(played?.turn||0)/5000))
-  skills.turn=Math.round(.5*skills.technique+.5*turnPractice)
-  return skills
-}
 
 // Reuse Min utveckling without querying teammates' diaries. Only derived
 // scores are stored for the race engine and never returned in the roster.

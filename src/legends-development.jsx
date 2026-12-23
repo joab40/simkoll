@@ -129,7 +129,7 @@ function Training({name,week,setWeek,team,copy,identical,grow,setGrow,effects,se
       </details>
       <details>
         <summary>Så räknar vi</summary>
-        <p>Vi upprepar varje simmares vecka fyra gånger per månad. Fyra simpass, två gympass och två landpass ger upp till 100 energi per område och vecka. Simenergin fördelas mellan sprint, distans och teknik.</p>
+        <p>Vi upprepar veckan fyra gånger per månad. Områden med pass räknas som aktiva mål och delar på 100 energi per vecka. Målen är fyra simpass, två gympass och två landpass. Simenergin fördelas mellan sprint, distans och teknik.</p>
         <p>En energipoäng ger en Gainz. Vi använder all energi utan utrustningsbonus. Träningspassen ger 40 % och spelet 60 % av karriärens XP. 250 XP ger en ny nivå. Längdtillväxten planar ut och stannar under 13 %.</p>
       </details>
     </div>

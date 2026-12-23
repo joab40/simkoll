@@ -5,7 +5,7 @@ import { rewardTotals } from './reward-points.js'
 import { stockholmDate } from './profile-auth.js'
 import { trainingGroupId } from '../shared/club-modules.js'
 import { planningMonday, planningAddDays } from '../shared/weekly-planning.js'
-import { homeBalances, stations, trainingAction, trainingView } from '../shared/legends-training.js'
+import { earnedTotal, homeBalances, pooled, stations, trainingAction, trainingView, weeklyBudget } from '../shared/legends-training.js'
 import { product, settleShop } from '../shared/legends-shop.js'
 import { wearable, wearProduct } from '../shared/legends-outfit.js'
 import { validPlayerModel } from '../shared/legends-player.js'
@@ -16,19 +16,22 @@ function fail(message,status=503) { throw Object.assign(new Error(message),{stat
 
 // Session rows are the canonical completed slots (also for attendance and program
 // logs). Don't combine them with check-ins, plans, or logs a second time.
-export function trainingWeeks({today,since,state,sessions,swim,cross,rests},onWeek) {
+export function trainingWeeks({today,since,state,sessions,swim,cross,rests,cutover},onWeek) {
   const monday=planningMonday(today)
-  const counts=new Map()
+  const counts=new Map(),old=new Map()
+  const changed=Date.parse(cutover)
+  const cutoffDay=cutover&&new Date(changed).toLocaleDateString('sv-SE',{timeZone:'Europe/Stockholm'})
   for (const row of sessions) {
     if (row.session_date<since || row.session_date>today) continue
     const key=planningMonday(row.session_date)+'/'+row.activity_type
     counts.set(key,(counts.get(key)||0)+1)
+    if(cutover && row.session_date<=cutoffDay && Date.parse(row.created_at)<changed)old.set(key,(old.get(key)||0)+1)
   }
   const off=new Set(rests.map(r=>r.week_start))
-  const reserve={...state.reserve}
+  let reserve=pooled(state.reserve)
   let week
   for(let start=since;start<=monday;start=planningAddDays(start,7)){
-    const areas={}
+    const areas={},previous={}
     const current=start===monday
     const end=current?today:planningAddDays(start,6)
     // An earlier season is deactivated when the next one is created. For
@@ -39,17 +42,26 @@ export function trainingWeeks({today,since,state,sessions,swim,cross,rests},onWe
     for(const {id} of stations){
       const target=targets[id]||0, done=counts.get(start+'/'+id)||0
       const rest=off.has(start)
-      const earned=!rest && target ? Math.min(100,Math.round(done*100/target)) : 0
-      areas[id]={target,done,rest,earned}
-      if(!current){
-        const used=state.week===start ? state.spent?.[id]||0 : 0
-        reserve[id]=(reserve[id]||0)+Math.max(0,earned-used)
-      }
+      areas[id]={target,done,rest}
+      previous[id]={target,done:old.get(start+'/'+id)||0,rest}
+    }
+    const shares=weeklyBudget(areas),before=weeklyBudget(previous)
+    for(const {id} of stations){
+      // Protect only credit already earned. A slot added after the upgrade
+      // contributes its normal share even during the transitional week.
+      const {done,target,rest}=previous[id]
+      const prior=target&&!rest?Math.min(100,Math.round(100*done/target)):0
+      areas[id].earned=shares[id]+prior-before[id]
+      if(prior>before[id])areas[id].legacy=prior-before[id]
+    }
+    if(!current){
+      const used=state.week===start?pooled(state.spent):0
+      reserve+=Math.max(0,earnedTotal(areas)-used)
     }
     if(current)week=areas
     onWeek?.(start,areas)
   }
-  return {state:{...state,week:monday,reserve,spent:state.week===monday?state.spent:{}},week}
+  return {state:{...state,week:monday,reserve:{shared:reserve},spent:{shared:state.week===monday?pooled(state.spent):0}},week}
 }
 
 const focusTypes={
@@ -109,8 +121,8 @@ async function swimSources(mine,sessions){
 }
 
 async function readPlayer(path,fitting){
-  const read=await supabaseRequest(path+'&select=training_state,training_revision,training_since'+(fitting?',model,revision':''))
-  if(!read.ok) fail('Kunde inte öppna träningscentret. Kontrollera SQL 187.')
+  const read=await supabaseRequest(path+'&select=training_state,training_revision,training_since,balance_cutover'+(fitting?',model,revision':''))
+  if(!read.ok) fail('Kunde inte öppna träningscentret. Kontrollera SQL 187 och 192.')
   const [player]=await read.json()
   if(!player) fail('Spelet har ändrats. Stäng och öppna Swim Legends igen.',409)
   return player
@@ -152,13 +164,13 @@ export async function legendsTraining(profileId,trainingGroup,body,gameFilter) {
   const goals=mine+'&start_date=lte.'+today+'&or=(end_date.is.null,end_date.gte.'+since+')&order=start_date.desc,created_at.desc,id.desc'
   const fields=development?',session_slot,workout_reference,focus:personal_details->>focus':''
   const [sessions,swim,cross,rests,totals]=await Promise.all([
-    rows('personal_training_sessions?'+mine+'&session_date=gte.'+since+'&session_date=lte.'+today+'&select=session_date,activity_type'+fields+'&order=session_date.asc,id.asc'),
+    rows('personal_training_sessions?'+mine+'&session_date=gte.'+since+'&session_date=lte.'+today+'&select=session_date,activity_type,created_at'+fields+'&order=session_date.asc,id.asc'),
     rows('season_swim_goals?'+goals+'&select=start_date,end_date,active,target_sessions_per_week'),
     rows('cross_training_goals?'+goals+'&select=start_date,end_date,strength_sessions_per_week,dryland_sessions_per_week'),
     group?rows('planning_week_types?group_id=eq.'+encodeURIComponent(group)+'&week_start=gte.'+since+'&week_start=lte.'+today+'&week_type=eq.rest&select=week_start&order=week_start.asc'):[],
     development ? (body.home===true ? rewardTotals([profileId]).catch(()=>null) : null) : rewardTotals([profileId]),
   ])
-  const inputs={today,since,state:stored,sessions,swim,cross,rests}
+  const inputs={today,since,state:stored,sessions,swim,cross,rests,cutover:player.balance_cutover}
   if(development){
     const sources=await swimSources(mine,sessions)
     const history=developmentHistory({...inputs,trainingGroup,...sources,

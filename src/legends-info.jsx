@@ -61,7 +61,7 @@ export default function LegendsInfo() {
             </div>
           </div>)}
         </div>
-        <p>Båda har nått halva sitt veckomål. Simning, styrka och landträning ger var för sig högst 100 energi per vecka.</p>
+        <p>Båda har nått halva sitt veckomål. Aktiva mål väger lika och ger tillsammans högst 100 energi per vecka. Simmaren väljer själv hur energin används.</p>
       </section>
     </div>
     <LegendsFaq />

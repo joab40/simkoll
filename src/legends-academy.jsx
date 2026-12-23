@@ -29,7 +29,7 @@ function Preview({model,mode}){
 }
 
 export function Academy({model,center,mode,choose,limit,setLimit,tier,pending,play}){
-  const {energy}=center.areas.swim
+  const {energy}=center
   const best=center.bests?.[mode]
   const reward=Math.min(limit,energy)
   return <div className="sa">

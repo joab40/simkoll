@@ -8,7 +8,7 @@ export const legendsTrainingFaq = [
   },
   {
     question: 'Hur får jag energi?',
-    answer: 'Registrera genomförda pass i Simkoll. Halva veckomålet ger 50 energi, oavsett om du gjort 1 av 2 eller 2 av 4 pass. Simning, styrka och landträning har egna mål och ger högst 100 energi var per vecka.',
+    answer: 'Registrera genomförda pass i Simkoll. Dina aktiva mål väger lika och ger tillsammans högst 100 energi i veckan. Med 4 av 4 simpass och 1 av 2 styrkepass har du nått 75 % i snitt och får 75 energi. Du väljer fritt vilka övningar du använder energin till.',
   },
   {
     question: 'Vad är Gainz?',
@@ -16,7 +16,7 @@ export const legendsTrainingFaq = [
   },
   {
     question: 'Hur går min avatar upp i nivå?',
-    answer: 'XP är avatarens erfarenhetspoäng. Du får 0,4 XP per energipoäng du tjänar i Simkoll och 0,6 XP per Gainz i spelet. Vi avrundar summan. Varje nivå kräver 250 XP. Tryck på nivån på startsidan för att se Min utveckling.',
+    answer: 'XP är avatarens erfarenhetspoäng. Du får 0,4 XP per intjänad energi och 0,6 XP per använd energi. Vi avrundar summan. Bonus från utrustning ger extra Gainz för övningen utan att höja din XP. Varje nivå kräver 250 XP. Tryck på nivån på startsidan för att se Min utveckling.',
   },
   {
     question: 'Hur fungerar spelmynt (coins)?',
@@ -36,12 +36,16 @@ export const legendsTrainingFaq = [
   },
   {
     question: 'Kan jag spela utan energi?',
-    answer: 'Ja! Välj Öva fritt i Träningscenter för att öva och slå rekord utan att få Gainz. När du vill träna avataren kan du använda upp till 100 energi per omgång från det område du valt.',
+    answer: 'Ja! Välj Öva fritt i Träningscenter för att öva och slå rekord utan att få Gainz. När du vill träna avataren kan du använda upp till 100 energi per omgång ur din gemensamma pott.',
+  },
+  {
+    question: 'Hur utmanar jag mitt personbästa?',
+    answer: 'Välj Testlopp, gren och bassäng. Tryck på grönt vid starten och vändningarna. Har du ett PB simmar din skugga på bana 5. Mina PB visar testlopp och individuella KM i spelet. Du kan alltid tävla mot dig själv gratis, även under viloveckor.',
   },
   {
     question: 'Vad händer när jag vilar?',
-    answer: 'Du behåller dina framsteg och kan använda sparad energi. När tränaren väljer Vila / ledigt får du ingen ny energi den veckan. Saknar du veckomål i ett område får du ingen ny energi där.',
+    answer: 'Du behåller dina framsteg och kan använda sparad energi. När tränaren väljer Vila / ledigt får du ingen ny energi den veckan. Om du helt saknar mål kan du öva fritt och köra testlopp.',
   },
 ]
 
-export const legendsTrainingExample = 'Ditt första simpass av fyra ger 25 energi och 10 XP. Använder du all den energin på vändningar utan bonus får du 25 Gainz och 15 XP till. Det blir totalt 25 XP för avataren.'
+export const legendsTrainingExample = 'Om simning är ditt enda mål ger ditt första simpass av fyra 25 energi och 10 XP. Använder du all den energin på vändningar utan bonus får du 25 Gainz och 15 XP till. Det blir totalt 25 XP för avataren.'

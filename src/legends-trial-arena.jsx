@@ -1,0 +1,130 @@
+import React,{useEffect,useLayoutEffect,useRef,useState} from 'react'
+import { buildScene } from './legends-arena/scene.js'
+import { phaseAt, lengthAt } from './legends-arena/race.js'
+import { trialRace } from './legends-arena/trial.js'
+import { eventLabel, kmTime } from '../shared/legends-km-engine.js'
+import './legends-arena.css'
+
+export default function TrialArena({attempt,person,complete,leave}){
+  const [game]=useState(()=>trialRace(attempt,person))
+  const {me,race,opening}=game
+  const [time,show]=useState(opening)
+  const [running,run]=useState(false)
+  const [ready,setReady]=useState(false)
+  const [simple,setSimple]=useState(false)
+  const [feedback,tell]=useState(null)
+  const [camera,choose]=useState('tv')
+  const canvas=useRef(null),engine=useRef(null),clock=useRef(opening),wall=useRef(0)
+  const control=useRef(null),focusControl=useRef(false)
+  const callback=useRef(complete),view=useRef(camera)
+  const finished=useRef(false)
+  useLayoutEffect(()=>{callback.current=complete},[complete])
+  useLayoutEffect(()=>{
+    if(focusControl.current)control.current?.focus({preventScroll:true})
+    focusControl.current=false
+  },[running])
+  useLayoutEffect(()=>{
+    view.current=camera
+    if(!simple)engine.current?.render(clock.current,camera,0)
+  },[camera,simple])
+  useEffect(()=>{
+    const node=canvas.current
+    let fallback=false
+    const draw=()=>{if(!fallback)engine.current?.render(clock.current,view.current,0)}
+    function lost(){fallback=true;run(false);setSimple(true)}
+    const observer=new ResizeObserver(draw)
+    node.addEventListener('webglcontextlost',lost)
+    try{
+      engine.current=buildScene(node,draw,race,[])
+      observer.observe(node)
+      draw()
+    }catch{lost()}
+    setReady(true)
+    return ()=>{
+      observer.disconnect()
+      node.removeEventListener('webglcontextlost',lost)
+      engine.current?.dispose()
+      engine.current=null
+    }
+  },[race])
+  useEffect(()=>{
+    if(!running||finished.current)return
+    let id
+    wall.current=performance.now()-clock.current*1000
+    function tick(now){
+      const t=Math.max(clock.current,(now-wall.current)/1000)
+      const dt=(t-clock.current)*1000
+      clock.current=t
+      if(!simple){
+        try{engine.current.render(t,view.current,dt)}
+        catch{run(false);setSimple(true);return}
+      }
+      show(t)
+      if(t>=me.finish+.65){
+        finished.current=true
+        run(false)
+        callback.current({moves:game.moves,heat:game.heat})
+      }else id=requestAnimationFrame(tick)
+    }
+    function hide(){if(document.hidden)run(false)}
+    document.addEventListener('visibilitychange',hide)
+    id=requestAnimationFrame(tick)
+    return ()=>{document.removeEventListener('visibilitychange',hide);cancelAnimationFrame(id)}
+  },[running,simple,race,game,me])
+  function tap(){
+    if(!running||finished.current)return
+    const t=(performance.now()-wall.current)/1000
+    const hit=game.cue(t)
+    if(t<0){
+      focusControl.current=true
+      clock.current=opening
+      show(opening);run(false)
+      tell({until:0,text:'Tjuvstart! Försök igen.'})
+      return
+    }
+    if(!game.press(t)){
+      if(hit.index>0)tell({until:t+.55,text:'Vänta på grönt'})
+      return
+    }
+    const diff=Math.abs(hit.offset)
+    tell({until:t+1.6,text:!hit.index?'Reaktion · '+hit.offset+' ms':
+      diff<100?'Perfekt vändning!':diff+' ms '+(hit.offset<0?'före väggen':'efter väggen')})
+  }
+  const cue=game.cue(time)
+  const elapsed=Math.max(0,Math.min(time,me.finish))
+  const previous=cue.index<0?game.moves.length-1:cue.index-1
+  const missed=previous>=0&&game.moves[previous]===null&&time<(me.marks[previous-1]||0)+1.85
+  const notice=feedback?.until>time?feedback.text:missed?previous?'Missad vändning':'Sen start':null
+  const label=time>=me.finish?'I mål':cue.ready?cue.word:notice??(time<0?time< -3?'På era platser':'Klara · '+Math.ceil(-time):
+    cue.index>0?'Vänd om '+(-cue.offset/1000).toFixed(1).replace('.',',')+' s':phaseAt(me,time))
+  const lengths=lengthAt(me,time)
+  const mark=time>=me.finish?me.marks.length:lengths
+  const split=attempt.ghost&&mark?me.marks[mark-1]-race.swimmers[1].marks[mark-1]:null
+  return <section className="pb-live">
+    <div className="pb-between"><strong>{eventLabel(attempt.event)} · {attempt.pool} m bassäng</strong>
+      <button type="button" onClick={leave}>Avbryt</button></div>
+    <div className="pb-water">
+      <canvas ref={canvas} hidden={simple} aria-label="Din avatar i 3D på bana 4"/>
+      {simple&&<div className="pb-flat">{race.swimmers.map(p=>{
+        const i=lengthAt(p,time),start=p.marks[i-1]||0
+        const share=Math.max(0,Math.min(1,(time-start)/(p.marks[i]-start)))
+        return <div key={p.lane}>{p.name}<div><i style={{left:(i%2?1-share:share)*100+'%'}}/></div></div>
+      })}</div>}
+      <div className="pb-clock">{kmTime(Math.round(elapsed*100))}</div>
+      <div className="pb-cue" data-go={cue.ready&&running}>{!ready?'Öppnar arenan…':label}</div>
+      {split!=null&&<div className="pb-gap">{mark*me.pool} m · {split===0?'Lika med PB':Math.abs(split).toFixed(2).replace('.',',')+' s '+(split<0?'före':'efter')+' PB'}</div>}
+    </div>
+    <div className="pb-between pb-line"><span>4 · {me.name}</span>
+      {attempt.ghost?<span>5 · Mitt PB · {kmTime(attempt.ghost.total)}</span>:<span>Första tiden i grenen</span>}
+    </div>
+    <div className="pb-hands">
+      {!running?<button type="button" key="ready" ref={control} className="sc-primary" disabled={!ready||finished.current}
+        onClick={()=>{focusControl.current=true;tell(null);run(true)}}>{!ready?'Laddar…':time===opening?'Jag är redo':'Fortsätt'}</button>:
+        <button type="button" key="tap" ref={control} className="pb-hit" data-go={cue.ready} onPointerDown={e=>{if(e.isPrimary&&e.button===0)tap()}}
+          onClick={e=>{if(e.detail===0)tap()}}>{time>=me.finish?'I mål':cue.ready?cue.word:time<0?'Vänta på start':cue.index>0?'Vänta på vändning':'Simma i mål'}</button>}
+      {running&&<button type="button" onClick={()=>run(false)}>Paus</button>}
+      {!simple&&<button type="button" onClick={()=>choose(camera==='tv'?'wide':'tv')}>{camera==='tv'?'Översikt':'TV-vy'}</button>}
+    </div>
+    <p>{simple&&'3D är inte tillgängligt. Du kör i banvyn. '}Tryck när knappen blir grön vid start{me.times.length>1?' och vid varje vändning':''}. Avataren simmar själv mellan signalerna.</p>
+  </section>
+}

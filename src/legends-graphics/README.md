@@ -120,8 +120,8 @@ skala för tillväxt ovanpå avatarens valda proportioner, med samma fästpunkt
 och ett fast kamerautsnitt för hela tidslinjen.
 
 `development.js` simulerar upp till 24 månader med fyra likadana veckor per
-månad. Simenergin delas proportionellt mellan sprint, distans och teknik.
-Gym och landträning har var sin energipott. Finjustering påverkar bara
+månad. Simning, gym och landträning delar på veckans energipott.
+Simningens andel delas mellan sprint, distans och teknik. Finjustering påverkar bara
 utseendet. Tränarens lokala lag läses vid start. Simuleringen skriver inget
 till spelkonton. Den delar `careerProgress` med spelarens Min utveckling.
 
@@ -130,7 +130,11 @@ till spelkonton. Den delar `careerProgress` med spelarens Min utveckling.
 Varje spelkonto har en karriär. Grundfiguren är ett utseende. Servern
 läser bara den inloggade simmarens registrerade pass från startveckan
 och matchar simträningens fokus enligt träningsdagbokens regler. Varje
-intjänad energipoäng ger 0,4 XP och varje Gainz ger 0,6 XP. Beräkningen
+intjänad energipoäng ger 0,4 XP och varje använd energipoäng ger 0,6 XP.
+De aktiva veckomålens genomsnittliga måluppfyllelse ger högst 100 energi
+totalt. Alla övningar delar på den energin. Bonus från utrustning ger extra
+Gainz för egenskaperna. SQL 192 bevarar äldre träningskrediter och tidigare
+intjänade bonusar fortsätter att räknas in i nivåerna. Beräkningen
 utgår från aktuella registreringar och mål, så rättelser räknas med.
 I en vilovecka kan tidigare sparad energi användas. Avatarens storlek
 och form har ingen påverkan på tävlingstider eller poäng.

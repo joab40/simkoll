@@ -144,12 +144,23 @@ function laneActor(scene,p,pool){
         actor.group=new T.Group()
         scene.add(actor.group)
         actor.move=makeAthlete(actor.group,leg)
+        if(leg.ghost){
+          const seen=new Set()
+          actor.group.traverse(({material})=>{
+            if(!material||seen.has(material))return
+            seen.add(material)
+            material.transparent=true
+            material.opacity=.56
+            material.color?.lerp(new T.Color(0x43ecff),.68)
+            material.emissive?.set(0x086584)
+          })
+        }
       }
       actor.group.visible=true
       const pose=actor.move(local)
       if(leg===current){
         active=pose
-        drops(pose,local,height)
+        if(!leg.ghost)drops(pose,local,height)
       }
     }
     return active

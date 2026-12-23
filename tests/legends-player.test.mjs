@@ -118,6 +118,13 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
       }
       return Response.json([{start_date:monday,active:true,target_sessions_per_week:4,strength_sessions_per_week:3,dryland_sessions_per_week:2}])
     }
+    if(table==='swim_legends_championships'){
+      const owner=rows.get(profile).club_key
+      assert.equal(url.searchParams.get('heats'),'cs.'+JSON.stringify([{done:true,entries:[{id:owner}]}]))
+      const entry={id:owner,total:3150,times:[1530,1620],reactions:[83]}
+      return Response.json([{status:'finished',pool:25,meet_date:today,events:[{stroke:'freestyle',distance:50,relay:false}],
+        heats:[{event:0,done:true,entries:[{...entry,id:'another-swimmer'},entry]}]}])
+    }
     assert.equal(table,'swim_legends_players')
     accesses++
     if(unavailable)return Response.json({code:'42P01'},{status:404})
@@ -127,7 +134,8 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
     if(options.method==='POST') {
       assert.equal(data.profile_id,profile)
       if(current)return Response.json({code:'23505'},{status:409})
-      rows.set(profile,{...data,first_start:false,first_relay:false,training_since:monday,training_revision:0})
+      rows.set(profile,{...data,first_start:false,first_relay:false,training_since:monday,training_revision:0,
+        trial_revision:0,trial_state:{},club_key:crypto.randomUUID()})
     } else {
       assert.equal(url.searchParams.get('profile_id'),'eq.'+profile)
       if(gameFilter || ['PATCH','DELETE'].includes(options.method)){
@@ -143,6 +151,14 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
       }
       if(options.method==='PATCH') {
         if(!current || (data.model && url.searchParams.get('revision')!=='eq.'+current.revision))return Response.json([])
+        if(data.trial_state){
+          assert.equal(url.searchParams.get('club_key'),'eq.'+current.club_key)
+          if(url.searchParams.get('trial_revision')!=='eq.'+current.trial_revision)return Response.json([])
+          if(data.trial_state.active){
+            assert.equal(url.searchParams.get('training_revision'),'eq.'+current.training_revision)
+            assert.equal(url.searchParams.get('revision'),'eq.'+current.revision)
+          }
+        }
         if(data.training_state && url.searchParams.get('training_revision')!=='eq.'+current.training_revision)return Response.json([])
         if(url.searchParams.has('first_relay') && ['revision','first_start','first_relay'].some(k=>url.searchParams.get(k)!=='eq.'+current[k]))return Response.json([])
         rows.set(profile,{...current,...data})
@@ -194,18 +210,18 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
   const center=await call({action:'center',profileId:b})
   assert.equal(center.code,200)
   const {areas,coins}=center.data.center
-  assert.deepEqual([areas.swim.energy,areas.strength.energy,areas.dryland.energy,coins],[25,33,50,1000])
+  assert.deepEqual([areas.swim.earned,areas.strength.earned,areas.dryland.earned,coins],[8,11,17,1000])
   const development={action:'development',profileId:b,real:{gym:700},gainz:{rope:800},xp:9000}
   assert.equal((await call(development,b)).code,403)
   assert.equal((await call({...development,gameId:b})).code,409)
   const beforeRead=structuredClone(rows.get(a))
   const progress=(await call(development)).data.development
-  assert.deepEqual(progress.now,{real:{gym:33,land:50,sprint:25,distance:0,technique:0},played:{}})
-  assert.equal(progress.areas.swim.earned,25)
+  assert.deepEqual(progress.now,{real:{gym:11,land:17,sprint:8,distance:0,technique:0},played:{},gearBonus:0})
+  assert.equal(progress.areas.swim.earned,8)
   assert.equal(progress.month,null)
   assert.equal(progress.balances,undefined)
   const home=async()=> (await call({...development,home:true,points:8000,coins:9000})).data.development.balances
-  assert.deepEqual(await home(),{points:1000,coins:1000,gifts:0,energy:{swim:25,strength:33,dryland:50}})
+  assert.deepEqual(await home(),{points:1000,coins:1000,gifts:0,energy:36,earned:36,reserve:0})
   assert.deepEqual(rows.get(a),beforeRead)
   const buy={action:'gear',mode:'rope',tier:1,revision:0,coins:9000}
   assert.equal((await call({...buy,tier:2})).code,400)
@@ -219,14 +235,16 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
   const finish={action:'round-end',roundId:started.data.roundId,moves:Array(10).fill(952),revision:2}
   assert.equal((await call(finish)).code,400)
   rows.get(a).training_state.round.start-=20000
-  assert.equal((await call(finish)).data.center.gainz.rope,55)
-  assert.equal((await call(finish)).data.center.gainz.rope,55)
+  assert.equal((await call(finish)).data.center.gainz.rope,40)
+  assert.equal((await call(finish)).data.center.gainz.rope,40)
   const afterReplay=(await call(development)).data.development
-  assert.deepEqual(afterReplay.now.played,{rope:55})
+  assert.deepEqual(afterReplay.now.played,{rope:40})
+  assert.equal(afterReplay.now.gearBonus,4)
+  assert.equal(afterReplay.week.gearBonus,0)
   assert.deepEqual(afterReplay.week.played,{rope:0})
-  assert.deepEqual(await home(),{points:1000,coins:925,gifts:0,energy:{swim:25,strength:33,dryland:0}})
-  assert.deepEqual(rows.get(a).training_state.history.recent,{[monday]:{rope:55}})
-  expected.gainz={rope:55}
+  assert.deepEqual(await home(),{points:1000,coins:925,gifts:0,energy:0,earned:36,reserve:0})
+  assert.deepEqual(rows.get(a).training_state.history.recent,{[monday]:{rope:40}})
+  expected.gainz={rope:40}
   assert.deepEqual((await call()).data.player,expected)
   const shoes=await call({action:'gear',product:'shoes-1',revision:3,cost:0})
   assert.equal(shoes.data.center.coins,870)
@@ -236,9 +254,40 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
   assert.deepEqual((await call(remove)).data.center.extras,{})
   assert.equal((await call({...remove,remove:false,revision:5})).data.center.coins,870)
   assert.equal((await call({action:'center'})).data.center.extras.squat,'shoes-1')
+  await t.test('test swims are career-private, server timed and saved once even with two devices',async()=>{
+    const account=structuredClone(rows.get(a))
+    const open={action:'trial-open'}
+    const key='25-50-freestyle'
+    assert.equal((await call(open,b)).code,403)
+    assert.equal((await call({...open,gameId:b})).code,409)
+    const page=(await call(open)).data
+    assert.equal(page.book.km[key].best.total,3150)
+    assert.doesNotMatch(JSON.stringify(page),/another-swimmer|club_key|profile_id/)
+    const start={action:'trial-start',revision:page.revision,avatarRevision:expected.revision,
+      stroke:'freestyle',distance:50,pool:25}
+    assert.equal((await call({...start,avatarRevision:1})).code,409)
+    const attempts=await Promise.all([call(start),call(start)])
+    assert.deepEqual(attempts.map(r=>r.code).sort(),[200,409])
+    const {active,revision}=attempts.find(r=>r.code===200).data
+    assert.equal(active.ghost.total,3150)
+    const send={action:'trial-finish',revision,id:active.id,moves:[140,0],total:1}
+    assert.equal((await call(send)).code,400)
+    rows.get(a).trial_state.active.started-=60000
+    assert.equal((await call({...send,id:'wrong'})).code,409)
+    const saved=await call(send)
+    assert.equal(saved.code,200)
+    assert.equal(saved.data.result.total,active.base.total-19)
+    assert.deepEqual((await call({...send,moves:[null,null]})).data.result,saved.data.result)
+    const updated=(await call(open)).data
+    assert.equal(updated.revision,2)
+    assert.deepEqual(updated.book.tests[key].recent,[saved.data.result])
+    assert.deepEqual(rows.get(a).training_state,account.training_state)
+    assert.equal(rows.get(a).training_revision,account.training_revision)
+    assert.equal(rows.get(a).revision,account.revision)
+  })
   const before=accesses
   invites=[]
-  for(const payload of [{action:'center'},buy,finish,remove])assert.equal((await call(payload)).code,403)
+  for(const payload of [{action:'center'},{action:'trial-open'},buy,finish,remove])assert.equal((await call(payload)).code,403)
   assert.equal((await call()).code,403)
   assert.equal((await call(update)).code,403)
   assert.equal((await call({action:'finish',event:'relay'})).code,403)
@@ -339,7 +388,7 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
     assert.equal(result.code,200)
     assert.equal(result.data.center.coins,1600)
     assert.equal(result.data.center.points,1000)
-    assert.deepEqual(await home(),{points:1000,coins:1600,gifts:600,energy:{swim:25,strength:33,dryland:25}})
+    assert.deepEqual(await home(),{points:1000,coins:1600,gifts:600,energy:11,earned:36,reserve:0})
     const shop=await call({action:'gear',mode:'rope',tier:1,revision:result.data.center.revision,giftCoins:5000})
     assert.equal(shop.data.center.coins,1525)
     assert.deepEqual((await call()).data.player,{...player,gainz:{rope:25}})
@@ -373,7 +422,7 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
     const refreshed=(await call({action:'center'})).data.center
     assert.equal(refreshed.bests.fifteen.value,savedRace.result.score)
     assert.equal(refreshed.gainz.fifteen,25)
-    assert.equal(refreshed.areas.swim.energy,0)
+    assert.equal(refreshed.energy,11)
     assert.deepEqual((await call()).data.player,{...player,gainz:{fifteen:25}})
     const snapshot=(await manage(a)).data.tester
     assert.equal((await manage(a,{action:'reset-player',confirmed:true,snapshot})).code,200)
@@ -388,7 +437,7 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
     assert.deepEqual(fresh,{...saved,gameId:currentGameId})
     const {center}=(await call({action:'center'})).data
     assert.equal(center.coins,1000)
-    assert.equal(center.areas.swim.energy,25)
+    assert.equal(center.energy,36)
     assert.deepEqual(center.owned,[])
     assert.deepEqual(center.gainz,{})
     assert.deepEqual(center.bests,{})
@@ -466,7 +515,7 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
   })
 })
 
-test('SQL 186 and 187 protect avatars and training, enforces one per profile and cascades deletions', {skip:!process.env.SIMKOLL_PGLITE_MODULE},async t=>{
+test('SQL 186, 187 and 192 protect avatars, training and PBs, preserve existing accounts and cascade deletions', {skip:!process.env.SIMKOLL_PGLITE_MODULE},async t=>{
   const {PGlite}=await import(process.env.SIMKOLL_PGLITE_MODULE)
   const db=new PGlite()
   t.after(()=>db.close())
@@ -485,6 +534,18 @@ test('SQL 186 and 187 protect avatars and training, enforces one per profile and
   const training=await readFile(new URL('../supabase/migrations/187_swim_legends_training.sql',import.meta.url),'utf8')
   await db.exec(training)
   await db.exec(training)
+  const trials=await readFile(new URL('../supabase/migrations/192_swim_legends_trials.sql',import.meta.url),'utf8')
+  await db.exec(trials)
+  const readTrial=async()=> (await db.query('select balance_cutover,trial_state,trial_revision from swim_legends_players')).rows[0]
+  const old=await readTrial()
+  assert.ok(old.balance_cutover)
+  const finish=()=>db.query("update swim_legends_players set trial_state='{\"tests\":{}}',trial_revision=1 where trial_revision=0 returning trial_revision")
+  assert.deepEqual((await finish()).rows,[{trial_revision:1}])
+  assert.deepEqual((await finish()).rows,[])
+  await db.exec(trials)
+  assert.deepEqual(await readTrial(),{...old,trial_state:{tests:{}},trial_revision:1})
+  await assert.rejects(db.exec("update swim_legends_players set trial_state='[]'"),/check constraint/)
+  await assert.rejects(db.exec("update swim_legends_players set trial_state=jsonb_build_object('key',repeat('x',262144))"),/check constraint/)
   await db.exec('set role service_role')
   let model=customize({...initial,...presets[4],favoriteStroke:'breaststroke'},{pattern:'graphite',watch:2,band:2})
   for(let i=0;i<3;i++)model=saveOutfit(model,i)
@@ -509,6 +570,7 @@ test('SQL 186 and 187 protect avatars and training, enforces one per profile and
   const reset=()=>db.query("delete from swim_legends_players where profile_id=$1 and training_state->>'gameId' is null and revision=2 and training_revision=1 and not first_start and not first_relay returning profile_id",[a])
   assert.deepEqual((await reset()).rows,[{profile_id:a}])
   await insert(a,'Ny')
+  assert.deepEqual(await readTrial(),{balance_cutover:null,trial_state:{},trial_revision:0})
   assert.deepEqual((await reset()).rows,[])
   assert.deepEqual((await db.query('select nickname,training_state,revision,training_revision from swim_legends_players')).rows,[{nickname:'Ny',training_state:{},revision:1,training_revision:0}])
   await db.exec('reset role; delete from profiles')

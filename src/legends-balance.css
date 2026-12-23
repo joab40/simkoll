@@ -119,6 +119,7 @@
 .bal-studio .bal-link { padding:6px 0; font-size:13px; background:none; color:var(--ice); border:0; }
 .bal-options { display:grid; grid-template-columns:1fr 1fr; gap:5px; margin:15px 0 17px; }
 .bal-options button { font-size:14px; min-height:40px; }
+.bal-options button:last-child { grid-column:1/-1; }
 .bal-matrix { display:grid; grid-template-columns:1fr repeat(3,minmax(0,1fr)); gap:7px 6px; align-items:center; }
 .bal-matrix > span { font-size:12px; font-weight:600; color:var(--soft); text-align:center; }
 .bal-matrix > span:first-child { text-align:left; }

@@ -31,6 +31,12 @@
 .tc .tc-header h2 { font-size:clamp(24px,4cqw,42px); letter-spacing:-.05em }
 .tc .tc-header .tc-refresh { margin-left:auto; font-size:23px; padding:6px; min-width:44px }
 .tc-areas { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px }
+.tc-budget { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr)); gap:9px 24px; align-items:center;
+  padding:15px 20px; border-radius:17px; background:linear-gradient(112deg,#10526e,#061e3e); border:1px solid #33789b }
+.tc-budget b { display:block; font-size:21px; color:#7fffdc }
+.tc-budget span,.tc-budget strong { font-size:14px }
+.tc-budget p { grid-column:1/-1; font-size:13px }
+.tc-budget .tc-track { margin-top:7px }
 .tc .tc-areas .tc-card {
   --glow:#64eaff;
   padding:0; gap:0; display:grid; grid-template-rows:auto 1fr; min-width:0; border-radius:20px; overflow:hidden;
@@ -111,6 +117,7 @@
 @container career (max-width:350px) {
   .tc-header canvas {display:none}
   .tc .tc-areas .tc-card { grid-template-columns:26% minmax(0,1fr) }
+  .tc button.gear-open { overflow-wrap:normal }
 }
 @media (max-height:560px) {
   .tc-live canvas { width:auto; height:34dvh; margin:auto }

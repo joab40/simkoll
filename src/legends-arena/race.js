@@ -87,7 +87,7 @@ export function raceFromHeat({lanes,event,pool,laneCount,round,partial}){
   const swimmers=lanes.map(row=>{
     if(event.relay)return relayLane(row,event.teams[row.id],pool,laneCount,strokes)
     const {model,nickname,build,growth}=row.swimmers[0]
-    return swimmer({model,name:nickname,build,growth,lane:row.lane,times:row.times,
+    return swimmer({model,name:nickname,build,growth,ghost:row.ghost,lane:row.lane,times:row.times,
       total:row.total,reactions:row.reactions},pool,laneCount,strokes)
   }).sort((a,b)=>a.lane-b.lane)
   return raceField(swimmers,event,pool,laneCount,round,partial)
@@ -152,7 +152,8 @@ export function lengthAt(p,t){
 // Use a single clock for the cuts so seeking always selects the same lane.
 export function cameraSwimmer(race,mode,t){
   const {swimmers,winner}=race
-  const picked=swimmers.find(p=>p.lane===mode)
+  const lane=mode==='tv'?race.followLane:mode
+  const picked=swimmers.find(p=>p.lane===lane)
   if(picked)return picked
   const exchange=race.exchanges?.find(leg=>t>=leg.start-runUp&&t<leg.start+3.6)
   if(exchange)return swimmers.find(p=>p.lane===exchange.lane)

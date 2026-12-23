@@ -17,6 +17,7 @@ import { demoPlayerKey, readDemoTraining } from './legends-demo.js'
 import { deferredPanel } from './deferred-panel.jsx'
 
 const ClubRoom=deferredPanel(()=>import('./legends-club.jsx'),'Hämtar Klubbrummet…')
+const Trials=deferredPanel(()=>import('./legends-trials.jsx'),'Öppnar Mina PB…')
 
 const steps = ['Vem är du?', 'Ditt utseende', 'Din stil', 'Din simprofil', 'Ditt favoritsimsätt']
 const profiles = [
@@ -297,6 +298,10 @@ function HomeMenu({ player, go, edit, progress }) {
       <button type="button" className="tc-enter sa-enter" onClick={()=>go('academy')}>
         <SymbolIcon name="target"/> Startakademin <span>→</span>
       </button>
+      <div className="gear-links pb-links">
+        <button type="button" className="tc-enter" onClick={()=>go('trial')}><SymbolIcon name="clock"/>Testlopp</button>
+        <button type="button" className="tc-enter" onClick={()=>go('records')}><SymbolIcon name="trophy"/>Mina PB</button>
+      </div>
       <div className="gear-links">
         <button type="button" className="tc-enter" onClick={()=>go('center')}>
           <SymbolIcon name="bolt"/> Träningscenter
@@ -342,6 +347,7 @@ export default function LegendsCareer({ accountId, initialPlayer, save, closeGua
   const [screen,setScreen] = useState(player ? 'home' : 'splash')
   const progress=useCareerProgress({screen,player,recordId,demo,demoKey,save,onRevoked})
   const lastRewards=useRef(null)
+  const demoRecords=useRef(null)
   const [draft,setDraft] = useState(null)
   const [step,setStep] = useState(0)
   const [busy,setBusy] = useState(false)
@@ -448,7 +454,8 @@ export default function LegendsCareer({ accountId, initialPlayer, save, closeGua
       {player && !busy && <button type="button" onClick={() => {
         if (window.confirm('Starta om din lokala testfigur? Simmarnas konton påverkas inte.')) {
           lastRewards.current=null
-          try { if (demoKey) { localStorage.removeItem(demoKey); localStorage.removeItem(demoKey+'-training') } } catch { /* session only */ }
+          demoRecords.current=null
+          try { if (demoKey) { localStorage.removeItem(demoKey); localStorage.removeItem(demoKey+'-training'); localStorage.removeItem(demoKey+'-records') } } catch { /* session only */ }
           setPlayer(null); go('splash')
         }
       }}>Börja om</button>}
@@ -517,6 +524,9 @@ export default function LegendsCareer({ accountId, initialPlayer, save, closeGua
       </>}
       {screen==='progress' && <MyProgress player={player} progress={progress} demo={demo}
         back={()=>go('home')} train={()=>go('center')}/>}
+      {(screen==='trial'||screen==='records')&&<Trials initial={screen} pool={outdoors?50:25} player={player}
+        progress={progress} save={demo?null:saveGame} demoKey={demoKey} demoRecords={demoRecords}
+        onRevoked={onRevoked} guard={trainingGuard} back={()=>go('home')}/>}
       {(screen==='club'||screen==='calendar') && <ClubRoom initialTab={screen==='calendar'?'heat':'relay'} player={player} save={save} showGrowth={progress.show} level={progress.now?.level||1}
         onRevoked={onRevoked} guard={trainingGuard} back={()=>go('home')}/>}
       {['center','shop','academy'].includes(screen) && <TrainingCenter playingModel={playingModel} showProgress={()=>go('progress')} onProgress={updateProgress} openStudio={()=>edit('studio')} initialAcademy={screen==='academy'} initialShop={screen==='shop'} player={player} save={demo ? null : saveGame} demoKey={demoKey} onRevoked={onRevoked}

@@ -24,13 +24,13 @@ test('Every training plan starts at the same untrained avatar and a blank week s
   }
 })
 
-test('Four weeks per month with a shared pool for swim disciplines and independent gym and land caps',()=>{
+test('Four weeks per month with a shared budget for all three disciplines',()=>{
   assert.equal(simulate({sprint:1},1).gainz,100)
-  assert.equal(simulate({distance:1,gym:1,land:1},1).gainz,500)
+  assert.equal(simulate({distance:1,gym:1,land:1},1).gainz,168)
   assert.equal(simulate({sprint:4,distance:4,technique:3},1).gainz,400)
   const full=simulate({sprint:4,distance:4,technique:4,gym:4,land:4},24)
-  assert.equal(full.gainz,24*4*300)
-  assert.equal(full.level,116)
+  assert.equal(full.gainz,24*4*100)
+  assert.equal(full.level,39)
   assert.equal(simulate({sprint:-3,gym:NaN,land:Infinity},12).gainz,0)
   assert.deepEqual(simulate({sprint:2,distance:2},12),simulate({sprint:4,distance:4},12))
 })

@@ -64,7 +64,7 @@ export function useCareerProgress({screen,player,recordId,demo,demoKey,save,onRe
   function played(center){
     // TrainingCenter returns confirmed lifetime totals after a round. Use
     // them immediately when the player opens the editor from the shop.
-    if(!demo)setHistory(prev=>prev && {...prev,balances:homeBalances(center),now:{...prev.now,played:center.gainz}})
+    if(!demo)setHistory(prev=>prev && {...prev,balances:homeBalances(center),now:{...prev.now,played:center.gainz,gearBonus:center.gearBonus}})
   }
   function toggle(){
     try{localStorage.setItem(preference,show?'1':'0')}catch{ /* Session only. */ }
@@ -205,7 +205,7 @@ export default function MyProgress({player,progress,back,train,demo}){
         </div>
         {!now.xp && <p className="lp-start">{data.areas.swim.rest?
           'Din grupp har ledigt. Du kan öva fritt i träningscentret.':
-          'Första steget är att registrera ett genomfört pass mot ditt veckomål i Simkoll. Ett av fyra simpass ger 25 energi och 10 XP.'}</p>}
+          'Registrera genomförda pass mot dina veckomål i Simkoll. Om simning är ditt enda mål ger ett av fyra simpass 25 energi och 10 XP.'}</p>}
         <div className="lp-grid">
           <Compare {...{player,show,now,previous,period,toggle}}/>
           <Skills {...{now,previous,period}}/>
@@ -213,8 +213,8 @@ export default function MyProgress({player,progress,back,train,demo}){
         <Training {...{now,previous,period,areas:data.areas,train}}/>
         <details className="lp-info">
           <summary>Så fungerar min utveckling</summary>
-          <p>Dina genomförda pass ger 0,4 XP per intjänad energi. Varje Gainz från spelet ger 0,6 XP. Vi avrundar totalsumman. Dina Gainz finns kvar i träningscentret.</p>
-          <p>Simning, styrka och landträning ger högst 100 energi vardera per vecka utifrån dina egna mål. Simpass utan känt fokus utvecklar sprint, distans och teknik lika mycket. Viloveckor ger ingen ny energi.</p>
+          <p>Du får 0,4 XP per intjänad energi och 0,6 XP per använd energi. Vi avrundar totalsumman. Extra Gainz från utrustning förbättrar dina egenskaper utan att ge extra XP.</p>
+          <p>Dina aktiva mål väger lika och ger tillsammans högst 100 energi per vecka. Simpass utan känt fokus utvecklar sprint, distans och teknik lika mycket. Viloveckor ger ingen ny energi.</p>
           <p>Jämförelsen använder din nuvarande avatar och utrustning. Vi räknar från måndagen i den valda veckan. En period blir valbar när det finns historik. Äldre Gainz utan datum ingår i totalsumman.</p>
           <p>En pil ↗ visar att du närmar dig nästa poäng. Öppna Gainz från spelet för att se vilka övningar du gjort. Upphopp ger till exempel explosivitet medan bålbalans förbättrar vattenläget.</p>
           <p>Utseendet är en speleffekt. Du kan stänga av den på den här enheten och behålla all utveckling. Byter du grundfigur följer din karriär med.</p>

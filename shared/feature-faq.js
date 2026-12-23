@@ -8,7 +8,7 @@ import { GAME_CATALOG } from './game-catalog.js'
 import { MODULE_FAQ } from './module-help.js'
 import { GAME_TIPS } from './game-tips.js'
 import { legendsTrainingExample, legendsTrainingFaq, shopUpgradeExample, shopRefundExample } from './legends-faq.js'
-export const FEATURE_FAQ_UPDATED = '2026-12-22'
+export const FEATURE_FAQ_UPDATED = '2026-12-23'
 export const FEATURE_FAQ_SECTIONS = [
   ['checkin', 'Incheckning och planering'],
   ['diary', 'Min träningsdagbok'],
@@ -103,6 +103,11 @@ export const FEATURE_FAQ = [
     'Ändra min simmare öppnar avataren igen. Byt utrustning i Simväskan och välj Spara ändringar. Din simmare och dina första uppdrag sparas på ditt Simkoll-konto. Rekorden för start och lagkapp sparas per gren och tempo i webbläsaren. De simulerade tiderna påverkar varken tävlingsresultat eller poäng i Simkoll.',
     'Vill du se ett lopp från klubbmästerskapet? Öppna KM i Klubbrummet och välj ett avgjort heat. Tryck på Se heatet i 3D. För lagkapper ser du först de fyra simmarna i startordning. Välj Hela loppet och tryck på ett porträtt för att följa en bana eller välj Översikt för hela startfältet. Under Växlingar kan du se ett byte i slowmotion. Tryck på Hand i väggen eller Fötterna lämnar pallen. Jämför med visar två lag sida vid sida från samma väggkontakt. I Lagets utveckling ser du hur lagets tider förändras och vilka mål tränaren har satt för ditt lag. Ni kan jämföra två KM-lopp i 3D med samma fyra avatarer i samma ordning, gren och bassänglängd. Veckans lagkapp har en egen historik med sträcktider. Alla tider gäller spelet.',
   ] },
+  { id:'swim-legends-trials', section:'games', question:'Hur kör jag testlopp i 3D och ser mina personbästa i Swim Legends?', answer:[
+    'Välj Testlopp i Simhallen. Välj gren och bassänglängd. Tryck på Jag är redo och sedan på grönt vid start och vid varje vändning. Du simmar på bana 4. Första gången sätter du en tid. Har du redan ett personbästa simmar din skugga på bana 5 med mellantiderna från det loppet.',
+    'Öppna Mina PB för att jämföra dina åtta senaste lopp med ditt rekord. Testlopp och individuella KM har egna rekord. Den snabbaste av de två tiderna blir ditt PB i grenen. Kortbana och långbana har varsin lista. Lagkapper och riktiga tävlingsresultat i Simkoll räknas aldrig in.',
+    'Testloppen är gratis. Du kan köra hur många gånger du vill utan att använda energi eller få XP, Gainz eller mynt. Efter målgång kan du se en repris i 3D.',
+  ] },
   { id:'swim-legends-season', section:'games', question:'Hur utmanar vi ett lag i Lagkappsserien i Swim Legends?', answer:[
     'Gå med i Klubbrummet och öppna Lagkappsserien. När tränaren har publicerat en säsong ser du ert lag och era motståndare. Ni är fyra simmare som möter varje lag en gång i 4 × 50 m fritt och en gång i 4 × 50 m medley.',
     'Välj ett kommande möte i den del av serien som pågår. Tryck på Utmana eller Tacka ja för hela laget. Det räcker att en av er svarar. Tränaren kör loppet även om ingen har svarat. Under viloveckor pausar utmaningarna.',
@@ -112,7 +117,7 @@ export const FEATURE_FAQ = [
     'Öppna Startakademin i Simhallen eller Träningscenter. I Startjakten trycker du på Hoppa! och sedan igen när vinkelmätaren är i grönt. I Glidmästaren håller du in knappen och släpper i grönt.',
     'I 15-metersjakten trycker du på signalen, håller in vid rätt vinkel och släpper vid grönt under vattnet. Din tidigare bästa simning syns som en skugga. Du kan också använda mellanslag eller Enter.',
     'Hopprep, upphopp och knäböj bygger kraft i frånskjutet. Bålbalans och glidträning hjälper avataren att behålla farten. Startjakten ger startteknik och 15-metersjakten tränar övergången till simning.',
-    'Öva fritt är förvalt. Du kan slå personbästa utan att använda energi. Välj simenergi före ett försök för att få Gainz. Avbrutna försök och tjuvstarter kostar ingen energi.',
+    'Öva fritt är förvalt. Du kan slå personbästa utan att använda energi. Välj energi före ett försök för att få Gainz. Avbrutna försök och tjuvstarter kostar ingen energi.',
   ] },
   { id:'swim-legends-favorite', section:'games', question:'Vad ger mitt favoritsimsätt i Swim Legends?', answer:[
     'Välj bröstsim, fjärilsim, ryggsim, frisim eller medley i sista steget när du skapar din simmare. Tryck på stjärnan vid namnet i simhallen för att välja eller byta favorit. Välj Spara ändringar. Dina framsteg finns kvar.',

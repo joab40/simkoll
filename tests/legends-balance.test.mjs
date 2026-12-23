@@ -4,7 +4,7 @@ import { availability, product, stations, tiers, level } from '../shared/legends
 import { roundRules, trainingAction, trainingView } from '../shared/legends-training.js'
 import { careerProgress } from '../src/legends-graphics/development.js'
 import {
-  defaultPlan, liveRules, previousRules, purchaseGap, pricePath, profiles, simulateSeason,
+  defaultPlan, liveRules, beforeSharedRules, previousRules, purchaseGap, pricePath, profiles, simulateSeason,
 } from '../src/legends-balance.js'
 
 const weeks = run=>run.purchases.map(p=>p.week)
@@ -39,7 +39,7 @@ test('the baseline follows actual training, shopping and avatar progression for 
         tier++
       }
       const center = trainingView(state,week,points,revision)
-      const career = careerProgress({real:{distance:100*row.week},played:center.gainz})
+      const career = careerProgress({real:{distance:100*row.week},played:center.gainz,gearBonus:center.gearBonus})
       assert.equal(row.gainz,center.gainz[mode]||0)
       assert.equal(row.areaLevel,level(row.gainz))
       assert.equal(row.coins,center.coins)
@@ -57,8 +57,8 @@ test('the live shop matches the tested upgrade path and the old rules remain ava
   assert.deepEqual(weeks(trial),[3,8,15,25])
   assert.deepEqual(trial.purchases.map(p=>p.price),[75,125,200,250])
   assert.deepEqual([base.end.coins,trial.end.coins],[429,754])
-  assert.deepEqual([base.rows[12].xp,trial.rows[12].xp],[1238,1252])
-  assert.deepEqual([base.rows[12].level,trial.rows[12].level],[5,6])
+  assert.deepEqual([base.rows[12].xp,trial.rows[12].xp],[1238,1200])
+  assert.deepEqual([base.rows[12].level,trial.rows[12].level],[5,5])
   assert.equal(trial.rows[3].bonus,0)
   assert.equal(trial.rows[4].bonus,7)
   const gear = liveRules.gear.map((item,i)=>({...item,cost:[75,25,30,100][i]}))
@@ -99,14 +99,16 @@ test('rest pauses both sources, partial goals and partial use keep energy distin
   assert.equal(noEnergy.end.used,0)
 })
 
-test('normalizing XP never changes area eligibility, coins, energy or Gainz',()=>{
+test('one to three full goals yield identical energy, Gainz and levels for a season',()=>{
   const trial = simulateSeason(profiles[2],defaultPlan,liveRules)
-  const average = simulateSeason(profiles[2],defaultPlan,{...liveRules,average:true})
-  assert.equal(trial.rows[12].xp,3652)
-  assert.equal(average.rows[12].xp,1217)
-  assert.equal(average.rows[12].areaGainz,1287)
-  assert.deepEqual(weeks(average),[3,8,15,25])
-  for (const key of ['coins','energy','gainz','areaLevel']) assert.equal(average.end[key],trial.end[key])
+  const legacy = simulateSeason(profiles[2],defaultPlan,beforeSharedRules)
+  assert.equal(legacy.rows[12].xp,3652)
+  assert.equal(legacy.end.level,65)
+  assert.equal(trial.rows[12].xp,1200)
+  assert.equal(trial.rows[12].areaGainz,1287)
+  assert.deepEqual(weeks(trial),[3,8,15,25])
+  assert.deepEqual([trial.end.xp,trial.end.level,trial.end.energy,trial.end.gainz],[5200,21,5200,6137])
+  for(const goals of [1,2])assert.deepEqual(simulateSeason({...profiles[2],goals},defaultPlan,liveRules).rows,trial.rows)
 })
 
 test('custom energy, gear bonus and independent level requirements respect per-round rounding',()=>{

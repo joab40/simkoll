@@ -22,12 +22,12 @@ const buy={action:'gear',mode:'rope',tier:2}
 const start={action:'round-start',mode:'rope',tier:0}
 const finish={action:'round-end',roundId:'round',moves:Array(10).fill(1094)}
 
-test('Energy is tied to completed slots and separate weekly goals, capped and disabled for rest or missing goals',()=>{
+test('Energy is tied to completed slots and shared weekly goals, capped and disabled for rest or missing goals',()=>{
   const {week}=setup()
-  assert.deepEqual(week.swim,{target:4,done:1,rest:false,earned:25})
-  assert.equal(week.strength.earned,50)
-  assert.equal(week.dryland.earned,67)
-  const full=trainingWeeks({...source,sessions:Array(6).fill(slot('swim'))})
+  assert.deepEqual(week.swim,{target:4,done:1,rest:false,earned:8})
+  assert.equal(week.strength.earned,17)
+  assert.equal(week.dryland.earned,22)
+  const full=trainingWeeks({...source,cross:[],sessions:Array(6).fill(slot('swim'))})
   assert.equal(full.week.swim.earned,100)
   for(const params of [{swim:[],cross:[]},{swim:[{...swim[0],active:false}],cross:[]},{rests:[{week_start:since}]}]){
     const paused=trainingWeeks({...source,...params})
@@ -35,8 +35,41 @@ test('Energy is tied to completed slots and separate weekly goals, capped and di
   }
 })
 
+test('one, two and three goals share 100, with one rounding step and no compensation for missed goals',()=>{
+  const energy=({week,state})=>trainingView(state,week,0).energy
+  const swims=Array(5).fill(slot('swim'))
+  const gym=Array(2).fill(slot('strength'))
+  const land=Array(3).fill(slot('dryland'))
+  const two=[{...cross[0],dryland_sessions_per_week:0}]
+  assert.equal(energy(trainingWeeks({...source,sessions:swims,cross:[]})),100)
+  assert.equal(energy(trainingWeeks({...source,sessions:[...swims,...gym],cross:two})),100)
+  assert.equal(energy(trainingWeeks({...source,sessions:[...swims,gym[0]],cross:two})),75)
+  assert.equal(energy(trainingWeeks({...source,sessions:[...swims,...gym,...land]})),100)
+  assert.equal(energy(trainingWeeks({...source,sessions:[...swims,...gym]})),67)
+  assert.equal(energy(trainingWeeks({...source,sessions:[gym[0]],swim:[],cross:two})),50)
+})
+
+test('SQL 192 preserves old sessions and savings once and grants only the shared credit on new slots',()=>{
+  const cutover='2026-12-17T10:00:00Z'
+  const old=source.sessions.map(row=>({...row,created_at:'2026-12-16T12:00:00Z'}))
+  const state={week:since,spent:{swim:10,strength:30},reserve:{swim:3,dryland:8}}
+  const context={...source,cutover,state,sessions:old}
+  const saved=trainingWeeks(context)
+  assert.deepEqual(Object.values(saved.week).map(a=>a.earned),[25,50,67])
+  assert.equal(view(saved).energy,142-40+11)
+  assert.deepEqual(trainingWeeks({...context,state:saved.state}),saved)
+  const sessions=[...old,{...slot('swim'),created_at:cutover}]
+  const changed=trainingWeeks({...context,sessions})
+  const normal=trainingWeeks({...source,sessions})
+  assert.equal(view(changed).energy-view(saved).energy,view(normal).energy-view(setup()).energy)
+  const rolled=trainingWeeks({...context,sessions,today:'2026-12-21'})
+  assert.equal(rolled.state.reserve.shared,view(changed).energy)
+  assert.equal(view(rolled).earned,8)
+  assert.equal(view(rolled).energy,view(changed).energy+8)
+})
+
 test('FAQ examples match a shop purchase, a full turn round and the two types of level',()=>{
-  const base=setup()
+  const base={...setup(),...trainingWeeks({...source,cross:[]})}
   const real={technique:base.week.swim.earned}
   assert.equal(careerProgress({real}).xp,10)
   assert.equal(product('dryland-1').name,'Speed Rope')
@@ -53,17 +86,17 @@ test('FAQ examples match a shop purchase, a full turn round and the two types of
 })
 
 test('Unspent energy rolls over once through rest weeks, using previous savings first',()=>{
-  const rolled=trainingWeeks({...source,today:'2026-12-28',state:{week:since,spent:{swim:10},reserve:{swim:5}},
+  const rolled=trainingWeeks({...source,cross:[],today:'2026-12-28',state:{week:since,spent:{swim:10},reserve:{swim:5}},
     rests:[{week_start:'2026-12-21'}],sessions:[...source.sessions,slot('swim','2026-12-28')]})
-  assert.equal(rolled.state.reserve.swim,20)
+  assert.equal(rolled.state.reserve.shared,20)
   const data={...setup(),...rolled}
-  assert.equal(view(data).areas.swim.energy,45)
+  assert.equal(view(data).energy,45)
   const begun=apply(data,act(data,{...start,mode:'turn',limit:25}))
   const result=act(begun,{...finish,moves:Array(6).fill(2156)},16000)
-  assert.equal(result.next.reserve.swim,0)
-  assert.equal(result.next.spent.swim,5)
-  assert.equal(result.center.areas.swim.energy,20)
-  const refreshed=trainingWeeks({...source,today:'2026-12-28',since:'2026-12-28',state:result.next,sessions:[slot('swim','2026-12-28')]})
+  assert.equal(result.next.reserve.shared,0)
+  assert.equal(result.next.spent.shared,5)
+  assert.equal(result.center.energy,20)
+  const refreshed=trainingWeeks({...source,cross:[],today:'2026-12-28',since:'2026-12-28',state:result.next,sessions:[slot('swim','2026-12-28')]})
   assert.deepEqual(refreshed.state,result.next)
 })
 
@@ -107,7 +140,7 @@ test('Only server-timed rounds grant Gainz and gear bonus scales with successful
   assert.equal(outcome.result.score,1000)
   assert.equal(outcome.result.bonus,5)
   assert.equal(outcome.center.gainz.rope,30)
-  assert.equal(outcome.center.areas.dryland.energy,42)
+  assert.equal(outcome.center.energy,22)
   assert.equal(outcome.center.records['rope-2'],1000)
   const retry=act(apply(begun,outcome),{...finish,revision:begun.revision},30000)
   assert.equal(retry.next,undefined)
@@ -125,15 +158,16 @@ test('Practice, idle, missed attempts and corrected attendance do not create or 
   assert.equal(played.result.record,true)
   assert.equal(act(active,{...finish,moves:Array(10).fill(null)},20000).result.energy,0)
   const partial=act(active,{...finish,moves:[1094,0,...Array(8).fill(null)]},20000)
-  assert.equal(partial.result.energy,13)
-  assert.equal(partial.result.saved,54)
-  assert.equal(partial.center.areas.dryland.energy,54)
+  assert.equal(partial.result.energy,9)
+  assert.equal(partial.result.saved,38)
+  assert.equal(partial.center.energy,38)
   const missed=act(active,{...finish,moves:Array(10).fill(0)},20000)
-  assert.equal(missed.result.energy,67)
+  assert.equal(missed.result.energy,47)
   assert.equal(missed.result.score,0)
   const settled=apply(active,missed)
   const remove=trainingWeeks({...source,state:settled.state,sessions:[]})
   const restore=trainingWeeks({...source,state:remove.state})
-  assert.equal(view({...settled,...restore}).areas.dryland.energy,0)
-  assert.equal(view({...settled,...restore}).areas.strength.energy,50)
+  assert.equal(view({...settled,...restore}).energy,0)
+  const swim=apply(settled,act(settled,{...start,mode:'turn'},21000,'swim'))
+  assert.equal(act(swim,{...finish,roundId:'swim',moves:Array(6).fill(2156)},41000).result.energy,0)
 })

@@ -26,7 +26,7 @@ test('A receipt counts new Simkoll credits independently of spending and crossin
 test('Playing a round and receiving a coach grant do not create a Simkoll reward',()=>{
   const previous=demoDevelopment()
   const next=demoDevelopment({...previous.now.played,turn:100},{spent:{swim:25},cost:75,giftCoins:50})
-  assert.deepEqual(next.balances,{coins:975,gifts:50,points:1000,energy:{swim:25,strength:50,dryland:50}})
+  assert.deepEqual(next.balances,{coins:975,gifts:50,points:1000,energy:25,earned:50,reserve:0})
   const receipt=history=>rewardReceipt(careerProgress(history.now),history.balances)
   assert.deepEqual(rewardChanges(receipt(next),receipt(previous)),{points:0,gifts:50,training:0,xp:15,levelUp:false})
 })

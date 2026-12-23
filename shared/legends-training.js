@@ -47,16 +47,39 @@ export function scoreMoves(rules,moves) {
 function check(ok,message,status=400) {
   if (!ok) throw Object.assign(new Error(message),{status})
 }
+// Round the combined goal completion once, then apportion the integer
+// credit by largest remainder. Three completed goals yield 100, never 99.
+export function weeklyBudget(areas) {
+  const active=stations.filter(({id})=>areas[id].target>0&&!areas[id].rest)
+  const shares=active.map(({id})=>{
+    const {target,done}=areas[id]
+    return {id,value:100*Math.min(1,done/target)/active.length}
+  })
+  const sum=shares.reduce((a,s)=>a+s.value,0)
+  const credit=Object.fromEntries(stations.map(({id})=>[id,0]))
+  let left=Math.round(sum)
+  for(const {id,value} of shares){
+    credit[id]=Math.floor(value)
+    left-=credit[id]
+  }
+  const fraction=s=>s.value-Math.floor(s.value)
+  for(const s of shares.sort((a,b)=>fraction(b)-fraction(a)).slice(0,left))credit[s.id]++
+  return credit
+}
+
+// Old saves carry separate amounts per station. Collapse them exactly once
+// on the next write, including a round already in progress at the cutover.
+export const pooled=values=>Object.values(values||{}).reduce((sum,n)=>sum+n,0)
+export const earnedTotal=week=>stations.reduce((sum,{id})=>sum+week[id].earned,0)
+
 export function trainingView(state,week,points,revision) {
   state=settleShop(state,revision)
   const owned=state.owned||[]
-  const areas=Object.fromEntries(stations.map(({id})=>{
-    const row=week[id], reserve=state.reserve?.[id]||0
-    const available=Math.max(0,row.earned-(state.spent?.[id]||0))
-    return [id,{...row, reserve, energy:available+reserve}]
-  }))
+  const reserve=pooled(state.reserve),earned=earnedTotal(week)
+  const energy=reserve+Math.max(0,earned-pooled(state.spent))
   const gifts=state.giftCoins||0
-  return { revision, week:state.week, areas, owned, coins:Math.max(0,points+gifts-(state.cost||0)), points, gifts,
+  return { revision, week:state.week, areas:week, energy, reserve, earned, gearBonus:state.gearBonus||0,
+    owned, coins:Math.max(0,points+gifts-(state.cost||0)), points, gifts,
     ...(state.shopRefund && {shopRefund:state.shopRefund}),
     bests:state.bests||{}, gainz:state.gainz||{}, records:state.records||{}, kits:state.kits||{}, extras:state.extras||{} }
 }
@@ -64,9 +87,8 @@ export function trainingView(state,week,points,revision) {
 // Only send the balances needed on the player's home screen. Lifetime points
 // and coach grants stay separate so a purchase cannot hide a new reward.
 export function homeBalances(center) {
-  const {points,coins,areas}=center
-  const energy=Object.fromEntries(stations.map(({id})=>[id,areas[id].energy]))
-  return {points,coins,energy,gifts:center.gifts,...(center.shopRefund && {shopRefund:center.shopRefund})}
+  const {points,coins,energy,earned,reserve,gifts}=center
+  return {points,coins,energy,earned,reserve,gifts,...(center.shopRefund && {shopRefund:center.shopRefund})}
 }
 
 // Same transitions for the local coach demo and the server. No balances, rewards,
@@ -118,11 +140,11 @@ export function trainingAction({state,week,points,revision},body,now,newId) {
     const extra=view.extras[mode]
     check(!extra || (view.owned.includes(extra) && product(extra)?.mode===mode),'Kontrollera ditt tillbehör.')
     roundId=newId
-    next.round={id:roundId,mode,tier,extra,start:now,energy:Math.min(limit,view.areas[area.id].energy)}
+    next.round={id:roundId,mode,tier,extra,start:now,energy:Math.min(limit,view.energy)}
   } else {
     const round=state.round
     check(body.action==='round-end' && round && round.id===body.roundId,'Omgången är inte längre aktiv.',409)
-    const {mode,tier}=round, {id}=stationFor(mode)
+    const {mode,tier}=round
     const ms=body.moves
     let rules, outcome
     if(isDrill(mode)){
@@ -144,15 +166,16 @@ export function trainingAction({state,week,points,revision},body,now,newId) {
     // A missed attempt still earns its base Gainz. Skipped repetitions leave
     // the corresponding energy available for another exercise.
     const attempts=ms.filter(n=>n!==null).length
-    const available=Math.min(round.energy,view.areas[id].energy)
+    const available=Math.min(round.energy,view.energy)
     const energy=Math.round(available*attempts/rules.count)
     const bonus=Math.round(available*rules.bonus/100*hits/rules.count)
-    const reserve=view.areas[id].reserve, key=mode+'-'+tier
+    const reserve=view.reserve, key=mode+'-'+tier
     const used=Math.min(reserve,energy)
-    next.reserve={...state.reserve,[id]:reserve-used}
-    next.spent={...state.spent,[id]:(state.spent?.[id]||0)+energy-used}
+    next.reserve={shared:reserve-used}
+    next.spent={shared:pooled(state.spent)+energy-used}
+    next.gearBonus=(state.gearBonus||0)+bonus
     next.gainz={...view.gainz,[mode]:(view.gainz[mode]||0)+energy+bonus}
-    if(energy+bonus)next.history=recordGainz(state,mode,energy+bonus)
+    if(energy+bonus)next.history=recordGainz(state,mode,energy+bonus,bonus)
     if(!isDrill(mode)){
       next.records={...view.records,[key]:Math.max(score,view.records[key]||0)}
       outcome.record=score>(view.records[key]||0)
