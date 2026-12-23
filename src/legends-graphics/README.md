@@ -10,6 +10,12 @@ spelet och ska fungera även när illustrationerna byts ut.
   och provrummet. `portrait.js` ger reservgrafik om en bild inte kan hämtas.
   Behåll registreringen för ansikte, axlar, höfter och fötter när en
   illustration ändras. Kontrollera även ansikts- och klädminiatyrerna.
+* `face/` används i tränarens Ansiktsstudio. Lägg till en referens i
+  `model.js`, mät landmärkena i originalbildens koordinater i `rig.js` och
+  kontrollera bryn, iris, mössa och glasögon i `render.js`. Ändra aldrig
+  originalbilden mellan två reglageändringar. `sample.js` samplar alltid
+  från samma underlag. Utkasten hör till webbläsaren och ingår inte i
+  simmarens sparade profil.
 * `caps.js` ritar samma mössmotiv i porträtt, profil och utrustningsval.
 * `identity.js` samlar figurernas proportioner, material och klädval för
   minispelen och 3D-arenan. `gamePortrait` använder samma ansiktslager som

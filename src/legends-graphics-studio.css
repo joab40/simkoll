@@ -62,6 +62,7 @@
   border:1px solid #2e5679;
   border-radius:15px;
 }
+.gs-tools button[data-tool=face] { --accent:#76f6ff }
 .gs-tools button[data-tool=animation] { --accent:#8ebeff }
 .gs-tools button[data-tool=development] { --accent:#65f3cd }
 .gs-tools button[data-tool=arena] { --accent:#c5a6ff }
