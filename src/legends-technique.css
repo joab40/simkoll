@@ -164,3 +164,51 @@
   .st .st-distance [role=group] { flex-basis:100%; gap:4px }
   .st .st-distance button { font-size:13px }
 }
+
+.st h2 em {
+  display:inline-block; padding:4px 8px; border:1px solid #35cdc588;
+  border-radius:8px; background:#0b444f; color:#8efbe6; font-size:.48em;
+  font-weight:850; letter-spacing:0; vertical-align:middle; font-style:normal
+}
+.st-key span:nth-child(3) { color:#ff89df }
+.st-key span:last-child { color:#e2edff }
+.st-compare,.st-compare label,.st-cycle>div:first-child {
+  display:flex; align-items:center; flex-wrap:wrap; gap:7px 12px; margin:0;
+  color:#bcd8f7; font-size:13px;
+}
+.st-compare { padding:0 16px 12px; justify-content:space-between }
+.st-compare select { font-size:14px; min-height:36px }
+.st-cycle {
+  padding:13px 17px 15px; border-top:1px solid var(--edge);
+  background:linear-gradient(115deg,#103556,#092643);
+}
+.st-cycle strong { color:#fff; font-size:15px; margin-right:auto }
+.st-cycle>div:first-child { margin-bottom:10px }
+.st-cycle>div:first-child span:first-of-type { color:var(--cyan); font-weight:800 }
+.st .st-cycle [role=group] { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:4px }
+.st .st-cycle button {
+  position:relative; font-size:13px; padding:8px 2px 6px; border:0;
+  background-color:#061d39; border-radius:4px 4px 8px 8px;
+}
+.st .st-cycle button::before {
+  content:""; position:absolute; inset:0 0 auto; height:3px; border-radius:4px;
+  background:#37638e;
+}
+.st .st-cycle button[aria-pressed=true] {
+  background:linear-gradient(#125b73,#0a3f59); box-shadow:none; color:#adffff;
+}
+.st .st-cycle button[aria-pressed=true]::before { background:#52f6df; box-shadow:0 3px 14px #2ce4ff60 }
+.st .st-cycle button:hover::before { background:white }
+.st .st-settings select { max-width:58%; font-size:14px; padding-inline:5px }
+@container (max-width:520px) {
+  .st-cycle { padding:10px }
+  .st .st-cycle button { font-size:clamp(11px,3.2cqw,13px) }
+  .st-cycle>div:first-child { font-size:12px; gap:4px 8px }
+  .st-cycle strong { font-size:13px }
+  .st-key { padding-inline:6px; gap:10px; font-size:12px }
+  .st-compare { padding-inline:10px }
+}
+@container (max-width:355px) {
+  .st .st-cycle [role=group] { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .st-cycle>div:first-child span:last-child { display:none }
+}

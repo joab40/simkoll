@@ -1,5 +1,5 @@
 import { supabaseRequest } from './supabase.js'
-import { defaultTechniques, validTechniques } from '../shared/legends-technique.js'
+import { defaultTechniques, techniqueDefaults, validTechniques } from '../shared/legends-technique.js'
 import { trialRows } from '../shared/legends-trials.js'
 import { defaultShop, shopError } from '../shared/legends-shop.js'
 
@@ -35,8 +35,10 @@ export async function editStudio(actor,{kind,action,revision,value}){
     })
     if(published)history.unshift(latest)
   }
-  return {canPublish,revision:latest?.revision||0,draft:latest?.payload||original,author:latest?.author,
-    live:history[0]?.payload||original,liveRevision:history[0]?.revision||0,history:history.slice(0,12)}
+  const read=value=>kind==='technique'?techniqueDefaults(value):value||original
+  return {canPublish,revision:latest?.revision||0,draft:read(latest?.payload),author:latest?.author,
+    live:read(history[0]?.payload),liveRevision:history[0]?.revision||0,
+    history:history.slice(0,12).map(row=>({...row,payload:read(row.payload)}))}
 }
 
 // Only the revision is stored in a result. Resolve older published profiles

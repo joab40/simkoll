@@ -31,7 +31,9 @@ function readLocal(key) {
 export function Pool({ model, leg, progress, moving, stroke, techniques }) {
   const live=usePublished('technique')
   const s={...standardTechnique,...(techniques??live?.value)?.[stroke]}
+  const period=(stroke==='breaststroke'?1.16:.82)*100/s.cadence
   const movement={
+    '--cycle':period+'s','--kick-delay':s.kickDelay+'s',
     '--entry':(-5+s.entry)+'deg','--catch':(s.rotation*.7)+'deg',
     '--sweep':(s.sweep*.56)+'deg','--heels':(s.heels*.56)+'deg','--kick':(-7*s.legs/100)+'deg',
     '--recovery':.52*100/(stroke==='butterfly'?s.recovery:s.elbow),

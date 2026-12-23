@@ -46,17 +46,47 @@ const sprintCycle=loop([
 ])
 const strokes={
   freestyle:loop(cycle),
-  butterfly:loop(cycle.map(row=>row[0]<.51?row:[row[0],row[1],.45,row[3],row[1],.19,row[3]])),
+  // Butterfly has a simultaneous Y-shaped catch, inward press, then
+  // a low, wide recovery. The elbows clear before the wrists.
+  butterfly:loop([
+    [0,1,-.04,.04, 1,-.12,-.07],
+    [.105,.94,-.09,.32, .91,-.36,.21],
+    [.19,.76,-.22,.62, .43,-.84,-.32],
+    [.275,.17,-.41,.89, -.03,-.74,-.70],
+    [.355,-.47,-.54,.64, -.45,-.48,-.77],
+    [.44,-.87,-.39,.31, -.84,-.47,-.23],
+    [.51,-.99,.07,.17, -.98,-.19,-.12],
+    [.57,-.87,.35,.42, -.91,-.03,.39],
+    [.665,-.43,.49,.79, -.58,.18,.79],
+    [.74,.09,.51,.86, -.08,.21,.97],
+    [.83,.68,.39,.63, .60,.20,.78],
+    [.92,.95,.18,.23, .95,.03,.29],
+  ]),
+  // Supine frame. A flexed elbow under water, straight return above it.
   backstroke:loop([
-    [0,1,0,.1, 1,.12,.02],[.16,.54,.52,.7, .07,.97,.18],
-    [.33,-.57,.55,.7, -.75,.64,-.25],[.5,-1,.12,.1, -1,.03,.02],
-    [.63,-.82,-.61,.12, -.77,-.57,.08],[.76,0,-1,.13, .08,-1,.11],[.9,.8,-.52,.14, .87,-.47,.05],
+    [0,1,.04,.05, 1,.12,.02],
+    [.09,.93,.14,.36, .86,.45,.28],
+    [.18,.47,.12,.9, .18,.95,.21],
+    [.285,-.13,.14,.98, -.84,.52,-.04],
+    [.385,-.68,.22,.71, -.87,.34,-.5],
+    [.46,-.97,.18,.17, -.95,.25,-.13],
+    [.51,-1,0,.09, -1,-.06,.04],
+    [.62,-.80,-.60,.09, -.78,-.63,.06],
+    [.75,0,-1,.07, .04,-1,.04],
+    [.88,.79,-.61,.05, .82,-.58,.03],
+    [.96,.98,-.18,.03, .99,-.14,.02],
   ]),
   breaststroke:loop([
-    [0,1,.01,-.21, 1,0,-.34],[.17,.92,-.06,.39, .9,-.15,.42],
-    [.31,.23,-.27,.85, .27,-.88,.18],[.43,-.29,-.51,.59, .36,-.24,-.92],
-    [.55,.01,-.78,.07, .7,.12,-.55],[.66,.68,-.46,-.2, .99,.23,-.36],
-    [.83,1,.01,-.21, 1,0,-.34],
+    [0,1,-.03,-.16, 1,-.05,-.35],
+    [.105,.99,-.05,.08, .96,-.13,.27],
+    [.225,.78,-.19,.61, .71,-.54,.45],
+    [.31,.37,-.31,.86, .28,-.89,-.33],
+    [.385,.05,-.47,.88, .3,-.56,-.88],
+    [.455,-.03,-.73,.54, .52,-.32,-.86],
+    [.53,.08,-.87,.13, .77,.16,-.62],
+    [.61,.65,-.65,-.14, .98,.12,-.32],
+    [.725,.98,-.17,-.15, 1,-.08,-.35],
+    [.82,1,-.03,-.16, 1,-.05,-.35],
   ]),
 }
 
@@ -73,6 +103,17 @@ function bend(origin,target,pole,a,b){
     origin.clone().addScaledVector(axis,d)]
 }
 
+// Hold the finishing arm at the hip while the other completes one
+// continuous pull from extension into the somersault.
+const rollPull=[
+  [-1.52,1,0,.06, 1,.09,.04],[-1.28,.97,-.03,.22, .91,-.36,.1],
+  [-1.12,.52,-.36,.76, .12,-.93,-.35],[-.96,-.3,-.74,.56, -.6,-.68,-.32],
+  [-.82,-.87,-.39,.17, -.93,-.36,-.12],[-.69,-1,-.12,.038, -1,-.12,.038],
+]
+const backSweep=[
+  [0,.61,-.23,.174],[.075,.68,-.186,.335],[.175,.795,.01,.55],
+  [.26,.954,.12,.43],[.34,1.066,.12,.218],[.44,1.09,.025,.048],
+]
 const turnStroke=[
   [-.67,-.08,-.06,.22,-3.02],[-.56,.04,-.147,.27,-2.41],
   [-.43,.507,-.31,.275,-.76],[-.32,.834,-.247,.228,-.21],
@@ -89,22 +130,24 @@ function arm(m,side,shoulder,toWorld,local){
   // End the last pull beside the hip for the tuck. At the finish only
   // the lead arm goes through recovery to full extension at the pad.
   const together=m.stroke==='breaststroke'||m.stroke==='butterfly'
-  const remaining=m.until-(m.touch?.21:.71)
-  const stop=m.touch&&(side>0||together)?0:.44
+  const rollIn=m.stroke==='backstroke'&&m.flip<0&&!m.touch
+  const remaining=m.until-(m.touch?.21:rollIn?1.52:.71)
+  const stop=rollIn?(side>0?.5:0):m.touch&&(side>0||together)?0:.44
   const secondArm=!together && ((side<0)!==m.mirror)
   const cycleTime=m.clock+(secondArm?.5:0)
   // Predict contact in real time. A gallop must not switch target
   // revolutions mid-pull as the fast and slow halves alternate.
   const forecast=m.steadyClock+(secondArm?.5:0)+remaining*m.tempo+m.finishCycles
   const target=stop+Math.round(forecast-stop)
-  const strokeTime=Math.min(target,cycleTime+(target-forecast)*ramp(remaining,1.8,.05))
-  const u=(strokeTime+10)%1
+  const strokeTime=together&&!m.legacy?cycleTime:Math.min(target,cycleTime+(target-forecast)*ramp(remaining,1.8,.05))
+  const u=strokeTime-Math.floor(strokeTime)
   const early=m.profile?.id==='sprint' || (m.profile?.id==='gallop' && side===m.settings.side)
   const pose=track(u,early||m.charge===1?sprintCycle:strokes[m.stroke])
   if(!early && m.charge>0 && m.charge<1){
     const fast=track(u,sprintCycle)
     for(let i=0;i<pose.length;i++)pose[i]=mix(pose[i],fast[i],m.charge)
   }
+  const lastPull=rollIn && side<0 && m.flip>-1.67?track(m.flip,rollPull):null
   const lineUp=!m.legacy
   function direction(i){
     const stroke=vec(...pose.slice(i,i+3))
@@ -140,7 +183,10 @@ function arm(m,side,shoulder,toWorld,local){
       }
     }
     if(!m.touch&&m.flip<0){
-      dir(v,trail,ramp(m.flip,-.84,-.67))
+      if(rollIn){
+        const path=lastPull?vec(...lastPull.slice(i,i+3)):trail
+        dir(v,path,ramp(m.flip,-1.67,-1.48))
+      }else dir(v,trail,ramp(m.flip,-.84,-.67))
       if(m.flip<0&&m.flip>-.67){
         // Sweep out to the sides rather than passing through the chest.
         const f=ramp(m.flip,-.67,-.07)
@@ -197,7 +243,20 @@ function arm(m,side,shoulder,toWorld,local){
     dir(lower,polar(1,tilt),blend)
   }
   let hand=lower.clone()
-  hand.y-=m.swim*.36*Math.sin(pi*ramp(u,.54,.88))
+  const surface=m.swim*(1-ramp(-m.until,-.58,-.32))
+  if(m.stroke==='breaststroke' && surface){
+    // Close the hands beneath the chin and thread them forward as one
+    // narrow arrow, even on avatars with very different shoulder widths.
+    const close=(1-ramp(u,.025,.165)+ramp(u,.32,.475))*surface
+    const inside=side*wrist.z
+    const dest=wrist.clone()
+    dest.z=side*mix(Math.max(.05,inside),.052,close)
+    ;[elbow,wrist]=bend(shoulder,dest,elbow.clone().sub(shoulder),.322,.282)
+    const forward=ramp(u,.31,.485)*(1-ramp(u,.72,.92))
+    dir(hand,vec(1,.15*forward,-side*.035),close)
+  }
+  if(m.stroke==='freestyle')hand.y-=m.swim*.36*Math.sin(pi*ramp(u,.54,.88))
+  if(m.stroke==='butterfly')hand.y-=surface*.16*Math.sin(pi*ramp(u,.5,.95))
   if(lineUp){
     const push=m.index?(m.openTurn?ramp(m.since,.55,.92):1):ramp(m.launch,.2,.39)
     // On the outbound length flip is negative all the way from the
@@ -208,9 +267,19 @@ function arm(m,side,shoulder,toWorld,local){
     dir(hand,vec(1,0,-side*.12),extension*hold)
   }
   hand.normalize()
-  const block=(m.exchange?0:m.backStart?1:m.set)*(1-ramp(m.launch,.015,.29))
+  const block=(m.exchange||m.backStart?0:m.set)*(1-ramp(m.launch,.015,.29))
+  if(m.backStart&&m.launch<.44){
+    const [x,y,z]=track(m.launch,backSweep)
+    const target=local(vec(.082,.22,-side*.174))
+    target.lerp(vec(x,y,side*z),ramp(m.launch,0,.106))
+    target.lerp(wrist,ramp(m.launch,.29,.44))
+    ;[elbow,wrist]=bend(shoulder,target,vec(-.9,.35,side),.322,.282)
+    const grip=vec(0,-1).applyQuaternion(toWorld.clone().invert())
+    dir(grip,vec(.54,.42,side*.72),ramp(m.launch,.01,.19))
+    dir(hand,grip,1-ramp(m.launch,.19,.4))
+  }
   if(block>0){
-    const target=local(m.backStart?vec(.082,.22,-side*.174):vec(.012,.825,side*.245))
+    const target=local(vec(.012,.825,side*.245))
     const [e,w]=bend(shoulder,target,vec(-.9,.35,side),.322,.282)
     elbow.lerp(e,block);wrist.lerp(w,block)
     hand.lerp(vec(0,-1).applyQuaternion(toWorld.clone().invert()),block).normalize()
@@ -246,8 +315,46 @@ function arm(m,side,shoulder,toWorld,local){
       ;[elbow,wrist]=bend(shoulder,wrist.addScaledVector(normal,-overlap),elbow.clone().sub(shoulder),.322,.282)
     }
   }
-  return {shoulder,elbow,wrist,hand,tip:wrist.clone().addScaledVector(hand,.19)}
+  // Twist the hand during backstroke recovery. The little-finger edge
+  // leads the entry, and the thumb exits beside the thigh.
+  const twist=m.stroke==='backstroke'?-side*surface*pi*.48*Math.cos(2*pi*u):0
+  return {shoulder,elbow,wrist,hand,twist,tip:wrist.clone().addScaledVector(hand,.19)}
 }
+
+// Thigh and shin pitch, knee and ankle opening, foot turnout and flex.
+// During recovery the heel rises behind the body. The feet open before
+// the propulsive sweep and meet again underneath the hips.
+const whip=loop([
+  [0,.025,.02,-.05,-.06,0,.03],
+  [.24,.035,-.065,-.04,-.05,0,.03],
+  [.38,.18,-.56,.022,.03,.08,.08],
+  [.49,.435,-1.075,.09,.16,.38,.87],
+  [.55,.55,-1.18,.13,.34,.80,1.26],
+  [.625,.45,-.88,.16,.58,.96,1.18],
+  [.705,.21,-.37,.13,.49,.59,.65],
+  [.775,.065,-.045,.025,.12,.19,.28],
+  [.85,.025,.02,-.05,-.06,0,.03],
+])
+function breastLeg(knee,ankle,foot,m,hip,side){
+  const pull=m.pullout
+  const recovery=pull>=0 && pull<1.6?ramp(pull,.78,1.04)*(1-ramp(pull,1.39,1.6)):0
+  const blend=Math.max(recovery,m.swim)
+  if(!blend)return
+  const cycle=recovery>m.swim?.24+(pull-.78)*.73:m.kickClock
+  const [upper,lower,kneeOut,shinOut,turn,flex]=track(cycle-Math.floor(cycle),whip)
+  const {heels,feet,legs}=m.settings
+  const thigh=polar(-.456,upper).applyAxisAngle(Y,side*kneeOut)
+  const bend=lower*(1+(heels-100)*.006)
+  const shin=polar(-.44,bend).applyAxisAngle(Y,side*shinOut*legs/100)
+  const toes=polar(-1,bend+flex).applyAxisAngle(Y,side*Math.min(pi/2,turn*feet/25))
+  const next=ankle.sub(knee)
+  knee.sub(hip).lerp(thigh,blend).setLength(.456).add(hip)
+  next.lerp(shin,blend).setLength(.44).add(knee)
+  dir(foot,toes,blend)
+}
+
+// The planted feet and the bent lower body share the same frame.
+const pelvicPitch=m=>m.pitch*ramp(m.launch,0,.4)+.14*m.curl+.49*m.arch
 
 function leg(m,side,hip,wave){
   const fly=m.stroke==='butterfly',breast=m.stroke==='breaststroke'
@@ -257,21 +364,21 @@ function leg(m,side,hip,wave){
   // Three even left/right pairs per cycle, independent of gallop
   // asymmetry but following the final acceleration.
   const a=(fly?4:6)*pi*m.kickClock
-  const underwater=m.pullout
-  const recovery=breast && underwater>=0?ramp(underwater,.89,1.26)*(1-ramp(underwater,1.27,1.61)):0
-  const tuck=breast?(ramp(Math.cos(2*pi*(m.clock-.53)),-.1,1)*m.swim+recovery)*s.heels/100:0
-  const thigh=1.3*m.fold+1.12*m.curl+.17*beat*Math.sin(a)+tuck*.59+
+  const thigh=1.3*m.fold+1.12*m.curl+.17*beat*Math.sin(a)+
     (m.legacy?m.dolphin*.24*Math.sin(m.pulse-.82):wave?.thigh??0)
-  const calf=-.83*m.fold+.58*m.curl+beat*Math.sin(a-1)*.186-.035*Math.abs(beat)-tuck*1.14+
+  const calf=-.83*m.fold+.58*m.curl+beat*Math.sin(a-1)*.186-.035*Math.abs(beat)+
     (m.legacy?m.dolphin*(.39*Math.sin(m.pulse-1.6)-.11):wave?.calf??0)
-  const sweep=breast?ramp(Math.cos(2*pi*(m.clock-.666)),.12,1)*m.swim+
-    (underwater>=0?ramp(underwater,1.09,1.37)*(1-ramp(underwater,1.37,1.65)):0):0
-  const knee=hip.clone().add(polar(-.456,thigh).applyAxisAngle(Y,side*.28*tuck))
-  const ankle=knee.clone().add(polar(-.44,calf).applyAxisAngle(Y,side*.59*sweep*s.legs/100))
-  const foot=polar(-1,calf+.09+.77*m.fold+(wave?.ankle??0)).applyAxisAngle(Y,side*(s.feet-25)*pi/180*sweep)
+  const knee=hip.clone().add(polar(-.456,thigh))
+  const ankle=knee.clone().add(polar(-.44,calf))
+  const foot=polar(-1,calf+.09+.77*m.fold+(wave?.ankle??0))
+  if(breast)breastLeg(knee,ankle,foot,m,hip,side)
+  if(fly&&!m.legacy){
+    const close=m.swim+m.dolphin
+    ankle.sub(knee).applyAxisAngle(Y,-side*.092*close).add(knee)
+  }
   const plant=m.backStart?1-ramp(m.launch,.226,.48):1-ramp(m.launch,side>0?footRelease:.016,side>0?.41:.308)
   if(m.backStart&&plant>0){
-    const angle=m.pitch*ramp(m.launch,0,.4)
+    const angle=pelvicPitch(m)
     const target=vec(.053-m.x,-.32-m.y,-side*.12).applyAxisAngle(Z,-angle).applyAxisAngle(X,pi)
     const [k,f]=bend(hip,ankle.lerp(target,plant),vec(.12,1,side*.29),.456,.44)
     knee.copy(k);ankle.copy(f)
@@ -306,18 +413,26 @@ function leg(m,side,hip,wave){
   return {hip,knee,ankle,foot}
 }
 
+function rotatingHips(m){
+  // The pelvis follows the shoulder a little later and through a smaller arc.
+  return -(1-m.rollingIn)*m.swim*m.profile.roll*.54*m.settings.rotation*m.settings.hipRoll/10000*Math.cos((m.clock-.17)*2*pi)
+}
+
 export function skeleton(p,t){
   const m=motion(p,t)
   const heading=rot(Y,m.returning?pi:0)
   const trunk=heading.clone().multiply(rot(Z,m.pitch-.19*m.curl)).multiply(rot(X,m.roll))
   const baseRoll=m.stroke==='backstroke'?-pi:0
-  const lower=heading.clone().multiply(rot(Z,m.pitch*ramp(m.launch,0,.4)+.14*m.curl)).multiply(rot(X,m.roll-(m.roll-baseRoll)*(m.profile?.hipDamping??.63)*m.swim))
+  const hips=m.stroke==='backstroke'&&!m.legacy?
+    m.roll-m.backRoll+rotatingHips(m):
+    m.roll-(m.roll-baseRoll)*(m.profile?.hipDamping??.63)*m.swim
+  const lower=heading.clone().multiply(rot(Z,pelvicPitch(m))).multiply(rot(X,hips))
   const wave=bodyWave(m)
   const center=vec(m.x,m.y,m.z)
   if(wave)center.addScaledVector(vec(0,1).applyQuaternion(trunk),wave.hip*p.size)
   const inv=trunk.clone().invert()
   const local=v=>v.sub(vec(m.x,m.y,0)).applyQuaternion(inv)
-  const flex=(m.exchange?-.15-.14*m.set:m.backStart?-.27:.36*m.set)*(1-ramp(m.launch,.04,.48))+.59*ramp(m.flip,-.96,-.48)*(1-ramp(m.flip,-.44,-.06))
+  const flex=-.19*m.arch+(m.exchange?-.15-.14*m.set:m.backStart?-.27:.36*m.set)*(1-ramp(m.launch,.04,.48))+.59*ramp(m.flip,-.96,-.48)*(1-ramp(m.flip,-.44,-.06))
   const crawl=!m.legacy && m.stroke==='freestyle'
   const breathe=crawl?0:m.breath
   const glance=(1-m.set)*Math.sin(t*1.35+p.lane)
@@ -326,10 +441,11 @@ export function skeleton(p,t){
   // the gaze down, following part of the roll on the breathing stroke.
   const headRoll=crawl?.22*glance*(1-ramp(m.launch,-1,0))-m.lateral-m.crawlRoll*(1-.45*m.breath)
     :.22*glance-.53*lateral
-  const headRotation=rot(Y,.41*lateral)
-    .multiply(rot(Z,-flex+m.settings.chin*m.swim*pi/180+.72*breathe+.16*ramp(m.done,.05,.71)))
+  const neck=m.stroke==='butterfly'?.36:m.stroke==='breaststroke'?.34:.72
+  const headRotation=rot(X,-m.backRoll).multiply(rot(Y,.41*lateral))
+    .multiply(rot(Z,-flex+m.settings.chin*m.swim*pi/180+neck*breathe+.16*ramp(m.done,.05,.71)))
     .multiply(rot(X,headRoll+.24*ramp(m.done,.52,1.18)))
-  const head=vec(.631,.004+.012*m.swim).add(vec(.138,-.012).applyQuaternion(headRotation))
+  const head=vec(.631,.004+.012*m.swim).applyAxisAngle(X,-m.backRoll).add(vec(.138,-.012).applyQuaternion(headRotation))
   head.lerp(vec(.762,.034),breathe)
   head.y+=spineOffset(wave,.631)
   const shoulderY=.002+spineOffset(wave,.514)
@@ -341,6 +457,6 @@ export function skeleton(p,t){
   // reaching hand then stay planted even on XS and XL swimmers.
   const scale=p.size
   center.x+=(scale-1)*m.dir*(m.distance*(1-ramp(m.distance,1.4,4))-m.gap*(1-ramp(m.gap,1.4,4)))
-  center.y+=(scale-1)*(m.y-(m.backStart?0:.74))*(1-ramp(m.launch,.16,.78))
+  center.y+=(scale-1)*(m.y-(m.backStart?0:.74))*(1-ramp(m.launch,m.backStart?.226:.16,.78))
   return {m,center,trunk,lower,head,headRotation,limbs,scale,wave}
 }

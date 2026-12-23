@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { turnPose } from '../src/legends-graphics/turn.js'
 import { motion, raceFromHeat, relayExample, studio, techniqueSwimmer } from '../src/legends-arena/race.js'
 import { skeleton, vec } from '../src/legends-arena/skeleton.js'
-import { breakoutTime, breathMarker, crawlBreath, freestyleProfile, standardTechnique, strokeClock } from '../src/legends-arena/technique.js'
+import { breakoutTime, breathMarker, crawlBreath, freestyleProfile, phaseTime, standardTechnique, strokeClock, strokeProfile, surfaceStart } from '../src/legends-arena/technique.js'
 
 const near=(x,y)=>assert.ok(Math.abs(x-y)<1e-6,`${x} ≠ ${y}`)
 const tune=(p,values)=>({...p,technique:{...standardTechnique,...values}})
@@ -116,17 +116,17 @@ test('overhead drill folds at the hips and returns to a mirrored push-off',()=>{
   near(end.ankle,51)
 })
 
-function freestyleRace(distance,pool){
+function individualRace(distance,pool,stroke='freestyle'){
   const times=Array(distance/pool).fill(pool*54)
   const swimmers=[{nickname:'Leo',model:studio.swimmers[0].model}]
-  return raceFromHeat({pool,laneCount:8,event:{stroke:'freestyle',distance,relay:false},
+  return raceFromHeat({pool,laneCount:8,event:{stroke,distance,relay:false},
     lanes:[{lane:4,times,total:distance*54,reactions:[69],swimmers}]}).swimmers[0]
 }
 
 test('crawl rhythm follows race or relay leg distance, independent of pool length',()=>{
   for(const pool of [25,50]){
     for(const [distance,id] of [[50,'sprint'],[100,'gallop'],[200,'gallop'],[400,'catchup'],[800,'catchup'],[1500,'catchup']]){
-      const p=freestyleRace(distance,pool)
+      const p=individualRace(distance,pool)
       assert.equal(motion(p,5).profile.id,id)
       assert.equal(motion(p,p.finish-6).profile.id,id)
       assert.equal(motion({...p,legacyMotion:true},5).profile,null)
@@ -173,7 +173,7 @@ test('gallop alternates long and short pulls while breathing on one side and kic
 
 test('freestyle only accelerates into the final wall, with a steady downward gaze in the last five metres',()=>{
   for(const pool of [25,50])for(const meters of [50,100,200,400]){
-    const p=freestyleRace(meters,pool)
+    const p=individualRace(meters,pool)
     const normal={...p,legacyMotion:true}
     if(p.split<p.finish){
       let breath=false
@@ -204,5 +204,141 @@ test('freestyle only accelerates into the final wall, with a steady downward gaz
       previous=pose
     }
     assert.ok(accelerated)
+  }
+})
+
+function atCycle(p,n,phase){
+  const {profile,tempo,settings}=motion(p,6)
+  const origin=p.reaction+surfaceStart(p.avatar,p.strokes[0],false,settings)
+  return skeleton(p,origin+(n+phaseTime(phase,profile,settings))/tempo)
+}
+const elevation=(pose,point)=>point.clone().applyQuaternion(pose.trunk).y*pose.scale+pose.center.y
+
+test('distance changes stroke cadence while tuning and seeking preserve every recorded split',()=>{
+  for(const {avatar} of studio.swimmers)for(const stroke of ['breaststroke','backstroke','butterfly']){
+    let lastTempo=Infinity
+    for(const d of [50,100,200]){
+      const p=techniqueSwimmer(avatar,stroke,null,d)
+      const normal=motion(p,6)
+      assert.ok(normal.tempo<lastTempo)
+      lastTempo=normal.tempo
+      for(const cadence of [80,120]){
+        const edited=tune(p,{cadence,kickDelay:.15,glide:.35})
+        near(motion(edited,6).tempo,normal.tempo*cadence/100)
+        const first=skeleton(edited,6).limbs
+        for(const t of [p.reaction,4.2,...p.marks,p.finish+.3]){
+          near(motion(edited,t).x,motion(p,t).x)
+        }
+        assert.deepEqual(skeleton(edited,6).limbs,first)
+      }
+    }
+  }
+})
+
+test('breaststroke gathers the hands, recovers heels, whips out and closes into a longer 200 m glide',()=>{
+  for(const {avatar} of studio.swimmers){
+    const sample=d=>techniqueSwimmer(avatar,'breaststroke',null,d)
+    const phase=u=>atCycle(sample(100),1,u).limbs
+    for(const {side,arm} of phase(.25))assert.ok(side*arm.wrist.z>.39)
+    for(const {arm} of phase(.435))assert.ok(Math.abs(arm.tip.z)<.1)
+    for(const {leg} of phase(.55))assert.ok(leg.ankle.y>.12)
+    for(const {side,leg,arm} of phase(.65)){
+      assert.ok(side*leg.foot.z>.60 && side*leg.ankle.z>.28)
+      assert.ok(arm.wrist.x>1)
+    }
+    for(const {leg,arm} of phase(.91))assert.ok(Math.abs(leg.ankle.z)<.06 && arm.tip.x>1.24)
+    assert.ok(atCycle(sample(200),1,.15).m.steadyClock>atCycle(sample(50),1,.15).m.steadyClock)
+  }
+})
+
+test('backstroke holds an upward gaze through the roll, bends the pull, recovers straight and rolls in with one arm',()=>{
+  const alignment=({shoulder,elbow,wrist})=>elbow.clone().sub(shoulder).normalize().dot(wrist.clone().sub(elbow).normalize())
+  for(const {avatar} of studio.swimmers){
+    const p=tune(techniqueSwimmer(avatar,'backstroke'),{rotation:130,hipRoll:70})
+    const at=u=>atCycle(p,1,u)
+    for(const dt of [0,.15,.22]){
+      const {limbs,lower,scale,center}=skeleton(p,p.reaction+dt)
+      for(const {leg} of limbs){
+        const ankle=leg.ankle.clone().applyQuaternion(lower).multiplyScalar(scale).add(center)
+        near(ankle.x,.053*scale)
+        near(ankle.y,-.32*scale)
+      }
+    }
+    assert.ok(motion(p,p.reaction+.38).arch>.9)
+    for(const u of [.12,.25,.5,.62,.75,.9]){
+      const {headRotation,trunk}=at(u)
+      const gaze=vec(0,-1).applyQuaternion(headRotation).applyQuaternion(trunk)
+      assert.ok(gaze.y>.99)
+      near(gaze.z,0)
+    }
+    assert.ok(at(.025).limbs[0].arm.twist<0 && at(.5).limbs[0].arm.twist>0)
+    assert.ok(alignment(at(.25).limbs[0].arm)<.5)
+    const high=at(.735)
+    assert.ok(alignment(high.limbs[0].arm)>.98 && elevation(high,high.limbs[0].arm.tip)>.55)
+    const knee=i=>at(1/12+i/6).limbs[0].leg.knee.y
+    assert.ok(Math.abs(knee(0))>.05)
+    for(let i=1;i<=6;i++)near(knee(i),i%2?-knee(0):knee(0))
+    const [trailing,leading]=skeleton(p,p.split-1.37).limbs
+    assert.ok(trailing.arm.wrist.x<.1 && leading.arm.wrist.x>1)
+    near(motion(p,p.split-.7).roll,0)
+    near(motion(p,p.split+.45).roll,-Math.PI)
+  }
+})
+
+test('butterfly has two downbeats, a wide recovery and returns the head before the hands',()=>{
+  for(const {avatar} of studio.swimmers)for(const flyEvery of [1,2,3]){
+    const p=tune(techniqueSwimmer(avatar,'butterfly',null,100),{flyEvery})
+    for(let n=1;n<5;n++)near(atCycle(p,n,.435).m.breath,(n+1)%flyEvery===0?1:0)
+    const high=atCycle(p,2,.74)
+    near(high.m.breath,0)
+    assert.ok(elevation(high,high.head)<0)
+    for(const {side,arm} of high.limbs){
+      assert.ok(side*arm.wrist.z>.69 && side*arm.tip.z>.84)
+      assert.ok(elevation(high,arm.tip)>0)
+    }
+    const ankle=phase=>atCycle(p,1,phase).limbs[0].leg.ankle.y
+    for(const beat of [0,.5])assert.ok(ankle(beat+.025)<-.1 && ankle(beat+.25)>.15)
+  }
+})
+
+test('at the breath marker the mouth clears the water across all avatars, distances and breath offsets',()=>{
+  for(const {avatar} of studio.swimmers)for(const stroke of ['breaststroke','butterfly']){
+    for(const distance of [50,100,200])for(const breathAt of [-.15,0,.15]){
+      const p=tune(techniqueSwimmer(avatar,stroke,null,distance),{breathAt})
+      const pose=atCycle(p,1,(stroke==='butterfly'?.435:.43)+breathAt*motion(p,6).tempo)
+      near(pose.m.breath,1)
+      const mouth=pose.head.clone().add(vec(-.074,-.102).applyQuaternion(pose.headRotation))
+      assert.ok(elevation(pose,mouth)>0)
+    }
+  }
+})
+
+test('medley and relay rhythms follow each section in either pool length',()=>{
+  for(const pool of [25,50])for(const meters of [50,100]){
+    const p=individualRace(4*meters,pool,'medley')
+    for(let i=0;i<4;i++){
+      const m=motion(p,meters*.54*i+6)
+      assert.equal(m.profile,strokeProfile(m.stroke,meters))
+    }
+    for(const leg of relayExample('medley',meters,pool).swimmers[0].legs){
+      const m=motion(leg,6)
+      assert.equal(m.profile,strokeProfile(m.stroke,meters))
+    }
+  }
+})
+
+test('shifting the surface kick leaves the arm phase, breath and underwater start alone',()=>{
+  for(const stroke of ['breaststroke','backstroke','butterfly']){
+    const p=techniqueSwimmer(4,stroke,null,100)
+    for(const kickDelay of [-.15,.15]){
+      const delayed=tune(p,{kickDelay})
+      const sample=skeleton(delayed,6)
+      const now=skeleton(p,6)
+      assert.deepEqual(sample.limbs[0].arm,now.limbs[0].arm)
+      near(sample.m.breath,now.m.breath)
+      near(sample.m.kickClock,motion(p,6-kickDelay).kickClock)
+      assert.notDeepEqual(sample.limbs[0].leg,now.limbs[0].leg)
+      assert.deepEqual(skeleton(delayed,2).limbs,skeleton(p,2).limbs)
+    }
   }
 })

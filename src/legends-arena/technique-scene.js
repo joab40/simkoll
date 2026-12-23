@@ -141,7 +141,7 @@ function guides(scene){
 // same trails. Only do the extra pose work when the coach asks for it.
 function traces(scene,mobile){
   const count=mobile?9:15
-  const lines=[0x52ffec,0xffcb58,0xff89df].map(color=>{
+  const lines=[0x52ffec,0xffcb58,0xff89df,0xe2edff].map(color=>{
     const geometry=new T.BufferGeometry()
     const points=new T.BufferAttribute(new Float32Array(count*3),3)
     geometry.setAttribute('position',points)
@@ -151,16 +151,19 @@ function traces(scene,mobile){
     scene.add(line)
     return {points,line}
   })
-  return (swimmer,time,show)=>{
+  return (swimmer,time,show,tempo)=>{
     for(const {line} of lines)line.visible=show
     if(!show)return
+    // Scale the trail to a full arm cycle, including slow breaststroke.
+    const span=1/tempo
     for(let i=0;i<count;i++){
-      const sample=skeleton(swimmer,time-.78*(1-i/(count-1)))
+      const sample=skeleton(swimmer,time-span*(1-i/(count-1)))
       const {limbs,trunk,lower,center,scale}=sample
       const {arm,leg}=limbs[0]
       const hand=arm.tip.applyQuaternion(trunk).multiplyScalar(scale).add(center)
       const foot=leg.ankle.addScaledVector(leg.foot,.18).applyQuaternion(lower).multiplyScalar(scale).add(center)
-      for(const [j,p] of [hand,foot,center].entries())lines[j].points.setXYZ(i,p.x,p.y,p.z)
+      const shoulder=arm.shoulder.applyQuaternion(trunk).multiplyScalar(scale).add(center)
+      for(const [j,p] of [hand,foot,center,shoulder].entries())lines[j].points.setXYZ(i,p.x,p.y,p.z)
     }
     for(const {points} of lines)points.needsUpdate=true
   }
@@ -199,13 +202,14 @@ export function techniqueScene(canvas,swimmer){
     const move=makeAthlete(scene,athlete,mobile)
     const mark=guides(scene)
     const trace=traces(scene,mobile)
-    function render(time,{view,compare,rig,trails,settings,live,orbit,zoom=1},elapsed){
+    function render(time,{view,compare,rig,trails,settings,live,orbit,zoom=1,reference},elapsed){
       const {width,height}=resolution(canvas.clientWidth,canvas.clientHeight,window.devicePixelRatio,elapsed)
       if(!width||!height)return
       if(canvas.width!==width||canvas.height!==height)renderer.setSize(width,height,false)
       const stack=compare&&canvas.clientWidth<620
       const w=compare&&!stack?Math.floor(width/2):width,h=stack?Math.floor(height/2):height
-      before.technique=live
+      before.strokeMeters=reference||athlete.strokeMeters
+      before.technique=reference?settings:live
       athlete.technique=settings
       const pose=skeleton(athlete,time)
       const {x,y,dir,launch,done,wall}=pose.m
@@ -215,7 +219,7 @@ export function techniqueScene(canvas,swimmer){
       const cx=x+.1*dir*(1-close)
       const cy=top?0:y+.12*dive
       const span=front?1.88:under?2.92:3.16
-      const vertical=Math.max(span*h/w,top?1.6:mix(mix(front?1.42:1.72,2.24,close),2.34,dive))
+      const vertical=Math.max(span*h/w,top?pose.m.stroke==='butterfly'?2.22:1.75:mix(mix(front?1.42:1.72,2.24,close),2.34,dive))
       const horizontal=vertical*w/h
       Object.assign(camera,{zoom:view==='free'?zoom:1,left:-horizontal/2,right:horizontal/2,top:vertical/2,bottom:-vertical/2})
       camera.up.set(0,top?0:1,top?-1:0)
@@ -241,7 +245,7 @@ export function techniqueScene(canvas,swimmer){
         renderer.setScissor(left,bottom,w,h)
         move(time,frame)
         mark(frame,rig)
-        trace(subject,time,trails)
+        trace(subject,time,trails,frame.m.tempo)
         renderer.render(scene,camera)
       }
       draw(pose,0,stack?height-h:0,athlete)

@@ -7,23 +7,26 @@ const entry=angle('entry','Isättningsbredd',12)
 const kick=scale('legs','Benspark')
 const rotation=scale('rotation','Axelrotation')
 const breathing=delay('breathAt','Andning i cykeln')
+const cadence=scale('cadence','Simfrekvens',80,120)
+const timing=delay('kickDelay','Benspark mot armtag')
 const movement={
   freestyle:[
-    ['Armtag och rotation',rotation,scale('elbow','Hög armbåge'),entry,scale('reach','Draglängd',85,115),kick],
+    ['Armtag och rotation',cadence,rotation,scale('elbow','Hög armbåge'),entry,scale('reach','Draglängd',85,115),kick,timing],
     ['Andning',['side','Första andningssida',1,-1,1,2,''],['interval','Andningsrytm',3,2,4,1,'-takt'],
       ['first','Armtag före andning',2,1,5,1,'st'],['head','Huvudvridning',74,54,84,1,'°']],
   ],
   backstroke:[
-    ['Armtag och rotation',rotation,scale('straight','Rak återföring',65,100),entry],
-    ['Kroppsläge',angle('chin','Huvudläge',12),['hips','Höftläge',0,-6,6,1,'cm'],kick],
+    ['Armtag och rotation',cadence,rotation,scale('hipRoll','Höftrotation'),scale('straight','Rak återföring',65,100),entry],
+    ['Kroppsläge',angle('chin','Huvudläge',12),['hips','Höftläge',0,-6,6,1,'cm'],kick,timing],
   ],
   breaststroke:[
-    ['Armtag och glid',scale('sweep','Armtagets bredd'),breathing,scale('pause','Glid mellan tag',75,125)],
-    ['Benspark',scale('heels','Hälarnas uppdragning'),['feet','Fotvinkel',25,5,45,1,'°'],kick],
+    ['Armtag och glid',cadence,scale('sweep','Armtagets bredd'),breathing,scale('pause','Glid mellan tag',75,125)],
+    ['Benspark',scale('heels','Hälarnas uppdragning'),['feet','Fotvinkel',25,5,45,1,'°'],kick,timing],
   ],
   butterfly:[
-    ['Våg och armtag',scale('wave','Kroppsvåg'),scale('hipWave','Höftrörelse'),scale('recovery','Återföringshöjd'),breathing],
-    ['Dubbla kickar',scale('kickOne','Första kicken'),scale('kickTwo','Andra kicken')],
+    ['Våg och armtag',cadence,scale('wave','Bröstrygg'),scale('abdomenWave','Mage'),scale('hipWave','Höft'),scale('recovery','Återföringshöjd')],
+    ['Andning',['flyEvery','Andningsrytm',2,1,3,1,''],breathing],
+    ['Dubbla kickar',scale('kickOne','Första kicken'),scale('kickTwo','Andra kicken'),timing],
   ],
 }
 export const groupsFor=stroke=>[
@@ -40,6 +43,12 @@ const fields=Object.fromEntries(Object.keys(movement).map(key=>[key,groupsFor(ke
 const defaults=rows=>Object.fromEntries(rows.map(([key,,initial])=>[key,initial]))
 export const standardTechnique=Object.freeze(defaults(Object.values(fields).flat()))
 export const defaultTechniques=Object.fromEntries(Object.entries(fields).map(([key,rows])=>[key,defaults(rows)]))
+// Read earlier revisions with neutral values for new controls. Never
+// rewrite a saved replay or fill in missing fields on an incoming save.
+export function techniqueDefaults(data){
+  return Object.fromEntries(Object.entries(defaultTechniques).map(([stroke,base])=>
+    [stroke,{...base,...data?.[stroke]}]))
+}
 export function validTechniques(data){
   return data && Object.keys(data).length===4 && Object.entries(fields).every(([stroke,rows])=>{
     const values=data[stroke]

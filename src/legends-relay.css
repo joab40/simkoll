@@ -33,10 +33,10 @@
 .sl-arm { transform-origin:76px 8px; }
 .sl-kick { transform-origin:54px 4px; }
 @media (prefers-reduced-motion:no-preference) {
-  .is-swimming .sl-arm { animation:sl-stroke .82s infinite linear; }
-  .is-swimming .sl-kick { animation:sl-flutter .41s infinite ease-in-out; }
-  .is-swimming .sl-arm.opposite { animation-delay:-.41s; }
-  .is-swimming .sl-kick.opposite { animation-delay:-.205s; }
+  .is-swimming .sl-arm { animation:sl-stroke var(--cycle,.82s) infinite linear; }
+  .is-swimming .sl-kick { animation:sl-flutter calc(var(--cycle,.82s) / 3) infinite ease-in-out; animation-delay:var(--kick-delay,0s); }
+  .is-swimming .sl-arm.opposite { animation-delay:calc(var(--cycle,.82s) / -2); }
+  .is-swimming .sl-kick.opposite { animation-delay:calc(var(--kick-delay,0s) - var(--cycle,.82s) / 6); }
 }
 @keyframes sl-stroke {
   0%,100% { transform:rotate(var(--entry,-5deg)); }
@@ -93,11 +93,11 @@
 @media (prefers-reduced-motion:no-preference) {
   /* Simultaneous recovery and two close kicks for each butterfly stroke. */
   [data-stroke=butterfly] .is-swimming .sl-arm { animation-delay:0s; }
-  [data-stroke=butterfly] .is-swimming .sl-kick { animation:sl-dolphin .82s ease-in-out infinite; }
+  [data-stroke=butterfly] .is-swimming .sl-kick { animation:sl-dolphin var(--cycle,.82s) ease-in-out var(--kick-delay,0s) infinite; }
   [data-stroke=backstroke] .is-swimming .sl-arm { animation-name:sl-backstroke; }
-  [data-stroke=breaststroke] .is-swimming .sl-arm { animation:sl-sweep 1.16s infinite ease-in-out; }
-  [data-stroke=breaststroke] .is-swimming .sl-kick { animation:sl-whip 1.16s infinite ease-in-out; }
-  [data-stroke=breaststroke] .is-swimming .sl-shin { transform-origin:40px 4px; animation:sl-heel 1.16s infinite ease-in-out; }
+  [data-stroke=breaststroke] .is-swimming .sl-arm { animation:sl-sweep var(--cycle,1.16s) infinite ease-in-out; }
+  [data-stroke=breaststroke] .is-swimming .sl-kick { animation:sl-whip var(--cycle,1.16s) var(--kick-delay,0s) infinite ease-in-out; }
+  [data-stroke=breaststroke] .is-swimming .sl-shin { transform-origin:40px 4px; animation:sl-heel var(--cycle,1.16s) var(--kick-delay,0s) infinite ease-in-out; }
 }
 @keyframes sl-backstroke {
   0%,100% { transform:rotate(0); }

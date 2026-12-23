@@ -138,6 +138,28 @@ test('only assigned coaches draft, publication requires a lead, conflicts preser
   assert.equal(draft.history.length,1)
   await assert.rejects(call('head_coach',{...publish,kind:'technique',revision:0}),{status:400})
   assert.equal((await call('head_coach',{...publish,kind:'technique',revision:0,value:defaultTechniques})).liveRevision,1)
+
+  // Simulate an existing 1.0 publication. Opening history fills in the
+  // new controls but must leave the stored revision and race replays alone.
+  const old=rows[0].payload
+  old.breaststroke.pause=120
+  for(const settings of Object.values(old)){
+    for(const key of ['cadence','kickDelay','hipRoll','flyEvery','abdomenWave'])delete settings[key]
+  }
+  const vintage=structuredClone(old)
+  const {draft:restored,live,history}=await call('coach',{kind:'technique',action:'studio-open'})
+  assert.equal(validTechniques(restored),true)
+  assert.equal(restored.breaststroke.pause,120)
+  assert.equal(restored.butterfly.flyEvery,2)
+  assert.equal(restored.backstroke.hipRoll,100)
+  assert.deepEqual(restored,history[0].payload)
+  assert.deepEqual(restored,live)
+  assert.deepEqual(old,vintage)
+  await assert.rejects(call('coach',{...action,kind:'technique',revision:1,value:old}),{status:400})
+  restored.butterfly.flyEvery=3
+  const next=await call('coach',{...action,kind:'technique',revision:1,value:restored})
+  assert.equal(next.draft.butterfly.flyEvery,3)
+  assert.equal(next.live.butterfly.flyEvery,2)
 })
 
 test('KM, trials and ghosts replay their own published techniques, never a draft or a client revision',async t=>{

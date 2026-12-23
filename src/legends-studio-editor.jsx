@@ -1,4 +1,5 @@
 import React, { useContext, useEffect, useRef, useState } from 'react'
+import { techniqueDefaults } from '../shared/legends-technique.js'
 import { StudioContext } from './legends-studio-context.js'
 import { sendLegends } from './swim-legends.jsx'
 import './legends-studio-editor.css'
@@ -9,15 +10,21 @@ const same=(a,b)=>a===b||!!(a&&b&&typeof a==='object'&&typeof b==='object'&&
 export function useStudioEditor(kind,original){
   const {code,studio,publish,guard}=useContext(StudioContext)
   const [server,setServer]=useState(null)
-  const [changes,setChanges]=useState({past:[],value:studio?.[kind]?.value||original,future:[]})
+  // A published profile can predate the current controls. Fill new
+  // fields while the draft is loading, including the offline preview.
+  const [initial]=useState(()=>{
+    const saved=studio?.[kind]?.value||original
+    return kind==='technique'?techniqueDefaults(saved):saved
+  })
+  const [changes,setChanges]=useState({past:[],value:initial,future:[]})
   const [busy,setBusy]=useState(true)
   const [error,setError]=useState('')
   const [message,setMessage]=useState('')
   const ref=useRef(0)
   const last=useRef({})
   const {value,past,future}=changes
-  const dirty=!same(value,server?.draft||original)
-  const live=server?.live||studio?.[kind]?.value||original
+  const dirty=!same(value,server?.draft||initial)
+  const live=server?.live||initial
   const different=!same(value,live)
   const leave=()=>!busy&&(!dirty||window.confirm('Lämna utan att spara ändringarna?'))
   useEffect(()=>{

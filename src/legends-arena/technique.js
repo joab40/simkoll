@@ -33,15 +33,62 @@ export function strokeClock(cycles,profile,settings){
   return cycles+bias*Math.sin(Math.PI*cycles)**2
 }
 
-// Locate the breath marker on the unwarped scrubber in the coach preview.
-export function breathMarker(settings,profile){
-  const at=firstBreathClock(settings)
-  if(!profile?.skew)return at
-  let low=at-profile.skew,high=at+profile.skew
+// Locate a phase on the unwarped scrubber, including long glides.
+export const breathMarker=(settings,profile)=>phaseTime(firstBreathClock(settings),profile,settings)
+export function phaseTime(at,profile,settings){
+  if(!profile?.skew && profile?.glide==null)return at
+  const transform=profile.skew?strokeClock:breastClock
+  let low=at-.12,high=at+.12
   for(let i=0;i<20;i++){
     const mid=(low+high)/2
-    if(strokeClock(mid,profile,settings)<at)low=mid
+    if(transform(mid,profile,settings)<at)low=mid
     else high=mid
   }
   return (low+high)/2
+}
+
+// Frequency scales the animation clock, never the recorded splits.
+// The three target distances share the coach's adjustments.
+const rhythms={
+  breaststroke:[
+    {name:'Sprint',rate:.92,glide:-.16,hint:'Snabb insvepning, kompakt benspark och kort glid.'},
+    {name:'Kraft och rytm',rate:.82,glide:.09,hint:'Händerna går fram när fötterna trycker vattnet bakåt.'},
+    {name:'Långt glid',rate:.72,glide:.33,hint:'Avsluta bensparken med fötterna ihop och sträck ut före nästa grepp.'},
+  ],
+  backstroke:[
+    {name:'Snabb växling',rate:1.04,roll:.66,hint:'Snabb axelväxling och jämn sextakt under ett stilla huvud.'},
+    {name:'Jämn rotation',rate:.94,roll:.71,hint:'Följ axeln upp ur vattnet och lillfingret ned vid isättningen.'},
+    {name:'Långt grepp',rate:.86,roll:.76,hint:'Mer tid i greppet och en längre rotation genom axlar och höfter.'},
+  ],
+  butterfly:[
+    {name:'Explosiv',rate:.97,hint:'Snabbt tryck bakåt. Den andra kicken hjälper armarna ut ur vattnet.'},
+    {name:'Dubbelkick',rate:.88,hint:'En kick vid isättningen och en när händerna lämnar vattnet.'},
+    {name:'Lång våg',rate:.79,hint:'Börja i bröstryggen och följ vågen genom magen, höfterna och fötterna.'},
+  ],
+}
+export function strokeProfile(stroke,meters){
+  if(stroke==='freestyle')return freestyleProfile(meters)
+  return rhythms[stroke][meters<=50?0:meters<=100?1:2]
+}
+export const surfaceTempo=(base,profile,s)=>base*(profile.rate??1)*(s.cadence??100)/100
+export const surfaceStart=(avatar,stroke,afterTurn,s)=>s.glide+(stroke==='breaststroke'?2.8:breakoutTime(avatar,afterTurn))
+
+// A longer glide slows the hands near full extension, leaving more speed
+// for the insweep. Keep the cycle boundaries and monotonicity intact.
+const tau=2*Math.PI
+export function breastClock(time,profile,s){
+  return time-(profile.glide+(s.pause-100)*.012)*Math.sin(tau*time)/tau
+}
+export function surfaceBreath(stroke,clock,tempo,s){
+  const fly=stroke==='butterfly'
+  const center=fly?.435:.43
+  const delta=clock-center-s.breathAt*tempo
+  const index=Math.round(delta)
+  // Start butterfly with a low breakout. On two- and three-stroke
+  // patterns skip the first breath, including after a turn.
+  if(index<0 || (fly && (index+1)%s.flyEvery))return 0
+  const phase=delta-index
+  const span=phase<0?.225:fly?.235:.265
+  const amount=Math.max(0,1-Math.abs(phase)/span)
+  return amount*amount*(3-2*amount)
 }

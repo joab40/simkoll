@@ -1,5 +1,5 @@
 import { characterTraits } from '../legends-graphics/identity.js'
-import { breakoutTime, crawlBreath, freestyleProfile, pulloutTime, standardTechnique, strokeClock } from './technique.js'
+import { breastClock, crawlBreath, pulloutTime, standardTechnique, strokeClock, strokeProfile, surfaceBreath, surfaceStart, surfaceTempo } from './technique.js'
 import { swimRace, eventLabel, lengthsFor } from '../../shared/legends-km-engine.js'
 import { presets, initial, options, strokeName } from '../../shared/legends-player.js'
 
@@ -24,7 +24,11 @@ function swimmer(p,pool,count,strokes){
   const width=characterTraits(avatar).breadth*[1,1.02,.985,.975][p.model.build]*breadth
   const shoulder=.196*width*(1+.07*(p.build?.shoulders??0))
   const tempo=p.tempo??Math.max(.7,Math.min(1.12,.93*pool*strokes.length*60/p.total+.02*(p.lane%3)))
-  return {...timeline(p,pool,count,strokes),avatar,size,width,shoulder,tempo,start:0}
+  const meters=pool*strokes.length
+  // Individual medley contains four equal sections. Relay lanes have
+  // already been split into each athlete's own race.
+  const strokeMeters=strokes[0]===strokes.at(-1)?meters:meters/4
+  return {...timeline(p,pool,count,strokes),strokeMeters,avatar,size,width,shoulder,tempo,start:0}
 }
 
 // A team has one continuous clock. Each swimmer has their own local clock
@@ -280,10 +284,14 @@ export function motion(p,t){
     distance=p.pool-gap
   }
   if(back(stroke))roll*=1-ramp(flip,-1.68,-.87)*(flip<0?1:0)-ramp(done,.07,.87)
-  const tempo=p.tempo*({breaststroke:.69,butterfly:.82,backstroke:.9}[stroke]||1)
   const custom=p.technique??p.techniques?.[stroke]
   const settings=custom?{...standardTechnique,...custom}:standardTechnique
   const rad=Math.PI/180
+  // Raise the pelvis as the arms sweep overhead. Tilt the rib cage
+  // toward entry while the trailing legs are still clearing the water.
+  const arch=backStart?ramp(launch,.11,.39)*(1-ramp(launch,.47,.77)):0
+  y+=.105*arch
+  pitch-=.195*arch
   // Fade angle offsets out at the contact planes. Position along the
   // lane is determined exclusively by the original race clock.
   if(!i)pitch+=rad*settings.dive*ramp(launch,.48,.78)*(1-ramp(launch,.84,1.34))
@@ -294,39 +302,73 @@ export function motion(p,t){
   }
   const legacy=!!p.legacyMotion
   const crawl=stroke==='freestyle'&&!legacy
-  const profile=crawl?freestyleProfile(p.pool*p.strokes.length):null
+  const profile=legacy?null:strokeProfile(stroke,p.strokeMeters??p.pool*p.strokes.length)
+  const tempo=legacy?p.tempo*({breaststroke:.69,butterfly:.82,backstroke:.9}[stroke]||1):surfaceTempo(p.tempo,profile,settings)
   const breast=stroke==='breaststroke'&&!legacy
+  const fly=stroke==='butterfly'&&!legacy
   const glide=legacy?0:settings.glide
   const elapsed=since-glide
-  let clock=(elapsed-(breast?2.8:breakoutTime(p.avatar,i)))*tempo
-  if(breast)clock-=(settings.pause-100)*.002*Math.sin(2*Math.PI*clock)
+  const origin=surfaceStart(p.avatar,legacy?'freestyle':stroke,i,legacy?standardTechnique:settings)
+  const steadyClock=(since-origin)*tempo
   const swim=ramp(elapsed,breast?2.63:i?1.95:2.1,breast?3.04:i?2.75:2.98)*(1-ramp(-until,touch?-.69:-1.16,touch?-.21:-.71))
   // The chosen first side determines which arm breaks streamline first.
   const mirror=crawl && ((settings.first%2===1)!==(settings.side<0))
-  const steadyClock=clock
   const finishCrawl=crawl && last
   const gap=p.pool-distance
   const charge=finishCrawl?ramp(gap,5,4.35):0
   const runIn=finishCrawl?out+(5-(p.pool-into))*(since+until-out-2.8)/(into-from):0
   const extra=finishCrawl?sprintTime(runIn-until)*tempo:0
   const finishCycles=finishCrawl?sprintTime(runIn-.21)*tempo:0
-  const kickClock=steadyClock+extra
-  clock=mix(strokeClock(clock,profile,settings),steadyClock,charge)+extra
+  // Finish simultaneous strokes together. Ease the final cycle into
+  // extension so the hands, chest, breath and legs stay in phase.
+  const together=breast||fly
+  const left=until-.21
+  const lengthStart=i?p.marks[i-1]:p.reaction-(p.exchange?footRelease:0)
+  const predicted=(p.marks[i]-lengthStart-origin-.21)*tempo
+  const settle=together && touch?(Math.round(predicted)-predicted)*ramp(left,1.8,.05):0
+  const cycles=steadyClock+settle
+  const legCycles=cycles+extra-(legacy?0:settings.kickDelay*tempo)
+  const kickClock=breast?breastClock(legCycles,profile,settings):legCycles
+  const clock=breast?breastClock(cycles,profile,settings):
+    mix(strokeClock(cycles,profile,settings),cycles,charge)+extra
   const air=crawl?crawlBreath(clock,settings,profile.interval):null
   const breathingRoom=finishCrawl?ramp(gap,5,5.65):1
-  const breath=swim*(back(stroke)?0:crawl?air.amount*breathingRoom:stroke==='freestyle'?ramp(Math.cos((clock-.596)*Math.PI),.56,.98):
+  const breath=swim*(back(stroke)?0:crawl?air.amount*breathingRoom:together?surfaceBreath(stroke,clock,tempo,settings):stroke==='freestyle'?ramp(Math.cos((clock-.596)*Math.PI),.56,.98):
     ramp(Math.cos((clock-.4-settings.breathAt*tempo)*2*Math.PI),-.23,.94))
   const lateral=crawl?air.side*breath*settings.head*Math.PI/180:0
   const crawlRoll=crawl?(mirror?-1:1)*swim*profile.roll*settings.rotation/100*Math.cos((clock-.11)*2*Math.PI):0
-  if(crawl)roll+=crawlRoll
-  else if(stroke==='freestyle'||back(stroke))roll+=swim*.54*settings.rotation/100*Math.cos((clock-.12)*2*Math.PI)
+  // On the back the shoulder of the entering arm rolls down, while
+  // the other shoulder clears the surface for the straight recovery.
+  const rollingIn=back(stroke) && flip<0?ramp(flip,-1.75,-1.36):0
+  const backRoll=back(stroke)&&!legacy?-(1-rollingIn)*swim*profile.roll*settings.rotation/100*Math.cos((clock-.12)*2*Math.PI):0
+  if(legacy&&(stroke==='freestyle'||back(stroke)))roll+=swim*.54*settings.rotation/100*Math.cos((clock-.12)*2*Math.PI)
+  else roll+=crawlRoll+backRoll
   // Crawl rolls around the spine. Only the simultaneous strokes rise
   // to breathe. Gliding longer delays the ascent, never the finish.
-  const lift=crawl?0:breath
-  y+=swim*((stroke==='butterfly'&&!legacy?0:.013*Math.sin(clock*4*Math.PI))+.066*lift)
+  // Move the chest with an early or late breath so that the chin
+  // still clears the water at the peak of inhalation.
+  const insweep=breast?swim*ramp(Math.cos((clock-.42-settings.breathAt*tempo*.72)*2*Math.PI),-.32,.995):0
+  const exit=fly?swim*ramp(Math.cos((clock-.48)*2*Math.PI),-.36,.995):0
+  // Drive the chest up during the pull, then travel forward into a flat
+  // line. An unbreathed butterfly cycle still clears both shoulders.
+  if(!together)y+=swim*.013*Math.sin(clock*4*Math.PI)
+  else y+=.033*insweep+.024*exit+.016*breath
+  if(legacy)y+=.066*breath
   y-=glide*.36*ramp(since,1.3,2.4)*(1-ramp(elapsed,2.5,3.35))
   y+=swim*settings.hips/100
-  pitch+=swim*(.041+(profile?.incline??0))+.084*lift
+  pitch+=swim*(.041+(profile?.incline??0))
+  if(legacy)pitch+=.084*breath
+  if(breast)pitch+=.20*insweep-.046*swim
+  if(fly){
+    // Let the shoulders skim ahead while the legs follow their own wave.
+    const chestRise=exit+(1-exit)*breath
+    pitch+=.064*chestRise+.10*breath-.07*swim
+    y+=.024*chestRise+.034*breath
+  }
+  if(back(stroke)&&!legacy){
+    pitch-=.062*swim
+    y+=.037*swim
+  }
   const pullout=breast?elapsed-pulloutTime(i,settings):undefined
   // Wait for the feet to leave the wall, including the longer open turn.
   const kickoff=!i ? 1.02 : openTurn&&!legacy ? openTurnRelease : .46
@@ -343,7 +385,7 @@ export function motion(p,t){
   const curl=legacy?0:ramp(flip,-.79,-.49)*(1-ramp(flip,-.35,-.14))*settings.tuck/100
   return {settings,exchange:p.exchange,x:returning?p.pool-distance:distance,y,z:p.z,pitch,roll,set,fold,launch,flip,done,
     returning,swim,breath,clock,steadyClock,kickClock,profile,charge,finishCycles,tempo,dolphin,pulse,
-    lateral,crawlRoll,curl,pullout,legacy,mirror,dir,stroke,backStart,wall,until,since,
+    lateral,crawlRoll,backRoll,rollingIn,arch,curl,pullout,legacy,mirror,dir,stroke,backStart,wall,until,since,
     distance,gap,openTurn,touch,index:i,previous:p.strokes[i-1]}
 }
 
@@ -354,5 +396,5 @@ export function techniqueSwimmer(avatar,stroke,look,distance=50){
   if(stroke==='freestyle' && distance===50)return look?swimmer({...example,model:{...look,position:1}},25,8,example.strokes):example
   const race={stroke,distance,relay:false}
   const timing=swimRace(race,25,[example],()=>.5)
-  return swimmer({...example,...timing,tempo:distance===50?example.tempo:undefined,model:look?{...look,position:1}:example.model},25,8,lengthsFor(race,25))
+  return swimmer({...example,...timing,tempo:undefined,model:look?{...look,position:1}:example.model},25,8,lengthsFor(race,25))
 }

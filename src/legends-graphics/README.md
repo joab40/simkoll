@@ -51,12 +51,19 @@ Både jämförelsen i par och Alla fem delar bildruta, hastighet och träningspr
 Grafiklabbet samlar prototyperna för Nova, Leo och David. Varje prototyp
 laddas först när den öppnas och dess val stannar i förhandsvisningen.
 
-## Simteknikstudion
+## Simteknikstudion 2.0
 
-Välj en grundfigur och ett simsätt för att granska 50 m i en 25-metersbassäng.
-Välj Avatarstudion för att använda tränarens lokala utseenden. Jämför visar
-utkastet och klubbens publicerade rörelse vid samma tidpunkt med samma kamera. Pausa och stega
-1/60 sekund i taget. Använd Leder för att kontrollera händer och väggkontakt.
+Välj en grundfigur, ett simsätt och 50, 100 eller 200 m i kortbana. För frisim
+finns även 400 m. Avatarstudion använder tränarens lokala utseenden.
+Jämför visar klubbens publicerade rörelse eller en annan distansrytm
+vid samma tidpunkt med samma kamera. Klicka på en fas under Simcykel,
+stega 1/60 sekund i taget eller spela i 10 % hastighet. Leder visar
+väggkontakt och Spår följer hand, fot, höft och axel under en cykel.
+
+Distansen väljer en grundrytm. I medley används delsträckans längd.
+Simfrekvens och övriga reglage justerar alla distanser för ett simsätt.
+Äldre sparade versioner får grundvärden för nya reglage när de öppnas.
+Originalet i historiken ligger kvar oförändrat.
 
 `legends-arena/technique-scene.js` använder arenans figur och skelett.
 I `shared/legends-technique.js` finns reglagen och deras gränser. SQL 193

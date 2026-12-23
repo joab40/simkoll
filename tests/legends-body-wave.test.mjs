@@ -70,6 +70,8 @@ test('surface butterfly has two separately tunable kicks, breaststroke one under
   assert.notEqual(sample(.62,{kickTwo:130}).thigh,second.thigh)
   near(sample(.12,{wave:70}).chest,first.chest*.7)
   near(sample(.12,{hipWave:130}).hip,first.hip*1.3)
+  near(sample(.12,{abdomenWave:70}).abdomen,first.abdomen*.7)
+  near(sample(.12,{abdomenWave:70}).chest,first.chest)
   for(const stroke of ['breaststroke','freestyle','backstroke']){
     assert.equal(skeleton(techniqueSwimmer(2,stroke),6).wave,null)
   }

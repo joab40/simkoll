@@ -414,7 +414,11 @@ export function makeAthlete(scene,p,mobile=false){
       const {shoulder,elbow,wrist,hand}=arm
       palmOrigin.copy(wrist).addScaledVector(hand,.19*(1-parts.hands))
       moveArm(shoulder,elbow,palmOrigin,Z)
-      palm.position.copy(palmOrigin);palm.quaternion.setFromUnitVectors(X,hand)
+      palm.position.copy(palmOrigin)
+      if(arm.twist){
+        // Keep the hand frame continuous as the arm passes the hip (-X).
+        palm.rotation.set(arm.twist,-Math.asin(T.MathUtils.clamp(hand.z,-1,1)),Math.atan2(hand.y,hand.x),'ZYX')
+      }else palm.quaternion.setFromUnitVectors(X,hand)
       const {hip,knee,ankle,foot}=leg
       moveLeg(hip,knee,ankle,Z);suit(hip,knee,ankle,Z);stripe(hip,knee,ankle,Z)
       seam.position.copy(hip);seam.quaternion.setFromUnitVectors(X,knee.clone().sub(hip).normalize())

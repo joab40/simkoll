@@ -16,24 +16,28 @@ export function bodyWave(m){
 
   // Two waves per arm cycle. Preserve the coach's independent settings
   // for trunk motion, hip amplitude and the two kicks.
-  const beat=2*cycle*clock+Math.PI
-  const power=mix(s.kickOne,s.kickTwo,.5-.5*Math.cos(cycle*(clock-.12)))/100
+  // Chest press follows entry, while the two downbeats complete near
+  // entry and hand exit. Delay only the legs when the timing is edited.
+  const beat=2*cycle*(clock-.02)
+  const kickTime=clock-s.kickDelay*m.tempo
+  const legBeat=2*cycle*(kickTime-.02)
+  const power=mix(s.kickOne,s.kickTwo,.5-.5*Math.cos(cycle*(kickTime-.12)))/100
   const phase=single?pullout*11:pulse
   const strength=single||dolphin
-  function displacement(delay,amplitude,control){
+  function displacement(delay,amplitude,control,phaseAngle=beat){
     const onset=ramp(phase,delay,delay+1.15)
-    return -amplitude*(strength*onset*Math.sin(phase-delay)+fly*control*Math.sin(beat-delay))
+    return -amplitude*(strength*onset*Math.sin(phase-delay)+fly*control*Math.sin(phaseAngle-delay))
   }
   const chest=displacement(0,.042,s.wave/100)
-  const abdomen=displacement(1,.052,(s.wave+s.hipWave)/200)
+  const abdomen=displacement(1,.052,(s.wave+s.hipWave)*s.abdomenWave/20000)
   const hip=displacement(2,.066,s.hipWave/100)
   const drive=strength*ramp(phase,3.1,4.25)
-  const knee=displacement(3.1,.105,power)-.046*(drive+fly*power)
+  const knee=displacement(3.1,.105,power,legBeat)-.046*(drive+fly*power)
   // The heel trails the thigh on the downbeat. A one-way knee hinge
   // avoids bending the joint backwards when both legs straighten.
-  const bend=.26*(drive*(1-Math.sin(phase-5.15))+fly*power*(1-Math.sin(beat-5.15)))
+  const bend=.26*(drive*(1-Math.sin(phase-5.15))+fly*power*(1-Math.sin(legBeat-5.15)))
   const thigh=Math.asin((hip-knee)/.456)
-  const ankle=displacement(5.8,.115,power)
+  const ankle=displacement(5.8,.115,power,legBeat)
   return {hip,abdomen,chest,neck:chest*.24,thigh,calf:thigh-bend,ankle}
 }
 
