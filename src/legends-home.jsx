@@ -24,6 +24,7 @@ function Rewards({now,balances,recordId,lastRewards,nickname,go}){
   const highlights=[]
   if(changes?.points)highlights.push('+'+number(changes.points)+' poäng i Min nivå → +'+number(changes.points)+' mynt')
   if(changes?.gifts)highlights.push('+'+number(changes.gifts)+' mynt från tränaren')
+  if(changes?.giftEnergy)highlights.push('+'+number(changes.giftEnergy)+' energi från tränaren')
   if(changes?.training)highlights.push('+'+number(changes.training)+' energi från dina pass')
   if(changes?.xp)highlights.push('+'+number(changes.xp)+' XP')
   const celebrate=refund>0 || (first ? Boolean(coins||available||now.xp) : highlights.length>0)
@@ -50,7 +51,7 @@ function Rewards({now,balances,recordId,lastRewards,nickname,go}){
   const count=(value,delta)=>animate ? value-Math.ceil(Math.min(value,delta)*(1-fraction)) : value
   const xp=count(now.xp,first?now.xp%xpPerLevel:changes.xp)
   const currentCoins=count(coins,first?coins:changes.points+changes.gifts+(refund||0))
-  const currentEnergy=count(available,first?available:changes.training)
+  const currentEnergy=count(available,first?available:changes.training+(changes.giftEnergy||0))
   const level=1+Math.floor(xp/xpPerLevel)
   return <>
     <Balances {...{now,balances,go,level,xp,currentCoins,currentEnergy}}/>

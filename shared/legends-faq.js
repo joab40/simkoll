@@ -8,7 +8,7 @@ export const legendsTrainingFaq = [
   },
   {
     question: 'Hur får jag energi?',
-    answer: 'Registrera genomförda pass i Simkoll. Dina aktiva mål väger lika och ger tillsammans högst 100 energi i veckan. Med 4 av 4 simpass och 1 av 2 styrkepass har du nått 75 % i snitt och får 75 energi. Du väljer fritt vilka övningar du använder energin till.',
+    answer: 'Registrera genomförda pass i Simkoll. Dina aktiva mål väger lika och ger tillsammans högst 100 energi i veckan. Med 4 av 4 simpass och 1 av 2 styrkepass har du nått 75 % i snitt och får 75 energi. Tränaren kan ge extra energi i spelet. Den ger XP först när du använder den.',
   },
   {
     question: 'Vad är Gainz?',

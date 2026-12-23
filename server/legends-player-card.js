@@ -1,0 +1,73 @@
+import { isDeepStrictEqual } from 'node:util'
+import { careerProgress } from '../src/legends-graphics/development.js'
+import { raceSkills } from '../shared/legends-km-engine.js'
+import { reviewPlayerEdit } from '../shared/legends-player-card.js'
+import { pooled } from '../shared/legends-training.js'
+import { trainingContext } from './legends-training.js'
+import { careerFilter } from './legends-player.js'
+import { supabaseRequest } from './supabase.js'
+import { writeAuditLog } from './audit.js'
+
+function check(ok,message='Spelet har ändrats. Hämta spelarkortet igen.',status=409){
+  if(!ok)throw Object.assign(new Error(message),{status})
+}
+
+// Only a single, opted-in club member may be inspected. Never expose the
+// diary, weekly goals, Min nivå, shop history, game ID or private test races.
+export async function coachPlayerCard(request,profileId,group,member,coachAccountId,trainingGroup){
+  const {action,confirmed,snapshot,changes}=request.body||{}
+  const editing=request.method==='POST'
+  check(typeof member==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(member),'Välj en avatar.',400)
+  if(editing)check(action==='adjust-player'&&confirmed===true&&snapshot?.member===member&&snapshot?.profileId===profileId,
+    'Granska och bekräfta rätt spelare.',400)
+  const path='swim_legends_players?profile_id=eq.'+profileId+'&club_group=eq.'+group+'&club_key=eq.'+member
+  const read=await supabaseRequest(path+'&select=club_key,club_group,club_stats,revision,nickname,training_revision,training_state,training_since,balance_cutover')
+  check(read.ok,'Kunde inte hämta spelarkortet.',503)
+  const [player]=await read.json()
+  check(player?.club_key===member&&player.club_group===group,'Avataren finns inte längre i gruppens klubbrum.',403)
+  const {training_state:state,training_revision:trainingRevision,revision,nickname}=player
+  if(editing)check(snapshot.revision===revision&&snapshot.trainingRevision===trainingRevision)
+  // Use the profile's actual group label for diary links, including legacy names.
+  const {development}=await trainingContext(profileId,trainingGroup,player,{development:true,balances:true})
+  check(development.balances,'Kunde inte läsa spelsaldot. Försök igen.',503)
+  const {coins,energy}=development.balances
+  const {level,xp,gainz,scores}=careerProgress(development.now)
+  const skills=Object.fromEntries(scores.map(s=>[s.id,{label:s.label,trained:Math.round(s.earned??s.progress),offset:s.adjustment||0}]))
+  const card={member,profileId,group,nickname,trainingRevision,revision,level,xp,gainz,coins,energy,skills}
+  if(!editing)return {card}
+  // Real-world activity can change the calculated balances independently
+  // of the game's revision. Never confirm a different preview.
+  check(isDeepStrictEqual(card,snapshot))
+  const review=reviewPlayerEdit(card,changes)
+  check(review?.edits.length,'Kontrollera spelvärdena och försök igen.',400)
+  const next={...state}
+  if(changes.coins)next.giftCoins=(state.giftCoins||0)+changes.coins
+  if(changes.energy){
+    next.reserve={shared:pooled(state.reserve)+changes.energy}
+    next.giftEnergy=(state.giftEnergy||0)+changes.energy
+  }
+  check([next.giftCoins??0,next.giftEnergy??0,pooled(next.reserve)].every(Number.isSafeInteger),'Kontrollera spelarens saldo.')
+  if(state.round)next.round={...state.round,beforeGrant:state.round.beforeGrant??trainingRevision}
+  const patch={training_state:next,training_revision:trainingRevision+1,updated_at:new Date().toISOString()}
+  let guard=path+careerFilter(state.gameId)+'&revision=eq.'+revision+'&training_revision=eq.'+trainingRevision
+  if(Object.keys(changes.skills).length){
+    const offsets=Object.fromEntries(Object.entries(review.next.skills).filter(([,s])=>s.offset).map(([id,s])=>[id,s.offset]))
+    if(Object.keys(offsets).length)next.skillAdjustments=offsets
+    else delete next.skillAdjustments
+    // Future races use the new values immediately. Keep visibility and
+    // appearance intact, including a concurrent change to growth sharing.
+    const stats=player.club_stats
+    guard+='&club_stats='+(stats?'eq.'+encodeURIComponent(JSON.stringify(stats)):'is.null')
+    const progress=careerProgress({...development.now,skillAdjustments:offsets})
+    patch.club_stats={...stats,level,skills:raceSkills(progress)}
+  }
+  const saved=await supabaseRequest(guard+'&select=club_key',{
+    method:'PATCH',headers:{Prefer:'return=representation'},body:JSON.stringify(patch),
+  })
+  check(saved.ok,'Kunde inte bekräfta ändringen. Hämta spelarkortet igen.',503)
+  const rows=await saved.json()
+  check(rows.length===1&&rows[0].club_key===member)
+  await writeAuditLog(request,{eventType:'swim_legends_adjustment',role:'coach',profileId,
+    details:{coachAccountId,coins:changes.coins,energy:changes.energy,skills:changes.skills,revision:trainingRevision+1}})
+  return {card:{...review.next,trainingRevision:trainingRevision+1}}
+}

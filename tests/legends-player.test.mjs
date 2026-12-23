@@ -138,6 +138,14 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
         trial_revision:0,trial_state:{},club_key:crypto.randomUUID()})
     } else {
       assert.equal(url.searchParams.get('profile_id'),'eq.'+profile)
+      if(url.searchParams.has('club_group')){
+        if(url.searchParams.get('club_group')!=='eq.'+current?.club_group||
+          url.searchParams.get('club_key')!=='eq.'+current?.club_key)return Response.json([])
+        if(options.method==='PATCH'){
+          if(url.searchParams.get('revision')!=='eq.'+current.revision)return Response.json([])
+          if(data.club_stats&&url.searchParams.get('club_stats')!==(current.club_stats?'eq.'+JSON.stringify(current.club_stats):'is.null'))return Response.json([])
+        }
+      }
       if(gameFilter || ['PATCH','DELETE'].includes(options.method)){
         const key=current?.training_state.gameId
         if(gameFilter!==(key?'eq.'+key:'is.null'))return Response.json([])
@@ -396,6 +404,84 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
     const updated=(await manage(a)).data.tester
     assert.equal((await manage(a,{action:'reset-player',confirmed:true,snapshot:updated})).code,200)
     assert.equal((await manage(a,grant)).code,409)
+  })
+
+  await t.test('Coach player cards require a current membership, guard changes and preserve organic progress',async()=>{
+    currentGameId=undefined
+    const player=(await call(create)).data.player
+    currentGameId=player.gameId
+    const row=rows.get(a)
+    const member=row.club_key
+    const card=async(body,code=coach,extra={})=>{
+      const result={setHeader(){},status(s){this.code=s;return this},json(data){this.data=data}}
+      await handler({method:body?'POST':'GET',headers:{'x-simkoll-code':code},query:{legends:'true',tester:a,member,group:'junior',...extra},body},result)
+      return result
+    }
+    assert.equal((await card()).code,403)
+    row.club_group='junior'
+    row.club_stats={level:1,skills:{start:0}}
+    granted=false
+    assert.equal((await card(null,assistant)).code,403)
+    assert.equal((await card(null,'swim')).code,403)
+    assert.equal((await card(null,coach,{member:b})).code,403)
+    assert.equal((await card(null,coach,{group:'other'})).code,400)
+    assert.equal((await card(null,coach,{member:'x&role=admin'})).code,400)
+    invites=[b]
+    assert.equal((await card()).code,403)
+    invites=[a]
+    granted=true
+    const original=structuredClone(row)
+    const opened=await card(null,assistant)
+    assert.equal(opened.code,200,JSON.stringify(opened.data))
+    const first=opened.data.card
+    assert.deepEqual(rows.get(a),original)
+    assert.deepEqual([first.coins,first.energy,first.gainz],[1000,36,0])
+    assert.equal(Object.keys(first.skills).length,6)
+    assert.doesNotMatch(JSON.stringify(first),/training_state|gameId|trial_state|personal_details|sessions|areas|points|outfits|played|real|week/)
+    const started=await call({action:'round-start',mode:'rope',tier:0,limit:25,revision:0})
+    const snapshot=(await card()).data.card
+    const apply={action:'adjust-player',confirmed:true,snapshot,changes:{coins:150,energy:50,skills:{start:86,power:59}}}
+    assert.equal((await card({...apply,snapshot:first})).code,409)
+    assert.equal((await card({...apply,confirmed:false})).code,400)
+    assert.equal((await card({...apply,snapshot:{...snapshot,coins:42}})).code,409)
+    assert.equal((await card(apply,'swim')).code,403)
+    assert.equal((await call(apply)).code,403)
+    for(const bad of [{coins:10001},{energy:-5},{coins:'10'},{energy:0.5},{energy:101},{skills:{xp:10}},
+      {skills:{start:101}},{skills:{power:-1}},{skills:{start:'0'}},{skills:{constructor:1}},{model:initial},
+      {coins:0,energy:0,skills:{}}]){
+      assert.equal((await card({...apply,changes:{...apply.changes,...bad}})).code,400)
+    }
+    const results=await Promise.all([card(apply),card(apply)])
+    assert.deepEqual(results.map(r=>r.code).sort(),[200,409])
+    const saved=results.find(r=>r.code===200).data.card
+    assert.deepEqual((await card()).data.card,saved)
+    assert.deepEqual([saved.energy,saved.coins,saved.xp,saved.gainz],[86,1150,first.xp,0])
+    const changed=rows.get(a)
+    assert.deepEqual(changed.model,player.model)
+    assert.equal(changed.club_stats.skills.start,86)
+    assert.equal(changed.club_stats.skills.power,59)
+    assert.equal(changed.club_stats.growth,undefined)
+    assert.equal(audits.at(-1).event_type,'swim_legends_adjustment')
+    assert.equal(audits.at(-1).details.energy,50)
+    const balances=await home()
+    assert.deepEqual(balances,{points:1000,coins:1150,gifts:150,energy:86,earned:36,reserve:50,giftEnergy:50})
+    changed.training_state.round.start-=20000
+    const finished=await call({action:'round-end',roundId:started.data.roundId,moves:Array(10).fill(1094),revision:1})
+    assert.equal(finished.code,200)
+    const after=(await card()).data.card
+    assert.deepEqual([after.energy,after.gainz,after.xp],[61,25,first.xp+15])
+    const remove={...apply,snapshot:after,changes:{coins:0,energy:0,skills:{start:null,power:null}}}
+    rows.get(a).club_group=null
+    assert.equal((await card(remove)).code,403)
+    rows.get(a).club_group='junior'
+    const restored=(await card(remove)).data.card
+    assert.equal(restored.skills.start.offset,0)
+    assert.equal(rows.get(a).club_stats.skills.start,restored.skills.start.trained)
+    assert.equal(rows.get(a).training_state.skillAdjustments,undefined)
+    assert.equal(restored.gainz,after.gainz)
+    assert.deepEqual((await card()).data.card,restored)
+    const reset={action:'reset-player',confirmed:true,snapshot:(await manage(a)).data.tester}
+    assert.equal((await manage(a,reset)).code,200)
   })
 
   await t.test('A swimmer can choose, reload and change a specialty without losing milestones',async()=>{

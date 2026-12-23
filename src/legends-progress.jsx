@@ -103,20 +103,27 @@ function Compare({player,show,now,previous,period,toggle}){
 }
 
 function Skills({now,previous,period}){
+  const changed=now.scores.filter(s=>s.adjustment)
   return <div className="lp-skills">
     <div className="lp-heading"><h3>Egenskaper</h3><span>{periods[period]}</span></div>
-    {now.scores.map(({id,label,value,progress},i)=>{
+    {now.scores.map(({id,label,value,progress,earned=progress},i)=>{
       const before=previous.scores[i].value
-      const increased=progress>previous.scores[i].progress+1e-8 && value<100
+      const trained=Math.round(earned)
+      const increased=earned>previous.scores[i].progress+1e-8 && trained<100
       return <div className="lp-stat" key={id} data-skill={id}>
         <Icon id={id}/><span>{label}</span>
         <div className="lp-track" role="meter" aria-label={label} aria-valuenow={value} aria-valuemin={0} aria-valuemax={100}>
           <div style={{width:value+'%'}}/><i style={{width:before+'%'}}/>
         </div>
-        <b>{value}</b><small>{value>before?'+'+(value-before):increased?
+        <b>{value}</b><small>{trained>before?'+'+(trained-before):increased?
           <span title="Närmare nästa poäng">↗<span className="lp-sr"> Närmare nästa poäng</span></span>:'–'}</small>
       </div>
     })}
+    {changed.length>0&&<div>
+      <p>Tränarens justeringar i spelet</p>
+      <b>{changed.map(s=>s.label+' '+(s.adjustment>0?'+':'')+s.adjustment).join(' · ')}</b>
+      <p>Förändringen längst till höger visar bara det du har tränat ihop.</p>
+    </div>}
   </div>
 }
 

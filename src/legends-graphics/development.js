@@ -37,7 +37,7 @@ const quantity=n=>clamp(n,Number.MAX_SAFE_INTEGER)
 // One progression curve for the personal career and the coach's sandbox.
 // Each completed pass provides base credit. Energy spent in a game directs
 // further development to the exercise actually played, including gear bonuses.
-export function careerProgress({real={},played={},gearBonus=0}={}, {grow=true,effects={}}={}){
+export function careerProgress({real={},played={},gearBonus=0,skillAdjustments={}}={}, {grow=true,effects={}}={}){
   const points={},visual={},gainz={},experience={}
   let training=0,game=0
   for(const [id,{mix}] of Object.entries(disciplines)){
@@ -57,8 +57,10 @@ export function careerProgress({real={},played={},gearBonus=0}={}, {grow=true,ef
   }
   const scores=Object.entries(skills).map(([id,{label,weights}])=>{
     const dose=Object.entries(weights).reduce((sum,[key,weight])=>sum+experience[key]*weight,0)
-    const progress=100*curve(dose/4200)
-    return {id,label,value:Math.round(progress),progress}
+    const earned=100*curve(dose/4200)
+    const adjustment=skillAdjustments[id]||0
+    const progress=clamp(earned+adjustment,100)
+    return {id,label,value:Math.round(progress),progress,...(adjustment&&{earned,adjustment})}
   })
   // Map turns and core work to the leg and trunk contours. Slow the
   // existing Gainz curve down to career scale, independently of scores.

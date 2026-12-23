@@ -148,17 +148,11 @@ async function settleOnOpen(path,player){
   return latest
 }
 
-export async function legendsTraining(profileId,trainingGroup,body,gameFilter) {
+// Build the same read-only game view for the home screen and an authorised
+// coach card. Opening a coach card must never settle a player's shop refund.
+export async function trainingContext(profileId,trainingGroup,player,{development,balances}) {
   const mine='profile_id=eq.'+encodeURIComponent(profileId)
-  const path='swim_legends_players?'+mine+gameFilter
-  const fitting=['gear','equip'].includes(body.action) && !body.remove && body.wearRevision!==undefined && wearable(product(body.product))
-  const development=body.action==='development'
-  let player=await readPlayer(path,fitting)
-  if(body.action==='center'||(development && body.home===true))player=await settleOnOpen(path,player)
   const {training_revision:revision, training_state:stored}=player
-  if(fitting && (player.revision!==body.wearRevision || !validPlayerModel(player.model))) {
-    fail('Avataren har ändrats. Öppna spelet igen innan du provar utrustningen.',409)
-  }
   const since=development?player.training_since:stored.week||player.training_since
   const today=stockholmDate(),group=trainingGroupId(trainingGroup)
   const goals=mine+'&start_date=lte.'+today+'&or=(end_date.is.null,end_date.gte.'+since+')&order=start_date.desc,created_at.desc,id.desc'
@@ -168,7 +162,7 @@ export async function legendsTraining(profileId,trainingGroup,body,gameFilter) {
     rows('season_swim_goals?'+goals+'&select=start_date,end_date,active,target_sessions_per_week'),
     rows('cross_training_goals?'+goals+'&select=start_date,end_date,strength_sessions_per_week,dryland_sessions_per_week'),
     group?rows('planning_week_types?group_id=eq.'+encodeURIComponent(group)+'&week_start=gte.'+since+'&week_start=lte.'+today+'&week_type=eq.rest&select=week_start&order=week_start.asc'):[],
-    development ? (body.home===true ? rewardTotals([profileId]).catch(()=>null) : null) : rewardTotals([profileId]),
+    development ? (balances ? rewardTotals([profileId]).catch(()=>null) : null) : rewardTotals([profileId]),
   ])
   const inputs={today,since,state:stored,sessions,swim,cross,rests,cutover:player.balance_cutover}
   if(development){
@@ -183,8 +177,22 @@ export async function legendsTraining(profileId,trainingGroup,body,gameFilter) {
     }
     return {development:history}
   }
-  const context=trainingWeeks(inputs)
-  const {next,...response}=trainingAction({...context,points:totals[profileId],revision},body,Date.now(),randomUUID())
+  return {...trainingWeeks(inputs),points:totals[profileId],revision}
+}
+
+export async function legendsTraining(profileId,trainingGroup,body,gameFilter) {
+  const path='swim_legends_players?profile_id=eq.'+encodeURIComponent(profileId)+gameFilter
+  const fitting=['gear','equip'].includes(body.action) && !body.remove && body.wearRevision!==undefined && wearable(product(body.product))
+  const development=body.action==='development'
+  let player=await readPlayer(path,fitting)
+  if(body.action==='center'||(development && body.home===true))player=await settleOnOpen(path,player)
+  const revision=player.training_revision
+  if(fitting && (player.revision!==body.wearRevision || !validPlayerModel(player.model))) {
+    fail('Avataren har ändrats. Öppna spelet igen innan du provar utrustningen.',409)
+  }
+  const context=await trainingContext(profileId,trainingGroup,player,{development,balances:body.home===true})
+  if(development)return context
+  const {next,...response}=trainingAction(context,body,Date.now(),randomUUID())
   if(next){
     // Charge, equip and dress the swimmer in one conditional write. A concurrent
     // avatar edit or purchase invalidates the entire operation, including the cost.

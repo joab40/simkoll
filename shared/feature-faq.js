@@ -125,6 +125,13 @@ export const FEATURE_FAQ = [
     'Medley ger 0,20 sekunders bonus på din sträcka i medleylagkappen. Du börjar med ryggsim. Lagkamraterna simmar bröstsim, fjärilsim och frisim i den ordningen. Vid startträning ger medley 0,10 sekunders bonus i alla fyra simsätten.',
     'Bonusen gäller bara i spelet. Den påverkar varken dina tider eller dina poäng i Simkoll.',
   ] },
+  { id:'swim-legends-player-card', section:'games', question:'Vad kan tränaren ändra på mitt spelarkort i Swim Legends?', answer:[
+    'När du går med i Klubbrummet kan tränaren se din avatar, nivå, XP, Gainz, spelmynt, energi och dina sex egenskaper. Du väljer själv hur avataren ser ut.',
+    'Tränaren kan ge spelmynt och energi eller justera egenskaperna. Du ser justeringarna under Min utveckling. Din egen träning fortsätter att räknas och tidigare lopp behåller sina tider.',
+  ], coachAnswer:[
+    'Öppna Swim Legends → Spelare & lag. Sök på namn, avatar eller lag. Du kan också välja Lagkappslag och öppna ett spelarkort direkt från en sträcka. Använd Lagbyggaren för att ändra uppställningen.',
+    'Välj Justera spelvärden. Ange extra mynt eller energi eller dra i reglagen för egenskaperna. Granska värdena före och efter och välj Bekräfta och spara. Återgå till tränade värden tar bort justeringarna av egenskaperna och behåller spelarens framsteg.',
+  ] },
   { id:'swim-legends-reset', section:'games', question:'Hur börjar jag om i Swim Legends Test?', answer:[
     'Be en tränare med behörighet till Swim Legends att nollställa ditt spel. Nästa gång du öppnar spelet skapar du en ny simmare. Vill du bara byta utseende kan du själv välja Ändra min simmare och behålla dina framsteg.',
     'Din avatar, dina uppdrag, rekord, köp, Gainz och sparad energi tas bort permanent. Din Simkoll-profil, din träning och dina nivåpoäng finns kvar. Det nya spelet räknar spelmynt från Min nivå och energi från den aktuella veckans genomförda pass.',

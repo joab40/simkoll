@@ -15,10 +15,10 @@ import './legends-club.css'
 
 const Championships=deferredPanel(()=>import('./legends-km.jsx'),'Hämtar klubbmästerskap…')
 
-const date=d=>new Date(d+'T12:00Z').toLocaleDateString('sv-SE',{day:'numeric',month:'short',timeZone:'Europe/Stockholm'})
-const practiceId='@demo'
+export const date=d=>new Date(d+'T12:00Z').toLocaleDateString('sv-SE',{day:'numeric',month:'short',timeZone:'Europe/Stockholm'})
+export const practiceId='@demo'
 const empty={}
-const weekLabel=['Förra veckan','Denna vecka','Nästa vecka']
+export const weekLabel=['Förra veckan','Denna vecka','Nästa vecka']
 
 // Render a single still per visible member, with the same hands and proportions
 // as the studio. Don't retain a full animation rig for every club member.
@@ -49,9 +49,10 @@ export function Figure({person}){
   </span>
 }
 
-function Slot({person,me,detail,onClick,selected,emptyLabel,leg,displayName}){
+function Slot({person,me,detail,onClick,selected,emptyLabel,leg,displayName,dialog}){
   const Element=onClick?'button':'div'
-  return <Element className={'lc-person'+(me?' lc-me':'')} {...(onClick&&{type:'button',onClick,'aria-pressed':selected})}>
+  return <Element className={'lc-person'+(me?' lc-me':'')} {...(onClick&&{type:'button',onClick,
+    'aria-pressed':dialog?undefined:selected,'aria-haspopup':dialog?'dialog':undefined})}>
     {leg!=null&&<span className="lc-number">{leg+1}</span>}
     {person?<Figure person={person}/>:<span className="lc-figure lc-blank">{onClick?'＋':'–'}</span>}
     {selected&&<span className="lc-check" aria-hidden="true">✓</span>}
@@ -84,7 +85,7 @@ function defaultDraft(data){
   return {event:'freestyle',teams:distribute(data.people,Array.from({length:count},(_,i)=>newTeam(i)),data.week)}
 }
 
-export function Lineups({data,draft,edit,coach,profiles,send,busy,practice,km=false,teamLimit=maxTeams,teamMin=1,lockedTeams=false}){
+export function Lineups({data,draft,edit,coach,profiles,send,busy,practice,km=false,teamLimit=maxTeams,teamMin=1,lockedTeams=false,inspect}){
   const {board,people,me,offset,week}=data
   const editing=Boolean(draft)
   const {teams,event,splits=empty,started=[]}=draft||board||{teams:[]}
@@ -96,7 +97,7 @@ export function Lineups({data,draft,edit,coach,profiles,send,busy,practice,km=fa
   const names=new Map(profiles.map(p=>[p.id,p.displayName||p.username]))
   const taken=new Set(teams.flatMap(t=>t.ids))
   const reserves=people.filter(p=>!taken.has(p.id))
-  const canSub=coach&&!editing&&offset>=0&&board?.published&&reserves.length>0&&teams.some(t=>t.ids.some(id=>!started.includes(id)))
+  const canSub=coach&&!inspect&&!editing&&offset>=0&&board?.published&&reserves.length>0&&teams.some(t=>t.ids.some(id=>!started.includes(id)))
   const publishError=editing&&lineupProblem(teams,people,true)
   const draftError=editing&&lineupProblem(teams,people,false)
   const mine=me&&placement(teams,me)
@@ -129,12 +130,14 @@ export function Lineups({data,draft,edit,coach,profiles,send,busy,practice,km=fa
     const person=members.get(id)
     const reserved=team==null
     const interactive=editing || swap&&!started.includes(id)
-    const detail=reserved?'Nivå '+person.level:splits[id]?relayTime(splits[id]):
+    const detail=reserved?'Nivå '+person.level:inspect?<>
+      {strokeName(strokeForLeg(event,leg))}{splits[id]&&<><br/>{relayTime(splits[id])}</>}
+    </>:splits[id]?relayTime(splits[id]):
       (event==='medley'?strokeName(strokeForLeg(event,leg)):'Sträcka '+(leg+1))
     return <Slot key={reserved?id:leg} leg={leg} person={person} detail={detail} me={Boolean(me&&id===me)}
       emptyLabel={id?'Utgått':'Ledig'} displayName={coach&&names.get(person?.profileId)}
       selected={selected?.team===team&&selected?.leg===leg&&selected?.id===id}
-      onClick={interactive?()=>choose({id,team,leg}):null}/>
+      dialog={Boolean(inspect)} onClick={inspect&&person?()=>inspect(person):interactive?()=>choose({id,team,leg}):null}/>
   }
   function save(action){
     if(action==='club-publish' && draft.simulated && !practice && !window.confirm('Publicera det simulerade resultatet? Veckans lagkapp låses och simmarna kan inte köra egna sträckor.'))return
@@ -181,7 +184,8 @@ export function Lineups({data,draft,edit,coach,profiles,send,busy,practice,km=fa
           <svg viewBox="0 0 32 30" fill="currentColor" aria-hidden="true"><path d={badges[team.crest]}/></svg>
           <h3>{team.name||'Lag '+(index+1)}{mine?.team===index&&<small>Mitt lag</small>}</h3>
           {editing?!lockedTeams&&<button type="button" aria-expanded={styling===index} onClick={()=>style(styling===index?null:index)}>
-            {styling===index?'Klar':'Namn & stil'}</button>:<strong>{count} / 4 i mål</strong>}
+            {styling===index?'Klar':'Namn & stil'}</button>:<strong>{inspect&&count===4?relayTime(team.ids.reduce((sum,id)=>sum+splits[id],0)):
+            inspect&&!board.published?team.ids.filter(id=>members.has(id)).length+' / 4 platser':count+' / 4 i mål'}</strong>}
         </div>
         {editing&&styling===index&&<TeamStyle team={team} update={teamStyle}/>}
         <div className="lc-lineup">{team.ids.map((id,leg)=>slot(id,index,leg))}</div>
@@ -204,7 +208,7 @@ export function Lineups({data,draft,edit,coach,profiles,send,busy,practice,km=fa
       </div>
     </div>}
     {editing&&preview&&!publishError&&<FinishBoard key={JSON.stringify(draft)} board={practiceRace(teams,event,people,null,week)} people={members} demo/>}
-    {!editing&&board&&<FinishBoard key={week+board.revision} board={board} people={members} past={offset<0} demo={practice}/>}
+    {!editing&&board&&!inspect&&<FinishBoard key={week+board.revision} board={board} people={members} past={offset<0} demo={practice}/>}
   </>
 }
 
@@ -443,7 +447,7 @@ function ClubWeek({coach,practice,player,level,initialTab,save,showGrowth,guard,
     {data&&relay&&!joined&&<div className="lc-entry lc-join">
       <div>
         <h3>Simma med {data.group}</h3>
-        <p>Gruppen och tränarna ser din avatar, ditt smeknamn, din spelnivå och dina speltider i lagkapp och KM. Din träningsdagbok är privat.</p>
+        <p>Gruppen och tränarna ser din avatar, ditt smeknamn, din spelnivå och dina speltider i lagkapp och KM. Tränarna ser även XP, Gainz, mynt, energi och egenskaper. De kan ge spelmynt och energi eller justera egenskaper. Din träningsdagbok och dina testlopp är privata.</p>
         <p>I KM och Lagkappsserien visas din tävlingsstil. Andra grupper i samma KM ser tiderna utan ditt namn och din avatar. Tränare med tillgång till kalendern kan provsimma dina grenval. Du kan lämna Klubbrummet när du vill.</p>
       </div>
       <button type="button" className="sc-primary" disabled={busy} onClick={()=>send({action:'club-join',groupId:data.groupId})}>Gå med i Klubbrummet →</button>
@@ -467,6 +471,7 @@ function ClubWeek({coach,practice,player,level,initialTab,save,showGrowth,guard,
           coach={coach} draft={draft} edit={next=>{setDraft(next);setDirty(true);setNote('')}} busy={busy} practice={practice} send={send}/>
       </fieldset>}
       {!coach&&!practice&&<details><summary>Min synlighet i klubben</summary>
+        <p>Tränare med tillgång till Swim Legends kan se XP, Gainz, mynt, energi och egenskaper på ditt spelarkort. De kan ge spelmynt och energi eller justera egenskaper. Bara du ändrar utseendet.</p>
         <p>Gruppen ser din klubbstil, ditt smeknamn, din nivå och dina speltider. I KM och Lagkappsserien visas din tävlingsstil. Om du lämnar döljs avataren och namnet. Redan simmade tider finns kvar i resultaten.</p>
         <button type="button" disabled={busy} onClick={()=>window.confirm('Lämna Klubbrummet? Din avatar finns kvar i spelet.')&&send({action:'club-leave'})}>Lämna Klubbrummet</button>
       </details>}
@@ -480,9 +485,9 @@ function ClubWeek({coach,practice,player,level,initialTab,save,showGrowth,guard,
   </div>
 }
 
-export default function ClubRoom({coach=false,groups=[],profiles=[],...props}){
-  const [chosen,setGroup]=useState('')
-  const [offset,setOffset]=useState(0)
+export default function ClubRoom({coach=false,groups=[],profiles=[],initialGroup='',initialOffset=0,...props}){
+  const [chosen,setGroup]=useState(initialGroup)
+  const [offset,setOffset]=useState(initialOffset)
   const group=chosen===practiceId||groups.some(([id])=>id===chosen)?chosen:groups[0]?.[0]||''
   const practice=coach?group===practiceId:!props.save
   function changeGroup(allow){

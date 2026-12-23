@@ -80,6 +80,7 @@ export function trainingView(state,week,points,revision) {
   const gifts=state.giftCoins||0
   return { revision, week:state.week, areas:week, energy, reserve, earned, gearBonus:state.gearBonus||0,
     owned, coins:Math.max(0,points+gifts-(state.cost||0)), points, gifts,
+    ...(state.giftEnergy && {giftEnergy:state.giftEnergy}),
     ...(state.shopRefund && {shopRefund:state.shopRefund}),
     bests:state.bests||{}, gainz:state.gainz||{}, records:state.records||{}, kits:state.kits||{}, extras:state.extras||{} }
 }
@@ -88,7 +89,8 @@ export function trainingView(state,week,points,revision) {
 // and coach grants stay separate so a purchase cannot hide a new reward.
 export function homeBalances(center) {
   const {points,coins,energy,earned,reserve,gifts}=center
-  return {points,coins,energy,earned,reserve,gifts,...(center.shopRefund && {shopRefund:center.shopRefund})}
+  return {points,coins,energy,earned,reserve,gifts,...(center.giftEnergy && {giftEnergy:center.giftEnergy}),
+    ...(center.shopRefund && {shopRefund:center.shopRefund})}
 }
 
 // Same transitions for the local coach demo and the server. No balances, rewards,

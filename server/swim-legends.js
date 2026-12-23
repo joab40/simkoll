@@ -2,6 +2,7 @@ import { claimInvite, personalInvites, readInvite, swimmerInvite } from './legen
 import { queueCategoryPush } from './web-push.js'
 import { supabaseRequest } from './supabase.js'
 import { careerFilter, coachBetaPlayer, legendsPlayer } from './legends-player.js'
+import { coachPlayerCard } from './legends-player-card.js'
 import { legendsClub } from './legends-club.js'
 import { championships } from './legends-km.js'
 import { getSessionProfile } from './profile-auth.js'
@@ -60,6 +61,7 @@ async function validateSwimmers(ids, setting, requiredGroup = null) {
   check(Array.isArray(ids) && ids.length && ids.every(id => typeof id === 'string' &&
     /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id)), 'Välj minst en simmare.')
   const selected = [...new Set(ids)]
+  const trainingGroups = new Map()
   const groups = await db('training_groups?active=eq.true&select=id')
   const active = new Set(groups.map(group => group.id))
   // Keep the ID filter within the URL limit even for a large selection.
@@ -70,8 +72,9 @@ async function validateSwimmers(ids, setting, requiredGroup = null) {
       (!requiredGroup || trainingGroupId(row.training_group) === requiredGroup) &&
       (!row.training_group || active.has(trainingGroupId(row.training_group)))).map(row => row.id))
     check(batch.every(id => eligible.has(id)), 'Någon vald simmare kan inte delta. Uppdatera sidan och kontrollera urvalet.')
+    for (const row of rows) trainingGroups.set(row.id, row.training_group)
   }
-  return selected
+  return { selected, trainingGroups }
 }
 
 async function coach(request, setting, betaGroupId, betaProfileIds) {
@@ -96,6 +99,12 @@ async function coach(request, setting, betaGroupId, betaProfileIds) {
   if (request.query.tester !== undefined) {
     const id = request.query.tester
     check(betaGroupId || betaProfileIds.includes(id), 'Simmaren ingår inte i betatestet.', 403)
+    if(request.query.member!==undefined){
+      const {group,member}=request.query
+      check(typeof group==='string'&&trainingGroupId(group)===group&&(!betaGroupId||betaGroupId===group),'Kontrollera spelarens grupp.',403)
+      const {trainingGroups}=await validateSwimmers([id],setting,group)
+      return coachPlayerCard(request,id,group,member,actor.sub,trainingGroups.get(id))
+    }
     await validateSwimmers([id], setting, betaGroupId)
     const result = await coachBetaPlayer(request, id)
     if (result.added) {
@@ -114,7 +123,7 @@ async function coach(request, setting, betaGroupId, betaProfileIds) {
       check(typeof groupId === 'string' && trainingGroupId(groupId) === groupId &&
         moduleAllowsGroup(setting, groupId) && await activeGroup(groupId), 'Välj en aktiv grupp som har Swim Legends.')
     }
-    const selected = profileIds === undefined ? [] : await validateSwimmers(profileIds, setting)
+    const selected = profileIds === undefined ? [] : (await validateSwimmers(profileIds, setting)).selected
     const saved = await supabaseRequest('app_settings?on_conflict=setting_key', {
       method:'POST', headers:{ Prefer:'resolution=merge-duplicates,return=minimal' },
       body:JSON.stringify({setting_key:'swim_legends_beta',setting_value:{groupId, profileIds:selected},updated_at:new Date().toISOString()}),
@@ -244,7 +253,7 @@ export async function swimLegends(request, role) {
   check(['GET','POST'].includes(request.method), 'Metoden stöds inte.', 405)
   check(role === 'coach' || role === 'swimmer', 'Logga in för att fortsätta.', 403)
   if (request.query.club !== undefined) check(role==='coach' && request.query.tester===undefined,'Endast tränare kan bygga lag.',403)
-  if (request.query.tester !== undefined || ['reset-player','add-coins'].includes(request.body?.action)) {
+  if (request.query.tester !== undefined || request.query.member !== undefined || ['reset-player','add-coins','adjust-player'].includes(request.body?.action)) {
     check(role === 'coach' && request.query.tester !== undefined, 'Endast behöriga tränare kan hantera betaspelare.', 403)
   }
   if (request.query.player !== undefined) check(role === 'swimmer', 'Logga in med din simmarprofil.', 403)

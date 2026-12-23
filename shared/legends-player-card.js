@@ -1,0 +1,27 @@
+import { validCoinGrant } from './swim-legends.js'
+
+export const energyGrantLimit=100
+export const skillValue=({trained,offset})=>Math.min(100,Math.max(0,trained+offset))
+
+// Each edit targets an absolute game value. Store only its difference from
+// the earned score, so future training still counts. Null removes an offset
+// even when the displayed value has reached the edge of the scale.
+export function reviewPlayerEdit(card,changes){
+  const object=value=>value && typeof value==='object' && !Array.isArray(value)
+  if(!object(changes)||Object.keys(changes).some(k=>!['coins','energy','skills'].includes(k)))return null
+  const {coins,energy,skills}=changes
+  if((coins!==0&&!validCoinGrant(coins))||!Number.isInteger(energy)||energy<0||energy>energyGrantLimit||!object(skills))return null
+  const next={...card,coins:card.coins+coins,energy:card.energy+energy,skills:{...card.skills}}
+  const edits=[]
+  if(coins)edits.push({name:'Spelmynt',before:card.coins,after:next.coins})
+  if(energy)edits.push({name:'Energi',before:card.energy,after:next.energy})
+  for(const [id,value] of Object.entries(skills)){
+    if(!Object.hasOwn(card.skills,id)||!(value===null||Number.isInteger(value)&&value>=0&&value<=100))return null
+    const skill=card.skills[id]
+    const offset=value===null?0:value-skill.trained
+    if(offset===skill.offset)continue
+    next.skills[id]={...skill,offset}
+    edits.push({name:skill.label,before:skillValue(skill),after:skillValue(next.skills[id]),reset:offset===0})
+  }
+  return {next,edits}
+}

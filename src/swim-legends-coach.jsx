@@ -17,6 +17,7 @@ const BalanceStudio = deferredPanel(() => import('./legends-balance.jsx'), 'Häm
 const ArenaStudio = deferredPanel(() => import('./legends-arena.jsx'), 'Hämtar Arenastudion…')
 const Championships = deferredPanel(() => import('./legends-km.jsx'), 'Hämtar Tävlingscentralen…')
 const ClubBuilder = deferredPanel(() => import('./legends-club.jsx'), 'Hämtar lagbyggaren…')
+const PlayerDesk = deferredPanel(() => import('./legends-players.jsx'), 'Hämtar spelare och lag…')
 const NovaPrototype = deferredPanel(() => import('./legends-nova.jsx'), 'Hämtar Nova…')
 
 async function compress(file) {
@@ -362,6 +363,13 @@ function BetaSettings({ code, eligible, profiles, setting, saved, onSaved, disab
 const example = { description: LEGENDS_INTRO, images:[], groupIds:[] }
 export default function SwimLegendsCoach({ code, groups, profiles = [], setting, accountId }) {
   const [view, setView] = useState('poll')
+  const [destination,setDestination]=useState({})
+  function navigate(id,options={}){
+    if(['club','km'].includes(view)&&id!==view&&clubGuard.current?.()===false)return
+    if(id==='studio')setVisited(true)
+    setDestination(options)
+    setView(id)
+  }
   const [balanceDraft, setBalanceDraft] = useState(null)
   const clubGuard=useRef(null)
   const [visited, setVisited] = useState(false)
@@ -438,6 +446,8 @@ export default function SwimLegendsCoach({ code, groups, profiles = [], setting,
     finally { setBusy('') }
   }
 
+  const clubGroups=eligible.filter(([id])=>beta.betaGroupId ? id===beta.betaGroupId :
+    profiles.some(p=>trainingGroupId(p.trainingGroup)===id && beta.betaProfileIds?.includes(p.id)))
   const betaStatus = beta.betaProfileIds?.length ? 'Betatest · ' + beta.betaProfileIds.length + ' simmare'
     : beta.betaGroupId ? 'Testgrupp · ' + (eligible.find(([id]) => id === beta.betaGroupId)?.[1] || 'Ej tillgänglig')
     : 'Endast tränarvy'
@@ -446,12 +456,8 @@ export default function SwimLegendsCoach({ code, groups, profiles = [], setting,
       {['info','nova','leo','david','animation','development','balance','arena'].includes(view) ? <b>Endast tränarvy</b> : saved && <b>{view !== 'poll' ? betaStatus : saved.published ? 'Publicerad' : 'Dold för simmarna'}</b>}
     </div>
     <div className="sl-mode" role="group" aria-label="Välj vy i Swim Legends">
-      {Object.entries({poll:'Omröstning', info:'Info', club:'Lagbyggaren', km:'Tävlingar', arena:'Arenastudio', studio:'Avatarstudio', animation:'Animationsstudio', development:'Utvecklingsstudio', balance:'Balansstudio', nova:'Nova · Prototyp', leo:'Leo · Prototyp', david:'David · Prototyp', game:'Swim Legends Test', settings:'Inställningar'}).map(([id,label]) =>
-        <button key={id} type="button" aria-pressed={view===id} onClick={() => {
-          if (['club','km'].includes(view) && id!==view && clubGuard.current?.()===false) return
-          if (id==='studio') setVisited(true)
-          setView(id)
-        }}>{label}</button>)}
+      {Object.entries({poll:'Omröstning', info:'Info', players:'Spelare & lag', club:'Lagbyggaren', km:'Tävlingar', arena:'Arenastudio', studio:'Avatarstudio', animation:'Animationsstudio', development:'Utvecklingsstudio', balance:'Balansstudio', nova:'Nova · Prototyp', leo:'Leo · Prototyp', david:'David · Prototyp', game:'Swim Legends Test', settings:'Inställningar'}).map(([id,label]) =>
+        <button key={id} type="button" aria-pressed={view===id} onClick={()=>navigate(id)}>{label}</button>)}
     </div>
     {view==='info' && <LegendsInfo />}
     <div hidden={view!=='settings'}>
@@ -468,10 +474,11 @@ export default function SwimLegendsCoach({ code, groups, profiles = [], setting,
     {view==='development' && <DevelopmentStudio key={accountId} accountId={accountId} />}
     {view==='balance' && <BalanceStudio draft={balanceDraft} onChange={setBalanceDraft} />}
     {view==='arena' && <ArenaStudio />}
-    {view==='km' && <Championships key={accountId} coach guard={clubGuard} code={code} profiles={profiles}/>}
+    {view==='players' && (saved?<PlayerDesk key={accountId} code={code} groups={clubGroups} profiles={profiles} navigate={navigate}/>:
+      <p role="status">{busy||error} {!busy&&<button type="button" className="text-button" onClick={()=>load()}>Försök igen</button>}</p>)}
+    {view==='km' && <Championships key={accountId} coach guard={clubGuard} code={code} profiles={profiles} seriesOnly={destination.series}/>}
     {view==='club' && <ClubBuilder key={accountId} guard={clubGuard} coach code={code} profiles={profiles}
-      groups={eligible.filter(([id])=>beta.betaGroupId ? id===beta.betaGroupId :
-        profiles.some(p=>trainingGroupId(p.trainingGroup)===id && beta.betaProfileIds?.includes(p.id)))}/>}
+      groups={clubGroups} initialGroup={destination.group} initialOffset={destination.offset}/>}
     {view==='game' && <LegendsCareer key={accountId} accountId={accountId} />}
     <div className="legends-columns" hidden={view!=='poll'}>
       <div>
