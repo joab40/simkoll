@@ -1,5 +1,6 @@
 import React,{useEffect,useLayoutEffect,useRef,useState} from 'react'
 import { buildScene } from './legends-arena/scene.js'
+import { mountViewport } from './legends-arena/viewport.js'
 import { phaseAt, lengthAt } from './legends-arena/race.js'
 import { trialRace } from './legends-arena/trial.js'
 import { eventLabel, kmTime } from '../shared/legends-km-engine.js'
@@ -29,21 +30,15 @@ export default function TrialArena({attempt,person,complete,leave}){
   },[camera,simple])
   useEffect(()=>{
     const node=canvas.current
-    let fallback=false
-    const draw=()=>{if(!fallback)engine.current?.render(clock.current,view.current,0)}
-    function lost(){fallback=true;run(false);setSimple(true)}
-    const observer=new ResizeObserver(draw)
-    node.addEventListener('webglcontextlost',lost)
-    try{
-      engine.current=buildScene(node,draw,race,[])
-      observer.observe(node)
-      draw()
-    }catch{lost()}
+    const viewport=mountViewport(node,draw=>buildScene(node,draw,race,[]),()=>{
+      run(false)
+      setSimple(true)
+    })
+    engine.current=viewport
+    viewport.render(clock.current,view.current)
     setReady(true)
     return ()=>{
-      observer.disconnect()
-      node.removeEventListener('webglcontextlost',lost)
-      engine.current?.dispose()
+      viewport.dispose()
       engine.current=null
     }
   },[race])
@@ -54,11 +49,8 @@ export default function TrialArena({attempt,person,complete,leave}){
     function tick(now){
       const t=Math.max(clock.current,(now-wall.current)/1000)
       const dt=(t-clock.current)*1000
+      if(!simple&&!engine.current?.render(t,view.current,dt))return
       clock.current=t
-      if(!simple){
-        try{engine.current.render(t,view.current,dt)}
-        catch{run(false);setSimple(true);return}
-      }
       show(t)
       if(t>=me.finish+.65){
         finished.current=true

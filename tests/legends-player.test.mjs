@@ -67,6 +67,7 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
   const assistant=createCoachToken({id:b,role:'coach'})
   let granted=false, currentGameId, group='junior'
   let enabled=true,active=true,invites=[a,b],betaGroup=null,unavailable=false,accesses=0
+  const playerReads=[]
   let profile=a,testProfile=false,terms=true
   const {stockholmDate}=await import('../server/profile-auth.js')
   const {planningMonday}=await import('../shared/weekly-planning.js')
@@ -127,6 +128,7 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
     }
     assert.equal(table,'swim_legends_players')
     accesses++
+    if(!options.method||options.method==='GET')playerReads.push(url.searchParams.get('select'))
     if(unavailable)return Response.json({code:'42P01'},{status:404})
     const data=options.body && JSON.parse(options.body)
     const current=rows.get(profile)
@@ -269,12 +271,16 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
     assert.equal((await call(open,b)).code,403)
     assert.equal((await call({...open,gameId:b})).code,409)
     const page=(await call(open)).data
+    assert.equal(playerReads.at(-1),'club_key,trial_revision,trial_state')
     assert.equal(page.book.km[key].best.total,3150)
     assert.doesNotMatch(JSON.stringify(page),/another-swimmer|club_key|profile_id/)
     const start={action:'trial-start',revision:page.revision,avatarRevision:expected.revision,
       stroke:'freestyle',distance:50,pool:25}
     assert.equal((await call({...start,avatarRevision:1})).code,409)
+    const before=playerReads.length
     const attempts=await Promise.all([call(start),call(start)])
+    assert.equal(playerReads.length-before,2)
+    for(const fields of playerReads.slice(before))assert.match(fields,/\btraining_state\b/)
     assert.deepEqual(attempts.map(r=>r.code).sort(),[200,409])
     const {active,revision}=attempts.find(r=>r.code===200).data
     assert.equal(active.ghost.total,3150)

@@ -1,7 +1,3 @@
-.gear-links { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px }
-.sc-game .sc-dashboard .gear-links .tc-enter { justify-content:center; font-size:clamp(14px,1.56cqw,17px); padding:10px 4px; gap:7px }
-.sc-game .sc-dashboard .gear-links .gear-enter { background:linear-gradient(125deg,#513678,#302056); border-color:#c49bff }
-.gear-links .gear-enter svg { fill:none; color:#e7c2ff }
 .tc button.gear-open { width:100%; justify-content:space-between; gap:12px; text-align:left; font-size:17px; padding:13px 18px; border-color:#9673ed; background:linear-gradient(110deg,#3b326b,#142b52) }
 .tc .gear-open span { color:#e1caff; font-size:14px; text-align:right }
 .gear-equipped-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px }
@@ -135,8 +131,6 @@
   .gear-actions { justify-content:center }
   .tc button.gear-open { font-size:15px; padding:11px 12px }
   .tc .gear-open span { font-size:12px }
-  .gear-links { gap:6px }
-  .sc-game .sc-dashboard .gear-links .tc-enter { font-size:13px; flex-direction:column; gap:4px; padding:9px 1px }
 }
 @container career (max-width:375px) {
   .tc .gear-kinds button,.gear-variants small { font-size:10px }

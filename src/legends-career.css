@@ -64,6 +64,26 @@
   .sc-game button:not(:disabled):hover { filter: brightness(1.17); }
 }
 .sc-game button:active:not(:disabled) { transform: translateY(2px); }
+.sc-game .sc-dashboard .tc-enter {
+  border:1px solid #65f6ee; background:linear-gradient(115deg,#075786,#056982 70%,#073e61);
+  justify-content:flex-start; font-size:17px; font-weight:850; min-height:54px; padding:10px 20px;
+  box-shadow:inset 0 0 20px #12f6ff26,0 6px 16px #01102966;
+}
+.tc-enter svg { color:var(--gold); fill:currentColor }
+.tc-enter span { margin-left:auto; font-size:23px; color:var(--cyan) }
+.sc-game .sc-dashboard .tc-enter.sa-enter,.sc-game .tc .gear-open.sa-enter {
+  color:white; background:linear-gradient(112deg,#12316e 5%,#075d94 64%,#06718d);
+  border:1px solid #5aefff; box-shadow:inset 0 1px #b0faff52,0 6px 24px #0003;
+}
+.sc-dashboard .sa-enter svg { fill:none; color:var(--cyan) }
+.gear-links { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px }
+.sc-game .sc-dashboard .gear-links .tc-enter { justify-content:center; font-size:clamp(14px,1.56cqw,17px); padding:10px 4px; gap:7px }
+.sc-game .sc-dashboard .gear-links .gear-enter { background:linear-gradient(125deg,#513678,#302056); border-color:#c49bff }
+.gear-links .gear-enter svg { fill:none; color:#e7c2ff }
+@container career (max-width:570px) {
+  .gear-links { gap:6px }
+  .sc-game .sc-dashboard .gear-links .tc-enter { font-size:13px; flex-direction:column; gap:4px; padding:9px 1px }
+}
 .sc-game .sc-dashboard .pb-links button.tc-enter {
   justify-content:center; background:linear-gradient(112deg,#123973,#134e80);
   color:#f7fdff; border-color:#64cbff; padding:9px;

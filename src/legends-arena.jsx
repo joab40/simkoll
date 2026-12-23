@@ -8,6 +8,7 @@ import { strokeName } from '../shared/legends-player.js'
 import { Illustration } from './legends-illustration.jsx'
 import { intro, duel, studio, relayExample, raceFromHeat, phaseAt, lengthAt, cameraSwimmer, legAt, exchangeAt, chaptersFor, laneTime } from './legends-arena/race.js'
 import { buildScene } from './legends-arena/scene.js'
+import { mountViewport } from './legends-arena/viewport.js'
 import { Presentation, TeamPicker } from './legends-relay-intro.jsx'
 import RelayReview from './legends-relay-review.jsx'
 import './legends-arena.css'
@@ -235,29 +236,18 @@ function Player({race,initialLane='tv',onFollow,autoplay=false,bookmark}) {
   },[bookmark,poster])
 
   useEffect(()=>{
-    let active=true
     const node=canvas.current
-    function fail(){
-      if(active){ setFailed(true);setPlaying(false) }
-    }
-    function redraw(){
-      if(active)engine.current?.render(frame.current.time,frame.current.camera,0)
-    }
     function hide(){ if(document.hidden)setPlaying(false) }
-    const observer=new ResizeObserver(redraw)
-    node.addEventListener('webglcontextlost',fail)
+    const viewport=mountViewport(node,draw=>buildScene(node,draw,race,markers.current),()=>{
+      setPlaying(false)
+      setFailed(true)
+    })
+    engine.current=viewport
+    viewport.render(frame.current.time,frame.current.camera)
     document.addEventListener('visibilitychange',hide)
-    try{
-      engine.current=buildScene(node,redraw,race,markers.current)
-      observer.observe(node)
-      redraw()
-    }catch{ fail() }
     return ()=>{
-      active=false
-      observer.disconnect()
-      node.removeEventListener('webglcontextlost',fail)
       document.removeEventListener('visibilitychange',hide)
-      engine.current?.dispose()
+      viewport.dispose()
       engine.current=null
     }
   },[retry,race])
@@ -269,8 +259,8 @@ function Player({race,initialLane='tv',onFollow,autoplay=false,bookmark}) {
       const dt=previous===undefined?0:now-previous
       previous=now
       const t=Math.min(end,frame.current.time+speed*dt/1000)
+      if(!engine.current?.render(t,frame.current.camera,dt))return
       frame.current.time=t
-      engine.current.render(t,frame.current.camera,dt)
       setTime(t)
       if(t>=end)setPlaying(false)
       else id=requestAnimationFrame(tick)
@@ -284,7 +274,7 @@ function Player({race,initialLane='tv',onFollow,autoplay=false,bookmark}) {
     setPlaying(play)
     setTime(t)
     frame.current.time=t
-    engine.current.render(t,frame.current.camera,0)
+    engine.current?.render(t,frame.current.camera)
   }
   function togglePlay(){
     if(poster||time>=end)seek(from,true)
@@ -294,7 +284,7 @@ function Player({race,initialLane='tv',onFollow,autoplay=false,bookmark}) {
     frame.current.camera=id
     setCamera(id)
     if(typeof id==='number')onFollow?.(id)
-    engine.current.render(frame.current.time,id,0)
+    engine.current?.render(frame.current.time,id)
   }
 
   const follow=cameraSwimmer(race,camera,time)

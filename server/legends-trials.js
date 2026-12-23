@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { analyticsRows } from './analytics-rows.js'
 import { supabaseRequest } from './supabase.js'
 import { stockholmDate } from './profile-auth.js'
-import { legendsTraining } from './legends-training.js'
+import { trainingContext } from './legends-training.js'
 import { careerProgress } from '../src/legends-graphics/development.js'
 import { beginTrial, competitionBook, finishTrial } from '../shared/legends-trials.js'
 
@@ -22,12 +22,14 @@ async function competitions(key){
 
 export async function legendsTrials(profileId,group,body,gameFilter){
   const path='swim_legends_players?profile_id=eq.'+encodeURIComponent(profileId)+gameFilter
-  const read=await supabaseRequest(path+'&select=club_key,trial_revision,trial_state,model,revision,training_revision')
+  const {action}=body
+  // Compute the swimmer and the conditional write from the same player snapshot.
+  const startFields=action==='trial-start'?',model,revision,training_revision,training_state,training_since,balance_cutover':''
+  const read=await supabaseRequest(path+'&select=club_key,trial_revision,trial_state'+startFields)
   check(read.ok,'Kunde inte öppna Mina PB. Kontrollera SQL 192.',503)
   const [player]=await read.json()
   check(player)
   const {trial_state:state,trial_revision:revision,club_key:key}=player
-  const {action}=body
   if(action==='trial-open')return {book:{tests:state.tests||{},km:await competitions(key)},revision}
   if(action==='trial-finish'&&state.last&&state.last.id===body.id)
     return {result:state.last.result,tests:state.tests,revision}
@@ -36,7 +38,7 @@ export async function legendsTrials(profileId,group,body,gameFilter){
   if(action==='trial-start'){
     check(body.avatarRevision===player.revision,'Avataren har ändrats. Öppna spelet igen.')
     const [km,{development}]=await Promise.all([competitions(key),
-      legendsTraining(profileId,group,{action:'development'},gameFilter)])
+      trainingContext(profileId,group,player,{development:true,balances:false})])
     const progress=careerProgress(development.now)
     const active=beginTrial(body,player.model,progress,{tests:state.tests,km},randomUUID(),Date.now())
     next={...state,active}

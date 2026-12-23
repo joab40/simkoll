@@ -1,10 +1,3 @@
-.sc-game .sc-dashboard .tc-enter {
-  border:1px solid #65f6ee; background:linear-gradient(115deg,#075786,#056982 70%,#073e61);
-  justify-content:flex-start; font-size:17px; font-weight:850; min-height:54px; padding:10px 20px;
-  box-shadow:inset 0 0 20px #12f6ff26,0 6px 16px #01102966;
-}
-.tc-enter svg { color:var(--gold); fill:currentColor }
-.tc-enter span { margin-left:auto; font-size:23px; color:var(--cyan) }
 .sc-game :is(.sc-screen-center,.sc-screen-shop,.sc-screen-academy) {
   background:linear-gradient(130deg,#061631fa 5%,#032a4cdd 65%,#04152bee), var(--arena) center/cover;
   align-content:start; grid-template-columns:minmax(0,1fr);

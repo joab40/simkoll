@@ -1,10 +1,8 @@
 import * as T from 'three'
 import standUrl from './grandstand.jpg'
+import { randomSequence } from './procedural.js'
 
 const pi=Math.PI
-export function randomSequence(seed){
-  return ()=>((seed=(1664525*seed+1013904223)>>>0)/4294967296)
-}
 function canvas(w,h,paint){
   const el=document.createElement('canvas')
   el.width=w;el.height=h

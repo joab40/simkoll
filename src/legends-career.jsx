@@ -12,10 +12,10 @@ import { favoriteBonus, medleyPracticeBonus, relayTime } from './legends-relay.j
 import './legends-career.css'
 import MyProgress, { useCareerProgress } from './legends-progress.jsx'
 import HomeOverview from './legends-home.jsx'
-import TrainingCenter from './legends-training.jsx'
 import { demoPlayerKey, readDemoTraining } from './legends-demo.js'
 import { deferredPanel } from './deferred-panel.jsx'
 
+const TrainingCenter=deferredPanel(()=>import('./legends-training.jsx'),'Öppnar träningen…')
 const ClubRoom=deferredPanel(()=>import('./legends-club.jsx'),'Hämtar Klubbrummet…')
 const Trials=deferredPanel(()=>import('./legends-trials.jsx'),'Öppnar Mina PB…')
 

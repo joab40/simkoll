@@ -39,12 +39,17 @@ function group(parent){
   parent.add(g)
   return g
 }
-function ellipsoid(parent,mat,radii,center,rotation=[0,0,0]){
-  const o=mesh(parent,new T.SphereGeometry(1,24,16),mat)
-  o.scale.set(...radii)
-  o.position.set(...center)
-  o.rotation.set(...rotation)
-  return o
+// One immutable mesh geometry for all the eyes, hair and fingertips of
+// this swimmer. Transforms and materials stay independent.
+function ellipsoids(){
+  const sphere=new T.SphereGeometry(1,24,16)
+  return (parent,mat,radii,center,rotation=[0,0,0])=>{
+    const o=mesh(parent,sphere,mat)
+    o.scale.set(...radii)
+    o.position.set(...center)
+    o.rotation.set(...rotation)
+    return o
+  }
 }
 function curve(parent,mat,r,points){
   const path=new T.CatmullRomCurve3(points.map(x=>vec(...x)))
@@ -122,7 +127,7 @@ function cap(parent,id){
 }
 // Tied or swept hair when a swimmer chooses no cap. Keep the volume
 // close to the skull so the outline clears the arms in streamline.
-function hairstyle(head,model){
+function hairstyle(head,model,ellipsoid){
   const [shadow,color,shine]=hair[model.hairColor]
   const base=material(shadow),locks=material(color,0x493438)
   ellipsoid(head,base,[.091,.108,.099],[.049,.012,0])
@@ -138,7 +143,7 @@ function hairstyle(head,model){
     ellipsoid(head,material(shine),[.044,.012,.046],[.078,.075,0])
   }
 }
-function face(parent,model,skin,shade){
+function face(parent,model,skin,shade,ellipsoid){
   const head=group(parent)
   head.scale.set(1.14,1.12,[1.06,1.12,1.08,1.09,1.16][model.avatar])
   const rim=material(0x071325),glass=material(0xffffff,0xcceeff),seal=material(0x9facbc)
@@ -163,7 +168,7 @@ function face(parent,model,skin,shade){
     if(c<-.58)v.y-=.008*Math.sin((c+1)*pi/.42)
   })
   if(model.cap)cap(head,model.cap)
-  else hairstyle(head,model)
+  else hairstyle(head,model,ellipsoid)
   for(const s of [-1,1]){
     ellipsoid(head,skin,[.03,.021,.013],[-.039,.014,s*.086],[0,0,.2])
     ellipsoid(head,shade,[.018,.011,.005],[-.04,.011,s*.096])
@@ -201,24 +206,39 @@ function face(parent,model,skin,shade){
 // plane for the wrist and the five fingers even in full streamline.
 function limb(parent,mat,rows,width){
   const update=surface(parent,mat,rows.length)
+  // Keep the frame of each ring for the life of the limb. The surface
+  // copies each point into its position buffer before reading the next.
+  const rings=rows.map(([t,r,ratio=1])=>({
+    t,radius:width*r,span:width*r*ratio,
+    bend:Math.min(1,Math.max(0,(t-.82)/.36)),
+    offset:Math.max(0,.012*(1-Math.abs(t-1)/.18)),
+    center:vec(),dir:vec(),y:vec(),z:vec(),
+  }))
+  const u=vec(),v=vec(),delta=vec(),radial=vec(),point=vec(),rotation=new T.Quaternion()
+  function vertex(i,co,si){
+    const {center,y,z}=rings[i]
+    return point.copy(center).addScaledVector(y,co).addScaledVector(z,si)
+  }
   return (a,b,c,guide)=>{
-    const u=b.clone().sub(a).normalize(),v=c.clone().sub(b).normalize()
-    let axis=u,radial=guide.clone().cross(u).normalize()
-    const rings=rows.map(([t,r,ratio=1])=>{
-      const center=t<1?a.clone().lerp(b,t):b.clone().lerp(c,t-1)
-      if(Math.abs(t-1)<.18)center.addScaledVector(v.clone().sub(u),.012*(1-Math.abs(t-1)/.18))
-      const dir=u.clone().lerp(v,Math.min(1,Math.max(0,(t-.82)/.36))).normalize()
-      radial.applyQuaternion(new T.Quaternion().setFromUnitVectors(axis,dir))
+    u.subVectors(b,a).normalize()
+    v.subVectors(c,b).normalize()
+    delta.subVectors(v,u)
+    radial.crossVectors(guide,u).normalize()
+    let axis=u
+    for(const {t,center,dir,bend,offset,y,z,span,radius} of rings){
+      if(t<1)center.copy(a).lerp(b,t)
+      else center.copy(b).lerp(c,t-1)
+      if(offset)center.addScaledVector(delta,offset)
+      dir.copy(u).lerp(v,bend).normalize()
+      radial.applyQuaternion(rotation.setFromUnitVectors(axis,dir))
       axis=dir
-      return [center,radial.clone().multiplyScalar(width*r*ratio),dir.clone().cross(radial).multiplyScalar(width*r)]
-    })
-    update((i,co,si)=>{
-      const [o,y,z]=rings[i]
-      return o.clone().addScaledVector(y,co).addScaledVector(z,si)
-    })
+      y.copy(radial).multiplyScalar(span)
+      z.crossVectors(dir,radial).multiplyScalar(radius)
+    }
+    update(vertex)
   }
 }
-function hand(parent,skin,side){
+function hand(parent,skin,side,ellipsoid){
   const palm=group(parent)
   profile(palm,skin,[[-.023,.008,.01],[0,.027,.032],[.033,.026,.043],[.076,.022,.044],[.1,.017,.041],[.107,.008,.031]])
   for(let i=0;i<4;i++){
@@ -300,14 +320,15 @@ export function makeAthlete(scene,p){
   }
   profile(torso,shorts,[[-.101,.065,.114],[-.049,.132,.178],[.01,.131,.173],[.09,.12,.158],[.119,.114,.152]])
   profile(torso,accent,[[.092,.122,.16],[.101,.12,.159]])
-  const moveHead=face(torso,model,skin,shade)
+  const ellipsoid=ellipsoids()
+  const moveHead=face(torso,model,skin,shade,ellipsoid)
   const movers=[1,-1].map(side=>{
     const moveArm=limb(torso,skin,armRows,size*(1+.11*(build?.arms??0)))
     const moveLeg=limb(legs,skin,legRows,size*(1+.09*(build?.calves??0)))
     const thigh=size*(1+.095*(build?.thighs??0))
     const suit=limb(legs,shorts,suitRows,thigh)
     const stripe=limb(legs,accent,[[.733,.087],[.769,.084]],thigh)
-    const palm=hand(torso,skin,side),toe=foot(legs,skin)
+    const palm=hand(torso,skin,side,ellipsoid),toe=foot(legs,skin)
     const seam=group(legs)
     curve(seam,accent,.005,[[0,0,side*.1*thigh],[.106,-.027,side*.109*thigh],[.25,.004,side*.1*thigh],[.337,.012,side*.083*thigh]])
     return ({arm,leg})=>{

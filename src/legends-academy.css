@@ -1,8 +1,3 @@
-.sc-game .sc-dashboard .tc-enter.sa-enter,.sc-game .tc .gear-open.sa-enter {
-  color:white; background:linear-gradient(112deg,#12316e 5%,#075d94 64%,#06718d);
-  border:1px solid #5aefff; box-shadow:inset 0 1px #b0faff52,0 6px 24px #0003;
-}
-.sc-dashboard .sa-enter svg { fill:none; color:var(--cyan) }
 .sa { display:grid; gap:clamp(12px,2cqw,20px); grid-template-columns:minmax(0,1fr); font-variant-numeric:tabular-nums }
 .sa-heading,.sa-modes,.sa-spend { display:flex; align-items:center; gap:10px }
 .sa-heading { justify-content:space-between; flex-wrap:wrap }

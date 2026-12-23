@@ -137,7 +137,7 @@ function direct(cam,poses,t,mode,race){
 // particle buffer and wake across all four legs. Derive visibility from
 // the clock on every seek (including backwards and skipping whole legs).
 function laneActor(scene,p,pool){
-  const drops=spray(scene,p.lane,pool)
+  const drops=p.ghost?null:spray(scene,p.lane,pool)
   const actors=(p.legs??[p]).map(leg=>({leg}))
   return (time,height)=>{
     const current=legAt(p,time)
@@ -170,7 +170,7 @@ function laneActor(scene,p,pool){
       const pose=actor.move(local)
       if(leg===current){
         active=pose
-        if(!leg.ghost)drops(pose,local,height)
+        drops?.(pose,local,height)
       }
     }
     return active
@@ -182,9 +182,30 @@ export function buildScene(canvas,onChange,race,markers){
   const renderer=new T.WebGLRenderer({canvas,alpha:false,antialias:false,powerPreference:'high-performance'})
   const scene=new T.Scene()
   const camera=new T.PerspectiveCamera(38,1,.045,100)
-  const water=waterPass(race)
-  const rigging=buildHall(scene,onChange,race)
-  const actors=swimmers.map(p=>laneActor(scene,p,race.pool))
+  let water,rigging,actors
+  function dispose(){
+    try{
+      water?.dispose()
+      const resources=new Set()
+      scene.traverse(obj=>{
+        if(obj.isInstancedMesh)resources.add(obj)
+        if(obj.geometry)resources.add(obj.geometry)
+        if(obj.material)resources.add(obj.material)
+        if(obj.material?.map)resources.add(obj.material.map)
+      })
+      resources.forEach(r=>r.dispose())
+    }finally{
+      renderer.dispose()
+    }
+  }
+  try{
+    water=waterPass(race)
+    rigging=buildHall(scene,onChange,race)
+    actors=swimmers.map(p=>laneActor(scene,p,race.pool))
+  }catch(error){
+    dispose()
+    throw error
+  }
   let ratio=Math.min(1.6,window.devicePixelRatio||1)
   let frames=0,avg=0
   return {
@@ -221,17 +242,6 @@ export function buildScene(canvas,onChange,race,markers){
         el.style.top=50*(1-pos.y)+'%'
       })
     },
-    dispose(){
-      water.dispose()
-      const resources=new Set()
-      scene.traverse(obj=>{
-        if(obj.isInstancedMesh)resources.add(obj)
-        if(obj.geometry)resources.add(obj.geometry)
-        if(obj.material)resources.add(obj.material)
-        if(obj.material?.map)resources.add(obj.material.map)
-      })
-      resources.forEach(r=>r.dispose())
-      renderer.dispose()
-    },
+    dispose,
   }
 }

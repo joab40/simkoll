@@ -1,4 +1,4 @@
-import React,{useEffect,useLayoutEffect,useRef,useState} from 'react'
+import React,{useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react'
 import { eventLabel, kmTime } from '../shared/legends-km-engine.js'
 import { strokeName, wearOutfit } from '../shared/legends-player.js'
 import { beginTrial, finishTrial, recordsFor, trialEvents, trialKey } from '../shared/legends-trials.js'
@@ -155,8 +155,10 @@ export default function Trials({initial,pool:initialPool,initialEvent,train,play
   const [busy,wait]=useState(false)
   const revision=useRef(null),lock=useRef(false),root=useRef(null)
   const live=round&&!round.result
-  const model=wearOutfit(player.model,1)
-  const events=trialEvents(pool)
+  const model=useMemo(()=>wearOutfit(player.model,1),[player.model])
+  const person=useMemo(()=>({nickname:player.nickname,model,build:progress.display?.build,growth:progress.display?.growth}),
+    [player.nickname,model,progress.display])
+  const events=useMemo(()=>trialEvents(pool),[pool])
   const event=events.find(e=>e.stroke===stroke&&e.distance===distance)
   const key=trialKey(pool,event)
   const record=book&&recordsFor(book,key)
@@ -166,6 +168,14 @@ export default function Trials({initial,pool:initialPool,initialEvent,train,play
     lock.current=true;wait(true);fail(null)
     try{
       const next=await (save||local)({...body,revision:revision.current})
+      // A broken or empty HTTP 200 must leave the original attempt available
+      // for retry, especially if the server already committed the finish.
+      if(save&&(!Number.isSafeInteger(next?.revision)||
+        (body.action==='trial-open'&&(!next.book?.tests||!next.book.km))||
+        (body.action==='trial-start'&&(!next.active?.base?.times?.length||!next.km))||
+        (body.action==='trial-finish'&&(next.result?.id!==body.id||!next.tests)))){
+        throw new Error('Kunde inte bekräfta svaret från simhallen.')
+      }
       revision.current=next.revision
       if(next.book){setBook(next.book);change(null);pick(null)}
       if(next.active){
@@ -217,7 +227,7 @@ export default function Trials({initial,pool:initialPool,initialEvent,train,play
     {live&&round.finished&&busy&&<p role="status">Sparar din tid…</p>}
     {live&&!round.finished&&<Arena attempt={round.active} person={round.person} complete={complete} leave={leave}/>}
     {(round?.result||history)&&<Score {...{pool,event,history}} result={history||round.result} temporary={round?.temporary}
-      person={round?.person||{nickname:player.nickname,model,build:progress.display?.build,growth:progress.display?.growth}}
+      person={round?.person||person}
       previous={history?history.ghost||(!sameTime(history,record.best)?record.best:null):round.active.ghost}
       train={train&&((mode)=>train({mode,event,pool}))}
       retry={()=>{change(null);inspect(null);go('trial')}} records={()=>{change(null);inspect(null);go('records')}}/>}

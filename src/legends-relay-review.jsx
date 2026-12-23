@@ -4,6 +4,7 @@ import { kmTime } from '../shared/legends-km-engine.js'
 import { strokeName } from '../shared/legends-player.js'
 import { Illustration } from './legends-illustration.jsx'
 import { buildScene } from './legends-arena/scene.js'
+import { mountViewport } from './legends-arena/viewport.js'
 import { clipStart, clipEnd, clipPosition, clipFrame, relayAnalysis, seconds, exchangeQuestion } from './legends-arena/relay.js'
 import './legends-relay-review.css'
 
@@ -13,35 +14,20 @@ function Camera({team,race,change,position,compare}){
   const [failed,setFailed]=useState(false)
   const [attempt,retry]=useState(0)
   const {stamp,phase}=clipFrame(change,position)
-  const time=useRef(stamp)
   useLayoutEffect(()=>{
     const node=canvas.current
-    let active=true
-    const fail=()=>{if(active)setFailed(true)}
-    const draw=()=>{
-      if(active)engine.current?.render(time.current/100,team.lane,0)
-    }
-    const observer=new ResizeObserver(draw)
-    node.addEventListener('webglcontextlost',fail)
-    try{
-      // Keep the real lane and pool geometry, isolating the two swimmers
-      // at this wall. No other team's position is drawn on this clock.
-      engine.current=buildScene(node,draw,{...race,review:true,swimmers:[team]},[])
-      observer.observe(node)
-      draw()
-    }catch{fail()}
+    // Keep the real lane and pool geometry, isolating the two swimmers at this wall.
+    const viewport=mountViewport(node,draw=>buildScene(node,draw,{...race,review:true,swimmers:[team]},[]),
+      ()=>setFailed(true))
+    engine.current=viewport
     return ()=>{
-      active=false
-      observer.disconnect()
-      node.removeEventListener('webglcontextlost',fail)
-      engine.current?.dispose()
+      viewport.dispose()
       engine.current=null
     }
   },[race,team,attempt])
   useLayoutEffect(()=>{
-    time.current=stamp
-    if(!failed)engine.current?.render(stamp/100,team.lane,0)
-  },[stamp,team,failed])
+    engine.current?.render(stamp/100,team.lane)
+  },[stamp,race,team,attempt])
   return <div className="lr-movie" style={{'--lr-accent':clubColors[team.color]}}>
     <canvas key={attempt} ref={canvas} aria-label={team.name+' · '+change.incoming.name+' till '+change.outgoing.name}/>
     <div className="lr-stamp"><b>{compare?team.name:'Växling '+(change.outgoing.number-1)}</b> {kmTime(stamp)}</div>

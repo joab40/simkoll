@@ -1,4 +1,4 @@
-import React,{useLayoutEffect,useRef,useState} from 'react'
+import React,{useLayoutEffect,useMemo,useRef,useState} from 'react'
 import { analyseTrial, gapText, hundredths, simulateTap, tapText } from '../shared/legends-trial-analysis.js'
 import { kmTime } from '../shared/legends-km-engine.js'
 import { drills } from '../shared/legends-academy.js'
@@ -129,8 +129,9 @@ function Comparison({analysis,row,pb,pool,play,simulatedIndex}){
 
 function Playback({row,pb,event,pool,person,selected,play}){
   const item=selected===all?null:selected
-  const clip=item&&trialClip(item,row,pb,pool)
-  const heat=trialHeat(event,pool,person,row,pb)
+  // Keep the WebGL scene alive across unrelated updates to the menu.
+  const clip=useMemo(()=>item&&trialClip(item,row,pb,pool),[item,row,pb,pool])
+  const heat=useMemo(()=>trialHeat(event,pool,person,row,pb),[event,pool,person,row,pb])
   return <>
     <div className="pb-between ta-replay-top">
       <button type="button" onClick={()=>play(null)}>← Loppanalys</button>

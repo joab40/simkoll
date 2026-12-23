@@ -1,34 +1,5 @@
 import * as T from 'three'
-import { randomSequence } from './hall.js'
-
-// A periodic height field with two independent wave spectra. The first
-// two channels hold surface slopes, the others light ripples and foam.
-function rippleMap(){
-  const n=256,rand=randomSequence(400)
-  const data=new Uint8Array(n*n*4)
-  const waves=Array.from({length:23},(_,i)=>{
-    const a=rand()*Math.PI,k=(i+1)*1.3
-    return [Math.round(Math.cos(a)*k),Math.round(Math.sin(a)*k),rand()*6.28,1/Math.sqrt(k)]
-  })
-  for(let i=0;i<n;i++)for(let j=0;j<n;j++){
-    const x=i*2*Math.PI/n,y=j*2*Math.PI/n
-    let r=0,g=0,h=0
-    waves.forEach(([a,b,c,f])=>{
-      const s=x*a+y*b+c
-      r+=Math.sin(s)*f
-      g+=Math.cos(s)*f
-      h+=Math.sin(s*3)
-    })
-    const byte=f=>Math.round(Math.max(0,Math.min(255,128+f*39)))
-    data.set([byte(r),byte(g),byte(h*.39),rand()*255],4*(i+n*j))
-  }
-  const texture=new T.DataTexture(data,n,n)
-  texture.wrapS=texture.wrapT=T.RepeatWrapping
-  texture.generateMipmaps=true
-  texture.minFilter=T.LinearMipmapLinearFilter;texture.magFilter=T.LinearFilter
-  texture.needsUpdate=true
-  return texture
-}
+import { randomSequence, rippleMap } from './procedural.js'
 
 const vertexShader=`
 varying vec2 coord;
@@ -173,7 +144,9 @@ export function waterPass(race){
 export function spray(scene,lane,pool){
   const count=1590,positions=new T.BufferAttribute(new Float32Array(count*3),3)
   const random=randomSequence(53+lane)
-  const drops=Array.from({length:count},()=>Array.from({length:6},random))
+  const drops=new Float64Array(count*6)
+  for(let i=0;i<drops.length;i++)drops[i]=random()
+  positions.setUsage(T.DynamicDrawUsage)
   const geo=new T.BufferGeometry()
   geo.setAttribute('position',positions)
   const mat=new T.ShaderMaterial({
@@ -196,18 +169,23 @@ export function spray(scene,lane,pool){
   scene.add(cloud)
   return (pose,t,height)=>{
     const {m,limbs,center,trunk}=pose
+    const turn=m.wall>-.65&&m.wall<.22
+    const underwater=m.launch>0&&m.y<-.31&&m.done<0&&!turn
+    const diving=!m.backStart&&m.launch>.685&&m.launch<.685+.364+.65
+    cloud.visible=diving||turn||underwater||m.swim>=.1
+    if(!cloud.visible)return
     const dir=m.returning?-1:1
     const hands=limbs.map(({arm})=>arm.tip.clone().multiplyScalar(pose.scale).applyQuaternion(trunk).add(center))
     mat.uniforms.scale.value=height
-    drops.forEach(([offset,u,v,s,h,k],i)=>{
+    for(let i=0,p=0;i<count;i++,p+=6){
+      const offset=drops[p],u=drops[p+1],v=drops[p+2],s=drops[p+3],h=drops[p+4],k=drops[p+5]
       const age=((t+6)*1.72+offset)%1
       const dive=m.launch-.685-offset*.364
-      const splash=!m.backStart&&dive>0&&dive<.65
+      const splash=diving&&dive>0&&dive<.65
       const a=splash?dive:age*.49
       const hand=hands[i%2]
       const entry=i<191&&Math.abs(hand.y)<.105&&m.swim>.1
-      const turn=m.wall>-.65&&m.wall<.22
-      const bubble=m.launch>0&&m.y<-.31&&!splash&&m.done<0&&!turn
+      const bubble=underwater&&!splash
       let x=m.x-dir*(.76+age*1.13),y=.011,z=m.z+(s-.5)*.37
       let speed=.55+2.03*u*u
       if(splash){
@@ -227,13 +205,13 @@ export function spray(scene,lane,pool){
         z=m.z+(s>.5?1:-1)*.201
         speed=.26+u*u*1.38
       }else if(m.swim<.1||m.done>0||i<191){
-        positions.setXYZ(i,0,-12,0);return
+        positions.setXYZ(i,0,-12,0);continue
       }
       x+=(s-.5)*a*1.3
       z+=(h-.5)*(.1+2.06*a)
       y+=bubble?(k-.5)*.38:Math.max(-.1*k,a*(speed-4.9*a))+.024*k
       positions.setXYZ(i,x,y,z)
-    })
+    }
     positions.needsUpdate=true
   }
 }
