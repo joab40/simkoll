@@ -18,6 +18,7 @@ export function drawSideSwimmer(c,model,{x,y,angle,extension=1,stroke=0,beat=0},
   const [dark,mid,bright]=suit
   const [shade,tone,light]=body
   const {width,height}=look.dimensions
+  const {hands,arms,thighs,belly}=look.parts
   const trim=bright
   function paint(color,d,width=0){
     const path=new Path2D(d)
@@ -74,12 +75,13 @@ export function drawSideSwimmer(c,model,{x,y,angle,extension=1,stroke=0,beat=0},
     const knee=end([0,side*1.7],thigh,46)
     const ankle=end(knee,shin,44)
     const colors=back?[shade,shade,tone]:body
-    drawLimb(c,[0,0],knee,ankle,[11,6.6,3.7],colors)
+    drawLimb(c,[0,0],knee,ankle,[11*thighs,6.6,3.7],colors)
     at(ankle,mix(back?33:15,168-kick*12,extension),()=>{
       paint(colors[1],'M-4 -3L1 -3L10 0Q21 0 17 5Q7 7 -4 5Z',1.4)
       paint(colors[2],'M1 -2L13 2L5 2Z')
     })
     at([0,0],thigh,()=>{
+      c.scale(1,thighs)
       const [dark,mid,bright]=shorts
       paint(dark,'M-7 -11Q12 -16 39 -8L39 7Q11 10 -7 11Q-16 0 -7 -11Z',1.6)
       paint(mid,'M0 -10Q12 -10 36 -7L34 2L12 -1Z')
@@ -97,8 +99,9 @@ export function drawSideSwimmer(c,model,{x,y,angle,extension=1,stroke=0,beat=0},
     const forearm=mix(111,side,extension)+stroke*(upper+Math.abs(pull)*47*settings.elbow/100)
     const wrist=end(elbow,forearm,29)
     const colors=side<0?[shade,shade,tone]:body
-    drawLimb(c,shoulder,elbow,wrist,[6.7,4.6,2.7],colors)
+    drawLimb(c,shoulder,elbow,wrist,[6.7*arms,4.6*arms,2.7*arms],colors)
     at(wrist,forearm,()=>{
+      c.scale(hands,hands)
       paint(colors[1],'M-2 -3Q4 -5 14 -2L15 0L5 3L-2 2Z',1.1)
       if(model.design?.band&&side<0)paint(model.design.cuff,'M-7 -4H-3V4H-7Z')
       if(model.watch&&side>0)paint(model.design?.strap??dark,'M-6 -4L-2 -4L-2 4L-6 4Z')
@@ -111,7 +114,7 @@ export function drawSideSwimmer(c,model,{x,y,angle,extension=1,stroke=0,beat=0},
   c.lineCap=c.lineJoin='round'
   leg(-1);arm(-1)
   paint(shade,'M49 -7L73 -8L73 8L49 10Z',1)
-  paint(dark,'M-8 -10C13 -10 26 -18 48 -14Q63 -14 59 3Q58 13 42 13L-5 11Q-17 1 -8 -10Z',1.8)
+  paint(dark,`M-8 -10C13 -10 26 -18 48 -14Q63 -14 59 3Q58 13 42 13Q18 ${12+21*(belly-1)} -5 11Q-17 1 -8 -10Z`,1.8)
   paint(mid,'M-9 -7Q27 -10 33 -13L54 -12Q63 0 41 2L13 0Z')
   paint(bright,'M1 -7L27 -12L46 -13L21 -9Z')
   if(onePiece)paint(trim,'M2 -6L26 0L50 -8L28 3Z')

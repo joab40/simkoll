@@ -1,5 +1,7 @@
 import { drawCap } from '../caps.js'
 
+const fronts=[tied,fringe,waves,parting,crop,swept,afro,pony,mohawk,doubleBuns]
+
 // Draw the fixed hairline separately from the tied hair, which has its
 // own small follow-through around the tie. Cache both at portrait resolution.
 export function hairLayers(texture,model,colors){
@@ -16,7 +18,8 @@ export function hairLayers(texture,model,colors){
     ctx.scale(1.48,1.32)
     drawCap(ctx,model.cap,true,model.avatar===1)
   },-43,-54,86,59)}
-  const front=layer([tied,fringe,waves,parting][model.hair],-51,-60,102,88)
+  const front=model.hair<4?layer(fronts[model.hair],-51,-60,102,88):
+    layer(fronts[model.hair],-78,-66,144,model.hair===7?146:100)
   if(model.hair===0)return {front,back:layer(puff,-46,-57,80,85)}
   if(model.hair===3)return {front,back:layer(braid,-28,-20,51,150)}
   return {front}
@@ -30,8 +33,7 @@ export function drawHair(art,hair,colors){
     puff(art,colors)
   })
   if(hair===3)art.at(-26,-13,0,()=>braid(art,colors))
-  const front=[tied,fringe,waves,parting][hair]
-  front(art,colors)
+  fronts[hair](art,colors)
 }
 
 // Nova. Tight curls form larger, overlapping masses. Light catches the
@@ -136,4 +138,92 @@ function braid({fill,line,at,ctx,gradient},[root,shadow,base,light,rim]){
   line('M-3 100L6 97',root,5.6)
   line('M-3 100L6 97','#f3a528',3.2)
   line('M-2 99L1 98','#fffabc',1.8)
+}
+
+// A closely clipped hairline with a fade towards the ears. Keep the
+// texture deterministic so it never flickers as a swimmer moves.
+function crop({ctx,fill,line,oval,gradient},[root,shadow,base,light,rim]){
+  const silhouette='M-35 7C-41 -11 -37 -39 -10 -42Q13 -46 28 -30Q34 -24 33 -8Q29 -17 22 -19L3 -19L-11 -16Q-17 -14 -18 -8L-20 5Q-25 -5 -31 1Z'
+  fill(silhouette,gradient(-2,-44,-8,3,[base,shadow,shadow,root]),1.55)
+  ctx.save()
+  ctx.clip(new Path2D(silhouette))
+  for(let i=0;i<610;i++){
+    const x=(i*17.113)%80-40+Math.cos(i*11),y=-44+(i*13.643)%46+Math.sin(i*37)
+    oval(x,y,.61,.77,(i%4?root:light)+'98')
+  }
+  ctx.restore()
+  line('M-33 -23Q-23 -43 -2 -41',light,1.3)
+  line('M-21 -36L-16 -38M-13 -39L-10 -40',rim,1)
+  line('M-35 -7Q-29 -14 -22 -16',light,1.3)
+  line('M-34 -4L-30 -8',base,1.15)
+}
+
+function swept(art,colors){
+  const {fill,line,gradient}=art
+  const [root,shadow,base,light,rim]=colors
+  crop(art,colors)
+  fill('M-35 -9Q-41 -27 -28 -35Q-20 -44 -5 -40Q6 -50 24 -47Q37 -46 41 -36Q37 -38 34 -37C43 -29 38 -14 25 -11Q29 -15 29 -21Q20 -11 0 -12Q9 -16 13 -21Q1 -20 -6 -27Q-20 -21 -24 -8L-26 -13Z',
+    gradient(4,-49,9,-12,[light,base,shadow,root]),1.9)
+  fill('M-6 -36C7 -51 34 -46 37 -39Q23 -45 15 -38L20 -39Q10 -32 0 -34Q10 -29 29 -36Q20 -25 6 -26Q9 -23 14 -23Q3 -20 -6 -31Z',base)
+  fill('M-36 -18Q-32 -36 -11 -37Q-26 -32 -28 -22L-27 -29ZM3 -20Q26 -22 34 -34Q32 -17 12 -15L22 -21Z',base)
+  fill('M-1 -38Q13 -48 26 -43L17 -41L19 -43L10 -39L12 -42ZM0 -29Q12 -29 25 -35Q16 -28 4 -27ZM-32 -26Q-24 -38 -13 -37L-21 -33L-20 -35Z',light)
+  line('M6 -42L12 -44M16 -44L20 -44M-31 -28L-27 -32',rim,1.35)
+  line('M-32 -14L-23 -19M-16 -20L-7 -31M19 -19Q28 -22 32 -29',shadow,1)
+}
+
+// Five staggered banks of curls give a round silhouette with a clean
+// temple line. Smaller curls soften the edge without a noisy centre.
+function afro(art,colors){
+  const {ctx,at,fill,line,gradient}=art
+  const [root,shadow,base,light,rim]=colors
+  fill('M-33 4Q-56 -21 -38 -40Q-11 -64 23 -47Q49 -36 33 -12L29 -18L13 -21L-15 -12L-21 4Z',gradient(0,-54,0,-1,[base,shadow,root]),2)
+  const banks=[[-36,9,7],[-46,12,8],[-46,12,8],[-40,11,8],[-32,11,7]]
+  banks.forEach(([left,step,n],j)=>{
+    for(let i=0;i<n;i++){
+      const x=(left+i*step+(j%2)*3)*.95
+      const y=-48+j*6.8+x*x*.006+2.35*Math.sin(i*8+j*4)
+      at(x,y,(i%3-1)*23,()=>{
+        ctx.scale(1.02,1.03)
+        fill('M-8 2C-11 -3 -7 -8 -2 -7Q2 -12 7 -6Q12 -5 9 2Q6 10 0 7Q-8 10 -8 2',gradient(1,-8,2,6,[j<2?base:shadow,shadow,root]),j===0||!i||i===n-1?1.15:0)
+        line('M-7 -1Q-7 -6 -2 -5Q0 -9 5 -6',j<2?light:base,1.3)
+        if((i+j)%3!==1)line('M-3 1Q-2 -3 2 -2Q5 -1 3 2',j===0?light:base,1)
+        if(j===0||(!i && j<3))line('M-3 -5L-2 -5M0 -7L2 -7',rim,1)
+      })
+    }
+  })
+}
+
+function pony(art,colors){
+  const {fill,line,gradient}=art
+  const [root,shadow,base,light,rim]=colors
+  fill('M-19 -34C-42 -62 -67 -37 -63 -10C-59 12 -46 25 -63 44Q-67 49 -73 47Q-63 57 -50 46Q-52 57 -65 62C-42 64 -30 40 -35 19C-41 -3 -47 -17 -29 -19Z',
+    gradient(-66,-6,-34,-10,[shadow,base,shadow,root]),2)
+  fill('M-62 -15Q-63 -47 -36 -41L-42 -38Q-58 -36 -62 -15M-56 -28C-46 -38 -43 -31 -39 -32Q-55 -29 -50 -3L-55 -11Q-48 18 -50 27Q-55 13 -58 -4Q-60 -25 -48 -30Z',light)
+  fill('M-58 -6C-61 8 -40 34 -61 46Q-47 32 -58 -6M-42 13Q-31 46 -53 56Q-38 41 -42 13',base)
+  line('M-59 -29Q-54 -39 -46 -40M-56 -15L-56 -20',rim,1.5)
+  fill('M-36 -38L-31 -40L-27 -20L-34 -21Z','#31e1ef',1.5)
+  tied(art,colors)
+}
+
+function mohawk(art,colors){
+  const {fill,line,gradient}=art
+  const [root,shadow,base,light,rim]=colors
+  crop(art,colors)
+  fill('M-34 -23L-41 -40L-32 -37L-36 -49L-22 -44L-23 -55L-10 -49L-4 -55L5 -52L16 -54L15 -50L32 -55L27 -44L41 -45L33 -35L39 -34L23 -21L15 -26L8 -21Q-5 -43 -34 -23Z',
+    gradient(-1,-55,-2,-19,[light,base,shadow,root]),1.8)
+  fill('M-31 -30L-35 -35L-27 -33L-31 -43L-19 -40L-19 -48L-10 -39L-4 -52L2 -37L9 -44L8 -34L27 -49L17 -35L35 -42L23 -31L10 -26Q-6 -46 -31 -30Z',base)
+  line('M-27 -44L-24 -42M-6 -51L-5 -45M12 -51L6 -46M29 -43L21 -39',rim,1.35)
+  line('M-34 -7L-26 -12L-28 -8L-23 -10',light,1.4)
+}
+
+function doubleBuns(art,colors){
+  const {fill,line,gradient}=art
+  const [root,shadow,base,light,rim]=colors
+  for(const side of [-1,1])art.at(31*side,-35,side*17,()=>{
+    fill('M-14 3Q-17 -4 -12 -9Q-11 -16 -2 -16Q7 -19 13 -11Q20 -5 16 4Q13 15 3 14Q-9 16 -14 3Z',
+      gradient(0,-15,3,11,[light,base,shadow,root]),2)
+    fill('M-13 3Q-8 -12 7 -13Q-5 -8 -9 5ZM-4 5Q2 -9 13 -7Q4 -6 -4 5M3 9Q13 2 15 -5Q15 6 3 9Z',shadow)
+    line('M-10 -8Q-4 -15 5 -14M0 -6L5 -9M9 -3L11 -5',rim,1.4)
+  })
+  parting(art,colors)
 }

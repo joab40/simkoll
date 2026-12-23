@@ -34,15 +34,15 @@ const pinchArcs=[
   [9,98,29,106, 39,112,47,102,38,96, 26,86,30,64],
 ]
 // Project the same contact point used by the outline into arm space.
-export function indexOffset(angle,width,pinch){
+export function indexOffset(angle,width,pinch,handScale=1){
   const [,,x,y]=(pinch?adjust:brush)[3]
-  const across=x*Math.sqrt(width)
-  return [Math.sin(angle)*y+Math.cos(angle)*across,Math.cos(angle)*y-Math.sin(angle)*across]
+  const across=x*Math.sqrt(width)*handScale
+  return [Math.sin(angle)*y*handScale+Math.cos(angle)*across,Math.cos(angle)*y*handScale-Math.sin(angle)*across]
 }
 const closed=[[-29,66,-29,74],[-10,73,-10,83],[11,77,11,87],[31,74,31,83]]
 const mix=(a,b,t)=>a+(b-a)*t
 
-export function handPose({spread,fist,relax,touch,pinch,stretch,hipGrip,width=1}) {
+export function handPose({spread,fist,relax,touch,pinch,stretch,hipGrip,width=1,handScale=1}) {
   const grip=hipGrip*(1-touch)
   const fingers=flat.map((row,i)=>row.map((start,j)=>{
     const extended=mix(start,open[i][j],spread)
@@ -55,8 +55,8 @@ export function handPose({spread,fist,relax,touch,pinch,stretch,hipGrip,width=1}
   ]
   // A narrower arm still needs room for four fingers. The wrist itself
   // stays the width of the forearm, even on the smallest rig.
-  const length=mix(1,1.05+(width-1)*.86,relax)
-  return {fingers,thumb,length,width:(1.13-.12*stretch-.13*touch-.065*spread)/Math.sqrt(width)}
+  const length=handScale*mix(1,1.05+(width-1)*.86,relax)
+  return {fingers,thumb,length,width:handScale*(1.13-.12*stretch-.13*touch-.065*spread)/Math.sqrt(width)}
 }
 
 // Continue the forearm's lighting through the joint. The brighter plane

@@ -2,11 +2,12 @@ import { fitSwimmer } from '../proportions.js'
 import { drawCapPrint } from '../caps.js'
 import { drawDavidHeadgear } from '../david/headgear.js'
 import { headCrop, headMask } from '../team/head.js'
+import { drawBeard } from '../team/beard.js'
 import { styleHair } from '../team/hair.js'
 import { drawLeoGoggles, drawLeoHeadgear, leoHairMask } from './headgear.js'
 import { createJersey } from './fabric.js'
 import { clubColors, kitFor } from '../../../shared/legends-outfit.js'
-import { presets } from '../../../shared/legends-player.js'
+import { bodyParts, neutralPart, presets } from '../../../shared/legends-player.js'
 import { poolKit, fin } from '../nova/gear.js'
 import { tools } from '../nova/render.js'
 
@@ -165,7 +166,8 @@ export function poolside(ctx,model,fit) {
 // Only changes to the body geometry need the articulated preview.
 export function needsMotionPreview(previous,next){
   return previous.avatar===next.avatar &&
-    (previous.suit!==next.suit || previous.build!==next.build || previous.raceSuit!==next.raceSuit)
+    (previous.suit!==next.suit || previous.build!==next.build || previous.raceSuit!==next.raceSuit ||
+      Object.keys(bodyParts).some(key=>(previous[key]??neutralPart)!==(next[key]??neutralPart)))
 }
 
 export function teamArtist(image,id) {
@@ -180,7 +182,14 @@ export function teamArtist(image,id) {
     const full=raw||view==='stage'||view==='team'
     const crop=(view==='head'||view==='glasses')?headCrop:view==='face'?fit.face:view==='torso'?[176,192,672,808]:
       view==='garment'?[264,595,480,480]:view==='team'?[200,0,624,1540]:[0,0,1024,1540]
-    const [x,y,w,h]=crop
+    let [x,y,w,h]=crop
+    if(view==='face'&&!kit.cap&&model.hair>=6){
+      const margin=model.hair===7?48:20
+      x-=margin+(model.hair===7?(id===1?-32:32):0)
+      y-=margin
+      w+=margin*2
+      h=w
+    }
     ctx.clearRect(0,0,canvas.width,canvas.height)
     ctx.save()
     ctx.lineJoin='round'
@@ -204,12 +213,16 @@ export function teamArtist(image,id) {
     if(full&&model.fins)ctx.clip(new Path2D('M0 0H1024V1400H0Z'))
     // Hats, goggles and accessories are separate layers. Trying them on with
     // the original colours needs no pixel readback or fabric classification.
+    // The replacement hair carries its own dye. Recolouring the hidden
+    // original would also brighten stray pixels around the ear and brow.
+    const textureModel=restyled?{...model,hairColor:preset.hairColor}:model
     const custom=kit.pattern!=='plain' || kit.shirt!==shirt || kit.shorts!==shorts || kit.trim!==trim ||
-      model.skin!==preset.skin || model.hairColor!==preset.hairColor || model.eyes!==preset.eyes
+      model.skin!==preset.skin || textureModel.hairColor!==preset.hairColor || model.eyes!==preset.eyes
     if(custom && !jersey)jersey=createJersey(image,id)
-    ctx.drawImage(custom?jersey(kit,model):image,0,0)
+    ctx.drawImage(custom?jersey(kit,textureModel):image,0,0)
     ctx.restore()
     if(restyled)styleHair(ctx,model)
+    if(model.beard)drawBeard(ctx,model)
     if(id===4)drawDavidHeadgear(ctx,kit,lenses[kit.goggles])
     else if(id===1)drawLeoHeadgear(ctx,kit,fit,lenses[kit.goggles])
     else {

@@ -11,6 +11,8 @@ import { sceneScale } from './resolution.js'
 // use joint coordinates so the feet, hands, bar and rope stay in contact.
 export function trainingArtist(canvas,model,mode,tier,accessory,portrait={},technique) {
   const look=athleteLook(model)
+  const {arms,hands,belly,thighs}=look.parts
+  const armRadii=[9*arms,6*arms,4*arms]
   const {dimensions,body}=look
   const w=600,h=296
   const scale=sceneScale(canvas.clientWidth,w,window.devicePixelRatio)
@@ -152,7 +154,11 @@ export function trainingArtist(canvas,model,mode,tier,accessory,portrait={},tech
     line(ink,size+4,x,y,u,v);line(color,size,x,y,u,v)
     line(lit,size*.25,x-size*.19,y,u-size*.19,v)
   }
-  function hand(x,y) {oval(ink,x,y,8,9);oval(tone,x,y,6,7);oval(highlight,x-1,y-2,4,2)}
+  function hand(x,y) {
+    oval(ink,x,y,8*hands,9*hands)
+    oval(tone,x,y,6*hands,7*hands)
+    oval(highlight,x-1,y-2,4*hands,2*hands)
+  }
   const swimmer=pool && turnArtist(c,model,look,technique)
   function poolFrame(i,f,best) {
     c.save()
@@ -202,13 +208,13 @@ export function trainingArtist(canvas,model,mode,tier,accessory,portrait={},tech
       // Side view, bench and rack behind the swimmer.
       box(ink,168,198,219,23);box('#4677b7',168,198,219,6)
       for(const x of [181,363])box('#253959',x,218,11,45)
-      drawLimb(c,[329,186],[387,180],[411,249],[14,9,6],body)
-      limb(329,186,375,181,23,hemDark,shorts)
+      drawLimb(c,[329,186],[387,180],[411,249],[14*thighs,9,6],body)
+      limb(329,186,375,181,23*thighs,hemDark,shorts)
       line(white,13,408,254,436,254)
-      limb(238,175,330,186,34,mid,bright)
+      limb(238,175,330,186,34*belly,mid,bright)
       c.save();c.translate(208,170);c.rotate(-1.22);c.drawImage(portrait.current||head,-32,-33,64,58);c.restore()
       const y=77+effort*68
-      drawLimb(c,[250,174],[279+effort*14,130+effort*41],[262,y],[9,6,4],body)
+      drawLimb(c,[250,174],[279+effort*14,130+effort*41],[262,y],armRadii,body)
       hand(262,y);plate(262,y,40,accent)
       c.restore()
       return
@@ -229,8 +235,9 @@ export function trainingArtist(canvas,model,mode,tier,accessory,portrait={},tech
       const kx=300+s*(barbell?31+effort*22:hop?13+tuck*.5:19)
       const fx=300+s*(barbell?42:hop?13:28)
       const startX=300+s*11
-      drawLimb(c,[startX,hip],[kx,knee],[fx,footY],[13,8,5],body)
+      drawLimb(c,[startX,hip],[kx,knee],[fx,footY],[13*thighs,8,5],body)
       c.save();c.translate(startX,hip);c.rotate(-Math.atan2(kx-startX,knee-hip))
+      c.scale(thighs,1)
       const hem=Math.hypot(knee-hip,kx-startX)*.82
       fill(ink,-14,-9,14,-9,10,hem+1,-10,hem+1)
       fill(hemDark,-12,-6,12,-6,9,hem,-9,hem)
@@ -248,7 +255,7 @@ export function trainingArtist(canvas,model,mode,tier,accessory,portrait={},tech
     for(const s of [-1,1]){
       const ex=cx+s*(balance?59:pull?45+effort*17:45),ey=pull?top-19+effort*53:barbell?top+33:balance?top+10:top+38
       const ax=cx+s*(balance?94:pull?64:62),ay=pull?64:barbell?top+2:balance?top+lean*90*s:top+54
-      drawLimb(c,[cx+23*s,top+8],[ex,ey],[ax,ay],[9,6,4],body)
+      drawLimb(c,[cx+23*s,top+8],[ex,ey],[ax,ay],armRadii,body)
       if(mode==='rope')line(ink,7,ax-8*s,ay-2,ax+10*s,ay+3)
       hand(ax,ay)
     }
@@ -258,9 +265,9 @@ export function trainingArtist(canvas,model,mode,tier,accessory,portrait={},tech
     jersey.quadraticCurveTo(cx,top+13,cx+13,top-4)
     jersey.quadraticCurveTo(cx+33,top-2,cx+35,top+14)
     jersey.lineTo(cx+25,top+20)
-    jersey.quadraticCurveTo(317,hip-16,323,hip+2)
+    jersey.quadraticCurveTo(317+44*(belly-1),hip-16,323,hip+2)
     jersey.quadraticCurveTo(300,hip+6,277,hip+2)
-    jersey.quadraticCurveTo(283,hip-16,cx-25,top+20)
+    jersey.quadraticCurveTo(283-44*(belly-1),hip-16,cx-25,top+20)
     jersey.lineTo(cx-35,top+14)
     jersey.quadraticCurveTo(cx-33,top-2,cx-13,top-4)
     c.fillStyle=wash(top,hip,mid,dark,ink);c.fill(jersey)

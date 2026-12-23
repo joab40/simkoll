@@ -150,8 +150,22 @@ function hairstyle(head,model,ellipsoid){
   const base=material(shadow),locks=material(color,0x493438)
   ellipsoid(head,base,[.091,.108,.099],[.049,.012,0])
   ellipsoid(head,base,[.089,.061,.084],[.012,.052,0])
-  const curly=model.hair===2
+  if(model.hair===4)return
   const glint=material(shine)
+  if(model.hair===8){
+    for(let i=0;i<6;i++){
+      const tilt=(i-2.5)*.49
+      ellipsoid(head,locks,[.07,.037,.026],[.115*Math.cos(tilt),.013+.113*Math.sin(tilt),0],[0,0,tilt])
+    }
+    return
+  }
+  if(model.hair===5){
+    ellipsoid(head,locks,[.07,.056,.099],[.094,-.046,.012],[-.2,.37,0])
+    ellipsoid(head,glint,[.01,.012,.059],[.15,-.063,-.002],[-.2,.37,0])
+    return
+  }
+  const curly=model.hair===2||model.hair===6
+  if(model.hair===6)ellipsoid(head,base,[.118,.128,.116],[.069,.008,0])
   for(let i=0;i<11;i++){
     const a=pi*i/10
     ellipsoid(head,locks,[curly?.044:.036,.069,.032],
@@ -163,6 +177,12 @@ function hairstyle(head,model,ellipsoid){
       ellipsoid(head,locks,[.049,.058,.044],[.1+.012*Math.sin(3*a),.07*Math.sin(a),.067*Math.cos(a)],[a,.21,.65])
       ellipsoid(head,glint,[.009,.018,.009],[.141,.088*Math.sin(a),.075*Math.cos(a)],[a,.28,.65])
     }
+  }else if(model.hair===9){
+    for(const side of [-1,1])ellipsoid(head,locks,[.057,.05,.05],[.095,.079,.075*side])
+  }else if(model.hair===7){
+    ellipsoid(head,glint,[.027,.023,.047],[.077,.103,0])
+    ellipsoid(head,locks,[.113,.037,.039],[.006,.127,0],[0,0,-.17])
+    ellipsoid(head,locks,[.065,.024,.024],[-.124,.126,0],[0,0,.33])
   }else if(model.hair===0){
     ellipsoid(head,locks,[.065,.054,.062],[.086,.099,0])
     ellipsoid(head,glint,[.044,.012,.046],[.078,.075,0])
@@ -229,6 +249,18 @@ function face(parent,model,skin,shade,ellipsoid,look,mobile){
   ellipsoid(head,skin,[.034,.018,.015],[-.022,-.099,0],[0,0,.41])
   ellipsoid(head,skin,[.012,.013,.018],[-.041,-.111,0])
   curve(head,shade,.003,[[-.07,-.099,-.029],[-.078,-.103,0],[-.07,-.099,.029]])
+  if(model.beard){
+    const bristles=material(model.beard===2?look.palette.hair[2]:look.palette.hair[1])
+    if(model.beard!==2)for(const side of [-1,1]){
+      curve(head,bristles,.006,[[-.055,-.109,0],[-.057,-.104,.021*side],[-.068,-.095,.037*side]])
+    }
+    if(model.beard>=3)ellipsoid(head,bristles,[model.beard===5?.041:.026,.029,.035],[-.117,-.071,0])
+    if(model.beard===2||model.beard>=4){
+      const thickness=model.beard===5?.025:model.beard===4?.016:.009
+      for(const side of [-1,1])curve(head,bristles,thickness,[
+        [-.045,-.012,.084*side],[-.094,-.031,.066*side],[-.109,-.065,.051*side],[-.106,-.085,0]])
+    }
+  }
   if(mobile)batchDetails(head)
   const mouth=ellipsoid(head,material(0x421f23),[.008,.007,.026],[-.074,-.102,0])
   const teeth=ellipsoid(head,material(0xfff8ef),[.0028,.003,.017],[-.069,-.1085,0])
@@ -328,7 +360,8 @@ function fabric(color,kit){
 export function makeAthlete(scene,p,mobile=false){
   const {model,build,width:size}=p
   const look=athleteLook(model)
-  const {onePiece,kit,body:[shadow,tone]}=look
+  const {onePiece,kit,body:[shadow,tone],parts}=look
+  const waist=parts.belly-1
   const skin=illustrated(tone,0x543a2b)
   const shade=material(shadow)
   const shorts=fabric(kit.shorts,kit)
@@ -343,15 +376,17 @@ export function makeAthlete(scene,p,mobile=false){
       const pecs=bell(.468,.0045)*(.024-.027*Math.exp(-s*s*55))
       const abs=bell(.28,.019)*.007*Math.sin(v.x*79)*Math.exp(-s*s*5)
       const back=bell(.461,.01)*.016*(1-Math.exp(-s*s*30))
-      v.y+=c<0?(pecs+abs)*c:back*c
+      const abdomen=waist*bell(.226,.009)
+      v.y+=c<0?(pecs+abs+.17*abdomen)*c:back*c
+      v.z*=1+abdomen
       v.z*=size*(1+.07*(build?.shoulders??0)*bell(.514,.018))
     })
   profile(torso,skin,[[.61,.064,.071],[.637,.067,.073],[.72,.062,.059],[.742,.028,.03]])
   if(onePiece){
     profile(torso,accent,[[.611,.079,.13*size],[.623,.073,.097*size]])
     for(const side of [-1,1]){
-      curve(torso,accent,.007,[[.086,.038,side*.155],[.23,.035,side*.133*size],[.4,.046,side*.174*size],[.525,.08,side*.159*size]])
-      curve(torso,accent,.005,[[.13,-.086,side*.099*size],[.292,-.086,side*.106*size],[.455,-.108,side*.136*size],[.61,-.049,side*.094*size]])
+      curve(torso,accent,.007,[[.086,.038,side*.155],[.23,.035,side*.133*size*parts.belly],[.4,.046,side*.174*size],[.525,.08,side*.159*size]])
+      curve(torso,accent,.005,[[.13,-.086,side*.099*size],[.292,-.086-.1*waist,side*.106*size*(1+.6*waist)],[.455,-.108,side*.136*size],[.61,-.049,side*.094*size]])
     }
   }
   profile(torso,shorts,[[-.101,.065,.114],[-.049,.132,.178],[.01,.131,.173],[.09,.12,.158],[.119,.114,.152]])
@@ -360,19 +395,23 @@ export function makeAthlete(scene,p,mobile=false){
   const segments=mobile?12:22
   const moveHead=face(torso,model,skin,shade,ellipsoid,look,mobile)
   const movers=[1,-1].map(side=>{
-    const moveArm=limb(torso,skin,armRows,size*(1+.11*(build?.arms??0)),segments)
+    const moveArm=limb(torso,skin,armRows,size*parts.arms*(1+.11*(build?.arms??0)),segments)
     const moveLeg=limb(legs,skin,legRows,size*(1+.09*(build?.calves??0)),segments)
-    const thigh=size*(1+.095*(build?.thighs??0))
+    const thigh=size*parts.thighs*(1+.095*(build?.thighs??0))
     const suit=limb(legs,shorts,suitRows,thigh,segments)
     const stripe=limb(legs,accent,[[.733,.087],[.769,.084]],thigh,segments)
     const palm=hand(torso,skin,side,ellipsoid),toe=foot(legs,skin)
     if(mobile)batchDetails(palm)
+    // Keep the fingertips on the wall at exactly the recorded finish.
+    palm.scale.setScalar(parts.hands)
+    const palmOrigin=vec()
     const seam=group(legs)
     curve(seam,accent,.005,[[0,0,side*.1*thigh],[.106,-.027,side*.109*thigh],[.25,.004,side*.1*thigh],[.337,.012,side*.083*thigh]])
     return ({arm,leg})=>{
       const {shoulder,elbow,wrist,hand}=arm
-      moveArm(shoulder,elbow,wrist,Z)
-      palm.position.copy(wrist);palm.quaternion.setFromUnitVectors(X,hand)
+      palmOrigin.copy(wrist).addScaledVector(hand,.19*(1-parts.hands))
+      moveArm(shoulder,elbow,palmOrigin,Z)
+      palm.position.copy(palmOrigin);palm.quaternion.setFromUnitVectors(X,hand)
       const {hip,knee,ankle,foot}=leg
       moveLeg(hip,knee,ankle,Z);suit(hip,knee,ankle,Z);stripe(hip,knee,ankle,Z)
       seam.position.copy(hip);seam.quaternion.setFromUnitVectors(X,knee.clone().sub(hip).normalize())

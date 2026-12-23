@@ -3,8 +3,8 @@ import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 import { defaultShop } from '../shared/legends-shop.js'
 import { defaultTechniques } from '../shared/legends-technique.js'
-import { customize, kitChoice } from '../shared/legends-outfit.js'
-import { avatarOrder, relayTeam, favoriteStrokes, saveOutfit, wearOutfit, initial, options, presets, validPlayerModel, nicknameForPlayer } from '../shared/legends-player.js'
+import { customize, designFor, kitChoice } from '../shared/legends-outfit.js'
+import { appearanceKeys, avatarOrder, relayTeam, favoriteStrokes, saveOutfit, wearOutfit, initial, options, presets, validPlayerModel, nicknameForPlayer } from '../shared/legends-player.js'
 
 const a = '10000000-0000-4000-8000-111111111111'
 const b = '20000000-0000-4000-8000-111111111111'
@@ -39,9 +39,27 @@ test('Legacy players start at M and changing outfits keeps the selected size and
   for(const size of [-1,5,0.5,'1',null,undefined,false])assert.equal(validPlayerModel({...initial,size}),false)
 })
 
+test('Personal details survive every outfit and fit inside the account model limit',()=>{
+  assert.deepEqual(options.hair.slice(0,4),['Knut','Kort','Lockigt','Långt'])
+  const details={size:4,hands:0,arms:1,thighs:3,belly:4,beard:5,hair:9}
+  for(const preset of presets){
+    const model={...initial,...preset,...details,cap:14,favoriteStroke:'breaststroke',
+      design:{...designFor(preset),print:'graphite'}}
+    let saved=model
+    for(const slot of [0,1,2])saved=saveOutfit(saved,slot)
+    assert.ok(validPlayerModel(saved))
+    const jsonb=JSON.stringify(saved).replaceAll(',',', ').replaceAll(':',': ')
+    assert.ok(Buffer.byteLength(jsonb)<2048)
+    for(const slot of [0,1,2]){
+      const worn=wearOutfit({...saved,cap:0,belly:0,hair:8,beard:1},slot)
+      assert.deepEqual(worn,{...saved,belly:0,hair:8,beard:1})
+    }
+  }
+})
+
 test('Only known drawable swimmer choices and short nicknames can be saved', () => {
   for (const preset of presets) assert.ok(validPlayerModel({...initial,...preset}))
-  for (const key of Object.keys(initial)) {
+  for (const key of [...Object.keys(initial),...appearanceKeys]) {
     assert.ok(validPlayerModel({...initial,[key]:options[key].length - 1}))
     for (const value of [-1,options[key].length,0.5,'1',undefined,null]) {
       assert.equal(validPlayerModel({...initial,[key]:value}),false)
@@ -497,7 +515,7 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
 
   await t.test('A swimmer can choose, reload and change a specialty without losing milestones',async()=>{
     currentGameId=undefined
-    const model={...initial,...presets[4],favoriteStroke:'butterfly'}
+    const model={...initial,...presets[4],favoriteStroke:'butterfly',hair:7,beard:1,hands:0,arms:1,thighs:3,belly:4}
     const saved=(await call({...create,model})).data.player
     currentGameId=saved.gameId
     assert.deepEqual((await call()).data.player.model,model)

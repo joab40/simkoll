@@ -1,5 +1,5 @@
 import { kitFor } from '../../../shared/legends-outfit.js'
-import { fitSwimmer, scaleAt } from '../proportions.js'
+import { fitSwimmer, scaleAt, partScales } from '../proportions.js'
 import { drawFabricPattern } from '../leo/fabric.js'
 import { fittings, poolside } from '../leo/render.js'
 import { tools } from '../nova/render.js'
@@ -61,6 +61,40 @@ function shirtPrint(kit) {
   return sheet
 }
 
+// Fit the centre panel between the lower ribs and waistband, including the
+// fabric print and belt. Work in native pixels so zoom never opens seams.
+// Only a customised waist needs these two reusable buffers.
+function waistLayer(model){
+  const delta=partScales(model).belly-1
+  if(!delta)return null
+  const [axis,ribs,waist]=[
+    [518,429,686],[496,402,703],[508,400,682],[504,408,730],[514,426,661],
+  ][model.avatar]
+  const panel=document.createElement('canvas'),band=document.createElement('canvas')
+  panel.width=band.width=640
+  panel.height=880
+  band.height=waist-ribs
+  const ctx=panel.getContext('2d'),fit=band.getContext('2d')
+  ctx.translate(-192,0)
+  const rows=[]
+  for(let y=0;y<band.height;y+=2){
+    // Fullness sits just below the navel. Blend progressively towards
+    // the chest, then return to the same seam as the short or race suit.
+    const u=y/band.height
+    const scale=1+delta*Math.sin(Math.PI*u**1.36)**1.55
+    rows.push({y,scale})
+  }
+  return {ctx,draw(c,x){
+    fit.clearRect(0,0,640,band.height)
+    for(const {y,scale} of rows){
+      fit.drawImage(panel,0,ribs+y,640,2,(axis-192+x)*(1-scale),y,640*scale,2)
+    }
+    ctx.clearRect(192,ribs,640,band.height)
+    ctx.drawImage(band,192,ribs)
+    c.drawImage(panel,192,0)
+  }}
+}
+
 function paintPose(c,actor,pose,id) {
   const {texture,head,model,kit,dots,print,palette}=actor
   const art={...tools(c),...palette,model,mesh:dots}
@@ -77,15 +111,19 @@ function paintPose(c,actor,pose,id) {
   // Keep the upper arm behind the rib cage. Only the forearm and hand
   // can come forward over the suit, belt and face.
   for(const arm of pose.arms)paintArm(c,arm,pose,kit,art)
-  if(leo)torso(c,pose,kit,print)
-  else trunk(c,texture,pose,art,kit,print)
+  const body=actor.waist?.ctx??c
+  const panel=actor.waist?{...art,...tools(body)}:art
+  if(actor.waist)body.clearRect(192,0,640,880)
+  if(leo)torso(body,pose,kit,print)
+  else trunk(body,texture,pose,panel,kit,print)
   if(model.resistance){
-    c.save()
-    c.translate(512,-20)
-    c.scale(3,3)
-    belt(art,{hip:[0,0]})
-    c.restore()
+    body.save()
+    body.translate(512,-20)
+    body.scale(3,3)
+    belt(panel,{hip:[0,0]})
+    body.restore()
   }
+  actor.waist?.draw(c,pose.offset.x)
   for(const arm of pose.arms)paintArm(c,arm,pose,kit,art,true)
   if(leo)collar(c,texture,pose,kit,art.skin)
   c.save()
@@ -104,7 +142,7 @@ function paintPose(c,actor,pose,id) {
     if(model.paddles){
       c.save()
       c.translate(arm.wrist.x,arm.wrist.y)
-      c.scale(3,3)
+      c.scale(3*arm.handScale,3*arm.handScale)
       handKit({...art,model:{paddles:true}},{wrist:[0,0],turn:180-arm.hand*arm.side*180/Math.PI,elbow:[0,0]})
       c.restore()
     }
@@ -140,7 +178,7 @@ export function animationArtist(paint,model) {
   texture.height=1540
   paint(texture,{...model,board:0,fins:0,buoy:0,resistance:0,paddles:0},'source',{...kit,watch:0,band:0})
   const profile=rigs[model.avatar]
-  const actor={model,kit,texture,head:makeHead(paint,model,profile.neck),
+  const actor={model,kit,texture,waist:waistLayer(model),head:makeHead(paint,model,profile.neck),
     palette:materials(model),print:shirtPrint(kit),dots:screen(texture.getContext('2d'))}
   let source
   return (canvas,{id,time,build,zoom=0,rig=false,reference=false,cover,thumbnail=false,view,lineup=false,growth})=>{

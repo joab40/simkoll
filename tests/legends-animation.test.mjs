@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { presets, initial, options, defaultSize } from '../shared/legends-player.js'
-import { proportions, fitSwimmer, gameDimensions, scaleAt } from '../src/legends-graphics/proportions.js'
+import { proportions, partScales, customProportions, fitSwimmer, gameDimensions, scaleAt } from '../src/legends-graphics/proportions.js'
 import { clips, fps, poseAt, rigs } from '../src/legends-graphics/animation/motion.js'
 import { baseBuild, programBuild, programs } from '../src/legends-graphics/nova/build.js'
 import { materials } from '../src/legends-graphics/nova/materials.js'
@@ -147,6 +147,33 @@ test('Index and thumb follow the outer eyecup through the push, with the other f
     assert.ok(lower.y-arm.tip.y>23 && lower.y-arm.tip.y<31)
     for(const [,,fx,fy] of fingers.slice(0,3)){
       assert.ok((pad(fx,fy).x-arm.tip.x)*arm.side>34)
+    }
+  }
+})
+
+test('Independent body choices keep legacy shapes, fingertips on the goggles and joints connected',()=>{
+  for(const preset of presets){
+    const model={...initial,...preset,goggles:2,suit:0}
+    const neutral={...model,hands:2,arms:2,thighs:2,belly:2}
+    assert.deepEqual(poseAt('idle',0,baseBuild,neutral),poseAt('idle',0,baseBuild,model))
+    assert.equal(customProportions(neutral),false)
+    for(const part of ['hands','arms','thighs','belly']){
+      const small=partScales({...model,[part]:0}),large=partScales({...model,[part]:4})
+      assert.ok(small[part]<1 && large[part]>1)
+      assert.deepEqual({...small,[part]:1},partScales(model))
+      assert.deepEqual({...large,[part]:1},partScales(model))
+    }
+    const [upper,lower]=rigs[model.avatar].lengths
+    for(const hands of [0,4])for(const arms of [0,4])for(const position of [0,1]){
+      const next={...model,hands,arms,position,thighs:hands,belly:arms}
+      assert.equal(customProportions(next),true)
+      const reference=poseAt('glasses',.48,baseBuild,{...model,position})
+      const pose=poseAt('glasses',.48,baseBuild,next)
+      for(const [i,arm] of pose.arms.entries()){
+        close(distance(arm.shoulder,arm.elbow),upper)
+        close(distance(arm.elbow,arm.wrist),lower)
+        if(arm.touch)close(distance(arm.tip,reference.arms[i].tip),0)
+      }
     }
   }
 })

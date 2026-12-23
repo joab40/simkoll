@@ -1,4 +1,18 @@
-import { defaultSize, presets } from '../../shared/legends-player.js'
+import { bodyParts, defaultSize, neutralPart, presets } from '../../shared/legends-player.js'
+
+// Cosmetic deltas in [-1,1]. These are never passed to the race model.
+export const partAmount=(model,key)=>((model[key]??neutralPart)-neutralPart)/neutralPart
+export const customProportions=model=>Object.keys(bodyParts).some(key=>partAmount(model,key)!==0)
+
+export function partScales(model){
+  const belly=partAmount(model,'belly')
+  return {
+    hands:1+.16*partAmount(model,'hands'),
+    arms:1+.17*partAmount(model,'arms'),
+    thighs:1+.14*partAmount(model,'thighs'),
+    belly:1+belly*(belly>0?.22:.12),
+  }
+}
 
 // Uniform scale and build are independent of the training mix. Keep a little
 // headroom for the largest swimmer and anchor all sizes at the same floor.

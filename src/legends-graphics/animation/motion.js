@@ -1,5 +1,5 @@
 import { handPose, indexOffset } from './hand.js'
-import { proportions } from '../proportions.js'
+import { partAmount, partScales, proportions } from '../proportions.js'
 import { baseBuild } from '../nova/build.js'
 
 // Author in the cover illustration's coordinates. Angles start at the hanging
@@ -121,7 +121,10 @@ export function poseAt(id,time,build=baseBuild,model={avatar:1}) {
   const breath=t===1?0:Math.sin(t*Math.PI)**2
   const blink=Math.max(...clip.blinks.map(at=>ease(clamp(1-Math.abs(t-at)*clip.seconds/.095))))
   const shape=proportions(model)
-  const arms=build.arms-baseBuild.arms+shape.muscle
+  const parts=partScales(model)
+  const armDelta=partAmount(model,'arms')
+  const armWidth=rig.armWidth*(1+.075*armDelta)
+  const arms=build.arms-baseBuild.arms+shape.muscle+.83*armDelta
   const width=build.shoulders-baseBuild.shoulders+shape.shoulder
   const both=id==='streamline'
   const adjusting=id==='glasses'
@@ -148,7 +151,7 @@ export function poseAt(id,time,build=baseBuild,model={avatar:1}) {
     const [hx,hy,restPalm]=rig.hands[index]
     const hanging=restPalm===undefined
     // Relaxed wrists move with the rib cage. Hands on hips stay anchored.
-    const rx=hx+(hanging ? offset.x*.7+side*width*14 : 0)
+    const rx=hx+(hanging ? offset.x*.7+side*width*14 : side*(parts.belly-1)*70)
     const ry=hy+(hanging ? offset.y : 0)
     const [start,finish]=hanging ?
       [Math.atan2(side*(rx-shoulder.x),ry-shoulder.y)+.055,Math.atan2(side*(rx-shoulder.x),ry-shoulder.y)-.055] :
@@ -167,7 +170,7 @@ export function poseAt(id,time,build=baseBuild,model={avatar:1}) {
       const x=tx-rig.neck[0],y=ty-rig.neck[1]-nudge*8
       const sin=Math.sin(head.tilt),cos=Math.cos(head.tilt)
       const angle=-144*rad-side*head.tilt
-      const [px,py]=indexOffset(angle,rig.armWidth,onHead)
+      const [px,py]=indexOffset(angle,armWidth,onHead,parts.hands)
       const wx=mix(wrist.x,head.x+x*cos-y*sin-side*px,touch)+side*105*Math.sin(Math.PI*touch)
       const wy=mix(wrist.y,head.y+x*sin+y*cos-py,touch)
       const contact=reachFace(shoulder,side,wx,wy,l1,l2,touch)
@@ -179,7 +182,7 @@ export function poseAt(id,time,build=baseBuild,model={avatar:1}) {
     }
     const relax=hanging?(1-free)*(active?1-touch:1):0
     const hipGrip=hanging?0:1-free
-    const arm={hipGrip,side,shoulder,elbow,wrist,a,b,reach,hand,stretch,relax,width:rig.armWidth,
+    const arm={hipGrip,side,shoulder,elbow,wrist,a,b,reach,hand,stretch,relax,width:armWidth,handScale:parts.hands,
       touch:active?touch:0,pinch:active && onHead?touch:0,spread:active?spread:0,fist:active?fist:0}
     const palmPose=handPose(arm)
     // The guide follows the hand centre, shifting to the index at the lens.
@@ -191,5 +194,5 @@ export function poseAt(id,time,build=baseBuild,model={avatar:1}) {
     return {...arm,handPose:palmPose,tip}
   }
   return {head,blink,chest,stretch,nudge,offset,arms:[arm(-1),arm(1)],build:{arms,width,
-    thighs:build.thighs-baseBuild.thighs+shape.muscle,calves:build.calves-baseBuild.calves+shape.muscle}}
+    thighs:build.thighs-baseBuild.thighs+shape.muscle+1.6*partAmount(model,'thighs'),calves:build.calves-baseBuild.calves+shape.muscle}}
 }

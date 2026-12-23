@@ -1,9 +1,10 @@
 import React, { useState } from 'react'
 import { kitChoice, selectKit } from '../shared/legends-outfit.js'
+import { AppearancePicker, BodyControls } from './legends-appearance.jsx'
 import { needsMotionPreview } from './legends-graphics/leo/render.js'
 import { DesignPanel, GoggleIcon } from './legends-design.jsx'
 import { wearsJammers, capNames, capOrder } from './legends-graphics/index.js'
-import { avatarOrder, raceSuits, options, presets, initial } from '../shared/legends-player.js'
+import { avatarOrder, personalDetails, raceSuits, options, presets, initial } from '../shared/legends-player.js'
 import { Cap, face, Item, LegendsLogo, loadTeam, palettes, torso } from './legends-wardrobe.jsx'
 import { Studio, useCoverSwitch, StudioFigure as Sprite, StudioControls, PlayButton } from './legends-studio-figures.jsx'
 
@@ -191,12 +192,12 @@ function Wardrobe({ accountId, beta }) {
   }
   function shuffle() {
     const next = Object.fromEntries(Object.keys(initial).map(k => [k,Math.floor(Math.random()*options[k].length)]))
-    update({...next, avatar:model.avatar,...(model.size!=null && {size:model.size}),...(model.outfits && {outfits:model.outfits})})
+    update({...next, avatar:model.avatar,...personalDetails(model),...(model.outfits && {outfits:model.outfits})})
   }
-  function choices(label,field,crop) {
+  function choices(label,field,crop,keepCap=false) {
     const current=kitChoice(model,field)
     const colors = palettes[field]
-    const uncover = field === 'hair' || field === 'hairColor'
+    const uncover = field === 'hairColor' && !keepCap
     return <div className="sl-field" role="group" aria-label={label}>
       <div>{label}{colors && <small>{options[field][current]??'Egen'}</small>}</div>
       <div className={colors ? 'sl-colors' : 'sl-options'}>
@@ -283,10 +284,9 @@ function Wardrobe({ accountId, beta }) {
               <div>
                 {choices('Simmare','avatar',face)}
                 {choices('Hudton','skin')}
-                {choices('Frisyr','hair',face)}
-                {choices('Hårfärg','hairColor')}
+                <AppearancePicker model={model} change={update}
+                  colors={section=>choices('Hårfärg','hairColor',null,section==='beard')}/>
                 {choices('Ögonfärg','eyes')}
-                {model.cap !== 0 && <small>Hårval tar av mössan.</small>}
               </div>
               <div>
                 {rack(wearsJammers(model)?'Jammers':'Tävlingsdräkt','suit',0)}
@@ -317,6 +317,7 @@ function Wardrobe({ accountId, beta }) {
             {tab==='Stil' && <div>
               {choices('Avatarstorlek','size')}
               {choices('Kroppsform','build')}
+              <BodyControls model={model} change={update}/>
               {choices('Simmarprofil','style')}
               <div className="sl-specialty">
                 <h3>{options.style[model.style]}</h3>

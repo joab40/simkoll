@@ -1,4 +1,5 @@
 import React, { useLayoutEffect, useRef } from 'react'
+import { customProportions } from './legends-graphics/proportions.js'
 import { animationArtist } from './legends-graphics/animation/render.js'
 import { makeHead } from './legends-graphics/team/head.js'
 import { teamArtist } from './legends-graphics/leo/render.js'
@@ -49,7 +50,8 @@ export function gamePortrait(model,swimming,ready){
     canvas.width=canvas.height=224
     const ctx=canvas.getContext('2d')
     ctx.translate(112,126)
-    ctx.scale(1.95,1.95)
+    const zoom=!look.cap&&look.hair>=6?1.69:1.95
+    ctx.scale(zoom,zoom)
     makeHead(paint,look)({ctx},{blink:0,nudge:0})
     ready(canvas)
   },()=>{})
@@ -66,7 +68,7 @@ export function Illustration({model,view='stage'}) {
         canvas.width=width
         canvas.height=height
       }
-      if((view==='stage'||view==='team'||view==='torso') && model.suit===3 && model.avatar!==3){
+      if((view==='stage'||view==='team'||view==='torso') && ((model.suit===3 && model.avatar!==3)||customProportions(model))){
         animationArtist(paint,model)(canvas,{id:'idle',time:0,view,zoom:view==='torso'?1:0})
       }else paint(canvas,model,view)
       canvas.dataset.art='cover'

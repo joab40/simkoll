@@ -13,10 +13,21 @@ export const raceSuits = [
 ]
 
 export const defaultSize=2
+// Absent on older avatars. The middle notch keeps the original silhouette.
+export const bodyParts = { hands:'Händer', arms:'Armar', thighs:'Lår', belly:'Mage' }
+export const neutralPart = 2
+const notches = ['−2','−1','Original','+1','+2']
+export const appearanceKeys = ['size','beard',...Object.keys(bodyParts)]
+export function personalDetails(model) {
+  return Object.fromEntries(appearanceKeys.filter(key=>Object.hasOwn(model,key)).map(key=>[key,model[key]]))
+}
 export const options = {
+  ...Object.fromEntries(Object.keys(bodyParts).map(key=>[key,notches])),
+  hair:['Knut','Kort','Lockigt','Långt','Snagg','Sidbena','Afro','Hästsvans','Mohikan','Två knutar'],
+  beard:['Utan','Mustasch','Stubb','Bockskägg','Kort skägg','Helskägg'],
   size:['XS','S','M','L','XL'],
   pool:['25 m inne','50 m ute'], raceSuit:raceSuits.map(suit => suit.name),
-  build:['Standard','Bredare axlar','Kompakt','Lång'], hair:['Knut','Kort','Lockigt','Långt'], suit:['Knälång','Kort','Med ärm','Lagjacka'],
+  build:['Standard','Bredare axlar','Kompakt','Lång'], suit:['Knälång','Kort','Med ärm','Lagjacka'],
   position:['I pannan','Över ögonen'], pattern:['Blixt','Vågor','Prisma','Panel','Grafit'], goggles:['Utan','Isblå','Guld','Violett','Smaragd','Swedish Goggles'], cap:['Utan', 'Blå', 'Marinblå', 'Sverige', 'Vit', 'Eldlejon', 'Guldvarg', 'Svartguld', 'Dino', 'Blågult', 'Tyskland', 'Norge', 'Solnedgång', 'Simkoll Finland', 'Sundsvall 1871'],
   paddles:['Utan','Paddlar'], resistance:['Utan','Fallskärm','Gummiband'],
   boardColor:['Svart','Röd','Blå'], buoyColor:['Svart','Blåvit'], finColor:['Vit','Svart'],
@@ -84,11 +95,11 @@ export function wearOutfit(model,index) {
 const fields = Object.keys(initial)
 export function validPlayerModel(model) {
   if (model == null || typeof model !== 'object' || Array.isArray(model)) return false
-  if (Object.hasOwn(model,'size') && !choice('size',model.size)) return false
+  if (appearanceKeys.some(key=>Object.hasOwn(model,key) && !choice(key,model[key]))) return false
   if (Object.hasOwn(model,'favoriteStroke') && !favoriteStrokes.includes(model.favoriteStroke)) return false
   if (Object.hasOwn(model,'design') && !validDesign(model.design)) return false
   if (Object.hasOwn(model,'outfits') && !(Array.isArray(model.outfits) && model.outfits.length===outfitSlots.length &&
       outfitSlots.every((_,i)=>validOutfit(model.outfits[i])))) return false
-  return Object.keys(model).every(key=>fields.includes(key)||['favoriteStroke','design','outfits','size'].includes(key)) &&
+  return Object.keys(model).every(key=>fields.includes(key)||appearanceKeys.includes(key)||['favoriteStroke','design','outfits'].includes(key)) &&
     fields.every(field=>Object.hasOwn(model,field) && choice(field,model[field]))
 }

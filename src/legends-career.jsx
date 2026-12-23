@@ -1,7 +1,8 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { avatarOrder, relayTeam, favoriteStrokes, nicknameForPlayer, options, strokeName, validPlayerModel } from '../shared/legends-player.js'
+import { avatarOrder, relayTeam, favoriteStrokes, nicknameForPlayer, options, personalDetails, strokeName, validPlayerModel } from '../shared/legends-player.js'
 import { Cap, face, Item, LegendsLogo, loadTeam, palettes, Sprite, torso } from './legends-wardrobe.jsx'
 import { wearsJammers } from './legends-graphics/index.js'
+import { AppearancePicker, BodyControls } from './legends-appearance.jsx'
 import { needsMotionPreview } from './legends-graphics/leo/render.js'
 import { DesignPanel } from './legends-design.jsx'
 import { GameMotionControls, Studio, StudioFigure } from './legends-studio-figures.jsx'
@@ -63,10 +64,10 @@ function Athlete({ model, name, children, gainz, development, view='stage', onVi
   </div>
 }
 
-function Choices({ label, field, model, change, crop }) {
+function Choices({ label, field, model, change, crop, keepCap=false }) {
   const current=kitChoice(model,field)
   const palette = palettes[field]
-  const uncover = field === 'hair' || field === 'hairColor'
+  const uncover = field === 'hairColor' && !keepCap
   const thumb = field === 'cap' || field === 'goggles'
   const names = field === 'suit' && wearsJammers(model) ? ['Jammers', ...options.suit.slice(1)] :
     field === 'position' && model.suit === 3 ? ['Runt halsen', 'Över ögonen'] : options[field]
@@ -180,17 +181,19 @@ function FavoritePicker({ model, change }) {
   </>
 }
 
-function Appearance({model,change}){
-  return <>
-    <Choices label="Hudton" field="skin" model={model} change={change} />
-    <Choices label="Frisyr" field="hair" crop={face} model={model} change={change} />
-    {model.cap > 0 && <p>När du väljer hår tas mössan av.</p>}
-    <Choices label="Hårfärg" field="hairColor" model={model} change={change} />
-    <Choices label="Ögonfärg" field="eyes" model={model} change={change} />
-    <Choices label="Avatarstorlek" field="size" model={model} change={change} />
-    <Choices label="Kroppsform" field="build" model={model} change={change} />
-    <Choices label="Dräkt i rörelse" field="suit" model={model} change={change} />
-  </>
+function Appearance({model,change,onView}){
+  return <AppearancePicker model={model} change={change} onView={onView}
+    colors={section=><>
+      <Choices label="Hårfärg" field="hairColor" keepCap={section==='beard'} model={model} change={change} />
+      <Choices label="Hudton" field="skin" model={model} change={change} />
+      <Choices label="Ögonfärg" field="eyes" model={model} change={change} />
+    </>}
+    body={<>
+      <Choices label="Avatarstorlek" field="size" model={model} change={change} />
+      <Choices label="Kroppsform" field="build" model={model} change={change} />
+      <BodyControls model={model} change={change}/>
+      <Choices label="Dräkt i rörelse" field="suit" model={model} change={change} />
+    </>}/>
 }
 
 function Creator({ step, team, draft, setDraft, bag, onView, shopLink, demo }) {
@@ -206,7 +209,7 @@ function Creator({ step, team, draft, setDraft, bag, onView, shopLink, demo }) {
     onView('stage')
     const autoName = !nickname || nickname === options.avatar[model.avatar]
     const next = { ...team.members[i], style:model.style, fins:model.fins, finColor:model.finColor }
-    if(model.size!=null)next.size=model.size
+    Object.assign(next,personalDetails(model))
     if(model.outfits)next.outfits=model.outfits
     if(model.design)next.design=model.design
     if (model.favoriteStroke) next.favoriteStroke = model.favoriteStroke
@@ -235,7 +238,7 @@ function Creator({ step, team, draft, setDraft, bag, onView, shopLink, demo }) {
       <p role="alert">Börja med en bokstav eller siffra. Använd högst 16 tecken utan emojis.</p>}
   </>
   if (step === 1) return <>
-    <Appearance model={model} change={change}/>
+    <Appearance model={model} onView={onView} change={change}/>
     <button className="sc-quiet" type="button" onClick={shuffle}><SymbolIcon name="shuffle" /> Slumpa utseende</button>
   </>
   if (step === 2) return <DesignPanel model={model} update={change} onView={onView} collection={draft.collection||[]}
@@ -249,7 +252,7 @@ function Creator({ step, team, draft, setDraft, bag, onView, shopLink, demo }) {
         ...(model.favoriteStroke && {favoriteStroke:model.favoriteStroke}),
         ...(model.outfits && {outfits:model.outfits}),
       })}>Hämta {options.avatar[model.avatar]} från tränarens Avatarstudio</button>}
-      <Appearance model={model} change={apply}/>
+      <Appearance model={model} onView={onView} change={apply}/>
     </> : null}
     tools={apply=><details className="kit-tools"><summary>Redskap ur Simväskan</summary>
       <PoolTools model={model} change={apply}/></details>} shopLink={shopLink}/>

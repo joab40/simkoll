@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { gameFabric, hair, lensColor, skin } from './legends-graphics/materials.js'
 import { capColor } from './legends-graphics/caps.js'
-import { gameDimensions } from './legends-graphics/proportions.js'
+import { gameDimensions, partScales } from './legends-graphics/proportions.js'
 import { usePublished } from './legends-studio-context.js'
 import { standardTechnique } from '../shared/legends-technique.js'
 import { favoriteStrokes, strokeName } from '../shared/legends-player.js'
@@ -38,6 +38,7 @@ export function Pool({ model, leg, progress, moving, stroke, techniques }) {
     '--first':1-.18*s.kickOne/100,'--second':1-.18*s.kickTwo/100,
   }
   const {height,width}=gameDimensions(model)
+  const {arms,hands,thighs,belly}=partScales(model)
   const [dark, mid, trim] = gameFabric(model)
   const [,shorts]=gameFabric(model,'shorts')
   const light=capColor(model.cap)??hair[model.hairColor][1]
@@ -50,21 +51,25 @@ export function Pool({ model, leg, progress, moving, stroke, techniques }) {
           {[1,-1].map(side => <g key={side} transform={'translate(0 39) scale(1 ' + side + ')'}>
             <g className={side===1?'sl-kick':'sl-kick opposite'}>
               <path className="sl-shin" d="M40 4 17 4" stroke={tone} strokeWidth="6" strokeLinecap="round" fill="none"/>
-              <path d="M58 4 40 4" stroke={shorts} strokeWidth="9" strokeLinecap="round"/>
+              <path d="M58 4 40 4" stroke={shorts} strokeWidth={9*thighs} strokeLinecap="round"/>
             </g>
             <g className={side===1?'sl-arm':'sl-arm opposite'}>
-              <path d="M76 8 Q87 12 96 10 L113 6" stroke={tone} strokeWidth="6" strokeLinecap="round" fill="none"/>
-              <ellipse cx="115" cy="6" rx="5" ry="3" fill={tone}/>
+              <path d="M76 8 Q87 12 96 10 L113 6" stroke={tone} strokeWidth={6*arms} strokeLinecap="round" fill="none"/>
+              <ellipse cx="115" cy="6" rx={5*hands} ry={3*hands} fill={tone}/>
             </g>
           </g>)}
-          <path d="M46 34 Q62 34 71 27 Q82 26 83 39 Q82 52 71 51 Q62 44 46 44Z" fill={dark}/>
+          <path d={`M46 34 Q62 ${34-12*(belly-1)} 71 27 Q82 26 83 39 Q82 52 71 51 Q62 ${44+12*(belly-1)} 46 44Z`} fill={dark}/>
           <path d="M55 39 74 31 79 39 74 47Z" fill={mid} stroke={trim} strokeWidth="1.5"/>
+          {!model.cap && <>
+            {[0,3,7].includes(model.hair)&&<ellipse cx="79" cy="39" rx={model.hair===7?10:6} ry="5" fill={light}/>}
+            {model.hair===9&&[32,46].map(y=><circle key={y} cx="81" cy={y} r="4" fill={light}/>)}
+          </>}
           <circle cx="87" cy="39" r="9" fill={tone}/>
           {stroke === 'backstroke' ? <>
             <path d="M90 31a9 9 0 0 1 0 16z" fill={light}/>
             <path d="M87 33v12" stroke={lensColor[model.goggles]} strokeWidth="4" strokeDasharray="5 2" />
           </> : <>
-            <circle cx="89" cy="39" r="8" fill={light} stroke="#062346"/>
+            <circle cx="89" cy="39" r={!model.cap&&model.hair===6?10:8} fill={light} stroke="#062346"/>
             <path d="M91 31 Q88 39 91 47" fill="none" stroke={lensColor[model.goggles]} strokeWidth="3"/>
           </>}
           <path d="M34 22l22 10m-13 22 17-8M6 38l22 1" stroke="#fff" strokeWidth="2" strokeLinecap="round"/>

@@ -1,4 +1,4 @@
-import { gameDimensions } from './proportions.js'
+import { gameDimensions, partScales } from './proportions.js'
 import { materials } from './nova/materials.js'
 import { designFor } from '../../shared/legends-outfit.js'
 
@@ -17,5 +17,5 @@ export const characterTraits=avatar=>characters[avatar]
 export function athleteLook(model){
   const palette=materials(model)
   const {shade,mid,light}=palette.skin
-  return {...characterTraits(model.avatar),palette,body:[shade,mid,light],kit:designFor(model),dimensions:gameDimensions(model)}
+  return {...characterTraits(model.avatar),palette,body:[shade,mid,light],kit:designFor(model),dimensions:gameDimensions(model),parts:partScales(model)}
 }

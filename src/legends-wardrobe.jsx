@@ -1,6 +1,6 @@
 import React, { useLayoutEffect, useRef } from 'react'
 import { eyes, fabric, hair, skin, drawCap } from './legends-graphics/index.js'
-import { options, presets, initial, validPlayerModel } from '../shared/legends-player.js'
+import { options, presets, initial, personalDetails, validPlayerModel } from '../shared/legends-player.js'
 import { Illustration } from './legends-illustration.jsx'
 import './legends-avatar.css'
 
@@ -24,7 +24,7 @@ export function loadTeam(key) {
       if (field!=='avatar' && Number.isInteger(value) && options[field][value]) swimmer[field] = value
     }
     if(saved && validPlayerModel(saved)){
-      if(saved.size!=null)swimmer.size=saved.size
+      Object.assign(swimmer,personalDetails(saved))
       if(saved.design)swimmer.design=saved.design
       if(saved.outfits)swimmer.outfits=saved.outfits
     }

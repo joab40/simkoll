@@ -19,11 +19,13 @@ test('all five avatars can compete in all 35 individual events in the appropriat
     assert.equal(e.relay,false)
     const ref=start({...e,pool})
     for(const preset of presets){
-      const model={...initial,...preset,size:4,build:3,raceSuit:0}
+      const model={...initial,...preset,size:4,build:3,raceSuit:0,hair:9,beard:5,hands:0,arms:4,thighs:4,belly:4}
       const attempt=beginTrial({...e,pool},model,careerProgress(),{},'abc',0)
       assert.deepEqual(attempt.base,ref.base)
       const game=trialRace(attempt,{model,nickname:'Test'})
       assert.equal(game.me.avatar,preset.avatar)
+      assert.equal(game.me.model.beard,5)
+      assert.equal(game.me.model.hands,0)
       assert.equal(game.race.swimmers.length,1)
       assert.equal(game.me.times.length,e.distance/pool)
       assert.equal(game.press(-.1),false)
