@@ -3,10 +3,13 @@ import { xpPerLevel } from './legends-graphics/development.js'
 // A receipt is only a display hint for this career. All balances, spending
 // and XP come from the game, never from the browser's last receipt.
 export function rewardReceipt(now,balances) {
-  return {points:balances.points,gifts:balances.gifts,training:now.training,xp:now.xp}
+  return {points:balances.points,gifts:balances.gifts,training:now.training,xp:now.xp,
+    ...(balances.shopRefund && {shopRefund:balances.shopRefund})}
 }
 
 export function rewardChanges(current,previous) {
+  // Receipts saved before Materialshoppen 2.0 have no refund field.
+  if(previous && current.shopRefund)previous={shopRefund:0,...previous}
   const keys=Object.keys(current)
   if(!previous || keys.some(k=>!Number.isSafeInteger(previous[k]) || previous[k]<0))return null
   const gains=Object.fromEntries(keys.map(k=>[k,Math.max(0,current[k]-previous[k])]))

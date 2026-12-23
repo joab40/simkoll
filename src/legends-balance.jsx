@@ -2,11 +2,11 @@ import React, { useId, useMemo, useRef, useState } from 'react'
 import { families, tiers } from '../shared/legends-shop.js'
 import GearArt from './legends-shop-art.jsx'
 import {
-  seasonWeeks, profiles, defaultPlan, liveRules, proposedRules, simulateSeason, exerciseFor, purchaseGap,
+  seasonWeeks, profiles, defaultPlan, liveRules, previousRules, simulateSeason, exerciseFor, purchaseGap,
 } from './legends-balance.js'
 import './legends-balance.css'
 
-const initial = {profile:profiles[0], plan:defaultPlan, rules:proposedRules, week:seasonWeeks, metric:'coins'}
+const initial = {profile:profiles[0], plan:defaultPlan, rules:previousRules, week:seasonWeeks, metric:'coins'}
 const metrics = {coins:'Mynt kvar', energy:'Energi', gainz:'Gainz', xp:'XP', level:'Nivå'}
 const kits = families.filter(f=>!f.mode)
 const number = new Intl.NumberFormat('sv-SE')
@@ -102,10 +102,10 @@ function Rules({rules,onRules,onShow}){
     update({gear:rules.gear.map((item,k)=>k===i?{...item,[field]:value}:item)})
   }
   return <section className="bal-panel bal-rules">
-    <div className="bal-head"><h3>Testregler</h3>{![liveRules,proposedRules].includes(rules) && <span>Eget test</span>}</div>
+    <div className="bal-head"><h3>Testregler</h3>{![liveRules,previousRules].includes(rules) && <span>Eget test</span>}</div>
     <div className="bal-options">
-      {[liveRules,proposedRules].map((r,i)=><button type="button" key={i} aria-pressed={r===rules}
-        onClick={()=>onRules(r)}>{i?'Prisförslaget':'Dagens regler'}</button>)}
+      {[liveRules,previousRules].map((r,i)=><button type="button" key={i} aria-pressed={r===rules}
+        onClick={()=>onRules(r)}>{i?'Tidigare priser':'Dagens regler'}</button>)}
     </div>
     <div className="bal-matrix">
       <span>Modell</span><span>Mynt</span><span>Bonus %</span><span>Nivåkrav</span>
@@ -250,7 +250,7 @@ function Comparison({plan,rules,onProfile,profile}){
       <p>Vi utgår från en ny avatar med nivå 1. Startmynten kan motsvara tidigare nivåpoäng. Poängen per aktiv vecka anges separat. Ett exempel är 20 poäng för incheckning och återkoppling under fyra dagar, 2 för planering och 5 för uppnått simmål.</p>
       <p>Varje mål ger energi i proportion till hur stor del som uppnås. Kurvan visar totalt intjänad energi. Spelaren använder vald andel av veckans nya energi i omgångar om högst 100. Överbliven energi används inte senare i simuleringen.</p>
       <p>En använd energi ger en Gainz. Utrustningens bonus multipliceras med andelen träffar och avrundas per omgång. Vi håller träffsäkerheten konstant även när tempot ökar. I övriga områden används Bas. XP är 40 % av intjänad energi plus 60 % av Gainz.</p>
-      <p>Spelaren köper utrustning i den valda serien vid start och efter varje aktiv vecka så snart mynt och områdesnivå räcker. Köpet ger bonus från nästa pass. Prisförslaget räknar av tidigare köp i serien. Inga tillbehör eller andra utgifter ingår.</p>
+      <p>Spelaren köper utrustning i den valda serien vid start och efter varje aktiv vecka så snart mynt och områdesnivå räcker. Köpet ger bonus från nästa pass. I dagens spel dras värdet av den bästa ägda modellen i serien av vid uppgradering. Inga tillbehör eller andra utgifter ingår.</p>
     </details>
   </section>
 }

@@ -4,6 +4,16 @@ import { careerProgress } from '../src/legends-graphics/development.js'
 import { rewardChanges, rewardReceipt } from '../src/legends-home.js'
 import { demoDevelopment } from '../src/legends-demo.js'
 
+test('v1 receipts get a distinct shop celebration without losing simultaneous training rewards',()=>{
+  const old={points:1000,gifts:25,training:600,xp:240}
+  const now=rewardReceipt({training:625,xp:250},{points:1002,gifts:75,shopRefund:125})
+  assert.deepEqual(rewardChanges(now,old),{points:2,gifts:50,shopRefund:125,training:25,xp:10,levelUp:true})
+  assert.equal(rewardChanges(now,now).shopRefund,0)
+  const demo=demoDevelopment({}, {owned:['dryland-1','dryland-2'],cost:325})
+  assert.equal(demo.balances.coins,800)
+  assert.equal(demo.balances.shopRefund,125)
+})
+
 test('A receipt counts new Simkoll credits independently of spending and crossing a level',()=>{
   const previous=rewardReceipt(careerProgress({real:{distance:600}}),{points:1000,gifts:0,coins:1000})
   const current=rewardReceipt(careerProgress({real:{distance:625}}),{points:1002,gifts:0,coins:927})

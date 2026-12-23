@@ -1,15 +1,15 @@
-import { stations, tiers } from '../shared/legends-shop.js'
+import { stations, tiers, legacyPrices, upgradeCost } from '../shared/legends-shop.js'
 import { exercises } from '../shared/legends-training.js'
 import { gameXp, trainingXp, xpPerLevel } from './legends-graphics/development.js'
 
 export const seasonWeeks=52
 export const liveRules={
   gear:tiers.slice(1).map(({label,cost,bonus,level})=>({label,cost,bonus,level})),
-  tradeIn:false,energy:100,gainzPerLevel:100,xpPerLevel,average:false,coinsPerPoint:1,
+  tradeIn:true,energy:100,gainzPerLevel:100,xpPerLevel,average:false,coinsPerPoint:1,
 }
-export const proposedRules={
-  ...liveRules,tradeIn:true,
-  gear:liveRules.gear.map((item,i)=>({...item,cost:[75,200,400,650][i]})),
+export const previousRules={
+  ...liveRules,tradeIn:false,
+  gear:liveRules.gear.map((item,i)=>({...item,cost:legacyPrices[i+1]})),
 }
 export const profiles=[
   {name:'Ny simmare',coins:0,points:27,goals:1,completion:100},
@@ -37,7 +37,7 @@ export function pricePath(rules,save){
   let total=0
   return rules.gear.map((gear,i)=>{
     const skipped=save && i<rules.gear.length-1
-    const price=skipped?0:Math.max(0,gear.cost-(rules.tradeIn?total:0))
+    const price=skipped?0:upgradeCost(gear.cost,rules.tradeIn?total:0)
     total+=price
     return {...gear,price,total,skipped,required:(gear.level-1)*rules.gainzPerLevel}
   })

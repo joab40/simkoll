@@ -69,12 +69,12 @@ test('Unspent energy rolls over once through rest weeks, using previous savings 
 
 test('Kits are permanent for a station and only spend available game coins',()=>{
   const base=advanced()
-  assert.throws(()=>act({...base,points:249},{...buy,coins:9000}),/tillräckligt/)
+  assert.throws(()=>act({...base,points:199},{...buy,coins:9000}),/tillräckligt/)
   for(const tier of [0,-1,1.1,'2',5])assert.throws(()=>act(base,{...buy,tier}))
   assert.throws(()=>act(base,{...start,tier:2}),/äger/)
   const data=apply(base,act(base,buy))
-  assert.equal(view(data).coins,750)
-  assert.equal(view({...data,points:1015}).coins,765)
+  assert.equal(view(data).coins,800)
+  assert.equal(view({...data,points:1015}).coins,815)
   assert.throws(()=>act(data,buy),/redan/)
   assert.throws(()=>act(data,{...buy,revision:0}),{status:409})
   assert.throws(()=>act(data,{...start,mode:'squat',tier:2}),/äger/)

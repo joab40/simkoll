@@ -22,12 +22,13 @@ function Rewards({now,balances,recordId,lastRewards,nickname,go}){
   const {coins,energy}=balances
   const available=total(energy)
   const first=!changes
+  const refund=first?receipt.shopRefund:changes.shopRefund
   const highlights=[]
   if(changes?.points)highlights.push('+'+number(changes.points)+' poäng i Min nivå → +'+number(changes.points)+' mynt')
   if(changes?.gifts)highlights.push('+'+number(changes.gifts)+' mynt från tränaren')
   if(changes?.training)highlights.push('+'+number(changes.training)+' energi från dina pass')
   if(changes?.xp)highlights.push('+'+number(changes.xp)+' XP')
-  const celebrate=first ? Boolean(coins||available||now.xp) : highlights.length>0
+  const celebrate=refund>0 || (first ? Boolean(coins||available||now.xp) : highlights.length>0)
   const [fraction,setFraction]=useState(()=>celebrate && !window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1)
   useEffect(()=>{
     lastRewards.current=receipt
@@ -50,17 +51,23 @@ function Rewards({now,balances,recordId,lastRewards,nickname,go}){
 
   const count=(value,delta)=>animate ? value-Math.ceil(Math.min(value,delta)*(1-fraction)) : value
   const xp=count(now.xp,first?now.xp%xpPerLevel:changes.xp)
-  const currentCoins=count(coins,first?coins:changes.points+changes.gifts)
+  const currentCoins=count(coins,first?coins:changes.points+changes.gifts+(refund||0))
   const currentEnergy=count(available,first?available:changes.training)
   const level=1+Math.floor(xp/xpPerLevel)
   return <>
     <Balances {...{now,balances,go,level,xp,currentCoins,currentEnergy}}/>
-    {celebrate && !dismissed && <div className="sl-home-reward">
+    {celebrate && !dismissed && <div className="sl-home-reward" data-refund={refund>0}>
       <span className="sl-home-star" aria-hidden="true">★</span>
       <div role="status">
-        <strong>{first?'Välkommen':changes.levelUp?'Nivå '+now.level+'! Bra jobbat':'Bra jobbat'}, {nickname}!</strong>
-        {first?<span>{recordId?'Här ser du vad du har med dig från Simkoll.':'Här ser du exempelveckans saldon.'}</span>
-          :highlights.map(text=><span key={text}>{text}</span>)}
+        {refund>0 ? <>
+          <strong>Materialshoppen 2.0 · +{number(refund)} mynt</strong>
+          <span>Du har fått tillbaka mellanskillnaden för dina tidigare köp och behåller all utrustning. Tack för att du testar, {nickname}!</span>
+          {changes?.levelUp && <strong>Nivå {now.level}! Bra jobbat!</strong>}
+        </> : <>
+          <strong>{first?'Välkommen':changes.levelUp?'Nivå '+now.level+'! Bra jobbat':'Bra jobbat'}, {nickname}!</strong>
+          {first && <span>{recordId?'Här ser du vad du har med dig från Simkoll.':'Här ser du exempelveckans saldon.'}</span>}
+        </>}
+        {highlights.map(text=><span key={text}>{text}</span>)}
       </div>
       <button type="button" aria-label="Stäng gratulationen" onClick={()=>dismiss(true)}>×</button>
     </div>}
@@ -98,7 +105,7 @@ export default function HomeOverview({progress,recordId,...props}){
   const {now,data,loading,error,refresh}=progress
   const balances=data?.balances
   return <section className="sl-home-overview" aria-label="Mina framsteg">
-    {now && balances ? <Rewards key={[recordId,balances.points,balances.gifts,now.training,now.xp].join('/')}
+    {now && balances ? <Rewards key={[recordId,balances.points,balances.gifts,balances.shopRefund,now.training,now.xp].join('/')}
       {...props} recordId={recordId} now={now} balances={balances}/> : <Balances now={now} go={props.go}/>}
     {!loading && (error || (now&&!balances)) && <div className="sl-home-error" role="alert">
       {error || 'Kunde inte hämta dina saldon.'} {balances && 'Senast hämtade värden visas.'}

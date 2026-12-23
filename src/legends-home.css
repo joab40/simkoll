@@ -52,6 +52,8 @@
   border-radius:0 0 17px 17px; border-top:1px solid #32728b;
 }
 .sl-home-reward [role=status] { display:flex; flex-wrap:wrap; align-items:center; gap:4px 16px }
+.sl-home-reward[data-refund=true] { border-color:#c19950; padding-block:10px; background-image:linear-gradient(112deg,#553961,#194064 55%,#072d4c) }
+.sl-home-reward[data-refund=true] strong { text-shadow:0 1px 5px #06183e; font-weight:900 }
 .sl-home-reward strong { font-size:16px; color:#ffea89; font-weight:850 }
 .sl-home-star { position:relative; font-size:25px; color:var(--gold); text-shadow:0 2px #9a5706,0 0 14px #ffae00ad }
 .sl-home-star::after,.sl-home-star::before {

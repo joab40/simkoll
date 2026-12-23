@@ -4,7 +4,7 @@ import { availability, product, stations, tiers, level } from '../shared/legends
 import { roundRules, trainingAction, trainingView } from '../shared/legends-training.js'
 import { careerProgress } from '../src/legends-graphics/development.js'
 import {
-  defaultPlan, liveRules, proposedRules, purchaseGap, pricePath, profiles, simulateSeason,
+  defaultPlan, liveRules, previousRules, purchaseGap, pricePath, profiles, simulateSeason,
 } from '../src/legends-balance.js'
 
 const weeks = run=>run.purchases.map(p=>p.week)
@@ -50,9 +50,9 @@ test('the baseline follows actual training, shopping and avatar progression for 
   }
 })
 
-test('the price proposal changes purchase timing and credits only prior payments',()=>{
-  const base = simulateSeason(profiles[0],defaultPlan,liveRules)
-  const trial = simulateSeason(profiles[0],defaultPlan,proposedRules)
+test('the live shop matches the tested upgrade path and the old rules remain available',()=>{
+  const base = simulateSeason(profiles[0],defaultPlan,previousRules)
+  const trial = simulateSeason(profiles[0],defaultPlan,liveRules)
   assert.deepEqual(weeks(base),[3,13,37,undefined])
   assert.deepEqual(weeks(trial),[3,8,15,25])
   assert.deepEqual(trial.purchases.map(p=>p.price),[75,125,200,250])
@@ -61,19 +61,19 @@ test('the price proposal changes purchase timing and credits only prior payments
   assert.deepEqual([base.rows[12].level,trial.rows[12].level],[5,6])
   assert.equal(trial.rows[3].bonus,0)
   assert.equal(trial.rows[4].bonus,7)
-  const gear = proposedRules.gear.map((item,i)=>({...item,cost:[75,25,30,100][i]}))
-  assert.deepEqual(pricePath({...proposedRules,gear},false).map(p=>p.price),[75,0,0,25])
-  assert.deepEqual(tiers.map(t=>t.cost),[0,75,250,650,1500])
-  assert.deepEqual(weeks(simulateSeason(profiles[0],defaultPlan,liveRules)),weeks(base))
+  const gear = liveRules.gear.map((item,i)=>({...item,cost:[75,25,30,100][i]}))
+  assert.deepEqual(pricePath({...liveRules,gear},false).map(p=>p.price),[75,0,0,25])
+  assert.deepEqual(tiers.map(t=>t.cost),[0,75,200,400,650])
+  assert.deepEqual(weeks(simulateSeason(profiles[0],defaultPlan,previousRules)),weeks(base))
 })
 
 test('starting money is spendable immediately, but skipping straight to Legend still needs the area level',()=>{
   const player = profiles[1]
-  assert.deepEqual(weeks(simulateSeason(player,defaultPlan,liveRules)),[0,2,4,undefined])
-  assert.deepEqual(weeks(simulateSeason(player,defaultPlan,proposedRules)),[0,2,4,7])
+  assert.deepEqual(weeks(simulateSeason(player,defaultPlan,previousRules)),[0,2,4,undefined])
+  assert.deepEqual(weeks(simulateSeason(player,defaultPlan,liveRules)),[0,2,4,7])
   const plan = {...defaultPlan,save:true}
-  assert.deepEqual(weeks(simulateSeason(player,plan,liveRules)),[undefined,undefined,undefined,19])
-  const trial = simulateSeason(player,plan,proposedRules)
+  assert.deepEqual(weeks(simulateSeason(player,plan,previousRules)),[undefined,undefined,undefined,19])
+  const trial = simulateSeason(player,plan,liveRules)
   assert.equal(trial.purchases[3].week,7)
   assert.equal(trial.end.paid,650)
   assert.equal(trial.rows[7].gainz,700)
@@ -100,8 +100,8 @@ test('rest pauses both sources, partial goals and partial use keep energy distin
 })
 
 test('normalizing XP never changes area eligibility, coins, energy or Gainz',()=>{
-  const trial = simulateSeason(profiles[2],defaultPlan,proposedRules)
-  const average = simulateSeason(profiles[2],defaultPlan,{...proposedRules,average:true})
+  const trial = simulateSeason(profiles[2],defaultPlan,liveRules)
+  const average = simulateSeason(profiles[2],defaultPlan,{...liveRules,average:true})
   assert.equal(trial.rows[12].xp,3652)
   assert.equal(average.rows[12].xp,1217)
   assert.equal(average.rows[12].areaGainz,1287)
@@ -124,10 +124,10 @@ test('custom energy, gear bonus and independent level requirements respect per-r
 })
 
 test('unmet thresholds reflect both the price path and required area Gainz',()=>{
-  const base = simulateSeason(profiles[0],defaultPlan,liveRules)
+  const base = simulateSeason(profiles[0],defaultPlan,previousRules)
   assert.deepEqual(purchaseGap(base,3),{coins:1071,gainz:0})
-  const gear = proposedRules.gear.map((item,i)=>i===1?{...item,level:10}:item)
-  const rules = {...proposedRules,gear,energy:0}
+  const gear = liveRules.gear.map((item,i)=>i===1?{...item,level:10}:item)
+  const rules = {...liveRules,gear,energy:0}
   const all = simulateSeason({...profiles[0],points:1},defaultPlan,rules)
   assert.deepEqual(purchaseGap(all,3),{coins:598,gainz:900})
   const direct = simulateSeason(profiles[1],{...defaultPlan,save:true},rules)

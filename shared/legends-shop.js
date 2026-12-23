@@ -4,9 +4,9 @@ import { drills, isDrill } from './legends-academy.js'
 export const tiers = [
   {label:'Bas',    cost:0,   level:1, speed:1,    bonus:0,  color:'#76c8f2'},
   {label:'Pro',    cost:75,  level:1, speed:1.15, bonus:10, color:'#60f8d7'},
-  {label:'Elite',  cost:250, level:3, speed:1.32, bonus:20, color:'#ffd65a'},
-  {label:'Apex',   cost:650, level:5, speed:1.48, bonus:28, color:'#c299ff'},
-  {label:'Legend', cost:1500,level:8, speed:1.65, bonus:35, color:'#ff7996'},
+  {label:'Elite',  cost:200, level:3, speed:1.32, bonus:20, color:'#ffd65a'},
+  {label:'Apex',   cost:400, level:5, speed:1.48, bonus:28, color:'#c299ff'},
+  {label:'Legend', cost:650, level:8, speed:1.65, bonus:35, color:'#ff7996'},
 ]
 export const level = gainz => Math.floor(gainz/100)+1
 export const stationGainz = (center,area) => (area.id==='swim' ? [...area.modes,...Object.keys(drills)] : area.modes).reduce((sum,key)=>sum+(center.gainz[key]||0),0)
@@ -52,7 +52,31 @@ export const families=stations.flatMap(area=>[
 ])
 export const catalog=families.flatMap(f=>f.items)
 const byId=new Map(catalog.map(item=>[item.id,item]))
+const series=new Map(families.flatMap(f=>f.items.map(item=>[item.id,f])))
 export const product=id=>byId.get(id)
+export const legacyPrices=[0,75,250,650,1500]
+export const upgradeCost=(price,credit)=>Math.max(0,price-credit)
+
+// v1 charged full price for every purchase. Only reconcile a verifiable
+// legacy collection. A gift or a missing/unknown item is never a payment.
+export function settleShop(state,revision){
+  if(state.shopVersion || !Array.isArray(state.owned) || !state.owned.length || !Number.isSafeInteger(state.cost))return state
+  const paid=new Map()
+  let total=0
+  for(const id of new Set(state.owned)){
+    const item=product(id)
+    if(!item)return state
+    total+=item.mode?item.cost:legacyPrices[item.tier]
+    const family=series.get(id)
+    paid.set(family,Math.max(paid.get(family)||0,item.cost))
+  }
+  const cost=[...paid.values()].reduce((sum,n)=>sum+n,0)
+  if(total!==state.cost || cost>=total)return state
+  const next={...state,shopVersion:2,cost,shopRefund:total-cost}
+  // An automatic credit, like a coach grant, must not interrupt a timed round.
+  if(state.round) next.round={...state.round,beforeGrant:state.round.beforeGrant??revision}
+  return next
+}
 export function effectText(item){
   switch(item.effect){
     case 'shield': return 'Räddar '+(item.value===1?'1 miss':item.value+' missar')+' per omgång'
@@ -63,6 +87,7 @@ export function effectText(item){
   }
 }
 export const owns = (center,item) => item.cost===0||center.owned.includes(item.id)
+export const bestOwned = (center,family) => family.items.findLast(entry=>owns(center,entry))
 export function kitTier(center,area) {
   // Before the shop was added the highest owned tier was selected automatically.
   return center.kits?.[area.id]??tiers.reduce((best,_,i)=>center.owned.includes(area.id+'-'+i)?i:best,0)
@@ -72,7 +97,12 @@ export const activeItem = (center,area,item) => item.mode
 export function availability(center,item){
   const area=stations.find(s=>s.id===item.station)
   const owned=owns(center,item)
-  return {owned,active:activeItem(center,area,item),
+  // Prices increase within a series. Changing equipped gear never changes
+  // the credit, nor do we add together the costs of earlier tiers.
+  const best=bestOwned(center,series.get(item.id))
+  const credit=Math.min(item.cost,best?.cost||0)
+  const price=upgradeCost(item.cost,credit)
+  return {owned,active:activeItem(center,area,item),best,credit,price,
     missing:owned?0:Math.max(0,(item.level-1)*100-stationGainz(center,area)),
-    short:owned?0:Math.max(0,item.cost-center.coins)}
+    short:Math.max(0,price-center.coins)}
 }

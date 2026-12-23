@@ -1,4 +1,6 @@
 // The game, coach view and searchable FAQ share the same explanations.
+export const shopUpgradeExample = 'Du betalar bara mellanskillnaden inom samma serie. Har du Elite för 200 mynt och vill ha Apex för 400 betalar du 200 mynt. Du behåller båda. Den bästa modellen du äger ger avdraget även om du använder en annan. Det gäller också tillbehör.'
+export const shopRefundExample = 'Betaspelare som har betalat mer än de nya priserna får automatiskt tillbaka mellanskillnaden en gång per spelkonto när de öppnar spelet. Du behåller dina köp, nivåpoäng och Gainz. Under hjälpen i Materialshoppen ser du hur mycket du har fått tillbaka.'
 export const legendsTrainingFaq = [
   {
     question: 'Vad ger planeringen i Simkoll?',
@@ -19,6 +21,14 @@ export const legendsTrainingFaq = [
   {
     question: 'Hur fungerar spelmynt (coins)?',
     answer: 'Varje poäng i Min nivå ger ett mynt. Tryck på mynten på startsidan för att öppna Materialshoppen. Har du 1 000 mynt och köper Speed Rope för 75 har du 925 kvar. Du behåller alla dina poäng i Simkoll.',
+  },
+  {
+    question: 'Hur fungerar uppgraderingar i Materialshoppen?',
+    answer: shopUpgradeExample,
+  },
+  {
+    question: 'Varför fick jag tillbaka mynt?',
+    answer: shopRefundExample,
   },
   {
     question: 'Varför är viss utrustning låst?',

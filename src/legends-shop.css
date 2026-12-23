@@ -13,7 +13,8 @@
 .tc .tc-kit .gear-equipped small { font-size:12px; color:var(--cyan) }
 .gear-shop { display:grid; min-width:0; gap:14px; grid-template-columns:minmax(0,1fr) }
 .gear-heading,.gear-level { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap }
-.gear-heading h2 { font-size:clamp(25px,3.8cqw,38px); letter-spacing:-.04em }
+.tc .gear-heading h2 { display:flex; align-items:center; gap:10px; font-size:clamp(22px,3.7cqw,38px); letter-spacing:-.04em }
+.gear-heading h2 small { border-radius:8px; padding:4px 8px; background:#0b465b; border:1px solid #399caa; color:#88ffef; font-size:.48em; letter-spacing:.02em; line-height:1 }
 .gear-heading span,.gear-level span { color:var(--pale); font-size:14px; font-weight:650 }
 .gear-level { gap:14px; color:var(--cyan) }
 .gear-level .tc-track { flex:1; height:7px; background:#0f3758 }
@@ -33,7 +34,7 @@
 }
 .tc .gear-variants span { display:grid; color:var(--hue); font-weight:850 }
 .gear-variants small { color:var(--pale); font-size:12px; font-weight:500 }
-.gear-variants b { margin-left:auto; color:var(--gold); font-variant-numeric:tabular-nums; font-size:14px }
+.gear-variants b { margin-left:auto; color:var(--gold); font-variant-numeric:tabular-nums; font-size:14px; white-space:nowrap }
 .gear-display {
   display:grid; grid-template-columns:minmax(0,40%) minmax(0,1fr);
   border-radius:20px; overflow:hidden; background:linear-gradient(120deg,#0c2e51,#041733);
@@ -46,17 +47,48 @@
 }
 .gear-spot::before { content:''; position:absolute; bottom:10%; left:12%; width:76%; height:12%; border:1px solid var(--gear); border-radius:50%; box-shadow:0 0 22px -5px var(--gear),inset 0 0 10px -2px var(--gear); opacity:.64 }
 .tc .gear-spot .gear-art { width:80%; height:auto; position:relative; margin-bottom:8%; filter:drop-shadow(0 7px 4px #03112599) }
-.gear-description { display:grid; gap:7px; align-content:center; padding:20px 20px 20px 5px }
+.gear-description { display:grid; gap:8px; align-content:center; padding:20px 20px 20px 5px }
 .gear-description .sc-caption { color:var(--gear); letter-spacing:.09em; font-weight:900 }
 .gear-description h3 { font-size:clamp(21px,2.7cqw,30px); letter-spacing:-.03em; color:white; line-height:1.12 }
 .gear-description>b { font-size:16px; color:var(--gold); text-wrap:balance }
 .gear-description p,.gear-description small { font-size:14px; color:var(--pale); line-height:1.4 }
-.gear-payment { grid-column:1/-1; display:grid; align-items:center; grid-template-columns:1fr auto; text-align:left; gap:8px 14px; padding:16px 21px; border-top:1px solid #305479; background:#00132888 }
-.gear-payment [role=status] { color:#d5ecff; font-size:14px; line-height:1.3 }
+.gear-effects { display:grid; gap:5px; font-size:14px; font-variant-numeric:tabular-nums }
+.gear-effects div { display:flex; align-items:baseline; gap:2px 6px; justify-content:space-between; flex-wrap:wrap }
+.gear-effects b { font-size:16px; color:var(--gold); white-space:nowrap }
+.gear-effects b span { font-weight:550; color:var(--pale) }
+.gear-effects small { color:var(--gear); font-weight:800 }
+.gear-price {
+  grid-column:1/-1; display:grid; grid-template-columns:repeat(3,minmax(0,1fr));
+  background:#04162c; border-top:1px solid #31587b; padding:15px 0; font-variant-numeric:tabular-nums;
+}
+.gear-price div { display:grid; align-content:space-between; gap:3px; padding:0 clamp(12px,2cqw,24px); color:var(--pale); font-weight:600; font-size:14px }
+.gear-price div+div { border-left:1px solid #31587b }
+.gear-price b { font-size:clamp(16px,1.9cqw,22px); font-weight:850; color:#ecf7ff; line-height:1.24; letter-spacing:-.025em }
+.gear-price div:nth-child(2) b { color:#74ffdd }
+.gear-price div:last-child b { color:var(--gold) }
+.gear-payment { grid-column:1/-1; display:grid; align-items:center; grid-template-columns:minmax(0,1fr) auto; gap:4px 12px; padding:16px 20px 12px; border-top:1px solid #305479; background:#00132888 }
+.gear-payment [role=status] { display:grid; gap:2px; color:#d5ecff; font-size:14px; line-height:1.4 }
+.gear-payment [role=status] strong { color:#77ffde; font-size:16px }
+.gear-actions { display:flex; flex-wrap:wrap; gap:0 16px }
 .tc .gear-payment .sc-primary { font-size:16px; padding:10px 18px; min-height:46px }
-.tc .gear-payment .sc-quiet { justify-self:start; grid-column:1; grid-row:2; padding:0; min-height:28px }
-.tc .gear-payment button:not(.sc-quiet) { grid-row:span 2; min-width:164px }
+.sc-game .tc .gear-payment button.sc-quiet { padding:0; min-height:32px; font-size:14px }
+.tc .gear-payment button:not(.sc-quiet) { grid-column:2; grid-row:1/3; min-width:164px }
 .tc .gear-payment button:disabled { cursor:default; opacity:1; background:#1b3c5a; border-color:#49799a; color:#d3e2f6; box-shadow:none }
+.gear-sparkles { pointer-events:none; position:absolute; inset:0; display:none; place-items:center; color:var(--gold); font-size:22px; text-shadow:0 0 9px currentColor }
+@media (prefers-reduced-motion:no-preference) {
+  .gear-display[data-purchased=true] { animation:gear-glow .95s ease-out }
+  .gear-sparkles { display:grid }
+  .gear-sparkles i { position:absolute; font-style:normal; opacity:0; animation:gear-stars .85s ease-out }
+  .gear-sparkles i:nth-child(even) { animation-delay:.1s; font-size:16px; color:#fff }
+}
+@keyframes gear-stars {
+  from { transform:rotate(var(--angle)) translateY(-18px) scale(.5); opacity:0 }
+  35% { opacity:1 }
+  to { transform:rotate(var(--angle)) translateY(clamp(-105px,-11cqw,-53px)) scale(1.25); opacity:0 }
+}
+@keyframes gear-glow {
+  25% { border-color:#fff; box-shadow:0 0 17px var(--gear), inset 0 0 24px #4bdcff44 }
+}
 .tc .gear-shop details { font-size:14px; border:0; color:var(--cyan); padding:3px; margin:0 }
 .tc .gear-shop summary { cursor:pointer; font-weight:750 }
 .tc .gear-shop details p { margin-top:8px; max-width:76ch }
@@ -75,7 +107,7 @@
   .tc .gear-kinds button i { right:3px; top:1px }
 }
 @container career (max-width:570px) {
-  .gear-heading h2 { font-size:24px }
+  .tc .gear-heading h2 { font-size:24px }
   .gear-level { gap:9px }
   .gear-level b,.gear-level span,.gear-heading span { font-size:12px }
   .gear-display { grid-template-columns:minmax(0,37%) 1fr; border-radius:15px }
@@ -84,13 +116,23 @@
   .gear-description .sc-caption { align-self:end; padding-top:14px }
   .gear-description h3 { font-size:20px }
   .gear-description>b { font-size:14px }
-  .gear-description p,.gear-description small { grid-column:1/-1; font-size:13px; padding:5px 13px 10px }
+  .gear-description .gear-effects { grid-column:2; padding:0 12px 12px 0; gap:4px; font-size:12px; align-self:start }
+  .gear-description .gear-effects b { font-size:13px }
+  .gear-description .gear-effects small { font-size:12px }
+  .gear-description p,.gear-description>small { grid-column:1/-1; font-size:13px; padding:3px 13px 7px }
+  .gear-description>:last-child { padding-bottom:12px }
+  .sc-game .tc .kit-fitting { min-width:0; padding:6px; gap:4px }
+  .sc-game .tc .kit-fitting canvas { height:clamp(92px,28cqw,128px) }
+  .tc .kit-fitting small { font-size:10px; padding:3px 5px }
   .gear-spot { min-height:118px; grid-row:1/4 }
   .tc .gear-spot .gear-art { width:94% }
-  .gear-payment { grid-template-columns:1fr; text-align:center; gap:8px; padding:11px 12px 6px }
+  .gear-price { padding:12px 0 }
+  .gear-price div { padding:0 6px; text-align:center; font-size:12px }
+  .gear-price b { font-size:14px }
+  .gear-payment { grid-template-columns:1fr; text-align:center; gap:10px; padding:13px 10px 6px }
   .gear-payment [role=status] { font-size:13px }
-  .tc .gear-payment .sc-quiet { grid-row:auto; justify-self:center; min-height:39px }
-  .tc .gear-payment button:not(.sc-quiet) { grid-row:auto }
+  .tc .gear-payment button:not(.sc-quiet) { grid-column:auto; grid-row:auto }
+  .gear-actions { justify-content:center }
   .tc button.gear-open { font-size:15px; padding:11px 12px }
   .tc .gear-open span { font-size:12px }
   .gear-links { gap:6px }
@@ -98,8 +140,9 @@
 }
 @container career (max-width:375px) {
   .tc .gear-kinds button,.gear-variants small { font-size:10px }
+  .tc .gear-kinds .gear-art { width:95%; max-width:50px }
   .tc .gear-tabs button,.tc .gear-variants button { font-size:12px }
   .tc .gear-variants b { font-size:11px }
   .gear-variants { gap:3px }
-  .gear-heading h2 { font-size:21px }
+  .tc .gear-heading h2 { font-size:21px }
 }

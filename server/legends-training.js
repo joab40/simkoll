@@ -6,7 +6,7 @@ import { stockholmDate } from './profile-auth.js'
 import { trainingGroupId } from '../shared/club-modules.js'
 import { planningMonday, planningAddDays } from '../shared/weekly-planning.js'
 import { homeBalances, stations, trainingAction, trainingView } from '../shared/legends-training.js'
-import { product } from '../shared/legends-shop.js'
+import { product, settleShop } from '../shared/legends-shop.js'
 import { wearable, wearProduct } from '../shared/legends-outfit.js'
 import { validPlayerModel } from '../shared/legends-player.js'
 import { careerHistory } from '../shared/legends-history.js'
@@ -108,19 +108,45 @@ async function swimSources(mine,sessions){
   return {responses,workouts,plans}
 }
 
-export async function legendsTraining(profileId,trainingGroup,body,gameFilter) {
-  const mine='profile_id=eq.'+encodeURIComponent(profileId)
-  const path='swim_legends_players?'+mine+gameFilter
-  const fitting=['gear','equip'].includes(body.action) && !body.remove && body.wearRevision!==undefined && wearable(product(body.product))
+async function readPlayer(path,fitting){
   const read=await supabaseRequest(path+'&select=training_state,training_revision,training_since'+(fitting?',model,revision':''))
   if(!read.ok) fail('Kunde inte öppna träningscentret. Kontrollera SQL 187.')
   const [player]=await read.json()
   if(!player) fail('Spelet har ändrats. Stäng och öppna Swim Legends igen.',409)
+  return player
+}
+
+// Only the player's own home or training centre triggers a standalone refund.
+// Purchases and rounds instead fold it into their existing conditional write.
+async function settleOnOpen(path,player){
+  const {training_state:stored,training_revision:revision}=player
+  const next=settleShop(stored,revision)
+  if(next===stored)return player
+  const changes={training_state:next,training_revision:revision+1,updated_at:new Date().toISOString()}
+  const saved=await supabaseRequest(path+'&training_revision=eq.'+revision+'&select=training_revision',{
+    method:'PATCH',headers:{Prefer:'return=representation'},body:JSON.stringify(changes),
+  })
+  if(!saved.ok)fail('Kunde inte uppdatera Materialshoppen. Försök igen.')
+  if((await saved.json()).length)return {...player,...changes}
+  // Another device may already have settled this career, or a coach
+  // could have sent a grant. Never write the stale snapshot back.
+  const latest=await readPlayer(path,false)
+  if(settleShop(latest.training_state,latest.training_revision)!==latest.training_state)
+    fail('Spelet har ändrats. Hämta igen.',409)
+  return latest
+}
+
+export async function legendsTraining(profileId,trainingGroup,body,gameFilter) {
+  const mine='profile_id=eq.'+encodeURIComponent(profileId)
+  const path='swim_legends_players?'+mine+gameFilter
+  const fitting=['gear','equip'].includes(body.action) && !body.remove && body.wearRevision!==undefined && wearable(product(body.product))
+  const development=body.action==='development'
+  let player=await readPlayer(path,fitting)
+  if(body.action==='center'||(development && body.home===true))player=await settleOnOpen(path,player)
   const {training_revision:revision, training_state:stored}=player
   if(fitting && (player.revision!==body.wearRevision || !validPlayerModel(player.model))) {
     fail('Avataren har ändrats. Öppna spelet igen innan du provar utrustningen.',409)
   }
-  const development=body.action==='development'
   const since=development?player.training_since:stored.week||player.training_since
   const today=stockholmDate(),group=trainingGroupId(trainingGroup)
   const goals=mine+'&start_date=lte.'+today+'&or=(end_date.is.null,end_date.gte.'+since+')&order=start_date.desc,created_at.desc,id.desc'

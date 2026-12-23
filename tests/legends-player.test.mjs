@@ -436,6 +436,34 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
     assert.deepEqual(loaded.collection,['swim-1','cap-1'])
     assert.equal((await call({action:'center'})).data.center.coins,905)
   })
+
+  await t.test('simultaneous beta logins refund once, then an upgrade and its fitting spend only the difference',async()=>{
+    const row=rows.get(a)
+    const revision=row.training_revision
+    const legacy={gameId:currentGameId,owned:['swim-1','swim-2','cap-1','cap-2'],cost:455,
+      giftCoins:50,gainz:{turn:425},kits:{swim:1},extras:{turn:'cap-2'}}
+    row.training_state=legacy
+    await call(development)
+    assert.equal(rows.get(a).training_revision,revision)
+    assert.equal((await call({...development,home:true,gameId:b})).code,409)
+    const [opening,other]=await Promise.all([home(),call({action:'center'})])
+    assert.equal(opening.shopRefund,145)
+    assert.equal(opening.coins,740)
+    assert.equal(opening.gifts,50)
+    assert.equal(other.data.center.coins,740)
+    assert.equal(other.data.center.revision,revision+1)
+    assert.equal(rows.get(a).training_revision,revision+1)
+    assert.deepEqual(rows.get(a).training_state,{...legacy,cost:310,shopVersion:2,shopRefund:145})
+    assert.deepEqual(await home(),opening)
+    const order={action:'gear',product:'swim-3',revision:revision+1,wearRevision:row.revision,quotedPrice:200}
+    const results=await Promise.all([call(order),call(order)])
+    assert.deepEqual(results.map(r=>r.code).sort(),[200,409])
+    assert.equal((await home()).coins,540)
+    assert.equal(rows.get(a).training_state.cost,510)
+    assert.equal(rows.get(a).training_revision,revision+2)
+    assert.equal(rows.get(a).training_state.shopRefund,145)
+    assert.equal(rows.get(a).revision,row.revision+1)
+  })
 })
 
 test('SQL 186 and 187 protect avatars and training, enforces one per profile and cascades deletions', {skip:!process.env.SIMKOLL_PGLITE_MODULE},async t=>{

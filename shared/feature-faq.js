@@ -7,7 +7,7 @@ import { HEAVY_PATTERN_RULE } from './heavy-training-pattern.js'
 import { GAME_CATALOG } from './game-catalog.js'
 import { MODULE_FAQ } from './module-help.js'
 import { GAME_TIPS } from './game-tips.js'
-import { legendsTrainingExample, legendsTrainingFaq } from './legends-faq.js'
+import { legendsTrainingExample, legendsTrainingFaq, shopUpgradeExample, shopRefundExample } from './legends-faq.js'
 export const FEATURE_FAQ_UPDATED = '2026-12-22'
 export const FEATURE_FAQ_SECTIONS = [
   ['checkin', 'Incheckning och planering'],
@@ -131,9 +131,12 @@ export const FEATURE_FAQ = [
     answer:[legendsTrainingExample, ...legendsTrainingFaq.map(item => item.answer)] },
   { id:'swim-legends-shop', section:'games', question:'Hur köper och byter jag utrustning i Materialshoppen?', answer:[
     'Öppna Materialshoppen i Swim Legends Test eller tryck på utrustningen i en övning. Välj område, utrustningstyp och modell. Du ser effekten och priset innan du trycker på Köp och använd.',
-    'Simhallen, gymmet och landträningen har egna nivåer. Alla övningar i samma område bidrar med Gainz. Vid 100 Gainz går området upp en nivå. Legend Rope kräver nivå 8 i landträning och 1 500 spelmynt.',
+    'Simhallen, gymmet och landträningen har egna nivåer. Alla övningar i samma område bidrar med Gainz. Vid 100 Gainz går området upp en nivå. Grundutrustningen kostar 75 mynt för Pro, 200 för Elite, 400 för Apex och 650 för Legend. Legend Rope kräver nivå 8 i landträning.',
+    shopUpgradeExample,
+    'Du kan hoppa över steg. Billigare modeller som du hoppat över går att hämta gratis när du når rätt nivå. Avdraget för ett hopprep gäller andra hopprep och kan aldrig användas för simglasögon.',
+    shopRefundExample,
     'Basutrustningen är gratis. Grundutrustningen styr tempot och bonusen för området. Välj också ett tillbehör per övning. Lyftarskor räddar upp till tre missar i spelets knäböj. Ett räddat försök ger 50 spelpoäng. Överhoppade försök räddas inte.',
-    'Tryck på en modell som du äger och välj Använd för att byta gratis. Tryck på Ta av för att spela utan tillbehör. Dina köp, Gainz och träningsrekord sparas på simmarkontot.',
+    'Tryck på en modell som du äger och välj Använd för att byta gratis. Tryck på Ta bort bonus för att spela utan tillbehörets effekt. Dina köp, Gainz och träningsrekord sparas på simmarkontot.',
   ] },
   { id: 'swim-legends', section: 'games', question: 'Hur röstar jag om Swim Legends?', answer: [
     'Tryck på Se spelidén och rösta på startsidan eller öppna notisen i Nytt för dig om tränaren har skickat spelidén till dig eller din grupp. Du kan också svepa åt höger på Idag i gruppen och trycka på Läs mer och rösta. Välj Ja, gärna, Kanske eller Nej, tack. Startkortet försvinner när du röstat. Du kan fortfarande svepa till Swim Legends och välja Ändra svar. Tränarna ser sammanräknade röster.',
