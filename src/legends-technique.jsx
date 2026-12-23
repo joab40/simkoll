@@ -6,7 +6,7 @@ import { techniqueSwimmer, phaseAt } from './legends-arena/race.js'
 import { groupsFor, defaultTechniques } from '../shared/legends-technique.js'
 import { StudioBar, useStudioEditor } from './legends-studio-editor.jsx'
 import { deferredPanel } from './deferred-panel.jsx'
-import { breakoutTime, firstBreathClock, pulloutTime } from './legends-arena/technique.js'
+import { breakoutTime, breathMarker, freestyleProfile, pulloutTime } from './legends-arena/technique.js'
 import { techniqueScene } from './legends-arena/technique-scene.js'
 import { mountViewport } from './legends-arena/viewport.js'
 import './legends-technique.css'
@@ -37,14 +37,14 @@ function clipsFor(p,stroke,settings){
   const flip=crawl||back
   const cycle=1/(p.tempo*(breast?.69:back?.9:crawl?1:.82))
   const from=r+settings.glide+(breast?2.8:breakoutTime(p.avatar,false))+cycle*2
-  const breath=r+settings.glide+breakoutTime(p.avatar,false)+firstBreathClock(settings)/p.tempo
+  const breath=r+settings.glide+breakoutTime(p.avatar,false)+breathMarker(settings,freestyleProfile(p.pool*p.strokes.length))/p.tempo
   const pull=r+settings.glide+pulloutTime(false,settings)+.78
   return {
-    all:['Hela loppet',-2.2,f+.65,-1.9,'Följ båda längderna eller välj ett moment för att granska det i detalj.'],
+    all:['Hela loppet',-2.2,f+.65,-1.9,'Följ hela loppet eller välj ett moment för att granska det i detalj.'],
     start:['Start',-1.6,r+1.25,r+.45,back?'Följ höften och ryggen när simmaren lämnar väggen.':'Följ fötterna från pallen och se hur händerna bryter vattenytan.'],
     line:[breast?'Svaldrag':'Streamline',r+.64,r+3.57,breast?pull:r+1.55,breast?
       'Följ händerna ned mot låren och tillbaka nära kroppen. Se hur sparken avslutar draget.':
-      'Se hur armarna ramar in huvudet och hur rörelsen går från höften ut till fötterna.'],
+      'Se hur armarna ramar in huvudet och hur vågen går från bröstryggen ut till fötterna.'],
     up:['Uppgång',r+1.92,r+4.42,r+2.86,crawl?
       'Följ huvudets linje genom de första armtagen. Granska när den första andningen kommer.':
       'Följ övergången från glidet under vattnet till det första armtaget vid ytan.'],
@@ -57,13 +57,16 @@ function clipsFor(p,stroke,settings){
       'Pausa vid isättningen av båda händerna. Följ sedan hur kroppen vrids och fötterna sätts i väggen.'],
     push:['Frånskjut',t-.08,t+3.96,t+(flip?.36:.95),breast?
       'Följ frånskjutet och det andra svaldraget från väggen.':'Se när fötterna lämnar väggen och hur kroppen sträcks ut i glidet.'],
-    end:['Målgång',f-1.75,f+.5,f,'Stega fram till handens kontakt med väggen och kontrollera den sista sträckningen.'],
+    end:['Målgång',f-(crawl?4:1.75),f+.5,crawl?f-1.5:f,crawl?
+      'Fem meter kvar. Simmaren ökar armtempot utan att andas och sträcker sig in i mål.':
+      'Stega fram till handens kontakt med väggen och kontrollera den sista sträckningen.'],
   }
 }
 
-function Settings({stroke,settings,change,busy,live}){
+function Settings({stroke,settings,change,busy,live,profile}){
   const groups=groupsFor(stroke)
   function field([id,label,,min,max,step,unit]){
+    if(id==='interval' && profile?.interval)return <label key={id}>{label}<b>2-takt · Galopp</b></label>
     const value=settings[id]
     const formatted=value.toLocaleString('sv-SE')+(unit==='°'||unit==='-takt'?'':' ')+unit
     const set=e=>change({...settings,[id]:Number(e.target.value)},stroke+id)
@@ -220,7 +223,7 @@ function Player({swimmer,stroke,settings,change,chapter,setChapter,view,selectVi
       </div>
       <p className="st-hint">{description}</p>
     </div>
-    <Settings {...{stroke,settings,change,busy,live}}/>
+    <Settings {...{stroke,settings,change,busy,live}} profile={stroke==='freestyle'?freestyleProfile(swimmer.pool*swimmer.strokes.length):null}/>
   </div>
 }
 
@@ -231,19 +234,22 @@ export default function TechniqueStudio({accountId}){
   const [view,selectView]=useState({camera:'side',compare:false,rig:false,orbit:{yaw:.55,tilt:.1},zoom:1})
   const [avatar,setAvatar]=useState(4)
   const [stroke,setStroke]=useState('freestyle')
+  const [meters,setMeters]=useState(50)
+  const distance=stroke==='freestyle'?meters:50
+  const profile=freestyleProfile(distance)
   const editor=useStudioEditor('technique',defaultTechniques)
   const [arena,setArena]=useState(false)
   const settings=editor.value[stroke]
   const change=(next,field)=>editor.change({...editor.value,[stroke]:next},field)
-  const swimmers=useMemo(()=>order.map(id=>techniqueSwimmer(id,stroke,wardrobe?team.members[id]:null)),[stroke,team,wardrobe])
+  const swimmers=useMemo(()=>order.map(id=>techniqueSwimmer(id,stroke,wardrobe?team.members[id]:null,distance)),[stroke,team,wardrobe,distance])
   const swimmer=swimmers.find(p=>p.avatar===avatar)
   const heat=useMemo(()=>({
-    pool:25,laneCount:8,round:'Provlopp',event:{stroke,distance:50,relay:false},techniques:editor.value,
+    pool:25,laneCount:8,round:'Provlopp',event:{stroke,distance,relay:false},techniques:editor.value,
     lanes:swimmers.map(({lane,times,total,reactions,name,model})=>({lane,times,total,reactions,swimmers:[{nickname:name,model}]})),
-  }),[swimmers,stroke,editor.value])
+  }),[swimmers,stroke,distance,editor.value])
   return <section className="st" aria-label="Simteknikstudion">
     <div className="st-top">
-      <div><small>50 m · 25-metersbassäng</small><h2>Simteknikstudion</h2></div>
+      <div><small>{distance} m · 25-metersbassäng</small><h2>Simteknikstudion</h2></div>
       <div role="group" aria-label="Grundfigur">
         {swimmers.map(p=><button type="button" key={p.avatar} aria-pressed={avatar===p.avatar} onClick={()=>setAvatar(p.avatar)}>
           <Illustration model={p.model} view="face"/>{options.avatar[p.avatar]}</button>)}
@@ -258,12 +264,19 @@ export default function TechniqueStudio({accountId}){
       </select>
       </div>
     </div>
+    {stroke==='freestyle' && <div className="st-distance">
+      <div role="group" aria-label="Distans i frisim">
+        {[50,100,200,400].map(m=><button type="button" key={m} aria-pressed={distance===m}
+          onClick={()=>setMeters(m)}>{m} m</button>)}
+      </div>
+      <div aria-live="polite"><strong>{profile.name}</strong> {profile.hint}</div>
+    </div>}
     <StudioBar editor={editor}/>
     <div className="st-demo">
       <span>{arena?'Provlopp med utkastet · Alla fem avatarer':'Jämför utkastet med rörelsen i spelet'}</span>
       <button type="button" onClick={()=>setArena(!arena)}>{arena?'← Tillbaka till reglagen':'Prova i 3D-arenan →'}</button>
     </div>
-    {arena?<Arena key={stroke+wardrobe} heat={heat}/>:<Player key={avatar+stroke} busy={editor.busy} live={editor.live[stroke]}
+    {arena?<Arena key={stroke+distance+wardrobe} heat={heat}/>:<Player key={avatar+stroke+distance} busy={editor.busy} live={editor.live[stroke]}
       {...{swimmer,stroke,settings,change,chapter,setChapter,view,selectView}}/>}
   </section>
 }

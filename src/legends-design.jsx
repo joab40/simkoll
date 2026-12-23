@@ -1,14 +1,15 @@
-import React, { useLayoutEffect, useRef, useState } from 'react'
-import { options, outfitSlots, saveOutfit, wearOutfit } from '../shared/legends-player.js'
-import { kitFor, customize, wearable, wearProduct } from '../shared/legends-outfit.js'
+import React, { useState } from 'react'
+import { capPrints, clubCap, clubTops, clubBottoms, options, outfitSlots, saveOutfit, wearOutfit } from '../shared/legends-player.js'
+import { collarGoggles, kitFor, customize, wearable, wearProduct } from '../shared/legends-outfit.js'
 import { product } from '../shared/legends-shop.js'
 import { wearsJammers } from './legends-graphics/portrait.js'
+import { ClubGarment } from './legends-club-garment.jsx'
 import { Cap } from './legends-wardrobe.jsx'
 import GearArt from './legends-shop-art.jsx'
 import { capNames, capOrder } from './legends-graphics/caps.js'
 import { palette, patterns, watches, bands, randomKit } from './legends-graphics/leo/kit.js'
-import { clearGoggles, drawCups } from './legends-graphics/leo/headgear.js'
-import { lenses } from './legends-graphics/leo/render.js'
+import { goggleOrder } from './legends-graphics/goggle-styles.js'
+import { GoggleIcon } from './legends-goggle-icon.jsx'
 import './legends-leo.css'
 import './legends-design.css'
 
@@ -84,35 +85,65 @@ function Clothes({kit,change,avatar=1,suit}) {
   </>
 }
 
-export function GoggleIcon({id}) {
-  const ref=useRef(null)
-  useLayoutEffect(()=>{
-    const c=ref.current.getContext('2d')
-    c.setTransform(2,0,0,2,118,50)
-    c.clearRect(-59,-25,125,50)
-    c.lineJoin='round'
-    drawCups(c,lenses[id],id===clearGoggles)
-  },[id])
-  return <canvas className="leo-goggle-icon" width="250" height="100" aria-hidden="true" ref={ref}/>
+function ClubWear({model,apply}){
+  const kit=kitFor(model)
+  return <>
+    <div className="kit-club-intro">
+      <h4>Sundsvalls Simsällskap</h4>
+      <small>Gratis för alla. Välj plagg till din avatar vid bassängkanten. I vattnet syns din simdräkt.</small>
+      <button type="button" className="kit-club-cap" aria-pressed={kit.cap===clubCap}
+        onClick={()=>apply(customize(model,{cap:kit.cap===clubCap?0:clubCap}))}>
+        <Cap id={clubCap}/>{capNames[clubCap]}
+      </button>
+    </div>
+    {[['Överdel','clubTop',clubTops],['Underdel','clubBottom',clubBottoms]].map(([label,field,items])=>
+      <div className="leo-field" role="group" key={field} aria-label={label}>
+        <div className="kit-lens-heading">
+          <h4>{label}</h4>
+          <button type="button" aria-pressed={!kit[field]} onClick={()=>apply(customize(model,{[field]:null}))}><Icon name="none"/> Utan</button>
+        </div>
+        <div className="kit-clothes">{Object.entries(items).map(([id,name])=>
+          <button type="button" key={id} aria-pressed={kit[field]===id}
+            onClick={()=>apply(customize(model,{[field]:id}))}>
+            <ClubGarment id={id}/>{name}
+          </button>)}</div>
+      </div>)}
+  </>
 }
 
-function Headgear({kit,change}) {
+function Headgear({kit,change,model}) {
   return <>
     <div className="leo-field" role="group" aria-label="Badmössa">
-      <h4>Badmössa<small>{capNames[kit.cap]}</small></h4>
-      <div className="leo-caps">{[0,...capOrder].map(id=>
-        <button type="button" key={id} title={capNames[id]} aria-label={capNames[id]} aria-pressed={kit.cap===id}
-          onClick={()=>change({cap:id})}>{id ? <Cap id={id}/> : <Icon name="none"/>}</button>)}</div>
+      <div className="kit-lens-heading">
+        <h4>Badmössa <small>{kit.cap?capNames[kit.cap]:''}</small></h4>
+        <button type="button" aria-pressed={!kit.cap} onClick={()=>change({cap:0})}><Icon name="none"/> Utan</button>
+      </div>
+      <div className="leo-caps kit-prints">{capPrints.map(id=>
+        <button type="button" key={id} aria-pressed={kit.cap===id} onClick={()=>change({cap:id})}>
+          <Cap id={id}/><span>{capNames[id]}</span>
+        </button>)}</div>
+      <details className="kit-tools">
+        <summary>Fler badmössor ({capOrder.length-capPrints.length})</summary>
+        <div className="leo-caps">{capOrder.filter(id=>!capPrints.includes(id)).map(id=>
+          <button type="button" key={id} title={capNames[id]} aria-label={capNames[id]} aria-pressed={kit.cap===id}
+            onClick={()=>change({cap:id})}><Cap id={id}/></button>)}</div>
+      </details>
     </div>
     <div className="leo-field" role="group" aria-label="Simglasögon">
-      <h4>Simglasögon<small>{options.goggles[kit.goggles]}</small></h4>
-      <div className="leo-options leo-lenses">{lenses.map((lens,i)=>
-        <button type="button" key={i} title={options.goggles[i]} aria-label={options.goggles[i]} aria-pressed={kit.goggles===i}
+      <div className="kit-lens-heading">
+        <h4>Simglasögon</h4>
+        <button type="button" aria-pressed={!kit.goggles} onClick={()=>change({goggles:0})}>
+          <Icon name="none"/> Utan
+        </button>
+      </div>
+      <div className="leo-options leo-lenses">{goggleOrder.map(i=>
+        <button type="button" key={i} title={options.goggles[i]} aria-pressed={kit.goggles===i}
           onClick={()=>change({goggles:i})}>
-          {lens ? <GoggleIcon id={i}/> : <Icon name="none"/>}
+          <GoggleIcon id={i}/>
+          <span>{i===5?'Klar':options.goggles[i]}</span>
         </button>)}</div>
     </div>
-    {!!kit.goggles && <Choices label="Placering" items={options.position} value={kit.position} change={position=>change({position})}/>}
+    {!!kit.goggles && <Choices label="Placering" items={collarGoggles(model)?['Runt halsen',options.position[1]]:options.position} value={kit.position} change={position=>change({position})}/>}
   </>
 }
 
@@ -164,7 +195,7 @@ function Collection({model,update,collection}){
   </>
 }
 
-export function DesignPanel({model,update,collection,onView,shopLink,appearance,tools}) {
+export function DesignPanel({model,update,collection,onView,shopLink,appearance,tools,faceEditor}) {
   const [tab,setTab]=useState(0)
   const [history,setHistory]=useState([])
   function apply(next){
@@ -174,12 +205,18 @@ export function DesignPanel({model,update,collection,onView,shopLink,appearance,
   const tabs=['Färger','Simprylar','Tillbehör','Stilar',...(collection?['Mina köp']:[]),...(appearance?['Utseende']:[])]
   const Panel=groups[tab]?.[2]
   return <div className="kit-editor">
+    {faceEditor?.(apply)}
     <div className="kit-tabs" role="group" aria-label="Anpassa din stil">
       {tabs.map((label,i)=><button type="button" key={label} aria-pressed={i===tab}
         onClick={()=>{setTab(i);onView?.(i===1||i===5?'face':'stage')}}>{label}</button>)}
+      <button type="button" className="kit-club-tab" aria-pressed={tab==='club'}
+        onClick={()=>{setTab('club');onView?.('stage')}}><Icon name="shirt"/> Klubbkläder</button>
     </div>
     <div className="leo-items">
-      {Panel && <Panel kit={kitFor(model)} avatar={model.avatar} suit={model.suit} change={patch=>apply(customize(model,patch))}/>}
+      {tab==='club' && <ClubWear model={model} apply={apply}/>}
+      {tab===0 && (model.design?.clubTop||model.design?.clubBottom) &&
+        <small>Färgerna gäller simdräkten under klubbkläderna.</small>}
+      {Panel && <Panel model={model} kit={kitFor(model)} avatar={model.avatar} suit={model.suit} change={patch=>apply(customize(model,patch))}/>}
       {tab===3 && <SavedLooks model={model} update={apply}/>}
       {tab===2 && tools?.(apply)}
       {tab===4 && <><Collection model={model} update={apply} collection={collection}/>{shopLink}</>}

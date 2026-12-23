@@ -116,7 +116,7 @@ export function teamFabricAt(id,x,y,r,g,b) {
   }
 }
 
-export const irises=[[[496,189],[564,196]],[[440,136],[502,123]],[[503,128],[567,146]],[[488,123],[545,133]],[[568,142],[606,146]]]
+export const irises=[[[496,189],[564,196]],[[440,136],[502,123]],[[503,128],[567,146]],[[488,123],[545,133]],[[567,143,6.1,7.2],[606,144,3.3,5.3]]]
 const brightness=[
   {shirt:94,shorts:94,trim:230,skin:230,hairColor:56,eyes:144},
   {shirt:125,shorts:222,trim:252,skin:255,hairColor:220,eyes:115},
@@ -146,7 +146,7 @@ function leoLocks(x,y) {
   return y<(x>465 ? 82 : 104-.17*(x-390))
 }
 export function detailAt(id,x,y,r,g,b) {
-  if(y<222 && irises[id].some(([u,v])=>((x-u)/10.7)**2+((y-v)/12.6)**2<1) && r<192 && Math.max(r,g)>48)return 'eyes'
+  if(y<222 && irises[id].some(([u,v,rx=10.7,ry=12.6])=>((x-u)/rx)**2+((y-v)/ry)**2<1) && r<192 && Math.max(r,g)>48)return 'eyes'
   const locks = id===4 ? (y<84 || (x<531 && y<136)) && r<94 && g>r-24 :
     id===0 ? (y<285 && (x<455 || y<103 || (x>577 && y<158)) && r<173 && r-g<56) :
     id===1 ? leoLocks(x,y) && r>g+12 && g>b+20 && (y<64 || b<78) :

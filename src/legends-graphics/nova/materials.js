@@ -1,3 +1,4 @@
+import { lenses } from '../goggle-styles.js'
 import { eyes, gameFabric } from '../materials.js'
 import { davidTones } from '../leo/fabric.js'
 
@@ -19,14 +20,6 @@ const hair = [
   ['#451423','#84281d','#c64b19','#fa882a','#ffda7d'],
   ['#2c144e','#582978','#8755c7','#c595ff','#ffe3ff'],
   ['#263450','#616e92','#a9b8d9','#dce9ff','#fffde8'],
-]
-const lenses = [
-  null,
-  ['#24eeff','#1e81ff','#1525b4','#0a6cf1','#69ffff'],
-  ['#ff266a','#ff6f00','#ffca0b','#ff8600','#fff596'],
-  ['#09dfff','#4164fd','#8c0bd6','#ff249d','#ff97ff'],
-  ['#27c3ff','#02d6cd','#007772','#02ce93','#d2ffd2'],
-  ['#deeaff','#8ba4c9','#374669','#a4bdd9','#effaff'],
 ]
 
 const davidPalette=tones.map((_,i)=>davidTones(i))

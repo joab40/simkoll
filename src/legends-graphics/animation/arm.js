@@ -1,4 +1,5 @@
 import { davidUpper, davidForearm, davidBicep, davidLower } from './david.js'
+import { clubSleeve } from './club-wear.js'
 import { paintHand } from './hand.js'
 import { wrist } from '../leo/render.js'
 import { at, fill, gradient, ink, line } from './ink.js'
@@ -6,7 +7,7 @@ import { at, fill, gradient, ink, line } from './ink.js'
 // The visible shoulder is a continuous contour from collarbone to elbow
 // and back to the armpit. Transform the torso landmarks into arm space:
 // an overhead reach exposes the underarm, never a rotating end cap.
-function shoulderContour(arm,pose,width,length,b,suit,david) {
+function shoulderContour(arm,pose,width,length,b,suit,david,fitted=false) {
   const {side,a,shoulder,reach}=arm
   const u=(shoulder.x-pose.chest.x)*side,v=shoulder.y-pose.chest.y
   const sin=Math.sin(a),cos=Math.cos(a)
@@ -16,14 +17,16 @@ function shoulderContour(arm,pose,width,length,b,suit,david) {
   const tuck=Math.max(0,1-a/.72)
   const armpit=u-15-51*tuck+42*lift
   const y=69-45*lift
-  const cap=(suit>=2?65:55)+pose.build.arms*6+(u-120)*.17
-  const chest=point(32,-83)
-  const slope=point(u-49-lift*17,v-cap-6*lift)
+  const cap=(fitted?57:suit>=2?65:55)+pose.build.arms*6+(u-120)*.17
+  const chest=fitted?point(44,-89):point(32,-83)
+  const slope=point(u-49-lift*17,v-cap-6*lift-(fitted?11:0))
   const crown=point(u-14-lift*42,v-cap-13*lift)
-  const limb=suit===2?`L${b} 109 Q0 96 -${b} 109 L-${b} 96`:
+  const limb=fitted && suit===3?`Q${b-3} 110 ${b-9} 125L${b-5} 139L${b-10} 150
+    Q${b-4} 194 32 213Q0 232 -39 204L-46 182L-49 157L-42 146L-49 129L-${b} 96`:
+    suit===2?`L${b} 109 Q0 96 -${b} 109 L-${b} 96`:
     suit===3?`L62 99L55 120L61 148Q64 188 42 212Q-21 260 -48 198L-58 168L-55 126L-62 121L-61 96`:
     `Q${b+6} 133 36 183 C35 230 -35 226 -35 179 Q-${b+2} 138 -${b} 96`
-  const contour=`M${chest} Q${point(57,-65)} ${slope}
+  const contour=`M${chest} Q${fitted?point(76,-81):point(57,-65)} ${slope}
     C${crown} ${cap+20-21*lift} ${-54+85*lift} ${b} 77
     ${limb}
     C-${b} 65 ${point(armpit+22+reach*8-12*tuck,y-32)} ${point(armpit,y)}
@@ -36,21 +39,31 @@ function armPaths(arm,pose,width,length,model,frontOnly) {
   const b=49+size*9, f=38+size*5
   const jacket=model.suit===3
   const david=model.avatar===4 && !jacket
-  const lower=david?davidForearm(size):jacket?new Path2D('M-47 -14Q1 -68 50 -11L54 32L49 48L52 76L47 100L48 132L38 155L37 166H-36L-40 139L-48 131L-46 103L-56 68L-52 31Z'):
+  const fitted=!!model.design?.clubTop
+  const lower=david?davidForearm(size):jacket && fitted?
+    new Path2D('M-42 -10Q0 -62 43 -10L47 20L43 38L46 50Q47 75 37 108L39 119L34 137L34 164H-33L-35 142L-39 130L-36 115Q-49 72 -47 57L-42 39L-46 24Z'):
+    jacket?new Path2D('M-47 -14Q1 -68 50 -11L54 32L49 48L52 76L47 100L48 132L38 155L37 166H-36L-40 139L-48 131L-46 103L-56 68L-52 31Z'):
     new Path2D(`M-34 -6 Q-25 -37 6 -34 Q37 -31 36 2
     C${f+6} 52 24 118 26 172 C26 203 -25 203 -25 172 C-23 120 -${f+15} 79 -34 -6Z`)
   if(frontOnly)return {lower}
-  if(model.suit!==2)return {...shoulderContour(arm,pose,width,length,jacket?61:b,model.suit,david),lower}
-  const sleeve=shoulderContour(arm,pose,width,length,b+9,2)
+  if(model.suit!==2)return {...shoulderContour(arm,pose,width,length,jacket?(fitted?54+size*8:61):b,model.suit,david,fitted),lower}
+  const sleeve=shoulderContour(arm,pose,width,length,b+(fitted?4:9),2,false,fitted)
   const upper=new Path2D(`M-${b} 80 Q-${b+2} 138 -35 179 C-35 226 35 230 36 183 Q${b+6} 133 ${b} 80Z`)
   return {upper,lower,outer:upper,sleeve}
 }
 
 function sleeve(c,{upper:shape,outer},kit) {
-  fill(c,shape,kit.shirt)
+  fill(c,shape,kit.clubTop?'#faf8f3':kit.shirt)
   line(c,outer,ink,5)
   c.save()
   c.clip(shape)
+  if(kit.clubTop){
+    fill(c,shape,gradient(c,-50,0,50,9,'#35437099','#49599030','#ffffff55','#fff'))
+    fill(c,'M-67 0L-6 69L-40 54L-13 81L-30 88L-2 104L-65 116Z','#4a548557')
+    line(c,'M-60 93Q0 79 60 93','#8c95b2',3)
+    c.restore()
+    return
+  }
   fill(c,shape,gradient(c,-60,10,66,9,'#020624b3','#01092d05','#466ad228','#d6e8ff40'))
   fill(c,'M-69 1Q-33 42 -26 58L-17 74L-40 61L-6 79L-68 100Z','#0108265c')
   fill(c,'M40 43L68 32L49 51L64 47Q55 56 26 60Z','#0a133944')
@@ -59,6 +72,7 @@ function sleeve(c,{upper:shape,outer},kit) {
 }
 
 function jacketSleeve(c,path,kit,lower) {
+  if(kit.clubTop)return clubSleeve(c,path,lower)
   fill(c,path,kit.shirt)
   c.save()
   c.clip(path)

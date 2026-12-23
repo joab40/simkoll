@@ -185,7 +185,7 @@ export default function TrainingCenter({player,playingModel=player.model,showPro
       const data=await (demo||save)(body)
       if(!data.center)throw new Error('Träningscentret kunde inte öppnas.')
       if(demo && body.wearRevision!==undefined){
-        data.outfit={model:wearProduct(player.model,product(body.product)),revision:player.revision+1}
+        data.outfit={model:wearProduct(player.model,product(body.product),body.capPrint),revision:player.revision+1}
       }
       if(body.action!=='round-start')onProgress(data)
       setCenter(data.center)

@@ -1,24 +1,18 @@
 import { fitSwimmer } from '../proportions.js'
 import { drawRaceCap } from '../team/cap.js'
-import { drawDavidHeadgear } from '../david/headgear.js'
+import { drawGoggles } from '../team/goggles.js'
 import { headCrop, headMask } from '../team/head.js'
+import { details, shapeFace } from '../face/render.js'
 import { drawBeard } from '../team/beard.js'
 import { styleHair } from '../team/hair.js'
-import { drawLeoGoggles, drawLeoHeadgear, leoHairMask } from './headgear.js'
+import { leoHairMask } from './headgear.js'
 import { createJersey } from './fabric.js'
 import { clubColors, kitFor } from '../../../shared/legends-outfit.js'
 import { bodyParts, neutralPart, presets } from '../../../shared/legends-player.js'
 import { poolKit, fin } from '../nova/gear.js'
 import { tools } from '../nova/render.js'
 
-export const lenses = [
-  null,
-  ['#15285c','#087bff','#39efff','#affffe'],
-  ['#ba174c','#ff7042','#ffb611','#fff599'],
-  ['#292179','#9645fe','#ff4ca6','#ffb8ed'],
-  ['#024976','#03b196','#44efa2','#aeffce'],
-  ['#5576ad99','#6588b52e','#b5deff11','#cbefff40'],
-]
+export { lenses } from '../goggle-styles.js'
 const ink='#080f28'
 
 function paint(ctx,path,fill,width=0) {
@@ -42,29 +36,6 @@ function place(ctx,x,y,angle,draw) {
   ctx.rotate(angle)
   draw()
   ctx.restore()
-}
-
-function goggles(ctx,kit,fit) {
-  const onEyes=kit.position===1
-  const lens=lenses[kit.goggles]
-  const [x,y,angle]=onEyes?fit.eyes:fit.brow
-  place(ctx,x,y,angle,()=>{
-    if(fit.flip)ctx.scale(-1,1)
-    const band=kit.cap ? (onEyes?'M-50 -6L50 -10L85 -15L92 -4L48 4L-50 6Z':
-      `M-56 -5L52 -9L${fit.strap} 12L${fit.strap+1} 23L50 5L-56 12Z`) : onEyes?'M-64 4L-53 -9L52 -10L105 -11L102 0L45 4L-59 11Z':
-      'M-75 7L-59 -4L56 -8L112 16L114 25L50 5L-68 17Z'
-    paint(ctx,band,kit.cap&&onEyes?'#e7f2ff':'#253254',3)
-    paint(ctx,'M-13 -6Q0 -11 14 -6V2Q0 -3 -12 3Z','#eeeeff',3)
-    for (const side of [-1,1]) {
-      place(ctx,side*33,0,side*-.13,()=>{
-        ctx.scale(side*(side<0?.85:1.06),1)
-        paint(ctx,'M-28 3Q-27 -20 -6 -20L31 -15Q36 17 7 20Q-21 25 -28 3Z','#18254b',3.5)
-        paint(ctx,'M-24 2Q-22 -15 -5 -15L27 -11Q27 14 6 16Q-19 20 -24 2Z',gradient(ctx,5,15,lens))
-        paint(ctx,'M-23 -4Q-19 -16 -4 -16L27 -12L27 -8L2 -12Q-15 -14 -23 -4','#ffffffad')
-        paint(ctx,'M7 -12L14 -11L-3 10H-8ZM-3 -13H1L-14 3Z','#ffffffcb')
-      })
-    }
-  })
 }
 
 export function wrist(ctx,kit,fit) {
@@ -103,16 +74,16 @@ export function wrist(ctx,kit,fit) {
 // Screen-space anchors follow the hands, the tilt of each face and the
 // visible ear. Cap outlines are registered separately in team/cap.js.
 export const fittings=[
-  {flip:true,eyes:[531,192,.085],brow:[532,126,.08],strap:125,watch:[691,784,-.11],band:[364,644,-.9],
+  {watch:[691,784,-.11],band:[364,644,-.9],
     clip:'M0 293H455L455 242Q413 235 421 188L457 142L559 90L593 148L594 159L591 203L602 294H1024V1536H0Z',
     face:[323,0,358,358],feet:[[373,1387],[604,1387]]},
-  {flip:false,eyes:[466,131,-.18],brow:[459,66,-.18],watch:[667,594,.9],band:[316,577,-.43],
+  {watch:[667,594,.9],band:[316,577,-.43],
     clip:leoHairMask,
     face:[318,-12,316,316],feet:[[372,1387],[641,1387]]},
-  {flip:true,eyes:[536,137,.29],brow:[548,79,.24],strap:132,watch:[478,465,1.26],band:[567,495,-1.23],
+  {watch:[478,465,1.26],band:[567,495,-1.23],
     clip:'M0 254H378Q392 195 423 176L428 147L431 112L544 42L598 114Q603 134 587 171Q582 199 553 214L553 243H1024V1536H0Z',
     face:[335,-10,334,334],feet:[[345,1387],[614,1387]]},
-  {flip:true,eyes:[517,128,.16],brow:[522,65,.14],strap:121,watch:[658,599,-.68],band:[386,614,.32],
+  {watch:[658,599,-.68],band:[386,614,.32],
     clip:'M0 201H448L448 172L427 166L416 146L416 111L518 55L573 99L576 151L569 168L557 209H1024V1536H0Z',
     face:[325,-12,324,324],feet:[[365,1387],[596,1387]]},
   {watch:[767,773,.04],band:[247,775,.05],
@@ -151,7 +122,7 @@ export function teamArtist(image,id) {
   const [shirt,shorts,trim]=clubColors[id]
   let jersey
   return (canvas,model,view='stage',kit=kitFor(model))=>{
-    const ctx=canvas.getContext('2d')
+    const ctx=canvas.getContext('2d', {willReadFrequently:view==='face' && (canvas.width===480 || !!model.face)})
     const preset=presets[id]
     // The animation layers are sampled in original artwork coordinates.
     const raw=view==='source'
@@ -173,9 +144,7 @@ export function teamArtist(image,id) {
     ctx.scale(canvas.width/w,canvas.height/height)
     ctx.translate(-x,-y)
     if(view==='glasses'){
-      if(id===1)drawLeoGoggles(ctx,kit,fit,lenses[kit.goggles])
-      else if(id===4)drawDavidHeadgear(ctx,{...kit,cap:0},lenses[kit.goggles])
-      else goggles(ctx,kit,fit)
+      drawGoggles(ctx,model,kit)
       ctx.restore()
       return
     }
@@ -205,13 +174,12 @@ export function teamArtist(image,id) {
     }
     ctx.restore()
     if(restyled)styleHair(ctx,model)
+    const adjust=model.face && view!=='garment'
+    if(adjust)details(ctx,id,model.face)
     if(model.beard)drawBeard(ctx,model)
-    if(id===4)drawDavidHeadgear(ctx,kit,lenses[kit.goggles])
-    else if(id===1)drawLeoHeadgear(ctx,kit,fit,lenses[kit.goggles])
-    else {
-      if(kit.cap)drawRaceCap(ctx,id,kit.cap)
-      if(kit.goggles)goggles(ctx,kit,fit)
-    }
+    if(adjust)shapeFace(ctx,id,model.face,!!kit.cap)
+    if(kit.cap)drawRaceCap(ctx,id,kit.cap)
+    drawGoggles(ctx,model,kit)
     if(view!=='face' && view!=='head')wrist(ctx,kit,fit)
     if((raw||view==='stage') && (model.board||model.fins||model.paddles||model.resistance||model.buoy))poolside(ctx,model,fit)
     if(view==='team' && model.fins)poolside(ctx,{avatar:id,fins:1,finColor:model.finColor},fit)

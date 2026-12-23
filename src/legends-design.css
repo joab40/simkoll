@@ -110,3 +110,36 @@
 .kit-tools .sc-options { margin-top:10px; }
 .sc-game .kit-editor .kit-tabs:has(button:nth-child(6)) { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); }
 .sc-game .kit-editor .sc-paint button:not(.leo-color) { padding:3px; }
+
+.kit-lens-heading { display:flex; align-items:center; justify-content:space-between }
+.kit-editor .leo-items .kit-lens-heading button:not(.leo-color) { padding-inline:12px; gap:7px }
+.kit-editor .leo-lenses {
+  display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); align-items:stretch;
+}
+@container kit (max-width:350px) {
+  .kit-editor .leo-lenses { grid-template-columns:repeat(3,minmax(0,1fr)) }
+}
+.kit-editor .leo-lenses button { flex-direction:column; min-width:0 }
+.kit-editor .leo-lenses button span { font-size:12px; line-height:1.15; overflow-wrap:anywhere }
+.kit-editor .leo-lenses .leo-goggle-icon { width:76px; max-height:44px; object-fit:contain }
+
+.kit-editor .kit-lens-heading h4 { flex-wrap:wrap; gap:6px }
+.kit-editor .kit-prints { grid-template-columns:repeat(4,minmax(0,1fr)) }
+.kit-editor .kit-prints button { display:flex; flex-direction:column; min-width:0 }
+.kit-editor .kit-prints span { font-size:clamp(10px,3.8cqi,12px); letter-spacing:-.02em }
+.kit-editor .kit-prints canvas { max-height:52px; object-fit:contain }
+.kit-editor .kit-tabs .kit-club-tab { grid-column:1/-1; color:#74f1ff }
+.kit-editor .kit-tabs .kit-club-tab svg { width:18px; height:18px }
+.kit-club-intro { display:grid; gap:5px; line-height:1.35 }
+.kit-club-intro h4 { margin:0; color:white; font-size:17px }
+.kit-clothes { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px }
+.kit-editor .leo-items .kit-clothes button:not(.leo-color) {
+  flex-direction:column; padding:8px 2px; font-size:clamp(11px,4cqi,13px); min-width:0;
+}
+.kit-clothes canvas { max-width:110px; width:100%; height:auto; filter:drop-shadow(0 4px 5px #0006) }
+@container kit (max-width:245px) {
+  .kit-editor .kit-prints span { font-size:9px }
+  .kit-clothes { grid-template-columns:repeat(2,minmax(0,1fr)) }
+}
+.kit-editor .kit-club-cap canvas { width:68px; height:auto }
+.kit-editor .leo-items .kit-club-cap:not(.leo-color) { gap:12px; margin-top:5px }

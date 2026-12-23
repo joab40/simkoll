@@ -28,6 +28,22 @@ const cycle=[
 function loop(keys){
   return [[keys.at(-1)[0]-1,...keys.at(-1).slice(1)],...keys,[1,...keys[0].slice(1)],[1+keys[1][0],...keys[1].slice(1)]]
 }
+// Shorten the extension ahead of the catch, keep pressure through the
+// push and pass the recovering hand over the shoulder a little later.
+const sprintCycle=loop([
+  [0,1,-.10,.01, .98,-.25,-.08],
+  [.055,.96,-.21,.19, .81,-.56,-.18],
+  [.165,.36,-.71,.49, -.09,-.94,-.32],
+  [.265,-.21,-.85,.44, -.45,-.81,-.27],
+  [.36,-.81,-.45,.29, -.79,-.56,-.19],
+  [.44,-1,-.14,.14, -.98,-.21,-.11],
+  [.515,-.92,.31,.39, -.92,-.27,.09],
+  [.61,-.54,.72,.56, -.62,-.68,.22],
+  [.70,.04,.79,.64, -.18,-.93,.11],
+  [.79,.64,.49,.59, .46,-.84,-.12],
+  [.89,.94,.13,.32, .91,-.37,-.31],
+  [.955,1,-.02,.08, 1,-.21,-.11],
+])
 const strokes={
   freestyle:loop(cycle),
   butterfly:loop(cycle.map(row=>row[0]<.51?row:[row[0],row[1],.45,row[3],row[1],.19,row[3]])),
@@ -77,11 +93,18 @@ function arm(m,side,shoulder,toWorld,local){
   const stop=m.touch&&(side>0||together)?0:.44
   const secondArm=!together && ((side<0)!==m.mirror)
   const cycleTime=m.clock+(secondArm?.5:0)
-  const forecast=cycleTime+remaining*m.tempo
+  // Predict contact in real time. A gallop must not switch target
+  // revolutions mid-pull as the fast and slow halves alternate.
+  const forecast=m.steadyClock+(secondArm?.5:0)+remaining*m.tempo+m.finishCycles
   const target=stop+Math.round(forecast-stop)
   const strokeTime=Math.min(target,cycleTime+(target-forecast)*ramp(remaining,1.8,.05))
   const u=(strokeTime+10)%1
-  const pose=track(u,strokes[m.stroke])
+  const early=m.profile?.id==='sprint' || (m.profile?.id==='gallop' && side===m.settings.side)
+  const pose=track(u,early||m.charge===1?sprintCycle:strokes[m.stroke])
+  if(!early && m.charge>0 && m.charge<1){
+    const fast=track(u,sprintCycle)
+    for(let i=0;i<pose.length;i++)pose[i]=mix(pose[i],fast[i],m.charge)
+  }
   const lineUp=!m.legacy
   function direction(i){
     const stroke=vec(...pose.slice(i,i+3))
@@ -231,7 +254,9 @@ function leg(m,side,hip,wave){
   const s=m.settings
   const kicks=fly&&m.legacy?1.32*mix(s.kickOne,s.kickTwo,.5-.5*Math.cos(2*pi*m.clock)):0
   const beat=(fly?kicks:breast?0:side*s.legs)*m.swim/100
-  const a=(fly?4:6)*pi*m.clock
+  // Three even left/right pairs per cycle, independent of gallop
+  // asymmetry but following the final acceleration.
+  const a=(fly?4:6)*pi*m.kickClock
   const underwater=m.pullout
   const recovery=breast && underwater>=0?ramp(underwater,.89,1.26)*(1-ramp(underwater,1.27,1.61)):0
   const tuck=breast?(ramp(Math.cos(2*pi*(m.clock-.53)),-.1,1)*m.swim+recovery)*s.heels/100:0
@@ -286,7 +311,7 @@ export function skeleton(p,t){
   const heading=rot(Y,m.returning?pi:0)
   const trunk=heading.clone().multiply(rot(Z,m.pitch-.19*m.curl)).multiply(rot(X,m.roll))
   const baseRoll=m.stroke==='backstroke'?-pi:0
-  const lower=heading.clone().multiply(rot(Z,m.pitch*ramp(m.launch,0,.4)+.14*m.curl)).multiply(rot(X,m.roll-(m.roll-baseRoll)*.63*m.swim))
+  const lower=heading.clone().multiply(rot(Z,m.pitch*ramp(m.launch,0,.4)+.14*m.curl)).multiply(rot(X,m.roll-(m.roll-baseRoll)*(m.profile?.hipDamping??.63)*m.swim))
   const wave=bodyWave(m)
   const center=vec(m.x,m.y,m.z)
   if(wave)center.addScaledVector(vec(0,1).applyQuaternion(trunk),wave.hip*p.size)
@@ -297,7 +322,10 @@ export function skeleton(p,t){
   const breathe=crawl?0:m.breath
   const glance=(1-m.set)*Math.sin(t*1.35+p.lane)
   const lateral=m.stroke==='freestyle'?breathe:0
-  const headRoll=crawl?.22*glance*(1-ramp(m.launch,-1,0))-m.lateral:.22*glance-.53*lateral
+  // The head is a child of the torso. Counter its shoulder roll to keep
+  // the gaze down, following part of the roll on the breathing stroke.
+  const headRoll=crawl?.22*glance*(1-ramp(m.launch,-1,0))-m.lateral-m.crawlRoll*(1-.45*m.breath)
+    :.22*glance-.53*lateral
   const headRotation=rot(Y,.41*lateral)
     .multiply(rot(Z,-flex+m.settings.chin*m.swim*pi/180+.72*breathe+.16*ramp(m.done,.05,.71)))
     .multiply(rot(X,headRoll+.24*ramp(m.done,.52,1.18)))

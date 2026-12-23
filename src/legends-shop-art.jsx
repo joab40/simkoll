@@ -1,14 +1,15 @@
 import React, { useId } from 'react'
 import { editionFor } from '../shared/legends-outfit.js'
+import { GoggleIcon } from './legends-goggle-icon.jsx'
 import { Cap } from './legends-wardrobe.jsx'
 
 // Small vector illustrations double as inventory icons and full-size previews.
 function GearArt({item}){
   const key=useId().replace(/:/g,'')
+  if(item.icon==='swim')return <GoggleIcon id={editionFor(item)} product/>
   if(item.icon==='cap')return <Cap id={editionFor(item)} className="gear-art gear-cap"/>
-  const paint='url(#'+key+'paint)',metal='url(#'+key+'metal)',lens='url(#'+key+'lens)'
+  const paint='url(#'+key+'paint)',metal='url(#'+key+'metal)'
   const color=item.color, night='#122747', ink='#020d25', white='#f4fdff'
-  const tint=[['#052369','#39deff','#2068ef'],['#053861','#4effcf','#0ba8cc'],['#b11649','#fff647','#ff7015'],['#3c128d','#ff8bef','#a53bff'],['#950832','#ffcb5c','#fc124b']][item.tier||0]
   const mirror=draw=>[0,1].map(i=><g key={i} transform={i?'translate(160) scale(-1 1)':undefined}>{draw(i)}</g>)
   function shape(){
     switch(item.icon){
@@ -32,19 +33,6 @@ function GearArt({item}){
           <rect x="29" y="16" width="21" height="74" rx="7" fill={paint}/>
           <path d="M22 33V59M35 23V50" stroke={white} strokeWidth="3"/>
           <path d="M43 32V83M55 46V59" stroke={ink} strokeWidth="2"/>
-        </>)}</g>
-      case 'swim':return <g transform="rotate(-9 80 50)">
-        <path d="M11 49Q80 -25 149 49L145 64Q80 2 15 64Z" fill={night}/>
-        <path d="M15 44Q80 -12 145 44" fill="none" stroke={color}/>
-        <path d="M14 48C31 13 120 11 146 48" fill="none" stroke="#688db7" strokeWidth="1.5"/>
-        <path d="M60 69Q80 45 100 69" fill="none" stroke={ink} strokeWidth="10"/>
-        <path d="M60 69Q80 45 100 69" fill="none" stroke={metal} strokeWidth="5"/>
-        {mirror(()=><>
-          <path d="M6 38Q17 33 53 41C91 47 66 92 37 83Q10 76 6 38Z" fill={paint}/>
-          <path d="M13 46Q19 40 56 48C78 53 56 86 34 78Q20 75 13 46Z" fill={lens}/>
-          <path d="M20 49Q30 46 53 51M22 56L30 70" fill="none" stroke={white} opacity=".88" strokeWidth="2"/>
-          <path d="M28 47L42 49L33 75L30 73ZM45 49L50 50L39 78L36 78Z" fill={white} opacity=".41" stroke="none"/>
-          <path d="M6 46L15 51L19 64L9 60Z" fill={metal} strokeWidth="2"/>
         </>)}</g>
       case 'shoes':case 'sneakers':return <g transform="rotate(-10 80 60)">
         <path d="M23 33 46 27Q56 42 68 35L83 25 101 55 138 70 142 84 120 90 18 80Z" fill={paint}/>
@@ -103,9 +91,6 @@ function GearArt({item}){
       </linearGradient>
       <linearGradient id={key+'metal'} x2="0" y2="1">
         <stop stopColor="#83aeeb"/><stop offset=".38" stopColor="white"/><stop offset="1" stopColor="#52769d"/>
-      </linearGradient>
-      <linearGradient id={key+'lens'} x2="1" y2=".6">
-        <stop stopColor={tint[0]}/><stop offset=".42" stopColor={tint[1]}/><stop offset=".7" stopColor={tint[2]}/><stop offset="1" stopColor={tint[0]}/>
       </linearGradient>
     </defs>
     <g stroke={ink} strokeWidth="3.4" strokeLinejoin="round" strokeLinecap="round">{shape()}</g>

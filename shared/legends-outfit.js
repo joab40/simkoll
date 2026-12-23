@@ -1,4 +1,4 @@
-import { defaultSize, presets } from './legends-player.js'
+import { shopCapPrints, defaultSize, personalDetails, presets } from './legends-player.js'
 
 // One source of truth for the cover, clothing editor, shop preview and purchase.
 // Old accounts keep their indexed colours and prints until the first custom edit.
@@ -46,7 +46,11 @@ export function kitChoice(model,field) {
 export function changeSwimmer(model,avatar) {
   if(model.avatar===avatar)return model
   const {skin,eyes,hair,hairColor,build,suit}=presets[avatar]
-  return {...model,avatar,skin,eyes,hair,hairColor,build,suit,design:designFor(model)}
+  return {...model,avatar,skin,eyes,hair,hairColor,build,suit,...personalDetails(model),design:designFor(model)}
+}
+// The resting position of the goggles follows the outermost garment.
+export function collarGoggles(model) {
+  return model.design?.clubTop ? model.design.clubTop==='zip' : model.suit===3
 }
 export function kitFor(model) {
   const {print,dial,...design}=designFor(model)
@@ -55,6 +59,8 @@ export function kitFor(model) {
 export function customize(model,patch) {
   const kit={...kitFor(model),...patch}
   const {pattern,watch,cap,goggles,position,...colors}=kit
+  if(!colors.clubTop)delete colors.clubTop
+  if(!colors.clubBottom)delete colors.clubBottom
   return {...model,cap,goggles,position,watch:watch?1:0,
     design:{...colors,print:pattern,dial:watch||designFor(model).dial}}
 }
@@ -62,20 +68,20 @@ export function customize(model,patch) {
 // These cosmetic combinations carry no powers. The training engine alone checks
 // purchased products, levels and the one active bonus per exercise.
 const editions = {
-  swim:[1,4,2,3,2], cap:[1,9,6,5], watch:[0,1,1,2], fins:[0,1,0,1],
+  swim:[12,4,6,7,8], cap:[1,9,6,5], watch:[0,1,1,2], fins:[0,1,0,1],
   suit:['plain','wave','prism','bolt'], wraps:[0,1,2,2], band:[0,1,1,2],
 }
 export function wearable(item) {
   return !!item && Object.hasOwn(editions,item.icon)
 }
 export const editionFor=item=>editions[item.icon]?.[Number(item.id.split('-')[1])]
-export function wearProduct(model,item) {
+export function wearProduct(model,item,capPrint) {
   if(!wearable(item)) return model
   const tier=Number(item.id.split('-')[1])
   const choice=editionFor(item)
   switch(item.icon) {
     case 'swim': return {...model,goggles:choice,position:tier===4?0:1}
-    case 'cap': return {...model,cap:choice}
+    case 'cap': return {...model,cap:shopCapPrints.includes(capPrint)?capPrint:choice}
     case 'fins': return {...model,fins:1,finColor:choice}
     case 'suit': return customize(model,{pattern:choice,trim:item.color})
     case 'watch': return customize(model,{watch:choice,strap:item.color})

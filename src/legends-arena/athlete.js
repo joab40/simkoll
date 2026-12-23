@@ -2,6 +2,7 @@ import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { drawCapPrint } from '../legends-graphics/caps.js'
 import { athleteLook } from '../legends-graphics/identity.js'
+import { goggles } from '../legends-graphics/goggle-styles.js'
 import { hair, eyes } from '../legends-graphics/materials.js'
 import { bindSpine } from './body-wave.js'
 import { vec,skeleton } from './skeleton.js'
@@ -128,15 +129,19 @@ function cap(parent,id){
   })
   const points=[],uv=[],index=[],n=48,rows=22
   // Crown with the temples cut above the ears.
-  for(let i=0;i<=rows;i++)for(let j=0;j<=n;j++){
-    const a=2*pi*j/n
+  // Duplicate the back seam so lettering reads left-to-right on both
+  // temples without interpolating across the whole print at the join.
+  const stride=n+2
+  for(let i=0;i<=rows;i++)for(let j=0;j<stride;j++){
+    const near=j<=n/2
+    const a=2*pi*(near?j:j-1)/n
     const theta=(1.65+.54*Math.cos(a))*(1-i/rows)
     const r=Math.sin(theta)
     const x=.132*Math.cos(theta),y=.115*r*Math.cos(a)+.003,z=.102*r*Math.sin(a)
     points.push(x,y,z)
-    uv.push(.5+(y-.008)/.243,(x+.056)/.19)
-    const k=i*(n+1)+j
-    if(i<rows&&j<n)index.push(k,k+1,k+n+1,k+1,k+n+2,k+n+1)
+    uv.push(.5+(near?-1:1)*(y-.008)/.243,(x+.056)/.19)
+    const k=i*stride+j
+    if(i<rows&&j!==n/2&&j<stride-1)index.push(k,k+1,k+stride,k+1,k+stride+1,k+stride)
   }
   const geo=new T.BufferGeometry()
   geo.setAttribute('position',new T.Float32BufferAttribute(points,3))
@@ -197,18 +202,13 @@ function hairstyle(head,model,ellipsoid){
 function face(parent,model,skin,shade,ellipsoid,look,mobile){
   const head=group(parent)
   head.scale.set(1.17,1.12,look.skull)
-  const rim=material(0x071325),glass=material(0xffffff,0xcceeff),seal=material(0x9facbc)
+  const style=goggles[model.goggles]
+  const rim=material(0x071325),glass=material(0xffffff,0xcceeff),seal=material(style?.frame??0x9facbc)
+  const band=style ? material(style.band) : rim
   if(model.goggles)glass.map=texture(128,128,c=>{
     const g=c.createLinearGradient(36,5,76,108)
-    const palette=[
-      null,
-      ['#042c69','#197fff','#94ffff','#19ffca','#008b9e','#08234b'],
-      ['#4a0e44','#eb3852','#ffc332','#fff581','#ff741a','#a01f25'],
-      ['#29075e','#843def','#f496ff','#ffeafb','#ff5cb6','#40087a'],
-      ['#081a55','#0075cf','#a6fcff','#14ed98','#008b8a','#052240'],
-      ['#102441','#738eaa','#d9f8ff','#a9bfd5','#4a6781','#182741'],
-    ][model.goggles]
-    palette.forEach((v,i)=>g.addColorStop(i/5,v))
+    const palette=style.colors
+    palette.forEach((v,i)=>g.addColorStop(i/(palette.length-1),v.slice(0,7)))
     c.fillStyle=g;c.fillRect(0,0,128,128)
     c.fillStyle='#ffffffa8';c.rotate(.35);c.fillRect(61,-32,7,150)
   })
@@ -240,13 +240,14 @@ function face(parent,model,skin,shade,ellipsoid,look,mobile){
       ellipsoid(g,rim,[.031,.02,.044],[0,0,0])
       ellipsoid(g,seal,[.026,.016,.042],[0,-.013,0])
       ellipsoid(g,glass,[.023,.014,.039],[0,-.018,0])
-      curve(head,rim,.006,[[.005,-.078,s*.074],[.006,-.047,s*.095],[.01,.003,s*.104],[.019,.063,s*.09],[.036,.115,s*.018]])
+      curve(head,band,.006,[[.005,-.078,s*.074],[.006,-.047,s*.095],[.01,.003,s*.104],[.019,.063,s*.09],[.036,.115,s*.018]])
       curve(head,seal,.0028,[[.009,-.078,s*.074],[.012,-.047,s*.092],[.017,.003,s*.105],[.024,.063,s*.091],[.041,.114,s*.018]])
-      if(model.goggles===5)g.scale.set(.85,1,.91)
+      if(style.compact)g.scale.set(.84,1.08,.90)
+      else if(style.shape==='blade'||style.shape==='wing')g.scale.set(.87,1,1.05)
     }
     curve(head,shade,.0025,[[-.048,-.107,s*.017],[-.044,-.111,s*.012],[-.044,-.114,s*.007]])
   }
-  if(model.goggles)curve(head,rim,.006,[[.005,-.116,-.02],[.006,-.12,0],[.005,-.116,.02]])
+  if(style)curve(head,material(style.bridge),style.compact?.0036:.006,[[.005,-.116,-.02],[.006,-.12,0],[.005,-.116,.02]])
   ellipsoid(head,skin,[.034,.018,.015],[-.022,-.099,0],[0,0,.41])
   ellipsoid(head,skin,[.012,.013,.018],[-.041,-.111,0])
   curve(head,shade,.003,[[-.07,-.099,-.029],[-.078,-.103,0],[-.07,-.099,.029]])

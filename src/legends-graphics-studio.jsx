@@ -17,7 +17,7 @@ const NovaPrototype = deferredPanel(() => import('./legends-nova.jsx'), 'Hämtar
 
 const tools = [
   ['studio', 'Avatarstudio', 'Kläder, frisyrer och utrustning', 'M16 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2M14 7a4.5 4.5 0 1 1-9 0 4.5 4.5 0 1 1 9 0ZM19 8v6m-3-3h6'],
-  ['face', 'Ansiktsstudio', 'Prova ansiktsdrag på Leo och David', 'M3 8V5a2 2 0 0 1 2-2h3m8 0h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m8 0h3a2 2 0 0 0 2-2v-3M8 9v2m8-2v2m-8 3q4 5 8 0'],
+  ['face', 'Ansiktsstudio', 'Prova ansiktsdrag på alla fem grundfigurer', 'M3 8V5a2 2 0 0 1 2-2h3m8 0h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m8 0h3a2 2 0 0 0 2-2v-3M8 9v2m8-2v2m-8 3q4 5 8 0'],
   ['animation', 'Animationsstudio', 'Rörelser, slowmotion och bildrutor', 'M4 3h16q1 0 1 1v16q0 1-1 1H4q-1 0-1-1V4q0-1 1-1ZM3 7h18M3 17h18M8 3v4m8-4v4M8 17v4m8-4v4M11 10l3 2-3 2z'],
   ['technique', 'Simteknikstudio', 'Granska start, simning och vändning i 3D', 'M2 17q2 2 5 0t5 0 5 0 5 0M2 21q2 2 5 0t5 0 5 0 5 0M4 14l6-5-4-4 3-2 7 7-5 4M20 6a2 2 0 1 1-4 0 2 2 0 1 1 4 0Z'],
   ['development', 'Utvecklingsstudio', 'Simulera upp till 24 månaders träning', 'M3 3v17h18M7 14l5-6 3.5 3.5L21 5M16 5h5v5'],

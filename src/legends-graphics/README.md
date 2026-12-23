@@ -10,12 +10,14 @@ spelet och ska fungera även när illustrationerna byts ut.
   och provrummet. `portrait.js` ger reservgrafik om en bild inte kan hämtas.
   Behåll registreringen för ansikte, axlar, höfter och fötter när en
   illustration ändras. Kontrollera även ansikts- och klädminiatyrerna.
-* `face/` används i tränarens Ansiktsstudio. Lägg till en referens i
+* `face/` används i Ansiktsstudion och i simmarens Mitt ansikte. Lägg till en referens i
   `model.js`, mät landmärkena i originalbildens koordinater i `rig.js` och
   kontrollera bryn, iris, mössa och glasögon i `render.js`. Ändra aldrig
   originalbilden mellan två reglageändringar. `sample.js` samplar alltid
-  från samma underlag. Utkasten hör till webbläsaren och ingår inte i
-  simmarens sparade profil.
+  från samma underlag. Tränarens utkast stannar i webbläsaren. Simmarens
+  ändringar följer med vid ordinarie profilsparning som `model.face` enligt
+  `shared/legends-face.js`. Irisfärgen ligger kvar i `model.eyes`.
+  Sparade klädstilar innehåller inga ansiktsdrag.
 * `caps.js` ritar samma mössmotiv i porträtt, profil och utrustningsval.
 * `identity.js` samlar figurernas proportioner, material och klädval för
   minispelen och 3D-arenan. `gamePortrait` använder samma ansiktslager som
@@ -104,7 +106,11 @@ glasögon, mössa, handleder och fenor i `leo/render.js`. Varje pose har
 egna färgytor i `leo/fabric.js`. Frisyrer, mössor och glasögon
 ritas ovanpå grundposen i samma skala. `team/hair.js` passar in håret
 vid öronen. När Lias fläta döljs används en grundbild med synlig axel.
-Davids klubbmössa och glasögon ritas separat i `david/headgear.js`.
+Glasögonens form och färger finns i `goggle-styles.js`. Lägg till nya val
+sist i både `options.goggles` och `goggles` för att behålla sparade modeller.
+`goggleOrder` styr visningsordningen. `team/goggles.js` ritar produkten och
+passar in linserna på varje ansikte. Kontrollera båda lägena med och utan
+mössa. Davids ursprungliga Smaragd finns i `david/headgear.js`.
 
 `team/head.js` använder samma ansikte och frisyr i rörelse. Den fäster
 huvudet vid nacken och håller glasögonen på ett eget lager. Själva
@@ -115,6 +121,13 @@ och Lockigt på Leo, med och utan mössa, i helfigur och i rörelse.
 `avatarOrder` i `shared/legends-player.js` styr figurvalets ordning.
 `relayTeam` ger den valda spelaren första sträckan och väljer tre andra
 simmare. Lagkappen har alltid fyra sträckor.
+
+Klubbkläderna läggs ovanpå den sparade simdräkten vid bassängkanten.
+`animation/club-wear.js` ritar både klädvalen och plaggen på figuren.
+`design.clubTop` och `design.clubBottom` utelämnas när plagget tas av.
+Klubbmössan behåller id 14. `club-crest.js` delar märket mellan plaggen
+och mössan. I Simbutiken kan `capPrint` följa med en provning av en mössa.
+Motivet ändrar varken pris eller bonus.
 
 `shared/legends-player.js` validerar design och tre kompakta kläduppsättningar.
 Köp och träningsbonusar ligger separat i `training_state`. Vid köp med

@@ -196,7 +196,7 @@ export async function legendsTraining(profileId,trainingGroup,body,gameFilter,sh
   if(next){
     // Charge, equip and dress the swimmer in one conditional write. A concurrent
     // avatar edit or purchase invalidates the entire operation, including the cost.
-    const outfit=fitting ? {model:wearProduct(player.model,product(body.product)),revision:player.revision+1} : null
+    const outfit=fitting ? {model:wearProduct(player.model,product(body.product),body.capPrint),revision:player.revision+1} : null
     const guard=fitting ? '&revision=eq.'+player.revision : ''
     const changed=await supabaseRequest(path+'&training_revision=eq.'+revision+guard+'&select=training_revision',{
       method:'PATCH',headers:{Prefer:'return=representation'},

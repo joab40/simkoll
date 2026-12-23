@@ -1,3 +1,4 @@
+import { capPrints } from '../../../shared/legends-player.js'
 import { drawCapPrint } from '../caps.js'
 import { tools } from '../nova/render.js'
 
@@ -37,6 +38,11 @@ const fits=[
   },
 ]
 
+// The racing strap passes under the silicone at the temple.
+export function clipOutsideCap(ctx,avatar){
+  ctx.clip(new Path2D('M0 0H1024V1536H0Z'+fits[avatar].shell),'evenodd')
+}
+
 export function drawRaceCap(ctx,avatar,id){
   const {shell,rim,shine,print,top}=fits[avatar]
   const {fill,line,gradient,at}=tools(ctx)
@@ -47,7 +53,11 @@ export function drawRaceCap(ctx,avatar,id){
   ctx.clip(new Path2D(shell))
   const [x,y,angle]=print
   at(x,y,id===13&&avatar!==4?0:angle,()=>{
-    if(avatar===4)ctx.scale(id===14?1.55:2,1.58)
+    if(capPrints.includes(id)){
+      // Keep the main motif on the temple, clear of the lower edge.
+      if(avatar===4){ctx.translate(7,-4);ctx.scale(1.86,1.76)}
+      else {ctx.translate(avatar===1?14:-10,0);ctx.scale(1.42,1.24)}
+    }else if(avatar===4)ctx.scale(id===14?1.55:2,1.58)
     else if(id===3)ctx.scale(2.23,2.35)
     else if(id===13){ctx.translate(0,12);ctx.scale(1.7,1.27)}
     else if(id===14){ctx.translate(-5,-1);ctx.scale(1.14,1.12)}

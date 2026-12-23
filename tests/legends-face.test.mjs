@@ -1,8 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { presets, options } from '../shared/legends-player.js'
-import { applyStyle, beginDraft, editDraft, faceValues, groups, limit, randomFace, subjects } from '../src/legends-graphics/face/model.js'
-import { faceMap, rigs } from '../src/legends-graphics/face/rig.js'
+import { extras, offsets, validFace } from '../shared/legends-face.js'
+import { changeSwimmer, customize, wearProduct } from '../shared/legends-outfit.js'
+import { appearanceKeys, initial, options, outfitSlots, presets, saveOutfit, validPlayerModel, wearOutfit } from '../shared/legends-player.js'
+import { applyFace, playerFace, applyStyle, beginDraft, editDraft, faceValues, groups, limit, randomFace, subjects } from '../src/legends-graphics/face/model.js'
+import { irises, detailAt } from '../src/legends-graphics/leo/fabric.js'
+import { faceLandmarks, faceMap, rigs } from '../src/legends-graphics/face/rig.js'
 import { paintSurface } from '../src/legends-graphics/face/sample.js'
 
 test('Draft values are bounded and cannot introduce swimmer or gameplay fields',()=>{
@@ -49,7 +52,7 @@ for(const id of subjects){
     const initial=faceValues(id)
     const neutral=faceMap(id,initial)
     const samples=[]
-    for(let y=60;y<305;y+=6)for(let x=385;x<655;x+=6){
+    for(let y=rig.top;y<rig.chin+20;y+=6)for(let x=385;x<655;x+=6){
       assert.deepEqual(neutral(x,y),[x,y])
       samples.push([x,y])
     }
@@ -60,7 +63,7 @@ for(const id of subjects){
         return Math.hypot(u-x,v-y)>1
       }),key)
       assert.deepEqual(map(rig.center,28),[rig.center,28])
-      assert.deepEqual(map(rig.center,313),[rig.center,313])
+      assert.deepEqual(map(rig.center,rig.chin+40),[rig.center,rig.chin+40])
     }
     // Increasing spacing moves the sampled source inwards on both sides.
     const spacing=faceMap(id,{...initial,space:limit})
@@ -92,4 +95,64 @@ test('Surface sampling keeps original pixels intact and soft outline pixels reta
   assert.deepEqual(src.data,original)
   paintSurface(src,output,[0,0,7,7],(x,y)=>[x,y])
   assert.deepEqual(output.data,original)
+})
+
+test('The five editors share the same bounded face schema as the save API',()=>{
+  assert.deepEqual([...subjects].sort(),presets.map(m=>m.avatar))
+  assert.deepEqual(groups.flatMap(g=>Object.keys(g.controls)),offsets)
+  assert.deepEqual(groups.flatMap(g=>Object.keys(g.extras??{})),extras)
+  assert.ok(validFace({v:1,freckles:true,width:-5,tip:5,browColor:4}))
+  for(const face of [null,[],{},true,{v:2},{v:1,iris:0},{v:1,coins:1},{v:1,width:1.5},
+    {v:1,tip:-6},{v:1,angle:6},{v:1,ears:'1'},{v:1,browColor:5},{v:1,dimple:1}]){
+    assert.equal(validPlayerModel({...initial,face}),false)
+  }
+})
+
+test('Personal faces round-trip separately from clothing, equipment and gameplay',()=>{
+  for(const avatar of subjects){
+    const original={...initial,...presets[avatar],beard:1,favoriteStroke:'butterfly'}
+    assert.deepEqual(applyFace(original,playerFace(original)),original)
+    const input=faceValues(avatar,{width:-2,space:3,iris:0,browColor:3,mole:true})
+    const edited=applyFace(original,{...input,coins:900,avatar:99})
+    assert.deepEqual(edited,{...original,eyes:0,face:{v:1,width:-2,space:3,browColor:3,mole:true}})
+    const saved=JSON.parse(JSON.stringify(saveOutfit(edited,0)))
+    assert.ok(validPlayerModel(saved))
+    assert.deepEqual(playerFace(saved),input)
+    const updated=applyFace(saved,{...input,smile:-2})
+    const dressed=wearOutfit(wearProduct(updated,{icon:'cap',id:'cap-1'}),0)
+    assert.deepEqual(playerFace(dressed),{...input,smile:-2})
+    const switched=changeSwimmer(dressed,(avatar+1)%5)
+    assert.ok(validPlayerModel(switched))
+    assert.deepEqual(playerFace(switched),playerFace(dressed))
+    assert.deepEqual(applyFace(edited,faceValues(avatar)),original)
+    assert.equal(changeSwimmer({...original,eyes:0},(avatar+1)%5).eyes,0)
+  }
+})
+
+test('All face settings, body and three full kits fit the existing profile JSONB limit',()=>{
+  const body=Object.fromEntries(appearanceKeys.map(key=>[key,options[key].length-1]))
+  const face=Object.fromEntries(offsets.map(key=>[key,-limit]))
+  let model=applyFace({...initial,...presets[4],...body,favoriteStroke:'breaststroke'},
+    {...face,browColor:4,freckles:true,mole:true,dimple:true})
+  model=customize(model,{pattern:'graphite',watch:2})
+  for(const index of outfitSlots.keys())model=saveOutfit(model,index)
+  assert.ok(validPlayerModel(model))
+  const jsonb=JSON.stringify(model).replaceAll(':',': ').replaceAll(',',', ')
+  assert.ok(Buffer.byteLength(jsonb)<2048)
+})
+
+test('Animated eyelids follow edited eye centres and David’s iris dye stays inside his lids',()=>{
+  for(const avatar of subjects){
+    const model={...presets[avatar],face:{v:1,space:5,width:4,size:4,length:-4,slant:-3}}
+    const targets=faceLandmarks(model,irises[avatar])
+    const map=faceMap(avatar,model.face,!!model.cap)
+    targets.forEach(([x,y],i)=>{
+      const [u,v]=map(x,y)
+      const [a,b]=irises[avatar][i]
+      assert.ok(Math.hypot(u-a,v-b)<.1)
+    })
+  }
+  assert.equal(detailAt(4,567,143,128,64,22),'eyes')
+  assert.notEqual(detailAt(4,567,134,128,64,22),'eyes')
+  assert.notEqual(detailAt(4,599,144,128,64,22),'eyes')
 })

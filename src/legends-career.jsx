@@ -2,12 +2,14 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 're
 import { avatarOrder, relayTeam, favoriteStrokes, nicknameForPlayer, options, personalDetails, strokeName, validPlayerModel } from '../shared/legends-player.js'
 import { Cap, face, Item, LegendsLogo, loadTeam, palettes, Sprite, torso } from './legends-wardrobe.jsx'
 import { wearsJammers } from './legends-graphics/index.js'
+import { GoggleIcon } from './legends-goggle-icon.jsx'
+import { FaceButton } from './legends-face-editor.jsx'
 import { AppearancePicker, BodyControls } from './legends-appearance.jsx'
 import { needsMotionPreview } from './legends-graphics/leo/render.js'
 import { DesignPanel } from './legends-design.jsx'
 import { GameMotionControls, Studio, StudioFigure } from './legends-studio-figures.jsx'
 import { product } from '../shared/legends-shop.js'
-import { changeSwimmer, kitChoice, selectKit, wearable } from '../shared/legends-outfit.js'
+import { changeSwimmer, collarGoggles, kitChoice, selectKit, wearable } from '../shared/legends-outfit.js'
 import LegendsRelay, { clearOldRelayProgress } from './legends-relay.jsx'
 import { favoriteBonus, medleyPracticeBonus, relayTime } from './legends-relay.js'
 import './legends-career.css'
@@ -70,7 +72,7 @@ function Choices({ label, field, model, change, crop, keepCap=false }) {
   const uncover = field === 'hairColor' && !keepCap
   const thumb = field === 'cap' || field === 'goggles'
   const names = field === 'suit' && wearsJammers(model) ? ['Jammers', ...options.suit.slice(1)] :
-    field === 'position' && model.suit === 3 ? ['Runt halsen', 'Över ögonen'] : options[field]
+    field === 'position' && collarGoggles(model) ? ['Runt halsen', 'Över ögonen'] : options[field]
   return <div className="sc-options" role="group" aria-label={label}>
     <div>{label} <small>{names[current]??'Egen'}</small></div>
     <div className={palette ? 'sc-paint' : thumb ? 'sc-kit' : crop ? 'sc-portraits' : 'sc-list'}>
@@ -81,7 +83,7 @@ function Choices({ label, field, model, change, crop, keepCap=false }) {
           onClick={() => change(next)} title={name} aria-label={name}>
           {color ? <i style={{ backgroundColor:Array.isArray(color) ? color[1] : color }} /> :
             field === 'cap' && i ? <Cap id={i}/> :
-            field === 'goggles' && i ? <Sprite model={next} crop={face} /> :
+            field === 'goggles' && i ? <GoggleIcon id={i}/> :
             crop === face ? <><Sprite model={next} crop={face}/>{name}</> :
             crop ? <><Studio visible animated><StudioFigure model={next} crop={crop}/></Studio>{name}</> : name}
         </button>
@@ -238,10 +240,12 @@ function Creator({ step, team, draft, setDraft, bag, onView, shopLink, demo }) {
       <p role="alert">Börja med en bokstav eller siffra. Använd högst 16 tecken utan emojis.</p>}
   </>
   if (step === 1) return <>
+    <FaceButton model={model} change={change} mode={draft.revision?'edit':'create'} onView={onView}/>
     <Appearance model={model} onView={onView} change={change}/>
     <button className="sc-quiet" type="button" onClick={shuffle}><SymbolIcon name="shuffle" /> Slumpa utseende</button>
   </>
   if (step === 2) return <DesignPanel model={model} update={change} onView={onView} collection={draft.collection||[]}
+    faceEditor={shopLink ? apply=><FaceButton model={model} change={apply} mode="studio" onView={onView}/> : null}
     appearance={shopLink ? apply=><>
       <div className="sc-bases" role="group" aria-label="Byt grundfigur">
         {avatarOrder.map(i=><button type="button" key={i} aria-pressed={model.avatar===i}

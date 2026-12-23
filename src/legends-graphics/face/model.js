@@ -1,9 +1,8 @@
 import { options, presets } from '../../../shared/legends-player.js'
+import { browColors, extras, limit, offsets } from '../../../shared/legends-face.js'
 
-// This schema is separate from the swimmer account. Each preset is a complete
-// set of offsets for one group, so switching shapes never accumulates changes.
-export const subjects = [1, 4]
-export const browColors = ['Original', 'Sand', 'Koppar', 'Brun', 'Svart']
+export { browColors, limit }
+export const subjects = [1, 4, 0, 2, 3]
 export const groups = [
   {
     id:'face', label:'Ansikte', title:'Ansiktsform',
@@ -60,9 +59,20 @@ export const groups = [
   },
 ]
 
-export const limit = 5
-const offsets = groups.flatMap(group=>Object.keys(group.controls))
-const extras = Object.keys(groups.find(group=>group.id==='details').extras)
+export function playerFace(model){
+  return faceValues(model.avatar,{...model.face,iris:model.eyes})
+}
+
+// Only the appearance fields cross the boundary from the editor to the game.
+export function applyFace(model,input){
+  const values=faceValues(model.avatar,input)
+  const next={...model,eyes:values.iris}
+  const face={v:1}
+  for(const key of [...offsets,...extras,'browColor'])if(values[key])face[key]=values[key]
+  if(Object.keys(face).length>1)next.face=face
+  else delete next.face
+  return next
+}
 
 export function faceValues(avatar, input) {
   const values = {}

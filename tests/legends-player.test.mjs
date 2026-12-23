@@ -8,7 +8,7 @@ import { appearanceKeys, avatarOrder, relayTeam, favoriteStrokes, saveOutfit, we
 
 const a = '10000000-0000-4000-8000-111111111111'
 const b = '20000000-0000-4000-8000-111111111111'
-const create = { action:'save-avatar', nickname:' Nami ', model:{...initial,...presets[2], style:3, cap:12}, revision:0 }
+const create = { action:'save-avatar', nickname:' Nami ', model:{...initial,...presets[2], style:3, cap:12, face:{v:1,jaw:3,mole:true}}, revision:0 }
 
 test('All five base swimmers preserve existing IDs and lead a four-leg relay',()=>{
   assert.deepEqual(options.avatar,['Nova','Leo','Lia','Ren','David'])
@@ -217,7 +217,8 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
   testProfile=true
   assert.equal((await call(create)).code,403)
   testProfile=false
-  for(const payload of [{revision:-1},{nickname:' '},{model:{...initial,cap:99}},{model:{...initial,xp:100}},{action:'finish',event:'coins'}]) {
+  for(const payload of [{revision:-1},{nickname:' '},{model:{...initial,cap:99}},{model:{...initial,xp:100}},
+    {model:{...initial,face:{v:1,jaw:6}}},{model:{...initial,face:{v:1,coins:900}}},{action:'finish',event:'coins'}]) {
     assert.equal((await call({...create,...payload})).code,400)
   }
   assert.equal(accesses,0)
@@ -233,7 +234,7 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
   assert.equal((await call(create,a)).code,403)
   profile=a
   for(const event of ['start','start','relay']) assert.equal((await call({action:'finish',event})).code,200)
-  const update={...create,revision:1,nickname:'Mira',model:{...create.model,size:4}}
+  const update={...create,revision:1,nickname:'Mira',model:{...create.model,size:4,eyes:1,face:{v:1,chin:-4,space:3,dimple:true}}}
   assert.equal((await call(update)).code,200)
   assert.equal((await call(update)).code,409)
   const expected={...saved,model:update.model,firstStart:true,firstRelay:true,nickname:'Mira',revision:2}
@@ -599,6 +600,16 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
     assert.deepEqual(loaded.model.outfits,saved.outfits)
     assert.deepEqual(loaded.collection,['swim-1','cap-1'])
     assert.equal((await call({action:'center'})).data.center.coins,905)
+    const editCap={...cap,action:'equip',revision:2,wearRevision:loaded.revision,capPrint:19}
+    for(const bad of [{capPrint:9999},{product:'swim-1'},{remove:true},{wearRevision:undefined}]){
+      assert.equal((await call({...editCap,...bad})).code,400)
+    }
+    const restyled=await call(editCap)
+    assert.equal(restyled.code,200)
+    assert.equal(restyled.data.center.coins,905)
+    assert.equal(restyled.data.outfit.model.cap,19)
+    assert.deepEqual(restyled.data.center.extras,simultaneous.find(r=>r.code===200).data.center.extras)
+    assert.deepEqual((await call()).data.player.model,{...loaded.model,cap:19})
   })
 
   await t.test('simultaneous beta logins refund once, then an upgrade and its fitting spend only the difference',async()=>{

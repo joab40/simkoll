@@ -1,9 +1,17 @@
-import { limit } from './model.js'
+import { limit, offsets } from '../../../shared/legends-face.js'
 
 // All anchors are in the 1024 × 1540 illustration, before cropping. The far
 // side of David's profile is foreshortened. Mirroring the near eye would
 // pull his far eye through the silhouette and displace the bridge.
 export const rigs = {
+  0:{
+    center:521, top:125, cheek:213, jaw:248, chin:286, half:68,
+    ears:[[441,213,1]],
+    eyes:[[497,187,-1,1],[569,193,1,.81]],
+    brows:[[502,149,-1,1],[576,156,1,.77]],
+    nose:[549,218], mouth:[529,241,30,.12],
+    marks:[489,234,-1], freckle:[495,210,-1,.1],
+  },
   1:{
     center:475, top:69, cheek:155, jaw:191, chin:222, half:68,
     ears:[[412,158,.68],[555,143,1]],
@@ -11,6 +19,22 @@ export const rigs = {
     brows:[[427,109,-1,.82],[493,95,1,1]],
     nose:[456,156], mouth:[477,174,30,-.22],
     marks:[515,159,1], freckle:[504,146,1],
+  },
+  2:{
+    center:516, top:60, cheek:155, jaw:194, chin:228, half:67,
+    ears:[[445,145,.92]],
+    eyes:[[506,125,-1,1],[570,145,1,.82]],
+    brows:[[514,95,-1,1],[583,117,1,.72]],
+    nose:[545,164], mouth:[525,184,28,.32],
+    marks:[490,168,-1], freckle:[500,148,-1,.27],
+  },
+  3:{
+    center:507, top:61, cheek:148, jaw:185, chin:215, half:63,
+    ears:[[436,147,1],[567,159,.52]],
+    eyes:[[488,123,-1,.95],[548,133,1,.78]],
+    brows:[[490,94,-1,1],[555,105,1,.7]],
+    nose:[531,151], mouth:[513,173,27,.16],
+    marks:[479,164,-1], freckle:[493,147,-1,.12],
   },
   4:{
     center:548, top:81, cheek:168, jaw:208, chin:251, half:71,
@@ -30,7 +54,23 @@ const band = (value,inside,radius)=>1-smooth(inside,radius,Math.abs(value))
 // Saturate combinations (for example a long nose and a lowered tip)
 // before they can fold the texture at the edge of a feature.
 const bounded = (value,range)=>range*Math.tanh(value/range)
-const normalize = values=>Object.fromEntries(Object.entries(values).map(([k,v])=>[k,v/limit]))
+const normalize = values=>Object.fromEntries(offsets.map(key=>[key,(values[key]??0)/limit]))
+
+// Align animated landmarks with the texture once per edit. faceMap runs
+// backwards, so solve for the destination of each source landmark.
+export function faceLandmarks(model,points){
+  if(!model.face)return points
+  const map=faceMap(model.avatar,model.face,!!model.cap)
+  return points.map(([x,y])=>{
+    let u=x,v=y
+    for(let i=0;i<5;i++){
+      const [a,b]=map(u,v)
+      u+=x-a
+      v+=y-b
+    }
+    return [u,v]
+  })
+}
 
 // Inverse skinning. Compose small, smooth local maps rather than moving
 // isolated patches. A destination pixel always has one source, even at the
@@ -52,7 +92,7 @@ export function faceMap(avatar,values,cap=false){
       v.width*7*across +
       v.cheeks*5*across*band(y-cheek,6,42) +
       v.jaw*8*across*band(y-jaw,10,49) +
-      v.chinWidth*6*band(y-chin,6,29)*Math.tanh((X-(profile?584:476))/19)
+      v.chinWidth*6*band(y-chin,6,29)*Math.tanh((X-(profile?584:mouth[0]))/19)
     )
 
     for(const [cx,cy,scale] of ears){

@@ -1,7 +1,9 @@
 import React, { useMemo, useState } from 'react'
 import { exercises } from '../shared/legends-training.js'
 import { catalog, families, stations, product, level, stationGainz, availability, bestOwned, effectText, priced, selection } from '../shared/legends-shop.js'
-import { wearable, wearProduct } from '../shared/legends-outfit.js'
+import { clubCap, shopCapPrints, options } from '../shared/legends-player.js'
+import { editionFor, wearable, wearProduct } from '../shared/legends-outfit.js'
+import { Cap } from './legends-wardrobe.jsx'
 import { Illustration } from './legends-illustration.jsx'
 import GearArt from './legends-shop-art.jsx'
 import './legends-shop.css'
@@ -57,6 +59,7 @@ export default function Shop({initial,center,send,pending,train,player,openStudi
   const [family,setFamily]=useState(first)
   const [choice,setItem]=useState(()=>defaultProduct(center,first))
   const [fitting,setFitting]=useState(false)
+  const [print,setPrint]=useState(null)
   const item=useMemo(()=>priced(choice,center.shop),[choice,center.shop])
   const [receipt,setReceipt]=useState(null)
   const area=family.area
@@ -67,11 +70,17 @@ export default function Shop({initial,center,send,pending,train,player,openStudi
   const inventory=selection(area,center.shop)
   const mode=item.mode||area.modes[0]
   const current=product(center.extras[mode])
-  const preview=useMemo(()=>wearable(item) && wearProduct(player.model,item),[player.model,item])
+  const cap=item.icon==='cap'
+  const wornPrint=player.model.cap
+  const keepPrint=wornPrint===clubCap || (active && shopCapPrints.includes(wornPrint))
+  const selectedPrint=cap ? (print??(keepPrint?wornPrint:editionFor(item))) : null
+  const restyle=cap && active && print!==null && print!==player.model.cap
+  const preview=useMemo(()=>wearable(item) && wearProduct(player.model,item,selectedPrint),[player.model,item,selectedPrint])
   const equip=owned&&!active
   const selectable=!pending&&!missing&&!short&&(!active||item.mode)
   function select(next,choice=defaultProduct(center,next)){
     setFamily(next)
+    setPrint(null)
     setItem(choice)
     if(!wearable(choice))setFitting(false)
     setReceipt(null)
@@ -79,11 +88,13 @@ export default function Shop({initial,center,send,pending,train,player,openStudi
   async function purchase(){
     if(!selectable)return
     const action=owned?'equip':'gear'
-    const ok=await send({action,product:item.id,remove:active,revision:center.revision,
+    const remove=active&&!restyle
+    const ok=await send({action,product:item.id,remove,revision:center.revision,
+      ...(!remove && shopCapPrints.includes(selectedPrint) && {capPrint:selectedPrint}),
       ...(!owned && {quotedPrice:price,shopRevision:center.shop?.revision||0}),
-      ...(preview&&!active && {wearRevision:player.revision})})
+      ...(preview&&!remove && {wearRevision:player.revision})})
     if(ok)setReceipt(!owned?{text:(upgrade?'Uppgraderat till ':'Du använder nu ')+item.name,price}:
-      {text:active?'Träningsbonusen är av.':'Utrustningen är vald.'})
+      {text:restyle?'Nytt motiv · '+options.cap[selectedPrint]:active?'Träningsbonusen är av.':'Utrustningen är vald.'})
   }
   const stationLabel=area.id==='swim'?'simhallen':area.id==='strength'?'gymmet':'landträningen'
   const note=item.mode
@@ -139,7 +150,7 @@ export default function Shop({initial,center,send,pending,train,player,openStudi
         <div className="gear-spot">
           {preview && fitting ? <div className="kit-fitting">
             <Illustration model={preview} view={['swim','cap'].includes(item.icon)?'face':item.icon==='fins'?'stage':'torso'}/>
-          </div>:<GearArt item={item}/>}
+          </div>:cap?<Cap id={selectedPrint} className="gear-art gear-cap"/>:<GearArt item={item}/>}
           {preview&&<button type="button" className="gear-try" aria-pressed={fitting} disabled={pending}
             onClick={()=>setFitting(!fitting)}>{fitting?'Visa produkt':'Prova på '+player.nickname}</button>}
           {receipt?.price!=null && <div className="gear-sparkles" aria-hidden="true">
@@ -148,12 +159,19 @@ export default function Shop({initial,center,send,pending,train,player,openStudi
         </div>
         <div className="gear-description">
           <div className="sc-caption">{area.name} · {owned?'I samlingen':'Nivå '+item.level}</div>
-          <h3 aria-live="polite">{item.name}</h3>
+          <h3 aria-live="polite">{item.name}{cap && ' · '+options.cap[selectedPrint]}{item.icon==='swim' && ' · '+options.goggles[preview.goggles]}</h3>
           <GearEffects item={item} compare={compare}/>
           <p>{item.mode?exercises[mode].title+' · ':''}{note}</p>
-          {preview && <small>{active?'Ändra stilen fritt i Avatarstudion.':'Din avatar får stilen när du väljer modellen.'}</small>}
+          {cap ? <small>Motiven är gratis i Avatarstudion. Priset gäller träningsbonusen.</small> : preview && <small>{active?'Ändra stilen fritt i Avatarstudion.':'Din avatar får stilen när du väljer modellen.'}</small>}
           {item.mode&&current&&!active&&<small>Ersätter {current.name} i {exercises[mode].title.toLowerCase()}. Du behåller båda.</small>}
         </div>
+        {cap && <div className="gear-prints" role="group" aria-label="Mössmotiv">
+          {[editionFor(item),...shopCapPrints].map(id=><button type="button" key={id}
+            title={options.cap[id]} aria-label={options.cap[id]} aria-pressed={id===selectedPrint} disabled={pending}
+            onClick={()=>{setPrint(id);setReceipt(null)}}>
+            <Cap id={id}/>
+          </button>)}
+        </div>}
         {!owned && credit>0 && <PriceBreakdown {...{item,price,credit,best}}/>}
         <div className="gear-payment">
           <div role="status">
@@ -168,7 +186,7 @@ export default function Shop({initial,center,send,pending,train,player,openStudi
             </>}
           </div>
           <button type="button" disabled={!selectable} className={owned?'gear-use':'sc-primary'} onClick={purchase}>
-            {pending?'Sparar…':missing?'Låst · nivå '+item.level:equip?'Använd':active?(item.mode?'Ta bort bonus':'Vald'):
+            {pending?'Sparar…':missing?'Låst · nivå '+item.level:restyle?'Byt motiv gratis':equip?'Använd':active?(item.mode?'Ta bort bonus':'Vald'):
               !price?'Hämta och använd gratis':(upgrade?'Uppgradera':'Köp och använd')+' · '+number(price)+' mynt'}</button>
           {!testing&&<div className="gear-actions">
             <button type="button" className="sc-quiet" onClick={()=>train(area,mode)} disabled={pending}>

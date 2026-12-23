@@ -68,8 +68,10 @@ export function Illustration({model,view='stage'}) {
         canvas.width=width
         canvas.height=height
       }
-      if((view==='stage'||view==='team'||view==='torso') && ((model.suit===3 && model.avatar!==3)||customProportions(model))){
-        animationArtist(paint,model)(canvas,{id:'idle',time:0,view,zoom:view==='torso'?1:0})
+      const clubTop=model.design?.clubTop
+      const layered=clubTop||model.design?.clubBottom||(model.suit===3 && model.avatar!==3)||customProportions(model)
+      if((view==='face' && clubTop) || (layered && ['stage','team','torso'].includes(view))){
+        animationArtist(paint,model)(canvas,{id:'idle',time:0,view,zoom:view==='face'?2:view==='torso'?1:0})
       }else paint(canvas,model,view)
       canvas.dataset.art='cover'
     },()=>{

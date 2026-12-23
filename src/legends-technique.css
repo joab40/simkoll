@@ -150,3 +150,17 @@
   .st .st-tools button {padding-inline:3px;font-size:12px}
   .st .st-tools [role=group] {flex-wrap:wrap}
 }
+
+.st-distance {
+  display:flex; align-items:center; flex-wrap:wrap; gap:10px 20px;
+  padding:12px clamp(12px,2.1cqw,25px); border-bottom:1px solid var(--edge);
+  background:linear-gradient(110deg,#0d365a,#08223c); color:#c1ddfc; font-size:14px; line-height:1.35;
+}
+.st-distance [aria-live] { flex:1 1 340px }
+.st-distance strong { color:var(--cyan); margin-right:6px }
+.st .st-distance [role=group] { flex:1 0 295px; max-width:355px }
+.st .st-distance button { flex:1; padding-inline:4px; white-space:nowrap; min-height:42px }
+@container (max-width:400px) {
+  .st .st-distance [role=group] { flex-basis:100%; gap:4px }
+  .st .st-distance button { font-size:13px }
+}

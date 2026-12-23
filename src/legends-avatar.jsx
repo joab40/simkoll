@@ -1,10 +1,13 @@
 import React, { useState } from 'react'
-import { kitChoice, selectKit } from '../shared/legends-outfit.js'
+import { collarGoggles, kitChoice, selectKit } from '../shared/legends-outfit.js'
+import { FaceButton } from './legends-face-editor.jsx'
 import { AppearancePicker, BodyControls } from './legends-appearance.jsx'
 import { needsMotionPreview } from './legends-graphics/leo/render.js'
-import { DesignPanel, GoggleIcon } from './legends-design.jsx'
+import { goggleOrder } from './legends-graphics/goggle-styles.js'
+import { GoggleIcon } from './legends-goggle-icon.jsx'
+import { DesignPanel } from './legends-design.jsx'
 import { wearsJammers, capNames, capOrder } from './legends-graphics/index.js'
-import { avatarOrder, personalDetails, raceSuits, options, presets, initial } from '../shared/legends-player.js'
+import { avatarOrder, clubCap, personalDetails, raceSuits, options, presets, initial } from '../shared/legends-player.js'
 import { Cap, face, Item, LegendsLogo, loadTeam, palettes, torso } from './legends-wardrobe.jsx'
 import { Studio, useCoverSwitch, StudioFigure as Sprite, StudioControls, PlayButton } from './legends-studio-figures.jsx'
 
@@ -62,7 +65,7 @@ function Profile({ model }) {
 
 function CapOptions({ model, change, open, back }) {
   const current = model.cap
-  const quick = [5,6,8,3]
+  const quick = [clubCap,19,15,20]
   if (current && !quick.includes(current)) quick[1] = current
   const buttons = (open ? quick : capOrder).map(id =>
     <button type="button" key={id} title={capNames[id]} aria-label={capNames[id]} aria-pressed={id===current}
@@ -203,7 +206,7 @@ function Wardrobe({ accountId, beta }) {
       <div className={colors ? 'sl-colors' : 'sl-options'}>
         {options[field].map((option,i) => {
           const name = field==='suit' && i===0 && wearsJammers(model) ? 'Jammers' :
-            field==='position' && i===0 && model.suit===3 ? 'Runt halsen' : option
+            field==='position' && i===0 && collarGoggles(model) ? 'Runt halsen' : option
           const selected = current === i
           const next = field==='avatar' ? team.members[i] : selectKit(model,{[field]:i,...(uncover ? {cap:0} : {})})
           const color = colors?.[i]
@@ -234,14 +237,14 @@ function Wardrobe({ accountId, beta }) {
     const colors = [0,1,6,3]
     const pattern = jammers ? 4 : 3
     const selectedSuit = model.suit===0 && kitChoice(model,'pattern')===pattern ? colors.indexOf(kitChoice(model,'color')) : -1
-    const selected = suit ? selectedSuit : model[field]-1
+    const selected = suit ? selectedSuit : goggleOrder.indexOf(model[field])
     return <div className={'sl-field sl-rack sl-'+field} role="group" aria-label={label}>
       <div>{label}{!suit && <small>{options[field][model[field]]}</small>}</div>
-      <div>{(suit ? colors : options.goggles.slice(1)).map((_,i)=>{
-        const name = suit ? options.color[colors[i]]+(jammers?' jammers':' tävlingsdräkt') : options[field][i+1]
+      <div>{(suit ? colors : goggleOrder).map((id,i)=>{
+        const name = suit ? options.color[colors[i]]+(jammers?' jammers':' tävlingsdräkt') : options[field][id]
         return <button key={i} type="button" title={name} aria-label={name} aria-pressed={selected===i}
-          onClick={() => update(suit ? selectKit(model,{color:colors[i],suit:0,pattern}) : {...model,[field]:selected===i ? 0 : i+1})}>
-          {!suit ? <GoggleIcon id={i+1}/> : jammers ? <Sprite model={selectKit(model,{color:colors[i],suit:0,pattern,garmentOnly:true})} crop={[32,99,48,39]} /> : <Item index={start+i} />}
+          onClick={() => update(suit ? selectKit(model,{color:colors[i],suit:0,pattern}) : {...model,[field]:selected===i ? 0 : id})}>
+          {!suit ? <GoggleIcon id={id}/> : jammers ? <Sprite model={selectKit(model,{color:colors[i],suit:0,pattern,garmentOnly:true})} crop={[32,99,48,39]} /> : <Item index={start+i} />}
         </button>
       })}</div>
     </div>
@@ -283,6 +286,7 @@ function Wardrobe({ accountId, beta }) {
             {tab==='Utseende' && <>
               <div>
                 {choices('Simmare','avatar',face)}
+                <FaceButton model={model} mode="coach" change={update}/>
                 {choices('Hudton','skin')}
                 <AppearancePicker model={model} change={update}
                   colors={section=>choices('Hårfärg','hairColor',null,section==='beard')}/>

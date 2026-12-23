@@ -220,7 +220,10 @@ export function techniqueScene(canvas,swimmer){
       Object.assign(camera,{zoom:view==='free'?zoom:1,left:-horizontal/2,right:horizontal/2,top:vertical/2,bottom:-vertical/2})
       camera.up.set(0,top?0:1,top?-1:0)
       // Follow the tumble around the wall instead of jumping 180° at contact.
-      const angle=Math.atan2(6,1.7)-Math.PI*ramp(time-athlete.split,-.54,.48)
+      const {index,since,until}=pose.m
+      const turns=index-(index?1-ramp(since,-.54,.48):0)+
+        (index<athlete.marks.length-1?ramp(-until,-.54,.48):0)
+      const angle=Math.atan2(6,1.7)-Math.PI*turns
       if(view==='free'){
         const {yaw,tilt}=orbit
         const reach=6*Math.cos(tilt)

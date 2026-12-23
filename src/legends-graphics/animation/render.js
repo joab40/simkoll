@@ -36,7 +36,7 @@ function joints(c,pose,scale) {
 
 // Match the printed halftones in the cover illustration without having
 // to bake a separate texture for every combination of sleeves and arms.
-function screen(c) {
+function screen() {
   const tile=document.createElement('canvas')
   tile.width=tile.height=6
   const p=tile.getContext('2d')
@@ -46,7 +46,7 @@ function screen(c) {
   p.fillStyle='#ffffff18'
   p.fillRect(3,0,2,2)
   p.fillRect(0,3,2,2)
-  return c.createPattern(tile,'repeat')
+  return p.createPattern(tile,'repeat')
 }
 
 function shirtPrint(kit) {
@@ -98,19 +98,22 @@ function waistLayer(model){
 function paintPose(c,actor,pose,id) {
   const {texture,head,model,kit,dots,print,palette}=actor
   const art={...tools(c),...palette,model,mesh:dots}
-  const leo=model.avatar===1 && model.suit===2
-  c.save()
-  if(model.fins)c.clip(new Path2D('M0 -450H1024V1400H0Z'))
-  if(actor.thighs!==pose.build.thighs || actor.calves!==pose.build.calves){
-    actor.legs=legLayer(texture,pose.build,model,art.skin,kit)
-    actor.thighs=pose.build.thighs
-    actor.calves=pose.build.calves
+  const armArt=actor.sleeves?{...art,model:actor.sleeves}:art
+  const leo=!kit.clubTop && model.avatar===1 && model.suit===2
+  if(texture){
+    c.save()
+    if(model.fins)c.clip(new Path2D('M0 -450H1024V1400H0Z'))
+    if(actor.thighs!==pose.build.thighs || actor.calves!==pose.build.calves){
+      actor.legs=legLayer(texture,pose.build,model,art.skin,kit)
+      actor.thighs=pose.build.thighs
+      actor.calves=pose.build.calves
+    }
+    c.drawImage(actor.legs,0,0)
+    c.restore()
   }
-  c.drawImage(actor.legs,0,0)
-  c.restore()
   // Keep the upper arm behind the rib cage. Only the forearm and hand
   // can come forward over the suit, belt and face.
-  for(const arm of pose.arms)paintArm(c,arm,pose,kit,art)
+  for(const arm of pose.arms)paintArm(c,arm,pose,kit,armArt)
   const body=actor.waist?.ctx??c
   const panel=actor.waist?{...art,...tools(body)}:art
   if(actor.waist)body.clearRect(192,0,640,880)
@@ -124,7 +127,7 @@ function paintPose(c,actor,pose,id) {
     body.restore()
   }
   actor.waist?.draw(c,pose.offset.x)
-  for(const arm of pose.arms)paintArm(c,arm,pose,kit,art,true)
+  for(const arm of pose.arms)paintArm(c,arm,pose,kit,armArt,true)
   if(leo)collar(c,texture,pose,kit,art.skin)
   c.save()
   c.globalCompositeOperation='source-atop'
@@ -138,7 +141,7 @@ function paintPose(c,actor,pose,id) {
   head(art,pose)
   c.restore()
   for(const arm of pose.arms){
-    if(id==='glasses' && arm.wrist.y<pose.head.y+185)paintArm(c,arm,pose,kit,art,true)
+    if(id==='glasses' && arm.wrist.y<pose.head.y+185)paintArm(c,arm,pose,kit,armArt,true)
     if(model.paddles){
       c.save()
       c.translate(arm.wrist.x,arm.wrist.y)
@@ -173,15 +176,22 @@ function coverLeo(c,cover) {
 // the game's preview, samples the same pose without owning a second timeline.
 export function animationArtist(paint,model) {
   const kit=kitFor(model)
-  const texture=document.createElement('canvas')
-  texture.width=1024
-  texture.height=1540
-  paint(texture,{...model,board:0,fins:0,buoy:0,resistance:0,paddles:0},'source',{...kit,watch:0,band:0})
   const profile=rigs[model.avatar]
-  const actor={model,kit,texture,waist:waistLayer(model),head:makeHead(paint,model,profile.neck),
-    palette:materials(model),print:shirtPrint(kit),dots:screen(texture.getContext('2d'))}
+  const actor={model,kit,head:makeHead(paint,model,profile.neck),
+    sleeves:kit.clubTop?{...model,suit:kit.clubTop==='tee'?2:3}:null,
+    palette:materials(model),print:kit.clubTop?null:shirtPrint(kit),dots:screen()}
   let source
   return (canvas,{id,time,build,zoom=0,rig=false,reference=false,cover,thumbnail=false,view,lineup=false,growth})=>{
+    // A club portrait only needs the illustrated head and the drawn collar.
+    // Avoid allocating two full-size body canvases for every roster thumbnail.
+    if(!actor.texture && !(kit.clubTop && zoom===2)){
+      const texture=document.createElement('canvas')
+      texture.width=1024
+      texture.height=1540
+      paint(texture,{...model,board:0,fins:0,buoy:0,resistance:0,paddles:0},'source',{...kit,watch:0,band:0})
+      actor.texture=texture
+      actor.waist=waistLayer(model)
+    }
     const pose=poseAt(id,time,build,model)
     const c=canvas.getContext('2d')
     const {width,height}=canvas

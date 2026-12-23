@@ -146,6 +146,7 @@
   .tc .gear-heading h2 { font-size:21px }
 }
 
+.gear-art.gear-goggles { object-fit:contain }
 .gear-art.gear-cap {object-fit:contain;aspect-ratio:160/106}
 /* The equipment stays in the spotlight, with a separate try-on view. */
 .tc .gear-kinds button {
@@ -173,4 +174,17 @@
   .tc .gear-spot button.gear-try {font-size:11px;padding:4px;line-height:1.15;bottom:4px;min-height:35px}
   .tc .gear-spot::before {bottom:32%}
   .tc .gear-variants b {white-space:normal}
+}
+
+.gear-prints {
+  grid-column:1/-1; display:grid; grid-template-columns:repeat(10,minmax(0,1fr));
+  padding:12px; gap:6px; border-top:1px solid #335373;
+}
+.tc .gear-prints button { min-width:0; min-height:44px; padding:2px; background:#051932; border-color:#346384 }
+.tc .gear-prints button[aria-pressed=true] {
+  border-color:#5df3ff; box-shadow:inset 0 0 0 1px #5df3ff; background:#105883;
+}
+.gear-prints canvas { display:block; width:100%; max-height:56px; object-fit:contain; filter:drop-shadow(0 2px 3px #00102b) }
+@container career (max-width:760px) {
+  .gear-prints { grid-template-columns:repeat(5,minmax(0,1fr)); padding:8px; gap:4px }
 }

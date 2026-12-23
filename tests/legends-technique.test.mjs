@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { turnPose } from '../src/legends-graphics/turn.js'
-import { motion, studio, techniqueSwimmer } from '../src/legends-arena/race.js'
+import { motion, raceFromHeat, relayExample, studio, techniqueSwimmer } from '../src/legends-arena/race.js'
 import { skeleton, vec } from '../src/legends-arena/skeleton.js'
-import { crawlBreath, standardTechnique } from '../src/legends-arena/technique.js'
+import { breakoutTime, breathMarker, crawlBreath, freestyleProfile, standardTechnique, strokeClock } from '../src/legends-arena/technique.js'
 
 const near=(x,y)=>assert.ok(Math.abs(x-y)<1e-6,`${x} ≠ ${y}`)
 const tune=(p,values)=>({...p,technique:{...standardTechnique,...values}})
@@ -51,14 +51,15 @@ test('crawl turns the head towards the recovering arm without lifting the torso 
     for(const start of [p.reaction+(p.avatar===1?2.055:2.18),p.split+2.05]){
       const at=start+(.61+first*.5)/p.tempo
       for(let t=start;t<start+.6;t+=.1)near(motion(swimmer,t).breath,0)
-      const {headRotation,m,limbs}=skeleton(swimmer,at)
+      const {headRotation,m,limbs,trunk}=skeleton(swimmer,at)
       const neutral=motion(tune(p,{first:5}),at)
       near(m.breath,1)
       near(neutral.breath,0)
       near(m.y,neutral.y)
       near(m.pitch,neutral.pitch)
       near(vec(1).applyQuaternion(headRotation).x,1)
-      assert.ok(vec(0,-1).applyQuaternion(headRotation).z*side>.9)
+      const gaze=vec(0,-1).applyQuaternion(headRotation).applyQuaternion(trunk)
+      assert.ok(gaze.z*side*m.dir>.95)
       assert.ok(limbs.find(l=>l.side===side).arm.elbow.y>.1)
     }
   }
@@ -113,4 +114,95 @@ test('overhead drill folds at the hips and returns to a mirrored push-off',()=>{
   assert.ok(mid.knee>mid.chest && mid.head<mid.chest)
   near(mid.curl,1)
   near(end.ankle,51)
+})
+
+function freestyleRace(distance,pool){
+  const times=Array(distance/pool).fill(pool*54)
+  const swimmers=[{nickname:'Leo',model:studio.swimmers[0].model}]
+  return raceFromHeat({pool,laneCount:8,event:{stroke:'freestyle',distance,relay:false},
+    lanes:[{lane:4,times,total:distance*54,reactions:[69],swimmers}]}).swimmers[0]
+}
+
+test('crawl rhythm follows race or relay leg distance, independent of pool length',()=>{
+  for(const pool of [25,50]){
+    for(const [distance,id] of [[50,'sprint'],[100,'gallop'],[200,'gallop'],[400,'catchup'],[800,'catchup'],[1500,'catchup']]){
+      const p=freestyleRace(distance,pool)
+      assert.equal(motion(p,5).profile.id,id)
+      assert.equal(motion(p,p.finish-6).profile.id,id)
+      assert.equal(motion({...p,legacyMotion:true},5).profile,null)
+      if(distance<=100)for(const leg of relayExample('freestyle',distance,pool).swimmers[0].legs){
+        assert.equal(motion(leg,5).profile.id,id)
+      }
+    }
+  }
+  const sample=meters=>{
+    const p=techniqueSwimmer(4,'freestyle',null,meters)
+    return skeleton(p,p.reaction+breakoutTime(p.avatar,false)+2.11/p.tempo)
+  }
+  const sprint=sample(50),gallop=sample(100),distance=sample(400)
+  assert.ok(sprint.m.pitch>gallop.m.pitch && gallop.m.pitch>distance.m.pitch)
+  assert.ok(sprint.m.roll>gallop.m.roll && gallop.m.roll>distance.m.roll)
+  assert.ok(sprint.limbs[0].arm.wrist.x<distance.limbs[0].arm.wrist.x-.15)
+})
+
+test('gallop alternates long and short pulls while breathing on one side and kicking six even beats',()=>{
+  for(const meters of [100,200])for(const side of [-1,1])for(const first of [2,3]){
+    const p=tune(techniqueSwimmer(1,'freestyle',null,meters),{first,side,interval:3,glide:.15})
+    const profile=freestyleProfile(meters)
+    const phase=t=>strokeClock(t,profile,p.technique)
+    near(phase(1)-phase(0),1)
+    assert.ok(Math.abs(phase(.5)-.5)>.05)
+    for(const [start,turn] of [[p.reaction,false],[p.split,true]]){
+      const time=cycle=>start+p.technique.glide+breakoutTime(p.avatar,turn)+cycle/p.tempo
+      near(motion(p,time(0)).breath,0)
+      const peak=breathMarker(p.technique,profile)
+      for(let i=0;i<4;i++){
+        const {m,limbs}=skeleton(p,time(peak+i))
+        near(m.breath,1)
+        assert.equal(Math.sign(m.lateral),side)
+        assert.ok(limbs.find(l=>l.side===side).arm.elbow.y>.1)
+        near(motion(p,time(peak+i+.5)).breath,0)
+      }
+      const knee=cycle=>skeleton(p,time(cycle)).limbs[0].leg.knee.y
+      const firstKick=knee(2+1/12)
+      assert.ok(Math.abs(firstKick)>.05)
+      for(let i=1;i<=6;i++)near(knee(2+1/12+i/6),i%2?-firstKick:firstKick)
+    }
+  }
+})
+
+test('freestyle only accelerates into the final wall, with a steady downward gaze in the last five metres',()=>{
+  for(const pool of [25,50])for(const meters of [50,100,200,400]){
+    const p=freestyleRace(meters,pool)
+    const normal={...p,legacyMotion:true}
+    if(p.split<p.finish){
+      let breath=false
+      for(let t=p.split-4;t<p.split;t+=.02){
+        const m=motion(p,t)
+        near(m.charge,0)
+        if(m.gap<5 && m.breath>.1)breath=true
+      }
+      assert.ok(breath)
+    }
+    let previous,accelerated=false
+    for(let t=p.finish-5;t<=p.finish;t+=.01){
+      const pose=skeleton(p,t)
+      const {m,headRotation,trunk}=pose
+      near(m.x,motion(normal,t).x)
+      if(m.gap>5)near(m.charge,0)
+      else{
+        near(m.breath,0)
+        near(m.lateral,0)
+        near(vec(0,-1).applyQuaternion(headRotation).applyQuaternion(trunk).z,0)
+        if(m.gap>2.7 && m.gap<3.5){
+          near((m.clock-previous.m.clock)/.01,1.18*p.tempo)
+          near(m.clock,m.kickClock)
+          accelerated=true
+        }
+      }
+      if(previous)pose.limbs.forEach(({arm},i)=>assert.ok(arm.tip.distanceTo(previous.limbs[i].arm.tip)<.24))
+      previous=pose
+    }
+    assert.ok(accelerated)
+  }
 })

@@ -1,10 +1,13 @@
-import { options } from '../../shared/legends-player.js'
+import { clubCrest } from './club-crest.js'
+import { capPrints, options } from '../../shared/legends-player.js'
+import { printArt } from './cap-prints.js'
 // IDs are saved with the swimmer. Keep the four original colours in their slots.
 const black = '#141522', blue = '#0859df', white = '#f3faff'
-const bases = [null, blue, '#11285b', blue, white, black, black, black, '#00c9ec', white, black, white, black, white, '#15151c']
+const bases = [null, blue, '#11285b', blue, white, black, black, black, '#00c9ec', white, black, white, black, white, '#15151c',
+  '#ca1323', '#fff8e9', '#140d29', '#ff7814', '#16b681', '#ffcf15', '#0a0c17', '#f7f8ff']
 export const capColor = id => bases[id]
 export const capNames = options.cap
-export const capOrder = [13,5,6,7,8,9,10,11,12,1,2,3,4,14]
+export const capOrder = [...capPrints,13,5,6,7,8,9,10,11,12,1,2,3,4,14]
 
 // One drawing for the shop, the portraits and the full swimmer. Only the lower
 // edge changes shape when worn, leaving the forehead clear for the goggles.
@@ -66,6 +69,18 @@ export function drawCapPrint(c,id,mirrored=false) {
     c.fillRect(x,y,w,h)
   }
   rect(base,-60,-60,220,220)
+  if(printArt[id]){
+    c.save()
+    c.lineJoin='round'
+    c.lineCap='round'
+    if(mirrored){
+      c.translate(100,0)
+      c.scale(-1,1)
+    }
+    printArt[id](c)
+    c.restore()
+    return
+  }
   const gold=c.createLinearGradient(22,10,65,58)
   for(const [offset,color] of [[0,'#ffb132'],[.33,'#fff6b8'],[.55,'#ffbf35'],[.85,'#ffe58f'],[1,'#b97918']]) gold.addColorStop(offset,color)
   // Keep the flag on a left-facing swimmer oriented as in the wardrobe.
@@ -76,21 +91,9 @@ export function drawCapPrint(c,id,mirrored=false) {
   }
   switch(id) {
     case 14: {
-      const crest=new Path2D('M38 22L40 17L46 16L53 12L57 16Q63 20 57 28L52 33Q59 37 63 29L66 32Q64 39 61 39L63 43Q53 51 39 44L38 39L42 38Q39 32 48 24L39 27Z')
-      c.strokeStyle=white
-      c.lineWidth=4
-      c.stroke(crest)
-      c.fillStyle='#ffdb0b'
-      c.fill(crest)
-      c.strokeStyle=ink
-      c.lineWidth=1.6
-      c.stroke(crest)
-      fill(ink,'M43 38Q50 42 61 37Q56 44 43 40ZM40 21L44 18L54 17L48 20Z')
-      dot(ink,48,21,1.3)
-      c.fillStyle=white
-      c.font='900 10px sans-serif'
-      c.textAlign='center'
-      c.fillText('1871',51,58)
+      fill('#43496642','M-5 26L14 12L36 12L41 6L68 6L83 17L110 22L81 24L61 15L37 22L20 21L3 36Z')
+      fill('#060a1d66','M18 60L34 54L50 57L65 56L88 43L105 44L75 53L64 63L42 61L28 58Z')
+      clubCrest(c,49,37,69)
       break
     }
     case 1:

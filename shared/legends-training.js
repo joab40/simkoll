@@ -1,5 +1,6 @@
 import { stations, stationFor, tiers, product, priced, availability, settleShop } from './legends-shop.js'
 import { isDrill, drills, academyResult, validDrill } from './legends-academy.js'
+import { shopCapPrints } from './legends-player.js'
 import { recordGainz } from './legends-history.js'
 export { stations, stationFor, tiers, level, equipmentName } from './legends-shop.js'
 
@@ -115,6 +116,8 @@ export function trainingAction({state,week,points,revision,shop},body,now,newId)
       if(area)item=product(area.id+'-'+body.tier)
     }
     check(item,'Välj utrustning i Simbutiken.')
+    if(body.capPrint!==undefined)check(item.icon==='cap' && shopCapPrints.includes(body.capPrint) &&
+      !body.remove && Number.isInteger(body.wearRevision),'Välj ett giltigt mössmotiv.')
     item=priced(item,shop)
     const {owned,missing,short,active,price}=availability(view,item)
     if (body.action==='gear') {

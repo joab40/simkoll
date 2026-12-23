@@ -1,13 +1,13 @@
 import React, { useLayoutEffect, useRef, useState } from 'react'
-import { options } from '../shared/legends-player.js'
+import { initial, options, presets } from '../shared/legends-player.js'
 import { Illustration, requestArtist } from './legends-illustration.jsx'
 import { eyes } from './legends-graphics/materials.js'
 import { Icon, Shape } from './legends-graphics/face/icons.jsx'
-import { applyStyle, beginDraft, browColors, editDraft, faceValues, groups, limit, randomFace, sameFace, subjects } from './legends-graphics/face/model.js'
-import { browPalette, portraitModel, portraitRenderer } from './legends-graphics/face/render.js'
+import { applyFace, playerFace, applyStyle, beginDraft, browColors, editDraft, faceValues, groups, limit, randomFace, sameFace, subjects } from './legends-graphics/face/model.js'
+import { browPalette } from './legends-graphics/face/render.js'
 import './legends-face-studio.css'
 
-const thumbnails = subjects.map(id=>portraitModel(id,false))
+const thumbnails=subjects.map(avatar=>({...initial,...presets[avatar],cap:0,goggles:0,position:1}))
 const storageKey = (accountId,id)=>'simkoll-legends-face-v1-'+accountId+'-'+id
 function readDraft(accountId,id){
   let saved
@@ -17,20 +17,24 @@ function readDraft(accountId,id){
   return beginDraft(id,saved)
 }
 
-function FaceCanvas({avatar,gear,values,view,zoom}){
-  const [cuts,setCuts]=useState({1:50,4:64})
-  const cut=cuts[avatar]
+function FaceCanvas({avatar,gear,values,view,zoom,player}){
+  const [cuts,setCuts]=useState({})
+  const cut=cuts[avatar]??(avatar===4?64:50)
   const [attempt,retry]=useState(0)
   const [status,setStatus]=useState('loading')
   const before=useRef(null), after=useRef(null)
   const latest=useRef(values)
   const draw=useRef(null)
   useLayoutEffect(()=>{
-    const model=portraitModel(avatar,gear)
+    const base=player ?? thumbnails.find(m=>m.avatar===avatar)
+    const model=gear ? player ?? {...base,cap:avatar===1?13:14,goggles:avatar===1?5:4} :
+      {...base,cap:0,goggles:0}
     setStatus('loading')
     const release=requestArtist(model,paint=>{
-      draw.current=portraitRenderer(paint,model)
-      draw.current(before.current,faceValues(avatar))
+      // Preview and account avatars use exactly the same renderer. Keep
+      // the original immutable and coalesce drag events into one redraw.
+      draw.current=(canvas,face)=>paint(canvas,applyFace(model,face),'face')
+      paint(before.current,model,'face')
       draw.current(after.current,latest.current)
       setStatus('ready')
     },()=>setStatus('error'))
@@ -38,7 +42,7 @@ function FaceCanvas({avatar,gear,values,view,zoom}){
       release()
       draw.current=null
     }
-  },[avatar,gear,attempt])
+  },[avatar,gear,attempt,player])
   useLayoutEffect(()=>{
     latest.current=values
     if(!draw.current)return
@@ -49,14 +53,14 @@ function FaceCanvas({avatar,gear,values,view,zoom}){
   const split=view==='split'
   const value=split?cut:view==='original'?100:0
   return <div className="fs-frame" data-zoom={zoom} data-avatar={avatar} style={{'--cut':value+'%'}}>
-    <div className="fs-layers" role="img" aria-label={options.avatar[avatar]+' · '+views[view]} data-ready={status==='ready'}>
-      <div className="fs-after"><canvas ref={after}/></div>
-      <div className="fs-before"><canvas ref={before}/></div>
+    <div className="fs-layers" role="img" aria-label={options.avatar[avatar]+' · '+(player&&view==='original'?'Före':views[view])} data-ready={status==='ready'}>
+      <div className="fs-after"><canvas width="480" height="480" ref={after}/></div>
+      <div className="fs-before"><canvas width="480" height="480" ref={before}/></div>
     </div>
     {status==='loading' && <span role="status">Hämtar porträtt…</span>}
     {status==='error' && <button type="button" onClick={()=>retry(n=>n+1)}>Porträttet kunde inte visas. Försök igen</button>}
     {split && <div className="fs-divider">
-      <input type="range" min="0" max="100" value={cut} aria-label="Andel original" aria-valuetext={cut+' procent original'}
+      <input type="range" min="0" max="100" value={cut} aria-label={player?"Andel före ändring":"Andel original"} aria-valuetext={cut+(player?' procent före ändring':' procent original')}
         onChange={event=>setCuts({...cuts,[avatar]:event.currentTarget.valueAsNumber})}/>
       <span><Icon name="handle"/></span>
     </div>}
@@ -65,22 +69,23 @@ function FaceCanvas({avatar,gear,values,view,zoom}){
 
 const views={original:'Original',edit:'Min version',split:'Jämför'}
 
-function Preview({avatar,values,view,setView}){
+function Preview({avatar,values,view,setView,player}){
   const [gear,setGear]=useState(false)
   const [zoom,setZoom]=useState(false)
+  const before=player?'Före':'Original'
   return <div className="fs-stage">
     <div className="fs-orbit" aria-hidden="true"/>
-    <FaceCanvas {...{avatar,values,gear,view,zoom}}/>
+    <FaceCanvas {...{avatar,values,gear,view,zoom,player}}/>
     <div className="fs-camera">
-      <button type="button" aria-pressed={gear} aria-label="Badmössa och simglasögon" title="Badmössa och simglasögon" onClick={()=>setGear(!gear)}>
+      {(!player || !!player.cap || !!player.goggles) && <button type="button" aria-pressed={gear} aria-label="Badmössa och simglasögon" title="Badmössa och simglasögon" onClick={()=>setGear(!gear)}>
         <Icon name="goggles"/><span>Utrustning</span>
-      </button>
+      </button>}
       <button type="button" aria-pressed={zoom} aria-label="Närbild" title="Närbild" onClick={()=>setZoom(!zoom)}><Icon name={zoom?'shrink':'zoom'}/></button>
     </div>
-    {view==='split' && <div className="fs-legend"><span>Original</span><span>Min version</span></div>}
+    {view==='split' && <div className="fs-legend"><span>{before}</span><span>Min version</span></div>}
     <div className="fs-views" role="group" aria-label="Jämförelse">
       {Object.entries(views).map(([id,name])=><button type="button" key={id} aria-pressed={view===id} onClick={()=>setView(id)}>
-        {id==='split' && <Icon name="split"/>}{name}
+        {id==='split' && <Icon name="split"/>}{id==='original'?before:name}
       </button>)}
     </div>
   </div>
@@ -160,9 +165,11 @@ function Controls({avatar,values,change}){
   </div>
 }
 
-export default function FaceStudio({accountId,visible=true}){
-  const [avatar,select]=useState(subjects[0])
-  const [drafts,setDrafts]=useState(()=>Object.fromEntries(subjects.map(id=>[id,readDraft(accountId,id)])))
+export default function FaceStudio({accountId,visible=true,player,onApply,onCancel,hint}){
+  const [avatar,select]=useState(player?.avatar??subjects[0])
+  const [drafts,setDrafts]=useState(()=>player ?
+    {[avatar]:beginDraft(avatar,playerFace(player))} :
+    Object.fromEntries(subjects.map(id=>[id,readDraft(accountId,id)])))
   const [view,setView]=useState('edit')
   const [notice,setNotice]=useState('')
   const draft=drafts[avatar]
@@ -179,6 +186,10 @@ export default function FaceStudio({accountId,visible=true}){
   }
   function change(values,gesture){update('edit',values,gesture)}
   function save(){
+    if(player){
+      onApply(applyFace(player,current))
+      return
+    }
     try{
       localStorage.setItem(storageKey(accountId,avatar),JSON.stringify(current))
       update('save')
@@ -192,29 +203,30 @@ export default function FaceStudio({accountId,visible=true}){
   return <section className="fs-root" aria-label="Ansiktsstudio">
     <div className="fs-shell">
       <header className="fs-header">
-        <h2><Icon name="scan"/>Ansiktsstudio</h2>
-        <div className="fs-people" role="group" aria-label="Grundfigur">
+        <h2><Icon name="scan"/>{player?'Mitt ansikte':'Ansiktsstudio'}</h2>
+        {!player && <div className="fs-people" role="group" aria-label="Grundfigur">
           {thumbnails.map(model=><button type="button" key={model.avatar} aria-pressed={model.avatar===avatar}
             onClick={()=>{ select(model.avatar); setNotice('') }}>
             <Illustration model={model} view="face"/>{options.avatar[model.avatar]}
             {!sameFace(drafts[model.avatar].current,drafts[model.avatar].saved) && <i title="Osparade ändringar" aria-hidden="true"/>}
           </button>)}
-        </div>
+        </div>}
         <div className="fs-actions">
           <button type="button" title="Ångra" aria-label="Ångra" disabled={!past.length} onClick={()=>update('undo')}><Icon name="undo"/></button>
           <button type="button" title="Gör om" aria-label="Gör om" disabled={!future.length} onClick={()=>update('redo')}><Icon name="redo"/></button>
+          {player && <button type="button" className="fs-cancel" onClick={onCancel} aria-label="Avbryt ansiktsändringar">Avbryt</button>}
         </div>
       </header>
-      <Preview avatar={avatar} values={current} view={view} setView={setView}/>
+      <Preview avatar={avatar} values={current} view={view} setView={setView} player={player}/>
       <Controls avatar={avatar} values={current} change={change}/>
       <div className="fs-footer">
         <div className="fs-try">
           <button type="button" onClick={()=>change(randomFace(avatar))}><Icon name="shuffle"/>Slumpa ansikte</button>
           <button type="button" disabled={sameFace(current,faceValues(avatar))} onClick={()=>change(faceValues(avatar))}><Icon name="reset"/>Återställ allt</button>
         </div>
-        <p role="status">{notice || (accountId ? 'Tränartest · Utkast sparas bara i den här webbläsaren.' : 'Tränartest · Logga in för att spara utkast.')}</p>
-        <button type="button" className="fs-save" onClick={save} disabled={!accountId || !dirty}>
-          <Icon name={notice && !dirty?'check':'save'}/>{notice && !dirty?'Sparat':'Spara utkast'}
+        <p role="status">{player ? hint : notice || (accountId ? 'Tränartest · Utkast sparas bara i den här webbläsaren.' : 'Tränartest · Logga in för att spara utkast.')}</p>
+        <button type="button" className="fs-save" onClick={save} disabled={(!player&&!accountId) || !dirty}>
+          <Icon name={player || (notice && !dirty)?'check':'save'}/>{player?'Använd ansikte':notice && !dirty?'Sparat':'Spara utkast'}
         </button>
       </div>
     </div>

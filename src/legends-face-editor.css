@@ -1,0 +1,30 @@
+.sc-game .sc-custom button.fs-open,.sl-studio .sl-items button.fs-open {
+  display:flex; align-items:center; justify-content:start; width:100%; min-width:0;
+  background:radial-gradient(circle at 8% 100%,#1f86ab70,transparent 42%),linear-gradient(115deg,#104673,#0a2444);
+  border:1px solid #3997c4; border-radius:15px; padding:9px 14px; gap:13px;
+  color:#fff; font-size:17px; line-height:1.2; text-align:left; font-weight:800;
+}
+button.fs-open canvas {
+  width:50px; height:50px; border-radius:50%; flex:none; border:2px solid #5fecff;
+  background:radial-gradient(#70dbff,#135996); box-shadow:0 0 15px #1acdfd44;
+}
+button.fs-open span { display:grid; gap:3px; flex:1; min-width:0 }
+.sc-game button.fs-open small,.sl-studio button.fs-open small {
+  color:#c2dff4; font-weight:550; font-size:13px; overflow-wrap:anywhere; text-wrap:pretty;
+}
+button.fs-open svg { color:#74f6ff; width:21px; height:21px; flex:none }
+.fs-dialog {
+  width:min(1120px,96vw); max-width:none; max-height:96dvh; padding:0;
+  background:#061932; color:white; border:1px solid #3177a7; border-radius:23px;
+  overscroll-behavior:contain; scrollbar-color:#3177a7 #0a2749;
+  box-shadow:0 30px 110px #0009; font:500 15px/1.35 'DM Sans',sans-serif;
+}
+.fs-dialog::backdrop { background:#010e24db }
+@media (max-width:680px){
+  .fs-dialog {
+    width:100%; max-height:100dvh; max-width:100%; border:0; border-radius:0;
+    padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+  }
+  .sc-game .sc-custom button.fs-open { font-size:16px; padding:8px 10px; gap:10px }
+  button.fs-open canvas { width:42px; height:42px }
+}

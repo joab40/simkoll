@@ -1,3 +1,6 @@
+import { collarGoggles } from '../../../shared/legends-outfit.js'
+import { drawNeckGoggles } from '../team/goggles.js'
+import { clubLegs, clubTorso } from './club-wear.js'
 import { jacket } from './jacket.js'
 import { wearsJammers } from '../portrait.js'
 import { flag, top } from '../nova/kit.js'
@@ -30,15 +33,16 @@ export function legLayer(sheet,build,model,skin,kit) {
     c.save()
     c.translate(x,hem)
     c.scale(side,1)
-    if(model.suit===1){
+    if(!kit.clubBottom && model.suit===1){
       fill(c,'M-86 -97Q0 -88 97 -103V20L-86 15Z',gradient(c,-60,0,66,0,skin.deep,skin.light,skin.mid,skin.shadow))
       fill(c,'M-68 -92L-19 -83L-45 -63L-34 -8Z',skin.deep+'88')
       line(c,'M-86 -97Q0 -88 97 -103',ink,6)
     }
     const seams=['','M34 -202L20 -113M46 -205L33 -113','M-30 -192Q20 -178 58 -138M-37 -181Q20 -167 55 -127','M50 -209L42 -116']
-    if(model.raceSuit)line(c,seams[model.raceSuit],kit.trim,6)
+    if(!kit.clubBottom && model.raceSuit)line(c,seams[model.raceSuit],kit.trim,6)
     c.restore()
   }
+  if(kit.clubBottom)clubLegs(c,kit.clubBottom,model.avatar,hem,skin)
   if(!build.thighs && !build.calves)return layer
   const base=document.createElement('canvas')
   base.width=layer.width
@@ -123,6 +127,11 @@ export function trunk(c,sheet,pose,art,kit,print){
   fill(c,neck,gradient(c,hx-53,hy,hx+51,hy+69,skin.deep,skin.mid,skin.light))
   line(c,`M${hx-54} ${hy-41}Q${hx-42} ${hy+48} ${x-58} ${y-66}M${hx+41} ${hy-42}Q${hx+30} ${hy+51} ${x+72} ${y-50}`,ink,5)
   fill(c,`M${hx-43} ${hy-7}l69 8l-29 54l-14 -24l-4 12Z`,skin.deep+'a6')
+  if(kit.clubTop){
+    clubTorso(c,pose,model,kit.clubTop)
+    if(collarGoggles(model) && model.goggles && !model.position)drawNeckGoggles(c,model.goggles,x,y)
+    return
+  }
   // Expose the waistband when a swimmer removes a shirt or a jacket.
   if((model.avatar===1 || model.avatar===3) && model.suit!==3){
     const y=model.avatar===3?741:716
@@ -156,12 +165,6 @@ export function trunk(c,sheet,pose,art,kit,print){
     c.restore()
   }else raceTop(c,pose,art,kit,print)
   if(model.suit===3 && model.goggles && !model.position){
-    const lens=['','#30cbff','#ff9d13','#dd4ce5','#00c69c','#b2daf8'][model.goggles]
-    line(c,`M${x-50} ${y-82}q60 132 105 0`,ink,9)
-    for(const side of [-1,1])art.at(x+side*25,y-24,-side*10,()=>{
-      art.oval(0,0,27,17,ink)
-      art.oval(0,0,21,11,lens)
-      line(c,'M-11 -7L2 6M-3 -8L9 5','#ffffffac',4)
-    })
+    drawNeckGoggles(c,model.goggles,x,y)
   }
 }

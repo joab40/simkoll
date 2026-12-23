@@ -26,7 +26,7 @@ function Sandbox({value,family}){
     try{
       const {next}=trainingAction({state,revision,shop,points:Number(coins),week:demoWeek},body)
       const selected=product(body.product)
-      reset({state:next,revision:revision+1,model:body.remove?model:wearProduct(model,selected)})
+      reset({state:next,revision:revision+1,model:body.remove?model:wearProduct(model,selected,body.capPrint)})
       return true
     }catch(e){setError(e.message);return false}
   }

@@ -1,3 +1,4 @@
+import { collarGoggles } from '../../../shared/legends-outfit.js'
 import { handPose, indexOffset } from './hand.js'
 import { partAmount, partScales, proportions } from '../proportions.js'
 import { baseBuild } from '../nova/build.js'
@@ -131,7 +132,7 @@ export function poseAt(id,time,build=baseBuild,model={avatar:1}) {
   const near=adjusting && model.avatar!==1?-1:1
   const touch=adjusting ? ease(clamp((t-.05)/.33))*ease(clamp((.97-t)/.35)) : 0
   // When the goggles hang on the jacket, brush the hair or cap instead.
-  const onHead=model.goggles && (model.suit!==3 || model.position)
+  const onHead=model.goggles && (!collarGoggles(model) || model.position)
   const nudge=adjusting && onHead && t>.37 && t<.61 ? ease(clamp((t-.37)/.11))*ease(clamp((.61-t)/.12)) : 0
   const offset={x:dx*near||0,y:0-rise-4*breath}
   const chest={x:rig.chest[0]+offset.x,y:rig.chest[1]+offset.y}
