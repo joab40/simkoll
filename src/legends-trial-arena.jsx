@@ -63,7 +63,7 @@ export default function TrialArena({attempt,person,complete,leave}){
       if(t>=me.finish+.65){
         finished.current=true
         run(false)
-        callback.current({moves:game.moves,heat:game.heat})
+        callback.current({moves:game.moves})
       }else id=requestAnimationFrame(tick)
     }
     function hide(){if(document.hidden)run(false)}

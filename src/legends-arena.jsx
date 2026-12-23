@@ -6,7 +6,7 @@ import { eventChoices, eventLabel, kmTime } from '../shared/legends-km-engine.js
 import { clubColors } from '../shared/legends-club.js'
 import { strokeName } from '../shared/legends-player.js'
 import { Illustration } from './legends-illustration.jsx'
-import { intro, duel, studio, relayExample, raceFromHeat, phaseAt, lengthAt, cameraSwimmer, legAt, exchangeAt, chaptersFor } from './legends-arena/race.js'
+import { intro, duel, studio, relayExample, raceFromHeat, phaseAt, lengthAt, cameraSwimmer, legAt, exchangeAt, chaptersFor, laneTime } from './legends-arena/race.js'
 import { buildScene } from './legends-arena/scene.js'
 import { Presentation, TeamPicker } from './legends-relay-intro.jsx'
 import RelayReview from './legends-relay-review.jsx'
@@ -29,13 +29,14 @@ function Lanes({time,race,camera,switchTo}){
   return <div className={'ar-lanes'+(race.swimmers.length>5?' ar-many':'')} aria-label={race.relay?'Följ ett lag':'Följ en simmare'}>
     {race.swimmers.map(p=>{
       const selected=camera===p.lane
-      const current=legAt(p,time)
-      const done=time>=p.finish
+      const local=laneTime(race,p,time)
+      const current=legAt(p,local)
+      const done=local>=p.finish
       const place=1+race.sorted.findIndex(a=>a.total===p.total)
-      const i=lengthAt(p,time)
+      const i=lengthAt(p,local)
       const label=done?(race.partial?'I mål':place+' · Mål'):race.relay?current.name:time<0?'Bana '+p.lane:
         !i?'Reaktion':i*p.pool+' m'
-      const result=done?p.total:race.relay?null:i?Math.round(p.marks[i-1]*100):time>=p.reaction?p.reactions[0]:null
+      const result=done?p.total:race.relay?null:i?Math.round(p.marks[i-1]*100):local>=p.reaction?p.reactions[0]:null
       return <button type="button" className="ar-lane" key={p.lane} aria-pressed={selected}
         style={race.relay?{'--team':clubColors[p.color]}:undefined}
         aria-label={'Följ '+p.name+' på bana '+p.lane} title={selected?'Till TV-kameran':'Följ '+p.name}
@@ -103,15 +104,18 @@ function useScreen(root) {
   return [full,toggle]
 }
 
-export default function ArenaStudio({heat}){
+export default function ArenaStudio({heat,clip}){
   const [mode,setMode]=useState('Alla fem')
   const [pool,setPool]=useState(25)
   const [relay,setRelay]=useState({stroke:'medley',distance:50,relay:true})
   const race=useMemo(()=>{
-    if(heat)return raceFromHeat(heat)
+    if(heat){
+      const field=raceFromHeat(heat)
+      return heat.trial?{...field,clip,followLane:4}:field
+    }
     if(mode==='Lagkapp')return relayExample(relay.stroke,relay.distance,pool)
     return mode==='Alla fem'?studio:duel
-  },[heat,mode,pool,relay])
+  },[heat,mode,pool,relay,clip])
   if(heat)return <RaceView race={race} heat={heat}/>
   const events=eventChoices(pool).filter(e=>e.relay)
   return <>
@@ -140,7 +144,7 @@ export default function ArenaStudio({heat}){
 }
 
 function RaceView({race,heat}){
-  if(!race.relay)return <Player race={race}/>
+  if(!race.relay)return <Player race={race} autoplay={!!race.clip&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches}/>
   return <RelayStudio race={race} heat={heat}/>
 }
 
@@ -191,22 +195,39 @@ function RelayStudio({race,heat}){
 }
 
 const cameras=[['tv','TV-kamera'],['under','Under vatten'],['wide','Översikt']]
+
+// The marks use raw input milliseconds, independent of lane reaction and
+// playback speed. Both lanes share a zero at the wall (or the signal).
+function TapMeter({clip,time}){
+  const start=clip.kind==='start'
+  const elapsed=(time-clip.at)*1000
+  const position=ms=>Math.max(0,Math.min(100,(ms+(start?100:500))/(start?8:10)))+'%'
+  return <div className="ar-taps" aria-hidden="true" style={{'--zero':position(0),'--now':position(elapsed)}}>
+    {clip.taps.map((tap,i)=>tap!==undefined&&<div key={i} data-past={tap!=null&&elapsed+.001>=tap}>
+      <b>{i?'PB':'Du'}</b>
+      <span>{tap!=null&&<i style={{left:position(tap)}}/>}</span>
+      <b>{tap==null?'Miss':(tap>0&&!start?'+':'')+tap+' ms'}</b>
+    </div>)}
+  </div>
+}
+
 function Player({race,initialLane='tv',onFollow,autoplay=false,bookmark}) {
-  const {swimmers,finish,end}=race
+  const {swimmers,finish,clip}=race
+  const from=clip?.from??intro,end=clip?.to??race.end
   const resume=bookmark?.current
-  const openingShot=resume?.time??(autoplay?intro:race.relay?swimmers.find(t=>t.lane===initialLane).legs[1].start+.46:5.38)
+  const openingShot=clip?.from??resume?.time??(autoplay?intro:race.relay?swimmers.find(t=>t.lane===initialLane).legs[1].start+.46:5.38)
   const markers=useRef([])
   const root=useRef(null)
   const canvas=useRef(null)
   const [full,toggleFull]=useScreen(root)
   const [retry,setRetry]=useState(0)
   const [failed,setFailed]=useState(false)
-  const [poster,setPoster]=useState(!autoplay&&!resume)
+  const [poster,setPoster]=useState(!clip&&!autoplay&&!resume)
   const [time,setTime]=useState(openingShot)
   const [playing,setPlaying]=useState(autoplay)
   const [camera,setCamera]=useState(initialLane)
   const chapters=useMemo(()=>chaptersFor(race,camera),[race,camera])
-  const [speed,setSpeed]=useState(1)
+  const [speed,setSpeed]=useState(clip?.speed??1)
   const frame=useRef({time:openingShot,camera:initialLane})
   const engine=useRef(null)
   useEffect(()=>{
@@ -266,7 +287,7 @@ function Player({race,initialLane='tv',onFollow,autoplay=false,bookmark}) {
     engine.current.render(t,frame.current.camera,0)
   }
   function togglePlay(){
-    if(poster||time>=end)seek(intro,true)
+    if(poster||time>=end)seek(from,true)
     else setPlaying(v=>!v)
   }
   function switchTo(id){
@@ -276,10 +297,12 @@ function Player({race,initialLane='tv',onFollow,autoplay=false,bookmark}) {
     engine.current.render(frame.current.time,id,0)
   }
 
-  const clock=kmTime(Math.max(0,Math.floor(Math.min(time,finish)*100+.00001)))
   const follow=cameraSwimmer(race,camera,time)
-  const phase=phaseAt(follow,time)
+  const local=laneTime(race,follow,time)
+  const clock=kmTime(Math.max(0,Math.floor(Math.min(local,finish)*100+.00001)))
+  const phase=phaseAt(follow,local)
   const focused=typeof camera==='number'
+  const showTaps=clip?.taps?.some(t=>t!=null)
   const raceName=race.event+' · '+race.round
   const readout=poster?race.pool+' m':clock.includes(':')?clock:'00:'+clock
   return <section ref={root} className={'arena3d'+(full?' ar-full':'')+(race.relay?' ar-relay':'')} aria-label="Arenastudio">
@@ -293,21 +316,22 @@ function Player({race,initialLane='tv',onFollow,autoplay=false,bookmark}) {
       </div>:<>
         {swimmers.map((p,i)=><span key={p.lane} aria-hidden="true" className="ar-marker"
           style={race.relay?{background:clubColors[p.color]}:undefined} ref={el=>{markers.current[i]=el}}>{p.lane}</span>)}
-        <div className="ar-brand"><b>Swim Legends</b><span>{raceName}</span></div>
+        <div className="ar-brand"><b>Swim Legends</b><span>{clip?.label??raceName}</span></div>
         <div className="ar-clock"><b>{readout}</b><span>{poster?race.pool===25?'Kortbana':'Långbana':phase}</span></div>
-        {time<0&&<div className="ar-ready">{time< -1.6?(race===duel?'David mot Leo':race.event):'På era platser'}</div>}
-        {time<finish&&(focused||camera==='under'||camera==='tv'&&time>=1.68)&&
+        {!showTaps&&time<0&&<div className="ar-ready">{time< -1.6?(race===duel?'David mot Leo':race.event):'På era platser'}</div>}
+        {showTaps&&<TapMeter clip={clip} time={time}/>}
+        {!showTaps&&time<finish&&(focused||camera==='under'||camera==='tv'&&time>=1.68)&&
           (race.relay?time>=.48&&<TeamFocus team={follow} time={time} poster={poster}/>:
             <div className="ar-tracking"><b>{follow.lane}</b>{follow.name}</div>)}
-        {time>=0&&time<.48&&<div className="ar-ready">Start!</div>}
-        {time>=finish&&<Winner race={race}/>}
+        {!showTaps&&time>=0&&time<.48&&<div className="ar-ready">Start!</div>}
+        {!clip&&time>=finish&&<Winner race={race}/>}
       </>}
     </div>
     {!failed&&<div className="ar-desk">
       <div className="ar-toolbar">
         <button className="ar-play" type="button" onClick={togglePlay}>
           <Icon name={playing?'pause':time>=end?'replay':'play'}/>
-          {poster?'Starta loppet':playing?'Pausa':time>=end?'Spela igen':'Fortsätt'}
+          {poster?'Starta loppet':playing?'Pausa':time>=end?'Spela igen':clip&&time===from?'Spela klipp':'Fortsätt'}
         </button>
         <div role="group" aria-label="Kamera" className="ar-cameras">
           {cameras.map(([id,label])=><button type="button" key={id} aria-pressed={camera===id} onClick={()=>switchTo(id)}>{label}</button>)}
@@ -317,17 +341,18 @@ function Player({race,initialLane='tv',onFollow,autoplay=false,bookmark}) {
         </select>
         <button className="ar-zoom" type="button" onClick={toggleFull} aria-label={full?'Avsluta helskärm':'Helskärm'}><Icon name={full?'exit':'full'}/></button>
       </div>
-      <input type="range" min={intro} max={end} step=".01" aria-label="Spola i loppet" aria-valuetext={poster?'Före start':phase+' · '+clock}
+      <input type="range" min={from} max={end} step={clip?'.001':'.01'} aria-label="Spola i loppet" aria-valuetext={poster?'Före start':phase+' · '+clock}
         value={poster?intro:time} onChange={e=>{
           const value=Number(e.target.value)
           seek(value>=end-.005?end:value)
         }} />
       <div className="ar-chapters" role="group" aria-label="Hoppa till">
-        {chapters.map(([t,label],i)=><button type="button" key={label} onClick={()=>seek(t,playing)}
+        {chapters.map(([t,label],i)=><button type="button" key={label} onClick={()=>seek(t,!clip&&playing)}
           aria-current={!poster&&time>=t&&time<(chapters[i+1]?.[0]??Infinity)?'step':undefined}>{label}</button>)}
       </div>
       <div className="ar-caption">{race.partial?'Endast synliga banor visas · ':''}
-        {race.relay?focused?'Växlingarna följer '+follow.name:'Välj ett lag för att följa alla fyra simmarna':'Välj en simmare för att följa banan'}</div>
+        {clip?.kind==='turn'&&swimmers.length===2?'Synkade vid väggen'+(showTaps?' · Välj ett tryck för att pausa där':''):
+          race.relay?focused?'Växlingarna följer '+follow.name:'Välj ett lag för att följa alla fyra simmarna':'Välj en simmare för att följa banan'}</div>
       <Lanes {...{race,camera,switchTo}} time={poster&&!race.relay?intro:time}/>
     </div>}
   </section>

@@ -345,6 +345,7 @@ export default function LegendsCareer({ accountId, initialPlayer, save, closeGua
     try { localStorage.removeItem(teamKey) } catch { /* Local storage may be disabled. */ }
   }, [demo, legacy, accountId, initialPlayer, teamKey])
   const [screen,setScreen] = useState(player ? 'home' : 'splash')
+  const [lesson,setLesson]=useState(null)
   const progress=useCareerProgress({screen,player,recordId,demo,demoKey,save,onRevoked})
   const lastRewards=useRef(null)
   const demoRecords=useRef(null)
@@ -386,8 +387,9 @@ export default function LegendsCareer({ accountId, initialPlayer, save, closeGua
     }
     firstView.current = false
   },[screen,step])
-  function go(to) {
+  function go(to,practice=null) {
     setProblem(null)
+    setLesson(practice)
     setScreen(to)
   }
   function edit(gear=false, startStep=0) {
@@ -524,13 +526,14 @@ export default function LegendsCareer({ accountId, initialPlayer, save, closeGua
       </>}
       {screen==='progress' && <MyProgress player={player} progress={progress} demo={demo}
         back={()=>go('home')} train={()=>go('center')}/>}
-      {(screen==='trial'||screen==='records')&&<Trials initial={screen} pool={outdoors?50:25} player={player}
+      {(screen==='trial'||screen==='records')&&<Trials initial={screen} pool={lesson?.pool??(outdoors?50:25)} player={player}
+        initialEvent={lesson?.event} train={plan=>go(plan.mode==='turn'?'center':'academy',plan)}
         progress={progress} save={demo?null:saveGame} demoKey={demoKey} demoRecords={demoRecords}
         onRevoked={onRevoked} guard={trainingGuard} back={()=>go('home')}/>}
       {(screen==='club'||screen==='calendar') && <ClubRoom initialTab={screen==='calendar'?'heat':'relay'} player={player} save={save} showGrowth={progress.show} level={progress.now?.level||1}
         onRevoked={onRevoked} guard={trainingGuard} back={()=>go('home')}/>}
       {['center','shop','academy'].includes(screen) && <TrainingCenter playingModel={playingModel} showProgress={()=>go('progress')} onProgress={updateProgress} openStudio={()=>edit('studio')} initialAcademy={screen==='academy'} initialShop={screen==='shop'} player={player} save={demo ? null : saveGame} demoKey={demoKey} onRevoked={onRevoked}
-        guard={trainingGuard} back={()=>go('home')} start={()=>go('start')}/>}
+        guard={trainingGuard} initialDrill={lesson?.mode} back={()=>lesson?go('trial',lesson):go('home')} start={()=>go('start')}/>}
       {(race || screen === 'team') && <div className="sc-sub">
         <div className="sc-top">
           <button type="button" disabled={busy} onClick={() => go('home')}>← Simhallen</button>

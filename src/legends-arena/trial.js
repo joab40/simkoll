@@ -1,15 +1,45 @@
 import { raceFromHeat } from './race.js'
 import { trialIntro, trialScore } from '../../shared/legends-trials.js'
 
+export function trialHeat(event,pool,person,score,ghost){
+  const lane=({times,total,reactions},number,swimmer)=>({times,total,reactions,lane:number,swimmers:[swimmer]})
+  const lanes=[lane(score,4,person)]
+  if(ghost)lanes.push({...lane(ghost,5,{...person,nickname:'Mitt PB'}),ghost:true})
+  return {lanes,pool,event,laneCount:8,round:score.km?'KM':'Testlopp',trial:true}
+}
+
+// Times in the 3D player are seconds, unlike the results in hundredths.
+// For close-ups line up the wall touches, never the taps. The full replay
+// and the finish always use the original shared race clock.
+export function trialClip(item,row,ghost,pool){
+  const {kind,index}=item
+  const mark=(r,i)=>r.times.slice(0,i).reduce((a,b)=>a+b,0)/100
+  const at=mark(row,index)
+  if(kind==='length')return {kind,label:item.label,from:at,to:mark(row,index+1),speed:1,
+    chapters:[[at,'Början'],[mark(row,index+1)-2,'Sista två sekunderna']]}
+  if(kind==='finish')return {kind,label:'Målgång',from:at-3,to:at+1.1,speed:.5,
+    chapters:[[at-3,'Upplopp'],[at,'Målgång']]}
+  const turn=kind==='turn'
+  const from=turn?at-2:-1.25
+  const chapters=[[from,turn?'Inför väggen':'På plats'],[at,turn?'Väggen':'Signal']]
+  const taps=[row.moves?.[index],ghost?.moves?.[index]]
+  for(const [i,tap] of taps.entries()){
+    if(tap!=null)chapters.push([at+tap/1000,i?'PB-tryck':'Ditt tryck'])
+  }
+  chapters.push([at+(turn?1.1:2.1),turn?'Frånskjut':'Glid'])
+  const offset=turn&&ghost?mark(ghost,index)-at:0
+  return {kind,index,at,offset,taps,from,to:at+3.1,speed:.5,label:turn?'Vändning '+index*pool+' m':'Start',
+    chapters:chapters.sort((a,b)=>a[0]-b[0])}
+}
+
 // Keep the same swimmer objects bound to the scene and water. Update their
 // clocks only on input, so scrubbing the eventual replay needs no new score.
 export function trialRace(attempt,person){
   const {pool,event,ghost}=attempt
   const moves=Array(attempt.base.times.length).fill(null)
   let score=trialScore(attempt,moves)
-  const lanes=[{lane:4,swimmers:[person],...score}]
-  if(ghost)lanes.push({lane:5,ghost:true,swimmers:[{...person,nickname:'Mitt PB'}],...ghost})
-  const heat={lanes,pool,event,laneCount:8,round:'Testlopp'}
+  const heat=trialHeat(event,pool,person,score,ghost)
+  const {lanes}=heat
   const race=raceFromHeat(heat)
   const me=race.swimmers[0]
   race.followLane=me.lane

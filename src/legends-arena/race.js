@@ -53,9 +53,11 @@ function relayChapters(legs,finish){
     ...legs.map((leg,i)=>[leg.start-runUp,'Växling '+(i+1)]),[finish-2.7,'Målgång']]
 }
 export function chaptersFor(race,mode){
+  if(race.clip)return race.clip.chapters
   const team=race.relay&&race.swimmers.find(p=>p.lane===mode)
   return team?relayChapters(team.legs.slice(1),team.finish):race.chapters
 }
+export const laneTime=(race,p,time)=>p.ghost&&race.clip?.offset?time+race.clip.offset:time
 
 export function raceField(swimmers,event,pool,lanes,round,partial=false){
   const sorted=[...swimmers].sort((a,b)=>a.total-b.total||a.lane-b.lane)
@@ -152,7 +154,7 @@ export function lengthAt(p,t){
 // Use a single clock for the cuts so seeking always selects the same lane.
 export function cameraSwimmer(race,mode,t){
   const {swimmers,winner}=race
-  const lane=mode==='tv'?race.followLane:mode
+  const lane=mode==='tv'||mode==='under'&&race.clip?race.followLane:mode
   const picked=swimmers.find(p=>p.lane===lane)
   if(picked)return picked
   const exchange=race.exchanges?.find(leg=>t>=leg.start-runUp&&t<leg.start+3.6)

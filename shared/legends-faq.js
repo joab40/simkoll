@@ -39,6 +39,14 @@ export const legendsTrainingFaq = [
     answer: 'Ja! Välj Öva fritt i Träningscenter för att öva och slå rekord utan att få Gainz. När du vill träna avataren kan du använda upp till 100 energi per omgång ur din gemensamma pott.',
   },
   {
+    question: 'Var vann eller tappade jag tid mot mitt PB?',
+    answer: 'Öppna Mina PB, välj ett lopp och tryck på Loppanalys & repris i 3D. Per moment visar hur starten och dina vändningstryck påverkade tiden. Vid väggen visar hur du låg till totalt. Låg du 0,07 s före vid 50 m och tappade 0,30 s på vändningen kan du ligga 0,23 s efter vid 75 m. Tryck på raden för att se reprisen.',
+  },
+  {
+    question: 'Kan jag prova en bättre vändning utan att ändra mitt PB?',
+    answer: 'Ja. Under Ditt nästa steg kan du testa hur en annan tajming hade påverkat ditt lopp. Den simulerade tiden sparas inte. Följ träningsförslaget för att öva gratis i spelet och kör sedan ett nytt testlopp.',
+  },
+  {
     question: 'Hur utmanar jag mitt personbästa?',
     answer: 'Välj Testlopp, gren och bassäng. Tryck på grönt vid starten och vändningarna. Har du ett PB simmar din skugga på bana 5. Mina PB visar testlopp och individuella KM i spelet. Du kan alltid tävla mot dig själv gratis, även under viloveckor.',
   },

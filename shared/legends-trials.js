@@ -45,6 +45,14 @@ export function recordsFor({tests={},km={}},key){
   return {test,meet,best,recent}
 }
 
+// Retain the actual opponent even after a new PB or when the old record
+// leaves the recent list. Never nest another race's history in a ghost.
+function reference(row){
+  if(!row)return null
+  const {times,total,reactions,date,km,moves}=row
+  return {times,total,reactions,date,...(km&&{km}),...(moves&&{moves})}
+}
+
 export function beginTrial(input,model,progress,book,id,now){
   const {pool,distance,stroke}=input
   const event=trialEvents(pool).find(e=>e.stroke===stroke&&e.distance===distance)
@@ -54,7 +62,14 @@ export function beginTrial(input,model,progress,book,id,now){
   // avatar or influence the experience and seeding used in championships.
   const athlete={model:wearOutfit(model,1),skills:raceSkills(progress)}
   const base=swimRace(event,pool,[athlete],()=>.5)
-  return {id,started:now,key,event,pool,base,ghost:recordsFor(book,key).best||null}
+  return {id,started:now,key,event,pool,base,ghost:reference(recordsFor(book,key).best)}
+}
+
+// Hundredths attributed to the tap alone. Reuse exactly the same rounding
+// in the analysis and the simulator as in the actual timed race.
+export function tapEffect(n,index){
+  if(index)return n===null?32:Math.round(Math.abs(n)*.08)-10
+  return n===null?55:Math.round(Math.max(n,120)*.1)-23
 }
 
 // Start reaction in milliseconds after the signal, then offsets from wall
@@ -63,11 +78,7 @@ export function trialScore({base},moves){
   check(Array.isArray(moves)&&moves.length===base.times.length&&
     moves.every((n,i)=>n===null||Number.isInteger(n)&&(i?Math.abs(n)<=450:n>=0&&n<=650)),
     'Kontrollera start och vändningar.')
-  const times=base.times.map((time,i)=>{
-    const n=moves[i]
-    if(i)return time+(n===null?32:Math.round(Math.abs(n)*.08)-10)
-    return time+(n===null?55:Math.round(Math.max(n,120)*.1)-23)
-  })
+  const times=base.times.map((time,i)=>time+tapEffect(moves[i],i))
   return {times,total:times.reduce((a,b)=>a+b,0),reactions:[base.reactions[0]+times[0]-base.times[0]]}
 }
 
@@ -76,7 +87,7 @@ export function finishTrial(state,body,now,date){
   check(attempt&&attempt.id===body.id,'Testloppet är inte längre aktivt. Hämta dina tider igen.',409)
   const score=trialScore(attempt,body.moves)
   check(now-attempt.started>=score.total*10+trialIntro*1000-150,'Loppet är inte klart.')
-  const result={...score,date}
+  const result={...score,date,id:attempt.id,moves:[...body.moves],ghost:reference(attempt.ghost)}
   const tests=withSwim(state.tests||{},attempt.key,result)
   return {tests,last:{id:attempt.id,result}}
 }

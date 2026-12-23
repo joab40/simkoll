@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { ramp,mix,cameraSwimmer,exchangeAt,legAt } from './race.js'
+import { ramp,mix,cameraSwimmer,exchangeAt,legAt,laneTime } from './race.js'
 import { makeAthlete } from './athlete.js'
 import { buildHall } from './hall.js'
 import { spray,waterPass } from './water.js'
@@ -42,7 +42,17 @@ function direct(cam,poses,t,mode,race){
     }
     tags=true
   }
-  if(race.review&&exchange){
+  if(race.clip?.kind==='turn'&&mode==='tv'){
+    // Both lanes in the frame, looking diagonally towards the same wall.
+    // Track the push-off from the pool side so the lens never crosses it.
+    const far=race.clip.index%2===1,sign=far?-1:1
+    const wall=far?pool:0
+    const aim=Math.max(1.05,Math.abs((low+high)*.5-wall))
+    const distance=swimmers.length===1?2.45:4.15
+    const pull=1-ramp(t-race.clip.at,.15,1.9)
+    frame(49,wall+sign*(aim+distance*(.22+.56*pull)),-.84,middle+distance,
+      wall+sign*aim,-.37,middle,Math.min(1.48,Math.max(1,1.64/cam.aspect)))
+  }else if(race.review&&exchange){
     // Isolate the same wall in both panes. Keep the dive moving screen
     // right even on the opposite end of the pool or the outer lanes.
     const sign=exchange.fromFar?-1:1
@@ -194,7 +204,7 @@ export function buildScene(canvas,onChange,race,markers){
       const width=Math.round(w*scale),height=Math.round(h*scale)
       if(canvas.width!==width||canvas.height!==height)renderer.setSize(width,height,false)
       camera.aspect=w/h
-      const poses=actors.map(actor=>actor(time,height))
+      const poses=actors.map((actor,i)=>actor(laneTime(race,swimmers[i],time),height))
       const show=direct(camera,poses,time,view,race)
       rigging(camera)
       water.render(renderer,scene,camera,time,poses)

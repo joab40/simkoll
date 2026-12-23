@@ -1,0 +1,102 @@
+.ta-panel {
+  --ta-fast:#7bffda; --ta-slow:#ffb19b; --ta-gap:clamp(14px,2.5cqw,28px);
+  display:grid; grid-template-columns:minmax(0,1fr); gap:var(--ta-gap); padding:var(--ta-gap);
+  color:#f5fbff; background:linear-gradient(120deg,#0d3357,#061d39 57%,#051934);
+  border:1px solid #347ba2; border-radius:20px; scroll-margin-top:78px;
+}
+.ta-panel:focus { outline:none }
+.ta-results { display:grid; grid-template-columns:minmax(0,1fr); gap:var(--ta-gap) }
+.ta-results[hidden] { display:none }
+.ta-panel>.empty { min-height:50dvh }
+.ta-panel:has(.arena3d) { --ta-gap:14px }
+.ta-panel .ta-heading h2 { font-size:clamp(23px,3cqw,30px); letter-spacing:-.04em }
+.ta-panel p { font-size:14px }
+.ta-heading p { margin-top:5px }
+.ta-panel .ta-heading button:not(.sl-race-button) { background:#0b4162; color:var(--cyan); border-color:#418fb7 }
+.ta-body { display:grid; grid-template-columns:minmax(0,1.5fr) minmax(0,1fr); align-items:start; gap:var(--ta-gap) }
+.ta-comparison,.ta-focus,.ta-links,.ta-what { display:grid; gap:12px; grid-template-columns:minmax(0,1fr) }
+.ta-panel .ta-comparison p { font-size:13px }
+.ta-comparison p+p { margin-top:-6px }
+.ta-toggle { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px; background:#03162e; padding:4px; border-radius:14px }
+.sc-game .ta-toggle button:not(.sl-race-button) { font-size:14px; padding-inline:5px }
+.sc-game .ta-toggle button[aria-pressed=false]:not(.sl-race-button) { background:none; border-color:transparent; color:var(--pale) }
+.ta-legend { font-size:12px; font-weight:750; margin:4px 0 -7px }
+.ta-legend span:first-child,.ta-row[data-sign="-1"] { --ta-delta:var(--ta-fast) }
+.ta-legend span:last-child,.ta-row[data-sign="1"] { --ta-delta:var(--ta-slow) }
+.ta-legend span,.ta-row b { color:var(--ta-delta,var(--pale)) }
+.ta-rows { position:relative; max-height:clamp(270px,48dvh,410px); overflow:auto; scrollbar-color:#3585b0 #042341 }
+.ta-row[data-changed=true] { box-shadow:inset 0 0 0 1px var(--gold),inset 0 0 34px #ffcd331a }
+.sc-game .ta-rows .ta-row:not(.sl-race-button) {
+  display:grid; grid-template-columns:minmax(0,1.2fr) minmax(0,1.5fr) 5.3em 22px;
+  align-items:center; justify-content:normal; gap:9px; color:#f0f8ff; background:transparent;
+  min-height:48px; padding:0 4px; width:100%; border:0; border-bottom:1px solid #27517790;
+  border-radius:0; text-align:left; font-size:clamp(14px,1.55cqw,16px); font-weight:700; line-height:1.26;
+}
+.sc-game .ta-rows button.ta-row:not(.sl-race-button):is(:hover,:focus-visible) {
+  background:#15537a82; outline-offset:-3px; border-radius:10px
+}
+.ta-row small { display:block; color:var(--pale); font-weight:500; margin-top:3px; font-size:12px }
+.ta-row>span:first-child { padding:9px 0 }
+.ta-row b { text-align:right; font-weight:800; white-space:nowrap }
+.ta-row:not(:has(.ta-track)) b { grid-column:2/4; white-space:normal; font-size:13px }
+.ta-row svg { color:var(--cyan) }
+.ta-track {
+  display:block; height:100%; position:relative;
+  background:linear-gradient(90deg,transparent calc(50% - .5px),#93b7d4 calc(50% - .5px) calc(50% + .5px),transparent calc(50% + .5px)),
+    repeating-linear-gradient(90deg,#c1e3ff12 0 1px,transparent 1px 16.66667%);
+}
+.ta-track i { position:absolute; left:50%; top:calc(50% - 6px); height:12px; background:var(--ta-delta); border-radius:0 4px 4px 0 }
+.ta-row[data-sign="-1"] i { left:auto; right:50%; border-radius:4px 0 0 4px }
+.ta-focus {
+  padding:clamp(15px,2.3cqw,23px); border-radius:16px; border:1px solid #2e7091;
+  background:radial-gradient(ellipse at 100% 0,#134e71,transparent 68%),#071c36
+}
+.ta-panel .ta-focus h3 { font-size:clamp(21px,2.65cqw,27px); line-height:1.15; margin:-5px 0 0 }
+.ta-panel .ta-focus p { color:#e7f5ff; font-size:15px }
+.ta-focus small { color:var(--pale); font-size:12px }
+.ta-what { padding-block:12px 18px; border-block:1px solid #2a5875; gap:3px; color:var(--pale); font-size:13px }
+.ta-what b { color:var(--gold); font-size:19px; letter-spacing:-.02em }
+.sc-game .ta-what .sc-primary:not(.sl-race-button) { padding:10px 12px; font-size:16px; margin-top:10px; min-height:46px }
+.ta-links { gap:8px }
+.sc-game .ta-links button:not(.sl-race-button) { color:var(--cyan); font-size:15px; padding-inline:6px }
+.ta-simulation,.ta-cues { display:flex; align-items:center; flex-wrap:wrap; gap:12px; padding:14px; border-radius:12px; background:#03162e }
+.ta-simulation { margin-bottom:13px; border:1px solid var(--gold); justify-content:space-between; font-weight:700 }
+.ta-simulation small { color:var(--gold); font-size:13px }
+.ta-simulation b { display:block; font-size:28px; letter-spacing:-.045em }
+.sc-game .ta-simulation button:not(.sl-race-button) { margin-top:5px; font-size:13px; padding:6px 12px }
+.ta-cues { justify-content:center; padding:10px; font-size:14px; gap:8px 24px }
+.ta-cues b { color:var(--gold); padding-right:4px }
+.ta-cues span+span b { color:var(--cyan) }
+.ta-sr { position:absolute; clip-path:inset(50%); width:1px; height:1px; overflow:hidden; white-space:nowrap }
+.ta-panel .arena3d .ar-screen { max-height:56dvh }
+.ta-panel .arena3d.ar-full .ar-screen { max-height:none }
+.sc-game .ta-panel .arena3d .ar-zoom:not(.sl-race-button) { padding:7px }
+.sc-game .ta-panel .arena3d .ar-play:not(.sl-race-button) { background:var(--gold); color:#062346; padding:10px; font-size:14px }
+.sc-game .ta-panel .arena3d :is(.ar-cameras,.ar-chapters) button:not(.sl-race-button) { padding:7px 5px; font-size:13px }
+.sc-game .ta-panel .arena3d .ar-lane:not(.sl-race-button) { justify-content:flex-start; text-align:left; padding:8px; font-size:14px }
+@container career (max-width:760px) {
+  .ta-body { grid-template-columns:minmax(0,1fr) }
+  .ta-panel .ta-heading button:not(.sl-race-button) { font-size:14px; min-height:44px }
+  .ta-panel .arena3d .ar-toolbar { gap:6px }
+  .ta-panel .arena3d .ar-portrait { width:32px; height:32px }
+}
+@container career (max-width:465px) {
+  .ta-panel { --ta-gap:12px }
+  .sc-game .ta-rows .ta-row:not(.sl-race-button) { grid-template-columns:102px minmax(0,1fr) 58px 18px; font-size:12px; padding-inline:0; gap:5px }
+  .ta-row small { font-size:11px }
+  .sc-game .ta-row svg:not(.sl-title svg,.sl-water svg) { width:18px; height:18px }
+  .ta-heading button { width:100% }
+  .ta-panel:has(.arena3d) { padding:8px; gap:9px }
+  .ta-panel .ta-replay-top { gap:6px }
+  .ta-panel .ta-replay-top h3 { width:100%; order:-1; text-align:center }
+  .ta-panel .arena3d .ar-brand b { font-size:12px }
+  .ta-panel .arena3d .ar-clock b { font-size:13px }
+  .ta-panel .arena3d .ar-cameras button:not(.sl-race-button) { font-size:11px }
+  .ta-panel .arena3d .ar-error { gap:4px; padding:6px }
+  .ta-panel .arena3d .ar-error span { font-size:12px }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .ta-track i { animation:ta-extend .38s ease-out both; transform-origin:left }
+  .ta-row[data-sign="-1"] i { transform-origin:right }
+  @keyframes ta-extend { from { transform:scaleX(0) } }
+}

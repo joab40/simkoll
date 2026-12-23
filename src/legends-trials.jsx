@@ -4,10 +4,10 @@ import { strokeName, wearOutfit } from '../shared/legends-player.js'
 import { beginTrial, finishTrial, recordsFor, trialEvents, trialKey } from '../shared/legends-trials.js'
 import { deferredPanel } from './deferred-panel.jsx'
 import { Illustration } from './legends-illustration.jsx'
+import TrialReview from './legends-trial-review.jsx'
 import './legends-trials.css'
 
 const Arena=deferredPanel(()=>import('./legends-trial-arena.jsx'),'Laddar 3D-arenan…')
-const Replay=deferredPanel(()=>import('./legends-arena.jsx'),'Öppnar reprisen…')
 const difference=n=>(Math.abs(n)/100).toFixed(2).replace('.',',')
 const when=date=>new Date(date+'T12:00:00').toLocaleDateString('sv-SE',{day:'numeric',month:'short',year:'numeric'})
 const source=row=>(row.km?'KM':'Testlopp')+' · '+when(row.date)
@@ -78,12 +78,11 @@ function Trend({recent,best,row}){
   </div>
 }
 
-const sameTime=(a,b)=>a&&b&&a.total===b.total&&a.date===b.date&&a.km===b.km&&
+const sameTime=(a,b)=>a&&b&&a.id===b.id&&a.total===b.total&&a.date===b.date&&a.km===b.km&&
   a.reactions[0]===b.reactions[0]&&a.times.every((time,i)=>time===b.times[i])
 
-function Times({record,pool}){
+function Times({record,pool,inspect,picked,pick}){
   const {best,meet,test,recent}=record
-  const [picked,pick]=useState(null)
   const detail=useRef(null)
   const row=picked||recent.find(r=>sameTime(r,best))||best
   if(!best)return <div className="pb-empty"><b>Här börjar din rekordresa</b>
@@ -100,6 +99,7 @@ function Times({record,pool}){
           <span>{label}</span><b>{seconds(item)}</b>
         </button>)}</div>
       <div className="pb-selected" ref={detail} aria-live="polite">{source(row)} · {seconds(row)}</div>
+      <button type="button" className="pb-inspect" onClick={()=>inspect(row)}>Loppanalys & repris i 3D →</button>
       <Splits key={recent.indexOf(row)} row={row} compare={row.total!==best.total?best:null} pool={pool}/>
     </div>
     <div className="pb-history">
@@ -117,36 +117,38 @@ function Times({record,pool}){
   </div>
 }
 
-function Score({round,retry,records}){
-  const {active,result,heat,temporary}=round
-  const [replay,show]=useState(false)
-  const previous=active.ghost
+function Score({result,previous,person,temporary,pool,event,retry,records,train,history}){
   const delta=previous?result.total-previous.total:0
   const record=!previous||delta<0
   return <>
-    <div className="pb-finish" data-record={record} role="status">
-      <span className="pb-eyebrow">{eventLabel(active.event)} · {active.pool} m bassäng</span>
-      <h2>{!previous?'Ditt första PB!':delta<0?'Nytt personbästa!':delta===0?'Tangerat PB!':'I mål!'}</h2>
+    <div className="pb-finish" data-record={record&&!history}>
+      <div role="status">
+      <span className="pb-eyebrow">{eventLabel(event)} · {pool} m bassäng</span>
+      <h2>{history?source(result):!previous?'Ditt första PB!':delta<0?'Nytt personbästa!':delta===0?'Tangerat PB!':'I mål!'}</h2>
       <strong>{seconds(result)}</strong>
-      <p>{!previous?'Nu har du en tid att utmana.':delta===0?'Du matchade ditt bästa lopp.':
-        difference(delta)+' s '+(delta<0?'snabbare än ditt tidigare PB':'från ditt PB')+' · '+seconds(previous)}</p>
+      <p>{!previous?'Nu har du en tid att utmana.':delta===0?'Tangerat PB':
+        difference(delta)+' s '+(delta<0?'före':'efter')+(result.ghost?' PB vid start':' ditt PB')+' · '+seconds(previous)}</p>
       {temporary&&<small>Resultatet finns kvar medan spelet är öppet.</small>}
+      </div>
+      <div className="pb-actions">
+        <button type="button" onClick={retry}>Nytt testlopp</button>
+        <button type="button" onClick={records}>{history?'← Mina PB':'★ Mina PB'}</button>
+      </div>
     </div>
-    <div className="pb-actions">
-      <button type="button" className="sc-primary" onClick={retry}>Nytt testlopp</button>
-      <button type="button" onClick={records}>★ Mina PB</button>
-      <button type="button" onClick={()=>show(!replay)}>{replay?'Stäng repris':'▷ Repris i 3D'}</button>
-    </div>
-    {replay&&<Replay heat={heat}/>}
-    <Splits row={result} compare={previous} pool={active.pool}/>
+    <TrialReview row={result} pb={previous} {...{person,pool,event,train}}/>
+    <details className="pb-splits"><summary>Alla mellantider</summary>
+      <Splits row={result} compare={previous} pool={pool}/>
+    </details>
   </>
 }
 
-export default function Trials({initial,pool:initialPool,player,progress,save,demoKey,demoRecords,onRevoked,guard,back}){
+export default function Trials({initial,pool:initialPool,initialEvent,train,player,progress,save,demoKey,demoRecords,onRevoked,guard,back}){
   const [tab,go]=useState(initial)
   const [pool,changePool]=useState(initialPool)
-  const [stroke,choose]=useState(player.model.favoriteStroke||'freestyle')
-  const [distance,meters]=useState(stroke==='medley'?initialPool*4:50)
+  const [stroke,choose]=useState(initialEvent?.stroke||player.model.favoriteStroke||'freestyle')
+  const [distance,meters]=useState(initialEvent?.distance??(stroke==='medley'?initialPool*4:50))
+  const [picked,pick]=useState(null)
+  const [history,inspect]=useState(null)
   const [book,setBook]=useState(null)
   const [round,change]=useState(null)
   const [error,fail]=useState(null)
@@ -165,7 +167,7 @@ export default function Trials({initial,pool:initialPool,player,progress,save,de
     try{
       const next=await (save||local)({...body,revision:revision.current})
       revision.current=next.revision
-      if(next.book){setBook(next.book);change(null)}
+      if(next.book){setBook(next.book);change(null);pick(null)}
       if(next.active){
         setBook({...book,km:next.km})
         change({active:next.active,person:{nickname:player.nickname,model,
@@ -173,6 +175,7 @@ export default function Trials({initial,pool:initialPool,player,progress,save,de
       }
       if(next.result){
         setBook({...book,tests:next.tests})
+        pick(null)
         change(prev=>({...prev,result:next.result,temporary:next.temporary}))
       }
     }catch(e){
@@ -188,8 +191,9 @@ export default function Trials({initial,pool:initialPool,player,progress,save,de
     if(dialog)dialog.scrollTop=0
     else if(section.getBoundingClientRect().top<0)section.scrollIntoView({block:'start'})
     return ()=>{guard.current=null}
-  },[guard,!!live,!!round?.result])
+  },[guard,!!live,!!round?.result,!!history])
   function chooseEvent(next){
+    pick(null)
     choose(next.stroke);meters(next.distance)
   }
   function start(){
@@ -198,8 +202,8 @@ export default function Trials({initial,pool:initialPool,player,progress,save,de
   function leave(){
     if(guard.current()){change(null);fail(null)}
   }
-  function complete({moves,heat}){
-    change({...round,heat})
+  function complete({moves}){
+    change({...round,finished:true})
     ask({action:'trial-finish',id:round.active.id,moves})
   }
   return <section className="pb-room" ref={root} aria-label="Testlopp och personbästa">
@@ -210,10 +214,14 @@ export default function Trials({initial,pool:initialPool,player,progress,save,de
     {error&&<div className="sc-error" role="alert">{error.message}
       <button type="button" onClick={()=>ask(error.retry)}>Försök igen</button>
       {live&&<button type="button" onClick={leave}>Avsluta</button>}</div>}
-    {live&&round.heat&&busy&&<p role="status">Sparar din tid…</p>}
-    {live&&!round.heat&&<Arena attempt={round.active} person={round.person} complete={complete} leave={leave}/>}
-    {round?.result&&<Score round={round} retry={()=>{change(null);go('trial')}} records={()=>{change(null);go('records')}}/>}
-    {!round&&<>
+    {live&&round.finished&&busy&&<p role="status">Sparar din tid…</p>}
+    {live&&!round.finished&&<Arena attempt={round.active} person={round.person} complete={complete} leave={leave}/>}
+    {(round?.result||history)&&<Score {...{pool,event,history}} result={history||round.result} temporary={round?.temporary}
+      person={round?.person||{nickname:player.nickname,model,build:progress.display?.build,growth:progress.display?.growth}}
+      previous={history?history.ghost||(!sameTime(history,record.best)?record.best:null):round.active.ghost}
+      train={train&&((mode)=>train({mode,event,pool}))}
+      retry={()=>{change(null);inspect(null);go('trial')}} records={()=>{change(null);inspect(null);go('records')}}/>}
+    {!round&&!history&&<>
       <div className="pb-heading">
         <div className="pb-who"><Illustration model={model} view="face"/>
           <div><span className="pb-eyebrow">{player.nickname} · Swim Legends</span>
@@ -231,11 +239,12 @@ export default function Trials({initial,pool:initialPool,player,progress,save,de
           </select></label>
           <div>Bassäng<div className="pb-actions">{[25,50].map(n=>
             <button type="button" key={n} disabled={busy} aria-pressed={pool===n} onClick={()=>{
+              if(n!==pool)pick(null)
               changePool(n)
               if(stroke==='medley'&&distance<4*n)meters(4*n)
             }}>{n} m</button>)}</div></div>
         </div>
-        {tab==='records'?<Times key={key} record={record} pool={pool}/>:<div className="pb-start">
+        {tab==='records'?<Times key={key} {...{record,pool,pick,picked,inspect}}/>:<div className="pb-start">
           <div className="pb-lanes">
             <div><i>4</i><Illustration model={model} view="face"/><span>Din avatar<b>{player.nickname}</b></span></div>
             <div><i>5</i>{record.best&&<Illustration model={model} view="face"/>}<span>{record.best?'Mitt PB':'Ledig bana'}

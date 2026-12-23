@@ -141,6 +141,22 @@
 .arena3d .ar-marker { transform:translate(-50%,-50%); bottom:auto; font-size:clamp(10px,1.55cqw,20px); font-style:italic; box-shadow:0 2px 6px #00163599; pointer-events:none }
 .arena3d .ar-tracking { position:absolute; bottom:5%; left:3%; background:#051932e8; font-weight:750; font-size:clamp(13px,1.8cqw,22px); padding:.36em .9em .36em .5em; border-radius:7px; color:white }
 .arena3d .ar-tracking b { position:static; display:inline-block; margin-right:.6em; font-size:1em }
+.arena3d .ar-taps {
+  position:absolute; bottom:4%; left:50%; transform:translateX(-50%); pointer-events:none;
+  width:min(94%,26em); padding:.38em .8em; background:#051932ed; border:1px solid #639ebe99;
+  border-radius:10px; font-size:clamp(11px,1.55cqw,17px)
+}
+.ar-taps>div { display:grid; grid-template-columns:2em 1fr 4.8em; align-items:center; line-height:1.55; color:var(--ar-gold) }
+.ar-taps>div+div { color:var(--ar-cyan) }
+.ar-taps b:last-child { text-align:right }
+.ar-taps span { height:2px; position:relative; background:#fff4 }
+.ar-taps span::before,.ar-taps span::after,.ar-taps i {
+  content:""; position:absolute; left:var(--zero); top:50%; transform:translate(-50%,-50%);
+  width:1px; height:1.55em; background:#fff7
+}
+.ar-taps span::after { left:var(--now); width:2px; height:1.2em; background:white }
+.ar-taps i { width:.7em; height:.7em; border-radius:50%; border:2px solid currentColor; background:#041731 }
+.ar-taps [data-past=true] i { background:currentColor; box-shadow:0 0 .7em currentColor }
 .arena3d .ar-win { max-width:96%; white-space:normal; overflow-wrap:anywhere; width:max-content }
 .arena-picker { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px; margin-bottom:12px }
 .arena-picker > div:first-child { display:grid; gap:1px }

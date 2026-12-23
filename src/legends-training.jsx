@@ -144,11 +144,11 @@ function Play({model,mode,tier,extra,onComplete}){
   </div>
 }
 
-export default function TrainingCenter({player,playingModel=player.model,showProgress,save,demoKey,back,start,guard,onRevoked,initialShop,initialAcademy,onProgress,openStudio}){
+export default function TrainingCenter({player,playingModel=player.model,showProgress,save,demoKey,back,start,guard,onRevoked,initialShop,initialAcademy,initialDrill,onProgress,openStudio}){
   const [demo]=useState(()=>save?null:DemoCenter(demoKey&&demoKey+'-training'))
-  const [center,setCenter]=useState(null), [limit,setLimit]=useState(initialAcademy?0:100)
+  const [center,setCenter]=useState(null), [limit,setLimit]=useState(initialAcademy||initialDrill?0:100)
   const [academy,setAcademy]=useState(initialAcademy)
-  const [area,setArea]=useState(null), [mode,setMode]=useState(initialAcademy?'launch':null)
+  const [area,setArea]=useState(null), [mode,setMode]=useState(initialDrill||(initialAcademy?'launch':null))
   const [shop,setShop]=useState(initialShop?'swim':null)
   const [fromHome,setFromHome]=useState(initialShop)
   const [game,setGame]=useState(null),[result,setResult]=useState(null)
@@ -187,7 +187,12 @@ export default function TrainingCenter({player,playingModel=player.model,showPro
     } finally {locked.current=false;setPending(false)}
   }
   function complete(moves){send({action:'round-end',roundId:game,moves,revision:center.revision})}
-  function load(){setGame(null);setResult(null);setArea(null);send({action:'center'})}
+  function load(){
+    setGame(null);setResult(null)
+    if(initialDrill){setMode(initialDrill);setLimit(0)}
+    setArea(initialDrill==='turn'?stations.find(s=>s.id==='swim'):null)
+    send({action:'center'})
+  }
   useEffect(()=>{load()},[])
   function choose(s,m=s.modes[0]){
     if(pending)return
@@ -199,22 +204,22 @@ export default function TrainingCenter({player,playingModel=player.model,showPro
     if(shop){if(fromHome)back();else setShop(null)}
     else if(game){setGame(null);setResult(null)}
     else if(academy&&!initialAcademy){setAcademy(false);setMode(null)}
-    else if(area)setArea(null)
+    else if(area&&!initialDrill)setArea(null)
     else back()
   }
   const station=academy?stations.find(s=>s.id==='swim'):area
   const row=station&&center?.areas[station.id]
   const tier=row?kitTier(center,station):0
-  const extra=area&&center.extras[mode]
+  const extra=area&&center?.extras[mode]
   const rules=!academy&&mode&&roundRules(mode,tier,extra)
   const reward=row&&Math.min(limit,center.energy)
-  const record=area&&center.records[mode+'-'+tier]
-  const score=area&&center.gainz[mode]||0
+  const record=area&&center?.records[mode+'-'+tier]
+  const score=area&&center?.gainz[mode]||0
   const areaGainz=result&&stationGainz(center,station)
   const areaUp=result&&level(areaGainz)>level(areaGainz-result.energy-result.bonus)
   const request=action=>send({action,mode,tier,limit,revision:center.revision})
   const backLabel=game||(shop&&area)?'Övning':
-    area||(academy&&!initialAcademy)||(shop&&!fromHome)?'Träningscenter':'Simhallen'
+    initialDrill?'Testlopp':area||(academy&&!initialAcademy)||(shop&&!fromHome)?'Träningscenter':'Simhallen'
   return <section className="tc" ref={view} aria-label={academy?'Startakademin':shop?'Materialshoppen':'Träningscenter'}>
     <div className="tc-top">
       <button type="button" disabled={pending} onClick={leave}>← {backLabel}</button>
@@ -255,7 +260,7 @@ export default function TrainingCenter({player,playingModel=player.model,showPro
       </button>
       <div className="tc-foot"><LegendsFaq/><button type="button" onClick={start}>Startträning · 25 m →</button></div>
     </>}
-    {area&&!shop&&!game&&<div className="tc-setup">
+    {center&&area&&!shop&&!game&&<div className="tc-setup">
       <div className="tc-preview">
         <div className="sc-caption">{area.name} · {center.energy} energi</div>
         <h2>{area.title}</h2>

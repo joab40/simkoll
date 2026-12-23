@@ -212,8 +212,13 @@ test('Club API scopes the roster, protects drafts and merges concurrent starts w
   for(const completed of [1,2]){
     const active=await start(0,completed)
     assert.equal(active.code,200)
-    const {token,pace}=active.data.round
-    boards.get(week).swims[key(0)].at(-1).start-=3000
+    const {token}=active.data.round
+    // At odd speeds the centre falls between two integer milliseconds.
+    // Use an exactly hittable centre for the 13.00 s best-split fixture.
+    const round=boards.get(week).swims[key(0)].at(-1)
+    const pace=1200
+    round.pace=pace
+    round.start-=3000
     const taps=completed===1?[0,1,2].map(n=>Math.round((pace-n*90)/2)):[0,0,0]
     assert.equal((await finish(token,taps)).data.board.splits[key(0)],1300)
   }

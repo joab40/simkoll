@@ -86,7 +86,7 @@
 .pb-history p,.pb-index p,.pb-disclaimer,.pb-live p { font-size:13px }
 .pb-index { gap:10px }
 .pb-index>div { display:flex; gap:9px; flex-wrap:wrap }
-.pb-empty,.pb-disclaimer,.pb-finish { text-align:center }
+.pb-empty,.pb-disclaimer { text-align:center }
 .pb-empty b { font-size:19px; color:white }
 .pb-lanes { overflow:hidden; background:linear-gradient(120deg,#006292,#05284e); border:1px solid #3fb9eb; border-radius:15px }
 .pb-lanes>div { padding:15px; color:var(--pale); font-size:13px; font-weight:650; position:relative }
@@ -122,8 +122,20 @@
 .pb-flat>div>div { height:7px; background:#061a3a; position:relative; margin:6px; border-radius:5px }
 .pb-flat i { display:block; width:18px; height:16px; border-radius:50%; position:absolute; top:-5px; transform:translateX(-50%); background:var(--gold) }
 .pb-flat>div+div i { background:var(--cyan) }
-.pb-finish { place-items:center; gap:11px; padding:clamp(22px,4cqw,46px) }
-.pb-finish[data-record=true] { border-color:#f5ce61; background:radial-gradient(ellipse at 50% 140%,#b5762b,transparent 70%),linear-gradient(125deg,#143f6b,#081e42) }
+.pb-finish {
+  display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:16px;
+  background:linear-gradient(100deg,#051931 8%,#05284fe6 47%,#06436fa8),var(--arena) 50% 56%/cover
+}
+.pb-finish>div:first-child { display:grid; gap:5px }
+.pb-finish .pb-actions { flex:0 1 176px; display:grid; width:100% }
+.pb-finish[data-record=true] { border-color:#efcf71; background:radial-gradient(ellipse at 15% 130%,#b3812e89,transparent 66%),linear-gradient(100deg,#051931 8%,#05284fea 47%,#06355991),var(--arena) 50% 56%/cover }
+.pb-finish .pb-actions button:not(.sl-race-button) { background:#041b36eb; border-color:#81e7ff }
+.pb-room .pb-finish h2 { font-size:clamp(18px,2.4cqw,24px) }
+.pb-room .pb-finish p { font-size:clamp(14px,1.65cqw,17px) }
+.sc-game .pb-inspect:not(.sl-race-button) { width:100%; margin:12px 0 16px; color:var(--cyan); border-color:#45d0ea }
+.pb-room>details.pb-splits { display:block; padding-block:0 }
+.pb-room>details.pb-splits summary { cursor:pointer; padding:16px 0; font-weight:750 }
+.pb-room>details.pb-splits[open] { padding-bottom:18px }
 .pb-finish[data-record=true] strong { color:#ffe27b }
 .sc-game .pb-finish p { color:white }
 @media(prefers-reduced-motion:no-preference) {
@@ -131,6 +143,8 @@
   @keyframes pb-gold { from { opacity:.1; transform:scale(.75) } 60% { transform:scale(1.09); text-shadow:0 0 32px #ffc630 } }
 }
 @container career (max-width:660px) {
+  .pb-finish .pb-actions { display:flex; flex:1 1 100% }
+  .pb-finish .pb-actions button:not(.sl-race-button) { font-size:14px; padding-inline:6px }
   .pb-columns,.pb-start { grid-template-columns:minmax(0,1fr) }
   .pb-heading>.pb-actions { width:100% }
   .pb-water { aspect-ratio:1.12 }

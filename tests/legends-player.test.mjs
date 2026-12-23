@@ -278,13 +278,15 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
     assert.deepEqual(attempts.map(r=>r.code).sort(),[200,409])
     const {active,revision}=attempts.find(r=>r.code===200).data
     assert.equal(active.ghost.total,3150)
-    const send={action:'trial-finish',revision,id:active.id,moves:[140,0],total:1}
+    const send={action:'trial-finish',revision,id:active.id,moves:[140,0],total:1,ghost:{total:1}}
     assert.equal((await call(send)).code,400)
     rows.get(a).trial_state.active.started-=60000
     assert.equal((await call({...send,id:'wrong'})).code,409)
     const saved=await call(send)
     assert.equal(saved.code,200)
     assert.equal(saved.data.result.total,active.base.total-19)
+    assert.deepEqual(saved.data.result.moves,[140,0])
+    assert.deepEqual(saved.data.result.ghost,page.book.km[key].best)
     assert.deepEqual((await call({...send,moves:[null,null]})).data.result,saved.data.result)
     const updated=(await call(open)).data
     assert.equal(updated.revision,2)
