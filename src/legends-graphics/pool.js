@@ -1,6 +1,7 @@
 import { clamp, glideMeters } from '../../shared/legends-academy.js'
 import { drawSideSwimmer } from './side-swimmer.js'
 import { gameDimensions } from './proportions.js'
+import { sceneScale } from './resolution.js'
 
 const W=800,H=420,surface=222,wall=163,block=surface-76,unit=100
 const aqua='#69ffff', sun='#ffda52', white='#f6ffff', ink='#021834'
@@ -36,7 +37,7 @@ function replayPose(run,t) {
 
 export function poolArtist(canvas,model){
   const pushLength=240*gameDimensions(model).height
-  const scale=2
+  const scale=sceneScale(canvas.clientWidth,W,window.devicePixelRatio)
   canvas.width=W*scale;canvas.height=H*scale
   const c=canvas.getContext('2d')
   c.scale(scale,scale)

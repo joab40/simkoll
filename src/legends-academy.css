@@ -74,16 +74,16 @@
   .sa .sa-stats small { font-size:11px }
   .sa-result .sa-stats b { font-size:13px }
 }
-@media (max-height:700px) {
+@media (max-height:800px) {
   .tc .sa-live { width:min(100%,75dvh); gap:6px }
   .sa-hud { gap:10px }
   .sa .sa-hud .sc-primary { min-height:48px }
 }
-@media (max-height:510px) {
-  @container career (min-width:540px) {
+@media (max-height:620px) {
+  @container career (min-width:440px) {
     .tc:has(.sa-live) { gap:8px; padding-bottom:12px }
     .tc:has(.sa-live) .tc-top { padding-block:4px }
-    .tc .sa-live { width:100%; grid-template-columns:1.35fr 1fr; align-items:center }
+    .tc .sa-live { width:100%; grid-template-columns:minmax(0,1.35fr) minmax(180px,1fr); align-items:center }
     .sa-live .sa-heading { grid-column:1/-1 }
     .sa-live .sa-pool { width:min(100%,98dvh); justify-self:center }
     .sa-live .sa-hud { gap:14px }

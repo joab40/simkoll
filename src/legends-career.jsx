@@ -279,11 +279,21 @@ function HomeMenu({ player, go, edit, progress }) {
       </button>
     </Athlete>
     <div className="sc-dashboard">
+      <div className="sc-shortcuts">
+        <button className="kit-open" type="button" onClick={()=>edit('studio')}>
+          <SymbolIcon name="edit"/>Avatarstudio <span>Min stil →</span>
+        </button>
+        <div className="gear-links">
+          <button type="button" className="tc-enter" aria-label="Träningscenter" onClick={()=>go('center')}>
+            <SymbolIcon name="bolt"/> <b>Träna</b><strong>Träningscenter</strong>
+          </button>
+          <button type="button" className="tc-enter gear-enter" aria-label="Materialshoppen" onClick={()=>go('shop')}>
+            <SymbolIcon name="store"/> <b>Shoppen</b><strong>Materialshoppen</strong>
+          </button>
+        </div>
+      </div>
       <button className="lp-open sc-club-link" type="button" onClick={()=>go('club')}>
         <SymbolIcon name="team"/><span>Klubbrummet<small>Mitt lag, veckans lagkapp och KM</small></span><b>→</b>
-      </button>
-      <button className="kit-open" type="button" onClick={()=>edit('studio')}>
-        <SymbolIcon name="edit"/>Avatarstudio <span>Min stil →</span>
       </button>
       <div className="sc-panel sc-mission">
         <div className="sc-caption">{completed === 2 ? 'Grundträning klar' : 'Ditt nästa uppdrag'} <span>{completed} / 2</span></div>
@@ -301,14 +311,6 @@ function HomeMenu({ player, go, edit, progress }) {
       <div className="gear-links pb-links">
         <button type="button" className="tc-enter" onClick={()=>go('trial')}><SymbolIcon name="clock"/>Testlopp</button>
         <button type="button" className="tc-enter" onClick={()=>go('records')}><SymbolIcon name="trophy"/>Mina PB</button>
-      </div>
-      <div className="gear-links">
-        <button type="button" className="tc-enter" onClick={()=>go('center')}>
-          <SymbolIcon name="bolt"/> Träningscenter
-        </button>
-        <button type="button" className="tc-enter gear-enter" onClick={()=>go('shop')}>
-          <SymbolIcon name="store"/> Materialshoppen
-        </button>
       </div>
       <div className="sc-nav">
         {[['Starter','clock','start'], ['Simväskan','bag','bag'], ['Mina starter','trophy','calendar'], ['Övningslag','team','team']].map(([label,icon,to]) =>
@@ -482,10 +484,10 @@ export default function LegendsCareer({ accountId, initialPlayer, save, closeGua
             else {setView(step===0?'face':'stage');setStep(step+1)}
           }
         }}>
-          <div className="sc-caption">
-            {studio?'Min simmare':bag ? 'Min utrustning' : 'Steg ' + (step+1) + ' / ' + steps.length}
+          {!studio && !bag && <div className="sc-caption">
+            Steg {step+1} / {steps.length}
             <button type="button" disabled={busy} onClick={cancel}>{player ? 'Avbryt' : 'Till startsidan'}</button>
-          </div>
+          </div>}
           {!bag && !studio && <div className="sc-steps">{steps.map((label,i) => <i key={label} className={i<=step?'active':''} />)}</div>}
           <h2>{studio?'Avatarstudio':bag ? 'Simväskan' : steps[step]}</h2>
           <fieldset disabled={busy}>
@@ -496,6 +498,7 @@ export default function LegendsCareer({ accountId, initialPlayer, save, closeGua
           </fieldset>
           {problemBox}
           <div className="sc-actions">
+            {(studio || bag) && <button type="button" disabled={busy} onClick={cancel}>Avbryt</button>}
             {!bag && !studio && step > 0 && <button type="button" disabled={busy} onClick={() => {setProblem(null);setView(step===2?'face':'stage');setStep(step-1)}}>← Bakåt</button>}
             <button type="submit" className="sc-primary" disabled={!canSubmit}>
               {busy ? 'Sparar…' : ready ? player ? 'Spara ändringar' : 'Skapa simmare' : 'Nästa'} <span>→</span>

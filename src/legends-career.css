@@ -3,7 +3,7 @@
   width: min(1120px, 96vw); max-height: 96dvh; scrollbar-color: #29729c #061b36;
 }
 .legends-dialog::backdrop { background: #010e24db; }
-.legends-dialog .info-read-dialog-content { padding: 0; }
+.legends-dialog .info-read-dialog-content { padding:0 env(safe-area-inset-right) 0 env(safe-area-inset-left); }
 .legends-dialog .info-read-dialog-content > header {
   margin: 0; padding: 6px 16px; background: #051832; border-bottom: 1px solid #1e5279;
   align-items: center; position: sticky; top: 0; z-index: 4;
@@ -80,9 +80,18 @@
 .sc-game .sc-dashboard .gear-links .tc-enter { justify-content:center; font-size:clamp(14px,1.56cqw,17px); padding:10px 4px; gap:7px }
 .sc-game .sc-dashboard .gear-links .gear-enter { background:linear-gradient(125deg,#513678,#302056); border-color:#c49bff }
 .gear-links .gear-enter svg { fill:none; color:#e7c2ff }
+.sc-shortcuts { display:grid; gap:12px }
+.sc-shortcuts b { display:none }
 @container career (max-width:570px) {
   .gear-links { gap:6px }
   .sc-game .sc-dashboard .gear-links .tc-enter { font-size:13px; flex-direction:column; gap:4px; padding:9px 1px }
+  .sc-shortcuts { grid-template-columns:1.2fr 2fr; gap:6px }
+  .sc-shortcuts b { display:inline }
+  .sc-shortcuts strong, .sc-shortcuts .kit-open span { display:none }
+  .sc-game .sc-dashboard .sc-shortcuts .kit-open {
+    font-size:13px; flex-direction:column; gap:4px; padding:9px 1px; justify-content:center;
+  }
+  .sc-shortcuts .kit-open svg { color:var(--cyan) }
 }
 .sc-game .sc-dashboard .pb-links button.tc-enter {
   justify-content:center; background:linear-gradient(112deg,#123973,#134e80);
@@ -236,15 +245,16 @@
   .sc-id span { flex: none; font-size: 13px; }
   .sc-stage { height: clamp(170px, 30dvh, 286px); }
   .sc-stage::before { width: 35%; }
-  .sc-studio .sc-stage { height: clamp(136px, 22dvh, 230px); }
+  .sc-studio { --preview-height:clamp(148px,23dvh,230px); }
+  .sc-studio .sc-stage { height:var(--preview-height); }
   .sc-custom fieldset { gap: 11px; }
-  .sc-custom :is(input, button) { scroll-margin-top: calc(120px + clamp(136px, 22dvh, 230px)); scroll-margin-bottom: 85px; }
+  .sc-custom :is(input, button, summary) { scroll-margin-top:calc(120px + var(--preview-height)); scroll-margin-bottom:85px; }
   .sc-custom .sc-actions {
-    position: sticky; bottom: env(safe-area-inset-bottom,0px); padding: 10px 0 14px; margin-block: -8px -10px;
-    background: linear-gradient(transparent, #061932 10px);
+    position:sticky; bottom:0; z-index:1; padding:10px 0 max(14px,env(safe-area-inset-bottom)); margin-block:-8px -10px;
+    background:linear-gradient(transparent,#061932 10px);
   }
   .sc-studio .sc-athlete {
-    position: sticky; z-index: 1; top: 0; margin-inline: calc(-1 * var(--pad)); padding-inline: var(--pad);
+    position:sticky; z-index:2; top:0; align-self:start; margin-inline:calc(-1 * var(--pad)); padding-inline:var(--pad);
   }
   .legends-dialog .sc-studio .sc-athlete { top: 51px; }
   .sc-studio .sc-athlete::before { content:''; position:absolute; inset:-10px 0 -8px; z-index:-1;
@@ -279,9 +289,18 @@
   .legends-dialog .sc-studio .sc-athlete { top: calc(45px + max(6px,env(safe-area-inset-top))); }
   .legends-dialog .sc-scene { min-height: calc(100dvh - 45px - max(6px,env(safe-area-inset-top)) - env(safe-area-inset-bottom)); }
 }
-@media (max-height: 545px) { .sc-game .sc-studio .sc-athlete { position: relative; top: auto; }
-  .sc-custom :is(input, button) { scroll-margin-top: 58px; }
-  .sc-custom .sc-actions { position: static; } }
+@media (max-height:545px) {
+  .sc-custom :is(input, button, summary) { scroll-margin-top:58px; }
+  .sc-custom .sc-actions { position:static; }
+  @container career (width < 540px) {
+    .sc-game .sc-studio:not(.sc-choose-stroke) .sc-athlete { position:relative; top:auto; }
+  }
+  @container career (width > 740px) {
+    .sc-studio .sc-athlete { margin-top:0; top:55px; }
+    .sc-game .sc-studio .sc-stage { height:clamp(125px,100dvh - 200px,330px); }
+    .sc-studio .kit-view { margin-top:4px; }
+  }
+}
 @media (prefers-reduced-motion:no-preference) {
   .sc-intro .sl-title, .sc-begin, .sc-steps, .sc-panel { animation: sc-arrive .32s ease-out backwards; }
   .sc-begin { animation-delay: .35s; }
@@ -291,7 +310,9 @@
   .sc-intro .sc-lineup > div:nth-child(4) { animation-delay: .24s; }
   .sc-intro .sc-primary { position: relative; overflow: hidden; }
   .sc-intro .sc-primary::after { content:''; position:absolute; inset:0; background:linear-gradient(110deg, transparent 30%, #fff8, transparent 70%); animation:sc-glint 5s infinite; }
-  .sc-stage::before { animation: sc-shine 3.3s ease-in-out infinite alternate; }
+  @container career (width > 740px) {
+    .sc-stage::before { animation: sc-shine 3.3s ease-in-out infinite alternate; }
+  }
 }
 @keyframes sc-arrive { from { opacity:0; translate: 0 10px; } }
 @keyframes sc-glint { 0%,55% { translate:-110%; } 85%,100% { translate:110%; } }

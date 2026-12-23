@@ -72,7 +72,7 @@ function Play({model,mode,tier,extra,onComplete}){
   useEffect(()=>{
     const {count,period,target,hold}=roundRules(mode,tier,extra)
     const moves=Array(count).fill(null)
-    let id, rep=0, press=null, time=-1400, previous=performance.now(), lastHit=-Infinity, lastShot=0
+    let id, rep=0, press=null, time=-1400, previous=performance.now(), lastHit=-Infinity, lastShot=0, drawnRep=-1
     const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches
     const resume=()=>{previous=performance.now()}
     document.addEventListener('visibilitychange',resume)
@@ -113,8 +113,11 @@ function Play({model,mode,tier,extra,onComplete}){
       const phase=!hold?f:press!==null?(time-press)/period:(moves[rep]||0)/period
       const effort=phase/target*Math.max(0,press===null?1-(time-lastHit)/400:1)
       clock.current.style.transform='scaleX('+(1-f)+')'
-      needle.current.style.left=(100*phase)+'%'
-      if(!reduced||elapsed<100)artist.current({i:rep,f:reduced?.5:f,effort:reduced?0:Math.min(1,effort),age:reduced?1:Math.min(1,(time-lastHit)/(period*.35)),hit:lastShot>0,active:true})
+      needle.current.style.transform='translateX('+(100*phase)+'cqw)'
+      if(!reduced||rep!==drawnRep){
+        artist.current({i:rep,f:reduced?.5:f,effort:reduced?0:Math.min(1,effort),age:reduced?1:Math.min(1,(time-lastHit)/(period*.35)),hit:lastShot>0,active:true})
+        drawnRep=rep
+      }
       id=requestAnimationFrame(frame)
     }
     input.current.focus({preventScroll:true})
@@ -163,7 +166,7 @@ export default function TrainingCenter({player,playingModel=player.model,showPro
     const node=view.current
     const dialog=node.closest('dialog')
     if(dialog)dialog.scrollTop=0
-    else if(academy&&game&&!result)node.querySelector('.sa-live')?.scrollIntoView({block:'center',behavior:'instant'})
+    else if(game&&!result)node.querySelector('.sa-live,.tc-live')?.scrollIntoView({block:'center',behavior:'instant'})
     else if(node.getBoundingClientRect().top<0)node.scrollIntoView({block:'start'})
   },[area,game,result,shop,academy])
 
@@ -256,7 +259,7 @@ export default function TrainingCenter({player,playingModel=player.model,showPro
         Startakademin <span>Starter och glid →</span>
       </button>
       <button type="button" className="gear-open" disabled={pending} onClick={()=>setShop('swim')}>
-        Materialshoppen <span>Utrustning och tillbehör →</span>
+        Materialshoppen <span>Utrustning →</span>
       </button>
       <div className="tc-foot"><LegendsFaq/><button type="button" onClick={start}>Startträning · 25 m →</button></div>
     </>}
@@ -271,10 +274,6 @@ export default function TrainingCenter({player,playingModel=player.model,showPro
         {area.modes.length>1&&<div className="tc-options" role="group" aria-label="Övning">{area.modes.map(m=>
           <button type="button" key={m} aria-pressed={mode===m} onClick={()=>setMode(m)} disabled={pending}>{exercises[m].title}</button>)}</div>}
         <p>{rules.guide}</p>
-        <div className="gear-equipped-grid">
-          <LoadoutButton item={product(area.id+'-'+tier)} label={equipmentName(area,tier,mode)} disabled={pending} onClick={()=>setShop(area.id)}/>
-          <LoadoutButton item={product(extra)} disabled={pending} onClick={()=>setShop(product(extra)?.icon||families.find(f=>f.mode===mode).key)}/>
-        </div>
         <div className="tc-info"><b>{Math.round(rules.speed*100)} % tempo</b>
           {rules.bonus>0?' · Upp till +'+rules.bonus+' % Gainz':' · Grundbelöning'}
           {record>0&&<div>Rekord · {record} / {rules.count*100}</div>}
@@ -287,6 +286,10 @@ export default function TrainingCenter({player,playingModel=player.model,showPro
         <button type="button" className="sc-primary" disabled={pending} onClick={()=>request('round-start')}>
           {pending?'Förbereder…':reward?'Spela · '+reward+' energi →':'Spela fritt →'}</button>
         {!reward&&<small>Du kan slå rekord i fritt spel. Energi och Gainz påverkas inte.</small>}
+        <div className="gear-equipped-grid">
+          <LoadoutButton item={product(area.id+'-'+tier)} label={equipmentName(area,tier,mode)} disabled={pending} onClick={()=>setShop(area.id)}/>
+          <LoadoutButton item={product(extra)} disabled={pending} onClick={()=>setShop(product(extra)?.icon||families.find(f=>f.mode===mode).key)}/>
+        </div>
       </div>
     </div>}
     {live&&!pending&&!error&&(academy?

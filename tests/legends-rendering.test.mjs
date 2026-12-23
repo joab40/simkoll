@@ -8,6 +8,25 @@ import { spray } from '../src/legends-arena/water.js'
 import { studio, swimmers } from '../src/legends-arena/race.js'
 import { skeleton } from '../src/legends-arena/skeleton.js'
 import { makeAthlete } from '../src/legends-arena/athlete.js'
+import { sceneScale } from '../src/legends-graphics/resolution.js'
+
+test('small training, pool and avatar previews use fewer pixels without changing the drawing coordinates',()=>{
+  assert.equal(sceneScale(96,600,3),1)
+  assert.equal(sceneScale(296,600,3),1)
+  assert.equal(sceneScale(360,600,3),1.25)
+  assert.equal(sceneScale(360,800,3),1)
+  assert.equal(sceneScale(215,600,3),1)
+  assert.equal(sceneScale(0,600),2)
+  assert.equal(sceneScale(720,600,1),2)
+  for(const [width,height] of [[600,296],[800,420],[424,600],[260,600]]){
+    for(const size of [80,170,290,320,375,430,480,512,600,800]){
+      const ratio=sceneScale(size,width,3)
+      assert.ok(ratio>=1 && ratio<=2)
+      assert.ok(Number.isInteger(width*ratio) && Number.isInteger(height*ratio))
+      assert.ok(width*ratio>=2*Math.min(width,size))
+    }
+  }
+})
 
 function viewport(t){
   const canvas=Object.assign(new EventTarget(),{clientWidth:320,clientHeight:180})

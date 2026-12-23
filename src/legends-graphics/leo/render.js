@@ -5,7 +5,7 @@ import { headCrop, headMask } from '../team/head.js'
 import { styleHair } from '../team/hair.js'
 import { drawLeoGoggles, drawLeoHeadgear, leoHairMask } from './headgear.js'
 import { createJersey } from './fabric.js'
-import { kitFor } from '../../../shared/legends-outfit.js'
+import { clubColors, kitFor } from '../../../shared/legends-outfit.js'
 import { presets } from '../../../shared/legends-player.js'
 import { poolKit, fin } from '../nova/gear.js'
 import { tools } from '../nova/render.js'
@@ -170,6 +170,7 @@ export function needsMotionPreview(previous,next){
 
 export function teamArtist(image,id) {
   const fit=fittings[id]
+  const [shirt,shorts,trim]=clubColors[id]
   let jersey
   return (canvas,model,view='stage',kit=kitFor(model))=>{
     const ctx=canvas.getContext('2d')
@@ -201,7 +202,9 @@ export function teamArtist(image,id) {
     if(view==='head')ctx.clip(headMask(model))
     if(kit.cap || restyled)ctx.clip(new Path2D(fit.clip))
     if(full&&model.fins)ctx.clip(new Path2D('M0 0H1024V1400H0Z'))
-    const custom=model.design || model.pattern!==preset.pattern || model.color!==preset.color ||
+    // Hats, goggles and accessories are separate layers. Trying them on with
+    // the original colours needs no pixel readback or fabric classification.
+    const custom=kit.pattern!=='plain' || kit.shirt!==shirt || kit.shorts!==shorts || kit.trim!==trim ||
       model.skin!==preset.skin || model.hairColor!==preset.hairColor || model.eyes!==preset.eyes
     if(custom && !jersey)jersey=createJersey(image,id)
     ctx.drawImage(custom?jersey(kit,model):image,0,0)

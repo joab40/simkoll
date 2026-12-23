@@ -70,10 +70,10 @@
 .tc-live { display:grid; width:min(680px,100%); margin:auto; gap:14px; user-select:none; -webkit-user-select:none; }
 .tc-live .tc-details,.tc-result>b { font-size:17px; color:var(--cyan) }
 .tc-live p { text-align:center; font-size:14px }
-.tc-gauge { position:relative; height:22px; background:#2a5379; border-radius:12px; margin:4px 6px }
+.tc-gauge { position:relative; container-type:inline-size; height:22px; background:#2a5379; border-radius:12px; margin:4px 6px }
 .tc-gauge span { position:absolute; top:0;bottom:0; background:#9aec5a; border-radius:6px }
 .tc-gauge span::after { content:''; position:absolute; inset:0 48%; background:white }
-.tc-gauge i { position:absolute; top:-5px;bottom:-5px; border-radius:6px; width:8px; left:0; transform:translateX(-50%); background:var(--gold); box-shadow:0 0 0 2px #152341,0 0 12px #fff }
+.tc-gauge i { position:absolute; inset:-5px auto -5px -4px; will-change:transform; border-radius:6px; width:8px; background:var(--gold); box-shadow:0 0 0 2px #152341,0 0 12px #fff }
 .tc .tc-live .tc-input { min-height:61px; touch-action:none; -webkit-touch-callout:none; font-size:21px }
 .tc .tc-live .tc-input:active { transform:none }
 .tc .tc-result { width:min(465px,100%); text-align:center; margin:0 auto }
@@ -87,7 +87,7 @@
   .tc-card-copy { padding:14px; gap:8px }
   .tc-card-copy>span { font-size:12px }
   .tc-card-copy small { font-size:10px }
-  .tc .tc-top { padding:9px 0 }
+  .tc .tc-top { padding:6px 0 }
   .tc-header { gap:9px }
   .tc-header canvas { width:48px }
   .tc .tc-kit { gap:10px; width:100% }
@@ -98,6 +98,34 @@
   .tc .tc-kit p,.tc .tc-options button,.tc-info { font-size:13px }
   .tc-live .tc-details { font-size:15px }
   .tc .tc-live .tc-input { min-height:64px }
+  .tc .tc-spend button { min-height:44px }
+  .tc-kit .gear-equipped-grid { border-top:1px solid #28547b; padding-top:12px; margin-top:5px }
+}
+@container career (max-width:570px) {
+  .sc-game .tc { gap:10px; padding-bottom:16px }
+  .tc-budget { padding:11px 13px; gap:7px; grid-template-columns:1fr 1fr }
+  .tc-budget b { font-size:clamp(16px,4.7cqw,20px); line-height:1.2 }
+  .tc-budget span { display:none }
+  .tc-budget strong { display:block; font-size:12px; color:#d5efff; text-align:right }
+  .tc-budget .tc-track { margin-top:5px; height:6px }
+  .tc .tc-budget p { font-size:12px }
+  .tc-areas { gap:9px }
+  .tc .tc-card-copy { gap:6px; padding:11px 10px }
+  .tc .tc-card-copy .tc-track { height:6px }
+  .tc .tc-preview {
+    grid-template-columns:40% minmax(0,1fr); align-items:center; gap:5px 12px;
+    background:linear-gradient(115deg,#124971,#07213d); border-radius:16px; border:1px solid #3475a8;
+    padding-right:10px; overflow:hidden;
+  }
+  .tc-preview>canvas { grid-area:1/1/4/2; height:100%; min-height:112px; object-fit:cover; border:0; border-radius:0 }
+  .tc-preview .sc-caption { padding-top:10px; align-self:end }
+  .tc .tc-preview h2 { font-size:clamp(18px,5.25cqw,24px); letter-spacing:-.04em }
+  .tc-preview .tc-skill { align-self:start; font-size:12px; padding-bottom:10px }
+  .tc-preview .tc-skill>div:first-child { gap:1px 5px }
+  .tc-preview .tc-track { height:6px; margin-top:5px }
+  .tc .tc-kit .tc-options button { min-height:46px }
+  .tc .tc-live .tc-details { flex-wrap:nowrap; min-height:2.7em; line-height:1.22 }
+  .tc-live [role=status] { text-align:right }
 }
 @container career (max-width:410px) {
   .tc-card-copy { padding:12px 10px }
@@ -112,8 +140,24 @@
   .tc .tc-areas .tc-card { grid-template-columns:26% minmax(0,1fr) }
   .tc button.gear-open { overflow-wrap:normal }
 }
+@media (max-height:670px) {
+  .tc-live { gap:9px }
+  .tc-live canvas { max-height:36dvh }
+}
 @media (max-height:560px) {
   .tc-live canvas { width:auto; height:34dvh; margin:auto }
   .tc-live { gap:6px }
   .tc .tc-live .tc-input { min-height:46px; padding:6px }
+  @container career (min-width:440px) {
+    .sc-game .tc:has(.tc-live) { gap:8px; padding-bottom:8px }
+    .tc .tc-live {
+      width:100%; grid-template-columns:minmax(0,1.2fr) minmax(200px,1fr); gap:8px clamp(10px,2.4cqw,18px); align-items:center;
+    }
+    .tc-live canvas { grid-area:1/1/6/2; width:100%; height:auto; max-height:calc(100dvh - 138px); object-fit:contain; background:#03172f }
+    .tc-live .tc-details { font-size:14px; gap:6px; flex-wrap:nowrap; min-height:2.4em; line-height:1.2 }
+    .tc-live .tc-details b { text-align:right }
+    .tc-live .tc-details strong { text-wrap:balance }
+    .tc-live p { font-size:12px; line-height:1.26 }
+    .tc .tc-live .tc-input { min-height:54px }
+  }
 }

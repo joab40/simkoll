@@ -1,7 +1,7 @@
 import React, { useId } from 'react'
 
 // Small vector illustrations double as inventory icons and full-size previews.
-export default function GearArt({item}){
+function GearArt({item}){
   const key=useId().replace(/:/g,'')
   const paint='url(#'+key+'paint)',metal='url(#'+key+'metal)',lens='url(#'+key+'lens)'
   const color=item.color, night='#122747', ink='#020d25', white='#f4fdff'
@@ -108,3 +108,5 @@ export default function GearArt({item}){
     <g stroke={ink} strokeWidth="3.4" strokeLinejoin="round" strokeLinecap="round">{shape()}</g>
   </svg>
 }
+
+export default React.memo(GearArt)

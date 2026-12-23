@@ -7,6 +7,7 @@ import { baseBuild, novaBuild, programs, programBuild } from './legends-graphics
 import { face, torso } from './legends-wardrobe.jsx'
 import { gameFrame, useMotionArtist } from './legends-motion.js'
 import { clips } from './legends-graphics/animation/motion.js'
+import { sceneScale } from './legends-graphics/resolution.js'
 import { Illustration } from './legends-illustration.jsx'
 import './legends-studio-figures.css'
 
@@ -135,8 +136,20 @@ function MovingFigure({model,view,studio}){
     }
     const draw=()=>actor?actor(canvas,{id,time:clock.time,build,view,growth}):paint(canvas,action.id,clock.time,{model,build,view})
     if(moving)canvas.dataset.art=actor?'illustrated-motion':'fallback'
+    // Scale only the final stage. Keep the high-resolution character textures
+    // and current pose when the player rotates the phone or changes the view.
+    const resize=()=>{
+      const ratio=sceneScale(canvas.clientHeight,height/2,2)/2
+      if(canvas.height===height*ratio)return false
+      canvas.width=width*ratio
+      canvas.height=height*ratio
+      return true
+    }
+    const sizeObserver=moving?new ResizeObserver(()=>{if(resize())draw()}):null
+    if(sizeObserver)resize()
+    sizeObserver?.observe(canvas)
     draw()
-    if(!running)return
+    if(!running)return ()=>sizeObserver?.disconnect()
     let frame,then
     const duration=clips[id].seconds*1000+(team?model.avatar*330:0)
     function tick(now){
@@ -154,7 +167,7 @@ function MovingFigure({model,view,studio}){
       if(entry.isIntersecting)frame=requestAnimationFrame(tick)
     })
     observer.observe(canvas)
-    return ()=>{observer.disconnect();cancelAnimationFrame(frame)}
-  },[action,id,build,model,paint,running,view,moving,actor,growth])
+    return ()=>{sizeObserver?.disconnect();observer.disconnect();cancelAnimationFrame(frame)}
+  },[action,id,build,model,paint,running,view,moving,actor,growth,width,height])
   return <canvas aria-hidden="true" ref={ref} width={width} height={height} data-motion={action.id}/>
 }

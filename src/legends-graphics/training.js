@@ -4,12 +4,14 @@ import { novaArtist } from './nova/render.js'
 import { capColor } from './caps.js'
 import { drawLimb } from './limb.js'
 import { gameDimensions, scaleAt } from './proportions.js'
+import { sceneScale } from './resolution.js'
 
 // Render scenery and the player's portrait once per station. The moving parts
 // use joint coordinates so the feet, hands, bar and rope stay in contact.
 export function trainingArtist(canvas,model,mode,tier,accessory) {
   const dimensions=gameDimensions(model)
-  const scale=2, w=600,h=296
+  const w=600,h=296
+  const scale=sceneScale(canvas.clientWidth,w,window.devicePixelRatio)
   canvas.width=w*scale
   canvas.height=h*scale
   const back=document.createElement('canvas'),head=document.createElement('canvas')

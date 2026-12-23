@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useMemo, useState } from 'react'
 import { exercises } from '../shared/legends-training.js'
 import { catalog, families, stations, product, level, stationGainz, availability, bestOwned, effectText } from '../shared/legends-shop.js'
 import { wearable, wearProduct } from '../shared/legends-outfit.js'
@@ -7,7 +7,7 @@ import GearArt from './legends-shop-art.jsx'
 import './legends-shop.css'
 
 const shortNames = {
-  swim:'Glasögon',cap:'Mössa',suit:'Dräkt',watch:'Klocka',wraps:'Lindor',straps:'Remmar',
+  swim:'Glasögon',cap:'Mössa',suit:'Dräkt',watch:'Klocka',strength:'Vikter',shoes:'Lyftskor',wraps:'Lindor',straps:'Remmar',
   belt:'Bälte',grips:'Handtag',sneakers:'Skor',mat:'Matta',band:'Pulsband',
 }
 function defaultProduct(center,family){
@@ -63,7 +63,7 @@ export default function Shop({initial,center,send,pending,train,player,openStudi
   const inventory=families.filter(f=>f.area===area)
   const mode=item.mode||area.modes[0]
   const current=product(center.extras[mode])
-  const preview=wearable(item) && wearProduct(player.model,item)
+  const preview=useMemo(()=>wearable(item) && wearProduct(player.model,item),[player.model,item])
   const equip=owned&&!active
   const selectable=!pending&&!missing&&!short&&(!active||item.mode)
   function select(next,choice=defaultProduct(center,next)){
@@ -90,8 +90,8 @@ export default function Shop({initial,center,send,pending,train,player,openStudi
       'Styr tempot och bonusen i Vändningsjakten.'
   return <div className="gear-shop" style={{'--gear':item.color}}>
     <div className="gear-heading">
-      <h2>Materialshoppen <small>2.0</small></h2>
-      <span>{center.owned.length} av {catalog.filter(x=>x.cost).length} i samlingen</span>
+      <h2>Materialshoppen</h2>
+      <span>{center.owned.length} av {catalog.filter(x=>x.cost).length} <span>i samlingen</span></span>
     </div>
     <div className="gear-tabs" role="group" aria-label="Träningsområde">
       {stations.map(a=><button type="button" key={a.id} aria-pressed={a===area} disabled={pending}
@@ -119,7 +119,9 @@ export default function Shop({initial,center,send,pending,train,player,openStudi
         {family.items.map(entry=>{
           const status=availability(center,entry)
           return <button key={entry.id} type="button" aria-pressed={item===entry} disabled={pending}
-            onClick={()=>select(family,entry)} style={{'--hue':entry.color}} aria-label={entry.name}>
+            onClick={()=>select(family,entry)} style={{'--hue':entry.color}}
+            aria-label={entry.name+', '+(status.active?'vald':status.owned?'ägs':
+              (status.missing?'kräver nivå '+entry.level+', ':'')+(status.price?status.price+' mynt':'gratis'))}>
             <GearArt item={entry}/>
             <span>{entry.label}<small>{status.active?'Vald':status.owned?'Äger':status.missing?'Nivå '+entry.level:'Upplåst'}</small></span>
             <b>{status.owned?'✓':status.price?status.price+' S':'Gratis'}</b>
@@ -138,7 +140,7 @@ export default function Shop({initial,center,send,pending,train,player,openStudi
         </div>
         <div className="gear-description">
           <div className="sc-caption">{item.mode?'Tillbehör · '+exercises[mode].title:'Grundutrustning · '+area.name}</div>
-          <h3>{item.name}</h3>
+          <h3 aria-live="polite">{item.name}</h3>
           <GearEffects item={item} compare={compare}/>
           <p>{note}</p>
           {preview && <small>{active?'Ändra stilen fritt i Avatarstudion.':'Din avatar får stilen när du väljer modellen.'}</small>}
