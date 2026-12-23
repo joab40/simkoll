@@ -26,7 +26,21 @@ Rekordskuggan och spelaren använder samma figur med olika tidsförlopp.
 Beräkningarna för Startakademin ligger i `shared/legends-academy.js` och
 testas med `node --test tests/legends-academy.test.mjs`.
 
-## Avatarstudio och Nova i tränarvyn
+## Grafikstudio i tränarvyn
+
+I `legends-graphics-studio.jsx` finns ingångarna till Avatarstudio,
+Animationsstudio, Utvecklingsstudio, Arenastudio och Grafiklabbet.
+Översikten använder spelets grundfigurer. David och Leo är bildreferenser
+för alla fem. `references.js` anger visningsordningen och väljer den andra
+referensen om båda platserna annars skulle visa samma figur.
+
+I rörelse öppnar Animationsstudion med översiktens grundfigurer och utsnitt.
+När Animationsstudion öppnas direkt använder den tränarens lokala lag.
+Både jämförelsen i par och Alla fem delar bildruta, hastighet och träningsprofil.
+Grafiklabbet samlar prototyperna för Nova, Leo och David. Varje prototyp
+laddas först när den öppnas och dess val stannar i förhandsvisningen.
+
+## Avatarstudio och Nova i Grafiklabbet
 
 Avatarstudion laddar illustrationerna via `legends-illustration.jsx`. Nova,
 Ren, Lia, Leo och David har samma sparade id:n som i `shared/legends-player.js`.
@@ -43,7 +57,7 @@ begränsade vikter för konturerna. Träningsvalen sparas aldrig på kontot.
 I den äldre prototypen beräknar `nova/motion.js` en pose från rörelsens id och en tid mellan 0 och 1.
 Dräkt och axlar använder samma koordinater. I streamline följer händerna
 axelbredden och möts ovanför huvudet. `render.js` styr hur händer,
-armar och kläder överlappar. Samma renderer används i Nova · Prototyp
+armar och kläder överlappar. Samma renderer används för Nova i Grafiklabbet
 för jämförelsen med den äldre pixelgrafiken.
 
 `face.js` ritar ansiktsdragen och styr ögonlock och leenden. I `hair.js`
@@ -82,9 +96,9 @@ provning kontrolleras båda versionerna och allt sparas i samma skrivning.
 
 ## Leo i tränarvyn
 
-Leo · Prototyp visar en stillastående, illustrerad grundpose. Utrustningen och ångrahistoriken finns
-bara i den öppna förhandsvisningen. Jämförelsen använder Avatarstudions
-grundfigur och det ordinarie omslaget utan att läsa någons sparade lag.
+Leo i Grafiklabbet visar en stillastående, illustrerad grundpose. Utrustningen och ångrahistoriken finns
+bara i den öppna förhandsvisningen. Jämförelsen använder tidigare grafik
+och det ordinarie omslaget utan att läsa någons sparade lag.
 
 * `leo/kit.js` beskriver de oberoende valen. Mössor och glasögon använder
   befintliga id:n. Prototypens egna val sparas bara i minnet.
@@ -147,9 +161,9 @@ En ny karriär efter en nollställning får egen historik.
 Kör `node --test tests/legends-{development,progress,player}.test.mjs`
 för att kontrollera tillväxt, träningsmix, historik och kontogränser.
 
-Animationsstudion läser en kopia av tränarens lokala lag när den öppnas.
-Ändringarna stannar i förhandsvisningen. Jämför kan visa grundbilden med
-vald utrustning, spelets utsnitt eller alla fem i samma bildruta. Leo har
+Ändringarna i Animationsstudion stannar i förhandsvisningen. Jämför kan
+visa en referens, grundbilden med vald utrustning, spelets utsnitt eller
+alla fem i samma bildruta. Leo har
 även ett utsnitt från `public/swim-legends-studio.jpg` (1500 × 750).
 Kontrollera konturen i `coverLeo` om omslaget ändras.
 

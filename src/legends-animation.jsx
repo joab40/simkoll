@@ -4,9 +4,10 @@ import { baseBuild, programs, programBuild } from './legends-graphics/nova/build
 import { defaultSize, options } from '../shared/legends-player.js'
 import { customize, kitFor } from '../shared/legends-outfit.js'
 import { loadTeam } from './legends-wardrobe.jsx'
-import { order, squads, Swimmers, SymbolIcon } from './legends-motion-ui.jsx'
+import { squads, Swimmers, SymbolIcon } from './legends-motion-ui.jsx'
 import { gameFrame, useMotionArtist } from './legends-motion.js'
 import { clips, fps } from './legends-graphics/animation/motion.js'
+import { references, matchReference, lineupOrder } from './legends-graphics/references.js'
 
 // Extra lanes subscribe to the player's clock. Joining a paused comparison
 // paints the current frame immediately, even when the image decodes later.
@@ -101,6 +102,8 @@ function Player({id,artist,model,members,build,compare,zoom,rig,playing,setPlayi
   const name=options.avatar[model.avatar]
   const game=compare && source==='game'
   const team=compare && source==='team'
+  const pair=compare && references.includes(source)
+  const lineup=team || pair
   const [clock]=useState(()=>({time:0,lanes:new Map()}))
   const canvas=useRef(null), reference=useRef(null)
   const seek=useRef(null)
@@ -121,7 +124,7 @@ function Player({id,artist,model,members,build,compare,zoom,rig,playing,setPlayi
       if(frame===drawn)return
       drawn=frame
       const time=frame/frames
-      artist(canvas.current,{id,build,time,zoom,rig,lineup:team})
+      artist(canvas.current,{id,build,time,zoom,rig,lineup})
       clock.time=time
       for(const draw of clock.lanes.values())draw(time)
       if(game)artist(reference.current,{id,time,build,view:'stage'})
@@ -142,7 +145,7 @@ function Player({id,artist,model,members,build,compare,zoom,rig,playing,setPlayi
       if(game){
         reference.current.width=gameFrame[0]
         reference.current.height=gameFrame[1]
-      }else if(compare && !team){
+      }else if(compare && !lineup){
         artist(reference.current,{id,time:0,build,reference:true,cover:source==='cover' && cover,zoom:zoom===3?0:zoom})
       }
       drawn=undefined
@@ -177,13 +180,15 @@ function Player({id,artist,model,members,build,compare,zoom,rig,playing,setPlayi
       cancelAnimationFrame(token)
       observer.disconnect()
     }
-  },[artist,id,frames,build,compare,zoom,rig,running,speed,setPlaying,cover,source,game,team,clock])
+  },[artist,id,frames,build,compare,zoom,rig,running,speed,setPlaying,cover,source,game,lineup,clock])
 
   function step(delta){
     seek.current?.((Math.floor(head.current)+frames+delta)%frames)
   }
   return <div className="motion-player">
     {compare && <div className="motion-reference" role="group" aria-label="Jämförelse">
+      {references.filter(i=>i!==model.avatar).map(i=><button type="button" key={i}
+        aria-pressed={source===i} onClick={()=>setSource(i)}>{options.avatar[i]}</button>)}
       <button type="button" aria-pressed={source==='base'} onClick={()=>setSource('base')}>Grundbild</button>
       <button type="button" aria-pressed={game} onClick={()=>setSource('game')}>Spelvy</button>
       <button type="button" aria-pressed={team} onClick={()=>setSource('team')}>Alla fem</button>
@@ -194,8 +199,8 @@ function Player({id,artist,model,members,build,compare,zoom,rig,playing,setPlayi
       {!artist && <div className="motion-loading" role="status">{artist===false?<>{name} kunde inte laddas.
         <button type="button" onClick={retry}>Försök igen</button></>:'Hämtar '+name+'…'}</div>}
       {!compare && !zoom && <div className="leo-name"><h2>{name}</h2><span>{squads[model.avatar]}</span></div>}
-      {team?<div className="motion-team" data-id={id} data-zoom={zoom}>
-        {order.map(i=><Lane key={i} active={i===model.avatar} model={members[i]}
+      {lineup?<div className={team?'motion-team':'motion-pair'} data-id={id} data-zoom={zoom}>
+        {(team?lineupOrder:[source,model.avatar]).map(i=><Lane key={i} active={i===model.avatar} model={members[i]}
           {...{canvas,clock,id,zoom,build,rig}}/>)}
       </div>:<>
       {compare && <div className="motion-view" data-game={game}>
@@ -229,21 +234,23 @@ function Player({id,artist,model,members,build,compare,zoom,rig,playing,setPlayi
   </div>
 }
 
-export default function AnimationStudio({accountId}){
-  const [original]=useState(()=>loadTeam(accountId?'simkoll-legends-avatar-v1-'+accountId:null).members)
+export default function AnimationStudio({accountId,comparison}){
+  // The gallery shows the original artwork. The regular editor opens the
+  // coach's local outfits, which may have different clothing and proportions.
+  const [original]=useState(()=>loadTeam(accountId&&!comparison?'simkoll-legends-avatar-v1-'+accountId:null).members)
   const [members,setMembers]=useState(original)
-  const [selected,select]=useState(4)
+  const [selected,select]=useState(comparison?.selected??4)
   const model=members[selected]
   const update=value=>setMembers(all=>all.map((item,i)=>i===selected?value:item))
   const [artist,retry]=useMotionArtist(model)
   const [playing,setPlaying]=useState(()=>!window.matchMedia('(prefers-reduced-motion: reduce)').matches)
   const [speed,setSpeed]=useState(1)
   const [id,setId]=useState('idle')
-  const [zoom,setZoom]=useState(0)
+  const [zoom,setZoom]=useState(comparison?.view==='face'?2:comparison?.view==='half'?1:0)
   const [rig,setRig]=useState(false)
-  const [compare,setCompare]=useState(false)
+  const [compare,setCompare]=useState(Boolean(comparison))
   const [cover,setCover]=useState(null)
-  const [source,setSource]=useState('base')
+  const [source,setSource]=useState(comparison?.view==='team'?'team':comparison?.reference??'base')
   const [tab,setTab]=useState(0)
   const [program,setProgram]=useState('base')
   const [amount,setAmount]=useState(800)
@@ -266,6 +273,7 @@ export default function AnimationStudio({accountId}){
     </div>
     <Swimmers {...{members,selected}} select={i=>{
       if(i!==1 && source==='cover')setSource('base')
+      if(i===source)setSource(matchReference(source,i))
       select(i)
     }}/>
     <div className="motion-grid">

@@ -5,10 +5,22 @@ import { proportions, fitSwimmer, gameDimensions, scaleAt } from '../src/legends
 import { clips, fps, poseAt, rigs } from '../src/legends-graphics/animation/motion.js'
 import { baseBuild, programBuild, programs } from '../src/legends-graphics/nova/build.js'
 import { materials } from '../src/legends-graphics/nova/materials.js'
+import { lineupOrder, references, matchReference } from '../src/legends-graphics/references.js'
 
 const builds=[baseBuild,...Object.keys(programs).map(id=>programBuild(id,1200))]
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,(a.z??0)-(b.z??0))
 const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-6,`${a} != ${b}`)
+
+test('The graphics studio keeps a distinct Leo or David reference for every swimmer',()=>{
+  assert.deepEqual(references.map(id=>options.avatar[id]),['David','Leo'])
+  assert.deepEqual([...lineupOrder].sort(),presets.map(p=>p.avatar))
+  for(const reference of references)for(const id of lineupOrder){
+    const other=matchReference(reference,id)
+    assert.ok(references.includes(other))
+    assert.notEqual(other,id)
+    if(id!==reference)assert.equal(other,reference)
+  }
+})
 
 test('All five clips have the same continuous start and finish, with deterministic seeking',()=>{
   assert.equal(fps,60)

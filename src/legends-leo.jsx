@@ -36,12 +36,12 @@ function StudioLeo() {
     novaArtist()(ref.current,'idle',0,{model:{...initial,...presets[1]},view:'stage'})
   },[])
   return <div className="leo-pose"><canvas className="leo-old" ref={ref} width="1272" height="1800"
-    role="img" aria-label="Leo i Avatarstudions grundform" /></div>
+    role="img" aria-label="Leo med tidigare grafik" /></div>
 }
 
 const leo = {
   name:'Leo', subtitle:<><i/>Finland</>, image:illustration, artist:leoArtist,
-  original, randomKit, groups, references:{cover:'Omslag',studio:'Avatarstudio'},
+  original, randomKit, groups, references:{cover:'Omslag',studio:'Tidigare grafik'},
 }
 
 const cover = '/swim-legends-studio.jpg'

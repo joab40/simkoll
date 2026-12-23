@@ -8,17 +8,11 @@ import { apiRequest } from './api-request.js'
 import { LegendsInviteCard, LegendsPreview, legendsUrl, sendLegends } from './swim-legends.jsx'
 import LegendsInfo from './legends-info.jsx'
 
-const LegendsAvatar = deferredPanel(() => import('./legends-avatar.jsx'), 'Hämtar avatarstudion…')
-const LeoPrototype = deferredPanel(() => import('./legends-leo.jsx'), 'Hämtar Leo…')
-const DavidPrototype = deferredPanel(() => import('./legends-david.jsx'), 'Hämtar David…')
-const AnimationStudio = deferredPanel(() => import('./legends-animation.jsx'), 'Hämtar Animationsstudion…')
-const DevelopmentStudio = deferredPanel(() => import('./legends-development.jsx'), 'Hämtar Utvecklingsstudion…')
+const GraphicsStudio = deferredPanel(() => import('./legends-graphics-studio.jsx'), 'Hämtar Grafikstudion…')
 const BalanceStudio = deferredPanel(() => import('./legends-balance.jsx'), 'Hämtar Balansstudion…')
-const ArenaStudio = deferredPanel(() => import('./legends-arena.jsx'), 'Hämtar Arenastudion…')
 const Championships = deferredPanel(() => import('./legends-km.jsx'), 'Hämtar Tävlingscentralen…')
 const ClubBuilder = deferredPanel(() => import('./legends-club.jsx'), 'Hämtar lagbyggaren…')
 const PlayerDesk = deferredPanel(() => import('./legends-players.jsx'), 'Hämtar spelare och lag…')
-const NovaPrototype = deferredPanel(() => import('./legends-nova.jsx'), 'Hämtar Nova…')
 
 async function compress(file) {
   if (!file.type.startsWith('image/') || file.size > 20000000) throw new Error('Välj en bild på högst 20 MB.')
@@ -366,13 +360,13 @@ export default function SwimLegendsCoach({ code, groups, profiles = [], setting,
   const [destination,setDestination]=useState({})
   function navigate(id,options={}){
     if(['club','km'].includes(view)&&id!==view&&clubGuard.current?.()===false)return
-    if(id==='studio')setVisited(true)
+    if(id==='graphics')setGraphicsVisited(true)
     setDestination(options)
     setView(id)
   }
   const [balanceDraft, setBalanceDraft] = useState(null)
   const clubGuard=useRef(null)
-  const [visited, setVisited] = useState(false)
+  const [graphicsVisited, setGraphicsVisited] = useState(false)
   const [saved, setSaved] = useState(null)
   const [beta, setBeta] = useState({})
   const [draft, setDraft] = useState(example)
@@ -453,10 +447,10 @@ export default function SwimLegendsCoach({ code, groups, profiles = [], setting,
     : 'Endast tränarvy'
   return <section className="legends-coach">
     <div className="coach-module-heading period-heading"><div><CoachTitle moduleKey="legends" /></div>
-      {['info','nova','leo','david','animation','development','balance','arena'].includes(view) ? <b>Endast tränarvy</b> : saved && <b>{view !== 'poll' ? betaStatus : saved.published ? 'Publicerad' : 'Dold för simmarna'}</b>}
+      {['info','graphics','balance'].includes(view) ? <b>Endast tränarvy</b> : saved && <b>{view !== 'poll' ? betaStatus : saved.published ? 'Publicerad' : 'Dold för simmarna'}</b>}
     </div>
     <div className="sl-mode" role="group" aria-label="Välj vy i Swim Legends">
-      {Object.entries({poll:'Omröstning', info:'Info', players:'Spelare & lag', club:'Lagbyggaren', km:'Tävlingar', arena:'Arenastudio', studio:'Avatarstudio', animation:'Animationsstudio', development:'Utvecklingsstudio', balance:'Balansstudio', nova:'Nova · Prototyp', leo:'Leo · Prototyp', david:'David · Prototyp', game:'Swim Legends Test', settings:'Inställningar'}).map(([id,label]) =>
+      {Object.entries({poll:'Omröstning', info:'Info', players:'Spelare & lag', club:'Lagbyggaren', km:'Tävlingar', graphics:'Grafikstudio', balance:'Balansstudio', game:'Swim Legends Test', settings:'Inställningar'}).map(([id,label]) =>
         <button key={id} type="button" aria-pressed={view===id} onClick={()=>navigate(id)}>{label}</button>)}
     </div>
     {view==='info' && <LegendsInfo />}
@@ -464,16 +458,9 @@ export default function SwimLegendsCoach({ code, groups, profiles = [], setting,
       {saved ? <BetaSettings visible={view === 'settings'} code={code} eligible={eligible} profiles={profiles} setting={setting} saved={beta} onSaved={setBeta} disabled={Boolean(busy)} /> :
         <p role="status">{busy || error} {!busy && <button type="button" className="text-button" onClick={() => load()}>Försök igen</button>}</p>}
     </div>
-    {visited && <div hidden={view!=='studio'}>
-      <LegendsAvatar key={accountId} accountId={accountId} visible={view==='studio'} />
-    </div>}
-    {view==='nova' && <NovaPrototype key={accountId} accountId={accountId} />}
-    {view==='leo' && <LeoPrototype />}
-    {view==='david' && <DavidPrototype />}
-    {view==='animation' && <AnimationStudio key={accountId} accountId={accountId} />}
-    {view==='development' && <DevelopmentStudio key={accountId} accountId={accountId} />}
+    {graphicsVisited && <GraphicsStudio key={accountId} accountId={accountId} visible={view==='graphics'}
+      destination={destination} onNavigate={setDestination}/>}
     {view==='balance' && <BalanceStudio draft={balanceDraft} onChange={setBalanceDraft} />}
-    {view==='arena' && <ArenaStudio />}
     {view==='players' && (saved?<PlayerDesk key={accountId} code={code} groups={clubGroups} profiles={profiles} navigate={navigate}/>:
       <p role="status">{busy||error} {!busy&&<button type="button" className="text-button" onClick={()=>load()}>Försök igen</button>}</p>)}
     {view==='km' && <Championships key={accountId} coach guard={clubGuard} code={code} profiles={profiles} seriesOnly={destination.series}/>}

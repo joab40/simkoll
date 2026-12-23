@@ -113,12 +113,15 @@
 .motion-view[data-game=true] canvas { object-fit:contain; }
 .motion-reference {
   display:flex;
+  flex-wrap:wrap;
   justify-content:center;
   gap:5px;
   padding:7px;
   background:#091e37;
 }
-.motion-reference button { font-size:12px; min-height:32px; padding:4px 9px; }
+.leo .motion-reference button { font-size:13px; min-height:40px; padding:5px 10px; }
+.motion-pair { display:flex; flex:1; min-width:0; }
+.motion-pair .motion-lane button { position:absolute; inset:50% auto auto 50%; transform:translate(-50%,-50%); }
 .motion-reference button[aria-pressed=false] { background:none; border-color:transparent; }
 .motion-view span {
   position:absolute;
@@ -299,7 +302,7 @@
   .motion-list button:last-child { gap:9px; }
   .motion-list button:last-child span { display:flex; align-items:center; gap:7px; }
   .motion-list button:last-child small { margin:0; font-size:11px; }
-  .motion-reference button { min-width:22%; }
+  .leo .motion-reference button { flex:1 1 28%; }
   .motion-top { flex-wrap:nowrap; padding:10px; }
   .motion-top button { flex-direction:column; gap:3px; padding:5px 6px; font-size:11px; }
   .motion-brand h2 { font-size:clamp(16px,5.4cqw,22px); }
@@ -314,7 +317,7 @@
   .motion-bar [aria-label="Uppspelning"] button { min-width:35px; }
   .motion-tabs button,.motion-camera button { font-size:13px; padding-inline:2px; }
   .motion-sidebar { padding:10px; }
-  .motion-reference button { padding:3px 4px; font-size:11px; min-height:28px; }
+  .leo .motion-reference button { padding:3px 4px; font-size:12px; }
   .motion-stage[data-compare=true] canvas { top:13%; height:86%; }
   .motion-view span { font-size:11px; padding:4px 7px; }
 }

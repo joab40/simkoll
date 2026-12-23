@@ -18,6 +18,15 @@ const settings={title:'KM',venue:'Himlabadet',meet_date:'2026-12-23',pool:25,lan
 const configure=(overrides={},publish=true)=>kmSettings({...settings,...overrides},['junior'],people,publish)
 const normal=()=>.5
 
+test('Swapping the five base illustrations preserves reaction, splits and finish under identical conditions',()=>{
+  const swimmer={...people[0],skills:{power:63,start:51,technique:34,turn:40}}
+  for(const pool of [25,50])for(const e of eventChoices(pool).filter(event=>!event.relay)){
+    const race=preset=>swimRace(e,pool,[{...swimmer,model:{...initial,...preset,favoriteStroke:'freestyle'}}],normal)
+    const baseline=race(presets[0])
+    for(const preset of presets.slice(1))assert.deepEqual(race(preset),baseline)
+  }
+})
+
 test('KM accepts only compatible events, club members and unique complete relay lineups',()=>{
   assert.equal(configure({events:[]},false).status,'draft')
   for(const bad of [{pool:20},{lanes:5},{group_ids:['youth']},{meet_date:'2026-02-29'},{events:[]},

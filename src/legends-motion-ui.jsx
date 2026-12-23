@@ -1,11 +1,12 @@
 import React from 'react'
 import { options } from '../shared/legends-player.js'
 import { Illustration } from './legends-illustration.jsx'
+import { lineupOrder as order } from './legends-graphics/references.js'
 import './legends-leo.css'
 import './legends-animation.css'
 
 export const squads=['Sverige','Finland','Brasilien','Japan','Sundsvall']
-export const order=[4,1,0,3,2]
+export { order }
 
 export function Swimmers({members,selected,select}){
   return <div className="motion-roster" role="group" aria-label="Välj simmare">

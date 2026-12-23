@@ -339,7 +339,7 @@
    follow the wardrobe instead of making every edit start below the fold. */
 @media (max-width:760px) {
   /* overflow-x:hidden on either ancestor would trap position:sticky. */
-  :is(body,.coach-shell):has(.legends-coach > :not([hidden]) > .sl-studio[data-wide=false]),
+  :is(body,.coach-shell):has(.legends-coach :not([hidden]) > .sl-studio[data-wide=false]),
   :is(body,.coach-shell):has(.legends-coach .sc-studio) { overflow-x:clip; }
 }
 @container (max-width:560px) {
