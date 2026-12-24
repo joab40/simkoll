@@ -182,7 +182,7 @@ function laneActor(scene,p,pool,mobile){
   }
 }
 
-export function buildScene(canvas,onChange,race,markers){
+export function buildScene(canvas,onChange,race,markers,guides){
   const {swimmers}=race
   const mobile=mobileArena()
   const resolution=arenaResolution(mobile,race.review)
@@ -238,6 +238,7 @@ export function buildScene(canvas,onChange,race,markers){
       actors.forEach((draw,i)=>draw(times[i],height,poses[i],frustum))
       rigging(camera)
       water.render(renderer,scene,camera,time,poses)
+      guides?.current?.(camera,time,view)
       markers.forEach((el,i)=>{
         if(!el)return
         el.hidden=!show

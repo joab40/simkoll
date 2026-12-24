@@ -1,0 +1,5 @@
+.ar-guides,.ar-guides svg {position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.ar-guides svg {filter:drop-shadow(0 1px 2px #001c42)}
+.ar-guides path {stroke:var(--guide);stroke-width:3px;stroke-linecap:round;opacity:.87}
+.ar-guides b {position:absolute;transform:translate(-50%,-50%);background:var(--guide);color:#00142c;
+  box-shadow:0 1px 5px #04204385;border-radius:4px;padding:.18em .46em;font:bold clamp(10px,1.3cqw,16px)/1.1 system-ui}

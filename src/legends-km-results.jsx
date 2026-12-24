@@ -17,6 +17,12 @@ const Arena=deferredPanel(()=>import('./legends-arena.jsx'),'Hämtar tävlingsar
 
 const StartingTeams=deferredPanel(()=>import('./legends-relay-intro.jsx'),'Hämtar lagen…')
 
+export function arenaHeat(meet,heat,lanes,preferred){
+  const partial=lanes.length<heat.entries.filter(e=>e.total).length
+  return {lanes,event:meet.events[heat.event],techniques:heat.techniques,pool:meet.pool,laneCount:meet.lanes,
+    round:label(heat),partial,preferred,meetId:meet.id,meetDate:meet.meet_date,group:meet.group_ids[0],heatIndex:meet.heats.indexOf(heat)}
+}
+
 export function ArenaReplay({meet,event,heat,people,me,lanes=replayLanes(meet,event,heat,people)}){
   const [open,setOpen]=useState(false)
   if(!heat.done&&!event.relay)return null
@@ -37,7 +43,7 @@ export function ArenaReplay({meet,event,heat,people,me,lanes=replayLanes(meet,ev
     {visibilityNote}
     {open&&createPortal(<ChatReadDialog title={meet.title} eyebrow={(heat.done?'Repris':'Startfält')+' · '+eventLabel(event)+' · '+round}
       className="km-arena-dialog" onClose={()=>setOpen(false)} closeLabel={heat.done?'Stäng reprisen':'Stäng lagpresentationen'}>
-      {heat.done?<Arena heat={{lanes,event,techniques:heat.techniques,pool:meet.pool,laneCount:meet.lanes,round,partial,preferred,meetId:meet.id,heatIndex:meet.heats.indexOf(heat)}}/>:
+      {heat.done?<Arena heat={arenaHeat(meet,heat,lanes,preferred)}/>:
         <StartingTeams teams={teams} preferred={preferred}/>}
     </ChatReadDialog>,document.body)}
   </>
@@ -147,12 +153,15 @@ function Results({people,me,meet,event,rows,done,overall=false,qualifying=false,
   </div>
 }
 
-function replayLanes(meet,event,heat,people){
+export function replayLanes(meet,event,heat,people){
   const strokes=lengthsFor(event,meet.pool)
   return heat.entries.filter(row=>row.total&&members(event,row).every(id=>people.has(id))).map(row=>{
     const ids=members(event,row)
     const swimmers=strokes.map((_,i)=>people.get(ids[Math.floor(i*meet.pool/event.distance)]))
-    return {...row,swimmers,techniques:heat.techniques||{},pool:meet.pool,strokes,title:row.lane+' · '+entryName(event,people,row)}
+    const previous=event.relay?[]:meet.heats.slice(0,meet.heats.indexOf(heat))
+      .filter(h=>h.done&&h.event===heat.event).flatMap(h=>h.entries)
+      .filter(r=>r.id===row.id&&r.total).map(r=>r.total)
+    return {...row,best:previous.length?Math.min(...previous):null,swimmers,techniques:heat.techniques||{},pool:meet.pool,strokes,title:row.lane+' · '+entryName(event,people,row)}
   })
 }
 

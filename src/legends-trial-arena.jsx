@@ -1,9 +1,11 @@
-import React,{useEffect,useLayoutEffect,useRef,useState} from 'react'
+import React,{useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react'
 import { useComparisonClock,useComparisonFigure } from './legends-comparison.js'
+import { Guides } from './legends-arena/guides.jsx'
+import { laneTrack } from './legends-arena/telemetry.js'
 import { buildScene } from './legends-arena/scene.js'
 import { mountViewport } from './legends-arena/viewport.js'
-import { phaseAt, lengthAt } from './legends-arena/race.js'
-import { trialRace } from './legends-arena/trial.js'
+import { phaseAt, lengthAt, raceFromHeat } from './legends-arena/race.js'
+import { trialRace, trialHeat } from './legends-arena/trial.js'
 import { eventLabel, kmTime } from '../shared/legends-km-engine.js'
 import './legends-arena.css'
 
@@ -20,6 +22,16 @@ function LaneIntroduction({person}){
 export default function TrialArena({attempt,person,complete,leave}){
   const [game]=useState(()=>trialRace(attempt,person))
   const {me,race,opening}=game
+  const guides=useRef(null)
+  const [pb,setPB]=useState(true)
+  const lines=useMemo(()=>{
+    if(!pb||!attempt.ghost)return []
+    // In a tour final the adjacent lanes are occupied by opponents.
+    // Read the PB clock without introducing a fifth athlete in the scene.
+    const ghost=race.swimmers.find(p=>p.ghost)??raceFromHeat(
+      trialHeat(attempt.event,attempt.pool,person,attempt.ghost)).swimmers[0]
+    return [{id:'PB',color:'#4dffa1',track:laneTrack(ghost)}]
+  },[race,pb,attempt,person])
   const [time,show]=useState(opening)
   const [running,run]=useState(false)
   const [ready,setReady]=useState(false)
@@ -41,7 +53,7 @@ export default function TrialArena({attempt,person,complete,leave}){
   },[camera,simple])
   useEffect(()=>{
     const node=canvas.current
-    const viewport=mountViewport(node,draw=>buildScene(node,draw,race,[]),()=>{
+    const viewport=mountViewport(node,draw=>buildScene(node,draw,race,[],guides),()=>{
       run(false)
       setSimple(true)
     })
@@ -108,6 +120,7 @@ export default function TrialArena({attempt,person,complete,leave}){
       <button type="button" onClick={leave}>Avbryt</button></div>
     <div className="pb-water">
       <canvas ref={canvas} hidden={simple} aria-label="Din avatar i 3D på bana 4"/>
+      {!simple&&<Guides {...{guides,race,lines}}/>}
       {simple&&<div className="pb-flat">{race.swimmers.map(p=>{
         const i=lengthAt(p,time),start=p.marks[i-1]||0
         const share=Math.max(0,Math.min(1,(time-start)/(p.marks[i]-start)))
@@ -121,6 +134,7 @@ export default function TrialArena({attempt,person,complete,leave}){
     <div className="pb-between pb-line"><span>4 · {me.name}</span>
       {attempt.tour?<span>Final · 4 simmare</span>:attempt.ghost?<span>5 · Mitt PB · {kmTime(attempt.ghost.total)}</span>:<span>Första tiden i grenen</span>}
     </div>
+    {!simple&&attempt.ghost&&<button type="button" className="pb-line-toggle" aria-pressed={pb} onClick={()=>setPB(!pb)}>PB-linje · {pb?'På':'Av'}</button>}
     <div className="pb-hands">
       {!running?<button type="button" key="ready" ref={control} className="sc-primary" disabled={!ready||finished.current}
         onClick={()=>{focusControl.current=true;tell(null);run(true)}}>{!ready?'Laddar…':time===opening?'Jag är redo':'Fortsätt'}</button>:

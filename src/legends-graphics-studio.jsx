@@ -21,7 +21,7 @@ const tools = [
   ['animation', 'Animationsstudio', 'Rörelser, slowmotion och bildrutor', 'M4 3h16q1 0 1 1v16q0 1-1 1H4q-1 0-1-1V4q0-1 1-1ZM3 7h18M3 17h18M8 3v4m8-4v4M8 17v4m8-4v4M11 10l3 2-3 2z'],
   ['technique', 'Simteknikstudio', 'Jämför rytm, andning och benspark i 3D', 'M2 17q2 2 5 0t5 0 5 0 5 0M2 21q2 2 5 0t5 0 5 0 5 0M4 14l6-5-4-4 3-2 7 7-5 4M20 6a2 2 0 1 1-4 0 2 2 0 1 1 4 0Z'],
   ['development', 'Utvecklingsstudio', 'Simulera upp till 24 månaders träning', 'M3 3v17h18M7 14l5-6 3.5 3.5L21 5M16 5h5v5'],
-  ['arena', 'Arenastudio', 'Testlopp och lagkapper i 3D', 'M3 8l9-5 9 5-9 5-9-5ZM3 8v9l9 5 9-5V8M12 13v9M7.5 5.5l9 5'],
+  ['arena', 'Arenastudio 4.0', 'Livedata, rekordlinjer och lagkapper i 3D', 'M3 8l9-5 9 5-9 5-9-5ZM3 8v9l9 5 9-5V8M12 13v9M7.5 5.5l9 5'],
   ['lab', 'Grafiklabbet', 'Prototyper för Nova, Leo och David', 'M8 3h8M10 3v7L3.8 19q-1 2 1.5 2h13.4q2.5 0 1.5-2L14 10V3M7 14q2-1 5 0t5 0'],
 ]
 const prototypes = [

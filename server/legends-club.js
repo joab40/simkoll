@@ -113,15 +113,16 @@ export async function roster(group,invited,coach,calendarOnly=false,km=false){
 
 // One read per eligible group and the compact records of published
 // heats. No private splits, diary, test results or balances on the club route.
-async function monitor(group,invited,me,coach,scope=[group],recordsFrom=''){
+async function monitor(group,invited,me,coach,scope=[group],recordsFrom='',arena){
   check(scope.includes(group),'Gruppen ingår inte i spelet.',403)
   const fields='ledger:trial_state->ledger,'+(coach?'club_activity,club_live,club_test_pb,training_revision,trial_revision,revision,':'')
   const rows=(await Promise.all(scope.map(async id=>(await memberRows(id,invited,fields)).map(p=>({...p,group:id}))))).flat()
-  check(coach||rows.some(p=>p.group===group&&p.club_key===me),'Gå med i Klubbrummet först.',403)
+  check(coach||arena?.coach||rows.some(p=>p.group===group&&p.club_key===me),'Gå med i Klubbrummet först.',403)
   const response=await analyticsRows('swim_legends_championships?status=in.(racing,finished)&group_ids=ov.{'+scope.join(',')+'}&select=records,meet_date&order=meet_date.desc,id')
   check(!response.truncated,'Alla KM kunde inte hämtas.',503)
   const meets=await read(response)
   const now=Date.now(),today=stockholmDate()
+  const bests={}
   const people=rows.map(p=>{
     const results=[],eligible=[]
     function add(row,played){
@@ -144,6 +145,12 @@ async function monitor(group,invited,me,coach,scope=[group],recordsFrom=''){
     // see a career PB that predates the club's official record list.
     const base={nickname:coach||p.group===group?p.nickname:'Simmare i en annan grupp',
       eligible:personalBests(eligible)}
+    // Only the coach or the athlete can request that athlete's previous
+    // public race PB. Never send test swims or other players' private data.
+    if(arena&&(arena.coach||p.club_key===me)){
+      const previous=personalBests(results.filter(r=>r.date<arena.before)).find(r=>r.key===arena.key)
+      if(previous)bests[p.club_key]=previous.total
+    }
     if(!coach)return base
     const {screen,at}=p.club_activity||{}
     const active=p.club_live&&Object.hasOwn(screens,screen)&&at<=now&&now-at<refreshMs*2.5
@@ -153,7 +160,9 @@ async function monitor(group,invited,me,coach,scope=[group],recordsFrom=''){
       revision:p.revision,trainingRevision:p.training_revision,trialRevision:p.trial_revision,
       activity:active?screen:null,testPb:!!p.club_test_pb}
   })
-  return {recordsFrom,records:clubRecords(people.map(p=>({nickname:p.nickname,results:p.eligible}))),
+  const records=clubRecords(people.map(p=>({nickname:p.nickname,results:p.eligible})))
+  if(arena)return {bests,club:records.find(r=>r.key===arena.key)?.total,recordsFrom}
+  return {recordsFrom,records,
     ...(coach&&{people:people.map(({eligible,...p})=>p)})}
 }
 
@@ -283,7 +292,11 @@ export async function legendsClub({group,invited,profile,filter,body,calendar=tr
   const member=coach?null:await membership(profile,filter,body,group)
   const me=member?.key??null
   if(member)result.sharing=member.sharing
-  if(action==='club-records'||action==='club-monitor')return monitor(group,invited,me,action==='club-monitor',scope,studio?.tour?.value.recordsFrom)
+  if(action==='club-records'||action==='club-monitor'){
+    const arena=action==='club-records'&&body.arena
+    if(arena)check(typeof arena.key==='string'&&typeof arena.before==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(arena.before),'Kontrollera grenen och tävlingsdatumet.',400)
+    return monitor(group,invited,me,action==='club-monitor',scope,studio?.tour?.value.recordsFrom,arena?{key:arena.key,before:arena.before,coach}:null)
+  }
   if(!coach&&!me)return {...result,me:null}
   const path=relays+'group_id=eq.'+group+'&week_start=eq.'+week
   const [people,[current]]=await Promise.all([roster(group,invited,coach),get(path)])

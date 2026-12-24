@@ -111,8 +111,8 @@ function Desk({coach,code,save,player,profiles=[],demo,guard,switchMode,series})
     send({action:'km-list'})
     return ()=>{alive.current=false}
   },[])
-  const request=useCallback(payload=>session?session(payload):coach?
-    apiRequest(legendsUrl,code,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)}):
+  const request=useCallback((payload,group)=>session?session(payload):coach?
+    apiRequest(group&&payload.action==='club-records'?legendsUrl+'&club='+encodeURIComponent(group):legendsUrl,code,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)}):
     save({...payload,gameId:player.gameId}),[session,coach,code,save,player?.gameId])
   async function send(input){
     if(lock.current)return

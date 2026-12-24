@@ -344,6 +344,13 @@ test('club records use the official start date across eligible groups, without o
   assert.equal(guest.records[0].total,3000)
   assert.deepEqual(guest.records[0].holders,[{nickname:'Simmare i en annan grupp',date:'2027-01-23',source:'Sundsvall Cup'}])
   assert.doesNotMatch(JSON.stringify(guest),/Avatar|senior|profile|people|2790/)
+  const body={action:'club-records',arena:{key:'25-50-freestyle',before:'2027-01-24',coach:true}}
+  const personal=await legendsClub({...options,profile:{id:ids[0]},filter:'',body})
+  assert.deepEqual(personal,{bests:{[key(0)]:2790},club:3000,recordsFrom:'2027-01-01'})
+  const field=await legendsClub({...options,body})
+  assert.deepEqual(field.bests,{[key(0)]:2790,[key(1)]:3000})
+  const earlier=await legendsClub({...options,body:{...body,arena:{...body.arena,before:'2026-12-27'}}})
+  assert.deepEqual(earlier.bests,{})
   const coach=await legendsClub({...options,body:{action:'club-monitor'}})
   assert.equal(coach.records[0].holders[0].nickname,'Avatar 1')
   assert.equal(coach.people.length,2)

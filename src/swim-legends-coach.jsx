@@ -16,6 +16,7 @@ const GoalStudio = deferredPanel(() => import('./legends-goal-studio.jsx'), 'Hä
 const TourStudio = deferredPanel(() => import('./legends-tour-studio.jsx'), 'Hämtar Sverigetouren…')
 const ShopStudio = deferredPanel(() => import('./legends-shop-studio.jsx'), 'Hämtar Simbutiken…')
 const BalanceStudio = deferredPanel(() => import('./legends-balance.jsx'), 'Hämtar Balansstudion…')
+const RelayMonitor = deferredPanel(() => import('./legends-relay-monitor.jsx'), 'Hämtar lagkappsmonitorn…')
 const Championships = deferredPanel(() => import('./legends-km.jsx'), 'Hämtar Tävlingscentralen…')
 const ClubBuilder = deferredPanel(() => import('./legends-club.jsx'), 'Hämtar lagbyggaren…')
 const Monitor = deferredPanel(() => import('./legends-monitor.jsx'), 'Hämtar tränarmonitorn…')
@@ -376,6 +377,11 @@ function TourCards({config,navigate}){
       <span>Mina verkliga mål · 4 exklusiva belöningar</span>
       <small>Testa och justera XP och energi för framsteg i Simkoll</small>
     </button>
+    <button type="button" onClick={()=>navigate('relays')}>
+      <strong>Lagkappsmonitor →</strong>
+      <span>Arenastudion 4.0 · Följ lagen i 3D</span>
+      <small>Jämför sträckor, växlingar och placeringar i KM och lagkappsserien</small>
+    </button>
     <button type="button" onClick={()=>navigate('monitor')}>
       <strong>Tränarmonitor →</strong>
       <span>Avatarer, spelaktivitet och personbästa</span>
@@ -482,10 +488,10 @@ export default function SwimLegendsCoach({ code, groups, profiles = [], setting,
   return <StudioContext.Provider value={{code,studio:saved?.studio,publish,guard:studioGuard}}>
   <section className="legends-coach">
     <div className="coach-module-heading period-heading"><div><CoachTitle moduleKey="legends" /></div>
-      {['info','graphics','balance','shop','tour','goals'].includes(view) ? <b>Endast tränarvy</b> : saved && <b>{view !== 'poll' ? betaStatus : saved.published ? 'Publicerad' : 'Dold för simmarna'}</b>}
+      {['info','graphics','balance','shop','tour','goals','relays'].includes(view) ? <b>Endast tränarvy</b> : saved && <b>{view !== 'poll' ? betaStatus : saved.published ? 'Publicerad' : 'Dold för simmarna'}</b>}
     </div>
     <div className="sl-mode" role="group" aria-label="Välj vy i Swim Legends">
-      {Object.entries({poll:'Omröstning', info:'Info', players:'Spelare & lag', monitor:'Tränarmonitor', club:'Lagbyggaren', km:'Tävlingar', tour:'Sverigetouren', goals:'Målbonusar', graphics:'Grafikstudio', balance:'Balansstudio', shop:'Simbutiken', game:'Swim Legends Test', settings:'Inställningar'}).map(([id,label]) =>
+      {Object.entries({poll:'Omröstning', info:'Info', players:'Spelare & lag', monitor:'Tränarmonitor', relays:'Lagkappsmonitor', club:'Lagbyggaren', km:'Tävlingar', tour:'Sverigetouren', goals:'Målbonusar', graphics:'Grafikstudio', balance:'Balansstudio', shop:'Simbutiken', game:'Swim Legends Test', settings:'Inställningar'}).map(([id,label]) =>
         <button key={id} type="button" aria-pressed={view===id} onClick={()=>navigate(id)}>{label}</button>)}
     </div>
     {view==='poll'&&saved&&<TourCards config={saved.studio?.tour?.value} navigate={navigate}/>}
@@ -503,6 +509,7 @@ export default function SwimLegendsCoach({ code, groups, profiles = [], setting,
     {view==='monitor' && (saved?<Monitor key={accountId} code={code} groups={clubGroups} profiles={profiles}/>:<p role="status">{busy||error} {!busy&&<button type="button" className="text-button" onClick={()=>load()}>Försök igen</button>}</p>)}
     {view==='players' && (saved?<PlayerDesk key={accountId} code={code} groups={clubGroups} profiles={profiles} navigate={navigate}/>:
       <p role="status">{busy||error} {!busy&&<button type="button" className="text-button" onClick={()=>load()}>Försök igen</button>}</p>)}
+    {view==='relays' && <RelayMonitor key={accountId} code={code} navigate={navigate}/>}
     {view==='km' && <Championships key={accountId} coach guard={clubGuard} code={code} profiles={profiles} seriesOnly={destination.series}/>}
     {view==='club' && <ClubBuilder key={accountId} guard={clubGuard} coach code={code} profiles={profiles}
       groups={clubGroups} initialGroup={destination.group} initialOffset={destination.offset}/>}

@@ -1,0 +1,19 @@
+.ar-monitor .ar-chooser {
+  display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:clamp(16px,2.1vw,30px);
+  border-radius:18px;margin-bottom:16px;background:linear-gradient(104deg,#041936 3%,#063563ee 58%,#064e7380),url('/swim-legends-indoor.jpg') center 53%/cover;color:#d9edff
+}
+.ar-chooser>div {margin-right:auto}
+.ar-monitor .ar-chooser small {font-weight:850;font-size:12px;color:#67efff;letter-spacing:.11em;text-transform:uppercase}
+.ar-monitor .ar-chooser h2 {margin:3px 0;color:#fff;letter-spacing:-.04em;font-size:clamp(24px,3vw,36px)}
+.ar-monitor .ar-chooser button,.ar-monitor .ar-chooser select {width:auto;min-width:0;max-width:100%;
+  color-scheme:dark;font:inherit;font-weight:700;color:white;border:1px solid #6acff0;
+  background:#08294be6;padding:10px 14px;min-height:44px;border-radius:10px;cursor:pointer}
+.ar-monitor .ar-chooser button:hover {background:#0e6294}
+.ar-monitor .ar-chooser label {width:100%;display:flex;align-items:center;gap:14px;color:#bce9ff;font-weight:650}
+.ar-monitor .ar-chooser select {flex:1;background:#041936;appearance:auto;text-overflow:ellipsis}
+.ar-monitor .ar-chooser p {margin:0;color:#d9edff;font-size:.95rem;font-weight:550}
+.ar-monitor .ar-chooser p[role=alert] {color:#ffd799}
+@media(max-width:600px){
+  .ar-monitor .ar-chooser label {display:grid;grid-template-columns:minmax(0,1fr);gap:4px}
+  .ar-monitor .ar-chooser button {padding:8px;font-size:13px}
+}

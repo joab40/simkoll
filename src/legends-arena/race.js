@@ -1,6 +1,6 @@
 import { characterTraits } from '../legends-graphics/identity.js'
 import { breastClock, breastKickTime, breakoutTime, crawlBreath, pulloutTime, standardTechnique, strokeClock, strokeProfile, surfaceBreath, surfaceTempo } from './technique.js'
-import { swimRace, eventLabel, lengthsFor } from '../../shared/legends-km-engine.js'
+import { swimRace, eventLabel, eventCode, lengthsFor } from '../../shared/legends-km-engine.js'
 import { presets, initial, options, strokeName } from '../../shared/legends-player.js'
 
 export const intro=-4.4
@@ -35,7 +35,7 @@ function swimmer(p,pool,count,strokes){
 // starting on the incoming touch, including (not adding) the takeover time.
 function relayLane(row,team,pool,count,strokes){
   const {lane,times,total,reactions}=row
-  const entry=timeline({lane,name:team.name,color:team.color,crest:team.crest,times,total,reactions},pool,count,strokes)
+  const entry=timeline({lane,best:row.best,name:team.name,color:team.color,crest:team.crest,times,total,reactions},pool,count,strokes)
   const n=strokes.length/4
   entry.legs=reactions.map((reaction,i)=>{
     const first=i*n,end=first+n
@@ -69,7 +69,7 @@ export const laneTime=(race,p,time)=>p.ghost&&race.clip?.offset?time+race.clip.o
 export function raceField(swimmers,event,pool,lanes,round,partial=false){
   const sorted=[...swimmers].sort((a,b)=>a.total-b.total||a.lane-b.lane)
   const winner=sorted[0],finish=sorted.at(-1).finish
-  const field={swimmers,sorted,winner,finish,end:finish+3,pool,lanes,round,partial,
+  const field={code:pool+'-'+eventCode(event),swimmers,sorted,winner,finish,end:finish+3,pool,lanes,round,partial,
     event:eventLabel(event),distance:event.distance,back:winner.strokes[0]==='backstroke'}
   if(event.relay){
     // The leader can change between exchanges. Never use the final winner
@@ -100,7 +100,7 @@ export function raceFromHeat({lanes,event,pool,laneCount,round,partial,technique
       return team
     }
     const {model,nickname,build,growth}=row.swimmers[0]
-    return swimmer({model,name:nickname,build,growth,techniques:row.techniques??techniques,ghost:row.ghost,lane:row.lane,times:row.times,
+    return swimmer({model,name:nickname,build,growth,techniques:row.techniques??techniques,best:row.best,ghost:row.ghost,lane:row.lane,times:row.times,
       total:row.total,reactions:row.reactions},pool,laneCount,strokes)
   }).sort((a,b)=>a.lane-b.lane)
   const race=raceField(swimmers,event,pool,laneCount,round,partial)
