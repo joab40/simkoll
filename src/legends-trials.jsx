@@ -2,27 +2,33 @@ import React,{useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react'
 import { usePublished } from './legends-studio-context.js'
 import { eventLabel, kmTime } from '../shared/legends-km-engine.js'
 import { strokeName, wearOutfit } from '../shared/legends-player.js'
-import { attachTrialTechniques, beginTrial, finishTrial, recordsFor, trialEvents, trialKey } from '../shared/legends-trials.js'
+import { awardStart, meetById } from '../shared/legends-tour.js'
+import { demoGainz, demoPoints, demoWeek, readDemoTraining } from './legends-demo.js'
+import { gameXp } from './legends-graphics/development.js'
+import { trainingView } from '../shared/legends-training.js'
+import { attachTrialTechniques, beginTrial, finishTrial, recordsFor, trialEvents, trialKey, withSwim } from '../shared/legends-trials.js'
 import { deferredPanel } from './deferred-panel.jsx'
 import { Illustration } from './legends-illustration.jsx'
 import TrialReview from './legends-trial-review.jsx'
 import './legends-trials.css'
 
+const Tour=deferredPanel(()=>import('./legends-tour.jsx'),'Hämtar tävlingar…')
 const Arena=deferredPanel(()=>import('./legends-trial-arena.jsx'),'Laddar 3D-arenan…')
 const difference=n=>(Math.abs(n)/100).toFixed(2).replace('.',',')
 const when=date=>new Date(date+'T12:00:00').toLocaleDateString('sv-SE',{day:'numeric',month:'short',year:'numeric'})
-const source=row=>(row.km?'KM':'Testlopp')+' · '+when(row.date)
+const raceName=row=>meetById(row.meetId)?.name||(row.km?'KM':'Testlopp')
+const source=row=>raceName(row)+' · '+when(row.date)
 const seconds=row=>row?kmTime(row.total):'–'
 const pbLabel=(row,best)=>row.total===best.total?'★ PB':'+'+difference(row.total-best.total)
 
-function localTrials(key,store,player,progress,techniques){
+function localTrials(key,store,player,progress,techniques,onProgress){
   if(!store.current){
     try{store.current=key&&JSON.parse(localStorage.getItem(key+'-records'))}catch{ /* Local session. */ }
     store.current??={tests:{}}
   }
   return body=>{
     const state=store.current
-    const book={tests:state.tests,km:{}}
+    const book={tests:state.tests,km:state.tourBook||{},ledger:state.ledger||{}}
     if(body.action==='trial-open')return {book}
     if(body.action==='trial-start'){
       const active=beginTrial(body,player.model,progress,book,crypto.randomUUID(),Date.now())
@@ -30,15 +36,22 @@ function localTrials(key,store,player,progress,techniques){
       const previous=recordsFor(book,active.key).best
       if(previous?.techniques)active.ghost.techniques=previous.techniques
       store.current={...state,active}
-      return {active,km:{},build:progress.build,growth:progress.growth}
+      return {active,km:book.km,build:progress.build,growth:progress.growth}
     }
     const next=finishTrial(state,body,Date.now(),new Date().toLocaleDateString('sv-SE'))
     if(state.active.techniques)next.last.result.techniques=state.active.techniques
     if(state.active.ghost?.techniques)next.last.result.ghost.techniques=state.active.ghost.techniques
     store.current=next
     let temporary=!key
+    if(next.last.result.award){
+      const saved=readDemoTraining(key&&key+'-training')
+      const state=awardStart(saved?.state||{week:'test',gainz:demoGainz},next.last.result.award,next.last.result.date)
+      const revision=(saved?.revision||0)+1
+      try{if(key)localStorage.setItem(key+'-training',JSON.stringify({state,revision}))}catch{temporary=true}
+      onProgress?.({center:trainingView(state,demoWeek,demoPoints,revision)})
+    }
     try{if(key)localStorage.setItem(key+'-records',JSON.stringify(next))}catch{temporary=true}
-    return {result:next.last.result,tests:next.tests,temporary}
+    return {result:next.last.result,tests:next.tests,ledger:next.ledger,temporary}
   }
 }
 
@@ -92,7 +105,7 @@ function Times({record,pool,inspect,picked,pick}){
   const detail=useRef(null)
   const row=picked||recent.find(r=>sameTime(r,best))||best
   if(!best)return <div className="pb-empty"><b>Här börjar din rekordresa</b>
-    <p>Kör ditt första testlopp eller simma grenen i ett KM. Nästa gång kan du tävla mot din egen tid.</p></div>
+    <p>Kör ett testlopp, åk på en tävling eller simma grenen i ett KM. Nästa gång kan du tävla mot din egen tid.</p></div>
   return <div className="pb-columns">
     <div>
       <div className="pb-best">
@@ -115,7 +128,7 @@ function Times({record,pool,inspect,picked,pick}){
         pick(item)
         if(detail.current.getBoundingClientRect().top<80)detail.current.scrollIntoView({block:'start'})
       }}>
-        <span>{item.km?'KM':'Testlopp'}<small>{when(item.date)}</small></span>
+        <span>{raceName(item)}<small>{when(item.date)}</small></span>
         <strong>{seconds(item)}</strong><b data-pb={item.total===best.total}>{pbLabel(item,best)}</b>
       </button>)}
       <p>Välj ett lopp för att se tiderna per längd.</p>
@@ -123,7 +136,24 @@ function Times({record,pool,inspect,picked,pick}){
   </div>
 }
 
-function Score({result,previous,person,temporary,pool,event,retry,records,train,history}){
+function Standings({rivals,person,result}){
+  const swimmers=[{nickname:person.nickname,total:result.total,me:true},...rivals].sort((a,b)=>a.total-b.total)
+  return <div className="pb-standings pb-splits">
+    <table aria-label="Resultat i finalen">
+      <thead><tr><th>Plats</th><th>Simmare</th><th>Tid</th><th>Efter</th></tr></thead>
+      <tbody>{swimmers.map(({nickname,total,me},i)=>{
+        const behind=total-swimmers[0].total
+        return <tr key={i} data-me={!!me}>
+          <th>{swimmers.findIndex(r=>r.total===total)+1}.</th>
+          <td>{nickname}{me?' (du)':''}</td><td>{kmTime(total)}</td>
+          <td>{behind?'+'+difference(behind):'–'}</td>
+        </tr>
+      })}</tbody>
+    </table>
+  </div>
+}
+
+function Score({result,previous,person,temporary,pool,event,retry,records,train,history,tour,rivals}){
   const delta=previous?result.total-previous.total:0
   const record=!previous||delta<0
   return <>
@@ -134,10 +164,16 @@ function Score({result,previous,person,temporary,pool,event,retry,records,train,
       <strong>{seconds(result)}</strong>
       <p>{!previous?'Nu har du en tid att utmana.':delta===0?'Tangerat PB':
         difference(delta)+' s '+(delta<0?'före':'efter')+(result.ghost?' PB vid start':' ditt PB')+' · '+seconds(previous)}</p>
+      {result.award&&<div className="pb-award">
+        <b>{raceName(result)} · Plats {result.award.place} av 4</b>
+        <span>+{result.award.gainz} Gainz · +{gameXp(result.award.gainz)} XP · {{launch:'Starter',turn:'Vändningar',distance:'Distans'}[result.award.mode]}
+          {result.award.coins>0&&' · +'+result.award.coins+' mynt'}</span>
+      </div>}
       {temporary&&<small>Resultatet finns kvar medan spelet är öppet.</small>}
       </div>
+      {rivals&&<Standings {...{rivals,person,result}}/>}
       <div className="pb-actions">
-        <button type="button" onClick={retry}>Nytt testlopp</button>
+        <button type="button" onClick={retry}>{tour?'Till tävlingen':'Nytt testlopp'}</button>
         <button type="button" onClick={records}>{history?'← Mina PB':'★ Mina PB'}</button>
       </div>
     </div>
@@ -148,7 +184,7 @@ function Score({result,previous,person,temporary,pool,event,retry,records,train,
   </>
 }
 
-export default function Trials({initial,pool:initialPool,initialEvent,train,player,progress,save,demoKey,demoRecords,onRevoked,guard,back}){
+export default function Trials({initial,onProgress,pool:initialPool,initialEvent,train,player,progress,save,demoKey,demoRecords,onRevoked,guard,back}){
   const [tab,go]=useState(initial)
   const [pool,changePool]=useState(initialPool)
   const [stroke,choose]=useState(initialEvent?.stroke||player.model.favoriteStroke||'freestyle')
@@ -169,7 +205,7 @@ export default function Trials({initial,pool:initialPool,initialEvent,train,play
   const key=trialKey(pool,event)
   const record=book&&recordsFor(book,key)
   const techniques=usePublished('technique')?.value
-  const [local]=useState(()=>save?null:localTrials(demoKey,demoRecords,player,progress.now,techniques))
+  const local=save?null:localTrials(demoKey,demoRecords,player,progress.now,techniques,onProgress)
   const ask=async body=>{
     if(lock.current)return
     lock.current=true;wait(true);fail(null)
@@ -192,7 +228,8 @@ export default function Trials({initial,pool:initialPool,initialEvent,train,play
           ...(progress.show&&{growth:next.growth,build:next.build})}})
       }
       if(next.result){
-        setBook({...book,tests:next.tests})
+        setBook({...book,tests:next.tests,ledger:next.ledger||book.ledger,
+          km:next.result.meetId?withSwim(book.km,round.active.key,next.result):book.km})
         pick(null)
         change(prev=>({...prev,result:next.result,temporary:next.temporary}))
       }
@@ -203,7 +240,7 @@ export default function Trials({initial,pool:initialPool,initialEvent,train,play
   }
   useEffect(()=>{ask({action:'trial-open'})},[])
   useLayoutEffect(()=>{
-    guard.current=()=>!lock.current&&(!live||window.confirm('Avbryt testloppet? Ingen tid sparas.'))
+    guard.current=()=>!lock.current&&(!live||window.confirm('Avbryt loppet? Ingen tid sparas.'))
     const section=root.current
     const dialog=section.closest('dialog')
     if(dialog)dialog.scrollTop=0
@@ -213,6 +250,11 @@ export default function Trials({initial,pool:initialPool,initialEvent,train,play
   function chooseEvent(next){
     pick(null)
     choose(next.stroke);meters(next.distance)
+  }
+  function startMeet(meet,item){
+    changePool(meet.pool)
+    chooseEvent(item)
+    ask({action:'trial-start',meetId:meet.id,pool:meet.pool,stroke:item.stroke,distance:item.distance,avatarRevision:player.revision})
   }
   function start(){
     ask({action:'trial-start',pool,stroke,distance,avatarRevision:player.revision})
@@ -224,10 +266,12 @@ export default function Trials({initial,pool:initialPool,initialEvent,train,play
     change({...round,finished:true})
     ask({action:'trial-finish',id:round.active.id,moves})
   }
-  return <section className="pb-room" ref={root} aria-label="Testlopp och personbästa">
+  return <section className="pb-room" ref={root} aria-label={tab==='tour'?'Tävlingskalender':'Testlopp och personbästa'}>
     {!live&&<div className="pb-between pb-top">
       <button type="button" disabled={busy} onClick={back}>← Simhallen</button>
-      <span>SWIM <b>LEGENDS</b></span>
+      {initial==='tour'&&tab!=='tour'?<button type="button" disabled={busy} onClick={()=>{
+        inspect(null);change(null);go('tour')
+      }}>Till tävlingen</button>:<span>SWIM <b>LEGENDS</b></span>}
     </div>}
     {error&&<div className="sc-error" role="alert">{error.message}
       <button type="button" onClick={()=>ask(error.retry)}>Försök igen</button>
@@ -235,11 +279,14 @@ export default function Trials({initial,pool:initialPool,initialEvent,train,play
     {live&&round.finished&&busy&&<p role="status">Sparar din tid…</p>}
     {live&&!round.finished&&<Arena attempt={round.active} person={round.person} complete={complete} leave={leave}/>}
     {(round?.result||history)&&<Score {...{pool,event,history}} result={history||round.result} temporary={round?.temporary}
-      person={round?.person||person}
+      person={round?.person||person} tour={tab==='tour'} rivals={round?.active?.tour?.rivals}
       previous={history?history.ghost||(!sameTime(history,record.best)?record.best:null):round.active.ghost}
       train={train&&((mode)=>train({mode,event,pool}))}
-      retry={()=>{change(null);inspect(null);go('trial')}} records={()=>{change(null);inspect(null);go('records')}}/>}
-    {!round&&!history&&<>
+      retry={()=>{change(null);inspect(null);if(tab!=='tour')go('trial')}} records={()=>{change(null);inspect(null);go('records')}}/>}
+    {initial==='tour'&&<div hidden={!!round||tab!=='tour'}>
+      {book?<Tour ledger={book.ledger||{}} start={startMeet} busy={busy||!!error} player={player}/>:!error&&<p role="status">Hämtar tävlingar…</p>}
+    </div>}
+    {!round&&!history&&tab!=='tour'&&<>
       <div className="pb-heading">
         <div className="pb-who"><Illustration model={model} view="face"/>
           <div><span className="pb-eyebrow">{player.nickname} · Swim Legends</span>
@@ -294,7 +341,7 @@ export default function Trials({initial,pool:initialPool,initialEvent,train,play
             })}</div>
           </React.Fragment>
         })}
-        <p>Här samlas dina testlopp och individuella KM-lopp. Lagkapp och övningar har egna resultat.</p>
+        <p>Här samlas dina testlopp, tävlingsresor och individuella KM-lopp. Lagkapp och övningar har egna resultat.</p>
       </div>}
     </>}
   </section>

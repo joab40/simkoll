@@ -1,74 +1,82 @@
 import { materials } from '../nova/materials.js'
 import { tools } from '../nova/render.js'
 
-// Landmarks on each original drawing, before the head is attached to the
-// neck. The inner edge runs below the smile. David is seen in profile.
+// Anchored to the cheek, smile and underside of each drawn jaw before
+// applying the user's face adjustments. Long beards have their own contour.
 const faces=[
-  {lip:[529,234,7],chin:[532,263,7],
-    cheek:'M458 213Q473 256 502 248Q541 279 561 241L569 237L581 218',
-    edge:'Q580 250 547 281Q540 290 525 287Q479 272 459 234Z'},
-  {lip:[478,170,-13],chin:[476,198,-8],
-    cheek:'M411 153L423 172L433 175Q455 209 497 190Q516 186 535 149',
-    edge:'Q537 180 504 206L484 222Q467 232 435 208Q415 193 411 153Z'},
-  {lip:[526,180,17],chin:[523,209,14],
-    cheek:'M458 148Q477 192 499 188Q534 222 554 193L565 188L580 165',
-    edge:'Q577 196 541 222Q527 236 509 225Q466 198 458 171Z'},
-  {lip:[513,168,10],chin:[515,195,10],
-    cheek:'M452 141Q472 180 489 178Q521 210 541 179L554 173L562 158',
-    edge:'Q561 185 534 208Q522 223 507 216Q460 196 452 165Z'},
-  {lip:[599,209,-12],chin:[594,226,-4],
-    cheek:'M478 163Q502 196 544 199Q564 201 575 215Q590 231 612 222',
-    edge:'L609 243Q602 259 569 251Q505 231 494 220Q483 209 478 163Z'},
+  {lip:[529,232,7],chin:[532,263,7],
+    cheek:'M458 211Q472 239 489 244L496 244Q516 272 548 258Q556 255 564 241L578 225',
+    edge:'Q572 263 547 281Q540 290 525 287Q479 272 459 234Z',
+    long:'Q582 273 552 300L553 295Q540 310 512 303L517 300Q466 287 458 237Z'},
+  {lip:[477,166,-12],chin:[476,198,-8],
+    cheek:'M411 153Q419 170 432 174C443 206 480 201 500 186Q518 185 537 148',
+    edge:'Q536 184 504 207L484 222Q467 232 435 208Q415 193 411 153Z',
+    long:'Q539 196 511 220L512 215Q490 242 467 242L471 239Q443 242 425 213L426 219Q411 198 411 153Z'},
+  {lip:[527,175,17],chin:[523,209,14],
+    cheek:'M458 148Q477 183 496 184Q529 227 555 193Q569 188 580 165',
+    edge:'Q577 196 541 222Q527 236 509 225Q466 198 458 171Z',
+    long:'Q583 210 553 237L556 230Q540 252 514 249L521 246Q490 244 475 218L476 224Q458 205 458 148Z'},
+  {lip:[513,165,10],chin:[515,195,10],
+    cheek:'M452 141Q472 176 488 176Q517 212 542 179L554 173L562 158',
+    edge:'Q561 185 534 208Q522 223 507 216Q460 196 452 165Z',
+    long:'Q565 200 539 223L542 217Q528 239 508 236L513 233Q480 231 466 205L466 210Q453 194 452 141Z'},
+  {lip:[595,204,-11],chin:[592,228,-4],
+    cheek:'M482 159C497 193 522 202 545 204Q562 204 575 222Q586 236 609 224L612 221',
+    edge:'L609 240Q602 259 569 251Q505 231 494 220Q483 209 482 159Z',
+    long:'Q618 262 596 277L598 272Q583 282 562 273L567 272Q518 260 500 232L500 237Q483 213 482 159Z'},
 ]
 
 export function drawBeard(ctx,model){
-  const {lip,chin,cheek,edge}=faces[model.avatar]
+  const {lip,chin,cheek,edge,long}=faces[model.avatar]
   const profile=model.avatar===4
-  const {fill,line,oval,at,gradient}=tools(ctx)
+  const {fill,line,at,gradient}=tools(ctx)
   const [root,shadow,base,light]=materials(model).hair
   const full=model.beard===5,stubble=model.beard===2
   if(stubble||model.beard>=4){
-    ctx.save()
-    if(stubble)ctx.globalAlpha=.38
-    const jaw=cheek+edge
+    const jaw=cheek+(full?long:edge)
     const [x,y]=chin
-    fill(jaw,gradient(x,y-48,x-6,y+27,[shadow,base,shadow,root]),stubble?0:2.6)
+    ctx.save()
+    fill(jaw,gradient(x,y-34,x,y+(full?47:23),stubble?[root+'11',root+'52',root+'74']:
+      [shadow+'54',base+'ed',shadow,root]),0)
     ctx.clip(new Path2D(jaw))
-    for(let i=0;i<34;i++){
-      const u=x-131+4.9*i
-      const dir=(x-u)*.13
-      if(stubble){
-        for(let j=0;j<20;j++)oval(u+(j%2)*2.1,y-73+j*5.2+Math.sin(i*17+j),1.25,1.8,root)
-      }else{
-        const v=y-4-Math.abs(x-u)*.36+Math.sin(i*9)*5
-        line('M'+u+' '+v+'q'+dir+' 5 '+dir+' 16',i%3?shadow:light+'88',2.2)
-      }
+    // Fine, irregular strokes turn in towards the chin and get longer
+    // under the jaw. Keep identical texture on every frame and thumbnail.
+    let seed=2417
+    const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
+    for(let i=1;i<=950;i++){
+      const dx=random()*216-137
+      const u=x+dx,v=y-71+random()*123
+      const length=stubble?1.6+i%3:4+i%5+(full?6:1)
+      const shift=-dx*.008*length+Math.sin(i*4)
+      const ink=i%7?root+(stubble?'79':'65'):light+(stubble?'54':'81')
+      line('M'+u+' '+v+'q'+(shift*.2)+' '+length*.58+' '+shift+' '+length,ink,stubble?.95:1.42)
     }
     ctx.restore()
+    if(!stubble)line(jaw,root+'73',1.25)
   }
-
   if(!stubble){
     at(...lip,()=>{
-      if(profile)ctx.scale(.68,.92)
+      if(profile)ctx.scale(.66,.84)
       else if(model.avatar===1)ctx.scale(-1,1)
-      fill('M3 -6C-4 -14 -21 -7 -28 -3Q-34 0 -38 -3Q-32 6 -22 3Q-5 -2 3 -1Q10 -2 21 2Q28 4 30 -2Q25 -1 20 -5Q11 -12 3 -6Z',
-        gradient(0,-10,0,4,[base,shadow,root]),1.8)
-      fill('M-25 -2Q-8 -11 0 -6L-11 -5L-9 -7ZM8 -7Q13 -8 19 -3Z',light+'95')
+      const size=full?1.07:model.beard===1?1:.86
+      ctx.scale(size,size)
+      for(const side of [-1,1]){
+        ctx.save()
+        ctx.scale(side*(side===1?(profile?.78:.86):1),1)
+        fill('M-1 -3C-12 -10 -23 0 -33 7L-29 5L-33 10Q-21 7 -14 4L-16 6Q-3 3 -1 -3Z',
+          gradient(0,-6,2,8,[shadow,base,shadow,root]),.96)
+        line('M-6 -3Q-10 1 -21 3M-12 -3Q-17 -2 -22 2',light+'90',.95)
+        ctx.restore()
+      }
     })
   }
   if(model.beard===3||full){
     at(...chin,()=>{
-      if(profile)ctx.scale(.72,1)
-      if(full){
-        fill('M-44 -9Q-25 7 -9 2L0 -1Q18 7 28 -12Q28 16 19 26L21 19Q13 33 0 36L2 32Q-9 37 -17 32L-15 35Q-31 31 -42 10L-38 12Z',
-          gradient(0,-5,0,33,[shadow,base,shadow,root]),2.2)
-        fill('M-35 2L-15 24L-19 14L-9 20L-12 9L-4 11L-9 4Q-25 10 -35 2ZM13 9L23 1L12 21L15 12L4 18Z',root+'a8')
-        line('M-24 13L-19 19M-28 11L-25 15M9 10L6 15',light+'b0',2)
-      }else{
-        fill('M-23 6Q-15 11 -9 0Q-1 4 7 0Q11 9 19 6Q18 24 6 29L7 25L-1 32L-5 28L-7 31Q-25 23 -23 6Z',
-          gradient(-6,0,1,29,[root,base,shadow,root]),2.1)
-        line('M-17 12L-11 20M-9 10L-5 16M11 12L8 16',light+'b0',2)
-      }
+      if(profile)ctx.scale(.76,1)
+      if(!full)fill('M-20 1Q-13 8 -6 3L0 4L8 3Q15 7 19 2Q21 27 4 32L6 28L-1 33Q-18 29 -21 15Z',
+        gradient(0,0,0,31,[base+'9e',base,shadow,root]),1.2)
+      fill('M-10 -2Q-2 2 9 -3Q6 10 1 11L2 8L-2 13Q-7 11 -10 -2Z',shadow+'cb')
+      line('M-14 10L-9 22M-9 9L-4 18M12 9L8 19M3 16L1 23',light+'80',1.24)
     })
   }
 }

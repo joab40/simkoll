@@ -106,3 +106,5 @@ body:has(.pc-dialog[open]) {overflow:hidden}
 @container career (max-width:345px){
   .pc-values {grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+.pc-specialty{display:grid;gap:6px;margin-block:14px;color:#b9daef;font-weight:700}
+.pc-specialty select{background:#071d38;color:white;border:1px solid #4388b6;border-radius:10px;padding:10px;font:inherit}

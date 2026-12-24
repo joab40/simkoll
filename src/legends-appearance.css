@@ -53,3 +53,7 @@
   .sl-look-current { flex-wrap:wrap; }
   .sl-look-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
 }
+
+.sl-look .sl-look-grid[data-style=beard] button {overflow:hidden;isolation:isolate}
+.sl-look .sl-look-grid[data-style=beard] canvas {width:88%;max-width:116px;transform:scale(1.34);transform-origin:50% 62%;z-index:-1}
+.sl-look .sl-look-grid[data-style=beard] button span {background:#061a34ed;border-radius:6px;padding:3px 4px;max-width:100%}

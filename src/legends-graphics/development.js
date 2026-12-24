@@ -35,8 +35,8 @@ const clamp=(x,max)=>Number.isFinite(x)?Math.max(0,Math.min(x,max)):0
 const quantity=n=>clamp(n,Number.MAX_SAFE_INTEGER)
 
 // One progression curve for the personal career and the coach's sandbox.
-// Each completed pass provides base credit. Energy spent in a game directs
-// further development to the exercise actually played, including gear bonuses.
+// Each completed pass provides base credit. Mini-games and tour races
+// direct further development to the corresponding exercise.
 export function careerProgress({real={},played={},gearBonus=0,skillAdjustments={}}={}, {grow=true,effects={}}={}){
   const points={},visual={},gainz={},experience={}
   let training=0,game=0
@@ -67,8 +67,8 @@ export function careerProgress({real={},played={},gearBonus=0,skillAdjustments={
   gainz.jump+=gainz.turn*.45
   gainz.pullup+=gainz.glide*.2+gainz.core*.15
   const trained=novaBuild(Object.fromEntries(Object.entries(gainz).map(([key,n])=>[key,n/18])))
-  // Bonus Gainz improve the skill above, but only spent energy advances
-  // the career. Bonuses awarded under the old rules retain their XP.
+  // Mini-game energy and tour Gainz advance the career. Gear bonuses
+  // improve the skill above and retain XP only under the old rules.
   const xp=Math.round(trainingXp(training)+gameXp(game-clamp(gearBonus,game)))
   const build={...trained,total:xp}
   // Career progress replaces elapsed time so a rest week never shrinks the figure.

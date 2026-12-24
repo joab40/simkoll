@@ -27,7 +27,8 @@ export function hairLayers(texture,model,colors){
 
 // The cover and animated rig share the same silhouettes and dye palette.
 // Keep the knot and braid separate so they can be positioned behind the ear.
-export function drawHair(art,hair,colors){
+export function drawHair(art,hair,colors,profile=false){
+  if(profile && hair===1)return closeCurls(art,colors)
   if(hair===0)art.at(-26,-7,0,()=>{
     art.ctx.scale(.82,.77)
     puff(art,colors)
@@ -140,57 +141,91 @@ function braid({fill,line,at,ctx,gradient},[root,shadow,base,light,rim]){
   line('M-2 99L1 98','#fffabc',1.8)
 }
 
-// A closely clipped hairline with a fade towards the ears. Keep the
-// texture deterministic so it never flickers as a swimmer moves.
-function crop({ctx,fill,line,oval,gradient},[root,shadow,base,light,rim]){
-  const silhouette='M-35 7C-41 -11 -37 -39 -10 -42Q13 -46 28 -30Q34 -24 33 -8Q29 -17 22 -19L3 -19L-11 -16Q-17 -14 -18 -8L-20 5Q-25 -5 -31 1Z'
-  fill(silhouette,gradient(-2,-44,-8,3,[base,shadow,shadow,root]),1.55)
+// A soft transition through the temple keeps the colour on the crown.
+// Never scatter independent dots across the forehead or the skin.
+function crop({ctx,fill,line,gradient},[root,shadow,base,light,rim]){
+  const dome='M-32 4C-39 -18 -27 -39 -9 -41C13 -44 32 -33 31 -15L27 -18Q16 -22 3 -19L-5 -18L-6 -15Q-18 -14 -20 -1Q-28 -7 -32 4Z'
+  fill(dome,gradient(0,-41,-3,3,[base,shadow,shadow+'bf',root+'52']))
+  line('M-32 4C-39 -18 -27 -39 -9 -41C13 -44 32 -33 31 -15',root,1.3)
   ctx.save()
-  ctx.clip(new Path2D(silhouette))
-  for(let i=0;i<610;i++){
-    const x=(i*17.113)%80-40+Math.cos(i*11),y=-44+(i*13.643)%46+Math.sin(i*37)
-    oval(x,y,.61,.77,(i%4?root:light)+'98')
+  ctx.clip(new Path2D(dome))
+  for(let i=0;i<320;i++){
+    const x=(i*17.113)%76-39+Math.cos(i*11),y=-43+(i*13.643)%43+Math.sin(i*37)
+    const len=1.1+.5*Math.sin(i)
+    line('M'+x+' '+y+'l'+len+' '+(.035*x-.42),i%4?root+'44':light+'70',.43)
   }
   ctx.restore()
-  line('M-33 -23Q-23 -43 -2 -41',light,1.3)
-  line('M-21 -36L-16 -38M-13 -39L-10 -40',rim,1)
-  line('M-35 -7Q-29 -14 -22 -16',light,1.3)
-  line('M-34 -4L-30 -8',base,1.15)
+  line('M-33 -23Q-23 -40 -4 -40',light,.85)
+  line('M-20 -36L-16 -38M-13 -39L-10 -40',rim,.78)
 }
 
 function swept(art,colors){
+  crop(art,colors)
   const {fill,line,gradient}=art
   const [root,shadow,base,light,rim]=colors
-  crop(art,colors)
-  fill('M-35 -9Q-41 -27 -28 -35Q-20 -44 -5 -40Q6 -50 24 -47Q37 -46 41 -36Q37 -38 34 -37C43 -29 38 -14 25 -11Q29 -15 29 -21Q20 -11 0 -12Q9 -16 13 -21Q1 -20 -6 -27Q-20 -21 -24 -8L-26 -13Z',
-    gradient(4,-49,9,-12,[light,base,shadow,root]),1.9)
-  fill('M-6 -36C7 -51 34 -46 37 -39Q23 -45 15 -38L20 -39Q10 -32 0 -34Q10 -29 29 -36Q20 -25 6 -26Q9 -23 14 -23Q3 -20 -6 -31Z',base)
-  fill('M-36 -18Q-32 -36 -11 -37Q-26 -32 -28 -22L-27 -29ZM3 -20Q26 -22 34 -34Q32 -17 12 -15L22 -21Z',base)
-  fill('M-1 -38Q13 -48 26 -43L17 -41L19 -43L10 -39L12 -42ZM0 -29Q12 -29 25 -35Q16 -28 4 -27ZM-32 -26Q-24 -38 -13 -37L-21 -33L-20 -35Z',light)
-  line('M6 -42L12 -44M16 -44L20 -44M-31 -28L-27 -32',rim,1.35)
-  line('M-32 -14L-23 -19M-16 -20L-7 -31M19 -19Q28 -22 32 -29',shadow,1)
+  // The short side tucks into the fade. A deeper forelock sweeps away
+  // from that part and tapers back over the forehead.
+  fill('M-34 -11Q-35 -27 -29 -32Q-31 -32 -35 -29Q-31 -40 -12 -39Q-8 -38 -6 -37Q-15 -25 -28 -23Z',
+    gradient(-23,-39,-18,-20,[light,base,shadow,root]),1.25)
+  fill('M-33 -19Q-32 -33 -14 -35Q-20 -34 -24 -30Q-18 -32 -14 -31Q-27 -29 -33 -19',base)
+  line('M-31 -28Q-27 -33 -22 -34M-25 -37L-20 -38',rim,.78)
+  fill('M-10 -36Q-5 -43 4 -45L-2 -46Q19 -56 32 -39Q36 -34 39 -36Q39 -31 36 -29Q38 -21 29 -15Q31 -19 25 -20C11 -17 -1 -26 -7 -32L-11 -29Z',
+    gradient(17,-48,13,-18,[light,base,shadow,root]),1.5)
+  fill('M-6 -36C5 -47 24 -41 30 -35L23 -37Q30 -31 36 -32C21 -25 17 -44 -6 -36M-4 -34Q6 -37 18 -29Q10 -32 8 -31L15 -26Q5 -27 -4 -34',light)
+  fill('M-8 -34Q-3 -38 5 -36Q-1 -36 -3 -34C9 -24 22 -21 32 -27Q25 -19 8 -25L12 -22Q0 -24 -8 -34ZM7 -46Q23 -50 31 -38Q21 -47 7 -46',base)
+  line('M-7 -32Q-21 -23 -25 -24M0 -33C17 -34 20 -21 35 -29M6 -44Q13 -46 23 -43',root+'a8',.8)
+  line('M0 -40Q5 -42 10 -41M14 -40L17 -39M20 -45L24 -43M9 -29L6 -31',rim,1)
+  line('M-28 -19Q-19 -22 -15 -25',light,.65)
 }
 
-// Five staggered banks of curls give a round silhouette with a clean
-// temple line. Smaller curls soften the edge without a noisy centre.
-function afro(art,colors){
-  const {ctx,at,fill,line,gradient}=art
+function coils(art,colors,large){
+  const {ctx,gradient,fill,line,at}=art
   const [root,shadow,base,light,rim]=colors
-  fill('M-33 4Q-56 -21 -38 -40Q-11 -64 23 -47Q49 -36 33 -12L29 -18L13 -21L-15 -12L-21 4Z',gradient(0,-54,0,-1,[base,shadow,root]),2)
-  const banks=[[-36,9,7],[-46,12,8],[-46,12,8],[-40,11,8],[-32,11,7]]
-  banks.forEach(([left,step,n],j)=>{
-    for(let i=0;i<n;i++){
-      const x=(left+i*step+(j%2)*3)*.95
-      const y=-48+j*6.8+x*x*.006+2.35*Math.sin(i*8+j*4)
-      at(x,y,(i%3-1)*23,()=>{
-        ctx.scale(1.02,1.03)
-        fill('M-8 2C-11 -3 -7 -8 -2 -7Q2 -12 7 -6Q12 -5 9 2Q6 10 0 7Q-8 10 -8 2',gradient(1,-8,2,6,[j<2?base:shadow,shadow,root]),j===0||!i||i===n-1?1.15:0)
-        line('M-7 -1Q-7 -6 -2 -5Q0 -9 5 -6',j<2?light:base,1.3)
-        if((i+j)%3!==1)line('M-3 1Q-2 -3 2 -2Q5 -1 3 2',j===0?light:base,1)
-        if(j===0||(!i && j<3))line('M-3 -5L-2 -5M0 -7L2 -7',rim,1)
-      })
-    }
-  })
+  const silhouette=large?
+    'M-39 4C-58 -11 -48 -51 -22 -55C4 -64 40 -51 39 -28Q40 -17 30 -15Q26 -24 13 -21Q-13 -22 -20 -5L-28 -5Z':
+    'M-35 -7C-41 -25 -26 -44 -7 -45C11 -49 30 -38 31 -21Q14 -24 -4 -20Q-21 -17 -28 -7Z'
+  const path=new Path2D(silhouette)
+  fill(silhouette,gradient(0,-54,0,-12,[light,base,shadow,root]),1.7)
+  // Jittered clusters, seeded in portrait space to keep the curls still
+  // as the head moves. The lower edge fades into the clipped sides.
+  let seed=127
+  const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+  const curls=[]
+  ctx.save();ctx.resetTransform()
+  for(let i=0;i<650;i++){
+    const x=random()*94-51,y=random()*68-60
+    if(ctx.isPointInPath(path,x,y))curls.push({x,y,angle:random()*160-80,size:random(),shine:random()})
+  }
+  ctx.restore()
+  const tuft='M-4 0Q-6 -4 -2 -4Q0 -7 2 -4Q6 -4 5 0Q6 2 3 3Q1 6 -2 4Q-6 4 -4 0Z'
+  for(const {x,y,angle,size,shine} of curls){
+    const s=(large?1:.75)*(.52+.81*size)
+    const exposure=(-y-9)/54+.28*shine-.14
+    at(x,y,angle,()=>{
+      ctx.scale(s,s*.92)
+      fill(tuft,gradient(-1,-5,2,4,exposure>.69?[light,base,shadow]:exposure>.44?
+        [base,base,shadow,root]:[shadow,shadow,root]))
+      line('M-4 1Q-5 -3 -2 -3Q0 -6 3 -3',root+'77',.6)
+      if(shine>.52){
+        line('M-3 -1Q-2 -3 -.5 -2Q1 -4 3 -1',exposure>.82?rim:exposure>.42?light:base,.72)
+        line('M-1 1Q0 -1 1 1Q1 2 0 2',root+'99',.67)
+      }
+    })
+  }
+  // A few fine curls connect the outer silhouette to the shaded crown.
+  for(const {x,y,angle,shine} of curls){
+    if(shine>.25)continue
+    at(x,y,angle,()=>line('M-2 0Q-1 -3 1 -2Q3 -1 1 1',root+'7e',.69))
+  }
+}
+
+function closeCurls(art,colors){
+  crop(art,colors)
+  coils(art,colors,false)
+}
+function afro(art,colors){
+  crop(art,colors)
+  coils(art,colors,true)
 }
 
 function pony(art,colors){
@@ -202,18 +237,27 @@ function pony(art,colors){
   fill('M-58 -6C-61 8 -40 34 -61 46Q-47 32 -58 -6M-42 13Q-31 46 -53 56Q-38 41 -42 13',base)
   line('M-59 -29Q-54 -39 -46 -40M-56 -15L-56 -20',rim,1.5)
   fill('M-36 -38L-31 -40L-27 -20L-34 -21Z','#31e1ef',1.5)
+  line('M-64 -18C-70 5 -43 34 -65 44M-46 -14C-54 8 -25 36 -52 55',root,1)
+  line('M-55 -29C-60 2 -42 12 -51 31M-38 34Q-38 43 -46 49',light,.76)
+  line('M-34 -40Q-31 -35 -32 -28',rim,.79)
   tied(art,colors)
 }
 
 function mohawk(art,colors){
+  crop(art,colors)
   const {fill,line,gradient}=art
   const [root,shadow,base,light,rim]=colors
-  crop(art,colors)
-  fill('M-34 -23L-41 -40L-32 -37L-36 -49L-22 -44L-23 -55L-10 -49L-4 -55L5 -52L16 -54L15 -50L32 -55L27 -44L41 -45L33 -35L39 -34L23 -21L15 -26L8 -21Q-5 -43 -34 -23Z',
-    gradient(-1,-55,-2,-19,[light,base,shadow,root]),1.8)
-  fill('M-31 -30L-35 -35L-27 -33L-31 -43L-19 -40L-19 -48L-10 -39L-4 -52L2 -37L9 -44L8 -34L27 -49L17 -35L35 -42L23 -31L10 -26Q-6 -46 -31 -30Z',base)
-  line('M-27 -44L-24 -42M-6 -51L-5 -45M12 -51L6 -46M29 -43L21 -39',rim,1.35)
-  line('M-34 -7L-26 -12L-28 -8L-23 -10',light,1.4)
+  // A single swept crest with a low fade. The tips curve back toward
+  // the nape while the front curls up and away from the hairline.
+  fill('M-37 -8Q-41 -17 -36 -27L-42 -24Q-40 -35 -29 -40L-36 -41Q-29 -48 -15 -48Q-20 -50 -21 -55Q-14 -52 -5 -54Q7 -58 17 -54L11 -60C27 -58 38 -47 34 -35Q39 -37 39 -42Q42 -32 31 -24L26 -20Q9 -37 -11 -30Q-27 -25 -37 -8Z',
+    gradient(4,-57,-1,-21,[light,base,shadow,root]),1.47)
+  fill('M-38 -23Q-32 -36 -16 -37L-21 -36Q-12 -40 -4 -37Q-24 -35 -38 -19ZM-29 -42Q-22 -47 -2 -47Q-11 -46 -15 -43L-11 -43Q-16 -40 -29 -42M-12 -53C-1 -49 14 -56 24 -41Q13 -50 6 -48L12 -46Q-4 -46 -12 -53',light)
+  fill('M-33 -23Q-23 -37 0 -35L-4 -37Q6 -37 15 -31C11 -39 3 -41 -10 -40Q13 -46 23 -34Q26 -43 21 -49Q32 -42 29 -31L37 -36Q32 -27 26 -23C13 -33 -11 -40 -33 -23Z',shadow)
+  fill('M-34 -17Q-20 -36 2 -31L-8 -30Q-24 -27 -34 -13ZM3 -31Q16 -34 26 -22L16 -26Q6 -29 3 -31',root)
+  line('M-32 -29Q-29 -33 -21 -36M-22 -44Q-15 -46 -8 -46M-1 -52L5 -52M17 -56Q26 -54 30 -47',rim,.98)
+  line('M-15 -42Q8 -49 18 -38M22 -51Q32 -43 30 -35M-34 -35L-31 -37',root+'b0',.87)
+  line('M-7 -50Q6 -51 11 -48M15 -43Q22 -39 22 -36M-33 -18Q-22 -32 -11 -32',base,1.08)
+  line('M-28 -11Q-21 -20 -10 -21',rim+'bf',.7)
 }
 
 function doubleBuns(art,colors){
@@ -224,6 +268,8 @@ function doubleBuns(art,colors){
       gradient(0,-15,3,11,[light,base,shadow,root]),2)
     fill('M-13 3Q-8 -12 7 -13Q-5 -8 -9 5ZM-4 5Q2 -9 13 -7Q4 -6 -4 5M3 9Q13 2 15 -5Q15 6 3 9Z',shadow)
     line('M-10 -8Q-4 -15 5 -14M0 -6L5 -9M9 -3L11 -5',rim,1.4)
+    line('M-16 0Q-17 -10 -8 -12M-6 10Q-8 -3 8 -11M0 11Q12 10 16 -1',root,1)
+    line('M-6 -1Q-4 -6 2 -8M6 4Q11 2 13 -2',light,.82)
   })
   parting(art,colors)
 }

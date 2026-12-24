@@ -4,6 +4,7 @@ import { xpPerLevel } from './legends-graphics/development.js'
 // and XP come from the game, never from the browser's last receipt.
 export function rewardReceipt(now,balances) {
   return {points:balances.points,gifts:balances.gifts,training:now.training,xp:now.xp,
+    ...(balances.prizeCoins && {prizeCoins:balances.prizeCoins}),
     ...(balances.giftEnergy && {giftEnergy:balances.giftEnergy}),
     ...(balances.shopRefund && {shopRefund:balances.shopRefund})}
 }
@@ -11,6 +12,7 @@ export function rewardReceipt(now,balances) {
 export function rewardChanges(current,previous) {
   // Receipts saved before Simbutiken have no refund field.
   if(previous && current.shopRefund)previous={shopRefund:0,...previous}
+  if(previous && current.prizeCoins)previous={prizeCoins:0,...previous}
   if(previous && current.giftEnergy)previous={giftEnergy:0,...previous}
   const keys=Object.keys(current)
   if(!previous || keys.some(k=>!Number.isSafeInteger(previous[k]) || previous[k]<0))return null

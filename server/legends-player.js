@@ -102,7 +102,7 @@ export async function coachBetaPlayer(request, profileId) {
 }
 
 // Caller has checked module, session, active group and beta eligibility.
-export function legendsPlayer(request, profileId, trainingGroup,studio) {
+export async function legendsPlayer(request, profileId, trainingGroup,studio) {
   // A stale tab must not save its draft to a different signed-in swimmer.
   if (request.query.player !== profileId) fail('Öppna spelet igen med rätt simmarprofil.', 403)
   const owner = 'profile_id=eq.' + encodeURIComponent(profileId)
@@ -124,5 +124,15 @@ export function legendsPlayer(request, profileId, trainingGroup,studio) {
   if (!name) fail('Välj ett smeknamn på 1–16 tecken som börjar med en bokstav eller siffra.')
   const changes = { nickname: name, model, revision: revision + 1, updated_at }
   if (!revision) return rows('select=' + fields, 'POST', { ...changes, profile_id: profileId, training_state:{gameId:randomUUID()} })
-  return rows(mine + '&revision=eq.' + revision, 'PATCH', changes)
+  // Compare under the same game and revision guard as the write. Older
+  // clients may omit the field, but must never erase a saved specialty.
+  const guarded = mine + '&revision=eq.' + revision
+  const { player } = await rows(guarded)
+  if (!player || player.revision !== revision) fail(conflict, 409)
+  const stroke = player.model.favoriteStroke
+  if (stroke && model.favoriteStroke && model.favoriteStroke !== stroke) {
+    fail('Bara en behörig tränare kan ändra ditt favoritsimsätt.', 403)
+  }
+  if (stroke) changes.model = {...model, favoriteStroke:stroke}
+  return rows(guarded, 'PATCH', changes)
 }

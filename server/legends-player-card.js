@@ -21,7 +21,7 @@ export async function coachPlayerCard(request,profileId,group,member,coachAccoun
   if(editing)check(action==='adjust-player'&&confirmed===true&&snapshot?.member===member&&snapshot?.profileId===profileId,
     'Granska och bekräfta rätt spelare.',400)
   const path='swim_legends_players?profile_id=eq.'+profileId+'&club_group=eq.'+group+'&club_key=eq.'+member
-  const read=await supabaseRequest(path+'&select=club_key,club_group,club_stats,revision,nickname,training_revision,training_state,training_since,balance_cutover')
+  const read=await supabaseRequest(path+'&select=club_key,club_group,club_stats,model,revision,nickname,training_revision,training_state,training_since,balance_cutover')
   check(read.ok,'Kunde inte hämta spelarkortet.',503)
   const [player]=await read.json()
   check(player?.club_key===member&&player.club_group===group,'Avataren finns inte längre i gruppens klubbrum.',403)
@@ -33,7 +33,7 @@ export async function coachPlayerCard(request,profileId,group,member,coachAccoun
   const {coins,energy}=development.balances
   const {level,xp,gainz,scores}=careerProgress(development.now)
   const skills=Object.fromEntries(scores.map(s=>[s.id,{label:s.label,trained:Math.round(s.earned??s.progress),offset:s.adjustment||0}]))
-  const card={member,profileId,group,nickname,trainingRevision,revision,level,xp,gainz,coins,energy,skills}
+  const card={member,profileId,group,nickname,trainingRevision,revision,level,xp,gainz,coins,energy,skills,favoriteStroke:player.model.favoriteStroke??null}
   if(!editing)return {card}
   // Real-world activity can change the calculated balances independently
   // of the game's revision. Never confirm a different preview.
@@ -49,6 +49,11 @@ export async function coachPlayerCard(request,profileId,group,member,coachAccoun
   check([next.giftCoins??0,next.giftEnergy??0,pooled(next.reserve)].every(Number.isSafeInteger),'Kontrollera spelarens saldo.')
   if(state.round)next.round={...state.round,beforeGrant:state.round.beforeGrant??trainingRevision}
   const patch={training_state:next,training_revision:trainingRevision+1,updated_at:new Date().toISOString()}
+  if(review.next.favoriteStroke!==card.favoriteStroke){
+    patch.model={...player.model,favoriteStroke:review.next.favoriteStroke}
+    patch.revision=revision+1
+    review.next.revision=patch.revision
+  }
   let guard=path+careerFilter(state.gameId)+'&revision=eq.'+revision+'&training_revision=eq.'+trainingRevision
   if(Object.keys(changes.skills).length){
     const offsets=Object.fromEntries(Object.entries(review.next.skills).filter(([,s])=>s.offset).map(([id,s])=>[id,s.offset]))
@@ -68,6 +73,7 @@ export async function coachPlayerCard(request,profileId,group,member,coachAccoun
   const rows=await saved.json()
   check(rows.length===1&&rows[0].club_key===member)
   await writeAuditLog(request,{eventType:'swim_legends_adjustment',role:'coach',profileId,
-    details:{coachAccountId,coins:changes.coins,energy:changes.energy,skills:changes.skills,revision:trainingRevision+1}})
+    details:{coachAccountId,coins:changes.coins,energy:changes.energy,skills:changes.skills,
+      ...(patch.model&&{favoriteStroke:patch.model.favoriteStroke,previousStroke:card.favoriteStroke}),revision:trainingRevision+1}})
   return {card:{...review.next,trainingRevision:trainingRevision+1}}
 }

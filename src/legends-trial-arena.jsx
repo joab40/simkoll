@@ -1,10 +1,21 @@
 import React,{useEffect,useLayoutEffect,useRef,useState} from 'react'
+import { useComparisonClock,useComparisonFigure } from './legends-comparison.js'
 import { buildScene } from './legends-arena/scene.js'
 import { mountViewport } from './legends-arena/viewport.js'
 import { phaseAt, lengthAt } from './legends-arena/race.js'
 import { trialRace } from './legends-arena/trial.js'
 import { eventLabel, kmTime } from '../shared/legends-km-engine.js'
 import './legends-arena.css'
+
+function LaneIntroduction({person}){
+  const [play]=useState(()=>!window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+  const clock=useComparisonClock('idle',play,true)
+  const {ref,artist}=useComparisonFigure(clock,person.model,person)
+  return <div className="pb-intro" hidden={!artist}>
+    <canvas ref={ref} aria-label={'Tävlingsstil för '+person.nickname}/>
+    <div><small>Bana 4</small><strong>{person.nickname}</strong></div>
+  </div>
+}
 
 export default function TrialArena({attempt,person,complete,leave}){
   const [game]=useState(()=>trialRace(attempt,person))
@@ -91,7 +102,7 @@ export default function TrialArena({attempt,person,complete,leave}){
     cue.index>0?'Vänd om '+(-cue.offset/1000).toFixed(1).replace('.',',')+' s':phaseAt(me,time))
   const lengths=lengthAt(me,time)
   const mark=time>=me.finish?me.marks.length:lengths
-  const split=attempt.ghost&&mark?me.marks[mark-1]-race.swimmers[1].marks[mark-1]:null
+  const split=!attempt.tour&&attempt.ghost&&mark?me.marks[mark-1]-race.swimmers[1].marks[mark-1]:null
   return <section className="pb-live">
     <div className="pb-between"><strong>{eventLabel(attempt.event)} · {attempt.pool} m bassäng</strong>
       <button type="button" onClick={leave}>Avbryt</button></div>
@@ -102,12 +113,13 @@ export default function TrialArena({attempt,person,complete,leave}){
         const share=Math.max(0,Math.min(1,(time-start)/(p.marks[i]-start)))
         return <div key={p.lane}>{p.name}<div><i style={{left:(i%2?1-share:share)*100+'%'}}/></div></div>
       })}</div>}
+      {time===opening&&!running&&camera==='tv'&&<LaneIntroduction person={person}/>}
       <div className="pb-clock">{kmTime(Math.round(elapsed*100))}</div>
       <div className="pb-cue" data-go={cue.ready&&running}>{!ready?'Öppnar arenan…':label}</div>
       {split!=null&&<div className="pb-gap">{mark*me.pool} m · {split===0?'Lika med PB':Math.abs(split).toFixed(2).replace('.',',')+' s '+(split<0?'före':'efter')+' PB'}</div>}
     </div>
     <div className="pb-between pb-line"><span>4 · {me.name}</span>
-      {attempt.ghost?<span>5 · Mitt PB · {kmTime(attempt.ghost.total)}</span>:<span>Första tiden i grenen</span>}
+      {attempt.tour?<span>Final · 4 simmare</span>:attempt.ghost?<span>5 · Mitt PB · {kmTime(attempt.ghost.total)}</span>:<span>Första tiden i grenen</span>}
     </div>
     <div className="pb-hands">
       {!running?<button type="button" key="ready" ref={control} className="sc-primary" disabled={!ready||finished.current}

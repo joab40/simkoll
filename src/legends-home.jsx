@@ -23,6 +23,7 @@ function Rewards({now,balances,recordId,lastRewards,nickname,go}){
   const refund=first?receipt.shopRefund:changes.shopRefund
   const highlights=[]
   if(changes?.points)highlights.push('+'+number(changes.points)+' poäng i Min nivå → +'+number(changes.points)+' mynt')
+  if(changes?.prizeCoins)highlights.push('+'+number(changes.prizeCoins)+' mynt från tävlingsresor')
   if(changes?.gifts)highlights.push('+'+number(changes.gifts)+' mynt från tränaren')
   if(changes?.giftEnergy)highlights.push('+'+number(changes.giftEnergy)+' energi från tränaren')
   if(changes?.training)highlights.push('+'+number(changes.training)+' energi från dina pass')
@@ -50,7 +51,7 @@ function Rewards({now,balances,recordId,lastRewards,nickname,go}){
 
   const count=(value,delta)=>animate ? value-Math.ceil(Math.min(value,delta)*(1-fraction)) : value
   const xp=count(now.xp,first?now.xp%xpPerLevel:changes.xp)
-  const currentCoins=count(coins,first?coins:changes.points+changes.gifts+(refund||0))
+  const currentCoins=count(coins,first?coins:changes.points+changes.gifts+(changes.prizeCoins||0)+(refund||0))
   const currentEnergy=count(available,first?available:changes.training+(changes.giftEnergy||0))
   const level=1+Math.floor(xp/xpPerLevel)
   return <>
@@ -104,7 +105,7 @@ export default function HomeOverview({progress,recordId,...props}){
   const {now,data,loading,error,refresh}=progress
   const balances=data?.balances
   return <section className="sl-home-overview" aria-label="Mina framsteg">
-    {now && balances ? <Rewards key={[recordId,balances.points,balances.gifts,balances.shopRefund,now.training,now.xp].join('/')}
+    {now && balances ? <Rewards key={[recordId,balances.points,balances.gifts,balances.prizeCoins,balances.shopRefund,now.training,now.xp].join('/')}
       {...props} recordId={recordId} now={now} balances={balances}/> : <Balances now={now} go={props.go}/>}
     {!loading && (error || (now&&!balances)) && <div className="sl-home-error" role="alert">
       {error || 'Kunde inte hämta dina saldon.'} {balances && 'Senast hämtade värden visas.'}

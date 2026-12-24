@@ -1,4 +1,4 @@
-.sc-game :is(.sc-screen-trial,.sc-screen-records) {
+.sc-game :is(.sc-screen-trial,.sc-screen-records,.sc-screen-tour) {
   grid-template-columns:minmax(0,1fr); align-content:start;
   background:linear-gradient(120deg,#04172ff5,#05325ccf 45%,#021328e8),var(--arena) center/cover;
 }
@@ -126,7 +126,18 @@
   display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:16px;
   background:linear-gradient(100deg,#051931 8%,#05284fe6 47%,#06436fa8),var(--arena) 50% 56%/cover
 }
-.pb-finish>div:first-child { display:grid; gap:5px }
+.pb-finish>div:first-child { display:grid; gap:5px; min-width:0; overflow-wrap:anywhere }
+.pb-standings { flex:1 1 270px; max-width:410px; padding:6px 12px; border-radius:12px; background:#051932dc; font-variant-numeric:tabular-nums }
+.pb-standings :is(td,th):nth-child(2) { text-align:left; overflow-wrap:anywhere; padding-inline:6px }
+.pb-standings :is(td,th):last-child {padding-left:10px}
+@container career (max-width:380px) {
+  .pb-room .pb-standings {font-size:12px;padding-inline:8px}
+  .pb-standings :is(td,th):last-child {padding-left:7px}
+}
+.pb-standings tr[data-me=true] { color:#67f8ff; font-weight:850 }
+.pb-standings tbody tr:last-child>* { border-bottom:0 }
+.pb-award {display:grid;gap:4px;margin-top:12px;padding:10px;background:#041936aa;border-radius:10px;color:var(--cyan)}
+.pb-award span {color:var(--gold)}
 .pb-finish .pb-actions { flex:0 1 176px; display:grid; width:100% }
 .pb-finish[data-record=true] { border-color:#efcf71; background:radial-gradient(ellipse at 15% 130%,#b3812e89,transparent 66%),linear-gradient(100deg,#051931 8%,#05284fea 47%,#06355991),var(--arena) 50% 56%/cover }
 .pb-finish .pb-actions button:not(.sl-race-button) { background:#041b36eb; border-color:#81e7ff }
@@ -158,3 +169,10 @@
   .pb-lanes>div { padding:9px }
   .pb-lanes canvas { width:44px }
 }
+
+.pb-intro:not([hidden]) {position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:3%;background:radial-gradient(ellipse at 38% 65%,#1787a9ce,#042346ee 56%,#02162afa);backdrop-filter:blur(4px)}
+.pb-water .pb-intro canvas {position:static;width:46%;height:100%;filter:drop-shadow(0 6px 6px #00132a77)}
+.pb-intro div {width:42%;margin-bottom:5%;border-left:3px solid #61edff;padding-left:4%;text-align:left}
+.pb-intro small {display:block;text-transform:uppercase;letter-spacing:.14em;color:#6afaff;font-size:clamp(12px,1.9cqw,20px);font-weight:800}
+.pb-intro strong {display:block;overflow-wrap:anywhere;line-height:1.04;font-size:clamp(18px,4.4cqw,52px);color:white;letter-spacing:-.04em}
+.pb-water:has(.pb-intro:not([hidden])) .pb-cue {left:auto;right:4%;transform:none;width:43%;font-size:clamp(12px,2.2cqw,20px);padding-inline:5px}

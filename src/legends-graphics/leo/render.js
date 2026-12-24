@@ -131,7 +131,7 @@ export function teamArtist(image,id) {
       view==='garment'?[264,595,480,480]:view==='team'?[200,0,624,1540]:[0,0,1024,1540]
     let [x,y,w,h]=crop
     if(view==='face'&&!kit.cap&&model.hair>=6){
-      const margin=model.hair===7?48:20
+      const margin=model.hair===7?32:model.hair===6?28:18
       x-=margin+(model.hair===7?(id===1?-32:32):0)
       y-=margin
       w+=margin*2
@@ -150,7 +150,7 @@ export function teamArtist(image,id) {
     }
     if(full && !raw)fitSwimmer(ctx,model,view==='team')
     ctx.save()
-    const restyled=!kit.cap && model.hair!==preset.hair
+    const restyled=!kit.cap && (model.hair!==preset.hair || (id===4 && model.hairColor!==preset.hairColor))
     // Keep only the swimmer's texture region, excluding the unused margins.
     if(fit.bounds)ctx.clip(new Path2D(fit.bounds))
     if(view==='head')ctx.clip(headMask(model))

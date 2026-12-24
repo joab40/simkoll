@@ -174,7 +174,7 @@ function arm(m,side,shoulder,toWorld,local){
     v.z+=3*blend*(1-blend)*Math.max(0,-stroke.x)
     v.normalize()
     if(!m.index&&!m.backStart){
-      const standing=vec(-1,i===0?.025:-.18,i===0?.126:.041)
+      const standing=vec(-1,i===0?.086:-.21,i===0?.19:-.045)
       if(m.launch<.32){
         const lift=ramp(m.launch,-.04,.32)
         v.copy(standing).lerp(line,lift)
@@ -231,6 +231,24 @@ function arm(m,side,shoulder,toWorld,local){
     const [e,w]=bend(shoulder,wrist.lerp(vec(x,y,side*z),blend),vec(-.66,.25,side*.82),.322,.282)
     elbow=e;wrist=w
     dir(lower,polar(1,angle),blend)
+  }
+  // Separate hands on the pad, then fold the near elbow beneath the
+  // chest while the far hand clears the surface. The change from back
+  // to breast begins with one arm still at the hip.
+  if(m.openTurn && m.pivot>0 && m.pivot<.92){
+    const cross=m.previous==='backstroke'
+    const t=m.pivot
+    const under=side<0
+    const [x,y,z]=track(t,under?[
+      [0,cross?-.05:1.10,0,.15],[.19,cross?.21:.73,-.23,.29],
+      [.36,.58,-.26,.24],[.57,.96,-.13,.14],[.83,1.09,0,.03],
+    ]:[
+      [0,1.11,0,.15],[.22,.84,-.015,.34],[.39,.47,cross?.33:-.35,.43],
+      [.58,.72,cross?.24:-.17,.42],[.79,1.05,-.05,.14],[.92,1.09,0,.03],
+    ])
+    const weight=ramp(t,0,.16)*(1-ramp(t,.72,.92))
+    ;[elbow,wrist]=bend(shoulder,wrist.lerp(vec(x,y,side*z),weight),vec(-.6,.18,side),.322,.282)
+    dir(lower,vec(1,-.04,-side*.12),weight)
   }
   // The underwater breaststroke pull ends at the thighs. On recovery
   // the hands return under the torso and the elbows stay near the ribs.
@@ -344,7 +362,7 @@ function breastLeg(knee,ankle,foot,m,hip,side){
   const [upper,lower,kneeOut,shinOut,turn,flex]=track(cycle-Math.floor(cycle),whip)
   const {heels,feet,legs}=m.settings
   const thigh=polar(-.456,upper).applyAxisAngle(Y,side*kneeOut)
-  const bend=lower*(1+(heels-100)*.006)
+  const bend=lower*(1+(heels-100)*.006)*(recovery>m.swim?1:.87)
   const shin=polar(-.44,bend).applyAxisAngle(Y,side*shinOut*legs/100)
   const toes=polar(-1,bend+flex).applyAxisAngle(Y,side*Math.min(pi/2,turn*feet/25))
   const next=ankle.sub(knee)
@@ -354,7 +372,7 @@ function breastLeg(knee,ankle,foot,m,hip,side){
 }
 
 // The planted feet and the bent lower body share the same frame.
-const pelvicPitch=m=>m.pitch*ramp(m.launch,0,.4)+.14*m.curl+.49*m.arch
+const pelvicPitch=m=>m.pitch*ramp(m.launch,0,.4)+.14*m.curl+.49*m.arch-.29*m.insweep*m.settings.lift/100
 
 function leg(m,side,hip,wave){
   const fly=m.stroke==='butterfly',breast=m.stroke==='breaststroke'
@@ -364,9 +382,12 @@ function leg(m,side,hip,wave){
   // Three even left/right pairs per cycle, independent of gallop
   // asymmetry but following the final acceleration.
   const a=(fly?4:6)*pi*m.kickClock
-  const thigh=1.3*m.fold+1.12*m.curl+.17*beat*Math.sin(a)+
+  // After the two-hand touch, lead with the knees, heels folded under
+  // the seat. Keep the legs compact until the soles swing to the wall.
+  const tuck=m.openTurn?ramp(m.pivot,.018,.34)*(1-ramp(m.pivot,.52,.78))*s.tuck/100:0
+  const thigh=1.3*m.fold+1.24*tuck+1.12*m.curl+.17*beat*Math.sin(a)+
     (m.legacy?m.dolphin*.24*Math.sin(m.pulse-.82):wave?.thigh??0)
-  const calf=-.83*m.fold+.58*m.curl+beat*Math.sin(a-1)*.186-.035*Math.abs(beat)+
+  const calf=-.83*m.fold+.75*tuck+.58*m.curl+beat*Math.sin(a-1)*.186-.035*Math.abs(beat)+
     (m.legacy?m.dolphin*(.39*Math.sin(m.pulse-1.6)-.11):wave?.calf??0)
   const knee=hip.clone().add(polar(-.456,thigh))
   const ankle=knee.clone().add(polar(-.44,calf))
@@ -403,12 +424,26 @@ function leg(m,side,hip,wave){
     const upright=ramp(m.flip,-.25,-.025)*(1-ramp(m.flip,.224,.364))
     dir(foot,vec(.02,-1,0),upright)
   }
-  if(m.openTurn&&m.since<openTurnRelease){
-    const u=ramp(m.since,.22,.59)*(1-ramp(m.since,.68,openTurnRelease))
-    const target=vec(.05-m.distance,-.07,side*.115).applyAxisAngle(Z,-m.pitch)
-    const [k,f]=bend(hip,ankle.lerp(target,u),vec(0,-1,side*.28),.456,.44)
-    knee.copy(k);ankle.copy(f)
-    dir(foot,vec(0,-1,0),u)
+  if(m.openTurn&&m.pivot>.43&&m.since<openTurnRelease){
+    const u=ramp(m.pivot,.43,.64)*(1-ramp(m.since,.68,openTurnRelease))
+    const local=v=>v.applyAxisAngle(Z,-m.pitch).applyAxisAngle(X,-m.roll)
+    // Keep each ankle on its side of the pelvis as the body rolls.
+    // Once the feet arrive, solve the wall plane for the local reach.
+    const normal=local(vec(1))
+    const z=side*.115
+    const target=vec((.055-m.distance-z*normal.z)/Math.max(.83,normal.x),0,z)
+    const [k,f]=bend(hip,target,vec(0,-1,side*.12),.456,.44)
+    ankle.sub(knee).lerp(f.sub(k),u).setLength(.44)
+    knee.lerp(k,u).sub(hip).setLength(.456).add(hip)
+    ankle.add(knee)
+    dir(foot,local(vec(.015,m.stroke==='backstroke'?1:-1)),u)
+    // Dorsiflex early if the toes get to the pad before the heels.
+    const clearance=m.distance+ankle.dot(normal)
+    const forward=foot.dot(normal)
+    if(clearance+.19*forward<0){
+      const limit=-clearance/.19
+      foot.addScaledVector(normal,-forward).setLength(Math.sqrt(1-limit*limit)).addScaledVector(normal,limit)
+    }
   }
   return {hip,knee,ankle,foot}
 }
@@ -441,13 +476,14 @@ export function skeleton(p,t){
   // the gaze down, following part of the roll on the breathing stroke.
   const headRoll=crawl?.22*glance*(1-ramp(m.launch,-1,0))-m.lateral-m.crawlRoll*(1-.45*m.breath)
     :.22*glance-.53*lateral
-  const neck=m.stroke==='butterfly'?.36:m.stroke==='breaststroke'?.34:.72
+  const neck=m.stroke==='butterfly'?.36:m.stroke==='breaststroke'?.81:.72
   const headRotation=rot(X,-m.backRoll).multiply(rot(Y,.41*lateral))
     .multiply(rot(Z,-flex+m.settings.chin*m.swim*pi/180+neck*breathe+.16*ramp(m.done,.05,.71)))
     .multiply(rot(X,headRoll+.24*ramp(m.done,.52,1.18)))
   const head=vec(.631,.004+.012*m.swim).applyAxisAngle(X,-m.backRoll).add(vec(.138,-.012).applyQuaternion(headRotation))
   head.lerp(vec(.762,.034),breathe)
   head.y+=spineOffset(wave,.631)
+  if(!m.backStart && !m.index)head.x+=.043*(1-m.set)
   const shoulderY=.002+spineOffset(wave,.514)
   const limbs=[1,-1].map(side=>{
     const shoulder=vec(.514,shoulderY,side*p.shoulder)

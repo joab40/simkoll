@@ -9,6 +9,14 @@ export const clubColors = [
   ['#ffffff','#242735','#eb1429'],
   ['#0645d8','#242735','#00bce9'],
 ]
+export function starterKits(avatar) {
+  return [
+    ['Original', ...clubColors[avatar]],
+    ['Lagun', '#064652', '#043849', '#4dfadc'],
+    ['Glöd', '#292735', '#201f30', '#ff7247'],
+  ].map(([name,shirt,shorts,trim])=>({name,design:{shirt,shorts,trim,pattern:'plain'}}))
+}
+const raceColors = ['#182f70','#0645af','#522383','#161c33']
 const colors = [
   ['#182f70','#0645d8','#57ebff'],['#b10935','#861134','#ffb9cf'],['#6328ae','#984aff','#ff9df1'],
   ['#056158','#00b994','#85ffd2'],['#ad5d0d','#ffae09','#fff082'],['#36466a','#506288','#e5fbff'],['#151829','#242735','#9cacc6'],
@@ -83,7 +91,7 @@ export function wearProduct(model,item,capPrint) {
     case 'swim': return {...model,goggles:choice,position:tier===4?0:1}
     case 'cap': return {...model,cap:shopCapPrints.includes(capPrint)?capPrint:choice}
     case 'fins': return {...model,fins:1,finColor:choice}
-    case 'suit': return customize(model,{pattern:choice,trim:item.color})
+    case 'suit': return customize(model,{shirt:raceColors[tier],shorts:raceColors[tier],pattern:choice,trim:item.color})
     case 'watch': return customize(model,{watch:choice,strap:item.color})
     case 'band':
     case 'wraps': return customize(model,{band:choice,cuff:item.color})

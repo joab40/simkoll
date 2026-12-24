@@ -212,3 +212,18 @@
   .st .st-cycle [role=group] { grid-template-columns:repeat(2,minmax(0,1fr)) }
   .st-cycle>div:first-child span:last-child { display:none }
 }
+
+.st-readout {display:grid;grid-template-columns:1.55fr 1fr 1fr .75fr;background:linear-gradient(100deg,#123b5a,#071c33);border-block:1px solid var(--edge);font-size:clamp(12px,1.6cqw,16px);font-variant-numeric:tabular-nums}
+.st-readout div {padding:10px 8px;text-align:center;border-right:1px solid #6cc7dd29}
+.st-readout small {font-size:clamp(10px,1.1cqw,12px);letter-spacing:.04em}
+.st-readout strong {display:block}
+.st .st-key {flex-wrap:wrap}
+.st-key span:nth-child(4){color:#e2edff}
+.st-key span:last-child{color:#a4fc75}
+.st-tools,.st-tools [role=group] {flex-wrap:wrap}
+@container(max-width:610px){
+  .st-readout{grid-template-columns:1.45fr 1fr 1fr .8fr}
+  .st-readout div{padding:9px 2px}
+  .st-readout small{letter-spacing:0}
+  .st .st-clips {grid-template-columns:repeat(2,minmax(0,1fr))}
+}

@@ -51,7 +51,7 @@ Både jämförelsen i par och Alla fem delar bildruta, hastighet och träningspr
 Grafiklabbet samlar prototyperna för Nova, Leo och David. Varje prototyp
 laddas först när den öppnas och dess val stannar i förhandsvisningen.
 
-## Simteknikstudion 2.0
+## Simteknikstudion 3.0
 
 Välj en grundfigur, ett simsätt och 50, 100 eller 200 m i kortbana. För frisim
 finns även 400 m. Avatarstudion använder tränarens lokala utseenden.
@@ -59,6 +59,13 @@ Jämför visar klubbens publicerade rörelse eller en annan distansrytm
 vid samma tidpunkt med samma kamera. Klicka på en fas under Simcykel,
 stega 1/60 sekund i taget eller spela i 10 % hastighet. Leder visar
 väggkontakt och Spår följer hand, fot, höft och axel under en cykel.
+
+Väggkameran visar sista fem meterna in och de första femton ut. Vid
+öppen vändning går knäna mot magen efter tvåhandsisättningen och
+fötterna får fäste innan benen sträcks ut. I bröstsim kommer en
+fjärilskick före svaldrag, återföring med bröstspark och glid.
+I övriga simsätt räknas antalet kickar fram från frekvens och tiden
+till uppgången. Ett manuellt antal begränsas av tillgänglig tid.
 
 Distansen väljer en grundrytm. I medley används delsträckans längd.
 Simfrekvens och övriga reglage justerar alla distanser för ett simsätt.

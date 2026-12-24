@@ -1,3 +1,4 @@
+import { favoriteStrokes,strokeName } from './legends-player.js'
 import { validCoinGrant } from './swim-legends.js'
 
 export const energyGrantLimit=100
@@ -8,11 +9,18 @@ export const skillValue=({trained,offset})=>Math.min(100,Math.max(0,trained+offs
 // even when the displayed value has reached the edge of the scale.
 export function reviewPlayerEdit(card,changes){
   const object=value=>value && typeof value==='object' && !Array.isArray(value)
-  if(!object(changes)||Object.keys(changes).some(k=>!['coins','energy','skills'].includes(k)))return null
+  if(!object(changes)||Object.keys(changes).some(k=>!['coins','energy','skills','favoriteStroke'].includes(k)))return null
   const {coins,energy,skills}=changes
   if((coins!==0&&!validCoinGrant(coins))||!Number.isInteger(energy)||energy<0||energy>energyGrantLimit||!object(skills))return null
   const next={...card,coins:card.coins+coins,energy:card.energy+energy,skills:{...card.skills}}
   const edits=[]
+  if(Object.hasOwn(changes,'favoriteStroke')){
+    if(!favoriteStrokes.includes(changes.favoriteStroke))return null
+    if(card.favoriteStroke!==changes.favoriteStroke){
+      next.favoriteStroke=changes.favoriteStroke
+      edits.push({name:'Favoritsimsätt',before:strokeName(card.favoriteStroke)||'Ej valt',after:strokeName(next.favoriteStroke)})
+    }
+  }
   if(coins)edits.push({name:'Spelmynt',before:card.coins,after:next.coins})
   if(energy)edits.push({name:'Energi',before:card.energy,after:next.energy})
   for(const [id,value] of Object.entries(skills)){

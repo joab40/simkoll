@@ -68,17 +68,23 @@ function laneRope(pool){
   })
 }
 
-export function buildHall(scene,onChange,{pool,lanes},mobile=false){
+const venues={
+  norr:{block:0x155f8b,rope:0x23dbb1,beam:0xc28b5b,sun:0xffe6c1,rim:0x7affdc},
+  kust:{block:0x007d86,rope:0xf75952,beam:0xffddbe,sun:0xffd5ac,rim:0xffaca8},
+  stad:{block:0x633ccb,rope:0xcc53fb,beam:0x374081,sun:0xe6ecff,rim:0xcd93ff},
+}
+export function buildHall(scene,onChange,{pool,lanes,venue},mobile=false){
+  const style=venues[venue]
   const mid=pool/2,edge=lanes*1.25
   const span=pool+11,sections=pool===50?4:2
   scene.background=new T.Color(0x9bdcff)
   scene.fog=new T.FogExp2(0x88c8ff,.017)
   scene.add(new T.HemisphereLight(0xfffaff,0x68bded,1.79))
-  const sun=new T.DirectionalLight(0xffebc8,2.25)
+  const sun=new T.DirectionalLight(style?.sun??0xffebc8,2.25)
   sun.position.set(2,7,5);scene.add(sun)
-  const rim=new T.DirectionalLight(0xa6eaff,1.83)
+  const rim=new T.DirectionalLight(style?.rim??0xa6eaff,1.83)
   rim.position.set(1,3,-7);scene.add(rim)
-  const navy=0x092457,blue=0x0869b5,white=0xe0f3ff,yellow=0xffc913,steel=0x68a1cf
+  const navy=0x092457,blue=style?.block??0x0869b5,white=0xe0f3ff,yellow=0xffc913,steel=0x68a1cf
   const shade=shadow()
   const dummy=new T.Object3D()
   const bins=new Map()
@@ -94,6 +100,8 @@ export function buildHall(scene,onChange,{pool,lanes},mobile=false){
   const sky=new T.TextureLoader().load(standUrl,onChange)
   sky.colorSpace=T.SRGBColorSpace
   sky.anisotropy=4
+  const panorama=style?new T.TextureLoader().load('/swim-tour/'+venue+'.jpg',onChange):sky
+  panorama.colorSpace=T.SRGBColorSpace
   const sweden=flag(),title=banner('SWIM LEGENDS'),club=banner('SIMKOLL')
   const boardNumbers=Array.from({length:lanes},(_,i)=>number(i+1))
   const tile=tiles()
@@ -135,10 +143,10 @@ export function buildHall(scene,onChange,{pool,lanes},mobile=false){
     }
     // End wall, windows, suspended pennants and deck rail.
     box(navy,mid+s*(mid+5.65),5,0,.2,11,28)
-    const end=panel(sky,mid+s*(mid+5.5),4.87,0,38,9.76,-s*pi/2)
+    const end=panel(panorama,mid+s*(mid+5.5),4.87,0,38,9.76,-s*pi/2)
     const uv=end.geometry.attributes.uv
-    for(let i=0;i<4;i++)uv.setY(i,.418+.582*uv.getY(i))
-    for(let j=-13;j<=13;j+=4.5)box(0x244671,mid+s*(mid+5.38),5,j,.23,10,.095)
+    for(let i=0;i<4;i++)uv.setY(i,style ? .55+.45*uv.getY(i) : .418+.582*uv.getY(i))
+    for(let j=-13;j<=13;j+=4.5)box(style?.beam??0x244671,mid+s*(mid+5.38),5,j,.23,10,.095)
     box(navy,mid+s*(mid+5.37),.33,0,.24,.68,26)
     for(let j=-12;j<=12;j+=4)panel(title,mid+s*(mid+5.18),.74,j,3.8,.89,-s*pi/2)
     const fx=mid+s*(mid-5)
@@ -158,12 +166,12 @@ export function buildHall(scene,onChange,{pool,lanes},mobile=false){
     const z=edge-2.5*i
     box(navy,mid,.01,z,pool,.024,.024)
     if(mobile){
-      instance('float',0xffffff,[mid,.025,z],[.082,pool,.082],[0,0,pi/2])
+      instance('float',style?.rope??0xffffff,[mid,.025,z],[.082,pool,.082],[0,0,pi/2])
       continue
     }
     for(let j=0;j<pool*8;j++){
       const x=(j+.5)/8
-      const color=j<40||j>=pool*8-40?0xf42837:Math.floor(j/6)%2?yellow:0x0657c7
+      const color=j<40||j>=pool*8-40?0xf42837:Math.floor(j/6)%2?style?.rope??yellow:style?.block??0x0657c7
       instance('float',color,[x,.025+.003*Math.sin(j),z],[.078,.119,.078],[0,0,pi/2])
       instance('float',color,[x,.025+.003*Math.sin(j),z],[.086,.03,.086],[0,0,pi/2])
     }
@@ -171,7 +179,7 @@ export function buildHall(scene,onChange,{pool,lanes},mobile=false){
   overhead=true
   box(0x0b2548,mid,10,0,span+1,.2,37)
   for(let x=-5;x<pool+6;x+=3.5){
-    for(let i=0;i<2;i++)box(0x142c4b,x,8.5+i*1.12,0,.18,.17,36)
+    for(let i=0;i<2;i++)box(style?.beam??0x142c4b,x,8.5+i*1.12,0,.18,.17,36)
     for(let i=0;i<23;i++)box(0x274470,x,9.065,i*1.55-17,.1,.1,1.92,[i%2?.63:-.63,0,0])
     for(let z=-12;z<=12;z+=6){
       box(navy,x,8.29,z,.64,.19,2.63)

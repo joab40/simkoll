@@ -1,5 +1,5 @@
 import { characterTraits } from '../legends-graphics/identity.js'
-import { breastClock, crawlBreath, pulloutTime, standardTechnique, strokeClock, strokeProfile, surfaceBreath, surfaceStart, surfaceTempo } from './technique.js'
+import { breastClock, breastKickTime, breakoutTime, crawlBreath, pulloutTime, standardTechnique, strokeClock, strokeProfile, surfaceBreath, surfaceTempo } from './technique.js'
 import { swimRace, eventLabel, lengthsFor } from '../../shared/legends-km-engine.js'
 import { presets, initial, options, strokeName } from '../../shared/legends-player.js'
 
@@ -91,7 +91,7 @@ export function raceField(swimmers,event,pool,lanes,round,partial=false){
 
 // Input is the same visibility-filtered lane list as the 2D replay. There
 // is no call to the simulator, no new randomness and no results write.
-export function raceFromHeat({lanes,event,pool,laneCount,round,partial,techniques}){
+export function raceFromHeat({lanes,event,pool,laneCount,round,partial,techniques,venue}){
   const strokes=lengthsFor(event,pool)
   const swimmers=lanes.map(row=>{
     if(event.relay){
@@ -103,7 +103,9 @@ export function raceFromHeat({lanes,event,pool,laneCount,round,partial,technique
     return swimmer({model,name:nickname,build,growth,techniques:row.techniques??techniques,ghost:row.ghost,lane:row.lane,times:row.times,
       total:row.total,reactions:row.reactions},pool,laneCount,strokes)
   }).sort((a,b)=>a.lane-b.lane)
-  return raceField(swimmers,event,pool,laneCount,round,partial)
+  const race=raceField(swimmers,event,pool,laneCount,round,partial)
+  if(venue)race.venue=venue
+  return race
 }
 
 // Fixed studio examples are independent of real meets.
@@ -184,7 +186,6 @@ export function phaseAt(p,t){
   if(t<0)return 'På era platser'
   if(t<p.reaction)return 'Startsignal'
   if(t<p.reaction+.84)return back(p.strokes[0])?'Ryggstart':'Dyk'
-  if(t<p.reaction+2.8)return 'Undervatten'
   if(t>=p.finish)return 'I mål'
   if(p.legs){
     const next=exchangeAt(p,t)
@@ -193,10 +194,44 @@ export function phaseAt(p,t){
     return phaseAt(leg,t-leg.start)
   }
   const i=lengthAt(p,t)
-  if(i && t<p.marks[i-1]+2.65)return t<p.marks[i-1]+.55?'Frånskjut':'Undervatten'
+  const {start,origin,kickoff,pull}=sectionPlan(p,i)
+  const elapsed=t-start
+  if(i && elapsed<.55)return 'Frånskjut'
+  if(elapsed<origin){
+    if(pull && elapsed>=kickoff)return elapsed<pull?'Fjärilskick':elapsed<pull+1.6?'Svaldrag':'Glid'
+    return 'Undervatten'
+  }
+  if(elapsed<origin+.38)return 'Uppgång'
   if(t>p.finish-3)return 'Upplopp'
   if(t>=p.marks[i]-1.1)return tumble(p.strokes[i],p.strokes[i+1])?'Voltvändning':'Vändning'
   return strokeName(p.strokes[i])
+}
+
+// Invert the same lane track as motion(). Visual timing is derived from
+// the recorded split. Changing a movement never retimes the race.
+export function sectionPlan(p,i,settings){
+  const stroke=p.strokes[i]
+  const s=settings??{...standardTechnique,...(p.technique??p.techniques?.[stroke])}
+  const start=i?p.marks[i-1]:p.reaction-(p.exchange?footRelease:0)
+  const open=i>0&&!tumble(p.strokes[i-1],stroke)
+  const touch=i===p.marks.length-1||!tumble(stroke,p.strokes[i+1])
+  const from=i?open?6.24:7.27:7.62
+  const out=touch?.52:1.15
+  const into=p.pool-(touch?2.15:1.95)
+  const secondsPerMeter=(p.marks[i]-start-out-2.8)/(into-from)
+  const at=distance=>2.8+(distance-from)*secondsPerMeter
+  const release=!i?1.02:open?openTurnRelease:.46
+  const breast=stroke==='breaststroke'&&!p.legacyMotion
+  const pull=breast?pulloutTime(i,s):0
+  // Target the crown of the head, not the centre of the pelvis.
+  const origin=p.legacyMotion?breakoutTime(p.avatar,i):breast?pull+2.12+s.glide:
+    Math.min(at(13.45),Math.max(2.8,at(s.breakout-.82*p.size)+s.glide))
+  const span=origin-release
+  const beats=breast?1:Math.min(Math.floor(span*2.6),s.beats||Math.max(1,Math.round(span*s.kick)))
+  const hz=breast?0:Math.max(beats/span,s.kick)
+  const kickoff=breast?breastKickTime(i,s):origin-beats/hz
+  return {start,origin,beats,hz,kickoff,pull,from,into,out,
+    inFive:start+at(p.pool-5),outFifteen:start+at(15)}
 }
 
 // Invert the linear surface track to find the final five metres, then
@@ -224,9 +259,15 @@ export function motion(p,t){
   const openTurn=i>0&&!tumble(p.strokes[i-1],stroke)
   const touch=last||!tumble(stroke,p.strokes[i+1])
   const backStart=!i&&back(stroke)
-  const from=i?openTurn?6.24:7.27:7.62
-  const out=touch?.52:1.15
-  const into=p.pool-(touch?2.15:1.95)
+  const settings={...standardTechnique,...(p.technique??p.techniques?.[stroke])}
+  const plan=sectionPlan(p,i,settings)
+  const {from,into,out,origin}=plan
+  // Accelerate the fold and rotation within the fixed wall window.
+  // Both ends and the instant of contact stay exactly on the split.
+  const rate=settings.turnSpeed/100-1
+  const rotate=(time,period)=>Math.abs(time)>=period?time:time+rate*time*(1-ramp(Math.abs(time),0,period))
+  const pivot=rotate(since,.94)
+  const somersault=rotate(flip,1.15)
   let distance,y,pitch,roll=back(stroke)?-Math.PI:0,fold=0
   if(backStart&&launch<2.8){
     ;[distance,y,pitch]=track(launch,[
@@ -241,11 +282,11 @@ export function motion(p,t){
     ])
   }else if(launch<0){
     distance=mix(-.27,-.408,set)
-    y=mix(1.69,1.42,set)+.006*Math.sin(5*t)*(1-set)
-    pitch=mix(1.52,-.72,set)
+    y=mix(1.69,1.42,set)-.055*Math.sin(set*Math.PI)+.006*Math.sin(5*t)*(1-set)
+    pitch=mix(1.55,-.72,set)-.08*Math.sin(set*Math.PI)
   }else if(launch<2.8){
     ;[distance,y,pitch]=track(launch,[
-      [0,-.408,1.42,-.72],[.17,.08,1.47,-.28],[.31,.73,1.42,-.09],
+      [0,-.408,1.42,-.72],[.17,.08,1.49,-.26],[.31,.73,1.45,-.08],
       [.53,1.72,1.14,-.27],[.78,2.77,.33,-.46],[1.02,3.55,-.33,-.39],
       [1.46,4.7,-.83,-.06],[1.9,5.72,-.72,.17],[2.5,7.02,-.35,.17],[2.8,7.62,-.17,.095],
     ])
@@ -254,9 +295,10 @@ export function motion(p,t){
       ;[distance,y,pitch]=track(since,[[0,1.303,-.125,Math.PI-.065],[.2,.96,-.27,2.42],
         [.43,.64,-.43,1.32],[.66,.68,-.54,.21],[1.01,1.71,-.68,.04],
         [1.6,3.58,-.61,.14],[2.8,from,-.135,.064]])
-      fold=ramp(since,.035,.43)*(1-ramp(since,.61,.92))
+      fold=ramp(pivot,.035,.43)*(1-ramp(pivot,.61,.92))
+      pitch+=(pivot-since)*-3.1
       const startRoll=back(p.strokes[i-1])?0:-Math.PI
-      roll=mix(startRoll,roll,ramp(since,.22,.93))
+      roll=mix(startRoll,roll,ramp(pivot,.22,.93))
     }else{
       ;[distance,y,pitch]=track(since,[
         [0,.555,-.48,0],[.22,.94,-.57,.14],[.5,1.86,-.71,.15],
@@ -276,7 +318,7 @@ export function motion(p,t){
       [-.4,.79,-.205,-1.66],[-.18,.63,-.34,-2.76],[0,.555,-.48,-Math.PI],
     ])
     distance=p.pool-gap
-    fold=ramp(-until,-.74,-.32)
+    fold=ramp(somersault,-.74,-.32)
   }else{
     let gap
     ;[gap,y,pitch]=track(-until,[[-.52,2.15,-.135,.064],[0,1.303,-.125,.065],[.2,1.075,-.255,.32],
@@ -284,13 +326,11 @@ export function motion(p,t){
     distance=p.pool-gap
   }
   if(back(stroke))roll*=1-ramp(flip,-1.68,-.87)*(flip<0?1:0)-ramp(done,.07,.87)
-  const custom=p.technique??p.techniques?.[stroke]
-  const settings=custom?{...standardTechnique,...custom}:standardTechnique
   const rad=Math.PI/180
   // Raise the pelvis as the arms sweep overhead. Tilt the rib cage
   // toward entry while the trailing legs are still clearing the water.
   const arch=backStart?ramp(launch,.11,.39)*(1-ramp(launch,.47,.77)):0
-  y+=.105*arch
+  y+=.126*arch
   pitch-=.195*arch
   // Fade angle offsets out at the contact planes. Position along the
   // lane is determined exclusively by the original race clock.
@@ -308,9 +348,20 @@ export function motion(p,t){
   const fly=stroke==='butterfly'&&!legacy
   const glide=legacy?0:settings.glide
   const elapsed=since-glide
-  const origin=surfaceStart(p.avatar,legacy?'freestyle':stroke,i,legacy?standardTechnique:settings)
+  // Settle into a deep streamline and rise gradually into the first
+  // catch. Blend after the entry arc and before the approach to the wall.
+  if(!legacy){
+    const deep=i?openTurn?1.31:1.04:1.54
+    const weight=ramp(since,deep-.52,deep)*(1-ramp(-until,-1.8,-1.15))
+    const rise=ramp(since,Math.max(deep,origin-1.85),origin+.26)
+    const settle=ramp(since,origin-.39,origin+.32)
+    y=mix(y,mix(-settings.depth/100,-.135,rise),weight)
+    const ascent=.16*Math.sin(Math.PI*rise)
+    pitch=mix(pitch,.064*settle+ascent,weight)
+  }
   const steadyClock=(since-origin)*tempo
-  const swim=ramp(elapsed,breast?2.63:i?1.95:2.1,breast?3.04:i?2.75:2.98)*(1-ramp(-until,touch?-.69:-1.16,touch?-.21:-.71))
+  const breakout=legacy?ramp(elapsed,i?1.95:2.1,i?2.75:2.98):ramp(since,origin-.095,origin+.36)
+  const swim=breakout*(1-ramp(-until,touch?-.69:-1.16,touch?-.21:-.71))
   // The chosen first side determines which arm breaks streamline first.
   const mirror=crawl && ((settings.first%2===1)!==(settings.side<0))
   const finishCrawl=crawl && last
@@ -354,11 +405,15 @@ export function motion(p,t){
   if(!together)y+=swim*.013*Math.sin(clock*4*Math.PI)
   else y+=.033*insweep+.024*exit+.016*breath
   if(legacy)y+=.066*breath
-  y-=glide*.36*ramp(since,1.3,2.4)*(1-ramp(elapsed,2.5,3.35))
+  if(legacy)y-=glide*.36*ramp(since,1.3,2.4)*(1-ramp(elapsed,2.5,3.35))
   y+=swim*settings.hips/100
   pitch+=swim*(.041+(profile?.incline??0))
   if(legacy)pitch+=.084*breath
-  if(breast)pitch+=.20*insweep-.046*swim
+  if(breast){
+    // Pivot through the thorax, keeping the hips and heels in the water.
+    pitch+=.49*insweep*settings.lift/100-.046*swim
+    y+=.022*insweep
+  }
   if(fly){
     // Let the shoulders skim ahead while the legs follow their own wave.
     const chestRise=exit+(1-exit)*breath
@@ -369,21 +424,23 @@ export function motion(p,t){
     pitch-=.062*swim
     y+=.037*swim
   }
-  const pullout=breast?elapsed-pulloutTime(i,settings):undefined
+  const pullout=breast?since-plan.pull:undefined
+  const singleKick=breast?since-plan.kickoff:undefined
   // Wait for the feet to leave the wall, including the longer open turn.
   const kickoff=!i ? 1.02 : openTurn&&!legacy ? openTurnRelease : .46
   const buildup=legacy&&i ? .45 : .35
-  const dolphin=stroke==='breaststroke'?0:ramp(since,kickoff,kickoff+buildup)*(1-ramp(elapsed,i?1.93:2.15,i?2.72:2.96))
-  const pulse=legacy?t*12+p.lane:(since-kickoff)*settings.kick*2*Math.PI
+  const dolphin=stroke==='breaststroke'?0:legacy?ramp(since,kickoff,kickoff+buildup)*(1-ramp(elapsed,i?1.93:2.15,i?2.72:2.96)):
+    ramp(since,plan.kickoff,plan.kickoff+.23)*(1-breakout)
+  const pulse=legacy?t*12+p.lane:(since-plan.kickoff)*plan.hz*2*Math.PI
   if(legacy)pitch+=dolphin*Math.sin(pulse)*.085
-  pitch+=rad*settings.line*ramp(since,i?.91:1.04,1.48)*(1-ramp(elapsed,1.86,2.52))
+  pitch+=rad*settings.line*ramp(since,i?.91:1.04,1.48)*(1-ramp(since,origin-.47,origin))
   if(legacy&&stroke==='butterfly'){
     pitch+=swim*.15*settings.wave/100*Math.sin(clock*4*Math.PI-.51)
     y+=swim*.0015*(settings.hipWave-100)*Math.sin(clock*4*Math.PI-1.6)
   }
   // Keep the deep tuck separate from foot contact and wall extension.
-  const curl=legacy?0:ramp(flip,-.79,-.49)*(1-ramp(flip,-.35,-.14))*settings.tuck/100
-  return {settings,exchange:p.exchange,x:returning?p.pool-distance:distance,y,z:p.z,pitch,roll,set,fold,launch,flip,done,
+  const curl=legacy?0:ramp(somersault,-.79,-.49)*(1-ramp(somersault,-.35,-.14))*settings.tuck/100
+  return {settings,pivot,origin,singleKick,insweep,exchange:p.exchange,x:returning?p.pool-distance:distance,y,z:p.z,pitch,roll,set,fold,launch,flip,done,
     returning,swim,breath,clock,steadyClock,kickClock,profile,charge,finishCycles,tempo,dolphin,pulse,
     lateral,crawlRoll,backRoll,rollingIn,arch,curl,pullout,legacy,mirror,dir,stroke,backStart,wall,until,since,
     distance,gap,openTurn,touch,index:i,previous:p.strokes[i-1]}

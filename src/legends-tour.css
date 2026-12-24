@@ -1,0 +1,64 @@
+.tour {display:grid;gap:18px;overflow-wrap:anywhere;scroll-margin-top:70px;min-width:0}
+.tour header,.tour-totals,.tour-benefit {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.tour-totals b,.tour-stamp b {border-radius:8px;padding:5px 10px;color:#d9faff;background:#072344dd;border:1px solid #6fcef988;font-size:13px}
+.tour-totals b:last-child,.tour-benefit b:last-child,.tour-results b {color:#ffdc63}
+.tour-layout {display:grid;grid-template-columns:minmax(0, .74fr) minmax(0,1.26fr);gap:18px;align-items:start}
+.tour aside,.tour article,.tour-trip {min-width:0;background:#051933e8;border:1px solid #3475a0;border-radius:20px;box-shadow:0 12px 30px #00102c70;overflow:hidden}
+.tour aside,.tour-info {padding:15px;display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+.tour-months,.tour-filter {display:flex;gap:5px}
+.sc-game .tour-months button:not(.sl-race-button) {padding:6px;flex:1;font-size:14px}
+.sc-game .tour-filter :is(input,select) {color:white;background:#0b2949;min-width:0;min-height:44px;border:1px solid #34658c;padding:6px;font:inherit;font-size:15px;border-radius:9px}
+.tour-filter input {flex:1}
+.tour-filter select {max-width:45%}
+.tour-filter input::placeholder {color:#aecbe5}
+.tour-list {display:grid;grid-auto-rows:max-content;align-content:start;max-height:526px;overflow:auto;gap:6px;padding:2px;scrollbar-color:#298cb0 #092346}
+.sc-game .tour-list button:not(.sl-race-button) {display:grid;grid-template-columns:59px 1fr auto;text-align:left;background-color:#0a2746;border-color:#1d466a;font-size:14px;padding:11px 9px}
+.sc-game .tour-list button[aria-pressed=true]:not(.sl-race-button) {border-color:var(--cyan)}
+.tour-list time {font-size:12px;color:#abeaff;font-weight:800}
+.tour-list i {color:var(--cyan);font-size:18px;font-style:normal}
+.tour small {display:block;color:#b1d0e7;font-size:12px;font-weight:600}
+.tour-venue {position:relative;display:flex;min-height:226px;background:linear-gradient(0deg,#031731,transparent 90%),var(--venue) center/cover}
+.tour-stamp {align-self:end;width:72%;padding:20px;text-shadow:0 2px 6px #001330}
+.tour-stamp span {font-weight:850;font-size:14px;color:#c4feff}
+.sc-game .tour-stamp h3 {font-size:clamp(23px,3cqw,38px);line-height:1.04;letter-spacing:-.04em;margin:4px 0 14px;text-wrap:balance}
+.tour-stamp>div {display:flex;gap:5px;flex-wrap:wrap}
+.sc-game .tour svg.tour-map {height:100%;width:100%;max-height:430px;filter:drop-shadow(0 3px 4px #04163588)}
+.sc-game .tour-venue svg.tour-map {position:absolute;top:0;right:0;width:28%;padding:10px 4px;background:linear-gradient(90deg,transparent,#011b38ba 40%)}
+.tour-benefit {color:#78ffdb;font-size:14px}
+.tour-events,.tour-results {display:grid;gap:6px}
+.tour-events>div {display:grid;grid-template-columns:90px minmax(0,1fr);align-items:center;font-size:14px}
+.tour-events>div>div {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+.sc-game .tour-events button:not(.sl-race-button) {font-size:14px;padding:4px;border-radius:10px}
+.sc-game .tour button:disabled {opacity:.55;cursor:default}
+.tour-info summary {color:var(--cyan);font-size:14px;cursor:pointer;font-weight:750}
+.tour-info details p {font-size:14px;margin-top:8px}
+.tour-trip {background:linear-gradient(90deg,#021935f7,#052451b0),var(--venue) center/cover}
+.tour-route {display:grid;grid-template-columns:minmax(0,.72fr) minmax(0,1fr);align-items:center;gap:24px;padding:clamp(14px,4cqw,46px)}
+.tour-route>div {display:grid;gap:12px}
+.tour-route h2 {font-size:clamp(30px,5cqw,58px)}
+.tour-results>div {display:grid;grid-template-columns:25px 1fr auto;padding:10px;background:#082441e6;border-radius:10px;font-size:14px}
+@container career (max-width:790px) {
+  .tour-layout {grid-template-columns:minmax(0,1fr);gap:12px}
+  .tour-list {max-height:175px}
+  .tour aside,.tour-info {padding:10px;gap:8px}
+  .tour-venue {min-height:181px}
+  .tour-stamp {padding:13px}
+  .tour-stamp b {font-size:11px;padding:4px 7px}
+  .tour-totals b {padding:3px 6px;font-size:12px}
+  .tour {gap:10px}
+  .tour-filter input {font-size:16px}
+}
+@container career (max-width:500px) {
+  .tour-route {grid-template-columns:minmax(0,1fr);gap:10px}
+  .sc-game .tour-route svg.tour-map {height:min(38vh,300px)}
+  .tour-events>div {grid-template-columns:71px minmax(0,1fr);font-size:12px}
+  .sc-game .tour-events button:not(.sl-race-button) {font-size:12px}
+  .tour-events>div>div {gap:3px}
+  .tour-benefit {font-size:12px;gap:5px}
+  .sc-game .tour-list button:not(.sl-race-button) {padding:8px;grid-template-columns:50px 1fr auto}
+}
+@container career (max-width:350px) {
+  .tour-events>div {grid-template-columns:1fr;gap:3px}
+  .tour-filter {flex-wrap:wrap}
+  .sc-game .tour-filter :is(input,select) {font-size:13px}
+}

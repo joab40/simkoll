@@ -38,6 +38,9 @@
 .sc-game p { text-wrap: pretty; color: var(--pale); line-height: 1.44; }
 .sc-game canvas { display: block; max-width: 100%; object-fit: contain; }
 .sc-game button { font: inherit; font-weight: 700; cursor: pointer; touch-action: manipulation; }
+.sc-game .sc-strokes button:disabled { opacity:1;cursor:default }
+.sc-game .sc-tour-link:not(.sl-race-button) { background:linear-gradient(100deg,#082648 15%,#0b315ae0 54%,#04183622),url('/swim-tour/norr.jpg') center 53%/cover;border-color:#3398b7 }
+.sc-game .sc-tour-link:not(.sl-race-button) b {color:#fff;text-shadow:0 2px 6px #001c37}
 .sc-game button:disabled { opacity: .63; cursor: wait; }
 .sc-game :is(button,input):focus-visible { outline: 3px solid white; outline-offset: 3px; }
 .sc-game svg:not(.sl-title svg, .sl-water svg) { width: 22px; height: 22px; flex: none; }

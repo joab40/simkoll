@@ -3,7 +3,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { drawCapPrint } from '../legends-graphics/caps.js'
 import { athleteLook } from '../legends-graphics/identity.js'
 import { goggles } from '../legends-graphics/goggle-styles.js'
-import { hair, eyes } from '../legends-graphics/materials.js'
+import { hairstyle } from './hair.js'
+import { eyes } from '../legends-graphics/materials.js'
 import { bindSpine } from './body-wave.js'
 import { vec,skeleton } from './skeleton.js'
 
@@ -22,9 +23,9 @@ function illustrated(color,shine){
                           + .21*smoothstep(.43,.50,light)
                           + .14*smoothstep(.87,.93,light);
       vec3 cel = diffuseColor.rgb * bands;
-      outgoingLight = mix(outgoingLight,cel,.52);
+      outgoingLight = mix(outgoingLight,cel,.72);
       outgoingLight += vec3(.14,.28,.37)*smoothstep(.64,.99,light)*(1.-edge);
-      outgoingLight = mix(vec3(.006,.011,.035),outgoingLight,smoothstep(.06,.27,edge));
+      outgoingLight = mix(vec3(.006,.011,.035),outgoingLight,smoothstep(.1,.35,edge));
       #include <opaque_fragment>`)
   }
   return mat
@@ -151,57 +152,16 @@ function cap(parent,id){
 }
 // Tied or swept hair when a swimmer chooses no cap. Keep the volume
 // close to the skull so the outline clears the arms in streamline.
-function hairstyle(head,model,ellipsoid){
-  const [shadow,color,shine]=hair[model.hairColor]
-  const base=material(shadow),locks=material(color,0x493438)
-  ellipsoid(head,base,[.091,.108,.099],[.049,.012,0])
-  ellipsoid(head,base,[.089,.061,.084],[.012,.052,0])
-  if(model.hair===4)return
-  const glint=material(shine)
-  if(model.hair===8){
-    for(let i=0;i<6;i++){
-      const tilt=(i-2.5)*.49
-      ellipsoid(head,locks,[.07,.037,.026],[.115*Math.cos(tilt),.013+.113*Math.sin(tilt),0],[0,0,tilt])
-    }
-    return
-  }
-  if(model.hair===5){
-    ellipsoid(head,locks,[.07,.056,.099],[.094,-.046,.012],[-.2,.37,0])
-    ellipsoid(head,glint,[.01,.012,.059],[.15,-.063,-.002],[-.2,.37,0])
-    return
-  }
-  const curly=model.hair===2||model.hair===6
-  if(model.hair===6)ellipsoid(head,base,[.118,.128,.116],[.069,.008,0])
-  for(let i=0;i<11;i++){
-    const a=pi*i/10
-    ellipsoid(head,locks,[curly?.044:.036,.069,.032],
-      [.063+.047*Math.sin(a),-.021+.011*Math.cos(a*4),.072*Math.cos(a)],[.19,-.45+.4*Math.cos(a),.33])
-  }
-  if(curly){
-    for(let i=0;i<8;i++){
-      const a=i*pi/4
-      ellipsoid(head,locks,[.049,.058,.044],[.1+.012*Math.sin(3*a),.07*Math.sin(a),.067*Math.cos(a)],[a,.21,.65])
-      ellipsoid(head,glint,[.009,.018,.009],[.141,.088*Math.sin(a),.075*Math.cos(a)],[a,.28,.65])
-    }
-  }else if(model.hair===9){
-    for(const side of [-1,1])ellipsoid(head,locks,[.057,.05,.05],[.095,.079,.075*side])
-  }else if(model.hair===7){
-    ellipsoid(head,glint,[.027,.023,.047],[.077,.103,0])
-    ellipsoid(head,locks,[.113,.037,.039],[.006,.127,0],[0,0,-.17])
-    ellipsoid(head,locks,[.065,.024,.024],[-.124,.126,0],[0,0,.33])
-  }else if(model.hair===0){
-    ellipsoid(head,locks,[.065,.054,.062],[.086,.099,0])
-    ellipsoid(head,glint,[.044,.012,.046],[.078,.075,0])
-  }else if(model.hair===3){
-    for(let i=0;i<5;i++){
-      const r=.044-.004*i
-      ellipsoid(head,locks,[.05,r,r],[.053-i*.055,.102+.014*Math.sin(i),.013*(i%2)],[0,.09,.26])
-    }
-  }
-}
 function face(parent,model,skin,shade,ellipsoid,look,mobile){
   const head=group(parent)
-  head.scale.set(1.17,1.12,look.skull)
+  const f=model.face??{}
+  const adjust=key=>(f[key]??0)/5
+  const spread=.042+.005*adjust('space')
+  const smile=.004*adjust('smile')
+  const lip=-.073+.008*adjust('mouthHeight')
+  const mouthWidth=.025+.007*adjust('mouthWidth')
+  const eyeSize=1+.13*adjust('size')
+  head.scale.set(1.15+.05*adjust('length'),1.1,look.skull+.06*adjust('width'))
   const style=goggles[model.goggles]
   const rim=material(0x071325),glass=material(0xffffff,0xcceeff),seal=material(style?.frame??0x9facbc)
   const band=style ? material(style.band) : rim
@@ -215,28 +175,36 @@ function face(parent,model,skin,shade,ellipsoid,look,mobile){
   profile(head,skin,[[-.128,.01,.015,-.052],[-.12,.037,.039,-.049],[-.097,.064,.066,-.025],
     [-.063,.081,.082,-.011],[-.036,.094,.088,-.003],[.005,.099,.091],[.038,.098,.09],
     [.075,.077,.073],[.108,.04,.038],[.117,.002,.002]],(v,c)=>{
-    v.z*=1+(look.jaw-1)*Math.max(0,-v.x/.128)
+    const low=Math.max(0,-v.x/.128)
+    v.z*=1+(look.jaw-1+.10*adjust('jaw'))*low+.11*adjust('chinWidth')*low**4+
+      .073*adjust('cheeks')*Math.exp(-((v.x+.042)**2)/.0005)
+    v.x-=.012*adjust('chin')*low**4
     // Flatten the planes under the lenses.
     if(c<-.58)v.y-=.008*Math.sin((c+1)*pi/.42)
   })
-  const whites=material(0xfff9e9),iris=material(eyes[model.eyes]),brow=material(look.palette.hair[0])
+  const whites=material(0xfff9e9),iris=material(eyes[model.eyes]),brow=material([look.palette.hair[0],0xac712e,0xb04721,0x522917,0x181521][f.browColor||0])
   if(model.cap)cap(head,model.cap)
-  else hairstyle(head,model,ellipsoid)
+  else hairstyle(head,model,look.palette.hair,mobile)
   for(const s of [-1,1]){
-    ellipsoid(head,skin,[.03,.021,.013],[-.039,.014,s*.086],[0,0,.2])
-    ellipsoid(head,shade,[.018,.011,.005],[-.04,.011,s*.096])
-    curve(head,brow,.005*look.brow,[[.024,-.098,s*.018],[.032,-.092,s*.042],[.021,-.078,s*.064]])
-    if(look.freckles)for(const [x,y,z] of [[-.028,-.095,.036],[-.034,-.09,.046],[-.027,-.085,.054]]){
+    const ear=-.039+.008*adjust('earHeight')
+    ellipsoid(head,skin,[.03+.006*adjust('ears'),.021,.013],[ear,.014,s*.086],[0,0,.2])
+    ellipsoid(head,shade,[.014,.009,.004],[ear,.011,s*.096])
+    const level=.026+.007*adjust('height')
+    curve(head,brow,(.005+.0018*adjust('thickness'))*look.brow,[
+      [level-.004*adjust('angle'),-.098,s*.018],[level+.008+.005*adjust('arch'),-.092,s*spread],
+      [level-.003+.005*adjust('angle'),-.078,s*.064]])
+    if(look.freckles||f.freckles)for(const [x,y,z] of [[-.028,-.095,.036],[-.034,-.09,.046],[-.027,-.085,.054]]){
       ellipsoid(head,shade,[.002,.002,.002],[x,y,s*z])
     }
     if(!model.goggles){
-      ellipsoid(head,whites,[.014,.007,.022],[.002,-.096,s*.042],[-s*.37,0,0])
-      ellipsoid(head,iris,[.013,.007,.012],[.002,-.1,s*.041])
-      ellipsoid(head,rim,[.009,.005,.007],[.002,-.105,s*.041])
-      ellipsoid(head,whites,[.003,.002,.003],[.007,-.11,s*.04])
-    }else{
+      ellipsoid(head,whites,[.014*eyeSize+.003*adjust('opening'),.007,.022*eyeSize],[.002,-.096,s*spread],[-s*.37,s*.2*adjust('slant'),0])
+      ellipsoid(head,iris,[.013*eyeSize,.007,.012*eyeSize],[.002,-.1,s*spread])
+      ellipsoid(head,rim,[.009,.005,.007],[.002,-.105,s*spread])
+      ellipsoid(head,whites,[.003,.002,.003],[.007,-.11,s*spread])
+    }
+    if(model.goggles){
       const g=group(head)
-      g.position.set(.004,-.096,s*.045);g.rotation.x=-s*.32
+      g.position.set(.004,-.096,s*(spread+.003));g.rotation.x=-s*.32
       ellipsoid(g,rim,[.031,.02,.044],[0,0,0])
       ellipsoid(g,seal,[.026,.016,.042],[0,-.013,0])
       ellipsoid(g,glass,[.023,.014,.039],[0,-.018,0])
@@ -248,15 +216,24 @@ function face(parent,model,skin,shade,ellipsoid,look,mobile){
     curve(head,shade,.0025,[[-.048,-.107,s*.017],[-.044,-.111,s*.012],[-.044,-.114,s*.007]])
   }
   if(style)curve(head,material(style.bridge),style.compact?.0036:.006,[[.005,-.116,-.02],[.006,-.12,0],[.005,-.116,.02]])
-  ellipsoid(head,skin,[.034,.018,.015],[-.022,-.099,0],[0,0,.41])
-  ellipsoid(head,skin,[.012,.013,.018],[-.041,-.111,0])
-  curve(head,shade,.003,[[-.07,-.099,-.029],[-.078,-.103,0],[-.07,-.099,.029]])
+  const tip=-.041-.006*adjust('noseLength')
+  ellipsoid(head,skin,[.034+.004*adjust('noseLength'),.018,.015],[-.022,-.099,0],[0,0,.41])
+  ellipsoid(head,skin,[.012,.013,.018+.005*adjust('noseWidth')],[tip,-.111-.004*adjust('tip'),0])
+  curve(head,shade,.0025,[[lip+smile,-.099,-mouthWidth],[lip-.004,-.103,0],[lip+smile,-.099,mouthWidth]])
+  if(f.mole)ellipsoid(head,brow,[.0028,.003,.003],[-.053,-.089,.052])
+  if(f.dimple)for(const side of [-1,1])ellipsoid(head,shade,[.005,.003,.003],[lip,-.094,side*.037])
   if(model.beard){
-    const bristles=material(model.beard===2?look.palette.hair[2]:look.palette.hair[1])
+    const bristles=material(look.palette.hair[1])
+    if(model.beard===2)bristles.color.lerp(skin.color,.48)
     if(model.beard!==2)for(const side of [-1,1]){
-      curve(head,bristles,.006,[[-.055,-.109,0],[-.057,-.104,.021*side],[-.068,-.095,.037*side]])
+      curve(head,bristles,.006,[[lip+.018,-.109,0],[lip+.016,-.104,.021*side],[lip+.008,-.095,.037*side]])
     }
-    if(model.beard>=3)ellipsoid(head,bristles,[model.beard===5?.041:.026,.029,.035],[-.117,-.071,0])
+    if(model.beard>=3){
+      const full=model.beard===5
+      profile(head,bristles,[[full?-.171:-.138,.004,.012,-.056],
+        [full?-.15:-.128,.027,full?.05:.031,-.059],[-.111,.036,model.beard===3?.031:.053,-.061],
+        [lip-.015,.012,.023,-.087]])
+    }
     if(model.beard===2||model.beard>=4){
       const thickness=model.beard===5?.025:model.beard===4?.016:.009
       for(const side of [-1,1])curve(head,bristles,thickness,[
@@ -264,12 +241,13 @@ function face(parent,model,skin,shade,ellipsoid,look,mobile){
     }
   }
   if(mobile)batchDetails(head)
-  const mouth=ellipsoid(head,material(0x421f23),[.008,.007,.026],[-.074,-.102,0])
-  const teeth=ellipsoid(head,material(0xfff8ef),[.0028,.003,.017],[-.069,-.1085,0])
+  const mouth=ellipsoid(head,material(0x38121a),[.008,.008,mouthWidth],[lip,-.102,0])
+  const teeth=ellipsoid(head,material(0xfff8ef),[.0034,.003,mouthWidth*.58],[lip+.007,-.109,0])
   return (pose)=>{
     teeth.visible=pose.m.breath>.62
     head.position.copy(pose.head);head.quaternion.copy(pose.headRotation)
-    mouth.scale.x=.003+.007*pose.m.breath
+    mouth.scale.x=.003+.0015*adjust('fullness')+.014*pose.m.breath
+    mouth.scale.z=mouthWidth*(1-.28*pose.m.breath)
   }
 }
 

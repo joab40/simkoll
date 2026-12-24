@@ -16,11 +16,15 @@ export const legendsTrainingFaq = [
   },
   {
     question: 'Hur går min avatar upp i nivå?',
-    answer: 'XP är avatarens erfarenhetspoäng. Du får 0,4 XP per intjänad energi och 0,6 XP per använd energi. Vi avrundar summan. Bonus från utrustning ger extra Gainz för övningen utan att höja din XP. Varje nivå kräver 250 XP. Tryck på nivån på startsidan för att se Min utveckling.',
+    answer: 'XP är avatarens erfarenhetspoäng. Du får 0,4 XP per intjänad energi och 0,6 XP per använd energi. Varje genomfört lopp på Sverigetouren ger 3 XP. Vi avrundar summan. Bonus från utrustning ger extra Gainz för övningen utan att höja din XP. Varje nivå kräver 250 XP. Tryck på nivån på startsidan för att se Min utveckling.',
+  },
+  {
+    question: 'Hur tävlar jag på Sverigetouren?',
+    answer: 'Öppna Tävlingskalender, välj en tävling och upp till tre olika grenar. Varje lopp du avslutar ger 5 Gainz och 3 XP. Pallplatser ger spelmynt. Tävlingen är en simulering med påhittade motståndare, grenar och svårighetsgrader. Du anmäls aldrig till en riktig tävling.',
   },
   {
     question: 'Hur fungerar spelmynt (coins)?',
-    answer: 'Varje poäng i Min nivå ger ett mynt. Tryck på mynten på startsidan för att öppna Simbutiken. Om till exempel ett hopprep kostar 75 mynt och du har 1 000 har du 925 kvar efter köpet. Du behåller alla dina poäng i Simkoll.',
+    answer: 'Varje poäng i Min nivå ger ett mynt. En pallplats på Sverigetouren ger också mynt. Tryck på mynten på startsidan för att öppna Simbutiken. Om till exempel ett hopprep kostar 75 mynt och du har 1 000 har du 925 kvar efter köpet. Du behåller alla dina poäng i Simkoll.',
   },
   {
     question: 'Hur fungerar uppgraderingar i Simbutiken?',
@@ -48,7 +52,7 @@ export const legendsTrainingFaq = [
   },
   {
     question: 'Hur utmanar jag mitt personbästa?',
-    answer: 'Välj Testlopp, gren och bassäng. Tryck på grönt vid starten och vändningarna. Har du ett PB simmar din skugga på bana 5. Mina PB visar testlopp och individuella KM i spelet. Du kan alltid tävla mot dig själv gratis, även under viloveckor.',
+    answer: 'Välj Testlopp, gren och bassäng. Tryck på grönt vid starten och vändningarna. Har du ett PB simmar din skugga på bana 5. Mina PB visar testlopp, tävlingsresor och individuella KM i spelet. Du kan alltid tävla mot dig själv gratis, även under viloveckor.',
   },
   {
     question: 'Vad händer när jag vilar?',

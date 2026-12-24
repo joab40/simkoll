@@ -76,7 +76,7 @@ test('surface butterfly has two separately tunable kicks, breaststroke one under
     assert.equal(skeleton(techniqueSwimmer(2,stroke),6).wave,null)
   }
   const breast=techniqueSwimmer(0,'breaststroke')
-  for(const start of [breast.reaction+1.04,breast.split+.97]){
+  for(const start of [breast.reaction+1.22,breast.split+1.14]){
     assert.equal(skeleton(breast,start-.04).wave,null)
     assert.ok(skeleton(breast,start+.1).wave.chest<0)
     assert.equal(skeleton(breast,start+.76).wave,null)

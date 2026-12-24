@@ -101,10 +101,10 @@ function direct(cam,poses,t,mode,race){
     field()
   }else if(t<.78&&mode!=='under'){
     const pull=ramp(t,-1.7,-.12)
-    const zoom=focus?3.12:Math.max(4.65,(across+2.35)/(.635*cam.aspect))
+    const zoom=focus||swimmers.length===1?3.12:Math.max(4.65,(across+2.35)/(.635*cam.aspect))
     const y=back?.05:1.55-.32*pull
     const center=focus?z:middle
-    const tilt=focus?.59:Math.min(.42,1.05/zoom)
+    const tilt=focus||swimmers.length===1?.59:Math.min(.42,1.05/zoom)
     frame(focus?36:39,zoom+pull*.5,back?.82:2.06-pull*.38+Math.max(0,zoom-5)*.24,
       center+side*zoom*tilt,back?.42:-.3,y,center)
     tags=!focus&&swimmers.length>1
@@ -123,15 +123,16 @@ function direct(cam,poses,t,mode,race){
     const pad=toward>0?pool:0
     const offset=Math.min(0,Math.abs(x-(pool-pad))-(pool-1.2))
     frame(54,pad-toward*(2.14-offset),-.59,z+side*1.89,pad-toward*(1.17-offset),-.37,z)
-  }else if(mode==='under'||m.since<2.65){
+  }else if(mode==='under'||m.since<m.origin+.24){
     frame(47,x+dir*Math.min(.59,m.gap-.2),-.66,z+side*1.93,x+dir*.03,Math.min(-.26,m.y+.07),z)
   }else if(mode==='tv'&&(m.until<3.68||m.done> -4.48||m.index>0&&m.since<5.4)){
     field()
   }else{
-    const pull=mode==='tv'?1-ramp(m.since,2.65,4.76):0
+    const pull=mode==='tv'?1-ramp(m.since,m.origin+.24,m.origin+2.35):0
     const fov=m.stroke==='freestyle'?34:41
-    frame(fov,x+dir*(1.37+.34*pull),.56+.55*pull,z+side*Math.min(2.04,1.67+.34*pull+.32*(mobile-1)),
-      x+dir*.344,.108,z-side*.15)
+    const breast=m.stroke==='breaststroke'
+    frame(fov,x+dir*((breast?2.23:1.37)+.34*pull),(breast?.29:.56)+.55*pull,
+      z+side*Math.min(2.04,(breast?.94:1.67)+.34*pull+.32*(mobile-1)),x+dir*.344,.108,z-side*.15)
   }
   cam.lookAt(target)
   cam.updateProjectionMatrix()

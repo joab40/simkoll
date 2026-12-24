@@ -1,3 +1,5 @@
+import { initial,presets } from '../../shared/legends-player.js'
+import { meetById } from '../../shared/legends-tour.js'
 import { raceFromHeat } from './race.js'
 import { trialIntro, trialScore } from '../../shared/legends-trials.js'
 
@@ -5,7 +7,8 @@ export function trialHeat(event,pool,person,score,ghost){
   const lane=({times,total,reactions,techniques},number,swimmer)=>({times,total,reactions,...(techniques&&{techniques}),lane:number,swimmers:[swimmer]})
   const lanes=[lane(score,4,person)]
   if(ghost)lanes.push({...lane(ghost,5,{...person,nickname:'Mitt PB'}),ghost:true})
-  return {lanes,pool,event,laneCount:8,round:score.km?'KM':'Testlopp',trial:true}
+  const meet=meetById(score.meetId)
+  return {lanes,pool,event,laneCount:8,round:meet?'Final':score.km?'KM':'Testlopp',trial:true,...(meet&&{venue:meet.venue})}
 }
 
 // Times in the 3D player are seconds, unlike the results in hundredths.
@@ -35,13 +38,22 @@ export function trialClip(item,row,ghost,pool){
 // Keep the same swimmer objects bound to the scene and water. Update their
 // clocks only on input, so scrubbing the eventual replay needs no new score.
 export function trialRace(attempt,person){
-  const {pool,event,ghost}=attempt
+  const {pool,event,ghost,tour}=attempt
   const moves=Array(attempt.base.times.length).fill(null)
   let score=trialScore(attempt,moves)
-  const heat=trialHeat(event,pool,person,{...score,techniques:attempt.techniques},ghost)
+  const heat=trialHeat(event,pool,person,{...score,techniques:attempt.techniques},tour?null:ghost)
+  if(tour){
+    heat.round='Final'
+    heat.venue=tour.venue
+    heat.techniques=attempt.techniques
+    tour.rivals.forEach(({avatar,nickname,...score},i)=>{
+      const model={...initial,...presets[avatar],cap:[3,4,12][i],goggles:i+1,position:1}
+      heat.lanes.push({...score,lane:[3,5,6][i],swimmers:[{nickname,model}]})
+    })
+  }
   const {lanes}=heat
   const race=raceFromHeat(heat)
-  const me=race.swimmers[0]
+  const me=race.swimmers.find(p=>p.lane===4)
   race.followLane=me.lane
   function cue(t){
     if(t<0)return {index:0,offset:Math.round(t*1000),ready:false,word:'Klara'}
@@ -58,7 +70,7 @@ export function trialRace(attempt,person){
     score=trialScore(attempt,moves)
     Object.assign(lanes[0],score)
     const next=raceFromHeat(heat)
-    Object.assign(me,next.swimmers[0])
+    Object.assign(me,next.swimmers.find(p=>p.lane===4))
     const sorted=next.sorted.map(p=>race.swimmers.find(s=>s.lane===p.lane))
     Object.assign(race,{finish:next.finish,end:next.end,winner:sorted[0],sorted,chapters:next.chapters})
     return true

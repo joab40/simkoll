@@ -1,4 +1,4 @@
-import { mix, openTurnRelease, ramp } from './race.js'
+import { mix, ramp } from './race.js'
 
 const cycle=2*Math.PI
 
@@ -8,8 +8,7 @@ const cycle=2*Math.PI
 export function bodyWave(m){
   if(m.legacy)return null
   const {settings:s,clock,pulse,dolphin}=m
-  // The arms may start an early pullout while the feet are still planted.
-  const pullout=m.openTurn && m.pullout!=null?Math.min(m.pullout,m.since-openTurnRelease):m.pullout
+  const pullout=m.singleKick
   const fly=m.stroke==='butterfly'?m.swim:0
   const single=pullout>=0 && pullout<.73 ? 1-ramp(pullout,.43,.73) : 0
   if(!dolphin && !fly && !single)return null

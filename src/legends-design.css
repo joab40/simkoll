@@ -143,3 +143,10 @@
 }
 .kit-editor .kit-club-cap canvas { width:68px; height:auto }
 .kit-editor .leo-items .kit-club-cap:not(.leo-color) { gap:12px; margin-top:5px }
+
+.kit-starters {display:grid;gap:12px;color:#bed7ed}
+.kit-starters [role=group] {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.sc-game .kit-starters [role=group] button:not(.sl-race-button) {position:relative;display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;gap:4px;padding:8px 2px 12px;min-width:0;background:radial-gradient(ellipse at 50% 40%,#214665,#071b32 82%);border:1px solid #41698c;color:#fff;border-radius:14px;font-size:clamp(12px,3.2vw,16px)}
+.sc-game .kit-starters [role=group] button svg {width:90%;height:auto;max-width:108px;aspect-ratio:1;filter:drop-shadow(0 5px 4px #0006)}
+.sc-game .kit-starters [role=group] button[aria-pressed=true]:not(.sl-race-button) {border-color:#57eeff;box-shadow:inset 0 0 0 1px #57eeff,0 0 14px #0df2;background:linear-gradient(#126293,#0a3256)}
+.kit-starters i {position:absolute;right:4px;top:4px;width:18px;line-height:18px;background:#ffe062;border-radius:50%;font-style:normal;color:#082241;font-weight:900}

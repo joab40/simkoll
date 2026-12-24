@@ -4,7 +4,8 @@ import { supabaseRequest } from './supabase.js'
 import { stockholmDate } from './profile-auth.js'
 import { trainingContext } from './legends-training.js'
 import { careerProgress } from '../src/legends-graphics/development.js'
-import { beginTrial, competitionBook, finishTrial } from '../shared/legends-trials.js'
+import { awardStart } from '../shared/legends-tour.js'
+import { beginTrial, combinedMeets, competitionBook, finishTrial } from '../shared/legends-trials.js'
 
 function check(ok,message='Spelet har ändrats. Hämta dina tider igen.',status=409){
   if(!ok)throw Object.assign(new Error(message),{status})
@@ -20,40 +21,66 @@ async function competitions(key){
   return competitionBook(await response.json(),key)
 }
 
-export async function legendsTrials(profileId,group,body,gameFilter,techniqueRevision){
+// SQL 192 limits the JSONB text to 256 KiB. Reserve space for the next
+// start, including a long-distance PB, and count PostgreSQL's spacing.
+// Only shorten recent replays. Never evict a PB, a prize or a start.
+export function fitTrialHistory(state){
+  const entries=[...Object.values(state.tests||{}),...Object.values(state.tourBook||{})]
+  while(Buffer.byteLength(JSON.stringify(state).replace(/[:,]/g,'$& '))>240000){
+    const longest=Math.max(...entries.map(entry=>entry.recent.length))
+    if(longest<=1)break
+    for(const entry of entries)if(entry.recent.length===longest)entry.recent.pop()
+  }
+}
+
+export async function legendsTrials(profileId,group,body,gameFilter,techniqueRevision,retry=true){
   const path='swim_legends_players?profile_id=eq.'+encodeURIComponent(profileId)+gameFilter
   const {action}=body
   // Compute the swimmer and the conditional write from the same player snapshot.
-  const startFields=action==='trial-start'?',model,revision,training_revision,training_state,training_since,balance_cutover':''
+  const startFields=action==='trial-start'?',model,revision,training_revision,training_state,training_since,balance_cutover':action==='trial-finish'?',training_revision,training_state':''
   const read=await supabaseRequest(path+'&select=club_key,trial_revision,trial_state'+startFields)
   check(read.ok,'Kunde inte öppna Mina PB. Kontrollera SQL 192.',503)
   const [player]=await read.json()
   check(player)
   const {trial_state:state,trial_revision:revision,club_key:key}=player
-  if(action==='trial-open')return {book:{tests:state.tests||{},km:await competitions(key)},revision}
+  const meets=async()=>combinedMeets(await competitions(key),state.tourBook)
+  if(action==='trial-open')return {book:{tests:state.tests||{},km:await meets(),ledger:state.ledger||{}},revision}
+  const finished=next=>({result:next.last.result,tests:next.tests,ledger:next.ledger||{}})
   if(action==='trial-finish'&&state.last&&state.last.id===body.id)
-    return {result:state.last.result,tests:state.tests,revision}
+    return {...finished(state),revision}
   check(body.revision===revision)
-  let next,extra,guard=''
+  let next,extra,guard='',reward={}
   if(action==='trial-start'){
     check(body.avatarRevision===player.revision,'Avataren har ändrats. Öppna spelet igen.')
-    const [km,{development}]=await Promise.all([competitions(key),
+    const [km,{development}]=await Promise.all([meets(),
       trainingContext(profileId,group,player,{development:true,balances:false})])
     const progress=careerProgress(development.now)
-    const active=beginTrial(body,player.model,progress,{tests:state.tests,km},randomUUID(),Date.now())
+    const active=beginTrial(body,player.model,progress,{tests:state.tests,km,ledger:state.ledger},randomUUID(),Date.now())
     if(techniqueRevision)active.techniqueRevision=techniqueRevision
     next={...state,active}
     extra={active,km,build:progress.build,growth:progress.growth}
     guard='&revision=eq.'+player.revision+'&training_revision=eq.'+player.training_revision
   }else{
     next=finishTrial(state,body,Date.now(),stockholmDate())
-    extra={result:next.last.result,tests:next.tests}
+    fitTrialHistory(next)
+    extra=finished(next)
+    const {award,date}=extra.result
+    if(award){
+      // One conditional write covers the PB, race ledger, wallet and training.
+      guard='&training_revision=eq.'+player.training_revision
+      reward={training_state:awardStart(player.training_state,award,date),training_revision:player.training_revision+1}
+    }
   }
   const saved=await supabaseRequest(path+'&club_key=eq.'+key+'&trial_revision=eq.'+revision+guard+'&select=trial_revision',{
     method:'PATCH',headers:{Prefer:'return=representation'},
-    body:JSON.stringify({trial_state:next,trial_revision:revision+1,updated_at:new Date().toISOString()}),
+    body:JSON.stringify({...reward,trial_state:next,trial_revision:revision+1,updated_at:new Date().toISOString()}),
   })
   check(saved.ok,'Kunde inte spara testloppet. Försök igen.',503)
-  check((await saved.json()).length===1)
+  const committed=(await saved.json()).length===1
+  // A concurrent shop purchase can change training_revision while the
+  // trial is still valid. Re-read once so a retry uses the latest wallet.
+  if(!committed&&retry&&extra.result?.award)
+    return legendsTrials(profileId,group,body,gameFilter,techniqueRevision,false)
+  check(committed)
   return {...extra,revision:revision+1}
 }

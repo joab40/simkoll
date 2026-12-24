@@ -6,7 +6,7 @@ import { GoggleIcon } from './legends-goggle-icon.jsx'
 import { FaceButton } from './legends-face-editor.jsx'
 import { AppearancePicker, BodyControls } from './legends-appearance.jsx'
 import { needsMotionPreview } from './legends-graphics/leo/render.js'
-import { DesignPanel } from './legends-design.jsx'
+import { DesignPanel, StarterKits } from './legends-design.jsx'
 import { GameMotionControls, Studio, StudioFigure } from './legends-studio-figures.jsx'
 import { product } from '../shared/legends-shop.js'
 import { changeSwimmer, collarGoggles, kitChoice, selectKit, wearable } from '../shared/legends-outfit.js'
@@ -102,8 +102,7 @@ function Outfit({ model, change, bag }) {
     </div>
     {section === 0 && <>
       <Choices {...choices} label="Modell" field="suit" crop={torso} />
-      <Choices {...choices} label="Färg" field="color" />
-      <Choices {...choices} label="Mönster" field="pattern" />
+      <StarterKits model={model} update={change} />
       {bag && <Choices {...choices} label="Dräktprofil" field="raceSuit" />}
     </>}
     {section === 1 && <Choices {...choices} label="Badmössa" field="cap" />}
@@ -161,12 +160,12 @@ function StrokeIcon({ stroke }) {
   </svg>
 }
 
-function FavoritePicker({ model, change }) {
+function FavoritePicker({ model, change, locked }) {
   const favorite = model.favoriteStroke
   return <>
-    <p>Välj din favorit. Du kan byta senare.</p>
+    <p>{locked?'Ditt favoritsimsätt är sparat. Prata med din tränare om du vill byta.':'Välj din specialitet. När du har sparat kan bara en behörig tränare ändra valet.'}</p>
     <div className="sc-strokes" role="group" aria-label="Favoritsimsätt">
-      {favoriteStrokes.map(id => <button type="button" key={id} aria-pressed={favorite === id}
+      {(locked?[favorite]:favoriteStrokes).map(id => <button type="button" key={id} disabled={!!locked} aria-pressed={favorite === id}
         onClick={() => change({...model, favoriteStroke:id})}>
         <StrokeIcon stroke={id} />{strokeName(id)}
         {favorite === id && <i aria-hidden="true">✓</i>}
@@ -194,11 +193,10 @@ function Appearance({model,change,onView}){
       <Choices label="Avatarstorlek" field="size" model={model} change={change} />
       <Choices label="Kroppsform" field="build" model={model} change={change} />
       <BodyControls model={model} change={change}/>
-      <Choices label="Dräkt i rörelse" field="suit" model={model} change={change} />
     </>}/>
 }
 
-function Creator({ step, team, draft, setDraft, bag, onView, shopLink, demo }) {
+function Creator({ step, locked, team, draft, setDraft, bag, onView, shopLink, demo }) {
   const { model, nickname } = draft
   const change = next => {
     if(next.avatar!==model.avatar)onView('stage')
@@ -219,7 +217,7 @@ function Creator({ step, team, draft, setDraft, bag, onView, shopLink, demo }) {
   }
   function shuffle() {
     const next = { ...model, cap:0 }
-    for (const field of ['build','hair','hairColor','eyes','skin','suit']) {
+    for (const field of ['build','hair','hairColor','eyes','skin']) {
       next[field] = Math.floor(Math.random()*options[field].length)
     }
     change(next)
@@ -244,6 +242,7 @@ function Creator({ step, team, draft, setDraft, bag, onView, shopLink, demo }) {
     <Appearance model={model} onView={onView} change={change}/>
     <button className="sc-quiet" type="button" onClick={shuffle}><SymbolIcon name="shuffle" /> Slumpa utseende</button>
   </>
+  if (step === 2 && !shopLink) return <StarterKits model={model} update={change} />
   if (step === 2) return <DesignPanel model={model} update={change} onView={onView} collection={draft.collection||[]}
     faceEditor={shopLink ? apply=><FaceButton model={model} change={apply} mode="studio" onView={onView}/> : null}
     appearance={shopLink ? apply=><>
@@ -260,7 +259,7 @@ function Creator({ step, team, draft, setDraft, bag, onView, shopLink, demo }) {
     </> : null}
     tools={apply=><details className="kit-tools"><summary>Redskap ur Simväskan</summary>
       <PoolTools model={model} change={apply}/></details>} shopLink={shopLink}/>
-  if (step === steps.length - 1) return <FavoritePicker model={model} change={change} />
+  if (step === steps.length - 1) return <FavoritePicker locked={locked} model={model} change={change} />
   return <>
     <p>Vilken typ av simmare är du?</p>
     <div className="sc-profiles" role="group" aria-label="Simprofil">
@@ -269,7 +268,7 @@ function Creator({ step, team, draft, setDraft, bag, onView, shopLink, demo }) {
         <SymbolIcon name={icon} /><span>{name}<small>{desc}</small></span>
       </button>)}
     </div>
-    <p>I nästa steg väljer du ditt favoritsimsätt.</p>
+    {!locked && <p>I nästa steg väljer du ditt favoritsimsätt.</p>}
   </>
 }
 
@@ -280,10 +279,10 @@ function HomeMenu({ player, go, edit, progress }) {
   return <div className="sc-home">
     <Athlete model={model} name={nickname} development={progress.display}>
       <span><SymbolIcon name={symbol} /> {style}</span>
-      <button type="button" className="sc-favorite" onClick={() => edit(false, steps.length - 1)}
-        aria-label={model.favoriteStroke ? 'Byt favoritsimsätt, nu ' + strokeName(model.favoriteStroke) : 'Välj favoritsimsätt'}>
-        <i aria-hidden="true">★</i>{model.favoriteStroke ? strokeName(model.favoriteStroke) : 'Välj favoritsimsätt'}<SymbolIcon name="edit" />
-      </button>
+      {model.favoriteStroke ? <span className="sc-favorite"><i aria-hidden="true">★</i>{strokeName(model.favoriteStroke)}</span> :
+        <button type="button" className="sc-favorite" onClick={() => edit(false, steps.length - 1)}>
+          Välj favoritsimsätt <SymbolIcon name="edit" />
+        </button>}
     </Athlete>
     <div className="sc-dashboard">
       <div className="sc-shortcuts">
@@ -314,6 +313,9 @@ function HomeMenu({ player, go, edit, progress }) {
       </div>
       <button type="button" className="tc-enter sa-enter" onClick={()=>go('academy')}>
         <SymbolIcon name="target"/> Startakademin <span>→</span>
+      </button>
+      <button type="button" className="lp-open sc-club-link sc-tour-link" onClick={()=>go('tour')}>
+        <SymbolIcon name="trophy"/><span>Tävlingskalender<small>Res genom Sverige och tävla i 3D</small></span><b>→</b>
       </button>
       <div className="gear-links pb-links">
         <button type="button" className="tc-enter" onClick={()=>go('trial')}><SymbolIcon name="clock"/>Testlopp</button>
@@ -498,7 +500,7 @@ export default function LegendsCareer({ accountId, initialPlayer, save, closeGua
           {!bag && !studio && <div className="sc-steps">{steps.map((label,i) => <i key={label} className={i<=step?'active':''} />)}</div>}
           <h2>{studio?'Avatarstudio':bag ? 'Simväskan' : steps[step]}</h2>
           <fieldset disabled={busy}>
-            <Creator demo={demo} key={screen+step} step={step} team={team} draft={draft} setDraft={setDraft} bag={bag} onView={setView}
+            <Creator locked={player?.model.favoriteStroke} demo={demo} key={screen+step} step={step} team={team} draft={draft} setDraft={setDraft} bag={bag} onView={setView}
               shopLink={studio && <button type="button" className="sc-quiet" onClick={()=>dirty?persist(null,'shop'):go('shop')}>
                 {dirty?'Spara och öppna Simbutiken':'Till Simbutiken'} →
               </button>}/>
@@ -536,7 +538,7 @@ export default function LegendsCareer({ accountId, initialPlayer, save, closeGua
       </>}
       {screen==='progress' && <MyProgress player={player} progress={progress} demo={demo}
         back={()=>go('home')} train={()=>go('center')}/>}
-      {(screen==='trial'||screen==='records')&&<Trials initial={screen} pool={lesson?.pool??(outdoors?50:25)} player={player}
+      {(screen==='trial'||screen==='records'||screen==='tour')&&<Trials onProgress={updateProgress} initial={screen} pool={lesson?.pool??(outdoors?50:25)} player={player}
         initialEvent={lesson?.event} train={plan=>go(plan.mode==='turn'?'center':'academy',plan)}
         progress={progress} save={demo?null:saveGame} demoKey={demoKey} demoRecords={demoRecords}
         onRevoked={onRevoked} guard={trainingGuard} back={()=>go('home')}/>}

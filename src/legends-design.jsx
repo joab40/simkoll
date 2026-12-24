@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import { capPrints, clubCap, clubTops, clubBottoms, options, outfitSlots, saveOutfit, wearOutfit } from '../shared/legends-player.js'
-import { collarGoggles, kitFor, customize, wearable, wearProduct } from '../shared/legends-outfit.js'
+import { starterKits, collarGoggles, kitFor, customize, wearable, wearProduct } from '../shared/legends-outfit.js'
 import { product } from '../shared/legends-shop.js'
 import { wearsJammers } from './legends-graphics/portrait.js'
 import { ClubGarment } from './legends-club-garment.jsx'
@@ -202,7 +202,7 @@ export function DesignPanel({model,update,collection,onView,shopLink,appearance,
     if(collection)setHistory(items=>[...items.slice(-24),model])
     update(next)
   }
-  const tabs=['Färger','Simprylar','Tillbehör','Stilar',...(collection?['Mina köp']:[]),...(appearance?['Utseende']:[])]
+  const tabs=[shopLink?'Badkläder':'Färger','Simprylar','Tillbehör','Stilar',...(collection?['Mina köp']:[]),...(appearance?['Utseende']:[])]
   const Panel=groups[tab]?.[2]
   return <div className="kit-editor">
     {faceEditor?.(apply)}
@@ -216,16 +216,52 @@ export function DesignPanel({model,update,collection,onView,shopLink,appearance,
       {tab==='club' && <ClubWear model={model} apply={apply}/>}
       {tab===0 && (model.design?.clubTop||model.design?.clubBottom) &&
         <small>Färgerna gäller simdräkten under klubbkläderna.</small>}
-      {Panel && <Panel model={model} kit={kitFor(model)} avatar={model.avatar} suit={model.suit} change={patch=>apply(customize(model,patch))}/>}
+      {tab===0 && shopLink ? <StarterKits model={model} update={apply}/> : Panel && <Panel model={model} kit={kitFor(model)} avatar={model.avatar} suit={model.suit} change={patch=>apply(customize(model,patch))}/>}
       {tab===3 && <SavedLooks model={model} update={apply}/>}
       {tab===2 && tools?.(apply)}
       {tab===4 && <><Collection model={model} update={apply} collection={collection}/>{shopLink}</>}
       {tab===5 && appearance(apply)}
     </div>
     {collection && <div className="kit-actions">
-      <button type="button" onClick={()=>{apply(customize(model,randomKit()));onView?.('stage')}}><Icon name="mix"/>Slumpa</button>
+      {!shopLink && <button type="button" onClick={()=>{apply(customize(model,randomKit()));onView?.('stage')}}><Icon name="mix"/>Slumpa</button>}
       <button type="button" disabled={!history.length} onClick={()=>{update(history.at(-1));setHistory(history.slice(0,-1))}}>
         <Icon name="undo"/>Ångra</button>
     </div>}
+  </div>
+}
+
+function SuitSample({jammers,design:{shirt,shorts,trim}}) {
+  const id=React.useId()
+  const cut=jammers?'M18 29 Q50 34 82 29 L88 88 L56 91 L50 54 L44 91 L12 88Z':
+    'M29 6 L37 8 Q39 31 63 8 L71 6 Q67 21 78 30 Q68 50 79 65 L80 91 H55 L50 75 L45 91 H20 L21 65 Q32 50 22 30 Q33 21 29 6Z'
+  return <svg viewBox="0 0 100 100" aria-hidden="true">
+    <defs>
+      <linearGradient id={id}>
+        <stop stopColor="#000" stopOpacity=".4"/><stop offset=".23" stopColor="white" stopOpacity=".16"/>
+        <stop offset=".5" stopColor="#000" stopOpacity=".45"/><stop offset=".8" stopColor="white" stopOpacity=".08"/>
+        <stop offset="1" stopColor="#000" stopOpacity=".4"/>
+      </linearGradient>
+    </defs>
+    <path d={cut} fill={jammers?shorts:shirt} stroke="#060e23" strokeWidth="4"/>
+    <path d={cut} fill={'url(#'+id+')'} stroke="#ffffff55" strokeWidth="1"/>
+    <path d={jammers?'M19 36 Q49 40 81 36 M17 54 Q34 60 33 89 M83 54 Q66 60 67 89':
+      'M30 9 C43 46 48 30 25 65 L23 88 M70 9 C57 46 52 30 75 65 L77 88'} fill="none" stroke={trim} strokeWidth="3"/>
+  </svg>
+}
+
+export function StarterKits({model,update}) {
+  const kits=starterKits(model.avatar)
+  const current=kitFor(model)
+  const selected=kits.find(({design})=>Object.keys(design).every(key=>design[key]===current[key]))
+  return <div className="kit-starters">
+    <p>{selected?'Välj ett startställ. Alla tre ingår.':'Du har en egen stil. Välj ett startställ om du vill byta.'}</p>
+    <div role="group" aria-label="Startställ">
+      {kits.map(kit=><button type="button" key={kit.name} aria-pressed={kit===selected}
+        onClick={()=>update(customize(model,kit.design))}>
+        <SuitSample jammers={wearsJammers(model)} design={kit.design}/>
+        <strong>{kit.name}</strong>{kit===selected&&<i aria-hidden="true">✓</i>}
+      </button>)}
+    </div>
+    <small>Fler färdiga modeller finns i Simbutiken.</small>
   </div>
 }

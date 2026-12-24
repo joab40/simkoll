@@ -2,11 +2,11 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 're
 import { loadTeam } from './legends-wardrobe.jsx'
 import { options, strokeName } from '../shared/legends-player.js'
 import { Illustration } from './legends-illustration.jsx'
-import { motion, techniqueSwimmer, phaseAt } from './legends-arena/race.js'
+import { motion, techniqueSwimmer, phaseAt, sectionPlan } from './legends-arena/race.js'
 import { groupsFor, defaultTechniques } from '../shared/legends-technique.js'
 import { StudioBar, useStudioEditor } from './legends-studio-editor.jsx'
 import { deferredPanel } from './deferred-panel.jsx'
-import { breathMarker, phaseTime, pulloutTime, strokeProfile, surfaceStart, surfaceTempo } from './legends-arena/technique.js'
+import { breathMarker, firstFlyCycle, phaseTime, strokeProfile, surfaceTempo } from './legends-arena/technique.js'
 import { techniqueScene } from './legends-arena/technique-scene.js'
 import { mountViewport } from './legends-arena/viewport.js'
 import './legends-technique.css'
@@ -14,7 +14,7 @@ import './legends-technique.css'
 const Arena=deferredPanel(()=>import('./legends-arena.jsx'),'Laddar provlopp…')
 const order=[4,1,0,2,3]
 const strokes=['freestyle','breaststroke','butterfly','backstroke']
-const cameras={side:'Sida',under:'Under vatten',front:'Framifrån',above:'Ovanifrån',free:'Fri vy'}
+const cameras={side:'Sida',wall:'Vägg',under:'Under vatten',front:'Framifrån',above:'Ovanifrån',free:'Fri vy'}
 const speeds=[.1,.25,.5,1]
 const distances=stroke=>stroke==='freestyle'?[50,100,200,400]:[50,100,200]
 const landmarks={
@@ -38,38 +38,45 @@ function Icon({id}){
     strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={icons[id]}/></svg>
 }
 
-function clipsFor(p,stroke,settings){
+function clipsFor(p,stroke,settings,medley){
   const {reaction:r,split:t,finish:f}=p
   const back=stroke==='backstroke',breast=stroke==='breaststroke',crawl=stroke==='freestyle'
   const flip=crawl||back
   const profile=strokeProfile(stroke,p.strokeMeters)
   const cycle=1/surfaceTempo(p.tempo,profile,settings)
-  const origin=r+surfaceStart(p.avatar,stroke,false,settings)
-  const from=origin+cycle*(stroke==='butterfly' && settings.flyEvery===2?1:2)
+  const first=sectionPlan(p,0,settings),next=sectionPlan(p,1,settings)
+  const origin=r+first.origin
+  const from=origin+cycle*(stroke==='butterfly' ? firstFlyCycle(settings)||settings.flyEvery : 2)
+  const changeAt=Math.max(1,medley.strokes.indexOf(stroke))
+  const incoming=sectionPlan(medley,changeAt-1)
+  const outgoing=sectionPlan(medley,changeAt)
   const breath=crawl?origin+breathMarker(settings,profile)*cycle:
     from+phaseTime((breast?.43:.435)+(settings.breathAt??0)/cycle,profile,settings)*cycle
-  const pull=r+settings.glide+pulloutTime(false,settings)+.78
+  const pull=r+first.pull+.78
   return {
     all:['Hela loppet',-2.2,f+.65,-1.9,'Följ hela loppet eller välj ett moment för att granska det i detalj.'],
     start:['Start',-1.6,r+1.25,r+.45,back?'Följ höften och ryggen när simmaren lämnar väggen.':'Följ fötterna från pallen och se hur händerna bryter vattenytan.'],
-    line:[breast?'Svaldrag':'Streamline',r+.64,r+3.57,breast?pull:r+1.55,breast?
-      'Följ händerna ned mot låren och tillbaka nära kroppen. Se hur sparken avslutar draget.':
+    line:[breast?'Svaldrag':'Streamline',r+.64,origin+.1,breast?pull:r+first.kickoff+.4,breast?
+      'En fjärilskick i streamline, sedan svaldrag till låren. Händerna går fram nära kroppen, benen sparkar ihop och simmaren glider före uppgången.':
       'Se hur armarna ramar in huvudet och hur vågen går från bröstryggen ut till fötterna.'],
-    up:['Uppgång',r+1.92,r+4.42,r+2.86,crawl?
+    up:['Uppgång',origin-1.1,origin+1.36*cycle,origin+.19,crawl?
       'Följ huvudets linje genom de första armtagen. Granska när den första andningen kommer.':
       'Följ övergången från glidet under vattnet till det första armtaget vid ytan.'],
-    swim:[back?'Ytsimning':'Andning',r+2.7,t-1.2,back?from+.15*cycle:breath,
+    swim:[back?'Ytsimning':'Andning',origin,t-1.2,back?from+.15*cycle:breath,
       back?'Välj Framifrån och följ hur axlarna roterar under huvudet. Blicken ligger kvar uppåt.':
       breast?'Se hur bröstet höjs när händerna sveper in. Följ hälarna upp och fötterna ut i sparken.':
       crawl?'Se hur huvudet vrids med kroppen. Välj Framifrån för att granska andningssidan.':
       'Se när hakan går ned i förhållande till händerna. Byt andningsrytm under Andning i reglagen.'],
     cycle:['Ett simtag',from,from+cycle,from+.28*cycle,'Välj en fas i simcykeln för att pausa där. Slå på Spår för att se hur handen, foten, höften och axeln rör sig.'],
-    turn:[flip?'Voltvändning':'Vändning',t-(back?2:1.23),t+.45,t-(flip?.36:.43),back?
+    turn:[flip?'Voltvändning':'Vändning',t-(back?2:1.23),t+(flip?.45:1.06),t+(flip?-.36:.41),back?
       'Följ rotationen från rygg till mage, det sista draget in i volten och frånskjutet på rygg.':flip?
       'Följ hakan in mot bröstet och knäna mot magen. Stega vidare till fötternas kontakt med väggen.':
-      'Pausa vid isättningen av båda händerna. Följ sedan hur kroppen vrids och fötterna sätts i väggen.'],
-    push:['Frånskjut',t-.08,t+3.96,t+(flip?.36:.95),breast?
+      'Sätt båda händerna i väggen. Dra knäna mot magen genom rotationen, sätt i fötterna och sträck ut i frånskjutet.'],
+    push:['Frånskjut',t-.08,t+next.origin+.45,t+(flip?.36:.95),breast?
       'Följ frånskjutet och det andra svaldraget från väggen.':'Se när fötterna lämnar väggen och hur kroppen sträcks ut i glidet.'],
+    zone:['5 m in · 15 m ut',first.inFive,next.outFifteen,t,'Följ sista fem meterna fram till väggen och de första femton ut. Välj Vägg för en fast bild vid vändningen.'],
+    medley:['Medleybyte',incoming.inFive,outgoing.outFifteen,outgoing.start,
+      strokeName(medley.strokes[changeAt-1])+' → '+strokeName(medley.strokes[changeAt])+' · '+(changeAt===2?'En hand i väggen på rygg innan kroppen roterar till bröstläge.':'Båda händerna i väggen innan simmaren vrider sig till nästa simsätt.')],
     end:['Målgång',f-(crawl?4:1.75),f+.5,crawl?f-1.5:f,crawl?
       'Fem meter kvar. Simmaren ökar armtempot utan att andas och sträcker sig in i mål.':
       'Stega fram till handens kontakt med väggen och kontrollera den sista sträckningen.'],
@@ -81,9 +88,14 @@ function Settings({stroke,settings,change,busy,live,profile}){
   function field([id,label,,min,max,step,unit]){
     if(id==='interval' && profile?.interval)return <label key={id}>{label}<b>2-takt · Galopp</b></label>
     const value=settings[id]
-    const formatted=value.toLocaleString('sv-SE')+(unit==='°'||unit==='-takt'?'':' ')+unit
+    const formatted=id==='beats'&&!value?'Auto':value.toLocaleString('sv-SE')+(unit==='°'||unit==='-takt'?'':' ')+unit
     const set=e=>change({...settings,[id]:Number(e.target.value)},stroke+id)
     const changed=live[id]!==value
+    if(id==='flyFirst')return <label key={id} data-changed={changed}>{label}
+      <select aria-label={label} disabled={busy} value={value} onChange={set}>
+        <option value="0">Följ rytmen</option><option value="1">Första taget</option><option value="2">Andra taget</option>
+      </select>
+    </label>
     if(id==='flyEvery')return <label key={id} data-changed={changed}>{label}
       <select aria-label={label} disabled={busy} value={value} onChange={set}>
         {['Varje tag','Vartannat tag','Vart tredje tag'].map((name,i)=><option key={i} value={i+1}>{name}</option>)}
@@ -136,11 +148,14 @@ function CycleBand({time,swimmer,stroke,profile,settings,range,jump}){
   </div>
 }
 
-function Player({swimmer,stroke,settings,change,chapter,setChapter,view,selectView,live,busy}){
-  const clips=useMemo(()=>clipsFor(swimmer,stroke,settings),[swimmer,stroke,settings])
+function Player({swimmer,stroke,settings,change,chapter,setChapter,view,selectView,live,busy,draftSet,liveSet}){
+  const medley=useMemo(()=>techniqueSwimmer(swimmer.avatar,'medley',swimmer.model,100),[swimmer])
+  const mixed=chapter==='medley'
+  const subject=mixed?medley:swimmer
+  const clips=useMemo(()=>clipsFor(swimmer,stroke,settings,medley),[swimmer,stroke,settings,medley])
   const {speed=.5}=view
   const profile=strokeProfile(stroke,swimmer.strokeMeters)
-  const reference=distances(stroke).includes(view.reference)&&view.reference!==swimmer.strokeMeters?view.reference:0
+  const reference=!mixed&&distances(stroke).includes(view.reference)&&view.reference!==swimmer.strokeMeters?view.reference:0
   const [playing,setPlaying]=useState(false)
   const [loop,setLoop]=useState(true)
   const {camera,compare,rig,trails,orbit,zoom}=view
@@ -169,13 +184,13 @@ function Player({swimmer,stroke,settings,change,chapter,setChapter,view,selectVi
   useLayoutEffect(()=>{
     if(failed)return
     const node=canvas.current
-    const mounted=mountViewport(node,()=>techniqueScene(node,swimmer),()=>{
+    const mounted=mountViewport(node,()=>techniqueScene(node,subject),()=>{
       setPlaying(false)
       setFailed(true)
     })
     viewport.current=mounted
     return ()=>{mounted.dispose();viewport.current=null}
-  },[swimmer,attempt,failed])
+  },[subject,attempt,failed])
   const lastClip=useRef({chapter,start,end})
   useLayoutEffect(()=>{
     // Keep the same fraction of a stroke when adjusting the cadence
@@ -190,9 +205,10 @@ function Player({swimmer,stroke,settings,change,chapter,setChapter,view,selectVi
     setTime(clock.current)
   },[chapter,start,end])
   useLayoutEffect(()=>{
-    sceneOptions.current={view:camera,compare,rig,trails,orbit,zoom,settings,live,reference}
+    sceneOptions.current={view:camera,compare,rig,trails,orbit,zoom,settings,live,reference,
+      techniques:mixed?draftSet:null,published:mixed?liveSet:null}
     viewport.current?.render(clock.current,sceneOptions.current)
-  },[camera,compare,rig,trails,orbit,zoom,settings,live,reference,attempt,failed,swimmer])
+  },[camera,compare,rig,trails,orbit,zoom,settings,live,reference,attempt,failed,subject,draftSet,liveSet,mixed])
   useEffect(()=>{
     if(!playing)return
     let frame,last,readout=0
@@ -227,6 +243,10 @@ function Player({swimmer,stroke,settings,change,chapter,setChapter,view,selectVi
   function step(n){
     seek(Math.max(start,Math.min(end,clock.current+n/60)))
   }
+  const swimmerView={...subject,techniques:draftSet}
+  const frame=motion(swimmerView,time)
+  const plan=sectionPlan(swimmerView,frame.index)
+  const meter=frame.distance<0?'Startpall':decimal(frame.distance,1)+' m'
   return <div className="st-grid">
     <div className="st-view">
       <div className="st-tools">
@@ -241,7 +261,7 @@ function Player({swimmer,stroke,settings,change,chapter,setChapter,view,selectVi
       {compare&&<div className="st-compare">
         <label>Jämför med <select value={reference} onChange={e=>selectView({...view,reference:Number(e.target.value)})}>
           <option value="0">I spelet</option>
-          {distances(stroke).filter(n=>n!==swimmer.strokeMeters).map(n=><option key={n} value={n}>{n} m · {strokeProfile(stroke,n).name}</option>)}
+          {!mixed&&distances(stroke).filter(n=>n!==swimmer.strokeMeters).map(n=><option key={n} value={n}>{n} m · {strokeProfile(stroke,n).name}</option>)}
         </select></label>
         <span>{reference?'Samma lopp och reglage, annan distansrytm':'Senast publicerade teknik'}</span>
       </div>}
@@ -253,12 +273,18 @@ function Player({swimmer,stroke,settings,change,chapter,setChapter,view,selectVi
       <div className="st-stage" data-compare={compare} data-free={camera==='free'}>
         {failed?<div role="alert">3D-vyn kunde inte starta.<button type="button" onClick={()=>{setFailed(false);setAttempt(n=>n+1)}}>Försök igen</button></div>:
           <><canvas ref={canvas} onPointerDown={pointerDown} onPointerMove={pointerMove} onLostPointerCapture={()=>{drag.current=null}} aria-label={swimmer.name+' · '+label+' · '+cameras[camera]}/>
-            <span>{compare?swimmer.strokeMeters+' m · Utkast':chapter==='all'?phaseAt(swimmer,time):label}</span>
+            <span>{compare?(mixed?'Medley':swimmer.strokeMeters+' m')+' · Utkast':chapter==='all'?phaseAt(swimmerView,time):label}</span>
             {compare&&<span className="st-old">{reference?reference+' m · Rytm':'I spelet'}</span>}
             <b>{seconds(time)}</b>
           </>}
       </div>
-      {trails&&<div className="st-key"><span>● Hand</span><span>● Fot</span><span>● Höft</span><span>● Axel</span></div>}
+      <div className="st-readout">
+        <div><small>Fas</small><strong>{phaseAt(swimmerView,time)}</strong></div>
+        <div><small>Från vägg</small><strong>{meter}</strong></div>
+        <div><small>Höftdjup</small><strong>{Math.max(0,Math.round(-frame.y*100))} cm</strong></div>
+        <div><small>Kickar</small><strong>{plan.beats} st</strong></div>
+      </div>
+      {trails&&<div className="st-key"><span>● Hand</span><span>● Fot</span><span>● Höft</span><span>● Axel</span><span>● Huvud</span></div>}
       <div className="st-clock">
         <span>{seconds(start)}</span>
         <input aria-label="Spola i momentet" type="range" min={start} max={end} step="any"
@@ -274,11 +300,14 @@ function Player({swimmer,stroke,settings,change,chapter,setChapter,view,selectVi
         <select value={speed} aria-label="Hastighet" onChange={e=>selectView({...view,speed:Number(e.target.value)})}>
           {speeds.map(n=><option key={n} value={n}>{n*100} %</option>)}</select>
       </div>
-      <CycleBand {...{time,swimmer,stroke,profile,settings}} range={clips.cycle}
-        jump={t=>{setChapter('cycle');seek(t)}}/>
+      {!mixed&&<CycleBand {...{time,swimmer,stroke,profile,settings}} range={clips.cycle}
+        jump={t=>{setChapter('cycle');seek(t)}}/>}
       <div className="st-clips" role="group" aria-label="Moment">
         {Object.entries(clips).map(([id,[name,from,,sample]])=>
-          <button type="button" key={id} aria-pressed={chapter===id} onClick={()=>{setChapter(id);seek(playing?from:sample,playing)}}>{name}</button>)}
+          <button type="button" key={id} aria-pressed={chapter===id} onClick={()=>{
+            if(id==='zone'||id==='medley'){setLoop(true);setCamera('wall')}
+            setChapter(id);seek(playing?from:sample,playing)
+          }}>{name}</button>)}
       </div>
       <p className="st-hint">{description}</p>
     </div>
@@ -308,7 +337,7 @@ export default function TechniqueStudio({accountId}){
   }),[swimmers,stroke,distance,editor.value])
   return <section className="st" aria-label="Simteknikstudion">
     <div className="st-top">
-      <div><small>{distance} m · 25-metersbassäng</small><h2>Simteknikstudion <em>2.0</em></h2></div>
+      <div><small>{distance} m · 25-metersbassäng</small><h2>Simteknikstudion <em>3.0</em></h2></div>
       <div role="group" aria-label="Grundfigur">
         {swimmers.map(p=><button type="button" key={p.avatar} aria-pressed={avatar===p.avatar} onClick={()=>setAvatar(p.avatar)}>
           <Illustration model={p.model} view="face"/>{options.avatar[p.avatar]}</button>)}
@@ -335,7 +364,7 @@ export default function TechniqueStudio({accountId}){
       <span>{arena?'Provlopp med utkastet · Alla fem avatarer':'Jämför utkastet med rörelsen i spelet'}</span>
       <button type="button" onClick={()=>setArena(!arena)}>{arena?'← Tillbaka till reglagen':'Prova i 3D-arenan →'}</button>
     </div>
-    {arena?<Arena key={stroke+distance+wardrobe} heat={heat}/>:<Player key={avatar+stroke+distance} busy={editor.busy} live={editor.live[stroke]}
+    {arena?<Arena key={stroke+distance+wardrobe} heat={heat}/>:<Player key={avatar+stroke+distance} draftSet={editor.value} liveSet={editor.live} busy={editor.busy} live={editor.live[stroke]}
       {...{swimmer,stroke,settings,change,chapter,setChapter,view,selectView}}/>}
   </section>
 }

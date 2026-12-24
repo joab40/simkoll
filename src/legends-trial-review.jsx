@@ -177,7 +177,7 @@ export default function TrialReview({row,pb,pool,event,person,train}){
     <div className="ta-results" hidden={!!selected}>
       <div className="pb-between ta-heading">
         <div><h2>Loppanalys</h2>
-          <p>{pb?'Mot '+(row.ghost?'PB vid start':'ditt PB')+' · '+kmTime(pb.total)+(pb.km?' · KM':' · Testlopp'):'Din tid blir utgångspunkt för nästa lopp.'}</p>
+          <p>{pb?'Mot '+(row.ghost?'PB vid start':'ditt PB')+' · '+kmTime(pb.total)+(pb.meetId?' · Sverigetouren':pb.km?' · KM':' · Testlopp'):'Din tid blir utgångspunkt för nästa lopp.'}</p>
         </div>
         <button type="button" onClick={()=>play(all)}><PlayIcon/> Hela loppet i 3D</button>
       </div>

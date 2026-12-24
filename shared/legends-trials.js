@@ -1,4 +1,5 @@
 import { eventChoices, eventCode, raceSkills, swimRace } from './legends-km-engine.js'
+import { tourEntry, tourResult } from './legends-tour.js'
 import { wearOutfit } from './legends-player.js'
 
 export const trialEvents=pool=>[25,50].includes(pool)?eventChoices(pool).filter(e=>!e.relay):[]
@@ -17,6 +18,19 @@ export function withSwim(book,key,row){
   const best=!old||row.total<old.best.total?row:old.best
   const recent=[row,...(old?.recent||[])].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,limit)
   return {...book,[key]:{best,recent}}
+}
+
+// The tour is private to the career and never written to the club's KM.
+export function combinedMeets(km,tourBook){
+  let combined=km
+  for(const [key,{best,recent}] of Object.entries(tourBook||{})){
+    if(!combined[key])combined={...combined,[key]:{best,recent}}
+    else{
+      if(!recent.some(r=>r.id===best.id))combined=withSwim(combined,key,best)
+      for(const row of [...recent].reverse())combined=withSwim(combined,key,row)
+    }
+  }
+  return combined
 }
 
 export function competitionBook(meets,clubKey){
@@ -70,7 +84,7 @@ const version=row=>row.techniqueRevision?{techniqueRevision:row.techniqueRevisio
 function reference(row){
   if(!row)return null
   const {times,total,reactions,date,km,moves}=row
-  return {...version(row),times,total,reactions,date,...(km&&{km}),...(moves&&{moves})}
+  return {...version(row),times,total,reactions,date,...(km&&{km}),...(row.meetId&&{meetId:row.meetId}),...(moves&&{moves})}
 }
 
 export function beginTrial(input,model,progress,book,id,now){
@@ -82,7 +96,8 @@ export function beginTrial(input,model,progress,book,id,now){
   // avatar or influence the experience and seeding used in championships.
   const athlete={model:wearOutfit(model,1),skills:raceSkills(progress)}
   const base=swimRace(event,pool,[athlete],()=>.5)
-  return {id,started:now,key,event,pool,base,ghost:reference(recordsFor(book,key).best)}
+  const tour=input.meetId===undefined?null:tourEntry(input.meetId,event,pool,book.ledger)
+  return {id,started:now,key,event,pool,base,...(tour&&{tour}),ghost:reference(recordsFor(book,key).best)}
 }
 
 // Hundredths attributed to the tap alone. Reuse exactly the same rounding
@@ -108,6 +123,12 @@ export function finishTrial(state,body,now,date){
   const score=trialScore(attempt,body.moves)
   check(now-attempt.started>=score.total*10+trialIntro*1000-150,'Loppet är inte klart.')
   const result={...score,...version(attempt),date,id:attempt.id,moves:[...body.moves],ghost:reference(attempt.ghost)}
-  const tests=withSwim(state.tests||{},attempt.key,result)
-  return {tests,last:{id:attempt.id,result}}
+  const {tests={},ledger,tourBook}=state
+  const last={id:attempt.id,result}
+  if(!attempt.tour)return {tests:withSwim(tests,attempt.key,result),last,...(ledger&&{ledger,tourBook})}
+  const meetId=attempt.tour.id
+  const award=tourResult(attempt.tour,attempt.event,score.total)
+  Object.assign(result,{km:true,meetId,award})
+  return {tests,last,tourBook:withSwim(tourBook||{},attempt.key,result),
+    ledger:{...ledger,[meetId]:[...(ledger?.[meetId]||[]),award]}}
 }

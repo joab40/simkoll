@@ -66,6 +66,28 @@ function lane(scene,pool){
   scene.add(floor)
   box(pool/2,-1.88,0,pool-1.6,.02,.18,0x072454)
   for(const x of [.8,pool-.8])box(x,-1.88,0,.18,.02,1.05,0x072454)
+  // Marker ticks are in world metres. Use one texture and one draw call
+  // for both walls, including the depth lines below the surface.
+  const sheet=document.createElement('canvas')
+  sheet.width=3200;sheet.height=256
+  const pen=sheet.getContext('2d')
+  pen.textAlign='center';pen.font='bold 20px system-ui'
+  for(let i=1;i<=3;i++){
+    pen.fillStyle='#beefff55'
+    pen.fillRect(0,i*64,3200,1)
+    pen.fillStyle='#ddfbff'
+    for(const x of [44,3156])pen.fillText(String(i*.5).replace('.',',')+' m',x,i*64-6)
+  }
+  for(let i=1;i<pool;i++){
+    const x=i*sheet.width/pool
+    pen.fillStyle=i%5?'#adfaff99':'#ffe67f'
+    pen.fillRect(x,0,i%5?2:4,i%5?12:256)
+  }
+  const map=new T.CanvasTexture(sheet)
+  map.colorSpace=T.SRGBColorSpace
+  const ticks=new T.Mesh(new T.PlaneGeometry(pool,2),new T.MeshBasicMaterial({map,transparent:true,depthWrite:false}))
+  ticks.position.set(pool/2,-1,-1.23)
+  scene.add(ticks)
   const ropes=[]
   for(const z of [-1.22,1.22]){
     ropes.push(box(pool/2,0,z,pool,.018,.018,0xbcfaff),box(pool/2,-.01,z,pool,.006,.02,0x30a9e3))
@@ -80,9 +102,23 @@ function lane(scene,pool){
       box(x+sign*.44,.4,0,.29,.7,.39,0xc0e6f9),
       box(x+sign*.39,.726,0,.78,.08,.68,0x127dbb),
       box(x+sign*.39,.757,0,.78,.017,.69,0xb7f6ff),
+      box(x+sign*.63,.825,0,.13,.14,.56,0x235799),
+      box(x-sign*.027,.21,0,.045,.045,.45,0xa9d2ec),
     ])
   }
-  return (view,cx,angle)=>{
+  let lastDir
+  return (view,cx,angle,dir)=>{
+    ticks.visible=view==='side'||view==='wall'
+    if(ticks.visible&&dir!==lastDir){
+      lastDir=dir
+      pen.fillStyle='#ffe67f'
+      for(let i=5;i<pool;i+=5){
+        const x=i*sheet.width/pool
+        pen.clearRect(x+5,4,58,32)
+        pen.fillText((dir>0?i:pool-i)+' m',x+33,29)
+      }
+      map.needsUpdate=true
+    }
     back.visible=view!=='above'&&view!=='front'
     floor.visible=view==='above'
     endWall.visible=view==='front'
@@ -141,7 +177,7 @@ function guides(scene){
 // same trails. Only do the extra pose work when the coach asks for it.
 function traces(scene,mobile){
   const count=mobile?9:15
-  const lines=[0x52ffec,0xffcb58,0xff89df,0xe2edff].map(color=>{
+  const lines=[0x52ffec,0xffcb58,0xff89df,0xe2edff,0xa4fc75].map(color=>{
     const geometry=new T.BufferGeometry()
     const points=new T.BufferAttribute(new Float32Array(count*3),3)
     geometry.setAttribute('position',points)
@@ -163,7 +199,7 @@ function traces(scene,mobile){
       const hand=arm.tip.applyQuaternion(trunk).multiplyScalar(scale).add(center)
       const foot=leg.ankle.addScaledVector(leg.foot,.18).applyQuaternion(lower).multiplyScalar(scale).add(center)
       const shoulder=arm.shoulder.applyQuaternion(trunk).multiplyScalar(scale).add(center)
-      for(const [j,p] of [hand,foot,center,shoulder].entries())lines[j].points.setXYZ(i,p.x,p.y,p.z)
+      for(const [j,p] of [hand,foot,center,shoulder,sample.head.applyQuaternion(trunk).multiplyScalar(scale).add(center)].entries())lines[j].points.setXYZ(i,p.x,p.y,p.z)
     }
     for(const {points} of lines)points.needsUpdate=true
   }
@@ -202,23 +238,27 @@ export function techniqueScene(canvas,swimmer){
     const move=makeAthlete(scene,athlete,mobile)
     const mark=guides(scene)
     const trace=traces(scene,mobile)
-    function render(time,{view,compare,rig,trails,settings,live,orbit,zoom=1,reference},elapsed){
+    function render(time,{view,compare,rig,trails,settings,live,orbit,zoom=1,reference,techniques,published},elapsed){
       const {width,height}=resolution(canvas.clientWidth,canvas.clientHeight,window.devicePixelRatio,elapsed)
       if(!width||!height)return
       if(canvas.width!==width||canvas.height!==height)renderer.setSize(width,height,false)
       const stack=compare&&canvas.clientWidth<620
       const w=compare&&!stack?Math.floor(width/2):width,h=stack?Math.floor(height/2):height
       before.strokeMeters=reference||athlete.strokeMeters
-      before.technique=reference?settings:live
-      athlete.technique=settings
+      before.technique=techniques?undefined:reference?settings:live
+      athlete.technique=techniques?undefined:settings
+      before.techniques=published
+      athlete.techniques=techniques
       const pose=skeleton(athlete,time)
       const {x,y,dir,launch,done,wall}=pose.m
       const front=view==='front',top=view==='above',under=view==='under'
       const close=Math.max(1-ramp(Math.abs(wall),.55,1.26),ramp(done,-1.18,-.43))
       const dive=1-ramp(launch,.62,1.48)
-      const cx=x+.1*dir*(1-close)
-      const cy=top?0:y+.12*dive
-      const span=front?1.88:under?2.92:3.16
+      const fixed=view==='wall'
+      const anchor=Math.min(athlete.pool-1.94,Math.max(1.94,x))
+      const cx=fixed?anchor:x+.1*dir*(1-close)
+      const cy=top?0:fixed?mix(-.44,1.04,dive):y+.12*dive
+      const span=fixed?4.65:front?1.88:under?2.92:3.16
       const vertical=Math.max(span*h/w,top?pose.m.stroke==='butterfly'?2.22:1.75:mix(mix(front?1.42:1.72,2.24,close),2.34,dive))
       const horizontal=vertical*w/h
       Object.assign(camera,{zoom:view==='free'?zoom:1,left:-horizontal/2,right:horizontal/2,top:vertical/2,bottom:-vertical/2})
@@ -238,7 +278,7 @@ export function techniqueScene(canvas,swimmer){
       camera.lookAt(cx,cy,0)
       camera.updateProjectionMatrix()
       if(view==='free')deck('front',cx,orbit.yaw)
-      else deck(view,cx,angle)
+      else deck(view,cx,angle,dir)
       renderer.setScissorTest(true)
       function draw(frame,left,bottom,subject){
         renderer.setViewport(left,bottom,w,h)

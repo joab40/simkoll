@@ -20,24 +20,27 @@ const movement={
     ['Kroppsläge',angle('chin','Huvudläge',12),['hips','Höftläge',0,-6,6,1,'cm'],kick,timing],
   ],
   breaststroke:[
-    ['Armtag och glid',cadence,scale('sweep','Armtagets bredd'),breathing,scale('pause','Glid mellan tag',75,125)],
+    ['Armtag och glid',cadence,scale('sweep','Armtagets bredd'),scale('lift','Bröstlyft',75,120),breathing,scale('pause','Glid mellan tag',75,125)],
     ['Benspark',scale('heels','Hälarnas uppdragning'),['feet','Fotvinkel',25,5,45,1,'°'],kick,timing],
   ],
   butterfly:[
     ['Våg och armtag',cadence,scale('wave','Bröstrygg'),scale('abdomenWave','Mage'),scale('hipWave','Höft'),scale('recovery','Återföringshöjd')],
-    ['Andning',['flyEvery','Andningsrytm',2,1,3,1,''],breathing],
+    ['Andning',['flyEvery','Andningsrytm',2,1,3,1,''],['flyFirst','Första andetaget',0,0,2,1,''],breathing],
     ['Dubbla kickar',scale('kickOne','Första kicken'),scale('kickTwo','Andra kicken'),timing],
   ],
 }
 export const groupsFor=stroke=>[
   ...movement[stroke],
   ['Start och uppgång',angle('dive',stroke==='backstroke'?'Ryggstartens båge':'Ingångsvinkel',10),
-    angle('line','Streamline',6),stroke==='breaststroke'?delay('pull','Förskjut svaldrag'):
-      ['kick','Delfinkickar per sekund',1.9,1.2,2.6,.1,''],
+    angle('line','Streamline',6),['depth','Djup under vattnet',85,60,125,5,'cm']],
+  ['Undervattensarbete',...(stroke==='breaststroke'?
+    [delay('kickAt','Tidpunkt för fjärilskick'),delay('pull','Förskjut svaldrag')]:
+    [['kick','Delfinkickar per sekund',1.9,1.2,2.6,.1,''],['beats','Antal kickar',0,0,8,1,'st'],
+      ['breakout','Uppgång vid',10,9,14,.5,'m']]),
     ['glide','Förskjut uppgång',0,-.25,.45,.05,'s']],
-  ['Vändning och frånskjut',stroke==='freestyle'||stroke==='backstroke'?
-    ['tuck','Knäuppdragning',85,20,100,5,'%']:scale('pivot','Rotation vid vändning',75,125),
-    angle('push','Frånskjutets vinkel',8)],
+  ['Vändning och frånskjut',['tuck','Knäuppdragning',85,20,100,5,'%'],
+    ...(stroke==='breaststroke'||stroke==='butterfly'?[scale('pivot','Rotation vid vändning',75,125)]:[]),
+    scale('turnSpeed','Vändningstempo',80,120),angle('push','Frånskjutets vinkel',8)],
 ]
 const fields=Object.fromEntries(Object.keys(movement).map(key=>[key,groupsFor(key).flatMap(group=>group.slice(1))]))
 const defaults=rows=>Object.fromEntries(rows.map(([key,,initial])=>[key,initial]))

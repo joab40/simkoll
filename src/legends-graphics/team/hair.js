@@ -39,12 +39,12 @@ export function styleHair(ctx,model){
     // Underpaint the forehead behind gaps between locks of the old fringe.
     const base=art.gradient(0,-28,0,-9,[skin.mid,skin.tone,skin.tone+'00'])
     art.fill('M-26 -4Q-31 -37 1 -40Q30 -37 30 -9L10 -10L-6 -9Z',base)
-    if(model.hair>=4){
-      art.fill('M-34 9Q-40 -12 -30 -24L-20 -9L-19 7Q-27 -4 -34 9Z',hair[0],1)
-      if(model.avatar===4)art.fill('M-26 1L-22 -19L4 -23L-6 -13L-13 3L-15 18Q-19 6 -26 1Z',
-        art.gradient(-10,-18,-9,10,[hair[1],hair[1]+'90',hair[0]+'00']))
-    }else art.fill('M-36 11Q-41 -17 -31 -23L-24 -5L-29 17Z',hair[0])
-    drawHair(art,model.hair,hair)
+    const cropped=[1,4,5,6,8].includes(model.hair)
+    if(cropped){
+      const fade=art.gradient(-14,-24,-10,5,[hair[0],hair[1]+'bc',hair[1]+'00'])
+      art.fill('M-36 13Q-40 -12 -30 -24L1 -24L-1 -14Q-14 -12 -17 10L-24 11L-28 3Z',fade)
+    }else art.fill('M-34 5Q-39 -14 -31 -24L-24 -5L-30 6Z',hair[0])
+    drawHair(art,model.hair,hair,model.avatar===4)
   })
   ctx.restore()
 }

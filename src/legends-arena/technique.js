@@ -2,7 +2,10 @@ export { standardTechnique } from '../../shared/legends-technique.js'
 
 export const breakoutTime=(avatar,afterTurn)=>afterTurn?2.05:avatar===1?2.055:2.18
 export const firstBreathClock=settings=>.61+settings.first*.5
-export const pulloutTime=(afterTurn,settings)=>(afterTurn?.92:1.04)+settings.pull
+// Give the dolphin kick its own interval with hands still stacked. The
+// earliest permitted pull starts after the last ripple reaches the toes.
+export const breastKickTime=(turn,s)=>(turn?1.14:1.22)+s.kickAt
+export const pulloutTime=(turn,s)=>breastKickTime(turn,s)+.91+s.pull
 
 // Index the breath by recovering arm. The second arm is half a cycle
 // behind the first. Odd intervals switch sides without a phase jump.
@@ -71,7 +74,7 @@ export function strokeProfile(stroke,meters){
   return rhythms[stroke][meters<=50?0:meters<=100?1:2]
 }
 export const surfaceTempo=(base,profile,s)=>base*(profile.rate??1)*(s.cadence??100)/100
-export const surfaceStart=(avatar,stroke,afterTurn,s)=>s.glide+(stroke==='breaststroke'?2.8:breakoutTime(avatar,afterTurn))
+export const firstFlyCycle=s=>s.flyFirst?s.flyFirst-1:s.flyEvery-1
 
 // A longer glide slows the hands near full extension, leaving more speed
 // for the insweep. Keep the cycle boundaries and monotonicity intact.
@@ -86,7 +89,8 @@ export function surfaceBreath(stroke,clock,tempo,s){
   const index=Math.round(delta)
   // Start butterfly with a low breakout. On two- and three-stroke
   // patterns skip the first breath, including after a turn.
-  if(index<0 || (fly && (index+1)%s.flyEvery))return 0
+  const first=fly?firstFlyCycle(s):0
+  if(index<first || (fly && (index-first)%s.flyEvery))return 0
   const phase=delta-index
   const span=phase<0?.225:fly?.235:.265
   const amount=Math.max(0,1-Math.abs(phase)/span)
