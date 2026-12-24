@@ -1,4 +1,5 @@
 import { eventChoices, eventCode, raceSkills, swimRace } from './legends-km-engine.js'
+import { logSwim, raceId, startTerms, tourLog } from './legends-tour-season.js'
 import { tourEntry, tourResult } from './legends-tour.js'
 import { wearOutfit } from './legends-player.js'
 
@@ -54,7 +55,7 @@ export function competitionBook(meets,clubKey){
 // One trial response can include every event and its older PB opponents.
 // Share one copy of each movement profile across all its results.
 export function trialRows(data){
-  const rows=[data.active,data.result]
+  const rows=[data.active,data.result,...Object.values(data.tour?.log||{})]
   for(const book of [data.tests,data.km,data.book?.tests,data.book?.km]){
     for(const entry of Object.values(book||{}))rows.push(entry.best,...(entry.recent||[]))
   }
@@ -97,6 +98,11 @@ export function beginTrial(input,model,progress,book,id,now){
   const athlete={model:wearOutfit(model,1),skills:raceSkills(progress)}
   const base=swimRace(event,pool,[athlete],()=>.5)
   const tour=input.meetId===undefined?null:tourEntry(input.meetId,event,pool,book.ledger)
+  if(tour){
+    check(book.tour?.today,'Hämta kalendern igen.',409)
+    const {today,config}=book.tour
+    tour.terms=startTerms(book,tour.id,event,today,config)
+  }
   return {id,started:now,key,event,pool,base,...(tour&&{tour}),ghost:reference(recordsFor(book,key).best)}
 }
 
@@ -122,13 +128,22 @@ export function finishTrial(state,body,now,date){
   check(attempt&&attempt.id===body.id,'Testloppet är inte längre aktivt. Hämta dina tider igen.',409)
   const score=trialScore(attempt,body.moves)
   check(now-attempt.started>=score.total*10+trialIntro*1000-150,'Loppet är inte klart.')
-  const result={...score,...version(attempt),date,id:attempt.id,moves:[...body.moves],ghost:reference(attempt.ghost)}
-  const {tests={},ledger,tourBook}=state
+  const result={...score,...version(attempt),date:attempt.tour?.terms?.date??date,id:attempt.id,moves:[...body.moves],ghost:reference(attempt.ghost)}
+  const {active,tests={},ledger,tourBook,...rest}=state
   const last={id:attempt.id,result}
-  if(!attempt.tour)return {tests:withSwim(tests,attempt.key,result),last,...(ledger&&{ledger,tourBook})}
+  if(!attempt.tour)return {...rest,tests:withSwim(tests,attempt.key,result),last,...(ledger&&{ledger,tourBook})}
   const meetId=attempt.tour.id
-  const award=tourResult(attempt.tour,attempt.event,score.total)
+  const {terms}=active.tour
+  check(terms&&now-active.started<=7200000,'Starten har gått ut. Öppna kalendern igen.',409)
+  const award={...tourResult(attempt.tour,attempt.event,score.total),played:terms.date}
   Object.assign(result,{km:true,meetId,award})
-  return {tests,last,tourBook:withSwim(tourBook||{},attempt.key,result),
+  const log=tourLog(state)
+  log[raceId(meetId,award)]={...logSwim(result),date:terms.date,planned:terms.planned}
+  const plans={...state.plans}
+  const plan=plans[meetId]
+  const events=plan.events.filter(code=>code!==eventCode(award))
+  if(events.length)plans[meetId]={...plan,events}
+  else delete plans[meetId]
+  return {tests,last,plans,...(state.targets&&{targets:state.targets}),tourLog:log,tourBook:withSwim(tourBook||{},attempt.key,result),
     ledger:{...ledger,[meetId]:[...(ledger?.[meetId]||[]),award]}}
 }

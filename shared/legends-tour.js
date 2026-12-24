@@ -49,9 +49,10 @@ export function tourEntry(id,event,pool,ledger={}){
 
 export function tourResult(entry,event,total){
   const place=1+entry.rivals.filter(r=>r.total<total).length
-  const coins=prizes(meetById(entry.id).level)[place-1]||0
+  const payout=(entry.terms?.prizes||prizes(meetById(entry.id).level))[place-1]||0
+  const coins=Math.min(payout,entry.terms?.remaining??payout)
   const mode=event.distance>=200?'distance':event.distance===50?'launch':'turn'
-  return {stroke:event.stroke,distance:event.distance,total,place,coins,mode,gainz:gainzPerStart}
+  return {stroke:event.stroke,distance:event.distance,total,place,coins,mode,gainz:entry.terms?.gainz??gainzPerStart,...(coins<payout&&{capped:true})}
 }
 
 export function awardStart(state,award,date){

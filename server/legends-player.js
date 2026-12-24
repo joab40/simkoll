@@ -8,7 +8,7 @@ import { product } from '../shared/legends-shop.js'
 import { wearable } from '../shared/legends-outfit.js'
 
 const table = 'swim_legends_players'
-const fields = 'nickname,model,revision,first_start,first_relay,game_id:training_state->>gameId,owned:training_state->owned,gainz:training_state->gainz'
+const fields = 'nickname,model,revision,first_start,first_relay,club_group,club_live,game_id:training_state->>gameId,owned:training_state->owned,gainz:training_state->gainz'
 const conflict = 'Din simmare har ändrats på en annan enhet. Hämta den sparade versionen.'
 
 function fail(message, status = 400) {
@@ -30,6 +30,7 @@ async function rows(query, method = 'GET', data) {
   const collection=(player.owned||[]).filter(id=>wearable(product(id)))
   return { player: { nickname: player.nickname, model: player.model, revision: player.revision,
     ...(player.gainz && {gainz:player.gainz}),
+    ...(player.club_group&&{joined:true,live:!!player.club_live}),
     ...(collection.length && {collection}),
     gameId:player.game_id ?? null,
     firstStart: player.first_start, firstRelay: player.first_relay } }
@@ -110,8 +111,8 @@ export async function legendsPlayer(request, profileId, trainingGroup,studio) {
   const { action, model, nickname, revision, event, gameId } = request.body || {}
   const gameFilter = careerFilter(gameId)
   const mine = owner + gameFilter + '&select=' + fields
-  if (['trial-open','trial-start','trial-finish'].includes(action)) return legendsTrials(profileId,trainingGroup,request.body,gameFilter,studio?.technique?.revision)
-  if (['development','center','gear','equip','round-start','round-end'].includes(action)) return legendsTraining(profileId,trainingGroup,request.body,gameFilter,studio?.shop)
+  if (['trial-open','trial-plan','trial-goal','trial-start','trial-finish'].includes(action)) return legendsTrials(profileId,trainingGroup,request.body,gameFilter,studio)
+  if (['development','center','gear','equip','round-start','round-end'].includes(action)) return legendsTraining(profileId,trainingGroup,request.body,gameFilter,studio?.shop,studio?.tour?.value)
   const updated_at = new Date().toISOString()
   if (action === 'finish' && (event === 'start' || event === 'relay')) {
     // Separate idempotent milestones, never synced back from the appearance editor.

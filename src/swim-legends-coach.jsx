@@ -3,6 +3,8 @@ import { CoachTitle } from './module-help.jsx'
 import React, { useEffect, useRef, useState } from 'react'
 import { deferredPanel } from './deferred-panel.jsx'
 import { LEGENDS_CHOICES, LEGENDS_IMAGE_LIMIT, LEGENDS_INTRO, validCoinGrant } from '../shared/swim-legends.js'
+import { calendarPhase, tourDay } from '../shared/legends-tour-season.js'
+import { tourMeets } from '../shared/legends-tour.js'
 import LegendsCareer from './legends-career.jsx'
 import { moduleAllowsGroup, trainingGroupId } from '../shared/club-modules.js'
 import { apiRequest } from './api-request.js'
@@ -10,10 +12,12 @@ import { LegendsInviteCard, LegendsPreview, legendsUrl, sendLegends } from './sw
 import LegendsInfo from './legends-info.jsx'
 
 const GraphicsStudio = deferredPanel(() => import('./legends-graphics-studio.jsx'), 'Hämtar Grafikstudion…')
+const TourStudio = deferredPanel(() => import('./legends-tour-studio.jsx'), 'Hämtar Sverigetouren…')
 const ShopStudio = deferredPanel(() => import('./legends-shop-studio.jsx'), 'Hämtar Simbutiken…')
 const BalanceStudio = deferredPanel(() => import('./legends-balance.jsx'), 'Hämtar Balansstudion…')
 const Championships = deferredPanel(() => import('./legends-km.jsx'), 'Hämtar Tävlingscentralen…')
 const ClubBuilder = deferredPanel(() => import('./legends-club.jsx'), 'Hämtar lagbyggaren…')
+const Monitor = deferredPanel(() => import('./legends-monitor.jsx'), 'Hämtar tränarmonitorn…')
 const PlayerDesk = deferredPanel(() => import('./legends-players.jsx'), 'Hämtar spelare och lag…')
 
 async function compress(file) {
@@ -357,6 +361,23 @@ function BetaSettings({ code, eligible, profiles, setting, saved, onSaved, disab
 }
 
 const example = { description: LEGENDS_INTRO, images:[], groupIds:[] }
+function TourCards({config,navigate}){
+  const today=tourDay()
+  const dates=tourMeets.map(m=>calendarPhase(m,today,config))
+  return <div className="sc-overview-cards">
+    <button type="button" onClick={()=>navigate('tour')}>
+      <strong>Sverigetouren →</strong>
+      <span>{dates.filter(d=>d.canPlan).length} öppna för anmälan · {dates.filter(d=>d.canRace).length} öppna för start</span>
+      <small>Ställ in säsong, belöningar och premiärdatum för klubbrekord</small>
+    </button>
+    <button type="button" onClick={()=>navigate('monitor')}>
+      <strong>Tränarmonitor →</strong>
+      <span>Avatarer, spelaktivitet och personbästa</span>
+      <small>{config?.recordsFrom?'Klubbrekord från '+config.recordsFrom:'Klubbrekord · Preliminära tider i betatestet'}</small>
+    </button>
+  </div>
+}
+
 export default function SwimLegendsCoach({ code, groups, profiles = [], setting, accountId }) {
   const [view, setView] = useState('poll')
   const [destination,setDestination]=useState({})
@@ -455,12 +476,13 @@ export default function SwimLegendsCoach({ code, groups, profiles = [], setting,
   return <StudioContext.Provider value={{code,studio:saved?.studio,publish,guard:studioGuard}}>
   <section className="legends-coach">
     <div className="coach-module-heading period-heading"><div><CoachTitle moduleKey="legends" /></div>
-      {['info','graphics','balance','shop'].includes(view) ? <b>Endast tränarvy</b> : saved && <b>{view !== 'poll' ? betaStatus : saved.published ? 'Publicerad' : 'Dold för simmarna'}</b>}
+      {['info','graphics','balance','shop','tour'].includes(view) ? <b>Endast tränarvy</b> : saved && <b>{view !== 'poll' ? betaStatus : saved.published ? 'Publicerad' : 'Dold för simmarna'}</b>}
     </div>
     <div className="sl-mode" role="group" aria-label="Välj vy i Swim Legends">
-      {Object.entries({poll:'Omröstning', info:'Info', players:'Spelare & lag', club:'Lagbyggaren', km:'Tävlingar', graphics:'Grafikstudio', balance:'Balansstudio', shop:'Simbutiken', game:'Swim Legends Test', settings:'Inställningar'}).map(([id,label]) =>
+      {Object.entries({poll:'Omröstning', info:'Info', players:'Spelare & lag', monitor:'Tränarmonitor', club:'Lagbyggaren', km:'Tävlingar', tour:'Sverigetouren', graphics:'Grafikstudio', balance:'Balansstudio', shop:'Simbutiken', game:'Swim Legends Test', settings:'Inställningar'}).map(([id,label]) =>
         <button key={id} type="button" aria-pressed={view===id} onClick={()=>navigate(id)}>{label}</button>)}
     </div>
+    {view==='poll'&&saved&&<TourCards config={saved.studio?.tour?.value} navigate={navigate}/>}
     {view==='info' && <LegendsInfo />}
     <div hidden={view!=='settings'}>
       {saved ? <BetaSettings visible={view === 'settings'} code={code} eligible={eligible} profiles={profiles} setting={setting} saved={beta} onSaved={setBeta} disabled={Boolean(busy)} /> :
@@ -468,14 +490,16 @@ export default function SwimLegendsCoach({ code, groups, profiles = [], setting,
     </div>
     {graphicsVisited && <GraphicsStudio key={accountId} accountId={accountId} visible={view==='graphics'}
       destination={destination} onNavigate={next=>{if(studioGuard.current?.()!==false)setDestination(next)}}/>}
+    {view==='tour' && <TourStudio navigate={navigate}/>}
     {view==='shop' && <ShopStudio/>}
     {view==='balance' && <BalanceStudio draft={balanceDraft} onChange={setBalanceDraft} />}
+    {view==='monitor' && (saved?<Monitor key={accountId} code={code} groups={clubGroups} profiles={profiles}/>:<p role="status">{busy||error} {!busy&&<button type="button" className="text-button" onClick={()=>load()}>Försök igen</button>}</p>)}
     {view==='players' && (saved?<PlayerDesk key={accountId} code={code} groups={clubGroups} profiles={profiles} navigate={navigate}/>:
       <p role="status">{busy||error} {!busy&&<button type="button" className="text-button" onClick={()=>load()}>Försök igen</button>}</p>)}
     {view==='km' && <Championships key={accountId} coach guard={clubGuard} code={code} profiles={profiles} seriesOnly={destination.series}/>}
     {view==='club' && <ClubBuilder key={accountId} guard={clubGuard} coach code={code} profiles={profiles}
       groups={clubGroups} initialGroup={destination.group} initialOffset={destination.offset}/>}
-    {view==='game' && <LegendsCareer key={accountId} accountId={accountId} />}
+    {view==='game' && <LegendsCareer key={accountId} accountId={accountId} initialDay={destination.date} initialMeet={destination.meet} />}
     <div className="legends-columns" hidden={view!=='poll'}>
       <div>
         <h2>Simmarens förhandsvisning</h2>

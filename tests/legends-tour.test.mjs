@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { tourMeets, programme, tourEntry, tourResult, maxStarts, awardStart } from '../shared/legends-tour.js'
+import { eventCode } from '../shared/legends-km-engine.js'
+import { calendarPhase, defaultTour, planTour, setTourGoal, tourView, seasonStats, seasons, careerRows, tourHeadline, turnGap, tourError, coinsLeft } from '../shared/legends-tour-season.js'
 import { initial,presets,validPlayerModel } from '../shared/legends-player.js'
 import { customize,kitFor,starterKits } from '../shared/legends-outfit.js'
 import { beginTrial,combinedMeets,finishTrial,recordsFor,withSwim } from '../shared/legends-trials.js'
@@ -35,7 +37,8 @@ test('the player stays on lane four even with a PB, opponents and changed wall t
   for(const meet of tourMeets){
     const event=programme(meet)[0]
     const input={...event,meetId:meet.id,pool:meet.pool}
-    const begin=book=>beginTrial(input,model,careerProgress(),book,'abc',0)
+    const {plans}=planTour({}, {...input,events:[eventCode(event)]},meet.start,defaultTour)
+    const begin=book=>beginTrial(input,model,careerProgress(),{plans,tour:{today:meet.start,config:defaultTour},...book},'abc',0)
     const first=begin({})
     const active=begin({tests:withSwim({},first.key,{...first.base,date:'2026-12-23'})})
     assert.ok(active.ghost)
@@ -46,7 +49,7 @@ test('the player stays on lane four even with a PB, opponents and changed wall t
     assert.equal(game.race.swimmers.length,4)
     assert.ok(game.press(.14))
     for(let i=1;i<game.me.times.length;i++)assert.ok(game.press(game.me.marks[i-1]))
-    const state=finishTrial({active},{id:active.id,moves:game.moves},2e6,'2026-12-27')
+    const state=finishTrial({active,plans},{id:active.id,moves:game.moves},2e6,'2026-12-27')
     assert.equal(state.last.result.total,game.me.total)
     const replay=trialHeat(event,meet.pool,{model,nickname:'Player'},state.last.result,null)
     assert.equal(raceFromHeat(replay).venue,meet.venue)
@@ -110,4 +113,83 @@ test('a full calendar leaves space for new races without losing records or payin
     assert.equal(record.best,best)
     assert.equal(record.recent[0],race)
   }
+})
+
+test('Sundsvall Cup uses the published weeks, real start and inclusive grace period',()=>{
+  const meet=tourMeets.find(m=>m.id==='v27-013')
+  const config=structuredClone(defaultTour)
+  assert.equal(tourError(config),'')
+  assert.ok(tourError({...config,recordsFrom:'2027-02-29'}))
+  for(const [date,status,canPlan,canRace] of [
+    ['2027-01-10','Kommande',false,false],['2027-01-11','Anmälan',true,false],
+    ['2027-01-18','Förberedelser',true,false],['2027-01-23','Tävlingsdag',true,true],
+    ['2027-01-24','Tävlingsdag',true,true],['2027-01-31','Extradagar',true,true],
+    ['2027-02-01','Arkiverad',false,false],
+  ]){
+    const phase=calendarPhase(meet,date,config)
+    assert.deepEqual([phase.status,phase.canPlan,phase.canRace],[status,canPlan,canRace])
+  }
+  const plan={meetId:meet.id,events:['50-freestyle','100-medley']}
+  assert.throws(()=>planTour({},plan,'2027-01-10',config))
+  for(const events of [['50-freestyle','50-freestyle'],['25-freestyle'],[...plan.events,'100-freestyle','200-freestyle']])
+    assert.throws(()=>planTour({},{...plan,events},'2027-01-11',config))
+  const state=planTour({},plan,'2027-01-11',config)
+  assert.equal(tourHeadline({},state.plans,'2027-01-13',config).meetId,meet.id)
+  assert.deepEqual(planTour(state,{...plan,events:[]},'2027-01-13',config).plans,{})
+  const rules=config.seasons['2027-1']
+  Object.assign(rules,{grace:0,notice:0})
+  assert.equal(calendarPhase(meet,'2027-01-11',config).canPlan,false)
+  assert.equal(calendarPhase(meet,'2027-01-25',config).canRace,false)
+  rules.paused.push(meet.id)
+  assert.equal(calendarPhase(meet,'2027-01-23',config).canRace,false)
+  assert.doesNotThrow(()=>calendarPhase(meet,'2027-01-23',{...config,seasons:{'2027-1':{...rules,grace:1e15,notice:1e15}}}))
+  rules.prizes[0]=[1,2,3]
+  assert.ok(tourError(config))
+})
+
+test('the single-meet December season offers only attainable badges',()=>{
+  const goals=season=>seasonStats([],season).badges.map(([, , ,target,key])=>[key,target])
+  assert.deepEqual(goals(seasons[0]),[['flag',1],['star',3],['calendar',1]])
+  assert.equal(goals(seasons[1]).length,7)
+})
+
+test('personal season targets, pre-entry, weekly cap, PB and badges survive a new trial',()=>{
+  const meetId='v27-013',date='2027-01-23',input={meetId,pool:25,stroke:'freestyle',distance:50}
+  const config=structuredClone(defaultTour)
+  config.seasons['2027-1'].gainz=10
+  config.seasons['2027-1'].prizes[2]=[40,30,20]
+  const season='2027-1'
+  const state=setTourGoal({tests:{},tourLog:{old:{date:'2027-01-18',coins:58}}},{season,target:4})
+  assert.throws(()=>setTourGoal(state,{season,target:300}))
+  const registered=planTour(state,{meetId,events:['50-freestyle','100-medley']},'2027-01-12',config)
+  const begin=(data,day)=>beginTrial(input,initial,careerProgress(),{...data,tour:{config,today:day}},'id',0)
+  assert.throws(()=>begin(state,date),{status:409})
+  assert.throws(()=>begin(registered,'2027-01-22'),{status:409})
+  const active=begin(registered,date)
+  assert.equal(active.tour.terms.remaining,2)
+  assert.equal(tourResult(active.tour,input,1).coins,2)
+  const next=finishTrial({...registered,active},{id:'id',moves:[190,-44]},80000,date)
+  assert.deepEqual(next.plans[meetId].events,['100-medley'])
+  assert.equal(next.targets[season],4)
+  assert.equal(next.last.result.award.gainz,10)
+  assert.equal(next.ledger[meetId][0].played,date)
+  const {log}=tourView(next,date,config)
+  assert.equal(coinsLeft(log,'2027-01-25',config),60)
+  const first=careerRows(next.ledger,log)[0]
+  assert.equal(turnGap(first),44)
+  assert.equal(first.swim.planned,true)
+  const result=seasonStats([first,{...first,swim:{...first.swim,reactions:[1]}}])
+  assert.equal(result.meets,1)
+  assert.deepEqual(result.visited,['Sundsvall'])
+  assert.equal(result.badges[3][2],1)
+  const trial=beginTrial({...input,meetId:undefined},initial,careerProgress(),next,'free',0)
+  const finished=finishTrial({...next,active:trial},{id:'free',moves:[160,0]},80000,date)
+  assert.deepEqual(finished.tourLog,log)
+  assert.deepEqual(finished.targets,next.targets)
+  assert.deepEqual(finished.plans,next.plans)
+  const legacy=careerRows(next.ledger,{})[0]
+  assert.equal(legacy.swim,undefined)
+  assert.equal(seasonStats([legacy]).pbs,0)
+  assert.equal(seasonStats([legacy]).meets,1)
+  assert.equal(tourView({tourBook:next.tourBook},date,config).log[first.id].total,first.swim.total)
 })

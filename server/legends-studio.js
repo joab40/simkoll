@@ -1,5 +1,6 @@
 import { supabaseRequest } from './supabase.js'
 import { defaultTechniques, techniqueDefaults, validTechniques } from '../shared/legends-technique.js'
+import { defaultTour, tourError } from '../shared/legends-tour-season.js'
 import { trialRows } from '../shared/legends-trials.js'
 import { defaultShop, shopError } from '../shared/legends-shop.js'
 
@@ -9,22 +10,22 @@ function fail(message,status=400){throw Object.assign(new Error(message),{status
 async function rows(query,options){
   const res=await supabaseRequest(table+'?'+query,options)
   if(res.status===409)fail(conflict,409)
-  if(!res.ok)fail('Kunde inte nå versionshistoriken. Kontrollera att SQL 193 är körd.',503)
+  if(!res.ok)fail('Kunde inte nå versionshistoriken. Kontrollera att SQL 193 och 194 är körda.',503)
   return res.json()
 }
 
 export async function editStudio(actor,{kind,action,revision,value}){
-  if(!['technique','shop'].includes(kind)||!['studio-open','studio-save','studio-publish'].includes(action))fail('Okänt studioval.')
+  if(!['technique','shop','tour'].includes(kind)||!['studio-open','studio-save','studio-publish'].includes(action))fail('Okänt studioval.')
   const canPublish=['superadmin','head_coach'].includes(actor.role)
   const published=action==='studio-publish'
   if(published&&!canPublish)fail('Endast huvudtränare och administratörer kan publicera.',403)
-  const original=kind==='technique'?defaultTechniques:defaultShop
+  const original=kind==='tour'?defaultTour:kind==='technique'?defaultTechniques:defaultShop
   const filter='kind=eq.'+kind+'&select=revision,author,created_at,payload,published&order=revision.desc'
   let [latest]=await rows(filter+'&limit=1')
   const history=latest?await rows(filter+'&revision=lte.'+latest.revision+'&published=eq.true&limit=12'):[]
   if(action!=='studio-open'){
     if(revision!==(latest?.revision||0))fail(conflict,409)
-    const error=kind==='shop'?shopError(value):!validTechniques(value)&&'Kontrollera värdena för varje simsätt.'
+    const error=kind==='tour'?tourError(value):kind==='shop'?shopError(value):!validTechniques(value)&&'Kontrollera värdena för varje simsätt.'
     if(error)fail(error)
     // Project the known schema only. Concurrent writes contend for the
     // same (kind,revision) key, so a stale editor cannot replace a draft.

@@ -4,6 +4,7 @@ import { supabaseRequest } from './supabase.js'
 import { stockholmDate } from './profile-auth.js'
 import { trainingContext } from './legends-training.js'
 import { careerProgress } from '../src/legends-graphics/development.js'
+import { defaultTour, planTour, setTourGoal, tourView } from '../shared/legends-tour-season.js'
 import { awardStart } from '../shared/legends-tour.js'
 import { beginTrial, combinedMeets, competitionBook, finishTrial } from '../shared/legends-trials.js'
 
@@ -33,7 +34,10 @@ export function fitTrialHistory(state){
   }
 }
 
-export async function legendsTrials(profileId,group,body,gameFilter,techniqueRevision,retry=true){
+export async function legendsTrials(profileId,group,body,gameFilter,studio,retry=true){
+  const techniqueRevision=studio?.technique?.revision
+  const config=studio?.tour?.value||defaultTour
+  const today=stockholmDate()
   const path='swim_legends_players?profile_id=eq.'+encodeURIComponent(profileId)+gameFilter
   const {action}=body
   // Compute the swimmer and the conditional write from the same player snapshot.
@@ -44,18 +48,24 @@ export async function legendsTrials(profileId,group,body,gameFilter,techniqueRev
   check(player)
   const {trial_state:state,trial_revision:revision,club_key:key}=player
   const meets=async()=>combinedMeets(await competitions(key),state.tourBook)
-  if(action==='trial-open')return {book:{tests:state.tests||{},km:await meets(),ledger:state.ledger||{}},revision}
-  const finished=next=>({result:next.last.result,tests:next.tests,ledger:next.ledger||{}})
+  const tour=()=>tourView(state,today,config)
+  if(action==='trial-open')return {...(body.tour&&{tour:tour()}),book:{tests:state.tests||{},km:await meets(),ledger:state.ledger||{}},revision}
+  const finished=next=>({result:next.last.result,tests:next.tests,ledger:next.ledger||{},
+    ...(next.last.result.award&&{tour:tourView(next,today,config)})})
   if(action==='trial-finish'&&state.last&&state.last.id===body.id)
     return {...finished(state),revision}
   check(body.revision===revision)
   let next,extra,guard='',reward={}
-  if(action==='trial-start'){
+  if(action==='trial-plan'||action==='trial-goal'){
+    next=action==='trial-plan'?planTour(state,body,today,config):setTourGoal(state,body)
+    fitTrialHistory(next)
+    extra={tour:tourView(next,today,config)}
+  }else if(action==='trial-start'){
     check(body.avatarRevision===player.revision,'Avataren har ändrats. Öppna spelet igen.')
     const [km,{development}]=await Promise.all([meets(),
       trainingContext(profileId,group,player,{development:true,balances:false})])
     const progress=careerProgress(development.now)
-    const active=beginTrial(body,player.model,progress,{tests:state.tests,km,ledger:state.ledger},randomUUID(),Date.now())
+    const active=beginTrial(body,player.model,progress,{tests:state.tests,km,ledger:state.ledger,plans:state.plans,tourLog:body.meetId?tour().log:undefined,tour:{today,config}},randomUUID(),Date.now())
     if(techniqueRevision)active.techniqueRevision=techniqueRevision
     next={...state,active}
     extra={active,km,build:progress.build,growth:progress.growth}
@@ -75,12 +85,12 @@ export async function legendsTrials(profileId,group,body,gameFilter,techniqueRev
     method:'PATCH',headers:{Prefer:'return=representation'},
     body:JSON.stringify({...reward,trial_state:next,trial_revision:revision+1,updated_at:new Date().toISOString()}),
   })
-  check(saved.ok,'Kunde inte spara testloppet. Försök igen.',503)
+  check(saved.ok,'Kunde inte spara i spelet. Försök igen.',503)
   const committed=(await saved.json()).length===1
   // A concurrent shop purchase can change training_revision while the
   // trial is still valid. Re-read once so a retry uses the latest wallet.
   if(!committed&&retry&&extra.result?.award)
-    return legendsTrials(profileId,group,body,gameFilter,techniqueRevision,false)
+    return legendsTrials(profileId,group,body,gameFilter,studio,false)
   check(committed)
   return {...extra,revision:revision+1}
 }

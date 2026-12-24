@@ -1,6 +1,7 @@
 import { isDeepStrictEqual } from 'node:util'
 import { careerProgress } from '../src/legends-graphics/development.js'
 import { raceSkills } from '../shared/legends-km-engine.js'
+import { personalBests } from '../shared/legends-monitor.js'
 import { reviewPlayerEdit } from '../shared/legends-player-card.js'
 import { pooled } from '../shared/legends-training.js'
 import { trainingContext } from './legends-training.js'
@@ -34,7 +35,17 @@ export async function coachPlayerCard(request,profileId,group,member,coachAccoun
   const {level,xp,gainz,scores}=careerProgress(development.now)
   const skills=Object.fromEntries(scores.map(s=>[s.id,{label:s.label,trained:Math.round(s.earned??s.progress),offset:s.adjustment||0}]))
   const card={member,profileId,group,nickname,trainingRevision,revision,level,xp,gainz,coins,energy,skills,favoriteStroke:player.model.favoriteStroke??null}
-  if(!editing)return {card}
+  if(!editing){
+    if(request.query.pb!=='true')return {card}
+    // Separate opt-in. No individual trial, split or reaction data leaves
+    // this endpoint, only one best time per event and pool length.
+    const response=await supabaseRequest(path+'&club_test_pb=eq.true&select=club_test_pb,tests:trial_state->tests')
+    check(response.ok,'Kunde inte läsa delade personbästan.',503)
+    const [shared]=await response.json()
+    const tests=shared?.club_test_pb?Object.entries(shared.tests||{}).map(([key,{best}])=>
+      ({key,total:best.total,date:best.date,source:'Testlopp'})):[]
+    return {card,tests:personalBests(tests)}
+  }
   // Real-world activity can change the calculated balances independently
   // of the game's revision. Never confirm a different preview.
   check(isDeepStrictEqual(card,snapshot))

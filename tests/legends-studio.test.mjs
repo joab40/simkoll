@@ -9,6 +9,7 @@ import { skeleton } from '../src/legends-arena/skeleton.js'
 import { trialHeat } from '../src/legends-arena/trial.js'
 import { attachTrialTechniques, finishTrial, competitionBook } from '../shared/legends-trials.js'
 import { turnPose } from '../src/legends-graphics/turn.js'
+import { defaultTour } from '../shared/legends-tour-season.js'
 import { demoWeek } from '../src/legends-demo.js'
 
 process.env.SUPABASE_URL='https://studio.invalid'
@@ -155,6 +156,11 @@ test('only assigned coaches draft, publication requires a lead, conflicts preser
   assert.deepEqual(restored,history[0].payload)
   assert.deepEqual(restored,live)
   assert.deepEqual(old,vintage)
+  const tour={action:'studio-publish',kind:'tour',value:defaultTour,revision:0}
+  await assert.rejects(call('coach',tour),{status:403})
+  await assert.rejects(call('head_coach',{...tour,value:{...defaultTour,weeklyCoins:999}}),{status:400})
+  assert.equal((await call('coach',{...tour,action:'studio-save'})).liveRevision,0)
+  assert.deepEqual((await call('head_coach',{...tour,revision:1})).live,defaultTour)
   await assert.rejects(call('coach',{...action,kind:'technique',revision:1,value:old}),{status:400})
   restored.butterfly.flyEvery=3
   const next=await call('coach',{...action,kind:'technique',revision:1,value:restored})
@@ -215,6 +221,14 @@ test('SQL 193 is repeatable and publishes only the game values atomically',{skip
   await db.exec('reset role')
   await db.exec(sql)
   assert.deepEqual((await db.query('select setting_value from app_settings')).rows,[{setting_value:{revision:2,value:{}}}])
-  await db.exec('set role authenticated')
+  const tourSql=await readFile(new URL('../supabase/migrations/194_swim_legends_tour.sql',import.meta.url),'utf8')
+  await db.exec('create table swim_legends_players (nickname text); insert into swim_legends_players values (\'David\')')
+  await db.exec(tourSql)
+  await db.exec(tourSql)
+  assert.deepEqual((await db.query('select * from swim_legends_players')).rows,[{nickname:'David',club_activity:null,club_live:false,club_test_pb:false}])
+  await db.exec("set role service_role; insert into swim_legends_studio values ('tour',1,true,'1','A','{}'); reset role")
+  assert.equal((await db.query("select * from app_settings where setting_key='swim_legends_tour'")).rows.length,1)
+  await assert.rejects(db.exec("insert into swim_legends_studio values ('unknown',1,true,'1','A','{}')"))
+  await db.exec('reset role; set role authenticated')
   await assert.rejects(db.exec('select * from swim_legends_studio'))
 })

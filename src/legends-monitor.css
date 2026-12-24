@@ -1,0 +1,28 @@
+.lm-title {border-radius:16px;border:1px solid #3676a0;background:linear-gradient(90deg,#04172bf7,#083058de 48%,#00204f66),var(--arena) center/cover;padding:24px}
+.lm-title label {background:#061a30e6;padding:6px 6px 6px 16px;border-radius:12px}
+.lm-title h2 {font-size:clamp(26px,4cqw,42px)}
+.lm-grid {display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:16px;align-items:start}
+.lm-athlete {overflow:hidden;border:1px solid #31597c;border-radius:17px;background:#04162f;box-shadow:0 6px 18px #0111265c}
+.lm-athlete[data-on=true] {border-color:#26c6cb}
+.lm-top {display:grid;grid-template-columns:100px 1fr;align-items:center;gap:12px;padding:4px 12px 0;background:linear-gradient(105deg,#04275280,#0c3253f5 54%,#051b32),var(--arena) center 70%/cover}
+.lm-top .lc-figure {display:block;position:relative;height:172px}
+.lm-top .lc-figure canvas {height:180px;width:auto;position:absolute;bottom:-4px;left:50%;transform:translateX(-50%);filter:drop-shadow(0 4px 3px #01081788)}
+.lm-top small {color:#b4cfe4;display:block;font-weight:800;font-size:12px;margin-bottom:8px}
+.lm-top small::before {content:'';display:inline-block;width:8px;height:8px;border-radius:50%;background:currentColor;margin-right:6px}
+.lm-athlete[data-on=true] small:first-child {color:#69ffe0}
+.lm-top b {display:block;color:#ffde72;margin-top:8px}
+.lm-wallet {display:grid;grid-template-columns:repeat(3,1fr);padding:11px 0;text-align:center;border-block:1px solid #194469;background:#072748;color:#bdd7f1;font-size:12px;font-weight:750}
+.lm-wallet>div+div {border-left:1px solid #22537a}
+.lm-wallet b {display:block;color:#70fff0;font-size:21px;font-variant-numeric:tabular-nums}
+.lm-wallet>div:last-child b {color:#ffdc54}
+.lm-athlete details,.lm-athlete>p {padding:0 14px}
+.lm-athlete summary {font-weight:750}
+.lm-time {display:flex;justify-content:space-between;align-items:center;gap:8px;border-top:1px solid #164161;padding:10px 0;font-size:13px;font-weight:700}
+.lm-time small {display:block;color:#b1ccdf;font-weight:500;font-size:12px}
+.lm-time b {font-size:16px;color:#75e8ff}
+@container career (max-width:500px){
+  .lm-title {padding:14px}
+  .lm-top {grid-template-columns:84px 1fr;gap:8px}
+  .lc-club .lm-controls .lc-toggle button:not(.sl-race-button) {padding:6px;font-size:12px}
+  .lc-club .lc-body .lm-controls input {width:100%}
+}

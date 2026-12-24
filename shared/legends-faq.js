@@ -16,11 +16,23 @@ export const legendsTrainingFaq = [
   },
   {
     question: 'Hur går min avatar upp i nivå?',
-    answer: 'XP är avatarens erfarenhetspoäng. Du får 0,4 XP per intjänad energi och 0,6 XP per använd energi. Varje genomfört lopp på Sverigetouren ger 3 XP. Vi avrundar summan. Bonus från utrustning ger extra Gainz för övningen utan att höja din XP. Varje nivå kräver 250 XP. Tryck på nivån på startsidan för att se Min utveckling.',
+    answer: 'XP är avatarens erfarenhetspoäng. Du får 0,4 XP per intjänad energi och 0,6 XP per använd energi. Med grundinställningen får du också 3 XP för varje lopp du slutför på Sverigetouren. Vi avrundar summan. Bonus från utrustning ger extra Gainz för övningen utan att höja din XP. Varje nivå kräver 250 XP. Tryck på nivån på startsidan för att se Min utveckling.',
   },
   {
     question: 'Hur tävlar jag på Sverigetouren?',
-    answer: 'Öppna Tävlingskalender, välj en tävling och upp till tre olika grenar. Varje lopp du avslutar ger 5 Gainz och 3 XP. Pallplatser ger spelmynt. Tävlingen är en simulering med påhittade motståndare, grenar och svårighetsgrader. Du anmäls aldrig till en riktig tävling.',
+    answer: 'Öppna Tävlingskalender, välj upp till tre grenar och tryck på Anmäl i spelet. Du kan provsimma när du vill. På tävlingsdagen öppnar loppen. Normalt har du sju extradagar efter sista tävlingsdagen. Grundinställningen ger 5 Gainz och 3 XP per lopp och upp till 60 prismynt per vecka. Kalendern visar vad som gäller. Allt sker i spelet, med påhittade motståndare och grenar. Du anmäls aldrig till en riktig tävling.',
+  },
+  {
+    question: 'Var ser jag medaljer, tävlingsresultat och säsongsmål?',
+    answer: 'Öppna Mitt prisskåp. Tryck på en medalj för att se loppet i 3D om mellantiderna finns kvar. Under Karriär ser du alla tourlopp, även de utan medalj. Välj samma gren och bassäng för att jämföra dina tider. Under Säsongsmål väljer du hur många tävlingar du vill göra. Du förlorar inget om du står över.',
+  },
+  {
+    question: 'Hur får min avatar ett klubbrekord?',
+    answer: 'I Klubbrummet finns klubbrekord för individuella lopp i KM och Sverigetouren. En tid i en 25-metersbassäng jämförs bara med andra tider i samma gren i en 25-metersbassäng. Lika tider delar rekordet. Testlopp och lagkapper räknas inte. Andra grupper ser rekordtiden utan ditt namn.',
+  },
+  {
+    question: 'Vad ser tränaren i tränarmonitorn?',
+    answer: 'När du går med i Klubbrummet kan tränarna se din avatar, specialitet, nivå, XP, energi, spelmynt och dina tävlings-PB. Under Min synlighet i klubben kan du välja om tränaren också får se din aktuella spelvy och bästa testtider. Båda valen är avstängda från början. Du kan ändra dig när du vill.',
   },
   {
     question: 'Hur fungerar spelmynt (coins)?',

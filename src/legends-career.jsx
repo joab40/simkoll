@@ -15,6 +15,11 @@ import { favoriteBonus, medleyPracticeBonus, relayTime } from './legends-relay.j
 import './legends-career.css'
 import MyProgress, { useCareerProgress } from './legends-progress.jsx'
 import HomeOverview from './legends-home.jsx'
+import { refreshMs, screens } from '../shared/legends-monitor.js'
+import { usePublished } from './legends-studio-context.js'
+import { tourDay, tourHeadline, calendarPhase, shortDate } from '../shared/legends-tour-season.js'
+import { meetById, programme } from '../shared/legends-tour.js'
+import { eventLabel, eventCode } from '../shared/legends-km-engine.js'
 import { demoPlayerKey, readDemoTraining } from './legends-demo.js'
 import { deferredPanel } from './deferred-panel.jsx'
 
@@ -272,7 +277,28 @@ function Creator({ step, locked, team, draft, setDraft, bag, onView, shopLink, d
   </>
 }
 
-function HomeMenu({ player, go, edit, progress }) {
+function TourLinks({data,go}){
+  const config=usePublished('tour')?.value
+  const meet=meetById(data?.meetId)
+  const phase=meet&&calendarPhase(meet,data.today,config)
+  const days=meet&&(Date.parse(meet.start)-Date.parse(data.today))/86400000
+  const plan=meet&&programme(meet).filter(e=>data.planned.includes(eventCode(e))).map(eventLabel)
+  return <div className="sc-tour-home">
+    <button type="button" className="lp-open sc-club-link sc-tour-link" onClick={()=>go('tour')}>
+      <SymbolIcon name="clock"/><span>Tävlingskalender
+        <small>{meet?meet.name+' · '+shortDate(meet.start):'Sverigetouren · Alla tävlingar'}</small>
+        {meet&&<small>{phase.canRace?'Öppet t.o.m. '+shortDate(phase.closes):phase.canPlan?(days===1?'Start i morgon':'Start om '+days+' dagar'):'Anmälan '+shortDate(phase.opens)}
+          {plan.length?' · '+plan.join(', '):''}</small>}</span><b>→</b>
+    </button>
+    <button type="button" className="lp-open sc-club-link" onClick={()=>go('tour',{panel:'medals'})}>
+      <SymbolIcon name="trophy"/><span>Mitt prisskåp
+        <small>{data?.races?data.medals.map((n,i)=><b key={i}>{n} {['guld','silver','brons'][i]} </b>):'Karriär och säsongsmål'}</small>
+      </span><b>→</b>
+    </button>
+  </div>
+}
+
+function HomeMenu({ player, go, edit, progress, headline }) {
   const { model, nickname, firstStart, firstRelay } = player
   const completed = Number(firstStart) + Number(firstRelay)
   const [style,,symbol] = profiles[model.style]
@@ -299,7 +325,7 @@ function HomeMenu({ player, go, edit, progress }) {
         </div>
       </div>
       <button className="lp-open sc-club-link" type="button" onClick={()=>go('club')}>
-        <SymbolIcon name="team"/><span>Klubbrummet<small>Mitt lag, veckans lagkapp och KM</small></span><b>→</b>
+        <SymbolIcon name="team"/><span>Klubbrummet<small>Mitt lag, KM och klubbrekord</small></span><b>→</b>
       </button>
       <div className="sc-panel sc-mission">
         <div className="sc-caption">{completed === 2 ? 'Grundträning klar' : 'Ditt nästa uppdrag'} <span>{completed} / 2</span></div>
@@ -314,9 +340,8 @@ function HomeMenu({ player, go, edit, progress }) {
       <button type="button" className="tc-enter sa-enter" onClick={()=>go('academy')}>
         <SymbolIcon name="target"/> Startakademin <span>→</span>
       </button>
-      <button type="button" className="lp-open sc-club-link sc-tour-link" onClick={()=>go('tour')}>
-        <SymbolIcon name="trophy"/><span>Tävlingskalender<small>Res genom Sverige och tävla i 3D</small></span><b>→</b>
-      </button>
+      <TourLinks data={headline||progress.data?.tour} go={go}/>
+      {player.joined&&<small>{player.live?'Din spelvy syns för tränarna.':'Din spelvy är privat.'} Ändra under Min synlighet i Klubbrummet.</small>}
       <div className="gear-links pb-links">
         <button type="button" className="tc-enter" onClick={()=>go('trial')}><SymbolIcon name="clock"/>Testlopp</button>
         <button type="button" className="tc-enter" onClick={()=>go('records')}><SymbolIcon name="trophy"/>Mina PB</button>
@@ -341,7 +366,28 @@ function previewPlayer(key) {
   } catch { return null }
 }
 
-export default function LegendsCareer({ accountId, initialPlayer, save, closeGuard, onRevoked }) {
+function useClubActivity(save,player,screen){
+  const api=useRef(save)
+  const enabled=!!(save&&player?.live)
+  const gameId=player?.gameId
+  useEffect(()=>{api.current=save},[save])
+  useEffect(()=>{
+    if(!enabled||!Object.hasOwn(screens,screen))return
+    const update=()=>{
+      if(!document.hidden)api.current({action:'club-pulse',gameId,screen}).catch(()=>{})
+    }
+    const delay=setTimeout(update,650)
+    const timer=setInterval(update,refreshMs)
+    document.addEventListener('visibilitychange',update)
+    return ()=>{
+      clearTimeout(delay)
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange',update)
+    }
+  },[enabled,gameId,screen])
+}
+
+export default function LegendsCareer({ accountId, initialDay, initialMeet, initialPlayer, save, closeGuard, onRevoked }) {
   const demo = !save
   const demoKey = demo ? demoPlayerKey(accountId) : null
   const [temporaryDemo,setTemporaryDemo] = useState(!demoKey)
@@ -355,11 +401,16 @@ export default function LegendsCareer({ accountId, initialPlayer, save, closeGua
     clearOldRelayProgress(accountId, initialPlayer?.gameId)
     try { localStorage.removeItem(teamKey) } catch { /* Local storage may be disabled. */ }
   }, [demo, legacy, accountId, initialPlayer, teamKey])
-  const [screen,setScreen] = useState(player ? 'home' : 'splash')
+  const [screen,setScreen] = useState(player ? demo&&initialMeet?'tour':'home' : 'splash')
   const [lesson,setLesson]=useState(null)
+  const [inRace,reportRace]=useState(false)
+  useClubActivity(save,player,inRace?'racing':screen)
   const progress=useCareerProgress({screen,player,recordId,demo,demoKey,save,onRevoked})
   const lastRewards=useRef(null)
   const demoRecords=useRef(null)
+  const [demoDay,simulate]=useState(initialDay||tourDay)
+  const tourConfig=usePublished('tour')?.value
+  const localBook=demo&&screen==='home'&&(demoRecords.current||readDemoTraining(demoKey&&demoKey+'-records'))
   const [draft,setDraft] = useState(null)
   const [step,setStep] = useState(0)
   const [busy,setBusy] = useState(false)
@@ -464,6 +515,7 @@ export default function LegendsCareer({ accountId, initialPlayer, save, closeGua
   </div>
   return <div ref={frame} tabIndex={-1} className="sc-game" aria-label="Swim Legends" role="region">
     {demo && <div className="sc-demo">Tränartest · {temporaryDemo ? 'Gäller bara medan spelet är öppet' : 'Sparas bara i den här webbläsaren'}
+      {player&&['home','tour'].includes(screen)&&<label>Tourdatum <input type="date" value={demoDay} onChange={e=>simulate(e.target.value||tourDay())}/></label>}
       {player && !busy && <button type="button" onClick={() => {
         if (window.confirm('Starta om din lokala testfigur? Simmarnas konton påverkas inte.')) {
           lastRewards.current=null
@@ -534,15 +586,15 @@ export default function LegendsCareer({ accountId, initialPlayer, save, closeGua
           </button>
         </div>
         <HomeOverview progress={progress} nickname={player.nickname} go={go} recordId={demo?null:recordId} lastRewards={lastRewards}/>
-        <HomeMenu player={player} edit={edit} go={go} progress={progress}/>
+        <HomeMenu headline={demo&&tourHeadline(localBook?.ledger,localBook?.plans,demoDay,tourConfig)} player={player} edit={edit} go={go} progress={progress}/>
       </>}
       {screen==='progress' && <MyProgress player={player} progress={progress} demo={demo}
         back={()=>go('home')} train={()=>go('center')}/>}
-      {(screen==='trial'||screen==='records'||screen==='tour')&&<Trials onProgress={updateProgress} initial={screen} pool={lesson?.pool??(outdoors?50:25)} player={player}
+      {(screen==='trial'||screen==='records'||screen==='tour')&&<Trials initialMeet={demo&&initialMeet} reportRace={reportRace} panel={lesson?.panel} demoDay={demoDay} onProgress={updateProgress} initial={screen} pool={lesson?.pool??(outdoors?50:25)} player={player}
         initialEvent={lesson?.event} train={plan=>go(plan.mode==='turn'?'center':'academy',plan)}
         progress={progress} save={demo?null:saveGame} demoKey={demoKey} demoRecords={demoRecords}
         onRevoked={onRevoked} guard={trainingGuard} back={()=>go('home')}/>}
-      {(screen==='club'||screen==='calendar') && <ClubRoom initialTab={screen==='calendar'?'heat':'relay'} player={player} save={save} showGrowth={progress.show} level={progress.now?.level||1}
+      {(screen==='club'||screen==='calendar') && <ClubRoom onSharing={(joined,live)=>setPlayer(p=>p.live===live&&p.joined===joined?p:{...p,joined,live})} initialTab={screen==='calendar'?'heat':'relay'} player={player} save={save} showGrowth={progress.show} level={progress.now?.level||1}
         onRevoked={onRevoked} guard={trainingGuard} back={()=>go('home')}/>}
       {['center','shop','academy'].includes(screen) && <TrainingCenter playingModel={playingModel} showProgress={()=>go('progress')} onProgress={updateProgress} openStudio={()=>edit('studio')} initialAcademy={screen==='academy'} initialShop={screen==='shop'} player={player} save={demo ? null : saveGame} demoKey={demoKey} onRevoked={onRevoked}
         guard={trainingGuard} initialDrill={lesson?.mode} back={()=>lesson?go('trial',lesson):go('home')} start={()=>go('start')}/>}

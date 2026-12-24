@@ -2,6 +2,7 @@ import React,{useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react'
 import { usePublished } from './legends-studio-context.js'
 import { eventLabel, kmTime } from '../shared/legends-km-engine.js'
 import { strokeName, wearOutfit } from '../shared/legends-player.js'
+import { defaultTour, planTour, setTourGoal, tourDay, tourView } from '../shared/legends-tour-season.js'
 import { awardStart, meetById } from '../shared/legends-tour.js'
 import { demoGainz, demoPoints, demoWeek, readDemoTraining } from './legends-demo.js'
 import { gameXp } from './legends-graphics/development.js'
@@ -21,7 +22,7 @@ const source=row=>raceName(row)+' · '+when(row.date)
 const seconds=row=>row?kmTime(row.total):'–'
 const pbLabel=(row,best)=>row.total===best.total?'★ PB':'+'+difference(row.total-best.total)
 
-function localTrials(key,store,player,progress,techniques,onProgress){
+function localTrials(key,store,player,progress,techniques,onProgress,today,config){
   if(!store.current){
     try{store.current=key&&JSON.parse(localStorage.getItem(key+'-records'))}catch{ /* Local session. */ }
     store.current??={tests:{}}
@@ -29,16 +30,23 @@ function localTrials(key,store,player,progress,techniques,onProgress){
   return body=>{
     const state=store.current
     const book={tests:state.tests,km:state.tourBook||{},ledger:state.ledger||{}}
-    if(body.action==='trial-open')return {book}
+    if(body.action==='trial-open')return {book,tour:tourView(state,today,config)}
+    if(body.action==='trial-plan'||body.action==='trial-goal'){
+      const next=body.action==='trial-plan'?planTour(state,body,today,config):setTourGoal(state,body)
+      store.current=next
+      let temporary=!key
+      try{if(key)localStorage.setItem(key+'-records',JSON.stringify(next))}catch{temporary=true}
+      return {tour:tourView(next,today,config),temporary}
+    }
     if(body.action==='trial-start'){
-      const active=beginTrial(body,player.model,progress,book,crypto.randomUUID(),Date.now())
+      const active=beginTrial(body,player.model,progress,{...book,plans:state.plans,tourLog:body.meetId?tourView(state,today,config).log:undefined,tour:{today,config}},crypto.randomUUID(),Date.now())
       if(techniques)active.techniques=techniques
       const previous=recordsFor(book,active.key).best
       if(previous?.techniques)active.ghost.techniques=previous.techniques
       store.current={...state,active}
       return {active,km:book.km,build:progress.build,growth:progress.growth}
     }
-    const next=finishTrial(state,body,Date.now(),new Date().toLocaleDateString('sv-SE'))
+    const next=finishTrial(state,body,Date.now(),today)
     if(state.active.techniques)next.last.result.techniques=state.active.techniques
     if(state.active.ghost?.techniques)next.last.result.ghost.techniques=state.active.ghost.techniques
     store.current=next
@@ -51,7 +59,7 @@ function localTrials(key,store,player,progress,techniques,onProgress){
       onProgress?.({center:trainingView(state,demoWeek,demoPoints,revision)})
     }
     try{if(key)localStorage.setItem(key+'-records',JSON.stringify(next))}catch{temporary=true}
-    return {result:next.last.result,tests:next.tests,ledger:next.ledger,temporary}
+    return {result:next.last.result,tests:next.tests,ledger:next.ledger,tour:tourView(next,today,config),temporary}
   }
 }
 
@@ -168,6 +176,8 @@ function Score({result,previous,person,temporary,pool,event,retry,records,train,
         <b>{raceName(result)} · Plats {result.award.place} av 4</b>
         <span>+{result.award.gainz} Gainz · +{gameXp(result.award.gainz)} XP · {{launch:'Starter',turn:'Vändningar',distance:'Distans'}[result.award.mode]}
           {result.award.coins>0&&' · +'+result.award.coins+' mynt'}</span>
+        {result.award.place<=3&&<b>★ {['Guld','Silver','Brons'][result.award.place-1]} i ditt prisskåp!</b>}
+        {result.award.capped&&<small>Veckotaket för prismynt är nått. Alla dina poäng räknas.</small>}
       </div>}
       {temporary&&<small>Resultatet finns kvar medan spelet är öppet.</small>}
       </div>
@@ -184,7 +194,7 @@ function Score({result,previous,person,temporary,pool,event,retry,records,train,
   </>
 }
 
-export default function Trials({initial,onProgress,pool:initialPool,initialEvent,train,player,progress,save,demoKey,demoRecords,onRevoked,guard,back}){
+export default function Trials({initial,initialMeet,panel,demoDay,reportRace,onProgress,pool:initialPool,initialEvent,train,player,progress,save,demoKey,demoRecords,onRevoked,guard,back}){
   const [tab,go]=useState(initial)
   const [pool,changePool]=useState(initialPool)
   const [stroke,choose]=useState(initialEvent?.stroke||player.model.favoriteStroke||'freestyle')
@@ -196,7 +206,11 @@ export default function Trials({initial,onProgress,pool:initialPool,initialEvent
   const [error,fail]=useState(null)
   const [busy,wait]=useState(false)
   const revision=useRef(null),lock=useRef(false),root=useRef(null)
-  const live=round&&!round.result
+  const live=!!round&&!round.result
+  useEffect(()=>{
+    if(live)reportRace?.(true)
+    return ()=>{if(live)reportRace?.(false)}
+  },[live,reportRace])
   const model=useMemo(()=>wearOutfit(player.model,1),[player.model])
   const person=useMemo(()=>({nickname:player.nickname,model,build:progress.display?.build,growth:progress.display?.growth}),
     [player.nickname,model,progress.display])
@@ -205,12 +219,14 @@ export default function Trials({initial,onProgress,pool:initialPool,initialEvent
   const key=trialKey(pool,event)
   const record=book&&recordsFor(book,key)
   const techniques=usePublished('technique')?.value
-  const local=save?null:localTrials(demoKey,demoRecords,player,progress.now,techniques,onProgress)
+  const config=usePublished('tour')?.value||defaultTour
+  const [tour,setTour]=useState(null)
+  const local=save?null:localTrials(demoKey,demoRecords,player,progress.now,techniques,onProgress,demoDay||tourDay(),config)
   const ask=async body=>{
     if(lock.current)return
     lock.current=true;wait(true);fail(null)
     try{
-      const next=await (save||local)({...body,revision:revision.current})
+      const next=await (save||local)({...body,...(initial==='tour'&&body.action==='trial-open'&&{tour:true}),revision:revision.current})
       // A broken or empty HTTP 200 must leave the original attempt available
       // for retry, especially if the server already committed the finish.
       if(save&&(!Number.isSafeInteger(next?.revision)||
@@ -219,7 +235,9 @@ export default function Trials({initial,onProgress,pool:initialPool,initialEvent
         (body.action==='trial-finish'&&(next.result?.id!==body.id||!next.tests)))){
         throw new Error('Kunde inte bekräfta svaret från simhallen.')
       }
+      if(initial==='tour'&&['trial-open','trial-plan','trial-goal'].includes(body.action)&&!next.tour?.config)throw new Error('Kunde inte läsa kalendern.')
       attachTrialTechniques(next)
+      if(next.tour)setTour({...next.tour,temporary:next.temporary})
       revision.current=next.revision
       if(next.book){setBook(next.book);change(null);pick(null)}
       if(next.active){
@@ -284,7 +302,10 @@ export default function Trials({initial,onProgress,pool:initialPool,initialEvent
       train={train&&((mode)=>train({mode,event,pool}))}
       retry={()=>{change(null);inspect(null);if(tab!=='tour')go('trial')}} records={()=>{change(null);inspect(null);go('records')}}/>}
     {initial==='tour'&&<div hidden={!!round||tab!=='tour'}>
-      {book?<Tour ledger={book.ledger||{}} start={startMeet} busy={busy||!!error} player={player}/>:!error&&<p role="status">Hämtar tävlingar…</p>}
+      {book&&tour?<Tour {...{panel,person,book,player,initialMeet}} tour={save?tour:{...tour,today:demoDay||tourDay()}}
+        request={ask} start={startMeet} busy={busy||!!error} test={(meet,item)=>{
+          changePool(meet.pool);chooseEvent(item);go('trial')
+        }}/>:!error&&<p role="status">Hämtar tävlingar…</p>}
     </div>}
     {!round&&!history&&tab!=='tour'&&<>
       <div className="pb-heading">

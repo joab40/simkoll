@@ -104,6 +104,14 @@ test('Club API scopes the roster, protects drafts and merges concurrent starts w
     if(table==='profiles')return ok([{id,training_group:'junior',terms_accepted_at:'2026-01-01'}])
     if(table==='training_groups')return ok(active?[{id:'junior',name:'Junior'}]:[])
     if(['personal_training_sessions','season_swim_goals','cross_training_goals','planning_week_types'].includes(table))return ok([])
+    if(table==='swim_legends_championships'){
+      assert.equal(q.get('status'),'in.(racing,finished)')
+      assert.equal(q.get('group_ids'),'ov.{junior}')
+      return ok([{meet_date:'2026-01-03',records:{
+        '25-50-freestyle':{[key(0)]:{best:3022},[key(1)]:{best:3022},[key(9)]:{best:2400}},
+        '50-50-freestyle':{[key(1)]:{best:3215}},'50-4x50-medley':{[key(2)]:{best:2201}},
+      }}])
+    }
     if(table==='swim_legends_players'){
       if(missing)return ok({code:'42703'},{status:400})
       if(q.has('club_group')&&!q.has('profile_id')){
@@ -117,7 +125,11 @@ test('Club API scopes the roster, protects drafts and merges concurrent starts w
       }
       const row=players.find(p=>q.get('profile_id')==='eq.'+p.profile_id)
       if(!row||q.get('training_state->>gameId')!=='eq.'+row.training_state.gameId)return ok([])
-      if(body){
+      if(body?.club_activity){
+        assert.equal(q.get('club_group'),'eq.junior')
+        assert.equal(q.get('club_live'),'eq.true')
+        if(row.club_live&&row.club_group==='junior')row.club_activity=body.club_activity
+      }else if(body){
         assert.equal(q.get('club_key'),'eq.'+row.club_key)
         Object.assign(row,body)
       }
@@ -155,6 +167,9 @@ test('Club API scopes the roster, protects drafts and merges concurrent starts w
   assert.equal((await manage(null,coach,'other')).code,403)
   assert.equal((await manage(null,'swim')).code,403)
   assert.equal((await play(0,'club-draft')).code,403)
+  assert.equal((await play(0,'club-monitor')).code,403)
+  assert.equal((await play(0,'club-records')).code,403)
+  assert.equal((await manage({action:'club-monitor'},assistant)).code,403)
   assert.equal((await play(0,'club-open',{gameId:ids[1]})).code,409)
   assert.equal((await play(0)).data.people,undefined)
   assert.equal((await play(0,'club-join',{groupId:'other'})).code,409)
@@ -165,6 +180,28 @@ test('Club API scopes the roster, protects drafts and merges concurrent starts w
   assert.equal(joined.data.people[0].model.cap,14)
   assert.doesNotMatch(JSON.stringify(joined.data),/profileId|giftCoins|gameId|outfits|training_state|10000000-/)
   assert.equal((await manage()).data.people[0].profileId,ids[0])
+  assert.equal((await play(0,'club-visibility',{live:true,testPb:'yes'})).code,400)
+  const shared=await play(0,'club-visibility',{live:true,testPb:false})
+  assert.deepEqual(shared.data.sharing,{live:true,testPb:false})
+  assert.equal((await play(0,'club-pulse',{screen:'diary'})).code,400)
+  assert.equal((await play(0,'club-pulse',{screen:'tour',at:10,coins:999})).code,200)
+  assert.ok(players[0].club_activity.at>10)
+  players[1].club_activity={screen:'home',at:Date.now()-76000}
+  players[1].club_live=true
+  const report=await manage({action:'club-monitor'})
+  assert.equal(report.code,200,JSON.stringify(report.data))
+  assert.equal(report.data.people.length,9)
+  assert.equal(report.data.people[0].activity,'tour')
+  assert.equal(report.data.people[1].activity,null)
+  assert.equal(report.data.people[0].results[0].total,3022)
+  assert.doesNotMatch(JSON.stringify(report.data),/giftCoins|gameId|training_state|outfits|club_activity/)
+  const list=await play(0,'club-records')
+  assert.equal(list.code,200,JSON.stringify(list.data))
+  assert.deepEqual(list.data.records.map(r=>[r.key,r.total,r.holders.length]),[['25-50-freestyle',3022,2],['50-50-freestyle',3215,1]])
+  assert.doesNotMatch(JSON.stringify(list.data),/profileId|giftCoins|gameId|club_key|model|activity|testPb|10000000-|20000000-/)
+  await play(0,'club-visibility',{live:false,testPb:false})
+  await play(0,'club-pulse',{screen:'home'})
+  assert.equal(players[0].club_activity,null)
   allowed=null
   assert.equal((await play(0)).data.people.length,10)
   allowed=ids.slice(0,9)
@@ -275,4 +312,43 @@ test('188 is repeatable and private, separates weeks and regenerates the club ke
   await add('2026-12-28')
   await db.exec('delete from swim_legends_players')
   assert.notEqual((await create()).club_key,first.club_key)
+})
+
+test('club records use the official start date across eligible groups, without outing the other group or erasing an earlier PB',async t=>{
+  process.env.SUPABASE_URL='https://club.invalid'
+  process.env.SUPABASE_SECRET_KEY='club-fixture'
+  t.mock.timers.enable({apis:['Date'],now:Date.parse('2027-01-28T10:00:00Z')})
+  const {legendsClub}=await import('../server/legends-club.js')
+  const rows=['junior','senior','senior'].map((group,i)=>({
+    profile_id:ids[i],club_key:key(i),club_group:group,profiles:{training_group:group},nickname:'Avatar '+i,model:initial,
+    ledger:{'v27-013':[{stroke:'freestyle',distance:50,total:3010-10*i,played:'2027-01-23'},
+      {stroke:'backstroke',distance:50,total:3200-10*i},
+      {stroke:'freestyle',distance:100,total:6200-10*i,played:'2026-12-30'}]},
+  }))
+  const options={scope:['junior','senior'],group:'junior',invited:ids.slice(0,2),
+    studio:{tour:{value:{recordsFrom:'2027-01-01'}}}}
+  t.mock.method(globalThis,'fetch',async resource=>{
+    const url=new URL(resource),q=url.searchParams
+    switch(url.pathname.split('/').at(-1)){
+      case 'training_groups':return Response.json([{id:'junior',name:'Junior'}])
+      case 'swim_legends_players':return Response.json(q.has('profile_id')?[rows[0]]:rows.filter(r=>q.get('club_group')==='eq.'+r.club_group))
+      case 'swim_legends_championships':
+        assert.equal(q.get('group_ids'),'ov.{junior,senior}')
+        return Response.json([{meet_date:'2026-12-27',records:{'25-50-freestyle':{[key(0)]:{best:2790}}}},
+          {meet_date:'2027-01-22',records:{'25-50-freestyle':{[key(0)]:{best:2850,played:'2026-12-30'}}}}])
+      default:throw new Error('Unexpected request')
+    }
+  })
+  const guest=await legendsClub({...options,profile:{id:ids[0]},filter:'',body:{action:'club-records'}})
+  assert.equal(guest.records.length,1)
+  assert.equal(guest.records[0].total,3000)
+  assert.deepEqual(guest.records[0].holders,[{nickname:'Simmare i en annan grupp',date:'2027-01-23',source:'Sundsvall Cup'}])
+  assert.doesNotMatch(JSON.stringify(guest),/Avatar|senior|profile|people|2790/)
+  const coach=await legendsClub({...options,body:{action:'club-monitor'}})
+  assert.equal(coach.records[0].holders[0].nickname,'Avatar 1')
+  assert.equal(coach.people.length,2)
+  assert.equal(coach.people[0].results[0].total,2790)
+  const preview=await legendsClub({...options,studio:null,body:{action:'club-monitor'}})
+  assert.equal(preview.records[0].total,2790)
+  assert.equal(preview.records.length,3)
 })

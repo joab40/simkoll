@@ -247,6 +247,7 @@ test('KM API restricts access, hides drafts and private stats, and commits an of
   assert.deepEqual(attempts.map(r=>r.code).sort(),[200,409])
   assert.equal(stored.status,'finished')
   assert.equal(stored.revision,6)
+  assert.match(Object.values(stored.records['25-50-freestyle'])[0].played,/^\d{4}-\d{2}-\d{2}$/)
   assert.equal((await call(coach,'km-reopen',{id,revision:6})).code,409)
   const view=await play('km-get',{id})
   assert.equal(view.code,200)

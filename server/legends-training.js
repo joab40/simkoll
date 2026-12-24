@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { tourHeadline } from '../shared/legends-tour-season.js'
 import { supabaseRequest } from './supabase.js'
 import { analyticsRows } from './analytics-rows.js'
 import { rewardTotals } from './reward-points.js'
@@ -120,8 +121,9 @@ async function swimSources(mine,sessions){
   return {responses,workouts,plans}
 }
 
-async function readPlayer(path,fitting){
-  const read=await supabaseRequest(path+'&select=training_state,training_revision,training_since,balance_cutover'+(fitting?',model,revision':''))
+async function readPlayer(path,fitting,home=false){
+  const read=await supabaseRequest(path+'&select=training_state,training_revision,training_since,balance_cutover'+(fitting?',model,revision':'')+
+    (home?',tour_ledger:trial_state->ledger,tour_plans:trial_state->plans':''))
   if(!read.ok) fail('Kunde inte öppna träningscentret. Kontrollera SQL 187 och 192.')
   const [player]=await read.json()
   if(!player) fail('Spelet har ändrats. Stäng och öppna Swim Legends igen.',409)
@@ -130,7 +132,7 @@ async function readPlayer(path,fitting){
 
 // Only the player's own home or training centre triggers a standalone refund.
 // Purchases and rounds instead fold it into their existing conditional write.
-async function settleOnOpen(path,player){
+async function settleOnOpen(path,player,home){
   const {training_state:stored,training_revision:revision}=player
   const next=settleShop(stored,revision)
   if(next===stored)return player
@@ -142,7 +144,7 @@ async function settleOnOpen(path,player){
   if((await saved.json()).length)return {...player,...changes}
   // Another device may already have settled this career, or a coach
   // could have sent a grant. Never write the stale snapshot back.
-  const latest=await readPlayer(path,false)
+  const latest=await readPlayer(path,false,home)
   if(settleShop(latest.training_state,latest.training_revision)!==latest.training_state)
     fail('Spelet har ändrats. Hämta igen.',409)
   return latest
@@ -180,17 +182,19 @@ export async function trainingContext(profileId,trainingGroup,player,{developmen
   return {...trainingWeeks(inputs),points:totals[profileId],revision}
 }
 
-export async function legendsTraining(profileId,trainingGroup,body,gameFilter,shop) {
+export async function legendsTraining(profileId,trainingGroup,body,gameFilter,shop,tour) {
   const path='swim_legends_players?profile_id=eq.'+encodeURIComponent(profileId)+gameFilter
   const fitting=['gear','equip'].includes(body.action) && !body.remove && body.wearRevision!==undefined && wearable(product(body.product))
   const development=body.action==='development'
-  let player=await readPlayer(path,fitting)
-  if(body.action==='center'||(development && body.home===true))player=await settleOnOpen(path,player)
+  const home=development&&body.home===true
+  let player=await readPlayer(path,fitting,home)
+  if(body.action==='center'||home)player=await settleOnOpen(path,player,home)
   const revision=player.training_revision
   if(fitting && (player.revision!==body.wearRevision || !validPlayerModel(player.model))) {
     fail('Avataren har ändrats. Öppna spelet igen innan du provar utrustningen.',409)
   }
   const context=await trainingContext(profileId,trainingGroup,player,{development,balances:body.home===true})
+  if(home)context.development.tour=tourHeadline(player.tour_ledger||{},player.tour_plans||{},stockholmDate(),tour)
   if(development)return context
   const {next,...response}=trainingAction({...context,shop},body,Date.now(),randomUUID())
   if(next){

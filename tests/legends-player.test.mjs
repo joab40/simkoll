@@ -77,6 +77,7 @@ test('Only known drawable swimmer choices and short nicknames can be saved', () 
 })
 
 test('Swimmer API isolates accounts, checks invitations on every write and protects newer saves',async t=>{
+  t.mock.timers.enable({apis:['Date'],now:Date.parse('2027-01-16T10:00:00Z')})
   process.env.SUPABASE_URL='https://player.invalid'
   process.env.SUPABASE_SECRET_KEY='player-fixture'
   process.env.COACH_SESSION_SECRET='legends'
@@ -198,6 +199,7 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
     const row=rows.get(profile)
     const select=url.searchParams.get('select')
     return Response.json(row?[{...row,
+      tests:select?.includes('tests:trial_state->tests')?row.trial_state.tests:undefined,
       owned:select?.includes('owned:training_state->owned')?row.training_state.owned:undefined,
       gainz:select?.includes('gainz:training_state->gainz')?row.training_state.gainz:undefined,
       gift_coins:row.training_state.giftCoins,game_id:row.training_state.gameId??null}]:[])
@@ -330,6 +332,17 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
       const start={action:'trial-start',meetId:'v27-005',pool:25,stroke:'freestyle',
         distance:50,revision:old.trial_revision,avatarRevision:old.revision}
       assert.equal((await call({...start,pool:50})).code,400)
+      assert.equal((await call({...start,today:'2027-01-16',plans:{}})).code,409)
+      const plan={action:'trial-plan',revision:start.revision,meetId:start.meetId,events:['50-freestyle']}
+      assert.equal((await call({...plan,meetId:'v27-013',today:'2027-01-23'})).code,200)
+      plan.revision++
+      assert.equal((await call({...start,meetId:'v27-013',revision:plan.revision,today:'2027-01-23'})).code,409)
+      assert.equal((await call({...plan,meetId:'v27-098',today:'2027-03-29'})).code,409)
+      const registered=await call(plan)
+      assert.equal(registered.code,200)
+      assert.deepEqual(registered.data.tour.plans[start.meetId].events,plan.events)
+      assert.equal((await call(plan)).code,409)
+      start.revision=registered.data.revision
       const {active,revision}=(await call({...start,rivals:[],award:{coins:1000}})).data
       assert.equal(active.tour.rivals.length,3)
       rows.get(a).trial_state.active.started-=60000
@@ -348,6 +361,10 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
       assert.equal(rows.get(a).training_revision,old.training_revision+1)
       const {book}=(await call({action:'trial-open'})).data
       assert.deepEqual(book.ledger[start.meetId],[award])
+      const review=(await call({action:'trial-open',tour:true})).data.tour
+      assert.equal(review.plans[start.meetId],undefined)
+      assert.deepEqual(review.log['v27-005/50-freestyle'].times,saved.result.times)
+      assert.equal((await call({action:'trial-goal',revision:saved.revision,season:'2027-1',target:5})).data.tour.targets['2027-1'],5)
       assert.ok(book.km[active.key].recent.some(r=>r.id===active.id))
       assert.deepEqual(book.tests,old.trial_state.tests)
     }finally{rows.set(a,old)}
@@ -490,6 +507,14 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
     invites=[a]
     granted=true
     const original=structuredClone(row)
+    const priv=await card(null,assistant,{pb:'true'})
+    assert.deepEqual(priv.data.tests,[])
+    row.club_test_pb=true
+    row.trial_state.tests={'25-100-medley':{best:{total:6400,date:'2027-01-18',moves:[189,90,20,88]},recent:[]}}
+    const shared=await card(null,assistant,{pb:'true'})
+    assert.deepEqual(shared.data.tests,[{key:'25-100-medley',total:6400,date:'2027-01-18',source:'Testlopp'}])
+    Object.assign(row,structuredClone(original))
+    delete row.club_test_pb
     const opened=await card(null,assistant)
     assert.equal(opened.code,200,JSON.stringify(opened.data))
     const first=opened.data.card

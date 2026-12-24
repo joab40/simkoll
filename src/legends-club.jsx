@@ -12,6 +12,7 @@ import { ClubLeg,FinishBoard,Playback } from './legends-club-race.jsx'
 import { practiceClub,practiceRace,playPractice } from './legends-club-demo.js'
 import { deferredPanel } from './deferred-panel.jsx'
 import './legends-club.css'
+import { RecordList, practiceResults } from './legends-records.jsx'
 
 const Championships=deferredPanel(()=>import('./legends-km.jsx'),'Hämtar klubbmästerskap…')
 
@@ -327,8 +328,16 @@ function Meet({data,coach,player,level,getCalendar}){
   </>
 }
 
-function ClubWeek({coach,practice,player,level,initialTab,save,showGrowth,guard,code,group,profiles,offset,onRevoked,back,changeWeek,changeGroup}){
+function ClubWeek({coach,onSharing,practice,player,level,initialTab,save,showGrowth,guard,code,group,profiles,offset,onRevoked,back,changeWeek,changeGroup}){
   const [tab,setTab]=useState(initialTab||'relay')
+  const [records,setRecords]=useState(null)
+  const [sharing,setSharing]=useState({live:false,testPb:false})
+  function visibility(){
+    return <div className="lc-sharing">
+      <label><input type="checkbox" checked={sharing.live} onChange={e=>setSharing({...sharing,live:e.target.checked})}/>Visa vilken spelvy jag har öppen för tränarna</label>
+      <label><input type="checkbox" checked={sharing.testPb} onChange={e=>setSharing({...sharing,testPb:e.target.checked})}/>Visa även mina bästa testtider för tränarna</label>
+    </div>
+  }
   const [data,setData]=useState(null)
   const [draft,setDraft]=useState(null)
   const [busy,setBusy]=useState(false)
@@ -368,6 +377,12 @@ function ClubWeek({coach,practice,player,level,initialTab,save,showGrowth,guard,
     const action=body.action
     try{
       let next
+      if(action==='club-records'){
+        const result=practice?practiceResults(data.people):coach?await apiRequest(url,code,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}):
+          await save({...body,gameId:player.gameId})
+        if(alive.current)setRecords(result)
+        return
+      }
       if(practice){
         if(action==='club-open')next=practice&&data?{...data,round:null}:practiceClub(player)
         else if(coach)next={...data,board:practiceRace(body.teams,body.event,data.people,null,data.week)}
@@ -380,7 +395,12 @@ function ClubWeek({coach,practice,player,level,initialTab,save,showGrowth,guard,
       if(!alive.current)return
       if(!next?.week)throw new Error('Klubbrummet kunde inte hämtas.')
       setData(next)
-      if(!coach&&!next.me&&tab==='roster')setTab('relay')
+      if(!coach&&!practice){
+        onSharing?.(!!next.me,!!next.sharing?.live)
+        if(next.sharing)setSharing(next.sharing)
+        if(action==='club-visibility')setNote('Din synlighet är sparad.')
+      }
+      if(!coach&&!next.me&&['roster','records'].includes(tab))setTab('relay')
       const editing=coach && offset>=0 && (!next.board?.published || practice&&action==='club-open')
       setDraft(editing?defaultDraft(next):null)
       setDirty(false)
@@ -413,7 +433,7 @@ function ClubWeek({coach,practice,player,level,initialTab,save,showGrowth,guard,
     <div className="lc-line lc-nav">
       {!coach&&<button type="button" disabled={busy} onClick={()=>allowChange()&&back()}>← Simhallen</button>}
       {coach&&changeGroup(allowChange)}
-      {!practice&&!round&&tab!=='heat'&&tab!=='km'&&tab!=='series'&&<button type="button" disabled={busy} onClick={()=>allowChange()&&load()}>Uppdatera ↻</button>}
+      {!practice&&!round&&tab!=='heat'&&tab!=='km'&&tab!=='series'&&<button type="button" disabled={busy} onClick={()=>allowChange()&&(tab==='records'?send({action:'club-records'}):load())}>Uppdatera ↻</button>}
       <b>SWIM <em>LEGENDS</em></b>
     </div>
     {practice&&<div className="lc-note">Övningsläge · Exempelspelare och speltider. Inget sparas.</div>}
@@ -426,7 +446,7 @@ function ClubWeek({coach,practice,player,level,initialTab,save,showGrowth,guard,
       </div>}
     </div>
     {!round&&error&&<div className="lc-line"><p role="alert">{error}</p>
-      <button type="button" disabled={busy} onClick={()=>allowChange()&&load()}>Hämta igen</button></div>}
+      <button type="button" disabled={busy} onClick={()=>allowChange()&&(tab==='records'?send({action:'club-records'}):load())}>Hämta igen</button></div>}
     {note&&relay&&<p className="lc-success" role="status">{note}</p>}
     {busy&&!round&&<p role="status">{data?'Uppdaterar…':'Hämtar klubbrummet…'}</p>}
     {data&&!round&&<div className="lc-toggle lc-tabs" role="group" aria-label="Välj aktivitet">
@@ -434,8 +454,13 @@ function ClubWeek({coach,practice,player,level,initialTab,save,showGrowth,guard,
       {joined&&!coach&&<button type="button" disabled={busy} aria-pressed={tab==='series'} onClick={()=>chooseTab('series')}>Lagkappsserien</button>}
       <button type="button" disabled={busy} aria-pressed={tab==='heat'} onClick={()=>chooseTab('heat')}>{coach?'Simulera tävling':'Mina starter'}</button>
       {joined&&!coach&&<button type="button" disabled={busy} aria-pressed={tab==='km'} onClick={()=>chooseTab('km')}>KM</button>}
+      {joined&&<button type="button" disabled={busy} aria-pressed={tab==='records'} onClick={()=>{
+        if(tab!=='records'&&!allowChange())return
+        setRecords(null);setTab('records');send({action:'club-records'})
+      }}>Klubbrekord</button>}
       {joined&&<button type="button" disabled={busy} aria-pressed={tab==='roster'} onClick={()=>chooseTab('roster')}>Alla simmare</button>}
     </div>}
+    {joined&&tab==='records'&&!round&&records&&<RecordList records={records.records} recordsFrom={records.recordsFrom} practice={practice}/>}
     {joined&&tab==='km'&&!round&&!coach&&<Championships save={save} player={player} demoOnly={practice} guard={guard}/>}
     {joined&&tab==='series'&&!round&&!coach&&<Championships seriesOnly save={save} player={player} demoOnly={practice} guard={guard}/>}
     {data&&tab==='heat'&&!round&&<Meet key={data.week} data={data} coach={coach} player={player} level={level} getCalendar={getCalendar}/>}
@@ -447,10 +472,11 @@ function ClubWeek({coach,practice,player,level,initialTab,save,showGrowth,guard,
     {data&&relay&&!joined&&<div className="lc-entry lc-join">
       <div>
         <h3>Simma med {data.group}</h3>
-        <p>Gruppen och tränarna ser din avatar, ditt smeknamn, din spelnivå och dina speltider i lagkapp och KM. Tränarna ser även XP, Gainz, mynt, energi och egenskaper. De kan ge spelmynt och energi eller justera egenskaper. Din träningsdagbok och dina testlopp är privata.</p>
+        <p>Gruppen och tränarna ser din avatar, ditt smeknamn, din spelnivå och dina speltider i lagkapp, KM och på rekordlistan för Sverigetouren. Andra grupper ser rekordtiden utan ditt namn. Tränarna ser även XP, Gainz, mynt, energi och egenskaper. De kan ge spelmynt och energi eller justera egenskaper. Din träningsdagbok och enskilda testlopp är privata.</p>
         <p>I KM och Lagkappsserien visas din tävlingsstil. Andra grupper i samma KM ser tiderna utan ditt namn och din avatar. Tränare med tillgång till kalendern kan provsimma dina grenval. Du kan lämna Klubbrummet när du vill.</p>
+        {visibility()}
       </div>
-      <button type="button" className="sc-primary" disabled={busy} onClick={()=>send({action:'club-join',groupId:data.groupId})}>Gå med i Klubbrummet →</button>
+      <button type="button" className="sc-primary" disabled={busy} onClick={()=>send({action:'club-join',groupId:data.groupId,...sharing})}>Gå med i Klubbrummet →</button>
     </div>}
     {joined&&relay&&!round&&<>
       <div className="lc-line">
@@ -473,6 +499,9 @@ function ClubWeek({coach,practice,player,level,initialTab,save,showGrowth,guard,
       {!coach&&!practice&&<details><summary>Min synlighet i klubben</summary>
         <p>Tränare med tillgång till Swim Legends kan se XP, Gainz, mynt, energi och egenskaper på ditt spelarkort. De kan ge spelmynt och energi eller justera egenskaper. Bara du ändrar utseendet.</p>
         <p>Gruppen ser din klubbstil, ditt smeknamn, din nivå och dina speltider. I KM och Lagkappsserien visas din tävlingsstil. Om du lämnar döljs avataren och namnet. Redan simmade tider finns kvar i resultaten.</p>
+        <p>Individuella lopp i KM och Sverigetouren kan ge klubbrekord. Tränarna ser dina tävlings-PB. Testlopp ger inga klubbrekord.</p>
+        {visibility()}
+        <button type="button" disabled={busy} onClick={()=>send({action:'club-visibility',...sharing})}>Spara synlighet</button>
         <button type="button" disabled={busy} onClick={()=>window.confirm('Lämna Klubbrummet? Din avatar finns kvar i spelet.')&&send({action:'club-leave'})}>Lämna Klubbrummet</button>
       </details>}
     </>}

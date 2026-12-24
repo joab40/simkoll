@@ -62,3 +62,61 @@
   .tour-filter {flex-wrap:wrap}
   .sc-game .tour-filter :is(input,select) {font-size:13px}
 }
+
+.tour-tabs,.tour-window,.tour-register,.tour-prep,.tc-target,.tc-detail,.tc-hero {display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.tour-tabs {margin-bottom:16px;padding:5px;background:#04172eeb;border-radius:16px;border:1px solid #31628d}
+.sc-game .tour-tabs button:not(.sl-race-button) {flex:1;background:transparent;border-color:transparent;padding-inline:5px;color:#c5def5}
+.sc-game .tour-tabs button[aria-pressed=true]:not(.sl-race-button) {background:linear-gradient(140deg,#164997,#06627c);border-color:#72ebff;color:white;box-shadow:inset 0 0 14px #33dffe38}
+.tour-window,.tour-prep {padding:11px 14px;background:#0e3255;border-radius:10px;font-size:14px}
+.tour-window strong,.tour-register b {color:#61f6e5}
+.tour-prep small {width:100%}
+.sc-game .tour-prep button:not(.sl-race-button) {padding:5px 10px;font-size:13px}
+.tour-register>* {flex:auto}
+.tour-cabinet,.tc-history>div:first-child,.tc-trend {display:grid;grid-template-columns:minmax(0,1fr);gap:14px;min-width:0;align-content:start}
+.tour-cabinet {font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.tour-cabinet small {font-size:13px;display:block;color:#b8d5ea;font-weight:600}
+.sc-game .tour-cabinet select {width:auto;max-width:100%;margin:0;border-radius:10px;font:inherit;font-weight:700;background:#0a2748;color:white;border:1px solid #34729a;min-height:44px;padding:7px 12px}
+.tc-hero,.tc-block {border:1px solid #3676a0;background:#061f3def;border-radius:17px;padding:clamp(13px,2.1cqw,26px)}
+.tc-hero {background:radial-gradient(ellipse at 22% -15%,#ffb23c3d,transparent 58%),linear-gradient(110deg,#040e27d1,#071939f7 65%),var(--hall,url('/swim-tour/kust.jpg')) center/cover;box-shadow:inset 0 1px #54d7ff70,0 8px 18px #01102c55;gap:22px}
+.tc-podium,.tc-facts {display:grid;grid-template-columns:repeat(3,1fr);align-items:end;flex:1 1 270px;gap:6px;text-align:center}
+.tc-facts {grid-template-columns:repeat(5,1fr);flex-basis:360px;gap:3px}
+.tc-facts strong,.tc-podium strong,.tc-trend strong,.tc-detail strong {font-size:clamp(23px,3cqw,36px);line-height:1.15;font-weight:900;color:#ffdf80}
+.tc-facts strong {color:#74f6ff}
+.tc-podium strong {display:block}
+.tc-podium>div {font-size:13px;color:#ffebbe;font-weight:800}
+.sc-game .tour-cabinet svg.tc-medal {display:block;width:min(78%,84px);height:auto;margin:0 auto 6px;filter:drop-shadow(0 5px 5px #0007)}
+.sc-game .tc-podium>div:nth-child(2) svg.tc-medal {width:min(97%,114px);filter:drop-shadow(0 0 17px #ffae274f)}
+.sc-game .tc-detail svg.tc-medal {width:110px;margin:0 12px}
+.tc-detail p {margin:6px 0}
+.tc-shelves,.tc-badges {display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+.sc-game .tc-shelves button:not(.sl-race-button),.sc-game .tc-history button:not(.sl-race-button) {text-align:left;justify-content:start;padding:14px;gap:14px}
+.sc-game .tc-shelves button:not(.sl-race-button) {background:linear-gradient(110deg,#164873,#051931 70%);box-shadow:inset 0 -4px 0 #4397be55,0 5px 10px #02173266;min-height:140px}
+.sc-game .tc-shelves svg.tc-medal {width:74px;margin:0}
+.tc-shelves strong {color:#ffdd75;font-size:20px}
+.tc-history {display:grid;grid-template-columns:minmax(0,2fr) minmax(185px,1fr);gap:14px;align-items:start}
+.sc-game .tc-history button:not(.sl-race-button) {justify-content:space-between}
+.tc-history button div:last-child {white-space:nowrap;color:#82ffef;text-align:right}
+.tc-map {text-align:center}
+.sc-game .tc-map svg.tour-map {display:block;width:100%;height:315px;margin:10px auto}
+.tc-trend {grid-template-columns:repeat(2,1fr)}
+.sc-game .tc-history .tc-trend svg,.tc-trend>small {grid-column:1/-1;width:100%;height:auto}
+.tc-target>div {flex:1 1 180px}
+.tc-badges>div {display:grid;grid-template-columns:40px 1fr auto;align-items:center;gap:12px}
+.tc-badges i {background:#123d68;color:#57e6ff;font-size:24px;font-weight:bold;font-style:normal;text-align:center;line-height:40px;border-radius:50%}
+.tc-badges [data-done=true] {border-color:#ffc843}
+.tc-badges [data-done=true] i {background:linear-gradient(#fff499,#ffad20);color:#082241}
+.tc-badges strong {color:#78ffe5}
+.tc-block progress {width:100%;height:9px;accent-color:#58efd7;display:block;margin-top:8px}
+@container career (max-width:700px) {
+  .tc-history {grid-template-columns:minmax(0,1fr)}
+  .tc-hero {gap:14px}
+  .tc-facts small {font-size:11px}
+  .sc-game .tour-tabs button:not(.sl-race-button) {font-size:13px;padding:5px 2px}
+  .tour-tabs {gap:2px}
+  .sc-game .tc-history button:not(.sl-race-button) {font-size:14px;padding:10px;gap:6px}
+}
+@container career (max-width:400px) {
+  .tour-tabs {display:grid;grid-template-columns:1fr 1fr}
+  .tc-facts {grid-template-columns:repeat(3,1fr);row-gap:12px}
+}
+.tour-cabinet {scroll-margin-top:72px}

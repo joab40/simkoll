@@ -1,5 +1,6 @@
 import { supabaseRequest } from './supabase.js'
 import { analyticsRows } from './analytics-rows.js'
+import { stockholmDate } from './profile-auth.js'
 import { relayHistory } from './legends-relay-history.js'
 import { seasons } from './legends-season.js'
 import { roster } from './legends-club.js'
@@ -19,7 +20,7 @@ async function rows(response){
   return response.json()
 }
 const read=async query=>rows(await analyticsRows(query))
-async function coachGroups(setting,betaGroupId,invited){
+export async function coachGroups(setting,betaGroupId,invited){
   if(!betaGroupId&&!invited.length)return []
   const active=await read('training_groups?active=eq.true&select=id,name&order=id')
   const candidates=new Set()
@@ -178,6 +179,17 @@ export async function championships({setting,betaGroupId,invited,body,profile,fi
       if(studio?.technique)next.heats.forEach((heat,i)=>{
         if(heat.done&&!current.heats[i]?.done)heat.techniqueRevision=studio.technique.revision
       })
+      // A scheduled date alone cannot distinguish simulations run in beta.
+      // Keep the day of the best heat, including across qualifying and finals.
+      const today=stockholmDate()
+      for(const [key,swims] of Object.entries(next.records)){
+        for(const [member,score] of Object.entries(swims)){
+          const previous=current.records[key]?.[member]
+          if(previous===score)continue
+          if(!previous||score.best<previous.best)score.played=today
+          else if(previous.played)score.played=previous.played
+        }
+      }
       values={status:next.status,heats:next.heats,records:next.records}
       break
     }

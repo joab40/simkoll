@@ -10,7 +10,9 @@ import { validPlayerModel, wearOutfit } from '../shared/legends-player.js'
 import { clubEvents, clubSplit, lineupProblem, maxAttempts, placement, relayBonus, simulateRelay } from '../shared/legends-club.js'
 import { careerProgress } from '../src/legends-graphics/development.js'
 import { legendsTraining } from './legends-training.js'
-import { raceSkills } from '../shared/legends-km-engine.js'
+import { clubRecords, personalBests, refreshMs, screens } from '../shared/legends-monitor.js'
+import { meetById } from '../shared/legends-tour.js'
+import { eventCode, raceSkills } from '../shared/legends-km-engine.js'
 
 const conflict='Laget har ändrats. Uppdatera Klubbrummet och försök igen.'
 function check(ok,message=conflict,status=409){
@@ -20,7 +22,7 @@ async function read(response){
   if(!response.ok){
     const {code}=await response.json().catch(()=>({}))
     check(false,['42P01','42703','PGRST204','PGRST205'].includes(code)?
-      'Klubbrummet behöver SQL 188. Be tränaren kontrollera installationen.':'Kunde inte nå Klubbrummet. Försök igen.',503)
+      'Be tränaren kontrollera att SQL 188 och 194 är körda.':'Kunde inte nå Klubbrummet. Försök igen.',503)
   }
   return response.json()
 }
@@ -36,20 +38,28 @@ const monday=()=>planningMonday(stockholmDate())
 // scores are stored for the race engine and never returned in the roster.
 async function membership(profile,filter,body,group){
   const path=players+'profile_id=eq.'+encodeURIComponent(profile.id)+filter
-  const fields='&select=club_key,club_group,club_stats,training_revision'
+  const fields='&select=club_key,club_group,club_stats,training_revision,club_live,club_test_pb'
   const [mine]=await get(path+fields)
   check(mine,'Spelet har ändrats. Öppna Swim Legends igen.')
   const joined=mine.club_group===group
+  const currentMember={key:mine.club_key,sharing:{live:!!mine.club_live,testPb:!!mine.club_test_pb}}
   const guard=path+'&club_key=eq.'+mine.club_key+'&club_group='+(mine.club_group?'eq.'+encodeURIComponent(mine.club_group):'is.null')
   async function change(values,extra=''){
     const saved=await read(await write(guard+extra+'&select=club_key','PATCH',values))
     check(saved.length===1)
   }
   if(body.action==='club-leave'){
-    if(joined)await change({club_group:null,club_stats:null})
+    if(joined)await change({club_group:null,club_stats:null,club_activity:null,club_live:false,club_test_pb:false})
     return null
   }
+  if(body.action==='club-visibility'){
+    check(joined,'Gå med i Klubbrummet först.',403)
+    check(typeof body.live==='boolean'&&typeof body.testPb==='boolean','Välj synlighet.',400)
+    await change({club_live:body.live,club_test_pb:body.testPb,...(!body.live&&{club_activity:null})})
+    return {...currentMember,sharing:{live:body.live,testPb:body.testPb}}
+  }
   const joining=body.action==='club-join'
+  if(joining&&!joined)currentMember.sharing={live:body.live===true,testPb:body.testPb===true}
   if(joining)check(body.groupId===group,'Din träningsgrupp har ändrats. Öppna Klubbrummet igen.')
   if(!joined&&!joining){
     check(body.action==='club-open','Gå med i Klubbrummet för att tävla.',403)
@@ -61,7 +71,7 @@ async function membership(profile,filter,body,group){
       snapshot=await legendsTraining(profile.id,profile.training_group,{action:'development'},filter)
     }catch(error){
       // A temporary diary outage should not prevent racing on a saved level.
-      if(joined && mine.club_stats && error.status===503)return mine.club_key
+      if(joined && mine.club_stats && error.status===503)return currentMember
       throw error
     }
     const progress=careerProgress(snapshot.development.now)
@@ -70,21 +80,24 @@ async function membership(profile,filter,body,group){
     const {shoulders,arms,thighs,calves}=build
     const stats={level,skills,...(body.showGrowth!==false && {build:{shoulders,arms,thighs,calves},growth})}
     if(!joined || !isDeepStrictEqual(mine.club_stats,stats)){
-      await change({club_group:group,club_stats:stats},'&training_revision=eq.'+mine.training_revision)
+      await change({club_group:group,club_stats:stats,...(!joined&&{club_activity:null,club_live:body.live===true,club_test_pb:body.testPb===true})},'&training_revision=eq.'+mine.training_revision)
     }
   }
-  return mine.club_key
+  return currentMember
 }
 
-export async function roster(group,invited,coach,calendarOnly=false,km=false){
+async function memberRows(group,invited,extra=''){
   const query=players+'club_group=eq.'+group+
-    '&select=profile_id,club_key,club_stats,nickname,model,'+(km?'gainz:training_state->gainz,':'')+'profiles!inner(training_group)'+
+    '&select=profile_id,club_key,club_stats,nickname,model,'+extra+'profiles!inner(training_group)'+
     '&profiles.active=eq.true&profiles.approval_status=eq.approved&profiles.is_test_profile=eq.false&profiles.terms_accepted_at=not.is.null&order=club_key.asc'
   const response=await analyticsRows(query)
   check(!response.truncated,'Hela gruppen kunde inte hämtas.',503)
   const rows=await read(response)
-  const members=rows.filter(p=>trainingGroupId(p.profiles?.training_group)===group && (!invited||invited.includes(p.profile_id)) &&
+  return rows.filter(p=>trainingGroupId(p.profiles?.training_group)===group && (!invited||invited.includes(p.profile_id)) &&
     validPlayerModel(p.model))
+}
+export async function roster(group,invited,coach,calendarOnly=false,km=false){
+  const members=await memberRows(group,invited,km?'gainz:training_state->gainz,':'')
   if(calendarOnly)return members.map(p=>({id:p.profile_id,training_group:p.profiles.training_group,clubKey:p.club_key}))
   return members.map(p=>{
     const {outfits,...model}=wearOutfit(p.model,km?1:2)
@@ -96,6 +109,52 @@ export async function roster(group,invited,coach,calendarOnly=false,km=false){
     }
     return person
   }).sort((a,b)=>a.nickname.localeCompare(b.nickname,'sv'))
+}
+
+// One read per eligible group and the compact records of published
+// heats. No private splits, diary, test results or balances on the club route.
+async function monitor(group,invited,me,coach,scope=[group],recordsFrom=''){
+  check(scope.includes(group),'Gruppen ingår inte i spelet.',403)
+  const fields='ledger:trial_state->ledger,'+(coach?'club_activity,club_live,club_test_pb,training_revision,trial_revision,revision,':'')
+  const rows=(await Promise.all(scope.map(async id=>(await memberRows(id,invited,fields)).map(p=>({...p,group:id}))))).flat()
+  check(coach||rows.some(p=>p.group===group&&p.club_key===me),'Gå med i Klubbrummet först.',403)
+  const response=await analyticsRows('swim_legends_championships?status=in.(racing,finished)&group_ids=ov.{'+scope.join(',')+'}&select=records,meet_date&order=meet_date.desc,id')
+  check(!response.truncated,'Alla KM kunde inte hämtas.',503)
+  const meets=await read(response)
+  const now=Date.now(),today=stockholmDate()
+  const people=rows.map(p=>{
+    const results=[],eligible=[]
+    function add(row,played){
+      results.push(row)
+      // Legacy beta results have no verified play date. Keep them in the
+      // career and preliminary list only, even for future-dated meets.
+      if(row.date<=today&&(!recordsFrom||row.date>=recordsFrom&&played>=recordsFrom&&played<=today))eligible.push(row)
+    }
+    for(const {records,meet_date} of meets){
+      for(const [key,swims] of Object.entries(records||{})){
+        const score=swims[p.club_key]
+        if(score?.best)add({key,total:score.best,date:meet_date,source:'KM'},score.played)
+      }
+    }
+    for(const [id,awards] of Object.entries(p.ledger||{})){
+      const meet=meetById(id)
+      if(meet)for(const r of awards)add({key:meet.pool+'-'+eventCode(r),total:r.total,date:r.played||meet.start,source:meet.name},r.played)
+    }
+    // The rollout date affects club honours only. The coach can still
+    // see a career PB that predates the club's official record list.
+    const base={nickname:coach||p.group===group?p.nickname:'Simmare i en annan grupp',
+      eligible:personalBests(eligible)}
+    if(!coach)return base
+    const {screen,at}=p.club_activity||{}
+    const active=p.club_live&&Object.hasOwn(screens,screen)&&at<=now&&now-at<refreshMs*2.5
+    const {outfits,...model}=wearOutfit(p.model,2)
+    const {growth,build,level}=p.club_stats||{}
+    return {...base,group:p.group,results:personalBests(results),model,build,growth,level,id:p.club_key,profileId:p.profile_id,
+      revision:p.revision,trainingRevision:p.training_revision,trialRevision:p.trial_revision,
+      activity:active?screen:null,testPb:!!p.club_test_pb}
+  })
+  return {recordsFrom,records:clubRecords(people.map(p=>({nickname:p.nickname,results:p.eligible}))),
+    ...(coach&&{people:people.map(({eligible,...p})=>p)})}
 }
 
 function boardView(board,people,me){
@@ -195,12 +254,19 @@ async function compete(path,initial,swimmer,week,body,version){
   check(false,'Flera simmare är i mål samtidigt. Försök igen.')
 }
 
-export async function legendsClub({group,invited,profile,filter,body,calendar=true,studio}){
+export async function legendsClub({group,invited,profile,filter,body,calendar=true,studio,scope}){
   const {action,offset=0}=body
   const coach=!profile
   check([-1,0,1].includes(offset) && (coach||offset!==1),'Ogiltig vecka.',400)
-  check(action==='club-calendar'||(coach?['club-open','club-publish','club-draft','club-substitute'].includes(action):
-    ['club-open','club-join','club-leave','club-start','club-finish'].includes(action)),'Åtgärden är inte tillåten.',403)
+  check(['club-calendar','club-records'].includes(action)||(coach?['club-monitor','club-open','club-publish','club-draft','club-substitute'].includes(action):
+    ['club-open','club-join','club-leave','club-start','club-finish','club-visibility','club-pulse'].includes(action)),'Åtgärden är inte tillåten.',403)
+  if(action==='club-pulse'){
+    check(typeof body.screen==='string'&&Object.hasOwn(screens,body.screen),'Okänd spelvy.',400)
+    const path=players+'profile_id=eq.'+encodeURIComponent(profile.id)+filter+'&club_group=eq.'+group+'&club_live=eq.true'
+    const response=await supabaseRequest(path,{method:'PATCH',body:JSON.stringify({club_activity:{screen:body.screen,at:Date.now()}})})
+    check(response.ok,'Kunde inte uppdatera spelstatus.',503)
+    return {ok:true}
+  }
   const [active]=await get('training_groups?active=eq.true&id=eq.'+group+'&select=id,name')
   check(active?.id===group,'Gruppen är inte aktiv.',403)
   const week=planningAddDays(monday(),7*offset)
@@ -214,7 +280,10 @@ export async function legendsClub({group,invited,profile,filter,body,calendar=tr
     const participants=coach?await roster(group,invited,true,true):[{...profile,clubKey:'me'}]
     return {heats:await calendarHeats(participants)}
   }
-  const me=coach?null:await membership(profile,filter,body,group)
+  const member=coach?null:await membership(profile,filter,body,group)
+  const me=member?.key??null
+  if(member)result.sharing=member.sharing
+  if(action==='club-records'||action==='club-monitor')return monitor(group,invited,me,action==='club-monitor',scope,studio?.tour?.value.recordsFrom)
   if(!coach&&!me)return {...result,me:null}
   const path=relays+'group_id=eq.'+group+'&week_start=eq.'+week
   const [people,[current]]=await Promise.all([roster(group,invited,coach),get(path)])

@@ -1,0 +1,17 @@
+.tstudio>header {display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:16px;padding:32px;background:linear-gradient(100deg,#021531,#031b42c7,#041c4277),var(--hall) center 46%/cover}
+.tstudio small,.tstudio h3 {color:#81f6ff;font-weight:850;letter-spacing:.03em}
+.tstudio header p,.ts-preview p {margin-top:7px;color:white}
+.ts-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;padding:18px;background:linear-gradient(130deg,#104269,#03152d)}
+.ts-grid section {display:grid;align-content:start;gap:12px;padding:clamp(12px,2cqw,26px);border:1px solid #33789f;border-radius:16px;background:#041932;min-width:0;grid-template-columns:minmax(0,1fr)}
+.ts-grid label {display:flex;align-items:center;justify-content:space-between;color:#e5f4ff;gap:10px;font:inherit;font-weight:650;margin:0}
+.ts-grid p {font-size:14px}
+.tstudio.tstudio :is(header,.ts-grid) :is(input,select) {border:1px solid #327097;border-radius:9px;background:#0d3154;color:white;font:inherit;min-height:40px;padding:6px 9px;width:auto;min-width:0;max-width:100%;margin:0;color-scheme:dark;appearance:auto}
+.tstudio.tstudio .ts-grid input[type=checkbox] {width:20px;min-height:20px;height:20px;accent-color:#00bda6}
+.ts-preview {padding:24px 16px;min-height:206px;display:grid;align-content:end;border-radius:12px;background:linear-gradient(#04163830,#031734fa 87%),var(--hall) center/cover}
+.ts-preview strong {justify-self:start;margin-bottom:8px;color:#05223e;border-radius:8px;background:#ffdc54;padding:5px 11px}
+.ts-days,.ts-prizes {display:grid;align-items:center;gap:6px;font-size:14px;grid-template-columns:repeat(4,minmax(0,1fr))}
+.ts-prizes {grid-template-columns:1.55fr repeat(3,minmax(0,1fr))}
+.ts-prizes b:nth-child(2){color:#ffdc54}
+.ts-prizes b:nth-child(4){color:#fba572}
+.sc-game .ts-days button:not(.sl-race-button) {padding:8px 2px;font-size:13px}
+@container career (max-width:840px) {.ts-grid {grid-template-columns:minmax(0,1fr);padding:10px}.ts-days{grid-template-columns:1fr 1fr}.ts-grid label{flex-wrap:wrap}}
