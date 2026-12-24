@@ -1,5 +1,5 @@
 import { capOrder } from '../caps.js'
-import { options } from '../../../shared/legends-player.js'
+import { goalCap, goalLens, options } from '../../../shared/legends-player.js'
 
 // Editing state. The saved model only receives validated choices via customize().
 export const palette = {
@@ -22,7 +22,7 @@ export function randomKit(random = Math.random) {
   const trim = pick(colors.filter(color => color !== shirt))
   return {
     shirt, shorts:pick([shirt, '#242735', pick(colors)]), trim,
-    pattern:pick(Object.keys(patterns)), cap:pick([0,...capOrder]), goggles:pick(options.goggles.map((_,i) => i)),
+    pattern:pick(Object.keys(patterns)), cap:pick([0,...capOrder.filter(i=>i!==goalCap)]), goggles:pick(options.goggles.map((_,i) => i).filter(i=>i!==goalLens)),
     position:pick([0,1]), watch:pick([0,1,2]), strap:trim, band:pick([0,1,2]), cuff:trim,
   }
 }

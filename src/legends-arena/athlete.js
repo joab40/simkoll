@@ -327,7 +327,7 @@ function fabric(color,kit){
       c.beginPath()
       for(let x=0;x<=w;x++){
         const offset={bolt:x*.4-(x%84)*.89,wave:Math.sin(x*.04)*16,prism:Math.abs(x-128)*.64,
-          pixel:Math.floor(x/20)*11,graphite:x*.84}[kit.print]
+          pixel:Math.floor(x/20)*11,aurora:-x*.58+13*Math.sin(x*.038),graphite:x*.84}[kit.print]
         c.lineTo(x,offset+i*82)
       }
       c.stroke()

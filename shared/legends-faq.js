@@ -3,6 +3,10 @@ export const shopUpgradeExample = 'Du betalar bara mellanskillnaden inom samma s
 export const shopRefundExample = 'När vi införde uppgraderingar fick betaspelare som betalat för mycket rätt till en engångsåterbetalning. Den sker automatiskt när du öppnar spelet. Senare prisändringar ger ingen återbetalning. Du behåller dina köp, nivåpoäng och Gainz. Under hjälpen i Simbutiken ser du hur mycket du har fått tillbaka.'
 export const legendsTrainingFaq = [
   {
+    question: 'Hur fungerar Mina verkliga mål?',
+    answer: 'När din tränare bekräftar ett framsteg i Simkoll får du poäng i Min nivå. Varje poäng blir ett mynt. Första gången per steg och mål kan du också få XP och energi. Med grundinställningen ger ett bekräftat slutmål 20 mynt, 50 XP, 25 energi och ett målmärke. Vid 1, 3, 5 och 10 märken låser du upp utrustning. Öppna Mina verkliga mål för att prova den. Du förlorar inget om du pausar ett mål.',
+  },
+  {
     question: 'Vad ger planeringen i Simkoll?',
     answer: 'Planerar du pass på minst tre olika dagar samma vecka kan du få 2 poäng i Min nivå. Det ger också 2 mynt i Swim Legends. Du kan få planeringsbonusen en gång i veckan.',
   },

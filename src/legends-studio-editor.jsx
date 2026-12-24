@@ -48,7 +48,8 @@ export function useStudioEditor(kind,original){
     setMessage('')
   }
   async function sync(action){
-    if(action==='studio-publish'&&!window.confirm(kind==='tour'?
+    if(action==='studio-publish'&&!window.confirm(kind==='goals'?
+      'Publicera målbonusarna för klubben? De gäller ny återkoppling från och med nu.':kind==='tour'?
       'Publicera tävlingsperioder och belöningar för hela klubben? Tidigare resultat och priser behålls.':kind==='shop'?
       'Publicera sortimentet för hela klubben? Befintliga köp behålls.':
       'Publicera alla fyra simsätten för hela klubben? Redan genomförda lopp behåller sin version.'))return

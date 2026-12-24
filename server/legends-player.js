@@ -1,3 +1,4 @@
+import { canWearGoals } from '../shared/legends-goal-rewards.js'
 import { randomUUID } from 'node:crypto'
 import { validCoinGrant } from '../shared/swim-legends.js'
 import { legendsTraining } from './legends-training.js'
@@ -8,7 +9,7 @@ import { product } from '../shared/legends-shop.js'
 import { wearable } from '../shared/legends-outfit.js'
 
 const table = 'swim_legends_players'
-const fields = 'nickname,model,revision,first_start,first_relay,club_group,club_live,game_id:training_state->>gameId,owned:training_state->owned,gainz:training_state->gainz'
+const fields = 'nickname,model,revision,first_start,first_relay,club_group,club_live,goal_count:training_state->goalBonus->>count,game_id:training_state->>gameId,owned:training_state->owned,gainz:training_state->gainz'
 const conflict = 'Din simmare har ändrats på en annan enhet. Hämta den sparade versionen.'
 
 function fail(message, status = 400) {
@@ -29,6 +30,7 @@ async function rows(query, method = 'GET', data) {
   if (!validPlayerModel(player.model) || !nicknameForPlayer(player.nickname)) fail('Den sparade simmaren kunde inte läsas.', 503)
   const collection=(player.owned||[]).filter(id=>wearable(product(id)))
   return { player: { nickname: player.nickname, model: player.model, revision: player.revision,
+    ...(Number(player.goal_count)>0 && {goalCount:Number(player.goal_count)}),
     ...(player.gainz && {gainz:player.gainz}),
     ...(player.club_group&&{joined:true,live:!!player.club_live}),
     ...(collection.length && {collection}),
@@ -124,12 +126,15 @@ export async function legendsPlayer(request, profileId, trainingGroup,studio) {
   const name = nicknameForPlayer(nickname)
   if (!name) fail('Välj ett smeknamn på 1–16 tecken som börjar med en bokstav eller siffra.')
   const changes = { nickname: name, model, revision: revision + 1, updated_at }
+  const locked='Du har inte låst upp den här målbelöningen ännu.'
+  if (!revision && !canWearGoals(model)) fail(locked)
   if (!revision) return rows('select=' + fields, 'POST', { ...changes, profile_id: profileId, training_state:{gameId:randomUUID()} })
   // Compare under the same game and revision guard as the write. Older
   // clients may omit the field, but must never erase a saved specialty.
   const guarded = mine + '&revision=eq.' + revision
   const { player } = await rows(guarded)
   if (!player || player.revision !== revision) fail(conflict, 409)
+  if (!canWearGoals(model,player.goalCount)) fail(locked)
   const stroke = player.model.favoriteStroke
   if (stroke && model.favoriteStroke && model.favoriteStroke !== stroke) {
     fail('Bara en behörig tränare kan ändra ditt favoritsimsätt.', 403)

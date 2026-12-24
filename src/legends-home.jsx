@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { xpPerLevel } from './legends-graphics/development.js'
+import { GoalFigure } from './legends-real-goals.jsx'
+import { goalGear,goalKinds } from '../shared/legends-goal-rewards.js'
 import { Crest } from './legends-progress.jsx'
 import { rewardChanges, rewardReceipt } from './legends-home.js'
 import './legends-home.css'
@@ -12,23 +14,31 @@ function readReceipt(key,lastRewards){
   return lastRewards.current
 }
 
-function Rewards({now,balances,recordId,lastRewards,nickname,go}){
+function Rewards({now,balances,recordId,lastRewards,nickname,go,goals,model}){
   const key=recordId && 'simkoll-legends-rewards-'+recordId
-  const [receipt]=useState(()=>rewardReceipt(now,balances))
+  const [receipt]=useState(()=>rewardReceipt(now,balances,goals))
   const [changes]=useState(()=>rewardChanges(receipt,readReceipt(key,lastRewards)))
   const [dismissed,dismiss]=useState(false)
   const {coins,energy}=balances
   const available=energy
   const first=!changes
   const refund=first?receipt.shopRefund:changes.shopRefund
+  const delta=first?receipt:changes
+  const bonus=!!(delta.goalCount||delta.goalSteps)
+  const latest=bonus&&goals.awards.find(row=>!delta.goalCount||row.kind==='goal_complete')
+  const title=latest&&goals.items.find(g=>g.id===latest.id)?.title
+  const unlocks=bonus?goalGear.filter(g=>g.at<=goals.count&&g.at>goals.count-delta.goalCount):[]
   const highlights=[]
+  if(delta.goalXp)highlights.push('+'+number(delta.goalXp)+' XP från mål')
+  if(delta.goalEnergy)highlights.push('+'+number(delta.goalEnergy)+' energi från mål')
+  if(unlocks.length)highlights.push('Upplåst · '+unlocks.map(g=>g.name).join(', '))
   if(changes?.points)highlights.push('+'+number(changes.points)+' poäng i Min nivå → +'+number(changes.points)+' mynt')
   if(changes?.prizeCoins)highlights.push('+'+number(changes.prizeCoins)+' mynt från tävlingsresor')
   if(changes?.gifts)highlights.push('+'+number(changes.gifts)+' mynt från tränaren')
   if(changes?.giftEnergy)highlights.push('+'+number(changes.giftEnergy)+' energi från tränaren')
   if(changes?.training)highlights.push('+'+number(changes.training)+' energi från dina pass')
-  if(changes?.xp)highlights.push('+'+number(changes.xp)+' XP')
-  const celebrate=refund>0 || (first ? Boolean(coins||available||now.xp) : highlights.length>0)
+  if(changes?.xp>(delta.goalXp||0))highlights.push('+'+number(changes.xp-(delta.goalXp||0))+' XP')
+  const celebrate=bonus || refund>0 || (first ? Boolean(coins||available||now.xp) : highlights.length>0)
   const [fraction,setFraction]=useState(()=>celebrate && !window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1)
   useEffect(()=>{
     lastRewards.current=receipt
@@ -52,20 +62,25 @@ function Rewards({now,balances,recordId,lastRewards,nickname,go}){
   const count=(value,delta)=>animate ? value-Math.ceil(Math.min(value,delta)*(1-fraction)) : value
   const xp=count(now.xp,first?now.xp%xpPerLevel:changes.xp)
   const currentCoins=count(coins,first?coins:changes.points+changes.gifts+(changes.prizeCoins||0)+(refund||0))
-  const currentEnergy=count(available,first?available:changes.training+(changes.giftEnergy||0))
+  const currentEnergy=count(available,first?available:changes.training+(changes.giftEnergy||0)+(changes.goalEnergy||0))
   const level=1+Math.floor(xp/xpPerLevel)
   return <>
     <Balances {...{now,balances,go,level,xp,currentCoins,currentEnergy}}/>
     {celebrate && !dismissed && <div className="sl-home-reward" data-refund={refund>0}>
-      <span className="sl-home-star" aria-hidden="true">★</span>
+      {bonus?<GoalFigure model={model} result={now}/>:<span className="sl-home-star" aria-hidden="true">★</span>}
       <div role="status">
+        {latest&&<div className="gr-celebrate">
+          <strong>{delta.goalCount?'Du klarade '+(delta.goalCount===1?'ditt mål':delta.goalCount+' mål'):goalKinds[latest.kind].label}, {nickname}!</strong>
+          {title&&<span>{title}</span>}
+          <button type="button" onClick={()=>go('goals')}>Mina verkliga mål →</button>
+        </div>}
         {refund>0 ? <>
           <strong>Simbutiken · +{number(refund)} mynt</strong>
           <span>Du har fått tillbaka mellanskillnaden för dina tidigare köp och behåller all utrustning. Tack för att du testar, {nickname}!</span>
           {changes?.levelUp && <strong>Nivå {now.level}! Bra jobbat!</strong>}
         </> : <>
-          <strong>{first?'Välkommen':changes.levelUp?'Nivå '+now.level+'! Bra jobbat':'Bra jobbat'}, {nickname}!</strong>
-          {first && <span>{recordId?'Här ser du vad du har med dig från Simkoll.':'Här ser du exempelveckans saldon.'}</span>}
+          {(!latest||changes?.levelUp)&&<strong>{first?'Välkommen':changes.levelUp?'Nivå '+now.level+'! Bra jobbat':'Bra jobbat'}, {nickname}!</strong>}
+          {first && !latest && <span>{recordId?'Här ser du vad du har med dig från Simkoll.':'Här ser du exempelveckans saldon.'}</span>}
         </>}
         {highlights.map(text=><span key={text}>{text}</span>)}
       </div>
@@ -105,8 +120,8 @@ export default function HomeOverview({progress,recordId,...props}){
   const {now,data,loading,error,refresh}=progress
   const balances=data?.balances
   return <section className="sl-home-overview" aria-label="Mina framsteg">
-    {now && balances ? <Rewards key={[recordId,balances.points,balances.gifts,balances.prizeCoins,balances.shopRefund,now.training,now.xp].join('/')}
-      {...props} recordId={recordId} now={now} balances={balances}/> : <Balances now={now} go={props.go}/>}
+    {now && balances ? <Rewards key={[recordId,balances.points,balances.gifts,balances.prizeCoins,balances.shopRefund,now.training,now.xp,data.goals?.steps,data.goals?.count].join('/')}
+      {...props} goals={data.goals} recordId={recordId} now={now} balances={balances}/> : <Balances now={now} go={props.go}/>}
     {!loading && (error || (now&&!balances)) && <div className="sl-home-error" role="alert">
       {error || 'Kunde inte hämta dina saldon.'} {balances && 'Senast hämtade värden visas.'}
       <button type="button" onClick={refresh}>Försök igen</button>

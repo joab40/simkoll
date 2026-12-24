@@ -46,6 +46,16 @@ function printMask(pattern,texture) {
 export function drawFabricPattern(ctx,pattern) {
   ctx.save()
   switch (pattern) {
+    case 'aurora':
+      for(const y of [0,328]){
+        ctx.save()
+        ctx.translate(0,y)
+        ctx.fill(new Path2D('M318 588Q381 606 471 492L453 529Q568 373 683 392Q576 394 440 578L447 550Q375 623 318 612Z M366 635Q440 626 548 475Q448 644 366 635Z M540 526L548 550L571 559L548 566L540 592L532 566L509 559L532 550Z M577 495L581 506L592 511L581 515L577 528L573 515L562 511L573 506Z'))
+        ctx.globalAlpha=.44
+        ctx.fill(new Path2D('M312 526Q383 518 484 424L462 461Q562 361 679 343Q560 382 420 535L431 509Q361 579 312 568Z M511 635L686 490L531 651Z'))
+        ctx.restore()
+      }
+      break
     case 'wave':
       ctx.fill(new Path2D(
         'M338 566C444 551 475 422 583 429Q622 432 653 467Q614 443 581 460L602 464Q569 469 550 490Q540 460 570 448C493 457 469 568 338 591Z'+

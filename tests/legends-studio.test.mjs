@@ -9,6 +9,7 @@ import { skeleton } from '../src/legends-arena/skeleton.js'
 import { trialHeat } from '../src/legends-arena/trial.js'
 import { attachTrialTechniques, finishTrial, competitionBook } from '../shared/legends-trials.js'
 import { turnPose } from '../src/legends-graphics/turn.js'
+import { defaultGoalRules } from '../shared/legends-goal-rewards.js'
 import { defaultTour } from '../shared/legends-tour-season.js'
 import { demoWeek } from '../src/legends-demo.js'
 
@@ -166,6 +167,12 @@ test('only assigned coaches draft, publication requires a lead, conflicts preser
   const next=await call('coach',{...action,kind:'technique',revision:1,value:restored})
   assert.equal(next.draft.butterfly.flyEvery,3)
   assert.equal(next.live.butterfly.flyEvery,2)
+  const goals={action:'studio-publish',kind:'goals',value:defaultGoalRules,revision:0}
+  await assert.rejects(call('coach',goals),{status:403})
+  await assert.rejects(call('head_coach',{...goals,value:{...defaultGoalRules,coins:99}}),{status:400})
+  const custom={...defaultGoalRules,progress:{xp:10,energy:5}}
+  assert.deepEqual((await call('coach',{...goals,action:'studio-save',value:custom})).live,defaultGoalRules)
+  assert.deepEqual((await call('head_coach',{...goals,revision:1,value:custom})).live,custom)
 })
 
 test('KM, trials and ghosts replay their own published techniques, never a draft or a client revision',async t=>{

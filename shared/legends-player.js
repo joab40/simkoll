@@ -26,6 +26,8 @@ export function personalDetails(model) {
 }
 // Cosmetic prints are independent of a cap's training bonus. IDs in
 // saved outfits, team snapshots and race replays must never be reordered.
+export const goalCap = 23
+export const goalLens = 13
 export const clubCap = 14
 export const capPrints = [15,16,17,18,19,20,21,22]
 export const shopCapPrints = [clubCap,...capPrints]
@@ -39,9 +41,9 @@ export const options = {
   position:['I pannan','Över ögonen'], pattern:['Blixt','Vågor','Prisma','Panel','Grafit'],
   // Saved profiles and clothing slots use these indices. Append new looks only.
   goggles:['Utan','Isblå','Guld','Violett','Smaragd','Swedish Goggles',
-    'Korall','Mint','Glöd','Koppar','Bärnsten','Blå opal','Rök'],
+    'Korall','Mint','Glöd','Koppar','Bärnsten','Blå opal','Rök','Solguld'],
   cap:['Utan', 'Blå', 'Marinblå', 'Sverige', 'Vit', 'Eldlejon', 'Guldvarg', 'Svartguld', 'Dino', 'Blågult', 'Tyskland', 'Norge', 'Solnedgång', 'Simkoll Finland', 'Sundsvall 1871',
-    'Rödskalle', 'Fiesta', 'Mumien', 'Pumpan', 'Virvel', 'SWE Guld', 'Månresa', 'Retro'],
+    'Rödskalle', 'Fiesta', 'Mumien', 'Pumpan', 'Virvel', 'SWE Guld', 'Månresa', 'Retro', 'Stjärnfall'],
   paddles:['Utan','Paddlar'], resistance:['Utan','Fallskärm','Gummiband'],
   boardColor:['Svart','Röd','Blå'], buoyColor:['Svart','Blåvit'], finColor:['Vit','Svart'],
   board:['Utan','Med platta'], buoy:['Utan','Med dolme'],
@@ -86,10 +88,10 @@ const designKeys = [...kitColors,'print','dial','band','clubTop','clubBottom']
 export function validDesign(design) {
   return design && typeof design==='object' && !Array.isArray(design) &&
     Object.keys(design).every(key=>designKeys.includes(key)) &&
-    (!Object.hasOwn(design,'clubTop') || (typeof design.clubTop==='string' && Object.hasOwn(clubTops,design.clubTop))) &&
+    (!Object.hasOwn(design,'clubTop') || design.clubTop==='legend' || (typeof design.clubTop==='string' && Object.hasOwn(clubTops,design.clubTop))) &&
     (!Object.hasOwn(design,'clubBottom') || (typeof design.clubBottom==='string' && Object.hasOwn(clubBottoms,design.clubBottom))) &&
     kitColors.every(key=>color(design[key])) &&
-    prints.includes(design.print) && [1,2].includes(design.dial) && [0,1,2].includes(design.band)
+    (prints.includes(design.print)||design.print==='aurora') && [1,2].includes(design.dial) && [0,1,2].includes(design.band)
 }
 const choice = (field,value) => Number.isInteger(value) && value>=0 && value<options[field].length
 function validOutfit(item) {

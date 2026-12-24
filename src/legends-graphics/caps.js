@@ -1,13 +1,13 @@
 import { clubCrest } from './club-crest.js'
-import { capPrints, options } from '../../shared/legends-player.js'
+import { capPrints, goalCap, options } from '../../shared/legends-player.js'
 import { printArt } from './cap-prints.js'
 // IDs are saved with the swimmer. Keep the four original colours in their slots.
 const black = '#141522', blue = '#0859df', white = '#f3faff'
 const bases = [null, blue, '#11285b', blue, white, black, black, black, '#00c9ec', white, black, white, black, white, '#15151c',
-  '#ca1323', '#fff8e9', '#140d29', '#ff7814', '#16b681', '#ffcf15', '#0a0c17', '#f7f8ff']
+  '#ca1323', '#fff8e9', '#140d29', '#ff7814', '#16b681', '#ffcf15', '#0a0c17', '#f7f8ff', '#072350']
 export const capColor = id => bases[id]
 export const capNames = options.cap
-export const capOrder = [...capPrints,13,5,6,7,8,9,10,11,12,1,2,3,4,14]
+export const capOrder = [...capPrints,13,5,6,7,8,9,10,11,12,1,2,3,4,14,goalCap]
 
 // One drawing for the shop, the portraits and the full swimmer. Only the lower
 // edge changes shape when worn, leaving the forehead clear for the goggles.
@@ -69,6 +69,19 @@ export function drawCapPrint(c,id,mirrored=false) {
     c.fillRect(x,y,w,h)
   }
   rect(base,-60,-60,220,220)
+  if(id===goalCap){
+    const glow=c.createLinearGradient(51,10,69,46)
+    glow.addColorStop(0,'#fffcd4')
+    glow.addColorStop(.55,'#ffdc56')
+    glow.addColorStop(1,'#fb841d')
+    fill('#06bfd3','M-8 45Q32 61 85 11Q46 62 -8 67Z')
+    fill('#86fff4','M0 37Q21 48 52 32Q24 53 0 46Z')
+    fill(glow,'M-6 69Q44 62 77 30Q44 71 -6 75ZM59 9L63 24L79 25L66 34L70 48L58 39L45 47L50 32L38 23L54 24Z')
+    fill('#fffbd3','M59 9L58 31L38 23L54 24ZM58 31L70 48L58 39Z M29 17L31 23L37 25L31 27L29 33L27 27L21 25L27 23Z')
+    dot('#ffdc56',81,41,2.4)
+    dot('#a4fff9',38,14,1.6)
+    return
+  }
   if(printArt[id]){
     c.save()
     c.lineJoin='round'

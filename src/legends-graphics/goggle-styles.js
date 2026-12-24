@@ -18,8 +18,9 @@ export const goggles=[
   finish('cup','#292335',black,black,['#c45929','#ff8a24','#ffc041','#fff19d','#fa8734']),
   finish('cup','#a978c3',white,blue,['#402fa4','#087fca','#10cbe1','#98fcff','#0d81cb']),
   finish('cup','#743846',white,blue,['#29132a','#582536','#995560','#e3a18e','#501e33'],.66),
+  finish('blade','#fff3ad','#052c52','#43f4eb',['#a7450a','#ff9410','#ffda32','#fffee1','#f29c07']),
 ]
 // Racing shells, compact cups and the four original mirror colours.
-export const goggleOrder=[6,7,8,9,10,11,12,5,1,2,3,4]
+export const goggleOrder=[6,7,8,9,10,11,12,5,1,2,3,4,13]
 export const lenses=goggles.map(style=>style?.colors??null)
 export const lensColor=goggles.map((style,id)=>id===5?'#d6e8fa':style?.colors[2]??'#67ebff')

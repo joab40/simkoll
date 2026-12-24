@@ -88,7 +88,7 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
   const assistant=createCoachToken({id:b,role:'coach'})
   let granted=false, currentGameId, group='junior'
   let enabled=true,active=true,invites=[a,b],betaGroup=null,unavailable=false,accesses=0
-  const playerReads=[],published=[]
+  const playerReads=[],published=[],goalEvents=[],personalGoals=[]
   let profile=a,testProfile=false,terms=true
   const {stockholmDate}=await import('../server/profile-auth.js')
   const {planningMonday}=await import('../shared/weekly-planning.js')
@@ -117,6 +117,12 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
     if(table==='profile_sessions')return Response.json([{profile_id:profile}])
     if(table==='profiles')return Response.json([{id:profile,training_group:'junior',is_test_profile:testProfile,terms_accepted_at:terms?'2026-01-01':null}])
     if(table==='training_groups')return Response.json(active?[{id:'junior'}]:[])
+    if(table==='swim_legends_goal_events'||table==='development_goals'){
+      assert.equal(url.searchParams.get('profile_id'),'eq.'+profile)
+      assert.doesNotMatch(url.searchParams.get('select'),/description|media|content|\*/)
+      if(table==='development_goals')assert.equal(url.searchParams.get('archived_at'),'is.null')
+      return Response.json(table==='development_goals'?personalGoals:goalEvents)
+    }
     if(table==='reward_point_totals'){
       assert.deepEqual(JSON.parse(options.body),{p_profile_ids:[profile]})
       return Response.json({[profile]:1000})
@@ -199,6 +205,7 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
     const row=rows.get(profile)
     const select=url.searchParams.get('select')
     return Response.json(row?[{...row,
+      goal_count:select?.includes('goal_count:training_state->goalBonus->>count')?row.training_state.goalBonus?.count:undefined,
       tests:select?.includes('tests:trial_state->tests')?row.trial_state.tests:undefined,
       owned:select?.includes('owned:training_state->owned')?row.training_state.owned:undefined,
       gainz:select?.includes('gainz:training_state->gainz')?row.training_state.gainz:undefined,
@@ -729,6 +736,41 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
     assert.equal(active.techniqueRevision,4)
     assert.deepEqual(techniqueVersions,{4:defaultTechniques})
     assert.equal(rows.get(a).trial_state.active.techniques,undefined)
+  })
+
+  await t.test('a private home sync grants a verified goal exactly once across two devices and unlocks only the earned gear',async()=>{
+    const {player}= (await call()).data
+    const cap={...create,revision:player.revision,model:{...player.model,cap:23},goalCount:100}
+    assert.equal((await call(cap)).code,400)
+    assert.equal((await call({...cap,revision:0})).code,400)
+    const previous=await home()
+    const before=rows.get(a).training_revision
+    personalGoals.push({id:'mine',profile_id:a,title:'Mitt första mål',status:'complete',description:'Dold'},
+      {id:'theirs',profile_id:b,title:'Hemlig rubrik',status:'complete'})
+    goalEvents.push({profile_id:a,goal_id:'mine',day:today,kind:'goal_complete',bonus:{xp:68,energy:12}},
+      {profile_id:b,goal_id:'theirs',day:today,kind:'goal_complete'})
+    assert.equal((await call(development)).data.development.goals,undefined)
+    const sync=async()=> (await call({...development,home:true,goalBonus:{xp:900}})).data.development
+    const [one,two]=await Promise.all([sync(),sync()])
+    assert.deepEqual(one.goals,two.goals)
+    assert.equal(one.goals.count,1)
+    assert.equal(one.goals.items[0].title,'Mitt första mål')
+    assert.doesNotMatch(JSON.stringify(one),/Dold|Hemlig rubrik|theirs/)
+    assert.equal(one.now.goalXp,68)
+    assert.equal(one.balances.coins,previous.coins)
+    assert.equal(one.balances.energy,previous.energy+12)
+    assert.equal(rows.get(a).training_revision,before+1)
+    assert.doesNotMatch(JSON.stringify(rows.get(a)),/Mitt första mål/)
+    assert.equal((await call({...cap,model:{...cap.model,goggles:13}})).code,400)
+    const saved=await call(cap)
+    assert.equal(saved.code,200)
+    assert.equal(saved.data.player.goalCount,1)
+    personalGoals.length=0
+    const archived=await sync()
+    assert.equal(archived.goals.items.length,0)
+    assert.equal(archived.goals.count,1)
+    assert.deepEqual(archived.balances,one.balances)
+    assert.equal(rows.get(a).training_revision,before+1)
   })
 })
 

@@ -1,5 +1,6 @@
 import React, { useState } from 'react'
-import { capPrints, clubCap, clubTops, clubBottoms, options, outfitSlots, saveOutfit, wearOutfit } from '../shared/legends-player.js'
+import { goalGear,wearGoalGear } from '../shared/legends-goal-rewards.js'
+import { goalCap,goalLens,capPrints, clubCap, clubTops, clubBottoms, options, outfitSlots, saveOutfit, wearOutfit } from '../shared/legends-player.js'
 import { starterKits, collarGoggles, kitFor, customize, wearable, wearProduct } from '../shared/legends-outfit.js'
 import { product } from '../shared/legends-shop.js'
 import { wearsJammers } from './legends-graphics/portrait.js'
@@ -123,8 +124,8 @@ function Headgear({kit,change,model}) {
           <Cap id={id}/><span>{capNames[id]}</span>
         </button>)}</div>
       <details className="kit-tools">
-        <summary>Fler badmössor ({capOrder.length-capPrints.length})</summary>
-        <div className="leo-caps">{capOrder.filter(id=>!capPrints.includes(id)).map(id=>
+        <summary>Fler badmössor ({capOrder.length-capPrints.length-1})</summary>
+        <div className="leo-caps">{capOrder.filter(id=>id!==goalCap&&!capPrints.includes(id)).map(id=>
           <button type="button" key={id} title={capNames[id]} aria-label={capNames[id]} aria-pressed={kit.cap===id}
             onClick={()=>change({cap:id})}><Cap id={id}/></button>)}</div>
       </details>
@@ -136,7 +137,7 @@ function Headgear({kit,change,model}) {
           <Icon name="none"/> Utan
         </button>
       </div>
-      <div className="leo-options leo-lenses">{goggleOrder.map(i=>
+      <div className="leo-options leo-lenses">{goggleOrder.filter(i=>i!==goalLens).map(i=>
         <button type="button" key={i} title={options.goggles[i]} aria-pressed={kit.goggles===i}
           onClick={()=>change({goggles:i})}>
           <GoggleIcon id={i}/>
@@ -182,9 +183,19 @@ function SavedLooks({model,update}){
   </>
 }
 
-function Collection({model,update,collection}){
+function Collection({model,update,collection,goalCount}){
   const items=collection.map(product).filter(wearable)
   return <>
+    {goalCount>0&&<>
+      <strong>Målbelöningar</strong>
+      <div className="kit-collection">
+        {goalGear.filter(item=>item.at<=goalCount).map(item=><button type="button" key={item.at}
+          aria-pressed={item.on(model)} onClick={()=>update(wearGoalGear(model,item))}>
+          {item.at===1?<Cap id={goalCap}/>:item.at===3?<GoggleIcon id={goalLens}/>:<Icon name="shirt"/>}
+          {item.name}
+        </button>)}
+      </div>
+    </>}
     <p>{items.length?'Tryck på en pryl för att använda stilen. Du väljer träningsbonus i Simbutiken.':
       'Här hamnar dina köp som du kan ha på dig. Prova dem i Simbutiken.'}</p>
     <div className="kit-collection">
@@ -195,7 +206,7 @@ function Collection({model,update,collection}){
   </>
 }
 
-export function DesignPanel({model,update,collection,onView,shopLink,appearance,tools,faceEditor}) {
+export function DesignPanel({model,update,collection,goalCount,onView,shopLink,appearance,tools,faceEditor}) {
   const [tab,setTab]=useState(0)
   const [history,setHistory]=useState([])
   function apply(next){
@@ -219,7 +230,7 @@ export function DesignPanel({model,update,collection,onView,shopLink,appearance,
       {tab===0 && shopLink ? <StarterKits model={model} update={apply}/> : Panel && <Panel model={model} kit={kitFor(model)} avatar={model.avatar} suit={model.suit} change={patch=>apply(customize(model,patch))}/>}
       {tab===3 && <SavedLooks model={model} update={apply}/>}
       {tab===2 && tools?.(apply)}
-      {tab===4 && <><Collection model={model} update={apply} collection={collection}/>{shopLink}</>}
+      {tab===4 && <><Collection goalCount={goalCount} model={model} update={apply} collection={collection}/>{shopLink}</>}
       {tab===5 && appearance(apply)}
     </div>
     {collection && <div className="kit-actions">

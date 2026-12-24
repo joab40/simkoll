@@ -6,13 +6,19 @@ import { fill, gradient, ink, line } from './ink.js'
 const charcoal=['#11111e','#262936','#373b4b','#252633','#121221']
 const ivory=['#bbbccc','#eae9e6','#fffef7','#f4f3ef','#c6c6d0']
 
-export function clubSleeve(c,path,lower) {
-  fill(c,path,gradient(c,-56,30,54,23,...charcoal))
+const marine=['#04102e','#0f3573','#134b87','#0b2963','#041433']
+const gold='#ffd564'
+export function clubSleeve(c,path,lower,legend) {
+  fill(c,path,gradient(c,-56,30,54,23,...(legend?marine:charcoal)))
   c.save()
   c.clip(path)
   fill(c,lower?'M-57 32L18 10L-12 38L27 32L-50 73ZM-41 97L4 81L-15 104L24 96L-42 133Z':
     'M-69 4L-21 45L-38 8L10 100L-24 79L-12 116L-67 85ZM53 104L-3 167L39 140L10 174L59 145Z','#08071783')
   line(c,lower?'M-37 52L-9 37M37 68L29 102':'M-14 -43Q37 -42 35 15M-50 109L-13 141','#c5dcff4f',4)
+  if(legend){
+    line(c,lower?'M-52 120Q0 141 52 120':'M-68 23L0 67L71 21',gold,12)
+    line(c,lower?'M-52 106Q0 127 52 106':'M-68 38L0 82L71 36','#57fced',5)
+  }
   if(lower){
     fill(c,'M-45 136Q0 148 45 136V170H-45Z','#10101c66')
     line(c,'M-45 136Q0 148 45 136',ink,3)
@@ -22,7 +28,7 @@ export function clubSleeve(c,path,lower) {
 }
 
 function shirt(c,id,fit={}){
-  const tee=id==='tee',hood=id==='hood'
+  const tee=id==='tee',hood=id==='hood',legend=id==='legend'
   const {waist=110,hip=137,offset=0,left=138,right=138}=fit
   const collar='M-63 -83Q-6 -15 64 -84'
   // Follow the moving shoulders, with the hem fixed over the hips.
@@ -36,7 +42,7 @@ function shirt(c,id,fit={}){
     outline+`Q${-left+28} -61 -63 -83Z`)
   const seam=tee?'#787d9b':'#0e101d'
   const sheen=tee?'#fff9':'#cfeaff57'
-  fill(c,cloth,gradient(c,-148,40,148,19,...(tee?ivory:charcoal)))
+  fill(c,cloth,gradient(c,-148,40,148,19,...(tee?ivory:legend?marine:charcoal)))
   line(c,`M${right+3} 60`+outline,ink,5)
   c.save()
   c.clip(cloth)
@@ -84,7 +90,14 @@ function shirt(c,id,fit={}){
     fill(c,'M-5 -67H6L8 -40H-7Z','#c6c8ce',3)
     line(c,'M-21 94H20',ink,3)
   }
-  clubCrest(c,68,31,78,tee)
+  if(legend){
+    line(c,'M-60 -105L-6 -62L58 -108',gold,6)
+    line(c,'M-111 58L0 124L111 58',gold,13)
+    line(c,'M-111 76L0 142L111 76','#51fbe1',5)
+    line(c,'M0 -25L'+offset+' 346',ink,12)
+    line(c,'M0 -25L'+offset+' 346',gold,3)
+    fill(c,'M61 -6L70 17L95 18L75 35L81 60L61 46L40 60L47 35L27 18L52 17Z',gradient(c,45,0,74,60,'#ffb129','#fffbd5','#ffbd32'),3)
+  }else clubCrest(c,68,31,78,tee)
 }
 
 export function clubTorso(c,pose,model,id){

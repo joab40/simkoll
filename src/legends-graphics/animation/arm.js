@@ -72,7 +72,7 @@ function sleeve(c,{upper:shape,outer},kit) {
 }
 
 function jacketSleeve(c,path,kit,lower) {
-  if(kit.clubTop)return clubSleeve(c,path,lower)
+  if(kit.clubTop)return clubSleeve(c,path,lower,kit.clubTop==='legend')
   fill(c,path,kit.shirt)
   c.save()
   c.clip(path)

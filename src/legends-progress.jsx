@@ -3,6 +3,7 @@ import { careerProgress, disciplines, ranks, skills, trainingXp, xpPerLevel } fr
 import { useComparisonClock, useComparisonFigure } from './legends-comparison.js'
 import { demoDevelopment, readDemoTraining } from './legends-demo.js'
 import { exercises, homeBalances } from '../shared/legends-training.js'
+import { GoalsLink } from './legends-real-goals.jsx'
 import { drills } from '../shared/legends-academy.js'
 import './legends-progress.css'
 
@@ -36,7 +37,7 @@ export function useCareerProgress({screen,player,recordId,demo,demoKey,save,onRe
     try{return localStorage.getItem(preference)!=='1'}catch{return true}
   })
   const gameId=player?.gameId
-  const visible=screen==='home'||screen==='progress'
+  const visible=screen==='home'||screen==='progress'||screen==='goals'
   // Parent renders can recreate both callbacks without changing the account.
   const api=useRef()
   useEffect(()=>{api.current={save,onRevoked}},[save,onRevoked])
@@ -130,7 +131,7 @@ function Skills({now,previous,period}){
 function Training({now,previous,areas,period,train}){
   const earned=now.xp-previous.xp
   const playing=now.gainz-previous.gainz
-  const share=playing?Math.min(earned,Math.round(trainingXp(now.training-previous.training))):earned
+  const share=playing?Math.min(earned,Math.round(trainingXp(now.training-previous.training))+now.goalXp-previous.goalXp):earned
   const activities=exerciseList.map(([id,item])=>({
     id,title:item.title,delta:(now.played[id]||0)-(previous.played[id]||0),
     focus:Object.values(skills).filter(s=>s.weights[id]).sort((a,b)=>b.weights[id]-a.weights[id])
@@ -176,7 +177,7 @@ function Training({now,previous,areas,period,train}){
   </div>
 }
 
-export default function MyProgress({player,progress,back,train,demo}){
+export default function MyProgress({player,progress,back,train,demo,goals}){
   const {data,now,show,toggle,loading,error,refresh}=progress
   const [choice,choose]=useState('start')
   const period=data?.[choice]?choice:'start'
@@ -206,6 +207,7 @@ export default function MyProgress({player,progress,back,train,demo}){
             <small>{next?'Nästa titel · '+next[1]+' på nivå '+next[0]:'Du har nått den högsta titeln!'}</small>
           </div>
         </div>
+        <GoalsLink goals={data.goals} onClick={goals}/>
         <div className="lp-period" role="group" aria-label="Jämför utveckling">
           {Object.entries(periods).map(([id,name])=><button type="button" key={id} disabled={id!=='start'&&!data[id]}
             aria-pressed={period===id} onClick={()=>choose(id)}>{name}</button>)}
@@ -220,7 +222,7 @@ export default function MyProgress({player,progress,back,train,demo}){
         <Training {...{now,previous,period,areas:data.areas,train}}/>
         <details className="lp-info">
           <summary>Så fungerar min utveckling</summary>
-          <p>Du får 0,4 XP per intjänad energi och 0,6 XP per använd energi. Vi avrundar totalsumman. Extra Gainz från utrustning förbättrar dina egenskaper utan att ge extra XP.</p>
+          <p>Du får 0,4 XP per intjänad energi och 0,6 XP per använd energi. Bekräftade utvecklingsmål kan också ge XP. Vi avrundar totalsumman. Extra Gainz från utrustning förbättrar dina egenskaper utan att ge extra XP.</p>
           <p>Dina aktiva mål väger lika och ger tillsammans högst 100 energi per vecka. Simpass utan känt fokus utvecklar sprint, distans och teknik lika mycket. Viloveckor ger ingen ny energi.</p>
           <p>Jämförelsen använder din nuvarande avatar och utrustning. Vi räknar från måndagen i den valda veckan. En period blir valbar när det finns historik. Äldre Gainz utan datum ingår i totalsumman.</p>
           <p>En pil ↗ visar att du närmar dig nästa poäng. Öppna Gainz från spelet för att se vilka övningar du gjort. Upphopp ger till exempel explosivitet medan bålbalans förbättrar vattenläget.</p>

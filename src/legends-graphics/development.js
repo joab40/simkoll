@@ -37,7 +37,7 @@ const quantity=n=>clamp(n,Number.MAX_SAFE_INTEGER)
 // One progression curve for the personal career and the coach's sandbox.
 // Each completed pass provides base credit. Mini-games and tour races
 // direct further development to the corresponding exercise.
-export function careerProgress({real={},played={},gearBonus=0,skillAdjustments={}}={}, {grow=true,effects={}}={}){
+export function careerProgress({real={},played={},gearBonus=0,goalXp=0,skillAdjustments={}}={}, {grow=true,effects={}}={}){
   const points={},visual={},gainz={},experience={}
   let training=0,game=0
   for(const [id,{mix}] of Object.entries(disciplines)){
@@ -69,13 +69,13 @@ export function careerProgress({real={},played={},gearBonus=0,skillAdjustments={
   const trained=novaBuild(Object.fromEntries(Object.entries(gainz).map(([key,n])=>[key,n/18])))
   // Mini-game energy and tour Gainz advance the career. Gear bonuses
   // improve the skill above and retain XP only under the old rules.
-  const xp=Math.round(trainingXp(training)+gameXp(game-clamp(gearBonus,game)))
+  const xp=goalXp+Math.round(trainingXp(training)+gameXp(game-clamp(gearBonus,game)))
   const build={...trained,total:xp}
   // Career progress replaces elapsed time so a rest week never shrinks the figure.
   const height=grow?1+.13*curve(xp/10600):1
   const breadth=.055*curve((visual.gym+.45*visual.sprint)/3500)-.048*curve(visual.distance/3500)
   const level=1+Math.floor(xp/xpPerLevel)
-  return {build,growth:{height,width:height*(1+breadth)},scores,level,xp,points,
+  return {build,growth:{height,width:height*(1+breadth)},scores,level,xp,points,goalXp,
     rank:ranks.findLast(([min])=>level>=min)[1],nextRank:ranks.find(([min])=>level<min),
     gainz:Math.round(game),training:Math.round(training),played}
 }

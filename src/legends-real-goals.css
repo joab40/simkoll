@@ -1,0 +1,124 @@
+.sc-scene.sc-screen-goals,.sc-game.gr-studio {
+  grid-template-columns:minmax(0,1fr);
+  background:radial-gradient(ellipse at 30% 0,#104671,transparent 58%),#031831;
+}
+.sc-game .gr-link:not(.sl-race-button) {
+  width:100%;justify-content:flex-start;background:linear-gradient(115deg,#273a68,#162957 55%,#263659);
+  border:1px solid #e8ba6e77;padding-inline:16px;min-height:50px;gap:12px;
+}
+.gr-link b {color:#ffd565;font-size:23px;text-shadow:0 2px #bf5519,0 0 15px #fdbe3161}
+.gr-link span {margin-left:auto;color:#ffe08a}
+.sc-overview-cards button.gr-coach-card {background-image:linear-gradient(108deg,#061835 12%,#1d376be6 58%,#38214533),url('/swim-tour/kust.jpg')}
+.sc-overview-cards .gr-coach-card strong {color:#ffe598}
+.gr-body {padding:clamp(14px,2.7cqw,32px);display:grid;gap:20px;grid-template-columns:minmax(0,1fr);align-content:start}
+.gr-header,.gr-totals,.gr-label,.gr-log,.gr-test label {display:flex;align-items:center;justify-content:space-between;gap:10px}
+.gr-header,.gr-totals {flex-wrap:wrap}
+.gr-label {text-transform:uppercase;letter-spacing:.14em;color:#69eee9;font-weight:850;font-size:12px}
+.gr-label span {color:#ffda62;letter-spacing:.07em}
+.gr-header h2,.gr-studio h2 {margin-top:5px;font-weight:950;letter-spacing:-.04em}
+.gr-totals {justify-content:flex-start;gap:6px}
+.gr-totals>* {padding:7px 12px;border:1px solid #376388;background:#061b3ac7;border-radius:10px;font-size:14px;color:#84eaff}
+.gr-totals strong {background:#302747;color:#ffdd6b;border-color:#a4733a}
+.gr-totals b:last-child {color:#76ffda}
+.gr-showcase,.gr-list {border:1px solid #2e5e89;border-radius:20px;box-shadow:0 10px 24px #020f272f;overflow:hidden;background:linear-gradient(115deg,#0d3055,#071f3e)}
+.gr-showcase {display:grid;grid-template-columns:minmax(235px,34%) minmax(0,1fr);border-color:#3a83a4}
+.gr-deck {position:relative;display:grid;min-height:310px;isolation:isolate;
+  background:linear-gradient(0deg,#00132d 1%,#01214938 52%,#03173397),url('/swim-tour/norr.jpg') center / cover}
+.gr-deck:before {content:"";position:absolute;inset:auto 16% 12%;height:13%;border:2px solid #80fef5;border-radius:50%;
+  box-shadow:inset 0 0 24px #27faff9e,0 0 19px #3cf2ff95;background:#0514249c;z-index:-1}
+.gr-figure {position:relative;pointer-events:none}
+.gr-deck .gr-figure {position:absolute;inset:2% 0 15%}
+.gr-figure canvas {display:block;width:100%;height:100%;filter:drop-shadow(0 3px 4px #00102d7a)}
+.gr-figure button {pointer-events:auto;position:absolute;inset:40% 15% auto}
+.gr-figure i {position:absolute;font-style:normal;color:#ffdf62;font-size:24px;text-shadow:0 0 14px #ffae00;top:21%;left:18%}
+.gr-figure i:nth-child(2) {top:11%;left:69%;font-size:15px;color:white;animation-delay:.33s}
+.gr-figure i:nth-child(3) {top:51%;left:75%;font-size:19px;animation-delay:.6s}
+@media (prefers-reduced-motion:no-preference) {
+  .gr-figure i {animation:gr-shine 1.15s ease-in-out 3 alternate}
+  @keyframes gr-shine {0%{opacity:.15;transform:translateY(12px) scale(.5)}100%{opacity:1;transform:translateY(-13px) scale(1.2)}}
+}
+.gr-detail {display:grid;grid-template-columns:1fr auto;align-self:end;align-items:center;position:relative;padding:15px 16px 12px;
+  background:linear-gradient(transparent,#05142cef 35%);text-shadow:0 2px 6px #041327;gap:2px 7px}
+.gr-detail small {color:#b4edff;font-size:12px;font-weight:750}
+.gr-detail strong {font-size:20px;letter-spacing:-.02em}
+.gr-detail span,.gr-detail button {grid-column:2;grid-row:1/3}
+.gr-detail span {font-weight:750;font-size:13px;color:#ffdf81}
+.sc-game .gr-detail .sc-primary:not(.sl-race-button) {min-height:42px;font-size:14px;padding:8px 12px;border-radius:11px}
+.gr-shelf,.gr-list {display:grid;gap:14px;align-content:start;padding:clamp(16px,2.4cqw,28px);min-width:0}
+.gr-shelf {align-content:center;background:radial-gradient(ellipse at top right,#14517b62,transparent 60%)}
+.sc-game .gr-body h3 {line-height:1.13;color:white;font-size:clamp(20px,2.5cqw,28px);letter-spacing:-.03em;font-weight:900}
+.gr-track {height:7px;background:#1a4464;border-radius:10px;overflow:hidden}
+.gr-track span {display:block;height:100%;border-radius:inherit;background:linear-gradient(100deg,#e77f15,#ffcb37,#fff1a7)}
+.gr-cards {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
+.sc-game .gr-cards button:not(.sl-race-button) {flex-direction:column;gap:3px;padding:11px 3px;background:linear-gradient(155deg,#123b64,#041a3a 84%);font-size:clamp(13px,1.5cqw,16px)}
+.sc-game .gr-cards button[aria-pressed=true]:not(.sl-race-button) {background:radial-gradient(ellipse at top,#2171a2,#09294a);border-color:#76f6ff;box-shadow:inset 0 0 0 1px #65f8ff,0 0 16px #22e7ff26}
+.gr-cards button>span {display:grid;place-items:center;height:clamp(52px,7cqw,74px);width:100%}
+.sc-game .gr-cards button>span :is(canvas,svg) {width:92%;height:100%;max-height:clamp(52px,7cqw,74px);filter:drop-shadow(0 4px 5px #010924a6);object-fit:contain}
+.gr-cards small {color:#ffde75;font-size:12px}
+.sc-game .gr-body p {font-size:14px;color:#c0dbf0}
+.gr-columns {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:18px}
+.gr-list {gap:10px}
+.gr-list details {background:#061d3c;border-radius:12px;border:1px solid #264e75;padding:0 14px}
+.gr-list summary {display:flex;align-items:center;gap:12px;list-style:none;padding:12px 0;cursor:pointer;font-weight:750}
+.gr-list summary::-webkit-details-marker {display:none}
+.gr-list summary::after {content:"+";margin-left:auto;color:#6bebff;font-size:20px}
+.gr-list details[open] summary::after {content:"−"}
+.gr-list summary b {flex:none;font-size:20px;display:grid;place-items:center;color:#81fef2;background:#104569;border-radius:50%;width:32px;height:32px}
+.gr-list summary b[data-done=true] {color:#ffe875;border:1px solid #ce8b35;background:#382e50}
+.gr-list details p {padding-bottom:12px}
+.gr-list small {display:block;font-weight:600;color:#aacce9;font-size:12px;margin-top:3px}
+.gr-log {padding:9px 0;font-weight:700;border-top:1px solid #2a4c6a}
+.gr-log strong {color:#6af5e9;font-size:14px;text-align:right}
+.gr-studio>header {padding:24px clamp(14px,2.7cqw,32px);background:linear-gradient(95deg,#07172f 10%,#102445cc 55%,#10244538),url('/swim-tour/kust.jpg') center 53% / cover}
+.gr-studio>header p {margin-top:6px}
+.gr-studio .gr-columns {grid-template-columns:minmax(0,1.22fr) minmax(0,1fr);align-items:stretch}
+.gr-test {background:radial-gradient(ellipse at 100% 0%,#1c5975,transparent 73%),#0a2649;align-content:center;gap:14px}
+.gr-rule {display:grid;grid-template-columns:minmax(0,1fr) 44px 66px 66px;align-items:center;gap:8px;text-align:center}
+.gr-rule small:first-child {text-align:left}
+.gr-rule b {color:#ffdb60}
+.sc-game .gr-rule button:not(.sl-race-button) {padding:4px 8px;justify-content:start;text-align:left;background:transparent;border-color:#28537b;font-size:14px}
+.sc-game .gr-rule button[aria-pressed=true]:not(.sl-race-button) {border-color:#63eaff;background:#114a71}
+.gr-rule input,.gr-test select {background:#061b38;border:1px solid #3773a0;color:white;min-height:44px;font:inherit;font-weight:750;border-radius:10px;width:100%;min-width:0;text-align:center;padding:5px;margin:0}
+.gr-test label {color:white;font-weight:700;margin:0}
+.gr-test select {width:46%;appearance:auto}
+.gr-list [role=alert] {color:#ffd378}
+.sl-home-reward .gr-figure {width:88px;height:96px;flex:none}
+.sl-home-reward .gr-celebrate {display:flex;align-items:center;gap:4px 12px;flex-wrap:wrap;width:100%}
+.sc-game .sl-home-reward .gr-celebrate button:not(.sl-race-button) {min-height:34px;width:auto;font-size:14px;color:#7affef;margin:0;text-decoration:underline;text-underline-offset:3px}
+@container career (max-width:870px){
+  .gr-studio .gr-columns,.gr-columns {grid-template-columns:minmax(0,1fr)}
+  .gr-showcase {grid-template-columns:minmax(0,1fr)}
+  .gr-deck {min-height:245px}
+  .gr-detail {padding-inline:6%}
+  .gr-deck:before {inset-inline:30%}
+}
+@container career (max-width:520px){
+  .gr-body {padding:12px;gap:14px}
+  .gr-cards {gap:6px}
+  .gr-cards button strong {font-size:clamp(10px,3cqw,13px)}
+  .gr-cards small {font-size:10px}
+  .gr-totals>* {font-size:12px;padding:7px}
+  .gr-shelf,.gr-list {padding:13px;gap:10px}
+  .gr-rule {grid-template-columns:minmax(0,1fr) 36px 48px 48px;gap:5px}
+  .gr-rule input {padding:0 2px;font-size:16px}
+  .gr-rule input::-webkit-inner-spin-button {appearance:none}
+  .sc-game .gr-rule button:not(.sl-race-button) {font-size:13px;line-height:1.2}
+  .sl-home-reward .gr-figure {width:53px;height:88px}
+  .gr-log strong {font-size:13px}
+}
+@container career (max-width:355px){
+  .gr-cards {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .gr-cards button strong {font-size:14px}
+  .gr-cards small {font-size:12px}
+}
+.gr-deck[data-close=true]:before {display:none}
+.gr-portrait {position:absolute;inset:0 0 34px;display:grid;place-items:end center;
+  background:radial-gradient(closest-side,#64e3ff70,transparent),linear-gradient(0deg,#03274f8c,#02244c24)}
+.gr-portrait canvas {position:absolute;inset:auto 0 0;margin:auto;width:100%;height:100%;object-position:center bottom;filter:drop-shadow(0 6px 6px #0006)}
+.gr-deck[data-close=true] .gr-detail {background:linear-gradient(transparent,#05142dee 43%,#05142d)}
+.sc-game .gr-deck .gr-zoom:not(.sl-race-button) {position:absolute;right:9px;top:9px;min-height:36px;font-size:13px;
+  padding:6px 10px;background:#051732db;backdrop-filter:blur(4px);border-color:#b9edff96}
+@container career (max-width:520px) {
+  .gr-deck .gr-figure {bottom:19%}
+  .gr-body .gr-shelf h3 {font-size:19px}
+}

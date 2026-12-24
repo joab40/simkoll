@@ -1,5 +1,6 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { avatarOrder, relayTeam, favoriteStrokes, nicknameForPlayer, options, personalDetails, strokeName, validPlayerModel } from '../shared/legends-player.js'
+import RealGoals,{ demoGoals,GoalsLink } from './legends-real-goals.jsx'
+import { goalCap,goalLens,avatarOrder, relayTeam, favoriteStrokes, nicknameForPlayer, options, personalDetails, strokeName, validPlayerModel } from '../shared/legends-player.js'
 import { Cap, face, Item, LegendsLogo, loadTeam, palettes, Sprite, torso } from './legends-wardrobe.jsx'
 import { wearsJammers } from './legends-graphics/index.js'
 import { GoggleIcon } from './legends-goggle-icon.jsx'
@@ -82,6 +83,7 @@ function Choices({ label, field, model, change, crop, keepCap=false }) {
     <div>{label} <small>{names[current]??'Egen'}</small></div>
     <div className={palette ? 'sc-paint' : thumb ? 'sc-kit' : crop ? 'sc-portraits' : 'sc-list'}>
       {names.map((name,i) => {
+        if((field==='cap'&&i===goalCap)||(field==='goggles'&&i===goalLens))return null
         const color = palette?.[i]
         const next = selectKit(model,{[field]:i, ...(uncover && { cap:0 })})
         return <button key={i} type="button" aria-pressed={current === i}
@@ -248,7 +250,7 @@ function Creator({ step, locked, team, draft, setDraft, bag, onView, shopLink, d
     <button className="sc-quiet" type="button" onClick={shuffle}><SymbolIcon name="shuffle" /> Slumpa utseende</button>
   </>
   if (step === 2 && !shopLink) return <StarterKits model={model} update={change} />
-  if (step === 2) return <DesignPanel model={model} update={change} onView={onView} collection={draft.collection||[]}
+  if (step === 2) return <DesignPanel goalCount={draft.goalCount} model={model} update={change} onView={onView} collection={draft.collection||[]}
     faceEditor={shopLink ? apply=><FaceButton model={model} change={apply} mode="studio" onView={onView}/> : null}
     appearance={shopLink ? apply=><>
       <div className="sc-bases" role="group" aria-label="Byt grundfigur">
@@ -340,6 +342,7 @@ function HomeMenu({ player, go, edit, progress, headline }) {
       <button type="button" className="tc-enter sa-enter" onClick={()=>go('academy')}>
         <SymbolIcon name="target"/> Startakademin <span>→</span>
       </button>
+      <GoalsLink goals={progress.data?.goals} onClick={()=>go('goals')}/>
       <TourLinks data={headline||progress.data?.tour} go={go}/>
       {player.joined&&<small>{player.live?'Din spelvy syns för tränarna.':'Din spelvy är privat.'} Ändra under Min synlighet i Klubbrummet.</small>}
       <div className="gear-links pb-links">
@@ -456,7 +459,7 @@ export default function LegendsCareer({ accountId, initialDay, initialMeet, init
   }
   function edit(gear=false, startStep=0) {
     const selected = team.members[team.avatar]
-    setDraft(player || {nickname:options.avatar[team.avatar],model:{...selected,fins:0}})
+    setDraft(player ? {...player,goalCount:demo?demoGoals.count:progress.data?.goals?.count??player.goalCount} : {nickname:options.avatar[team.avatar],model:{...selected,fins:0}})
     setStep(gear==='studio'?2:startStep)
     setView('stage')
     go(gear==='studio'?'studio':gear?'bag':'create')
@@ -480,14 +483,14 @@ export default function LegendsCareer({ accountId, initialDay, initialMeet, init
     return save({ ...body, gameId:player?.gameId })
   }
 
-  async function persist(event,afterSave) {
+  async function persist(event,afterSave,look=draft) {
     if (lock.current || (event && player[event === 'start' ? 'firstStart' : 'firstRelay'])) return
     lock.current = true
     setBusy(true)
     setProblem(null)
     try {
       const body = event ? {action:'finish',event} :
-        {action:'save-avatar',nickname:nicknameForPlayer(draft.nickname),model:draft.model,revision:player?.revision || 0}
+        {action:'save-avatar',nickname:nicknameForPlayer(look.nickname),model:look.model,revision:player?.revision || 0}
       let next
       if (demo) {
         next = event ? {...player,[event === 'start' ? 'firstStart' : 'firstRelay']:true} :
@@ -585,10 +588,12 @@ export default function LegendsCareer({ accountId, initialDay, initialMeet, init
             <SymbolIcon name="water" />{options.pool[Number(outdoors)]} ⇄
           </button>
         </div>
-        <HomeOverview progress={progress} nickname={player.nickname} go={go} recordId={demo?null:recordId} lastRewards={lastRewards}/>
+        <HomeOverview model={player.model} progress={progress} nickname={player.nickname} go={go} recordId={demo?null:recordId} lastRewards={lastRewards}/>
         <HomeMenu headline={demo&&tourHeadline(localBook?.ledger,localBook?.plans,demoDay,tourConfig)} player={player} edit={edit} go={go} progress={progress}/>
       </>}
-      {screen==='progress' && <MyProgress player={player} progress={progress} demo={demo}
+      {screen==='goals'&&<RealGoals player={player} progress={progress} back={()=>go('home')} demo={demo}
+        busy={busy} problem={problemBox} wear={model=>persist(null,'goals',{...player,model})}/>}
+      {screen==='progress' && <MyProgress goals={()=>go('goals')} player={player} progress={progress} demo={demo}
         back={()=>go('home')} train={()=>go('center')}/>}
       {(screen==='trial'||screen==='records'||screen==='tour')&&<Trials initialMeet={demo&&initialMeet} reportRace={reportRace} panel={lesson?.panel} demoDay={demoDay} onProgress={updateProgress} initial={screen} pool={lesson?.pool??(outdoors?50:25)} player={player}
         initialEvent={lesson?.event} train={plan=>go(plan.mode==='turn'?'center':'academy',plan)}
