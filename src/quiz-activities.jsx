@@ -30,9 +30,9 @@ export function ActivityIcon({ kind = 'knowledge' }) {
   </span>
 }
 
-export function ActivityPicker({ choose }) {
+export function ActivityPicker({ choose, children }) {
   return <>
-    <header className="coach-module-heading"><div><h1>Quiz<ModuleHelp moduleKey="quiz" /></h1><p>Välj aktivitet, skriv dina frågor och bjud in simmarna.</p></div></header>
+    <header className="coach-module-heading"><div><h1>Quiz<ModuleHelp moduleKey="quiz" /></h1><p>Skapa egna frågor eller importera ett quiz från ChatGPT.</p></div>{children}</header>
     <section className="qa-picker">
       <div className="qa-grid">
         {Object.entries(activities).map(([kind, [ink, , description, example]]) =>

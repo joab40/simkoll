@@ -62,6 +62,7 @@ export const MODULE_HELP = {
   ],
   quiz: [
     'Skapa quiz, omröstningar och andra aktiviteter för simmarna.',
+    'Välj Importera frågor för ett kunskapsquiz eller en lagtävling. Kopiera instruktionen till ChatGPT och klistra in svaret, eller välj en fil med JSON, vanlig text eller CSV. Granska facit och välj vilka frågor du vill ta med.',
     'Välj aktivitet, skriv frågor och välj vilka som ska delta. Du kan låta simmarna svara på egen hand eller leda ett livequiz och visa resultaten för gruppen.',
   ],
   followup: [

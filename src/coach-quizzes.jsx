@@ -11,6 +11,7 @@ import { LiveQuizHost } from './live-quiz.jsx'
 import QuizAudience, { useQuizPeople } from './quiz-audience.jsx'
 import QuizImageEditor, { QuizImage } from './quiz-question-image.jsx'
 import QuizParticipation from './quiz-participation.jsx'
+import QuizImport from './quiz-import.jsx'
 import './quiz.css'
 
 const quizApi = '/api/community'
@@ -18,6 +19,16 @@ const labels = { draft: 'Utkast', open: 'Öppet', closed: 'Avslutat' }
 const dateLabel = new Intl.DateTimeFormat('sv-SE', { day: 'numeric', month: 'short', timeZone: 'Europe/Stockholm' })
 const emptyQuestion = () => ({ prompt: '', options: ['', ''], correctIndex: null, explanation: '' })
 const withEditorKey = question => ({ ...question, editorKey: crypto.randomUUID() })
+const hasEmptySlot = questions => {
+  const last = questions.at(-1)
+  return last && !last.prompt && !last.options.some(Boolean) && last.correctIndex == null &&
+    !last.explanation && !last.image && last.timeLimitSeconds == null
+}
+function appendImport(draft, imported) {
+  const questions = hasEmptySlot(draft.questions) ? draft.questions.slice(0, -1) : draft.questions
+  return { ...draft, title: draft.title.trim() ? draft.title : imported.title,
+    questions: [...questions, ...imported.questions.map(withEditorKey)] }
+}
 const requestChange = (request, code, body) => request(quizApi, code, {
   method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
 })
@@ -30,11 +41,14 @@ function audienceLabel(quiz, groups, clubAvailable) {
   return groups.filter(([id]) => !ids.length || ids.includes(id)).map(([, name]) => name).join(', ') || 'Valda grupper'
 }
 
-function QuizDraftEditor({ initial, groups, clubAvailable, aiEnabled, code, request, onBack, onSave }) {
+function QuizDraftEditor({ initial, imported, groups, clubAvailable, aiEnabled, code, request, onBack, onSave }) {
   const kind = initial.kind || 'knowledge'
   const scored = isScored(kind)
   const initialMode = initial.teams ? 'custom' : initial.targetProfiles ? 'people' : kind !== 'team' && clubAvailable && !initial.targetGroups.length ? 'club' : 'groups'
-  const [draft, setDraft] = useState(() => ({ ...initial, questions: initial.questions.map(withEditorKey), targetProfiles: initial.targetProfiles || [] }))
+  const [draft, setDraft] = useState(() => {
+    const base = { ...initial, questions: initial.questions.map(withEditorKey), targetProfiles: initial.targetProfiles || [] }
+    return imported ? appendImport(base, imported) : base
+  })
   const [createId] = useState(() => initial.id ? undefined : crypto.randomUUID())
   const [mode, setMode] = useState(initialMode)
   const [teams, setTeams] = useState(initial.teams || starterTeams)
@@ -100,6 +114,13 @@ function QuizDraftEditor({ initial, groups, clubAvailable, aiEnabled, code, requ
     <header className="quiz-coach-heading">
       <h1>{activityNames[kind]}</h1>
       {initial.id && <span className="quiz-pill" data-tone="draft">Utkast</span>}
+      {scored && <QuizImport kind={kind} title={draft.title} disabled={Boolean(busy) || imageTasks > 0}
+        capacity={QUIZ_LIMITS.questions - questions.length + (hasEmptySlot(questions) ? 1 : 0)}
+        onImport={result => {
+          setDraft(current => appendImport(current, result))
+          setError('')
+          titleRef.current?.focus({ preventScroll: true })
+        }} />}
     </header>
     <form className="quiz-editor-form" onSubmit={event => event.preventDefault()}>
       <fieldset className="quiz-settings-panel" disabled={Boolean(busy)}>
@@ -406,7 +427,7 @@ export default function CoachQuizzes({ code, groups, clubAvailable, aiEnabled, r
   if (selection) return <>
     {notice && <p className="quiz-coach quiz-success" role="status">{notice}</p>}
     {selection.id === 'new'
-      ? <QuizDraftEditor initial={{ kind: selection.kind, title: '', targetGroups: clubAvailable && selection.kind !== 'team' ? [] : groups.map(([id]) => id), questions: [emptyQuestion()] }}
+      ? <QuizDraftEditor imported={selection.imported} initial={{ kind: selection.kind, title: '', targetGroups: clubAvailable && selection.kind !== 'team' ? [] : groups.map(([id]) => id), questions: [emptyQuestion()] }}
         groups={groups} clubAvailable={clubAvailable} aiEnabled={aiEnabled} code={code} request={request} onBack={onBack} onSave={onSave} />
       : <CoachQuizDetail onDeleted={onDeleted} key={`${selection.id}:${selection.version}`} id={selection.id} code={code} request={request}
         groups={groups} clubAvailable={clubAvailable} aiEnabled={aiEnabled} onBack={onBack} onSave={onSave} />}
@@ -414,7 +435,9 @@ export default function CoachQuizzes({ code, groups, clubAvailable, aiEnabled, r
 
   return <section className="quiz-coach quiz-library">
     {notice && <p className="quiz-success" role="status">{notice}</p>}
-    <ActivityPicker choose={kind => { setNotice(''); setSelection({ id: 'new', kind, version: 0 }) }}/>
+    <ActivityPicker choose={kind => { setNotice(''); setSelection({ id: 'new', kind, version: 0 }) }}>
+      <QuizImport onImport={imported => { setNotice(''); setSelection({ id: 'new', kind: imported.kind, imported, version: 0 }) }} />
+    </ActivityPicker>
     <h2>Mina aktiviteter</h2>
     {error && <p className="quiz-error" role="alert">{error} <button type="button" className="text-button"
       onClick={() => { setError(''); setAttempt(current => current + 1) }}>Hämta igen</button></p>}
