@@ -14,6 +14,8 @@ import LegendsFaq from './legends-faq.jsx'
 import './legends-training.css'
 
 import { usePublished } from './legends-studio-context.js'
+import { GymStage, SquatLoad, SquatResult } from './legends-gym.jsx'
+import { squatProgress } from '../shared/legends-squat.js'
 
 function DemoCenter(key,shop,rules,memory) {
   const saved=demoTraining(key,memory)
@@ -29,17 +31,17 @@ function DemoCenter(key,shop,rules,memory) {
   }
 }
 
-function Canvas({model,mode,tier=0,extra,artist}) {
+function Canvas({model,mode,tier=0,extra,artist,kg}) {
   const ref=useRef(null)
   const technique=usePublished('technique')?.value.freestyle
   useLayoutEffect(()=>{
     const head={}
-    const draw=trainingArtist(ref.current,model,mode,tier,product(extra),head,technique)
+    const draw=trainingArtist(ref.current,model,mode,tier,product(extra),head,technique,kg)
     let last={f:mode==='turn'?.45:.29,effort:mode==='pullup'?.24:0}
     draw(last)
     if(artist)artist.current=frame=>{last=frame;draw(frame)}
     if(mode!=='turn')return gamePortrait(model,false,portrait=>{head.current=portrait;draw(last)})
-  },[model,mode,tier,extra,artist,technique])
+  },[model,mode,tier,extra,artist,technique,kg])
   return <canvas aria-hidden="true" ref={ref} />
 }
 function Coin({value}){
@@ -67,18 +69,24 @@ function StationCard({area,center,playingModel,onChoose}){
         <strong>{row.target&&!row.rest?'+'+row.earned+' energi':center.energy?'Använd energi':'Öva fritt'}</strong></div>
       <Meter value={row.target&&!row.rest?row.done*100/row.target:0}/>
       <span>{area.modes.map(id=>exercises[id].title).join(' · ')}</span>
+      {area.id==='strength'&&<strong className="gym-record">{center.bests?.squat?'Mitt PB · '+center.bests.squat.value+' kg × 3':'Sätt ditt första PB i knäböj'}</strong>}
     </div>
   </button>
 }
 
-function Play({model,mode,tier,extra,onComplete}){
+function Stage(props){
+  return ['squat','bench','pullup'].includes(props.mode)?<GymStage {...props} Canvas={Canvas}/>:<Canvas {...props}/>
+}
+
+function Play({model,mode,tier,extra,onComplete,squat,best}){
   const [ready,setReady]=useState(false),[step,setStep]=useState(0),[held,setHeld]=useState(false),[feedback,setFeedback]=useState('')
+  const [lifts,setLifts]=useState([])
   const clock=useRef(null),artist=useRef(null),needle=useRef(null),input=useRef(null),controls=useRef(null)
   const finish=useRef(onComplete)
-  const rules=roundRules(mode,tier,extra)
+  const rules=roundRules(mode,tier,extra,squat)
   useLayoutEffect(()=>{finish.current=onComplete})
   useEffect(()=>{
-    const {count,period,target,hold}=roundRules(mode,tier,extra)
+    const {count,period,target,hold}=rules
     const moves=Array(count).fill(null)
     let id, rep=0, press=null, time=-1400, previous=performance.now(), lastHit=-Infinity, lastShot=0, drawnRep=-1
     const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -90,6 +98,11 @@ function Play({model,mode,tier,extra,onComplete}){
       moves[rep]=value
       lastShot=scoreMoves(rules,moves).scores[rep]
       lastHit=time
+      if(squat?.pb){
+        setLifts(moves.map(move=>move===null?null:!!shotPoints(rules,move)))
+        setFeedback(lastShot?'Godkänt lyft!':value/period<target?'Lite för tidigt':'Lite för sent')
+        return
+      }
       setFeedback(lastShot&&!shotPoints(rules,value)?'Räddad! +50':lastShot?'+'+lastShot+' · '+(lastShot>=85?'Perfekt!':'Bra!'):value/period<target?'Lite för tidigt':'Lite för sent')
     }
     function down(){
@@ -119,7 +132,8 @@ function Play({model,mode,tier,extra,onComplete}){
       }
       const elapsed=time-rep*period,f=elapsed/period
       const phase=!hold?f:press!==null?(time-press)/period:(moves[rep]||0)/period
-      const effort=phase/target*Math.max(0,press===null?1-(time-lastHit)/400:1)
+      const depth=squat?Math.min(1,phase/(target-rules.window)):phase/target
+      const effort=depth*Math.max(0,press===null?1-(time-lastHit)/(squat?570:400):1)
       clock.current.style.transform='scaleX('+(1-f)+')'
       needle.current.style.transform='translateX('+(100*phase)+'cqw)'
       if(!reduced||rep!==drawnRep){
@@ -131,12 +145,16 @@ function Play({model,mode,tier,extra,onComplete}){
     input.current.focus({preventScroll:true})
     id=requestAnimationFrame(frame)
     return ()=>{controls.current=null;cancelAnimationFrame(id);document.removeEventListener('visibilitychange',resume)}
-  },[tier,mode,extra])
+  },[tier,mode,extra,squat])
   return <div className="tc-live">
     <div className="tc-details"><strong>{rules.title} · {step+1} / {rules.count}</strong>
       <b role="status">{!ready?'Gör dig redo…':feedback||(rules.hold?(held?'Släpp i grönt':'Håll in direkt'):'Sikta på grönt')}</b></div>
     <div className="tc-round-time" aria-hidden="true"><i ref={clock}/></div>
-    <Canvas model={model} mode={mode} tier={tier} extra={extra} artist={artist} />
+    <Stage model={model} mode={mode} tier={tier} extra={extra} artist={artist} squat={squat} best={best}/>
+    {squat?.pb&&<div className="gym-lifts">{Array.from({length:rules.count},(_,i)=>
+      <span key={i} data-hit={lifts[i]??(step>i?false:'wait')} aria-current={step===i?'step':undefined}>
+        {lifts[i]?'✓ ':step>i||lifts[i]===false?'× ':''}Lyft {i+1}
+      </span>)}</div>}
     <div className="tc-gauge" aria-hidden="true">
       <span style={{left:(rules.target-rules.window)*100+'%',width:rules.window*200+'%'}}/>
       <i ref={needle}/>
@@ -187,6 +205,7 @@ export default function TrainingCenter({player,playingModel=player.model,showPro
   const [shop,setShop]=useState(initialShop?'swim':null)
   const [fromHome,setFromHome]=useState(initialShop)
   const [game,setGame]=useState(null),[result,setResult]=useState(null)
+  const [loadout,setLoadout]=useState({kg:20,pb:false})
   const [pending,setPending]=useState(false), [error,setError]=useState(null)
   const view=useRef(null),locked=useRef(false)
   const live=game&&!result
@@ -231,7 +250,11 @@ export default function TrainingCenter({player,playingModel=player.model,showPro
   useEffect(()=>{load()},[])
   function choose(s,m=s.modes[0]){
     if(pending)return
-    setShop(null);setFromHome(false);setArea(s);setMode(m);setLimit(center.energyBonus&&!center.earned?25:100)
+    if(s.id==='strength'){
+      const max=squatProgress(center.gainz.squat).max
+      setLoadout({kg:Math.min(max,center.bests.squat?.value||max-5),pb:false})
+    }
+    setShop(null);setFromHome(false);setArea(s);setMode(m);setLimit(s.id==='strength'?5:center.energyBonus&&!center.earned?25:100)
   }
   function leave(){
     if(!guard.current())return
@@ -246,13 +269,19 @@ export default function TrainingCenter({player,playingModel=player.model,showPro
   const row=station&&center?.areas[station.id]
   const tier=row?kitTier(center,station):0
   const extra=area&&center?.extras[mode]
-  const rules=!academy&&mode&&roundRules(mode,tier,extra)
-  const reward=row&&Math.min(limit,center.energy)
+  const squat=mode==='squat'?loadout:null
+  const best=center?.bests?.squat?.value||0
+  const rules=!academy&&mode&&roundRules(mode,tier,extra,squat)
+  const reward=row&&!squat?.pb?Math.min(limit,center.energy):0
   const record=area&&center?.records[mode+'-'+tier]
   const score=area&&center?.gainz[mode]||0
   const areaGainz=result&&stationGainz(center,station)
   const areaUp=result&&level(areaGainz)>level(areaGainz-result.energy-result.bonus)
-  const request=action=>send({action,mode,tier,limit,revision:center.revision})
+  const request=(action,set=squat)=>send({action,mode,tier,limit:set?.pb?0:limit,revision:center.revision,...(set&&{squat:set})})
+  function attempt(set){
+    setLoadout(set)
+    request('round-start',set)
+  }
   const backLabel=game||(shop&&area)?'Övning':
     fromPractice?'Träningsresultat':initialDrill?'Testlopp':area||(academy&&!initialAcademy)||(shop&&!fromHome)?'Träningscenter':'Simhallen'
   return <section className="tc" ref={view} aria-label={academy?'Startakademin':shop?'Simbutiken':'Träningscenter'}>
@@ -297,60 +326,67 @@ export default function TrainingCenter({player,playingModel=player.model,showPro
       </button>
       <div className="tc-foot"><LegendsFaq/><button type="button" onClick={start}>Startträning · 25 m →</button></div>
     </>}
-    {center&&area&&!shop&&!game&&<div className="tc-setup">
+    {center&&area&&!shop&&!game&&<div className={'tc-setup'+(area.id==='strength'?' gym-setup':'')}>
       <div className="tc-preview">
-        <div className="sc-caption">{area.name} · {center.energy} energi</div>
-        <h2>{area.title}</h2>
-        <Canvas model={playingModel} mode={mode} tier={tier} extra={extra}/>
+        <div className="sc-caption">{area.name} · {area.id==='strength'&&player.nickname+' · '}{center.energy} energi</div>
+        <h2>{area.id==='strength'?rules.title:area.title}</h2>
+        <Stage model={playingModel} mode={mode} tier={tier} extra={extra} squat={squat} best={best}/>
         <Skill value={score} mode={mode}/>
       </div>
       <div className="sc-panel tc-kit">
         {area.modes.length>1&&<div className="tc-options" role="group" aria-label="Övning">{area.modes.map(m=>
           <button type="button" key={m} aria-pressed={mode===m} onClick={()=>setMode(m)} disabled={pending}>{exercises[m].title}</button>)}</div>}
+        {squat&&<SquatLoad squat={squat} change={setLoadout} best={best} gainz={score} pending={pending}/>}
         <p>{rules.guide}</p>
-        <div className="tc-info"><b>{Math.round(rules.speed*100)} % tempo</b>
+        {!squat?.pb&&<div className="tc-info"><b>{Math.round(rules.speed*100)} % tempo</b>
           {rules.bonus>0?' · Upp till +'+rules.bonus+' % Gainz':' · Grundbelöning'}
           {record>0&&<div>Rekord · {record} / {rules.count*100}</div>}
-        </div>
-        {center.energy>0&&<div className="tc-options tc-spend" role="group" aria-label="Energi per omgång">
+        </div>}
+        {center.energy>0&&!squat?.pb&&<div className="tc-options tc-spend" role="group" aria-label="Energi per omgång">
           {roundLimits(center.energy).map(n=>
             <button type="button" key={n} disabled={pending} onClick={()=>setLimit(n)}
               aria-pressed={reward===Math.min(n,center.energy)}>{n?Math.min(n,center.energy)+' energi':'Öva fritt'}</button>)}
         </div>}
         <button type="button" className="sc-primary" disabled={pending} onClick={()=>request('round-start')}>
-          {pending?'Förbereder…':reward?'Spela · '+reward+' energi →':'Spela fritt →'}</button>
-        {!reward&&<small>Du kan slå rekord i fritt spel. Energi och Gainz påverkas inte.</small>}
-        <div className="gear-equipped-grid">
+          {pending?'Förbereder…':squat?.pb?(squat.kg>best?'Starta PB-försök':'Öva på tre lyft')+' · '+squat.kg+' kg →':reward?'Spela · '+reward+' energi →':'Spela fritt →'}</button>
+        {squat?.pb?<small>Gratis · Ingen energi, XP eller Gainz. Utrustningen ger ingen hjälp. Vikterna gäller bara din avatar.</small>:
+          !reward&&<small>Du kan slå rekord i fritt spel. Energi och Gainz påverkas inte.</small>}
+        {!squat?.pb&&<div className="gear-equipped-grid">
           <LoadoutButton item={product(area.id+'-'+tier)} label={equipmentName(area,tier,mode)} disabled={pending} onClick={()=>setShop(area.id)}/>
           <LoadoutButton item={product(extra)} disabled={pending} onClick={()=>setShop(product(extra)?.icon||families.find(f=>f.mode===mode).key)}/>
-        </div>
+        </div>}
       </div>
     </div>}
     {live&&!pending&&!error&&(academy?
       <AcademyPlay model={playingModel} mode={mode} id={game} center={center} onComplete={complete}/>:
-      <Play model={playingModel} mode={mode} tier={tier} extra={extra} onComplete={complete}/>)}
+      <Play model={playingModel} mode={mode} tier={tier} extra={extra} onComplete={complete} squat={squat} best={best}/>)}
     {live&&pending&&<p role="status">Sparar din omgång…</p>}
     {result?.energy>0 && showProgress && <button type="button" className="lp-reward" disabled={pending} onClick={showProgress}>
       +{gameXp(result.energy).toLocaleString('sv-SE',{maximumFractionDigits:1})} XP · Min utveckling →
     </button>}
     {result&&academy&&<AcademyResult mode={mode} result={result} center={center} energy={reward} pending={pending}
       again={()=>request('round-start')} back={leave} showPractice={showPractice}/>}
-    {result&&!academy&&<div className="sc-panel tc-result" role="status">
-      <Sprite model={player.model} crop={face}/>
-      <div className="sc-caption">{result.record?'Nytt rekord!':rules.title}</div>
+    {result&&!academy&&<div className={'sc-panel tc-result'+(result.squat?.pb&&result.record?' gym-win':'')} role="status">
+      <Sprite model={area.id==='strength'?{...player.model,cap:0,goggles:0}:player.model} crop={face}/>
+      {result.squat?.pb?<><div className="sc-caption">{result.record?'Nytt personbästa!':'PB-försök · Knäböj'}</div>
+        <h2>{result.squat.kg} kg × {result.hits}</h2></>:<>
+      <div className="sc-caption">{result.record?(squat?'Nytt poängrekord!':'Nytt rekord!'):rules.title}{squat&&' · '+squat.kg+' kg'}</div>
       <h2>{result.energy?'+'+(result.energy+result.bonus)+' Gainz':result.score+' poäng'}</h2>
       <p>{result.hits} av {rules.count} träffar{result.energy>0&&' · '+result.score+' poäng'}</p>
       <p>{result.energy?result.energy+' från träningen'+(result.bonus?' · +'+result.bonus+' från utrustningen':''):result.saved?'Ingen energi använd':'Fritt spel · ingen energi använd'}</p>
       {result.saves>0&&<small>{product(extra)?.name} räddade {result.saves} försök · +{result.saves*50} spelpoäng</small>}
       {result.saved>0&&<small>Du har kvar {result.saved} energi från överhoppade försök.</small>}
       {level(score)>level(score-result.energy-result.bonus)&&<b>Ny nivå i {rules.skill.toLowerCase()}!</b>}
+      </>}
+      {result.squat&&<SquatResult result={result} best={best} gainz={score} pending={pending} onAttempt={attempt}/>}
       <Skill value={score} mode={mode}/>
       {areaUp&&<button type="button" className="gear-level-up" disabled={pending}
         onClick={()=>{setResult(null);setGame(null);setShop(area.id)}}>
         {area.name} · nivå {level(areaGainz)}! Se Simbutiken →
       </button>}
-      <button type="button" className="sc-primary" disabled={pending} onClick={()=>request('round-start')}>
-        {reward?'Spela igen · '+reward+' energi':'Spela igen fritt'}</button>
+      {result.squat?.pb?<button type="button" className="sc-primary" disabled={pending} onClick={()=>{setLoadout({...squat,pb:false});leave()}}>Till knäböj →</button>:
+        <button type="button" className="sc-primary" disabled={pending} onClick={()=>request('round-start')}>
+          {reward?'Spela igen · '+reward+' energi':'Spela igen fritt'}</button>}
       <button type="button" disabled={pending} onClick={load}>Till träningscentret →</button>
     </div>}
   </section>

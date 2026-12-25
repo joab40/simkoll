@@ -9,7 +9,7 @@ import { sceneScale } from './resolution.js'
 
 // Render scenery and the player's portrait once per station. The moving parts
 // use joint coordinates so the feet, hands, bar and rope stay in contact.
-export function trainingArtist(canvas,model,mode,tier,accessory,portrait={},technique) {
+export function trainingArtist(canvas,model,mode,tier,accessory,portrait={},technique,kg=25) {
   const look=athleteLook(model)
   const {arms,hands,belly,thighs}=look.parts
   const armRadii=[9*arms,6*arms,4*arms]
@@ -61,8 +61,9 @@ export function trainingArtist(canvas,model,mode,tier,accessory,portrait={},tech
     line(ink,10,x-half,y,x+half,y)
     line(light,6,x-half,y,x+half,y)
     line(white,1.8,x-half,y-2,x+half,y-2)
-    for(const s of [-1,1]) for(let j=0;j<2;j++){
-      const radius=25-j*5,b=x+s*(half-27+j*13)
+    const plates=Math.ceil((kg-15)/50)
+    for(const s of [-1,1]) for(let j=0;j<plates;j++){
+      const radius=16+Math.min(50,kg-15-j*50)*.29,b=x+s*(half-28+j*13)
       box(ink,b-8,y-radius,16,radius*2)
       box(j?'#164979':'#225586',b-6,y-radius+2,12,radius*2-4)
       box(j?light:accent,b-6,y-radius+3,4,radius*2-6)

@@ -19,12 +19,17 @@ function timeline(p,pool,count,strokes){
   return {...p,pool,strokes,marks,z:laneZ(p.lane,count),split:marks[0],finish:p.total/100,
     reaction:p.reactions[0]/100}
 }
-function swimmer(p,pool,count,strokes){
+export function athleteShape(p){
   const {avatar}=p.model
   const breadth=(p.growth?.width??1)/(p.growth?.height??1)
   const size=1+((p.model.size??2)-2)*.034+(p.model.build===3?.025:0)+((p.growth?.height??1)-1)*.52
   const width=characterTraits(avatar).breadth*[1,1.02,.985,.975][p.model.build]*breadth
   const shoulder=.196*width*(1+.07*(p.build?.shoulders??0))
+  return {avatar,size,width,shoulder}
+}
+
+function swimmer(p,pool,count,strokes){
+  const {avatar,size,width,shoulder}=athleteShape(p)
   const tempo=p.tempo??Math.max(.7,Math.min(1.12,.93*pool*strokes.length*60/p.total+.02*(p.lane%3)))
   const meters=pool*strokes.length
   // Individual medley contains four equal sections. Relay lanes have

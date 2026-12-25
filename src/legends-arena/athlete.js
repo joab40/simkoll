@@ -360,7 +360,7 @@ export function makeAthlete(scene,p,mobile=false){
   const shorts=fabric(kit.shorts,kit)
   const accent=material(kit.trim)
   const torso=group(scene),legs=group(scene)
-  const top=onePiece?fabric(kit.shirt,kit,true):raceSkin(palette,
+  const top=onePiece||p.gym?fabric(kit.shirt,kit,true):raceSkin(palette,
     texture(mobile?192:320,mobile?288:480,(c,w,h)=>paintTrunk(c,w,h,palette)))
   profile(torso,top,[[-.09,.07,.092],[-.033,.116,.16],[.05,.119,.162],[.128,.107,.144],
     [.205,.099,.134],[.278,.113,.149],[.363,.128,.173],[.432,.139,.191],[.5,.131,.205],
@@ -378,7 +378,7 @@ export function makeAthlete(scene,p,mobile=false){
   const neck=raceSkin(palette,texture(128,96,(c,w,h)=>paintNeck(c,w,h,palette)))
   profile(torso,neck,[[.612,.067,.078],[.642,.066,.071],[.68,.062,.059],[.72,.062,.059],[.765,.037,.04]],
     null,(uv,i,v,c)=>uv.setXY(i,1-Math.acos(c)/pi,(v.x-.612)/.153))
-  if(onePiece){
+  if(onePiece||p.gym){
     profile(torso,accent,[[.611,.079,.13*size],[.623,.073,.097*size]])
   }
   profile(torso,shorts,[[-.101,.065,.114],[-.049,.132,.178],[.01,.131,.173],[.09,.12,.158],[.119,.114,.152]])
@@ -394,7 +394,12 @@ export function makeAthlete(scene,p,mobile=false){
     const suit=limb(legs,shorts,suitRows,thigh,segments)
     const stripe=limb(legs,accent,[[.733,.087],[.769,.084]],thigh,segments)
     const {palm,curl}=makeHand(torso,side,skin,nail,ellipsoid,mobile)
-    const toe=foot(legs,skin)
+    const toe=foot(legs,p.gym?material(p.gym.shoes):skin)
+    if(p.gym){
+      profile(toe,material('#eef8ff'),[[-.069,.004,.018],[-.056,.014,.036],[.005,.014,.044],[.133,.012,.05],[.172,.01,.045],[.185,.004,.024]].map(row=>[...row,-.052]))
+      for(const s of [-1,1])curve(toe,accent,.007,[[-.032,-.01,s*.035],[.015,-.027,s*.035],[.087,-.01,s*.045]])
+      for(const dx of [.025,.05,.075])curve(toe,accent,.004,[[dx,.012,-.038],[dx,.048-dx*.18,0],[dx,.012,.038]])
+    }
     // Keep the fingertips on the wall at exactly the recorded finish.
     palm.scale.setScalar(parts.hands)
     const palmOrigin=vec()
@@ -402,7 +407,7 @@ export function makeAthlete(scene,p,mobile=false){
     curve(seam,accent,.005,[[0,0,side*.1*thigh],[.106,-.027,side*.109*thigh],[.25,.004,side*.1*thigh],[.337,.012,side*.083*thigh]])
     return ({arm,leg},m,level)=>{
       const {shoulder,elbow,wrist,hand}=arm
-      palmOrigin.copy(wrist).addScaledVector(hand,.19*(1-parts.hands))
+      palmOrigin.copy(wrist).addScaledVector(hand,(p.gym?.1:.19)*(1-parts.hands))
       moveArm(shoulder,elbow,palmOrigin,Z)
       palm.position.copy(palmOrigin)
       const twist=arm.twist+curl(m,level)

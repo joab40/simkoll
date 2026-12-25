@@ -91,7 +91,7 @@ const strokes={
 }
 
 // Analytic two-link IK keeps hands and feet planted on the block and the wall.
-function bend(origin,target,pole,a,b){
+export function bend(origin,target,pole,a,b){
   const axis=target.clone().sub(origin)
   const d=Math.min(a+b-.00001,Math.max(.05,axis.length()))
   axis.normalize()

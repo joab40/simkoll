@@ -1,0 +1,74 @@
+.gym-stage {
+  width:100%; aspect-ratio:1.36; position:relative; isolation:isolate; overflow:hidden;
+  background:#061932; border-radius:20px; border:1px solid #469bc7; box-shadow:0 12px 30px #0005;
+}
+.tc .gym-stage canvas {
+  position:absolute; inset:0; width:100%; height:100%; object-fit:cover; border:0;
+  border-radius:0; box-shadow:none; max-height:none;
+}
+.gym-stage .gym-gl {visibility:hidden}
+.gym-stage .gym-gl[data-ready] {visibility:visible}
+.tc-live .gym-stage { aspect-ratio:1.62; max-height:50dvh }
+.gym-hud {
+  position:absolute; inset:0; display:flex; align-items:flex-start; justify-content:space-between;
+  padding:clamp(8px,1.6cqw,18px); pointer-events:none; background:linear-gradient(#04122b77,transparent 23%);
+}
+.gym-hud>* { display:flex; align-items:center; gap:6px; padding:6px 11px; background:#051932e8; border:1px solid #327498; border-radius:11px }
+.gym-hud strong { color:var(--cyan); font-size:clamp(16px,2.4cqw,26px); letter-spacing:-.03em }
+.gym-hud span { color:var(--gold); font-weight:800; font-size:clamp(12px,1.6cqw,16px) }
+:is(.gym-hud,.gym-tabs,.gym-outcome,.gym-chase) svg { width:1.18em; height:1.18em; flex-shrink:0; color:var(--gold) }
+.gym-tabs { display:grid; grid-template-columns:1fr 1.15fr; gap:6px; border-top:1px solid #306289; padding-top:12px }
+.tc .gym-tabs button { font-size:15px; padding:9px 5px; gap:6px; flex-wrap:wrap }
+.tc .gym-tabs button:nth-child(2)[aria-pressed=true] { color:#ffe895; border-color:#ffce41; background:linear-gradient(130deg,#704213,#392d31); box-shadow:inset 0 0 0 1px #ffce41 }
+.tc .gym-tabs button small { font-size:12px; font-weight:600 }
+.gym-weight {
+  display:flex; justify-content:space-between; align-items:center; text-align:center;
+  padding:12px 18px; border:1px solid #276388; border-radius:16px;
+  background:radial-gradient(ellipse at 50% 140%,#145e7e,transparent 80%),#051933;
+}
+.gym-weight>div { display:grid }
+.gym-weight strong { font-size:clamp(29px,4cqw,42px); letter-spacing:-.06em; line-height:1; font-variant-numeric:tabular-nums }
+.gym-weight strong span { color:var(--cyan); font-size:.65em; letter-spacing:-.04em }
+.gym-weight small { margin-top:3px }
+.tc .gym-weight button { border-radius:50%; font-size:25px; padding:0; width:46px; height:46px; min-height:46px; color:var(--cyan) }
+.tc .gym-weight button:disabled { opacity:.4 }
+.gym-target { font-size:14px; color:var(--pale); text-align:center }
+.gym-target b,.gym-outcome b { color:#74ffdc }
+.gym-chase,.gym-outcome { display:grid; gap:10px; text-align:center }
+.gym-chase b,.gym-outcome>span { display:flex; align-items:center; gap:6px; justify-content:center; color:var(--gold) }
+.gym-chase { color:var(--pale); font-size:14px }
+.gym-lifts { display:flex; gap:7px; justify-content:center }
+.gym-lifts span { font-size:14px; font-weight:800; background:#361e38; color:#ffbfa8; padding:8px 11px; border:1px solid #9b6053; border-radius:12px }
+.gym-lifts [data-hit=true] { background:#093e48; color:#7fffd7; border-color:#30bbad }
+.gym-lifts [data-hit=wait] { background:#061932; color:var(--pale); border-color:#35618d }
+.gym-lifts [aria-current=step] { box-shadow:0 0 0 2px var(--cyan) }
+.gym-record { color:var(--gold); font-size:13px }
+.tc .gym-win {
+  border-color:var(--gold); background:radial-gradient(ellipse at top,#77612866,transparent 42%),linear-gradient(145deg,#10395b,#031832);
+  box-shadow:0 0 44px #ffc84427,inset 0 0 33px #ffcb341a;
+}
+.tc .gym-win canvas { border-color:#ffe69a; box-shadow:0 0 0 5px #ffcf5033,0 0 36px #fed74588 }
+.tc .gym-win h2 { font-size:clamp(42px,6cqw,64px); letter-spacing:-.045em }
+@media (prefers-reduced-motion:no-preference) {
+  .gym-win h2 { animation:gym-burst .7s ease-out both }
+  @keyframes gym-burst { 0% { transform:scale(.7); opacity:0 } 55% { transform:scale(1.09); text-shadow:0 0 21px #ffe875aa } }
+}
+@container career (max-width:820px) {
+  .gym-stage { aspect-ratio:1.55 }
+  .tc .gym-setup .tc-preview { display:grid; grid-template-columns:minmax(0,1fr); gap:8px; padding:0; border:0; background:none }
+  .gym-setup .tc-preview .sc-caption { padding:0 }
+  .gym-setup .tc-preview .tc-skill { padding-bottom:0 }
+  .gym-setup .tc-preview h2 { display:none }
+  .gym-setup .tc-kit .tc-options button { min-height:40px }
+  .gym-setup .gym-tabs { padding-top:8px }
+  .gym-setup .gym-tabs button { font-size:13px }
+  .tc .gym-setup .gym-tabs button small { display:none }
+  .gym-setup .gym-weight { padding:7px 12px }
+  .gym-setup .gym-target { font-size:13px }
+}
+@media (max-height:560px) {
+  .tc-live .gym-lifts { display:none }
+  @container career (min-width:440px) {
+    .tc-live .gym-stage {grid-area:1/1/6/2; aspect-ratio:auto; height:calc(100dvh - 138px); max-height:none}
+  }
+}

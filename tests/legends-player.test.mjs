@@ -347,6 +347,26 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
   assert.deepEqual((await call(remove)).data.center.extras,{})
   assert.equal((await call({...remove,remove:false,revision:5})).data.center.coins,870)
   assert.equal((await call({action:'center'})).data.center.extras.squat,'shoes-1')
+  await t.test('a gym PB is private, can be attempted at zero energy and survives a reload',async()=>{
+    const account=structuredClone(rows.get(a))
+    try{
+      const start={action:'round-start',mode:'squat',tier:0,limit:0,revision:account.training_revision,squat:{kg:25,pb:true}}
+      assert.equal((await call(start,b)).code,403)
+      assert.equal((await call({...start,squat:{kg:35,pb:true}})).code,400)
+      const {roundId}= (await call(start)).data
+      const end={action:'round-end',roundId,revision:start.revision+1,moves:[1540,1540,1540]}
+      assert.equal((await call(end)).code,400)
+      rows.get(a).training_state.round.start-=9000
+      const saved=await call(end)
+      assert.equal(saved.data.result.record,true)
+      assert.deepEqual((await call(end)).data.result,saved.data.result)
+      const {center}= (await call({action:'center'})).data
+      assert.equal(center.bests.squat.value,25)
+      assert.equal(center.energy,0)
+      assert.deepEqual(center.gainz,account.training_state.gainz)
+      assert.deepEqual(center.records,account.training_state.records)
+    }finally{rows.set(a,account)}
+  })
   await t.test('test swims are career-private, server timed and saved once even with two devices',async()=>{
     const account=structuredClone(rows.get(a))
     const open={action:'trial-open'}
