@@ -19,7 +19,7 @@ export function groupProgress(entries) {
     summary.active += Number(attempts>0)
     summary.attempts += attempts
     summary.bests += bests
-    const trends = Object.entries(results).map(([key,series])=>practiceTrend(key,series))
+    const trends = Object.entries(results).filter(([key])=>key!=='previousFifteen').map(([key,series])=>practiceTrend(key,series))
     summary.improved += Number(trends.some(t=>t.status==='up'))
     summary.comparable += Number(trends.some(t=>t.change!=null))
   }

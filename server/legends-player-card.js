@@ -20,7 +20,7 @@ export function sharedPractice(state, week = practiceWeek()){
   for(const [key, {recent,count,best}] of Object.entries(practiceView(state))){
     if(!Number.isSafeInteger(best)||!Number.isSafeInteger(count)||!Array.isArray(recent))continue
     const points = recent.slice(0,practiceWindow).filter(p=>Array.isArray(p)&&Number.isSafeInteger(p[0])&&Number.isSafeInteger(p[1]))
-      .map(([time,value,source])=>key==='reaction'&&['launch','fifteen'].includes(source)?[time,value,source]:[time,value])
+      .map(([time,value,source])=>['reaction','block'].includes(key)&&['launch','fifteen'].includes(source)?[time,value,source]:[time,value])
     results[key]={best,count,recent:points}
   }
   const saved=state.practice?.weekly

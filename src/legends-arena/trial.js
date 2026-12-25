@@ -29,6 +29,7 @@ export function trialClip(item,row,ghost,pool){
   for(const [i,tap] of taps.entries()){
     if(tap!=null)chapters.push([at+tap/1000,i?'PB-tryck':'Ditt tryck'])
   }
+  if(!turn)chapters.push([row.reactions[0]/100,'Fötterna släpper'])
   chapters.push([at+(turn?1.1:2.1),turn?'Frånskjut':'Glid'])
   const offset=turn&&ghost?mark(ghost,index)-at:0
   return {kind,index,at,offset,taps,from,to:at+3.1,speed:.5,label:turn?'Vändning '+index*pool+' m':'Start',

@@ -73,6 +73,7 @@ export function Academy({model,center,mode,choose,limit,setLimit,tier,pending,pl
     </div>
     <details className="sa-skills">
       <summary>Så påverkar din träning starten</summary>
+      <p>Trycktid är tiden från signalen till ditt tryck. Reaktionstiden räknas från samma signal tills avatarens fötter lämnar pallen. Startteknik, spänst och träning på 15 m kan förkorta tiden på pallen.</p>
       <p>Spänst, explosivitet och benstyrka ger ett kraftigare frånskjut. Startteknik gör det lättare att träffa rätt vinkel. Bålstyrka och streamline hjälper dig att behålla farten. Övergång ger en snabbare första simning på 15 m.</p>
       <div>{effects.map(([id,skill,exercise])=><div key={id}><b>{skill}</b> · nivå {level(center.gainz[id]||0)}<small>{exercise}</small></div>)}</div>
       <p>Glidmästaren börjar alltid med samma fart. Längst effektivt glid vinner. Om du håller kvar för länge tappar du fart och får ett kortare resultat.</p>
@@ -85,6 +86,7 @@ function promptFor(stage,mode){
     case 'ready':return ['Håll in för att glida','Håll kvar tills markören når grönt.']
     case 'wait':return ['Vänta på signalen…','På era platser']
     case 'signal':return ['Hoppa!','Nu!']
+    case 'drive':return ['Frånskjut','Gör dig redo att välja vinkel.']
     case 'aim':return mode==='launch'?['Tryck i grönt','Tajma ingången i vattnet']:['Håll in vid grönt','Håll kvar tills du är i vattnet.']
     case 'dive':return mode==='launch'?['Ingång','Se hur du träffar vattnet.']:['Håll kvar','Snart börjar glidet.']
     case 'land':return ['Glid','Bra jobbat!']
@@ -148,8 +150,10 @@ function advice(mode,run){
 export function AcademyResult({mode,result,center,pending,again,back,energy,showPractice}){
   const {run,record,score,previous,bonus}=result
   const {launch,replay}=run
+  const hasBlock=launch?.block!=null
+  const metric=mode==='launch'?(hasBlock?'block':'reaction'):mode
   const stats=[
-    ...(launch?[['Reaktion',decimal(launch.reaction/1000,3)+' s'],['Flyglängd',decimal(launch.flight)+' m'],
+    ...(launch?[['Fart vid ingång',decimal(launch.speed)+' m/s'],['Flyglängd',decimal(launch.flight)+' m'],
       ['Ingång',Math.round(launch.angle)+'° · '+(launch.clean?'Perfekt':launch.offset<0?'Flack':'Brant')]]:[]),
     ...(mode!=='launch'?[['Streamline',run.streamline+' %'],['Glid',decimal(replay.glide)+' m'],
       ['Släpp',run.cleanRelease?'Perfekt':run.delta<0?'Tidigt':'Sent']]:[]),
@@ -159,11 +163,18 @@ export function AcademyResult({mode,result,center,pending,again,back,energy,show
     <h2 role="status">{valueLabel(mode,score)}</h2>
     <p>{mode==='glide'?'Effektivt glid':mode==='launch'?'Startpoäng':'Tid till 15 meter'}
       {previous!=null&&' · '+(record?'Tidigare bäst':'Bäst')+' '+valueLabel(mode,previous)}</p>
+    {launch&&<div className="sa-start-clock">
+      <span>Trycktid <b>{decimal(launch.reaction/1000,3)} s</b>Du trycker</span>
+      {hasBlock&&<>
+        <span aria-hidden="true">→</span>
+        <span>Reaktionstid <b>{decimal(launch.block/100)} s</b>Avataren lämnar pallen</span>
+      </>}
+    </div>}
     <div className="sa-stats">{stats.map(([name,value])=><div key={name}><small>{name}</small><b>{value}</b></div>)}</div>
     <p className="sa-tip">{advice(mode,run)}</p>
     <strong>{result.energy?'+'+(result.energy+bonus)+' Gainz · '+drills[mode].skill+' · Nivå '+level(center.gainz[mode]):'Fritt spel · Ingen energi använd'}</strong>
     <button type="button" className="sc-primary" disabled={pending} onClick={again}>{energy?'Igen · '+energy+' energi':'Spela igen fritt'}</button>
-    {showPractice&&<button type="button" disabled={pending} onClick={()=>showPractice({metric:mode==='launch'?'reaction':mode})}>
+    {showPractice&&<button type="button" disabled={pending} onClick={()=>showPractice({metric})}>
       Min resultatutveckling →</button>}
     <button type="button" className="sc-quiet" disabled={pending} onClick={back}>Välj övning →</button>
   </div>

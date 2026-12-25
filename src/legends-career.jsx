@@ -489,7 +489,7 @@ export default function LegendsCareer({ accountId, initialDay, initialMeet, init
     go('records',{practice})
   }
   function trainPractice(practice) {
-    const mode=practice.metric==='reaction'?'launch':practice.metric
+    const mode=['block','reaction'].includes(practice.metric)?'launch':practice.metric
     go(mode==='sprint'?'start':'academy',{mode,fromPractice:practice})
   }
 

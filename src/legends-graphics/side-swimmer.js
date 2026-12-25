@@ -12,7 +12,7 @@ const ink='#06132d'
 
 // Pose is expressed at the hip. Extension straightens the legs first, then
 // brings the arms past the head. All segments keep their lengths in flight.
-export function drawSideSwimmer(c,model,{x,y,angle,extension=1,stroke=0,beat=0},portrait,look=athleteLook(model),settings=standardTechnique) {
+export function drawSideSwimmer(c,model,{x,y,angle,extension=1,stroke=0,beat=0,drive=0},portrait,look=athleteLook(model),settings=standardTechnique) {
   const {body,onePiece}=look
   const suit=onePiece?gameFabric(model):body, shorts=gameFabric(model,'shorts'), locks=hair[model.hairColor]
   const [dark,mid,bright]=suit
@@ -95,8 +95,8 @@ export function drawSideSwimmer(c,model,{x,y,angle,extension=1,stroke=0,beat=0},
     const cycle=Math.max(0,beat-(side<0?Math.PI:0))
     const pull=Math.sin(cycle)
     const upper=cycle*180/Math.PI-23*pull*settings.reach/100
-    const elbow=end(shoulder,mix(86,side*2,extension)+stroke*upper,33)
-    const forearm=mix(111,side,extension)+stroke*(upper+Math.abs(pull)*47*settings.elbow/100)
+    const elbow=end(shoulder,mix(86,side*2,extension)+stroke*upper+drive*19,33)
+    const forearm=mix(111,side,extension)+stroke*(upper+Math.abs(pull)*47*settings.elbow/100)+drive*12
     const wrist=end(elbow,forearm,29)
     const colors=side<0?[shade,shade,tone]:body
     drawLimb(c,shoulder,elbow,wrist,[6.7*arms,4.6*arms,2.7*arms],colors)
@@ -112,13 +112,18 @@ export function drawSideSwimmer(c,model,{x,y,angle,extension=1,stroke=0,beat=0},
   // From feet on the block to fingertips on the measured entry line.
   scaleAt(c,129*extension,78*(1-extension),{width:height,height:width})
   c.lineCap=c.lineJoin='round'
-  leg(-1);arm(-1)
+  // Load the shoulders and arms while both feet stay on the block.
+  leg(-1)
+  if(drive)c.rotate(drive*5*rad)
+  arm(-1)
   paint(shade,'M49 -7L73 -8L73 8L49 10Z',1)
   paint(dark,`M-8 -10C13 -10 26 -18 48 -14Q63 -14 59 3Q58 13 42 13Q18 ${12+21*(belly-1)} -5 11Q-17 1 -8 -10Z`,1.8)
   paint(mid,'M-9 -7Q27 -10 33 -13L54 -12Q63 0 41 2L13 0Z')
   paint(bright,'M1 -7L27 -12L46 -13L21 -9Z')
   if(onePiece)paint(trim,'M2 -6L26 0L50 -8L28 3Z')
+  if(drive)c.rotate(-drive*5*rad)
   leg(1)
+  if(drive)c.rotate(drive*5*rad)
   face();arm(1)
   if(onePiece)oval(mid,53,0,7.8,6)
   c.restore()

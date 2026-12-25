@@ -1,6 +1,6 @@
 import { Vector3,Quaternion } from 'three'
 import { bodyWave, spineOffset } from './body-wave.js'
-import { motion,ramp,mix,track,footRelease,openTurnRelease } from './race.js'
+import { motion,ramp,mix,track,footRelease,backRelease,openTurnRelease } from './race.js'
 
 export const vec=(x=0,y=0,z=0)=>new Vector3(x,y,z)
 const X=vec(1),Y=vec(0,1),Z=vec(0,0,1)
@@ -397,7 +397,7 @@ function leg(m,side,hip,wave){
     const close=m.swim+m.dolphin
     ankle.sub(knee).applyAxisAngle(Y,-side*.092*close).add(knee)
   }
-  const plant=m.backStart?1-ramp(m.launch,.226,.48):1-ramp(m.launch,side>0?footRelease:.016,side>0?.41:.308)
+  const plant=m.backStart?1-ramp(m.launch,backRelease,.48):1-ramp(m.launch,side>0?footRelease:.016,side>0?.41:.308)
   if(m.backStart&&plant>0){
     const angle=pelvicPitch(m)
     const target=vec(.053-m.x,-.32-m.y,-side*.12).applyAxisAngle(Z,-angle).applyAxisAngle(X,pi)
@@ -406,14 +406,20 @@ function leg(m,side,hip,wave){
     dir(foot,vec(.03,-1,0).applyAxisAngle(Z,angle),plant)
   }else if(plant>0){
     const raised=m.set*(side<0?1:0)
-    const target=vec(mix(-.127,-.58,raised)-m.distance,.826+raised*.118-m.y,side*.125)
+    // Both the block and the foot angle are fixed in pool coordinates
+    // even while the pelvis is rotating through the push.
+    const pitch=pelvicPitch(m)
+    // Let the toes clear the front lip before pointing the foot in flight.
+    const lift=side>0?.11*ramp(m.launch,footRelease,.204)*(1-ramp(m.launch,.204,.33)):0
+    const target=vec(mix(-.127,-.58,raised)-m.distance,.809+raised*.135+lift-m.y,side*.125)
+      .applyAxisAngle(Z,-pitch)
     const angle=Math.atan2(-target.y,-target.x)*plant
-    const length=mix(.896,target.clone().sub(hip).length(),plant)
+    const length=mix(.896,Math.hypot(target.x,target.y),plant)
     const release=hip.clone().add(polar(-length,angle))
     release.z=target.z*plant+hip.z*(1-plant)
     const [k,f]=bend(hip,release,vec(Math.sin(angle),-Math.cos(angle),side*.1),.456,.44)
     knee.copy(k);ankle.copy(f)
-    foot.copy(polar(1,mix(-.36,-pi+calf+.09,1-plant)))
+    foot.copy(polar(1,mix(-.36-pitch,-pi+calf+.09,1-plant)))
   }
   // The soles of the feet stay on the timing pad until leg extension.
   const contact=ramp(m.flip,-.27,-.015)*(1-ramp(m.flip,.147,.286))
@@ -493,6 +499,6 @@ export function skeleton(p,t){
   // reaching hand then stay planted even on XS and XL swimmers.
   const scale=p.size
   center.x+=(scale-1)*m.dir*(m.distance*(1-ramp(m.distance,1.4,4))-m.gap*(1-ramp(m.gap,1.4,4)))
-  center.y+=(scale-1)*(m.y-(m.backStart?0:.74))*(1-ramp(m.launch,m.backStart?.226:.16,.78))
+  center.y+=(scale-1)*(m.y-(m.backStart?0:.74))*(1-ramp(m.launch,m.backStart?backRelease:.16,.78))
   return {m,center,trunk,lower,head,headRotation,limbs,scale,wave}
 }

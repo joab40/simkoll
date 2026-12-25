@@ -530,9 +530,11 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
     const priv=await card(null,assistant,{pb:'true'})
     assert.equal((await card(null,assistant,{practice:'true'})).code,403)
     row.club_practice=true
-    row.training_state.practice={series:{reaction:{recent:[[1800000000,221,'launch','secret']],count:1,best:221},hidden:{best:10}},receipts:['secret']}
+    row.training_state.practice={series:{reaction:{recent:[[1800000000,221,'launch','secret']],count:1,best:221},
+      block:{recent:[[1800000000,75,'launch','secret']],count:1,best:75},hidden:{best:10}},receipts:['secret']}
     const practice=await card(null,assistant,{practice:'true'})
-    assert.deepEqual(practice.data.practice.results,{reaction:{recent:[[1800000000,221,'launch']],count:1,best:221}})
+    assert.deepEqual(practice.data.practice.results,{reaction:{recent:[[1800000000,221,'launch']],count:1,best:221},
+      block:{recent:[[1800000000,75,'launch']],count:1,best:75}})
     assert.equal(practice.data.tests,undefined)
     assert.doesNotMatch(JSON.stringify(practice.data),/secret|training_state|receipts|card|hidden|gameId/)
     assert.equal((await card(null,assistant,{practice:'true',member:b})).code,403)
@@ -654,7 +656,8 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
       assert.equal((await call({...finish,attempt:slower})).code,200)
       assert.equal((await call(finish)).code,200)
       const {practice}=(await call(open)).data
-      assert.deepEqual(Object.keys(practice).sort(),['fifteen','reaction','sprint-butterfly-normal'])
+      assert.deepEqual(Object.keys(practice).sort(),['block','fifteen','reaction','sprint-butterfly-normal'])
+      assert.equal(practice.block.best,77)
       assert.equal(practice.fifteen.best,savedRace.result.score)
       assert.equal(practice.reaction.best,235)
       const solo=practice['sprint-butterfly-normal']

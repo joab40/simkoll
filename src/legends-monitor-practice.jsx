@@ -2,12 +2,13 @@ import React from 'react'
 import { practiceWeek, sprintKey, sprintStrokes } from '../shared/legends-practice.js'
 import { groupProgress, practiceTrend } from '../shared/legends-monitor-practice.js'
 import { strokeName } from '../shared/legends-player.js'
+import { neutralStart, startTapEffect } from '../shared/legends-start.js'
 import { Dashboard, value } from './legends-practice.jsx'
 import { Illustration } from './legends-illustration.jsx'
 import './legends-trials.css'
 import './legends-monitor-practice.css'
 
-const columns = { reaction:'Reaktion', fifteen:'15 m start', sprint:'25 m', glide:'Glidlängd' }
+const columns = { block:'Reaktionstid', fifteen:'15 m start', sprint:'25 m', glide:'Glidlängd' }
 const labels = { up:'Framsteg', steady:'Stabilt', review:'Följ upp', waiting:'Fler försök behövs' }
 const arrows = { up:'↗', steady:'≈', review:'↘', waiting:'·' }
 const stamp = new Intl.DateTimeFormat('sv-SE',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Stockholm'})
@@ -40,6 +41,10 @@ export function demoProgress(people) {
         best=next
       }
       results[key]={count:n,best,recent}
+      if(key==='reaction'){
+        const times=recent.map(([time,ms])=>[time,neutralStart(.5)+startTapEffect(ms),'launch'])
+        results.block={count:n,best:Math.min(...times.map(p=>p[1])),recent:times}
+      }
     })
     return {...p,sharesPractice:true,training:{week,results,attempts,bests}}
   })
@@ -100,7 +105,7 @@ function Overview({people,names,open,sprint,chooseSprint}){
           inspect={()=>open(p,{metric,stroke,calm})}/>)}
       </div>)}
     </div>
-    <p>Veckan börjar på måndag, svensk tid. Veckoräknaren startar med den nya versionen. Första försöket sätter utgångsvärdet. En start på 15 m räknas en gång även om två resultat förbättras. Förbättrat snitt gäller minst en kurva, även över veckogränser.</p>
+    <p>Reaktionstiden går från signalen tills avataren lämnar pallen. Öppna simmarens kurvor för att se trycktiden. Veckan börjar på måndag, svensk tid. Första försöket sätter utgångsvärdet. En start på 15 m räknas en gång även om flera resultat förbättras. Förbättrat snitt gäller minst en kurva, även över veckogränser.</p>
   </>
 }
 

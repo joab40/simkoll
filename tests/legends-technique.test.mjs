@@ -256,7 +256,8 @@ test('backstroke holds an upward gaze through the roll, bends the pull, recovers
   for(const {avatar} of studio.swimmers){
     const p=tune(techniqueSwimmer(avatar,'backstroke'),{rotation:130,hipRoll:70})
     const at=u=>atCycle(p,1,u)
-    for(const dt of [0,.15,.22]){
+    near(motion(p,p.reaction).launch,.226)
+    for(const dt of [-.22,-.15,0]){
       const {limbs,lower,scale,center}=skeleton(p,p.reaction+dt)
       for(const {leg} of limbs){
         const ankle=leg.ankle.clone().applyQuaternion(lower).multiplyScalar(scale).add(center)
@@ -264,7 +265,7 @@ test('backstroke holds an upward gaze through the roll, bends the pull, recovers
         near(ankle.y,-.32*scale)
       }
     }
-    assert.ok(motion(p,p.reaction+.38).arch>.9)
+    assert.ok(motion(p,p.reaction+.16).arch>.9)
     for(const u of [.12,.25,.5,.62,.75,.9]){
       const {headRotation,trunk}=at(u)
       const gaze=vec(0,-1).applyQuaternion(headRotation).applyQuaternion(trunk)

@@ -7,6 +7,7 @@ import { mountViewport } from './legends-arena/viewport.js'
 import { phaseAt, lengthAt, raceFromHeat } from './legends-arena/race.js'
 import { trialRace, trialHeat } from './legends-arena/trial.js'
 import { eventLabel, kmTime } from '../shared/legends-km-engine.js'
+import { hundredths } from '../shared/legends-trial-analysis.js'
 import './legends-arena.css'
 
 function LaneIntroduction({person}){
@@ -102,14 +103,14 @@ export default function TrialArena({attempt,person,complete,leave}){
       return
     }
     const diff=Math.abs(hit.offset)
-    tell({until:t+1.6,text:!hit.index?'Reaktion · '+hit.offset+' ms':
+    tell({until:t+1.6,text:!hit.index?'Reaktion · '+hundredths(me.reactions[0])+' s':
       diff<100?'Perfekt vändning!':diff+' ms '+(hit.offset<0?'före väggen':'efter väggen')})
   }
   const cue=game.cue(time)
   const elapsed=Math.max(0,Math.min(time,me.finish))
   const previous=cue.index<0?game.moves.length-1:cue.index-1
   const missed=previous>=0&&game.moves[previous]===null&&time<(me.marks[previous-1]||0)+1.85
-  const notice=feedback?.until>time?feedback.text:missed?previous?'Missad vändning':'Sen start':null
+  const notice=game.moves[0]!=null&&time<me.reaction?'Frånskjut':feedback?.until>time?feedback.text:missed?previous?'Missad vändning':'Sen start':null
   const label=time>=me.finish?'I mål':cue.ready?cue.word:notice??(time<0?time< -3?'På era platser':'Klara · '+Math.ceil(-time):
     cue.index>0?'Vänd om '+(-cue.offset/1000).toFixed(1).replace('.',',')+' s':phaseAt(me,time))
   const lengths=lengthAt(me,time)
@@ -122,7 +123,7 @@ export default function TrialArena({attempt,person,complete,leave}){
       <canvas ref={canvas} hidden={simple} aria-label="Din avatar i 3D på bana 4"/>
       {!simple&&<Guides {...{guides,race,lines}}/>}
       {simple&&<div className="pb-flat">{race.swimmers.map(p=>{
-        const i=lengthAt(p,time),start=p.marks[i-1]||0
+        const i=lengthAt(p,time),start=i?p.marks[i-1]:p.reaction
         const share=Math.max(0,Math.min(1,(time-start)/(p.marks[i]-start)))
         return <div key={p.lane}>{p.name}<div><i style={{left:(i%2?1-share:share)*100+'%'}}/></div></div>
       })}</div>}

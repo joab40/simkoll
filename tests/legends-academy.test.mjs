@@ -3,6 +3,68 @@ import assert from 'node:assert/strict'
 import { academyResult, glideMeters, glidePlan, startSkills, takeoff } from '../shared/legends-academy.js'
 import { trainingAction } from '../shared/legends-training.js'
 import { stationFor, stationGainz } from '../shared/legends-shop.js'
+import { swimRace } from '../shared/legends-km-engine.js'
+import { trialScore } from '../shared/legends-trials.js'
+import { runDrill } from '../src/legends-academy-play.js'
+import { practiceView } from '../shared/legends-practice.js'
+
+test('Startjakten holds the feet until release and the push does not consume any aiming time',t=>{
+  let now=0,frame,scene,stage,moves
+  t.mock.method(performance,'now',()=>now)
+  const env={document:new EventTarget(),requestAnimationFrame:cb=>{frame=cb},cancelAnimationFrame:()=>{}}
+  for(const [key,val] of Object.entries(env)){
+    const old=Object.getOwnPropertyDescriptor(globalThis,key)
+    t.after(()=>{if(old)Object.defineProperty(globalThis,key,old);else delete globalThis[key]})
+    globalThis[key]=val
+  }
+  const drill=runDrill({mode:'launch',id:'local',gainz:{},draw:s=>{scene=s},change:s=>{stage=s},
+    gauge:{style:{setProperty(){}}},readout:{},finish:ms=>{moves=ms}})
+  const tick=time=>{now=time;frame(time)}
+  tick(3000)
+  assert.equal(stage,'signal')
+  now+=230
+  drill.down()
+  tick(3500)
+  assert.equal(stage,'drive')
+  assert.equal(scene.air,0)
+  assert.ok(scene.drive>.9)
+  tick(3759)
+  assert.equal(stage,'drive')
+  tick(3760)
+  assert.equal(stage,'aim')
+  tick(4760)
+  drill.down()
+  tick(5140)
+  assert.equal(scene.time,1220)
+  tick(6100)
+  assert.deepEqual(moves,[230,1000])
+  drill.stop()
+})
+
+test('Start clock separates tap and push, then counts flight exactly once before the 15 m swim',()=>{
+  const trained={launch:12000,jump:12000,squat:12000,rope:12000,fifteen:12000}
+  const start=(ms,gainz={})=>academyResult('launch',gainz,[ms,1000]).launch
+  assert.equal(start(230).block,76)
+  assert.equal(start(445).reaction,445)
+  assert.equal(start(445).block,98)
+  assert.equal(start(180,trained).block,61)
+  assert.equal(start(120,trained).block,55)
+  assert.equal(start(0,trained).block,55)
+  assert.ok(start(230,{launch:300}).block<start(230).block)
+  const run=academyResult('fifteen',{},[230,1000,2000])
+  assert.equal(run.launch.block,76)
+  assert.equal(run.replay.entry,1.22)
+  assert.equal(run.value,Math.round((1.22+2+run.replay.swim)*100))
+  assert.equal(academyResult('glide',{},[2300]).replay.entry,0)
+  for(const [skill,gainz] of [[0,{}],[100,trained]]){
+    const base=swimRace({stroke:'freestyle',distance:50},50,[{model:{},skills:{start:skill}}],()=>.5)
+    for(const ms of [0,120,180,230,445,650]){
+      const score=trialScore({base},[ms])
+      assert.equal(score.reactions[0],start(ms,gainz).block)
+      assert.equal(score.total-score.reactions[0],base.total-base.reactions[0])
+    }
+  }
+})
 
 test('Timing, entry and strength all affect the start. Good technique beats raw power.',()=>{
   const base=startSkills({})
@@ -54,6 +116,22 @@ function game(state={},energy=50){
   const end=(roundId,moves,now=20000)=>send({action:'round-end',roundId,moves,score:1,energy:500,bonus:600,gainz:{rope:8000}},now)
   return {begin,end,read:()=>send({action:'center'}).center}
 }
+
+test('An earlier 15 m ghost stays in its own history when starting the new clock',()=>{
+  const best={value:641,replay:{entry:.65}}
+  const state={bests:{fifteen:best},practice:{series:{fifteen:{best:641,recent:[[5,641]],count:1}}}}
+  const player=game(state,0)
+  assert.equal(player.read().bests.fifteen,undefined)
+  const {next,result}=player.end(player.begin('fifteen'),[230,1000,2000])
+  assert.equal(result.previous,undefined)
+  assert.equal(result.record,true)
+  assert.equal(next.practice.weekly.bests,0)
+  assert.deepEqual(next.bests.previousFifteen,best)
+  assert.deepEqual(practiceView(next).previousFifteen,state.practice.series.fifteen)
+  assert.equal(practiceView(next).fifteen.count,1)
+  assert.equal(practiceView(next).fifteen.best,result.score)
+  assert.equal(player.end(player.begin('fifteen'),[350,1000,2000]).result.previous,result.score)
+})
 
 test('Shared energy and owned goggles apply to Gainz once. Records use the pre-award avatar.',()=>{
   const player=game({owned:['swim-1'],reserve:{swim:10},gainz:{turn:20}})

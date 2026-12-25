@@ -1,7 +1,7 @@
 .sc-game .pb-heading .pb-actions button:not(.sl-race-button) {padding-inline:clamp(7px,1.3cqw,14px)}
 .pr-dashboard,.pr-cards,.pr-board,.pr-chart,.pr-trend,.pr-empty {display:grid; min-width:0; gap:16px}
 .pr-dashboard {grid-template-columns:minmax(0,1fr)}
-.pr-cards {grid-template-columns:repeat(4,minmax(0,1fr)); gap:clamp(7px,1.2cqw,14px)}
+.pr-cards {grid-template-columns:repeat(5,minmax(0,1fr)); gap:clamp(7px,1.2cqw,14px)}
 .sc-game .pr-cards .pr-metric:not(.sl-race-button) {
   display:grid; justify-content:stretch; align-content:start; text-align:left; gap:6px; border-radius:17px;
   padding:clamp(10px,1.6cqw,19px); background:linear-gradient(115deg,#10375beb,#051c38f5); border-color:#397eaa;
@@ -66,6 +66,11 @@
 .pr-history {padding:0 clamp(14px,2.4cqw,28px); border-radius:15px}
 .pr-history summary {padding:15px 0; cursor:pointer; font-weight:750}
 .pr-history summary::marker {color:var(--cyan)}
+.pr-start-guide {border-top:1px solid #4587b063; font-size:14px}
+.pr-start-guide summary {color:var(--cyan); padding:14px 0 10px; cursor:pointer; font-weight:750}
+.pr-start-guide>div {display:flex; align-items:center; justify-content:space-between; gap:8px; padding:6px 0}
+.pr-start-guide strong {color:var(--gold); white-space:nowrap}
+.pr-start-guide p {margin-top:5px; font-size:13px}
 .pr-history summary span {float:right; color:var(--cyan); font-size:14px}
 .pr-history ol {max-height:300px; overflow:auto; list-style:none; margin:0 0 12px; padding:0 6px 0 0}
 .pr-history li {color:var(--pale); padding:10px 0; border-top:1px solid #84d8ff33; font-size:14px}
@@ -74,6 +79,9 @@
 .pr-history li small {margin-left:10px}
 .sc-game .pr-note {text-align:center; font-size:13px; max-width:76ch; justify-self:center}
 @container career (max-width:780px) {
+  .pr-cards {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .pr-cards .pr-metric:first-child {grid-column:1/-1; grid-template-columns:1fr auto; align-items:center}
+  .pr-cards .pr-metric:first-child strong {grid-area:1/2/3/3; justify-content:flex-end}
   .pr-board {grid-template-columns:minmax(0,1fr)}
   .pr-trend,.pr-empty {border-left:none; border-top:1px solid #377aaa; gap:12px}
   .pr-chart .pb-settings {gap:8px}
@@ -86,7 +94,6 @@
   .sc-game .pr-cards .pr-metric svg {height:17px; width:17px}
 }
 @container career (max-width:660px) {
-  .pr-cards {grid-template-columns:repeat(2,minmax(0,1fr))}
   .sc-game .pr-cards .pr-metric:not(.sl-race-button) {gap:4px; border-radius:14px}
   .sc-game .pb-heading .pb-actions {gap:4px; display:grid; grid-template-columns:1fr 1fr 1.65fr}
   .sc-game .pb-heading .pb-actions button:not(.sl-race-button) {font-size:clamp(12px,3.55cqw,15px); padding:6px 2px}

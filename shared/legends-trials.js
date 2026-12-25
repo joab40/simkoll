@@ -2,6 +2,7 @@ import { eventChoices, eventCode, raceSkills, swimRace } from './legends-km-engi
 import { logSwim, raceId, startTerms, tourLog } from './legends-tour-season.js'
 import { tourEntry, tourResult } from './legends-tour.js'
 import { wearOutfit } from './legends-player.js'
+import { startTapEffect } from './legends-start.js'
 
 export const trialEvents=pool=>[25,50].includes(pool)?eventChoices(pool).filter(e=>!e.relay):[]
 export const trialKey=(pool,event)=>pool+'-'+eventCode(event)
@@ -110,10 +111,10 @@ export function beginTrial(input,model,progress,book,id,now){
 // in the analysis and the simulator as in the actual timed race.
 export function tapEffect(n,index){
   if(index)return n===null?32:Math.round(Math.abs(n)*.08)-10
-  return n===null?55:Math.round(Math.max(n,120)*.1)-23
+  return startTapEffect(n)
 }
 
-// Start reaction in milliseconds after the signal, then offsets from wall
+// Raw tap in milliseconds after the signal, then offsets from wall
 // contact. A turn changes the NEXT length so the swimmer never teleports.
 export function trialScore({base},moves){
   check(Array.isArray(moves)&&moves.length===base.times.length&&

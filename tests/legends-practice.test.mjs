@@ -29,7 +29,9 @@ test('All completed Academy attempts count, independently of energy and records.
   assert.equal(second.record,false)
   finish('launch',[0,800])
   const glide=finish('glide',[3600])
-  const {reaction,fifteen,glide:glides}=practiceView(state)
+  const {reaction,block,fifteen,glide:glides}=practiceView(state)
+  assert.deepEqual(block,{best:65,count:3,recent:[[20,65,'launch'],[20,116,'fifteen'],[20,77,'fifteen']]})
+  assert.equal(state.practice.weekly.attempts,4)
   assert.deepEqual(reaction,{best:0,count:3,recent:[[20,0,'launch'],[20,625,'fifteen'],[20,235,'fifteen']]})
   assert.deepEqual(fifteen,{best:first.score,count:2,recent:[[20,second.score],[20,first.score]]})
   assert.deepEqual(glides,{best:glide.score,count:1,recent:[[20,glide.score]]})
@@ -37,8 +39,13 @@ test('All completed Academy attempts count, independently of energy and records.
 })
 
 test('Legacy Academy bests survive without creating a fictitious past attempt',()=>{
+  const old={practice:{series:{reaction:{recent:[[12,445,'launch']],count:1,best:445}}}}
+  assert.equal(practiceView(old).block,undefined)
+  old.practice=recordDrill(old,'launch',{launch:{reaction:230,block:76}},23000)
+  assert.deepEqual(practiceView(old).block,{best:76,count:1,recent:[[23,76,'launch']]})
+  assert.deepEqual(practiceView(old).reaction.recent,[[23,230,'launch'],[12,445,'launch']])
   const state={bests:{glide:{value:572},fifteen:{value:671},launch:{value:1000}}}
-  assert.deepEqual(practiceView(state),{fifteen:{best:671,count:0,recent:[]},glide:{best:572,count:0,recent:[]}})
+  assert.deepEqual(practiceView(state),{previousFifteen:{best:671,count:0,recent:[]},glide:{best:572,count:0,recent:[]}})
   state.practice=recordDrill(state,'glide',{value:401},23000)
   assert.deepEqual(practiceView(state).glide,{best:572,count:1,recent:[[23,401]]})
 })
@@ -78,18 +85,18 @@ test('Solo marker times stay separate by stroke and pace, with guarded replay an
   assert.equal(results[sprintKey('freestyle',false)].best,relaySplit(attempt.marker,'medley','freestyle',true,0))
 })
 
-test('A full set of 11 series is bounded inside training_state, including old bests and retry IDs',()=>{
+test('A full set of 12 series is bounded inside training_state, including old bests and retry IDs',()=>{
   const state={}
   for(let i=0;i<30;i++){
     const now=1800000000000+i*10000
-    state.practice=recordDrill(state,'fifteen',{value:1034+i,launch:{reaction:1000+i}},now)
+    state.practice=recordDrill(state,'fifteen',{value:1034+i,launch:{reaction:1000+i,block:153+i}},now)
     state.practice=recordDrill(state,'glide',{value:650-i},now)
     for(const stroke of sprintStrokes)for(const calm of [false,true]){
       state.practice=recordSprint(state,{id:randomUUID(),marker:.5+i*.01,stroke,calm},'freestyle',now)
     }
   }
   const view=practiceView(state)
-  assert.equal(Object.keys(view).length,11)
+  assert.equal(Object.keys(view).length,12)
   for(const series of Object.values(view)){
     assert.equal(series.count,30)
     assert.equal(series.recent.length,20)

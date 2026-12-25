@@ -1,4 +1,4 @@
-import { clamp, glideMeters } from '../../shared/legends-academy.js'
+import { clamp, flightMs, glideMeters } from '../../shared/legends-academy.js'
 import { drawSideSwimmer } from './side-swimmer.js'
 import { athleteLook } from './identity.js'
 import { sceneScale } from './resolution.js'
@@ -28,7 +28,7 @@ export function underwaterPose(flight,angle,distance,stroke=0,beat=0){
 
 function replayPose(run,t) {
   const ms=t-run.entry*1000
-  if(ms<0)return diving(clamp(1+ms/460),run.flight,run.angle)
+  if(ms<0)return diving(clamp(1+ms/flightMs),run.flight,run.angle)
   const glide=glideMeters(run,Math.min(ms,run.hold))
   const swim=run.flight?clamp((ms-run.hold)/(run.swim*1000)):0
   const distance=glide+(15-run.flight-run.glide)*swim
@@ -115,9 +115,10 @@ export function poolArtist(canvas,model,head={},technique){
     c.fillStyle='#44ff936e';c.fill();c.strokeStyle='#67ffb5';c.stroke()
   }
   return function draw({air=0,angle=28,flight=2.61,distance=0,stroke=0,beat=0,ghost,time=0,
-    preview=false,push=false,finish=false,reduced=false}={}){
+    preview=false,push=false,finish=false,reduced=false,drive=0}={}){
     const divingNow=air<1&&!push
     const pose=divingNow?diving(air,flight,angle):underwaterPose(flight,angle,distance,stroke,beat)
+    pose.drive=drive
     // Measure the push from the hands with the feet against the wall.
     const offset=push?pushLength:0
     pose.x+=offset

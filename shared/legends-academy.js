@@ -1,3 +1,5 @@
+import { neutralStart, startTapEffect } from './legends-start.js'
+
 // Game units, not a model for estimating a real swimmer's performance.
 // The client animates the same trajectory that the server scores from timings.
 export const drills = {
@@ -22,8 +24,13 @@ export function startSkills(gainz) {
   return {spring,technique,line,transition,angleWindow:3+2*technique}
 }
 
+export const flightMs = 460
+export const entryMs = launch => launch.block * 10 + flightMs
+
 export function takeoff(skills,reaction,angleMs) {
   const {spring,technique,angleWindow}=skills
+  // Keep the original raw input in ms for scoring and the tap history.
+  const block=neutralStart(.6*technique+.25*spring+.15*skills.transition)+startTapEffect(reaction)
   const angle=entryAngle(angleMs)
   const timing=clamp(1-(reaction-160)/740)
   const power=.6*timing+.4*spring
@@ -32,7 +39,7 @@ export function takeoff(skills,reaction,angleMs) {
   const deviation=clamp(Math.abs(offset)/(14+angleWindow))
   const precision=1-deviation
   const speed=(3.1+1.15*power+.14*technique)*(1-.32*deviation**1.45)
-  return {reaction,angle,flight,speed,power,precision,offset,clean:Math.abs(offset)<=angleWindow}
+  return {reaction,block,angle,flight,speed,power,precision,offset,clean:Math.abs(offset)<=angleWindow}
 }
 
 export function glidePlan(mode,skills,launch) {
@@ -60,13 +67,13 @@ export function academyResult(mode,gainz,moves) {
   // Count useful glide only. Coasting past the handover slows the swimmer.
   const glide=Math.min(distance,glideMeters(plan,plan.ideal))*(.74+.26*streamlined)
   const cleanRelease=Math.abs(delta)<=plan.window
-  const entry=launch ? .46+launch.reaction/1000 : 0
+  const entry=launch ? entryMs(launch)/1000 : 0
   const end=(launch?.flight||0)+distance
   const swim=(15-end)/plan.pace+.42*(1-control)+.2*(1-streamlined)-.12*skills.transition-.12*skills.line
   const seconds=entry+hold/1000+swim
   const hits=Number(launch?.reaction<=380)+Number(!!launch?.clean)+Number(mode!=='launch'&&cleanRelease)
   // Store a small snapshot, independent of later Gainz, for best-run playback.
-  const replay={entry,flight:launch?.flight||0,angle:launch?.angle||0,hold,glide:distance,speed:plan.speed,drag:plan.drag,swim}
+  const replay={entry,...(launch&&{block:launch.block}),flight:launch?.flight||0,angle:launch?.angle||0,hold,glide:distance,speed:plan.speed,drag:plan.drag,swim}
   const value=mode==='launch'?Math.round(1000*(.52*launch.power+.4*launch.precision+.08*skills.technique))
     :Math.round(100*(mode==='glide'?glide:seconds))
   return {value,hits,replay,launch,delta,cleanRelease,streamline:Math.round(100*streamlined)}

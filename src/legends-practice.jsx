@@ -7,8 +7,10 @@ import { demoTraining } from './legends-demo.js'
 import './legends-practice.css'
 
 const metrics = {
-  reaction:{title:'Reaktionstid', action:'Kör Startjakten', hint:'Från signal till tryck i Startjakten och 15-metersjakten.',
+  block:{title:'Reaktionstid', action:'Kör Startjakten', hint:'Från startsignalen tills avatarens fötter lämnar pallen. Spelet räknar in både ditt tryck och avatarens frånskjut.',
     icon:'M14 2 4 14h7l-1 8 10-12h-7z'},
+  reaction:{title:'Trycktid', action:'Kör Startjakten', hint:'Från startsignalen till ditt tryck i Startjakten och 15-metersjakten. Äldre försök sparade bara den här tiden.',
+    icon:'M9 10V4a2 2 0 0 1 4 0v7l2-1 5 2v5l-3 5H9l-6-8a2 2 0 0 1 3-2l3 3z'},
   fifteen:{title:'15 m start', action:'Kör 15-metersjakten', hint:'Tiden från startsignalen till 15 meter i 15-metersjakten.',
     icon:'M3 19h18M4 14h7l-2 5M3 8l6-3 6 4 6 1M9 5l-1 5 5 1-3 3M18 5a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0'},
   sprint:{title:'25 m', action:'Kör 25 m', hint:'Startträning med markören. Varje simsätt och tempo har en egen kurva.',
@@ -27,7 +29,7 @@ const stamp = new Intl.DateTimeFormat('sv-SE',{day:'numeric', month:'short', yea
 const when = point => stamp.format(point[0] * 1000)
 const label = (metric, stroke) => metric === 'sprint' ? '25 m ' + strokeName(stroke).toLowerCase() : metrics[metric].title
 
-function MetricCard({metric, series, stroke, selected, choose}) {
+function MetricCard({metric, series, stroke, selected, choose, archived}) {
   const {latest, best, delta} = practiceStats(metric, series)
   return <button type="button" className="pr-metric" aria-pressed={selected} onClick={choose}>
     <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">
@@ -37,7 +39,7 @@ function MetricCard({metric, series, stroke, selected, choose}) {
         {delta===0?'=':(delta>0?'↗ ':'↘ ')+value(metric,Math.abs(delta),false)}
       </small>}
     </strong>
-    <span>{best==null?'Inga försök än':<><i aria-hidden="true">★</i> Bäst {value(metric,best)}</>}</span>
+    <span>{best==null?(archived?'Visa äldre tider':'Inga försök än'):<><i aria-hidden="true">★</i> Bäst {value(metric,best)}</>}</span>
   </button>
 }
 
@@ -143,10 +145,10 @@ function Curve({metric, series, stats}) {
   </>
 }
 
-function History({metric,series}) {
+function History({metric,series,heading='Alla försök i kurvan'}) {
   const {recent, best, count} = series
   return <details className="pr-history">
-    <summary>Alla försök i kurvan <span>{recent.length} av {count}</span></summary>
+    <summary>{heading} <span>{recent.length} av {count}</span></summary>
     <ol reversed start={count}>
       {recent.map((point,i)=><li key={i}>
         <b>#{count-i}</b><span>{when(point)}{point[2]&&<small>{drills[point[2]].title}</small>}</span>
@@ -167,7 +169,7 @@ export function Dashboard({results, initial, train}) {
   const [sprint,setSprint] = useState(()=>initial?.metric==='sprint'?initial:latestSprint(results))
   const {stroke,calm} = sprint
   const keyFor = id => id==='sprint'?sprintKey(stroke,calm):id
-  const [metric,choose] = useState(()=>initial?.metric || Object.keys(metrics).find(id=>results[keyFor(id)]?.recent.length) || 'reaction')
+  const [metric,choose] = useState(()=>initial?.metric || Object.keys(metrics).find(id=>results[keyFor(id)]?.recent.length) || 'block')
   const key = keyFor(metric)
   const series = results[key]
   const n = series?.recent.length || 0
@@ -176,7 +178,7 @@ export function Dashboard({results, initial, train}) {
   return <div className="pr-dashboard">
     <div className="pr-cards" role="group" aria-label="Senaste träningsresultat">
       {Object.keys(metrics).map(id=><MetricCard key={id} metric={id} series={results[keyFor(id)]}
-        stroke={stroke} selected={id===metric} choose={()=>choose(id)}/>)}
+        stroke={stroke} archived={id==='fifteen'&&results.previousFifteen} selected={id===metric} choose={()=>choose(id)}/>)}
     </div>
     <section className="pr-board" aria-label="Utvecklingskurva">
       <div className="pr-chart">
@@ -195,12 +197,24 @@ export function Dashboard({results, initial, train}) {
           </select></label>
         </div>}
         <p>{metrics[metric].hint}</p>
+        {metric==='block'&&!n&&<p>Gör en ny start i Startjakten eller 15-metersjakten för att få en reaktionstid.</p>}
+        {metric==='fifteen'&&results.previousFifteen&&<>
+          <p>Nu ingår frånskjutet i tiden. Ditt tidigare bästa på {value(metric,results.previousFifteen.best)} finns kvar och visas separat.</p>
+          {results.previousFifteen.recent.length>0&&<History metric={metric} series={results.previousFifteen} heading="Äldre tider på 15 m"/>}
+        </>}
         {n>0&&<>
           <div className="pr-legend"><span>↑ {metric==='glide'?'Längre':'Snabbare'}</span>
             {series.recent.some(point=>point[1]===series.best)&&<span><i>●</i> Träningsbästa</span>}
             {n>=5&&<span className="pr-average-key">┄ Snitt, senaste 5</span>}</div>
           <Curve key={key+series.count} {...{metric,series,stats}}/>
         </>}
+        {metric==='block'&&<details className="pr-start-guide">
+          <summary>Riktmärken för starten i spelet</summary>
+          <div><span>Vanlig start</span><strong>0,70–0,80 s</strong></div>
+          <div><span>Svensk elit</span><strong>0,60–0,65 s</strong></div>
+          <div><span>Snabbaste världseliten</span><strong>ca 0,55 s</strong></div>
+          <p>Exempel för avatarer. Startteknik och spänst kan ge ett snabbare frånskjut i spelet.</p>
+        </details>}
       </div>
       {n>0?<Trend {...{metric,stats,n,series}} train={train&&start}/>:!train?
         <aside className="pr-empty"><h3>Inga försök i kurvan ännu</h3>

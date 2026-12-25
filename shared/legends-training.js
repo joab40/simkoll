@@ -1,4 +1,4 @@
-import { recordDrill } from './legends-practice.js'
+import { recordDrill, separateStartClocks } from './legends-practice.js'
 import { stations, stationFor, tiers, product, priced, availability, settleShop } from './legends-shop.js'
 import { isDrill, drills, academyResult, validDrill } from './legends-academy.js'
 import { shopCapPrints } from './legends-player.js'
@@ -104,7 +104,7 @@ export function homeBalances(center) {
 // Same transitions for the local coach demo and the server. No balances, rewards,
 // identity, points or unlocked items are read from the browser request.
 export function trainingAction({state,week,points,revision,shop},body,now,newId) {
-  state=settleShop(state,revision)
+  state=separateStartClocks(settleShop(state,revision))
   const view=trainingView(state,week,points,revision,shop)
   if (body.action==='center') return {center:view}
   if (body.action==='round-end' && body.roundId && body.roundId===state.last?.id)

@@ -84,6 +84,7 @@ test('3D replays use original times, synchronize turns only and retain the actua
   assert.equal(laneTime(race,ghost,30.07),30.07)
   for(const item of [moments[0],...walls]){
     const clip=trialClip(item,row,pb,25)
+    if(item.kind==='start')assert.deepEqual(clip.chapters.find(c=>c[1]==='Fötterna släpper'),[.71,'Fötterna släpper'])
     const scene={...race,clip}
     assert.deepEqual(chaptersFor(scene,4),clip.chapters)
     assert.ok(clip.chapters.every(([at],i)=>at>=clip.from&&at<=clip.to&&(!i||at>=clip.chapters[i-1][0])))

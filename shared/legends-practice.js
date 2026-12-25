@@ -5,8 +5,19 @@ import { relaySplit } from './legends-splits.js'
 export const practiceWindow = 20
 export const sprintStrokes = favoriteStrokes.filter(stroke => stroke !== 'medley')
 export const sprintKey = (stroke, calm) => 'sprint-' + stroke + (calm ? '-easy' : '-normal')
-const keys = ['reaction', 'fifteen', 'glide', ...sprintStrokes.flatMap(stroke =>
+const keys = ['block', 'reaction', 'fifteen', 'previousFifteen', 'glide', ...sprintStrokes.flatMap(stroke =>
   [sprintKey(stroke, false), sprintKey(stroke, true)])]
+
+// Old 15 m times went straight from tap to flight. Keep the original best,
+// replay and samples, but never race or average against that shorter clock.
+export function separateStartClocks(state) {
+  const best = state.bests?.fifteen
+  if (!best || best.replay?.block != null) return state
+  const {fifteen, ...bests} = state.bests
+  const {fifteen:history, ...series} = state.practice?.series || {}
+  if (history) series.previousFifteen = history
+  return {...state, bests:{...bests, previousFifteen:fifteen}, practice:{...state.practice, series}}
+}
 
 function better(key, a, b) {
   if (a == null) return b
@@ -17,11 +28,11 @@ function better(key, a, b) {
 function readSeries(state, key) {
   const saved = state.practice?.series?.[key]
   // Earlier Academy versions saved the best run only, with no attempt date.
-  const legacy = (key === 'glide' || key === 'fifteen') ? state.bests?.[key]?.value : null
+  const legacy = ['glide','fifteen','previousFifteen'].includes(key) ? state.bests?.[key]?.value : null
   return {recent:saved?.recent || [], best:better(key, saved?.best, legacy), count:saved?.count || 0}
 }
 
-// Newest first. Tuples keep all eleven histories within the training_state budget.
+// Newest first. Tuples keep the histories within the training_state budget.
 // Unix seconds, integer ms / hundredths of a second / cm, optional reaction source.
 function append(state, key, now, value, source) {
   const {recent, best, count} = readSeries(state, key)
@@ -49,9 +60,11 @@ function weekly(state, series, now) {
 
 export function recordDrill(state, mode, run, now) {
   const series = {...state.practice?.series}
-  // Startjakten awards points. Only its actual signal delay is a time.
+  // 'reaction' has always held raw tap milliseconds. Older attempts have
+  // no recorded block time and cannot be inferred from today's skills.
   if (mode === 'launch' || mode === 'fifteen') {
     series.reaction = append(state, 'reaction', now, run.launch.reaction, mode)
+    if (Number.isSafeInteger(run.launch.block)) series.block = append(state, 'block', now, run.launch.block, mode)
   }
   if (mode === 'glide' || mode === 'fifteen') series[mode] = append(state, mode, now, run.value)
   return {...state.practice, series, weekly:weekly(state,series,now)}
@@ -75,6 +88,7 @@ export function recordSprint(state, attempt, favorite, now) {
 }
 
 export function practiceView(state) {
+  state = separateStartClocks(state)
   const result = {}
   for (const key of keys) {
     const series = readSeries(state, key)

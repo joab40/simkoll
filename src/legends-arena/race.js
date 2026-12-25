@@ -5,6 +5,7 @@ import { presets, initial, options, strokeName } from '../../shared/legends-play
 
 export const intro=-4.4
 export const footRelease=.118
+export const backRelease=.226
 export const openTurnRelease=.97
 const runUp=2.6
 // Lane numbers live in pool space. Empty lanes (DNS or hidden athletes)
@@ -246,9 +247,13 @@ const sprintTime=(seconds)=>{
 // either pool. Only the free swimming portion stretches to fit the split.
 export function motion(p,t){
   const i=lengthAt(p,t),stroke=p.strokes[i]
-  // The front foot stays planted through the first 118 ms of extension.
-  const launch=t-p.reaction+(p.exchange?footRelease:0),done=t-p.finish
-  const since=i?t-p.marks[i-1]:launch
+  // The race clock records the last foot leaving the block (or wall).
+  // Begin extension before that mark, easing back to the original underwater
+  // clock by entry. Relay exchanges already include this lead in sectionPlan.
+  const release=t-p.reaction,done=t-p.finish
+  const lead=back(p.strokes[0])?backRelease:footRelease
+  const launch=release+(p.exchange?footRelease:lead*(1-ramp(release,0,1.02)))
+  const since=i?t-p.marks[i-1]:p.exchange?launch:release
   const until=p.marks[i]-t
   const last=i===p.marks.length-1
   const returning=(i%2===1)!==Boolean(p.fromFar),dir=returning?-1:1

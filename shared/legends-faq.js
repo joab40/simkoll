@@ -71,6 +71,10 @@ export const legendsTrainingFaq = [
     answer: 'Ja! Öppna Testlopp och välj Träningsresultat. Där ser du din reaktionstid, tiden till 15 och 25 meter och din glidlängd. Även fritt spel räknas. Tryck på en punkt för att se försöket. Efter tio försök jämförs dina fem senaste med de fem före dem. Går snittet på 15 meter från 8,30 till 8,18 sekunder har du blivit 0,12 sekunder snabbare i snitt, även om ditt bästa fortfarande är 8,05. På 25 meter har varje simsätt och tempo en egen kurva.',
   },
   {
+    question: 'Varför är reaktionstiden längre än min trycktid?',
+    answer: 'Båda tiderna börjar vid startsignalen. Trycktiden slutar när du trycker. Reaktionstiden slutar när avatarens fötter lämnar pallen. Om du trycker efter 0,230 s och frånskjutet tar 0,530 s blir reaktionstiden 0,76 s. Startjakten och 15-metersjakten sparar båda tiderna. Äldre försök visar bara trycktiden. Tiderna gäller spelet.',
+  },
+  {
     question: 'Var vann eller tappade jag tid mot mitt PB?',
     answer: 'Öppna Mina PB, välj ett lopp och tryck på Loppanalys & repris i 3D. Per moment visar hur starten och dina vändningstryck påverkade tiden. Vid väggen visar hur du låg till totalt. Låg du 0,07 s före vid 50 m och tappade 0,30 s på vändningen kan du ligga 0,23 s efter vid 75 m. Tryck på raden för att se reprisen.',
   },

@@ -40,12 +40,29 @@ test('paused poses are reproducible through seeks, including the turn and both l
     const frames=times.map(t=>skeleton(p,t))
     times.forEach((t,i)=>assert.deepEqual(skeleton(p,t),frames[i]))
     assert.equal(phaseAt(p,-.4),'På era platser')
-    near(motion(p,.01).x,motion(p,p.reaction).x)
+    near(motion(p,.01).x,motion(p,p.reaction-.118).x)
+    near(motion(p,p.reaction).launch,.118)
+    assert.ok(motion(p,p.reaction).x>motion(p,.01).x)
     assert.equal(phaseAt(p,p.reaction+.1),'Dyk')
     assert.ok(motion(p,p.reaction+1.55).dolphin>.9)
     assert.equal(phaseAt(p,p.split-.1),'Voltvändning')
     assert.equal(phaseAt(p,p.split+.22),'Frånskjut')
     assert.equal(phaseAt(p,p.finish),'I mål')
+  }
+})
+
+test('the front ankle and toes stay fixed until the reaction time for every avatar',()=>{
+  for(const p of studio.swimmers){
+    const foot=dt=>{
+      const {limbs,center,lower,scale}=skeleton(p,p.reaction+dt)
+      const {leg}=limbs.find(l=>l.side===1)
+      return [0,.18].map(x=>leg.ankle.clone().addScaledVector(leg.foot,x).applyQuaternion(lower).multiplyScalar(scale).add(center))
+    }
+    const planted=foot(-.2)
+    for(const dt of [-.118,-.09,-.04,0]){
+      foot(dt).forEach((point,i)=>near(point.distanceTo(planted[i]),0))
+    }
+    assert.ok(foot(.05)[1].y>planted[1].y)
   }
 })
 

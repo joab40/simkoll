@@ -1,4 +1,5 @@
 import { strokeName } from './legends-player.js'
+import { neutralStart } from './legends-start.js'
 import { strokeForLeg } from '../src/legends-relay.js'
 
 export const distances={
@@ -73,7 +74,8 @@ export function swimRace(event,pool,athletes,random=Math.random){
   for(const [leg,p] of athletes.entries()){
     const s=raceProfile(p,event)
     const form=(random()-.5)*.021
-    const reaction=Math.round((leg?32:83)-16*s.start+12*(random()-.5))
+    // Relay takeovers have their own clock from the incoming touch.
+    const reaction=Math.round((leg?32-16*s.start:neutralStart(s.start))+12*(random()-.5))
     reactions.push(reaction)
     for(let i=0;i<lengths;i++){
       const stroke=strokes[leg*lengths+i]

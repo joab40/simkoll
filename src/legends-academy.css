@@ -54,6 +54,9 @@
 .tc .sa-result { text-align:center; gap:10px; padding:clamp(16px,3cqw,32px) }
 .sa-result h2 { font-size:clamp(42px,6cqw,62px); color:var(--gold) }
 .sa-result .sa-stats { border-block:1px solid #295980; margin:8px 0 }
+.sa-start-clock {display:flex; align-items:center; justify-content:space-evenly; gap:5px; background:#031a31bd; border:1px solid #2e6188; border-radius:14px; padding:10px 6px; color:var(--pale); font-size:13px}
+.sa-start-clock b {display:block; font-size:18px; color:var(--cyan); font-variant-numeric:tabular-nums}
+.sa-start-clock span:last-child b {color:var(--gold)}
 .sa-result strong { margin:4px 0; color:var(--cyan) }
 .sa-result .sa-tip { color:white; font-size:16px }
 @container career (max-width:760px) {

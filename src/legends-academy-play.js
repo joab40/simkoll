@@ -1,10 +1,10 @@
 import { academyResult, airMs, clamp, diveMs, landingMs, releaseMs, entryAngle, glideMeters, glidePlan, maxHold, maxReaction,
-  startSkills, takeoff, targetAngle, waitMs } from '../shared/legends-academy.js'
+  entryMs, startSkills, takeoff, targetAngle, waitMs } from '../shared/legends-academy.js'
 
 // One clock for drawing and input. Only the player's timings are sent on finish.
 export function runDrill({mode,id,gainz,ghost,draw,gauge,readout,change,finish,reduced}){
   const skills=startSkills(gainz), push=mode==='glide', combined=mode==='fifteen'
-  let stage,entered,signal,launch,plan,air,angle,run,moves,frameId,painted
+  let stage,entered,signal,launch,plan,air,angle,run,moves,frameId,painted,driveMs
   const finishMs=()=>combined?run.replay.swim*530:releaseMs
   const enter=(name,now)=>{
     stage=name;entered=now;change(name)
@@ -22,7 +22,11 @@ export function runDrill({mode,id,gainz,ghost,draw,gauge,readout,change,finish,r
     const elapsed=Math.round(now-entered)
     if(stage==='signal' && elapsed<=maxReaction){
       moves=[elapsed]
-      enter('aim',now)
+      // The reaction clock stops at takeoff. The slow-motion angle
+      // challenge starts afterwards, with the full aiming window.
+      launch=takeoff(skills,elapsed,1000)
+      driveMs=launch.block*10-elapsed
+      enter('drive',now)
     }else if(stage==='aim' && elapsed<=airMs){
       moves.push(elapsed)
       launch=takeoff(skills,moves[0],elapsed)
@@ -50,13 +54,14 @@ export function runDrill({mode,id,gainz,ghost,draw,gauge,readout,change,finish,r
     if(document.hidden)return
     const t=Math.max(0,now-entered)
     if(stage==='wait'&&now>=signal)enter('signal',now)
+    else if(stage==='drive'&&t>=driveMs)enter('aim',now)
     else if((stage==='signal'&&t>=maxReaction) || (stage==='aim'&&t>=airMs))enter('miss',now)
     else if(stage==='dive'&&t>=diveMs)enter(combined?'hold':'land',now)
     else if(stage==='hold'&&t>=maxHold)up(entered+maxHold)
     else if((stage==='land'&&t>landingMs) || (stage==='swim'&&t>finishMs())){
       stage='done';finish(moves);return
     }
-    if(stage===painted&&!['aim','dive','hold','land','swim'].includes(stage)){
+    if(stage===painted&&!['drive','aim','dive','hold','land','swim'].includes(stage)){
       frameId=requestAnimationFrame(frame)
       return
     }
@@ -65,7 +70,11 @@ export function runDrill({mode,id,gainz,ghost,draw,gauge,readout,change,finish,r
     const scene={push,flight:push?0:launch?.flight||takeoff(skills,moves[0]||0,1000).flight,
       angle:push?0:angle,air:push?1:0,finish:combined,reduced}
     let label=''
-    if(stage==='aim'){
+    if(stage==='drive'){
+      const progress=clamp(age/driveMs)
+      if(!reduced)scene.drive=Math.sin(progress*Math.PI)**2
+      label=((moves[0]+age)/1000).toFixed(2).replace('.',',')+' s'
+    }else if(stage==='aim'){
       scene.air=airProgress(age)
       scene.angle=entryAngle(age)
       label=Math.round(scene.angle)+'°'
@@ -82,7 +91,7 @@ export function runDrill({mode,id,gainz,ghost,draw,gauge,readout,change,finish,r
       scene.distance=glide+swim*(15-scene.flight-glide)
       scene.stroke=clamp(swim*6)
       scene.beat=swim*Math.PI*7
-      scene.time=(launch?460+launch.reaction:0)+hold+(swim?swim*run.replay.swim*1000:0)
+      scene.time=(launch?entryMs(launch):0)+hold+(swim?swim*run.replay.swim*1000:0)
       if(stage!=='ready')scene.ghost=ghost
       label=(scene.flight+scene.distance).toFixed(2).replace('.',',')+' m'
       const span=plan.ideal+800
