@@ -7,28 +7,28 @@ import { tools } from '../nova/render.js'
 // own tangent on the near side and is never mirrored with the head.
 const fits=[
   { // Nova
-    shell:'M413 200C378 119 430 60 510 63Q585 66 593 154C556 114 473 118 425 212Z',
-    rim:'M418 205C471 110 554 105 593 145',
-    shine:'M407 162Q396 81 489 68Q533 62 562 89Q522 61 465 84Q416 102 407 162M512 71Q563 77 582 120Q564 85 512 71',
-    print:[490,108,-13],top:57,
+    shell:'M422 204C392 155 404 104 448 83C504 56 575 80 592 142C533 116 483 125 430 206Q426 212 422 204Z',
+    rim:'M422 199C478 117 535 109 591 136',
+    shine:'M411 159Q409 112 459 90Q490 76 523 83Q482 81 456 99Q428 111 411 159M521 86Q559 89 578 126Q555 93 521 86',
+    print:[481,114,-14],top:73,
   },
   { // Leo looks in the opposite direction
-    shell:'M396 110C388 47 434 7 484 7C550 7 598 65 570 133L562 142C516 74 455 65 396 110Z',
-    rim:'M396 102C455 56 518 65 568 136',
-    shine:'M399 83Q410 25 473 11Q415 31 399 83M426 38Q458 6 512 15Q465 9 426 38M521 18Q565 33 575 101Q565 44 521 18M548 41Q560 51 564 67Z',
-    print:[494,51,9],top:0,
+    shell:'M395 99C406 44 446 20 488 20C561 20 595 82 565 143Q561 151 556 143C515 75 466 64 395 99Z',
+    rim:'M397 93C466 58 518 68 564 140',
+    shine:'M402 83Q421 29 486 26Q424 36 402 83M494 29Q565 35 570 99Q559 46 511 37ZM516 33Q547 39 559 64Z',
+    print:[503,54,11],top:17,
   },
   { // Lia
-    shell:'M415 143C387 63 433 1 510 5Q585 10 598 120C544 61 482 66 425 154Z',
-    rim:'M419 146C481 57 547 53 599 111',
-    shine:'M412 108Q402 31 480 13Q539 1 574 43Q533 8 481 22Q425 36 412 108M504 13Q558 14 582 63Q555 23 504 13',
-    print:[489,52,-7],top:0,
+    shell:'M424 151C390 99 410 36 473 21C534 6 583 54 596 108C538 64 489 65 432 151Q427 158 424 151Z',
+    rim:'M424 146C487 57 538 57 595 102',
+    shine:'M414 113Q407 59 469 31Q432 53 425 79ZM448 45Q513 1 567 59Q521 19 467 38ZM532 42Q562 47 577 79Q555 49 532 42',
+    print:[480,56,-9],top:17,
   },
   { // Ren
-    shell:'M406 141C373 71 416 8 487 9C536 8 574 45 572 106C526 62 469 74 415 153Z',
-    rim:'M409 145C468 66 526 53 573 98',
-    shine:'M401 109Q390 23 474 13Q528 5 557 56Q525 13 473 22Q415 33 401 109M480 16Q530 12 552 54Q526 21 480 16',
-    print:[478,55,-11],top:2,
+    shell:'M408 137C385 88 409 48 448 34C499 14 552 39 568 91C528 61 474 58 420 140Q416 146 408 137Z',
+    rim:'M409 133C465 55 521 53 566 85',
+    shine:'M403 114Q405 59 455 39Q480 28 511 36Q474 31 449 49Q416 66 403 114M500 38Q542 40 565 86Q540 46 500 38M521 53Q544 59 552 72Q538 59 521 53',
+    print:[466,59,-18],top:24,
   },
   { // David
     shell:'M421 167C357 69 432 -6 512 10Q585 20 611 95Q526 94 433 180Z',
@@ -56,18 +56,38 @@ export function drawRaceCap(ctx,avatar,id){
     if(capPrints.includes(id)){
       // Keep the main motif on the temple, clear of the lower edge.
       if(avatar===4){ctx.translate(7,-4);ctx.scale(1.86,1.76)}
-      else {ctx.translate(avatar===1?14:-10,0);ctx.scale(1.42,1.24)}
+      else {
+        ctx.translate(avatar===1?9:-6,-1)
+        if(avatar===3)ctx.scale(.98,.88)
+        else ctx.scale(1.24,id===22?1.01:.99)
+      }
     }else if(avatar===4)ctx.scale(id===14?1.55:2,1.58)
     else if(id===3)ctx.scale(2.23,2.35)
     else if(id===13){ctx.translate(0,12);ctx.scale(1.7,1.27)}
-    else if(id===14){ctx.translate(-5,-1);ctx.scale(1.14,1.12)}
+    else if(id===14){ctx.translate(avatar===1?7:-5,0);ctx.scale(.95,.83)}
     else ctx.scale(1.34,1.15)
     ctx.translate(-50,-37)
     drawCapPrint(ctx,id)
   })
   fill(shell,gradient(407,58+top,453,159+top,['#fff4','#fff0','#02102918','#040412aa']))
-  fill(shine,'#ffffffab')
-  line(rim,'#080b2090',3)
+  at(0,[-6,-7,-6,-5,0][avatar],0,()=>fill(shine,'#ffffffab'))
+  line(rim,'#040c285e',avatar===4?3:2)
+  if(avatar!==4){
+    const light=ctx.createRadialGradient(479,top+18,18,486,top+28,110)
+    light.addColorStop(0,'#fff0')
+    light.addColorStop(.52,'#06143008')
+    light.addColorStop(1,'#03112e66')
+    fill(shell,light)
+    line(shell,'#03143733',6)
+    line(rim,'#fff7',.9)
+    // Reflected light follows the stretched lower edge and ends
+    // before the temple. Keep the centre clear for printed graphics.
+    at(0,top,0,()=>{
+      if(avatar===1){ctx.translate(970,0);ctx.scale(-1,1)}
+      fill('M396 89Q401 69 415 60L410 68L420 64Q406 76 396 89M403 97L429 84L411 96L414 94L401 110Z','#f1faff30')
+      fill('M392 110Q413 81 427 80Q413 87 395 120M417 99Q430 84 445 79L426 93Z','#060c2536')
+    })
+  }
   ctx.restore()
   line(shell,'#080a18',4)
 }

@@ -181,7 +181,7 @@ function arm(m,side,shoulder,toWorld,local){
     v.z+=3*blend*(1-blend)*Math.max(0,-stroke.x)
     v.normalize()
     if(!m.index&&!m.backStart){
-      const standing=vec(-1,i===0?.086:-.21,i===0?.19:-.045)
+      const standing=vec(-1,i===0?.086:-.21,i===0?.23:.012)
       if(m.launch<.32){
         const lift=ramp(m.launch,-.04,.32)
         v.copy(standing).lerp(line,lift)

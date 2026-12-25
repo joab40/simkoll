@@ -1,0 +1,77 @@
+.gs .gp-lab {
+  background:radial-gradient(ellipse at 82% 0%,#10496d,transparent 58%),#061a33;
+  padding:clamp(10px,2cqw,26px);
+  gap:clamp(10px,1.6cqw,18px);
+}
+.gp-lab .sal-row button { display:flex; align-items:center; justify-content:center; gap:5px; font-size:15px }
+.gp-lab .sal-row canvas { max-width:76px }
+.gp-grid { display:grid; grid-template-columns:minmax(0,1.65fr) minmax(330px,1fr); align-items:start; gap:clamp(12px,2cqw,26px) }
+.gp,.gp-edit { min-width:0; display:grid; gap:12px }
+.gp-edit summary { color:#b8eeff; font-weight:750; padding:10px 0; cursor:pointer }
+.gp { position:sticky; top:5px; background:#051831; border:1px solid #296082; border-radius:18px; padding:10px; container-type:inline-size }
+.gp-views,.gp-options,.gp-control { display:grid; gap:6px; grid-template-columns:repeat(5,minmax(0,1fr)); align-items:center }
+.gs .gp button,.gs .gp select {
+  font-size:clamp(12px,2.4cqw,15px);
+  background:#102f51;
+  color:#e7f8ff;
+  border:1px solid #2b5b80;
+  padding:5px;
+  min-width:0;
+}
+.gs .gp button[aria-pressed=true] {
+  background:linear-gradient(145deg,#126797,#0d3a68);
+  border-color:#68efff;
+  box-shadow:inset 0 0 0 1px #59eaff;
+}
+.gp-stage { display:grid; grid-template-columns:1fr 1fr; overflow:hidden; border-radius:12px; border:1px solid #2e6890; height:clamp(205px,57cqw,442px) }
+.gp-stage:not([data-view=portrait]) { grid-template-columns:1fr 2.6fr }
+.gp-source,.gp-result {
+  display:flex;
+  align-items:end;
+  justify-content:center;
+  min-width:0;
+  position:relative;
+  overflow:hidden;
+  background:radial-gradient(ellipse at 60% 48%,#1976a4,#0a2e55 70%,#071f40);
+}
+.gp-source { border-right:1px solid #53aacf }
+.gp-stage strong {
+  position:absolute;
+  top:9px;
+  z-index:1;
+  background:#04162cbb;
+  border-radius:18px;
+  padding:6px 12px;
+  color:#d5efff;
+  font-size:clamp(11px,2.3cqw,14px);
+  text-align:center;
+  pointer-events:none;
+}
+.gp-result strong { color:#74f6ff }
+.gp-result { background:radial-gradient(ellipse at 40% 42%,#1d91b9,#0a416e 56%,#061d3b) }
+.gp-stage[data-view=swim] .gp-result { background:linear-gradient(180deg,#074875,#2589b3 48%,#72ebff 49%,#149cd2 51%,#0350a3) }
+.gp-source canvas { width:100%; height:90%; object-fit:contain; object-position:bottom }
+.gp-stage:not([data-view=portrait]) .gp-source canvas { height:82%; margin-bottom:5px; object-position:center }
+.gp-viewport { width:100%; height:100%; display:grid; place-items:center }
+.gp-viewport canvas { position:absolute; inset:0; display:block; width:100%; height:100%; cursor:grab; touch-action:pan-y }
+.gp-viewport canvas:active { cursor:grabbing }
+.gp-viewport [role=status] { position:relative; text-align:center }
+.gp-control { grid-template-columns:1fr 1fr auto; gap:12px }
+.gp label { min-width:0; display:grid; gap:5px; font-size:13px; font-weight:700; color:#acd5eb }
+.gp-control input { width:100%; margin:0; height:27px; padding:0; accent-color:#66edff; cursor:pointer }
+.gp-options { grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px }
+@container salon (max-width:820px) {
+  .gp-grid { grid-template-columns:minmax(0,1fr) }
+  .gp { position:static }
+  .gs .gp-lab .sal-row button { flex-direction:column; gap:1px; font-size:13px; padding:3px }
+  .gp-lab h2 { font-size:clamp(21px,5.6cqw,31px) }
+}
+@container (max-width:440px) {
+  .gp { padding:6px; gap:8px }
+  .gp-views { gap:3px }
+  .gs .gp-views button { font-size:clamp(10px,3.2cqw,13px); padding:2px; border-radius:9px }
+  .gp-options { gap:6px }
+  .gp label { font-size:12px }
+  .gp-stage strong { padding:4px 6px; top:4px }
+  .gp-stage:not([data-view=portrait]) .gp-source strong { font-size:10px; padding:4px 1px }
+}

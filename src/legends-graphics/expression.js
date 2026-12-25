@@ -1,6 +1,10 @@
 import { limit } from '../../shared/legends-face.js'
 
 const accents={
+  breath:{opening:-1,fullness:2,smile:-2},
+  inhale:{fullness:1,smile:-1},
+  effort:{angle:3,height:-2,opening:-2,smile:-4},
+  recover:{opening:-2,smile:-1,fullness:1},
   focus:{angle:2,height:-1,opening:-1,smile:-3,fullness:-1},
   win:{smile:4,mouthWidth:1,opening:-1,height:1},
   rest:{opening:-3,angle:-1,height:-1,smile:-4,fullness:-3},

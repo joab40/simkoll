@@ -101,8 +101,8 @@ export function raceFromHeat({lanes,event,pool,laneCount,round,partial,technique
       for(const leg of team.legs)leg.techniques=techniques
       return team
     }
-    const {model,nickname,build,growth}=row.swimmers[0]
-    return swimmer({model,effort:row.efforts?.[0],name:nickname,build,growth,techniques:row.techniques??techniques,best:row.best,ghost:row.ghost,lane:row.lane,times:row.times,
+    const {model,nickname,build,growth,exhausted}=row.swimmers[0]
+    return swimmer({model,exhausted,effort:row.efforts?.[0],name:nickname,build,growth,techniques:row.techniques??techniques,best:row.best,ghost:row.ghost,lane:row.lane,times:row.times,
       total:row.total,reactions:row.reactions},pool,laneCount,strokes)
   }
   const swimmers=lanes.map(fromLane).sort((a,b)=>a.lane-b.lane)

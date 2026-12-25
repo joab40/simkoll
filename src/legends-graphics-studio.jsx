@@ -2,10 +2,9 @@ import React, { useLayoutEffect, useRef, useState } from 'react'
 import { deferredPanel } from './deferred-panel.jsx'
 import { initial, options, presets } from '../shared/legends-player.js'
 import { Illustration } from './legends-illustration.jsx'
-import { Salon } from './legends-salon.jsx'
+import { Beard, Salon } from './legends-salon.jsx'
 import { FaceButton } from './legends-face-editor.jsx'
-import { Studio, StudioFigure, PortraitControls } from './legends-studio-figures.jsx'
-import { expressiveModel } from './legends-graphics/expression.js'
+import GraphicsPreview from './legends-graphics-preview.jsx'
 import { references, matchReference, lineupOrder } from './legends-graphics/references.js'
 import './legends-graphics-studio.css'
 
@@ -83,38 +82,35 @@ function Showcase({comparison, change, animate}) {
 
 function CompareLook({close}){
   const [current,select]=useState(1)
-  const [look,setLook]=useState({hair:16,hairColor:10})
-  const [mood,express]=useState('idle')
-  const swimmers=React.useMemo(()=>models.map(base=>({...base,...look,cap:0,goggles:0})),[look])
+  const [look,setLook]=useState({cap:0,goggles:0})
+  const swimmers=React.useMemo(()=>models.map(base=>({...base,...look,position:1})),[look])
   const model=swimmers[current]
-  function apply({hair,hairColor,hairFinish,face,eyes}){
-    setLook({hair,hairColor,hairFinish,face,eyes})
+  function apply(next,field){
+    const changes={}
+    for(const key of ['hair','hairColor','hairFinish','face','eyes','cap','goggles','beard']){
+      if(field===key||next[key]!==model[key])changes[key]=next[key]
+    }
+    if(field==='hair'||next.hair!==model.hair)changes.cap=0
+    setLook({...look,...changes})
   }
-  return <section className="sal-lab" aria-label="Gemensam förhandsvisning">
-    <div className="sal-label"><h2>Prova på alla fem</h2>
+  return <section className="sal-lab gp-lab" aria-label="Gemensam förhandsvisning">
+    <div className="sal-label"><h2>Grafikstudion 2.0</h2>
       <button type="button" className="sal-toggle" onClick={close}>Tillbaka</button>
     </div>
     <div className="sal-row" role="group" aria-label="Välj närbild">
       {lineupOrder.map(id=><button type="button" key={id} aria-pressed={current===id} onClick={()=>select(id)}>
-        <Illustration model={expressiveModel(swimmers[id],mood)} view="face"/>{names[id]}</button>)}
+        <Illustration model={swimmers[id]} view="face"/>{names[id]}</button>)}
     </div>
-    <div className="sal-lab-grid">
-      <Salon model={model} change={apply}/>
-      <div className="sal-focus">
-        <Studio visible animated mood={mood} resting={mood==='rest'}>
-          <div className="sal-closeup">
-            <StudioFigure model={model} view="face" animated/>
-            <PortraitControls/>
-          </div>
-        </Studio>
-        <div className="sal-moods" role="group" aria-label="Prova uttryck">
-          {Object.entries({idle:'Lugn',focus:'Start',win:'PB',rest:'Vila'}).map(([id,title])=>
-            <button type="button" key={id} aria-pressed={mood===id} onClick={()=>express(id)}>{title}</button>)}
-        </div>
+    <div className="gp-grid">
+      <GraphicsPreview model={model} apply={apply}/>
+      <div className="gp-edit">
         <FaceButton model={model} change={apply} mode="coach"/>
-        <small>Testa samma frisyr och ansiktsdrag på alla fem. Simmarnas profiler påverkas inte.</small>
+        <Salon model={model} change={apply}/>
+        <details><summary>Skägg och mustasch</summary><Beard model={model} change={apply}/></details>
+        <button type="button" className="sal-toggle" onClick={()=>setLook({cap:0,goggles:0})}>Återställ alla fem</button>
       </div>
     </div>
+    <small>Jämför samma val på alla fem. Ändringarna stannar här och påverkar inga spelarprofiler.</small>
   </section>
 }
 
@@ -123,9 +119,9 @@ function Overview({open, comparison, change}) {
   if(compare)return <CompareLook close={()=>setCompare(false)}/>
   return <div className="gs-home">
     <div className="gs-heading">
-      <h2>Grafikstudio</h2>
-      <p>Leo och David är referenser för stil och rörelse. Valet av grundfigur påverkar inte tävlingstiden.</p>
-      <button className="sal-toggle" type="button" onClick={()=>setCompare(true)}><Glyph path={tools[1][3]}/>Prova på alla fem</button>
+      <h2>Grafikstudion 2.0</h2>
+      <p>Jämför Avatarstudion med 3D-arenan på startpallen och i vattnet. Valet av grundfigur påverkar inte tävlingstiden.</p>
+      <button className="sal-toggle" type="button" onClick={()=>setCompare(true)}><Glyph path={tools[1][3]}/>Prova på alla fem i 3D</button>
     </div>
     <Showcase {...{comparison,change}} animate={()=>open('animation',comparison)}/>
     <div className="gs-tools" role="group" aria-label="Välj verktyg">

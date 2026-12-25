@@ -21,7 +21,7 @@ function Swatches({model,change,field,label}){
         const palette=pigments[field][i]
         const background=Array.isArray(palette)?'linear-gradient(125deg,'+[...palette].reverse().join(',')+')':palette
         return <button type="button" key={name} title={name} aria-label={name} aria-pressed={model[field]===i}
-          onClick={()=>change({...model,[field]:i})}><i style={{background}}/></button>
+          onClick={()=>change({...model,[field]:i},field)}><i style={{background}}/></button>
       })}
     </div>
   </div>
@@ -33,7 +33,7 @@ function PortraitChoices({model,change,field,ids}){
       const name=options[field][i]
       const next={...model,[field]:i}
       return <button type="button" key={field+i} aria-pressed={(model[field]??0)===i} title={name} aria-label={name}
-        onClick={()=>change(next)}>
+        onClick={()=>change(next,field)}>
         <Illustration model={{...next,cap:0,goggles:0}} view="face"/>
         <span>{name}</span>
       </button>
@@ -57,7 +57,7 @@ export function Salon({model,change}){
     <Swatches field="hairColor" label="Hårfärg" {...{model,change}}/>
     <div role="group" aria-label="Färgeffekt" className="sal-effect">
       {options.hairFinish.map((name,i)=><button type="button" key={name} aria-pressed={(model.hairFinish??0)===i}
-        onClick={()=>{const next={...model,hairFinish:i};if(!i)delete next.hairFinish;change(next)}}>{name}</button>)}
+        onClick={()=>{const next={...model,hairFinish:i};if(!i)delete next.hairFinish;change(next,'hairFinish')}}>{name}</button>)}
     </div>
     {!!model.cap&&<button className="sal-cap" type="button" onClick={()=>change({...model,cap:0})}>Ta av badmössan även i simhallen</button>}
   </div>

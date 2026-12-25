@@ -515,7 +515,7 @@ export default function SwimLegendsCoach({ code, groups, profiles = [], setting,
       {['info','graphics','balance','shop','tour','goals','energy','relays','recordbook'].includes(view) ? <b>Endast tränarvy</b> : saved && <b>{view !== 'poll' ? betaStatus : saved.published ? 'Publicerad' : 'Dold för simmarna'}</b>}
     </div>
     <div className="sl-mode" role="group" aria-label="Välj vy i Swim Legends">
-      {Object.entries({poll:'Omröstning', info:'Info', players:'Spelare & lag', monitor:'Tränarmonitor', recordbook:'Rekordcentralen', relays:'Lagkappsmonitor', club:'Lagbyggaren', km:'Tävlingar', tour:'Sverigetouren', goals:'Målbonusar', energy:'Energibonusar', graphics:'Grafikstudio', balance:'Balansstudio', shop:'Simbutiken', game:'Swim Legends Test', settings:'Inställningar'}).map(([id,label]) =>
+      {Object.entries({poll:'Omröstning', info:'Info', players:'Spelare & lag', monitor:'Tränarmonitor', recordbook:'Rekordcentralen', relays:'Lagkappsmonitor', club:'Lagbyggaren', km:'Tävlingar', tour:'Sverigetouren', goals:'Målbonusar', energy:'Energibonusar', graphics:'Grafikstudion 2.0', balance:'Balansstudio', shop:'Simbutiken', game:'Swim Legends Test', settings:'Inställningar'}).map(([id,label]) =>
         <button key={id} type="button" aria-pressed={view===id} onClick={()=>navigate(id)}>{label}</button>)}
     </div>
     {view==='poll'&&saved&&<TourCards config={saved.studio?.tour?.value} navigate={navigate}/>}

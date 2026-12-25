@@ -5,7 +5,7 @@ import { trialIntro, trialScore } from '../../shared/legends-trials.js'
 
 export function trialHeat(event,pool,person,score,ghost,opponent){
   const lane=({times,total,reactions,techniques,efforts},number,swimmer)=>({times,total,reactions,efforts,...(techniques&&{techniques}),lane:number,swimmers:[swimmer]})
-  const lanes=[lane(score,4,person)]
+  const lanes=[{...lane(score,4,person),best:ghost?.total}]
   if(opponent){
     lanes.push(lane(opponent.score,5,opponent))
     return {lanes,pool,event,laneCount:8,round:'Kompisduell',trial:true,duel:true,
@@ -57,6 +57,7 @@ export function trialRace(attempt,person,opponent){
       heat.lanes.push({...score,lane:[3,5,6][i],swimmers:[{nickname,model}]})
     })
   }
+  if(tour)heat.lanes[0].best=ghost?.total
   const {lanes}=heat
   const race=raceFromHeat(heat)
   const me=race.swimmers.find(p=>p.lane===4)

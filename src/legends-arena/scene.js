@@ -1,3 +1,4 @@
+import { athleteDetail } from './detail.js'
 import * as T from 'three'
 import { ramp,mix,cameraSwimmer,exchangeAt,legAt,laneTime } from './race.js'
 import { makeAthlete } from './athlete.js'
@@ -146,7 +147,7 @@ function laneActor(scene,p,pool,mobile){
   const drops=p.ghost?null:spray(scene,p.lane,pool,mobile)
   const actors=(p.legs??[p]).map(leg=>({leg}))
   const bounds=new T.Sphere()
-  return (time,height,active,frustum)=>{
+  return (time,height,active,frustum,camera)=>{
     const current=legAt(p,time)
     drops?.(active,time-current.start,height)
     for(const actor of actors){
@@ -177,7 +178,7 @@ function laneActor(scene,p,pool,mobile){
       // Include the full reach of the arms. The clock, water and markers
       // still use the current pose when the mesh is outside the camera.
       actor.group.visible=!frustum||frustum.intersectsSphere(bounds.set(pose.center,1.7*pose.scale))
-      if(actor.group.visible)actor.move(local,pose)
+      if(actor.group.visible)actor.move(local,pose,{detail:athleteDetail(camera,pose)})
     }
   }
 }
@@ -235,7 +236,7 @@ export function buildScene(canvas,onChange,race,markers,guides){
         camera.updateMatrixWorld()
         frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
       }
-      actors.forEach((draw,i)=>draw(times[i],height,poses[i],frustum))
+      actors.forEach((draw,i)=>draw(times[i],height,poses[i],frustum,camera))
       rigging(camera)
       water.render(renderer,scene,camera,time,poses)
       guides?.current?.(camera,time,view,poses)

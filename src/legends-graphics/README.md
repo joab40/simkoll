@@ -37,7 +37,20 @@ Rekordskuggan och spelaren använder samma figur med olika tidsförlopp.
 Beräkningarna för Startakademin ligger i `shared/legends-academy.js` och
 testas med `node --test tests/legends-academy.test.mjs`.
 
-## Grafikstudio i tränarvyn
+## Grafikstudion 2.0 i tränarvyn
+
+I **Prova på alla fem i 3D** visas samma val i illustrationen och på
+arenans simmare. Dra i bilden för att rotera. Välj kameravy, simsätt,
+tempo och uttryck. Förhandsvisningen använder exempeldata och ändrar
+inga spelarprofiler. Även val av badmössa och glasögon följer med när
+du växlar grundfigur.
+
+I `legends-arena/portrait.js` formas huvudet utifrån figuren och sparade
+ansiktsdrag. Mösskanten följer huvudets tvärsnitt. För porträtten i
+provrummet finns motsvarande konturer i `team/cap.js`. Kontrollera
+panna, tinning, rem och öra både med och utan glasögon. Jämför
+även med håret framme och kontrollera att händerna når väggen vid
+målgång. Kör `node --test tests/legends-portrait.test.mjs`.
 
 I `legends-graphics-studio.jsx` finns ingångarna till Avatarstudio,
 Animationsstudio, Simteknikstudio, Utvecklingsstudio, Arenastudio och Grafiklabbet.

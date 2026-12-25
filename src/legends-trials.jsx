@@ -261,8 +261,9 @@ export default function Trials({box,duelTarget,club,special,initial,initialMeet,
     return ()=>{if(live)reportRace?.(false)}
   },[live,reportRace])
   const model=useMemo(()=>wearOutfit(player.model,1),[player.model])
-  const person=useMemo(()=>({nickname:player.nickname,model,build:progress.display?.build,growth:progress.display?.growth}),
-    [player.nickname,model,progress.display])
+  const exhausted=progress.data?.balances?.energy===0
+  const person=useMemo(()=>({nickname:player.nickname,model,exhausted,build:progress.display?.build,growth:progress.display?.growth}),
+    [player.nickname,model,progress.display,exhausted])
   const events=useMemo(()=>trialEvents(pool),[pool])
   const event=events.find(e=>e.stroke===stroke&&e.distance===distance)
   const key=trialKey(pool,event)
@@ -309,7 +310,7 @@ export default function Trials({box,duelTarget,club,special,initial,initialMeet,
       if(next.active){
         setBook({...book,km:next.km})
         change({active:next.active,opponent:body.opponentId?(save?next.opponent:rival):null,
-          target:target.current?.code===next.active.key?target.current:null,person:{nickname:player.nickname,model,
+          target:target.current?.code===next.active.key?target.current:null,person:{nickname:player.nickname,model,exhausted,
           ...(progress.show&&{growth:next.growth,build:next.build})}})
       }
       if(next.result){

@@ -129,7 +129,10 @@ export function drawGoggles(c,model,kit){
   if(!style)return
   if(model.avatar===4 && kit.goggles===4)return drawDavidEmerald(c,kit)
   const [x,y,a,l,r,h,temple,ty]=goggleFit(model,kit.position)
-  const tx=!kit.cap && !kit.position && model.avatar===4 ? 424 : temple
+  // Anchor the band inside the shell and let the hem trim it. A fixed
+  // exposed endpoint would leave the strap floating on a narrow head.
+  const hidden=[417,562,421,414,444]
+  const tx=kit.cap&&kit.position?hidden[model.avatar]:!kit.cap&&!kit.position&&model.avatar===4?424:temple
   const side=model.avatar===1?1:-1
   const end=side*(8+(style.compact?50:53)*(side===1?r:l))
   const dy=style.compact?0:-9*h

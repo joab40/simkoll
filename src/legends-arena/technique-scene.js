@@ -7,7 +7,7 @@ import { arenaResolution, mobileArena } from './quality.js'
 
 // A clear cutaway for coaches. The wall, block, surface and tile grid
 // are in race metres. No reflection pass or spray obscures a joint.
-function lane(scene,pool){
+export function lane(scene,pool){
   function box(x,y,z,w,h,d,color){
     const object=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshPhongMaterial({color}))
     object.position.set(x,y,z)
@@ -107,7 +107,7 @@ function lane(scene,pool){
     ])
   }
   let lastDir
-  return (view,cx,angle,dir)=>{
+  return (view,cx,angle,dir,startWall=false)=>{
     ticks.visible=view==='side'||view==='wall'
     if(ticks.visible&&dir!==lastDir){
       lastDir=dir
@@ -128,7 +128,7 @@ function lane(scene,pool){
     }
     for(const rope of ropes)rope.visible=view==='above'
     for(const wall of walls)for(const part of wall){
-      part.visible=view!=='front'
+      part.visible=view!=='front'||(startWall&&wall===walls[0])
     }
   }
 }

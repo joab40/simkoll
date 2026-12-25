@@ -84,7 +84,7 @@ export const fittings=[
     clip:'M0 254H378Q392 195 423 176L428 147L431 112L544 42L598 114Q603 134 587 171Q582 199 553 214L553 243H1024V1536H0Z',
     face:[335,-10,334,334],feet:[[345,1387],[614,1387]]},
   {watch:[658,599,-.68],band:[386,614,.32],
-    clip:'M0 201H448L448 172L427 166L416 146L416 111L518 55L573 99L576 151L569 168L557 209H1024V1536H0Z',
+    clip:'M0 201H448L448 172L427 166L416 146L416 111L518 55L560 79L573 99L576 151L569 168L557 209H1024V1536H0Z',
     face:[325,-12,324,324],feet:[[365,1387],[596,1387]]},
   {watch:[767,773,.04],band:[247,775,.05],
     bounds:'M364 0H645V214L813 330V963L800 1536H233L200 960V398L364 235Z',
@@ -166,11 +166,17 @@ export function teamArtist(image,id) {
     if(custom && !jersey)jersey=createJersey(image,id)
     const texture=custom?jersey(kit,textureModel):image
     ctx.drawImage(texture,0,0)
+    if(id===1 && kit.cap){
+      // Continue Leo's forehead under the hem where the original curl
+      // falls between the eyebrows, retaining the chosen skin palette.
+      ctx.clip(new Path2D('M411 71H468L457 89L441 94L418 94Z'))
+      ctx.drawImage(texture,451,96,12,10,411,71,57,23)
+    }
     if(id===3 && kit.cap){
       // Ren's fringe covers the brow. Continue the portrait's own skin
       // tone and texture below the silicone, including custom skin tones.
-      ctx.clip(new Path2D('M509 72L512 95Q512 102 503 113L519 114L544 104L549 77Z'))
-      ctx.drawImage(texture,483,143,41,17,502,76,48,40)
+      ctx.clip(new Path2D('M441 60L446 95Q452 98 456 111Q475 77 511 92Q514 101 503 113L519 114L544 98L565 97L571 89L562 60Z'))
+      ctx.drawImage(texture,483,143,41,17,440,59,130,57)
     }
     ctx.restore()
     if(restyled)styleHair(ctx,model)
