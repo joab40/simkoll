@@ -118,7 +118,7 @@ function rack(root,mode){
   }
 }
 
-function barbell(root,bench){
+function barbell(root,bench,dead){
   wheel(root,0xc0d4f1,.018,2.1,0,0,0)
   const plates=[]
   for(const side of [-1,1]){
@@ -126,7 +126,7 @@ function barbell(root,bench){
     wheel(root,0xf5fbff,.068,.025,0,0,side*.677)
     wheel(root,navy,.019,.14,0,0,side*.39)
     const clamp=wheel(root,0xdbefff,.076,.045,0,0,0)
-    const stack=Array.from({length:3},()=>{
+    const stack=Array.from({length:5},()=>{
       const disk=new T.Group()
       root.add(disk)
       const rubber=wheel(disk,navy,1,.065,0,0,0)
@@ -146,7 +146,8 @@ function barbell(root,bench){
         disk.visible=remaining>0
         if(!disk.visible)continue
         const load=Math.min(25,remaining)
-        const d=.021+load*.0026,r=.093+Math.sqrt(load)*.026
+        const d=.017+load*.00175
+        const r=dead&&disk===stack[0].disk ? .225 : .093+Math.sqrt(load)*.026
         disk.scale.set(r,r,d/.065)
         disk.position.z=side*(z+d/2)
         rubber.material.color.setHex(load>=25?0xff425f:load>=20?0x2181ff:load>=15?0xffbd20:load>=10?0x15dfb2:load>=5?0xe8edfa:0x8995be)
@@ -163,16 +164,17 @@ export function gymScene(canvas,model,mode,extra){
   const bench=mode==='bench',pull=mode==='pullup'
   const p={...athleteShape({model,growth:model.careerGrowth}),gym:{shoes:extra?.icon==='shoes'?extra.color:'#243857'},
     model:{...model,goggles:0,cap:0}}
-  const yaw=bench?.51:pull?.39:.54
+  const dead=mode==='deadlift'
+  const yaw=bench?.51:pull?.39:dead?.90:.54
   const root=new T.Group(),bar=new T.Group()
   scene.add(root);root.add(bar)
   scene.background=new T.Color(0x05162e)
   const move=makeAthlete(root,{...p,size:1},mobile)
   root.scale.setScalar(p.size)
   studio(root,yaw,mode)
-  rack(root,mode)
+  if(!dead)rack(root,mode)
   let pendant,disc
-  const lift=pull?null:barbell(bar,bench)
+  const lift=pull?null:barbell(bar,bench,dead)
   if(pull){
     box(bar,0x172034,.19,.054,.292,-.13,0,0)
     for(const side of [-1,1]){
@@ -217,7 +219,7 @@ export function gymScene(canvas,model,mode,extra){
     }
     else bar.position.copy(pose.bar)
     move(0,pose,{mood:effort>.72?'effort':'focus',wet:0,time:time/1000})
-    const y=(bench?.72:pull?1.37:1.02)*p.size
+    const y=(bench?.72:pull?1.37:dead?.89:1.02)*p.size
     camera.aspect=w/h
     const d=Math.max(bench?2.13:pull?2.8:2.31,2.44/camera.aspect)*p.size/(2*Math.tan(camera.fov*pi/360))
     camera.position.set(d*Math.cos(yaw),y+d*(bench?.28:.095),d*Math.sin(yaw))

@@ -1,4 +1,5 @@
 import { defaultGym, gymProgress, gymView, gymError, gymLoads, gymHistoryLimit, gymWindow, streakLimit } from '../shared/legends-gym.js'
+import { strengthProgress } from '../shared/legends-strength.js'
 import { sharedPractice } from '../server/legends-player-card.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -24,7 +25,7 @@ const end=(roundId,moves)=>({action:'round-end',roundId,moves})
 const green=1540
 const clean=Array(3).fill(green)
 
-test('the first five normal lifts unlock the next pair and still award regular XP',()=>{
+test('the first five normal lifts give regular XP without instantly unlocking weights',()=>{
   const game=context()
   assert.equal(squatProgress().max,25)
   assert.throws(()=>play(game,start(30)),/upplåst/)
@@ -38,7 +39,9 @@ test('the first five normal lifts unlock the next pair and still award regular X
   assert.equal(center.bests.squat,undefined)
   assert.equal(careerProgress({played:center.gainz}).xp,3)
   assert.equal(squatProgress(center.gainz.squat).max,30)
-  assert.ok(play(game,start(30)).roundId)
+  assert.equal(strengthProgress('squat',center).max,20)
+  assert.equal(center.strength.squat.points,100)
+  assert.throws(()=>play(game,start(25)),/upplåst/)
 })
 
 test('personal best uses saved weight and three clean lifts, never an equipment save, tie or retry',()=>{
@@ -90,25 +93,32 @@ test('only valid loads on squat rounds, and higher weights narrow the timing win
   assert.equal(squatProgress(100000).next,undefined)
 })
 
-test('all five avatars keep their hands on the bar and heels planted through a squat',()=>{
+test('all five avatars keep their hands on the bar and heels planted through a squat and deadlift',()=>{
   for(const preset of presets){
     const p=athleteShape({model:{...initial,...preset}})
-    for(const mode of ['bench','squat','pullup']){
+    for(const mode of ['bench','squat','pullup','deadlift']){
       const first=gymPose(p,mode,0)
+      let y=0
+      if(mode==='deadlift')assert.ok(Math.abs(first.bar.y-.225)<1e-6)
       for(let i=0;i<=20;i++){
         const pose=gymPose(p,mode,i/20)
         const {center,bar,limbs,trunk}=pose
+        if(mode==='deadlift'){
+          assert.ok(bar.y>y)
+          y=bar.y
+          if(i===20)assert.ok(y>.78)
+        }
         for(const {side,arm,leg} of limbs){
           const palm=arm.wrist.clone().addScaledVector(arm.hand,.1).applyQuaternion(trunk).add(center)
           assert.ok(Math.abs(palm.z)>.30)
           assert.ok(palm.clone().sub(bar).setZ(0).length()<.035)
           assert.ok(Math.abs(arm.shoulder.distanceTo(arm.elbow)-.322)<1e-6)
           assert.ok(Math.abs(arm.elbow.distanceTo(arm.wrist)-.282)<1e-6)
-          if(mode!=='squat')continue
+          if(!['squat','deadlift'].includes(mode))continue
           assert.ok(Math.abs(leg.hip.distanceTo(leg.knee)-.456)<1e-6)
           assert.ok(Math.abs(leg.ankle.distanceTo(leg.knee)-.44)<1e-6)
           const heel=leg.ankle.clone().add(center)
-          assert.ok(Math.abs(heel.y-.066)<1e-6&&Math.abs(heel.x+.045)<1e-6&&Math.abs(heel.z-side*.199)<1e-6)
+          assert.ok(Math.abs(heel.y-.066)<1e-6&&Math.abs(heel.x+.045)<1e-6&&Math.abs(heel.z-side*(mode==='deadlift'?.152:.199))<1e-6)
           assert.equal(bar.x,first.bar.x)
         }
       }
@@ -121,7 +131,7 @@ const perform=(game,body,moves)=>{
   const {roundId}=play(game,body)
   return play(game,end(roundId,moves),3000*moves.length)
 }
-test('each exercise unlocks its own loads with existing Gainz and club settings',()=>{
+test('legacy unlocks migrate per exercise using existing Gainz and club settings',()=>{
   const gains=[0,5,15,30,50,120,300]
   for(const [mode,expected] of Object.entries({
     squat:[25,30,35,40,45,55,70],bench:[12.5,15,17.5,20,22.5,30,40],pullup:[0,2.5,5,7.5,10,15,20],
@@ -148,9 +158,10 @@ test('each exercise unlocks its own loads with existing Gainz and club settings'
   assert.ok(play(game,lift('bench',30)).roundId)
 })
 
-test('normal and free sessions keep progress separate from the four PB disciplines',()=>{
+test('normal and free sessions keep progress separate from the five PB disciplines',()=>{
   const game=context()
   game.state.bests.squat={value:25,at:4000}
+  game.state.strength={bench:{points:600},pullup:{points:1800}}
   const a=perform(game,lift('bench',10,false),Array(5).fill(1836))
   assert.equal(a.center.gainz.bench,5)
   assert.equal(a.center.bests.bench,undefined)
@@ -173,7 +184,7 @@ test('normal and free sessions keep progress separate from the four PB disciplin
   assert.equal(last.center.energy,0)
   assert.deepEqual(last.center.gainz,{bench:5,pullup:5})
   const read=gymView(game.state)
-  assert.deepEqual(Object.values(read).map(row=>row.best),[25,15,4,2.5])
+  assert.deepEqual(Object.values(read).map(row=>row.best),[25,15,4,2.5,0])
   assert.equal(read.bench.count,4)
   assert.equal(read.squat.count,1)
   assert.equal(read.squat.recent[0][0],4)

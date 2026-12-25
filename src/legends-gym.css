@@ -86,7 +86,7 @@
 .gym-menu>div:first-child,.gym-streak {display:flex;align-items:center;justify-content:space-between;gap:8px}
 .gym-menu h2 {letter-spacing:-.05em}
 .gym-menu h2 em {color:var(--cyan);font-weight:900}
-.gym-cards {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.gym-cards {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
 .sc-game .gym-cards button:not(.sl-race-button) {padding:0;overflow:hidden;gap:0;display:grid;grid-template-columns:42% 1fr;border-radius:16px;text-align:left;background:linear-gradient(115deg,#113e64,#051629)}
 .sc-game .gym-cards button[aria-pressed=true]:not(.sl-race-button) {background:linear-gradient(105deg,#0878a1,#063459);box-shadow:0 0 0 1px var(--cyan),0 0 16px #75fff53b}
 .sc-game .gym-cards canvas {width:100%;height:100%;max-height:102px;min-height:82px;object-fit:cover}
@@ -117,6 +117,7 @@
   .tc .gym-menu h2 {font-size:24px}
   .tc .gym-menu>div:first-child button {font-size:13px;padding:5px 10px;min-height:36px}
   .gym-cards {gap:7px}
+  .gym-cards em {display:none}
   .sc-game .gym-cards button:not(.sl-race-button) {grid-template-columns:1fr;grid-template-rows:59px 1fr;text-align:center;border-radius:12px;align-items:start}
   .sc-game .gym-cards canvas {min-height:0;max-height:59px}
   .gym-cards button span {padding:6px 1px;gap:3px}
@@ -143,4 +144,34 @@
   .tc:has(.gym-panorama) .tc-header {min-height:137px}
   .tc .tc-header .gym-panorama+canvas {display:block;width:40px}
   .tc .tc-header:has(.gym-panorama) h2 {font-size:clamp(18px,5.5cqw,26px)}
+}
+
+.gym-cards em {font-style:normal;color:var(--cyan);font-size:12px;font-weight:700}
+.gym-track {display:grid;gap:7px;background:#051a3199;border:1px solid #20547b;border-radius:14px;padding:12px;text-align:left;color:var(--pale);font-size:14px}
+.gym-track>div {display:flex;gap:6px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.gym-track strong {color:white}
+.gym-track b {color:#81ffdf}
+.sc-game .gym-track small {color:var(--pale);font-size:12px;line-height:1.35}
+.gym-rail {height:7px;background:#274967;border-radius:8px;overflow:hidden}
+.gym-rail i {height:100%;background:linear-gradient(90deg,#00aeff,#73ffd4);border-radius:8px}
+.gym-total-win {color:var(--gold);background:#ffd73d11;border:1px solid #ffd73d6b;font-size:20px;font-weight:850;border-radius:12px;padding:12px}
+@container career (max-width:470px){
+  .gym-cards {grid-template-columns:1fr 1fr}
+  .sc-game .gym-cards button:not(.sl-race-button) {grid-template-columns:38% 1fr;grid-template-rows:auto;align-items:center;text-align:left}
+  .gym-cards button span {padding:5px}
+  .sc-game .gym-cards canvas {height:60px}
+  .gym-track {font-size:13px}
+}
+
+.gym-setup .gear-equipped-grid>*:only-child {grid-column:1/-1}
+.gym-profile {border-top:1px solid #3475a866;padding-top:10px}
+.gym-profile summary {font-size:15px;cursor:pointer;color:var(--cyan);font-weight:850}
+.gym-profile summary span {float:right;color:var(--pale);font-size:13px;font-weight:650}
+.sc-game .gym-profile p {font-size:14px;line-height:1.45;margin:10px 0;color:var(--pale)}
+.sc-game .gym-profile button:not(.sl-race-button) {display:grid;grid-template-columns:1fr auto;width:100%;padding:10px;margin:6px 0;gap:7px;text-align:left;font-size:15px}
+.gym-profile .gym-rail {grid-column:1/-1;display:flex}
+.gym-profile b {color:#81ffdf}
+.sc-game .gym-profile small {font-size:12px;color:var(--pale);margin-left:4px}
+@container career (max-width:370px){
+  .gym-profile summary,.gym-profile summary span {font-size:12px}
 }

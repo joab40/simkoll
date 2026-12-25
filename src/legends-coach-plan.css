@@ -1,0 +1,46 @@
+.sc-game .sim-coach {border:1px solid #347fa6;border-radius:20px;overflow:hidden;background:linear-gradient(114deg,#103e61,#061e38 80%);color:white;min-width:0}
+.sim-coach summary {list-style:none;display:flex;align-items:center;gap:14px;padding:14px clamp(12px,2.4cqw,26px);cursor:pointer;background:linear-gradient(105deg,#087a903d,transparent 58%)}
+.sim-coach summary::-webkit-details-marker {display:none}
+.sim-coach summary svg {width:38px;stroke:var(--cyan);fill:none;stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
+.sim-coach summary span {display:grid;gap:2px;flex:1}
+.sc-game .sim-coach summary small {color:var(--cyan);font-size:12px;letter-spacing:.1em;text-transform:uppercase;font-weight:850}
+.sim-coach summary strong {font-size:clamp(17px,2.4cqw,24px);letter-spacing:-.03em}
+.sim-coach summary b {font-size:14px;color:#8effe4}
+.sim-coach summary::after {content:"";width:9px;height:9px;transform:rotate(45deg);border:solid var(--cyan);border-width:0 2px 2px 0;margin:-4px 4px 0}
+.sim-coach[open] summary::after {transform:rotate(225deg);margin-top:5px}
+.sim-coach[open] summary {border-bottom:1px solid #347fa67a}
+.sim-layout {display:grid;grid-template-columns:1fr 1.15fr;gap:22px;padding:clamp(12px,2.3cqw,26px)}
+.sim-options,.sim-schedule {min-width:0;display:grid;align-content:start;gap:14px}
+.sim-schedule {padding:18px;border:1px solid #235477;background:#02152b94;border-radius:16px}
+.sim-schedule:only-child {grid-column:1/-1}
+.sim-options label,.sim-sum {display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;color:var(--pale);font-weight:750;font-size:15px}
+.sim-options output,.sim-sum strong {color:#81ffdf}
+.sim-options input {width:100%;margin:0;accent-color:#58f8ef;cursor:pointer;min-height:26px}
+.sim-options select {border:1px solid #397698;padding:8px 14px;border-radius:10px;color:white;background:#091f38;font:inherit}
+.sim-buttons {display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px}
+.sc-game .sim-buttons button:not(.sl-race-button) {min-height:44px;padding:5px;font-size:14px}
+.sc-game .sim-layout h3 {font-size:clamp(18px,2.2cqw,23px);margin:0}
+.sc-game .sim-layout p {font-size:14px;line-height:1.45;color:var(--pale);margin:0}
+.sim-meter {display:flex;gap:3px;height:8px;overflow:hidden;border-radius:8px}
+.sim-coach [data-group=gym] {--tone:#ffd957}
+.sim-coach [data-group=land] {--tone:#75ffbc}
+.sim-coach [data-group=swim] {--tone:#47eaff}
+.sim-meter i {background:var(--tone)}
+.sim-list>div {display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;font-size:14px;padding:7px 0;font-weight:700;border-bottom:1px solid #80d5ff24}
+.sim-list span {padding-left:9px;border-left:3px solid var(--tone);overflow-wrap:anywhere}
+.sim-list small {display:block;color:var(--gold)}
+.sim-list b {color:var(--pale)}
+.sim-list strong {color:#8cffea;min-width:78px;text-align:right}
+@container career (max-width:810px){
+  .sim-layout {grid-template-columns:1fr;gap:12px}
+  .sim-schedule {padding:12px;gap:10px}
+  .sim-coach summary {gap:8px}
+  .sim-coach summary b {display:none}
+  .sim-options {gap:9px}
+  .sc-game .sim-buttons button:not(.sl-race-button) {font-size:12px;padding:3px}
+  .sim-list>div {font-size:13px;gap:5px}
+}
+
+.sim-coach[open] .sim-open {display:none}
+.sim-level {color:var(--gold)}
+.sc-game .sim-list small {font-size:12px;color:var(--gold)}

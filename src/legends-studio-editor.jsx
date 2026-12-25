@@ -1,4 +1,5 @@
 import React, { useContext, useEffect, useRef, useState } from 'react'
+import { gymConfig } from '../shared/legends-gym.js'
 import { techniqueDefaults } from '../shared/legends-technique.js'
 import { StudioContext } from './legends-studio-context.js'
 import { sendLegends } from './swim-legends.jsx'
@@ -14,7 +15,7 @@ export function useStudioEditor(kind,original){
   // fields while the draft is loading, including the offline preview.
   const [initial]=useState(()=>{
     const saved=studio?.[kind]?.value||original
-    return kind==='technique'?techniqueDefaults(saved):saved
+    return kind==='gym'?gymConfig(saved):kind==='technique'?techniqueDefaults(saved):saved
   })
   const [changes,setChanges]=useState({past:[],value:initial,future:[]})
   const [busy,setBusy]=useState(true)

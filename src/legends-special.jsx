@@ -1,4 +1,5 @@
 import React,{useEffect,useLayoutEffect,useRef,useState} from 'react'
+import CoachPlan from './legends-coach-plan.jsx'
 import { strokeName } from '../shared/legends-player.js'
 import { distances,kmTime } from '../shared/legends-km-engine.js'
 import { parseRecordTime } from '../shared/legends-record-book.js'
@@ -201,6 +202,7 @@ export default function SpecialTraining({player,session,guard,initialStroke,demo
           </button>
         })}
       </div>
+      <CoachPlan key={stroke} stroke={stroke} busy={busy} center={center} send={request} label={part=>cue(stroke,part)[0]}/>
       {receipt&&<div className="spec-receipt" role="status">{receipt}</div>}
       <div className="spec-layout">
         <section className="spec-card">

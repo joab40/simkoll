@@ -1,3 +1,4 @@
+import GymTotal from './legends-gym-total.jsx'
 import { gymMetrics, gymView, gymValue, gymNumber, gymHistoryLimit } from '../shared/legends-gym.js'
 import React, { useEffect, useId, useRef, useState } from 'react'
 import { practiceTrend } from '../shared/legends-monitor-practice.js'
@@ -249,6 +250,7 @@ function GymDashboard({results,initial,train}){
   const records=recent.filter(p=>p[5])
   const progress=records.length>1?records[0][1]-records.at(-1)[1]:0
   return <div className="pr-dashboard">
+    <GymTotal bests={Object.fromEntries(Object.entries(results).map(([id,row])=>[id,{value:row.best}]))}/>
     <div className="pr-cards pr-gym" role="group" aria-label="Mina gymrekord">
       {Object.entries(gymMetrics).map(([id,title])=>{
         const {best,count}=results[id]

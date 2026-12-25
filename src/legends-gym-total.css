@@ -1,0 +1,24 @@
+.gym-total {display:grid;grid-template-columns:1fr 1.8fr 1fr;align-items:center;gap:14px;padding:14px 20px;border-radius:16px;border:1px solid #43759b;background:radial-gradient(ellipse at 0% 50%,#1454828f,transparent 58%),linear-gradient(115deg,#112f50,#071c33)}
+.gym-total small,.gym-total strong {display:block}
+.sc-game .gym-total small {font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--cyan);font-weight:850}
+.gym-total strong {font-size:clamp(17px,2.1cqw,26px);color:var(--gold);line-height:1.15;letter-spacing:-.03em;margin-top:3px}
+.gym-total>div+div {display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.gym-total>div+div>div {display:grid;gap:3px;position:relative;text-align:center;padding:0 0 7px;border-bottom:4px solid #31516b;border-radius:3px}
+.gym-total>div+div>div[data-ready=true] {border-color:#65fbd1}
+.gym-total span {font-size:13px;font-weight:650;color:var(--pale)}
+.gym-total b {font-size:19px;color:white}
+.sc-game .gym-total p {font-size:14px;line-height:1.35;color:var(--pale);margin:0}
+@container career (max-width:820px){
+  .gym-total {grid-template-columns:1fr;padding:12px;gap:9px}
+  .gym-total>div:first-child {display:flex;align-items:center;justify-content:space-between;gap:9px}
+  .sc-game .gym-total small {font-size:11px}
+  .gym-total strong {margin:0;text-align:right;font-size:16px}
+  .gym-total b {font-size:15px}
+  .gym-total span,.sc-game .gym-total p {font-size:12px}
+  .gym-total>div+div>div {gap:0;padding-bottom:4px}
+}
+
+@container career (max-width:340px){
+  .gym-total>div:first-child {display:grid;gap:4px}
+  .gym-total strong {text-align:left}
+}

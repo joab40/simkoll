@@ -11,7 +11,9 @@ export const disciplines={
   sprint:{label:'Sprint',area:'swim',mix:{fifteen:.6,launch:.4}},
   distance:{label:'Distans',area:'swim',mix:{distance:1}},
   technique:{label:'Teknik',area:'swim',mix:{glide:.6,turn:.4}},
-  gym:{label:'Gym',area:'strength',mix:{squat:.4,pullup:.35,bench:.25}},
+  // Keep the historical distribution of logged gym sessions. Game sets
+  // are credited to the chosen exercise, including deadlift.
+  gym:{label:'Gym',area:'strength',mix:{squat:.4,pullup:.35,bench:.25,deadlift:0}},
   land:{label:'Landträning',area:'dryland',mix:{jump:.4,rope:.25,core:.35}},
 }
 export const plans={
@@ -22,11 +24,11 @@ export const plans={
 }
 // The same XP can lead to different skills, even within a single station.
 export const skills={
-  strength:{label:'Styrka',weights:{bench:1.1,pullup:1,squat:1,core:.4,jump:.1}},
-  power:{label:'Explosivitet',weights:{jump:1,rope:.65,launch:.8,fifteen:.45,squat:.5,bench:.2,turn:.3}},
+  strength:{label:'Styrka',weights:{deadlift:1.05,bench:1.1,pullup:1,squat:1,core:.4,jump:.1}},
+  power:{label:'Explosivitet',weights:{jump:1,rope:.65,launch:.8,fifteen:.45,squat:.5,deadlift:.45,bench:.2,turn:.3}},
   endurance:{label:'Uthållighet',weights:{distance:1,rope:.5,core:.12,pullup:.1}},
   line:{label:'Vattenläge',weights:{glide:1,turn:.5,core:1,distance:.2,fifteen:.35}},
-  start:{label:'Starter',weights:{launch:1,fifteen:.7,jump:.65,rope:.2,squat:.35}},
+  start:{label:'Starter',weights:{launch:1,fifteen:.7,jump:.65,rope:.2,squat:.35,deadlift:.3}},
   technique:{label:'Teknik',weights:{turn:1,glide:.9,distance:.25,fifteen:.35,pullup:.15}},
 }
 export const ranks=stages

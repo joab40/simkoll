@@ -451,7 +451,7 @@ export default function LegendsCareer({ accountId, initialDay, initialMeet, init
   const lastRewards=useRef(null)
   const demoRecords=useRef(null)
   const trainingRules=specialRules(usePublished('special')?.value)
-  const session=useSpecialSession({save:demo?null:saveGame,demoKey,demoMemory,onProgress:updateProgress,rules:trainingRules})
+  const session=useSpecialSession({save:demo?null:saveGame,demoKey,demoMemory,onProgress:updateProgress,rules:trainingRules,raceClass:player?.model?.raceClass})
   const [demoDay,simulate]=useState(initialDay||tourDay)
   const tourConfig=usePublished('tour')?.value
   const localBook=demo&&screen==='home'&&(demoRecords.current||readDemoTraining(demoKey&&demoKey+'-records'))

@@ -1,3 +1,4 @@
+import { gymConfig } from '../shared/legends-gym.js'
 import { useRef } from 'react'
 import { defaultEnergyRules } from '../shared/legends-energy.js'
 import { trainingView,trainingAction } from '../shared/legends-training.js'
@@ -6,8 +7,9 @@ import { useLevelRules,usePublished } from './legends-studio-context.js'
 
 // Read before changing a plan or starting a round. A finish instead refers
 // to the unique server round, including after a balance adjustment.
-export function useSpecialSession({save,demoKey,demoMemory,onProgress,rules}){
+export function useSpecialSession({save,demoKey,demoMemory,onProgress,rules,raceClass}){
   const revision=useRef(null)
+  const gym=gymConfig(usePublished('gym')?.value)
   const levels=useLevelRules()
   const energy=usePublished('energy')?.value||defaultEnergyRules
   const key=demoKey&&demoKey+'-training'
@@ -18,10 +20,10 @@ export function useSpecialSession({save,demoKey,demoMemory,onProgress,rules}){
     else{
       const saved=demoTraining(key,demoMemory)
       const state=demoEnergy(saved.state,energy,levels,saved.revision)
-      const {next,...response}=trainingAction({state,revision:saved.revision,week:demoWeek,points:demoPoints,special:rules},input,Date.now(),crypto.randomUUID())
+      const {next,...response}=trainingAction({state,revision:saved.revision,week:demoWeek,points:demoPoints,special:rules,gym,raceClass},input,Date.now(),crypto.randomUUID())
       if(next){
         const credited=demoLevels(next,levels,saved.revision)
-        if(credited!==next)response.center=trainingView(credited,demoWeek,demoPoints,response.center.revision)
+        if(credited!==next)Object.assign(response.center,trainingView(credited,demoWeek,demoPoints,response.center.revision))
         storeDemoTraining(key,demoMemory,{state:credited,revision:response.center.revision})
       }
       data=response

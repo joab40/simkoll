@@ -17,7 +17,7 @@ export const waitMs = id => 1100 + [...id].reduce((n,ch)=>(n*31+ch.charCodeAt(0)
 export function startSkills(gainz) {
   // Diminishing returns keep very experienced avatars within reach.
   const trained = key => (gainz[key]||0)/(300+(gainz[key]||0))
-  const spring=.4*trained('rope')+.35*trained('jump')+.25*trained('squat')
+  const spring=.4*trained('rope')+.35*trained('jump')+.25*Math.max(trained('squat'),trained('deadlift'))
   const technique=trained('launch')
   const line=.55*trained('core')+.45*trained('glide')
   const transition=trained('fifteen')

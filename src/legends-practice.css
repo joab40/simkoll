@@ -114,11 +114,9 @@
   .pr-legend {gap:4px 6px}
 }
 
-.pr-dashboard .pr-gym {grid-template-columns:repeat(4,minmax(0,1fr))}
+.pr-dashboard .pr-gym {grid-template-columns:repeat(5,minmax(0,1fr))}
 .pr-dashboard .gym-miss,.pr-history strong.gym-miss {color:#ffaaa3}
 .pr-grid .pr-point[data-miss=true] {border-radius:2px; transform:translate(-50%,-50%) rotate(45deg); background:#fa8274; border-color:#ffd0c8}
 @container career (max-width:780px){
   .pr-dashboard .pr-gym {grid-template-columns:repeat(2,minmax(0,1fr))}
-  .pr-dashboard .pr-gym .pr-metric:first-child {grid-column:auto; grid-template-columns:1fr}
-  .pr-dashboard .pr-gym .pr-metric:first-child strong {grid-area:auto; justify-content:start}
 }

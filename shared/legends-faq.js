@@ -4,11 +4,19 @@ export const shopRefundExample = 'När vi införde uppgraderingar fick betaspela
 export const legendsTrainingFaq = [
   {
     question: 'Hur sätter jag PB i knäböj?',
-    answer: 'Med grundinställningarna kan du börja med 20 eller 25 kg. Kör fem lyft för 5 energi så får du 5 Gainz i benstyrka och 3 XP. Då låser du upp 30 kg. Välj PB-försök och släpp i grönt tre gånger i rad. Din tyngsta godkända serie sparas. PB-försöket är gratis, ger ingen träningsbonus och görs utan hjälp av utrustningen. Vikterna är bara till för din avatar.',
+    answer: 'Du börjar på 20 kg. Fem lyft för 5 energi ger 5 Gainz i benstyrka och 3 XP. För att låsa upp tyngre vikter behöver du flera bra serier, helst på olika speldagar. Välj PB-försök och släpp i grönt tre gånger i rad. Din tyngsta godkända serie sparas. PB-försöket är gratis, ger ingen träningsbonus och görs utan hjälp av utrustningen. Vikterna är bara till för din avatar.',
   },
   {
     question: 'Hur fungerar bänkpress och chins?',
-    answer: 'Träna fem repetitioner för Gainz i övningen. Bänkpress ger pressstyrka och chins ger dragstyrka. Med grundinställningarna låser 5 Gainz i chins upp 2,5 kg extra. Försök slå PB utan vikt genom att klara så många i rad som möjligt. Med extravikt och i bänkpress gäller tre godkända i rad. Dina fyra gymrekord och kurvor finns under Min resultatutveckling → Gymmet.',
+    answer: 'Träna fem repetitioner för Gainz i övningen. Bänkpress ger pressstyrka och chins ger dragstyrka. Din tävlingsklass och dina serier i varje övning styr vilka vikter du låser upp. Försök slå PB utan vikt genom att klara så många i rad som möjligt. Med extravikt och i bänkpress gäller tre godkända i rad. Dina fem gymrekord och kurvor finns under Min resultatutveckling → Gymmet.',
+  },
+  {
+    question: 'Hur fungerar marklyft och Gymtotalen?',
+    answer: 'Håll in för att lyfta stången från golvet och släpp i grönt. Träna fem reps eller välj ett gratis PB-försök med tre reps. Gymtotalen blir summan av dina PB i knäböj, bänkpress och marklyft när du satt alla tre. Chins har egna rekord.',
+  },
+  {
+    question: 'Kan jag simulera träning?',
+    answer: 'Öppna Swim Legends-tränaren i Träningscenter eller Specialträning. Välj område och energi. Granska förslaget och tryck på Simulera för att genomföra det. Du får grundbelöning utan utrustningsbonus. Gymvikterna utvecklas långsammare med grundreglerna. Bara spelade serier kan ge PB.',
   },
   {
     question: 'Kan jag bli bättre både på sprint och på långdistans?',

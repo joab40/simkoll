@@ -1,0 +1,86 @@
+import { gymModes,defaultGym } from './legends-gym.js'
+import { strengthen,strengthProgress } from './legends-strength.js'
+import { parts,strokes,specialRules,specialties } from './legends-special.js'
+import { recordGainz } from './legends-history.js'
+
+export const focuses={mixed:'Blandat',gym:'Gym',land:'Land',swim:'Simsätt'}
+
+// The same planner runs on screen and again inside the revision-guarded
+// server action. Allocate complete exercises. Leave any remainder untouched.
+export function coachPlan(view,{focus,stroke,budget}){
+  if(!Object.hasOwn(focuses,focus)||!strokes.includes(stroke)||!Number.isSafeInteger(budget)||
+    budget<1||budget>view.energy)return null
+  const prices=specialRules(view.specialPrices)
+  const gym=view.gym||defaultGym
+  if(!gym.progression.simulation)return null
+  const options=[]
+  function offer(group,mode,part){
+    if(focus!=='mixed'&&focus!==group)return
+    const {energy,gainz}=part?prices[part]:{energy:5,gainz:5}
+    const existing=part?view.special?.[stroke]?.[part]:view.gainz?.[mode]
+    const today=group==='gym'?strengthProgress(mode,view,gym).sets:0
+    options.push({group,mode,part,energy,gainz,existing:existing||0,today,sets:0})
+  }
+  for(const id of Object.keys(gymModes))offer('gym',id)
+  for(const id of ['core','jump','rope'])offer('land',id)
+  for(const id of parts)offer('swim',specialties[id].mode,id)
+  let left=budget,gainz=0
+  const spent={gym:0,land:0,swim:0}
+  // Rotate through exercises before recommending another series on
+  // the same lift. This also accounts for earlier manual gym work today.
+  const prefer=(row,pick)=>{
+    if(spent[row.group]!==spent[pick.group])return spent[row.group]<spent[pick.group]
+    if(row.group!==pick.group)return false
+    const difference=row.today+row.sets-pick.today-pick.sets
+    if(difference)return difference<0
+    return row.existing<pick.existing
+  }
+  const rows=[]
+  while(left){
+    let pick
+    for(const row of options){
+      if(row.energy>left)continue
+      if(!pick||prefer(row,pick))pick=row
+    }
+    if(!pick)break
+    if(!pick.sets)rows.push(pick)
+    pick.sets++
+    left-=pick.energy
+    spent[pick.group]+=pick.energy
+    gainz+=pick.gainz
+  }
+  const lines=rows.map(({mode,group,part,sets,energy,gainz})=>{
+    const row={mode,group,part,sets,energy:energy*sets,gainz:gainz*sets}
+    if(group==='gym'){
+      const {earned,unlocked,nextKg,percent}=strengthen(view,mode,gym,{sets,simulated:true})
+      Object.assign(row,{earned,unlocked,nextKg,percent})
+    }
+    return row
+  })
+  return {lines,energy:budget-left,gainz,quote:JSON.stringify([stroke,focus,budget,lines])}
+}
+
+// No fake reps, scoring, PB attempts or gear bonuses. Swim skills describe
+// the same credit as the exercise ledger and never pay a second XP reward.
+export function simulateTraining(state,view,request){
+  if(view.gym?.progression.simulation===false)throw Object.assign(new Error('Tränaren har stängt av simulering. Hämta träningen igen.'),{status:409})
+  const plan=coachPlan(view,request)
+  if(!plan?.energy)throw Object.assign(new Error('Välj en budget som räcker till en övning.'),{status:400})
+  if(plan.quote!==request.quote)throw Object.assign(new Error('Förslaget har ändrats. Hämta ett nytt förslag.'),{status:409})
+  const used=Math.min(view.reserve,plan.energy)
+  const spent=Object.values(state.spent||{}).reduce((a,b)=>a+b,0)
+  const next={...state,reserve:{shared:view.reserve-used},spent:{shared:spent+plan.energy-used},gainz:{...view.gainz}}
+  const {stroke}=request
+  for(const {mode,part,group,gainz,sets} of plan.lines){
+    next.history=recordGainz(next,mode,gainz)
+    next.gainz[mode]=(next.gainz[mode]||0)+gainz
+    if(group==='gym'){
+      next.strength=strengthen({...view,strength:next.strength},mode,view.gym,{sets,simulated:true}).strength
+    }
+    if(part){
+      const skills=next.special?.[stroke]||{}
+      next.special={...next.special,[stroke]:{...skills,[part]:(skills[part]||0)+gainz}}
+    }
+  }
+  return {next,plan}
+}

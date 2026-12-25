@@ -1,17 +1,19 @@
-import { raceCredit } from './legends-history.js'
+import { raceCredit,recordGainz } from './legends-history.js'
 import { specialAction,trainStroke } from './legends-special.js'
 import { recordDrill, separateStartClocks } from './legends-practice.js'
 import { stations, stationFor, tiers, product, priced, availability, settleShop } from './legends-shop.js'
 import { isDrill, drills, academyResult, validDrill } from './legends-academy.js'
 import { shopCapPrints } from './legends-player.js'
-import { recordGainz } from './legends-history.js'
-import { defaultGym, gymLoads, gymRules, gymWindow, recordGym } from './legends-gym.js'
+import { simulateTraining } from './legends-coach-plan.js'
+import { gymDay,strengthClass,strengthProgress,strengthen,gymTotal } from './legends-strength.js'
+import { defaultGym, gymRules, gymWindow, recordGym } from './legends-gym.js'
 export { stations, stationFor, tiers, level, equipmentName } from './legends-shop.js'
 
 export const exercises = {
   turn: { title:'Vändningar', skill:'Vändningar', tap:'Vänd', count:6, period:2450, target:.88, window:.11,
     guide:'Tryck när simmaren når den gröna zonen vid väggen. Växla mellan höger och vänster vägg.' },
   squat: { title:'Knäböj', skill:'Benstyrka', tap:'Böj', count:5, period:2800, target:.55, window:.17 },
+  deadlift: { title:'Marklyft', skill:'Markstyrka', tap:'Lyft', count:5, period:3000, target:.61, window:.16 },
   bench: { title:'Bänkpress', skill:'Pressstyrka', tap:'Pressa', count:5, period:2700, target:.68, window:.16 },
   pullup: { title:'Chins', skill:'Dragstyrka', tap:'Dra', count:5, period:3000, target:.58, window:.16 },
   rope: { title:'Hopprep', skill:'Spänst', tap:'Hoppa', count:10, period:1520, target:.72, window:.17,
@@ -95,6 +97,7 @@ export function trainingView(state,week,points,revision,shop) {
     ...(state.energyBonus && {energyBonus:state.energyBonus}),
     ...(state.giftEnergy && {giftEnergy:state.giftEnergy}),
     ...(state.shopRefund && {shopRefund:state.shopRefund}),
+    ...(state.strength&&{strength:state.strength}),
     bests:state.bests||{}, gainz:state.gainz||{}, records:state.records||{}, kits:state.kits||{}, extras:state.extras||{} }
 }
 
@@ -124,9 +127,13 @@ export function sprintTraining({state,week,points,revision},attempt,now){
 
 // Same transitions for the local coach demo and the server. No balances, rewards,
 // identity, points or unlocked items are read from the browser request.
-export function trainingAction({state,week,points,revision,shop,special,gym=defaultGym},body,now,newId) {
+export function trainingAction({state,week,points,revision,shop,special,gym=defaultGym,raceClass},body,now,newId) {
+  function project(snapshot,rev){
+    const center=trainingView(snapshot,week,points,rev,shop)
+    return {...center,gymDay:gymDay(now),gymProfile:strengthClass(raceClass),gym,...(special&&{specialPrices:special})}
+  }
   state=separateStartClocks(settleShop(state,revision))
-  const view=trainingView(state,week,points,revision,shop)
+  const view=project(state,revision)
   if (body.action==='center') return {center:view}
   if (body.action==='round-end' && body.roundId && body.roundId===state.last?.id)
     return {center:view, result:state.last}
@@ -136,11 +143,15 @@ export function trainingAction({state,week,points,revision,shop,special,gym=defa
     check(body.revision===revision || (body.action==='special-end'&&body.roundId&&body.roundId===state.specialRound?.id),
       'Spelet har uppdaterats. Hämta dina framsteg igen.',409)
     const result=specialAction(state,view,body,now,newId,special)
-    return {...result,center:trainingView(result.next,week,points,revision+1,shop)}
+    return {...result,center:project(result.next,revision+1)}
   }
   const creditedRound = body.action==='round-end' && state.round?.id===body.roundId &&
     Number.isInteger(body.revision) && body.revision===state.round?.beforeGrant
   check(body.revision===revision || creditedRound,'Spelet har uppdaterats. Hämta dina framsteg igen.',409)
+  if(body.action==='coach-train'){
+    const {next,plan}=simulateTraining(state,view,body)
+    return {next,center:project(next,revision+1),plan}
+  }
   const next={...state}
   let roundId, result
   if (body.action==='gear' || body.action==='equip') {
@@ -188,10 +199,13 @@ export function trainingAction({state,week,points,revision,shop,special,gym=defa
       const legacy=body.squat!==undefined
       const set=legacy?body.squat:body.gym
       check(area.id==='strength'&&(!legacy||(mode==='squat'&&body.gym===undefined))&&typeof set?.pb==='boolean'&&
-        gymLoads(mode,gym).some(row=>row.kg===set.kg&&row.gainz<=(view.gainz[mode]||0)),'Välj en upplåst vikt i gymmet.')
+        strengthProgress(mode,view,gym).loads.some(row=>row.kg===set.kg),'Välj en upplåst vikt i gymmet.')
       // Store only the approved load and timing, including for old clients.
       next.round[legacy?'squat':'gym']={kg:set.kg,pb:set.pb,window:gym[mode].window}
       if(set.pb)next.round.energy=0
+    }
+    if(area.id==='strength'&&next.round.energy){
+      next.round.training={row:gym[mode],progression:gym.progression,profile:view.gymProfile}
     }
   } else {
     const round=state.round
@@ -224,7 +238,11 @@ export function trainingAction({state,week,points,revision,shop,special,gym=defa
         outcome[round.gym?'gym':'squat']={kg,pb}
         const {gymHistory,bests,record,previous}=recordGym(state,mode,set,rules,outcome,now)
         next.gymHistory=gymHistory
-        if(bests)next.bests=bests
+        if(bests){
+          next.bests=bests
+          const total=gymTotal(bests)
+          if(total.kg&&mode!=='pullup')outcome.total={kg:total.kg,previous:gymTotal(view.bests).kg}
+        }
         if(pb)Object.assign(outcome,{record,previous})
       }
     }
@@ -233,7 +251,7 @@ export function trainingAction({state,week,points,revision,shop,special,gym=defa
       result={id:round.id,energy:0,bonus:0,saved:0,...outcome}
       next.last=result
       delete next.round
-      return {next,center:trainingView(next,week,points,revision+1,shop),result}
+      return {next,center:project(next,revision+1),result}
     }
     // A missed attempt still earns its base Gainz. Skipped repetitions leave
     // the corresponding energy available for another exercise.
@@ -247,6 +265,15 @@ export function trainingAction({state,week,points,revision,shop,special,gym=defa
     next.spent={shared:pooled(state.spent)+energy-used}
     next.gearBonus=(state.gearBonus||0)+bonus
     next.gainz={...view.gainz,[mode]:(view.gainz[mode]||0)+energy+bonus}
+    if(stationFor(mode).id==='strength'&&energy){
+      const snapshot=round.training
+      const config=snapshot?{...gym,[mode]:snapshot.row,progression:snapshot.progression}:gym
+      const quality=(attempts*.2+(hits-outcome.saves)*.8)/rules.count
+      const credit=strengthen({...view,gymProfile:snapshot?.profile||view.gymProfile},mode,config,
+        {quality:quality*Math.min(1,available/5)})
+      next.strength=credit.strength
+      outcome.strength={earned:credit.earned,unlocked:credit.unlocked}
+    }
     if(energy+bonus)next.history=recordGainz(state,mode,energy+bonus,bonus)
     if(!isDrill(mode)){
       next.records={...view.records,[key]:Math.max(score,view.records[key]||0)}
@@ -256,5 +283,5 @@ export function trainingAction({state,week,points,revision,shop,special,gym=defa
     next.last=result
     delete next.round
   }
-  return { next, center:trainingView(next,week,points,revision+1,shop), roundId, result }
+  return { next, center:project(next,revision+1), roundId, result }
 }

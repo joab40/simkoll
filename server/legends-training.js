@@ -129,7 +129,7 @@ async function swimSources(mine,sessions){
 }
 
 async function readPlayer(path,fitting,home=false,energy=false,card=false){
-  const read=await supabaseRequest(path+'&select=training_state,training_revision,training_since,balance_cutover'+(energy?',energy_since':'')+(fitting?',model,revision':'')+
+  const read=await supabaseRequest(path+'&select=training_state,training_revision,training_since,balance_cutover'+(energy?',energy_since':'')+(fitting?',model,revision':card||home?'':',model')+
     (card?',nickname,model,goal_rewards':home?',goal_rewards,tour_ledger:trial_state->ledger,tour_plans:trial_state->plans':''))
   // During a rolling upgrade the previous schema still supports the game.
   if(energy&&read.status===400&&(await read.json()).code==='42703')return readPlayer(path,fitting,home,false,card)
@@ -244,7 +244,7 @@ export async function legendsTraining(profileId,trainingGroup,body,gameFilter,st
     stored.then(p=>opening&&p.energy_since?readEnergy(p,profileId,trainingGroup,today).catch(()=>null):null)])
   const rules=weeks?.at(-1).rules??(energyRulesError(energyRules)?defaultEnergyRules:energyRules)
   let player=opening?projectedPlayer(row,goals,weeks,today,rules):row
-  const finishing=body.action==='round-end'||body.action==='special-end'
+  const finishing=body.action==='coach-train'||body.action==='round-end'||body.action==='special-end'
   if(fitting && (player.revision!==body.wearRevision || !validPlayerModel(player.model))) {
     fail('Avataren har ändrats. Öppna spelet igen innan du provar utrustningen.',409)
   }
@@ -267,13 +267,12 @@ export async function legendsTraining(profileId,trainingGroup,body,gameFilter,st
   if(home&&row.energy_since&&!weeks)context.development.energyUnavailable=true
   if(development)return {development:{...context.development,levels}}
   const gym=gymConfig(studio?.gym?.value)
-  let {next,...response}=trainingAction({...context,shop,special,gym},body,Date.now(),randomUUID())
+  let {next,...response}=trainingAction({...context,shop,special,gym,raceClass:player.model?.raceClass},body,Date.now(),randomUUID())
   if(next&&finishing){
     const credited=awardCareer(next,context.training,levels,revision)
-    if(credited!==next)response.center=trainingView(credited,context.week,context.points,revision+1,shop)
+    if(credited!==next)Object.assign(response.center,trainingView(credited,context.week,context.points,revision+1,shop))
     next=credited
   }
-  if(studio?.gym)response.center.gym=gym
   if(response.center.energyBonus){
     response.center.energyRules=rules
     if(opening&&!weeks)response.center.energyUnavailable=true

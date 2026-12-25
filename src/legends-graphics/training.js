@@ -31,7 +31,7 @@ export function trainingArtist(canvas,model,mode,tier,accessory,portrait={},tech
   const [dark,mid,bright]=gameFabric(model)
   const [hemDark,shorts]=gameFabric(model,'shorts')
   const accent=tiers[tier].color
-  const pool=mode==='turn',gym=['bench','squat','pullup'].includes(mode)
+  const pool=mode==='turn',gym=['bench','squat','pullup','deadlift'].includes(mode)
   function setup(){ c.scale(scale,scale);c.lineJoin='round';c.lineCap='round' }
   function box(color,x,y,a,b){c.fillStyle=color;c.fillRect(x,y,a,b)}
   function oval(color,x,y,a,b){c.fillStyle=color;c.beginPath();c.ellipse(x,y,a,b,0,0,Math.PI*2);c.fill()}
@@ -64,7 +64,7 @@ export function trainingArtist(canvas,model,mode,tier,accessory,portrait={},tech
     line(white,1.8,x-half,y-2,x+half,y-2)
     const plates=Math.ceil((kg-15)/50)
     for(const s of [-1,1]) for(let j=0;j<plates;j++){
-      const radius=16+Math.min(50,kg-15-j*50)*.29,b=x+s*(half-28+j*13)
+      const radius=mode==='deadlift'&&!j?25:16+Math.min(50,kg-15-j*50)*.29,b=x+s*(half-28+j*(plates>3?10:13))
       box(ink,b-8,y-radius,16,radius*2)
       box(j?'#164979':'#225586',b-6,y-radius+2,12,radius*2-4)
       box(j?light:accent,b-6,y-radius+3,4,radius*2-6)
@@ -98,7 +98,7 @@ export function trainingArtist(canvas,model,mode,tier,accessory,portrait={},tech
   } else if(gym){
     clubBackdrop(c,w,h)
     box('#0e264232',0,0,w,h)
-    for(const x of [203,386]){
+    if(mode!=='deadlift')for(const x of [203,386]){
       box(ink,x,mode==='pullup'?62:41,10,210)
       box(light,x+1,mode==='pullup'?62:41,7,210)
       box(mode==='pullup'?'#fcf9eb':'#163b80',x-1,125,12,131)
@@ -193,11 +193,12 @@ export function trainingArtist(canvas,model,mode,tier,accessory,portrait={},tech
     const hop=mode==='jump'||mode==='rope',barbell=mode==='squat',pull=mode==='pullup',balance=mode==='core'
     const lift=hop&&age<1 ? 38*4*age*(1-age):0
     const tuck=mode==='jump'?lift*.53:0
-    const squat=barbell?effort*54:0
+    const dead=mode==='deadlift',hinge=dead?1-effort*effort*(3-2*effort):0
+    const squat=barbell?effort*54:hinge*61
     const shift=pull?12-effort*51:0
     const lean=balance&&active?(i%2?-1:1)*Math.sin((f-.5)*Math.PI)*.17:0
     const base=balance?245:260
-    const top=104+shift+squat-lift,hip=top+64
+    const top=104+shift+squat-lift,hip=top+64-hinge*29
     const angle=(f-.84)*Math.PI*2
     oval('#000c24bb',300,263,78-lift*.45,9)
     if(mode==='jump'&&active){
@@ -260,7 +261,7 @@ export function trainingArtist(canvas,model,mode,tier,accessory,portrait={},tech
     for(const s of [-1,1]){
       const footY=pull?base-23+shift:base-8-lift-tuck+(balance?s*lean*30:0)
       const knee=hip+(footY-hip)*.48
-      const kx=300+s*(barbell?31+effort*22:hop?13+tuck*.5:19)
+      const kx=300+s*(barbell?31+effort*22:dead?22+hinge*10:hop?13+tuck*.5:19)
       const fx=300+s*(barbell?42:hop?13:28)
       const startX=300+s*11
       drawLimb(c,[startX,hip],[kx,knee],[fx,footY],[13*thighs,8,5],body)
@@ -278,11 +279,12 @@ export function trainingArtist(canvas,model,mode,tier,accessory,portrait={},tech
       line(shoe?ink:accent,2,-4,-1,3,2,8,1)
       line(white,1.5,-5,6,15,6);c.restore()
     }
+    if(dead)bar(300,top+70,119)
     if(barbell)bar(300,top+1,108)
     const cx=300-lean*65
     for(const s of [-1,1]){
-      const ex=cx+s*(balance?59:pull?45+effort*17:45),ey=pull?top-19+effort*53:barbell?top+33:balance?top+10:top+38
-      const ax=cx+s*(balance?94:pull?64:62),ay=pull?64:barbell?top+2:balance?top+lean*90*s:top+54
+      const ex=cx+s*(dead?35:balance?59:pull?45+effort*17:45),ey=pull?top-19+effort*53:barbell?top+33:balance?top+10:top+38
+      const ax=cx+s*(dead?39:balance?94:pull?64:62),ay=dead?top+70:pull?64:barbell?top+2:balance?top+lean*90*s:top+54
       drawLimb(c,[cx+23*s,top+8],[ex,ey],[ax,ay],armRadii,body)
       if(mode==='rope')line(ink,7,ax-8*s,ay-2,ax+10*s,ay+3)
       hand(ax,ay)

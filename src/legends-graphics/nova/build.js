@@ -9,6 +9,7 @@ const influences = {
   //      shoulders, arms, thighs, calves
   bench:   [1, 1, .1, 0],
   pullup:  [1, 1, 0, 0],
+  deadlift:[.5, .42, .85, .4],
   squat:   [.22, .1, 1, .65],
   jump:    [.15, .12, 1, 1],
   rope:    [.1, .16, .5, 1],

@@ -1,36 +1,44 @@
-// These are game loads. Only the avatar's Gainz in this exercise unlock them.
+// Keep the pre-14F thresholds for converting existing unlocks once.
 const legs=[0,0,5,15,30,50,80,120,170,230,300,380,470,570,680,800,940,1100,1280,1480,1700,1950,2250,2600,3000]
 export const gymModes={
   squat:{title:'Knäböj',skill:'Benstyrka',effect:'Styrka, explosivitet och starter',base:20,steps:[2.5,5,10],thresholds:legs},
   bench:{title:'Bänkpress',skill:'Pressstyrka',effect:'Styrka och explosivitet',base:10,steps:[1.25,2.5,5],
     thresholds:[0,0,5,15,30,50,70,95,120,160,200,250,300,360,430,510,600,710,840,1000,1200,1450,1750,2100,2500,3000]},
+  deadlift:{title:'Marklyft',skill:'Markstyrka',effect:'Styrka, explosivitet och starter',base:20,steps:[2.5,5,10]},
   pullup:{title:'Chins',skill:'Dragstyrka',effect:'Styrka, uthållighet och teknik',base:0,steps:[1.25,2.5,5],
     thresholds:[0,5,15,30,50,80,120,200,300,440,620,850,1150,1500,1900,2400,3000]},
 }
-export const gymMetrics={squat:'Knäböj',bench:'Bänkpress',pullup:'Chins',weighted:'Viktade chins'}
+export const gymMetrics={squat:'Knäböj',bench:'Bänkpress',pullup:'Chins',weighted:'Viktade chins',deadlift:'Marklyft'}
 export const gymMetric=(mode,kg)=>mode==='pullup'&&kg>0?'weighted':mode
 export const liftMode=key=>key==='weighted'?'pullup':key
 export const gymNumber=n=>n.toLocaleString('sv-SE',{maximumFractionDigits:2})
 export const gymValue=(key,value)=>key==='pullup'?value+' i rad':(key==='weighted'?'+':'')+gymNumber(value)+' kg'
 export const gymLoad=(mode,kg)=>mode==='pullup'&&!kg?'Utan vikt':gymValue(gymMetric(mode,kg),kg)
-export const defaultGym=Object.fromEntries(Object.entries(gymModes).map(([id,{steps}])=>[id,{step:steps[1],gainz:100,window:100}]))
+export const defaultGym={...Object.fromEntries(Object.entries(gymModes).map(([id,{steps}])=>[id,{step:steps[1],gainz:100,window:100}])),progression:{repeat:50,coach:65,simulation:true}}
 export function gymError(config){
-  if(!config||typeof config!=='object'||Object.keys(config).length!==3)return 'Välj regler för alla tre gymövningar.'
+  if(!config||typeof config!=='object'||Object.keys(config).length!==5)return 'Välj regler för alla fyra gymövningar.'
+  const p=config.progression
+  if(!p||Object.keys(p).length!==3||typeof p.simulation!=='boolean'||!Number.isInteger(p.repeat)||p.repeat<0||p.repeat>75||
+    !Number.isInteger(p.coach)||p.coach<0||p.coach>100)return 'Välj 0–75 % för upprepning och 0–100 % för simulering.'
   for(const [id,{title,steps}] of Object.entries(gymModes)){
     const row=config[id]
     if(!row||Object.keys(row).length!==3||!steps.includes(row.step))return 'Kontrollera viktsteget för '+title.toLowerCase()+'.'
-    if(!Number.isInteger(row.gainz)||row.gainz<50||row.gainz>200)return 'Välj ett Gainz-krav mellan 50 och 200 %.'
+    if(!Number.isInteger(row.gainz)||row.gainz<50||row.gainz>200)return 'Välj ett träningskrav mellan 50 och 200 %.'
     if(!Number.isInteger(row.window)||row.window<60||row.window>130)return 'Välj en grön zon mellan 60 och 130 %.'
   }
   return null
 }
-export const gymConfig=value=>gymError(value)?defaultGym:value
+export function gymConfig(value){
+  const merged={...defaultGym,...value}
+  return gymError(merged)?defaultGym:merged
+}
 
-// Step size changes the increments, never the final weight. Smaller steps
+// Pre-14F migration only. The live game uses strengthProgress. Smaller steps
 // interpolate the original thresholds, bigger ones skip intermediate loads.
 export function gymLoads(mode,config=defaultGym){
   const {step,gainz}=config[mode]
   const {base,thresholds,steps}=gymModes[mode]
+  if(!thresholds)return [{kg:base,gainz:0}]
   const last=thresholds.length-1,interval=step/steps[1]
   if(!gymModes[mode].steps.includes(step))throw new Error('Ogiltigt viktsteg.')
   const loads=[]
@@ -51,7 +59,7 @@ export const streakLimit=30
 export const gymWindow=(rules,i)=>rules.streak?rules.window/Math.min(2.6,1+i*.075):rules.window
 export function gymRules(rules,mode,{kg,pb,window=100}){
   const streak=pb&&mode==='pullup'&&kg===0
-  const factor=1+(kg-gymModes[mode].base)/({squat:135,bench:78,pullup:48}[mode])
+  const factor=1+(kg-gymModes[mode].base)/({squat:135,bench:78,pullup:48,deadlift:185}[mode])
   return {...rules,title:gymMetrics[gymMetric(mode,kg)],
     window:Math.min(.27,(pb?.136:rules.window)*window/100/factor),
     ...(pb&&{count:streak?streakLimit:3,period:2800,speed:1,shields:0,bonus:0}),
@@ -59,6 +67,7 @@ export function gymRules(rules,mode,{kg,pb,window=100}){
     guide:streak?'Håll in och släpp i grönt. Zonen krymper för varje chins. Första missen avslutar serien.':
       pb?'Håll in och släpp i grönt tre gånger i rad. Varje repetition måste sitta.':
       mode==='pullup'?'Håll in för att dra dig upp. Släpp i grönt för att sänka dig igen.':
+      mode==='deadlift'?'Håll in för att lyfta från golvet. Släpp i grönt för att sänka stången.':
       'Håll in för att sänka vikten. Släpp i grönt för att lyfta.'}
 }
 

@@ -1,5 +1,6 @@
 import { defaultGym } from '../shared/legends-gym.js'
 import { defaultLevels,levelAt } from '../shared/legends-levels.js'
+import { coachPlan } from '../shared/legends-coach-plan.js'
 import { defaultEnergyRules } from '../shared/legends-energy.js'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
@@ -373,10 +374,33 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
       rows.set(a,initial)
     }
   })
+  await t.test('a simulated plan charges once and the stored class decides the lift',async()=>{
+    const account=structuredClone(rows.get(a))
+    try{
+      rows.get(a).model.raceClass='Dam-senior'
+      rows.get(a).training_state.reserve={shared:50}
+      const {center}=(await call({action:'center'})).data
+      assert.equal(center.gymProfile,'Dam')
+      const body={action:'coach-train',revision:center.revision,focus:'gym',budget:20,stroke:'freestyle',raceClass:'Herr-senior'}
+      body.quote=coachPlan(center,body).quote
+      assert.equal((await call(body,b)).code,403)
+      assert.equal((await call({...body,quote:'changed'})).code,409)
+      const responses=await Promise.all([call(body),call(body)])
+      assert.deepEqual(responses.map(r=>r.code).sort(),[200,409])
+      const saved=responses.find(r=>r.code===200).data
+      assert.equal(saved.center.energy,center.energy-20)
+      assert.equal(saved.center.strength.deadlift.floor,20)
+      assert.equal(saved.center.strength.deadlift.points,65)
+      assert.equal(saved.center.gainz.deadlift,5)
+      assert.equal((await call({action:'center'})).data.center.energy,saved.center.energy)
+      assert.equal(rows.get(a).training_state.gymHistory,undefined)
+    }finally{rows.set(a,account)}
+  })
   await t.test('a gym PB is private, can be attempted at zero energy and survives a reload',async()=>{
     const account=structuredClone(rows.get(a))
     try{
       rows.get(a).training_state.reserve={shared:0}
+      rows.get(a).training_state.strength={squat:{points:450}}
       const start={action:'round-start',mode:'squat',tier:0,limit:0,revision:account.training_revision,squat:{kg:25,pb:true}}
       assert.equal((await call(start,b)).code,403)
       assert.equal((await call({...start,squat:{kg:35,pb:true}})).code,400)
@@ -397,6 +421,7 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
   await t.test('club gym settings apply to the player, with owner-only curves and a stable PB clock',async()=>{
     const account=structuredClone(rows.get(a))
     const custom={...defaultGym,bench:{step:1.25,window:60,gainz:150}}
+    rows.get(a).training_state.strength={bench:{points:300}}
     published.push({setting_key:'swim_legends_gym',setting_value:{revision:4,value:custom}})
     try{
       const {center}=(await call({action:'center'})).data

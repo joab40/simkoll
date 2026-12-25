@@ -1,3 +1,4 @@
+import CoachPlan from './legends-coach-plan.jsx'
 import { clubBackdrop } from './legends-graphics/gym-room.js'
 import { defaultEnergyRules,energySources,weeklySources } from '../shared/legends-energy.js'
 import { gamePortrait } from './legends-illustration.jsx'
@@ -15,19 +16,19 @@ import LegendsFaq from './legends-faq.jsx'
 import './legends-training.css'
 
 import { useLevelRules,usePublished } from './legends-studio-context.js'
-import { GymStage, GymCards, GymLoad, GymResult, startLoad } from './legends-gym.jsx'
+import { GymStage, StrengthProfile, GymCards, GymLoad, GymResult, startLoad } from './legends-gym.jsx'
 import { gymConfig, gymLoad, gymMetric, gymModes, gymWindow, liftMode } from '../shared/legends-gym.js'
 
-function DemoCenter(key,shop,rules,memory,levels,gym) {
+function DemoCenter(key,shop,rules,memory,levels,gym,special,raceClass) {
   const saved=demoTraining(key,memory)
   const week=demoWeek
   let state=demoEnergy(saved.state,rules,levels,saved.revision),revision=saved.revision
   return body=>{
-    const {next,...response}=trainingAction({state,revision,week,shop,gym,points:demoPoints},body,Date.now(),String(revision+1))
+    const {next,...response}=trainingAction({state,revision,week,shop,gym,special,raceClass,points:demoPoints},body,Date.now(),String(revision+1))
     if(next){
       state=demoLevels(next,levels,revision)
       revision++
-      if(state!==next)response.center=trainingView(state,week,demoPoints,revision,shop)
+      if(state!==next)Object.assign(response.center,trainingView(state,week,demoPoints,revision,shop))
       storeDemoTraining(key,memory,{state,revision})
     }
     return response
@@ -84,7 +85,7 @@ function StationCard({area,center,playingModel,onChoose}){
 }
 
 function Stage(props){
-  return ['squat','bench','pullup'].includes(props.mode)?<GymStage {...props} Canvas={Canvas}/>:<Canvas {...props}/>
+  return Object.hasOwn(gymModes,props.mode)?<GymStage {...props} Canvas={Canvas}/>:<Canvas {...props}/>
 }
 
 function Play({model,mode,tier,extra,onComplete,lift,best}){
@@ -230,7 +231,8 @@ export default function TrainingCenter({player,playingModel=player.model,showPro
   const energyRules=usePublished('energy')?.value||defaultEnergyRules
   const levels=useLevelRules()
   const publishedGym=gymConfig(usePublished('gym')?.value)
-  const [demo]=useState(()=>save?null:DemoCenter(demoKey&&demoKey+'-training',publishedShop,energyRules,demoMemory,levels,publishedGym))
+  const publishedSpecial=usePublished('special')?.value
+  const [demo]=useState(()=>save?null:DemoCenter(demoKey&&demoKey+'-training',publishedShop,energyRules,demoMemory,levels,publishedGym,publishedSpecial,player.model.raceClass))
   const [center,setCenter]=useState(null), [limit,setLimit]=useState(initialAcademy||initialDrill?0:100)
   const [academy,setAcademy]=useState(initialAcademy)
   const [area,setArea]=useState(null), [mode,setMode]=useState(initialDrill||(initialAcademy?'launch':null))
@@ -277,7 +279,7 @@ export default function TrainingCenter({player,playingModel=player.model,showPro
     } catch(e) {
       if(e.status===403)onRevoked?.()
       const staleLoad=body.gym&&e.status===400
-      setError({text:e.message||'Kunde inte spara.',body,refresh:e.status===409||staleLoad||['gear','equip'].includes(body.action)})
+      setError({text:e.message||'Kunde inte spara.',body,refresh:e.status===409||staleLoad||['gear','equip','coach-train'].includes(body.action)})
     } finally {locked.current=false;setPending(false)}
   }
   function complete(moves){send({action:'round-end',roundId:game,moves,revision:center.revision})}
@@ -315,6 +317,7 @@ export default function TrainingCenter({player,playingModel=player.model,showPro
   const row=station&&center?.areas[station.id]
   const tier=row?kitTier(center,station):0
   const extra=area&&center?.extras[mode]
+  const accessory=families.find(f=>f.mode===mode)
   const lift=area?.id==='strength'&&loadout?{...loadout,window:config[mode].window}:null
   const metric=lift&&gymMetric(mode,lift.kg)
   const history=showPractice&&(()=>showPractice({gym:metric}))
@@ -364,6 +367,7 @@ export default function TrainingCenter({player,playingModel=player.model,showPro
           center.energy?'Du kan använda din energi och få XP även utan veckomål. Välj en övning här nedanför.':
           'Du har inga veckomål just nu. Du kan alltid öva fritt och köra testlopp.'}</p>
       </div>
+      <CoachPlan center={center} send={send} busy={pending} favorite={player.model.favoriteStroke}/>
       <EnergyDetails center={center} rules={center.energyRules||energyRules}/>
       <div className="tc-areas">{stations.map(s=>
         <StationCard key={s.id} area={s} center={center} playingModel={playingModel} onChoose={()=>choose(s)}/>)}</div>
@@ -384,18 +388,19 @@ export default function TrainingCenter({player,playingModel=player.model,showPro
         <Stage model={playingModel} mode={mode} tier={tier} extra={extra} lift={lift} best={best}/>
         <Skill value={score} mode={mode}/>
         {lift&&<div className="gym-effect">I bassängen · {gymModes[mode].effect}</div>}
+        {lift&&<StrengthProfile center={center} mode={mode} select={id=>choose(area,id)} pending={pending}/>}
       </div>
       <div className="sc-panel tc-kit">
         {!lift&&area.modes.length>1&&<div className="tc-options" role="group" aria-label="Övning">{area.modes.map(m=>
           <button type="button" key={m} aria-pressed={mode===m} onClick={()=>setMode(m)} disabled={pending}>{exercises[m].title}</button>)}</div>}
-        {lift&&<GymLoad mode={mode} config={config} lift={lift} change={setLoadout} best={best} gainz={score} pending={pending}/>}
+        {lift&&<GymLoad mode={mode} config={config} lift={lift} change={setLoadout} best={best} center={center} pending={pending}/>}
         <p>{rules.guide}</p>
         {!lift?.pb&&<div className="tc-info"><b>{Math.round(rules.speed*100)} % tempo</b>
           {rules.bonus>0?' · Upp till +'+rules.bonus+' % Gainz':' · Grundbelöning'}
           {record>0&&<div>Rekord · {record} / {rules.count*100}</div>}
         </div>}
         {center.energy>0&&!lift?.pb&&<div className="tc-options tc-spend" role="group" aria-label="Energi per omgång">
-          {roundLimits(center.energy).map(n=>
+          {(lift?[0,5]:roundLimits(center.energy)).map(n=>
             <button type="button" key={n} disabled={pending} onClick={()=>setLimit(n)}
               aria-pressed={reward===Math.min(n,center.energy)}>{n?Math.min(n,center.energy)+' energi':'Öva fritt'}</button>)}
         </div>}
@@ -405,7 +410,7 @@ export default function TrainingCenter({player,playingModel=player.model,showPro
           !reward&&<small>Du kan slå rekord i fritt spel. Energi och Gainz påverkas inte.</small>}
         {!lift?.pb&&<div className="gear-equipped-grid">
           <LoadoutButton item={product(area.id+'-'+tier)} label={equipmentName(area,tier,mode)} disabled={pending} onClick={()=>setShop(area.id)}/>
-          <LoadoutButton item={product(extra)} disabled={pending} onClick={()=>setShop(product(extra)?.icon||families.find(f=>f.mode===mode).key)}/>
+          {accessory&&<LoadoutButton item={product(extra)} disabled={pending} onClick={()=>setShop(product(extra)?.icon||accessory.key)}/>}
         </div>}
       </div>
     </div>}
@@ -435,7 +440,7 @@ export default function TrainingCenter({player,playingModel=player.model,showPro
       {result.saved>0&&<small>Du har kvar {result.saved} energi från överhoppade försök.</small>}
       {level(score)>level(score-result.energy-result.bonus)&&<b>Ny nivå i {rules.skill.toLowerCase()}!</b>}
       </>}
-      {result.gym&&<GymResult result={result} mode={mode} config={config} history={history} best={best} gainz={score} pending={pending} onAttempt={attempt}/>}
+      {result.gym&&<GymResult result={result} mode={mode} config={config} history={history} best={best} center={center} pending={pending} onAttempt={attempt}/>}
       <Skill value={score} mode={mode}/>
       {areaUp&&<button type="button" className="gear-level-up" disabled={pending}
         onClick={()=>{setResult(null);setGame(null);setShop(area.id)}}>
