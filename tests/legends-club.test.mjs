@@ -178,6 +178,8 @@ test('Club API scopes the roster, protects drafts and merges concurrent starts w
   assert.equal(joined.code,200,JSON.stringify(joined.data.error))
   assert.equal(joined.data.people.length,9)
   assert.equal(joined.data.me,key(0))
+  assert.deepEqual(joined.data.sharing,{live:false,testPb:false,practice:false,duels:false})
+  assert.deepEqual((await play(0)).data.sharing,joined.data.sharing)
   assert.equal(joined.data.people[0].model.cap,14)
   assert.doesNotMatch(JSON.stringify(joined.data),/profileId|giftCoins|gameId|outfits|training_state|10000000-/)
   assert.equal((await manage()).data.people[0].profileId,ids[0])
@@ -190,6 +192,9 @@ test('Club API scopes the roster, protects drafts and merges concurrent starts w
   const optIn=await play(0,'club-visibility',{live:true,testPb:false,practice:true})
   assert.equal(optIn.data.sharing.practice,true)
   assert.equal(optIn.data.sharing.duels,true)
+  // Reopening, or joining again from a stale screen, must not reset preferences.
+  assert.deepEqual((await play(0)).data.sharing,optIn.data.sharing)
+  assert.deepEqual((await play(0,'club-join',{groupId:'junior'})).data.sharing,optIn.data.sharing)
   assert.equal((await play(0,'club-visibility',{live:true,testPb:false})).data.sharing.practice,true)
   assert.equal((await play(0,'club-pulse',{screen:'diary'})).code,400)
   assert.equal((await play(0,'club-pulse',{screen:'tour',at:10,coins:999})).code,200)

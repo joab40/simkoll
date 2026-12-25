@@ -328,6 +328,31 @@ function Meet({data,coach,player,level,getCalendar}){
   </>
 }
 
+function ClubInvite({player,progress,showGrowth,groupId,send,busy,back}){
+  const person={nickname:player.nickname,model:wearOutfit(player.model,2),
+    ...(showGrowth!==false&&{build:progress?.build,growth:progress?.growth})}
+  return <section className="lc-entry lc-join">
+    <div>
+      <h3>Vill du gå med i Klubbrummet?</h3>
+      <p>Simma lagkapp och tävla i KM med din grupp.</p>
+    </div>
+    <Figure person={person}/>
+    <div className="lc-invite-info">
+      <p>Gruppen ser din avatar, ditt smeknamn, din nivå och dina tävlingstider i spelet. Tränarna ser också din spelstatistik.</p>
+      <details>
+        <summary>Mer om synlighet</summary>
+        <p>Tränarna ser dina tävlings-PB, XP, Gainz, mynt, energi och egenskaper. De kan ge mynt och energi eller justera egenskaper. Tränare med tillgång till kalendern kan provsimma dina grenval.</p>
+        <p>I KM och Lagkappsserien visas din tävlingsstil. Andra grupper ser KM-tider och spelrekord utan ditt namn. Om du lämnar döljs ditt namn och din avatar. Tiderna finns kvar.</p>
+        <p>Din träningsdagbok är privat. Du kan lämna när du vill. Kompisdueller och extra delning med tränarna väljer du själv under Min synlighet i klubben.</p>
+      </details>
+    </div>
+    <div className="lc-invite-actions">
+      <button type="button" className="sc-primary" disabled={busy} onClick={()=>send({action:'club-join',groupId})}>Ja, gå med</button>
+      <button type="button" disabled={busy} onClick={back}>Nej tack</button>
+    </div>
+  </section>
+}
+
 function ClubWeek({coach,progress,openBook,openDuel,duelCount,showSharing,onSharing,practice,player,level,initialTab,save,showGrowth,guard,code,group,profiles,offset,onRevoked,back,changeWeek,changeGroup}){
   const [tab,setTab]=useState(initialTab||'relay')
   const [records,setRecords]=useState(null)
@@ -435,17 +460,22 @@ function ClubWeek({coach,progress,openBook,openDuel,duelCount,showSharing,onShar
   const round=data?.round
   const joined=data&&(data.me||coach)
   const sharingPanel=useRef(null)
+  // Only follow the visibility shortcut for existing members. A new member
+  // goes straight to the room, even when arriving via a duel invitation.
+  const sharingShortcut=useRef(showSharing)
   useEffect(()=>{
-    if(showSharing&&joined&&sharingPanel.current){
+    if(!data||!sharingShortcut.current)return
+    sharingShortcut.current=false
+    if(sharingPanel.current){
       sharingPanel.current.open=true
       sharingPanel.current.scrollIntoView({block:'center'})
     }
-  },[showSharing,joined])
+  },[data])
   return <div ref={top} className="lc-body">
     <div className="lc-line lc-nav">
       {!coach&&<button type="button" disabled={busy} onClick={()=>allowChange()&&back()}>← Simhallen</button>}
       {coach&&changeGroup(allowChange)}
-      {!practice&&!round&&tab!=='heat'&&tab!=='km'&&tab!=='series'&&<button type="button" disabled={busy} onClick={()=>allowChange()&&(tab==='records'?send({action:'club-records'}):load())}>Uppdatera ↻</button>}
+      {joined&&!practice&&!round&&tab!=='heat'&&tab!=='km'&&tab!=='series'&&<button type="button" disabled={busy} onClick={()=>allowChange()&&(tab==='records'?send({action:'club-records'}):load())}>Uppdatera ↻</button>}
       <b>SWIM <em>LEGENDS</em></b>
     </div>
     {practice&&<div className="lc-note">Övningsläge · Exempelspelare och speltider. Inget sparas.</div>}
@@ -461,8 +491,10 @@ function ClubWeek({coach,progress,openBook,openDuel,duelCount,showSharing,onShar
       <button type="button" disabled={busy} onClick={()=>allowChange()&&(tab==='records'?send({action:'club-records'}):load())}>Hämta igen</button></div>}
     {note&&relay&&<p className="lc-success" role="status">{note}</p>}
     {busy&&!round&&<p role="status">{data?'Uppdaterar…':'Hämtar klubbrummet…'}</p>}
+    {data&&relay&&!joined&&<ClubInvite player={player} progress={progress} showGrowth={showGrowth} groupId={data.groupId}
+      send={send} busy={busy} back={()=>allowChange()&&back()}/>}
     {data&&!round&&<div className="lc-toggle lc-tabs" role="group" aria-label="Välj aktivitet">
-      <button type="button" disabled={busy} aria-pressed={relay} onClick={()=>chooseTab('relay')}>Lagkapp</button>
+      {(joined||!relay)&&<button type="button" disabled={busy} aria-pressed={relay} onClick={()=>chooseTab('relay')}>{joined?'Lagkapp':'Klubbrummet'}</button>}
       {joined&&!coach&&<button type="button" disabled={busy} aria-pressed={tab==='series'} onClick={()=>chooseTab('series')}>Lagkappsserien</button>}
       <button type="button" disabled={busy} aria-pressed={tab==='heat'} onClick={()=>chooseTab('heat')}>{coach?'Simulera tävling':'Mina starter'}</button>
       {joined&&!coach&&<button type="button" disabled={busy} aria-pressed={tab==='km'} onClick={()=>chooseTab('km')}>KM</button>}
@@ -483,15 +515,6 @@ function ClubWeek({coach,progress,openBook,openDuel,duelCount,showSharing,onShar
       <div>{data.people.map(person=><Slot key={person.id} person={person} detail={'Nivå '+person.level}
         displayName={coach?profiles.find(p=>p.id===person.profileId)?.displayName:person.id===data.me?'Du':''}/>)}</div>
     </div>}
-    {data&&relay&&!joined&&<div className="lc-entry lc-join">
-      <div>
-        <h3>Simma med {data.group}</h3>
-        <p>Gruppen och tränarna ser din avatar, ditt smeknamn, din spelnivå och dina speltider i lagkapp, KM och på rekordlistan för Sverigetouren. Andra grupper ser rekordtiden utan ditt namn. Tränarna ser även XP, Gainz, mynt, energi och egenskaper. De kan ge spelmynt och energi eller justera egenskaper. Din träningsdagbok är privat. Du väljer själv om du vill dela dina bästa testtider.</p>
-        <p>I KM och Lagkappsserien visas din tävlingsstil. Andra grupper i samma KM ser tiderna utan ditt namn och din avatar. Tränare med tillgång till kalendern kan provsimma dina grenval. Du kan lämna Klubbrummet när du vill.</p>
-        {visibility()}
-      </div>
-      <button type="button" className="sc-primary" disabled={busy} onClick={()=>send({action:'club-join',groupId:data.groupId,...sharing})}>Gå med i Klubbrummet →</button>
-    </div>}
     {joined&&relay&&!round&&<>
       <div className="lc-line">
         <div><h3>{offset<0?'Förra veckans lagkapp':offset>0?'Nästa veckas lagkapp':'Veckans lagkapp'}</h3>
@@ -503,7 +526,7 @@ function ClubWeek({coach,progress,openBook,openDuel,duelCount,showSharing,onShar
           {draft&&board.published&&!practice&&<button type="button" onClick={()=>{setDraft(null);setDirty(false)}}>Avbryt</button>}
         </div>}
       </div>
-      {coach&&!data.people.length&&<p className="lc-note">Inga spelare har gått med ännu. Be betaspelarna öppna Klubbrummet i simhallen och välja Gå med.</p>}
+      {coach&&!data.people.length&&<p className="lc-note">Inga spelare har gått med ännu. Be simmarna öppna Klubbrummet i simhallen och välja ”Ja, gå med”.</p>}
       {offset<0&&!board&&<p>Ingen lagkapp förra veckan.</p>}
       {!coach&&<MyLeg data={data} send={send} busy={busy}/>}
       {(offset>=0||board)&&<fieldset disabled={busy} className="lc-field">

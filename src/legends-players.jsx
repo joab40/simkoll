@@ -264,7 +264,7 @@ function GroupCards({code,group,offset,profiles,navigate,teams}){
       {!teams&&people.length>0&&<input type="search" placeholder="Sök simmare, avatar eller lag" aria-label="Sök simmare, avatar eller lag" value={query} onChange={e=>search(e.target.value)}/>}
       {!practice&&<button type="button" onClick={refreshData}>Uppdatera ↻</button>}
     </div>
-    {!people.length&&<p className="lc-note">Inga avatarer har delats än. Be simmarna öppna Klubbrummet och välja Gå med.</p>}
+    {!people.length&&<p className="lc-note">Inga avatarer har delats än. Be simmarna öppna Klubbrummet och välja ”Ja, gå med”.</p>}
     {teams?<fieldset className="lc-field">
       {!board&&<p>{offset<0?'Ingen laguppställning sparades den veckan.':'Öppna Lagbyggaren för att skapa lag om fyra och spara uppställningen.'}</p>}
       <Lineups data={data} coach profiles={profiles} inspect={select}/>

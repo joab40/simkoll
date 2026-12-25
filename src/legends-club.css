@@ -36,8 +36,28 @@
 .lc-entry,.lc-tools,.lc-save,.lc-score,.lc-note {background:linear-gradient(135deg,#0d3358,#071d3b);border:1px solid #2c5e87;border-radius:15px;padding:clamp(12px,1.8cqw,22px)}
 .lc-entry {border-color:#3abcd7;background:linear-gradient(104deg,#073053,#07335ce8 50%,#073052a6),var(--arena) center 61%/cover}
 .lc-entry p {margin-top:6px}
-.lc-join {min-height:290px;background:linear-gradient(100deg,#04172bf7,#083058de 48%,#00204f66),var(--arena) center/cover}
-.lc-join>div {max-width:500px}
+.lc-club .lc-join {
+  display:grid;grid-template-columns:minmax(0,1fr) clamp(115px,18cqw,170px);gap:10px 24px;
+  padding:clamp(18px,3cqw,38px) clamp(18px,4cqw,48px);overflow:hidden;
+  background:linear-gradient(100deg,#04172bf7,#083058f0 54%,#00204f33),var(--arena) center 60%/cover
+}
+.sc-game .lc-join h3 {font-size:clamp(22px,3.2cqw,34px);margin:0;text-wrap:balance}
+.lc-club .lc-join>div:first-child p {color:var(--cyan);font-size:clamp(15px,1.8cqw,19px);font-weight:750}
+.lc-join .lc-invite-info {max-width:52ch}
+.lc-join .lc-invite-info p {margin:0}
+.lc-join .lc-invite-info p+p {margin-top:8px}
+.lc-join .lc-invite-info summary {color:#ebf9ff;font-weight:700}
+.lc-join .lc-figure {grid-area:1/2/4/3;width:100%;max-width:155px;justify-self:center;align-self:center;filter:drop-shadow(0 6px 6px #041327a6)}
+.lc-invite-actions {display:grid;grid-template-columns:1.2fr 1fr;gap:12px;max-width:370px}
+@container career (max-width:600px) {
+  .lc-club .lc-join {
+    grid-template-columns:minmax(0,1fr) 22%;gap:14px 6px;
+    background:linear-gradient(0deg,#061e3dee 55%,#06224744),linear-gradient(105deg,#042144 18%,transparent 84%),var(--arena) center/cover
+  }
+  .lc-join .lc-figure {grid-area:1/2;max-width:72px}
+  .lc-join .lc-invite-info,.lc-invite-actions {grid-column:1/-1;max-width:none}
+  .lc-club .lc-body .lc-invite-actions button:not(.sl-race-button) {padding-inline:6px}
+}
 .lc-tools,.lc-score {scroll-margin-top:85px;display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
 .lc-note {color:#d8efff;font-size:14px}
 .lc-count {gap:4px}
