@@ -9,14 +9,14 @@ const features=[
   {jaw:'L32 14Q32 21 24 28L17 35Q13 37 4 35L-17 23L-24 16',eye:.76,span:1,brow:'M-10 -10Q-4 -14 6 -8L8 -6Q-3 -9 -10 -6Z',smirk:.6},
 ]
 
-function eye(art,pose,far){
+export function portraitEye(art,pose,far=false,drawBrow=true){
   const {at,ctx,fill,line,oval,hair,iris,model,gradient,skin}=art
   const {blink,smile}=pose
   const {eye:height,span,brow}=features[model.avatar]
   const lashes=model.avatar===0||model.avatar===2
   at(far?21.5:-5,far?.6:1,far?-2:1,()=>{
     ctx.scale((far?-.78:1)*span,1)
-    at(0,-1.7*smile+(far?.6:0),0,()=>fill(brow,hair[0]))
+    if(drawBrow)at(0,-1.7*smile+(far?.6:0),0,()=>fill(brow,hair[0]))
     ctx.scale(1,height)
     // The top lid sweeps down over the iris. The glints disappear under
     // the same outline without distorting the pupil during a blink.
@@ -130,7 +130,7 @@ export function paintFace(art,pose,haircut,portrait=false){
       gradient(-33,-3,-23,14,[skin.light,skin.mid,skin.shadow]),1.8)
     fill('M-32 5Q-32 -2 -27 1Q-23 4 -23 10L-28 9L-26 6Q-28 1 -32 5Z',skin.shade)
     line('M-31 9Q-29 13 -26 13',skin.light,1.4)
-    for(const far of [false,true])eye(art,pose,far)
+    for(const far of [false,true])portraitEye(art,pose,far)
     fill('M12 5Q13 9 15 10L13 12L9 11L13 10Z',skin.deep)
     line('M11 11.6Q14 12 15 10',skin.shade,.9)
     line('M12 8.5L13 9.5',skin.light,1.3)

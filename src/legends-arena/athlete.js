@@ -4,7 +4,8 @@ import { drawCapPrint } from '../legends-graphics/caps.js'
 import { athleteLook } from '../legends-graphics/identity.js'
 import { goggles } from '../legends-graphics/goggle-styles.js'
 import { hairstyle } from './hair.js'
-import { eyes } from '../legends-graphics/materials.js'
+import { raceSkin,paintRaceFace,paintTrunk,paintArm } from './athlete-art.js'
+import { raceLens } from './race-lenses.js'
 import { bindSpine } from './body-wave.js'
 import { vec,skeleton } from './skeleton.js'
 
@@ -53,14 +54,25 @@ function batchDetails(parent){
     if(meshes.length<2)continue
     const geometry=mergeGeometries(meshes.map(child=>{
       child.updateMatrix()
-      return child.geometry.clone().applyMatrix4(child.matrix)
+      const part=child.geometry.clone().applyMatrix4(child.matrix)
+      // Three flips winding for a mirrored object. Once both lenses share
+      // one draw call we need to preserve that flip in the index buffer.
+      if(child.matrix.determinant()<0){
+        const index=part.index.array
+        for(let i=0;i<index.length;i+=3){
+          const first=index[i]
+          index[i]=index[i+1]
+          index[i+1]=first
+        }
+      }
+      return part
     }))
     if(!geometry)continue
     parent.remove(...meshes)
     mesh(parent,geometry,mat)
   }
 }
-// One immutable mesh geometry for all the eyes, hair and fingertips of
+// One immutable mesh geometry for ears, lips and fingertips of
 // this swimmer. Transforms and materials stay independent.
 function ellipsoids(mobile){
   const sphere=mobile?new T.SphereGeometry(1,12,8):new T.SphereGeometry(1,24,16)
@@ -77,6 +89,7 @@ function curve(parent,mat,r,points){
   return mesh(parent,new T.TubeGeometry(path,16,r,8),mat)
 }
 function texture(w,h,draw){
+  if(typeof document==='undefined')return null
   const canvas=document.createElement('canvas')
   canvas.width=w;canvas.height=h
   draw(canvas.getContext('2d'),w,h)
@@ -88,7 +101,7 @@ function texture(w,h,draw){
 
 // A continuous ring mesh follows the bone axes. Intermediate rings blend
 // the two tangents at each joint so the skin never separates at the elbow.
-function surface(parent,mat,count,segments=22){
+function surface(parent,mat,count,segments=22,armProfile=null){
   const g=new T.BufferGeometry()
   const n=segments*count
   const attr=new T.BufferAttribute(new Float32Array(n*3),3)
@@ -103,24 +116,29 @@ function surface(parent,mat,count,segments=22){
   const cos=Array.from({length:segments},(_,j)=>Math.cos(j*2*pi/segments))
   const sin=cos.map((_,j)=>Math.sin(j*2*pi/segments))
   const uv=new T.BufferAttribute(new Float32Array(n*2),2)
-  for(let i=0;i<n;i++)uv.setXY(i,cos[i%segments]*.53+sin[i%segments]*.25,Math.floor(i/segments)/count)
+  for(let i=0;i<n;i++){
+    const ring=Math.floor(i/segments)
+    if(armProfile)uv.setXY(i,1-Math.acos(cos[i%segments])/pi,1-(armProfile[ring][0]+.28)/2.4)
+    else uv.setXY(i,cos[i%segments]*.53+sin[i%segments]*.25,ring/count)
+  }
   g.setAttribute('uv',uv)
-  return fn=>{
+  return (fn,project)=>{
     for(let i=0;i<count;i++)for(let j=0;j<segments;j++){
       const v=fn(i,cos[j],sin[j])
       attr.setXYZ(i*segments+j,v.x,v.y,v.z)
+      if(project)project(uv,i*segments+j,v,cos[j])
     }
     attr.needsUpdate=true
     g.computeVertexNormals()
   }
 }
-function profile(parent,mat,rows,shape){
+function profile(parent,mat,rows,shape,project){
   surface(parent,mat,rows.length,40)((i,c,s)=>{
     const [x,y,z,offset=0]=rows[i]
     const v=vec(x,y*c+offset,z*s)
     if(shape)shape(v,c,s)
     return v
-  })
+  },project)
 }
 function cap(parent,id){
   const mat=illustrated(0xffffff,0x677487)
@@ -150,78 +168,53 @@ function cap(parent,id){
   geo.setIndex(index);geo.computeVertexNormals()
   mesh(parent,geo,mat)
 }
-// Tied or swept hair when a swimmer chooses no cap. Keep the volume
-// close to the skull so the outline clears the arms in streamline.
+
 function face(parent,model,skin,shade,ellipsoid,look,mobile){
   const head=group(parent)
   const f=model.face??{}
   const adjust=key=>(f[key]??0)/5
   const spread=.042+.005*adjust('space')
-  const smile=.004*adjust('smile')
   const lip=-.073+.008*adjust('mouthHeight')
-  const mouthWidth=.025+.007*adjust('mouthWidth')
-  const eyeSize=1+.13*adjust('size')
+  const mouthWidth=.022+.006*adjust('mouthWidth')
   head.scale.set(1.15+.05*adjust('length'),1.1,look.skull+.06*adjust('width'))
   const style=goggles[model.goggles]
-  const rim=material(0x071325),glass=material(0xffffff,0xcceeff),seal=material(style?.frame??0x9facbc)
-  const band=style ? material(style.band) : rim
-  if(model.goggles)glass.map=texture(128,128,c=>{
-    const g=c.createLinearGradient(36,5,76,108)
-    const palette=style.colors
-    palette.forEach((v,i)=>g.addColorStop(i/(palette.length-1),v.slice(0,7)))
-    c.fillStyle=g;c.fillRect(0,0,128,128)
-    c.fillStyle='#ffffffa8';c.rotate(.35);c.fillRect(61,-32,7,150)
-  })
-  profile(head,skin,[[-.128,.01,.015,-.052],[-.12,.037,.039,-.049],[-.097,.064,.066,-.025],
-    [-.063,.081,.082,-.011],[-.036,.094,.088,-.003],[.005,.099,.091],[.038,.098,.09],
-    [.075,.077,.073],[.108,.04,.038],[.117,.002,.002]],(v,c)=>{
-    const low=Math.max(0,-v.x/.128)
-    v.z*=1+(look.jaw-1+.10*adjust('jaw'))*low+.11*adjust('chinWidth')*low**4+
-      .073*adjust('cheeks')*Math.exp(-((v.x+.042)**2)/.0005)
-    v.x-=.012*adjust('chin')*low**4
-    // Flatten the planes under the lenses.
-    if(c<-.58)v.y-=.008*Math.sin((c+1)*pi/.42)
-  })
-  const whites=material(0xfff9e9),iris=material(eyes[model.eyes]),brow=material([look.palette.hair[0],0xac712e,0xb04721,0x522917,0x181521][f.browColor||0])
+  const seal=style&&material(style.frame)
+  const band=style&&material(style.band)
+  const lens=style&&raceLens(style,texture,mobile)
+  const map=texture(mobile?192:384,mobile?224:448,(c,w,h)=>paintRaceFace(c,w,h,look,model))
+  const portrait=raceSkin(look.palette.skin,map)
+  // Brow, cheekbone, jaw and chin have individual contours. Keep the nose
+  // continuous with the face so it casts a single shadow at the waterline.
+  profile(head,portrait,[[-.128,.012,.017,-.052],[-.12,.039,.043,-.050],[-.102,.062,.065,-.030],
+    [-.085,.073,.075,-.023],[-.068,.082,.082,-.016],[-.052,.088,.087,-.009],
+    [-.043,.091,.09,-.006],[-.035,.094,.091,-.003],[-.017,.096,.092],
+    [.006,.099,.091],[.033,.101,.091],[.057,.092,.084],[.075,.077,.073],[.108,.04,.038],[.117,.002,.002]],
+    (v,c,s)=>{
+      const low=Math.max(0,-v.x/.128)
+      v.z*=1+(look.jaw-1+.10*adjust('jaw'))*low+.11*adjust('chinWidth')*low**4+
+        .073*adjust('cheeks')*Math.exp(-((v.x+.042)**2)/.0005)
+      v.x-=.012*adjust('chin')*low**4
+      if(c>=0)return
+      const noseWidth=.014+.004*adjust('noseWidth')
+      const tip=v.x+.041+.006*adjust('noseLength')
+      const bridge=Math.exp(-((v.z/noseWidth)**2))
+      const nose=bridge*((.023+.005*adjust('tip'))*Math.exp(-(tip*tip)/.00011)+.012*Math.exp(-((v.x+.019)**2)/.00085))
+      const cheek=Math.exp(-((v.x+.037)**2)/.00036-((Math.abs(s)-.53)**2)/.08)
+      v.y-=nose+.008*cheek+(c<-.58?.008*Math.sin((c+1)*pi/.42):0)
+    },(uv,i,v,c)=>uv.setXY(i,.5+v.z/.24,c>.001?1:.5+v.x/.28))
   if(model.cap)cap(head,model.cap)
   else hairstyle(head,model,look.palette.hair,mobile)
   for(const s of [-1,1]){
     const ear=-.039+.008*adjust('earHeight')
     ellipsoid(head,skin,[.03+.006*adjust('ears'),.021,.013],[ear,.014,s*.086],[0,0,.2])
     ellipsoid(head,shade,[.014,.009,.004],[ear,.011,s*.096])
-    const level=.026+.007*adjust('height')
-    curve(head,brow,(.005+.0018*adjust('thickness'))*look.brow,[
-      [level-.004*adjust('angle'),-.098,s*.018],[level+.008+.005*adjust('arch'),-.092,s*spread],
-      [level-.003+.005*adjust('angle'),-.078,s*.064]])
-    if(look.freckles||f.freckles)for(const [x,y,z] of [[-.028,-.095,.036],[-.034,-.09,.046],[-.027,-.085,.054]]){
-      ellipsoid(head,shade,[.002,.002,.002],[x,y,s*z])
-    }
-    if(!model.goggles){
-      ellipsoid(head,whites,[.014*eyeSize+.003*adjust('opening'),.007,.022*eyeSize],[.002,-.096,s*spread],[-s*.37,s*.2*adjust('slant'),0])
-      ellipsoid(head,iris,[.013*eyeSize,.007,.012*eyeSize],[.002,-.1,s*spread])
-      ellipsoid(head,rim,[.009,.005,.007],[.002,-.105,s*spread])
-      ellipsoid(head,whites,[.003,.002,.003],[.007,-.11,s*spread])
-    }
-    if(model.goggles){
-      const g=group(head)
-      g.position.set(.004,-.096,s*(spread+.003));g.rotation.x=-s*.32
-      ellipsoid(g,rim,[.031,.02,.044],[0,0,0])
-      ellipsoid(g,seal,[.026,.016,.042],[0,-.013,0])
-      ellipsoid(g,glass,[.023,.014,.039],[0,-.018,0])
+    if(style){
+      lens(head,s,spread)
       curve(head,band,.006,[[.005,-.078,s*.074],[.006,-.047,s*.095],[.01,.003,s*.104],[.019,.063,s*.09],[.036,.115,s*.018]])
       curve(head,seal,.0028,[[.009,-.078,s*.074],[.012,-.047,s*.092],[.017,.003,s*.105],[.024,.063,s*.091],[.041,.114,s*.018]])
-      if(style.compact)g.scale.set(.84,1.08,.90)
-      else if(style.shape==='blade'||style.shape==='wing')g.scale.set(.87,1,1.05)
     }
-    curve(head,shade,.0025,[[-.048,-.107,s*.017],[-.044,-.111,s*.012],[-.044,-.114,s*.007]])
   }
-  if(style)curve(head,material(style.bridge),style.compact?.0036:.006,[[.005,-.116,-.02],[.006,-.12,0],[.005,-.116,.02]])
-  const tip=-.041-.006*adjust('noseLength')
-  ellipsoid(head,skin,[.034+.004*adjust('noseLength'),.018,.015],[-.022,-.099,0],[0,0,.41])
-  ellipsoid(head,skin,[.012,.013,.018+.005*adjust('noseWidth')],[tip,-.111-.004*adjust('tip'),0])
-  curve(head,shade,.0025,[[lip+smile,-.099,-mouthWidth],[lip-.004,-.103,0],[lip+smile,-.099,mouthWidth]])
-  if(f.mole)ellipsoid(head,brow,[.0028,.003,.003],[-.053,-.089,.052])
-  if(f.dimple)for(const side of [-1,1])ellipsoid(head,shade,[.005,.003,.003],[lip,-.094,side*.037])
+  if(style)curve(head,material(style.bridge),style.compact?.0036:.005,[[.005,-.108,-.023],[.009,-.113,0],[.005,-.108,.023]])
   if(model.beard){
     const bristles=material(look.palette.hair[1])
     if(model.beard===2)bristles.color.lerp(skin.color,.48)
@@ -244,9 +237,10 @@ function face(parent,model,skin,shade,ellipsoid,look,mobile){
   const mouth=ellipsoid(head,material(0x38121a),[.008,.008,mouthWidth],[lip,-.102,0])
   const teeth=ellipsoid(head,material(0xfff8ef),[.0034,.003,mouthWidth*.58],[lip+.007,-.109,0])
   return (pose)=>{
-    teeth.visible=pose.m.breath>.62
+    mouth.visible=pose.m.breath>.12
+    teeth.visible=pose.m.breath>.64
     head.position.copy(pose.head);head.quaternion.copy(pose.headRotation)
-    mouth.scale.x=.003+.0015*adjust('fullness')+.014*pose.m.breath
+    mouth.scale.x=.002+.0015*adjust('fullness')+.010*pose.m.breath
     mouth.scale.z=mouthWidth*(1-.28*pose.m.breath)
   }
 }
@@ -254,7 +248,7 @@ function face(parent,model,skin,shade,ellipsoid,look,mobile){
 // Parallel transport a radial frame down the limb, maintaining a stable
 // plane for the wrist and the five fingers even in full streamline.
 function limb(parent,mat,rows,width,segments){
-  const update=surface(parent,mat,rows.length,segments)
+  const update=surface(parent,mat,rows.length,segments,rows===armRows?rows:null)
   // Keep the frame of each ring for the life of the limb. The surface
   // copies each point into its position buffer before reading the next.
   const rings=rows.map(([t,r,ratio=1])=>({
@@ -307,23 +301,24 @@ function foot(parent,skin){
     [.089,.029,.045],[.132,.022,.046],[.164,.018,.04],[.18,.006,.029]])
   return foot
 }
-const armRows=[[-.28,.018],[-.222,.063],[-.145,.081],[-.07,.091],[.018,.094],[.14,.088],[.25,.075],[.39,.066,1.14],
-  [.5,.062,1.18],[.64,.058,1.12],[.8,.048],[.89,.044],[.96,.044],[1,.043],[1.04,.043],[1.12,.044],[1.26,.05,1.08],[1.46,.046],
+const armRows=[[-.28,.018],[-.222,.058],[-.145,.077],[-.07,.087],[.018,.092],[.14,.088],[.25,.076],[.39,.064,1.12],
+  [.5,.065,1.21],[.64,.060,1.13],[.8,.048],[.89,.044],[.96,.044],[1,.043],[1.04,.043],[1.12,.044],[1.26,.05,1.08],[1.46,.046],
   [1.71,.036],[1.92,.029],[2,.028],[2.05,.021],[2.08,.005]]
 const legRows=[[.64,.063],[.73,.074],[.85,.065],[.96,.059],[1,.058],[1.12,.06],[1.32,.066,1.1],
   [1.45,.062,1.09],[1.62,.05],[1.85,.036],[2,.033],[2.07,.018]]
 const suitRows=[[-.27,.044],[-.19,.088],[-.08,.106,1.14],[.1,.107,1.16],[.27,.11,1.1],[.51,.101,1.08],
   [.7,.089],[.79,.08],[.795,.071]]
 
-function fabric(color,kit){
-  const mat=illustrated(color,0x383c57)
-  if(kit.print==='plain')return mat
+function fabric(color,kit,top=false){
+  const mat=illustrated(color,0x101329)
+  if(kit.print==='plain'&&!top)return mat
   mat.color.set(0xffffff)
   mat.map=texture(256,256,(c,w,h)=>{
     c.fillStyle=color;c.fillRect(0,0,w,h)
+    c.save()
     c.lineWidth=kit.print==='bolt'?6:3;c.strokeStyle=kit.trim
     c.globalAlpha=kit.print==='graphite'?.2:.72
-    for(let i=-1;i<4;i++){
+    for(let i=-1;kit.print!=='plain'&&i<4;i++){
       c.beginPath()
       for(let x=0;x<=w;x++){
         const offset={bolt:x*.4-(x%84)*.89,wave:Math.sin(x*.04)*16,prism:Math.abs(x-128)*.64,
@@ -332,22 +327,34 @@ function fabric(color,kit){
       }
       c.stroke()
     }
+    c.restore()
+    if(top){
+      c.fillStyle='#06132d88'
+      c.fill(new Path2D('M75 0Q174 124 36 215H200Q105 150 181 0Z'))
+      c.fillStyle=kit.trim
+      c.fill(new Path2D('M52 0L100 69Q135 132 47 209Q111 114 90 81ZM197 0Q141 76 189 122L161 98L176 129L126 95Z M194 142L150 129L200 212Z'))
+      c.fillStyle='#def4ff40'
+      c.fill(new Path2D('M24 50L60 23L95 99L55 52Z M195 60L229 32L247 37L220 43Z'))
+    }
   })
-  mat.map.wrapS=T.RepeatWrapping
+  if(mat.map)mat.map.wrapS=T.RepeatWrapping
   return mat
 }
 
 export function makeAthlete(scene,p,mobile=false){
   const {model,build,width:size}=p
   const look=athleteLook(model)
-  const {onePiece,kit,body:[shadow,tone],parts}=look
+  const {onePiece,kit,body:[shadow],parts}=look
   const waist=parts.belly-1
-  const skin=illustrated(tone,0x543a2b)
+  const palette=look.palette.skin
+  const skin=raceSkin(palette)
+  const arms=raceSkin(palette,texture(mobile?96:192,mobile?256:512,(c,w,h)=>paintArm(c,w,h,palette)))
   const shade=material(shadow)
   const shorts=fabric(kit.shorts,kit)
   const accent=material(kit.trim)
   const torso=group(scene),legs=group(scene)
-  const top=onePiece?fabric(kit.shirt,kit):skin
+  const top=onePiece?fabric(kit.shirt,kit,true):raceSkin(palette,
+    texture(mobile?192:320,mobile?288:480,(c,w,h)=>paintTrunk(c,w,h,palette)))
   profile(torso,top,[[-.09,.07,.092],[-.033,.116,.16],[.05,.119,.162],[.128,.107,.144],
     [.205,.099,.134],[.278,.113,.149],[.363,.128,.173],[.432,.139,.191],[.5,.131,.205],
     [.548,.115,.218],[.581,.094,.198],[.612,.078,.129],[.631,.068,.075]],
@@ -360,14 +367,10 @@ export function makeAthlete(scene,p,mobile=false){
       v.y+=c<0?(pecs+abs+.17*abdomen)*c:back*c
       v.z*=1+abdomen
       v.z*=size*(1+.07*(build?.shoulders??0)*bell(.514,.018))
-    })
+    },(uv,i,v,c)=>uv.setXY(i,1-Math.acos(c)/pi,(v.x+.09)/.72))
   profile(torso,skin,[[.61,.064,.071],[.637,.067,.073],[.72,.062,.059],[.742,.028,.03]])
   if(onePiece){
     profile(torso,accent,[[.611,.079,.13*size],[.623,.073,.097*size]])
-    for(const side of [-1,1]){
-      curve(torso,accent,.007,[[.086,.038,side*.155],[.23,.035,side*.133*size*parts.belly],[.4,.046,side*.174*size],[.525,.08,side*.159*size]])
-      curve(torso,accent,.005,[[.13,-.086,side*.099*size],[.292,-.086-.1*waist,side*.106*size*(1+.6*waist)],[.455,-.108,side*.136*size],[.61,-.049,side*.094*size]])
-    }
   }
   profile(torso,shorts,[[-.101,.065,.114],[-.049,.132,.178],[.01,.131,.173],[.09,.12,.158],[.119,.114,.152]])
   profile(torso,accent,[[.092,.122,.16],[.101,.12,.159]])
@@ -376,7 +379,7 @@ export function makeAthlete(scene,p,mobile=false){
   const segments=mobile?12:22
   const moveHead=face(torso,model,skin,shade,ellipsoid,look,mobile)
   const movers=[1,-1].map(side=>{
-    const moveArm=limb(torso,skin,armRows,size*parts.arms*(1+.11*(build?.arms??0)),segments)
+    const moveArm=limb(torso,arms,armRows,size*parts.arms*(1+.11*(build?.arms??0)),segments)
     const moveLeg=limb(legs,skin,legRows,size*(1+.09*(build?.calves??0)),segments)
     const thigh=size*parts.thighs*(1+.095*(build?.thighs??0))
     const suit=limb(legs,shorts,suitRows,thigh,segments)

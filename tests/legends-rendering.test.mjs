@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Group, Scene } from 'three'
+import { Group, Scene, Triangle, Vector3 } from 'three'
+import { goggles } from '../src/legends-graphics/goggle-styles.js'
 import { mountViewport } from '../src/legends-arena/viewport.js'
 import { arenaResolution } from '../src/legends-arena/quality.js'
 import { rippleMap } from '../src/legends-arena/procedural.js'
@@ -172,6 +173,27 @@ test('mobile meshes preserve all five swimming poses while reducing draw calls a
     assert.ok(phone.triangles<regular.triangles*.6)
     for(const t of [-1,1.2,5,p.split,p.finish,2]){
       assert.deepEqual(phone.move(t),regular.move(t))
+    }
+  }
+})
+
+test('all mirrored racing lenses face outwards after mobile batching',()=>{
+  const swimmer=studio.swimmers[0]
+  for(let id=1;id<goggles.length;id++){
+    const root=new Group()
+    makeAthlete(root,{...swimmer,model:{...swimmer.model,goggles:id}},true)
+    const lenses=[]
+    root.traverse(obj=>{if(obj.material?.name==='race-lens')lenses.push(obj.geometry)})
+    assert.equal(lenses.length,1)
+    const {index,attributes:{position,uv,normal}}=lenses[0]
+    assert.ok(uv.array.every(v=>Number.isFinite(v)&&v>=0&&v<=1))
+    for(const start of [0,index.count/2]){
+      const triangle=new Triangle()
+      const [a,b,c]=index.array.slice(start,start+3)
+      triangle.setFromAttributeAndIndices(position,a,b,c)
+      const out=triangle.getNormal(new Vector3())
+      assert.ok(out.y<-.7)
+      assert.ok(out.dot(new Vector3().fromBufferAttribute(normal,a))>.8)
     }
   }
 })

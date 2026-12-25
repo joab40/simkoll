@@ -32,7 +32,8 @@ export function hairstyle(head,model,tones,mobile){
       const across=v().crossVectors(normal,axis)
       const radius=width*(.015+Math.pow(Math.sin(pi*t),.64)*(1.24-.6*t))
       const point=curve.getPoint(t).addScaledVector(across,c*radius).addScaledVector(normal,s*depth*radius)
-      const value=light+.48*s+.36*Math.sin(3*t*pi)-1.04*t**4
+      const gleam=Math.max(0,1-Math.abs(t-.45-.07*c)*9)
+      const value=light+.62*s+.96*gleam+.26*Math.sin(3*t*pi)-1.13*t**4-.28*Math.abs(c)
       return [point,value]
     })
   }
@@ -68,15 +69,26 @@ export function hairstyle(head,model,tones,mobile){
   }
   if(hair===8){
     for(let i=-3;i<=3;i++)lock([.069,.026*i,0],[.178,.045*i-.027,.013],[.176-.009*i*i,.043*i+.06,-.013],.039,2+.15*i)
+  }else if(hair===2){
+    // Swept copper waves with a broken, asymmetrical hairline above the brows.
+    for(let i=-4;i<=4;i++){
+      const z=i*.022,k=Math.abs(i/4)
+      const dir=i<0?-1:1
+      const lift=.022*Math.sin(i*2.52)
+      lock([.094-.04*k,-.045,z*.54],[.175-.093*k+lift,-.164,z*.80],
+        [.054-.038*k+lift,-.108+.045*k*k,z+.024*dir],.030,2.38+.23*Math.sin(i),.72)
+      lock([.055,-.01,z*.48],[.156-.092*k,.032,z],[.09-.055*k+lift,.078,z+.022*dir],.030,2.2,.72)
+    }
+    lock([.11,-.06,-.045],[.185,-.15,-.013],[.122,-.081,.061],.038,2.48,.66)
   }else if(!buzz){
     const tied=[0,3,7,9].includes(hair)
     for(let i=-5;i<=5;i++){
       const z=i*.017,k=Math.abs(i/5)
-      const sweep=hair===5?.077:curly?.061:tied?.012:.035
-      const fringe=tied?.064:hair===1?.036:hair===5?.048:.027
-      const tip=fringe-.051*k*k+.013*Math.sin(i*2.8)
+      const sweep=hair===5?.077:curly?.061:tied?-.028:.035
+      const fringe=tied?.076:hair===1?.051:hair===5?.048:.038
+      const tip=fringe-.051*k*k+.018*Math.sin(i*2.3)
       lock([.1-.05*k,.051,z-sweep],[.183-.061*k,-.121,z+sweep],
-        [tip,-.124+.066*k*k,z],.022+.007*Math.cos(i),2.27+.25*Math.sin(i),.79)
+        [tip,-.124+.066*k*k,z+sweep*.48],.026+.008*Math.cos(i),2.34+.31*Math.sin(i),.79)
     }
   }
   const geometry=new T.BufferGeometry()
@@ -84,6 +96,6 @@ export function hairstyle(head,model,tones,mobile){
   geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3))
   geometry.setIndex(indices)
   geometry.computeVertexNormals()
-  const mat=new T.MeshPhongMaterial({vertexColors:true,side:T.DoubleSide,specular:0x282229,shininess:23})
+  const mat=new T.MeshPhongMaterial({vertexColors:true,side:T.DoubleSide,specular:0x0d0a11,shininess:43})
   head.add(new T.Mesh(geometry,mat))
 }
