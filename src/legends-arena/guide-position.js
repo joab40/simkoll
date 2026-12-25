@@ -3,15 +3,15 @@ import { skeleton } from './skeleton.js'
 import { poolX, referenceDistance } from './telemetry.js'
 
 // A visual anchor only. Splits, timing differences and records use the race clock.
-export function guideX(line,race,time,ghostPose){
-  const swimmer=line.id==='PB'&&line.track?.p
+export function guideX(line,race,time,pose){
+  const swimmer=(line.id==='PB'||line.id==='PB 5')&&line.track?.p
   if(!swimmer)return poolX(referenceDistance(line,time,race.distance),race.pool)
 
   // Use the rendered pose, including any replay offset. Tour finals have no
-  // free lane for a ghost, so only there do we need to pose the saved PB.
+  // free lane for a ghost, just like head-to-head duels.
   const t=time+(line.offset||0)
   if(t<=swimmer.reaction)return 0
-  const {m,center,trunk,scale,head,limbs}=ghostPose??skeleton(swimmer,t)
+  const {m,center,trunk,scale,head,limbs}=pose??skeleton(swimmer,t)
   const from=m.returning?race.pool:0
   const wall=race.pool-from
   if(m.done>=0)return wall

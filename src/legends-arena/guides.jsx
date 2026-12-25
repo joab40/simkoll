@@ -27,18 +27,19 @@ export function Guides({guides,race,lines,lane}){
     const width=race.lanes*1.25-.15
     const elements=Array.from(root.current.children)
     const last=shot.current
-    function draw(camera,time,view,ghostPose){
-      shot.current={camera,time,view,ghostPose}
+    function draw(camera,time,view,poses){
+      shot.current={camera,time,view,poses}
       if(!lines.length)return
       const z=(race.swimmers.find(p=>p.lane===(lane??race.followLane))??cameraSwimmer(race,view,time)).z
       const tags=[]
       for(let i=0;i<lines.length;i++){
         const line=lines[i],el=elements[i]
-        const x=guideX(line,race,time,ghostPose)
+        const swimmer=line.track?.p
+        const x=guideX(line,race,time,poses?.[race.swimmers.indexOf(swimmer)])
         const point=(v,depth)=>v.set(x,.052,depth,1).applyMatrix4(camera.matrixWorldInverse).applyMatrix4(camera.projectionMatrix)
-        const pb=line.id==='PB'
-        point(a,pb?z-1.17:-width)
-        point(b,pb?z+1.17:width)
+        const depth=line.id==='PB'?(race.personal?.z??z):line.id==='PB 5'?swimmer.z:null
+        point(a,depth==null?-width:depth-1.17)
+        point(b,depth==null?width:depth+1.17)
         const hide=time<0||time>race.finish||!clipSegment(a,b)
         el.hidden=hide
         if(hide)continue
@@ -59,7 +60,7 @@ export function Guides({guides,race,lines,lane}){
       }
     }
     guides.current=draw
-    if(last)draw(last.camera,last.time,last.view,last.ghostPose)
+    if(last)draw(last.camera,last.time,last.view,last.poses)
     return ()=>{guides.current=null}
   },[race,lines,guides,lane])
   return <div ref={root} className="ar-guides" aria-hidden="true">

@@ -5,6 +5,9 @@ import { beginTrial,competitionBook,finishTrial,recordsFor,trialEvents,trialKey,
 import { careerProgress } from '../src/legends-graphics/development.js'
 import { trialRace } from '../src/legends-arena/trial.js'
 import { raceFromHeat } from '../src/legends-arena/race.js'
+import { referenceLines } from '../src/legends-arena/records.js'
+import { laneTrack } from '../src/legends-arena/telemetry.js'
+import { guideX } from '../src/legends-arena/guide-position.js'
 
 const event={pool:25,stroke:'freestyle',distance:50}
 const person={model:initial,nickname:'Nova'}
@@ -76,6 +79,37 @@ test('a late turn changes only the following length and the PB swimmer keeps its
   assert.deepEqual(replay.swimmers[1].marks,[14.99,31])
   assert.equal(replay.swimmers[1].reaction,.81)
   assert.deepEqual(game.moves,[210,100])
+})
+
+test('a duel follows the friend on lane five and keeps a separate personal guide through the turn and replay',()=>{
+  const opponent={model:{...initial,...presets[4]},nickname:'David',score:{total:3020,times:[1440,1580],reactions:[63]}}
+  for(const previous of [true,false]){
+    const attempt=start(event,previous?{tests:withSwim({},key,pb)}:{})
+    const game=trialRace(attempt,person,opponent)
+    assert.ok(game.press(.18))
+    assert.ok(game.press(game.me.split))
+    for(const race of [game.race,raceFromHeat(game.heat)]){
+      assert.equal(race.duel,true)
+      assert.equal(race.swimmers.length,2)
+      const [me,friend]=race.swimmers
+      assert.equal(friend.lane,5)
+      assert.equal(friend.avatar,4)
+      assert.ok(!friend.ghost)
+      assert.equal(friend.reaction,.63)
+      assert.deepEqual(friend.marks,[14.4,30.2])
+      const [mine,theirs]=referenceLines(race,race.swimmers.map(laneTrack),me,null,'Dam')
+      assert.equal(theirs.id,'PB 5')
+      assert.equal(theirs.track.p,friend)
+      assert.equal(guideX(theirs,race,14.4),25)
+      assert.equal(guideX(theirs,race,30.2),0)
+      assert.equal(mine.id,'PB')
+      if(previous){
+        assert.deepEqual(mine.track.p.marks,[14.99,31])
+        assert.equal(guideX(mine,race,14.99),25)
+        assert.ok(guideX(mine,race,14.4)<25)
+      }else assert.ok(!mine.track&&!mine.total)
+    }
+  }
 })
 
 test('no client times, bonus claims or invalid taps influence the score and older best times survive slower swims',()=>{

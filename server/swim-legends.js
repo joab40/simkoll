@@ -211,7 +211,7 @@ async function swimmer(request, setting, betaGroupId, betaProfileIds, studio) {
       check(group,'Du behöver en träningsgrupp för Klubbrummet.')
       return replaySettings(await legendsClub({group,profile,body:request.body,scope:await recordGroups(request.body.action,setting,betaGroupId,betaProfileIds),filter:careerFilter(request.body.gameId),invited:betaGroupId?null:betaProfileIds,studio}),studio)
     }
-    const game=await legendsPlayer(request, profile.id, profile.training_group,studio)
+    const game=await legendsPlayer(request, profile.id, profile.training_group,studio,betaGroupId?null:betaProfileIds)
     if(!voting&&studio&&request.query.card!=='1')return {...game,studio}
     return request.body?.action?.startsWith?.('trial-')?replaySettings(game,studio):game
   }

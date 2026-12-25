@@ -23,7 +23,7 @@ async function read(response){
   if(!response.ok){
     const {code}=await response.json().catch(()=>({}))
     check(false,['42P01','42703','PGRST204','PGRST205'].includes(code)?
-      'Be tränaren kontrollera att SQL 188, 194 och 197 är körda.':'Kunde inte nå Klubbrummet. Försök igen.',503)
+      'Be tränaren kontrollera att SQL 188, 194, 197 och 202 är körda.':'Kunde inte nå Klubbrummet. Försök igen.',503)
   }
   return response.json()
 }
@@ -39,18 +39,20 @@ const monday=()=>planningMonday(stockholmDate())
 // scores are stored for the race engine and never returned in the roster.
 async function membership(profile,filter,body,group){
   const path=players+'profile_id=eq.'+encodeURIComponent(profile.id)+filter
-  const fields='&select=club_key,club_group,club_stats,training_revision,club_live,club_test_pb,club_practice'
+  const fields='&select=club_key,club_group,club_stats,training_revision,club_live,club_test_pb,club_practice,club_duels'
   const [mine]=await get(path+fields)
   check(mine,'Spelet har ändrats. Öppna Swim Legends igen.')
   const joined=mine.club_group===group
-  const currentMember={key:mine.club_key,sharing:{live:!!mine.club_live,testPb:!!mine.club_test_pb,practice:!!mine.club_practice}}
+  const currentMember={key:mine.club_key,sharing:{live:!!mine.club_live,testPb:!!mine.club_test_pb,practice:!!mine.club_practice,duels:!!mine.club_duels}}
+  if(body.action==='club-join'||body.action==='club-visibility')
+    check(body.duels===undefined||typeof body.duels==='boolean','Välj synlighet.',400)
   const guard=path+'&club_key=eq.'+mine.club_key+'&club_group='+(mine.club_group?'eq.'+encodeURIComponent(mine.club_group):'is.null')
   async function change(values,extra=''){
     const saved=await read(await write(guard+extra+'&select=club_key','PATCH',values))
     check(saved.length===1)
   }
   if(body.action==='club-leave'){
-    if(joined)await change({club_group:null,club_stats:null,club_activity:null,club_live:false,club_test_pb:false,club_practice:false})
+    if(joined)await change({club_group:null,club_stats:null,club_activity:null,club_live:false,club_test_pb:false,club_practice:false,club_duels:false})
     return null
   }
   if(body.action==='club-visibility'){
@@ -58,11 +60,12 @@ async function membership(profile,filter,body,group){
     check(typeof body.live==='boolean'&&typeof body.testPb==='boolean','Välj synlighet.',400)
     check(body.practice===undefined||typeof body.practice==='boolean','Välj synlighet.',400)
     const practice=body.practice??currentMember.sharing.practice
-    await change({club_live:body.live,club_test_pb:body.testPb,...(body.practice!==undefined&&{club_practice:practice}),...(!body.live&&{club_activity:null})})
-    return {...currentMember,sharing:{live:body.live,testPb:body.testPb,practice}}
+    await change({club_live:body.live,club_test_pb:body.testPb,...(body.practice!==undefined&&{club_practice:practice}),
+      ...(body.duels!==undefined&&{club_duels:body.duels}),...(!body.live&&{club_activity:null})})
+    return {...currentMember,sharing:{live:body.live,testPb:body.testPb,practice,duels:body.duels??currentMember.sharing.duels}}
   }
   const joining=body.action==='club-join'
-  if(joining&&!joined)currentMember.sharing={live:body.live===true,testPb:body.testPb===true,practice:body.practice===true}
+  if(joining&&!joined)currentMember.sharing={live:body.live===true,testPb:body.testPb===true,practice:body.practice===true,duels:body.duels===true}
   if(joining)check(body.groupId===group,'Din träningsgrupp har ändrats. Öppna Klubbrummet igen.')
   if(!joined&&!joining){
     check(body.action==='club-open','Gå med i Klubbrummet för att tävla.',403)
@@ -83,14 +86,15 @@ async function membership(profile,filter,body,group){
     const {shoulders,arms,thighs,calves}=build
     const stats={level,skills,...(body.showGrowth!==false && {build:{shoulders,arms,thighs,calves},growth})}
     if(!joined || !isDeepStrictEqual(mine.club_stats,stats)){
-      await change({club_group:group,club_stats:stats,...(!joined&&{club_activity:null,club_live:body.live===true,club_test_pb:body.testPb===true,club_practice:body.practice===true})},'&training_revision=eq.'+mine.training_revision)
+      await change({club_group:group,club_stats:stats,...(!joined&&{club_activity:null,club_live:body.live===true,club_test_pb:body.testPb===true,
+        club_practice:body.practice===true,club_duels:body.duels===true})},'&training_revision=eq.'+mine.training_revision)
     }
   }
   return currentMember
 }
 
-async function memberRows(group,invited,extra=''){
-  const query=players+'club_group=eq.'+group+
+export async function memberRows(group,invited,extra='',filter=''){
+  const query=players+'club_group=eq.'+group+filter+
     '&select=profile_id,club_key,club_stats,nickname,model,'+extra+'profiles!inner(training_group)'+
     '&profiles.active=eq.true&profiles.approval_status=eq.approved&profiles.is_test_profile=eq.false&profiles.terms_accepted_at=not.is.null&order=club_key.asc'
   const response=await analyticsRows(query)

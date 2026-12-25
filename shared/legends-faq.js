@@ -115,6 +115,10 @@ export const legendsTrainingFaq = [
     answer: 'Ja. Under Ditt nästa steg kan du testa hur en annan tajming hade påverkat ditt lopp. Den simulerade tiden sparas inte. Följ träningsförslaget för att öva gratis i spelet och kör sedan ett nytt testlopp.',
   },
   {
+    question: 'Hur tävlar jag mot en simmarkompis?',
+    answer: 'Gå med i Klubbrummet och välj Kompisduell. Välj gren, bassäng och en kompis som delar sitt spel-PB i din grupp. På bana 5 följer avataren kompisens sparade lopp, även när kompisen är offline. Den orange linjen visar kompisens PB och den gröna visar ditt. Bara ditt eget resultat sparas. Vill du också dela dina spel-PB? Öppna Min synlighet i klubben, kryssa i att kompisar får utmana dig och spara.',
+  },
+  {
     question: 'Hur utmanar jag mitt personbästa?',
     answer: 'Välj Testlopp, gren och bassäng. Tryck på grönt vid starten och vändningarna. Har du ett PB simmar din skugga på bana 5. Mina PB visar testlopp, tävlingsresor och individuella KM i spelet. Du kan alltid tävla mot dig själv gratis, även under viloveckor.',
   },

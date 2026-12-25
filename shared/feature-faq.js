@@ -105,8 +105,9 @@ export const FEATURE_FAQ = [
   ] },
   { id:'swim-legends-trials', section:'games', question:'Hur kör jag testlopp i 3D och ser mina personbästa i Swim Legends?', answer:[
     'Välj Testlopp i Simhallen. Välj gren och bassänglängd. Tryck på Jag är redo och sedan på grönt vid start och vid varje vändning. Du simmar på bana 4. Första gången sätter du en tid. Har du redan ett personbästa simmar din skugga på bana 5 med mellantiderna från det loppet.',
-    'Öppna Mina PB för att jämföra dina åtta senaste lopp med ditt rekord. Testlopp och individuella KM har egna rekord. Den snabbaste av de två tiderna blir ditt PB i grenen. Kortbana och långbana har varsin lista. Lagkapper och riktiga tävlingsresultat i Simkoll räknas aldrig in.',
-    'Testloppen är gratis. Du kan köra hur många gånger du vill utan att använda energi eller få XP, Gainz eller mynt. Efter målgång kan du se en repris i 3D.',
+    'Välj Simmarkompis för att möta en avatar i din träningsgrupp på bana 5. Kompisen behöver ha delat sitt spel-PB för samma gren och bassäng. Du styr delningen av dina egna speltider under Min synlighet i klubben i Klubbrummet.',
+    'Öppna Mina PB för att jämföra dina åtta senaste lopp med ditt rekord. Din snabbaste tid från testlopp, Sverigetouren eller individuella KM blir ditt PB i grenen. Kortbana och långbana har varsin lista. Lagkapper och riktiga tävlingsresultat i Simkoll räknas aldrig in.',
+    'Du kan öva gratis eller välja träning med energi för att få XP och Gainz i ett enskilt simsätt. En kompisduell påverkar bara din egen träning. Efter målgång kan du se en repris i 3D.',
   ] },
   { id:'swim-legends-season', section:'games', question:'Hur utmanar vi ett lag i Lagkappsserien i Swim Legends?', answer:[
     'Gå med i Klubbrummet och öppna Lagkappsserien. När tränaren har publicerat en säsong ser du ert lag och era motståndare. Ni är fyra simmare som möter varje lag en gång i 4 × 50 m fritt och en gång i 4 × 50 m medley.',

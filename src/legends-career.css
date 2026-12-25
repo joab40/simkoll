@@ -145,6 +145,10 @@
 .sc-id b { min-width: 0; display: block; font-size: clamp(20px, 2.6cqw, 28px); font-weight: 850; line-height: 1.1; }
 .sc-id span { display: inline-flex; gap: 6px; align-items: center; font-size: 14px; color: var(--cyan); font-weight: 700; }
 .sc-id span svg { max-width: 16px; }
+.sc-id span.sc-rest { color:#e7d8ff; background:#392e60; border:1px solid #aa8ad4; border-radius:14px; padding:4px 10px; }
+@container career (width > 740px) {
+  .sc-id span.sc-rest { display:flex; width:fit-content; margin:9px auto 0 }
+}
 .sc-panel {
   background: linear-gradient(145deg,#0b3258f7, #061932fc 77%); border: 1px solid #3aaad4; border-radius: 22px;
   padding: clamp(18px, 2.5cqw, 30px); box-shadow: 0 10px 40px #0008, inset 0 1px #95e9ff3d, inset 0 0 28px #176fde22;

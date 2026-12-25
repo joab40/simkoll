@@ -93,9 +93,9 @@ export function raceField(swimmers,event,pool,lanes,round,partial=false){
 
 // Input is the same visibility-filtered lane list as the 2D replay. There
 // is no call to the simulator, no new randomness and no results write.
-export function raceFromHeat({lanes,event,pool,laneCount,round,partial,techniques,venue}){
+export function raceFromHeat({lanes,event,pool,laneCount,round,partial,techniques,venue,duel,personal}){
   const strokes=lengthsFor(event,pool)
-  const swimmers=lanes.map(row=>{
+  function fromLane(row){
     if(event.relay){
       const team=relayLane(row,event.teams[row.id],pool,laneCount,strokes)
       for(const leg of team.legs)leg.techniques=techniques
@@ -104,8 +104,11 @@ export function raceFromHeat({lanes,event,pool,laneCount,round,partial,technique
     const {model,nickname,build,growth}=row.swimmers[0]
     return swimmer({model,effort:row.efforts?.[0],name:nickname,build,growth,techniques:row.techniques??techniques,best:row.best,ghost:row.ghost,lane:row.lane,times:row.times,
       total:row.total,reactions:row.reactions},pool,laneCount,strokes)
-  }).sort((a,b)=>a.lane-b.lane)
+  }
+  const swimmers=lanes.map(fromLane).sort((a,b)=>a.lane-b.lane)
   const race=raceField(swimmers,event,pool,laneCount,round,partial)
+  if(duel)race.duel=true
+  if(personal)race.personal=fromLane(personal)
   if(venue)race.venue=venue
   return race
 }

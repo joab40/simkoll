@@ -66,9 +66,9 @@ function Lineup({ members, names }) {
     <div key={i}><Sprite model={model} view="team" />{names && <b>{names[i]}</b>}</div>)}</div>
 }
 
-function Athlete({ model, name, children, gainz, development, view='stage', onView }) {
+function Athlete({ model, name, children, gainz, development, view='stage', onView, resting=false }) {
   return <div className="sc-athlete">
-    {view==='motion'||(view==='stage' && development)?<Studio visible={view==='motion'} animated gainz={gainz} development={development}>
+    {view==='motion'||(view==='stage' && (development||resting))?<Studio visible={view==='motion'||resting} animated gainz={gainz} development={development} resting={resting}>
       <div className="sc-stage" data-view={view}><StudioFigure model={model}/></div>
       {view==='motion' && <GameMotionControls model={model}/>}
     </Studio>:<div className="sc-stage" data-view={view}><Sprite model={model} view={view}/></div>}
@@ -76,7 +76,9 @@ function Athlete({ model, name, children, gainz, development, view='stage', onVi
       {Object.entries({stage:'Helfigur',face:'Porträtt',motion:'I rörelse'}).map(([id,title])=>
         <button type="button" key={id} aria-pressed={view===id} onClick={()=>onView(id)}>{title}</button>)}
     </div>}
-    <div className="sc-id"><b>{name || options.avatar[model.avatar]}</b>{children}</div>
+    <div className="sc-id"><b>{name || options.avatar[model.avatar]}</b>{children}
+      {resting&&<span className="sc-rest"><SymbolIcon name="bolt"/>Vilar · 0 energi</span>}
+    </div>
   </div>
 }
 
@@ -323,7 +325,7 @@ function HomeMenu({ player, go, edit, progress, headline }) {
   const completed = Number(!!firstStart) + Number(!!firstRelay)
   const [style,,symbol] = profiles[model.style]
   return <div className="sc-home">
-    <Athlete model={model} name={nickname} development={progress.display}>
+    <Athlete model={model} name={nickname} development={progress.display} resting={progress.data?.balances?.energy===0}>
       <span><SymbolIcon name={symbol} /> {style}</span>
       {progress.now&&!style.startsWith(progress.now.profile.label)&&<small>Träningsprofil · {progress.now.profile.label}</small>}
       {model.raceClass?<small>{classLabel(model.raceClass)}</small>:<button type="button" className="sc-favorite" onClick={()=>edit(false,steps.length-1)}>Välj tävlingsklass →</button>}
@@ -644,12 +646,12 @@ export default function LegendsCareer({ accountId, initialDay, initialMeet, init
       {screen==='progress' && <MyProgress goals={()=>go('goals')} player={player} progress={progress} demo={demo}
         back={()=>go('home')} train={()=>go('center')}/>}
       {(screen==='trial'||screen==='records'||screen==='tour')&&<Trials initialMeet={demo&&initialMeet} reportRace={reportRace} panel={lesson?.panel} demoDay={demoDay} onProgress={updateProgress} initial={screen} pool={lesson?.pool??(outdoors?50:25)} player={player}
-        special={stroke=>go('special',{stroke})} initialPractice={lesson?.practice} trainPractice={trainPractice} demoMemory={demoMemory}
+        club={()=>go('club')} special={stroke=>go('special',{stroke})} initialPractice={lesson?.practice} trainPractice={trainPractice} demoMemory={demoMemory}
         initialEvent={lesson?.event} train={plan=>go(plan.mode==='turn'?'center':'academy',plan)}
         progress={progress} save={demo?null:saveGame} demoKey={demoKey} demoRecords={demoRecords}
-        onRevoked={onRevoked} guard={trainingGuard} back={()=>lesson?.fromSpecial?go('special',{stroke:lesson.event.stroke}):go(lesson?.panel==='book'?'club':'home')}/>}
+        onRevoked={onRevoked} guard={trainingGuard} back={()=>lesson?.fromSpecial?go('special',{stroke:lesson.event.stroke}):go(['book','duel'].includes(lesson?.panel)?'club':'home')}/>}
       {(screen==='club'||screen==='calendar') && <ClubRoom progress={progress.now} openBook={()=>go('records',{panel:'book'})} onSharing={(joined,live)=>setPlayer(p=>p.live===live&&p.joined===joined?p:{...p,joined,live})} initialTab={screen==='calendar'?'heat':'relay'} player={player} save={save} showGrowth={progress.show} level={progress.now?.level||1}
-        onRevoked={onRevoked} guard={trainingGuard} back={()=>go('home')}/>}
+        openDuel={()=>go('trial',{panel:'duel'})} onRevoked={onRevoked} guard={trainingGuard} back={()=>go('home')}/>}
       {['center','shop','academy'].includes(screen) && <TrainingCenter playingModel={playingModel} showProgress={()=>go('progress')} onProgress={updateProgress} openStudio={()=>edit('studio')} initialAcademy={screen==='academy'} initialShop={screen==='shop'} player={player} save={demo ? null : saveGame} demoKey={demoKey} onRevoked={onRevoked}
         showPractice={showPractice} fromPractice={lesson?.fromPractice} demoMemory={demoMemory}
         guard={trainingGuard} initialDrill={lesson?.mode} back={()=>lesson?.fromPractice?showPractice(lesson.fromPractice):lesson?go('trial',lesson):go('home')} start={()=>go('start')}/>}

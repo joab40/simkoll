@@ -152,7 +152,7 @@ async function practiceResults(path, {action, attempt, avatarRevision},profileId
 }
 
 // Caller has checked module, session, active group and beta eligibility.
-export async function legendsPlayer(request, profileId, trainingGroup,studio) {
+export async function legendsPlayer(request, profileId, trainingGroup,studio,invited) {
   // A stale tab must not save its draft to a different signed-in swimmer.
   if (request.query.player !== profileId) fail('Öppna spelet igen med rätt simmarprofil.', 403)
   const owner = 'profile_id=eq.' + encodeURIComponent(profileId)
@@ -164,7 +164,7 @@ export async function legendsPlayer(request, profileId, trainingGroup,studio) {
     return practiceResults(table + '?' + owner + gameFilter, request.body,profileId,trainingGroup)
   }
   const mine = owner + gameFilter + '&select=' + fields
-  if (['trial-open','trial-plan','trial-goal','trial-start','trial-finish'].includes(action)) return legendsTrials(profileId,trainingGroup,request.body,gameFilter,studio)
+  if (['trial-open','trial-duels','trial-plan','trial-goal','trial-start','trial-finish'].includes(action)) return legendsTrials(profileId,trainingGroup,request.body,gameFilter,studio,invited)
   if (['development','center','gear','equip','round-start','round-end','special-goal','special-start','special-end'].includes(action)) return legendsTraining(profileId,trainingGroup,request.body,gameFilter,studio?.shop,studio?.tour?.value,studio?.energy?.value,studio?.special?.value)
   const updated_at = new Date().toISOString()
   if (action === 'finish' && (event === 'start' || event === 'relay')) {

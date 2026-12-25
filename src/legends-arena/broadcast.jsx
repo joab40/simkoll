@@ -52,7 +52,7 @@ export function useBroadcast({race,heat,source,monitor,follow,time,poster,playin
   const target=heat?.target
   const overrides=usePublished('records')?.value
   const [category,choose]=useState(target?.category??'Dam')
-  const [enabled,toggle]=useState([target?.id??'PB'])
+  const [enabled,toggle]=useState(race.duel?(race.personal?['PB 5','PB']:['PB 5']):[target?.id??'PB'])
   const refs=useBests(race,heat,source)
   const tracks=useMemo(()=>race.swimmers.map(laneTrack),[race])
   const focus=race.followLane?race.swimmers.find(p=>p.lane===race.followLane)??follow:follow
@@ -110,6 +110,7 @@ export function BroadcastControls({broadcast}){
     {!!mode&&<details className="ar-help">
       <summary>Rekordlinjer · {row.p.name} {refs?.demo?'· Exempeltider':refs?.error?'· Historiken kunde inte hämtas':refs?.preview?'· Preliminärt spelrekord':''}</summary>
       <p>{race.relay?'PB är lagets bästa tidigare tid med samma fyra simmare i samma ordning. SPEL är bästa tidigare lagtid i den synliga tävlingshistoriken.':
+        race.duel?'Orange PB 5 följer kompisens lopp på bana 5. Grönt PB på bana 4 visar ditt personbästa när du startade duellen.':
         race.followLane?'PB följer din sparade jämförelsetid i testloppet. Vid synkade vändningar följer linjen PB-banans klocka.':
         'PB följer vald simmare. I KM används tidigare tävlingsdagar och tidigare heat i samma gren när tiden är tillgänglig. SPEL är klubbens spelrekord.'}
         {refs?.demo&&' PB och SPEL i övningsläget är exempel.'} Streck betyder att en jämförbar tid saknas.</p>

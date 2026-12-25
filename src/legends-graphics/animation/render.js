@@ -95,7 +95,32 @@ function waistLayer(model){
   }}
 }
 
-function paintPose(c,actor,pose,id) {
+// A single bead at the temple slides down on the long exhale. Its anchor
+// follows the head, while gravity remains vertical in the illustration.
+function recoveryBead(c,avatar,tilt,t){
+  const {eyes}=rigs[avatar]
+  c.translate(eyes[0]+(avatar===1?38:-36),eyes[1]+13)
+  c.rotate(-tilt)
+  c.translate(0,t*t*48)
+  c.globalAlpha*=Math.min(1,t*6,(1-t)*5)
+  c.beginPath()
+  c.moveTo(0,-19)
+  c.bezierCurveTo(-3,-11,-13,-2,-13,5)
+  c.bezierCurveTo(-13,23,13,23,13,5)
+  c.bezierCurveTo(13,-2,3,-11,0,-19)
+  c.closePath()
+  c.fillStyle='#57dfff'
+  c.strokeStyle='#082a49'
+  c.lineWidth=4
+  c.fill()
+  c.stroke()
+  c.beginPath()
+  c.arc(0,5,7,Math.PI*.82,Math.PI*1.25)
+  c.strokeStyle='white'
+  c.stroke()
+}
+
+function paintPose(c,actor,pose,id,restTime) {
   const {texture,head,model,kit,dots,print,palette}=actor
   const art={...tools(c),...palette,model,mesh:dots}
   const armArt=actor.sleeves?{...art,model:actor.sleeves}:art
@@ -139,6 +164,7 @@ function paintPose(c,actor,pose,id) {
   c.translate(pose.head.x,pose.head.y)
   c.rotate(pose.head.tilt)
   head(art,pose)
+  if(restTime)recoveryBead(c,model.avatar,pose.head.tilt,restTime)
   c.restore()
   for(const arm of pose.arms){
     if(id==='glasses' && arm.wrist.y<pose.head.y+185)paintArm(c,arm,pose,kit,armArt,true)
@@ -177,7 +203,7 @@ function coverLeo(c,cover) {
 export function animationArtist(paint,model) {
   const kit=kitFor(model)
   const profile=rigs[model.avatar]
-  const actor={model,kit,head:makeHead(paint,model,profile.neck),
+  const actor={model,kit,
     sleeves:kit.clubTop?{...model,suit:kit.clubTop==='tee'?2:3}:null,
     palette:materials(model),print:kit.clubTop?null:shirtPrint(kit),dots:screen()}
   let source
@@ -247,7 +273,16 @@ export function animationArtist(paint,model) {
       }
       c.drawImage(source,0,0)
     }else{
-      paintPose(c,actor,pose,id)
+      // Relax the smile on the four smiling portraits only. Cache the
+      // expression with the rig and keep the player's saved face intact.
+      const restingFace=resting&&id==='idle'&&model.avatar!==4
+      if(!actor.head||actor.restingFace!==restingFace){
+        const face=restingFace?{...model,face:{v:1,...model.face,
+          smile:Math.max(-5,(model.face?.smile??0)-5),fullness:Math.max(-5,(model.face?.fullness??0)-4)}}:model
+        actor.head=makeHead(paint,face,profile.neck)
+        actor.restingFace=restingFace
+      }
+      paintPose(c,actor,pose,id,resting&&id==='idle'?time:0)
       if(rig)joints(c,pose,scale/(width/(canvas.clientWidth||width)))
     }
     c.restore()

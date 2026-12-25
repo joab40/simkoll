@@ -52,16 +52,16 @@ export function FinishCredit({award,pool,motion}){
   </div>
 }
 
-export default function Finish({result,previous,person,event,pool}){
+export default function Finish({result,previous,person,event,pool,duelWin}){
   const {award,total,meetId}=result
   const meet=meetById(meetId)
   const delta=previous?previous.total-total:0
   const pb=!previous||delta>0
   const medal=award?.place<=3
   const [motion]=useState(()=>!window.matchMedia('(prefers-reduced-motion: reduce)').matches)
-  const celebrate=pb||medal
+  const celebrate=pb||medal||duelWin
   const title=award?.record?recordLevels[award.record].label:!previous?'Ditt första PB!':pb?'Nytt personbästa!':
-    medal?['Du vann!','Silver!','Brons!'][award.place-1]:delta===0?'Tangerat PB!':'I mål!'
+    medal?['Du vann!','Silver!','Brons!'][award.place-1]:duelWin?'Du vann duellen!':delta===0?'Tangerat PB!':'I mål!'
   return <section className="tw-finish" data-celebrate={celebrate} data-world={award?.record==='VR'}>
     {celebrate&&motion&&<div className="tw-confetti" aria-hidden="true">{Array.from({length:26},(_,i)=>
       <i key={i} style={{left:(i*37%100)+'%',animationDelay:(i*7%13)/13+'s'}}/>)}</div>}

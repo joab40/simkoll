@@ -328,12 +328,14 @@ function Meet({data,coach,player,level,getCalendar}){
   </>
 }
 
-function ClubWeek({coach,progress,openBook,onSharing,practice,player,level,initialTab,save,showGrowth,guard,code,group,profiles,offset,onRevoked,back,changeWeek,changeGroup}){
+function ClubWeek({coach,progress,openBook,openDuel,onSharing,practice,player,level,initialTab,save,showGrowth,guard,code,group,profiles,offset,onRevoked,back,changeWeek,changeGroup}){
   const [tab,setTab]=useState(initialTab||'relay')
   const [records,setRecords]=useState(null)
-  const [sharing,setSharing]=useState({live:false,testPb:false,practice:false})
+  const [sharing,setSharing]=useState({live:false,testPb:false,practice:false,duels:false})
   function visibility(){
     return <div className="lc-sharing">
+      <label><input type="checkbox" checked={!!sharing.duels} onChange={e=>setSharing({...sharing,duels:e.target.checked})}/>Låt simmarkompisar i gruppen utmana mina PB i spelet</label>
+      <small>Din tävlingsavatar kan simma mot andra även när du är offline. De ser ditt spel-PB, din start och dina mellantider från testlopp, KM eller Sverigetouren. Du förbrukar ingen energi. Stäng av för att stoppa nya dueller.</small>
       <label><input type="checkbox" checked={sharing.live} onChange={e=>setSharing({...sharing,live:e.target.checked})}/>Visa vilken spelvy jag har öppen för tränarna</label>
       <label><input type="checkbox" checked={sharing.testPb} onChange={e=>setSharing({...sharing,testPb:e.target.checked})}/>Visa även mina bästa testtider för tränarna</label>
       <label><input type="checkbox" checked={!!sharing.practice} onChange={e=>setSharing({...sharing,practice:e.target.checked})}/>Dela mina träningsresultat och kurvor i spelet med tränarna</label>
@@ -400,7 +402,7 @@ function ClubWeek({coach,progress,openBook,onSharing,practice,player,level,initi
       if(!coach&&!practice){
         onSharing?.(!!next.me,!!next.sharing?.live)
         if(next.sharing)setSharing(next.sharing)
-        else if(!next.me)setSharing({live:false,testPb:false,practice:false})
+        else if(!next.me)setSharing({live:false,testPb:false,practice:false,duels:false})
         if(action==='club-visibility')setNote('Din synlighet är sparad.')
       }
       if(!coach&&!next.me&&['roster','records'].includes(tab))setTab('relay')
@@ -457,6 +459,7 @@ function ClubWeek({coach,progress,openBook,onSharing,practice,player,level,initi
       {joined&&!coach&&<button type="button" disabled={busy} aria-pressed={tab==='series'} onClick={()=>chooseTab('series')}>Lagkappsserien</button>}
       <button type="button" disabled={busy} aria-pressed={tab==='heat'} onClick={()=>chooseTab('heat')}>{coach?'Simulera tävling':'Mina starter'}</button>
       {joined&&!coach&&<button type="button" disabled={busy} aria-pressed={tab==='km'} onClick={()=>chooseTab('km')}>KM</button>}
+      {joined&&!coach&&openDuel&&<button type="button" disabled={busy} onClick={()=>allowChange()&&openDuel()}>Kompisduell</button>}
       {openBook&&<button type="button" disabled={busy} onClick={()=>allowChange()&&openBook()}>Rekordboken</button>}
       {joined&&<button type="button" disabled={busy} aria-pressed={tab==='records'} onClick={()=>{
         if(tab!=='records'&&!allowChange())return
@@ -476,7 +479,7 @@ function ClubWeek({coach,progress,openBook,onSharing,practice,player,level,initi
     {data&&relay&&!joined&&<div className="lc-entry lc-join">
       <div>
         <h3>Simma med {data.group}</h3>
-        <p>Gruppen och tränarna ser din avatar, ditt smeknamn, din spelnivå och dina speltider i lagkapp, KM och på rekordlistan för Sverigetouren. Andra grupper ser rekordtiden utan ditt namn. Tränarna ser även XP, Gainz, mynt, energi och egenskaper. De kan ge spelmynt och energi eller justera egenskaper. Din träningsdagbok och enskilda testlopp är privata.</p>
+        <p>Gruppen och tränarna ser din avatar, ditt smeknamn, din spelnivå och dina speltider i lagkapp, KM och på rekordlistan för Sverigetouren. Andra grupper ser rekordtiden utan ditt namn. Tränarna ser även XP, Gainz, mynt, energi och egenskaper. De kan ge spelmynt och energi eller justera egenskaper. Din träningsdagbok är privat. Du väljer själv om du vill dela dina bästa testtider.</p>
         <p>I KM och Lagkappsserien visas din tävlingsstil. Andra grupper i samma KM ser tiderna utan ditt namn och din avatar. Tränare med tillgång till kalendern kan provsimma dina grenval. Du kan lämna Klubbrummet när du vill.</p>
         {visibility()}
       </div>

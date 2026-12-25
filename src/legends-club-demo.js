@@ -1,5 +1,5 @@
-import { initial,presets } from '../shared/legends-player.js'
-import { raceSkills } from '../shared/legends-km-engine.js'
+import { initial,presets,wearOutfit } from '../shared/legends-player.js'
+import { raceSkills,swimRace } from '../shared/legends-km-engine.js'
 import { clubSplit, newTeam, placement, relayClock, simulateRelay } from '../shared/legends-club.js'
 import { planningMonday } from '../shared/weekly-planning.js'
 
@@ -21,6 +21,15 @@ export function practiceRace(teams,event,people,me,week='demo'){
   const splits=simulateRelay(teams,event,people,week)
   if(me)delete splits[me]
   return {teams,event,splits,started:Object.keys(splits),published:true,revision:1,attempts:[]}
+}
+
+export function practiceDuels(player,event,pool){
+  const {people,me}=practiceClub(player)
+  return {joined:true,people:people.filter(p=>p.id!==me&&p.nickname!==player.nickname).map((p,i)=>{
+    const model=wearOutfit(p.model,1)
+    const score=swimRace(event,pool,[{...p,model}],()=>((i*3+2)%9)/9)
+    return {...p,model,total:score.total,score}
+  })}
 }
 
 export function playPractice(data,action,taps){

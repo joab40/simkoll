@@ -3,9 +3,14 @@ import { meetById } from '../../shared/legends-tour.js'
 import { raceFromHeat } from './race.js'
 import { trialIntro, trialScore } from '../../shared/legends-trials.js'
 
-export function trialHeat(event,pool,person,score,ghost){
+export function trialHeat(event,pool,person,score,ghost,opponent){
   const lane=({times,total,reactions,techniques,efforts},number,swimmer)=>({times,total,reactions,efforts,...(techniques&&{techniques}),lane:number,swimmers:[swimmer]})
   const lanes=[lane(score,4,person)]
+  if(opponent){
+    lanes.push(lane(opponent.score,5,opponent))
+    return {lanes,pool,event,laneCount:8,round:'Kompisduell',trial:true,duel:true,
+      ...(ghost&&{personal:lane(ghost,4,person)})}
+  }
   if(ghost)lanes.push({...lane(ghost,5,{...person,nickname:'Mitt PB'}),ghost:true})
   const meet=meetById(score.meetId)
   return {lanes,pool,event,laneCount:8,round:meet?'Final':score.km?'KM':'Testlopp',trial:true,...(meet&&{venue:meet.venue})}
@@ -38,11 +43,11 @@ export function trialClip(item,row,ghost,pool){
 
 // Keep the same swimmer objects bound to the scene and water. Update their
 // clocks only on input, so scrubbing the eventual replay needs no new score.
-export function trialRace(attempt,person){
+export function trialRace(attempt,person,opponent){
   const {pool,event,ghost,tour}=attempt
   const moves=Array(attempt.base.times.length).fill(null)
   let score=trialScore(attempt,moves)
-  const heat=trialHeat(event,pool,person,{...score,techniques:attempt.techniques},tour?null:ghost)
+  const heat=trialHeat(event,pool,person,{...score,techniques:attempt.techniques},tour?null:ghost,tour?null:opponent)
   if(tour){
     heat.round='Final'
     heat.venue=tour.venue

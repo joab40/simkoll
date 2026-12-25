@@ -1,4 +1,5 @@
 import snapshot from './record-snapshot.json' with {type:'json'}
+import { laneTrack } from './telemetry.js'
 import { levels,recordId,recordLevels,recordSlot,parseRecordTime,recordSplits,rowError } from '../../shared/legends-record-book.js'
 
 // The bundled snapshot is immutable. A revision only contains the club's edits.
@@ -63,12 +64,17 @@ export function relayBests(results,heat){
   return {bests,club}
 }
 
+export function duelLine(track){
+  return {id:'PB 5',label:'Kompisens PB',color:'#ff9b43',total:track.p.total,track}
+}
+
 export function referenceLines(race,tracks,focus,refs,category,changes){
-  const ghost=tracks.find(t=>t.p.ghost)
+  const ghost=race.personal?laneTrack(race.personal):tracks.find(t=>t.p.ghost)
   const total=ghost?.p.total??refs?.bests?.[focus.lane]??focus.best
   const local=race.relay?'Lagbästa':'Personbästa'
   return [
     {id:'PB',label:local,color:'#4dffa1',total,track:ghost,offset:race.clip?.offset},
+    ...(race.duel?[duelLine(tracks.find(t=>t.p.lane===5))]:[]),
     {id:'SPEL',label:race.relay?'Bästa synliga lagtid':'Spelrekord',color:'#67b4ff',total:refs?.club},
     ...levels.map(id=>recordLine(lookupRecord(race.code,category,id,changes),race.distance)??{id,...recordLevels[id]}),
   ]

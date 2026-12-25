@@ -5,6 +5,7 @@ import { stockholmDate } from './profile-auth.js'
 import { strokes,trainingPrice,trainStroke } from '../shared/legends-special.js'
 import { trainingView } from '../shared/legends-training.js'
 import { trainingContext } from './legends-training.js'
+import { duelOpponents } from './legends-duels.js'
 import { careerProgress } from '../src/legends-graphics/development.js'
 import { defaultTour, planTour, setTourGoal, tourView } from '../shared/legends-tour-season.js'
 import { confirmRace, settleRace } from '../shared/legends-competition.js'
@@ -38,7 +39,7 @@ export function fitTrialHistory(state){
   }
 }
 
-export async function legendsTrials(profileId,group,body,gameFilter,studio,retry=true){
+export async function legendsTrials(profileId,group,body,gameFilter,studio,invited,retry=true){
   const techniqueRevision=studio?.technique?.revision
   const config=studio?.tour?.value||defaultTour
   const today=stockholmDate()
@@ -46,10 +47,13 @@ export async function legendsTrials(profileId,group,body,gameFilter,studio,retry
   const {action}=body
   // Compute the swimmer and the conditional write from the same player snapshot.
   const startFields=action==='trial-start'?',model,revision,training_revision,training_state,training_since,balance_cutover':action==='trial-finish'?',training_revision,training_state,training_since,balance_cutover':''
-  const read=await supabaseRequest(path+'&select=club_key,trial_revision,trial_state'+startFields)
+  const duel=action==='trial-start'&&body.opponentId!==undefined
+  const fields=action==='trial-duels'?'club_key,club_group':'club_key,trial_revision,trial_state'+startFields+(duel?',club_group':'')
+  const read=await supabaseRequest(path+'&select='+fields)
   check(read.ok,'Kunde inte öppna Mina PB. Kontrollera SQL 192.',503)
   const [player]=await read.json()
   check(player)
+  if(action==='trial-duels')return duelOpponents(player,group,invited,body)
   const {trial_state:state,trial_revision:revision,club_key:key}=player
   const meets=async()=>combinedMeets(await competitions(key),state.tourBook)
   const tour=()=>tourView(state,today,config)
@@ -66,8 +70,9 @@ export async function legendsTrials(profileId,group,body,gameFilter,studio,retry
     extra={tour:tourView(next,today,config)}
   }else if(action==='trial-start'){
     check(body.avatarRevision===player.revision,'Avataren har ändrats. Öppna spelet igen.')
-    const [km,{development}]=await Promise.all([meets(),
-      trainingContext(profileId,group,player,{development:true,today,balances:!!body.price||!!body.meetId})])
+    const [km,{development},opponent]=await Promise.all([meets(),
+      trainingContext(profileId,group,player,{development:true,today,balances:!!body.price||!!body.meetId}),
+      duel?duelOpponents(player,group,invited,body):null])
     const progress=careerProgress(development.now)
     const active=beginTrial(body,player.model,progress,{tests:state.tests,km,ledger:state.ledger,plans:state.plans,tourLog:body.meetId?tour().log:undefined,tour:{today,config}},randomUUID(),Date.now())
     if(active.tour)confirmRace(active,body.tourEnergy,development.balances?.energy,lookupRecord,studio?.records?.value)
@@ -79,6 +84,10 @@ export async function legendsTrials(profileId,group,body,gameFilter,studio,retry
     next={...state,active}
     extra={active,km,build:progress.build,growth:progress.growth}
     guard='&revision=eq.'+player.revision+'&training_revision=eq.'+player.training_revision
+    if(opponent){
+      extra.opponent=opponent
+      guard+='&club_group=eq.'+encodeURIComponent(player.club_group)
+    }
   }else{
     check(state.active?.id===body.id&&state.active)
     const {price,event,tour:entry,pool}=state.active
@@ -114,7 +123,7 @@ export async function legendsTrials(profileId,group,body,gameFilter,studio,retry
   // A concurrent shop purchase can change training_revision while the
   // trial is still valid. Re-read once so a retry uses the latest wallet.
   if(!committed&&retry&&(extra.result?.award||state.active?.price))
-    return legendsTrials(profileId,group,body,gameFilter,studio,false)
+    return legendsTrials(profileId,group,body,gameFilter,studio,invited,false)
   check(committed)
   return {...extra,revision:revision+1}
 }

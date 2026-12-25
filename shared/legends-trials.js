@@ -57,7 +57,7 @@ export function competitionBook(meets,clubKey){
 // One trial response can include every event and its older PB opponents.
 // Share one copy of each movement profile across all its results.
 export function trialRows(data){
-  const rows=[data.active,data.result,...Object.values(data.tour?.log||{})]
+  const rows=[data.active,data.result,data.opponent?.score,...Object.values(data.tour?.log||{})]
   for(const book of [data.tests,data.km,data.book?.tests,data.book?.km]){
     for(const entry of Object.values(book||{}))rows.push(entry.best,...(entry.recent||[]))
   }

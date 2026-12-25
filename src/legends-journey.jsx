@@ -38,7 +38,7 @@ export function Journey({player,progress,go,trainingRules,Icon}){
         ['clock',bonus.length?'Veckobonus · '+bonus.map(id=>energySources[id].label+' +'+energy[id]).join(' · '):'Du kan spara energin till en annan dag.']]],
     ['Din egen väg','Vad vill du testa?',
       'Starter och korta lopp tränar farten. Distanspass hjälper dig hålla tempot hela vägen. Du kan ändra inriktning genom att träna annorlunda.',
-      [['trophy','Utmana ditt eget spel-PB. Dina riktiga tider hålls för sig.'],['team','I en lagkapp räknas alla fyra sträckorna.']]],
+      [['trophy','Utmana ditt eget spel-PB eller en kompis som delar sitt. Dina riktiga tider hålls för sig.'],['team','I en lagkapp räknas alla fyra sträckorna.']]],
   ]
   const [title,headline,description,items]=pages[step]
   const last=step===pages.length-1

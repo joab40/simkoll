@@ -15,7 +15,7 @@ const StudioContext=createContext(null)
 const standard={program:'base',amount:800}
 
 // Keep each swimmer's preview independent from the persisted wardrobe and career.
-export function Studio({accountId,visible,children,animated=false,gainz,development}){
+export function Studio({accountId,visible,children,animated=false,gainz,development,resting=false}){
   const [cover,setCover]=useState(!animated)
   const [paint]=useState(()=>novaArtist())
   const [playing,setPlaying]=useState(()=>!window.matchMedia('(prefers-reduced-motion: reduce)').matches)
@@ -26,7 +26,7 @@ export function Studio({accountId,visible,children,animated=false,gainz,developm
     const key=visible && demoPlayerKey(accountId)
     return novaBuild(key ? readDemoTraining(key+'-training')?.state?.gainz : {})
   },[accountId,visible])
-  return <StudioContext.Provider value={{trained,development,cover,setCover,paint,playing,setPlaying,visible,motion,setMotion,profiles,setProfiles,demo}}>
+  return <StudioContext.Provider value={{trained,development,cover,setCover,paint,playing,setPlaying,visible,motion,setMotion,profiles,setProfiles,demo,resting}}>
     {children}
   </StudioContext.Provider>
 }
@@ -108,7 +108,7 @@ export function StudioFigure({model,crop,animated=false,view=crop===face?'face':
 }
 
 function MovingFigure({model,view,studio}){
-  const {paint,playing,visible,profiles,demo,motion,trained}=studio
+  const {paint,playing,visible,profiles,demo,motion,trained,resting}=studio
   const preview=profiles[model.avatar]??standard
   const build=useMemo(()=>{
     if(preview.program==='demo')return demo
@@ -134,7 +134,7 @@ function MovingFigure({model,view,studio}){
       clock.action=action
       clock.time=team ? [.04,.21,.56,.73,.88][model.avatar] : running?0:clips[id].preview
     }
-    const draw=()=>actor?actor(canvas,{id,time:clock.time,build,view,growth}):paint(canvas,action.id,clock.time,{model,build,view})
+    const draw=()=>actor?actor(canvas,{id,time:clock.time,build,view,growth,resting}):paint(canvas,action.id,clock.time,{model,build,view})
     if(moving)canvas.dataset.art=actor?'illustrated-motion':'fallback'
     // Scale only the final stage. Keep the high-resolution character textures
     // and current pose when the player rotates the phone or changes the view.
@@ -151,10 +151,10 @@ function MovingFigure({model,view,studio}){
     draw()
     if(!running)return ()=>sizeObserver?.disconnect()
     let frame,then
-    const duration=clips[id].seconds*1000+(team?model.avatar*330:0)
+    const duration=clips[id].seconds*(resting?1800:1000)+(team?model.avatar*330:0)
     function tick(now){
       if(then===undefined)then=now
-      if(now-then>=(team?49:15)){
+      if(now-then>=(resting?55:team?49:15)){
         clock.time=(clock.time+Math.min(now-then,90)/duration)%1
         then=now
         draw()
@@ -168,6 +168,6 @@ function MovingFigure({model,view,studio}){
     })
     observer.observe(canvas)
     return ()=>{sizeObserver?.disconnect();observer.disconnect();cancelAnimationFrame(frame)}
-  },[action,id,build,model,paint,running,view,moving,actor,growth,width,height])
+  },[action,id,build,model,paint,running,view,moving,actor,growth,width,height,resting])
   return <canvas aria-hidden="true" ref={ref} width={width} height={height} data-motion={action.id}/>
 }

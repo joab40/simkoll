@@ -123,7 +123,8 @@ export function poseAt(id,time,build=baseBuild,model={avatar:1},resting=false) {
   // Recovery is the same rig at a lower resting height. Hold the blink
   // longer on exhale and incline the head towards the swimmer's front.
   const tired=resting && id==='idle'
-  const blink=tired ? .32+.68*ease(clamp(1-Math.abs(t-.82)/.12)) :
+  const exhale=tired?ease(clamp(1-Math.abs(t-.82)/.17)):0
+  const blink=tired ? .55+.45*exhale :
     Math.max(...clip.blinks.map(at=>ease(clamp(1-Math.abs(t-at)*clip.seconds/.095))))
   const shape=proportions(model)
   const parts=partScales(model)
@@ -139,14 +140,15 @@ export function poseAt(id,time,build=baseBuild,model={avatar:1},resting=false) {
   const onHead=model.goggles && (!collarGoggles(model) || model.position)
   const nudge=adjusting && onHead && t>.37 && t<.61 ? ease(clamp((t-.37)/.11))*ease(clamp((.61-t)/.12)) : 0
   const facing=model.avatar===1?-1:1
-  const offset=tired?{x:facing*(9-4*breath),y:24-14*breath}:{x:dx*near||0,y:0-rise-4*breath}
+  const offset=tired?{x:facing*(18-6*breath),y:34-18*breath}:{x:dx*near||0,y:0-rise-4*breath}
   const chest={x:rig.chest[0]+offset.x,y:rig.chest[1]+offset.y}
   const stretch=both ? ease(clamp((upper-140)/53)) : 0
   // Rotate around the top of the neck, not around the centre of the face.
   const head={x:rig.neck[0]+offset.x+stretch*7,y:rig.neck[1]+offset.y-3*breath+stretch*13,tilt:angle*rad*near||0}
   if(tired){
-    head.tilt=facing*(13-5*breath)*rad
-    head.y+=6
+    const bow=model.avatar===4?23:13
+    head.tilt=facing*(bow-4*breath+4*exhale)*rad
+    head.y+=8+4*exhale
   }
   const [l1,l2]=rig.lengths
   function arm(side) {
@@ -161,7 +163,7 @@ export function poseAt(id,time,build=baseBuild,model={avatar:1},resting=false) {
     const [hx,hy,restPalm]=rig.hands[index]
     const hanging=tired||restPalm===undefined
     // Relaxed wrists move with the rib cage. Hands on hips stay anchored.
-    const rx=tired?shoulder.x+side*(42+14*width):hx+(hanging ? offset.x*.7+side*width*14 : side*(parts.belly-1)*70)
+    const rx=tired?shoulder.x+side*(29+14*width+6*breath)-offset.x*.6:hx+(hanging ? offset.x*.7+side*width*14 : side*(parts.belly-1)*70)
     const ry=tired?shoulder.y+l1+l2:hy+(hanging ? offset.y : 0)
     const [start,finish]=hanging ?
       [Math.atan2(side*(rx-shoulder.x),ry-shoulder.y)+.055,Math.atan2(side*(rx-shoulder.x),ry-shoulder.y)-.055] :

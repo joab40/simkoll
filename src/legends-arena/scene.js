@@ -184,7 +184,6 @@ function laneActor(scene,p,pool,mobile){
 
 export function buildScene(canvas,onChange,race,markers,guides){
   const {swimmers}=race
-  const ghostIndex=swimmers.findIndex(p=>p.ghost)
   const mobile=mobileArena()
   const resolution=arenaResolution(mobile,race.review)
   const renderer=new T.WebGLRenderer({canvas,alpha:false,antialias:false,powerPreference:'high-performance'})
@@ -239,7 +238,7 @@ export function buildScene(canvas,onChange,race,markers,guides){
       actors.forEach((draw,i)=>draw(times[i],height,poses[i],frustum))
       rigging(camera)
       water.render(renderer,scene,camera,time,poses)
-      guides?.current?.(camera,time,view,poses[ghostIndex])
+      guides?.current?.(camera,time,view,poses)
       markers.forEach((el,i)=>{
         if(!el)return
         el.hidden=!show

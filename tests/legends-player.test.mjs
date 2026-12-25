@@ -98,6 +98,7 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
   const {planningMonday}=await import('../shared/weekly-planning.js')
   const today=stockholmDate(),monday=planningMonday(today)
   const rows=new Map(), audits=[]
+  const peers=[],duelMeets=[]
   t.mock.method(globalThis,'fetch',async(resource,options={})=>{
     const url=new URL(resource)
     const table=url.pathname.split('/').at(-1)
@@ -159,6 +160,12 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
       return Response.json([{start_date:monday,active:true,target_sessions_per_week:4,strength_sessions_per_week:3,dryland_sessions_per_week:2}])
     }
     if(table==='swim_legends_championships'){
+      if(url.searchParams.has('events')){
+        assert.equal(url.searchParams.get('pool'),'eq.25')
+        assert.equal(url.searchParams.get('group_ids'),'ov.{junior}')
+        assert.equal(url.searchParams.get('events'),'cs.[{"distance":50,"stroke":"freestyle"}]')
+        return Response.json(duelMeets)
+      }
       const owner=rows.get(profile).club_key
       assert.equal(url.searchParams.get('heats'),'cs.'+JSON.stringify([{done:true,entries:[{id:owner}]}]))
       const entry={id:owner,total:3150,times:[1530,1620],reactions:[83]}
@@ -166,6 +173,19 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
         heats:[{event:0,done:true,entries:[{...entry,id:'another-swimmer'},entry]}]}])
     }
     assert.equal(table,'swim_legends_players')
+    if(url.searchParams.has('club_duels')){
+      assert.equal(url.searchParams.get('club_group'),'eq.junior')
+      assert.equal(url.searchParams.get('club_duels'),'eq.true')
+      assert.equal(url.searchParams.get('profiles.active'),'eq.true')
+      assert.equal(url.searchParams.get('profiles.approval_status'),'eq.approved')
+      assert.equal(url.searchParams.get('profiles.is_test_profile'),'eq.false')
+      assert.equal(url.searchParams.get('profiles.terms_accepted_at'),'not.is.null')
+      const projection=url.searchParams.get('select')
+      assert.ok(projection.includes('test:trial_state->tests->"25-50-freestyle"->best'))
+      assert.ok(projection.includes('tour:trial_state->tourBook->"25-50-freestyle"->best'))
+      assert.doesNotMatch(projection,/training_state|recent|ledger/)
+      return Response.json(peers)
+    }
     accesses++
     if(!options.method||options.method==='GET')playerReads.push(url.searchParams.get('select'))
     if(unavailable)return Response.json({code:'42P01'},{status:404})
@@ -204,6 +224,7 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
           assert.equal(url.searchParams.get('club_key'),'eq.'+current.club_key)
           if(url.searchParams.get('trial_revision')!=='eq.'+current.trial_revision)return Response.json([])
           if(data.trial_state.active){
+            if(peers.length)assert.equal(url.searchParams.get('club_group'),'eq.'+current.club_group)
             assert.equal(url.searchParams.get('training_revision'),'eq.'+current.training_revision)
             assert.equal(url.searchParams.get('revision'),'eq.'+current.revision)
           }
@@ -347,6 +368,62 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
     assert.deepEqual(rows.get(a).training_state,account.training_state)
     assert.equal(rows.get(a).training_revision,account.training_revision)
     assert.equal(rows.get(a).revision,account.revision)
+  })
+  await t.test('a duel authorizes the opponent twice, shares one game clock and only saves the challenger',async()=>{
+    const old=structuredClone(rows.get(a))
+    const list={action:'trial-duels',pool:25,stroke:'freestyle',distance:50}
+    const id=crypto.randomUUID()
+    const race=total=>({times:[1450,total-1450],reactions:[71],total})
+    const peer={club_group:'junior',club_key:id,profile_id:b,club_duels:true,profiles:{training_group:'Junior'},
+      model:{...saveOutfit({...initial,...presets[4],cap:3},1),cap:5},nickname:'David',
+      club_stats:{level:9,skills:{power:93}},test:{...race(2980),moves:[10,99],award:{coins:999},ghost:race(3250)},
+      tour:race(3030)}
+    try{
+      assert.deepEqual((await call(list)).data,{joined:false,people:[]})
+      rows.get(a).club_group='junior'
+      assert.equal((await call({...list,pool:40})).code,400)
+      assert.equal((await call({...list,relay:true})).code,400)
+      peers.push(peer,...[{club_duels:false},{club_group:'other'},{profiles:{training_group:'Senior'}},
+        {profile_id:crypto.randomUUID()},{club_key:old.club_key},{test:null,tour:null}].map(changes=>
+          ({...peer,club_key:crypto.randomUUID(),...changes})))
+      const {people}= (await call(list)).data
+      assert.equal(people.length,1)
+      assert.equal(people[0].id,id)
+      assert.equal(people[0].model.cap,3)
+      assert.equal(people[0].total,2980)
+      assert.doesNotMatch(JSON.stringify(people),/profile_id|outfits|moves|times|reactions|coins|skills|ghost/)
+      peer.tour=race(2920)
+      assert.equal((await call(list)).data.people[0].total,2920)
+      duelMeets.push({pool:25,status:'finished',meet_date:today,events:[list],
+        heats:[{event:0,done:true,entries:[{...race(2840),id}]}]})
+      assert.equal((await call(list)).data.people[0].total,2840)
+      const start={...list,action:'trial-start',avatarRevision:old.revision,revision:old.trial_revision,
+        opponentId:id,opponentTotal:2840,opponent:{score:race(100)}}
+      assert.equal((await call({...start,opponentId:old.club_key})).code,400)
+      assert.equal((await call({...start,opponentId:'bad&filter'})).code,400)
+      assert.equal((await call({...start,opponentId:crypto.randomUUID()})).code,409)
+      assert.equal((await call({...start,opponentTotal:2980})).code,409)
+      peer.club_duels=false
+      assert.equal((await call(start)).code,409)
+      peer.club_duels=true
+      assert.equal(rows.get(a).trial_revision,old.trial_revision)
+      const response=await call(start)
+      assert.equal(response.code,200)
+      const {opponent,active,revision}=response.data
+      assert.deepEqual(opponent.score,race(2840))
+      assert.notEqual(active.ghost.total,2840)
+      assert.doesNotMatch(JSON.stringify(rows.get(a).trial_state),new RegExp(id+'|David|opponent'))
+      rows.get(a).trial_state.active.started-=60000
+      const result=await call({action:'trial-finish',revision,id:active.id,moves:[140,0],opponent})
+      assert.equal(result.code,200)
+      assert.equal(result.data.result.total,active.base.total-19)
+      assert.deepEqual(result.data.result.ghost,active.ghost)
+      assert.deepEqual(rows.get(a).training_state,old.training_state)
+      assert.doesNotMatch(JSON.stringify(rows.get(a).trial_state),new RegExp(id+'|David|opponent'))
+    }finally{
+      peers.length=duelMeets.length=0
+      rows.set(a,old)
+    }
   })
   await t.test('optional trial and solo training apply the agreed price once with their results',async()=>{
     const old=structuredClone(rows.get(a))

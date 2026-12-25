@@ -32,6 +32,9 @@ test('recovery relaxes both arms and lowers the shoulders on every rig without c
       const normal=poseAt('idle',time,build,model)
       const pose=sample(time)
       assert.ok(pose.head.y>normal.head.y)
+      assert.ok(pose.blink>=.55)
+      assert.ok(Math.abs(pose.head.tilt)>.14)
+      assert.deepEqual(poseAt('wave',time,build,model,true),poseAt('wave',time,build,model))
       for(const [i,arm] of pose.arms.entries()){
         assert.ok(arm.shoulder.y>normal.arms[i].shoulder.y)
         assert.equal(arm.relax,1)
