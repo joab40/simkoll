@@ -44,7 +44,7 @@ export const legendsTrainingFaq = [
   },
   {
     question: 'Vad ser tränaren i tränarmonitorn?',
-    answer: 'När du går med i Klubbrummet kan tränarna se din avatar, specialitet, nivå, XP, energi, spelmynt och dina tävlings-PB. Under Min synlighet i klubben kan du välja om tränaren också får se din aktuella spelvy och bästa testtider. Båda valen är avstängda från början. Du kan ändra dig när du vill.',
+    answer: 'När du går med i Klubbrummet kan tränarna se din avatar, specialitet, nivå, XP, energi, spelmynt och dina tävlings-PB. Under Min synlighet i klubben kan du välja om tränaren också får se din aktuella spelvy och bästa testtider. Du kan även dela dina träningsresultat och kurvor i spelet. Alla tre valen är avstängda från början. Du kan ändra dig när du vill.',
   },
   {
     question: 'Hur fungerar spelmynt (coins)?',

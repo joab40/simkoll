@@ -528,6 +528,18 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
     granted=true
     const original=structuredClone(row)
     const priv=await card(null,assistant,{pb:'true'})
+    assert.equal((await card(null,assistant,{practice:'true'})).code,403)
+    row.club_practice=true
+    row.training_state.practice={series:{reaction:{recent:[[1800000000,221,'launch','secret']],count:1,best:221},hidden:{best:10}},receipts:['secret']}
+    const practice=await card(null,assistant,{practice:'true'})
+    assert.deepEqual(practice.data.practice.results,{reaction:{recent:[[1800000000,221,'launch']],count:1,best:221}})
+    assert.equal(practice.data.tests,undefined)
+    assert.doesNotMatch(JSON.stringify(practice.data),/secret|training_state|receipts|card|hidden|gameId/)
+    assert.equal((await card(null,assistant,{practice:'true',member:b})).code,403)
+    assert.equal((await card(null,assistant)).data.practice,undefined)
+    assert.equal((await card(null,'swim',{practice:'true'})).code,403)
+    delete row.club_practice
+    assert.equal((await card(null,assistant,{practice:'true'})).code,403)
     assert.deepEqual(priv.data.tests,[])
     row.club_test_pb=true
     row.trial_state.tests={'25-100-medley':{best:{total:6400,date:'2027-01-18',moves:[189,90,20,88]},recent:[]}}

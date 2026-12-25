@@ -1,3 +1,4 @@
+import { practiceView, practiceWeek, practiceWindow } from '../shared/legends-practice.js'
 import { isDeepStrictEqual } from 'node:util'
 import { careerProgress } from '../src/legends-graphics/development.js'
 import { raceSkills } from '../shared/legends-km-engine.js'
@@ -13,6 +14,20 @@ function check(ok,message='Spelet har ändrats. Hämta spelarkortet igen.',statu
   if(!ok)throw Object.assign(new Error(message),{status})
 }
 
+// Whitelist the measurements, never return unfiltered state, receipt IDs or replays.
+export function sharedPractice(state, week = practiceWeek()){
+  const results = {}
+  for(const [key, {recent,count,best}] of Object.entries(practiceView(state))){
+    if(!Number.isSafeInteger(best)||!Number.isSafeInteger(count)||!Array.isArray(recent))continue
+    const points = recent.slice(0,practiceWindow).filter(p=>Array.isArray(p)&&Number.isSafeInteger(p[0])&&Number.isSafeInteger(p[1]))
+      .map(([time,value,source])=>key==='reaction'&&['launch','fifteen'].includes(source)?[time,value,source]:[time,value])
+    results[key]={best,count,recent:points}
+  }
+  const saved=state.practice?.weekly
+  const total=key=>saved?.week===week&&Number.isSafeInteger(saved[key])?saved[key]:0
+  return {results,week,attempts:total('attempts'),bests:total('bests')}
+}
+
 // Only a single, opted-in club member may be inspected. Never expose the
 // diary, weekly goals, Min nivå, shop history, game ID or private test races.
 export async function coachPlayerCard(request,profileId,group,member,coachAccountId,trainingGroup){
@@ -22,6 +37,15 @@ export async function coachPlayerCard(request,profileId,group,member,coachAccoun
   if(editing)check(action==='adjust-player'&&confirmed===true&&snapshot?.member===member&&snapshot?.profileId===profileId,
     'Granska och bekräfta rätt spelare.',400)
   const path='swim_legends_players?profile_id=eq.'+profileId+'&club_group=eq.'+group+'&club_key=eq.'+member
+  // A single scoped read checks membership and consent at the same instant.
+  // The trend view does not need a diary lookup or a balance calculation.
+  if(!editing&&request.query.practice==='true'){
+    const response=await supabaseRequest(path+'&club_practice=eq.true&select=club_key,club_group,club_practice,practice:training_state->practice,bests:training_state->bests')
+    check(response.ok,'Kunde inte läsa delade träningsresultat.',503)
+    const [row]=await response.json()
+    check(row?.club_key===member&&row.club_group===group&&row.club_practice===true,'Träningsresultaten delas inte.',403)
+    return {member,profileId,group,practice:sharedPractice(row)}
+  }
   const read=await supabaseRequest(path+'&select=club_key,club_group,club_stats,model,revision,nickname,training_revision,training_state,training_since,balance_cutover')
   check(read.ok,'Kunde inte hämta spelarkortet.',503)
   const [player]=await read.json()

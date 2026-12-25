@@ -1,3 +1,4 @@
+import { handleCoachInvitations, temporaryLogin } from '../server/coach-invitations.js'
 import { assignedNavigation, personalNavigation } from '../shared/coach-navigation.js'
 import { UNASSIGNED } from '../shared/coach-group-filter.js'
 import { getRole, isDatabaseConfigured, sendJson, supabaseRequest } from '../server/supabase.js'
@@ -17,6 +18,7 @@ export default async function handler(request, response) {
   if (!isDatabaseConfigured()) return sendJson(response, 503, { error: 'Databasen är inte konfigurerad.' })
 
   const action = request.body?.action
+  if (await handleCoachInvitations(request, response)) return
   if (await handleCoachRecovery(request, response)) return
   if (action === 'restore') {
     const coachToken = getCookie(request, 'simkoll_coach_session')
@@ -55,11 +57,17 @@ export default async function handler(request, response) {
 
   if (action === 'coach-login') {
     const account = await findCoach(request.body?.email || '')
+    if (account?.status === 'invited') return temporaryLogin(request, response, account)
     if (!account || account.status !== 'active' || !(await verifyCoachPassword(request.body?.password || '', account.password_salt, account.password_hash))) {
       await writeAuditLog(request, { eventType: 'coach_login', role: 'coach', status: 'failure', details: { login: 'personal-account', email: String(request.body?.email || '').slice(0, 120) } })
       return sendJson(response, 401, { error: 'E-post eller lösenord stämmer inte.' })
     }
-    await writeAuditLog(request, { eventType: 'coach_login', role: 'coach', profileId: null, details: { login: 'personal-account', actorEmail: account.email, actorName: account.display_name, role: account.role } })
+    try {
+      await supabaseRequest('coach_accounts?id=eq.' + encodeURIComponent(account.id) + '&status=eq.active', {
+        method: 'PATCH', body: JSON.stringify({ last_login_at: new Date().toISOString() }),
+      })
+    } catch { /* Last login is informational. */ }
+    await writeAuditLog(request, { eventType: 'coach_login', role: 'coach', profileId: null, details: { targetAccountId: account.id, login: 'personal-account', actorEmail: account.email, actorName: account.display_name, role: account.role } })
     const days = await getSessionDays('coach')
     const token = createCoachToken(account, days * 86400)
     setCookie(response, 'simkoll_coach_session', token, request.body?.remember === false ? undefined : days * 86400)
@@ -93,7 +101,7 @@ export default async function handler(request, response) {
     return sendJson(response, 200, { saved: true })
   }
   const profileFields = 'id,email,display_name,role,status,managed_groups,personal_settings_enabled,personal_settings,linked_profile_id,navigation_assignment'
-  const listFields = 'id,email,display_name,role,status,view_category,created_at,approved_at,last_login_at,navigation_assignment'
+  const listFields = 'id,email,display_name,role,status,view_category,created_at,approved_at,last_login_at,navigation_assignment,invite_mode,invite_until'
   const navigationError = () => sendJson(response, 503, { error: 'Kunde inte läsa eller spara menyvalen. Kontrollera att SQL 172 är körd och försök igen.' })
   if (action === 'coach-list' && actor?.role === 'head_coach') {
     const result = await supabaseRequest('coach_accounts?role=eq.coach&select=id,display_name,role,status,navigation_assignment&order=display_name.asc&limit=200')
@@ -225,19 +233,23 @@ export default async function handler(request, response) {
     if (action === 'coach-approve') {
       const status = request.body.approved === false ? 'suspended' : 'active'
       if (accountId === actor.sub && status === 'suspended') return sendJson(response, 400, { error: 'Du kan inte stänga av ditt eget superadmin-konto.' })
-      const result = await supabaseRequest(`coach_accounts?id=eq.${encodeURIComponent(accountId)}&select=${listFields}`, { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ status, approved_at: status === 'active' ? new Date().toISOString() : null }) })
+      const result = await supabaseRequest(`coach_accounts?id=eq.${encodeURIComponent(accountId)}&status=neq.invited&select=${listFields}`, { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ status, approved_at: status === 'active' ? new Date().toISOString() : null }) })
       if (!result.ok) throw new Error(`Coach approval failed: ${result.status}`)
+      const [account] = await result.json()
+      if (!account) return sendJson(response, 409, { error: 'Kontot saknas eller väntar på aktivering via inbjudan.' })
       await writeAuditLog(request, { eventType: 'coach_account_access_change', role: 'coach', details: { actorName: actor.name, targetAccountId: accountId, status } })
-      return sendJson(response, 200, { account: (await result.json())[0] })
+      return sendJson(response, 200, { account })
     }
     const requestedRole = String(request.body.role || '')
     const role = ['coach', 'head_coach', 'superadmin'].includes(requestedRole) ? requestedRole : 'coach'
     if (accountId === actor.sub && role !== 'superadmin') return sendJson(response, 400, { error: 'Du kan inte ta bort superadmin-behörigheten från ditt eget konto.' })
     const status = request.body.approved === true ? 'active' : undefined
-    const result = await supabaseRequest(`coach_accounts?id=eq.${encodeURIComponent(accountId)}&select=${listFields}`, { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ role, ...(status ? { status, approved_at: new Date().toISOString() } : {}) }) })
+    const result = await supabaseRequest(`coach_accounts?id=eq.${encodeURIComponent(accountId)}&status=neq.invited&select=${listFields}`, { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ role, ...(status ? { status, approved_at: new Date().toISOString() } : {}) }) })
     if (!result.ok) throw new Error(`Coach role update failed: ${result.status}`)
+    const [account] = await result.json()
+    if (!account) return sendJson(response, 409, { error: 'Kontot saknas eller väntar på aktivering via inbjudan.' })
     await writeAuditLog(request, { eventType: 'coach_account_role_change', role: 'coach', details: { actorName: actor.name, targetAccountId: accountId, role } })
-    return sendJson(response, 200, { account: (await result.json())[0] })
+    return sendJson(response, 200, { account })
   }
 
   const role = getRole(String(request.body?.code || ''))

@@ -42,7 +42,7 @@ export function CoachAccountManagement({ code, currentAccountId, superadmin, gro
   }
   const changeStatus = (account) => { const activating = account.status !== 'active'; if (!activating && !confirmDestructive(`Tränarkontot för ${account.display_name} stängs av och kan inte logga in.`, 'STÄNG AV')) return; return update(account.id, { approved: activating }) }
   const changeRole = (account, role) => update(account.id, { role })
-  return <CoachAccountList groups={groups} accounts={accounts} code={code} superadmin={superadmin} ownAccountId={ownAccountId}
+  return <CoachAccountList reload={() => { setMessage(''); load() }} groups={groups} accounts={accounts} code={code} superadmin={superadmin} ownAccountId={ownAccountId}
     roleLabel={coachRoleLabel} loading={loading} message={message} savingCategories={savingCategories}
     changeCategory={changeCategory} changeStatus={changeStatus} changeRole={changeRole} reject={reject}
     onAssigned={saved => {

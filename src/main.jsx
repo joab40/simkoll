@@ -6,7 +6,7 @@ import { infoImageCache } from './info-image-cache.js'
 import Assistant from './assistant.jsx'
 import { PainCheck } from './pain-check.jsx'
 import React, { useState, useRef, useEffect, useCallback, useMemo, useLayoutEffect } from 'react'
-import CoachPasswordReset, { coachResetRoute } from './coach-password-reset.jsx'
+import CoachPasswordReset, { CoachTerms, coachResetRoute } from './coach-password-reset.jsx'
 import RewardLevelCard from './reward-level-card.jsx'
 import FeedbackInbox, { useFeedbackCount, FeedbackBadge, FeedbackSection } from './app-feedback-dialog.jsx'
 import { useFlightRecordAccess, FlightRecordHomeCard, FlightRecordProfileSetting } from './flight-record-access.jsx'
@@ -444,7 +444,7 @@ function App() {
     return () => { active = false; stop() }
   }, [auth, profile?.id, talksEnabled])
 
-  if (resetRoute.active) return <CoachPasswordReset token={resetRoute.token} />
+  if (resetRoute.active) return <CoachPasswordReset token={resetRoute.token} invite={resetRoute.invite} />
   if (checkingSession) return null
   if (!auth) return <Login onLogin={async (nextAuth) => {
     setAuth(nextAuth)
@@ -680,6 +680,7 @@ function Login({ onLogin }) {
   const [rememberCoachEmail, setRememberCoachEmail] = useState(true)
   const [rememberCoachSession, setRememberCoachSession] = useState(false)
   const [rememberGroupCode, setRememberGroupCode] = useState(true)
+  const [activation, setActivation] = useState(null)
   const [acceptedCoachTerms, setAcceptedCoachTerms] = useState(false)
   const [bootstrapToken, setBootstrapToken] = useState('')
   const [displayName, setDisplayName] = useState('')
@@ -710,6 +711,11 @@ function Login({ onLogin }) {
         const data = await result.json()
         if (!result.ok) throw new Error(data.error)
         if (coachMode === 'register') { setInfo('Ansökan är skickad. En superadmin behöver godkänna kontot innan du kan logga in.'); setCoachMode('login'); return }
+        if (data.activationRequired) {
+          setActivation({ email, temporaryPassword: password })
+          setPassword('')
+          return
+        }
         await onLogin({ role: data.role, accountRole: data.accountRole, code: data.code, displayName: data.displayName })
         return
       }
@@ -728,6 +734,7 @@ function Login({ onLogin }) {
     }
   }
 
+  if (activation) return <CoachPasswordReset invite {...activation} />
   return (
     <main className="login-page">
       <div className="watermark">SIMKOLL</div>
@@ -744,7 +751,7 @@ function Login({ onLogin }) {
             <label htmlFor="coach-email">E-post</label><input id="coach-email" type="email" autoComplete="username" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="namn@klubb.se" />
             {coachMode !== 'forgot' && <><label htmlFor="coach-password">Lösenord</label><input id="coach-password" type="password" autoComplete="current-password" required minLength="10" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Minst 10 tecken" /></>}
             {coachMode === 'login' && <><label className="remember-login"><input type="checkbox" checked={rememberCoachEmail} onChange={(event) => setRememberCoachEmail(event.target.checked)} /> Kom ihåg e-post på den här enheten</label><label className="remember-login"><input type="checkbox" checked={rememberCoachSession} onChange={(event) => setRememberCoachSession(event.target.checked)} /> Håll mig inloggad på den här enheten</label></>}
-            {(coachMode === 'bootstrap' || coachMode === 'register') && <><label htmlFor="coach-name">Namn</label><input id="coach-name" required value={displayName} onChange={(event) => setDisplayName(event.target.value)} placeholder="För- och efternamn" />{coachMode === 'bootstrap' && <><label htmlFor="bootstrap-token">Bootstrap-token</label><input id="bootstrap-token" type="password" required value={bootstrapToken} onChange={(event) => setBootstrapToken(event.target.value)} placeholder="Från Vercel" /></>}<details className="login-terms"><summary>Visa tränarvillkoren</summary><p>Kontot får bara användas i klubbens tränaruppdrag. Hantera simmarinformation konfidentiellt, skriv inte diagnoser eller personnummer i fritext, och dela inte uppgifter eller exporter med obehöriga. AI-svar ska alltid kontrolleras och får inte användas som automatiska beslut.</p></details><label className="remember-login"><input type="checkbox" checked={acceptedCoachTerms} onChange={(event) => setAcceptedCoachTerms(event.target.checked)} /> Jag har läst och godkänner tränarvillkoren.</label></>}
+            {(coachMode === 'bootstrap' || coachMode === 'register') && <><label htmlFor="coach-name">Namn</label><input id="coach-name" required value={displayName} onChange={(event) => setDisplayName(event.target.value)} placeholder="För- och efternamn" />{coachMode === 'bootstrap' && <><label htmlFor="bootstrap-token">Bootstrap-token</label><input id="bootstrap-token" type="password" required value={bootstrapToken} onChange={(event) => setBootstrapToken(event.target.value)} placeholder="Från Vercel" /></>}<CoachTerms acceptedCoachTerms={acceptedCoachTerms} setAcceptedCoachTerms={setAcceptedCoachTerms} /></>}
             <button className="primary-button login-submit" type="submit" disabled={loading}>{loading ? 'Arbetar…' : coachMode === 'bootstrap' ? 'Skapa superadmin' : coachMode === 'register' ? 'Skicka ansökan' : coachMode === 'forgot' ? 'Skicka återställningslänk' : 'Logga in som tränare'}</button>
             {coachMode === 'login' && <button type="button" className="text-button" onClick={() => { setCoachMode('forgot'); setPassword(''); setError(''); setInfo('') }}>Glömt lösenord?</button>}
             <button type="button" className="text-button" onClick={() => { setCoachMode((value) => value === 'login' ? 'register' : value === 'register' ? (bootstrapAvailable ? 'bootstrap' : 'login') : 'login'); setError(''); setInfo('') }}>{coachMode === 'login' ? 'Ansök om tränarkonto' : coachMode === 'register' && bootstrapAvailable ? 'Skapa första superadmin' : 'Tillbaka till tränarinloggning'}</button>

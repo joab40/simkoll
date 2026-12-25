@@ -102,3 +102,35 @@ test('A full set of 11 series is bounded inside training_state, including old be
   const jsonb=JSON.stringify(state).replaceAll(',',', ').replaceAll(':',': ')
   assert.ok(Buffer.byteLength(jsonb)<8192)
 })
+
+test('Stockholm practice weeks count attempts once, preserve the curve and exclude first results', async()=>{
+  const {practiceWeek}=await import('../shared/legends-practice.js')
+  const sunday=Date.parse('2027-01-03T22:59:59Z'), monday=sunday+1000
+  assert.equal(practiceWeek(sunday),'2026-12-28')
+  assert.equal(practiceWeek(monday),'2027-01-04')
+  assert.equal(practiceWeek(Date.parse('2027-06-06T22:00:00Z')),'2027-06-07')
+  const state={}
+  const drill=(now,n)=>{state.practice=recordDrill(state,'fifteen',{value:800-n,launch:{reaction:250-n}},now)}
+  drill(sunday,0)
+  assert.deepEqual(state.practice.weekly,{week:'2026-12-28',attempts:1,bests:0})
+  for(let n=1;n<25;n++)drill(monday+n*10000,n)
+  assert.deepEqual(state.practice.weekly,{week:'2027-01-04',attempts:24,bests:24})
+  assert.equal(state.practice.series.reaction.count,25)
+  const attempt={id:randomUUID(),marker:.5,stroke:'freestyle',calm:false}
+  state.practice=recordSprint(state,attempt,'freestyle',monday+360000)
+  state.practice=recordSprint(state,attempt,'freestyle',monday+360000)
+  assert.deepEqual(state.practice.weekly,{week:'2027-01-04',attempts:25,bests:24})
+})
+
+test('Coach trends use disjoint personal series, with a neutral 1% band and no cross-swimmer ranking',async()=>{
+  const {practiceTrend,groupProgress}=await import('../shared/legends-monitor-practice.js')
+  const series=n=>({recent:[n,n,n,n,n,98,99,100,101,102].map(v=>[0,v])})
+  assert.equal(practiceTrend('glide',series(102)).status,'up')
+  assert.equal(practiceTrend('reaction',series(102)).status,'review')
+  assert.equal(practiceTrend('reaction',series(101)).status,'steady')
+  assert.equal(practiceTrend('reaction',series(99)).tighter,true)
+  assert.equal(practiceTrend('reaction',{recent:series(98).recent.slice(0,9)}).status,'waiting')
+  assert.deepEqual(groupProgress([{attempts:4,bests:1,results:{reaction:series(90),glide:series(110)}},
+    {attempts:0,bests:0,results:{}},{attempts:1,bests:0,results:{fifteen:series(101)}}]),
+    {shared:3,active:2,attempts:5,bests:1,improved:1,comparable:2})
+})

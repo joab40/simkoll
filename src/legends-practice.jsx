@@ -1,4 +1,5 @@
 import React, { useEffect, useId, useRef, useState } from 'react'
+import { practiceTrend } from '../shared/legends-monitor-practice.js'
 import { drills } from '../shared/legends-academy.js'
 import { strokeName } from '../shared/legends-player.js'
 import { practiceStats, practiceView, practiceWindow, sprintKey, sprintStrokes } from '../shared/legends-practice.js'
@@ -17,7 +18,7 @@ const metrics = {
 }
 
 const unit = metric => metric === 'glide' ? 'm' : 's'
-function value(metric, n, suffix = true) {
+export function value(metric, n, suffix = true) {
   if (n == null) return '–'
   const digits = metric === 'reaction' ? 3 : 2
   return (Math.round(n) / 10**digits).toFixed(digits).replace('.', ',') + (suffix ? ' ' + unit(metric) : '')
@@ -55,21 +56,34 @@ function feedback(metric, n, {change, delta}) {
   return 'Varje försök räknas. Följ snittet för att se hur det går över flera försök.'
 }
 
-function Trend({metric, stats, n, train}) {
+function coachFeedback(metric,series){
+  const {change,tighter,status} = practiceTrend(metric,series)
+  if(change==null)return 'Samla tio försök med samma förutsättningar för att jämföra två snitt.'
+  const unit = metric==='glide' ? (change>0?'längre':'kortare') : (change>0?'snabbare':'långsammare')
+  const delta = change===0 ? 'Samma snitt i båda serierna.' : value(metric,Math.abs(change))+' '+unit+' i snitt.'
+  if(tighter)return delta+' De senaste fem försöken ligger tätare. Fråga vad som hjälpte simmaren att hitta jämnheten.'
+  if(status==='up')return delta+' Be simmaren berätta vad som fungerade bra.'
+  if(status==='review')return delta+' Fråga hur det kändes och följ upp efter nästa serie.'
+  return delta+' Jämn nivå. Prata om vilken detalj simmaren vill prova härnäst.'
+}
+
+function Trend({metric, stats, n, train, series}) {
   const {average, previous, change} = stats
   const remaining = (n < 5 ? 5 : 10) - n
   return <aside className="pr-trend">
-    <div className="pb-eyebrow">Din utveckling</div>
+    <div className="pb-eyebrow">{train?'Din utveckling':'Tränarens underlag'}</div>
     <div className="pr-averages">
       <div>Senaste 5<strong>{value(metric,average)}</strong></div>
       <div>Föregående 5<strong>{value(metric,previous)}</strong></div>
     </div>
-    <p className={change>0?'pr-gain':''}>{feedback(metric,n,stats)}</p>
+    <p className={change>0?'pr-gain':''}>{train?feedback(metric,n,stats):coachFeedback(metric,series)}</p>
     {remaining>0&&<div className="pr-unlock">
       <progress value={n} max={n<5?5:10} aria-label="Försök till nästa jämförelse"/>
-      {remaining} försök kvar till {n<5?'ditt första snitt':'din första snittjämförelse'}.
+      {remaining} försök kvar till {n<5?'första snittet':'första snittjämförelsen'}.
     </div>}
-    <button className="sc-primary" type="button" onClick={train}>{metrics[metric].action} →</button>
+    {train?<button className="sc-primary" type="button" onClick={train}>{metrics[metric].action} →</button>:
+      <div className="pr-averages"><div>Senast<strong>{value(metric,stats.latest)}</strong></div>
+        <div>Träningsbästa<strong>{value(metric,stats.best)}</strong></div></div>}
   </aside>
 }
 
@@ -149,7 +163,7 @@ function latestSprint(results) {
   return time(latest)>=0 ? latest : {stroke:'freestyle',calm:false}
 }
 
-function Dashboard({results, initial, train}) {
+export function Dashboard({results, initial, train}) {
   const [sprint,setSprint] = useState(()=>initial?.metric==='sprint'?initial:latestSprint(results))
   const {stroke,calm} = sprint
   const keyFor = id => id==='sprint'?sprintKey(stroke,calm):id
@@ -185,10 +199,12 @@ function Dashboard({results, initial, train}) {
           <div className="pr-legend"><span>↑ {metric==='glide'?'Längre':'Snabbare'}</span>
             {series.recent.some(point=>point[1]===series.best)&&<span><i>●</i> Träningsbästa</span>}
             {n>=5&&<span className="pr-average-key">┄ Snitt, senaste 5</span>}</div>
-          <Curve key={key} {...{metric,series,stats}}/>
+          <Curve key={key+series.count} {...{metric,series,stats}}/>
         </>}
       </div>
-      {n>0?<Trend {...{metric,stats,n}} train={start}/>:<aside className="pr-empty">
+      {n>0?<Trend {...{metric,stats,n,series}} train={train&&start}/>:!train?
+        <aside className="pr-empty"><h3>Inga försök i kurvan ännu</h3>
+          <p>{series?.best!=null?'Ett äldre träningsbästa finns sparat. ':''}Kurvan börjar vid det första registrerade försöket.</p></aside>:<aside className="pr-empty">
         <div className="pb-eyebrow">Ditt första försök</div>
         <h3>Starta din kurva</h3>
         <p>{series?.best!=null?'Ditt tidigare bästa finns kvar. ':''}Slutför övningen så visas ditt resultat här. Varje försök räknas, även i fritt spel.</p>
@@ -197,7 +213,7 @@ function Dashboard({results, initial, train}) {
     </section>
     {n>0&&<History key={key} {...{series,metric}}/>}
     <p className="pr-note">{n>0&&<>Tryck på en punkt för att se försöket. Kurvan visar upp till {practiceWindow} försök och pilarna jämför med förra gången. </>}
-      Spelträningen påverkar varken Mina PB eller dina verkliga simtider.</p>
+      {train?'Spelträningen påverkar varken Mina PB eller dina verkliga simtider.':'Kurvan visar spelträning. Testlopp och verkliga simtider hålls separat.'}</p>
   </div>
 }
 

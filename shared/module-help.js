@@ -17,7 +17,8 @@ export const MODULE_HELP = {
   legends: [
     'Arrangera KM och lagkapper för simmarnas avatarer, prova spelet och samla in förslag.',
     'Under Info finns vårt manifest och frågor att ta med till gruppen. Swim Legends ska hjälpa ungdomar och juniorer att förstå sin egen simning. Vi uppmuntrar planering, återhämtning och samarbete och undviker att jämföra kroppar. Energin räknas utifrån varje simmares egna veckomål.',
-    'I Tränarmonitor ser du alla grupper eller en vald grupp. Aktiva visar avatarer med en synlig spelvy de senaste 75 sekunderna. Öppna Personbästa på ett kort för att se tiderna per bassänglängd. Simmaren väljer i Klubbrummet om aktuell spelvy och bästa testtider delas.',
+    'I Tränarmonitor ser du alla grupper eller en vald grupp. Aktiva visar avatarer med en synlig spelvy de senaste 75 sekunderna. Öppna Personbästa på ett kort för att se tiderna per bassänglängd. Simmaren väljer i Klubbrummet om aktuell spelvy, bästa testtider och träningsresultat delas.',
+    'Resultatutveckling visar de senaste 20 försöken per övning. I Gruppöversikt jämför du varje simmares senaste fem försök med de fem föregående. Välj ett värde för att öppna kurvan. För 25 m hålls simsätt och tempo isär.',
     'I Målbonusar kan du prova hur tränarens återkoppling i Simkoll belönas. Varje steg ger spelbonus en gång per mål. Utkast påverkar inga spelare. Huvudtränare och administratörer kan publicera värden för ny återkoppling.',
     'Under Sverigetouren kan du ställa in anmälan, extradagar, prismynt och Gainz och pausa en tävling. Prova ett datum i förhandsvisningen. Huvudtränare och administratörer kan publicera inställningarna. I Swim Legends Test styr Tourdatum bara testfigurens kalender.',
     'Välj Klubbrekord från i Sverigetouren för att sätta premiärdatum. Med tomt datum är rekordlistan preliminär. Endast individuella tävlingsresultat i KM och Sverigetouren från medlemmar i Klubbrummet räknas. Simmare i andra grupper visas utan namn.',
@@ -156,7 +157,7 @@ export const COACH_HELP = {
     'Välj avsnittet för tränare eller simmare för att se vad som gäller för respektive roll.'),
   'coach-accounts': view('Tränarkonton',
     'Hantera tränarnas konton, roller och tillgång till olika vyer.',
-    'Välj ett konto och kontrollera roll och menyval. Tränaren kan sedan dölja och ordna tilldelade val under Mitt tränarkonto.'),
+    'Superadmin kan lägga till tränare med mejllänk eller tillfälligt lösenord. Inbjudan gäller i 48 timmar och kan ersättas eller dras tillbaka under Hantera. Gruppvalet är ett förval. Kontrollera roll och menyval. Tränaren kan sedan dölja och ordna tilldelade val under Mitt tränarkonto.'),
   'coach-profile': view('Mitt tränarkonto',
     'Anpassa dina grupper, menyval och genvägar i tränarvyn.',
     'Välj vilka av dina tilldelade menyval som ska synas. Om du saknar ett val kan huvudtränaren eller superadmin kontrollera tilldelningen under Tränarkonton.'),

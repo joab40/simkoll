@@ -5,21 +5,21 @@ import { sendJson, supabaseRequest } from './supabase.js'
 import { writeAuditLog } from './audit.js'
 
 export const RECOVERY_MESSAGE = 'Om adressen tillhör ett aktivt tränarkonto skickar vi en återställningslänk. Kontrollera även skräpposten. Vänta några minuter innan du försöker igen.'
-const validEmail = value => typeof value === 'string' && value.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)
+export const validEmail = value => typeof value === 'string' && value.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)
 export const tokenHash = value => createHash('sha256').update(value).digest('hex')
 const limitHash = value => tokenHash(`${process.env.COACH_SESSION_SECRET || process.env.SUPABASE_SECRET_KEY || 'coach-recovery'}:${value}`)
-const ip = request => String(request.headers?.['x-forwarded-for'] || request.headers?.['x-real-ip'] || 'unknown').split(',')[0].trim().slice(0, 100)
+export const ip = request => String(request.headers?.['x-forwarded-for'] || request.headers?.['x-real-ip'] || 'unknown').split(',')[0].trim().slice(0, 100)
 export function recoveryOrigin() {
   const url = new URL(process.env.APP_PUBLIC_URL || 'https://www.simkoll.app')
   if (url.username || url.password || url.search || url.hash || url.pathname !== '/' || (url.protocol !== 'https:' && !(process.env.NODE_ENV === 'development' && url.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(url.hostname)))) throw new Error('Invalid public URL')
   return url.origin
 }
-async function rpc(name, body) {
+export async function rpc(name, body) {
   const result = await supabaseRequest(`rpc/${name}`, { method: 'POST', body: JSON.stringify(body) })
   if (!result.ok) throw new Error(`Recovery database unavailable (${result.status})`)
   return result.json()
 }
-async function gate(entries) {
+export async function gate(entries) {
   return (await rpc('coach_mail_gate', { p_keys: entries.map(([key]) => limitHash(key)), p_limits: entries.map(([, count]) => count), p_seconds: entries.map(([, , seconds]) => seconds) })) === true
 }
 export async function sendCoachEmail({ to, subject, text, idempotencyKey }) {
@@ -46,6 +46,7 @@ export async function issueCoachReset(email, request) {
     const link = `${recoveryOrigin()}/#coach-reset=${token}`
     await sendCoachEmail({ to: account.email, subject: 'Välj ett nytt lösenord för Simkoll', text: `En återställning av lösenordet för ditt tränarkonto har begärts.\n\nVälj ett nytt lösenord:\n${link}\n\nLänken gäller i 30 minuter och kan användas en gång. En ny begäran ersätter tidigare länkar.\n\nOm du inte begärde detta kan du ignorera mejlet. Ditt lösenord ändras inte förrän du själv väljer ett nytt.\n\nSimkoll`, idempotencyKey: `coach-reset-${digest}` })
     await writeAuditLog(request, { eventType: 'coach_password_reset_email', role: 'coach', details: { targetAccountId: account.id, providerAccepted: true } })
+    return true
   } catch {
     // Remove only this failed link, not a concurrently issued newer one.
     try { await supabaseRequest(`coach_password_resets?token_hash=eq.${digest}`, { method: 'DELETE' }) } catch { /* It still expires after 30 minutes. */ }

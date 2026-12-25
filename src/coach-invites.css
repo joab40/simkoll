@@ -1,0 +1,45 @@
+.ca-filters, .ca-actions, .ca-groups { display:flex; flex-wrap:wrap; align-items:center; gap:.48rem }
+.ca-filters { padding:.85rem; background:#e9f4f2; border-radius:1.15rem }
+.ca-filters input, .ca-dialog .directory-fields input { font:inherit; font-size:1rem; font-weight:500; background:white; border:1px solid #bed7d4; color:#123c40; min-height:46px; border-radius:.8rem; padding:.7rem; width:100%; min-width:0 }
+.ca-filters input { flex:1 1 13rem }
+.ca-filters button { min-height:44px; font:inherit; font-size:.88rem; font-weight:700; color:#295858; background:transparent; border:1px solid transparent; border-radius:.85rem; padding:.5rem .65rem; cursor:pointer }
+.ca-filters b { margin-left:.25rem; opacity:.82; font-variant-numeric:tabular-nums }
+.ca-filters button:hover { border-color:#117070 }
+.ca-filters button[aria-pressed=true] { background:#106e70; color:white; box-shadow:0 3px 6px #07404c20 }
+.directory-state.invited { background:#e4f0ff; color:#245891 }
+.ca-actions { padding-top:1rem; margin-top:1rem; border-top:1px solid #daeae7 }
+.ca-actions small, .ca-actions ol { width:100%; padding:0; margin:.3rem 0 }
+.ca-actions li { display:flex; gap:.6rem; padding:.65rem; font-size:.9rem; flex-wrap:wrap; background:#f3f8f8; border-top:1px solid #dfebe8 }
+.ca-actions time { color:#567074 }
+dialog.ca-dialog { width:min(42rem,96vw); max-width:none; max-height:94dvh; padding:0; border:none; border-radius:1.3rem; background:white; color:#153d41; box-shadow:0 22px 110px #03232e40; overscroll-behavior:contain; overflow-wrap:anywhere }
+.ca-dialog::backdrop { background:#03252c96; backdrop-filter:blur(4px) }
+.ca-dialog header, .ca-dialog footer { display:flex; gap:.6rem; align-items:center; justify-content:space-between; padding:1.2rem 1.4rem }
+.ca-dialog header { color:white; background:radial-gradient(ellipse at 85% 140%,#168783,transparent 58%),linear-gradient(130deg,#093844,#095960) }
+.ca-dialog header span { font-size:.73rem; font-weight:800; letter-spacing:.12em; color:#90ece1 }
+.ca-dialog header h2 { font-size:1.65rem; margin:.25rem 0 0; color:white }
+.ca-dialog header button { background:#ffffff18; border:1px solid #ffffff50; border-radius:50%; font-size:1.5rem; color:white; min-width:44px; height:44px; cursor:pointer }
+.ca-dialog fieldset { display:grid; grid-template-columns:minmax(0,1fr); gap:.9rem; padding:1.3rem; min-width:0; border:none; margin:0 }
+.ca-dialog .directory-fields, .ca-dialog h3, .ca-dialog p { margin:0 }
+.ca-dialog .directory-fields label { min-width:min(100%,13rem) }
+.ca-dialog h3 { font-size:1.1rem; padding-top:.35rem }
+.ca-dialog details { border:1px solid #d5e5e3; border-radius:.8rem; padding:.7rem; min-width:0 }
+.ca-dialog summary { cursor:pointer; padding:.2rem; font-weight:700 }
+.ca-dialog details[open] summary { margin-bottom:.65rem }
+.ca-choice { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.55rem }
+.ca-choice button { font:inherit; font-weight:750; text-align:left; color:#19494d; background:white; padding:.9rem; border:1px solid #c9dedc; border-radius:.95rem; cursor:pointer }
+.ca-choice button[aria-pressed=true] { background:#ebfbf6; border-color:#0a7873; box-shadow:inset 0 0 0 1px #0a7873 }
+.ca-choice button[aria-pressed=true]::before { content:'✓ '; color:#08746b }
+.ca-choice small { font-weight:500; margin-top:.3rem }
+.ca-dialog .ca-flag { display:flex; align-items:center; gap:.5rem; font-weight:650; font-size:.92rem; min-height:44px; margin:0 .55rem 0 0; cursor:pointer }
+.ca-flag input { width:1.15rem; height:1.15rem; accent-color:#106e70 }
+.ca-dialog footer { position:sticky; bottom:0; background:#f6faf9; border-top:1px solid #deebe9; justify-content:flex-end; flex-wrap:wrap }
+.ca-dialog footer span { width:100% }
+@media(max-width:600px){
+  .ca-filters { gap:.15rem }
+  .ca-filters button { font-size:.8rem; padding:.4rem }
+  .ca-filters input { flex-basis:100% }
+  .ca-dialog header, .ca-dialog footer, .ca-dialog fieldset { padding:.9rem }
+  .ca-dialog footer button { padding:.7rem; font-size:.9rem }
+  .ca-choice button { padding:.65rem; font-size:.9rem }
+  .ca-choice small { font-size:.8rem }
+}

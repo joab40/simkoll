@@ -389,8 +389,8 @@ function TourCards({config,navigate}){
       <small>Jämför sträckor, växlingar och placeringar i KM och lagkappsserien</small>
     </button>
     <button type="button" onClick={()=>navigate('monitor')}>
-      <strong>Tränarmonitor →</strong>
-      <span>Avatarer, spelaktivitet och personbästa</span>
+      <strong>Tränarmonitorn 2.0 →</strong>
+      <span>Live, träningskurvor, gruppöversikt och PB</span>
       <small>{config?.recordsFrom?'Klubbrekord från '+config.recordsFrom:'Klubbrekord · Preliminära tider i betatestet'}</small>
     </button>
   </div>

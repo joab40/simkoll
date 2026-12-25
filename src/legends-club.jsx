@@ -331,11 +331,13 @@ function Meet({data,coach,player,level,getCalendar}){
 function ClubWeek({coach,onSharing,practice,player,level,initialTab,save,showGrowth,guard,code,group,profiles,offset,onRevoked,back,changeWeek,changeGroup}){
   const [tab,setTab]=useState(initialTab||'relay')
   const [records,setRecords]=useState(null)
-  const [sharing,setSharing]=useState({live:false,testPb:false})
+  const [sharing,setSharing]=useState({live:false,testPb:false,practice:false})
   function visibility(){
     return <div className="lc-sharing">
       <label><input type="checkbox" checked={sharing.live} onChange={e=>setSharing({...sharing,live:e.target.checked})}/>Visa vilken spelvy jag har öppen för tränarna</label>
       <label><input type="checkbox" checked={sharing.testPb} onChange={e=>setSharing({...sharing,testPb:e.target.checked})}/>Visa även mina bästa testtider för tränarna</label>
+      <label><input type="checkbox" checked={!!sharing.practice} onChange={e=>setSharing({...sharing,practice:e.target.checked})}/>Dela mina träningsresultat och kurvor i spelet med tränarna</label>
+      <small>Tränare med tillgång till Swim Legends kan då se dina sparade försök, träningsbästan och veckostatistik. Du kan stänga av delningen här när du vill.</small>
     </div>
   }
   const [data,setData]=useState(null)
@@ -398,6 +400,7 @@ function ClubWeek({coach,onSharing,practice,player,level,initialTab,save,showGro
       if(!coach&&!practice){
         onSharing?.(!!next.me,!!next.sharing?.live)
         if(next.sharing)setSharing(next.sharing)
+        else if(!next.me)setSharing({live:false,testPb:false,practice:false})
         if(action==='club-visibility')setNote('Din synlighet är sparad.')
       }
       if(!coach&&!next.me&&['roster','records'].includes(tab))setTab('relay')

@@ -1,3 +1,4 @@
+import { planningMonday } from './weekly-planning.js'
 import { favoriteStrokes } from './legends-player.js'
 import { relaySplit } from './legends-splits.js'
 
@@ -29,6 +30,23 @@ function append(state, key, now, value, source) {
   return {recent:[point, ...recent.slice(0, practiceWindow - 1)], count:count + 1, best:better(key, best, value)}
 }
 
+const localDay = new Intl.DateTimeFormat('sv-SE', { timeZone:'Europe/Stockholm' })
+export const practiceWeek = (now = Date.now()) => planningMonday(localDay.format(now))
+
+// Count completed rounds, not data points. A 15 m round includes a reaction.
+// Counters survive eviction from each 20-point series. First results are baselines.
+function weekly(state, series, now) {
+  const week = practiceWeek(now)
+  const saved = state.practice?.weekly
+  const prior = saved?.week === week ? saved : { attempts:0, bests:0 }
+  const improved = Object.keys(series).some(key => {
+    if (series[key] === state.practice?.series?.[key]) return false
+    const before = readSeries(state, key).best
+    return before != null && series[key].best !== before
+  })
+  return { week, attempts:prior.attempts + 1, bests:prior.bests + Number(improved) }
+}
+
 export function recordDrill(state, mode, run, now) {
   const series = {...state.practice?.series}
   // Startjakten awards points. Only its actual signal delay is a time.
@@ -36,7 +54,7 @@ export function recordDrill(state, mode, run, now) {
     series.reaction = append(state, 'reaction', now, run.launch.reaction, mode)
   }
   if (mode === 'glide' || mode === 'fifteen') series[mode] = append(state, mode, now, run.value)
-  return {...state.practice, series}
+  return {...state.practice, series, weekly:weekly(state,series,now)}
 }
 
 export function validSprint(attempt) {
@@ -51,7 +69,8 @@ export function recordSprint(state, attempt, favorite, now) {
   if (receipts.includes(id)) return state.practice
   const key = sprintKey(stroke, calm)
   const value = relaySplit(marker, favorite, stroke, true, 0)
-  return {series:{...state.practice?.series, [key]:append(state, key, now, value)},
+  const series = {...state.practice?.series, [key]:append(state, key, now, value)}
+  return {series, weekly:weekly(state,series,now),
     receipts:[id, ...receipts.slice(0, practiceWindow - 1)]}
 }
 

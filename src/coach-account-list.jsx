@@ -8,18 +8,31 @@ import { AsyncButton } from './async-button.jsx'
 import CoachTestEmail from './coach-test-email.jsx'
 import { apiRequest } from './api-request.js'
 import './coach-account-list.css'
+import { InviteCoach, AccountActions, accountDate } from './coach-invites.jsx'
 
 const count = choices => Object.values(choices).filter(Boolean).length
-const statusNames = { active: 'Aktiv', pending: 'Väntar på godkännande', suspended: 'Avstängd' }
+const statusNames = { invited: 'Inbjuden', active: 'Aktiv', pending: 'Väntar på godkännande', suspended: 'Avstängd' }
 
 export default function CoachAccountList({ accounts, groups = [], code, superadmin, ownAccountId, roleLabel, loading, message,
-  savingCategories, changeCategory, changeStatus, changeRole, reject, onAssigned }) {
+  reload, savingCategories, changeCategory, changeStatus, changeRole, reject, onAssigned }) {
   const [panel, setPanel] = useState(null)
   const [draft, setDraft] = useState(null)
   const [saving, setSaving] = useState(false)
   const [notice, setNotice] = useState('')
   const invalidReports = draft?.coach.reports && (!draft.reports.types.length || !groups.some(([id]) => draft.reports.groups.includes(id)))
-  const pending = accounts.filter(item => item.status === 'pending').length
+  const [filter, select] = useState('all')
+  const [query, search] = useState('')
+  const [invite, open] = useState(null)
+  const [feedback, inform] = useState(null)
+  const visible = accounts.filter(item => (filter === 'all' || filter === item.status) &&
+    [item.display_name, item.email].join(' ').toLowerCase().includes(query.trim().toLowerCase()))
+  function done(result) {
+    inform(result)
+    if (invite) { open(null); select('all'); search('') }
+    setPanel(null)
+    setDraft(null)
+    reload()
+  }
   const dirty = draft && JSON.stringify(draft) !== JSON.stringify(panel.original)
   function toggle(account, mode) {
     if (saving || (dirty && !window.confirm('Stäng utan att spara menyvalen?'))) return
@@ -49,13 +62,19 @@ export default function CoachAccountList({ accounts, groups = [], code, superadm
     <div className="coach-module-heading period-heading">
       <div><CoachTitle moduleKey="coach-accounts" />
       </div>
-      {!loading && <div className="directory-counts">
-        <span>{accounts.filter(item => item.status === 'active').length} aktiva</span>
-        {pending > 0 && <span className="pending">{pending} väntande</span>}
-      </div>}
+      {superadmin && <button type="button" className="primary-button" disabled={saving || loading} onClick={() => {
+        if (!dirty || window.confirm('Stäng utan att spara menyvalen?')) { setPanel(null); setDraft(null); open({}) }
+      }}>＋ Lägg till tränare</button>}
     </div>
+    {superadmin && invite && <InviteCoach code={code} groups={groups} account={invite} close={() => open(null)} done={done} />}
+    <div className="ca-filters">
+      <input type="search" aria-label="Sök tränare" placeholder={superadmin ? 'Sök namn eller e-post' : 'Sök namn'} value={query} onChange={e => search(e.target.value)} />
+      {Object.entries({all:'Alla',active:'Aktiva',invited:'Inbjudna',pending:'Ansökningar',suspended:'Avstängda'}).map(([key,title]) =>
+        <button type="button" key={key} aria-pressed={filter === key} onClick={() => select(key)}>{title} <b>{accounts.filter(item => key === 'all' || item.status === key).length}</b></button>)}
+    </div>
+    {feedback && <p className={feedback.warning ? 'form-error' : 'settings-saved'} role="status">{feedback.warning || feedback.message}</p>}
     {message && <p className="settings-saved" role="status">{message}</p>}
-    {loading ? <p role="status">Hämtar tränarkonton…</p> : !accounts.length && !message ? <p>Inga tränarkonton att visa.</p> : accounts.map(account => {
+    {loading ? <p role="status">Hämtar tränarkonton…</p> : !visible.length && !message ? <p>Inga tränarkonton i urvalet.</p> : visible.map(account => {
       const own = ownAccountId === account.id
       const menuOpen = panel?.id === account.id && panel.mode === 'menu'
       const manageOpen = panel?.id === account.id && panel.mode === 'manage'
@@ -70,6 +89,8 @@ export default function CoachAccountList({ accounts, groups = [], code, superadm
           <div className="directory-meta">
             <span className={'directory-state ' + account.status}>{statusNames[account.status]}</span>
             <small>{roleLabel(account.role)}</small>
+            {superadmin && account.status === 'active' && <small>{account.last_login_at ? 'Senast ' + accountDate(account.last_login_at) : 'Ingen inloggning registrerad'}</small>}
+            {account.status === 'invited' && account.invite_until && <small>{Date.parse(account.invite_until) <= Date.now() ? 'Utgången' : 'Gäller till ' + accountDate(account.invite_until)}</small>}
           </div>
           <div className="directory-controls">
             {account.role === 'coach' && <button type="button" aria-expanded={menuOpen} disabled={saving}
@@ -92,6 +113,7 @@ export default function CoachAccountList({ accounts, groups = [], code, superadm
           </div>
         </div>}
         {superadmin && manageOpen && <div className="directory-panel">
+          {account.status !== 'invited' && <>
           <div className="directory-fields">
             <label>Roll<select value={account.role} disabled={own} onChange={event => changeRole(account,event.target.value)}>
               <option value="coach">Tränare</option><option value="head_coach">Huvudtränare</option><option value="superadmin">Superadmin</option>
@@ -107,6 +129,8 @@ export default function CoachAccountList({ accounts, groups = [], code, superadm
               {account.status === 'active' ? 'Stäng av konto' : account.status === 'pending' ? 'Godkänn' : 'Aktivera'}
             </AsyncButton>
           </div>}
+          </>}
+          <AccountActions code={code} account={account} reissue={() => open(account)} done={done} />
         </div>}
       </article>
     })}
