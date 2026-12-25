@@ -68,5 +68,5 @@ test('both line graphs use black meters, dashed rating gaps, and leave tabular v
     assert.match(view,/strokeDasharray="6 5"/)
   }
   assert.doesNotMatch(source('src/trend-line-chart.jsx'),/Simmeter \(streckad\)/)
-  assert.match(source('src/main.jsx'),/TrendLineChart items=\{analysis.trend \|\| \[\]\} range=\{analysis.range\} meterDays=\{analysis.meterDays\}/)
+  assert.match(source('src/analysis-dashboard.jsx'),/TrendLineChart items=\{analysis.trend \|\| \[\]\} range=\{analysis.range\} meterDays=\{analysis.meterDays\}/)
 })

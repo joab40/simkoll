@@ -14,7 +14,7 @@ test('viewed planning week follows the selected Monday forwards, backwards and a
 })
 
 test('actual planning navigation labels the selected week, not today, and announces changes', () => {
-  const main = readFileSync(new URL('../src/main.jsx', import.meta.url), 'utf8')
+  const main = readFileSync(new URL('../src/coach-planning.jsx', import.meta.url), 'utf8')
   const label = readFileSync(new URL('../src/planning-week-label.jsx', import.meta.url), 'utf8')
   assert.match(main, /planningView === 'week' && <>\s+<PlanningWeekLabel monday=\{weekStart\} \/>/)
   assert.match(main, /const weekStart = dateKey\(monday\)/)

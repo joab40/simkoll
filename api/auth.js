@@ -2,7 +2,7 @@ import { assignedNavigation, personalNavigation } from '../shared/coach-navigati
 import { UNASSIGNED } from '../shared/coach-group-filter.js'
 import { getRole, isDatabaseConfigured, sendJson, supabaseRequest } from '../server/supabase.js'
 import { logRememberedSwimmerLogin, writeAuditLog } from '../server/audit.js'
-import { coachFromRequest, countCoaches, createCoach, createCoachToken, findCoach, verifyCoachPassword, readCoachToken, COACH_TERMS_VERSION } from '../server/coach-auth.js'
+import { coachFromRequest, countCoaches, createCoach, createCoachToken, findCoach, verifyCoachPassword, readCoachToken } from '../server/coach-auth.js'
 import { getSessionDays } from '../server/session-settings.js'
 import { clearSessionCookie, createSession, deleteCurrentSession, getSessionProfile, normalizeUsername, publicProfile, validPin, verifyPin } from '../server/profile-auth.js'
 import { readCoachCardLayout, saveCoachCardCategory, saveCoachViewCategory } from '../server/coach-card-categories.js'
@@ -10,7 +10,6 @@ import { handleCoachRecovery } from '../server/coach-recovery.js'
 
 const getCookie = (request, name) => { const match = String(request.headers.cookie || '').split(';').map((part) => part.trim()).find((part) => part.startsWith(`${name}=`)); return match ? decodeURIComponent(match.slice(name.length + 1)) : null }
 const setCookie = (response, name, value, maxAge) => response.setHeader('Set-Cookie', `${name}=${encodeURIComponent(value)}; Path=/; HttpOnly; Secure; SameSite=Lax${maxAge ? `; Max-Age=${maxAge}` : ''}`)
-const clearCookie = (response, name) => response.setHeader('Set-Cookie', `${name}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`)
 
 export default async function handler(request, response) {
   if (!await guardCoachSession(request, response)) return

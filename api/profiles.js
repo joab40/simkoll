@@ -1,7 +1,7 @@
 import { qualificationSync } from '../server/qualification-tempus.js'
 import { randomInt } from 'node:crypto'
 import { removeGameBeta } from '../server/game-beta.js'
-import { aiAvailability, getRole, isAiEnabled, sendJson, supabaseRequest } from '../server/supabase.js'
+import { aiAvailability, getRole, sendJson, supabaseRequest } from '../server/supabase.js'
 import { logRememberedSwimmerLogin, writeAiUsage, writeAuditLog } from '../server/audit.js'
 import { loggedAiCost, safeAssistantTelemetry } from '../server/swimmer-assistant-telemetry.js'
 import { coachFromRequest } from '../server/coach-auth.js'

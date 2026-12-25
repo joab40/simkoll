@@ -84,11 +84,12 @@ test('dynamic group catalog fails closed and does not substitute all default gro
   await assert.rejects(loadPlanningGroups(async () => json({}, 500)), /kunde inte hämtas/)
 })
 test('actual settings and both import entry points are wired to the new configuration', () => {
-  const app = readFileSync(new URL('../src/main.jsx', import.meta.url), 'utf8')
+  const app = readFileSync(new URL('../src/coach-admin.jsx', import.meta.url), 'utf8')
   const form = readFileSync(new URL('../src/planning-import.jsx', import.meta.url), 'utf8')
   assert.match(app, /<SportAdminCalendarSettings code=\{code\} \/><DriveSettings code=\{code\} \/>/)
   assert.match(form, /drive=true&purpose=planning/)
-  assert.match(app, /drive=true\$\{folderId/) // workout picker remains the default purpose.
+  const editor = readFileSync(new URL('../src/workout-editor.jsx', import.meta.url), 'utf8')
+  assert.match(editor, /drive=true\$\{folderId/) // workout picker remains the default purpose.
   const settings = readFileSync(new URL('../src/drive-settings.jsx', import.meta.url), 'utf8')
   assert.match(settings, /setVerified\(\{\}\)/)
   assert.match(settings, /config.fallbackWorkoutFolder.id/)

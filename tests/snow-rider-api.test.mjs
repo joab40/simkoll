@@ -91,7 +91,9 @@ test('weekly, lifetime and combined standings reject impossible records; reset t
 })
 test('the real integration is lazy, original, preview-safe and handles input cancellation, pause and 3D errors',()=>{
   const main=readFileSync(new URL('../src/main.jsx',import.meta.url),'utf8'),game=readFileSync(new URL('../src/snow-rider-game.jsx',import.meta.url),'utf8'),scene=readFileSync(new URL('../src/snow-rider-scene.jsx',import.meta.url),'utf8')
-  assert.match(main,/import\('\.\/snow-rider-game.jsx'\)/);assert.match(main,/screen === 'snowrider'/);assert.match(main,/snowrider: SnowRiderGame/);assert.match(main,/<SnowRiderGame code=\{code\} onBack=\{\(\) => setTesting\(''\)\} preview/)
+  const panels = readFileSync(new URL('../src/game-panels.jsx', import.meta.url), 'utf8')
+  const coach = readFileSync(new URL('../src/coach-game-library.jsx', import.meta.url), 'utf8')
+  assert.match(panels,/import\('\.\/snow-rider-game.jsx'\)/);assert.match(main,/screen === 'snowrider'/);assert.match(panels,/snowrider: SnowRiderGame/);assert.match(coach,/<SnowRiderGame code=\{code\} onBack=\{\(\) => setTesting\(''\)\} preview/)
   assert.match(game,/if\(preview\)return/);assert.match(game,/if\(preview\|\|!pending.current/)
   assert.match(game,/game=snowrider&lifetime=true/)
   assert.match(game,/onPointerCancel=\{releasePointer\}/);assert.match(game,/onLostPointerCapture=\{releasePointer\}/);assert.match(game,/cancelAnimationFrame/);assert.match(game,/visibilitychange/)

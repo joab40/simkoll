@@ -127,7 +127,7 @@ test('existing traffic endpoint maps narrow load/speed fields to summaries witho
 
 test('legacy heart retains accessible explanation; Formkollen now replaces it on the swimmer card', () => {
   const source = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
-  const view = source('src/training-heart.jsx'), main = source('src/main.jsx'), css = source('src/training-heart.css')
+  const view = source('src/training-heart.jsx'), main = source('src/coach-swimmers.jsx'), css = source('src/training-heart.css')
   assert.doesNotMatch(main, /<TrainingHeart/)
   assert.match(main, /<FormKollenCard/)
   assert.match(view, /createPortal/)

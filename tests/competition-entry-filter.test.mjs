@@ -44,7 +44,7 @@ test('pauses and program information never become races or gray-filter targets',
 
 test('actual swimmer view uses the shared choice component; filtering cannot change saved selections', () => {
   const source = name => readFileSync(new URL(`../src/${name}`, import.meta.url), 'utf8')
-  const choices = source('competition-entry-choices.jsx'), main = source('main.jsx')
+  const choices = source('competition-entry-choices.jsx'), main = source('swimmer-competition-entries.jsx')
   assert.match(main, /<CompetitionEntryChoices key=\{competition.id\} events=\{events\} selected=\{selected\} onChange=\{setSelected\}/)
   assert.match(main, /eventIds: selected/)
   assert.match(choices, /enabled: false, gender: '', ageClass: ''/)

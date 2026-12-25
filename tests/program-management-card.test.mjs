@@ -13,7 +13,7 @@ test('program cards use one native, initially closed disclosure with always-moun
 })
 
 test('all six coach program sections use the shared card, including active follow-up and both program types', () => {
-  const main = source('main.jsx'), start = main.indexOf('function CoachStrengthPrograms('), end = main.indexOf('function CoachPrograms(', start)
+  const main = source('coach-programs.jsx'), start = main.indexOf('function CoachStrengthPrograms('), end = main.indexOf('function CoachPrograms(', start)
   const page = main.slice(start, end)
   for (const heading of ['Redigerbara mallar', 'Per simmare', 'Aktiva program']) assert.match(page, new RegExp(`<ProgramManagementCard[^>]*eyebrow="${heading}"`))
   assert.match(page, /programType === 'dryland' \? 'Bibliotek för landträning'/)

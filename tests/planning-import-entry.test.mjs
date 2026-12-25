@@ -2,8 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 
-const app = readFileSync(new URL('../src/main.jsx', import.meta.url), 'utf8')
-const planning = app.slice(app.indexOf('function CoachPlanning('), app.indexOf('function BackupTools('))
+const app = readFileSync(new URL('../src/coach-planning.jsx', import.meta.url), 'utf8')
+const planning = app.slice(app.indexOf('function CoachPlanning('), app.indexOf('function PlanningEditButton('))
 const form = readFileSync(new URL('../src/planning-import.jsx', import.meta.url), 'utf8')
 
 test('actual coach planning page renders a working import entry, not just unused import state', () => {

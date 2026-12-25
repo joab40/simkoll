@@ -125,7 +125,7 @@ test('PDF import sends competition context and explicit page to both existing mo
   } finally { if (previous === undefined) delete process.env.OPENAI_API_KEY; else process.env.OPENAI_API_KEY = previous }
 })
 test('page selector and column evidence appear in review, without automatic publishing', () => {
-  const main = readFileSync(new URL('../src/main.jsx', import.meta.url), 'utf8')
+  const main = readFileSync(new URL('../src/coach-competitions.jsx', import.meta.url), 'utf8')
   const review = readFileSync(new URL('../src/competition-program-review.jsx', import.meta.url), 'utf8')
   assert.match(main, /PDF-sida att läsa \(valfritt\)/); assert.match(main, /sourcePage: programSourcePage/)
   assert.match(review, /Källkolumn:/); assert.match(review, /session.sourceHeader/)

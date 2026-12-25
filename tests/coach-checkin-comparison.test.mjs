@@ -48,14 +48,14 @@ test('late entries follow activity day and Stockholm midnight, and full-week com
 
 test('all four trends receive the shared selected-week scope, and comparison disclosures remain above the drilldown hit area', () => {
   const read = file => readFileSync(new URL(`../src/${file}`, import.meta.url), 'utf8')
-  const main = read('main.jsx'), panel = read('coach-control-panel.jsx'), css = read('coach-checkin-trend.css')
-  const overview = main.slice(main.indexOf('function PeriodOverview('), main.indexOf('function Stat('))
+  const main = read('coach-overview.jsx'), panel = read('coach-control-panel.jsx'), css = read('coach-checkin-trend.css')
+  const overview = main.slice(main.indexOf('function PeriodOverview('))
   for (const metric of ['feeling', 'rpe', 'pass', 'setup']) assert.ok(overview.includes(`{metricCard('${metric}',`))
   assert.ok(overview.includes('<CoachCheckinTrend comparison={checkinComparison} metric={key} />'))
   assert.ok(overview.includes('const empty = !entries.length'))
   assert.ok(overview.includes('onOpen={empty ? undefined : () => setSelectedMetric(key)}'))
   assert.match(panel, /buildCoachCheckinComparison\(responses.filter\(row => row.profileId \? ids.has\(row.profileId\) : includeAnonymous\), weekStart, observedEnd\)/)
-  assert.match(main, /checkinComparison=\{checkinComparison\}/)
+  assert.match(read('coach-view.jsx'), /checkinComparison=\{checkinComparison\}/)
   assert.match(css, /position: relative; z-index: 2/)
   assert.match(read('coach-checkin-trend.jsx'), /inte automatiskt bättre eller sämre form/)
 })

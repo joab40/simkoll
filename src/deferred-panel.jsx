@@ -14,6 +14,14 @@ export function lazyPanel(load) {
   }))
 }
 
+export function deferredExport(load, name, label) {
+  return deferredPanel(async () => {
+    const component = (await load())[name]
+    if (!component) throw new Error(`Vyn saknar exporten ${name}`)
+    return { default: component }
+  }, label)
+}
+
 export function deferredPanel(load, label = 'Öppnar sidan…') {
   const Panel = lazyPanel(load)
   return function DeferredPanel(props) {

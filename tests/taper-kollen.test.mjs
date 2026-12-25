@@ -104,7 +104,7 @@ test('taper data is opt-in: no goal/future plan read in ordinary selection, no h
   assert(calls.some(query => query.includes('plan_date=gt.2026-11-16&plan_date=lte.2026-12-14')))
 })
 test('card order, consent gate, restricted dialog and SQL RLS stay explicit', () => {
-  const app = readFileSync(new URL('../src/main.jsx', import.meta.url), 'utf8')
+  const app = readFileSync(new URL('../src/coach-swimmers.jsx', import.meta.url), 'utf8')
   assert(app.indexOf('<FormKollenCard') < app.indexOf('<TaperKollenCard'))
   const view = readFileSync(new URL('../src/taper-kollen.jsx', import.meta.url), 'utf8')
   assert.match(view, /useState\(false\)/); assert.match(view, /canUseSwimmerAssistant\(accountRole\)/)

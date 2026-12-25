@@ -82,7 +82,7 @@ test('loading/failure is unknown, not missing goals; genuine missing fields and 
 })
 
 test('question mark is a native sibling button; minimized Formkollen does not mount the network loader until opened', () => {
-  const main = readFileSync(new URL('../src/main.jsx', import.meta.url), 'utf8')
+  const main = readFileSync(new URL('../src/coach-swimmers.jsx', import.meta.url), 'utf8')
   const header = readFileSync(new URL('../src/swimmer-card-header.jsx', import.meta.url), 'utf8')
   const control = readFileSync(new URL('../src/swimmer-setup.jsx', import.meta.url), 'utf8')
   const form = readFileSync(new URL('../src/form-kollen.jsx', import.meta.url), 'utf8')

@@ -157,3 +157,19 @@
   .workout-editor-studio .editor-actions > span { flex-basis: 100%; }
   .workout-editor-dialog-body { padding: 15px; }
 }
+
+/* Basstilar för passbyggaren och dess dialoger. */
+.workout-editor { background: var(--paper); border: 1px solid #dbe6e3; border-radius: 20px; padding: 30px; }
+.workout-editor > .period-heading { align-items: flex-start; gap: 24px; margin-bottom: 28px; }
+.workout-editor form { display: grid; gap: 18px; }
+.workout-editor label { display: flex; flex-direction: column; gap: 7px; color: var(--ink); font-size: 12px; font-weight: 700; }
+.workout-editor label > small { color: var(--muted); font-weight: 400; }
+.workout-editor input, .workout-editor textarea { width: 100%; border: 1.5px solid #d6e2df; background: white; border-radius: 12px; padding: 13px 14px; outline: 0; }
+.workout-editor input:focus, .workout-editor textarea:focus { border-color: var(--teal); box-shadow: 0 0 0 4px rgba(15,110,112,.07); }
+.workout-editor input[type="date"] { max-width: 220px; }
+.workout-editor textarea { min-height: 230px; resize: vertical; line-height: 1.55; }
+.workout-editor textarea.short { min-height: 90px; }
+.workout-library-edit .workout-editor { width: 100%; }
+@media (max-width: 700px) {
+  .workout-editor { padding: 22px 17px; }
+}

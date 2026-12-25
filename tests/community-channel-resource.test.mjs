@@ -57,7 +57,7 @@ test('failed background refresh preserves last data and supports retry; StrictMo
 })
 
 test('coach and swimmer club feeds share presentation, but not private inboxes or permissions', () => {
-  const main = readFileSync(new URL('../src/main.jsx', import.meta.url), 'utf8')
+  const main = readFileSync(new URL('../src/coach-view.jsx', import.meta.url), 'utf8')
   const coach = readFileSync(new URL('../src/coach-messages.jsx', import.meta.url), 'utf8')
   const info = readFileSync(new URL('../src/open-chat-panel.jsx', import.meta.url), 'utf8')
   assert.match(main, /<CoachMessages key=\{code\}/)

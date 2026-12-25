@@ -47,7 +47,7 @@ test('mild reports coexist with completed training and do not become sick days',
   assert.equal(report.mild.swimmers[0].profileId, 'a'); assert.equal(report.watchList.length, 1); assert.equal(report.followUps.length, 0)
 })
 test('actual Idag and Kontrollpanel pages both mount mild reports with scoped profiles/periods', () => {
-  const app = readFileSync(new URL('../src/main.jsx', import.meta.url), 'utf8')
+  const app = readFileSync(new URL('../src/coach-view.jsx', import.meta.url), 'utf8')
   const panel = readFileSync(new URL('../src/coach-control-panel.jsx', import.meta.url), 'utf8')
   const card = readFileSync(new URL('../src/coach-mild-illness.jsx', import.meta.url), 'utf8')
   assert.match(app, /<TodayWorkoutSummary [^\n]*date=\{summaryDate\} responses=\{selectedDateResponses\} profiles=\{groupFilteredProfiles\}/)

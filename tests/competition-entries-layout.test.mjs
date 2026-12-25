@@ -15,7 +15,7 @@ test('swimmer event page has its own centered bounded layout, without depending 
 })
 
 test('competition picker is still a native controlled select with modern styling, keyboard focus and high-contrast fallback', () => {
-  assert.match(source('main.jsx'), /<select disabled=\{saving\} value=\{selectedCompetition\} onChange=\{\(event\) => setSelectedCompetition\(event.target.value\)\}/)
+  assert.match(source('swimmer-competition-entries.jsx'), /<select disabled=\{saving\} value=\{selectedCompetition\} onChange=\{\(event\) => setSelectedCompetition\(event.target.value\)\}/)
   assert.match(css, /\.competition-entries > \.settings-field \{ display: grid/)
   assert.match(css, /min-height: 54px/)
   assert.match(css, /border-radius: 14px/)

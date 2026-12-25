@@ -70,7 +70,7 @@ test('key recent functions and diary boundaries remain documented', () => {
 })
 
 test('visible FAQ and always-available diary help render the shared role-filtered component', () => {
-  const main = readFileSync(new URL('../src/main.jsx', import.meta.url), 'utf8')
+  const main = readFileSync(new URL('../src/app-help.jsx', import.meta.url), 'utf8')
   const diary = readFileSync(new URL('../src/training-diary.jsx', import.meta.url), 'utf8')
   const component = readFileSync(new URL('../src/feature-faq.jsx', import.meta.url), 'utf8')
   assert.match(main, /<FeatureFaq role=\{role\}/)

@@ -121,7 +121,7 @@ test('API denies unauthenticated and swimmer traffic requests before accessing d
 })
 
 test('cards and colour filters share report statuses; UI distinguishes errors and count direction', () => {
-  const main = readFileSync(new URL('../src/main.jsx', import.meta.url), 'utf8')
+  const main = readFileSync(new URL('../src/coach-swimmers.jsx', import.meta.url), 'utf8')
   const view = readFileSync(new URL('../src/swimmer-traffic-overview.jsx', import.meta.url), 'utf8')
   assert.match(main, /trafficFor\(profile\).color === trafficFilter/)
   assert.match(main, /const traffic = trafficFor\(profile\)/)

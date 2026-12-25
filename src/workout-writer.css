@@ -74,7 +74,7 @@
   color: #165c5d;
   font: 750 .82rem 'DM Sans', sans-serif;
 }
-.workout-writer-tools > button, .workout-writer-disclosure > summary, .workout-writer-pool-view { min-height: 41px; padding: 6px 10px; }
+.workout-writer-tools > button, .workout-writer-disclosure > summary { min-height: 41px; padding: 6px 10px; }
 .workout-writer-tools .workout-writer-warmup-trigger { border-color: #9dc9bb; background: #e4f2ec; }
 .workout-writer-tools .workout-writer-text-toggle { border-color: transparent; background: transparent; text-decoration: underline; text-underline-offset: .2em; }
 .workout-writer-disclosure { position: relative; }
@@ -126,7 +126,7 @@
 .workout-writer-pool { display: flex; flex-wrap: wrap; gap: 4px; }
 .workout-writer-pool button { min-height: 42px; padding: 6px 10px; }
 .workout-writer-pool button[aria-pressed="true"] { border-color: #2b807b; background: #dcefe9; color: #124e50; }
-.workout-writer-pool-view { white-space: nowrap; font-size: .84rem; }
+.workout-writer-pool-view { min-height: 41px; white-space: nowrap; font-size: .84rem; }
 .workout-writer-templates > button, .workout-writer-more-tools .workout-ai-actions > * {
   min-height: 39px;
   padding: 6px 9px;

@@ -97,7 +97,7 @@ test('edit form leaves missing targets blank, preserves explicit zero and edits 
 })
 
 test('card, setup and save feedback share goal states and never manufacture cross targets', () => {
-  const main = readFileSync(new URL('../src/main.jsx', import.meta.url), 'utf8')
+  const main = readFileSync(new URL('../src/coach-swimmers.jsx', import.meta.url), 'utf8')
   const view = readFileSync(new URL('../src/swimmer-training-goals.jsx', import.meta.url), 'utf8')
   const save = main.slice(main.indexOf('const saveTrainingGoals ='), main.indexOf('const saveGroup ='))
   assert.match(main, /const trainingGoals = profileTrainingGoals\(training, profile.id, todayKey\(\), trainingLoadStatus\)/)

@@ -97,12 +97,14 @@ test('swimmer reset is scoped to their own Bottle Flip records', async () => {
 
 test('lazy game is wired to library, swimmer home, archive and beta with a non-persisting preview', () => {
   const main = readFileSync(new URL('../src/main.jsx', import.meta.url), 'utf8'), game = readFileSync(new URL('../src/bottle-flip-game.jsx', import.meta.url), 'utf8'), css = readFileSync(new URL('../src/bottle-flip-game.css', import.meta.url), 'utf8')
-  assert.match(main, /deferredPanel\(\(\) => import\('\.\/bottle-flip-game.jsx'\)/)
+  const panels = readFileSync(new URL('../src/game-panels.jsx', import.meta.url), 'utf8')
+  const coach = readFileSync(new URL('../src/coach-game-library.jsx', import.meta.url), 'utf8')
+  assert.match(panels, /deferredPanel\(\(\) => import\('\.\/bottle-flip-game.jsx'\)/)
   assert.match(main, /screen === 'bottleflip'/)
   assert.equal(GAME_CATALOG.find(game => game.key === 'bottleflip').route, 'bottleflip')
   assert.match(readFileSync(new URL('../src/arcade.jsx', import.meta.url), 'utf8'), /onClick=\{\(\) => onOpen\(game\.route\)\}/)
-  assert.match(main, /bottleflip: BottleFlipGame/)
-  assert.match(main, /<BottleFlipGame code=\{code\} onBack=\{\(\) => setTesting\(''\)\} preview request=\{apiRequest\}/)
+  assert.match(panels, /bottleflip: BottleFlipGame/)
+  assert.match(coach, /<BottleFlipGame code=\{code\} onBack=\{\(\) => setTesting\(''\)\} preview request=\{apiRequest\}/)
   assert.match(game, /if \(preview\) return/); assert.match(game, /if \(preview \|\| !pending.current/)
   assert.match(game, /onPointerCancel=\{pointerCancel\}/); assert.match(game, /onLostPointerCapture=\{pointerCancel\}/)
   assert.match(game, /visibilitychange/); assert.match(game, /window.addEventListener\('blur', pause\)/)

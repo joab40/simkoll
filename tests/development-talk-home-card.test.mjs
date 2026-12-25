@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises'
 
 test('home card is limited to development talks still being prepared', async () => {
   const source = await readFile(new URL('../src/main.jsx', import.meta.url), 'utf8')
-  const selector = source.match(/const latestPendingDevelopmentTalk[\s\S]*?const average/)
+  const selector = source.match(/const latestPendingDevelopmentTalk[\s\S]*?\n\n/)
 
   assert.ok(selector, 'development talk selector should exist')
   assert.match(selector[0], /talk\.status === 'draft'/)
@@ -12,7 +12,7 @@ test('home card is limited to development talks still being prepared', async () 
 
 test('submitting a development talk is single-flight and returns home', async () => {
   const source = await readFile(new URL('../src/main.jsx', import.meta.url), 'utf8')
-  const component = source.match(/function DevelopmentTalkSwimmer[\s\S]*?function Vandningsmastaren/)
+  const component = source.match(/function DevelopmentTalkSwimmer[\s\S]*?\n\}/)
 
   assert.ok(component, 'development talk form should exist')
   assert.match(component[0], /if \(savingRef\.current\) return/)

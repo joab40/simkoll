@@ -16,7 +16,7 @@ test('card typography shares a body/status size and a secondary detail size, ind
 })
 
 test('planning information is a compact scoped note, retaining its distinction from health follow-up', () => {
-  const main = source('main.jsx')
+  const main = source('coach-swimmers.jsx')
   assert.match(main, /traffic.planningNotes\?\.length > 0 && <p className="swimmer-planning-note"/)
   assert.match(main, /<strong>Planering: <\/strong>\{traffic.planningNotes.join\(' · '\)\}/)
   assert.match(main, /<small>Påverkar inte hälsotrafikljuset\.<\/small>/)

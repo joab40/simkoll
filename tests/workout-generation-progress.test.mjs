@@ -13,7 +13,7 @@ test('generation animation is rendered only while generating, with a live status
 })
 
 test('entry button shows the same in-progress state; duplicate requests and failures remain guarded', () => {
-  const main = readFileSync(new URL('../src/main.jsx', import.meta.url), 'utf8')
+  const main = readFileSync(new URL('../src/workout-editor.jsx', import.meta.url), 'utf8')
   assert.match(main, /aria-expanded=\{generatorOpen\} aria-busy=\{generating\} disabled=\{writerBusy\}/)
   assert.match(main, /<WorkoutGenerationButtonContent generating=\{generating\} idleLabel="✨ Skapa passförslag"/)
   assert.match(main, /if \(generatingRef.current\) return/)

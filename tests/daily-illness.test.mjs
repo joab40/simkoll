@@ -176,7 +176,7 @@ test('traffic loader projects bounded illness records; missing table is explicit
 
 test('both FAQs explain the function; private answers do not flow into assistant or talk context loaders', () => {
   for (const role of ['coach', 'swimmer']) assert.match(featureFaqGuide(role), /Känner du dig sjuk eller på väg att bli sjuk/)
-  for (const file of ['server/training-diary.js', 'server/talk-agreement-context.js', 'api/workouts.js']) {
+  for (const file of ['server/training-diary.js', 'server/talk-agreement-context.js', 'api/workouts.js', 'server/workout-assistant.js']) {
     const text = readFileSync(new URL(`../${file}`, import.meta.url), 'utf8')
     assert.doesNotMatch(text, /profile_daily_illness|illnessRecords|dailyIllness/)
   }

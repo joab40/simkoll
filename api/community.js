@@ -3,7 +3,7 @@ import { decodeInfoPreview, decodeInfoImages, insertInfoMessage, readInfoImage, 
 import { infoImageLabel } from '../shared/coach-info-images.js'
 import { infoChannelQuery, visibleInfo, resolveInfoAudience } from '../server/coach-info-audience.js'
 import { waitUntil } from '@vercel/functions'
-import { aiAvailability, getRole, isAiEnabled, sendJson, supabaseRequest } from '../server/supabase.js'
+import { aiAvailability, getRole, sendJson, supabaseRequest } from '../server/supabase.js'
 import { writeAiUsage } from '../server/audit.js'
 import { createHmac } from 'node:crypto'
 import { awardPoints, getSessionProfile, profileSessionToken, stockholmDate, touchProfileActivity } from '../server/profile-auth.js'

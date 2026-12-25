@@ -88,8 +88,9 @@ test('two calendar trainings each consume their own foundation even with an old 
   assert.deepEqual(planningAmountRange(options, 'durationMinutes'), { min: 240, max: 240 })
 })
 test('all consumers share the same projection, coach can edit original foundation without deleting it', () => {
-  const main = readFileSync(new URL('../src/main.jsx', import.meta.url), 'utf8')
-  assert.equal((main.match(/calendarPlanComplements\(/g) || []).length, 2)
+  const main = readFileSync(new URL('../src/coach-planning.jsx', import.meta.url), 'utf8')
+  const swimmer = readFileSync(new URL('../src/swimmer-planning.jsx', import.meta.url), 'utf8')
+  for (const view of [main, swimmer]) assert.equal((view.match(/calendarPlanComplements\(/g) || []).length, 1)
   assert.match(main, /<PlanningFoundation plans=\{plan\?\.foundationPlans\}/)
   const foundation = readFileSync(new URL('../src/planning-foundation.jsx', import.meta.url), 'utf8')
   assert.match(foundation, /Grundplanering · kompletterad med upplagt pass/)

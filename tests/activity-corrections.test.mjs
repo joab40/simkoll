@@ -101,6 +101,7 @@ test('migration is service-only, atomic, append-only and duplicate-safe with no 
   assert.match(sql, /insert into public\.audit_logs/)
   assert.doesNotMatch(sql, /exception when|insert into public\.(point_events|responses|personal_training_sessions)|delete from/i)
   const main = await readFile(new URL('../src/main.jsx', import.meta.url), 'utf8')
-  assert.match(main, /accountRole === 'superadmin' && <ActivityCorrection/)
+  const swimmers = await readFile(new URL('../src/coach-swimmers.jsx', import.meta.url), 'utf8')
+  assert.match(swimmers, /accountRole === 'superadmin' && <ActivityCorrection/)
   assert.match(main, /personalActivityStreak\(activityDates, responses, profile\?\.id/)
 })

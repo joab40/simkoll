@@ -93,11 +93,12 @@ test('17:00 and 19:00 choices credit the selected pass, including a foundation l
   }
 })
 test('integration replaces only the coach swimmer point card and loads history lazily', () => {
-  const main = readFileSync(new URL('../src/main.jsx', import.meta.url), 'utf8')
+  const main = readFileSync(new URL('../src/coach-swimmers.jsx', import.meta.url), 'utf8')
   const ui = readFileSync(new URL('../src/swimmer-periodization.jsx', import.meta.url), 'utf8')
   assert.match(main, /<SwimmerPeriodization key=\{`periodization-\$\{profile.id\}`\}/)
   assert.doesNotMatch(main, /<PointProgress info=\{profilePoints\[profile.id\]\} compact/)
-  assert.match(main, /<RewardCard key=\{`level-\$\{profile.id\}`\}/)
+  const home = readFileSync(new URL('../src/main.jsx', import.meta.url), 'utf8')
+  assert.match(home, /<RewardCard key=\{`level-\$\{profile.id\}`\}/)
   assert.match(ui, /if \(!open\) return/); assert.match(ui, /useState\('macro'\)/)
   assert.match(ui, /if \(active\) setResult/); assert.match(ui, /profileId !== profile.id/)
   assert.match(ui, /<PeriodizationChart key=\{mode\}/, 'switching from a selected late meso day must reset selection and scroll before macro renders')

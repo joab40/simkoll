@@ -11,10 +11,10 @@ test('strength programs have their own configurable coach view', () => {
 })
 
 test('strength library, import and swimmer assignments live on the dedicated page', async () => {
-  const source = await readFile(new URL('../src/main.jsx', import.meta.url), 'utf8')
+  const source = await readFile(new URL('../src/coach-programs.jsx', import.meta.url), 'utf8')
   const programsStart = source.indexOf('function CoachPrograms(')
-  const programsEnd = source.indexOf('const FEEDBACK_OPTIONS', programsStart)
-  const ordinaryPrograms = source.slice(programsStart, programsEnd)
+  assert.ok(programsStart >= 0)
+  const ordinaryPrograms = source.slice(programsStart)
 
   assert.match(source, /function CoachStrengthPrograms/)
   assert.match(source, /<StrengthProgramImport/)

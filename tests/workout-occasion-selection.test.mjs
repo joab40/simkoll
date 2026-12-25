@@ -35,7 +35,7 @@ test('planning and calendar targets are typed and clear an earlier workout; unkn
 test('import loads planning, resets targets on date changes, hides redundant time and waits for a valid selection', () => {
   const source = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
   const review = source('src/workout-workbook-review.jsx'), component = source('src/workout-occasion-choice.jsx')
-  assert.match(source('src/main.jsx'), /occasionChoices=true&includePlanning=true/)
+  assert.match(source('src/workout-editor.jsx'), /occasionChoices=true&includePlanning=true/)
   assert.match(review, /<WorkoutOccasionChoice autoDefault/)
   assert.match(review, /occasion.occasionMode === 'new' \|\| occasion.requiresTimeOfDay/)
   assert.match(review, /setOccasion\(\{ \.\.\.clearOccasionTarget \}\)/)

@@ -31,7 +31,7 @@ test('Izza-like displayed inputs retain follow-up state without claiming reduced
 })
 test('heart explanation shows periods and the swimmer trend no longer claims overall decline', () => {
   const heart = readFileSync(new URL('../src/training-heart.jsx', import.meta.url), 'utf8')
-  const app = readFileSync(new URL('../src/main.jsx', import.meta.url), 'utf8')
+  const app = readFileSync(new URL('../src/coach-swimmers.jsx', import.meta.url), 'utf8')
   assert.match(heart, /checkPeriod\(check.key\)/)
   assert.match(heart, /Olika perioder kan ge olika snitt/)
   assert.match(heart, /heartLoadSources\(heart.load\)/)

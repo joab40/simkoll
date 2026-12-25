@@ -1,6 +1,6 @@
 import { reviewJump } from '../server/jump-analysis.js'
 import { createHash } from 'node:crypto'
-import { aiAvailability, getRole, isAiEnabled, sendJson, supabaseRequest } from '../server/supabase.js'
+import { aiAvailability, getRole, sendJson, supabaseRequest } from '../server/supabase.js'
 import { writeAiUsage } from '../server/audit.js'
 import { getSessionProfile } from '../server/profile-auth.js'
 import { buildGroupTrend } from '../server/group-trend.js'

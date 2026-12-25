@@ -124,7 +124,7 @@ test('one outlier cannot create a rising trend; two persistent decreasing indica
 })
 
 test('card replaces the header heart, sits after direction and supports accessible actual-value graphs', () => {
-  const main = readFileSync(new URL('../src/main.jsx', import.meta.url), 'utf8')
+  const main = readFileSync(new URL('../src/coach-swimmers.jsx', import.meta.url), 'utf8')
   const view = readFileSync(new URL('../src/form-kollen.jsx', import.meta.url), 'utf8')
   const css = readFileSync(new URL('../src/form-kollen.css', import.meta.url), 'utf8')
   assert.doesNotMatch(main, /<TrainingHeart/)

@@ -28,7 +28,7 @@ test('old, future, invalid and late-entered comments never masquerade as today; 
 })
 
 test('illness precedes the single-line comment in the upper header; full comment is available when expanded', () => {
-  const main = readFileSync(new URL('../src/main.jsx', import.meta.url), 'utf8')
+  const main = readFileSync(new URL('../src/coach-swimmers.jsx', import.meta.url), 'utf8')
   const focus = readFileSync(new URL('../src/swimmer-card-focus.jsx', import.meta.url), 'utf8')
   const css = readFileSync(new URL('../src/swimmer-card-focus.css', import.meta.url), 'utf8')
   assert.ok(focus.indexOf('className={`swimmer-card-focus-illness') < focus.indexOf('className="swimmer-card-focus-comment"'))
@@ -45,7 +45,7 @@ test('illness precedes the single-line comment in the upper header; full comment
 })
 
 test('swimmer card keeps today in view and groups each coach tool once by task', () => {
-  const main = readFileSync(new URL('../src/main.jsx', import.meta.url), 'utf8')
+  const main = readFileSync(new URL('../src/coach-swimmers.jsx', import.meta.url), 'utf8')
   const details = main.slice(main.indexOf('{isExpanded && <div className="swimmer-card-details">'), main.indexOf('function PeriodOverview'))
   const header = details.slice(0, details.indexOf('<SwimmerCardPages'))
   assert.match(header, /swimmer-traffic-reasons[\s\S]*<SwimmerTodayComment/)

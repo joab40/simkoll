@@ -33,10 +33,11 @@ test('complete week comparison crosses year boundary without shifting weekdays',
   assert.equal(result.previousEnd, '2027-01-03')
 })
 test('both overview cards receive trends; comments stay in the day overview and the activity card is removed', () => {
-  const app = readFileSync(new URL('../src/main.jsx', import.meta.url), 'utf8')
+  const app = readFileSync(new URL('../src/coach-overview.jsx', import.meta.url), 'utf8')
   const panel = readFileSync(new URL('../src/coach-control-panel.jsx', import.meta.url), 'utf8')
   assert.equal((app.match(/<CoachFeelingTrend comparison=\{feelingComparison\}/g) || []).length, 2)
-  assert.match(app, /feelingComparison=\{feelingComparison\} hideComments/)
+  const coach = readFileSync(new URL('../src/coach-view.jsx', import.meta.url), 'utf8')
+  assert.match(coach, /feelingComparison=\{feelingComparison\} hideComments/)
   assert.match(app, /hideComments = false/)
   assert.match(app, /!hideComments && <CoachCategorizedCard id="anonymous-comments"><section className="coach-card comments-card">/)
   assert.doesNotMatch(app, /Vad har gruppen gjort/)

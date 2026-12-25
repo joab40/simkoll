@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises'
 test('superadmin can permanently reject only pending coach applications', async () => {
   const [api, client, directory] = await Promise.all([
     readFile(new URL('../api/auth.js', import.meta.url), 'utf8'),
-    readFile(new URL('../src/main.jsx', import.meta.url), 'utf8'),
+    readFile(new URL('../src/coach-accounts.jsx', import.meta.url), 'utf8'),
     readFile(new URL('../src/coach-account-list.jsx', import.meta.url), 'utf8'),
   ])
 
