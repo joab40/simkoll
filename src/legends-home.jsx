@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { xpPerLevel } from './legends-graphics/development.js'
+import { levelAt } from '../shared/legends-levels.js'
 import { GoalFigure } from './legends-real-goals.jsx'
 import { goalGear,goalKinds } from '../shared/legends-goal-rewards.js'
 import { Crest } from './legends-progress.jsx'
@@ -14,10 +14,10 @@ function readReceipt(key,lastRewards){
   return lastRewards.current
 }
 
-function Rewards({now,balances,recordId,lastRewards,nickname,go,goals,model}){
+function Rewards({now,levels,balances,recordId,lastRewards,nickname,go,goals,model}){
   const key=recordId && 'simkoll-legends-rewards-'+recordId
   const [receipt]=useState(()=>rewardReceipt(now,balances,goals))
-  const [changes]=useState(()=>rewardChanges(receipt,readReceipt(key,lastRewards)))
+  const [changes]=useState(()=>rewardChanges(receipt,readReceipt(key,lastRewards),levels))
   const [dismissed,dismiss]=useState(false)
   const {coins,energy}=balances
   const available=energy
@@ -44,7 +44,8 @@ function Rewards({now,balances,recordId,lastRewards,nickname,go,goals,model}){
   if(changes?.giftEnergy)highlights.push('+'+number(changes.giftEnergy)+' energi från tränaren')
   if(changes?.training)highlights.push('+'+number(changes.training)+' energi från dina pass')
   if(changes?.xp>(delta.goalXp||0))highlights.push('+'+number(changes.xp-(delta.goalXp||0))+' XP')
-  const celebrate=bonus || refund>0 || (first ? Boolean(coins||available||now.xp) : highlights.length>0)
+  const levelBonus=[delta.levelCoins&&'+'+number(delta.levelCoins)+' mynt',delta.levelEnergy&&'+'+number(delta.levelEnergy)+' energi'].filter(Boolean)
+  const celebrate=changes?.levelUp || bonus || refund>0 || (first ? Boolean(coins||available||now.xp) : highlights.length>0)
   const [fraction,setFraction]=useState(()=>celebrate && !window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1)
   useEffect(()=>{
     lastRewards.current=receipt
@@ -66,13 +67,13 @@ function Rewards({now,balances,recordId,lastRewards,nickname,go,goals,model}){
   },[animate])
 
   const count=(value,delta)=>animate ? value-Math.ceil(Math.min(value,delta)*(1-fraction)) : value
-  const xp=count(now.xp,first?now.xp%xpPerLevel:changes.xp)
-  const currentCoins=count(coins,first?coins:changes.points+changes.gifts+(changes.prizeCoins||0)+(refund||0))
-  const currentEnergy=count(available,first?available:changes.training+(changes.welcomeEnergy||0)+(changes.dailyEnergy||0)+(changes.weeklyEnergy||0)+(changes.giftEnergy||0)+(changes.goalEnergy||0))
-  const level=1+Math.floor(xp/xpPerLevel)
+  const xp=count(now.xp,first?now.xp-levelAt(now.xp,levels).start:changes.xp)
+  const currentCoins=count(coins,first?coins:changes.points+changes.gifts+(changes.levelCoins||0)+(changes.prizeCoins||0)+(refund||0))
+  const currentEnergy=count(available,first?available:changes.training+(changes.levelEnergy||0)+(changes.welcomeEnergy||0)+(changes.dailyEnergy||0)+(changes.weeklyEnergy||0)+(changes.giftEnergy||0)+(changes.goalEnergy||0))
+  const {level}=levelAt(xp,levels)
   return <>
-    <Balances {...{now,balances,go,level,xp,currentCoins,currentEnergy}}/>
-    {celebrate && !dismissed && <div className="sl-home-reward" data-refund={refund>0}>
+    <Balances {...{now,levels,balances,go,level,xp,currentCoins,currentEnergy}}/>
+    {celebrate && !dismissed && <div className="sl-home-reward" data-refund={refund>0} data-level={!!changes?.levelUp}>
       {bonus?<GoalFigure model={model} result={now}/>:<span className="sl-home-star" aria-hidden="true">★</span>}
       <div role="status">
         {latest&&<div className="gr-celebrate">
@@ -88,6 +89,10 @@ function Rewards({now,balances,recordId,lastRewards,nickname,go,goals,model}){
           {(!latest||changes?.levelUp)&&<strong>{first?'Välkommen':changes.levelUp?'Nivå '+now.level+'! Bra jobbat':'Bra jobbat'}, {nickname}!</strong>}
           {first && !latest && <span>{recordId?'Här ser du vad du har med dig från Simkoll.':'Här ser du exempelveckans saldon.'}</span>}
         </>}
+        {levelBonus.length>0&&<span className="sl-level-prize">
+          <span>{first?'Nivåbonusar hittills':changes.levelThrough>1?'Bonus för '+changes.levelThrough+' nivåer':'Nivåbonus'}</span>
+          {levelBonus.map(text=><b key={text}>{text}</b>)}
+        </span>}
         {highlights.map(text=><span key={text}>{text}</span>)}
       </div>
       <button type="button" aria-label="Stäng gratulationen" onClick={()=>dismiss(true)}>×</button>
@@ -95,16 +100,17 @@ function Rewards({now,balances,recordId,lastRewards,nickname,go,goals,model}){
   </>
 }
 
-function Balances({now,balances,go,level=now?.level,xp=now?.xp,currentCoins,currentEnergy}){
+function Balances({now,levels,balances,go,level=now?.level,xp=now?.xp,currentCoins,currentEnergy}){
+  const stage=levelAt(xp||0,levels)
   const energy=balances?.energy
   return <div className="sl-home-stats">
     <button className="sl-home-progress" type="button" onClick={()=>go('progress')}
-      aria-label={now?'Min utveckling, nivå '+now.level+', '+number(now.xp)+' XP, '+(xpPerLevel-now.xp%xpPerLevel)+' XP till nästa nivå':'Min utveckling'}>
+      aria-label={now?'Min utveckling, nivå '+now.level+', '+number(now.xp)+' XP, '+levelAt(now.xp,levels).remaining+' XP till nästa nivå':'Min utveckling'}>
       <Crest level={level??'–'}/>
       <span>
         <span className="sl-home-line"><strong>Nivå {level??'–'} <span>{now?.rank}</span></strong><b>{number(xp)} XP</b></span>
-        <span className="sl-home-meter"><i style={{width:(xp||0)%xpPerLevel*100/xpPerLevel+'%'}}/></span>
-        <span className="sl-home-line"><small>Min utveckling ›</small>{now && <small>{xpPerLevel-xp%xpPerLevel} XP till nivå {level+1}</small>}</span>
+        <span className="sl-home-meter"><i style={{width:stage.percent+'%'}}/></span>
+        <span className="sl-home-line"><small>Min utveckling ›</small>{now && <small>{stage.remaining} XP till nivå {level+1}</small>}</span>
       </span>
     </button>
     <button type="button" className="sl-home-coins" onClick={()=>go('shop')}
@@ -123,11 +129,11 @@ function Balances({now,balances,go,level=now?.level,xp=now?.xp,currentCoins,curr
 }
 
 export default function HomeOverview({progress,recordId,...props}){
-  const {now,data,loading,error,refresh}=progress
+  const {now,data,levels,loading,error,refresh}=progress
   const balances=data?.balances
   return <section className="sl-home-overview" aria-label="Mina framsteg">
-    {now && balances ? <Rewards key={[recordId,balances.points,balances.gifts,balances.prizeCoins,balances.shopRefund,balances.welcomeEnergy,balances.dailyEnergy,balances.weeklyEnergy,now.training,now.xp,data.goals?.steps,data.goals?.count].join('/')}
-      {...props} goals={data.goals} recordId={recordId} now={now} balances={balances}/> : <Balances now={now} go={props.go}/>}
+    {now && balances ? <Rewards key={[recordId,balances.levelRewards?.through,balances.points,balances.gifts,balances.prizeCoins,balances.shopRefund,balances.welcomeEnergy,balances.dailyEnergy,balances.weeklyEnergy,now.training,now.xp,data.goals?.steps,data.goals?.count].join('/')}
+      {...props} levels={levels} goals={data.goals} recordId={recordId} now={now} balances={balances}/> : <Balances levels={levels} now={now} go={props.go}/>}
     {!loading && data?.energyUnavailable && !error && <div className="sl-home-error" role="status">
       Dina energibonusar kunde inte hämtas.<button type="button" onClick={refresh}>Försök igen</button>
     </div>}

@@ -293,3 +293,9 @@
   .bal-prices>div {font-size:13px;gap:4px;grid-template-columns:minmax(0,1fr) repeat(3,18%)}
   .bal-prices b {font-size:12px}
 }
+
+@container balance (max-width:750px){
+  .bal-studio .bal-tabs {display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}
+  .bal-studio .bal-tabs button {grid-column:span 2;max-width:none}
+  .bal-studio .bal-tabs button:nth-last-child(-n+2) {grid-column:span 3}
+}

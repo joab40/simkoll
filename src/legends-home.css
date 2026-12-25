@@ -95,3 +95,13 @@
   .sl-home-stats strong { font-size:18px }
   .sc-game .sl-home-stats button:not(.sl-race-button) { padding-inline:4px; gap:7px }
 }
+
+.sl-home-reward[data-level=true] {border-color:#f6cb64;background-image:linear-gradient(115deg,#523c19,#144769 52%,#112a4b);box-shadow:0 0 18px #f8c45126}
+.sl-level-prize {display:flex;flex-wrap:wrap;gap:5px 10px;align-items:center;font-size:14px;font-weight:700}
+.sl-level-prize b {background:#071d35b3;color:#ffdf72;border:1px solid #eac45c80;border-radius:20px;padding:4px 10px}
+.sl-level-prize b+b {color:#85ffe4;border-color:#70edd680}
+@container career (max-width:550px){
+  .sl-level-prize {font-size:13px;gap:4px 6px}
+  .sl-level-prize>span {flex-basis:100%}
+  .sl-level-prize b {padding:3px 8px}
+}

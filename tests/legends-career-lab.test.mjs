@@ -20,7 +20,7 @@ const progress=careerProgress({real:{distance:4000},played:{turn:1200,distance:2
 
 test('level titles remain open-ended, with no speed from titles, clothing style or goal XP',()=>{
   const veteran=careerProgress({goalXp:250*500})
-  assert.equal(veteran.level,501)
+  assert.equal(veteran.level,504)
   assert.equal(veteran.rank,'Legend')
   assert.equal(veteran.nextRank,undefined)
   assert.deepEqual(trialPace(event,25,initial,veteran),trialPace(event,25,{...initial,style:1},careerProgress()))

@@ -1,7 +1,7 @@
 import { defaultEnergyRules,energySources,weeklySources } from '../shared/legends-energy.js'
 import { gamePortrait } from './legends-illustration.jsx'
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { stations, exercises, level, roundLimits, roundRules, scoreMoves, shotPoints, trainingAction } from '../shared/legends-training.js'
+import { stations, exercises, level, roundLimits, roundRules, scoreMoves, shotPoints, trainingView, trainingAction } from '../shared/legends-training.js'
 import { product, families, stationGainz, kitTier, equipmentName } from '../shared/legends-shop.js'
 import { Academy, AcademyPlay, AcademyResult } from './legends-academy.jsx'
 import Shop, { LoadoutButton } from './legends-shop.jsx'
@@ -9,22 +9,24 @@ import { trainingArtist } from './legends-graphics/index.js'
 import { gameXp } from './legends-graphics/development.js'
 import { Sprite, face } from './legends-wardrobe.jsx'
 import { wearProduct } from '../shared/legends-outfit.js'
-import { demoEnergy, demoPoints, demoWeek, demoTraining, storeDemoTraining } from './legends-demo.js'
+import { demoEnergy, demoLevels, demoPoints, demoWeek, demoTraining, storeDemoTraining } from './legends-demo.js'
 import LegendsFaq from './legends-faq.jsx'
 import './legends-training.css'
 
-import { usePublished } from './legends-studio-context.js'
+import { useLevelRules,usePublished } from './legends-studio-context.js'
 import { GymStage, SquatLoad, SquatResult } from './legends-gym.jsx'
 import { squatProgress } from '../shared/legends-squat.js'
 
-function DemoCenter(key,shop,rules,memory) {
+function DemoCenter(key,shop,rules,memory,levels) {
   const saved=demoTraining(key,memory)
   const week=demoWeek
-  let state=demoEnergy(saved.state,rules),revision=saved.revision
+  let state=demoEnergy(saved.state,rules,levels,saved.revision),revision=saved.revision
   return body=>{
     const {next,...response}=trainingAction({state,revision,week,shop,points:demoPoints},body,Date.now(),String(revision+1))
     if(next){
-      state=next;revision++
+      state=demoLevels(next,levels,revision)
+      revision++
+      if(state!==next)response.center=trainingView(state,week,demoPoints,revision,shop)
       storeDemoTraining(key,memory,{state,revision})
     }
     return response
@@ -198,7 +200,8 @@ function EnergyDetails({center,rules}){
 export default function TrainingCenter({player,playingModel=player.model,showProgress,save,demoKey,back,start,guard,onRevoked,initialShop,initialAcademy,initialDrill,onProgress,openStudio,showPractice,fromPractice,demoMemory}){
   const publishedShop=usePublished('shop')
   const energyRules=usePublished('energy')?.value||defaultEnergyRules
-  const [demo]=useState(()=>save?null:DemoCenter(demoKey&&demoKey+'-training',publishedShop,energyRules,demoMemory))
+  const levels=useLevelRules()
+  const [demo]=useState(()=>save?null:DemoCenter(demoKey&&demoKey+'-training',publishedShop,energyRules,demoMemory,levels))
   const [center,setCenter]=useState(null), [limit,setLimit]=useState(initialAcademy||initialDrill?0:100)
   const [academy,setAcademy]=useState(initialAcademy)
   const [area,setArea]=useState(null), [mode,setMode]=useState(initialDrill||(initialAcademy?'launch':null))
@@ -233,7 +236,12 @@ export default function TrainingCenter({player,playingModel=player.model,showPro
       if(body.action!=='round-start')onProgress(data)
       setCenter(data.center)
       if(data.roundId){setGame(data.roundId);setResult(null)}
-      if(data.result)setResult(data.result)
+      if(data.result){
+        const {through=1,coins=0,energy=0}=center?.levelRewards||{}
+        const award=data.center.levelRewards
+        const bonus=award?.through>through?{level:award.through,coins:award.coins-coins,energy:award.energy-energy}:null
+        setResult({...data.result,levelBonus:bonus})
+      }
       return true
     } catch(e) {
       if(e.status===403)onRevoked?.()
@@ -361,6 +369,11 @@ export default function TrainingCenter({player,playingModel=player.model,showPro
       <AcademyPlay model={playingModel} mode={mode} id={game} center={center} onComplete={complete}/>:
       <Play model={playingModel} mode={mode} tier={tier} extra={extra} onComplete={complete} squat={squat} best={best}/>)}
     {live&&pending&&<p role="status">Sparar din omgång…</p>}
+    {result?.levelBonus&&<div className="tc-level-bonus" role="status">
+      <strong>★ Nivå {result.levelBonus.level}! Bra jobbat, {player.nickname}!</strong>
+      {result.levelBonus.coins>0&&<b>+{result.levelBonus.coins} mynt</b>}
+      {result.levelBonus.energy>0&&<b>+{result.levelBonus.energy} energi</b>}
+    </div>}
     {result?.energy>0 && showProgress && <button type="button" className="lp-reward" disabled={pending} onClick={showProgress}>
       +{gameXp(result.energy).toLocaleString('sv-SE',{maximumFractionDigits:1})} XP · Min utveckling →
     </button>}

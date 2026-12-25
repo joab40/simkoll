@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { trainingWeeks } from '../server/legends-training.js'
-import { level, roundRules, shotPoints, stations, trainingAction, trainingView } from '../shared/legends-training.js'
+import { earnedTotal, level, roundRules, shotPoints, stations, trainingAction, trainingView } from '../shared/legends-training.js'
 import { stationFor, stationGainz, product } from '../shared/legends-shop.js'
 import { careerProgress } from '../src/legends-graphics/development.js'
 
@@ -83,6 +83,18 @@ test('FAQ examples match a shop purchase, a full turn round and the two types of
   const gainz={rope:60,jump:40}
   assert.equal(level(gainz.rope),1)
   assert.equal(level(stationGainz({gainz},stationFor('rope'))),2)
+})
+
+test('calculating lifetime XP does not roll old sessions or level energy into the reserve twice',()=>{
+  const state={week:'2026-12-21',reserve:{shared:15},spent:{shared:3},levelRewards:{through:2,coins:15,energy:5}}
+  const input={...source,state,today:'2026-12-29'}
+  let training=0
+  const career=trainingWeeks(input,(_,areas)=>{training+=earnedTotal(areas)})
+  const wallet=trainingWeeks({...input,since:state.week})
+  assert.deepEqual(career,wallet)
+  assert.equal(training,47+8)
+  assert.equal(career.state.reserve.shared,15+8-3)
+  assert.deepEqual(career.state.levelRewards,state.levelRewards)
 })
 
 test('Unspent energy rolls over once through rest weeks, using previous savings first',()=>{

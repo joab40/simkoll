@@ -1,13 +1,14 @@
 import { stations, tiers, legacyPrices, upgradeCost } from '../shared/legends-shop.js'
 import { exercises } from '../shared/legends-training.js'
-import { gameXp, trainingXp, xpPerLevel } from './legends-graphics/development.js'
+import { defaultLevels,levelAt,levelGains } from '../shared/legends-levels.js'
+import { gameXp, trainingXp } from './legends-graphics/development.js'
 
 export const seasonWeeks=52
 export const liveRules={
   gear:tiers.slice(1).map(({label,cost,bonus,level})=>({label,cost,bonus,level})),
-  tradeIn:true,energy:100,gainzPerLevel:100,xpPerLevel,shared:true,gearXp:false,coinsPerPoint:1,
+  tradeIn:true,energy:100,gainzPerLevel:100,levels:defaultLevels,shared:true,gearXp:false,coinsPerPoint:1,
 }
-export const beforeSharedRules={...liveRules,shared:false,gearXp:true}
+export const beforeSharedRules={...liveRules,levels:null,xpPerLevel:250,shared:false,gearXp:true}
 export const previousRules={
   ...beforeSharedRules,tradeIn:false,
   gear:liveRules.gear.map((item,i)=>({...item,cost:legacyPrices[i+1]})),
@@ -63,6 +64,7 @@ export function simulateSeason(profile,plan,rules){
   const rows=[]
   const budgets=rules.shared?1:profile.goals
   let coins=profile.coins,paid=0,energy=0,used=0,gainz=0,areaGainz=0,tier=0,bonusTotal=0
+  let level=1,levelEnergy=0,levelCoins=0
   for(let week=0;week<=seasonWeeks;week++){
     const rest=plan.rest.includes(week)
     const active=week>0&&!rest
@@ -76,6 +78,16 @@ export function simulateSeason(profile,plan,rules){
     areaGainz+=spent+bonus
     gainz+=spent*budgets+bonus
     bonusTotal+=bonus
+    const xp=Math.round(trainingXp(energy)+gameXp(rules.gearXp?gainz:used))
+    if(rules.xpPerLevel)level=1+Math.floor(xp/rules.xpPerLevel)
+    else{
+      const reached=levelAt(xp,rules.levels).level
+      const reward=levelGains(level,reached,rules.levels)
+      level=reached
+      levelCoins+=reward.coins
+      levelEnergy+=reward.energy
+      coins+=reward.coins
+    }
     // Week zero is the initial shop visit. Subsequent purchases happen
     // after that week's rounds and can only improve future workouts.
     const bought=[]
@@ -88,9 +100,8 @@ export function simulateSeason(profile,plan,rules){
       bought.push(item.label)
       tier++
     }
-    const xp=Math.round(trainingXp(energy)+gameXp(rules.gearXp?gainz:used))
-    rows.push({week,rest,coins,paid,energy,used,gainz,areaGainz,bonusTotal,xp,
-      level:1+Math.floor(xp/rules.xpPerLevel),areaLevel:1+Math.floor(areaGainz/rules.gainzPerLevel),
+    rows.push({week,rest,coins,paid,energy:energy+levelEnergy,used,gainz,areaGainz,bonusTotal,xp,
+      level,levelEnergy,levelCoins,areaLevel:1+Math.floor(areaGainz/rules.gainzPerLevel),
       income,earned:earned*budgets,spent:spent*budgets,bonus,bought,
       model:path[tier-1]?.label||tiers[0].label})
   }

@@ -15,7 +15,7 @@ const multiply=(mix,n)=>Object.fromEntries(Object.entries(mix).map(([id,value])=
 
 // Equal weekly budgets. Buy whole rounds of stroke practice from one third
 // of the game budget. The remainder goes to regular drills at base rates.
-export function simulateCareers(settings,config){
+export function simulateCareers(settings,config,levels){
   const {pool,code,weeks,budget,profiles,horizon,category}=settings
   const events=eventChoices(pool).filter(e=>!e.relay)
   const event=events.find(e=>eventCode(e)===code)||events[0]
@@ -38,7 +38,7 @@ export function simulateCareers(settings,config){
         return [id,count*rules[id].gainz]
       }))]))
       for(const id of parts)played[specialties[id].mode]+=rounds*rules[id].gainz
-      const progress=careerProgress({real,played,special})
+      const progress=careerProgress({real,played,special},{levels})
       const {growth,build}=progress
       const nickname=(i?'David':'Lia')+' · '+label
       return {season,progress,rounds,lane:i+4,swimmers:[{model,nickname,growth,build}],

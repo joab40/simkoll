@@ -1,3 +1,4 @@
+import { defaultLevels } from '../shared/legends-levels.js'
 import { defaultSpecial } from '../shared/legends-special.js'
 import { defaultEnergyRules } from '../shared/legends-energy.js'
 import test from 'node:test'
@@ -169,6 +170,11 @@ test('only assigned coaches draft, publication requires a lead, conflicts preser
   const next=await call('coach',{...action,kind:'technique',revision:1,value:restored})
   assert.equal(next.draft.butterfly.flyEvery,3)
   assert.equal(next.live.butterfly.flyEvery,2)
+  const levels={action:'studio-publish',kind:'levels',revision:0,value:{...defaultLevels,repeat:{xp:400,coins:3,energy:4}}}
+  await assert.rejects(call('coach',levels),{status:403})
+  await assert.rejects(call('head_coach',{...levels,value:{...levels.value,steps:levels.value.steps.toReversed()}}),{status:400})
+  assert.deepEqual((await call('coach',{...levels,action:'studio-save'})).live,defaultLevels)
+  assert.deepEqual((await call('head_coach',{...levels,revision:1})).live,levels.value)
   const special={action:'studio-publish',kind:'special',value:{...defaultSpecial,trial:{energy:9,gainz:7}},revision:0}
   await assert.rejects(call('coach',special),{status:403})
   await assert.rejects(call('head_coach',{...special,value:{...special.value,start:{energy:0,gainz:8}}}),{status:400})
@@ -288,6 +294,14 @@ test('SQL 193 is repeatable and publishes only the game values atomically',{skip
   await assert.rejects(insert('special'))
   await db.exec('reset role')
   assert.deepEqual((await db.query(published)).rows,[{setting_value:{revision:2,value:defaultSpecial}}])
+  const sql204=await readFile(new URL('../supabase/migrations/204_swim_legends_levels.sql',import.meta.url),'utf8')
+  await db.exec(sql204)
+  await db.exec(sql204)
+  await db.exec("set role service_role; insert into swim_legends_studio values ('levels',1,false,'1','A','{}'); reset role")
+  const levels="select setting_value from app_settings where setting_key='swim_legends_levels'"
+  assert.deepEqual((await db.query(levels)).rows,[])
+  await db.query("insert into swim_legends_studio values ('levels',2,true,'1','A',$1)",[JSON.stringify(defaultLevels)])
+  assert.deepEqual((await db.query(levels)).rows,[{setting_value:{revision:2,value:defaultLevels}}])
   assert.deepEqual((await db.query(current)).rows,[{rev:'3'}])
   await db.exec('reset role; set role authenticated')
   await assert.rejects(db.exec('select * from swim_legends_studio'))

@@ -1,7 +1,7 @@
 import React,{useMemo,useState} from 'react'
 import { eventLabel,eventCode,kmTime } from '../shared/legends-km-engine.js'
 import { strategies } from '../shared/legends-pacing.js'
-import { usePublished } from './legends-studio-context.js'
+import { useLevelRules,usePublished } from './legends-studio-context.js'
 import { lookupRecord } from './legends-arena/records.js'
 import { openingLab,programmes,simulateCareers } from './legends-career-simulation.js'
 import { Illustration } from './legends-illustration.jsx'
@@ -85,12 +85,13 @@ function Benchmarks({lanes,records,season}){
 
 export default function CareerLab({settings=openingLab,onChange}){
   const [watch,toggle]=useState(false)
+  const levels=useLevelRules()
   const config=usePublished('special')?.value
   const book=usePublished('records')?.value
   const techniques=usePublished('technique')?.value
   const {category,pool,season,horizon,profiles,plan,budget,weeks,code}=settings
-  const {event,events,lanes}=useMemo(()=>simulateCareers({category,pool,horizon,profiles,plan,budget,weeks,code},config),
-    [category,pool,horizon,profiles,plan,budget,weeks,code,config])
+  const {event,events,lanes}=useMemo(()=>simulateCareers({category,pool,horizon,profiles,plan,budget,weeks,code},config,levels),
+    [category,pool,horizon,profiles,plan,budget,weeks,code,config,levels])
   const heat=useMemo(()=>({lanes:lanes.map(rows=>rows[season]),pool,event,laneCount:8,round:at(season),techniques,
     target:{id:'VR',category}}),[event,lanes,season,pool,techniques,category])
   const [a,b]=heat.lanes

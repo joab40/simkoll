@@ -1,3 +1,4 @@
+import { useLevelRules } from './legends-studio-context.js'
 import React, { useEffect, useMemo, useState } from 'react'
 import { options } from '../shared/legends-player.js'
 import { loadTeam } from './legends-wardrobe.jsx'
@@ -130,7 +131,7 @@ function Training({name,week,setWeek,team,copy,identical,grow,setGrow,effects,se
       <details>
         <summary>Så räknar vi</summary>
         <p>Vi upprepar veckan fyra gånger per månad. Områden med pass räknas som aktiva mål och delar på 100 energi per vecka. Målen är fyra simpass, två gympass och två landpass. Simenergin fördelas mellan sprint, distans och teknik.</p>
-        <p>En energipoäng ger en Gainz. Vi använder all energi utan utrustningsbonus. Träningspassen ger 40 % och spelet 60 % av karriärens XP. 250 XP ger en ny nivå. Längdtillväxten planar ut och stannar under 13 %.</p>
+        <p>En energipoäng ger en Gainz. Vi använder all energi utan utrustningsbonus. Träningspassen ger 40 % och spelet 60 % av karriärens XP. Nivåerna följer klubbens XP-kurva. Längdtillväxten planar ut och stannar under 13 %.</p>
       </details>
     </div>
   </aside>
@@ -160,7 +161,8 @@ export default function DevelopmentStudio({accountId}){
   const [weeks,setWeeks]=useState(()=>members.map(()=>plans.all.week))
   const [grow,setGrow]=useState(true)
   const [effects,setEffects]=useState({})
-  const results=useMemo(()=>weeks.map(week=>simulate(week,month,{grow,effects})),[weeks,month,grow,effects])
+  const levels=useLevelRules()
+  const results=useMemo(()=>weeks.map(week=>simulate(week,month,{grow,effects,levels})),[weeks,month,grow,effects,levels])
   const week=weeks[selected],name=options.avatar[selected]
   const identical=weeks.every(w=>sameWeek(week,w))
   return <section className="leo motion-studio dev-studio" aria-label="Utvecklingsstudio">

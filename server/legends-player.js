@@ -5,7 +5,8 @@ import { canWearGoals } from '../shared/legends-goal-rewards.js'
 import { randomUUID } from 'node:crypto'
 import { validCoinGrant } from '../shared/swim-legends.js'
 import { sprintTraining,trainingView } from '../shared/legends-training.js'
-import { careerProgress } from '../src/legends-graphics/development.js'
+import { levelRules } from '../shared/legends-levels.js'
+import { careerProgress,awardCareer } from '../src/legends-graphics/development.js'
 import { avatarCard, legendsTraining, trainingContext } from './legends-training.js'
 import { legendsTrials } from './legends-trials.js'
 import { challenges } from './legends-challenges.js'
@@ -109,7 +110,7 @@ export async function coachBetaPlayer(request, profileId) {
 
 // Solo 25 m uses a moving target, not the Academy's start signal. Recompute
 // its time with the saved specialty and store the milestone in the same write.
-async function practiceResults(path, {action, attempt, avatarRevision},profileId,group) {
+async function practiceResults(path, {action, attempt, avatarRevision},profileId,group,levels) {
   const opening = action === 'practice-open'
   if (!opening && !validSprint(attempt)) fail('Kontrollera starten och försök igen.')
   const select = opening ? 'practice:training_state->practice,bests:training_state->bests' :
@@ -136,7 +137,11 @@ async function practiceResults(path, {action, attempt, avatarRevision},profileId
     const athlete=ctx&&{model:row.model,progress:careerProgress(ctx.development.now)}
     const practice=recordSprint(state,attempt,row.model.favoriteStroke,now,athlete)
     const training=paid?sprintTraining(ctx.wallet,attempt,now):null
-    const next={...(training?.next||state),practice}
+    let next={...(training?.next||state),practice}
+    if(training?.result&&!training.result.skipped){
+      next=awardCareer(next,athlete.progress.training,levels,revision)
+      training.center=trainingView(next,ctx.wallet.week,ctx.wallet.points,revision+1)
+    }
     if (state.round) next.round = {...state.round, beforeGrant:state.round.beforeGrant ?? revision}
     const guard = '&revision=eq.' + row.revision + '&training_revision=eq.' + revision
     const saved = await supabaseRequest(path + guard + '&select=training_revision', {
@@ -156,18 +161,18 @@ export async function legendsPlayer(request, profileId, trainingGroup,studio,inv
   // A stale tab must not save its draft to a different signed-in swimmer.
   if (request.query.player !== profileId) fail('Öppna spelet igen med rätt simmarprofil.', 403)
   const owner = 'profile_id=eq.' + encodeURIComponent(profileId)
-  if (request.method === 'GET' && request.query.card==='1') return avatarCard(profileId,trainingGroup,studio?.energy?.value)
+  if (request.method === 'GET' && request.query.card==='1') return avatarCard(profileId,trainingGroup,studio?.energy?.value,levelRules(studio?.levels?.value))
   if (request.method === 'GET') return rows(owner + '&select=' + fields)
   const { action, model, nickname, revision, event, gameId } = request.body || {}
   const gameFilter = careerFilter(gameId)
   if(typeof action==='string'&&action.startsWith('challenge-'))
     return challenges(profileId,trainingGroup,request.body,gameFilter,invited)
   if (action === 'practice-open' || action === 'practice-finish') {
-    return practiceResults(table + '?' + owner + gameFilter, request.body,profileId,trainingGroup)
+    return practiceResults(table + '?' + owner + gameFilter, request.body,profileId,trainingGroup,levelRules(studio?.levels?.value))
   }
   const mine = owner + gameFilter + '&select=' + fields
   if (['trial-open','trial-duels','trial-plan','trial-goal','trial-start','trial-finish'].includes(action)) return legendsTrials(profileId,trainingGroup,request.body,gameFilter,studio,invited)
-  if (['development','center','gear','equip','round-start','round-end','special-goal','special-start','special-end'].includes(action)) return legendsTraining(profileId,trainingGroup,request.body,gameFilter,studio?.shop,studio?.tour?.value,studio?.energy?.value,studio?.special?.value)
+  if (['development','center','gear','equip','round-start','round-end','special-goal','special-start','special-end'].includes(action)) return legendsTraining(profileId,trainingGroup,request.body,gameFilter,studio)
   const updated_at = new Date().toISOString()
   if (action === 'finish' && (event === 'start' || event === 'relay')) {
     // Separate idempotent milestones, never synced back from the appearance editor.

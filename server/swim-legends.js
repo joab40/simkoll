@@ -111,7 +111,7 @@ async function coach(request, setting, betaGroupId, betaProfileIds, studio) {
       const {group,member}=request.query
       check(typeof group==='string'&&trainingGroupId(group)===group&&(!betaGroupId||betaGroupId===group),'Kontrollera spelarens grupp.',403)
       const {trainingGroups}=await validateSwimmers([id],setting,group)
-      return coachPlayerCard(request,id,group,member,actor.sub,trainingGroups.get(id))
+      return coachPlayerCard(request,id,group,member,actor.sub,trainingGroups.get(id),studio?.levels?.value)
     }
     await validateSwimmers([id], setting, betaGroupId)
     const result = await coachBetaPlayer(request, id)

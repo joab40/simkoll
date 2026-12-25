@@ -1,3 +1,4 @@
+import { levelRules } from '../shared/legends-levels.js'
 import { isDeepStrictEqual } from 'node:util'
 import { calendarHeats } from './legends-calendar.js'
 import { randomInt, randomUUID } from 'node:crypto'
@@ -37,7 +38,7 @@ const monday=()=>planningMonday(stockholmDate())
 
 // Reuse Min utveckling without querying teammates' diaries. Only derived
 // scores are stored for the race engine and never returned in the roster.
-async function membership(profile,filter,body,group){
+async function membership(profile,filter,body,group,levels){
   const path=players+'profile_id=eq.'+encodeURIComponent(profile.id)+filter
   const fields='&select=club_key,club_group,club_stats,training_revision,club_live,club_test_pb,club_practice,club_duels'
   const [mine]=await get(path+fields)
@@ -80,7 +81,7 @@ async function membership(profile,filter,body,group){
       if(joined && mine.club_stats && error.status===503)return currentMember
       throw error
     }
-    const progress=careerProgress(snapshot.development.now)
+    const progress=careerProgress(snapshot.development.now,{levels})
     const {build,growth,level}=progress
     const skills=raceSkills(progress)
     const {shoulders,arms,thighs,calves}=build
@@ -306,7 +307,7 @@ export async function legendsClub({group,invited,profile,filter,body,calendar=tr
     const participants=coach?await roster(group,invited,true,true):[{...profile,clubKey:'me'}]
     return {heats:await calendarHeats(participants)}
   }
-  const member=coach?null:await membership(profile,filter,body,group)
+  const member=coach?null:await membership(profile,filter,body,group,levelRules(studio?.levels?.value))
   const me=member?.key??null
   if(member)result.sharing=member.sharing
   if(action==='club-records'||action==='club-monitor'){

@@ -6,7 +6,8 @@ import { planningAddDays } from '../shared/weekly-planning.js'
 import { exercises } from '../shared/legends-training.js'
 import { drills } from '../shared/legends-academy.js'
 import { presets, validPlayerModel, initial } from '../shared/legends-player.js'
-import { careerProgress, ranks, xpPerLevel } from '../src/legends-graphics/development.js'
+import { xpForLevel } from '../shared/legends-levels.js'
+import { careerProgress, ranks } from '../src/legends-graphics/development.js'
 import { gameDimensions } from '../src/legends-graphics/proportions.js'
 
 const since='2026-03-23'
@@ -132,7 +133,7 @@ test('Training and game award 40 and 60 XP per hundred. Each exercise specialize
   assert.ok(score(byMode('glide'),'line')>score(byMode('turn'),'line'))
   assert.ok(score(byMode('rope'),'endurance')>score(byMode('core'),'endurance'))
   for(const [level,title] of ranks){
-    const next=careerProgress({real:{distance:(level-1)*xpPerLevel/.4}})
+    const next=careerProgress({real:{distance:xpForLevel(level)/.4}})
     assert.equal(next.level,level)
     assert.equal(next.rank,title)
   }

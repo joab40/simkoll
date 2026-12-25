@@ -1,3 +1,4 @@
+import { awardCareer } from './legends-graphics/development.js'
 import { raceCredit } from '../shared/legends-history.js'
 import { homeBalances, pooled, trainingView } from '../shared/legends-training.js'
 
@@ -18,18 +19,22 @@ export const demoWeek={
 export const demoGainz={rope:50,squat:25,turn:75}
 export const demoPoints=1000
 // One fixed example day for the local coach demo, without profile data.
-export function demoEnergy(state,rules){
+export function demoLevels(state,levels,revision=0){
+  return levels?awardCareer(state,16*90+50,levels,revision):state
+}
+export function demoEnergy(state,rules,levels,revision){
+  state=demoLevels(state,levels,revision)
   if(!rules||state.energyBonus)return state
   const {welcome,daily,planning,diary}=rules
   const weekly=planning+diary
   return {...state,reserve:{shared:pooled(state.reserve)+welcome+daily+weekly},
     energyBonus:{welcome,daily,weekly,today:daily,week:'test',awards:{planning,diary}}}
 }
-export function demoDevelopment(played=demoGainz,state={},rules){
+export function demoDevelopment(played=demoGainz,state={},rules,levels){
   const past=weeks=>({real:{sprint:20*weeks,distance:13*weeks,technique:7*weeks,
     gym:25*weeks,land:25*weeks},played:{}})
   const real=past(16).real
-  return {areas:demoWeek,balances:homeBalances(trainingView(demoEnergy(state,rules),demoWeek,demoPoints)),week:past(16),month:past(12),quarter:past(4),
+  return {areas:demoWeek,balances:homeBalances(trainingView(demoEnergy({...state,gainz:played},rules,levels),demoWeek,demoPoints)),week:past(16),month:past(12),quarter:past(4),
     now:{played,...raceCredit(state),special:state.special,strokeGoals:state.strokeGoals,gearBonus:state.gearBonus||0,real:{...real,sprint:real.sprint+9,distance:real.distance+8,gym:real.gym+17,land:real.land+16}}}
 }
 

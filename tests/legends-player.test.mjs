@@ -1,3 +1,4 @@
+import { defaultLevels,levelAt } from '../shared/legends-levels.js'
 import { defaultEnergyRules } from '../shared/legends-energy.js'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
@@ -335,21 +336,45 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
   assert.equal(afterReplay.now.gearBonus,4)
   assert.equal(afterReplay.week.gearBonus,0)
   assert.deepEqual(afterReplay.week.played,{rope:0})
-  assert.deepEqual(await home(),{points:1000,coins:925,gifts:0,energy:0,earned:36,reserve:0})
+  assert.deepEqual(await home(),{points:1000,coins:940,gifts:0,energy:5,earned:36,reserve:5,levelRewards:{through:2,coins:15,energy:5}})
   assert.deepEqual(rows.get(a).training_state.history.recent,{[monday]:{rope:40}})
   expected.gainz={rope:40}
   assert.deepEqual((await call()).data.player,expected)
   const shoes=await call({action:'gear',product:'shoes-1',revision:3,cost:0})
-  assert.equal(shoes.data.center.coins,870)
+  assert.equal(shoes.data.center.coins,885)
   assert.equal(shoes.data.center.extras.squat,'shoes-1')
   const remove={action:'equip',product:'shoes-1',remove:true,revision:4}
   assert.equal((await call(remove,b)).code,403)
   assert.deepEqual((await call(remove)).data.center.extras,{})
-  assert.equal((await call({...remove,remove:false,revision:5})).data.center.coins,870)
+  assert.equal((await call({...remove,remove:false,revision:5})).data.center.coins,885)
   assert.equal((await call({action:'center'})).data.center.extras.squat,'shoes-1')
+  await t.test('a live curve is projected without a write, credits the owner only once and ignores client overrides',async()=>{
+    const initial=structuredClone(rows.get(a))
+    const custom={...defaultLevels,steps:defaultLevels.steps.map((row,i)=>({...row,xp:(i+1)*10,coins:7,energy:3}))}
+    published.push({setting_key:'swim_legends_levels',setting_value:{revision:1,value:custom}})
+    try{
+      const preview=(await card()).data.card
+      assert.deepEqual([preview.xp,preview.level,preview.coins,preview.energy],[36,4,899,11])
+      assert.deepEqual(rows.get(a),initial)
+      const [first,other]=await Promise.all([home(),call({action:'center',levels:defaultLevels,xp:9000})])
+      assert.deepEqual(first.levelRewards,{through:4,coins:29,energy:11})
+      assert.deepEqual(other.data.center.levelRewards,first.levelRewards)
+      assert.equal(rows.get(a).training_revision,initial.training_revision+1)
+      assert.deepEqual(await home(),first)
+      published.at(-1).setting_value={revision:2,value:defaultLevels}
+      assert.deepEqual(await home(),first)
+      published.at(-1).setting_value={revision:3,value:custom}
+      assert.deepEqual(await home(),first)
+      assert.equal(rows.get(a).training_revision,initial.training_revision+1)
+    }finally{
+      published.pop()
+      rows.set(a,initial)
+    }
+  })
   await t.test('a gym PB is private, can be attempted at zero energy and survives a reload',async()=>{
     const account=structuredClone(rows.get(a))
     try{
+      rows.get(a).training_state.reserve={shared:0}
       const start={action:'round-start',mode:'squat',tier:0,limit:0,revision:account.training_revision,squat:{kg:25,pb:true}}
       assert.equal((await call(start,b)).code,403)
       assert.equal((await call({...start,squat:{kg:35,pb:true}})).code,400)
@@ -481,7 +506,7 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
   await t.test('optional trial and solo training apply the agreed price once with their results',async()=>{
     const old=structuredClone(rows.get(a))
     try{
-      assert.equal((await call({action:'center'})).data.center.energy,0)
+      assert.equal((await call({action:'center'})).data.center.energy,5)
       rows.get(a).training_state.reserve={shared:20}
       const before=(await call({action:'center'})).data.center
       const start={action:'trial-start',price:{energy:5,gainz:5},avatarRevision:old.revision,
@@ -535,6 +560,7 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
       assert.deepEqual(registered.data.tour.plans[start.meetId].events,plan.events)
       assert.equal((await call(plan)).code,409)
       start.revision=registered.data.revision
+      rows.get(a).training_state.reserve={shared:0}
       assert.equal((await call(start)).code,409)
       rows.get(a).training_state.reserve={shared:10}
       const before=(await call({action:'center'})).data.center
@@ -552,11 +578,13 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
       assert.equal((await call(payload)).data.result.id,active.id)
       assert.equal((await call({...start,revision:saved.revision})).code,409)
       const after=(await call({action:'center'})).data.center
-      assert.equal(after.coins,before.coins+award.coins)
+      const levelUp=36+award.xp>=60
+      assert.equal(after.levelRewards.through,levelUp?3:2)
+      assert.equal(after.coins,before.coins+award.coins+(levelUp?25:0))
       assert.equal(after.gainz.launch,(before.gainz.launch||0)+2)
       assert.equal(after.raceXp,award.xp)
       assert.equal(after.raceGainz,10)
-      assert.equal(after.energy,before.energy-5)
+      assert.equal(after.energy,before.energy-5+(levelUp?5:0))
       assert.equal(rows.get(a).training_revision,old.training_revision+1)
       const {book}=(await call({action:'trial-open'})).data
       assert.deepEqual(book.ledger[start.meetId],[award])
@@ -669,11 +697,11 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
     const finish={action:'round-end',roundId:started.data.roundId,moves:Array(10).fill(1094),revision:1}
     const result=await call(finish)
     assert.equal(result.code,200)
-    assert.equal(result.data.center.coins,1600)
+    assert.equal(result.data.center.coins,1615)
     assert.equal(result.data.center.points,1000)
-    assert.deepEqual(await home(),{points:1000,coins:1600,gifts:600,energy:11,earned:36,reserve:0})
+    assert.deepEqual(await home(),{points:1000,coins:1615,gifts:600,energy:16,earned:36,reserve:5,levelRewards:{through:2,coins:15,energy:5}})
     const shop=await call({action:'gear',mode:'rope',tier:1,revision:result.data.center.revision,giftCoins:5000})
-    assert.equal(shop.data.center.coins,1525)
+    assert.equal(shop.data.center.coins,1540)
     assert.deepEqual((await call()).data.player,{...player,gainz:{rope:25}})
     assert.equal((await manage(a,{action:'reset-player',confirmed:true,snapshot})).code,409)
     const updated=(await manage(a)).data.tester
@@ -712,8 +740,8 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
     rows.get(a).training_state.round.start-=20000
     const result=await call({action:'round-end',roundId:started.data.roundId,moves:Array(10).fill(1094),revision:1})
     assert.equal(result.code,200)
-    assert.equal(result.data.center.energy,131)
-    assert.equal(result.data.center.reserve,95)
+    assert.equal(result.data.center.energy,136)
+    assert.equal(result.data.center.reserve,100)
     const updated=(await manage(a)).data.tester
     assert.equal((await manage(a,{action:'reset-player',confirmed:true,snapshot:updated})).code,200)
     assert.equal((await manage(a,grant)).code,409)
@@ -804,7 +832,7 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
     const finished=await call({action:'round-end',roundId:started.data.roundId,moves:Array(10).fill(1094),revision:1})
     assert.equal(finished.code,200)
     const after=(await card()).data.card
-    assert.deepEqual([after.energy,after.gainz,after.xp],[61,25,first.xp+15])
+    assert.deepEqual([after.energy,after.gainz,after.xp],[66,25,first.xp+15])
     const remove={...apply,snapshot:after,changes:{coins:0,energy:0,skills:{start:null,power:null}}}
     rows.get(a).club_group=null
     assert.equal((await card(remove)).code,403)
@@ -854,7 +882,7 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
     const refreshed=(await call({action:'center'})).data.center
     assert.equal(refreshed.bests.fifteen.value,savedRace.result.score)
     assert.equal(refreshed.gainz.fifteen,25)
-    assert.equal(refreshed.energy,11)
+    assert.equal(refreshed.energy,16)
     assert.deepEqual((await call()).data.player,{...player,gainz:{fifteen:25}})
 
     await t.test('Private training history includes solo finishes after the first milestone, without awarding currency',async()=>{
@@ -995,17 +1023,17 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
     assert.equal((await call({...development,home:true,gameId:b})).code,409)
     const [opening,other]=await Promise.all([home(),call({action:'center'})])
     assert.equal(opening.shopRefund,145)
-    assert.equal(opening.coins,740)
+    assert.equal(opening.coins,825)
     assert.equal(opening.gifts,50)
-    assert.equal(other.data.center.coins,740)
+    assert.equal(other.data.center.coins,825)
     assert.equal(other.data.center.revision,revision+1)
     assert.equal(rows.get(a).training_revision,revision+1)
-    assert.deepEqual(rows.get(a).training_state,{...legacy,cost:310,shopVersion:2,shopRefund:145})
+    assert.deepEqual(rows.get(a).training_state,{...legacy,cost:310,shopVersion:2,shopRefund:145,reserve:{shared:25},levelRewards:{through:5,coins:85,energy:25}})
     assert.deepEqual(await home(),opening)
     const order={action:'gear',product:'swim-3',revision:revision+1,wearRevision:row.revision,quotedPrice:200}
     const results=await Promise.all([call(order),call(order)])
     assert.deepEqual(results.map(r=>r.code).sort(),[200,409])
-    assert.equal((await home()).coins,540)
+    assert.equal((await home()).coins,625)
     assert.equal(rows.get(a).training_state.cost,510)
     assert.equal(rows.get(a).training_revision,revision+2)
     assert.equal(rows.get(a).training_state.shopRefund,145)
@@ -1089,7 +1117,7 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
     assert.equal(preview.card.scores.length,6)
     assert.equal(preview.card.energy,initial.energy+68)
     assert.equal(preview.card.coins,initial.coins)
-    assert.equal(preview.card.level,1+Math.floor(preview.card.xp/250))
+    assert.equal(preview.card.level,levelAt(preview.card.xp).level)
     assert.ok(!('training_state' in preview.card)&&!('goal_rewards' in preview.card))
     assert.deepEqual(rows.get(a),snapshot,'opening the avatar slide cannot claim a bonus or invalidate a running game')
     const [opening,second]=await Promise.all([home(),call({action:'center',profileId:b,daily:1000,energyBonus:{welcome:9000}})])

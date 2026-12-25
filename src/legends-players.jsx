@@ -1,3 +1,4 @@
+import { xpForLevel } from '../shared/legends-levels.js'
 import React,{useEffect,useRef,useState} from 'react'
 import { apiRequest } from './api-request.js'
 import { legendsUrl } from './swim-legends.jsx'
@@ -6,7 +7,7 @@ import { practiceClub } from './legends-club-demo.js'
 import { teamBadges } from './legends-team-badges.js'
 import { strokeForLeg,relayTime } from './legends-relay.js'
 import { useComparisonClock,useComparisonFigure } from './legends-comparison.js'
-import { careerProgress,xpPerLevel } from './legends-graphics/development.js'
+import { careerProgress } from './legends-graphics/development.js'
 import { planningAddDays } from '../shared/weekly-planning.js'
 import { raceClasses,classLabel } from '../shared/legends-special.js'
 import { favoriteStrokes,options,strokeName } from '../shared/legends-player.js'
@@ -20,7 +21,7 @@ const fresh=()=>({coins:'',energy:'',skills:{}})
 const numeric=value=>/^\d+$/.test(value)?Number(value):NaN
 
 function practiceCard(person){
-  const xp=(person.level-1)*xpPerLevel+76
+  const xp=xpForLevel(person.level)
   const progress=careerProgress({real:{distance:xp/2,gym:xp/2},played:{turn:xp/2,jump:xp/2}})
   return {raceClass:person.model.raceClass,favoriteStroke:person.model.favoriteStroke??null,nickname:person.nickname,level:progress.level,xp:progress.xp,gainz:progress.gainz,
     coins:850,energy:75,trainingRevision:0,skills:Object.fromEntries(progress.scores.map(s=>[s.id,{label:s.label,trained:s.value,offset:0}]))}

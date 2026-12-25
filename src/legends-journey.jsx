@@ -1,5 +1,6 @@
 import React,{useState} from 'react'
-import { gameXp,xpPerLevel } from './legends-graphics/development.js'
+import { xpForLevel } from '../shared/legends-levels.js'
+import { gameXp } from './legends-graphics/development.js'
 import { useComparisonClock,useComparisonFigure } from './legends-comparison.js'
 import { usePublished } from './legends-studio-context.js'
 import { defaultEnergyRules,weeklySources,energySources } from '../shared/legends-energy.js'
@@ -31,7 +32,7 @@ export function Journey({player,progress,go,trainingRules,Icon}){
       [['water',favorite?strokeName(favorite)+' är din specialitet':'Du kan prova alla simsätt'],['edit','Byt stil när du vill. Utseendet påverkar inte farten.']]],
     ['Träna smart','Från energi till XP',
       'Använd energi för att träna. Gainz visar vad du har övat på. XP höjer din nivå. Lämna träningsrutan tom om du vill öva gratis utan belöning.',
-      [['bolt','En träningsstart på 25 m'],['target','Varje nivå kräver '+xpPerLevel+' XP. Mynt använder du i Simbutiken.']]],
+      [['bolt','En träningsstart på 25 m'],['target','Nivå 2 vid '+xpForLevel(2,progress.levels)+' XP. Se dina nivåbonusar under Min utveckling.']]],
     ['Simkoll','Din vecka räknas',
       'Planera veckan med din tränare och registrera dina pass i Simkoll. Du får energi i spelet när du följer din egen plan. Vila är också en del av träningen.',
       [['bolt',energy.daily?'Du får '+energy.daily+' energi per dag.':'Du kan få energi när du genomför dina planerade pass.'],

@@ -9,7 +9,7 @@ import { lookupRecord } from './legends-arena/records.js'
 import { meetById } from '../shared/legends-tour.js'
 import { recordClass,specialRules,strokes,trainStroke,trainingPrice } from '../shared/legends-special.js'
 import { defaultEnergyRules } from '../shared/legends-energy.js'
-import { demoEnergy, demoTraining, storeDemoTraining, demoPoints, demoWeek } from './legends-demo.js'
+import { demoEnergy, demoLevels, demoTraining, storeDemoTraining, demoPoints, demoWeek } from './legends-demo.js'
 import { gameXp } from './legends-graphics/development.js'
 import { trainingView } from '../shared/legends-training.js'
 import { attachTrialTechniques, beginTrial, finishTrial, recordsFor, trialEvents, trialKey, withSwim } from '../shared/legends-trials.js'
@@ -33,11 +33,11 @@ const source=row=>raceName(row)+' · '+when(row.date)
 const seconds=row=>row?kmTime(row.total):'–'
 const pbLabel=(row,best)=>row.total===best.total?'★ PB':'+'+difference(row.total-best.total)
 
-function localTrials(key,store,player,progress,techniques,onProgress,today,config,memory,rules,energyRules,changes){
+function localTrials(key,store,player,progress,techniques,onProgress,today,config,memory,rules,energyRules,changes,levels){
   const walletKey=key&&key+'-training'
   function wallet(){
     const saved=demoTraining(walletKey,memory)
-    const value=demoEnergy(saved.state,energyRules)
+    const value=demoEnergy(saved.state,energyRules,levels,saved.revision)
     return {value,revision:saved.revision,view:trainingView(value,demoWeek,demoPoints,saved.revision)}
   }
   if(!store.current){
@@ -81,6 +81,7 @@ function localTrials(key,store,player,progress,techniques,onProgress,today,confi
         next.last.result.training={...price,stroke:event.stroke}
       }else next.last.result.training={skipped:true}
       if(trained){
+        trained=demoLevels(trained,levels,revision)
         if(!storeDemoTraining(walletKey,memory,{state:trained,revision:revision+1}))temporary=true
         onProgress?.({center:trainingView(trained,demoWeek,demoPoints,revision+1)})
       }
@@ -287,7 +288,7 @@ export default function Trials({box,duelTarget,club,special,initial,initialMeet,
   const config=usePublished('tour')?.value||defaultTour
   const [tour,setTour]=useState(null)
   const changes=usePublished('records')?.value
-  const local=save?null:localTrials(demoKey,demoRecords,player,progress.now,techniques,onProgress,demoDay||tourDay(),config,demoMemory,rules,energyRules,changes)
+  const local=save?null:localTrials(demoKey,demoRecords,player,progress.now,techniques,onProgress,demoDay||tourDay(),config,demoMemory,rules,energyRules,changes,progress.levels)
   const ask=async body=>{
     if(lock.current)return
     lock.current=true;wait(true);fail(null)

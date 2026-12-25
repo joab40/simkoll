@@ -7,7 +7,8 @@ import { trainingContext } from './legends-training.js'
 import { duelOpponents,competitions } from './legends-duels.js'
 import { challengeOpponent } from './legends-challenges.js'
 import { queueCategoryPush } from './web-push.js'
-import { careerProgress } from '../src/legends-graphics/development.js'
+import { levelRules } from '../shared/legends-levels.js'
+import { careerProgress,awardCareer } from '../src/legends-graphics/development.js'
 import { defaultTour, planTour, setTourGoal, tourView } from '../shared/legends-tour-season.js'
 import { confirmRace, settleRace } from '../shared/legends-competition.js'
 import { lookupRecord } from '../src/legends-arena/records.js'
@@ -87,7 +88,7 @@ export async function legendsTrials(profileId,group,body,gameFilter,studio,invit
     check(state.active?.id===body.id&&state.active)
     const {price,event,tour:entry,pool}=state.active
     if(price||entry){
-      const {state:stored,week,points,revision:current}=await trainingContext(profileId,group,player,{development:false,today})
+      const {state:stored,week,points,revision:current,training}=await trainingContext(profileId,group,player,{development:false,today,cumulative:true})
       const view=trainingView(stored,week,points,current)
       next=finishTrial(state,body,Date.now(),today,view.energy)
       guard='&training_revision=eq.'+current
@@ -101,7 +102,10 @@ export async function legendsTrials(profileId,group,body,gameFilter,studio,invit
         result.training={...price,stroke:event.stroke}
       }else result.training={skipped:true}
       if(trained){
-        if(trained!==stored)reward={training_state:trained,training_revision:current+1}
+        if(trained!==stored){
+          trained=awardCareer(trained,training,levelRules(studio?.levels?.value),current)
+          reward={training_state:trained,training_revision:current+1}
+        }
         center=trainingView(trained,week,points,reward.training_revision??current)
       }
     }else next=finishTrial(state,body,Date.now(),today)

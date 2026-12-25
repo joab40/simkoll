@@ -1,3 +1,4 @@
+import { xpForLevel } from '../shared/legends-levels.js'
 import React,{useState} from 'react'
 import { eventLabel, kmTime } from '../shared/legends-km-engine.js'
 import { raceClasses } from '../shared/legends-special.js'
@@ -17,7 +18,7 @@ export function practiceResults(roster){
     const raceClass=Object.keys(raceClasses)[i%4]
     return {...p,model:{...p.model,raceClass,favoriteStroke:stroke},results,
       activity:['tour','academy',null,'club','racing','center',null,'home',null][i],
-      card:{level:p.level,xp:(p.level-1)*250+76,energy:45+i*6,coins:810-i*49}}
+      card:{level:p.level,xp:xpForLevel(p.level),energy:45+i*6,coins:810-i*49}}
   })
   const classRecords=Object.fromEntries(Object.keys(raceClasses).map(id=>
     [id,clubRecords(people.filter(p=>p.model.raceClass===id))]))

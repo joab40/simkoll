@@ -1,7 +1,8 @@
 import React,{useEffect,useRef,useState} from 'react'
 import { options,strokeName } from '../shared/legends-player.js'
 import { classLabel } from '../shared/legends-special.js'
-import { careerProgress,xpPerLevel } from './legends-graphics/development.js'
+import { levelAt } from '../shared/legends-levels.js'
+import { careerProgress } from './legends-graphics/development.js'
 import { useComparisonClock,useComparisonFigure } from './legends-comparison.js'
 import './legends-avatar-card.css'
 
@@ -44,7 +45,7 @@ function Wallet({card}){
 export default function AvatarCard({card,profileId,active,children}){
   const {nickname,model,level,xp,rank,scores,energy}=card
   const rest=energy===0
-  const earned=xp%xpPerLevel
+  const {percent,remaining}=levelAt(xp,card.levels)
   return <article className="sl-avatar-card" aria-label="Min simmare" data-resting={rest}>
     {active?<Swimmer card={card} profileId={profileId}/>:<div/>}
     <div className="sl-profile-id">
@@ -57,8 +58,8 @@ export default function AvatarCard({card,profileId,active,children}){
       <div className="sl-profile-level">
         <b>Nivå {level} <span>{rank}</span></b><strong>{number(xp)} XP</strong>
       </div>
-      <div className="sl-profile-bar"><i style={{width:earned*100/xpPerLevel+'%'}}/></div>
-      <span>{xpPerLevel-earned} XP till nivå {level+1}</span>
+      <div className="sl-profile-bar"><i style={{width:percent+'%'}}/></div>
+      <span>{remaining} XP till nivå {level+1}</span>
     </div>
     <Wallet card={card}/>
     <div className="sl-profile-skills" role="group" aria-label="Egenskaper av 100">

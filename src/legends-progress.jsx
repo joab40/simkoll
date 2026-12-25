@@ -1,8 +1,9 @@
 import { CareerPath } from './legends-journey.jsx'
-import { usePublished } from './legends-studio-context.js'
+import { levelAt,defaultLevels } from '../shared/legends-levels.js'
+import { useLevelRules,usePublished } from './legends-studio-context.js'
 import { defaultEnergyRules } from '../shared/legends-energy.js'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
-import { careerProgress, disciplines, skills, trainingXp, xpPerLevel } from './legends-graphics/development.js'
+import { careerProgress, disciplines, skills, trainingXp } from './legends-graphics/development.js'
 import { useComparisonClock, useComparisonFigure } from './legends-comparison.js'
 import { demoDevelopment, readDemoTraining } from './legends-demo.js'
 import { exercises, homeBalances } from '../shared/legends-training.js'
@@ -62,10 +63,12 @@ export function useCareerProgress({screen,player,recordId,demo,demoKey,demoMemor
     return ()=>{current=false}
   },[visible,request,gameId,demo,recordId])
   const rules=usePublished('energy')?.value||defaultEnergyRules
+  const published=useLevelRules()
+  const levels=history?.levels||published
   const data=useMemo(()=>demo
-    ? demoDevelopment(player?.gainz,demoMemory?.current?.state??readDemoTraining(demoKey && demoKey+'-training')?.state,rules)
-    : history,[demo,demoKey,demoMemory,player,history,rules])
-  const now=useMemo(()=>data?careerProgress(data.now):null,[data])
+    ? demoDevelopment(player?.gainz,demoMemory?.current?.state??readDemoTraining(demoKey && demoKey+'-training')?.state,rules,levels)
+    : history,[demo,demoKey,demoMemory,player,history,rules,levels])
+  const now=useMemo(()=>data?careerProgress(data.now,{levels}):null,[data,levels])
   function played(center){
     // TrainingCenter returns confirmed lifetime totals after a round. Use
     // them immediately when the player opens the editor from the shop.
@@ -75,7 +78,7 @@ export function useCareerProgress({screen,player,recordId,demo,demoKey,demoMemor
     try{localStorage.setItem(preference,show?'1':'0')}catch{ /* Session only. */ }
     setShow(!show)
   }
-  return {data,now,show,toggle,error,loading,played,display:show && now?now:origin,refresh:()=>reload(n=>n+1)}
+  return {data,now,levels,show,toggle,error,loading,played,display:show && now?now:origin,refresh:()=>reload(n=>n+1)}
 }
 
 export function Crest({level}){
@@ -181,12 +184,36 @@ function Training({now,previous,areas,period,train}){
   </div>
 }
 
+function LevelPath({levels,stage,paid=1}){
+  const {level,next,reward}=stage
+  const last=levels.steps.length+1
+  const prize=row=>[row.coins&&'+'+number(row.coins)+' mynt',row.energy&&'+'+number(row.energy)+' energi'].filter(Boolean).join(' · ')
+  return <details className="lp-levels">
+    <summary>
+      <span>Nivå {level+1} <small>vid {number(next)} XP</small></span>
+      <b>{paid>level?'Bonus redan hämtad':prize(reward)||'Se nivåerna'}</b>
+    </summary>
+    <div>
+      {levels.steps.map((row,i)=><div key={i} data-next={level===i+1}>
+        <strong>{i+2<=paid?'✓ ':''}Nivå {i+2}</strong>
+        <span>{number(row.xp)} XP</span><b>{prize(row)||'–'}</b>
+      </div>)}
+      <div data-next={level>=last}>
+        <strong>Från nivå {last+1}</strong>
+        <span>+{number(levels.repeat.xp)} XP</span><b>{prize(levels.repeat)||'–'}</b>
+      </div>
+      <p>Du får varje nivåbonus en gång. Från nivå {last+1} behöver du ytterligare {number(levels.repeat.xp)} XP för varje ny nivå.{paid>level?' Du har redan fått bonus till och med nivå '+paid+'.':''}</p>
+    </div>
+  </details>
+}
+
 export default function MyProgress({player,progress,back,train,demo,goals}){
-  const {data,now,show,toggle,loading,error,refresh}=progress
+  const {data,now,levels=defaultLevels,show,toggle,loading,error,refresh}=progress
   const [choice,choose]=useState('start')
   const period=data?.[choice]?choice:'start'
-  const previous=useMemo(()=>period==='start'?origin:careerProgress(data[period]),[period,data])
+  const previous=useMemo(()=>period==='start'?origin:careerProgress(data[period],{levels}),[period,data,levels])
   const next=now?.nextRank
+  const stage=levelAt(now?.xp||0,levels)
   return <section className="lp-page" aria-label="Min utveckling">
     <div className="sc-top">
       <button type="button" onClick={back}>← Simhallen</button>
@@ -206,11 +233,12 @@ export default function MyProgress({player,progress,back,train,demo,goals}){
             <div><h3>{player.nickname}</h3><span>Nivå {now.level} · {now.rank}</span></div>
           </div>
           <div className="lp-xp">
-            <div className="lp-heading"><span>{number(now.xp)} XP totalt</span><b>{xpPerLevel-now.xp%xpPerLevel} XP till nivå {now.level+1}</b></div>
-            <div className="lp-track"><div style={{width:100*(now.xp%xpPerLevel)/xpPerLevel+'%'}}/></div>
+            <div className="lp-heading"><span>{number(now.xp)} XP totalt</span><b>{number(stage.remaining)} XP till nivå {now.level+1}</b></div>
+            <div className="lp-track"><div style={{width:stage.percent+'%'}}/></div>
             <small>{next?'Nästa titel · '+next[1]+' på nivå '+next[0]:'Du har nått den högsta titeln!'}</small>
           </div>
         </div>
+        <LevelPath levels={levels} stage={stage} paid={data.balances?.levelRewards?.through}/>
         <GoalsLink goals={data.goals} onClick={goals}/>
         <div className="lp-period" role="group" aria-label="Jämför utveckling">
           {Object.entries(periods).map(([id,name])=><button type="button" key={id} disabled={id!=='start'&&!data[id]}

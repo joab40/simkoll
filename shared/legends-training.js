@@ -88,7 +88,8 @@ export function trainingView(state,week,points,revision,shop) {
   const energy=reserve+Math.max(0,earned-pooled(state.spent))
   const gifts=state.giftCoins||0
   return { revision, ...raceCredit(state), ...(state.special&&{special:state.special}),...(state.strokeGoals&&{strokeGoals:state.strokeGoals}), ...(shop&&{shop}), week:state.week, areas:week, energy, reserve, earned, gearBonus:state.gearBonus||0,
-    owned, coins:Math.max(0,points+gifts+(state.prizeCoins||0)-(state.cost||0)), points, gifts,
+    ...(state.levelRewards&&{levelRewards:state.levelRewards}),
+    owned, coins:Math.max(0,points+gifts+(state.levelRewards?.coins||0)+(state.prizeCoins||0)-(state.cost||0)), points, gifts,
     ...(state.prizeCoins && {prizeCoins:state.prizeCoins}),
     ...(state.energyBonus && {energyBonus:state.energyBonus}),
     ...(state.giftEnergy && {giftEnergy:state.giftEnergy}),
@@ -100,7 +101,7 @@ export function trainingView(state,week,points,revision,shop) {
 // and coach grants stay separate so a purchase cannot hide a new reward.
 export function homeBalances(center) {
   const {points,coins,energy,earned,reserve,gifts}=center
-  return {points,coins,energy,earned,reserve,gifts,...(center.prizeCoins && {prizeCoins:center.prizeCoins}),...(center.giftEnergy && {giftEnergy:center.giftEnergy}),
+  return {points,coins,energy,earned,reserve,gifts,...(center.levelRewards&&{levelRewards:center.levelRewards}),...(center.prizeCoins && {prizeCoins:center.prizeCoins}),...(center.giftEnergy && {giftEnergy:center.giftEnergy}),
     ...(center.energyBonus&&{welcomeEnergy:center.energyBonus.welcome,dailyEnergy:center.energyBonus.daily,weeklyEnergy:center.energyBonus.weekly}),
     ...(center.shopRefund && {shopRefund:center.shopRefund})}
 }

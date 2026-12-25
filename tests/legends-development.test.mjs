@@ -30,7 +30,7 @@ test('Four weeks per month with a shared budget for all three disciplines',()=>{
   assert.equal(simulate({sprint:4,distance:4,technique:3},1).gainz,400)
   const full=simulate({sprint:4,distance:4,technique:4,gym:4,land:4},24)
   assert.equal(full.gainz,24*4*100)
-  assert.equal(full.level,39)
+  assert.equal(full.level,43)
   assert.equal(simulate({sprint:-3,gym:NaN,land:Infinity},12).gainz,0)
   assert.deepEqual(simulate({sprint:2,distance:2},12),simulate({sprint:4,distance:4},12))
 })

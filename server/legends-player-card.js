@@ -1,3 +1,4 @@
+import { levelRules } from '../shared/legends-levels.js'
 import { practiceView, practiceWeek, practiceWindow } from '../shared/legends-practice.js'
 import { isDeepStrictEqual } from 'node:util'
 import { careerProgress } from '../src/legends-graphics/development.js'
@@ -30,7 +31,7 @@ export function sharedPractice(state, week = practiceWeek()){
 
 // Only a single, opted-in club member may be inspected. Never expose the
 // diary, weekly goals, Min nivå, shop history, game ID or private test races.
-export async function coachPlayerCard(request,profileId,group,member,coachAccountId,trainingGroup){
+export async function coachPlayerCard(request,profileId,group,member,coachAccountId,trainingGroup,curve){
   const {action,confirmed,snapshot,changes}=request.body||{}
   const editing=request.method==='POST'
   check(typeof member==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(member),'Välj en avatar.',400)
@@ -56,7 +57,7 @@ export async function coachPlayerCard(request,profileId,group,member,coachAccoun
   const {development}=await trainingContext(profileId,trainingGroup,player,{development:true,balances:true})
   check(development.balances,'Kunde inte läsa spelsaldot. Försök igen.',503)
   const {coins,energy}=development.balances
-  const {level,xp,gainz,scores}=careerProgress(development.now)
+  const {level,xp,gainz,scores}=careerProgress(development.now,{levels:levelRules(curve)})
   const skills=Object.fromEntries(scores.map(s=>[s.id,{label:s.label,trained:Math.round(s.earned??s.progress),offset:s.adjustment||0}]))
   const card={member,profileId,group,nickname,trainingRevision,revision,level,xp,gainz,coins,energy,skills,...(player.model.raceClass&&{raceClass:player.model.raceClass}),favoriteStroke:player.model.favoriteStroke??null}
   if(!editing){

@@ -46,12 +46,12 @@ export function resolveClubModules(rows) {
 export async function loadClubSettings({ includeWebapp = false, includeLegendsBeta = false, includeLegendsRecords = false } = {}) {
   const keys = [...MODULE_SETTING_KEYS]
   if (includeWebapp) keys.push('webapp')
-  if (includeLegendsBeta) keys.push('swim_legends_beta','swim_legends_technique','swim_legends_shop','swim_legends_tour','swim_legends_goals','swim_legends_energy','swim_legends_special')
+  if (includeLegendsBeta) keys.push('swim_legends_beta','swim_legends_technique','swim_legends_shop','swim_legends_tour','swim_legends_goals','swim_legends_energy','swim_legends_special','swim_legends_levels')
   if (includeLegendsRecords) keys.push('swim_legends_records')
   const response = await supabaseRequest(`app_settings?setting_key=in.(${keys.join(',')})&select=setting_key,setting_value`)
   if (!response.ok) throw fail(503, 'Klubbens inställningar kunde inte hämtas. Försök igen.')
   const rows = await response.json()
-  const studio = Object.fromEntries(['technique','shop','tour','goals','energy','records','special'].flatMap(kind=>{
+  const studio = Object.fromEntries(['technique','shop','tour','goals','energy','records','special','levels'].flatMap(kind=>{
     const item=rows.find(row=>row.setting_key==='swim_legends_'+kind)?.setting_value
     return item?.revision&&item.value?[[kind,item]]:[]
   }))

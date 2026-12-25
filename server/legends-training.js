@@ -12,7 +12,8 @@ import { planningMonday, planningAddDays } from '../shared/weekly-planning.js'
 import { earnedTotal, homeBalances, pooled, stations, trainingAction, trainingView, weeklyBudget } from '../shared/legends-training.js'
 import { product, settleShop } from '../shared/legends-shop.js'
 import { wearable, wearProduct } from '../shared/legends-outfit.js'
-import { careerProgress } from '../src/legends-graphics/development.js'
+import { defaultLevels,creditLevels,levelRules } from '../shared/legends-levels.js'
+import { careerProgress,awardCareer } from '../src/legends-graphics/development.js'
 import { validPlayerModel } from '../shared/legends-player.js'
 import { careerHistory } from '../shared/legends-history.js'
 import { buildSwimmerPasses } from './individual-analysis.js'
@@ -59,7 +60,8 @@ export function trainingWeeks({today,since,state,sessions,swim,cross,rests,cutov
       areas[id].earned=shares[id]+prior-before[id]
       if(prior>before[id])areas[id].legacy=prior-before[id]
     }
-    if(!current){
+    // The full history contributes XP, but older weeks already rolled into reserve.
+    if(!current&&(!state.week||start>=state.week)){
       const used=state.week===start?pooled(state.spent):0
       reserve+=Math.max(0,earnedTotal(areas)-used)
     }
@@ -146,7 +148,20 @@ function projectedPlayer(player,goals,weeks,today,rules){
   return next===credited.training_state?credited:{...credited,training_state:next}
 }
 
-export async function avatarCard(profileId,group,energyRules){
+// Project a pending payment on both the saved wallet and the rolled week.
+// Only the owner's game can commit it, guarded by training_revision.
+function projectHome(player,context,levels){
+  const progress=careerProgress(context.development.now,{levels})
+  const state=creditLevels(player.training_state,progress.xp,levels,player.training_revision)
+  const wallet=context.wallet
+  if(wallet&&state!==player.training_state){
+    const credited=creditLevels(wallet.state,progress.xp,levels,wallet.revision)
+    context.development.balances=homeBalances(trainingView(credited,wallet.week,wallet.points,wallet.revision))
+  }
+  return {state,progress}
+}
+
+export async function avatarCard(profileId,group,energyRules,levels=defaultLevels){
   const path='swim_legends_players?profile_id=eq.'+encodeURIComponent(profileId)
   const row=await readPlayer(path,false,false,true,true)
   if(!row)return {card:null}
@@ -156,19 +171,18 @@ export async function avatarCard(profileId,group,energyRules){
     row.energy_since?readEnergy(row,profileId,group,today).catch(()=>null):null])
   const rules=weeks?.at(-1).rules??(energyRulesError(energyRules)?defaultEnergyRules:energyRules)
   const player=projectedPlayer(row,goals,weeks,today,rules)
-  const {development}=await trainingContext(profileId,group,player,{development:true,balances:true,today})
-  const {xp,level,rank,gainz,build,growth,scores}=careerProgress(development.now)
-  const {energy,coins}=development.balances||{}
+  const context=await trainingContext(profileId,group,player,{development:true,balances:true,wallet:true,today})
+  const {xp,level,rank,gainz,build,growth,scores}=projectHome(player,context,levels).progress
+  const {energy,coins}=context.development.balances||{}
   return {card:{nickname:row.nickname,model:row.model,gameId:row.training_state.gameId??null,
-    xp,level,rank,gainz,build,growth,scores:scores.map(({label,value})=>({label,value})),
+    xp,level,levels,rank,gainz,build,growth,scores:scores.map(({label,value})=>({label,value})),
     energy:row.energy_since&&!weeks?null:energy??null,coins:coins??null}}
 }
 
-// Only the player's own home or training centre triggers a standalone refund.
-// Purchases and rounds instead fold it into their existing conditional write.
-async function settleOnOpen(path,player,home,goals,weeks,today,rules){
+// A home or centre visit settles pending bonuses and refunds in a single
+// revision. On a conflict the caller rebuilds both the history and wallet.
+async function settleOnOpen(path,player,projected){
   const {training_state:stored,training_revision:revision}=player
-  const projected=projectedPlayer(player,goals,weeks,today,rules)
   const next=projected.training_state
   if(next===stored)return player
   const changes={...(projected.goal_rewards!==player.goal_rewards&&{goal_rewards:projected.goal_rewards}),training_state:next,training_revision:revision+1,updated_at:new Date().toISOString()}
@@ -177,20 +191,15 @@ async function settleOnOpen(path,player,home,goals,weeks,today,rules){
   })
   if(!saved.ok)fail('Kunde inte uppdatera spelsaldot. Försök igen.')
   if((await saved.json()).length)return {...player,...changes}
-  // Another device may already have settled this career, or a coach
-  // could have sent a grant. Never write the stale snapshot back.
-  const latest=await readPlayer(path,false,home,true)
-  if(projectedPlayer(latest,goals,weeks,today,rules)!==latest)
-    fail('Spelet har ändrats. Hämta igen.',409)
-  return latest
+  return null
 }
 
 // Build the same read-only game view for the home screen and an authorised
 // coach card. Opening a coach card must never settle a player's shop refund.
-export async function trainingContext(profileId,trainingGroup,player,{development,balances,wallet=false,today=stockholmDate()}) {
+export async function trainingContext(profileId,trainingGroup,player,{development,balances,cumulative=false,wallet=false,today=stockholmDate()}) {
   const mine='profile_id=eq.'+encodeURIComponent(profileId)
   const {training_revision:revision, training_state:stored}=player
-  const since=development?player.training_since:stored.week||player.training_since
+  const since=development||cumulative?player.training_since:stored.week||player.training_since
   const group=trainingGroupId(trainingGroup)
   const goals=mine+'&start_date=lte.'+today+'&or=(end_date.is.null,end_date.gte.'+since+')&order=start_date.desc,created_at.desc,id.desc'
   const fields=development?',session_slot,workout_reference,focus:personal_details->>focus':''
@@ -215,10 +224,14 @@ export async function trainingContext(profileId,trainingGroup,player,{developmen
     }
     return {development:history}
   }
-  return {...trainingWeeks(inputs),points:totals[profileId],revision}
+  let training=0
+  const rolled=trainingWeeks(inputs,cumulative?(_,areas)=>{training+=earnedTotal(areas)}:null)
+  return {...rolled,points:totals[profileId],revision,training}
 }
 
-export async function legendsTraining(profileId,trainingGroup,body,gameFilter,shop,tour,energyRules,special) {
+export async function legendsTraining(profileId,trainingGroup,body,gameFilter,studio,retry=true) {
+  const shop=studio?.shop,tour=studio?.tour?.value,special=studio?.special?.value
+  const energyRules=studio?.energy?.value,levels=levelRules(studio?.levels?.value)
   const path='swim_legends_players?profile_id=eq.'+encodeURIComponent(profileId)+gameFilter
   const fitting=['gear','equip'].includes(body.action) && !body.remove && body.wearRevision!==undefined && wearable(product(body.product))
   const development=body.action==='development'
@@ -229,17 +242,35 @@ export async function legendsTraining(profileId,trainingGroup,body,gameFilter,sh
   const [row,goals,weeks]=await Promise.all([stored,home?readGoals(profileId).catch(()=>null):null,
     stored.then(p=>opening&&p.energy_since?readEnergy(p,profileId,trainingGroup,today).catch(()=>null):null)])
   const rules=weeks?.at(-1).rules??(energyRulesError(energyRules)?defaultEnergyRules:energyRules)
-  const player=opening?await settleOnOpen(path,row,home,goals,weeks,today,rules):row
-  const revision=player.training_revision
+  let player=opening?projectedPlayer(row,goals,weeks,today,rules):row
+  const finishing=body.action==='round-end'||body.action==='special-end'
   if(fitting && (player.revision!==body.wearRevision || !validPlayerModel(player.model))) {
     fail('Avataren har ändrats. Öppna spelet igen innan du provar utrustningen.',409)
   }
-  const context=await trainingContext(profileId,trainingGroup,player,{development,balances:body.home===true,today})
+  const context=await trainingContext(profileId,trainingGroup,player,{development,balances:home,wallet:home,today,cumulative:!development&&(opening||finishing)})
+  if(opening){
+    const state=home?projectHome(player,context,levels).state:awardCareer(player.training_state,context.training,levels,row.training_revision)
+    player=await settleOnOpen(path,row,{...player,training_state:state})
+    if(!player){
+      if(retry)return legendsTraining(profileId,trainingGroup,body,gameFilter,studio,false)
+      fail('Spelet har ändrats. Hämta igen.',409)
+    }
+    if(!home){
+      context.state=awardCareer(context.state,context.training,levels,row.training_revision)
+      context.revision=player.training_revision
+    }
+  }
+  const revision=player.training_revision
   if(home)context.development.goals=goalView(player,goals)
   if(home)context.development.tour=tourHeadline(player.tour_ledger||{},player.tour_plans||{},today,tour)
   if(home&&row.energy_since&&!weeks)context.development.energyUnavailable=true
-  if(development)return context
-  const {next,...response}=trainingAction({...context,shop,special},body,Date.now(),randomUUID())
+  if(development)return {development:{...context.development,levels}}
+  let {next,...response}=trainingAction({...context,shop,special},body,Date.now(),randomUUID())
+  if(next&&finishing){
+    const credited=awardCareer(next,context.training,levels,revision)
+    if(credited!==next)response.center=trainingView(credited,context.week,context.points,revision+1,shop)
+    next=credited
+  }
   if(response.center.energyBonus){
     response.center.energyRules=rules
     if(opening&&!weeks)response.center.energyUnavailable=true

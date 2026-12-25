@@ -1,13 +1,14 @@
 import { useRef } from 'react'
 import { defaultEnergyRules } from '../shared/legends-energy.js'
-import { trainingAction } from '../shared/legends-training.js'
-import { demoEnergy,demoPoints,demoTraining,demoWeek,storeDemoTraining } from './legends-demo.js'
-import { usePublished } from './legends-studio-context.js'
+import { trainingView,trainingAction } from '../shared/legends-training.js'
+import { demoEnergy,demoLevels,demoPoints,demoTraining,demoWeek,storeDemoTraining } from './legends-demo.js'
+import { useLevelRules,usePublished } from './legends-studio-context.js'
 
 // Read before changing a plan or starting a round. A finish instead refers
 // to the unique server round, including after a balance adjustment.
 export function useSpecialSession({save,demoKey,demoMemory,onProgress,rules}){
   const revision=useRef(null)
+  const levels=useLevelRules()
   const energy=usePublished('energy')?.value||defaultEnergyRules
   const key=demoKey&&demoKey+'-training'
   const ask=async body=>{
@@ -16,9 +17,13 @@ export function useSpecialSession({save,demoKey,demoMemory,onProgress,rules}){
     if(save)data=await save(input)
     else{
       const saved=demoTraining(key,demoMemory)
-      const state=demoEnergy(saved.state,energy)
+      const state=demoEnergy(saved.state,energy,levels,saved.revision)
       const {next,...response}=trainingAction({state,revision:saved.revision,week:demoWeek,points:demoPoints,special:rules},input,Date.now(),crypto.randomUUID())
-      if(next)storeDemoTraining(key,demoMemory,{state:next,revision:response.center.revision})
+      if(next){
+        const credited=demoLevels(next,levels,saved.revision)
+        if(credited!==next)response.center=trainingView(credited,demoWeek,demoPoints,response.center.revision)
+        storeDemoTraining(key,demoMemory,{state:credited,revision:response.center.revision})
+      }
       data=response
     }
     if(!Number.isSafeInteger(data?.center?.revision)||

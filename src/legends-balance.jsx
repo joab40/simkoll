@@ -1,6 +1,7 @@
 import React, { useId, useMemo, useRef, useState } from 'react'
 import { families, tiers } from '../shared/legends-shop.js'
-import { StudioContext,usePublished } from './legends-studio-context.js'
+import LevelLab from './legends-level-lab.jsx'
+import { StudioContext,usePublished,useLevelRules } from './legends-studio-context.js'
 import { defaultSpecial,specialError,specialties,strokeLevel } from '../shared/legends-special.js'
 import { gameXp } from './legends-graphics/development.js'
 import { StudioBar,useStudioEditor } from './legends-studio-editor.jsx'
@@ -130,7 +131,8 @@ function Rules({rules,onRules,onShow,current}){
     <div className="bal-fields">
       <Numeric label="Mynt per nivåpoäng" value={rules.coinsPerPoint} max={20} onChange={coinsPerPoint=>update({coinsPerPoint})}/>
       <Numeric label={rules.shared?'Energi per hel vecka':'Energi per helt mål'} value={rules.energy} max={300} onChange={energy=>update({energy})}/>
-      <Numeric label="XP per avatarnivå" min={1} value={rules.xpPerLevel} onChange={xpPerLevel=>update({xpPerLevel})}/>
+      {base.levels?<Numeric label="XP per nivå från 8" min={50} value={base.levels.repeat.xp} onChange={xp=>update({levels:{...base.levels,repeat:{...base.levels.repeat,xp}}})}/>:
+        <Numeric label="XP per avatarnivå" min={1} value={rules.xpPerLevel} onChange={xpPerLevel=>update({xpPerLevel})}/>}
       <Numeric label="Gainz per områdesnivå" min={1} value={rules.gainzPerLevel} onChange={gainzPerLevel=>update({gainzPerLevel})}/>
     </div>
     <label className="bal-check"><input type="checkbox" checked={rules.shared} onChange={e=>update({shared:e.target.checked})}/>Gemensam energi för alla mål</label>
@@ -195,6 +197,7 @@ function Results({runs,week,metric,change,chartRef}){
       {test.rest ? 'Vilovecka' : !prior ? 'Startsaldo före köp '+fmt(test.coins+test.paid)+' mynt' :
         '+'+fmt(test.income)+' mynt · +'+fmt(test.earned)+' energi · +'+fmt(test.gainz-prior.gainz)+' Gainz · +'+fmt(test.xp-prior.xp)+' XP'}
       <span>{test.model} · Områdesnivå {fmt(test.areaLevel)} · {fmt(test.used)} av {fmt(test.energy)} energi använd totalt</span>
+      <span>Nivåbonus hittills · {fmt(test.levelCoins)} mynt och {fmt(test.levelEnergy)} sparad energi</span>
       {runs.map(({rows},i)=>{
         const {bought,paid} = rows[week]
         const cost = paid-(rows[week-1]?.paid||0)
@@ -317,14 +320,15 @@ export default function BalanceStudio({draft,onChange}){
   const {guard}=React.useContext(StudioContext)
   const setTab=next=>{if(next!==tab&&(guard?.current?.()??true))selectTab(next)}
   const special=tab==='special',career=tab==='career'
-  const competition=tab==='competition'
+  const competition=tab==='competition',levelTab=tab==='levels'
   const state = draft || initial
   const {profile,plan,rules,week,metric} = state
   const kit = kits.find(k=>k.key===plan.area)
   const shop=usePublished('shop')
-  const current=useMemo(()=>!shop?liveRules:{...liveRules,gear:liveRules.gear.map((row,i)=>({
+  const levels=useLevelRules()
+  const current=useMemo(()=>({...liveRules,levels,gear:!shop?liveRules.gear:liveRules.gear.map((row,i)=>({
     ...row,...shop.value.items[plan.area+'-'+(i+1)],
-  }))},[shop,plan.area])
+  }))}),[shop,plan.area,levels])
   const testRules=rules===liveRules?current:rules
   const runs = useMemo(()=>[current,testRules].map(r=>simulateSeason(profile,plan,r)),[profile,plan,current,testRules])
   const change = delta => onChange({...state,...delta})
@@ -335,18 +339,20 @@ export default function BalanceStudio({draft,onChange}){
   }
   return <div className="bal-studio">
     <div className="bal-banner">
-      <div className="bal-intro"><span>Swim Legends · {competition?'Sverigetouren':career?'Simmarkarriär':special?'Träningsregler':seasonWeeks+' veckor'}</span>
+      <div className="bal-intro"><span>Swim Legends · {levelTab?'Nivåer och belöningar':competition?'Sverigetouren':career?'Simmarkarriär':special?'Träningsregler':seasonWeeks+' veckor'}</span>
         <h2>Balansstudion 3.0</h2>
-        <p>{competition?'Ställ in vad ett lopp kostar och ger. Prova olika resultat innan du publicerar för klubben. Kalendern och Balansstudion delar samma utkast.':career?'Två simmare får samma träningsmängd. Byt gren och se hur fart och uthållighet påverkar deras tider över flera säsonger.':special?'Prova hur energin räcker och hur snabbt ett simsätt utvecklas. Publicera när klubben är redo.':'Jämför dagens spel med egna regler. Säsongstestet använder fiktiva spelare och påverkar inga spelkonton.'}</p>
+        <p>{levelTab?'Ställ in hur snabbt en ny simmare går upp i nivå. Prova vad ett pass ger och jämför med dagens spel.':competition?'Ställ in vad ett lopp kostar och ger. Prova olika resultat innan du publicerar för klubben. Kalendern och Balansstudion delar samma utkast.':career?'Två simmare får samma träningsmängd. Byt gren och se hur fart och uthållighet påverkar deras tider över flera säsonger.':special?'Prova hur energin räcker och hur snabbt ett simsätt utvecklas. Publicera när klubben är redo.':'Jämför dagens spel med egna regler. Säsongstestet använder fiktiva spelare och påverkar inga spelkonton.'}</p>
       </div>
       {tab==='season'&&<Headline kit={kit} runs={runs}/>}
     </div>
     <div className="bal-tabs" role="group" aria-label="Välj balansverktyg">
       <button type="button" aria-pressed={career} onClick={()=>setTab('career')}>Karriär</button>
       <button type="button" aria-pressed={tab==='season'} onClick={()=>setTab('season')}>Säsongstest</button>
+      <button type="button" aria-pressed={levelTab} onClick={()=>setTab('levels')}>Nivåer & bonusar</button>
       <button type="button" aria-pressed={special} onClick={()=>setTab('special')}>Specialträning</button>
       <button type="button" aria-pressed={competition} onClick={()=>setTab('competition')}>Tävlingar</button>
     </div>
+    {levelTab&&<LevelLab Numeric={Numeric}/>}
     {special&&<SpecialBalance/>}
     {competition&&<CompetitionLab Numeric={Numeric}/>}
     {career&&<CareerLab settings={state.career} onChange={career=>change({career})}/>}

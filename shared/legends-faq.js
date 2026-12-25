@@ -56,7 +56,7 @@ export const legendsTrainingFaq = [
   },
   {
     question: 'Hur går min avatar upp i nivå?',
-    answer: 'XP är avatarens erfarenhetspoäng. Du får 0,4 XP per energi från genomförda pass och 0,6 XP per använd energi i Träningscenter. I Specialträning får du 0,6 XP per Gainz. Sverigetouren ger normalt 6, 9 eller 12 XP per belönat lopp beroende på distansen. Du kan också få bonus för PB, medaljer och rekord. Vi avrundar summan. Bonus från utrustning ger extra Gainz för övningen utan att höja din XP. Varje nivå kräver 250 XP. Tryck på nivån på startsidan för att se Min utveckling.',
+    answer: 'XP är avatarens erfarenhetspoäng. Du får 0,4 XP per energi från genomförda pass och 0,6 XP per använd energi i Träningscenter. I Specialträning får du 0,6 XP per Gainz. Sverigetouren ger normalt 6, 9 eller 12 XP per belönat lopp beroende på distansen. Du kan också få bonus för PB, medaljer och rekord. Vi avrundar summan. Bonus från utrustning ger extra Gainz för övningen utan att höja din XP. I grundspelet får du nivå 2 vid 20 XP och nivå 3 vid 60 XP. Från nivå 8 behövs ytterligare 250 XP per nivå. Klubben kan ändra gränser och bonusar. Tryck på nivån för att se vad som gäller för dig. Varje nivå kan ge mynt och energi en gång.',
   },
   {
     question: 'Hur tävlar jag på Sverigetouren?',

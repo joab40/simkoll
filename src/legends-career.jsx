@@ -23,9 +23,9 @@ import { usePublished } from './legends-studio-context.js'
 import { tourDay, tourHeadline, calendarPhase, shortDate } from '../shared/legends-tour-season.js'
 import { meetById, programme } from '../shared/legends-tour.js'
 import { eventLabel, eventCode } from '../shared/legends-km-engine.js'
-import { sprintTraining } from '../shared/legends-training.js'
+import { sprintTraining,trainingView } from '../shared/legends-training.js'
 import { recordSprint } from '../shared/legends-practice.js'
-import { demoPlayerKey, readDemoTraining, demoTraining, storeDemoTraining, demoWeek,demoPoints } from './legends-demo.js'
+import { demoLevels, demoPlayerKey, readDemoTraining, demoTraining, storeDemoTraining, demoWeek,demoPoints } from './legends-demo.js'
 import { deferredPanel } from './deferred-panel.jsx'
 
 import { classLabel,raceClasses,specialRules } from '../shared/legends-special.js'
@@ -556,7 +556,9 @@ export default function LegendsCareer({ accountId, initialDay, initialMeet, init
           const {state,revision} = demoTraining(key,demoMemory)
           const practice = recordSprint(state,attempt,player.model.favoriteStroke,Date.now(),{model:player.model,progress:progress.now})
           if(attempt.training)training=sprintTraining({state,revision,week:demoWeek,points:demoPoints},attempt,Date.now())
-          stored = storeDemoTraining(key,demoMemory,{state:{...(training?.next||state),practice},revision:revision+1})
+          const credited=demoLevels({...(training?.next||state),practice},progress.levels,revision)
+          if(training?.center)training.center=trainingView(credited,demoWeek,demoPoints,revision+1)
+          stored = storeDemoTraining(key,demoMemory,{state:credited,revision:revision+1})
           if(training?.center)next.gainz=training.center.gainz
         }
         if (demoKey) {

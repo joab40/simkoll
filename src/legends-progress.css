@@ -147,3 +147,23 @@
 @media (prefers-reduced-motion:no-preference) {
   .lp-track div,.lp-track i {transition:width .32s ease-out}
 }
+
+.lp-levels {border:1px solid #3475a2;border-radius:16px;background:linear-gradient(115deg,#10395a,#071e37);color:#eafaff}
+.lp-levels summary {cursor:pointer;padding:14px 18px;font-weight:800;display:flex;gap:6px 12px;align-items:center;flex-wrap:wrap}
+.lp-levels summary::-webkit-details-marker {display:none}
+.lp-levels summary::after {content:"⌄";color:#68f5ff;font-size:20px;line-height:1;margin-left:auto}
+.lp-levels[open] summary::after {transform:rotate(180deg)}
+.lp-levels b {color:#ffe17a}
+.lp-levels small {color:#aedef5;font-weight:600}
+.lp-levels>div {padding:0 12px 10px}
+.lp-levels>div>div {display:grid;grid-template-columns:1fr 1fr 2fr;align-items:center;gap:4px;padding:10px;border-top:1px solid #2e5373;font-size:14px;font-variant-numeric:tabular-nums}
+.lp-levels>div>div[data-next=true] {background:#0b4963;color:#72faff;border-radius:10px}
+.lp-levels>div b {text-align:right}
+.lp-levels p {font-size:13px;margin:9px;color:#bfd6ed}
+@media (max-width:550px){
+  .lp-levels>div>div {grid-template-columns:1fr 1fr;padding:8px}
+  .lp-levels>div span {text-align:right}
+  .lp-levels>div b {grid-column:1/-1;font-size:13px}
+  .lp-levels summary {display:grid;grid-template-columns:1fr auto;font-size:14px}
+  .lp-levels summary::after {grid-column:2;grid-row:1/3}
+}

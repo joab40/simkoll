@@ -174,3 +174,11 @@
 .tc-bonuses small {color:#c4def5;grid-column:1/-1;font-size:13px}
 .tc-bonuses [data-paid=true] :is(b,small) {color:#85ffe1}
 .tc .tc-bonuses p:last-child {color:white;margin-top:8px}
+
+.tc-level-bonus {display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px 16px;padding:13px;border:1px solid #ffc95e;border-radius:16px;background:linear-gradient(115deg,#533d20,#09375c 64%,#092947);box-shadow:0 0 20px #ffd36325}
+.tc-level-bonus strong {color:#ffe27c;font-size:18px}
+.tc-level-bonus b {color:#7bffed}
+@media (prefers-reduced-motion:no-preference){
+  .tc-level-bonus {animation:tc-level-arrival .45s ease-out}
+  @keyframes tc-level-arrival {from{opacity:.2;transform:translateY(6px)}}
+}
