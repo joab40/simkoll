@@ -5,7 +5,7 @@ import { stations, stationFor, tiers, product, priced, availability, settleShop 
 import { isDrill, drills, academyResult, validDrill } from './legends-academy.js'
 import { shopCapPrints } from './legends-player.js'
 import { recordGainz } from './legends-history.js'
-import { squatRules, validSquat } from './legends-squat.js'
+import { defaultGym, gymLoads, gymRules, gymWindow, recordGym } from './legends-gym.js'
 export { stations, stationFor, tiers, level, equipmentName } from './legends-shop.js'
 
 export const exercises = {
@@ -13,7 +13,7 @@ export const exercises = {
     guide:'Tryck när simmaren når den gröna zonen vid väggen. Växla mellan höger och vänster vägg.' },
   squat: { title:'Knäböj', skill:'Benstyrka', tap:'Böj', count:5, period:2800, target:.55, window:.17 },
   bench: { title:'Bänkpress', skill:'Pressstyrka', tap:'Pressa', count:5, period:2700, target:.68, window:.16 },
-  pullup: { title:'Viktade pullups', skill:'Dragstyrka', tap:'Dra', count:5, period:3000, target:.58, window:.16 },
+  pullup: { title:'Chins', skill:'Dragstyrka', tap:'Dra', count:5, period:3000, target:.58, window:.16 },
   rope: { title:'Hopprep', skill:'Spänst', tap:'Hoppa', count:10, period:1520, target:.72, window:.17,
     guide:'Tryck precis innan repet når fötterna. Sikta på grönt en gång per varv.' },
   jump: { title:'Upphopp', skill:'Explosivitet', tap:'Hoppa', count:7, period:2100, target:.65, window:.13,
@@ -22,7 +22,7 @@ export const exercises = {
     guide:'Tryck när balansbrädan är vågrät och markören står i mitten.' },
 }
 
-export function roundRules(mode,tier,extraId,squat) {
+export function roundRules(mode,tier,extraId,set) {
   const exercise=exercises[mode], kit=tiers[tier], extra=product(extraId)
   const hold=stationFor(mode).id==='strength'
   const value=effect=>extra?.mode===mode && extra.effect===effect ? extra.value : 0
@@ -32,18 +32,19 @@ export function roundRules(mode,tier,extraId,squat) {
     window, target:Math.min(exercise.target,1-window),
     shields:value('shield'), bonus:kit.bonus+value('boost'),
     guide:hold ? 'Håll in knappen och släpp i det gröna fältet. En repetition per varv.' : exercise.guide }
-  return mode==='squat'&&squat?squatRules(rules,squat):rules
+  return hold&&set?gymRules(rules,mode,set):rules
 }
-export function shotPoints(rules, ms) {
+export function shotPoints(rules, ms, i=0) {
   if (ms===null) return 0
   const gap=Math.abs(ms/rules.period-rules.target)
-  return gap>rules.window ? 0 : Math.round(100-50*gap/rules.window)
+  const window=gymWindow(rules,i)
+  return gap>window ? 0 : Math.round(100-50*gap/window)
 }
 // A shield converts an attempted miss into a minimum hit. It cannot play for you.
 export function scoreMoves(rules,moves) {
   let saves=0
-  const scores=moves.map(ms=>{
-    const points=shotPoints(rules,ms)
+  const scores=moves.map((ms,i)=>{
+    const points=shotPoints(rules,ms,i)
     if(ms===null || points || saves>=rules.shields)return points
     saves++
     return 50
@@ -123,7 +124,7 @@ export function sprintTraining({state,week,points,revision},attempt,now){
 
 // Same transitions for the local coach demo and the server. No balances, rewards,
 // identity, points or unlocked items are read from the browser request.
-export function trainingAction({state,week,points,revision,shop,special},body,now,newId) {
+export function trainingAction({state,week,points,revision,shop,special,gym=defaultGym},body,now,newId) {
   state=separateStartClocks(settleShop(state,revision))
   const view=trainingView(state,week,points,revision,shop)
   if (body.action==='center') return {center:view}
@@ -183,17 +184,21 @@ export function trainingAction({state,week,points,revision,shop,special},body,no
     check(!extra || (view.owned.includes(extra) && product(extra)?.mode===mode),'Kontrollera ditt tillbehör.')
     roundId=newId
     next.round={id:roundId,mode,tier,extra,start:now,energy:Math.min(limit,view.energy)}
-    if(body.squat!==undefined){
-      check(mode==='squat' && validSquat(body.squat,view.gainz.squat||0),'Välj en upplåst vikt i knäböj.')
-      const {kg,pb}=body.squat
-      next.round.squat={kg,pb}
-      if(pb)next.round.energy=0
+    if(body.gym!==undefined||body.squat!==undefined){
+      const legacy=body.squat!==undefined
+      const set=legacy?body.squat:body.gym
+      check(area.id==='strength'&&(!legacy||(mode==='squat'&&body.gym===undefined))&&typeof set?.pb==='boolean'&&
+        gymLoads(mode,gym).some(row=>row.kg===set.kg&&row.gainz<=(view.gainz[mode]||0)),'Välj en upplåst vikt i gymmet.')
+      // Store only the approved load and timing, including for old clients.
+      next.round[legacy?'squat':'gym']={kg:set.kg,pb:set.pb,window:gym[mode].window}
+      if(set.pb)next.round.energy=0
     }
   } else {
     const round=state.round
     check(body.action==='round-end' && round && round.id===body.roundId,'Omgången är inte längre aktiv.',409)
     const {mode,tier}=round
     const ms=body.moves
+    const set=round.gym||round.squat
     let rules, outcome
     if(isDrill(mode)){
       check(validDrill(mode,ms,now-round.start,round.id),'Kontrollera tiderna och starta om övningen.')
@@ -205,19 +210,27 @@ export function trainingAction({state,week,points,revision,shop,special},body,no
       if(record)next.bests={...view.bests,[mode]:{value:run.value,replay:run.replay}}
       outcome={score:run.value,hits:run.hits,saves:0,run,record,previous:best?.value}
     }else{
-      rules=roundRules(mode,tier,round.extra,round.squat)
-      check(Array.isArray(ms) && ms.length===rules.count && ms.every(n=>n===null || (Number.isInteger(n) && n>=0 && n<=rules.period)),
+      rules=roundRules(mode,tier,round.extra,set)
+      check(Array.isArray(ms) && (rules.streak?ms.length>0&&ms.length<=rules.count:ms.length===rules.count) && ms.every(n=>n===null || (Number.isInteger(n) && n>=0 && n<=rules.period)),
         'Omgången kunde inte läsas.')
-      check(now-round.start>=rules.period*rules.count-150,'Omgången är inte klar.')
+      check(now-round.start>=rules.period*ms.length-150,'Omgången är inte klar.')
       outcome=scoreMoves(rules,ms)
-      if(round.squat)outcome.squat=round.squat
+      if(rules.streak){
+        const miss=outcome.scores.indexOf(0)
+        check(miss<0||miss===ms.length-1,'Serien avslutas vid första missen.')
+      }
+      if(set){
+        const {kg,pb}=set
+        outcome[round.gym?'gym':'squat']={kg,pb}
+        const {gymHistory,bests,record,previous}=recordGym(state,mode,set,rules,outcome,now)
+        next.gymHistory=gymHistory
+        if(bests)next.bests=bests
+        if(pb)Object.assign(outcome,{record,previous})
+      }
     }
     const {score,hits}=outcome
-    if(round.squat?.pb){
-      const previous=view.bests.squat?.value||0
-      const record=hits===rules.count && round.squat.kg>previous
-      if(record)next.bests={...view.bests,squat:{value:round.squat.kg,at:now}}
-      result={id:round.id,energy:0,bonus:0,saved:0,...outcome,record,previous}
+    if(set?.pb){
+      result={id:round.id,energy:0,bonus:0,saved:0,...outcome}
       next.last=result
       delete next.round
       return {next,center:trainingView(next,week,points,revision+1,shop),result}

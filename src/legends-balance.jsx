@@ -1,3 +1,4 @@
+import GymLab from './legends-gym-lab.jsx'
 import React, { useId, useMemo, useRef, useState } from 'react'
 import { families, tiers } from '../shared/legends-shop.js'
 import LevelLab from './legends-level-lab.jsx'
@@ -320,7 +321,7 @@ export default function BalanceStudio({draft,onChange}){
   const {guard}=React.useContext(StudioContext)
   const setTab=next=>{if(next!==tab&&(guard?.current?.()??true))selectTab(next)}
   const special=tab==='special',career=tab==='career'
-  const competition=tab==='competition',levelTab=tab==='levels'
+  const gym=tab==='gym',competition=tab==='competition',levelTab=tab==='levels'
   const state = draft || initial
   const {profile,plan,rules,week,metric} = state
   const kit = kits.find(k=>k.key===plan.area)
@@ -339,9 +340,9 @@ export default function BalanceStudio({draft,onChange}){
   }
   return <div className="bal-studio">
     <div className="bal-banner">
-      <div className="bal-intro"><span>Swim Legends · {levelTab?'Nivåer och belöningar':competition?'Sverigetouren':career?'Simmarkarriär':special?'Träningsregler':seasonWeeks+' veckor'}</span>
+      <div className="bal-intro"><span>Swim Legends · {gym?'Gymmet':levelTab?'Nivåer och belöningar':competition?'Sverigetouren':career?'Simmarkarriär':special?'Träningsregler':seasonWeeks+' veckor'}</span>
         <h2>Balansstudion 3.0</h2>
-        <p>{levelTab?'Ställ in hur snabbt en ny simmare går upp i nivå. Prova vad ett pass ger och jämför med dagens spel.':competition?'Ställ in vad ett lopp kostar och ger. Prova olika resultat innan du publicerar för klubben. Kalendern och Balansstudion delar samma utkast.':career?'Två simmare får samma träningsmängd. Byt gren och se hur fart och uthållighet påverkar deras tider över flera säsonger.':special?'Prova hur energin räcker och hur snabbt ett simsätt utvecklas. Publicera när klubben är redo.':'Jämför dagens spel med egna regler. Säsongstestet använder fiktiva spelare och påverkar inga spelkonton.'}</p>
+        <p>{gym?'Justera viktsteg, Gainz-krav och tajming per övning. Jämför med dagens spel innan du publicerar för klubben.':levelTab?'Ställ in hur snabbt en ny simmare går upp i nivå. Prova vad ett pass ger och jämför med dagens spel.':competition?'Ställ in vad ett lopp kostar och ger. Prova olika resultat innan du publicerar för klubben. Kalendern och Balansstudion delar samma utkast.':career?'Två simmare får samma träningsmängd. Byt gren och se hur fart och uthållighet påverkar deras tider över flera säsonger.':special?'Prova hur energin räcker och hur snabbt ett simsätt utvecklas. Publicera när klubben är redo.':'Jämför dagens spel med egna regler. Säsongstestet använder fiktiva spelare och påverkar inga spelkonton.'}</p>
       </div>
       {tab==='season'&&<Headline kit={kit} runs={runs}/>}
     </div>
@@ -351,7 +352,9 @@ export default function BalanceStudio({draft,onChange}){
       <button type="button" aria-pressed={levelTab} onClick={()=>setTab('levels')}>Nivåer & bonusar</button>
       <button type="button" aria-pressed={special} onClick={()=>setTab('special')}>Specialträning</button>
       <button type="button" aria-pressed={competition} onClick={()=>setTab('competition')}>Tävlingar</button>
+      <button type="button" aria-pressed={gym} onClick={()=>setTab('gym')}>Gymmet</button>
     </div>
+    {gym&&<GymLab Numeric={Numeric}/>}
     {levelTab&&<LevelLab Numeric={Numeric}/>}
     {special&&<SpecialBalance/>}
     {competition&&<CompetitionLab Numeric={Numeric}/>}

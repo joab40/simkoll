@@ -1,5 +1,5 @@
 import React,{useLayoutEffect,useRef} from 'react'
-import { squatProgress } from '../shared/legends-squat.js'
+import { gymMetrics,gymModes,gymMetric,gymLoad,gymProgress,gymValue,gymNumber,streakLimit } from '../shared/legends-gym.js'
 import { product } from '../shared/legends-shop.js'
 import './legends-gym.css'
 
@@ -11,9 +11,9 @@ function Cup(){
 
 // Keep the playable 2D portrait underneath while WebGL loads or if unavailable.
 // The timing loop belongs to Play and never depends on the renderer.
-export function GymStage({model,mode,tier,extra,artist,squat,best,Canvas}){
+export function GymStage({model,mode,tier,extra,artist,lift,best,Canvas}){
   const scene=useRef(null),board=useRef(null),flat=useRef(null)
-  const kg=squat?.kg??(35+tier*5)
+  const kg=lift.kg,metric=gymMetric(mode,kg)
   const weight=useRef(kg)
   useLayoutEffect(()=>{
     weight.current=kg
@@ -66,50 +66,86 @@ export function GymStage({model,mode,tier,extra,artist,squat,best,Canvas}){
   return <div className="gym-stage">
     <Canvas mode={mode} model={model} extra={extra} tier={tier} artist={flat} kg={kg}/>
     <div ref={board} aria-hidden="true"/>
-    {squat&&<div className="gym-hud">
-      <strong>{kg} kg</strong>
-      <span><Cup/>{squat.pb&&kg>best?'PB-försök':best?'PB '+best+' kg':'Inget PB än'}</span>
+    {lift&&<div className="gym-hud">
+      <strong>{gymLoad(mode,kg)}</strong>
+      <span><Cup/>{best?'PB '+gymValue(metric,best):lift.pb?'PB-försök':'Inget PB än'}</span>
     </div>}
   </div>
 }
 
-export function SquatLoad({squat,change,gainz,best,pending}){
-  const {kg,pb}=squat
-  const {max,next}=squatProgress(gainz)
+export function GymCards({center,model,select,mode,Canvas,history,pending}){
+  return <div className="gym-menu">
+    <div><h2>Gymmet <em>2.0</em></h2>
+      {history&&<button type="button" disabled={pending} onClick={history}>Mina kurvor ↗</button>}</div>
+    <div className="gym-cards" role="group" aria-label="Övning">
+      {Object.entries(gymModes).map(([id,{title,base}])=>{
+        const pb=center.bests[id]?.value
+        const weighted=id==='pullup'&&center.bests.weighted?.value
+        return <button type="button" key={id} onClick={()=>select(id)} disabled={pending} aria-pressed={id===mode}>
+          <Canvas model={model} mode={id} kg={weighted||id!=='pullup'&&pb||base}/>
+          <span><strong>{title}</strong><small>{pb?'★ '+gymValue(id,pb):weighted?'Utan vikt · –':'Inget PB än'}</small>
+            {!!weighted&&<small>★ {gymValue('weighted',weighted)}</small>}</span>
+        </button>
+      })}
+    </div>
+  </div>
+}
+
+export function startLoad(mode,center,config,metric){
+  const {loads}=gymProgress(mode,center.gainz[mode],config)
+  const best=center.bests[metric||mode]?.value
+  const target=mode==='pullup'?(metric==='weighted'?best||loads[1]?.kg:0):best??loads.at(-2)?.kg
+  return {kg:loads.findLast(row=>row.kg<=target)?.kg||gymModes[mode].base,pb:false}
+}
+
+export function GymLoad({mode,lift,config,change,gainz,best,pending}){
+  const {kg,pb}=lift,metric=gymMetric(mode,kg),reps=metric==='pullup'
+  const {max,next,loads}=gymProgress(mode,gainz,config)
+  const i=loads.findIndex(row=>row.kg===kg)
+  const heavier=loads.find(row=>row.kg>best)
+  const move=(pos)=>change({kg:loads[pos].kg,pb})
+  const skill=gymModes[mode].skill.toLowerCase()
   return <>
     <div className="gym-tabs" role="group" aria-label="Träningsform">
-      <button type="button" disabled={pending} aria-pressed={!pb} onClick={()=>change({kg,pb:false})}>Träning <small>5 lyft</small></button>
-      <button type="button" disabled={pending} aria-pressed={pb} onClick={()=>change({kg:Math.min(max,Math.max(kg,best+5)),pb:true})}><Cup/> PB-försök <small>3 lyft</small></button>
+      <button type="button" disabled={pending} aria-pressed={!pb} onClick={()=>change({kg,pb:false})}>Träna <small>5 reps</small></button>
+      <button type="button" disabled={pending} aria-pressed={pb} onClick={()=>change({kg:reps||kg>best?kg:heavier?.kg??max,pb:true})}><Cup/> PB-försök <small>{reps?'I rad':'3 reps'}</small></button>
     </div>
-    <div className="gym-weight" role="group" aria-label="Vikt på stången">
-      <button type="button" disabled={kg<=20||pending} aria-label="Minska med 5 kg" onClick={()=>change({kg:kg-5,pb})}>−</button>
-      <div aria-live="polite"><strong>{kg} <span>kg</span></strong><small>Spelvikt · max {max} kg</small></div>
-      <button type="button" disabled={kg>=max||pending} aria-label="Öka med 5 kg" onClick={()=>change({kg:kg+5,pb})}>+</button>
+    <div className="gym-weight" role="group" aria-label={mode==='pullup'?'Extravikt':'Vikt på stången'}>
+      <button type="button" disabled={i<=0||pending} aria-label="Minska vikten" onClick={()=>move(i-1)}>−</button>
+      <div aria-live="polite">
+        <strong>{reps?'Utan vikt':<>{mode==='pullup'&&'+'}{gymNumber(kg)} <span>kg</span></>}</strong>
+        <small>{max===0?'Extravikt låst':(mode==='pullup'?'Extravikt':'Spelvikt')+' · max '+gymNumber(max)+' kg'}</small>
+      </div>
+      <button type="button" disabled={i>=loads.length-1||pending} aria-label="Öka vikten" onClick={()=>move(i+1)}>+</button>
     </div>
-    <div className="gym-target">{next?<><b>{next.gainz-gainz} Gainz</b> i benstyrka kvar till {next.kg} kg</>:'Alla vikter är upplåsta!'}</div>
+    <div className="gym-target">{next?<><b>{next.gainz-gainz} Gainz</b> i {skill} kvar till {gymLoad(mode,next.kg)}</>:'Alla vikter är upplåsta!'}</div>
     {pb&&<div className="gym-chase">
-      <b><Cup/>{best?'Ditt PB är '+best+' kg':'Sätt ditt första PB'}</b>
-      {best>=kg&&(best>=max?(next?'Träna benstyrka för att låsa upp en tyngre vikt.':'Du har klarat den tyngsta vikten!'):'Välj mer än '+best+' kg för att slå ditt PB.')}
+      <b><Cup/>{best?'Ditt PB är '+gymValue(metric,best):'Sätt ditt första PB i '+gymMetrics[metric].toLowerCase()}</b>
+      {reps?'Så många i rad som möjligt, upp till '+streakLimit+'.':best>=kg&&(best>=max?(next?'Träna '+skill+' för att låsa upp en tyngre vikt.':'Du har klarat den tyngsta vikten!'):'Välj mer än '+gymNumber(best)+' kg för att slå ditt PB.')}
     </div>}
   </>
 }
 
-export function SquatResult({result,best,gainz,pending,onAttempt}){
-  const {pb,kg}=result.squat
-  const {max,next}=squatProgress(gainz)
-  const unlocked=max>squatProgress(gainz-result.energy-result.bonus).max
-  const target=best<max?Math.max(best+5,unlocked?max:kg):null
+export function GymResult({result,mode,config,best,gainz,pending,onAttempt,history}){
+  const {pb,kg}=result.gym,metric=gymMetric(mode,kg),reps=metric==='pullup'
+  const {max,next,loads}=gymProgress(mode,gainz,config)
+  const unlocked=max>gymProgress(mode,gainz-result.energy-result.bonus,config).max
+  const target=reps?0:loads.find(row=>row.kg>best&&row.kg>=(unlocked?max:kg))?.kg
+  const value=reps?result.hits:kg
+  const title=gymMetrics[metric].toLowerCase()
   return <div className="gym-outcome">
     {pb&&<>
-      <div className="gym-lifts" aria-label={result.hits+' av 3 godkända lyft'}>{result.scores.map((n,i)=>
-        <span key={i} data-hit={!!n}>{n?'✓':'×'} Lyft {i+1}</span>)}</div>
-      <b>{result.record?(result.previous?'+'+(kg-result.previous)+' kg över ditt förra PB!':'Ditt första PB i knäböj!'):
-        result.hits<3?'Sikta på tre gröna lyft i rad.':kg===best?'Du tangerade ditt PB!':'Tre godkända lyft!'}</b>
-      {best>0&&<span><Cup/> Ditt PB · {best} kg × 3</span>}
+      {!reps&&<div className="gym-lifts" aria-label={result.hits+' av 3 godkända'}>{result.scores.map((n,i)=>
+        <span key={i} data-hit={!!n}>{n?'✓':'×'} Rep {i+1}</span>)}</div>}
+      <b>{result.record?(result.previous?'+'+gymNumber(value-result.previous)+(reps?' reps':' kg')+' över ditt förra PB!':'Ditt första PB i '+title+'!'):
+        !reps&&result.hits<3?'Sikta på tre gröna i rad.':best&&value===best?'Du tangerade ditt PB!':reps?'Ta en ny chans och sikta på grönt!':'Tre godkända!'}</b>
+      {best>0&&<span><Cup/> Ditt PB · {gymValue(metric,best)}{!reps&&' × 3'}</span>}
     </>}
-    {unlocked&&<b>Ny vikt upplåst · {max} kg!</b>}
-    {target?<button type="button" disabled={pending} onClick={()=>onAttempt({kg:target,pb:true})}>
-      <Cup/>{pb&&target===kg?'Försök igen':'Testa PB'} · {target} kg × 3
-    </button>:<span>{next?next.gainz-gainz+' Gainz i benstyrka kvar till '+next.kg+' kg':'Du har klarat den tyngsta vikten!'}</span>}
+    {unlocked&&<b>Ny vikt upplåst · {gymLoad(mode,max)}!</b>}
+    {target!=null?<button type="button" disabled={pending} onClick={()=>onAttempt({kg:target,pb:true})}>
+      <Cup/>{pb&&target===kg?'Försök igen':'Testa PB'} · {reps?'Chins i rad':gymLoad(mode,target)+' × 3'}
+    </button>:<span>{next?next.gainz-gainz+' Gainz kvar till '+gymLoad(mode,next.kg):'Du har klarat den tyngsta vikten!'}</span>}
+    {reps&&max>0&&<button type="button" disabled={pending} onClick={()=>onAttempt({kg:max,pb:true})}>Viktade chins · {gymLoad(mode,max)} × 3</button>}
+    {history&&<button type="button" disabled={pending} onClick={history}>Se min utvecklingskurva ↗</button>}
   </div>
 }

@@ -1,3 +1,5 @@
+import { defaultGym, gymProgress, gymView, gymError, gymLoads, gymHistoryLimit, gymWindow, streakLimit } from '../shared/legends-gym.js'
+import { sharedPractice } from '../server/legends-player-card.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { trainingAction, roundRules } from '../shared/legends-training.js'
@@ -112,4 +114,94 @@ test('all five avatars keep their hands on the bar and heels planted through a s
       }
     }
   }
+})
+
+const lift=(mode,kg,pb=true)=>({action:'round-start',mode,tier:0,gym:{kg,pb},limit:5})
+const perform=(game,body,moves)=>{
+  const {roundId}=play(game,body)
+  return play(game,end(roundId,moves),3000*moves.length)
+}
+test('each exercise unlocks its own loads with existing Gainz and club settings',()=>{
+  const gains=[0,5,15,30,50,120,300]
+  for(const [mode,expected] of Object.entries({
+    squat:[25,30,35,40,45,55,70],bench:[12.5,15,17.5,20,22.5,30,40],pullup:[0,2.5,5,7.5,10,15,20],
+  })){
+    assert.deepEqual(gains.map(n=>gymProgress(mode,n).max),expected)
+    for(const factor of [.5,1,2]){
+      const config={...defaultGym,[mode]:{step:defaultGym[mode].step*factor,gainz:200,window:60}}
+      assert.equal(gymError(config),null)
+      const rows=gymLoads(mode,config)
+      assert.equal(rows.at(-1).kg,gymLoads(mode).at(-1).kg)
+      assert.equal(rows.at(-1).gainz,6000)
+      assert.ok(rows.every((r,i)=>!i||r.kg>rows[i-1].kg&&r.gainz>=rows[i-1].gainz))
+    }
+  }
+  for(const change of [{gainz:0},{window:131},{step:2},{step:'5'},{extra:10}]){
+    assert.ok(gymError({...defaultGym,bench:{...defaultGym.bench,...change}}))
+  }
+  const game=context()
+  game.state.gainz={bench:120}
+  for(const [mode,kg] of [['turn',20],['bench',0],['bench',11.25],['pullup',2.5],['squat',30]]){
+    assert.throws(()=>play(game,lift(mode,kg)),/upplåst/)
+  }
+  assert.throws(()=>play(game,{...lift('squat',20),squat:{pb:true,kg:25}}),/upplåst/)
+  assert.ok(play(game,lift('bench',30)).roundId)
+})
+
+test('normal and free sessions keep progress separate from the four PB disciplines',()=>{
+  const game=context()
+  game.state.bests.squat={value:25,at:4000}
+  const a=perform(game,lift('bench',10,false),Array(5).fill(1836))
+  assert.equal(a.center.gainz.bench,5)
+  assert.equal(a.center.bests.bench,undefined)
+  assert.equal(careerProgress({played:a.center.gainz}).xp,3)
+  const b=perform(game,{...lift('pullup',0,false),limit:0},[1740,1740,0,1740,0])
+  assert.equal(b.center.energy,45)
+  assert.equal(b.center.bests.pullup,undefined)
+  assert.equal(gymView(game.state).pullup.recent[0][1],2)
+  perform(game,lift('pullup',0,false),Array(5).fill(1740))
+  game.state.reserve={shared:0}
+  Object.assign(game.state,{owned:['wraps-3','straps-3'],extras:{bench:'wraps-3',pullup:'straps-3'}})
+  const fail=perform(game,lift('bench',15),[1904,1904,0])
+  assert.equal(fail.result.saves,0)
+  assert.equal(fail.result.record,false)
+  const pb=perform(game,lift('bench',15),[1904,1904,1904])
+  assert.equal(pb.result.record,true)
+  assert.equal(perform(game,lift('bench',15),[1904,1904,1904]).result.record,false)
+  perform(game,lift('pullup',2.5),[1624,1624,1624])
+  const last=perform(game,lift('pullup',0),[1624,1624,1624,1624,0])
+  assert.equal(last.center.energy,0)
+  assert.deepEqual(last.center.gainz,{bench:5,pullup:5})
+  const read=gymView(game.state)
+  assert.deepEqual(Object.values(read).map(row=>row.best),[25,15,4,2.5])
+  assert.equal(read.bench.count,4)
+  assert.equal(read.squat.count,1)
+  assert.equal(read.squat.recent[0][0],4)
+  assert.doesNotMatch(JSON.stringify(sharedPractice(game.state)),/squat|bench|pullup|weighted/)
+})
+
+test('chins streaks end at the first missed rep and reject forged times and retries',()=>{
+  const game=context()
+  const start=lift('pullup',0)
+  const {roundId}=play(game,start)
+  const rules=roundRules('pullup',0,null,start.gym)
+  assert.ok(gymWindow(rules,3)<gymWindow(rules,0))
+  for(const moves of [[],[null,1624],[1624,0,1624],[1624.5],Array(streakLimit+1).fill(1624)]){
+    assert.throws(()=>play(game,end(roundId,moves),100000))
+  }
+  const finish=end(roundId,[1624,1624,1624])
+  assert.throws(()=>play(game,finish,6000),/inte klar/)
+  const {result}=play(game,{...finish,gym:{pb:true,kg:30}},8400)
+  assert.equal(result.record,true)
+  assert.equal(result.hits,3)
+  assert.equal(play(game,finish,8400).next,undefined)
+  assert.equal(gymView(game.state).pullup.count,1)
+  assert.equal(perform(game,start,[1624,1624,null]).result.record,false)
+  assert.equal(perform(game,start,Array(streakLimit).fill(1624)).result.record,true)
+  for(let i=0;i<50;i++)perform(game,start,[0])
+  const {pullup}=gymView(game.state)
+  assert.equal(pullup.count,53)
+  assert.equal(pullup.best,streakLimit)
+  assert.equal(pullup.recent.length,gymHistoryLimit)
+  assert.equal(game.state.gainz,undefined)
 })

@@ -1,0 +1,96 @@
+// These are game loads. Only the avatar's Gainz in this exercise unlock them.
+const legs=[0,0,5,15,30,50,80,120,170,230,300,380,470,570,680,800,940,1100,1280,1480,1700,1950,2250,2600,3000]
+export const gymModes={
+  squat:{title:'Knäböj',skill:'Benstyrka',effect:'Styrka, explosivitet och starter',base:20,steps:[2.5,5,10],thresholds:legs},
+  bench:{title:'Bänkpress',skill:'Pressstyrka',effect:'Styrka och explosivitet',base:10,steps:[1.25,2.5,5],
+    thresholds:[0,0,5,15,30,50,70,95,120,160,200,250,300,360,430,510,600,710,840,1000,1200,1450,1750,2100,2500,3000]},
+  pullup:{title:'Chins',skill:'Dragstyrka',effect:'Styrka, uthållighet och teknik',base:0,steps:[1.25,2.5,5],
+    thresholds:[0,5,15,30,50,80,120,200,300,440,620,850,1150,1500,1900,2400,3000]},
+}
+export const gymMetrics={squat:'Knäböj',bench:'Bänkpress',pullup:'Chins',weighted:'Viktade chins'}
+export const gymMetric=(mode,kg)=>mode==='pullup'&&kg>0?'weighted':mode
+export const liftMode=key=>key==='weighted'?'pullup':key
+export const gymNumber=n=>n.toLocaleString('sv-SE',{maximumFractionDigits:2})
+export const gymValue=(key,value)=>key==='pullup'?value+' i rad':(key==='weighted'?'+':'')+gymNumber(value)+' kg'
+export const gymLoad=(mode,kg)=>mode==='pullup'&&!kg?'Utan vikt':gymValue(gymMetric(mode,kg),kg)
+export const defaultGym=Object.fromEntries(Object.entries(gymModes).map(([id,{steps}])=>[id,{step:steps[1],gainz:100,window:100}]))
+export function gymError(config){
+  if(!config||typeof config!=='object'||Object.keys(config).length!==3)return 'Välj regler för alla tre gymövningar.'
+  for(const [id,{title,steps}] of Object.entries(gymModes)){
+    const row=config[id]
+    if(!row||Object.keys(row).length!==3||!steps.includes(row.step))return 'Kontrollera viktsteget för '+title.toLowerCase()+'.'
+    if(!Number.isInteger(row.gainz)||row.gainz<50||row.gainz>200)return 'Välj ett Gainz-krav mellan 50 och 200 %.'
+    if(!Number.isInteger(row.window)||row.window<60||row.window>130)return 'Välj en grön zon mellan 60 och 130 %.'
+  }
+  return null
+}
+export const gymConfig=value=>gymError(value)?defaultGym:value
+
+// Step size changes the increments, never the final weight. Smaller steps
+// interpolate the original thresholds, bigger ones skip intermediate loads.
+export function gymLoads(mode,config=defaultGym){
+  const {step,gainz}=config[mode]
+  const {base,thresholds,steps}=gymModes[mode]
+  const last=thresholds.length-1,interval=step/steps[1]
+  if(!gymModes[mode].steps.includes(step))throw new Error('Ogiltigt viktsteg.')
+  const loads=[]
+  for(let i=0;i<last+interval;i+=interval){
+    const index=Math.min(i,last)
+    const threshold=(thresholds[Math.floor(index)]+thresholds[Math.ceil(index)])/2
+    loads.push({kg:base+index*steps[1],gainz:Math.ceil(threshold*gainz/100)})
+  }
+  return loads
+}
+export function gymProgress(mode,gainz=0,config=defaultGym){
+  const all=gymLoads(mode,config)
+  const loads=all.filter(load=>load.gainz<=gainz)
+  return {loads,max:loads.at(-1).kg,next:all[loads.length]}
+}
+
+export const streakLimit=30
+export const gymWindow=(rules,i)=>rules.streak?rules.window/Math.min(2.6,1+i*.075):rules.window
+export function gymRules(rules,mode,{kg,pb,window=100}){
+  const streak=pb&&mode==='pullup'&&kg===0
+  const factor=1+(kg-gymModes[mode].base)/({squat:135,bench:78,pullup:48}[mode])
+  return {...rules,title:gymMetrics[gymMetric(mode,kg)],
+    window:Math.min(.27,(pb?.136:rules.window)*window/100/factor),
+    ...(pb&&{count:streak?streakLimit:3,period:2800,speed:1,shields:0,bonus:0}),
+    ...(streak&&{streak:true}),
+    guide:streak?'Håll in och släpp i grönt. Zonen krymper för varje chins. Första missen avslutar serien.':
+      pb?'Håll in och släpp i grönt tre gånger i rad. Varje repetition måste sitta.':
+      mode==='pullup'?'Håll in för att dra dig upp. Släpp i grönt för att sänka dig igen.':
+      'Håll in för att sänka vikten. Släpp i grönt för att lyfta.'}
+}
+
+export const gymHistoryLimit=40
+// Separate from the swimming practice series shared with the coach. Old
+// squat records had a timestamp but no series. Import each just once.
+function seriesFor(state,key){
+  const best=state.bests?.[key]
+  const saved=state.gymHistory?.[key]
+  const recent=saved?.recent??(key==='squat'&&best?.at?[[Math.floor(best.at/1000),best.value,3,3,true,true]]:[])
+  return {recent,count:saved?.count??recent.length,best:best?.value||0,at:best?.at}
+}
+export function gymView(state){
+  return Object.fromEntries(Object.keys(gymMetrics).map(key=>[key,seriesFor(state,key)]))
+}
+export function recordGym(state,mode,set,rules,outcome,now){
+  const {kg,pb}=set
+  const key=gymMetric(mode,kg)
+  const {recent,count,best}=seriesFor(state,key)
+  const {scores,hits}=outcome
+  let run=0,value=kg
+  if(key==='pullup'){
+    for(const score of scores){
+      run=score?run+1:0
+      value=Math.max(value,run)
+    }
+  }
+  const record=pb&&value>best&&(rules.streak||hits===rules.count)
+  const point=[Math.floor(now/1000),value,hits,scores.length,pb,record]
+  return {
+    ...(record&&{bests:{...state.bests,[key]:{value,at:now}}}),
+    gymHistory:{...state.gymHistory,[key]:{count:count+1,recent:[point,...recent.slice(0,gymHistoryLimit-1)]}},
+    previous:best,record,
+  }
+}

@@ -1,3 +1,4 @@
+import { clubBackdrop } from './gym-room.js'
 import { tiers } from '../../shared/legends-shop.js'
 import { athleteLook } from './identity.js'
 import { gameFabric } from './materials.js'
@@ -94,9 +95,19 @@ export function trainingArtist(canvas,model,mode,tier,accessory,portrait={},tech
       box('#152641',x,74,24,148)
       for(let j=0;j<8;j++)line(accent,4,x+5,84+j*18,x+18,77+j*18)
     }
+  } else if(gym){
+    clubBackdrop(c,w,h)
+    box('#0e264232',0,0,w,h)
+    for(const x of [203,386]){
+      box(ink,x,mode==='pullup'?62:41,10,210)
+      box(light,x+1,mode==='pullup'?62:41,7,210)
+      box(mode==='pullup'?'#fcf9eb':'#163b80',x-1,125,12,131)
+      box(ink,x-11,251,33,6)
+    }
+    if(mode==='pullup'){line(ink,10,206,64,395,64);line('#526374',3,206,62,395,62)}
   } else {
-    const neon=gym?'#90a5ff':'#33edd6'
-    box(wash(0,242,'#04132b',gym?'#25397a':'#125776','#112646'),0,0,w,h)
+    const neon='#33edd6'
+    box(wash(0,242,'#04132b','#125776','#112646'),0,0,w,h)
     for(let x=0;x<600;x+=50)box('#070f273f',x,0,2,238)
     for(let y=30;y<234;y+=36)box('#070f273f',0,y,600,2)
     for(const x of [5,426]){
@@ -141,20 +152,12 @@ export function trainingArtist(canvas,model,mode,tier,accessory,portrait={},tech
         oval('#affbff66',x+65,195,9,5)
       }
     }
-    if(mode==='pullup'){
-      for(const x of [203,386]){box(ink,x,7,11,245);box('#5893c4',x,7,4,245)}
-      line(ink,12,206,64,395,64);line(light,5,206,63,395,63)
-    }
     fill('#01112bca',189,246,411,246,468,279,132,279)
     line(neon,2,134,279,466,279)
     text('SL',300,292,12,neon)
   }
   c=canvas.getContext('2d')
   setup()
-  function limb(x,y,u,v,size,color,lit) {
-    line(ink,size+4,x,y,u,v);line(color,size,x,y,u,v)
-    line(lit,size*.25,x-size*.19,y,u-size*.19,v)
-  }
   function hand(x,y) {
     oval(ink,x,y,8*hands,9*hands)
     oval(tone,x,y,6*hands,7*hands)
@@ -207,16 +210,40 @@ export function trainingArtist(canvas,model,mode,tier,accessory,portrait={},tech
     scaleAt(c,300,pull?64:base,{width:mode==='bench'?dimensions.height:dimensions.width,height:dimensions.height})
     if(mode==='bench'){
       // Side view, bench and rack behind the swimmer.
-      box(ink,168,198,219,23);box('#4677b7',168,198,219,6)
-      for(const x of [181,363])box('#253959',x,218,11,45)
-      drawLimb(c,[329,186],[387,180],[411,249],[14*thighs,9,6],body)
-      limb(329,186,375,181,23*thighs,hemDark,shorts)
-      line(white,13,408,254,436,254)
-      limb(238,175,330,186,34*belly,mid,bright)
-      c.save();c.translate(208,170);c.rotate(-1.22);c.drawImage(portrait.current||head,-32,-33,64,58);c.restore()
-      const y=77+effort*68
-      drawLimb(c,[250,174],[279+effort*14,130+effort*41],[262,y],armRadii,body)
-      hand(262,y);plate(262,y,40,accent)
+      box(ink,168,198,201,18);box(wash(199,214,'#607282','#17203b'),170,199,197,15)
+      for(const x of [181,346]){
+        box('#183875',x,216,12,43);box('#4677b7',x,216,3,43)
+        box(ink,x-13,257,39,5)
+      }
+      const y=77+effort*72,x=249+effort*24
+      const leg=(knee,foot,far)=>{
+        drawLimb(c,[325,183],[knee,172],[foot,248],[15*thighs,9,5],body)
+        fill(ink,310,167,knee-9,159,knee-7,184,333,199,309,197)
+        fill(wash(161,197,shorts,hemDark),312,169,knee-11,161,knee-9,182,332,197,311,195)
+        line(bright,2,317,178,knee-12,170)
+        fill(ink,foot-8,242,foot+5,242,foot+12,249,foot+24,252,foot+26,261,foot-9,261)
+        fill(white,foot-6,244,foot+4,244,foot+11,251,foot+22,254,foot+23,258,foot-7,258)
+        line(accent,3,foot-4,252,foot+3,254,foot+9,251)
+        if(far)fill('#06183155',knee-8,165,knee+8,173,foot+7,245,foot-6,248)
+      }
+      leg(380,376,true)
+      drawLimb(c,[249,174],[265+effort*28,128+effort*52],[x,y],armRadii,body)
+      line(tone,17,212,180,243,178)
+      const chest=175-22*belly
+      c.beginPath()
+      c.moveTo(227,175);c.quadraticCurveTo(240,chest-7,268,chest)
+      c.bezierCurveTo(291,chest+1,289,168,324,168)
+      c.lineTo(326,197);c.quadraticCurveTo(292,185,266,197)
+      c.quadraticCurveTo(222,203,227,175)
+      c.fillStyle=wash(chest,198,bright,mid,dark);c.fill()
+      c.strokeStyle=ink;c.lineWidth=2;c.stroke()
+      fill(accent,240,178,277,172,307,184,270,180,242,193)
+      leg(392,413,false)
+      c.save();c.translate(206,173);c.rotate(-1.38);c.drawImage(portrait.current||head,-32,-33,64,58);c.restore()
+      drawLimb(c,[246,175],[265+effort*25,130+effort*59],[x,y],armRadii,body)
+      line(ink,24,246,175,253+effort*6,162+effort*18)
+      line(mid,20,246,175,253+effort*6,162+effort*18)
+      hand(x,y);plate(x,y,kg===10?8:17+Math.min(20,(kg-10)/2),kg>=50?'#187ccc':kg>=30?'#1aab78':'#dddce1')
       c.restore()
       return
     }
@@ -279,7 +306,7 @@ export function trainingArtist(canvas,model,mode,tier,accessory,portrait={},tech
     }
     line(accent,1.6,cx-19,top+25,300,hip-25,cx+19,top+25)
     text('SL',cx,top+23,14,white)
-    if(pull){line(ink,9,276,hip-4,324,hip-4);line(light,3,280,hip,300,hip+34,320,hip);plate(300,hip+37,16,accent)}
+    if(pull&&kg>0){line(ink,9,276,hip-4,324,hip-4);line(light,3,280,hip,300,hip+34,320,hip);plate(300,hip+37,16,accent)}
     line(shadow,12,cx,top-10,cx,top)
     line(tone,8,cx+1,top-8,cx+1,top+1)
     c.save();c.translate(cx,top-4);c.rotate(lean*.65)

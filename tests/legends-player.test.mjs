@@ -1,3 +1,4 @@
+import { defaultGym } from '../shared/legends-gym.js'
 import { defaultLevels,levelAt } from '../shared/legends-levels.js'
 import { defaultEnergyRules } from '../shared/legends-energy.js'
 import assert from 'node:assert/strict'
@@ -256,6 +257,7 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
       goal_count:select?.includes('goal_count:training_state->goalBonus->>count')?row.training_state.goalBonus?.count:undefined,
       tests:select?.includes('tests:trial_state->tests')?row.trial_state.tests:undefined,
       practice:select?.includes('practice:training_state->practice')?row.training_state.practice:undefined,
+      gymHistory:select?.includes('gymHistory:training_state->gymHistory')?row.training_state.gymHistory:undefined,
       bests:select?.includes('bests:training_state->bests')?row.training_state.bests:undefined,
       owned:select?.includes('owned:training_state->owned')?row.training_state.owned:undefined,
       gainz:select?.includes('gainz:training_state->gainz')?row.training_state.gainz:undefined,
@@ -391,6 +393,31 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
       assert.deepEqual(center.gainz,account.training_state.gainz)
       assert.deepEqual(center.records,account.training_state.records)
     }finally{rows.set(a,account)}
+  })
+  await t.test('club gym settings apply to the player, with owner-only curves and a stable PB clock',async()=>{
+    const account=structuredClone(rows.get(a))
+    const custom={...defaultGym,bench:{step:1.25,window:60,gainz:150}}
+    published.push({setting_key:'swim_legends_gym',setting_value:{revision:4,value:custom}})
+    try{
+      const {center}=(await call({action:'center'})).data
+      assert.deepEqual(center.gym,custom)
+      const start={action:'round-start',mode:'bench',tier:0,limit:5,revision:center.revision,gym:{kg:11.25,pb:true}}
+      const {roundId}=(await call(start)).data
+      assert.ok(roundId)
+      rows.get(a).training_state.round.start-=9000
+      published.at(-1).setting_value={revision:5,value:defaultGym}
+      const finish={action:'round-end',roundId,revision:start.revision+1,moves:[1600,1904,1904]}
+      const saved=await call(finish)
+      assert.equal(saved.data.result.record,false)
+      assert.equal(saved.data.result.hits,2)
+      const ask={action:'practice-open',gym:true}
+      assert.equal((await call(ask,b)).code,403)
+      assert.equal((await call({...ask,gameId:b})).code,409)
+      const {gym}= (await call(ask)).data
+      assert.equal(gym.bench.best,0)
+      assert.deepEqual(gym.bench.recent[0].slice(1),[11.25,2,3,true,false])
+      assert.equal((await call({action:'practice-open'})).data.gym,undefined)
+    }finally{published.pop();rows.set(a,account)}
   })
   await t.test('test swims are career-private, server timed and saved once even with two devices',async()=>{
     const account=structuredClone(rows.get(a))

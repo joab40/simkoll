@@ -15,10 +15,11 @@ export function gymPose(p,mode,effort){
   let tilt=0
   if(bench){
     center.set(.1,.60,0)
-    bar.set(-.425+.1*u,1.26-.455*u,0)
+    // Follow a shallow J path, moving from shoulder line to the chest.
+    bar.set(-.425+.119*(1-(1-u)**2),1.26-.475*u,0)
     tilt=-vertical
   }else if(pull){
-    center.set(-.04-.08*u,1.14+.49*u,0)
+    center.set(-.04-.08*u,1.14+.536*u,0)
     bar.set(.125,pullHeight,0)
     tilt=-.075*u
   }else{
@@ -40,7 +41,7 @@ export function gymPose(p,mode,effort){
   const limbs=[1,-1].map(side=>{
     const shoulder=vec(.514,.002,side*p.shoulder)
     const grip=local(bar.clone().setZ(side*(pull?.36:bench?.335:.393)))
-    const hand=bench?vec(.31,-.95):pull?vec(1,0):vec(.93,.37)
+    const hand=bench?vec(.25-.22*u,-.97):pull?vec(1,0):vec(.93,.37)
     hand.normalize()
     const twist=pull?0:Math.PI
     const wristTarget=grip.addScaledVector(hand,-.1)
@@ -55,8 +56,9 @@ export function gymPose(p,mode,effort){
       ;[knee]=bend(hip,ankle,vec(1,1,side*.24),.456,.44)
       foot=vec(1,0,side*.15)
     }else if(pull){
-      knee=vec(.06+.08*u,-.45+.02*u,side*.094)
-      ankle=knee.clone().add(vec(-.23-.05*u,-.37+.03*u,0))
+      const thigh=.105+.125*u,shin=.54+.15*u
+      knee=hip.clone().add(vec(.456*Math.sin(thigh),-.456*Math.cos(thigh),0))
+      ankle=knee.clone().add(vec(-.44*Math.sin(shin),-.44*Math.cos(shin),0))
       foot=vec(1,-.28,side*.08)
     }else{
       ankle=vec(-.045,.066,side*.199).sub(center)

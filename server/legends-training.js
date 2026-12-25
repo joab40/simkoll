@@ -1,3 +1,4 @@
+import { gymConfig } from '../shared/legends-gym.js'
 import { readEnergy,settleEnergy } from './legends-energy.js'
 import { defaultEnergyRules,energyRulesError } from '../shared/legends-energy.js'
 import { readGoals, settleGoals, goalView } from './legends-goal-rewards.js'
@@ -265,12 +266,14 @@ export async function legendsTraining(profileId,trainingGroup,body,gameFilter,st
   if(home)context.development.tour=tourHeadline(player.tour_ledger||{},player.tour_plans||{},today,tour)
   if(home&&row.energy_since&&!weeks)context.development.energyUnavailable=true
   if(development)return {development:{...context.development,levels}}
-  let {next,...response}=trainingAction({...context,shop,special},body,Date.now(),randomUUID())
+  const gym=gymConfig(studio?.gym?.value)
+  let {next,...response}=trainingAction({...context,shop,special,gym},body,Date.now(),randomUUID())
   if(next&&finishing){
     const credited=awardCareer(next,context.training,levels,revision)
     if(credited!==next)response.center=trainingView(credited,context.week,context.points,revision+1,shop)
     next=credited
   }
+  if(studio?.gym)response.center.gym=gym
   if(response.center.energyBonus){
     response.center.energyRules=rules
     if(opening&&!weeks)response.center.energyUnavailable=true

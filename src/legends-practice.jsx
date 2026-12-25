@@ -1,3 +1,4 @@
+import { gymMetrics, gymView, gymValue, gymNumber, gymHistoryLimit } from '../shared/legends-gym.js'
 import React, { useEffect, useId, useRef, useState } from 'react'
 import { practiceTrend } from '../shared/legends-monitor-practice.js'
 import { drills } from '../shared/legends-academy.js'
@@ -91,7 +92,7 @@ function Trend({metric, stats, n, train, series}) {
 
 // Plot only observed attempts, in order. A shorter time and a longer glide both
 // move up. Use whole measurement units for the ticks, even on a flat series.
-function Curve({metric, series, stats}) {
+function Curve({metric, series, stats={}, gym=false}) {
   const fill = useId()
   const {recent, count, best} = series
   const [offset, select] = useState(0)
@@ -99,24 +100,26 @@ function Curve({metric, series, stats}) {
   const points = [...recent].reverse()
   const numbers = points.map(p=>p[1])
   const low = Math.min(...numbers), high = Math.max(...numbers)
+  const format=(n,suffix=true)=>gym?suffix?gymValue(metric,n):gymNumber(n):value(metric,n,suffix)
+  const marked=point=>gym?point[5]:point[1]===best
   const rawStep = Math.max(1,(high-low)/4)
   const base = 10**Math.floor(Math.log10(rawStep))
   const step = [1,2,3,4,5,6,8,10].find(factor=>factor*base>=rawStep)*base
   const aligned = Math.floor(low/step)*step
-  const floor = high>low && aligned+4*step>=high ? aligned : Math.max(0,Math.floor((high+low)/2)-2*step)
+  const floor = high===low ? Math.max(0,aligned-2*step):Math.max(aligned,high-4*step)
   const ticks = Array.from({length:5},(_,i)=>floor+step*i)
-  if (metric === 'glide') ticks.reverse()
+  if (gym||metric === 'glide') ticks.reverse()
   const y = number => 100*(number-ticks[0])/(ticks[4]-ticks[0])
   const x = i => n===1?50:i*100/(n-1)
   const path = numbers.map((number,i)=>x(i)+','+y(number)).join(' ')
   const current = recent[offset]
   const attempt = count-offset
-  const source = current[2] && drills[current[2]].title
-  const selected = 'Försök ' + attempt + ', ' + value(metric,current[1]) + ', ' + when(current)
+  const source = gym?gymAttempt(current):current[2] && drills[current[2]].title
+  const selected = 'Försök ' + attempt + ', ' + format(current[1]) + ', ' + when(current)
   return <>
     <div className="pr-plot">
       <div className="pr-grid" aria-hidden="true">
-        {ticks.map((tick,i)=><div key={tick} style={{top:i*25+'%'}}><span>{value(metric,tick,false)}</span></div>)}
+        {ticks.map((tick,i)=><div key={tick} style={{top:i*25+'%'}}><span>{format(tick,false)}</span></div>)}
         {stats.average!=null&&<i className="pr-mean" style={{top:y(stats.average)+'%'}}/>}
         {n>1&&<svg className="pr-line" viewBox="0 0 100 100" preserveAspectRatio="none">
           <defs><linearGradient id={fill} x1="0" x2="0" y1="0" y2="1">
@@ -126,7 +129,7 @@ function Curve({metric, series, stats}) {
           <polyline points={path} fill="none" stroke="#55f2ed" strokeWidth="3" vectorEffect="non-scaling-stroke" strokeLinejoin="round"/>
         </svg>}
         <i className="pr-cursor" style={{left:x(n-1-offset)+'%'}}/>
-        {numbers.map((number,i)=><i key={i} className="pr-point" data-best={best===number} data-current={i===n-1-offset}
+        {numbers.map((number,i)=><i key={i} className="pr-point" data-best={marked(points[i])} data-miss={gym&&failedGym(metric,points[i])} data-current={i===n-1-offset}
           style={{left:x(i)+'%',top:y(number)+'%'}}/>)}
         {[...new Set([0, ...(n>4?[Math.floor((n-1)/2)]:[]), n-1])].map(i=>
           <b key={i} style={{left:x(i)+'%'}}>#{count-n+i+1}</b>)}
@@ -137,7 +140,7 @@ function Curve({metric, series, stats}) {
     <div className="pr-current">
       <button type="button" aria-label="Föregående försök" disabled={offset===n-1} onClick={()=>select(offset+1)}>‹</button>
       <div aria-live="polite">
-        <b>{offset===0?'Senast':'Försök '+attempt} · {value(metric,current[1])}{current[1]===best&&<i aria-label="Träningsbästa"> ★</i>}</b>
+        <b>{offset===0?'Senast':'Försök '+attempt} · {format(current[1])}{marked(current)&&<i aria-label={gym?'Nytt PB':'Träningsbästa'}> ★</i>}</b>
         <span>{when(current)}{source&&' · '+source}</span>
       </div>
       <button type="button" aria-label="Nästa försök" disabled={!offset} onClick={()=>select(offset-1)}>›</button>
@@ -235,7 +238,64 @@ export function Dashboard({results, initial, train}) {
   </div>
 }
 
-export default function PracticeResults({save,demoKey,demoMemory,onRevoked,initial,train}) {
+const failedGym=(metric,p)=>p[4]&&(metric==='pullup'?!p[1]:p[2]!==3)
+const gymAttempt=p=>(p[4]?'PB-försök':'Träning')+' · '+p[2]+'/'+p[3]+' godkända'
+function GymDashboard({results,initial,train}){
+  const [metric,select]=useState(()=>initial?.gym||Object.keys(gymMetrics).sort((a,b)=>
+    (results[b]?.recent[0]?.[0]||0)-(results[a]?.recent[0]?.[0]||0))[0])
+  const series=results[metric]
+  const {recent,best,at,count}=series
+  const reps=metric==='pullup'
+  const records=recent.filter(p=>p[5])
+  const progress=records.length>1?records[0][1]-records.at(-1)[1]:0
+  return <div className="pr-dashboard">
+    <div className="pr-cards pr-gym" role="group" aria-label="Mina gymrekord">
+      {Object.entries(gymMetrics).map(([id,title])=>{
+        const {best,count}=results[id]
+        return <button type="button" className="pr-metric" key={id} aria-pressed={metric===id} onClick={()=>select(id)}>
+          <span><i>★</i>{title}</span>
+          <strong>{best?gymValue(id,best):'–'}</strong>
+          <span>{count===1?'1 serie':count?count+' serier':'Inga serier än'}</span>
+        </button>
+      })}
+    </div>
+    <section className="pr-board" aria-label="Gymutveckling">
+      <div className="pr-chart">
+        <div className="pr-header">
+          <h3>{gymMetrics[metric]} <small>({reps?'i rad':metric==='weighted'?'extra kg':'kg'})</small></h3>
+          {!!count&&<span>{count>recent.length?'Senaste ':''}{recent.length} {recent.length===1?'serie':'serier'}</span>}
+        </div>
+        <p>{reps?'Varje punkt visar din längsta svit i serien. I ett PB-försök tar serien slut vid första missen.':
+          'Varje punkt visar '+(metric==='weighted'?'extravikten':'vikten på stången')+' du valde. Tre gröna repetitioner i ett PB-försök krävs för rekord.'}</p>
+        {!!count&&<>
+          <div className="pr-legend"><span>● Serie</span><span><i>●</i> Nytt PB</span><span className="gym-miss">◆ Missat försök</span></div>
+          <Curve key={metric} gym series={series} metric={metric}/>
+        </>}
+      </div>
+      <aside className="pr-trend">
+        <div className="pb-eyebrow">{best?'Mitt personbästa':'Mitt första PB'}</div>
+        {best?<div><h3><i>★</i> {gymValue(metric,best)}{!reps&&' × 3'}</h3>
+          {at&&<small>{stamp.format(at)}</small>}</div>:<p>Välj PB-försök i gymmet. Det kostar ingen energi.</p>}
+        {progress>0&&<p className="pr-gain">+{gymNumber(progress)} {reps?'reps':'kg'} sedan första rekordet i kurvan.</p>}
+        {!!count&&<div className="pr-averages"><div>Träningsserier<strong>{recent.filter(p=>!p[4]).length}</strong></div>
+          <div>PB-försök<strong>{recent.filter(p=>p[4]).length}</strong></div></div>}
+        <button className="sc-primary" type="button" onClick={()=>train({gym:metric})}>Träna {gymMetrics[metric].toLowerCase()} →</button>
+      </aside>
+    </section>
+    {!!count&&<details className="pr-history" key={metric}>
+      <summary>Alla serier i kurvan <span>{recent.length} av {count}</span></summary>
+      <ol reversed start={count}>
+        {recent.map((p,i)=><li key={i}>
+          <b>#{count-i}</b><span>{when(p)}<small>{gymAttempt(p)}</small></span>
+          <strong className={failedGym(metric,p)?'gym-miss':''}>{p[5]&&<i>★ </i>}{gymValue(metric,p[1])}</strong>
+        </li>)}
+      </ol>
+    </details>}
+    <p className="pr-note">Bara du ser dina gymkurvor. De visar de senaste {gymHistoryLimit} serierna per gren. Alla vikter gäller din avatar.</p>
+  </div>
+}
+
+export default function PracticeResults({save,demoKey,demoMemory,onRevoked,initial,train,gym=false}) {
   const [results,setResults] = useState(null)
   const [error,setError] = useState('')
   const [retry,refresh] = useState(0)
@@ -246,10 +306,12 @@ export default function PracticeResults({save,demoKey,demoMemory,onRevoked,initi
     async function open() {
       setError('')
       try {
-        const data = request.current ? await request.current({action:'practice-open'}) :
-          {practice:practiceView(demoTraining(demoKey&&demoKey+'-training',demoMemory).state)}
-        if (!data?.practice || typeof data.practice!=='object') throw new Error('Dina träningsresultat kunde inte läsas.')
-        if (active) setResults(data.practice)
+        const key=gym?'gym':'practice'
+        const view=gym?gymView:practiceView
+        const data = request.current ? (await request.current({action:'practice-open',...(gym&&{gym:true})}))?.[key] :
+          view(demoTraining(demoKey&&demoKey+'-training',demoMemory).state)
+        if (!data || typeof data!=='object') throw new Error('Dina träningsresultat kunde inte läsas.')
+        if (active) setResults(data)
       } catch (e) {
         if (!active) return
         if (e.status===403) onRevoked?.()
@@ -258,8 +320,9 @@ export default function PracticeResults({save,demoKey,demoMemory,onRevoked,initi
     }
     open()
     return ()=>{active=false}
-  },[retry,demoKey,demoMemory])
+  },[retry,demoKey,demoMemory,gym])
   if (error) return <div className="sc-error" role="alert">{error}
     <button type="button" onClick={()=>refresh(retry+1)}>Försök igen</button></div>
-  return results?<Dashboard {...{results,initial,train}}/>:<p role="status">Hämtar dina träningsresultat…</p>
+  const Board=gym?GymDashboard:Dashboard
+  return results?<Board {...{results,initial,train}}/>:<p role="status">Hämtar dina träningsresultat…</p>
 }

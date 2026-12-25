@@ -12,7 +12,7 @@ export const level = gainz => Math.floor(gainz/100)+1
 export const stationGainz = (center,area) => (area.id==='swim' ? [...area.modes,...Object.keys(drills)] : area.modes).reduce((sum,key)=>sum+(center.gainz[key]||0),0)
 export const stations = [
   { id:'swim', name:'Simhallen', label:'Simning', title:'Vändningsjakten', equipment:'Simglasögon', modes:['turn'] },
-  { id:'strength', name:'Gymmet', label:'Styrka', title:'Kraftprovet', equipment:'Gympaket', modes:['squat','bench','pullup'] },
+  { id:'strength', name:'Gymmet', label:'Styrka', title:'Gymmet 2.0', equipment:'Gympaket', modes:['squat','bench','pullup'] },
   { id:'dryland', name:'Landträningen', label:'Land', title:'Hitta rytmen', equipment:'Landpaket', modes:['rope','jump','core'] },
 ]
 export const stationFor = mode => stations.find(s=>s.modes.includes(mode) || (s.id==='swim' && isDrill(mode)))

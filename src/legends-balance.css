@@ -297,5 +297,17 @@
 @container balance (max-width:750px){
   .bal-studio .bal-tabs {display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}
   .bal-studio .bal-tabs button {grid-column:span 2;max-width:none}
-  .bal-studio .bal-tabs button:nth-last-child(-n+2) {grid-column:span 3}
+  .bal-studio .bal-tabs button {font-size:clamp(12px,3.2cqw,14px);padding-inline:3px}
+}
+
+.gym-lab-fields,.gym-load-list {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:0;margin:0;border:none;min-width:0}
+.gym-lab-fields label {align-self:end}
+.gym-load-list {margin-top:12px;max-height:270px;overflow:auto}
+.gym-load-list small {display:block;color:var(--soft)}
+.gym-lab-plate {display:grid;place-items:center;width:clamp(60px,8cqw,86px);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#213c52 7%,#d1ebfd 8% 17%,#0b2958 18% 21%,#1976c9 22% 53%,#71cbff 54% 55%,#2667ab 56% 61%,#3f9be8 62%);box-shadow:-4px 5px #0f366a,-7px 8px #08172e,inset 2px 3px 4px #fff8}
+.gym-lab-plate div {width:23%;aspect-ratio:1;border-radius:50%;background:#041937;border:3px solid #d6f1ff}
+@container balance (max-width:400px) {
+  .gym-lab-fields {gap:6px}
+  .bal-studio .gym-lab-fields label {font-size:12px}
+  .gym-lab-fields select {padding-inline:4px}
 }

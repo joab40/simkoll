@@ -4,7 +4,11 @@ export const shopRefundExample = 'När vi införde uppgraderingar fick betaspela
 export const legendsTrainingFaq = [
   {
     question: 'Hur sätter jag PB i knäböj?',
-    answer: 'I Gymmet kan du börja med 20 eller 25 kg. Kör fem lyft för 5 energi så får du 5 Gainz i benstyrka och 3 XP. Då låser du upp 30 kg. Välj PB-försök och släpp i grönt tre gånger i rad. Din tyngsta godkända serie sparas. PB-försöket är gratis, ger ingen träningsbonus och görs utan hjälp av utrustningen. Vikterna är bara till för din avatar.',
+    answer: 'Med grundinställningarna kan du börja med 20 eller 25 kg. Kör fem lyft för 5 energi så får du 5 Gainz i benstyrka och 3 XP. Då låser du upp 30 kg. Välj PB-försök och släpp i grönt tre gånger i rad. Din tyngsta godkända serie sparas. PB-försöket är gratis, ger ingen träningsbonus och görs utan hjälp av utrustningen. Vikterna är bara till för din avatar.',
+  },
+  {
+    question: 'Hur fungerar bänkpress och chins?',
+    answer: 'Träna fem repetitioner för Gainz i övningen. Bänkpress ger pressstyrka och chins ger dragstyrka. Med grundinställningarna låser 5 Gainz i chins upp 2,5 kg extra. Försök slå PB utan vikt genom att klara så många i rad som möjligt. Med extravikt och i bänkpress gäller tre godkända i rad. Dina fyra gymrekord och kurvor finns under Min resultatutveckling → Gymmet.',
   },
   {
     question: 'Kan jag bli bättre både på sprint och på långdistans?',

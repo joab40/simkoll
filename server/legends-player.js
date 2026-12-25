@@ -1,3 +1,4 @@
+import { gymView } from '../shared/legends-gym.js'
 import { energyGrantLimit,validEnergyGrant } from '../shared/legends-player-card.js'
 import { creditPlayer } from './legends-grant.js'
 import { practiceView, recordSprint, validSprint } from '../shared/legends-practice.js'
@@ -110,17 +111,17 @@ export async function coachBetaPlayer(request, profileId) {
 
 // Solo 25 m uses a moving target, not the Academy's start signal. Recompute
 // its time with the saved specialty and store the milestone in the same write.
-async function practiceResults(path, {action, attempt, avatarRevision},profileId,group,levels) {
+async function practiceResults(path, {action, attempt, avatarRevision, gym},profileId,group,levels) {
   const opening = action === 'practice-open'
   if (!opening && !validSprint(attempt)) fail('Kontrollera starten och försök igen.')
-  const select = opening ? 'practice:training_state->practice,bests:training_state->bests' :
+  const select = opening && gym===true ? 'gymHistory:training_state->gymHistory,bests:training_state->bests' : opening ? 'practice:training_state->practice,bests:training_state->bests' :
     'training_state,training_revision,model,revision'+(attempt.clock===2?',training_since,balance_cutover':'')
   for (let tries = 0; tries < 2; tries++) {
     const read = await supabaseRequest(path + '&select=' + select)
     if (!read.ok) fail('Kunde inte läsa dina träningsresultat.', 503)
     const [row] = await read.json()
     if (!row) fail(conflict, 409)
-    if (opening) return {practice:practiceView(row)}
+    if (opening) return gym===true?{gym:gymView(row)}:{practice:practiceView(row)}
     const {training_state:state, training_revision:revision} = row
     const paid=attempt.clock===2&&attempt.training===true
     const duplicate=state.practice?.receipts?.includes(attempt.id)

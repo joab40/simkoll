@@ -43,7 +43,7 @@ function TrainingProfile({choice,change,amount,setAmount,demo}){
   const preview=programs[choice]
   const description={
     base:'Prova en träningsprofil för att se hur Novas form förändras.',
-    gym:'Bänkpress, pullups och knäböj ger mer markerade axlar, armar och lår.',
+    gym:'Bänkpress, chins och knäböj ger mer markerade axlar, armar och lår.',
     sprint:'Starter, hopp och korta lopp ger mer markerade ben och axlar.',
     distance:'Distans ligger nära Novas grundform. Silhuetten förändras bara lite.',
     demo:'Bygger på sparade Gainz i ditt lokala testspel. Ändrar inga speldata.',

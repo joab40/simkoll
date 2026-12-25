@@ -97,7 +97,7 @@
   .sc-game .pr-cards .pr-metric:not(.sl-race-button) {gap:4px; border-radius:14px}
   .sc-game .pb-heading .pb-actions {gap:4px; display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); width:100%}
   .sc-game .pb-heading .pb-actions button:not(.sl-race-button) {min-height:44px;font-size:clamp(12px,3.5cqw,15px);padding:5px 2px;gap:4px;grid-column:span 2}
-  .sc-game .pb-heading .pb-actions button:nth-last-child(-n+2) {grid-column:span 3}
+  .sc-game .pb-heading .pb-actions button:nth-child(5) {overflow-wrap:normal;hyphens:auto}
   .sc-game .pb-heading h2 {font-size:clamp(19px,5.55cqw,25px)}
   .pr-dashboard {gap:10px}
   .pr-chart {gap:8px}
@@ -112,4 +112,13 @@
   .pr-metric strong small {font-size:10px}
   .pr-chart .pb-settings>label:first-child {flex-basis:100%}
   .pr-legend {gap:4px 6px}
+}
+
+.pr-dashboard .pr-gym {grid-template-columns:repeat(4,minmax(0,1fr))}
+.pr-dashboard .gym-miss,.pr-history strong.gym-miss {color:#ffaaa3}
+.pr-grid .pr-point[data-miss=true] {border-radius:2px; transform:translate(-50%,-50%) rotate(45deg); background:#fa8274; border-color:#ffd0c8}
+@container career (max-width:780px){
+  .pr-dashboard .pr-gym {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .pr-dashboard .pr-gym .pr-metric:first-child {grid-column:auto; grid-template-columns:1fr}
+  .pr-dashboard .pr-gym .pr-metric:first-child strong {grid-area:auto; justify-content:start}
 }

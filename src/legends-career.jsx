@@ -533,6 +533,7 @@ export default function LegendsCareer({ accountId, initialDay, initialMeet, init
     go('records',{practice})
   }
   function trainPractice(practice) {
+    if(practice.gym)return go('center',{fromPractice:practice})
     const mode=['block','reaction'].includes(practice.metric)?'launch':practice.metric
     go(mode==='sprint'?'start':'academy',{mode,fromPractice:practice})
   }

@@ -242,7 +242,7 @@ function Score({children,cabinet,special,goal,target,result,previous,person,temp
 }
 
 export default function Trials({box,duelTarget,club,special,initial,initialMeet,panel,demoDay,reportRace,onProgress,pool:initialPool,initialEvent,train,initialPractice,trainPractice,demoMemory,player,progress,save,demoKey,demoRecords,onRevoked,guard,back}){
-  const [tab,go]=useState(initialPractice?'practice':panel==='book'?'book':['duel','challenges'].includes(panel)?'challenges':initial)
+  const [tab,go]=useState(initialPractice?.gym?'gym':initialPractice?'practice':panel==='book'?'book':['duel','challenges'].includes(panel)?'challenges':initial)
   const [invitation,setInvitation]=useState(null)
   const [focusDuel,focus]=useState(typeof duelTarget==='string'?duelTarget:null)
   const [pool,changePool]=useState(initialPool)
@@ -334,7 +334,7 @@ export default function Trials({box,duelTarget,club,special,initial,initialMeet,
       fail({message:e.message||'Kunde inte nå simhallen.',retry:e.status===409||body.opponentId?{action:'trial-open'}:body})
     }finally{lock.current=false;wait(false)}
   }
-  useEffect(()=>{if(tab!=='practice'&&!book)ask({action:'trial-open'})},[tab])
+  useEffect(()=>{if(tab!=='practice'&&tab!=='gym'&&!book)ask({action:'trial-open'})},[tab])
   useLayoutEffect(()=>{
     guard.current=()=>!lock.current&&(!live||window.confirm('Avbryt loppet? Ingen tid sparas.'))
     const section=root.current
@@ -393,7 +393,7 @@ export default function Trials({box,duelTarget,club,special,initial,initialMeet,
         inspect(null);change(null);go('tour')
       }}>Till tävlingen</button>:<span>SWIM <b>LEGENDS</b></span>}
     </div>}
-    {error&&tab!=='practice'&&<div className="sc-error" role="alert">{error.message}
+    {error&&tab!=='practice'&&tab!=='gym'&&<div className="sc-error" role="alert">{error.message}
       <button type="button" onClick={()=>ask(error.retry)}>Försök igen</button>
       {live&&<button type="button" onClick={leave}>Avsluta</button>}</div>}
     {live&&round.finished&&busy&&<p role="status">Sparar din tid…</p>}
@@ -419,13 +419,13 @@ export default function Trials({box,duelTarget,club,special,initial,initialMeet,
         <div className="pb-who"><Illustration model={model} view="face"/>
           <div><span className="pb-eyebrow">{player.nickname} · Swim Legends</span>
             <h2>{tab==='challenges'?'Utmaningar':tab==='trial'?invitation?'Kompisduell':'Testlopp':tab==='records'?'Mina PB':tab==='book'?'Rekordboken':'Min resultatutveckling'}</h2></div></div>
-        <div className="pb-actions">{['trial','challenges','records','book','practice'].map(t=>
+        <div className="pb-actions">{['trial','challenges','records','book','practice','gym'].map(t=>
           <button type="button" key={t} aria-pressed={tab===t} disabled={busy} onClick={()=>{setInvitation(null);focus(null);if(t==='book'&&tab!=='book')select({...selection,code:key});go(t)}}>
-            {t==='challenges'?<>Utmaningar {!!box.count&&<b className="dc-badge">{box.count}</b>}</>:t==='trial'?'Testlopp':t==='records'?'★ Mina PB':t==='book'?'Rekordboken':'Träningsresultat'}</button>)}</div>
+            {t==='challenges'?<>Utmaningar {!!box.count&&<b className="dc-badge">{box.count}</b>}</>:t==='trial'?'Testlopp':t==='records'?'★ Mina PB':t==='book'?'Rekordboken':t==='gym'?'Gymmet':<>Tränings&shy;resultat</>}</button>)}</div>
       </div>
-      {tab==='practice'&&<PracticeResults initial={initialPractice} train={trainPractice}
+      {(tab==='practice'||tab==='gym')&&<PracticeResults key={tab} gym={tab==='gym'} initial={initialPractice?.gym&&tab==='practice'?null:initialPractice} train={trainPractice}
         {...{save,demoKey,demoMemory,onRevoked}}/>}
-      {tab!=='practice'&&!book&&!error&&<p role="status">Hämtar dina tider…</p>}
+      {tab!=='practice'&&tab!=='gym'&&!book&&!error&&<p role="status">Hämtar dina tider…</p>}
       {tab==='book'&&book&&<RecordBook {...{selection,select,book,player,save}} challenge={start} locked={busy||!!error}/>}
       {tab==='challenges'&&book&&<ChallengeBoard {...{box,book,club,prepare}} target={focusDuel}
         create={()=>{setFriends(true);duel.choose(null);setPaid(false);go('trial')}}/>}
