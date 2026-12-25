@@ -1,6 +1,6 @@
 import React, { useId, useMemo, useRef, useState } from 'react'
 import { families, tiers } from '../shared/legends-shop.js'
-import { usePublished } from './legends-studio-context.js'
+import { StudioContext,usePublished } from './legends-studio-context.js'
 import { defaultSpecial,specialError,specialties,strokeLevel } from '../shared/legends-special.js'
 import { gameXp } from './legends-graphics/development.js'
 import { StudioBar,useStudioEditor } from './legends-studio-editor.jsx'
@@ -8,6 +8,7 @@ import GearArt from './legends-shop-art.jsx'
 import {
   seasonWeeks, profiles, defaultPlan, liveRules, beforeSharedRules, previousRules, simulateSeason, exerciseFor, purchaseGap,
 } from './legends-balance.js'
+import CompetitionLab from './legends-competition-lab.jsx'
 import CareerLab from './legends-career-lab.jsx'
 import './legends-balance.css'
 
@@ -312,9 +313,11 @@ function SpecialBalance(){
 
 export default function BalanceStudio({draft,onChange}){
   const results = useRef(null)
-  const [tab,setTab]=useState('career')
+  const [tab,selectTab]=useState('career')
+  const {guard}=React.useContext(StudioContext)
+  const setTab=next=>{if(next!==tab&&(guard?.current?.()??true))selectTab(next)}
   const special=tab==='special',career=tab==='career'
-  const [opened,open]=useState(false)
+  const competition=tab==='competition'
   const state = draft || initial
   const {profile,plan,rules,week,metric} = state
   const kit = kits.find(k=>k.key===plan.area)
@@ -332,18 +335,20 @@ export default function BalanceStudio({draft,onChange}){
   }
   return <div className="bal-studio">
     <div className="bal-banner">
-      <div className="bal-intro"><span>Swim Legends · {career?'Simmarkarriär':special?'Träningsregler':seasonWeeks+' veckor'}</span>
+      <div className="bal-intro"><span>Swim Legends · {competition?'Sverigetouren':career?'Simmarkarriär':special?'Träningsregler':seasonWeeks+' veckor'}</span>
         <h2>Balansstudion 3.0</h2>
-        <p>{career?'Två simmare får samma träningsmängd. Byt gren och se hur fart och uthållighet påverkar deras tider över flera säsonger.':special?'Prova hur energin räcker och hur snabbt ett simsätt utvecklas. Publicera när klubben är redo.':'Jämför dagens spel med egna regler. Säsongstestet använder fiktiva spelare och påverkar inga spelkonton.'}</p>
+        <p>{competition?'Ställ in vad ett lopp kostar och ger. Prova olika resultat innan du publicerar för klubben. Kalendern och Balansstudion delar samma utkast.':career?'Två simmare får samma träningsmängd. Byt gren och se hur fart och uthållighet påverkar deras tider över flera säsonger.':special?'Prova hur energin räcker och hur snabbt ett simsätt utvecklas. Publicera när klubben är redo.':'Jämför dagens spel med egna regler. Säsongstestet använder fiktiva spelare och påverkar inga spelkonton.'}</p>
       </div>
       {tab==='season'&&<Headline kit={kit} runs={runs}/>}
     </div>
     <div className="bal-tabs" role="group" aria-label="Välj balansverktyg">
       <button type="button" aria-pressed={career} onClick={()=>setTab('career')}>Karriär</button>
       <button type="button" aria-pressed={tab==='season'} onClick={()=>setTab('season')}>Säsongstest</button>
-      <button type="button" aria-pressed={special} onClick={()=>{open(true);setTab('special')}}>Specialträning</button>
+      <button type="button" aria-pressed={special} onClick={()=>setTab('special')}>Specialträning</button>
+      <button type="button" aria-pressed={competition} onClick={()=>setTab('competition')}>Tävlingar</button>
     </div>
-    {opened&&<div hidden={!special}><SpecialBalance/></div>}
+    {special&&<SpecialBalance/>}
+    {competition&&<CompetitionLab Numeric={Numeric}/>}
     {career&&<CareerLab settings={state.career} onChange={career=>change({career})}/>}
     {tab==='season'&&<>
     <div className="bal-layout">

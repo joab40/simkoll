@@ -1,7 +1,7 @@
 import React,{useState} from 'react'
 import { classes } from '../shared/legends-tour.js'
 import { calendarPhase, defaultTour, seasons, shortDate, tourDay, tourError } from '../shared/legends-tour-season.js'
-import { gameXp } from './legends-graphics/development.js'
+import { competitionRules,distancesByBand,feesFor } from '../shared/legends-competition.js'
 import { StudioBar, useStudioEditor } from './legends-studio-editor.jsx'
 import './legends-tour-studio.css'
 
@@ -34,13 +34,16 @@ export default function TourStudio({navigate}){
         <label>Namn <input maxLength={32} value={rules.name} onChange={e=>patch('name',e.target.value)}/></label>
         <label>Aktiv säsong <input type="checkbox" checked={rules.enabled} onChange={e=>patch('enabled',e.target.checked)}/></label>
         <label>Veckor före tävlingsveckan <input type="number" min="0" max="6" value={rules.notice} onChange={e=>patch('notice',+e.target.value)}/></label>
-        <label>Extradagar efter sista dagen <input type="number" min="0" max="21" value={rules.grace} onChange={e=>patch('grace',+e.target.value)}/></label>
-        <p>Anmälan öppnar på en måndag. Loppen följer tävlingens datum i svensk tid. Tre grenar per tävling, fri provsimning året runt.</p>
+        <label>Extradagar efter sista speldag <input type="number" min="0" max="21" value={rules.grace} onChange={e=>patch('grace',+e.target.value)}/></label>
+        <p>Anmälan öppnar på en måndag. {competitionRules(value).wholeWeek?'Loppen öppnar på måndagen i tävlingsveckan och går till och med söndag plus extradagar.':'Loppen följer tävlingens datum plus extradagar.'} Tre grenar per tävling, fri provsimning året runt.</p>
         <label>Spelrekord från <input type="date" value={value.recordsFrom} onChange={e=>change({...value,recordsFrom:e.target.value},'recordsFrom')}/></label>
         <p>Gäller alla grupper. Tomt datum visar en preliminär rekordlista för betatestet. Från premiären räknas bara lopp med bekräftat speldatum. Personliga resultat bevaras.</p>
         <h3>Belöningar i spelet</h3>
-        <label>Varje målgång <select value={rules.gainz} onChange={e=>patch('gainz',+e.target.value)}>
-          {[5,10,15,20].map(n=><option key={n} value={n}>{n} Gainz · {gameXp(n)} XP</option>)}</select></label>
+        <p>Ändra priser, tävlingsvecka och bonusar i Balansstudion under Tävlingar. Båda vyerna använder samma utkast.</p>
+        {Object.entries(distancesByBand).map(([id,label])=>{
+          const f=feesFor(rules)[id]
+          return <p key={id}><b>{label}</b> · {f.energy} energi · +{f.gainz} Gainz · +{f.xp} XP</p>
+        })}
         <label>Mynt per vecka · alla säsonger <input type="number" min="0" max="500" value={value.weeklyCoins} onChange={e=>change({...value,weeklyCoins:+e.target.value},'cap')}/></label>
         <div className="ts-prizes"><b>Nivå</b><b>Guld</b><b>Silver</b><b>Brons</b>
           {rules.prizes.map((row,i)=><React.Fragment key={i}><span>{classes[i]}</span>{row.map((n,j)=>
@@ -60,7 +63,7 @@ export default function TourStudio({navigate}){
           <p>{phase.canRace?'Anmäl och tävla':phase.canPlan?'Anmäl och provsimma':'Bara provsimning'}</p>
         </div>
         <div className="ts-days">
-          {[[phase.opens,'Anmälan'],[phase.prepare,'Förbered'],[meet.start,'Start'],[phase.closes,'Sista dag']].map(([d,label])=>
+          {[[phase.opens,'Anmälan'],[phase.prepare,'Måndag'],[meet.start,'Tävlingsdag'],[phase.closes,'Sista dag']].map(([d,label])=>
             <button type="button" key={label} aria-pressed={d===today} onClick={()=>{select(meet.id);simulate(d)}}>{label}<br/>{shortDate(d)}</button>)}
         </div>
         <label>Pausa denna tävling <input type="checkbox" checked={paused}

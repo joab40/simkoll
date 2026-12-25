@@ -1,3 +1,24 @@
+.tw-week {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px;padding:17px 20px;border-radius:18px;border:1px solid #289fc3;background:radial-gradient(ellipse at 10% 110%,#1863ae88,transparent 55%),linear-gradient(115deg,#073358,#06203e 65%,#0b4054);box-shadow:inset 0 1px #81ebff36}
+.tw-week>div,.tw-start {display:grid;gap:5px}
+.tw-week strong {font-size:clamp(14px,1.8cqw,19px);font-variant-numeric:tabular-nums}
+.tw-week>div:nth-child(3) strong,.tw-fees span:nth-child(2) {color:#ffe278}
+.tw-meter {display:flex;gap:3px;min-height:7px}
+.tw-meter i {height:7px;flex:1;background:#5dffdd;border-radius:2px;box-shadow:0 0 7px #3cf9ff4f}
+.tw-meter i[data-used=true] {background:#164367;box-shadow:inset 0 1px 2px #00132f}
+.tw-fees {display:grid;gap:4px;padding:9px 12px;border:1px solid #458fb777;border-radius:12px;background:#082643;color:#cceeff;font-size:clamp(12px,1.5cqw,15px);font-weight:750}
+.tw-fees>div {display:grid;grid-template-columns:1.35fr .66fr 1fr .8fr;align-items:center;text-align:right}
+.tw-fees b {text-align:left;color:white}
+.tw-fees span:last-child,.tw-start span {color:#6af8e2}
+.tw-start {background:#041a35cc;border:1px solid #558dbf77;padding:14px;border-radius:16px}
+.tw-start span {font-weight:750;font-size:14px;margin-bottom:5px}
+@container career (max-width:680px){
+  .tw-week {display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:13px}
+  .tw-week .pb-eyebrow {font-size:10px}
+  .tw-week>div:nth-child(2) {grid-column:1/-1;grid-row:2}
+  .tw-week>div:nth-child(3) {grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap}
+  .tw-week button {grid-column:2;grid-row:1}
+  .tw-fees {padding:8px}
+}
 .tour {display:grid;gap:18px;overflow-wrap:anywhere;scroll-margin-top:70px;min-width:0}
 .tour header,.tour-totals,.tour-benefit {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .tour-totals b,.tour-stamp b {border-radius:8px;padding:5px 10px;color:#d9faff;background:#072344dd;border:1px solid #6fcef988;font-size:13px}

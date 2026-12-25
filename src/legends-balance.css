@@ -256,8 +256,21 @@
   .bal-examples span { grid-column:1/-1; }
 }
 
-.bal-tabs {display:flex;gap:8px;padding:14px 16px;background:#071c32}
-.bal-tabs button {min-height:44px;flex:1;max-width:235px}
+.bal-tabs {display:flex;flex-wrap:wrap;gap:8px;padding:14px 16px;background:#071c32}
+.bal-tabs button {min-height:44px;flex:1 1 124px;max-width:235px}
+.tw-lab .bal-head select {width:auto;max-width:100%}
+.tw-lab .bal-prices input:last-child {border-style:solid}
+.tw-lab .tw-bonuses>div {grid-template-columns:1.55fr 1fr 1fr}
+.tw-picks {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0}
+.tw-lab .tw-picks label {font-size:13px;font-weight:700;color:#c7e9fd;display:grid;gap:4px;align-content:end}
+.tw-lab .bal-check {margin-top:14px}
+.tw-lab .tw-summary {background:linear-gradient(130deg,#035b8899,#06142ae8 72%),url('/swim-tour/kust.jpg') center/cover;border:1px solid #4986b1;border-radius:16px;margin-top:12px;padding:14px}
+.tw-summary>div:first-child {display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.tw-summary b {color:#ffd765}
+.tw-summary svg.tc-medal {width:52px;height:auto;filter:drop-shadow(0 3px 4px #0005)}
+.tw-summary .tw-counts b {font-size:clamp(17px,2.4cqw,26px)}
+.tw-summary .tw-counts>div {font-size:12px}
+.tw-lab .tw-example {order:-1}
 .bal-special {display:grid;grid-template-columns:1.35fr 1fr;gap:16px;padding:16px;align-items:start}
 .bal-special p {margin-top:10px}
 .bal-prices {border:0;padding:0;margin:18px 0 0;min-width:0}

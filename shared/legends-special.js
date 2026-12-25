@@ -17,7 +17,7 @@ export const specialties={
   relay:{label:'Lagkapp med övningslag',mode:'launch',energy:5},
 }
 export const parts=['start','under','kick','timing','turn']
-export const defaultSpecial=Object.fromEntries(Object.entries(specialties).map(([k,v])=>[k,{energy:v.energy,gainz:v.energy}]))
+export const defaultSpecial=Object.fromEntries(Object.entries(specialties).map(([k,v])=>[k,{energy:v.energy,gainz:k==='relay'?10:v.energy}]))
 const object=x=>x&&typeof x==='object'&&!Array.isArray(x)
 export function specialError(config){
   if(!object(config)||Object.keys(config).length!==Object.keys(specialties).length)return 'Kontrollera träningsreglerna.'

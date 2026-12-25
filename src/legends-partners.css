@@ -1,0 +1,15 @@
+.tw-team {display:grid;gap:10px;width:100%;margin:12px auto;min-width:0;max-width:760px;text-align:left;background:linear-gradient(120deg,#0c3455ee,#051d37ef);border:1px solid #347298;border-radius:16px;padding:10px}
+.sc-game .tw-team>button:not(.sl-race-button) {min-height:42px;width:100%;display:flex;justify-content:space-between;font-size:15px;color:#90faff;letter-spacing:0;padding:7px 12px}
+.sc-game .tw-team small {color:#c8e3fb;font-size:13px;font-weight:600;line-height:1.45}
+.tw-legs {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.tw-legs label {display:grid;gap:6px;min-width:0;justify-items:center;align-items:center;font-size:14px;color:#fff}
+.tw-legs label>span {display:grid;place-items:center;background:linear-gradient(155deg,#155584,#031c33);border:2px solid #56dbfd;border-radius:50%;width:68px;aspect-ratio:1;font-size:23px;font-weight:850;color:#83f5ff;overflow:hidden}
+.tw-legs canvas {width:100%;height:auto}
+.sc-game .tw-legs select {appearance:auto;width:100%;min-width:0;background:#051d38;color:white;border:1px solid #4783aa;border-radius:9px;padding:8px 4px;min-height:44px;font:inherit;margin:0}
+.sl-splits b {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+@container career (max-width:610px){
+  .tw-legs {grid-template-columns:minmax(0,1fr)}
+  .tw-legs label {grid-template-columns:52px minmax(0,1fr);justify-items:start;gap:3px 8px}
+  .tw-legs label>span {grid-row:span 2;width:50px}
+  .sc-game .tw-legs select {font-size:16px}
+}

@@ -11,6 +11,16 @@ export function raceRecordKey(prefix, solo, event, calm, paced=false) {
 const recordSuffix = new RegExp('^(?:[0-9a-f-]{36}-)?(?:calm|(?:practice-)?(?:(?:' + favoriteStrokes.join('|') + ')-)?(?:easy|normal)(?:-v2)?)$')
 export const isRelayRecord = suffix => recordSuffix.test(suffix)
 
+// A selected swimmer occupies exactly one slot. Picking a teammate who
+// already has a leg swaps the two, including a vacant practice slot.
+export function choosePartner(mates,index,partner){
+  const next=mates.slice()
+  const old=partner?mates.findIndex(p=>p?.id===partner.id):-1
+  if(old>=0)next[old]=mates[index]
+  next[index]=partner
+  return next
+}
+
 export const relayTarget = 6000
 export const legDuration = 2400
 

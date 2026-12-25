@@ -1,3 +1,4 @@
+import { raceCredit } from '../shared/legends-history.js'
 import { homeBalances, pooled, trainingView } from '../shared/legends-training.js'
 
 export function demoPlayerKey(accountId) {
@@ -29,7 +30,7 @@ export function demoDevelopment(played=demoGainz,state={},rules){
     gym:25*weeks,land:25*weeks},played:{}})
   const real=past(16).real
   return {areas:demoWeek,balances:homeBalances(trainingView(demoEnergy(state,rules),demoWeek,demoPoints)),week:past(16),month:past(12),quarter:past(4),
-    now:{played,special:state.special,strokeGoals:state.strokeGoals,gearBonus:state.gearBonus||0,real:{...real,sprint:real.sprint+9,distance:real.distance+8,gym:real.gym+17,land:real.land+16}}}
+    now:{played,...raceCredit(state),special:state.special,strokeGoals:state.strokeGoals,gearBonus:state.gearBonus||0,real:{...real,sprint:real.sprint+9,distance:real.distance+8,gym:real.gym+17,land:real.land+16}}}
 }
 
 // An in-memory fallback keeps results available across screens in a private browser.

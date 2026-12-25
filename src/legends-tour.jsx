@@ -1,6 +1,7 @@
 import React,{useEffect,useLayoutEffect,useRef,useState} from 'react'
 import Cabinet from './legends-tour-cabinet.jsx'
-import { gameXp } from './legends-graphics/development.js'
+import { raceWeek, feeFor, raceBand, distancesByBand } from '../shared/legends-competition.js'
+import { planningAddDays } from '../shared/weekly-planning.js'
 import { calendarPhase, coinsLeft, shortDate, tourHeadline } from '../shared/legends-tour-season.js'
 import { classes, maxStarts, meetById, programme, tourMeets } from '../shared/legends-tour.js'
 import { eventLabel, eventCode, kmTime } from '../shared/legends-km-engine.js'
@@ -32,7 +33,7 @@ function Finishes({rows}){
   </div>
 }
 
-function Trip({stage,setStage,meet,pending,start,rows,busy}){
+function Trip({stage,setStage,meet,pending,start,rows,busy,price,energy,week}){
   const flying=stage==='flight'
   useEffect(()=>{
     if(!flying)return
@@ -48,8 +49,18 @@ function Trip({stage,setStage,meet,pending,start,rows,busy}){
         <p>{meet.name} · {meet.pool} m</p>
         {flying?<button type="button" onClick={()=>setStage('arrived')}>Hoppa över resan →</button>:<>
           <Finishes rows={rows}/>
-          {pending.map((e,i)=><button type="button" key={eventCode(e)} className={i===0?'sc-primary':''} disabled={busy}
-            onClick={()=>start(meet,e)}>Simma {eventLabel(e)} →</button>)}
+          {pending.length>0&&<b>{week.left?'⚡ '+energy+' energi · '+week.left+' belönade lopp kvar':'Veckans belöningar är klara. Du kan tävla gratis om tider och medaljer.'}</b>}
+          {pending.map(e=>{
+            const {energy:cost,gainz,xp}=price(e)
+            const low=cost>energy
+            return <div key={eventCode(e)} className="tw-start">
+              <strong>{eventLabel(e)}</strong>
+              <span>{cost?cost+' energi · +'+gainz+' Gainz · +'+xp+' XP':'Gratis · inga poäng eller mynt'}</span>
+              <button type="button" className="sc-primary" disabled={busy||low}
+                onClick={()=>start(meet,e,cost)}>{low?'Du saknar '+(cost-energy)+' energi':'Simma '+eventLabel(e)+' →'}</button>
+            </div>
+          })}
+          {!!pending.length&&!!week.left&&<small>Energi dras i mål. Avbryter du kostar det ingenting.</small>}
           {!pending.length&&<p role="status">Alla valda lopp är klara! Du hittar tiderna i Mina PB.</p>}
           <button type="button" disabled={busy} onClick={()=>setStage('choose')}>← Till kalendern</button>
         </>}
@@ -61,6 +72,7 @@ function Trip({stage,setStage,meet,pending,start,rows,busy}){
 export default function Tour(props){
   const {book,tour,panel}=props
   const [tab,go]=useState(panel||'calendar')
+  useEffect(()=>{if(props.cabinet)go('medals')},[props.cabinet])
   const [season,setSeason]=useState('')
   return <>
     <nav className="tour-tabs" aria-label="Sverigetouren">
@@ -73,8 +85,10 @@ export default function Tour(props){
   </>
 }
 
-function Calendar({ledger,start,busy,player,tour,test,request,initialMeet}){
+function Calendar({ledger,energy,start,busy,player,tour,test,request,initialMeet}){
   const {today,plans,config,log}=tour
+  const week=raceWeek(ledger,today,config)
+  const [openOnly,toggleOpen]=useState(false)
   const [first]=useState(()=>meetById(initialMeet)||meetById(tourHeadline(ledger,plans,today,config).meetId)||tourMeets.at(-1))
   const [month,changeMonth]=useState(monthOf(first))
   const [query,search]=useState('')
@@ -84,7 +98,7 @@ function Calendar({ledger,start,busy,player,tour,test,request,initialMeet}){
   const [choices,setChoices]=useState([])
   const root=useRef(null),list=useRef(null)
   const all=Object.values(ledger).flat()
-  const visible=tourMeets.filter(m=>(month===-1||monthOf(m)===month)&&(!level||m.level===level)&&
+  const visible=tourMeets.filter(m=>(openOnly?calendarPhase(m,today,config).canRace:month===-1||monthOf(m)===month)&&(!level||m.level===level)&&
     indexFor(m).includes(query.trim().toLocaleLowerCase('sv-SE')))
   const meet=visible.find(m=>m.id===selected)||visible[0]
   const rows=ledger[meet?.id]||[]
@@ -92,6 +106,7 @@ function Calendar({ledger,start,busy,player,tour,test,request,initialMeet}){
   const done=e=>rows.some(r=>eventCode(r)===eventCode(e))
   const pending=choices.filter(e=>!done(e))
   const phase=meet&&calendarPhase(meet,today,config)
+  const price=e=>week.left?feeFor(phase.rules,e.distance):{energy:0,gainz:0,xp:0}
   const saved=plans[meet?.id]?.events||[]
   const dirty=pending.length!==saved.length||pending.some(e=>!saved.includes(eventCode(e)))
   const full=pending.length+rows.length>=maxStarts
@@ -102,7 +117,7 @@ function Calendar({ledger,start,busy,player,tour,test,request,initialMeet}){
   }
   useLayoutEffect(()=>{
     if(list.current)list.current.scrollTop=0
-  },[month,level,query])
+  },[month,level,query,openOnly])
   useLayoutEffect(()=>{
     setChoices(events.filter(e=>saved.includes(eventCode(e))))
   },[meet?.id,saved.join(',')])
@@ -115,15 +130,23 @@ function Calendar({ledger,start,busy,player,tour,test,request,initialMeet}){
     setStage(away&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches?'flight':'arrived')
   }
   return <section className="tour" ref={root}>
-    {stage!=='choose'&&phase?.canRace?<Trip {...{stage,setStage,meet,rows,pending,start,busy}}/>:<>
+    {stage!=='choose'&&phase?.canRace?<Trip {...{stage,setStage,meet,rows,pending,start,busy,price,energy,week}}/>:<>
       <header><div><span className="pb-eyebrow">Sverigetouren · {shortDate(today)} {today.slice(0,4)}</span><h2>Tävlingskalender</h2></div>
-        <div className="tour-totals"><b>{coinsLeft(log,today,config)} av {config.weeklyCoins} prismynt kvar i veckan</b><b>{all.length} lopp</b><b>+{all.reduce((a,r)=>a+r.coins,0)} mynt</b></div>
+        <div className="tour-totals"><b>{all.length} lopp</b><b>+{all.reduce((a,r)=>a+r.coins,0)} mynt</b></div>
       </header>
+      <section className="tw-week" aria-label="Tävlingsveckan">
+        <div><span className="pb-eyebrow">Tävlingsveckan</span><strong>{shortDate(week.monday)} – {shortDate(planningAddDays(week.monday,6))}</strong></div>
+        <div><strong>{week.left} av {week.limit} belönade lopp kvar</strong>
+          <div className="tw-meter">{Array.from({length:week.limit},(_,i)=><i key={i} data-used={i<week.count}/>)}</div></div>
+        <div><strong>⚡ {energy} energi</strong><small>{week.bonusLeft} bonus-XP och {coinsLeft(log,today,config)} prismynt kvar</small></div>
+        <button type="button" aria-pressed={openOnly} onClick={()=>{toggleOpen(!openOnly);select(null);search('');filter(0)}}>
+          {openOnly?'Visa alla datum':'Öppet nu'} · {tourMeets.filter(m=>calendarPhase(m,today,config).canRace).length}</button>
+      </section>
       <div className="tour-layout">
         <aside>
           <div className="tour-months" role="group" aria-label="Månad">
-            {['Alla',...months].map((name,i)=><button key={name} type="button" aria-pressed={i===month+1}
-              onClick={()=>{if(i-1!==month){changeMonth(i-1);select(null)}}}>{name}</button>)}
+            {['Alla',...months].map((name,i)=><button key={name} type="button" aria-pressed={!openOnly&&i===month+1}
+              onClick={()=>{toggleOpen(false);if(i-1!==month){changeMonth(i-1);select(null)}}}>{name}</button>)}
           </div>
           <div className="tour-filter">
             <input aria-label="Sök tävling eller ort" type="search" value={query} placeholder="Sök tävling eller ort" onChange={e=>{
@@ -148,9 +171,14 @@ function Calendar({ledger,start,busy,player,tour,test,request,initialMeet}){
           <div className="tour-info">
             <div className="tour-window" aria-live="polite">
               <strong>{phase.status}</strong>
-              <span>Anmälan {shortDate(phase.opens)} · Lopp {shortDate(meet.start)} – {shortDate(phase.closes)}</span>
+              <span>Anmälan {shortDate(phase.opens)} · Lopp {shortDate(phase.first)} – {shortDate(phase.closes)}</span>
             </div>
-            <div className="tour-benefit"><b>+{phase.rules.gainz} Gainz · +{gameXp(phase.rules.gainz)} XP</b><b>Guld ger upp till {phase.rules.prizes[meet.level-1][0]} mynt</b></div>
+            {week.left?<div className="tw-fees">
+              {[...new Set(events.map(e=>raceBand(e.distance)))].map(id=>{
+                const f=price(events.find(e=>raceBand(e.distance)===id))
+                return <div key={id}><b>{distancesByBand[id]}</b><span>⚡ {f.energy}</span><span>+{f.gainz} Gainz</span><span>+{f.xp} XP</span></div>
+              })}
+            </div>:<b className="tour-benefit">Veckans belöningar är klara. Tävla gratis om tider och medaljer.</b>}
             <Finishes rows={rows}/>
             <div className="pb-between"><h3>{rows.length===maxStarts?'Tävlingen är klar':!phase.canPlan?'Tävlingsprogram':saved.length&&!dirty?'Dina anmälda grenar':'Välj dina grenar'}</h3>
               <strong aria-live="polite">{rows.length+pending.length} / {maxStarts}</strong></div>
@@ -171,11 +199,11 @@ function Calendar({ledger,start,busy,player,tour,test,request,initialMeet}){
                 {saved.length?(pending.length?'Spara ändringar':'Ta bort anmälan'):'Anmäl i spelet'}</button>
                 :phase.canRace?<button type="button" className="sc-primary" onClick={travel} disabled={busy}>
                   {away?'Res till '+meet.city:meet.city==='Sundsvall'?'Tävla på hemmaplan':'Till simhallen'} →</button>
-                  :<b role="status">✓ Anmäld · Första start {shortDate(meet.start)}</b>}
+                  :<b role="status">✓ Anmäld · Första start {shortDate(phase.first)}</b>}
               {saved.length>0&&<button type="button" disabled={busy} onClick={()=>setChoices(dirty?events.filter(e=>saved.includes(eventCode(e))):[])}>{dirty?'Ångra':'Avanmäl'}</button>}
             </div>:<small>Tryck på en gren för ett fritt testlopp. Det påverkar bara Mina PB.</small>}
             {phase.canPlan&&pending.length>0&&<div className="tour-prep">
-              <b>Inför loppet</b>
+              <b>Inför loppet · {pending.slice(0,week.left).reduce((sum,e)=>sum+price(e).energy,0)} energi i vald ordning</b>
               <small>{pending.some(e=>e.distance>=200)?'Håll jämn fart och jämför dina längder.':pending.some(e=>e.distance>meet.pool)?'Öva på att tajma vändningen när signalen blir grön.':'Testa din reaktion vid startsignalen.'}</small>
               {pending.map(e=><button type="button" key={eventCode(e)} disabled={busy} onClick={()=>test(meet,e)}>Provsimma {eventLabel(e)} →</button>)}
             </div>}
@@ -184,7 +212,7 @@ function Calendar({ledger,start,busy,player,tour,test,request,initialMeet}){
               <p>Enligt listan · {scopeText[meet.scope]} · {statusText[meet.status]} · {meet.ages}.</p>
               <p>Grenarna, hallen och motståndet är skapade för spelet. Vi uppskattar nivån från tävlingens namn, typ och målgrupp. Alla nivåer är öppna.</p>
               {meet.assumed&&<p>Bassänglängden saknas i listan. Spelet använder {meet.pool} m.</p>}
-              <p>Varje gren kan simmas en gång här. Varje målgång ger {phase.rules.gainz} Gainz och {gameXp(phase.rules.gainz)} XP. Guld, silver och brons ger {phase.rules.prizes[meet.level-1].join(', ').replace(/, (\d+)$/,' respektive $1')} spelmynt. Du kan få högst {config.weeklyCoins} prismynt per vecka, måndag till söndag. Resan är gratis. Du kan stå över utan att förlora något.</p>
+              <p>Varje gren kan simmas en gång här. Energi dras i mål när du har tryckt vid start eller vändning. Veckans första {week.limit} sådana lopp ger Gainz och XP. Därefter kostar det inget. Guld, silver och brons ger upp till {phase.rules.prizes[meet.level-1].join(', ').replace(/, (\d+)$/,' respektive $1')} spelmynt. Första tid eller nytt PB kan ge bonus en gång per vecka, gren och bassäng. Passerar du flera rekordlinjer ger den högsta nivån bonus. Du kan få högst {config.weeklyCoins} prismynt per vecka, måndag till söndag. Resan är gratis. Du kan stå över utan att förlora något.</p>
             </details>
           </div>
         </article>:<div className="pb-empty"><h3>Ingen träff</h3><button type="button" onClick={()=>{search('');filter(0);changeMonth(-1)}}>Visa alla tävlingar</button></div>}

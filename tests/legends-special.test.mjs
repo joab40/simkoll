@@ -117,7 +117,7 @@ test('prices, time goals, incomplete exercises, stale edits and relay input are 
   assert.throws(()=>complete([500,500,500]),{status:400})
   const done=complete([500,620,450,690])
   assert.equal(done.center.energy,48)
-  assert.deepEqual(done.center.special,{breaststroke:{start:5}})
+  assert.deepEqual(done.center.special,{breaststroke:{start:10}})
   const goal={...event,action:'special-goal',time:3200,revision:0}
   const saved=trainingAction(context,goal)
   assert.deepEqual(saved.center.strokeGoals.backstroke,{pool:25,distance:50,time:3200})

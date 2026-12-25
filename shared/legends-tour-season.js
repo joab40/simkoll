@@ -1,5 +1,6 @@
 import { eventCode } from './legends-km-engine.js'
-import { gainzPerStart, maxStarts, meetById, prizes, programme, tourMeets } from './legends-tour.js'
+import { competitionError, competitionRules, feeFor, raceWeek, standardCompetition, standardFees, validFees } from './legends-competition.js'
+import { maxStarts, meetById, programme, tourMeets } from './legends-tour.js'
 import { planningAddDays, planningMonday } from './weekly-planning.js'
 
 // Group by the scheduled date, even if a late swim falls in the next season.
@@ -9,27 +10,30 @@ export const seasons=[...new Set(tourMeets.map(seasonId))].map(id=>{
   return {id,meets,first:meets[0].start,last:meets.map(m=>m.end).sort().at(-1)}
 })
 export const defaultTour={
-  weeklyCoins:60,recordsFrom:'',
+  weeklyCoins:300,recordsFrom:'',competition:standardCompetition,
   seasons:Object.fromEntries(seasons.map(({id})=>[id,{
     name:(id.endsWith('1')?'Våren ':'Hösten ')+id.slice(0,4),enabled:true,
-    notice:1,grace:7,gainz:gainzPerStart,prizes:[1,2,3,4].map(prizes),paused:[],
+    notice:1,grace:7,fees:standardFees,prizes:[1,2,3,4].map(()=>[20,10,5]),paused:[],
   }])),
 }
 const exact=(obj,keys)=>obj&&typeof obj==='object'&&!Array.isArray(obj)&&Object.keys(obj).length===keys.length&&keys.every(k=>Object.hasOwn(obj,k))
 const integer=(n,min,max)=>Number.isInteger(n)&&n>=min&&n<=max
 export function tourError(value){
-  if(!exact(value,['weeklyCoins','seasons','recordsFrom'])||!exact(value.seasons,seasons.map(s=>s.id))||
+  const modern=value&&Object.hasOwn(value,'competition')
+  if(!exact(value,modern?Object.keys(defaultTour):['weeklyCoins','seasons','recordsFrom'])||!exact(value.seasons,seasons.map(s=>s.id))||
     !integer(value.weeklyCoins,0,500))return 'Veckotaket ska vara 0–500 mynt.'
+  if(modern&&competitionError(value.competition))return competitionError(value.competition)
   if(typeof value.recordsFrom!=='string'||value.recordsFrom!==''&&(!/^20\d\d-\d\d-\d\d$/.test(value.recordsFrom)||
     !Number.isFinite(Date.parse(value.recordsFrom))||new Date(value.recordsFrom).toISOString().slice(0,10)!==value.recordsFrom))
     return 'Välj ett startdatum för spelrekorden eller lämna datumet tomt för betatest.'
   for(const {id,meets} of seasons){
     const s=value.seasons[id]
-    if(!exact(s,Object.keys(defaultTour.seasons[id]))||typeof s.name!=='string'||!s.name.trim()||s.name.length>32||
+    const fields=Object.keys(defaultTour.seasons[id]).map(k=>k==='fees'&&s&&Object.hasOwn(s,'gainz')?'gainz':k)
+    if(!exact(s,fields)||typeof s.name!=='string'||!s.name.trim()||s.name.length>32||
       typeof s.enabled!=='boolean'||!Array.isArray(s.paused)||new Set(s.paused).size!==s.paused.length||
       !s.paused.every(k=>meets.some(m=>m.id===k)))return 'Kontrollera säsongens namn och tävlingar.'
     if(!integer(s.notice,0,6)||!integer(s.grace,0,21))return 'Välj 0–6 veckor och 0–21 extra dagar.'
-    if(![5,10,15,20].includes(s.gainz))return 'Välj Gainz för varje målgång.'
+    if(fields.includes('fees')?!validFees(s.fees):![5,10,15,20].includes(s.gainz))return 'Välj 1–50 energi, 1–50 Gainz och 0–100 XP per lopp.'
     if(!Array.isArray(s.prizes)||s.prizes.length!==4||!s.prizes.every(p=>Array.isArray(p)&&p.length===3&&
       p.every((n,i)=>integer(n,0,100)&&(!i||n<=p[i-1]))))return 'Ange 0–100 mynt per placering i fallande ordning.'
   }
@@ -45,12 +49,15 @@ export function calendarPhase(meet,today,config=defaultTour){
   // Drafts can temporarily be outside the input bounds while typing.
   // Preview safely until tourError allows the coach to save.
   const opens=planningAddDays(prepare,-7*Math.max(0,Math.min(rules.notice,6)))
-  const closes=planningAddDays(meet.end,Math.max(0,Math.min(rules.grace,21)))
+  const {wholeWeek}=competitionRules(config)
+  const first=wholeWeek?prepare:meet.start
+  const last=wholeWeek?planningAddDays(planningMonday(meet.end),6):meet.end
+  const closes=planningAddDays(last,Math.max(0,Math.min(rules.grace,21)))
   const status=today>closes?'Arkiverad':!rules.enabled||rules.paused.includes(meet.id)?'Pausad':
-    today<opens?'Kommande':today<prepare?'Anmälan':today<meet.start?'Förberedelser':
-    today<=meet.end?'Tävlingsdag':'Extradagar'
-  return {opens,prepare,closes,status,rules,canPlan:['Anmälan','Förberedelser','Tävlingsdag','Extradagar'].includes(status),
-    canRace:status==='Tävlingsdag'||status==='Extradagar'}
+    today<opens?'Kommande':today<prepare?'Anmälan':today<first?'Förberedelser':
+    today>last?'Extradagar':today<meet.start||today>meet.end?'Tävlingsvecka':'Tävlingsdag'
+  const canPlan=!['Arkiverad','Pausad','Kommande'].includes(status)
+  return {opens,prepare,first,closes,status,rules,canPlan,canRace:canPlan&&today>=first}
 }
 export function coinsLeft(log,today,config){
   const monday=planningMonday(today)
@@ -88,7 +95,13 @@ export function startTerms(state,meetId,event,today,config){
   check(canRace,'Tävlingen är inte öppen för start. Hämta kalendern igen.',409)
   const plan=state.plans?.[meetId]
   check(plan?.events.includes(eventCode(event)),'Anmäl grenen i kalendern före start.',409)
-  return {date:today,planned:plan.date<meet.start||!!plan.early?.includes(eventCode(event)),gainz:rules.gainz,prizes:rules.prizes[meet.level-1],
+  const {monday,left,bonusLeft}=raceWeek(state.ledger,today,config)
+  const {podium,bonuses}=competitionRules(config)
+  const pbUsed=Object.entries(state.ledger||{}).some(([id,rows])=>meetById(id)?.pool===meet.pool&&
+    rows.some(a=>a.personal&&a.played>=monday&&a.played<=today&&eventCode(a)===eventCode(event)))
+  const fee=feeFor(rules,event.distance)
+  return {date:today,planned:plan.date<meet.start||!!plan.early?.includes(eventCode(event)),
+    fee,limited:!left,pbUsed,bonusLeft,podium,bonuses,prizes:rules.prizes[meet.level-1],
     remaining:coinsLeft(state.tourLog,today,config)}
 }
 
@@ -116,7 +129,7 @@ export function tourView(state,today,config){
 export function tourHeadline(ledger={},plans={},today=tourDay(),config=defaultTour){
   const open=tourMeets.filter(m=>(ledger[m.id]?.length||0)<maxStarts&&calendarPhase(m,today,config).canPlan)
   const upcoming=open.find(m=>plans[m.id]?.events.length)||open.find(m=>m.start<=today&&m.end>=today)||
-    open.find(m=>m.start>=today)||open[0]||tourMeets.find(m=>m.start>today&&calendarPhase(m,today,config).status==='Kommande')
+    open.find(m=>calendarPhase(m,today,config).canRace)||open.find(m=>m.start>=today)||open[0]||tourMeets.find(m=>m.start>today&&calendarPhase(m,today,config).status==='Kommande')
   const rows=Object.values(ledger).flat()
   return {meetId:upcoming?.id,today,planned:plans[upcoming?.id]?.events||[],races:rows.length,
     medals:[1,2,3].map(p=>rows.filter(r=>r.place===p).length)}

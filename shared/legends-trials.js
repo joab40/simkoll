@@ -1,3 +1,4 @@
+import { competitionAward } from './legends-competition.js'
 import { eventChoices, eventCode, trialPace } from './legends-km-engine.js'
 import { logSwim, raceId, startTerms, tourLog } from './legends-tour-season.js'
 import { tourEntry, tourResult } from './legends-tour.js'
@@ -125,7 +126,7 @@ export function trialScore({base},moves){
   return {...(base.efforts&&{efforts:base.efforts}),times,total:times.reduce((a,b)=>a+b,0),reactions:[base.reactions[0]+times[0]-base.times[0]]}
 }
 
-export function finishTrial(state,body,now,date){
+export function finishTrial(state,body,now,date,available){
   const attempt=state.active
   check(attempt&&attempt.id===body.id,'Testloppet är inte längre aktivt. Hämta dina tider igen.',409)
   const score=trialScore(attempt,body.moves)
@@ -137,7 +138,10 @@ export function finishTrial(state,body,now,date){
   const meetId=attempt.tour.id
   const {terms}=active.tour
   check(terms&&now-active.started<=7200000,'Starten har gått ut. Öppna kalendern igen.',409)
-  const award={...(attempt.raceClass&&{raceClass:attempt.raceClass}),...tourResult(attempt.tour,attempt.event,score.total),played:terms.date}
+  const placed=tourResult(attempt.tour,attempt.event,score.total)
+  // Older races already in the water retain the offer they started with.
+  const earned=terms.fee?competitionAward(placed,terms,attempt.ghost,body.moves.some(n=>n!==null),available):placed
+  const award={...(attempt.raceClass&&{raceClass:attempt.raceClass}),...earned,played:terms.date}
   Object.assign(result,{km:true,meetId,award})
   const log=tourLog(state)
   log[raceId(meetId,award)]={...logSwim(result),date:terms.date,planned:terms.planned}

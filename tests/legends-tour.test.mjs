@@ -115,14 +115,14 @@ test('a full calendar leaves space for new races without losing records or payin
   }
 })
 
-test('Sundsvall Cup uses the published weeks, real start and inclusive grace period',()=>{
+test('Sundsvall Cup uses the published weeks, Monday start and inclusive grace period',()=>{
   const meet=tourMeets.find(m=>m.id==='v27-013')
   const config=structuredClone(defaultTour)
   assert.equal(tourError(config),'')
   assert.ok(tourError({...config,recordsFrom:'2027-02-29'}))
   for(const [date,status,canPlan,canRace] of [
     ['2027-01-10','Kommande',false,false],['2027-01-11','Anmälan',true,false],
-    ['2027-01-18','Förberedelser',true,false],['2027-01-23','Tävlingsdag',true,true],
+    ['2027-01-18','Tävlingsvecka',true,true],['2027-01-23','Tävlingsdag',true,true],
     ['2027-01-24','Tävlingsdag',true,true],['2027-01-31','Extradagar',true,true],
     ['2027-02-01','Arkiverad',false,false],
   ]){
@@ -156,7 +156,7 @@ test('the single-meet December season offers only attainable badges',()=>{
 test('personal season targets, pre-entry, weekly cap, PB and badges survive a new trial',()=>{
   const meetId='v27-013',date='2027-01-23',input={meetId,pool:25,stroke:'freestyle',distance:50}
   const config=structuredClone(defaultTour)
-  config.seasons['2027-1'].gainz=10
+  config.weeklyCoins=60
   config.seasons['2027-1'].prizes[2]=[40,30,20]
   const season='2027-1'
   const state=setTourGoal({tests:{},tourLog:{old:{date:'2027-01-18',coins:58}}},{season,target:4})
@@ -164,7 +164,7 @@ test('personal season targets, pre-entry, weekly cap, PB and badges survive a ne
   const registered=planTour(state,{meetId,events:['50-freestyle','100-medley']},'2027-01-12',config)
   const begin=(data,day)=>beginTrial(input,initial,careerProgress(),{...data,tour:{config,today:day}},'id',0)
   assert.throws(()=>begin(state,date),{status:409})
-  assert.throws(()=>begin(registered,'2027-01-22'),{status:409})
+  assert.throws(()=>begin(registered,'2027-01-17'),{status:409})
   const active=begin(registered,date)
   assert.equal(active.tour.terms.remaining,2)
   assert.equal(tourResult(active.tour,input,1).coins,2)

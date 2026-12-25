@@ -391,8 +391,7 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
   await t.test('a tour race commits the result, prize and Gainz once under both revisions',async()=>{
     const old=structuredClone(rows.get(a))
     try{
-      const before=(await call({action:'center'})).data.center
-      const start={action:'trial-start',meetId:'v27-005',pool:25,stroke:'freestyle',
+      const start={action:'trial-start',tourEnergy:5,meetId:'v27-005',pool:25,stroke:'freestyle',
         distance:50,revision:old.trial_revision,avatarRevision:old.revision}
       assert.equal((await call({...start,pool:50})).code,400)
       assert.equal((await call({...start,today:'2027-01-16',plans:{}})).code,409)
@@ -406,6 +405,10 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
       assert.deepEqual(registered.data.tour.plans[start.meetId].events,plan.events)
       assert.equal((await call(plan)).code,409)
       start.revision=registered.data.revision
+      assert.equal((await call(start)).code,409)
+      rows.get(a).training_state.reserve={shared:10}
+      const before=(await call({action:'center'})).data.center
+      assert.equal((await call({...start,tourEnergy:0})).code,409)
       const {active,revision}=(await call({...start,rivals:[],award:{coins:1000}})).data
       assert.equal(active.tour.rivals.length,3)
       rows.get(a).trial_state.active.started-=60000
@@ -414,13 +417,16 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
       const saved=responses.find(r=>r.code===200).data
       const award=saved.result.award
       assert.equal(award.place,1+active.tour.rivals.filter(r=>r.total<saved.result.total).length)
-      assert.equal(award.coins,[10,6,3,0][award.place-1])
+      assert.equal(award.coins,[20,10,5,0][award.place-1]+({first:5,pb:10}[award.personal]||0))
+      assert.equal(award.xp,6+award.bonus)
       assert.equal((await call(payload)).data.result.id,active.id)
       assert.equal((await call({...start,revision:saved.revision})).code,409)
       const after=(await call({action:'center'})).data.center
       assert.equal(after.coins,before.coins+award.coins)
-      assert.equal(after.gainz.launch,(before.gainz.launch||0)+5)
-      assert.equal(after.energy,before.energy)
+      assert.equal(after.gainz.launch,(before.gainz.launch||0)+2)
+      assert.equal(after.raceXp,award.xp)
+      assert.equal(after.raceGainz,10)
+      assert.equal(after.energy,before.energy-5)
       assert.equal(rows.get(a).training_revision,old.training_revision+1)
       const {book}=(await call({action:'trial-open'})).data
       assert.deepEqual(book.ledger[start.meetId],[award])

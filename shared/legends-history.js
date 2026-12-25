@@ -18,6 +18,13 @@ export function recordGainz(state,mode,amount,bonus=0){
   return {since:state.history?.since||week,legacy,recent,bonuses}
 }
 
+export function raceCredit(state,from){
+  if(!state.raceCredit)return {}
+  let {xp,gainz,weeks}=state.raceCredit
+  if(from)for(const [date,[points,amount]] of Object.entries(weeks))if(date>=from){xp-=points;gainz-=amount}
+  return {raceXp:xp,raceGainz:gainz}
+}
+
 function add(target,values,factor=1){
   for(const [key,n] of Object.entries(values))target[key]=(target[key]||0)+n*factor
 }
@@ -37,11 +44,11 @@ export function careerHistory({state,since,week,training,areas}){
     for(const [date,value] of Object.entries(state.history?.bonuses||{}))if(date>=from)gearBonus-=value
     let goalXp=state.goalBonus?.xp||0
     for(const [date,value] of Object.entries(state.goalBonus?.weeks||{}))if(date>=from)goalXp-=value
-    return {real,played,gearBonus,...(goalXp&&{goalXp})}
+    return {real,played,gearBonus,...raceCredit(state,from),...(goalXp&&{goalXp})}
   }
   const real={}
   for(const values of Object.values(training))add(real,values)
-  const now={real,played:gainz,gearBonus:state.gearBonus||0}
+  const now={real,played:gainz,...raceCredit(state),gearBonus:state.gearBonus||0}
   // Keep the coach's current modifiers out of all historical training totals.
   if(state.special)now.special=state.special
   if(state.strokeGoals)now.strokeGoals=state.strokeGoals

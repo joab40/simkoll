@@ -11,6 +11,7 @@ import { DesignPanel, StarterKits } from './legends-design.jsx'
 import { GameMotionControls, Studio, StudioFigure } from './legends-studio-figures.jsx'
 import { product } from '../shared/legends-shop.js'
 import { changeSwimmer, collarGoggles, kitChoice, selectKit, wearable } from '../shared/legends-outfit.js'
+import Partners from './legends-partners.jsx'
 import LegendsRelay, { clearOldRelayProgress } from './legends-relay.jsx'
 import { favoriteBonus, medleyPracticeBonus, relayTime } from './legends-relay.js'
 import './legends-career.css'
@@ -62,7 +63,7 @@ function SymbolIcon({ name }) {
 
 function Lineup({ members, names }) {
   return <div className="sc-lineup">{members.map((model, i) =>
-    <div key={model.avatar}><Sprite model={model} view="team" />{names && <b>{names[i]}</b>}</div>)}</div>
+    <div key={i}><Sprite model={model} view="team" />{names && <b>{names[i]}</b>}</div>)}</div>
 }
 
 function Athlete({ model, name, children, gainz, development, view='stage', onView }) {
@@ -300,7 +301,7 @@ function TourLinks({data,go}){
   const config=usePublished('tour')?.value
   const meet=meetById(data?.meetId)
   const phase=meet&&calendarPhase(meet,data.today,config)
-  const days=meet&&(Date.parse(meet.start)-Date.parse(data.today))/86400000
+  const days=meet&&(Date.parse(phase.first)-Date.parse(data.today))/86400000
   const plan=meet&&programme(meet).filter(e=>data.planned.includes(eventCode(e))).map(eventLabel)
   return <div className="sc-tour-home">
     <button type="button" className="lp-open sc-club-link sc-tour-link" onClick={()=>go('tour')}>
@@ -353,7 +354,7 @@ function HomeMenu({ player, go, edit, progress, headline }) {
         <div className="sc-meter"><i style={{width:completed*50+'%'}} /></div>
         <h2>{!firstStart ? 'Din första start' : !firstRelay ? 'Din första lagkapp' : 'Slå ditt övningsrekord'}</h2>
         <p>{!firstStart ? 'Tajma starten och simma 25 meter i din egen bana.' :
-          !firstRelay ? 'Ta första sträckan och växla till ditt övningslag.' : 'Hur snabbt kan du och dina tre datorsimmare simma 4 × 25 meter?'}</p>
+          !firstRelay ? 'Ta första sträckan och växla till ditt övningslag.' : 'Välj tre lagkompisar och se hur snabbt ni simmar 4 × 25 meter.'}</p>
         <button type="button" className="sc-primary" onClick={() => go(!firstStart ? 'start' : 'relay')}>
           {!firstStart ? 'Börja träna' : 'Kör lagkapp'} <span>→</span>
         </button>
@@ -457,8 +458,12 @@ export default function LegendsCareer({ accountId, initialDay, initialMeet, init
   // Rendering only. Never include growth on the editable or persisted model.
   const growth=progress.display?.growth
   const playingModel=useMemo(()=>model && growth?{...model,careerGrowth:growth}:model,[model,growth])
-  const members = model ? relayTeam(team.members,model) : avatarOrder.map(i => ({...team.members[i],fins:0}))
-  const names = members.map((member,i) => i === 0 && player ? player.nickname : options.avatar[member.avatar])
+  const [mates,chooseMates]=useState([null,null,null])
+  const members = model ? relayTeam(team.members,model).map((m,i)=>{
+    const p=mates[i-1]
+    return p?{...p.model,...(progress.show&&p.growth&&{careerGrowth:p.growth})}:m
+  }) : avatarOrder.map(i => ({...team.members[i],fins:0}))
+  const names = members.map((member,i) => i === 0 && player ? player.nickname : mates[i-1]?.nickname??options.avatar[member.avatar])
   const dirty = editing && draft && (draft.nickname !== player?.nickname || draft.model !== player?.model)
   const ready = studio || bag || step === steps.length-1
   const canSubmit = editing && !busy && nicknameForPlayer(draft.nickname) && (bag || studio || !ready || (draft.model.raceClass && favoriteStrokes.includes(draft.model.favoriteStroke)))
@@ -480,6 +485,7 @@ export default function LegendsCareer({ accountId, initialDay, initialMeet, init
   },[screen,step])
   function go(to,practice=null) {
     setProblem(null)
+    if(to!=='relay'&&mates.some(Boolean))chooseMates([null,null,null])
     setLesson(practice)
     setScreen(to)
   }
@@ -655,7 +661,8 @@ export default function LegendsCareer({ accountId, initialDay, initialMeet, init
         </div>
         {race ? <>
           {!progress.now&&progress.error&&<div role="alert">{progress.error} <button type="button" onClick={progress.refresh}>Försök igen</button></div>}
-          <LegendsRelay ability={progress.now} guard={trainingGuard} session={session} energy={progress.data?.balances?.energy} key={screen} accountId={recordId} members={screen === 'start' ? [playingModel] : [playingModel,...members.slice(1)]} names={names}
+          <LegendsRelay partners={(event,reset)=><Partners {...{event,player,mates}} save={save} club={()=>go('club')}
+            choose={next=>{reset();chooseMates(next)}}/>} ability={progress.now} guard={trainingGuard} session={session} energy={progress.data?.balances?.energy} key={screen} accountId={recordId} members={screen === 'start' ? [playingModel] : [playingModel,...members.slice(1)]} names={names}
             portrait={member => <Sprite model={member} crop={face} />} initialSprint={lesson?.fromPractice}
             saving={busy||!!problem?.attempt||!progress.now} showPractice={showPractice}
             onFinish={(event,attempt)=>persist(event,undefined,draft,attempt)} />
@@ -664,7 +671,7 @@ export default function LegendsCareer({ accountId, initialDay, initialMeet, init
             <><b>✓ Uppdrag klart</b><button type="button" onClick={() => go(screen === 'start' ? 'relay' : 'home')}>{screen === 'start' ? 'Till lagkappen →' : 'Till simhallen →'}</button></>}</div>
         </> : <div className="sc-team-intro">
           <h2>Övningslag</h2>
-          <p>Du startar. Tre datorsimmare tar de andra sträckorna.</p>
+          <Partners {...{player,mates,save}} expanded choose={chooseMates} club={()=>go('club')}/>
           <Lineup members={members} names={names} />
           <button type="button" className="sc-primary" onClick={() => go('relay')}>Till lagkappen <span>→</span></button>
         </div>}

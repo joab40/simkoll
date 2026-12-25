@@ -4,7 +4,9 @@ import { strategies } from '../shared/legends-pacing.js'
 import { eventLabel, kmTime } from '../shared/legends-km-engine.js'
 import { strokeName, wearOutfit } from '../shared/legends-player.js'
 import { defaultTour, planTour, setTourGoal, tourDay, tourView } from '../shared/legends-tour-season.js'
-import { awardStart, meetById } from '../shared/legends-tour.js'
+import { confirmRace, settleRace } from '../shared/legends-competition.js'
+import { lookupRecord } from './legends-arena/records.js'
+import { meetById } from '../shared/legends-tour.js'
 import { recordClass,specialRules,strokes,trainStroke,trainingPrice } from '../shared/legends-special.js'
 import { defaultEnergyRules } from '../shared/legends-energy.js'
 import { demoEnergy, demoTraining, storeDemoTraining, demoPoints, demoWeek } from './legends-demo.js'
@@ -13,6 +15,7 @@ import { trainingView } from '../shared/legends-training.js'
 import { attachTrialTechniques, beginTrial, finishTrial, recordsFor, trialEvents, trialKey, withSwim } from '../shared/legends-trials.js'
 import { deferredPanel } from './deferred-panel.jsx'
 import { Illustration } from './legends-illustration.jsx'
+import Finish from './legends-finish.jsx'
 import TrialReview from './legends-trial-review.jsx'
 import './legends-trials.css'
 const RecordBook=deferredPanel(()=>import('./legends-record-book.jsx'),'Öppnar Rekordboken…')
@@ -28,7 +31,7 @@ const source=row=>raceName(row)+' · '+when(row.date)
 const seconds=row=>row?kmTime(row.total):'–'
 const pbLabel=(row,best)=>row.total===best.total?'★ PB':'+'+difference(row.total-best.total)
 
-function localTrials(key,store,player,progress,techniques,onProgress,today,config,memory,rules,energyRules){
+function localTrials(key,store,player,progress,techniques,onProgress,today,config,memory,rules,energyRules,changes){
   const walletKey=key&&key+'-training'
   function wallet(){
     const saved=demoTraining(walletKey,memory)
@@ -52,6 +55,7 @@ function localTrials(key,store,player,progress,techniques,onProgress,today,confi
     }
     if(body.action==='trial-start'){
       const active=beginTrial(body,player.model,progress,{...book,plans:state.plans,tourLog:body.meetId?tourView(state,today,config).log:undefined,tour:{today,config}},crypto.randomUUID(),Date.now())
+      if(active.tour)confirmRace(active,body.tourEnergy,wallet().view.energy,lookupRecord,changes)
       if(body.price&&!active.tour&&strokes.includes(active.event.stroke))active.price=trainingPrice(rules,'trial',body.price,wallet().view.energy)
       if(techniques)active.techniques=techniques
       const previous=recordsFor(book,active.key).best
@@ -59,7 +63,7 @@ function localTrials(key,store,player,progress,techniques,onProgress,today,confi
       store.current={...state,active}
       return {active,km:book.km,build:progress.build,growth:progress.growth}
     }
-    const next=finishTrial(state,body,Date.now(),today)
+    const next=finishTrial(state,body,Date.now(),today,wallet().view.energy)
     if(state.active.techniques)next.last.result.techniques=state.active.techniques
     if(state.active.ghost?.techniques)next.last.result.ghost.techniques=state.active.ghost.techniques
     store.current=next
@@ -68,7 +72,7 @@ function localTrials(key,store,player,progress,techniques,onProgress,today,confi
       const {view,value,revision}=wallet()
       const {price,event}=state.active
       let trained
-      if(next.last.result.award)trained=awardStart(value,next.last.result.award,next.last.result.date)
+      if(next.last.result.award)trained=settleRace(value,view,next.last.result.award,state.active.pool)
       else if(view.energy>=price.energy&&body.moves.some(n=>n!==null)){
         trained=trainStroke(value,view,price,event.stroke,'trial')
         next.last.result.training={...price,stroke:event.stroke}
@@ -181,17 +185,18 @@ function Standings({rivals,person,result}){
   </div>
 }
 
-function Score({special,goal,target,result,previous,person,temporary,pool,event,retry,records,train,history,tour,rivals}){
+function Score({cabinet,special,goal,target,result,previous,person,temporary,pool,event,retry,records,train,history,tour,rivals}){
   const delta=previous?result.total-previous.total:0
   const record=!previous||delta<0
   return <>
+    {!history&&<Finish {...{result,previous,person,event,pool}}/>}
     <div className="pb-finish" data-record={record&&!history}>
-      <div role="status">
-      <span className="pb-eyebrow">{eventLabel(event)} · {pool} m bassäng</span>
+      <div>
+      {history&&<><span className="pb-eyebrow">{eventLabel(event)} · {pool} m bassäng</span>
       <h2>{history?source(result):!previous?'Ditt första PB!':delta<0?'Nytt personbästa!':delta===0?'Tangerat PB!':'I mål!'}</h2>
       <strong>{seconds(result)}</strong>
       <p>{!previous?'Nu har du en tid att utmana.':delta===0?'Tangerat PB':
-        difference(delta)+' s '+(delta<0?'före':'efter')+(result.ghost?' PB vid start':' ditt PB')+' · '+seconds(previous)}</p>
+        difference(delta)+' s '+(delta<0?'före':'efter')+(result.ghost?' PB vid start':' ditt PB')+' · '+seconds(previous)}</p></>}
       {target&&<div className="pb-award" style={{color:target.color}}>
         <b>{target.label} · {target.id==='SPEL'||target.id==='PB'?'Spelet':target.category} · {kmTime(target.total)}</b>
         <span>{result.total===target.total?'Precis på rekordtiden!':difference(result.total-target.total)+' s '+(result.total<target.total?'före':'efter')+' rekordlinjen'}</span>
@@ -199,13 +204,14 @@ function Score({special,goal,target,result,previous,person,temporary,pool,event,
       {goal&&<div className="pb-award"><b>{result.total<=goal.time?'★ Du klarade målet!':difference(result.total-goal.time)+' s till målet'} · {kmTime(goal.time)}</b></div>}
       {result.training&&!history&&<div className="pb-award"><b>{result.training.skipped?'Fri övning · Ingen energi drogs':
         strokeName(event.stroke)+' · +'+result.training.gainz+' Gainz · +'+gameXp(result.training.gainz).toLocaleString('sv-SE')+' XP'}</b></div>}
-      {result.award&&<div className="pb-award">
+      {result.award?.energy===undefined&&result.award&&<div className="pb-award">
         <b>{raceName(result)} · Plats {result.award.place} av 4</b>
         <span>+{result.award.gainz} Gainz · +{gameXp(result.award.gainz)} XP · {{launch:'Starter',turn:'Vändningar',distance:'Distans'}[result.award.mode]}
           {result.award.coins>0&&' · +'+result.award.coins+' mynt'}</span>
         {result.award.place<=3&&<b>★ {['Guld','Silver','Brons'][result.award.place-1]} i ditt prisskåp!</b>}
         {result.award.capped&&<small>Veckotaket för prismynt är nått. Alla dina poäng räknas.</small>}
       </div>}
+      {history&&result.award?.xp!==undefined&&<b>+{result.award.gainz} Gainz · +{result.award.xp} XP · +{result.award.coins} mynt</b>}
       {temporary&&<small>Resultatet finns kvar medan spelet är öppet.</small>}
       </div>
       {result.efforts&&event.distance>=100&&<div className="pb-strategy">
@@ -217,6 +223,7 @@ function Score({special,goal,target,result,previous,person,temporary,pool,event,
       <div className="pb-actions">
         <button type="button" onClick={retry}>{tour?'Till tävlingen':target?'Rekordboken':'Nytt testlopp'}</button>
         {special&&!tour&&strokes.includes(event.stroke)&&<button type="button" onClick={()=>special(event.stroke)}>Träna {strokeName(event.stroke).toLowerCase()} →</button>}
+        {tour&&!history&&<button type="button" onClick={cabinet}>★ Prisskåpet</button>}
         <button type="button" onClick={records}>{history?'← Mina PB':'★ Mina PB'}</button>
       </div>
     </div>
@@ -234,6 +241,7 @@ export default function Trials({special,initial,initialMeet,panel,demoDay,report
   const [distance,meters]=useState(initialEvent?.distance??(stroke==='medley'?initialPool*4:50))
   const [picked,pick]=useState(null)
   const [history,inspect]=useState(null)
+  const [cabinet,showCabinet]=useState(0)
   const [book,setBook]=useState(null)
   const [round,change]=useState(null)
   const [error,fail]=useState(null)
@@ -265,7 +273,8 @@ export default function Trials({special,initial,initialMeet,panel,demoDay,report
   const techniques=usePublished('technique')?.value
   const config=usePublished('tour')?.value||defaultTour
   const [tour,setTour]=useState(null)
-  const local=save?null:localTrials(demoKey,demoRecords,player,progress.now,techniques,onProgress,demoDay||tourDay(),config,demoMemory,rules,energyRules)
+  const changes=usePublished('records')?.value
+  const local=save?null:localTrials(demoKey,demoRecords,player,progress.now,techniques,onProgress,demoDay||tourDay(),config,demoMemory,rules,energyRules,changes)
   const ask=async body=>{
     if(lock.current)return
     lock.current=true;wait(true);fail(null)
@@ -290,7 +299,7 @@ export default function Trials({special,initial,initialMeet,panel,demoDay,report
           ...(progress.show&&{growth:next.growth,build:next.build})}})
       }
       if(next.result){
-        if(next.result.training){
+        if(next.result.training||next.result.award){
           setPaid(false)
           if(next.center)onProgress?.(next)
           else if(save)progress.refresh()
@@ -301,6 +310,7 @@ export default function Trials({special,initial,initialMeet,panel,demoDay,report
         change(prev=>({...prev,result:next.result,temporary:next.temporary}))
       }
     }catch(e){
+      if(e.status===409&&save)progress.refresh()
       if(e.status===403)onRevoked?.()
       fail({message:e.message||'Kunde inte nå simhallen.',retry:e.status===409?{action:'trial-open'}:body})
     }finally{lock.current=false;wait(false)}
@@ -318,11 +328,11 @@ export default function Trials({special,initial,initialMeet,panel,demoDay,report
     pick(null)
     choose(next.stroke);meters(next.distance)
   }
-  function startMeet(meet,item){
+  function startMeet(meet,item,tourEnergy){
     target.current=null
     changePool(meet.pool)
     chooseEvent(item)
-    ask({action:'trial-start',meetId:meet.id,pool:meet.pool,stroke:item.stroke,distance:item.distance,avatarRevision:player.revision})
+    ask({action:'trial-start',tourEnergy,meetId:meet.id,pool:meet.pool,stroke:item.stroke,distance:item.distance,avatarRevision:player.revision})
   }
   function start(item,line){
     if(item.relay){setRelay({item,line});return}
@@ -340,7 +350,7 @@ export default function Trials({special,initial,initialMeet,panel,demoDay,report
   }
   if(relay)return <section className="pb-room" ref={root}>
     <button type="button" onClick={()=>setRelay(null)}>← Rekordboken</button>
-    <RelayChallenge {...relay} person={person} progress={progress.now}/>
+    <RelayChallenge {...relay} player={player} save={save} person={person} progress={progress.now}/>
   </section>
   return <section className="pb-room" ref={root} aria-label={tab==='tour'?'Tävlingskalender':'Testlopp, personbästa och träningsresultat'}>
     {!live&&<div className="pb-between pb-top">
@@ -354,13 +364,13 @@ export default function Trials({special,initial,initialMeet,panel,demoDay,report
       {live&&<button type="button" onClick={leave}>Avsluta</button>}</div>}
     {live&&round.finished&&busy&&<p role="status">Sparar din tid…</p>}
     {live&&!round.finished&&<Arena target={round.target} attempt={round.active} person={round.person} complete={complete} leave={leave}/>}
-    {(round?.result||history)&&<Score special={special} goal={targetGoal} target={round?.target} {...{pool,event,history}} result={history||round.result} temporary={round?.temporary}
+    {(round?.result||history)&&<Score cabinet={()=>{change(null);showCabinet(n=>n+1)}} special={special} goal={targetGoal} target={round?.target} {...{pool,event,history}} result={history||round.result} temporary={round?.temporary}
       person={round?.person||person} tour={tab==='tour'} rivals={round?.active?.tour?.rivals}
       previous={history?history.ghost||(!sameTime(history,record.best)?record.best:null):round.active.ghost}
       train={train&&((mode)=>train({mode,event,pool}))}
       retry={()=>{change(null);inspect(null);if(tab!=='tour'&&tab!=='book')go('trial')}} records={()=>{change(null);inspect(null);go('records')}}/>}
     {initial==='tour'&&<div hidden={!!round||tab!=='tour'}>
-      {book&&tour?<Tour {...{panel,person,book,player,initialMeet}} tour={save?tour:{...tour,today:demoDay||tourDay()}}
+      {book&&tour?<Tour {...{cabinet,energy,panel,person,book,player,initialMeet}} tour={save?tour:{...tour,today:demoDay||tourDay()}}
         request={ask} start={startMeet} busy={busy||!!error} test={(meet,item)=>{
           changePool(meet.pool);chooseEvent(item);go('trial')
         }}/>:!error&&<p role="status">Hämtar tävlingar…</p>}

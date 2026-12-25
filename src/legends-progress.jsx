@@ -40,7 +40,7 @@ export function useCareerProgress({screen,player,recordId,demo,demoKey,demoMemor
     try{return localStorage.getItem(preference)!=='1'}catch{return true}
   })
   const gameId=player?.gameId
-  const visible=screen==='home'||screen==='progress'||screen==='goals'||screen==='start'||screen==='relay'||screen==='trial'||screen==='records'
+  const visible=screen==='home'||screen==='progress'||screen==='goals'||screen==='start'||screen==='relay'||screen==='trial'||screen==='tour'||screen==='records'
   // Parent renders can recreate both callbacks without changing the account.
   const api=useRef()
   useEffect(()=>{api.current={save,onRevoked}},[save,onRevoked])
@@ -69,7 +69,7 @@ export function useCareerProgress({screen,player,recordId,demo,demoKey,demoMemor
   function played(center){
     // TrainingCenter returns confirmed lifetime totals after a round. Use
     // them immediately when the player opens the editor from the shop.
-    if(!demo)setHistory(prev=>prev && {...prev,balances:homeBalances(center),now:{...prev.now,played:center.gainz,special:center.special,strokeGoals:center.strokeGoals,gearBonus:center.gearBonus}})
+    if(!demo)setHistory(prev=>prev && {...prev,balances:homeBalances(center),now:{...prev.now,played:center.gainz,raceXp:center.raceXp,raceGainz:center.raceGainz,special:center.special,strokeGoals:center.strokeGoals,gearBonus:center.gearBonus}})
   }
   function toggle(){
     try{localStorage.setItem(preference,show?'1':'0')}catch{ /* Session only. */ }

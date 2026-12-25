@@ -7,6 +7,8 @@ import { trainingView } from '../shared/legends-training.js'
 import { trainingContext } from './legends-training.js'
 import { careerProgress } from '../src/legends-graphics/development.js'
 import { defaultTour, planTour, setTourGoal, tourView } from '../shared/legends-tour-season.js'
+import { confirmRace, settleRace } from '../shared/legends-competition.js'
+import { lookupRecord } from '../src/legends-arena/records.js'
 import { awardStart } from '../shared/legends-tour.js'
 import { beginTrial, combinedMeets, competitionBook, finishTrial } from '../shared/legends-trials.js'
 
@@ -65,9 +67,10 @@ export async function legendsTrials(profileId,group,body,gameFilter,studio,retry
   }else if(action==='trial-start'){
     check(body.avatarRevision===player.revision,'Avataren har ändrats. Öppna spelet igen.')
     const [km,{development}]=await Promise.all([meets(),
-      trainingContext(profileId,group,player,{development:true,balances:!!body.price})])
+      trainingContext(profileId,group,player,{development:true,today,balances:!!body.price||!!body.meetId})])
     const progress=careerProgress(development.now)
     const active=beginTrial(body,player.model,progress,{tests:state.tests,km,ledger:state.ledger,plans:state.plans,tourLog:body.meetId?tour().log:undefined,tour:{today,config}},randomUUID(),Date.now())
+    if(active.tour)confirmRace(active,body.tourEnergy,development.balances?.energy,lookupRecord,studio?.records?.value)
     if(body.price){
       check(!active.tour&&strokes.includes(active.event.stroke),'Välj ett individuellt simsätt för specialträning.',400)
       active.price=trainingPrice(studio?.special?.value,'trial',body.price,development.balances?.energy)
@@ -77,30 +80,30 @@ export async function legendsTrials(profileId,group,body,gameFilter,studio,retry
     extra={active,km,build:progress.build,growth:progress.growth}
     guard='&revision=eq.'+player.revision+'&training_revision=eq.'+player.training_revision
   }else{
-    next=finishTrial(state,body,Date.now(),stockholmDate())
-    if(state.active.price){
-      const ctx=await trainingContext(profileId,group,player,{development:false,today})
-      const {state:stored,week,points,revision:current}=ctx
+    check(state.active?.id===body.id&&state.active)
+    const {price,event,tour:entry,pool}=state.active
+    if(price||entry){
+      const {state:stored,week,points,revision:current}=await trainingContext(profileId,group,player,{development:false,today})
       const view=trainingView(stored,week,points,current)
-      const {price,event}=state.active
+      next=finishTrial(state,body,Date.now(),today,view.energy)
       guard='&training_revision=eq.'+current
-      // A stale wallet must never erase the finish or go negative.
-      if(view.energy>=price.energy && body.moves.some(n=>n!==null)){
-        const trained=trainStroke(stored,view,price,event.stroke,'trial')
-        reward={training_state:trained,training_revision:current+1}
-        center=trainingView(trained,week,points,current+1)
-        next.last.result.training={...price,stroke:event.stroke}
-      }else next.last.result.training={skipped:true}
-    }
+      const result=next.last.result
+      let trained
+      if(entry){
+        const {award}=result
+        trained=entry.terms.fee?settleRace(stored,view,award,pool):awardStart(stored,award,result.date)
+      }else if(view.energy>=price.energy&&body.moves.some(n=>n!==null)){
+        trained=trainStroke(stored,view,price,event.stroke,'trial')
+        result.training={...price,stroke:event.stroke}
+      }else result.training={skipped:true}
+      if(trained){
+        if(trained!==stored)reward={training_state:trained,training_revision:current+1}
+        center=trainingView(trained,week,points,reward.training_revision??current)
+      }
+    }else next=finishTrial(state,body,Date.now(),today)
     fitTrialHistory(next)
     extra=finished(next)
     if(center)extra.center=center
-    const {award,date}=extra.result
-    if(award){
-      // One conditional write covers the PB, race ledger, wallet and training.
-      guard='&training_revision=eq.'+player.training_revision
-      reward={training_state:awardStart(player.training_state,award,date),training_revision:player.training_revision+1}
-    }
   }
   const saved=await supabaseRequest(path+'&club_key=eq.'+key+'&trial_revision=eq.'+revision+guard+'&select=trial_revision',{
     method:'PATCH',headers:{Prefer:'return=representation'},

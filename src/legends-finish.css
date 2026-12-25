@@ -1,0 +1,47 @@
+.tw-finish {
+  display:grid;position:relative;overflow:hidden;isolation:isolate;align-items:center;
+  grid-template-columns:minmax(0,1fr) auto;gap:12px 20px;border:1px solid #3c98c2;
+  background:linear-gradient(115deg,#06162ff5,#07507bd9),var(--arena,url('/swim-legends-indoor.jpg')) center/cover;
+  padding:clamp(15px,2.4cqw,26px);border-radius:22px;box-shadow:0 12px 26px #00102660;
+}
+.tw-finish[data-celebrate=true] {
+  grid-template-columns:clamp(130px,18cqw,205px) minmax(0,1fr) auto;
+  background:radial-gradient(ellipse at 9% 58%,#108decb8,transparent 35%),linear-gradient(116deg,#034177e3,#041c3bf7 57%,#064e70db),var(--arena,url('/swim-legends-indoor.jpg')) center/cover;
+  border-color:#ffdf79;box-shadow:inset 0 1px #fff5,0 12px 26px #00102660;
+}
+.tw-finish[data-world=true] {background:radial-gradient(ellipse at 20% 65%,#ad5dff85,transparent 60%),linear-gradient(112deg,#30237b,#170d38 64%,#6a357b)}
+.tw-winner {position:relative;align-self:stretch;min-height:235px}
+.tw-winner::before {content:"";position:absolute;inset:91% 12% 0;border-radius:50%;box-shadow:0 0 12px #63ffff,inset 0 0 9px #56e9ff;background:#062141c9}
+.tw-winner canvas {position:absolute;width:100%;height:100%;inset:0;filter:drop-shadow(0 5px 6px #0006)}
+.tw-mark {display:grid;gap:4px;overflow-wrap:anywhere}
+.tw-mark>span {font-size:clamp(11px,1.3cqw,14px);color:#89efff;font-weight:800;letter-spacing:.06em;text-transform:uppercase}
+.sc-game .tw-mark h2 {font-size:clamp(24px,4cqw,46px);line-height:1.04;letter-spacing:-.04em;margin:4px 0}
+.tw-mark strong {font-variant-numeric:tabular-nums;font-weight:950;color:#ffdf76;font-size:clamp(34px,6cqw,68px);letter-spacing:-.045em;line-height:1.08;text-shadow:0 2px 15px #f5982e4d}
+.sc-game .tw-mark p {color:#b4d7f0;font-size:clamp(13px,1.55cqw,16px);margin:2px 0}
+.tw-mark b {color:#95ffe1;font-size:clamp(14px,1.8cqw,19px)}
+.tw-rank {display:grid;justify-items:center;gap:9px;color:#ffea9c;font-size:clamp(14px,1.8cqw,18px)}
+.sc-game .tw-rank svg.tc-medal {width:clamp(64px,11cqw,128px);height:auto;filter:drop-shadow(0 6px 15px #ffbd5066)}
+.tw-credit {grid-column:1/-1;color:#c5e1fa;display:grid;gap:10px;font-size:14px;min-width:0}
+.tw-counts {display:grid;grid-template-columns:repeat(4,1fr);background:#031630ce;padding:13px 0;border:1px solid #79ddff55;border-radius:15px}
+.tw-counts>div {display:grid;gap:4px;justify-items:center;font-size:clamp(12px,1.55cqw,16px);font-weight:750}
+.tw-counts>div+div {border-left:1px solid #61beea55}
+.tw-counts b {font-weight:900;color:#6debff;font-size:clamp(19px,3cqw,33px);line-height:1;font-variant-numeric:tabular-nums}
+.tw-counts>div:first-child b {color:white}
+.tw-counts>div:nth-child(2) b,.tw-gains b {color:#73f5ca}
+.tw-counts>div:last-child b {color:#ffdc6f}
+.tw-gains {display:flex;flex-wrap:wrap;gap:6px 14px;font-weight:700}
+.tw-credit small {font-size:13px;color:#a6c8e8}
+.tw-confetti {position:absolute;inset:0;z-index:-1;pointer-events:none}
+.tw-confetti i {position:absolute;top:-20px;width:6px;height:12px;background:#ffdd56;animation:tw-fall 2.4s ease-in both}
+.tw-confetti i:nth-child(3n){background:#6afff6;animation-duration:1.9s}
+.tw-confetti i:nth-child(3n+1){background:#ff7798;animation-duration:2.8s}
+@keyframes tw-fall {0%{opacity:0}10%{opacity:1}100%{transform:translate(24px,410px) rotate(630deg);opacity:0}}
+@container career (max-width:640px){
+  .tw-finish,.tw-finish[data-celebrate=true] {gap:12px;grid-template-columns:1fr}
+  .tw-finish[data-celebrate=true] {grid-template-columns:28% minmax(0,1fr)}
+  .tw-winner {min-height:150px}
+  .tw-winner canvas {left:-35%;width:170%;max-width:none;pointer-events:none}
+  .tw-rank {grid-column:1/-1;display:flex;align-items:center;justify-content:center}
+  .sc-game .tw-rank svg.tc-medal {width:40px}
+  .tw-gains {font-size:13px}
+}

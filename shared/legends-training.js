@@ -1,3 +1,4 @@
+import { raceCredit } from './legends-history.js'
 import { specialAction,trainStroke } from './legends-special.js'
 import { recordDrill, separateStartClocks } from './legends-practice.js'
 import { stations, stationFor, tiers, product, priced, availability, settleShop } from './legends-shop.js'
@@ -84,7 +85,7 @@ export function trainingView(state,week,points,revision,shop) {
   const reserve=pooled(state.reserve),earned=earnedTotal(week)
   const energy=reserve+Math.max(0,earned-pooled(state.spent))
   const gifts=state.giftCoins||0
-  return { revision, ...(state.special&&{special:state.special}),...(state.strokeGoals&&{strokeGoals:state.strokeGoals}), ...(shop&&{shop}), week:state.week, areas:week, energy, reserve, earned, gearBonus:state.gearBonus||0,
+  return { revision, ...raceCredit(state), ...(state.special&&{special:state.special}),...(state.strokeGoals&&{strokeGoals:state.strokeGoals}), ...(shop&&{shop}), week:state.week, areas:week, energy, reserve, earned, gearBonus:state.gearBonus||0,
     owned, coins:Math.max(0,points+gifts+(state.prizeCoins||0)-(state.cost||0)), points, gifts,
     ...(state.prizeCoins && {prizeCoins:state.prizeCoins}),
     ...(state.energyBonus && {energyBonus:state.energyBonus}),

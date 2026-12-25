@@ -16,7 +16,7 @@ export const legendsTrainingFaq = [
   },
   {
     question: 'När kostar ett lopp energi?',
-    answer: 'Markera träning före en 25:a, ett testlopp i ett enskilt simsätt eller en lagkapp med övningslaget. Med grundpriset kostar ett genomfört lopp 5 energi och ger 5 Gainz och 3 XP. Du tränar starten på 25 m och på din egen lagkappssträcka, och tajmingen i ett testlopp. Du kan alltid öva gratis utan bonus. KM och Sverigetouren har egna tävlingsregler.',
+    answer: 'Markera träning före en 25:a, ett testlopp i ett enskilt simsätt eller en lagkapp med övningslaget. Med grundpriset kostar passet 5 energi. En 25:a eller ett testlopp ger 5 Gainz och 3 XP. Din sträcka i övningslaget ger 10 Gainz och 6 XP. Du tränar starten på 25 m och på din egen lagkappssträcka, och tajmingen i ett testlopp. Du kan alltid öva gratis utan bonus. KM och Sverigetouren har egna tävlingsregler.',
   },
   {
     question: 'Hur räknas tiden på 25 meter?',
@@ -52,11 +52,15 @@ export const legendsTrainingFaq = [
   },
   {
     question: 'Hur går min avatar upp i nivå?',
-    answer: 'XP är avatarens erfarenhetspoäng. Du får 0,4 XP per energi från genomförda pass och 0,6 XP per använd energi i Träningscenter. I Specialträning får du 0,6 XP per Gainz. Med grundinställningen får du också 3 XP för varje lopp du slutför på Sverigetouren. Vi avrundar summan. Bonus från utrustning ger extra Gainz för övningen utan att höja din XP. Varje nivå kräver 250 XP. Tryck på nivån på startsidan för att se Min utveckling.',
+    answer: 'XP är avatarens erfarenhetspoäng. Du får 0,4 XP per energi från genomförda pass och 0,6 XP per använd energi i Träningscenter. I Specialträning får du 0,6 XP per Gainz. Sverigetouren ger normalt 6, 9 eller 12 XP per belönat lopp beroende på distansen. Du kan också få bonus för PB, medaljer och rekord. Vi avrundar summan. Bonus från utrustning ger extra Gainz för övningen utan att höja din XP. Varje nivå kräver 250 XP. Tryck på nivån på startsidan för att se Min utveckling.',
   },
   {
     question: 'Hur tävlar jag på Sverigetouren?',
-    answer: 'Öppna Tävlingskalender, välj upp till tre grenar och tryck på Anmäl i spelet. Du kan provsimma när du vill. På tävlingsdagen öppnar loppen. Normalt har du sju extradagar efter sista tävlingsdagen. Grundinställningen ger 5 Gainz och 3 XP per lopp och upp till 60 prismynt per vecka. Kalendern visar vad som gäller. Allt sker i spelet, med påhittade motståndare och grenar. Du anmäls aldrig till en riktig tävling.',
+    answer: 'Öppna Tävlingskalender, välj upp till tre grenar och tryck på Anmäl i spelet. Du kan provsimma när du vill. Normalt är loppen öppna hela tävlingsveckan och veckan efter. De sex första aktiva loppen per vecka ger belöning. Exempelvis kostar 50 m då 5 energi och ger 10 Gainz och 6 XP i mål. Därefter tävlar du gratis om tider och medaljer. Kalendern visar vad som gäller. Allt sker i spelet, med påhittade motståndare och grenar. Du anmäls aldrig till en riktig tävling.',
+  },
+  {
+    question: 'Vad får jag för ett nytt personbästa?',
+    answer: 'I Sverigetouren kan du få extra XP och mynt för din första tid eller ett nytt PB en gång per vecka, gren och bassäng. Med grundreglerna ger en förbättring på 50 m bröstsim och ett guld totalt 36 XP och 30 mynt om du har hela bonusen kvar. Passerar du flera rekordlinjer belönas den högsta. Testlopp firar ditt PB utan tävlingsbonus.',
   },
   {
     question: 'Var ser jag medaljer, tävlingsresultat och säsongsmål?',
@@ -64,7 +68,7 @@ export const legendsTrainingFaq = [
   },
   {
     question: 'Hur utmanar jag ett verkligt rekord?',
-    answer: 'Öppna Rekordboken i Klubbrummet. Välj bassäng, klass, gren och tid. Tryck på Utmana för ett gratis testlopp i 3D. Linjen följer rekordets mellantider när de finns och annars snittfarten. Ditt lopp kan ge ett nytt spel-PB. De verkliga rekorden påverkas aldrig. I lagkapp simmar du med tre övningssimmare och resultatet sparas inte.',
+    answer: 'Öppna Rekordboken i Klubbrummet. Välj bassäng, klass, gren och tid. Tryck på Utmana för ett gratis testlopp i 3D. Linjen följer rekordets mellantider när de finns och annars snittfarten. Ditt lopp kan ge ett nytt spel-PB. De verkliga rekorden påverkas aldrig. Du kan välja lagkompisarnas avatarer i din grupp i Klubbrummet. Övningssimmare fyller resten av platserna. Rekordutmaningen i lagkapp sparas inte.',
   },
   {
     question: 'Hur får min avatar ett spelrekord?',

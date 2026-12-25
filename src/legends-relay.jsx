@@ -82,7 +82,7 @@ export function Pool({ model, leg, progress, moving, stroke, techniques }) {
   </div>
 }
 
-export default function LegendsRelay({ ability,guard,session,energy=0,accountId, members, names, portrait, onFinish, saving, initialSprint, showPractice }) {
+export default function LegendsRelay({ partners,ability,guard,session,energy=0,accountId, members, names, portrait, onFinish, saving, initialSprint, showPractice }) {
   const solo = members.length === 1
   const [paid,setPaid]=useState(false)
   const [message,tell]=useState('')
@@ -229,8 +229,9 @@ export default function LegendsRelay({ ability,guard,session,energy=0,accountId,
       </label>
       {bonus > 0 && <strong>★ Din bonus · −{relayTime(bonus)}</strong>}
     </div>
+    {!solo&&!playing&&!saving&&!pending&&!retry&&partners?.(event,()=>changeRace(event,calm))}
     <div className={solo ? 'sl-splits solo' : 'sl-splits'}>
-      {members.map((model,i)=><div key={model.avatar} aria-current={i===leg && !done}>
+      {members.map((model,i)=><div key={i} aria-current={i===leg && !done}>
         {portrait(model)}<b title={names[i]}>{names[i]}</b>
         {event === 'medley' && <small>{strokeName(strokeForLeg(event,i))}</small>}
         <span>{times[i] ? relayTime(times[i]) : solo ? '25 m' : (i+1) + ' / ' + members.length}</span>
@@ -244,7 +245,7 @@ export default function LegendsRelay({ ability,guard,session,energy=0,accountId,
       : 'Tryck när markören är mitt i det gröna fältet.'}</p>
     {price&&<label className="spec-price">
       <input type="checkbox" checked={!!train} disabled={pending||playing||saving||energy<price.energy} onChange={e=>setPaid(e.target.checked)}/>
-      <span>{solo?'Träna start':'Träna min sträcka'} · {strokeName(strokeForLeg(event,0))}<small>{price.energy} energi för +{price.gainz} Gainz · Saldo {energy}. Omarkerat är gratis.</small></span>
+      <span>{solo?'Träna start':'Träna min sträcka'} · {strokeName(strokeForLeg(event,0))}<small>{price.energy} energi för +{price.gainz} Gainz och +{(price.gainz*.6).toLocaleString('sv-SE')} XP · Saldo {energy}. Omarkerat är gratis.</small></span>
     </label>}
     <button type="button" className="sl-race-button" onClick={act} disabled={saving||pending} aria-disabled={swimming}>
       {done ? 'Spela igen ↻' : swimming ? name + ' simmar…' : phase==='ready' ? (solo ? 'Starta övning →' : 'Starta lagkapp →') : (leg ? 'Växla till ' : 'Starta med ') + name}

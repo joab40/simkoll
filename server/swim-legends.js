@@ -268,10 +268,11 @@ export async function swimLegends(request, role) {
   if (request.query.player !== undefined) check(role === 'swimmer', 'Logga in med din simmarprofil.', 403)
   const { modules: { legends }, betaGroupId, betaProfileIds, studio } = await loadClubSettings({
     includeLegendsBeta:true,
-    // Include reference times in the module snapshot, never on a race action.
+    // Lock published record lines at entry. Return only threshold times to the racer.
     includeLegendsRecords:role==='coach'
       ? request.query.club===undefined&&request.query.tester===undefined&&(request.method==='GET'||['publish','hide'].includes(request.body?.action))
-      : request.method==='GET'&&request.query.player!==undefined&&request.query.card!=='1',
+      : request.query.player!==undefined&&(request.method==='GET'&&request.query.card!=='1'||
+        request.body?.action==='trial-start'&&!!request.body.meetId),
   })
   requireModule('legends', legends)
   return role === 'coach' ? coach(request, legends, betaGroupId, betaProfileIds,studio) : swimmer(request, legends, betaGroupId, betaProfileIds,studio)
