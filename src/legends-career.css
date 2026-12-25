@@ -88,13 +88,16 @@
 @container career (max-width:570px) {
   .gear-links { gap:6px }
   .sc-game .sc-dashboard .gear-links .tc-enter { font-size:13px; flex-direction:column; gap:4px; padding:9px 1px }
-  .sc-shortcuts { grid-template-columns:1.2fr 2fr; gap:6px }
+  .sc-shortcuts { grid-template-columns:1.2fr 1fr; gap:6px }
   .sc-shortcuts b { display:inline }
-  .sc-shortcuts strong, .sc-shortcuts .kit-open span { display:none }
+  .sc-shortcuts strong { display:none }
   .sc-game .sc-dashboard .sc-shortcuts .kit-open {
     font-size:13px; flex-direction:column; gap:4px; padding:9px 1px; justify-content:center;
   }
   .sc-shortcuts .kit-open svg { color:var(--cyan) }
+}
+@container career (max-width:365px) {
+  .sc-shortcuts { grid-template-columns:1fr }
 }
 .sc-game .sc-dashboard .pb-links button.tc-enter {
   justify-content:center; background:linear-gradient(112deg,#123973,#134e80);

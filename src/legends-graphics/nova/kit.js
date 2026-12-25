@@ -84,8 +84,8 @@ export function top(art,pose){
     line('M-41 210Q1 218 39 210',rim,2)
     return
   }
-  fill(torso,gradient(-39,164,45,158,jacketOn&&!model.design?
-    ['#acb8df','#f3f5ff','#fff','#b9ceee']:[ink,shade,cloth[2],shade,ink]),2.4)
+  const fabric=jacketOn&&!model.design?['#acb8df','#f3f5ff','#fff','#b9ceee']:[ink,shade,mid,shade,ink]
+  fill(torso,gradient(-49,164,47,158,jacketOn?fabric:[shade,mid,mid,shade]),2.4)
   ctx.save();ctx.clip(new Path2D(torso))
   if(jacketOn){
     if(model.design)print(art,true)
@@ -106,10 +106,10 @@ export function top(art,pose){
     fill(torso,mesh)
     if(model.design||model.pattern!==0)print(art,true)
     else fill('M-22 255L16 188L-3 194L32 150L10 188L26 183Z',mid+'44')
-    fill('M-49 145Q-30 162 -6 157L-11 177L-5 187L-18 180L-23 205L-31 187L-31 217L-24 209L-22 226L6 218L-30 244L-14 243L-31 255H-52Z',ink+'bb')
+    fill('M-49 145Q-30 162 -6 157L-11 177L-5 187L-18 180L-23 205L-31 187L-31 217L-24 209L-22 226L6 218L-30 244L-14 243L-31 255H-52Z',ink+'45')
     fill('M-32 128L-3 120L16 121L38 134L33 159Q20 167 -5 154Q-20 159 -32 152Z',mid+'29')
     fill('M38 169L8 213L24 206L5 227L23 219L35 208ZM-40 229L-32 220L-32 228L-8 218L-23 233Z',mid+'39')
-    line('M-44 116L-21 106Q-6 129 16 106L39 116','#f4faff',3)
+    line('M-44 116L-21 106Q-6 129 16 106L39 116',rim,3)
     line('M-41 137L-33 118L-19 111M35 113Q27 123 31 145Q35 154 43 157','#a2d0fc',1.2)
     line('M-30 159Q-12 165 -6 161M-19 239L12 221M10 233L31 223','#80b6fc60',2.5)
     line('M-44 246Q3 251 39 248',ink,2.8)

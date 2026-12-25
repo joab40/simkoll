@@ -3,7 +3,7 @@ import { analyseTrial, gapText, hundredths, simulateTap, tapText } from '../shar
 import { kmTime } from '../shared/legends-km-engine.js'
 import { drills } from '../shared/legends-academy.js'
 import { stationFor } from '../shared/legends-shop.js'
-import { trialHeat, trialClip } from './legends-arena/trial.js'
+import { trialHeat, trialReplayHeat, trialClip } from './legends-arena/trial.js'
 import { deferredPanel } from './deferred-panel.jsx'
 import './legends-trial-review.css'
 
@@ -23,6 +23,8 @@ function PlayIcon(){
 function advice({focus,drill},row){
   if(focus){
     const {index,move}=focus
+    if(row.simulated)return (index?'Avataren tog vändningen ':'Avataren reagerade ')+tapText(move,index)+
+      '. Spela själv för att försöka tajma '+(index?'vändningen':'starten')+' perfekt.'
     if(!index)return move===null?'Du missade startsignalen. Vänta på grönt och tryck direkt när signalen kommer.':
       'Du tryckte '+move+' ms efter signalen. Öva på att reagera direkt när knappen blir grön.'
     if(move===null)return 'Du missade trycket vid väggen. Följ nedräkningen och sikta på ögonblicket då avataren vänder.'
@@ -43,7 +45,7 @@ function Suggestion({analysis,row,pool,train,play,simulating,toggle}){
     <h3>{focus?momentName(focus.index,pool):drill==='glide'?'Glid efter vändning':'Starten'}</h3>
     <p>{advice(analysis,row)}</p>
     {focus&&<>
-      {focus.reference!=null&&<small>Trycket i PB-loppet · {tapText(focus.reference,focus.index)}</small>}
+      {focus.reference!=null&&<small>Tajming i PB-loppet · {tapText(focus.reference,focus.index)}</small>}
       <div className="ta-what">
         <b>{hundredths(gain)} s att hämta</b>
         <span>{focus.difference>0?'Med samma tajming som i PB-loppet':'Med bästa möjliga tajming i spelet'}</span>
@@ -101,7 +103,7 @@ function Comparison({analysis,row,pb,pool,play,simulatedIndex}){
     </div>}
     {pb?<div className="pb-between ta-legend">
       <span>← {showWalls?'Före PB':'Vunnen tid'}</span><span>{showWalls?'Efter PB':'Tappad tid'} →</span>
-    </div>:<p>{showWalls?'Dina mellantider':'Dina tryck'}</p>}
+    </div>:<p>{showWalls?'Dina mellantider':row.simulated?'Avatarens tajming':'Dina tryck'}</p>}
     <div className="ta-rows" key={String(showWalls)+simulating}>{rows.map(item=>{
       const {kind,index,label,delta,time}=item
       const rest=kind==='rest'
@@ -121,7 +123,7 @@ function Comparison({analysis,row,pb,pool,play,simulatedIndex}){
       </Element>
     })}</div>
     <p>{showWalls?pb?'Din tid / PB vid varje vägg. Skillnaden är total från start.':'Tiden från start till varje vägg.':
-      detailed&&walls.length>1?'Trycket vid väggen påverkar tiden på nästa längd.':
+      detailed&&walls.length>1?'Tajmingen vid väggen påverkar tiden på nästa längd.':
       'Startreaktionen räknas separat från simtiden.'}</p>
     {!detailed&&walls.length>1&&<p>KM och äldre testlopp saknar registrerade tryck. Vändningarna ingår då i längdtiderna.</p>}
   </div>
@@ -131,7 +133,7 @@ function Playback({target,row,pb,event,pool,person,selected,play}){
   const item=selected===all?null:selected
   // Keep the WebGL scene alive across unrelated updates to the menu.
   const clip=useMemo(()=>item&&trialClip(item,row,pb,pool),[item,row,pb,pool])
-  const heat=useMemo(()=>({...trialHeat(event,pool,person,row,pb),target}),[event,pool,person,row,pb,target])
+  const heat=useMemo(()=>({...(clip?trialHeat:trialReplayHeat)(event,pool,person,row,pb),target}),[event,pool,person,row,pb,target,clip])
   return <>
     <div className="pb-between ta-replay-top">
       <button type="button" onClick={()=>play(null)}>← Loppanalys</button>
@@ -179,7 +181,7 @@ export default function TrialReview({target,row,pb,pool,event,person,train}){
         <div><h2>Loppanalys</h2>
           <p>{pb?'Mot '+(row.ghost?'PB vid start':'ditt PB')+' · '+kmTime(pb.total)+(pb.meetId?' · Sverigetouren':pb.km?' · KM':' · Testlopp'):'Din tid blir utgångspunkt för nästa lopp.'}</p>
         </div>
-        <button type="button" onClick={()=>play(all)}><PlayIcon/> Hela loppet i 3D</button>
+        <button type="button" onClick={()=>play(all)}><PlayIcon/> {row.simulated?'Se repris i 3D':'Hela loppet i 3D'}</button>
       </div>
       <div className="ta-body">
         <div>

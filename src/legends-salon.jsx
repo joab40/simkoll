@@ -75,8 +75,8 @@ function Shapes({model,change,group}){
   </div>
 }
 
-export function LookStudio({model,change,onView,mode,bases,body,clothes}){
-  const [part,setPart]=useState('face')
+export function LookStudio({model,change,onView,mode,bases,body,clothes,initialPart='face'}){
+  const [part,setPart]=useState(initialPart)
   const [history,setHistory]=useState([])
   const values=playerFace(model)
   const portrait=part!=='body'&&part!=='clothes'

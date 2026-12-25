@@ -52,7 +52,7 @@ function armPaths(arm,pose,width,length,model,frontOnly) {
   return {upper,lower,outer:upper,sleeve}
 }
 
-function sleeve(c,{upper:shape,outer},kit) {
+function sleeve(c,{upper:shape,outer},kit,avatar) {
   fill(c,shape,kit.clubTop?'#faf8f3':kit.shirt)
   line(c,outer,ink,5)
   c.save()
@@ -65,6 +65,7 @@ function sleeve(c,{upper:shape,outer},kit) {
     return
   }
   fill(c,shape,gradient(c,-60,10,66,9,'#020624b3','#01092d05','#466ad228','#d6e8ff40'))
+  if(avatar!==1)line(c,'M-49 -70Q32 -54 34 8L34 97',kit.trim,12)
   fill(c,'M-69 1Q-33 42 -26 58L-17 74L-40 61L-6 79L-68 100Z','#0108265c')
   fill(c,'M40 43L68 32L49 51L64 47Q55 56 26 60Z','#0a133944')
   line(c,'M-70 93Q0 80 70 93 M26 53Q59 51 71 42','#02082199',2.4)
@@ -132,7 +133,7 @@ export function paintArm(c,arm,pose,kit,art,frontOnly=false) {
     c.restore()
   })
   if(!frontOnly){
-    if(model.suit===2)humerus(()=>sleeve(c,shirt,kit))
+    if(model.suit===2)humerus(()=>sleeve(c,shirt,kit,model.avatar))
     return
   }
   palm(()=>paintHand(c,arm,true,tones,outline))

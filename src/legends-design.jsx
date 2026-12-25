@@ -1,7 +1,7 @@
 import React, { useState } from 'react'
 import { goalGear,wearGoalGear } from '../shared/legends-goal-rewards.js'
 import { goalCap,goalLens,capPrints, clubCap, clubTops, clubBottoms, options, outfitSlots, saveOutfit, wearOutfit } from '../shared/legends-player.js'
-import { starterKits, collarGoggles, kitFor, customize, wearable, wearProduct } from '../shared/legends-outfit.js'
+import { starterKits, deckTop, wearTop, swimwearOnly, collarGoggles, kitFor, customize, wearable, wearProduct } from '../shared/legends-outfit.js'
 import { product } from '../shared/legends-shop.js'
 import { wearsJammers } from './legends-graphics/portrait.js'
 import { ClubGarment } from './legends-club-garment.jsx'
@@ -22,6 +22,7 @@ const icons = {
   none:'M5 5L19 19M22 12A10 10 0 1 1 2 12A10 10 0 1 1 22 12',
   expand:'M4 10V4H10M14 4H20V10M20 14V20H14M10 20H4V14',
   close:'M5 5L19 19M5 19L19 5',
+  waves:'M2 7Q4 5 7 7T12 7T17 7T22 7M2 12Q4 10 7 12T12 12T17 12T22 12M2 17Q4 15 7 17T12 17T17 17T22 17',
   shirt:'M8 3Q12 10 16 3L22 7L19 12L17 11V21H7V11L5 12L2 7Z',
   jammers:'M5 3H19L21 20H14L12 11L10 20H3ZM5 6H19M4 13L8 6M20 13L16 6',
   cap:'M2 17C2 1 22 1 22 17V19Q12 17 2 19ZM6 13Q7 10 10 9',
@@ -86,29 +87,68 @@ function Clothes({kit,change,avatar=1,suit}) {
   </>
 }
 
+function TeamTop({jacket,kit:{shirt,trim}}){
+  const shade=React.useId()
+  const cut=jacket?'M34 14L39 4L50 12L61 4L66 14Q83 18 86 31L95 86L81 90L72 43L75 91Q50 95 25 91L28 43L19 90L5 86L14 31Q17 18 34 14Z':
+    'M35 10Q50 28 65 10L82 18L96 42L79 51L72 39L76 89Q50 94 24 89L28 39L21 51L4 42L18 18Z'
+  return <svg viewBox="0 0 100 100" aria-hidden="true">
+    <defs><linearGradient id={shade}>
+      <stop stopColor="#061133" stopOpacity=".6"/><stop offset=".2" stopColor="white" stopOpacity=".2"/>
+      <stop offset=".32" stopColor="#041029" stopOpacity=".38"/><stop offset=".57" stopColor="white" stopOpacity=".13"/>
+      <stop offset=".74" stopColor="#091133" stopOpacity=".35"/><stop offset=".86" stopColor="white" stopOpacity=".16"/>
+      <stop offset="1" stopColor="#061133" stopOpacity=".65"/>
+    </linearGradient></defs>
+    <path d={cut} fill={shirt} stroke="#050e21" strokeWidth="2"/>
+    <path d={jacket?'M35 16L25 20L12 67L25 35L41 20ZM65 16L75 20L88 67L75 35L59 20Z':
+      'M33 15L21 21L10 40M67 15L79 21L90 40'} fill={jacket?trim:'none'} stroke={trim} strokeWidth="3"/>
+    <path d="M27 48L42 57L31 54L39 64L28 62ZM73 60L47 77L62 73L39 86L74 76Z" fill="#091333" opacity=".23"/>
+    <path d={cut} fill={'url(#'+shade+')'} stroke="#ffffff55"/>
+    <path d={jacket?'M35 14L50 26L65 14M50 26V92':'M34 10Q50 33 66 10'} fill="none" stroke="#041431" strokeWidth="2"/>
+    <path d="M57 32H68V40H57Z" fill={trim} stroke="#101837" strokeWidth="1.5"/>
+  </svg>
+}
+
 function ClubWear({model,apply}){
   const kit=kitFor(model)
+  const top=deckTop(model)
+  const jammers=wearsJammers(model) && model.suit!==1
+  const swim=top==='swim'&&!kit.clubBottom
+  const tops={swim:'Utan tröja',shirt:'T-shirt',jacket:'Lagjacka',...clubTops,tee:'Klubbtröja'}
+  const bottoms={swim:jammers?'Badbyxor':'Baddräkt',...clubBottoms}
+  const bottom=kit.clubBottom||'swim'
   return <>
-    <div className="kit-club-intro">
-      <h4>Sundsvalls Simsällskap</h4>
-      <small>Gratis för alla. Välj plagg till din avatar vid bassängkanten. I vattnet syns din simdräkt.</small>
-      <button type="button" className="kit-club-cap" aria-pressed={kit.cap===clubCap}
-        onClick={()=>apply(customize(model,{cap:kit.cap===clubCap?0:clubCap}))}>
-        <Cap id={clubCap}/>{capNames[clubCap]}
+    <div className="kit-change">
+      <div><strong>Vid bassängkanten</strong><small>I vattnet syns dina badkläder.</small></div>
+      <button type="button" disabled={swim} onClick={()=>apply(swimwearOnly(model))}>
+        <Icon name={swim?'check':'waves'}/> Bara badkläder
       </button>
     </div>
-    {[['Överdel','clubTop',clubTops],['Underdel','clubBottom',clubBottoms]].map(([label,field,items])=>
-      <div className="leo-field" role="group" key={field} aria-label={label}>
-        <div className="kit-lens-heading">
-          <h4>{label}</h4>
-          <button type="button" aria-pressed={!kit[field]} onClick={()=>apply(customize(model,{[field]:null}))}><Icon name="none"/> Utan</button>
-        </div>
-        <div className="kit-clothes">{Object.entries(items).map(([id,name])=>
-          <button type="button" key={id} aria-pressed={kit[field]===id}
-            onClick={()=>apply(customize(model,{[field]:id}))}>
-            <ClubGarment id={id}/>{name}
-          </button>)}</div>
-      </div>)}
+    <div className="leo-field" role="group" aria-label="Överdel">
+      <h4>Överdel <small>{top==='legend'?'Legends':tops[top]}</small></h4>
+      <div className="kit-clothes">
+        {Object.entries(tops).map(([id,name])=>
+          <button type="button" key={id} aria-label={name} aria-pressed={top===id} onClick={()=>top!==id&&apply(wearTop(model,id))}>
+            {id==='swim'?<Icon name="waves"/>:id==='shirt'||id==='jacket'?
+              <TeamTop jacket={id==='jacket'} kit={kit}/>:<ClubGarment id={id}/>}
+            {name}
+          </button>)}
+      </div>
+    </div>
+    <div className="leo-field" role="group" aria-label="Underdel">
+      <h4>Underdel <small>{bottoms[bottom]}</small></h4>
+      <div className="kit-clothes">
+        {Object.entries(bottoms).map(([id,name])=>
+          <button type="button" key={id} aria-label={name} aria-pressed={bottom===id}
+            onClick={()=>bottom!==id&&apply(customize(model,{clubBottom:id==='swim'?null:id}))}>
+            {id==='swim'?<SuitSample jammers={jammers} design={kit}/>:<ClubGarment id={id}/>}
+            {name}
+          </button>)}
+      </div>
+    </div>
+    <button type="button" className="kit-club-cap" aria-pressed={kit.cap===clubCap}
+      onClick={()=>apply(customize(model,{cap:kit.cap===clubCap?0:clubCap}))}>
+      <Cap id={clubCap}/>{capNames[clubCap]}
+    </button>
   </>
 }
 
@@ -207,21 +247,21 @@ function Collection({model,update,collection,goalCount}){
 }
 
 export function DesignPanel({model,update:apply,collection,goalCount,onView,shopLink,tools}) {
-  const [tab,setTab]=useState(0)
+  const [tab,setTab]=useState(shopLink?'club':0)
   const tabs=[shopLink?'Badkläder':'Färger','Simprylar','Tillbehör','Stilar',...(collection?['Mina köp']:[])]
   const Panel=groups[tab]?.[2]
   return <div className="kit-editor">
     <div className="kit-tabs" role="group" aria-label="Anpassa din stil">
+      <button type="button" className="kit-club-tab" aria-pressed={tab==='club'}
+        onClick={()=>{setTab('club');onView?.('stage')}}><Icon name="shirt"/> Ombyte</button>
       {tabs.map((label,i)=><button type="button" key={label} aria-pressed={i===tab}
         onClick={()=>{setTab(i);onView?.(i===1?'face':'stage')}}>{label}</button>)}
-      <button type="button" className="kit-club-tab" aria-pressed={tab==='club'}
-        onClick={()=>{setTab('club');onView?.('stage')}}><Icon name="shirt"/> Klubbkläder</button>
     </div>
     <div className="leo-items">
       {tab==='club' && <ClubWear model={model} apply={apply}/>}
-      {tab===0 && (model.design?.clubTop||model.design?.clubBottom) &&
+      {tab===0 && !shopLink && (model.design?.clubTop||model.design?.clubBottom) &&
         <small>Färgerna gäller simdräkten under klubbkläderna.</small>}
-      {tab===0 && shopLink ? <StarterKits model={model} update={apply}/> : Panel && <Panel model={model} kit={kitFor(model)} avatar={model.avatar} suit={model.suit} change={patch=>apply(customize(model,patch))}/>}
+      {tab===0 && shopLink ? <StarterKits model={model} update={apply} swimOnly/> : Panel && <Panel model={model} kit={kitFor(model)} avatar={model.avatar} suit={model.suit} change={patch=>apply(customize(model,patch))}/>}
       {tab===3 && <SavedLooks model={model} update={apply}/>}
       {tab===2 && tools?.(apply)}
       {tab===4 && <><Collection goalCount={goalCount} model={model} update={apply} collection={collection}/>{shopLink}</>}
@@ -248,15 +288,16 @@ function SuitSample({jammers,design:{shirt,shorts,trim}}) {
   </svg>
 }
 
-export function StarterKits({model,update}) {
+export function StarterKits({model,update,swimOnly=false}) {
   const kits=starterKits(model.avatar)
   const current=kitFor(model)
+  const dressed=deckTop(model)!=='swim'||model.design?.clubBottom
   const selected=kits.find(({design})=>Object.keys(design).every(key=>design[key]===current[key]))
   return <div className="kit-starters">
-    <p>{selected?'Välj ett startställ. Alla tre ingår.':'Du har en egen stil. Välj ett startställ om du vill byta.'}</p>
+    <p>{swimOnly && dressed?'Välj ett ställ för att byta om till badkläder.':selected?'Välj ett startställ. Alla tre ingår.':'Du har en egen stil. Välj ett startställ om du vill byta.'}</p>
     <div role="group" aria-label="Startställ">
       {kits.map(kit=><button type="button" key={kit.name} aria-pressed={kit===selected}
-        onClick={()=>update(customize(model,kit.design))}>
+        onClick={()=>update(customize(swimOnly?swimwearOnly(model):model,kit.design))}>
         <SuitSample jammers={wearsJammers(model)} design={kit.design}/>
         <strong>{kit.name}</strong>{kit===selected&&<i aria-hidden="true">✓</i>}
       </button>)}

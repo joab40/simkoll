@@ -12,7 +12,7 @@ import { defaultEnergyRules } from '../shared/legends-energy.js'
 import { demoEnergy, demoLevels, demoTraining, storeDemoTraining, demoPoints, demoWeek } from './legends-demo.js'
 import { gameXp } from './legends-graphics/development.js'
 import { trainingView } from '../shared/legends-training.js'
-import { attachTrialTechniques, beginTrial, finishTrial, recordsFor, trialEvents, trialKey, withSwim } from '../shared/legends-trials.js'
+import { attachTrialTechniques, beginTrial, finishTrial, recordsFor, tapEffect, trialEvents, trialKey, withSwim } from '../shared/legends-trials.js'
 import { deferredPanel } from './deferred-panel.jsx'
 import { Illustration } from './legends-illustration.jsx'
 import Finish from './legends-finish.jsx'
@@ -28,7 +28,7 @@ const Tour=deferredPanel(()=>import('./legends-tour.jsx'),'Hämtar tävlingar…
 const Arena=deferredPanel(()=>import('./legends-trial-arena.jsx'),'Laddar 3D-arenan…')
 const difference=n=>(Math.abs(n)/100).toFixed(2).replace('.',',')
 const when=date=>new Date(date+'T12:00:00').toLocaleDateString('sv-SE',{day:'numeric',month:'short',year:'numeric'})
-const raceName=row=>meetById(row.meetId)?.name||(row.km?'KM':'Testlopp')
+const raceName=row=>(meetById(row.meetId)?.name||(row.km?'KM':'Testlopp'))+(row.simulated?' · Simulerat':'')
 const source=row=>raceName(row)+' · '+when(row.date)
 const seconds=row=>row?kmTime(row.total):'–'
 const pbLabel=(row,best)=>row.total===best.total?'★ PB':'+'+difference(row.total-best.total)
@@ -76,7 +76,7 @@ function localTrials(key,store,player,progress,techniques,onProgress,today,confi
       const {price,event}=state.active
       let trained
       if(next.last.result.award)trained=settleRace(value,view,next.last.result.award,state.active.pool)
-      else if(view.energy>=price.energy&&body.moves.some(n=>n!==null)){
+      else if(view.energy>=price.energy&&next.last.result.moves.some(n=>n!==null)){
         trained=trainStroke(value,view,price,event.stroke,'trial')
         next.last.result.training={...price,stroke:event.stroke}
       }else next.last.result.training={skipped:true}
@@ -189,6 +189,17 @@ function Standings({rivals,person,result}){
   </div>
 }
 
+function SimulatedTiming({result}){
+  const {moves,reactions}=result
+  const turns=moves.length-1
+  const potential=moves.reduce((sum,n,i)=>sum+tapEffect(n,i)-tapEffect(0,i),0)
+  return <div className="pb-auto-timing">
+    <span className="pb-eyebrow">Avatarens lopp</span>
+    <b>Start {difference(reactions[0])} s{turns>0&&(' · '+turns+(turns===1?' vändning':' vändningar'))}</b>
+    <p>Med perfekt tajming kan du ta in <b>{difference(potential)} s</b>.</p>
+  </div>
+}
+
 function Score({children,cabinet,special,goal,target,result,previous,person,temporary,pool,event,retry,records,train,history,tour,rivals,opponent,invited}){
   const [replay,show]=useState(false)
   const delta=previous?result.total-previous.total:0
@@ -199,6 +210,7 @@ function Score({children,cabinet,special,goal,target,result,previous,person,temp
     {children}
     <div className="pb-finish" data-record={record&&!history}>
       <div>
+      {result.simulated&&!history&&<SimulatedTiming result={result}/>}
       {history&&<><span className="pb-eyebrow">{eventLabel(event)} · {pool} m bassäng</span>
       <h2>{history?source(result):!previous?'Ditt första PB!':delta<0?'Nytt personbästa!':delta===0?'Tangerat PB!':'I mål!'}</h2>
       <strong>{seconds(result)}</strong>
@@ -378,9 +390,9 @@ export default function Trials({box,duelTarget,club,special,initial,initialMeet,
   function leave(){
     if(guard.current()){change(null);fail(null)}
   }
-  function complete({moves}){
-    change({...round,finished:true})
-    ask({action:'trial-finish',id:round.active.id,moves})
+  function complete({moves,simulate}){
+    change({...round,finished:true,simulating:simulate})
+    ask({action:'trial-finish',id:round.active.id,...(simulate?{simulate:true}:{moves})})
   }
   if(relay)return <section className="pb-room" ref={root}>
     <button type="button" onClick={()=>setRelay(null)}>← Rekordboken</button>
@@ -396,7 +408,7 @@ export default function Trials({box,duelTarget,club,special,initial,initialMeet,
     {error&&tab!=='practice'&&tab!=='gym'&&<div className="sc-error" role="alert">{error.message}
       <button type="button" onClick={()=>ask(error.retry)}>Försök igen</button>
       {live&&<button type="button" onClick={leave}>Avsluta</button>}</div>}
-    {live&&round.finished&&busy&&<p role="status">Sparar din tid…</p>}
+    {live&&round.finished&&busy&&<p role="status">{round.simulating?'Simulerar loppet…':'Sparar din tid…'}</p>}
     {live&&!round.finished&&<Arena opponent={round.opponent} target={round.target} attempt={round.active} person={round.person} complete={complete} leave={leave}/>}
     {(round?.result||history)&&<Score cabinet={()=>{change(null);showCabinet(n=>n+1)}} special={special} goal={targetGoal} target={round?.target} {...{pool,event,history}} result={history||round.result} temporary={round?.temporary}
       person={round?.person||person} tour={tab==='tour'} rivals={round?.active?.tour?.rivals} opponent={round?.opponent}
@@ -464,7 +476,7 @@ export default function Trials({box,duelTarget,club,special,initial,initialMeet,
           <div className="pb-how"><span className="pb-eyebrow">{strokeName(stroke)} · {distance/pool===1?'En längd':distance/pool+' längder'}</span>
             <h3>{record.best?'Utmana ditt PB':'Sätt din första tid'}</h3>
             <p>{record.best?'På bana 5 simmar din skugga med dina bästa mellantider. ':''}
-              Tryck på grönt vid start{distance>pool?' och vid varje vändning':''}. Din avatar sköter resten.</p>
+              Tryck på grönt vid start{distance>pool?' och vid varje vändning':''} eller välj att simulera loppet i nästa steg.</p>
           </div>
         </div>}
         </>}
@@ -485,7 +497,7 @@ export default function Trials({box,duelTarget,club,special,initial,initialMeet,
         <button type="button" className="sc-primary pb-launch" disabled={busy||!!error} onClick={()=>start({...event,pool},null)}>
           {busy?'Förbereder loppet…':challenge?'Starta duell i 3D':record.best?'Kör testlopp mot mitt PB':'Kör testlopp i 3D'} <span>→</span>
         </button>
-        <p className="pb-disclaimer">{paid&&canTrain?'Energi dras i mål om du deltar.':'Gratis · Inga XP, Gainz eller mynt.'} Speltiderna hålls skilda från dina riktiga resultat.</p>
+        <p className="pb-disclaimer">{paid&&canTrain?'Energi dras i mål om du spelar eller simulerar.':'Gratis · Inga XP, Gainz eller mynt.'} Speltiderna hålls skilda från dina riktiga resultat.</p>
         </>}
       </div>}
       {tab==='records'&&book&&<div className="pb-index">

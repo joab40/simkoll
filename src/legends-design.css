@@ -43,10 +43,9 @@
   width:auto; height:94%; aspect-ratio:1; border-radius:50%; top:3%; background:#07325d; border:2px solid #73edff;
 }
 .sc-game .sc-dashboard .kit-open {
-  min-height:54px; padding-inline:18px; background:linear-gradient(105deg,#09547f,#0a3355);
-  font-size:18px; justify-content:start; border-color:#5ceeff;
+  min-height:54px; padding-inline:4px; background:linear-gradient(105deg,#09547f,#0a3355);
+  font-size:clamp(14px,1.56cqw,17px); justify-content:center; border-color:#5ceeff;
 }
-.kit-open span { margin-left:auto; font-size:14px; color:#80faff; }
 .sc-game .sc-stage .kit-view { z-index:1; }
 .sc-game .kit-fitting { position:relative; display:grid; justify-items:center; text-align:center; gap:6px; padding:10px; }
 .sc-game .kit-fitting canvas { height:clamp(115px,23cqw,208px); width:100%; filter:drop-shadow(0 3px 4px #0006); }
@@ -128,20 +127,44 @@
 .kit-editor .kit-prints button { display:flex; flex-direction:column; min-width:0 }
 .kit-editor .kit-prints span { font-size:clamp(10px,3.8cqi,12px); letter-spacing:-.02em }
 .kit-editor .kit-prints canvas { max-height:52px; object-fit:contain }
-.kit-editor .kit-tabs .kit-club-tab { grid-column:1/-1; color:#74f1ff }
+.kit-editor .kit-tabs .kit-club-tab { color:#74f1ff }
 .kit-editor .kit-tabs .kit-club-tab svg { width:18px; height:18px }
-.kit-club-intro { display:grid; gap:5px; line-height:1.35 }
-.kit-club-intro h4 { margin:0; color:white; font-size:17px }
+.kit-change {
+  display:flex; align-items:center; justify-content:space-between; gap:8px;
+  background:linear-gradient(112deg,#10547888,#09386588); border:1px solid #287294;
+  border-radius:12px; padding:10px;
+}
+.kit-change strong, .kit-change small { display:block; line-height:1.35 }
+.kit-change strong { font-size:15px; color:white }
+.kit-change small { font-size:12px }
+.kit-editor .leo-items .kit-change button:not(.leo-color) { flex-shrink:0; padding-inline:10px; color:#78ffef; border-color:#38d9d3; background:#043444 }
+.kit-editor .leo-items .kit-change button:disabled { opacity:1; border-color:transparent }
+.kit-change svg { width:17px; height:17px }
+@container kit (max-width:365px) {
+  .kit-change { padding:7px; }
+  .kit-change strong { font-size:13px }
+  .kit-change small { display:none }
+  .kit-editor .leo-items .kit-change button:not(.leo-color) { font-size:12px; padding-inline:6px; flex-shrink:1 }
+  .kit-editor .kit-tabs .kit-club-tab svg { display:none }
+}
 .kit-clothes { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px }
 .kit-editor .leo-items .kit-clothes button:not(.leo-color) {
   flex-direction:column; padding:8px 2px; font-size:clamp(11px,4cqi,13px); min-width:0;
 }
-.kit-clothes canvas { max-width:110px; width:100%; height:auto; filter:drop-shadow(0 4px 5px #0006) }
+.kit-editor .leo-field .kit-clothes :is(canvas,svg) {
+  width:100%; height:clamp(48px,15cqi,70px); object-fit:contain; filter:drop-shadow(0 3px 4px #0006);
+}
+.kit-editor .leo-field .kit-clothes button:first-child svg[viewBox="0 0 24 24"] { color:#6eefff; padding:10px; stroke-width:1.6 }
+.kit-clothes button { position:relative }
+.kit-clothes button[aria-pressed=true]::after {
+  content:'✓'; position:absolute; top:4px; right:4px; display:grid; place-items:center;
+  width:16px; height:16px; background:#67f5ff; border-radius:50%; color:#03213f; font:bold 12px/1 system-ui;
+}
 @container kit (max-width:245px) {
   .kit-editor .kit-prints span { font-size:9px }
   .kit-clothes { grid-template-columns:repeat(2,minmax(0,1fr)) }
 }
-.kit-editor .kit-club-cap canvas { width:68px; height:auto }
+.kit-editor .kit-club-cap canvas { width:52px; height:auto }
 .kit-editor .leo-items .kit-club-cap:not(.leo-color) { gap:12px; margin-top:5px }
 
 .kit-starters {display:grid;gap:12px;color:#bed7ed}

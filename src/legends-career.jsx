@@ -7,7 +7,7 @@ import { GoggleIcon } from './legends-goggle-icon.jsx'
 import { LookStudio } from './legends-salon.jsx'
 import { BodyControls } from './legends-appearance.jsx'
 import { needsMotionPreview } from './legends-graphics/leo/render.js'
-import { DesignPanel, StarterKits } from './legends-design.jsx'
+import { DesignPanel, Icon, StarterKits } from './legends-design.jsx'
 import { GameMotionControls, PortraitControls, Studio, StudioFigure } from './legends-studio-figures.jsx'
 import { product } from '../shared/legends-shop.js'
 import { changeSwimmer, collarGoggles, kitChoice, selectKit, wearable } from '../shared/legends-outfit.js'
@@ -219,11 +219,11 @@ function FavoritePicker({ model, change, locked, savedClass }) {
   </>
 }
 
-function Creator({ step, locked, savedClass, team, draft, setDraft, bag, onView, shopLink, demo }) {
+function Creator({ step, locked, savedClass, team, draft, setDraft, bag, onView, shopLink, demo, initialPart }) {
   const { model, nickname } = draft
   const change = next => {
     if(next.avatar!==model.avatar)onView('stage')
-    else if(needsMotionPreview(model,next))onView('motion')
+    else if(needsMotionPreview(model,next) && !(shopLink && model.suit!==next.suit))onView('motion')
     else if(next.size!==model.size)onView(view=>view==='face'?'stage':view)
     setDraft({ ...draft, model:next })
   }
@@ -263,7 +263,7 @@ function Creator({ step, locked, savedClass, team, draft, setDraft, bag, onView,
   </>
   if (step === 2 && !shopLink) return <StarterKits model={model} update={change} />
   if (step===1||step===2) return <>
-    <LookStudio model={model} change={change} onView={onView} mode={shopLink?'studio':draft.revision?'edit':'create'}
+    <LookStudio model={model} change={change} onView={onView} initialPart={initialPart} mode={shopLink?'studio':draft.revision?'edit':'create'}
       bases={shopLink && (apply=><>
         <div className="sc-bases" role="group" aria-label="Byt grundfigur">
           {avatarOrder.map(i=><button type="button" key={i} aria-pressed={model.avatar===i}
@@ -337,9 +337,14 @@ function HomeMenu({ player, go, edit, progress, headline,duelCount }) {
     </Athlete>
     <div className="sc-dashboard">
       <div className="sc-shortcuts">
-        <button className="kit-open" type="button" onClick={()=>edit('studio')}>
-          <SymbolIcon name="edit"/>Avatarstudio <span>Min stil →</span>
-        </button>
+        <div className="gear-links">
+          <button className="kit-open" type="button" onClick={()=>edit('studio')}>
+            <SymbolIcon name="edit"/>Avatarstudio
+          </button>
+          <button className="kit-open" type="button" onClick={()=>edit('clothes')}>
+            <Icon name="shirt"/>Byt kläder
+          </button>
+        </div>
         <div className="gear-links">
           <button type="button" className="tc-enter" aria-label="Träningscenter" onClick={()=>go('center')}>
             <SymbolIcon name="bolt"/> <b>Träna</b><strong>Träningscenter</strong>
@@ -506,9 +511,10 @@ export default function LegendsCareer({ accountId, initialDay, initialMeet, init
   function edit(gear=false, startStep=0) {
     const selected = team.members[team.avatar]
     setDraft(player ? {...player,goalCount:demo?demoGoals.count:progress.data?.goals?.count??player.goalCount} : {nickname:options.avatar[team.avatar],model:{...selected,fins:0}})
-    setStep(gear==='studio'?2:startStep)
+    const openStudio=gear==='studio'||gear==='clothes'
+    setStep(openStudio?2:startStep)
     setView(gear==='studio'||startStep===1?'look':'stage')
-    go(gear==='studio'?'studio':gear?'bag':'create')
+    go(openStudio?'studio':gear?'bag':'create',gear==='clothes'?{panel:'clothes'}:null)
   }
   function cancel() {
     if (!dirty || window.confirm('Avbryt utan att spara ändringarna?')) go(player ? 'home' : 'splash')
@@ -627,7 +633,7 @@ export default function LegendsCareer({ accountId, initialDay, initialMeet, init
           {!bag && !studio && <div className="sc-steps">{steps.map((label,i) => <i key={label} className={i<=step?'active':''} />)}</div>}
           <h2>{studio?'Avatarstudion 2.0':bag ? 'Simväskan' : steps[step]}</h2>
           <fieldset disabled={busy}>
-            <Creator savedClass={player?.model.raceClass} locked={player?.model.favoriteStroke} demo={demo} key={screen+step} step={step} team={team} draft={draft} setDraft={setDraft} bag={bag} onView={setView}
+            <Creator savedClass={player?.model.raceClass} locked={player?.model.favoriteStroke} demo={demo} key={screen+step} step={step} team={team} draft={draft} setDraft={setDraft} bag={bag} onView={setView} initialPart={studio?lesson?.panel:undefined}
               shopLink={studio && <button type="button" className="sc-quiet" onClick={()=>dirty?persist(null,'shop'):go('shop')}>
                 {dirty?'Spara och öppna Simbutiken':'Till Simbutiken'} →
               </button>}/>

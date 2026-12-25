@@ -20,7 +20,7 @@ export function clubRecords(people){
       const old=records[row.key]
       if(old&&old.total<row.total)continue
       const record=old?.total===row.total?old:{key:row.key,total:row.total,holders:[]}
-      record.holders.push({nickname:person.nickname,date:row.date,source:row.source})
+      record.holders.push({nickname:person.nickname,date:row.date,source:row.source,...(row.simulated&&{simulated:true})})
       records[row.key]=record
     }
   }

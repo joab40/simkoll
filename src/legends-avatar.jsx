@@ -236,7 +236,7 @@ function Wardrobe({ accountId, beta }) {
     const jammers = suit && wearsJammers(model)
     const colors = [0,1,6,3]
     const pattern = jammers ? 4 : 3
-    const selectedSuit = model.suit===0 && kitChoice(model,'pattern')===pattern ? colors.indexOf(kitChoice(model,'color')) : -1
+    const selectedSuit = kitChoice(model,'suit')===0 && kitChoice(model,'pattern')===pattern ? colors.indexOf(kitChoice(model,'color')) : -1
     const selected = suit ? selectedSuit : goggleOrder.indexOf(model[field])
     return <div className={'sl-field sl-rack sl-'+field} role="group" aria-label={label}>
       <div>{label}{!suit && <small>{options[field][model[field]]}</small>}</div>

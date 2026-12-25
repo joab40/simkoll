@@ -68,7 +68,7 @@ export async function coachPlayerCard(request,profileId,group,member,coachAccoun
     check(response.ok,'Kunde inte läsa delade personbästan.',503)
     const [shared]=await response.json()
     const tests=shared?.club_test_pb?Object.entries(shared.tests||{}).map(([key,{best}])=>
-      ({key,total:best.total,date:best.date,source:'Testlopp'})):[]
+      ({key,total:best.total,date:best.date,source:'Testlopp',...(best.simulated&&{simulated:true})})):[]
     return {card,tests:personalBests(tests)}
   }
   // Real-world activity can change the calculated balances independently

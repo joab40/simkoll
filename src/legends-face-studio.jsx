@@ -1,6 +1,6 @@
 import React, { useLayoutEffect, useRef, useState } from 'react'
 import { initial, options, presets } from '../shared/legends-player.js'
-import { Illustration, requestArtist } from './legends-illustration.jsx'
+import { Illustration, paintLook, requestArtist } from './legends-illustration.jsx'
 import { eyes } from './legends-graphics/materials.js'
 import { Icon, Shape } from './legends-graphics/face/icons.jsx'
 import { applyFace, playerFace, applyStyle, beginDraft, browColors, editDraft, faceValues, groups, limit, randomFace, sameFace, subjects } from './legends-graphics/face/model.js'
@@ -33,8 +33,8 @@ function FaceCanvas({avatar,gear,values,view,zoom,player}){
     const release=requestArtist(model,paint=>{
       // Preview and account avatars use exactly the same renderer. Keep
       // the original immutable and coalesce drag events into one redraw.
-      draw.current=(canvas,face)=>paint(canvas,applyFace(model,face),'face')
-      paint(before.current,model,'face')
+      draw.current=(canvas,face)=>paintLook(paint,canvas,applyFace(model,face),'face')
+      paintLook(paint,before.current,model,'face')
       draw.current(after.current,latest.current)
       setStatus('ready')
     },()=>setStatus('error'))

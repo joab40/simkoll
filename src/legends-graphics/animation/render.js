@@ -204,14 +204,16 @@ function coverLeo(c,cover) {
 export function animationArtist(paint,model) {
   const kit=kitFor(model)
   const profile=rigs[model.avatar]
+  // Only these three collars sample the original full-body illustration.
+  const needsChest=!kit.clubTop && ((model.avatar===1 && model.suit===2) ||
+    (model.avatar===3 && model.suit===3) || (model.avatar===4 && model.suit===0))
   const actor={model,kit,
     sleeves:kit.clubTop?{...model,suit:kit.clubTop==='tee'?2:3}:null,
     palette:materials(model),print:kit.clubTop?null:shirtPrint(kit),dots:screen()}
   let source
   return (canvas,{id,time,build,zoom=0,rig=false,reference=false,cover,thumbnail=false,view,lineup=false,growth,resting=false,mood})=>{
-    // A club portrait only needs the illustrated head and the drawn collar.
     // Avoid allocating two full-size body canvases for every roster thumbnail.
-    if(!actor.texture && !(kit.clubTop && zoom===2)){
+    if(!actor.texture && (zoom!==2 || needsChest)){
       const texture=document.createElement('canvas')
       texture.width=1024
       texture.height=1540

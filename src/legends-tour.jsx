@@ -28,7 +28,7 @@ function Finishes({rows}){
   if(!rows.length)return null
   return <div className="tour-results">
     {rows.map(r=><div key={eventCode(r)}>
-      <b>{r.place}.</b><span>{eventLabel(r)}</span><strong>{kmTime(r.total)}</strong>
+      <b>{r.place}.</b><span>{eventLabel(r)}{r.simulated&&' · Simulerat'}</span><strong>{kmTime(r.total)}</strong>
     </div>)}
   </div>
 }
@@ -212,7 +212,7 @@ function Calendar({ledger,energy,start,busy,player,tour,test,request,initialMeet
               <p>Enligt listan · {scopeText[meet.scope]} · {statusText[meet.status]} · {meet.ages}.</p>
               <p>Grenarna, hallen och motståndet är skapade för spelet. Vi uppskattar nivån från tävlingens namn, typ och målgrupp. Alla nivåer är öppna.</p>
               {meet.assumed&&<p>Bassänglängden saknas i listan. Spelet använder {meet.pool} m.</p>}
-              <p>Varje gren kan simmas en gång här. Energi dras i mål när du har tryckt vid start eller vändning. Veckans första {week.limit} sådana lopp ger Gainz och XP. Därefter kostar det inget. Guld, silver och brons ger upp till {phase.rules.prizes[meet.level-1].join(', ').replace(/, (\d+)$/,' respektive $1')} spelmynt. Första tid eller nytt PB kan ge bonus en gång per vecka, gren och bassäng. Passerar du flera rekordlinjer ger den högsta nivån bonus. Du kan få högst {config.weeklyCoins} prismynt per vecka, måndag till söndag. Resan är gratis. Du kan stå över utan att förlora något.</p>
+              <p>Varje gren kan simmas en gång här. Energi dras i mål när du simulerar loppet eller trycker vid start eller vändning. Veckans första {week.limit} sådana lopp ger Gainz och XP. Därefter kostar det inget. Guld, silver och brons ger upp till {phase.rules.prizes[meet.level-1].join(', ').replace(/, (\d+)$/,' respektive $1')} spelmynt. Första tid eller nytt PB kan ge bonus en gång per vecka, gren och bassäng. Passerar du flera rekordlinjer ger den högsta nivån bonus. Du kan få högst {config.weeklyCoins} prismynt per vecka, måndag till söndag. Resan är gratis. Du kan stå över utan att förlora något.</p>
             </details>
           </div>
         </article>:<div className="pb-empty"><h3>Ingen träff</h3><button type="button" onClick={()=>{search('');filter(0);changeMonth(-1)}}>Visa alla tävlingar</button></div>}

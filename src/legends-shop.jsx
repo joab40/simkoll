@@ -149,7 +149,7 @@ export default function Shop({initial,center,send,pending,train,player,openStudi
       <div className="gear-display" data-purchased={receipt?.price!=null}>
         <div className="gear-spot">
           {preview && fitting ? <div className="kit-fitting">
-            <Illustration model={preview} view={['swim','cap'].includes(item.icon)?'face':item.icon==='fins'?'stage':'torso'}/>
+            <Illustration model={preview} view={['swim','cap'].includes(item.icon)?'face':['fins','suit'].includes(item.icon)?'stage':'torso'}/>
           </div>:cap?<Cap id={selectedPrint} className="gear-art gear-cap"/>:<GearArt item={item}/>}
           {preview&&<button type="button" className="gear-try" aria-pressed={fitting} disabled={pending}
             onClick={()=>setFitting(!fitting)}>{fitting?'Visa produkt':'Prova på '+player.nickname}</button>}

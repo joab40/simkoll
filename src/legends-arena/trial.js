@@ -1,5 +1,5 @@
 import { initial,presets } from '../../shared/legends-player.js'
-import { meetById } from '../../shared/legends-tour.js'
+import { meetById, tourEntry } from '../../shared/legends-tour.js'
 import { raceFromHeat } from './race.js'
 import { trialIntro, trialScore } from '../../shared/legends-trials.js'
 
@@ -14,6 +14,26 @@ export function trialHeat(event,pool,person,score,ghost,opponent){
   if(ghost)lanes.push({...lane(ghost,5,{...person,nickname:'Mitt PB'}),ghost:true})
   const meet=meetById(score.meetId)
   return {lanes,pool,event,laneCount:8,round:meet?'Final':score.km?'KM':'Testlopp',trial:true,...(meet&&{venue:meet.venue})}
+}
+
+function finalHeat(heat,tour,techniques){
+  heat.round='Final'
+  heat.venue=tour.venue
+  heat.techniques=techniques
+  tour.rivals.forEach(({avatar,nickname,...score},i)=>{
+    const model={...initial,...presets[avatar],cap:[3,4,12][i],goggles:i+1,position:1}
+    heat.lanes.push({...score,lane:[3,5,6][i],swimmers:[{nickname,model}]})
+  })
+  return heat
+}
+
+// Tour opponents are fixed per event. Use the saved swimmer clock and
+// keep the PB as a guide, freeing lane five for the actual finalist.
+export function trialReplayHeat(event,pool,person,row,pb){
+  const heat=trialHeat(event,pool,person,row,pb)
+  if(!row.simulated||!meetById(row.meetId))return heat
+  if(pb)heat.personal=heat.lanes.pop()
+  return finalHeat(heat,tourEntry(row.meetId,event,pool),row.techniques)
 }
 
 // Times in the 3D player are seconds, unlike the results in hundredths.
@@ -32,7 +52,7 @@ export function trialClip(item,row,ghost,pool){
   const chapters=[[from,turn?'Inför väggen':'På plats'],[at,turn?'Väggen':'Signal']]
   const taps=[row.moves?.[index],ghost?.moves?.[index]]
   for(const [i,tap] of taps.entries()){
-    if(tap!=null)chapters.push([at+tap/1000,i?'PB-tryck':'Ditt tryck'])
+    if(tap!=null)chapters.push([at+tap/1000,i?ghost.simulated?'PB-tajming':'PB-tryck':row.simulated?'Avatarens tajming':'Ditt tryck'])
   }
   if(!turn)chapters.push([row.reactions[0]/100,'Fötterna släpper'])
   chapters.push([at+(turn?1.1:2.1),turn?'Frånskjut':'Glid'])
@@ -49,15 +69,9 @@ export function trialRace(attempt,person,opponent){
   let score=trialScore(attempt,moves)
   const heat=trialHeat(event,pool,person,{...score,techniques:attempt.techniques},tour?null:ghost,tour?null:opponent)
   if(tour){
-    heat.round='Final'
-    heat.venue=tour.venue
-    heat.techniques=attempt.techniques
-    tour.rivals.forEach(({avatar,nickname,...score},i)=>{
-      const model={...initial,...presets[avatar],cap:[3,4,12][i],goggles:i+1,position:1}
-      heat.lanes.push({...score,lane:[3,5,6][i],swimmers:[{nickname,model}]})
-    })
+    finalHeat(heat,tour,attempt.techniques)
+    heat.lanes[0].best=ghost?.total
   }
-  if(tour)heat.lanes[0].best=ghost?.total
   const {lanes}=heat
   const race=raceFromHeat(heat)
   const me=race.swimmers.find(p=>p.lane===4)

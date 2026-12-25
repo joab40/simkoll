@@ -9,7 +9,7 @@ import { beginTrial,combinedMeets,finishTrial,recordsFor,withSwim } from '../sha
 import { careerProgress } from '../src/legends-graphics/development.js'
 import { fitTrialHistory } from '../server/legends-trials.js'
 import { raceFromHeat } from '../src/legends-arena/race.js'
-import { trialHeat, trialRace } from '../src/legends-arena/trial.js'
+import { trialHeat, trialRace, trialReplayHeat } from '../src/legends-arena/trial.js'
 import { rewardReceipt,rewardChanges } from '../src/legends-home.js'
 
 test('the game programme keeps the active swimming events and handles gaps explicitly',()=>{
@@ -60,6 +60,30 @@ test('the player stays on lane four even with a PB, opponents and changed wall t
     assert.throws(()=>begin({ledger:state.ledger}),{status:409})
     assert.throws(()=>begin({ledger:{[meet.id]:[{}, {}, {}]}}),{status:409})
   }
+})
+
+test('a simulated final awards the same prizes as matching inputs and replays all four swimmers from career history',()=>{
+  const meet=tourMeets.find(m=>m.id==='v27-005')
+  const event=programme(meet).find(e=>e.stroke==='backstroke'&&e.distance===50)
+  const {plans}=planTour({}, {meetId:meet.id,events:[eventCode(event)]},meet.start,defaultTour)
+  const person={model:initial,nickname:'Johan'}
+  const active=beginTrial({...event,meetId:meet.id,pool:meet.pool},initial,careerProgress(),
+    {plans,tour:{today:meet.start,config:defaultTour}},'final',0)
+  const done=body=>finishTrial({active,plans},{id:active.id,...body},body.simulate?0:60000,meet.start,20)
+  const state=done({simulate:true})
+  const {award,moves}=state.last.result
+  assert.deepEqual(award,{...done({moves}).last.result.award,simulated:true})
+  assert.equal(award.energy,5)
+  assert.ok(award.xp>0&&award.gainz>0)
+  assert.throws(()=>done({moves:Array(2).fill(0),simulate:true}),/egna tryck/)
+  const [history]=careerRows(state.ledger,state.tourLog)
+  assert.equal(history.swim.simulated,true)
+  const row={...history.swim,meetId:meet.id}
+  const race=raceFromHeat(trialReplayHeat(history.award,meet.pool,person,row,active.base))
+  assert.equal(race.personal.total,active.base.total)
+  assert.equal(race.swimmers.find(p=>p.lane===4).total,award.total)
+  assert.deepEqual(race.swimmers.filter(p=>p.lane!==4).map(p=>p.times),active.tour.rivals.map(r=>r.times))
+  assert.equal(award.place,race.sorted.findIndex(p=>p.total===award.total)+1)
 })
 
 test('tour prizes stay separate from coach gifts and skill progress also counts for fourth place',()=>{

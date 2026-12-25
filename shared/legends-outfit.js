@@ -32,8 +32,12 @@ export function designFor(model) {
 // The original kit shortcuts must never discard custom straps or patterns.
 export function selectKit(model,changes) {
   const next={...model,...changes}
+  if('suit' in changes && next.design?.clubTop){
+    next.design={...next.design}
+    delete next.design.clubTop
+  }
   if(!('color' in changes || 'pattern' in changes))return next
-  const design={...designFor(model)}
+  const design={...designFor(next)}
   if('color' in changes){
     const [shirt,shorts,trim]=colors[changes.color]
     Object.assign(design,{shirt,shorts,trim})
@@ -43,6 +47,7 @@ export function selectKit(model,changes) {
 }
 export function kitChoice(model,field) {
   if(field==='size')return model.size??defaultSize
+  if(field==='suit' && model.design?.clubTop)return -1
   if(!model.design)return model[field]
   const {shirt,shorts,trim,print}=model.design
   if(field==='pattern')return legacyPrints.indexOf(print)
@@ -53,12 +58,26 @@ export function kitChoice(model,field) {
 // Try a different base without losing the kit, personal bests or saved looks.
 export function changeSwimmer(model,avatar) {
   if(model.avatar===avatar)return model
-  const {skin,eyes,hair,hairColor,build,suit}=presets[avatar]
-  return {...model,avatar,skin,eyes,hair,hairColor,build,suit,...personalDetails(model),design:designFor(model)}
+  const {skin,eyes,hair,hairColor,build}=presets[avatar]
+  return {...model,avatar,skin,eyes,hair,hairColor,build,...personalDetails(model),design:designFor(model)}
 }
-// The resting position of the goggles follows the outermost garment.
+// Older looks can have both a club top and the original shirt in suit.
+// Read them as a single choice. Only swimming cuts 0 and 1 belong underneath.
+export function deckTop(model) {
+  return model.design?.clubTop ?? (model.suit===3?'jacket':model.suit===2?'shirt':'swim')
+}
+export function wearTop(model,top) {
+  if(top==='jacket'||top==='shirt')return selectKit(model,{suit:top==='jacket'?3:2})
+  if(top==='swim')return selectKit(model,{suit:model.suit===1?1:0})
+  return customize(model,{clubTop:top})
+}
+export function swimwearOnly(model) {
+  const next=wearTop(model,'swim')
+  return next.design?.clubBottom?customize(next,{clubBottom:null}):next
+}
 export function collarGoggles(model) {
-  return model.design?.clubTop ? model.design.clubTop==='zip' : model.suit===3
+  const top=deckTop(model)
+  return top==='zip'||top==='jacket'
 }
 export function kitFor(model) {
   const {print,dial,...design}=designFor(model)
@@ -69,7 +88,8 @@ export function customize(model,patch) {
   const {pattern,watch,cap,goggles,position,...colors}=kit
   if(!colors.clubTop)delete colors.clubTop
   if(!colors.clubBottom)delete colors.clubBottom
-  return {...model,cap,goggles,position,watch:watch?1:0,
+  const changingTop='clubTop' in patch && (patch.clubTop || model.design?.clubTop)
+  return {...model,...(changingTop && model.suit>=2 && {suit:0}),cap,goggles,position,watch:watch?1:0,
     design:{...colors,print:pattern,dial:watch||designFor(model).dial}}
 }
 
@@ -91,7 +111,7 @@ export function wearProduct(model,item,capPrint) {
     case 'swim': return {...model,goggles:choice,position:tier===4?0:1}
     case 'cap': return {...model,cap:shopCapPrints.includes(capPrint)?capPrint:choice}
     case 'fins': return {...model,fins:1,finColor:choice}
-    case 'suit': return customize(model,{shirt:raceColors[tier],shorts:raceColors[tier],pattern:choice,trim:item.color})
+    case 'suit': return customize(swimwearOnly(model),{shirt:raceColors[tier],shorts:raceColors[tier],pattern:choice,trim:item.color})
     case 'watch': return customize(model,{watch:choice,strap:item.color})
     case 'band':
     case 'wraps': return customize(model,{band:choice,cuff:item.color})

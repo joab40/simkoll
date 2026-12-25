@@ -1,4 +1,5 @@
 import { expressiveModel } from './legends-graphics/expression.js'
+import { presets } from '../shared/legends-player.js'
 import React, { useLayoutEffect, useRef } from 'react'
 import { customProportions } from './legends-graphics/proportions.js'
 import { animationArtist } from './legends-graphics/animation/render.js'
@@ -58,6 +59,15 @@ export function gamePortrait(model,swimming,ready){
   },()=>{})
 }
 
+// The cover art includes Ren's jacket and Leo's tee, even in a face crop.
+export function paintLook(paint,canvas,model,view){
+  const newTop=model.design?.clubTop || model.suit!==presets[model.avatar].suit
+  const layered=newTop||model.design?.clubBottom||customProportions(model)
+  if((view==='face' && newTop) || (layered && ['stage','team','torso'].includes(view))){
+    animationArtist(paint,model)(canvas,{id:'idle',time:0,view,zoom:view==='face'?2:view==='torso'?1:0})
+  }else paint(canvas,model,view)
+}
+
 const sizes={stage:[768,1155],team:[400,987],face:[300,300],torso:[437,525],garment:[220,220]}
 export function Illustration({model,view='stage'}) {
   const ref=useRef(null)
@@ -69,11 +79,7 @@ export function Illustration({model,view='stage'}) {
         canvas.width=width
         canvas.height=height
       }
-      const clubTop=model.design?.clubTop
-      const layered=clubTop||model.design?.clubBottom||(model.suit===3 && model.avatar!==3)||customProportions(model)
-      if((view==='face' && clubTop) || (layered && ['stage','team','torso'].includes(view))){
-        animationArtist(paint,model)(canvas,{id:'idle',time:0,view,zoom:view==='face'?2:view==='torso'?1:0})
-      }else paint(canvas,model,view)
+      paintLook(paint,canvas,model,view)
       canvas.dataset.art='cover'
     },()=>{
       paintSwimmer(canvas,model,view==='face'?[29,3,54,53]:undefined)

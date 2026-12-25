@@ -376,7 +376,7 @@ function Player({race,heat,source,monitor,initialLane='tv',onFollow,autoplay=fal
       <BroadcastControls broadcast={broadcast}/>
       {!analyzing&&<>
       <div className="ar-caption">{race.partial?'Endast synliga banor visas · ':''}
-        {clip?.kind==='turn'&&swimmers.length===2?'Synkade vid väggen'+(showTaps?' · Välj ett tryck för att pausa där':''):
+        {clip?.kind==='turn'&&swimmers.length===2?'Synkade vid väggen'+(showTaps?' · Välj en tidpunkt för att pausa där':''):
           race.relay?focused?'Växlingarna följer '+follow.name:'Välj ett lag för att följa alla fyra simmarna':'Välj en simmare för att följa banan'}</div>
       <Lanes {...{race,camera,switchTo}} time={poster&&!race.relay?intro:time}/></>}
     </div>}

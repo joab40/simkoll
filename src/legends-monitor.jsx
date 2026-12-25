@@ -161,7 +161,7 @@ function Player({person,entry,name,inspect,grant}){
     <details><summary>Personbästa · {results.length} grenar</summary>
       {!results.length&&<p>Inga delade tider ännu.</p>}
       {results.map(r=><div className="lm-time" key={r.key}>
-        <span>{eventLabel(eventsByKey[r.key])} · {eventsByKey[r.key].pool} m<small>{r.source} · {r.date}</small></span>
+        <span>{eventLabel(eventsByKey[r.key])} · {eventsByKey[r.key].pool} m<small>{r.source} · {r.date}{r.simulated&&' · Simulerat'}</small></span>
         <b>{kmTime(r.total)}</b></div>)}
     </details>
   </article>

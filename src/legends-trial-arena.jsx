@@ -133,6 +133,9 @@ export default function TrialArena({attempt,person,complete,leave,target,opponen
     tell({until:t+1.6,text:!hit.index?'Reaktion · '+hundredths(me.reactions[0])+' s':
       diff<100?'Perfekt vändning!':diff+' ms '+(hit.offset<0?'före väggen':'efter väggen')})
   }
+  const beforeStart=!running&&time===opening
+  const terms=attempt.tour?.terms
+  const energy=attempt.price?.energy??(terms?.limited?0:terms?.fee?.energy)
   const cue=game.cue(time)
   const elapsed=Math.max(0,Math.min(time,me.finish))
   const previous=cue.index<0?game.moves.length-1:cue.index-1
@@ -196,9 +199,23 @@ export default function TrialArena({attempt,person,complete,leave,target,opponen
         onClick={()=>{focusControl.current=true;tell(null);run(true)}}>{!ready?'Laddar…':time===opening?'Jag är redo':'Fortsätt'}</button>:
         <button type="button" key="tap" ref={control} className="pb-hit" data-go={cue.ready} onPointerDown={e=>{if(e.isPrimary&&e.button===0)tap()}}
           onClick={e=>{if(e.detail===0)tap()}}>{time>=me.finish?'I mål':cue.ready?cue.word:time<0?'Vänta på start':cue.index>0?'Vänta på vändning':'Simma i mål'}</button>}
+      {beforeStart&&<button type="button" className="pb-simulate" onClick={()=>{
+        if(finished.current)return
+        finished.current=true
+        complete({simulate:true})
+      }}>
+        <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true">
+          <path d="M3 5v14l9-7zM13 5v14l9-7z" fill="currentColor" stroke="currentColor" strokeLinejoin="round"/>
+        </svg>
+        Simulera lopp
+      </button>}
       {running&&<button type="button" onClick={()=>run(false)}>Paus</button>}
       {!simple&&<button type="button" onClick={()=>choose(camera==='tv'?'wide':'tv')}>{camera==='tv'?'Översikt':'TV-vy'}</button>}
     </div>
-    <p>{simple&&'3D är inte tillgängligt. Du kör i banvyn. '}Tryck när knappen blir grön vid start{me.times.length>1?' och vid varje vändning':''}. Avataren simmar själv mellan signalerna.</p>
+    <p>{simple&&'3D är inte tillgängligt. Du kör i banvyn. '}
+      {beforeStart?<><b>{energy?energy+' energi':'Gratis'} oavsett val.</b> Simulera för att få tiden direkt och se reprisen efteråt.
+        {' '}Bara du kan tajma {me.times.length>1?'starten och vändningarna':'starten'} perfekt.</>:
+        <>Tryck när knappen blir grön vid start{me.times.length>1?' och vid varje vändning':''}. Avataren simmar själv mellan signalerna.</>}
+    </p>
   </section>
 }

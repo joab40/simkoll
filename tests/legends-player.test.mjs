@@ -555,6 +555,26 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
       rows.set(a,old)
     }
   })
+  await t.test('simulated training charges once on immediate finish and replaying the response cannot earn more',async()=>{
+    const old=structuredClone(rows.get(a))
+    try{
+      rows.get(a).training_state.reserve={shared:20}
+      const before=(await call({action:'center'})).data.center
+      const {active,revision}=(await call({action:'trial-start',price:{energy:5,gainz:5},avatarRevision:old.revision,
+        stroke:'backstroke',distance:50,pool:25,revision:old.trial_revision})).data
+      const finish={action:'trial-finish',revision,id:active.id,simulate:true}
+      assert.equal((await call({...finish,moves:[120,0]})).code,400)
+      const saved=await call(finish)
+      assert.equal(saved.code,200)
+      assert.ok(saved.data.result.simulated)
+      assert.equal(saved.data.center.energy,before.energy-5)
+      assert.equal(saved.data.center.special.backstroke.timing,5)
+      assert.deepEqual((await call(finish)).data.result,saved.data.result)
+      const {book}=(await call({action:'trial-open'})).data
+      assert.deepEqual(book.tests[active.key].recent[0],saved.data.result)
+      assert.equal(rows.get(a).training_revision,old.training_revision+1)
+    }finally{rows.set(a,old)}
+  })
   await t.test('optional trial and solo training apply the agreed price once with their results',async()=>{
     const old=structuredClone(rows.get(a))
     try{
@@ -844,6 +864,8 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
     row.trial_state.tests={'25-100-medley':{best:{total:6400,date:'2027-01-18',moves:[189,90,20,88]},recent:[]}}
     const shared=await card(null,assistant,{pb:'true'})
     assert.deepEqual(shared.data.tests,[{key:'25-100-medley',total:6400,date:'2027-01-18',source:'Testlopp'}])
+    row.trial_state.tests['25-100-medley'].best.simulated=true
+    assert.deepEqual((await card(null,assistant,{pb:'true'})).data.tests,[{...shared.data.tests[0],simulated:true}])
     Object.assign(row,structuredClone(original))
     delete row.club_test_pb
     const opened=await card(null,assistant)

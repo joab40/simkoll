@@ -108,7 +108,7 @@ export default function RecordBook({selection,select,book,player,save,locked,cha
   const classResult=byClass?.find(row=>row.key===code)
   const game=classResult||club?.records?.find(row=>row.key===code)
   const gameRows=event.relay?[]:[
-    {id:'PB',label:'Avatarens PB',holder:player.nickname,color:'#4dffa1',total:best?.total,date:best?.date,source:'Swim Legends'},
+    {id:'PB',label:'Avatarens PB',holder:player.nickname,color:'#4dffa1',total:best?.total,date:best?.date,source:best?.simulated?'Swim Legends · Simulerat':'Swim Legends'},
     ...(game?[{id:'SPEL',label:classResult?'Spelrekord · '+category+' '+age:'Spelrekord',color:'#67b4ff',total:game.total,holder:game.holders.map(h=>h.nickname).join(' · '),
       date:game.holders[0]?.date,source:club.recordsFrom?'Swim Legends':'Swim Legends · Preliminär tid'}]:[]),
   ]

@@ -50,7 +50,7 @@ export function RecordList({records,classRecords,recordsFrom,practice}){
     {!visible.length&&<p className="lc-note">Inga rekord här ännu. Klubbens första målgång i en gren sätter rekordet.</p>}
     {visible.map(({key,total,holders})=><div className="cr-row" key={key}>
       <b>{eventLabel(eventsByKey[key])}</b>
-      <div>{holders.map((r,i)=><div key={i}>{r.nickname}<small>{r.source} · {r.date}</small></div>)}</div>
+      <div>{holders.map((r,i)=><div key={i}>{r.nickname}<small>{r.source} · {r.date}{r.simulated&&' · Simulerat'}</small></div>)}</div>
       <strong>{kmTime(total)}</strong>
     </div>)}
   </section>

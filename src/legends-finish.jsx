@@ -67,7 +67,7 @@ export default function Finish({result,previous,person,event,pool,duelWin}){
       <i key={i} style={{left:(i*37%100)+'%',animationDelay:(i*7%13)/13+'s'}}/>)}</div>}
     {celebrate&&<Winner {...{person,motion}}/>}
     <div className="tw-mark" role="status">
-      <span>{meet?.name||'Testlopp'} · {pool} m bassäng</span>
+      <span>{result.simulated&&'Simulerat · '}{meet?.name||'Testlopp'} · {pool} m bassäng</span>
       <h2>{title}</h2>
       <b>{eventLabel(event)}</b>
       <strong>{kmTime(total)}</strong>

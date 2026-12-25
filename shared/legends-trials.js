@@ -87,7 +87,7 @@ const version=row=>row.techniqueRevision?{techniqueRevision:row.techniqueRevisio
 function reference(row){
   if(!row)return null
   const {times,total,reactions,date,km,moves}=row
-  return {...version(row),...(row.efforts&&{efforts:row.efforts}),times,total,reactions,date,...(km&&{km}),...(row.meetId&&{meetId:row.meetId}),...(moves&&{moves})}
+  return {...version(row),...(row.simulated&&{simulated:true}),...(row.efforts&&{efforts:row.efforts}),times,total,reactions,date,...(km&&{km}),...(row.meetId&&{meetId:row.meetId}),...(moves&&{moves})}
 }
 
 export function beginTrial(input,model,progress,book,id,now){
@@ -126,12 +126,30 @@ export function trialScore({base},moves){
   return {...(base.efforts&&{efforts:base.efforts}),times,total:times.reduce((a,b)=>a+b,0),reactions:[base.reactions[0]+times[0]-base.times[0]]}
 }
 
+// Skill, strategy and fatigue are already in the saved pace. Only vary the
+// timing here. Seed from the issued attempt so retries use the same inputs.
+function simulatedMoves({id,base}){
+  let seed=0
+  for(const c of id)seed=(Math.imul(seed,31)+c.charCodeAt(0))>>>0
+  return base.times.map((_,i)=>{
+    seed=(Math.imul(seed,1664525)+1013904223)>>>0
+    const roll=seed/4294967296
+    if(!i)return Math.round(200+50*roll) // Perfect starts require 120 ms.
+    // Alternate early/late errors outside the perfect window (<100 ms).
+    return (roll<.5?-1:1)*Math.round(110+70*Math.abs(2*roll-1))
+  })
+}
+
 export function finishTrial(state,body,now,date,available){
   const attempt=state.active
   check(attempt&&attempt.id===body.id,'Testloppet är inte längre aktivt. Hämta dina tider igen.',409)
-  const score=trialScore(attempt,body.moves)
-  check(now-attempt.started>=score.total*10+trialIntro*1000-150,'Loppet är inte klart.')
-  const result={...score,...version(attempt),date:attempt.tour?.terms?.date??date,id:attempt.id,moves:[...body.moves],ghost:reference(attempt.ghost)}
+  const simulated=body.simulate===true
+  check(!simulated||body.moves===undefined,'Ett simulerat lopp kan inte ha egna tryck.')
+  const moves=simulated?simulatedMoves(attempt):body.moves
+  const score=trialScore(attempt,moves)
+  check(now-attempt.started>=(simulated?0:score.total*10+trialIntro*1000-150),'Loppet är inte klart.')
+  const result={...score,...version(attempt),date:attempt.tour?.terms?.date??date,id:attempt.id,
+    moves:[...moves],...(simulated&&{simulated:true}),ghost:reference(attempt.ghost)}
   const {active,tests={},ledger,tourBook,...rest}=state
   const last={id:attempt.id,result}
   if(!attempt.tour)return {...rest,tests:withSwim(tests,attempt.key,result),last,...(ledger&&{ledger,tourBook})}
@@ -140,8 +158,8 @@ export function finishTrial(state,body,now,date,available){
   check(terms&&now-active.started<=7200000,'Starten har gått ut. Öppna kalendern igen.',409)
   const placed=tourResult(attempt.tour,attempt.event,score.total)
   // Older races already in the water retain the offer they started with.
-  const earned=terms.fee?competitionAward(placed,terms,attempt.ghost,body.moves.some(n=>n!==null),available):placed
-  const award={...(attempt.raceClass&&{raceClass:attempt.raceClass}),...earned,played:terms.date}
+  const earned=terms.fee?competitionAward(placed,terms,attempt.ghost,moves.some(n=>n!==null),available):placed
+  const award={...(attempt.raceClass&&{raceClass:attempt.raceClass}),...earned,played:terms.date,...(simulated&&{simulated:true})}
   Object.assign(result,{km:true,meetId,award})
   const log=tourLog(state)
   log[raceId(meetId,award)]={...logSwim(result),date:terms.date,planned:terms.planned}

@@ -384,6 +384,10 @@ test('club records use the official start date across eligible groups, without o
   assert.equal(coach.records[0].holders[0].nickname,'Avatar 1')
   assert.equal(coach.people.length,2)
   assert.equal(coach.people[0].results[0].total,2790)
+  rows[1].ledger['v27-013'][0].simulated=true
+  const updated=await legendsClub({...options,body:{action:'club-monitor'}})
+  assert.equal(updated.records[0].holders[0].simulated,true)
+  assert.equal(updated.people[1].results[0].simulated,true)
   const preview=await legendsClub({...options,studio:null,body:{action:'club-monitor'}})
   assert.equal(preview.records[0].total,2790)
   assert.equal(preview.records.length,3)

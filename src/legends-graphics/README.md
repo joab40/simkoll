@@ -149,7 +149,11 @@ och Lockigt på Leo, med och utan mössa, i helfigur och i rörelse.
 `relayTeam` ger den valda spelaren första sträckan och väljer tre andra
 simmare. Lagkappen har alltid fyra sträckor.
 
-Klubbkläderna läggs ovanpå den sparade simdräkten vid bassängkanten.
+Vid bassängkanten väljer spelaren en överdel och en underdel var för sig.
+`deckTop` läser även äldre stilar med både klubbtröja och standardplagg.
+`wearTop` byter hela överdelen. `swimwearOnly` tar också av klubbshortsen.
+När överdelen avviker från grundfigurens original används den ledade
+figuren även i stillbilder, så att originalplagget inte syns i porträttet.
 `animation/club-wear.js` ritar både klädvalen och plaggen på figuren.
 `design.clubTop` och `design.clubBottom` utelämnas när plagget tas av.
 Klubbmössan behåller id 14. `club-crest.js` delar märket mellan plaggen

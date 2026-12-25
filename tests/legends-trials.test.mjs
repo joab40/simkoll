@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { initial,presets } from '../shared/legends-player.js'
 import { beginTrial,competitionBook,finishTrial,recordsFor,trialEvents,trialKey,trialScore,withSwim } from '../shared/legends-trials.js'
 import { careerProgress } from '../src/legends-graphics/development.js'
-import { trialRace } from '../src/legends-arena/trial.js'
+import { trialRace,trialReplayHeat } from '../src/legends-arena/trial.js'
 import { raceFromHeat } from '../src/legends-arena/race.js'
 import { referenceLines } from '../src/legends-arena/records.js'
 import { laneTrack } from '../src/legends-arena/telemetry.js'
@@ -40,6 +40,32 @@ test('all five avatars can compete in all 35 individual events in the appropriat
   }
   for(const bad of [{pool:75},{distance:51},{stroke:'other'},{relay:true},{stroke:'medley',pool:50,distance:100}]){
     assert.throws(()=>start({...event,...bad}),{status:400})
+  }
+})
+
+test('instant races use the issued pace and can never match perfect manual inputs in any event',()=>{
+  for(const pool of [25,50])for(const e of trialEvents(pool)){
+    const active=start({...e,pool})
+    const done=body=>finishTrial({active},{id:active.id,...body},active.started,date)
+    const perfect=active.base.times.map((_,i)=>i?0:120)
+    assert.throws(()=>done({moves:perfect}),/inte klart/)
+    assert.throws(()=>done({simulate:true,moves:perfect}),/egna tryck/)
+    const state=done({simulate:true,total:1})
+    const row=state.last.result
+    assert.equal(row.simulated,true)
+    assert.deepEqual(done({simulate:true}),state)
+    assert.equal(row.moves.length,e.distance/pool)
+    assert.ok(row.moves[0]>=200&&row.moves[0]<=250)
+    assert.ok(row.moves.slice(1).every(n=>Math.abs(n)>=110&&Math.abs(n)<=180))
+    const ideal=trialScore(active,perfect)
+    assert.ok(row.times.every((time,i)=>time>ideal.times[i]))
+    assert.equal(row.total,trialScore(active,row.moves).total)
+    assert.equal(state.tests[active.key].best,row)
+    const next=start({...e,pool},state)
+    assert.ok(next.ghost.simulated)
+    const replay=raceFromHeat(trialReplayHeat(e,pool,person,row,null))
+    assert.deepEqual(replay.swimmers[0].times,row.times)
+    assert.equal(replay.swimmers[0].reaction,row.reactions[0]/100)
   }
 })
 

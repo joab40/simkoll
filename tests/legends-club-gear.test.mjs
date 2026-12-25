@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { capPrints, shopCapPrints, initial, options, presets, saveOutfit, validPlayerModel, wearOutfit } from '../shared/legends-player.js'
-import { changeSwimmer, collarGoggles, customize, designFor, kitFor, wearProduct } from '../shared/legends-outfit.js'
+import { changeSwimmer, collarGoggles, customize, deckTop, designFor, kitChoice, kitFor, selectKit, swimwearOnly, wearProduct, wearTop } from '../shared/legends-outfit.js'
 import { product } from '../shared/legends-shop.js'
 import { capColor, capOrder } from '../src/legends-graphics/caps.js'
 
@@ -38,6 +38,52 @@ test('All five swimmers can mix and restore free deck clothing without replacing
       assert.deepEqual(designFor(switched),designFor(saved))
     }
   }
+})
+
+test('Deck tops replace each other on all five swimmers and can be removed independently',()=>{
+  for(const preset of presets){
+    const base=customize({...initial,...preset,favoriteStroke:'breaststroke'},{cap:14,goggles:4,position:1,watch:2,clubBottom:'loose'})
+    assert.equal(deckTop(base),['swim','shirt','swim','jacket','swim'][preset.avatar])
+    let look=base
+    for(const choice of ['swim','shirt','hood','jacket','tee','zip','swim']){
+      look=wearTop(look,choice)
+      assert.equal(deckTop(look),choice)
+      assert.equal(look.suit,choice==='shirt'?2:choice==='jacket'?3:0)
+      assert.equal(collarGoggles(look),choice==='jacket'||choice==='zip')
+      assert.equal(look.design.clubBottom,'loose')
+      assert.ok(validPlayerModel(look))
+    }
+    assert.deepEqual(look,{...base,suit:0})
+    const saved=JSON.parse(JSON.stringify(saveOutfit(look,1)))
+    assert.deepEqual(wearOutfit(wearTop(saved,'jacket'),1),saved)
+    assert.equal(deckTop(changeSwimmer(saved,3)),'swim')
+    const swim=swimwearOnly(wearTop(saved,'hood'))
+    assert.deepEqual(swim,customize(saved,{clubBottom:null}))
+    assert.equal(deckTop(swim),'swim')
+    assert.equal(kitFor(swim).clubBottom,undefined)
+    assert.equal(kitFor(swim).watch,2)
+    assert.ok(validPlayerModel(swim))
+  }
+})
+
+test('Old club looks never bring back the preset jacket or shirt when changing clothes',()=>{
+  for(const suit of [2,3]){
+    const legacy={...customize(initial,{clubTop:'tee',clubBottom:'shorts',cap:14}),suit}
+    assert.equal(deckTop(legacy),'tee')
+    assert.equal(kitChoice(legacy,'suit'),-1)
+    assert.equal(collarGoggles(legacy),false)
+    assert.equal(deckTop(wearTop(legacy,'swim')),'swim')
+    assert.equal(deckTop(customize(legacy,{clubTop:null})),'swim')
+    assert.equal(deckTop(selectKit(legacy,{suit:3})),'jacket')
+    assert.equal(deckTop(selectKit(legacy,{color:1})),'tee')
+    assert.equal(deckTop(wearProduct(legacy,product('cap-1'))),'tee')
+    const race=wearProduct(legacy,product('suit-1'))
+    assert.equal(deckTop(race),'swim')
+    assert.equal(race.design.clubBottom,undefined)
+    assert.equal(race.cap,14)
+    assert.ok(validPlayerModel(race))
+  }
+  assert.equal(swimwearOnly(wearTop({...initial,suit:1},'hood')).suit,1)
 })
 
 test('Server rejects unrecognised garments and extra fields in active and saved looks',()=>{

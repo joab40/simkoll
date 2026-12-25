@@ -151,7 +151,8 @@ async function monitor(group,invited,me,coach,scope=[group],recordsFrom='',arena
     }
     for(const [id,awards] of Object.entries(p.ledger||{})){
       const meet=meetById(id)
-      if(meet)for(const r of awards)add({...(r.raceClass&&{raceClass:r.raceClass}),key:meet.pool+'-'+eventCode(r),total:r.total,date:r.played||meet.start,source:meet.name},r.played)
+      if(meet)for(const r of awards)add({...(r.raceClass&&{raceClass:r.raceClass}),key:meet.pool+'-'+eventCode(r),
+        total:r.total,date:r.played||meet.start,source:meet.name,...(r.simulated&&{simulated:true})},r.played)
     }
     // The rollout date affects club honours only. The coach can still
     // see a career PB that predates the club's official record list.

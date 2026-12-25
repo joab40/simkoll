@@ -97,7 +97,7 @@ export async function legendsTrials(profileId,group,body,gameFilter,studio,invit
       if(entry){
         const {award}=result
         trained=entry.terms.fee?settleRace(stored,view,award,pool):awardStart(stored,award,result.date)
-      }else if(view.energy>=price.energy&&body.moves.some(n=>n!==null)){
+      }else if(view.energy>=price.energy&&result.moves.some(n=>n!==null)){
         trained=trainStroke(stored,view,price,event.stroke,'trial')
         result.training={...price,stroke:event.stroke}
       }else result.training={skipped:true}

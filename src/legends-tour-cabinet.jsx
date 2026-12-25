@@ -23,7 +23,7 @@ function Detail({row,person,back}){
     <div className="tc-hero tc-detail" style={{'--hall':'url(/swim-tour/'+meet.venue+'.jpg)'}}>
       {award.place<=3&&<Medal place={award.place} level={meet.level}/>}
       <div><span className="pb-eyebrow">{meet.city} · {date} · {classes[meet.level-1]}</span>
-        <h2>{meet.name}</h2><p>{poolName(row)}</p>
+        <h2>{meet.name}</h2><p>{poolName(row)}{award.simulated&&' · Simulerat'}</p>
         <strong>{kmTime(award.total)} · Plats {award.place} av 4</strong>
         <p>+{award.gainz} Gainz · +{award.xp??award.gainz*.6} XP · +{award.coins} mynt {swim?.pb?' · ★ PB vid målgång':''}</p>
         {award.record&&<b>Under rekordlinjen · {recordLevels[award.record].label}</b>}
@@ -99,7 +99,7 @@ function Career({rows,data,inspect,book}){
       </select>
         {key?<Trend {...{races,book}}/>:<small>Välj en gren för att jämföra dina tider i samma bassänglängd.</small>}
         {races.slice().reverse().map(r=><button type="button" key={r.id} onClick={()=>inspect(r.id)}>
-          <div><small>{shortDate(r.date)} · {r.meet.name}</small>{poolName(r)}
+          <div><small>{shortDate(r.date)} · {r.meet.name}</small>{poolName(r)}{r.award.simulated&&' · Simulerat'}
             {r.swim&&<small>Start {hundredths(r.swim.reactions[0])} s{turnGap(r)!=null?' · Vändning i snitt '+turnGap(r)+' ms från signalen':''}</small>}</div>
           <div>{kmTime(r.award.total)}<small>Plats {r.award.place}{r.swim?.pb?' · PB':''}</small></div>
         </button>)}</div>
@@ -143,7 +143,7 @@ export default function Cabinet({tab,go,book,tour,person,season,setSeason,busy,r
           <button type="button" key={r.id} onClick={()=>inspect(r.id)}>
             <Medal place={r.award.place} level={r.meet.level}/>
             <div><small>{shortDate(r.date)} · {classes[r.meet.level-1]}</small>
-              <b>{r.meet.name}</b><small>{eventLabel(r.award)} · {r.meet.pool} m</small>
+              <b>{r.meet.name}</b><small>{eventLabel(r.award)} · {r.meet.pool} m{r.award.simulated&&' · Simulerat'}</small>
               <strong>{kmTime(r.award.total)}{r.swim?.pb?' ★ PB':''}</strong></div>
           </button>)}</div>
       </>}
