@@ -5,6 +5,7 @@ import { supabaseRequest } from './supabase.js'
 import { careerFilter, coachBetaPlayer, legendsPlayer } from './legends-player.js'
 import { coachPlayerCard } from './legends-player-card.js'
 import { legendsClub } from './legends-club.js'
+import { challenges } from './legends-challenges.js'
 import { championships, coachGroups } from './legends-km.js'
 import { getSessionProfile } from './profile-auth.js'
 import { coachFromRequest } from './coach-auth.js'
@@ -225,7 +226,11 @@ async function swimmer(request, setting, betaGroupId, betaProfileIds, studio) {
   const invite = row.published && (!inGroup || (!voting && !imageRevision))
     ? await swimmerInvite(row.revision,profile.id,inGroup) : null
   const allowed = row.published && (inGroup || (invite?.personal && (!profile.training_group || (group && await activeGroup(group)))))
-  if (!voting && !allowed) return { preview:null, beta }
+  // Keep the poll and game usable if the optional inbox is unavailable.
+  const badge=!voting&&beta&&group&&request.query.duels==='1' ?
+    await challenges(profile.id,group,{action:'challenge-badge'},'',betaGroupId?null:betaProfileIds).catch(()=>null) : null
+  const notices=badge?.count?{duelCount:badge.count}:{}
+  if (!voting && !allowed) return { preview:null, beta, ...notices }
   if (imageRevision && !voting) {
     check(String(row.revision) === imageRevision, stale, 409)
     return { images:row.images }
@@ -254,7 +259,7 @@ async function swimmer(request, setting, betaGroupId, betaProfileIds, studio) {
   const [{updatedAt,...own}, tally] = await Promise.all([ownVote(profile.id), results()])
   const total = Object.values(tally).reduce((sum, votes) => sum + votes, 0)
   const showInvite = invite && (!own.choice || (invite.personal && Date.parse(invite.at) > Date.parse(updatedAt)))
-  return { beta, preview: { total, description:row.description, revision:row.revision, imageCount:row.image_count, ...own,
+  return { beta, ...notices, preview: { total, description:row.description, revision:row.revision, imageCount:row.image_count, ...own,
     ...(showInvite ? { inviteAt:invite.at, ...(invite.personal && {personalInvite:true}) } : {}) } }
 }
 

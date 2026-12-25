@@ -474,3 +474,50 @@ test('Swim Legends push targets only eligible non-voters on the still-published 
   await deliver(4)
   assert.equal(sent.length,2)
 })
+
+test('duel and result pushes follow the game keys, both opt-ins and current group, with neutral text',async t=>{
+  const id=crypto.randomUUID(),sender=crypto.randomUUID(),recipient=crypto.randomUUID()
+  const {initial,presets}=await import('../shared/legends-player.js')
+  const players=[sender,recipient].map((club_key,i)=>({club_key,profile_id:crypto.randomUUID(),duel_push:true,
+    club_group:'junior',club_duels:true,profiles:{training_group:'Junior'},model:{...initial,...presets[i]}}))
+  const messages=[]
+  let enabled=true
+  t.mock.method(globalThis,'fetch',async input=>{
+    const url=new URL(input),q=url.searchParams
+    if(url.pathname.endsWith('/app_settings')){
+      return reply(q.has('setting_key')&&q.get('setting_key')==='eq.web_push'?[{setting_value:{enabled:true,privateMessages:enabled}}]:[
+        {setting_key:'module_swim_legends',setting_value:{scope:'all'}},
+        {setting_key:'swim_legends_beta',setting_value:{groupId:'junior'}},
+      ])
+    }
+    if(url.pathname.endsWith('/training_groups'))return reply([{id:'junior'}])
+    if(url.pathname.endsWith('/swim_legends_challenges')){
+      assert.equal(q.get('seen'),'eq.false')
+      assert.equal(q.get('id'),'eq.'+id)
+      return reply([{sender,recipient,club_group:'junior'}])
+    }
+    if(url.pathname.endsWith('/swim_legends_players'))return reply(players)
+    assert.equal(q.get('private_messages'),'eq.true')
+    return reply(players.map((p,i)=>row('device-'+i,p.profile_id)))
+  })
+  const push=category=>deliverCategoryPush({category,id,profileId:'wrong',name:'Lia',time:3592},
+    async(_,payload)=>messages.push(JSON.parse(payload)))
+  await push('legendsChallenge')
+  await push('legendsResult')
+  assert.deepEqual(messages.map(m=>m.ownerKey),[1,0].map(i=>'swimmer:'+players[i].profile_id))
+  for(const payload of messages){
+    assert.equal(payload.screen,'legends/duels/'+id)
+    assert.doesNotMatch(payload.body,/Lia|3592|wrong/)
+  }
+  players[1].duel_push=false
+  await push('legendsChallenge')
+  players[1].club_duels=false
+  await push('legendsResult')
+  players[1].club_duels=true
+  players[1].profiles.training_group='Senior'
+  await push('legendsResult')
+  players[1].profiles.training_group='Junior'
+  enabled=false
+  await push('legendsResult')
+  assert.equal(messages.length,2)
+})

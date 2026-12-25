@@ -6,6 +6,7 @@ import { sprintTraining,trainingView } from '../shared/legends-training.js'
 import { careerProgress } from '../src/legends-graphics/development.js'
 import { avatarCard, legendsTraining, trainingContext } from './legends-training.js'
 import { legendsTrials } from './legends-trials.js'
+import { challenges } from './legends-challenges.js'
 import { supabaseRequest } from './supabase.js'
 import { nicknameForPlayer, validPlayerModel } from '../shared/legends-player.js'
 import { product } from '../shared/legends-shop.js'
@@ -160,6 +161,8 @@ export async function legendsPlayer(request, profileId, trainingGroup,studio,inv
   if (request.method === 'GET') return rows(owner + '&select=' + fields)
   const { action, model, nickname, revision, event, gameId } = request.body || {}
   const gameFilter = careerFilter(gameId)
+  if(typeof action==='string'&&action.startsWith('challenge-'))
+    return challenges(profileId,trainingGroup,request.body,gameFilter,invited)
   if (action === 'practice-open' || action === 'practice-finish') {
     return practiceResults(table + '?' + owner + gameFilter, request.body,profileId,trainingGroup)
   }

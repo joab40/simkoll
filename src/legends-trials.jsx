@@ -16,7 +16,8 @@ import { attachTrialTechniques, beginTrial, finishTrial, recordsFor, trialEvents
 import { deferredPanel } from './deferred-panel.jsx'
 import { Illustration } from './legends-illustration.jsx'
 import Finish from './legends-finish.jsx'
-import { DuelPicker,DuelResult,useDuelOpponents } from './legends-duels.jsx'
+import { DuelPicker,DuelResult,Matchup,useDuelOpponents } from './legends-duels.jsx'
+import ChallengeBoard,{ ChallengeButton } from './legends-challenges.jsx'
 import TrialReview from './legends-trial-review.jsx'
 import './legends-trials.css'
 const RecordBook=deferredPanel(()=>import('./legends-record-book.jsx'),'Öppnar Rekordboken…')
@@ -62,6 +63,7 @@ function localTrials(key,store,player,progress,techniques,onProgress,today,confi
       const previous=recordsFor(book,active.key).best
       if(previous?.techniques)active.ghost.techniques=previous.techniques
       store.current={...state,active}
+      if(body.challengeId)active.challengeId=body.challengeId
       return {active,km:book.km,build:progress.build,growth:progress.growth}
     }
     const next=finishTrial(state,body,Date.now(),today,wallet().view.energy)
@@ -186,13 +188,14 @@ function Standings({rivals,person,result}){
   </div>
 }
 
-function Score({cabinet,special,goal,target,result,previous,person,temporary,pool,event,retry,records,train,history,tour,rivals,opponent}){
+function Score({children,cabinet,special,goal,target,result,previous,person,temporary,pool,event,retry,records,train,history,tour,rivals,opponent,invited}){
   const [replay,show]=useState(false)
   const delta=previous?result.total-previous.total:0
   const record=!previous||delta<0
   return <>
     {!history&&<Finish {...{result,previous,person,event,pool}} duelWin={opponent&&result.total<opponent.total}/>}
-    {opponent&&<DuelResult {...{opponent,person,event,pool,result,retry,replay,show}}/>}
+    {opponent&&<DuelResult {...{opponent,person,event,pool,result,retry,replay,show,invited}}/>}
+    {children}
     <div className="pb-finish" data-record={record&&!history}>
       <div>
       {history&&<><span className="pb-eyebrow">{eventLabel(event)} · {pool} m bassäng</span>
@@ -237,8 +240,10 @@ function Score({cabinet,special,goal,target,result,previous,person,temporary,poo
   </>
 }
 
-export default function Trials({club,special,initial,initialMeet,panel,demoDay,reportRace,onProgress,pool:initialPool,initialEvent,train,initialPractice,trainPractice,demoMemory,player,progress,save,demoKey,demoRecords,onRevoked,guard,back}){
-  const [tab,go]=useState(initialPractice?'practice':panel==='book'?'book':initial)
+export default function Trials({box,duelTarget,club,special,initial,initialMeet,panel,demoDay,reportRace,onProgress,pool:initialPool,initialEvent,train,initialPractice,trainPractice,demoMemory,player,progress,save,demoKey,demoRecords,onRevoked,guard,back}){
+  const [tab,go]=useState(initialPractice?'practice':panel==='book'?'book':['duel','challenges'].includes(panel)?'challenges':initial)
+  const [invitation,setInvitation]=useState(null)
+  const [focusDuel,focus]=useState(typeof duelTarget==='string'?duelTarget:null)
   const [pool,changePool]=useState(initialPool)
   const [stroke,choose]=useState(initialEvent?.stroke||player.model.favoriteStroke||'freestyle')
   const [distance,meters]=useState(initialEvent?.distance??(stroke==='medley'?initialPool*4:50))
@@ -264,7 +269,8 @@ export default function Trials({club,special,initial,initialMeet,panel,demoDay,r
   const record=book&&recordsFor(book,key)
   const [friends,setFriends]=useState(panel==='duel')
   const challenge=friends&&tab==='trial'
-  const duel=useDuelOpponents(challenge&&!round&&!!book,save,player,event,pool)
+  const duel=useDuelOpponents(challenge&&!invitation&&!round&&!!book,save,player,event,pool)
+  const rival=invitation?.person||duel.opponent
   const [selection,select]=useState({code:key,...recordClass(player.model.raceClass)})
   const rules=specialRules(usePublished('special')?.value)
   const energyRules=usePublished('energy')?.value||defaultEnergyRules
@@ -302,11 +308,12 @@ export default function Trials({club,special,initial,initialMeet,panel,demoDay,r
       if(next.book){setBook(next.book);change(null);pick(null)}
       if(next.active){
         setBook({...book,km:next.km})
-        change({active:next.active,opponent:body.opponentId?(save?next.opponent:duel.opponent):null,
+        change({active:next.active,opponent:body.opponentId?(save?next.opponent:rival):null,
           target:target.current?.code===next.active.key?target.current:null,person:{nickname:player.nickname,model,
           ...(progress.show&&{growth:next.growth,build:next.build})}})
       }
       if(next.result){
+        if(round.active.challengeId)box.finish(round.active.challengeId,next.result.total)
         if(next.result.training||next.result.award){
           setPaid(false)
           if(next.center)onProgress?.(next)
@@ -318,7 +325,8 @@ export default function Trials({club,special,initial,initialMeet,panel,demoDay,r
         change(prev=>({...prev,result:next.result,temporary:next.temporary}))
       }
     }catch(e){
-      if(body.opponentId&&e.status===409)duel.refresh()
+      if(body.challengeId&&e.status===409){showChallenges();box.load()}
+      else if(body.opponentId&&e.status===409)duel.refresh()
       if(e.status===409&&save)progress.refresh()
       if(e.status===403)onRevoked?.()
       fail({message:e.message||'Kunde inte nå simhallen.',retry:e.status===409||body.opponentId?{action:'trial-open'}:body})
@@ -338,6 +346,18 @@ export default function Trials({club,special,initial,initialMeet,panel,demoDay,r
     if(next.stroke!==stroke||next.distance!==distance)duel.choose(null)
     choose(next.stroke);meters(next.distance)
   }
+  function showChallenges(id){
+    setInvitation(null);focus(id);inspect(null);change(null);go('challenges')
+  }
+  function prepare(item,other){
+    changePool(item.pool);chooseEvent(item);setPaid(false);setStrategy('even')
+    setInvitation({id:item.id,person:{...other,total:item.total}})
+    setFriends(true);go('trial')
+  }
+  function invite(other,back=false){
+    return <ChallengeButton box={box} locked={busy} person={other} event={event} pool={pool} best={record.best} club={club}
+      back={back} open={()=>showChallenges(box.pending(other.id,event,pool)?.id)}/>
+  }
   function startMeet(meet,item,tourEnergy){
     target.current=null
     changePool(meet.pool)
@@ -346,11 +366,11 @@ export default function Trials({club,special,initial,initialMeet,panel,demoDay,r
   }
   function start(item,line){
     if(item.relay){setRelay({item,line});return}
-    if(challenge&&!duel.opponent)return
+    if(challenge&&!rival?.total)return
     target.current=line
     changePool(item.pool)
     chooseEvent(item)
-    ask({action:'trial-start',...(challenge&&{opponentId:duel.opponent.id,opponentTotal:duel.opponent.total}),
+    ask({action:'trial-start',...(challenge&&{opponentId:rival.id,opponentTotal:rival.total,...(invitation&&{challengeId:invitation.id})}),
       ...(item.distance>=100&&!line&&{plan:strategy}),...(!line&&paid&&canTrain&&{price:rules.trial}),pool:item.pool,stroke:item.stroke,distance:item.distance,avatarRevision:player.revision})
   }
   function leave(){
@@ -380,7 +400,12 @@ export default function Trials({club,special,initial,initialMeet,panel,demoDay,r
       person={round?.person||person} tour={tab==='tour'} rivals={round?.active?.tour?.rivals} opponent={round?.opponent}
       previous={history?history.ghost||(!sameTime(history,record.best)?record.best:null):round.active.ghost}
       train={train&&((mode)=>train({mode,event,pool}))}
-      retry={()=>{change(null);inspect(null);if(tab!=='tour'&&tab!=='book')go('trial')}} records={()=>{change(null);inspect(null);go('records')}}/>}
+      invited={!!round?.active.challengeId} retry={()=>{
+        if(round?.active.challengeId)return showChallenges(round.active.challengeId)
+        change(null);inspect(null);if(tab!=='tour'&&tab!=='book')go('trial')
+      }} records={()=>{setInvitation(null);change(null);inspect(null);go('records')}}>
+      {round?.opponent&&invite(round.opponent,!!round.active.challengeId)}
+    </Score>}
     {initial==='tour'&&<div hidden={!!round||tab!=='tour'}>
       {book&&tour?<Tour {...{cabinet,energy,panel,person,book,player,initialMeet}} tour={save?tour:{...tour,today:demoDay||tourDay()}}
         request={ask} start={startMeet} busy={busy||!!error} test={(meet,item)=>{
@@ -391,16 +416,23 @@ export default function Trials({club,special,initial,initialMeet,panel,demoDay,r
       <div className="pb-heading">
         <div className="pb-who"><Illustration model={model} view="face"/>
           <div><span className="pb-eyebrow">{player.nickname} · Swim Legends</span>
-            <h2>{tab==='trial'?'Testlopp':tab==='records'?'Mina PB':tab==='book'?'Rekordboken':'Min resultatutveckling'}</h2></div></div>
-        <div className="pb-actions">{['trial','records','book','practice'].map(t=>
-          <button type="button" key={t} aria-pressed={tab===t} disabled={busy} onClick={()=>{if(t==='book'&&tab!=='book')select({...selection,code:key});go(t)}}>
-            {t==='trial'?'Testlopp':t==='records'?'★ Mina PB':t==='book'?'Rekordboken':'Träningsresultat'}</button>)}</div>
+            <h2>{tab==='challenges'?'Utmaningar':tab==='trial'?invitation?'Kompisduell':'Testlopp':tab==='records'?'Mina PB':tab==='book'?'Rekordboken':'Min resultatutveckling'}</h2></div></div>
+        <div className="pb-actions">{['trial','challenges','records','book','practice'].map(t=>
+          <button type="button" key={t} aria-pressed={tab===t} disabled={busy} onClick={()=>{setInvitation(null);focus(null);if(t==='book'&&tab!=='book')select({...selection,code:key});go(t)}}>
+            {t==='challenges'?<>Utmaningar {!!box.count&&<b className="dc-badge">{box.count}</b>}</>:t==='trial'?'Testlopp':t==='records'?'★ Mina PB':t==='book'?'Rekordboken':'Träningsresultat'}</button>)}</div>
       </div>
       {tab==='practice'&&<PracticeResults initial={initialPractice} train={trainPractice}
         {...{save,demoKey,demoMemory,onRevoked}}/>}
       {tab!=='practice'&&!book&&!error&&<p role="status">Hämtar dina tider…</p>}
       {tab==='book'&&book&&<RecordBook {...{selection,select,book,player,save}} challenge={start} locked={busy||!!error}/>}
-      {tab!=='practice'&&tab!=='book'&&book&&<div className="pb-panel">
+      {tab==='challenges'&&book&&<ChallengeBoard {...{box,book,club,prepare}} target={focusDuel}
+        create={()=>{setFriends(true);duel.choose(null);setPaid(false);go('trial')}}/>}
+      {['trial','records'].includes(tab)&&book&&<div className="pb-panel">
+        {invitation?<><div className="pb-between"><h3>{eventLabel(event)} · {pool} m bassäng</h3>
+          <button type="button" disabled={busy} onClick={()=>showChallenges(invitation.id)}>← Utmaningar</button></div>
+          <Matchup person={person} opponent={rival} mine={record.best?.total}/>
+          <p>Du möter tiden från inbjudan. Ni ser båda din sluttid när du går i mål.</p>
+        </>:<>
         <div className="pb-settings">
           <label>Gren<select disabled={busy} value={key} onChange={e=>chooseEvent(events.find(it=>trialKey(pool,it)===e.target.value))}>
             {events.map(it=><option key={trialKey(pool,it)} value={trialKey(pool,it)}>
@@ -419,7 +451,9 @@ export default function Trials({club,special,initial,initialMeet,panel,demoDay,r
           <button type="button" disabled={busy} onClick={()=>{select({...selection,code:key});go('book')}}>Rekord ↗</button>
         </div>}
         {tab==='records'?<Times key={key} {...{record,pool,pick,picked,inspect}}/>:challenge?
-          <DuelPicker {...{duel,person,busy,club}} best={record.best} demo={!save}/>:<div className="pb-start">
+          <><DuelPicker {...{duel,person,busy,club}} best={record.best} demo={!save}/>
+          {rival&&invite(rival)}
+          {rival&&!rival.total&&!record.best&&<button type="button" onClick={()=>setFriends(false)}>Sätt din första tid →</button>}</>:<div className="pb-start">
           <div className="pb-lanes">
             <div><i>4</i><Illustration model={model} view="face"/><span>Din avatar<b>{player.nickname}</b></span></div>
             <div><i>5</i>{record.best&&<Illustration model={model} view="face"/>}<span>{record.best?'Mitt PB':'Ledig bana'}
@@ -431,7 +465,8 @@ export default function Trials({club,special,initial,initialMeet,panel,demoDay,r
               Tryck på grönt vid start{distance>pool?' och vid varje vändning':''}. Din avatar sköter resten.</p>
           </div>
         </div>}
-        {(!challenge||duel.opponent)&&<>
+        </>}
+        {tab==='trial'&&(!challenge||!!rival?.total)&&<>
         {distance>=100&&<div className="pb-strategy">
           <div className="pb-between"><strong>Loppstrategi</strong><span>Uthållighet {progress.now?.scores.find(s=>s.id==='endurance')?.value??'–'}/100</span></div>
           <div role="group" aria-label="Loppstrategi">{Object.entries(strategies).map(([id,s])=>

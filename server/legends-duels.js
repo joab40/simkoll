@@ -8,9 +8,19 @@ function check(ok,message,status=400){
   if(!ok)throw Object.assign(new Error(message),{status})
 }
 
+// Scope results to the private career, including after a club change. A
+// reset replaces the club key. Only the player's own splits leave the server.
+export async function competitions(key){
+  const filter=encodeURIComponent(JSON.stringify([{done:true,entries:[{id:key}]}]))
+  const response=await analyticsRows('swim_legends_championships?status=in.(racing,finished)&heats=cs.'+filter+
+    '&select=meet_date,status,events,heats,pool&order=meet_date.desc,id')
+  check(response.ok&&!response.truncated,'Kunde inte hämta dina KM-tider. Försök igen.',503)
+  return competitionBook(await response.json(),key)
+}
+
 // Only a clock and its movement profile are needed on lane five. Do not copy
 // taps, awards, the PB's previous ghost, dates or any other career history.
-function clock(row,lengths){
+export function clock(row,lengths){
   if(!Array.isArray(row?.times)||row.times.length!==lengths||!Array.isArray(row.reactions)||row.reactions.length!==1||
     !Number.isSafeInteger(row.reactions[0])||row.reactions[0]<=0||
     !row.times.every(t=>Number.isSafeInteger(t)&&t>0)||row.times.reduce((a,b)=>a+b,0)!==row.total)return null
@@ -50,10 +60,10 @@ export async function duelOpponents(player,trainingGroup,invited,body){
     for(const peer of peers){
       const km=competitionBook(meets,peer.club_key)[key]?.best
       const score=[km,peer.tour,peer.test].map(r=>clock(r,distance/pool)).filter(Boolean).sort((a,b)=>a.total-b.total)[0]
-      if(!score)continue
+      if(!score&&(starting||!body.includeInvites||!player.club_duels))continue
       const {level=1,build,growth}=peer.club_stats||{}
       const {outfits,...model}=wearOutfit(peer.model,1)
-      const person={id:peer.club_key,nickname:peer.nickname,level,model,total:score.total}
+      const person={id:peer.club_key,nickname:peer.nickname,level,model,total:score?.total??null}
       if(starting){
         check(body.opponentTotal===score.total,'Kompisens PB har ändrats. Välj tid igen.',409)
         return {...person,build,growth,score}
@@ -62,5 +72,5 @@ export async function duelOpponents(player,trainingGroup,invited,body){
     }
   }
   check(!starting,unavailable,409)
-  return {joined:true,people}
+  return {joined:true,people,...(body.includeInvites&&{sharing:!!player.club_duels})}
 }

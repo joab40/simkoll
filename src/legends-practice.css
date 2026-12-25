@@ -95,8 +95,9 @@
 }
 @container career (max-width:660px) {
   .sc-game .pr-cards .pr-metric:not(.sl-race-button) {gap:4px; border-radius:14px}
-  .sc-game .pb-heading .pb-actions {gap:4px; display:grid; grid-template-columns:repeat(2,minmax(0,1fr))}
-  .sc-game .pb-heading .pb-actions button:not(.sl-race-button) {font-size:clamp(12px,3.55cqw,15px); padding:6px 2px}
+  .sc-game .pb-heading .pb-actions {gap:4px; display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); width:100%}
+  .sc-game .pb-heading .pb-actions button:not(.sl-race-button) {min-height:44px;font-size:clamp(12px,3.5cqw,15px);padding:5px 2px;gap:4px;grid-column:span 2}
+  .sc-game .pb-heading .pb-actions button:nth-last-child(-n+2) {grid-column:span 3}
   .sc-game .pb-heading h2 {font-size:clamp(19px,5.55cqw,25px)}
   .pr-dashboard {gap:10px}
   .pr-chart {gap:8px}

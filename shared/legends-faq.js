@@ -116,7 +116,11 @@ export const legendsTrainingFaq = [
   },
   {
     question: 'Hur tävlar jag mot en simmarkompis?',
-    answer: 'Gå med i Klubbrummet och välj Kompisduell. Välj gren, bassäng och en kompis som delar sitt spel-PB i din grupp. På bana 5 följer avataren kompisens sparade lopp, även när kompisen är offline. Den orange linjen visar kompisens PB och den gröna visar ditt. Bara ditt eget resultat sparas. Vill du också dela dina spel-PB? Öppna Min synlighet i klubben, kryssa i att kompisar får utmana dig och spara.',
+    answer: 'Gå med i Klubbrummet. Öppna Testlopp och välj Simmarkompis, gren och bassäng. Du kan simma mot kompisens sparade spel-PB på bana 5 när som helst. Den orange linjen visar kompisens PB och den gröna visar ditt. Det här loppet ser bara du.',
+  },
+  {
+    question: 'Hur skickar jag en utmaning och får revansch?',
+    answer: 'Båda behöver dela spel-PB i samma grupp under Min synlighet i klubben. Välj Utmaningar och Ny utmaning. Välj ett eget PB och en kompis. Kompisen har sju dagar att möta just den tiden, även om du sätter nytt PB. Efter målgång kan ni båda se sluttiderna i Avgjorda och skicka tillbaka ert bästa spel-PB. Du kan välja pushnotiser under Utmaningar.',
   },
   {
     question: 'Hur utmanar jag mitt personbästa?',

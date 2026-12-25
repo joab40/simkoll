@@ -242,6 +242,12 @@ function App() {
       setDigestTarget({ code: auth.code, groups: target.briefingGroups })
       return
     }
+    const duel = /^legends\/duels\/([0-9a-f-]{36})$/.exec(target.screen)
+    if (duel && auth?.role === 'swimmer' && profile?.termsAccepted) {
+      setLegendsTarget({ duel:duel[1], profileId:profile.id })
+      setScreen('home')
+      return
+    }
     const invite = /^legends\/(\d+)$/.exec(target.screen)
     if (invite && auth?.role === 'swimmer' && profile?.termsAccepted) {
       setLegendsTarget({ revision:Number(invite[1]), profileId:profile.id })
@@ -824,6 +830,10 @@ function Home({ legendsEnabled, legendsTarget, qualificationCard, meetCard, flig
     onCommunityChat(item.thread)
   }
   const [poll, refreshLegends, beta, invite] = useLegendsPreview(code, legendsEnabled, profile?.id, legendsTarget, onNotificationsRead)
+  const [duelOpen,openDuels] = useState(null)
+  useEffect(()=>{
+    if(legendsTarget?.duel)openDuels(legendsTarget)
+  },[legendsTarget])
   const inbox = notifications.filter(item => !isSwimmerHighlight(item))
   if (invite.notice) inbox.unshift(invite.notice)
   const legends = Boolean(poll || beta)
@@ -879,7 +889,8 @@ function Home({ legendsEnabled, legendsTarget, qualificationCard, meetCard, flig
         regionLabel="Gruppen och din profil" className="home-hero-carousel">
       {legends && <section key="legends" className="hero-side hero-side-legends">
         <header><strong>Swim Legends</strong>{backToGroup}</header>
-        {beta && <LegendsBeta key={profile.id} profileId={profile.id} code={code} refresh={refreshLegends} active={hero==='legends'} />}
+        {beta && <LegendsBeta key={profile.id} profileId={profile.id} code={code} refresh={refreshLegends} active={hero==='legends'}
+          duelCount={invite.duelCount} duelOpen={duelOpen?.profileId===profile.id?duelOpen:null} />}
         {poll && <LegendsVote compact={beta} invite={invite} key={poll.revision} preview={poll} code={code} refresh={refreshLegends} active={hero === 'legends'} />}
       </section>}
       <section key="today" className={`mood-hero ${energized ? 'energized' : ''} ${contextClass}${themeClass}`}>
@@ -936,6 +947,9 @@ function Home({ legendsEnabled, legendsTarget, qualificationCard, meetCard, flig
           </div>
         </section>
       </SwimmerHeroCarousel>}
+      {beta && invite.duelCount>0 && <button type="button" className="legends-duel-notice" onClick={()=>openDuels({profileId:profile.id,duel:true})}>
+        <b>{invite.duelCount}</b><span><small>Swim Legends</small>Kompisdueller · {invite.duelCount===1?'Ny händelse':'Nya händelser'}</span><strong>Öppna →</strong>
+      </button>}
       {invite.invited && <LegendsInviteCard onOpen={invite.show} answered={Boolean(poll.choice)} />}
       {invite.thanked && <p className="legends-thanks" role="status">Tack för din röst om Swim Legends!
         <button type="button" className="text-button" onClick={invite.show}>Visa mitt svar</button>

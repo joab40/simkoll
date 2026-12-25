@@ -30,6 +30,7 @@ import { deferredPanel } from './deferred-panel.jsx'
 
 import { classLabel,raceClasses,specialRules } from '../shared/legends-special.js'
 import { useSpecialSession } from './legends-special-session.js'
+import { useChallenges } from './legends-challenge-state.js'
 import './legends-special.css'
 const SpecialTraining=deferredPanel(()=>import('./legends-special.jsx'),'Öppnar specialträningen…')
 const TrainingCenter=deferredPanel(()=>import('./legends-training.jsx'),'Öppnar träningen…')
@@ -320,7 +321,7 @@ function TourLinks({data,go}){
   </div>
 }
 
-function HomeMenu({ player, go, edit, progress, headline }) {
+function HomeMenu({ player, go, edit, progress, headline,duelCount }) {
   const { model, nickname, firstStart, firstRelay } = player
   const completed = Number(!!firstStart) + Number(!!firstRelay)
   const [style,,symbol] = profiles[model.style]
@@ -351,6 +352,9 @@ function HomeMenu({ player, go, edit, progress, headline }) {
       <button className="lp-open sc-club-link" type="button" onClick={()=>go('club')}>
         <SymbolIcon name="team"/><span>Klubbrummet<small>Mitt lag, KM och klubbrekord</small></span><b>→</b>
       </button>
+      {!!duelCount&&<button type="button" className="lp-open sc-club-link dc-shortcut" onClick={()=>go('trial',{panel:'challenges'})}>
+        <SymbolIcon name="bolt"/><span>Kompisdueller<small>{duelCount} {duelCount===1?'oläst':'olästa'} · Visa utmaningar och resultat</small></span><b>→</b>
+      </button>}
       <div className="sc-panel sc-mission">
         <div className="sc-caption">{completed === 2 ? 'Grundträning klar' : 'Ditt nästa uppdrag'} <span>{completed} / 2</span></div>
         <div className="sc-meter"><i style={{width:completed*50+'%'}} /></div>
@@ -416,7 +420,7 @@ function useClubActivity(save,player,screen){
   },[enabled,gameId,screen])
 }
 
-export default function LegendsCareer({ accountId, initialDay, initialMeet, initialPlayer, save, closeGuard, onRevoked }) {
+export default function LegendsCareer({ accountId, initialDay, initialMeet, initialPlayer, initialDuel, duelLink, save, closeGuard, onRevoked }) {
   const demo = !save
   const demoKey = demo ? demoPlayerKey(accountId) : null
   const [temporaryDemo,setTemporaryDemo] = useState(!demoKey)
@@ -430,9 +434,17 @@ export default function LegendsCareer({ accountId, initialDay, initialMeet, init
     clearOldRelayProgress(accountId, initialPlayer?.gameId)
     try { localStorage.removeItem(teamKey) } catch { /* Local storage may be disabled. */ }
   }, [demo, legacy, accountId, initialPlayer, teamKey])
-  const [screen,setScreen] = useState(player ? demo&&initialMeet?'tour':'home' : 'splash')
-  const [lesson,setLesson]=useState(null)
+  const [screen,setScreen] = useState(player ? initialDuel?'trial':demo&&initialMeet?'tour':'home' : 'splash')
+  const [lesson,setLesson]=useState(initialDuel?{panel:'challenges',duel:initialDuel}:null)
+  // A push opened mid-race waits for the swimmer to return to the hall.
+  const openedLink=useRef(null)
+  useEffect(()=>{
+    if(!duelLink||openedLink.current===duelLink||screen!=='home')return
+    openedLink.current=duelLink
+    go('trial',{panel:'challenges',duel:duelLink.duel})
+  },[duelLink,screen])
   const [inRace,reportRace]=useState(false)
+  const box=useChallenges(player,save,inRace?'racing':screen,onRevoked)
   useClubActivity(save,player,inRace?'racing':screen)
   const demoMemory=useRef(null)
   const progress=useCareerProgress({screen,player,recordId,demo,demoKey,demoMemory,save,onRevoked})
@@ -636,7 +648,7 @@ export default function LegendsCareer({ accountId, initialDay, initialMeet, init
           </button>
         </div>
         <HomeOverview model={player.model} progress={progress} nickname={player.nickname} go={go} recordId={demo?null:recordId} lastRewards={lastRewards}/>
-        <HomeMenu headline={demo&&tourHeadline(localBook?.ledger,localBook?.plans,demoDay,tourConfig)} player={player} edit={edit} go={go} progress={progress}/>
+        <HomeMenu duelCount={box.count} headline={demo&&tourHeadline(localBook?.ledger,localBook?.plans,demoDay,tourConfig)} player={player} edit={edit} go={go} progress={progress}/>
       </>}
       {screen==='special'&&<SpecialTraining Icon={StrokeIcon} player={player} session={session} guard={trainingGuard} progress={progress}
         initialStroke={lesson?.stroke} demoRecords={demoRecords} demoKey={demoKey} save={demo?null:saveGame}
@@ -646,12 +658,12 @@ export default function LegendsCareer({ accountId, initialDay, initialMeet, init
       {screen==='progress' && <MyProgress goals={()=>go('goals')} player={player} progress={progress} demo={demo}
         back={()=>go('home')} train={()=>go('center')}/>}
       {(screen==='trial'||screen==='records'||screen==='tour')&&<Trials initialMeet={demo&&initialMeet} reportRace={reportRace} panel={lesson?.panel} demoDay={demoDay} onProgress={updateProgress} initial={screen} pool={lesson?.pool??(outdoors?50:25)} player={player}
-        club={()=>go('club')} special={stroke=>go('special',{stroke})} initialPractice={lesson?.practice} trainPractice={trainPractice} demoMemory={demoMemory}
+        box={box} duelTarget={lesson?.duel} club={()=>go('club',{sharing:true})} special={stroke=>go('special',{stroke})} initialPractice={lesson?.practice} trainPractice={trainPractice} demoMemory={demoMemory}
         initialEvent={lesson?.event} train={plan=>go(plan.mode==='turn'?'center':'academy',plan)}
         progress={progress} save={demo?null:saveGame} demoKey={demoKey} demoRecords={demoRecords}
         onRevoked={onRevoked} guard={trainingGuard} back={()=>lesson?.fromSpecial?go('special',{stroke:lesson.event.stroke}):go(['book','duel'].includes(lesson?.panel)?'club':'home')}/>}
       {(screen==='club'||screen==='calendar') && <ClubRoom progress={progress.now} openBook={()=>go('records',{panel:'book'})} onSharing={(joined,live)=>setPlayer(p=>p.live===live&&p.joined===joined?p:{...p,joined,live})} initialTab={screen==='calendar'?'heat':'relay'} player={player} save={save} showGrowth={progress.show} level={progress.now?.level||1}
-        openDuel={()=>go('trial',{panel:'duel'})} onRevoked={onRevoked} guard={trainingGuard} back={()=>go('home')}/>}
+        showSharing={lesson?.sharing} duelCount={box.count} openDuel={()=>go('trial',{panel:'duel'})} onRevoked={onRevoked} guard={trainingGuard} back={()=>go('home')}/>}
       {['center','shop','academy'].includes(screen) && <TrainingCenter playingModel={playingModel} showProgress={()=>go('progress')} onProgress={updateProgress} openStudio={()=>edit('studio')} initialAcademy={screen==='academy'} initialShop={screen==='shop'} player={player} save={demo ? null : saveGame} demoKey={demoKey} onRevoked={onRevoked}
         showPractice={showPractice} fromPractice={lesson?.fromPractice} demoMemory={demoMemory}
         guard={trainingGuard} initialDrill={lesson?.mode} back={()=>lesson?.fromPractice?showPractice(lesson.fromPractice):lesson?go('trial',lesson):go('home')} start={()=>go('start')}/>}

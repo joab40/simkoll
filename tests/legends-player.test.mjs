@@ -99,6 +99,7 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
   const today=stockholmDate(),monday=planningMonday(today)
   const rows=new Map(), audits=[]
   const peers=[],duelMeets=[]
+  const challengeId=crypto.randomUUID()
   t.mock.method(globalThis,'fetch',async(resource,options={})=>{
     const url=new URL(resource)
     const table=url.pathname.split('/').at(-1)
@@ -172,8 +173,17 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
       return Response.json([{status:'finished',pool:25,meet_date:today,events:[{stroke:'freestyle',distance:50,relay:false}],
         heats:[{event:0,done:true,entries:[{...entry,id:'another-swimmer'},entry]}]}])
     }
+    if(table==='swim_legends_challenges'){
+      const q=url.searchParams
+      assert.equal(q.get('id'),'eq.'+challengeId)
+      assert.equal(q.get('sender'),'eq.'+peers[0].club_key)
+      assert.equal(q.get('recipient'),'eq.'+rows.get(profile).club_key)
+      assert.equal(q.get('status'),'eq.pending')
+      return Response.json([{stroke:'freestyle',distance:50,pool:25,
+        clock:{times:[1400,1500],reactions:[68],total:2900}}])
+    }
     assert.equal(table,'swim_legends_players')
-    if(url.searchParams.has('club_duels')){
+    if(url.searchParams.has('club_duels')&&!url.searchParams.has('profile_id')){
       assert.equal(url.searchParams.get('club_group'),'eq.junior')
       assert.equal(url.searchParams.get('club_duels'),'eq.true')
       assert.equal(url.searchParams.get('profiles.active'),'eq.true')
@@ -181,6 +191,10 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
       assert.equal(url.searchParams.get('profiles.is_test_profile'),'eq.false')
       assert.equal(url.searchParams.get('profiles.terms_accepted_at'),'not.is.null')
       const projection=url.searchParams.get('select')
+      if(url.searchParams.get('club_key')?.startsWith('in.(')){
+        assert.doesNotMatch(projection,/trial_state|training_state/)
+        return Response.json(peers)
+      }
       assert.ok(projection.includes('test:trial_state->tests->"25-50-freestyle"->best'))
       assert.ok(projection.includes('tour:trial_state->tourBook->"25-50-freestyle"->best'))
       assert.doesNotMatch(projection,/training_state|recent|ledger/)
@@ -224,6 +238,7 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
           assert.equal(url.searchParams.get('club_key'),'eq.'+current.club_key)
           if(url.searchParams.get('trial_revision')!=='eq.'+current.trial_revision)return Response.json([])
           if(data.trial_state.active){
+            if(data.trial_state.active.challengeId)assert.equal(url.searchParams.get('club_duels'),'eq.true')
             if(peers.length)assert.equal(url.searchParams.get('club_group'),'eq.'+current.club_group)
             assert.equal(url.searchParams.get('training_revision'),'eq.'+current.training_revision)
             assert.equal(url.searchParams.get('revision'),'eq.'+current.revision)
@@ -420,6 +435,24 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
       assert.deepEqual(result.data.result.ghost,active.ghost)
       assert.deepEqual(rows.get(a).training_state,old.training_state)
       assert.doesNotMatch(JSON.stringify(rows.get(a).trial_state),new RegExp(id+'|David|opponent'))
+      // Invited races use the original PB even when a later KM was faster.
+      const invite={...start,challengeId,opponentTotal:2900,revision:result.data.revision}
+      assert.equal((await call(invite)).code,409)
+      rows.get(a).club_duels=true
+      const roster=(await call({...list,includeInvites:true})).data.people
+      assert.equal(roster.length,2)
+      assert.equal(roster.filter(p=>p.total===null).length,1)
+      const invited=await call(invite)
+      assert.equal(invited.code,200)
+      assert.equal(invited.data.opponent.score.total,2900)
+      assert.equal(rows.get(a).trial_state.active.challengeId,challengeId)
+      rows.get(a).trial_state.active.started-=60000
+      const finish={action:'trial-finish',revision:invited.data.revision,id:invited.data.active.id,moves:[140,0]}
+      const saved=await call(finish)
+      assert.equal(saved.code,200)
+      assert.deepEqual((await call(finish)).data.result,saved.data.result)
+      assert.doesNotMatch(JSON.stringify(rows.get(a).trial_state),new RegExp(id+'|David|opponent|challengeId'))
+      assert.deepEqual(rows.get(a).training_state,old.training_state)
     }finally{
       peers.length=duelMeets.length=0
       rows.set(a,old)

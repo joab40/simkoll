@@ -23,7 +23,7 @@ export function useDuelOpponents(enabled,save,player,event,pool){
     let current=true
     async function read(){
       try{
-        const data=api.current?await api.current({action:'trial-duels',pool,distance:event.distance,stroke:event.stroke}):
+        const data=api.current?await api.current({action:'trial-duels',includeInvites:true,pool,distance:event.distance,stroke:event.stroke}):
           (await import('./legends-club-demo.js')).practiceDuels(player,event,pool)
         if(!current)return
         const people=[...data.people].sort((a,b)=>a.nickname.localeCompare(b.nickname,'sv'))
@@ -42,12 +42,12 @@ export function useDuelOpponents(enabled,save,player,event,pool){
   return {data,opponent,choose,refresh}
 }
 
-function Matchup({person,opponent,mine,finished=false}){
+export function Matchup({person,opponent,mine,finished=false}){
   return <div className="pd-match" aria-label="Startfält">
     {[person,opponent].map((p,i)=><div className="pd-side" key={i}>
       <div className="pd-face"><Illustration model={p.model} view="face"/><i>{4+i}</i></div>
       <div><small>{i?'Kompisens PB':finished?'Din tid':'Ditt PB'}</small>
-        <b>{p.nickname}</b><strong>{i?kmTime(p.total):mine?kmTime(mine):'Första loppet'}</strong></div>
+        <b>{p.nickname}</b><strong>{i?p.total?kmTime(p.total):'Ingen tid':mine?kmTime(mine):'Första loppet'}</strong></div>
     </div>)}
     <span aria-hidden="true">VS</span>
   </div>
@@ -69,9 +69,9 @@ export function DuelPicker({duel,best,person,busy,club,demo}){
     </div>
   </div>
   const gap=p=>Math.abs(p.total-best.total)
-  const closest=best&&people.reduce((a,b)=>gap(a)<=gap(b)?a:b)
+  const closest=best&&people.filter(p=>p.total).reduce((a,b)=>a&&gap(a)<=gap(b)?a:b,null)
   return <section className="pd-picker" data-picked={!!opponent} aria-label="Välj simmarkompis">
-    <div className="pb-between"><div><span className="pb-eyebrow">{demo?'Exempelgruppen':'Din träningsgrupp'} · {people.length} PB</span>
+    <div className="pb-between"><div><span className="pb-eyebrow">{demo?'Exempelgruppen':'Din träningsgrupp'} · {people.length} {people.length===1?'kompis':'kompisar'}</span>
       <h3>Vem tar bana 5?</h3></div>
       {closest&&<button type="button" className="pd-closest" disabled={busy} onClick={()=>choose(closest.id)}>Hitta jämnt motstånd</button>}
       {opponent&&<button type="button" className="pd-change" disabled={busy} onClick={()=>choose(null)}>Byt kompis</button>}
@@ -80,11 +80,12 @@ export function DuelPicker({duel,best,person,busy,club,demo}){
       aria-pressed={p===opponent} onClick={()=>choose(p.id)}>
       <Illustration model={p.model} view="face"/>
       <span>{p.nickname}<small>Nivå {p.level}</small></span>
-      <span>{kmTime(p.total)}<small>{!best?'Spel-PB':p.total===best.total?'Samma PB':
+      <span>{p.total?kmTime(p.total):'–'}<small>{!p.total?'Inget PB än':!best?'Spel-PB':p.total===best.total?'Samma PB':
         hundredths(gap(p))+' s '+(p.total<best.total?'snabbare':'långsammare')}</small></span>
     </button>)}</div>
     <div aria-live="polite">{opponent&&<Matchup {...{person,opponent}} mine={best?.total}/>}</div>
-    <small>Du möter kompisens sparade lopp, även när kompisen är offline. Bara ditt eget resultat sparas. {best&&'Skillnaden visas mot ditt PB.'}</small>
+    <small>{opponent&&!opponent.total?'Kompisen kan ta emot en utmaning redan före sitt första PB.':
+      'Du kan själv simma mot kompisens sparade tid eller skicka ditt PB som en utmaning.'}</small>
   </section>
 }
 
@@ -103,7 +104,7 @@ function DuelSplits({row,other,pool}){
   </details>
 }
 
-export function DuelResult({opponent,person,event,pool,result,retry,replay,show}){
+export function DuelResult({opponent,person,event,pool,result,retry,replay,show,invited}){
   const panel=useRef(null)
   const delta=result.total-opponent.total
   const heat=useMemo(()=>trialHeat(event,pool,person,result,result.ghost,opponent),[event,pool,person,result,opponent])
@@ -116,7 +117,7 @@ export function DuelResult({opponent,person,event,pool,result,retry,replay,show}
           show(!replay)
           panel.current.scrollIntoView({block:'start'})
         }}>{replay?'Stäng repris':'▶ Se duellen i 3D'}</button>
-        <button type="button" onClick={retry}>Kör igen ↻</button>
+        <button type="button" onClick={retry}>{invited?'Till utmaningar →':'Kör igen ↻'}</button>
       </div>
     </div>
     {replay?<Replay heat={heat}/>:<Matchup {...{person,opponent}} mine={result.total} finished/>}

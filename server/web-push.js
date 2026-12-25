@@ -253,6 +253,14 @@ const categoryNotifications = {
     setting: 'coachMessages', module: 'legends', title: 'Simkoll · Swim Legends',
     body: 'Vill du skapa en egen simmare och tävla med klubben? Se spelidén och rösta.',
   },
+  legendsChallenge: {
+    setting:'privateMessages', module:'legends', title:'Simkoll · Swim Legends',
+    body:'Du har fått en ny kompisduell. Öppna Swim Legends för att se utmaningen.',
+  },
+  legendsResult: {
+    setting:'privateMessages', module:'legends', title:'Simkoll · Swim Legends',
+    body:'En kompisduell är avgjord. Öppna Swim Legends för att se resultatet.',
+  },
   quizzes: {
     setting: 'coachMessages', module: 'quiz', title: 'Simkoll · Quiz',
     body: 'Du har fått en ny aktivitet från tränaren. Tryck för att öppna den.',
@@ -317,9 +325,12 @@ export async function deliverCategoryPush(event, send) {
   if (quizPush && (!isQuizId(event.id) || (event.reminderId != null && !isQuizId(event.reminderId)))) return
   const settings = await readPushSettings()
   if (!settings.enabled || settings[notification.setting || event.category] === false) return
-  const moduleSetting = notification.module ? (await loadClubSettings()).modules[notification.module] : null
+  const duel = event.category === 'legendsChallenge' || event.category === 'legendsResult'
+  const club = notification.module ? await loadClubSettings({includeLegendsBeta:duel}) : null
+  const moduleSetting = club?.modules[notification.module]
   if (notification.module && !moduleActive(moduleSetting)) return
-  const recipients = await categoryRecipients(event, notification, moduleSetting)
+  const recipients = duel ? await (await import('./legends-challenges.js')).challengeDevices(event,club)
+    : await categoryRecipients(event, notification, moduleSetting)
   const reminder = quizPush && event.reminderId
   const payload = {
     title: reminder ? 'Simkoll · Quizpåminnelse' : event.category === 'publishedWorkouts' && event.workoutCount > 1 ? 'Simkoll · Nya passalternativ' : notification.title,
@@ -327,7 +338,8 @@ export async function deliverCategoryPush(event, send) {
       ? `${event.workoutCount > 1 ? `${event.workoutCount} nya passalternativ har publicerats` : 'Ett nytt simpass har publicerats'} för ${new Intl.DateTimeFormat('sv-SE', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(`${event.date}T12:00:00Z`))}${event.timeOfDay === 'morning' ? ' · morgonpass' : event.timeOfDay === 'afternoon' ? ' · eftermiddag / kväll' : ''}. Öppna veckoplaneringen i Simkoll.`
       : event.category === 'legends' && event.profileId ? 'Din tränare har skickat spelidén till dig. Öppna Swim Legends i Simkoll.'
       : reminder ? 'Du har ett quiz kvar att svara på. Tryck för att öppna det.' : notification.body,
-    screen: event.category === 'legends' ? 'legends/' + event.id
+    screen: duel ? 'legends/duels/' + event.id
+      : event.category === 'legends' ? 'legends/' + event.id
       : quizPush ? quizPushScreen(event.id, event.reminderId) : notification.screen,
     talkId: event.category === 'developmentTalks' ? event.id : undefined,
     tag: `simkoll-${event.category}-${event.id}`,

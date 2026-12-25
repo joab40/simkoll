@@ -1,31 +1,23 @@
 import { randomUUID } from 'node:crypto'
-import { analyticsRows } from './analytics-rows.js'
 import { supabaseRequest } from './supabase.js'
 import { stockholmDate } from './profile-auth.js'
 import { strokes,trainingPrice,trainStroke } from '../shared/legends-special.js'
 import { trainingView } from '../shared/legends-training.js'
 import { trainingContext } from './legends-training.js'
-import { duelOpponents } from './legends-duels.js'
+import { duelOpponents,competitions } from './legends-duels.js'
+import { challengeOpponent } from './legends-challenges.js'
+import { queueCategoryPush } from './web-push.js'
 import { careerProgress } from '../src/legends-graphics/development.js'
 import { defaultTour, planTour, setTourGoal, tourView } from '../shared/legends-tour-season.js'
 import { confirmRace, settleRace } from '../shared/legends-competition.js'
 import { lookupRecord } from '../src/legends-arena/records.js'
 import { awardStart } from '../shared/legends-tour.js'
-import { beginTrial, combinedMeets, competitionBook, finishTrial } from '../shared/legends-trials.js'
+import { beginTrial, combinedMeets, finishTrial } from '../shared/legends-trials.js'
 
 function check(ok,message='Spelet har ändrats. Hämta dina tider igen.',status=409){
   if(!ok)throw Object.assign(new Error(message),{status})
 }
 
-// Scope results to the private career, including after a club change. A
-// reset replaces the club key. Only the player's own splits leave the server.
-async function competitions(key){
-  const filter=encodeURIComponent(JSON.stringify([{done:true,entries:[{id:key}]}]))
-  const response=await analyticsRows('swim_legends_championships?status=in.(racing,finished)&heats=cs.'+filter+
-    '&select=meet_date,status,events,heats,pool&order=meet_date.desc,id')
-  check(response.ok&&!response.truncated,'Kunde inte hämta dina KM-tider. Försök igen.',503)
-  return competitionBook(await response.json(),key)
-}
 
 // SQL 192 limits the JSONB text to 256 KiB. Reserve space for the next
 // start, including a long-distance PB, and count PostgreSQL's spacing.
@@ -47,8 +39,9 @@ export async function legendsTrials(profileId,group,body,gameFilter,studio,invit
   const {action}=body
   // Compute the swimmer and the conditional write from the same player snapshot.
   const startFields=action==='trial-start'?',model,revision,training_revision,training_state,training_since,balance_cutover':action==='trial-finish'?',training_revision,training_state,training_since,balance_cutover':''
-  const duel=action==='trial-start'&&body.opponentId!==undefined
-  const fields=action==='trial-duels'?'club_key,club_group':'club_key,trial_revision,trial_state'+startFields+(duel?',club_group':'')
+  const invitedRace=action==='trial-start'&&body.challengeId!==undefined
+  const duel=action==='trial-start'&&(body.opponentId!==undefined||invitedRace)
+  const fields=action==='trial-duels'?'club_key,club_group,club_duels':'club_key,trial_revision,trial_state'+startFields+(duel?',club_group':'')+(invitedRace?',club_duels':'')
   const read=await supabaseRequest(path+'&select='+fields)
   check(read.ok,'Kunde inte öppna Mina PB. Kontrollera SQL 192.',503)
   const [player]=await read.json()
@@ -72,7 +65,7 @@ export async function legendsTrials(profileId,group,body,gameFilter,studio,invit
     check(body.avatarRevision===player.revision,'Avataren har ändrats. Öppna spelet igen.')
     const [km,{development},opponent]=await Promise.all([meets(),
       trainingContext(profileId,group,player,{development:true,today,balances:!!body.price||!!body.meetId}),
-      duel?duelOpponents(player,group,invited,body):null])
+      invitedRace?challengeOpponent(player,group,invited,body):duel?duelOpponents(player,group,invited,body):null])
     const progress=careerProgress(development.now)
     const active=beginTrial(body,player.model,progress,{tests:state.tests,km,ledger:state.ledger,plans:state.plans,tourLog:body.meetId?tour().log:undefined,tour:{today,config}},randomUUID(),Date.now())
     if(active.tour)confirmRace(active,body.tourEnergy,development.balances?.energy,lookupRecord,studio?.records?.value)
@@ -81,12 +74,14 @@ export async function legendsTrials(profileId,group,body,gameFilter,studio,invit
       active.price=trainingPrice(studio?.special?.value,'trial',body.price,development.balances?.energy)
     }
     if(techniqueRevision)active.techniqueRevision=techniqueRevision
+    if(invitedRace)active.challengeId=body.challengeId
     next={...state,active}
     extra={active,km,build:progress.build,growth:progress.growth}
     guard='&revision=eq.'+player.revision+'&training_revision=eq.'+player.training_revision
     if(opponent){
       extra.opponent=opponent
       guard+='&club_group=eq.'+encodeURIComponent(player.club_group)
+      if(invitedRace)guard+='&club_duels=eq.true'
     }
   }else{
     check(state.active?.id===body.id&&state.active)
@@ -125,5 +120,7 @@ export async function legendsTrials(profileId,group,body,gameFilter,studio,invit
   if(!committed&&retry&&(extra.result?.award||state.active?.price))
     return legendsTrials(profileId,group,body,gameFilter,studio,invited,false)
   check(committed)
+  if(action==='trial-finish'&&state.active?.challengeId)
+    queueCategoryPush({category:'legendsResult',id:state.active.challengeId})
   return {...extra,revision:revision+1}
 }

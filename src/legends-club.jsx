@@ -328,14 +328,14 @@ function Meet({data,coach,player,level,getCalendar}){
   </>
 }
 
-function ClubWeek({coach,progress,openBook,openDuel,onSharing,practice,player,level,initialTab,save,showGrowth,guard,code,group,profiles,offset,onRevoked,back,changeWeek,changeGroup}){
+function ClubWeek({coach,progress,openBook,openDuel,duelCount,showSharing,onSharing,practice,player,level,initialTab,save,showGrowth,guard,code,group,profiles,offset,onRevoked,back,changeWeek,changeGroup}){
   const [tab,setTab]=useState(initialTab||'relay')
   const [records,setRecords]=useState(null)
   const [sharing,setSharing]=useState({live:false,testPb:false,practice:false,duels:false})
   function visibility(){
     return <div className="lc-sharing">
       <label><input type="checkbox" checked={!!sharing.duels} onChange={e=>setSharing({...sharing,duels:e.target.checked})}/>Låt simmarkompisar i gruppen utmana mina PB i spelet</label>
-      <small>Din tävlingsavatar kan simma mot andra även när du är offline. De ser ditt spel-PB, din start och dina mellantider från testlopp, KM eller Sverigetouren. Du förbrukar ingen energi. Stäng av för att stoppa nya dueller.</small>
+      <small>Ni kan skicka utmaningar inom gruppen. Kompisar kan möta din avatar offline och se ditt spel-PB med start och mellantider. När du simmar klart en utmaning ser ni båda sluttiden. Stänger du av delningen tas utmaningarna bort för er båda.</small>
       <label><input type="checkbox" checked={sharing.live} onChange={e=>setSharing({...sharing,live:e.target.checked})}/>Visa vilken spelvy jag har öppen för tränarna</label>
       <label><input type="checkbox" checked={sharing.testPb} onChange={e=>setSharing({...sharing,testPb:e.target.checked})}/>Visa även mina bästa testtider för tränarna</label>
       <label><input type="checkbox" checked={!!sharing.practice} onChange={e=>setSharing({...sharing,practice:e.target.checked})}/>Dela mina träningsresultat och kurvor i spelet med tränarna</label>
@@ -434,6 +434,13 @@ function ClubWeek({coach,progress,openBook,openDuel,onSharing,practice,player,le
   }
   const round=data?.round
   const joined=data&&(data.me||coach)
+  const sharingPanel=useRef(null)
+  useEffect(()=>{
+    if(showSharing&&joined&&sharingPanel.current){
+      sharingPanel.current.open=true
+      sharingPanel.current.scrollIntoView({block:'center'})
+    }
+  },[showSharing,joined])
   return <div ref={top} className="lc-body">
     <div className="lc-line lc-nav">
       {!coach&&<button type="button" disabled={busy} onClick={()=>allowChange()&&back()}>← Simhallen</button>}
@@ -459,7 +466,7 @@ function ClubWeek({coach,progress,openBook,openDuel,onSharing,practice,player,le
       {joined&&!coach&&<button type="button" disabled={busy} aria-pressed={tab==='series'} onClick={()=>chooseTab('series')}>Lagkappsserien</button>}
       <button type="button" disabled={busy} aria-pressed={tab==='heat'} onClick={()=>chooseTab('heat')}>{coach?'Simulera tävling':'Mina starter'}</button>
       {joined&&!coach&&<button type="button" disabled={busy} aria-pressed={tab==='km'} onClick={()=>chooseTab('km')}>KM</button>}
-      {joined&&!coach&&openDuel&&<button type="button" disabled={busy} onClick={()=>allowChange()&&openDuel()}>Kompisduell</button>}
+      {joined&&!coach&&openDuel&&<button type="button" disabled={busy} onClick={()=>allowChange()&&openDuel()}>Utmaningar {!!duelCount&&<b className="dc-badge">{duelCount}</b>}</button>}
       {openBook&&<button type="button" disabled={busy} onClick={()=>allowChange()&&openBook()}>Rekordboken</button>}
       {joined&&<button type="button" disabled={busy} aria-pressed={tab==='records'} onClick={()=>{
         if(tab!=='records'&&!allowChange())return
@@ -503,7 +510,7 @@ function ClubWeek({coach,progress,openBook,openDuel,onSharing,practice,player,le
         <Lineups key={data.week+'-'+data.people.map(p=>p.id).join()+'-'+(board?.revision||0)+'-'+Boolean(draft)} data={data} profiles={profiles}
           coach={coach} draft={draft} edit={next=>{setDraft(next);setDirty(true);setNote('')}} busy={busy} practice={practice} send={send}/>
       </fieldset>}
-      {!coach&&!practice&&<details><summary>Min synlighet i klubben</summary>
+      {!coach&&!practice&&<details ref={sharingPanel}><summary>Min synlighet i klubben</summary>
         <p>Tränare med tillgång till Swim Legends kan se XP, Gainz, mynt, energi och egenskaper på ditt spelarkort. De kan ge spelmynt och energi eller justera egenskaper. Bara du ändrar utseendet.</p>
         <p>Gruppen ser din klubbstil, ditt smeknamn, din nivå och dina speltider. I KM och Lagkappsserien visas din tävlingsstil. Om du lämnar döljs avataren och namnet. Redan simmade tider finns kvar i resultaten.</p>
         <p>Individuella lopp i KM och Sverigetouren kan ge spelrekord. Tränarna ser dina tävlings-PB. Testlopp ger inga spelrekord.</p>

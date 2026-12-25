@@ -438,3 +438,9 @@
 .sc-overview-cards small {font-size:13px;color:#c3e1ff}
 
 .sc-overview-cards button.eb-coach-card {background-image:linear-gradient(105deg,#021634 10%,#084562e8 60%,#0b585a82),url('/swim-legends-outdoor.jpg')}
+
+.sc-game .sc-dashboard .dc-shortcut:not(.sl-race-button) {
+  border-color:#ffdb58; background:linear-gradient(120deg,#0b5472,#091933);
+}
+.sc-game .dc-shortcut svg,.sc-game .dc-shortcut>b { color:var(--gold) }
+.dc-badge {border-radius:12px;display:inline-grid;place-items:center;min-width:21px;padding:2px 6px;font-size:12px;background:#ffda4b;color:#042344}

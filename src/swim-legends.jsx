@@ -25,8 +25,8 @@ export function useLegendsPreview(code, enabled, profileId, target, onRead) {
     const controller = new AbortController()
     const stop = startVisiblePolling(async () => {
       try {
-        const data = await apiRequest(legendsUrl, code, { signal:controller.signal })
-        if (!controller.signal.aborted) setPreview({ profileId, data:data.preview, beta:data.beta === true, target })
+        const data = await apiRequest(legendsUrl+'&duels=1', code, { signal:controller.signal })
+        if (!controller.signal.aborted) setPreview({ profileId, data:data.preview, beta:data.beta === true, duelCount:data.duelCount||0, target })
       } catch (e) {
         if (!controller.signal.aborted && e.status === 403) setPreview(null)
       }
@@ -51,7 +51,7 @@ export function useLegendsPreview(code, enabled, profileId, target, onRead) {
     setDialog(id)
   }
   useEffect(() => {
-    if (!target || current?.target !== target || handled.current === target) return
+    if (!target?.revision || current?.target !== target || handled.current === target) return
     handled.current = target
     if (poll?.revision === target.revision) show()
   }, [target, current])
@@ -64,7 +64,7 @@ export function useLegendsPreview(code, enabled, profileId, target, onRead) {
     refresh(n => n+1)
   }
   return [poll, () => refresh(n => n + 1), current?.beta, {
-    invited, thanked:Boolean(poll?.choice && thanked === id), notice, show, read,
+    invited, thanked:Boolean(poll?.choice && thanked === id), notice, show, read,duelCount:current?.duelCount||0,
     open:Boolean(id && id===dialog), close:()=>setDialog(null), voted,
   }]
 }
@@ -88,7 +88,7 @@ function loadCareer() {
   return careerModule ??= import('./legends-career.jsx').catch(() => null)
 }
 
-export function LegendsBeta({ code, profileId, refresh, active }) {
+export function LegendsBeta({ code, profileId, refresh, active, duelCount,duelOpen }) {
   const [preview,setPreview]=useState(null)
   const [attempt,retry]=useState(0)
   const [game, setGame] = useState(null)
@@ -118,7 +118,7 @@ export function LegendsBeta({ code, profileId, refresh, active }) {
     return ()=>{controller.abort();stop()}
   },[active,game,attempt,playerUrl,code])
   function close() {
-    if (!closeGuard.current || closeGuard.current()) setGame(null)
+    if (!closeGuard.current || closeGuard.current()) { setGame(null);refresh() }
   }
   async function save(body) {
     return apiRequest(playerUrl, code, {
@@ -127,25 +127,34 @@ export function LegendsBeta({ code, profileId, refresh, active }) {
   }
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
-  async function open() {
+  async function open(initialDuel) {
     setPending(true); setError('')
     try {
       const [data, module] = await Promise.all([apiRequest(playerUrl, code), loadCareer()])
       if (!Object.hasOwn(data, 'player')) throw new Error('Ditt spelkonto kunde inte läsas. Försök igen.')
       if (!module) { setLoadFailed(true); return }
-      setGame({ Career:module.default, player:data.player,studio:data.studio })
+      setGame({ Career:module.default, player:data.player,studio:data.studio,initialDuel })
     } catch (e) {
       setError(e.message)
       if (e.status === 403) refresh()
     } finally { setPending(false) }
   }
+  const handledDuel=useRef(null)
+  useEffect(()=>{
+    if(!duelOpen||handledDuel.current===duelOpen||pending)return
+    handledDuel.current=duelOpen
+    if(!game)open(duelOpen.duel)
+    else setGame(current=>({...current,duelLink:duelOpen}))
+  },[duelOpen,pending,game])
   const action=<div className="legends-launch">
+      {!!duelCount&&<button type="button" className="legends-duel-count" disabled={pending} onClick={()=>open(true)}>
+        Utmaningar <b>{duelCount}</b></button>}
       {loadFailed ? <>
         <p role="alert">Spelet kunde inte laddas. Ladda om Simkoll och öppna spelet igen.</p>
         <div className="legends-ballot-actions">
           <button type="button" onClick={() => window.location.reload()}>Ladda om Simkoll</button>
         </div>
-      </> : <button className="legends-play" type="button" onClick={open} disabled={pending}>
+      </> : <button className="legends-play" type="button" onClick={()=>open()} disabled={pending}>
         {pending ? 'Öppnar…' : preview?.card===null ? 'Skapa min simmare' : 'Till simhallen'} <span aria-hidden="true">→</span>
       </button>}
       {error && <p role="alert">{error}</p>}
@@ -164,7 +173,7 @@ export function LegendsBeta({ code, profileId, refresh, active }) {
     {game && createPortal(<ChatReadDialog title="Swim Legends" eyebrow="Betatest" className="legends-dialog"
       closeLabel="Stäng Swim Legends" onClose={close}>
       <StudioContext.Provider value={{studio:game.studio}}>
-        <game.Career accountId={'swimmer-' + profileId} initialPlayer={game.player} save={save}
+        <game.Career accountId={'swimmer-' + profileId} initialPlayer={game.player} initialDuel={game.initialDuel} duelLink={game.duelLink} save={save}
           closeGuard={closeGuard} onRevoked={refresh} />
       </StudioContext.Provider>
     </ChatReadDialog>, document.body)}
