@@ -1,0 +1,98 @@
+.app-shell:has(> :is(.home, .swimmer-planning, .training-diary-page, .swimmer-goals, .my-profile-page).theme-new-year) {
+  background: radial-gradient(ellipse at 10% 0, #e0edfa, transparent 42%), #f5f7fc;
+}
+:is(.home, .swimmer-planning, .training-diary-page, .swimmer-goals, .my-profile-page, .assistant-panel).theme-new-year {
+  --swimmer-accent: #254579;
+  --swimmer-tint: #e2ecfd;
+  --swimmer-line: #cbd9ed;
+  --swimmer-surface: #f3f7ff;
+}
+.home.theme-new-year .mood-hero {
+  --ny-gutter: 48px;
+  display: flex;
+  flex-direction: column;
+  padding-inline: var(--ny-gutter);
+  padding-bottom: 0;
+  isolation: isolate;
+  color: #fffcf3;
+  background:
+    radial-gradient(ellipse at 92% 18%, #19678688, transparent 48%),
+    radial-gradient(ellipse at 10% 5%, #293971, transparent 64%),
+    linear-gradient(135deg, #132450, #071533 60%, #030e26);
+  border: 1px solid #28436a;
+  box-shadow: inset 0 1px 0 #fceabf44;
+}
+.home.theme-new-year .mood-hero::before {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(circle at 8% 36%, #fde2a968 0 .75px, transparent 1.4px) 0 0/193px 137px,
+    radial-gradient(circle at 19% 46%, #ecf8ff65 0 .55px, transparent 1.2px) 0 0/141px 89px,
+    radial-gradient(circle at 74% 77%, #f8eabd88 0 1px, transparent 1.5px) 0 0/315px 183px;
+  transform: rotate(-13deg) scale(1.45);
+}
+.home.theme-new-year .mood-hero::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: min(28%, 250px);
+  height: 110px;
+  pointer-events: none;
+  z-index: -1;
+  transform: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 110'%3E%3Cdefs%3E%3ClinearGradient id='trail'%3E%3Cstop stop-color='%23ffe2a5'/%3E%3Cstop offset='1' stop-color='%23ffdc9e' stop-opacity='0'/%3E%3C/linearGradient%3E%3Cpath id='star' d='M0-12Q1-1 8 0Q1 1 0 12Q-1 1-8 0Q-1-1 0-12'/%3E%3C/defs%3E%3Cpath fill='url(%23trail)' d='M65 70 216 -6 65 72Z'/%3E%3Cg fill='%23ffdd98'%3E%3Cuse href='%23star' transform='translate(65 71)'/%3E%3Cuse href='%23star' transform='translate(169 46) scale(.8)'/%3E%3Cuse href='%23star' transform='translate(195 73) scale(.4)'/%3E%3Cuse href='%23star' transform='translate(28 29) scale(.4)'/%3E%3C/g%3E%3C/svg%3E") right top / contain no-repeat;
+}
+.home.theme-new-year .mood-hero:has(.has-competition-logo)::after { content: none; }
+.home.theme-new-year .mood-hero > * { flex-shrink: 0; }
+.home.theme-new-year .mood-hero :is(.mood-context, .response-count, .active-count, .emoji-cloud p) { color: #deedff; }
+.home.theme-new-year .mood-hero :is(.eyebrow.light, .response-count strong, .star-progress .earned) { color: #ffdb8d; }
+.home.theme-new-year .mood-hero .response-count { border-color: #ffe6aa45; }
+.new-year-banner {
+  container-type: size;
+  height: clamp(135px, 19vw, 196px);
+  margin: auto calc(0px - var(--ny-gutter, 0px)) 0;
+  pointer-events: none;
+  user-select: none;
+}
+.new-year-preview { margin-top: 16px; }
+.new-year-preview .new-year-banner {
+  background: linear-gradient(130deg, #25396b, #061530);
+  border-radius: 16px;
+  overflow: hidden;
+}
+.new-year-preview small { display: block; margin-top: 6px; color: var(--muted); }
+.home.theme-new-year :is(.start-card, .weekly-training-card, .workout-card, .swim-inbox-card) {
+  border-color: var(--swimmer-line);
+  background: linear-gradient(120deg, #fffefb, var(--swimmer-surface));
+  box-shadow: 0 5px 16px #163c7309;
+}
+.home.theme-new-year :is(.start-card, .weekly-training-card, .workout-card) .eyebrow { color: var(--swimmer-accent); }
+.home.theme-new-year .primary-button { background: #203d72; border-color: #203d72; color: #fffdfa; }
+.home.theme-new-year .primary-button:hover:not(:disabled) { background: #122951; border-color: #122951; }
+.home.theme-new-year .slide-choices { background: var(--swimmer-tint); border-color: var(--swimmer-line); }
+.home.theme-new-year .slide-choices button[aria-pressed=false] { color: #233856; }
+.home.theme-new-year .slide-choices [aria-pressed=true] { background: var(--swimmer-accent); }
+.home.theme-new-year .arcade-shortcut {
+  --arcade-deep: #101d42;
+  --arcade-glow: #20577d;
+  --arcade-light: #fff1d2;
+  --arcade-edge: #dfab58;
+  --arcade-accent: #ffda8b;
+}
+.home.theme-new-year .swim-inbox-card {
+  --inbox-edge: #cfae73;
+  --inbox-accent: var(--swimmer-accent);
+  --inbox-badge-text: white;
+}
+.swimmer-theme-picker[data-theme-preview="new-year"] { --swatch: #192e58; --accent: #ffcd73; }
+@media (max-width: 640px) {
+  .home.theme-new-year .mood-hero { --ny-gutter: 23px; }
+  .new-year-banner { height: clamp(105px, 31vw, 148px); }
+}
+@media (max-width: 350px) {
+  .home.theme-new-year .mood-hero { --ny-gutter: 18px; }
+}

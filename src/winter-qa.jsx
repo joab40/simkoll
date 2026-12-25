@@ -1,3 +1,5 @@
+import { swimmerThemes } from './swimmer-themes.js'
+import NewYearBanner from './new-year-banner.jsx'
 import React, { useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import WinterHeroDecor, { WinterTrainingBuddy } from './winter-theme.jsx'
@@ -6,7 +8,7 @@ import './competition-logo.css'
 import './styles.css'
 
 const params = new URLSearchParams(window.location.search)
-const initialTheme = params.get('theme') === 'christmas' ? 'christmas' : 'snow'
+const initialTheme = Object.hasOwn(swimmerThemes, params.get('theme')) ? params.get('theme') : 'snow'
 const responseParam = params.get('responses')
 const previewFeelings = ['🤩', '😌', '😌', '😌', '😌', '😌', '🙂', '🙂', '🙂', '🙂', '😌', '😌', '😌', '😌', '🙂', '😌']
 
@@ -15,7 +17,7 @@ function WinterPreview() {
   const winter = enabled && theme === 'snow'
   const christmas = enabled && theme === 'christmas'
   const responseCount = /^\d{1,2}$/.test(responseParam ?? '') ? Number(responseParam) : christmas ? 24 : 8
-  return <div className="app-shell"><div style={{ maxWidth: 1060, margin: '20px auto 0', padding: '0 16px' }}><p>Fiktiv förhandsvisning · inga riktiga svar eller databasändringar.</p><div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'center', fontSize: 12 }}><label><input type="checkbox" checked={enabled} onChange={event => setEnabled(event.target.checked)} /> Säsongsteman</label><label><input type="checkbox" checked={motion} onChange={event => setMotion(event.target.checked)} /> Visuella effekter</label><label>Tema <select value={theme} onChange={event => setTheme(event.target.value)}><option value="snow">Vinter · Snö</option><option value="halloween">Halloween</option><option value="christmas">Jul</option><option value="none">Standard</option></select></label></div></div>
+  return <div className="app-shell"><div style={{ maxWidth: 1060, margin: '20px auto 0', padding: '0 16px' }}><p>Fiktiv förhandsvisning · inga riktiga svar eller databasändringar.</p><div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'center', fontSize: 12 }}><label><input type="checkbox" checked={enabled} onChange={event => setEnabled(event.target.checked)} /> Säsongsteman</label><label><input type="checkbox" checked={motion} onChange={event => setMotion(event.target.checked)} /> Visuella effekter</label><label>Tema <select value={theme} onChange={event => setTheme(event.target.value)}>{Object.entries(swimmerThemes).map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label></div></div>
     <main className={`page-content home${enabled && theme !== 'none' ? ` theme-${theme}` : ''}`}>
       <div className="swimmer-hero-carousel home-hero-carousel"><div className="swimmer-hero-track"><div className="swimmer-hero-slide">
       <section className="mood-hero">
@@ -31,6 +33,7 @@ function WinterPreview() {
         <div className="response-count"><span><strong>{responseCount}</strong> svar idag</span><span className="active-count"><strong>{Math.max(12, responseCount + 1)}</strong> profiler inne idag</span></div>
         <div className="mood-footer"><div className="star-progress" aria-label="Tre av fyra träningsstjärnor"><span className="earned">★</span><span className="earned">★</span><span className="earned">★</span><span>★</span></div><div className="streak-chip">🔥 <strong>7</strong> dagar i rad</div></div>
         {christmas && <ChristmasHeroDecor animate={motion} />}
+        {enabled && theme === 'new-year' && <NewYearBanner animate={motion} />}
       </section>
       </div></div></div>
       <section className="start-card"><div><p className="eyebrow">Din stund</p><h2>Hur känns det idag?</h2><p>Ta en stund och känn efter.</p></div><div className="start-card-actions"><button type="button" className="primary-button" onClick={() => setNotice('Incheckningsknappen fungerar. Det här är bara en förhandsvisning, inget sparas.')}>Checka in →</button></div></section>

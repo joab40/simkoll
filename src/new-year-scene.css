@@ -1,0 +1,116 @@
+.ny-scene {
+  position: relative;
+  height: 100%;
+  isolation: isolate;
+  overflow: hidden;
+  color: #ffdf97;
+  background: radial-gradient(ellipse at 75% 90%, #00679570, transparent 62%);
+  mask-image: linear-gradient(transparent, black 12%);
+}
+.ny-coast {
+  position: absolute;
+  inset: auto 0 0;
+  height: 122%;
+  background: url('/assets/new-year-coast.webp') center bottom / 100% 100% no-repeat;
+  mask-image: linear-gradient(transparent 15%, black 57%);
+}
+.ny-friends {
+  position: absolute;
+  left: 9%;
+  bottom: 1%;
+  height: 94%;
+  width: auto;
+  max-width: 37%;
+  object-fit: contain;
+  object-position: center bottom;
+  filter: drop-shadow(0 3px 4px #01081777);
+}
+.ny-greeting {
+  display: grid;
+  justify-items: center;
+  position: absolute;
+  left: 50%;
+  top: 38%;
+  transform: translate(-50%, -50%);
+  color: #ffe4a0;
+  white-space: nowrap;
+  text-shadow: 0 1px 5px #090f29;
+}
+.ny-greeting span {
+  display: flex;
+  align-items: center;
+  gap: .75em;
+  font: 800 12px/1.4 sans-serif;
+  font: 800 clamp(10px, 1.65cqw, 16px)/1.4 'DM Sans', sans-serif;
+  letter-spacing: .22em;
+  text-transform: uppercase;
+}
+.ny-greeting span::before, .ny-greeting span::after {
+  content: '';
+  width: clamp(18px, 3.8cqw, 40px);
+  height: 8px;
+  background: linear-gradient(to right, transparent, currentColor);
+  clip-path: polygon(0 43%, 78% 43%, 87% 0, 100% 50%, 87% 100%, 78% 57%, 0 57%);
+}
+.ny-greeting span::after { transform: scaleX(-1); }
+.ny-greeting strong {
+  font: 700 48px/1 Georgia, serif;
+  font: 700 min(12cqw, 48cqh)/.93 'Times New Roman', serif;
+  font-variant-numeric: lining-nums;
+  letter-spacing: -.04em;
+  padding-inline-end: .04em;
+  color: #ffde93;
+}
+@supports (background-clip: text) {
+  .ny-greeting strong {
+    background: linear-gradient(175deg, #ffc35a 6%, #fff8df 31%, #ffda83 55%, #efac55 68%, #ffedb9 88%);
+    background-clip: text;
+    color: transparent;
+    text-shadow: none;
+    filter: drop-shadow(0 2px 1px #88531c) drop-shadow(0 3px 6px #03092180);
+  }
+}
+.ny-firework {
+  position: absolute;
+  width: 12%;
+  overflow: visible;
+  aspect-ratio: 1;
+  background: radial-gradient(closest-side, #fff8d6a8, transparent 16%, transparent 100%);
+}
+.ny-gold { width: min(17%, 65cqh); left: 71%; top: 6%; color: #ffcf69; --burst-delay: -1.2s; }
+.ny-aqua { width: min(10%, 42cqh); left: 86%; top: 24%; color: #73f9fa; --burst-delay: -5.3s; }
+.ny-peach { width: min(11%, 45cqh); left: 28%; top: 18%; color: #ffad92; --burst-delay: -3.4s; }
+
+@container (max-width: 760px) {
+  .ny-friends { left: 4%; }
+  .ny-greeting { left: 51%; }
+  .ny-gold { left: 72%; width: min(20%, 63cqh); }
+  .ny-aqua { left: 87%; top: 26%; width: min(12%, 38cqh); }
+  .ny-peach { left: 24%; width: 10%; }
+}
+@container (max-width: 520px) {
+  .ny-friends { left: 1%; max-width: 33%; }
+  .ny-greeting { left: 53.5%; top: 37%; }
+  .ny-greeting span { font-size: clamp(9px, 2.65cqw, 12px); letter-spacing: .17em; gap: .5em; }
+  .ny-greeting span::before, .ny-greeting span::after { width: 4cqw; }
+  .ny-greeting strong { font-size: 16cqw; }
+  .ny-gold { width: 24%; left: 74%; top: 8%; }
+  .ny-aqua { width: 13%; left: 72%; top: 40%; }
+  .ny-peach { display: none; }
+}
+@media (max-width: 640px) {
+  .ny-coast { background-image: url('/assets/new-year-coast-small.webp'); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ny-moving .ny-firework { animation: ny-bloom 6.6s ease-out var(--burst-delay) infinite; }
+}
+@keyframes ny-bloom {
+  0% { opacity: 0; transform: translateY(3%) scale(.12); }
+  9% { opacity: 1; transform: scale(.71); }
+  25% { opacity: 1; transform: scale(.95); }
+  52% { opacity: .8; }
+  78%, 100% { opacity: 0; transform: translateY(10%) scale(1.05); }
+}
+@media (forced-colors: active) {
+  .ny-greeting strong { color: CanvasText; filter: none; }
+}

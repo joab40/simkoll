@@ -1,3 +1,5 @@
+import { swimmerThemes, swimmerThemeFor } from './swimmer-themes.js'
+import NewYearBanner from './new-year-banner.jsx'
 import { CoachTitle } from './module-help.jsx'
 import { usePendingAction, AsyncButton } from './async-button.jsx'
 import { useState, useEffect } from 'react'
@@ -155,6 +157,37 @@ function SessionSettings({ code }) {
   return <section className="settings-card session-settings"><h2>Inloggning</h2><p className="settings-help">Bestäm hur länge en aktiv session får finnas kvar på enheten. Lösenord och PIN sparas aldrig i webbläsaren.</p>{select('coachSessionDays', 'Tränare')}{select('swimmerSessionDays', 'Simmare')}<div className="settings-actions"><AsyncButton className="primary-button" onClick={save}>Spara sessionstid</AsyncButton>{saved && <span className="settings-saved">Sparat ✓</span>}</div></section>
 }
 
+function SwimmerThemeSettings({ settings, setSettings }) {
+  const theme = swimmerThemeFor(settings)
+  const enabled = (settings.swimmerThemesEnabled ?? settings.swimmer?.themesEnabled) !== false
+  const effects = settings.swimmerEffects !== false
+  const update = patch => setSettings(current => ({ ...current, ...patch }))
+  return <section className="settings-card">
+    <h2>Simmarnas välkomstpepp</h2>
+    <p className="settings-help">Visa tävlingsnedräkning, passpepp och diskreta färgeffekter på simmarnas startsida.</p>
+    <label className="settings-toggle-row">
+      <span><strong>Visuella effekter</strong><small>{effects ? 'På för alla simmare' : 'Avstängda för alla simmare'}</small></span>
+      <input type="checkbox" checked={effects} onChange={() => update({ swimmerEffects: !effects })} />
+    </label>
+    <label className="settings-toggle-row">
+      <span><strong>Säsongsteman</strong><small>{enabled ? 'På för simmare' : 'Avstängda för simmare'}</small></span>
+      <input type="checkbox" checked={enabled} onChange={() => update({ swimmerThemesEnabled: !enabled })} />
+    </label>
+    <label className="settings-field swimmer-theme-field">
+      <span><strong>Välj tema</strong><small>Temat ändrar bara färg och stämning.</small></span>
+      <span className="swimmer-theme-picker" data-theme-preview={theme}>
+        <select value={theme} onChange={event => update({ swimmerTheme: event.target.value })}>
+          {Object.entries(swimmerThemes).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+        </select>
+      </span>
+    </label>
+    {theme === 'new-year' && <div className="new-year-preview">
+      <NewYearBanner animate={enabled && effects} />
+      <small>{enabled ? 'Förhandsvisning av simmarnas nyårshälsning' : 'Slå på säsongsteman för att visa hälsningen för simmarna.'}</small>
+    </div>}
+  </section>
+}
+
 function WebappSettingsContent({ code }) {
   const [settings, setSettings] = useState({ swimmer: {}, coach: {} })
   const [saved, setSaved] = useState(false)
@@ -164,7 +197,9 @@ function WebappSettingsContent({ code }) {
   const save = async () => { await apiRequest('/api/goals', code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'save-settings', settings }) }); window.dispatchEvent(new CustomEvent('simkoll-settings-updated', { detail: settings })); setSaved(true); setTimeout(() => setSaved(false), 1800) }
   const reset = async () => { const result = await apiRequest('/api/goals', code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'reset-settings' }) }); setSettings(result.settings) }
   const list = (role, features) => <div className="settings-list">{features.map(([key, label]) => <label key={key}><span><strong>{label}</strong><small>{settings[role]?.[key] === false ? 'Dold' : 'Synlig'}</small></span><input type="checkbox" checked={settings[role]?.[key] !== false} onChange={() => toggle(role, key)} /></label>)}</div>
-  return <section className="webapp-settings"><section className="settings-card"><h2>Språkmodellstöd</h2><p className="settings-help">Stäng av alla anrop till språkmodeller. Trendanalyser, textförbättring och importtolkning blockeras då även på serversidan.</p><label className="settings-toggle-row"><span><strong>AI-stöd</strong><small>{settings.aiEnabled === false ? 'Avstängt – inga anrop görs' : 'På – AI-funktioner är tillgängliga'}</small></span><input type="checkbox" checked={settings.aiEnabled !== false} onChange={() => setSettings((current) => ({ ...current, aiEnabled: current.aiEnabled === false }))} /></label><label className="settings-field ai-token-limit"><span><strong>Tokenstak per månad</strong><small>0 betyder obegränsat. När taket nås stoppas nya AI-anrop tills nästa månad.</small></span><input type="number" min="0" step="1000" value={settings.aiMonthlyTokenLimit || 0} onChange={(event) => setSettings((current) => ({ ...current, aiMonthlyTokenLimit: Math.max(0, Number(event.target.value) || 0) }))} /></label></section><section className="settings-card"><h2>Simmarnas välkomstpepp</h2><p className="settings-help">Visa tävlingsnedräkning, passpepp och diskreta färgeffekter på simmarnas startsida.</p><label className="settings-toggle-row"><span><strong>Visuella effekter</strong><small>{settings.swimmerEffects === false ? 'Avstängda för alla simmare' : 'På för alla simmare'}</small></span><input type="checkbox" checked={settings.swimmerEffects !== false} onChange={() => setSettings((current) => ({ ...current, swimmerEffects: current.swimmerEffects === false }))} /></label><label className="settings-toggle-row"><span><strong>Säsongsteman</strong><small>{settings.swimmerThemesEnabled === false ? 'Avstängda för simmare' : 'På för simmare'}</small></span><input type="checkbox" checked={settings.swimmerThemesEnabled !== false} onChange={() => setSettings((current) => ({ ...current, swimmerThemesEnabled: current.swimmerThemesEnabled === false }))} /></label><label className="settings-field swimmer-theme-field"><span><strong>Välj tema</strong><small>Temat ändrar bara färg och stämning.</small></span><span className="swimmer-theme-picker" data-theme-preview={settings.swimmerTheme || 'none'}><select value={settings.swimmerTheme || 'none'} onChange={(event) => setSettings((current) => ({ ...current, swimmerTheme: event.target.value }))}><option value="none">Standard</option><option value="halloween">Halloween 🎃</option><option value="snow">Snö ❄️</option><option value="christmas">Jul 🎄</option></select></span></label></section><section className="settings-card"><h2>Simmarvyn</h2>{list('swimmer', swimmerFeatures)}</section><section className="settings-card"><h2>Appfeedback för simmare</h2><p className="settings-help">Visa eller dölj frågan “Hur kan vi göra Simkoll bättre?” längst ned på simmarens startsida.</p><label className="settings-toggle-row"><span><strong>Appfeedback</strong><small>{settings.swimmer?.appFeedback === false ? 'Dold för simmare' : 'Synlig för simmare'}</small></span><input type="checkbox" checked={settings.swimmer?.appFeedback !== false} onChange={() => toggle('swimmer', 'appFeedback')} /></label></section><section className="settings-card"><h2>Egna peppmeddelanden</h2><p className="settings-help">Tillåt simmare att skriva egna peppmeddelanden. Meddelandet kontrolleras innan det skickas.</p><label className="settings-toggle-row"><span><strong>Egna meddelanden</strong><small>{settings.swimmer?.customPep === false ? 'Avstängda för simmare' : 'På för simmare'}</small></span><input type="checkbox" checked={settings.swimmer?.customPep !== false} onChange={() => toggle('swimmer', 'customPep')} /></label></section><div className="settings-actions"><AsyncButton className="primary-button" onClick={save}>Spara inställningar</AsyncButton><button className="secondary-button" onClick={reset}>Återställ standard</button>{saved && <span className="settings-saved">Sparat ✓</span>}</div></section>
+  return <section className="webapp-settings"><section className="settings-card"><h2>Språkmodellstöd</h2><p className="settings-help">Stäng av alla anrop till språkmodeller. Trendanalyser, textförbättring och importtolkning blockeras då även på serversidan.</p><label className="settings-toggle-row"><span><strong>AI-stöd</strong><small>{settings.aiEnabled === false ? 'Avstängt – inga anrop görs' : 'På – AI-funktioner är tillgängliga'}</small></span><input type="checkbox" checked={settings.aiEnabled !== false} onChange={() => setSettings((current) => ({ ...current, aiEnabled: current.aiEnabled === false }))} /></label><label className="settings-field ai-token-limit"><span><strong>Tokenstak per månad</strong><small>0 betyder obegränsat. När taket nås stoppas nya AI-anrop tills nästa månad.</small></span><input type="number" min="0" step="1000" value={settings.aiMonthlyTokenLimit || 0} onChange={(event) => setSettings((current) => ({ ...current, aiMonthlyTokenLimit: Math.max(0, Number(event.target.value) || 0) }))} /></label></section>
+    <SwimmerThemeSettings settings={settings} setSettings={setSettings} />
+    <section className="settings-card"><h2>Simmarvyn</h2>{list('swimmer', swimmerFeatures)}</section><section className="settings-card"><h2>Appfeedback för simmare</h2><p className="settings-help">Visa eller dölj frågan “Hur kan vi göra Simkoll bättre?” längst ned på simmarens startsida.</p><label className="settings-toggle-row"><span><strong>Appfeedback</strong><small>{settings.swimmer?.appFeedback === false ? 'Dold för simmare' : 'Synlig för simmare'}</small></span><input type="checkbox" checked={settings.swimmer?.appFeedback !== false} onChange={() => toggle('swimmer', 'appFeedback')} /></label></section><section className="settings-card"><h2>Egna peppmeddelanden</h2><p className="settings-help">Tillåt simmare att skriva egna peppmeddelanden. Meddelandet kontrolleras innan det skickas.</p><label className="settings-toggle-row"><span><strong>Egna meddelanden</strong><small>{settings.swimmer?.customPep === false ? 'Avstängda för simmare' : 'På för simmare'}</small></span><input type="checkbox" checked={settings.swimmer?.customPep !== false} onChange={() => toggle('swimmer', 'customPep')} /></label></section><div className="settings-actions"><AsyncButton className="primary-button" onClick={save}>Spara inställningar</AsyncButton><button className="secondary-button" onClick={reset}>Återställ standard</button>{saved && <span className="settings-saved">Sparat ✓</span>}</div></section>
 }
 
 function OpenChatSettings({ code }) {

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { adventCandleCount } from './christmas-advent.js'
 import { startVisiblePolling } from './visible-refresh.js'
+import { useSeasonalMotion } from './use-seasonal-motion.js'
 import './christmas-theme.css'
 
 const stars = [
@@ -12,24 +13,11 @@ const stars = [
 export default function ChristmasHeroDecor({ animate = true }) {
   const scene = useRef(null)
   const [candles, setCandles] = useState(adventCandleCount)
-  const [moving, setMoving] = useState(false)
+  const moving = useSeasonalMotion(scene, animate)
 
   useEffect(() => startVisiblePolling(() => setCandles(adventCandleCount()), 60000), [])
 
-  useEffect(() => {
-    if (!animate || typeof IntersectionObserver === 'undefined') return undefined
-    let visible = false
-    const update = () => setMoving(visible && !document.hidden)
-    const observer = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; update() })
-    observer.observe(scene.current)
-    document.addEventListener('visibilitychange', update)
-    return () => {
-      observer.disconnect()
-      document.removeEventListener('visibilitychange', update)
-    }
-  }, [animate])
-
-  return <div className={`christmas-decor${animate && moving ? ' christmas-moving' : ''}`}>
+  return <div className={`christmas-decor${moving ? ' christmas-moving' : ''}`}>
     <div className="christmas-stars" aria-hidden="true">{stars.map(([left, top, size], index) =>
       <i key={left} style={{ left: `${left}%`, top: `${top}%`, '--star-size': `${size}px`, '--star-delay': `-${index * 0.8}s` }} />
     )}</div>
