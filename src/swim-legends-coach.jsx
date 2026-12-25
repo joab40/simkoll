@@ -12,6 +12,7 @@ import { LegendsInviteCard, LegendsPreview, legendsUrl, sendLegends } from './sw
 import LegendsInfo from './legends-info.jsx'
 
 const GraphicsStudio = deferredPanel(() => import('./legends-graphics-studio.jsx'), 'Hämtar Grafikstudion…')
+const RecordStudio = deferredPanel(() => import('./legends-record-studio.jsx'), 'Hämtar Rekordcentralen…')
 const EnergyStudio = deferredPanel(() => import('./legends-energy-studio.jsx'), 'Hämtar energibonusar…')
 const GoalStudio = deferredPanel(() => import('./legends-goal-studio.jsx'), 'Hämtar målbonusar…')
 const TourStudio = deferredPanel(() => import('./legends-tour-studio.jsx'), 'Hämtar Sverigetouren…')
@@ -371,7 +372,7 @@ function TourCards({config,navigate}){
     <button type="button" onClick={()=>navigate('tour')}>
       <strong>Sverigetouren →</strong>
       <span>{dates.filter(d=>d.canPlan).length} öppna för anmälan · {dates.filter(d=>d.canRace).length} öppna för start</span>
-      <small>Ställ in säsong, belöningar och premiärdatum för klubbrekord</small>
+      <small>Ställ in säsong, belöningar och premiärdatum för spelrekord</small>
     </button>
     <button type="button" className="gr-coach-card" onClick={()=>navigate('goals')}>
       <strong>Målbonusar →</strong>
@@ -383,6 +384,11 @@ function TourCards({config,navigate}){
       <span>Startenergi, dagsenergi och fem veckobonusar</span>
       <small>Ställ in beloppen och testa hur mycket en ny simmare kan träna</small>
     </button>
+    <button type="button" onClick={()=>navigate('recordbook')}>
+      <strong>Rekordcentralen →</strong>
+      <span>Klubbrekord · Junior och senior</span>
+      <small>Granska, importera och publicera rekord för 25 och 50 m</small>
+    </button>
     <button type="button" onClick={()=>navigate('relays')}>
       <strong>Lagkappsmonitor →</strong>
       <span>Arenastudion 4.0 · Följ lagen i 3D</span>
@@ -391,7 +397,7 @@ function TourCards({config,navigate}){
     <button type="button" onClick={()=>navigate('monitor')}>
       <strong>Tränarmonitorn 2.0 →</strong>
       <span>Live, träningskurvor, gruppöversikt och PB</span>
-      <small>{config?.recordsFrom?'Klubbrekord från '+config.recordsFrom:'Klubbrekord · Preliminära tider i betatestet'}</small>
+      <small>{config?.recordsFrom?'Spelrekord från '+config.recordsFrom:'Spelrekord · Preliminära tider i betatestet'}</small>
     </button>
   </div>
 }
@@ -494,10 +500,10 @@ export default function SwimLegendsCoach({ code, groups, profiles = [], setting,
   return <StudioContext.Provider value={{code,studio:saved?.studio,publish,guard:studioGuard}}>
   <section className="legends-coach">
     <div className="coach-module-heading period-heading"><div><CoachTitle moduleKey="legends" /></div>
-      {['info','graphics','balance','shop','tour','goals','energy','relays'].includes(view) ? <b>Endast tränarvy</b> : saved && <b>{view !== 'poll' ? betaStatus : saved.published ? 'Publicerad' : 'Dold för simmarna'}</b>}
+      {['info','graphics','balance','shop','tour','goals','energy','relays','recordbook'].includes(view) ? <b>Endast tränarvy</b> : saved && <b>{view !== 'poll' ? betaStatus : saved.published ? 'Publicerad' : 'Dold för simmarna'}</b>}
     </div>
     <div className="sl-mode" role="group" aria-label="Välj vy i Swim Legends">
-      {Object.entries({poll:'Omröstning', info:'Info', players:'Spelare & lag', monitor:'Tränarmonitor', relays:'Lagkappsmonitor', club:'Lagbyggaren', km:'Tävlingar', tour:'Sverigetouren', goals:'Målbonusar', energy:'Energibonusar', graphics:'Grafikstudio', balance:'Balansstudio', shop:'Simbutiken', game:'Swim Legends Test', settings:'Inställningar'}).map(([id,label]) =>
+      {Object.entries({poll:'Omröstning', info:'Info', players:'Spelare & lag', monitor:'Tränarmonitor', recordbook:'Rekordcentralen', relays:'Lagkappsmonitor', club:'Lagbyggaren', km:'Tävlingar', tour:'Sverigetouren', goals:'Målbonusar', energy:'Energibonusar', graphics:'Grafikstudio', balance:'Balansstudio', shop:'Simbutiken', game:'Swim Legends Test', settings:'Inställningar'}).map(([id,label]) =>
         <button key={id} type="button" aria-pressed={view===id} onClick={()=>navigate(id)}>{label}</button>)}
     </div>
     {view==='poll'&&saved&&<TourCards config={saved.studio?.tour?.value} navigate={navigate}/>}
@@ -509,6 +515,7 @@ export default function SwimLegendsCoach({ code, groups, profiles = [], setting,
     {graphicsVisited && <GraphicsStudio key={accountId} accountId={accountId} visible={view==='graphics'}
       destination={destination} onNavigate={next=>{if(studioGuard.current?.()!==false)setDestination(next)}}/>}
     {view==='goals' && <GoalStudio/>}
+    {view==='recordbook' && <RecordStudio key={accountId}/>}
     {view==='energy' && <EnergyStudio/>}
     {view==='tour' && <TourStudio navigate={navigate}/>}
     {view==='shop' && <ShopStudio/>}

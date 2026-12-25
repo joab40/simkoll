@@ -78,7 +78,7 @@ function TeamFocus({team,time,poster}){
   </div>
 }
 
-function Winner({race}){
+function Winner({race,target}){
   const {winner,sorted,partial}=race
   const tied=sorted.filter(p=>p.total===winner.total)
   const shared=tied.length>1
@@ -87,6 +87,8 @@ function Winner({race}){
     <small>{partial?'Synliga banor':shared?'Delad seger':sorted.length>1?'Heatsegrare':'I mål'} · {shared?'Banor '+tied.map(p=>p.lane).join(', '):'Bana '+winner.lane}</small>
     <strong>{tied.length>2?tied.length+(race.relay?' lag':' simmare'):shared?tied.map(p=>p.name).join(' & '):winner.name} <b>{kmTime(winner.total)}</b></strong>
     {gap&&!partial&&<span>{gap} s före {sorted[1].name}</span>}
+    {target&&<span style={{color:target.color}}>{winner.total===target.total?'Samma tid som':
+      (Math.abs(winner.total-target.total)/100).toFixed(2).replace('.',',')+' s '+(winner.total<target.total?'före':'efter')} {target.id} · {kmTime(target.total)}</span>}
   </div>
 }
 
@@ -345,7 +347,7 @@ function Player({race,heat,source,monitor,initialLane='tv',onFollow,autoplay=fal
           (race.relay?time>=.48&&<TeamFocus team={follow} time={time} poster={poster}/>:
             <div className="ar-tracking"><b>{follow.lane}</b>{follow.name}</div>)}
         {!showTaps&&time>=0&&time<.48&&<div className="ar-ready">Start!</div>}
-        {!clip&&time>=finish&&<Winner race={race}/>}
+        {!clip&&time>=finish&&<Winner race={race} target={race.relay&&heat?.target}/>}
       </>}
     </div>
     {!failed&&<div className="ar-desk">

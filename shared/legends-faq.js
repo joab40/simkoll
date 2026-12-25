@@ -39,8 +39,12 @@ export const legendsTrainingFaq = [
     answer: 'Öppna Mitt prisskåp. Tryck på en medalj för att se loppet i 3D om mellantiderna finns kvar. Under Karriär ser du alla tourlopp, även de utan medalj. Välj samma gren och bassäng för att jämföra dina tider. Under Säsongsmål väljer du hur många tävlingar du vill göra. Du förlorar inget om du står över.',
   },
   {
-    question: 'Hur får min avatar ett klubbrekord?',
-    answer: 'I Klubbrummet finns klubbrekord för individuella lopp i KM och Sverigetouren. En tid i en 25-metersbassäng jämförs bara med andra tider i samma gren i en 25-metersbassäng. Lika tider delar rekordet. Testlopp och lagkapper räknas inte. Andra grupper ser rekordtiden utan ditt namn.',
+    question: 'Hur utmanar jag ett verkligt rekord?',
+    answer: 'Öppna Rekordboken i Klubbrummet. Välj bassäng, klass, gren och tid. Tryck på Utmana för ett gratis testlopp i 3D. Linjen följer rekordets mellantider när de finns och annars snittfarten. Ditt lopp kan ge ett nytt spel-PB. De verkliga rekorden påverkas aldrig. I lagkapp simmar du med tre övningssimmare och resultatet sparas inte.',
+  },
+  {
+    question: 'Hur får min avatar ett spelrekord?',
+    answer: 'I Klubbrummet finns spelrekord för individuella lopp i KM och Sverigetouren. En tid i en 25-metersbassäng jämförs bara med andra tider i samma gren i en 25-metersbassäng. Lika tider delar rekordet. Testlopp och lagkapper räknas inte. Andra grupper ser rekordtiden utan ditt namn.',
   },
   {
     question: 'Vad ser tränaren i tränarmonitorn?',

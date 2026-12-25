@@ -179,6 +179,15 @@ test('only assigned coaches draft, publication requires a lead, conflicts preser
   const custom={...defaultGoalRules,progress:{xp:10,energy:5}}
   assert.deepEqual((await call('coach',{...goals,action:'studio-save',value:custom})).live,defaultGoalRules)
   assert.deepEqual((await call('head_coach',{...goals,revision:1,value:custom})).live,custom)
+  const records={action:'studio-publish',kind:'records',revision:0,value:{
+    '50-100-freestyle|Dam|KJR':{time:'1:02,31',holder:'',date:'2025-01-02',meet:'KM',splits:'29,82'},
+  }}
+  await assert.rejects(call('coach',records),{status:403})
+  await assert.rejects(call('head_coach',{...records,value:{'50-100-medley|Dam|KR':null}}),{status:400})
+  assert.deepEqual((await call('coach',{...records,action:'studio-save'})).live,{})
+  await assert.rejects(call('head_coach',records),{status:409})
+  assert.deepEqual((await call('superadmin',{...records,revision:1})).live,records.value)
+  assert.deepEqual((await call('coach',{kind:'records',action:'studio-open'})).history[0].payload,records.value)
 })
 
 test('KM, trials and ghosts replay their own published techniques, never a draft or a client revision',async t=>{
@@ -242,6 +251,19 @@ test('SQL 193 is repeatable and publishes only the game values atomically',{skip
   await db.exec("set role service_role; insert into swim_legends_studio values ('tour',1,true,'1','A','{}'); reset role")
   assert.equal((await db.query("select * from app_settings where setting_key='swim_legends_tour'")).rows.length,1)
   await assert.rejects(db.exec("insert into swim_legends_studio values ('unknown',1,true,'1','A','{}')"))
+  const recordsSql=await readFile(new URL('../supabase/migrations/199_swim_legends_record_book.sql',import.meta.url),'utf8')
+  await db.exec(recordsSql)
+  await db.exec(recordsSql)
+  await db.exec("set role service_role; insert into swim_legends_studio values ('records',1,false,'1','A','{}'); reset role")
+  const current="select setting_value->>'revision' as rev from app_settings where setting_key='swim_legends_records'"
+  assert.deepEqual((await db.query(current)).rows,[])
+  await db.exec('set role service_role')
+  const insert=kind=>db.query("insert into swim_legends_studio values ($1,3,true,'1','A',jsonb_build_object('list',repeat('x',20000)))",[kind])
+  await assert.rejects(insert('shop'))
+  await insert('records')
+  await assert.rejects(db.exec("update swim_legends_studio set payload='{}' where kind='records'"))
+  await db.exec('reset role')
+  assert.deepEqual((await db.query(current)).rows,[{rev:'3'}])
   await db.exec('reset role; set role authenticated')
   await assert.rejects(db.exec('select * from swim_legends_studio'))
 })

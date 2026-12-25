@@ -12,6 +12,8 @@ import { deferredPanel } from './deferred-panel.jsx'
 import { Illustration } from './legends-illustration.jsx'
 import TrialReview from './legends-trial-review.jsx'
 import './legends-trials.css'
+const RecordBook=deferredPanel(()=>import('./legends-record-book.jsx'),'Öppnar Rekordboken…')
+const RelayChallenge=deferredPanel(()=>import('./legends-record-relay.jsx'),'Öppnar lagkappen…')
 import PracticeResults from './legends-practice.jsx'
 
 const Tour=deferredPanel(()=>import('./legends-tour.jsx'),'Hämtar tävlingar…')
@@ -162,7 +164,7 @@ function Standings({rivals,person,result}){
   </div>
 }
 
-function Score({result,previous,person,temporary,pool,event,retry,records,train,history,tour,rivals}){
+function Score({target,result,previous,person,temporary,pool,event,retry,records,train,history,tour,rivals}){
   const delta=previous?result.total-previous.total:0
   const record=!previous||delta<0
   return <>
@@ -173,6 +175,10 @@ function Score({result,previous,person,temporary,pool,event,retry,records,train,
       <strong>{seconds(result)}</strong>
       <p>{!previous?'Nu har du en tid att utmana.':delta===0?'Tangerat PB':
         difference(delta)+' s '+(delta<0?'före':'efter')+(result.ghost?' PB vid start':' ditt PB')+' · '+seconds(previous)}</p>
+      {target&&<div className="pb-award" style={{color:target.color}}>
+        <b>{target.label} · {target.id==='SPEL'||target.id==='PB'?'Spelet':target.category} · {kmTime(target.total)}</b>
+        <span>{result.total===target.total?'Precis på rekordtiden!':difference(result.total-target.total)+' s '+(result.total<target.total?'före':'efter')+' rekordlinjen'}</span>
+      </div>}
       {result.award&&<div className="pb-award">
         <b>{raceName(result)} · Plats {result.award.place} av 4</b>
         <span>+{result.award.gainz} Gainz · +{gameXp(result.award.gainz)} XP · {{launch:'Starter',turn:'Vändningar',distance:'Distans'}[result.award.mode]}
@@ -184,11 +190,11 @@ function Score({result,previous,person,temporary,pool,event,retry,records,train,
       </div>
       {rivals&&<Standings {...{rivals,person,result}}/>}
       <div className="pb-actions">
-        <button type="button" onClick={retry}>{tour?'Till tävlingen':'Nytt testlopp'}</button>
+        <button type="button" onClick={retry}>{tour?'Till tävlingen':target?'Rekordboken':'Nytt testlopp'}</button>
         <button type="button" onClick={records}>{history?'← Mina PB':'★ Mina PB'}</button>
       </div>
     </div>
-    <TrialReview row={result} pb={previous} {...{person,pool,event,train}}/>
+    <TrialReview target={target} row={result} pb={previous} {...{person,pool,event,train}}/>
     <details className="pb-splits"><summary>Alla mellantider</summary>
       <Splits row={result} compare={previous} pool={pool}/>
     </details>
@@ -196,7 +202,7 @@ function Score({result,previous,person,temporary,pool,event,retry,records,train,
 }
 
 export default function Trials({initial,initialMeet,panel,demoDay,reportRace,onProgress,pool:initialPool,initialEvent,train,initialPractice,trainPractice,demoMemory,player,progress,save,demoKey,demoRecords,onRevoked,guard,back}){
-  const [tab,go]=useState(initialPractice?'practice':initial)
+  const [tab,go]=useState(initialPractice?'practice':panel==='book'?'book':initial)
   const [pool,changePool]=useState(initialPool)
   const [stroke,choose]=useState(initialEvent?.stroke||player.model.favoriteStroke||'freestyle')
   const [distance,meters]=useState(initialEvent?.distance??(stroke==='medley'?initialPool*4:50))
@@ -219,6 +225,9 @@ export default function Trials({initial,initialMeet,panel,demoDay,reportRace,onP
   const event=events.find(e=>e.stroke===stroke&&e.distance===distance)
   const key=trialKey(pool,event)
   const record=book&&recordsFor(book,key)
+  const [selection,select]=useState({code:key,category:'Dam',level:'SR'})
+  const [relay,setRelay]=useState(null)
+  const target=useRef(null)
   const techniques=usePublished('technique')?.value
   const config=usePublished('tour')?.value||defaultTour
   const [tour,setTour]=useState(null)
@@ -243,7 +252,7 @@ export default function Trials({initial,initialMeet,panel,demoDay,reportRace,onP
       if(next.book){setBook(next.book);change(null);pick(null)}
       if(next.active){
         setBook({...book,km:next.km})
-        change({active:next.active,person:{nickname:player.nickname,model,
+        change({active:next.active,target:target.current?.code===next.active.key?target.current:null,person:{nickname:player.nickname,model,
           ...(progress.show&&{growth:next.growth,build:next.build})}})
       }
       if(next.result){
@@ -265,18 +274,23 @@ export default function Trials({initial,initialMeet,panel,demoDay,reportRace,onP
     if(dialog)dialog.scrollTop=0
     else if(section.getBoundingClientRect().top<0)section.scrollIntoView({block:'start'})
     return ()=>{guard.current=null}
-  },[guard,!!live,!!round?.result,!!history])
+  },[guard,!!live,!!round?.result,!!history,!!relay,tab])
   function chooseEvent(next){
     pick(null)
     choose(next.stroke);meters(next.distance)
   }
   function startMeet(meet,item){
+    target.current=null
     changePool(meet.pool)
     chooseEvent(item)
     ask({action:'trial-start',meetId:meet.id,pool:meet.pool,stroke:item.stroke,distance:item.distance,avatarRevision:player.revision})
   }
-  function start(){
-    ask({action:'trial-start',pool,stroke,distance,avatarRevision:player.revision})
+  function start(item,line){
+    if(item.relay){setRelay({item,line});return}
+    target.current=line
+    changePool(item.pool)
+    chooseEvent(item)
+    ask({action:'trial-start',pool:item.pool,stroke:item.stroke,distance:item.distance,avatarRevision:player.revision})
   }
   function leave(){
     if(guard.current()){change(null);fail(null)}
@@ -285,9 +299,13 @@ export default function Trials({initial,initialMeet,panel,demoDay,reportRace,onP
     change({...round,finished:true})
     ask({action:'trial-finish',id:round.active.id,moves})
   }
+  if(relay)return <section className="pb-room" ref={root}>
+    <button type="button" onClick={()=>setRelay(null)}>← Rekordboken</button>
+    <RelayChallenge {...relay} person={person} progress={progress.now}/>
+  </section>
   return <section className="pb-room" ref={root} aria-label={tab==='tour'?'Tävlingskalender':'Testlopp, personbästa och träningsresultat'}>
     {!live&&<div className="pb-between pb-top">
-      <button type="button" disabled={busy} onClick={back}>← Simhallen</button>
+      <button type="button" disabled={busy} onClick={back}>← {panel==='book'?'Klubbrummet':'Simhallen'}</button>
       {initial==='tour'&&tab!=='tour'?<button type="button" disabled={busy} onClick={()=>{
         inspect(null);change(null);go('tour')
       }}>Till tävlingen</button>:<span>SWIM <b>LEGENDS</b></span>}
@@ -296,12 +314,12 @@ export default function Trials({initial,initialMeet,panel,demoDay,reportRace,onP
       <button type="button" onClick={()=>ask(error.retry)}>Försök igen</button>
       {live&&<button type="button" onClick={leave}>Avsluta</button>}</div>}
     {live&&round.finished&&busy&&<p role="status">Sparar din tid…</p>}
-    {live&&!round.finished&&<Arena attempt={round.active} person={round.person} complete={complete} leave={leave}/>}
-    {(round?.result||history)&&<Score {...{pool,event,history}} result={history||round.result} temporary={round?.temporary}
+    {live&&!round.finished&&<Arena target={round.target} attempt={round.active} person={round.person} complete={complete} leave={leave}/>}
+    {(round?.result||history)&&<Score target={round?.target} {...{pool,event,history}} result={history||round.result} temporary={round?.temporary}
       person={round?.person||person} tour={tab==='tour'} rivals={round?.active?.tour?.rivals}
       previous={history?history.ghost||(!sameTime(history,record.best)?record.best:null):round.active.ghost}
       train={train&&((mode)=>train({mode,event,pool}))}
-      retry={()=>{change(null);inspect(null);if(tab!=='tour')go('trial')}} records={()=>{change(null);inspect(null);go('records')}}/>}
+      retry={()=>{change(null);inspect(null);if(tab!=='tour'&&tab!=='book')go('trial')}} records={()=>{change(null);inspect(null);go('records')}}/>}
     {initial==='tour'&&<div hidden={!!round||tab!=='tour'}>
       {book&&tour?<Tour {...{panel,person,book,player,initialMeet}} tour={save?tour:{...tour,today:demoDay||tourDay()}}
         request={ask} start={startMeet} busy={busy||!!error} test={(meet,item)=>{
@@ -312,15 +330,16 @@ export default function Trials({initial,initialMeet,panel,demoDay,reportRace,onP
       <div className="pb-heading">
         <div className="pb-who"><Illustration model={model} view="face"/>
           <div><span className="pb-eyebrow">{player.nickname} · Swim Legends</span>
-            <h2>{tab==='trial'?'Testlopp':tab==='records'?'Mina PB':'Min resultatutveckling'}</h2></div></div>
-        <div className="pb-actions">{['trial','records','practice'].map(t=>
-          <button type="button" key={t} aria-pressed={tab===t} disabled={busy} onClick={()=>go(t)}>
-            {t==='trial'?'Testlopp':t==='records'?'★ Mina PB':'Träningsresultat'}</button>)}</div>
+            <h2>{tab==='trial'?'Testlopp':tab==='records'?'Mina PB':tab==='book'?'Rekordboken':'Min resultatutveckling'}</h2></div></div>
+        <div className="pb-actions">{['trial','records','book','practice'].map(t=>
+          <button type="button" key={t} aria-pressed={tab===t} disabled={busy} onClick={()=>{if(t==='book'&&tab!=='book')select({...selection,code:key});go(t)}}>
+            {t==='trial'?'Testlopp':t==='records'?'★ Mina PB':t==='book'?'Rekordboken':'Träningsresultat'}</button>)}</div>
       </div>
       {tab==='practice'&&<PracticeResults initial={initialPractice} train={trainPractice}
         {...{save,demoKey,demoMemory,onRevoked}}/>}
       {tab!=='practice'&&!book&&!error&&<p role="status">Hämtar dina tider…</p>}
-      {tab!=='practice'&&book&&<div className="pb-panel">
+      {tab==='book'&&book&&<RecordBook {...{selection,select,book,player,save}} challenge={start} locked={busy||!!error}/>}
+      {tab!=='practice'&&tab!=='book'&&book&&<div className="pb-panel">
         <div className="pb-settings">
           <label>Gren<select disabled={busy} value={key} onChange={e=>chooseEvent(events.find(it=>trialKey(pool,it)===e.target.value))}>
             {events.map(it=><option key={trialKey(pool,it)} value={trialKey(pool,it)}>
@@ -345,7 +364,7 @@ export default function Trials({initial,initialMeet,panel,demoDay,reportRace,onP
               Tryck på grönt vid start{distance>pool?' och vid varje vändning':''}. Din avatar sköter resten.</p>
           </div>
         </div>}
-        <button type="button" className="sc-primary pb-launch" disabled={busy||!!error} onClick={start}>
+        <button type="button" className="sc-primary pb-launch" disabled={busy||!!error} onClick={()=>start({...event,pool},null)}>
           {busy?'Förbereder loppet…':record.best?'Kör testlopp mot mitt PB':'Kör testlopp i 3D'} <span>→</span>
         </button>
         <p className="pb-disclaimer">Gratis · Inga XP, Gainz eller mynt. Speltiderna hålls skilda från dina riktiga resultat.</p>

@@ -26,7 +26,7 @@ export function RecordList({records,recordsFrom,practice}){
   const visible=records.filter(({key})=>eventsByKey[key].pool===pool&&(!stroke||eventsByKey[key].stroke===stroke))
   return <section className="cr-list">
     <div className="lc-line">
-      <div><small>Swim Legends · {practice?'Övningsläge':recordsFrom?'Tävlingar från '+recordsFrom:'Preliminära tider i betatestet'}</small><h3>Klubbrekord</h3></div>
+      <div><small>Swim Legends · {practice?'Övningsläge':recordsFrom?'Tävlingar från '+recordsFrom:'Preliminära tider i betatestet'}</small><h3>Spelrekord</h3></div>
       <div className="lc-line">
         <div className="lc-toggle" role="group" aria-label="Bassänglängd">{[25,50].map(n=>
           <button type="button" aria-pressed={pool===n} key={n} onClick={()=>change(n)}>{n} m</button>)}</div>

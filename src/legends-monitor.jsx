@@ -177,7 +177,7 @@ function Group({id,chosen,code,profiles}){
     .sort((a,b)=>(trainingView?0:Number(!!b.activity)-Number(!!a.activity))||a.nickname.localeCompare(b.nickname,'sv'))
   return <>
     <div ref={controls} className="lc-line lm-controls">
-      <div className="lc-toggle">{[['all','Live · '+people.length],['active','Aktiva · '+live.length],['progress','Resultatutveckling'],['overview','Gruppöversikt'],['records','Klubbrekord']].map(([key,title])=>
+      <div className="lc-toggle">{[['all','Live · '+people.length],['active','Aktiva · '+live.length],['progress','Resultatutveckling'],['overview','Gruppöversikt'],['records','Spelrekord']].map(([key,title])=>
         <button type="button" key={key} aria-pressed={view===key} onClick={()=>{select(null);change(key)}}>{title}</button>)}</div>
       {view!=='records'&&<input type="search" aria-label="Sök spelare" placeholder="Namn eller simsätt" value={query} onChange={e=>{select(null);search(e.target.value)}}/>}
     </div>

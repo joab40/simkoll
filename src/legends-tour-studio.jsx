@@ -36,7 +36,7 @@ export default function TourStudio({navigate}){
         <label>Veckor före tävlingsveckan <input type="number" min="0" max="6" value={rules.notice} onChange={e=>patch('notice',+e.target.value)}/></label>
         <label>Extradagar efter sista dagen <input type="number" min="0" max="21" value={rules.grace} onChange={e=>patch('grace',+e.target.value)}/></label>
         <p>Anmälan öppnar på en måndag. Loppen följer tävlingens datum i svensk tid. Tre grenar per tävling, fri provsimning året runt.</p>
-        <label>Klubbrekord från <input type="date" value={value.recordsFrom} onChange={e=>change({...value,recordsFrom:e.target.value},'recordsFrom')}/></label>
+        <label>Spelrekord från <input type="date" value={value.recordsFrom} onChange={e=>change({...value,recordsFrom:e.target.value},'recordsFrom')}/></label>
         <p>Gäller alla grupper. Tomt datum visar en preliminär rekordlista för betatestet. Från premiären räknas bara lopp med bekräftat speldatum. Personliga resultat bevaras.</p>
         <h3>Belöningar i spelet</h3>
         <label>Varje målgång <select value={rules.gainz} onChange={e=>patch('gainz',+e.target.value)}>

@@ -1,0 +1,27 @@
+.rc-shell {font-family:'DM Sans',sans-serif}
+.rc-title {display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;
+  padding:12px 0 19px;background:radial-gradient(ellipse at 68% 30%,#0586b341,transparent 58%)}
+.rc-title div>small {color:#81f5ff;letter-spacing:.14em;font-size:12px;font-weight:800}
+.rc-shell .rc-title h2 {margin:3px 0 0;color:white;letter-spacing:-.05em;font-size:clamp(25px,4.6cqw,42px)}
+.rc-shell .rc-title button {width:auto;color:#99f5ff}
+.rc-shell .ls-versions {border-radius:14px;margin-bottom:16px}
+.rc-shell .ls-versions.ls-versions :is(select,button) {width:auto;font-size:14px}
+.rc-shell .ls-versions.ls-versions select {max-width:125px}
+.rc-shell .ls-versions.ls-versions .ls-go {background:#ffe067;color:#05203c}
+.rc-shell .rc-import {border:1px solid #265273;background:#041e38;border-radius:12px;margin:0 0 20px;padding:12px 15px}
+.rc-shell .rc-import h3 {margin-top:16px}
+.rc-file,.rc-pair {display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.rc-shell .rc-file :is(button,input),.rc-pair label {flex:1 1 155px;font-size:14px}
+.rc-shell .rc-file input {flex-basis:240px;font-size:14px}
+.rc-import input::file-selector-button {color:#082241;font:inherit;background:#88ebff;border:0;border-radius:6px;padding:6px;margin-right:8px;cursor:pointer}
+.rc-preview {max-height:265px;overflow:auto;padding-right:6px;margin:10px 0 18px;font-size:14px}
+.rc-preview>div {display:flex;justify-content:space-between;gap:5px 16px;flex-wrap:wrap;padding:9px;border-bottom:1px solid #26486b;overflow-wrap:anywhere}
+.rc-preview span {color:#bddbf3}
+.rc-preview strong {color:#79ffcd}
+.rc-shell .rc-editor {display:grid;grid-template-columns:1fr;gap:12px;padding:clamp(12px,2.1cqw,25px);
+  margin:0;background:#0b2947;border:1px solid #335875;border-radius:16px;border-top:3px solid var(--rk)}
+.rc-shell .rc-editor :is(h3,p){margin:0}
+.rc-shell .rc-editor label {display:grid;gap:4px;color:#d4e7f6;font-weight:700;font-size:14px;margin:0}
+.rc-shell .rc-editor input {background:#041a33;font-size:16px;min-width:0;color-scheme:dark}
+.rc-shell .rc-editor input:focus {border-color:#68f0ff}
+.rc-shell [role=alert] {color:#ffdc94}

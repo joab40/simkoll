@@ -163,7 +163,7 @@ function InfoComposer({ code, coach, profileId, request, setChat, load, onSend, 
 
 const pageSize = 40
 
-function InfoChannelPanel({ channel, code, trainingGroups = [], defaultTargets = null, coach = false, profileId = '', fitViewport = false, active = true, request = apiRequest, onOpenThread, isPrivateUnread, onPrivateViewed }) {
+function InfoChannelPanel({ channel, code, trainingGroups = [], defaultTargets = null, coach = false, profileId = '', fitViewport = false, active = true, expandRequest, request = apiRequest, onOpenThread, isPrivateUnread, onPrivateViewed }) {
   const [privateReply, setPrivateReply] = useState(null)
   const [readDetailsMessage, setReadDetailsMessage] = useState(null)
   const chat = channel.data?.openChat || emptyChat
@@ -192,7 +192,7 @@ function InfoChannelPanel({ channel, code, trainingGroups = [], defaultTargets =
   const resizeChat = next => {
     const dialog = expandedDialog.current
     const log = scroller.current
-    const scrollTop = log.scrollTop
+    const scrollTop = log?.scrollTop
     const following = follow.current
     if (next) {
       dialog.removeAttribute('open')
@@ -203,8 +203,18 @@ function InfoChannelPanel({ channel, code, trainingGroups = [], defaultTargets =
     }
     setExpanded(next)
     resizeButton.current?.focus({ preventScroll: true })
-    log.scrollTop = following ? log.scrollHeight : scrollTop
+    if (log) log.scrollTop = following ? log.scrollHeight : scrollTop
   }
+  // Open the same window for loading and messages. Consume the header
+  // shortcut once so a refresh never undoes a manual minimize.
+  const handledExpand = useRef(null)
+  useLayoutEffect(() => {
+    if (!coach) return
+    if (!active && expanded) resizeChat(false)
+    if (!active || !expandRequest || handledExpand.current === expandRequest) return
+    handledExpand.current = expandRequest
+    if (!expanded) resizeChat(true)
+  }, [coach, active, expandRequest, expanded])
   const engagement = useOpenChatEngagement({
     active: !coach && !!profileId && active && chat.enabled,
     messages: visibleMessages, scroller, code, request, setData: channel.setData,
@@ -265,7 +275,7 @@ function InfoChannelPanel({ channel, code, trainingGroups = [], defaultTargets =
     measure()
     window.addEventListener('resize', measure)
     return () => window.removeEventListener('resize', measure)
-  }, [active, fitViewport, chat.enabled, channel.loading, coach])
+  }, [active, fitViewport, chat.enabled, channel.loading, coach, expanded])
   const remove = async (item) => {
     if (deletingMessage.current) return
     deletingMessage.current = true
@@ -284,17 +294,34 @@ function InfoChannelPanel({ channel, code, trainingGroups = [], defaultTargets =
     }
   }
   const clear = async () => { if (!window.confirm('Rensa gruppmeddelanden, bilder och ursprungsfrågor i Tränarinfo? Privata dialoger finns kvar i inkorgen.')) return; try { await request('/api/community', code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'clear-open-chat' }) }); setChat(current => ({ ...current, messages: [] })) } catch (error) { window.alert(error.message) } }
-  if (!channel.data) return <section ref={chatPanelRef} className={coach ? 'message-channel-loading' : 'swimmer-message-channel channel-placeholder'} aria-busy={channel.loading}>{coach && <><span aria-hidden="true">💬</span><h2>Info från tränarna</h2></>}<p role="status">{channel.error || 'Hämtar tränarinfon…'}</p>{channel.error && <button type="button" onClick={load}>Försök igen</button>}{coach && <div aria-hidden="true" className="message-loading-lines"><i /><i /><i /></div>}</section>
-  if (!chat.enabled) return coach ? <section className="message-channel-loading"><h2>Tränarinfo är avstängd</h2><p>Klubbflödet och privata meddelanden finns i flikarna ovan.</p></section> : <section className="swimmer-message-channel channel-placeholder"><p>Gruppinformationen är avstängd.</p></section>
+  const resizeControl = coach && <button ref={resizeButton} type="button" className="secondary-button coach-chat-resize"
+    onClick={() => resizeChat(!expanded)}><span aria-hidden="true">{expanded ? '↙' : '↗'}</span> {expanded ? 'Minimera' : 'Förstora'}</button>
+  const inWindow = content => coach ? <dialog ref={expandedDialog} open className="coach-chat-window" aria-labelledby={headingId}
+    role={expanded ? undefined : 'presentation'} onCancel={event => {
+      if (event.target !== event.currentTarget) return
+      event.preventDefault()
+      resizeChat(false)
+    }}>
+    {content}
+  </dialog> : content
+  if (!channel.data) return inWindow(<section ref={chatPanelRef} className={coach ? 'message-channel-loading' : 'swimmer-message-channel channel-placeholder'} aria-busy={channel.loading}>
+    {coach && <>{resizeControl}<span aria-hidden="true">💬</span><h2 id={headingId}>Info från tränarna</h2></>}
+    <p role="status">{channel.error || 'Hämtar tränarinfon…'}</p>
+    {channel.error && <button type="button" onClick={load}>Försök igen</button>}
+    {coach && <div aria-hidden="true" className="message-loading-lines"><i /><i /><i /></div>}
+  </section>)
+  if (!chat.enabled) return coach ? inWindow(<section className="message-channel-loading">
+    {expanded && resizeControl}<h2 id={headingId}>Tränarinfo är avstängd</h2>
+    <p>{expanded ? 'Minimera för att välja en annan kanal.' : 'Klubbflödet och privata meddelanden finns i flikarna ovan.'}</p>
+  </section>) : <section className="swimmer-message-channel channel-placeholder"><p>Gruppinformationen är avstängd.</p></section>
   const chatBackground = coach ? chatBackgroundUrl(chat.backgroundImage || '/assets/open-chat-bg-teal.png') : null
-  const panel = <section ref={chatPanelRef} className={`open-chat-panel coach-open-chat${coach ? '' : ' swimmer-info-chat swimmer-message-channel'}`}
+  return inWindow(<section ref={chatPanelRef} className={`open-chat-panel coach-open-chat${coach ? '' : ' swimmer-info-chat swimmer-message-channel'}`}
     style={chatBackground ? { backgroundImage: `linear-gradient(rgba(4,16,65,.48),rgba(4,16,65,.48)),url(${chatBackground})` } : undefined}>
 
     <div className="open-chat-heading">
       {coach ? <div><p className="eyebrow">Tränarinfo</p><h2 id={headingId}>Info från tränarna 💬</h2></div> : <span className="channel-heading-icon" aria-hidden="true">{chat.swimmerPrivate !== false && !chat.coachOnly ? '🔒' : '💬'}</span>}
       <small>{coach ? 'Välj mottagare ovanför textrutan · privata dialoger märks med 🔒' : chat.coachOnly ? 'Meddelanden från tränarna' : chat.swimmerPrivate !== false ? 'Dina frågor och svaren från tränarna är privata.' : 'Frågor i gruppchatten kan läsas av alla. Privata svar märks med 🔒.'}</small>
-      {coach && <button ref={resizeButton} type="button" className="secondary-button coach-chat-resize"
-        onClick={() => resizeChat(!expanded)}><span aria-hidden="true">{expanded ? '↙' : '↗'}</span> {expanded ? 'Minimera' : 'Förstora'}</button>}
+      {resizeControl}
       {coach && <details className="chat-management"><summary>Hantera</summary><button type="button" className="text-button danger-text" onClick={clear}>Rensa chatten</button></details>}
     </div>
     <div className="open-chat-messages" ref={scroller} role="log" aria-label="Tränarinfo och frågor" aria-live="polite" onScroll={event => { const el = event.currentTarget; follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60; if (follow.current) setUnread(0) }}>
@@ -361,13 +388,5 @@ function InfoChannelPanel({ channel, code, trainingGroups = [], defaultTargets =
     {coach && active && privateReply && <PrivateChatReply key={privateThreadKey(privateReply)} thread={privateReply}
       name={privateReply.name} coach code={code} request={request} onClose={() => setPrivateReply(null)} onViewed={messages => onPrivateViewed?.(privateReply, messages)} />}
     {coach && active && readDetailsMessage && <OpenChatReadDetails message={readDetailsMessage} code={code} request={request} onClose={() => setReadDetailsMessage(null)} />}
-  </section>
-  return coach ? <dialog ref={expandedDialog} open className="coach-chat-window" aria-labelledby={headingId}
-    role={expanded ? undefined : 'presentation'} onCancel={event => {
-      if (event.target !== event.currentTarget) return
-      event.preventDefault()
-      resizeChat(false)
-    }}>
-    {panel}
-  </dialog> : panel
+  </section>)
 }

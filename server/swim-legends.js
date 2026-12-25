@@ -266,7 +266,13 @@ export async function swimLegends(request, role) {
     check(role === 'coach' && request.query.tester !== undefined, 'Endast behöriga tränare kan hantera betaspelare.', 403)
   }
   if (request.query.player !== undefined) check(role === 'swimmer', 'Logga in med din simmarprofil.', 403)
-  const { modules: { legends }, betaGroupId, betaProfileIds, studio } = await loadClubSettings({ includeLegendsBeta:true })
+  const { modules: { legends }, betaGroupId, betaProfileIds, studio } = await loadClubSettings({
+    includeLegendsBeta:true,
+    // Include reference times in the module snapshot, never on a race action.
+    includeLegendsRecords:role==='coach'
+      ? request.query.club===undefined&&request.query.tester===undefined&&(request.method==='GET'||['publish','hide'].includes(request.body?.action))
+      : request.method==='GET'&&request.query.player!==undefined,
+  })
   requireModule('legends', legends)
   return role === 'coach' ? coach(request, legends, betaGroupId, betaProfileIds,studio) : swimmer(request, legends, betaGroupId, betaProfileIds,studio)
 }

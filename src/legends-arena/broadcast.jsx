@@ -4,6 +4,7 @@ import { strokeName } from '../../shared/legends-player.js'
 import { clubColors } from '../../shared/legends-club.js'
 import { laneTrack, telemetry, exchanges, margin, referenceTime } from './telemetry.js'
 import { referenceLines, relayBests, sources } from './records.js'
+import { usePublished } from '../legends-studio-context.js'
 import './broadcast.css'
 
 const number=(n,d=2)=>n.toFixed(d).replace('.',',')
@@ -48,14 +49,17 @@ function useBests(race,heat,source){
 
 export function useBroadcast({race,heat,source,monitor,follow,time,poster,playing}){
   const [mode,setMode]=useState(monitor?2:1)
-  const [category,choose]=useState('Dam')
-  const [enabled,toggle]=useState(['PB'])
+  const target=heat?.target
+  const overrides=usePublished('records')?.value
+  const [category,choose]=useState(target?.category??'Dam')
+  const [enabled,toggle]=useState([target?.id??'PB'])
   const refs=useBests(race,heat,source)
   const tracks=useMemo(()=>race.swimmers.map(laneTrack),[race])
   const focus=race.followLane?race.swimmers.find(p=>p.lane===race.followLane)??follow:follow
-  const lines=useMemo(()=>referenceLines(race,tracks,focus,refs,category),[race,tracks,focus,refs,category])
+  const lines=useMemo(()=>referenceLines(race,tracks,focus,
+    target?.id==='SPEL'?{...refs,club:target.total}:refs,category,overrides),[race,tracks,focus,refs,category,overrides,target])
   const visible=!!mode&&!poster
-  const active=useMemo(()=>visible?lines.filter(l=>l.total&&enabled.includes(l.id)):[],[lines,enabled,visible])
+  const active=useMemo(()=>visible?enabled.map(id=>lines.find(l=>l.id===id)).filter(l=>l?.total):[],[lines,enabled,visible])
   // The clock and 3D projection run at the native frame rate. The tables
   // refresh ten times per race second, exactly at a pause or seek.
   const tick=poster?-1:playing?Math.floor(time*10)/10:time
@@ -74,13 +78,13 @@ function fieldText(field,row){
 export function TvData({broadcast}){
   const {row,field,mode,active,race,tick}=broadcast
   if(!mode||tick<.48||tick>=race.finish||race.clip?.taps)return null
-  const pb=active.find(l=>l.id==='PB')
-  const delta=pb&&Math.min(row.t,row.p.finish)-referenceTime(pb,row.d,race.distance)
+  const target=active[0]
+  const delta=target&&Math.min(row.t,row.p.finish)-referenceTime(target,row.d,race.distance)
   return <div className="ar-data" aria-hidden="true">
     <strong>{row.done?'I mål':number(row.speed)+' m/s'}</strong>
     <span>{Math.floor(row.d)} m{field.length>1&&<> · {row.rank}/{field.length}</>}</span>
     {mode===2&&row.pulse&&<span className="ar-pulse">♥ {row.pulse} · Simulerad puls</span>}
-    {pb?<b style={{color:pb.color}}>PB {diff(delta)}</b>:field.length>1&&<b>{fieldText(field,row)}</b>}
+    {target?<b style={{color:target.color}}>{target.id} {diff(delta)}</b>:field.length>1&&<b>{fieldText(field,row)}</b>}
   </div>
 }
 
@@ -95,20 +99,21 @@ export function BroadcastControls({broadcast}){
         const on=!!l.total&&enabled.includes(l.id)
         return <button key={l.id} type="button" aria-pressed={on} disabled={!l.total} style={{'--line':l.color}}
           title={l.label+(l.total?' · '+kmTime(l.total):' saknas för den här grenen')}
-          onClick={()=>toggle(old=>on?old.filter(k=>k!==l.id):[...old,l.id])}>
+          onClick={()=>toggle(old=>on?old.filter(k=>k!==l.id):[l.id,...old])}>
           <i/>{l.id}<small>{kmTime(l.total)}</small>
         </button>
       })}
-      <select aria-label="Rekordklass för SR och VR" value={category} onChange={e=>choose(e.target.value)}>
+      <select aria-label="Rekordklass" value={category} onChange={e=>choose(e.target.value)}>
         <option>Dam</option><option>Herr</option>
       </select>
     </div>}
     {!!mode&&<details className="ar-help">
-      <summary>Rekordlinjer · {row.p.name} {refs?.demo?'· Exempeltider':refs?.error?'· Historiken kunde inte hämtas':refs?.preview?'· Preliminärt KR':''}</summary>
-      <p>{race.relay?'PB är lagets bästa tidigare tid med samma fyra simmare i samma ordning. KR är bästa tidigare lagtid i den synliga tävlingshistoriken.':
+      <summary>Rekordlinjer · {row.p.name} {refs?.demo?'· Exempeltider':refs?.error?'· Historiken kunde inte hämtas':refs?.preview?'· Preliminärt spelrekord':''}</summary>
+      <p>{race.relay?'PB är lagets bästa tidigare tid med samma fyra simmare i samma ordning. SPEL är bästa tidigare lagtid i den synliga tävlingshistoriken.':
         race.followLane?'PB följer din sparade jämförelsetid i testloppet. Vid synkade vändningar följer linjen PB-banans klocka.':
-        'PB följer vald simmare. I KM används tidigare tävlingsdagar och tidigare heat i samma gren när tiden är tillgänglig. KR är det aktuella klubbrekordet i spelet.'}
-        {refs?.demo&&' PB och KR i övningsläget är exempel.'} Streck betyder att en jämförbar tid saknas.</p>
+        'PB följer vald simmare. I KM används tidigare tävlingsdagar och tidigare heat i samma gren när tiden är tillgänglig. SPEL är klubbens spelrekord.'}
+        {refs?.demo&&' PB och SPEL i övningsläget är exempel.'} Streck betyder att en jämförbar tid saknas.</p>
+      <p>KR och KJR är klubbens senior- och juniorrekord. SJR är svenskt juniorrekord, NR nordiskt rekord och ER europarekord. Tidsskillnaden följer den senast aktiverade linjen.</p>
       <p>Välj dam- eller herrklass för <a href={sources.SR} target="_blank" rel="noreferrer">svenskt rekord (SR)</a> och <a href={sources.VR} target="_blank" rel="noreferrer">världsrekord (VR)</a>.
         {' '}Tiderna är hämtade från fasta rekordlistor och kan ha ändrats. Linjer med enbart sluttid rör sig i jämn fart över hela loppet. En linje kan ligga utanför kamerabilden.</p>
     </details>}

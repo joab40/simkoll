@@ -135,11 +135,12 @@ export default function CoachMessages({ code, trainingGroups, defaultTargets, ac
 
   const open = key => { setTab(key); setVisited(current => current.includes(key) ? current : [...current, key]) }
   useEffect(() => {
-    if (messageTarget) {
-      open(messageTarget.channel)
-      if (messageTarget.channel !== 'groups') onMessageTargetOpened?.(messageTarget)
-    } else if (initialRecipientId) open('private')
-  }, [initialRecipientId, messageTarget, onMessageTargetOpened])
+    if (messageTarget) open(messageTarget.channel)
+    else if (initialRecipientId) open('private')
+  }, [initialRecipientId, messageTarget])
+  useEffect(() => {
+    if (tab !== 'groups' && tab === messageTarget?.channel) onMessageTargetOpened?.(messageTarget)
+  }, [tab, messageTarget, onMessageTargetOpened])
   return <section className="coach-messages-workspace">
     <header className="coach-messages-title coach-module-heading"><div><CoachTitle moduleKey="community" /></div></header>
     <nav className="coach-channel-tabs" aria-label="Meddelandekanaler">
@@ -150,7 +151,8 @@ export default function CoachMessages({ code, trainingGroups, defaultTargets, ac
       </button>)}
     </nav>
     {visited.includes('info') && <section id="coach-channel-info" className="coach-channel-pane" hidden={tab !== 'info'} aria-label="Tränarinfo">
-      <OpenChatPanel code={code} coach trainingGroups={trainingGroups} defaultTargets={defaultTargets} fitViewport active={tab === 'info'} request={request} isPrivateUnread={isUnread} onPrivateViewed={markViewed} />
+      <OpenChatPanel code={code} coach trainingGroups={trainingGroups} defaultTargets={defaultTargets} fitViewport active={tab === 'info'}
+        expandRequest={messageTarget?.channel === 'info' ? messageTarget : null} request={request} isPrivateUnread={isUnread} onPrivateViewed={markViewed} />
     </section>}
     {visited.includes('club') && <section id="coach-channel-club" className="coach-channel-pane" hidden={tab !== 'club'} aria-label="Klubbflödet">
       <ClubChannel code={code} active={tab === 'club'} request={request} />

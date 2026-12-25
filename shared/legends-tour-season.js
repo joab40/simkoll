@@ -22,7 +22,7 @@ export function tourError(value){
     !integer(value.weeklyCoins,0,500))return 'Veckotaket ska vara 0–500 mynt.'
   if(typeof value.recordsFrom!=='string'||value.recordsFrom!==''&&(!/^20\d\d-\d\d-\d\d$/.test(value.recordsFrom)||
     !Number.isFinite(Date.parse(value.recordsFrom))||new Date(value.recordsFrom).toISOString().slice(0,10)!==value.recordsFrom))
-    return 'Välj ett startdatum för klubbrekorden eller lämna datumet tomt för betatest.'
+    return 'Välj ett startdatum för spelrekorden eller lämna datumet tomt för betatest.'
   for(const {id,meets} of seasons){
     const s=value.seasons[id]
     if(!exact(s,Object.keys(defaultTour.seasons[id]))||typeof s.name!=='string'||!s.name.trim()||s.name.length>32||

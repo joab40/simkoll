@@ -130,3 +130,10 @@
   .ar-relay .ar-columns .ar-board:first-child {grid-row:1/3}
   .ar-relay .ar-columns :is(.ar-panels,.ar-board.ar-changes,.ar-board.ar-splits) {grid-column:2;grid-template-columns:1fr}
 }
+.arena3d .ar-settings .ar-lines {display:flex;flex-wrap:wrap;width:100%}
+.arena3d .ar-settings .ar-lines button {flex:1 0 70px;justify-content:center;padding:.5em .35em}
+.arena3d .ar-settings .ar-lines select {flex:1 0 78px;max-width:130px}
+@container(max-width:470px) {
+  .arena3d .ar-settings .ar-lines {display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+  .arena3d .ar-settings .ar-lines select {width:100%;grid-column:1/-1;max-width:none;min-height:38px}
+}

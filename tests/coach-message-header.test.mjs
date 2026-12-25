@@ -27,6 +27,9 @@ test('messages move from overview shortcuts to the header, retaining menu visibi
 })
 
 test('actual coach view wires existing count, visibility and navigation to the shared header', async () => {
+  const messages = await readFile(new URL('../src/coach-messages.jsx', import.meta.url), 'utf8')
+  assert.ok(messages.includes("expandRequest={messageTarget?.channel === 'info' ? messageTarget : null}"), 'only the header info shortcut asks to expand')
+  assert.ok(messages.includes('tab === messageTarget?.channel'), 'wait for channel activation before acknowledging the click')
   const source = await readFile(new URL('../src/coach-view.jsx', import.meta.url), 'utf8')
   const header = source.match(/<CoachHeader[\s\S]*?\n\s*<details/)?.[0] || ''
   assert.match(header, /messagesVisible=\{coachVisible\('community'\)\}/)

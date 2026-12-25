@@ -328,7 +328,7 @@ function Meet({data,coach,player,level,getCalendar}){
   </>
 }
 
-function ClubWeek({coach,onSharing,practice,player,level,initialTab,save,showGrowth,guard,code,group,profiles,offset,onRevoked,back,changeWeek,changeGroup}){
+function ClubWeek({coach,openBook,onSharing,practice,player,level,initialTab,save,showGrowth,guard,code,group,profiles,offset,onRevoked,back,changeWeek,changeGroup}){
   const [tab,setTab]=useState(initialTab||'relay')
   const [records,setRecords]=useState(null)
   const [sharing,setSharing]=useState({live:false,testPb:false,practice:false})
@@ -457,10 +457,11 @@ function ClubWeek({coach,onSharing,practice,player,level,initialTab,save,showGro
       {joined&&!coach&&<button type="button" disabled={busy} aria-pressed={tab==='series'} onClick={()=>chooseTab('series')}>Lagkappsserien</button>}
       <button type="button" disabled={busy} aria-pressed={tab==='heat'} onClick={()=>chooseTab('heat')}>{coach?'Simulera tävling':'Mina starter'}</button>
       {joined&&!coach&&<button type="button" disabled={busy} aria-pressed={tab==='km'} onClick={()=>chooseTab('km')}>KM</button>}
+      {openBook&&<button type="button" disabled={busy} onClick={()=>allowChange()&&openBook()}>Rekordboken</button>}
       {joined&&<button type="button" disabled={busy} aria-pressed={tab==='records'} onClick={()=>{
         if(tab!=='records'&&!allowChange())return
         setRecords(null);setTab('records');send({action:'club-records'})
-      }}>Klubbrekord</button>}
+      }}>Spelrekord</button>}
       {joined&&<button type="button" disabled={busy} aria-pressed={tab==='roster'} onClick={()=>chooseTab('roster')}>Alla simmare</button>}
     </div>}
     {joined&&tab==='records'&&!round&&records&&<RecordList records={records.records} recordsFrom={records.recordsFrom} practice={practice}/>}
@@ -502,7 +503,7 @@ function ClubWeek({coach,onSharing,practice,player,level,initialTab,save,showGro
       {!coach&&!practice&&<details><summary>Min synlighet i klubben</summary>
         <p>Tränare med tillgång till Swim Legends kan se XP, Gainz, mynt, energi och egenskaper på ditt spelarkort. De kan ge spelmynt och energi eller justera egenskaper. Bara du ändrar utseendet.</p>
         <p>Gruppen ser din klubbstil, ditt smeknamn, din nivå och dina speltider. I KM och Lagkappsserien visas din tävlingsstil. Om du lämnar döljs avataren och namnet. Redan simmade tider finns kvar i resultaten.</p>
-        <p>Individuella lopp i KM och Sverigetouren kan ge klubbrekord. Tränarna ser dina tävlings-PB. Testlopp ger inga klubbrekord.</p>
+        <p>Individuella lopp i KM och Sverigetouren kan ge spelrekord. Tränarna ser dina tävlings-PB. Testlopp ger inga spelrekord.</p>
         {visibility()}
         <button type="button" disabled={busy} onClick={()=>send({action:'club-visibility',...sharing})}>Spara synlighet</button>
         <button type="button" disabled={busy} onClick={()=>window.confirm('Lämna Klubbrummet? Din avatar finns kvar i spelet.')&&send({action:'club-leave'})}>Lämna Klubbrummet</button>

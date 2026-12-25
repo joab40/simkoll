@@ -1,0 +1,76 @@
+.rb-shell {
+  container:book / inline-size;min-width:0;isolation:isolate;color:#f5fbff;font-size:15px;
+  background:linear-gradient(125deg,#0d304f,#041730 58%,#09294a);border:1px solid #33789b;
+  border-radius:21px;padding:clamp(12px,2.1vw,25px);font-variant-numeric:tabular-nums;line-height:1.4
+}
+.rb-shell * {box-sizing:border-box;min-width:0}
+.rb-shell.rb-shell :is(input,select,button) {
+  font:inherit;font-weight:650;margin:0;padding:9px 12px;width:100%;border-radius:11px;
+  background:#082444;color:#edfaff;border:1px solid #33608a;min-height:44px;box-shadow:none
+}
+.rb-shell.rb-shell button {cursor:pointer;line-height:1.2}
+.rb-shell.rb-shell button:hover:enabled {border-color:#82ebff;filter:brightness(1.13)}
+.rb-shell.rb-shell :disabled {opacity:.55;cursor:default}
+.rb-shell input::placeholder {color:#b4d2ec}
+.rb-shell select {appearance:auto}
+.rb-shell.rb-shell :is(input,select,button):focus-visible {outline:3px solid #fff;outline-offset:2px}
+.rb-shell.rb-shell h3 {font-size:18px;font-weight:800;letter-spacing:-.03em;color:white;margin:0 0 10px}
+.rb-shell.rb-shell p {font-size:14px;line-height:1.5;color:#c6def4;margin:8px 0}
+.rb-shell small {font-size:13px;font-weight:550;color:#bddbf3;line-height:1.4}
+.rb-shell a {text-decoration:underline;text-underline-offset:3px;color:#90f4ff}
+.rb-shell summary {cursor:pointer;color:#90e6ff;font-weight:700}
+.rb-filters {display:grid;grid-template-columns:1.15fr .85fr 1.15fr 1fr;gap:10px;margin-bottom:20px}
+.rb-switch {display:flex;gap:3px;background:#04162c;border-radius:12px;padding:3px}
+.rb-shell .rb-switch button {display:block;min-height:44px;padding:4px 8px;border-color:transparent;background:none;font-weight:800}
+.rb-switch small {display:block;font-size:11px}
+.rb-shell .rb-switch button[aria-pressed=true] {border-color:#5ceafe;background:linear-gradient(140deg,#106292,#103665);box-shadow:inset 0 0 12px #00ddff33}
+.rb-search {position:relative}
+.rb-search input {height:100%}
+.rb-search>div {position:absolute;top:104%;right:0;width:max(100%,235px);z-index:3;max-height:300px;overflow:auto;padding:7px;background:#051a34;border:1px solid #5ceafe;border-radius:13px;box-shadow:0 10px 24px #0007}
+.rb-grid {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:clamp(16px,2.4cqw,30px);align-items:start}
+.rb-stack {display:grid;gap:6px}
+.rb-stack+h3 {margin-top:19px!important}
+.rb-shell .rb-stack button {display:grid;grid-template-columns:46px 1fr auto;align-items:center;text-align:left;gap:10px;background:#0b2947;border-color:#264666;padding:10px}
+.rb-shell .rb-stack button[aria-pressed=true] {background:linear-gradient(100deg,#145680,#0a2c51);border-color:var(--rk);box-shadow:inset 3px 0 var(--rk)}
+.rb-stack b {color:var(--rk);background:#051830c9;letter-spacing:.03em;text-align:center;padding:6px 0;border-radius:6px;font-size:13px}
+.rb-stack strong {font-size:1.15em;color:#fff;letter-spacing:-.025em}
+.rb-detail {
+  background:linear-gradient(165deg,#0027456e,#061932 54%),linear-gradient(90deg,#053861d4,#08395154),url('/swim-legends-indoor.jpg') 50% 30%/cover;
+  overflow-wrap:anywhere;border-radius:18px;padding:clamp(16px,3cqw,36px);
+  border:1px solid #336889;border-top:3px solid var(--rk);color:#bfdef5;box-shadow:0 12px 30px #0108113d
+}
+.rb-kicker {display:flex;align-items:center;gap:9px;font-size:13px;letter-spacing:.085em;color:var(--rk);text-transform:uppercase;font-weight:850}
+.rb-kicker i {display:block;width:28px;height:4px;border-radius:5px;background:var(--rk);box-shadow:0 0 11px var(--rk)}
+.rb-shell .rb-detail h3 {font-size:clamp(22px,3cqw,32px);margin-top:12px}
+.rb-time {font-weight:950;line-height:1.13;color:white;font-size:clamp(42px,8cqw,85px);letter-spacing:-.055em;font-style:italic;text-shadow:0 5px #051733}
+.rb-holder {font-size:20px;color:white;font-weight:800;margin:15px 0 2px}
+.rb-metrics {display:grid;grid-template-columns:repeat(3,1fr);margin:18px 0;padding:14px 0;border-block:1px solid #39607d;gap:8px;font-size:13px}
+.rb-metrics b {display:block;color:white;font-size:clamp(14px,1.85cqw,20px)}
+.rb-challenge {display:grid;gap:10px;margin-top:18px;text-align:center;color:#fff}
+.rb-shell .rb-challenge button,.rb-shell .rb-gold {padding:14px;color:#071d3a;background:linear-gradient(#ffeb82,#ffbf2f);box-shadow:0 4px #a45406;border-color:#fff1b1;font-weight:900;font-size:18px}
+.rb-shell .rb-sources {margin:20px 0 0;background:none;border:0;border-top:1px solid #2b5474;border-radius:0;padding:15px 0 0}
+@container book (max-width:860px) {
+  .rb-filters {grid-template-columns:1fr 1fr}
+  .rb-shell .rb-stack button {font-size:14px;gap:6px;padding:7px;grid-template-columns:40px 1fr auto}
+}
+@container book (max-width:680px) {
+  .rb-grid {grid-template-columns:1fr}
+  .rb-grid>:last-child {scroll-margin-block:65px 16px}
+  .rb-shell .rb-filters {gap:6px}
+  .rb-shell .rb-filters :is(input,select,button) {font-size:14px;padding-inline:5px}
+  .rb-shell .rb-search>div {width:min(245px,98cqw)}
+  .rb-shell .rb-detail {padding:15px}
+  .rb-shell .rb-metrics {font-size:12px;gap:5px}
+}
+@container book (max-width:350px) {
+  .rb-shell .rb-filters {grid-template-columns:1.15fr 1fr}
+  .rb-shell .rb-filters .rb-switch button {font-size:13px;padding:4px 2px}
+  .rb-shell .rb-filters .rb-switch small {font-size:10px}
+  .rb-shell .rb-filters :is(input,select) {padding:5px}
+  .rb-shell .rb-stack button {font-size:13px}
+  .rb-shell .rb-metrics b {font-size:13px}
+}
+@container book (max-width:300px) {
+  .rb-shell .rb-filters {grid-template-columns:1fr}
+  .rb-shell .rb-filters :is(input,select) {padding:8px;font-size:16px}
+}

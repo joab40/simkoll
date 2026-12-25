@@ -176,3 +176,5 @@
 .pb-intro small {display:block;text-transform:uppercase;letter-spacing:.14em;color:#6afaff;font-size:clamp(12px,1.9cqw,20px);font-weight:800}
 .pb-intro strong {display:block;overflow-wrap:anywhere;line-height:1.04;font-size:clamp(18px,4.4cqw,52px);color:white;letter-spacing:-.04em}
 .pb-water:has(.pb-intro:not([hidden])) .pb-cue {left:auto;right:4%;transform:none;width:43%;font-size:clamp(12px,2.2cqw,20px);padding-inline:5px}
+.pb-guides i {flex:none;width:24px;height:4px;border-radius:4px}
+.pb-room .pb-guides button:not(.sl-race-button) {font-size:14px}

@@ -127,11 +127,11 @@ function Comparison({analysis,row,pb,pool,play,simulatedIndex}){
   </div>
 }
 
-function Playback({row,pb,event,pool,person,selected,play}){
+function Playback({target,row,pb,event,pool,person,selected,play}){
   const item=selected===all?null:selected
   // Keep the WebGL scene alive across unrelated updates to the menu.
   const clip=useMemo(()=>item&&trialClip(item,row,pb,pool),[item,row,pb,pool])
-  const heat=useMemo(()=>trialHeat(event,pool,person,row,pb),[event,pool,person,row,pb])
+  const heat=useMemo(()=>({...trialHeat(event,pool,person,row,pb),target}),[event,pool,person,row,pb,target])
   return <>
     <div className="pb-between ta-replay-top">
       <button type="button" onClick={()=>play(null)}>← Loppanalys</button>
@@ -148,7 +148,7 @@ function Playback({row,pb,event,pool,person,selected,play}){
   </>
 }
 
-export default function TrialReview({row,pb,pool,event,person,train}){
+export default function TrialReview({target,row,pb,pool,event,person,train}){
   const [selected,select]=useState(null)
   const [simulating,simulate]=useState(false)
   const panel=useRef(null),trigger=useRef(null)
@@ -173,7 +173,7 @@ export default function TrialReview({row,pb,pool,event,person,train}){
     }
   },[selected])
   return <section className="ta-panel" ref={panel} tabIndex={-1} aria-label="Loppanalys">
-    {selected&&<Playback {...{row,pb,event,pool,person,selected,play}}/>}
+    {selected&&<Playback {...{target,row,pb,event,pool,person,selected,play}}/>}
     <div className="ta-results" hidden={!!selected}>
       <div className="pb-between ta-heading">
         <div><h2>Loppanalys</h2>

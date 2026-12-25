@@ -1,7 +1,8 @@
 import React,{useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react'
 import { useComparisonClock,useComparisonFigure } from './legends-comparison.js'
 import { Guides } from './legends-arena/guides.jsx'
-import { laneTrack } from './legends-arena/telemetry.js'
+import { laneTrack, metersAt, referenceTime, referenceDistance, poolX } from './legends-arena/telemetry.js'
+import { recordLine } from './legends-arena/records.js'
 import { buildScene } from './legends-arena/scene.js'
 import { mountViewport } from './legends-arena/viewport.js'
 import { phaseAt, lengthAt, raceFromHeat } from './legends-arena/race.js'
@@ -20,19 +21,22 @@ function LaneIntroduction({person}){
   </div>
 }
 
-export default function TrialArena({attempt,person,complete,leave}){
+export default function TrialArena({attempt,person,complete,leave,target}){
   const [game]=useState(()=>trialRace(attempt,person))
   const {me,race,opening}=game
   const guides=useRef(null)
-  const [pb,setPB]=useState(true)
+  const pace=useMemo(()=>target&&target.id!=='PB'?recordLine(target,race.distance):null,[target,race])
+  const [pb,setPB]=useState(!pace)
+  const [guide,setGuide]=useState(true)
   const lines=useMemo(()=>{
-    if(!pb||!attempt.ghost)return []
+    const active=pace&&guide?[pace]:[]
+    if(!pb||!attempt.ghost)return active
     // In a tour final the adjacent lanes are occupied by opponents.
     // Read the PB clock without introducing a fifth athlete in the scene.
     const ghost=race.swimmers.find(p=>p.ghost)??raceFromHeat(
       trialHeat(attempt.event,attempt.pool,person,attempt.ghost)).swimmers[0]
-    return [{id:'PB',color:'#4dffa1',track:laneTrack(ghost)}]
-  },[race,pb,attempt,person])
+    return [...active,{id:'PB',color:'#4dffa1',track:laneTrack(ghost)}]
+  },[race,pb,attempt,person,pace,guide])
   const [time,show]=useState(opening)
   const [running,run]=useState(false)
   const [ready,setReady]=useState(false)
@@ -115,7 +119,10 @@ export default function TrialArena({attempt,person,complete,leave}){
     cue.index>0?'Vänd om '+(-cue.offset/1000).toFixed(1).replace('.',',')+' s':phaseAt(me,time))
   const lengths=lengthAt(me,time)
   const mark=time>=me.finish?me.marks.length:lengths
-  const split=!attempt.tour&&attempt.ghost&&mark?me.marks[mark-1]-race.swimmers[1].marks[mark-1]:null
+  const track=useMemo(()=>pace&&laneTrack(me),[pace,me,me.times])
+  const split=pace||attempt.tour||!attempt.ghost||!mark?null:me.marks[mark-1]-race.swimmers[1].marks[mark-1]
+  const distance=pace&&metersAt(track,elapsed)
+  const gap=pace&&Math.round(100*(elapsed-referenceTime(pace,distance,race.distance)))
   return <section className="pb-live">
     <div className="pb-between"><strong>{eventLabel(attempt.event)} · {attempt.pool} m bassäng</strong>
       <button type="button" onClick={leave}>Avbryt</button></div>
@@ -125,17 +132,27 @@ export default function TrialArena({attempt,person,complete,leave}){
       {simple&&<div className="pb-flat">{race.swimmers.map(p=>{
         const i=lengthAt(p,time),start=i?p.marks[i-1]:p.reaction
         const share=Math.max(0,Math.min(1,(time-start)/(p.marks[i]-start)))
-        return <div key={p.lane}>{p.name}<div><i style={{left:(i%2?1-share:share)*100+'%'}}/></div></div>
+        return <div key={p.lane}>{p.name}<div><i style={{left:(i%2?1-share:share)*100+'%'}}/>
+          {pace&&guide&&p===me&&<b style={{position:'absolute',top:-8,height:23,width:3,background:pace.color,
+            left:100*poolX(referenceDistance(pace,elapsed,race.distance),race.pool)/race.pool+'%'}}/>}
+        </div></div>
       })}</div>}
       {time===opening&&!running&&camera==='tv'&&<LaneIntroduction person={person}/>}
       <div className="pb-clock">{kmTime(Math.round(elapsed*100))}</div>
+      {pace&&guide&&<div className="pb-gap" style={{color:pace.color}}>{pace.id} · {time<=0?kmTime(pace.total):
+        (gap>0?'+':gap<0?'−':'±')+(Math.abs(gap)/100).toFixed(2).replace('.',',')+' s'}</div>}
       <div className="pb-cue" data-go={cue.ready&&running}>{!ready?'Öppnar arenan…':label}</div>
       {split!=null&&<div className="pb-gap">{mark*me.pool} m · {split===0?'Lika med PB':Math.abs(split).toFixed(2).replace('.',',')+' s '+(split<0?'före':'efter')+' PB'}</div>}
     </div>
     <div className="pb-between pb-line"><span>4 · {me.name}</span>
       {attempt.tour?<span>Final · 4 simmare</span>:attempt.ghost?<span>5 · Mitt PB · {kmTime(attempt.ghost.total)}</span>:<span>Första tiden i grenen</span>}
     </div>
-    {!simple&&attempt.ghost&&<button type="button" className="pb-line-toggle" aria-pressed={pb} onClick={()=>setPB(!pb)}>PB-linje · {pb?'På':'Av'}</button>}
+    {(pace||(!simple&&attempt.ghost))&&<div className="pb-actions pb-guides">
+      {pace&&<button type="button" className="pb-line-toggle" aria-pressed={guide} onClick={()=>setGuide(!guide)}>
+        <i style={{background:pace.color}}/>{pace.label} · {kmTime(pace.total)} · {pace.track?'Mellantider':'Snittfart'}
+      </button>}
+      {!simple&&attempt.ghost&&<button type="button" className="pb-line-toggle" aria-pressed={pb} onClick={()=>setPB(!pb)}>PB-linje · {pb?'På':'Av'}</button>}
+    </div>}
     <div className="pb-hands">
       {!running?<button type="button" key="ready" ref={control} className="sc-primary" disabled={!ready||finished.current}
         onClick={()=>{focusControl.current=true;tell(null);run(true)}}>{!ready?'Laddar…':time===opening?'Jag är redo':'Fortsätt'}</button>:
