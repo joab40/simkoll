@@ -45,7 +45,7 @@ export default function AvatarCard({card,profileId,active,children}){
   const {nickname,model,level,xp,rank,scores,energy}=card
   const rest=energy===0
   const earned=xp%xpPerLevel
-  return <article className="sl-profile" aria-label="Min simmare" data-resting={rest}>
+  return <article className="sl-avatar-card" aria-label="Min simmare" data-resting={rest}>
     {active?<Swimmer card={card} profileId={profileId}/>:<div/>}
     <div className="sl-profile-id">
       <small>{options.style[model.style]} · {classLabel(model.raceClass)}</small>

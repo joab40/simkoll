@@ -1,7 +1,7 @@
 import React,{useLayoutEffect,useRef} from 'react'
 import { Vector4 } from 'three'
 import { cameraSwimmer } from './race.js'
-import { poolX,referenceDistance } from './telemetry.js'
+import { guideX } from './guide-position.js'
 import './guides.css'
 
 // Clip in homogeneous coordinates before perspective division. This matters
@@ -27,14 +27,14 @@ export function Guides({guides,race,lines,lane}){
     const width=race.lanes*1.25-.15
     const elements=Array.from(root.current.children)
     const last=shot.current
-    function draw(camera,time,view){
-      shot.current={camera,time,view}
+    function draw(camera,time,view,ghostPose){
+      shot.current={camera,time,view,ghostPose}
       if(!lines.length)return
       const z=(race.swimmers.find(p=>p.lane===(lane??race.followLane))??cameraSwimmer(race,view,time)).z
       const tags=[]
       for(let i=0;i<lines.length;i++){
         const line=lines[i],el=elements[i]
-        const d=referenceDistance(line,time,race.distance),x=poolX(d,race.pool)
+        const x=guideX(line,race,time,ghostPose)
         const point=(v,depth)=>v.set(x,.052,depth,1).applyMatrix4(camera.matrixWorldInverse).applyMatrix4(camera.projectionMatrix)
         const pb=line.id==='PB'
         point(a,pb?z-1.17:-width)
@@ -59,7 +59,7 @@ export function Guides({guides,race,lines,lane}){
       }
     }
     guides.current=draw
-    if(last)draw(last.camera,last.time,last.view)
+    if(last)draw(last.camera,last.time,last.view,last.ghostPose)
     return ()=>{guides.current=null}
   },[race,lines,guides,lane])
   return <div ref={root} className="ar-guides" aria-hidden="true">
