@@ -12,6 +12,7 @@ import { planningMonday, planningAddDays } from '../shared/weekly-planning.js'
 import { earnedTotal, homeBalances, pooled, stations, trainingAction, trainingView, weeklyBudget } from '../shared/legends-training.js'
 import { product, settleShop } from '../shared/legends-shop.js'
 import { wearable, wearProduct } from '../shared/legends-outfit.js'
+import { careerProgress } from '../src/legends-graphics/development.js'
 import { validPlayerModel } from '../shared/legends-player.js'
 import { careerHistory } from '../shared/legends-history.js'
 import { buildSwimmerPasses } from './individual-analysis.js'
@@ -124,26 +125,53 @@ async function swimSources(mine,sessions){
   return {responses,workouts,plans}
 }
 
-async function readPlayer(path,fitting,home=false,energy=false){
+async function readPlayer(path,fitting,home=false,energy=false,card=false){
   const read=await supabaseRequest(path+'&select=training_state,training_revision,training_since,balance_cutover'+(energy?',energy_since':'')+(fitting?',model,revision':'')+
-    (home?',goal_rewards,tour_ledger:trial_state->ledger,tour_plans:trial_state->plans':''))
+    (card?',nickname,model,goal_rewards':home?',goal_rewards,tour_ledger:trial_state->ledger,tour_plans:trial_state->plans':''))
   // During a rolling upgrade the previous schema still supports the game.
-  if(energy&&read.status===400&&(await read.json()).code==='42703')return readPlayer(path,fitting,home)
+  if(energy&&read.status===400&&(await read.json()).code==='42703')return readPlayer(path,fitting,home,false,card)
   if(!read.ok) fail('Kunde inte öppna träningscentret. Kontrollera SQL 187, 192 och 195.')
   const [player]=await read.json()
+  if(!player&&card)return null
   if(!player) fail('Spelet har ändrats. Stäng och öppna Swim Legends igen.',409)
   return player
+}
+
+// Previewing the carousel must not claim rewards, touch the active round
+// or bump training_revision. Use the same projection as opening the game.
+function projectedPlayer(player,goals,weeks,today,rules){
+  const awarded=goals?settleGoals(player,goals.events,today):player
+  const credited=awarded.energy_since?settleEnergy(awarded,weeks,today,rules):awarded
+  const next=settleShop(credited.training_state,player.training_revision)
+  return next===credited.training_state?credited:{...credited,training_state:next}
+}
+
+export async function avatarCard(profileId,group,energyRules){
+  const path='swim_legends_players?profile_id=eq.'+encodeURIComponent(profileId)
+  const row=await readPlayer(path,false,false,true,true)
+  if(!row)return {card:null}
+  if(!validPlayerModel(row.model))fail('Kunde inte läsa din avatar.')
+  const today=stockholmDate()
+  const [goals,weeks]=await Promise.all([readGoals(profileId).catch(()=>null),
+    row.energy_since?readEnergy(row,profileId,group,today).catch(()=>null):null])
+  const rules=weeks?.at(-1).rules??(energyRulesError(energyRules)?defaultEnergyRules:energyRules)
+  const player=projectedPlayer(row,goals,weeks,today,rules)
+  const {development}=await trainingContext(profileId,group,player,{development:true,balances:true,today})
+  const {xp,level,rank,gainz,build,growth,scores}=careerProgress(development.now)
+  const {energy,coins}=development.balances||{}
+  return {card:{nickname:row.nickname,model:row.model,gameId:row.training_state.gameId??null,
+    xp,level,rank,gainz,build,growth,scores:scores.map(({label,value})=>({label,value})),
+    energy:row.energy_since&&!weeks?null:energy??null,coins:coins??null}}
 }
 
 // Only the player's own home or training centre triggers a standalone refund.
 // Purchases and rounds instead fold it into their existing conditional write.
 async function settleOnOpen(path,player,home,goals,weeks,today,rules){
   const {training_state:stored,training_revision:revision}=player
-  const credited=row=>row.energy_since?settleEnergy(row,weeks,today,rules):row
-  const awarded=goals?settleGoals(player,goals.events,today):player
-  const next=settleShop(credited(awarded).training_state,revision)
+  const projected=projectedPlayer(player,goals,weeks,today,rules)
+  const next=projected.training_state
   if(next===stored)return player
-  const changes={...(awarded!==player&&{goal_rewards:awarded.goal_rewards}),training_state:next,training_revision:revision+1,updated_at:new Date().toISOString()}
+  const changes={...(projected.goal_rewards!==player.goal_rewards&&{goal_rewards:projected.goal_rewards}),training_state:next,training_revision:revision+1,updated_at:new Date().toISOString()}
   const saved=await supabaseRequest(path+'&training_revision=eq.'+revision+'&select=training_revision',{
     method:'PATCH',headers:{Prefer:'return=representation'},body:JSON.stringify(changes),
   })
@@ -152,14 +180,14 @@ async function settleOnOpen(path,player,home,goals,weeks,today,rules){
   // Another device may already have settled this career, or a coach
   // could have sent a grant. Never write the stale snapshot back.
   const latest=await readPlayer(path,false,home,true)
-  if(credited(latest)!==latest||(goals&&settleGoals(latest,goals.events,today)!==latest)||settleShop(latest.training_state,latest.training_revision)!==latest.training_state)
+  if(projectedPlayer(latest,goals,weeks,today,rules)!==latest)
     fail('Spelet har ändrats. Hämta igen.',409)
   return latest
 }
 
 // Build the same read-only game view for the home screen and an authorised
 // coach card. Opening a coach card must never settle a player's shop refund.
-export async function trainingContext(profileId,trainingGroup,player,{development,balances,today=stockholmDate()}) {
+export async function trainingContext(profileId,trainingGroup,player,{development,balances,wallet=false,today=stockholmDate()}) {
   const mine='profile_id=eq.'+encodeURIComponent(profileId)
   const {training_revision:revision, training_state:stored}=player
   const since=development?player.training_since:stored.week||player.training_since
@@ -183,13 +211,14 @@ export async function trainingContext(profileId,trainingGroup,player,{developmen
     if(totals){
       const {state,week}=trainingWeeks({...inputs,since:stored.week||since})
       history.balances=homeBalances(trainingView(state,week,totals[profileId],revision))
+      if(wallet)return {development:history,wallet:{state,week,points:totals[profileId],revision}}
     }
     return {development:history}
   }
   return {...trainingWeeks(inputs),points:totals[profileId],revision}
 }
 
-export async function legendsTraining(profileId,trainingGroup,body,gameFilter,shop,tour,energyRules) {
+export async function legendsTraining(profileId,trainingGroup,body,gameFilter,shop,tour,energyRules,special) {
   const path='swim_legends_players?profile_id=eq.'+encodeURIComponent(profileId)+gameFilter
   const fitting=['gear','equip'].includes(body.action) && !body.remove && body.wearRevision!==undefined && wearable(product(body.product))
   const development=body.action==='development'
@@ -210,7 +239,7 @@ export async function legendsTraining(profileId,trainingGroup,body,gameFilter,sh
   if(home)context.development.tour=tourHeadline(player.tour_ledger||{},player.tour_plans||{},today,tour)
   if(home&&row.energy_since&&!weeks)context.development.energyUnavailable=true
   if(development)return context
-  const {next,...response}=trainingAction({...context,shop},body,Date.now(),randomUUID())
+  const {next,...response}=trainingAction({...context,shop,special},body,Date.now(),randomUUID())
   if(response.center.energyBonus){
     response.center.energyRules=rules
     if(opening&&!weeks)response.center.energyUnavailable=true

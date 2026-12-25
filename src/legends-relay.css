@@ -127,3 +127,10 @@
 }
 
 .sc-game .sl-relay>button:not(.sl-race-button) {width:100%; margin-top:12px; color:var(--cyan)}
+
+.sl-relay .spec-price {text-align:left;margin-bottom:12px}
+.sl-pace {background:#0b2949;border-radius:12px;padding:12px 14px;text-align:left;margin:12px 0;color:#d4edff;font-size:14px}
+.sl-pace summary {cursor:pointer;font-weight:700;color:#77f4ff}
+.sl-pace div {display:flex;justify-content:space-between;align-items:center;gap:7px;margin:9px 0}
+.sl-pace strong {white-space:nowrap;color:white}
+.sl-pace div:last-of-type strong {color:#ffe282}

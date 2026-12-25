@@ -4,6 +4,7 @@ import ChatReadDialog from './chat-read-dialog.jsx'
 import { deferredPanel } from './deferred-panel.jsx'
 import { eventLabel,kmTime,lengthsFor,placings } from '../shared/legends-km-engine.js'
 import { fieldSize,participantIds,roundNames } from '../shared/legends-km.js'
+import { classLabel } from '../shared/legends-special.js'
 import { strokeName } from '../shared/legends-player.js'
 import { Playback } from './legends-club-race.jsx'
 import { startingTeams } from './legends-arena/relay.js'
@@ -120,11 +121,21 @@ function Winners({people,event,rows}){
   })
 }
 
-function Results({people,me,meet,event,rows,done,overall=false,qualifying=false,final}){
+function Results({people,me,meet,event,rows,done,overall=false,qualifying=false,final,complete=false}){
+  const [filter,setFilter]=useState('')
+  const classes=[...new Set(rows.map(r=>r.raceClass).filter(Boolean))]
+  const selected=overall&&classes.includes(filter)?filter:''
+  const visible=selected?placings([{done:true,entries:rows.filter(r=>r.raceClass===selected)}]):rows
+  const label=id=>id==='mixed'?'Mixad lagkapp':classLabel(id)
   return <div className="km-results">
+    {overall&&classes.length>0&&<div className="km-line"><label>Tävlingsklass <select value={selected} onChange={e=>setFilter(e.target.value)}>
+      <option value="">Alla klasser</option>
+      {classes.map(id=><option key={id} value={id}>{label(id)}</option>)}
+    </select></label></div>}
+    {complete&&<Winners people={people} event={event} rows={visible}/>}
     <div className="km-result"><small>{overall?'Plats':'Bana'}</small><small>{event.relay?'Lag':'Simmare'}</small>
       <small>{done?'Tid':'Seedning'}</small></div>
-    {rows.map(row=>{
+    {visible.map(row=>{
       const ids=members(event,row)
       const person=people.get(ids[0])
       const canExpand=done&&row.total
@@ -137,6 +148,7 @@ function Results({people,me,meet,event,rows,done,overall=false,qualifying=false,
             {person&&<Figure person={person}/>}
             <div><b>{entryName(event,people,row)}</b>
               {event.relay&&<small>{ids.map(id=>nickname(people,id)).join(' · ')}</small>}
+              {row.raceClass&&<small>{label(row.raceClass)}</small>}
               {ids.includes(me)&&<small>Din start</small>}
               {qualifying&&final?.entries.some(q=>q.id===row.id)&&<small className="km-highlight">Till final</small>}
               {row.pb&&<small className="km-highlight">Nytt spel-PB</small>}
@@ -227,9 +239,9 @@ function RaceDesk({meet,people,me,coach,send}){
         </div>
         {(!overall||section.length===1||final?.done)&&<ArenaReplay key={heats.indexOf(replay)}
           meet={meet} event={event} heat={replay} lanes={lanes} people={people} me={me}/>}
-        {overall?<>{complete&&<Winners {...{people,event,rows}}/>}
+        {overall?<>
           {section.length>1&&!final?.done&&<p>Välj ett avgjort heat ovan för att se det i 3D.</p>}
-          <Results {...{people,me,meet,event,rows,final}} overall done qualifying={!!final&&!complete}/>
+          <Results key={heat.event} {...{people,me,meet,event,rows,final,complete}} overall done qualifying={!!final&&!complete}/>
           {!!outside.length&&<details><summary>Övriga försökstider · {outside.length}</summary>
             <Results {...{people,me,meet,event}} rows={outside} overall done/>
           </details>}

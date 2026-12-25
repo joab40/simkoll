@@ -328,7 +328,7 @@ function Meet({data,coach,player,level,getCalendar}){
   </>
 }
 
-function ClubWeek({coach,openBook,onSharing,practice,player,level,initialTab,save,showGrowth,guard,code,group,profiles,offset,onRevoked,back,changeWeek,changeGroup}){
+function ClubWeek({coach,progress,openBook,onSharing,practice,player,level,initialTab,save,showGrowth,guard,code,group,profiles,offset,onRevoked,back,changeWeek,changeGroup}){
   const [tab,setTab]=useState(initialTab||'relay')
   const [records,setRecords]=useState(null)
   const [sharing,setSharing]=useState({live:false,testPb:false,practice:false})
@@ -386,7 +386,7 @@ function ClubWeek({coach,openBook,onSharing,practice,player,level,initialTab,sav
         return
       }
       if(practice){
-        if(action==='club-open')next=practice&&data?{...data,round:null}:practiceClub(player)
+        if(action==='club-open')next=practice&&data?{...data,round:null}:practiceClub(player,progress)
         else if(coach)next={...data,board:practiceRace(body.teams,body.event,data.people,null,data.week)}
         else next=playPractice(data,action,body.taps)
       }else if(coach){
@@ -464,7 +464,7 @@ function ClubWeek({coach,openBook,onSharing,practice,player,level,initialTab,sav
       }}>Spelrekord</button>}
       {joined&&<button type="button" disabled={busy} aria-pressed={tab==='roster'} onClick={()=>chooseTab('roster')}>Alla simmare</button>}
     </div>}
-    {joined&&tab==='records'&&!round&&records&&<RecordList records={records.records} recordsFrom={records.recordsFrom} practice={practice}/>}
+    {joined&&tab==='records'&&!round&&records&&<RecordList records={records.records} classRecords={records.classRecords} recordsFrom={records.recordsFrom} practice={practice}/>}
     {joined&&tab==='km'&&!round&&!coach&&<Championships save={save} player={player} demoOnly={practice} guard={guard}/>}
     {joined&&tab==='series'&&!round&&!coach&&<Championships seriesOnly save={save} player={player} demoOnly={practice} guard={guard}/>}
     {data&&tab==='heat'&&!round&&<Meet key={data.week} data={data} coach={coach} player={player} level={level} getCalendar={getCalendar}/>}

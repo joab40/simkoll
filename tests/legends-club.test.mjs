@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { initial,presets,saveOutfit } from '../shared/legends-player.js'
 import { planningMonday,planningAddDays } from '../shared/weekly-planning.js'
-import { assign,clubSplit,distribute,individualHeat,simulateRelay,lineupProblem,newTeam,placement,relayBonus,replayAt,standings } from '../shared/legends-club.js'
+import { assign,clubSplit,distribute,individualHeat,simulateRelay,lineupProblem,newTeam,placement,relayBonus,relayClock,replayAt,standings } from '../shared/legends-club.js'
 import { strokeForLeg } from '../src/legends-relay.js'
 
 const ids=Array.from({length:11},(_,i)=>'10000000-0000-4000-8000-'+String(i+1).padStart(12,'0'))
@@ -34,6 +34,7 @@ test('Bounded gameplay bonuses and a replay using actual best splits, including 
   assert.equal(relayBonus(1,'breaststroke','medley',0),0)
   assert.equal(clubSplit([600,555,510],{pace:1200,bonus:50}),1250)
   assert.equal(clubSplit([0,0,0],{pace:1200,bonus:0}),1800)
+  assert.deepEqual(relayClock({level:15,model:{favoriteStroke:'backstroke'}},'medley',0,true),{bonus:34})
   const splits=Object.fromEntries(people.map(({id})=>[id,1350]))
   const tied=standings(teams,splits)
   assert.deepEqual(tied.map(r=>r.total),[5400,5400])
@@ -241,6 +242,10 @@ test('Club API scopes the roster, protects drafts and merges concurrent starts w
   assert.equal(a.code,200)
   assert.equal(b.code,200)
   assert.equal((await start(0)).data.round.token,a.data.round.token)
+  const benchmark=a.data.round.benchmark
+  assert.ok(benchmark>1480&&benchmark<1550)
+  assert.equal(a.data.round.bonus,0)
+  assert.ok(a.data.people.every(p=>!p.benchmarks&&!p.skills))
   assert.equal(a.data.round.techniqueRevision,7)
   assert.equal(a.data.round.techniques.freestyle.entry,10)
   const after=(await manage()).data.board
@@ -255,20 +260,20 @@ test('Club API scopes the roster, protects drafts and merges concurrent starts w
   assert.equal((await finish(a.data.round.token,[0,0,-1])).code,400)
   assert.equal((await finish(a.data.round.token,[50000,50000,50000])).code,400)
   const result=await finish(a.data.round.token)
-  assert.equal(result.data.board.splits[key(0)],1800)
+  assert.equal(result.data.board.splits[key(0)],benchmark+500)
   assert.equal((await finish(a.data.round.token)).data.board.attempts.length,1)
   for(const completed of [1,2]){
     const active=await start(0,completed)
     assert.equal(active.code,200)
     const {token}=active.data.round
     // At odd speeds the centre falls between two integer milliseconds.
-    // Use an exactly hittable centre for the 13.00 s best-split fixture.
+    // Use an exactly hittable centre to verify the swimmer's own benchmark.
     const round=boards.get(week).swims[key(0)].at(-1)
     const pace=1200
     round.pace=pace
     round.start-=3000
     const taps=completed===1?[0,1,2].map(n=>Math.round((pace-n*90)/2)):[0,0,0]
-    assert.equal((await finish(token,taps)).data.board.splits[key(0)],1300)
+    assert.equal((await finish(token,taps)).data.board.splits[key(0)],benchmark)
   }
   assert.equal((await start(0,3)).code,409)
   await play(0,'club-visibility',{live:false,testPb:false,practice:true})
@@ -277,7 +282,7 @@ test('Club API scopes the roster, protects drafts and merges concurrent starts w
   assert.equal(left.data.me,null)
   const anonymous=await play(1)
   assert.ok(!JSON.stringify(anonymous.data).includes(key(0)))
-  assert.equal(anonymous.data.board.splits['absent-0-0'],1300)
+  assert.equal(anonymous.data.board.splits['absent-0-0'],benchmark)
   assert.equal((await start(0)).code,403)
   // A pending leg doesn't strand the team when its owner leaves the room.
   assert.equal((await play(1,'club-leave')).code,200)
@@ -352,6 +357,13 @@ test('club records use the official start date across eligible groups, without o
   assert.equal(guest.records[0].total,3000)
   assert.deepEqual(guest.records[0].holders,[{nickname:'Simmare i en annan grupp',date:'2027-01-23',source:'Sundsvall Cup'}])
   assert.doesNotMatch(JSON.stringify(guest),/Avatar|senior|profile|people|2790/)
+  rows[0].ledger['v27-013'][0].raceClass='Dam-junior'
+  rows[1].ledger['v27-013'][0].raceClass='Herr-senior'
+  const grouped=await legendsClub({...options,profile:{id:ids[0]},filter:'',body:{action:'club-records'}})
+  assert.equal(grouped.classRecords['Dam-junior'][0].total,3010)
+  assert.equal(grouped.classRecords['Herr-senior'][0].total,3000)
+  assert.equal(grouped.classRecords['Herr-senior'][0].holders[0].nickname,'Simmare i en annan grupp')
+  assert.deepEqual(grouped.records,guest.records)
   const body={action:'club-records',arena:{key:'25-50-freestyle',before:'2027-01-24',coach:true}}
   const personal=await legendsClub({...options,profile:{id:ids[0]},filter:'',body})
   assert.deepEqual(personal,{bests:{[key(0)]:2790},club:3000,recordsFrom:'2027-01-01'})

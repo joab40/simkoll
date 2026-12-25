@@ -103,15 +103,18 @@ export default function RecordBook({selection,select,book,player,save,locked,cha
       .catch(()=>{if(!cancelled)update({failed:true})})
     return ()=>{cancelled=true}
   },[player.joined])
-  const game=club?.records?.find(row=>row.key===code)
+  const age=level==='KJR'||level==='SJR'?'junior':level==='KR'?'senior':level==='SPEL'?selection.gameAge:player.model.raceClass?.split('-')[1]
+  const byClass=age&&club?.classRecords?.[category+'-'+age]
+  const classResult=byClass?.find(row=>row.key===code)
+  const game=classResult||club?.records?.find(row=>row.key===code)
   const gameRows=event.relay?[]:[
     {id:'PB',label:'Avatarens PB',holder:player.nickname,color:'#4dffa1',total:best?.total,date:best?.date,source:'Swim Legends'},
-    ...(game?[{id:'SPEL',label:'Spelrekord',color:'#67b4ff',total:game.total,holder:game.holders.map(h=>h.nickname).join(' · '),
+    ...(game?[{id:'SPEL',label:classResult?'Spelrekord · '+category+' '+age:'Spelrekord',color:'#67b4ff',total:game.total,holder:game.holders.map(h=>h.nickname).join(' · '),
       date:game.holders[0]?.date,source:club.recordsFrom?'Swim Legends':'Swim Legends · Preliminär tid'}]:[]),
   ]
   const real=recordRows(selection,changes)
   const row=[...real,...gameRows].find(r=>r.id===level)??real.find(r=>r.total)??real[0]
-  const choose=id=>select({...selection,level:id})
+  const choose=id=>select({...selection,level:id,gameAge:age})
   const gap=best&&row.total?best.total-row.total:null
   return <div className="rb-shell">
     <RecordFilters {...{selection,select,changes,locked}}/>

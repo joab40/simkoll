@@ -85,7 +85,7 @@ export function seedMeet(meet,people,history={}){
       experience[stroke]=(experience[stroke]||0)+(records[p.id]?.starts||0)
     }
     const {favoriteStroke,raceSuit}=p.model
-    lineup[p.id]={id:p.id,model:{favoriteStroke,raceSuit},look:raceLook(p),level:p.level,skills:p.skills,experience}
+    lineup[p.id]={id:p.id,model:{favoriteStroke,raceSuit,...(p.model.raceClass&&{raceClass:p.model.raceClass})},look:raceLook(p),level:p.level,skills:p.skills,experience}
   }
   checkKm(Object.keys(lineup).length===ids.size,'En simmare har lämnat Klubbrummet. Öppna utkastet igen och justera startlistan.')
   const heats=seedProgramme(meet,Object.values(lineup),history)

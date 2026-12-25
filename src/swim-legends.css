@@ -293,3 +293,27 @@ button.legends-spotlight:focus-visible { outline:3px solid var(--teal); outline-
   .legends-poll-dialog .legends-copy h3 { margin:8px 0 5px }
   .legends-poll-dialog .legends-answers button { padding:6px; font-size:13px }
 }
+
+/* The swimmer's slide can be active with or without a published poll. */
+.swimmer-hero-slide[inert] > .hero-side-legends:has(.legends-account) { contain:size; overflow:hidden; }
+.legends-account { flex:1; display:flex; container:legends-account / inline-size; min-width:0; }
+.legends-entry { flex:1; display:flex; align-items:center; justify-content:center; gap:4%; text-align:center; padding:24px;
+  min-height:340px; background:radial-gradient(ellipse at 30% 35%,#154876,transparent 70%),#091e35; }
+.legends-entry > img { width:52%; border-radius:14px; }
+.legends-entry > div { max-width:370px; }
+.legends-entry h3 { margin:0; color:white; font-size:clamp(22px,3cqw,35px); line-height:1.08; }
+.legends-entry p, .legends-launch p { color:#cee7ff; margin:10px 0 16px; }
+.legends-entry p button { background:none; color:#87f4ff; border:0; text-decoration:underline; cursor:pointer; padding:10px; }
+.legends-launch .legends-play { display:flex; align-items:center; justify-content:center; gap:14px; width:100%; min-height:47px;
+  border:1px solid #fff1a7; border-radius:14px; background:linear-gradient(175deg,#ffe780,#ffbc28); color:#062242;
+  font:inherit; font-size:17px; font-weight:850; box-shadow:inset 0 2px #fff4bc,0 3px #ab5509; cursor:pointer; }
+.legends-launch .legends-play:hover { filter:brightness(1.08); }
+.legends-launch .legends-play span { font-size:1.3em; }
+.legends-poll-strip { padding:0 12px; border-top:1px solid #bdefff24; }
+.legends-poll-strip .legends-ballot-actions button { background:transparent; color:#add9ee; font-size:13px; border:0; min-height:42px; }
+.legends-poll-strip .legends-ballot-actions button:hover { color:white; text-decoration:underline; }
+@container legends-account (max-width:620px) {
+  .legends-entry { flex-direction:column; gap:18px; padding:16px; }
+  .legends-entry > img { width:min(100%,320px); }
+  .legends-entry p { font-size:14px; }
+}

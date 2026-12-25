@@ -3,6 +3,22 @@ export const shopUpgradeExample = 'Du betalar bara mellanskillnaden inom samma s
 export const shopRefundExample = 'När vi införde uppgraderingar fick betaspelare som betalat för mycket rätt till en engångsåterbetalning. Den sker automatiskt när du öppnar spelet. Senare prisändringar ger ingen återbetalning. Du behåller dina köp, nivåpoäng och Gainz. Under hjälpen i Simbutiken ser du hur mycket du har fått tillbaka.'
 export const legendsTrainingFaq = [
   {
+    question: 'Hur blir jag bättre på 50 m bröstsim?',
+    answer: 'Öppna Specialträning, välj bröstsim och sätt ett mål på 50 m i din bassäng. Träna till exempel svaldraget och bensparken. I kortbana har du också en vändning. Varje 100 Gainz höjer nivån i simsättet. Träningen ger störst effekt i början. Prova sedan ett testlopp mot ditt spel-PB.',
+  },
+  {
+    question: 'När kostar ett lopp energi?',
+    answer: 'Markera träning före en 25:a, ett testlopp i ett enskilt simsätt eller en lagkapp med övningslaget. Med grundpriset kostar ett genomfört lopp 5 energi och ger 5 Gainz och 3 XP. Du tränar starten på 25 m och på din egen lagkappssträcka, och tajmingen i ett testlopp. Du kan alltid öva gratis utan bonus. KM och Sverigetouren har egna tävlingsregler.',
+  },
+  {
+    question: 'Hur räknas tiden på 25 meter?',
+    answer: 'Spelet använder din första längd på 50 meter i kortbana med samma simsätt, tävlingsdräkt och träningsnivå. Du får lite extra fart när du bara ska simma en längd. Tajma markören i mitten för bästa tid. Specialiteten räknas en gång. Din tid på 25 m är ett träningsresultat.',
+  },
+  {
+    question: 'Vad betyder min tävlingsklass?',
+    answer: 'Välj junior eller senior i dam- eller herrklass för din avatar. Klassen gör att du kan jämföra KM-resultat och spelrekord. Alla har samma chans att utvecklas. Din träning och tajming påverkar farten. En behörig tränare kan ändra klassen och favoritsimsättet efter att du sparat.',
+  },
+  {
     question: 'Hur fungerar Mina verkliga mål?',
     answer: 'När din tränare bekräftar ett framsteg i Simkoll får du poäng i Min nivå. Varje poäng blir ett mynt. Första gången per steg och mål kan du också få XP och energi. Med grundinställningen ger ett bekräftat slutmål 20 mynt, 50 XP, 25 energi och ett målmärke. Vid 1, 3, 5 och 10 märken låser du upp utrustning. Öppna Mina verkliga mål för att prova den. Du förlorar inget om du pausar ett mål.',
   },
@@ -24,11 +40,11 @@ export const legendsTrainingFaq = [
   },
   {
     question: 'Vad är Gainz?',
-    answer: 'Gainz visar hur mycket du har övat i spelet. Du får 1 Gainz per energipoäng du använder, även om du missar. Hoppar du över ett försök sparas den delen av energin. Viss utrustning ger extra Gainz vid träffar.',
+    answer: 'Gainz visar hur mycket du har övat i spelet. I Träningscenter får du 1 Gainz per energipoäng du använder, även om du missar. I Specialträning ser du klubbens pris och belöning före varje pass. Hoppar du över ett försök sparas den delen av energin. Viss utrustning ger extra Gainz vid träffar.',
   },
   {
     question: 'Hur går min avatar upp i nivå?',
-    answer: 'XP är avatarens erfarenhetspoäng. Du får 0,4 XP per energi från genomförda pass och 0,6 XP per använd energi. Med grundinställningen får du också 3 XP för varje lopp du slutför på Sverigetouren. Vi avrundar summan. Bonus från utrustning ger extra Gainz för övningen utan att höja din XP. Varje nivå kräver 250 XP. Tryck på nivån på startsidan för att se Min utveckling.',
+    answer: 'XP är avatarens erfarenhetspoäng. Du får 0,4 XP per energi från genomförda pass och 0,6 XP per använd energi i Träningscenter. I Specialträning får du 0,6 XP per Gainz. Med grundinställningen får du också 3 XP för varje lopp du slutför på Sverigetouren. Vi avrundar summan. Bonus från utrustning ger extra Gainz för övningen utan att höja din XP. Varje nivå kräver 250 XP. Tryck på nivån på startsidan för att se Min utveckling.',
   },
   {
     question: 'Hur tävlar jag på Sverigetouren?',

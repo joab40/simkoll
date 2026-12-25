@@ -255,3 +255,28 @@
   .bal-examples small:last-of-type { grid-column:1/-1; }
   .bal-examples span { grid-column:1/-1; }
 }
+
+.bal-tabs {display:flex;gap:8px;padding:14px 16px;background:#071c32}
+.bal-tabs button {min-height:44px;flex:1;max-width:235px}
+.bal-special {display:grid;grid-template-columns:1.35fr 1fr;gap:16px;padding:16px;align-items:start}
+.bal-special p {margin-top:10px}
+.bal-prices {border:0;padding:0;margin:18px 0 0;min-width:0}
+.bal-prices>div {display:grid;grid-template-columns:minmax(0,1.9fr) repeat(3,minmax(45px,1fr));align-items:center;text-align:center;gap:8px;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px;font-weight:700}
+.bal-prices>div>:first-child {text-align:left;overflow-wrap:anywhere;hyphens:auto}
+.bal-prices b,.bal-prices small {font-size:13px;color:var(--soft)}
+.bal-prices small {display:block;font-weight:600;color:var(--ice)}
+.bal-prices input[type=number] {padding-inline:3px;text-align:center}
+.bal-prices input:last-child {color:var(--sun);border-style:dashed}
+.bal-tally {display:grid;grid-template-columns:1fr .8fr 1fr;align-items:baseline;text-align:right;gap:10px 6px;margin:20px 0 24px;padding-bottom:18px;border-bottom:1px solid var(--line)}
+.bal-tally span {text-align:left}
+.bal-tally strong {font-size:20px}
+.bal-tally b {font-size:13px;color:var(--soft)}
+.bal-tally :nth-child(3n) {color:var(--ice)}
+.bal-cost>strong {display:block;color:var(--sun);margin:14px 0 4px;font-size:18px}
+.bal-cost progress {accent-color:#5bfbd8;width:100%;height:10px}
+@container balance (max-width:810px){.bal-special {grid-template-columns:minmax(0,1fr);padding:10px}}
+@container balance (max-width:460px){
+  .bal-tabs {padding:10px;font-size:14px}
+  .bal-prices>div {font-size:13px;gap:4px;grid-template-columns:minmax(0,1fr) repeat(3,18%)}
+  .bal-prices b {font-size:12px}
+}

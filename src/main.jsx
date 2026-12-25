@@ -879,8 +879,8 @@ function Home({ legendsEnabled, legendsTarget, qualificationCard, meetCard, flig
         regionLabel="Gruppen och din profil" className="home-hero-carousel">
       {legends && <section key="legends" className="hero-side hero-side-legends">
         <header><strong>Swim Legends</strong>{backToGroup}</header>
-        {beta && <LegendsBeta key={profile.id} profileId={profile.id} code={code} refresh={refreshLegends} withPoll={Boolean(poll)} />}
-        {poll && <LegendsVote invite={invite} key={poll.revision} preview={poll} code={code} refresh={refreshLegends} active={hero === 'legends'} />}
+        {beta && <LegendsBeta key={profile.id} profileId={profile.id} code={code} refresh={refreshLegends} active={hero==='legends'} />}
+        {poll && <LegendsVote compact={beta} invite={invite} key={poll.revision} preview={poll} code={code} refresh={refreshLegends} active={hero === 'legends'} />}
       </section>}
       <section key="today" className={`mood-hero ${energized ? 'energized' : ''} ${contextClass}${themeClass}`}>
         {swimmerThemesEnabled && swimmerTheme === 'halloween' && <div className="halloween-decor" aria-hidden="true"><span className="halloween-web">🕸️</span><span className="halloween-spider">🕷️</span><span className="halloween-pumpkin pumpkin-left">🎃</span><span className="halloween-pumpkin pumpkin-right">🎃</span></div>}

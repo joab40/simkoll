@@ -1,3 +1,4 @@
+import { defaultSpecial,specialError } from '../shared/legends-special.js'
 import { recordBookError } from '../shared/legends-record-book.js'
 import { defaultEnergyRules,energyRulesError } from '../shared/legends-energy.js'
 import { supabaseRequest } from './supabase.js'
@@ -13,22 +14,22 @@ function fail(message,status=400){throw Object.assign(new Error(message),{status
 async function rows(query,options){
   const res=await supabaseRequest(table+'?'+query,options)
   if(res.status===409)fail(conflict,409)
-  if(!res.ok)fail('Kunde inte nå versionshistoriken. Kontrollera att SQL 193–196 och 199 är körda.',503)
+  if(!res.ok)fail('Kunde inte nå versionshistoriken. Kontrollera att SQL 193–196 och 199–200 är körda.',503)
   return res.json()
 }
 
 export async function editStudio(actor,{kind,action,revision,value}){
-  if(!['technique','shop','tour','goals','energy','records'].includes(kind)||!['studio-open','studio-save','studio-publish'].includes(action))fail('Okänt studioval.')
+  if(!['technique','shop','tour','goals','energy','records','special'].includes(kind)||!['studio-open','studio-save','studio-publish'].includes(action))fail('Okänt studioval.')
   const canPublish=['superadmin','head_coach'].includes(actor.role)
   const published=action==='studio-publish'
   if(published&&!canPublish)fail('Endast huvudtränare och administratörer kan publicera.',403)
-  const original=kind==='records'?{}:kind==='energy'?defaultEnergyRules:kind==='goals'?defaultGoalRules:kind==='tour'?defaultTour:kind==='technique'?defaultTechniques:defaultShop
+  const original=kind==='special'?defaultSpecial:kind==='records'?{}:kind==='energy'?defaultEnergyRules:kind==='goals'?defaultGoalRules:kind==='tour'?defaultTour:kind==='technique'?defaultTechniques:defaultShop
   const filter='kind=eq.'+kind+'&select=revision,author,created_at,payload,published&order=revision.desc'
   let [latest]=await rows(filter+'&limit=1')
   const history=latest?await rows(filter+'&revision=lte.'+latest.revision+'&published=eq.true&limit=12'):[]
   if(action!=='studio-open'){
     if(revision!==(latest?.revision||0))fail(conflict,409)
-    const error=kind==='records'?recordBookError(value):kind==='energy'?energyRulesError(value):kind==='goals'?goalRulesError(value):kind==='tour'?tourError(value):kind==='shop'?shopError(value):!validTechniques(value)&&'Kontrollera värdena för varje simsätt.'
+    const error=kind==='special'?specialError(value):kind==='records'?recordBookError(value):kind==='energy'?energyRulesError(value):kind==='goals'?goalRulesError(value):kind==='tour'?tourError(value):kind==='shop'?shopError(value):!validTechniques(value)&&'Kontrollera värdena för varje simsätt.'
     if(error)fail(error)
     // Project the known schema only. Concurrent writes contend for the
     // same (kind,revision) key, so a stale editor cannot replace a draft.

@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto'
 import { analyticsRows } from './analytics-rows.js'
 import { supabaseRequest } from './supabase.js'
 import { stockholmDate } from './profile-auth.js'
+import { strokes,trainingPrice,trainStroke } from '../shared/legends-special.js'
+import { trainingView } from '../shared/legends-training.js'
 import { trainingContext } from './legends-training.js'
 import { careerProgress } from '../src/legends-graphics/development.js'
 import { defaultTour, planTour, setTourGoal, tourView } from '../shared/legends-tour-season.js'
@@ -41,7 +43,7 @@ export async function legendsTrials(profileId,group,body,gameFilter,studio,retry
   const path='swim_legends_players?profile_id=eq.'+encodeURIComponent(profileId)+gameFilter
   const {action}=body
   // Compute the swimmer and the conditional write from the same player snapshot.
-  const startFields=action==='trial-start'?',model,revision,training_revision,training_state,training_since,balance_cutover':action==='trial-finish'?',training_revision,training_state':''
+  const startFields=action==='trial-start'?',model,revision,training_revision,training_state,training_since,balance_cutover':action==='trial-finish'?',training_revision,training_state,training_since,balance_cutover':''
   const read=await supabaseRequest(path+'&select=club_key,trial_revision,trial_state'+startFields)
   check(read.ok,'Kunde inte öppna Mina PB. Kontrollera SQL 192.',503)
   const [player]=await read.json()
@@ -55,7 +57,7 @@ export async function legendsTrials(profileId,group,body,gameFilter,studio,retry
   if(action==='trial-finish'&&state.last&&state.last.id===body.id)
     return {...finished(state),revision}
   check(body.revision===revision)
-  let next,extra,guard='',reward={}
+  let next,extra,guard='',reward={},center
   if(action==='trial-plan'||action==='trial-goal'){
     next=action==='trial-plan'?planTour(state,body,today,config):setTourGoal(state,body)
     fitTrialHistory(next)
@@ -63,17 +65,36 @@ export async function legendsTrials(profileId,group,body,gameFilter,studio,retry
   }else if(action==='trial-start'){
     check(body.avatarRevision===player.revision,'Avataren har ändrats. Öppna spelet igen.')
     const [km,{development}]=await Promise.all([meets(),
-      trainingContext(profileId,group,player,{development:true,balances:false})])
+      trainingContext(profileId,group,player,{development:true,balances:!!body.price})])
     const progress=careerProgress(development.now)
     const active=beginTrial(body,player.model,progress,{tests:state.tests,km,ledger:state.ledger,plans:state.plans,tourLog:body.meetId?tour().log:undefined,tour:{today,config}},randomUUID(),Date.now())
+    if(body.price){
+      check(!active.tour&&strokes.includes(active.event.stroke),'Välj ett individuellt simsätt för specialträning.',400)
+      active.price=trainingPrice(studio?.special?.value,'trial',body.price,development.balances?.energy)
+    }
     if(techniqueRevision)active.techniqueRevision=techniqueRevision
     next={...state,active}
     extra={active,km,build:progress.build,growth:progress.growth}
     guard='&revision=eq.'+player.revision+'&training_revision=eq.'+player.training_revision
   }else{
     next=finishTrial(state,body,Date.now(),stockholmDate())
+    if(state.active.price){
+      const ctx=await trainingContext(profileId,group,player,{development:false,today})
+      const {state:stored,week,points,revision:current}=ctx
+      const view=trainingView(stored,week,points,current)
+      const {price,event}=state.active
+      guard='&training_revision=eq.'+current
+      // A stale wallet must never erase the finish or go negative.
+      if(view.energy>=price.energy && body.moves.some(n=>n!==null)){
+        const trained=trainStroke(stored,view,price,event.stroke,'trial')
+        reward={training_state:trained,training_revision:current+1}
+        center=trainingView(trained,week,points,current+1)
+        next.last.result.training={...price,stroke:event.stroke}
+      }else next.last.result.training={skipped:true}
+    }
     fitTrialHistory(next)
     extra=finished(next)
+    if(center)extra.center=center
     const {award,date}=extra.result
     if(award){
       // One conditional write covers the PB, race ledger, wallet and training.
@@ -89,7 +110,7 @@ export async function legendsTrials(profileId,group,body,gameFilter,studio,retry
   const committed=(await saved.json()).length===1
   // A concurrent shop purchase can change training_revision while the
   // trial is still valid. Re-read once so a retry uses the latest wallet.
-  if(!committed&&retry&&extra.result?.award)
+  if(!committed&&retry&&(extra.result?.award||state.active?.price))
     return legendsTrials(profileId,group,body,gameFilter,studio,false)
   check(committed)
   return {...extra,revision:revision+1}

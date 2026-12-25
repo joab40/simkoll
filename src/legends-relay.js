@@ -3,12 +3,12 @@ import { favoriteStrokes } from '../shared/legends-player.js'
 export { favoriteBonus, medleyPracticeBonus, strokeForLeg, defaultEvent, strokeBonus, relaySplit } from '../shared/legends-splits.js'
 
 // Original games only had freestyle. Keep those record keys intact.
-export function raceRecordKey(prefix, solo, event, calm) {
+export function raceRecordKey(prefix, solo, event, calm, paced=false) {
   if (!prefix) return null
-  return prefix + (solo ? '-practice' : '') + (event === 'freestyle' ? '' : '-' + event) + (calm ? '-easy' : '-normal')
+  return prefix + (solo ? '-practice' : '') + (event === 'freestyle' ? '' : '-' + event) + (calm ? '-easy' : '-normal') + (paced ? '-v2' : '')
 }
 
-const recordSuffix = new RegExp('^(?:[0-9a-f-]{36}-)?(?:calm|(?:practice-)?(?:(?:' + favoriteStrokes.join('|') + ')-)?(?:easy|normal))$')
+const recordSuffix = new RegExp('^(?:[0-9a-f-]{36}-)?(?:calm|(?:practice-)?(?:(?:' + favoriteStrokes.join('|') + ')-)?(?:easy|normal)(?:-v2)?)$')
 export const isRelayRecord = suffix => recordSuffix.test(suffix)
 
 export const relayTarget = 6000

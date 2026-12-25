@@ -1,0 +1,70 @@
+.sl-profile {
+  flex:1; display:grid; min-width:0; padding:0 clamp(20px,5cqw,74px) 0 0;
+  grid-template-columns:45% minmax(0,1fr); align-content:center; align-items:center;
+  gap:clamp(12px,1.8cqw,24px) 4%; position:relative; isolation:isolate; color:#f8fcff;
+  background:radial-gradient(ellipse at 70% 5%,#11457677,transparent 68%),#071f39;
+  font-variant-numeric:tabular-nums; line-height:1.25;
+}
+.sl-profile-pool {
+  grid-area:1 / 1 / span 4; position:relative; align-self:stretch; overflow:hidden;
+  background:linear-gradient(90deg,transparent 64%,#071f39 100%),linear-gradient(0deg,#041933aa,transparent 48%,#05223d44),
+    url('/swim-legends-indoor.jpg') center / cover;
+}
+.sl-profile-pool::before { content:""; position:absolute; inset:0; background:radial-gradient(ellipse at 48% 49%,#53faff44,transparent 67%); }
+.sl-profile-pool canvas { position:absolute; bottom:0; left:0; height:calc(100% * var(--profile-zoom,1)); width:100%; display:block; filter:drop-shadow(0 6px 6px #04163696); }
+.sl-profile[data-resting=true] .sl-profile-pool { background-color:#342a58; background-blend-mode:normal,normal,soft-light; }
+.sl-profile-pool > div { position:absolute; inset:45% 0 auto; text-align:center; font-size:13px; }
+.sl-profile-pool button { padding:6px; border:1px solid #8cc4e990; border-radius:50px; color:#fff; cursor:pointer; background:#051831bc; }
+.sl-profile-pool .sl-profile-motion { position:absolute; left:12px; bottom:14px; width:40px; height:40px; display:grid; place-items:center; }
+.sl-profile-motion svg { width:18px; }
+.sl-profile > :not(:first-child) { grid-column:2; min-width:0; }
+.sl-profile-id { padding-top:clamp(16px,2.5cqw,32px); }
+.sl-profile-id > small { font-size:clamp(12px,1.4cqw,15px); text-transform:uppercase; font-weight:800; letter-spacing:.09em; color:#91dfff; }
+.sl-profile-id h3 { font-size:clamp(32px,5cqw,60px); line-height:1.06; letter-spacing:-.04em; font-weight:850;
+  overflow-wrap:anywhere; color:white; margin:4px 0; }
+.sl-profile-favorite { display:flex; align-items:center; gap:10px; flex-wrap:wrap; color:#ffda69; font-size:clamp(14px,1.8cqw,19px); }
+.sl-profile-rest { border:1px solid #d5cdff66; border-radius:16px; padding:2px 10px; color:#ded4ff; background:#988cf52e; font-size:13px; font-weight:700; }
+.sl-profile-level { margin:18px 0 6px; display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:2px 8px; font-size:clamp(16px,1.8cqw,21px); }
+.sl-profile-level span { font-weight:500; color:#bdd8ed; font-size:.8em; }
+.sl-profile-level strong { color:#69f1ff; font-size:.87em; }
+.sl-profile-bar { height:9px; overflow:hidden; background:#234969; border-radius:20px; }
+.sl-profile-bar i { display:block; height:100%; border-radius:inherit; background:linear-gradient(90deg,#0cb4ff,#6cffe8); }
+.sl-profile-id > span { display:block; color:#bcd8ec; font-size:14px; margin-top:5px; }
+.sl-profile-wallet { margin:0; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); padding:12px 0;
+  background:#061832a6; border:1px solid #7fcbff3b; border-radius:16px; }
+.sl-profile-wallet div { text-align:center; min-width:0; color:#6dfadd; }
+.sl-profile[data-resting=true] .sl-profile-wallet div:first-child { color:#dbcbff; }
+.sl-profile-wallet div+div { color:#ffda69; border-left:1px solid #83b7e04f; }
+.sl-profile-wallet div:last-child { color:#76ddff; }
+.sl-profile-wallet svg { width:1.3em; height:1.3em; flex:none; }
+.sl-profile-wallet dt { display:flex; justify-content:center; align-items:center; gap:4px; font-size:14px; font-weight:700; }
+.sl-profile-wallet dd { font-size:clamp(19px,2.65cqw,32px); margin:1px 0 0; font-weight:850; overflow-wrap:anywhere; }
+.sl-profile-skills { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px 7%; }
+.sl-profile-skills > div { display:grid; align-items:center; grid-template-columns:1fr auto; gap:4px; font-size:14px; }
+.sl-profile-skills span { color:#d5e5f6; }
+.sl-profile-skills .sl-profile-bar { grid-column:span 2; height:5px; }
+.sl-profile-footer { padding-bottom:clamp(18px,2.6cqw,34px); }
+.sl-profile-footer > span { display:block; margin-bottom:9px; color:#e7deff; font-size:14px; }
+@container legends-account (max-width:640px) {
+  .sl-profile { padding:0; grid-template-columns:43% 1fr; gap:12px 0; align-content:center; }
+  .sl-profile .sl-profile-pool { grid-area:1/1; min-height:clamp(210px,61cqw,285px); }
+  .sl-profile-pool::before { background:linear-gradient(transparent 88%,#071f39); }
+  .sl-profile-pool .sl-profile-motion { left:5px; top:5px; bottom:auto; width:38px; height:38px; }
+  .sl-profile .sl-profile-id { grid-area:1/2; padding:10px 12px 6px 5px; }
+  .sl-profile-id > small { font-size:11px; letter-spacing:.04em; }
+  .sl-profile-id h3 { font-size:clamp(25px,8cqw,38px); }
+  .sl-profile-level { margin:11px 0 5px; font-size:15px; }
+  .sl-profile-level strong { font-size:13px; }
+  .sl-profile-id > span { font-size:12px; }
+  .sl-profile-favorite { gap:3px 6px; }
+  .sl-profile .sl-profile-wallet, .sl-profile .sl-profile-skills, .sl-profile .sl-profile-footer { grid-column:1/-1; margin-inline:14px; }
+  .sl-profile-wallet { padding:8px 0; }
+  .sl-profile-wallet dt, .sl-profile-skills > div, .sl-profile-footer > span { font-size:12px; }
+  .sl-profile-skills { gap:7px 6%; }
+  .sl-profile-skills > div { gap:2px; }
+  .sl-profile-footer { padding-bottom:16px; }
+}
+@container legends-account (max-width:335px) {
+  .sl-profile-level span { display:none; }
+  .sl-profile .sl-profile-skills { margin-inline:10px; gap:6px 4%; }
+}

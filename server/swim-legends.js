@@ -212,7 +212,7 @@ async function swimmer(request, setting, betaGroupId, betaProfileIds, studio) {
       return replaySettings(await legendsClub({group,profile,body:request.body,scope:await recordGroups(request.body.action,setting,betaGroupId,betaProfileIds),filter:careerFilter(request.body.gameId),invited:betaGroupId?null:betaProfileIds,studio}),studio)
     }
     const game=await legendsPlayer(request, profile.id, profile.training_group,studio)
-    if(!voting&&studio)return {...game,studio}
+    if(!voting&&studio&&request.query.card!=='1')return {...game,studio}
     return request.body?.action?.startsWith?.('trial-')?replaySettings(game,studio):game
   }
   if (!voting && request.query.studio === 'true') {
@@ -271,7 +271,7 @@ export async function swimLegends(request, role) {
     // Include reference times in the module snapshot, never on a race action.
     includeLegendsRecords:role==='coach'
       ? request.query.club===undefined&&request.query.tester===undefined&&(request.method==='GET'||['publish','hide'].includes(request.body?.action))
-      : request.method==='GET'&&request.query.player!==undefined,
+      : request.method==='GET'&&request.query.player!==undefined&&request.query.card!=='1',
   })
   requireModule('legends', legends)
   return role === 'coach' ? coach(request, legends, betaGroupId, betaProfileIds,studio) : swimmer(request, legends, betaGroupId, betaProfileIds,studio)

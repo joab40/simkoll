@@ -58,7 +58,7 @@ export async function coachPlayerCard(request,profileId,group,member,coachAccoun
   const {coins,energy}=development.balances
   const {level,xp,gainz,scores}=careerProgress(development.now)
   const skills=Object.fromEntries(scores.map(s=>[s.id,{label:s.label,trained:Math.round(s.earned??s.progress),offset:s.adjustment||0}]))
-  const card={member,profileId,group,nickname,trainingRevision,revision,level,xp,gainz,coins,energy,skills,favoriteStroke:player.model.favoriteStroke??null}
+  const card={member,profileId,group,nickname,trainingRevision,revision,level,xp,gainz,coins,energy,skills,...(player.model.raceClass&&{raceClass:player.model.raceClass}),favoriteStroke:player.model.favoriteStroke??null}
   if(!editing){
     if(request.query.pb!=='true')return {card}
     // Separate opt-in. No individual trial, split or reaction data leaves
@@ -84,8 +84,9 @@ export async function coachPlayerCard(request,profileId,group,member,coachAccoun
   check([next.giftCoins??0,next.giftEnergy??0,pooled(next.reserve)].every(Number.isSafeInteger),'Kontrollera spelarens saldo.')
   if(state.round)next.round={...state.round,beforeGrant:state.round.beforeGrant??trainingRevision}
   const patch={training_state:next,training_revision:trainingRevision+1,updated_at:new Date().toISOString()}
-  if(review.next.favoriteStroke!==card.favoriteStroke){
-    patch.model={...player.model,favoriteStroke:review.next.favoriteStroke}
+  if(review.next.favoriteStroke!==card.favoriteStroke||review.next.raceClass!==card.raceClass){
+    patch.model={...player.model,...(review.next.favoriteStroke&&{favoriteStroke:review.next.favoriteStroke}),
+      ...(review.next.raceClass&&{raceClass:review.next.raceClass})}
     patch.revision=revision+1
     review.next.revision=patch.revision
   }
@@ -109,6 +110,6 @@ export async function coachPlayerCard(request,profileId,group,member,coachAccoun
   check(rows.length===1&&rows[0].club_key===member)
   await writeAuditLog(request,{eventType:'swim_legends_adjustment',role:'coach',profileId,
     details:{coachAccountId,coins:changes.coins,energy:changes.energy,skills:changes.skills,
-      ...(patch.model&&{favoriteStroke:patch.model.favoriteStroke,previousStroke:card.favoriteStroke}),revision:trainingRevision+1}})
+      ...(patch.model&&{favoriteStroke:patch.model.favoriteStroke,previousStroke:card.favoriteStroke,raceClass:patch.model.raceClass,previousClass:card.raceClass}),revision:trainingRevision+1}})
   return {card:{...review.next,trainingRevision:trainingRevision+1}}
 }

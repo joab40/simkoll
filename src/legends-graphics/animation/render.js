@@ -181,7 +181,7 @@ export function animationArtist(paint,model) {
     sleeves:kit.clubTop?{...model,suit:kit.clubTop==='tee'?2:3}:null,
     palette:materials(model),print:kit.clubTop?null:shirtPrint(kit),dots:screen()}
   let source
-  return (canvas,{id,time,build,zoom=0,rig=false,reference=false,cover,thumbnail=false,view,lineup=false,growth})=>{
+  return (canvas,{id,time,build,zoom=0,rig=false,reference=false,cover,thumbnail=false,view,lineup=false,growth,resting=false})=>{
     // A club portrait only needs the illustrated head and the drawn collar.
     // Avoid allocating two full-size body canvases for every roster thumbnail.
     if(!actor.texture && !(kit.clubTop && zoom===2)){
@@ -192,7 +192,7 @@ export function animationArtist(paint,model) {
       actor.texture=texture
       actor.waist=waistLayer(model)
     }
-    const pose=poseAt(id,time,build,model)
+    const pose=poseAt(id,time,build,model,resting)
     const c=canvas.getContext('2d')
     const {width,height}=canvas
     const top={idle:-55,glasses:-55,wave:-90,cheer:-232,streamline:-285}[id]

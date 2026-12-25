@@ -197,6 +197,10 @@ export function Dashboard({results, initial, train}) {
           </select></label>
         </div>}
         <p>{metrics[metric].hint}</p>
+        {metric==='sprint'&&results['previous-'+key]&&<>
+          <p>Nu bygger tiden på din första längd i ett 50-meterslopp. Ditt äldre bästa på {value(metric,results['previous-'+key].best)} visas separat.</p>
+          <History metric={metric} series={results['previous-'+key]} heading="Äldre tider på 25 m"/>
+        </>}
         {metric==='block'&&!n&&<p>Gör en ny start i Startjakten eller 15-metersjakten för att få en reaktionstid.</p>}
         {metric==='fifteen'&&results.previousFifteen&&<>
           <p>Nu ingår frånskjutet i tiden. Ditt tidigare bästa på {value(metric,results.previousFifteen.best)} finns kvar och visas separat.</p>

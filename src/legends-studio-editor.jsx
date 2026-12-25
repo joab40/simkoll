@@ -48,7 +48,8 @@ export function useStudioEditor(kind,original){
     setMessage('')
   }
   async function sync(action){
-    if(action==='studio-publish'&&!window.confirm(kind==='records'?
+    if(action==='studio-publish'&&!window.confirm(kind==='special'?
+      'Publicera energi och Gainz för hela klubben? Påbörjade pass behåller sitt pris.':kind==='records'?
       'Publicera rekordlistan för klubben? Kontrollera rekordhållare och tider. Simmarna får den nya versionen när de öppnar spelet igen.':kind==='energy'?
       'Publicera energibonusarna för klubben? Redan utdelad energi behålls.':kind==='goals'?
       'Publicera målbonusarna för klubben? De gäller ny återkoppling från och med nu.':kind==='tour'?

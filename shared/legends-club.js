@@ -1,4 +1,5 @@
-import { strokeForLeg } from '../src/legends-relay.js'
+import { strokeForLeg } from './legends-splits.js'
+import { sprintBase } from './legends-km-engine.js'
 
 export const maxAttempts=3
 export const clubEvents={freestyle:'4 × 25 m fritt',medley:'4 × 25 m medley'}
@@ -78,9 +79,17 @@ export function clubMarker(ms,pace,step){
   const phase=ms/(pace-step*90)%2
   return 1-Math.abs(phase-1)
 }
-export function clubSplit(taps,{pace,bonus}){
+// Keep an in-progress relay on its original clock, including substitutions.
+// A new round freezes its benchmark before the first tap.
+export function relayClock(person,event,leg,legacy=false){
+  const favorite=person.model.favoriteStroke
+  if(legacy)return {bonus:relayBonus(person.level,favorite,event,leg)}
+  const stroke=strokeForLeg(event,leg)
+  return {benchmark:person.benchmarks?.[stroke]??sprintBase(stroke,person),bonus:relayBonus(1,favorite,event,leg)}
+}
+export function clubSplit(taps,{pace,bonus,benchmark=1300}){
   const error=taps.reduce((sum,ms,i)=>sum+Math.abs(.5-clubMarker(ms,pace,i)),0)
-  return 1300+Math.round(error*500/1.5)-bonus
+  return benchmark+Math.round(error*500/1.5)-bonus
 }
 
 export function replayAt(times,tick){
@@ -91,10 +100,14 @@ export function replayAt(times,tick){
 
 // Game hundredths only. The same athlete swims the same heat in the
 // preview and when published, independent of lane or team ordering.
-function simulatedLength(person,stroke,event,seed){
+function simulatedLength(person,stroke,event,seed,relayLeg){
   let state=17
   for(const char of seed+'-'+person.id)state=(Math.imul(state,31)+char.charCodeAt(0))>>>0
   const variance=(Math.imul(state^(state>>>16),2654435761)>>>0)%131
+  if(relayLeg!=null){
+    const {benchmark,bonus}=relayClock(person,event,relayLeg)
+    return benchmark-bonus+variance
+  }
   const bonus=relayBonus(person.level,person.model.favoriteStroke,stroke,0)
   return 1360+({freestyle:0,backstroke:85,breaststroke:155,butterfly:60})[stroke]+variance-
     (event==='medley'&&person.model.favoriteStroke==='medley'?bonus+20:bonus)
@@ -105,7 +118,7 @@ export function simulateRelay(teams,event,people,week){
   const splits={}
   for(const team of teams)team.ids.forEach((id,leg)=>{
     const stroke=strokeForLeg(event,leg)
-    splits[id]=simulatedLength(members.get(id),stroke,event,week+stroke)
+    splits[id]=simulatedLength(members.get(id),stroke,event,week+stroke,leg)
   })
   return splits
 }

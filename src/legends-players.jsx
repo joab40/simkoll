@@ -8,6 +8,7 @@ import { strokeForLeg,relayTime } from './legends-relay.js'
 import { useComparisonClock,useComparisonFigure } from './legends-comparison.js'
 import { careerProgress,xpPerLevel } from './legends-graphics/development.js'
 import { planningAddDays } from '../shared/weekly-planning.js'
+import { raceClasses,classLabel } from '../shared/legends-special.js'
 import { favoriteStrokes,options,strokeName } from '../shared/legends-player.js'
 import { clubColors,placement } from '../shared/legends-club.js'
 import { reviewPlayerEdit,skillValue,energyGrantLimit } from '../shared/legends-player-card.js'
@@ -21,7 +22,7 @@ const numeric=value=>/^\d+$/.test(value)?Number(value):NaN
 function practiceCard(person){
   const xp=(person.level-1)*xpPerLevel+76
   const progress=careerProgress({real:{distance:xp/2,gym:xp/2},played:{turn:xp/2,jump:xp/2}})
-  return {favoriteStroke:person.model.favoriteStroke??null,nickname:person.nickname,level:progress.level,xp:progress.xp,gainz:progress.gainz,
+  return {raceClass:person.model.raceClass,favoriteStroke:person.model.favoriteStroke??null,nickname:person.nickname,level:progress.level,xp:progress.xp,gainz:progress.gainz,
     coins:850,energy:75,trainingRevision:0,skills:Object.fromEntries(progress.scores.map(s=>[s.id,{label:s.label,trained:s.value,offset:0}]))}
 }
 
@@ -55,6 +56,12 @@ function EditValues({card,draft,change,review,cancel,confirm}){
       <select value={draft.favoriteStroke??card.favoriteStroke??''} onChange={e=>update('favoriteStroke',e.target.value)}>
         {!card.favoriteStroke&&<option value="">Ej valt</option>}
         {favoriteStrokes.map(id=><option key={id} value={id}>{strokeName(id)}</option>)}
+      </select>
+    </label>
+    <label className="pc-specialty">Tävlingsklass
+      <select value={draft.raceClass??card.raceClass??''} onChange={e=>update('raceClass',e.target.value)}>
+        {!card.raceClass&&<option value="">Ej vald</option>}
+        {Object.entries(raceClasses).map(([id,label])=><option key={id} value={id}>{label}</option>)}
       </select>
     </label>
     <div className="pc-grants">
@@ -96,7 +103,7 @@ function PlayerCard({person,profile,data,practice,code,close,updated}){
   const name=profile?.displayName||profile?.username||person.nickname
   const base=options.avatar[person.model.avatar]
   const url=legendsUrl+'&tester='+encodeURIComponent(person.profileId)+'&member='+encodeURIComponent(person.id)+'&group='+encodeURIComponent(data.groupId)
-  const changes={coins:numeric(draft.coins||'0'),energy:numeric(draft.energy||'0'),skills:draft.skills,...(draft.favoriteStroke&&{favoriteStroke:draft.favoriteStroke})}
+  const changes={coins:numeric(draft.coins||'0'),energy:numeric(draft.energy||'0'),skills:draft.skills,...(draft.raceClass&&{raceClass:draft.raceClass}),...(draft.favoriteStroke&&{favoriteStroke:draft.favoriteStroke})}
   const review=card&&reviewPlayerEdit(card,changes)
   const saving=mode==='saving'
   useEffect(()=>{
@@ -155,7 +162,7 @@ function PlayerCard({person,profile,data,practice,code,close,updated}){
         <Portrait person={person}/>
         <div className="pc-summary" tabIndex={-1} ref={summary}>
           <div className="lc-line"><h3>{person.nickname}</h3><b>Nivå {card?.level??person.level}</b></div>
-          <p>{base!==person.nickname&&base+' · '}{options.style[person.model.style]}{(card?card.favoriteStroke:person.model.favoriteStroke)&&' · '+strokeName(card?card.favoriteStroke:person.model.favoriteStroke)}</p>
+          <p>{base!==person.nickname&&base+' · '}{options.style[person.model.style]} · {classLabel(card?.raceClass||person.model.raceClass)}{(card?card.favoriteStroke:person.model.favoriteStroke)&&' · '+strokeName(card?card.favoriteStroke:person.model.favoriteStroke)}</p>
           <Team person={person} board={data.board} full/>
           {error?<><p role="alert">{error}</p><button type="button" onClick={()=>{fail('');reload(refresh+1)}}>Hämta igen</button></>:
             !card?<p role="status">Hämtar spelvärden…</p>:mode==='show'?<>
@@ -208,7 +215,7 @@ function GroupCards({code,group,offset,profiles,navigate,teams}){
     return ()=>controller.abort()
   },[code,group,offset,practice,refresh])
   function update(person,card){
-    setData(prev=>({...prev,people:prev.people.map(p=>p.id!==person.id?p:{...p,level:card.level,model:card.favoriteStroke?{...p.model,favoriteStroke:card.favoriteStroke}:p.model,...(practice&&{card})})}))
+    setData(prev=>({...prev,people:prev.people.map(p=>p.id!==person.id?p:{...p,level:card.level,model:{...p.model,...(card.favoriteStroke&&{favoriteStroke:card.favoriteStroke}),...(card.raceClass&&{raceClass:card.raceClass})},...(practice&&{card})})}))
   }
   function refreshData(){setData(null);fail('');reload(n=>n+1)}
   if(error)return <div className="lc-line"><p role="alert">{error}</p><button type="button" onClick={refreshData}>Hämta igen</button></div>

@@ -4,7 +4,9 @@ import { eventLabel, kmTime } from '../shared/legends-km-engine.js'
 import { strokeName, wearOutfit } from '../shared/legends-player.js'
 import { defaultTour, planTour, setTourGoal, tourDay, tourView } from '../shared/legends-tour-season.js'
 import { awardStart, meetById } from '../shared/legends-tour.js'
-import { demoGainz, demoPoints, demoWeek, readDemoTraining } from './legends-demo.js'
+import { recordClass,specialRules,strokes,trainStroke,trainingPrice } from '../shared/legends-special.js'
+import { defaultEnergyRules } from '../shared/legends-energy.js'
+import { demoEnergy, demoTraining, storeDemoTraining, demoPoints, demoWeek } from './legends-demo.js'
 import { gameXp } from './legends-graphics/development.js'
 import { trainingView } from '../shared/legends-training.js'
 import { attachTrialTechniques, beginTrial, finishTrial, recordsFor, trialEvents, trialKey, withSwim } from '../shared/legends-trials.js'
@@ -25,7 +27,13 @@ const source=row=>raceName(row)+' · '+when(row.date)
 const seconds=row=>row?kmTime(row.total):'–'
 const pbLabel=(row,best)=>row.total===best.total?'★ PB':'+'+difference(row.total-best.total)
 
-function localTrials(key,store,player,progress,techniques,onProgress,today,config){
+function localTrials(key,store,player,progress,techniques,onProgress,today,config,memory,rules,energyRules){
+  const walletKey=key&&key+'-training'
+  function wallet(){
+    const saved=demoTraining(walletKey,memory)
+    const value=demoEnergy(saved.state,energyRules)
+    return {value,revision:saved.revision,view:trainingView(value,demoWeek,demoPoints,saved.revision)}
+  }
   if(!store.current){
     try{store.current=key&&JSON.parse(localStorage.getItem(key+'-records'))}catch{ /* Local session. */ }
     store.current??={tests:{}}
@@ -43,6 +51,7 @@ function localTrials(key,store,player,progress,techniques,onProgress,today,confi
     }
     if(body.action==='trial-start'){
       const active=beginTrial(body,player.model,progress,{...book,plans:state.plans,tourLog:body.meetId?tourView(state,today,config).log:undefined,tour:{today,config}},crypto.randomUUID(),Date.now())
+      if(body.price&&!active.tour&&strokes.includes(active.event.stroke))active.price=trainingPrice(rules,'trial',body.price,wallet().view.energy)
       if(techniques)active.techniques=techniques
       const previous=recordsFor(book,active.key).best
       if(previous?.techniques)active.ghost.techniques=previous.techniques
@@ -54,12 +63,19 @@ function localTrials(key,store,player,progress,techniques,onProgress,today,confi
     if(state.active.ghost?.techniques)next.last.result.ghost.techniques=state.active.ghost.techniques
     store.current=next
     let temporary=!key
-    if(next.last.result.award){
-      const saved=readDemoTraining(key&&key+'-training')
-      const state=awardStart(saved?.state||{week:'test',gainz:demoGainz},next.last.result.award,next.last.result.date)
-      const revision=(saved?.revision||0)+1
-      try{if(key)localStorage.setItem(key+'-training',JSON.stringify({state,revision}))}catch{temporary=true}
-      onProgress?.({center:trainingView(state,demoWeek,demoPoints,revision)})
+    if(next.last.result.award||state.active.price){
+      const {view,value,revision}=wallet()
+      const {price,event}=state.active
+      let trained
+      if(next.last.result.award)trained=awardStart(value,next.last.result.award,next.last.result.date)
+      else if(view.energy>=price.energy&&body.moves.some(n=>n!==null)){
+        trained=trainStroke(value,view,price,event.stroke,'trial')
+        next.last.result.training={...price,stroke:event.stroke}
+      }else next.last.result.training={skipped:true}
+      if(trained){
+        if(!storeDemoTraining(walletKey,memory,{state:trained,revision:revision+1}))temporary=true
+        onProgress?.({center:trainingView(trained,demoWeek,demoPoints,revision+1)})
+      }
     }
     try{if(key)localStorage.setItem(key+'-records',JSON.stringify(next))}catch{temporary=true}
     return {result:next.last.result,tests:next.tests,ledger:next.ledger,tour:tourView(next,today,config),temporary}
@@ -164,7 +180,7 @@ function Standings({rivals,person,result}){
   </div>
 }
 
-function Score({target,result,previous,person,temporary,pool,event,retry,records,train,history,tour,rivals}){
+function Score({special,goal,target,result,previous,person,temporary,pool,event,retry,records,train,history,tour,rivals}){
   const delta=previous?result.total-previous.total:0
   const record=!previous||delta<0
   return <>
@@ -179,6 +195,9 @@ function Score({target,result,previous,person,temporary,pool,event,retry,records
         <b>{target.label} · {target.id==='SPEL'||target.id==='PB'?'Spelet':target.category} · {kmTime(target.total)}</b>
         <span>{result.total===target.total?'Precis på rekordtiden!':difference(result.total-target.total)+' s '+(result.total<target.total?'före':'efter')+' rekordlinjen'}</span>
       </div>}
+      {goal&&<div className="pb-award"><b>{result.total<=goal.time?'★ Du klarade målet!':difference(result.total-goal.time)+' s till målet'} · {kmTime(goal.time)}</b></div>}
+      {result.training&&!history&&<div className="pb-award"><b>{result.training.skipped?'Fri övning · Ingen energi drogs':
+        strokeName(event.stroke)+' · +'+result.training.gainz+' Gainz · +'+gameXp(result.training.gainz).toLocaleString('sv-SE')+' XP'}</b></div>}
       {result.award&&<div className="pb-award">
         <b>{raceName(result)} · Plats {result.award.place} av 4</b>
         <span>+{result.award.gainz} Gainz · +{gameXp(result.award.gainz)} XP · {{launch:'Starter',turn:'Vändningar',distance:'Distans'}[result.award.mode]}
@@ -191,6 +210,7 @@ function Score({target,result,previous,person,temporary,pool,event,retry,records
       {rivals&&<Standings {...{rivals,person,result}}/>}
       <div className="pb-actions">
         <button type="button" onClick={retry}>{tour?'Till tävlingen':target?'Rekordboken':'Nytt testlopp'}</button>
+        {special&&!tour&&strokes.includes(event.stroke)&&<button type="button" onClick={()=>special(event.stroke)}>Träna {strokeName(event.stroke).toLowerCase()} →</button>}
         <button type="button" onClick={records}>{history?'← Mina PB':'★ Mina PB'}</button>
       </div>
     </div>
@@ -201,7 +221,7 @@ function Score({target,result,previous,person,temporary,pool,event,retry,records
   </>
 }
 
-export default function Trials({initial,initialMeet,panel,demoDay,reportRace,onProgress,pool:initialPool,initialEvent,train,initialPractice,trainPractice,demoMemory,player,progress,save,demoKey,demoRecords,onRevoked,guard,back}){
+export default function Trials({special,initial,initialMeet,panel,demoDay,reportRace,onProgress,pool:initialPool,initialEvent,train,initialPractice,trainPractice,demoMemory,player,progress,save,demoKey,demoRecords,onRevoked,guard,back}){
   const [tab,go]=useState(initialPractice?'practice':panel==='book'?'book':initial)
   const [pool,changePool]=useState(initialPool)
   const [stroke,choose]=useState(initialEvent?.stroke||player.model.favoriteStroke||'freestyle')
@@ -225,13 +245,20 @@ export default function Trials({initial,initialMeet,panel,demoDay,reportRace,onP
   const event=events.find(e=>e.stroke===stroke&&e.distance===distance)
   const key=trialKey(pool,event)
   const record=book&&recordsFor(book,key)
-  const [selection,select]=useState({code:key,category:'Dam',level:'SR'})
+  const [selection,select]=useState({code:key,...recordClass(player.model.raceClass)})
+  const rules=specialRules(usePublished('special')?.value)
+  const energyRules=usePublished('energy')?.value||defaultEnergyRules
+  const [paid,setPaid]=useState(false)
+  const energy=progress.data?.balances?.energy??0
+  const canTrain=strokes.includes(stroke)&&energy>=rules.trial.energy
+  const goal=progress.data?.now?.strokeGoals?.[stroke]
+  const targetGoal=goal?.pool===pool&&goal.distance===distance?goal:null
   const [relay,setRelay]=useState(null)
   const target=useRef(null)
   const techniques=usePublished('technique')?.value
   const config=usePublished('tour')?.value||defaultTour
   const [tour,setTour]=useState(null)
-  const local=save?null:localTrials(demoKey,demoRecords,player,progress.now,techniques,onProgress,demoDay||tourDay(),config)
+  const local=save?null:localTrials(demoKey,demoRecords,player,progress.now,techniques,onProgress,demoDay||tourDay(),config,demoMemory,rules,energyRules)
   const ask=async body=>{
     if(lock.current)return
     lock.current=true;wait(true);fail(null)
@@ -256,6 +283,11 @@ export default function Trials({initial,initialMeet,panel,demoDay,reportRace,onP
           ...(progress.show&&{growth:next.growth,build:next.build})}})
       }
       if(next.result){
+        if(next.result.training){
+          setPaid(false)
+          if(next.center)onProgress?.(next)
+          else if(save)progress.refresh()
+        }
         setBook({...book,tests:next.tests,ledger:next.ledger||book.ledger,
           km:next.result.meetId?withSwim(book.km,round.active.key,next.result):book.km})
         pick(null)
@@ -290,7 +322,7 @@ export default function Trials({initial,initialMeet,panel,demoDay,reportRace,onP
     target.current=line
     changePool(item.pool)
     chooseEvent(item)
-    ask({action:'trial-start',pool:item.pool,stroke:item.stroke,distance:item.distance,avatarRevision:player.revision})
+    ask({action:'trial-start',...(!line&&paid&&canTrain&&{price:rules.trial}),pool:item.pool,stroke:item.stroke,distance:item.distance,avatarRevision:player.revision})
   }
   function leave(){
     if(guard.current()){change(null);fail(null)}
@@ -315,7 +347,7 @@ export default function Trials({initial,initialMeet,panel,demoDay,reportRace,onP
       {live&&<button type="button" onClick={leave}>Avsluta</button>}</div>}
     {live&&round.finished&&busy&&<p role="status">Sparar din tid…</p>}
     {live&&!round.finished&&<Arena target={round.target} attempt={round.active} person={round.person} complete={complete} leave={leave}/>}
-    {(round?.result||history)&&<Score target={round?.target} {...{pool,event,history}} result={history||round.result} temporary={round?.temporary}
+    {(round?.result||history)&&<Score special={special} goal={targetGoal} target={round?.target} {...{pool,event,history}} result={history||round.result} temporary={round?.temporary}
       person={round?.person||person} tour={tab==='tour'} rivals={round?.active?.tour?.rivals}
       previous={history?history.ghost||(!sameTime(history,record.best)?record.best:null):round.active.ghost}
       train={train&&((mode)=>train({mode,event,pool}))}
@@ -364,10 +396,16 @@ export default function Trials({initial,initialMeet,panel,demoDay,reportRace,onP
               Tryck på grönt vid start{distance>pool?' och vid varje vändning':''}. Din avatar sköter resten.</p>
           </div>
         </div>}
+        {targetGoal&&<strong className="spec-goal">Mitt mål · {kmTime(targetGoal.time)} {record.best?.total<=targetGoal.time?'✓':''}</strong>}
+        {strokes.includes(stroke)&&<label className="spec-price">
+          <input type="checkbox" checked={paid&&canTrain} disabled={!canTrain||busy} onChange={e=>setPaid(e.target.checked)}/>
+          <span>Träna {strokeName(stroke).toLowerCase()} · {rules.trial.energy} energi
+            <small>+{rules.trial.gainz} Gainz i tajming · {energy} energi kvar före loppet</small></span>
+        </label>}
         <button type="button" className="sc-primary pb-launch" disabled={busy||!!error} onClick={()=>start({...event,pool},null)}>
           {busy?'Förbereder loppet…':record.best?'Kör testlopp mot mitt PB':'Kör testlopp i 3D'} <span>→</span>
         </button>
-        <p className="pb-disclaimer">Gratis · Inga XP, Gainz eller mynt. Speltiderna hålls skilda från dina riktiga resultat.</p>
+        <p className="pb-disclaimer">{paid&&canTrain?'Energi dras i mål om du deltar.':'Gratis · Inga XP, Gainz eller mynt.'} Speltiderna hålls skilda från dina riktiga resultat.</p>
       </div>}
       {tab==='records'&&book&&<div className="pb-index">
         <h3>Alla mina grenar</h3>

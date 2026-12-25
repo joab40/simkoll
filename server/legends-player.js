@@ -2,7 +2,9 @@ import { practiceView, recordSprint, validSprint } from '../shared/legends-pract
 import { canWearGoals } from '../shared/legends-goal-rewards.js'
 import { randomUUID } from 'node:crypto'
 import { validCoinGrant } from '../shared/swim-legends.js'
-import { legendsTraining } from './legends-training.js'
+import { sprintTraining,trainingView } from '../shared/legends-training.js'
+import { careerProgress } from '../src/legends-graphics/development.js'
+import { avatarCard, legendsTraining, trainingContext } from './legends-training.js'
 import { legendsTrials } from './legends-trials.js'
 import { supabaseRequest } from './supabase.js'
 import { nicknameForPlayer, validPlayerModel } from '../shared/legends-player.js'
@@ -107,11 +109,11 @@ export async function coachBetaPlayer(request, profileId) {
 
 // Solo 25 m uses a moving target, not the Academy's start signal. Recompute
 // its time with the saved specialty and store the milestone in the same write.
-async function practiceResults(path, {action, attempt, avatarRevision}) {
+async function practiceResults(path, {action, attempt, avatarRevision},profileId,group) {
   const opening = action === 'practice-open'
   if (!opening && !validSprint(attempt)) fail('Kontrollera starten och försök igen.')
   const select = opening ? 'practice:training_state->practice,bests:training_state->bests' :
-    'training_state,training_revision,model,revision'
+    'training_state,training_revision,model,revision'+(attempt.clock===2?',training_since,balance_cutover':'')
   for (let tries = 0; tries < 2; tries++) {
     const read = await supabaseRequest(path + '&select=' + select)
     if (!read.ok) fail('Kunde inte läsa dina träningsresultat.', 503)
@@ -119,11 +121,22 @@ async function practiceResults(path, {action, attempt, avatarRevision}) {
     if (!row) fail(conflict, 409)
     if (opening) return {practice:practiceView(row)}
     const {training_state:state, training_revision:revision} = row
-    if (state.practice?.receipts?.includes(attempt.id)) return {savedAttempt:attempt.id}
-    if (row.revision !== avatarRevision) fail(conflict, 409)
-    const now = Date.now()
-    const practice = recordSprint(state, attempt, row.model.favoriteStroke, now)
-    const next = {...state, practice}
+    const paid=attempt.clock===2&&attempt.training===true
+    const duplicate=state.practice?.receipts?.includes(attempt.id)
+    if(duplicate&&!paid)return {savedAttempt:attempt.id}
+    if(!duplicate&&row.revision!==avatarRevision)fail(conflict,409)
+    const ctx=attempt.clock===2?await trainingContext(profileId,group,row,{development:true,balances:paid,wallet:paid}):null
+    if(paid&&!ctx.wallet)fail('Kunde inte läsa energin. Försök igen.',503)
+    if(duplicate){
+      const {state:stored,week,points,revision}=ctx.wallet
+      return {savedAttempt:attempt.id,center:trainingView(stored,week,points,revision),
+        result:state.specialReceipt?.id===attempt.id?state.specialReceipt:{skipped:true}}
+    }
+    const now=Date.now()
+    const athlete=ctx&&{model:row.model,progress:careerProgress(ctx.development.now)}
+    const practice=recordSprint(state,attempt,row.model.favoriteStroke,now,athlete)
+    const training=paid?sprintTraining(ctx.wallet,attempt,now):null
+    const next={...(training?.next||state),practice}
     if (state.round) next.round = {...state.round, beforeGrant:state.round.beforeGrant ?? revision}
     const guard = '&revision=eq.' + row.revision + '&training_revision=eq.' + revision
     const saved = await supabaseRequest(path + guard + '&select=training_revision', {
@@ -132,7 +145,8 @@ async function practiceResults(path, {action, attempt, avatarRevision}) {
         first_start:true, updated_at:new Date(now).toISOString()}),
     })
     if (!saved.ok) fail('Kunde inte spara din tid. Försök igen.', 503)
-    if ((await saved.json()).length) return {savedAttempt:attempt.id}
+    if ((await saved.json()).length) return {savedAttempt:attempt.id,
+      ...(paid&&{center:training.center,result:training.result||{skipped:true}})}
   }
   fail(conflict, 409)
 }
@@ -142,15 +156,16 @@ export async function legendsPlayer(request, profileId, trainingGroup,studio) {
   // A stale tab must not save its draft to a different signed-in swimmer.
   if (request.query.player !== profileId) fail('Öppna spelet igen med rätt simmarprofil.', 403)
   const owner = 'profile_id=eq.' + encodeURIComponent(profileId)
+  if (request.method === 'GET' && request.query.card==='1') return avatarCard(profileId,trainingGroup,studio?.energy?.value)
   if (request.method === 'GET') return rows(owner + '&select=' + fields)
   const { action, model, nickname, revision, event, gameId } = request.body || {}
   const gameFilter = careerFilter(gameId)
   if (action === 'practice-open' || action === 'practice-finish') {
-    return practiceResults(table + '?' + owner + gameFilter, request.body)
+    return practiceResults(table + '?' + owner + gameFilter, request.body,profileId,trainingGroup)
   }
   const mine = owner + gameFilter + '&select=' + fields
   if (['trial-open','trial-plan','trial-goal','trial-start','trial-finish'].includes(action)) return legendsTrials(profileId,trainingGroup,request.body,gameFilter,studio)
-  if (['development','center','gear','equip','round-start','round-end'].includes(action)) return legendsTraining(profileId,trainingGroup,request.body,gameFilter,studio?.shop,studio?.tour?.value,studio?.energy?.value)
+  if (['development','center','gear','equip','round-start','round-end','special-goal','special-start','special-end'].includes(action)) return legendsTraining(profileId,trainingGroup,request.body,gameFilter,studio?.shop,studio?.tour?.value,studio?.energy?.value,studio?.special?.value)
   const updated_at = new Date().toISOString()
   if (action === 'finish' && (event === 'start' || event === 'relay')) {
     // Separate idempotent milestones, never synced back from the appearance editor.
@@ -175,6 +190,8 @@ export async function legendsPlayer(request, profileId, trainingGroup,studio) {
   if (stroke && model.favoriteStroke && model.favoriteStroke !== stroke) {
     fail('Bara en behörig tränare kan ändra ditt favoritsimsätt.', 403)
   }
-  if (stroke) changes.model = {...model, favoriteStroke:stroke}
+  const raceClass=player.model.raceClass
+  if(raceClass&&model.raceClass&&model.raceClass!==raceClass)fail('Bara en behörig tränare kan ändra din tävlingsklass.',403)
+  changes.model={...model,...(stroke&&{favoriteStroke:stroke}),...(raceClass&&{raceClass})}
   return rows(guarded, 'PATCH', changes)
 }

@@ -29,7 +29,7 @@ function Icon({id}){
 
 // A read is independent of wardrobe saves, in-flight rounds and coin purchases.
 // Discard stale reads on leave or reset. Refresh when returning from training.
-export function useCareerProgress({screen,player,recordId,demo,demoKey,save,onRevoked}){
+export function useCareerProgress({screen,player,recordId,demo,demoKey,demoMemory,save,onRevoked}){
   const [history,setHistory]=useState(null)
   const [error,setError]=useState('')
   const [request,reload]=useState(0)
@@ -39,7 +39,7 @@ export function useCareerProgress({screen,player,recordId,demo,demoKey,save,onRe
     try{return localStorage.getItem(preference)!=='1'}catch{return true}
   })
   const gameId=player?.gameId
-  const visible=screen==='home'||screen==='progress'||screen==='goals'
+  const visible=screen==='home'||screen==='progress'||screen==='goals'||screen==='start'||screen==='relay'||screen==='trial'||screen==='records'
   // Parent renders can recreate both callbacks without changing the account.
   const api=useRef()
   useEffect(()=>{api.current={save,onRevoked}},[save,onRevoked])
@@ -62,13 +62,13 @@ export function useCareerProgress({screen,player,recordId,demo,demoKey,save,onRe
   },[visible,request,gameId,demo,recordId])
   const rules=usePublished('energy')?.value||defaultEnergyRules
   const data=useMemo(()=>demo
-    ? demoDevelopment(player?.gainz,readDemoTraining(demoKey && demoKey+'-training')?.state,rules)
-    : history,[demo,demoKey,player,history,rules])
+    ? demoDevelopment(player?.gainz,demoMemory?.current?.state??readDemoTraining(demoKey && demoKey+'-training')?.state,rules)
+    : history,[demo,demoKey,demoMemory,player,history,rules])
   const now=useMemo(()=>data?careerProgress(data.now):null,[data])
   function played(center){
     // TrainingCenter returns confirmed lifetime totals after a round. Use
     // them immediately when the player opens the editor from the shop.
-    if(!demo)setHistory(prev=>prev && {...prev,balances:homeBalances(center),now:{...prev.now,played:center.gainz,gearBonus:center.gearBonus}})
+    if(!demo)setHistory(prev=>prev && {...prev,balances:homeBalances(center),now:{...prev.now,played:center.gainz,special:center.special,strokeGoals:center.strokeGoals,gearBonus:center.gearBonus}})
   }
   function toggle(){
     try{localStorage.setItem(preference,show?'1':'0')}catch{ /* Session only. */ }

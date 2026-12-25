@@ -7,12 +7,13 @@ import { stockholmDate } from './profile-auth.js'
 import { planningMonday, planningAddDays } from '../shared/weekly-planning.js'
 import { trainingGroupId } from '../shared/club-modules.js'
 import { validPlayerModel, wearOutfit } from '../shared/legends-player.js'
-import { clubEvents, clubSplit, lineupProblem, maxAttempts, placement, relayBonus, simulateRelay } from '../shared/legends-club.js'
+import { clubEvents, clubSplit, lineupProblem, maxAttempts, placement, relayClock, simulateRelay } from '../shared/legends-club.js'
+import { raceClasses, strokes } from '../shared/legends-special.js'
 import { careerProgress } from '../src/legends-graphics/development.js'
 import { legendsTraining } from './legends-training.js'
 import { clubRecords, personalBests, refreshMs, screens } from '../shared/legends-monitor.js'
 import { meetById } from '../shared/legends-tour.js'
-import { eventCode, raceSkills } from '../shared/legends-km-engine.js'
+import { eventCode, raceSkills, sprintBase } from '../shared/legends-km-engine.js'
 
 const conflict='Laget har ändrats. Uppdatera Klubbrummet och försök igen.'
 function check(ok,message=conflict,status=409){
@@ -98,16 +99,17 @@ async function memberRows(group,invited,extra=''){
   return rows.filter(p=>trainingGroupId(p.profiles?.training_group)===group && (!invited||invited.includes(p.profile_id)) &&
     validPlayerModel(p.model))
 }
-export async function roster(group,invited,coach,calendarOnly=false,km=false){
-  const members=await memberRows(group,invited,km?'gainz:training_state->gainz,':'')
+export async function roster(group,invited,coach,calendarOnly=false,km=false,previewFor=null){
+  const members=await memberRows(group,invited,km?'gainz:training_state->gainz,special:training_state->special,':'')
   if(calendarOnly)return members.map(p=>({id:p.profile_id,training_group:p.profiles.training_group,clubKey:p.club_key}))
   return members.map(p=>{
     const {outfits,...model}=wearOutfit(p.model,km?1:2)
     const {level=1,build,growth}=p.club_stats||{}
     const person={id:p.club_key,nickname:p.nickname,model,level,build,growth,...(coach&&{profileId:p.profile_id})}
-    if(km){
-      person.group=group
-      person.skills=p.club_stats?.skills||raceSkills(careerProgress({played:p.gainz||{}}))
+    if(km||previewFor===true||previewFor===person.id){
+      const skills={...(p.club_stats?.skills||raceSkills(careerProgress({played:p.gainz||{}}))),...(p.special&&{special:p.special})}
+      if(km)Object.assign(person,{group,skills})
+      else person.benchmarks=Object.fromEntries(strokes.map(stroke=>[stroke,sprintBase(stroke,{model:p.model,skills})]))
     }
     return person
   }).sort((a,b)=>a.nickname.localeCompare(b.nickname,'sv'))
@@ -126,27 +128,30 @@ async function monitor(group,invited,me,coach,scope=[group],recordsFrom='',arena
   const now=Date.now(),today=stockholmDate()
   const bests={}
   const people=rows.map(p=>{
-    const results=[],eligible=[]
+    const results=[],eligible=[],byClass={}
     function add(row,played){
       results.push(row)
       // Legacy beta results have no verified play date. Keep them in the
       // career and preliminary list only, even for future-dated meets.
-      if(row.date<=today&&(!recordsFrom||row.date>=recordsFrom&&played>=recordsFrom&&played<=today))eligible.push(row)
+      if(row.date<=today&&(!recordsFrom||row.date>=recordsFrom&&played>=recordsFrom&&played<=today)){
+        eligible.push(row)
+        if(Object.hasOwn(raceClasses,row.raceClass))(byClass[row.raceClass]??=[]).push(row)
+      }
     }
     for(const {records,meet_date} of meets){
       for(const [key,swims] of Object.entries(records||{})){
         const score=swims[p.club_key]
-        if(score?.best)add({key,total:score.best,date:meet_date,source:'KM'},score.played)
+        if(score?.best)add({key,...(score.raceClass&&{raceClass:score.raceClass}),total:score.best,date:meet_date,source:'KM'},score.played)
       }
     }
     for(const [id,awards] of Object.entries(p.ledger||{})){
       const meet=meetById(id)
-      if(meet)for(const r of awards)add({key:meet.pool+'-'+eventCode(r),total:r.total,date:r.played||meet.start,source:meet.name},r.played)
+      if(meet)for(const r of awards)add({...(r.raceClass&&{raceClass:r.raceClass}),key:meet.pool+'-'+eventCode(r),total:r.total,date:r.played||meet.start,source:meet.name},r.played)
     }
     // The rollout date affects club honours only. The coach can still
     // see a career PB that predates the club's official record list.
     const base={nickname:coach||p.group===group?p.nickname:'Simmare i en annan grupp',
-      eligible:personalBests(eligible)}
+      byClass,eligible:personalBests(eligible)}
     // Only the coach or the athlete can request that athlete's previous
     // public race PB. Never send test swims or other players' private data.
     if(arena&&(arena.coach||p.club_key===me)){
@@ -164,8 +169,13 @@ async function monitor(group,invited,me,coach,scope=[group],recordsFrom='',arena
   })
   const records=clubRecords(people.map(p=>({nickname:p.nickname,results:p.eligible})))
   if(arena)return {bests,club:records.find(r=>r.key===arena.key)?.total,recordsFrom}
-  return {recordsFrom,records,
-    ...(coach&&{people:people.map(({eligible,...p})=>p)})}
+  const classRecords={}
+  for(const id of Object.keys(raceClasses)){
+    const list=clubRecords(people.map(p=>({nickname:p.nickname,results:personalBests(p.byClass[id]||[])})))
+    if(list.length)classRecords[id]=list
+  }
+  return {recordsFrom,records,...(Object.keys(classRecords).length&&{classRecords}),
+    ...(coach&&{people:people.map(({eligible,byClass,...p})=>p)})}
 }
 
 function boardView(board,people,me){
@@ -247,8 +257,9 @@ async function compete(path,initial,swimmer,week,body,version){
       check(attempts.filter(a=>a.time).length===body.completed)
       if(last&&!last.time)return {board,round:last}
       check(attempts.length<maxAttempts,'Du har använt dina tre försök.')
+      const legacy=Object.values(board.swims).some(list=>list.length&&list[0].benchmark==null)
       round={...version,token:randomUUID(),pace:randomInt(1080,1361),start:Date.now(),
-        bonus:relayBonus(swimmer.level,swimmer.model.favoriteStroke,board.event,spot.leg)}
+        ...relayClock(swimmer,board.event,spot.leg,legacy)}
       attempts.push(round)
     }else{
       const {token,taps}=body
@@ -301,7 +312,8 @@ export async function legendsClub({group,invited,profile,filter,body,calendar=tr
   }
   if(!coach&&!me)return {...result,me:null}
   const path=relays+'group_id=eq.'+group+'&week_start=eq.'+week
-  const [people,[current]]=await Promise.all([roster(group,invited,coach),get(path)])
+  const previewFor=coach||(action==='club-start'?me:null)
+  const [people,[current]]=await Promise.all([roster(group,invited,coach,false,false,previewFor),get(path)])
   const swimmer=people.find(p=>p.id===me)
   check(coach||swimmer,'Du tillhör inte den här gruppen.',403)
   const version=studio?.technique?{techniqueRevision:studio.technique.revision}:{}
@@ -311,6 +323,7 @@ export async function legendsClub({group,invited,profile,filter,body,calendar=tr
     const race=await compete(path,current,swimmer,week,body,version)
     board=race.board
     round=race.round
+    delete swimmer.benchmarks
   }
   return {...result,people,me,board:boardView(board,people,me),round}
 }

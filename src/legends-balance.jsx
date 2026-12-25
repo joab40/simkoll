@@ -1,6 +1,9 @@
 import React, { useId, useMemo, useRef, useState } from 'react'
 import { families, tiers } from '../shared/legends-shop.js'
 import { usePublished } from './legends-studio-context.js'
+import { defaultSpecial,specialError,specialties,strokeLevel } from '../shared/legends-special.js'
+import { gameXp } from './legends-graphics/development.js'
+import { StudioBar,useStudioEditor } from './legends-studio-editor.jsx'
 import GearArt from './legends-shop-art.jsx'
 import {
   seasonWeeks, profiles, defaultPlan, liveRules, beforeSharedRules, previousRules, simulateSeason, exerciseFor, purchaseGap,
@@ -258,8 +261,58 @@ function Comparison({plan,rules,onProfile,profile}){
   </section>
 }
 
+function SpecialBalance(){
+  const editor=useStudioEditor('special',defaultSpecial)
+  const {value,live,change,busy}=editor
+  const [counts,set]=useState({start:1,under:1,kick:1,timing:1,turn:1,trial:1,relay:1})
+  const sum=(rules,key)=>Object.entries(counts).reduce((total,[id,n])=>total+n*rules[id][key],0)
+  const gainz=sum(value,'gainz')
+  function edit(id,key,n){
+    change({...value,[id]:{...value[id],[key]:n}},id+key)
+  }
+  return <section aria-label="Specialträning i Balansstudion">
+    <StudioBar editor={editor} problem={specialError(value)}/>
+    <div className="bal-special">
+      <div className="bal-panel">
+        <div className="bal-head"><h3>Pris och belöning</h3><span>Alla fyra simsätt</span></div>
+        <p>Välj 1–25 energi och Gainz per pass. Antal pass per vecka gäller bara räkneexemplet.</p>
+        <fieldset disabled={busy} className="bal-prices">
+          <div><b>Moment</b><b>Energi</b><b>Gainz</b><b>Pass/v</b></div>
+          {Object.entries(specialties).map(([id,{label}])=><div key={id}>
+            <span>{label}<small>+{fmt(gameXp(value[id].gainz))} XP</small></span>
+            {['energy','gainz'].map(key=><Numeric key={key} compact min={1} max={25} label={label+(key==='energy'?' energi':' Gainz')}
+              value={value[id][key]} onChange={n=>edit(id,key,n)}/>)}
+            <Numeric compact label={label+' pass per vecka'} value={counts[id]} max={30} onChange={n=>set({...counts,[id]:n})}/>
+          </div>)}
+        </fieldset>
+      </div>
+      <div className="bal-stack">
+        <div className="bal-panel bal-cost" aria-live="polite">
+          <div className="bal-head"><h3>En träningsvecka</h3><span>{Object.values(counts).reduce((a,b)=>a+b)} pass</span></div>
+          <div className="bal-tally"><span/><b>I spelet</b><b>Ditt förslag</b>
+            {['energy','gainz','xp'].map(key=><React.Fragment key={key}>
+              <span>{metrics[key]}</span>
+              {[live,value].map((rules,i)=><strong key={i}>{fmt(key==='xp'?gameXp(sum(rules,'gainz')):sum(rules,key))}</strong>)}
+            </React.Fragment>)}
+          </div>
+          <h3>Efter fyra veckor</h3>
+          <strong>Nivå {strokeLevel(gainz*4)} · {fmt(gainz*4)} Gainz</strong>
+          <progress value={gainz*4%100} max="100"/>
+          <p>Om en ny avatar lägger alla passen på samma simsätt. Varje 100 Gainz höjer simsättet en nivå. Avatarens XP avrundas först när alla poäng räknats ihop.</p>
+        </div>
+        <div className="bal-panel"><h3>När dras energin?</h3>
+          <p>Spelaren väljer träningspass eller fri övning. Energi dras en gång vid genomfört pass. Testlopp tränar tajming. Startpriset gäller även 25 m. I lagkapp tränas den egna starten.</p>
+          <p>Alla tävlingsklasser har samma träningsvillkor. Bara publicerade priser och belöningar gäller för klubben.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+}
+
 export default function BalanceStudio({draft,onChange}){
   const results = useRef(null)
+  const [special,showSpecial]=useState(false)
+  const [opened,open]=useState(false)
   const state = draft || initial
   const {profile,plan,rules,week,metric} = state
   const kit = kits.find(k=>k.key===plan.area)
@@ -277,12 +330,18 @@ export default function BalanceStudio({draft,onChange}){
   }
   return <div className="bal-studio">
     <div className="bal-banner">
-      <div className="bal-intro"><span>Swim Legends · {seasonWeeks} veckor</span>
+      <div className="bal-intro"><span>Swim Legends · {special?'Träningsregler':seasonWeeks+' veckor'}</span>
         <h2>Balansstudion</h2>
-        <p>Jämför dagens spel med egna regler. Testet använder fiktiva spelare och påverkar inga spelkonton.</p>
+        <p>{special?'Prova hur energin räcker och hur snabbt ett simsätt utvecklas. Publicera när klubben är redo.':'Jämför dagens spel med egna regler. Säsongstestet använder fiktiva spelare och påverkar inga spelkonton.'}</p>
       </div>
-      <Headline kit={kit} runs={runs}/>
+      {!special&&<Headline kit={kit} runs={runs}/>}
     </div>
+    <div className="bal-tabs" role="group" aria-label="Välj balansverktyg">
+      <button type="button" aria-pressed={!special} onClick={()=>showSpecial(false)}>Säsongstest</button>
+      <button type="button" aria-pressed={special} onClick={()=>{open(true);showSpecial(true)}}>Specialträning</button>
+    </div>
+    {opened&&<div hidden={!special}><SpecialBalance/></div>}
+    {!special&&<>
     <div className="bal-layout">
       <div className="bal-stack">
         <Player profile={profile} plan={plan} onProfile={onProfile} onPlan={delta=>change({plan:{...plan,...delta}})}/>
@@ -295,8 +354,9 @@ export default function BalanceStudio({draft,onChange}){
       <Comparison profile={profile} plan={plan} rules={testRules} onProfile={p=>showResults({profile:p})}/>
     </div>
     <div className="bal-foot">
-      Inställningarna finns kvar så länge du har Swim Legends öppet.
-      <button type="button" onClick={()=>onChange(null)}>↺ Återställ allt</button>
+      Säsongstestet finns kvar så länge du har Swim Legends öppet.
+      <button type="button" onClick={()=>onChange(null)}>↺ Återställ säsongstest</button>
     </div>
+    </>}
   </div>
 }

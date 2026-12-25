@@ -114,13 +114,17 @@ function reachFace(shoulder,side,wx,wy,l1,l2,t){
   return {elbow,wrist,a:angle(shoulder,elbow),b:angle(elbow,wrist)}
 }
 
-export function poseAt(id,time,build=baseBuild,model={avatar:1}) {
+export function poseAt(id,time,build=baseBuild,model={avatar:1},resting=false) {
   const t=clamp(time)
   const clip=clips[id]
   const rig=rigs[model.avatar]
   const [,upper,lower,palm,spread,fist,dx,rise,angle]=sample(clip.keys,t)
   const breath=t===1?0:Math.sin(t*Math.PI)**2
-  const blink=Math.max(...clip.blinks.map(at=>ease(clamp(1-Math.abs(t-at)*clip.seconds/.095))))
+  // Recovery is the same rig at a lower resting height. Hold the blink
+  // longer on exhale and incline the head towards the swimmer's front.
+  const tired=resting && id==='idle'
+  const blink=tired ? .32+.68*ease(clamp(1-Math.abs(t-.82)/.12)) :
+    Math.max(...clip.blinks.map(at=>ease(clamp(1-Math.abs(t-at)*clip.seconds/.095))))
   const shape=proportions(model)
   const parts=partScales(model)
   const armDelta=partAmount(model,'arms')
@@ -134,11 +138,16 @@ export function poseAt(id,time,build=baseBuild,model={avatar:1}) {
   // When the goggles hang on the jacket, brush the hair or cap instead.
   const onHead=model.goggles && (!collarGoggles(model) || model.position)
   const nudge=adjusting && onHead && t>.37 && t<.61 ? ease(clamp((t-.37)/.11))*ease(clamp((.61-t)/.12)) : 0
-  const offset={x:dx*near||0,y:0-rise-4*breath}
+  const facing=model.avatar===1?-1:1
+  const offset=tired?{x:facing*(9-4*breath),y:24-14*breath}:{x:dx*near||0,y:0-rise-4*breath}
   const chest={x:rig.chest[0]+offset.x,y:rig.chest[1]+offset.y}
   const stretch=both ? ease(clamp((upper-140)/53)) : 0
   // Rotate around the top of the neck, not around the centre of the face.
   const head={x:rig.neck[0]+offset.x+stretch*7,y:rig.neck[1]+offset.y-3*breath+stretch*13,tilt:angle*rad*near||0}
+  if(tired){
+    head.tilt=facing*(13-5*breath)*rad
+    head.y+=6
+  }
   const [l1,l2]=rig.lengths
   function arm(side) {
     const active=both || side===near
@@ -150,10 +159,10 @@ export function poseAt(id,time,build=baseBuild,model={avatar:1}) {
       y:chest.y-67*reach+(side===-1&&!both ? 5*ease(clamp((upper-40)/110)) : 0),
     }
     const [hx,hy,restPalm]=rig.hands[index]
-    const hanging=restPalm===undefined
+    const hanging=tired||restPalm===undefined
     // Relaxed wrists move with the rib cage. Hands on hips stay anchored.
-    const rx=hx+(hanging ? offset.x*.7+side*width*14 : side*(parts.belly-1)*70)
-    const ry=hy+(hanging ? offset.y : 0)
+    const rx=tired?shoulder.x+side*(42+14*width):hx+(hanging ? offset.x*.7+side*width*14 : side*(parts.belly-1)*70)
+    const ry=tired?shoulder.y+l1+l2:hy+(hanging ? offset.y : 0)
     const [start,finish]=hanging ?
       [Math.atan2(side*(rx-shoulder.x),ry-shoulder.y)+.055,Math.atan2(side*(rx-shoulder.x),ry-shoulder.y)-.055] :
       solve(shoulder,side,rx,ry,l1,l2)

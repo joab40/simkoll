@@ -22,6 +22,26 @@ test('The graphics studio keeps a distinct Leo or David reference for every swim
   }
 })
 
+test('recovery relaxes both arms and lowers the shoulders on every rig without changing bone lengths',()=>{
+  for(const model of presets)for(const build of builds){
+    const sample=time=>poseAt('idle',time,build,model,true)
+    assert.deepEqual(sample(0),sample(1))
+    assert.ok(sample(0).chest.y>sample(.5).chest.y)
+    assert.ok(sample(.82).blink>.99)
+    for(const time of [0,.38,.5,.82,1]){
+      const normal=poseAt('idle',time,build,model)
+      const pose=sample(time)
+      assert.ok(pose.head.y>normal.head.y)
+      for(const [i,arm] of pose.arms.entries()){
+        assert.ok(arm.shoulder.y>normal.arms[i].shoulder.y)
+        assert.equal(arm.relax,1)
+        close(distance(arm.shoulder,arm.elbow),rigs[model.avatar].lengths[0])
+        close(distance(arm.elbow,arm.wrist),rigs[model.avatar].lengths[1])
+      }
+    }
+  }
+})
+
 test('All five clips have the same continuous start and finish, with deterministic seeking',()=>{
   assert.equal(fps,60)
   for(const build of builds){

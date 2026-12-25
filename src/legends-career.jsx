@@ -21,10 +21,15 @@ import { usePublished } from './legends-studio-context.js'
 import { tourDay, tourHeadline, calendarPhase, shortDate } from '../shared/legends-tour-season.js'
 import { meetById, programme } from '../shared/legends-tour.js'
 import { eventLabel, eventCode } from '../shared/legends-km-engine.js'
+import { sprintTraining } from '../shared/legends-training.js'
 import { recordSprint } from '../shared/legends-practice.js'
-import { demoPlayerKey, readDemoTraining, demoTraining, storeDemoTraining } from './legends-demo.js'
+import { demoPlayerKey, readDemoTraining, demoTraining, storeDemoTraining, demoWeek,demoPoints } from './legends-demo.js'
 import { deferredPanel } from './deferred-panel.jsx'
 
+import { classLabel,raceClasses,specialRules } from '../shared/legends-special.js'
+import { useSpecialSession } from './legends-special-session.js'
+import './legends-special.css'
+const SpecialTraining=deferredPanel(()=>import('./legends-special.jsx'),'Öppnar specialträningen…')
 const TrainingCenter=deferredPanel(()=>import('./legends-training.jsx'),'Öppnar träningen…')
 const ClubRoom=deferredPanel(()=>import('./legends-club.jsx'),'Hämtar Klubbrummet…')
 const Trials=deferredPanel(()=>import('./legends-trials.jsx'),'Öppnar Mina PB…')
@@ -168,9 +173,17 @@ function StrokeIcon({ stroke }) {
   </svg>
 }
 
-function FavoritePicker({ model, change, locked }) {
+function FavoritePicker({ model, change, locked, savedClass }) {
   const favorite = model.favoriteStroke
   return <>
+    <div className="spec-class">
+      <strong>Tävlingsklass i spelet</strong>
+      {savedClass?<b>{classLabel(savedClass)}</b>:<div role="group" aria-label="Tävlingsklass">
+        {Object.entries(raceClasses).map(([id,label])=><button type="button" key={id} aria-pressed={model.raceClass===id}
+          onClick={()=>change({...model,raceClass:id})}>{label}</button>)}
+      </div>}
+      <small>Styr KM-resultat och rekord i spelet. Alla klasser tränar på samma villkor. Tränaren kan ändra klassen senare.</small>
+    </div>
     <p>{locked?'Ditt favoritsimsätt är sparat. Prata med din tränare om du vill byta.':'Välj din specialitet. När du har sparat kan bara en behörig tränare ändra valet.'}</p>
     <div className="sc-strokes" role="group" aria-label="Favoritsimsätt">
       {(locked?[favorite]:favoriteStrokes).map(id => <button type="button" key={id} disabled={!!locked} aria-pressed={favorite === id}
@@ -204,7 +217,7 @@ function Appearance({model,change,onView}){
     </>}/>
 }
 
-function Creator({ step, locked, team, draft, setDraft, bag, onView, shopLink, demo }) {
+function Creator({ step, locked, savedClass, team, draft, setDraft, bag, onView, shopLink, demo }) {
   const { model, nickname } = draft
   const change = next => {
     if(next.avatar!==model.avatar)onView('stage')
@@ -220,6 +233,7 @@ function Creator({ step, locked, team, draft, setDraft, bag, onView, shopLink, d
     Object.assign(next,personalDetails(model))
     if(model.outfits)next.outfits=model.outfits
     if(model.design)next.design=model.design
+    if (model.raceClass) next.raceClass=model.raceClass
     if (model.favoriteStroke) next.favoriteStroke = model.favoriteStroke
     setDraft({ ...draft, nickname:autoName ? options.avatar[i] : nickname, model:next })
   }
@@ -260,6 +274,7 @@ function Creator({ step, locked, team, draft, setDraft, bag, onView, shopLink, d
       </div>
       {demo && <button className="sc-quiet" type="button" onClick={()=>apply({
         ...team.members[model.avatar],style:model.style,
+        ...(model.raceClass && {raceClass:model.raceClass}),
         ...(model.favoriteStroke && {favoriteStroke:model.favoriteStroke}),
         ...(model.outfits && {outfits:model.outfits}),
       })}>Hämta {options.avatar[model.avatar]} från tränarens Avatarstudio</button>}
@@ -267,7 +282,7 @@ function Creator({ step, locked, team, draft, setDraft, bag, onView, shopLink, d
     </> : null}
     tools={apply=><details className="kit-tools"><summary>Redskap ur Simväskan</summary>
       <PoolTools model={model} change={apply}/></details>} shopLink={shopLink}/>
-  if (step === steps.length - 1) return <FavoritePicker locked={locked} model={model} change={change} />
+  if (step === steps.length - 1) return <FavoritePicker savedClass={savedClass} locked={locked} model={model} change={change} />
   return <>
     <p>Vilken typ av simmare är du?</p>
     <div className="sc-profiles" role="group" aria-label="Simprofil">
@@ -308,6 +323,7 @@ function HomeMenu({ player, go, edit, progress, headline }) {
   return <div className="sc-home">
     <Athlete model={model} name={nickname} development={progress.display}>
       <span><SymbolIcon name={symbol} /> {style}</span>
+      {model.raceClass?<small>{classLabel(model.raceClass)}</small>:<button type="button" className="sc-favorite" onClick={()=>edit(false,steps.length-1)}>Välj tävlingsklass →</button>}
       {model.favoriteStroke ? <span className="sc-favorite"><i aria-hidden="true">★</i>{strokeName(model.favoriteStroke)}</span> :
         <button type="button" className="sc-favorite" onClick={() => edit(false, steps.length - 1)}>
           Välj favoritsimsätt <SymbolIcon name="edit" />
@@ -340,6 +356,9 @@ function HomeMenu({ player, go, edit, progress, headline }) {
           {!firstStart ? 'Börja träna' : 'Kör lagkapp'} <span>→</span>
         </button>
       </div>
+      <button type="button" className="lp-open sc-club-link spec-shortcut" onClick={()=>go('special')}>
+        <SymbolIcon name="target"/><span>Specialträning<small>Mina fyra simsätt och tidsmål</small></span><b>→</b>
+      </button>
       <button type="button" className="tc-enter sa-enter" onClick={()=>go('academy')}>
         <SymbolIcon name="target"/> Startakademin <span>→</span>
       </button>
@@ -409,10 +428,12 @@ export default function LegendsCareer({ accountId, initialDay, initialMeet, init
   const [lesson,setLesson]=useState(null)
   const [inRace,reportRace]=useState(false)
   useClubActivity(save,player,inRace?'racing':screen)
-  const progress=useCareerProgress({screen,player,recordId,demo,demoKey,save,onRevoked})
+  const demoMemory=useRef(null)
+  const progress=useCareerProgress({screen,player,recordId,demo,demoKey,demoMemory,save,onRevoked})
   const lastRewards=useRef(null)
   const demoRecords=useRef(null)
-  const demoMemory=useRef(null)
+  const trainingRules=specialRules(usePublished('special')?.value)
+  const session=useSpecialSession({save:demo?null:saveGame,demoKey,demoMemory,onProgress:updateProgress,rules:trainingRules})
   const [demoDay,simulate]=useState(initialDay||tourDay)
   const tourConfig=usePublished('tour')?.value
   const localBook=demo&&screen==='home'&&(demoRecords.current||readDemoTraining(demoKey&&demoKey+'-records'))
@@ -437,7 +458,7 @@ export default function LegendsCareer({ accountId, initialDay, initialMeet, init
   const names = members.map((member,i) => i === 0 && player ? player.nickname : options.avatar[member.avatar])
   const dirty = editing && draft && (draft.nickname !== player?.nickname || draft.model !== player?.model)
   const ready = studio || bag || step === steps.length-1
-  const canSubmit = editing && !busy && nicknameForPlayer(draft.nickname) && (bag || studio || !ready || favoriteStrokes.includes(draft.model.favoriteStroke))
+  const canSubmit = editing && !busy && nicknameForPlayer(draft.nickname) && (bag || studio || !ready || (draft.model.raceClass && favoriteStrokes.includes(draft.model.favoriteStroke)))
   const firstView = useRef(true)
   useLayoutEffect(() => {
     if (!closeGuard) return
@@ -472,7 +493,7 @@ export default function LegendsCareer({ accountId, initialDay, initialMeet, init
 
   function updateProgress(data){
     const collection=data.center.owned.filter(id=>wearable(product(id)))
-    const next={...player,...data.outfit,collection,gainz:data.center.gainz}
+    const next={...player,...data.outfit,collection,gainz:data.center.gainz,...(data.result?.part==='relay'&&{firstRelay:true})}
     setPlayer(next)
     progress.played(data.center)
     if(demoKey){
@@ -502,7 +523,7 @@ export default function LegendsCareer({ accountId, initialDay, initialMeet, init
       const body = attempt ? {action:'practice-finish',attempt,avatarRevision:player.revision} :
         event ? {action:'finish',event} :
         {action:'save-avatar',nickname:nicknameForPlayer(look.nickname),model:look.model,revision:player?.revision || 0}
-      let next
+      let next,training
       if (demo) {
         next = event ? {...player,[event === 'start' ? 'firstStart' : 'firstRelay']:true} :
           {firstStart:false,firstRelay:false,...player,nickname:body.nickname,model:body.model,revision:body.revision+1}
@@ -510,8 +531,10 @@ export default function LegendsCareer({ accountId, initialDay, initialMeet, init
         if (attempt) {
           const key = demoKey && demoKey+'-training'
           const {state,revision} = demoTraining(key,demoMemory)
-          const practice = recordSprint(state,attempt,player.model.favoriteStroke,Date.now())
-          stored = storeDemoTraining(key,demoMemory,{state:{...state,practice},revision:revision+1})
+          const practice = recordSprint(state,attempt,player.model.favoriteStroke,Date.now(),{model:player.model,progress:progress.now})
+          if(attempt.training)training=sprintTraining({state,revision,week:demoWeek,points:demoPoints},attempt,Date.now())
+          stored = storeDemoTraining(key,demoMemory,{state:{...(training?.next||state),practice},revision:revision+1})
+          if(training?.center)next.gainz=training.center.gainz
         }
         if (demoKey) {
           try { localStorage.setItem(demoKey, JSON.stringify(next)); setTemporaryDemo(!stored) }
@@ -520,11 +543,14 @@ export default function LegendsCareer({ accountId, initialDay, initialMeet, init
       } else {
         const data = await saveGame(body)
         if (attempt && data?.savedAttempt !== attempt.id) throw new Error('Tiden kunde inte bekräftas.')
-        next = attempt ? {...player,firstStart:true} : data.player
+        if(attempt?.training)training=data
+        next = attempt ? {...player,firstStart:true,...(data.center&&{gainz:data.center.gainz})} : data.player
         if (!validPlayerModel(next?.model)) throw new Error('Sparandet kunde inte bekräftas.')
       }
       setPlayer(next)
+      if(training?.center)progress.played(training.center)
       if (!event) go(afterSave || (player ? 'home' : 'welcome'))
+      return training?.result
     } catch (error) {
       if (error.status === 403) onRevoked?.()
       setProblem({event,attempt,status:error.status,message:demo ? 'Kunde inte spara tränartestet lokalt.' :
@@ -575,7 +601,7 @@ export default function LegendsCareer({ accountId, initialDay, initialMeet, init
           {!bag && !studio && <div className="sc-steps">{steps.map((label,i) => <i key={label} className={i<=step?'active':''} />)}</div>}
           <h2>{studio?'Avatarstudio':bag ? 'Simväskan' : steps[step]}</h2>
           <fieldset disabled={busy}>
-            <Creator locked={player?.model.favoriteStroke} demo={demo} key={screen+step} step={step} team={team} draft={draft} setDraft={setDraft} bag={bag} onView={setView}
+            <Creator savedClass={player?.model.raceClass} locked={player?.model.favoriteStroke} demo={demo} key={screen+step} step={step} team={team} draft={draft} setDraft={setDraft} bag={bag} onView={setView}
               shopLink={studio && <button type="button" className="sc-quiet" onClick={()=>dirty?persist(null,'shop'):go('shop')}>
                 {dirty?'Spara och öppna Simbutiken':'Till Simbutiken'} →
               </button>}/>
@@ -611,30 +637,34 @@ export default function LegendsCareer({ accountId, initialDay, initialMeet, init
         <HomeOverview model={player.model} progress={progress} nickname={player.nickname} go={go} recordId={demo?null:recordId} lastRewards={lastRewards}/>
         <HomeMenu headline={demo&&tourHeadline(localBook?.ledger,localBook?.plans,demoDay,tourConfig)} player={player} edit={edit} go={go} progress={progress}/>
       </>}
+      {screen==='special'&&<SpecialTraining Icon={StrokeIcon} player={player} session={session} guard={trainingGuard} progress={progress}
+        initialStroke={lesson?.stroke} demoRecords={demoRecords} demoKey={demoKey} save={demo?null:saveGame}
+        back={()=>go('home')} trial={(event,pool)=>go('trial',{event,pool,fromSpecial:true})}/>}
       {screen==='goals'&&<RealGoals player={player} progress={progress} back={()=>go('home')} demo={demo}
         busy={busy} problem={problemBox} wear={model=>persist(null,'goals',{...player,model})}/>}
       {screen==='progress' && <MyProgress goals={()=>go('goals')} player={player} progress={progress} demo={demo}
         back={()=>go('home')} train={()=>go('center')}/>}
       {(screen==='trial'||screen==='records'||screen==='tour')&&<Trials initialMeet={demo&&initialMeet} reportRace={reportRace} panel={lesson?.panel} demoDay={demoDay} onProgress={updateProgress} initial={screen} pool={lesson?.pool??(outdoors?50:25)} player={player}
-        initialPractice={lesson?.practice} trainPractice={trainPractice} demoMemory={demoMemory}
+        special={stroke=>go('special',{stroke})} initialPractice={lesson?.practice} trainPractice={trainPractice} demoMemory={demoMemory}
         initialEvent={lesson?.event} train={plan=>go(plan.mode==='turn'?'center':'academy',plan)}
         progress={progress} save={demo?null:saveGame} demoKey={demoKey} demoRecords={demoRecords}
-        onRevoked={onRevoked} guard={trainingGuard} back={()=>go(lesson?.panel==='book'?'club':'home')}/>}
-      {(screen==='club'||screen==='calendar') && <ClubRoom openBook={()=>go('records',{panel:'book'})} onSharing={(joined,live)=>setPlayer(p=>p.live===live&&p.joined===joined?p:{...p,joined,live})} initialTab={screen==='calendar'?'heat':'relay'} player={player} save={save} showGrowth={progress.show} level={progress.now?.level||1}
+        onRevoked={onRevoked} guard={trainingGuard} back={()=>lesson?.fromSpecial?go('special',{stroke:lesson.event.stroke}):go(lesson?.panel==='book'?'club':'home')}/>}
+      {(screen==='club'||screen==='calendar') && <ClubRoom progress={progress.now} openBook={()=>go('records',{panel:'book'})} onSharing={(joined,live)=>setPlayer(p=>p.live===live&&p.joined===joined?p:{...p,joined,live})} initialTab={screen==='calendar'?'heat':'relay'} player={player} save={save} showGrowth={progress.show} level={progress.now?.level||1}
         onRevoked={onRevoked} guard={trainingGuard} back={()=>go('home')}/>}
       {['center','shop','academy'].includes(screen) && <TrainingCenter playingModel={playingModel} showProgress={()=>go('progress')} onProgress={updateProgress} openStudio={()=>edit('studio')} initialAcademy={screen==='academy'} initialShop={screen==='shop'} player={player} save={demo ? null : saveGame} demoKey={demoKey} onRevoked={onRevoked}
         showPractice={showPractice} fromPractice={lesson?.fromPractice} demoMemory={demoMemory}
         guard={trainingGuard} initialDrill={lesson?.mode} back={()=>lesson?.fromPractice?showPractice(lesson.fromPractice):lesson?go('trial',lesson):go('home')} start={()=>go('start')}/>}
       {(race || screen === 'team') && <div className="sc-sub">
         <div className="sc-top">
-          <button type="button" disabled={busy} onClick={() => lesson?.fromPractice?showPractice(lesson.fromPractice):go('home')}>
+          <button type="button" disabled={busy} onClick={() => (trainingGuard.current?.()??true)&&(lesson?.fromPractice?showPractice(lesson.fromPractice):go('home'))}>
             ← {lesson?.fromPractice?'Träningsresultat':'Simhallen'}</button>
           <b>SWIM <em>LEGENDS</em></b>
         </div>
         {race ? <>
-          <LegendsRelay key={screen} accountId={recordId} members={screen === 'start' ? [playingModel] : [playingModel,...members.slice(1)]} names={names}
+          {!progress.now&&progress.error&&<div role="alert">{progress.error} <button type="button" onClick={progress.refresh}>Försök igen</button></div>}
+          <LegendsRelay ability={progress.now} guard={trainingGuard} session={session} energy={progress.data?.balances?.energy} key={screen} accountId={recordId} members={screen === 'start' ? [playingModel] : [playingModel,...members.slice(1)]} names={names}
             portrait={member => <Sprite model={member} crop={face} />} initialSprint={lesson?.fromPractice}
-            saving={busy||!!problem?.attempt} showPractice={showPractice}
+            saving={busy||!!problem?.attempt||!progress.now} showPractice={showPractice}
             onFinish={(event,attempt)=>persist(event,undefined,draft,attempt)} />
           {problemBox}
           <div className="sc-after" role="status">{busy ? 'Sparar resultat…' : !problem && player[screen === 'start' ? 'firstStart' : 'firstRelay'] &&

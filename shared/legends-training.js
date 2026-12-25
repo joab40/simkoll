@@ -1,3 +1,4 @@
+import { specialAction,trainStroke } from './legends-special.js'
 import { recordDrill, separateStartClocks } from './legends-practice.js'
 import { stations, stationFor, tiers, product, priced, availability, settleShop } from './legends-shop.js'
 import { isDrill, drills, academyResult, validDrill } from './legends-academy.js'
@@ -83,7 +84,7 @@ export function trainingView(state,week,points,revision,shop) {
   const reserve=pooled(state.reserve),earned=earnedTotal(week)
   const energy=reserve+Math.max(0,earned-pooled(state.spent))
   const gifts=state.giftCoins||0
-  return { revision, ...(shop&&{shop}), week:state.week, areas:week, energy, reserve, earned, gearBonus:state.gearBonus||0,
+  return { revision, ...(state.special&&{special:state.special}),...(state.strokeGoals&&{strokeGoals:state.strokeGoals}), ...(shop&&{shop}), week:state.week, areas:week, energy, reserve, earned, gearBonus:state.gearBonus||0,
     owned, coins:Math.max(0,points+gifts+(state.prizeCoins||0)-(state.cost||0)), points, gifts,
     ...(state.prizeCoins && {prizeCoins:state.prizeCoins}),
     ...(state.energyBonus && {energyBonus:state.energyBonus}),
@@ -101,14 +102,37 @@ export function homeBalances(center) {
     ...(center.shopRefund && {shopRefund:center.shopRefund})}
 }
 
+// A timed sprint and its optional start workout are saved in one revision.
+// An interrupted or superseded workout can still keep the swimmer's time.
+export function sprintTraining({state,week,points,revision},attempt,now){
+  const round=state.specialRound
+  if(!round?.sprint||round.id!==attempt.id||round.stroke!==attempt.stroke)return {next:state}
+  const view=trainingView(state,week,points,revision)
+  const elapsed=now-round.start
+  const charge=elapsed>=1400&&elapsed<7200000&&view.energy>=round.price.energy
+  const next=charge?trainStroke(state,view,round.price,round.stroke,'start'):{...state}
+  delete next.specialRound
+  const result={id:round.id,part:'start',stroke:round.stroke,...(charge?round.price:{skipped:true})}
+  next.specialReceipt=result
+  return {next,center:trainingView(next,week,points,revision+1),result}
+}
+
 // Same transitions for the local coach demo and the server. No balances, rewards,
 // identity, points or unlocked items are read from the browser request.
-export function trainingAction({state,week,points,revision,shop},body,now,newId) {
+export function trainingAction({state,week,points,revision,shop,special},body,now,newId) {
   state=separateStartClocks(settleShop(state,revision))
   const view=trainingView(state,week,points,revision,shop)
   if (body.action==='center') return {center:view}
   if (body.action==='round-end' && body.roundId && body.roundId===state.last?.id)
     return {center:view, result:state.last}
+  if (body.action==='special-end' && body.roundId && body.roundId===state.specialReceipt?.id)
+    return {center:view,result:state.specialReceipt}
+  if(['special-goal','special-start','special-end'].includes(body.action)){
+    check(body.revision===revision || (body.action==='special-end'&&body.roundId&&body.roundId===state.specialRound?.id),
+      'Spelet har uppdaterats. Hämta dina framsteg igen.',409)
+    const result=specialAction(state,view,body,now,newId,special)
+    return {...result,center:trainingView(result.next,week,points,revision+1,shop)}
+  }
   const creditedRound = body.action==='round-end' && state.round?.id===body.roundId &&
     Number.isInteger(body.revision) && body.revision===state.round?.beforeGrant
   check(body.revision===revision || creditedRound,'Spelet har uppdaterats. Hämta dina framsteg igen.',409)

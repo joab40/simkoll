@@ -1,6 +1,8 @@
 import { validFace } from './legends-face.js'
 import { TIME_STROKES } from './swim-times.js'
 
+import { raceClasses } from './legends-special.js'
+
 // The favorite is optional on saves made before the stroke picker.
 export const favoriteStrokes = ['breaststroke', 'butterfly', 'backstroke', 'freestyle', 'medley']
 export const strokeName = id => TIME_STROKES[id]
@@ -119,10 +121,11 @@ export function validPlayerModel(model) {
   if (model == null || typeof model !== 'object' || Array.isArray(model)) return false
   if (appearanceKeys.some(key=>Object.hasOwn(model,key) && !choice(key,model[key]))) return false
   if (Object.hasOwn(model,'face') && !validFace(model.face)) return false
+  if (Object.hasOwn(model,'raceClass') && (typeof model.raceClass!=='string'||!Object.hasOwn(raceClasses,model.raceClass))) return false
   if (Object.hasOwn(model,'favoriteStroke') && !favoriteStrokes.includes(model.favoriteStroke)) return false
   if (Object.hasOwn(model,'design') && !validDesign(model.design)) return false
   if (Object.hasOwn(model,'outfits') && !(Array.isArray(model.outfits) && model.outfits.length===outfitSlots.length &&
       outfitSlots.every((_,i)=>validOutfit(model.outfits[i])))) return false
-  return Object.keys(model).every(key=>fields.includes(key)||appearanceKeys.includes(key)||['favoriteStroke','design','outfits','face'].includes(key)) &&
+  return Object.keys(model).every(key=>fields.includes(key)||appearanceKeys.includes(key)||['raceClass','favoriteStroke','design','outfits','face'].includes(key)) &&
     fields.every(field=>Object.hasOwn(model,field) && choice(field,model[field]))
 }

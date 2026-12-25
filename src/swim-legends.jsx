@@ -88,11 +88,35 @@ function loadCareer() {
   return careerModule ??= import('./legends-career.jsx').catch(() => null)
 }
 
-export function LegendsBeta({ code, profileId, refresh, withPoll }) {
+export function LegendsBeta({ code, profileId, refresh, active }) {
+  const [preview,setPreview]=useState(null)
+  const [attempt,retry]=useState(0)
   const [game, setGame] = useState(null)
   const [loadFailed, setLoadFailed] = useState(false)
   const closeGuard = useRef(null)
   const playerUrl = legendsUrl + '&player=' + encodeURIComponent(profileId)
+  // Fetch the personal card only while its slide is selected. Returning
+  // from the game gets a new snapshot even if no profile edit was made.
+  const revoke=useRef(refresh)
+  useEffect(()=>{revoke.current=refresh},[refresh])
+  useEffect(()=>{
+    if(!active||game)return
+    const controller=new AbortController()
+    const {signal}=controller
+    const stop=startVisiblePolling(async()=>{
+      try{
+        const {card}=await apiRequest(playerUrl+'&card=1',code,{signal})
+        if(card===undefined)throw new Error()
+        const Component=card&&(await import('./legends-avatar-card.jsx')).default
+        if(!signal.aborted)setPreview({card,Component})
+      }catch(e){
+        if(signal.aborted)return
+        setPreview({failed:true})
+        if(e.status===403)revoke.current()
+      }
+    },180000,{freshFor:30000})
+    return ()=>{controller.abort();stop()}
+  },[active,game,attempt,playerUrl,code])
   function close() {
     if (!closeGuard.current || closeGuard.current()) setGame(null)
   }
@@ -115,23 +139,28 @@ export function LegendsBeta({ code, profileId, refresh, withPoll }) {
       if (e.status === 403) refresh()
     } finally { setPending(false) }
   }
-  return <div className="legends-invite">
-    {!withPoll && <img src="/swim-legends-studio.jpg" alt="" loading="lazy" />}
-    <div className="legends-copy">
-      {!withPoll && <>
-        <h3>Din simmare i Swim Legends</h3>
-        <p>Skapa din simmare, träna i träningscentret och kör lagkapp på 4 × 25 m.</p>
-      </>}
+  const action=<div className="legends-launch">
       {loadFailed ? <>
         <p role="alert">Spelet kunde inte laddas. Ladda om Simkoll och öppna spelet igen.</p>
         <div className="legends-ballot-actions">
           <button type="button" onClick={() => window.location.reload()}>Ladda om Simkoll</button>
         </div>
-      </> : <button className="primary-button" type="button" onClick={open} disabled={pending}>
-        {pending ? 'Öppnar…' : 'Spela Swim Legends Test →'}
+      </> : <button className="legends-play" type="button" onClick={open} disabled={pending}>
+        {pending ? 'Öppnar…' : preview?.card===null ? 'Skapa min simmare' : 'Till simhallen'} <span aria-hidden="true">→</span>
       </button>}
       {error && <p role="alert">{error}</p>}
     </div>
+  return <div className="legends-account">
+    {preview?.card?<preview.Component card={preview.card} active={active&&!game} profileId={profileId}>{action}</preview.Component>:
+      <div className="legends-entry">
+        {preview?.card===null&&<img src="/swim-legends-studio.jpg" alt="" loading="lazy" />}
+        <div>
+          {preview?.failed?<p role="alert">Kunde inte visa din simmare. <button type="button" onClick={()=>retry(n=>n+1)}>Försök igen</button></p>:
+            preview?<><h3>Vem vill du vara i bassängen?</h3><p>Välj din avatar, ditt favoritsimsätt och din tävlingsklass.</p></>:
+            <p role="status">Hämtar din simmare…</p>}
+          {action}
+        </div>
+      </div>}
     {game && createPortal(<ChatReadDialog title="Swim Legends" eyebrow="Betatest" className="legends-dialog"
       closeLabel="Stäng Swim Legends" onClose={close}>
       <StudioContext.Provider value={{studio:game.studio}}>
@@ -229,7 +258,7 @@ function Suggestion({ code, preview, refresh }) {
   </>
 }
 
-export function LegendsVote({ code, preview, refresh, active, invite }) {
+export function LegendsVote({ code, preview, refresh, active, invite, compact=false }) {
   const { open, show, close, voted } = invite
   const [images, setImages] = useState(preview.imageCount ? null : [])
   const choice = preview.choice
@@ -237,7 +266,7 @@ export function LegendsVote({ code, preview, refresh, active, invite }) {
   const [error, setError] = useState('')
   const [retry, setRetry] = useState(0)
   useEffect(() => {
-    if ((!active && !open) || images) return
+    if (((!active || compact) && !open) || images) return
     const controller = new AbortController()
     apiRequest(legendsUrl + '&images=' + preview.revision, code, {signal:controller.signal}).then(data => {
       if (controller.signal.aborted) return
@@ -245,7 +274,7 @@ export function LegendsVote({ code, preview, refresh, active, invite }) {
       else refresh()
     }).catch(e => { if (!controller.signal.aborted) setError(e.message) })
     return () => controller.abort()
-  }, [active, open, images, code, preview.revision, retry])
+  }, [active, compact, open, images, code, preview.revision, retry])
   async function vote(answer) {
     if (busy || choice === answer) return
     setBusy(true); setError('')
@@ -256,7 +285,11 @@ export function LegendsVote({ code, preview, refresh, active, invite }) {
     finally { setBusy(false) }
   }
   const total = preview.total
-  return <div className="legends-ballot">
+  return <div className={compact?'legends-poll-strip':'legends-ballot'}>
+    {compact?<div className="legends-ballot-actions">
+      <button type="button" onClick={show} aria-haspopup="dialog">{choice?'Spelidé och svar':'Se spelidén och rösta'}</button>
+      {choice && typeof preview.suggestion === 'string' && <Suggestion code={code} preview={preview} refresh={refresh} />}
+    </div>:<>
     <button type="button" className="legends-ballot-art" onClick={show} aria-label="Visa spelidén" aria-haspopup="dialog">
       {images ? <img src={images[0] || '/swim-legends-studio.jpg'} draggable="false" alt="" loading="lazy" decoding="async" /> : 'Swim Legends'}
     </button>
@@ -269,7 +302,7 @@ export function LegendsVote({ code, preview, refresh, active, invite }) {
         </button>
         {choice && typeof preview.suggestion === 'string' && <Suggestion code={code} preview={preview} refresh={refresh} />}
       </div>
-    </div>
+    </div></>}
     {open && createPortal(<ChatReadDialog title="Swim Legends" className="legends-poll-dialog"
       closeLabel="Stäng omröstningen" onClose={close}>
       <LegendsPreview description={preview.description} images={images} choice={choice} onVote={vote} total={total}

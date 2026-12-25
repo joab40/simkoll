@@ -1,0 +1,111 @@
+import { recordGainz } from './legends-history.js'
+
+export const raceClasses={
+  'Dam-junior':'Damer · Junior','Herr-junior':'Herrar · Junior',
+  'Dam-senior':'Damer · Senior','Herr-senior':'Herrar · Senior',
+}
+export const classLabel=id=>raceClasses[id]||'Öppen klass'
+export const recordClass=id=>({category:id?.split('-')[0]||'Dam',level:id?.endsWith('junior')?'KJR':id?'KR':'SR'})
+export const strokes=['freestyle','breaststroke','backstroke','butterfly']
+export const specialties={
+  start:{label:'Start',mode:'launch',energy:5},
+  under:{label:'Undervattensarbete',mode:'glide',energy:5},
+  kick:{label:'Benspark',mode:'jump',energy:10},
+  timing:{label:'Tajming',mode:'fifteen',energy:10},
+  turn:{label:'Vändning',mode:'turn',energy:5},
+  trial:{label:'Testlopp i 3D',mode:'fifteen',energy:5},
+  relay:{label:'Lagkapp med övningslag',mode:'launch',energy:5},
+}
+export const parts=['start','under','kick','timing','turn']
+export const defaultSpecial=Object.fromEntries(Object.entries(specialties).map(([k,v])=>[k,{energy:v.energy,gainz:v.energy}]))
+const object=x=>x&&typeof x==='object'&&!Array.isArray(x)
+export function specialError(config){
+  if(!object(config)||Object.keys(config).length!==Object.keys(specialties).length)return 'Kontrollera träningsreglerna.'
+  for(const [id,{label}] of Object.entries(specialties)){
+    const row=config[id]
+    if(!object(row)||Object.keys(row).length!==2||![row.energy,row.gainz].every(n=>Number.isInteger(n)&&n>=1&&n<=25))
+      return label+' behöver 1–25 energi och Gainz.'
+  }
+}
+export function specialRules(config){return specialError(config)?defaultSpecial:config}
+function check(ok,message,status=400){if(!ok)throw Object.assign(new Error(message),{status})}
+export function trainingPrice(config,kind,consent,available){
+  if(!consent)return null
+  const p=specialRules(config)[kind]
+  check(p&&consent.energy===p.energy&&consent.gainz===p.gainz,'Träningspriset har ändrats. Öppna spelet igen.',409)
+  check(available>=p.energy,'Du behöver mer energi. Välj fri övning eller hämta ditt saldo igen.',409)
+  return {...p}
+}
+export const totalStroke=(special,stroke)=>parts.reduce((sum,id)=>sum+(special?.[stroke]?.[id]||0),0)
+export const strokeLevel=total=>1+Math.floor(total/100)
+export const skillCurve=n=>1-Math.exp(-n/240)
+export function swimBenefit(special,stroke,distance,pool,lengthIndex){
+  const gained=special?.[stroke]
+  if(!gained)return 0
+  // A bounded effect specific to this stroke and the actual number of walls.
+  const sprint=Math.min(1,50/distance)
+  const turns=lengthIndex===undefined?1-pool/distance:Number(lengthIndex>0)
+  return .04*(.2*sprint*skillCurve(gained.start||0)+.18*skillCurve(gained.under||0)+
+    .22*skillCurve(gained.kick||0)+(.4-.2*sprint)*skillCurve(gained.timing||0)+.2*turns*skillCurve(gained.turn||0))
+}
+export function weakest(special,stroke){
+  return parts.reduce((pick,id)=>(special?.[stroke]?.[id]||0)<(special?.[stroke]?.[pick]||0)?id:pick)
+}
+
+// The exercise ledger owns XP. The stroke ledger only describes where the
+// same Gainz were earned. A relay rewards the swimmer's own leg once.
+export function trainStroke(state,view,price,stroke,kind){
+  const {energy,gainz}=price
+  check(view.energy>=energy,'Energin räcker inte längre.',409)
+  const part=kind==='trial'?'timing':kind==='relay'?'start':kind
+  const mode=specialties[kind].mode
+  const previous=state.special?.[stroke]||{}
+  const used=Math.min(view.reserve,energy)
+  return {...state,reserve:{shared:view.reserve-used},spent:{shared:Object.values(state.spent||{}).reduce((sum,n)=>sum+n,0)+energy-used},
+    special:{...state.special,[stroke]:{...previous,[part]:(previous[part]||0)+gainz}},
+    gainz:{...view.gainz,[mode]:(view.gainz[mode]||0)+gainz},history:recordGainz(state,mode,gainz)}
+}
+
+export function targetFor(stroke,part,i){
+  const variant=strokes.indexOf(stroke)
+  const beat=parts.indexOf(part)
+  return {period:1750+90*variant+80*beat,center:[.33,.68,.49,.79,.41,.59][(i+variant+2*beat)%6]}
+}
+
+export function specialAction(state,view,body,now,newId,config){
+  const {action,stroke,part}=body
+  if(action==='special-goal'){
+    const {distance,pool,time}=body
+    check(strokes.includes(stroke)&&[25,50].includes(pool)&&
+      ([50,100,200].includes(distance)||(stroke==='freestyle'&&[400,800,1500].includes(distance)))&&
+      (time===null||(Number.isInteger(time)&&time>=25*distance&&time<=600*distance)),'Kontrollera gren och måltid.')
+    const goals={...state.strokeGoals}
+    if(time===null)delete goals[stroke]
+    else goals[stroke]={distance,pool,time}
+    return {next:{...state,strokeGoals:goals}}
+  }
+  if(action==='special-start'){
+    check(strokes.includes(stroke)&&(parts.includes(part)||part==='relay'),'Välj simsätt och moment.')
+    const price=trainingPrice(config,part,body.price,view.energy)
+    check(price,'Välj ett träningspass.')
+    const sprint=part==='start'&&body.sprint===true
+    const specialRound={id:newId,part,stroke,price,start:now,...(sprint&&{sprint})}
+    return {next:{...state,specialRound},roundId:newId}
+  }
+  const round=state.specialRound
+  check(action==='special-end'&&round&&!round.sprint&&body.roundId===round.id,'Passet är inte aktivt längre.',409)
+  const relay=round.part==='relay'
+  const {moves}=body
+  check(Array.isArray(moves)&&moves.length===(relay?4:3)&&moves.every((ms,i)=>Number.isInteger(ms)&&ms>=0&&
+    ms<=(relay?1000:targetFor(round.stroke,round.part,i).period)),'Kontrollera försöken.')
+  const elapsed=now-round.start
+  check(elapsed>=(relay?6000:Math.max(300,moves.reduce((a,b)=>a+b,0)-180))&&elapsed<7200000,'Kontrollera passets tid.')
+  const next=trainStroke(state,view,round.price,round.stroke,round.part)
+  delete next.specialRound
+  const hits=relay?moves.filter(v=>Math.abs(v-500)<=100).length:moves.filter((ms,i)=>{
+    const {period,center}=targetFor(round.stroke,round.part,i)
+    return Math.abs(ms/period-center)<=.105
+  }).length
+  const result={id:round.id,...round.price,part:round.part,stroke:round.stroke,hits}
+  return {next:{...next,specialReceipt:result},result}
+}

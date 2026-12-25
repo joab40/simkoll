@@ -191,7 +191,7 @@ function Group({id,chosen,code,profiles}){
       </div>}
     {error&&<p role="alert">{error}</p>}
     {data&&(trainingView?<TrainingMonitor people={matches} cards={cards} names={names} busy={busy} selected={selected}
-      overview={view==='overview'} sprint={sprint} chooseSprint={chooseSprint} open={inspect} back={()=>change('overview')}/>:view==='records'?<RecordList records={data.records} recordsFrom={data.recordsFrom} practice={practice}/>:<>
+      overview={view==='overview'} sprint={sprint} chooseSprint={chooseSprint} open={inspect} back={()=>change('overview')}/>:view==='records'?<RecordList records={data.records} classRecords={data.classRecords} recordsFrom={data.recordsFrom} practice={practice}/>:<>
       {matches.length===0&&<p className="lc-note">{people.length?'Inga spelare matchar urvalet.':'Gruppens avatarer visas när simmarna går med i Klubbrummet.'}</p>}
       <div className="lm-grid">{matches.map(p=><Player key={p.id} person={p} name={names.get(p.profileId)} entry={cards[p.id]} inspect={()=>inspect(p)}/>)}</div>
       <p>Aktiv betyder att en spelvy varit synlig under de senaste 75 sekunderna. PB omfattar KM och Sverigetouren samt bästa testtider som simmaren valt att dela. Saldon hämtas från spelarkorten.</p>

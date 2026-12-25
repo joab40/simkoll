@@ -1,7 +1,6 @@
-import { eventChoices, eventCode, raceSkills, swimRace } from './legends-km-engine.js'
+import { eventChoices, eventCode, trialPace } from './legends-km-engine.js'
 import { logSwim, raceId, startTerms, tourLog } from './legends-tour-season.js'
 import { tourEntry, tourResult } from './legends-tour.js'
-import { wearOutfit } from './legends-player.js'
 import { startTapEffect } from './legends-start.js'
 
 export const trialEvents=pool=>[25,50].includes(pool)?eventChoices(pool).filter(e=>!e.relay):[]
@@ -96,15 +95,14 @@ export function beginTrial(input,model,progress,book,id,now){
   const key=trialKey(pool,event)
   // Neutral form on every test. Repeated attempts alone never improve the
   // avatar or influence the experience and seeding used in championships.
-  const athlete={model:wearOutfit(model,1),skills:raceSkills(progress)}
-  const base=swimRace(event,pool,[athlete],()=>.5)
+  const base=trialPace(event,pool,model,progress)
   const tour=input.meetId===undefined?null:tourEntry(input.meetId,event,pool,book.ledger)
   if(tour){
     check(book.tour?.today,'Hämta kalendern igen.',409)
     const {today,config}=book.tour
     tour.terms=startTerms(book,tour.id,event,today,config)
   }
-  return {id,started:now,key,event,pool,base,...(tour&&{tour}),ghost:reference(recordsFor(book,key).best)}
+  return {id,started:now,key,event,pool,base,...(model.raceClass&&{raceClass:model.raceClass}),...(tour&&{tour}),ghost:reference(recordsFor(book,key).best)}
 }
 
 // Hundredths attributed to the tap alone. Reuse exactly the same rounding
@@ -136,7 +134,7 @@ export function finishTrial(state,body,now,date){
   const meetId=attempt.tour.id
   const {terms}=active.tour
   check(terms&&now-active.started<=7200000,'Starten har gått ut. Öppna kalendern igen.',409)
-  const award={...tourResult(attempt.tour,attempt.event,score.total),played:terms.date}
+  const award={...(attempt.raceClass&&{raceClass:attempt.raceClass}),...tourResult(attempt.tour,attempt.event,score.total),played:terms.date}
   Object.assign(result,{km:true,meetId,award})
   const log=tourLog(state)
   log[raceId(meetId,award)]={...logSwim(result),date:terms.date,planned:terms.planned}

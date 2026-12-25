@@ -43,6 +43,8 @@ export function careerHistory({state,since,week,training,areas}){
   for(const values of Object.values(training))add(real,values)
   const now={real,played:gainz,gearBonus:state.gearBonus||0}
   // Keep the coach's current modifiers out of all historical training totals.
+  if(state.special)now.special=state.special
+  if(state.strokeGoals)now.strokeGoals=state.strokeGoals
   if(state.goalBonus?.xp)now.goalXp=state.goalBonus.xp
   if(state.skillAdjustments)now.skillAdjustments=state.skillAdjustments
   return {areas,now,week:snapshot(0),month:snapshot(4),quarter:snapshot(12)}

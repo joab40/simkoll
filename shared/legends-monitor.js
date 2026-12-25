@@ -3,7 +3,7 @@ import { eventChoices, eventCode } from './legends-km-engine.js'
 export const screens={
   home:'Simhallen',studio:'Avatarstudion',bag:'Simväskan',create:'Bygger avatar',
   club:'Klubbrummet',calendar:'Mina starter',team:'Övningslag',relay:'Lagkapp',start:'Startträning',
-  center:'Träningscenter',shop:'Simbutiken',academy:'Startakademin',progress:'Min utveckling',
+  special:'Specialträning',center:'Träningscenter',shop:'Simbutiken',academy:'Startakademin',progress:'Min utveckling',
   records:'Mina PB',trial:'Testlopp',tour:'Sverigetouren',racing:'Lopp i 3D',
 }
 export const refreshMs=30000

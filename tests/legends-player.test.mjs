@@ -224,11 +224,13 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
       gainz:select?.includes('gainz:training_state->gainz')?row.training_state.gainz:undefined,
       gift_coins:row.training_state.giftCoins,game_id:row.training_state.gameId??null}]:[])
   })
-  async function call(body,player=profile,code='swim',cookie='simkoll_session=test'){
+  async function call(body,player=profile,code='swim',cookie='simkoll_session=test',query={}){
     const result={setHeader(){},status(s){this.code=s;return this},json(data){this.data=data}}
-    await handler({method:body?'POST':'GET',headers:{cookie,'x-simkoll-code':code},query:{legends:'true',player},body:body && {gameId:currentGameId,...body}},result)
+    await handler({method:body?'POST':'GET',headers:{cookie,'x-simkoll-code':code},query:{legends:'true',player,...query},body:body && {gameId:currentGameId,...body}},result)
     return result
   }
+  const card=(id=profile)=>call(undefined,id,undefined,undefined,{card:'1'})
+  assert.equal((await card(b)).code,403)
   assert.equal((await call(create,a,coach)).code,403)
   assert.equal((await call(create,a,'swim','')).code,403)
   assert.equal((await call(create,b)).code,403)
@@ -245,6 +247,7 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
   }
   assert.equal(accesses,0)
   assert.deepEqual((await call()).data,{player:null})
+  assert.deepEqual((await card()).data,{card:null})
   const saved=(await call({...create,profileId:b,first_start:true})).data.player
   currentGameId=saved.gameId
   assert.match(currentGameId,/^[a-f0-9-]{36}$/)
@@ -344,6 +347,46 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
     assert.deepEqual(rows.get(a).training_state,account.training_state)
     assert.equal(rows.get(a).training_revision,account.training_revision)
     assert.equal(rows.get(a).revision,account.revision)
+  })
+  await t.test('optional trial and solo training apply the agreed price once with their results',async()=>{
+    const old=structuredClone(rows.get(a))
+    try{
+      assert.equal((await call({action:'center'})).data.center.energy,0)
+      rows.get(a).training_state.reserve={shared:20}
+      const before=(await call({action:'center'})).data.center
+      const start={action:'trial-start',price:{energy:5,gainz:5},avatarRevision:old.revision,
+        stroke:'backstroke',distance:50,pool:25,revision:old.trial_revision}
+      assert.equal((await call({...start,price:{energy:1,gainz:25}})).code,409)
+      const {active,revision}=(await call(start)).data
+      const finish={action:'trial-finish',revision,id:active.id,moves:[230,125]}
+      rows.get(a).trial_state.active.started-=60000
+      const saved=await call(finish)
+      assert.equal(saved.code,200)
+      assert.equal(saved.data.center.energy,before.energy-5)
+      assert.equal(saved.data.center.special.backstroke.timing,5)
+      assert.deepEqual((await call(finish)).data.result,saved.data.result)
+      const round={action:'special-start',part:'start',sprint:true,stroke:'backstroke',
+        price:start.price,revision:saved.data.center.revision}
+      const {roundId}=(await call(round)).data
+      assert.ok(roundId)
+      rows.get(a).training_state.specialRound.start-=5000
+      const attempt={marker:.5,clock:2,id:roundId,training:true,stroke:'backstroke',calm:false,score:1}
+      const body={action:'practice-finish',attempt,avatarRevision:old.revision}
+      const [once,twice]=await Promise.all([call(body),call(body)])
+      for(const response of [once,twice]){
+        assert.equal(response.code,200)
+        assert.equal(response.data.center.energy,before.energy-10)
+        assert.deepEqual(response.data.center.special,{backstroke:{timing:5,start:5}})
+      }
+      const series=(await call({action:'practice-open'})).data.practice['sprint-backstroke-normal']
+      assert.equal(series.count,1)
+      assert.ok(Math.abs(series.best-active.base.times[0])<50)
+      const failed=(await call({...start,revision:saved.data.revision})).data
+      rows.get(a).trial_state.active.started-=60000
+      const skipped=await call({...finish,revision:failed.revision,id:failed.active.id,moves:[null,null]})
+      assert.ok(skipped.data.result.training.skipped)
+      assert.equal((await call({action:'center'})).data.center.energy,before.energy-10)
+    }finally{rows.set(a,old)}
   })
   await t.test('a tour race commits the result, prize and Gainz once under both revisions',async()=>{
     const old=structuredClone(rows.get(a))
@@ -611,7 +654,7 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
 
   await t.test('A swimmer can choose a specialty once and keep it through legacy saves',async t=>{
     currentGameId=undefined
-    const model={...initial,...presets[4],favoriteStroke:'butterfly',hair:7,beard:1,hands:0,arms:1,thighs:3,belly:4}
+    const model={...initial,...presets[4],raceClass:'Herr-junior',favoriteStroke:'butterfly',hair:7,beard:1,hands:0,arms:1,thighs:3,belly:4}
     const saved=(await call({...create,model})).data.player
     currentGameId=saved.gameId
     assert.deepEqual((await call()).data.player.model,model)
@@ -620,7 +663,8 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
     assert.equal((await change('invalid')).code,400)
     assert.equal((await change('medley')).code,403)
     assert.equal((await change('freestyle')).code,403)
-    const {favoriteStroke,...legacy}=model
+    assert.equal((await call({...create,model:{...model,raceClass:'Herr-senior'},revision:1})).code,403)
+    const {favoriteStroke,raceClass,...legacy}=model
     assert.equal((await call({...create,model:{...legacy,hair:2},revision:1})).code,200)
     assert.equal((await change(favoriteStroke)).code,409)
     const player=(await call()).data.player
@@ -863,6 +907,17 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
     assert.deepEqual((await call()).data.studio.energy.value,bonusRules)
     await call(development)
     assert.equal(bonusQueries.length,0)
+    const snapshot=structuredClone(rows.get(a))
+    const preview=(await card()).data
+    assert.deepEqual(Object.keys(preview),['card'])
+    assert.deepEqual(preview.card.model,snapshot.model)
+    assert.equal(preview.card.nickname,snapshot.nickname)
+    assert.equal(preview.card.scores.length,6)
+    assert.equal(preview.card.energy,initial.energy+68)
+    assert.equal(preview.card.coins,initial.coins)
+    assert.equal(preview.card.level,1+Math.floor(preview.card.xp/250))
+    assert.ok(!('training_state' in preview.card)&&!('goal_rewards' in preview.card))
+    assert.deepEqual(rows.get(a),snapshot,'opening the avatar slide cannot claim a bonus or invalidate a running game')
     const [opening,second]=await Promise.all([home(),call({action:'center',profileId:b,daily:1000,energyBonus:{welcome:9000}})])
     assert.equal(opening.energy,initial.energy+68)
     assert.equal(second.data.center.energy,opening.energy)
@@ -873,6 +928,7 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
     assert.deepEqual(await home(),opening)
     logged=true
     energyDown=true
+    assert.equal((await card()).data.card.energy,null)
     const outage=(await call({action:'center'})).data.center
     assert.ok(outage.energyUnavailable)
     assert.equal(outage.energy,opening.energy)

@@ -1,5 +1,6 @@
 import { planningMonday } from './weekly-planning.js'
 import { favoriteStrokes } from './legends-player.js'
+import { sprint25 } from './legends-km-engine.js'
 import { relaySplit } from './legends-splits.js'
 
 export const practiceWindow = 20
@@ -71,17 +72,19 @@ export function recordDrill(state, mode, run, now) {
 }
 
 export function validSprint(attempt) {
-  return typeof attempt?.id === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(attempt.id) &&
+  return (attempt?.clock===undefined||attempt.clock===2) && typeof attempt?.id === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(attempt.id) &&
     sprintStrokes.includes(attempt.stroke) && typeof attempt.calm === 'boolean' &&
     Number.isFinite(attempt.marker) && attempt.marker >= 0 && attempt.marker <= 1
 }
 
-export function recordSprint(state, attempt, favorite, now) {
+export function recordSprint(state, attempt, favorite, now, athlete) {
   const {id, marker, stroke, calm} = attempt
   const receipts = state.practice?.receipts || []
   if (receipts.includes(id)) return state.practice
-  const key = sprintKey(stroke, calm)
-  const value = relaySplit(marker, favorite, stroke, true, 0)
+  // Older clients can still submit a finish. Never mix the two clocks.
+  const key = (attempt.clock===2?'pace-':'')+sprintKey(stroke, calm)
+  const value = attempt.clock===2 ? sprint25(marker,stroke,athlete.model,athlete.progress) :
+    relaySplit(marker, favorite, stroke, true, 0)
   const series = {...state.practice?.series, [key]:append(state, key, now, value)}
   return {series, weekly:weekly(state,series,now),
     receipts:[id, ...receipts.slice(0, practiceWindow - 1)]}
@@ -92,7 +95,9 @@ export function practiceView(state) {
   const result = {}
   for (const key of keys) {
     const series = readSeries(state, key)
-    if (series.best != null) result[key] = series
+    const paced = key.startsWith('sprint-') && state.practice?.series?.['pace-'+key]
+    if (series.best != null) result[paced?'previous-'+key:key] = series
+    if (paced) result[key] = readSeries(state,'pace-'+key)
   }
   return result
 }

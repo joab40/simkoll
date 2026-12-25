@@ -1,6 +1,7 @@
-import { strokeName } from './legends-player.js'
+import { swimBenefit } from './legends-special.js'
+import { strokeBonus, strokeForLeg } from './legends-splits.js'
+import { strokeName, wearOutfit } from './legends-player.js'
 import { neutralStart } from './legends-start.js'
-import { strokeForLeg } from '../src/legends-relay.js'
 
 export const distances={
   freestyle:[50,100,200,400,800,1500],backstroke:[50,100,200],breaststroke:[50,100,200],
@@ -37,10 +38,11 @@ export function lengthsFor(event,pool){
 }
 
 // A single skill profile for a player's time trials and club championships.
-export function raceSkills({scores,played}){
+export function raceSkills({scores,played,special}){
   const skills=Object.fromEntries(scores.map(s=>[s.id,s.value]))
   const turnPractice=100*(1-Math.exp(-(played?.turn||0)/5000))
   skills.turn=Math.round(.5*skills.technique+.5*turnPractice)
+  if(special)skills.special=special
   return skills
 }
 
@@ -82,7 +84,7 @@ export function swimRace(event,pool,athletes,random=Math.random){
       const favorite=p.model.favoriteStroke
       const specialty=favorite===event.stroke||favorite===stroke ? .013 : 0
       const starts=(p.experience?.[stroke]||0)+(event.stroke==='medley'?p.experience?.medley||0:0)
-      const practice=.001*Math.min(10,starts)
+      const practice=.001*Math.min(10,starts)+swimBenefit(p.skills?.special,stroke,event.distance,pool,i)
       const suit=p.model.raceSuit===2&&stroke!=='breaststroke' ? .001 : s.kit
       const fatigue=(i+.5)/lengths*Math.min(.24,.018+event.distance/3000)*(1-.8*s.endurance)
       const rate=1.025-.165*s.ability-specialty-practice-suit+form+fatigue+(random()-.5)*.008
@@ -92,6 +94,28 @@ export function swimRace(event,pool,athletes,random=Math.random){
     }
   }
   return {times,reactions,total:times.reduce((a,b)=>a+b,0)}
+}
+
+// Same neutral form, race outfit and skills for test races and sprint practice.
+export function trialPace(event,pool,model,progress){
+  return neutralPace(event,pool,{model,skills:raceSkills(progress)})
+}
+function neutralPace(event,pool,person){
+  const athlete={...person,model:wearOutfit(person.model,1)}
+  return swimRace(event,pool,[athlete],()=>.5)
+}
+
+// An all-out 25 m uses the opening split, with no energy held back for
+// the second length. Replace the race specialty with the displayed bonus.
+export function sprintBase(stroke,person){
+  const athlete={...person,model:{...person.model,favoriteStroke:undefined}}
+  const {times}=neutralPace({stroke,distance:50,relay:false},25,athlete)
+  return Math.round(times[0]*.983)
+}
+export function sprint25(marker,stroke,model,progress,bonus=strokeBonus(model.favoriteStroke,stroke,true)){
+  const sprint=sprintBase(stroke,{model,skills:raceSkills(progress)})
+  const penalty=Math.round(350*Math.abs(marker-.5))
+  return sprint-bonus+penalty
 }
 
 // Fastest seed in the centre, then alternate right and left. Spread the
@@ -144,10 +168,13 @@ export function simulateNext(meet,people,random=Math.random){
     const swimmers=ids.map(id=>members.get(id))
     if(swimmers.some(p=>!p))return {...entry,dns:true}
     const result=swimRace(event,meet.pool,swimmers,random)
+    const groups=swimmers.map(p=>p.model.raceClass)
+    const raceClass=groups.every(Boolean)?new Set(groups).size===1?groups[0]:'mixed':null
+    if(raceClass)result.raceClass=raceClass
     if(event.relay)return {...entry,...result}
     const saved=records[key][entry.id]
     const best=Math.min((heat.round==='final'?entry.previous:entry.seed)??Infinity,saved?.best??Infinity)
-    records[key][entry.id]={best:Math.min(result.total,saved?.best??Infinity),starts:(saved?.starts||0)+1}
+    records[key][entry.id]={...(raceClass&&{raceClass}),best:Math.min(result.total,saved?.best??Infinity),starts:(saved?.starts||0)+1}
     return {...entry,...result,pb:Number.isFinite(best)&&result.total<best}
   })
   heats[index]={...heat,entries,done:true}
