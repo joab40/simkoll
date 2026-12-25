@@ -5,6 +5,7 @@ import { xpPerLevel } from './legends-graphics/development.js'
 export function rewardReceipt(now,balances,goals) {
   return {points:balances.points,gifts:balances.gifts,training:now.training,xp:now.xp,
     ...((goals?.steps||goals?.count)&&{goalCount:goals.count,goalSteps:goals.steps,goalEnergy:goals.energy,goalXp:goals.xp}),
+    ...(balances.welcomeEnergy!=null&&{welcomeEnergy:balances.welcomeEnergy,dailyEnergy:balances.dailyEnergy,weeklyEnergy:balances.weeklyEnergy}),
     ...(balances.prizeCoins && {prizeCoins:balances.prizeCoins}),
     ...(balances.giftEnergy && {giftEnergy:balances.giftEnergy}),
     ...(balances.shopRefund && {shopRefund:balances.shopRefund})}
@@ -12,6 +13,7 @@ export function rewardReceipt(now,balances,goals) {
 
 export function rewardChanges(current,previous) {
   // Receipts saved before Simbutiken have no refund field.
+  if(previous && current.welcomeEnergy!=null)previous={welcomeEnergy:0,dailyEnergy:0,weeklyEnergy:0,...previous}
   if(previous && current.shopRefund)previous={shopRefund:0,...previous}
   if(previous && current.prizeCoins)previous={prizeCoins:0,...previous}
   if(previous && current.giftEnergy)previous={giftEnergy:0,...previous}

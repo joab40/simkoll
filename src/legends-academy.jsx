@@ -1,3 +1,4 @@
+import { roundLimits } from '../shared/legends-training.js'
 import { usePublished } from './legends-studio-context.js'
 import { gamePortrait } from './legends-illustration.jsx'
 import React, { useLayoutEffect, useRef, useState } from 'react'
@@ -60,7 +61,7 @@ export function Academy({model,center,mode,choose,limit,setLimit,tier,pending,pl
         <h3>{drills[mode].goal}</h3>
         <p>{how[mode]}</p>
         {energy>0&&<div className="sa-spend" role="group" aria-label="Energi per försök">
-          {[0,...(energy>25?[25]:[]),100].map(n=>
+          {roundLimits(energy).map(n=>
             <button type="button" key={n} disabled={pending} onClick={()=>setLimit(n)}
               aria-pressed={reward===Math.min(n,energy)}>{n?Math.min(n,energy)+' ϟ':'Öva fritt'}</button>)}
         </div>}

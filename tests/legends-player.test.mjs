@@ -1,3 +1,4 @@
+import { defaultEnergyRules } from '../shared/legends-energy.js'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
@@ -89,6 +90,9 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
   let granted=false, currentGameId, group='junior'
   let enabled=true,active=true,invites=[a,b],betaGroup=null,unavailable=false,accesses=0
   const playerReads=[],published=[],goalEvents=[],personalGoals=[]
+  const bonusRules={...defaultEnergyRules,daily:6,planning:12}
+  let energyDown=false,logged=false
+  const bonusQueries=[]
   let profile=a,testProfile=false,terms=true
   const {stockholmDate}=await import('../server/profile-auth.js')
   const {planningMonday}=await import('../shared/weekly-planning.js')
@@ -122,6 +126,13 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
       assert.doesNotMatch(url.searchParams.get('select'),/description|media|content|\*/)
       if(table==='development_goals')assert.equal(url.searchParams.get('archived_at'),'is.null')
       return Response.json(table==='development_goals'?personalGoals:goalEvents)
+    }
+    if(table==='swim_legends_energy_weeks'){
+      const input=JSON.parse(options.body)
+      bonusQueries.push(input)
+      if(energyDown)return new Response(null,{status:503})
+      return Response.json([{week_start:monday,rules:bonusRules,planning:true,diary:logged,reflection:false,quiz:false,
+        recovery:false,daily_energy:input.p_daily_from<=today?6:0}])
     }
     if(table==='reward_point_totals'){
       assert.deepEqual(JSON.parse(options.body),{p_profile_ids:[profile]})
@@ -771,6 +782,34 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
     assert.equal(archived.goals.count,1)
     assert.deepEqual(archived.balances,one.balances)
     assert.equal(rows.get(a).training_revision,before+1)
+  })
+  await t.test('energy is settled only by the owner, once across devices, including after an outage',async()=>{
+    const initial=await home()
+    const before=rows.get(a).training_revision
+    published.push({setting_key:'swim_legends_energy',setting_value:{revision:1,value:bonusRules}})
+    rows.get(a).energy_since=today
+    assert.deepEqual((await call()).data.studio.energy.value,bonusRules)
+    await call(development)
+    assert.equal(bonusQueries.length,0)
+    const [opening,second]=await Promise.all([home(),call({action:'center',profileId:b,daily:1000,energyBonus:{welcome:9000}})])
+    assert.equal(opening.energy,initial.energy+68)
+    assert.equal(second.data.center.energy,opening.energy)
+    assert.deepEqual(second.data.center.energyBonus.awards,{planning:12})
+    assert.equal(rows.get(a).training_revision,before+1)
+    assert.deepEqual(bonusQueries[0],{p_profile_id:a,p_group_id:'junior',p_defaults:defaultEnergyRules,
+      p_from:monday,p_daily_from:today,p_today:today})
+    assert.deepEqual(await home(),opening)
+    logged=true
+    energyDown=true
+    const outage=(await call({action:'center'})).data.center
+    assert.ok(outage.energyUnavailable)
+    assert.equal(outage.energy,opening.energy)
+    energyDown=false
+    const next=await home()
+    assert.equal(next.energy,opening.energy+5)
+    assert.equal(next.weeklyEnergy,17)
+    assert.equal(rows.get(a).training_revision,before+2)
+    assert.deepEqual(next,await home())
   })
 })
 

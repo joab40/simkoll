@@ -114,7 +114,7 @@ export async function legendsPlayer(request, profileId, trainingGroup,studio) {
   const gameFilter = careerFilter(gameId)
   const mine = owner + gameFilter + '&select=' + fields
   if (['trial-open','trial-plan','trial-goal','trial-start','trial-finish'].includes(action)) return legendsTrials(profileId,trainingGroup,request.body,gameFilter,studio)
-  if (['development','center','gear','equip','round-start','round-end'].includes(action)) return legendsTraining(profileId,trainingGroup,request.body,gameFilter,studio?.shop,studio?.tour?.value)
+  if (['development','center','gear','equip','round-start','round-end'].includes(action)) return legendsTraining(profileId,trainingGroup,request.body,gameFilter,studio?.shop,studio?.tour?.value,studio?.energy?.value)
   const updated_at = new Date().toISOString()
   if (action === 'finish' && (event === 'start' || event === 'relay')) {
     // Separate idempotent milestones, never synced back from the appearance editor.

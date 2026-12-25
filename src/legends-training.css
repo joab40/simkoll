@@ -60,7 +60,10 @@
 .tc-options { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px }
 .tc .tc-options button { flex-direction:column; gap:2px; padding:9px 3px; font-size:14px; line-height:1.2 }
 .tc .tc-kit .tc-options small { font-size:12px; color:var(--cyan) }
-.tc .tc-spend { grid-template-columns:repeat(auto-fit,minmax(28%,1fr)) }
+.tc .tc-spend { grid-template-columns:repeat(auto-fit,minmax(21%,1fr)) }
+@container career (max-width:460px){
+  .tc .tc-spend:has(button:nth-child(4)) {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
 .tc .tc-spend button { min-height:40px; font-size:13px }
 .tc-round-time { background:#2a5379; border-radius:6px; overflow:hidden; height:5px }
 .tc-round-time i { display:block; height:100%; transform-origin:left; background:var(--cyan) }
@@ -161,3 +164,13 @@
     .tc .tc-live .tc-input { min-height:54px }
   }
 }
+
+.tc-bonuses {border-radius:16px;border:1px solid #2a7c92;background:linear-gradient(115deg,#093954,#061a39);padding:0 16px}
+.tc-bonuses summary {cursor:pointer;padding:14px 0;font-weight:800;color:#85ffe1;font-size:clamp(14px,1.8cqw,17px)}
+.tc-bonuses summary:focus-visible {outline:2px solid #85ffe1}
+.tc .tc-bonuses p {margin:0 0 12px;font-size:14px}
+.tc-bonuses>div {display:grid;grid-template-columns:1fr auto;gap:3px 8px;padding:10px 0;border-top:1px solid #2d5576}
+.tc-bonuses b {color:#ffd86b}
+.tc-bonuses small {color:#c4def5;grid-column:1/-1;font-size:13px}
+.tc-bonuses [data-paid=true] :is(b,small) {color:#85ffe1}
+.tc .tc-bonuses p:last-child {color:white;margin-top:8px}

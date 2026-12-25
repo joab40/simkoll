@@ -88,7 +88,7 @@ function Player({profile, plan, onProfile, onPlan}){
       <label>Använd energi per vecka · {plan.use} %
         <input type="range" min="0" max="100" step="5" value={plan.use} onChange={e=>onPlan({use:+e.target.value})}/>
       </label>
-      <p>Markera viloveckor. Då pausas träning, poäng och ny energi.</p>
+      <p>Markera viloveckor. I simuleringen pausas då träning, poäng och energi från pass.</p>
       <div className="bal-weeks">
         {Array.from({length:seasonWeeks},(_,i)=>i+1).map(w=><button type="button" key={w}
           aria-label={'Vila vecka '+w} aria-pressed={plan.rest.includes(w)} onClick={()=>toggleRest(w)}>{w}</button>)}
@@ -251,7 +251,7 @@ function Comparison({plan,rules,onProfile,profile}){
     <details>
       <summary>Så räknar vi</summary>
       <p>Vi utgår från en ny avatar med nivå 1. Startmynten kan motsvara tidigare nivåpoäng. Poängen per aktiv vecka anges separat. Ett exempel är 20 poäng för incheckning och återkoppling under fyra dagar, 2 för planering och 5 för uppnått simmål.</p>
-      <p>Varje mål ger energi i proportion till hur stor del som uppnås. Kurvan visar totalt intjänad energi. Spelaren använder vald andel av veckans nya energi i omgångar om högst 100. Överbliven energi används inte senare i simuleringen.</p>
+      <p>Varje mål ger energi i proportion till hur stor del som uppnås. Kurvan visar energi från pass. Startenergi, dagsenergi och veckobonusar kan testas separat under Energibonusar. Spelaren använder vald andel av veckans nya energi i omgångar om högst 100. Överbliven energi används inte senare i simuleringen.</p>
       <p>Med gemensam energi väger målen lika och all träning sker i valt område. Med separata mål använder övriga områden Bas. En använd energi ger en Gainz. Bonusen beror på andelen träffar och avrundas per omgång. XP är 40 % av intjänad energi plus 60 % av använd energi. Du kan även testa att ge XP för bonusen.</p>
       <p>Spelaren köper utrustning i den valda serien vid start och efter varje aktiv vecka så snart mynt och områdesnivå räcker. Köpet ger bonus från nästa pass. I dagens spel dras värdet av den bästa ägda modellen i serien av vid uppgradering. Inga tillbehör eller andra utgifter ingår.</p>
     </details>

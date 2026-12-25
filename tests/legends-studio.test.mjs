@@ -1,3 +1,4 @@
+import { defaultEnergyRules } from '../shared/legends-energy.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
@@ -167,6 +168,11 @@ test('only assigned coaches draft, publication requires a lead, conflicts preser
   const next=await call('coach',{...action,kind:'technique',revision:1,value:restored})
   assert.equal(next.draft.butterfly.flyEvery,3)
   assert.equal(next.live.butterfly.flyEvery,2)
+  const energy={action:'studio-publish',kind:'energy',value:{...defaultEnergyRules,daily:7,quiz:0},revision:0}
+  await assert.rejects(call('coach',energy),{status:403})
+  await assert.rejects(call('head_coach',{...energy,value:{...energy.value,daily:26}}),{status:400})
+  assert.deepEqual((await call('coach',{...energy,action:'studio-save'})).live,defaultEnergyRules)
+  assert.deepEqual((await call('head_coach',{...energy,revision:1})).live,energy.value)
   const goals={action:'studio-publish',kind:'goals',value:defaultGoalRules,revision:0}
   await assert.rejects(call('coach',goals),{status:403})
   await assert.rejects(call('head_coach',{...goals,value:{...defaultGoalRules,coins:99}}),{status:400})

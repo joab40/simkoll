@@ -48,7 +48,8 @@ export function useStudioEditor(kind,original){
     setMessage('')
   }
   async function sync(action){
-    if(action==='studio-publish'&&!window.confirm(kind==='goals'?
+    if(action==='studio-publish'&&!window.confirm(kind==='energy'?
+      'Publicera energibonusarna för klubben? Redan utdelad energi behålls.':kind==='goals'?
       'Publicera målbonusarna för klubben? De gäller ny återkoppling från och med nu.':kind==='tour'?
       'Publicera tävlingsperioder och belöningar för hela klubben? Tidigare resultat och priser behålls.':kind==='shop'?
       'Publicera sortimentet för hela klubben? Befintliga köp behålls.':

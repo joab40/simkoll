@@ -1,3 +1,5 @@
+import { usePublished } from './legends-studio-context.js'
+import { defaultEnergyRules } from '../shared/legends-energy.js'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { careerProgress, disciplines, ranks, skills, trainingXp, xpPerLevel } from './legends-graphics/development.js'
 import { useComparisonClock, useComparisonFigure } from './legends-comparison.js'
@@ -58,9 +60,10 @@ export function useCareerProgress({screen,player,recordId,demo,demoKey,save,onRe
     }).finally(()=>{if(current)setLoading(false)})
     return ()=>{current=false}
   },[visible,request,gameId,demo,recordId])
+  const rules=usePublished('energy')?.value||defaultEnergyRules
   const data=useMemo(()=>demo
-    ? demoDevelopment(player?.gainz,readDemoTraining(demoKey && demoKey+'-training')?.state)
-    : history,[demo,demoKey,player,history])
+    ? demoDevelopment(player?.gainz,readDemoTraining(demoKey && demoKey+'-training')?.state,rules)
+    : history,[demo,demoKey,player,history,rules])
   const now=useMemo(()=>data?careerProgress(data.now):null,[data])
   function played(center){
     // TrainingCenter returns confirmed lifetime totals after a round. Use
@@ -212,7 +215,8 @@ export default function MyProgress({player,progress,back,train,demo,goals}){
           {Object.entries(periods).map(([id,name])=><button type="button" key={id} disabled={id!=='start'&&!data[id]}
             aria-pressed={period===id} onClick={()=>choose(id)}>{name}</button>)}
         </div>
-        {!now.xp && <p className="lp-start">{data.areas.swim.rest?
+        {!now.xp && <p className="lp-start">{data.balances?.energy?
+          'Du har '+number(data.balances.energy)+' energi. Välj en övning i Träningscenter för att få dina första XP.':data.areas.swim.rest?
           'Din grupp har ledigt. Du kan öva fritt i träningscentret.':
           'Registrera genomförda pass mot dina veckomål i Simkoll. Om simning är ditt enda mål ger ett av fyra simpass 25 energi och 10 XP.'}</p>}
         <div className="lp-grid">
@@ -222,8 +226,8 @@ export default function MyProgress({player,progress,back,train,demo,goals}){
         <Training {...{now,previous,period,areas:data.areas,train}}/>
         <details className="lp-info">
           <summary>Så fungerar min utveckling</summary>
-          <p>Du får 0,4 XP per intjänad energi och 0,6 XP per använd energi. Bekräftade utvecklingsmål kan också ge XP. Vi avrundar totalsumman. Extra Gainz från utrustning förbättrar dina egenskaper utan att ge extra XP.</p>
-          <p>Dina aktiva mål väger lika och ger tillsammans högst 100 energi per vecka. Simpass utan känt fokus utvecklar sprint, distans och teknik lika mycket. Viloveckor ger ingen ny energi.</p>
+          <p>Du får 0,4 XP per energi från genomförda pass och 0,6 XP per använd energi. Bekräftade utvecklingsmål kan också ge XP. Vi avrundar totalsumman. Extra Gainz från utrustning förbättrar dina egenskaper utan att ge extra XP.</p>
+          <p>Dina aktiva mål väger lika och ger tillsammans högst 100 energi per vecka. Simpass utan känt fokus utvecklar sprint, distans och teknik lika mycket. Under en vilovecka kan du fortfarande få dagsenergi och veckobonusar.</p>
           <p>Jämförelsen använder din nuvarande avatar och utrustning. Vi räknar från måndagen i den valda veckan. En period blir valbar när det finns historik. Äldre Gainz utan datum ingår i totalsumman.</p>
           <p>En pil ↗ visar att du närmar dig nästa poäng. Öppna Gainz från spelet för att se vilka övningar du gjort. Upphopp ger till exempel explosivitet medan bålbalans förbättrar vattenläget.</p>
           <p>Utseendet är en speleffekt. Du kan stänga av den på den här enheten och behålla all utveckling. Byter du grundfigur följer din karriär med.</p>

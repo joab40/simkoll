@@ -73,6 +73,9 @@ export function weeklyBudget(areas) {
 export const pooled=values=>Object.values(values||{}).reduce((sum,n)=>sum+n,0)
 export const earnedTotal=week=>stations.reduce((sum,{id})=>sum+week[id].earned,0)
 
+const limits=[0,5,25,100]
+export const roundLimits=energy=>limits.filter(n=>n===0||n===100||n<energy)
+
 export function trainingView(state,week,points,revision,shop) {
   state=settleShop(state,revision)
   const owned=state.owned||[]
@@ -82,6 +85,7 @@ export function trainingView(state,week,points,revision,shop) {
   return { revision, ...(shop&&{shop}), week:state.week, areas:week, energy, reserve, earned, gearBonus:state.gearBonus||0,
     owned, coins:Math.max(0,points+gifts+(state.prizeCoins||0)-(state.cost||0)), points, gifts,
     ...(state.prizeCoins && {prizeCoins:state.prizeCoins}),
+    ...(state.energyBonus && {energyBonus:state.energyBonus}),
     ...(state.giftEnergy && {giftEnergy:state.giftEnergy}),
     ...(state.shopRefund && {shopRefund:state.shopRefund}),
     bests:state.bests||{}, gainz:state.gainz||{}, records:state.records||{}, kits:state.kits||{}, extras:state.extras||{} }
@@ -92,6 +96,7 @@ export function trainingView(state,week,points,revision,shop) {
 export function homeBalances(center) {
   const {points,coins,energy,earned,reserve,gifts}=center
   return {points,coins,energy,earned,reserve,gifts,...(center.prizeCoins && {prizeCoins:center.prizeCoins}),...(center.giftEnergy && {giftEnergy:center.giftEnergy}),
+    ...(center.energyBonus&&{welcomeEnergy:center.energyBonus.welcome,dailyEnergy:center.energyBonus.daily,weeklyEnergy:center.energyBonus.weekly}),
     ...(center.shopRefund && {shopRefund:center.shopRefund})}
 }
 
@@ -144,7 +149,7 @@ export function trainingAction({state,week,points,revision,shop},body,now,newId)
     check(area && Number.isInteger(tier) && tier>=0 && tier<tiers.length,'Välj övning och utrustning.')
     check(!tier||view.owned.includes(area.id+'-'+tier),'Välj utrustning som du äger.')
     const limit=body.limit??100
-    check([0,25,100].includes(limit),'Välj hur mycket energi du vill använda.')
+    check(limits.includes(limit),'Välj hur mycket energi du vill använda.')
     const extra=view.extras[mode]
     check(!extra || (view.owned.includes(extra) && product(extra)?.mode===mode),'Kontrollera ditt tillbehör.')
     roundId=newId

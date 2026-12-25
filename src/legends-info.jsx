@@ -50,7 +50,7 @@ export default function LegendsInfo() {
       </ul>
       <section className="li-example">
         <h3>Från Simkoll till spelet</h3>
-        <p>Att planera veckan i Simkoll kan ge poäng i <strong>Min nivå</strong>. Varje poäng ger ett spelmynt. Genomförda pass ger energi till avatarens träning.</p>
+        <p>Att planera veckan i Simkoll kan ge poäng i <strong>Min nivå</strong>. Varje poäng ger ett spelmynt. Genomförda pass ger energi till avatarens träning. Under Energibonusar kan ni justera startenergi, dagsenergi och fem veckobonusar. Simmaren behöver inte logga in varje dag.</p>
         <div className="li-goals">
           <h4>Olika mål, samma energi</h4>
           {[2,4].map(target => <div key={target}>

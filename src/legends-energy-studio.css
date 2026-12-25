@@ -1,0 +1,32 @@
+.sc-game.eb-studio>header {background:linear-gradient(100deg,#021939 5%,#08385ee6 51%,#052d4466),url('/swim-legends-outdoor.jpg') center 53% / cover}
+.eb-studio .gr-columns {align-items:start}
+.eb-studio .gr-list {gap:9px}
+.eb-studio .eb-row,.eb-example label {display:flex;align-items:center;gap:12px;margin:0;color:white;font-size:16px;font-weight:720}
+.eb-studio .eb-row {justify-content:space-between;border-top:1px solid #2d5379;padding-top:10px}
+.eb-studio .eb-row+h3 {margin-top:14px}
+.eb-row small {display:block;font-weight:450;color:#c0dbf0;font-size:13px;line-height:1.45;margin-top:3px}
+.eb-row>span+span {text-align:center;flex:none}
+.eb-row>span+span small {color:#ffd468;font-weight:650}
+.eb-studio .eb-row input {background:#061a35;color:#86ffde;width:78px;text-align:center;border:1px solid #4287a7;border-radius:12px;font-weight:850;font-size:18px;height:44px;padding:4px;margin:0}
+.eb-studio input:focus-visible {outline:2px solid #72ffec;outline-offset:2px}
+.eb-studio .eb-example {min-width:0;display:grid;align-content:start;gap:10px;padding:clamp(14px,2.4cqw,28px);background:linear-gradient(165deg,#0e3856,#061c36 65%);border:1px solid #368394;border-radius:20px}
+.eb-tabs {display:flex;gap:5px;margin:5px 0}
+.sc-game .eb-tabs button:not(.sl-race-button) {min-height:44px;flex:1;background:#0c2946;font-size:14px;line-height:1.2;border:1px solid #356189;border-radius:11px;padding:5px 4px;overflow-wrap:anywhere}
+.sc-game .eb-tabs button[aria-pressed=true]:not(.sl-race-button) {color:#a1fff1;border-color:#76ffeb;background:#0c5164;box-shadow:inset 0 0 0 1px #76ffeb}
+.eb-receipt {padding:16px;background:radial-gradient(ellipse at 10% 10%,#14676477,transparent 70%),#021833;border-radius:15px;font-weight:700;color:#c5f8ff}
+.eb-receipt strong {color:#7dffdc;font-size:clamp(36px,4cqw,50px);letter-spacing:-.04em;line-height:1.1}
+.eb-meter {display:flex;height:10px;background:#1a3e57;overflow:hidden;border-radius:8px;margin:15px 0 8px}
+.eb-meter i:first-child {background:#ffda61}
+.eb-meter i:nth-child(2) {background:#62c5ff}
+.eb-meter i:last-child {background:#72ffcd}
+.eb-split,.eb-convert {display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap;font-size:14px}
+.eb-split span:first-child {color:#ffda61}
+.eb-split span:nth-child(2) {color:#62c5ff}
+.eb-split span:last-child,.eb-example label b {color:#72ffcd}
+.eb-convert {margin-top:14px;padding-top:12px;border-top:1px solid #275471}
+.eb-convert b {color:white;font-size:16px}
+.eb-example h4 {margin:9px 0 3px;color:#cfebff;font-size:16px}
+.eb-example label {cursor:pointer;min-height:42px;border-radius:9px;padding:5px 10px;background:#0c2f50;font-size:14px}
+.eb-example label b {margin-left:auto}
+.eb-example label input {width:19px;height:19px;margin:0;accent-color:#72ffcd}
+@container(max-width:440px){.sc-game .eb-tabs button:not(.sl-race-button){font-size:12px}.eb-split{font-size:12px}.eb-studio .eb-row input{width:63px}}

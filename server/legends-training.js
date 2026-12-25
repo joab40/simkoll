@@ -1,3 +1,5 @@
+import { readEnergy,settleEnergy } from './legends-energy.js'
+import { defaultEnergyRules,energyRulesError } from '../shared/legends-energy.js'
 import { readGoals, settleGoals, goalView } from './legends-goal-rewards.js'
 import { randomUUID } from 'node:crypto'
 import { tourHeadline } from '../shared/legends-tour-season.js'
@@ -122,9 +124,11 @@ async function swimSources(mine,sessions){
   return {responses,workouts,plans}
 }
 
-async function readPlayer(path,fitting,home=false){
-  const read=await supabaseRequest(path+'&select=training_state,training_revision,training_since,balance_cutover'+(fitting?',model,revision':'')+
+async function readPlayer(path,fitting,home=false,energy=false){
+  const read=await supabaseRequest(path+'&select=training_state,training_revision,training_since,balance_cutover'+(energy?',energy_since':'')+(fitting?',model,revision':'')+
     (home?',goal_rewards,tour_ledger:trial_state->ledger,tour_plans:trial_state->plans':''))
+  // During a rolling upgrade the previous schema still supports the game.
+  if(energy&&read.status===400&&(await read.json()).code==='42703')return readPlayer(path,fitting,home)
   if(!read.ok) fail('Kunde inte öppna träningscentret. Kontrollera SQL 187, 192 och 195.')
   const [player]=await read.json()
   if(!player) fail('Spelet har ändrats. Stäng och öppna Swim Legends igen.',409)
@@ -133,32 +137,33 @@ async function readPlayer(path,fitting,home=false){
 
 // Only the player's own home or training centre triggers a standalone refund.
 // Purchases and rounds instead fold it into their existing conditional write.
-async function settleOnOpen(path,player,home,goals){
+async function settleOnOpen(path,player,home,goals,weeks,today,rules){
   const {training_state:stored,training_revision:revision}=player
-  const awarded=goals?settleGoals(player,goals.events,stockholmDate()):player
-  const next=settleShop(awarded.training_state,revision)
+  const credited=row=>row.energy_since?settleEnergy(row,weeks,today,rules):row
+  const awarded=goals?settleGoals(player,goals.events,today):player
+  const next=settleShop(credited(awarded).training_state,revision)
   if(next===stored)return player
   const changes={...(awarded!==player&&{goal_rewards:awarded.goal_rewards}),training_state:next,training_revision:revision+1,updated_at:new Date().toISOString()}
   const saved=await supabaseRequest(path+'&training_revision=eq.'+revision+'&select=training_revision',{
     method:'PATCH',headers:{Prefer:'return=representation'},body:JSON.stringify(changes),
   })
-  if(!saved.ok)fail('Kunde inte uppdatera Simbutiken. Försök igen.')
+  if(!saved.ok)fail('Kunde inte uppdatera spelsaldot. Försök igen.')
   if((await saved.json()).length)return {...player,...changes}
   // Another device may already have settled this career, or a coach
   // could have sent a grant. Never write the stale snapshot back.
-  const latest=await readPlayer(path,false,home)
-  if((goals&&settleGoals(latest,goals.events,stockholmDate())!==latest)||settleShop(latest.training_state,latest.training_revision)!==latest.training_state)
+  const latest=await readPlayer(path,false,home,true)
+  if(credited(latest)!==latest||(goals&&settleGoals(latest,goals.events,today)!==latest)||settleShop(latest.training_state,latest.training_revision)!==latest.training_state)
     fail('Spelet har ändrats. Hämta igen.',409)
   return latest
 }
 
 // Build the same read-only game view for the home screen and an authorised
 // coach card. Opening a coach card must never settle a player's shop refund.
-export async function trainingContext(profileId,trainingGroup,player,{development,balances}) {
+export async function trainingContext(profileId,trainingGroup,player,{development,balances,today=stockholmDate()}) {
   const mine='profile_id=eq.'+encodeURIComponent(profileId)
   const {training_revision:revision, training_state:stored}=player
   const since=development?player.training_since:stored.week||player.training_since
-  const today=stockholmDate(),group=trainingGroupId(trainingGroup)
+  const group=trainingGroupId(trainingGroup)
   const goals=mine+'&start_date=lte.'+today+'&or=(end_date.is.null,end_date.gte.'+since+')&order=start_date.desc,created_at.desc,id.desc'
   const fields=development?',session_slot,workout_reference,focus:personal_details->>focus':''
   const [sessions,swim,cross,rests,totals]=await Promise.all([
@@ -184,22 +189,32 @@ export async function trainingContext(profileId,trainingGroup,player,{developmen
   return {...trainingWeeks(inputs),points:totals[profileId],revision}
 }
 
-export async function legendsTraining(profileId,trainingGroup,body,gameFilter,shop,tour) {
+export async function legendsTraining(profileId,trainingGroup,body,gameFilter,shop,tour,energyRules) {
   const path='swim_legends_players?profile_id=eq.'+encodeURIComponent(profileId)+gameFilter
   const fitting=['gear','equip'].includes(body.action) && !body.remove && body.wearRevision!==undefined && wearable(product(body.product))
   const development=body.action==='development'
   const home=development&&body.home===true
-  const [stored,goals]=await Promise.all([readPlayer(path,fitting,home),home?readGoals(profileId).catch(()=>null):null])
-  const player=body.action==='center'||home?await settleOnOpen(path,stored,home,goals):stored
+  const opening=body.action==='center'||home
+  const today=stockholmDate()
+  const stored=readPlayer(path,fitting,home,opening)
+  const [row,goals,weeks]=await Promise.all([stored,home?readGoals(profileId).catch(()=>null):null,
+    stored.then(p=>opening&&p.energy_since?readEnergy(p,profileId,trainingGroup,today).catch(()=>null):null)])
+  const rules=weeks?.at(-1).rules??(energyRulesError(energyRules)?defaultEnergyRules:energyRules)
+  const player=opening?await settleOnOpen(path,row,home,goals,weeks,today,rules):row
   const revision=player.training_revision
   if(fitting && (player.revision!==body.wearRevision || !validPlayerModel(player.model))) {
     fail('Avataren har ändrats. Öppna spelet igen innan du provar utrustningen.',409)
   }
-  const context=await trainingContext(profileId,trainingGroup,player,{development,balances:body.home===true})
+  const context=await trainingContext(profileId,trainingGroup,player,{development,balances:body.home===true,today})
   if(home)context.development.goals=goalView(player,goals)
-  if(home)context.development.tour=tourHeadline(player.tour_ledger||{},player.tour_plans||{},stockholmDate(),tour)
+  if(home)context.development.tour=tourHeadline(player.tour_ledger||{},player.tour_plans||{},today,tour)
+  if(home&&row.energy_since&&!weeks)context.development.energyUnavailable=true
   if(development)return context
   const {next,...response}=trainingAction({...context,shop},body,Date.now(),randomUUID())
+  if(response.center.energyBonus){
+    response.center.energyRules=rules
+    if(opening&&!weeks)response.center.energyUnavailable=true
+  }
   if(next){
     // Charge, equip and dress the swimmer in one conditional write. A concurrent
     // avatar edit or purchase invalidates the entire operation, including the cost.

@@ -432,3 +432,5 @@
 .sc-overview-cards strong {color:#81ffec;font-size:22px;font-weight:850;letter-spacing:-.03em}
 .sc-overview-cards button:first-child strong {color:#ffdc6b}
 .sc-overview-cards small {font-size:13px;color:#c3e1ff}
+
+.sc-overview-cards button.eb-coach-card {background-image:linear-gradient(105deg,#021634 10%,#084562e8 60%,#0b585a82),url('/swim-legends-outdoor.jpg')}

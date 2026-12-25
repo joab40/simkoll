@@ -11,7 +11,15 @@ export const legendsTrainingFaq = [
     answer: 'Planerar du pass på minst tre olika dagar samma vecka kan du få 2 poäng i Min nivå. Det ger också 2 mynt i Swim Legends. Du kan få planeringsbonusen en gång i veckan.',
   },
   {
-    question: 'Hur får jag energi?',
+    question: 'Kan jag börja träna utan veckomål?',
+    answer: 'Ja! Med grundinställningarna får du 50 i startenergi en gång och 5 i dagsenergi varje dag. Första dagen har du alltså 55 energi. Använder du 25 i Träningscenter får du 25 Gainz och 15 XP. Du kan också spela för bara 5 energi. Dagsenergin sparas även om du inte loggar in.',
+  },
+  {
+    question: 'Hur får jag veckobonusar?',
+    answer: 'Med grundinställningarna ger en plan för minst tre dagar 10 energi. Du får 5 till för varje sak du gör i Simkoll under veckan. Checka in efter ett pass, skriv en reflektion i träningsdagboken, svara på ett klubbquiz eller registrera en vilodag. En vilo- eller återhämtningsvecka i gruppen ger samma vilobonus. Varje bonus räknas en gång per vecka, måndag till söndag. Bara sådant som sparas på din profil räknas. Öppna Träningscenter för att se klubbens belopp.',
+  },
+  {
+    question: 'Hur får jag energi från mina pass?',
     answer: 'Registrera genomförda pass i Simkoll. Dina aktiva mål väger lika och ger tillsammans högst 100 energi i veckan. Med 4 av 4 simpass och 1 av 2 styrkepass har du nått 75 % i snitt och får 75 energi. Tränaren kan ge extra energi i spelet. Den ger XP först när du använder den.',
   },
   {
@@ -20,7 +28,7 @@ export const legendsTrainingFaq = [
   },
   {
     question: 'Hur går min avatar upp i nivå?',
-    answer: 'XP är avatarens erfarenhetspoäng. Du får 0,4 XP per intjänad energi och 0,6 XP per använd energi. Med grundinställningen får du också 3 XP för varje lopp du slutför på Sverigetouren. Vi avrundar summan. Bonus från utrustning ger extra Gainz för övningen utan att höja din XP. Varje nivå kräver 250 XP. Tryck på nivån på startsidan för att se Min utveckling.',
+    answer: 'XP är avatarens erfarenhetspoäng. Du får 0,4 XP per energi från genomförda pass och 0,6 XP per använd energi. Med grundinställningen får du också 3 XP för varje lopp du slutför på Sverigetouren. Vi avrundar summan. Bonus från utrustning ger extra Gainz för övningen utan att höja din XP. Varje nivå kräver 250 XP. Tryck på nivån på startsidan för att se Min utveckling.',
   },
   {
     question: 'Hur tävlar jag på Sverigetouren?',
@@ -72,7 +80,7 @@ export const legendsTrainingFaq = [
   },
   {
     question: 'Vad händer när jag vilar?',
-    answer: 'Du behåller dina framsteg och kan använda sparad energi. När tränaren väljer Vila / ledigt får du ingen ny energi den veckan. Om du helt saknar mål kan du öva fritt och köra testlopp.',
+    answer: 'Du behåller dina framsteg och kan använda sparad energi. När tränaren väljer Vila / ledigt pausas energin från pass. Du kan fortfarande få dagsenergi och veckobonusar. Om du helt saknar mål kan du öva fritt och köra testlopp.',
   },
 ]
 

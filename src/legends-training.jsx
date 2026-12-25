@@ -1,6 +1,7 @@
+import { defaultEnergyRules,energySources,weeklySources } from '../shared/legends-energy.js'
 import { gamePortrait } from './legends-illustration.jsx'
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { stations, exercises, level, roundRules, scoreMoves, shotPoints, trainingAction } from '../shared/legends-training.js'
+import { stations, exercises, level, roundLimits, roundRules, scoreMoves, shotPoints, trainingAction } from '../shared/legends-training.js'
 import { product, families, stationGainz, kitTier, equipmentName } from '../shared/legends-shop.js'
 import { Academy, AcademyPlay, AcademyResult } from './legends-academy.jsx'
 import Shop, { LoadoutButton } from './legends-shop.jsx'
@@ -8,16 +9,16 @@ import { trainingArtist } from './legends-graphics/index.js'
 import { gameXp } from './legends-graphics/development.js'
 import { Sprite, face } from './legends-wardrobe.jsx'
 import { wearProduct } from '../shared/legends-outfit.js'
-import { demoGainz, demoPoints, demoWeek, readDemoTraining } from './legends-demo.js'
+import { demoEnergy, demoGainz, demoPoints, demoWeek, readDemoTraining } from './legends-demo.js'
 import LegendsFaq from './legends-faq.jsx'
 import './legends-training.css'
 
 import { usePublished } from './legends-studio-context.js'
 
-function DemoCenter(key,shop) {
+function DemoCenter(key,shop,rules) {
   const saved=readDemoTraining(key)
   const week=demoWeek
-  let state=saved?.state||{week:'test',gainz:demoGainz},revision=saved?.revision||0
+  let state=demoEnergy(saved?.state||{week:'test',gainz:demoGainz},rules),revision=saved?.revision||0
   return body=>{
     const {next,...response}=trainingAction({state,revision,week,shop,points:demoPoints},body,Date.now(),String(revision+1))
     if(next){
@@ -154,9 +155,32 @@ function Play({model,mode,tier,extra,onComplete}){
   </div>
 }
 
+function EnergyDetails({center,rules}){
+  const bonus=center.energyBonus
+  if(!bonus)return null
+  if(center.energyUnavailable||bonus.week!==center.week)return <p role="status">Uppdatera träningen för att hämta dina energibonusar.</p>
+  const earned=Object.values(bonus.awards).reduce((sum,n)=>sum+n,0)
+  return <details className="tc-bonuses">
+    <summary>Dagsenergi +{bonus.today} · Veckobonusar +{earned}</summary>
+    <p>Du fick {bonus.welcome} i startenergi. Dagsenergin sparas även när du inte spelar. Med dagens inställningar får du {rules.daily} energi i morgon.</p>
+    <p>Du kan få varje bonus en gång per vecka. En ny vecka börjar på måndag.</p>
+    {weeklySources.map(id=>{
+      const paid=bonus.awards[id]
+      const amount=paid??rules[id]
+      return <div key={id} data-paid={paid>0}>
+        <strong>{energySources[id].label}</strong>
+        <b>{!amount?'Avstängd':paid?'✓ +'+paid:'+'+amount}</b>
+        <small>{paid>0?'Tillagd i din energi':energySources[id].hint}</small>
+      </div>
+    })}
+    <p>Använd 5 energi för att få 5 Gainz och 3 XP. Du väljer själv när du vill spela.</p>
+  </details>
+}
+
 export default function TrainingCenter({player,playingModel=player.model,showProgress,save,demoKey,back,start,guard,onRevoked,initialShop,initialAcademy,initialDrill,onProgress,openStudio}){
   const publishedShop=usePublished('shop')
-  const [demo]=useState(()=>save?null:DemoCenter(demoKey&&demoKey+'-training',publishedShop))
+  const energyRules=usePublished('energy')?.value||defaultEnergyRules
+  const [demo]=useState(()=>save?null:DemoCenter(demoKey&&demoKey+'-training',publishedShop,energyRules))
   const [center,setCenter]=useState(null), [limit,setLimit]=useState(initialAcademy||initialDrill?0:100)
   const [academy,setAcademy]=useState(initialAcademy)
   const [area,setArea]=useState(null), [mode,setMode]=useState(initialDrill||(initialAcademy?'launch':null))
@@ -207,7 +231,7 @@ export default function TrainingCenter({player,playingModel=player.model,showPro
   useEffect(()=>{load()},[])
   function choose(s,m=s.modes[0]){
     if(pending)return
-    setShop(null);setFromHome(false);setArea(s);setMode(m);setLimit(100)
+    setShop(null);setFromHome(false);setArea(s);setMode(m);setLimit(center.energyBonus&&!center.earned?25:100)
   }
   function leave(){
     if(!guard.current())return
@@ -253,13 +277,15 @@ export default function TrainingCenter({player,playingModel=player.model,showPro
       </div>
       <div className="tc-budget">
         <div><b>ϟ {center.energy} energi kvar</b><span>Välj fritt mellan alla övningar</span></div>
-        <div><strong>+{center.earned} i veckan · {center.reserve} sparade</strong>
+        <div><strong>+{center.earned} från pass · {center.reserve} sparade</strong>
           <Meter value={center.earned}/></div>
         <p>{center.areas.swim.rest?'Vila / ledigt. Du kan använda det du har sparat.':
-          Object.values(center.areas).some(s=>s.legacy)?'Du har kvar energin från tidigare regler. Från nästa vecka kan du få upp till 100 energi totalt.':
+          Object.values(center.areas).some(s=>s.legacy)?'Du har kvar energin från tidigare regler. Från nästa vecka kan du få upp till 100 energi från pass.':
           Object.values(center.areas).some(s=>s.target)?'Dina veckomål väger lika. När du nått alla har du tjänat 100 energi.':
+          center.energy?'Du kan använda din energi och få XP även utan veckomål. Välj en övning här nedanför.':
           'Du har inga veckomål just nu. Du kan alltid öva fritt och köra testlopp.'}</p>
       </div>
+      <EnergyDetails center={center} rules={center.energyRules||energyRules}/>
       <div className="tc-areas">{stations.map(s=>
         <StationCard key={s.id} area={s} center={center} playingModel={playingModel} onChoose={()=>choose(s)}/>)}</div>
       <button type="button" className="gear-open sa-enter" disabled={pending}
@@ -287,7 +313,7 @@ export default function TrainingCenter({player,playingModel=player.model,showPro
           {record>0&&<div>Rekord · {record} / {rules.count*100}</div>}
         </div>
         {center.energy>0&&<div className="tc-options tc-spend" role="group" aria-label="Energi per omgång">
-          {[0,...(center.energy>25?[25]:[]),100].map(n=>
+          {roundLimits(center.energy).map(n=>
             <button type="button" key={n} disabled={pending} onClick={()=>setLimit(n)}
               aria-pressed={reward===Math.min(n,center.energy)}>{n?Math.min(n,center.energy)+' energi':'Öva fritt'}</button>)}
         </div>}
