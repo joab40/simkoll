@@ -200,7 +200,7 @@
 .sc-game .sc-top button:not(.sl-race-button), .sc-game .sc-nav button:not(.sl-race-button) { background: linear-gradient(140deg,#123f68f2,#031b36f7); border: 1px solid #50b8e4; }
 .sc-dashboard { display: grid; gap: 14px; }
 .sc-game .sc-dashboard .sc-quiet:not(.sl-race-button) { background: #011631e8; border-radius: 20px; padding: 7px 16px; color: white; }
-.sc-pack, .sc-mission { gap: 18px; }
+.sc-mission { gap: 18px; }
 .sc-meter { height: 8px; }
 .sc-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .sc-nav button:not(.sl-race-button) { min-height: 64px; }

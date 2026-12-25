@@ -15,6 +15,7 @@ import LegendsRelay, { clearOldRelayProgress } from './legends-relay.jsx'
 import { favoriteBonus, medleyPracticeBonus, relayTime } from './legends-relay.js'
 import './legends-career.css'
 import MyProgress, { useCareerProgress } from './legends-progress.jsx'
+import { Journey } from './legends-journey.jsx'
 import HomeOverview from './legends-home.jsx'
 import { refreshMs, screens } from '../shared/legends-monitor.js'
 import { usePublished } from './legends-studio-context.js'
@@ -284,7 +285,7 @@ function Creator({ step, locked, savedClass, team, draft, setDraft, bag, onView,
       <PoolTools model={model} change={apply}/></details>} shopLink={shopLink}/>
   if (step === steps.length - 1) return <FavoritePicker savedClass={savedClass} locked={locked} model={model} change={change} />
   return <>
-    <p>Vilken typ av simmare är du?</p>
+    <p>Vilken typ av simmare gillar du att vara? Det är din träning som avgör vilka lopp du blir bäst på.</p>
     <div className="sc-profiles" role="group" aria-label="Simprofil">
       {profiles.map(([name,desc,icon],i) => <button type="button" key={name} aria-pressed={model.style === i}
         onClick={() => change({...model,style:i})}>
@@ -318,11 +319,12 @@ function TourLinks({data,go}){
 
 function HomeMenu({ player, go, edit, progress, headline }) {
   const { model, nickname, firstStart, firstRelay } = player
-  const completed = Number(firstStart) + Number(firstRelay)
+  const completed = Number(!!firstStart) + Number(!!firstRelay)
   const [style,,symbol] = profiles[model.style]
   return <div className="sc-home">
     <Athlete model={model} name={nickname} development={progress.display}>
       <span><SymbolIcon name={symbol} /> {style}</span>
+      {progress.now&&!style.startsWith(progress.now.profile.label)&&<small>Träningsprofil · {progress.now.profile.label}</small>}
       {model.raceClass?<small>{classLabel(model.raceClass)}</small>:<button type="button" className="sc-favorite" onClick={()=>edit(false,steps.length-1)}>Välj tävlingsklass →</button>}
       {model.favoriteStroke ? <span className="sc-favorite"><i aria-hidden="true">★</i>{strokeName(model.favoriteStroke)}</span> :
         <button type="button" className="sc-favorite" onClick={() => edit(false, steps.length - 1)}>
@@ -375,6 +377,7 @@ function HomeMenu({ player, go, edit, progress, headline }) {
             <SymbolIcon name={icon} />{label}
           </button>)}
       </div>
+      <button type="button" className="sc-quiet" onClick={()=>go('welcome')}>Så spelar du Swim Legends →</button>
       <button type="button" className="sc-quiet" onClick={() => edit(false)}><SymbolIcon name="edit" /> Ändra min simmare</button>
     </div>
   </div>
@@ -616,17 +619,7 @@ export default function LegendsCareer({ accountId, initialDay, initialMeet, init
           </div>
         </form>
       </div>}
-      {screen === 'welcome' && <div className="sc-home">
-        <Athlete model={model} name={player.nickname}><span>{profiles[model.style][0]} · {strokeName(model.favoriteStroke)}</span></Athlete>
-        <div className="sc-panel sc-pack">
-          <div className="sc-caption">{demo ? 'Din testfigur är klar' : 'Sparad på ditt konto ✓'}</div>
-          <h2>Välkommen, {player.nickname}!</h2>
-          <p>Din simväska är packad. Du kan byta utrustning och stil när du vill.</p>
-          <div className="sc-tools">{[[wearsJammers(model)?2:1,'Badkläder'],[5,'Glasögon'],[16,'Platta']].map(([index,name]) =>
-            <div key={index}><Item index={index} />{name}</div>)}<div><Cap id={model.cap || 1}/>Mössa</div></div>
-          <button className="sc-primary" type="button" onClick={() => go('home')}>Till simhallen <span>→</span></button>
-        </div>
-      </div>}
+      {screen==='welcome'&&<Journey {...{player,progress,go,trainingRules}} Icon={SymbolIcon}/>}
       {screen === 'home' && <>
         <div className="sc-top">
           <b>SWIM <em>LEGENDS</em></b>

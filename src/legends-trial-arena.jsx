@@ -5,7 +5,8 @@ import { laneTrack, metersAt, referenceTime, referenceDistance, poolX } from './
 import { recordLine } from './legends-arena/records.js'
 import { buildScene } from './legends-arena/scene.js'
 import { mountViewport } from './legends-arena/viewport.js'
-import { phaseAt, lengthAt, raceFromHeat } from './legends-arena/race.js'
+import { strategies } from '../shared/legends-pacing.js'
+import { phaseAt, lengthAt, loadAt, raceFromHeat } from './legends-arena/race.js'
 import { trialRace, trialHeat } from './legends-arena/trial.js'
 import { eventLabel, kmTime } from '../shared/legends-km-engine.js'
 import { hundredths } from '../shared/legends-trial-analysis.js'
@@ -117,6 +118,7 @@ export default function TrialArena({attempt,person,complete,leave,target}){
   const notice=game.moves[0]!=null&&time<me.reaction?'Frånskjut':feedback?.until>time?feedback.text:missed?previous?'Missad vändning':'Sen start':null
   const label=time>=me.finish?'I mål':cue.ready?cue.word:notice??(time<0?time< -3?'På era platser':'Klara · '+Math.ceil(-time):
     cue.index>0?'Vänd om '+(-cue.offset/1000).toFixed(1).replace('.',',')+' s':phaseAt(me,time))
+  const fatigue=me.effort&&Math.round(loadAt(me,time)*100)
   const lengths=lengthAt(me,time)
   const mark=time>=me.finish?me.marks.length:lengths
   const track=useMemo(()=>pace&&laneTrack(me),[pace,me,me.times])
@@ -147,6 +149,11 @@ export default function TrialArena({attempt,person,complete,leave,target}){
     <div className="pb-between pb-line"><span>4 · {me.name}</span>
       {attempt.tour?<span>Final · 4 simmare</span>:attempt.ghost?<span>5 · Mitt PB · {kmTime(attempt.ghost.total)}</span>:<span>Första tiden i grenen</span>}
     </div>
+    {me.effort&&race.distance>=100&&<div className="pb-strain">
+      <strong>{strategies[me.effort.plan].label}</strong>
+      <span><i style={{transform:'scaleX('+fatigue/100+')'}}/></span>
+      <b>Trötthet {fatigue} %</b>
+    </div>}
     {(pace||(!simple&&attempt.ghost))&&<div className="pb-actions pb-guides">
       {pace&&<button type="button" className="pb-line-toggle" aria-pressed={guide} onClick={()=>setGuide(!guide)}>
         <i style={{background:pace.color}}/>{pace.label} · {kmTime(pace.total)} · {pace.track?'Mellantider':'Snittfart'}

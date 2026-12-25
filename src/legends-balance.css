@@ -19,7 +19,7 @@
 .bal-studio :is(h2,h3,p) { margin:0; color:inherit; }
 .bal-studio h3 { font:800 clamp(19px,2.1cqw,24px)/1.2 Manrope,sans-serif; letter-spacing:-.04em; }
 .bal-studio p { font-size:14px; color:var(--soft); line-height:1.55; }
-.bal-studio button {
+.bal-studio button:not(:where(.arena3d *)) {
   font:inherit;
   font-weight:700;
   line-height:1.3;
@@ -31,8 +31,8 @@
   min-width:0;
   cursor:pointer;
 }
-.bal-studio button:not(:disabled):hover { background:#173e62; border-color:#589ace; }
-.bal-studio button[aria-pressed=true] {
+.bal-studio button:not(:disabled,:where(.arena3d *)):hover { background:#173e62; border-color:#589ace; }
+.bal-studio button[aria-pressed=true]:not(:where(.arena3d *)) {
   border-color:var(--ice);
   background:linear-gradient(145deg,#124971,#0b304f);
   box-shadow:inset 0 0 14px #2cefff0d;
@@ -92,7 +92,7 @@
 .bal-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:13px 10px; margin-top:17px; }
 .bal-wide { grid-column:1/-1; }
 .bal-studio label { display:grid; align-content:end; gap:6px; font-size:13px; font-weight:600; color:#cfdfec; min-width:0; }
-.bal-studio :is(input[type=number],select) {
+.bal-studio :is(input[type=number],select):not(:where(.arena3d *)) {
   display:block;
   min-width:0;
   width:100%;
@@ -107,7 +107,7 @@
 .bal-studio .bal-check { display:flex; align-items:center; gap:9px; margin-top:15px; cursor:pointer; font-size:14px; color:#f1f7ff; }
 .bal-studio input:is([type=checkbox],[type=range]) { accent-color:var(--ice); margin:0; padding:0; cursor:pointer; }
 .bal-studio input[type=checkbox] { width:18px; height:18px; flex:none; }
-.bal-studio input[type=range] { width:100%; min-width:0; height:30px; }
+.bal-studio input[type=range]:not(:where(.arena3d *)) { width:100%; min-width:0; height:30px; }
 .bal-panel details { border-top:1px solid var(--line); margin-top:18px; padding-top:14px; }
 .bal-panel summary { font-size:14px; font-weight:700; color:var(--ice); cursor:pointer; }
 .bal-panel summary span { color:var(--soft); font-weight:500; float:right; }
@@ -237,7 +237,7 @@
   .bal-total b { margin:0; font-size:14px; }
   .bal-buys > div { font-size:14px; gap:5px; }
   .bal-buys .gear-art { width:32px; }
-  .bal-studio :is(input[type=number],select) { font-size:16px; }
+  .bal-studio :is(input[type=number],select):not(:where(.arena3d *)) { font-size:16px; }
 }
 @container balance (max-width:480px) {
   .bal-layout { padding:7px; gap:8px; }

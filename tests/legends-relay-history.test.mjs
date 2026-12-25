@@ -128,7 +128,7 @@ test('replays reject changed or hidden members, never call the simulator, and lo
   assert.deepEqual(exampleKm()({action:'km-history'}).goals,{})
 })
 
-test('SQL 190 is repeatable, service only and unique per group, lineup and event',{skip:!process.env.SIMKOLL_PGLITE_MODULE},async t=>{
+test('SQL 190 and 201 preserve relay goals, service access and uniqueness per group, lineup and event',{skip:!process.env.SIMKOLL_PGLITE_MODULE},async t=>{
   const {PGlite}=await import(process.env.SIMKOLL_PGLITE_MODULE)
   const db=new PGlite()
   t.after(()=>db.close())
@@ -136,6 +136,11 @@ test('SQL 190 is repeatable, service only and unique per group, lineup and event
   const sql=await readFile(new URL('../supabase/migrations/190_swim_legends_relay_goals.sql',import.meta.url),'utf8')
   await db.exec(sql)
   await db.exec(sql)
+  const extend=await readFile(new URL('../supabase/migrations/201_swim_legends_relay_200.sql',import.meta.url),'utf8')
+  await db.exec("insert into swim_legends_relay_goals(group_ids,members,discipline,revision) values ('{demo}',array[gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),gen_random_uuid()],'km-25-100-medley',7)")
+  await db.exec(extend)
+  await db.exec(extend)
+  assert.equal((await db.query('select revision from swim_legends_relay_goals')).rows[0].revision,7)
   for(const role of ['anon','authenticated']){
     await db.exec('set role '+role)
     await assert.rejects(db.exec('select * from swim_legends_relay_goals'),/permission denied/)
@@ -153,5 +158,7 @@ test('SQL 190 is repeatable, service only and unique per group, lineup and event
   await assert.rejects(save('week-25-25-medley'),/duplicate key/)
   await save('week-25-25-medley',[...members].reverse())
   await assert.rejects(save('km-50-25-medley'),/check constraint/)
+  await assert.rejects(save('km-25-200-medley'),/check constraint/)
+  await assert.rejects(save('week-25-200-freestyle'),/check constraint/)
   await assert.rejects(save('week-25-25-medley',members.slice(0,3)),/check constraint/)
 })

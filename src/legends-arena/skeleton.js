@@ -161,6 +161,13 @@ function arm(m,side,shoulder,toWorld,local){
     }else if(m.stroke==='breaststroke'){
       if(stroke.z>0)stroke.z*=s.sweep/100
     }else if(m.stroke==='butterfly')stroke.y*=1+recovery*(s.recovery/100-1)
+    // Flex the elbow into an earlier catch, keeping both bone lengths
+    // and the reach to the wall independent of fatigue.
+    if(i===3&&m.effort&&stroke.x>0){
+      const flex=m.effort*stroke.x*ramp(remaining,.6,1.35)
+      stroke.y-=.36*flex
+      stroke.z+=.24*flex
+    }
     stroke.z+=Math.cos(2*pi*u)**4*Math.max(0,stroke.x)*Math.sin(s.entry*pi/180)
     stroke.normalize()
     const line=reach.clone()

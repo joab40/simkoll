@@ -12,9 +12,7 @@ export const recordLevels = {
 export const levels=Object.keys(recordLevels)
 export const classes=['Dam','Herr']
 export const recordId=(code,category,level)=>[code,category,level].join('|')
-export const recordEvents=Object.fromEntries([25,50].flatMap(pool=>[
-  ...eventChoices(pool),{relay:true,distance:200,stroke:'freestyle'},
-].map(event=>{
+export const recordEvents=Object.fromEntries([25,50].flatMap(pool=>eventChoices(pool).map(event=>{
   const code=pool+'-'+eventCode(event)
   return [code,{...event,code,pool,meters:event.distance*(event.relay?4:1),label:eventLabel(event)}]
 })))

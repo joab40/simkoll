@@ -52,7 +52,7 @@ test('three takeovers exclude start reaction and preserve the original split clo
       assert.deepEqual(team,before)
     }
   }
-  assert.equal(formats,10)
+  assert.equal(formats,12) // includes 4 × 200 m freestyle on both courses
 })
 
 test('comparison synchronizes wall contact without aligning different release times',()=>{

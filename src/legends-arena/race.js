@@ -1,3 +1,4 @@
+import { fatigueAt } from '../../shared/legends-pacing.js'
 import { characterTraits } from '../legends-graphics/identity.js'
 import { breastClock, breastKickTime, breakoutTime, crawlBreath, pulloutTime, standardTechnique, strokeClock, strokeProfile, surfaceBreath, surfaceTempo } from './technique.js'
 import { swimRace, eventLabel, eventCode, lengthsFor } from '../../shared/legends-km-engine.js'
@@ -43,7 +44,7 @@ function relayLane(row,team,pool,count,strokes){
     // The shared KM playback supplies the visible athlete for each length.
     const {model,nickname,build,growth}=row.swimmers[first]
     const splits=times.slice(first,end)
-    const leg=swimmer({model,name:nickname,build,growth,lane,times:splits,
+    const leg=swimmer({model,effort:row.efforts?.[i],name:nickname,build,growth,lane,times:splits,
       total:splits.reduce((sum,t)=>sum+t,0),reactions:[reaction]},pool,count,strokes.slice(first,end))
     return {...leg,number:i+1,start:entry.marks[first-1]??0,exchange:i>0,fromFar:first%2===1}
   })
@@ -101,7 +102,7 @@ export function raceFromHeat({lanes,event,pool,laneCount,round,partial,technique
       return team
     }
     const {model,nickname,build,growth}=row.swimmers[0]
-    return swimmer({model,name:nickname,build,growth,techniques:row.techniques??techniques,best:row.best,ghost:row.ghost,lane:row.lane,times:row.times,
+    return swimmer({model,effort:row.efforts?.[0],name:nickname,build,growth,techniques:row.techniques??techniques,best:row.best,ghost:row.ghost,lane:row.lane,times:row.times,
       total:row.total,reactions:row.reactions},pool,laneCount,strokes)
   }).sort((a,b)=>a.lane-b.lane)
   const race=raceField(swimmers,event,pool,laneCount,round,partial)
@@ -210,13 +211,17 @@ export function phaseAt(p,t){
 
 // Invert the same lane track as motion(). Visual timing is derived from
 // the recorded split. Changing a movement never retimes the race.
+export function loadAt(p,t){
+  return fatigueAt(p.effort,t/p.finish)
+}
 export function sectionPlan(p,i,settings){
   const stroke=p.strokes[i]
   const s=settings??{...standardTechnique,...(p.technique??p.techniques?.[stroke])}
   const start=i?p.marks[i-1]:p.reaction-(p.exchange?footRelease:0)
   const open=i>0&&!tumble(p.strokes[i-1],stroke)
   const touch=i===p.marks.length-1||!tumble(stroke,p.strokes[i+1])
-  const from=i?open?6.24:7.27:7.62
+  const strain=loadAt(p,start)
+  const from=i?(open?6.24:7.27)-.63*strain:7.62
   const out=touch?.52:1.15
   const into=p.pool-(touch?2.15:1.95)
   const secondsPerMeter=(p.marks[i]-start-out-2.8)/(into-from)
@@ -226,12 +231,12 @@ export function sectionPlan(p,i,settings){
   const pull=breast?pulloutTime(i,s):0
   // Target the crown of the head, not the centre of the pelvis.
   const origin=p.legacyMotion?breakoutTime(p.avatar,i):breast?pull+2.12+s.glide:
-    Math.min(at(13.45),Math.max(2.8,at(s.breakout-.82*p.size)+s.glide))
+    Math.min(at(13.45),Math.max(2.8,at(s.breakout-.82*p.size-.9*strain)+s.glide))
   const span=origin-release
   const beats=breast?1:Math.min(Math.floor(span*2.6),s.beats||Math.max(1,Math.round(span*s.kick)))
   const hz=breast?0:Math.max(beats/span,s.kick)
   const kickoff=breast?breastKickTime(i,s):origin-beats/hz
-  return {start,origin,beats,hz,kickoff,pull,from,into,out,
+  return {start,origin,beats,hz,kickoff,pull,from,into,out,strain,
     inFive:start+at(p.pool-5),outFifteen:start+at(15)}
 }
 
@@ -299,7 +304,7 @@ export function motion(p,t){
     if(openTurn){
       ;[distance,y,pitch]=track(since,[[0,1.303,-.125,Math.PI-.065],[.2,.96,-.27,2.42],
         [.43,.64,-.43,1.32],[.66,.68,-.54,.21],[1.01,1.71,-.68,.04],
-        [1.6,3.58,-.61,.14],[2.8,from,-.135,.064]])
+        [1.6,3.58-.24*plan.strain,-.61,.14],[2.8,from,-.135,.064]])
       fold=ramp(pivot,.035,.43)*(1-ramp(pivot,.61,.92))
       pitch+=(pivot-since)*-3.1
       const startRoll=back(p.strokes[i-1])?0:-Math.PI
@@ -307,7 +312,8 @@ export function motion(p,t){
     }else{
       ;[distance,y,pitch]=track(since,[
         [0,.555,-.48,0],[.22,.94,-.57,.14],[.5,1.86,-.71,.15],
-        [1.2,3.87,-.78,.07],[1.8,5.26,-.61,.14],[2.5,6.7,-.25,.16],[2.8,from,-.135,.064],
+        [1.2,3.87-.13*plan.strain,-.78,.07],[1.8,5.26-.32*plan.strain,-.61,.14],
+        [2.5,6.7-.56*plan.strain,-.25,.16],[2.8,from,-.135,.064],
       ])
       fold=1-ramp(since,0,.235)
       roll=mix(-Math.PI,roll,ramp(since,.1,1.02))
@@ -348,7 +354,12 @@ export function motion(p,t){
   const legacy=!!p.legacyMotion
   const crawl=stroke==='freestyle'&&!legacy
   const profile=legacy?null:strokeProfile(stroke,p.strokeMeters??p.pool*p.strokes.length)
-  const tempo=legacy?p.tempo*({breaststroke:.69,butterfly:.82,backstroke:.9}[stroke]||1):surfaceTempo(p.tempo,profile,settings)
+  // Hold cadence within each length. This keeps the final reach and clock
+  // continuous when the athlete changes breathing rhythm after a wall.
+  const fatigue=loadAt(p,t)
+  const finishDrive=p.effort?.plan==='finish'?ramp(i/p.marks.length,.52,.86):0
+  const tempo=legacy?p.tempo*({breaststroke:.69,butterfly:.82,backstroke:.9}[stroke]||1):
+    surfaceTempo(p.tempo,profile,settings)*(1-.064*plan.strain+.068*finishDrive)
   const breast=stroke==='breaststroke'&&!legacy
   const fly=stroke==='butterfly'&&!legacy
   const glide=legacy?0:settings.glide
@@ -387,7 +398,8 @@ export function motion(p,t){
   const kickClock=breast?breastClock(legCycles,profile,settings):legCycles
   const clock=breast?breastClock(cycles,profile,settings):
     mix(strokeClock(cycles,profile,settings),cycles,charge)+extra
-  const air=crawl?crawlBreath(clock,settings,profile.interval):null
+  const interval=plan.strain>.36?2:profile?.interval
+  const air=crawl?crawlBreath(clock,settings,interval):null
   const breathingRoom=finishCrawl?ramp(gap,5,5.65):1
   const breath=swim*(back(stroke)?0:crawl?air.amount*breathingRoom:together?surfaceBreath(stroke,clock,tempo,settings):stroke==='freestyle'?ramp(Math.cos((clock-.596)*Math.PI),.56,.98):
     ramp(Math.cos((clock-.4-settings.breathAt*tempo)*2*Math.PI),-.23,.94))
@@ -429,6 +441,13 @@ export function motion(p,t){
     pitch-=.062*swim
     y+=.037*swim
   }
+  const effort=swim*fatigue*(1-.55*charge)
+  // Rotate around the upper chest so hips and feet settle lower while
+  // the breathing side of the face still clears the surface.
+  y-=.035*effort
+  pitch+=.063*effort
+  settings.legs*=1-.19*effort
+  settings.lift*=1-.095*effort
   const pullout=breast?since-plan.pull:undefined
   const singleKick=breast?since-plan.kickoff:undefined
   // Wait for the feet to leave the wall, including the longer open turn.
@@ -445,7 +464,7 @@ export function motion(p,t){
   }
   // Keep the deep tuck separate from foot contact and wall extension.
   const curl=legacy?0:ramp(somersault,-.79,-.49)*(1-ramp(somersault,-.35,-.14))*settings.tuck/100
-  return {settings,pivot,origin,singleKick,insweep,exchange:p.exchange,x:returning?p.pool-distance:distance,y,z:p.z,pitch,roll,set,fold,launch,flip,done,
+  return {fatigue,effort,settings,pivot,origin,singleKick,insweep,exchange:p.exchange,x:returning?p.pool-distance:distance,y,z:p.z,pitch,roll,set,fold,launch,flip,done,
     returning,swim,breath,clock,steadyClock,kickClock,profile,charge,finishCycles,tempo,dolphin,pulse,
     lateral,crawlRoll,backRoll,rollingIn,arch,curl,pullout,legacy,mirror,dir,stroke,backStart,wall,until,since,
     distance,gap,openTurn,touch,index:i,previous:p.strokes[i-1]}

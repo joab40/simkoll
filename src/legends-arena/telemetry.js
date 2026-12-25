@@ -1,4 +1,4 @@
-import { laneTime, legAt, sectionPlan } from './race.js'
+import { laneTime, legAt, loadAt, sectionPlan } from './race.js'
 
 // Use the same free-swimming track as the animation. At a wall we measure
 // the touch, not the pelvis (which turns before ever reaching the wall).
@@ -62,7 +62,8 @@ export function telemetry(race,tracks,time){
     const speed=done||!elapsed?0:(d-metersAt(track,t-.8))/Math.min(elapsed,.8)
     // An illustrative game value only. No health data or player attributes.
     const pulse=elapsed&&!done?Math.round(108+74*(1-Math.exp(-elapsed/19))+Math.min(7,speed*2)):null
-    return {track,p,leg,d,t,done,speed,pulse}
+    const fatigue=leg.effort?Math.round(100*loadAt(leg,t-leg.start)):null
+    return {track,p,leg,d,t,done,speed,pulse,fatigue}
   })
   // Two swimmers can share a wall position during the turn. Keep the
   // earlier touch ahead until one moves, using lane number only for ties.

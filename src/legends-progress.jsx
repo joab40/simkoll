@@ -1,7 +1,8 @@
+import { CareerPath } from './legends-journey.jsx'
 import { usePublished } from './legends-studio-context.js'
 import { defaultEnergyRules } from '../shared/legends-energy.js'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
-import { careerProgress, disciplines, ranks, skills, trainingXp, xpPerLevel } from './legends-graphics/development.js'
+import { careerProgress, disciplines, skills, trainingXp, xpPerLevel } from './legends-graphics/development.js'
 import { useComparisonClock, useComparisonFigure } from './legends-comparison.js'
 import { demoDevelopment, readDemoTraining } from './legends-demo.js'
 import { exercises, homeBalances } from '../shared/legends-training.js'
@@ -223,6 +224,7 @@ export default function MyProgress({player,progress,back,train,demo,goals}){
           <Compare {...{player,show,now,previous,period,toggle}}/>
           <Skills {...{now,previous,period}}/>
         </div>
+        <CareerPath now={now} train={train}/>
         <Training {...{now,previous,period,areas:data.areas,train}}/>
         <details className="lp-info">
           <summary>Så fungerar min utveckling</summary>
@@ -231,7 +233,7 @@ export default function MyProgress({player,progress,back,train,demo,goals}){
           <p>Jämförelsen använder din nuvarande avatar och utrustning. Vi räknar från måndagen i den valda veckan. En period blir valbar när det finns historik. Äldre Gainz utan datum ingår i totalsumman.</p>
           <p>En pil ↗ visar att du närmar dig nästa poäng. Öppna Gainz från spelet för att se vilka övningar du gjort. Upphopp ger till exempel explosivitet medan bålbalans förbättrar vattenläget.</p>
           <p>Utseendet är en speleffekt. Du kan stänga av den på den här enheten och behålla all utveckling. Byter du grundfigur följer din karriär med.</p>
-          <ol>{ranks.map(([level,title])=><li key={level} data-earned={level<=now.level}>{level<=now.level?'✓ ':''}{title} · nivå {level}</li>)}</ol>
+          <p>Träningsprofilen följer vad du övar på. Valet i Avatarstudion beskriver vad du gillar. Alla tävlingsklasser har samma förutsättningar.</p>
         </details>
       </>}
     </div>

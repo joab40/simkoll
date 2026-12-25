@@ -8,6 +8,7 @@ import GearArt from './legends-shop-art.jsx'
 import {
   seasonWeeks, profiles, defaultPlan, liveRules, beforeSharedRules, previousRules, simulateSeason, exerciseFor, purchaseGap,
 } from './legends-balance.js'
+import CareerLab from './legends-career-lab.jsx'
 import './legends-balance.css'
 
 const initial = {profile:profiles[2], plan:defaultPlan, rules:beforeSharedRules, week:seasonWeeks, metric:'level'}
@@ -311,7 +312,8 @@ function SpecialBalance(){
 
 export default function BalanceStudio({draft,onChange}){
   const results = useRef(null)
-  const [special,showSpecial]=useState(false)
+  const [tab,setTab]=useState('career')
+  const special=tab==='special',career=tab==='career'
   const [opened,open]=useState(false)
   const state = draft || initial
   const {profile,plan,rules,week,metric} = state
@@ -330,18 +332,20 @@ export default function BalanceStudio({draft,onChange}){
   }
   return <div className="bal-studio">
     <div className="bal-banner">
-      <div className="bal-intro"><span>Swim Legends · {special?'Träningsregler':seasonWeeks+' veckor'}</span>
-        <h2>Balansstudion</h2>
-        <p>{special?'Prova hur energin räcker och hur snabbt ett simsätt utvecklas. Publicera när klubben är redo.':'Jämför dagens spel med egna regler. Säsongstestet använder fiktiva spelare och påverkar inga spelkonton.'}</p>
+      <div className="bal-intro"><span>Swim Legends · {career?'Simmarkarriär':special?'Träningsregler':seasonWeeks+' veckor'}</span>
+        <h2>Balansstudion 3.0</h2>
+        <p>{career?'Två simmare får samma träningsmängd. Byt gren och se hur fart och uthållighet påverkar deras tider över flera säsonger.':special?'Prova hur energin räcker och hur snabbt ett simsätt utvecklas. Publicera när klubben är redo.':'Jämför dagens spel med egna regler. Säsongstestet använder fiktiva spelare och påverkar inga spelkonton.'}</p>
       </div>
-      {!special&&<Headline kit={kit} runs={runs}/>}
+      {tab==='season'&&<Headline kit={kit} runs={runs}/>}
     </div>
     <div className="bal-tabs" role="group" aria-label="Välj balansverktyg">
-      <button type="button" aria-pressed={!special} onClick={()=>showSpecial(false)}>Säsongstest</button>
-      <button type="button" aria-pressed={special} onClick={()=>{open(true);showSpecial(true)}}>Specialträning</button>
+      <button type="button" aria-pressed={career} onClick={()=>setTab('career')}>Karriär</button>
+      <button type="button" aria-pressed={tab==='season'} onClick={()=>setTab('season')}>Säsongstest</button>
+      <button type="button" aria-pressed={special} onClick={()=>{open(true);setTab('special')}}>Specialträning</button>
     </div>
     {opened&&<div hidden={!special}><SpecialBalance/></div>}
-    {!special&&<>
+    {career&&<CareerLab settings={state.career} onChange={career=>change({career})}/>}
+    {tab==='season'&&<>
     <div className="bal-layout">
       <div className="bal-stack">
         <Player profile={profile} plan={plan} onProfile={onProfile} onPlan={delta=>change({plan:{...plan,...delta}})}/>
@@ -355,7 +359,7 @@ export default function BalanceStudio({draft,onChange}){
     </div>
     <div className="bal-foot">
       Säsongstestet finns kvar så länge du har Swim Legends öppet.
-      <button type="button" onClick={()=>onChange(null)}>↺ Återställ säsongstest</button>
+      <button type="button" onClick={()=>onChange(state.career?{...initial,career:state.career}:null)}>↺ Återställ säsongstest</button>
     </div>
     </>}
   </div>

@@ -96,7 +96,7 @@ export function startTerms(state,meetId,event,today,config){
 // only use actual stored results, never invent reaction or wall times.
 export function logSwim(row){
   const {times,reactions,moves,date,techniqueRevision,award,ghost,total}=row
-  return {times,reactions,moves,date,total,coins:award.coins,pb:!ghost||total<ghost.total,
+  return {times,reactions,moves,date,total,...(row.efforts&&{efforts:row.efforts}),coins:award.coins,pb:!ghost||total<ghost.total,
     ...(techniqueRevision&&{techniqueRevision})}
 }
 export function tourLog(state){

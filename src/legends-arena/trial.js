@@ -4,7 +4,7 @@ import { raceFromHeat } from './race.js'
 import { trialIntro, trialScore } from '../../shared/legends-trials.js'
 
 export function trialHeat(event,pool,person,score,ghost){
-  const lane=({times,total,reactions,techniques},number,swimmer)=>({times,total,reactions,...(techniques&&{techniques}),lane:number,swimmers:[swimmer]})
+  const lane=({times,total,reactions,techniques,efforts},number,swimmer)=>({times,total,reactions,efforts,...(techniques&&{techniques}),lane:number,swimmers:[swimmer]})
   const lanes=[lane(score,4,person)]
   if(ghost)lanes.push({...lane(ghost,5,{...person,nickname:'Mitt PB'}),ghost:true})
   const meet=meetById(score.meetId)

@@ -1,3 +1,4 @@
+import { stages,trainingFocus } from '../../shared/legends-pacing.js'
 import { novaBuild } from './nova/build.js'
 import { weeklyBudget } from '../../shared/legends-training.js'
 
@@ -26,7 +27,7 @@ export const skills={
   start:{label:'Starter',weights:{launch:1,fifteen:.7,jump:.65,rope:.2,squat:.35}},
   technique:{label:'Teknik',weights:{turn:1,glide:.9,distance:.25,fifteen:.35,pullup:.15}},
 }
-export const ranks=[[1,'Rookie'],[10,'Talent'],[25,'Challenger'],[50,'Elite'],[75,'Champion'],[100,'Legend'],[150,'Swim Legends Icon']]
+export const ranks=stages
 export const xpPerLevel=250
 export const trainingXp=energy=>energy*.4
 export const gameXp=gainz=>gainz*.6
@@ -75,7 +76,7 @@ export function careerProgress({real={},played={},special,gearBonus=0,goalXp=0,s
   const height=grow?1+.13*curve(xp/10600):1
   const breadth=.055*curve((visual.gym+.45*visual.sprint)/3500)-.048*curve(visual.distance/3500)
   const level=1+Math.floor(xp/xpPerLevel)
-  return {build,...(special&&{special}),growth:{height,width:height*(1+breadth)},scores,level,xp,points,goalXp,
+  return {build,profile:trainingFocus(points),...(special&&{special}),growth:{height,width:height*(1+breadth)},scores,level,xp,points,goalXp,
     rank:ranks.findLast(([min])=>level>=min)[1],nextRank:ranks.find(([min])=>level<min),
     gainz:Math.round(game),training:Math.round(training),played}
 }

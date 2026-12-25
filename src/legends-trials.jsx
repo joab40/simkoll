@@ -1,5 +1,6 @@
 import React,{useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react'
 import { usePublished } from './legends-studio-context.js'
+import { strategies } from '../shared/legends-pacing.js'
 import { eventLabel, kmTime } from '../shared/legends-km-engine.js'
 import { strokeName, wearOutfit } from '../shared/legends-player.js'
 import { defaultTour, planTour, setTourGoal, tourDay, tourView } from '../shared/legends-tour-season.js'
@@ -207,6 +208,11 @@ function Score({special,goal,target,result,previous,person,temporary,pool,event,
       </div>}
       {temporary&&<small>Resultatet finns kvar medan spelet är öppet.</small>}
       </div>
+      {result.efforts&&event.distance>=100&&<div className="pb-strategy">
+        <b>{strategies[result.efforts[0].plan].label} · Trötthet i mål {result.efforts[0].load} %</b>
+        <span>Första {pool} m {kmTime(result.times[0])} · Sista {pool} m {kmTime(result.times.at(-1))}</span>
+        <small>Tröttheten gäller bara det här loppet. Din spelenergi är ett separat saldo.</small>
+      </div>}
       {rivals&&<Standings {...{rivals,person,result}}/>}
       <div className="pb-actions">
         <button type="button" onClick={retry}>{tour?'Till tävlingen':target?'Rekordboken':'Nytt testlopp'}</button>
@@ -249,6 +255,7 @@ export default function Trials({special,initial,initialMeet,panel,demoDay,report
   const rules=specialRules(usePublished('special')?.value)
   const energyRules=usePublished('energy')?.value||defaultEnergyRules
   const [paid,setPaid]=useState(false)
+  const [strategy,setStrategy]=useState('even')
   const energy=progress.data?.balances?.energy??0
   const canTrain=strokes.includes(stroke)&&energy>=rules.trial.energy
   const goal=progress.data?.now?.strokeGoals?.[stroke]
@@ -322,7 +329,7 @@ export default function Trials({special,initial,initialMeet,panel,demoDay,report
     target.current=line
     changePool(item.pool)
     chooseEvent(item)
-    ask({action:'trial-start',...(!line&&paid&&canTrain&&{price:rules.trial}),pool:item.pool,stroke:item.stroke,distance:item.distance,avatarRevision:player.revision})
+    ask({action:'trial-start',...(item.distance>=100&&!line&&{plan:strategy}),...(!line&&paid&&canTrain&&{price:rules.trial}),pool:item.pool,stroke:item.stroke,distance:item.distance,avatarRevision:player.revision})
   }
   function leave(){
     if(guard.current()){change(null);fail(null)}
@@ -395,6 +402,13 @@ export default function Trials({special,initial,initialMeet,panel,demoDay,report
             <p>{record.best?'På bana 5 simmar din skugga med dina bästa mellantider. ':''}
               Tryck på grönt vid start{distance>pool?' och vid varje vändning':''}. Din avatar sköter resten.</p>
           </div>
+        </div>}
+        {distance>=100&&<div className="pb-strategy">
+          <div className="pb-between"><strong>Loppstrategi</strong><span>Uthållighet {progress.now?.scores.find(s=>s.id==='endurance')?.value??'–'}/100</span></div>
+          <div role="group" aria-label="Loppstrategi">{Object.entries(strategies).map(([id,s])=>
+            <button type="button" key={id} disabled={busy} aria-pressed={strategy===id}
+              onClick={()=>setStrategy(id)}>{s.label}</button>)}</div>
+          <small>{strategies[strategy].hint}</small>
         </div>}
         {targetGoal&&<strong className="spec-goal">Mitt mål · {kmTime(targetGoal.time)} {record.best?.total<=targetGoal.time?'✓':''}</strong>}
         {strokes.includes(stroke)&&<label className="spec-price">

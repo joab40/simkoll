@@ -3,6 +3,14 @@ export const shopUpgradeExample = 'Du betalar bara mellanskillnaden inom samma s
 export const shopRefundExample = 'När vi införde uppgraderingar fick betaspelare som betalat för mycket rätt till en engångsåterbetalning. Den sker automatiskt när du öppnar spelet. Senare prisändringar ger ingen återbetalning. Du behåller dina köp, nivåpoäng och Gainz. Under hjälpen i Simbutiken ser du hur mycket du har fått tillbaka.'
 export const legendsTrainingFaq = [
   {
+    question: 'Kan jag bli bättre både på sprint och på långdistans?',
+    answer: 'Ja. Starter och explosiv träning hjälper mest på 50 och 100 m. Distanspass bygger uthållighet så att du håller farten på 400 och 1 500 m. Din träningsprofil i Min utveckling följer hur du tränar i Simkoll och i spelet. Du kan ändra inriktning över tid och fortsätta samla XP efter nivå 151, när du blir Legend.',
+  },
+  {
+    question: 'Varför blir min avatar trött under loppet?',
+    answer: 'Längre sträckor och en hård öppning gör att du tappar mer fart mot slutet. I testlopp från 100 m kan du välja hur du fördelar krafterna. Jämför dina mellantider. Tröttheten börjar om vid varje ny start och för varje simmare i en lagkapp. Ditt energisaldo påverkar inte farten.',
+  },
+  {
     question: 'Hur blir jag bättre på 50 m bröstsim?',
     answer: 'Öppna Specialträning, välj bröstsim och sätt ett mål på 50 m i din bassäng. Träna till exempel svaldraget och bensparken. I kortbana har du också en vändning. Varje 100 Gainz höjer nivån i simsättet. Träningen ger störst effekt i början. Prova sedan ett testlopp mot ditt spel-PB.',
   },

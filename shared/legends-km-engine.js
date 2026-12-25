@@ -1,3 +1,4 @@
+import { careerPace,fatigueAt,paceBand,pacingCost,raceEffort,trainingFocus } from './legends-pacing.js'
 import { swimBenefit } from './legends-special.js'
 import { strokeBonus, strokeForLeg } from './legends-splits.js'
 import { strokeName, wearOutfit } from './legends-player.js'
@@ -17,6 +18,7 @@ export function eventChoices(pool){
   for(const stroke of ['freestyle','medley']){
     for(const distance of [25,50,100])if(distance>=pool)events.push({stroke,distance,relay:true})
   }
+  events.push({stroke:'freestyle',distance:200,relay:true})
   return events
 }
 
@@ -38,10 +40,13 @@ export function lengthsFor(event,pool){
 }
 
 // A single skill profile for a player's time trials and club championships.
-export function raceSkills({scores,played,special}){
+export function raceSkills({scores,played,special,points}){
   const skills=Object.fromEntries(scores.map(s=>[s.id,s.value]))
   const turnPractice=100*(1-Math.exp(-(played?.turn||0)/5000))
   skills.turn=Math.round(.5*skills.technique+.5*turnPractice)
+  const {focus,total}=trainingFocus(points)
+  skills.focus=focus
+  skills.work=Math.round(total)
   if(special)skills.special=special
   return skills
 }
@@ -64,18 +69,22 @@ function raceProfile(p,event){
   const w=raceWeights(event.distance)
   const ability=(w.speed*speed+w.power*power+w.endurance*endurance+w.line*(line+technique)/2+w.start*start+w.turn*turn)/100
   const kit=[.003,event.distance<=100 ? .006 : 0,.005,event.distance>=400 ? .006 : 0][p.model.raceSuit]||0
-  return {ability,start,power,turn,line,technique,endurance,kit}
+  const focus=(p.skills?.focus??0)/100
+  return {ability,start,power,turn,line,technique,endurance,kit,focus,work:p.skills?.work||0}
 }
 
 // Each leg starts afresh for relays. A change of stroke in an individual
 // medley is still a turn, not a second start. One pace variation per athlete.
-export function swimRace(event,pool,athletes,random=Math.random){
+export function swimRace(event,pool,athletes,random=Math.random,plan='even'){
   const strokes=lengthsFor(event,pool)
-  const times=[],reactions=[]
+  const times=[],reactions=[],efforts=[]
   const lengths=event.distance/pool
   for(const [leg,p] of athletes.entries()){
     const s=raceProfile(p,event)
     const form=(random()-.5)*.021
+    const effort=raceEffort(event.distance,s.endurance,s.focus,plan)
+    efforts.push(effort)
+    const {blend,fit,preference}=careerPace(s,event.distance)
     // Relay takeovers have their own clock from the incoming touch.
     const reaction=Math.round((leg?32-16*s.start:neutralStart(s.start))+12*(random()-.5))
     reactions.push(reaction)
@@ -86,23 +95,34 @@ export function swimRace(event,pool,athletes,random=Math.random){
       const starts=(p.experience?.[stroke]||0)+(event.stroke==='medley'?p.experience?.medley||0:0)
       const practice=.001*Math.min(10,starts)+swimBenefit(p.skills?.special,stroke,event.distance,pool,i)
       const suit=p.model.raceSuit===2&&stroke!=='breaststroke' ? .001 : s.kit
-      const fatigue=(i+.5)/lengths*Math.min(.24,.018+event.distance/3000)*(1-.8*s.endurance)
-      const rate=1.025-.165*s.ability-specialty-practice-suit+form+fatigue+(random()-.5)*.008
-      // Dive/push, underwater line and turn credit happen once per pool length.
-      const wall=i===0?reaction-174-38*s.power-26*s.start:-12-34*s.turn-14*s.technique
-      times.push(Math.round(pace[stroke]*pool/25*rate+wall-22*s.line))
+      const fraction=(i+.5)/lengths
+      const load=fatigueAt(effort,fraction)
+      const short=event.distance<=50
+      const fatigue=short?fraction*(.018+event.distance/3000)*(1-.8*s.endurance):.146*load
+      const {cost,peak}=paceBand(event,stroke,pool)
+      const delta=-specialty-practice-suit+form+(random()-.5)*.008+pacingCost(effort,fraction,s.endurance)
+      const base=pace[stroke]*pool/25
+      const rate=1.025+cost-.165*s.ability-preference+fatigue+delta
+      // A late push costs time and distance off the wall. Keep the start
+      // and the changeover once per swimmer, even for an 800 m relay.
+      const wall=i===0?reaction-174-38*s.power-26*s.start:-12-34*s.turn-14*s.technique+(short?0:19*load)
+      const ordinary=base*rate+wall-22*s.line
+      const shape=!event.relay&&event.stroke==='medley'?pace[stroke]/1612.5:1
+      const opening=(i?0:reaction-66-113)+113/lengths
+      const elite=peak*shape*pool/25*(1.055-.067*fit+delta+fatigue*.58)+opening
+      times.push(Math.round(ordinary+(elite-ordinary)*blend))
     }
   }
-  return {times,reactions,total:times.reduce((a,b)=>a+b,0)}
+  return {times,reactions,efforts,total:times.reduce((a,b)=>a+b,0)}
 }
 
 // Same neutral form, race outfit and skills for test races and sprint practice.
-export function trialPace(event,pool,model,progress){
-  return neutralPace(event,pool,{model,skills:raceSkills(progress)})
+export function trialPace(event,pool,model,progress,plan){
+  return neutralPace(event,pool,{model,skills:raceSkills(progress)},plan)
 }
-function neutralPace(event,pool,person){
+function neutralPace(event,pool,person,plan){
   const athlete={...person,model:wearOutfit(person.model,1)}
-  return swimRace(event,pool,[athlete],()=>.5)
+  return swimRace(event,pool,[athlete],()=>.5,plan)
 }
 
 // An all-out 25 m uses the opening split, with no energy held back for

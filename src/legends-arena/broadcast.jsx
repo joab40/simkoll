@@ -128,7 +128,7 @@ function Metrics({row,field,race}){
       <strong>{leg.name}</strong><span>{gap||(t<0?'Redo för start':race.pool+' m bassäng')}</span></div>
     <div><small>Distans</small><strong>{number(d,1)} <em>m</em></strong><span>av {race.distance} m</span></div>
     <div><small>Fart</small><strong>{speed>.05?number(speed):'–'} <em>m/s</em></strong><span>{speed>.3?clock(100/speed)+' /100 m':done?'I mål':t<0?'Före start':'Vid väggen'}</span></div>
-    <div><small>Simulerad puls</small><strong><em aria-hidden="true">♥</em> {pulse??'–'}</strong><span>slag/min · spelvärde</span></div>
+    <div><small>Simulerad puls</small><strong><em aria-hidden="true">♥</em> {pulse??'–'}</strong><span>{row.fatigue==null?'slag/min · spelvärde':'Trötthet '+row.fatigue+' %'}</span></div>
   </div>
 }
 
@@ -213,7 +213,7 @@ export const Analysis=React.memo(function Analysis({race,row,field,active,tick,s
       {race.relay&&!splits?<Changes {...props}/>:<Splits {...props}/>}
     </div>
     <p>Välj en bana för att följa den. Tryck på en tid för att spola tillbaka.
-      {' '}Fart och avstånd beräknas mellan väggtiderna. Pulsen är simulerad i spelet.
+      {' '}Fart och avstånd beräknas mellan väggtiderna. Puls och trötthet är simulerade. Tröttheten börjar om för varje lagkappssträcka.
       {race.relay&&' Platsförändring mäts från väggkontakt till avstamp.'}</p>
   </div>
 })
