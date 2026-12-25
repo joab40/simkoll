@@ -31,3 +31,21 @@ export function demoDevelopment(played=demoGainz,state={},rules){
   return {areas:demoWeek,balances:homeBalances(trainingView(demoEnergy(state,rules),demoWeek,demoPoints)),week:past(16),month:past(12),quarter:past(4),
     now:{played,gearBonus:state.gearBonus||0,real:{...real,sprint:real.sprint+9,distance:real.distance+8,gym:real.gym+17,land:real.land+16}}}
 }
+
+// An in-memory fallback keeps results available across screens in a private browser.
+export function demoTraining(key, memory) {
+  const saved = memory?.current || readDemoTraining(key)
+  return {state:saved?.state || {week:'test',gainz:demoGainz}, revision:saved?.revision || 0}
+}
+
+export function storeDemoTraining(key, memory, saved) {
+  if (key) {
+    try {
+      localStorage.setItem(key, JSON.stringify(saved))
+      if (memory) memory.current = null
+      return true
+    } catch { /* use the session copy */ }
+  }
+  if (memory) memory.current = saved
+  return false
+}

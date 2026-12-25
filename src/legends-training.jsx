@@ -9,21 +9,21 @@ import { trainingArtist } from './legends-graphics/index.js'
 import { gameXp } from './legends-graphics/development.js'
 import { Sprite, face } from './legends-wardrobe.jsx'
 import { wearProduct } from '../shared/legends-outfit.js'
-import { demoEnergy, demoGainz, demoPoints, demoWeek, readDemoTraining } from './legends-demo.js'
+import { demoEnergy, demoPoints, demoWeek, demoTraining, storeDemoTraining } from './legends-demo.js'
 import LegendsFaq from './legends-faq.jsx'
 import './legends-training.css'
 
 import { usePublished } from './legends-studio-context.js'
 
-function DemoCenter(key,shop,rules) {
-  const saved=readDemoTraining(key)
+function DemoCenter(key,shop,rules,memory) {
+  const saved=demoTraining(key,memory)
   const week=demoWeek
-  let state=demoEnergy(saved?.state||{week:'test',gainz:demoGainz},rules),revision=saved?.revision||0
+  let state=demoEnergy(saved.state,rules),revision=saved.revision
   return body=>{
     const {next,...response}=trainingAction({state,revision,week,shop,points:demoPoints},body,Date.now(),String(revision+1))
     if(next){
       state=next;revision++
-      try {if(key)localStorage.setItem(key,JSON.stringify({state,revision}))}catch { /* session only */ }
+      storeDemoTraining(key,memory,{state,revision})
     }
     return response
   }
@@ -177,10 +177,10 @@ function EnergyDetails({center,rules}){
   </details>
 }
 
-export default function TrainingCenter({player,playingModel=player.model,showProgress,save,demoKey,back,start,guard,onRevoked,initialShop,initialAcademy,initialDrill,onProgress,openStudio}){
+export default function TrainingCenter({player,playingModel=player.model,showProgress,save,demoKey,back,start,guard,onRevoked,initialShop,initialAcademy,initialDrill,onProgress,openStudio,showPractice,fromPractice,demoMemory}){
   const publishedShop=usePublished('shop')
   const energyRules=usePublished('energy')?.value||defaultEnergyRules
-  const [demo]=useState(()=>save?null:DemoCenter(demoKey&&demoKey+'-training',publishedShop,energyRules))
+  const [demo]=useState(()=>save?null:DemoCenter(demoKey&&demoKey+'-training',publishedShop,energyRules,demoMemory))
   const [center,setCenter]=useState(null), [limit,setLimit]=useState(initialAcademy||initialDrill?0:100)
   const [academy,setAcademy]=useState(initialAcademy)
   const [area,setArea]=useState(null), [mode,setMode]=useState(initialDrill||(initialAcademy?'launch':null))
@@ -254,7 +254,7 @@ export default function TrainingCenter({player,playingModel=player.model,showPro
   const areaUp=result&&level(areaGainz)>level(areaGainz-result.energy-result.bonus)
   const request=action=>send({action,mode,tier,limit,revision:center.revision})
   const backLabel=game||(shop&&area)?'Övning':
-    initialDrill?'Testlopp':area||(academy&&!initialAcademy)||(shop&&!fromHome)?'Träningscenter':'Simhallen'
+    fromPractice?'Träningsresultat':initialDrill?'Testlopp':area||(academy&&!initialAcademy)||(shop&&!fromHome)?'Träningscenter':'Simhallen'
   return <section className="tc" ref={view} aria-label={academy?'Startakademin':shop?'Simbutiken':'Träningscenter'}>
     <div className="tc-top">
       <button type="button" disabled={pending} onClick={leave}>← {backLabel}</button>
@@ -334,7 +334,7 @@ export default function TrainingCenter({player,playingModel=player.model,showPro
       +{gameXp(result.energy).toLocaleString('sv-SE',{maximumFractionDigits:1})} XP · Min utveckling →
     </button>}
     {result&&academy&&<AcademyResult mode={mode} result={result} center={center} energy={reward} pending={pending}
-      again={()=>request('round-start')} back={leave}/>}
+      again={()=>request('round-start')} back={leave} showPractice={showPractice}/>}
     {result&&!academy&&<div className="sc-panel tc-result" role="status">
       <Sprite model={player.model} crop={face}/>
       <div className="sc-caption">{result.record?'Nytt rekord!':rules.title}</div>

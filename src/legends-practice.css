@@ -1,0 +1,107 @@
+.sc-game .pb-heading .pb-actions button:not(.sl-race-button) {padding-inline:clamp(7px,1.3cqw,14px)}
+.pr-dashboard,.pr-cards,.pr-board,.pr-chart,.pr-trend,.pr-empty {display:grid; min-width:0; gap:16px}
+.pr-dashboard {grid-template-columns:minmax(0,1fr)}
+.pr-cards {grid-template-columns:repeat(4,minmax(0,1fr)); gap:clamp(7px,1.2cqw,14px)}
+.sc-game .pr-cards .pr-metric:not(.sl-race-button) {
+  display:grid; justify-content:stretch; align-content:start; text-align:left; gap:6px; border-radius:17px;
+  padding:clamp(10px,1.6cqw,19px); background:linear-gradient(115deg,#10375beb,#051c38f5); border-color:#397eaa;
+}
+.sc-game .pr-cards .pr-metric[aria-pressed=true]:not(.sl-race-button) {
+  background:radial-gradient(ellipse at 90% 15%,#28deef40,transparent 70%),linear-gradient(140deg,#095986,#0b3158 92%);
+  border-color:var(--cyan);
+}
+.pr-metric>span,.pr-metric strong,.pr-header,.pr-legend,.pr-history li,.pr-current {display:flex; align-items:center; gap:7px}
+.pr-metric>span:first-child {font-size:clamp(13px,1.6cqw,17px); line-height:1.15}
+.pr-metric>span:last-child {color:var(--pale); font-size:clamp(12px,1.3cqw,14px); gap:5px}
+.pr-metric svg,.pr-header small,.pr-legend span:first-child,.pr-averages>div:first-child strong {color:var(--cyan)}
+.pr-dashboard i {color:var(--gold); font-style:normal}
+.pr-metric strong {font-size:clamp(22px,3cqw,33px); letter-spacing:-.04em; font-weight:900; line-height:1.15; flex-wrap:wrap}
+.pr-metric strong small {letter-spacing:0; font-size:12px; color:var(--pale); font-weight:750; white-space:nowrap}
+.pr-dashboard .pr-gain {color:#77f8cf}
+.pr-board,.pr-history {background:linear-gradient(120deg,#0b3154f7,#041730fa 70%); border:1px solid #3884ad; border-radius:20px; box-shadow:0 12px 26px #0111254a}
+.pr-board {overflow:hidden; grid-template-columns:minmax(0,1.9fr) minmax(270px,1fr); gap:0}
+.pr-chart,.pr-trend,.pr-empty {padding:clamp(14px,2.4cqw,28px); grid-template-columns:minmax(0,1fr)}
+.pr-chart {gap:10px; align-content:center}
+.pr-header,.pr-current {justify-content:space-between}
+.pr-header {flex-wrap:wrap}
+.pr-header span {border:1px solid #4382a0; border-radius:20px; padding:4px 11px; font-size:12px; font-weight:750; color:#bfe6fc}
+.pr-board h3 {font-size:clamp(21px,2.6cqw,27px); font-weight:850; line-height:1.15}
+.pr-header small {font-size:.72em}
+.pr-chart p,.sc-game .pr-note {color:var(--pale); font-size:14px}
+.pr-legend {font-size:12px; font-weight:750; flex-wrap:wrap; gap:5px 16px; padding-top:4px; color:#d5eaff}
+.pr-legend .pr-average-key {color:#d5c9ff}
+.pr-plot {position:relative; height:clamp(165px,21cqw,238px); margin:9px 18px 0 46px; color:#b9daf4; font-size:12px}
+.pr-grid {position:absolute; inset:0 0 29px; white-space:nowrap}
+.pr-grid>div {position:absolute; width:100%; height:1px; background:#9edbff30}
+.pr-grid>div span {position:absolute; top:0; right:calc(100% + 10px); transform:translateY(-50%)}
+.sc-game .pr-plot .pr-grid svg.pr-line {position:absolute; inset:0; width:100%; height:100%; overflow:visible}
+.pr-grid>b {position:absolute; top:calc(100% + 10px); transform:translateX(-50%); font-weight:650}
+.pr-mean,.pr-cursor,.pr-point {position:absolute}
+.pr-mean {border-top:2px dashed #cebaffc9; width:100%}
+.pr-cursor {top:0; bottom:0; border-left:1px dashed #c3faffaa}
+.pr-point {transform:translate(-50%,-50%); background:#062342; border:2px solid #51fff5; width:9px; height:9px; border-radius:50%}
+.pr-point[data-best=true] {border-color:#ffde57; background:#ffbe28; box-shadow:0 0 10px #ffcd35a6}
+.pr-point[data-current=true] {width:14px; height:14px; border-color:white; background:#32dfef; box-shadow:0 0 0 6px #46edfd47,0 0 18px #3bf4ffb3; z-index:1}
+.pr-point[data-current=true][data-best=true] {background:var(--gold)}
+.sc-game .pr-plot input[type=range] {
+  position:absolute; inset:-10px -8px 19px; width:calc(100% + 16px); height:calc(100% - 9px);
+  margin:0; padding:0; min-height:0; border:none; opacity:0; cursor:ew-resize; z-index:2; touch-action:pan-y;
+}
+.pr-plot:focus-within {outline:2px solid white; outline-offset:6px}
+.pr-current {gap:5px; background:#02162eab; padding:5px; border-radius:15px; text-align:center}
+.pr-current b {text-wrap:balance}
+.pr-current span {display:block; color:var(--pale); font-size:12px; margin-top:1px}
+.sc-game .pr-current button:not(.sl-race-button) {font-size:24px; min-width:44px; padding:0}
+.sc-game .pr-current button:disabled {opacity:.45; cursor:default}
+.pr-trend,.pr-empty {
+  background:radial-gradient(ellipse at right top,#02789747,transparent 75%),#0a2644;
+  border-left:1px solid #377aaa; align-content:center; gap:18px;
+}
+.pr-averages {display:grid; grid-template-columns:1fr 1fr; gap:10px; font-size:13px; font-weight:650; color:var(--pale)}
+.pr-averages strong {display:block; font-size:clamp(20px,2.3cqw,26px); line-height:1.2; margin-top:4px; color:white; letter-spacing:-.035em}
+.pr-averages>div+div {border-left:1px solid #7db6d74f; padding-left:12px}
+.pr-trend p,.pr-empty p {font-size:clamp(15px,1.6cqw,17px); color:#ecf8ff; font-weight:600}
+.pr-unlock {font-size:13px; color:var(--pale)}
+.pr-unlock progress {display:block; width:100%; height:7px; margin-bottom:7px; accent-color:var(--cyan)}
+.pr-history {padding:0 clamp(14px,2.4cqw,28px); border-radius:15px}
+.pr-history summary {padding:15px 0; cursor:pointer; font-weight:750}
+.pr-history summary::marker {color:var(--cyan)}
+.pr-history summary span {float:right; color:var(--cyan); font-size:14px}
+.pr-history ol {max-height:300px; overflow:auto; list-style:none; margin:0 0 12px; padding:0 6px 0 0}
+.pr-history li {color:var(--pale); padding:10px 0; border-top:1px solid #84d8ff33; font-size:14px}
+.pr-history li b {min-width:36px; color:var(--cyan)}
+.pr-history li strong {margin-left:auto; color:white; white-space:nowrap}
+.pr-history li small {margin-left:10px}
+.sc-game .pr-note {text-align:center; font-size:13px; max-width:76ch; justify-self:center}
+@container career (max-width:780px) {
+  .pr-board {grid-template-columns:minmax(0,1fr)}
+  .pr-trend,.pr-empty {border-left:none; border-top:1px solid #377aaa; gap:12px}
+  .pr-chart .pb-settings {gap:8px}
+  .pr-chart .pb-settings>label {flex:1 1 0}
+  .pr-chart .pb-settings>label:first-child {flex:1.55}
+  .pr-chart .pb-settings select {padding-inline:5px; font-size:14px}
+  .pr-history li small {display:block; margin:1px 0 0}
+  .pr-metric strong {gap:4px}
+  .pr-metric>span:first-child {gap:4px}
+  .sc-game .pr-cards .pr-metric svg {height:17px; width:17px}
+}
+@container career (max-width:660px) {
+  .pr-cards {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .sc-game .pr-cards .pr-metric:not(.sl-race-button) {gap:4px; border-radius:14px}
+  .sc-game .pb-heading .pb-actions {gap:4px; display:grid; grid-template-columns:1fr 1fr 1.65fr}
+  .sc-game .pb-heading .pb-actions button:not(.sl-race-button) {font-size:clamp(12px,3.55cqw,15px); padding:6px 2px}
+  .sc-game .pb-heading h2 {font-size:clamp(19px,5.55cqw,25px)}
+  .pr-dashboard {gap:10px}
+  .pr-chart {gap:8px}
+  .pr-chart p,.pr-current b,.pr-history li {font-size:13px}
+  .pr-current span {font-size:11px}
+  .pr-legend {font-size:11px; gap:4px 10px}
+  .pr-metric strong small {font-size:11px}
+}
+@container career (max-width:355px) {
+  .pr-current b {font-size:12px}
+  .pr-metric strong {font-size:19px}
+  .pr-metric strong small {font-size:10px}
+  .pr-chart .pb-settings>label:first-child {flex-basis:100%}
+  .pr-legend {gap:4px 6px}
+}

@@ -1,3 +1,4 @@
+import { recordDrill } from './legends-practice.js'
 import { stations, stationFor, tiers, product, priced, availability, settleShop } from './legends-shop.js'
 import { isDrill, drills, academyResult, validDrill } from './legends-academy.js'
 import { shopCapPrints } from './legends-player.js'
@@ -164,6 +165,7 @@ export function trainingAction({state,week,points,revision,shop},body,now,newId)
       check(validDrill(mode,ms,now-round.start,round.id),'Kontrollera tiderna och starta om övningen.')
       rules={count:drills[mode].count,bonus:tiers[tier].bonus}
       const run=academyResult(mode,view.gainz,ms)
+      next.practice=recordDrill(state,mode,run,now)
       const best=view.bests[mode]
       const record=!best || (mode==='fifteen'?run.value<best.value:run.value>best.value)
       if(record)next.bests={...view.bests,[mode]:{value:run.value,replay:run.replay}}

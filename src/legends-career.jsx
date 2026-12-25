@@ -21,7 +21,8 @@ import { usePublished } from './legends-studio-context.js'
 import { tourDay, tourHeadline, calendarPhase, shortDate } from '../shared/legends-tour-season.js'
 import { meetById, programme } from '../shared/legends-tour.js'
 import { eventLabel, eventCode } from '../shared/legends-km-engine.js'
-import { demoPlayerKey, readDemoTraining } from './legends-demo.js'
+import { recordSprint } from '../shared/legends-practice.js'
+import { demoPlayerKey, readDemoTraining, demoTraining, storeDemoTraining } from './legends-demo.js'
 import { deferredPanel } from './deferred-panel.jsx'
 
 const TrainingCenter=deferredPanel(()=>import('./legends-training.jsx'),'Öppnar träningen…')
@@ -411,6 +412,7 @@ export default function LegendsCareer({ accountId, initialDay, initialMeet, init
   const progress=useCareerProgress({screen,player,recordId,demo,demoKey,save,onRevoked})
   const lastRewards=useRef(null)
   const demoRecords=useRef(null)
+  const demoMemory=useRef(null)
   const [demoDay,simulate]=useState(initialDay||tourDay)
   const tourConfig=usePublished('tour')?.value
   const localBook=demo&&screen==='home'&&(demoRecords.current||readDemoTraining(demoKey&&demoKey+'-records'))
@@ -483,38 +485,55 @@ export default function LegendsCareer({ accountId, initialDay, initialMeet, init
     return save({ ...body, gameId:player?.gameId })
   }
 
-  async function persist(event,afterSave,look=draft) {
-    if (lock.current || (event && player[event === 'start' ? 'firstStart' : 'firstRelay'])) return
+  function showPractice(practice) {
+    go('records',{practice})
+  }
+  function trainPractice(practice) {
+    const mode=practice.metric==='reaction'?'launch':practice.metric
+    go(mode==='sprint'?'start':'academy',{mode,fromPractice:practice})
+  }
+
+  async function persist(event,afterSave,look=draft,attempt) {
+    if (lock.current || (event && !attempt && player[event === 'start' ? 'firstStart' : 'firstRelay'])) return
     lock.current = true
     setBusy(true)
     setProblem(null)
     try {
-      const body = event ? {action:'finish',event} :
+      const body = attempt ? {action:'practice-finish',attempt,avatarRevision:player.revision} :
+        event ? {action:'finish',event} :
         {action:'save-avatar',nickname:nicknameForPlayer(look.nickname),model:look.model,revision:player?.revision || 0}
       let next
       if (demo) {
         next = event ? {...player,[event === 'start' ? 'firstStart' : 'firstRelay']:true} :
           {firstStart:false,firstRelay:false,...player,nickname:body.nickname,model:body.model,revision:body.revision+1}
+        let stored = true
+        if (attempt) {
+          const key = demoKey && demoKey+'-training'
+          const {state,revision} = demoTraining(key,demoMemory)
+          const practice = recordSprint(state,attempt,player.model.favoriteStroke,Date.now())
+          stored = storeDemoTraining(key,demoMemory,{state:{...state,practice},revision:revision+1})
+        }
         if (demoKey) {
-          try { localStorage.setItem(demoKey, JSON.stringify(next)); setTemporaryDemo(false) }
+          try { localStorage.setItem(demoKey, JSON.stringify(next)); setTemporaryDemo(!stored) }
           catch { setTemporaryDemo(true) }
         }
       } else {
         const data = await saveGame(body)
-        next = data.player
+        if (attempt && data?.savedAttempt !== attempt.id) throw new Error('Tiden kunde inte bekräftas.')
+        next = attempt ? {...player,firstStart:true} : data.player
         if (!validPlayerModel(next?.model)) throw new Error('Sparandet kunde inte bekräftas.')
       }
       setPlayer(next)
       if (!event) go(afterSave || (player ? 'home' : 'welcome'))
     } catch (error) {
       if (error.status === 403) onRevoked?.()
-      setProblem({event,status:error.status,message:demo ? 'Kunde inte spara tränartestet lokalt.' :
+      setProblem({event,attempt,status:error.status,message:demo ? 'Kunde inte spara tränartestet lokalt.' :
         error.status ? error.message : 'Kunde inte spara. Kontrollera uppkopplingen och försök igen.'})
     } finally { lock.current = false; setBusy(false) }
   }
   const problemBox = problem && <div role="alert" className="sc-error">{problem.message}
     {problem.status === 409 ? <span>Stäng spelet och öppna det igen.</span> :
-      problem.event && <button type="button" onClick={() => persist(problem.event)}>Försök igen</button>}
+      problem.event && <button type="button" onClick={() => persist(problem.event,undefined,draft,problem.attempt)}>Försök igen</button>}
   </div>
   return <div ref={frame} tabIndex={-1} className="sc-game" aria-label="Swim Legends" role="region">
     {demo && <div className="sc-demo">Tränartest · {temporaryDemo ? 'Gäller bara medan spelet är öppet' : 'Sparas bara i den här webbläsaren'}
@@ -523,6 +542,7 @@ export default function LegendsCareer({ accountId, initialDay, initialMeet, init
         if (window.confirm('Starta om din lokala testfigur? Simmarnas konton påverkas inte.')) {
           lastRewards.current=null
           demoRecords.current=null
+          demoMemory.current=null
           try { if (demoKey) { localStorage.removeItem(demoKey); localStorage.removeItem(demoKey+'-training'); localStorage.removeItem(demoKey+'-records') } } catch { /* session only */ }
           setPlayer(null); go('splash')
         }
@@ -596,23 +616,28 @@ export default function LegendsCareer({ accountId, initialDay, initialMeet, init
       {screen==='progress' && <MyProgress goals={()=>go('goals')} player={player} progress={progress} demo={demo}
         back={()=>go('home')} train={()=>go('center')}/>}
       {(screen==='trial'||screen==='records'||screen==='tour')&&<Trials initialMeet={demo&&initialMeet} reportRace={reportRace} panel={lesson?.panel} demoDay={demoDay} onProgress={updateProgress} initial={screen} pool={lesson?.pool??(outdoors?50:25)} player={player}
+        initialPractice={lesson?.practice} trainPractice={trainPractice} demoMemory={demoMemory}
         initialEvent={lesson?.event} train={plan=>go(plan.mode==='turn'?'center':'academy',plan)}
         progress={progress} save={demo?null:saveGame} demoKey={demoKey} demoRecords={demoRecords}
         onRevoked={onRevoked} guard={trainingGuard} back={()=>go('home')}/>}
       {(screen==='club'||screen==='calendar') && <ClubRoom onSharing={(joined,live)=>setPlayer(p=>p.live===live&&p.joined===joined?p:{...p,joined,live})} initialTab={screen==='calendar'?'heat':'relay'} player={player} save={save} showGrowth={progress.show} level={progress.now?.level||1}
         onRevoked={onRevoked} guard={trainingGuard} back={()=>go('home')}/>}
       {['center','shop','academy'].includes(screen) && <TrainingCenter playingModel={playingModel} showProgress={()=>go('progress')} onProgress={updateProgress} openStudio={()=>edit('studio')} initialAcademy={screen==='academy'} initialShop={screen==='shop'} player={player} save={demo ? null : saveGame} demoKey={demoKey} onRevoked={onRevoked}
-        guard={trainingGuard} initialDrill={lesson?.mode} back={()=>lesson?go('trial',lesson):go('home')} start={()=>go('start')}/>}
+        showPractice={showPractice} fromPractice={lesson?.fromPractice} demoMemory={demoMemory}
+        guard={trainingGuard} initialDrill={lesson?.mode} back={()=>lesson?.fromPractice?showPractice(lesson.fromPractice):lesson?go('trial',lesson):go('home')} start={()=>go('start')}/>}
       {(race || screen === 'team') && <div className="sc-sub">
         <div className="sc-top">
-          <button type="button" disabled={busy} onClick={() => go('home')}>← Simhallen</button>
+          <button type="button" disabled={busy} onClick={() => lesson?.fromPractice?showPractice(lesson.fromPractice):go('home')}>
+            ← {lesson?.fromPractice?'Träningsresultat':'Simhallen'}</button>
           <b>SWIM <em>LEGENDS</em></b>
         </div>
         {race ? <>
           <LegendsRelay key={screen} accountId={recordId} members={screen === 'start' ? [playingModel] : [playingModel,...members.slice(1)]} names={names}
-            portrait={member => <Sprite model={member} crop={face} />} onFinish={persist} />
+            portrait={member => <Sprite model={member} crop={face} />} initialSprint={lesson?.fromPractice}
+            saving={busy||!!problem?.attempt} showPractice={showPractice}
+            onFinish={(event,attempt)=>persist(event,undefined,draft,attempt)} />
           {problemBox}
-          <div className="sc-after" role="status">{busy ? 'Sparar uppdrag…' : player[screen === 'start' ? 'firstStart' : 'firstRelay'] &&
+          <div className="sc-after" role="status">{busy ? 'Sparar resultat…' : !problem && player[screen === 'start' ? 'firstStart' : 'firstRelay'] &&
             <><b>✓ Uppdrag klart</b><button type="button" onClick={() => go(screen === 'start' ? 'relay' : 'home')}>{screen === 'start' ? 'Till lagkappen →' : 'Till simhallen →'}</button></>}</div>
         </> : <div className="sc-team-intro">
           <h2>Övningslag</h2>

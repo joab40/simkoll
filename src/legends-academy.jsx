@@ -8,7 +8,7 @@ import { poolArtist } from './legends-graphics/index.js'
 import { runDrill } from './legends-academy-play.js'
 import './legends-academy.css'
 
-const decimal=n=>n.toFixed(2).replace('.',',')
+const decimal=(n,digits=2)=>n.toFixed(digits).replace('.',',')
 const valueLabel=(mode,n)=>mode==='launch'?n+' p':decimal(n/100)+(mode==='glide'?' m':' s')
 const how={
   launch:'Tryck på signalen. Tryck igen när vinkeln är i grönt.',
@@ -54,7 +54,7 @@ export function Academy({model,center,mode,choose,limit,setLimit,tier,pending,pl
         <div className="sa-stats">
           <div><small>{drills[mode].skill}</small><b>Nivå {level(center.gainz[mode]||0)}</b></div>
           <div><small>Gainz</small><b>{center.gainz[mode]||0}</b></div>
-          <div><small>Personbästa</small><b>{best?valueLabel(mode,best.value):'–'}</b></div>
+          <div><small>Bäst i övningen</small><b>{best?valueLabel(mode,best.value):'–'}</b></div>
         </div>
       </div>
       <div className="sc-panel sa-panel">
@@ -121,7 +121,7 @@ export function AcademyPlay({model,id,mode,center,onComplete}){
   }
   return <div className="sa sa-live" data-stage={stage}>
     <div className="sa-heading"><h2>{drills[mode].title}</h2>
-      {best&&<strong>PB · {valueLabel(mode,best.value)}</strong>}</div>
+      {best&&<strong>Bäst · {valueLabel(mode,best.value)}</strong>}</div>
     <div className="sa-pool"><canvas ref={scene} aria-hidden="true"/><span className="sa-badge" ref={readout}/></div>
     <div className="sa-hud">
       <div role="status">{hint}</div>
@@ -145,24 +145,26 @@ function advice(mode,run){
   if(mode!=='launch'&&!cleanRelease)return delta<0?'Du hade fart kvar. Håll streamline lite längre.':'Du hann tappa fart. Släpp lite tidigare i det gröna fältet.'
   return mode==='launch'?'Snabb reaktion och fin ingång! Ta med dig starten till 15 meter.':'Du bytte från glid till simning i precis rätt ögonblick!'
 }
-export function AcademyResult({mode,result,center,pending,again,back,energy}){
+export function AcademyResult({mode,result,center,pending,again,back,energy,showPractice}){
   const {run,record,score,previous,bonus}=result
   const {launch,replay}=run
   const stats=[
-    ...(launch?[['Reaktion',decimal(launch.reaction/1000)+' s'],['Flyglängd',decimal(launch.flight)+' m'],
+    ...(launch?[['Reaktion',decimal(launch.reaction/1000,3)+' s'],['Flyglängd',decimal(launch.flight)+' m'],
       ['Ingång',Math.round(launch.angle)+'° · '+(launch.clean?'Perfekt':launch.offset<0?'Flack':'Brant')]]:[]),
     ...(mode!=='launch'?[['Streamline',run.streamline+' %'],['Glid',decimal(replay.glide)+' m'],
       ['Släpp',run.cleanRelease?'Perfekt':run.delta<0?'Tidigt':'Sent']]:[]),
   ]
   return <div className="sa sa-result sc-panel">
-    <div className="sc-caption">{drills[mode].title} · {record?'Nytt personbästa!':'Resultat'}</div>
+    <div className="sc-caption">{drills[mode].title} · {record?'Nytt träningsbästa!':'Resultat'}</div>
     <h2 role="status">{valueLabel(mode,score)}</h2>
     <p>{mode==='glide'?'Effektivt glid':mode==='launch'?'Startpoäng':'Tid till 15 meter'}
-      {previous!=null&&' · '+(record?'Tidigare PB':'PB')+' '+valueLabel(mode,previous)}</p>
+      {previous!=null&&' · '+(record?'Tidigare bäst':'Bäst')+' '+valueLabel(mode,previous)}</p>
     <div className="sa-stats">{stats.map(([name,value])=><div key={name}><small>{name}</small><b>{value}</b></div>)}</div>
     <p className="sa-tip">{advice(mode,run)}</p>
     <strong>{result.energy?'+'+(result.energy+bonus)+' Gainz · '+drills[mode].skill+' · Nivå '+level(center.gainz[mode]):'Fritt spel · Ingen energi använd'}</strong>
     <button type="button" className="sc-primary" disabled={pending} onClick={again}>{energy?'Igen · '+energy+' energi':'Spela igen fritt'}</button>
+    {showPractice&&<button type="button" disabled={pending} onClick={()=>showPractice({metric:mode==='launch'?'reaction':mode})}>
+      Min resultatutveckling →</button>}
     <button type="button" className="sc-quiet" disabled={pending} onClick={back}>Välj övning →</button>
   </div>
 }

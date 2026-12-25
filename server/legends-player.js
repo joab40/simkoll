@@ -1,3 +1,4 @@
+import { practiceView, recordSprint, validSprint } from '../shared/legends-practice.js'
 import { canWearGoals } from '../shared/legends-goal-rewards.js'
 import { randomUUID } from 'node:crypto'
 import { validCoinGrant } from '../shared/swim-legends.js'
@@ -104,6 +105,38 @@ export async function coachBetaPlayer(request, profileId) {
   return {reset:true,profileId}
 }
 
+// Solo 25 m uses a moving target, not the Academy's start signal. Recompute
+// its time with the saved specialty and store the milestone in the same write.
+async function practiceResults(path, {action, attempt, avatarRevision}) {
+  const opening = action === 'practice-open'
+  if (!opening && !validSprint(attempt)) fail('Kontrollera starten och försök igen.')
+  const select = opening ? 'practice:training_state->practice,bests:training_state->bests' :
+    'training_state,training_revision,model,revision'
+  for (let tries = 0; tries < 2; tries++) {
+    const read = await supabaseRequest(path + '&select=' + select)
+    if (!read.ok) fail('Kunde inte läsa dina träningsresultat.', 503)
+    const [row] = await read.json()
+    if (!row) fail(conflict, 409)
+    if (opening) return {practice:practiceView(row)}
+    const {training_state:state, training_revision:revision} = row
+    if (state.practice?.receipts?.includes(attempt.id)) return {savedAttempt:attempt.id}
+    if (row.revision !== avatarRevision) fail(conflict, 409)
+    const now = Date.now()
+    const practice = recordSprint(state, attempt, row.model.favoriteStroke, now)
+    const next = {...state, practice}
+    if (state.round) next.round = {...state.round, beforeGrant:state.round.beforeGrant ?? revision}
+    const guard = '&revision=eq.' + row.revision + '&training_revision=eq.' + revision
+    const saved = await supabaseRequest(path + guard + '&select=training_revision', {
+      method:'PATCH', headers:{Prefer:'return=representation'},
+      body:JSON.stringify({training_state:next, training_revision:revision + 1,
+        first_start:true, updated_at:new Date(now).toISOString()}),
+    })
+    if (!saved.ok) fail('Kunde inte spara din tid. Försök igen.', 503)
+    if ((await saved.json()).length) return {savedAttempt:attempt.id}
+  }
+  fail(conflict, 409)
+}
+
 // Caller has checked module, session, active group and beta eligibility.
 export async function legendsPlayer(request, profileId, trainingGroup,studio) {
   // A stale tab must not save its draft to a different signed-in swimmer.
@@ -112,6 +145,9 @@ export async function legendsPlayer(request, profileId, trainingGroup,studio) {
   if (request.method === 'GET') return rows(owner + '&select=' + fields)
   const { action, model, nickname, revision, event, gameId } = request.body || {}
   const gameFilter = careerFilter(gameId)
+  if (action === 'practice-open' || action === 'practice-finish') {
+    return practiceResults(table + '?' + owner + gameFilter, request.body)
+  }
   const mine = owner + gameFilter + '&select=' + fields
   if (['trial-open','trial-plan','trial-goal','trial-start','trial-finish'].includes(action)) return legendsTrials(profileId,trainingGroup,request.body,gameFilter,studio)
   if (['development','center','gear','equip','round-start','round-end'].includes(action)) return legendsTraining(profileId,trainingGroup,request.body,gameFilter,studio?.shop,studio?.tour?.value,studio?.energy?.value)

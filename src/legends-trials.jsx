@@ -12,6 +12,7 @@ import { deferredPanel } from './deferred-panel.jsx'
 import { Illustration } from './legends-illustration.jsx'
 import TrialReview from './legends-trial-review.jsx'
 import './legends-trials.css'
+import PracticeResults from './legends-practice.jsx'
 
 const Tour=deferredPanel(()=>import('./legends-tour.jsx'),'Hämtar tävlingar…')
 const Arena=deferredPanel(()=>import('./legends-trial-arena.jsx'),'Laddar 3D-arenan…')
@@ -194,8 +195,8 @@ function Score({result,previous,person,temporary,pool,event,retry,records,train,
   </>
 }
 
-export default function Trials({initial,initialMeet,panel,demoDay,reportRace,onProgress,pool:initialPool,initialEvent,train,player,progress,save,demoKey,demoRecords,onRevoked,guard,back}){
-  const [tab,go]=useState(initial)
+export default function Trials({initial,initialMeet,panel,demoDay,reportRace,onProgress,pool:initialPool,initialEvent,train,initialPractice,trainPractice,demoMemory,player,progress,save,demoKey,demoRecords,onRevoked,guard,back}){
+  const [tab,go]=useState(initialPractice?'practice':initial)
   const [pool,changePool]=useState(initialPool)
   const [stroke,choose]=useState(initialEvent?.stroke||player.model.favoriteStroke||'freestyle')
   const [distance,meters]=useState(initialEvent?.distance??(stroke==='medley'?initialPool*4:50))
@@ -256,7 +257,7 @@ export default function Trials({initial,initialMeet,panel,demoDay,reportRace,onP
       fail({message:e.message||'Kunde inte nå simhallen.',retry:e.status===409?{action:'trial-open'}:body})
     }finally{lock.current=false;wait(false)}
   }
-  useEffect(()=>{ask({action:'trial-open'})},[])
+  useEffect(()=>{if(tab!=='practice'&&!book)ask({action:'trial-open'})},[tab])
   useLayoutEffect(()=>{
     guard.current=()=>!lock.current&&(!live||window.confirm('Avbryt loppet? Ingen tid sparas.'))
     const section=root.current
@@ -284,14 +285,14 @@ export default function Trials({initial,initialMeet,panel,demoDay,reportRace,onP
     change({...round,finished:true})
     ask({action:'trial-finish',id:round.active.id,moves})
   }
-  return <section className="pb-room" ref={root} aria-label={tab==='tour'?'Tävlingskalender':'Testlopp och personbästa'}>
+  return <section className="pb-room" ref={root} aria-label={tab==='tour'?'Tävlingskalender':'Testlopp, personbästa och träningsresultat'}>
     {!live&&<div className="pb-between pb-top">
       <button type="button" disabled={busy} onClick={back}>← Simhallen</button>
       {initial==='tour'&&tab!=='tour'?<button type="button" disabled={busy} onClick={()=>{
         inspect(null);change(null);go('tour')
       }}>Till tävlingen</button>:<span>SWIM <b>LEGENDS</b></span>}
     </div>}
-    {error&&<div className="sc-error" role="alert">{error.message}
+    {error&&tab!=='practice'&&<div className="sc-error" role="alert">{error.message}
       <button type="button" onClick={()=>ask(error.retry)}>Försök igen</button>
       {live&&<button type="button" onClick={leave}>Avsluta</button>}</div>}
     {live&&round.finished&&busy&&<p role="status">Sparar din tid…</p>}
@@ -311,13 +312,15 @@ export default function Trials({initial,initialMeet,panel,demoDay,reportRace,onP
       <div className="pb-heading">
         <div className="pb-who"><Illustration model={model} view="face"/>
           <div><span className="pb-eyebrow">{player.nickname} · Swim Legends</span>
-            <h2>{tab==='trial'?'Testlopp':'Mina PB'}</h2></div></div>
-        <div className="pb-actions">{['trial','records'].map(t=>
+            <h2>{tab==='trial'?'Testlopp':tab==='records'?'Mina PB':'Min resultatutveckling'}</h2></div></div>
+        <div className="pb-actions">{['trial','records','practice'].map(t=>
           <button type="button" key={t} aria-pressed={tab===t} disabled={busy} onClick={()=>go(t)}>
-            {t==='trial'?'Testlopp':'★ Mina PB'}</button>)}</div>
+            {t==='trial'?'Testlopp':t==='records'?'★ Mina PB':'Träningsresultat'}</button>)}</div>
       </div>
-      {!book&&!error&&<p role="status">Hämtar dina tider…</p>}
-      {book&&<div className="pb-panel">
+      {tab==='practice'&&<PracticeResults initial={initialPractice} train={trainPractice}
+        {...{save,demoKey,demoMemory,onRevoked}}/>}
+      {tab!=='practice'&&!book&&!error&&<p role="status">Hämtar dina tider…</p>}
+      {tab!=='practice'&&book&&<div className="pb-panel">
         <div className="pb-settings">
           <label>Gren<select disabled={busy} value={key} onChange={e=>chooseEvent(events.find(it=>trialKey(pool,it)===e.target.value))}>
             {events.map(it=><option key={trialKey(pool,it)} value={trialKey(pool,it)}>

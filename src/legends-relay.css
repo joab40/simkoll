@@ -125,3 +125,5 @@
   0%,35%,76%,100% { transform:none; }
   60% { transform:rotate(var(--heels,56deg)) scaleX(.6); }
 }
+
+.sc-game .sl-relay>button:not(.sl-race-button) {width:100%; margin-top:12px; color:var(--cyan)}

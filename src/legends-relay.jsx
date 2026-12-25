@@ -81,15 +81,15 @@ export function Pool({ model, leg, progress, moving, stroke, techniques }) {
   </div>
 }
 
-export default function LegendsRelay({ accountId, members, names, portrait, onFinish }) {
+export default function LegendsRelay({ accountId, members, names, portrait, onFinish, saving, initialSprint, showPractice }) {
   const solo = members.length === 1
   const favorite = members[0].favoriteStroke
-  const [event,setEvent] = useState(() => defaultEvent(favorite, solo))
+  const [event,setEvent] = useState(() => initialSprint?.stroke ?? defaultEvent(favorite, solo))
   const bonus = strokeBonus(favorite, event, solo)
   const finish = useRef(onFinish)
   useEffect(() => { finish.current = onFinish }, [onFinish])
   const prefix = relayPrefix(accountId)
-  const [calm,setCalm] = useState(() => readLocal(prefix && prefix+'-calm') === 'true')
+  const [calm,setCalm] = useState(() => initialSprint?.calm ?? (readLocal(prefix && prefix+'-calm') === 'true'))
   const recordKey = raceRecordKey(prefix, solo, event, calm)
   const [best,setBest] = useState(() => Number(readLocal(recordKey)))
   const [phase,setPhase] = useState('ready')
@@ -126,7 +126,8 @@ export default function LegendsRelay({ accountId, members, names, portrait, onFi
               try { if (recordKey) localStorage.setItem(recordKey,String(total)) } catch { /* Session best only. */ }
             }
             setPhase('done')
-            finish.current?.(solo ? 'start' : 'relay')
+            if (solo) finish.current?.('start', {id:crypto.randomUUID(), marker:position.current, stroke:event, calm})
+            else finish.current?.('relay')
           }
           return
         }
@@ -138,10 +139,10 @@ export default function LegendsRelay({ accountId, members, names, portrait, onFi
     }
     frame=requestAnimationFrame(draw)
     return () => cancelAnimationFrame(frame)
-  }, [phase,playing,swimming,leg,calm,best,total,recordKey,split,members.length,solo])
+  }, [phase,playing,swimming,leg,calm,best,total,recordKey,split,members.length,solo,event])
 
   function changeRace(nextEvent, nextCalm) {
-    if (playing) return
+    if (playing || saving) return
     setEvent(nextEvent)
     setCalm(nextCalm)
     setPhase('ready'); setRecord(false); setTimes([])
@@ -153,7 +154,7 @@ export default function LegendsRelay({ accountId, members, names, portrait, onFi
   }
 
   function act() {
-    if (swimming) return
+    if (swimming || saving) return
     if (phase === 'aim') {
       setTimes([...times,relaySplit(position.current, favorite, event, solo, leg)])
       setPhase('swim')
@@ -171,7 +172,7 @@ export default function LegendsRelay({ accountId, members, names, portrait, onFi
     </div>
     <div className="sl-race-event">
       <label>{solo ? 'Simsätt' : 'Gren'}
-        <select aria-label={solo ? 'Simsätt' : 'Gren'} value={event} disabled={playing} onChange={e => changeRace(e.target.value, calm)}>
+        <select aria-label={solo ? 'Simsätt' : 'Gren'} value={event} disabled={playing || saving} onChange={e => changeRace(e.target.value, calm)}>
           {favoriteStrokes.filter(id => !solo || id !== 'medley').map(id =>
             <option key={id} value={id}>{strokeName(id)}{favorite === id ? ' ★' : ''}</option>)}
         </select>
@@ -187,16 +188,18 @@ export default function LegendsRelay({ accountId, members, names, portrait, onFi
     </div>
     <Pool model={members[leg]} stroke={strokeForLeg(event,leg)} leg={leg} progress={progress} moving={swimming}/>
     <div className="sl-timing" aria-hidden="true"><i ref={pointer}/></div>
-    <p role="status">{done ? (record ? 'Nytt personbästa! ' : '') + (solo ? (total < relayTarget / 4 ? 'Bra start! Du kom under 15 sekunder.' : 'Starten är klar! Sikta på mitten för en snabbare tid.') : total < relayTarget ? 'Ni klarade minuten!' : 'Försök komma under 60 sekunder.')
+    <p role="status">{done ? (record ? (solo ? 'Nytt lokalt träningsbästa! ' : 'Nytt personbästa! ') : '') + (solo ? (total < relayTarget / 4 ? 'Bra start! Du kom under 15 sekunder.' : 'Starten är klar! Sikta på mitten för en snabbare tid.') : total < relayTarget ? 'Ni klarade minuten!' : 'Försök komma under 60 sekunder.')
       : swimming ? (split <= 1400 ? 'Perfekt!' : split <= 1500 ? 'Bra!' : 'Sikta närmare mitten.') + ' ' + name + ' · ' + relayTime(split)
       : phase==='ready' ? (solo ? 'Starta övningen. Tryck sedan när markören är mitt i det gröna fältet.' : 'Tajma starten och tre växlingar. Klarar ni det på under en minut?')
       : 'Tryck när markören är mitt i det gröna fältet.'}</p>
-    <button type="button" className="sl-race-button" onClick={act} aria-disabled={swimming}>
+    <button type="button" className="sl-race-button" onClick={act} disabled={saving} aria-disabled={swimming}>
       {done ? 'Spela igen ↻' : swimming ? name + ' simmar…' : phase==='ready' ? (solo ? 'Starta övning →' : 'Starta lagkapp →') : (leg ? 'Växla till ' : 'Starta med ') + name}
     </button>
-    <div className="sl-race-foot"><span>Mitt rekord · {best ? relayTime(best) : '–'}</span>
-      <label><input type="checkbox" checked={calm} disabled={playing} onChange={e=>changeRace(event, e.target.checked)}/>Lugnare tempo</label>
+    <div className="sl-race-foot"><span>{solo ? 'Bäst här' : 'Mitt rekord'} · {best ? relayTime(best) : '–'}</span>
+      <label><input type="checkbox" checked={calm} disabled={playing || saving} onChange={e=>changeRace(event, e.target.checked)}/>Lugnare tempo</label>
     </div>
-    <small>Speltiderna är simulerade. Rekord sparas per gren och tempo i den här webbläsaren.</small>
+    <small>Speltiderna är simulerade. Rekordet här gäller valt simsätt och tempo i den här webbläsaren.</small>
+    {solo && done && showPractice && <button type="button" disabled={saving}
+      onClick={()=>showPractice({metric:'sprint',stroke:event,calm})}>Min resultatutveckling →</button>}
   </section>
 }

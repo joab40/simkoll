@@ -67,6 +67,10 @@ export const legendsTrainingFaq = [
     answer: 'Ja! Välj Öva fritt i Träningscenter för att öva och slå rekord utan att få Gainz. När du vill träna avataren kan du använda upp till 100 energi per omgång ur din gemensamma pott.',
   },
   {
+    question: 'Kan jag se framsteg även när jag inte slår mitt PB?',
+    answer: 'Ja! Öppna Testlopp och välj Träningsresultat. Där ser du din reaktionstid, tiden till 15 och 25 meter och din glidlängd. Även fritt spel räknas. Tryck på en punkt för att se försöket. Efter tio försök jämförs dina fem senaste med de fem före dem. Går snittet på 15 meter från 8,30 till 8,18 sekunder har du blivit 0,12 sekunder snabbare i snitt, även om ditt bästa fortfarande är 8,05. På 25 meter har varje simsätt och tempo en egen kurva.',
+  },
+  {
     question: 'Var vann eller tappade jag tid mot mitt PB?',
     answer: 'Öppna Mina PB, välj ett lopp och tryck på Loppanalys & repris i 3D. Per moment visar hur starten och dina vändningstryck påverkade tiden. Vid väggen visar hur du låg till totalt. Låg du 0,07 s före vid 50 m och tappade 0,30 s på vändningen kan du ligga 0,23 s efter vid 75 m. Tryck på raden för att se reprisen.',
   },
