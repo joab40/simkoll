@@ -129,9 +129,9 @@ button { cursor: pointer; }
 }
 /* Keep room for the illustrated footer on small screens. */
 @media (max-width: 640px) {
-  .home:is(.theme-christmas, .theme-new-year) .mood-hero h1 { margin-bottom: 29px; }
-  .home:is(.theme-christmas, .theme-new-year) .mood-context-slot { min-height: 16px; margin-top: -17px; margin-bottom: 14px; }
-  .home:is(.theme-christmas, .theme-new-year) .home-hero-carousel .emoji-cloud {
+  .home:is(.theme-christmas, .theme-new-year, .theme-january) .mood-hero h1 { margin-bottom: 29px; }
+  .home:is(.theme-christmas, .theme-new-year, .theme-january) .mood-context-slot { min-height: 16px; margin-top: -17px; margin-bottom: 14px; }
+  .home:is(.theme-christmas, .theme-new-year, .theme-january) .home-hero-carousel .emoji-cloud {
     --mood-row: clamp(35px, 10.8vw, 44px);
     display: grid;
     grid-template-columns: repeat(8, minmax(0, 1fr));
@@ -143,17 +143,17 @@ button { cursor: pointer; }
     max-height: calc(4 * var(--mood-row) + 4px);
     padding-top: 4px;
   }
-  .home:is(.theme-christmas, .theme-new-year) .emoji-cloud > span { font-size: clamp(26px, 8.4vw, 36px); line-height: 1; }
-  .home:is(.theme-christmas, .theme-new-year) .emoji-cloud > p { grid-column: 1 / -1; justify-self: start; }
-  .home:is(.theme-christmas, .theme-new-year) .mood-hero .response-count { margin-top: 10px; padding-top: 11px; }
-  .home:is(.theme-christmas, .theme-new-year) .mood-footer { min-height: 26px; margin-top: 6px; }
-  .home:is(.theme-christmas, .theme-new-year) .mood-footer .star-progress { gap: 4px; }
-  .home:is(.theme-christmas, .theme-new-year) .mood-footer .star-progress span { font-size: 1rem; }
-  .home:is(.theme-christmas, .theme-new-year) .mood-footer .streak-chip { min-height: 26px; font-size: 11px; }
-  .home:is(.theme-christmas, .theme-new-year) .mood-footer .streak-flame { width: 26px; height: 26px; }
+  .home:is(.theme-christmas, .theme-new-year, .theme-january) .emoji-cloud > span { font-size: clamp(26px, 8.4vw, 36px); line-height: 1; }
+  .home:is(.theme-christmas, .theme-new-year, .theme-january) .emoji-cloud > p { grid-column: 1 / -1; justify-self: start; }
+  .home:is(.theme-christmas, .theme-new-year, .theme-january) .mood-hero .response-count { margin-top: 10px; padding-top: 11px; }
+  .home:is(.theme-christmas, .theme-new-year, .theme-january) .mood-footer { min-height: 26px; margin-top: 6px; }
+  .home:is(.theme-christmas, .theme-new-year, .theme-january) .mood-footer .star-progress { gap: 4px; }
+  .home:is(.theme-christmas, .theme-new-year, .theme-january) .mood-footer .star-progress span { font-size: 1rem; }
+  .home:is(.theme-christmas, .theme-new-year, .theme-january) .mood-footer .streak-chip { min-height: 26px; font-size: 11px; }
+  .home:is(.theme-christmas, .theme-new-year, .theme-january) .mood-footer .streak-flame { width: 26px; height: 26px; }
 }
 @media (max-width: 350px) {
-  .home:is(.theme-christmas, .theme-new-year) .mood-hero h1 { font-size: 30px; }
+  .home:is(.theme-christmas, .theme-new-year, .theme-january) .mood-hero h1 { font-size: 30px; }
 }
 .streak-chip { position: relative; display: flex; width: max-content; align-items: center; gap: 7px; margin: 11px 0 0 auto; padding: 0; color: #fff4c2; font-size: 12px; }
 .streak-chip strong { font-size: 17px; color: #fff; }

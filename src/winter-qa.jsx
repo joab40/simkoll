@@ -1,5 +1,5 @@
 import { swimmerThemes } from './swimmer-themes.js'
-import NewYearBanner from './new-year-banner.jsx'
+import SeasonalBanner from './seasonal-banner.jsx'
 import React, { useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import WinterHeroDecor, { WinterTrainingBuddy } from './winter-theme.jsx'
@@ -33,7 +33,7 @@ function WinterPreview() {
         <div className="response-count"><span><strong>{responseCount}</strong> svar idag</span><span className="active-count"><strong>{Math.max(12, responseCount + 1)}</strong> profiler inne idag</span></div>
         <div className="mood-footer"><div className="star-progress" aria-label="Tre av fyra träningsstjärnor"><span className="earned">★</span><span className="earned">★</span><span className="earned">★</span><span>★</span></div><div className="streak-chip">🔥 <strong>7</strong> dagar i rad</div></div>
         {christmas && <ChristmasHeroDecor animate={motion} />}
-        {enabled && theme === 'new-year' && <NewYearBanner animate={motion} />}
+        {enabled && <SeasonalBanner theme={theme} animate={motion} />}
       </section>
       </div></div></div>
       <section className="start-card"><div><p className="eyebrow">Din stund</p><h2>Hur känns det idag?</h2><p>Ta en stund och känn efter.</p></div><div className="start-card-actions"><button type="button" className="primary-button" onClick={() => setNotice('Incheckningsknappen fungerar. Det här är bara en förhandsvisning, inget sparas.')}>Checka in →</button></div></section>

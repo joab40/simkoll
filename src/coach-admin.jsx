@@ -1,5 +1,5 @@
 import { swimmerThemes, swimmerThemeFor } from './swimmer-themes.js'
-import NewYearBanner from './new-year-banner.jsx'
+import SeasonalBanner from './seasonal-banner.jsx'
 import { CoachTitle } from './module-help.jsx'
 import { usePendingAction, AsyncButton } from './async-button.jsx'
 import { useState, useEffect } from 'react'
@@ -181,10 +181,7 @@ function SwimmerThemeSettings({ settings, setSettings }) {
         </select>
       </span>
     </label>
-    {theme === 'new-year' && <div className="new-year-preview">
-      <NewYearBanner animate={enabled && effects} />
-      <small>{enabled ? 'Förhandsvisning av simmarnas nyårshälsning' : 'Slå på säsongsteman för att visa hälsningen för simmarna.'}</small>
-    </div>}
+    <SeasonalBanner preview theme={theme} enabled={enabled} animate={effects} />
   </section>
 }
 

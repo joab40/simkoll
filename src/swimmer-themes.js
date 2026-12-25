@@ -4,6 +4,7 @@ export const swimmerThemes = {
   snow: 'Snö ❄️',
   christmas: 'Jul 🎄',
   'new-year': 'Nyår 🎆',
+  january: 'Januari 🦭',
 }
 
 export function swimmerThemeFor(settings) {

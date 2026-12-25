@@ -1,0 +1,120 @@
+.january-scene {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  isolation: isolate;
+}
+.january-bay {
+  position: absolute;
+  inset: auto 0 -3%;
+  height: 112%;
+  height: clamp(105%, 30cqw, 137%);
+  background: url('/assets/january-bay.webp') center bottom / 100% 100% no-repeat;
+  mask-image: linear-gradient(transparent, black 44%);
+  /* Fade at the visible edge even when a wide panorama extends above it. */
+  mask-image: linear-gradient(transparent calc(100% - 103cqh), black calc(100% - 78cqh));
+}
+.january-bay::before {
+  content: '';
+  position: absolute;
+  inset: 9% 0 42% 60%;
+  background: radial-gradient(ellipse at center, #42ffcd47, transparent 65%);
+}
+.january-seal {
+  position: absolute;
+  left: 7%;
+  bottom: 0;
+  height: 100%;
+  width: auto;
+  max-width: 31%;
+  object-fit: contain;
+  object-position: center bottom;
+  filter: drop-shadow(0 3px 4px #06254166);
+}
+.january-title {
+  position: absolute;
+  left: 50%;
+  top: 29%;
+  transform: translate(-50%, -50%);
+  display: grid;
+  justify-items: center;
+  font-size: 46px;
+  font-size: min(8.7cqw, 34cqh);
+  filter: drop-shadow(0 2px 3px #011427cc);
+}
+.january-title span {
+  display: flex;
+  align-items: center;
+  gap: .12em;
+  color: #a4ffef;
+}
+.january-title svg { width: .38em; height: .38em; }
+.january-title span::before, .january-title span::after {
+  content: '';
+  height: .09em;
+  width: .96em;
+  background: linear-gradient(90deg, transparent, currentColor);
+  clip-path: polygon(0 38%, 84% 38%, 92% 0, 100% 50%, 92% 100%, 84% 62%, 0 62%);
+}
+.january-title span::after { transform: scaleX(-1); }
+.january-title strong {
+  font: italic 700 1em/1 Georgia, 'Times New Roman', serif;
+  color: #edfffa;
+  letter-spacing: -.035em;
+}
+@supports (background-clip: text) {
+  .january-title strong {
+    padding: 0 .11em .04em;
+    background: linear-gradient(#fff 25%, #f6fff8 41%, #92e8f5 84%, #fff);
+    background-clip: text;
+    color: transparent;
+  }
+}
+@media (forced-colors: active) {
+  .january-title strong { color: CanvasText; }
+}
+@container (max-width: 760px) {
+  .january-seal { left: 4%; }
+  .january-title { top: 30%; }
+}
+@container (max-width: 520px) {
+  .january-seal { left: 0; }
+  .january-title { left: 51%; top: 32%; font-size: 9.1cqw; }
+  .january-title svg { width: .48em; height: .48em; }
+}
+@media (max-width: 640px) {
+  .january-bay { background-image: url('/assets/january-bay-small.webp'); }
+}
+
+/* Two repeating layers slide one tile at a time, keeping snowfall off the replies. */
+.january-snow {
+  position: absolute;
+  inset: 0;
+  mask-image: linear-gradient(transparent, black 18%, black 70%, transparent);
+}
+.january-snow::before, .january-snow::after {
+  content: '';
+  position: absolute;
+  inset: -100px -20px 0;
+  background:
+    radial-gradient(circle at 8% 17%, #fff9 .9px, transparent 1.65px),
+    radial-gradient(circle at 64% 59%, #d2faffc9 .75px, transparent 1.4px),
+    radial-gradient(circle at 31% 84%, #c1e8ff74 1.1px, transparent 2px),
+    radial-gradient(circle at 90% 39%, #fff7 .75px, transparent 1.45px);
+  background-size: 163px 100px;
+}
+.january-snow::after { background-size: 227px 100px; background-position: 71px 30px; opacity: .8; }
+@media (prefers-reduced-motion: no-preference) {
+  .january-moving .january-snow::before { animation: january-flurry 7s linear infinite; }
+  .january-moving .january-snow::after { animation: january-flurry 4.8s -2s linear infinite; }
+  .january-moving .january-bay::before { animation: january-aurora 6s ease-in-out infinite alternate; }
+}
+@keyframes january-flurry {
+  0% { transform: translate(0, 0); }
+  50% { transform: translate(-12px, 50px); }
+  100% { transform: translate(0, 100px); }
+}
+@keyframes january-aurora {
+  from { opacity: .15; transform: translateX(-8%); }
+  to { opacity: 1; transform: translateX(10%); }
+}

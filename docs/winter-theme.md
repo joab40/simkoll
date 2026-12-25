@@ -15,3 +15,11 @@ Som superadmin kan du välja **Inställningar → Simmarvy & AI → Simmarnas v�
 I december visar hälsningen det kommande årtalet. I januari visas samma årtal med svensk tid. Fyrverkerierna är stilla när **Visuella effekter** är avstängda eller enheten har minskad rörelse. Den illustrerade scenen hämtas vid behov. Telefoner upp till 640 pixlars skärmbredd får mindre bildfiler.
 
 Förhandsvisa lokalt via `/winter-qa.html?theme=new-year`. Lägg till `&responses=0` eller `&responses=57` för att testa olika gruppstorlekar.
+
+## Januari 🦭
+
+Välj **Inställningar → Simmarvy & AI → Simmarnas välkomstpepp → Januari** som superadmin. Du ser en förhandsvisning direkt. Slå på **Säsongsteman** och välj **Spara inställningar** för att visa temat för simmarna. Januari är ett eget val. Nyår och Snö finns kvar och inget tema byts automatiskt.
+
+Sälungen, sjöboden och norrskenet ligger under gruppens svar. Snöfallet och ljusskiftningarna stannar när scenen hamnar utanför skärmen eller fliken döljs. Stäng av **Visuella effekter** eller välj minskad rörelse på enheten för att visa en stillbild. Bilderna hämtas först när januari visas, med mindre filer på mobil.
+
+Förhandsvisa lokalt med fiktiva svar via `/winter-qa.html?theme=january`.

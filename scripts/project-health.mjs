@@ -17,7 +17,8 @@ const modules = startup.flatMap(name => Object.keys(output.get(name).modules || 
   .map(id => '/' + id.replaceAll('\\', '/').split('?')[0])
 const deferred = [
   'src/coach-view.jsx', 'src/workout-editor.jsx', 'src/legacy-games.jsx',
-  'src/swimmer-profile.jsx', 'shared/feature-faq.js', 'src/legends-career.jsx', 'src/new-year-scene.jsx',
+  'src/swimmer-profile.jsx', 'shared/feature-faq.js', 'src/legends-career.jsx',
+  'src/new-year-scene.jsx', 'src/january-scene.jsx',
 ]
 const unexpected = deferred.filter(path => modules.some(id => id.endsWith('/' + path)))
 if (modules.some(id => id.includes('/node_modules/three/'))) unexpected.push('three')

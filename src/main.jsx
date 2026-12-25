@@ -1,5 +1,5 @@
 import { swimmerThemeFor } from './swimmer-themes.js'
-import NewYearBanner from './new-year-banner.jsx'
+import SeasonalBanner from './seasonal-banner.jsx'
 import { useLegendsPreview, LegendsBeta, LegendsVote, LegendsInviteCard } from './swim-legends.jsx'
 import ArcadeShortcut from './arcade-shortcut.jsx'
 import { infoImageCache } from './info-image-cache.js'
@@ -905,7 +905,7 @@ function Home({ legendsEnabled, legendsTarget, qualificationCard, meetCard, flig
           {streak > 0 && <div className={`streak-chip streak-cycle-${Math.floor((streak - 1) / 10) % 3} ${streak % 10 === 1 ? 'streak-static' : ''}`} style={{ '--streak-size': `${Math.min(1.8, 1 + ((streak - 1) % 10) * 0.07)}rem` }} title="Dagar i rad med registrerad aktivitet på din egen simmarprofil"><span className="streak-flame" aria-hidden="true">🔥</span><strong>{streak}</strong> {streak === 1 ? 'dag' : 'dagar'} i rad</div>}
         </div>}
         {christmasActive && <ChristmasHeroDecor animate={swimmerEffects} />}
-        {swimmerThemesEnabled && swimmerTheme === 'new-year' && <NewYearBanner animate={swimmerEffects} />}
+        {swimmerThemesEnabled && <SeasonalBanner theme={swimmerTheme} animate={swimmerEffects} />}
       </section>
       {levelCard && <section key="level" className="hero-side hero-side-level">
         {backToGroup}

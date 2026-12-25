@@ -1,0 +1,33 @@
+/* Shared space for panoramic scenes, independent of the number of check-ins. */
+.home:is(.theme-new-year, .theme-january) .mood-hero {
+  --scene-gutter: 48px;
+  display: flex;
+  flex-direction: column;
+  padding-inline: var(--scene-gutter);
+  padding-bottom: 0;
+  isolation: isolate;
+}
+.home:is(.theme-new-year, .theme-january) .mood-hero > * { flex-shrink: 0; }
+.seasonal-banner {
+  container-type: size;
+  height: clamp(135px, 19vw, 196px);
+  margin: auto calc(0px - var(--scene-gutter, 0px)) 0;
+  pointer-events: none;
+  user-select: none;
+}
+.seasonal-preview { margin-top: 16px; }
+.seasonal-preview .seasonal-banner {
+  border-radius: 16px;
+  overflow: hidden;
+}
+.seasonal-preview small { display: block; margin-top: 6px; color: var(--muted); }
+.home:is(.theme-new-year, .theme-january) .slide-choices { background: var(--swimmer-tint); border-color: var(--swimmer-line); }
+.home:is(.theme-new-year, .theme-january) .slide-choices button[aria-pressed=false] { color: #233856; }
+.home:is(.theme-new-year, .theme-january) .slide-choices [aria-pressed=true] { background: var(--swimmer-accent); }
+@media (max-width: 640px) {
+  .home:is(.theme-new-year, .theme-january) .mood-hero { --scene-gutter: 23px; }
+  .seasonal-banner { height: clamp(105px, 31vw, 148px); }
+}
+@media (max-width: 350px) {
+  .home:is(.theme-new-year, .theme-january) .mood-hero { --scene-gutter: 18px; }
+}
