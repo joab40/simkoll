@@ -2,6 +2,10 @@ import React, { useLayoutEffect, useRef, useState } from 'react'
 import { deferredPanel } from './deferred-panel.jsx'
 import { initial, options, presets } from '../shared/legends-player.js'
 import { Illustration } from './legends-illustration.jsx'
+import { Salon } from './legends-salon.jsx'
+import { FaceButton } from './legends-face-editor.jsx'
+import { Studio, StudioFigure, PortraitControls } from './legends-studio-figures.jsx'
+import { expressiveModel } from './legends-graphics/expression.js'
 import { references, matchReference, lineupOrder } from './legends-graphics/references.js'
 import './legends-graphics-studio.css'
 
@@ -77,11 +81,51 @@ function Showcase({comparison, change, animate}) {
   </div>
 }
 
+function CompareLook({close}){
+  const [current,select]=useState(1)
+  const [look,setLook]=useState({hair:16,hairColor:10})
+  const [mood,express]=useState('idle')
+  const swimmers=React.useMemo(()=>models.map(base=>({...base,...look,cap:0,goggles:0})),[look])
+  const model=swimmers[current]
+  function apply({hair,hairColor,hairFinish,face,eyes}){
+    setLook({hair,hairColor,hairFinish,face,eyes})
+  }
+  return <section className="sal-lab" aria-label="Gemensam förhandsvisning">
+    <div className="sal-label"><h2>Prova på alla fem</h2>
+      <button type="button" className="sal-toggle" onClick={close}>Tillbaka</button>
+    </div>
+    <div className="sal-row" role="group" aria-label="Välj närbild">
+      {lineupOrder.map(id=><button type="button" key={id} aria-pressed={current===id} onClick={()=>select(id)}>
+        <Illustration model={expressiveModel(swimmers[id],mood)} view="face"/>{names[id]}</button>)}
+    </div>
+    <div className="sal-lab-grid">
+      <Salon model={model} change={apply}/>
+      <div className="sal-focus">
+        <Studio visible animated mood={mood} resting={mood==='rest'}>
+          <div className="sal-closeup">
+            <StudioFigure model={model} view="face" animated/>
+            <PortraitControls/>
+          </div>
+        </Studio>
+        <div className="sal-moods" role="group" aria-label="Prova uttryck">
+          {Object.entries({idle:'Lugn',focus:'Start',win:'PB',rest:'Vila'}).map(([id,title])=>
+            <button type="button" key={id} aria-pressed={mood===id} onClick={()=>express(id)}>{title}</button>)}
+        </div>
+        <FaceButton model={model} change={apply} mode="coach"/>
+        <small>Testa samma frisyr och ansiktsdrag på alla fem. Simmarnas profiler påverkas inte.</small>
+      </div>
+    </div>
+  </section>
+}
+
 function Overview({open, comparison, change}) {
+  const [compare,setCompare]=useState(false)
+  if(compare)return <CompareLook close={()=>setCompare(false)}/>
   return <div className="gs-home">
     <div className="gs-heading">
       <h2>Grafikstudio</h2>
       <p>Leo och David är referenser för stil och rörelse. Valet av grundfigur påverkar inte tävlingstiden.</p>
+      <button className="sal-toggle" type="button" onClick={()=>setCompare(true)}><Glyph path={tools[1][3]}/>Prova på alla fem</button>
     </div>
     <Showcase {...{comparison,change}} animate={()=>open('animation',comparison)}/>
     <div className="gs-tools" role="group" aria-label="Välj verktyg">

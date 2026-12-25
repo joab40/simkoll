@@ -1,6 +1,11 @@
 import { drawCap } from '../caps.js'
+import { salonCut } from './salon.js'
 
 const fronts=[tied,fringe,waves,parting,crop,swept,afro,pony,mohawk,doubleBuns]
+function cut(art,id,colors){
+  if(fronts[id])return fronts[id](art,colors)
+  salonCut(art,id,colors,{crop,tied,coils})
+}
 
 // Draw the fixed hairline separately from the tied hair, which has its
 // own small follow-through around the tie. Cache both at portrait resolution.
@@ -19,7 +24,7 @@ export function hairLayers(texture,model,colors){
     drawCap(ctx,model.cap,true,model.avatar===1)
   },-43,-54,86,59)}
   const front=model.hair<4?layer(fronts[model.hair],-51,-60,102,88):
-    layer(fronts[model.hair],-78,-66,144,model.hair===7?146:100)
+    layer(art=>cut(art,model.hair,colors),-80,-80,146,model.hair>=10||model.hair===7?204:118)
   if(model.hair===0)return {front,back:layer(puff,-46,-57,80,85)}
   if(model.hair===3)return {front,back:layer(braid,-28,-20,51,150)}
   return {front}
@@ -34,7 +39,7 @@ export function drawHair(art,hair,colors,profile=false){
     puff(art,colors)
   })
   if(hair===3)art.at(-26,-13,0,()=>braid(art,colors))
-  fronts[hair](art,colors)
+  cut(art,hair,colors)
 }
 
 // Nova. Tight curls form larger, overlapping masses. Light catches the

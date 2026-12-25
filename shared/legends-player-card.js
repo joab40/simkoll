@@ -3,6 +3,8 @@ import { favoriteStrokes,strokeName } from './legends-player.js'
 import { validCoinGrant } from './swim-legends.js'
 
 export const energyGrantLimit=100
+export const validEnergyGrant=n=>Number.isInteger(n)&&n>=1&&n<=energyGrantLimit
+export const energyGrantOptions=[10,20,50,energyGrantLimit]
 export const skillValue=({trained,offset})=>Math.min(100,Math.max(0,trained+offset))
 
 // Each edit targets an absolute game value. Store only its difference from
@@ -12,7 +14,7 @@ export function reviewPlayerEdit(card,changes){
   const object=value=>value && typeof value==='object' && !Array.isArray(value)
   if(!object(changes)||Object.keys(changes).some(k=>!['coins','energy','skills','favoriteStroke','raceClass'].includes(k)))return null
   const {coins,energy,skills}=changes
-  if((coins!==0&&!validCoinGrant(coins))||!Number.isInteger(energy)||energy<0||energy>energyGrantLimit||!object(skills))return null
+  if((coins!==0&&!validCoinGrant(coins))||(energy!==0&&!validEnergyGrant(energy))||!object(skills))return null
   const next={...card,coins:card.coins+coins,energy:card.energy+energy,skills:{...card.skills}}
   const edits=[]
   if(Object.hasOwn(changes,'favoriteStroke')){

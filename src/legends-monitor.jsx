@@ -1,3 +1,4 @@
+import { PlayerCard } from './legends-players.jsx'
 import React,{useEffect,useRef,useState} from 'react'
 import { apiRequest } from './api-request.js'
 import { legendsUrl } from './swim-legends.jsx'
@@ -123,10 +124,20 @@ function useMonitor(group,practice,trainingView){
     if(running)document.addEventListener('visibilitychange',visibility)
     return ()=>{controller.abort();clearTimeout(stale);clearInterval(timer);document.removeEventListener('visibilitychange',visibility)}
   },[code,id,chosen,running,practice,revision,trainingView])
-  return {data,cards,error,busy,time,poll,toggle,update:()=>{force.current=true;cache.current.clear();reload(n=>n+1)}}
+  function credited(person,card){
+    if(practice){
+      show(old=>({...old,people:old.people.map(p=>p.id===person.id?{...p,card}:p)}))
+      return
+    }
+    cache.current.delete(person.id)
+    store(old=>({...old,[person.id]:{...old[person.id],card}}))
+    force.current=true
+    reload(n=>n+1)
+  }
+  return {data,cards,error,busy,time,poll,toggle,credited,update:()=>{force.current=true;cache.current.clear();reload(n=>n+1)}}
 }
 
-function Player({person,entry,name,inspect}){
+function Player({person,entry,name,inspect,grant}){
   const {nickname,model,activity}=person
   const card=person.card||entry?.card
   const results=personalBests([...person.results,...(entry?.tests||[])])
@@ -144,6 +155,7 @@ function Player({person,entry,name,inspect}){
     <div className="lm-wallet">
       {['Energi','XP','Mynt'].map((label,i)=><div key={label}>{label}<b>{format([card?.energy,card?.xp,card?.coins][i])}</b></div>)}
     </div>
+    <button type="button" className="pc-add-energy" aria-haspopup="dialog" aria-label={'Lägg till energi för '+nickname} onClick={grant}>+ Lägg till energi</button>
     {person.sharesPractice?<button type="button" className="lm-link" onClick={inspect}>Resultatutveckling →</button>:<p className="lm-private">Träningsresultat delas inte</p>}
     {entry?.error&&<p>Kunde inte läsa spelarkortet.</p>}
     <details><summary>Personbästa · {results.length} grenar</summary>
@@ -160,10 +172,11 @@ function Group({id,chosen,code,profiles}){
   const [view,change]=useState('all')
   const [query,search]=useState('')
   const [selected,select]=useState(null)
+  const [recipient,chooseRecipient]=useState(null)
   const [sprint,chooseSprint]=useState({stroke:'freestyle',calm:false})
   const controls=useRef(null)
   const trainingView=view==='progress'||view==='overview'
-  const {data,cards,error,busy,time,poll,toggle,update}=useMonitor({id,code,chosen},practice,trainingView)
+  const {data,cards,error,busy,time,poll,toggle,credited,update}=useMonitor({id,code,chosen},practice,trainingView)
   function inspect(p,initial){
     select({id:p.id,initial})
     change('progress')
@@ -189,11 +202,14 @@ function Group({id,chosen,code,profiles}){
           <button type="button" disabled={busy} onClick={update}>Hämta igen ↻</button>
         </div>
       </div>}
+    {recipient&&<PlayerCard person={recipient} profile={profiles.find(p=>p.id===recipient.profileId)}
+      practice={practice} code={code} energyOnly close={()=>chooseRecipient(null)} updated={credited}
+      data={{groupId:recipient.group,group:recipient.group}}/>}
     {error&&<p role="alert">{error}</p>}
     {data&&(trainingView?<TrainingMonitor people={matches} cards={cards} names={names} busy={busy} selected={selected}
       overview={view==='overview'} sprint={sprint} chooseSprint={chooseSprint} open={inspect} back={()=>change('overview')}/>:view==='records'?<RecordList records={data.records} classRecords={data.classRecords} recordsFrom={data.recordsFrom} practice={practice}/>:<>
       {matches.length===0&&<p className="lc-note">{people.length?'Inga spelare matchar urvalet.':'Gruppens avatarer visas när simmarna går med i Klubbrummet.'}</p>}
-      <div className="lm-grid">{matches.map(p=><Player key={p.id} person={p} name={names.get(p.profileId)} entry={cards[p.id]} inspect={()=>inspect(p)}/>)}</div>
+      <div className="lm-grid">{matches.map(p=><Player key={p.id} person={p} name={names.get(p.profileId)} entry={cards[p.id]} grant={()=>chooseRecipient(p)} inspect={()=>inspect(p)}/>)}</div>
       <p>Aktiv betyder att en spelvy varit synlig under de senaste 75 sekunderna. PB omfattar KM och Sverigetouren samt bästa testtider som simmaren valt att dela. Saldon hämtas från spelarkorten.</p>
     </>)}
   </>

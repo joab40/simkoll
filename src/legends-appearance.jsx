@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import { bodyParts, neutralPart, options } from '../shared/legends-player.js'
-import { Sprite } from './legends-wardrobe.jsx'
+import { Salon, Beard } from './legends-salon.jsx'
 import './legends-appearance.css'
 
 const sections = { hair:'Frisyr', beard:'Skägg', body:'Kropp' }
@@ -17,21 +17,9 @@ export function AppearancePicker({model,change,onView,body,colors}){
           onView?.(id==='body'?'motion':'face')
         }}>{label}</button>)}
     </div>
-    {section==='body'?body:<>
-      <div className="sl-look-current">
-        <strong>{options[section][current]}</strong>
-        <span>{hair&&model.cap?'Hårval tar av mössan':hair?'Välj frisyr':'Följer hårfärgen'}</span>
-      </div>
-      <div className="sl-look-grid" data-style={section} role="group" aria-label={sections[section]}>
-        {options[section].map((label,i)=>{
-          const next={...model,[section]:i,...(hair&&{cap:0})}
-          return <button type="button" key={section+i} aria-pressed={i===current}
-            title={label} aria-label={label} onClick={()=>change(next)}>
-            <Sprite model={{...next,goggles:0,cap:0}} view="face"/>
-            <span>{label}</span>
-          </button>
-        })}
-      </div>
+    {section==='body'?body:hair?<Salon model={model} change={next=>{change({...next,cap:0});onView?.('face')}}/>:<>
+      <div className="sl-look-current"><strong>{options.beard[current]}</strong><span>Följer hårfärgen</span></div>
+      <Beard model={model} change={change}/>
       {colors?.(section)}
     </>}
   </div>

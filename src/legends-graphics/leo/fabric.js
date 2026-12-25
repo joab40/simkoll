@@ -174,7 +174,7 @@ export function createJersey(image,id=1) {
   const original={shirt,shorts,trim,pattern:'plain',skin:skin[preset.skin][1],eyes:eyes[preset.eyes],hairColor:hair[preset.hairColor][1]}
   const dye=createDyedTexture(image,original,brightness[id],(x,y,r,g,b)=>
     teamFabricAt(id,x,y,r,g,b) || detailAt(id,x,y,r,g,b))
-  return (kit,model=preset)=>dye({...kit,skin:skin[model.skin][1],eyes:eyes[model.eyes],hairColor:hair[model.hairColor][1]})
+  return (kit,model=preset)=>dye({...kit,skin:skin[model.skin][1],eyes:eyes[model.eyes],hairColor:hair[model.hairColor][1],hairFinish:model.hairFinish||0})
 }
 
 export function createDyedTexture(image,original,levels,zoneAt) {
@@ -201,17 +201,24 @@ export function createDyedTexture(image,original,levels,zoneAt) {
     let redraw=false
     for(const [part,indices] of Object.entries(zones)){
       const cloth=part==='shirt'||part==='shorts'
-      if(last[part]===next[part] && !(cloth && (changed || (mask && last.trim!==next.trim))))continue
+      const locks=part==='hairColor'
+      if(!(locks&&last.hairFinish!==next.hairFinish) && last[part]===next[part] && !(cloth && (changed || (mask && last.trim!==next.trim))))continue
       redraw=true
       const midpoint=levels[part]
       const table=next[part]===original[part]?null:ramp(next[part],midpoint)
+      // Tint the original line art in place, keeping the same cut when a
+      // swimmer adds highlights to a base character's illustrated hair.
+      const finish=locks&&next.hairFinish
       const print=mask && cloth?ramp(next.trim,midpoint):null
       for(const i of indices){
         const sample=3*Math.max(source[i],source[i+1],source[i+2])
+        const shine=finish?Math.min(1,sample/(midpoint*3)):0
         const alpha=print?mask[i+3]/255*.9:0
         for(let n=0;n<3;n++){
           const color=table ? table[sample+n] : source[i+n]
-          pixels[i+n]=alpha?color*(1-alpha)+print[sample+n]*alpha:color
+          if(finish===2)pixels[i+n]=color*(.38+.62*shine**3)
+          else if(finish)pixels[i+n]=color+(255-color)*(finish===1?.44*shine**6:.35*shine)
+          else pixels[i+n]=alpha?color*(1-alpha)+print[sample+n]*alpha:color
         }
       }
     }

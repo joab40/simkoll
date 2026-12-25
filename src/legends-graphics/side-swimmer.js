@@ -1,6 +1,8 @@
+import { drawHair } from './nova/hair.js'
+import { tools } from './nova/render.js'
 import { standardTechnique } from '../../shared/legends-technique.js'
 import { athleteLook } from './identity.js'
-import { gameFabric, lensColor, hair } from './materials.js'
+import { gameFabric, lensColor } from './materials.js'
 import { drawCap } from './caps.js'
 import { drawLimb } from './limb.js'
 import { scaleAt } from './proportions.js'
@@ -14,7 +16,7 @@ const ink='#06132d'
 // brings the arms past the head. All segments keep their lengths in flight.
 export function drawSideSwimmer(c,model,{x,y,angle,extension=1,stroke=0,beat=0,drive=0},portrait,look=athleteLook(model),settings=standardTechnique) {
   const {body,onePiece}=look
-  const suit=onePiece?gameFabric(model):body, shorts=gameFabric(model,'shorts'), locks=hair[model.hairColor]
+  const suit=onePiece?gameFabric(model):body, shorts=gameFabric(model,'shorts')
   const [dark,mid,bright]=suit
   const [shade,tone,light]=body
   const {width,height}=look.dimensions
@@ -45,19 +47,10 @@ export function drawSideSwimmer(c,model,{x,y,angle,extension=1,stroke=0,beat=0,d
       if(model.cap){
         c.save();c.translate(-18,-20);c.scale(.355,.33);drawCap(c,model.cap);c.restore()
       }else{
-        if(model.hair===0||model.hair===3){
-          const count=model.hair===3?4:1
-          for(let i=0;i<count;i++){
-            const size=count===1?10:7-i
-            oval(ink,-15-i*7,-12+i*2,size+1,size+1)
-            oval(locks[1],-15-i*7,-12+i*2,size,size)
-            oval(locks[2],-15-i*7,-16+i*2,size*.6,2)
-          }
-        }
-        paint(locks[0],'M-13 9Q-25 -9 -12 -16Q-3 -24 9 -17L15 -18L14 -15L18 -13L13 -6L11 -11Q2 -9 -1 1L-6 0L-8 9Z',1.6)
-        paint(locks[1],'M-16 -7Q-9 -21 8 -16L13 -17Q8 -12 -1 -11L-12 0L-10 -9Z')
-        paint(locks[2],'M-13 -10Q-4 -18 4 -15L-3 -14L-9 -9L-8 -13Z')
-        if(model.hair===2)for(let i=0;i<6;i++)oval(locks[i%2],i*5-15,-13-Math.sin(i*.65)*4,5,5)
+        c.save()
+        c.scale(.436,.43)
+        drawHair(tools(c),model.hair,look.palette.hair,model.avatar===4)
+        c.restore()
       }
       paint(ink,'M-16 -4L13 -3L13 0L-16 -1Z')
       oval(tone,-5,2,3.8,4.6);oval(shade,-6,2,1.6,2)

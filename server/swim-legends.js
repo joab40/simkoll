@@ -116,7 +116,7 @@ async function coach(request, setting, betaGroupId, betaProfileIds, studio) {
     await validateSwimmers([id], setting, betaGroupId)
     const result = await coachBetaPlayer(request, id)
     if (result.added) {
-      await writeAuditLog(request, { eventType:'swim_legends_coins', role:'coach', profileId:id,
+      await writeAuditLog(request, { eventType:result.giftEnergy?'swim_legends_energy':'swim_legends_coins', role:'coach', profileId:id,
         details:{ coachAccountId:actor.sub, amount:result.added } })
     }
     if (result.reset) {
@@ -267,7 +267,7 @@ export async function swimLegends(request, role) {
   check(['GET','POST'].includes(request.method), 'Metoden stöds inte.', 405)
   check(role === 'coach' || role === 'swimmer', 'Logga in för att fortsätta.', 403)
   if (request.query.club !== undefined) check(role==='coach' && request.query.tester===undefined,'Endast tränare kan bygga lag.',403)
-  if (request.query.tester !== undefined || request.query.member !== undefined || ['reset-player','add-coins','adjust-player'].includes(request.body?.action)) {
+  if (request.query.tester !== undefined || request.query.member !== undefined || ['reset-player','add-coins','add-energy','adjust-player'].includes(request.body?.action)) {
     check(role === 'coach' && request.query.tester !== undefined, 'Endast behöriga tränare kan hantera betaspelare.', 403)
   }
   if (request.query.player !== undefined) check(role === 'swimmer', 'Logga in med din simmarprofil.', 403)

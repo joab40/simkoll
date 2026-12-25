@@ -1,3 +1,4 @@
+import { expressiveModel } from './legends-graphics/expression.js'
 import React, { useLayoutEffect, useRef } from 'react'
 import { customProportions } from './legends-graphics/proportions.js'
 import { animationArtist } from './legends-graphics/animation/render.js'
@@ -44,7 +45,7 @@ export function requestArtist(model,ready,fallback) {
 // The same head layers as the studio, rasterised once per station.
 // Passing a mutable canvas lets the drill keep its clock during decoding.
 export function gamePortrait(model,swimming,ready){
-  const look=swimming?{...model,position:1}:{...model,cap:0,goggles:0}
+  const look=swimming?expressiveModel({...model,position:1},'focus'):{...model,cap:0,goggles:0}
   return requestArtist(look,paint=>{
     const canvas=document.createElement('canvas')
     canvas.width=canvas.height=224

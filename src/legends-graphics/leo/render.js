@@ -131,7 +131,7 @@ export function teamArtist(image,id) {
       view==='garment'?[264,595,480,480]:view==='team'?[200,0,624,1540]:[0,0,1024,1540]
     let [x,y,w,h]=crop
     if(view==='face'&&!kit.cap&&model.hair>=6){
-      const margin=model.hair===7?32:model.hair===6?28:18
+      const margin=model.hair===7?32:model.hair===6||model.hair>=10?30:18
       x-=margin+(model.hair===7?(id===1?-32:32):0)
       y-=margin
       w+=margin*2
@@ -150,7 +150,7 @@ export function teamArtist(image,id) {
     }
     if(full && !raw)fitSwimmer(ctx,model,view==='team')
     ctx.save()
-    const restyled=!kit.cap && (model.hair!==preset.hair || (id===4 && model.hairColor!==preset.hairColor))
+    const restyled=!kit.cap && (model.hair!==preset.hair || (id===4 && (model.hairFinish || model.hairColor!==preset.hairColor)))
     // Keep only the swimmer's texture region, excluding the unused margins.
     if(fit.bounds)ctx.clip(new Path2D(fit.bounds))
     if(view==='head')ctx.clip(headMask(model))
@@ -160,9 +160,9 @@ export function teamArtist(image,id) {
     // the original colours needs no pixel readback or fabric classification.
     // The replacement hair carries its own dye. Recolouring the hidden
     // original would also brighten stray pixels around the ear and brow.
-    const textureModel=restyled?{...model,hairColor:preset.hairColor}:model
+    const textureModel=restyled?{...model,hairColor:preset.hairColor,hairFinish:0}:model
     const custom=kit.pattern!=='plain' || kit.shirt!==shirt || kit.shorts!==shorts || kit.trim!==trim ||
-      model.skin!==preset.skin || textureModel.hairColor!==preset.hairColor || model.eyes!==preset.eyes
+      model.skin!==preset.skin || textureModel.hairFinish || textureModel.hairColor!==preset.hairColor || model.eyes!==preset.eyes
     if(custom && !jersey)jersey=createJersey(image,id)
     const texture=custom?jersey(kit,textureModel):image
     ctx.drawImage(texture,0,0)

@@ -4,7 +4,7 @@ import { careerProgress } from '../src/legends-graphics/development.js'
 import { raceSkills } from '../shared/legends-km-engine.js'
 import { personalBests } from '../shared/legends-monitor.js'
 import { reviewPlayerEdit } from '../shared/legends-player-card.js'
-import { pooled } from '../shared/legends-training.js'
+import { creditPlayer } from './legends-grant.js'
 import { trainingContext } from './legends-training.js'
 import { careerFilter } from './legends-player.js'
 import { supabaseRequest } from './supabase.js'
@@ -75,14 +75,7 @@ export async function coachPlayerCard(request,profileId,group,member,coachAccoun
   check(isDeepStrictEqual(card,snapshot))
   const review=reviewPlayerEdit(card,changes)
   check(review?.edits.length,'Kontrollera spelvärdena och försök igen.',400)
-  const next={...state}
-  if(changes.coins)next.giftCoins=(state.giftCoins||0)+changes.coins
-  if(changes.energy){
-    next.reserve={shared:pooled(state.reserve)+changes.energy}
-    next.giftEnergy=(state.giftEnergy||0)+changes.energy
-  }
-  check([next.giftCoins??0,next.giftEnergy??0,pooled(next.reserve)].every(Number.isSafeInteger),'Kontrollera spelarens saldo.')
-  if(state.round)next.round={...state.round,beforeGrant:state.round.beforeGrant??trainingRevision}
+  const next=creditPlayer(state,trainingRevision,changes)
   const patch={training_state:next,training_revision:trainingRevision+1,updated_at:new Date().toISOString()}
   if(review.next.favoriteStroke!==card.favoriteStroke||review.next.raceClass!==card.raceClass){
     patch.model={...player.model,...(review.next.favoriteStroke&&{favoriteStroke:review.next.favoriteStroke}),

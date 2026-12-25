@@ -1,5 +1,6 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { groups, Icon, Choices } from './legends-design.jsx'
+import { groups, Icon } from './legends-design.jsx'
+import { Salon } from './legends-salon.jsx'
 import { baseBuild, programs, programBuild } from './legends-graphics/nova/build.js'
 import { defaultSize, options } from '../shared/legends-player.js'
 import { customize, kitFor } from '../shared/legends-outfit.js'
@@ -72,7 +73,8 @@ function BodySettings({model,update,program,setProgram,amount,setAmount}){
 function KitSettings({model,update,original}){
   const kit=kitFor(model)
   const saved=kitFor(original)
-  const changed=model.hair!==original.hair || Object.keys(kit).some(key=>kit[key]!==saved[key])
+  const changed=['hair','hairColor','hairFinish'].some(key=>model[key]!==original[key]) ||
+    Object.keys(kit).some(key=>kit[key]!==saved[key])
   const [tab,setTab]=useState(1)
   const Panel=groups[tab][2]
   return <div className="kit-editor">
@@ -81,8 +83,10 @@ function KitSettings({model,update,original}){
         aria-pressed={i===tab} onClick={()=>setTab(i)}><Icon name={icon}/>{name}</button>)}
     </div>
     <div className="leo-items">
-      {tab===1 && <Choices label="Frisyr utan mössa" items={options.hair} value={model.cap?-1:model.hair}
-        change={hair=>update({...model,hair,cap:0})}/>}
+      {tab===1 && <details className="sal-load">
+        <summary>Frisörsalongen · {options.hair[model.hair]}</summary>
+        <Salon model={model} change={next=>update({...next,cap:0})}/>
+      </details>}
       <Panel kit={kit} avatar={model.avatar} change={patch=>update(customize(model,patch))}/>
     </div>
     <button type="button" onClick={()=>update({...original,build:model.build,size:model.size??defaultSize})}

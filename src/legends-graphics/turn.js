@@ -1,3 +1,4 @@
+import { hairShape } from '../../shared/legends-hair.js'
 import { standardTechnique } from '../../shared/legends-technique.js'
 import { drawCapPrint } from './caps.js'
 import { lensColor } from './materials.js'
@@ -34,6 +35,7 @@ export function turnArtist(c,model,look,settings=standardTechnique){
   h.translate(40,40)
   h.beginPath()
   h.arc(0,0,37,0,2*Math.PI)
+  const shape=hairShape(model.hair)
   h.fillStyle=palette.hair[2]
   h.fill()
   h.strokeStyle=ink
@@ -51,7 +53,7 @@ export function turnArtist(c,model,look,settings=standardTechnique){
       h.rotate(Math.PI*.2)
       h.fillStyle=palette.hair[1+i%3]
       h.beginPath()
-      h.ellipse(20,0,16,model.hair===2||model.hair===6?12:6,-.46,0,Math.PI*2)
+      h.ellipse(20,0,16,shape.curls?12:6,-.46,0,Math.PI*2)
       h.fill()
     }
   }
@@ -126,8 +128,8 @@ export function turnArtist(c,model,look,settings=standardTechnique){
     c.translate(head,0)
     c.rotate(facing<0?Math.PI:0)
     if(!model.cap){
-      if(model.hair===0||model.hair===3||model.hair===7)oval(palette.hair[1],-9,0,model.hair===7?12:7,7)
-      if(model.hair===9)for(const side of [-1,1])oval(palette.hair[1],-7,side*9,5,5)
+      if(shape.buns===1||shape.length)oval(palette.hair[1],-9,0,shape.length===2?13:7,7)
+      if(shape.buns===2)for(const side of [-1,1])oval(palette.hair[1],-7,side*9,5,5)
     }
     c.drawImage(crown,-11,-11,22,22)
     c.restore()

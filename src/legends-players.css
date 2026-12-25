@@ -108,3 +108,15 @@ body:has(.pc-dialog[open]) {overflow:hidden}
 }
 .pc-specialty{display:grid;gap:6px;margin-block:14px;color:#b9daef;font-weight:700}
 .pc-specialty select{background:#071d38;color:white;border:1px solid #4388b6;border-radius:10px;padding:10px;font:inherit}
+
+.pc-energy { display:grid; gap:15px }
+.pc-energy label { display:grid; grid-template-columns:1fr minmax(80px,35%); gap:8px; align-items:center; font-weight:750 }
+.pc-energy-meter { display:flex; align-items:center; justify-content:space-evenly; background:linear-gradient(115deg,#113353,#08415c); color:#c3e4fc; text-align:center; border:1px solid #347ba0; border-radius:15px; padding:14px; font-size:14px }
+.pc-energy-meter b { display:block; font-size:30px; color:white }
+.pc-energy-meter span:last-child b { color:#69ffe1 }
+.pc-amounts { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px }
+.pc-dialog .pc-amounts button:not(.sl-race-button) { padding:7px; color:#7ff6ee }
+.sc-game .lc-body button.pc-add-energy:not(.sl-race-button) { color:#7dffe7; border-color:#24beac; background:linear-gradient(120deg,#0d4658,#043449); font-size:14px; min-height:40px }
+@container career (max-width:650px){
+  .pc-detail[data-mode=energy] .pc-stage,.pc-detail[data-mode=receipt] .pc-stage { display:none }
+}

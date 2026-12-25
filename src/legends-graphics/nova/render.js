@@ -92,7 +92,7 @@ export function novaArtist(){
         paintSuit(art,pose)
         ctx.clearRect(-85,0,170,226)
       }else{
-        const key=model.cap?'cap-'+model.cap+'-'+(model.avatar===1):model.hair+'-'+model.hairColor
+        const key=model.cap?'cap-'+model.cap+'-'+(model.avatar===1):model.hair+'-'+model.hairColor+'-'+(model.hairFinish||0)
         if(!head && !haircuts.has(key)){
           // Keep the team members plus a few wardrobe options in memory.
           if(haircuts.size>=8)haircuts.delete(haircuts.keys().next().value)

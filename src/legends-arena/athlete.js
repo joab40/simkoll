@@ -1,3 +1,4 @@
+import { expressiveModel } from '../legends-graphics/expression.js'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { drawCapPrint } from '../legends-graphics/caps.js'
@@ -181,7 +182,7 @@ function face(parent,model,skin,shade,ellipsoid,look,mobile){
   const seal=style&&material(style.frame)
   const band=style&&material(style.band)
   const lens=style&&raceLens(style,texture,mobile)
-  const map=texture(mobile?192:384,mobile?224:448,(c,w,h)=>paintRaceFace(c,w,h,look,model))
+  const map=texture(mobile?192:384,mobile?224:448,(c,w,h)=>paintRaceFace(c,w,h,look,expressiveModel(model,'focus')))
   const portrait=raceSkin(look.palette.skin,map)
   // Brow, cheekbone, jaw and chin have individual contours. Keep the nose
   // continuous with the face so it casts a single shadow at the waterline.

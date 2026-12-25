@@ -258,7 +258,7 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
       bests:select?.includes('bests:training_state->bests')?row.training_state.bests:undefined,
       owned:select?.includes('owned:training_state->owned')?row.training_state.owned:undefined,
       gainz:select?.includes('gainz:training_state->gainz')?row.training_state.gainz:undefined,
-      gift_coins:row.training_state.giftCoins,game_id:row.training_state.gameId??null}]:[])
+      gift_coins:row.training_state.giftCoins,gift_energy:row.training_state.giftEnergy,game_id:row.training_state.gameId??null}]:[])
   })
   async function call(body,player=profile,code='swim',cookie='simkoll_session=test',query={}){
     const result={setHeader(){},status(s){this.code=s;return this},json(data){this.data=data}}
@@ -656,6 +656,44 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
     assert.equal(shop.data.center.coins,1525)
     assert.deepEqual((await call()).data.player,{...player,gainz:{rope:25}})
     assert.equal((await manage(a,{action:'reset-player',confirmed:true,snapshot})).code,409)
+    const updated=(await manage(a)).data.tester
+    assert.equal((await manage(a,{action:'reset-player',confirmed:true,snapshot:updated})).code,200)
+    assert.equal((await manage(a,grant)).code,409)
+  })
+
+  await t.test('Coach credits energy to one invited player outside the club, once per snapshot',async()=>{
+    currentGameId=undefined
+    const player=(await call(create)).data.player
+    currentGameId=player.gameId
+    const other=structuredClone(rows.get(b))
+    const started=await call({action:'round-start',mode:'rope',tier:0,limit:25,revision:0})
+    const snapshot=(await manage(a)).data.tester
+    const grant={action:'add-energy',confirmed:true,amount:20,snapshot}
+    for(const amount of [0,-5,1.5,101,'20',null]){
+      assert.equal((await manage(a,{...grant,amount})).code,400)
+    }
+    assert.equal((await manage(a,grant,'swim')).code,403)
+    assert.equal((await call(grant)).code,403)
+    assert.equal((await manage(a,{...grant,confirmed:false})).code,400)
+    assert.equal((await manage(a,{...grant,snapshot:{...snapshot,profileId:b}})).code,400)
+    invites=[]
+    assert.equal((await manage(a,grant)).code,403)
+    invites=[a]
+    const responses=await Promise.all([manage(a,grant),manage(a,grant)])
+    assert.deepEqual(responses.map(r=>r.code).sort(),[200,409])
+    assert.equal(audits.at(-1).event_type,'swim_legends_energy')
+    assert.equal(audits.at(-1).details.amount,20)
+    const next=(await manage(a)).data.tester
+    assert.equal(next.giftEnergy,20)
+    assert.equal((await manage(a,{...grant,amount:100,snapshot:next})).data.giftEnergy,120)
+    assert.deepEqual(await home(),{points:1000,coins:1000,gifts:0,energy:156,earned:36,reserve:120,giftEnergy:120})
+    assert.deepEqual((await call()).data.player,player)
+    assert.deepEqual(rows.get(b),other)
+    rows.get(a).training_state.round.start-=20000
+    const result=await call({action:'round-end',roundId:started.data.roundId,moves:Array(10).fill(1094),revision:1})
+    assert.equal(result.code,200)
+    assert.equal(result.data.center.energy,131)
+    assert.equal(result.data.center.reserve,95)
     const updated=(await manage(a)).data.tester
     assert.equal((await manage(a,{action:'reset-player',confirmed:true,snapshot:updated})).code,200)
     assert.equal((await manage(a,grant)).code,409)

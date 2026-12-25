@@ -15,7 +15,7 @@ const StudioContext=createContext(null)
 const standard={program:'base',amount:800}
 
 // Keep each swimmer's preview independent from the persisted wardrobe and career.
-export function Studio({accountId,visible,children,animated=false,gainz,development,resting=false}){
+export function Studio({accountId,visible,children,animated=false,gainz,development,resting=false,mood}){
   const [cover,setCover]=useState(!animated)
   const [paint]=useState(()=>novaArtist())
   const [playing,setPlaying]=useState(()=>!window.matchMedia('(prefers-reduced-motion: reduce)').matches)
@@ -26,7 +26,7 @@ export function Studio({accountId,visible,children,animated=false,gainz,developm
     const key=visible && demoPlayerKey(accountId)
     return novaBuild(key ? readDemoTraining(key+'-training')?.state?.gainz : {})
   },[accountId,visible])
-  return <StudioContext.Provider value={{trained,development,cover,setCover,paint,playing,setPlaying,visible,motion,setMotion,profiles,setProfiles,demo,resting}}>
+  return <StudioContext.Provider value={{trained,development,cover,setCover,paint,playing,setPlaying,visible,motion,setMotion,profiles,setProfiles,demo,resting,mood}}>
     {children}
   </StudioContext.Provider>
 }
@@ -55,6 +55,14 @@ export function PlayButton({team=false}){
 function motionLabel(motion,model){
   if(motion.id!=='glasses' || model.goggles)return motion.label
   return model.cap?'Justera mössan':'Justera håret'
+}
+
+export function PortraitControls(){
+  const {playing,setPlaying}=useContext(StudioContext)
+  return <button type="button" className="sl-still" aria-label={playing?'Pausa porträtt':'Spela porträtt'}
+    onClick={()=>setPlaying(!playing)}><svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+      <path d={playing?'M4 3H8V17H4ZM12 3H16V17H12Z':'M5 2L18 10L5 18Z'}/>
+    </svg></button>
 }
 
 export function GameMotionControls({model}){
@@ -100,15 +108,15 @@ export function StudioControls({model}){
   </div>
 }
 
-const sizes={team:[520,1200],stage:gameFrame,face:[224,224],torso:[256,300],garment:[220,220]}
+const sizes={team:[520,1200],stage:gameFrame,face:[480,480],torso:[256,300],garment:[220,220]}
 export function StudioFigure({model,crop,animated=false,view=crop===face?'face':crop===torso?'torso':crop?'garment':'stage'}){
   const studio=useContext(StudioContext)
-  if(view==='face' || (view==='torso' && model.suit===3) || (studio.cover && !animated && !model.garmentOnly))return <Illustration model={model} view={view}/>
+  if((view==='face'&&!animated) || (view==='torso' && model.suit===3) || (studio.cover && !animated && !model.garmentOnly))return <Illustration model={model} view={view}/>
   return <MovingFigure model={model} view={view} studio={studio}/>
 }
 
 function MovingFigure({model,view,studio}){
-  const {paint,playing,visible,profiles,demo,motion,trained,resting}=studio
+  const {paint,playing,visible,profiles,demo,motion,trained,resting,mood}=studio
   const preview=profiles[model.avatar]??standard
   const build=useMemo(()=>{
     if(preview.program==='demo')return demo
@@ -118,7 +126,8 @@ function MovingFigure({model,view,studio}){
   const growth=studio.development?.growth
   const ref=useRef(null)
   const cursor=useRef({})
-  const moving=view==='team'||view==='stage'
+  const portrait=view==='face'
+  const moving=view==='team'||view==='stage'||portrait
   const action=view==='stage'?motion:motions[0]
   const id=({line:'streamline',win:'cheer'})[action.id]??action.id
   const running=visible && playing && moving
@@ -134,7 +143,7 @@ function MovingFigure({model,view,studio}){
       clock.action=action
       clock.time=team ? [.04,.21,.56,.73,.88][model.avatar] : running?0:clips[id].preview
     }
-    const draw=()=>actor?actor(canvas,{id,time:clock.time,build,view,growth,resting}):paint(canvas,action.id,clock.time,{model,build,view})
+    const draw=()=>actor?actor(canvas,{id,time:clock.time,build,view,growth,resting,mood,zoom:portrait?2:0}):paint(canvas,action.id,clock.time,{model,build,view})
     if(moving)canvas.dataset.art=actor?'illustrated-motion':'fallback'
     // Scale only the final stage. Keep the high-resolution character textures
     // and current pose when the player rotates the phone or changes the view.
@@ -154,7 +163,7 @@ function MovingFigure({model,view,studio}){
     const duration=clips[id].seconds*(resting?1800:1000)+(team?model.avatar*330:0)
     function tick(now){
       if(then===undefined)then=now
-      if(now-then>=(resting?55:team?49:15)){
+      if(now-then>=(resting?55:team?49:portrait||id==='idle'?40:15)){
         clock.time=(clock.time+Math.min(now-then,90)/duration)%1
         then=now
         draw()
@@ -168,6 +177,6 @@ function MovingFigure({model,view,studio}){
     })
     observer.observe(canvas)
     return ()=>{sizeObserver?.disconnect();observer.disconnect();cancelAnimationFrame(frame)}
-  },[action,id,build,model,paint,running,view,moving,actor,growth,width,height,resting])
+  },[action,id,build,model,paint,running,view,moving,actor,growth,width,height,resting,mood,portrait])
   return <canvas aria-hidden="true" ref={ref} width={width} height={height} data-motion={action.id}/>
 }

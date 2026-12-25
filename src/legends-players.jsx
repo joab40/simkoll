@@ -11,7 +11,7 @@ import { planningAddDays } from '../shared/weekly-planning.js'
 import { raceClasses,classLabel } from '../shared/legends-special.js'
 import { favoriteStrokes,options,strokeName } from '../shared/legends-player.js'
 import { clubColors,placement } from '../shared/legends-club.js'
-import { reviewPlayerEdit,skillValue,energyGrantLimit } from '../shared/legends-player-card.js'
+import { reviewPlayerEdit,skillValue,energyGrantLimit,energyGrantOptions } from '../shared/legends-player-card.js'
 import { LEGENDS_COIN_GRANT_LIMIT } from '../shared/swim-legends.js'
 import './legends-players.css'
 
@@ -92,11 +92,33 @@ function EditValues({card,draft,change,review,cancel,confirm}){
   </>
 }
 
-function PlayerCard({person,profile,data,practice,code,close,updated}){
+function EnergyGrant({card,draft,change,review,cancel,confirm}){
+  const valid=!!review?.edits.length
+  const enter=energy=>change({...draft,energy})
+  return <div className="pc-energy">
+    <h3>Lägg till energi</h3>
+    <div className="pc-energy-meter" role="status">
+      <span>Saldo nu<b>{format(card.energy)}</b></span>→<span>Nytt saldo<b>{valid?format(review.next.energy):'–'}</b></span>
+    </div>
+    <div className="pc-amounts" role="group" aria-label="Välj mängd">
+      {energyGrantOptions.map(n=><button type="button" key={n} aria-pressed={valid&&Number(draft.energy)===n}
+        onClick={()=>enter(String(n))}>+{n}</button>)}
+    </div>
+    <label>Extra energi<input type="text" inputMode="numeric" placeholder={'1–'+energyGrantLimit} value={draft.energy}
+      aria-invalid={!!draft.energy&&!valid} onChange={e=>enter(e.target.value)}/></label>
+    {!!draft.energy&&!valid?<p role="alert">Ange ett heltal mellan 1 och {energyGrantLimit}.</p>:
+      <p>Energin sparas i reserven. XP, Gainz och mynt är oförändrade.</p>}
+    <div className="lc-line"><button type="button" onClick={cancel}>Avbryt</button>
+      <button type="button" className="sc-primary" disabled={!valid} onClick={confirm}>Granska →</button></div>
+  </div>
+}
+
+export function PlayerCard({person,profile,data,practice,code,close,updated,energyOnly=false}){
   const dialog=useRef(null),summary=useRef(null),lock=useRef(false)
   const [card,setCard]=useState(null)
   const [draft,change]=useState(fresh)
-  const [mode,setMode]=useState('show')
+  const [mode,setMode]=useState(energyOnly?'energy':'show')
+  const [quick,setQuick]=useState(energyOnly)
   const [receipt,tell]=useState('')
   const [error,fail]=useState('')
   const [refresh,reload]=useState(0)
@@ -112,7 +134,7 @@ function PlayerCard({person,profile,data,practice,code,close,updated}){
     return ()=>node.close()
   },[])
   useEffect(()=>{
-    if(practice){setCard(person.card||practiceCard(person));return}
+    if(practice){setCard({...practiceCard(person),...person.card});return}
     const controller=new AbortController()
     const {signal}=controller
     apiRequest(url,code,{signal}).then(({card})=>{
@@ -144,12 +166,12 @@ function PlayerCard({person,profile,data,practice,code,close,updated}){
       if(!next||next.trainingRevision!==card.trainingRevision+1||next.member!==card.member||next.profileId!==card.profileId)throw new Error()
       setCard(next)
       updated(person,next)
-      tell(practice?'Ändrat i övningsläget.':'Sparat för '+name+'. Simmaren ser ändringarna när spelet öppnas igen.')
+      tell(quick?name+' fick '+changes.energy+' energi. Nytt saldo '+format(next.energy)+(practice?' i övningsläget.':'.'):practice?'Ändrat i övningsläget.':'Sparat för '+name+'. Simmaren ser ändringarna när spelet öppnas igen.')
     }catch(e){
       fail(e.status?e.message:'Ändringen kunde inte bekräftas. Kontrollera värdena innan du försöker igen.')
       setCard(null)
     }finally{
-      change(fresh());move('show');lock.current=false
+      change(fresh());move(energyOnly?'receipt':'show');lock.current=false
     }
   }
   return <dialog className="pc-dialog" aria-labelledby="pc-name" ref={dialog} onCancel={event=>{event.preventDefault();dismiss()}}>
@@ -163,13 +185,18 @@ function PlayerCard({person,profile,data,practice,code,close,updated}){
         <div className="pc-summary" tabIndex={-1} ref={summary}>
           <div className="lc-line"><h3>{person.nickname}</h3><b>Nivå {card?.level??person.level}</b></div>
           <p>{base!==person.nickname&&base+' · '}{options.style[person.model.style]} · {classLabel(card?.raceClass||person.model.raceClass)}{(card?card.favoriteStroke:person.model.favoriteStroke)&&' · '+strokeName(card?card.favoriteStroke:person.model.favoriteStroke)}</p>
-          <Team person={person} board={data.board} full/>
-          {error?<><p role="alert">{error}</p><button type="button" onClick={()=>{fail('');reload(refresh+1)}}>Hämta igen</button></>:
-            !card?<p role="status">Hämtar spelvärden…</p>:mode==='show'?<>
+          {!energyOnly&&<Team person={person} board={data.board} full/>}
+          {error?<><p role="alert">{error}</p><button type="button" onClick={()=>{fail('');move(energyOnly?'energy':'show');reload(refresh+1)}}>Hämta igen</button></>:
+            !card?<p role="status">Hämtar spelvärden…</p>:mode==='receipt'?<>
+              <p role="status" className="lc-success">{receipt}</p>
+              <button type="button" className="sc-primary" onClick={close}>Klart</button>
+            </>:mode==='energy'?<EnergyGrant {...{card,draft,change,review}} confirm={()=>move('review')}
+              cancel={()=>{if(energyOnly)return close();change(fresh());move('show')}}/>:mode==='show'?<>
               <div className="pc-values">
                 {[[card.xp,'XP'],[card.gainz,'Gainz'],[card.coins,'Mynt'],[card.energy,'Energi']].map(([value,label])=>
                   <div key={label}><strong>{format(value)}</strong><small>{label}</small></div>)}
               </div>
+              <button type="button" className="pc-add-energy" onClick={()=>{tell('');setQuick(true);move('energy')}}>+ Lägg till energi</button>
               <h3>Egenskaper</h3>
               <div className="pc-bars">
                 {Object.entries(card.skills).map(([id,skill])=>
@@ -177,7 +204,7 @@ function PlayerCard({person,profile,data,practice,code,close,updated}){
                     <b>{skillValue(skill)}</b>{!!skill.offset&&<small>Tränat {skill.trained} · Tränare {skill.offset>0?'+':''}{skill.offset}</small>}</div>)}
               </div>
               {receipt&&<p role="status" className="lc-success">{receipt}</p>}
-              <button type="button" className="sc-primary" onClick={()=>{tell('');move('edit')}}>Justera spelvärden</button>
+              <button type="button" className="sc-primary" onClick={()=>{tell('');setQuick(false);move('edit')}}>Justera spelvärden</button>
             </>:mode==='edit'?<EditValues {...{card,draft,change,review}} confirm={()=>move('review')} cancel={()=>{change(fresh());move('show')}}/>:<>
               <h3>Granska ändringar</h3>
               <div className="pc-review">{review.edits.map(edit=><div key={edit.name}>
@@ -185,7 +212,7 @@ function PlayerCard({person,profile,data,practice,code,close,updated}){
               </div>)}</div>
               <p>{practice?'Gäller bara övningsläget.':'Gäller spelet för '+name+(profile?.username?' ('+profile.username+')':'')+'. Simkoll-poäng och registrerade pass påverkas inte.'}</p>
               <div className="lc-line">
-                <button type="button" disabled={saving} onClick={()=>move('edit')}>Tillbaka</button>
+                <button type="button" disabled={saving} onClick={()=>move(quick?'energy':'edit')}>Tillbaka</button>
                 <button type="button" disabled={saving} className="sc-primary" onClick={save}>{saving?'Sparar…':practice?'Prova ändringen':'Bekräfta och spara'}</button>
               </div>
             </>}

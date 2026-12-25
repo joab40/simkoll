@@ -8,7 +8,7 @@ import { ClubGarment } from './legends-club-garment.jsx'
 import { Cap } from './legends-wardrobe.jsx'
 import GearArt from './legends-shop-art.jsx'
 import { capNames, capOrder } from './legends-graphics/caps.js'
-import { palette, patterns, watches, bands, randomKit } from './legends-graphics/leo/kit.js'
+import { palette, patterns, watches, bands } from './legends-graphics/leo/kit.js'
 import { goggleOrder } from './legends-graphics/goggle-styles.js'
 import { GoggleIcon } from './legends-goggle-icon.jsx'
 import './legends-leo.css'
@@ -206,20 +206,14 @@ function Collection({model,update,collection,goalCount}){
   </>
 }
 
-export function DesignPanel({model,update,collection,goalCount,onView,shopLink,appearance,tools,faceEditor}) {
+export function DesignPanel({model,update:apply,collection,goalCount,onView,shopLink,tools}) {
   const [tab,setTab]=useState(0)
-  const [history,setHistory]=useState([])
-  function apply(next){
-    if(collection)setHistory(items=>[...items.slice(-24),model])
-    update(next)
-  }
-  const tabs=[shopLink?'Badkläder':'Färger','Simprylar','Tillbehör','Stilar',...(collection?['Mina köp']:[]),...(appearance?['Utseende']:[])]
+  const tabs=[shopLink?'Badkläder':'Färger','Simprylar','Tillbehör','Stilar',...(collection?['Mina köp']:[])]
   const Panel=groups[tab]?.[2]
   return <div className="kit-editor">
-    {faceEditor?.(apply)}
     <div className="kit-tabs" role="group" aria-label="Anpassa din stil">
       {tabs.map((label,i)=><button type="button" key={label} aria-pressed={i===tab}
-        onClick={()=>{setTab(i);onView?.(i===1||i===5?'face':'stage')}}>{label}</button>)}
+        onClick={()=>{setTab(i);onView?.(i===1?'face':'stage')}}>{label}</button>)}
       <button type="button" className="kit-club-tab" aria-pressed={tab==='club'}
         onClick={()=>{setTab('club');onView?.('stage')}}><Icon name="shirt"/> Klubbkläder</button>
     </div>
@@ -231,13 +225,7 @@ export function DesignPanel({model,update,collection,goalCount,onView,shopLink,a
       {tab===3 && <SavedLooks model={model} update={apply}/>}
       {tab===2 && tools?.(apply)}
       {tab===4 && <><Collection goalCount={goalCount} model={model} update={apply} collection={collection}/>{shopLink}</>}
-      {tab===5 && appearance(apply)}
     </div>
-    {collection && <div className="kit-actions">
-      {!shopLink && <button type="button" onClick={()=>{apply(customize(model,randomKit()));onView?.('stage')}}><Icon name="mix"/>Slumpa</button>}
-      <button type="button" disabled={!history.length} onClick={()=>{update(history.at(-1));setHistory(history.slice(0,-1))}}>
-        <Icon name="undo"/>Ångra</button>
-    </div>}
   </div>
 }
 

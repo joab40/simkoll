@@ -12,20 +12,6 @@
 .sl-look-current { display:flex; align-items:center; justify-content:space-between; gap:6px; font-size:14px; }
 .sl-look-current span, .sl-shape small { font-size:12px; color:#b8d7ef; line-height:1.35; }
 .sl-look-current strong { color:#78f3ff; }
-.sl-look-grid { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:7px; }
-.sl-look-grid[data-style=beard] { grid-template-columns:repeat(3,minmax(0,1fr)); }
-.sl-look .sl-look-grid button[aria-pressed] {
-  position:relative; flex-direction:column; display:flex; align-items:center; min-width:0; min-height:52px;
-  padding:4px 1px 5px; gap:4px; font-size:12px; line-height:1.2; border-radius:12px;
-}
-.sl-look .sl-look-grid button[aria-pressed=false] {
-  background:radial-gradient(ellipse at 50% 55%,#16446c,#071c37 85%); border-color:#305577;
-}
-.sl-look .sl-look-grid button[aria-pressed=true]::after {
-  content:'✓'; position:absolute; top:2px; right:2px; border-radius:50%; padding:2px;
-  font-size:11px; line-height:1; font-weight:900; background:#65f4ff; color:#061933;
-}
-.sl-look .sl-look-grid canvas { width:min(100%,72px); height:auto; aspect-ratio:1; object-fit:contain; }
 .sl-shape { gap:3px; border-top:1px solid #31587d; padding-top:5px; }
 .sl-shape .sl-look-current button[type=button] { font-size:13px; color:#85f3ff; min-height:36px; border:0; background:none; padding:3px; box-shadow:none; }
 .sl-shape-row {
@@ -42,18 +28,9 @@
 }
 .sl-look button:focus-visible, .sl-shape :focus-visible { outline:3px solid #ffdc65; outline-offset:2px; }
 @container appearance (max-width:380px) {
-  .sl-look-grid, .sl-shape-row { gap:5px; }
-  .sl-look .sl-look-grid[data-style=hair] button span { display:none; }
-  .sl-look .sl-look-grid button[aria-pressed] { font-size:11px; }
-  .sl-look .sl-look-grid canvas { max-width:55px; }
+  .sl-shape-row { gap:5px; }
   .sl-look .sl-look-tabs button[aria-pressed] { font-size:13px; padding:2px; }
 }
 @container appearance (max-width:220px) {
-  .sl-look .sl-look-grid button span { display:none; }
   .sl-look-current { flex-wrap:wrap; }
-  .sl-look-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
 }
-
-.sl-look .sl-look-grid[data-style=beard] button {overflow:hidden;isolation:isolate}
-.sl-look .sl-look-grid[data-style=beard] canvas {width:88%;max-width:116px;transform:scale(1.34);transform-origin:50% 62%;z-index:-1}
-.sl-look .sl-look-grid[data-style=beard] button span {background:#061a34ed;border-radius:6px;padding:3px 4px;max-width:100%}

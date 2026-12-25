@@ -1,4 +1,5 @@
 import { validFace } from './legends-face.js'
+import { haircuts, hairColors, hairFinishes } from './legends-hair.js'
 import { TIME_STROKES } from './swim-times.js'
 
 import { raceClasses } from './legends-special.js'
@@ -20,7 +21,7 @@ export const defaultSize=2
 export const bodyParts = { hands:'Händer', arms:'Armar', thighs:'Lår', belly:'Mage' }
 export const neutralPart = 2
 const notches = ['−2','−1','Original','+1','+2']
-export const appearanceKeys = ['size','beard',...Object.keys(bodyParts)]
+export const appearanceKeys = ['size','beard','hairFinish',...Object.keys(bodyParts)]
 export function personalDetails(model) {
   const keys=[...appearanceKeys,'face']
   if(model.face || model.eyes!==presets[model.avatar].eyes)keys.push('eyes')
@@ -35,7 +36,7 @@ export const capPrints = [15,16,17,18,19,20,21,22]
 export const shopCapPrints = [clubCap,...capPrints]
 export const options = {
   ...Object.fromEntries(Object.keys(bodyParts).map(key=>[key,notches])),
-  hair:['Knut','Kort','Lockigt','Långt','Snagg','Sidbena','Afro','Hästsvans','Mohikan','Två knutar'],
+  hair:haircuts,hairFinish:hairFinishes,
   beard:['Utan','Mustasch','Stubb','Bockskägg','Kort skägg','Helskägg'],
   size:['XS','S','M','L','XL'],
   pool:['25 m inne','50 m ute'], raceSuit:raceSuits.map(suit => suit.name),
@@ -51,7 +52,7 @@ export const options = {
   board:['Utan','Med platta'], buoy:['Utan','Med dolme'],
   style:['Allround','Sprint','Distans','Tekniker'], avatar:['Nova','Leo','Lia','Ren','David'],
   watch:['Utan','Med klocka'], fins:['Utan','Med fenor'],
-  skin:['Ljus','Persika','Gyllene','Brun','Mörk'], hairColor:['Blond','Brun','Svart','Röd','Lila','Silver'],
+  skin:['Ljus','Persika','Gyllene','Brun','Mörk'], hairColor:hairColors,
   eyes:['Blå','Grön','Brun','Gråviolett'], color:['Havsblå','Korall','Violett','Mint','Guld','Stål','Svart'],
 }
 

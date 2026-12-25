@@ -1,3 +1,5 @@
+import { energyGrantLimit,validEnergyGrant } from '../shared/legends-player-card.js'
+import { creditPlayer } from './legends-grant.js'
 import { practiceView, recordSprint, validSprint } from '../shared/legends-practice.js'
 import { canWearGoals } from '../shared/legends-goal-rewards.js'
 import { randomUUID } from 'node:crypto'
@@ -51,21 +53,17 @@ export function careerFilter(gameId) {
   return '&training_state->>gameId=' + (gameId ? 'eq.' + gameId : 'is.null')
 }
 
-async function addCoins(filter, profileId, trainingRevision, amount) {
-  if (!validCoinGrant(amount)) fail('Ange ett heltal mellan 1 och 10 000 spelmynt.')
+async function addGift(filter, profileId, trainingRevision, amount, energy) {
+  if (energy) {
+    if (!validEnergyGrant(amount)) fail('Ange ett heltal mellan 1 och '+energyGrantLimit+' energi.')
+  } else if (!validCoinGrant(amount)) fail('Ange ett heltal mellan 1 och 10 000 spelmynt.')
   const read = await supabaseRequest(filter + '&select=training_state,training_revision')
   if (!read.ok) fail('Kunde inte hämta spelarens sparade spel.', 503)
   const [row] = await read.json()
   const changed = 'Spelet har ändrats. Hämta spelaren igen.'
   if (row?.training_revision !== trainingRevision) fail(changed, 409)
 
-  const state = row.training_state
-  const giftCoins = (state.giftCoins ?? 0) + amount
-  if (!Number.isSafeInteger(giftCoins)) fail('Kontrollera spelarens spelmynt.', 409)
-  const next = { ...state, giftCoins }
-  // An in-progress round may finish with its pre-grant revision. Keep its
-  // unique ID and the original revision across consecutive grants.
-  if (state.round) next.round = { ...state.round, beforeGrant:state.round.beforeGrant ?? trainingRevision }
+  const next=creditPlayer(row.training_state,trainingRevision,energy?{energy:amount}:{coins:amount})
   const result = await supabaseRequest(filter + '&select=profile_id', {
     method:'PATCH', headers:{ Prefer:'return=representation' },
     body:JSON.stringify({ training_state:next, training_revision:trainingRevision+1, updated_at:new Date().toISOString() }),
@@ -73,7 +71,7 @@ async function addCoins(filter, profileId, trainingRevision, amount) {
   if (!result.ok) fail('Kunde inte bekräfta tilldelningen. Hämta spelaren igen.', 503)
   const updated = await result.json()
   if (updated.length !== 1 || updated[0].profile_id !== profileId) fail(changed, 409)
-  return { profileId, added:amount, giftCoins, trainingRevision:trainingRevision+1 }
+  return { profileId, added:amount, ...(energy?{giftEnergy:next.giftEnergy}:{giftCoins:next.giftCoins}), trainingRevision:trainingRevision+1 }
 }
 
 // Only called after checking the coach grant and saved beta audience.
@@ -81,16 +79,17 @@ async function addCoins(filter, profileId, trainingRevision, amount) {
 export async function coachBetaPlayer(request, profileId) {
   const path = table + '?profile_id=eq.' + encodeURIComponent(profileId)
   if (request.method === 'GET') {
-    const read = await supabaseRequest(path + '&select=nickname,revision,first_start,first_relay,training_revision,game_id:training_state->>gameId,gift_coins:training_state->>giftCoins')
+    const read = await supabaseRequest(path + '&select=nickname,revision,first_start,first_relay,training_revision,game_id:training_state->>gameId,gift_coins:training_state->>giftCoins,gift_energy:training_state->>giftEnergy')
     if (!read.ok) fail('Kunde inte hämta spelarens sparade spel.',503)
     const [row] = await read.json()
     return {tester:row ? {
       profileId, nickname:row.nickname, gameId:row.game_id ?? null, revision:row.revision,
-      trainingRevision:row.training_revision, giftCoins:Number(row.gift_coins ?? 0), firstStart:row.first_start, firstRelay:row.first_relay,
+      trainingRevision:row.training_revision, giftCoins:Number(row.gift_coins ?? 0),
+      ...(row.gift_energy && {giftEnergy:Number(row.gift_energy)}), firstStart:row.first_start, firstRelay:row.first_relay,
     } : null}
   }
   const { action, confirmed, snapshot } = request.body || {}
-  if (!['reset-player','add-coins'].includes(action) || confirmed !== true || snapshot?.profileId !== profileId) {
+  if (!['reset-player','add-coins','add-energy'].includes(action) || confirmed !== true || snapshot?.profileId !== profileId) {
     fail('Bekräfta vald spelare och åtgärd.')
   }
   const { gameId, revision, trainingRevision, firstStart, firstRelay } = snapshot
@@ -100,7 +99,7 @@ export async function coachBetaPlayer(request, profileId) {
   // Use the same snapshot at write time to reject duplicates, resets and concurrent purchases.
   const filter = path + careerFilter(gameId) + '&revision=eq.' + revision +
     '&training_revision=eq.' + trainingRevision + '&first_start=eq.' + firstStart + '&first_relay=eq.' + firstRelay
-  if (action === 'add-coins') return addCoins(filter, profileId, trainingRevision, request.body.amount)
+  if (action === 'add-coins'||action === 'add-energy') return addGift(filter, profileId, trainingRevision, request.body.amount, action==='add-energy')
   const result = await supabaseRequest(filter + '&select=profile_id', {method:'DELETE',headers:{Prefer:'return=representation'}})
   if (!result.ok) fail('Kunde inte nollställa spelet. Hämta spelaren igen.',503)
   const deleted = await result.json()

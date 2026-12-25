@@ -1,5 +1,7 @@
+import { hairShape } from '../shared/legends-hair.js'
+import { hairPalette } from './legends-graphics/nova/materials.js'
 import React, { useEffect, useRef, useState } from 'react'
-import { gameFabric, hair, lensColor, skin } from './legends-graphics/materials.js'
+import { gameFabric, lensColor, skin } from './legends-graphics/materials.js'
 import { capColor } from './legends-graphics/caps.js'
 import { gameDimensions, partScales } from './legends-graphics/proportions.js'
 import { usePublished } from './legends-studio-context.js'
@@ -44,7 +46,8 @@ export function Pool({ model, leg, progress, moving, stroke, techniques }) {
   const {arms,hands,thighs,belly}=partScales(model)
   const [dark, mid, trim] = gameFabric(model)
   const [,shorts]=gameFabric(model,'shorts')
-  const light=capColor(model.cap)??hair[model.hairColor][1]
+  const cut=hairShape(model.hair)
+  const light=capColor(model.cap)??hairPalette(model)[2]
   const tone = skin[model.skin][1]
   return <div className="sl-water" aria-hidden="true">
     <div className="sl-lane" style={{'--swimmer-length':height,'--swimmer-width':width/height}}>
@@ -64,15 +67,15 @@ export function Pool({ model, leg, progress, moving, stroke, techniques }) {
           <path d={`M46 34 Q62 ${34-12*(belly-1)} 71 27 Q82 26 83 39 Q82 52 71 51 Q62 ${44+12*(belly-1)} 46 44Z`} fill={dark}/>
           <path d="M55 39 74 31 79 39 74 47Z" fill={mid} stroke={trim} strokeWidth="1.5"/>
           {!model.cap && <>
-            {[0,3,7].includes(model.hair)&&<ellipse cx="79" cy="39" rx={model.hair===7?10:6} ry="5" fill={light}/>}
-            {model.hair===9&&[32,46].map(y=><circle key={y} cx="81" cy={y} r="4" fill={light}/>)}
+            {(cut.buns===1||cut.length>0)&&<ellipse cx="79" cy="39" rx={cut.length===2?10:6} ry="5" fill={light}/>}
+            {cut.buns===2&&[32,46].map(y=><circle key={y} cx="81" cy={y} r="4" fill={light}/>)}
           </>}
           <circle cx="87" cy="39" r="9" fill={tone}/>
           {stroke === 'backstroke' ? <>
             <path d="M90 31a9 9 0 0 1 0 16z" fill={light}/>
             <path d="M87 33v12" stroke={lensColor[model.goggles]} strokeWidth="4" strokeDasharray="5 2" />
           </> : <>
-            <circle cx="89" cy="39" r={!model.cap&&model.hair===6?10:8} fill={light} stroke="#062346"/>
+            <circle cx="89" cy="39" r={!model.cap&&cut.curls?10:8} fill={light} stroke="#062346"/>
             <path d="M91 31 Q88 39 91 47" fill="none" stroke={lensColor[model.goggles]} strokeWidth="3"/>
           </>}
           <path d="M34 22l22 10m-13 22 17-8M6 38l22 1" stroke="#fff" strokeWidth="2" strokeLinecap="round"/>

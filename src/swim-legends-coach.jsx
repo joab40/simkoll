@@ -1,3 +1,4 @@
+import { energyGrantLimit,energyGrantOptions,validEnergyGrant } from '../shared/legends-player-card.js'
 import { StudioContext } from './legends-studio-context.js'
 import { CoachTitle } from './module-help.jsx'
 import React, { useEffect, useRef, useState } from 'react'
@@ -73,7 +74,7 @@ function Results({ results, suggestions, refresh, busy }) {
   </section>
 }
 
-function BetaPlayers({ code, players }) {
+export function BetaPlayers({ code, players }) {
   const [id, setId] = useState('')
   const [retry, setRetry] = useState(0)
   const [status, setStatus] = useState('loading')
@@ -85,8 +86,18 @@ function BetaPlayers({ code, players }) {
   const [amount, setAmount] = useState('')
   const [receipt, setReceipt] = useState('')
   const saving = status === 'saving' || status === 'crediting'
-  const coins = Number(amount)
-  const valid = /^\d+$/.test(amount) && validCoinGrant(coins)
+  const [energy,setEnergy]=useState(false)
+  const quantity=Number(amount)
+  const unit=energy?'energi':'spelmynt'
+  const limit=energy?energyGrantLimit:'10 000'
+  const field=energy?'giftEnergy':'giftCoins'
+  const valid=/^\d+$/.test(amount)&&(energy?validEnergyGrant(quantity):validCoinGrant(quantity))
+  function beginGrant(isEnergy){
+    setEnergy(isEnergy)
+    setReceipt('')
+    setAmount('')
+    setStatus('grant')
+  }
 
   function reload() {
     setStatus('loading')
@@ -115,15 +126,15 @@ function BetaPlayers({ code, players }) {
   async function grant() {
     if (status !== 'review' || !valid || snapshot?.profileId !== id) return
     setStatus('crediting')
-    const unknown = 'Tilldelningen kunde inte bekräftas. Hämta spelaren och kontrollera tilldelade mynt.'
+    const unknown = 'Tilldelningen kunde inte bekräftas. Hämta spelaren och kontrollera tilldelningen.'
     try {
       const result = await apiRequest(url, code, {
         method:'POST', headers:{ 'Content-Type':'application/json' },
-        body:JSON.stringify({ action:'add-coins', confirmed:true, snapshot, amount:coins }),
+        body:JSON.stringify({ action:energy?'add-energy':'add-coins', confirmed:true, snapshot, amount:quantity }),
       })
-      if (result.profileId !== id || result.added !== coins || result.trainingRevision !== snapshot.trainingRevision+1) throw new Error(unknown)
-      setSnapshot({ ...snapshot, giftCoins:result.giftCoins, trainingRevision:result.trainingRevision })
-      setReceipt(player.name+' fick '+coins+' spelmynt. Öppna Simbutiken igen för att se det nya saldot.')
+      if (result.profileId !== id || result.added !== quantity || result[field] !== (snapshot[field]??0)+quantity || result.trainingRevision !== snapshot.trainingRevision+1) throw new Error(unknown)
+      setSnapshot({ ...snapshot, [field]:result[field], trainingRevision:result.trainingRevision })
+      setReceipt(player.name+' fick '+quantity+' '+unit+'. Det nya saldot visas nästa gång spelet öppnas.')
       setAmount('')
       setStatus('ready')
     } catch (e) {
@@ -150,7 +161,7 @@ function BetaPlayers({ code, players }) {
 
   return <section className="legends-beta-settings legends-players">
     <div><h2>Betaspelare</h2>
-      <p>Ge extra spelmynt eller låt en betaspelare börja om. Simmaren ändrar själv sin avatar.</p>
+      <p>Ge extra energi eller spelmynt, eller låt en betaspelare börja om. Simmaren ändrar själv sin avatar.</p>
     </div>
     <label>Välj simmare
       <select disabled={saving} value={id} onChange={e => { setId(e.target.value); reload() }}>
@@ -167,38 +178,39 @@ function BetaPlayers({ code, players }) {
       {status === 'ready' && <>
         <div>
           <p>Sparad avatar · <strong>{snapshot.nickname}</strong></p>
-          <p>Tilldelat av tränare i det här spelet · <strong>{snapshot.giftCoins ?? 0} mynt</strong></p>
+          <p>Tilldelat av tränare i det här spelet · <strong>{snapshot.giftCoins ?? 0} mynt · {snapshot.giftEnergy ?? 0} energi</strong></p>
         </div>
         <div className="legends-player-actions">
-          <button type="button" className="secondary-button" onClick={() => { setReceipt(''); setStatus('coins') }}>Lägg till spelmynt</button>
+          <button type="button" className="secondary-button" onClick={()=>beginGrant(true)}>Lägg till energi</button>
+          <button type="button" className="secondary-button" onClick={()=>beginGrant(false)}>Lägg till spelmynt</button>
           <button type="button" className="text-button" onClick={() => { setReceipt(''); setStatus('confirm') }}>Nollställ spel…</button>
         </div>
         {receipt && <p className="legends-receipt" role="status">{receipt}</p>}
       </>}
-      {status === 'coins' && <div className="legends-grant">
-        <h3>Spelmynt till {player.name}</h3>
+      {status === 'grant' && <div className="legends-grant">
+        <h3>{energy?'Energi':'Spelmynt'} till {player.name}</h3>
         <div className="legends-player-actions">
-          <label>Antal spelmynt
-            <input inputMode="numeric" value={amount} placeholder="1–10 000" onChange={e => setAmount(e.target.value)}
+          <label>{energy?'Extra energi':'Antal spelmynt'}
+            <input inputMode="numeric" value={amount} placeholder={'1–'+limit} onChange={e => setAmount(e.target.value)}
               aria-invalid={Boolean(amount) && !valid} />
           </label>
-          {[100,500,1000].map(n => <button key={n} type="button" className="secondary-button" aria-pressed={valid && coins===n}
+          {(energy?energyGrantOptions:[100,500,1000]).map(n => <button key={n} type="button" className="secondary-button" aria-pressed={valid && quantity===n}
             onClick={() => setAmount(String(n))}>{n}</button>)}
         </div>
-        {amount && !valid && <p role="alert">Ange ett heltal mellan 1 och 10 000.</p>}
-        <p>Mynten gäller i Simbutiken. Min nivå och spelarens Gainz påverkas inte.</p>
+        {amount && !valid && <p role="alert">Ange ett heltal mellan 1 och {limit}.</p>}
+        <p>{energy?'Energin läggs till i simmarens reserv och kan användas direkt vid nästa träning.':'Mynten gäller i Simbutiken.'} XP och Gainz påverkas inte.</p>
         <div className="legends-player-actions">
           <button type="button" className="text-button" onClick={() => { setAmount(''); setStatus('ready') }}>Avbryt</button>
           <button type="button" className="secondary-button" disabled={!valid} onClick={() => setStatus('review')}>Granska</button>
         </div>
       </div>}
       {(status === 'review' || status === 'crediting') && <div className="legends-grant">
-        <h3>Ge {coins} spelmynt till {player.name}?</h3>
+        <h3>Ge {quantity} {unit} till {player.name}?</h3>
         <p>{player.label} · Avatar <strong>{snapshot.nickname}</strong></p>
         <div className="legends-player-actions">
-          <button type="button" className="text-button" disabled={saving} onClick={() => setStatus('coins')}>Tillbaka</button>
+          <button type="button" className="text-button" disabled={saving} onClick={() => setStatus('grant')}>Tillbaka</button>
           <button type="button" className="primary-button" disabled={saving} onClick={grant}>
-            {saving ? 'Lägger till…' : 'Ge '+coins+' spelmynt'}
+            {saving ? 'Lägger till…' : 'Ge '+quantity+' '+unit}
           </button>
         </div>
       </div>}

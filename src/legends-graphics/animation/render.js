@@ -1,3 +1,4 @@
+import { expressiveModel } from '../expression.js'
 import { kitFor } from '../../../shared/legends-outfit.js'
 import { fitSwimmer, scaleAt, partScales } from '../proportions.js'
 import { drawFabricPattern } from '../leo/fabric.js'
@@ -207,7 +208,7 @@ export function animationArtist(paint,model) {
     sleeves:kit.clubTop?{...model,suit:kit.clubTop==='tee'?2:3}:null,
     palette:materials(model),print:kit.clubTop?null:shirtPrint(kit),dots:screen()}
   let source
-  return (canvas,{id,time,build,zoom=0,rig=false,reference=false,cover,thumbnail=false,view,lineup=false,growth,resting=false})=>{
+  return (canvas,{id,time,build,zoom=0,rig=false,reference=false,cover,thumbnail=false,view,lineup=false,growth,resting=false,mood})=>{
     // A club portrait only needs the illustrated head and the drawn collar.
     // Avoid allocating two full-size body canvases for every roster thumbnail.
     if(!actor.texture && !(kit.clubTop && zoom===2)){
@@ -273,14 +274,10 @@ export function animationArtist(paint,model) {
       }
       c.drawImage(source,0,0)
     }else{
-      // Relax the smile on the four smiling portraits only. Cache the
-      // expression with the rig and keep the player's saved face intact.
-      const restingFace=resting&&id==='idle'&&model.avatar!==4
-      if(!actor.head||actor.restingFace!==restingFace){
-        const face=restingFace?{...model,face:{v:1,...model.face,
-          smile:Math.max(-5,(model.face?.smile??0)-5),fullness:Math.max(-5,(model.face?.fullness??0)-4)}}:model
-        actor.head=makeHead(paint,face,profile.neck)
-        actor.restingFace=restingFace
+      const expression=mood??(resting&&id==='idle'?'rest':id==='cheer'?'win':id==='streamline'?'focus':'idle')
+      if(!actor.head||actor.expression!==expression){
+        actor.head=makeHead(paint,expressiveModel(model,expression),profile.neck)
+        actor.expression=expression
       }
       paintPose(c,actor,pose,id,resting&&id==='idle'?time:0)
       if(rig)joints(c,pose,scale/(width/(canvas.clientWidth||width)))

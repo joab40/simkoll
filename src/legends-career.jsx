@@ -4,11 +4,11 @@ import { goalCap,goalLens,avatarOrder, relayTeam, favoriteStrokes, nicknameForPl
 import { Cap, face, Item, LegendsLogo, loadTeam, palettes, Sprite, torso } from './legends-wardrobe.jsx'
 import { wearsJammers } from './legends-graphics/index.js'
 import { GoggleIcon } from './legends-goggle-icon.jsx'
-import { FaceButton } from './legends-face-editor.jsx'
-import { AppearancePicker, BodyControls } from './legends-appearance.jsx'
+import { LookStudio } from './legends-salon.jsx'
+import { BodyControls } from './legends-appearance.jsx'
 import { needsMotionPreview } from './legends-graphics/leo/render.js'
 import { DesignPanel, StarterKits } from './legends-design.jsx'
-import { GameMotionControls, Studio, StudioFigure } from './legends-studio-figures.jsx'
+import { GameMotionControls, PortraitControls, Studio, StudioFigure } from './legends-studio-figures.jsx'
 import { product } from '../shared/legends-shop.js'
 import { changeSwimmer, collarGoggles, kitChoice, selectKit, wearable } from '../shared/legends-outfit.js'
 import Partners from './legends-partners.jsx'
@@ -68,14 +68,25 @@ function Lineup({ members, names }) {
 }
 
 function Athlete({ model, name, children, gainz, development, view='stage', onView, resting=false }) {
+  const portrait=view==='look'||view==='face'
+  const [mood,setMood]=useState('idle')
+  const preview=useMemo(()=>view==='look'?{...model,cap:0,goggles:0}:model,[view,model])
   return <div className="sc-athlete">
-    {view==='motion'||(view==='stage' && (development||resting))?<Studio visible={view==='motion'||resting} animated gainz={gainz} development={development} resting={resting}>
-      <div className="sc-stage" data-view={view}><StudioFigure model={model}/></div>
+    {portrait||view==='motion'||(view==='stage' && (development||resting))?<Studio visible={portrait||view==='motion'||!onView} animated gainz={gainz} development={development}
+      mood={portrait?mood:undefined} resting={portrait?mood==='rest':resting}>
+      <div className="sc-stage" data-view={portrait?'face':view}>
+        <StudioFigure model={preview} view={portrait?'face':'stage'} animated/>
+        {portrait&&<PortraitControls/>}
+      </div>
+      {portrait&&<div className="sal-moods" role="group" aria-label="Prova uttryck">
+        {Object.entries({idle:'Lugn',focus:'Start',win:'PB',rest:'Vila'}).map(([key,title])=>
+          <button type="button" key={key} aria-pressed={mood===key} onClick={()=>setMood(key)}>{title}</button>)}
+      </div>}
       {view==='motion' && <GameMotionControls model={model}/>}
     </Studio>:<div className="sc-stage" data-view={view}><Sprite model={model} view={view}/></div>}
     {onView && <div role="group" aria-label="Visa avatar" className="kit-view">
       {Object.entries({stage:'Helfigur',face:'Porträtt',motion:'I rörelse'}).map(([id,title])=>
-        <button type="button" key={id} aria-pressed={view===id} onClick={()=>onView(id)}>{title}</button>)}
+        <button type="button" key={id} aria-pressed={view===id||portrait&&id==='face'} onClick={()=>onView(id==='face'&&portrait?view:id)}>{title}</button>)}
     </div>}
     <div className="sc-id"><b>{name || options.avatar[model.avatar]}</b>{children}
       {resting&&<span className="sc-rest"><SymbolIcon name="bolt"/>Vilar · 0 energi</span>}
@@ -208,20 +219,6 @@ function FavoritePicker({ model, change, locked, savedClass }) {
   </>
 }
 
-function Appearance({model,change,onView}){
-  return <AppearancePicker model={model} change={change} onView={onView}
-    colors={section=><>
-      <Choices label="Hårfärg" field="hairColor" keepCap={section==='beard'} model={model} change={change} />
-      <Choices label="Hudton" field="skin" model={model} change={change} />
-      <Choices label="Ögonfärg" field="eyes" model={model} change={change} />
-    </>}
-    body={<>
-      <Choices label="Avatarstorlek" field="size" model={model} change={change} />
-      <Choices label="Kroppsform" field="build" model={model} change={change} />
-      <BodyControls model={model} change={change}/>
-    </>}/>
-}
-
 function Creator({ step, locked, savedClass, team, draft, setDraft, bag, onView, shopLink, demo }) {
   const { model, nickname } = draft
   const change = next => {
@@ -264,29 +261,32 @@ function Creator({ step, locked, savedClass, team, draft, setDraft, bag, onView,
     {nicknameForPlayer(nickname) ? <p>Använd gärna ett påhittat namn.</p> :
       <p role="alert">Börja med en bokstav eller siffra. Använd högst 16 tecken utan emojis.</p>}
   </>
-  if (step === 1) return <>
-    <FaceButton model={model} change={change} mode={draft.revision?'edit':'create'} onView={onView}/>
-    <Appearance model={model} onView={onView} change={change}/>
-    <button className="sc-quiet" type="button" onClick={shuffle}><SymbolIcon name="shuffle" /> Slumpa utseende</button>
-  </>
   if (step === 2 && !shopLink) return <StarterKits model={model} update={change} />
-  if (step === 2) return <DesignPanel goalCount={draft.goalCount} model={model} update={change} onView={onView} collection={draft.collection||[]}
-    faceEditor={shopLink ? apply=><FaceButton model={model} change={apply} mode="studio" onView={onView}/> : null}
-    appearance={shopLink ? apply=><>
-      <div className="sc-bases" role="group" aria-label="Byt grundfigur">
-        {avatarOrder.map(i=><button type="button" key={i} aria-pressed={model.avatar===i}
-          onClick={()=>apply(changeSwimmer(model,i))}><Sprite model={team.members[i]} crop={face}/>{options.avatar[i]}</button>)}
-      </div>
-      {demo && <button className="sc-quiet" type="button" onClick={()=>apply({
-        ...team.members[model.avatar],style:model.style,
-        ...(model.raceClass && {raceClass:model.raceClass}),
-        ...(model.favoriteStroke && {favoriteStroke:model.favoriteStroke}),
-        ...(model.outfits && {outfits:model.outfits}),
-      })}>Hämta {options.avatar[model.avatar]} från tränarens Avatarstudio</button>}
-      <Appearance model={model} onView={onView} change={apply}/>
-    </> : null}
-    tools={apply=><details className="kit-tools"><summary>Redskap ur Simväskan</summary>
-      <PoolTools model={model} change={apply}/></details>} shopLink={shopLink}/>
+  if (step===1||step===2) return <>
+    <LookStudio model={model} change={change} onView={onView} mode={shopLink?'studio':draft.revision?'edit':'create'}
+      bases={shopLink && (apply=><>
+        <div className="sc-bases" role="group" aria-label="Byt grundfigur">
+          {avatarOrder.map(i=><button type="button" key={i} aria-pressed={model.avatar===i}
+            onClick={()=>apply(changeSwimmer(model,i))}><Sprite model={team.members[i]} crop={face}/>{options.avatar[i]}</button>)}
+        </div>
+        {demo && <details className="sal-load"><summary>Tränartest</summary>
+          <button className="sc-quiet" type="button" onClick={()=>apply({
+            ...team.members[model.avatar],style:model.style,
+            ...(model.raceClass && {raceClass:model.raceClass}),
+            ...(model.favoriteStroke && {favoriteStroke:model.favoriteStroke}),
+            ...(model.outfits && {outfits:model.outfits}),
+          })}>Hämta {options.avatar[model.avatar]} från tränarens Avatarstudio</button></details>}
+      </>)}
+      body={apply=><>
+        <Choices label="Avatarstorlek" field="size" model={model} change={apply} />
+        <Choices label="Kroppsform" field="build" model={model} change={apply} />
+        <BodyControls model={model} change={apply}/>
+      </>}
+      clothes={shopLink && (apply=><DesignPanel goalCount={draft.goalCount} model={model} update={apply} onView={onView} collection={draft.collection||[]}
+        tools={update=><details className="kit-tools"><summary>Redskap ur Simväskan</summary>
+          <PoolTools model={model} change={update}/></details>} shopLink={shopLink}/>)}/>
+    {step===1&&<button className="sc-quiet" type="button" onClick={shuffle}><SymbolIcon name="shuffle" /> Slumpa utseende</button>}
+  </>
   if (step === steps.length - 1) return <FavoritePicker savedClass={savedClass} locked={locked} model={model} change={change} />
   return <>
     <p>Vilken typ av simmare gillar du att vara? Det är din träning som avgör vilka lopp du blir bäst på.</p>
@@ -507,7 +507,7 @@ export default function LegendsCareer({ accountId, initialDay, initialMeet, init
     const selected = team.members[team.avatar]
     setDraft(player ? {...player,goalCount:demo?demoGoals.count:progress.data?.goals?.count??player.goalCount} : {nickname:options.avatar[team.avatar],model:{...selected,fins:0}})
     setStep(gear==='studio'?2:startStep)
-    setView('stage')
+    setView(gear==='studio'||startStep===1?'look':'stage')
     go(gear==='studio'?'studio':gear?'bag':'create')
   }
   function cancel() {
@@ -614,7 +614,7 @@ export default function LegendsCareer({ accountId, initialDay, initialMeet, init
           e.preventDefault()
           if (canSubmit) {
             if (ready) persist()
-            else {setView(step===0?'face':'stage');setStep(step+1)}
+            else {setView(step===0?'look':'stage');setStep(step+1)}
           }
         }}>
           {!studio && !bag && <div className="sc-caption">
@@ -622,7 +622,7 @@ export default function LegendsCareer({ accountId, initialDay, initialMeet, init
             <button type="button" disabled={busy} onClick={cancel}>{player ? 'Avbryt' : 'Till startsidan'}</button>
           </div>}
           {!bag && !studio && <div className="sc-steps">{steps.map((label,i) => <i key={label} className={i<=step?'active':''} />)}</div>}
-          <h2>{studio?'Avatarstudio':bag ? 'Simväskan' : steps[step]}</h2>
+          <h2>{studio?'Avatarstudion 2.0':bag ? 'Simväskan' : steps[step]}</h2>
           <fieldset disabled={busy}>
             <Creator savedClass={player?.model.raceClass} locked={player?.model.favoriteStroke} demo={demo} key={screen+step} step={step} team={team} draft={draft} setDraft={setDraft} bag={bag} onView={setView}
               shopLink={studio && <button type="button" className="sc-quiet" onClick={()=>dirty?persist(null,'shop'):go('shop')}>
@@ -632,7 +632,7 @@ export default function LegendsCareer({ accountId, initialDay, initialMeet, init
           {problemBox}
           <div className="sc-actions">
             {(studio || bag) && <button type="button" disabled={busy} onClick={cancel}>Avbryt</button>}
-            {!bag && !studio && step > 0 && <button type="button" disabled={busy} onClick={() => {setProblem(null);setView(step===2?'face':'stage');setStep(step-1)}}>← Bakåt</button>}
+            {!bag && !studio && step > 0 && <button type="button" disabled={busy} onClick={() => {setProblem(null);setView(step===2?'look':'stage');setStep(step-1)}}>← Bakåt</button>}
             <button type="submit" className="sc-primary" disabled={!canSubmit}>
               {busy ? 'Sparar…' : ready ? player ? 'Spara ändringar' : 'Skapa simmare' : 'Nästa'} <span>→</span>
             </button>
