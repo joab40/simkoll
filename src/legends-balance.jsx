@@ -1,4 +1,5 @@
 import GymLab from './legends-gym-lab.jsx'
+import CurveLab from './legends-curve-lab.jsx'
 import React, { useId, useMemo, useRef, useState } from 'react'
 import { families, tiers } from '../shared/legends-shop.js'
 import LevelLab from './legends-level-lab.jsx'
@@ -282,6 +283,8 @@ function SpecialBalance(){
   return <section aria-label="Specialträning i Balansstudion">
     <StudioBar editor={editor} problem={specialError(value)}/>
     <div className="bal-special">
+      <CurveLab curve={value.curve} live={live.curve} busy={busy}
+        edit={(curve,key)=>change({...value,curve},key&&'curve'+key)}/>
       <div className="bal-stack">
       <div className="bal-panel">
         <div className="bal-head"><h3>Specialsimsätt</h3><span>★ +{fmt(value.favorite.bonus)} %</span></div>
@@ -331,7 +334,7 @@ function SpecialBalance(){
         </div>
         <div className="bal-panel"><h3>När dras energin?</h3>
           <p>Spelaren väljer träningspass eller fri övning. Energi dras en gång vid genomfört pass. Testlopp tränar tajming. Startpriset gäller även 25 m. I lagkapp tränas den egna starten.</p>
-          <p>Alla tävlingsklasser har samma träningsvillkor. Bara publicerade priser och belöningar gäller för klubben.</p>
+          <p>Alla tävlingsklasser har samma träningsvillkor. Bara publicerade inställningar gäller för klubben.</p>
         </div>
       </div>
     </div>

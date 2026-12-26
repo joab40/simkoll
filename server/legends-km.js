@@ -113,7 +113,7 @@ export async function championships({setting,betaGroupId,invited,body,profile,fi
     return {groups,people:[],meets:[],seasons:[]}
   }
   const audience=betaGroupId?null:invited
-  const people=(await Promise.all(scope.map(g=>roster(g,audience,coach,false,true)))).flat()
+  const people=(await Promise.all(scope.map(g=>roster(g,audience,coach,false,true,null,studio)))).flat()
   let me=null
   if(!coach){
     const [mine]=await rows(await supabaseRequest('swim_legends_players?profile_id=eq.'+profile.id+filter+'&club_group=eq.'+group+'&select=club_key'))

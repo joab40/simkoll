@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { supabaseRequest } from './supabase.js'
 import { stockholmDate } from './profile-auth.js'
-import { strokeReceipt,strokes,trainingPrice,trainStroke } from '../shared/legends-special.js'
+import { specialRules,strokeReceipt,strokes,trainingPrice,trainStroke } from '../shared/legends-special.js'
 import { trainingView } from '../shared/legends-training.js'
 import { trainingContext } from './legends-training.js'
 import { duelOpponents,competitions } from './legends-duels.js'
@@ -67,7 +67,7 @@ export async function legendsTrials(profileId,group,body,gameFilter,studio,invit
     const [km,{development},opponent]=await Promise.all([meets(),
       trainingContext(profileId,group,player,{development:true,today,balances:!!body.price||!!body.meetId}),
       invitedRace?challengeOpponent(player,group,invited,body):duel?duelOpponents(player,group,invited,body):null])
-    const progress=careerProgress(development.now,{levels:levelRules(studio?.levels?.value)})
+    const progress=careerProgress(development.now,{levels:levelRules(studio?.levels?.value),strokeCurve:specialRules(studio?.special?.value).curve})
     const active=beginTrial(body,player.model,progress,{tests:state.tests,km,ledger:state.ledger,plans:state.plans,tourLog:body.meetId?tour().log:undefined,tour:{today,config}},randomUUID(),Date.now())
     if(active.tour){
       confirmRace(active,body.tourEnergy,development.balances?.energy,lookupRecord,studio?.records?.value)

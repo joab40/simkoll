@@ -37,6 +37,10 @@ export const legendsTrainingFaq = [
     answer: 'Med grundreglerna får du 20 % extra Gainz i simsättet. Ett pass för 5 Gainz ger då 6 på mätaren, med samma XP och energikostnad. Det gäller även simulerade pass. Medley ger 5 % extra i varje simsätt. Delar av en poäng sparas till nästa pass i samma simsätt. Klubben kan ändra bonusen och antalet byten i Balansstudion.',
   },
   {
+    question: 'Hur räknas min tidsvinst ut?',
+    answer: 'I Specialträning väljer du simsätt, distans och bassäng. Spelet jämför två lopp med samma avatar, utrustning och tajming. Det ena räknar med din specialträning och det andra räknar utan den. Skillnaden visar hur mycket tid du tjänat. Vändningar hjälper bara när loppet har en vändning. Mätarna i Min utveckling visar alltid 50 m i 25 m bassäng. Du behöver simma ett lopp för att sätta PB.',
+  },
+  {
     question: 'Hur blir jag bättre på 50 m bröstsim?',
     answer: 'Öppna Specialträning, välj bröstsim och sätt ett mål på 50 m i din bassäng. Träna till exempel svaldraget och bensparken. I kortbana har du också en vändning. Varje 100 Gainz höjer nivån i simsättet. Träningen ger störst effekt i början. Prova sedan ett testlopp mot ditt spel-PB.',
   },

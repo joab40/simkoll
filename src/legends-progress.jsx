@@ -1,6 +1,7 @@
 import { CareerPath } from './legends-journey.jsx'
 import StrokeBars from './legends-stroke-bars.jsx'
 import { specialRules,strokeTotals } from '../shared/legends-special.js'
+import { strokeSavings } from '../shared/legends-km-engine.js'
 import { levelAt,defaultLevels } from '../shared/legends-levels.js'
 import { useLevelRules,usePublished } from './legends-studio-context.js'
 import { defaultEnergyRules } from '../shared/legends-energy.js'
@@ -46,15 +47,18 @@ export function useCareerProgress({screen,player,recordId,demo,demoKey,demoMemor
   const gameId=player?.gameId
   const day=useEnergyDay(inRace)
   const visible=screen==='home'||screen==='progress'||screen==='goals'||screen==='start'||screen==='relay'||screen==='trial'||screen==='tour'||screen==='records'
+  // A shortcut can open special training before home has loaded. Let the
+  // centre settle the wallet there, and only read the missing career data.
+  const needSkills=screen==='special'&&!history
   // Parent renders can recreate both callbacks without changing the account.
   const api=useRef()
   useEffect(()=>{api.current={save,onRevoked}},[save,onRevoked])
   useEffect(()=>{
-    if(demo || !visible)return
+    if(demo || (!visible&&!needSkills))return
     let current=true
     setLoading(true)
     setError('')
-    api.current.save({action:'development',gameId,home:true}).then(data=>{
+    api.current.save({action:'development',gameId,home:visible}).then(data=>{
       if(!current)return
       if(!data.development?.now)throw new Error()
       setHistory(data.development)
@@ -65,10 +69,12 @@ export function useCareerProgress({screen,player,recordId,demo,demoKey,demoMemor
       setError(e.status===409?'Spelet har ändrats. Öppna Swim Legends igen.':'Kunde inte hämta din utveckling.')
     }).finally(()=>{if(current)setLoading(false)})
     return ()=>{current=false}
-  },[visible,request,gameId,demo,recordId,day])
+  },[visible,needSkills,request,gameId,demo,recordId,day])
   const rules=usePublished('energy')?.value||defaultEnergyRules
   const published=useLevelRules()
   const levels=history?.levels||published
+  const publishedCurve=specialRules(usePublished('special')?.value).curve
+  const strokeCurve=history?.strokeCurve||publishedCurve
   const local=demo&&!!player&&visible
   useEffect(()=>{
     if(local)openDemoTraining(demoKey&&demoKey+'-training',demoMemory,rules,levels)
@@ -76,11 +82,13 @@ export function useCareerProgress({screen,player,recordId,demo,demoKey,demoMemor
   const data=useMemo(()=>demo
     ? demoDevelopment(player?.gainz,demoMemory?.current?.state??readDemoTraining(demoKey && demoKey+'-training')?.state,rules,levels)
     : history,[demo,demoKey,demoMemory,player,history,rules,levels,day])
-  const now=useMemo(()=>data?careerProgress(data.now,{levels}):null,[data,levels])
+  const now=useMemo(()=>data?careerProgress(data.now,{levels,strokeCurve}):null,[data,levels,strokeCurve])
   function played(center){
     // TrainingCenter returns confirmed lifetime totals after a round. Use
     // them immediately when the player opens the editor from the shop.
-    if(!demo)setHistory(prev=>prev && {...prev,balances:homeBalances(center),now:{...prev.now,played:center.gainz,raceXp:center.raceXp,raceGainz:center.raceGainz,special:center.special,strokeGoals:center.strokeGoals,gearBonus:center.gearBonus}})
+    if(!demo)setHistory(prev=>prev && {...prev,strokeCurve:center.specialPrices?.curve||prev.strokeCurve,
+      balances:homeBalances(center),now:{...prev.now,played:center.gainz,raceXp:center.raceXp,raceGainz:center.raceGainz,
+        special:center.special,strokeGoals:center.strokeGoals,gearBonus:center.gearBonus}})
   }
   function toggle(){
     try{localStorage.setItem(preference,show?'1':'0')}catch{ /* Session only. */ }
@@ -250,7 +258,7 @@ export default function MyProgress({player,progress,back,train,demo,goals,specia
         </div>
         <LevelPath levels={levels} stage={stage} paid={data.balances?.levelRewards?.through}/>
         <GoalsLink goals={data.goals} onClick={goals}/>
-        <StrokeBars totals={strokeTotals(now.special)} favorite={player.model.favoriteStroke} bonus={bonus} train={special}/>
+        <StrokeBars totals={strokeTotals(now.special)} savings={strokeSavings(player.model,now)} favorite={player.model.favoriteStroke} bonus={bonus} train={special}/>
         <div className="lp-period" role="group" aria-label="Jämför utveckling">
           {Object.entries(periods).map(([id,name])=><button type="button" key={id} disabled={id!=='start'&&!data[id]}
             aria-pressed={period===id} onClick={()=>choose(id)}>{name}</button>)}

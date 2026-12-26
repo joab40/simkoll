@@ -8,6 +8,7 @@ import { validCoinGrant } from '../shared/swim-legends.js'
 import { sprintTraining,trainingView } from '../shared/legends-training.js'
 import { levelRules } from '../shared/legends-levels.js'
 import { careerProgress,awardCareer } from '../src/legends-graphics/development.js'
+import { specialRules } from '../shared/legends-special.js'
 import { avatarCard, legendsTraining, trainingContext } from './legends-training.js'
 import { checkinReceipt } from './legends-checkin.js'
 import { legendsTrials } from './legends-trials.js'
@@ -113,7 +114,8 @@ export async function coachBetaPlayer(request, profileId) {
 
 // Solo 25 m uses a moving target, not the Academy's start signal. Recompute
 // its time with the saved specialty and store the milestone in the same write.
-async function practiceResults(path, {action, attempt, avatarRevision, gym},profileId,group,levels) {
+async function practiceResults(path, {action, attempt, avatarRevision, gym},profileId,group,studio) {
+  const levels=levelRules(studio?.levels?.value)
   const opening = action === 'practice-open'
   if (!opening && !validSprint(attempt)) fail('Kontrollera starten och försök igen.')
   const select = opening && gym===true ? 'gymHistory:training_state->gymHistory,bests:training_state->bests' : opening ? 'practice:training_state->practice,bests:training_state->bests' :
@@ -137,7 +139,7 @@ async function practiceResults(path, {action, attempt, avatarRevision, gym},prof
         result:state.specialReceipt?.id===attempt.id?state.specialReceipt:{skipped:true}}
     }
     const now=Date.now()
-    const athlete=ctx&&{model:row.model,progress:careerProgress(ctx.development.now,{levels})}
+    const athlete=ctx&&{model:row.model,progress:careerProgress(ctx.development.now,{levels,strokeCurve:specialRules(studio?.special?.value).curve})}
     const practice=recordSprint(state,attempt,row.model.favoriteStroke,now,athlete)
     const training=paid?sprintTraining(ctx.wallet,attempt,now):null
     let next={...(training?.next||state),practice}
@@ -174,7 +176,7 @@ export async function legendsPlayer(request, profileId, trainingGroup,studio,inv
   if(typeof action==='string'&&action.startsWith('challenge-'))
     return challenges(profileId,trainingGroup,request.body,gameFilter,invited)
   if (action === 'practice-open' || action === 'practice-finish') {
-    return practiceResults(table + '?' + owner + gameFilter, request.body,profileId,trainingGroup,levelRules(studio?.levels?.value))
+    return practiceResults(table + '?' + owner + gameFilter, request.body,profileId,trainingGroup,studio)
   }
   const mine = owner + gameFilter + '&select=' + fields
   if (['trial-open','trial-duels','trial-plan','trial-goal','trial-start','trial-finish'].includes(action)) return legendsTrials(profileId,trainingGroup,request.body,gameFilter,studio,invited)

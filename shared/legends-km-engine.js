@@ -1,6 +1,6 @@
 import { paceGap } from './legends-pace-gaps.js'
 import { careerPace,fatigueAt,paceBand,pacingCost,raceEffort,trainingFocus } from './legends-pacing.js'
-import { swimBenefit } from './legends-special.js'
+import { strokes as trainingStrokes,swimBenefit } from './legends-special.js'
 import { strokeBonus, strokeForLeg } from './legends-splits.js'
 import { playerCategory, strokeName, wearOutfit } from './legends-player.js'
 import { neutralStart } from './legends-start.js'
@@ -41,7 +41,7 @@ export function lengthsFor(event,pool){
 }
 
 // A single skill profile for a player's time trials and club championships.
-export function raceSkills({scores,played,special,points,career}){
+export function raceSkills({scores,played,special,points,career,strokeCurve}){
   const skills=Object.fromEntries(scores.map(s=>[s.id,s.value]))
   const turnPractice=100*(1-Math.exp(-(played?.turn||0)/5000))
   skills.turn=Math.round(.5*skills.technique+.5*turnPractice)
@@ -50,6 +50,7 @@ export function raceSkills({scores,played,special,points,career}){
   skills.work=Math.round(total)
   if(career)skills.gap=career.gap
   if(special)skills.special=special
+  if(special&&strokeCurve)skills.strokeCurve=strokeCurve
   return skills
 }
 
@@ -92,12 +93,14 @@ export function swimRace(event,pool,athletes,random=Math.random,plan='even'){
     // Relay takeovers have their own clock from the incoming touch.
     const reaction=Math.round((leg?32-16*s.start:neutralStart(s.start))+12*(random()-.5))
     reactions.push(reaction)
+    let saved=0
     for(let i=0;i<lengths;i++){
       const stroke=strokes[leg*lengths+i]
       const favorite=p.model.favoriteStroke
       const specialty=favorite===event.stroke||favorite===stroke ? .013 : 0
       const starts=(p.experience?.[stroke]||0)+(event.stroke==='medley'?p.experience?.medley||0:0)
-      const practice=.001*Math.min(10,starts)+swimBenefit(p.skills?.special,stroke,event.distance,pool,i)
+      const practice=.001*Math.min(10,starts)
+      const benefit=swimBenefit(p.skills?.special,stroke,event.distance,pool,i,p.skills?.strokeCurve)
       const suit=p.model.raceSuit===2&&stroke!=='breaststroke' ? .001 : s.kit
       const fraction=(i+.5)/lengths
       const load=fatigueAt(effort,fraction)
@@ -119,7 +122,11 @@ export function swimRace(event,pool,athletes,random=Math.random,plan='even'){
       const elite=peak*shape*pool/25*(1.055-.067*fit+delta+fatigue*.58)+opening
       // Distribute the whole-event difference without rounding drift or changing the reaction clock.
       const offset=Math.round(gap*(i+1)/lengths)-Math.round(gap*i/lengths)
-      times.push(Math.round(ordinary+(elite-ordinary)*blend)+offset)
+      // Carry fractional hundredths within this leg. Rounding each length's
+      // improvement separately could erase small gains for an entire 1500 m.
+      const before=Math.round(saved)
+      saved+=benefit*(base+(peak*shape*pool/25-base)*blend)
+      times.push(Math.round(ordinary+(elite-ordinary)*blend)+offset-(Math.round(saved)-before))
     }
   }
   return {times,reactions,efforts,total:times.reduce((a,b)=>a+b,0)}
@@ -129,6 +136,16 @@ export function swimRace(event,pool,athletes,random=Math.random,plan='even'){
 export function trialPace(event,pool,model,progress,plan){
   return neutralPace(event,pool,{model,skills:raceSkills(progress)},plan)
 }
+// Compare the same athlete twice. Keep ordinary skills, suit, favorite,
+// form and pacing identical, even when a drill also gave general Gainz.
+export function trainingTime(stroke,distance,pool,model,progress){
+  const event={stroke,distance,relay:false}
+  const baseline=trialPace(event,pool,model,{...progress,special:undefined},'even').total
+  const current=trialPace(event,pool,model,progress,'even').total
+  return {baseline,current,saved:baseline-current}
+}
+export const strokeSavings=(model,progress)=>Object.fromEntries(trainingStrokes.map(stroke=>
+  [stroke,progress.special?.[stroke]?trainingTime(stroke,50,25,model,progress).saved:0]))
 function neutralPace(event,pool,person,plan){
   const athlete={...person,model:wearOutfit(person.model,1)}
   return swimRace(event,pool,[athlete],()=>.5,plan)

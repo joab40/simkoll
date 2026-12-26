@@ -60,6 +60,42 @@
 .spec-time {font-size:40px;line-height:1;color:#ffda5c}
 .spec .sc-primary {width:100%;font-size:17px}
 .spec-target .spec-between button:not(.sl-race-button) {font-size:14px}
+.spec-gain {
+  display:grid; grid-template-columns:auto minmax(0,1fr) minmax(205px,25%); align-items:center;
+  gap:clamp(16px,2.4cqw,30px); padding:clamp(14px,2cqw,24px); border-radius:20px; border:1px solid #337c97;
+  background:radial-gradient(ellipse at 5% 110%,#09c5ad33,transparent 55%),linear-gradient(112deg,#0b435a,#082545 60%,#0a3456);
+  box-shadow:inset 0 1px #8effff1f,0 6px 20px #0002;
+}
+.spec-gain-main {display:flex;align-items:center;gap:14px}
+.sc-game .spec-gain-main svg:not(.ar-guides svg) {width:clamp(29px,3.8cqw,46px);height:auto;color:#86ffe5;filter:drop-shadow(0 0 10px #50ffdc55)}
+.spec-gain-main h3 {color:#dcfbff;font-size:15px;font-weight:700}
+.spec-gain-main strong {display:block;color:#83ffe1;font-size:clamp(30px,3.8cqw,46px);letter-spacing:-.04em;line-height:1.15;white-space:nowrap}
+.spec-gain-clock {border-left:1px solid #84e2f54d;padding-left:clamp(16px,2.4cqw,30px)}
+.spec-gain-clock>div {display:flex;align-items:center;gap:clamp(10px,2cqw,22px)}
+.spec-gain-clock span,.spec-gain-clock small {font-size:13px;font-weight:600;line-height:1.35;color:#c0dbef}
+.spec-gain-clock i {font-size:25px;font-style:normal;color:#82eaff}
+.spec-gain-clock span b {display:block;font-size:clamp(20px,2.3cqw,26px);color:white;letter-spacing:-.02em}
+.spec-gain-clock small b {color:#81ffdd}
+.spec-gain-clock span:last-child b {color:#83ffe1}
+.spec-gain-clock small {display:block;margin-top:5px;font-weight:500}
+.spec-gain label {min-width:0}
+@media (prefers-reduced-motion:no-preference) {
+  .spec-gain-main strong {animation:spec-time-in .32s ease-out}
+  @keyframes spec-time-in {from {transform:translateY(4px);opacity:.45}}
+}
+@container (max-width:780px) {
+  .spec-gain {grid-template-columns:1fr 1.6fr}
+  .spec-gain>.spec-between {grid-column:1/-1}
+}
+@container (max-width:550px) {
+  .spec-gain {grid-template-columns:minmax(0,1fr);gap:10px}
+  .spec-gain-main {gap:9px}
+  .spec-gain-main>div {display:flex;align-items:center;justify-content:space-between;flex:1;gap:4px;flex-wrap:wrap}
+  .spec-gain-clock {border:0;border-top:1px solid #84e2f54d;padding:10px 0 0}
+  .spec-gain-clock>div {justify-content:space-between}
+  .spec-gain-clock span:last-child {text-align:right}
+  .spec-gain-clock span {font-size:12px}
+}
 .spec-class {gap:8px;padding:14px;margin-bottom:12px}
 .spec-class>strong {display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap}
 .spec-class>strong span {font-size:14px;color:var(--cyan)}
@@ -86,5 +122,7 @@
 }
 @container (max-width:380px) {
   .spec-nav {grid-template-columns:1fr 1fr}
+  .sc-game .spec-parts button:not(.sl-race-button) {grid-template-columns:minmax(0,1fr) auto;gap:6px 10px}
+  .spec-parts progress {grid-area:2/1/3/3;height:5px}
   .spec-steps b {font-size:12px}
 }

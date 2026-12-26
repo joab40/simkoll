@@ -2,6 +2,7 @@ import { gymConfig } from '../shared/legends-gym.js'
 import { readEnergy,settleEnergy } from './legends-energy.js'
 import { defaultEnergyRules,energyRulesError,weeklySources } from '../shared/legends-energy.js'
 import { specialRules,strokeTotals } from '../shared/legends-special.js'
+import { strokeSavings } from '../shared/legends-km-engine.js'
 import { readGoals, settleGoals, goalView } from './legends-goal-rewards.js'
 import { randomUUID } from 'node:crypto'
 import { tourHeadline } from '../shared/legends-tour-season.js'
@@ -178,7 +179,8 @@ export async function avatarCard(profileId,group,energyRules,levels=defaultLevel
   const rules=weeks?.at(-1).rules??(energyRulesError(energyRules)?defaultEnergyRules:energyRules)
   const player=projectedPlayer(row,goals,weeks,today,rules)
   const context=projectTraining(profileId,group,player,options,inputs)
-  const {xp,level,rank,gainz,build,growth,scores}=projectHome(player,context,levels).progress
+  const {progress}=projectHome(player,context,levels)
+  const {xp,level,rank,gainz,build,growth,scores}=progress
   const {energy,coins}=context.development.balances||{}
   const {areas}=context.development
   // Use the same projected receipts as the balance. A previously earned
@@ -190,11 +192,12 @@ export async function avatarCard(profileId,group,energyRules,levels=defaultLevel
       id,amount:awards[id]??rules[id],earned:Object.hasOwn(awards,id),
     })).filter(b=>b.amount>0):null,
   }
-  const {start,trial,relay,favorite}=specialRules(special)
+  const {start,trial,relay,favorite,curve}=specialRules(special)
   return {card:{nickname:row.nickname,model:row.model,gameId:row.training_state.gameId??null,
     firstStart:row.first_start,firstRelay:row.first_relay,dailyRate:weeks?rules.daily:null,weekEnergy,
     costs:{start:start.energy,trial:trial.energy,relay:relay.energy},
     strokeGainz:strokeTotals(context.development.now.special),strokeBonusPercent:favorite.bonus,
+    strokeSavings:strokeSavings(row.model,{...progress,strokeCurve:curve}),
     xp,level,levels,rank,gainz,build,growth,scores:scores.map(({label,value})=>({label,value})),
     energy:row.energy_since&&!weeks?null:energy??null,coins:coins??null}}
 }
@@ -309,7 +312,7 @@ export async function legendsTraining(profileId,trainingGroup,body,gameFilter,st
   if(home)context.development.tour=tourHeadline(player.tour_ledger||{},player.tour_plans||{},today,tour)
   if(home&&row.energy_since&&!weeks)context.development.energyUnavailable=true
   if(home&&weeks)context.development.dailyRate=rules.daily
-  if(development)return {development:{...context.development,levels}}
+  if(development)return {development:{...context.development,levels,strokeCurve:specialRules(special).curve}}
   const gym=gymConfig(studio?.gym?.value)
   let {next,...response}=trainingAction({...context,shop,special,gym,favoriteStroke:player.model?.favoriteStroke,raceClass:player.model&&playerCategory(player.model)},body,Date.now(),randomUUID())
   if(next&&finishing){

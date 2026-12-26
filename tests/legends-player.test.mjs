@@ -2,7 +2,7 @@ import { defaultGym } from '../shared/legends-gym.js'
 import { defaultLevels,levelAt } from '../shared/legends-levels.js'
 import { coachPlan } from '../shared/legends-coach-plan.js'
 import { defaultEnergyRules } from '../shared/legends-energy.js'
-import { strokeTotals } from '../shared/legends-special.js'
+import { defaultSpecial,parts,strokeTotals } from '../shared/legends-special.js'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
@@ -474,6 +474,27 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
       assert.equal(gym.bench.best,0)
       assert.deepEqual(gym.bench.recent[0].slice(1),[11.25,2,3,true,false])
       assert.equal((await call({action:'practice-open'})).data.gym,undefined)
+    }finally{published.pop();rows.set(a,account)}
+  })
+  await t.test('a published stroke curve agrees on the avatar card, in training and on the server race clock',async()=>{
+    const account=structuredClone(rows.get(a))
+    rows.get(a).training_state.special={breaststroke:Object.fromEntries(parts.map(id=>[id,180]))}
+    const curve={...defaultSpecial.curve,breaststroke:50}
+    published.push({setting_key:'swim_legends_special',setting_value:{revision:1,value:{...defaultSpecial,curve}}})
+    try{
+      const start=async()=>{
+        const {revision}=(await call({action:'trial-open'})).data
+        const {active}=(await call({action:'trial-start',stroke:'breaststroke',distance:50,pool:25,
+          revision,avatarRevision:account.revision,strokeCurve:defaultSpecial.curve})).data
+        return active.base.total
+      }
+      assert.deepEqual((await call(development)).data.development.strokeCurve,curve)
+      assert.deepEqual((await call({action:'center'})).data.center.specialPrices.curve,curve)
+      assert.equal((await card()).data.card.strokeSavings.breaststroke,65)
+      const trained=await start()
+      published.at(-1).setting_value={revision:2,value:{...defaultSpecial,curve:{...curve,breaststroke:0}}}
+      assert.equal((await card()).data.card.strokeSavings.breaststroke,0)
+      assert.equal(await start()-trained,65)
     }finally{published.pop();rows.set(a,account)}
   })
   await t.test('test swims are career-private, server timed and saved once even with two devices',async()=>{

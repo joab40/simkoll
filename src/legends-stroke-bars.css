@@ -17,8 +17,10 @@
 .sl-stroke-bars button.sl-stroke-row[data-favorite=true] { --tone:#ffda69 }
 .sl-stroke-row .sc-stroke-icon, .sc-game .sl-stroke-row .sc-stroke-icon { width:32px; height:26px; grid-area:1/1/3/2; color:var(--tone) }
 .sl-stroke-title { font-weight:800 }
+.sl-stroke-caption { display:flex; flex-wrap:wrap; align-items:baseline; gap:3px 8px; justify-content:space-between }
 .sl-stroke-title span { color:var(--tone) }
-.sl-stroke-value { font-size:12px; font-weight:650; color:#d5ebff }
+.sl-stroke-value { font-size:12px; font-weight:650; color:#d5ebff; text-align:right }
+.sl-stroke-saved { grid-area:1/3; color:#81ffdd; text-align:right; white-space:nowrap; font-size:14px }
 .sl-stroke-arrow { grid-area:1/4/3/5; font-size:22px; color:#95dfff }
 .sl-stroke-track { grid-area:2/2/3/4; height:7px; background:#254d71; border-radius:8px; overflow:hidden }
 .sl-stroke-track i { display:block; height:100%; background:linear-gradient(90deg,#129ad4,var(--tone)); border-radius:inherit }

@@ -9,7 +9,7 @@ import { planningMonday, planningAddDays } from '../shared/weekly-planning.js'
 import { trainingGroupId } from '../shared/club-modules.js'
 import { validPlayerModel, wearOutfit } from '../shared/legends-player.js'
 import { clubEvents, clubSplit, lineupProblem, maxAttempts, placement, relayClock, simulateRelay } from '../shared/legends-club.js'
-import { raceCategory, raceClasses, strokes } from '../shared/legends-special.js'
+import { raceCategory, raceClasses, specialRules, strokes } from '../shared/legends-special.js'
 import { careerProgress } from '../src/legends-graphics/development.js'
 import { legendsTraining } from './legends-training.js'
 import { clubRecords, personalBests, refreshMs, screens } from '../shared/legends-monitor.js'
@@ -104,15 +104,17 @@ export async function memberRows(group,invited,extra='',filter=''){
   return rows.filter(p=>trainingGroupId(p.profiles?.training_group)===group && (!invited||invited.includes(p.profile_id)) &&
     validPlayerModel(p.model))
 }
-export async function roster(group,invited,coach,calendarOnly=false,km=false,previewFor=null,levels){
+export async function roster(group,invited,coach,calendarOnly=false,km=false,previewFor=null,studio){
   const members=await memberRows(group,invited,km?'gainz:training_state->gainz,special:training_state->special,':'')
   if(calendarOnly)return members.map(p=>({id:p.profile_id,training_group:p.profiles.training_group,clubKey:p.club_key}))
+  const levels=levelRules(studio?.levels?.value),strokeCurve=specialRules(studio?.special?.value).curve
   return members.map(p=>{
     const {outfits,...model}=wearOutfit(p.model,km?1:2)
     const {level=1,build,growth}=p.club_stats||{}
     const person={id:p.club_key,nickname:p.nickname,model,level,build,growth,...(coach&&{profileId:p.profile_id})}
     if(km||previewFor===true||previewFor===person.id){
       const skills={...(p.club_stats?.skills||raceSkills(careerProgress({played:p.gainz||{}}))),...(p.special&&{special:p.special})}
+      if(skills.special)skills.strokeCurve=strokeCurve
       if(km)Object.assign(person,{group,skills})
       else person.benchmarks=Object.fromEntries(strokes.map(stroke=>[stroke,sprintBase(stroke,{model:p.model,skills:{...skills,gap:careerRules(levels).gap}})]))
     }
@@ -323,7 +325,7 @@ export async function legendsClub({group,invited,profile,filter,body,calendar=tr
   if(!coach&&!me)return {...result,me:null}
   const path=relays+'group_id=eq.'+group+'&week_start=eq.'+week
   const previewFor=coach||(action==='club-start'?me:null)
-  const [people,[current]]=await Promise.all([roster(group,invited,coach,false,false,previewFor,levelRules(studio?.levels?.value)),get(path)])
+  const [people,[current]]=await Promise.all([roster(group,invited,coach,false,false,previewFor,studio),get(path)])
   const swimmer=people.find(p=>p.id===me)
   check(coach||swimmer,'Du tillhör inte den här gruppen.',403)
   const version=studio?.technique?{techniqueRevision:studio.technique.revision}:{}

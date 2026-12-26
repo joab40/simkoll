@@ -53,7 +53,7 @@ export function useStudioEditor(kind,original){
     if(action==='studio-publish'&&!window.confirm(kind==='gym'?
       'Publicera gymregler för hela klubben? Befintliga PB och Gainz sparas. Pågående omgångar behåller sina regler.':kind==='levels'?
       'Publicera nivåer, klasser och fart för hela klubben? Sparad XP och tidigare lopp behålls. Varje nivå ger bonus en gång.':kind==='special'?
-      'Publicera träningspriser, bonus och byten av specialsimsätt för hela klubben? Påbörjade pass behåller sina regler.':kind==='records'?
+      'Publicera träningspriser, bonus, byten och tidsvinster för hela klubben? Nya lopp använder kurvan för alla intjänade Gainz. Tidigare PB behålls.':kind==='records'?
       'Publicera rekordlistan för klubben? Kontrollera rekordhållare och tider. Simmarna får den nya versionen när de öppnar spelet igen.':kind==='energy'?
       'Publicera energibonusarna för klubben? Redan utdelad energi behålls.':kind==='goals'?
       'Publicera målbonusarna för klubben? De gäller ny återkoppling från och med nu.':kind==='tour'?

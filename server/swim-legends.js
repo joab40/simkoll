@@ -205,7 +205,7 @@ async function swimmer(request, setting, betaGroupId, betaProfileIds, studio) {
     check(beta, 'Betatestet är inte öppet för dig.', 403)
     if (voting && typeof request.body?.action==='string' && request.body.action.startsWith('km-')) {
       check(group&&request.query.player===profile.id,'Öppna spelet igen med rätt simmarprofil.',403)
-      return replaySettings(await championships({setting,betaGroupId,invited:betaProfileIds,body:request.body,profile,group,filter:careerFilter(request.body.gameId)}),studio)
+      return replaySettings(await championships({setting,betaGroupId,invited:betaProfileIds,body:request.body,profile,group,studio,filter:careerFilter(request.body.gameId)}),studio)
     }
     if (voting && typeof request.body?.action==='string' && request.body.action.startsWith('club-')) {
       check(request.query.player===profile.id,'Öppna spelet igen med rätt simmarprofil.',403)

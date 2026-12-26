@@ -1,0 +1,51 @@
+.bal-special .sl-curve {
+  grid-column:1/-1; min-width:0; background:radial-gradient(ellipse at 98% 0,#10476366,transparent 58%),#0a2139;
+}
+.sl-curve-tabs,.sl-curve-levels {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:16px 0}
+.bal-studio .sl-curve-tabs button:not(.arena3d *){
+  display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px 8px;padding:12px 6px;font-size:14px;
+}
+.sl-curve-tabs .sc-stroke-icon {width:34px;height:24px;color:inherit}
+.sl-curve-tabs b {color:#b4cfdf;font-size:12px}
+.sl-curve-layout {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.55fr);align-items:center;gap:clamp(16px,2.4cqw,26px)}
+.sl-curve-settings {display:grid;gap:20px;align-content:center}
+.sl-curve-settings label+label {border-top:1px solid #33516b;padding-top:18px}
+.sl-curve-control>span {display:flex;align-items:center;justify-content:space-between;gap:6px;color:white;font-size:16px;font-weight:750}
+.sl-curve-control b {font-size:18px;color:var(--ice);white-space:nowrap}
+.sl-curve-control small {font-size:13px;font-weight:500;line-height:1.5;color:var(--soft)}
+.sl-curve-results {
+  background:linear-gradient(120deg,#0b3049,#05182e);border:1px solid #28637b;min-width:0;
+  padding:clamp(12px,1.6cqw,18px);border-radius:16px;
+}
+.sl-curve-summary {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.sl-curve-summary small {display:block;color:#b1d5e7;font-size:13px;font-weight:600}
+.sl-curve-summary strong {display:block;font-size:clamp(20px,2.6cqw,30px);letter-spacing:-.03em}
+.sl-curve-summary>div:last-child {color:#74ffe5;text-align:right}
+.sl-curve-plot {display:block;width:100%;height:auto;fill:#bddcf5;font-size:14px;margin:10px 0}
+.sl-curve-key {display:flex;align-items:center;flex-wrap:wrap;justify-content:center;gap:5px 16px;font-size:13px;font-weight:700}
+.sl-curve-key>span {display:flex;gap:6px;align-items:center;color:#74ffe5}
+.sl-curve-key>span+span {color:var(--sun)}
+.sl-curve-key>span:before {content:'';width:18px;border-top:3px solid}
+.sl-curve-key>span+span:before {border-top-style:dashed}
+.sl-curve-levels {grid-template-columns:repeat(5,minmax(0,1fr));margin:14px 0 0;gap:5px}
+.bal-studio .sl-curve-levels button:not(.arena3d *) {font-size:12px;font-weight:600;padding:8px 1px}
+.sl-curve-levels b {display:block;font-size:14px;margin-top:3px}
+.bal-special .sl-curve>p {font-size:13px;margin-top:16px}
+@container balance (max-width:780px){
+  .sl-curve-layout {grid-template-columns:minmax(0,1fr)}
+  .sl-curve-settings {grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .sl-curve-settings label+label {padding:0;border:0}
+  .sl-curve-settings button {grid-column:1/-1}
+  .sl-curve-tabs b {flex-basis:100%}
+}
+@container balance (max-width:530px){
+  .sl-curve-settings {grid-template-columns:minmax(0,1fr)}
+  .sl-curve-tabs {grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  .sl-curve-tabs b {flex-basis:auto}
+  .sl-curve-plot {font-size:18px}
+  .sl-curve-levels {gap:3px}
+  .sl-curve-levels b,.bal-studio .sl-curve-levels button:not(.arena3d *) {font-size:11px}
+  .sl-curve-results {padding:10px 7px}
+  .sl-curve-key {font-size:11px;gap:4px 10px}
+  .sl-curve-key>span::before {width:12px}
+}

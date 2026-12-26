@@ -18,9 +18,11 @@ export const specialties={
   relay:{label:'Lagkapp med övningslag',mode:'launch',energy:5},
 }
 export const parts=['start','under','kick','timing','turn']
+const defaultCurve={pace:100,freestyle:100,breaststroke:100,backstroke:100,butterfly:100}
 export const defaultSpecial={
   ...Object.fromEntries(Object.entries(specialties).map(([k,v])=>[k,{energy:v.energy,gainz:k==='relay'?10:v.energy}])),
   favorite:{bonus:20,changes:1},
+  curve:defaultCurve,
 }
 const object=x=>x&&typeof x==='object'&&!Array.isArray(x)
 export function specialError(config){
@@ -31,6 +33,12 @@ export function specialError(config){
     if(!object(f)||Object.keys(f).length!==2||!Number.isInteger(f.bonus)||f.bonus<0||f.bonus>100||
       !Number.isInteger(f.changes)||f.changes<0||f.changes>7)return 'Välj 0–100 % bonus och 0–7 byten per vecka.'
   }
+  if(Object.hasOwn(config,'curve')){
+    const c=config.curve
+    if(!object(c)||Object.keys(c).length!==strokes.length+1||!Number.isInteger(c.pace)||c.pace<50||c.pace>150||
+      !strokes.every(id=>Number.isInteger(c[id])&&c[id]>=0&&c[id]<=125))
+      return 'Välj 50–150 % för utvecklingstakten och 0–125 % för tidsvinsten.'
+  }
   for(const [id,{label}] of Object.entries(specialties)){
     const row=config[id]
     if(!object(row)||Object.keys(row).length!==2||![row.energy,row.gainz].every(n=>Number.isInteger(n)&&n>=1&&n<=25))
@@ -39,7 +47,7 @@ export function specialError(config){
 }
 export function specialRules(config){
   if(specialError(config))return defaultSpecial
-  return config.favorite?config:{...config,favorite:defaultSpecial.favorite}
+  return config.favorite&&config.curve?config:{...defaultSpecial,...config}
 }
 
 // Keep fractions per stroke in 1/400 Gainz. A medley specialist shares the
@@ -77,15 +85,34 @@ export function trainingPrice(config,kind,consent,available,favorite,stroke){
 export const totalStroke=(special,stroke)=>parts.reduce((sum,id)=>sum+(special?.[stroke]?.[id]||0),0)
 export const strokeTotals=special=>Object.fromEntries(strokes.map(id=>[id,totalStroke(special,id)]))
 export const strokeLevel=total=>1+Math.floor(total/100)
-export const skillCurve=n=>1-Math.exp(-n/240)
-export function swimBenefit(special,stroke,distance,pool,lengthIndex){
+export const savedSeconds=hundredths=>(hundredths/100).toFixed(2).replace('.',',')+' s'
+// Levels and hundredths saved for balanced training on a beginner's 50 m
+// breaststroke in a short course. Each part earns its share continuously.
+export const curveAnchors=[[1,0],[5,70],[10,130],[20,200],[30,240],[50,280]]
+const ceiling=300
+export function skillCurve(n,pace=100){
+  const level=1+Math.max(0,n)*pace/100/(100/parts.length)
+  for(let i=1;i<curveAnchors.length;i++){
+    const [to,end]=curveAnchors[i]
+    if(level>to)continue
+    const [from,start]=curveAnchors[i-1]
+    return (start+(end-start)*(level-from)/(to-from))/ceiling
+  }
+  const [last,value]=curveAnchors.at(-1)
+  return 1-(1-value/ceiling)*Math.exp(-(level-last)/10)
+}
+export function swimBenefit(special,stroke,distance,pool,lengthIndex,curve=defaultCurve){
   const gained=special?.[stroke]
   if(!gained)return 0
   // A bounded effect specific to this stroke and the actual number of walls.
   const sprint=Math.min(1,50/distance)
-  const turns=lengthIndex===undefined?1-pool/distance:Number(lengthIndex>0)
-  return .04*(.2*sprint*skillCurve(gained.start||0)+.18*skillCurve(gained.under||0)+
-    .22*skillCurve(gained.kick||0)+(.4-.2*sprint)*skillCurve(gained.timing||0)+.2*turns*skillCurve(gained.turn||0))
+  const turns=lengthIndex===undefined?Math.max(0,1-pool/distance):Number(lengthIndex>0)
+  const credit=id=>skillCurve(gained[id]||0,curve.pace)
+  // Two 17.90 s lengths with weights .8 and 1.0 respectively. Taper
+  // the relative advantage on longer races so endurance still matters.
+  const scale=ceiling/(3580*.9)*(curve[stroke]/100)*(.5+.5*sprint)
+  return scale*(.2*sprint*credit('start')+.18*credit('under')+
+    .22*credit('kick')+(.4-.2*sprint)*credit('timing')+.2*turns*credit('turn'))
 }
 export function weakest(special,stroke){
   return parts.reduce((pick,id)=>(special?.[stroke]?.[id]||0)<(special?.[stroke]?.[pick]||0)?id:pick)

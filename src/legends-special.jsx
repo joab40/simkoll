@@ -2,10 +2,10 @@ import React,{useEffect,useLayoutEffect,useRef,useState} from 'react'
 import { useNewEnergyDay } from './legends-energy-day.js'
 import CoachPlan from './legends-coach-plan.jsx'
 import { favoriteStrokes,playerCategory,strokeName } from '../shared/legends-player.js'
-import { distances,kmTime } from '../shared/legends-km-engine.js'
+import { distances,kmTime,trainingTime } from '../shared/legends-km-engine.js'
 import { parseRecordTime } from '../shared/legends-record-book.js'
 import { recordsFor,trialKey } from '../shared/legends-trials.js'
-import { favoriteRate,specialtyPercent,strokeBonus,parts,strokes,skillCurve,strokeLevel,totalStroke,weakest,specialties,targetFor,classLabel } from '../shared/legends-special.js'
+import { favoriteRate,savedSeconds,specialRules,specialtyPercent,strokeBonus,parts,strokes,skillCurve,strokeLevel,totalStroke,weakest,specialties,targetFor,classLabel } from '../shared/legends-special.js'
 import { gameXp } from './legends-graphics/development.js'
 import { Illustration } from './legends-illustration.jsx'
 import { readDemoTraining } from './legends-demo.js'
@@ -44,10 +44,44 @@ const cue=(stroke,part)=>cues[stroke][parts.indexOf(part)]
 const amount=n=>gameXp(n).toLocaleString('sv-SE')
 const preview=stroke=>strokes.includes(stroke)?stroke:'freestyle'
 
-function Goal({stroke,goal,book,busy,save,trial,initialPool}){
-  const [pool,course]=useState(goal?.pool||initialPool||25)
-  const [distance,meters]=useState(goal?.distance||50)
-  const [time,input]=useState(goal?kmTime(goal.time):'')
+function TimeGain({stroke,pool,distance,change,model,progress,special,curve,lastPass}){
+  const compare=points=>trainingTime(stroke,distance,pool,model,{...progress.now,special:points,strokeCurve:curve})
+  const times=progress.now&&compare(special)
+  // Hold general skills fixed here too, even if the latest pass improved them.
+  const delta=times&&lastPass?.stroke===stroke?times.saved-compare(lastPass.before).saved:null
+  const note=!curve[stroke]?'Klubben har stängt av tidsvinsten för det här simsättet.':
+    !totalStroke(special,stroke)?'Träna ett moment för att börja sänka din tid.':
+    delta>0?<b>Senaste passet gav {savedSeconds(delta)} på den här distansen.</b>:
+    distance===pool?'En längd utan vändning. Här ger vändningsträning ingen tidsvinst.':
+    delta===0?'Passet gav Gainz. Tidsvinsten har ännu inte ökat en hel hundradel.':
+    'Beräknade tider med samma form, utrustning och tajming.'
+  return <section className="spec-gain spec-target" aria-label="Tidsvinst av specialträning">
+    <div className="spec-gain-main" aria-live="polite" aria-atomic="true">
+      <svg viewBox="0 0 40 44" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true">
+        <circle cx="20" cy="24" r="17"/><path d="M16 2h8m-4 0v5m12 4 3-3M20 24l8-8"/><circle cx="20" cy="24" r="1.8"/>
+        <path d="M9 24a11 11 0 0 1 11-11" opacity=".55"/>
+      </svg>
+      <div><h3>Din tidsvinst</h3>
+        <strong key={times?.saved}>{times?savedSeconds(times.saved):'–'}</strong>
+      </div>
+    </div>
+    <div className="spec-gain-clock">
+      <div><span>Utan specialträning<b>{kmTime(times?.baseline)}</b></span>
+        <i aria-hidden="true">→</i><span>Med specialträning<b>{kmTime(times?.current)}</b></span></div>
+      <small>{times?note:progress.error?<button type="button" onClick={progress.refresh}>Hämta tider igen</button>:'Beräknar tider…'}</small>
+    </div>
+    <div className="spec-between">
+      <label>Distans<select value={distance} onChange={e=>change({pool,distance:+e.target.value})}>
+        {distances[stroke].map(n=><option key={n} value={n}>{n} m</option>)}</select></label>
+      <label>Bassäng<select value={pool} onChange={e=>change({distance,pool:+e.target.value})}>
+        {[25,50].map(n=><option key={n} value={n}>{n} m</option>)}</select></label>
+    </div>
+  </section>
+}
+
+function Goal({stroke,goal,book,busy,save,trial,pool,distance,change}){
+  const matches=goal&&goal.distance===distance&&goal.pool===pool
+  const [time,input]=useState(matches?kmTime(goal.time):'')
   const [editing,edit]=useState(!goal)
   const best=book&&recordsFor(book,trialKey(pool,{distance,stroke})).best?.total
   const value=parseRecordTime(time)
@@ -60,21 +94,15 @@ function Goal({stroke,goal,book,busy,save,trial,initialPool}){
     <div className="spec-between"><h3>Mitt tidsmål</h3>
       {!editing&&<button type="button" onClick={()=>edit(true)}>Ändra</button>}
     </div>
+    <small>{distance} m {strokeName(stroke).toLowerCase()} · {pool} m bassäng</small>
     {editing?<form onSubmit={e=>{e.preventDefault();if(valid)submit(value)}}>
-      <div className="spec-between">
-        <label>Distans<select value={distance} onChange={e=>meters(+e.target.value)}>
-          {distances[stroke].map(n=><option key={n} value={n}>{n} m</option>)}</select></label>
-        <label>Bassäng<select value={pool} onChange={e=>course(+e.target.value)}>
-          {[25,50].map(n=><option key={n} value={n}>{n} m</option>)}</select></label>
-      </div>
       <label>Måltid<input type="text" maxLength="8" placeholder={distance===50?'32,00':'1:12,50'} value={time} onChange={e=>input(e.target.value.trim())}/></label>
       {time&&!valid&&<small role="alert">Ange en rimlig tid för distansen, till exempel {kmTime(distance*68)}.</small>}
-      <button type="submit" disabled={!valid||busy}>Spara mål</button>
+      <button type="submit" disabled={!valid||busy}>{goal&&!matches?'Ersätt mitt tidigare mål':'Spara mål'}</button>
       {goal&&<div className="spec-between">
-        <button type="button" disabled={busy} onClick={()=>{course(goal.pool);meters(goal.distance);input(kmTime(goal.time));edit(false)}}>Avbryt</button>
+        <button type="button" disabled={busy} onClick={()=>{change(goal);input(kmTime(goal.time));edit(false)}}>Avbryt</button>
         <button type="button" disabled={busy} onClick={()=>submit(null)}>Ta bort mål</button></div>}
-    </form>:<>
-      <small>{distance} m {strokeName(stroke).toLowerCase()} · {pool} m bassäng</small>
+    </form>:!matches?<button type="button" onClick={()=>change(goal)}>Visa sparat mål · {goal.distance} m i {goal.pool} m bassäng</button>:<>
       <strong className="spec-time">{kmTime(goal.time)}</strong>
       {best&&<b className="spec-gap">{reached?'★ Målet är nått!':kmTime(best-value)+' s kvar till målet'}</b>}
     </>}
@@ -171,6 +199,8 @@ export default function SpecialTraining({homeLabel='Simhallen',player,progress,s
   const [stroke,choose]=useState(preview(initialStroke||player.model.favoriteStroke))
   const [selected,select]=useState(null)
   const [center,show]=useState(null)
+  const [course,setCourse]=useState(null)
+  const [lastPass,setLastPass]=useState(null)
   const [changing,edit]=useState(!!changeFavorite)
   const editing=changing&&!!center&&(!center.favoriteStroke||center.favoriteStatus.left>0)
   const [round,play]=useState(null)
@@ -185,6 +215,10 @@ export default function SpecialTraining({homeLabel='Simhallen',player,progress,s
     lock.current=true;wait(true);fail('');tell('')
     try{
       const data=await session.ask(body)
+      if((body.action==='special-end'||body.action==='coach-train')&&
+        totalStroke(data.center.special,stroke)>totalStroke(center.special,stroke)){
+        setLastPass({stroke,before:center.special})
+      }
       show(data.center)
       return data
     }catch(e){fail(e.message||'Kunde inte nå simhallen.')}
@@ -208,11 +242,14 @@ export default function SpecialTraining({homeLabel='Simhallen',player,progress,s
   useNewEnergyDay(progress.day,busy||!!round||!!error,()=>request({action:'center'}))
   const recommended=weakest(center?.special,stroke)
   const part=selected||recommended
-  const rules=center?.specialPrices||session.rules
+  const rules=specialRules(center?.specialPrices||session.rules)
   const price=rules[part]
   const extra=center&&strokeBonus(center,stroke,price.gainz,favoriteRate(center.favoriteStroke,stroke,rules))
   const [name,guide]=cue(stroke,part)
   const total=totalStroke(center?.special,stroke)
+  const goal=center?.strokeGoals?.[stroke]
+  const {distance,pool}=course?.stroke===stroke?course:goal||{distance:50,pool:initialPool||25}
+  const change=({distance,pool})=>setCourse({stroke,distance,pool})
   async function commit(id){
     const data=await request({action:'special-change',stroke:id,avatarRevision:player.revision})
     if(!data)return
@@ -253,12 +290,13 @@ export default function SpecialTraining({homeLabel='Simhallen',player,progress,s
       <div className="spec-nav" role="group" aria-label="Välj simsätt">
         {strokes.map(id=>{
           const gainz=totalStroke(center.special,id)
-          return <button type="button" key={id} disabled={busy} aria-pressed={id===stroke} onClick={()=>{choose(id);select(null);tell('')}}>
+          return <button type="button" key={id} disabled={busy} aria-pressed={id===stroke} onClick={()=>{choose(id);setCourse(null);select(null);tell('')}}>
             <Icon stroke={id}/><strong>{strokeName(id)} {center.favoriteStroke===id&&<em>★</em>}</strong>
             <small>Nivå {strokeLevel(gainz)}</small><progress max="100" value={gainz%100}/>
           </button>
         })}
       </div>
+      <TimeGain model={player.model} curve={rules.curve} special={center.special} {...{stroke,pool,distance,change,progress,lastPass}}/>
       <CoachPlan key={stroke} stroke={stroke} busy={busy} center={center} send={request} label={part=>cue(stroke,part)[0]}/>
       <div className="spec-layout">
         <section className="spec-card">
@@ -266,7 +304,7 @@ export default function SpecialTraining({homeLabel='Simhallen',player,progress,s
           <div className="spec-parts">{parts.map(id=>{
             const n=center.special?.[stroke]?.[id]||0
             return <button type="button" key={id} aria-pressed={part===id} disabled={busy} onClick={()=>{select(id);tell('')}}>
-              <span>{cue(stroke,id)[0]}</span><progress max="100" value={skillCurve(n)*100}/><b>{n} Gainz</b>
+              <span>{cue(stroke,id)[0]}</span><progress max="100" value={skillCurve(n,rules.curve.pace)*100}/><b>{n} Gainz</b>
             </button>
           })}</div>
           <div className="spec-tip">
@@ -280,10 +318,11 @@ export default function SpecialTraining({homeLabel='Simhallen',player,progress,s
           </div>
         </section>
         <div>
-          <Goal key={stroke} goal={center.strokeGoals?.[stroke]} {...{stroke,book,busy,trial,initialPool}} save={request}/>
+          <Goal key={[stroke,pool,distance].join('-')} {...{stroke,goal,book,busy,trial,pool,distance,change}} save={request}/>
           {pbError&&<p role="alert">Kunde inte läsa ditt PB. Försök igen från simhallen.</p>}
           <aside className="spec-card"><h3>Så utvecklas du</h3>
-            <p>Varje 100 Gainz höjer nivån i ditt simsätt. Staplarna visar hur mycket du har tränat varje moment. Effekten på loppet växer snabbast i början.</p>
+            <p>Varje 100 Gainz höjer nivån i ditt simsätt. Träna alla fem moment. Varje moment ger mest fart i början.</p>
+            <p>Tidsvinsten är beräknad med samma utrustning, form och tajming. Ditt PB ändras först när du simmar ett snabbare lopp.</p>
             {rules.favorite.bonus>0&&<p>Bonusen räknas bara i simsättet. Delar av en poäng sparas till nästa pass i samma simsätt. XP och energikostnad är oförändrade.</p>}
             <p>Du får hela belöningen när du gör klart passet, även om du missar. Fri övning kostar ingenting.</p>
           </aside>

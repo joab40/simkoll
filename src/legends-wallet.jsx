@@ -68,7 +68,7 @@ export function WalletDetails({detail,card,close,choose,disabled}){
       <p>Samla poäng i Simkoll. Du kan också få mynt när din avatar går upp i nivå eller vinner priser i tävlingar.</p>
     </>:<>
       <p>Du får Gainz för träning och tävlingar som kostar energi. Gainz förbättrar dina färdigheter och XP höjer avatarens nivå.</p>
-      {card.strokeGainz&&<StrokeBars totals={card.strokeGainz} favorite={card.model.favoriteStroke} bonus={card.strokeBonusPercent} disabled={disabled}
+      {card.strokeGainz&&<StrokeBars totals={card.strokeGainz} savings={card.strokeSavings} favorite={card.model.favoriteStroke} bonus={card.strokeBonusPercent} disabled={disabled}
         train={stroke=>{close();choose({screen:'special',options:{stroke}})}}/>}
       <p>Bonusen för ditt specialsimsätt räknas bara i mätarna. I totalen ingår simning, gym och landträning.</p>
     </>}

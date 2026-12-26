@@ -143,7 +143,7 @@ test('prices, time goals, incomplete exercises, stale edits and relay input are 
 
 test('stroke-specific practice is bounded and turn benefits require a wall',()=>{
   const special={breaststroke:Object.fromEntries(parts.map(id=>[id,1e6]))}
-  assert.ok(swimBenefit(special,'breaststroke',50,25)<=.04)
+  assert.ok(Math.abs(swimBenefit(special,'breaststroke',50,25)*3580-300)<1e-8)
   assert.equal(swimBenefit(special,'backstroke',50,25),0)
   const turn={backstroke:{turn:500}}
   const time=(pool,special)=>trialPace(event,pool,lia,{...progress,special}).total
