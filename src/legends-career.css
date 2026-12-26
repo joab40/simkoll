@@ -11,10 +11,10 @@
 .legends-dialog .info-read-dialog-content > header > div { display: flex; align-items: center; gap: 10px; }
 .legends-dialog .info-read-dialog-content > header h2 { font-size: 15px; color: white; margin: 0; }
 .legends-dialog .info-read-dialog-content > header .eyebrow { order: 2; color: #75eaff; font-size: 10px; margin: 0; }
-.legends-dialog .info-read-dialog-content > header button {
+.legends-dialog .info-read-dialog-content > header > button {
   min-height: 38px; font-size: 14px; padding: 4px 10px; color: white; border: 0; background: transparent;
 }
-.legends-dialog .info-read-dialog-content > header button::after { content: ' ×'; font-size: 18px; }
+.legends-dialog .info-read-dialog-content > header > button::after { content: ' ×'; font-size: 18px; }
 
 .sc-game {
   container: career / inline-size; --cyan: #62eeff; --gold: #ffd44c; --pale: #bdd9f1;

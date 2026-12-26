@@ -426,7 +426,7 @@ function useClubActivity(save,player,screen){
   },[enabled,gameId,screen])
 }
 
-export default function LegendsCareer({ accountId, initialDay, initialMeet, initialPlayer, initialDuel, initialTip, duelLink, save, closeGuard, onRevoked }) {
+export default function LegendsCareer({ accountId, initialDay, initialMeet, initialPlayer, initialDuel, initialTip, duelLink, save, closeGuard, onRevoked, feedbackScreen }) {
   const demo = !save
   const demoKey = demo ? demoPlayerKey(accountId) : null
   const [temporaryDemo,setTemporaryDemo] = useState(!demoKey)
@@ -452,6 +452,9 @@ export default function LegendsCareer({ accountId, initialDay, initialMeet, init
   const [inRace,reportRace]=useState(false)
   const [world,setWorld]=useState(entry)
   const onMap=world.open && screen==='home'
+  useEffect(() => {
+    if (feedbackScreen) feedbackScreen.current = inRace ? 'racing' : onMap ? 'world' : screen === 'center' && lesson?.gym ? 'gym' : screen
+  }, [feedbackScreen, inRace, onMap, screen, lesson?.gym])
   const box=useChallenges(player,save,inRace?'racing':onMap?'world':screen,onRevoked)
   useClubActivity(save,player,inRace?'racing':screen)
   const demoMemory=useRef(null)

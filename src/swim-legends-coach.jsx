@@ -12,6 +12,7 @@ import { apiRequest } from './api-request.js'
 import { LegendsInviteCard, LegendsPreview, legendsUrl, sendLegends } from './swim-legends.jsx'
 import LegendsInfo from './legends-info.jsx'
 
+const FeedbackDesk = deferredPanel(() => import('./legends-feedback-desk.jsx'), 'Hämtar betafeedback…')
 const GraphicsStudio = deferredPanel(() => import('./legends-graphics-studio.jsx'), 'Hämtar Grafikstudion…')
 const RecordStudio = deferredPanel(() => import('./legends-record-studio.jsx'), 'Hämtar Rekordcentralen…')
 const EnergyStudio = deferredPanel(() => import('./legends-energy-studio.jsx'), 'Hämtar energibonusar…')
@@ -512,14 +513,15 @@ export default function SwimLegendsCoach({ code, groups, profiles = [], setting,
   return <StudioContext.Provider value={{code,studio:saved?.studio,publish,guard:studioGuard}}>
   <section className="legends-coach">
     <div className="coach-module-heading period-heading"><div><CoachTitle moduleKey="legends" /></div>
-      {['info','graphics','balance','shop','tour','goals','energy','relays','recordbook'].includes(view) ? <b>Endast tränarvy</b> : saved && <b>{view !== 'poll' ? betaStatus : saved.published ? 'Publicerad' : 'Dold för simmarna'}</b>}
+      {['info','feedback','graphics','balance','shop','tour','goals','energy','relays','recordbook'].includes(view) ? <b>Endast tränarvy</b> : saved && <b>{view !== 'poll' ? betaStatus : saved.published ? 'Publicerad' : 'Dold för simmarna'}</b>}
     </div>
     <div className="sl-mode" role="group" aria-label="Välj vy i Swim Legends">
-      {Object.entries({poll:'Omröstning', info:'Info', players:'Spelare & lag', monitor:'Tränarmonitor', recordbook:'Rekordcentralen', relays:'Lagkappsmonitor', club:'Lagbyggaren', km:'Tävlingar', tour:'Sverigetouren', goals:'Målbonusar', energy:'Energibonusar', graphics:'Grafikstudion 2.0', balance:'Balansstudio', shop:'Simbutiken', game:'Swim Legends Test', settings:'Inställningar'}).map(([id,label]) =>
+      {Object.entries({poll:'Omröstning', info:'Info', feedback:'Betafeedback', players:'Spelare & lag', monitor:'Tränarmonitor', recordbook:'Rekordcentralen', relays:'Lagkappsmonitor', club:'Lagbyggaren', km:'Tävlingar', tour:'Sverigetouren', goals:'Målbonusar', energy:'Energibonusar', graphics:'Grafikstudion 2.0', balance:'Balansstudio', shop:'Simbutiken', game:'Swim Legends Test', settings:'Inställningar'}).map(([id,label]) =>
         <button key={id} type="button" aria-pressed={view===id} onClick={()=>navigate(id)}>{label}</button>)}
     </div>
     {view==='poll'&&saved&&<TourCards config={saved.studio?.tour?.value} navigate={navigate}/>}
     {view==='info' && <LegendsInfo />}
+    {view==='feedback' && <FeedbackDesk key={accountId} code={code}/>}
     <div hidden={view!=='settings'}>
       {saved ? <BetaSettings visible={view === 'settings'} code={code} eligible={eligible} profiles={profiles} setting={setting} saved={beta} onSaved={setBeta} disabled={Boolean(busy)} /> :
         <p role="status">{busy || error} {!busy && <button type="button" className="text-button" onClick={() => load()}>Försök igen</button>}</p>}

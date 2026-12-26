@@ -7,6 +7,7 @@ import { readSeenNotifications } from './swimmer-notification-state.js'
 import { apiRequest } from './api-request.js'
 import { createPortal } from 'react-dom'
 import ChatReadDialog from './chat-read-dialog.jsx'
+import BetaFeedback from './legends-feedback.jsx'
 import './swim-legends.css'
 
 export const legendsUrl = '/api/points?legends=true'
@@ -89,7 +90,8 @@ function loadCareer() {
   return careerModule ??= import('./legends-career.jsx').catch(() => null)
 }
 
-export function LegendsBeta({ code, profileId, refresh, active, duelCount,duelOpen }) {
+export function LegendsBeta({ code, profileId, refresh, active, duelCount,duelOpen, backToGroup }) {
+  const feedbackScreen = useRef('entry')
   const [preview,setPreview]=useState(null)
   const [attempt,retry]=useState(0)
   const [game, setGame] = useState(null)
@@ -170,7 +172,13 @@ export function LegendsBeta({ code, profileId, refresh, active, duelCount,duelOp
       </button>}
       {error && <p role="alert">{error}</p>}
     </div>
-  return <div className="legends-account">
+  return <>
+    <header className="sl-beta-header">
+      <strong>Swim Legends</strong>
+      <BetaFeedback save={save}/>
+      {backToGroup}
+    </header>
+    <div className="legends-account">
     {preview?.card?<preview.Component card={preview.card} duelCount={duelCount} active={active&&!game} profileId={profileId}
       disabled={pending||loadFailed} choose={tip=>open(undefined,tip)}>{action}</preview.Component>:
       <div className="legends-entry" aria-busy={active&&!preview}>
@@ -182,14 +190,15 @@ export function LegendsBeta({ code, profileId, refresh, active, duelCount,duelOp
           {action}
         </div>
       </div>}
-    {game && createPortal(<ChatReadDialog title="Swim Legends" eyebrow="Betatest" className="legends-dialog"
+    </div>
+    {game && createPortal(<ChatReadDialog title="Swim Legends" eyebrow={<BetaFeedback save={save} screen={feedbackScreen}/>} className="legends-dialog"
       closeLabel="Stäng Swim Legends" onClose={close}>
       <StudioContext.Provider value={{studio:game.studio}}>
         <game.Career accountId={'swimmer-' + profileId} initialPlayer={game.player} initialTip={game.initialTip} initialDuel={game.initialDuel} duelLink={game.duelLink} save={save}
-          closeGuard={closeGuard} onRevoked={refresh} />
+          feedbackScreen={feedbackScreen} closeGuard={closeGuard} onRevoked={refresh} />
       </StudioContext.Provider>
     </ChatReadDialog>, document.body)}
-  </div>
+  </>
 }
 
 export function LegendsPreview({ description, images, choice, onVote, busy, error, onRetry, total }) {

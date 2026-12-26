@@ -1,4 +1,5 @@
 import { editStudio, replaySettings } from './legends-studio.js'
+import { manageFeedback, submitFeedback } from './legends-feedback.js'
 import { claimInvite, personalInvites, readInvite, swimmerInvite } from './legends-invite.js'
 import { queueCategoryPush } from './web-push.js'
 import { supabaseRequest } from './supabase.js'
@@ -92,6 +93,9 @@ async function coach(request, setting, betaGroupId, betaProfileIds, studio) {
     const [account] = await db('coach_accounts?id=eq.' + encodeURIComponent(actor.sub) + '&status=eq.active&role=eq.coach&select=navigation_assignment')
     calendar=account?.navigation_assignment?.coach?.['competition-calendar']===true
     check(actor.role === 'coach' && account?.navigation_assignment?.coach?.legends === true, 'Swim Legends är inte tilldelat ditt konto.', 403)
+  }
+  if (request.method === 'POST' && ['feedback-list','feedback-status'].includes(request.body?.action)) {
+    return manageFeedback(request.body)
   }
   if (request.method==='POST' && typeof request.body?.action==='string' && request.body.action.startsWith('km-')) {
     return replaySettings(await championships({setting,betaGroupId,invited:betaProfileIds,body:request.body,studio}),studio)
@@ -203,6 +207,10 @@ async function swimmer(request, setting, betaGroupId, betaProfileIds, studio) {
   const beta = (!voting || playerRequest) && !imageRevision && invited && (!profile.training_group || Boolean(group && await activeGroup(group)))
   if (playerRequest) {
     check(beta, 'Betatestet är inte öppet för dig.', 403)
+    if (voting && request.body?.action === 'beta-feedback') {
+      check(request.query.player === profile.id, 'Öppna spelet igen med rätt simmarprofil.', 403)
+      return submitFeedback(profile.id, request.body)
+    }
     if (voting && typeof request.body?.action==='string' && request.body.action.startsWith('km-')) {
       check(group&&request.query.player===profile.id,'Öppna spelet igen med rätt simmarprofil.',403)
       return replaySettings(await championships({setting,betaGroupId,invited:betaProfileIds,body:request.body,profile,group,studio,filter:careerFilter(request.body.gameId)}),studio)
@@ -266,6 +274,8 @@ async function swimmer(request, setting, betaGroupId, betaProfileIds, studio) {
 export async function swimLegends(request, role) {
   check(['GET','POST'].includes(request.method), 'Metoden stöds inte.', 405)
   check(role === 'coach' || role === 'swimmer', 'Logga in för att fortsätta.', 403)
+  if (['feedback-list','feedback-status'].includes(request.body?.action)) check(role === 'coach', 'Endast för tränare.', 403)
+  if (request.body?.action === 'beta-feedback') check(role === 'swimmer' && request.query.player !== undefined, 'Öppna spelet med din simmarprofil.', 403)
   if (request.query.club !== undefined) check(role==='coach' && request.query.tester===undefined,'Endast tränare kan bygga lag.',403)
   if (request.query.tester !== undefined || request.query.member !== undefined || ['reset-player','add-coins','add-energy','adjust-player'].includes(request.body?.action)) {
     check(role === 'coach' && request.query.tester !== undefined, 'Endast behöriga tränare kan hantera betaspelare.', 403)

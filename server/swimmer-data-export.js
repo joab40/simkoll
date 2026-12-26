@@ -106,6 +106,7 @@ const exportSections = {
       filter: id => `or=(profile_id.eq.${id},actor_profile_id.eq.${id})`,
       select: 'id,feature,model,role,profile_id,actor_profile_id,status,prompt_tokens,completion_tokens,total_tokens,created_at',
     }),
+    table('swim_legends_feedback'),
   ],
 }
 

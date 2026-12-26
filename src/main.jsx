@@ -894,9 +894,9 @@ function Home({ legendsEnabled, legendsTarget, qualificationCard, meetCard, flig
       <SwimmerHeroCarousel navigation={heroNavigation} onSelect={setHero} labels={heroTitles}
         regionLabel="Gruppen och din profil" className="home-hero-carousel">
       {legends && <section key="legends" className="hero-side hero-side-legends">
-        <header><strong>Swim Legends</strong>{backToGroup}</header>
-        {beta && <LegendsBeta key={profile.id} profileId={profile.id} code={code} refresh={refreshLegends} active={hero==='legends'}
-          duelCount={invite.duelCount} duelOpen={duelOpen?.profileId===profile.id?duelOpen:null} />}
+        {beta ? <LegendsBeta key={profile.id} profileId={profile.id} code={code} refresh={refreshLegends} active={hero==='legends'}
+          backToGroup={backToGroup} duelCount={invite.duelCount} duelOpen={duelOpen?.profileId===profile.id?duelOpen:null} /> :
+          <header><strong>Swim Legends</strong>{backToGroup}</header>}
         {poll && <LegendsVote compact={beta} invite={invite} key={poll.revision} preview={poll} code={code} refresh={refreshLegends} active={hero === 'legends'} />}
       </section>}
       <section key="today" className={`mood-hero ${energized ? 'energized' : ''} ${contextClass}${themeClass}`}>
