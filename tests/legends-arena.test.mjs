@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { swimmers, intro, end, winner, chapters, motion, phaseAt, studio, raceFromHeat, cameraSwimmer,
+import { swimmers, intro, end, winner, chapters, motion, phaseAt, studio, raceFromHeat, cameraSwimmer, blockLoad, footRelease,
   relayExample, legAt, exchangeAt, chaptersFor } from '../src/legends-arena/race.js'
 import { skeleton } from '../src/legends-arena/skeleton.js'
 import { eventChoices, lengthsFor, swimRace } from '../shared/legends-km-engine.js'
@@ -40,7 +40,8 @@ test('paused poses are reproducible through seeks, including the turn and both l
     const frames=times.map(t=>skeleton(p,t))
     times.forEach((t,i)=>assert.deepEqual(skeleton(p,t),frames[i]))
     assert.equal(phaseAt(p,-.4),'På era platser')
-    near(motion(p,.01).x,motion(p,p.reaction-.118).x)
+    near(motion(p,.01).x,motion(p,p.reaction+blockLoad-footRelease).x)
+    assert.ok(motion(p,p.reaction-footRelease).x>motion(p,.01).x)
     near(motion(p,p.reaction).launch,.118)
     assert.ok(motion(p,p.reaction).x>motion(p,.01).x)
     assert.equal(phaseAt(p,p.reaction+.1),'Dyk')

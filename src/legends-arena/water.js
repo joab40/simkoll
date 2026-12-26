@@ -141,7 +141,7 @@ export function waterPass(race,mobile=false){
 
 // Deterministic ballistic spray and trailing bubbles. No stateful simulation
 // to drift when the coach pauses or scrubs back across the wall.
-export function spray(scene,lane,pool,mobile=false){
+export function spray(scene,lane,pool,mobile=false,entryPath=null){
   const count=mobile?795:1590,positions=new T.BufferAttribute(new Float32Array(count*3),3)
   const handDrops=mobile?96:191,trailStart=mobile?418:836
   const random=randomSequence(53+lane)
@@ -172,7 +172,10 @@ export function spray(scene,lane,pool,mobile=false){
     const {m,limbs,center,trunk}=pose
     const turn=m.wall>-.65&&m.wall<.22
     const underwater=m.launch>0&&m.y<-.31&&m.done<0&&!turn
-    const diving=!m.backStart&&m.launch>.685&&m.launch<.685+.364+.65
+    const path=m.blockStart&&entryPath
+    const elapsed=path?t-path.hands.time:m.launch-.685
+    const duration=path?path.feet.time-path.hands.time:.364
+    const diving=!m.backStart&&elapsed>0&&elapsed<duration+.65
     cloud.visible=diving||turn||underwater||m.swim>=.1
     if(!cloud.visible)return
     const dir=m.returning?-1:1
@@ -181,7 +184,7 @@ export function spray(scene,lane,pool,mobile=false){
     for(let i=0,p=0;i<count;i++,p+=6){
       const offset=drops[p],u=drops[p+1],v=drops[p+2],s=drops[p+3],h=drops[p+4],k=drops[p+5]
       const age=((t+6)*1.72+offset)%1
-      const dive=m.launch-.685-offset*.364
+      const dive=elapsed-offset*duration
       const splash=diving&&dive>0&&dive<.65
       const a=splash?dive:age*.49
       const hand=hands[i%2]
@@ -190,7 +193,7 @@ export function spray(scene,lane,pool,mobile=false){
       let x=m.x-dir*(.76+age*1.13),y=.011,z=m.z+(s-.5)*.37
       let speed=.55+2.03*u*u
       if(splash){
-        const entryX=3.12+u*.88
+        const entryX=path?path.hands.x+offset*(path.feet.x-path.hands.x)+(u-.5)*.24:3.12+u*.88
         x=dir>0?entryX:pool-entryX
         speed=1.2+v*2.7
       }else if(turn){

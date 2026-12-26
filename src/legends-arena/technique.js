@@ -75,6 +75,7 @@ export function strokeProfile(stroke,meters){
 }
 export const surfaceTempo=(base,profile,s)=>base*(profile.rate??1)*(s.cadence??100)/100
 export const firstFlyCycle=s=>s.flyFirst?s.flyFirst-1:s.flyEvery-1
+export const flyBreathPhase=.435
 
 // A longer glide slows the hands near full extension, leaving more speed
 // for the insweep. Keep the cycle boundaries and monotonicity intact.
@@ -84,7 +85,7 @@ export function breastClock(time,profile,s){
 }
 export function surfaceBreath(stroke,clock,tempo,s){
   const fly=stroke==='butterfly'
-  const center=fly?.435:.43
+  const center=fly?flyBreathPhase:.43
   const delta=clock-center-s.breathAt*tempo
   const index=Math.round(delta)
   // Start butterfly with a low breakout. On two- and three-stroke
@@ -94,5 +95,8 @@ export function surfaceBreath(stroke,clock,tempo,s){
   const phase=delta-index
   const span=phase<0?.225:fly?.235:.265
   const amount=Math.max(0,1-Math.abs(phase)/span)
-  return amount*amount*(3-2*amount)
+  const eased=amount*amount*(3-2*amount)
+  // Hold a short forward breath through the push. Even on a late
+  // breath the head must lead the hands back into the water.
+  return fly?eased*(2-eased):eased
 }

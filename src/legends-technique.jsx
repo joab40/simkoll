@@ -2,11 +2,12 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 're
 import { loadTeam } from './legends-wardrobe.jsx'
 import { options, strokeName } from '../shared/legends-player.js'
 import { Illustration } from './legends-illustration.jsx'
-import { motion, techniqueSwimmer, phaseAt, sectionPlan } from './legends-arena/race.js'
+import { techniqueSwimmer, phaseAt, sectionPlan } from './legends-arena/race.js'
+import { blockContacts, skeleton, vec } from './legends-arena/skeleton.js'
 import { groupsFor, defaultTechniques } from '../shared/legends-technique.js'
 import { StudioBar, useStudioEditor } from './legends-studio-editor.jsx'
 import { deferredPanel } from './deferred-panel.jsx'
-import { breathMarker, firstFlyCycle, phaseTime, strokeProfile, surfaceTempo } from './legends-arena/technique.js'
+import { breathMarker, firstFlyCycle, flyBreathPhase, phaseTime, strokeProfile, surfaceTempo } from './legends-arena/technique.js'
 import { techniqueScene } from './legends-arena/technique-scene.js'
 import { mountViewport } from './legends-arena/viewport.js'
 import './legends-technique.css'
@@ -19,7 +20,7 @@ const speeds=[.1,.25,.5,1]
 const distances=stroke=>stroke==='freestyle'?[50,100,200,400]:[50,100,200]
 const landmarks={
   breaststroke:[['Grepp',.26],['Inandning',.43],['Benspark',.64],['Glid',.91]],
-  butterfly:[['Kick 1',.04],['Grepp',.25],['Kick 2',.51],['Återföring',.74]],
+  butterfly:[['Kick 1',.04],['Grepp',.25],['Inandning',flyBreathPhase],['Kick 2',.51],['Återföring',.74]],
   backstroke:[['Isättning',.025],['Grepp',.22],['Tryck',.405],['Återföring',.75]],
   freestyle:[['Isättning',.02],['Grepp',.2],['Tryck',.38],['Återföring',.68]],
 }
@@ -51,11 +52,11 @@ function clipsFor(p,stroke,settings,medley){
   const incoming=sectionPlan(medley,changeAt-1)
   const outgoing=sectionPlan(medley,changeAt)
   const breath=crawl?origin+breathMarker(settings,profile)*cycle:
-    from+phaseTime((breast?.43:.435)+(settings.breathAt??0)/cycle,profile,settings)*cycle
+    from+phaseTime((breast?.43:flyBreathPhase)+(settings.breathAt??0)/cycle,profile,settings)*cycle
   const pull=r+first.pull+.78
   return {
     all:['Hela loppet',-2.2,f+.65,-1.9,'Följ hela loppet eller välj ett moment för att granska det i detalj.'],
-    start:['Start',-1.6,r+1.25,r+.45,back?'Följ höften och ryggen när simmaren lämnar väggen.':'Följ fötterna från pallen och se hur händerna bryter vattenytan.'],
+    start:['Start',-1.6,r+1.25,back?r+.45:r,back?'Följ höften och ryggen när simmaren lämnar väggen.':'Se när bakre foten släpper. Följ armbågarna uppåt och händerna framåt när främre benet sträcks ut.'],
     line:[breast?'Svaldrag':'Streamline',r+.64,origin+.1,breast?pull:r+first.kickoff+.4,breast?
       'En fjärilskick i streamline, sedan svaldrag till låren. Händerna går fram nära kroppen, benen sparkar ihop och simmaren glider före uppgången.':
       'Se hur armarna ramar in huvudet och hur vågen går från bröstryggen ut till fötterna.'],
@@ -66,7 +67,7 @@ function clipsFor(p,stroke,settings,medley){
       back?'Välj Framifrån och följ hur axlarna roterar under huvudet. Blicken ligger kvar uppåt.':
       breast?'Se hur bröstet höjs när händerna sveper in. Följ hälarna upp och fötterna ut i sparken.':
       crawl?'Se hur huvudet vrids med kroppen. Välj Framifrån för att granska andningssidan.':
-      'Se när hakan går ned i förhållande till händerna. Byt andningsrytm under Andning i reglagen.'],
+      'Följ hakan fram över ytan och ner före händerna. Välj Vartannat tag under Andning för att jämföra två simtag.'],
     cycle:['Ett simtag',from,from+cycle,from+.28*cycle,'Välj en fas i simcykeln för att pausa där. Slå på Spår för att se hur handen, foten, höften och axeln rör sig.'],
     turn:[flip?'Voltvändning':'Vändning',t-(back?2:1.23),t+(flip?.45:1.06),t+(flip?-.36:.41),back?
       'Följ rotationen från rygg till mage, det sista draget in i volten och frånskjutet på rygg.':flip?
@@ -124,24 +125,38 @@ function Settings({stroke,settings,change,busy,live,profile}){
   </aside>
 }
 
-function CycleBand({time,swimmer,stroke,profile,settings,range,jump}){
+function StartBand({time,swimmer,settings,jump}){
+  const {reaction}=swimmer
+  const entry=useMemo(()=>blockContacts({...swimmer,technique:settings}),[swimmer,settings])
+  const launchMarks=[['På pallen',-.3],['Tryck ifrån',-.055],['Pallsläpp',0],['Sträckning',.26],['Ingång',entry.hands.time-reaction]]
+  const delta=time-reaction
+  const active=launchMarks.reduce((best,[,at],i)=>Math.abs(at-delta)<Math.abs(launchMarks[best][1]-delta)?i:best,0)
+  return <div className="st-cycle">
+    <div><strong>Pallstart</strong><span>Palltid {seconds(reaction)}</span><span>Ingång {decimal(entry.hands.x)} m</span></div>
+    <div role="group" aria-label="Pausa i en fas av starten" data-five="true">
+      {launchMarks.map(([label,at],i)=><button type="button" key={label} aria-pressed={i===active}
+        onClick={()=>jump(reaction+at)}>{label}</button>)}
+    </div>
+  </div>
+}
+
+function CycleBand({pose,stroke,profile,settings,range,jump}){
   const [,start,end]=range
-  const pose=motion({...swimmer,technique:settings},time)
   const length=end-start
   const marks=useMemo(()=>landmarks[stroke].map(([label,phase])=>{
     const breathing=label==='Inandning'
     const kick=label==='Benspark'||label.startsWith('Kick')
     const at=phaseTime(phase+(breathing?settings.breathAt/length:0),profile,settings)+(kick?settings.kickDelay/length:0)
     return {label,at:at-Math.floor(at)}
-  }),[profile,settings,stroke,length])
-  const position=pose.steadyClock-Math.floor(pose.steadyClock)
+  }).sort((a,b)=>a.at-b.at),[profile,settings,stroke,length])
+  const position=pose.m.steadyClock-Math.floor(pose.m.steadyClock)
   const gap=at=>Math.abs(at-position-Math.round(at-position))
-  const active=pose.swim<.8?-1:marks.reduce((best,{at},i)=>gap(at)<gap(marks[best].at)?i:best,0)
+  const active=pose.m.swim<.8?-1:marks.reduce((best,{at},i)=>gap(at)<gap(marks[best].at)?i:best,0)
   return <div className="st-cycle">
     <div><strong>Simcykel</strong>
       <span>{Math.round(60/length)} cykler/min</span><span>{decimal(length)} s per cykel</span>
     </div>
-    <div role="group" aria-label="Pausa i en fas av simtaget">
+    <div role="group" aria-label="Pausa i en fas av simtaget" data-five={marks.length===5}>
       {marks.map(({label,at},i)=><button type="button" key={label} aria-pressed={i===active}
         onClick={()=>jump(start+length*at)}>{label}</button>)}
     </div>
@@ -244,9 +259,12 @@ function Player({swimmer,stroke,settings,change,chapter,setChapter,view,selectVi
     seek(Math.max(start,Math.min(end,clock.current+n/60)))
   }
   const swimmerView={...subject,techniques:draftSet}
-  const frame=motion(swimmerView,time)
+  const pose=skeleton(swimmerView,time)
+  const frame=pose.m
   const plan=sectionPlan(swimmerView,frame.index)
-  const meter=frame.distance<0?'Startpall':decimal(frame.distance,1)+' m'
+  const meter=frame.blockStart&&time<swimmer.reaction?'Startpall':decimal(frame.distance,1)+' m'
+  const mouth=pose.head.clone().add(vec(-.074,-.102).applyQuaternion(pose.headRotation))
+  const air=Math.round(100*(pose.center.y+mouth.applyQuaternion(pose.trunk).y*pose.scale))
   return <div className="st-grid">
     <div className="st-view">
       <div className="st-tools">
@@ -281,8 +299,10 @@ function Player({swimmer,stroke,settings,change,chapter,setChapter,view,selectVi
       <div className="st-readout">
         <div><small>Fas</small><strong>{phaseAt(swimmerView,time)}</strong></div>
         <div><small>Från vägg</small><strong>{meter}</strong></div>
-        <div><small>Höftdjup</small><strong>{Math.max(0,Math.round(-frame.y*100))} cm</strong></div>
-        <div><small>Kickar</small><strong>{plan.beats} st</strong></div>
+        <div><small>Höftdjup</small><strong>{Math.max(0,Math.round(-pose.center.y*100))} cm</strong></div>
+        {frame.swim>.8?<div title="Ungefärligt avstånd från munnen till vattenytan i spelmodellen">
+          <small>Munnen</small><strong>{air===0?'Vid ytan':Math.abs(air)+' cm '+(air>0?'över':'under')}</strong>
+        </div>:<div><small>Kickar</small><strong>{plan.beats} st</strong></div>}
       </div>
       {trails&&<div className="st-key"><span>● Hand</span><span>● Fot</span><span>● Höft</span><span>● Axel</span><span>● Huvud</span></div>}
       <div className="st-clock">
@@ -300,7 +320,8 @@ function Player({swimmer,stroke,settings,change,chapter,setChapter,view,selectVi
         <select value={speed} aria-label="Hastighet" onChange={e=>selectView({...view,speed:Number(e.target.value)})}>
           {speeds.map(n=><option key={n} value={n}>{n*100} %</option>)}</select>
       </div>
-      {!mixed&&<CycleBand {...{time,swimmer,stroke,profile,settings}} range={clips.cycle}
+      {chapter==='start'&&stroke!=='backstroke'?<StartBand {...{time,swimmer,settings}} jump={seek}/>:
+        !mixed&&<CycleBand {...{pose,stroke,profile,settings}} range={clips.cycle}
         jump={t=>{setChapter('cycle');seek(t)}}/>}
       <div className="st-clips" role="group" aria-label="Moment">
         {Object.entries(clips).map(([id,[name,from,,sample]])=>

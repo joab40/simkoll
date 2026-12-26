@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { turnPose } from '../src/legends-graphics/turn.js'
 import { motion, sectionPlan, raceFromHeat, relayExample, studio, techniqueSwimmer } from '../src/legends-arena/race.js'
-import { skeleton, vec } from '../src/legends-arena/skeleton.js'
+import { blockContacts, skeleton, vec } from '../src/legends-arena/skeleton.js'
 import { breathMarker, crawlBreath, freestyleProfile, phaseTime, standardTechnique, strokeClock, strokeProfile } from '../src/legends-arena/technique.js'
 
 const near=(x,y)=>assert.ok(Math.abs(x-y)<1e-6,`${x} ≠ ${y}`)
@@ -213,6 +213,7 @@ function atCycle(p,n,phase){
   return skeleton(p,origin+(n+phaseTime(phase,profile,settings))/tempo)
 }
 const elevation=(pose,point)=>point.clone().applyQuaternion(pose.trunk).y*pose.scale+pose.center.y
+const mouthHeight=pose=>elevation(pose,pose.head.clone().add(vec(-.074,-.102).applyQuaternion(pose.headRotation)))
 
 test('distance changes stroke cadence while tuning and seeking preserve every recorded split',()=>{
   for(const {avatar} of studio.swimmers)for(const stroke of ['breaststroke','backstroke','butterfly']){
@@ -328,14 +329,69 @@ test('butterfly has two downbeats, a wide recovery and returns the head before t
   }
 })
 
+test('butterfly holds a forward breath over the pull with immersed hips, then submerges before hand entry',()=>{
+  for(const {avatar} of studio.swimmers)for(const meters of [50,100,200]){
+    const p=techniqueSwimmer(avatar,'butterfly',null,meters)
+    for(const phase of [.38,.435,.5,.55]){
+      const height=mouthHeight(atCycle(p,1,phase))
+      assert.ok(height>.07 && height<.15)
+    }
+    const peak=atCycle(p,1,.435)
+    assert.ok(peak.center.y<0 && peak.center.y>-.1)
+    assert.ok(elevation(peak,peak.limbs[0].arm.shoulder)>.08)
+    const recovery=atCycle(p,1,.66)
+    assert.ok(mouthHeight(recovery)<0)
+    for(const {arm} of recovery.limbs)assert.ok(elevation(recovery,arm.tip)>0)
+    assert.ok(mouthHeight(atCycle(p,2,.435))<0)
+  }
+})
+
+test('both sides clear the surface in crawl and the backstroke mouth stays steady through the roll',()=>{
+  for(const {avatar} of studio.swimmers){
+    for(const meters of [50,100,200,400])for(const side of [-1,1]){
+      const p=tune(techniqueSwimmer(avatar,'freestyle',null,meters),{side})
+      const height=mouthHeight(atCycle(p,1,.61))
+      assert.ok(height>.02 && height<.07)
+    }
+    const p=techniqueSwimmer(avatar,'backstroke')
+    const heights=Array.from({length:24},(_,i)=>mouthHeight(atCycle(p,1,i/24)))
+    assert.ok(Math.min(...heights)>.03)
+    assert.ok(Math.max(...heights)-Math.min(...heights)<.015)
+  }
+})
+
+test('track starts drive off the front foot with high elbows, then enter hands first in a tight line',()=>{
+  for(const {avatar} of studio.swimmers)for(const stroke of ['freestyle','butterfly','breaststroke']){
+    const p=techniqueSwimmer(avatar,stroke)
+    const pose=skeleton(p,p.reaction)
+    const [front,rear]=pose.limbs
+    const ankle=front.leg.ankle.clone().applyQuaternion(pose.lower).multiplyScalar(pose.scale).add(pose.center)
+    near(ankle.x,-.127*pose.scale)
+    near(ankle.y,.74+.069*pose.scale)
+    assert.ok(rear.leg.ankle.x<-.85 && Math.abs(rear.leg.ankle.y)<.12)
+    for(const {arm} of pose.limbs){
+      assert.ok(arm.elbow.y>arm.shoulder.y+.13)
+      assert.ok(arm.wrist.x<arm.elbow.x && arm.elbow.x<arm.shoulder.x)
+    }
+    for(const {arm} of skeleton(p,p.reaction+.26).limbs)assert.ok(arm.tip.x>1.2 && Math.abs(arm.tip.z)<.04)
+    const {hands,feet}=blockContacts(p)
+    assert.ok(hands.time>p.reaction+.5 && hands.time<feet.time)
+    assert.ok(Math.abs(hands.x-feet.x)<.38)
+    const entry=skeleton(p,hands.time)
+    assert.ok(Math.abs(elevation(entry,entry.limbs[0].arm.tip))<.003)
+    assert.ok(blockContacts(tune(p,{dive:-10})).hands.time<blockContacts(tune(p,{dive:10})).hands.time)
+  }
+  assert.equal(blockContacts(techniqueSwimmer(4,'backstroke')),null)
+  assert.equal(blockContacts(relayExample('medley',50,25).swimmers[0].legs[1]),null)
+})
+
 test('at the breath marker the mouth clears the water across all avatars, distances and breath offsets',()=>{
   for(const {avatar} of studio.swimmers)for(const stroke of ['breaststroke','butterfly']){
     for(const distance of [50,100,200])for(const breathAt of [-.15,0,.15]){
       const p=tune(techniqueSwimmer(avatar,stroke,null,distance),{breathAt})
       const pose=atCycle(p,1,(stroke==='butterfly'?.435:.43)+breathAt*motion(p,6).tempo)
       near(pose.m.breath,1)
-      const mouth=pose.head.clone().add(vec(-.074,-.102).applyQuaternion(pose.headRotation))
-      assert.ok(elevation(pose,mouth)>0)
+      assert.ok(mouthHeight(pose)>0)
     }
   }
 })

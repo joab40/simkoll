@@ -6,6 +6,19 @@ import { presets, initial, options, strokeName } from '../../shared/legends-play
 
 export const intro=-4.4
 export const footRelease=.118
+// The front foot leaves the block at the recorded reaction (launch =
+// footRelease). The hips start driving forward before that instant.
+export const blockLoad=-.15
+const surfaceApproach=[
+  [1.46,4.7,-.83,-.06],[1.9,5.72,-.72,.17],[2.5,7.02,-.35,.17],[2.8,7.62,-.17,.095],
+]
+const trackStart=[
+  [blockLoad,-.408,1.42,-.72],[-.095,-.37,1.385,-.64],[-.038,-.244,1.39,-.47],
+  [.02,-.018,1.42,-.26],[.071,.211,1.465,-.09],[footRelease,.435,1.5,-.012],
+  [.18,.723,1.518,-.016],[.30,1.226,1.46,-.13],[.52,2.01,1.114,-.496],
+  [.68,2.55,.66,-.79],[.78,2.87,.33,-.779],[1.02,3.55,-.33,-.615],
+  [1.17,3.947,-.61,-.325],...surfaceApproach,
+]
 export const backRelease=.226
 export const openTurnRelease=.97
 const runUp=2.6
@@ -279,6 +292,7 @@ export function motion(p,t){
   const openTurn=i>0&&!tumble(p.strokes[i-1],stroke)
   const touch=last||!tumble(stroke,p.strokes[i+1])
   const backStart=!i&&back(stroke)
+  const blockStart=!i&&!backStart&&!p.exchange&&!p.legacyMotion
   const settings={...standardTechnique,...(p.technique??p.techniques?.[stroke])}
   const plan=sectionPlan(p,i,settings)
   const {from,into,out,origin}=plan
@@ -300,6 +314,8 @@ export function motion(p,t){
       [-4,-.23,1.66,1.29],[-1.42,-.21,1.664,1.24],[-.82,-.26,1.61,.71],
       [-.32,-.393,1.448,-.54],[-.14,-.457,1.355,-.75],[0,-.408,1.42,-.72],
     ])
+  }else if(blockStart&&launch>=blockLoad&&launch<2.8){
+    ;[distance,y,pitch]=track(launch,trackStart)
   }else if(launch<0){
     distance=mix(-.27,-.408,set)
     y=mix(1.69,1.42,set)-.055*Math.sin(set*Math.PI)+.006*Math.sin(5*t)*(1-set)
@@ -307,8 +323,7 @@ export function motion(p,t){
   }else if(launch<2.8){
     ;[distance,y,pitch]=track(launch,[
       [0,-.408,1.42,-.72],[.17,.08,1.49,-.26],[.31,.73,1.45,-.08],
-      [.53,1.72,1.14,-.27],[.78,2.77,.33,-.46],[1.02,3.55,-.33,-.39],
-      [1.46,4.7,-.83,-.06],[1.9,5.72,-.72,.17],[2.5,7.02,-.35,.17],[2.8,7.62,-.17,.095],
+      [.53,1.72,1.14,-.27],[.78,2.77,.33,-.46],[1.02,3.55,-.33,-.39],...surfaceApproach,
     ])
   }else if(since<2.8){
     if(openTurn){
@@ -434,27 +449,32 @@ export function motion(p,t){
   const exit=fly?swim*ramp(Math.cos((clock-.48)*2*Math.PI),-.36,.995):0
   // Drive the chest up during the pull, then travel forward into a flat
   // line. An unbreathed butterfly cycle still clears both shoulders.
-  if(!together)y+=swim*.013*Math.sin(clock*4*Math.PI)
+  if(!together)y+=swim*(back(stroke)&&!legacy?.004:.013)*Math.sin(clock*4*Math.PI)
   else y+=.024*exit+.016*breath
   if(legacy)y+=.066*breath
   if(legacy)y-=glide*.36*ramp(since,1.3,2.4)*(1-ramp(elapsed,2.5,3.35))
   y+=swim*settings.hips/100
   pitch+=swim*(.041+(profile?.incline??0))
+  if(crawl)y+=.022*swim
   if(legacy)pitch+=.084*breath
   if(breast){
     // Pivot through the thorax, keeping the hips and heels in the water.
     pitch+=.85*insweep*settings.lift/100-.046*swim
     y+=.053*insweep
   }
+  let flyLift=0
   if(fly){
-    // Let the shoulders skim ahead while the legs follow their own wave.
+    // Let the sternum clear the bow wave on both pulls. A breathing
+    // stroke pivots further forward, without lifting the whole pelvis.
     const chestRise=exit+(1-exit)*breath
-    pitch+=.064*chestRise+.10*breath-.07*swim
-    y+=.024*chestRise+.034*breath
+    const recovery=swim*ramp(Math.cos((clock-.696)*2*Math.PI),.17,1)
+    flyLift=.094*chestRise+.19*breath+.055*recovery
+    pitch+=flyLift-.07*swim
+    y+=.026*chestRise+.004*breath+.014*recovery
   }
   if(back(stroke)&&!legacy){
     pitch-=.062*swim
-    y+=.037*swim
+    y+=.056*swim
   }
   const effort=swim*fatigue*(1-.55*charge)
   // Rotate around the upper chest so hips and feet settle lower while
@@ -480,8 +500,8 @@ export function motion(p,t){
   // Keep the deep tuck separate from foot contact and wall extension.
   const curl=legacy?0:ramp(somersault,-.79,-.49)*(1-ramp(somersault,-.35,-.14))*settings.tuck/100
   return {fatigue,effort,settings,pivot,origin,singleKick,insweep,exchange:p.exchange,x:returning?p.pool-distance:distance,y,z:p.z,pitch,roll,set,fold,launch,flip,done,
-    returning,swim,breath,clock,steadyClock,kickClock,profile,charge,finishCycles,tempo,dolphin,pulse,
-    lateral,crawlRoll,backRoll,rollingIn,arch,curl,pullout,legacy,mirror,dir,stroke,backStart,wall,until,since,
+    returning,swim,breath,flyLift,clock,steadyClock,kickClock,profile,charge,finishCycles,tempo,dolphin,pulse,
+    lateral,crawlRoll,backRoll,rollingIn,arch,curl,pullout,legacy,mirror,dir,stroke,backStart,blockStart,wall,until,since,
     distance,gap,openTurn,touch,index:i,previous:p.strokes[i-1]}
 }
 

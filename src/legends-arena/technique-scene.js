@@ -259,7 +259,8 @@ export function techniqueScene(canvas,swimmer){
       const cx=fixed?anchor:x+.1*dir*(1-close)
       // Keep high breaststroke breaths in frame without tracking each rise.
       const clearance=pose.m.stroke==='breaststroke'?.08*pose.m.swim:0
-      const cy=top?0:fixed?mix(-.44,1.04,dive):y+.12*dive+clearance
+      const entry=pose.m.blockStart?ramp(launch,.36,.68)*(1-ramp(launch,.91,1.3)):0
+      const cy=top?0:fixed?mix(-.44,1.04,dive):y+.12*dive+clearance-.18*entry
       const span=fixed?4.65:front?1.88:under?2.92:3.16
       const vertical=Math.max(span*h/w,top?pose.m.stroke==='butterfly'?2.22:1.75:mix(mix(front?1.42:1.72,2.24,close),2.34,dive))
       const horizontal=vertical*w/h

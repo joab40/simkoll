@@ -34,7 +34,9 @@ export function bodyWave(m){
   const knee=displacement(3.1,.105,power,legBeat)-.046*(drive+fly*power)
   // The heel trails the thigh on the downbeat. A one-way knee hinge
   // avoids bending the joint backwards when both legs straighten.
-  const bend=.26*(drive*(1-Math.sin(phase-5.15))+fly*power*(1-Math.sin(legBeat-5.15)))
+  // The surface kick stays shallower so the feet still push against
+  // water. Keep the deeper underwater kick after starts and turns.
+  const bend=.26*drive*(1-Math.sin(phase-5.15))+.18*fly*power*(1-Math.sin(legBeat-5.15))
   const thigh=Math.asin((hip-knee)/.456)
   const ankle=displacement(5.8,.115,power,legBeat)
   return {hip,abdomen,chest,neck:chest*.24,thigh,calf:thigh-bend,ankle}

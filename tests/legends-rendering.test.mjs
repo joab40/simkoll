@@ -7,7 +7,7 @@ import { arenaResolution } from '../src/legends-arena/quality.js'
 import { rippleMap } from '../src/legends-arena/procedural.js'
 import { spray } from '../src/legends-arena/water.js'
 import { studio, swimmers } from '../src/legends-arena/race.js'
-import { skeleton } from '../src/legends-arena/skeleton.js'
+import { blockContacts, skeleton } from '../src/legends-arena/skeleton.js'
 import { makeAthlete } from '../src/legends-arena/athlete.js'
 import { sceneScale } from '../src/legends-graphics/resolution.js'
 
@@ -200,10 +200,12 @@ test('all mirrored racing lenses face outwards after mobile batching',()=>{
 
 test('spray skips idle frames and can be scrubbed backwards from the finish to the dive',()=>{
   const scene=new Scene(),p=swimmers[0]
-  const draw=spray(scene,p.lane,p.pool)
+  const entry=blockContacts(p)
+  const draw=spray(scene,p.lane,p.pool,false,entry)
   const cloud=scene.children[0],positions=cloud.geometry.attributes.position
   const seek=t=>draw(skeleton(p,t),t,480)
   seek(-1)
+  seek(entry.hands.time-.005)
   assert.equal(cloud.visible,false)
   assert.equal(positions.version,0)
   seek(p.reaction+1)

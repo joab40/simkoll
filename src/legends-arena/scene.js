@@ -2,7 +2,7 @@ import { athleteDetail } from './detail.js'
 import * as T from 'three'
 import { ramp,mix,cameraSwimmer,exchangeAt,legAt,laneTime } from './race.js'
 import { makeAthlete } from './athlete.js'
-import { skeleton } from './skeleton.js'
+import { blockContacts,skeleton } from './skeleton.js'
 import { buildHall } from './hall.js'
 import { spray,waterPass } from './water.js'
 import { arenaResolution,mobileArena } from './quality.js'
@@ -22,6 +22,7 @@ function direct(cam,poses,t,mode,race){
   const across=Math.abs(swimmers[0].z-swimmers.at(-1).z)
   const mobile=Math.max(1,1.72/cam.aspect)
   const {dir,x,z}=m
+  const followBlock=m.blockStart&&(focus||swimmers.length===1)
   const side=z>lanes*1.25-3.85?-1:1
   const target=new T.Vector3()
   let tags=false
@@ -100,14 +101,17 @@ function direct(cam,poses,t,mode,race){
     }
   }else if(race.relay&&mode==='tv'&&t>=race.winner.finish+1.15&&swimmers.length>1){
     field()
-  }else if(t<.78&&mode!=='under'){
+  }else if(mode!=='under'&&(followBlock?m.since<.16:t<.78)){
     const pull=ramp(t,-1.7,-.12)
     const zoom=focus||swimmers.length===1?3.12:Math.max(4.65,(across+2.35)/(.635*cam.aspect))
     const y=back?.05:1.55-.32*pull
     const center=focus?z:middle
     const tilt=focus||swimmers.length===1?.59:Math.min(.42,1.05/zoom)
-    frame(focus?36:39,zoom+pull*.5,back?.82:2.06-pull*.38+Math.max(0,zoom-5)*.24,
-      center+side*zoom*tilt,back?.42:-.3,y,center)
+    // Keep the release and the arm swing in the same shot, even
+    // for a swimmer with a slower reaction to the starting signal.
+    const drive=followBlock?ramp(m.since,-.22,.19):0
+    frame(focus?36:39,zoom+pull*.5+.7*drive,back?.82:2.06-pull*.38+Math.max(0,zoom-5)*.24-.43*drive,
+      center+side*zoom*(tilt-.25*drive),back?.42:-.3+1.6*drive,y+.21*drive,center)
     tags=!focus&&swimmers.length>1
   }else if(mode==='under'&&m.launch<.8&&!m.backStart){
     const pad=dir>0?0:pool
@@ -132,8 +136,11 @@ function direct(cam,poses,t,mode,race){
     const pull=mode==='tv'?1-ramp(m.since,m.origin+.24,m.origin+2.35):0
     const fov=m.stroke==='freestyle'?34:41
     const breast=m.stroke==='breaststroke'
-    frame(fov,x+dir*((breast?2.23:1.37)+.34*pull),(breast?.29:.56)+.55*pull,
-      z+side*Math.min(2.04,(breast?.94:1.67)+.34*pull+.32*(mobile-1)),x+dir*.344,breast?.16:.108,z-side*.15)
+    const fly=m.stroke==='butterfly'
+    const ahead=fly?2.34:breast?2.23:1.37
+    const offset=fly?.78:breast?.94:1.67
+    frame(fov,x+dir*(ahead+.34*pull),(breast||fly?.29:.56)+.55*pull,
+      z+side*Math.min(2.04,offset+.34*pull+.32*(mobile-1)),x+dir*.344,breast?.16:fly?.068:.108,z-side*.15)
   }
   cam.lookAt(target)
   cam.updateProjectionMatrix()
@@ -144,7 +151,7 @@ function direct(cam,poses,t,mode,race){
 // particle buffer and wake across all four legs. Derive visibility from
 // the clock on every seek (including backwards and skipping whole legs).
 function laneActor(scene,p,pool,mobile){
-  const drops=p.ghost?null:spray(scene,p.lane,pool,mobile)
+  const drops=p.ghost?null:spray(scene,p.lane,pool,mobile,blockContacts(p.legs?.[0]??p))
   const actors=(p.legs??[p]).map(leg=>({leg}))
   const bounds=new T.Sphere()
   return (time,height,active,frustum,camera)=>{

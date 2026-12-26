@@ -93,7 +93,7 @@ export function makeHand(parent,side,skin,nail,ellipsoid,mobile){
   const detail=detailIndices(geo,medium,far)
   function curl(m,level){
     detail(level)
-    const deck=1-ramp(m.launch,0,.24)
+    const deck=1-(m.blockStart?ramp(m.launch,-.04,.04):ramp(m.launch,0,.24))
     const grip=deck*(m.backStart?1:m.exchange?0:m.set)
     const rest=deck*(m.backStart?0:1-m.set)
     const recovery=m.swim*.21*ramp(-m.until,-1,-.65)
