@@ -1,6 +1,6 @@
 import { defaultCareer,careerStage } from './legends-levels.js'
 import { playerCategory } from './legends-player.js'
-import { competitionAward } from './legends-competition.js'
+import { competitionAward,raceWeek,socialAward,socialTerms,standardCompetition } from './legends-competition.js'
 import { eventChoices, eventCode, trialPace } from './legends-km-engine.js'
 import { logSwim, raceId, startTerms, tourLog } from './legends-tour-season.js'
 import { tourEntry, tourResult } from './legends-tour.js'
@@ -113,8 +113,8 @@ export function beginTrial(input,model,progress,book,id,now){
   const event=trialEvents(pool).find(e=>e.stroke===stroke&&e.distance===distance)
   check(event&&!input.relay,'Välj en individuell gren och bassäng.')
   const key=trialKey(pool,event)
-  // Neutral form on every test. Repeated attempts alone never improve the
-  // avatar or influence the experience and seeding used in championships.
+  // Neutral form on every test. Only authenticated duels and tour races
+  // compete for a reward. A plain test never consumes a start.
   const {plan='even'}=input
   check(typeof plan==='string'&&Object.hasOwn(strategies,plan)&&(distance>=100||plan==='even'),'Välj en giltig loppstrategi.')
   const base=trialPace(event,pool,model,progress,plan)
@@ -128,7 +128,8 @@ export function beginTrial(input,model,progress,book,id,now){
     tour.qualify=career.qualify
     tour.terms=startTerms(book,tour.id,event,today,config)
   }
-  return {id,started:now,key,event,pool,base,raceClass,stage,...(stageBest&&{stageBest}),...(tour&&{tour}),ghost:reference(recordsFor(book,key).best)}
+  const duel=book.duel&&socialTerms('duel',book.tour.today,book.tour.config)
+  return {id,started:now,key,event,pool,base,raceClass,stage,...(stageBest&&{stageBest}),...(tour&&{tour}),...(duel&&{duel}),ghost:reference(recordsFor(book,key).best)}
 }
 
 // Hundredths attributed to the tap alone. Reuse exactly the same rounding
@@ -162,7 +163,7 @@ function simulatedMoves({id,base}){
   })
 }
 
-export function finishTrial(state,body,now,date,available){
+export function finishTrial(state,body,now,date,socialStarts){
   const attempt=state.active
   check(attempt&&attempt.id===body.id,'Testloppet är inte längre aktivt. Hämta dina tider igen.',409)
   const simulated=body.simulate===true
@@ -178,13 +179,19 @@ export function finishTrial(state,body,now,date,available){
   }
   const {active,tests={},ledger,tourBook,...rest}=state
   const last={id:attempt.id,result}
+  const played=moves.some(n=>n!==null)
+  if(attempt.duel){
+    check(now-active.started<=7200000,'Duellen har gått ut. Starta en ny duell.',409)
+    result.duel=socialAward(attempt.duel,attempt.event,ledger,socialStarts,played)
+  }
   if(!attempt.tour)return {...rest,tests:withSwim(tests,attempt.key,result),last,...(ledger&&{ledger,tourBook})}
   const meetId=attempt.tour.id
   const {terms}=active.tour
   check(terms&&now-active.started<=7200000,'Starten har gått ut. Öppna kalendern igen.',409)
   const placed=tourResult(attempt.tour,attempt.event,score.total)
   // Older races already in the water retain the offer they started with.
-  const earned=terms.fee?competitionAward(placed,terms,attempt.ghost,moves.some(n=>n!==null),available):placed
+  const limited=terms.limited||!raceWeek(ledger,terms.date,{competition:{starts:terms.starts??standardCompetition.starts}},socialStarts).left
+  const earned=terms.fee?competitionAward(placed,{...terms,limited},attempt.ghost,played):placed
   const award={...(attempt.stage&&{stage:attempt.stage,pace:attempt.tour.pace}),
     ...(terms.seniorStart&&{seniorStart:true}),...(attempt.raceClass&&{raceClass:attempt.raceClass}),...earned,played:terms.date,...(simulated&&{simulated:true})}
   Object.assign(result,{km:true,meetId,award})

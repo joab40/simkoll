@@ -271,7 +271,7 @@ function Comparison({plan,rules,onProfile,profile}){
 function SpecialBalance(){
   const editor=useStudioEditor('special',defaultSpecial)
   const {value,live,change,busy}=editor
-  const [counts,set]=useState({start:1,under:1,kick:1,timing:1,turn:1,trial:1,relay:1})
+  const [counts,set]=useState({start:1,under:1,kick:1,timing:1,turn:1,trial:1})
   const sum=(rules,key)=>Object.entries(counts).reduce((total,[id,n])=>total+n*rules[id][key],0)
   const [focus,chooseFocus]=useState('favorite')
   const extra=(rules,weeks=1)=>strokeBonus({},'freestyle',sum(rules,'gainz')*weeks,
@@ -300,7 +300,7 @@ function SpecialBalance(){
         <p>Välj 1–25 energi och Gainz per pass. Antal pass per vecka gäller bara räkneexemplet.</p>
         <fieldset disabled={busy} className="bal-prices">
           <div><b>Moment</b><b>Energi</b><b>Gainz</b><b>Pass/v</b></div>
-          {Object.entries(specialties).map(([id,{label}])=><div key={id}>
+          {Object.entries(specialties).filter(([id])=>id!=='relay').map(([id,{label}])=><div key={id}>
             <span>{label}<small>+{fmt(gameXp(value[id].gainz))} XP</small></span>
             {['energy','gainz'].map(key=><Numeric key={key} compact min={1} max={25} label={label+(key==='energy'?' energi':' Gainz')}
               value={value[id][key]} onChange={n=>edit(id,key,n)}/>)}
@@ -333,7 +333,7 @@ function SpecialBalance(){
           <p>En ny avatar tränar samma simsätt i alla pass. Av dessa Gainz är {fmt(extra(value,4))} bonus. Delar av en poäng sparas mellan passen. Varje 100 Gainz ger en nivå.</p>
         </div>
         <div className="bal-panel"><h3>När dras energin?</h3>
-          <p>Spelaren väljer träningspass eller fri övning. Energi dras en gång vid genomfört pass. Testlopp tränar tajming. Startpriset gäller även 25 m. I lagkapp tränas den egna starten.</p>
+          <p>Spelaren väljer träningspass eller fri övning. Energi dras en gång vid genomfört pass. Testlopp tränar tajming. Startpriset gäller även 25 m. Lagkapp är gratis. Du ställer in belöningen under Tävlingar.</p>
           <p>Alla tävlingsklasser har samma träningsvillkor. Bara publicerade inställningar gäller för klubben.</p>
         </div>
       </div>
@@ -366,9 +366,9 @@ export default function BalanceStudio({draft,onChange}){
   }
   return <div className="bal-studio">
     <div className="bal-banner">
-      <div className="bal-intro"><span>Swim Legends · {gym?'Gymmet':levelTab?'Nivåer och belöningar':competition?'Sverigetouren':career?'Simmarkarriär':special?'Träningsregler':seasonWeeks+' veckor'}</span>
+      <div className="bal-intro"><span>Swim Legends · {gym?'Gymmet':levelTab?'Nivåer och belöningar':competition?'Tävlingar och dueller':career?'Simmarkarriär':special?'Träningsregler':seasonWeeks+' veckor'}</span>
         <h2>Balansstudion 3.0</h2>
-        <p>{gym?'Justera viktsteg, styrkeutveckling, simulering och tajming. Jämför med dagens spel innan du publicerar för klubben.':levelTab?'Ställ in karriärens klasser, grundfart, seniorkval och nivåbonusar. Prova dina ändringar innan du publicerar.':competition?'Ställ in vad ett lopp kostar och ger. Prova olika resultat innan du publicerar för klubben. Kalendern och Balansstudion delar samma utkast.':career?'Två simmare får samma träningsmängd. Byt gren och se hur fart och uthållighet påverkar deras tider över flera säsonger.':special?'Prova hur energin räcker och hur snabbt ett simsätt utvecklas. Publicera när klubben är redo.':'Jämför dagens spel med egna regler. Säsongstestet använder fiktiva spelare och påverkar inga spelkonton.'}</p>
+        <p>{gym?'Justera viktsteg, styrkeutveckling, simulering och tajming. Jämför med dagens spel innan du publicerar för klubben.':levelTab?'Ställ in karriärens klasser, grundfart, seniorkval och nivåbonusar. Prova dina ändringar innan du publicerar.':competition?'Alla starter är gratis. Välj hur många starter som ger belöning och prova utfallet för touren, dueller och lagkapper.':career?'Två simmare får samma träningsmängd. Byt gren och se hur fart och uthållighet påverkar deras tider över flera säsonger.':special?'Prova hur energin räcker och hur snabbt ett simsätt utvecklas. Publicera när klubben är redo.':'Jämför dagens spel med egna regler. Säsongstestet använder fiktiva spelare och påverkar inga spelkonton.'}</p>
       </div>
       {tab==='season'&&<Headline kit={kit} runs={runs}/>}
     </div>

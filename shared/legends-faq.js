@@ -57,8 +57,12 @@ export const legendsTrainingFaq = [
     answer: 'Öppna Specialträning, välj bröstsim och sätt ett mål på 50 m i din bassäng. Träna till exempel svaldraget och bensparken. I kortbana har du också en vändning. Varje 100 Gainz höjer nivån i simsättet. Träningen ger störst effekt i början. Prova sedan ett testlopp mot ditt spel-PB.',
   },
   {
+    question: 'Hur många tävlingsstarter ger XP och Gainz?',
+    answer: 'Grundregeln är sex starter tillsammans i Sverigetouren, kompisdueller och lagkapper. Veckan börjar på måndag kl. 00 svensk tid. En duell eller en egen lagkappssträcka ger normalt 10 Gainz och 6 XP. Varje slutfört försök räknas, även med övningslaget. Du kan spela själv eller simulera loppet. Tränarens simuleringar, repriser, avbrutna lopp och lopp där du missar alla signaler tar inga belöningar. Efteråt kan du fortsätta jaga tider och medaljer.',
+  },
+  {
     question: 'När kostar ett lopp energi?',
-    answer: 'Markera träning före en 25:a, ett testlopp i ett enskilt simsätt eller en lagkapp med övningslaget. Med grundpriset kostar passet 5 energi. En 25:a eller ett testlopp ger 5 Gainz och 3 XP. Din sträcka i övningslaget ger 10 Gainz och 6 XP. Du tränar starten på 25 m och på din egen lagkappssträcka, och tajmingen i ett testlopp. Du kan alltid öva gratis utan bonus. KM och Sverigetouren har egna tävlingsregler.',
+    answer: 'Tävlingar, kompisdueller och lagkapper är gratis, även när energin är slut. Om du väljer träning vid en egen 25:a eller ett eget testlopp kostar passet normalt 5 energi och ger 5 Gainz och 3 XP. Du kan också öva gratis utan bonus.',
   },
   {
     question: 'Hur räknas tiden på 25 meter?',
@@ -98,7 +102,7 @@ export const legendsTrainingFaq = [
   },
   {
     question: 'Hur tävlar jag på Sverigetouren?',
-    answer: 'Öppna Tävlingskalender, välj upp till tre grenar och tryck på Anmäl i spelet. Du kan provsimma när du vill. Normalt är loppen öppna hela tävlingsveckan och veckan efter. De sex första aktiva loppen per vecka ger belöning. Exempelvis kostar 50 m då 5 energi och ger 10 Gainz och 6 XP i mål. Därefter tävlar du gratis om tider och medaljer. Kalendern visar vad som gäller. Allt sker i spelet, med påhittade motståndare och grenar. Du anmäls aldrig till en riktig tävling.',
+    answer: 'Öppna Tävlingskalender, välj upp till tre grenar och tryck på Anmäl i spelet. Du kan provsimma när du vill. Normalt är loppen öppna hela tävlingsveckan och veckan efter. Alla lopp är gratis. Du delar veckans belönade starter med dueller och lagkapper. Ett belönat 50-meterslopp ger normalt 10 Gainz och 6 XP plus eventuella bonusar. Kalendern visar vad som gäller. Allt sker i spelet, med påhittade motståndare och grenar. Du anmäls aldrig till en riktig tävling.',
   },
   {
     question: 'Vad får jag för ett nytt personbästa?',

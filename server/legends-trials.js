@@ -10,7 +10,7 @@ import { queueCategoryPush } from './web-push.js'
 import { levelRules } from '../shared/legends-levels.js'
 import { careerProgress,awardCareer } from '../src/legends-graphics/development.js'
 import { defaultTour, planTour, setTourGoal, tourView } from '../shared/legends-tour-season.js'
-import { confirmRace, raceRates, settleRace } from '../shared/legends-competition.js'
+import { confirmRace, raceRates, raceWeek, settleRace } from '../shared/legends-competition.js'
 import { lookupRecord } from '../src/legends-arena/records.js'
 import { awardStart } from '../shared/legends-tour.js'
 import { beginTrial, combinedMeets, finishTrial } from '../shared/legends-trials.js'
@@ -39,7 +39,7 @@ export async function legendsTrials(profileId,group,body,gameFilter,studio,invit
   const path='swim_legends_players?profile_id=eq.'+encodeURIComponent(profileId)+gameFilter
   const {action}=body
   // Compute the swimmer and the conditional write from the same player snapshot.
-  const startFields=action==='trial-start'?',model,revision,training_revision,training_state,training_since,balance_cutover':action==='trial-finish'?',training_revision,training_state,training_since,balance_cutover':''
+  const startFields=action==='trial-start'?',model,revision,training_revision,training_state,training_since,balance_cutover':action==='trial-finish'?',training_revision,training_state,training_since,balance_cutover':',social:training_state->socialStarts'
   const invitedRace=action==='trial-start'&&body.challengeId!==undefined
   const duel=action==='trial-start'&&(body.opponentId!==undefined||invitedRace)
   const fields=action==='trial-duels'?'club_key,club_group,club_duels':'club_key,trial_revision,trial_state'+startFields+(duel?',club_group':'')+(invitedRace?',club_duels':'')
@@ -49,10 +49,12 @@ export async function legendsTrials(profileId,group,body,gameFilter,studio,invit
   check(player)
   if(action==='trial-duels')return duelOpponents(player,group,invited,body)
   const {trial_state:state,trial_revision:revision,club_key:key}=player
+  const social=player.training_state?.socialStarts||player.social
+  const weekFor=(snapshot,starts=social)=>raceWeek(snapshot.ledger,today,config,starts)
   const meets=async()=>combinedMeets(await competitions(key),state.tourBook)
   const tour=()=>tourView(state,today,config)
-  if(action==='trial-open')return {...(body.tour&&{tour:tour()}),book:{tests:state.tests||{},km:await meets(),ledger:state.ledger||{}},revision}
-  const finished=next=>({result:next.last.result,tests:next.tests,ledger:next.ledger||{},
+  if(action==='trial-open')return {...(body.tour&&{tour:tour()}),raceWeek:weekFor(state),book:{tests:state.tests||{},km:await meets(),ledger:state.ledger||{}},revision}
+  const finished=(next,starts)=>({result:next.last.result,tests:next.tests,ledger:next.ledger||{},raceWeek:weekFor(next,starts),
     ...(next.last.result.award&&{tour:tourView(next,today,config)})})
   if(action==='trial-finish'&&state.last&&state.last.id===body.id)
     return {...finished(state),revision}
@@ -61,19 +63,17 @@ export async function legendsTrials(profileId,group,body,gameFilter,studio,invit
   if(action==='trial-plan'||action==='trial-goal'){
     next=action==='trial-plan'?planTour(state,body,today,config):setTourGoal(state,body)
     fitTrialHistory(next)
-    extra={tour:tourView(next,today,config)}
+    extra={tour:tourView(next,today,config),raceWeek:weekFor(next)}
   }else if(action==='trial-start'){
     check(body.avatarRevision===player.revision,'Avataren har ändrats. Öppna spelet igen.')
     const [km,{development},opponent]=await Promise.all([meets(),
-      trainingContext(profileId,group,player,{development:true,today,balances:!!body.price||!!body.meetId}),
+      trainingContext(profileId,group,player,{development:true,today,balances:!!body.price&&!duel}),
       invitedRace?challengeOpponent(player,group,invited,body):duel?duelOpponents(player,group,invited,body):null])
     const progress=careerProgress(development.now,{levels:levelRules(studio?.levels?.value),strokeCurve:specialRules(studio?.special?.value).curve})
-    const active=beginTrial(body,player.model,progress,{tests:state.tests,km,ledger:state.ledger,plans:state.plans,tourLog:body.meetId?tour().log:undefined,tour:{today,config}},randomUUID(),Date.now())
-    if(active.tour){
-      confirmRace(active,body.tourEnergy,development.balances?.energy,lookupRecord,studio?.records?.value)
-      active.rates=raceRates(player.model.favoriteStroke,studio?.special?.value)
-    }
-    if(body.price){
+    const active=beginTrial(body,player.model,progress,{tests:state.tests,km,ledger:state.ledger,socialStarts:social,duel:!!opponent,plans:state.plans,tourLog:body.meetId?tour().log:undefined,tour:{today,config}},randomUUID(),Date.now())
+    if(active.tour)confirmRace(active,lookupRecord,studio?.records?.value)
+    if(active.tour||active.duel)active.rates=raceRates(player.model.favoriteStroke,studio?.special?.value)
+    if(body.price&&!active.duel){
       check(!active.tour&&strokes.includes(active.event.stroke),'Välj ett individuellt simsätt för specialträning.',400)
       active.price=trainingPrice(studio?.special?.value,'trial',body.price,development.balances?.energy,player.model.favoriteStroke,active.event.stroke)
     }
@@ -89,17 +89,17 @@ export async function legendsTrials(profileId,group,body,gameFilter,studio,invit
     }
   }else{
     check(state.active?.id===body.id&&state.active)
-    const {price,event,tour:entry,pool}=state.active
-    if(price||entry){
+    const {price,event,tour:entry,pool,duel:match}=state.active
+    if(price||entry||match){
       const {state:stored,week,points,revision:current,training}=await trainingContext(profileId,group,player,{development:false,today,cumulative:true})
       const view=trainingView(stored,week,points,current)
-      next=finishTrial(state,body,Date.now(),today,view.energy)
+      next=finishTrial(state,body,Date.now(),today,stored.socialStarts)
       guard='&training_revision=eq.'+current
       const result=next.last.result
       let trained
-      if(entry){
-        const {award}=result
-        trained=entry.terms.fee?settleRace(stored,view,award,pool,state.active.rates,result):awardStart(stored,award,result.date)
+      if(entry||match){
+        const award=result.award||result.duel
+        trained=match||entry.terms.fee?settleRace(stored,view,award,pool,state.active.rates,result):awardStart(stored,award,result.date)
       }else if(view.energy>=price.energy&&result.moves.some(n=>n!==null)){
         trained=trainStroke(stored,view,price,event.stroke,'trial')
         result.training=strokeReceipt(stored,event.stroke,price)
@@ -113,7 +113,7 @@ export async function legendsTrials(profileId,group,body,gameFilter,studio,invit
       }
     }else next=finishTrial(state,body,Date.now(),today)
     fitTrialHistory(next)
-    extra=finished(next)
+    extra=finished(next,reward.training_state?.socialStarts)
     if(center)extra.center=center
   }
   const saved=await supabaseRequest(path+'&club_key=eq.'+key+'&trial_revision=eq.'+revision+guard+'&select=trial_revision',{
@@ -124,7 +124,7 @@ export async function legendsTrials(profileId,group,body,gameFilter,studio,invit
   const committed=(await saved.json()).length===1
   // A concurrent shop purchase can change training_revision while the
   // trial is still valid. Re-read once so a retry uses the latest wallet.
-  if(!committed&&retry&&(extra.result?.award||state.active?.price))
+  if(!committed&&retry&&(extra.result?.award||extra.result?.duel||state.active?.price))
     return legendsTrials(profileId,group,body,gameFilter,studio,invited,false)
   check(committed)
   if(action==='trial-finish'&&state.active?.challengeId)

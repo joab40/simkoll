@@ -3,7 +3,8 @@ import Cabinet from './legends-tour-cabinet.jsx'
 import { lookupRecord } from './legends-arena/records.js'
 import { recordsFor,trialKey } from '../shared/legends-trials.js'
 import { stageNames } from '../shared/legends-levels.js'
-import { seniorLimit,raceWeek, feeFor, raceBand, distancesByBand } from '../shared/legends-competition.js'
+import { RaceRewards } from './legends-race-rewards.jsx'
+import { seniorLimit, feeFor, raceBand, distancesByBand } from '../shared/legends-competition.js'
 import { planningAddDays } from '../shared/weekly-planning.js'
 import { calendarPhase, coinsLeft, shortDate, tourHeadline } from '../shared/legends-tour-season.js'
 import { classes, maxStarts, meetById, programme, tourMeets } from '../shared/legends-tour.js'
@@ -36,7 +37,7 @@ function Finishes({rows}){
   </div>
 }
 
-function Trip({career,book,player,changes,stage,setStage,meet,pending,start,rows,busy,price,energy,week}){
+function Trip({career,book,player,changes,stage,setStage,meet,pending,start,rows,busy,price,week}){
   const flying=stage==='flight'
   useEffect(()=>{
     if(!flying)return
@@ -52,22 +53,21 @@ function Trip({career,book,player,changes,stage,setStage,meet,pending,start,rows
         <p>{meet.name} · {meet.pool} m</p>
         {flying?<button type="button" onClick={()=>setStage('arrived')}>Hoppa över resan →</button>:<>
           <Finishes rows={rows}/>
-          {pending.length>0&&<b>{week.left?'⚡ '+energy+' energi · '+week.left+' belönade lopp kvar':'Veckans belöningar är klara. Du kan tävla gratis om tider och medaljer.'}</b>}
+          {pending.length>0&&<RaceRewards week={week}/>}
           {pending.map(e=>{
-            const {energy:cost,gainz,xp}=price(e)
-            const low=cost>energy
+            const {gainz,xp}=price(e)
             const key=trialKey(meet.pool,e)
             const qualified=career?.stage==='junior'&&recordsFor(book,key).best?.total<=seniorLimit(
               lookupRecord(key,playerCategory(player.model),'SR',changes)?.total,career.career.qualify)
             return <div key={eventCode(e)} className="tw-start">
               <strong>{eventLabel(e)}{career&&' · '+stageNames[career.stage]}</strong>
               {qualified&&<b>★ Kvalad för både junior- och seniorrekord</b>}
-              <span>{cost?cost+' energi · +'+gainz+' Gainz · +'+xp+' XP':'Gratis · inga poäng eller mynt'}</span>
-              <button type="button" className="sc-primary" disabled={busy||low}
-                onClick={()=>start(meet,e,cost)}>{low?'Du saknar '+(cost-energy)+' energi':'Simma '+eventLabel(e)+' →'}</button>
+              <span>{week.left?'Gratis · +'+gainz+' Gainz · +'+xp+' XP':'Gratis · tävla om tid och medalj'}</span>
+              <button type="button" className="sc-primary" disabled={busy}
+                onClick={()=>start(meet,e)}>Simma {eventLabel(e)} →</button>
             </div>
           })}
-          {!!pending.length&&!!week.left&&<small>Energi dras i mål. Avbryter du kostar det ingenting.</small>}
+          {!!pending.length&&!!week.left&&<small>Belöningen delas ut i mål. Avbrutna lopp tar ingen start.</small>}
           {!pending.length&&<p role="status">Alla valda lopp är klara! Du hittar tiderna i Mina PB.</p>}
           <button type="button" disabled={busy} onClick={()=>setStage('choose')}>← Till kalendern</button>
         </>}
@@ -92,9 +92,8 @@ export default function Tour(props){
   </>
 }
 
-function Calendar({career,book,changes,ledger,energy,start,busy,player,tour,test,request,initialMeet}){
+function Calendar({career,book,changes,ledger,week,start,busy,player,tour,test,request,initialMeet}){
   const {today,plans,config,log}=tour
-  const week=raceWeek(ledger,today,config)
   const [openOnly,toggleOpen]=useState(false)
   const [first]=useState(()=>meetById(initialMeet)||meetById(tourHeadline(ledger,plans,today,config).meetId)||tourMeets.at(-1))
   const [month,changeMonth]=useState(monthOf(first))
@@ -137,15 +136,16 @@ function Calendar({career,book,changes,ledger,energy,start,busy,player,tour,test
     setStage(away&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches?'flight':'arrived')
   }
   return <section className="tour" ref={root}>
-    {stage!=='choose'&&phase?.canRace?<Trip {...{career,book,player,changes,stage,setStage,meet,rows,pending,start,busy,price,energy,week}}/>:<>
+    {stage!=='choose'&&phase?.canRace?<Trip {...{career,book,player,changes,stage,setStage,meet,rows,pending,start,busy,price,week}}/>:<>
       <header><div><span className="pb-eyebrow">Sverigetouren · {shortDate(today)} {today.slice(0,4)}</span><h2>Tävlingskalender</h2></div>
         <div className="tour-totals"><b>{all.length} lopp</b><b>+{all.reduce((a,r)=>a+r.coins,0)} mynt</b></div>
       </header>
       <section className="tw-week" aria-label="Tävlingsveckan">
         <div><span className="pb-eyebrow">Tävlingsveckan</span><strong>{shortDate(week.monday)} – {shortDate(planningAddDays(week.monday,6))}</strong></div>
-        <div><strong>{week.left} av {week.limit} belönade lopp kvar</strong>
+        <div><strong>{week.limit?week.left+' av '+week.limit+' belönade starter kvar':'Belöningar är avstängda'}</strong>
+          <small>Touren · Dueller · Lagkapper</small>
           <div className="tw-meter">{Array.from({length:week.limit},(_,i)=><i key={i} data-used={i<week.count}/>)}</div></div>
-        <div><strong>⚡ {energy} energi</strong><small>{week.bonusLeft} bonus-XP och {coinsLeft(log,today,config)} prismynt kvar</small></div>
+        <div><strong>Gratis starter</strong><small>{week.left?week.bonusLeft+' bonus-XP och '+coinsLeft(log,today,config)+' prismynt kvar':'Tävla om tider och medaljer'}</small></div>
         <button type="button" aria-pressed={openOnly} onClick={()=>{toggleOpen(!openOnly);select(null);search('');filter(0)}}>
           {openOnly?'Visa alla datum':'Öppet nu'} · {tourMeets.filter(m=>calendarPhase(m,today,config).canRace).length}</button>
       </section>
@@ -183,9 +183,9 @@ function Calendar({career,book,changes,ledger,energy,start,busy,player,tour,test
             {week.left?<div className="tw-fees">
               {[...new Set(events.map(e=>raceBand(e.distance)))].map(id=>{
                 const f=price(events.find(e=>raceBand(e.distance)===id))
-                return <div key={id}><b>{distancesByBand[id]}</b><span>⚡ {f.energy}</span><span>+{f.gainz} Gainz</span><span>+{f.xp} XP</span></div>
+                return <div key={id}><b>{distancesByBand[id]}</b><span>Gratis</span><span>+{f.gainz} Gainz</span><span>+{f.xp} XP</span></div>
               })}
-            </div>:<b className="tour-benefit">Veckans belöningar är klara. Tävla gratis om tider och medaljer.</b>}
+            </div>:<b className="tour-benefit">{week.limit?'Veckans belöningar är klara. ':'Belöningar är avstängda. '}Tävla gratis om tider och medaljer.</b>}
             <Finishes rows={rows}/>
             <div className="pb-between"><h3>{rows.length===maxStarts?'Tävlingen är klar':!phase.canPlan?'Tävlingsprogram':saved.length&&!dirty?'Dina anmälda grenar':'Välj dina grenar'}</h3>
               <strong aria-live="polite">{rows.length+pending.length} / {maxStarts}</strong></div>
@@ -210,7 +210,7 @@ function Calendar({career,book,changes,ledger,energy,start,busy,player,tour,test
               {saved.length>0&&<button type="button" disabled={busy} onClick={()=>setChoices(dirty?events.filter(e=>saved.includes(eventCode(e))):[])}>{dirty?'Ångra':'Avanmäl'}</button>}
             </div>:<small>Tryck på en gren för ett fritt testlopp. Det påverkar bara Mina PB.</small>}
             {phase.canPlan&&pending.length>0&&<div className="tour-prep">
-              <b>Inför loppet · {pending.slice(0,week.left).reduce((sum,e)=>sum+price(e).energy,0)} energi i vald ordning</b>
+              <b>Alla starter är gratis · {week.left} belöningar kvar i veckan</b>
               <small>{pending.some(e=>e.distance>=200)?'Håll jämn fart och jämför dina längder.':pending.some(e=>e.distance>meet.pool)?'Öva på att tajma vändningen när signalen blir grön.':'Testa din reaktion vid startsignalen.'}</small>
               {pending.map(e=><button type="button" key={eventCode(e)} disabled={busy} onClick={()=>test(meet,e)}>Provsimma {eventLabel(e)} →</button>)}
             </div>}
@@ -219,7 +219,7 @@ function Calendar({career,book,changes,ledger,energy,start,busy,player,tour,test
               <p>Enligt listan · {scopeText[meet.scope]} · {statusText[meet.status]} · {meet.ages}.</p>
               <p>Grenarna, hallen och motståndet är skapade för spelet. Vi uppskattar nivån från tävlingens namn, typ och målgrupp. Alla nivåer är öppna.</p>
               {meet.assumed&&<p>Bassänglängden saknas i listan. Spelet använder {meet.pool} m.</p>}
-              <p>Varje gren kan simmas en gång här. Energi dras i mål när du simulerar loppet eller trycker vid start eller vändning. Veckans första {week.limit} sådana lopp ger Gainz och XP. Därefter kostar det inget. Guld, silver och brons ger upp till {phase.rules.prizes[meet.level-1].join(', ').replace(/, (\d+)$/,' respektive $1')} spelmynt. Första tid eller nytt PB kan ge bonus en gång per vecka, gren och bassäng. Passerar du flera rekordlinjer ger den högsta nivån bonus. Du kan få högst {config.weeklyCoins} prismynt per vecka, måndag till söndag. Resan är gratis. Du kan stå över utan att förlora något.</p>
+              <p>Varje gren kan simmas en gång här. Du kan alltid starta utan energi. Sverigetouren, kompisdueller och lagkapper delar på {week.limit} belönade starter per vecka. Simulera eller tryck vid start eller vändning för att få XP och Gainz i mål. Sedan kan du fortsätta tävla om tider och medaljer. Guld, silver och brons ger upp till {phase.rules.prizes[meet.level-1].join(', ').replace(/, (\d+)$/,' respektive $1')} spelmynt. Första tid eller nytt PB kan ge bonus en gång per vecka, gren och bassäng. Passerar du flera rekordlinjer ger den högsta nivån bonus. Du kan få högst {config.weeklyCoins} prismynt per vecka, måndag till söndag. Resan är gratis. Du kan stå över utan att förlora något.</p>
             </details>
           </div>
         </article>:<div className="pb-empty"><h3>Ingen träff</h3><button type="button" onClick={()=>{search('');filter(0);changeMonth(-1)}}>Visa alla tävlingar</button></div>}

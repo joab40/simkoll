@@ -1,3 +1,4 @@
+import { RaceRewards,legMessage } from './legends-race-rewards.jsx'
 import { teamBadges as badges } from './legends-team-badges.js'
 import React,{useEffect,useRef,useState} from 'react'
 import { apiRequest } from './api-request.js'
@@ -223,7 +224,9 @@ function MyLeg({data,send,busy}){
   const {team,leg}=spot
   const completed=board.attempts.filter(Boolean).length
   const pending=board.attempts.includes(null)
-  return <div className="lc-entry">
+  return <>
+    {data.raceWeek&&completed<maxAttempts&&<RaceRewards kind="relay" week={data.raceWeek}/>}
+    <div className="lc-entry">
     <div>
       <small>{board.teams[team].name} · Sträcka {leg+1}</small>
       <h3>25 m {strokeName(strokeForLeg(board.event,leg)).toLowerCase()}</h3>
@@ -233,7 +236,7 @@ function MyLeg({data,send,busy}){
     {completed<maxAttempts?<button type="button" className="sc-primary" disabled={busy} onClick={()=>
       send({action:'club-start',week,team,leg,event:board.event,completed})}>
       {pending?'Fortsätt försöket':completed?'Försök igen':'Kör min sträcka'} →</button>:<b>✓ Alla försök klara</b>}
-  </div>
+  </div></>
 }
 
 function Meet({data,coach,player,level,getCalendar}){
@@ -435,7 +438,7 @@ function ClubWeek({homeLabel='Simhallen',coach,progress,openBook,openDuel,duelCo
       const editing=coach && offset>=0 && (!next.board?.published || practice&&action==='club-open')
       setDraft(editing?defaultDraft(next):null)
       setDirty(false)
-      if(action==='club-finish')setNote('I mål på '+relayTime(next.board.attempts.at(-1))+'! Din bästa tid räknas för laget.')
+      if(action==='club-finish')setNote('I mål på '+relayTime(next.board.attempts.at(-1))+'! '+(next.award?legMessage(next.award)+' · ':'')+'Din bästa tid räknas för laget.')
       if(action==='club-publish'&&!practice)setNote('Lagkappen är publicerad för '+next.group+'.')
       if(action==='club-draft')setNote('Utkast sparat. Bara tränare kan se det.')
       if(action==='club-substitute')setNote('Reserven har tagit plats i laget.')

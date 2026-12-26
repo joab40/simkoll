@@ -87,7 +87,7 @@ export function useCareerProgress({screen,player,recordId,demo,demoKey,demoMemor
   function played(center){
     // TrainingCenter returns confirmed lifetime totals after a round. Use
     // them immediately when the player opens the editor from the shop.
-    if(!demo)setHistory(prev=>prev && {...prev,specialPrices:center.specialPrices||prev.specialPrices,strokeCurve:center.specialPrices?.curve||prev.strokeCurve,
+    if(!demo)setHistory(prev=>prev && {...prev,raceWeek:center.raceWeek||prev.raceWeek,specialPrices:center.specialPrices||prev.specialPrices,strokeCurve:center.specialPrices?.curve||prev.strokeCurve,
       balances:homeBalances(center),now:{...prev.now,played:center.gainz,raceXp:center.raceXp,raceGainz:center.raceGainz,
         special:center.special,strokeGoals:center.strokeGoals,gearBonus:center.gearBonus,poolKickGainz:center.poolKickGainz,
         ambition:center.ambition,strokeRemainders:center.strokeRemainders}})

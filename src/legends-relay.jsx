@@ -1,3 +1,4 @@
+import { RaceRewards,legMessage } from './legends-race-rewards.jsx'
 import { hairShape } from '../shared/legends-hair.js'
 import { hairPalette } from './legends-graphics/nova/materials.js'
 import React, { useEffect, useRef, useState } from 'react'
@@ -86,7 +87,7 @@ export function Pool({ model, leg, progress, moving, stroke, techniques }) {
   </div>
 }
 
-export default function LegendsRelay({ partners,ability,guard,session,energy=0,accountId, members, names, portrait, onFinish, saving, initialSprint, showPractice }) {
+export default function LegendsRelay({ week,partners,ability,guard,session,energy=0,accountId, members, names, portrait, onFinish, saving, initialSprint, showPractice }) {
   const solo = members.length === 1
   const [paid,setPaid]=useState(false)
   const [message,tell]=useState('')
@@ -100,12 +101,12 @@ export default function LegendsRelay({ partners,ability,guard,session,energy=0,a
   const run=useRef(null)
   const part=solo?'start':'relay'
   const price=session?.rules[part]
-  const train=paid&&price&&energy>=price.energy
+  const train=solo?paid&&price&&energy>=price.energy:!!session
   const showReward=result=>{
     run.current=null
     setPaid(false)
     setRetry(false)
-    if(result)tell(result.skipped?'Fri övning · Ingen energi drogs':
+    if(result)tell(result.part==='relay'?legMessage(result):result.skipped?'Fri övning · Ingen energi drogs':
       '✓ '+strokeName(result.stroke)+' · +'+(result.gainz+(result.strokeBonus||0))+' Gainz i start · −'+result.energy+' energi')
   }
   const complete=useRef()
@@ -209,7 +210,7 @@ export default function LegendsRelay({ partners,ability,guard,session,energy=0,a
         wait(true)
         try{
           await session.ask({action:'center'})
-          const data=await session.ask({action:'special-start',part,sprint:solo,stroke:strokeForLeg(event,0),price})
+          const data=await session.ask({action:'special-start',part,sprint:solo,stroke:strokeForLeg(event,0),...(solo&&{price})})
           run.current={roundId:data.roundId,moves:[]}
         }catch(error){tell(error.message);return}
         finally{wait(false)}
@@ -249,9 +250,9 @@ export default function LegendsRelay({ partners,ability,guard,session,energy=0,a
       : swimming ? (split <= timeFor(leg,.5)+5 ? 'Perfekt!' : split <= timeFor(leg,.5)+35 ? 'Bra!' : 'Sikta närmare mitten.') + ' ' + name + ' · ' + relayTime(split)
       : phase==='ready' ? (solo ? 'Starta övningen. Tryck sedan när markören är mitt i det gröna fältet.' : 'Tajma starten och tre växlingar. Sikta mitt i det gröna fältet.')
       : 'Tryck när markören är mitt i det gröna fältet.'}</p>
-    {price&&<label className="spec-price">
+    {!solo?<RaceRewards kind="relay" week={week}/>:price&&<label className="spec-price">
       <input type="checkbox" checked={!!train} disabled={pending||playing||saving||energy<price.energy} onChange={e=>setPaid(e.target.checked)}/>
-      <span>{solo?'Träna start':'Träna min sträcka'} · {strokeName(strokeForLeg(event,0))}{rate>0&&' · ★ +'+rate.toLocaleString('sv-SE')+' % i simsättet'}<small>{price.energy} energi för +{price.gainz} Gainz och +{(price.gainz*.6).toLocaleString('sv-SE')} XP · Saldo {energy}. Omarkerat är gratis.</small></span>
+      <span>Träna start · {strokeName(strokeForLeg(event,0))}{rate>0&&' · ★ +'+rate.toLocaleString('sv-SE')+' % i simsättet'}<small>{price.energy} energi för +{price.gainz} Gainz och +{(price.gainz*.6).toLocaleString('sv-SE')} XP · Saldo {energy}. Omarkerat är gratis.</small></span>
     </label>}
     <button type="button" className="sl-race-button" onClick={act} disabled={saving||pending} aria-disabled={swimming}>
       {done ? 'Spela igen ↻' : swimming ? name + ' simmar…' : phase==='ready' ? (solo ? 'Starta övning →' : 'Starta lagkapp →') : (leg ? 'Växla till ' : 'Starta med ') + name}

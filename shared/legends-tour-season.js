@@ -33,7 +33,7 @@ export function tourError(value){
       typeof s.enabled!=='boolean'||!Array.isArray(s.paused)||new Set(s.paused).size!==s.paused.length||
       !s.paused.every(k=>meets.some(m=>m.id===k)))return 'Kontrollera säsongens namn och tävlingar.'
     if(!integer(s.notice,0,6)||!integer(s.grace,0,21))return 'Välj 0–6 veckor och 0–21 extra dagar.'
-    if(fields.includes('fees')?!validFees(s.fees):![5,10,15,20].includes(s.gainz))return 'Välj 1–50 energi, 1–50 Gainz och 0–100 XP per lopp.'
+    if(fields.includes('fees')?!validFees(s.fees):![5,10,15,20].includes(s.gainz))return 'Kontrollera loppets inställningar. Välj 1–50 Gainz och 0–100 XP per lopp.'
     if(!Array.isArray(s.prizes)||s.prizes.length!==4||!s.prizes.every(p=>Array.isArray(p)&&p.length===3&&
       p.every((n,i)=>integer(n,0,100)&&(!i||n<=p[i-1]))))return 'Ange 0–100 mynt per placering i fallande ordning.'
   }
@@ -95,13 +95,13 @@ export function startTerms(state,meetId,event,today,config){
   check(canRace,'Tävlingen är inte öppen för start. Hämta kalendern igen.',409)
   const plan=state.plans?.[meetId]
   check(plan?.events.includes(eventCode(event)),'Anmäl grenen i kalendern före start.',409)
-  const {monday,left,bonusLeft}=raceWeek(state.ledger,today,config)
-  const {podium,bonuses}=competitionRules(config)
+  const {monday,left,bonusLeft}=raceWeek(state.ledger,today,config,state.socialStarts)
+  const {starts,podium,bonuses}=competitionRules(config)
   const pbUsed=Object.entries(state.ledger||{}).some(([id,rows])=>meetById(id)?.pool===meet.pool&&
     rows.some(a=>a.personal&&a.played>=monday&&a.played<=today&&eventCode(a)===eventCode(event)))
   const fee=feeFor(rules,event.distance)
   return {date:today,planned:plan.date<meet.start||!!plan.early?.includes(eventCode(event)),
-    fee,limited:!left,pbUsed,bonusLeft,podium,bonuses,prizes:rules.prizes[meet.level-1],
+    fee,starts,limited:!left,pbUsed,bonusLeft,podium,bonuses,prizes:rules.prizes[meet.level-1],
     remaining:coinsLeft(state.tourLog,today,config)}
 }
 

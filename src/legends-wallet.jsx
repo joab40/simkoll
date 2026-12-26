@@ -37,6 +37,7 @@ function EnergyInfo({daily,week}){
       {daily==null?<strong>Påfyllningen kan inte visas just nu.</strong>:<EnergyClock daily={daily}/>}
       {daily>0&&<p>Du får energi vid midnatt svensk tid, även när du inte spelar.</p>}
     </div>
+    <p>Slut på energi? Du kan fortfarande tävla, utmana en kompis och simma lagkapp. Veckans första starter ger XP och Gainz.</p>
     <h3>Veckans pass {week?.earned>0&&<b>+{week.earned} energi</b>}</h3>
     <p>{week?.rest?'Det är vilovecka. Du behåller din sparade energi.':
       week?.hasGoals===false?'Sätt ett veckomål i Simkoll och registrera dina pass för att få energi.':
@@ -67,7 +68,7 @@ export function WalletDetails({detail,card,close,choose,disabled}){
       <h3>Hur får jag fler mynt?</h3>
       <p>Samla poäng i Simkoll. Du kan också få mynt när din avatar går upp i nivå eller vinner priser i tävlingar.</p>
     </>:<>
-      <p>Du får Gainz för träning och tävlingar som kostar energi. Gainz förbättrar dina färdigheter och XP höjer avatarens nivå.</p>
+      <p>Du får Gainz för träning och för veckans första tävlingsstarter. Du kan tävla, köra dueller och simma lagkapp även vid noll energi. Gainz förbättrar dina färdigheter och XP höjer avatarens nivå.</p>
       {card.strokeGainz&&<StrokeBars totals={card.strokeGainz} savings={card.strokeSavings} favorite={card.model.favoriteStroke} bonus={card.strokeBonusPercent} disabled={disabled}
         train={stroke=>{close();choose({screen:'special',options:{stroke}})}}/>}
       <p>Bonusen för ditt specialsimsätt räknas bara i mätarna. I totalen ingår simning, gym och landträning.</p>

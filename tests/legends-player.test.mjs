@@ -270,6 +270,8 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
     const row=rows.get(profile)
     const select=url.searchParams.get('select')
     return Response.json(row?[{...row,
+      tour_ledger:select?.includes('tour_ledger:trial_state->ledger')?row.trial_state.ledger:undefined,
+      social:select?.includes('social:training_state->socialStarts')?row.training_state.socialStarts:undefined,
       goal_count:select?.includes('goal_count:training_state->goalBonus->>count')?row.training_state.goalBonus?.count:undefined,
       tests:select?.includes('tests:trial_state->tests')?row.trial_state.tests:undefined,
       practice:select?.includes('practice:training_state->practice')?row.training_state.practice:undefined,
@@ -522,7 +524,7 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
     assert.equal((await call(open,b)).code,403)
     assert.equal((await call({...open,gameId:b})).code,409)
     const page=(await call(open)).data
-    assert.equal(playerReads.at(-1),'club_key,trial_revision,trial_state')
+    assert.equal(playerReads.at(-1),'club_key,trial_revision,trial_state,social:training_state->socialStarts')
     assert.equal(page.book.km[key].best.total,3150)
     assert.doesNotMatch(JSON.stringify(page),/another-swimmer|club_key|profile_id/)
     const start={action:'trial-start',revision:page.revision,avatarRevision:expected.revision,
@@ -601,7 +603,9 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
       assert.equal(result.code,200)
       assert.equal(result.data.result.total,active.base.total-19)
       assert.deepEqual(result.data.result.ghost,active.ghost)
-      assert.deepEqual(rows.get(a).training_state,old.training_state)
+      assert.deepEqual([result.data.result.duel.energy,result.data.result.duel.xp,result.data.result.duel.gainz],[0,6,10])
+      assert.equal(result.data.raceWeek.left,5)
+      assert.equal(rows.get(a).training_state.raceCredit.xp,6)
       assert.doesNotMatch(JSON.stringify(rows.get(a).trial_state),new RegExp(id+'|David|opponent'))
       // Invited races use the original PB even when a later KM was faster.
       const invite={...start,challengeId,opponentTotal:2900,revision:result.data.revision}
@@ -620,7 +624,32 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
       assert.equal(saved.code,200)
       assert.deepEqual((await call(finish)).data.result,saved.data.result)
       assert.doesNotMatch(JSON.stringify(rows.get(a).trial_state),new RegExp(id+'|David|opponent|challengeId'))
-      assert.deepEqual(rows.get(a).training_state,old.training_state)
+      assert.equal(saved.data.raceWeek.left,4)
+      assert.equal(rows.get(a).training_state.raceCredit.xp,12)
+      assert.equal(rows.get(a).training_state.raceCredit.gainz,20)
+      assert.equal((await call({action:'trial-open'})).data.raceWeek.left,4)
+      const afterDuels=rows.get(a).training_state
+      let revisionNow=saved.data.revision
+      for(let number=3;number<=7;number++){
+        const duel=await call({...start,revision:revisionNow,price:{energy:5,gainz:5}})
+        assert.equal(duel.code,200)
+        assert.equal(duel.data.active.price,undefined)
+        const payload={action:'trial-finish',revision:duel.data.revision,id:duel.data.active.id,simulate:true}
+        const finish=await call(payload)
+        assert.equal(finish.code,200)
+        const {result,raceWeek,revision}=finish.data
+        assert.equal(result.duel.energy,0)
+        assert.equal(result.duel.xp,number<=6?6:0)
+        assert.equal(result.duel.gainz,number<=6?10:0)
+        assert.equal(raceWeek.left,Math.max(0,6-number))
+        assert.deepEqual((await call(payload)).data.result,result)
+        revisionNow=revision
+      }
+      const trained=rows.get(a).training_state
+      assert.deepEqual(trained.spent,afterDuels.spent)
+      assert.equal(trained.raceCredit.xp,36)
+      assert.equal(trained.raceCredit.gainz,60)
+      assert.equal((await call({action:'center'})).data.center.raceWeek.left,0)
     }finally{
       peers.length=duelMeets.length=0
       rows.set(a,old)
@@ -689,7 +718,7 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
   await t.test('a tour race commits the result, prize and Gainz once under both revisions',async()=>{
     const old=structuredClone(rows.get(a))
     try{
-      const start={action:'trial-start',tourEnergy:5,meetId:'v27-005',pool:25,stroke:'freestyle',
+      const start={action:'trial-start',meetId:'v27-005',pool:25,stroke:'freestyle',
         distance:50,revision:old.trial_revision,avatarRevision:old.revision}
       assert.equal((await call({...start,pool:50})).code,400)
       assert.equal((await call({...start,today:'2027-01-16',plans:{}})).code,409)
@@ -704,10 +733,8 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
       assert.equal((await call(plan)).code,409)
       start.revision=registered.data.revision
       rows.get(a).training_state.reserve={shared:0}
-      assert.equal((await call(start)).code,409)
-      rows.get(a).training_state.reserve={shared:10}
       const before=(await call({action:'center'})).data.center
-      assert.equal((await call({...start,tourEnergy:0})).code,409)
+      assert.equal(before.energy,0)
       const {active,revision}=(await call({...start,rivals:[],award:{coins:1000}})).data
       assert.equal(active.tour.rivals.length,3)
       rows.get(a).trial_state.active.started-=60000
@@ -727,7 +754,10 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
       assert.equal(after.gainz.launch,(before.gainz.launch||0)+2)
       assert.equal(after.raceXp,award.xp)
       assert.equal(after.raceGainz,10)
-      assert.equal(after.energy,before.energy-5+(levelUp?5:0))
+      assert.equal(after.energy,before.energy+(levelUp?5:0))
+      assert.equal(award.energy,0)
+      assert.equal(saved.raceWeek.left,5)
+      assert.equal(after.raceWeek.left,5)
       assert.equal(rows.get(a).training_revision,old.training_revision+1)
       const {book}=(await call({action:'trial-open'})).data
       assert.deepEqual(book.ledger[start.meetId],[award])
@@ -1296,7 +1326,7 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
       {id:'planning',amount:12,earned:true},{id:'diary',amount:5,earned:false},
     ])
     assert.deepEqual(preview.card.strokeGainz,strokeTotals(snapshot.training_state.special))
-    assert.deepEqual(preview.card.costs,{start:5,trial:5,relay:5})
+    assert.deepEqual(preview.card.costs,{start:5,trial:5,relay:0})
     assert.equal(preview.card.firstStart,snapshot.first_start)
     assert.equal(preview.card.firstRelay,snapshot.first_relay)
     assert.equal(preview.card.coins,initial.coins)

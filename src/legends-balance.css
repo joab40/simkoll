@@ -259,6 +259,8 @@
 .bal-tabs {display:flex;flex-wrap:wrap;gap:8px;padding:14px 16px;background:#071c32}
 .bal-tabs button {min-height:44px;flex:1 1 124px;max-width:235px}
 .tw-lab .bal-head select {width:auto;max-width:100%}
+.tw-lab .bal-head + label {margin-top:12px}
+.tw-lab .tw-example .sl-starts {margin-top:14px}
 .tw-lab .bal-prices input:last-child {border-style:solid}
 .tw-lab .tw-bonuses>div {grid-template-columns:1.55fr 1fr 1fr}
 .tw-picks {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0}

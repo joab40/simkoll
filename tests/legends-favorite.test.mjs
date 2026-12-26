@@ -96,9 +96,9 @@ test('coach preview matches swim-only and mixed training, rejecting a stale bonu
   }
 })
 
-test('paid competitions award bonus stroke points without increasing race XP or paying for a free start',()=>{
+test('free competition starts award bonus stroke points without increasing XP or paying beyond the limit',()=>{
   const view=center(context)
-  const award={stroke:'breaststroke',distance:100,energy:5,gainz:10,xp:6,coins:5,played:'2026-03-28'}
+  const award={stroke:'breaststroke',distance:100,energy:0,gainz:10,xp:6,coins:5,played:'2026-03-28'}
   const rates=raceRates(context.favoriteStroke,defaultSpecial)
   const receipt={}
   const next=settleRace(context.state,view,award,25,rates,receipt)
@@ -106,5 +106,5 @@ test('paid competitions award bonus stroke points without increasing race XP or 
   assert.equal(totalStroke(next.special,award.stroke),12)
   assert.equal(next.raceCredit.xp,6)
   assert.equal(next.raceCredit.gainz,10)
-  assert.equal(settleRace(context.state,view,{...award,energy:0},25,rates),context.state)
+  assert.equal(settleRace(context.state,view,{...award,free:'limit',gainz:0,xp:0},25,rates),context.state)
 })

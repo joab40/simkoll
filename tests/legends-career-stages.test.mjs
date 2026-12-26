@@ -114,7 +114,7 @@ test('early senior qualification uses the prior PB for this course, retains the 
     const tests=withSwim({},key,{total,date,reactions:[73],times:[1555,total-1555]})
     const progress=at(level,rules({gap:75}))
     const active=beginTrial(input,person.model,progress,{tests,plans,tour:{today:meet.start,config:defaultTour}},'q',0)
-    confirmRace(active,active.tour.terms.fee.energy,100,(_,category,id)=>{
+    confirmRace(active,(_,category,id)=>{
       assert.equal(category,'Dam')
       return {total:{VR:2800,SR:3000,KJR:3310,KR:3070}[id]}
     })

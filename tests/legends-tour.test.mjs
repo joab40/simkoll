@@ -69,11 +69,11 @@ test('a simulated final awards the same prizes as matching inputs and replays al
   const person={model:initial,nickname:'Johan'}
   const active=beginTrial({...event,meetId:meet.id,pool:meet.pool},initial,careerProgress(),
     {plans,tour:{today:meet.start,config:defaultTour}},'final',0)
-  const done=body=>finishTrial({active,plans},{id:active.id,...body},body.simulate?0:60000,meet.start,20)
+  const done=body=>finishTrial({active,plans},{id:active.id,...body},body.simulate?0:60000,meet.start)
   const state=done({simulate:true})
   const {award,moves}=state.last.result
   assert.deepEqual(award,{...done({moves}).last.result.award,simulated:true})
-  assert.equal(award.energy,5)
+  assert.equal(award.energy,0)
   assert.ok(award.xp>0&&award.gainz>0)
   assert.throws(()=>done({moves:Array(2).fill(0),simulate:true}),/egna tryck/)
   const [history]=careerRows(state.ledger,state.tourLog)

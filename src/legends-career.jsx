@@ -35,6 +35,7 @@ import { classLabel,figureLabel,specialRules,specialtyPercent } from '../shared/
 import { swimmerTips } from './legends-tips.js'
 import { ambitionTip } from '../shared/legends-forecast.js'
 import { EnergyClock,Speech } from './legends-speech.jsx'
+import { raceWeek } from '../shared/legends-competition.js'
 import { useSpecialSession } from './legends-special-session.js'
 import { useChallenges } from './legends-challenge-state.js'
 import './legends-special.css'
@@ -305,11 +306,11 @@ function HomeMenu({ player, go, edit, progress, headline,duelCount,explore,train
   const completed = Number(!!firstStart) + Number(!!firstRelay)
   const [style,,symbol] = profiles[model.style]
   const energy=progress.data?.balances?.energy
-  const {start,trial,relay}=trainingRules
+  const {start,trial}=trainingRules
   const tips=swimmerTips({model,energy,firstStart,firstRelay,duelCount,dailyRate:progress.daily,
     advice:ambitionTip({model,energy,data:progress.data?.now,config:progress.data?.specialPrices||trainingRules,
       levels:progress.levels,stage:progress.now?.stage,records:usePublished('records')?.value}),
-    costs:{start:start.energy,trial:trial.energy,relay:relay.energy}})
+    costs:{start:start.energy,trial:trial.energy}})
   return <div className="sc-home">
     <Athlete model={model} name={nickname} development={progress.display} resting={energy===0}
       speech={energy!=null&&<Speech key={[energy,duelCount].join('/')} tips={tips} choose={tip=>tip.screen==='studio'?edit('studio'):go(tip.screen,tip.options)}/>}>
@@ -450,10 +451,13 @@ export default function LegendsCareer({ accountId, initialDay, initialMeet, init
   const lastRewards=useRef(null)
   const demoRecords=useRef(null)
   const trainingRules=specialRules(usePublished('special')?.value)
-  const session=useSpecialSession({player,save:demo?null:saveGame,demoKey,demoMemory,onProgress:updateProgress,rules:trainingRules,raceClass:player&&playerCategory(player.model)})
   const [demoDay,simulate]=useState(initialDay||tourDay)
   const tourConfig=usePublished('tour')?.value
-  const localBook=demo&&screen==='home'&&(demoRecords.current||readDemoTraining(demoKey&&demoKey+'-records'))
+  const localBook=demo&&['home','relay'].includes(screen)&&(demoRecords.current||readDemoTraining(demoKey&&demoKey+'-records'))
+  const session=useSpecialSession({player,save:demo?null:saveGame,demoKey,demoMemory,onProgress:updateProgress,rules:trainingRules,
+    raceClass:player&&playerCategory(player.model),tour:tourConfig,raceDay:demoDay,ledger:localBook?.ledger||{}})
+  const relayWeek=demo&&screen==='relay'?raceWeek(localBook?.ledger,demoDay,tourConfig,
+    demoTraining(demoKey&&demoKey+'-training',demoMemory).state.socialStarts):progress.data?.raceWeek
   const [draft,setDraft] = useState(screen==='studio'?player:null)
   const [step,setStep] = useState(screen==='studio'?2:0)
   const [busy,setBusy] = useState(false)
@@ -688,7 +692,7 @@ export default function LegendsCareer({ accountId, initialDay, initialMeet, init
         </div>
         {race ? <>
           {!progress.now&&progress.error&&<div role="alert">{progress.error} <button type="button" onClick={progress.refresh}>Försök igen</button></div>}
-          <LegendsRelay partners={(event,reset)=><Partners {...{event,player,mates}} save={save} club={()=>go('club')}
+          <LegendsRelay week={relayWeek} partners={(event,reset)=><Partners {...{event,player,mates}} save={save} club={()=>go('club')}
             choose={next=>{reset();chooseMates(next)}}/>} ability={progress.now} guard={trainingGuard} session={session} energy={progress.data?.balances?.energy} key={screen} accountId={recordId} members={screen === 'start' ? [playingModel] : [playingModel,...members.slice(1)]} names={names}
             portrait={member => <Sprite model={member} crop={face} />} initialSprint={lesson?.fromPractice}
             saving={busy||!!problem?.attempt||!progress.now} showPractice={showPractice}

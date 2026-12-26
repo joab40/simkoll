@@ -39,10 +39,10 @@ export default function TourStudio({navigate}){
         <label>Spelrekord från <input type="date" value={value.recordsFrom} onChange={e=>change({...value,recordsFrom:e.target.value},'recordsFrom')}/></label>
         <p>Gäller alla grupper. Tomt datum visar en preliminär rekordlista för betatestet. Från premiären räknas bara lopp med bekräftat speldatum. Personliga resultat bevaras.</p>
         <h3>Belöningar i spelet</h3>
-        <p>Ändra priser, tävlingsvecka och bonusar i Balansstudion under Tävlingar. Båda vyerna använder samma utkast.</p>
+        <p>Ändra belöningar, tävlingsvecka och bonusar i Balansstudion under Tävlingar. Båda vyerna använder samma utkast.</p>
         {Object.entries(distancesByBand).map(([id,label])=>{
           const f=feesFor(rules)[id]
-          return <p key={id}><b>{label}</b> · {f.energy} energi · +{f.gainz} Gainz · +{f.xp} XP</p>
+          return <p key={id}><b>{label}</b> · Gratis · +{f.gainz} Gainz · +{f.xp} XP</p>
         })}
         <label>Mynt per vecka · alla säsonger <input type="number" min="0" max="500" value={value.weeklyCoins} onChange={e=>change({...value,weeklyCoins:+e.target.value},'cap')}/></label>
         <div className="ts-prizes"><b>Nivå</b><b>Guld</b><b>Silver</b><b>Brons</b>

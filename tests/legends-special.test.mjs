@@ -124,13 +124,14 @@ test('prices, time goals, incomplete exercises, stale edits and relay input are 
   assert.ok(specialError({...defaultSpecial,relay:{energy:1,gainz:26}}))
   assert.throws(()=>trainingAction(context,start,0,'x'),{status:409})
   const relay={...start,part:'relay',price:defaultSpecial.relay}
-  assert.throws(()=>trainingAction({...context,state:{spent:{shared:50}}},relay,0,'x'),{status:409})
+  assert.equal(trainingAction({...context,state:{spent:{shared:50}}},relay,0,'x').center.energy,0)
   const opened=trainingAction(context,relay,0,'x')
   const complete=moves=>trainingAction({...context,state:opened.next,revision:1},
     {action:'special-end',roundId:'x',revision:1,moves},15000)
   assert.throws(()=>complete([500,500,500]),{status:400})
   const done=complete([500,620,450,690])
-  assert.equal(done.center.energy,48)
+  assert.equal(done.center.energy,53)
+  assert.deepEqual([done.result.energy,done.result.gainz,done.result.xp],[0,10,6])
   assert.deepEqual(done.center.special,{breaststroke:{start:10}})
   const goal={...event,action:'special-goal',time:3200,revision:0}
   const saved=trainingAction(context,goal)

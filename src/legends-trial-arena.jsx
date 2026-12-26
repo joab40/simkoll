@@ -135,8 +135,7 @@ export default function TrialArena({attempt,person,complete,leave,target,opponen
       diff<100?'Perfekt vändning!':diff+' ms '+(hit.offset<0?'före väggen':'efter väggen')})
   }
   const beforeStart=!running&&time===opening
-  const terms=attempt.tour?.terms
-  const energy=attempt.price?.energy??(terms?.limited?0:terms?.fee?.energy)
+  const energy=attempt.price?.energy
   const cue=game.cue(time)
   const elapsed=Math.max(0,Math.min(time,me.finish))
   const previous=cue.index<0?game.moves.length-1:cue.index-1

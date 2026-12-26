@@ -132,6 +132,7 @@ test('Club API scopes the roster, protects drafts and merges concurrent starts w
         if(row.club_live&&row.club_group==='junior')row.club_activity=body.club_activity
       }else if(body){
         assert.equal(q.get('club_key'),'eq.'+row.club_key)
+        if(body.training_state&&q.get('training_revision')!=='eq.'+row.training_revision)return ok([])
         Object.assign(row,body)
       }
       return ok([row])
@@ -267,9 +268,23 @@ test('Club API scopes the roster, protects drafts and merges concurrent starts w
   assert.equal((await finish(b.data.round.token)).code,409)
   assert.equal((await finish(a.data.round.token,[0,0,-1])).code,400)
   assert.equal((await finish(a.data.round.token,[50000,50000,50000])).code,400)
+  const beforeSplit=players[0].training_state
   const result=await finish(a.data.round.token)
   assert.equal(result.data.board.splits[key(0)],benchmark+500)
-  assert.equal((await finish(a.data.round.token)).data.board.attempts.length,1)
+  assert.equal(result.data.award.stroke,'backstroke')
+  assert.equal(result.data.award.energy,0)
+  assert.equal(result.data.raceWeek.left,5)
+  // Simulate a committed team result with an interrupted wallet write.
+  players[0].training_state=beforeSplit
+  const reopened=await Promise.all([play(0),play(0)])
+  assert.deepEqual(reopened.map(r=>r.data.raceWeek.left),[5,5])
+  const retried=await finish(a.data.round.token)
+  assert.equal(retried.data.board.attempts.length,1)
+  assert.deepEqual(retried.data.award,result.data.award)
+  assert.equal(players[0].training_state.raceCredit.xp,6)
+  assert.equal(players[0].training_state.raceCredit.gainz,10)
+  assert.equal(players[1].training_state.raceCredit,undefined)
+  assert.doesNotMatch(JSON.stringify((await play(1)).data),/clubReceipts|socialStarts|token|raceCredit/)
   for(const completed of [1,2]){
     const active=await start(0,completed)
     assert.equal(active.code,200)
@@ -284,6 +299,9 @@ test('Club API scopes the roster, protects drafts and merges concurrent starts w
     assert.equal((await finish(token,taps)).data.board.splits[key(0)],benchmark)
   }
   assert.equal((await start(0,3)).code,409)
+  assert.equal(players[0].training_state.raceCredit.xp,18)
+  assert.equal(players[0].training_state.raceCredit.gainz,30)
+  assert.equal((await play(0)).data.raceWeek.left,3)
   await play(0,'club-visibility',{live:false,testPb:false,practice:true})
   const left=await play(0,'club-leave')
   assert.equal(players[0].club_practice,false)

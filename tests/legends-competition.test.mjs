@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { competitionAward, confirmRace, feeFor, raceGains, raceLines, raceWeek, settleRace, standardCompetition, standardFees } from '../shared/legends-competition.js'
+import { competitionAward, confirmRace, feeFor, raceGains, raceLines, raceWeek, settleRace, socialAward, socialTerms, standardCompetition, standardFees } from '../shared/legends-competition.js'
+import { initial } from '../shared/legends-player.js'
+import { beginTrial,finishTrial } from '../shared/legends-trials.js'
 import { calendarPhase,defaultTour,planTour,startTerms,tourError } from '../shared/legends-tour-season.js'
 import { tourMeets } from '../shared/legends-tour.js'
 import { careerHistory } from '../shared/legends-history.js'
@@ -33,18 +35,68 @@ test('old seasons keep their settings and new publication rejects forged prices,
   delete old.competition
   for(const s of Object.values(old.seasons)){delete s.fees;s.gainz=15}
   assert.equal(tourError(old),'')
-  assert.deepEqual(feeFor(old.seasons['2026-2'],50),{energy:5,gainz:15,xp:9})
+  assert.deepEqual(feeFor(old.seasons['2026-2'],50),{energy:0,gainz:15,xp:9})
   for(const change of [r=>r.starts=-1,r=>r.podium[2]=30,r=>r.bonusLimit=1e7,r=>r.wholeWeek=1,
-    r=>r.bonuses.pb.coins=-5,r=>r.bonuses.world.xp=1.5,r=>r.bonuses.club.extra=1]){
+    r=>r.bonuses.pb.coins=-5,r=>r.bonuses.world.xp=1.5,r=>r.bonuses.club.extra=1,
+    r=>r.social.duel.xp=101,r=>r.social.relay.gainz=0,r=>r.social.relay.energy=1,r=>delete r.social.duel]){
     const config=structuredClone(defaultTour)
     change(config.competition)
     assert.ok(tourError(config))
   }
-  for(const n of [0,2.1,51,'8',null]){
+  for(const n of [-1,2.1,51,'8',null]){
     const config=structuredClone(defaultTour)
     config.seasons['2027-1'].fees.long.energy=n
     assert.ok(tourError(config))
   }
+})
+
+test('old entry costs are ignored and custom relay and duel rewards share the configured allowance',()=>{
+  const config=structuredClone(defaultTour)
+  delete config.competition.social
+  const season=config.seasons['2027-1']
+  season.fees.sprint.energy=5
+  assert.equal(tourError(config),'')
+  assert.deepEqual(feeFor(season,50),{energy:0,gainz:10,xp:6})
+  assert.equal(socialTerms('duel',monday,config).xp,6)
+  config.competition.starts=2
+  config.competition.social={duel:{gainz:3,xp:13},relay:{gainz:8,xp:7}}
+  assert.equal(tourError(config),'')
+  let state={gainz:{}}
+  const race=(kind,day,played=true)=>{
+    const award=socialAward(socialTerms(kind,day,config),placed,{},state.socialStarts,played)
+    state=settleRace(state,{gainz:state.gainz,energy:0},award,25)
+    return award
+  }
+  assert.equal(race('duel',monday,false).free,'miss')
+  assert.equal(race('duel',monday).xp,13)
+  assert.equal(race('relay','2026-12-27').gainz,8)
+  assert.equal(race('duel','2026-12-27').free,'limit')
+  assert.deepEqual(state.raceCredit.weeks[monday],[20,11])
+  assert.equal(race('relay','2026-12-28').xp,7)
+  config.competition.starts=0
+  assert.equal(race('duel','2027-01-04').free,'limit')
+  assert.equal(state.raceCredit.xp,27)
+})
+
+test('a relay can claim the sixth reward while a tour start is in progress without losing the seventh result',()=>{
+  const meet=tourMeets[0]
+  const input={meetId:meet.id,stroke:'breaststroke',distance:50,pool:meet.pool}
+  const ledger={[tourMeets[1].id]:[{...placed,played:monday,energy:5,gainz:10},{...placed,played:monday,free:'miss',gainz:0}]}
+  const book=planTour({ledger},{...input,events:['50-breaststroke']},monday,defaultTour)
+  const state={socialStarts:{[monday]:4}}
+  const active=beginTrial(input,initial,careerProgress(),{...book,...state,tour:{today:monday,config:defaultTour}},'id',0)
+  assert.equal(active.tour.terms.limited,false)
+  const leg=socialAward(socialTerms('relay',monday,defaultTour),placed,ledger,state.socialStarts)
+  const next=settleRace(state,{gainz:{},energy:0},leg,25)
+  assert.equal(next.raceCredit.xp,6)
+  const finished=finishTrial({...book,active},{id:'id',simulate:true},0,monday,next.socialStarts)
+  const {award,total}=finished.last.result
+  assert.equal(award.free,'limit')
+  assert.equal(settleRace(next,{},award,25),next)
+  assert.equal(finished.tourBook[active.key].best.total,total)
+  assert.equal(finished.ledger[meet.id][0].total,total)
+  assert.equal(raceWeek(finished.ledger,monday,defaultTour,next.socialStarts).count,6)
+  assert.equal(raceWeek(finished.ledger,'2026-12-28',defaultTour,next.socialStarts).left,6)
 })
 
 test('the first time, an improvement, a tie and a fourth place pay distinct rewards',()=>{
@@ -56,8 +108,9 @@ test('the first time, an improvement, a tie and a fourth place pay distinct rewa
     const reward=competitionAward({...placed,place:index+1},terms,placed,true)
     assert.deepEqual([reward.xp,reward.coins,reward.personal],[xp,coins,undefined])
   }
-  for(const [t,pressed,wallet,why] of [[terms,false,9,'miss'],[terms,true,3,'balance'],[{...terms,limited:true},true,9,'limit']]){
-    const a=competitionAward(placed,t,prev,pressed,wallet)
+  assert.equal(first.energy,0)
+  for(const [t,pressed,why] of [[terms,false,'miss'],[{...terms,limited:true},true,'limit']]){
+    const a=competitionAward(placed,t,prev,pressed)
     assert.deepEqual([a.free,a.energy,a.gainz,a.xp,a.coins],[why,0,0,0,0])
     assert.equal(settleRace(prev,{},a,25),prev)
   }
@@ -72,9 +125,7 @@ test('only the highest newly passed reference line counts, by class and course',
   const lines=raceLines(active,lookup,'published')
   assert.deepEqual(lines,{VR:3020,SR:3070,KJR:3090})
   assert.deepEqual(raceLines({},lookup),{})
-  assert.throws(()=>confirmRace(active,0,5,lookup),{status:409})
-  assert.throws(()=>confirmRace(active,5,4,lookup),{status:409})
-  confirmRace(active,5,5,lookup,'published')
+  confirmRace(active,lookup,'published')
   for(const [total,record,xp,coins] of [[3090,undefined,36,30],[3089,'KJR',76,80],[3020,'SR',111,130],[3000,'VR',186,280]]){
     const a=competitionAward({...placed,total},active.tour.terms,prev,true)
     assert.deepEqual([a.record,a.xp,a.coins],[record,xp,coins])
@@ -92,7 +143,7 @@ test('weekly limits use the actual start week, not the meet date or rehearsal at
   const state=planTour({},{meetId:meet.id,events:['50-breaststroke']},monday,config)
   const same=tourMeets.find(m=>m.id!==meet.id&&m.pool===meet.pool)
   const result={...competitionAward(placed,terms,prev,true),played:monday}
-  state.ledger={[same.id]:[result,{...result,energy:0}]}
+  state.ledger={[same.id]:[result,{...result,free:'miss',gainz:0,xp:0}]}
   const view=date=>startTerms(state,meet.id,placed,date,config)
   assert.deepEqual(raceWeek(state.ledger,monday,config),{monday,count:1,limit:1,left:0,bonusLeft:220})
   assert.ok(view('2026-12-27').pbUsed&&view('2026-12-27').limited)
@@ -109,11 +160,11 @@ test('stroke, history and wallet share one Gainz allocation and configured XP re
     if(pool===distance)assert.equal(gains.turn,undefined)
   }
   assert.deepEqual(raceGains({distance:50,gainz:10},25),{fifteen:4,glide:3,launch:2,turn:1})
-  const state={week:monday,spent:{swim:2,dryland:1},gainz:{launch:10},gearBonus:1}
+  const state={week:monday,reserve:{shared:3},spent:{swim:2,dryland:1},gainz:{launch:10},gearBonus:1}
   const view={energy:10,reserve:3,gainz:state.gainz}
-  const award={...placed,played:'2026-12-27',energy:5,gainz:10,xp:41,coins:12}
+  const award={...placed,played:'2026-12-27',energy:0,gainz:10,xp:41,coins:12}
   const next=settleRace(state,view,award,25)
-  assert.deepEqual([next.spent.shared,next.reserve.shared,next.prizeCoins],[5,0,12])
+  assert.deepEqual([next.spent,next.reserve,next.prizeCoins],[state.spent,state.reserve,12])
   assert.equal(totalStroke(next.special,'breaststroke'),10)
   assert.equal(sum(next.history.recent[monday]),10)
   const h=careerHistory({state:next,week:monday,since:monday,training:{}})

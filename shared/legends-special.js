@@ -19,7 +19,8 @@ export const specialties={
   timing:{label:'Tajming',mode:'fifteen',energy:10},
   turn:{label:'Vändning',mode:'turn',energy:5},
   trial:{label:'Testlopp i 3D',mode:'fifteen',energy:5},
-  relay:{label:'Lagkapp med övningslag',mode:'launch',energy:5},
+  // Kept for older studio publications. Relay rewards now live in Tävlingar.
+  relay:{label:'Lagkapp med övningslag',mode:'launch',energy:0},
 }
 export const parts=['start','under','kick','timing','turn']
 export const speedDefaults={focus:100,gym:100,land:100,transfer:6}
@@ -49,14 +50,14 @@ export function specialError(config){
   }
   for(const [id,{label}] of Object.entries(specialties)){
     const row=config[id]
-    if(!object(row)||Object.keys(row).length!==2||![row.energy,row.gainz].every(n=>Number.isInteger(n)&&n>=1&&n<=25))
+    if(!object(row)||Object.keys(row).length!==2||![row.energy,row.gainz].every((n,i)=>Number.isInteger(n)&&n>=(id==='relay'&&!i?0:1)&&n<=25))
       return label+' behöver 1–25 energi och Gainz.'
   }
 }
 export function specialRules(config){
   if(specialError(config))return defaultSpecial
-  if(config.favorite&&config.curve?.speed)return config
-  return {...defaultSpecial,...config,curve:{...defaultCurve,...config.curve}}
+  if(config.favorite&&config.curve?.speed&&!config.relay.energy)return config
+  return {...defaultSpecial,...config,relay:defaultSpecial.relay,curve:{...defaultCurve,...config.curve}}
 }
 
 // Benspark and upphopp share an exercise balance. Preserve the actual base
@@ -133,11 +134,11 @@ export function weakest(special,stroke){
   return parts.reduce((pick,id)=>(special?.[stroke]?.[id]||0)<(special?.[stroke]?.[pick]||0)?id:pick)
 }
 
-// The exercise ledger owns XP. A relay rewards the swimmer's own leg once.
+// The exercise ledger owns training XP.
 export function trainStroke(state,view,price,stroke,kind){
   const {energy,gainz}=price
   check(view.energy>=energy,'Energin räcker inte längre.',409)
-  const part=kind==='trial'?'timing':kind==='relay'?'start':kind
+  const part=kind==='trial'?'timing':kind
   const mode=specialties[kind].mode
   const used=Math.min(view.reserve,energy)
   const next={...state,reserve:{shared:view.reserve-used},spent:{shared:Object.values(state.spent||{}).reduce((sum,n)=>sum+n,0)+energy-used},
@@ -175,7 +176,7 @@ export function specialAction(state,view,body,now,newId,config){
     return {next}
   }
   if(action==='special-start'){
-    check(strokes.includes(stroke)&&(parts.includes(part)||part==='relay'),'Välj simsätt och moment.')
+    check(strokes.includes(stroke)&&parts.includes(part),'Välj simsätt och moment.')
     const price=trainingPrice(config,part,body.price,view.energy,view.favoriteStroke,stroke)
     check(price,'Välj ett träningspass.')
     const sprint=part==='start'&&body.sprint===true
@@ -184,15 +185,14 @@ export function specialAction(state,view,body,now,newId,config){
   }
   const round=state.specialRound
   check(action==='special-end'&&round&&!round.sprint&&body.roundId===round.id,'Passet är inte aktivt längre.',409)
-  const relay=round.part==='relay'
   const {moves}=body
-  check(Array.isArray(moves)&&moves.length===(relay?4:3)&&moves.every((ms,i)=>Number.isInteger(ms)&&ms>=0&&
-    ms<=(relay?1000:targetFor(round.stroke,round.part,i).period)),'Kontrollera försöken.')
+  check(Array.isArray(moves)&&moves.length===3&&moves.every((ms,i)=>Number.isInteger(ms)&&ms>=0&&
+    ms<=targetFor(round.stroke,round.part,i).period),'Kontrollera försöken.')
   const elapsed=now-round.start
-  check(elapsed>=(relay?6000:Math.max(300,moves.reduce((a,b)=>a+b,0)-180))&&elapsed<7200000,'Kontrollera passets tid.')
+  check(elapsed>=Math.max(300,moves.reduce((a,b)=>a+b,0)-180)&&elapsed<7200000,'Kontrollera passets tid.')
   const next=trainStroke(state,view,round.price,round.stroke,round.part)
   delete next.specialRound
-  const hits=relay?moves.filter(v=>Math.abs(v-500)<=100).length:moves.filter((ms,i)=>{
+  const hits=moves.filter((ms,i)=>{
     const {period,center}=targetFor(round.stroke,round.part,i)
     return Math.abs(ms/period-center)<=.105
   }).length

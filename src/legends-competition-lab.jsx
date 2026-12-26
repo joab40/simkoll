@@ -1,17 +1,21 @@
 import React,{useState} from 'react'
 import { classes } from '../shared/legends-tour.js'
 import { calendarPhase,defaultTour,seasons,shortDate,tourError } from '../shared/legends-tour-season.js'
-import { competitionAward,competitionRules,distancesByBand,feesFor,raceBand,rewardLabels } from '../shared/legends-competition.js'
+import { competitionAward,competitionRules,distancesByBand,feesFor,raceBand,rewardLabels,socialAward,socialTerms } from '../shared/legends-competition.js'
+import { RaceRewards } from './legends-race-rewards.jsx'
 import { StudioBar,useStudioEditor } from './legends-studio-editor.jsx'
 import { FinishCredit } from './legends-finish.jsx'
 import Medal from './legends-medal.jsx'
 
 const medals=['Guld','Silver','Brons']
 const replaceAt=(row,i,value)=>row.map((v,j)=>j===i?value:v)
-const labels={energy:'Energi',gainz:'Gainz',xp:'XP',coins:'Mynt'}
+const labels={gainz:'Gainz',xp:'XP',coins:'Mynt'}
+const modes={tour:'Sverigetouren',duel:'Kompisduell',relay:'Lagkapp'}
 const lineNames={none:'Ingen rekordlinje',KR:'Klubbrekord',SR:'Svenskt rekord',VR:'Världsrekord'}
 
 function Example({season,config}){
+  const [kind,pick]=useState('tour')
+  const tour=kind==='tour',relay=kind==='relay'
   const [distance,meters]=useState(50)
   const [pool,course]=useState(25)
   const [level,tier]=useState(2)
@@ -23,15 +27,21 @@ function Example({season,config}){
   const price=feesFor(season)[raceBand(distance)]
   const terms={...rules,fee:price,prizes:season.prizes[level-1],remaining:config.weeklyCoins,limited:number>rules.starts,
     bonusLeft:rules.bonusLimit,lines:line==='none'?{}:{[line]:102}}
-  const award=competitionAward({distance,place,total:100},terms,pb==='first'?null:{total:pb==='pb'?110:90},true)
+  const week={count:number-1,limit:rules.starts,left:Math.max(0,rules.starts-number+1)}
+  const monday='2027-01-04'
+  const award=tour?competitionAward({distance,place,total:100},terms,pb==='first'?null:{total:pb==='pb'?110:90},true):
+    socialAward(socialTerms(kind,monday,config),{distance:relay?25:distance},{},{[monday]:week.count})
   return <section className="bal-panel tw-example">
     <div className="bal-head"><h3>Simulera ett lopp</h3><span>Utkast · {season.name}</span></div>
-    <div className="tw-picks">
+    <label>Typ av start<select value={kind} onChange={e=>pick(e.target.value)}>
+      {Object.entries(modes).map(([id,name])=><option key={id} value={id}>{name}</option>)}
+    </select></label>
+    {!relay&&<div className="tw-picks">
       <label>Distans<select value={distance} onChange={e=>meters(+e.target.value)}>
         {[50,100,200,400,800,1500].map(n=><option key={n} value={n}>{n} m</option>)}</select></label>
       <label>Bassäng<select value={pool} onChange={e=>course(+e.target.value)}>
         <option value="25">25 m</option><option value="50">50 m</option></select></label>
-      <label>Tävling<select value={level} onChange={e=>tier(+e.target.value)}>
+      {tour&&<><label>Tävling<select value={level} onChange={e=>tier(+e.target.value)}>
         {classes.map((name,i)=><option key={name} value={i+1}>{name}</option>)}</select></label>
       <label>Placering<select value={place} onChange={e=>rank(+e.target.value)}>
         {[...medals,'Fjärdeplats'].map((name,i)=><option key={name} value={i+1}>{name}</option>)}</select></label>
@@ -39,15 +49,17 @@ function Example({season,config}){
         <option value="none">Utan PB</option><option value="first">Första tid</option><option value="pb">Nytt PB</option></select></label>
       <label>Slagen linje<select value={line} disabled={pb==='none'} onChange={e=>record(e.target.value)}>
         {Object.entries(lineNames).map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label>
-    </div>
-    <label>Lopp {number} den här veckan<input type="range" min="1" max="31" value={number} onChange={e=>start(+e.target.value)}/></label>
+      </>}
+    </div>}
+    <label>Start {number} den här veckan<input type="range" min="1" max="31" value={number} onChange={e=>start(+e.target.value)}/></label>
+    <RaceRewards week={week} config={config}/>
     <div className="tw-summary" aria-live="polite">
-      <div>{place<=3&&<Medal place={place} level={level}/>}
-        <div><b>{distance} m · {classes[level-1]}</b><h3>{line!=='none'?lineNames[line]:rewardLabels[pb]||'I mål'}</h3></div>
+      <div>{tour&&place<=3&&<Medal place={place} level={level}/>}
+        <div><b>{award.distance} m · {tour?classes[level-1]:modes[kind]}</b><h3>{!tour?'I mål':line!=='none'?lineNames[line]:rewardLabels[pb]||'I mål'}</h3></div>
       </div>
       <FinishCredit award={award} pool={pool}/>
     </div>
-    <p>Räkneexemplet utgår från att veckans mynt, bonus-XP och PB-bonus är kvar före loppet. Ingen spelarprofil påverkas.</p>
+    <p>{tour?'Räkneexemplet utgår från att veckans mynt, bonus-XP och PB-bonus är kvar före loppet. ':'Belöningen gäller simmarens egen start oavsett placering. '}Ingen spelarprofil påverkas.</p>
   </section>
 }
 
@@ -72,15 +84,29 @@ export default function CompetitionLab({Numeric}){
     <div className="bal-special tw-lab">
       <div className="bal-stack">
         <section className="bal-panel">
-          <div className="bal-head"><h3>Pris per lopp</h3>
+          <div className="bal-head"><h3>Gratis starter</h3><span>Alla säsonger</span></div>
+          <Numeric label="Belönade starter per vecka" max={30} value={rules.starts} onChange={n=>update({starts:n},'starts')}/>
+          <p>En gemensam gräns per simmare för touren, dueller och lagkapper. Ny vecka varje måndag kl. 00 svensk tid. Välj 0 för att stänga av belöningarna.</p>
+          <fieldset disabled={busy} className="bal-prices tw-bonuses">
+            <div><b>Per start</b><b>Gainz</b><b>XP</b></div>
+            {['duel','relay'].map(kind=><div key={kind}><span>{modes[kind]}</span>
+              {['gainz','xp'].map(key=><Numeric compact key={key} label={modes[kind]+' '+labels[key]}
+                min={key==='xp'?0:1} max={key==='xp'?100:50} value={rules.social[kind][key]}
+                onChange={n=>update({social:{...rules.social,[kind]:{...rules.social[kind],[key]:n}}},kind+key)}/>)}
+            </div>)}
+          </fieldset>
+          <p>Kompisdueller omfattar även mottagna utmaningar. Lagkapp gäller den egna sträckan i övningslaget och i Klubbrummet. Tränarens simuleringar och repriser tar inga starter.</p>
+        </section>
+        <section className="bal-panel">
+          <div className="bal-head"><h3>Sverigetouren</h3>
             <select aria-label="Säsong för priser" value={id} onChange={e=>choose(e.target.value)}>
               {seasons.map(s=><option key={s.id} value={s.id}>{value.seasons[s.id].name}</option>)}
             </select>
           </div>
-          <fieldset disabled={busy} className="bal-prices">
-            <div><b>Distans</b><b>Energi</b><b>Gainz</b><b>XP</b></div>
+          <fieldset disabled={busy} className="bal-prices tw-bonuses">
+            <div><b>Distans</b><b>Gainz</b><b>XP</b></div>
             {Object.entries(distancesByBand).map(([band,label])=><div key={band}><span>{label}</span>
-              {['energy','gainz','xp'].map(key=><Numeric compact key={key} label={label+' '+labels[key]}
+              {['gainz','xp'].map(key=><Numeric compact key={key} label={label+' '+labels[key]}
                 min={key==='xp'?0:1} max={key==='xp'?100:50} value={fees[band][key]} onChange={n=>editFee(band,key,n)}/>)}</div>)}
           </fieldset>
           <p>Gäller alla placeringar. Sprint tränar fart, långa lopp tränar uthållighet. Medley fördelar Gainz mellan simsätten.</p>
@@ -119,11 +145,10 @@ export default function CompetitionLab({Numeric}){
           </div>
           <p>Anmälan och extradagar gäller {season.name}. Veckotaken gäller alla säsonger.</p>
           <div className="tw-picks">
-            <Numeric label="Belönade lopp" max={30} value={rules.starts} onChange={n=>update({starts:n},'starts')}/>
             <Numeric label="Max bonus-XP" max={1000} value={rules.bonusLimit} onChange={n=>update({bonusLimit:n},'limit')}/>
             <Numeric label="Max prismynt" max={500} value={value.weeklyCoins} onChange={n=>change({...value,weeklyCoins:n},'cap')}/>
           </div>
-          <p>Efter sista belönade loppet kan simmaren fortsätta tävla gratis om tider och medaljer. Lagkappens pris finns under Specialträning.</p>
+          <p>Efter sista belönade loppet kan simmaren fortsätta tävla om tider och medaljer.</p>
         </section>
       </div>
     </div>

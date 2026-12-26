@@ -1,0 +1,16 @@
+:is(.sc-game,.bal-studio) .sl-starts {
+  display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between;
+  gap:10px 24px; padding:14px 18px; border:1px solid #3099b6; border-radius:16px;
+  background:linear-gradient(112deg,#0d435d,#092442 70%); color:#f7fdff;
+  font-variant-numeric:tabular-nums; text-align:left;
+}
+:is(.sc-game,.bal-studio) .sl-starts>div {display:grid; gap:5px}
+:is(.sc-game,.bal-studio) .sl-starts>div:first-child {flex:2 1 270px}
+:is(.sc-game,.bal-studio) .sl-starts>div+div {flex:1 1 120px; max-width:230px}
+:is(.sc-game,.bal-studio) .sl-starts strong {display:flex;flex-wrap:wrap;gap:4px 12px;font-size:16px;font-weight:850}
+:is(.sc-game,.bal-studio) .sl-starts strong span {color:#72ffdb}
+:is(.sc-game,.bal-studio) .sl-starts strong b {color:#ffdc69}
+:is(.sc-game,.bal-studio) .sl-starts small {color:#bfdef5;font-size:13px;font-weight:600;line-height:1.35}
+:is(.sc-game,.bal-studio) .sl-starts div div {display:flex;gap:3px}
+:is(.sc-game,.bal-studio) .sl-starts i {height:7px;flex:1;border-radius:4px;background:linear-gradient(90deg,#14caff,#73ffdb);box-shadow:0 0 7px #3cf9ff4f}
+:is(.sc-game,.bal-studio) .sl-starts i[data-used=true] {background:#335574;box-shadow:none}

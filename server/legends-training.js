@@ -6,6 +6,7 @@ import { strokeSavings } from '../shared/legends-km-engine.js'
 import { ambitionTip } from '../shared/legends-forecast.js'
 import { readGoals, settleGoals, goalView } from './legends-goal-rewards.js'
 import { randomUUID } from 'node:crypto'
+import { raceWeek } from '../shared/legends-competition.js'
 import { tourHeadline } from '../shared/legends-tour-season.js'
 import { supabaseRequest } from './supabase.js'
 import { analyticsRows } from './analytics-rows.js'
@@ -131,11 +132,11 @@ async function swimSources(mine,sessions){
   return {responses,workouts,plans}
 }
 
-async function readPlayer(path,fitting,home=false,energy=false,card=false){
+async function readPlayer(path,fitting,home=false,energy=false,card=false,ledger=false){
   const read=await supabaseRequest(path+'&select=training_state,training_revision,training_since,balance_cutover'+(energy?',energy_since':'')+(fitting?',model,revision':card||home?'':',model')+
-    (card?',nickname,model,goal_rewards,first_start,first_relay':home?',goal_rewards,tour_ledger:trial_state->ledger,tour_plans:trial_state->plans':''))
+    (card?',nickname,model,goal_rewards,first_start,first_relay':home?',goal_rewards,tour_ledger:trial_state->ledger,tour_plans:trial_state->plans':ledger?',tour_ledger:trial_state->ledger':''))
   // During a rolling upgrade the previous schema still supports the game.
-  if(energy&&read.status===400&&(await read.json()).code==='42703')return readPlayer(path,fitting,home,false,card)
+  if(energy&&read.status===400&&(await read.json()).code==='42703')return readPlayer(path,fitting,home,false,card,ledger)
   if(!read.ok) fail('Kunde inte öppna träningscentret. Kontrollera SQL 187, 192 och 195.')
   const [player]=await read.json()
   if(!player&&card)return null
@@ -241,7 +242,7 @@ export async function trainingContext(profileId,trainingGroup,player,options) {
   return projectTraining(profileId,trainingGroup,player,options,inputs)
 }
 
-async function trainingInputs(profileId,trainingGroup,player,{development,balances,cumulative=false,today=stockholmDate()}) {
+async function trainingInputs(profileId,trainingGroup,player,{development,balances,cumulative=false,today=stockholmDate(),coins=true}) {
   const mine='profile_id=eq.'+encodeURIComponent(profileId)
   const stored=player.training_state
   const since=development||cumulative?player.training_since:stored.week||player.training_since
@@ -249,7 +250,7 @@ async function trainingInputs(profileId,trainingGroup,player,{development,balanc
   const rows=trainingRows(mine,trainingGroup,since,today,fields)
   const [data,totals,sources]=await Promise.all([
     rows,
-    development ? (balances ? rewardTotals([profileId]).catch(()=>null) : null) : rewardTotals([profileId]),
+    !coins?{}:development ? (balances ? rewardTotals([profileId]).catch(()=>null) : null) : rewardTotals([profileId]),
     development?rows.then(data=>swimSources(mine,data.sessions)):null,
   ])
   return {data,totals,sources}
@@ -286,7 +287,8 @@ export async function legendsTraining(profileId,trainingGroup,body,gameFilter,st
   const opening=body.action==='center'||home
   const today=stockholmDate()
   const changing=body.action==='special-change'
-  const stored=readPlayer(path,fitting||changing,home,opening)
+  const race=body.action==='center'||body.action==='special-end'||body.action==='special-start'&&body.part==='relay'
+  const stored=readPlayer(path,fitting||changing,home,opening,false,race)
   const [row,goals,weeks]=await Promise.all([stored,home?readGoals(profileId).catch(()=>null):null,
     stored.then(p=>opening&&p.energy_since?readEnergy(p,profileId,trainingGroup,today).catch(()=>null):null)])
   const rules=weeks?.at(-1).rules??(energyRulesError(energyRules)?defaultEnergyRules:energyRules)
@@ -313,12 +315,14 @@ export async function legendsTraining(profileId,trainingGroup,body,gameFilter,st
   }
   const revision=player.training_revision
   if(home)context.development.goals=goalView(player,goals)
+  if(home)context.development.raceWeek=raceWeek(player.tour_ledger,today,tour,player.training_state.socialStarts)
   if(home)context.development.tour=tourHeadline(player.tour_ledger||{},player.tour_plans||{},today,tour)
   if(home&&row.energy_since&&!weeks)context.development.energyUnavailable=true
   if(home&&weeks)context.development.dailyRate=rules.daily
   if(development)return {development:{...context.development,levels,specialPrices:specialRules(special),strokeCurve:specialRules(special).curve}}
   const gym=gymConfig(studio?.gym?.value)
-  let {next,...response}=trainingAction({...context,shop,special,gym,favoriteStroke:player.model?.favoriteStroke,raceClass:player.model&&playerCategory(player.model)},body,Date.now(),randomUUID())
+  let {next,...response}=trainingAction({...context,shop,special,gym,tour,ledger:race?(row.tour_ledger||{}):undefined,
+    raceDay:today,favoriteStroke:player.model?.favoriteStroke,raceClass:player.model&&playerCategory(player.model)},body,Date.now(),randomUUID())
   if(next&&finishing){
     const credited=awardCareer(next,context.training,levels,revision)
     if(credited!==next)Object.assign(response.center,trainingView(credited,context.week,context.points,revision+1,shop))
@@ -338,7 +342,10 @@ export async function legendsTraining(profileId,trainingGroup,body,gameFilter,st
       body:JSON.stringify({...outfit,training_state:next,training_revision:revision+1,updated_at:new Date().toISOString()}),
     })
     if(!changed.ok) fail('Kunde inte spara träningscentret. Försök igen.')
-    if(!(await changed.json()).length) fail('Spelet har uppdaterats på en annan enhet. Hämta igen.',409)
+    if(!(await changed.json()).length){
+      if(retry&&response.result?.part==='relay')return legendsTraining(profileId,trainingGroup,body,gameFilter,studio,false)
+      fail('Spelet har uppdaterats på en annan enhet. Hämta igen.',409)
+    }
     if(outfit)response.outfit=outfit
   }
   return response

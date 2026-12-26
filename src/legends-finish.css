@@ -22,7 +22,7 @@
 .tw-rank {display:grid;justify-items:center;gap:9px;color:#ffea9c;font-size:clamp(14px,1.8cqw,18px)}
 .sc-game .tw-rank svg.tc-medal {width:clamp(64px,11cqw,128px);height:auto;filter:drop-shadow(0 6px 15px #ffbd5066)}
 .tw-credit {grid-column:1/-1;color:#c5e1fa;display:grid;gap:10px;font-size:14px;min-width:0}
-.tw-counts {display:grid;grid-template-columns:repeat(4,1fr);background:#031630ce;padding:13px 0;border:1px solid #79ddff55;border-radius:15px}
+.tw-counts {display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:#031630ce;padding:13px 0;border:1px solid #79ddff55;border-radius:15px}
 .tw-counts>div {display:grid;gap:4px;justify-items:center;font-size:clamp(12px,1.55cqw,16px);font-weight:750}
 .tw-counts>div+div {border-left:1px solid #61beea55}
 .tw-counts b {font-weight:900;color:#6debff;font-size:clamp(19px,3cqw,33px);line-height:1;font-variant-numeric:tabular-nums}

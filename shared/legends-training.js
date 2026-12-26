@@ -1,5 +1,6 @@
 import { raceCredit,recordGainz } from './legends-history.js'
-import { poolKicks,specialAction,specialRules,strokeReceipt,trainStroke } from './legends-special.js'
+import { poolKicks,specialAction,specialRules,strokeReceipt,strokes,trainStroke } from './legends-special.js'
+import { raceRates,raceWeek,settleRace,socialAward,socialTerms } from './legends-competition.js'
 import { planningMonday,planningAddDays } from './weekly-planning.js'
 import { recordDrill, separateStartClocks } from './legends-practice.js'
 import { stations, stationFor, tiers, product, priced, availability, settleShop } from './legends-shop.js'
@@ -128,15 +129,37 @@ export function sprintTraining({state,week,points,revision},attempt,now){
   return {next,center:trainingView(next,week,points,revision+1),result}
 }
 
+// The exercise team swims four lengths, but the player earns credit only
+// for their own opening leg. Reuse the normal special-round retry receipt.
+function practiceRelay(state,view,body,now,newId,day,tour,ledger,prices){
+  if(body.action==='special-start'){
+    check(strokes.includes(body.stroke),'Välj ett simsätt.')
+    const specialRound={id:newId,part:'relay',start:now,stroke:body.stroke,terms:socialTerms('relay',day,tour),
+      rates:raceRates(view.favoriteStroke,prices)}
+    return {next:{...state,specialRound},roundId:newId}
+  }
+  const {specialRound:round,...rest}=state
+  const {moves}=body
+  check(round.id===body.roundId,'Lagkappen är inte aktiv längre.',409)
+  check(Array.isArray(moves)&&moves.length===4&&moves.every(ms=>Number.isInteger(ms)&&ms>=0&&ms<=1000),'Kontrollera växlingarna.')
+  check(now-round.start>=6000&&now-round.start<7200000,'Kontrollera lagkappens tid.')
+  const award=socialAward(round.terms||socialTerms('relay',gymDay(round.start),tour),
+    {stroke:round.stroke,distance:25},ledger,state.socialStarts)
+  const result={id:round.id,...award,part:'relay',hits:moves.filter(v=>Math.abs(v-500)<=100).length}
+  const next=settleRace(rest,view,award,25,round.rates,result)
+  return {next:{...next,specialReceipt:result},result}
+}
+
 // Same transitions for the local coach demo and the server. No balances, rewards,
 // identity, points or unlocked items are read from the browser request.
-export function trainingAction({state,week,points,revision,shop,special,gym=defaultGym,raceClass,favoriteStroke},body,now=Date.now(),newId) {
+export function trainingAction({state,week,points,revision,shop,special,gym=defaultGym,raceClass,favoriteStroke,tour,ledger,raceDay},body,now=Date.now(),newId) {
   const day=gymDay(now),monday=planningMonday(day)
   const prices=specialRules(special)
   function project(snapshot,rev,favorite=favoriteStroke){
     const center=trainingView(snapshot,week,points,rev,shop)
     const used=snapshot.favoriteChanges?.week===monday?snapshot.favoriteChanges.count:0
     return {...center,gymDay:day,gymProfile:strengthClass(raceClass),gym,specialPrices:prices,
+      ...(ledger&&{raceWeek:raceWeek(ledger,raceDay||day,tour,snapshot.socialStarts)}),
       favoriteStroke:favorite,strokeRemainders:snapshot.strokeRemainders,
       favoriteStatus:{used,left:Math.max(0,prices.favorite.changes-used),reset:planningAddDays(monday,7)}}
   }
@@ -150,7 +173,9 @@ export function trainingAction({state,week,points,revision,shop,special,gym=defa
   if(['special-goal','special-direction','special-start','special-end'].includes(body.action)){
     check(body.revision===revision || (body.action==='special-end'&&body.roundId&&body.roundId===state.specialRound?.id),
       'Spelet har uppdaterats. Hämta dina framsteg igen.',409)
-    const result=specialAction(state,view,body,now,newId,special)
+    const relay=body.action==='special-start'?body.part==='relay':body.action==='special-end'&&state.specialRound?.part==='relay'
+    const result=relay?practiceRelay(state,view,body,now,newId,raceDay||day,tour,ledger,prices):
+      specialAction(state,view,body,now,newId,special)
     return {...result,center:project(result.next,revision+1)}
   }
   const creditedRound = body.action==='round-end' && state.round?.id===body.roundId &&

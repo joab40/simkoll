@@ -19,13 +19,14 @@ test('the countdown targets Swedish midnight, including both clock changes',()=>
 })
 
 const player={model:{favoriteStroke:'breaststroke'},firstStart:true,firstRelay:true,
-  costs:{start:3,trial:7,relay:12},energy:7,remaining:12}
+  costs:{start:3,trial:7,relay:0},energy:7,remaining:12}
 test('offer only affordable training and respect the configured costs',()=>{
   const tips=swimmerTips(player)
   assert.equal(tips[0].screen,'trial')
   assert.match(tips[0].text,/7 energi kvar.*bröstsim/)
   assert.match(tips[0].label,/7 energi/)
-  assert.ok(!tips.some(t=>t.screen==='relay'))
+  assert.ok(tips.some(t=>t.screen==='relay'&&t.label.includes('gratis')))
+  assert.ok(swimmerTips({...player,energy:0}).some(t=>t.screen==='relay'))
   assert.equal(swimmerTips({...player,energy:3})[0].screen,'start')
   assert.equal(swimmerTips({...player,energy:12,firstRelay:false})[0].screen,'relay')
   assert.equal(swimmerTips({...player,firstStart:false})[0].screen,'start')

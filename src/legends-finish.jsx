@@ -36,16 +36,19 @@ export function FinishCredit({award,pool,motion}){
     frame=requestAnimationFrame(advance)
     return ()=>cancelAnimationFrame(frame)
   },[motion])
-  const {energy,gainz,xp,coins,bonus,free}=award
+  const {gainz,xp,coins,bonus,free}=award
   if(free)return <div className="tw-credit">{{
     limit:'Veckans belöningar är klara.',miss:'Du missade alla signaler.',balance:'Ditt energisaldo ändrades under loppet.',
   }[free]} Tiden räknas. Ingen energi drogs och inga poäng eller mynt delades ut.</div>
   const gains=raceGains(award,pool)
+  const amounts=[['Gainz',gainz],['XP',xp]]
+  if(!award.kind)amounts.push(['Mynt',coins])
   return <div className="tw-credit">
     <div className="tw-counts">
-      {[['Energi',energy],['Gainz',gainz],['XP',xp],['Mynt',coins]].map(([label,n],i)=>
-        <div key={label} aria-label={label+' '+(i===0?'minus ':'plus ')+n}>
-          <b aria-hidden="true">{i===0?'−':'+'}{Math.round(n*fraction)}</b><span>{label}</span>
+      <div><b>Gratis</b><span>Start</span></div>
+      {amounts.map(([label,n])=>
+        <div key={label} aria-label={label+' plus '+n}>
+          <b aria-hidden="true">+{Math.round(n*fraction)}</b><span>{label}</span>
         </div>)}
     </div>
     <div className="tw-gains">{Object.entries(gains).map(([id,n])=><span key={id}>{gainLabels[id]} <b>+{n}</b></span>)}</div>
@@ -68,7 +71,7 @@ export default function Finish({result,previous,person,event,pool,duelWin}){
       <i key={i} style={{left:(i*37%100)+'%',animationDelay:(i*7%13)/13+'s'}}/>)}</div>}
     {celebrate&&<Winner {...{person,motion}}/>}
     <div className="tw-mark" role="status">
-      <span>{result.simulated&&'Simulerat · '}{meet?.name||'Testlopp'} · {pool} m bassäng</span>
+      <span>{result.simulated&&'Simulerat · '}{meet?.name||(result.duel?'Kompisduell':'Testlopp')} · {pool} m bassäng</span>
       <h2>{title}</h2>
       <b>{eventLabel(event)}</b>
       <strong>{kmTime(total)}</strong>
@@ -82,6 +85,7 @@ export default function Finish({result,previous,person,event,pool,duelWin}){
       {medal&&<Medal place={award.place} level={meet.level}/>}
       <b>{medal?['Guld','Silver','Brons'][award.place-1]:'I mål'} · Plats {award.place} av 4</b>
     </div>}
+    {result.duel&&<FinishCredit award={result.duel} pool={pool} motion={motion}/>}
     {award?.energy!==undefined&&<FinishCredit {...{award,pool,motion}}/>}
   </section>
 }

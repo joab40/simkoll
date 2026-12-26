@@ -10,8 +10,10 @@ import { trainingGroupId } from '../shared/club-modules.js'
 import { validPlayerModel, wearOutfit } from '../shared/legends-player.js'
 import { clubEvents, clubSplit, lineupProblem, maxAttempts, placement, relayClock, simulateRelay } from '../shared/legends-club.js'
 import { raceCategory, raceClasses, specialRules, strokes } from '../shared/legends-special.js'
-import { careerProgress } from '../src/legends-graphics/development.js'
-import { legendsTraining } from './legends-training.js'
+import { careerProgress,awardCareer } from '../src/legends-graphics/development.js'
+import { legendsTraining,trainingContext } from './legends-training.js'
+import { raceRates,raceWeek,settleRace,socialAward,socialTerms } from '../shared/legends-competition.js'
+import { strokeForLeg } from '../shared/legends-splits.js'
 import { clubRecords, personalBests, refreshMs, screens } from '../shared/legends-monitor.js'
 import { meetById } from '../shared/legends-tour.js'
 import { eventCode, raceSkills, sprintBase } from '../shared/legends-km-engine.js'
@@ -255,7 +257,7 @@ async function manage(path,board,people,group,week,body,version){
 
 // The server owns the attempt number, challenge, bonus and result. A retry
 // reuses the pending start or the same receipt. Parallel legs merge via CAS.
-async function compete(path,initial,swimmer,week,body,version){
+async function compete(path,initial,swimmer,week,body,version,studio){
   let board=initial
   for(let tries=0;tries<5;tries++){
     check(week===monday() && body.week===week && board?.published && !board.simulated)
@@ -271,6 +273,8 @@ async function compete(path,initial,swimmer,week,body,version){
       check(attempts.length<maxAttempts,'Du har använt dina tre försök.')
       const legacy=Object.values(board.swims).some(list=>list.length&&list[0].benchmark==null)
       round={...version,token:randomUUID(),pace:randomInt(1080,1361),start:Date.now(),
+        reward:socialTerms('relay',stockholmDate(),studio?.tour?.value),
+        rates:raceRates(swimmer.model.favoriteStroke,studio?.special?.value),
         ...relayClock(swimmer,board.event,spot.leg,legacy)}
       attempts.push(round)
     }else{
@@ -286,6 +290,45 @@ async function compete(path,initial,swimmer,week,body,version){
     board=(await get(path))[0]
   }
   check(false,'Flera simmare är i mål samtidigt. Försök igen.')
+}
+
+// Team times and player wallets live on separate rows. Only a committed
+// personal split can earn a reward. Recover an interrupted finish on open,
+// and save its private receipt with the wallet under one revision guard.
+async function relayRewards({profile,filter,group,me,week,board,studio,body}){
+  const spot=placement(board.teams,me)
+  if(!spot)return {}
+  const path=players+'profile_id=eq.'+encodeURIComponent(profile.id)+filter+'&club_key=eq.'+me+'&club_group=eq.'+group
+  const attempts=(board.swims[me]||[]).filter(a=>a.time&&a.reward)
+  const event={stroke:strokeForLeg(board.event,spot.leg),distance:25}
+  const today=stockholmDate()
+  for(let tries=0;tries<3;tries++){
+    const [player]=await get(path+'&select=training_state,training_revision,training_since,balance_cutover,ledger:trial_state->ledger')
+    check(player)
+    const {training_state:stored,training_revision:revision,ledger}=player
+    const paid=stored.clubReceipts?.week===week?{...stored.clubReceipts.paid}:{}
+    let next=stored,changed=false
+    for(const attempt of attempts){
+      if(paid[attempt.token])continue
+      const award=socialAward(attempt.reward,event,ledger,next.socialStarts)
+      next=settleRace(next,{gainz:next.gainz},award,25,attempt.rates,award)
+      paid[attempt.token]=award
+      changed=true
+    }
+    if(changed){
+      if(next!==stored){
+        const {training}=await trainingContext(profile.id,group,player,{today,cumulative:true,coins:false})
+        next=awardCareer(next,training,levelRules(studio?.levels?.value),revision)
+      }
+      const rows=await read(await write(path+'&training_revision=eq.'+revision+'&select=training_revision','PATCH',{
+        training_state:{...next,clubReceipts:{week,paid}},training_revision:revision+1,updated_at:new Date().toISOString(),
+      }))
+      if(!rows.length)continue
+    }
+    return {raceWeek:raceWeek(ledger,today,studio?.tour?.value,next.socialStarts),
+      ...(body.action==='club-finish'&&{award:paid[body.token]})}
+  }
+  check(false,'Din tid är sparad. Öppna Klubbrummet igen för att hämta belöningen.')
 }
 
 export async function legendsClub({group,invited,profile,filter,body,calendar=true,studio,scope}){
@@ -332,10 +375,12 @@ export async function legendsClub({group,invited,profile,filter,body,calendar=tr
   let board=current,round
   if(coach && action!=='club-open')board=await manage(path,current,people,group,week,body,version)
   if(!coach && ['club-start','club-finish'].includes(action)){
-    const race=await compete(path,current,swimmer,week,body,version)
+    const race=await compete(path,current,swimmer,week,body,version,studio)
     board=race.board
     round=race.round
     delete swimmer.benchmarks
   }
+  if(!coach&&offset===0&&board?.published&&!board.simulated&&['club-open','club-join','club-start','club-finish'].includes(action))
+    Object.assign(result,await relayRewards({profile,filter,group,me,week,board,studio,body}))
   return {...result,people,me,board:boardView(board,people,me),round}
 }
