@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
-import { hairGroup, hairGroups, nordicCuts, modernCuts } from '../shared/legends-hair.js'
-import { options } from '../shared/legends-player.js'
+import { salonCuts } from '../shared/legends-hair.js'
+import { options, presets } from '../shared/legends-player.js'
 import { hairTones } from './legends-graphics/nova/materials.js'
 import { skin,eyes } from './legends-graphics/materials.js'
 import { Icon, Shape } from './legends-graphics/face/icons.jsx'
@@ -11,7 +11,6 @@ import './legends-salon.css'
 
 const tabs={face:'Ansikte',hair:'Hår',details:'Detaljer',body:'Kropp',clothes:'Kläder'}
 const pigments={hairColor:hairTones,skin,eyes}
-const collections={Nordiskt:nordicCuts,Modernt:modernCuts,...hairGroups}
 
 function Swatches({model,change,field,label}){
   return <div role="group" aria-label={label} className="sal-inks">
@@ -27,10 +26,10 @@ function Swatches({model,change,field,label}){
   </div>
 }
 
-function PortraitChoices({model,change,field,ids}){
+function PortraitChoices({model,change,field,ids,original}){
   return <div className="sal-cuts" data-field={field} role="group" aria-label={field==='hair'?'Frisyr':'Skägg'}>
     {ids.map(i=>{
-      const name=options[field][i]
+      const name=i===original?'Original':options[field][i]
       const next={...model,[field]:i}
       return <button type="button" key={field+i} aria-pressed={(model[field]??0)===i} title={name} aria-label={name}
         onClick={()=>change(next,field)}>
@@ -44,16 +43,12 @@ export function Beard({model,change}){
   return <PortraitChoices field="beard" {...{model,change}} ids={options.beard.map((_,i)=>i)}/>
 }
 export function Salon({model,change}){
-  const [category,setCategory]=useState(null)
-  const group=category??(model.hair<10||nordicCuts.includes(model.hair)?'Nordiskt':
-    modernCuts.includes(model.hair)?'Modernt':hairGroup(model.hair))
+  const original=presets[model.avatar].hair
+  const cuts=salonCuts(original)
   return <div className="salon" aria-label="Frisörsalongen" role="group">
-    <div className="sal-label">Frisörsalongen <span>{options.hair[model.hair]}</span></div>
-    <div className="sal-filter" role="group" aria-label="Hårtyp och längd">
-      {Object.keys(collections).map(key=><button type="button" key={key} aria-pressed={group===key}
-        onClick={()=>setCategory(key)}>{key}</button>)}
-    </div>
-    <PortraitChoices field="hair" ids={collections[group]} model={model} change={change}/>
+    <div className="sal-label">Frisörsalongen <span>{!cuts.includes(model.hair)&&'Sparad · '}
+      {original===model.hair?'Original':options.hair[model.hair]}</span></div>
+    <PortraitChoices field="hair" ids={cuts} original={original} model={model} change={change}/>
     <Swatches field="hairColor" label="Hårfärg" {...{model,change}}/>
     <div role="group" aria-label="Färgeffekt" className="sal-effect">
       {options.hairFinish.map((name,i)=><button type="button" key={name} aria-pressed={(model.hairFinish??0)===i}

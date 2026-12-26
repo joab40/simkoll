@@ -1,7 +1,8 @@
 import { stageNames } from '../shared/legends-levels.js'
+import { salonCuts } from '../shared/legends-hair.js'
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import RealGoals,{ demoGoals,GoalsLink } from './legends-real-goals.jsx'
-import { goalCap,goalLens,avatarOrder, avatarCategory, playerCategory, relayTeam, favoriteStrokes, nicknameForPlayer, options, personalDetails, strokeName, validPlayerModel } from '../shared/legends-player.js'
+import { goalCap,goalLens,avatarOrder, avatarCategory, playerCategory, relayTeam, favoriteStrokes, nicknameForPlayer, options, personalDetails, presets, strokeName, validPlayerModel } from '../shared/legends-player.js'
 import { Cap, face, Item, LegendsLogo, loadTeam, palettes, Sprite, torso } from './legends-wardrobe.jsx'
 import { wearsJammers } from './legends-graphics/index.js'
 import { GoggleIcon } from './legends-goggle-icon.jsx'
@@ -234,8 +235,9 @@ function Creator({ progress, step, created, locked, team, draft, setDraft, bag, 
     setDraft({ ...draft, nickname:autoName ? options.avatar[i] : nickname, model:next })
   }
   function shuffle() {
-    const next = { ...model, cap:0 }
-    for (const field of ['build','hair','hairColor','eyes','skin']) {
+    const cuts=salonCuts(presets[model.avatar].hair)
+    const next = { ...model, cap:0, hair:cuts[Math.floor(Math.random()*cuts.length)] }
+    for (const field of ['build','hairColor','eyes','skin']) {
       next[field] = Math.floor(Math.random()*options[field].length)
     }
     change(next)
@@ -303,7 +305,7 @@ function TourLinks({data,go}){
   return <div className="sc-tour-home">
     <button type="button" className="lp-open sc-club-link sc-tour-link" onClick={()=>go('tour')}>
       <SymbolIcon name="clock"/><span>Tävlingskalender
-        <small>{meet?meet.name+' · '+shortDate(meet.start):'Sverigetouren · Alla tävlingar'}</small>
+        <small>{meet?<>{meet.name} <time dateTime={meet.start}>· {shortDate(meet.start)}</time></>:'Sverigetouren · Alla tävlingar'}</small>
         {meet&&<small>{phase.canRace?'Öppet t.o.m. '+shortDate(phase.closes):phase.canPlan?(days===1?'Start i morgon':'Start om '+days+' dagar'):'Anmälan '+shortDate(phase.opens)}
           {plan.length?' · '+plan.join(', '):''}</small>}</span><b>→</b>
     </button>
@@ -321,13 +323,15 @@ function HomeMenu({ player, go, edit, progress, headline,duelCount }) {
   const [style,,symbol] = profiles[model.style]
   return <div className="sc-home">
     <Athlete model={model} name={nickname} development={progress.display} resting={progress.data?.balances?.energy===0}>
-      <span><SymbolIcon name={symbol} /> {style}</span>
-      {progress.now&&!style.startsWith(progress.now.profile.label)&&<small>Träningsprofil · {progress.now.profile.label}</small>}
       <small>{classLabel(playerCategory(model))}{progress.now&&' · '+stageNames[progress.now.stage]}</small>
-      {model.favoriteStroke ? <span className="sc-favorite"><i aria-hidden="true">★</i>{strokeName(model.favoriteStroke)}</span> :
-        <button type="button" className="sc-favorite" onClick={() => edit(false, steps.length - 1)}>
-          Välj favoritsimsätt <SymbolIcon name="edit" />
-        </button>}
+      <div className="sc-specialties">
+        <span><SymbolIcon name={symbol} />{style}</span>
+        {model.favoriteStroke ? <span className="sc-favorite"><i aria-hidden="true">★</i>{strokeName(model.favoriteStroke)}</span> :
+          <button type="button" className="sc-favorite" onClick={() => edit(false, steps.length - 1)}>
+            Välj favoritsimsätt <SymbolIcon name="edit" />
+          </button>}
+      </div>
+      {progress.now&&!style.startsWith(progress.now.profile.label)&&<small>Träningsprofil · {progress.now.profile.label}</small>}
     </Athlete>
     <div className="sc-dashboard">
       <div className="sc-shortcuts">
@@ -372,7 +376,6 @@ function HomeMenu({ player, go, edit, progress, headline,duelCount }) {
       </button>
       <GoalsLink goals={progress.data?.goals} onClick={()=>go('goals')}/>
       <TourLinks data={headline||progress.data?.tour} go={go}/>
-      {player.joined&&<small>{player.live?'Din spelvy syns för tränarna.':'Din spelvy är privat.'} Ändra under Min synlighet i Klubbrummet.</small>}
       <div className="gear-links pb-links">
         <button type="button" className="tc-enter" onClick={()=>go('trial')}><SymbolIcon name="clock"/>Testlopp</button>
         <button type="button" className="tc-enter" onClick={()=>go('records')}><SymbolIcon name="trophy"/>Mina PB</button>

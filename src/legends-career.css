@@ -353,15 +353,31 @@
 .sc-bonus strong { font-size:15px; }
 .sc-bonus p { margin-top:3px; }
 .sc-game .sc-actions button:disabled { cursor:default; }
-.sc-game .sc-id .sc-favorite:not(.sl-race-button) {
-  min-height:38px; margin:4px auto 0; padding:5px 10px; border-color:#c49a46;
+.sc-home .sc-id {
+  display:grid; justify-items:center; grid-template-columns:minmax(0,1fr); gap:5px;
+  width:fit-content; padding:11px 18px; border-color:#66e8f4b0;
+  background:linear-gradient(155deg,#103e63fa,#041936fa 85%);
+}
+.sc-home .sc-id small { font-size:13px; font-weight:650; line-height:1.3; color:var(--pale); }
+.sc-home .sc-id .sc-rest { margin:2px 0 0; }
+.sc-specialties {
+  display:flex; flex-wrap:wrap; justify-content:center; align-items:center;
+  gap:6px 16px; border-top:1px solid #70cef43d; margin-top:3px; padding-top:7px;
+}
+.sc-specialties span { line-height:1.4; }
+.sc-specialties span svg { height:16px; }
+.sc-specialties .sc-favorite { color:#ffdf75; }
+.sc-game .sc-id button.sc-favorite:not(.sl-race-button) {
+  min-height:38px; padding:5px 10px; border-color:#c49a46;
   background:#302b29; color:#ffdf75; font-size:14px; gap:6px;
 }
-.sc-favorite i { font-style:normal; }
+.sc-favorite i { font-style:normal; line-height:1; }
 .sc-game .sc-id .sc-favorite svg { width:14px; height:14px; }
 @container career (max-width:740px) {
   .sc-id { flex-wrap:wrap; justify-content:center; gap:4px 10px; }
-  .sc-game .sc-id .sc-favorite:not(.sl-race-button) { margin:0; }
+  .sc-home .sc-id { padding:8px 12px; gap:3px; }
+  .sc-home .sc-id b { font-size:20px; }
+  .sc-specialties { gap:4px 12px; padding-top:5px; }
   .sc-game .sc-strokes button:not(.sl-race-button) { padding:6px 4px; min-height:71px; font-size:15px; }
   .sc-game .sc-strokes button:last-child { min-height:46px; }
   .sc-game .sc-strokes .sc-stroke-icon { width:46px; height:32px; }
@@ -428,6 +444,7 @@
 .sc-demo {flex-wrap:wrap}
 .sc-game .sc-demo input {color-scheme:dark;background:#0b2949;color:white;font:inherit;border:1px solid #3475a0;border-radius:8px;padding:6px;width:auto}
 .sc-tour-home {display:grid;grid-template-columns:1.15fr 1fr;gap:8px}
+.sc-tour-home time {white-space:nowrap}
 .sc-game .sc-tour-home .lp-open:not(.sl-race-button) {min-width:0;padding:12px;gap:9px}
 .sc-game .sc-tour-home .lp-open:last-child:not(.sl-race-button) {background:linear-gradient(120deg,#45365b,#102244 80%);border-color:#f7ce77}
 .sc-tour-home button:last-child svg,.sc-tour-home button:last-child small b:first-child {color:#ffd468}

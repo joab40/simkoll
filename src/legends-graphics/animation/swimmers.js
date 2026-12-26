@@ -3,7 +3,6 @@ import { collarGoggles } from '../../../shared/legends-outfit.js'
 import { drawNeckGoggles } from '../team/goggles.js'
 import { clubLegs, clubTorso } from './club-wear.js'
 import { jacket } from './jacket.js'
-import { wearsJammers } from '../portrait.js'
 import { flag, top } from '../nova/kit.js'
 import { fill, gradient, ink, line } from './ink.js'
 
@@ -17,6 +16,25 @@ const bases=[
   ['M370 645H652L687 824V1010H785V1540H228V1010H338Z',403,583,995],
 ]
 
+// The short suit exposes the lower thigh in the original jammer artwork.
+// Follow each leg's outline and end the shading along the kneecap.
+function shortSuit(c,ren,side,skin){
+  const contour=ren ?
+    (side<0?'M-86 -96 Q-60 -32 -55 32 M56 -96 Q46 -18 46 32':
+      'M-70 -96 Q-49 -27 -47 32 M75 -96 Q74 -35 51 35'):
+    (side<0?'M-78 -96 Q-56 -38 -54 34 M68 -96 Q62 -37 45 34':
+      'M-92 -96 Q-59 -11 -55 34 M56 -96 Q48 -33 48 34')
+  const hem='M-95 -98 Q0 -88 97 -103'
+  fill(c,hem+'V16 Q65 6 46 29 L16 14 L-5 25 L-38 15 L-95 30Z',
+    gradient(c,-71,0,58,0,skin.deep,skin.shadow,skin.mid,skin.tone,skin.tone,skin.mid,skin.shadow))
+  fill(c,hem+' L85 -85 Q45 -83 26 -68 L32 -78 Q-21 -87 -43 -76 L-24 -49 L-66 -80 L-97 -79Z',skin.deep+'a0')
+  fill(c,'M-63 -89 Q-43 -17 -11 8 L-31 -1 L-18 17 L-40 8 L-51 26 L-75 9Z M70 -77 Q39 -38 40 -8 L31 -16 L33 17 L47 25 L61 -2Z',skin.shadow+'dc')
+  fill(c,'M-57 -63 Q-39 -4 -36 2 L-51 -12 L-55 12 L-75 0Z',skin.deep+'ba')
+  fill(c,'M33 -73 Q20 -57 6 -16 L16 -26 L7 3 Q32 -17 33 -73Z',skin.light+'95')
+  line(c,contour,ink,6)
+  line(c,hem,ink,6)
+}
+
 // Register the two thigh and calf contours independently between the hip,
 // knee and ankle. The resulting material is cached until the build changes.
 export function legLayer(sheet,build,model,skin,kit) {
@@ -29,7 +47,10 @@ export function legLayer(sheet,build,model,skin,kit) {
   c.clip(new Path2D(cut))
   if(model.avatar===1&&model.suit<2&&!kit.clubTop){
     // Leo's original T-shirt hem projects past the trunks on the left.
-    c.clip(new Path2D('M371 681 H654 L688 779 H1024 V1540 H0 V783 H309 Q337 712 371 681Z'))
+    c.clip(new Path2D('M377 681 H615 L625 720 L688 779 H1024 V1540 H0 V783 H309 Q337 712 377 681Z'))
+  }
+  if(model.avatar===3&&model.suit<2&&!kit.clubTop){
+    c.clip(new Path2D('M364 728 H628 L662 819 H1024 V1540 H0 V818 H328Z'))
   }
   c.drawImage(sheet,0,0)
   c.restore()
@@ -38,7 +59,9 @@ export function legLayer(sheet,build,model,skin,kit) {
     c.save()
     c.translate(x,hem)
     c.scale(side,1)
-    if(!kit.clubBottom && model.suit===1){
+    if(!kit.clubBottom && model.suit===1 && [1,3].includes(model.avatar)){
+      shortSuit(c,model.avatar===3,side,skin)
+    }else if(!kit.clubBottom && model.suit===1){
       fill(c,'M-86 -97Q0 -88 97 -103V20L-86 15Z',gradient(c,-60,0,66,0,skin.deep,skin.light,skin.mid,skin.shadow))
       fill(c,'M-68 -92L-19 -83L-45 -63L-34 -8Z',skin.deep+'88')
       line(c,'M-86 -97Q0 -88 97 -103',ink,6)
@@ -104,9 +127,10 @@ function raceTop(c,pose,art,kit,print){
   const {x,y}=pose.offset
   const nova=art.model.avatar===0
   const [cx,cy]=nova?[518,385]:[502,330]
-  const path=new Path2D(`M${cx-90+x} ${cy-65+y}q91 63 139 5q69 61 78 114
+  const strap=nova?0:12
+  const path=new Path2D(`M${cx-90+x} ${cy-65+y+strap}q91 ${63-strap} 139 ${5-strap}q69 61 78 114
     C${cx+127+x} ${cy+112+y} ${cx+65+x} 515 616 582L643 674Q530 717 381 684
-    L419 587Q431 556 ${cx-117+x} ${cy+84+y}q79 -71 27 -149Z`)
+    L419 587Q431 556 ${cx-117+x} ${cy+84+y}q79 -71 27 ${-149+strap}Z`)
   fill(c,path,kit.shirt,5)
   c.save()
   c.clip(path)
@@ -114,7 +138,7 @@ function raceTop(c,pose,art,kit,print){
   if(print)c.drawImage(print,296+x,250+y)
   fill(c,`M${cx-125+x} ${cy+35+y}q50 55 123 26q73 34 134 -20l-24 48q-49 14 -104 5q-60 -14 -103 5Z`,'#080f353e')
   line(c,`M${cx-116+x} ${cy+72+y}Q486 520 496 685M${cx+130+x} ${cy+50+y}Q575 552 629 636`,kit.trim,nova?13:6)
-  line(c,`M${cx-96+x} ${cy-68+y}q60 85 -30 154M${cx-96+x} ${cy-65+y}q91 68 152 6`,kit.trim,7)
+  line(c,`M${cx-96+x} ${cy-68+y+strap}q60 ${85-strap} -30 ${154-strap}M${cx-96+x} ${cy-65+y+strap}q91 ${68-strap} 152 ${6-strap}`,kit.trim,7)
   c.restore()
   c.save()
   c.translate(cx+x+(nova?-11:13),cy+y+8)
@@ -126,11 +150,16 @@ function raceTop(c,pose,art,kit,print){
 export function trunk(c,sheet,pose,art,kit,print){
   const {model,skin}=art
   const {x,y}=pose.chest
+  if(!kit.clubTop && model.suit<2 && [1,3].includes(model.avatar)){
+    swimTrunk(c,pose,art,kit)
+    return
+  }
   const {x:hx,y:hy}=pose.head
-  const neck=`M${hx-54} ${hy-41}L${hx+41} ${hy-42}Q${hx+30} ${hy+51} ${x+72} ${y-50}
-    Q${x+39} ${y-16} ${x} ${y+15}Q${x-40} ${y-35} ${x-76} ${y-57}Q${hx-42} ${hy+48} ${hx-54} ${hy-41}Z`
+  const left=`M${hx-54} ${hy-41}Q${hx-42} ${hy+48} ${x-76} ${y-57}`
+  const right=`M${hx+41} ${hy-42}Q${hx+30} ${hy+51} ${x+72} ${y-50}`
+  const neck=`${right} Q${x+39} ${y-16} ${x} ${y+15}Q${x-40} ${y-35} ${x-76} ${y-57}Q${hx-42} ${hy+48} ${hx-54} ${hy-41}Z`
   fill(c,neck,gradient(c,hx-53,hy,hx+51,hy+69,skin.deep,skin.mid,skin.light))
-  line(c,`M${hx-54} ${hy-41}Q${hx-42} ${hy+48} ${x-58} ${y-66}M${hx+41} ${hy-42}Q${hx+30} ${hy+51} ${x+72} ${y-50}`,ink,5)
+  line(c,left+right,ink,5)
   fill(c,`M${hx-43} ${hy-7}l69 8l-29 54l-14 -24l-4 12Z`,skin.deep+'a6')
   if(kit.clubTop){
     clubTorso(c,pose,model,kit.clubTop)
@@ -146,8 +175,6 @@ export function trunk(c,sheet,pose,art,kit,print){
   }
   if((model.avatar===4 && model.suit<2)||(model.avatar===3 && model.suit===3)){
     centre(c,sheet,pose,art,kit)
-  }else if(model.suit<2 && wearsJammers(model)){
-    swimTrunk(c,pose,art)
   }else if(model.suit===3){
     jacket(c,pose,art,kit,print)
   }else if(model.suit===2){

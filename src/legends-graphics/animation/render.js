@@ -157,7 +157,8 @@ function paintPose(c,actor,pose,id,restTime) {
   if(leo)collar(c,texture,pose,kit,art.skin)
   c.save()
   c.globalCompositeOperation='source-atop'
-  if(model.avatar===4||([1,3].includes(model.avatar)&&model.suit<2&&!kit.clubTop))c.globalAlpha=.22
+  if(model.suit<2 && !kit.clubTop)c.globalAlpha=[1,3].includes(model.avatar) ? .08 : .22
+  else if(model.avatar===4)c.globalAlpha=.22
   c.fillStyle=dots
   c.fillRect(-120,-300,1260,1040)
   c.restore()
@@ -277,8 +278,11 @@ export function animationArtist(paint,model) {
       c.drawImage(source,0,0)
     }else{
       const expression=mood??(resting&&id==='idle'?'rest':id==='cheer'?'win':id==='streamline'?'focus':'idle')
-      if(!actor.head||actor.expression!==expression){
-        actor.head=makeHead(paint,expressiveModel(model,expression),profile.neck)
+      // Supersample fine hair and brow strokes only for the large portrait.
+      const density=zoom===2 && scale>1.15 ? 2 : 1
+      if(!actor.head||actor.expression!==expression||actor.density!==density){
+        actor.head=makeHead(paint,expressiveModel(model,expression),profile.neck,density)
+        actor.density=density
         actor.expression=expression
       }
       paintPose(c,actor,pose,id,resting&&id==='idle'?time:0)

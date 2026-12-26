@@ -68,7 +68,7 @@ export function salonCut(art,id,tones,{crop,tied,coils}){
     return
   }
   const lean=-Math.atan(art.gravity??0)*180/Math.PI
-  if(id===32)plait(-31,-3,lean-4,1.16,10)
+  if(id===32)plait(-35,-3,lean-4,1.12,10)
   if(id===33){plait(-38,-6,lean+4,.89,11);plait(-29,1,lean-9,.83,12)}
   naturalCut(art,id,tones)
 }

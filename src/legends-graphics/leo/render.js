@@ -161,12 +161,12 @@ export function teamArtist(image,id) {
     // The replacement hair carries its own dye. Recolouring the hidden
     // original would also brighten stray pixels around the ear and brow.
     const textureModel=restyled?{...model,hairColor:preset.hairColor,hairFinish:0}:model
-    const custom=kit.pattern!=='plain' || kit.shirt!==shirt || kit.shorts!==shorts || kit.trim!==trim ||
+    const custom=(id===1&&model.suit<2&&full) || kit.pattern!=='plain' || kit.shirt!==shirt || kit.shorts!==shorts || kit.trim!==trim ||
       model.skin!==preset.skin || textureModel.hairFinish || textureModel.hairColor!==preset.hairColor || model.eyes!==preset.eyes
     if(custom && !jersey)jersey=createJersey(image,id)
     const texture=custom?jersey(kit,textureModel):image
     ctx.drawImage(texture,0,0)
-    if(id===1 && kit.cap){
+    if(id===1 && (kit.cap||restyled)){
       // Continue Leo's forehead under the hem where the original curl
       // falls between the eyebrows, retaining the chosen skin palette.
       ctx.clip(new Path2D('M411 71H468L457 89L441 94L418 94Z'))

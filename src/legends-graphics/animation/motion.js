@@ -77,7 +77,7 @@ export const rigs=[
   {neck:[496,268],chest:[488,386],span:[115,145],armWidth:.87,lengths:[184,179],hands:[[380,648,-80],[698,789]],eyes:[483,168],brow:[484,102]},
   {neck:[498,207],chest:[510,332],span:[120,120],armWidth:1,lengths:[183,169],hands:[[337,617,-82],[639,617,-82]],eyes:[516,106],brow:[506,43]},
   {neck:[506,201],chest:[505,340],span:[135,136],armWidth:.86,lengths:[182,178],hands:[[343,726],[642,611,-76]],eyes:[493,104],brow:[504,48]},
-  {neck:[492,202],chest:[504,345],span:[139,143],armWidth:.97,lengths:[184,175],hands:[[371,619,-69],[640,615,-72]],eyes:[470,100],brow:[475,38]},
+  {neck:[492,202],chest:[504,345],span:[139,143],armWidth:.97,lengths:[200,190],hands:[[371,619,-69],[640,615,-72]],eyes:[470,100],brow:[475,38]},
   {neck:[510,220],chest:[501,368],span:[171,172],armWidth:1.14,lengths:[211,206],hands:[[247,778],[769,777]],eyes:[539,133],brow:[539,82]},
 ]
 
@@ -161,10 +161,12 @@ export function poseAt(id,time,build=baseBuild,model={avatar:1},resting=false) {
       y:chest.y-67*reach+(side===-1&&!both ? 5*ease(clamp((upper-40)/110)) : 0),
     }
     const [hx,hy,restPalm]=rig.hands[index]
-    const hanging=tired||restPalm===undefined
+    const relaxed=model.avatar===3 && model.suit<2 && !model.design?.clubTop
+    const hanging=tired||relaxed||restPalm===undefined
     // Relaxed wrists move with the rib cage. Hands on hips stay anchored.
-    const rx=tired?shoulder.x+side*(29+14*width+6*breath)-offset.x*.6:hx+(hanging ? offset.x*.7+side*width*14 : side*(parts.belly-1)*70)
-    const ry=tired?shoulder.y+l1+l2:hy+(hanging ? offset.y : 0)
+    const rx=tired||relaxed?shoulder.x+side*((tired?29:64)+14*width+6*breath)-offset.x*.6:
+      hx+(hanging ? offset.x*.7+side*width*14 : side*(parts.belly-1)*70)
+    const ry=tired||relaxed?shoulder.y+l1+l2:hy+(hanging ? offset.y : 0)
     const [start,finish]=hanging ?
       [Math.atan2(side*(rx-shoulder.x),ry-shoulder.y)+.055,Math.atan2(side*(rx-shoulder.x),ry-shoulder.y)-.055] :
       solve(shoulder,side,rx,ry,l1,l2)

@@ -111,6 +111,22 @@ test('Hand shape, blink and breathing belong to the pose, independent of playbac
 })
 
 
+test('Ren relaxes his arms in swimwear while his jacket and Leo keep their hand-on-hip poses',()=>{
+  const ren={...initial,...presets[3]}
+  for(const suit of [0,1]){
+    const swimmer={...ren,suit}
+    const idle=poseAt('idle',0,baseBuild,swimmer)
+    assert.ok(idle.arms.every(arm=>arm.relax===1 && arm.wrist.y>700))
+    for(const id of Object.keys(clips)){
+      assert.deepEqual(poseAt(id,0,baseBuild,swimmer),idle)
+      assert.deepEqual(poseAt(id,1,baseBuild,swimmer),idle)
+    }
+    for(const model of [ren,{...swimmer,design:{clubTop:'tee'}},{...presets[1],suit}]){
+      assert.ok(poseAt('idle',0,baseBuild,model).arms.every(arm=>arm.hipGrip===1))
+    }
+  }
+})
+
 test('All five registered athletes keep bone lengths and close every loop across training profiles',()=>{
   assert.equal(presets.length,5)
   assert.equal(rigs.length,presets.length)

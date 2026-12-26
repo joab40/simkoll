@@ -1,6 +1,6 @@
 import { clubColors } from '../../../shared/legends-outfit.js'
 import { presets } from '../../../shared/legends-player.js'
-import { eyes, hair, skin } from '../materials.js'
+import { eyes, hair, skin, skinTones } from '../materials.js'
 
 const region={x:192,y:0,width:624,height:1536}
 
@@ -166,15 +166,34 @@ export function detailAt(id,x,y,r,g,b) {
   if(r>g+22 && g>b+8 && r>85 && (id!==3 || y<310 || y>950))return 'skin'
 }
 
+// On these two illustrations red is saturated across most of the legs.
+// The green channel retains the original calf, knee and toe shading.
+const legRamps=skinTones.map(colors=>{
+  const stops=[0,48,82,121,154,180,212,255]
+  const table=new Uint8ClampedArray(256*3)
+  const rgb=colors.map(hex=>hex.slice(1).match(/../g).map(v=>parseInt(v,16)))
+  for(let i=1;i<stops.length;i++)for(let g=stops[i-1];g<=stops[i];g++){
+    const t=(g-stops[i-1])/(stops[i]-stops[i-1])
+    for(let n=0;n<3;n++)table[3*g+n]=rgb[i-1][n]*(1-t)+rgb[i][n]*t
+  }
+  return table
+})
+
 // Lazily make one reusable texture per swimmer, shared between portrait and
 // full-body crops. No copies of the large bitmaps are stored on the account.
 export function createJersey(image,id=1) {
   const [shirt,shorts,trim]=clubColors[id]
   const preset=presets[id]
   const original={shirt,shorts,trim,pattern:'plain',skin:skin[preset.skin][1],eyes:eyes[preset.eyes],hairColor:hair[preset.hairColor][1]}
-  const dye=createDyedTexture(image,original,brightness[id],(x,y,r,g,b)=>
-    teamFabricAt(id,x,y,r,g,b) || detailAt(id,x,y,r,g,b))
-  return (kit,model=preset)=>dye({...kit,skin:skin[model.skin][1],eyes:eyes[model.eyes],hairColor:hair[model.hairColor][1],hairFinish:model.hairFinish||0})
+  const legs=id===1||id===3
+  const levels=legs?{...brightness[id],legs:255}:brightness[id]
+  const dye=createDyedTexture(image,original,levels,(x,y,r,g,b)=>{
+    if(legs && y>=(id===1?963:974) && r>84 && r>g && g>b)return 'legs'
+    return teamFabricAt(id,x,y,r,g,b) || detailAt(id,x,y,r,g,b)
+  })
+  return (kit,model=preset)=>dye({...kit,skin:skin[model.skin][1],eyes:eyes[model.eyes],
+    legs:model.skin!==preset.skin || (id===1&&model.suit<2)?model.skin:undefined,
+    hairColor:hair[model.hairColor][1],hairFinish:model.hairFinish||0})
 }
 
 export function createDyedTexture(image,original,levels,zoneAt) {
@@ -205,13 +224,13 @@ export function createDyedTexture(image,original,levels,zoneAt) {
       if(!(locks&&last.hairFinish!==next.hairFinish) && last[part]===next[part] && !(cloth && (changed || (mask && last.trim!==next.trim))))continue
       redraw=true
       const midpoint=levels[part]
-      const table=next[part]===original[part]?null:ramp(next[part],midpoint)
+      const table=next[part]===original[part]?null:part==='legs'?legRamps[next.legs]:ramp(next[part],midpoint)
       // Tint the original line art in place, keeping the same cut when a
       // swimmer adds highlights to a base character's illustrated hair.
       const finish=locks&&next.hairFinish
       const print=mask && cloth?ramp(next.trim,midpoint):null
       for(const i of indices){
-        const sample=3*Math.max(source[i],source[i+1],source[i+2])
+        const sample=3*(part==='legs'?source[i+1]:Math.max(source[i],source[i+1],source[i+2]))
         const shine=finish?Math.min(1,sample/(midpoint*3)):0
         const alpha=print?mask[i+3]/255*.9:0
         for(let n=0;n<3;n++){

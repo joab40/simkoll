@@ -1,4 +1,5 @@
 import { davidUpper, davidForearm, davidBicep, davidLower } from './david.js'
+import { swimShoulder } from './swim-trunk.js'
 import { clubSleeve } from './club-wear.js'
 import { paintHand } from './hand.js'
 import { wrist } from '../leo/render.js'
@@ -7,26 +8,29 @@ import { at, fill, gradient, ink, line } from './ink.js'
 // The visible shoulder is a continuous contour from collarbone to elbow
 // and back to the armpit. Transform the torso landmarks into arm space:
 // an overhead reach exposes the underarm, never a rotating end cap.
-function shoulderContour(arm,pose,width,length,b,suit,david,fitted=false) {
+function shoulderContour(arm,pose,width,length,b,model) {
+  const {suit,avatar}=model
+  const fitted=!!model.design?.clubTop
+  const swimmer=suit<2 && [1,3].includes(avatar)
   const {side,a,shoulder,reach}=arm
   const u=(shoulder.x-pose.chest.x)*side,v=shoulder.y-pose.chest.y
   const sin=Math.sin(a),cos=Math.cos(a)
   const point=(x,y)=>[(cos*(x-u)-sin*(y-v))/width,(sin*(x-u)+cos*(y-v))/length].join(' ')
-  if(david)return davidUpper(arm,pose,point,u,v)
+  if(avatar===4 && suit<2)return davidUpper(arm,pose,point,u,v)
   const lift=Math.max(0,Math.min(1,(a-1.42)/1.44))
   const tuck=Math.max(0,1-a/.72)
   const armpit=u-15-51*tuck+42*lift
   const y=69-45*lift
   const cap=(fitted?57:suit>=2?65:55)+pose.build.arms*6+(u-120)*.17
-  const chest=fitted?point(44,-89):point(32,-83)
-  const slope=point(u-49-lift*17,v-cap-6*lift-(fitted?11:0))
+  const chest=swimmer?point(24,-32):fitted?point(44,-89):point(32,-83)
+  const slope=swimmer?point(...swimShoulder(arm,pose)):point(u-49-lift*17,v-cap-6*lift-(fitted?11:0))
   const crown=point(u-14-lift*42,v-cap-13*lift)
   const limb=fitted && suit===3?`Q${b-3} 110 ${b-9} 125L${b-5} 139L${b-10} 150
     Q${b-4} 194 32 213Q0 232 -39 204L-46 182L-49 157L-42 146L-49 129L-${b} 96`:
     suit===2?`L${b} 109 Q0 96 -${b} 109 L-${b} 96`:
     suit===3?`L62 99L55 120L61 148Q64 188 42 212Q-21 260 -48 198L-58 168L-55 126L-62 121L-61 96`:
     `Q${b+6} 133 36 183 C35 230 -35 226 -35 179 Q-${b+2} 138 -${b} 96`
-  const contour=`M${chest} Q${fitted?point(76,-81):point(57,-65)} ${slope}
+  const contour=`M${chest} Q${swimmer?point(52,-40):fitted?point(76,-81):point(57,-65)} ${slope}
     C${crown} ${cap+20-21*lift} ${-54+85*lift} ${b} 77
     ${limb}
     C-${b} 65 ${point(armpit+22+reach*8-12*tuck,y-32)} ${point(armpit,y)}
@@ -40,14 +44,14 @@ function armPaths(arm,pose,width,length,model,frontOnly) {
   const jacket=model.suit===3
   const david=model.avatar===4 && !jacket
   const fitted=!!model.design?.clubTop
-  const lower=david?davidForearm(size):jacket && fitted?
+  const lower=david?davidForearm(size):model.avatar===3&&model.suit<2?davidForearm(size-.6):jacket && fitted?
     new Path2D('M-42 -10Q0 -62 43 -10L47 20L43 38L46 50Q47 75 37 108L39 119L34 137L34 164H-33L-35 142L-39 130L-36 115Q-49 72 -47 57L-42 39L-46 24Z'):
     jacket?new Path2D('M-47 -14Q1 -68 50 -11L54 32L49 48L52 76L47 100L48 132L38 155L37 166H-36L-40 139L-48 131L-46 103L-56 68L-52 31Z'):
     new Path2D(`M-34 -6 Q-25 -37 6 -34 Q37 -31 36 2
     C${f+6} 52 24 118 26 172 C26 203 -25 203 -25 172 C-23 120 -${f+15} 79 -34 -6Z`)
   if(frontOnly)return {lower}
-  if(model.suit!==2)return {...shoulderContour(arm,pose,width,length,jacket?(fitted?54+size*8:61):b,model.suit,david,fitted),lower}
-  const sleeve=shoulderContour(arm,pose,width,length,b+(fitted?4:9),2,false,fitted)
+  if(model.suit!==2)return {...shoulderContour(arm,pose,width,length,jacket?(fitted?54+size*8:61):b,model),lower}
+  const sleeve=shoulderContour(arm,pose,width,length,b+(fitted?4:9),model)
   const upper=new Path2D(`M-${b} 80 Q-${b+2} 138 -35 179 C-35 226 35 230 36 183 Q${b+6} 133 ${b} 80Z`)
   return {upper,lower,outer:upper,sleeve}
 }

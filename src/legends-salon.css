@@ -9,8 +9,6 @@
 .sal-tabs,.sal-moods { background:#02162eeb; padding:4px; border:1px solid #28547b; border-radius:15px }
 .sal-filter,.sal-cuts { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px }
 .sal-cuts[data-field=hair] { grid-template-columns:repeat(4,minmax(0,1fr)) }
-.salon .sal-filter { grid-template-columns:repeat(4,minmax(0,1fr)) }
-.salon .sal-filter button:nth-child(-n+2) { color:#82f4fd }
 :is(.sal-studio,.sal-lab,.salon,.sl-look,.sc-game) :is(.sal-filter,.sal-effect,.sal-cuts,.sal-presets,.sal-tabs,.sal-moods,.sal-footer) button[type=button],
 .salon button.sal-cap[type=button] {
   display:flex; justify-content:center; align-items:center; padding:6px 3px; border:1px solid #285783; min-width:0; gap:4px;
@@ -82,7 +80,7 @@
   .gs .sal-row button { font-size:12px; padding:2px }
 }
 @container salon (max-width:385px) {
-  .salon .sal-filter button[type=button] { font-size:11px; padding-inline:1px }
+  .sal-cuts[data-field=hair] { grid-template-columns:repeat(3,minmax(0,1fr)) }
   .sal-studio .sal-tabs button[type=button],:is(.salon,.sal-studio,.sl-look) :is(.sal-effect,.sal-cuts,.sal-presets) button[type=button] { font-size:11px; padding-inline:1px }
   .sal-tabs,.sal-presets,.sal-effect,.sal-cuts { gap:3px }
   .sal-label,.sal-label span { font-size:13px }
@@ -90,7 +88,8 @@
   .sal-effect { grid-template-columns:repeat(2,minmax(0,1fr)); grid-auto-flow:row }
 }
 @container salon (max-width:275px) {
-  .sal-cuts[data-field=hair],.sal-presets { grid-template-columns:repeat(3,minmax(0,1fr)); grid-auto-flow:row }
+  .sal-cuts[data-field=hair] { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .sal-presets { grid-template-columns:repeat(3,minmax(0,1fr)); grid-auto-flow:row }
   .sal-tabs button[type=button] { font-size:10px }
 }
 @container career (max-width:700px){

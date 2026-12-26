@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Group } from 'three'
-import { haircuts, hairGroups, hairGroup, hairFinishes, hairColors, nordicCuts, modernCuts } from '../shared/legends-hair.js'
+import { haircuts, salonCuts, hairFinishes, hairColors } from '../shared/legends-hair.js'
 import { initial,presets,validPlayerModel,saveOutfit,wearOutfit } from '../shared/legends-player.js'
 import { expressiveModel } from '../src/legends-graphics/expression.js'
 import { hairPalette } from '../src/legends-graphics/nova/materials.js'
@@ -9,13 +9,22 @@ import { hairstyle } from '../src/legends-arena/hair.js'
 import { careerProgress } from '../src/legends-graphics/development.js'
 import { raceSkills } from '../shared/legends-km-engine.js'
 
-test('Salon preserves ten existing IDs and lists every style exactly once',()=>{
+test('Salon offers each swimmer their original cut and eleven selected styles',()=>{
+  for(const preset of presets){
+    const choices=salonCuts(preset.hair)
+    assert.equal(choices[0],preset.hair)
+    assert.equal(choices.length,12)
+    assert.equal(new Set(choices).size,choices.length)
+    for(const id of choices)assert.ok(haircuts[id])
+    for(const name of ['Backslick','Kort sidbena','Mittbena','Gymnastknut']){
+      assert.ok(choices.includes(haircuts.indexOf(name)))
+    }
+  }
+})
+
+test('Saved hairstyles outside the selection remain valid on every swimmer',()=>{
   assert.deepEqual(haircuts.slice(0,10),['Knut','Kort','Lockigt','Långt','Snagg','Sidbena','Afro','Hästsvans','Mohikan','Två knutar'])
   assert.equal(haircuts.length,40)
-  assert.equal(new Set([...nordicCuts,...modernCuts]).size,16)
-  for(const id of [...nordicCuts,...modernCuts])assert.ok(hairGroup(id))
-  assert.deepEqual(Object.values(hairGroups).flat().sort((a,b)=>a-b),[...haircuts.keys()])
-  for(const [name,ids] of Object.entries(hairGroups))for(const id of ids)assert.equal(hairGroup(id),name)
   assert.equal(validPlayerModel({...initial,hairFinish:4}),false)
   for(const preset of presets){
     for(const hair of haircuts.keys()){
