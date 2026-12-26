@@ -1,15 +1,16 @@
 import React from 'react'
 import { strokeName } from '../shared/legends-player.js'
-import { strokes,strokeLevel } from '../shared/legends-special.js'
+import { specialtyPercent,strokes,strokeLevel } from '../shared/legends-special.js'
 import StrokeIcon from './legends-stroke-icon.jsx'
 import './legends-stroke-bars.css'
 
-export default function StrokeBars({totals,favorite,train,disabled}){
+export default function StrokeBars({totals,favorite,bonus=0,train,disabled}){
   // Compare lifetime totals, not the progress within each current level.
   const highest=Math.max(...strokes.map(id=>totals[id]))
+  const percent=specialtyPercent(favorite,bonus)
   return <section className="sl-stroke-bars" aria-label="Mina simsätt">
-    <h3>Mina simsätt {strokes.includes(favorite)&&<span>★ Favorit</span>}</h3>
-    <p>{highest?'Ju längre stapel, desto mer har du tränat simsättet.':'Här syns dina första Gainz i varje simsätt.'} Tryck på ett simsätt för att träna.</p>
+    <h3>Mina simsätt {favorite&&<span>★ {strokeName(favorite)}{percent>0&&' · +'+percent.toLocaleString('sv-SE')+' %'+(favorite==='medley'?' per simsätt':'')}</span>}</h3>
+    <p>{highest?'Staplarna jämför dina Gainz i varje simsätt.':'Här syns dina första Gainz i varje simsätt.'} Tryck på ett simsätt för att träna.</p>
     {strokes.map(id=>{
       const points=totals[id],star=favorite===id
       return <button type="button" className="sl-stroke-row" key={id} disabled={disabled}

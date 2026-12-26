@@ -190,11 +190,11 @@ export async function avatarCard(profileId,group,energyRules,levels=defaultLevel
       id,amount:awards[id]??rules[id],earned:Object.hasOwn(awards,id),
     })).filter(b=>b.amount>0):null,
   }
-  const {start,trial,relay}=specialRules(special)
+  const {start,trial,relay,favorite}=specialRules(special)
   return {card:{nickname:row.nickname,model:row.model,gameId:row.training_state.gameId??null,
     firstStart:row.first_start,firstRelay:row.first_relay,dailyRate:weeks?rules.daily:null,weekEnergy,
     costs:{start:start.energy,trial:trial.energy,relay:relay.energy},
-    strokeGainz:strokeTotals(context.development.now.special),
+    strokeGainz:strokeTotals(context.development.now.special),strokeBonusPercent:favorite.bonus,
     xp,level,levels,rank,gainz,build,growth,scores:scores.map(({label,value})=>({label,value})),
     energy:row.energy_since&&!weeks?null:energy??null,coins:coins??null}}
 }
@@ -278,12 +278,16 @@ export async function legendsTraining(profileId,trainingGroup,body,gameFilter,st
   const home=development&&body.home===true
   const opening=body.action==='center'||home
   const today=stockholmDate()
-  const stored=readPlayer(path,fitting,home,opening)
+  const changing=body.action==='special-change'
+  const stored=readPlayer(path,fitting||changing,home,opening)
   const [row,goals,weeks]=await Promise.all([stored,home?readGoals(profileId).catch(()=>null):null,
     stored.then(p=>opening&&p.energy_since?readEnergy(p,profileId,trainingGroup,today).catch(()=>null):null)])
   const rules=weeks?.at(-1).rules??(energyRulesError(energyRules)?defaultEnergyRules:energyRules)
   let player=opening?projectedPlayer(row,goals,weeks,today,rules):row
   const finishing=body.action==='coach-train'||body.action==='round-end'||body.action==='special-end'
+  if(changing&&(player.revision!==body.avatarRevision||!validPlayerModel(player.model))){
+    fail('Avataren har ändrats. Öppna spelet igen innan du byter specialsimsätt.',409)
+  }
   if(fitting && (player.revision!==body.wearRevision || !validPlayerModel(player.model))) {
     fail('Avataren har ändrats. Öppna spelet igen innan du provar utrustningen.',409)
   }
@@ -307,7 +311,7 @@ export async function legendsTraining(profileId,trainingGroup,body,gameFilter,st
   if(home&&weeks)context.development.dailyRate=rules.daily
   if(development)return {development:{...context.development,levels}}
   const gym=gymConfig(studio?.gym?.value)
-  let {next,...response}=trainingAction({...context,shop,special,gym,raceClass:player.model&&playerCategory(player.model)},body,Date.now(),randomUUID())
+  let {next,...response}=trainingAction({...context,shop,special,gym,favoriteStroke:player.model?.favoriteStroke,raceClass:player.model&&playerCategory(player.model)},body,Date.now(),randomUUID())
   if(next&&finishing){
     const credited=awardCareer(next,context.training,levels,revision)
     if(credited!==next)Object.assign(response.center,trainingView(credited,context.week,context.points,revision+1,shop))
@@ -318,10 +322,10 @@ export async function legendsTraining(profileId,trainingGroup,body,gameFilter,st
     if(opening&&!weeks)response.center.energyUnavailable=true
   }
   if(next){
-    // Charge, equip and dress the swimmer in one conditional write. A concurrent
-    // avatar edit or purchase invalidates the entire operation, including the cost.
-    const outfit=fitting ? {model:wearProduct(player.model,product(body.product),body.capPrint),revision:player.revision+1} : null
-    const guard=fitting ? '&revision=eq.'+player.revision : ''
+    // The avatar and its weekly allowance (or purchase) commit together.
+    const model=changing?{...player.model,favoriteStroke:body.stroke}:fitting?wearProduct(player.model,product(body.product),body.capPrint):null
+    const outfit=model?{model,revision:player.revision+1}:null
+    const guard=outfit ? '&revision=eq.'+player.revision : ''
     const changed=await supabaseRequest(path+'&training_revision=eq.'+revision+guard+'&select=training_revision',{
       method:'PATCH',headers:{Prefer:'return=representation'},
       body:JSON.stringify({...outfit,training_state:next,training_revision:revision+1,updated_at:new Date().toISOString()}),

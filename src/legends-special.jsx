@@ -1,11 +1,11 @@
 import React,{useEffect,useLayoutEffect,useRef,useState} from 'react'
 import { useNewEnergyDay } from './legends-energy-day.js'
 import CoachPlan from './legends-coach-plan.jsx'
-import { playerCategory,strokeName } from '../shared/legends-player.js'
+import { favoriteStrokes,playerCategory,strokeName } from '../shared/legends-player.js'
 import { distances,kmTime } from '../shared/legends-km-engine.js'
 import { parseRecordTime } from '../shared/legends-record-book.js'
 import { recordsFor,trialKey } from '../shared/legends-trials.js'
-import { parts,strokes,skillCurve,strokeLevel,totalStroke,weakest,specialties,targetFor,classLabel } from '../shared/legends-special.js'
+import { favoriteRate,specialtyPercent,strokeBonus,parts,strokes,skillCurve,strokeLevel,totalStroke,weakest,specialties,targetFor,classLabel } from '../shared/legends-special.js'
 import { gameXp } from './legends-graphics/development.js'
 import { Illustration } from './legends-illustration.jsx'
 import { readDemoTraining } from './legends-demo.js'
@@ -129,10 +129,50 @@ function Drill({round,finish,cancel,busy}){
   </section>
 }
 
-export default function SpecialTraining({homeLabel='Simhallen',player,progress,session,guard,initialStroke,initialPool,demoRecords,demoKey,save,back,trial,Icon}){
+function FavoriteControl({center,editing,edit,busy,commit,Icon}){
+  const {favoriteStroke:current,favoriteStatus:status,specialPrices:rules}=center
+  const [picked,pick]=useState(null)
+  const {changes,bonus}=rules.favorite
+  const reset=new Date(status.reset+'T12:00:00').toLocaleDateString('sv-SE',{day:'numeric',month:'long'})
+  const allowance=!current?'Första valet är gratis':!changes?'Din tränare kan hjälpa dig att byta':
+    !status.left?'Nästa byte på måndag '+reset:status.left+(status.left===1?' byte':' byten')+' kvar den här veckan'
+  const benefit=id=>'+'+specialtyPercent(id,bonus).toLocaleString('sv-SE')+' % Gainz'+(id==='medley'?' i varje simsätt':'')
+  return <section className="spec-fav" aria-label="Mitt specialsimsätt">
+    <div className="spec-fav-head">
+      <div>
+        <strong><i aria-hidden="true">★</i> {current?strokeName(current):'Välj specialitet'}</strong>
+        {current&&bonus>0&&<b>{benefit(current)}</b>}
+        <small>{allowance}</small>
+      </div>
+      {(!current||status.left>0)&&<button type="button" disabled={busy} aria-expanded={editing}
+        onClick={()=>{pick(null);edit(!editing)}}>{editing?'Avbryt':current?'Byt specialsimsätt':'Välj simsätt'}</button>}
+    </div>
+    {editing&&<div className="spec-fav-editor">
+      <h3>{current?'Vad vill du byta till?':'Vilket är ditt specialsimsätt?'}</h3>
+      <p>Du behåller alla Gainz, nivåer och personliga rekord. Valet gäller framåt och kostar ingen energi.</p>
+      <div className="spec-fav-choices" role="group" aria-label="Välj ny specialitet">
+        {favoriteStrokes.map(id=><button type="button" key={id} disabled={busy||id===current}
+          aria-pressed={id===(picked||current)} onClick={()=>pick(id)}>
+          <Icon stroke={id}/><strong>{strokeName(id)}</strong>
+          <small>{id===current?'★ Nuvarande':id==='medley'?'Alla fyra':'Nivå '+strokeLevel(totalStroke(center.special,id))}</small>
+        </button>)}
+      </div>
+      <div className="spec-fav-confirm">
+        <p aria-live="polite">{picked&&bonus>0?benefit(picked)+(picked==='medley'?'':' i '+strokeName(picked).toLowerCase())+'. ':''}
+          {current&&status.left===1?'Nästa byte blir möjligt måndag '+reset+'.':bonus>0&&!picked?'Medley delar bonusen lika mellan alla fyra simsätten.':''}</p>
+        <button type="button" className="sc-primary" disabled={busy||!picked||picked===current} onClick={()=>commit(picked)}>
+          {busy?'Sparar…':picked?(current?'Byt till ':'Välj ')+strokeName(picked).toLowerCase():'Bekräfta val'}</button>
+      </div>
+    </div>}
+  </section>
+}
+
+export default function SpecialTraining({homeLabel='Simhallen',player,progress,session,guard,initialStroke,initialPool,changeFavorite,demoRecords,demoKey,save,back,trial,Icon}){
   const [stroke,choose]=useState(preview(initialStroke||player.model.favoriteStroke))
   const [selected,select]=useState(null)
   const [center,show]=useState(null)
+  const [changing,edit]=useState(!!changeFavorite)
+  const editing=changing&&!!center&&(!center.favoriteStroke||center.favoriteStatus.left>0)
   const [round,play]=useState(null)
   const [receipt,tell]=useState('')
   const [busy,wait]=useState(false)
@@ -168,9 +208,19 @@ export default function SpecialTraining({homeLabel='Simhallen',player,progress,s
   useNewEnergyDay(progress.day,busy||!!round||!!error,()=>request({action:'center'}))
   const recommended=weakest(center?.special,stroke)
   const part=selected||recommended
-  const price=session.rules[part]
+  const rules=center?.specialPrices||session.rules
+  const price=rules[part]
+  const extra=center&&strokeBonus(center,stroke,price.gainz,favoriteRate(center.favoriteStroke,stroke,rules))
   const [name,guide]=cue(stroke,part)
   const total=totalStroke(center?.special,stroke)
+  async function commit(id){
+    const data=await request({action:'special-change',stroke:id,avatarRevision:player.revision})
+    if(!data)return
+    edit(false)
+    if(strokes.includes(id))choose(id)
+    select(null)
+    tell('★ '+strokeName(id)+' är ditt nya specialsimsätt. Alla tidigare framsteg finns kvar.')
+  }
   async function begin(paid){
     if(!paid){tell('');play({stroke,part});return}
     const data=await request({action:'special-start',part,stroke,price})
@@ -180,9 +230,11 @@ export default function SpecialTraining({homeLabel='Simhallen',player,progress,s
     const data=round.roundId&&await request({action:'special-end',roundId:round.roundId,moves})
     if(round.roundId&&!data)return
     const points=data?.result.gainz||0
+    const bonus=data?.result.strokeBonus||0
     const level=strokeLevel(total)
     tell((hits===3?'Perfekt! ':'')+hits+' av 3 träffar i '+name.toLowerCase()+
-      (points?' · +'+points+' Gainz · +'+amount(points)+' XP'+(strokeLevel(total+points)>level?' · Ny nivå!':''):' · Fri övning'))
+      (points?' · +'+points+' Gainz · +'+amount(points)+' XP'+(bonus?' · ★ +'+bonus+' extra i '+strokeName(stroke).toLowerCase():'')+
+        (strokeLevel(total+points+bonus)>level?' · Ny nivå!':''):' · Fri övning'))
     select(null);play(null)
   }
   return <section className="spec" ref={root} aria-label="Specialträning">
@@ -195,17 +247,19 @@ export default function SpecialTraining({homeLabel='Simhallen',player,progress,s
     </div>
     {error&&<p role="alert">{error} {!round&&<button type="button" disabled={busy} onClick={()=>request({action:'center'})}>Hämta igen</button>}</p>}
     {round?<Drill {...{round,busy,finish}} cancel={()=>play(null)}/>:!center?!error&&<p role="status">Hämtar dina simsätt…</p>:<>
+      <FavoriteControl {...{center,editing,edit,busy,commit,Icon}}/>
+      {receipt&&!editing&&<div className="spec-receipt" role="status">{receipt}</div>}
+      {!editing&&<>
       <div className="spec-nav" role="group" aria-label="Välj simsätt">
         {strokes.map(id=>{
           const gainz=totalStroke(center.special,id)
           return <button type="button" key={id} disabled={busy} aria-pressed={id===stroke} onClick={()=>{choose(id);select(null);tell('')}}>
-            <Icon stroke={id}/><strong>{strokeName(id)} {player.model.favoriteStroke===id&&<em>★</em>}</strong>
+            <Icon stroke={id}/><strong>{strokeName(id)} {center.favoriteStroke===id&&<em>★</em>}</strong>
             <small>Nivå {strokeLevel(gainz)}</small><progress max="100" value={gainz%100}/>
           </button>
         })}
       </div>
       <CoachPlan key={stroke} stroke={stroke} busy={busy} center={center} send={request} label={part=>cue(stroke,part)[0]}/>
-      {receipt&&<div className="spec-receipt" role="status">{receipt}</div>}
       <div className="spec-layout">
         <section className="spec-card">
           <div className="spec-between"><h3>{strokeName(stroke)}</h3><span>{100-total%100} Gainz till nivå {strokeLevel(total)+1}</span></div>
@@ -218,7 +272,8 @@ export default function SpecialTraining({homeLabel='Simhallen',player,progress,s
           <div className="spec-tip">
             <small>{part===recommended?'Förslag · Minst tränat':'Valt moment'} · {specialties[part].label}</small>
             <h3>{name}</h3><p>{guide}</p>
-            <div className="spec-between"><b>+{price.gainz} Gainz · +{amount(price.gainz)} XP</b><span>3 tryck</span></div>
+            <div className="spec-between"><b>+{price.gainz+extra} Gainz i {strokeName(stroke).toLowerCase()} · +{amount(price.gainz)} XP</b>
+              <span>{extra?'★ '+extra+' i bonus':'3 tryck'}</span></div>
             <button type="button" className="sc-primary" disabled={busy||center.energy<price.energy} onClick={()=>begin(true)}>
               {center.energy<price.energy?'Saknar '+(price.energy-center.energy)+' energi':'Träna · '+price.energy+' energi →'}</button>
             <button type="button" disabled={busy} onClick={()=>begin(false)}>Öva gratis utan Gainz</button>
@@ -229,10 +284,12 @@ export default function SpecialTraining({homeLabel='Simhallen',player,progress,s
           {pbError&&<p role="alert">Kunde inte läsa ditt PB. Försök igen från simhallen.</p>}
           <aside className="spec-card"><h3>Så utvecklas du</h3>
             <p>Varje 100 Gainz höjer nivån i ditt simsätt. Staplarna visar hur mycket du har tränat varje moment. Effekten på loppet växer snabbast i början.</p>
+            {rules.favorite.bonus>0&&<p>Bonusen räknas bara i simsättet. Delar av en poäng sparas till nästa pass i samma simsätt. XP och energikostnad är oförändrade.</p>}
             <p>Du får hela belöningen när du gör klart passet, även om du missar. Fri övning kostar ingenting.</p>
           </aside>
         </div>
       </div>
+      </>}
     </>}
   </section>
 }

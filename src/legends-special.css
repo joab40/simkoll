@@ -9,6 +9,29 @@
 .spec-bank,.spec-receipt,.spec-gap,.spec-goal {color:#81ffdd;background:#053d48;border:1px solid #248f94;padding:9px 14px;border-radius:12px}
 .spec-bank {font-size:clamp(15px,2cqw,20px)}
 .spec-hero>div {min-width:0;overflow-wrap:anywhere}
+.spec-fav {border:1px solid #54849d;border-radius:18px;padding:clamp(12px,1.8cqw,20px);background:linear-gradient(112deg,#183658fa,#071f3cfb 57%,#093951fa);box-shadow:0 6px 20px #0002}
+.spec-fav-head,.spec-fav-confirm {display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.spec-fav-head>div {display:flex;align-items:center;flex-wrap:wrap;gap:4px 14px;flex:1 1 270px}
+.spec-fav-head strong {font-size:clamp(18px,2.1cqw,23px);color:#ffe28b}
+.spec-fav-head i {color:#ffd34c;font-style:normal;text-shadow:0 0 15px #fbb32977}
+.spec-fav-head b {color:#8fffe7;font-size:14px}
+.spec-fav-head small {flex-basis:100%;font-size:14px;color:#c0dbf1}
+.spec-fav-editor {display:grid;gap:12px;border-top:1px solid #426583;margin-top:16px;padding-top:16px}
+.spec-fav-editor h3 {font-size:clamp(20px,2.5cqw,26px);letter-spacing:-.03em}
+.spec-fav-editor p {color:#d2e7fa;font-size:15px;line-height:1.45}
+.spec-fav-choices {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:9px}
+.sc-game .spec-fav-choices button:not(.sl-race-button) {min-height:108px;padding:10px 4px;display:grid;justify-items:center;gap:4px;font-size:clamp(14px,1.7cqw,18px)}
+.sc-game .spec-fav-choices button:disabled:not(.sl-race-button) {opacity:1;color:#ffdf80;background:#232f41;border-color:#967d47}
+.sc-game .spec-fav-choices .sc-stroke-icon {width:48px;height:34px}
+.spec-fav-choices small {font-size:12px;font-weight:600}
+.spec-fav-confirm p {flex:1 1 290px}
+.spec .spec-fav-confirm .sc-primary {width:auto;min-width:210px}
+@container (max-width:620px) {
+  .spec-fav-choices {grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  .sc-game .spec-fav-choices button:not(.sl-race-button) {min-height:86px;padding:6px}
+  .spec-fav-choices button:last-child {grid-column:1/-1}
+  .spec .spec-fav-confirm .sc-primary,.spec-fav-head>button {width:100%;min-width:0}
+}
 .spec-nav {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
 .sc-game .spec-nav button:not(.sl-race-button) {display:grid;justify-items:center;grid-template-columns:1fr;gap:3px;padding:13px 10px;background:linear-gradient(145deg,#0d375f,#081d37);border-radius:16px}
 .sc-game .spec-nav .sc-stroke-icon:not(.ar-guides svg) {width:42px;height:32px}

@@ -1,5 +1,6 @@
 import React, { useContext, useEffect, useRef, useState } from 'react'
 import { gymConfig } from '../shared/legends-gym.js'
+import { specialRules } from '../shared/legends-special.js'
 import { techniqueDefaults } from '../shared/legends-technique.js'
 import { StudioContext } from './legends-studio-context.js'
 import { sendLegends } from './swim-legends.jsx'
@@ -15,7 +16,7 @@ export function useStudioEditor(kind,original){
   // fields while the draft is loading, including the offline preview.
   const [initial]=useState(()=>{
     const saved=studio?.[kind]?.value||original
-    return kind==='gym'?gymConfig(saved):kind==='technique'?techniqueDefaults(saved):saved
+    return kind==='gym'?gymConfig(saved):kind==='special'?specialRules(saved):kind==='technique'?techniqueDefaults(saved):saved
   })
   const [changes,setChanges]=useState({past:[],value:initial,future:[]})
   const [busy,setBusy]=useState(true)
@@ -52,7 +53,7 @@ export function useStudioEditor(kind,original){
     if(action==='studio-publish'&&!window.confirm(kind==='gym'?
       'Publicera gymregler för hela klubben? Befintliga PB och Gainz sparas. Pågående omgångar behåller sina regler.':kind==='levels'?
       'Publicera nivåer, klasser och fart för hela klubben? Sparad XP och tidigare lopp behålls. Varje nivå ger bonus en gång.':kind==='special'?
-      'Publicera energi och Gainz för hela klubben? Påbörjade pass behåller sitt pris.':kind==='records'?
+      'Publicera träningspriser, bonus och byten av specialsimsätt för hela klubben? Påbörjade pass behåller sina regler.':kind==='records'?
       'Publicera rekordlistan för klubben? Kontrollera rekordhållare och tider. Simmarna får den nya versionen när de öppnar spelet igen.':kind==='energy'?
       'Publicera energibonusarna för klubben? Redan utdelad energi behålls.':kind==='goals'?
       'Publicera målbonusarna för klubben? De gäller ny återkoppling från och med nu.':kind==='tour'?

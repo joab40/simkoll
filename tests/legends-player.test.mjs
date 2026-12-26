@@ -960,7 +960,7 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
     assert.equal((await manage(a,reset)).code,200)
   })
 
-  await t.test('A swimmer can choose a specialty once and keep it through legacy saves',async t=>{
+  await t.test('A swimmer keeps their specialty through legacy saves and can only switch through special training',async t=>{
     currentGameId=undefined
     const model={...initial,...presets[4],raceClass:'Herr',favoriteStroke:'butterfly',hair:7,beard:1,hands:0,arms:1,thighs:3,belly:4}
     const saved=(await call({...create,model})).data.player
@@ -990,6 +990,35 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
     assert.equal(refreshed.gainz.fifteen,25)
     assert.equal(refreshed.energy,16)
     assert.deepEqual((await call()).data.player,{...player,gainz:{fifteen:25}})
+
+    await t.test('the specialty and allowance are saved atomically, alongside the existing training and avatar',async t=>{
+      const before=structuredClone(rows.get(a))
+      t.after(()=>rows.set(a,before))
+      const change={action:'special-change',stroke:'backstroke',revision:refreshed.revision,avatarRevision:player.revision}
+      assert.equal((await call({...change,avatarRevision:player.revision-1})).code,409)
+      assert.equal((await call({...change,revision:0})).code,409)
+      assert.equal((await call({...change,stroke:'invalid'})).code,400)
+      assert.equal((await call(change,b)).code,403)
+      const {code,data}=await call({...change,model:initial,energy:9999,changes:5})
+      assert.equal(code,200)
+      assert.deepEqual(data.outfit,{model:{...player.model,favoriteStroke:'backstroke'},revision:player.revision+1})
+      assert.equal(data.center.favoriteStatus.left,0)
+      assert.equal(data.center.energy,refreshed.energy)
+      assert.deepEqual(data.center.gainz,refreshed.gainz)
+      assert.deepEqual(data.center.bests,refreshed.bests)
+      assert.equal((await call()).data.player.model.favoriteStroke,'backstroke')
+      assert.equal((await call(change)).code,409)
+      assert.equal((await call({...change,stroke:'medley',revision:data.center.revision,avatarRevision:data.outfit.revision})).code,409)
+      const open=await call({action:'special-start',part:'start',stroke:'backstroke',price:{energy:5,gainz:5,rate:99},revision:data.center.revision})
+      rows.get(a).training_state.specialRound.start-=10000
+      const done=await call({action:'special-end',roundId:open.data.roundId,moves:[600,600,600],revision:open.data.center.revision})
+      assert.equal(done.data.center.special.backstroke.start,6)
+      assert.equal(done.data.result.strokeBonus,1)
+      assert.equal(done.data.center.energy,refreshed.energy-5)
+      const cardAfter=(await card()).data.card
+      assert.equal(cardAfter.strokeGainz.backstroke,6)
+      assert.equal(cardAfter.strokeBonusPercent,20)
+    })
 
     await t.test('Private training history includes solo finishes after the first milestone, without awarding currency',async()=>{
       const open={action:'practice-open'}

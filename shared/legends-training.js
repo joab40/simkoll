@@ -1,9 +1,10 @@
 import { raceCredit,recordGainz } from './legends-history.js'
-import { specialAction,trainStroke } from './legends-special.js'
+import { specialAction,specialRules,strokeReceipt,trainStroke } from './legends-special.js'
+import { planningMonday,planningAddDays } from './weekly-planning.js'
 import { recordDrill, separateStartClocks } from './legends-practice.js'
 import { stations, stationFor, tiers, product, priced, availability, settleShop } from './legends-shop.js'
 import { isDrill, drills, academyResult, validDrill } from './legends-academy.js'
-import { shopCapPrints } from './legends-player.js'
+import { favoriteStrokes,shopCapPrints } from './legends-player.js'
 import { simulateTraining } from './legends-coach-plan.js'
 import { gymDay,strengthClass,strengthProgress,strengthen,gymTotal } from './legends-strength.js'
 import { defaultGym, gymRules, gymWindow, recordGym } from './legends-gym.js'
@@ -121,17 +122,22 @@ export function sprintTraining({state,week,points,revision},attempt,now){
   const charge=elapsed>=1400&&elapsed<7200000&&view.energy>=round.price.energy
   const next=charge?trainStroke(state,view,round.price,round.stroke,'start'):{...state}
   delete next.specialRound
-  const result={id:round.id,part:'start',stroke:round.stroke,...(charge?round.price:{skipped:true})}
+  const result={id:round.id,part:'start',...(charge?strokeReceipt(state,round.stroke,round.price):{stroke:round.stroke,skipped:true})}
   next.specialReceipt=result
   return {next,center:trainingView(next,week,points,revision+1),result}
 }
 
 // Same transitions for the local coach demo and the server. No balances, rewards,
 // identity, points or unlocked items are read from the browser request.
-export function trainingAction({state,week,points,revision,shop,special,gym=defaultGym,raceClass},body,now,newId) {
-  function project(snapshot,rev){
+export function trainingAction({state,week,points,revision,shop,special,gym=defaultGym,raceClass,favoriteStroke},body,now=Date.now(),newId) {
+  const day=gymDay(now),monday=planningMonday(day)
+  const prices=specialRules(special)
+  function project(snapshot,rev,favorite=favoriteStroke){
     const center=trainingView(snapshot,week,points,rev,shop)
-    return {...center,gymDay:gymDay(now),gymProfile:strengthClass(raceClass),gym,...(special&&{specialPrices:special})}
+    const used=snapshot.favoriteChanges?.week===monday?snapshot.favoriteChanges.count:0
+    return {...center,gymDay:day,gymProfile:strengthClass(raceClass),gym,specialPrices:prices,
+      favoriteStroke:favorite,strokeRemainders:snapshot.strokeRemainders,
+      favoriteStatus:{used,left:Math.max(0,prices.favorite.changes-used),reset:planningAddDays(monday,7)}}
   }
   state=separateStartClocks(settleShop(state,revision))
   const view=project(state,revision)
@@ -149,6 +155,12 @@ export function trainingAction({state,week,points,revision,shop,special,gym=defa
   const creditedRound = body.action==='round-end' && state.round?.id===body.roundId &&
     Number.isInteger(body.revision) && body.revision===state.round?.beforeGrant
   check(body.revision===revision || creditedRound,'Spelet har uppdaterats. Hämta dina framsteg igen.',409)
+  if(body.action==='special-change'){
+    check(favoriteStrokes.includes(body.stroke)&&body.stroke!==favoriteStroke,'Välj ett nytt specialsimsätt.')
+    check(!favoriteStroke||view.favoriteStatus.left>0,prices.favorite.changes?'Du har använt veckans byten.':'Din tränare har stängt av egna byten.',409)
+    const next={...state,favoriteChanges:{week:monday,count:view.favoriteStatus.used+Number(!!favoriteStroke)}}
+    return {next,center:project(next,revision+1,body.stroke)}
+  }
   if(body.action==='coach-train'){
     const {next,plan}=simulateTraining(state,view,body)
     return {next,center:project(next,revision+1),plan}

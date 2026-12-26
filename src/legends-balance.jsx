@@ -3,7 +3,7 @@ import React, { useId, useMemo, useRef, useState } from 'react'
 import { families, tiers } from '../shared/legends-shop.js'
 import LevelLab from './legends-level-lab.jsx'
 import { StudioContext,usePublished,useLevelRules } from './legends-studio-context.js'
-import { defaultSpecial,specialError,specialties,strokeLevel } from '../shared/legends-special.js'
+import { defaultSpecial,specialError,specialties,specialtyPercent,strokeBonus,strokeLevel } from '../shared/legends-special.js'
 import { gameXp } from './legends-graphics/development.js'
 import { StudioBar,useStudioEditor } from './legends-studio-editor.jsx'
 import GearArt from './legends-shop-art.jsx'
@@ -272,13 +272,26 @@ function SpecialBalance(){
   const {value,live,change,busy}=editor
   const [counts,set]=useState({start:1,under:1,kick:1,timing:1,turn:1,trial:1,relay:1})
   const sum=(rules,key)=>Object.entries(counts).reduce((total,[id,n])=>total+n*rules[id][key],0)
-  const gainz=sum(value,'gainz')
+  const [focus,chooseFocus]=useState('favorite')
+  const extra=(rules,weeks=1)=>strokeBonus({},'freestyle',sum(rules,'gainz')*weeks,
+    focus==='other'?0:specialtyPercent(focus,rules.favorite.bonus))
+  const gainz=sum(value,'gainz')*4+extra(value,4)
   function edit(id,key,n){
     change({...value,[id]:{...value[id],[key]:n}},id+key)
   }
   return <section aria-label="Specialträning i Balansstudion">
     <StudioBar editor={editor} problem={specialError(value)}/>
     <div className="bal-special">
+      <div className="bal-stack">
+      <div className="bal-panel">
+        <div className="bal-head"><h3>Specialsimsätt</h3><span>★ +{fmt(value.favorite.bonus)} %</span></div>
+        <fieldset className="bal-fields bal-favorite" disabled={busy}>
+          <Numeric label="Extra Gainz (%)" max={100} value={value.favorite.bonus} onChange={n=>edit('favorite','bonus',n)}/>
+          <Numeric label="Egna byten per vecka" max={7} value={value.favorite.changes} onChange={n=>edit('favorite','changes',n)}/>
+        </fieldset>
+        <p>Bonusen höjer simsättets mätare. XP och energi är oförändrade. Medley ger +{fmt(specialtyPercent('medley',value.favorite.bonus))} % i varje simsätt.</p>
+        <p>{value.favorite.changes?'Nya byten varje måndag kl. 00 svensk tid. Välj 0 för att stänga av egna byten.':'Bara tränare kan ändra en sparad specialitet.'} Simmaren behåller alla framsteg.</p>
+      </div>
       <div className="bal-panel">
         <div className="bal-head"><h3>Pris och belöning</h3><span>Alla fyra simsätt</span></div>
         <p>Välj 1–25 energi och Gainz per pass. Antal pass per vecka gäller bara räkneexemplet.</p>
@@ -292,19 +305,29 @@ function SpecialBalance(){
           </div>)}
         </fieldset>
       </div>
+      </div>
       <div className="bal-stack">
         <div className="bal-panel bal-cost" aria-live="polite">
           <div className="bal-head"><h3>En träningsvecka</h3><span>{Object.values(counts).reduce((a,b)=>a+b)} pass</span></div>
+          <label>Räkneexempel
+            <select value={focus} onChange={e=>chooseFocus(e.target.value)}>
+              <option value="favorite">Träna specialsimsättet</option>
+              <option value="medley">Träna ett simsätt med medley som favorit</option>
+              <option value="other">Träna ett annat simsätt</option>
+            </select>
+          </label>
           <div className="bal-tally"><span/><b>I spelet</b><b>Ditt förslag</b>
             {['energy','gainz','xp'].map(key=><React.Fragment key={key}>
               <span>{metrics[key]}</span>
               {[live,value].map((rules,i)=><strong key={i}>{fmt(key==='xp'?gameXp(sum(rules,'gainz')):sum(rules,key))}</strong>)}
             </React.Fragment>)}
+            <span>Extra i simsättet</span>
+            {[live,value].map((rules,i)=><strong key={i}>+{fmt(extra(rules))}</strong>)}
           </div>
           <h3>Efter fyra veckor</h3>
-          <strong>Nivå {strokeLevel(gainz*4)} · {fmt(gainz*4)} Gainz</strong>
-          <progress value={gainz*4%100} max="100"/>
-          <p>Om en ny avatar lägger alla passen på samma simsätt. Varje 100 Gainz höjer simsättet en nivå. Avatarens XP avrundas först när alla poäng räknats ihop.</p>
+          <strong>Nivå {strokeLevel(gainz)} · {fmt(gainz)} Gainz</strong>
+          <progress value={gainz%100} max="100"/>
+          <p>En ny avatar tränar samma simsätt i alla pass. Av dessa Gainz är {fmt(extra(value,4))} bonus. Delar av en poäng sparas mellan passen. Varje 100 Gainz ger en nivå.</p>
         </div>
         <div className="bal-panel"><h3>När dras energin?</h3>
           <p>Spelaren väljer träningspass eller fri övning. Energi dras en gång vid genomfört pass. Testlopp tränar tajming. Startpriset gäller även 25 m. I lagkapp tränas den egna starten.</p>

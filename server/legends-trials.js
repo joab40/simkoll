@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { supabaseRequest } from './supabase.js'
 import { stockholmDate } from './profile-auth.js'
-import { strokes,trainingPrice,trainStroke } from '../shared/legends-special.js'
+import { strokeReceipt,strokes,trainingPrice,trainStroke } from '../shared/legends-special.js'
 import { trainingView } from '../shared/legends-training.js'
 import { trainingContext } from './legends-training.js'
 import { duelOpponents,competitions } from './legends-duels.js'
@@ -10,7 +10,7 @@ import { queueCategoryPush } from './web-push.js'
 import { levelRules } from '../shared/legends-levels.js'
 import { careerProgress,awardCareer } from '../src/legends-graphics/development.js'
 import { defaultTour, planTour, setTourGoal, tourView } from '../shared/legends-tour-season.js'
-import { confirmRace, settleRace } from '../shared/legends-competition.js'
+import { confirmRace, raceRates, settleRace } from '../shared/legends-competition.js'
 import { lookupRecord } from '../src/legends-arena/records.js'
 import { awardStart } from '../shared/legends-tour.js'
 import { beginTrial, combinedMeets, finishTrial } from '../shared/legends-trials.js'
@@ -69,10 +69,13 @@ export async function legendsTrials(profileId,group,body,gameFilter,studio,invit
       invitedRace?challengeOpponent(player,group,invited,body):duel?duelOpponents(player,group,invited,body):null])
     const progress=careerProgress(development.now,{levels:levelRules(studio?.levels?.value)})
     const active=beginTrial(body,player.model,progress,{tests:state.tests,km,ledger:state.ledger,plans:state.plans,tourLog:body.meetId?tour().log:undefined,tour:{today,config}},randomUUID(),Date.now())
-    if(active.tour)confirmRace(active,body.tourEnergy,development.balances?.energy,lookupRecord,studio?.records?.value)
+    if(active.tour){
+      confirmRace(active,body.tourEnergy,development.balances?.energy,lookupRecord,studio?.records?.value)
+      active.rates=raceRates(player.model.favoriteStroke,studio?.special?.value)
+    }
     if(body.price){
       check(!active.tour&&strokes.includes(active.event.stroke),'Välj ett individuellt simsätt för specialträning.',400)
-      active.price=trainingPrice(studio?.special?.value,'trial',body.price,development.balances?.energy)
+      active.price=trainingPrice(studio?.special?.value,'trial',body.price,development.balances?.energy,player.model.favoriteStroke,active.event.stroke)
     }
     if(techniqueRevision)active.techniqueRevision=techniqueRevision
     if(invitedRace)active.challengeId=body.challengeId
@@ -96,10 +99,10 @@ export async function legendsTrials(profileId,group,body,gameFilter,studio,invit
       let trained
       if(entry){
         const {award}=result
-        trained=entry.terms.fee?settleRace(stored,view,award,pool):awardStart(stored,award,result.date)
+        trained=entry.terms.fee?settleRace(stored,view,award,pool,state.active.rates,result):awardStart(stored,award,result.date)
       }else if(view.energy>=price.energy&&result.moves.some(n=>n!==null)){
         trained=trainStroke(stored,view,price,event.stroke,'trial')
-        result.training={...price,stroke:event.stroke}
+        result.training=strokeReceipt(stored,event.stroke,price)
       }else result.training={skipped:true}
       if(trained){
         if(trained!==stored){

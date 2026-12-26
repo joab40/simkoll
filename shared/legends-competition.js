@@ -1,6 +1,6 @@
 import { planningMonday } from './weekly-planning.js'
 import { recordGainz } from './legends-history.js'
-import { recordClass } from './legends-special.js'
+import { addStroke,favoriteRate,recordClass,strokes } from './legends-special.js'
 
 export const distancesByBand={sprint:'50–100 m',middle:'200–400 m',long:'800–1 500 m'}
 export const raceBand=meters=>meters<=100?'sprint':meters<=400?'middle':'long'
@@ -102,7 +102,13 @@ export function raceGains({distance,gainz},pool){
   return Object.fromEntries(parts.filter(p=>p.n).map(p=>[p.key,p.n]))
 }
 
-export function settleRace(state,view,award,pool){
+// Capture the same offer for a played or simulated race, even if the club
+// publishes new rules while a swimmer is in the water.
+export function raceRates(favorite,config){
+  return Object.fromEntries(strokes.map(id=>[id,favoriteRate(favorite,id,config)]))
+}
+
+export function settleRace(state,view,award,pool,rates,receipt){
   if(!award.energy)return state
   const {energy,coins,stroke,xp,gainz,played}=award
   if(view.energy<energy)throw Object.assign(new Error('Energin har ändrats. Hämta saldot och prova igen.'),{status:409})
@@ -117,16 +123,16 @@ export function settleRace(state,view,award,pool){
     raceCredit:{xp:(old?.xp||0)+xp,gainz:(old?.gainz||0)+gainz,weeks}}
   const styles=stroke==='medley'?['butterfly','backstroke','breaststroke','freestyle']:[stroke]
   const skills={fifteen:'kick',glide:'under',launch:'start',turn:'turn',distance:'timing'}
-  let cursor=0
+  let cursor=0,bonus=0
   for(const [mode,n] of Object.entries(raceGains(award,pool))){
     next.history=recordGainz({...next,week},mode,n)
     next.gainz[mode]=(next.gainz[mode]||0)+n
     const part=skills[mode]
     for(let i=0;i<n;i++){
       const id=mode==='launch'?styles[0]:styles[cursor++%styles.length]
-      const prev=next.special[id]
-      next.special[id]={...prev,[part]:(prev?.[part]||0)+1}
+      bonus+=addStroke(next,id,part,1,rates?.[id])
     }
   }
+  if(bonus&&receipt)receipt.strokeBonus=bonus
   return next
 }

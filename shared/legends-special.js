@@ -18,24 +18,61 @@ export const specialties={
   relay:{label:'Lagkapp med övningslag',mode:'launch',energy:5},
 }
 export const parts=['start','under','kick','timing','turn']
-export const defaultSpecial=Object.fromEntries(Object.entries(specialties).map(([k,v])=>[k,{energy:v.energy,gainz:k==='relay'?10:v.energy}]))
+export const defaultSpecial={
+  ...Object.fromEntries(Object.entries(specialties).map(([k,v])=>[k,{energy:v.energy,gainz:k==='relay'?10:v.energy}])),
+  favorite:{bonus:20,changes:1},
+}
 const object=x=>x&&typeof x==='object'&&!Array.isArray(x)
 export function specialError(config){
-  if(!object(config)||Object.keys(config).length!==Object.keys(specialties).length)return 'Kontrollera träningsreglerna.'
+  if(!object(config)||Object.keys(config).some(k=>!Object.hasOwn(defaultSpecial,k)))return 'Kontrollera träningsreglerna.'
+  // Published price lists from before self-service changes have no favorite key.
+  if(Object.hasOwn(config,'favorite')){
+    const f=config.favorite
+    if(!object(f)||Object.keys(f).length!==2||!Number.isInteger(f.bonus)||f.bonus<0||f.bonus>100||
+      !Number.isInteger(f.changes)||f.changes<0||f.changes>7)return 'Välj 0–100 % bonus och 0–7 byten per vecka.'
+  }
   for(const [id,{label}] of Object.entries(specialties)){
     const row=config[id]
     if(!object(row)||Object.keys(row).length!==2||![row.energy,row.gainz].every(n=>Number.isInteger(n)&&n>=1&&n<=25))
       return label+' behöver 1–25 energi och Gainz.'
   }
 }
-export function specialRules(config){return specialError(config)?defaultSpecial:config}
+export function specialRules(config){
+  if(specialError(config))return defaultSpecial
+  return config.favorite?config:{...config,favorite:defaultSpecial.favorite}
+}
+
+// Keep fractions per stroke in 1/400 Gainz. A medley specialist shares the
+// percentage equally across the four strokes, including at odd studio rates.
+export const specialtyPercent=(favorite,bonus)=>favorite==='medley'?bonus/4:favorite?bonus:0
+export function favoriteRate(favorite,stroke,config){
+  if(!strokes.includes(stroke)||(favorite!==stroke&&favorite!=='medley'))return 0
+  return specialtyPercent(favorite,specialRules(config).favorite.bonus)
+}
+const bonusUnits=(state,stroke,gainz,rate)=>(state.strokeRemainders?.[stroke]||0)+gainz*rate*4
+export const strokeBonus=(state,stroke,gainz,rate=0)=>Math.floor(bonusUnits(state,stroke,gainz,rate)/400)
+
+// Only write to the new snapshot. Never change base exercise Gainz or XP.
+export function addStroke(next,stroke,part,gainz,rate=0){
+  const units=bonusUnits(next,stroke,gainz,rate)
+  const bonus=Math.floor(units/400)
+  const previous=next.special?.[stroke]||{}
+  next.special={...next.special,[stroke]:{...previous,[part]:(previous[part]||0)+gainz+bonus}}
+  if(rate)next.strokeRemainders={...next.strokeRemainders,[stroke]:units%400}
+  return bonus
+}
+export function strokeReceipt(state,stroke,price){
+  const bonus=strokeBonus(state,stroke,price.gainz,price.rate)
+  return {stroke,...price,...(bonus&&{strokeBonus:bonus})}
+}
 function check(ok,message,status=400){if(!ok)throw Object.assign(new Error(message),{status})}
-export function trainingPrice(config,kind,consent,available){
+export function trainingPrice(config,kind,consent,available,favorite,stroke){
   if(!consent)return null
   const p=specialRules(config)[kind]
-  check(p&&consent.energy===p.energy&&consent.gainz===p.gainz,'Träningspriset har ändrats. Öppna spelet igen.',409)
+  check(Object.hasOwn(specialties,kind)&&consent.energy===p.energy&&consent.gainz===p.gainz,'Träningspriset har ändrats. Öppna spelet igen.',409)
   check(available>=p.energy,'Du behöver mer energi. Välj fri övning eller hämta ditt saldo igen.',409)
-  return {...p}
+  const rate=favoriteRate(favorite,stroke,config)
+  return {...p,...(rate&&{rate})}
 }
 export const totalStroke=(special,stroke)=>parts.reduce((sum,id)=>sum+(special?.[stroke]?.[id]||0),0)
 export const strokeTotals=special=>Object.fromEntries(strokes.map(id=>[id,totalStroke(special,id)]))
@@ -54,18 +91,17 @@ export function weakest(special,stroke){
   return parts.reduce((pick,id)=>(special?.[stroke]?.[id]||0)<(special?.[stroke]?.[pick]||0)?id:pick)
 }
 
-// The exercise ledger owns XP. The stroke ledger only describes where the
-// same Gainz were earned. A relay rewards the swimmer's own leg once.
+// The exercise ledger owns XP. A relay rewards the swimmer's own leg once.
 export function trainStroke(state,view,price,stroke,kind){
   const {energy,gainz}=price
   check(view.energy>=energy,'Energin räcker inte längre.',409)
   const part=kind==='trial'?'timing':kind==='relay'?'start':kind
   const mode=specialties[kind].mode
-  const previous=state.special?.[stroke]||{}
   const used=Math.min(view.reserve,energy)
-  return {...state,reserve:{shared:view.reserve-used},spent:{shared:Object.values(state.spent||{}).reduce((sum,n)=>sum+n,0)+energy-used},
-    special:{...state.special,[stroke]:{...previous,[part]:(previous[part]||0)+gainz}},
+  const next={...state,reserve:{shared:view.reserve-used},spent:{shared:Object.values(state.spent||{}).reduce((sum,n)=>sum+n,0)+energy-used},
     gainz:{...view.gainz,[mode]:(view.gainz[mode]||0)+gainz},history:recordGainz(state,mode,gainz)}
+  addStroke(next,stroke,part,gainz,price.rate)
+  return next
 }
 
 export function targetFor(stroke,part,i){
@@ -88,7 +124,7 @@ export function specialAction(state,view,body,now,newId,config){
   }
   if(action==='special-start'){
     check(strokes.includes(stroke)&&(parts.includes(part)||part==='relay'),'Välj simsätt och moment.')
-    const price=trainingPrice(config,part,body.price,view.energy)
+    const price=trainingPrice(config,part,body.price,view.energy,view.favoriteStroke,stroke)
     check(price,'Välj ett träningspass.')
     const sprint=part==='start'&&body.sprint===true
     const specialRound={id:newId,part,stroke,price,start:now,...(sprint&&{sprint})}
@@ -108,6 +144,6 @@ export function specialAction(state,view,body,now,newId,config){
     const {period,center}=targetFor(round.stroke,round.part,i)
     return Math.abs(ms/period-center)<=.105
   }).length
-  const result={id:round.id,...round.price,part:round.part,stroke:round.stroke,hits}
+  const result={id:round.id,...strokeReceipt(state,round.stroke,round.price),part:round.part,hits}
   return {next:{...next,specialReceipt:result},result}
 }

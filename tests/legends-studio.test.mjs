@@ -181,9 +181,10 @@ test('only assigned coaches draft, publication requires a lead, conflicts preser
   await assert.rejects(call('head_coach',{...levels,value:{...levels.value,steps:levels.value.steps.toReversed()}}),{status:400})
   assert.deepEqual((await call('coach',{...levels,action:'studio-save'})).live,defaultLevels)
   assert.deepEqual((await call('head_coach',{...levels,revision:1})).live,levels.value)
-  const special={action:'studio-publish',kind:'special',value:{...defaultSpecial,trial:{energy:9,gainz:7}},revision:0}
+  const special={action:'studio-publish',kind:'special',value:{...defaultSpecial,favorite:{bonus:35,changes:2},trial:{energy:9,gainz:7}},revision:0}
   await assert.rejects(call('coach',special),{status:403})
   await assert.rejects(call('head_coach',{...special,value:{...special.value,start:{energy:0,gainz:8}}}),{status:400})
+  await assert.rejects(call('head_coach',{...special,value:{...special.value,favorite:{bonus:10,changes:-1}}}),{status:400})
   assert.deepEqual((await call('coach',{...special,action:'studio-save'})).live,defaultSpecial)
   assert.deepEqual((await call('head_coach',{...special,revision:1})).live,special.value)
   const energy={action:'studio-publish',kind:'energy',value:{...defaultEnergyRules,daily:7,quiz:0},revision:0}

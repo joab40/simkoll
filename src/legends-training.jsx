@@ -22,11 +22,11 @@ import { useLevelRules,usePublished } from './legends-studio-context.js'
 import { GymStage, StrengthProfile, GymCards, GymLoad, GymResult, startLoad } from './legends-gym.jsx'
 import { gymConfig, gymLoad, gymMetric, gymModes, gymWindow, liftMode } from '../shared/legends-gym.js'
 
-function DemoCenter(key,shop,rules,memory,levels,gym,special,raceClass) {
+function DemoCenter(key,shop,rules,memory,levels,gym,special,raceClass,favoriteStroke) {
   const week=demoWeek
   return body=>{
     const {state,revision}=body.action==='center'?openDemoTraining(key,memory,rules,levels):demoTraining(key,memory)
-    const {next,...response}=trainingAction({state,revision,week,shop,gym,special,raceClass,points:demoPoints},body,Date.now(),String(revision+1))
+    const {next,...response}=trainingAction({state,revision,week,shop,gym,special,raceClass,favoriteStroke,points:demoPoints},body,Date.now(),String(revision+1))
     if(next){
       const credited=demoLevels(next,levels,revision)
       if(credited!==next)Object.assign(response.center,trainingView(credited,week,demoPoints,revision+1,shop))
@@ -236,7 +236,7 @@ export default function TrainingCenter({homeLabel='Simhallen',initialGym=false,d
   const levels=useLevelRules()
   const publishedGym=gymConfig(usePublished('gym')?.value)
   const publishedSpecial=usePublished('special')?.value
-  const [demo]=useState(()=>save?null:DemoCenter(demoKey&&demoKey+'-training',publishedShop,energyRules,demoMemory,levels,publishedGym,publishedSpecial,playerCategory(player.model)))
+  const [demo]=useState(()=>save?null:DemoCenter(demoKey&&demoKey+'-training',publishedShop,energyRules,demoMemory,levels,publishedGym,publishedSpecial,playerCategory(player.model),player.model.favoriteStroke))
   const [center,setCenter]=useState(null), [limit,setLimit]=useState(initialAcademy||initialDrill?0:100)
   const [academy,setAcademy]=useState(initialAcademy)
   const [area,setArea]=useState(null), [mode,setMode]=useState(initialDrill||(initialAcademy?'launch':null))

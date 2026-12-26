@@ -1,6 +1,6 @@
 import { gymModes,defaultGym } from './legends-gym.js'
 import { strengthen,strengthProgress } from './legends-strength.js'
-import { parts,strokes,specialRules,specialties } from './legends-special.js'
+import { addStroke,favoriteRate,parts,strokeBonus,strokes,specialRules,specialties } from './legends-special.js'
 import { recordGainz } from './legends-history.js'
 
 export const focuses={mixed:'Blandat',gym:'Gym',land:'Land',swim:'Simsätt'}
@@ -57,7 +57,12 @@ export function coachPlan(view,{focus,stroke,budget}){
     }
     return row
   })
-  return {lines,energy:budget-left,gainz,quote:JSON.stringify([stroke,focus,budget,lines])}
+  const rate=spent.swim&&favoriteRate(view.favoriteStroke,stroke,prices)
+  const swim=lines.reduce((sum,row)=>sum+(row.part?row.gainz:0),0)
+  const extra=rate?{rate,strokeBonus:strokeBonus(view,stroke,swim,rate)}:null
+  const quote=[stroke,focus,budget,lines]
+  if(extra)quote.push(extra)
+  return {lines,energy:budget-left,gainz,...extra,quote:JSON.stringify(quote)}
 }
 
 // No fake reps, scoring, PB attempts or gear bonuses. Swim skills describe
@@ -77,10 +82,7 @@ export function simulateTraining(state,view,request){
     if(group==='gym'){
       next.strength=strengthen({...view,strength:next.strength},mode,view.gym,{sets,simulated:true}).strength
     }
-    if(part){
-      const skills=next.special?.[stroke]||{}
-      next.special={...next.special,[stroke]:{...skills,[part]:(skills[part]||0)+gainz}}
-    }
+    if(part)addStroke(next,stroke,part,gainz,plan.rate)
   }
   return {next,plan}
 }

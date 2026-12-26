@@ -7,6 +7,7 @@ import { gameDimensions, partScales } from './legends-graphics/proportions.js'
 import { usePublished } from './legends-studio-context.js'
 import { standardTechnique } from '../shared/legends-technique.js'
 import { favoriteStrokes, strokeName } from '../shared/legends-player.js'
+import { favoriteRate } from '../shared/legends-special.js'
 import { sprint25,trialPace } from '../shared/legends-km-engine.js'
 import { defaultEvent, isRelayRecord, legDuration, markerAt, raceRecordKey, relayTarget, relayTime, strokeBonus, strokeForLeg } from './legends-relay.js'
 import './legends-relay.css'
@@ -105,7 +106,7 @@ export default function LegendsRelay({ partners,ability,guard,session,energy=0,a
     setPaid(false)
     setRetry(false)
     if(result)tell(result.skipped?'Fri övning · Ingen energi drogs':
-      '✓ '+strokeName(result.stroke)+' · +'+result.gainz+' Gainz i start · −'+result.energy+' energi')
+      '✓ '+strokeName(result.stroke)+' · +'+(result.gainz+(result.strokeBonus||0))+' Gainz i start · −'+result.energy+' energi')
   }
   const complete=useRef()
   complete.current=async()=>{
@@ -120,6 +121,7 @@ export default function LegendsRelay({ partners,ability,guard,session,energy=0,a
   const favorite = members[0].favoriteStroke
   const [event,setEvent] = useState(() => initialSprint?.stroke ?? defaultEvent(favorite, solo))
   const bonus = strokeBonus(favorite, event, solo)
+  const rate=favoriteRate(favorite,strokeForLeg(event,0),session?.rules)
   const timeFor=(leg,marker)=>sprint25(marker,strokeForLeg(event,leg),members[leg],ability,leg===0?bonus:0)
   const baseline=solo&&ability&&trialPace({stroke:event,distance:50,relay:false},25,members[0],ability)
   const target=ability?members.reduce((sum,_,i)=>sum+timeFor(i,.5),0):0
@@ -248,7 +250,7 @@ export default function LegendsRelay({ partners,ability,guard,session,energy=0,a
       : 'Tryck när markören är mitt i det gröna fältet.'}</p>
     {price&&<label className="spec-price">
       <input type="checkbox" checked={!!train} disabled={pending||playing||saving||energy<price.energy} onChange={e=>setPaid(e.target.checked)}/>
-      <span>{solo?'Träna start':'Träna min sträcka'} · {strokeName(strokeForLeg(event,0))}<small>{price.energy} energi för +{price.gainz} Gainz och +{(price.gainz*.6).toLocaleString('sv-SE')} XP · Saldo {energy}. Omarkerat är gratis.</small></span>
+      <span>{solo?'Träna start':'Träna min sträcka'} · {strokeName(strokeForLeg(event,0))}{rate>0&&' · ★ +'+rate.toLocaleString('sv-SE')+' % i simsättet'}<small>{price.energy} energi för +{price.gainz} Gainz och +{(price.gainz*.6).toLocaleString('sv-SE')} XP · Saldo {energy}. Omarkerat är gratis.</small></span>
     </label>}
     <button type="button" className="sl-race-button" onClick={act} disabled={saving||pending} aria-disabled={swimming}>
       {done ? 'Spela igen ↻' : swimming ? name + ' simmar…' : phase==='ready' ? (solo ? 'Starta övning →' : 'Starta lagkapp →') : (leg ? 'Växla till ' : 'Starta med ') + name}

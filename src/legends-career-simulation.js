@@ -1,6 +1,6 @@
 import { initial,presets,options } from '../shared/legends-player.js'
 import { eventChoices,eventCode,trialPace } from '../shared/legends-km-engine.js'
-import { parts,specialties,specialRules,strokes } from '../shared/legends-special.js'
+import { addStroke,favoriteRate,parts,specialties,specialRules,strokes } from '../shared/legends-special.js'
 import { careerProgress } from './legends-graphics/development.js'
 
 export const openingLab={pool:25,code:'400-freestyle',category:'Herr',weeks:44,budget:100,
@@ -33,12 +33,14 @@ export function simulateCareers(settings,config,levels){
       const {sprint=0,distance=0,technique,gym,land}=multiply(mix,(energy-rounds*price)/100)
       const played={launch:sprint*.4,fifteen:sprint*.6,distance,turn:technique*.4,glide:technique*.6,
         squat:gym*.7,bench:gym*.3,jump:land*.6,core:land*.4}
-      const special=Object.fromEntries(target.map((stroke,j)=>[stroke,Object.fromEntries(parts.map(id=>{
+      const skills={}
+      target.forEach((stroke,j)=>{
         const count=Math.floor(rounds/target.length)+Number(j<rounds%target.length)
-        return [id,count*rules[id].gainz]
-      }))]))
+        const rate=favoriteRate(model.favoriteStroke,stroke,rules)
+        for(const id of parts)addStroke(skills,stroke,id,count*rules[id].gainz,rate)
+      })
       for(const id of parts)played[specialties[id].mode]+=rounds*rules[id].gainz
-      const progress=careerProgress({real,played,special},{levels})
+      const progress=careerProgress({real,played,special:skills.special},{levels})
       const {growth,build}=progress
       const nickname=options.avatar[model.avatar]+' · '+label
       return {season,progress,rounds,lane:i+4,swimmers:[{model,nickname,growth,build}],

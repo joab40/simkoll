@@ -29,6 +29,14 @@ export const legendsTrainingFaq = [
     answer: 'Längre sträckor och en hård öppning gör att du tappar mer fart mot slutet. I testlopp från 100 m kan du välja hur du fördelar krafterna. Jämför dina mellantider. Tröttheten börjar om vid varje ny start och för varje simmare i en lagkapp. Ditt energisaldo påverkar inte farten.',
   },
   {
+    question: 'Hur byter jag specialsimsätt?',
+    answer: 'Tryck på stjärnan vid din avatar eller öppna Specialträning. Välj Byt specialsimsätt, välj ett nytt simsätt och bekräfta. Du behåller dina Gainz, nivåer och PB. Med grundreglerna får du ett byte varje måndag kl. 00 svensk tid. I spelet ser du hur många byten du har kvar.',
+  },
+  {
+    question: 'Vad ger mitt specialsimsätt för bonus?',
+    answer: 'Med grundreglerna får du 20 % extra Gainz i simsättet. Ett pass för 5 Gainz ger då 6 på mätaren, med samma XP och energikostnad. Det gäller även simulerade pass. Medley ger 5 % extra i varje simsätt. Delar av en poäng sparas till nästa pass i samma simsätt. Klubben kan ändra bonusen och antalet byten i Balansstudion.',
+  },
+  {
     question: 'Hur blir jag bättre på 50 m bröstsim?',
     answer: 'Öppna Specialträning, välj bröstsim och sätt ett mål på 50 m i din bassäng. Träna till exempel svaldraget och bensparken. I kortbana har du också en vändning. Varje 100 Gainz höjer nivån i simsättet. Träningen ger störst effekt i början. Prova sedan ett testlopp mot ditt spel-PB.',
   },

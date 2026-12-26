@@ -178,7 +178,7 @@ export async function legendsPlayer(request, profileId, trainingGroup,studio,inv
   }
   const mine = owner + gameFilter + '&select=' + fields
   if (['trial-open','trial-duels','trial-plan','trial-goal','trial-start','trial-finish'].includes(action)) return legendsTrials(profileId,trainingGroup,request.body,gameFilter,studio,invited)
-  if (['development','center','gear','equip','round-start','round-end','coach-train','special-goal','special-start','special-end'].includes(action)) return legendsTraining(profileId,trainingGroup,request.body,gameFilter,studio)
+  if (['development','center','gear','equip','round-start','round-end','coach-train','special-goal','special-start','special-end','special-change'].includes(action)) return legendsTraining(profileId,trainingGroup,request.body,gameFilter,studio)
   const updated_at = new Date().toISOString()
   if (action === 'finish' && (event === 'start' || event === 'relay')) {
     // Separate idempotent milestones, never synced back from the appearance editor.
@@ -208,7 +208,7 @@ export async function legendsPlayer(request, profileId, trainingGroup,studio,inv
   if (!canWearGoals(model,player.goalCount)) fail(locked)
   const stroke = player.model.favoriteStroke
   if (stroke && model.favoriteStroke && model.favoriteStroke !== stroke) {
-    fail('Bara en behörig tränare kan ändra ditt favoritsimsätt.', 403)
+    fail('Byt specialsimsätt under Specialträning.', 403)
   }
   const raceClass=player.model.raceClass
   // Existing classes, including older combinations, keep their history.

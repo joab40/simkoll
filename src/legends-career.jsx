@@ -31,7 +31,7 @@ import { recordSprint } from '../shared/legends-practice.js'
 import { demoLevels, demoPlayerKey, readDemoTraining, demoTraining, storeDemoTraining, demoWeek,demoPoints } from './legends-demo.js'
 import { deferredPanel } from './deferred-panel.jsx'
 
-import { classLabel,figureLabel,specialRules } from '../shared/legends-special.js'
+import { classLabel,figureLabel,specialRules,specialtyPercent } from '../shared/legends-special.js'
 import { swimmerTips } from './legends-tips.js'
 import { EnergyClock,Speech } from './legends-speech.jsx'
 import { useSpecialSession } from './legends-special-session.js'
@@ -172,9 +172,11 @@ function PoolTools({model,change}){
 
 function FavoritePicker({ model, change, locked }) {
   const favorite = model.favoriteStroke
+  const {bonus,changes}=specialRules(usePublished('special')?.value).favorite
   return <>
     <div className="spec-class"><strong>Tävlingsklass <span>{classLabel(playerCategory(model))}{!model.favoriteStroke&&' · Ungdom'}</span></strong></div>
-    <p>{locked?'Ditt favoritsimsätt är sparat. Prata med din tränare om du vill byta.':'Välj din specialitet. När du har sparat kan bara en behörig tränare ändra valet.'}</p>
+    <p>{locked?'Ditt specialsimsätt är sparat. ':'Välj ditt specialsimsätt. '}
+      {changes?'Du kan byta '+(changes===1?'en gång':changes+' gånger')+' i veckan under Specialträning.':'Din tränare kan hjälpa dig att byta.'}</p>
     <div className="sc-strokes" role="group" aria-label="Favoritsimsätt">
       {(locked?[favorite]:favoriteStrokes).map(id => <button type="button" key={id} disabled={!!locked} aria-pressed={favorite === id}
         onClick={() => change({...model, favoriteStroke:id})}>
@@ -188,6 +190,7 @@ function FavoritePicker({ model, change, locked }) {
         <p>{favorite === 'medley'
           ? 'Gäller din sträcka i medleylagkapp. Vid startträning får du −' + relayTime(medleyPracticeBonus) + ' i alla simsätt.'
           : 'På dina 25 meter i favoritgrenen, både i startträning och lagkapp.'}</p>
+        {bonus>0&&<p>{favorite==='medley'?'+'+specialtyPercent(favorite,bonus).toLocaleString('sv-SE')+' % Gainz i varje simsätt.':'+'+bonus+' % Gainz i ditt specialsimsätt.'}</p>}
       </div>
     </div>
   </>
@@ -310,7 +313,8 @@ function HomeMenu({ player, go, edit, progress, headline,duelCount,explore,train
       <small>{classLabel(playerCategory(model))}{progress.now&&' · '+stageNames[progress.now.stage]}</small>
       <div className="sc-specialties">
         <span><SymbolIcon name={symbol} />{style}</span>
-        {model.favoriteStroke ? <span className="sc-favorite"><i aria-hidden="true">★</i>{strokeName(model.favoriteStroke)}</span> :
+        {model.favoriteStroke ? <button type="button" className="sc-favorite" onClick={()=>go('special',{changeFavorite:true})}
+          aria-label={'Specialsimsätt · '+strokeName(model.favoriteStroke)}><i aria-hidden="true">★</i>{strokeName(model.favoriteStroke)} <SymbolIcon name="edit" /></button> :
           <button type="button" className="sc-favorite" onClick={() => edit(false, steps.length - 1)}>
             Välj favoritsimsätt <SymbolIcon name="edit" />
           </button>}
@@ -357,7 +361,7 @@ function HomeMenu({ player, go, edit, progress, headline,duelCount,explore,train
         </button>
       </div>
       <button type="button" className="lp-open sc-club-link spec-shortcut" onClick={()=>go('special')}>
-        <SymbolIcon name="target"/><span>Specialträning<small>Mina fyra simsätt och tidsmål</small></span><b>→</b>
+        <SymbolIcon name="target"/><span>Specialträning<small>Mina simsätt, min specialitet och mina tidsmål</small></span><b>→</b>
       </button>
       <button type="button" className="tc-enter sa-enter" onClick={()=>go('academy')}>
         <SymbolIcon name="target"/> Startakademin <span>→</span>
@@ -443,7 +447,7 @@ export default function LegendsCareer({ accountId, initialDay, initialMeet, init
   const lastRewards=useRef(null)
   const demoRecords=useRef(null)
   const trainingRules=specialRules(usePublished('special')?.value)
-  const session=useSpecialSession({save:demo?null:saveGame,demoKey,demoMemory,onProgress:updateProgress,rules:trainingRules,raceClass:player&&playerCategory(player.model)})
+  const session=useSpecialSession({player,save:demo?null:saveGame,demoKey,demoMemory,onProgress:updateProgress,rules:trainingRules,raceClass:player&&playerCategory(player.model)})
   const [demoDay,simulate]=useState(initialDay||tourDay)
   const tourConfig=usePublished('tour')?.value
   const localBook=demo&&screen==='home'&&(demoRecords.current||readDemoTraining(demoKey&&demoKey+'-records'))
@@ -653,7 +657,7 @@ export default function LegendsCareer({ accountId, initialDay, initialMeet, init
         <HomeMenu trainingRules={trainingRules} explore={()=>setWorld({...world,open:true})} duelCount={box.count} headline={demo&&tourHeadline(localBook?.ledger,localBook?.plans,demoDay,tourConfig)} player={player} edit={edit} go={go} progress={progress}/>
       </>}
       {screen==='special'&&<SpecialTraining homeLabel={homeLabel} Icon={StrokeIcon} player={player} session={session} guard={trainingGuard} progress={progress}
-        initialStroke={lesson?.stroke} initialPool={lesson?.pool} demoRecords={demoRecords} demoKey={demoKey} save={demo?null:saveGame}
+        changeFavorite={lesson?.changeFavorite} initialStroke={lesson?.stroke} initialPool={lesson?.pool} demoRecords={demoRecords} demoKey={demoKey} save={demo?null:saveGame}
         back={()=>go('home')} trial={(event,pool)=>go('trial',{event,pool,fromSpecial:true})}/>}
       {screen==='goals'&&<RealGoals player={player} progress={progress} back={()=>go('home')} demo={demo}
         busy={busy} problem={problemBox} wear={model=>persist(null,'goals',{...player,model})}/>}

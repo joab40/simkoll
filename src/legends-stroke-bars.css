@@ -5,7 +5,7 @@
 .lp-body .sl-stroke-bars {
   padding:clamp(14px,2.4cqw,26px); background:linear-gradient(125deg,#0d3054,#071e3c); border:1px solid #22537b; border-radius:18px;
 }
-.sl-stroke-bars h3, .sc-game .sl-stroke-bars h3 { font-size:17px; display:flex; align-items:center; justify-content:space-between; margin:0 }
+.sl-stroke-bars h3, .sc-game .sl-stroke-bars h3 { font-size:17px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:4px 8px; margin:0 }
 .sl-stroke-bars h3 span { color:#ffda69; font-size:13px }
 .sl-stroke-bars > p,.sl-stroke-bars > small,.sc-game .sl-stroke-bars > p { font-size:13px; line-height:1.35; color:#c1ddf5; margin:0 }
 .sl-stroke-bars > small { margin-top:3px }

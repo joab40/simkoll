@@ -5,10 +5,10 @@ import { eventLabel, kmTime } from '../shared/legends-km-engine.js'
 import { playerCategory, strokeName, wearOutfit } from '../shared/legends-player.js'
 import { defaultTour, planTour, setTourGoal, tourDay, tourView } from '../shared/legends-tour-season.js'
 import { StageTrack } from './legends-stages.jsx'
-import { confirmRace, seniorLimit, settleRace } from '../shared/legends-competition.js'
+import { confirmRace, raceRates, seniorLimit, settleRace } from '../shared/legends-competition.js'
 import { lookupRecord } from './legends-arena/records.js'
 import { meetById } from '../shared/legends-tour.js'
-import { recordClass,specialRules,strokes,trainStroke,trainingPrice } from '../shared/legends-special.js'
+import { favoriteRate,recordClass,specialRules,strokeReceipt,strokes,trainStroke,trainingPrice } from '../shared/legends-special.js'
 import { defaultEnergyRules } from '../shared/legends-energy.js'
 import { demoEnergy, demoLevels, demoTraining, storeDemoTraining, demoPoints, demoWeek } from './legends-demo.js'
 import { gameXp } from './legends-graphics/development.js'
@@ -58,8 +58,11 @@ function localTrials(key,store,player,progress,techniques,onProgress,today,confi
     }
     if(body.action==='trial-start'){
       const active=beginTrial(body,player.model,progress,{...book,plans:state.plans,tourLog:body.meetId?tourView(state,today,config).log:undefined,tour:{today,config}},crypto.randomUUID(),Date.now())
-      if(active.tour)confirmRace(active,body.tourEnergy,wallet().view.energy,lookupRecord,changes)
-      if(body.price&&!active.tour&&strokes.includes(active.event.stroke))active.price=trainingPrice(rules,'trial',body.price,wallet().view.energy)
+      if(active.tour){
+        confirmRace(active,body.tourEnergy,wallet().view.energy,lookupRecord,changes)
+        active.rates=raceRates(player.model.favoriteStroke,rules)
+      }
+      if(body.price&&!active.tour&&strokes.includes(active.event.stroke))active.price=trainingPrice(rules,'trial',body.price,wallet().view.energy,player.model.favoriteStroke,active.event.stroke)
       if(techniques)active.techniques=techniques
       const previous=recordsFor(book,active.key).best
       if(previous?.techniques)active.ghost.techniques=previous.techniques
@@ -76,10 +79,10 @@ function localTrials(key,store,player,progress,techniques,onProgress,today,confi
       const {view,value,revision}=wallet()
       const {price,event}=state.active
       let trained
-      if(next.last.result.award)trained=settleRace(value,view,next.last.result.award,state.active.pool)
+      if(next.last.result.award)trained=settleRace(value,view,next.last.result.award,state.active.pool,state.active.rates,next.last.result)
       else if(view.energy>=price.energy&&next.last.result.moves.some(n=>n!==null)){
         trained=trainStroke(value,view,price,event.stroke,'trial')
-        next.last.result.training={...price,stroke:event.stroke}
+        next.last.result.training=strokeReceipt(value,event.stroke,price)
       }else next.last.result.training={skipped:true}
       if(trained){
         trained=demoLevels(trained,levels,revision)
@@ -249,6 +252,7 @@ function Score({children,cabinet,special,goal,target,result,previous,person,temp
       {goal&&<div className="pb-award"><b>{result.total<=goal.time?'★ Du klarade målet!':difference(result.total-goal.time)+' s till målet'} · {kmTime(goal.time)}</b></div>}
       {result.training&&!history&&<div className="pb-award"><b>{result.training.skipped?'Fri övning · Ingen energi drogs':
         strokeName(event.stroke)+' · +'+result.training.gainz+' Gainz · +'+gameXp(result.training.gainz).toLocaleString('sv-SE')+' XP'}</b></div>}
+      {!!(result.training?.strokeBonus||result.strokeBonus)&&<div className="pb-award"><b>★ +{result.training?.strokeBonus||result.strokeBonus} extra Gainz i simsättet</b></div>}
       {result.award?.energy===undefined&&result.award&&<div className="pb-award">
         <b>{raceName(result)} · Plats {result.award.place} av 4</b>
         <span>+{result.award.gainz} Gainz · +{gameXp(result.award.gainz)} XP · {{launch:'Starter',turn:'Vändningar',distance:'Distans'}[result.award.mode]}
@@ -313,6 +317,7 @@ export default function Trials({homeLabel='Simhallen',box,duelTarget,club,specia
   const rival=invitation?.person||duel.opponent
   const [selection,select]=useState({code:key,...recordClass(playerCategory(player.model),progress.now?.stage)})
   const rules=specialRules(usePublished('special')?.value)
+  const practiceRate=favoriteRate(player.model.favoriteStroke,stroke,rules)
   const energyRules=usePublished('energy')?.value||defaultEnergyRules
   const [paid,setPaid]=useState(false)
   const [strategy,setStrategy]=useState('even')
@@ -519,7 +524,8 @@ export default function Trials({homeLabel='Simhallen',box,duelTarget,club,specia
         {strokes.includes(stroke)&&<label className="spec-price">
           <input type="checkbox" checked={paid&&canTrain} disabled={!canTrain||busy} onChange={e=>setPaid(e.target.checked)}/>
           <span>Träna {strokeName(stroke).toLowerCase()} · {rules.trial.energy} energi
-            <small>+{rules.trial.gainz} Gainz i tajming · {energy} energi kvar före loppet</small></span>
+            <small>+{rules.trial.gainz} Gainz i tajming
+              {practiceRate>0&&' · ★ +'+practiceRate.toLocaleString('sv-SE')+' % i simsättet'} · {energy} energi kvar före loppet</small></span>
         </label>}
         <button type="button" className="sc-primary pb-launch" disabled={busy||!!error} onClick={()=>start({...event,pool},null)}>
           {busy?'Förbereder loppet…':challenge?'Starta duell i 3D':record.best?'Kör testlopp mot mitt PB':'Kör testlopp i 3D'} <span>→</span>

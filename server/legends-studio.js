@@ -1,6 +1,6 @@
 import { defaultGym,gymError,gymConfig } from '../shared/legends-gym.js'
 import { defaultLevels,levelsError } from '../shared/legends-levels.js'
-import { defaultSpecial,specialError } from '../shared/legends-special.js'
+import { defaultSpecial,specialError,specialRules } from '../shared/legends-special.js'
 import { recordBookError } from '../shared/legends-record-book.js'
 import { defaultEnergyRules,energyRulesError } from '../shared/legends-energy.js'
 import { supabaseRequest } from './supabase.js'
@@ -42,7 +42,7 @@ export async function editStudio(actor,{kind,action,revision,value}){
     })
     if(published)history.unshift(latest)
   }
-  const read=value=>kind==='gym'?gymConfig(value):kind==='technique'?techniqueDefaults(value):value||original
+  const read=value=>kind==='gym'?gymConfig(value):kind==='special'?specialRules(value):kind==='technique'?techniqueDefaults(value):value||original
   return {canPublish,revision:latest?.revision||0,draft:read(latest?.payload),author:latest?.author,
     live:read(history[0]?.payload),liveRevision:history[0]?.revision||0,
     history:history.slice(0,12).map(row=>({...row,payload:read(row.payload)}))}

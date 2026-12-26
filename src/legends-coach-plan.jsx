@@ -66,6 +66,7 @@ export default function CoachPlan({center,send,busy,stroke:chosen,favorite,label
           </div>)}</div>
           <div className="sim-sum"><strong>+{plan.gainz} Gainz · +{gymNumber(gameXp(plan.gainz))} XP</strong>
             <span>{done?center.energy:center.energy-plan.energy} energi kvar{!done?' före nivåbonus':''}</span></div>
+          {!!plan.strokeBonus&&<b className="sim-level">★ +{plan.strokeBonus} extra Gainz i {strokeName(stroke).toLowerCase()}</b>}
           {!done&&<p>Du får grundbelöningen utan utrustningsbonus. {plan.lines.some(r=>r.group==='gym')&&'En simulerad gymserie ger '+center.gym.progression.coach+' % av en perfekt serie. Upprepningar samma dag ger mindre. '}PB kräver att du spelar själv.</p>}
         </>:<p>{center.energy?'Öka budgeten för att få plats med en övning.':'Du har ingen energi kvar. Du kan fortfarande öva fritt.'}</p>}
         {done?<button type="button" onClick={()=>{finish(null);set(Math.min(25,center.energy))}}>Planera ett nytt pass</button>:

@@ -7,7 +7,7 @@ import { useLevelRules,usePublished } from './legends-studio-context.js'
 
 // Read before changing a plan or starting a round. A finish instead refers
 // to the unique server round, including after a balance adjustment.
-export function useSpecialSession({save,demoKey,demoMemory,onProgress,rules,raceClass}){
+export function useSpecialSession({save,demoKey,demoMemory,onProgress,rules,raceClass,player}){
   const revision=useRef(null)
   const gym=gymConfig(usePublished('gym')?.value)
   const levels=useLevelRules()
@@ -20,7 +20,11 @@ export function useSpecialSession({save,demoKey,demoMemory,onProgress,rules,race
     else{
       const saved=body.action==='center'?openDemoTraining(key,demoMemory,energy,levels):demoTraining(key,demoMemory)
       const {state}=saved
-      const {next,...response}=trainingAction({state,revision:saved.revision,week:demoWeek,points:demoPoints,special:rules,gym,raceClass},input,Date.now(),crypto.randomUUID())
+      const {next,...response}=trainingAction({state,revision:saved.revision,week:demoWeek,points:demoPoints,special:rules,gym,raceClass,
+        favoriteStroke:player.model.favoriteStroke},input,Date.now(),crypto.randomUUID())
+      if(body.action==='special-change'){
+        response.outfit={model:{...player.model,favoriteStroke:response.center.favoriteStroke},revision:(player.revision||0)+1}
+      }
       if(next){
         const credited=demoLevels(next,levels,saved.revision)
         if(credited!==next)Object.assign(response.center,trainingView(credited,demoWeek,demoPoints,response.center.revision))
