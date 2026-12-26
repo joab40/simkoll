@@ -227,7 +227,7 @@ function EnergyDetails({center,rules}){
   </details>
 }
 
-export default function TrainingCenter({day,player,playingModel=player.model,showProgress,save,demoKey,back,start,guard,onRevoked,initialShop,initialAcademy,initialDrill,onProgress,openStudio,showPractice,fromPractice,demoMemory}){
+export default function TrainingCenter({homeLabel='Simhallen',initialGym=false,day,player,playingModel=player.model,showProgress,save,demoKey,back,start,guard,onRevoked,initialShop,initialAcademy,initialDrill,onProgress,openStudio,showPractice,fromPractice,demoMemory}){
   const publishedShop=usePublished('shop')
   const energyRules=usePublished('energy')?.value||defaultEnergyRules
   const levels=useLevelRules()
@@ -286,9 +286,9 @@ export default function TrainingCenter({day,player,playingModel=player.model,sho
   function complete(moves){send({action:'round-end',roundId:game,moves,revision:center.revision})}
   function load(){
     setGame(null);setResult(null)
-    if(gymStart){
+    if(gymStart||initialGym){
       send({action:'center'}).then(data=>{
-        if(data)choose(stations.find(s=>s.id==='strength'),liftMode(gymStart),data.center,gymStart)
+        if(data)choose(stations.find(s=>s.id==='strength'),gymStart?liftMode(gymStart):undefined,data.center,gymStart)
       })
       return
     }
@@ -312,7 +312,7 @@ export default function TrainingCenter({day,player,playingModel=player.model,sho
     if(shop){if(fromHome)back();else setShop(null)}
     else if(game){setGame(null);setResult(null)}
     else if(academy&&!initialAcademy){setAcademy(false);setMode(null)}
-    else if(area&&!initialDrill&&!gymStart)setArea(null)
+    else if(area&&!initialDrill&&!gymStart&&!initialGym)setArea(null)
     else back()
   }
   const station=academy?stations.find(s=>s.id==='swim'):area
@@ -336,7 +336,7 @@ export default function TrainingCenter({day,player,playingModel=player.model,sho
     request('round-start',set)
   }
   const backLabel=game||(shop&&area)?'Övning':
-    fromPractice?'Träningsresultat':initialDrill?'Testlopp':area||(academy&&!initialAcademy)||(shop&&!fromHome)?'Träningscenter':'Simhallen'
+    fromPractice?'Träningsresultat':initialDrill?'Testlopp':(area&&!initialGym)||(academy&&!initialAcademy)||(shop&&!fromHome)?'Träningscenter':homeLabel
   return <section className="tc" ref={view} aria-label={academy?'Startakademin':shop?'Simbutiken':'Träningscenter'}>
     {!shop&&!academy&&(!area||lift)&&<GymInterior/>}
     <div className="tc-top">

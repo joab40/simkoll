@@ -44,8 +44,8 @@ const cue=(stroke,part)=>cues[stroke][parts.indexOf(part)]
 const amount=n=>gameXp(n).toLocaleString('sv-SE')
 const preview=stroke=>strokes.includes(stroke)?stroke:'freestyle'
 
-function Goal({stroke,goal,book,busy,save,trial}){
-  const [pool,course]=useState(goal?.pool||25)
+function Goal({stroke,goal,book,busy,save,trial,initialPool}){
+  const [pool,course]=useState(goal?.pool||initialPool||25)
   const [distance,meters]=useState(goal?.distance||50)
   const [time,input]=useState(goal?kmTime(goal.time):'')
   const [editing,edit]=useState(!goal)
@@ -129,7 +129,7 @@ function Drill({round,finish,cancel,busy}){
   </section>
 }
 
-export default function SpecialTraining({player,progress,session,guard,initialStroke,demoRecords,demoKey,save,back,trial,Icon}){
+export default function SpecialTraining({homeLabel='Simhallen',player,progress,session,guard,initialStroke,initialPool,demoRecords,demoKey,save,back,trial,Icon}){
   const [stroke,choose]=useState(preview(initialStroke||player.model.favoriteStroke))
   const [selected,select]=useState(null)
   const [center,show]=useState(null)
@@ -187,7 +187,7 @@ export default function SpecialTraining({player,progress,session,guard,initialSt
   }
   return <section className="spec" ref={root} aria-label="Specialträning">
     <div className="spec-between">
-      <button type="button" disabled={busy} onClick={()=>guard.current()&&back()}>← Simhallen</button>
+      <button type="button" disabled={busy} onClick={()=>guard.current()&&back()}>← {homeLabel}</button>
       <b className="spec-bank">ϟ {center?.energy??'–'} energi</b>
     </div>
     <div className="spec-hero"><Illustration model={player.model} view="face"/>
@@ -225,7 +225,7 @@ export default function SpecialTraining({player,progress,session,guard,initialSt
           </div>
         </section>
         <div>
-          <Goal key={stroke} goal={center.strokeGoals?.[stroke]} {...{stroke,book,busy,trial}} save={request}/>
+          <Goal key={stroke} goal={center.strokeGoals?.[stroke]} {...{stroke,book,busy,trial,initialPool}} save={request}/>
           {pbError&&<p role="alert">Kunde inte läsa ditt PB. Försök igen från simhallen.</p>}
           <aside className="spec-card"><h3>Så utvecklas du</h3>
             <p>Varje 100 Gainz höjer nivån i ditt simsätt. Staplarna visar hur mycket du har tränat varje moment. Effekten på loppet växer snabbast i början.</p>

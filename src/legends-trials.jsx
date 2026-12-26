@@ -279,7 +279,7 @@ function Score({children,cabinet,special,goal,target,result,previous,person,temp
   </>
 }
 
-export default function Trials({box,duelTarget,club,special,initial,initialMeet,panel,demoDay,reportRace,onProgress,pool:initialPool,initialEvent,train,initialPractice,trainPractice,demoMemory,player,progress,save,demoKey,demoRecords,onRevoked,guard,back}){
+export default function Trials({homeLabel='Simhallen',box,duelTarget,club,special,initial,initialMeet,panel,demoDay,reportRace,onProgress,pool:initialPool,initialEvent,train,initialPractice,trainPractice,demoMemory,player,progress,save,demoKey,demoRecords,onRevoked,guard,back}){
   const [tab,go]=useState(initialPractice?.gym?'gym':initialPractice?'practice':panel==='book'?'book':['duel','challenges'].includes(panel)?'challenges':initial)
   const [invitation,setInvitation]=useState(null)
   const [focusDuel,focus]=useState(typeof duelTarget==='string'?duelTarget:null)
@@ -426,7 +426,7 @@ export default function Trials({box,duelTarget,club,special,initial,initialMeet,
   </section>
   return <section className="pb-room" ref={root} aria-label={tab==='tour'?'Tävlingskalender':'Testlopp, personbästa och träningsresultat'}>
     {!live&&<div className="pb-between pb-top">
-      <button type="button" disabled={busy} onClick={back}>← {['book','duel'].includes(panel)?'Klubbrummet':'Simhallen'}</button>
+      <button type="button" disabled={busy} onClick={back}>← {['book','duel'].includes(panel)?'Klubbrummet':homeLabel}</button>
       {initial==='tour'&&tab!=='tour'?<button type="button" disabled={busy} onClick={()=>{
         inspect(null);change(null);go('tour')
       }}>Till tävlingen</button>:<span>SWIM <b>LEGENDS</b></span>}

@@ -467,3 +467,14 @@
 }
 .sc-game .dc-shortcut svg,.sc-game .dc-shortcut>b { color:var(--gold) }
 .dc-badge {border-radius:12px;display:inline-grid;place-items:center;min-width:21px;padding:2px 6px;font-size:12px;background:#ffda4b;color:#042344}
+
+.sc-game .sc-dashboard .sc-explore {
+  justify-content:flex-start; padding:14px 18px; min-height:66px; gap:12px;
+  color:#fff; font-size:clamp(15px,1.8cqw,19px); font-weight:850; text-shadow:0 2px 6px #00102a;
+  border:1px solid #65efff; border-radius:15px; box-shadow:inset 0 1px #e4ffff66,0 6px 20px #0004;
+  background:linear-gradient(100deg,#063361 0%,#085176fa 34%,#02284e75 67%,#01244216),
+    url('/swim-legends-himlabadet.webp') center 70%/cover;
+}
+.sc-explore svg {color:var(--cyan)}
+.sc-explore span {margin-left:auto; background:#051c3be6; border-radius:50%; width:30px; line-height:30px}
+.sc-scene.sc-screen-world {display:block; min-height:0; background:#061932}

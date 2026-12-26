@@ -353,7 +353,7 @@ function ClubInvite({player,progress,showGrowth,groupId,send,busy,back}){
   </section>
 }
 
-function ClubWeek({coach,progress,openBook,openDuel,duelCount,showSharing,onSharing,practice,player,level,initialTab,save,showGrowth,guard,code,group,profiles,offset,onRevoked,back,changeWeek,changeGroup}){
+function ClubWeek({homeLabel='Simhallen',coach,progress,openBook,openDuel,duelCount,showSharing,onSharing,practice,player,level,initialTab,save,showGrowth,guard,code,group,profiles,offset,onRevoked,back,changeWeek,changeGroup}){
   const [tab,setTab]=useState(initialTab||'relay')
   const [records,setRecords]=useState(null)
   const [sharing,setSharing]=useState({live:false,testPb:false,practice:false,duels:false})
@@ -473,7 +473,7 @@ function ClubWeek({coach,progress,openBook,openDuel,duelCount,showSharing,onShar
   },[data])
   return <div ref={top} className="lc-body">
     <div className="lc-line lc-nav">
-      {!coach&&<button type="button" disabled={busy} onClick={()=>allowChange()&&back()}>← Simhallen</button>}
+      {!coach&&<button type="button" disabled={busy} onClick={()=>allowChange()&&back()}>← {homeLabel}</button>}
       {coach&&changeGroup(allowChange)}
       {joined&&!practice&&!round&&tab!=='heat'&&tab!=='km'&&tab!=='series'&&<button type="button" disabled={busy} onClick={()=>allowChange()&&(tab==='records'?send({action:'club-records'}):load())}>Uppdatera ↻</button>}
       <b>SWIM <em>LEGENDS</em></b>
