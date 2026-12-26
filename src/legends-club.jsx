@@ -341,6 +341,7 @@ function ClubInvite({player,progress,showGrowth,groupId,send,busy,back}){
       <p>Gruppen ser din avatar, ditt smeknamn, din nivå och dina tävlingstider i spelet. Tränarna ser också din spelstatistik.</p>
       <details>
         <summary>Mer om synlighet</summary>
+        <p>Din avatar kan promenera på gruppens karta även när du är offline. Du väljer själv om du vill visa att du är på kartan.</p>
         <p>Tränarna ser dina tävlings-PB, XP, Gainz, mynt, energi och egenskaper. De kan ge mynt och energi eller justera egenskaper. Tränare med tillgång till kalendern kan provsimma dina grenval.</p>
         <p>I KM och Lagkappsserien visas din tävlingsstil. Andra grupper ser KM-tider och spelrekord utan ditt namn. Om du lämnar döljs ditt namn och din avatar. Tiderna finns kvar.</p>
         <p>Din träningsdagbok är privat. Du kan lämna när du vill. Kompisdueller och extra delning med tränarna väljer du själv under Min synlighet i klubben.</p>

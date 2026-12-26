@@ -61,11 +61,20 @@ export function walker(canvas,model,paint,tired){
     }
     foot(...end,swing*stride*26)
   }
-  function arm(side,swing){
+  function arm(side,swing,wave=0,seconds=0){
     const armX=side*shoulder*.9
     const elbow=[armX+side*7-swing*17,146-Math.abs(swing)*5]
     const hand=[armX+side*8+5-swing*33,172-15*Math.max(0,-swing)-6*swing*swing]
     const root=[armX,119]
+    // Swing from the shoulder and elbow so the forearm keeps its length.
+    const wag=Math.sin(seconds*14)*.37
+    if(wave){
+      const upper=.26+1.15*wave,lower=.4+(2.43+wag)*wave
+      elbow[0]=armX+28*Math.sin(upper)
+      elbow[1]=119+28*Math.cos(upper)
+      hand[0]=elbow[0]+26*Math.sin(lower)
+      hand[1]=elbow[1]+26*Math.cos(lower)
+    }
     drawLimb(c,root,elbow,hand,[8*parts.arms,6,5],long?top:body)
     if(sleeves){
       at(...root,Math.atan2(armX-elbow[0],elbow[1]-119)*180/Math.PI,()=>{
@@ -73,15 +82,20 @@ export function walker(canvas,model,paint,tired){
         line('M-9 15H9',trim,2.4)
       })
     }
-    at(...hand,0,()=>{
+    at(...hand,wave*(-164-wag*57),()=>{
       c.scale(parts.hands,parts.hands)
+      if(wave>.25){
+        fill('M-6 -2Q-10 5-9 13Q-7 16-5 13L-4 9L-4 17Q-1 20 0 17L1 10L3 17Q6 18 6 15L5 9L8 13Q12 13 10 8L6-2Z',tone,1.8)
+        if(model.watch)line('M-6 -4H6','#062341',6)
+        return
+      }
       fill('M-6 0Q-8 13 3 10Q11 8 6 0L3 -4H-4Z',tone,2)
       line('M2 3L6 5',shadow,1.4)
       if(model.watch&&side===1)line('M-6 -4H6','#062341',6)
     })
   }
   const torso=new Path2D('M-'+shoulder+' 116Q0 98 '+shoulder+' 116Q'+(shoulder+1)+' 136 '+hip+' 164L'+(hip+3)+' 179Q0 188 -'+(hip+3)+' 179L-'+hip+' 164Q-'+(shoulder+2)+' 140 -'+shoulder+' 116Z')
-  return ({phase,stride,direction,seconds})=>{
+  return ({phase,stride,direction,seconds,wave=0})=>{
     const swing=Math.cos(phase*2*Math.PI)*stride
     const rise=(1-Math.cos(phase*4*Math.PI))*2*stride
     const breath=Math.sin(seconds*2.7)*(1-stride)
@@ -116,7 +130,7 @@ export function walker(canvas,model,paint,tired){
       line('M-17 173Q2 176 18 173',bottom[1],8)
     }
     fill('M-11 91H11V114Q0 126-11 114Z',gradient(0,95,0,116,[shadow,tone]),2)
-    arm(1,-swing)
+    arm(1,-swing,wave,seconds)
     c.translate(2+stride*3,74+(tired?4:0))
     c.rotate(.027*breath+.038*swing+(tired?.1:0))
     c.scale(model.avatar===1?-1:1,1)

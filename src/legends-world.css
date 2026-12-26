@@ -40,7 +40,7 @@
 .sc-game .hw-bar h2 { flex:1; font-size:clamp(22px,3cqw,34px); letter-spacing:-.04em }
 .hw-bar h2 small,.hw-info small { display:block; font-size:11px; font-weight:850; letter-spacing:.14em; color:var(--cyan); text-transform:uppercase; margin-bottom:3px }
 .hw-bar h2 small { color:#b5ffff; font-size:clamp(10px,1.3cqw,13px); letter-spacing:.2em }
-.sc-game .hw-world :is(.hw-bar,.hw-map) button:not(.hw-pin),.hw-light {
+.sc-game .hw-world :is(.hw-bar,.hw-map) button:not(.hw-pin,.hw-guest),.hw-light {
   color:white; background:#061e38ed; border:var(--edge); box-shadow:0 4px 12px #01102b39;
   backdrop-filter:blur(10px); border-radius:15px; padding:0; min-width:44px;
 }

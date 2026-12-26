@@ -72,3 +72,62 @@ export function worldLight(now,mode='auto'){
     Math.min(1,Math.max(0,(8-hour)/2,(hour-18)/2))
   return {time,night}
 }
+
+// Foot positions in the illustration. Leave room at the player's four
+// doorways, and keep the first route by the hall for a pending challenger.
+const paths=[
+  [[1120,627],[1260,617]],[[510,632],[641,640]],
+  [[1510,504],[1572,380]],[[296,480],[373,560]],
+  [[842,251],[938,269]],[[1430,643],[1442,710]],
+]
+export const guestLimit=paths.length
+export function waveLift(seconds){
+  return Math.max(0,Math.min(1,seconds*4,(2.3-seconds)*4))
+}
+export function guestPose(index,seconds,still=false){
+  const [[x,y],[toX,toY]]=paths[index]
+  const length=Math.hypot(toX-x,toY-y)
+  const walk=length/(49+index*2)
+  const leg=walk+3.1
+  const time=still?0:(seconds+index*3.39)%(leg*2)
+  const reverse=time>=leg
+  const t=time%leg
+  const progress=still ? .5 : Math.min(1,t/walk)
+  const u=reverse?1-progress:progress
+  return {x:x+(toX-x)*u,y:y+(toY-y)*u,direction:reverse?-1:1,seconds:still?0:seconds,
+    stride:still?0:Math.max(0,Math.min(1,4*t,4*(walk-t))),
+    phase:progress*length/80%1,wave:still?0:waveLift(t-walk-.3)}
+}
+
+export function mapVisitors(people,items,focus){
+  const incoming=new Set(items.filter(i=>i.incoming&&!i.result).map(i=>i.peer))
+  const rank=p=>incoming.has(p.id)?2:p.here?1:0
+  const ranked=[...people].sort((a,b)=>rank(b)-rank(a))
+  const visible=ranked.slice(0,guestLimit)
+  // Keep the paths of players already on screen when a wave is sent.
+  const waiting=ranked.slice(guestLimit).filter(p=>p.wave||p.id===focus)
+  let slot=guestLimit-1
+  for(const p of waiting.sort((a,b)=>Number(b.id===focus)-Number(a.id===focus))){
+    while(slot>0&&(visible[slot].id===focus||visible[slot].wave&&p.id!==focus))slot--
+    if(slot===0)break
+    visible[slot--]=p
+  }
+  return visible
+}
+
+// Two session-only practice squads. The player swims the first leg in
+// either team. A teammate can occupy just one of the six remaining slots.
+export function practiceSquads(squads,people){
+  const available=new Map(people.map(p=>[p.id,p]))
+  return [0,1].map(i=>(squads?.[i]||[]).flatMap(id=>{
+    const person=available.get(id)
+    available.delete(id)
+    return person?[person]:[]
+  }).slice(0,3))
+}
+export function pickTeammate(teams,index,id){
+  const ids=teams.map(team=>team.map(p=>p.id))
+  const remove=ids[index].includes(id)
+  if(!remove&&ids[index].length===3)return ids
+  return ids.map((team,i)=>i===index&&!remove?[...team,id]:team.filter(key=>key!==id))
+}

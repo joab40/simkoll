@@ -13,7 +13,7 @@ export function useChallenges(player,save,screen,onRevoked){
   api.current={save,onRevoked,player}
   const trials=['trial','records','tour'].includes(screen)
   const available=!!player&&(!save||player.joined||trials)
-  const visible=available&&(trials||screen==='home'||screen==='club')
+  const visible=available&&(trials||screen==='home'||screen==='world'||screen==='club')
   function fail(e){
     setError(e.message||'Kunde inte hämta utmaningarna.')
     if(e.status===403)api.current.onRevoked?.()
@@ -41,7 +41,7 @@ export function useChallenges(player,save,screen,onRevoked){
   useEffect(()=>{
     if(!available){setData(null);demo.current=null}
     if(!visible)return
-    const stop=startVisiblePolling(load,90000,{freshFor:15000})
+    const stop=startVisiblePolling(load,screen==='world'?30000:90000,{freshFor:15000})
     return ()=>{++version.current;stop()}
   },[visible,available,player?.gameId,screen])
   async function act(body,simulate){

@@ -279,9 +279,9 @@ function Score({children,cabinet,special,goal,target,result,previous,person,temp
   </>
 }
 
-export default function Trials({homeLabel='Simhallen',box,duelTarget,club,special,initial,initialMeet,panel,demoDay,reportRace,onProgress,pool:initialPool,initialEvent,train,initialPractice,trainPractice,demoMemory,player,progress,save,demoKey,demoRecords,onRevoked,guard,back}){
+export default function Trials({homeLabel='Simhallen',box,duelTarget,club,special,initial,initialMeet,panel,demoDay,reportRace,onProgress,pool:initialPool,initialEvent,initialOpponent,initialInvitation,train,initialPractice,trainPractice,demoMemory,player,progress,save,demoKey,demoRecords,onRevoked,guard,back}){
   const [tab,go]=useState(initialPractice?.gym?'gym':initialPractice?'practice':panel==='book'?'book':['duel','challenges'].includes(panel)?'challenges':initial)
-  const [invitation,setInvitation]=useState(null)
+  const [invitation,setInvitation]=useState(initialInvitation??null)
   const [focusDuel,focus]=useState(typeof duelTarget==='string'?duelTarget:null)
   const [pool,changePool]=useState(initialPool)
   const [stroke,choose]=useState(initialEvent?.stroke||player.model.favoriteStroke||'freestyle')
@@ -307,9 +307,9 @@ export default function Trials({homeLabel='Simhallen',box,duelTarget,club,specia
   const event=events.find(e=>e.stroke===stroke&&e.distance===distance)
   const key=trialKey(pool,event)
   const record=book&&recordsFor(book,key)
-  const [friends,setFriends]=useState(panel==='duel')
+  const [friends,setFriends]=useState(panel==='duel'||!!initialOpponent||!!initialInvitation)
   const challenge=friends&&tab==='trial'
-  const duel=useDuelOpponents(challenge&&!invitation&&!round&&!!book,save,player,event,pool)
+  const duel=useDuelOpponents(challenge&&!invitation&&!round&&!!book,save,player,event,pool,initialOpponent)
   const rival=invitation?.person||duel.opponent
   const [selection,select]=useState({code:key,...recordClass(playerCategory(player.model),progress.now?.stage)})
   const rules=specialRules(usePublished('special')?.value)

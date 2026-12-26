@@ -2,11 +2,16 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { requestArtist } from './legends-illustration.jsx'
 import { Sprite,face } from './legends-wardrobe.jsx'
 import { walker } from './legends-graphics/promenade.js'
-import { mapHeight,mapWidth,places,pointAt,remainingPath,stops,walkFrame,worldLight } from './legends-world.js'
+import { mapHeight,mapWidth,places,pointAt,remainingPath,stops,walkFrame,waveLift,worldLight } from './legends-world.js'
+import { useMapFriends,Visitors } from './legends-world-friends.jsx'
+import { FriendPanel } from './legends-world-panel.jsx'
 import Scenery from './legends-world-scenery.jsx'
 import './legends-world.css'
+import './legends-world-friends.css'
 
 const paths={
+  flag:'M5 22V3h8l1 2h7v10h-8l-1-2H5',
+  duel:'M3 3l4 1 11 11-3 3L4 7zM14 19l5-5m-2 3 4 4M3 21l4-4m-2-3 5 5M14 7l3-3 4-1-1 4-3 3M7 14l2-2',
   gym:'M4 8v8M1.5 10v4M7 6v12M20 8v8M22.5 10v4M17 6v12M7 12h10',
   pool:'M4 13V5a2 2 0 0 1 4 0M14 13V5a2 2 0 0 1 4 0M4 7h10M4 11h10M2 16q2.5-2 5 0t5 0 5 0 5 0M2 20q2.5-2 5 0t5 0 5 0 5 0',
   hall:'M4 12l6-4-4-3 3-2 7 6-4 3M17 5a2 2 0 1 0 4 0 2 2 0 0 0-4 0M2 15q2.5-2 5 0t5 0 5 0 5 0M2 19q2.5-2 5 0t5 0 5 0 5 0',
@@ -51,7 +56,9 @@ function useLight(mode){
   return worldLight(now,mode)
 }
 
-function Promenade({model,tired,place,target,arrive,still,fit}){
+function Promenade({model,tired,place,target,arrive,still,fit,greeting}){
+  const hello=useRef(null)
+  hello.current=greeting
   const avatar=useRef(null),figure=useRef(null),trail=useRef(null)
   const distance=useRef(stops[place]),draw=useRef(null),direction=useRef(place==='club'?-1:1)
   const pose=useRef({phase:0,stride:0,direction:direction.current,seconds:0})
@@ -97,7 +104,8 @@ function Promenade({model,tired,place,target,arrive,still,fit}){
           Object.assign(node.style,position(x,y))
           if(moving)path.setAttribute('points',remainingPath(d,end))
         }
-        pose.current={phase:(Math.abs(d-start)/112)%1,direction:direction.current,stride,seconds}
+        const wave=hello.current&&!moving&&!still?waveLift((now-hello.current.start)/1000):0
+        pose.current={phase:(Math.abs(d-start)/112)%1,direction:wave?hello.current.direction:direction.current,stride,seconds,wave}
         draw.current?.(pose.current)
         if(moving&&fraction===1){
           arrive(target)
@@ -121,7 +129,12 @@ function Promenade({model,tired,place,target,arrive,still,fit}){
   </>
 }
 
-export default function World({world,update,model,nickname,energy,go}){
+export default function World(props){
+  const {world,update,model,nickname,energy,go}=props
+  const friends=useMapFriends(props)
+  const {show,people,items,status,greeting}=friends
+  const duels=items.filter(i=>i.unread||i.incoming&&!i.result).length
+  const waves=people.filter(p=>p.wave)
   const {place,light}=world
   const {time,night}=useLight(light)
   const [target,setTarget]=useState(null)
@@ -171,11 +184,23 @@ export default function World({world,update,model,nickname,energy,go}){
               data-target={target===id} onClick={()=>setTarget(id)}>
               <span><Icon name={id}/></span><b>{p.name}</b>
             </button>)}
-          <Promenade {...{model,place,target,still,arrive,fit}} tired={energy===0}/>
+          <Visitors {...{friends,still}}/>
+          <Promenade {...{model,place,target,still,arrive,fit,greeting}} tired={energy===0}/>
         </div>
       </div>
       <button className="hw-fit" aria-label={fitLabel} title={fitLabel} type="button" onClick={()=>update({...world,fit:!fit})}><Icon name={fit?'zoom':'fit'}/></button>
+      {!friends.panel&&status&&<div role="status" className="hw-toast">{status}</div>}
     </div>
+    <div className="hw-social" role="group" aria-label="Kompisar på kartan">
+      <button type="button" onClick={()=>show('group')}>
+        <Icon name="club"/>Kompisar {people.length>0&&<b>{people.length}</b>}{!!waves.length&&' 👋'}
+      </button>
+      <button type="button" onClick={()=>go('trial',{panel:'challenges'})}>
+        <Icon name="duel"/>Dueller {!!duels&&<b>{duels}</b>}
+      </button>
+      <button type="button" onClick={()=>show('team')}><Icon name="flag"/>Mina lag</button>
+    </div>
+    {friends.panel&&<FriendPanel {...props} friends={friends}/>}
     <div className="hw-nav" role="group" aria-label="Platser">
       {Object.entries(places).map(([id,p])=>
         <button type="button" key={id} aria-pressed={active===id} style={{'--pin':p.color}} onClick={()=>setTarget(id)}>
@@ -194,7 +219,7 @@ export default function World({world,update,model,nickname,energy,go}){
         location?<div className="hw-actions">
           {location.actions.map(([label,screen,options],i)=>
             <button key={label} type="button" className={i===0?'sc-primary':''} onClick={()=>go(screen,options)}>{label}{!i&&'\u00a0→'}</button>)}
-        </div>:<p>Välj en plats på kartan så går din simmare dit.</p>}
+        </div>:<p>{people.length?'Tryck på en kompis för att vinka eller utmana.':'Välj en plats på kartan så går din simmare dit.'}</p>}
     </div>
   </section>
 }

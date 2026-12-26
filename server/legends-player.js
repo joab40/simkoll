@@ -12,6 +12,7 @@ import { avatarCard, legendsTraining, trainingContext } from './legends-training
 import { checkinReceipt } from './legends-checkin.js'
 import { legendsTrials } from './legends-trials.js'
 import { challenges } from './legends-challenges.js'
+import { legendsWorld } from './legends-world.js'
 import { supabaseRequest } from './supabase.js'
 import { avatarCategory, nicknameForPlayer, playerCategory, validPlayerModel } from '../shared/legends-player.js'
 import { product } from '../shared/legends-shop.js'
@@ -168,6 +169,8 @@ export async function legendsPlayer(request, profileId, trainingGroup,studio,inv
   const { action, model, nickname, revision, event, gameId } = request.body || {}
   if (action === 'checkin-receipt') return { receipt: await checkinReceipt(profileId, trainingGroup, request.body.checkin) }
   const gameFilter = careerFilter(gameId)
+  if(['world-open','world-presence','world-wave'].includes(action))
+    return legendsWorld(profileId,trainingGroup,request.body,gameFilter,invited)
   if(typeof action==='string'&&action.startsWith('challenge-'))
     return challenges(profileId,trainingGroup,request.body,gameFilter,invited)
   if (action === 'practice-open' || action === 'practice-finish') {

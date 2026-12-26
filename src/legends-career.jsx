@@ -452,7 +452,9 @@ export default function LegendsCareer({ accountId, initialDay, initialMeet, init
     go('trial',{panel:'challenges',duel:duelLink.duel})
   },[duelLink,screen])
   const [inRace,reportRace]=useState(false)
-  const box=useChallenges(player,save,inRace?'racing':screen,onRevoked)
+  const [world,setWorld]=useState(entry)
+  const onMap=world.open && screen==='home'
+  const box=useChallenges(player,save,inRace?'racing':onMap?'world':screen,onRevoked)
   useClubActivity(save,player,inRace?'racing':screen)
   const demoMemory=useRef(null)
   const progress=useCareerProgress({screen,player,recordId,demo,demoKey,demoMemory,save,onRevoked,inRace})
@@ -470,8 +472,6 @@ export default function LegendsCareer({ accountId, initialDay, initialMeet, init
   const [outdoors,setOutdoors] = useState(Boolean(team.pool))
   // The map is an optional home view. Returning from a workout keeps the
   // last doorway and light without adding anything to a swimmer's save.
-  const [world,setWorld]=useState(entry)
-  const onMap=world.open && screen==='home'
   const homeLabel=world.open?'Himlabadet':'Simhallen'
   const frame = useRef(null)
   const trainingGuard = useRef(null)
@@ -658,7 +658,8 @@ export default function LegendsCareer({ accountId, initialDay, initialMeet, init
       </div>}
       {screen==='welcome'&&<Journey {...{player,progress,go,trainingRules}} Icon={SymbolIcon}/>}
       {onMap&&<World model={playingModel} nickname={player.nickname} energy={progress.data?.balances?.energy}
-        world={world} update={setWorld} go={go}/>}
+        world={world} update={setWorld} go={go} {...{player,box,localBook,onRevoked}} levels={progress.levels}
+        save={demo?null:saveGame} relay={members=>{chooseMates(members);go('relay')}}/>}
       {screen === 'home' && !onMap && <>
         <div className="sc-top">
           <b>SWIM <em>LEGENDS</em></b>
@@ -678,7 +679,8 @@ export default function LegendsCareer({ accountId, initialDay, initialMeet, init
         back={()=>go('home')} train={()=>go('center')}/>}
       {(screen==='trial'||screen==='records'||screen==='tour')&&<Trials initialMeet={demo&&initialMeet} reportRace={reportRace} panel={lesson?.panel} demoDay={demoDay} onProgress={updateProgress} initial={screen} pool={lesson?.pool??(outdoors?50:25)} player={player}
         homeLabel={homeLabel} box={box} duelTarget={lesson?.duel} club={()=>go('club',{sharing:true})} special={stroke=>go('special',{stroke})} initialPractice={lesson?.practice} trainPractice={trainPractice} demoMemory={demoMemory}
-        initialEvent={lesson?.event} train={plan=>go(plan.mode==='turn'?'center':'academy',plan)}
+        initialEvent={lesson?.event} initialOpponent={lesson?.opponent} initialInvitation={lesson?.invitation}
+        train={plan=>go(plan.mode==='turn'?'center':'academy',plan)}
         progress={progress} save={demo?null:saveGame} demoKey={demoKey} demoRecords={demoRecords}
         onRevoked={onRevoked} guard={trainingGuard} back={()=>lesson?.fromSpecial?go('special',{stroke:lesson.event.stroke,pool:lesson.pool}):go(['book','duel'].includes(lesson?.panel)?'club':'home')}/>}
       {(screen==='club'||screen==='calendar') && <ClubRoom progress={progress.now} openBook={()=>go('records',{panel:'book'})} onSharing={(joined,live)=>setPlayer(p=>p.live===live&&p.joined===joined?p:{...p,joined,live})} initialTab={screen==='calendar'?'heat':'relay'} player={player} save={save} showGrowth={progress.show} level={progress.now?.level||1}

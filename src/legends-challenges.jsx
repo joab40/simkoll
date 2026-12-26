@@ -31,7 +31,7 @@ export function ChallengeButton({box,person,event,pool,best,back=false,club,open
   </div>
 }
 
-function Card({item,box,book,prepare,highlight}){
+export function ChallengeCard({item,box,book,prepare,highlight}){
   const [confirm,setConfirm]=useState(false)
   const person=box.data.people[item.peer]
   const {incoming,result,pool,total,unread}=item
@@ -105,7 +105,7 @@ export default function ChallengeBoard({box,book,club,create,prepare,target}){
           {label} <b data-new={groups[i].some(it=>it.unread)}>{groups[i].length}</b></button>)}</div>
       {target&&found<0&&<p role="status">Duellen är inte längre tillgänglig.</p>}
       <div className="dc-grid">{list.slice(0,limit).map(item=>
-        <Card key={item.id} {...{item,box,book,prepare}} highlight={item.id===target}/>)}</div>
+        <ChallengeCard key={item.id} {...{item,box,book,prepare}} highlight={item.id===target}/>)}</div>
       {!list.length&&<div className="pb-empty"><h3>{['Inga väntande utmaningar','Inga skickade utmaningar','Inga avgjorda dueller än'][selected]}</h3>
         <p>{['Nya utmaningar finns här i sju dagar.','Välj en gren där du har ett spel-PB och en kompis i gruppen.','Här kan ni jämföra tider och utmana varandra igen i 30 dagar.'][selected]}</p></div>}
       {list.length>limit&&<button type="button" onClick={()=>more(limit+6)}>Visa fler</button>}

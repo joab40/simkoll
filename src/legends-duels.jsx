@@ -10,9 +10,9 @@ import './legends-duels.css'
 const Replay=deferredPanel(()=>import('./legends-arena.jsx'),'Öppnar duellen…')
 
 // Never resurrect a selection after a course change, late response or failed read.
-export function useDuelOpponents(enabled,save,player,event,pool){
+export function useDuelOpponents(enabled,save,player,event,pool,initialId=null){
   const [list,setList]=useState(null)
-  const [id,choose]=useState(null)
+  const [id,choose]=useState(initialId)
   const [request,reload]=useState(0)
   const key=trialKey(pool,event)
   const api=useRef(save)
