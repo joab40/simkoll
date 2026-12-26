@@ -87,7 +87,7 @@ function List({meets,coach,groups,people,create,open,series}){
   </>
 }
 
-function Desk({coach,code,save,player,profiles=[],demo,guard,switchMode,series}){
+function Desk({initialId,coach,code,save,player,profiles=[],demo,guard,switchMode,series}){
   const [data,setData]=useState(null)
   const [draft,setDraft]=useState(null)
   const [dirty,setDirty]=useState(false)
@@ -108,7 +108,7 @@ function Desk({coach,code,save,player,profiles=[],demo,guard,switchMode,series})
   },[guard,dirty])
   useEffect(()=>{
     alive.current=true
-    send({action:'km-list'})
+    send(initialId?{action:'km-get',id:initialId}:{action:'km-list'})
     return ()=>{alive.current=false}
   },[])
   const request=useCallback((payload,group)=>session?session(payload):coach?

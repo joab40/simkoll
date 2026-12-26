@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises'
 import { initial,presets,saveOutfit } from '../shared/legends-player.js'
 import { planningMonday,planningAddDays } from '../shared/weekly-planning.js'
 import { assign,clubSplit,distribute,individualHeat,simulateRelay,lineupProblem,newTeam,placement,relayBonus,relayClock,replayAt,standings } from '../shared/legends-club.js'
+import { defaultTour } from '../shared/legends-tour-season.js'
 import { strokeForLeg } from '../src/legends-relay.js'
 
 const ids=Array.from({length:11},(_,i)=>'10000000-0000-4000-8000-'+String(i+1).padStart(12,'0'))
@@ -95,7 +96,10 @@ test('Club API scopes the roster, protects drafts and merges concurrent starts w
         {...base,competition_events:{...base.competition_events,id:'relay',label:'4x50 m frisim'}},
         {...base,competition_events:{...base.competition_events,competition_id:'other'}}])
     }
-    if(table==='app_settings')return ok([{setting_key:'swim_legends_technique',setting_value:{revision:7,value:{freestyle:{entry:10}}}},
+    if(table==='app_settings')return ok([
+      ...(q.get('setting_key').includes('swim_legends_records')?[{setting_key:'swim_legends_records',
+        setting_value:{revision:1,value:{'25-50-freestyle|Dam|KJR':{time:'30,30',holder:'Private holder',date:'',meet:'',splits:''}}}}]:[]),
+      {setting_key:'swim_legends_technique',setting_value:{revision:7,value:{freestyle:{entry:10}}}},
       {setting_key:'module_swim_legends',setting_value:{scope:'groups',groupIds:['junior']}},
       {setting_key:'swim_legends_beta',setting_value:allowed?{groupId:null,profileIds:allowed}:{groupId:'junior'}}])
     if(table==='profile_sessions'){
@@ -106,6 +110,18 @@ test('Club API scopes the roster, protects drafts and merges concurrent starts w
     if(table==='training_groups')return ok(active?[{id:'junior',name:'Junior'}]:[])
     if(['personal_training_sessions','season_swim_goals','cross_training_goals','planning_week_types'].includes(table))return ok([])
     if(table==='swim_legends_championships'){
+      if(q.get('select').includes('title')){
+        assert.equal(q.get('status'),'in.(open,seeded,racing,finished)')
+        assert.equal(q.get('group_ids'),'ov.{junior}')
+        const race={stage:'junior',raceClass:'Dam',best:3022}
+        return ok([
+          {status:'finished',title:'Vinter-KM',meet_date:stockholmDate(),records:{
+            '25-50-freestyle':{[key(0)]:race,[key(9)]:race,[key(10)]:race},
+            '25-4x50-medley':{[key(0)]:race},
+          }},
+          {status:'open',title:'Nästa KM',id:'next',meet_date:planningAddDays(week,7),entry_mode:'self',pool:25},
+        ])
+      }
       assert.equal(q.get('status'),'in.(racing,finished)')
       assert.equal(q.get('group_ids'),'ov.{junior}')
       return ok([{meet_date:'2026-01-03',records:{
@@ -171,6 +187,7 @@ test('Club API scopes the roster, protects drafts and merges concurrent starts w
   assert.equal((await play(0,'club-draft')).code,403)
   assert.equal((await play(0,'club-monitor')).code,403)
   assert.equal((await play(0,'club-records')).code,403)
+  assert.equal((await play(0,'club-news')).code,403)
   assert.equal((await manage({action:'club-monitor'},assistant)).code,403)
   assert.equal((await play(0,'club-open',{gameId:ids[1]})).code,409)
   assert.equal((await play(0)).data.people,undefined)
@@ -210,6 +227,14 @@ test('Club API scopes the roster, protects drafts and merges concurrent starts w
   assert.equal(report.data.people[1].activity,null)
   assert.equal(report.data.people[0].results[0].total,3022)
   assert.doesNotMatch(JSON.stringify(report.data),/giftCoins|gameId|training_state|outfits|club_activity/)
+  const news=await play(0,'club-news',{group:'other',line:2500,scope:['other'],full:true})
+  assert.equal(news.code,200,JSON.stringify(news.data))
+  assert.equal(news.data.stories.length,1)
+  assert.deepEqual(news.data.stories[0].line,{level:'KJR',time:3030,gap:-8})
+  assert.equal(news.data.stories[0].nickname,'Avatar 0')
+  assert.equal(news.data.events.find(m=>m.kind==='km').title,'Nästa KM')
+  assert.doesNotMatch(JSON.stringify(news.data),/profile|giftCoins|gameId|model|activity|testPb|Private holder|10000000-/)
+  assert.deepEqual((await manage({action:'club-news'})).data,news.data)
   const list=await play(0,'club-records')
   assert.equal(list.code,200,JSON.stringify(list.data))
   assert.deepEqual(list.data.records.map(r=>[r.key,r.total,r.holders.length]),[['25-50-freestyle',3022,2],['50-50-freestyle',3215,1]])
@@ -366,13 +391,23 @@ test('club records use the official start date across eligible groups, without o
       {stroke:'freestyle',distance:100,total:6200-10*i,played:'2026-12-30'}]},
   }))
   const options={scope:['junior','senior'],group:'junior',invited:ids.slice(0,2),
-    studio:{tour:{value:{recordsFrom:'2027-01-01'}}}}
+    studio:{tour:{value:{...defaultTour,recordsFrom:'2027-01-01'}}}}
   t.mock.method(globalThis,'fetch',async resource=>{
     const url=new URL(resource),q=url.searchParams
     switch(url.pathname.split('/').at(-1)){
       case 'training_groups':return Response.json([{id:'junior',name:'Junior'}])
       case 'swim_legends_players':return Response.json(q.has('profile_id')?[rows[0]]:rows.filter(r=>q.get('club_group')==='eq.'+r.club_group))
+      case 'swim_legends_relays':
+        assert.equal(q.get('group_id'),'eq.junior')
+        assert.equal(q.get('published'),'eq.true')
+        return Response.json([])
       case 'swim_legends_championships':
+        if(q.get('select').includes('title')){
+          assert.equal(q.get('group_ids'),'ov.{junior}')
+          return Response.json([{status:'finished',meet_date:'2027-01-22',records:{'25-50-freestyle':{
+            [key(0)]:{best:2850,played:'2026-12-30',raceClass:'Dam-junior'},
+          }}}])
+        }
         assert.equal(q.get('group_ids'),'ov.{junior,senior}')
         return Response.json([{meet_date:'2026-12-27',records:{'25-50-freestyle':{[key(0)]:{best:2790}}}},
           {meet_date:'2027-01-22',records:{'25-50-freestyle':{[key(0)]:{best:2850,played:'2026-12-30'}}}}])
@@ -396,6 +431,10 @@ test('club records use the official start date across eligible groups, without o
   assert.equal(grouped.aquaSwimmers[0].nickname,'Avatar 0')
   assert.equal(grouped.aquaSwimmers[0].aqua[0].total,3010)
   assert.doesNotMatch(JSON.stringify(grouped.aquaSwimmers),/Avatar 1|profile|club_key|10000000-|20000000-/)
+  const news=await legendsClub({...options,profile:{id:ids[0]},filter:'',body:{action:'club-news'}})
+  assert.deepEqual(news.stories.map(s=>[s.nickname,s.total,s.source]),[['Avatar 0',3010,'Sundsvall Cup']])
+  assert.equal(news.stories[0].improvement,undefined)
+  assert.equal(news.stories[0].line,undefined)
   const groupBoard=await legendsClub({...options,body:{action:'club-records'}})
   assert.equal(groupBoard.aquaSwimmers.length,1)
   assert.equal(groupBoard.aquaSwimmers[0].mine,undefined)

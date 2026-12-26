@@ -1,0 +1,99 @@
+.sl-news {
+  container:news / inline-size;color:#f5fbff;font-variant-numeric:tabular-nums;
+  --kn-rule:#275375;--kn-mint:#72f7d0;
+}
+.lc-club .lc-tabs:has(>button:nth-child(9)) {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));width:100%}
+.lc-club .lc-tabs:has(>button:nth-child(9)) button:not(.sl-race-button) {white-space:normal;padding-inline:5px}
+@container career (max-width:740px) {
+  .lc-club .lc-tabs:has(>button:nth-child(9)) {grid-template-columns:repeat(6,minmax(0,1fr))}
+  .lc-club .lc-tabs:has(>button:nth-child(10))>button:nth-last-child(-n+2) {grid-column:span 3}
+}
+.sl-news>header,.kn-agenda h3,.kn-tags,.kn-score {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.sl-news>header {justify-content:space-between;margin-bottom:14px}
+.lc-club .sl-news>header h3 {font-size:clamp(28px,4cqw,39px);letter-spacing:-.055em;font-style:italic;line-height:1}
+.sl-news>header em,.kn-agenda svg {color:var(--cyan)}
+.lc-club .sl-news .kn-switch:not(.sl-race-button) {display:none}
+.kn-layout {display:grid;grid-template-columns:minmax(0,1.8fr) minmax(290px,1fr);align-items:start;gap:16px}
+.kn-feed {display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.kn-lead,.kn-empty {
+  background:linear-gradient(100deg,#021531fc 5%,#07345cef 43%,#00688846),url('/swim-legends-outdoor.jpg') center 53%/cover;
+  position:relative;isolation:isolate;border:1px solid #2cb3d6;border-radius:20px;overflow:hidden;
+  display:grid;align-items:center;min-height:228px;padding:clamp(17px,2.4cqw,28px);
+}
+.kn-empty {justify-content:start;align-content:center;gap:10px}
+.kn-empty p {max-width:38ch;text-shadow:0 1px 3px #001531}
+.kn-lead[data-record=true] {border-color:#e4bf64}
+.kn-lead .kn-avatar {position:absolute;inset:0 0 0 auto;width:42%;z-index:-1}
+.kn-lead .kn-avatar canvas {
+  position:absolute;top:-11%;right:-10%;width:127%;max-width:none;height:188%;object-position:center top;
+  filter:drop-shadow(0 6px 6px #001840aa) drop-shadow(0 0 18px #42e3ff70);
+}
+.kn-lead .kn-copy {max-width:66%;text-shadow:0 2px 6px #011124}
+.kn-source {color:#b2d8ee;font-size:13px;font-weight:650}
+.kn-lead .kn-source {color:#91f5ff;font-weight:800}
+.kn-copy h4 {margin:3px 0;color:white;font-size:19px;line-height:1.13;letter-spacing:-.03em;text-wrap:balance}
+.kn-lead h4 {font-size:clamp(25px,3.2cqw,36px);margin:7px 0}
+.kn-event {font-size:14px;color:#d7eaff;font-weight:600}
+.kn-score {margin-top:5px;color:var(--cyan);font-weight:750;font-size:13px;gap:12px}
+.kn-score strong {font-size:23px;line-height:1.15;letter-spacing:-.035em;color:#fff}
+.kn-lead .kn-score strong {font-size:clamp(34px,4.7cqw,50px)}
+.kn-copy .kn-line {margin-top:4px;font-size:14px;color:var(--kn-mint);font-weight:750}
+.sl-news [data-record=true] :is(.kn-score strong,.kn-line) {color:#ffdc76}
+.kn-tags:not(:empty) {margin-top:10px;gap:6px}
+.kn-tags span {font-weight:800;font-size:12px;color:#092a42;padding:4px 9px;border-radius:30px;background:var(--kn-mint);text-shadow:none}
+.kn-tags [data-place="1"] {background:linear-gradient(#fff4a8,#ffc342)}
+.kn-tags [data-place="2"] {background:linear-gradient(#f4fcff,#b1c6e7)}
+.kn-tags [data-place="3"] {background:linear-gradient(#ffe0c5,#f79866)}
+.kn-story,.kn-agenda {border:1px solid var(--kn-rule);border-radius:17px;background:linear-gradient(115deg,#0d3053,#071e39)}
+.kn-story {display:flex;align-items:center;gap:16px;padding:16px 19px}
+.kn-story .kn-avatar {
+  width:clamp(58px,7cqw,80px);flex:none;border-radius:50%;overflow:hidden;border:2px solid #4a9ebd;
+  background:radial-gradient(ellipse at 50% 70%,#1a749f,#071e39)
+}
+.kn-story .kn-avatar canvas {width:100%;height:auto}
+.kn-story .kn-copy {flex:1;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center}
+.kn-story :is(h4,.kn-source,.kn-event) {grid-column:1}
+.kn-story .kn-score {grid-area:1/2/4/3;display:grid;text-align:right;gap:1px;margin:0 0 0 12px}
+.kn-story :is(.kn-line,.kn-tags) {grid-column:1/-1}
+.lc-club .kn-feed summary {font-weight:700;color:#9befff}
+.kn-agenda {padding:0 18px}
+.lc-club .kn-agenda h3 {padding:17px 0;font-size:21px}
+.kn-agenda p {padding-bottom:18px}
+.lc-club .sl-news .kn-meet:not(.sl-race-button) {
+  display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;
+  padding:15px 0;text-align:left;background:none;border:0;border-top:1px solid var(--kn-rule);width:100%;border-radius:0;
+}
+.kn-meet time {
+  display:grid;place-items:center;min-width:48px;min-height:53px;padding:6px;border-radius:11px;
+  background:#08213c;border:1px solid #387293;font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#7beaff
+}
+.kn-meet time b {color:#fff;font-size:21px;line-height:1.1;letter-spacing:-.02em}
+.kn-meet span {display:grid;gap:3px}
+.kn-meet strong {font-size:16px;line-height:1.2}
+.kn-meet small {color:#b8d7f0;font-weight:600;font-size:12px}
+.kn-meet small[data-open=true] {color:var(--kn-mint)}
+.kn-meet i {color:var(--cyan);font-size:19px;font-style:normal}
+.kn-agenda button:hover strong {color:var(--cyan)}
+@container news (max-width:780px) {
+  .kn-layout {grid-template-columns:minmax(0,1fr)}
+  .sl-news>header {gap:12px}
+  .lc-club .sl-news .kn-switch:not(.sl-race-button) {display:flex}
+  .sl-news>header .lc-toggle {width:100%}
+  .sl-news[data-agenda=true] :is(.kn-feed,.lc-toggle),.sl-news[data-agenda=false] .kn-agenda {display:none}
+}
+@container news (max-width:490px) {
+  .kn-story {padding:13px;gap:10px;align-items:start}
+  .kn-story .kn-avatar {width:46px}
+  .kn-story .kn-copy {display:block}
+  .kn-story .kn-score {display:flex;gap:9px;margin:5px 0 0}
+  .kn-lead {padding:15px;min-height:215px;background-position:60% 50%}
+  .kn-lead .kn-copy {max-width:none}
+  .kn-lead :is(.kn-source,h4,.kn-event,.kn-score) {max-width:68%}
+  .kn-lead h4 {font-size:23px}
+  .kn-lead .kn-avatar {inset:0 0 auto auto;height:78%;width:40%;mask-image:linear-gradient(black 58%,transparent 86%)}
+  .kn-lead .kn-avatar canvas {top:-5%;right:-8%;width:127%;height:144%}
+  .kn-score {gap:6px}
+  .kn-source,.kn-event,.kn-score {font-size:12px}
+  .kn-copy h4 {text-wrap:pretty}
+  .kn-lead .kn-line {font-size:13px;background:#041837dc;padding:4px 6px;border-radius:6px;width:fit-content}
+}

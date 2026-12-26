@@ -348,8 +348,8 @@ function HomeMenu({ player, go, edit, progress, headline,duelCount,explore,train
           </button>
         </div>
       </div>
-      <button className="lp-open sc-club-link" type="button" onClick={()=>go('club')}>
-        <SymbolIcon name="team"/><span>Klubbrummet<small>Mitt lag, KM och klubbrekord</small></span><b>→</b>
+      <button className="lp-open sc-club-link" type="button" onClick={()=>go('club',{panel:'news'})}>
+        <SymbolIcon name="team"/><span>Klubbrummet<small>Klubb News, mitt lag och KM</small></span><b>→</b>
       </button>
       {!!duelCount&&<button type="button" className="lp-open sc-club-link dc-shortcut" onClick={()=>go('trial',{panel:'challenges'})}>
         <SymbolIcon name="bolt"/><span>Kompisdueller<small>{duelCount} {duelCount===1?'oläst':'olästa'} · Visa utmaningar och resultat</small></span><b>→</b>
@@ -672,13 +672,14 @@ export default function LegendsCareer({ accountId, initialDay, initialMeet, init
       {screen==='progress' && <MyProgress goals={()=>go('goals')} player={player} progress={progress} demo={demo} session={session}
         advise={tip=>tip.screen==='studio'?edit('studio'):go(tip.screen,tip.options)}
         back={()=>go('home')} train={()=>go('center')} special={stroke=>go('special',{stroke})}/>}
-      {(screen==='trial'||screen==='records'||screen==='tour')&&<Trials initialMeet={demo&&initialMeet} reportRace={reportRace} panel={lesson?.panel} demoDay={demoDay} onProgress={updateProgress} initial={screen} pool={lesson?.pool??(outdoors?50:25)} player={player}
-        homeLabel={homeLabel} box={box} duelTarget={lesson?.duel} club={()=>go('club',{sharing:true})} special={stroke=>go('special',{stroke})} initialPractice={lesson?.practice} trainPractice={trainPractice} demoMemory={demoMemory}
+      {(screen==='trial'||screen==='records'||screen==='tour')&&<Trials initialMeet={lesson?.meetId||(demo&&initialMeet)} reportRace={reportRace} panel={lesson?.panel} demoDay={demoDay} onProgress={updateProgress} initial={screen} pool={lesson?.pool??(outdoors?50:25)} player={player}
+        homeLabel={lesson?.fromNews?'Klubb News':homeLabel} box={box} duelTarget={lesson?.duel} club={()=>go('club',{sharing:true})} special={stroke=>go('special',{stroke})} initialPractice={lesson?.practice} trainPractice={trainPractice} demoMemory={demoMemory}
         initialEvent={lesson?.event} initialOpponent={lesson?.opponent} initialInvitation={lesson?.invitation}
         train={plan=>go(plan.mode==='turn'?'center':'academy',plan)}
         progress={progress} save={demo?null:saveGame} demoKey={demoKey} demoRecords={demoRecords}
-        onRevoked={onRevoked} guard={trainingGuard} back={()=>lesson?.fromSpecial?go('special',{stroke:lesson.event.stroke,pool:lesson.pool}):go(['book','duel'].includes(lesson?.panel)?'club':'home')}/>}
-      {(screen==='club'||screen==='calendar') && <ClubRoom progress={progress.now} openBook={()=>go('records',{panel:'book'})} onSharing={(joined,live)=>setPlayer(p=>p.live===live&&p.joined===joined?p:{...p,joined,live})} initialTab={screen==='calendar'?'heat':'relay'} player={player} save={save} showGrowth={progress.show} level={progress.now?.level||1}
+        onRevoked={onRevoked} guard={trainingGuard} back={()=>lesson?.fromNews?go('club',{panel:'news'}):lesson?.fromSpecial?go('special',{stroke:lesson.event.stroke,pool:lesson.pool}):go(['book','duel'].includes(lesson?.panel)?'club':'home')}/>}
+      {(screen==='club'||screen==='calendar') && <ClubRoom demoDay={demoDay} openTour={meetId=>go('tour',{meetId,fromNews:true})}
+        progress={progress.now} openBook={()=>go('records',{panel:'book'})} onSharing={(joined,live)=>setPlayer(p=>p.live===live&&p.joined===joined?p:{...p,joined,live})} initialTab={screen==='calendar'?'heat':lesson?.panel==='news'?'news':'relay'} player={player} save={save} showGrowth={progress.show} level={progress.now?.level||1}
         homeLabel={homeLabel} showSharing={lesson?.sharing} duelCount={box.count} openDuel={()=>go('trial',{panel:'duel'})} onRevoked={onRevoked} guard={trainingGuard} back={()=>go('home')}/>}
       {['center','shop','academy'].includes(screen) && <TrainingCenter day={progress.day} playingModel={playingModel} showProgress={()=>go('progress')} onProgress={updateProgress} openStudio={()=>edit('studio')} initialAcademy={screen==='academy'} initialShop={screen==='shop'} player={player} save={demo ? null : saveGame} demoKey={demoKey} onRevoked={onRevoked}
         showPractice={showPractice} fromPractice={lesson?.fromPractice} demoMemory={demoMemory}

@@ -13,6 +13,8 @@ import { ClubLeg,FinishBoard,Playback } from './legends-club-race.jsx'
 import { practiceClub,practiceRace,playPractice } from './legends-club-demo.js'
 import { deferredPanel } from './deferred-panel.jsx'
 import './legends-club.css'
+import ClubNews,{practiceNews} from './legends-news.jsx'
+import { usePublished } from './legends-studio-context.js'
 import AquaBoard from './legends-aqua.jsx'
 import { RecordList, practiceResults } from './legends-records.jsx'
 
@@ -347,7 +349,7 @@ function ClubInvite({player,progress,showGrowth,groupId,send,busy,back}){
         <summary>Mer om synlighet</summary>
         <p>Din avatar kan promenera på gruppens karta även när du är offline. Du väljer själv om du vill visa att du är på kartan.</p>
         <p>Tränarna ser dina tävlings-PB, XP, Gainz, mynt, energi och egenskaper. De kan ge mynt och energi eller justera egenskaper. Tränare med tillgång till kalendern kan provsimma dina grenval.</p>
-        <p>I KM och Lagkappsserien visas din tävlingsstil. Andra grupper ser KM-tider och spelrekord utan ditt namn. Om du lämnar döljs ditt namn och din avatar. Tiderna finns kvar.</p>
+        <p>I Klubb News kan gruppen se dina tävlingsresultat. I KM och Lagkappsserien visas din tävlingsstil. Andra grupper ser KM-tider och spelrekord utan ditt namn. Om du lämnar döljs ditt namn och din avatar. Tiderna finns kvar.</p>
         <p>Din träningsdagbok är privat. Du kan lämna när du vill. Kompisdueller och extra delning med tränarna väljer du själv under Min synlighet i klubben.</p>
       </details>
     </div>
@@ -358,9 +360,12 @@ function ClubInvite({player,progress,showGrowth,groupId,send,busy,back}){
   </section>
 }
 
-function ClubWeek({homeLabel='Simhallen',coach,progress,openBook,openDuel,duelCount,showSharing,onSharing,practice,player,level,initialTab,save,showGrowth,guard,code,group,profiles,offset,onRevoked,back,changeWeek,changeGroup}){
+function ClubWeek({homeLabel='Simhallen',coach,openTour,demoDay,progress,openBook,openDuel,duelCount,showSharing,onSharing,practice,player,level,initialTab,save,showGrowth,guard,code,group,profiles,offset,onRevoked,back,changeWeek,changeGroup}){
   const [tab,setTab]=useState(initialTab||'relay')
   const [records,setRecords]=useState(null)
+  const [news,setNews]=useState(null)
+  const [kmId,setKmId]=useState(null)
+  const tour=usePublished('tour')?.value
   const [sharing,setSharing]=useState({live:false,testPb:false,practice:false,duels:false})
   function visibility(){
     return <div className="lc-sharing">
@@ -388,6 +393,11 @@ function ClubWeek({homeLabel='Simhallen',coach,progress,openBook,openDuel,duelCo
   function load(){send({action:'club-open',sync:true})}
   const relay=tab==='relay'
   const showingRecords=tab==='records'||tab==='aqua'
+  function refresh(){
+    if(!data)return load()
+    if(tab==='news'||showingRecords)return send({action:tab==='news'?'club-news':'club-records'})
+    load()
+  }
   async function getCalendar(){
     if(practice)return [{id:'demo',number:1,title:'Simkoll Cup',start:data.week,end:planningAddDays(data.week,6),
       distance:100,stroke:'medley',ids:coach?data.people.slice(0,4).map(p=>p.id):['me']}]
@@ -412,10 +422,15 @@ function ClubWeek({homeLabel='Simhallen',coach,progress,openBook,openDuel,duelCo
     const action=body.action
     try{
       let next
-      if(action==='club-records'){
-        const result=practice?practiceResults(data.people,data.me):coach?await apiRequest(url,code,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}):
-          await save({...body,gameId:player.gameId})
-        if(alive.current)setRecords(result)
+      if(action==='club-records'||action==='club-news'){
+        const isNews=action==='club-news'
+        if(practice)next=isNews?practiceNews(data,demoDay,tour):practiceResults(data.people,data.me)
+        else if(coach)next=await apiRequest(url,code,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
+        else next=await save({...body,gameId:player.gameId})
+        if(alive.current){
+          if(isNews)setNews(next)
+          else setRecords(next)
+        }
         return
       }
       if(practice){
@@ -436,7 +451,10 @@ function ClubWeek({homeLabel='Simhallen',coach,progress,openBook,openDuel,duelCo
         else if(!next.me)setSharing({live:false,testPb:false,practice:false,duels:false})
         if(action==='club-visibility')setNote('Din synlighet är sparad.')
       }
-      if(!coach&&!next.me&&(tab==='roster'||showingRecords))setTab('relay')
+      if(!coach&&!next.me){
+        setNews(null);setRecords(null)
+        if(tab!=='heat')setTab('relay')
+      }
       const editing=coach && offset>=0 && (!next.board?.published || practice&&action==='club-open')
       setDraft(editing?defaultDraft(next):null)
       setDirty(false)
@@ -465,6 +483,20 @@ function ClubWeek({homeLabel='Simhallen',coach,progress,openBook,openDuel,duelCo
   }
   const round=data?.round
   const joined=data&&(data.me||coach)
+  useEffect(()=>{
+    if(tab==='news'&&joined&&!round)send({action:'club-news'})
+  },[tab,joined,round])
+  function openEvent({kind,id}){
+    if(!allowChange())return
+    if(kind==='tour')return openTour(id)
+    if(kind==='km'){setKmId(id);setTab('km')}
+    if(kind==='relay'){
+      if(offset!==0)return changeWeek(0)
+      setTab('relay')
+      if(!practice&&!coach)load()
+    }
+    top.current?.scrollIntoView({block:'start'})
+  }
   const sharingPanel=useRef(null)
   // Only follow the visibility shortcut for existing members. A new member
   // goes straight to the room, even when arriving via a duel invitation.
@@ -481,7 +513,7 @@ function ClubWeek({homeLabel='Simhallen',coach,progress,openBook,openDuel,duelCo
     <div className="lc-line lc-nav">
       {!coach&&<button type="button" disabled={busy} onClick={()=>allowChange()&&back()}>← {homeLabel}</button>}
       {coach&&changeGroup(allowChange)}
-      {joined&&!practice&&!round&&tab!=='heat'&&tab!=='km'&&tab!=='series'&&<button type="button" disabled={busy} onClick={()=>allowChange()&&(showingRecords?send({action:'club-records'}):load())}>Uppdatera ↻</button>}
+      {joined&&!practice&&!round&&tab!=='heat'&&tab!=='km'&&tab!=='series'&&<button type="button" disabled={busy} onClick={()=>allowChange()&&refresh()}>Uppdatera ↻</button>}
       <b>SWIM <em>LEGENDS</em></b>
     </div>
     {practice&&<div className="lc-note">Övningsläge · Exempelspelare och speltider. Inget sparas.</div>}
@@ -494,16 +526,17 @@ function ClubWeek({homeLabel='Simhallen',coach,progress,openBook,openDuel,duelCo
       </div>}
     </div>
     {!round&&error&&<div className="lc-line"><p role="alert">{error}</p>
-      <button type="button" disabled={busy} onClick={()=>allowChange()&&(showingRecords?send({action:'club-records'}):load())}>Hämta igen</button></div>}
+      <button type="button" disabled={busy} onClick={()=>allowChange()&&refresh()}>Hämta igen</button></div>}
     {note&&relay&&<p className="lc-success" role="status">{note}</p>}
     {busy&&!round&&<p role="status">{data?'Uppdaterar…':'Hämtar klubbrummet…'}</p>}
     {data&&relay&&!joined&&<ClubInvite player={player} progress={progress} showGrowth={showGrowth} groupId={data.groupId}
       send={send} busy={busy} back={()=>allowChange()&&back()}/>}
     {data&&!round&&<div className="lc-toggle lc-tabs" role="group" aria-label="Välj aktivitet">
+      {joined&&<button type="button" disabled={busy} aria-pressed={tab==='news'} onClick={()=>chooseTab('news')}>Klubb News</button>}
       {(joined||!relay)&&<button type="button" disabled={busy} aria-pressed={relay} onClick={()=>chooseTab('relay')}>{joined?'Lagkapp':'Klubbrummet'}</button>}
       {joined&&!coach&&<button type="button" disabled={busy} aria-pressed={tab==='series'} onClick={()=>chooseTab('series')}>Lagkappsserien</button>}
       <button type="button" disabled={busy} aria-pressed={tab==='heat'} onClick={()=>chooseTab('heat')}>{coach?'Simulera tävling':'Mina starter'}</button>
-      {joined&&!coach&&<button type="button" disabled={busy} aria-pressed={tab==='km'} onClick={()=>chooseTab('km')}>KM</button>}
+      {joined&&!coach&&<button type="button" disabled={busy} aria-pressed={tab==='km'} onClick={()=>{setKmId(null);chooseTab('km')}}>KM</button>}
       {joined&&!coach&&openDuel&&<button type="button" disabled={busy} onClick={()=>allowChange()&&openDuel()}>Utmaningar {!!duelCount&&<b className="dc-badge">{duelCount}</b>}</button>}
       {openBook&&<button type="button" disabled={busy} onClick={()=>allowChange()&&openBook()}>Rekordboken</button>}
       {joined&&[['records','Spelrekord'],['aqua','AQUA-toppen']].map(([key,title])=>
@@ -514,9 +547,11 @@ function ClubWeek({homeLabel='Simhallen',coach,progress,openBook,openDuel,duelCo
         }}>{title}</button>)}
       {joined&&<button type="button" disabled={busy} aria-pressed={tab==='roster'} onClick={()=>chooseTab('roster')}>Alla simmare</button>}
     </div>}
+    {joined&&tab==='news'&&!round&&news&&<ClubNews news={news} people={data.people} me={data.me}
+      openEvent={!coach?openEvent:null} openTour={!!openTour} busy={busy}/>}
     {joined&&tab==='records'&&!round&&records&&<RecordList records={records.records} classRecords={records.classRecords} recordsFrom={records.recordsFrom} practice={practice}/>}
     {joined&&tab==='aqua'&&!round&&records&&<AquaBoard people={practice?records.people:records.aquaSwimmers||[]} recordsFrom={records.recordsFrom} practice={practice}/>}
-    {joined&&tab==='km'&&!round&&!coach&&<Championships save={save} player={player} demoOnly={practice} guard={guard}/>}
+    {joined&&tab==='km'&&!round&&!coach&&<Championships initialId={kmId} save={save} player={player} demoOnly={practice} guard={guard}/>}
     {joined&&tab==='series'&&!round&&!coach&&<Championships seriesOnly save={save} player={player} demoOnly={practice} guard={guard}/>}
     {data&&tab==='heat'&&!round&&<Meet key={data.week} data={data} coach={coach} player={player} level={level} getCalendar={getCalendar}/>}
     {joined&&tab==='roster'&&!round&&<div className="lc-bench lc-roster">
@@ -563,6 +598,11 @@ function ClubWeek({homeLabel='Simhallen',coach,progress,openBook,openDuel,duelCo
 export default function ClubRoom({coach=false,groups=[],profiles=[],initialGroup='',initialOffset=0,...props}){
   const [chosen,setGroup]=useState(initialGroup)
   const [offset,setOffset]=useState(initialOffset)
+  const [entry,setEntry]=useState(props.initialTab)
+  function changeWeek(week){
+    setEntry('relay')
+    setOffset(week)
+  }
   const group=chosen===practiceId||groups.some(([id])=>id===chosen)?chosen:groups[0]?.[0]||''
   const practice=coach?group===practiceId:!props.save
   function changeGroup(allow){
@@ -578,7 +618,7 @@ export default function ClubRoom({coach=false,groups=[],profiles=[],initialGroup
     {coach&&!group?<div className="lc-body">
       <h2>Lagbyggaren</h2><p>Välj en testgrupp eller enskilda betaspelare under Inställningar. Simmarna går sedan med i Klubbrummet i spelet.</p>
       <button type="button" className="sc-primary" onClick={()=>setGroup(practiceId)}>Prova med exempellag →</button>
-    </div>:<ClubWeek {...props} key={group+'-'+offset} coach={coach} group={group} practice={practice}
-      offset={offset} changeWeek={setOffset} profiles={profiles} changeGroup={changeGroup}/>}
+    </div>:<ClubWeek {...props} initialTab={entry} key={group+'-'+offset} coach={coach} group={group} practice={practice}
+      offset={offset} changeWeek={changeWeek} profiles={profiles} changeGroup={changeGroup}/>}
   </div>
 }

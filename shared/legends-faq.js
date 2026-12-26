@@ -57,6 +57,10 @@ export const legendsTrainingFaq = [
     answer: 'Öppna Specialträning, välj bröstsim och sätt ett mål på 50 m i din bassäng. Träna till exempel svaldraget och bensparken. I kortbana har du också en vändning. Varje 100 Gainz höjer nivån i simsättet. Träningen ger störst effekt i början. Prova sedan ett testlopp mot ditt spel-PB.',
   },
   {
+    question: 'Vad visas i Klubb News?',
+    answer: 'I Klubbrummet ser du gruppens höjdpunkter från de senaste 30 dagarna och vad som händer härnäst i spelet. Ett tävlingspers är en förbättring av en tidigare tävlingsdag i samma gren, klass och bassäng i KM eller Sverigetouren. Nära betyder högst en procent från den publicerade klubbrekordtiden. En avatar kan slå tiden i spelet utan att ändra det verkliga rekordet. Testlopp och dueller visas aldrig i nyhetsflödet.',
+  },
+  {
     question: 'Hur fungerar AQUA-toppen?',
     answer: 'I Klubbrummet jämför du gruppens bästa individuella lopp i KM och Sverigetouren. Du får en placering för ditt bästa lopp i urvalet. Filtrera på bassäng, klass, karriärsteg eller simsätt. Alla speltider räknas med World Aquatics bastider för 2026. Lika poäng ger delad plats. Testlopp, dueller, lagkapper och äldre tider utan tävlingsklass ingår inte.',
   },
