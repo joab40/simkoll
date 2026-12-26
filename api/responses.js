@@ -253,6 +253,7 @@ export default async function handler(request, response) {
         throw new Error(`Supabase POST failed: ${result.status}`)
       }
       const [created] = await result.json()
+      let registration
       if (sessionProfile) {
         if (activityDate >= yesterday) {
           await touchProfileActivity(sessionProfile.id, activityDate)
@@ -271,18 +272,28 @@ export default async function handler(request, response) {
         // Explicit activity choice drives the training log. An unchecked
         // registration toggle must not create a session. Legacy clients
         // without activity type retain their previous behavior.
-        const trainingActivity = request.body.personalSessionId ? null : checkinTraining(request.body)
-        if (trainingActivity) {
+        const trainingActivity = checkinTraining(request.body)
+        if (personalResult) {
+          // A personal report and its new session share a transaction timestamp.
+          // An upsert can also reuse an older session without adding a pass.
+          if (personalResult.created && trainingActivity) registration = { slot: trainingActivity.session_slot, added: true, reportedAt: created.created_at }
+        } else if (trainingActivity) {
           const trainingResult = await supabaseRequest('personal_training_sessions', {
             method: 'POST', body: JSON.stringify({ profile_id: sessionProfile.id, ...trainingActivity, session_date: activityDate, source: 'checkin' }),
           })
+          if (trainingResult.ok || trainingResult.status === 409) registration = { slot: trainingActivity.session_slot, added: trainingResult.ok }
           if (!trainingResult.ok && trainingResult.status !== 409) console.error(`Training registration failed: ${trainingResult.status} ${await trainingResult.text()}`)
         }
       }
+      // Only a new after-report can trigger a receipt. Anonymous feedback
+      // stays separate from the activity explicitly saved in the training log.
+      const checkin = role === 'swimmer' && request.body.type === 'after' && personalResult?.created !== false && (profile || registration)
+        ? { date: activityDate, ...registration, ...(profile && { responseId: created.id }) }
+        : null
       // Return the same detailed response shape for the logged-in swimmer as
       // for coaches, so the status card can immediately show the selected
       // status without requiring a reload.
-      return sendJson(response, 201, { response: fromDatabase(created, role === 'coach' || Boolean(sessionProfile)) })
+      return sendJson(response, 201, { response: fromDatabase(created, role === 'coach' || Boolean(sessionProfile)), ...(checkin && { checkin }) })
     }
 
     if (request.method === 'DELETE' && role === 'coach') {

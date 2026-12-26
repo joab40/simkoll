@@ -9,6 +9,7 @@ import { sprintTraining,trainingView } from '../shared/legends-training.js'
 import { levelRules } from '../shared/legends-levels.js'
 import { careerProgress,awardCareer } from '../src/legends-graphics/development.js'
 import { avatarCard, legendsTraining, trainingContext } from './legends-training.js'
+import { checkinReceipt } from './legends-checkin.js'
 import { legendsTrials } from './legends-trials.js'
 import { challenges } from './legends-challenges.js'
 import { supabaseRequest } from './supabase.js'
@@ -165,6 +166,7 @@ export async function legendsPlayer(request, profileId, trainingGroup,studio,inv
   if (request.method === 'GET' && request.query.card==='1') return avatarCard(profileId,trainingGroup,studio?.energy?.value,levelRules(studio?.levels?.value))
   if (request.method === 'GET') return rows(owner + '&select=' + fields)
   const { action, model, nickname, revision, event, gameId } = request.body || {}
+  if (action === 'checkin-receipt') return { receipt: await checkinReceipt(profileId, trainingGroup, request.body.checkin) }
   const gameFilter = careerFilter(gameId)
   if(typeof action==='string'&&action.startsWith('challenge-'))
     return challenges(profileId,trainingGroup,request.body,gameFilter,invited)

@@ -195,23 +195,32 @@ async function settleOnOpen(path,player,projected){
   return null
 }
 
+// Receipts need just the open week, with the same targets and slots as the wallet.
+export async function trainingRows(mine,trainingGroup,since,today,fields='') {
+  const group=trainingGroupId(trainingGroup)
+  const goals=mine+'&start_date=lte.'+today+'&or=(end_date.is.null,end_date.gte.'+since+')&order=start_date.desc,created_at.desc,id.desc'
+  const [sessions,swim,cross,rests]=await Promise.all([
+    rows('personal_training_sessions?'+mine+'&session_date=gte.'+since+'&session_date=lte.'+today+'&select=session_date,activity_type,created_at'+fields+'&order=session_date.asc,id.asc'),
+    rows('season_swim_goals?'+goals+'&select=start_date,end_date,active,target_sessions_per_week'),
+    rows('cross_training_goals?'+goals+'&select=start_date,end_date,strength_sessions_per_week,dryland_sessions_per_week'),
+    group?rows('planning_week_types?group_id=eq.'+encodeURIComponent(group)+'&week_start=gte.'+since+'&week_start=lte.'+today+'&week_type=eq.rest&select=week_start&order=week_start.asc'):[],
+  ])
+  return {today,since,sessions,swim,cross,rests}
+}
+
 // Build the same read-only game view for the home screen and an authorised
 // coach card. Opening a coach card must never settle a player's shop refund.
 export async function trainingContext(profileId,trainingGroup,player,{development,balances,cumulative=false,wallet=false,today=stockholmDate()}) {
   const mine='profile_id=eq.'+encodeURIComponent(profileId)
   const {training_revision:revision, training_state:stored}=player
   const since=development||cumulative?player.training_since:stored.week||player.training_since
-  const group=trainingGroupId(trainingGroup)
-  const goals=mine+'&start_date=lte.'+today+'&or=(end_date.is.null,end_date.gte.'+since+')&order=start_date.desc,created_at.desc,id.desc'
   const fields=development?',session_slot,workout_reference,focus:personal_details->>focus':''
-  const [sessions,swim,cross,rests,totals]=await Promise.all([
-    rows('personal_training_sessions?'+mine+'&session_date=gte.'+since+'&session_date=lte.'+today+'&select=session_date,activity_type,created_at'+fields+'&order=session_date.asc,id.asc'),
-    rows('season_swim_goals?'+goals+'&select=start_date,end_date,active,target_sessions_per_week'),
-    rows('cross_training_goals?'+goals+'&select=start_date,end_date,strength_sessions_per_week,dryland_sessions_per_week'),
-    group?rows('planning_week_types?group_id=eq.'+encodeURIComponent(group)+'&week_start=gte.'+since+'&week_start=lte.'+today+'&week_type=eq.rest&select=week_start&order=week_start.asc'):[],
+  const [data,totals]=await Promise.all([
+    trainingRows(mine,trainingGroup,since,today,fields),
     development ? (balances ? rewardTotals([profileId]).catch(()=>null) : null) : rewardTotals([profileId]),
   ])
-  const inputs={today,since,state:stored,sessions,swim,cross,rests,cutover:player.balance_cutover}
+  const {sessions}=data
+  const inputs={...data,state:stored,cutover:player.balance_cutover}
   if(development){
     const sources=await swimSources(mine,sessions)
     const history=developmentHistory({...inputs,trainingGroup,...sources,

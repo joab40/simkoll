@@ -1,6 +1,7 @@
 import { swimmerThemeFor } from './swimmer-themes.js'
 import SeasonalBanner from './seasonal-banner.jsx'
 import { useLegendsPreview, LegendsBeta, LegendsVote, LegendsInviteCard } from './swim-legends.jsx'
+import { LegendsCheckin } from './legends-checkin.jsx'
 import ArcadeShortcut from './arcade-shortcut.jsx'
 import { infoImageCache } from './info-image-cache.js'
 import Assistant from './assistant.jsx'
@@ -164,6 +165,7 @@ function App() {
   useEffect(()=>{weeklyTrainingSync.activate();return()=>weeklyTrainingSync.dispose()},[weeklyTrainingSync])
   const [identified, setIdentified] = useState(false)
   const [checkinActivityDate, setCheckinActivityDate] = useState(todayKey())
+  const [savedCheckin, setSavedCheckin] = useState(null)
   const [historicalCheckin, setHistoricalCheckin] = useState(false)
   const [loading, setLoading] = useState(false)
   const [screen, setScreen] = useState('home')
@@ -185,6 +187,7 @@ function App() {
   const talksEnabled = moduleAllowsGroup(modules?.talks, profile?.trainingGroup)
   const flightEnabled = moduleAllowsGroup(modules?.['flight-record'], profile?.trainingGroup)
   const gamesEnabled = Boolean(profile) && moduleAllowsGroup(modules?.games, profile.trainingGroup)
+  const legendsEnabled = Boolean(profile?.termsAccepted && !profile.isTestProfile && moduleAllowsGroup(modules?.legends, profile.trainingGroup))
   const meetsEnabled = Boolean(profile?.termsAccepted && !profile.isTestProfile) && moduleAllowsGroup(modules?.meets, profile.trainingGroup)
   const quizEnabled = Boolean(profile?.termsAccepted) && moduleAllowsGroup(modules?.quiz, profile.trainingGroup)
   const competitionResultsEnabled = Boolean(profile) && moduleAllowsGroup(modules?.competition, profile.trainingGroup)
@@ -576,7 +579,7 @@ function App() {
         <Home key={profile?.id || 'guest'} code={auth.code} gamesEnabled={gamesEnabled} onOpenDiary={shortcut => { setDiaryShortcut(shortcut); setScreen('training-diary') }}
           onOpenQuiz={openQuiz}
           legendsTarget={legendsTarget?.profileId === profile?.id ? legendsTarget : null}
-          legendsEnabled={Boolean(profile?.termsAccepted && !profile.isTestProfile && moduleAllowsGroup(modules?.legends,profile.trainingGroup))}
+          legendsEnabled={legendsEnabled}
           qualificationCard={profile?.termsAccepted && !profile.isTestProfile && moduleAllowsGroup(modules?.qualifications,profile.trainingGroup) &&
             <React.Suspense fallback={null}><QualificationHome code={auth.code} key={profile.id}/></React.Suspense>}
           meetCard={meetsEnabled && <React.Suspense fallback={null}><SwimMeetCard code={auth.code} key={profile.id + '-' + (relayTarget?.key || '')}
@@ -627,6 +630,8 @@ function App() {
             setResponses((current) => [...current.filter(item => item.id !== result.response.id), { ...response, ...result.response, activityDate: checkinActivityDate, lateEntry: historicalCheckin || checkinActivityDate !== todayKey() }])
             // Show confirmation as soon as the response is persisted. The
             // surrounding dashboard data can refresh without blocking the UI.
+            setSavedCheckin(result.checkin?.date >= planningMonday(stockholmActivityDay())
+              ? { profileId: profile?.id, checkin: result.checkin } : null)
             setScreen('thanks')
             if (historicalCheckin) {
               void weeklyTrainingSync.refresh().catch(() => {})
@@ -645,7 +650,8 @@ function App() {
           }}
         />
       )}
-      {screen === 'thanks' && <Thanks responses={responses} profile={profile} identified={identified} activityDate={checkinActivityDate} lateEntry={historicalCheckin || checkinActivityDate !== todayKey()} historical={historicalCheckin} returnToWorkout={fromWorkoutFollowUp.current} workout={workout} onDone={() => {
+      {screen === 'thanks' && <Thanks code={auth.code} checkin={legendsEnabled && savedCheckin?.profileId === profile.id ? savedCheckin?.checkin : null}
+        responses={responses} profile={profile} identified={identified} activityDate={checkinActivityDate} lateEntry={historicalCheckin || checkinActivityDate !== todayKey()} historical={historicalCheckin} returnToWorkout={fromWorkoutFollowUp.current} workout={workout} onDone={() => {
         setScreen(historicalCheckin && !fromWorkoutFollowUp.current ? 'checkin-history' : 'home')
         fromWorkoutFollowUp.current = false
       }} />}
@@ -1756,7 +1762,7 @@ function getQuestions(type, activityType = null, canSaveSwimTime = false) {
   ]
 }
 
-function Thanks({ responses, profile, identified, activityDate = todayKey(), lateEntry = false, historical = false, returnToWorkout = false, workout, onDone }) {
+function Thanks({ code, checkin, responses, profile, identified, activityDate = todayKey(), lateEntry = false, historical = false, returnToWorkout = false, workout, onDone }) {
   const todayResponses = responses.filter((response) => dateKey(responseDate(response)) === activityDate)
   return (
     <div className="thanks-page">
@@ -1764,6 +1770,7 @@ function Thanks({ responses, profile, identified, activityDate = todayKey(), lat
       <p className="eyebrow">Klart</p>
       <h1>{historical ? 'Incheckningen är sparad' : lateEntry ? 'Tack för gårdagens check-in!' : 'Tack för din check-in!'}</h1>
       <p>{identified ? 'Svaret har sparats i din profil.' : 'Svaret har sparats utan ditt namn.'}</p>
+      {checkin && <LegendsCheckin code={code} profileId={profile.id} checkin={checkin} />}
       {!lateEntry && profile && workout && <p className="unlock-message">🔓 Dagens pass är upplåst!</p>}
       <div className="mini-moods">{todayResponses.slice(-7).map((response) => <span key={response.id}>{FEELINGS[response.feeling - 1]?.emoji}</span>)}</div>
       <button className="primary-button" onClick={onDone}>{returnToWorkout ? 'Till dagens pass →' : historical ? 'Till tidigare incheckningar →' : !lateEntry && profile && workout ? 'Se dagens pass →' : 'Till dagens läge →'}</button>
