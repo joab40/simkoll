@@ -1,9 +1,12 @@
 import React,{useId,useMemo,useState} from 'react'
 import { initial,presets,strokeName } from '../shared/legends-player.js'
-import { curveAnchors,defaultSpecial,parts,savedSeconds,strokes } from '../shared/legends-special.js'
+import { curveAnchors,defaultSpecial,parts,savedSeconds,specialRules,speedDefaults,strokes } from '../shared/legends-special.js'
 import { kmTime,trainingTime } from '../shared/legends-km-engine.js'
 import { careerProgress } from './legends-graphics/development.js'
 import StrokeIcon from './legends-stroke-icon.jsx'
+import { Projection } from './legends-speed-panel.jsx'
+import { CourseFields } from './legends-goal-picker.jsx'
+import { useLevelRules } from './legends-studio-context.js'
 import './legends-curve-lab.css'
 
 // Use the same race clock as the player's comparison, holding all ordinary
@@ -19,7 +22,8 @@ function sample(stroke,curve){
 
 function Plot({draft,live,level}){
   const id=useId()
-  const x=i=>36+i*450/49,y=n=>158-n*.36
+  const top=Math.max(4,Math.ceil(Math.max(draft.at(-1).saved,live.at(-1).saved)/400)*4)
+  const x=i=>42+i*444/49,y=n=>158-n*1.44/top
   const path=series=>'M'+series.map(({saved},i)=>x(i)+','+y(saved)).join(' L')
   const selected=level-1
   return <svg className="sl-curve-plot" viewBox="0 0 506 189" role="img"
@@ -30,8 +34,8 @@ function Plot({draft,live,level}){
       </linearGradient>
     </defs>
     {[0,1,2,3,4].map(t=><g key={t}>
-      <text x="24" y={y(t*100)+5} textAnchor="end">{t} s</text>
-      <path d={'M36 '+y(t*100)+'h450'} stroke="#9cdaf533" strokeDasharray={t?'4 5':undefined}/>
+      <text x="34" y={y(t*top*25)+5} textAnchor="end">{t*top/4} s</text>
+      <path d={'M42 '+y(t*top*25)+'h444'} stroke="#9cdaf533" strokeDasharray={t?'4 5':undefined}/>
     </g>)}
     <path d={path(draft)+'L486 158H36Z'} fill={'url(#'+id+')'}/>
     <path d={path(live)} fill="none" stroke="#ffd277" strokeWidth="2.5" strokeDasharray="5 6"/>
@@ -44,8 +48,14 @@ function Plot({draft,live,level}){
   </svg>
 }
 
-export default function CurveLab({curve,live,edit,busy}){
-  const [stroke,pick]=useState('breaststroke')
+export default function CurveLab({rules,live,edit,busy}){
+  const {curve}=rules
+  const levels=useLevelRules()
+  const [category,change]=useState('Dam')
+  const [course,setCourse]=useState({stroke:'breaststroke',distance:50,pool:25})
+  const {stroke,pool,distance}=course
+  const context=useMemo(()=>({data:{},model:{...initial,...presets[category==='Dam'?0:1],raceClass:category,favoriteStroke:stroke},
+    pool,event:{stroke,distance},rules:specialRules(rules),levels}),[rules,stroke,distance,pool,category,levels])
   const [level,choose]=useState(10)
   const draft=useMemo(()=>sample(stroke,curve),[stroke,curve])
   const published=useMemo(()=>sample(stroke,live),[stroke,live])
@@ -61,7 +71,7 @@ export default function CurveLab({curve,live,edit,busy}){
   return <section className="bal-panel sl-curve" aria-label="Utvecklingskurva">
     <div className="bal-head"><h3>Utvecklingskurva</h3><span>50 m · 25 m bassäng</span></div>
     <div className="sl-curve-tabs" role="group" aria-label="Välj simsätt för tidsvinst">
-      {strokes.map(id=><button type="button" key={id} aria-pressed={id===stroke} onClick={()=>pick(id)}>
+      {strokes.map(id=><button type="button" key={id} aria-pressed={id===stroke} onClick={()=>setCourse({...course,stroke:id,distance:id===stroke?distance:Math.min(distance,200)})}>
         <StrokeIcon stroke={id}/><span>{strokeName(id)}</span><b>{curve[id]} %</b>
       </button>)}
     </div>
@@ -91,5 +101,26 @@ export default function CurveLab({curve,live,edit,busy}){
       </div>
     </div>
     <p>Exemplet visar en ny avatar med {strokeName(stroke).toLowerCase()} som favorit och jämnt fördelade Gainz i fem moment. Efter nivå 50 fortsätter vinsten att växa allt långsammare. Nya lopp följer den publicerade kurvan även för tidigare intjänade Gainz. Sparade PB ligger kvar.</p>
+    <div className="bal-head sf-studio-title"><h3>Fart och mål</h3>
+      <select aria-label="Klass för prognos" value={category} onChange={e=>change(e.target.value)}>
+        <option value="Dam">Tjejer</option><option value="Herr">Killar</option>
+      </select>
+    </div>
+    <div className="sl-curve-layout">
+      <div className="sl-curve-settings">
+        {Object.entries({focus:'Fokus på ett simsätt',gym:'Gym',land:'Landträning',transfer:'Överföring till andra simsätt'}).map(([id,label])=>
+          <label key={id} className="sl-curve-control"><span>{label}<b>{curve.speed[id]} %</b></span>
+            <input type="range" min="0" max={id==='transfer'?25:200} step="1" value={curve.speed[id]} disabled={busy}
+              aria-label={label} aria-valuetext={curve.speed[id]+' %'} onChange={e=>edit({...curve,speed:{...curve.speed,[id]:+e.target.value}},id)}/>
+          </label>)}
+        <small>Reglagen styr extra fart utöver grundträningen. Överföring hjälper andra simsätt utan att flytta Gainz. Gym och land ger mest på sprint.</small>
+        <button type="button" disabled={busy} onClick={()=>edit({...curve,speed:speedDefaults})}>Återställ fartbonusar</button>
+      </div>
+      <div className="sl-curve-results">
+        <CourseFields course={course} change={setCourse}/>
+        <Projection context={context} stage="youth" studio/>
+      </div>
+    </div>
+    <p>Ny avatar · {distance} m {strokeName(stroke).toLowerCase()} i {pool} m bassäng. Jämför tiderna med klubbens publicerade rekord. Saknade tider kan läggas in i Rekordcentralen.</p>
   </section>
 }

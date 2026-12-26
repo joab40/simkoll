@@ -5,6 +5,18 @@ export const shopUpgradeExample = 'Du betalar bara mellanskillnaden inom samma s
 export const shopRefundExample = 'När vi införde uppgraderingar fick betaspelare som betalat för mycket rätt till en engångsåterbetalning. Den sker automatiskt när du öppnar spelet. Senare prisändringar ger ingen återbetalning. Du behåller dina köp, nivåpoäng och Gainz. Under hjälpen i Simbutiken ser du hur mycket du har fått tillbaka.'
 export const legendsTrainingFaq = [
   {
+    question: 'Hur väljer jag ett mål i spelet?',
+    answer: 'Välj ett mål i introduktionen eller under Min utveckling. Du kan jaga en tid eller ett rekord, bli bättre i alla simsätt, utveckla din avatar eller hänga med kompisar. Du kan byta mål när du vill. Dina Gainz och PB finns kvar.',
+  },
+  {
+    question: 'Vad visar Min målprognos?',
+    answer: 'Välj gren, bassäng, energi per vecka och träningsplan. Du ser när avataren beräknas nå din måltid eller simma snabbare än ett rekord. Prognosen utgår från jämn fart och samma tajming i varje lopp. Du kan testa olika planer utan att använda energi. För att få en riktig speltid behöver du simma loppet.',
+  },
+  {
+    question: 'Vad är skillnaden mellan en splitt och en mellantid?',
+    answer: 'En splitt visar hur lång tid de senaste 25 eller 50 meterna tog. Totalt visar tiden från start. I en 50-metersbassäng märks beräknade tider mitt i längden med ≈. I lagkapp räknas sträcktiden från lagkamratens väggträff. Växlingstiden ingår i nästa simmares sträcka.',
+  },
+  {
     question: 'Hur sätter jag PB i knäböj?',
     answer: 'Du börjar på 20 kg. Fem lyft för 5 energi ger 5 Gainz i benstyrka och 3 XP. För att låsa upp tyngre vikter behöver du flera bra serier, helst på olika speldagar. Välj PB-försök och släpp i grönt tre gånger i rad. Din tyngsta godkända serie sparas. PB-försöket är gratis, ger ingen träningsbonus och görs utan hjälp av utrustningen. Vikterna är bara till för din avatar.',
   },

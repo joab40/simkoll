@@ -240,6 +240,7 @@ export default function LegendsRelay({ partners,ability,guard,session,energy=0,a
         {portrait(model)}<b title={names[i]}>{names[i]}</b>
         {event === 'medley' && <small>{strokeName(strokeForLeg(event,i))}</small>}
         <span>{times[i] ? relayTime(times[i]) : solo ? '25 m' : (i+1) + ' / ' + members.length}</span>
+        {!solo&&times[i]>0&&<small>{i===members.length-1?'Mål':'Växling'} · {relayTime(times.slice(0,i+1).reduce((a,b)=>a+b,0))}</small>}
       </div>)}
     </div>
     <Pool model={members[leg]} stroke={strokeForLeg(event,leg)} leg={leg} progress={progress} moving={swimming}/>

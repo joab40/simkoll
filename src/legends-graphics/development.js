@@ -3,6 +3,7 @@ import { raceCredit } from '../../shared/legends-history.js'
 import { stages,trainingFocus } from '../../shared/legends-pacing.js'
 import { novaBuild } from './nova/build.js'
 import { weeklyBudget } from '../../shared/legends-training.js'
+import { poolKicks } from '../../shared/legends-special.js'
 
 // Fictional, repeatable training weeks for the coach's sandbox. There is
 // deliberately no link to a swimmer's measurements, attendance or account.
@@ -45,7 +46,7 @@ function careerXp(training,game,{goalXp=0,raceXp=0,gearBonus=0,raceGainz=0}){
 // One progression curve for the personal career and the coach's sandbox.
 // Each completed pass provides base credit. Mini-games and tour races
 // direct further development to the corresponding exercise.
-export function careerProgress({real={},played={},special,gearBonus=0,goalXp=0,raceXp=0,raceGainz=0,skillAdjustments={}}={}, {grow=true,effects={},levels,strokeCurve}={}){
+export function careerProgress({real={},played={},special,poolKickGainz,gearBonus=0,goalXp=0,raceXp=0,raceGainz=0,skillAdjustments={}}={}, {grow=true,effects={},levels,strokeCurve}={}){
   const points={},visual={},gainz={},experience={}
   let training=0,game=0
   for(const [id,{mix}] of Object.entries(disciplines)){
@@ -84,7 +85,8 @@ export function careerProgress({real={},played={},special,gearBonus=0,goalXp=0,r
   const height=grow?1+.13*curve(xp/10600):1
   const breadth=.055*curve((visual.gym+.45*visual.sprint)/3500)-.048*curve(visual.distance/3500)
   const {level}=levelAt(xp,levels)
-  return {build,stage:careerStage(level,levels),career:careerRules(levels),profile:trainingFocus(points),...(special&&{special}),...(strokeCurve&&{strokeCurve}),growth:{height,width:height*(1+breadth)},scores,level,xp,points,goalXp,
+  const gym=points.gym,land=Math.max(0,points.land-gameXp(poolKicks({poolKickGainz,special,played})))
+  return {build,stage:careerStage(level,levels),career:careerRules(levels),profile:trainingFocus(points),...(special&&{special}),...(gym||land?{conditioning:{gym,land}}:{}),...(strokeCurve&&{strokeCurve}),growth:{height,width:height*(1+breadth)},scores,level,xp,points,goalXp,
     rank:ranks.findLast(([min])=>level>=min)[1],nextRank:ranks.find(([min])=>level<min),
     gainz:Math.round(game),training:Math.round(training),played}
 }

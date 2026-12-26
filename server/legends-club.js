@@ -114,7 +114,7 @@ export async function roster(group,invited,coach,calendarOnly=false,km=false,pre
     const person={id:p.club_key,nickname:p.nickname,model,level,build,growth,...(coach&&{profileId:p.profile_id})}
     if(km||previewFor===true||previewFor===person.id){
       const skills={...(p.club_stats?.skills||raceSkills(careerProgress({played:p.gainz||{}}))),...(p.special&&{special:p.special})}
-      if(skills.special)skills.strokeCurve=strokeCurve
+      if(skills.special||skills.conditioning)skills.strokeCurve=strokeCurve
       if(km)Object.assign(person,{group,skills})
       else person.benchmarks=Object.fromEntries(strokes.map(stroke=>[stroke,sprintBase(stroke,{model:p.model,skills:{...skills,gap:careerRules(levels).gap}})]))
     }

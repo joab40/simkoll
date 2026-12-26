@@ -1,6 +1,6 @@
 import { gymModes,defaultGym } from './legends-gym.js'
 import { strengthen,strengthProgress } from './legends-strength.js'
-import { addStroke,favoriteRate,parts,strokeBonus,strokes,specialRules,specialties } from './legends-special.js'
+import { addStroke,favoriteRate,parts,poolKicks,strokeBonus,strokes,specialRules,specialties } from './legends-special.js'
 import { recordGainz } from './legends-history.js'
 
 export const focuses={mixed:'Blandat',gym:'Gym',land:'Land',swim:'Simsätt'}
@@ -82,6 +82,7 @@ export function simulateTraining(state,view,request){
     if(group==='gym'){
       next.strength=strengthen({...view,strength:next.strength},mode,view.gym,{sets,simulated:true}).strength
     }
+    if(mode==='jump')next.poolKickGainz=(next.poolKickGainz??poolKicks(state))+(part?gainz:0)
     if(part)addStroke(next,stroke,part,gainz,plan.rate)
   }
   return {next,plan}

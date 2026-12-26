@@ -1,0 +1,26 @@
+.sl-passages,.sl-live-split{min-width:0;font-variant-numeric:tabular-nums;color:#f4fbff}
+.sl-passages>[role=region]{max-height:clamp(265px,44dvh,410px);overflow:auto;border:1px solid #295373;border-radius:13px;background:#041e38;scrollbar-color:#3585b0 #042341}
+.sl-split-insight{display:flex;align-items:center;gap:14px;padding:12px 14px;margin-top:12px;border-radius:12px;background:linear-gradient(115deg,#10425b,#072443);line-height:1.35}
+.sl-split-insight span{color:#98f7eb;font-size:12px;font-weight:750;white-space:nowrap}
+.sl-split-insight strong{display:block;color:#61ffda;font-size:22px}
+.sl-split-insight div{border-left:1px solid #5aeaff52;padding-left:14px}
+.sl-split-insight small{display:block;font-size:13px;color:#c1ddf4}
+.sl-passages table{border-collapse:separate;border-spacing:0;width:100%;font-size:clamp(12px,1.3vw,16px);line-height:1.45}
+.sl-passages :is(th,td){text-align:right;padding:.72em .48em;white-space:nowrap;border-bottom:1px solid #7acdeb26}
+.sl-passages th:first-child{text-align:left}
+.sl-passages thead th{position:sticky;top:0;background:#113b5e;color:#bce6ff;font-size:.94em}
+.sl-passages td b,.sl-live-split b{color:#74eeff}
+.sl-passages [data-end=true]{background:#0b475e}
+.sl-passages [data-end=true] b{color:#ffdc6a}
+.sl-passages [data-ahead=true]{color:#60ffd1}
+.sl-passages>small{display:block;color:#b9d8ec;font-size:.83em;margin-top:8px}
+.sl-passages .sl-leg-title th,.sl-passages .sl-leg-end td{text-align:left;white-space:normal;overflow-wrap:anywhere}
+.sl-passages .sl-leg-title th{background:#113b5e}
+.sl-passages .sl-leg-title small{float:right;color:#c5e1f4}
+.sl-passages .sl-leg-end td{color:#bce6ff}
+.sl-live-split{display:flex;align-items:center;background:linear-gradient(112deg,#0b3958,#031a32);border-radius:11px;border:1px solid #27678d;margin:0 0 .65em;padding:.4em 0;line-height:1.15;font-size:clamp(12px,1.4vw,16px);font-weight:750}
+.sl-live-split>span{display:grid;flex:1;gap:.22em;text-align:center;padding:0 .2em;min-width:0}
+.sl-live-split>span+span{border-left:1px solid #95d5ff3d}
+.sl-live-split small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#bce6ff;font-size:.83em;font-weight:600;min-width:0}
+.sl-live-split>span:last-child{flex:1.28}
+@media (max-width:540px){.sl-passages :is(th,td){padding-inline:.25em}.sl-live-split{font-size:11px}}

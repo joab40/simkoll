@@ -1,4 +1,6 @@
-import React,{useEffect,useRef,useState} from 'react'
+import React,{useEffect,useMemo,useRef,useState} from 'react'
+import { LiveSplit } from './legends-splits.jsx'
+import { resultTrack,trainingTrack } from './legends-arena/splits.js'
 import { clubMarker, phases, replayAt, standings } from '../shared/legends-club.js'
 import { strokeName } from '../shared/legends-player.js'
 import { Pool } from './legends-relay.jsx'
@@ -53,8 +55,11 @@ export function ClubLeg({round,person,event,leg,attempt,finish,busy,error}){
   </section>
 }
 
-function ReplayLane({row,people,tick,event,playing}){
+function ReplayLane({row,people,tick,event,playing,lane}){
   const {leg,progress}=replayAt(row.times,tick)
+  const track=useMemo(()=>row.person?trainingTrack(row,lane):
+    row.swimmers&&event&&resultTrack(event,row.pool,row,row.swimmers,row.techniques),[row,event,lane])
+  const passed=tick>=row.total?row.times.length:leg
   const member=row.swimmers?.[leg]||row.person||people.get(row.team.ids[leg])
   const stroke=row.strokes?.[leg]||strokeForLeg(event,leg)
   const position=useRef(null)
@@ -67,6 +72,9 @@ function ReplayLane({row,people,tick,event,playing}){
     <div className={leg%2?'lc-return':''}>
       <Pool techniques={row.legTechniques?.[leg]??row.techniques} model={{...member.model,careerGrowth:member.growth}} progress={position} moving={playing&&row.total>tick} stroke={stroke} leg={leg}/>
     </div>
+    {track&&<LiveSplit track={track} time={tick/100}/>}
+    {row.team&&passed>0&&<small>{people.get(row.team.ids[passed-1]).nickname} · {relayTime(row.times[passed-1])}
+      {' · '}{passed===4?'Mål':'Växling'} {relayTime(row.times.slice(0,passed).reduce((a,b)=>a+b,0))}</small>}
   </div>
 }
 
@@ -82,12 +90,19 @@ export function FinishBoard({board,people,past,demo=false}){
   return <div className="lc-score">
     <h3>{demo?'Testresultat':board.simulated?'Simulerat resultat':past?'Slutresultat':'Ställning just nu'}</h3>
     {lanes.length>0&&<Playback lanes={lanes} people={people} event={board.event}/>}
-    {order.map(row=><div key={row.index} className="lc-standing">
+    {order.map(row=><React.Fragment key={row.index}><div className="lc-standing">
       <b>{row.total?order.findIndex(r=>r.total===row.total)+1:'–'}</b>
       <strong>{row.team.name}</strong>
       <span>{row.done} / 4</span>
       <b>{row.total?relayTime(row.total):past?'Ej fullföljt':'Väntar'}</b>
-    </div>)}
+    </div>
+    {row.total&&row.team.ids.every(id=>people.has(id))&&<details>
+      <summary>Sträcktider · {row.team.name}</summary>
+      {row.times.map((time,i)=><div key={i} className="lc-line">
+        <b>{i+1} · {people.get(row.team.ids[i]).nickname}</b><span>{relayTime(time)}</span>
+        <span>{i===3?'Mål':'Växling'} · {relayTime(row.times.slice(0,i+1).reduce((a,b)=>a+b,0))}</span>
+      </div>)}
+    </details>}</React.Fragment>)}
     {ready.length>0&&lanes.length<ready.length&&<p>Repris visas för färdiga lag där alla fyra är med i Klubbrummet.</p>}
   </div>
 }
@@ -123,7 +138,7 @@ export function Playback({lanes,people,event,individual=false,championship=false
       }}>{playing?'Ⅱ Pausa':tick===null?'▷ Se repris':tick===end?'↻ Se igen':'▷ Fortsätt'}</button>
       {tick!==null&&<button type="button" onClick={()=>setSpeed(speed===1?fast:1)}>Hastighet {speed}×</button>}
     </div>
-    {tick!==null&&lanes.map((row,i)=><ReplayLane key={row.index??i} row={row} tick={tick} people={people} event={event} playing={playing}/>)}
+    {tick!==null&&lanes.map((row,i)=><ReplayLane key={row.index??i} row={row} lane={i+1} tick={tick} people={people} event={event} playing={playing}/>)}
     {individual&&tick===end&&<div className="lc-success" role="status">
       {lanes.length>1?'Först i mål · ': 'I mål · '}
       {lanes.filter(row=>row.total===first).map(row=>row.person.nickname).join(' & ')} · {relayTime(first)}

@@ -1,5 +1,5 @@
 import { raceCredit,recordGainz } from './legends-history.js'
-import { specialAction,specialRules,strokeReceipt,trainStroke } from './legends-special.js'
+import { poolKicks,specialAction,specialRules,strokeReceipt,trainStroke } from './legends-special.js'
 import { planningMonday,planningAddDays } from './weekly-planning.js'
 import { recordDrill, separateStartClocks } from './legends-practice.js'
 import { stations, stationFor, tiers, product, priced, availability, settleShop } from './legends-shop.js'
@@ -92,6 +92,7 @@ export function trainingView(state,week,points,revision,shop) {
   const energy=reserve+Math.max(0,earned-pooled(state.spent))
   const gifts=state.giftCoins||0
   return { revision, ...raceCredit(state), ...(state.special&&{special:state.special}),...(state.strokeGoals&&{strokeGoals:state.strokeGoals}), ...(shop&&{shop}), week:state.week, areas:week, energy, reserve, earned, gearBonus:state.gearBonus||0,
+    ...(state.poolKickGainz!=null&&{poolKickGainz:state.poolKickGainz}),...(state.ambition&&{ambition:state.ambition}),
     ...(state.levelRewards&&{levelRewards:state.levelRewards}),
     owned, coins:Math.max(0,points+gifts+(state.levelRewards?.coins||0)+(state.prizeCoins||0)-(state.cost||0)), points, gifts,
     ...(state.prizeCoins && {prizeCoins:state.prizeCoins}),
@@ -146,7 +147,7 @@ export function trainingAction({state,week,points,revision,shop,special,gym=defa
     return {center:view, result:state.last}
   if (body.action==='special-end' && body.roundId && body.roundId===state.specialReceipt?.id)
     return {center:view,result:state.specialReceipt}
-  if(['special-goal','special-start','special-end'].includes(body.action)){
+  if(['special-goal','special-direction','special-start','special-end'].includes(body.action)){
     check(body.revision===revision || (body.action==='special-end'&&body.roundId&&body.roundId===state.specialRound?.id),
       'Spelet har uppdaterats. Hämta dina framsteg igen.',409)
     const result=specialAction(state,view,body,now,newId,special)
@@ -278,6 +279,7 @@ export function trainingAction({state,week,points,revision,shop,special,gym=defa
     next.spent={shared:pooled(state.spent)+energy-used}
     next.gearBonus=(state.gearBonus||0)+bonus
     next.gainz={...view.gainz,[mode]:(view.gainz[mode]||0)+energy+bonus}
+    if(mode==='jump')next.poolKickGainz=poolKicks(state)
     if(stationFor(mode).id==='strength'&&energy){
       const snapshot=round.training
       const config=snapshot?{...gym,[mode]:snapshot.row,progression:snapshot.progression}:gym

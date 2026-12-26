@@ -1,6 +1,6 @@
 import { planningMonday } from './weekly-planning.js'
 import { recordGainz } from './legends-history.js'
-import { addStroke,favoriteRate,recordClass,strokes } from './legends-special.js'
+import { addStroke,favoriteRate,poolKicks,recordClass,strokes } from './legends-special.js'
 
 export const distancesByBand={sprint:'50–100 m',middle:'200–400 m',long:'800–1 500 m'}
 export const raceBand=meters=>meters<=100?'sprint':meters<=400?'middle':'long'
@@ -119,7 +119,7 @@ export function settleRace(state,view,award,pool,rates,receipt){
   for(const key of Object.keys(weeks).sort().slice(0,-13))delete weeks[key]
   const next={...state,reserve:{shared:view.reserve-used},
     spent:{shared:Object.values(state.spent||{}).reduce((a,b)=>a+b,0)+energy-used},
-    prizeCoins:(state.prizeCoins||0)+coins,gainz:{...view.gainz},special:{...state.special},
+    prizeCoins:(state.prizeCoins||0)+coins,gainz:{...view.gainz},special:{...state.special},poolKickGainz:poolKicks(state),
     raceCredit:{xp:(old?.xp||0)+xp,gainz:(old?.gainz||0)+gainz,weeks}}
   const styles=stroke==='medley'?['butterfly','backstroke','breaststroke','freestyle']:[stroke]
   const skills={fifteen:'kick',glide:'under',launch:'start',turn:'turn',distance:'timing'}

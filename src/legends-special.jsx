@@ -1,6 +1,7 @@
 import React,{useEffect,useLayoutEffect,useRef,useState} from 'react'
 import { useNewEnergyDay } from './legends-energy-day.js'
 import CoachPlan from './legends-coach-plan.jsx'
+import SpeedPanel from './legends-speed-panel.jsx'
 import { favoriteStrokes,playerCategory,strokeName } from '../shared/legends-player.js'
 import { distances,kmTime,trainingTime } from '../shared/legends-km-engine.js'
 import { parseRecordTime } from '../shared/legends-record-book.js'
@@ -195,11 +196,13 @@ function FavoriteControl({center,editing,edit,busy,commit,Icon}){
   </section>
 }
 
-export default function SpecialTraining({homeLabel='Simhallen',player,progress,session,guard,initialStroke,initialPool,changeFavorite,demoRecords,demoKey,save,back,trial,Icon}){
-  const [stroke,choose]=useState(preview(initialStroke||player.model.favoriteStroke))
-  const [selected,select]=useState(null)
+export default function SpecialTraining({homeLabel='Simhallen',player,progress,session,guard,initialStroke,initialPool,initialDistance,initialPart,advise,changeFavorite,demoRecords,demoKey,save,back,trial,Icon}){
+  const [stroke,choose]=useState(preview(initialStroke||progress.data?.now?.ambition?.stroke||player.model.favoriteStroke))
+  const [selected,select]=useState(initialPart||null)
   const [center,show]=useState(null)
-  const [course,setCourse]=useState(null)
+  const [course,setCourse]=useState(initialDistance?{stroke,pool:initialPool,distance:initialDistance}:null)
+  const [forecast,expand]=useState(false)
+  const station=useRef(null)
   const [lastPass,setLastPass]=useState(null)
   const [changing,edit]=useState(!!changeFavorite)
   const editing=changing&&!!center&&(!center.favoriteStroke||center.favoriteStatus.left>0)
@@ -248,8 +251,12 @@ export default function SpecialTraining({homeLabel='Simhallen',player,progress,s
   const [name,guide]=cue(stroke,part)
   const total=totalStroke(center?.special,stroke)
   const goal=center?.strokeGoals?.[stroke]
-  const {distance,pool}=course?.stroke===stroke?course:goal||{distance:50,pool:initialPool||25}
+  const target=center?.ambition
+  const record=target?.kind==='record'&&target.stroke===stroke&&target
+  const {distance,pool}=course?.stroke===stroke?course:record||goal||{distance:50,pool:initialPool||25}
   const change=({distance,pool})=>setCourse({stroke,distance,pool})
+  const seeDrill=()=>requestAnimationFrame(()=>station.current?.scrollIntoView({block:'center'}))
+  useEffect(()=>{if(initialPart&&center)seeDrill()},[initialPart,!!center])
   async function commit(id){
     const data=await request({action:'special-change',stroke:id,avatarRevision:player.revision})
     if(!data)return
@@ -297,6 +304,14 @@ export default function SpecialTraining({homeLabel='Simhallen',player,progress,s
         })}
       </div>
       <TimeGain model={player.model} curve={rules.curve} special={center.special} {...{stroke,pool,distance,change,progress,lastPass}}/>
+      {progress.now&&<details className="sf-more" onToggle={e=>expand(e.currentTarget.open)}>
+        <summary>Så byggs din fart · Min målprognos</summary>
+        {forecast&&<SpeedPanel {...{player,progress,busy}} demo={!save} bound={{stroke,distance,pool}}
+          advise={tip=>{
+            if(tip.screen!=='special')return advise(tip)
+            select(tip.part||null);seeDrill()
+          }}/>}
+      </details>}
       <CoachPlan key={stroke} stroke={stroke} busy={busy} center={center} send={request} label={part=>cue(stroke,part)[0]}/>
       <div className="spec-layout">
         <section className="spec-card">
@@ -307,7 +322,7 @@ export default function SpecialTraining({homeLabel='Simhallen',player,progress,s
               <span>{cue(stroke,id)[0]}</span><progress max="100" value={skillCurve(n,rules.curve.pace)*100}/><b>{n} Gainz</b>
             </button>
           })}</div>
-          <div className="spec-tip">
+          <div className="spec-tip" ref={station}>
             <small>{part===recommended?'Förslag · Minst tränat':'Valt moment'} · {specialties[part].label}</small>
             <h3>{name}</h3><p>{guide}</p>
             <div className="spec-between"><b>+{price.gainz+extra} Gainz i {strokeName(stroke).toLowerCase()} · +{amount(price.gainz)} XP</b>

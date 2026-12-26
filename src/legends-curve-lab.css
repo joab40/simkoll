@@ -31,6 +31,10 @@
 .bal-studio .sl-curve-levels button:not(.arena3d *) {font-size:12px;font-weight:600;padding:8px 1px}
 .sl-curve-levels b {display:block;font-size:14px;margin-top:3px}
 .bal-special .sl-curve>p {font-size:13px;margin-top:16px}
+.sl-curve .sf-studio-title{border-top:1px solid #33516b;padding-top:20px;margin:20px 0}
+.sl-curve .sf-studio-title select{width:auto}
+.sl-curve .sf-projection {font-variant-numeric:tabular-nums}
+.sl-curve .sf-trend svg{height:110px;width:100%}
 @container balance (max-width:780px){
   .sl-curve-layout {grid-template-columns:minmax(0,1fr)}
   .sl-curve-settings {grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}

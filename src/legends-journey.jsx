@@ -7,6 +7,8 @@ import { usePublished } from './legends-studio-context.js'
 import { defaultEnergyRules,weeklySources,energySources } from '../shared/legends-energy.js'
 import { stages } from '../shared/legends-pacing.js'
 import { strokeName } from '../shared/legends-player.js'
+import { activeGoal } from '../shared/legends-forecast.js'
+import { GoalPicker } from './legends-goal-picker.jsx'
 import './legends-journey.css'
 
 const poses=['wave','streamline','idle','cheer']
@@ -21,7 +23,7 @@ function GuideAvatar({player,step,progress}){
   </div>
 }
 
-export function Journey({player,progress,go,trainingRules,Icon}){
+export function Journey({player,progress,go,trainingRules,Icon,session}){
   const [step,choose]=useState(0)
   const energy=usePublished('energy')?.value||defaultEnergyRules
   const cost=trainingRules.start
@@ -38,9 +40,8 @@ export function Journey({player,progress,go,trainingRules,Icon}){
       'Planera veckan med din tränare och registrera dina pass i Simkoll. Du får energi i spelet när du följer din egen plan. Vila är också en del av träningen.',
       [['bolt',energy.daily?'Du får '+energy.daily+' energi per dag.':'Du kan få energi när du genomför dina planerade pass.'],
         ['clock',bonus.length?'Veckobonus · '+bonus.map(id=>energySources[id].label+' +'+energy[id]).join(' · '):'Du kan spara energin till en annan dag.']]],
-    ['Din egen väg','Vad vill du testa?',
-      'Starter och korta lopp tränar farten. Distanspass hjälper dig hålla tempot hela vägen. Du kan ändra inriktning genom att träna annorlunda.',
-      [['trophy','Utmana ditt eget spel-PB eller en kompis som delar sitt. Dina riktiga tider hålls för sig.'],['team','I en lagkapp räknas alla fyra sträckorna.']]],
+    ['Din egen väg','Vad vill du göra?',
+      'Din avatar ger tips utifrån ditt val. Du kan byta mål när du vill under Min utveckling.'],
   ]
   const [title,headline,description,items]=pages[step]
   const last=step===pages.length-1
@@ -53,17 +54,16 @@ export function Journey({player,progress,go,trainingRules,Icon}){
       <div className="sc-steps">{pages.map(([label],i)=><i key={label} className={i<=step?'active':''}/>)}</div>
       <div key={step} className="journey-text" aria-live="polite">
         <b>{title}</b><h2>{headline}</h2><p>{description}</p>
-        <div className="journey-notes">
+        {last?<GoalPicker model={player.model} goal={activeGoal(progress.data?.now,favorite)} stage={progress.now?.stage}
+          session={session} done={()=>go('home')} cancel={()=>go('home')}/>:<div className="journey-notes">
           {items.map(([symbol,text],i)=><div key={symbol}><Icon name={symbol}/>
             <span>{text}{step===1&&!i&&<strong>−{cost.energy} energi → +{cost.gainz} Gainz · +{gameXp(cost.gainz).toLocaleString('sv-SE')} XP</strong>}</span>
           </div>)}
-        </div>
+        </div>}
       </div>
       <div className="journey-nav">
         {step>0&&<button type="button" aria-label="Bakåt" onClick={()=>choose(step-1)}>←</button>}
-        <button className="sc-primary" type="button" onClick={()=>last?go('start'):choose(step+1)}>
-          {last?'Prova en start':'Nästa'} <span>→</span>
-        </button>
+        {!last&&<button className="sc-primary" type="button" onClick={()=>choose(step+1)}>Nästa <span>→</span></button>}
       </div>
     </div>
   </section>

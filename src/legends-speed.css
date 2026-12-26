@@ -1,0 +1,62 @@
+.sf-panel,.sf-picker,.sf-breakdown,.sf-projection,.sf-bars {display:grid;min-width:0;gap:14px;align-content:start;grid-template-columns:minmax(0,1fr)}
+.sf-panel,.sf-more {color:#f6fbff;background:radial-gradient(ellipse at 86% 0%,#15618188,transparent 58%),linear-gradient(130deg,#0d3256,#051c35);border:1px solid #337991;border-radius:20px;min-width:0}
+.sf-panel {padding:clamp(12px,2.2cqw,26px);font-variant-numeric:tabular-nums;container-type:inline-size}
+.sf-more summary {cursor:pointer;color:#76f6ff;padding:14px 18px;font-weight:800}
+.sf-more .sf-panel{background:none;border:0;padding-top:0}
+.sf-fields,.sf-buttons,.sf-title,.sf-target,.sf-clock,.sf-trend>div {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
+.sf-fields {align-items:end}
+.sf-fields>label,.sf-picker>label {flex:1 1 98px;min-width:0;display:grid;gap:6px;color:#c1def3;font-size:13px;font-weight:700}
+.sf-fields>strong{padding:10px 0;color:#78faec}
+:is(.sf-fields,.sf-picker) :is(input,select) {border:1px solid #397497;border-radius:10px;padding:8px 10px;background:#051b33;color:#f7fcff;min-height:44px;width:100%;min-width:0;max-width:100%;font:inherit;font-size:16px}
+.sf-picker {color:white}
+.sf-picker [role=alert]{color:#ffdc95}
+.sf-buttons .sc-primary{flex:1}
+.sf-choices {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.sc-game .sf-choices button:not(.sl-race-button) {gap:8px;justify-content:start;padding:12px;font-size:15px;text-align:left}
+.sf-choices button:last-child{grid-column:1/-1}
+.sf-choices svg {flex:none;width:24px;height:24px;color:var(--cyan)}
+.sf-columns {display:grid;gap:14px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.sf-columns>section,.sf-advice {padding:clamp(12px,1.8cqw,22px);background:#031931c7;border-radius:16px;border:1px solid #255875}
+.sf-panel small,.sf-projection small {font-size:13px;line-height:1.45;color:#bfd9ef}
+.sf-title h3 {font-size:clamp(18px,2.2cqw,24px);font-weight:850;letter-spacing:-.03em;color:white;margin:0}
+.sf-title>b,.sf-clock>b,.sf-target b {font-weight:800;color:#ffda74}
+.sf-advice {display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:linear-gradient(105deg,#0e4b65,#072c47)}
+.sf-advice canvas {width:64px;height:64px;border:2px solid #6befff;border-radius:50%;background:#11608a}
+.sf-advice>div {display:grid;flex:1 1 166px;gap:4px;font-size:15px;line-height:1.4;overflow-wrap:anywhere}
+.sf-advice>div>b {font-size:13px;color:#87fce7}
+.sf-clock {background:linear-gradient(115deg,#113659,#0b4659);border-radius:13px;padding:14px;justify-content:start;gap:6px 12px}
+.sf-clock strong {display:block;font-size:clamp(23px,3cqw,34px);line-height:1.15;letter-spacing:-.03em}
+.sf-clock>div+span+div strong {color:#74ffe2}
+.sf-clock>b {margin-left:auto;font-size:18px}
+.sf-bars {gap:0}
+.sf-bars>div,.sf-lines>div {display:grid;align-items:center;gap:10px;font-size:14px;padding:10px 0;grid-template-columns:minmax(0,1.45fr) minmax(22px,1fr) minmax(66px,auto)}
+.sf-bars>div+div,.sf-lines>div+div {border-top:1px solid #82caff23}
+.sf-bars>div {--tone:#53d7ff}
+.sf-bars [data-type=gym]{--tone:#ffc962}
+.sf-bars [data-type=land]{--tone:#c6a9ff}
+.sf-bars [data-type=special]{--tone:#6af7d7}
+.sf-bars i {display:block;border-radius:12px;background:#173c58;height:7px}
+.sf-bars i i {background:var(--tone)}
+.sf-bars b {text-align:right;color:var(--tone)}
+.sf-projection .sf-fields label {flex-basis:134px}
+.sf-projection .sf-fields select {font-size:14px}
+.sf-target {background:#0b4156;padding:10px 12px;border-radius:10px;font-size:14px}
+.sf-trend {margin:14px 0}
+.sf-trend>div {font-size:13px;color:#bdddf1}
+.sf-trend b{color:#82ffe7;font-size:16px}
+.sf-trend svg{display:block;width:100%;height:100px;overflow:visible}
+.sf-lines>div {grid-template-columns:minmax(0,1fr) auto minmax(76px,auto);padding:9px 0}
+.sf-lines>div b {text-align:right;color:#80fce9}
+.sf-lines [data-selected=true] :is(span,b,strong){color:#ffda74}
+@container (max-width:795px){
+  .sf-columns{grid-template-columns:minmax(0,1fr)}
+}
+@container (max-width:480px){
+  .sf-advice button {width:100%}
+  .sf-fields {gap:8px}
+  .sf-fields>label {flex-basis:82px}
+  .sf-fields>label:first-child:nth-last-child(3){flex-basis:100%}
+  .sf-choices{grid-template-columns:minmax(0,1fr)}
+  .sf-bars>div,.sf-lines>div {font-size:13px;gap:6px}
+  .sf-clock>b {margin:0}
+}

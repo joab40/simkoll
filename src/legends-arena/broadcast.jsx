@@ -3,6 +3,7 @@ import { kmTime } from '../../shared/legends-km-engine.js'
 import { strokeName } from '../../shared/legends-player.js'
 import { clubColors } from '../../shared/legends-club.js'
 import { laneTrack, telemetry, exchanges, margin, referenceTime } from './telemetry.js'
+import { splitRows } from './splits.js'
 import { referenceLines, relayBests, sources } from './records.js'
 import { usePublished } from '../legends-studio-context.js'
 import './broadcast.css'
@@ -169,7 +170,7 @@ function Changes({field,row,switchTo,seek}){
         onClick={()=>{switchTo(p.lane);seek(l.start-1.6)}}>
         <i>{i+1}</i><span><b>{l.name}</b><small>{strokeName(l.strokes[0])}</small></span>
         <span><b>{done?kmTime(l.total):t>=l.start?clock(t-l.start):'–'}</b>
-          <small>{done?clock(at):leg===l?'Pågår':'Väntar'}</small></span>
+          <small>{done?'Lag '+clock(at):leg===l?'Pågår':'Väntar'}</small></span>
         <span><b>{i?change?number(l.reaction)+' s':'–':t>=l.reaction?number(l.reaction)+' s':'–'}</b>
           <small>{!i?'Start':change?change.gained?(change.gained>0?'+':'')+change.gained+(Math.abs(change.gained)>1?' platser':' plats'):'Oförändrat':'Växling '+i}</small></span>
       </button>
@@ -180,6 +181,7 @@ function Changes({field,row,switchTo,seek}){
 function Splits({row,active,race,seek,switchTo}){
   const [expanded,expand]=useState(false)
   const {track,p,t}=row
+  const byDistance=useMemo(()=>new Map(splitRows(track).map(s=>[s.d,s])),[track])
   const target=active[0]
   const last=track.splits.findLastIndex(s=>s.t<=t+.000001)
   const index=Math.max(0,last)
@@ -190,10 +192,12 @@ function Splits({row,active,race,seek,switchTo}){
     {rows.map(({wall,t:at,d})=>{
       const passed=at<=t+.000001
       const delta=target&&at-referenceTime(target,d,race.distance)
+      const lap=byDistance.get(d)
       const disabled=!passed||race.clip&&(at<race.clip.from||at>race.clip.to)
       return <button type="button" key={d} disabled={disabled} aria-pressed={track.splits[last]?.d===d}
         onClick={()=>{switchTo(p.lane);seek(at)}}>
-        <b>{d} m</b><span>{wall?'Vägg':'Beräknad'}</span><b>{passed?clock(at):'–'}</b>
+        <b>{d} m</b><span>{passed&&lap?<>{lap.lap25!=null&&<small>25 m · {p.pool===50?'≈':''}{kmTime(lap.lap25)}</small>}
+          {lap.lap50!=null&&<small>50 m · {kmTime(lap.lap50)}</small>}</>:wall?'Vägg':'Beräknad'}</span><b>{passed?clock(at):'–'}</b>
         <span data-good={passed&&delta<0}>{passed&&target?diff(delta):''}</span>
       </button>
     })}

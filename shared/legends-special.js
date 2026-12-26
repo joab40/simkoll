@@ -8,6 +8,10 @@ export const figureLabel=id=>({Dam:'Tjej',Herr:'Kille'})[raceCategory(id)]??'Öp
 // Older active races keep the reference line that applied when they started.
 export const recordClass=(id,stage)=>({category:raceCategory(id)||'Dam',level:(stage?stage!=='senior':id?.endsWith('-junior'))?'KJR':id?'KR':'SR'})
 export const strokes=['freestyle','breaststroke','backstroke','butterfly']
+export const goalCourses={
+  freestyle:[50,100,200,400,800,1500],backstroke:[50,100,200],breaststroke:[50,100,200],butterfly:[50,100,200],
+}
+export const directions={record:'Slå rekord',time:'Nå en måltid',all:'Utveckla alla simsätt',avatar:'Ha kul med min avatar',friends:'Hänga med kompisar'}
 export const specialties={
   start:{label:'Start',mode:'launch',energy:5},
   under:{label:'Undervattensarbete',mode:'glide',energy:5},
@@ -18,7 +22,8 @@ export const specialties={
   relay:{label:'Lagkapp med övningslag',mode:'launch',energy:5},
 }
 export const parts=['start','under','kick','timing','turn']
-const defaultCurve={pace:100,freestyle:100,breaststroke:100,backstroke:100,butterfly:100}
+export const speedDefaults={focus:100,gym:100,land:100,transfer:6}
+const defaultCurve={pace:100,freestyle:100,breaststroke:100,backstroke:100,butterfly:100,speed:speedDefaults}
 export const defaultSpecial={
   ...Object.fromEntries(Object.entries(specialties).map(([k,v])=>[k,{energy:v.energy,gainz:k==='relay'?10:v.energy}])),
   favorite:{bonus:20,changes:1},
@@ -35,9 +40,12 @@ export function specialError(config){
   }
   if(Object.hasOwn(config,'curve')){
     const c=config.curve
-    if(!object(c)||Object.keys(c).length!==strokes.length+1||!Number.isInteger(c.pace)||c.pace<50||c.pace>150||
+    if(!object(c)||Object.keys(c).some(k=>!Object.hasOwn(defaultCurve,k))||!Number.isInteger(c.pace)||c.pace<50||c.pace>150||
       !strokes.every(id=>Number.isInteger(c[id])&&c[id]>=0&&c[id]<=125))
       return 'Välj 50–150 % för utvecklingstakten och 0–125 % för tidsvinsten.'
+    if(Object.hasOwn(c,'speed')&&(!object(c.speed)||Object.keys(c.speed).length!==4||
+      !Object.keys(speedDefaults).every(id=>Number.isInteger(c.speed[id])&&c.speed[id]>=0&&c.speed[id]<=(id==='transfer'?25:200))))
+      return 'Välj 0–200 % för fartbonusarna och 0–25 % för överföring till andra simsätt.'
   }
   for(const [id,{label}] of Object.entries(specialties)){
     const row=config[id]
@@ -47,7 +55,14 @@ export function specialError(config){
 }
 export function specialRules(config){
   if(specialError(config))return defaultSpecial
-  return config.favorite&&config.curve?config:{...defaultSpecial,...config}
+  if(config.favorite&&config.curve?.speed)return config
+  return {...defaultSpecial,...config,curve:{...defaultCurve,...config.curve}}
+}
+
+// Benspark and upphopp share an exercise balance. Preserve the actual base
+// credit from now on. Older totals only retain kicks including favorite bonuses.
+export function poolKicks({poolKickGainz,special,played,gainz}){
+  return Math.min((played||gainz)?.jump||0,poolKickGainz??strokes.reduce((n,id)=>n+(special?.[id]?.kick||0),0))
 }
 
 // Keep fractions per stroke in 1/400 Gainz. A medley specialist shares the
@@ -127,6 +142,7 @@ export function trainStroke(state,view,price,stroke,kind){
   const used=Math.min(view.reserve,energy)
   const next={...state,reserve:{shared:view.reserve-used},spent:{shared:Object.values(state.spent||{}).reduce((sum,n)=>sum+n,0)+energy-used},
     gainz:{...view.gainz,[mode]:(view.gainz[mode]||0)+gainz},history:recordGainz(state,mode,gainz)}
+  if(mode==='jump')next.poolKickGainz=poolKicks(state)+gainz
   addStroke(next,stroke,part,gainz,price.rate)
   return next
 }
@@ -139,15 +155,24 @@ export function targetFor(stroke,part,i){
 
 export function specialAction(state,view,body,now,newId,config){
   const {action,stroke,part}=body
+  const validCourse=()=>strokes.includes(stroke)&&[25,50].includes(body.pool)&&goalCourses[stroke].includes(body.distance)
+  if(action==='special-direction'){
+    const {kind,distance,pool,record}=body
+    check(['all','friends','avatar','record'].includes(kind),'Välj en inriktning.')
+    if(kind==='record')check(validCourse()&&['club','SR','VR'].includes(record),'Välj en giltig rekordgren.')
+    return {next:{...state,ambition:kind==='record'?{kind,stroke,distance,pool,record}:{kind}}}
+  }
   if(action==='special-goal'){
     const {distance,pool,time}=body
-    check(strokes.includes(stroke)&&[25,50].includes(pool)&&
-      ([50,100,200].includes(distance)||(stroke==='freestyle'&&[400,800,1500].includes(distance)))&&
+    check(validCourse()&&
       (time===null||(Number.isInteger(time)&&time>=25*distance&&time<=600*distance)),'Kontrollera gren och måltid.')
     const goals={...state.strokeGoals}
     if(time===null)delete goals[stroke]
     else goals[stroke]={distance,pool,time}
-    return {next:{...state,strokeGoals:goals}}
+    const next={...state,strokeGoals:goals}
+    if(time)next.ambition={kind:'time',stroke}
+    else if(state.ambition?.kind==='time'&&state.ambition.stroke===stroke)delete next.ambition
+    return {next}
   }
   if(action==='special-start'){
     check(strokes.includes(stroke)&&(parts.includes(part)||part==='relay'),'Välj simsätt och moment.')

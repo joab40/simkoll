@@ -1,3 +1,4 @@
+import { TrialSplits } from './legends-splits.jsx'
 import React,{useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react'
 import { usePublished } from './legends-studio-context.js'
 import { strategies } from '../shared/legends-pacing.js'
@@ -95,25 +96,6 @@ function localTrials(key,store,player,progress,techniques,onProgress,today,confi
   }
 }
 
-function Splits({row,compare,pool}){
-  const cumulative=times=>{
-    let t=0
-    return times.map(n=>t+=n)
-  }
-  const marks=cumulative(row.times),other=compare&&cumulative(compare.times)
-  return <div className="pb-splits">
-    <div className="pb-between"><strong>{row.times.length>1?'Mellantider':'Lopptid'}</strong>
-      <span>Start · {difference(row.reactions[0])} s</span></div>
-    <div className="pb-table"><table><thead><tr><th>Distans</th><th>Längd</th><th>Totalt</th>{other&&<th>Mot PB</th>}</tr></thead>
-      <tbody>{marks.map((t,i)=>{
-        const diff=other&&t-other[i]
-        return <tr key={i}><th>{(i+1)*pool} m</th><td>{kmTime(row.times[i])}</td><td>{kmTime(t)}</td>
-          {other&&<td className={diff<0?'pb-ahead':''}>{diff===0?'±':diff<0?'−':'+'}{difference(diff)}</td>}</tr>
-      })}</tbody>
-    </table></div>
-  </div>
-}
-
 // Show the actual finishes, not a smoothed curve. Faster swims approach
 // the gold line even when the record predates the last eight attempts.
 function Trend({recent,best,row}){
@@ -165,7 +147,7 @@ function ClassBests({book,code,progress,changes,model}){
   </>
 }
 
-function Times({record,pool,inspect,picked,pick}){
+function Times({record,pool,person,event,inspect,picked,pick}){
   const {best,meet,test,recent}=record
   const detail=useRef(null)
   const row=picked||recent.find(r=>sameTime(r,best))||best
@@ -184,7 +166,7 @@ function Times({record,pool,inspect,picked,pick}){
         </button>)}</div>
       <div className="pb-selected" ref={detail} aria-live="polite">{source(row)} · {seconds(row)}</div>
       <button type="button" className="pb-inspect" onClick={()=>inspect(row)}>Loppanalys & repris i 3D →</button>
-      <Splits key={recent.indexOf(row)} row={row} compare={row.total!==best.total?best:null} pool={pool}/>
+      <TrialSplits {...{event,person}} key={recent.indexOf(row)} row={row} compare={row.total!==best.total?best:null} pool={pool}/>
     </div>
     <div className="pb-history">
       <Trend recent={recent} best={best} row={row}/>
@@ -277,9 +259,9 @@ function Score({children,cabinet,special,goal,target,result,previous,person,temp
       </div>
     </div>
     {!replay&&<TrialReview target={target} row={result} pb={previous} {...{person,pool,event,train}}/>}
-    <details className="pb-splits"><summary>Alla mellantider</summary>
-      <Splits row={result} compare={previous} pool={pool}/>
-    </details>
+    {replay&&<details className="pb-splits"><summary>Alla mellantider</summary>
+      <TrialSplits row={result} compare={previous} {...{event,pool,person}}/>
+    </details>}
   </>
 }
 
@@ -496,7 +478,7 @@ export default function Trials({homeLabel='Simhallen',box,duelTarget,club,specia
           <button type="button" disabled={busy} onClick={()=>{select({...selection,code:key});go('book')}}>Rekord ↗</button>
         </div>}
         {tab==='records'?<>{progress.now&&<ClassBests {...{book,progress,changes,model}} code={key}/>}
-          <Times key={key} {...{record,pool,pick,picked,inspect}}/></>:challenge?
+          <Times key={key} {...{record,pool,person,event,pick,picked,inspect}}/></>:challenge?
           <><DuelPicker {...{duel,person,busy,club}} best={record.best} demo={!save}/>
           {rival&&invite(rival)}
           {rival&&!rival.total&&!record.best&&<button type="button" onClick={()=>setFriends(false)}>Sätt din första tid →</button>}</>:<div className="pb-start">

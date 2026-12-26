@@ -287,11 +287,12 @@ export default function TrainingCenter({homeLabel='Simhallen',initialGym=false,d
     } finally {locked.current=false;setPending(false)}
   }
   function complete(moves){send({action:'round-end',roundId:game,moves,revision:center.revision})}
+  const suggested=initialDrill&&stations.find(s=>s.id!=='swim'&&s.modes.includes(initialDrill))
   function load(){
     setGame(null);setResult(null)
-    if(gymStart||initialGym){
+    if(gymStart||initialGym||suggested){
       send({action:'center'}).then(data=>{
-        if(data)choose(stations.find(s=>s.id==='strength'),gymStart?liftMode(gymStart):undefined,data.center,gymStart)
+        if(data)choose(suggested||stations.find(s=>s.id==='strength'),gymStart?liftMode(gymStart):initialDrill,data.center,gymStart)
       })
       return
     }
@@ -307,7 +308,7 @@ export default function TrainingCenter({homeLabel='Simhallen',initialGym=false,d
     if(s.id==='strength'){
       setLoadout(startLoad(m,source,source.gym||publishedGym,metric))
     }
-    setShop(null);setFromHome(false);setArea(s);setMode(m);setLimit(s.id==='strength'?5:center.energyBonus&&!center.earned?25:100)
+    setShop(null);setFromHome(false);setArea(s);setMode(m);setLimit(s.id==='strength'||(initialDrill===m&&s.id==='dryland')?5:source.energyBonus&&!source.earned?25:100)
   }
   function leave(){
     if(!guard.current())return
@@ -339,7 +340,7 @@ export default function TrainingCenter({homeLabel='Simhallen',initialGym=false,d
     request('round-start',set)
   }
   const backLabel=game||(shop&&area)?'Övning':
-    fromPractice?'Träningsresultat':initialDrill?'Testlopp':(area&&!initialGym)||(academy&&!initialAcademy)||(shop&&!fromHome)?'Träningscenter':homeLabel
+    fromPractice?'Träningsresultat':suggested?homeLabel:initialDrill?'Testlopp':(area&&!initialGym)||(academy&&!initialAcademy)||(shop&&!fromHome)?'Träningscenter':homeLabel
   return <section className="tc" ref={view} aria-label={academy?'Startakademin':shop?'Simbutiken':'Träningscenter'}>
     {!shop&&!academy&&(!area||lift)&&<GymInterior/>}
     <div className="tc-top">

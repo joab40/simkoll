@@ -43,7 +43,7 @@
 .sc-game .sc-tour-link:not(.sl-race-button) b {color:#fff;text-shadow:0 2px 6px #001c37}
 .sc-game button:disabled { opacity: .63; cursor: wait; }
 .sc-game :is(button,input):focus-visible { outline: 3px solid white; outline-offset: 3px; }
-.sc-game svg:not(.sl-title svg, .sl-water svg, .ar-guides svg, .slc-badge) { width: 22px; height: 22px; flex: none; }
+.sc-game svg:not(.sl-title svg, .sl-water svg, .ar-guides svg, .slc-badge, .sf-trend svg) { width: 22px; height: 22px; flex: none; }
 .sc-game button:not(.sl-race-button, :where(.arena3d *)), .sc-tools > div {
   display: flex; align-items: center; justify-content: center; gap: 8px; padding: 9px 14px; min-height: 44px;
   min-width: 0; border-radius: 12px; border: 1px solid #3676a0; background: #0c2e51; color: #f2faff;

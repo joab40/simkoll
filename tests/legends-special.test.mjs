@@ -23,13 +23,13 @@ test('compare all four lifetime stroke totals, even when crossing a level',()=>{
   assert.equal(strokeLevel(amounts.breaststroke),2)
 })
 
-test('Lia at 31.80 over 50 backstroke has a maximal 25 near 15.00, including one favorite bonus',()=>{
+test('Lia at 30.46 over 50 backstroke has a maximal 25 near 14.40, including one favorite bonus',()=>{
   const data=demoDevelopment().now
   const progress=careerProgress({...data,played:{...data.played,launch:1420,fifteen:1420,jump:1420,glide:1420,turn:1420}})
   const trial=beginTrial(event,lia,progress,{},'test',0)
-  assert.equal(trialScore(trial,[330,225]).total,3180)
+  assert.equal(trialScore(trial,[330,225]).total,3046)
   const best=sprint25(.5,'backstroke',lia,progress)
-  assert.ok(best>=1480&&best<=1520)
+  assert.ok(best>=1420&&best<=1460)
   const handoff=relayClock({model:lia,skills:raceSkills(progress)},'medley',0)
   assert.equal(clubSplit([600,555,510],{pace:1200,...handoff}),best)
   assert.equal(sprint25(.5,'backstroke',{...lia,favoriteStroke:'freestyle'},progress),best+20)

@@ -166,7 +166,7 @@ export async function legendsPlayer(request, profileId, trainingGroup,studio,inv
   // A stale tab must not save its draft to a different signed-in swimmer.
   if (request.query.player !== profileId) fail('Öppna spelet igen med rätt simmarprofil.', 403)
   const owner = 'profile_id=eq.' + encodeURIComponent(profileId)
-  if (request.method === 'GET' && request.query.card==='1') return avatarCard(profileId,trainingGroup,studio?.energy?.value,levelRules(studio?.levels?.value),studio?.special?.value)
+  if (request.method === 'GET' && request.query.card==='1') return avatarCard(profileId,trainingGroup,studio?.energy?.value,levelRules(studio?.levels?.value),studio?.special?.value,studio?.records?.value)
   if (request.method === 'GET') return rows(owner + '&select=' + fields)
   const { action, model, nickname, revision, event, gameId } = request.body || {}
   if (action === 'checkin-receipt') return { receipt: await checkinReceipt(profileId, trainingGroup, request.body.checkin) }
@@ -180,7 +180,7 @@ export async function legendsPlayer(request, profileId, trainingGroup,studio,inv
   }
   const mine = owner + gameFilter + '&select=' + fields
   if (['trial-open','trial-duels','trial-plan','trial-goal','trial-start','trial-finish'].includes(action)) return legendsTrials(profileId,trainingGroup,request.body,gameFilter,studio,invited)
-  if (['development','center','gear','equip','round-start','round-end','coach-train','special-goal','special-start','special-end','special-change'].includes(action)) return legendsTraining(profileId,trainingGroup,request.body,gameFilter,studio)
+  if (['development','center','gear','equip','round-start','round-end','coach-train','special-goal','special-direction','special-start','special-end','special-change'].includes(action)) return legendsTraining(profileId,trainingGroup,request.body,gameFilter,studio)
   const updated_at = new Date().toISOString()
   if (action === 'finish' && (event === 'start' || event === 'relay')) {
     // Separate idempotent milestones, never synced back from the appearance editor.

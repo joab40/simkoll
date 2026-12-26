@@ -9,6 +9,7 @@ import { Illustration } from './legends-illustration.jsx'
 import { intro, duel, studio, relayExample, raceFromHeat, phaseAt, lengthAt, cameraSwimmer, legAt, exchangeAt, chaptersFor, laneTime } from './legends-arena/race.js'
 import { usePublished } from './legends-studio-context.js'
 import { Analysis,BroadcastControls,TvData,useBroadcast } from './legends-arena/broadcast.jsx'
+import { LiveSplit } from './legends-splits.jsx'
 import { Guides } from './legends-arena/guides.jsx'
 import { buildScene } from './legends-arena/scene.js'
 import { mountViewport } from './legends-arena/viewport.js'
@@ -351,6 +352,7 @@ function Player({race,heat,source,monitor,initialLane='tv',onFollow,autoplay=fal
       </>}
     </div>
     {!failed&&<div className="ar-desk">
+      {!!broadcast.mode&&!clip&&<LiveSplit track={broadcast.row.track} time={poster?-1:time}/>}
       <div className="ar-toolbar">
         <button className="ar-play" type="button" onClick={togglePlay}>
           <Icon name={playing?'pause':time>=end?'replay':'play'}/>

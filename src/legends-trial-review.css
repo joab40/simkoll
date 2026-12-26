@@ -17,7 +17,7 @@
 .ta-comparison,.ta-focus,.ta-links,.ta-what { display:grid; gap:12px; grid-template-columns:minmax(0,1fr) }
 .ta-panel .ta-comparison p { font-size:13px }
 .ta-comparison p+p { margin-top:-6px }
-.ta-toggle { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px; background:#03162e; padding:4px; border-radius:14px }
+.ta-toggle { display:grid; grid-auto-columns:minmax(0,1fr); grid-auto-flow:column; gap:4px; background:#03162e; padding:4px; border-radius:14px; margin-bottom:12px }
 .sc-game .ta-toggle button:not(.sl-race-button) { font-size:14px; padding-inline:5px }
 .sc-game .ta-toggle button[aria-pressed=false]:not(.sl-race-button) { background:none; border-color:transparent; color:var(--pale) }
 .ta-legend { font-size:12px; font-weight:750; margin:4px 0 -7px }

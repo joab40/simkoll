@@ -3,7 +3,7 @@ import { strokes } from '../shared/legends-special.js'
 
 // Only suggest the paid option when the current wallet covers its price.
 // Links open the normal setup screen. The swimmer still chooses how to play.
-export function swimmerTips({model,energy,costs,firstStart,firstRelay,duelCount,remaining,dailyRate,showEnergy}){
+export function swimmerTips({model,energy,costs,firstStart,firstRelay,duelCount,remaining,dailyRate,showEnergy,advice}){
   const favorite=model.favoriteStroke||'freestyle'
   const tips=[]
   const add=(screen,text,label,options)=>tips.push({screen,text,label,options})
@@ -13,6 +13,7 @@ export function swimmerTips({model,energy,costs,firstStart,firstRelay,duelCount,
     if(showEnergy)tips.unshift({...rest,screen:'energy',label:'Så får jag mer energi'})
     else tips.push({...rest,screen:'special',label:'Öva gratis utan Gainz'})
   }
+  if(advice)tips.push(advice)
   if(energy!=null&&energy>0&&costs){
     const {start,trial,relay}=costs
     const beforeTraining=tips.length

@@ -40,7 +40,7 @@ export function simulateCareers(settings,config,levels){
         for(const id of parts)addStroke(skills,stroke,id,count*rules[id].gainz,rate)
       })
       for(const id of parts)played[specialties[id].mode]+=rounds*rules[id].gainz
-      const progress=careerProgress({real,played,special:skills.special},{levels,strokeCurve:rules.curve})
+      const progress=careerProgress({real,played,special:skills.special,poolKickGainz:rounds*rules.kick.gainz},{levels,strokeCurve:rules.curve})
       const {growth,build}=progress
       const nickname=options.avatar[model.avatar]+' · '+label
       return {season,progress,rounds,lane:i+4,swimmers:[{model,nickname,growth,build}],

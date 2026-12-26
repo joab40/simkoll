@@ -1,5 +1,6 @@
 import { CareerPath } from './legends-journey.jsx'
 import StrokeBars from './legends-stroke-bars.jsx'
+import SpeedPanel from './legends-speed-panel.jsx'
 import { specialRules,strokeTotals } from '../shared/legends-special.js'
 import { strokeSavings } from '../shared/legends-km-engine.js'
 import { levelAt,defaultLevels } from '../shared/legends-levels.js'
@@ -46,7 +47,7 @@ export function useCareerProgress({screen,player,recordId,demo,demoKey,demoMemor
   })
   const gameId=player?.gameId
   const day=useEnergyDay(inRace)
-  const visible=screen==='home'||screen==='progress'||screen==='goals'||screen==='start'||screen==='relay'||screen==='trial'||screen==='tour'||screen==='records'
+  const visible=screen==='welcome'||screen==='home'||screen==='progress'||screen==='goals'||screen==='start'||screen==='relay'||screen==='trial'||screen==='tour'||screen==='records'
   // A shortcut can open special training before home has loaded. Let the
   // centre settle the wallet there, and only read the missing career data.
   const needSkills=screen==='special'&&!history
@@ -86,9 +87,10 @@ export function useCareerProgress({screen,player,recordId,demo,demoKey,demoMemor
   function played(center){
     // TrainingCenter returns confirmed lifetime totals after a round. Use
     // them immediately when the player opens the editor from the shop.
-    if(!demo)setHistory(prev=>prev && {...prev,strokeCurve:center.specialPrices?.curve||prev.strokeCurve,
+    if(!demo)setHistory(prev=>prev && {...prev,specialPrices:center.specialPrices||prev.specialPrices,strokeCurve:center.specialPrices?.curve||prev.strokeCurve,
       balances:homeBalances(center),now:{...prev.now,played:center.gainz,raceXp:center.raceXp,raceGainz:center.raceGainz,
-        special:center.special,strokeGoals:center.strokeGoals,gearBonus:center.gearBonus}})
+        special:center.special,strokeGoals:center.strokeGoals,gearBonus:center.gearBonus,poolKickGainz:center.poolKickGainz,
+        ambition:center.ambition,strokeRemainders:center.strokeRemainders}})
   }
   function toggle(){
     try{localStorage.setItem(preference,show?'1':'0')}catch{ /* Session only. */ }
@@ -224,7 +226,7 @@ function LevelPath({levels,stage,paid=1}){
   </details>
 }
 
-export default function MyProgress({player,progress,back,train,demo,goals,special}){
+export default function MyProgress({player,progress,back,train,demo,goals,special,session,advise}){
   const {bonus}=specialRules(usePublished('special')?.value).favorite
   const {data,now,levels=defaultLevels,show,toggle,loading,error,refresh}=progress
   const [choice,choose]=useState('start')
@@ -258,6 +260,7 @@ export default function MyProgress({player,progress,back,train,demo,goals,specia
         </div>
         <LevelPath levels={levels} stage={stage} paid={data.balances?.levelRewards?.through}/>
         <GoalsLink goals={data.goals} onClick={goals}/>
+        <SpeedPanel {...{player,progress,demo,session,advise}}/>
         <StrokeBars totals={strokeTotals(now.special)} savings={strokeSavings(player.model,now)} favorite={player.model.favoriteStroke} bonus={bonus} train={special}/>
         <div className="lp-period" role="group" aria-label="Jämför utveckling">
           {Object.entries(periods).map(([id,name])=><button type="button" key={id} disabled={id!=='start'&&!data[id]}

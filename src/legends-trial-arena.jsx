@@ -11,6 +11,7 @@ import { trialRace, trialHeat } from './legends-arena/trial.js'
 import { eventLabel, kmTime } from '../shared/legends-km-engine.js'
 import { hundredths } from '../shared/legends-trial-analysis.js'
 import './legends-arena.css'
+import { LiveSplit } from './legends-splits.jsx'
 
 function LaneIntroduction({person}){
   const [play]=useState(()=>!window.matchMedia('(prefers-reduced-motion: reduce)').matches)
@@ -146,7 +147,7 @@ export default function TrialArena({attempt,person,complete,leave,target,opponen
   const fatigue=me.effort&&Math.round(loadAt(me,time)*100)
   const lengths=lengthAt(me,time)
   const mark=time>=me.finish?me.marks.length:lengths
-  const track=useMemo(()=>(other||pace)&&laneTrack(me),[other,pace,me,me.times])
+  const track=useMemo(()=>laneTrack(me),[me,me.times])
   const lead=other&&liveGap(track,other,elapsed)
   const split=other||pace||attempt.tour||!attempt.ghost||!mark?null:me.marks[mark-1]-race.swimmers[1].marks[mark-1]
   const distance=pace&&metersAt(track,elapsed)
@@ -179,6 +180,7 @@ export default function TrialArena({attempt,person,complete,leave,target,opponen
       {opponent?<span className="pd-peer">5 · {opponent.nickname} · PB {kmTime(opponent.total)}</span>:
         attempt.tour?<span>Final · 4 simmare</span>:attempt.ghost?<span>5 · Mitt PB · {kmTime(attempt.ghost.total)}</span>:<span>Första tiden i grenen</span>}
     </div>
+    {!beforeStart&&<LiveSplit track={track} time={elapsed}/>}
     {me.effort&&race.distance>=100&&<div className="pb-strain">
       <strong>{strategies[me.effort.plan].label}</strong>
       <span><i style={{transform:'scaleX('+fatigue/100+')'}}/></span>

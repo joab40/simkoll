@@ -6,6 +6,7 @@ import { stationFor } from '../shared/legends-shop.js'
 import { trialHeat, trialReplayHeat, trialClip } from './legends-arena/trial.js'
 import { deferredPanel } from './deferred-panel.jsx'
 import './legends-trial-review.css'
+import { TrialSplits } from './legends-splits.jsx'
 
 const Replay=deferredPanel(()=>import('./legends-arena.jsx'),'Öppnar reprisen…')
 const drillTitle=mode=>mode==='turn'?stationFor(mode).title:drills[mode].title
@@ -77,8 +78,9 @@ function detailFor(item,row,showWalls,compare){
   return kind==='length'&&!index?'Efter reaktionen':''
 }
 
-function Comparison({analysis,row,pb,pool,play,simulatedIndex}){
-  const [wall,setWall]=useState(false)
+function Comparison({analysis,row,pb,pool,play,simulatedIndex,person,event}){
+  const [tab,select]=useState('splits')
+  const wall=tab==='walls'
   const simulatedRow=useRef(null)
   const simulating=simulatedIndex!=null
   const {moments,walls,detailed}=analysis
@@ -97,10 +99,12 @@ function Comparison({analysis,row,pb,pool,play,simulatedIndex}){
     }
   },[showWalls,simulatedIndex])
   return <div className="ta-comparison">
-    {(pb||detailed)&&<div className="ta-toggle" role="group" aria-label="Visa tidsskillnad">
-      <button type="button" aria-pressed={!wall} onClick={()=>setWall(false)}>Per moment</button>
-      <button type="button" aria-pressed={wall} onClick={()=>setWall(true)}>Vid väggen</button>
-    </div>}
+    <div className="ta-toggle" role="group" aria-label="Visa loppdata">
+      <button type="button" aria-pressed={tab==='splits'} onClick={()=>select('splits')}>Splittar</button>
+      {(pb||detailed)&&<button type="button" aria-pressed={tab==='moments'} onClick={()=>select('moments')}>Per moment</button>}
+      <button type="button" aria-pressed={wall} onClick={()=>select('walls')}>Vid väggen</button>
+    </div>
+    {tab==='splits'?<TrialSplits {...{event,pool,person,row}} compare={pb}/>:<>
     {pb?<div className="pb-between ta-legend">
       <span>← {showWalls?'Före PB':'Vunnen tid'}</span><span>{showWalls?'Efter PB':'Tappad tid'} →</span>
     </div>:<p>{showWalls?'Dina mellantider':row.simulated?'Avatarens tajming':'Dina tryck'}</p>}
@@ -125,6 +129,7 @@ function Comparison({analysis,row,pb,pool,play,simulatedIndex}){
     <p>{showWalls?pb?'Din tid / PB vid varje vägg. Skillnaden är total från start.':'Tiden från start till varje vägg.':
       detailed&&walls.length>1?'Tajmingen vid väggen påverkar tiden på nästa längd.':
       'Startreaktionen räknas separat från simtiden.'}</p>
+    </>}
     {!detailed&&walls.length>1&&<p>KM och äldre testlopp saknar registrerade tryck. Vändningarna ingår då i längdtiderna.</p>}
   </div>
 }
@@ -191,7 +196,7 @@ export default function TrialReview({target,row,pb,pool,event,person,train}){
               <button type="button" onClick={()=>simulate(false)}>Visa mitt lopp</button></div>
           </div>}
           <Comparison row={preview||row} analysis={preview?analyseTrial(preview,pb,pool):analysis}
-            simulatedIndex={simulating?analysis.focus.index:null} {...{pb,pool,play}}/>
+            simulatedIndex={simulating?analysis.focus.index:null} {...{pb,pool,play,event,person}}/>
         </div>
         <Suggestion {...{analysis,row,pool,train,play,simulating}} toggle={()=>{
           simulate(!simulating)

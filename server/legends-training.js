@@ -3,6 +3,7 @@ import { readEnergy,settleEnergy } from './legends-energy.js'
 import { defaultEnergyRules,energyRulesError,weeklySources } from '../shared/legends-energy.js'
 import { specialRules,strokeTotals } from '../shared/legends-special.js'
 import { strokeSavings } from '../shared/legends-km-engine.js'
+import { ambitionTip } from '../shared/legends-forecast.js'
 import { readGoals, settleGoals, goalView } from './legends-goal-rewards.js'
 import { randomUUID } from 'node:crypto'
 import { tourHeadline } from '../shared/legends-tour-season.js'
@@ -164,7 +165,7 @@ function projectHome(player,context,levels){
   return {state,progress}
 }
 
-export async function avatarCard(profileId,group,energyRules,levels=defaultLevels,special){
+export async function avatarCard(profileId,group,energyRules,levels=defaultLevels,special,records){
   const path='swim_legends_players?profile_id=eq.'+encodeURIComponent(profileId)
   const row=await readPlayer(path,false,false,true,true)
   if(!row)return {card:null}
@@ -193,7 +194,10 @@ export async function avatarCard(profileId,group,energyRules,levels=defaultLevel
     })).filter(b=>b.amount>0):null,
   }
   const {start,trial,relay,favorite,curve}=specialRules(special)
+  const advice=ambitionTip({model:row.model,data:context.development.now,config:special,levels,records,
+    stage:progress.stage,energy:row.energy_since&&!weeks?null:energy})
   return {card:{nickname:row.nickname,model:row.model,gameId:row.training_state.gameId??null,
+    ...(advice&&{advice}),
     firstStart:row.first_start,firstRelay:row.first_relay,dailyRate:weeks?rules.daily:null,weekEnergy,
     costs:{start:start.energy,trial:trial.energy,relay:relay.energy},
     strokeGainz:strokeTotals(context.development.now.special),strokeBonusPercent:favorite.bonus,
@@ -312,7 +316,7 @@ export async function legendsTraining(profileId,trainingGroup,body,gameFilter,st
   if(home)context.development.tour=tourHeadline(player.tour_ledger||{},player.tour_plans||{},today,tour)
   if(home&&row.energy_since&&!weeks)context.development.energyUnavailable=true
   if(home&&weeks)context.development.dailyRate=rules.daily
-  if(development)return {development:{...context.development,levels,strokeCurve:specialRules(special).curve}}
+  if(development)return {development:{...context.development,levels,specialPrices:specialRules(special),strokeCurve:specialRules(special).curve}}
   const gym=gymConfig(studio?.gym?.value)
   let {next,...response}=trainingAction({...context,shop,special,gym,favoriteStroke:player.model?.favoriteStroke,raceClass:player.model&&playerCategory(player.model)},body,Date.now(),randomUUID())
   if(next&&finishing){

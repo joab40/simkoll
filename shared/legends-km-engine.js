@@ -1,13 +1,13 @@
 import { paceGap } from './legends-pace-gaps.js'
 import { careerPace,fatigueAt,paceBand,pacingCost,raceEffort,trainingFocus } from './legends-pacing.js'
-import { strokes as trainingStrokes,swimBenefit } from './legends-special.js'
+import { goalCourses,strokes as trainingStrokes,swimBenefit } from './legends-special.js'
 import { strokeBonus, strokeForLeg } from './legends-splits.js'
 import { playerCategory, strokeName, wearOutfit } from './legends-player.js'
 import { neutralStart } from './legends-start.js'
+import { speedProfile } from './legends-speed.js'
 
 export const distances={
-  freestyle:[50,100,200,400,800,1500],backstroke:[50,100,200],breaststroke:[50,100,200],
-  butterfly:[50,100,200],medley:[100,200,400],
+  ...goalCourses,medley:[100,200,400],
 }
 export function eventChoices(pool){
   const events=[]
@@ -41,7 +41,7 @@ export function lengthsFor(event,pool){
 }
 
 // A single skill profile for a player's time trials and club championships.
-export function raceSkills({scores,played,special,points,career,strokeCurve}){
+export function raceSkills({scores,played,special,points,career,strokeCurve,conditioning}){
   const skills=Object.fromEntries(scores.map(s=>[s.id,s.value]))
   const turnPractice=100*(1-Math.exp(-(played?.turn||0)/5000))
   skills.turn=Math.round(.5*skills.technique+.5*turnPractice)
@@ -50,7 +50,8 @@ export function raceSkills({scores,played,special,points,career,strokeCurve}){
   skills.work=Math.round(total)
   if(career)skills.gap=career.gap
   if(special)skills.special=special
-  if(special&&strokeCurve)skills.strokeCurve=strokeCurve
+  if(conditioning)skills.conditioning=conditioning
+  if((special||conditioning)&&strokeCurve)skills.strokeCurve=strokeCurve
   return skills
 }
 
@@ -94,6 +95,7 @@ export function swimRace(event,pool,athletes,random=Math.random,plan='even'){
     const reaction=Math.round((leg?32-16*s.start:neutralStart(s.start))+12*(random()-.5))
     reactions.push(reaction)
     let saved=0
+    const profiles={}
     for(let i=0;i<lengths;i++){
       const stroke=strokes[leg*lengths+i]
       const favorite=p.model.favoriteStroke
@@ -126,7 +128,14 @@ export function swimRace(event,pool,athletes,random=Math.random,plan='even'){
       // improvement separately could erase small gains for an entire 1500 m.
       const before=Math.round(saved)
       saved+=benefit*(base+(peak*shape*pool/25-base)*blend)
-      times.push(Math.round(ordinary+(elite-ordinary)*blend)+offset-(Math.round(saved)-before))
+      const raw=Math.round(ordinary+(elite-ordinary)*blend)-(Math.round(saved)-before)
+      if(!(stroke in profiles))profiles[stroke]=speedProfile(p.skills,event,pool,stroke)
+      const boost=profiles[stroke]
+      // Protect the reaction, equipment, tactics and race-day variation.
+      // Leave some influence from ordinary skills even at very high doses.
+      const variable=base*(delta+.016)+(i?0:reaction-76)
+      const margin=boost?Math.max(0,raw-boost.limit-variable):0
+      times.push(raw+offset-(boost?Math.round(margin*(i?boost.next:boost.first)*.97):0))
     }
   }
   return {times,reactions,efforts,total:times.reduce((a,b)=>a+b,0)}
@@ -140,7 +149,7 @@ export function trialPace(event,pool,model,progress,plan){
 // form and pacing identical, even when a drill also gave general Gainz.
 export function trainingTime(stroke,distance,pool,model,progress){
   const event={stroke,distance,relay:false}
-  const baseline=trialPace(event,pool,model,{...progress,special:undefined},'even').total
+  const baseline=trialPace(event,pool,model,{...progress,special:{...progress.special,[stroke]:undefined}},'even').total
   const current=trialPace(event,pool,model,progress,'even').total
   return {baseline,current,saved:baseline-current}
 }

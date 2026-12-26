@@ -7,6 +7,8 @@ import { buildScene } from './legends-arena/scene.js'
 import { mountViewport } from './legends-arena/viewport.js'
 import { clipStart, clipEnd, clipPosition, clipFrame, relayAnalysis, seconds, exchangeQuestion } from './legends-arena/relay.js'
 import './legends-relay-review.css'
+import { laneTrack } from './legends-arena/telemetry.js'
+import { SplitTable } from './legends-splits.jsx'
 
 function Camera({team,race,change,position,compare,frameTime}){
   const canvas=useRef(null)
@@ -142,6 +144,7 @@ export default function RelayReview({race,team,index,choose}){
   }
   const other=race.swimmers.find(p=>p.lane===lane&&p!==team)
   const {changes,total,spread}=useMemo(()=>relayAnalysis(team),[team])
+  const track=useMemo(()=>laneTrack(team),[team])
   const views=[{team,change:changes[index]}]
   if(other)views.push({team:other,change:relayAnalysis(other).changes[index]})
   return <div className="lr-review" ref={root}>
@@ -178,5 +181,9 @@ export default function RelayReview({race,team,index,choose}){
         <div>Spelet räknar från handens kontakt med väggen tills nästa simmare lämnar pallen. Startreaktionen räknas separat.</div>
       </div>
     </aside>
+    <details className="lr-laps">
+      <summary>Sträcktider och splittar · {team.name} · {kmTime(team.total)}</summary>
+      <SplitTable track={track}/>
+    </details>
   </div>
 }

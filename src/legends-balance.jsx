@@ -283,7 +283,7 @@ function SpecialBalance(){
   return <section aria-label="Specialträning i Balansstudion">
     <StudioBar editor={editor} problem={specialError(value)}/>
     <div className="bal-special">
-      <CurveLab curve={value.curve} live={live.curve} busy={busy}
+      <CurveLab rules={value} live={live.curve} busy={busy}
         edit={(curve,key)=>change({...value,curve},key&&'curve'+key)}/>
       <div className="bal-stack">
       <div className="bal-panel">

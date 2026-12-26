@@ -1,3 +1,6 @@
+import { SplitTable } from './legends-splits.jsx'
+import { resultTrack } from './legends-arena/splits.js'
+import { initial } from '../shared/legends-player.js'
 import { stageNames } from '../shared/legends-levels.js'
 import React,{useRef,useState} from 'react'
 import { createPortal } from 'react-dom'
@@ -6,7 +9,6 @@ import { deferredPanel } from './deferred-panel.jsx'
 import { eventLabel,kmTime,lengthsFor,placings } from '../shared/legends-km-engine.js'
 import { fieldSize,participantIds,roundNames } from '../shared/legends-km.js'
 import { classLabel,raceCategory } from '../shared/legends-special.js'
-import { strokeName } from '../shared/legends-player.js'
 import { Playback } from './legends-club-race.jsx'
 import { startingTeams } from './legends-arena/relay.js'
 import { Figure } from './legends-club.jsx'
@@ -91,22 +93,10 @@ function Entries({meet,me,people,coach,send,markDirty}){
 }
 
 function Splits({event,pool,people,row}){
-  const strokes=lengthsFor(event,pool)
   const ids=members(event,row)
-  let elapsed=0,legTime=0
-  return <div className="km-splits">
-    {row.times.map((time,i)=>{
-      const leg=event.relay?Math.floor(i*pool/event.distance):0
-      const start=i===0||event.relay&&i*pool%event.distance===0
-      elapsed+=time
-      legTime=start?time:legTime+time
-      return <React.Fragment key={i}>
-        {start&&<p>{nickname(people,ids[leg])} · {leg?'Växling':'Reaktion'} {kmTime(row.reactions[leg]).replace(/^0/,'')} s</p>}
-        <span>{(i+1)*pool} m</span><span>{strokeName(strokes[i])}</span><span>+{kmTime(time)}</span><b>{kmTime(elapsed)}</b>
-        {event.relay&&(i+1)*pool%event.distance===0&&<p>Sträcka {leg+1} · {kmTime(legTime)}</p>}
-      </React.Fragment>
-    })}
-  </div>
+  const swimmers=lengthsFor(event,pool).map((_,i)=>
+    people.get(ids[Math.floor(i*pool/event.distance)])||{model:initial,nickname:'Ej synlig'})
+  return <SplitTable track={resultTrack(event,pool,row,swimmers)}/>
 }
 
 function Winners({people,event,rows}){
@@ -253,7 +243,7 @@ function RaceDesk({meet,people,me,coach,send}){
           </details>}
         </>:<>
           <Results {...{people,me,meet,event,final}} rows={heat.entries} done={heat.done} qualifying={heat.round==='qualify'}/>
-          {lanes.length>0&&<Playback key={index} championship lanes={lanes}/>}
+          {lanes.length>0&&<Playback key={index} championship event={event} lanes={lanes}/>}
         </>}
         {action&&(next===index&&!overall?<div className="km-foot">
           <p>Officiellt spellopp. Tiden sparas en gång. Därefter kan du se loppet i repris.</p>

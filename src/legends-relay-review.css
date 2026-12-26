@@ -7,6 +7,9 @@
   background:linear-gradient(130deg,#103155,#07172c); overflow:hidden;
 }
 .lr-clip { display:flex; flex-direction:column }
+.lr-laps {grid-column:1/-1;min-width:0}
+.lr-laps summary {padding:12px 14px;background:#103155;border:1px solid var(--lr-edge);border-radius:12px;color:#88eeff;font-weight:800;cursor:pointer}
+.lr-laps[open] summary {margin-bottom:10px}
 .lr-cameras { display:grid; flex:1 0 auto; aspect-ratio:1.83; width:100%; min-height:192px; background:#051932 }
 .lr-compare .lr-cameras { grid-template-columns:repeat(2,minmax(0,1fr)); gap:2px }
 .lr-movie { position:relative; min-width:0; overflow:hidden }

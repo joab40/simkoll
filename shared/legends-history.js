@@ -51,6 +51,7 @@ export function careerHistory({state,since,week,training,areas}){
   const now={real,played:gainz,...raceCredit(state),gearBonus:state.gearBonus||0}
   // Keep the coach's current modifiers out of all historical training totals.
   if(state.special)now.special=state.special
+  for(const key of ['poolKickGainz','strokeRemainders','ambition'])if(state[key]!=null)now[key]=state[key]
   if(state.strokeGoals)now.strokeGoals=state.strokeGoals
   if(state.goalBonus?.xp)now.goalXp=state.goalBonus.xp
   if(state.skillAdjustments)now.skillAdjustments=state.skillAdjustments
