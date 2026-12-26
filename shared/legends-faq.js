@@ -1,3 +1,5 @@
+import { defaultEnergyRules } from './legends-energy.js'
+
 // The game, coach view and searchable FAQ share the same explanations.
 export const shopUpgradeExample = 'Du betalar bara mellanskillnaden inom samma serie. Om Elite till exempel är värd 200 mynt och Apex kostar 400 betalar du 200 mynt för att byta från Elite till Apex. Du behåller båda. Den bästa modellen du äger ger avdraget även om du använder en annan. Det gäller också tillbehör.'
 export const shopRefundExample = 'När vi införde uppgraderingar fick betaspelare som betalat för mycket rätt till en engångsåterbetalning. Den sker automatiskt när du öppnar spelet. Senare prisändringar ger ingen återbetalning. Du behåller dina köp, nivåpoäng och Gainz. Under hjälpen i Simbutiken ser du hur mycket du har fått tillbaka.'
@@ -52,7 +54,7 @@ export const legendsTrainingFaq = [
   },
   {
     question: 'Kan jag börja träna utan veckomål?',
-    answer: 'Ja! Med grundinställningarna får du 50 i startenergi en gång och 5 i dagsenergi varje dag. Första dagen har du alltså 55 energi. Använder du 25 i Träningscenter får du 25 Gainz och 15 XP. Du kan också spela för bara 5 energi. Dagsenergin sparas även om du inte loggar in.',
+    answer: `Ja! Med grundinställningarna får du ${defaultEnergyRules.welcome} i startenergi en gång och ${defaultEnergyRules.daily} i dagsenergi varje dag. Första dagen har du alltså ${defaultEnergyRules.welcome+defaultEnergyRules.daily} energi. Använder du 25 i Träningscenter får du 25 Gainz och 15 XP. Du kan också spela för bara 5 energi. Dagsenergin sparas även om du inte loggar in.`,
   },
   {
     question: 'Hur får jag veckobonusar?',
@@ -60,7 +62,7 @@ export const legendsTrainingFaq = [
   },
   {
     question: 'Hur får jag energi från mina pass?',
-    answer: 'Registrera genomförda pass i Simkoll. Dina aktiva mål väger lika och ger tillsammans högst 100 energi i veckan. Med 4 av 4 simpass och 1 av 2 styrkepass har du nått 75 % i snitt och får 75 energi. Tränaren kan ge extra energi i spelet. Den ger XP först när du använder den.',
+    answer: 'Checka in efter passet och se till att det sparas i träningsloggen. Öppna Träningscenter eller tryck på uppdateringsknappen där för att se ditt nya saldo. Dina aktiva mål väger lika och ger tillsammans högst 100 energi i veckan. Med 4 av 4 simpass och 1 av 2 styrkepass har du nått 75 % i snitt och får 75 energi. Tränaren kan ge extra energi i spelet. Den ger XP först när du använder den.',
   },
   {
     question: 'Vad är Gainz?',

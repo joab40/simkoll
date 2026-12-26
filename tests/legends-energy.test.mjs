@@ -10,7 +10,7 @@ import { rewardReceipt,rewardChanges } from '../src/legends-home.js'
 import { demoEnergy, demoWeek, openDemoTraining } from '../src/legends-demo.js'
 
 const monday='2027-01-04'
-const row={week_start:monday,daily_energy:5,rules}
+const row={week_start:monday,daily_energy:rules.daily,rules}
 const player={training_state:{},training_revision:0}
 const earn=(source,rows=[row],today=monday)=>settleEnergy(source,rows,today,rules)
 test('spending the balance at night gives exactly one new daily credit in the morning',()=>{
@@ -20,17 +20,28 @@ test('spending the balance at night gives exactly one new daily credit in the mo
   const morning=earn(empty,[row],today)
   const view=homeBalances(trainingView(morning.training_state,demoWeek,0,1))
   assert.equal(view.energyDay,today)
-  assert.equal(view.energyToday,5)
-  assert.equal(view.dailyEnergy,10)
-  assert.equal(view.reserve,5)
+  assert.equal(view.energyToday,10)
+  assert.equal(view.dailyEnergy,20)
+  assert.equal(view.reserve,10)
   assert.equal(earn(morning,[row],today),morning)
+})
+
+test('raising the daily default preserves a paid five and adds ten on the next date',()=>{
+  const old={...rules,daily:5}
+  const paid=settleEnergy(player,[{...row,rules:old,daily_energy:old.daily}],monday,old)
+  assert.equal(earn(paid),paid)
+  assert.equal(paid.training_state.reserve.shared,55)
+  const next=earn(paid,[row],'2027-01-05')
+  assert.equal(next.training_state.reserve.shared,65)
+  assert.equal(next.training_state.energyBonus.daily,15)
+  assert.equal(next.training_state.energyBonus.today,10)
 })
 
 test('coach test keeps its daily receipt after viewing, spending, missing days and a zero rate',()=>{
   const memory={current:null}
   const open=(today,rate=rules.daily)=>openDemoTraining(null,memory,{...rules,daily:rate},undefined,today)
   const first=open(monday)
-  assert.equal(first.state.reserve.shared,70)
+  assert.equal(first.state.reserve.shared,75)
   assert.equal(first.state.energyBonus.day,monday)
   assert.equal(open(monday).state,first.state)
   first.state.reserve.shared=0
@@ -38,26 +49,26 @@ test('coach test keeps its daily receipt after viewing, spending, missing days a
   const balance=state=>trainingView(state,demoWeek,0,1).energy
   assert.equal(balance(open(monday).state),0)
   const morning=open('2027-01-05')
-  assert.equal(balance(morning.state),5)
+  assert.equal(balance(morning.state),10)
   assert.equal(open('2027-01-05',12).state,morning.state)
   const afterBreak=open('2027-01-11',7)
-  assert.equal(balance(afterBreak.state),47)
-  assert.equal(afterBreak.state.energyBonus.daily,52)
+  assert.equal(balance(afterBreak.state),52)
+  assert.equal(afterBreak.state.energyBonus.daily,62)
   assert.equal(afterBreak.state.energyBonus.weekly,15)
   assert.equal(afterBreak.state.energyBonus.welcome,50)
   assert.equal(open('2027-01-04').state,afterBreak.state)
   const off=open('2027-01-12',0)
-  assert.equal(balance(off.state),47)
+  assert.equal(balance(off.state),52)
   assert.equal(off.state.energyBonus.today,0)
   assert.equal(open('2027-01-12',20).state,off.state)
-  assert.equal(balance(open('2027-01-13').state),52)
+  assert.equal(balance(open('2027-01-13').state),62)
 })
 
 test('old undated coach tests receive today once and preserve the original awards',()=>{
   const old={week:'test',reserve:{shared:2},energyBonus:{welcome:20,daily:3,today:3,weekly:4,awards:{diary:4},week:'test'}}
   const migrated=demoEnergy(old,rules,undefined,0,monday)
-  assert.equal(migrated.reserve.shared,7)
-  assert.deepEqual(migrated.energyBonus,{...old.energyBonus,day:monday,today:5,daily:8})
+  assert.equal(migrated.reserve.shared,12)
+  assert.deepEqual(migrated.energyBonus,{...old.energyBonus,day:monday,today:10,daily:13})
   assert.equal(demoEnergy(migrated,rules,undefined,0,monday),migrated)
 })
 
@@ -68,15 +79,15 @@ test('real Swedish calendar days advance in coach tests across midnight and both
   t.mock.timers.tick(1000)
   const morning=demoEnergy(night,rules)
   assert.equal(morning.energyBonus.day,'2027-03-28')
-  assert.equal(morning.reserve.shared,night.reserve.shared+5)
+  assert.equal(morning.reserve.shared,night.reserve.shared+rules.daily)
   t.mock.timers.tick(23*3600000)
-  assert.equal(demoEnergy(morning,rules).reserve.shared,morning.reserve.shared+5)
+  assert.equal(demoEnergy(morning,rules).reserve.shared,morning.reserve.shared+rules.daily)
   t.mock.timers.setTime(Date.parse('2027-10-30T22:00:00Z'))
   const fall=demoEnergy({},rules)
   t.mock.timers.tick(24*3600000)
   assert.equal(demoEnergy(fall,rules),fall)
   t.mock.timers.tick(3600000)
-  assert.equal(demoEnergy(fall,rules).reserve.shared,fall.reserve.shared+5)
+  assert.equal(demoEnergy(fall,rules).reserve.shared,fall.reserve.shared+rules.daily)
 })
 
 test('bounded whole amounts, zero disables a source and the player cannot re-earn it',()=>{
@@ -97,23 +108,23 @@ test('no Simkoll goals or workouts needed to start a career, gain XP and keep th
   const input={today:monday,since:monday,swim:[],cross:[],rests:[],sessions:[],state}
   const data={...trainingWeeks(input),revision:1,points:0}
   const view=trainingView(data.state,data.week,0,1)
-  assert.equal(view.energy,55)
+  assert.equal(view.energy,60)
   assert.equal(view.earned,0)
   const now=careerProgress(developmentHistory(input).now)
   assert.equal(now.xp,0)
   const receipt=rewardReceipt(now,homeBalances(view))
   const changes=rewardChanges(receipt,{points:0,gifts:0,training:0,xp:0})
-  assert.deepEqual([changes.welcomeEnergy,changes.dailyEnergy,changes.weeklyEnergy],[50,5,0])
+  assert.deepEqual([changes.welcomeEnergy,changes.dailyEnergy,changes.weeklyEnergy],[50,10,0])
   assert.equal(rewardChanges(receipt,receipt).dailyEnergy,0)
-  assert.deepEqual(roundLimits(55),[0,5,25,100])
+  assert.deepEqual(roundLimits(view.energy),[0,5,25,100])
   assert.deepEqual(roundLimits(5),[0,100])
   const small=trainingAction(data,{action:'round-start',revision:1,mode:'rope',tier:0,limit:5},0,'small')
   const used=trainingAction({...data,revision:2,state:small.next},{action:'round-end',revision:2,roundId:'small',moves:Array(10).fill(1094)},30000)
-  assert.equal(used.center.energy,50)
+  assert.equal(used.center.energy,55)
   assert.equal(careerProgress(developmentHistory({...input,state:used.next}).now).xp,3)
   const {next}=trainingAction(data,{action:'round-start',revision:1,mode:'rope',tier:0,limit:25},0,'play')
   const finish=trainingAction({...data,revision:2,state:next},{action:'round-end',revision:2,roundId:'play',moves:Array(10).fill(1094)},30000)
-  assert.equal(finish.center.energy,30)
+  assert.equal(finish.center.energy,35)
   assert.equal(finish.center.gainz.rope,25)
   assert.equal(careerProgress(developmentHistory({...input,state:finish.next}).now).xp,15)
   assert.equal(earn({training_state:finish.next}).training_state,finish.next)
@@ -125,14 +136,14 @@ test('a late opening catches up missed days and weeks without duplicating bonus,
   assert.equal(outage.training_state.reserve.shared,57)
   assert.equal(outage.training_state.energyBonus.day,undefined)
   const one=earn(outage,[{...row,planning:true}])
-  assert.equal(one.training_state.reserve.shared,72)
+  assert.equal(one.training_state.reserve.shared,77)
   const all=Object.fromEntries(weeklySources.map(id=>[id,true]))
-  const rows=[{...row,...all,daily_energy:30},{...row,week_start:'2027-01-11',recovery:true,daily_energy:35},
-    {...row,week_start:'2027-01-18',quiz:true,daily_energy:10}]
+  const rows=[{...row,...all,daily_energy:60},{...row,week_start:'2027-01-11',recovery:true,daily_energy:70},
+    {...row,week_start:'2027-01-18',quiz:true,daily_energy:20}]
   const two=earn(one,rows,'2027-01-19')
   assert.equal(two.training_state.round.beforeGrant,7)
   assert.equal(two.training_state.giftEnergy,7)
-  assert.equal(two.training_state.reserve.shared,7+50+80+40)
+  assert.equal(two.training_state.reserve.shared,7+50+160+40)
   assert.deepEqual(two.training_state.energyBonus.awards,{quiz:5})
   assert.equal(earn(two,rows,'2027-01-19'),two)
 })
@@ -183,7 +194,7 @@ test('SQL 196 uses Stockholm days, scoped activity flags and published daily rat
     insert into responses values ('${me}','rest','2027-01-07');
     insert into point_events values ('${me}','planning_weekly_goal','planning:${me}:2027-01-11');`)
   const [first,second]=await lookup('2027-01-11',monday,'2027-01-05')
-  assert.deepEqual(first,{week_start:monday,daily_energy:45,rules:{...rules,daily:8},
+  assert.deepEqual(first,{week_start:monday,daily_energy:50,rules:{...rules,daily:8},
     planning:true,diary:true,reflection:true,quiz:false,recovery:true})
   assert.deepEqual(second,{week_start:'2027-01-11',daily_energy:10,rules:{...rules,daily:10},
     planning:true,diary:false,reflection:false,quiz:true,recovery:true})
