@@ -360,6 +360,11 @@
 }
 .sc-home .sc-id small { font-size:13px; font-weight:650; line-height:1.3; color:var(--pale); }
 .sc-home .sc-id .sc-rest { margin:2px 0 0; }
+.sc-home .sl-speech { z-index:1; margin:4px 0 9px }
+.sc-home .sc-athlete:has(.sl-speech) .sc-stage { margin-top:-4% }
+.sc-home .sc-id .sl-refill { padding-top:4px; color:#c3f6ff }
+.sc-home .sc-id .sl-refill span { display:inline; color:inherit; font-size:13px }
+.sc-home .sc-id .sl-refill b { display:inline; font-size:inherit; letter-spacing:normal }
 .sc-specialties {
   display:flex; flex-wrap:wrap; justify-content:center; align-items:center;
   gap:6px 16px; border-top:1px solid #70cef43d; margin-top:3px; padding-top:7px;

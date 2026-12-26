@@ -5,6 +5,7 @@ import { walker } from './legends-graphics/promenade.js'
 import { mapHeight,mapWidth,places,pointAt,remainingPath,stops,walkFrame,waveLift,worldLight } from './legends-world.js'
 import { useMapFriends,Visitors } from './legends-world-friends.jsx'
 import { FriendPanel } from './legends-world-panel.jsx'
+import { Speech,EnergyClock } from './legends-speech.jsx'
 import Scenery from './legends-world-scenery.jsx'
 import './legends-world.css'
 import './legends-world-friends.css'
@@ -155,6 +156,12 @@ export default function World(props){
   },[update])
   const active=target||place
   const location=places[active]
+  const tips=[
+    ...(people.length?[{text:waves.length?'Vi har fått en vinkning! Vill du vinka tillbaka?':'Vem ska vi vinka till eller utmana?',label:'Visa kompisar'}]:[]),
+    {text:energy===0?'Vi kan öva gratis i utebadet!':'Ska vi simma långbana i utebadet?',label:'Gå till utebadet',place:'pool'},
+    {text:'Ska vi sätta ihop ett lag för lagkapp?',label:'Gå till simhallen',place:'hall'},
+    {text:'Vi kan kolla våra personbästan i styrka!',label:'Gå till gymmet',place:'gym'},
+  ]
   const motionLabel=still?'Slå på rörelser':'Stäng av rörelser'
   const fitLabel=fit?'Följ min avatar':'Visa hela kartan'
   return <section className="hw-world" aria-label="Himlabadet" style={{'--night':night}} data-still={still} data-fit={fit}>
@@ -213,13 +220,14 @@ export default function World(props){
         <div role="status">
           <small>{nickname}{energy!=null&&<> · <span>ϟ {energy} energi</span></>}</small>
           <strong>{target?'På väg till '+location.name.toLowerCase():location?.name||'Vart vill du gå?'}</strong>
+          <EnergyClock daily={props.daily}/>
         </div>
       </div>
       {target?<button type="button" onClick={()=>arrive(target)}>Hoppa över →</button>:
         location?<div className="hw-actions">
           {location.actions.map(([label,screen,options],i)=>
             <button key={label} type="button" className={i===0?'sc-primary':''} onClick={()=>go(screen,options)}>{label}{!i&&'\u00a0→'}</button>)}
-        </div>:<p>{people.length?'Tryck på en kompis för att vinka eller utmana.':'Välj en plats på kartan så går din simmare dit.'}</p>}
+        </div>:<Speech tips={tips} choose={tip=>tip.place?setTarget(tip.place):show('group')}/>}
     </div>
   </section>
 }

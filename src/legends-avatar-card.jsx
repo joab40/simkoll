@@ -3,7 +3,10 @@ import { options,playerCategory,strokeName } from '../shared/legends-player.js'
 import { classLabel } from '../shared/legends-special.js'
 import { levelAt,careerStage,stageNames } from '../shared/legends-levels.js'
 import { careerProgress } from './legends-graphics/development.js'
+import { proportions } from './legends-graphics/proportions.js'
 import { useComparisonClock,useComparisonFigure } from './legends-comparison.js'
+import { swimmerTips } from './legends-tips.js'
+import { EnergyClock,Speech } from './legends-speech.jsx'
 import './legends-avatar-card.css'
 
 const number=value=>value==null?'–':value.toLocaleString('sv-SE')
@@ -19,15 +22,16 @@ function Swimmer({card,profileId}){
     observer.observe(stage.current)
     return ()=>observer.disconnect()
   },[])
-  const clock=useComparisonClock('idle',motion&&visible,resting,55)
+  const clock=useComparisonClock('idle',motion&&visible,resting,65)
   const key='simkoll-legends-fixed-swimmer-'+profileId+(card.gameId?'-'+card.gameId:'')
   let figure=card
   try{if(localStorage.getItem(key)==='1')figure=base}catch{ /* Match the game's default. */ }
   const {ref,artist,retry}=useComparisonFigure(clock,card.model,figure,resting)
-  const zoom=Math.max(1,1.10/figure.growth.height)
+  // Leave room for the tallest hairstyles below the tip, even at XL.
+  const zoom=Math.min(1.23,1.1/proportions(card.model).height)/figure.growth.height
   return <div ref={stage} className="sl-profile-pool" style={{'--profile-zoom':zoom}}>
     <canvas ref={ref} role="img" aria-label={card.nickname+(resting?' vilar vid bassängen':' vid bassängen')}/>
-    {!artist&&<div role="status">{artist===false?<button type="button" onClick={retry}>Ladda om avatar</button>:'Hämtar avatar…'}</div>}
+    {!artist&&<div role="status">{artist===false?<button type="button" onClick={retry}>Ladda om avatar</button>:<span className="sl-profile-loading" aria-label="Hämtar avatar">•••</span>}</div>}
     <button className="sl-profile-motion" type="button" aria-label={motion?'Pausa avataren':'Starta avatarens rörelse'} onClick={()=>setMotion(!motion)}>
       <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d={motion?'M5 4h5v16H5zm9 0h5v16h-5z':'M6 4v16l14-8z'}/></svg>
     </button>
@@ -42,12 +46,17 @@ function Wallet({card}){
   </dl>
 }
 
-export default function AvatarCard({card,profileId,active,children}){
+export default function AvatarCard({card,profileId,active,children,choose,disabled,duelCount}){
   const {nickname,model,level,xp,rank,scores,energy}=card
   const rest=energy===0
   const {percent,remaining}=levelAt(xp,card.levels)
   return <article className="sl-avatar-card" aria-label="Min simmare" data-resting={rest}>
-    {active?<Swimmer card={card} profileId={profileId}/>:<div/>}
+    <div className="sl-profile-deck">
+      {active&&<>
+        <Speech key={[energy,duelCount].join('/')} tips={swimmerTips({...card,remaining,duelCount})} choose={choose} disabled={disabled}/>
+        <Swimmer card={card} profileId={profileId}/>
+      </>}
+    </div>
     <div className="sl-profile-id">
       <small>{options.style[model.style]} · {classLabel(playerCategory(model))} · {stageNames[careerStage(level,card.levels)]}</small>
       <h3>{nickname}</h3>
@@ -61,7 +70,10 @@ export default function AvatarCard({card,profileId,active,children}){
       <div className="sl-profile-bar"><i style={{width:percent+'%'}}/></div>
       <span>{remaining} XP till nivå {level+1}</span>
     </div>
-    <Wallet card={card}/>
+    <div className="sl-profile-bank">
+      <Wallet card={card}/>
+      {active&&<EnergyClock daily={card.dailyRate}/>}
+    </div>
     <div className="sl-profile-skills" role="group" aria-label="Egenskaper av 100">
       {scores.map(({label,value})=><div key={label}>
         <span>{label}</span><b>{value}</b>
@@ -69,7 +81,6 @@ export default function AvatarCard({card,profileId,active,children}){
       </div>)}
     </div>
     <div className="sl-profile-footer">
-      {rest&&<span>Energin är slut. Du kan fortfarande öva gratis.</span>}
       {children}
     </div>
   </article>

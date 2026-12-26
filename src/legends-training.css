@@ -168,6 +168,7 @@
 .tc-bonuses {border-radius:16px;border:1px solid #2a7c92;background:linear-gradient(115deg,#093954,#061a39);padding:0 16px}
 .tc-bonuses summary {cursor:pointer;padding:14px 0;font-weight:800;color:#85ffe1;font-size:clamp(14px,1.8cqw,17px)}
 .tc-bonuses summary:focus-visible {outline:2px solid #85ffe1}
+.tc-bonuses .sl-refill { display:flex; justify-content:start; margin-top:5px }
 .tc .tc-bonuses p {margin:0 0 12px;font-size:14px}
 .tc-bonuses>div {display:grid;grid-template-columns:1fr auto;gap:3px 8px;padding:10px 0;border-top:1px solid #2d5576}
 .tc-bonuses b {color:#ffd86b}

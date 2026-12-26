@@ -1,6 +1,7 @@
 import { gymConfig } from '../shared/legends-gym.js'
 import { readEnergy,settleEnergy } from './legends-energy.js'
 import { defaultEnergyRules,energyRulesError } from '../shared/legends-energy.js'
+import { specialRules } from '../shared/legends-special.js'
 import { readGoals, settleGoals, goalView } from './legends-goal-rewards.js'
 import { randomUUID } from 'node:crypto'
 import { tourHeadline } from '../shared/legends-tour-season.js'
@@ -130,7 +131,7 @@ async function swimSources(mine,sessions){
 
 async function readPlayer(path,fitting,home=false,energy=false,card=false){
   const read=await supabaseRequest(path+'&select=training_state,training_revision,training_since,balance_cutover'+(energy?',energy_since':'')+(fitting?',model,revision':card||home?'':',model')+
-    (card?',nickname,model,goal_rewards':home?',goal_rewards,tour_ledger:trial_state->ledger,tour_plans:trial_state->plans':''))
+    (card?',nickname,model,goal_rewards,first_start,first_relay':home?',goal_rewards,tour_ledger:trial_state->ledger,tour_plans:trial_state->plans':''))
   // During a rolling upgrade the previous schema still supports the game.
   if(energy&&read.status===400&&(await read.json()).code==='42703')return readPlayer(path,fitting,home,false,card)
   if(!read.ok) fail('Kunde inte öppna träningscentret. Kontrollera SQL 187, 192 och 195.')
@@ -162,20 +163,27 @@ function projectHome(player,context,levels){
   return {state,progress}
 }
 
-export async function avatarCard(profileId,group,energyRules,levels=defaultLevels){
+export async function avatarCard(profileId,group,energyRules,levels=defaultLevels,special){
   const path='swim_legends_players?profile_id=eq.'+encodeURIComponent(profileId)
   const row=await readPlayer(path,false,false,true,true)
   if(!row)return {card:null}
   if(!validPlayerModel(row.model))fail('Kunde inte läsa din avatar.')
   const today=stockholmDate()
-  const [goals,weeks]=await Promise.all([readGoals(profileId).catch(()=>null),
-    row.energy_since?readEnergy(row,profileId,group,today).catch(()=>null):null])
+  // The training history depends on the career start, not on pending credits.
+  // Fetch it alongside the bonuses, then project everything onto one wallet.
+  const options={development:true,balances:true,wallet:true,today}
+  const [goals,weeks,inputs]=await Promise.all([readGoals(profileId).catch(()=>null),
+    row.energy_since?readEnergy(row,profileId,group,today).catch(()=>null):null,
+    trainingInputs(profileId,group,row,options)])
   const rules=weeks?.at(-1).rules??(energyRulesError(energyRules)?defaultEnergyRules:energyRules)
   const player=projectedPlayer(row,goals,weeks,today,rules)
-  const context=await trainingContext(profileId,group,player,{development:true,balances:true,wallet:true,today})
+  const context=projectTraining(profileId,group,player,options,inputs)
   const {xp,level,rank,gainz,build,growth,scores}=projectHome(player,context,levels).progress
   const {energy,coins}=context.development.balances||{}
+  const {start,trial,relay}=specialRules(special)
   return {card:{nickname:row.nickname,model:row.model,gameId:row.training_state.gameId??null,
+    firstStart:row.first_start,firstRelay:row.first_relay,dailyRate:weeks?rules.daily:null,
+    costs:{start:start.energy,trial:trial.energy,relay:relay.energy},
     xp,level,levels,rank,gainz,build,growth,scores:scores.map(({label,value})=>({label,value})),
     energy:row.energy_since&&!weeks?null:energy??null,coins:coins??null}}
 }
@@ -210,19 +218,30 @@ export async function trainingRows(mine,trainingGroup,since,today,fields='') {
 
 // Build the same read-only game view for the home screen and an authorised
 // coach card. Opening a coach card must never settle a player's shop refund.
-export async function trainingContext(profileId,trainingGroup,player,{development,balances,cumulative=false,wallet=false,today=stockholmDate()}) {
+export async function trainingContext(profileId,trainingGroup,player,options) {
+  const inputs=await trainingInputs(profileId,trainingGroup,player,options)
+  return projectTraining(profileId,trainingGroup,player,options,inputs)
+}
+
+async function trainingInputs(profileId,trainingGroup,player,{development,balances,cumulative=false,today=stockholmDate()}) {
   const mine='profile_id=eq.'+encodeURIComponent(profileId)
-  const {training_revision:revision, training_state:stored}=player
+  const stored=player.training_state
   const since=development||cumulative?player.training_since:stored.week||player.training_since
   const fields=development?',session_slot,workout_reference,focus:personal_details->>focus':''
-  const [data,totals]=await Promise.all([
-    trainingRows(mine,trainingGroup,since,today,fields),
+  const rows=trainingRows(mine,trainingGroup,since,today,fields)
+  const [data,totals,sources]=await Promise.all([
+    rows,
     development ? (balances ? rewardTotals([profileId]).catch(()=>null) : null) : rewardTotals([profileId]),
+    development?rows.then(data=>swimSources(mine,data.sessions)):null,
   ])
-  const {sessions}=data
+  return {data,totals,sources}
+}
+
+function projectTraining(profileId,trainingGroup,player,{development,cumulative,wallet},{data,totals,sources}){
+  const {training_revision:revision,training_state:stored}=player
+  const {sessions,since}=data
   const inputs={...data,state:stored,cutover:player.balance_cutover}
   if(development){
-    const sources=await swimSources(mine,sessions)
     const history=developmentHistory({...inputs,trainingGroup,...sources,
       sessions:sessions.map(s=>({...s,personal_details:{focus:s.focus}}))})
     // History spans the whole career. The reserve already includes weeks
@@ -274,6 +293,7 @@ export async function legendsTraining(profileId,trainingGroup,body,gameFilter,st
   if(home)context.development.goals=goalView(player,goals)
   if(home)context.development.tour=tourHeadline(player.tour_ledger||{},player.tour_plans||{},today,tour)
   if(home&&row.energy_since&&!weeks)context.development.energyUnavailable=true
+  if(home&&weeks)context.development.dailyRate=rules.daily
   if(development)return {development:{...context.development,levels}}
   const gym=gymConfig(studio?.gym?.value)
   let {next,...response}=trainingAction({...context,shop,special,gym,raceClass:player.model&&playerCategory(player.model)},body,Date.now(),randomUUID())

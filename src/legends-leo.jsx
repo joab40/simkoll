@@ -4,7 +4,7 @@ import { Icon, groups } from './legends-design.jsx'
 import { novaArtist } from './legends-graphics/nova/render.js'
 import { original, randomKit, wardrobe } from './legends-graphics/leo/kit.js'
 import { leoArtist } from './legends-graphics/leo/render.js'
-import illustration from './legends-graphics/leo/leo.png'
+import illustration from './legends-graphics/leo/leo.webp'
 import './legends-leo.css'
 
 function Illustration({kit,figure}) {

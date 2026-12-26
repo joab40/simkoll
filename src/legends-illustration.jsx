@@ -6,12 +6,13 @@ import { animationArtist } from './legends-graphics/animation/render.js'
 import { makeHead } from './legends-graphics/team/head.js'
 import { teamArtist } from './legends-graphics/leo/render.js'
 import { paintSwimmer } from './legends-graphics/portrait.js'
-import nova from './legends-graphics/team/nova.png'
-import leo from './legends-graphics/leo/leo.png'
-import lia from './legends-graphics/team/lia.png'
-import ren from './legends-graphics/team/ren.png'
-import david from './legends-graphics/david/base.png'
-import liaBase from './legends-graphics/team/lia-base.png'
+// Lossless WebP copies keep the original mask coordinates and dye colours.
+import nova from './legends-graphics/team/nova.webp'
+import leo from './legends-graphics/leo/leo.webp'
+import lia from './legends-graphics/team/lia.webp'
+import ren from './legends-graphics/team/ren.webp'
+import david from './legends-graphics/david/base.webp'
+import liaBase from './legends-graphics/team/lia-base.webp'
 
 const urls=[nova,leo,lia,ren,david]
 const artists=new Map()

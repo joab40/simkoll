@@ -31,6 +31,8 @@ import { demoLevels, demoPlayerKey, readDemoTraining, demoTraining, storeDemoTra
 import { deferredPanel } from './deferred-panel.jsx'
 
 import { classLabel,figureLabel,specialRules } from '../shared/legends-special.js'
+import { swimmerTips } from './legends-tips.js'
+import { EnergyClock,Speech } from './legends-speech.jsx'
 import { useSpecialSession } from './legends-special-session.js'
 import { useChallenges } from './legends-challenge-state.js'
 import './legends-special.css'
@@ -72,11 +74,12 @@ function Lineup({ members, names }) {
     <div key={i}><Sprite model={model} view="team" />{names && <b>{names[i]}</b>}</div>)}</div>
 }
 
-function Athlete({ model, name, children, gainz, development, view='stage', onView, resting=false }) {
+function Athlete({ model, name, children, gainz, development, view='stage', onView, resting=false, speech }) {
   const portrait=view==='look'||view==='face'
   const [mood,setMood]=useState('idle')
   const preview=useMemo(()=>view==='look'?{...model,cap:0,goggles:0}:model,[view,model])
   return <div className="sc-athlete">
+    {speech}
     {portrait||view==='motion'||(view==='stage' && (development||resting))?<Studio visible={portrait||view==='motion'||!onView} animated gainz={gainz} development={development}
       mood={portrait?mood:undefined} resting={portrait?mood==='rest':resting}>
       <div className="sc-stage" data-view={portrait?'face':view}>
@@ -320,12 +323,17 @@ function TourLinks({data,go}){
   </div>
 }
 
-function HomeMenu({ player, go, edit, progress, headline,duelCount,explore }) {
+function HomeMenu({ player, go, edit, progress, headline,duelCount,explore,trainingRules }) {
   const { model, nickname, firstStart, firstRelay } = player
   const completed = Number(!!firstStart) + Number(!!firstRelay)
   const [style,,symbol] = profiles[model.style]
+  const energy=progress.data?.balances?.energy
+  const {start,trial,relay}=trainingRules
+  const tips=swimmerTips({model,energy,firstStart,firstRelay,duelCount,
+    costs:{start:start.energy,trial:trial.energy,relay:relay.energy}})
   return <div className="sc-home">
-    <Athlete model={model} name={nickname} development={progress.display} resting={progress.data?.balances?.energy===0}>
+    <Athlete model={model} name={nickname} development={progress.display} resting={energy===0}
+      speech={energy!=null&&<Speech key={[energy,duelCount].join('/')} tips={tips} choose={tip=>go(tip.screen,tip.options)}/>}>
       <small>{classLabel(playerCategory(model))}{progress.now&&' · '+stageNames[progress.now.stage]}</small>
       <div className="sc-specialties">
         <span><SymbolIcon name={symbol} />{style}</span>
@@ -335,6 +343,7 @@ function HomeMenu({ player, go, edit, progress, headline,duelCount,explore }) {
           </button>}
       </div>
       {progress.now&&!style.startsWith(progress.now.profile.label)&&<small>Träningsprofil · {progress.now.profile.label}</small>}
+      <EnergyClock daily={progress.daily}/>
     </Athlete>
     <div className="sc-dashboard">
       <button type="button" className="sc-explore" onClick={explore}>
@@ -428,7 +437,7 @@ function useClubActivity(save,player,screen){
   },[enabled,gameId,screen])
 }
 
-export default function LegendsCareer({ accountId, initialDay, initialMeet, initialPlayer, initialDuel, duelLink, save, closeGuard, onRevoked }) {
+export default function LegendsCareer({ accountId, initialDay, initialMeet, initialPlayer, initialDuel, initialTip, duelLink, save, closeGuard, onRevoked }) {
   const demo = !save
   const demoKey = demo ? demoPlayerKey(accountId) : null
   const [temporaryDemo,setTemporaryDemo] = useState(!demoKey)
@@ -442,8 +451,8 @@ export default function LegendsCareer({ accountId, initialDay, initialMeet, init
     clearOldRelayProgress(accountId, initialPlayer?.gameId)
     try { localStorage.removeItem(teamKey) } catch { /* Local storage may be disabled. */ }
   }, [demo, legacy, accountId, initialPlayer, teamKey])
-  const [screen,setScreen] = useState(player ? initialDuel?'trial':demo&&initialMeet?'tour':'home' : 'splash')
-  const [lesson,setLesson]=useState(initialDuel?{panel:'challenges',duel:initialDuel}:null)
+  const [screen,setScreen] = useState(player ? initialDuel?'trial':demo&&initialMeet?'tour':initialTip?.screen||'home' : 'splash')
+  const [lesson,setLesson]=useState(initialDuel?{panel:'challenges',duel:initialDuel}:initialTip?.options??null)
   // A push opened mid-race waits for the swimmer to return to the hall.
   const openedLink=useRef(null)
   useEffect(()=>{
@@ -657,7 +666,7 @@ export default function LegendsCareer({ accountId, initialDay, initialMeet, init
         </form>
       </div>}
       {screen==='welcome'&&<Journey {...{player,progress,go,trainingRules}} Icon={SymbolIcon}/>}
-      {onMap&&<World model={playingModel} nickname={player.nickname} energy={progress.data?.balances?.energy}
+      {onMap&&<World model={playingModel} nickname={player.nickname} energy={progress.data?.balances?.energy} daily={progress.daily}
         world={world} update={setWorld} go={go} {...{player,box,localBook,onRevoked}} levels={progress.levels}
         save={demo?null:saveGame} relay={members=>{chooseMates(members);go('relay')}}/>}
       {screen === 'home' && !onMap && <>
@@ -668,7 +677,7 @@ export default function LegendsCareer({ accountId, initialDay, initialMeet, init
           </button>
         </div>
         <HomeOverview model={player.model} progress={progress} nickname={player.nickname} go={go} recordId={demo?null:recordId} demoKey={demoKey} lastRewards={lastRewards}/>
-        <HomeMenu explore={()=>setWorld({...world,open:true})} duelCount={box.count} headline={demo&&tourHeadline(localBook?.ledger,localBook?.plans,demoDay,tourConfig)} player={player} edit={edit} go={go} progress={progress}/>
+        <HomeMenu trainingRules={trainingRules} explore={()=>setWorld({...world,open:true})} duelCount={box.count} headline={demo&&tourHeadline(localBook?.ledger,localBook?.plans,demoDay,tourConfig)} player={player} edit={edit} go={go} progress={progress}/>
       </>}
       {screen==='special'&&<SpecialTraining homeLabel={homeLabel} Icon={StrokeIcon} player={player} session={session} guard={trainingGuard} progress={progress}
         initialStroke={lesson?.stroke} initialPool={lesson?.pool} demoRecords={demoRecords} demoKey={demoKey} save={demo?null:saveGame}

@@ -1,20 +1,26 @@
 import { useEffect, useRef, useState } from 'react'
-import { tourDay } from '../shared/legends-tour-season.js'
+import { energyDate, nextEnergyTime } from './legends-energy-clock.js'
 
 // Only the date is checked locally. A swimmer's credit and its date are
 // always determined by the server, including when a sleeping tab resumes.
 export function useEnergyDay(paused){
-  const [day,setDay]=useState(tourDay)
+  const [day,setDay]=useState(energyDate)
   useEffect(()=>{
     if(paused)return
-    const check=()=>{if(!document.hidden)setDay(tourDay())}
-    const timer=window.setInterval(check,30000)
+    let timer
+    const check=()=>{
+      window.clearTimeout(timer)
+      if(document.hidden)return
+      const now=Date.now()
+      setDay(energyDate(now))
+      timer=window.setTimeout(check,Math.min(60000,nextEnergyTime(now)-now+50))
+    }
     window.addEventListener('focus',check)
     window.addEventListener('pageshow',check)
     document.addEventListener('visibilitychange',check)
     check()
     return ()=>{
-      window.clearInterval(timer)
+      window.clearTimeout(timer)
       window.removeEventListener('focus',check)
       window.removeEventListener('pageshow',check)
       document.removeEventListener('visibilitychange',check)

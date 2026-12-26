@@ -1221,6 +1221,10 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
     assert.equal(preview.card.nickname,snapshot.nickname)
     assert.equal(preview.card.scores.length,6)
     assert.equal(preview.card.energy,initial.energy+68)
+    assert.equal(preview.card.dailyRate,bonusRules.daily)
+    assert.deepEqual(preview.card.costs,{start:5,trial:5,relay:5})
+    assert.equal(preview.card.firstStart,snapshot.first_start)
+    assert.equal(preview.card.firstRelay,snapshot.first_relay)
     assert.equal(preview.card.coins,initial.coins)
     assert.equal(preview.card.level,levelAt(preview.card.xp).level)
     assert.ok(!('training_state' in preview.card)&&!('goal_rewards' in preview.card))
@@ -1235,7 +1239,9 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
     assert.deepEqual(await home(),opening)
     logged=true
     energyDown=true
-    assert.equal((await card()).data.card.energy,null)
+    const unavailable=(await card()).data.card
+    assert.equal(unavailable.energy,null)
+    assert.equal(unavailable.dailyRate,null)
     const outage=(await call({action:'center'})).data.center
     assert.ok(outage.energyUnavailable)
     assert.equal(outage.energy,opening.energy)

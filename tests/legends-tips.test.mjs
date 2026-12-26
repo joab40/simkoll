@@ -1,0 +1,46 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { energyCountdown,energyDate,nextEnergyTime } from '../src/legends-energy-clock.js'
+import { swimmerTips } from '../src/legends-tips.js'
+
+test('the countdown targets Swedish midnight, including both clock changes',()=>{
+  for(const [start,hours] of [['2026-03-28T23:00Z',23],['2026-10-24T22:00Z',25],['2026-12-31T23:00Z',24]]){
+    const from=Date.parse(start)
+    const until=from+hours*3600000
+    assert.equal(nextEnergyTime(from),until)
+    assert.equal(energyCountdown(from),hours+' h')
+    assert.equal(energyCountdown(until-4330000),'1 h 13 min')
+    assert.equal(energyCountdown(until-60200),'2 min')
+    assert.equal(energyCountdown(until-60000),'60 s')
+    assert.equal(energyCountdown(until-1),'1 s')
+    assert.notEqual(energyDate(until-1),energyDate(until))
+    assert.equal(energyCountdown(until),'24 h')
+  }
+})
+
+const player={model:{favoriteStroke:'breaststroke'},firstStart:true,firstRelay:true,
+  costs:{start:3,trial:7,relay:12},energy:7,remaining:12}
+test('offer only affordable training and respect the configured costs',()=>{
+  const tips=swimmerTips(player)
+  assert.equal(tips[0].screen,'trial')
+  assert.match(tips[0].text,/7 energi kvar.*bröstsim/)
+  assert.match(tips[0].label,/7 energi/)
+  assert.ok(!tips.some(t=>t.screen==='relay'))
+  assert.equal(swimmerTips({...player,energy:3})[0].screen,'start')
+  assert.equal(swimmerTips({...player,energy:12,firstRelay:false})[0].screen,'relay')
+  assert.equal(swimmerTips({...player,firstStart:false})[0].screen,'start')
+  assert.ok(!swimmerTips({...player,model:{favoriteStroke:'medley'}}).some(t=>t.screen==='trial'))
+})
+
+test('free practice at rest, no invented balance during an outage, and duels go to the inbox',()=>{
+  for(const energy of [0,2]){
+    const [tip]=swimmerTips({...player,energy})
+    assert.equal(tip.screen,'special')
+    assert.match(tip.text,/gratis/)
+  }
+  const unknown=swimmerTips({...player,energy:null})
+  assert.deepEqual(unknown.map(t=>t.screen),['progress','records'])
+  const [unread,free]=swimmerTips({...player,energy:0,duelCount:3})
+  assert.deepEqual([unread.screen,unread.options],['trial',{panel:'challenges'}])
+  assert.equal(free.screen,'special')
+})

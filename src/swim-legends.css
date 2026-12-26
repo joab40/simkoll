@@ -300,6 +300,10 @@ button.legends-spotlight:focus-visible { outline:3px solid var(--teal); outline-
 .legends-entry { flex:1; display:flex; align-items:center; justify-content:center; gap:4%; text-align:center; padding:24px;
   min-height:340px; background:radial-gradient(ellipse at 30% 35%,#154876,transparent 70%),#091e35; }
 .legends-entry > img { width:52%; border-radius:14px; }
+.legends-entry[aria-busy=true] {
+  min-height:clamp(460px,51cqw,555px);
+  background:linear-gradient(115deg,#051d38ad,#071f39ed),url('/swim-legends-indoor.jpg') center / cover;
+}
 .legends-entry > div { max-width:370px; }
 .legends-entry h3 { margin:0; color:white; font-size:clamp(22px,3cqw,35px); line-height:1.08; }
 .legends-entry p, .legends-launch p { color:#cee7ff; margin:10px 0 16px; }

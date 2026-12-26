@@ -84,7 +84,8 @@ export function useCareerProgress({screen,player,recordId,demo,demoKey,demoMemor
     try{localStorage.setItem(preference,show?'1':'0')}catch{ /* Session only. */ }
     setShow(!show)
   }
-  return {data,day,now,levels,show,toggle,error,loading,played,display:show && now?now:origin,refresh:()=>reload(n=>n+1)}
+  const daily=!data?.energyUnavailable&&data?.balances?.energyDay?(data.dailyRate??rules.daily):null
+  return {data,day,daily,now,levels,show,toggle,error,loading,played,display:show && now?now:origin,refresh:()=>reload(n=>n+1)}
 }
 
 export function Crest({level}){

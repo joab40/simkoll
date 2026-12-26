@@ -113,7 +113,9 @@
 }
 .hw-actions { display:flex; align-items:center; gap:8px; flex-wrap:wrap }
 .sc-game .hw-dock .hw-actions button { min-height:46px; padding:9px 14px; font-size:15px; text-wrap:balance }
-.sc-game .hw-dock p { font-size:15px; text-align:right; color:#d5ecff }
+.hw-info .sl-refill { margin-top:4px; font-size:12px; justify-content:start }
+.hw-dock .sl-speech::after { left:-8px; top:calc(50% - 8px); background:#f6feff }
+.sc-game .hw-world .hw-dock .sl-speech .sl-tip { font-size:14px; padding:5px 9px }
 .hw-world[data-still="true"] *, .hw-world[data-still="true"] ::before {animation-play-state:paused!important; transition:none!important}
 
 @container career (max-width:900px) {
@@ -122,7 +124,7 @@
   .hw-info { gap:8px }
   .sc-game .hw-info canvas { width:44px; height:44px }
   .sc-game .hw-world .hw-dock button { font-size:14px; padding:6px 10px }
-  .sc-game .hw-dock p { max-width:42%; font-size:14px }
+  .hw-dock .sl-speech { max-width:51% }
 }
 @container career (max-width:760px) {
   .hw-bar { position:relative; inset:auto; padding:10px var(--gap); background:linear-gradient(115deg,#0f395c,#061b34) }
@@ -154,7 +156,8 @@
   .hw-dock { flex-wrap:wrap; gap:12px }
   .hw-actions { display:grid; width:100%; grid-template-columns:repeat(2,minmax(0,1fr)); padding-bottom:4px }
   .hw-actions button:first-child:nth-last-child(3) { grid-column:1/-1 }
-  .sc-game .hw-dock p { text-align:left; max-width:100% }
+  .hw-dock .sl-speech { max-width:100%; width:100% }
+  .hw-dock .sl-speech::after { top:-7px; left:15px; background:white }
   .hw-info { flex:1 0 57% }
 }
 @container career (max-width:360px) {

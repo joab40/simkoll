@@ -1,18 +1,21 @@
 .sl-avatar-card {
   flex:1; display:grid; min-width:0; padding:0 clamp(20px,5cqw,74px) 0 0;
   grid-template-columns:45% minmax(0,1fr); align-content:center; align-items:center;
-  gap:clamp(12px,1.8cqw,24px) 4%; position:relative; isolation:isolate; color:#f8fcff;
-  background:radial-gradient(ellipse at 70% 5%,#11457677,transparent 68%),#071f39;
+  gap:clamp(12px,1.65cqw,22px) 4%; position:relative; isolation:isolate; color:#f8fcff;
+  background:radial-gradient(ellipse at 92% 0,#165d8888,transparent 59%),#071f39;
   font-variant-numeric:tabular-nums; line-height:1.25;
 }
-.sl-profile-pool {
-  grid-area:1 / 1 / span 4; position:relative; align-self:stretch; overflow:hidden;
+.sl-profile-deck {
+  grid-area:1 / 1 / span 4; position:relative; align-self:stretch; overflow:hidden; min-width:0;
+  display:grid; grid-template-rows:auto minmax(0,1fr); justify-items:center; padding-top:clamp(13px,2cqw,25px);
   background:linear-gradient(90deg,transparent 64%,#071f39 100%),linear-gradient(0deg,#041933aa,transparent 48%,#05223d44),
     url('/swim-legends-indoor.jpg') center / cover;
 }
-.sl-profile-pool::before { content:""; position:absolute; inset:0; background:radial-gradient(ellipse at 48% 49%,#53faff44,transparent 67%); }
-.sl-profile-pool canvas { position:absolute; bottom:0; left:0; height:calc(100% * var(--profile-zoom,1)); width:100%; display:block; filter:drop-shadow(0 6px 6px #04163696); }
-.sl-avatar-card[data-resting=true] .sl-profile-pool { background-color:#342a58; background-blend-mode:normal,normal,soft-light; }
+.sl-profile-deck .sl-speech { width:min(90%,350px); z-index:1 }
+.sl-profile-pool { width:100%; position:relative; background:radial-gradient(ellipse at 48% 49%,#53faff44,transparent 67%); }
+.sl-profile-pool canvas { position:absolute; bottom:0; left:50%; transform:translateX(-50%); height:calc(100% * var(--profile-zoom,1)); width:min(100%,36cqw); display:block; filter:drop-shadow(0 6px 6px #04163696); }
+.sl-avatar-card[data-resting=true] .sl-profile-deck { background-color:#342a58; background-blend-mode:normal,normal,soft-light; }
+.sl-profile-loading { font-size:26px; letter-spacing:.2em; color:#a3f7ff }
 .sl-profile-pool > div { position:absolute; inset:45% 0 auto; text-align:center; font-size:13px; }
 .sl-profile-pool button { padding:6px; border:1px solid #8cc4e990; border-radius:50px; color:#fff; cursor:pointer; background:#051831bc; }
 .sl-profile-pool .sl-profile-motion { position:absolute; left:12px; bottom:14px; width:40px; height:40px; display:grid; place-items:center; }
@@ -30,8 +33,10 @@
 .sl-profile-bar { height:9px; overflow:hidden; background:#234969; border-radius:20px; }
 .sl-profile-bar i { display:block; height:100%; border-radius:inherit; background:linear-gradient(90deg,#0cb4ff,#6cffe8); }
 .sl-profile-id > span { display:block; color:#bcd8ec; font-size:14px; margin-top:5px; }
-.sl-profile-wallet { margin:0; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); padding:12px 0;
-  background:#061832a6; border:1px solid #7fcbff3b; border-radius:16px; }
+.sl-profile-bank { display:grid; border-radius:17px; background:#051932aa; border:1px solid #7fcbff48; overflow:hidden }
+.sl-profile-bank .sl-refill { background:#08527370; border-top:1px solid #7fcbff38; padding:7px }
+.sl-avatar-card[data-resting=true] .sl-refill { background:#4d478c66; color:#e7dcff }
+.sl-profile-wallet { margin:0; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); padding:10px 0; }
 .sl-profile-wallet div { text-align:center; min-width:0; color:#6dfadd; }
 .sl-avatar-card[data-resting=true] .sl-profile-wallet div:first-child { color:#dbcbff; }
 .sl-profile-wallet div+div { color:#ffda69; border-left:1px solid #83b7e04f; }
@@ -44,22 +49,27 @@
 .sl-profile-skills span { color:#d5e5f6; }
 .sl-profile-skills .sl-profile-bar { grid-column:span 2; height:5px; }
 .sl-profile-footer { padding-bottom:clamp(18px,2.6cqw,34px); }
-.sl-profile-footer > span { display:block; margin-bottom:9px; color:#e7deff; font-size:14px; }
 @container legends-account (max-width:640px) {
-  .sl-avatar-card { padding:0; grid-template-columns:43% 1fr; gap:12px 0; align-content:center; }
-  .sl-avatar-card .sl-profile-pool { grid-area:1/1; min-height:clamp(210px,61cqw,285px); }
-  .sl-profile-pool::before { background:linear-gradient(transparent 88%,#071f39); }
-  .sl-profile-pool .sl-profile-motion { left:5px; top:5px; bottom:auto; width:38px; height:38px; }
-  .sl-avatar-card .sl-profile-id { grid-area:1/2; padding:10px 12px 6px 5px; }
+  .sl-avatar-card { padding:0; grid-template-columns:43% minmax(0,1fr); gap:10px 0; align-content:center; }
+  .sl-profile-deck { display:contents }
+  .sl-profile-deck .sl-speech { grid-area:1/1/2/-1; width:calc(100% - 28px); justify-self:center; margin-top:12px; }
+  .sl-profile-deck .sl-speech::after { left:20% }
+  .sl-profile-deck .sl-tip { font-size:14px; padding-block:6px }
+  .sl-avatar-card .sl-profile-pool { grid-area:2/1; min-height:clamp(196px,57cqw,280px); align-self:stretch; overflow:hidden;
+    background:radial-gradient(ellipse at 50% 50%,#2190b577,transparent 69%),linear-gradient(90deg,transparent 47%,#071f39),
+    linear-gradient(#071f39,transparent 30%,transparent 78%,#071f39),url('/swim-legends-indoor.jpg') center / cover; }
+  .sl-profile-pool canvas { width:100% }
+  .sl-profile-pool .sl-profile-motion { left:4px; bottom:2px; width:36px; height:36px; }
+  .sl-avatar-card .sl-profile-id { grid-area:2/2; padding:10px 12px 6px 5px; }
   .sl-profile-id > small { font-size:11px; letter-spacing:.04em; }
   .sl-profile-id h3 { font-size:clamp(25px,8cqw,38px); }
   .sl-profile-level { margin:11px 0 5px; font-size:15px; }
   .sl-profile-level strong { font-size:13px; }
   .sl-profile-id > span { font-size:12px; }
   .sl-profile-favorite { gap:3px 6px; }
-  .sl-avatar-card .sl-profile-wallet, .sl-avatar-card .sl-profile-skills, .sl-avatar-card .sl-profile-footer { grid-column:1/-1; margin-inline:14px; }
+  .sl-avatar-card .sl-profile-bank, .sl-avatar-card .sl-profile-skills, .sl-avatar-card .sl-profile-footer { grid-column:1/-1; margin-inline:14px; }
   .sl-profile-wallet { padding:8px 0; }
-  .sl-profile-wallet dt, .sl-profile-skills > div, .sl-profile-footer > span { font-size:12px; }
+  .sl-profile-wallet dt, .sl-profile-skills > div { font-size:12px; }
   .sl-profile-skills { gap:7px 6%; }
   .sl-profile-skills > div { gap:2px; }
   .sl-profile-footer { padding-bottom:16px; }

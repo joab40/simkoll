@@ -14,6 +14,7 @@ import { Sprite, face } from './legends-wardrobe.jsx'
 import { wearProduct } from '../shared/legends-outfit.js'
 import { openDemoTraining, demoLevels, demoPoints, demoWeek, demoTraining, storeDemoTraining } from './legends-demo.js'
 import { useNewEnergyDay } from './legends-energy-day.js'
+import { EnergyClock } from './legends-speech.jsx'
 import LegendsFaq from './legends-faq.jsx'
 import './legends-training.css'
 
@@ -210,9 +211,11 @@ function EnergyDetails({center,rules}){
   if(center.energyUnavailable||bonus.week!==center.week||!bonus.day)return <p role="status">Uppdatera träningen för att hämta dina energibonusar.</p>
   const earned=Object.values(bonus.awards).reduce((sum,n)=>sum+n,0)
   return <details className="tc-bonuses">
-    <summary>Dagsenergi +{bonus.today} · Veckobonusar +{earned}</summary>
+    <summary>Dagsenergi +{bonus.today} · Veckobonusar +{earned}
+      <EnergyClock daily={rules.daily}/>
+    </summary>
     <p>{bonus.today?'Du har fått '+bonus.today+' i dagsenergi idag.':'Du fick ingen dagsenergi idag.'} Ett nytt dygn börjar vid midnatt svensk tid. Dagsenergin sparas även när du inte spelar.</p>
-    <p>Du fick {bonus.welcome} i startenergi. Med dagens inställningar får du {rules.daily} energi i morgon.</p>
+    <p>Du fick {bonus.welcome} i startenergi.</p>
     <p>Du kan få varje bonus en gång per vecka. En ny vecka börjar på måndag.</p>
     {weeklySources.map(id=>{
       const paid=bonus.awards[id]

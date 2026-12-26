@@ -1,0 +1,36 @@
+.sl-refill {
+  display:inline-flex; align-items:center; justify-content:center; gap:6px; flex-wrap:wrap;
+  color:#b9f4ff; font-size:13px; font-weight:650; line-height:1.35; font-variant-numeric:tabular-nums;
+}
+.sl-refill b { color:#fff; white-space:nowrap; font-weight:850 }
+.sl-refill svg,.sc-game .sl-refill svg { width:16px; height:16px; flex:none }
+.sl-speech {
+  position:relative; isolation:isolate; display:flex; align-items:center; text-align:left;
+  min-width:0; width:min(100%,360px); padding:3px 8px 3px 4px; gap:2px; color:#082344;
+  border-radius:22px; background:linear-gradient(155deg,#fff 10%,#dcf8ff);
+  border:1px solid #fff; box-shadow:0 6px 20px #02132e55,0 0 0 3px #68eaff46;
+}
+.sl-speech::after {
+  content:""; position:absolute; width:17px; height:17px; bottom:-9px; left:calc(50% - 9px);
+  background:#e6faff; transform:rotate(45deg); border-radius:0 0 4px; z-index:-1;
+}
+.sl-speech .sl-tip,.sc-game .sl-speech .sl-tip {
+  flex:1; display:grid; justify-content:stretch; justify-items:start; gap:3px; border:0; background:none; box-shadow:none;
+  text-align:left; color:inherit; font:inherit; font-size:15px; font-weight:800; letter-spacing:-.01em;
+  padding:8px 10px; cursor:pointer; line-height:1.25; border-radius:16px; text-wrap:pretty;
+}
+.sl-speech .sl-tip b { color:#006688; font-size:.86em; font-weight:800 }
+.sl-speech .sl-next-tip,.sc-game .sl-speech .sl-next-tip {
+  display:grid; place-items:center; flex:none; width:40px; height:40px; min-height:40px; color:#056586;
+  border:1px solid #0686ac38; background:#b9e8f780; border-radius:50%; padding:0; cursor:pointer; box-shadow:none;
+}
+.sl-speech .sl-next-tip svg { width:20px; height:20px }
+.sl-speech .sl-tip:hover b { text-decoration:underline; text-underline-offset:3px }
+.sl-speech .sl-next-tip:hover { background:#a7eaff }
+.sl-speech button:focus-visible { outline:3px solid #0871a7; outline-offset:1px }
+@media (prefers-reduced-motion:no-preference) {
+  .sl-speech { animation:sl-speak .32s cubic-bezier(.16,1,.3,1) }
+  .sl-speech .sl-next-tip svg { transition:transform .28s }
+  .sl-speech .sl-next-tip:hover svg { transform:rotate(40deg) }
+  @keyframes sl-speak { from { opacity:.3; transform:translateY(6px) scale(.96) } }
+}
