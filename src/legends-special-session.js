@@ -2,7 +2,7 @@ import { gymConfig } from '../shared/legends-gym.js'
 import { useRef } from 'react'
 import { defaultEnergyRules } from '../shared/legends-energy.js'
 import { trainingView,trainingAction } from '../shared/legends-training.js'
-import { demoEnergy,demoLevels,demoPoints,demoTraining,demoWeek,storeDemoTraining } from './legends-demo.js'
+import { openDemoTraining,demoLevels,demoPoints,demoTraining,demoWeek,storeDemoTraining } from './legends-demo.js'
 import { useLevelRules,usePublished } from './legends-studio-context.js'
 
 // Read before changing a plan or starting a round. A finish instead refers
@@ -18,8 +18,8 @@ export function useSpecialSession({save,demoKey,demoMemory,onProgress,rules,race
     let data
     if(save)data=await save(input)
     else{
-      const saved=demoTraining(key,demoMemory)
-      const state=demoEnergy(saved.state,energy,levels,saved.revision)
+      const saved=body.action==='center'?openDemoTraining(key,demoMemory,energy,levels):demoTraining(key,demoMemory)
+      const {state}=saved
       const {next,...response}=trainingAction({state,revision:saved.revision,week:demoWeek,points:demoPoints,special:rules,gym,raceClass},input,Date.now(),crypto.randomUUID())
       if(next){
         const credited=demoLevels(next,levels,saved.revision)

@@ -446,7 +446,7 @@ export default function LegendsCareer({ accountId, initialDay, initialMeet, init
   const box=useChallenges(player,save,inRace?'racing':screen,onRevoked)
   useClubActivity(save,player,inRace?'racing':screen)
   const demoMemory=useRef(null)
-  const progress=useCareerProgress({screen,player,recordId,demo,demoKey,demoMemory,save,onRevoked})
+  const progress=useCareerProgress({screen,player,recordId,demo,demoKey,demoMemory,save,onRevoked,inRace})
   const lastRewards=useRef(null)
   const demoRecords=useRef(null)
   const trainingRules=specialRules(usePublished('special')?.value)
@@ -595,7 +595,7 @@ export default function LegendsCareer({ accountId, initialDay, initialMeet, init
           lastRewards.current=null
           demoRecords.current=null
           demoMemory.current=null
-          try { if (demoKey) { localStorage.removeItem(demoKey); localStorage.removeItem(demoKey+'-training'); localStorage.removeItem(demoKey+'-records') } } catch { /* session only */ }
+          try { if (demoKey) { localStorage.removeItem(demoKey); localStorage.removeItem(demoKey+'-training'); localStorage.removeItem(demoKey+'-records'); localStorage.removeItem(demoKey+'-rewards') } } catch { /* session only */ }
           setPlayer(null); go('splash')
         }
       }}>Börja om</button>}
@@ -650,7 +650,7 @@ export default function LegendsCareer({ accountId, initialDay, initialMeet, init
             <SymbolIcon name="water" />{options.pool[Number(outdoors)]} ⇄
           </button>
         </div>
-        <HomeOverview model={player.model} progress={progress} nickname={player.nickname} go={go} recordId={demo?null:recordId} lastRewards={lastRewards}/>
+        <HomeOverview model={player.model} progress={progress} nickname={player.nickname} go={go} recordId={demo?null:recordId} demoKey={demoKey} lastRewards={lastRewards}/>
         <HomeMenu duelCount={box.count} headline={demo&&tourHeadline(localBook?.ledger,localBook?.plans,demoDay,tourConfig)} player={player} edit={edit} go={go} progress={progress}/>
       </>}
       {screen==='special'&&<SpecialTraining Icon={StrokeIcon} player={player} session={session} guard={trainingGuard} progress={progress}
@@ -667,7 +667,7 @@ export default function LegendsCareer({ accountId, initialDay, initialMeet, init
         onRevoked={onRevoked} guard={trainingGuard} back={()=>lesson?.fromSpecial?go('special',{stroke:lesson.event.stroke}):go(['book','duel'].includes(lesson?.panel)?'club':'home')}/>}
       {(screen==='club'||screen==='calendar') && <ClubRoom progress={progress.now} openBook={()=>go('records',{panel:'book'})} onSharing={(joined,live)=>setPlayer(p=>p.live===live&&p.joined===joined?p:{...p,joined,live})} initialTab={screen==='calendar'?'heat':'relay'} player={player} save={save} showGrowth={progress.show} level={progress.now?.level||1}
         showSharing={lesson?.sharing} duelCount={box.count} openDuel={()=>go('trial',{panel:'duel'})} onRevoked={onRevoked} guard={trainingGuard} back={()=>go('home')}/>}
-      {['center','shop','academy'].includes(screen) && <TrainingCenter playingModel={playingModel} showProgress={()=>go('progress')} onProgress={updateProgress} openStudio={()=>edit('studio')} initialAcademy={screen==='academy'} initialShop={screen==='shop'} player={player} save={demo ? null : saveGame} demoKey={demoKey} onRevoked={onRevoked}
+      {['center','shop','academy'].includes(screen) && <TrainingCenter day={progress.day} playingModel={playingModel} showProgress={()=>go('progress')} onProgress={updateProgress} openStudio={()=>edit('studio')} initialAcademy={screen==='academy'} initialShop={screen==='shop'} player={player} save={demo ? null : saveGame} demoKey={demoKey} onRevoked={onRevoked}
         showPractice={showPractice} fromPractice={lesson?.fromPractice} demoMemory={demoMemory}
         guard={trainingGuard} initialDrill={lesson?.mode} back={()=>lesson?.fromPractice?showPractice(lesson.fromPractice):lesson?go('trial',lesson):go('home')} start={()=>go('start')}/>}
       {(race || screen === 'team') && <div className="sc-sub">

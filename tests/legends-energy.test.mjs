@@ -7,11 +7,78 @@ import { developmentHistory,trainingWeeks } from '../server/legends-training.js'
 import { homeBalances,roundLimits,trainingAction,trainingView } from '../shared/legends-training.js'
 import { careerProgress } from '../src/legends-graphics/development.js'
 import { rewardReceipt,rewardChanges } from '../src/legends-home.js'
+import { demoEnergy, demoWeek, openDemoTraining } from '../src/legends-demo.js'
 
 const monday='2027-01-04'
 const row={week_start:monday,daily_energy:5,rules}
 const player={training_state:{},training_revision:0}
 const earn=(source,rows=[row],today=monday)=>settleEnergy(source,rows,today,rules)
+test('spending the balance at night gives exactly one new daily credit in the morning',()=>{
+  const night=earn(player)
+  const empty={...night,training_state:{...night.training_state,reserve:{shared:0}}}
+  const today='2027-01-05'
+  const morning=earn(empty,[row],today)
+  const view=homeBalances(trainingView(morning.training_state,demoWeek,0,1))
+  assert.equal(view.energyDay,today)
+  assert.equal(view.energyToday,5)
+  assert.equal(view.dailyEnergy,10)
+  assert.equal(view.reserve,5)
+  assert.equal(earn(morning,[row],today),morning)
+})
+
+test('coach test keeps its daily receipt after viewing, spending, missing days and a zero rate',()=>{
+  const memory={current:null}
+  const open=(today,rate=rules.daily)=>openDemoTraining(null,memory,{...rules,daily:rate},undefined,today)
+  const first=open(monday)
+  assert.equal(first.state.reserve.shared,70)
+  assert.equal(first.state.energyBonus.day,monday)
+  assert.equal(open(monday).state,first.state)
+  first.state.reserve.shared=0
+  first.state.spent={shared:50}
+  const balance=state=>trainingView(state,demoWeek,0,1).energy
+  assert.equal(balance(open(monday).state),0)
+  const morning=open('2027-01-05')
+  assert.equal(balance(morning.state),5)
+  assert.equal(open('2027-01-05',12).state,morning.state)
+  const afterBreak=open('2027-01-11',7)
+  assert.equal(balance(afterBreak.state),47)
+  assert.equal(afterBreak.state.energyBonus.daily,52)
+  assert.equal(afterBreak.state.energyBonus.weekly,15)
+  assert.equal(afterBreak.state.energyBonus.welcome,50)
+  assert.equal(open('2027-01-04').state,afterBreak.state)
+  const off=open('2027-01-12',0)
+  assert.equal(balance(off.state),47)
+  assert.equal(off.state.energyBonus.today,0)
+  assert.equal(open('2027-01-12',20).state,off.state)
+  assert.equal(balance(open('2027-01-13').state),52)
+})
+
+test('old undated coach tests receive today once and preserve the original awards',()=>{
+  const old={week:'test',reserve:{shared:2},energyBonus:{welcome:20,daily:3,today:3,weekly:4,awards:{diary:4},week:'test'}}
+  const migrated=demoEnergy(old,rules,undefined,0,monday)
+  assert.equal(migrated.reserve.shared,7)
+  assert.deepEqual(migrated.energyBonus,{...old.energyBonus,day:monday,today:5,daily:8})
+  assert.equal(demoEnergy(migrated,rules,undefined,0,monday),migrated)
+})
+
+test('real Swedish calendar days advance in coach tests across midnight and both clock changes',t=>{
+  t.mock.timers.enable({apis:['Date'],now:Date.parse('2027-03-27T22:59:59Z')})
+  const night=demoEnergy({},rules)
+  assert.equal(night.energyBonus.day,'2027-03-27')
+  t.mock.timers.tick(1000)
+  const morning=demoEnergy(night,rules)
+  assert.equal(morning.energyBonus.day,'2027-03-28')
+  assert.equal(morning.reserve.shared,night.reserve.shared+5)
+  t.mock.timers.tick(23*3600000)
+  assert.equal(demoEnergy(morning,rules).reserve.shared,morning.reserve.shared+5)
+  t.mock.timers.setTime(Date.parse('2027-10-30T22:00:00Z'))
+  const fall=demoEnergy({},rules)
+  t.mock.timers.tick(24*3600000)
+  assert.equal(demoEnergy(fall,rules),fall)
+  t.mock.timers.tick(3600000)
+  assert.equal(demoEnergy(fall,rules).reserve.shared,fall.reserve.shared+5)
+})
+
 test('bounded whole amounts, zero disables a source and the player cannot re-earn it',()=>{
   assert.equal(energyRulesError(rules),undefined)
   for(const invalid of [null,{},[],{...rules,quiz:26},{...rules,diary:-1},{...rules,daily:1.5},

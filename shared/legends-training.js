@@ -107,6 +107,7 @@ export function homeBalances(center) {
   const {points,coins,energy,earned,reserve,gifts}=center
   return {points,coins,energy,earned,reserve,gifts,...(center.levelRewards&&{levelRewards:center.levelRewards}),...(center.prizeCoins && {prizeCoins:center.prizeCoins}),...(center.giftEnergy && {giftEnergy:center.giftEnergy}),
     ...(center.energyBonus&&{welcomeEnergy:center.energyBonus.welcome,dailyEnergy:center.energyBonus.daily,weeklyEnergy:center.energyBonus.weekly}),
+    ...(center.energyBonus?.day&&{energyDay:center.energyBonus.day,energyToday:center.energyBonus.today}),
     ...(center.shopRefund && {shopRefund:center.shopRefund})}
 }
 

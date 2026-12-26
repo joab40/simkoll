@@ -5,7 +5,8 @@ import { defaultEnergyRules } from '../shared/legends-energy.js'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { careerProgress, disciplines, skills, trainingXp } from './legends-graphics/development.js'
 import { useComparisonClock, useComparisonFigure } from './legends-comparison.js'
-import { demoDevelopment, readDemoTraining } from './legends-demo.js'
+import { demoDevelopment, openDemoTraining, readDemoTraining } from './legends-demo.js'
+import { useEnergyDay } from './legends-energy-day.js'
 import { exercises, homeBalances } from '../shared/legends-training.js'
 import { GoalsLink } from './legends-real-goals.jsx'
 import { drills } from '../shared/legends-academy.js'
@@ -31,7 +32,7 @@ function Icon({id}){
 
 // A read is independent of wardrobe saves, in-flight rounds and coin purchases.
 // Discard stale reads on leave or reset. Refresh when returning from training.
-export function useCareerProgress({screen,player,recordId,demo,demoKey,demoMemory,save,onRevoked}){
+export function useCareerProgress({screen,player,recordId,demo,demoKey,demoMemory,save,onRevoked,inRace}){
   const [history,setHistory]=useState(null)
   const [error,setError]=useState('')
   const [request,reload]=useState(0)
@@ -41,6 +42,7 @@ export function useCareerProgress({screen,player,recordId,demo,demoKey,demoMemor
     try{return localStorage.getItem(preference)!=='1'}catch{return true}
   })
   const gameId=player?.gameId
+  const day=useEnergyDay(inRace)
   const visible=screen==='home'||screen==='progress'||screen==='goals'||screen==='start'||screen==='relay'||screen==='trial'||screen==='tour'||screen==='records'
   // Parent renders can recreate both callbacks without changing the account.
   const api=useRef()
@@ -61,13 +63,17 @@ export function useCareerProgress({screen,player,recordId,demo,demoKey,demoMemor
       setError(e.status===409?'Spelet har ändrats. Öppna Swim Legends igen.':'Kunde inte hämta din utveckling.')
     }).finally(()=>{if(current)setLoading(false)})
     return ()=>{current=false}
-  },[visible,request,gameId,demo,recordId])
+  },[visible,request,gameId,demo,recordId,day])
   const rules=usePublished('energy')?.value||defaultEnergyRules
   const published=useLevelRules()
   const levels=history?.levels||published
+  const local=demo&&!!player&&visible
+  useEffect(()=>{
+    if(local)openDemoTraining(demoKey&&demoKey+'-training',demoMemory,rules,levels)
+  },[local,demoKey,demoMemory,rules,levels,day])
   const data=useMemo(()=>demo
     ? demoDevelopment(player?.gainz,demoMemory?.current?.state??readDemoTraining(demoKey && demoKey+'-training')?.state,rules,levels)
-    : history,[demo,demoKey,demoMemory,player,history,rules,levels])
+    : history,[demo,demoKey,demoMemory,player,history,rules,levels,day])
   const now=useMemo(()=>data?careerProgress(data.now,{levels}):null,[data,levels])
   function played(center){
     // TrainingCenter returns confirmed lifetime totals after a round. Use
@@ -78,7 +84,7 @@ export function useCareerProgress({screen,player,recordId,demo,demoKey,demoMemor
     try{localStorage.setItem(preference,show?'1':'0')}catch{ /* Session only. */ }
     setShow(!show)
   }
-  return {data,now,levels,show,toggle,error,loading,played,display:show && now?now:origin,refresh:()=>reload(n=>n+1)}
+  return {data,day,now,levels,show,toggle,error,loading,played,display:show && now?now:origin,refresh:()=>reload(n=>n+1)}
 }
 
 export function Crest({level}){

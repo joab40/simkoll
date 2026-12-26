@@ -1,4 +1,5 @@
 import { awardCareer } from './legends-graphics/development.js'
+import { tourDay } from '../shared/legends-tour-season.js'
 import { raceCredit } from '../shared/legends-history.js'
 import { homeBalances, pooled, trainingView } from '../shared/legends-training.js'
 
@@ -18,17 +19,23 @@ export const demoWeek={
 }
 export const demoGainz={rope:50,squat:25,turn:75}
 export const demoPoints=1000
-// One fixed example day for the local coach demo, without profile data.
 export function demoLevels(state,levels,revision=0){
   return levels?awardCareer(state,16*90+50,levels,revision):state
 }
-export function demoEnergy(state,rules,levels,revision){
+// The example workouts stay fixed. Only real Stockholm dates advance the
+// daily grant, independently of the coach's simulated tour date.
+export function demoEnergy(state,rules,levels,revision,today=tourDay()){
   state=demoLevels(state,levels,revision)
-  if(!rules||state.energyBonus)return state
+  const old=state.energyBonus
+  if(!rules||old?.day>=today)return state
   const {welcome,daily,planning,diary}=rules
-  const weekly=planning+diary
-  return {...state,reserve:{shared:pooled(state.reserve)+welcome+daily+weekly},
-    energyBonus:{welcome,daily,weekly,today:daily,week:'test',awards:{planning,diary}}}
+  // Old example wallets have no date. Start with today, keeping the
+  // original welcome and weekly awards even if the rules have changed.
+  const receipt=old??{welcome,daily:0,weekly:planning+diary,week:'test',awards:{planning,diary}}
+  const days=old?.day?(Date.parse(today)-Date.parse(old.day))/86400000:1
+  const amount=days*daily
+  return {...state,reserve:{shared:pooled(state.reserve)+amount+(old?0:welcome+receipt.weekly)},
+    energyBonus:{...receipt,day:today,daily:receipt.daily+amount,today:daily}}
 }
 export function demoDevelopment(played=demoGainz,state={},rules,levels){
   const past=weeks=>({real:{sprint:20*weeks,distance:13*weeks,technique:7*weeks,
@@ -42,6 +49,16 @@ export function demoDevelopment(played=demoGainz,state={},rules,levels){
 export function demoTraining(key, memory) {
   const saved = memory?.current || readDemoTraining(key)
   return {state:saved?.state || {week:'test',gainz:demoGainz}, revision:saved?.revision || 0}
+}
+
+// Persist the date even if the coach only views the balance or daily is 0.
+export function openDemoTraining(key,memory,rules,levels,today){
+  const saved=demoTraining(key,memory)
+  const state=demoEnergy(saved.state,rules,levels,saved.revision,today)
+  if(state===saved.state)return saved
+  const credited={state,revision:saved.revision}
+  storeDemoTraining(key,memory,credited)
+  return credited
 }
 
 export function storeDemoTraining(key, memory, saved) {

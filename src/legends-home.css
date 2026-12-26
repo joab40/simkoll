@@ -40,6 +40,7 @@
 }
 .sl-home-coins strong { color:var(--gold) }
 .sl-home-energy strong { color:#74ffdd }
+.sl-home-energy .sl-energy-today { color:#96ffe3; font-size:12px; line-height:1.2; margin-top:2px }
 .sc-game .sl-home-energy svg:not(.sl-title svg, .sl-water svg) {
   width:clamp(28px,3.8cqw,44px); height:auto; color:#74ffdd; filter:drop-shadow(0 0 8px #2cfcef70);
 }

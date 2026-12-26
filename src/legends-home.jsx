@@ -15,8 +15,8 @@ function readReceipt(key,lastRewards){
   return lastRewards.current
 }
 
-function Rewards({now,levels,balances,recordId,lastRewards,nickname,go,goals,model}){
-  const key=recordId && 'simkoll-legends-rewards-'+recordId
+function Rewards({now,levels,balances,recordId,demoKey,lastRewards,nickname,go,goals,model,day}){
+  const key=demoKey?demoKey+'-rewards':recordId && 'simkoll-legends-rewards-'+recordId
   const [receipt]=useState(()=>rewardReceipt(now,balances,goals))
   const [changes]=useState(()=>rewardChanges(receipt,readReceipt(key,lastRewards),levels))
   const [dismissed,dismiss]=useState(false)
@@ -32,7 +32,7 @@ function Rewards({now,levels,balances,recordId,lastRewards,nickname,go,goals,mod
   const unlocks=bonus?goalGear.filter(g=>g.at<=goals.count&&g.at>goals.count-delta.goalCount):[]
   const highlights=[]
   // A new device can see lifetime totals that were already spent elsewhere.
-  const showEnergy=!first||available>=delta.welcomeEnergy+delta.dailyEnergy+delta.weeklyEnergy
+  const showEnergy=!first||(balances.energyToday===delta.dailyEnergy&&available>=delta.welcomeEnergy+delta.dailyEnergy+delta.weeklyEnergy)
   if(showEnergy&&delta.welcomeEnergy)highlights.push('+'+number(delta.welcomeEnergy)+' i startenergi')
   if(showEnergy&&delta.dailyEnergy)highlights.push('+'+number(delta.dailyEnergy)+' i dagsenergi')
   if(showEnergy&&delta.weeklyEnergy)highlights.push('+'+number(delta.weeklyEnergy)+' energi från veckobonusar')
@@ -74,7 +74,7 @@ function Rewards({now,levels,balances,recordId,lastRewards,nickname,go,goals,mod
   const currentEnergy=count(available,first?available:changes.training+(changes.levelEnergy||0)+(changes.welcomeEnergy||0)+(changes.dailyEnergy||0)+(changes.weeklyEnergy||0)+(changes.giftEnergy||0)+(changes.goalEnergy||0))
   const {level}=levelAt(xp,levels)
   return <>
-    <Balances {...{now,levels,balances,go,level,xp,currentCoins,currentEnergy}}/>
+    <Balances {...{now,levels,balances,go,level,xp,currentCoins,currentEnergy,day}}/>
     {celebrate && !dismissed && <div className="sl-home-reward" data-refund={refund>0} data-level={!!changes?.levelUp}>
       {promoted?<StageBadge id={now.stage}/>:bonus?<GoalFigure model={model} result={now}/>:<span className="sl-home-star" aria-hidden="true">★</span>}
       <div role="status">
@@ -104,9 +104,11 @@ function Rewards({now,levels,balances,recordId,lastRewards,nickname,go,goals,mod
   </>
 }
 
-function Balances({now,levels,balances,go,level=now?.level,xp=now?.xp,currentCoins,currentEnergy}){
+function Balances({now,levels,balances,go,level=now?.level,xp=now?.xp,currentCoins,currentEnergy,day}){
   const stage=levelAt(xp||0,levels)
   const energy=balances?.energy
+  const today=day&&balances?.energyDay===day?balances.energyToday:null
+  const daily=today==null?'':today?'+'+today+' idag':'Ingen dagsenergi'
   return <div className="sl-home-stats">
     <button className="sl-home-progress" type="button" onClick={()=>go('progress')}
       aria-label={now?'Min utveckling, nivå '+now.level+', '+number(now.xp)+' XP, '+levelAt(now.xp,levels).remaining+' XP till nästa nivå':'Min utveckling'}>
@@ -123,9 +125,10 @@ function Balances({now,levels,balances,go,level=now?.level,xp=now?.xp,currentCoi
       <span><small>Mynt</small><strong>{number(currentCoins)}</strong></span>
     </button>
     <button type="button" className="sl-home-energy" onClick={()=>go('center')}
-      aria-label={'Träningscenter, '+number(energy)+' energi att använda i alla övningar'}>
+      aria-label={'Träningscenter, '+number(energy)+' energi att använda i alla övningar'+(daily?', '+(today?today+' i dagsenergi idag':daily):'')}>
       <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M14 1 3 14h7l-1 9 12-14h-8z"/></svg>
-      <span><small>Energi</small><strong>{number(currentEnergy)}</strong></span>
+      <span><small>Energi</small><strong>{number(currentEnergy)}</strong>
+        {daily&&<small className="sl-energy-today">{daily}</small>}</span>
       <span className="sl-home-areas"><span>Pass i veckan <b>{number(balances?.earned)}</b></span>
         <span>Sparat inkl. bonus <b>{number(balances?.reserve)}</b></span></span>
     </button>
@@ -137,7 +140,7 @@ export default function HomeOverview({progress,recordId,...props}){
   const balances=data?.balances
   return <section className="sl-home-overview" aria-label="Mina framsteg">
     {now && balances ? <Rewards key={[recordId,balances.levelRewards?.through,balances.points,balances.gifts,balances.prizeCoins,balances.shopRefund,balances.welcomeEnergy,balances.dailyEnergy,balances.weeklyEnergy,now.training,now.xp,data.goals?.steps,data.goals?.count].join('/')}
-      {...props} levels={levels} goals={data.goals} recordId={recordId} now={now} balances={balances}/> : <Balances levels={levels} now={now} go={props.go}/>}
+      {...props} day={progress.day} levels={levels} goals={data.goals} recordId={recordId} now={now} balances={balances}/> : <Balances levels={levels} now={now} go={props.go}/>}
     {!loading && data?.energyUnavailable && !error && <div className="sl-home-error" role="status">
       Dina energibonusar kunde inte hämtas.<button type="button" onClick={refresh}>Försök igen</button>
     </div>}

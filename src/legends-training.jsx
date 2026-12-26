@@ -12,7 +12,8 @@ import { trainingArtist } from './legends-graphics/index.js'
 import { gameXp } from './legends-graphics/development.js'
 import { Sprite, face } from './legends-wardrobe.jsx'
 import { wearProduct } from '../shared/legends-outfit.js'
-import { demoEnergy, demoLevels, demoPoints, demoWeek, demoTraining, storeDemoTraining } from './legends-demo.js'
+import { openDemoTraining, demoLevels, demoPoints, demoWeek, demoTraining, storeDemoTraining } from './legends-demo.js'
+import { useNewEnergyDay } from './legends-energy-day.js'
 import LegendsFaq from './legends-faq.jsx'
 import './legends-training.css'
 
@@ -21,16 +22,14 @@ import { GymStage, StrengthProfile, GymCards, GymLoad, GymResult, startLoad } fr
 import { gymConfig, gymLoad, gymMetric, gymModes, gymWindow, liftMode } from '../shared/legends-gym.js'
 
 function DemoCenter(key,shop,rules,memory,levels,gym,special,raceClass) {
-  const saved=demoTraining(key,memory)
   const week=demoWeek
-  let state=demoEnergy(saved.state,rules,levels,saved.revision),revision=saved.revision
   return body=>{
+    const {state,revision}=body.action==='center'?openDemoTraining(key,memory,rules,levels):demoTraining(key,memory)
     const {next,...response}=trainingAction({state,revision,week,shop,gym,special,raceClass,points:demoPoints},body,Date.now(),String(revision+1))
     if(next){
-      state=demoLevels(next,levels,revision)
-      revision++
-      if(state!==next)Object.assign(response.center,trainingView(state,week,demoPoints,revision,shop))
-      storeDemoTraining(key,memory,{state,revision})
+      const credited=demoLevels(next,levels,revision)
+      if(credited!==next)Object.assign(response.center,trainingView(credited,week,demoPoints,revision+1,shop))
+      storeDemoTraining(key,memory,{state:credited,revision:revision+1})
     }
     return response
   }
@@ -208,11 +207,12 @@ function Play({model,mode,tier,extra,onComplete,lift,best}){
 function EnergyDetails({center,rules}){
   const bonus=center.energyBonus
   if(!bonus)return null
-  if(center.energyUnavailable||bonus.week!==center.week)return <p role="status">Uppdatera träningen för att hämta dina energibonusar.</p>
+  if(center.energyUnavailable||bonus.week!==center.week||!bonus.day)return <p role="status">Uppdatera träningen för att hämta dina energibonusar.</p>
   const earned=Object.values(bonus.awards).reduce((sum,n)=>sum+n,0)
   return <details className="tc-bonuses">
     <summary>Dagsenergi +{bonus.today} · Veckobonusar +{earned}</summary>
-    <p>Du fick {bonus.welcome} i startenergi. Dagsenergin sparas även när du inte spelar. Med dagens inställningar får du {rules.daily} energi i morgon.</p>
+    <p>{bonus.today?'Du har fått '+bonus.today+' i dagsenergi idag.':'Du fick ingen dagsenergi idag.'} Ett nytt dygn börjar vid midnatt svensk tid. Dagsenergin sparas även när du inte spelar.</p>
+    <p>Du fick {bonus.welcome} i startenergi. Med dagens inställningar får du {rules.daily} energi i morgon.</p>
     <p>Du kan få varje bonus en gång per vecka. En ny vecka börjar på måndag.</p>
     {weeklySources.map(id=>{
       const paid=bonus.awards[id]
@@ -227,7 +227,7 @@ function EnergyDetails({center,rules}){
   </details>
 }
 
-export default function TrainingCenter({player,playingModel=player.model,showProgress,save,demoKey,back,start,guard,onRevoked,initialShop,initialAcademy,initialDrill,onProgress,openStudio,showPractice,fromPractice,demoMemory}){
+export default function TrainingCenter({day,player,playingModel=player.model,showProgress,save,demoKey,back,start,guard,onRevoked,initialShop,initialAcademy,initialDrill,onProgress,openStudio,showPractice,fromPractice,demoMemory}){
   const publishedShop=usePublished('shop')
   const energyRules=usePublished('energy')?.value||defaultEnergyRules
   const levels=useLevelRules()
@@ -298,6 +298,7 @@ export default function TrainingCenter({player,playingModel=player.model,showPro
     send({action:'center'})
   }
   useEffect(()=>{load()},[])
+  useNewEnergyDay(day,pending||live||!!error,()=>send({action:'center'}))
   function choose(s,m=s.modes[0],source=center,metric){
     if(locked.current)return
     if(s.id==='strength'){

@@ -1,4 +1,5 @@
 import React,{useEffect,useLayoutEffect,useRef,useState} from 'react'
+import { useNewEnergyDay } from './legends-energy-day.js'
 import CoachPlan from './legends-coach-plan.jsx'
 import { playerCategory,strokeName } from '../shared/legends-player.js'
 import { distances,kmTime } from '../shared/legends-km-engine.js'
@@ -128,7 +129,7 @@ function Drill({round,finish,cancel,busy}){
   </section>
 }
 
-export default function SpecialTraining({player,session,guard,initialStroke,demoRecords,demoKey,save,back,trial,Icon}){
+export default function SpecialTraining({player,progress,session,guard,initialStroke,demoRecords,demoKey,save,back,trial,Icon}){
   const [stroke,choose]=useState(preview(initialStroke||player.model.favoriteStroke))
   const [selected,select]=useState(null)
   const [center,show]=useState(null)
@@ -164,6 +165,7 @@ export default function SpecialTraining({player,session,guard,initialStroke,demo
     if(round)root.current?.scrollIntoView({block:'nearest'})
     return ()=>{guard.current=null}
   },[guard,round])
+  useNewEnergyDay(progress.day,busy||!!round||!!error,()=>request({action:'center'}))
   const recommended=weakest(center?.special,stroke)
   const part=selected||recommended
   const price=session.rules[part]
