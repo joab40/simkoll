@@ -120,7 +120,7 @@ function Overview({open, comparison, change}) {
   return <div className="gs-home">
     <div className="gs-heading">
       <h2>Grafikstudion 2.0</h2>
-      <p>Jämför Avatarstudion med 3D-arenan på startpallen och i vattnet. Valet av grundfigur påverkar inte tävlingstiden.</p>
+      <p>Jämför Avatarstudion med 3D-arenan på startpallen och i vattnet. Ändringar av utseendet påverkar inte tävlingstiden.</p>
       <button className="sal-toggle" type="button" onClick={()=>setCompare(true)}><Glyph path={tools[1][3]}/>Prova på alla fem i 3D</button>
     </div>
     <Showcase {...{comparison,change}} animate={()=>open('animation',comparison)}/>

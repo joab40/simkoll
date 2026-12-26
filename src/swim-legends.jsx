@@ -165,7 +165,7 @@ export function LegendsBeta({ code, profileId, refresh, active, duelCount,duelOp
         {preview?.card===null&&<img src="/swim-legends-studio.jpg" alt="" loading="lazy" />}
         <div>
           {preview?.failed?<p role="alert">Kunde inte visa din simmare. <button type="button" onClick={()=>retry(n=>n+1)}>Försök igen</button></p>:
-            preview?<><h3>Vem vill du vara i bassängen?</h3><p>Välj din avatar, ditt favoritsimsätt och din tävlingsklass.</p></>:
+            preview?<><h3>Vem vill du vara i bassängen?</h3><p>Välj din grundfigur och ditt favoritsimsätt. Du kan ändra utseendet senare.</p></>:
             <p role="status">Hämtar din simmare…</p>}
           {action}
         </div>

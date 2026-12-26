@@ -1,6 +1,6 @@
 import React,{useEffect,useLayoutEffect,useRef,useState} from 'react'
 import CoachPlan from './legends-coach-plan.jsx'
-import { strokeName } from '../shared/legends-player.js'
+import { playerCategory,strokeName } from '../shared/legends-player.js'
 import { distances,kmTime } from '../shared/legends-km-engine.js'
 import { parseRecordTime } from '../shared/legends-record-book.js'
 import { recordsFor,trialKey } from '../shared/legends-trials.js'
@@ -189,7 +189,7 @@ export default function SpecialTraining({player,session,guard,initialStroke,demo
       <b className="spec-bank">ϟ {center?.energy??'–'} energi</b>
     </div>
     <div className="spec-hero"><Illustration model={player.model} view="face"/>
-      <div><small>{player.nickname} · {classLabel(player.model.raceClass)}</small><h2>Specialträning</h2></div>
+      <div><small>{player.nickname} · {classLabel(playerCategory(player.model))}</small><h2>Specialträning</h2></div>
     </div>
     {error&&<p role="alert">{error} {!round&&<button type="button" disabled={busy} onClick={()=>request({action:'center'})}>Hämta igen</button>}</p>}
     {round?<Drill {...{round,busy,finish}} cancel={()=>play(null)}/>:!center?!error&&<p role="status">Hämtar dina simsätt…</p>:<>

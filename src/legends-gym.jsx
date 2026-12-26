@@ -1,3 +1,4 @@
+import { figureLabel } from '../shared/legends-special.js'
 import React,{useLayoutEffect,useRef} from 'react'
 import { gymMetrics,gymModes,gymMetric,gymLoad,gymValue,gymNumber,streakLimit } from '../shared/legends-gym.js'
 import GymTotal from './legends-gym-total.jsx'
@@ -97,7 +98,7 @@ export function GymCards({center,model,select,mode,Canvas,history,pending}){
 
 export function StrengthProfile({center,mode,select,pending}){
   return <details className="gym-profile">
-    <summary>Min styrkeprofil <span>{center.gymProfile} · 4 övningar</span></summary>
+    <summary>Min styrkeprofil <span>{figureLabel(center.gymProfile)} · 4 övningar</span></summary>
     <p>Varje stapel visar din högsta upplåsta vikt på vägen från Nybörjare till Legend. Dina PB sätter du själv.</p>
     {Object.entries(gymModes).map(([id,{title}])=>{
       const {rank,max,level}=strengthProgress(id,center,center.gym)
@@ -121,7 +122,7 @@ function WeightProgress({mode,progress,config,earned}){
   const factor=Math.round(100*(config.progression.repeat/100)**sets)
   const pct=Math.min(99,Math.floor(progress.progress*100))
   return <div className="gym-track">
-    <div><b>{rank} · {profile}</b><strong>{next?pct+' %':'Alla vikter upplåsta'}</strong></div>
+    <div><b>{rank} · {figureLabel(profile)}</b><strong>{next?pct+' %':'Alla vikter upplåsta'}</strong></div>
     {next&&<>
       <div className="gym-rail"><i style={{width:pct+'%'}}/></div>
       <div><strong>Nästa · {gymLoad(mode,next.kg)}</strong><span>{Math.ceil(remaining/100)} {remaining<=100?'perfekt serie':'perfekta serier'} kvar</span></div>

@@ -15,7 +15,7 @@ import { product, settleShop } from '../shared/legends-shop.js'
 import { wearable, wearProduct } from '../shared/legends-outfit.js'
 import { defaultLevels,creditLevels,levelRules } from '../shared/legends-levels.js'
 import { careerProgress,awardCareer } from '../src/legends-graphics/development.js'
-import { validPlayerModel } from '../shared/legends-player.js'
+import { playerCategory, validPlayerModel } from '../shared/legends-player.js'
 import { careerHistory } from '../shared/legends-history.js'
 import { buildSwimmerPasses } from './individual-analysis.js'
 
@@ -267,7 +267,7 @@ export async function legendsTraining(profileId,trainingGroup,body,gameFilter,st
   if(home&&row.energy_since&&!weeks)context.development.energyUnavailable=true
   if(development)return {development:{...context.development,levels}}
   const gym=gymConfig(studio?.gym?.value)
-  let {next,...response}=trainingAction({...context,shop,special,gym,raceClass:player.model?.raceClass},body,Date.now(),randomUUID())
+  let {next,...response}=trainingAction({...context,shop,special,gym,raceClass:player.model&&playerCategory(player.model)},body,Date.now(),randomUUID())
   if(next&&finishing){
     const credited=awardCareer(next,context.training,levels,revision)
     if(credited!==next)Object.assign(response.center,trainingView(credited,context.week,context.points,revision+1,shop))

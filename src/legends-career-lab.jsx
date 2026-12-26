@@ -1,3 +1,4 @@
+import { stageNames } from '../shared/legends-levels.js'
 import React,{useMemo,useState} from 'react'
 import { eventLabel,eventCode,kmTime } from '../shared/legends-km-engine.js'
 import { strategies } from '../shared/legends-pacing.js'
@@ -9,7 +10,7 @@ import { deferredPanel } from './deferred-panel.jsx'
 import './legends-career-lab.css'
 
 const Arena=deferredPanel(()=>import('./legends-arena.jsx'),'Laddar duellen…')
-const names=['Lia','David']
+const nameOf=row=>row.swimmers[0].nickname.split(' · ')[0]
 const colors=['#5af1ef','#ffbc62']
 const gap=t=>(Math.abs(t)/100).toLocaleString('sv-SE',{minimumFractionDigits:2,maximumFractionDigits:2})+' s'
 const at=n=>n?'Säsong '+n:'Vid start'
@@ -20,7 +21,7 @@ function LaneCard({row,index,profile,choose}){
   return <section className="cl-lane" style={{'--lane':colors[index]}}>
     <div className="cl-athlete">
       <Illustration model={swimmers[0].model} view="face"/>
-      <label>{names[index]} · Bana {row.lane}
+      <label>{nameOf(row)} · Bana {row.lane}
         <select value={profile} onChange={e=>choose(e.target.value)}>
           {Object.entries(programmes).map(([k,p])=><option key={k} value={k}>{p.label}</option>)}
         </select>
@@ -74,7 +75,7 @@ function Benchmarks({lanes,records,season}){
       {lanes.map((rows,i)=>{
         const first=rows.find(row=>row.total<=record.total)
         const delta=rows[season].total-record.total
-        return <div key={i}><b style={{color:colors[i]}}>{names[i]}</b>
+        return <div key={i}><b style={{color:colors[i]}}>{nameOf(rows[season])}</b>
           <span>{first?at(first.season):'Ej nått'}</span>
           <span>{delta===0?'Lika':gap(delta)+(delta>0?' efter':' före')}</span>
         </div>
@@ -95,6 +96,7 @@ export default function CareerLab({settings=openingLab,onChange}){
   const heat=useMemo(()=>({lanes:lanes.map(rows=>rows[season]),pool,event,laneCount:8,round:at(season),techniques,
     target:{id:'VR',category}}),[event,lanes,season,pool,techniques,category])
   const [a,b]=heat.lanes
+  const names=heat.lanes.map(nameOf)
   const {level,rank,xp}=a.progress
   const records=['SR','VR'].map(id=>lookupRecord(pool+'-'+eventCode(event),category,id,book)).filter(Boolean)
   const change=delta=>onChange({...settings,...delta})
@@ -108,8 +110,8 @@ export default function CareerLab({settings=openingLab,onChange}){
         code:e.target.value==='50'&&code==='100-medley'?'200-medley':code})}>
         <option value="25">25 m</option><option value="50">50 m</option>
       </select></label>
-      <label>Rekordklass<select value={category} onChange={e=>change({category:e.target.value})}>
-        <option value="Dam">Damer</option><option value="Herr">Herrar</option>
+      <label>Tävlingsklass<select value={category} onChange={e=>change({category:e.target.value})}>
+        <option value="Dam">Tjejer</option><option value="Herr">Killar</option>
       </select></label>
       <label>Loppstrategi<select value={event.distance<100?'even':plan} disabled={event.distance<100} onChange={e=>change({plan:e.target.value})}>
         {Object.entries(strategies).map(([k,s])=><option key={k} value={k}>{s.label}</option>)}
@@ -128,7 +130,7 @@ export default function CareerLab({settings=openingLab,onChange}){
       <div><small>{at(season)} · {eventLabel(event)}</small>
         <h3>{!delta?'Samma sluttid':names[delta>0?1:0]+' är '+gap(delta)+' snabbare'}</h3>
       </div>
-      <span>Nivå {level} · {rank}<b>{xp.toLocaleString('sv-SE')} XP</b></span>
+      <span>{stageNames[a.progress.stage]} · Nivå {level} · {rank}<b>{xp.toLocaleString('sv-SE')} XP</b></span>
     </div>
     <div className="cl-lanes">{heat.lanes.map((row,i)=><LaneCard key={i} row={row} index={i} profile={profiles[i]}
       choose={id=>change({profiles:profiles.map((p,j)=>i===j?id:p)})}/>)}</div>
@@ -143,7 +145,7 @@ export default function CareerLab({settings=openingLab,onChange}){
     {watch&&<Arena key={[category,pool,code,plan,season,...profiles,budget,weeks].join('-')} heat={heat}/>}
     <details>
       <summary>Så räknar vi i karriärtestet</summary>
-      <p>Två fiktiva avatarer tränar lika många veckor med samma energibudget från Simkoll och använder all energi. Båda har vald gren som specialitet, samma tävlingsdräkt och neutral dagsform. Klassen väljer enbart jämförelserekord ur Rekordboken.</p>
+      <p>Två fiktiva avatarer tränar lika många veckor med samma energibudget från Simkoll och använder all energi. Båda har vald gren som specialitet, samma tävlingsdräkt och neutral dagsform. Klassen styr grundtiden och jämförelserekorden. Justera tidsskillnaden under Nivåer & bonusar.</p>
       <p>En tredjedel av energin avsätts för hela rundor specialträning i grenen med klubbens publicerade regler. Vid vald säsong har båda gjort {a.rounds} rundor. Resten går till vanliga övningar med 1 Gainz per energi. Utrustningsbonusar och målbonusar ingår inte.</p>
       {profiles.map((id,i)=>{
         const {sprint=0,distance=0,technique,gym,land}=programmes[id].mix

@@ -1,10 +1,11 @@
+import { stageNames } from '../shared/legends-levels.js'
 import React,{useRef,useState} from 'react'
 import { createPortal } from 'react-dom'
 import ChatReadDialog from './chat-read-dialog.jsx'
 import { deferredPanel } from './deferred-panel.jsx'
 import { eventLabel,kmTime,lengthsFor,placings } from '../shared/legends-km-engine.js'
 import { fieldSize,participantIds,roundNames } from '../shared/legends-km.js'
-import { classLabel } from '../shared/legends-special.js'
+import { classLabel,raceCategory } from '../shared/legends-special.js'
 import { strokeName } from '../shared/legends-player.js'
 import { Playback } from './legends-club-race.jsx'
 import { startingTeams } from './legends-arena/relay.js'
@@ -123,14 +124,19 @@ function Winners({people,event,rows}){
 
 function Results({people,me,meet,event,rows,done,overall=false,qualifying=false,final,complete=false}){
   const [filter,setFilter]=useState('')
-  const classes=[...new Set(rows.map(r=>r.raceClass).filter(Boolean))]
+  const group=row=>row.raceClass==='mixed'?'mixed':raceCategory(row.raceClass)
+  const division=row=>row.stage&&group(row)?group(row)+'/'+row.stage:null
+  const classes=[...new Set(rows.flatMap(row=>[group(row),division(row)]).filter(Boolean))]
   const selected=overall&&classes.includes(filter)?filter:''
-  const visible=selected?placings([{done:true,entries:rows.filter(r=>r.raceClass===selected)}]):rows
+  const visible=selected?placings([{done:true,entries:rows.filter(r=>group(r)===selected||division(r)===selected)}]):rows
   const label=id=>id==='mixed'?'Mixad lagkapp':classLabel(id)
   return <div className="km-results">
     {overall&&classes.length>0&&<div className="km-line"><label>Tävlingsklass <select value={selected} onChange={e=>setFilter(e.target.value)}>
       <option value="">Alla klasser</option>
-      {classes.map(id=><option key={id} value={id}>{label(id)}</option>)}
+      {classes.map(id=>{
+        const [category,stage]=id.split('/')
+        return <option key={id} value={id}>{label(category)}{stage&&' · '+stageNames[stage]}</option>
+      })}
     </select></label></div>}
     {complete&&<Winners people={people} event={event} rows={visible}/>}
     <div className="km-result"><small>{overall?'Plats':'Bana'}</small><small>{event.relay?'Lag':'Simmare'}</small>
@@ -148,7 +154,7 @@ function Results({people,me,meet,event,rows,done,overall=false,qualifying=false,
             {person&&<Figure person={person}/>}
             <div><b>{entryName(event,people,row)}</b>
               {event.relay&&<small>{ids.map(id=>nickname(people,id)).join(' · ')}</small>}
-              {row.raceClass&&<small>{label(row.raceClass)}</small>}
+              {row.raceClass&&<small>{label(row.raceClass)}{row.stage&&' · '+stageNames[row.stage]}</small>}
               {ids.includes(me)&&<small>Din start</small>}
               {qualifying&&final?.entries.some(q=>q.id===row.id)&&<small className="km-highlight">Till final</small>}
               {row.pb&&<small className="km-highlight">Nytt spel-PB</small>}

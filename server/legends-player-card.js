@@ -78,9 +78,8 @@ export async function coachPlayerCard(request,profileId,group,member,coachAccoun
   check(review?.edits.length,'Kontrollera spelvärdena och försök igen.',400)
   const next=creditPlayer(state,trainingRevision,changes)
   const patch={training_state:next,training_revision:trainingRevision+1,updated_at:new Date().toISOString()}
-  if(review.next.favoriteStroke!==card.favoriteStroke||review.next.raceClass!==card.raceClass){
-    patch.model={...player.model,...(review.next.favoriteStroke&&{favoriteStroke:review.next.favoriteStroke}),
-      ...(review.next.raceClass&&{raceClass:review.next.raceClass})}
+  if(review.next.favoriteStroke!==card.favoriteStroke){
+    patch.model={...player.model,favoriteStroke:review.next.favoriteStroke}
     patch.revision=revision+1
     review.next.revision=patch.revision
   }
@@ -93,7 +92,7 @@ export async function coachPlayerCard(request,profileId,group,member,coachAccoun
     // appearance intact, including a concurrent change to growth sharing.
     const stats=player.club_stats
     guard+='&club_stats='+(stats?'eq.'+encodeURIComponent(JSON.stringify(stats)):'is.null')
-    const progress=careerProgress({...development.now,skillAdjustments:offsets})
+    const progress=careerProgress({...development.now,skillAdjustments:offsets},{levels:levelRules(curve)})
     patch.club_stats={...stats,level,skills:raceSkills(progress)}
   }
   const saved=await supabaseRequest(guard+'&select=club_key',{
@@ -104,6 +103,6 @@ export async function coachPlayerCard(request,profileId,group,member,coachAccoun
   check(rows.length===1&&rows[0].club_key===member)
   await writeAuditLog(request,{eventType:'swim_legends_adjustment',role:'coach',profileId,
     details:{coachAccountId,coins:changes.coins,energy:changes.energy,skills:changes.skills,
-      ...(patch.model&&{favoriteStroke:patch.model.favoriteStroke,previousStroke:card.favoriteStroke,raceClass:patch.model.raceClass,previousClass:card.raceClass}),revision:trainingRevision+1}})
+      ...(patch.model&&{favoriteStroke:patch.model.favoriteStroke,previousStroke:card.favoriteStroke}),revision:trainingRevision+1}})
   return {card:{...review.next,trainingRevision:trainingRevision+1}}
 }

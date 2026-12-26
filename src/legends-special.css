@@ -1,6 +1,6 @@
 .sc-screen-special {background:linear-gradient(160deg,#02163388,#041930ed 45%,#031127),var(--arena) center/cover;grid-template-columns:minmax(0,1fr)}
 .spec {padding:clamp(12px,3cqw,38px);display:grid;align-content:start;gap:18px;min-width:0;color:#f5fbff;font-variant-numeric:tabular-nums}
-.spec-between,.spec-hero,.spec-class>div,.spec-price {display:flex;align-items:center;gap:12px;justify-content:space-between}
+.spec-between,.spec-hero,.spec-price {display:flex;align-items:center;gap:12px;justify-content:space-between}
 .spec-between {flex-wrap:wrap}
 .spec-hero {justify-content:start;padding:4px 0}
 .spec-hero canvas {width:clamp(54px,8cqw,84px);height:auto;aspect-ratio:1;border:2px solid #68ecff;border-radius:50%;background:radial-gradient(#1688a8,#062045)}
@@ -14,13 +14,13 @@
 .sc-game .spec-nav .sc-stroke-icon:not(.ar-guides svg) {width:42px;height:32px}
 .spec-nav strong {font-size:clamp(12px,1.65cqw,18px)}
 .spec-nav em {color:#ffd157;font-style:normal}
-.spec-nav small,.spec-between span,.spec-class small,.spec-price small {color:#b4d2ec;font-size:13px;font-weight:600}
+.spec-nav small,.spec-between span,.spec-price small {color:#b4d2ec;font-size:13px;font-weight:600}
 .spec progress {appearance:none;height:7px;width:100%;border:0;border-radius:10px;background:#224565;overflow:hidden}
 .spec progress::-webkit-progress-bar {background:#224565}
 .spec progress::-webkit-progress-value {background:linear-gradient(95deg,#17acff,#5dffe3);border-radius:8px}
 .spec progress::-moz-progress-bar {background:#41dcee;border-radius:8px}
 .spec-nav progress {margin-top:7px}
-.sc-game .spec button[aria-pressed=true]:not(.sl-race-button),.sc-game .spec-class button[aria-pressed=true]:not(.sl-race-button) {background:linear-gradient(140deg,#11679c,#083b6e);border-color:#5bf4ff;box-shadow:inset 0 0 0 1px #5bf4ff,0 0 20px #11e6ff1a}
+.sc-game .spec button[aria-pressed=true]:not(.sl-race-button) {background:linear-gradient(140deg,#11679c,#083b6e);border-color:#5bf4ff;box-shadow:inset 0 0 0 1px #5bf4ff,0 0 20px #11e6ff1a}
 .spec-layout {display:grid;gap:16px;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);align-items:start}
 .spec-card,.spec-layout>div,.spec-tip,.spec-target form,.spec-class {display:grid;gap:14px;min-width:0}
 .spec-card,.spec-class {background:linear-gradient(135deg,#0b2b4cfa,#06172ffa);border:1px solid #25587e;padding:clamp(14px,2.1cqw,25px);border-radius:20px;box-shadow:0 10px 24px #0002}
@@ -38,8 +38,8 @@
 .spec .sc-primary {width:100%;font-size:17px}
 .spec-target .spec-between button:not(.sl-race-button) {font-size:14px}
 .spec-class {gap:8px;padding:14px;margin-bottom:12px}
-.spec-class>div {display:grid;grid-template-columns:1fr 1fr;gap:7px}
-.sc-game .spec-class button:not(.sl-race-button){font-size:14px;padding:8px}
+.spec-class>strong {display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap}
+.spec-class>strong span {font-size:14px;color:var(--cyan)}
 .spec-price {justify-content:start;cursor:pointer;background:#092d4de8;padding:12px 16px;border:1px solid #397698;border-radius:14px;color:#ecf9ff;font-weight:700}
 .spec-price small {display:block;margin-top:3px}
 .spec-price input[type=checkbox] {width:23px;height:23px;flex:none;margin:0;accent-color:#58f8ea}
@@ -60,7 +60,6 @@
   .spec-nav small {font-size:11px}
   .sc-game .spec-parts button:not(.sl-race-button) {padding:8px;font-size:14px;gap:7px}
   .spec-parts b {font-size:12px}
-  .spec-class>div button {line-height:1.25}
 }
 @container (max-width:380px) {
   .spec-nav {grid-template-columns:1fr 1fr}

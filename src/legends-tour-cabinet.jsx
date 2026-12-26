@@ -1,3 +1,4 @@
+import { stageNames } from '../shared/legends-levels.js'
 import Medal from './legends-medal.jsx'
 import { recordLevels } from '../shared/legends-record-book.js'
 import React,{useId,useLayoutEffect,useRef,useState} from 'react'
@@ -12,7 +13,7 @@ import TourMap from './legends-tour-map.jsx'
 const badgeIcons={flag:'⚑',map:'◎',waves:'≋',bolt:'ϟ',star:'★',calendar:'▦',cup:'♛'}
 const metals=['Guld','Silver','Brons']
 const headings={medals:'Mitt prisskåp',career:'Min tävlingskarriär',goals:'Mina säsongsmål'}
-const poolName=row=>eventLabel(row.award)+' · '+row.meet.pool+' m-bassäng'
+const poolName=row=>(row.award.stage?stageNames[row.award.stage]+' · ':'')+eventLabel(row.award)+' · '+row.meet.pool+' m-bassäng'
 
 function Detail({row,person,back}){
   const {award,meet,swim,date}=row

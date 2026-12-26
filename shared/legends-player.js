@@ -2,7 +2,7 @@ import { validFace } from './legends-face.js'
 import { haircuts, hairColors, hairFinishes } from './legends-hair.js'
 import { TIME_STROKES } from './swim-times.js'
 
-import { raceClasses } from './legends-special.js'
+import { raceCategory } from './legends-special.js'
 
 // The favorite is optional on saves made before the stroke picker.
 export const favoriteStrokes = ['breaststroke', 'butterfly', 'backstroke', 'freestyle', 'medley']
@@ -66,6 +66,12 @@ export const presets = [
 
 // Display order is independent of persistent IDs and the four relay legs.
 export const avatarOrder = [0,3,2,1,4]
+// Game categories follow the original character ID, never the player's
+// personal data or editable features such as hair, clothing and face.
+const categories=['Dam','Herr','Dam','Herr','Herr']
+export const avatarCategory=avatar=>categories[avatar]
+export const playerCategory=model=>raceCategory(model.raceClass)??avatarCategory(model.avatar)
+
 export function relayTeam(members,player) {
   const others = avatarOrder.filter(id=>id!==player.avatar).slice(0,3)
   return [player,...others.map(id=>members[id])]
@@ -122,7 +128,7 @@ export function validPlayerModel(model) {
   if (model == null || typeof model !== 'object' || Array.isArray(model)) return false
   if (appearanceKeys.some(key=>Object.hasOwn(model,key) && !choice(key,model[key]))) return false
   if (Object.hasOwn(model,'face') && !validFace(model.face)) return false
-  if (Object.hasOwn(model,'raceClass') && (typeof model.raceClass!=='string'||!Object.hasOwn(raceClasses,model.raceClass))) return false
+  if (Object.hasOwn(model,'raceClass') && !raceCategory(model.raceClass)) return false
   if (Object.hasOwn(model,'favoriteStroke') && !favoriteStrokes.includes(model.favoriteStroke)) return false
   if (Object.hasOwn(model,'design') && !validDesign(model.design)) return false
   if (Object.hasOwn(model,'outfits') && !(Array.isArray(model.outfits) && model.outfits.length===outfitSlots.length &&

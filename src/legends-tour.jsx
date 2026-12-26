@@ -1,11 +1,14 @@
 import React,{useEffect,useLayoutEffect,useRef,useState} from 'react'
 import Cabinet from './legends-tour-cabinet.jsx'
-import { raceWeek, feeFor, raceBand, distancesByBand } from '../shared/legends-competition.js'
+import { lookupRecord } from './legends-arena/records.js'
+import { recordsFor,trialKey } from '../shared/legends-trials.js'
+import { stageNames } from '../shared/legends-levels.js'
+import { seniorLimit,raceWeek, feeFor, raceBand, distancesByBand } from '../shared/legends-competition.js'
 import { planningAddDays } from '../shared/weekly-planning.js'
 import { calendarPhase, coinsLeft, shortDate, tourHeadline } from '../shared/legends-tour-season.js'
 import { classes, maxStarts, meetById, programme, tourMeets } from '../shared/legends-tour.js'
 import { eventLabel, eventCode, kmTime } from '../shared/legends-km-engine.js'
-import { strokeName } from '../shared/legends-player.js'
+import { playerCategory,strokeName } from '../shared/legends-player.js'
 import TourMap from './legends-tour-map.jsx'
 import './legends-tour.css'
 
@@ -33,7 +36,7 @@ function Finishes({rows}){
   </div>
 }
 
-function Trip({stage,setStage,meet,pending,start,rows,busy,price,energy,week}){
+function Trip({career,book,player,changes,stage,setStage,meet,pending,start,rows,busy,price,energy,week}){
   const flying=stage==='flight'
   useEffect(()=>{
     if(!flying)return
@@ -53,8 +56,12 @@ function Trip({stage,setStage,meet,pending,start,rows,busy,price,energy,week}){
           {pending.map(e=>{
             const {energy:cost,gainz,xp}=price(e)
             const low=cost>energy
+            const key=trialKey(meet.pool,e)
+            const qualified=career?.stage==='junior'&&recordsFor(book,key).best?.total<=seniorLimit(
+              lookupRecord(key,playerCategory(player.model),'SR',changes)?.total,career.career.qualify)
             return <div key={eventCode(e)} className="tw-start">
-              <strong>{eventLabel(e)}</strong>
+              <strong>{eventLabel(e)}{career&&' · '+stageNames[career.stage]}</strong>
+              {qualified&&<b>★ Kvalad för både junior- och seniorrekord</b>}
               <span>{cost?cost+' energi · +'+gainz+' Gainz · +'+xp+' XP':'Gratis · inga poäng eller mynt'}</span>
               <button type="button" className="sc-primary" disabled={busy||low}
                 onClick={()=>start(meet,e,cost)}>{low?'Du saknar '+(cost-energy)+' energi':'Simma '+eventLabel(e)+' →'}</button>
@@ -85,7 +92,7 @@ export default function Tour(props){
   </>
 }
 
-function Calendar({ledger,energy,start,busy,player,tour,test,request,initialMeet}){
+function Calendar({career,book,changes,ledger,energy,start,busy,player,tour,test,request,initialMeet}){
   const {today,plans,config,log}=tour
   const week=raceWeek(ledger,today,config)
   const [openOnly,toggleOpen]=useState(false)
@@ -130,7 +137,7 @@ function Calendar({ledger,energy,start,busy,player,tour,test,request,initialMeet
     setStage(away&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches?'flight':'arrived')
   }
   return <section className="tour" ref={root}>
-    {stage!=='choose'&&phase?.canRace?<Trip {...{stage,setStage,meet,rows,pending,start,busy,price,energy,week}}/>:<>
+    {stage!=='choose'&&phase?.canRace?<Trip {...{career,book,player,changes,stage,setStage,meet,rows,pending,start,busy,price,energy,week}}/>:<>
       <header><div><span className="pb-eyebrow">Sverigetouren · {shortDate(today)} {today.slice(0,4)}</span><h2>Tävlingskalender</h2></div>
         <div className="tour-totals"><b>{all.length} lopp</b><b>+{all.reduce((a,r)=>a+r.coins,0)} mynt</b></div>
       </header>

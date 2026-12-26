@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { initial,presets } from '../shared/legends-player.js'
+import { initial,presets,playerCategory } from '../shared/legends-player.js'
 import { beginTrial,competitionBook,finishTrial,recordsFor,trialEvents,trialKey,trialScore,withSwim } from '../shared/legends-trials.js'
 import { careerProgress } from '../src/legends-graphics/development.js'
 import { trialRace,trialReplayHeat } from '../src/legends-arena/trial.js'
@@ -20,11 +20,13 @@ test('all five avatars can compete in all 35 individual events in the appropriat
   assert.equal(trialEvents(25).length+trialEvents(50).length,35)
   for(const pool of [25,50])for(const e of trialEvents(pool)){
     assert.equal(e.relay,false)
-    const ref=start({...e,pool})
+    const baseline={}
     for(const preset of presets){
       const model={...initial,...preset,size:4,build:3,raceSuit:0,hair:9,beard:5,hands:0,arms:4,thighs:4,belly:4}
       const attempt=beginTrial({...e,pool},model,careerProgress(),{},'abc',0)
-      assert.deepEqual(attempt.base,ref.base)
+      const category=playerCategory(model)
+      baseline[category]??=beginTrial({...e,pool},{...initial,raceClass:category},careerProgress(),{},'abc',0).base
+      assert.deepEqual(attempt.base,baseline[category])
       const game=trialRace(attempt,{model,nickname:'Test'})
       assert.equal(game.me.avatar,preset.avatar)
       assert.equal(game.me.model.beard,5)

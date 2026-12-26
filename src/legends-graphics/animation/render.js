@@ -157,7 +157,7 @@ function paintPose(c,actor,pose,id,restTime) {
   if(leo)collar(c,texture,pose,kit,art.skin)
   c.save()
   c.globalCompositeOperation='source-atop'
-  if(model.avatar===4)c.globalAlpha=.22
+  if(model.avatar===4||([1,3].includes(model.avatar)&&model.suit<2&&!kit.clubTop))c.globalAlpha=.22
   c.fillStyle=dots
   c.fillRect(-120,-300,1260,1040)
   c.restore()
@@ -206,7 +206,7 @@ export function animationArtist(paint,model) {
   const profile=rigs[model.avatar]
   // Only these three collars sample the original full-body illustration.
   const needsChest=!kit.clubTop && ((model.avatar===1 && model.suit===2) ||
-    (model.avatar===3 && model.suit===3) || (model.avatar===4 && model.suit===0))
+    (model.avatar===3 && model.suit===3) || (model.avatar===4 && model.suit<2))
   const actor={model,kit,
     sleeves:kit.clubTop?{...model,suit:kit.clubTop==='tee'?2:3}:null,
     palette:materials(model),print:kit.clubTop?null:shirtPrint(kit),dots:screen()}

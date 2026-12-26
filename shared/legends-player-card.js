@@ -1,4 +1,3 @@
-import { raceClasses,classLabel } from './legends-special.js'
 import { favoriteStrokes,strokeName } from './legends-player.js'
 import { validCoinGrant } from './swim-legends.js'
 
@@ -12,7 +11,7 @@ export const skillValue=({trained,offset})=>Math.min(100,Math.max(0,trained+offs
 // even when the displayed value has reached the edge of the scale.
 export function reviewPlayerEdit(card,changes){
   const object=value=>value && typeof value==='object' && !Array.isArray(value)
-  if(!object(changes)||Object.keys(changes).some(k=>!['coins','energy','skills','favoriteStroke','raceClass'].includes(k)))return null
+  if(!object(changes)||Object.keys(changes).some(k=>!['coins','energy','skills','favoriteStroke'].includes(k)))return null
   const {coins,energy,skills}=changes
   if((coins!==0&&!validCoinGrant(coins))||(energy!==0&&!validEnergyGrant(energy))||!object(skills))return null
   const next={...card,coins:card.coins+coins,energy:card.energy+energy,skills:{...card.skills}}
@@ -22,13 +21,6 @@ export function reviewPlayerEdit(card,changes){
     if(card.favoriteStroke!==changes.favoriteStroke){
       next.favoriteStroke=changes.favoriteStroke
       edits.push({name:'Favoritsimsätt',before:strokeName(card.favoriteStroke)||'Ej valt',after:strokeName(next.favoriteStroke)})
-    }
-  }
-  if(Object.hasOwn(changes,'raceClass')){
-    if(typeof changes.raceClass!=='string'||!Object.hasOwn(raceClasses,changes.raceClass))return null
-    if(card.raceClass!==changes.raceClass){
-      next.raceClass=changes.raceClass
-      edits.push({name:'Tävlingsklass',before:classLabel(card.raceClass),after:classLabel(next.raceClass)})
     }
   }
   if(coins)edits.push({name:'Spelmynt',before:card.coins,after:next.coins})

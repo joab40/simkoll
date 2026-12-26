@@ -2,9 +2,10 @@ import React,{useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react'
 import { usePublished } from './legends-studio-context.js'
 import { strategies } from '../shared/legends-pacing.js'
 import { eventLabel, kmTime } from '../shared/legends-km-engine.js'
-import { strokeName, wearOutfit } from '../shared/legends-player.js'
+import { playerCategory, strokeName, wearOutfit } from '../shared/legends-player.js'
 import { defaultTour, planTour, setTourGoal, tourDay, tourView } from '../shared/legends-tour-season.js'
-import { confirmRace, settleRace } from '../shared/legends-competition.js'
+import { StageTrack } from './legends-stages.jsx'
+import { confirmRace, seniorLimit, settleRace } from '../shared/legends-competition.js'
 import { lookupRecord } from './legends-arena/records.js'
 import { meetById } from '../shared/legends-tour.js'
 import { recordClass,specialRules,strokes,trainStroke,trainingPrice } from '../shared/legends-special.js'
@@ -12,7 +13,7 @@ import { defaultEnergyRules } from '../shared/legends-energy.js'
 import { demoEnergy, demoLevels, demoTraining, storeDemoTraining, demoPoints, demoWeek } from './legends-demo.js'
 import { gameXp } from './legends-graphics/development.js'
 import { trainingView } from '../shared/legends-training.js'
-import { attachTrialTechniques, beginTrial, finishTrial, recordsFor, tapEffect, trialEvents, trialKey, withSwim } from '../shared/legends-trials.js'
+import { attachTrialTechniques, beginTrial, finishTrial, recordsFor, stageRecords, tapEffect, trialEvents, trialKey, withSwim } from '../shared/legends-trials.js'
 import { deferredPanel } from './deferred-panel.jsx'
 import { Illustration } from './legends-illustration.jsx'
 import Finish from './legends-finish.jsx'
@@ -135,6 +136,31 @@ function Trend({recent,best,row}){
 
 const sameTime=(a,b)=>a&&b&&a.id===b.id&&a.total===b.total&&a.date===b.date&&a.km===b.km&&
   a.reactions[0]===b.reactions[0]&&a.times.every((time,i)=>time===b.times[i])
+
+function ClassBests({book,code,progress,changes,model}){
+  const bests=stageRecords(book,code)
+  const {now,levels}=progress
+  const best=recordsFor(book,code).best
+  const sr=lookupRecord(code,playerCategory(model),'SR',changes)
+  const limit=seniorLimit(sr?.total,now.career.qualify)
+  const medals=Object.values(book.ledger||{}).flat().filter(row=>row.place<=3)
+  return <>
+    <div className="pb-between"><h3>Mina klassbästan</h3><span>Genom hela karriären</span></div>
+    <StageTrack now={now} levels={levels}>{id=>{
+      const row=bests[id]
+      const count=medals.filter(r=>r.stage===id).length
+      return <><strong>{kmTime(row?.total)}</strong>
+        <small>{row?row.date:'Ingen tid'}</small>
+        {row?.simulated&&<small>Simulerat</small>}
+        {count>0&&<small>★ {count} {count===1?'tourmedalj':'tourmedaljer'}</small>}</>
+    }}</StageTrack>
+    {now.stage==='junior'&&limit&&<div className="slc-qualification">
+      <b>{best?.total<=limit?'✓ Kvalad för seniorernas rekordjakt':'Seniorkval · '+kmTime(limit)}</b>
+      {' · '}Simma på {kmTime(limit)} eller snabbare så kan du utmana båda klubbrekorden på nästa tävlingsstart i grenen. Du behåller din juniorplats.
+    </div>}
+    {best&&!best.stage&&<small>Ditt tidigare PB gäller fortsatt. Klassbästan räknas från ditt första lopp med sparad klass.</small>}
+  </>
+}
 
 function Times({record,pool,inspect,picked,pick}){
   const {best,meet,test,recent}=record
@@ -285,7 +311,7 @@ export default function Trials({box,duelTarget,club,special,initial,initialMeet,
   const challenge=friends&&tab==='trial'
   const duel=useDuelOpponents(challenge&&!invitation&&!round&&!!book,save,player,event,pool)
   const rival=invitation?.person||duel.opponent
-  const [selection,select]=useState({code:key,...recordClass(player.model.raceClass)})
+  const [selection,select]=useState({code:key,...recordClass(playerCategory(player.model),progress.now?.stage)})
   const rules=specialRules(usePublished('special')?.value)
   const energyRules=usePublished('energy')?.value||defaultEnergyRules
   const [paid,setPaid]=useState(false)
@@ -421,7 +447,7 @@ export default function Trials({box,duelTarget,club,special,initial,initialMeet,
       {round?.opponent&&invite(round.opponent,!!round.active.challengeId)}
     </Score>}
     {initial==='tour'&&<div hidden={!!round||tab!=='tour'}>
-      {book&&tour?<Tour {...{cabinet,energy,panel,person,book,player,initialMeet}} tour={save?tour:{...tour,today:demoDay||tourDay()}}
+      {book&&tour?<Tour career={progress.now} changes={changes} {...{cabinet,energy,panel,person,book,player,initialMeet}} tour={save?tour:{...tour,today:demoDay||tourDay()}}
         request={ask} start={startMeet} busy={busy||!!error} test={(meet,item)=>{
           changePool(meet.pool);chooseEvent(item);go('trial')
         }}/>:!error&&<p role="status">Hämtar tävlingar…</p>}
@@ -464,7 +490,8 @@ export default function Trials({box,duelTarget,club,special,initial,initialMeet,
           <button type="button" aria-pressed={friends} disabled={busy} onClick={()=>setFriends(true)}>Simmarkompis</button>
           <button type="button" disabled={busy} onClick={()=>{select({...selection,code:key});go('book')}}>Rekord ↗</button>
         </div>}
-        {tab==='records'?<Times key={key} {...{record,pool,pick,picked,inspect}}/>:challenge?
+        {tab==='records'?<>{progress.now&&<ClassBests {...{book,progress,changes,model}} code={key}/>}
+          <Times key={key} {...{record,pool,pick,picked,inspect}}/></>:challenge?
           <><DuelPicker {...{duel,person,busy,club}} best={record.best} demo={!save}/>
           {rival&&invite(rival)}
           {rival&&!rival.total&&!record.best&&<button type="button" onClick={()=>setFriends(false)}>Sätt din första tid →</button>}</>:<div className="pb-start">

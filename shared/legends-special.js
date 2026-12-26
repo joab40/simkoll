@@ -1,11 +1,12 @@
 import { recordGainz } from './legends-history.js'
 
-export const raceClasses={
-  'Dam-junior':'Damer · Junior','Herr-junior':'Herrar · Junior',
-  'Dam-senior':'Damer · Senior','Herr-senior':'Herrar · Senior',
-}
-export const classLabel=id=>raceClasses[id]||'Öppen klass'
-export const recordClass=id=>({category:id?.split('-')[0]||'Dam',level:id?.endsWith('junior')?'KJR':id?'KR':'SR'})
+export const raceClasses={Dam:'Tjejer',Herr:'Killar'}
+// Historical profiles, heats and tour results may still include the age band.
+export const raceCategory=id=>typeof id==='string'?/^(Dam|Herr)(?:-junior|-senior)?$/.exec(id)?.[1]:undefined
+export const classLabel=id=>raceClasses[raceCategory(id)]||'Öppen klass'
+export const figureLabel=id=>({Dam:'Tjej',Herr:'Kille'})[raceCategory(id)]??'Öppen'
+// Older active races keep the reference line that applied when they started.
+export const recordClass=(id,stage)=>({category:raceCategory(id)||'Dam',level:(stage?stage!=='senior':id?.endsWith('-junior'))?'KJR':id?'KR':'SR'})
 export const strokes=['freestyle','breaststroke','backstroke','butterfly']
 export const specialties={
   start:{label:'Start',mode:'launch',energy:5},

@@ -1,3 +1,4 @@
+import { swimTrunk } from './swim-trunk.js'
 import { collarGoggles } from '../../../shared/legends-outfit.js'
 import { drawNeckGoggles } from '../team/goggles.js'
 import { clubLegs, clubTorso } from './club-wear.js'
@@ -26,6 +27,10 @@ export function legLayer(sheet,build,model,skin,kit) {
   const c=layer.getContext('2d')
   c.save()
   c.clip(new Path2D(cut))
+  if(model.avatar===1&&model.suit<2&&!kit.clubTop){
+    // Leo's original T-shirt hem projects past the trunks on the left.
+    c.clip(new Path2D('M371 681 H654 L688 779 H1024 V1540 H0 V783 H309 Q337 712 371 681Z'))
+  }
   c.drawImage(sheet,0,0)
   c.restore()
   c.globalCompositeOperation='source-atop'
@@ -135,23 +140,14 @@ export function trunk(c,sheet,pose,art,kit,print){
   // Expose the waistband when a swimmer removes a shirt or a jacket.
   if((model.avatar===1 || model.avatar===3) && model.suit!==3){
     const y=model.avatar===3?741:716
-    fill(c,`M${381+pose.offset.x} 627H${608+pose.offset.x}L639 ${y}Q487 ${y+15} 357 ${y}Z`,kit.shorts,5)
+    const band=`M382 629H609L${model.avatar===3?632:625} ${y}Q492 ${y+15} ${model.avatar===3?362:367} ${y}Z`
+    fill(c,band,kit.shorts,5)
+    fill(c,band,gradient(c,362,y,632,y,'#01061877','#ffffff10','#04112f22','#02062688'))
   }
-  if((model.avatar===4 && model.suit===0)||(model.avatar===3 && model.suit===3)){
+  if((model.avatar===4 && model.suit<2)||(model.avatar===3 && model.suit===3)){
     centre(c,sheet,pose,art,kit)
-  }else if(model.suit===0 && wearsJammers(model)){
-    const waist=model.avatar===3?739:712
-    const chest=`M${x-123} ${y-38}Q${x-56} ${y-67} ${x} ${y-43}Q${x+84} ${y-64} ${x+122} ${y-31}
-      Q${x+140} ${y+60} ${x+96} ${y+165}L625 ${waist-30}Q500 ${waist-7} 369 ${waist-29}L${x-108} ${y+156}Z`
-    fill(c,chest,gradient(c,x-128,y,x+114,y+22,skin.shadow,skin.mid,skin.light,skin.mid,skin.shadow))
-    line(c,`M${x-122} ${y+87}Q${x-104} ${y+197} 369 ${waist-29}M${x+125} ${y+75}Q${x+91} ${y+195} 625 ${waist-30}`,ink,5)
-    c.save()
-    c.translate(x,y)
-    fill(c,'M-119 60Q-64 92 -8 75Q42 95 118 63L104 99L46 110L20 99L-1 110L-36 93L-100 127Z',skin.shadow+'66')
-    fill(c,'M-110 110L-46 141L-87 134L-39 212L-86 178ZM104 120L70 155L80 146L47 216L93 173ZM-31 94L-13 144L-25 168L-6 202L-18 159L1 142Z',skin.shadow+'88')
-    line(c,'M-112 52Q-58 103 -8 75M5 74Q68 105 109 57M-92 -18L-21 -10M22 -13L81 -25M-11 236L-4 237',skin.deep+'a6',5)
-    c.restore()
-    line(c,`M369 ${waist-29}Q500 ${waist-7} 625 ${waist-30}`,ink,6)
+  }else if(model.suit<2 && wearsJammers(model)){
+    swimTrunk(c,pose,art)
   }else if(model.suit===3){
     jacket(c,pose,art,kit,print)
   }else if(model.suit===2){

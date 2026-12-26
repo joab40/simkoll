@@ -252,7 +252,7 @@ export default function MyProgress({player,progress,back,train,demo,goals}){
           <Compare {...{player,show,now,previous,period,toggle}}/>
           <Skills {...{now,previous,period}}/>
         </div>
-        <CareerPath now={now} train={train}/>
+        <CareerPath now={now} levels={levels} train={train}/>
         <Training {...{now,previous,period,areas:data.areas,train}}/>
         <details className="lp-info">
           <summary>Så fungerar min utveckling</summary>
@@ -260,8 +260,8 @@ export default function MyProgress({player,progress,back,train,demo,goals}){
           <p>Dina aktiva mål väger lika och ger tillsammans högst 100 energi per vecka. Simpass utan känt fokus utvecklar sprint, distans och teknik lika mycket. Under en vilovecka kan du fortfarande få dagsenergi och veckobonusar.</p>
           <p>Jämförelsen använder din nuvarande avatar och utrustning. Vi räknar från måndagen i den valda veckan. En period blir valbar när det finns historik. Äldre Gainz utan datum ingår i totalsumman.</p>
           <p>En pil ↗ visar att du närmar dig nästa poäng. Öppna Gainz från spelet för att se vilka övningar du gjort. Upphopp ger till exempel explosivitet medan bålbalans förbättrar vattenläget.</p>
-          <p>Utseendet är en speleffekt. Du kan stänga av den på den här enheten och behålla all utveckling. Byter du grundfigur följer din karriär med.</p>
-          <p>Träningsprofilen följer vad du övar på. Valet i Avatarstudion beskriver vad du gillar. Alla tävlingsklasser har samma förutsättningar.</p>
+          <p>Utseendet är en speleffekt. Du kan stänga av den på den här enheten och behålla all utveckling.</p>
+          <p>Träningsprofilen följer vad du övar på. Valet i Avatarstudion beskriver vad du gillar. Tjejer och killar får lika mycket XP och Gainz. Grundtiden beror på klass, gren och bassäng.</p>
         </details>
       </>}
     </div>

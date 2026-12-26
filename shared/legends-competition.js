@@ -49,7 +49,7 @@ export function raceWeek(ledger,today,config){
 // A player who already crossed a line cannot collect it again on a new PB.
 export function raceLines(active,lookup,changes){
   if(!active.raceClass)return {}
-  const {category,level}=recordClass(active.raceClass)
+  const {category,level}=recordClass(active.raceClass,active.stage)
   const lines={}
   for(const id of ['VR','SR',level]){
     const record=lookup(active.key,category,id,changes)
@@ -57,12 +57,20 @@ export function raceLines(active,lookup,changes){
   }
   return lines
 }
+export function seniorLimit(sr,qualify){
+  return sr&&Math.round(sr*qualify/100)
+}
 export function confirmRace(active,expected,energy,lookup,changes){
   const terms=active.tour.terms
   const cost=terms.limited?0:terms.fee.energy
   if(expected!==cost)throw Object.assign(new Error('Startavgiften har ändrats. Hämta kalendern igen.'),{status:409})
   if(cost&&!(energy>=cost))throw Object.assign(new Error('Kontrollera ditt energisaldo eller provsimma gratis.'),{status:409})
   terms.lines=raceLines(active,lookup,changes)
+  if(active.stage==='junior'&&active.ghost?.total<=seniorLimit(terms.lines.SR,active.tour.qualify)){
+    terms.seniorStart=true
+    const senior=lookup(active.key,recordClass(active.raceClass).category,'KR',changes)
+    if(senior)terms.lines.KR=senior.total
+  }
 }
 const rewardFor=id=>id==='VR'?'world':id==='SR'?'national':'club'
 export function competitionAward(placed,terms,previous,participated,available=Infinity){

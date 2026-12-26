@@ -12,7 +12,7 @@ import { avatarCard, legendsTraining, trainingContext } from './legends-training
 import { legendsTrials } from './legends-trials.js'
 import { challenges } from './legends-challenges.js'
 import { supabaseRequest } from './supabase.js'
-import { nicknameForPlayer, validPlayerModel } from '../shared/legends-player.js'
+import { avatarCategory, nicknameForPlayer, playerCategory, validPlayerModel } from '../shared/legends-player.js'
 import { product } from '../shared/legends-shop.js'
 import { wearable } from '../shared/legends-outfit.js'
 
@@ -135,7 +135,7 @@ async function practiceResults(path, {action, attempt, avatarRevision, gym},prof
         result:state.specialReceipt?.id===attempt.id?state.specialReceipt:{skipped:true}}
     }
     const now=Date.now()
-    const athlete=ctx&&{model:row.model,progress:careerProgress(ctx.development.now)}
+    const athlete=ctx&&{model:row.model,progress:careerProgress(ctx.development.now,{levels})}
     const practice=recordSprint(state,attempt,row.model.favoriteStroke,now,athlete)
     const training=paid?sprintTraining(ctx.wallet,attempt,now):null
     let next={...(training?.next||state),practice}
@@ -187,19 +187,28 @@ export async function legendsPlayer(request, profileId, trainingGroup,studio,inv
   const changes = { nickname: name, model, revision: revision + 1, updated_at }
   const locked='Du har inte låst upp den här målbelöningen ännu.'
   if (!revision && !canWearGoals(model)) fail(locked)
-  if (!revision) return rows('select=' + fields, 'POST', { ...changes, profile_id: profileId, training_state:{gameId:randomUUID()} })
+  const category=avatarCategory(model.avatar)
+  const classMismatch=playerCategory(model)!==category
+  if (!revision) {
+    if(classMismatch)fail('Tävlingsklassen måste passa grundfiguren.')
+    changes.model={...model,raceClass:category}
+    return rows('select=' + fields, 'POST', { ...changes, profile_id: profileId, training_state:{gameId:randomUUID()} })
+  }
   // Compare under the same game and revision guard as the write. Older
   // clients may omit the field, but must never erase a saved specialty.
   const guarded = mine + '&revision=eq.' + revision
   const { player } = await rows(guarded)
   if (!player || player.revision !== revision) fail(conflict, 409)
+  if (model.avatar !== player.model.avatar) fail('Grundfiguren är låst sedan du skapade din simmare.', 409)
   if (!canWearGoals(model,player.goalCount)) fail(locked)
   const stroke = player.model.favoriteStroke
   if (stroke && model.favoriteStroke && model.favoriteStroke !== stroke) {
     fail('Bara en behörig tränare kan ändra ditt favoritsimsätt.', 403)
   }
   const raceClass=player.model.raceClass
-  if(raceClass&&model.raceClass&&model.raceClass!==raceClass)fail('Bara en behörig tränare kan ändra din tävlingsklass.',403)
-  changes.model={...model,...(stroke&&{favoriteStroke:stroke}),...(raceClass&&{raceClass})}
+  // Existing classes, including older combinations, keep their history.
+  if(!raceClass&&classMismatch)fail('Tävlingsklassen måste passa grundfiguren.')
+  if(raceClass&&model.raceClass&&model.raceClass!==raceClass)fail('Tävlingsklassen är låst.',403)
+  changes.model={...model,...(stroke&&{favoriteStroke:stroke}),raceClass:raceClass||category}
   return rows(guarded, 'PATCH', changes)
 }

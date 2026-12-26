@@ -369,10 +369,15 @@ test('club records use the official start date across eligible groups, without o
   rows[0].ledger['v27-013'][0].raceClass='Dam-junior'
   rows[1].ledger['v27-013'][0].raceClass='Herr-senior'
   const grouped=await legendsClub({...options,profile:{id:ids[0]},filter:'',body:{action:'club-records'}})
-  assert.equal(grouped.classRecords['Dam-junior'][0].total,3010)
-  assert.equal(grouped.classRecords['Herr-senior'][0].total,3000)
-  assert.equal(grouped.classRecords['Herr-senior'][0].holders[0].nickname,'Simmare i en annan grupp')
+  assert.equal(grouped.classRecords.Dam[0].total,3010)
+  assert.equal(grouped.classRecords.Herr[0].total,3000)
+  assert.equal(grouped.classRecords.Herr[0].holders[0].nickname,'Simmare i en annan grupp')
   assert.deepEqual(grouped.records,guest.records)
+  rows[1].ledger['v27-013'][0].raceClass='Dam-senior'
+  const merged=await legendsClub({...options,profile:{id:ids[0]},filter:'',body:{action:'club-records'}})
+  assert.deepEqual(Object.keys(merged.classRecords),['Dam'])
+  assert.deepEqual(merged.classRecords.Dam,guest.records)
+  rows[1].ledger['v27-013'][0].raceClass='Herr-senior'
   const body={action:'club-records',arena:{key:'25-50-freestyle',before:'2027-01-24',coach:true}}
   const personal=await legendsClub({...options,profile:{id:ids[0]},filter:'',body})
   assert.deepEqual(personal,{bests:{[key(0)]:2790},club:3000,recordsFrom:'2027-01-01'})

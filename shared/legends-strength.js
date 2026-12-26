@@ -1,4 +1,5 @@
 import { defaultGym, gymProgress } from './legends-gym.js'
+import { raceCategory } from './legends-special.js'
 
 // Fictional avatar milestones. A point is one hundredth of a full,
 // accurate first set of the day. Neither XP nor body shape sets a load.
@@ -18,7 +19,7 @@ const profiles={
     deadlift:[20,45,65,90,115,140,160,200],pullup:[0,2.5,5,10,15,22.5,32.5,50],
   },
 }
-export const strengthClass=raceClass=>/^Dam-(junior|senior)$/.test(raceClass)?'Dam':/^Herr-(junior|senior)$/.test(raceClass)?'Herr':'Öppen'
+export const strengthClass=raceClass=>raceCategory(raceClass)??'Öppen'
 export const gymDay=now=>new Date(now).toLocaleDateString('sv-SE',{timeZone:'Europe/Stockholm'})
 export function strengthLoads(mode,profile,config=defaultGym){
   const anchors=(profiles[profile]||profiles.Öppen)[mode]

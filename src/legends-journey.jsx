@@ -1,3 +1,4 @@
+import { StageTrack } from './legends-stages.jsx'
 import React,{useState} from 'react'
 import { xpForLevel } from '../shared/legends-levels.js'
 import { gameXp } from './legends-graphics/development.js'
@@ -68,10 +69,13 @@ export function Journey({player,progress,go,trainingRules,Icon}){
   </section>
 }
 
-export function CareerPath({now,train}){
+export function CareerPath({now,levels,train}){
   const {label,focus}=now.profile
   return <section className="journey-path">
     <div className="lp-heading"><h3>Min simmarkarriär</h3><span>Träningsprofil · <b>{label}</b></span></div>
+    <StageTrack now={now} levels={levels}/>
+    <p>Varje klass har egna personbästan i Mina PB och en ny lagjacka i Avatarstudion. Ditt bästa lopp genom hela karriären följer med.</p>
+    <div className="lp-heading"><h3>Mina titlar</h3></div>
     <ol>{stages.map(([level,title],i)=>{
       const active=now.level>=level&&(!stages[i+1]||now.level<stages[i+1][0])
       return <li key={level} data-done={level<=now.level} aria-current={active?'step':undefined}>

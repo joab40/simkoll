@@ -1,7 +1,7 @@
 import React,{useEffect,useRef,useState} from 'react'
-import { options,strokeName } from '../shared/legends-player.js'
+import { options,playerCategory,strokeName } from '../shared/legends-player.js'
 import { classLabel } from '../shared/legends-special.js'
-import { levelAt } from '../shared/legends-levels.js'
+import { levelAt,careerStage,stageNames } from '../shared/legends-levels.js'
 import { careerProgress } from './legends-graphics/development.js'
 import { useComparisonClock,useComparisonFigure } from './legends-comparison.js'
 import './legends-avatar-card.css'
@@ -49,7 +49,7 @@ export default function AvatarCard({card,profileId,active,children}){
   return <article className="sl-avatar-card" aria-label="Min simmare" data-resting={rest}>
     {active?<Swimmer card={card} profileId={profileId}/>:<div/>}
     <div className="sl-profile-id">
-      <small>{options.style[model.style]} · {classLabel(model.raceClass)}</small>
+      <small>{options.style[model.style]} · {classLabel(playerCategory(model))} · {stageNames[careerStage(level,card.levels)]}</small>
       <h3>{nickname}</h3>
       <div className="sl-profile-favorite">
         {model.favoriteStroke&&<strong><span aria-hidden="true">★ </span>{strokeName(model.favoriteStroke)}</strong>}

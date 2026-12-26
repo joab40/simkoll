@@ -115,7 +115,7 @@ export function paintArm(c,arm,pose,kit,art,frontOnly=false) {
 
   if(!frontOnly)humerus(()=>{
     if(jacket)return jacketSleeve(c,upper,kit,false)
-    if(david)return davidBicep(c,upper,arm,tones)
+    if(david || (model.suit<2 && [1,3].includes(model.avatar)))return davidBicep(c,upper,arm,tones)
     fill(c,upper,gradient(c,-53,93,55,59,shadow,mid,mid,light))
     c.save()
     c.clip(upper)
@@ -139,7 +139,7 @@ export function paintArm(c,arm,pose,kit,art,frontOnly=false) {
   palm(()=>paintHand(c,arm,true,tones,outline))
   forearm(()=>{
     if(jacket)return jacketSleeve(c,lower,kit,true)
-    if(david)return davidLower(c,lower,arm,tones)
+    if(david || (model.suit<2 && [1,3].includes(model.avatar)))return davidLower(c,lower,arm,tones)
     fill(c,lower,gradient(c,-40,32,40,34,shadow,mid,mid,light))
     fill(c,'M30 2Q43 36 14 95L28 55L20 57Q31 34 30 2M-34 5Q-39 52 -21 85L-28 44Z',deep+'55')
     line(c,'M32 13Q36 24 32 41M31 49L29 54',rim,4)

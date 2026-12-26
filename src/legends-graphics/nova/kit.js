@@ -60,12 +60,12 @@ export function top(art,pose){
   const {ctx,model,fill,gradient,cloth,jacket,line,at,mesh,skin}=art
   const [ink,shade,mid,rim]=cloth
   const jacketOn=model.suit===3
-  const torso=model.suit===0?
+  const torso=model.suit<2?
     'M-17 108Q-9 123 12 108L38 115Q51 132 46 153L38 189L41 221Q-3 228 -45 219Q-37 195 -46 158Q-52 131 -42 116Z':
     jacketOn?
       'M-21 102L13 101Q32 109 40 123Q41 134 34 174L39 214L41 224L38 232L39 246Q-2 251 -44 246L-45 235L-48 230Q-44 192 -46 167Q-53 132 -45 115Z':
       'M-17 103Q-9 119 14 103Q48 109 45 131L42 157Q41 171 38 181L34 211L37 229L36 237L39 253Q-3 256 -45 251L-43 238L-46 233Q-39 202 -45 183Q-56 157 -51 134Q-52 115 -36 110Z'
-  if(model.suit===0){
+  if(model.suit<2){
     if(model.avatar===4){
       fill(torso,gradient(-44,145,45,158,[skin.deep,skin.mid,skin.tone,skin.mid,skin.shadow]),2.3)
       fill('M-42 145Q-37 159 -12 157L7 151Q20 158 41 147L37 166L26 176L20 194L3 209L15 187L19 170L10 158L1 163L-16 160L-21 182L-15 198L-35 178Z',skin.deep+'88')

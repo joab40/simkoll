@@ -118,7 +118,7 @@ export function paintSuit(art,pose){
       fill('M-14 74L8 78L9 97L4 101L-9 94L-13 98Z',skin.shade)
       fill('M-12 94L-4 103L1 114L-6 109Z',skin.shadow)
       line('M-19 108L-10 111M8 111L14 108',skin.light,1.6)
-      if(model.suit>=2 || (model.suit===0&&wearsJammers(model)))return top(art,pose)
+      if(model.suit>=2 || wearsJammers(model))return top(art,pose)
       // Blend the armpit into the rising arm without a seam across the joint.
       fill('M-45 109L-26 109L-17 127L-26 153L-39 165L-45 134Z',
         gradient(-38,109,-36,143,[skin.shadow+'00',skin.deep]))

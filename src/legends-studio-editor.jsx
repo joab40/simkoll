@@ -51,7 +51,7 @@ export function useStudioEditor(kind,original){
   async function sync(action){
     if(action==='studio-publish'&&!window.confirm(kind==='gym'?
       'Publicera gymregler för hela klubben? Befintliga PB och Gainz sparas. Pågående omgångar behåller sina regler.':kind==='levels'?
-      'Publicera nivåerna för hela klubben? Sparad XP behålls. Nivån kan ändras och varje nivå ger bara bonus en gång.':kind==='special'?
+      'Publicera nivåer, klasser och fart för hela klubben? Sparad XP och tidigare lopp behålls. Varje nivå ger bonus en gång.':kind==='special'?
       'Publicera energi och Gainz för hela klubben? Påbörjade pass behåller sitt pris.':kind==='records'?
       'Publicera rekordlistan för klubben? Kontrollera rekordhållare och tider. Simmarna får den nya versionen när de öppnar spelet igen.':kind==='energy'?
       'Publicera energibonusarna för klubben? Redan utdelad energi behålls.':kind==='goals'?

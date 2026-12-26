@@ -130,8 +130,10 @@ const entries=[
 const examples=entries.map(p=>{
   const model={...initial,...presets[p.avatar],raceSuit:1,favoriteStroke:'freestyle',
     cap:[3,13,12,4,14][p.avatar],goggles:[1,2,3,5,4][p.avatar],position:1}
-  const timing=swimRace(event,25,[{...p,model}],()=>.5)
-  return swimmer({...p,...timing,model,name:options.avatar[p.avatar]},25,8,['freestyle','freestyle'])
+  // Technique demonstrations compare the same kick phases on a fixed clock.
+  const skills={...p.skills,gap:0}
+  const timing=swimRace(event,25,[{...p,skills,model}],()=>.5)
+  return swimmer({...p,skills,...timing,model,name:options.avatar[p.avatar]},25,8,['freestyle','freestyle'])
 })
 export const duel=raceField(examples.slice(0,2),event,25,8,'Final')
 export const studio=raceField([...examples].sort((a,b)=>a.lane-b.lane),event,25,8,'Final')

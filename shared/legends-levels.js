@@ -1,6 +1,14 @@
 // The first six thresholds are lifetime XP. After that the same interval
 // repeats indefinitely. Area and stroke levels still use their own Gainz.
+export const defaultCareer={junior:11,senior:76,gap:100,qualify:105}
+export const stageNames={youth:'Ungdom',junior:'Junior',senior:'Senior'}
+export const careerRules=levels=>levels?.career??defaultCareer
+export function careerStage(level,levels){
+  const {junior,senior}=careerRules(levels)
+  return level>=senior?'senior':level>=junior?'junior':'youth'
+}
 export const defaultLevels={
+  career:defaultCareer,
   steps:[
     {xp:20,coins:15,energy:5},
     {xp:60,coins:25,energy:5},
@@ -14,8 +22,15 @@ export const defaultLevels={
 
 export function levelsError(value){
   const valid=(n,min,max)=>Number.isInteger(n)&&n>=min&&n<=max
-  if(!Array.isArray(value?.steps)||value.steps.length!==6||Object.keys(value).length!==2)
+  if(!Array.isArray(value?.steps)||value.steps.length!==6||Object.keys(value).some(k=>!['steps','repeat','career'].includes(k)))
     return 'Ange sex startnivåer och ett steg för följande nivåer.'
+  if('career' in value){
+    const c=value.career
+    if(!c||Object.keys(c).length!==4||!valid(c.junior,2,75)||!valid(c.senior,c.junior+1,150))
+      return 'Junior börjar på nivå 2–75. Senior ska börja senare, senast på nivå 150.'
+    if(!valid(c.gap,0,125)||!valid(c.qualify,100,120))
+      return 'Välj 0–125 % av tidsskillnaden och en kvalgräns på 100–120 % av svenskt rekord.'
+  }
   for(const [i,row] of [...value.steps,value.repeat].entries()){
     if(!row||Object.keys(row).length!==3||!valid(row.coins,0,100)||!valid(row.energy,0,25))
       return 'Välj 0–100 mynt och 0–25 energi i heltal för varje nivå.'

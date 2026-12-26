@@ -1,3 +1,4 @@
+import { careerRules,stageNames } from '../shared/legends-levels.js'
 import React, { useState } from 'react'
 import { goalGear,wearGoalGear } from '../shared/legends-goal-rewards.js'
 import { goalCap,goalLens,capPrints, clubCap, clubTops, clubBottoms, options, outfitSlots, saveOutfit, wearOutfit } from '../shared/legends-player.js'
@@ -108,10 +109,15 @@ function TeamTop({jacket,kit:{shirt,trim}}){
   </svg>
 }
 
-function ClubWear({model,apply}){
+const jackets={
+  youth:{shirt:'#12517c',trim:'#4df3d7',pattern:'wave'},
+  junior:{shirt:'#162758',trim:'#62dcff',pattern:'prism'},
+  senior:{shirt:'#172038',trim:'#ffd354',pattern:'bolt'},
+}
+function ClubWear({model,apply,careerLevel,levels}){
   const kit=kitFor(model)
   const top=deckTop(model)
-  const jammers=wearsJammers(model) && model.suit!==1
+  const jammers=wearsJammers(model)
   const swim=top==='swim'&&!kit.clubBottom
   const tops={swim:'Utan tröja',shirt:'T-shirt',jacket:'Lagjacka',...clubTops,tee:'Klubbtröja'}
   const bottoms={swim:jammers?'Badbyxor':'Baddräkt',...clubBottoms}
@@ -134,6 +140,20 @@ function ClubWear({model,apply}){
           </button>)}
       </div>
     </div>
+    {careerLevel&&<div className="leo-field" role="group" aria-label="Mina lagjackor">
+      <h4>Karriärens lagjackor</h4>
+      <div className="kit-clothes">
+        {Object.entries(jackets).map(([id,style])=>{
+          const level=careerRules(levels)[id]||1
+          const unlocked=careerLevel>=level
+          return <button type="button" key={id} disabled={!unlocked}
+            aria-pressed={top==='jacket'&&Object.keys(style).every(key=>style[key]===kit[key])}
+            onClick={()=>apply(customize(wearTop(model,'jacket'),style))}>
+            <TeamTop jacket kit={style}/>{stageNames[id]}{!unlocked&&<small>Nivå {level}</small>}
+          </button>
+        })}
+      </div>
+    </div>}
     <div className="leo-field" role="group" aria-label="Underdel">
       <h4>Underdel <small>{bottoms[bottom]}</small></h4>
       <div className="kit-clothes">
@@ -246,7 +266,7 @@ function Collection({model,update,collection,goalCount}){
   </>
 }
 
-export function DesignPanel({model,update:apply,collection,goalCount,onView,shopLink,tools}) {
+export function DesignPanel({levels,careerLevel,model,update:apply,collection,goalCount,onView,shopLink,tools}) {
   const [tab,setTab]=useState(shopLink?'club':0)
   const tabs=[shopLink?'Badkläder':'Färger','Simprylar','Tillbehör','Stilar',...(collection?['Mina köp']:[])]
   const Panel=groups[tab]?.[2]
@@ -258,7 +278,7 @@ export function DesignPanel({model,update:apply,collection,goalCount,onView,shop
         onClick={()=>{setTab(i);onView?.(i===1?'face':'stage')}}>{label}</button>)}
     </div>
     <div className="leo-items">
-      {tab==='club' && <ClubWear model={model} apply={apply}/>}
+      {tab==='club' && <ClubWear {...{levels,careerLevel,model,apply}}/>}
       {tab===0 && !shopLink && (model.design?.clubTop||model.design?.clubBottom) &&
         <small>Färgerna gäller simdräkten under klubbkläderna.</small>}
       {tab===0 && shopLink ? <StarterKits model={model} update={apply} swimOnly/> : Panel && <Panel model={model} kit={kitFor(model)} avatar={model.avatar} suit={model.suit} change={patch=>apply(customize(model,patch))}/>}

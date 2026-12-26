@@ -18,10 +18,10 @@ const settings={title:'KM',venue:'Himlabadet',meet_date:'2026-12-23',pool:25,lan
 const configure=(overrides={},publish=true)=>kmSettings({...settings,...overrides},['junior'],people,publish)
 const normal=()=>.5
 
-test('Swapping the five base illustrations preserves reaction, splits and finish under identical conditions',()=>{
+test('Swapping the five base illustrations within a fixed class preserves reaction, splits and finish',()=>{
   const swimmer={...people[0],skills:{power:63,start:51,technique:34,turn:40}}
   for(const pool of [25,50])for(const e of eventChoices(pool).filter(event=>!event.relay)){
-    const race=preset=>swimRace(e,pool,[{...swimmer,model:{...initial,...preset,favoriteStroke:'freestyle'}}],normal)
+    const race=preset=>swimRace(e,pool,[{...swimmer,model:{...initial,...preset,raceClass:'Dam',favoriteStroke:'freestyle'}}],normal)
     const baseline=race(presets[0])
     for(const preset of presets.slice(1))assert.deepEqual(race(preset),baseline)
   }

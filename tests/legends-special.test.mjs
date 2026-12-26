@@ -17,6 +17,8 @@ const progress=careerProgress(demoDevelopment().now)
 const event={stroke:'backstroke',distance:50,pool:25,relay:false}
 
 test('Lia at 31.80 over 50 backstroke has a maximal 25 near 15.00, including one favorite bonus',()=>{
+  const data=demoDevelopment().now
+  const progress=careerProgress({...data,played:{...data.played,launch:1420,fifteen:1420,jump:1420,glide:1420,turn:1420}})
   const trial=beginTrial(event,lia,progress,{},'test',0)
   assert.equal(trialScore(trial,[330,225]).total,3180)
   const best=sprint25(.5,'backstroke',lia,progress)
@@ -58,8 +60,8 @@ test('old 25 clocks and new sprint results have independent bests, histories and
   }
 })
 
-test('classes distinguish equal performances without adjusting speed, mixed relays have a separate label',()=>{
-  const swimmers=Object.keys(raceClasses).map((raceClass,id)=>({id,model:{...lia,raceClass}}))
+test('legacy and current classes share event-specific differences, mixed relays have a separate label',()=>{
+  const swimmers=['Dam-junior','Herr-senior','Dam','Herr'].map((raceClass,id)=>({id,model:{...lia,avatar:id,raceClass}}))
   assert.ok(swimmers.every(p=>validPlayerModel(p.model)))
   assert.ok(!validPlayerModel({...lia,raceClass:'unknown'}))
   const ids=swimmers.map(p=>p.id)
@@ -67,10 +69,15 @@ test('classes distinguish equal performances without adjusting speed, mixed rela
     heats:[{event:0,round:'direct',entries:(relay?[0]:ids).map(id=>({id}))}]},swimmers,()=>.5)
   const result=run(false)
   const rows=result.heats[0].entries
-  assert.equal(new Set(rows.map(r=>r.total)).size,1)
-  assert.deepEqual(rows.map(r=>r.raceClass),Object.keys(raceClasses))
-  assert.equal(result.records['25-50-backstroke'][0].raceClass,'Dam-junior')
+  assert.equal(rows[0].total-rows[1].total,301)
+  assert.equal(rows[0].total,rows[2].total)
+  assert.equal(rows[1].total,rows[3].total)
+  assert.deepEqual(rows.map(r=>r.raceClass),[...Object.keys(raceClasses),...Object.keys(raceClasses)])
+  assert.equal(result.records['25-50-backstroke'][0].raceClass,'Dam')
   assert.equal(run(true).heats[0].entries[0].raceClass,'mixed')
+  swimmers[1].model.raceClass='Dam-senior'
+  swimmers[3].model.raceClass='Dam'
+  assert.equal(run(true).heats[0].entries[0].raceClass,'Dam')
 })
 
 const context={state:{reserve:{swim:3},week:'test'},week:demoWeek,points:123,revision:0}

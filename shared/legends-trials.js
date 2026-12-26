@@ -1,3 +1,5 @@
+import { defaultCareer,careerStage } from './legends-levels.js'
+import { playerCategory } from './legends-player.js'
 import { competitionAward } from './legends-competition.js'
 import { eventChoices, eventCode, trialPace } from './legends-km-engine.js'
 import { logSwim, raceId, startTerms, tourLog } from './legends-tour-season.js'
@@ -14,23 +16,39 @@ function check(ok,message,status=400){
   if(!ok)throw Object.assign(new Error(message),{status})
 }
 
+// Stage bests are lightweight milestones. Keep the full replay for the
+// all-time best and recent races only. Never infer a stage for an old time.
+function mergeStages(left={},right={}){
+  const stages={...left}
+  for(const [stage,row] of Object.entries(right)){
+    if(!stages[stage]||row.total<stages[stage].total)stages[stage]=row
+  }
+  return stages
+}
+export function stageRecords(book,key){
+  return mergeStages(book.tests?.[key]?.stages,book.km?.[key]?.stages)
+}
+
 // Keep the PB even when it falls out of the recent list. Times are integer
 // hundredths, with one entry per length, including the start in length one.
 export function withSwim(book,key,row){
   const old=book[key]
   const best=!old||row.total<old.best.total?row:old.best
   const recent=[row,...(old?.recent||[])].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,limit)
-  return {...book,[key]:{best,recent}}
+  const stages=row.stage?mergeStages(old?.stages,{[row.stage]:{total:row.total,date:row.date,
+    ...(row.km&&{km:true}),...(row.simulated&&{simulated:true})}}):old?.stages
+  return {...book,[key]:{best,recent,...(stages&&{stages})}}
 }
 
 // The tour is private to the career and never written to the club's KM.
 export function combinedMeets(km,tourBook){
   let combined=km
-  for(const [key,{best,recent}] of Object.entries(tourBook||{})){
-    if(!combined[key])combined={...combined,[key]:{best,recent}}
+  for(const [key,{best,recent,stages}] of Object.entries(tourBook||{})){
+    if(!combined[key])combined={...combined,[key]:tourBook[key]}
     else{
       if(!recent.some(r=>r.id===best.id))combined=withSwim(combined,key,best)
       for(const row of [...recent].reverse())combined=withSwim(combined,key,row)
+      if(stages)combined[key].stages=mergeStages(combined[key].stages,stages)
     }
   }
   return combined
@@ -47,7 +65,7 @@ export function competitionBook(meets,clubKey){
       const row=heat.entries.find(p=>p.id===clubKey)
       if(!row||row.dns||!row.total||row.times?.length!==event.distance/meet.pool||
         row.reactions?.length!==1||row.times.reduce((a,b)=>a+b,0)!==row.total)continue
-      book=withSwim(book,trialKey(meet.pool,event),{date:meet.meet_date,km:true,
+      book=withSwim(book,trialKey(meet.pool,event),{date:meet.meet_date,km:true,...(row.stage&&{stage:row.stage}),
         ...version(heat),...(row.efforts&&{efforts:row.efforts}),times:row.times,reactions:row.reactions,total:row.total})
     }
   }
@@ -100,13 +118,17 @@ export function beginTrial(input,model,progress,book,id,now){
   const {plan='even'}=input
   check(typeof plan==='string'&&Object.hasOwn(strategies,plan)&&(distance>=100||plan==='even'),'Välj en giltig loppstrategi.')
   const base=trialPace(event,pool,model,progress,plan)
-  const tour=input.meetId===undefined?null:tourEntry(input.meetId,event,pool,book.ledger)
+  const {stage=careerStage(progress.level),career=defaultCareer}=progress
+  const raceClass=playerCategory(model)
+  const stageBest=stageRecords(book,key)[stage]?.total
+  const tour=input.meetId===undefined?null:tourEntry(input.meetId,event,pool,book.ledger,{category:raceClass,gap:career.gap})
   if(tour){
     check(book.tour?.today,'Hämta kalendern igen.',409)
     const {today,config}=book.tour
+    tour.qualify=career.qualify
     tour.terms=startTerms(book,tour.id,event,today,config)
   }
-  return {id,started:now,key,event,pool,base,...(model.raceClass&&{raceClass:model.raceClass}),...(tour&&{tour}),ghost:reference(recordsFor(book,key).best)}
+  return {id,started:now,key,event,pool,base,raceClass,stage,...(stageBest&&{stageBest}),...(tour&&{tour}),ghost:reference(recordsFor(book,key).best)}
 }
 
 // Hundredths attributed to the tap alone. Reuse exactly the same rounding
@@ -150,6 +172,10 @@ export function finishTrial(state,body,now,date,available){
   check(now-attempt.started>=(simulated?0:score.total*10+trialIntro*1000-150),'Loppet är inte klart.')
   const result={...score,...version(attempt),date:attempt.tour?.terms?.date??date,id:attempt.id,
     moves:[...moves],...(simulated&&{simulated:true}),ghost:reference(attempt.ghost)}
+  if(attempt.stage){
+    result.stage=attempt.stage
+    if(!attempt.stageBest||score.total<attempt.stageBest)result.stagePB=attempt.stageBest?'improved':'first'
+  }
   const {active,tests={},ledger,tourBook,...rest}=state
   const last={id:attempt.id,result}
   if(!attempt.tour)return {...rest,tests:withSwim(tests,attempt.key,result),last,...(ledger&&{ledger,tourBook})}
@@ -159,7 +185,8 @@ export function finishTrial(state,body,now,date,available){
   const placed=tourResult(attempt.tour,attempt.event,score.total)
   // Older races already in the water retain the offer they started with.
   const earned=terms.fee?competitionAward(placed,terms,attempt.ghost,moves.some(n=>n!==null),available):placed
-  const award={...(attempt.raceClass&&{raceClass:attempt.raceClass}),...earned,played:terms.date,...(simulated&&{simulated:true})}
+  const award={...(attempt.stage&&{stage:attempt.stage,pace:attempt.tour.pace}),
+    ...(terms.seniorStart&&{seniorStart:true}),...(attempt.raceClass&&{raceClass:attempt.raceClass}),...earned,played:terms.date,...(simulated&&{simulated:true})}
   Object.assign(result,{km:true,meetId,award})
   const log=tourLog(state)
   log[raceId(meetId,award)]={...logSwim(result),date:terms.date,planned:terms.planned}

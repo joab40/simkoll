@@ -1,3 +1,5 @@
+import { careerRules,careerStage } from './legends-levels.js'
+import { playerCategory } from './legends-player.js'
 import { lineupProblem } from './legends-club.js'
 import { eventChoices,eventCode,eventLabel,seedProgramme,simulateNext } from './legends-km-engine.js'
 
@@ -73,7 +75,7 @@ export function dressedForMeet(people,meet){
   })
 }
 
-export function seedMeet(meet,people,history={}){
+export function seedMeet(meet,people,history={},levels){
   checkKm(meet.status==='open')
   const ids=participants(meet)
   const lineup={}
@@ -85,7 +87,7 @@ export function seedMeet(meet,people,history={}){
       experience[stroke]=(experience[stroke]||0)+(records[p.id]?.starts||0)
     }
     const {favoriteStroke,raceSuit}=p.model
-    lineup[p.id]={id:p.id,model:{favoriteStroke,raceSuit,...(p.model.raceClass&&{raceClass:p.model.raceClass})},look:raceLook(p),level:p.level,skills:p.skills,experience}
+    lineup[p.id]={id:p.id,model:{favoriteStroke,raceSuit,raceClass:playerCategory(p.model)},look:raceLook(p),level:p.level,stage:careerStage(p.level,levels),skills:{...p.skills,gap:careerRules(levels).gap},experience}
   }
   checkKm(Object.keys(lineup).length===ids.size,'En simmare har lämnat Klubbrummet. Öppna utkastet igen och justera startlistan.')
   const heats=seedProgramme(meet,Object.values(lineup),history)
@@ -95,7 +97,9 @@ export function seedMeet(meet,people,history={}){
 
 export function runMeet(meet,people,index,all=false,random=Math.random){
   checkKm(['seeded','racing'].includes(meet.status)&&index===meet.heats.findIndex(h=>!h.done))
+  // Keep the original clock throughout a meet seeded before career stages.
   const eligible=people.map(p=>meet.lineup[p.id]).filter(Boolean)
+    .map(p=>p.stage?p:{...p,legacyClock:true})
   let result=meet
   do{result=simulateNext(result,eligible,random)}while(all&&result.status!=='finished')
   return result

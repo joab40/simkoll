@@ -1,3 +1,4 @@
+import { stageNames } from '../shared/legends-levels.js'
 import React,{useEffect,useState} from 'react'
 import { eventLabel, kmTime } from '../shared/legends-km-engine.js'
 import { recordLevels } from '../shared/legends-record-book.js'
@@ -59,9 +60,9 @@ export default function Finish({result,previous,person,event,pool,duelWin}){
   const pb=!previous||delta>0
   const medal=award?.place<=3
   const [motion]=useState(()=>!window.matchMedia('(prefers-reduced-motion: reduce)').matches)
-  const celebrate=pb||medal||duelWin
+  const celebrate=pb||medal||!!duelWin||!!result.stagePB
   const title=award?.record?recordLevels[award.record].label:!previous?'Ditt första PB!':pb?'Nytt personbästa!':
-    medal?['Du vann!','Silver!','Brons!'][award.place-1]:duelWin?'Du vann duellen!':delta===0?'Tangerat PB!':'I mål!'
+    result.stagePB==='improved'?'Nytt klassbästa!':medal?['Du vann!','Silver!','Brons!'][award.place-1]:duelWin?'Du vann duellen!':delta===0?'Tangerat PB!':'I mål!'
   return <section className="tw-finish" data-celebrate={celebrate} data-world={award?.record==='VR'}>
     {celebrate&&motion&&<div className="tw-confetti" aria-hidden="true">{Array.from({length:26},(_,i)=>
       <i key={i} style={{left:(i*37%100)+'%',animationDelay:(i*7%13)/13+'s'}}/>)}</div>}
@@ -73,6 +74,8 @@ export default function Finish({result,previous,person,event,pool,duelWin}){
       <strong>{kmTime(total)}</strong>
       <p>{!previous?'Din första tid i grenen.':delta===0?'Samma tid som ditt PB.':(Math.abs(delta)/100).toFixed(2).replace('.',',')+
         (pb?' s snabbare än ditt PB':' s från ditt PB')+' · '+kmTime(previous.total)}</p>
+      {result.stage&&<b>{stageNames[result.stage]}{result.stagePB==='first'?' · Första tiden i klassen':result.stagePB?' · ★ Ditt bästa lopp i klassen':''}</b>}
+      {award?.seniorStart&&<b>Även med i seniorernas rekordjakt</b>}
       {award?.record&&<b>★ Du slog rekordlinjen i spelet!</b>}
     </div>
     {award&&<div className="tw-rank">

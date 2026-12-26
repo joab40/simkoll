@@ -1,7 +1,8 @@
+import { paceGap } from './legends-pace-gaps.js'
 import { careerPace,fatigueAt,paceBand,pacingCost,raceEffort,trainingFocus } from './legends-pacing.js'
 import { swimBenefit } from './legends-special.js'
 import { strokeBonus, strokeForLeg } from './legends-splits.js'
-import { strokeName, wearOutfit } from './legends-player.js'
+import { playerCategory, strokeName, wearOutfit } from './legends-player.js'
 import { neutralStart } from './legends-start.js'
 
 export const distances={
@@ -40,13 +41,14 @@ export function lengthsFor(event,pool){
 }
 
 // A single skill profile for a player's time trials and club championships.
-export function raceSkills({scores,played,special,points}){
+export function raceSkills({scores,played,special,points,career}){
   const skills=Object.fromEntries(scores.map(s=>[s.id,s.value]))
   const turnPractice=100*(1-Math.exp(-(played?.turn||0)/5000))
   skills.turn=Math.round(.5*skills.technique+.5*turnPractice)
   const {focus,total}=trainingFocus(points)
   skills.focus=focus
   skills.work=Math.round(total)
+  if(career)skills.gap=career.gap
   if(special)skills.special=special
   return skills
 }
@@ -81,6 +83,8 @@ export function swimRace(event,pool,athletes,random=Math.random,plan='even'){
   const lengths=event.distance/pool
   for(const [leg,p] of athletes.entries()){
     const s=raceProfile(p,event)
+    const legStroke=event.relay?strokes[leg*lengths]:event.stroke
+    const gap=!p.legacyClock&&playerCategory(p.model)==='Dam'?paceGap(legStroke,event.distance,pool,p.skills?.gap):0
     const form=(random()-.5)*.021
     const effort=raceEffort(event.distance,s.endurance,s.focus,plan)
     efforts.push(effort)
@@ -106,11 +110,16 @@ export function swimRace(event,pool,athletes,random=Math.random,plan='even'){
       // A late push costs time and distance off the wall. Keep the start
       // and the changeover once per swimmer, even for an 800 m relay.
       const wall=i===0?reaction-174-38*s.power-26*s.start:-12-34*s.turn-14*s.technique+(short?0:19*load)
-      const ordinary=base*rate+wall-22*s.line
+      // Fewer push-offs also cost time before the elite curve takes over.
+      // Keep old tour replays on the clock used to calculate their placing.
+      const course=pool===50&&!p.legacyClock?0.0175:0
+      const ordinary=base*(rate+course)+wall-22*s.line
       const shape=!event.relay&&event.stroke==='medley'?pace[stroke]/1612.5:1
       const opening=(i?0:reaction-66-113)+113/lengths
       const elite=peak*shape*pool/25*(1.055-.067*fit+delta+fatigue*.58)+opening
-      times.push(Math.round(ordinary+(elite-ordinary)*blend))
+      // Distribute the whole-event difference without rounding drift or changing the reaction clock.
+      const offset=Math.round(gap*(i+1)/lengths)-Math.round(gap*i/lengths)
+      times.push(Math.round(ordinary+(elite-ordinary)*blend)+offset)
     }
   }
   return {times,reactions,efforts,total:times.reduce((a,b)=>a+b,0)}
@@ -188,13 +197,14 @@ export function simulateNext(meet,people,random=Math.random){
     const swimmers=ids.map(id=>members.get(id))
     if(swimmers.some(p=>!p))return {...entry,dns:true}
     const result=swimRace(event,meet.pool,swimmers,random)
-    const groups=swimmers.map(p=>p.model.raceClass)
+    const groups=swimmers.map(p=>playerCategory(p.model))
     const raceClass=groups.every(Boolean)?new Set(groups).size===1?groups[0]:'mixed':null
+    if(!event.relay&&swimmers[0].stage)result.stage=swimmers[0].stage
     if(raceClass)result.raceClass=raceClass
     if(event.relay)return {...entry,...result}
     const saved=records[key][entry.id]
     const best=Math.min((heat.round==='final'?entry.previous:entry.seed)??Infinity,saved?.best??Infinity)
-    records[key][entry.id]={...(raceClass&&{raceClass}),best:Math.min(result.total,saved?.best??Infinity),starts:(saved?.starts||0)+1}
+    records[key][entry.id]={...(result.stage&&{stage:result.stage}),...(raceClass&&{raceClass}),best:Math.min(result.total,saved?.best??Infinity),starts:(saved?.starts||0)+1}
     return {...entry,...result,pb:Number.isFinite(best)&&result.total<best}
   })
   heats[index]={...heat,entries,done:true}

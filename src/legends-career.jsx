@@ -1,6 +1,7 @@
+import { stageNames } from '../shared/legends-levels.js'
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import RealGoals,{ demoGoals,GoalsLink } from './legends-real-goals.jsx'
-import { goalCap,goalLens,avatarOrder, relayTeam, favoriteStrokes, nicknameForPlayer, options, personalDetails, strokeName, validPlayerModel } from '../shared/legends-player.js'
+import { goalCap,goalLens,avatarOrder, avatarCategory, playerCategory, relayTeam, favoriteStrokes, nicknameForPlayer, options, personalDetails, strokeName, validPlayerModel } from '../shared/legends-player.js'
 import { Cap, face, Item, LegendsLogo, loadTeam, palettes, Sprite, torso } from './legends-wardrobe.jsx'
 import { wearsJammers } from './legends-graphics/index.js'
 import { GoggleIcon } from './legends-goggle-icon.jsx'
@@ -10,7 +11,7 @@ import { needsMotionPreview } from './legends-graphics/leo/render.js'
 import { DesignPanel, Icon, StarterKits } from './legends-design.jsx'
 import { GameMotionControls, PortraitControls, Studio, StudioFigure } from './legends-studio-figures.jsx'
 import { product } from '../shared/legends-shop.js'
-import { changeSwimmer, collarGoggles, kitChoice, selectKit, wearable } from '../shared/legends-outfit.js'
+import { collarGoggles, kitChoice, selectKit, wearable } from '../shared/legends-outfit.js'
 import Partners from './legends-partners.jsx'
 import LegendsRelay, { clearOldRelayProgress } from './legends-relay.jsx'
 import { favoriteBonus, medleyPracticeBonus, relayTime } from './legends-relay.js'
@@ -28,7 +29,7 @@ import { recordSprint } from '../shared/legends-practice.js'
 import { demoLevels, demoPlayerKey, readDemoTraining, demoTraining, storeDemoTraining, demoWeek,demoPoints } from './legends-demo.js'
 import { deferredPanel } from './deferred-panel.jsx'
 
-import { classLabel,raceClasses,specialRules } from '../shared/legends-special.js'
+import { classLabel,figureLabel,specialRules } from '../shared/legends-special.js'
 import { useSpecialSession } from './legends-special-session.js'
 import { useChallenges } from './legends-challenge-state.js'
 import './legends-special.css'
@@ -189,17 +190,10 @@ function StrokeIcon({ stroke }) {
   </svg>
 }
 
-function FavoritePicker({ model, change, locked, savedClass }) {
+function FavoritePicker({ model, change, locked }) {
   const favorite = model.favoriteStroke
   return <>
-    <div className="spec-class">
-      <strong>Tävlingsklass i spelet</strong>
-      {savedClass?<b>{classLabel(savedClass)}</b>:<div role="group" aria-label="Tävlingsklass">
-        {Object.entries(raceClasses).map(([id,label])=><button type="button" key={id} aria-pressed={model.raceClass===id}
-          onClick={()=>change({...model,raceClass:id})}>{label}</button>)}
-      </div>}
-      <small>Styr KM-resultat och rekord i spelet. Alla klasser tränar på samma villkor. Tränaren kan ändra klassen senare.</small>
-    </div>
+    <div className="spec-class"><strong>Tävlingsklass <span>{classLabel(playerCategory(model))}{!model.favoriteStroke&&' · Ungdom'}</span></strong></div>
     <p>{locked?'Ditt favoritsimsätt är sparat. Prata med din tränare om du vill byta.':'Välj din specialitet. När du har sparat kan bara en behörig tränare ändra valet.'}</p>
     <div className="sc-strokes" role="group" aria-label="Favoritsimsätt">
       {(locked?[favorite]:favoriteStrokes).map(id => <button type="button" key={id} disabled={!!locked} aria-pressed={favorite === id}
@@ -219,23 +213,23 @@ function FavoritePicker({ model, change, locked, savedClass }) {
   </>
 }
 
-function Creator({ step, locked, savedClass, team, draft, setDraft, bag, onView, shopLink, demo, initialPart }) {
+function Creator({ progress, step, created, locked, team, draft, setDraft, bag, onView, shopLink, demo, initialPart }) {
   const { model, nickname } = draft
   const change = next => {
-    if(next.avatar!==model.avatar)onView('stage')
-    else if(needsMotionPreview(model,next) && !(shopLink && model.suit!==next.suit))onView('motion')
+    if(created && next.avatar!==model.avatar)return
+    if(needsMotionPreview(model,next) && !(shopLink && model.suit!==next.suit))onView('motion')
     else if(next.size!==model.size)onView(view=>view==='face'?'stage':view)
     setDraft({ ...draft, model:next })
   }
   const choose = i => {
-    if (model.avatar === i) return
+    if (created || model.avatar === i) return
     onView('stage')
     const autoName = !nickname || nickname === options.avatar[model.avatar]
     const next = { ...team.members[i], style:model.style, fins:model.fins, finColor:model.finColor }
     Object.assign(next,personalDetails(model))
     if(model.outfits)next.outfits=model.outfits
     if(model.design)next.design=model.design
-    if (model.raceClass) next.raceClass=model.raceClass
+    next.raceClass=avatarCategory(i)
     if (model.favoriteStroke) next.favoriteStroke = model.favoriteStroke
     setDraft({ ...draft, nickname:autoName ? options.avatar[i] : nickname, model:next })
   }
@@ -248,12 +242,17 @@ function Creator({ step, locked, savedClass, team, draft, setDraft, bag, onView,
   }
   if (bag) return <Outfit bag model={model} change={change} />
   if (step === 0) return <>
-    <p>Du har en personlig avatar. Du kan byta grundfigur senare och behålla dina framsteg.</p>
-    <div className="sc-bases" role="group" aria-label="Grundfigur">
-      {avatarOrder.map(i => <button type="button" key={i} onClick={() => choose(i)} aria-pressed={model.avatar === i}>
-        <Sprite model={team.members[i]} crop={face} />{options.avatar[i]}
-      </button>)}
-    </div>
+    {created?<p><b>{options.avatar[model.avatar]}</b> är din grundfigur. Du kan ändra smeknamn, utseende och kläder.</p>:<>
+      <p>Välj din grundfigur. När du skapar simmaren låses valet. Du kan fortfarande ändra utseende och kläder.</p>
+      <div className="sc-bases" role="group" aria-label="Grundfigur">
+        {avatarOrder.map(i => <button type="button" key={i} onClick={() => choose(i)} aria-pressed={model.avatar === i}>
+          <Sprite model={team.members[i]} crop={face} />{options.avatar[i]}<small>{figureLabel(avatarCategory(i))}</small>
+        </button>)}
+      </div>
+      <span className="sc-base-kit" aria-live="polite">
+        {options.avatar[model.avatar]} · {figureLabel(avatarCategory(model.avatar))} · {wearsJammers(model)?'Badbyxor':'Baddräkt'}
+      </span>
+    </>}
     <label className="sc-name">Smeknamn
       <input value={nickname} maxLength={16} autoComplete="off" spellCheck={false}
         onChange={event => setDraft({...draft,nickname:event.target.value})} onFocus={event => event.target.select()} />
@@ -264,30 +263,25 @@ function Creator({ step, locked, savedClass, team, draft, setDraft, bag, onView,
   if (step === 2 && !shopLink) return <StarterKits model={model} update={change} />
   if (step===1||step===2) return <>
     <LookStudio model={model} change={change} onView={onView} initialPart={initialPart} mode={shopLink?'studio':draft.revision?'edit':'create'}
-      bases={shopLink && (apply=><>
-        <div className="sc-bases" role="group" aria-label="Byt grundfigur">
-          {avatarOrder.map(i=><button type="button" key={i} aria-pressed={model.avatar===i}
-            onClick={()=>apply(changeSwimmer(model,i))}><Sprite model={team.members[i]} crop={face}/>{options.avatar[i]}</button>)}
-        </div>
-        {demo && <details className="sal-load"><summary>Tränartest</summary>
+      bases={shopLink && demo && (apply=>
+        <details className="sal-load"><summary>Tränartest</summary>
           <button className="sc-quiet" type="button" onClick={()=>apply({
             ...team.members[model.avatar],style:model.style,
             ...(model.raceClass && {raceClass:model.raceClass}),
             ...(model.favoriteStroke && {favoriteStroke:model.favoriteStroke}),
             ...(model.outfits && {outfits:model.outfits}),
-          })}>Hämta {options.avatar[model.avatar]} från tränarens Avatarstudio</button></details>}
-      </>)}
+          })}>Hämta {options.avatar[model.avatar]} från tränarens Avatarstudio</button></details>)}
       body={apply=><>
         <Choices label="Avatarstorlek" field="size" model={model} change={apply} />
         <Choices label="Kroppsform" field="build" model={model} change={apply} />
         <BodyControls model={model} change={apply}/>
       </>}
-      clothes={shopLink && (apply=><DesignPanel goalCount={draft.goalCount} model={model} update={apply} onView={onView} collection={draft.collection||[]}
+      clothes={shopLink && (apply=><DesignPanel levels={progress.levels} careerLevel={Math.max(progress.now?.level||1,progress.data?.balances?.levelRewards?.through||1)} goalCount={draft.goalCount} model={model} update={apply} onView={onView} collection={draft.collection||[]}
         tools={update=><details className="kit-tools"><summary>Redskap ur Simväskan</summary>
           <PoolTools model={model} change={update}/></details>} shopLink={shopLink}/>)}/>
     {step===1&&<button className="sc-quiet" type="button" onClick={shuffle}><SymbolIcon name="shuffle" /> Slumpa utseende</button>}
   </>
-  if (step === steps.length - 1) return <FavoritePicker savedClass={savedClass} locked={locked} model={model} change={change} />
+  if (step === steps.length - 1) return <FavoritePicker locked={locked} model={model} change={change} />
   return <>
     <p>Vilken typ av simmare gillar du att vara? Det är din träning som avgör vilka lopp du blir bäst på.</p>
     <div className="sc-profiles" role="group" aria-label="Simprofil">
@@ -329,7 +323,7 @@ function HomeMenu({ player, go, edit, progress, headline,duelCount }) {
     <Athlete model={model} name={nickname} development={progress.display} resting={progress.data?.balances?.energy===0}>
       <span><SymbolIcon name={symbol} /> {style}</span>
       {progress.now&&!style.startsWith(progress.now.profile.label)&&<small>Träningsprofil · {progress.now.profile.label}</small>}
-      {model.raceClass?<small>{classLabel(model.raceClass)}</small>:<button type="button" className="sc-favorite" onClick={()=>edit(false,steps.length-1)}>Välj tävlingsklass →</button>}
+      <small>{classLabel(playerCategory(model))}{progress.now&&' · '+stageNames[progress.now.stage]}</small>
       {model.favoriteStroke ? <span className="sc-favorite"><i aria-hidden="true">★</i>{strokeName(model.favoriteStroke)}</span> :
         <button type="button" className="sc-favorite" onClick={() => edit(false, steps.length - 1)}>
           Välj favoritsimsätt <SymbolIcon name="edit" />
@@ -456,7 +450,7 @@ export default function LegendsCareer({ accountId, initialDay, initialMeet, init
   const lastRewards=useRef(null)
   const demoRecords=useRef(null)
   const trainingRules=specialRules(usePublished('special')?.value)
-  const session=useSpecialSession({save:demo?null:saveGame,demoKey,demoMemory,onProgress:updateProgress,rules:trainingRules,raceClass:player?.model?.raceClass})
+  const session=useSpecialSession({save:demo?null:saveGame,demoKey,demoMemory,onProgress:updateProgress,rules:trainingRules,raceClass:player&&playerCategory(player.model)})
   const [demoDay,simulate]=useState(initialDay||tourDay)
   const tourConfig=usePublished('tour')?.value
   const localBook=demo&&screen==='home'&&(demoRecords.current||readDemoTraining(demoKey&&demoKey+'-records'))
@@ -485,7 +479,7 @@ export default function LegendsCareer({ accountId, initialDay, initialMeet, init
   const names = members.map((member,i) => i === 0 && player ? player.nickname : mates[i-1]?.nickname??options.avatar[member.avatar])
   const dirty = editing && draft && (draft.nickname !== player?.nickname || draft.model !== player?.model)
   const ready = studio || bag || step === steps.length-1
-  const canSubmit = editing && !busy && nicknameForPlayer(draft.nickname) && (bag || studio || !ready || (draft.model.raceClass && favoriteStrokes.includes(draft.model.favoriteStroke)))
+  const canSubmit = editing && !busy && nicknameForPlayer(draft.nickname) && (bag || studio || !ready || favoriteStrokes.includes(draft.model.favoriteStroke))
   const firstView = useRef(true)
   useLayoutEffect(() => {
     if (!closeGuard) return
@@ -510,7 +504,7 @@ export default function LegendsCareer({ accountId, initialDay, initialMeet, init
   }
   function edit(gear=false, startStep=0) {
     const selected = team.members[team.avatar]
-    setDraft(player ? {...player,goalCount:demo?demoGoals.count:progress.data?.goals?.count??player.goalCount} : {nickname:options.avatar[team.avatar],model:{...selected,fins:0}})
+    setDraft(player ? {...player,goalCount:demo?demoGoals.count:progress.data?.goals?.count??player.goalCount} : {nickname:options.avatar[team.avatar],model:{...selected,fins:0,raceClass:avatarCategory(selected.avatar)}})
     const openStudio=gear==='studio'||gear==='clothes'
     setStep(openStudio?2:startStep)
     setView(gear==='studio'||startStep===1?'look':'stage')
@@ -552,7 +546,7 @@ export default function LegendsCareer({ accountId, initialDay, initialMeet, init
     try {
       const body = attempt ? {action:'practice-finish',attempt,avatarRevision:player.revision} :
         event ? {action:'finish',event} :
-        {action:'save-avatar',nickname:nicknameForPlayer(look.nickname),model:look.model,revision:player?.revision || 0}
+        {action:'save-avatar',nickname:nicknameForPlayer(look.nickname),model:{...look.model,raceClass:player?.model.raceClass??avatarCategory(look.model.avatar)},revision:player?.revision || 0}
       let next,training
       if (demo) {
         next = event ? {...player,[event === 'start' ? 'firstStart' : 'firstRelay']:true} :
@@ -633,7 +627,7 @@ export default function LegendsCareer({ accountId, initialDay, initialMeet, init
           {!bag && !studio && <div className="sc-steps">{steps.map((label,i) => <i key={label} className={i<=step?'active':''} />)}</div>}
           <h2>{studio?'Avatarstudion 2.0':bag ? 'Simväskan' : steps[step]}</h2>
           <fieldset disabled={busy}>
-            <Creator savedClass={player?.model.raceClass} locked={player?.model.favoriteStroke} demo={demo} key={screen+step} step={step} team={team} draft={draft} setDraft={setDraft} bag={bag} onView={setView} initialPart={studio?lesson?.panel:undefined}
+            <Creator progress={progress} created={!!player} locked={player?.model.favoriteStroke} demo={demo} key={screen+step} step={step} team={team} draft={draft} setDraft={setDraft} bag={bag} onView={setView} initialPart={studio?lesson?.panel:undefined}
               shopLink={studio && <button type="button" className="sc-quiet" onClick={()=>dirty?persist(null,'shop'):go('shop')}>
                 {dirty?'Spara och öppna Simbutiken':'Till Simbutiken'} →
               </button>}/>

@@ -2,11 +2,12 @@ import { lenses } from './goggle-styles.js'
 import { drawCap } from './caps.js'
 import { avatarScale, scaleAt } from './proportions.js'
 import { skin, hair, eyes, fabric } from './materials.js'
+import { avatarCategory } from '../../shared/legends-player.js'
 
 const ink = '#060f26', pearl = '#ecffff', navy = '#101d43'
 export const spriteSize = [112,214]
 
-export const wearsJammers = model => [1,3,4].includes(model.avatar)
+export const wearsJammers = model => avatarCategory(model.avatar)==='Herr'
 
 // Keep the full drawing resolution for the editor and the team lineup.
 
@@ -72,7 +73,7 @@ export function paintSwimmer(canvas, model, crop = [0,0,...spriteSize]) {
   const relaxed = !model.paddles && !sleeve && !jacket
   const crossed = relaxed && model.avatar===2 && !model.watch
   const armDown = sign => !model.paddles && (jacket || crossed || (relaxed && model.avatar===0 && sign===-1))
-  const jammers = wearsJammers(model) && model.suit === 0
+  const jammers = wearsJammers(model) && model.suit < 2
   const technical = model.pattern >= 3
   const badge = model.color === 6 && model.pattern === 3 ? '#ffc844' : pearl
   // Match the neck at y=50, hips at 112 and knees at 135 across suit lengths.

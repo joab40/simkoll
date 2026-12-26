@@ -1,3 +1,4 @@
+import { playerCategory } from '../shared/legends-player.js'
 import CoachPlan from './legends-coach-plan.jsx'
 import { clubBackdrop } from './legends-graphics/gym-room.js'
 import { defaultEnergyRules,energySources,weeklySources } from '../shared/legends-energy.js'
@@ -232,7 +233,7 @@ export default function TrainingCenter({player,playingModel=player.model,showPro
   const levels=useLevelRules()
   const publishedGym=gymConfig(usePublished('gym')?.value)
   const publishedSpecial=usePublished('special')?.value
-  const [demo]=useState(()=>save?null:DemoCenter(demoKey&&demoKey+'-training',publishedShop,energyRules,demoMemory,levels,publishedGym,publishedSpecial,player.model.raceClass))
+  const [demo]=useState(()=>save?null:DemoCenter(demoKey&&demoKey+'-training',publishedShop,energyRules,demoMemory,levels,publishedGym,publishedSpecial,playerCategory(player.model)))
   const [center,setCenter]=useState(null), [limit,setLimit]=useState(initialAcademy||initialDrill?0:100)
   const [academy,setAcademy]=useState(initialAcademy)
   const [area,setArea]=useState(null), [mode,setMode]=useState(initialDrill||(initialAcademy?'launch':null))

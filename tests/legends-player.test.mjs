@@ -8,11 +8,25 @@ import test from 'node:test'
 import { defaultShop } from '../shared/legends-shop.js'
 import { defaultTechniques } from '../shared/legends-technique.js'
 import { customize, designFor, kitChoice } from '../shared/legends-outfit.js'
-import { appearanceKeys, avatarOrder, relayTeam, favoriteStrokes, saveOutfit, wearOutfit, initial, options, presets, validPlayerModel, nicknameForPlayer } from '../shared/legends-player.js'
+import { appearanceKeys, playerCategory, avatarCategory, avatarOrder, relayTeam, favoriteStrokes, saveOutfit, wearOutfit, initial, options, presets, validPlayerModel, nicknameForPlayer } from '../shared/legends-player.js'
+import { characterTraits } from '../src/legends-graphics/identity.js'
+import { wearsJammers } from '../src/legends-graphics/portrait.js'
 
 const a = '10000000-0000-4000-8000-111111111111'
 const b = '20000000-0000-4000-8000-111111111111'
 const create = { action:'save-avatar', nickname:' Nami ', model:{...initial,...presets[2], style:3, cap:12, face:{v:1,jaw:3,mole:true}}, revision:0 }
+
+test('Each original figure keeps its category and swimwear through styling',()=>{
+  for(const [avatar,category] of ['Dam','Herr','Dam','Herr','Herr'].entries()){
+    assert.equal(avatarCategory(avatar),category)
+    assert.equal(playerCategory({avatar}),category)
+    for(const suffix of ['','-junior','-senior'])assert.equal(playerCategory({avatar,raceClass:category+suffix}),category)
+    assert.equal(characterTraits(avatar).onePiece,category==='Dam')
+    for(const suit of options.suit.keys()){
+      assert.equal(wearsJammers({...initial,avatar,suit,hair:2}),category==='Herr')
+    }
+  }
+})
 
 test('All five base swimmers preserve existing IDs and lead a four-leg relay',()=>{
   assert.deepEqual(options.avatar,['Nova','Leo','Lia','Ren','David'])
@@ -288,10 +302,11 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
   assert.equal(accesses,0)
   assert.deepEqual((await call()).data,{player:null})
   assert.deepEqual((await card()).data,{card:null})
+  assert.equal((await call({...create,model:{...create.model,raceClass:'Herr-junior'}})).code,400)
   const saved=(await call({...create,profileId:b,first_start:true})).data.player
   currentGameId=saved.gameId
   assert.match(currentGameId,/^[a-f0-9-]{36}$/)
-  assert.deepEqual(saved,{nickname:'Nami',model:create.model,revision:1,firstStart:false,firstRelay:false,gameId:currentGameId})
+  assert.deepEqual(saved,{nickname:'Nami',model:{...create.model,raceClass:'Dam'},revision:1,firstStart:false,firstRelay:false,gameId:currentGameId})
   assert.deepEqual((await call()).data.player,saved)
   assert.equal((await call(create)).code,409)
   profile=b
@@ -300,10 +315,26 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
   profile=a
   for(const event of ['start','start','relay']) assert.equal((await call({action:'finish',event})).code,200)
   const update={...create,revision:1,nickname:'Mira',model:{...create.model,size:4,eyes:1,face:{v:1,chin:-4,space:3,dimple:true}}}
+  for(const {avatar} of presets){
+    if(avatar===saved.model.avatar)continue
+    const switched=await call({...update,model:{...update.model,avatar}})
+    assert.equal(switched.code,409)
+    assert.match(switched.data.error,/Grundfiguren är låst/)
+  }
+  assert.equal((await call({...update,model:{...update.model,raceClass:'Herr-senior'}})).code,403)
+  assert.deepEqual((await call()).data.player.model,saved.model)
   assert.equal((await call(update)).code,200)
   assert.equal((await call(update)).code,409)
-  const expected={...saved,model:update.model,firstStart:true,firstRelay:true,nickname:'Mira',revision:2}
+  const expected={...saved,model:{...update.model,raceClass:'Dam'},firstStart:true,firstRelay:true,nickname:'Mira',revision:2}
   assert.deepEqual((await call()).data.player,expected)
+  const originalPlayer=structuredClone(rows.get(a))
+  delete rows.get(a).model.raceClass
+  assert.equal((await call({...update,revision:2,model:{...update.model,raceClass:'Herr'}})).code,400)
+  rows.get(a).model.raceClass='Herr-senior'
+  const legacyEdit=await call({...update,revision:2,model:{...update.model,hair:2}})
+  assert.equal(legacyEdit.code,200)
+  assert.deepEqual(legacyEdit.data.player.model,{...update.model,hair:2,raceClass:'Herr-senior'})
+  rows.set(a,originalPlayer)
   const center=await call({action:'center',profileId:b})
   assert.equal(center.code,200)
   const {areas,coins}=center.data.center
@@ -400,7 +431,7 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
     const account=structuredClone(rows.get(a))
     try{
       rows.get(a).training_state.reserve={shared:0}
-      rows.get(a).training_state.strength={squat:{points:450}}
+      rows.get(a).training_state.strength={squat:{points:600}}
       const start={action:'round-start',mode:'squat',tier:0,limit:0,revision:account.training_revision,squat:{kg:25,pb:true}}
       assert.equal((await call(start,b)).code,403)
       assert.equal((await call({...start,squat:{kg:35,pb:true}})).code,400)
@@ -421,7 +452,7 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
   await t.test('club gym settings apply to the player, with owner-only curves and a stable PB clock',async()=>{
     const account=structuredClone(rows.get(a))
     const custom={...defaultGym,bench:{step:1.25,window:60,gainz:150}}
-    rows.get(a).training_state.strength={bench:{points:300}}
+    rows.get(a).training_state.strength={bench:{points:450}}
     published.push({setting_key:'swim_legends_gym',setting_value:{revision:4,value:custom}})
     try{
       const {center}=(await call({action:'center'})).data
@@ -883,7 +914,7 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
     assert.equal((await card({...apply,snapshot:{...snapshot,coins:42}})).code,409)
     assert.equal((await card(apply,'swim')).code,403)
     assert.equal((await call(apply)).code,403)
-    for(const bad of [{coins:10001},{energy:-5},{coins:'10'},{energy:0.5},{energy:101},{skills:{xp:10}},
+    for(const bad of [{raceClass:'Herr-junior'},{coins:10001},{energy:-5},{coins:'10'},{energy:0.5},{energy:101},{skills:{xp:10}},
       {skills:{start:101}},{skills:{power:-1}},{skills:{start:'0'}},{skills:{constructor:1}},{model:initial},{favoriteStroke:'crawl'},{favoriteStroke:null},
       {coins:0,energy:0,skills:{}}]){
       assert.equal((await card({...apply,changes:{...apply.changes,...bad}})).code,400)
@@ -930,7 +961,7 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
 
   await t.test('A swimmer can choose a specialty once and keep it through legacy saves',async t=>{
     currentGameId=undefined
-    const model={...initial,...presets[4],raceClass:'Herr-junior',favoriteStroke:'butterfly',hair:7,beard:1,hands:0,arms:1,thighs:3,belly:4}
+    const model={...initial,...presets[4],raceClass:'Herr',favoriteStroke:'butterfly',hair:7,beard:1,hands:0,arms:1,thighs:3,belly:4}
     const saved=(await call({...create,model})).data.player
     currentGameId=saved.gameId
     assert.deepEqual((await call()).data.player.model,model)

@@ -15,7 +15,8 @@ export default function RecordRelay({item,line,person,progress,player,save}){
     const team=[{...person,skills:raceSkills(progress)},...others.map((p,i)=>mates[i]||{...p,nickname:p.name})]
     const event={...item,teams:[{name:'Mitt övningslag',color:0,crest:0}]}
     const swimmers=team.flatMap(p=>Array(item.distance/item.pool).fill(p))
-    const result=swimRace(event,item.pool,team,()=>.5)
+    const racers=team.map(p=>({...p,skills:{...p.skills,gap:progress.career.gap}}))
+    const result=swimRace(event,item.pool,racers,()=>.5)
     return {trial:true,target:line,event,pool:item.pool,laneCount:8,preferred:4,techniques,
       lanes:[{id:0,lane:4,swimmers,...result}],round:'Rekordutmaning'}
   },[item,line,person,progress,techniques,mates])

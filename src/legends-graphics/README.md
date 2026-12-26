@@ -211,7 +211,10 @@ till spelkonton. Den delar `careerProgress` med spelarens Min utveckling.
 
 ## Min utveckling
 
-Varje spelkonto har en karriär. Grundfiguren är ett utseende. Servern
+Varje spelkonto har en karriär. Grundfiguren låses när simmaren skapas.
+Spelaren kan fortsätta ändra smeknamn, utseende och kläder.
+Nova och Lia simmar i klassen Tjejer. Leo, Ren och David simmar i klassen Killar.
+Äldre sparade tävlingsklasser behålls. Servern
 läser bara den inloggade simmarens registrerade pass från startveckan
 och matchar simträningens fokus enligt träningsdagbokens regler. Varje
 intjänad energipoäng ger 0,4 XP och varje använd energipoäng ger 0,6 XP.

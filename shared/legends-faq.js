@@ -40,7 +40,7 @@ export const legendsTrainingFaq = [
   },
   {
     question: 'Vad betyder min tävlingsklass?',
-    answer: 'Välj junior eller senior i dam- eller herrklass för din avatar. Klassen gör att du kan jämföra KM-resultat och spelrekord. Alla har samma chans att utvecklas. Din träning och tajming påverkar farten. En behörig tränare kan ändra klassen och favoritsimsättet efter att du sparat.',
+    answer: 'Din grundfigur bestämmer klassen när du skapar simmaren. Nova och Lia simmar i klassen Tjejer. Leo, Ren och David simmar i klassen Killar. Du kan ändra utseende och kläder efteråt. Du går från Ungdom till Junior och sedan Senior när du samlar XP. Se nästa gräns under Min utveckling och dina klassbästan under Mina PB. Grundtiden följer gren, bassäng och klass. Alla får lika mycket XP och Gainz. I Rekordboken finns även verkliga junior- och seniorrekord att utmana.',
   },
   {
     question: 'Hur fungerar Mina verkliga mål?',

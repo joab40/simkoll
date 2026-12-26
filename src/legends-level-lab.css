@@ -35,3 +35,14 @@
   .bl-table>div {gap:5px}
   .bl-shortcuts button {font-size:13px}
 }
+
+.bl-career {display:grid;gap:14px}
+.bl-inputs {margin:0 0 12px;min-width:0;padding:0;border:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:end}
+.bl-clock {padding:clamp(12px,1.8cqw,20px);border:1px solid #3585af;border-radius:16px;background:radial-gradient(ellipse at 75% 10%,#14648466,transparent 58%),#061e3b}
+.bl-clock .bal-head {align-items:center;gap:8px;flex-wrap:wrap}
+.bl-clock button {min-height:36px;margin-left:4px;padding:5px 10px}
+.bl-clock button[aria-pressed=true] {border-color:#59eefa;background:#12658e}
+.bl-times {display:flex;justify-content:space-between;font-size:13px;font-weight:700;color:#c0e0ff;margin:20px 0;gap:5px}
+.bl-times strong {display:block;color:white;font-size:clamp(19px,2.4cqw,29px);font-variant-numeric:tabular-nums}
+.bl-times>div:last-child strong {color:var(--sun)}
+.bl-shortcuts {flex-wrap:wrap}

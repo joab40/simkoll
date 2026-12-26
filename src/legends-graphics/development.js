@@ -1,4 +1,4 @@
-import { levelAt,creditLevels } from '../../shared/legends-levels.js'
+import { levelAt,creditLevels,careerRules,careerStage } from '../../shared/legends-levels.js'
 import { raceCredit } from '../../shared/legends-history.js'
 import { stages,trainingFocus } from '../../shared/legends-pacing.js'
 import { novaBuild } from './nova/build.js'
@@ -84,7 +84,7 @@ export function careerProgress({real={},played={},special,gearBonus=0,goalXp=0,r
   const height=grow?1+.13*curve(xp/10600):1
   const breadth=.055*curve((visual.gym+.45*visual.sprint)/3500)-.048*curve(visual.distance/3500)
   const {level}=levelAt(xp,levels)
-  return {build,profile:trainingFocus(points),...(special&&{special}),growth:{height,width:height*(1+breadth)},scores,level,xp,points,goalXp,
+  return {build,stage:careerStage(level,levels),career:careerRules(levels),profile:trainingFocus(points),...(special&&{special}),growth:{height,width:height*(1+breadth)},scores,level,xp,points,goalXp,
     rank:ranks.findLast(([min])=>level>=min)[1],nextRank:ranks.find(([min])=>level<min),
     gainz:Math.round(game),training:Math.round(training),played}
 }

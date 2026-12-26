@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react'
-import { levelAt } from '../shared/legends-levels.js'
+import { StageBadge } from './legends-stages.jsx'
+import { levelAt,stageNames,careerStage } from '../shared/legends-levels.js'
 import { GoalFigure } from './legends-real-goals.jsx'
 import { goalGear,goalKinds } from '../shared/legends-goal-rewards.js'
 import { Crest } from './legends-progress.jsx'
@@ -22,6 +23,7 @@ function Rewards({now,levels,balances,recordId,lastRewards,nickname,go,goals,mod
   const {coins,energy}=balances
   const available=energy
   const first=!changes
+  const promoted=changes?.levelUp&&now.stage!=='youth'&&careerStage((receipt.levelThrough??now.level)-(changes.levelThrough||1),levels)!==now.stage
   const refund=first?receipt.shopRefund:changes.shopRefund
   const delta=first?receipt:changes
   const bonus=!!(delta.goalCount||delta.goalSteps)
@@ -74,8 +76,10 @@ function Rewards({now,levels,balances,recordId,lastRewards,nickname,go,goals,mod
   return <>
     <Balances {...{now,levels,balances,go,level,xp,currentCoins,currentEnergy}}/>
     {celebrate && !dismissed && <div className="sl-home-reward" data-refund={refund>0} data-level={!!changes?.levelUp}>
-      {bonus?<GoalFigure model={model} result={now}/>:<span className="sl-home-star" aria-hidden="true">★</span>}
+      {promoted?<StageBadge id={now.stage}/>:bonus?<GoalFigure model={model} result={now}/>:<span className="sl-home-star" aria-hidden="true">★</span>}
       <div role="status">
+        {promoted&&<><strong>Välkommen till {stageNames[now.stage]}, {nickname}!</strong>
+          <span className="slc-prize">★ Ny lagjacka i Avatarstudion · Ombyte</span></>}
         {latest&&<div className="gr-celebrate">
           <strong>{delta.goalCount?'Du klarade '+(delta.goalCount===1?'ditt mål':delta.goalCount+' mål'):goalKinds[latest.kind].label}, {nickname}!</strong>
           {title&&<span>{title}</span>}
@@ -86,7 +90,7 @@ function Rewards({now,levels,balances,recordId,lastRewards,nickname,go,goals,mod
           <span>Du har fått tillbaka mellanskillnaden för dina tidigare köp och behåller all utrustning. Tack för att du testar, {nickname}!</span>
           {changes?.levelUp && <strong>Nivå {now.level}! Bra jobbat!</strong>}
         </> : <>
-          {(!latest||changes?.levelUp)&&<strong>{first?'Välkommen':changes.levelUp?'Nivå '+now.level+'! Bra jobbat':'Bra jobbat'}, {nickname}!</strong>}
+          {!promoted&&(!latest||changes?.levelUp)&&<strong>{first?'Välkommen':changes.levelUp?'Nivå '+now.level+'! Bra jobbat':'Bra jobbat'}, {nickname}!</strong>}
           {first && !latest && <span>{recordId?'Här ser du vad du har med dig från Simkoll.':'Här ser du exempelveckans saldon.'}</span>}
         </>}
         {levelBonus.length>0&&<span className="sl-level-prize">

@@ -29,7 +29,7 @@ export const prizes=level=>[5+level*5,3+level*3,1+level*2]
 export const gainzPerStart=5
 
 // Fixed opponents across retries. The client never sets times or payouts.
-export function tourEntry(id,event,pool,ledger={}){
+export function tourEntry(id,event,pool,ledger={},pace){
   const meet=meetById(id)
   if(!meet||meet.pool!==pool||!programme(meet).some(e=>e.stroke===event.stroke&&e.distance===event.distance))
     throw Object.assign(new Error('Välj en gren i tävlingens spelprogram.'),{status:400})
@@ -39,12 +39,13 @@ export function tourEntry(id,event,pool,ledger={}){
   const rank=[0,1,7,18,38][meet.level]
   const rivals=['Mika','Noel','Sam'].map((nickname,i)=>{
     const avatar=(Number(id.slice(-3))+i)%5
-    const model={raceSuit:0}
+    const model={raceSuit:0,raceClass:pace?.category}
     const level=rank+[0,4,10][i]
     const form=.28+((avatar*7+i*19+event.distance)%46)/100
-    return {nickname,avatar,...swimRace(event,pool,[{model,level}],()=>form)}
+    const figures=pace?.category==='Dam'?[0,2]:[1,3,4]
+    return {nickname,avatar:pace?figures[avatar%figures.length]:avatar,...swimRace(event,pool,[{model,level,legacyClock:!pace,skills:{gap:pace?.gap}}],()=>form)}
   })
-  return {id,venue:meet.venue,rivals}
+  return {id,venue:meet.venue,rivals,...(pace&&{pace})}
 }
 
 export function tourResult(entry,event,total){

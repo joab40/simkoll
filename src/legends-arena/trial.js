@@ -33,7 +33,7 @@ export function trialReplayHeat(event,pool,person,row,pb){
   const heat=trialHeat(event,pool,person,row,pb)
   if(!row.simulated||!meetById(row.meetId))return heat
   if(pb)heat.personal=heat.lanes.pop()
-  return finalHeat(heat,tourEntry(row.meetId,event,pool),row.techniques)
+  return finalHeat(heat,tourEntry(row.meetId,event,pool,{},row.award?.pace??row.pace),row.techniques)
 }
 
 // Times in the 3D player are seconds, unlike the results in hundredths.

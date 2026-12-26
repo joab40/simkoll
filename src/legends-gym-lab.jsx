@@ -1,3 +1,4 @@
+import { figureLabel } from '../shared/legends-special.js'
 import React,{useState} from 'react'
 import {defaultGym,gymError,gymLoad,gymModes,gymNumber} from '../shared/legends-gym.js'
 import {strengthLoads,strengthProgress,strengthen} from '../shared/legends-strength.js'
@@ -64,10 +65,10 @@ export default function GymLab({Numeric}){
       <div className="bal-panel bl-preview">
         <div className="bal-head"><h3>Prova {title.toLowerCase()}</h3><span>Testavatar</span></div>
         <div className="bl-shortcuts" role="group" aria-label="Styrkeprofil">{['Dam','Herr','Öppen'].map(id=>
-          <button type="button" key={id} aria-pressed={profile===id} onClick={()=>setProfile(id)}>{id}</button>)}</div>
+          <button type="button" key={id} aria-pressed={profile===id} onClick={()=>setProfile(id)}>{figureLabel(id)}</button>)}</div>
         <div className="bl-stage">
           <div className="gym-lab-plate" aria-hidden="true"><div/></div>
-          <div><small>{profile} · {draft.rank}</small><h3>{draft.weight}</h3>
+          <div><small>{figureLabel(profile)} · {draft.rank}</small><h3>{draft.weight}</h3>
             <div className="bl-meter"><i style={{width:(draft.progress*100)+'%'}}/></div>
             {!draft.earned?'Ingen styrkeutveckling':draft.next?draft.remaining+' till '+gymLoad(mode,draft.next.kg):'Alla vikter upplåsta'}
           </div>

@@ -1,0 +1,29 @@
+.slc-track {display:grid;gap:12px;padding:clamp(10px,1.8cqw,20px);border:1px solid #33789b;border-radius:17px;color:#d4edff;background:radial-gradient(ellipse at 50% 0%,#17518366,transparent 70%),#051a32}
+.slc-podium {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(5px,1cqw,12px);text-align:center}
+.slc-podium>div {display:flex;flex-direction:column;align-items:center;gap:3px;padding:clamp(9px,1.45cqw,17px) 2px;background:#082441;border:1px solid #285573;border-radius:12px;position:relative}
+.slc-podium [data-active=true] {border-color:var(--tier);background:repeating-linear-gradient(130deg,#ffffff06 0 1px,transparent 1px 14px),linear-gradient(155deg,#175f82,#082c4a);box-shadow:inset 0 0 0 1px var(--tier)}
+.slc-podium [data-active=true]::before {content:"";position:absolute;top:-2px;width:25%;height:4px;background:var(--tier);box-shadow:0 0 12px var(--tier);border-radius:8px}
+.slc-podium [data-tier=youth],.slc-badge[data-tier=youth] {--tier:#5dffda}
+.slc-podium [data-tier=junior],.slc-badge[data-tier=junior] {--tier:#7de0ff}
+.slc-podium [data-tier=senior],.slc-badge[data-tier=senior] {--tier:#ffda69}
+.slc-badge {color:var(--tier);display:block;height:auto;width:clamp(42px,6cqw,70px);filter:drop-shadow(0 4px 5px #020e24bb)}
+.slc-podium b {color:var(--tier);font-size:clamp(14px,1.85cqw,20px)}
+.slc-podium small,.slc-line {font-size:clamp(11px,1.4cqw,14px);line-height:1.35;color:#bad7f0}
+.slc-podium strong {font-variant-numeric:tabular-nums;letter-spacing:-.03em;color:white;font-size:clamp(15px,2.4cqw,28px);margin-top:5px}
+.slc-line {display:flex;align-items:center;justify-content:space-between;gap:4px 8px;flex-wrap:wrap}
+.slc-line b {color:#ebf9ff}
+.slc-meter {height:7px;border-radius:9px;overflow:hidden;background:#245173}
+.slc-meter i {display:block;height:100%;background:linear-gradient(90deg,#149ef2,#4dfdec);border-radius:inherit}
+.slc-qualification {padding:12px 15px;border-radius:10px;color:#c7e9ff;background:#0865774d;border-left:3px solid #51ffe0;font-size:14px}
+.slc-qualification b {color:#78ffed}
+.sl-home-reward .slc-badge {width:clamp(38px,6cqw,70px)}
+.sl-home-reward .slc-prize {color:#ffdd7d}
+@media (prefers-reduced-motion:no-preference) {
+  .sl-home-reward .slc-badge {animation:slc-arrive .72s cubic-bezier(.16,.88,.28,1.3) both}
+  @keyframes slc-arrive {from{opacity:0;transform:scale(.6) rotate(-23deg)}to{opacity:1;transform:none}}
+}
+@container career (max-width:480px) {
+  .slc-track {padding:7px;gap:9px}
+  .slc-podium small {font-size:10px}
+  .slc-podium strong {font-size:clamp(12px,4cqw,17px)}
+}

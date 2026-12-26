@@ -56,7 +56,7 @@ test('the lab uses the active special prices, same training and same underlying 
   assert.equal(a.progress.xp,settings.horizon*settings.weeks*settings.budget+3*a.rounds)
   const run=beginTrial({...event,pool:25,plan:'finish'},a.swimmers[0].model,a.progress,{},'sample',0)
   assert.equal(trialScore(run,run.base.times.map((_,i)=>i?125:230)).total,a.total)
-  assert.equal(lab({...settings,category:'Dam'}).lanes[0][5].total,lab(settings).lanes[1][5].total)
+  assert.equal(lab({...settings,category:'Dam'}).lanes[0][5].total,lab(settings).lanes[1][5].total+1754)
 })
 
 test('pacing redistributes splits, survives storage and keeps a PB ghost independent of the new plan',()=>{

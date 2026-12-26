@@ -5,6 +5,7 @@ import { relayHistory } from './legends-relay-history.js'
 import { seasons } from './legends-season.js'
 import { roster } from './legends-club.js'
 import { moduleAllowsGroup,trainingGroupId } from '../shared/club-modules.js'
+import { levelRules } from '../shared/legends-levels.js'
 import { checkKm,dressedForMeet,kmSettings,mergeRecords,personalEntry,runMeet,seedMeet } from '../shared/legends-km.js'
 
 const table='swim_legends_championships?'
@@ -170,7 +171,7 @@ export async function championships({setting,betaGroupId,invited,body,profile,fi
     }
     case 'km-seed':{
       const history=await read(table+allowed+'&status=in.(finished,racing)&id=neq.'+id+'&select=records&order=id')
-      const next=seedMeet(current,people.filter(p=>current.group_ids.includes(p.group)),mergeRecords(history))
+      const next=seedMeet(current,people.filter(p=>current.group_ids.includes(p.group)),mergeRecords(history),levelRules(studio?.levels?.value))
       values={status:next.status,lineup:next.lineup,heats:next.heats}
       break
     }

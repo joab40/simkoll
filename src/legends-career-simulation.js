@@ -1,4 +1,4 @@
-import { initial,presets } from '../shared/legends-player.js'
+import { initial,presets,options } from '../shared/legends-player.js'
 import { eventChoices,eventCode,trialPace } from '../shared/legends-km-engine.js'
 import { parts,specialties,specialRules,strokes } from '../shared/legends-special.js'
 import { careerProgress } from './legends-graphics/development.js'
@@ -24,7 +24,7 @@ export function simulateCareers(settings,config,levels){
   const price=parts.reduce((sum,id)=>sum+rules[id].energy,0)
   const target=event.stroke==='medley'?strokes:[event.stroke]
   const lanes=profiles.map((id,i)=>{
-    const model={...initial,...presets[i?4:2],raceClass:category+'-senior',favoriteStroke:event.stroke}
+    const model={...initial,...presets[(category==='Dam'?[2,0]:[1,4])[i]],raceClass:category,favoriteStroke:event.stroke}
     const {mix,label}=programmes[id]
     return Array.from({length:horizon+1},(_,season)=>{
       const energy=budget*weeks*season
@@ -40,7 +40,7 @@ export function simulateCareers(settings,config,levels){
       for(const id of parts)played[specialties[id].mode]+=rounds*rules[id].gainz
       const progress=careerProgress({real,played,special},{levels})
       const {growth,build}=progress
-      const nickname=(i?'David':'Lia')+' · '+label
+      const nickname=options.avatar[model.avatar]+' · '+label
       return {season,progress,rounds,lane:i+4,swimmers:[{model,nickname,growth,build}],
         ...trialPace(event,pool,model,progress,plan)}
     })
