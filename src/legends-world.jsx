@@ -14,6 +14,7 @@ const paths={
   flag:'M5 22V3h8l1 2h7v10h-8l-1-2H5',
   duel:'M3 3l4 1 11 11-3 3L4 7zM14 19l5-5m-2 3 4 4M3 21l4-4m-2-3 5 5M14 7l3-3 4-1-1 4-3 3M7 14l2-2',
   gym:'M4 8v8M1.5 10v4M7 6v12M20 8v8M22.5 10v4M17 6v12M7 12h10',
+  outdoor:'M3 21V4h18v17M7 4v5l5 3 5-3V4M12 12v5l-3 4m3-4 3 4M13.5 8a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0',
   pool:'M4 13V5a2 2 0 0 1 4 0M14 13V5a2 2 0 0 1 4 0M4 7h10M4 11h10M2 16q2.5-2 5 0t5 0 5 0 5 0M2 20q2.5-2 5 0t5 0 5 0 5 0',
   hall:'M4 12l6-4-4-3 3-2 7 6-4 3M17 5a2 2 0 1 0 4 0 2 2 0 0 0-4 0M2 15q2.5-2 5 0t5 0 5 0 5 0M2 19q2.5-2 5 0t5 0 5 0 5 0',
   club:'M2 20v-1a6 5 0 0 1 6-5h2a6 5 0 0 1 6 5v1M9 10a3.5 3.5 0 1 0 0-7 3.5 3.5 0 1 0 0 7M16 4q6 3 0 6m2 4q4 1 4 6',
@@ -37,10 +38,11 @@ function position(x,y){
 // Also let a swimmer tap the building or the water itself. The labelled
 // buttons above the same landmarks provide keyboard and screen reader access.
 const grounds={
-  gym:'M302 323L358 203L461 208L419 330Z',
+  outdoor:'M302 323L358 203L461 208L419 330Z',
   pool:'M475 379L503 270L801 288L771 399L730 397L714 457L502 445L518 382Z',
-  hall:'M776 486L850 285L1018 307L1012 349L1431 390L1387 603L838 590Z',
-  club:'M989 282L1019 147L1472 163L1534 268L1425 381L1000 345Z',
+  hall:'M776 486L850 285L1018 307L1012 349L1186 363L1155 596L838 590Z',
+  club:'M1186 363L1431 390L1387 603L1155 596Z',
+  gym:'M989 282L1019 147L1472 163L1534 268L1425 381L1000 345Z',
 }
 
 function useLight(mode){
@@ -160,7 +162,8 @@ export default function World(props){
     ...(people.length?[{text:waves.length?'Vi har fått en vinkning! Vill du vinka tillbaka?':'Vem ska vi vinka till eller utmana?',label:'Visa kompisar'}]:[]),
     {text:energy===0?'Vi kan öva gratis i utebadet!':'Ska vi simma långbana i utebadet?',label:'Gå till utebadet',place:'pool'},
     {text:'Ska vi sätta ihop ett lag för lagkapp?',label:'Gå till simhallen',place:'hall'},
-    {text:'Vi kan kolla våra personbästan i styrka!',label:'Gå till gymmet',place:'gym'},
+    {text:'Ska vi köra mage, handstående eller pullups?',label:'Gå till utegymmet',place:'outdoor'},
+    {text:'Vi kan kolla våra personbästan i styrka!',label:'Gå till styrkegymmet',place:'gym'},
   ]
   const motionLabel=still?'Slå på rörelser':'Stäng av rörelser'
   const fitLabel=fit?'Följ min avatar':'Visa hela kartan'
@@ -210,8 +213,8 @@ export default function World(props){
     {friends.panel&&<FriendPanel {...props} friends={friends}/>}
     <div className="hw-nav" role="group" aria-label="Platser">
       {Object.entries(places).map(([id,p])=>
-        <button type="button" key={id} aria-pressed={active===id} style={{'--pin':p.color}} onClick={()=>setTarget(id)}>
-          <Icon name={id}/>{p.name}
+        <button type="button" key={id} aria-pressed={active===id} aria-label={p.name} style={{'--pin':p.color}} onClick={()=>setTarget(id)}>
+          <Icon name={id}/>{p.short||p.name}
         </button>)}
     </div>
     <div className="hw-dock">

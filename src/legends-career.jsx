@@ -696,8 +696,8 @@ export default function LegendsCareer({ accountId, initialDay, initialMeet, init
         homeLabel={homeLabel} showSharing={lesson?.sharing} duelCount={box.count} openDuel={()=>go('trial',{panel:'duel'})} onRevoked={onRevoked} guard={trainingGuard} back={()=>go('home')}/>}
       {['center','shop','academy'].includes(screen) && <TrainingCenter day={progress.day} playingModel={playingModel} showProgress={()=>go('progress')} onProgress={updateProgress} openStudio={()=>edit('studio')} initialAcademy={screen==='academy'} initialShop={screen==='shop'} player={player} save={demo ? null : saveGame} demoKey={demoKey} onRevoked={onRevoked}
         showPractice={showPractice} fromPractice={lesson?.fromPractice} demoMemory={demoMemory}
-        guard={trainingGuard} initialDrill={lesson?.mode} homeLabel={homeLabel} initialGym={lesson?.gym}
-        back={()=>lesson?.fromPractice?showPractice(lesson.fromPractice):lesson&&!lesson.gym&&!lesson.advice?go('trial',lesson):go('home')} start={()=>go('start')}/>}
+        guard={trainingGuard} initialDrill={lesson?.mode} homeLabel={homeLabel} initialGym={lesson?.gym} initialVenue={lesson?.venue}
+        back={()=>lesson?.fromPractice?showPractice(lesson.fromPractice):lesson&&!lesson.gym&&!lesson.venue&&!lesson.advice?go('trial',lesson):go('home')} start={()=>go('start')}/>}
       {(race || screen === 'team') && <div className="sc-sub">
         <div className="sc-top">
           <button type="button" disabled={busy} onClick={() => (trainingGuard.current?.()??true)&&(lesson?.fromPractice?showPractice(lesson.fromPractice):go('home'))}>

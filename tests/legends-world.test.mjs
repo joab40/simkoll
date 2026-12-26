@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {places,pointAt,remainingPath,stops,walkFrame,worldLight} from '../src/legends-world.js'
 import {walkArm,walkPose} from '../src/legends-graphics/walk-pose.js'
+import {venueFor,venues} from '../shared/legends-venues.js'
 
 test('walking keeps a foot planted, counter-swings the arms and loops without a jump',()=>{
   assert.deepEqual(walkPose(0,1),walkPose(1,1))
@@ -33,9 +34,9 @@ test('the raised hand stays inside the map canvas throughout a greeting',()=>{
 })
 
 test('A swimmer can travel in both directions between every pair of doors',()=>{
-  assert.deepEqual(Object.keys(places).sort(),['club','gym','hall','pool'])
+  assert.deepEqual(Object.keys(places).sort(),['club','gym','hall','outdoor','pool'])
   const doors=Object.keys(places).map(id=>stops[id])
-  assert.equal(new Set(doors).size,4)
+  assert.equal(new Set(doors).size,5)
   for(const start of [...doors,stops.quay])for(const end of doors){
     assert.ok(Number.isFinite(end))
     let previous=start
@@ -56,11 +57,11 @@ test('A swimmer can travel in both directions between every pair of doors',()=>{
 })
 
 test('Changing direction starts at the current foot position and retraces the promenade',()=>{
-  const {distance}=walkFrame(stops.gym,stops.club,2100)
+  const {distance}=walkFrame(stops.outdoor,stops.gym,2100)
   assert.ok(distance>stops.pool&&distance<stops.club)
-  assert.equal(walkFrame(distance,stops.gym,0).distance,distance)
-  const back=remainingPath(distance,stops.gym).split(' ')
-  assert.deepEqual(back,remainingPath(stops.gym,distance).split(' ').reverse())
+  assert.equal(walkFrame(distance,stops.outdoor,0).distance,distance)
+  const back=remainingPath(distance,stops.outdoor).split(' ')
+  assert.deepEqual(back,remainingPath(stops.outdoor,distance).split(' ').reverse())
   assert.equal(back.at(-1),'432,318')
   assert.ok(back.includes('527,491'))
 })
@@ -74,6 +75,23 @@ test('Visiting a venue only opens an activity and sets its initial selection',()
   assert.deepEqual(action('club','trial'),{panel:'challenges'})
   assert.ok(places.hall.actions.some(([,id])=>id==='relay'))
   assert.ok(places.hall.actions.some(([,id])=>id==='tour'))
+})
+
+test('the three gyms have distinct entrances and bodyweight bars share a lift',()=>{
+  assert.ok(places.gym.pin[0]>1000 && places.gym.pin[1]<325)
+  assert.ok(places.outdoor.pin[0]<places.pool.pin[0])
+  const menu=place=>places[place].actions.filter(([,screen])=>screen==='center').map(([,,options])=>options)
+  assert.deepEqual(menu('hall'),[{venue:'deck'},{venue:'loft'}])
+  assert.deepEqual(venues.deck.modes,['rope','jump','core'])
+  assert.deepEqual(venues.loft.modes,['pushup','pullup'])
+  assert.deepEqual(menu('outdoor'),['crunch','handstand','pullup'].map(mode=>({venue:'outdoor',mode})))
+  for(const [id,room] of Object.entries(venues)){
+    for(const mode of room.modes)assert.equal(venueFor(mode,id),id)
+    assert.equal(venueFor('deadlift',id),null)
+  }
+  assert.equal(venueFor('pullup'),null)
+  assert.equal(venueFor('handstand'),'outdoor')
+  assert.equal(venueFor('pushup'),'loft')
 })
 
 test('Light follows Stockholm time, including summer time, with dawn and dusk fades',()=>{

@@ -251,6 +251,32 @@ test('breaststroke gathers the hands, recovers heels, whips out and closes into 
   }
 })
 
+test('breaststroke lifts the chest high while hips stay submerged and hands recover at the surface',()=>{
+  for(const {avatar} of studio.swimmers)for(const distance of [50,100,200]){
+    const p=techniqueSwimmer(avatar,'breaststroke',null,distance)
+    const peak=atCycle(p,1,.43)
+    const angle=peak.m.pitch*180/Math.PI
+    assert.ok(angle>49&&angle<55)
+    assert.ok(peak.center.y<0&&elevation(peak,peak.head)>.50)
+    for(const {arm} of peak.limbs)assert.ok(elevation(peak,arm.shoulder)>.30)
+    for(const u of [.43,.48,.54,.60]){
+      const pose=atCycle(p,1,u)
+      for(const {arm} of pose.limbs){
+        near(arm.shoulder.distanceTo(arm.elbow),.322)
+        near(arm.elbow.distanceTo(arm.wrist),.282)
+        assert.ok(Math.abs(elevation(pose,arm.tip))<.055)
+        assert.ok(Math.abs(arm.tip.z)<.10)
+      }
+    }
+    const glide=atCycle(p,1,.87)
+    assert.ok(glide.m.pitch<.08&&elevation(glide,glide.head)<0)
+    const low=atCycle(tune(p,{lift:75}),1,.43)
+    const high=atCycle(tune(p,{lift:120}),1,.43)
+    assert.ok(low.m.pitch<peak.m.pitch&&peak.m.pitch<high.m.pitch)
+    near(low.m.x,high.m.x)
+  }
+})
+
 test('backstroke holds an upward gaze through the roll, bends the pull, recovers straight and rolls in with one arm',()=>{
   const alignment=({shoulder,elbow,wrist})=>elbow.clone().sub(shoulder).normalize().dot(wrist.clone().sub(elbow).normalize())
   for(const {avatar} of studio.swimmers){

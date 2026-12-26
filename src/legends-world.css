@@ -112,6 +112,9 @@
   background:radial-gradient(#1683a7,#032144);
 }
 .hw-actions { display:flex; align-items:center; gap:8px; flex-wrap:wrap }
+.hw-actions:has(button:nth-child(5)) { display:grid; grid-template-columns:repeat(6,1fr); flex:1; max-width:540px }
+.hw-actions:has(button:nth-child(5)) button { grid-column:span 2 }
+.hw-actions:has(button:nth-child(5)) button:nth-last-child(-n+2) { grid-column:span 3 }
 .sc-game .hw-dock .hw-actions button { min-height:46px; padding:9px 14px; font-size:15px; text-wrap:balance }
 .hw-info .sl-refill { margin-top:4px; font-size:12px; justify-content:start }
 .hw-dock .sl-speech::after { left:-8px; top:calc(50% - 8px); background:#f6feff }
@@ -131,7 +134,7 @@
   .hw-world:not([data-fit=true]) .hw-stage { min-width:740px }
   .hw-map::after { background:linear-gradient(transparent 84%,#051932ca) }
   .sc-game .hw-world button.hw-fit { display:flex; position:absolute; right:12px; bottom:12px; z-index:2 }
-  .hw-nav { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:5px; padding:6px var(--gap) 10px }
+  .hw-nav { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:4px; padding:6px var(--gap) 10px }
   .sc-game .hw-world .hw-nav button {
     flex-direction:column; gap:5px; padding:9px 1px; border:1px solid #244467;
     background:linear-gradient(#123557,#0b2643); line-height:1.1; font-size:clamp(10px,2.76cqw,14px);
@@ -143,8 +146,8 @@
   .hw-world[data-fit=true] .hw-pin { font-size:clamp(9px,1.6cqw,12px) }
   .hw-world[data-fit=true] .hw-pin b { padding:4px 6px }
   .hw-world[data-fit=true] .hw-pin span { width:6cqw; height:6cqw }
-  .hw-world[data-fit=true] .hw-pin.hw-gym { margin-left:-3.5cqw }
-  .hw-world[data-fit=true] .hw-pin.hw-club { margin-left:-4cqw }
+  .hw-world[data-fit=true] .hw-pin.hw-outdoor { margin-left:-2cqw }
+  .hw-world[data-fit=true] .hw-pin.hw-club { margin-left:3cqw }
 }
 @container career (max-width:580px) {
   .hw-bar { flex-wrap:wrap; gap:6px }
@@ -156,6 +159,9 @@
   .hw-dock { flex-wrap:wrap; gap:12px }
   .hw-actions { display:grid; width:100%; grid-template-columns:repeat(2,minmax(0,1fr)); padding-bottom:4px }
   .hw-actions button:first-child:nth-last-child(3) { grid-column:1/-1 }
+  .hw-actions:has(button:nth-child(5)) { flex:1 0 100%; grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .hw-actions:has(button:nth-child(5)) button:nth-child(n) { grid-column:auto }
+  .hw-actions:has(button:nth-child(5)) button:last-child { grid-column:1/-1 }
   .hw-dock .sl-speech { max-width:100%; width:100% }
   .hw-dock .sl-speech::after { top:-7px; left:15px; background:white }
   .hw-info { flex:1 0 57% }

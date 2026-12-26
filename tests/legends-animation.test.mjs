@@ -11,8 +11,8 @@ const builds=[baseBuild,...Object.keys(programs).map(id=>programBuild(id,1200))]
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,(a.z??0)-(b.z??0))
 const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-6,`${a} != ${b}`)
 
-test('The graphics studio keeps a distinct Leo or David reference for every swimmer',()=>{
-  assert.deepEqual(references.map(id=>options.avatar[id]),['David','Leo'])
+test('The graphics studio keeps a distinct Jon or Dave reference for every swimmer',()=>{
+  assert.deepEqual(references.map(id=>options.avatar[id]),['Dave','Jon'])
   assert.deepEqual([...lineupOrder].sort(),presets.map(p=>p.avatar))
   for(const reference of references)for(const id of lineupOrder){
     const other=matchReference(reference,id)
@@ -111,7 +111,7 @@ test('Hand shape, blink and breathing belong to the pose, independent of playbac
 })
 
 
-test('Ren relaxes his arms in swimwear while his jacket and Leo keep their hand-on-hip poses',()=>{
+test('Max relaxes his arms in swimwear while his jacket and Jon keep their hand-on-hip poses',()=>{
   const ren={...initial,...presets[3]}
   for(const suit of [0,1]){
     const swimmer={...ren,suit}
@@ -236,7 +236,7 @@ test('Waving keeps a relaxed wrist and an arched fan of fingers',()=>{
   }
 })
 
-test('David keeps the illustrated contours and chest midtones across wardrobe skin choices',()=>{
+test('Dave keeps the illustrated contours and chest midtones across wardrobe skin choices',()=>{
   const chest=['#f9caa8','#f1a169','#d27946','#c57339','#743f30']
   for(const [skin,color] of chest.entries()){
     const tones=materials({...initial,...presets[4],skin}).skin

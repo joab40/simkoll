@@ -183,3 +183,21 @@
   .tc-level-bonus {animation:tc-level-arrival .45s ease-out}
   @keyframes tc-level-arrival {from{opacity:.2;transform:translateY(6px)}}
 }
+
+.tc .tc-locations {grid-template-columns:repeat(2,minmax(0,1fr))}
+.tc .tc-locations .tc-card {grid-template-rows:auto;grid-template-columns:40% minmax(0,1fr);align-items:center;--glow:#ffd670}
+.tc .tc-locations .tc-outdoor {--glow:#ffad89}
+.tc-locations canvas {height:100%;object-fit:cover}
+.tc-room {grid-column:1/-1;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px}
+.tc-room .tc-options {grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:1fr;flex:1 1 340px;max-width:540px}
+.tc-room .tc-options button {min-height:48px}
+.tc .tc-venue .tc-preview {grid-template-columns:minmax(0,1fr);gap:9px;padding:14px;background:linear-gradient(125deg,#0d3352fa,#061b35f7);border:1px solid #3475a8;border-radius:20px}
+.tc .tc-venue .tc-preview>canvas {grid-area:auto;height:auto;border-radius:12px}
+.tc-venue .tc-preview .sc-caption,.tc-venue .tc-preview .tc-skill {padding:0}
+.tc-venue .gear-equipped-grid>*:only-child {grid-column:1/-1}
+@container (max-width:740px) {
+  .tc .tc-locations {grid-template-columns:minmax(0,1fr)}
+  .tc-room .tc-options {max-width:none;flex-basis:100%}
+  .tc .tc-venue .tc-preview {padding:10px;gap:6px}
+  .tc-room .sc-caption {font-size:10px}
+}

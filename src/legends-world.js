@@ -2,26 +2,32 @@
 // illustration. A new destination can reverse a walk at its current distance.
 export const mapWidth=1672, mapHeight=941
 export const places={
-  gym:{name:'Gymmet',pin:[304,306],color:'#ffc759',actions:[
-    ['Styrketräning','center',{gym:true}],['Träningscenter','center'],
+  outdoor:{name:'Utegymmet',short:'Utegym',pin:[293,297],color:'#ff9d73',actions:[
+    ['Mage · core','center',{venue:'outdoor',mode:'crunch'}],
+    ['Handstående','center',{venue:'outdoor',mode:'handstand'}],
+    ['Pullups','center',{venue:'outdoor',mode:'pullup'}],
   ]},
   pool:{name:'Utebadet',pin:[653,324],color:'#49ffe2',actions:[
     ['Testlopp · långbana','trial',{pool:50}],['Specialträning','special',{pool:50}],
   ]},
-  hall:{name:'Simhallen',pin:[1064,476],color:'#46e9ff',actions:[
-    ['Tävlingar','tour'],['Lagkapp','relay'],['Testlopp · kortbana','trial',{pool:25}],
+  hall:{name:'Simhallen',pin:[1063,482],color:'#46e9ff',actions:[
+    ['Landträning','center',{venue:'deck'}],['Lilla gymmet','center',{venue:'loft'}],
+    ['Tävlingar','tour'],['Lagkapp','relay'],['Testlopp · 25 m bassäng','trial',{pool:25}],
   ]},
-  club:{name:'Klubbrummet',pin:[1240,301],color:'#d3a6ff',actions:[
+  club:{name:'Klubbrummet',short:'Klubben',pin:[1321,440],color:'#d3a6ff',actions:[
     ['Mitt lag','club'],['Kompisdueller','trial',{panel:'challenges'}],
+  ]},
+  gym:{name:'Styrkegymmet',short:'Styrka',pin:[1175,276],color:'#ffc759',actions:[
+    ['Styrketräning','center',{gym:true}],['Träningscenter','center'],
   ]},
 }
 
 const path=[
-  [432,318,'gym'],[445,332],[467,365],[488,387],[488,450],[496,470],
+  [432,318,'outdoor'],[445,332],[467,365],[488,387],[488,450],[496,470],
   [527,491,'pool'],[548,513],[582,535],[618,540],[639,558],[650,603],
   [664,639],[688,645],[807,640,'quay'],[924,634,'hall'],[997,629],
-  [1033,628],[1236,620],[1368,613],[1398,598],[1418,561],
-  [1427,490],[1434,414],[1445,372],[1486,341,'club'],
+  [1033,628],[1236,620],[1368,613,'club'],[1398,598],[1418,561],
+  [1427,490],[1434,414],[1445,372],[1486,341,'gym'],
 ]
 export const stops={}
 let length=0
@@ -73,7 +79,7 @@ export function worldLight(now,mode='auto'){
   return {time,night}
 }
 
-// Foot positions in the illustration. Leave room at the player's four
+// Foot positions in the illustration. Leave room at the player's five
 // doorways, and keep the first route by the hall for a pending challenger.
 const paths=[
   [[1120,627],[1260,617]],[[510,632],[641,640]],

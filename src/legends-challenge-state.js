@@ -28,7 +28,7 @@ export function useChallenges(player,save,screen,onRevoked){
         if(n!==version.current)return
         const event={distance:50,stroke:'breaststroke'}
         const people=practiceDuels(player,event,25).people
-        const sender=people.find(p=>p.nickname==='Lia')||people[0]
+        const sender=people.find(p=>p.id==='demo-3')||people[0]
         demo.current={joined:true,sharing:true,people:{[sender.id]:sender},items:[
           {id:'demo',unread:true,incoming:true,peer:sender.id,total:sender.total,pool:25,...event,expires:expires()},
         ]}

@@ -15,7 +15,7 @@ export const disciplines={
   // Keep the historical distribution of logged gym sessions. Game sets
   // are credited to the chosen exercise, including deadlift.
   gym:{label:'Gym',area:'strength',mix:{squat:.4,pullup:.35,bench:.25,deadlift:0}},
-  land:{label:'Landträning',area:'dryland',mix:{jump:.4,rope:.25,core:.35}},
+  land:{label:'Landträning',area:'dryland',mix:{jump:.4,rope:.25,core:.35,pushup:0,crunch:0,handstand:0}},
 }
 export const plans={
   all:{label:'Allround',week:{sprint:1,distance:2,technique:1,gym:1,land:1}},
@@ -25,10 +25,10 @@ export const plans={
 }
 // The same XP can lead to different skills, even within a single station.
 export const skills={
-  strength:{label:'Styrka',weights:{deadlift:1.05,bench:1.1,pullup:1,squat:1,core:.4,jump:.1}},
+  strength:{label:'Styrka',weights:{deadlift:1.05,bench:1.1,pullup:1,squat:1,core:.4,jump:.1,pushup:.75,crunch:.4,handstand:.3}},
   power:{label:'Explosivitet',weights:{jump:1,rope:.65,launch:.8,fifteen:.45,squat:.5,deadlift:.45,bench:.2,turn:.3}},
-  endurance:{label:'Uthållighet',weights:{distance:1,rope:.5,core:.12,pullup:.1}},
-  line:{label:'Vattenläge',weights:{glide:1,turn:.5,core:1,distance:.2,fifteen:.35}},
+  endurance:{label:'Uthållighet',weights:{distance:1,rope:.5,core:.12,pullup:.1,pushup:.32,crunch:.2}},
+  line:{label:'Vattenläge',weights:{glide:1,turn:.5,core:1,crunch:.85,handstand:1,distance:.2,fifteen:.35}},
   start:{label:'Starter',weights:{launch:1,fifteen:.7,jump:.65,rope:.2,squat:.35,deadlift:.3}},
   technique:{label:'Teknik',weights:{turn:1,glide:.9,distance:.25,fifteen:.35,pullup:.15}},
 }
@@ -74,7 +74,8 @@ export function careerProgress({real={},played={},special,poolKickGainz,gearBonu
   // Map turns and core work to the leg and trunk contours. Slow the
   // existing Gainz curve down to career scale, independently of scores.
   gainz.jump+=gainz.turn*.45
-  gainz.pullup+=gainz.glide*.2+gainz.core*.15
+  gainz.pullup+=gainz.glide*.2+(gainz.core+gainz.crunch)*.15+gainz.handstand*.36
+  gainz.bench+=gainz.pushup*.6
   const trained=novaBuild(Object.fromEntries(Object.entries(gainz).map(([key,n])=>[key,n/18])))
   // Mini-game energy and tour Gainz advance the career. Gear bonuses
   // improve the skill above and retain XP only under the old rules.

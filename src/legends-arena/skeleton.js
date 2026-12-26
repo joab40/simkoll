@@ -126,7 +126,17 @@ const pullStroke=[
   [1.24,.861,-.174,.036,.13],[1.53,1.101,-.008,.02,0],
 ]
 
-function arm(m,side,shoulder,toWorld,local){
+// Horizontal distance from the shoulder, wrist elevation in pool space
+// and hand pitch. The arms gather under the chin and skim the surface
+// even when the coach changes the height of the breath.
+const breastReach=[
+  [.14,.53,-.115,-.25],[.24,.39,-.17,-.55],[.31,.23,-.21,-.66],
+  [.375,.155,-.15,-.24],[.43,.194,-.042,.105],[.48,.252,-.01,.095],
+  [.54,.35,.003,.04],[.61,.505,-.014,-.02],[.68,.578,-.082,-.08],
+  [.76,.58,-.12,-.04],
+]
+
+function arm(m,side,shoulder,toWorld,local,size){
   // End the last pull beside the hip for the tuck. At the finish only
   // the lead arm goes through recovery to full extension at the pad.
   const together=m.stroke==='breaststroke'||m.stroke==='butterfly'
@@ -276,9 +286,19 @@ function arm(m,side,shoulder,toWorld,local){
     const inside=side*wrist.z
     const dest=wrist.clone()
     dest.z=side*mix(Math.max(.05,inside),.052,close)
-    ;[elbow,wrist]=bend(shoulder,dest,elbow.clone().sub(shoulder),.322,.282)
     const forward=ramp(u,.31,.485)*(1-ramp(u,.72,.92))
     dir(hand,vec(1,.15*forward,-side*.035),close)
+    const guide=m.legacy?0:surface*ramp(u,.14,.275)*(1-ramp(u,.64,.76))
+    const pole=elbow.clone().sub(shoulder)
+    if(guide){
+      const [ahead,height,angle]=track(u,breastReach)
+      const level=v=>v.applyAxisAngle(Z,-m.pitch)
+      const contact=vec(shoulder.x*Math.cos(m.pitch)+ahead,(height-m.y)/size,dest.z)
+      dest.lerp(level(contact),guide)
+      pole.lerp(level(vec(-.4,.15-.46*forward,side*(1-.63*forward))),guide)
+      dir(hand,level(vec(Math.cos(angle),Math.sin(angle),-side*.035)),guide)
+    }
+    ;[elbow,wrist]=bend(shoulder,dest,pole,.322,.282)
   }
   if(m.stroke==='freestyle')hand.y-=m.swim*.36*Math.sin(pi*ramp(u,.54,.88))
   if(m.stroke==='butterfly')hand.y-=surface*.16*Math.sin(pi*ramp(u,.5,.95))
@@ -379,7 +399,7 @@ function breastLeg(knee,ankle,foot,m,hip,side){
 }
 
 // The planted feet and the bent lower body share the same frame.
-const pelvicPitch=m=>m.pitch*ramp(m.launch,0,.4)+.14*m.curl+.49*m.arch-.29*m.insweep*m.settings.lift/100
+const pelvicPitch=m=>m.pitch*ramp(m.launch,0,.4)+.14*m.curl+.49*m.arch-.65*m.insweep*m.settings.lift/100
 
 function leg(m,side,hip,wave){
   const fly=m.stroke==='butterfly',breast=m.stroke==='breaststroke'
@@ -489,7 +509,7 @@ export function skeleton(p,t){
   // the gaze down, following part of the roll on the breathing stroke.
   const headRoll=crawl?.22*glance*(1-ramp(m.launch,-1,0))-m.lateral-m.crawlRoll*(1-.45*m.breath)
     :.22*glance-.53*lateral
-  const neck=m.stroke==='butterfly'?.36:m.stroke==='breaststroke'?.81:.72
+  const neck=m.stroke==='butterfly'?.36:m.stroke==='breaststroke'?(m.legacy?.81:.22):.72
   const headRotation=rot(X,-m.backRoll).multiply(rot(Y,.41*lateral))
     .multiply(rot(Z,-flex+m.settings.chin*m.swim*pi/180+neck*breathe+.16*ramp(m.done,.05,.71)))
     .multiply(rot(X,headRoll+.24*ramp(m.done,.52,1.18)))
@@ -500,7 +520,7 @@ export function skeleton(p,t){
   const shoulderY=.002+spineOffset(wave,.514)
   const limbs=[1,-1].map(side=>{
     const shoulder=vec(.514,shoulderY,side*p.shoulder)
-    return {side,arm:arm(m,side,shoulder,trunk,local),leg:leg(m,side,vec(0,0,side*.092),wave)}
+    return {side,arm:arm(m,side,shoulder,trunk,local,p.size),leg:leg(m,side,vec(0,0,side*.092),wave)}
   })
   // Scale around the contact plane, not the hip. The block, soles and
   // reaching hand then stay planted even on XS and XL swimmers.

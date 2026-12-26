@@ -425,12 +425,17 @@ export function motion(p,t){
   // to breathe. Gliding longer delays the ascent, never the finish.
   // Move the chest with an early or late breath so that the chin
   // still clears the water at the peak of inhalation.
-  const insweep=breast?swim*ramp(Math.cos((clock-.42-settings.breathAt*tempo*.72)*2*Math.PI),-.32,.995):0
+  const pullPhase=clock-.43-settings.breathAt*tempo*.72
+  const offset=pullPhase-Math.round(pullPhase)
+  // The chest accelerates up as the hands sweep in, then travels forward
+  // into the kick. Anchor the apex to the breath without moving the clock.
+  const rise=breast?ramp(Math.abs(offset),offset<0?.27:.265,0):0
+  const insweep=swim*rise*(1+.55*(1-rise))
   const exit=fly?swim*ramp(Math.cos((clock-.48)*2*Math.PI),-.36,.995):0
   // Drive the chest up during the pull, then travel forward into a flat
   // line. An unbreathed butterfly cycle still clears both shoulders.
   if(!together)y+=swim*.013*Math.sin(clock*4*Math.PI)
-  else y+=.033*insweep+.024*exit+.016*breath
+  else y+=.024*exit+.016*breath
   if(legacy)y+=.066*breath
   if(legacy)y-=glide*.36*ramp(since,1.3,2.4)*(1-ramp(elapsed,2.5,3.35))
   y+=swim*settings.hips/100
@@ -438,8 +443,8 @@ export function motion(p,t){
   if(legacy)pitch+=.084*breath
   if(breast){
     // Pivot through the thorax, keeping the hips and heels in the water.
-    pitch+=.49*insweep*settings.lift/100-.046*swim
-    y+=.022*insweep
+    pitch+=.85*insweep*settings.lift/100-.046*swim
+    y+=.053*insweep
   }
   if(fly){
     // Let the shoulders skim ahead while the legs follow their own wave.

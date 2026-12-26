@@ -1,3 +1,4 @@
+import { landModes as land } from './legends-venues.js'
 import { careerProgress } from '../src/legends-graphics/development.js'
 import { coachPlan } from './legends-coach-plan.js'
 import { trialPace,kmTime } from './legends-km-engine.js'
@@ -6,8 +7,7 @@ import { lookupRecord } from '../src/legends-arena/records.js'
 import { addStroke,favoriteRate,parts,poolKicks,recordClass,specialRules,specialties,strokes,totalStroke } from './legends-special.js'
 
 const gym=['squat','deadlift','bench','pullup']
-const land=['jump','rope','core']
-const exercises={squat:'Knäböj',deadlift:'Marklyft',bench:'Bänkpress',pullup:'Chins',jump:'Upphopp',rope:'Hopprep',core:'Bålbalans'}
+const exercises={squat:'Knäböj',deadlift:'Marklyft',bench:'Bänkpress',pullup:'Chins',jump:'Upphopp',rope:'Hopprep',core:'Bålbalans',pushup:'Armhävningar',crunch:'Mage · core',handstand:'Handstående'}
 const clock=(context,data,model=context.model)=>trialPace(context.event,context.pool,model,
   careerProgress(data,{levels:context.levels,strokeCurve:context.rules.curve}),'even').total
 

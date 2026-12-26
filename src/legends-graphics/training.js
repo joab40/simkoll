@@ -1,3 +1,5 @@
+import { venueBackdrop } from './venue-room.js'
+import { floorExercise } from './floor-exercise.js'
 import { clubBackdrop } from './gym-room.js'
 import { tiers } from '../../shared/legends-shop.js'
 import { athleteLook } from './identity.js'
@@ -10,7 +12,7 @@ import { sceneScale } from './resolution.js'
 
 // Render scenery and the player's portrait once per station. The moving parts
 // use joint coordinates so the feet, hands, bar and rope stay in contact.
-export function trainingArtist(canvas,model,mode,tier,accessory,portrait={},technique,kg=25) {
+export function trainingArtist(canvas,model,mode,tier,accessory,portrait={},technique,kg=25,venue) {
   const look=athleteLook(model)
   const {arms,hands,belly,thighs}=look.parts
   const armRadii=[9*arms,6*arms,4*arms]
@@ -96,65 +98,18 @@ export function trainingArtist(canvas,model,mode,tier,accessory,portrait={},tech
       for(let j=0;j<8;j++)line(accent,4,x+5,84+j*18,x+18,77+j*18)
     }
   } else if(gym){
-    clubBackdrop(c,w,h)
+    if(venue)venueBackdrop(c,w,h,venue)
+    else clubBackdrop(c,w,h)
     box('#0e264232',0,0,w,h)
     if(mode!=='deadlift')for(const x of [203,386]){
       box(ink,x,mode==='pullup'?62:41,10,210)
       box(light,x+1,mode==='pullup'?62:41,7,210)
-      box(mode==='pullup'?'#fcf9eb':'#163b80',x-1,125,12,131)
+      box(venue==='outdoor'?'#ef4028':venue==='loft'?ink:mode==='pullup'?'#fcf9eb':'#163b80',x-1,125,12,131)
       box(ink,x-11,251,33,6)
     }
     if(mode==='pullup'){line(ink,10,206,64,395,64);line('#526374',3,206,62,395,62)}
   } else {
-    const neon='#33edd6'
-    box(wash(0,242,'#04132b','#125776','#112646'),0,0,w,h)
-    for(let x=0;x<600;x+=50)box('#070f273f',x,0,2,238)
-    for(let y=30;y<234;y+=36)box('#070f273f',0,y,600,2)
-    for(const x of [5,426]){
-      box(ink,x,16,169,159)
-      box(wash(22,166,'#155ba8','#6dd6ff','#ffd09b'),x+5,21,159,148)
-      for(let i=0;i<26;i++){
-        const b=17+(i*53)%41
-        box('#1b507e',x+6+i*6,168-b,7,b)
-        box('#1a385c',x+5+i*6,168-b*.56,7,b*.56)
-      }
-      fill('#ffffff28',x+8,87,x+78,22,x+120,22,x+7,138)
-      for(const k of [1,2,3])box('#11315c',x+41*k,20,5,152)
-      box(ink,x,85,169,6)
-    }
-    box(ink,0,0,w,14)
-    for(const x of [18,225,434]){
-      box('#68d4fa',x,1,145,5); box(white,x,1,145,2)
-      fill('#75eafa10',x,6,x+145,6,x+190,224,x-65,224)
-    }
-    box(ink,0,218,w,12);box(neon,0,220,w,3)
-    box(wash(230,296,'#143c60','#051938'),0,230,w,66)
-    for(let x=-100;x<720;x+=60)line('#42709a',1,300+(x-300)*.6,230,x,296)
-    for(const y of [242,261,288])box('#518fad77',0,y,w,1)
-    for(const x of [185,407]){
-      box(ink,x,0,10,228);box(neon,x+4,30,3,155)
-    }
-    for(const x of [12,460]){
-      if(gym) {
-        for(const y of [172,203]){
-          box(ink,x,y,128,8)
-          for(let j=0;j<5;j++)plate(x+14+j*25,y-12,9,'#4883bf')
-        }
-        for(const b of [x+5,x+119])box(ink,b,176,6,61)
-        plate(x+49,218,23,'#162135');plate(x+80,221,19,'#195a8a')
-      } else {
-        for(let j=0;j<3;j++){
-          box(ink,x+12,210-j*14,94,12)
-          box(j===2?neon:'#3366a3',x+13,211-j*14,92,3)
-        }
-        oval(ink,x+72,210,29,30)
-        oval(wash(183,238,'#3fa6e7','#18356c'),x+72,210,27,28)
-        oval('#affbff66',x+65,195,9,5)
-      }
-    }
-    fill('#01112bca',189,246,411,246,468,279,132,279)
-    line(neon,2,134,279,466,279)
-    text('SL',300,292,12,neon)
+    venueBackdrop(c,w,h,venue||'deck')
   }
   c=canvas.getContext('2d')
   setup()
@@ -187,9 +142,13 @@ export function trainingArtist(canvas,model,mode,tier,accessory,portrait={},tech
     c.restore()
   }
 
-  return function draw({i=0,f=0,effort=0,hit=false,age=1,active=false}={}){
+  return function draw({i=0,f=0,effort=0,hit=false,age=1,active=false,target=.5}={}){
     c.drawImage(back,0,0,w,h)
     if(pool){poolFrame(i,f,hit);return}
+    if(mode==='pushup'||mode==='crunch'||mode==='handstand'){
+      floorExercise(c,mode,look,portrait.current||head,{dark,mid,bright,shorts,hemDark,accent},f,i,active,target)
+      return
+    }
     const hop=mode==='jump'||mode==='rope',barbell=mode==='squat',pull=mode==='pullup',balance=mode==='core'
     const lift=hop&&age<1 ? 38*4*age*(1-age):0
     const tuck=mode==='jump'?lift*.53:0

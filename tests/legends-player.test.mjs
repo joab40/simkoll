@@ -32,9 +32,9 @@ test('Each original figure keeps its category and swimwear through styling',()=>
 })
 
 test('All five base swimmers preserve existing IDs and lead a four-leg relay',()=>{
-  assert.deepEqual(options.avatar,['Nova','Leo','Lia','Ren','David'])
+  assert.deepEqual(options.avatar,['Nova','Jon','Lisa','Max','Dave'])
   const members=presets.map(preset=>({...initial,...preset}))
-  assert.deepEqual(avatarOrder.map(id=>options.avatar[id]),['Nova','Ren','Lia','Leo','David'])
+  assert.deepEqual(avatarOrder.map(id=>options.avatar[id]),['Nova','Max','Lisa','Jon','Dave'])
   for (const swimmer of members) {
     for(const hair of options.hair.keys()){
       const player={...swimmer,hair,cap:0}

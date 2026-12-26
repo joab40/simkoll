@@ -133,7 +133,7 @@ function direct(cam,poses,t,mode,race){
     const fov=m.stroke==='freestyle'?34:41
     const breast=m.stroke==='breaststroke'
     frame(fov,x+dir*((breast?2.23:1.37)+.34*pull),(breast?.29:.56)+.55*pull,
-      z+side*Math.min(2.04,(breast?.94:1.67)+.34*pull+.32*(mobile-1)),x+dir*.344,.108,z-side*.15)
+      z+side*Math.min(2.04,(breast?.94:1.67)+.34*pull+.32*(mobile-1)),x+dir*.344,breast?.16:.108,z-side*.15)
   }
   cam.lookAt(target)
   cam.updateProjectionMatrix()

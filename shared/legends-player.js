@@ -51,7 +51,7 @@ export const options = {
   paddles:['Utan','Paddlar'], resistance:['Utan','Fallskärm','Gummiband'],
   boardColor:['Svart','Röd','Blå'], buoyColor:['Svart','Blåvit'], finColor:['Vit','Svart'],
   board:['Utan','Med platta'], buoy:['Utan','Med dolme'],
-  style:['Allround','Sprint','Distans','Tekniker'], avatar:['Nova','Leo','Lia','Ren','David'],
+  style:['Allround','Sprint','Distans','Tekniker'], avatar:['Nova','Jon','Lisa','Max','Dave'],
   watch:['Utan','Med klocka'], fins:['Utan','Med fenor'],
   skin:['Ljus','Persika','Gyllene','Brun','Mörk'], hairColor:hairColors,
   eyes:['Blå','Grön','Brun','Gråviolett'], color:['Havsblå','Korall','Violett','Mint','Guld','Stål','Svart'],

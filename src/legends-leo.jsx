@@ -36,11 +36,11 @@ function StudioLeo() {
     novaArtist()(ref.current,'idle',0,{model:{...initial,...presets[1]},view:'stage'})
   },[])
   return <div className="leo-pose"><canvas className="leo-old" ref={ref} width="1272" height="1800"
-    role="img" aria-label="Leo med tidigare grafik" /></div>
+    role="img" aria-label="Jon med tidigare grafik" /></div>
 }
 
 const leo = {
-  name:'Leo', subtitle:<><i/>Finland</>, image:illustration, artist:leoArtist,
+  name:'Jon', subtitle:<><i/>Finland</>, image:illustration, artist:leoArtist,
   original, randomKit, groups, references:{cover:'Omslag',studio:'Tidigare grafik'},
 }
 
@@ -55,7 +55,7 @@ function Scene({figure,kit,zoom,setZoom}) {
       {compare && <div className="leo-frame">
         {compare==='cover' ? <>
           <div className="leo-pose"><div className="leo-print">
-            <img src={cover} alt="Leo på omslaget" />
+            <img src={cover} alt="Jon på omslaget" />
           </div></div>
           <button type="button" className="leo-label" onClick={()=>dialog.current.showModal()} aria-haspopup="dialog">
             Omslaget <Icon name="expand"/></button>
@@ -83,10 +83,10 @@ function Scene({figure,kit,zoom,setZoom}) {
       </div>
     </div>
     {compare==='cover' && <dialog ref={dialog} aria-label="Omslaget till Swim Legends" onClick={e=>{if(e.target===dialog.current)dialog.current.close()}}>
-      <div><strong>Leo står längst till höger</strong>
+      <div><strong>Jon står längst till höger</strong>
         <button type="button" onClick={()=>dialog.current.close()}>Stäng <Icon name="close"/></button>
       </div>
-      <img src={cover} alt="Nova, Ren, Lia och Leo i simhallen" />
+      <img src={cover} alt="Nova, Max, Lisa och Jon i simhallen" />
     </dialog>}
   </div>
 }

@@ -1,3 +1,4 @@
+import { landModes } from './legends-venues.js'
 import { gymModes,defaultGym } from './legends-gym.js'
 import { strengthen,strengthProgress } from './legends-strength.js'
 import { addStroke,favoriteRate,parts,poolKicks,strokeBonus,strokes,specialRules,specialties } from './legends-special.js'
@@ -22,7 +23,7 @@ export function coachPlan(view,{focus,stroke,budget}){
     options.push({group,mode,part,energy,gainz,existing:existing||0,today,sets:0})
   }
   for(const id of Object.keys(gymModes))offer('gym',id)
-  for(const id of ['core','jump','rope'])offer('land',id)
+  for(const id of landModes)offer('land',id)
   for(const id of parts)offer('swim',specialties[id].mode,id)
   let left=budget,gainz=0
   const spent={gym:0,land:0,swim:0}

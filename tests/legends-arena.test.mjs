@@ -21,7 +21,7 @@ test('a single relay replay keeps its visible team even when another lane wins t
 })
 
 test('arena reuses KM reaction and split clocks for two fixed 50 m performances',()=>{
-  assert.deepEqual(swimmers.map(p=>[p.lane,p.name]),[[4,'David'],[5,'Leo']])
+  assert.deepEqual(swimmers.map(p=>[p.lane,p.name]),[[4,'Dave'],[5,'Jon']])
   for(const p of swimmers){
     const event={distance:50,stroke:'freestyle',relay:false}
     const race=swimRace(event,25,[p],()=>.5)
@@ -31,7 +31,7 @@ test('arena reuses KM reaction and split clocks for two fixed 50 m performances'
     assert.equal(race.times.length,2)
   }
   assert.ok(swimmers[0].split<swimmers[1].split)
-  assert.equal(winner.name,'Leo')
+  assert.equal(winner.name,'Jon')
 })
 
 test('paused poses are reproducible through seeks, including the turn and both lengths',()=>{
@@ -117,7 +117,7 @@ function heatLane(event,pool,lane){
 test('official replays preserve every saved lane and split, ties and gaps, without generating a new result',()=>{
   const event={distance:50,stroke:'freestyle'}
   const lanes=Array.from({length:8},(_,i)=>heatLane(event,25,i+1))
-  assert.deepEqual(studio.swimmers.map(p=>p.name),['Ren','Nova','David','Leo','Lia'])
+  assert.deepEqual(studio.swimmers.map(p=>p.name),['Max','Nova','Dave','Jon','Lisa'])
   for(const row of lanes.slice(1,3))Object.assign(row,{reactions:[77],times:[1099,1200],total:2299})
   const saved=structuredClone(lanes)
   const race=raceFromHeat({lanes,event,pool:25,laneCount:8,round:'Final'})
@@ -173,7 +173,7 @@ test('all KM relays preserve the four saved looks, split clocks, stroke order an
     const strokes=lengthsFor(event,pool)
     const n=event.distance/pool
     assert.equal(race.distance,4*event.distance)
-    assert.deepEqual(race.swimmers.map(p=>p.legs.map(l=>l.name)),[['Nova','Ren','Lia','David'],['Leo','Lia','David','Nova']])
+    assert.deepEqual(race.swimmers.map(p=>p.legs.map(l=>l.name)),[['Nova','Max','Lisa','Dave'],['Jon','Lisa','Dave','Nova']])
     for(const team of race.swimmers){
       let total=0
       for(const [i,leg] of team.legs.entries()){

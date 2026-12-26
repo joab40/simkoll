@@ -22,10 +22,10 @@ function RaceGear({kit,change}) {
 }
 
 const david = {
-  name:'David', subtitle:'Sundsvall', image, artist:davidArtist,
+  name:'Dave', subtitle:'Sundsvall', image, artist:davidArtist,
   original:raceKit, randomKit:randomRaceKit,
   groups:[['Badbyxor','jammers',Jammers],['Simprylar','cap',RaceGear],['Tillbehör','watch',Extras]],
-  references:{leo:'Leo',original:'Original'},
+  references:{leo:'Jon',original:'Original'},
 }
 
 export default function DavidPrototype() {

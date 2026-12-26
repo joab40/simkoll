@@ -257,7 +257,9 @@ export function techniqueScene(canvas,swimmer){
       const fixed=view==='wall'
       const anchor=Math.min(athlete.pool-1.94,Math.max(1.94,x))
       const cx=fixed?anchor:x+.1*dir*(1-close)
-      const cy=top?0:fixed?mix(-.44,1.04,dive):y+.12*dive
+      // Keep high breaststroke breaths in frame without tracking each rise.
+      const clearance=pose.m.stroke==='breaststroke'?.08*pose.m.swim:0
+      const cy=top?0:fixed?mix(-.44,1.04,dive):y+.12*dive+clearance
       const span=fixed?4.65:front?1.88:under?2.92:3.16
       const vertical=Math.max(span*h/w,top?pose.m.stroke==='butterfly'?2.22:1.75:mix(mix(front?1.42:1.72,2.24,close),2.34,dive))
       const horizontal=vertical*w/h

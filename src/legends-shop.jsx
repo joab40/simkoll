@@ -102,7 +102,7 @@ export default function Shop({initial,center,send,pending,train,player,openStudi
     ? item.effect==='shield'?'En räddad miss ger 50 spelpoäng och räknas som träff. Skyddet fylls på varje omgång.':
       item.effect==='boost'?'Ger extra Gainz för träffar när du använder energi.':
       item.effect==='precision'?'Du får mer plats att träffa grönt.':'Markören rör sig långsammare så du får mer tid.'
-    : area.id==='dryland'?'Hopprepet ingår i landpaketet. Samma tempo och bonus gäller för alla tre övningar på land.':
+    : area.id==='dryland'?'Hopprepet ingår i landpaketet. Samma tempo och bonus gäller för alla övningar på land.':
       area.id==='strength'?'Samma tempo och bonus gäller för knäböj, bänkpress, marklyft och chins.':
       'Styr tempot och bonusen i Vändningsjakten.'
   return <div className="gear-shop" style={{'--gear':item.color}}>

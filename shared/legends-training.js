@@ -24,6 +24,12 @@ export const exercises = {
     guide:'Tryck när markören träffar grönt för att hoppa över hindret.' },
   core: { title:'Bålbalans', skill:'Bålstyrka', tap:'Balansera', count:7, period:2150, target:.5, window:.13,
     guide:'Tryck när balansbrädan är vågrät och markören står i mitten.' },
+  pushup: { title:'Armhävningar', skill:'Pressuthållighet', tap:'Pressa', count:6, period:2200, target:.6, window:.14,
+    guide:'Tryck i det gröna fältet när bröstet är som närmast mattan.' },
+  crunch: { title:'Mage · core', skill:'Bålkontroll', tap:'Spänn', count:8, period:1900, target:.55, window:.15,
+    guide:'Tryck i grönt när axlarna är som högst i varje crunch.' },
+  handstand: { title:'Handstående', skill:'Kroppslinje', tap:'Balansera', count:6, period:2400, target:.5, window:.12,
+    guide:'Tryck i grönt när fötterna är rakt ovanför händerna.' },
 }
 
 export function roundRules(mode,tier,extraId,set) {

@@ -9,8 +9,8 @@ import { references, matchReference, lineupOrder } from './legends-graphics/refe
 import './legends-graphics-studio.css'
 
 const LegendsAvatar = deferredPanel(() => import('./legends-avatar.jsx'), 'Hämtar avatarstudion…')
-const LeoPrototype = deferredPanel(() => import('./legends-leo.jsx'), 'Hämtar Leo…')
-const DavidPrototype = deferredPanel(() => import('./legends-david.jsx'), 'Hämtar David…')
+const LeoPrototype = deferredPanel(() => import('./legends-leo.jsx'), 'Hämtar Jon…')
+const DavidPrototype = deferredPanel(() => import('./legends-david.jsx'), 'Hämtar Dave…')
 const FaceStudio = deferredPanel(() => import('./legends-face-studio.jsx'), 'Hämtar Ansiktsstudion…')
 const AnimationStudio = deferredPanel(() => import('./legends-animation.jsx'), 'Hämtar Animationsstudion…')
 const DevelopmentStudio = deferredPanel(() => import('./legends-development.jsx'), 'Hämtar Utvecklingsstudion…')
@@ -25,7 +25,7 @@ const tools = [
   ['technique', 'Simteknikstudio', 'Jämför rytm, andning och benspark i 3D', 'M2 17q2 2 5 0t5 0 5 0 5 0M2 21q2 2 5 0t5 0 5 0 5 0M4 14l6-5-4-4 3-2 7 7-5 4M20 6a2 2 0 1 1-4 0 2 2 0 1 1 4 0Z'],
   ['development', 'Utvecklingsstudio', 'Simulera upp till 24 månaders träning', 'M3 3v17h18M7 14l5-6 3.5 3.5L21 5M16 5h5v5'],
   ['arena', 'Arenastudio 4.0', 'Livedata, rekordlinjer och lagkapper i 3D', 'M3 8l9-5 9 5-9 5-9-5ZM3 8v9l9 5 9-5V8M12 13v9M7.5 5.5l9 5'],
-  ['lab', 'Grafiklabbet', 'Prototyper för Nova, Leo och David', 'M8 3h8M10 3v7L3.8 19q-1 2 1.5 2h13.4q2.5 0 1.5-2L14 10V3M7 14q2-1 5 0t5 0'],
+  ['lab', 'Grafiklabbet', 'Prototyper för Nova, Jon och Dave', 'M8 3h8M10 3v7L3.8 19q-1 2 1.5 2h13.4q2.5 0 1.5-2L14 10V3M7 14q2-1 5 0t5 0'],
 ]
 const prototypes = [
   [0, 'Poser och träningsprofiler', NovaPrototype],

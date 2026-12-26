@@ -17,6 +17,10 @@ export const legendsTrainingFaq = [
     answer: 'En splitt visar hur lång tid de senaste 25 eller 50 meterna tog. Totalt visar tiden från start. I en 50-metersbassäng märks beräknade tider mitt i längden med ≈. I lagkapp räknas sträcktiden från lagkamratens väggträff. Växlingstiden ingår i nästa simmares sträcka.',
   },
   {
+    question: 'Var tränar jag på Himlabadet?',
+    answer: 'Styrkegymmet ligger under det välvda taket. I Simhallen hittar du landträningen till vänster om läktaren och Lilla gymmet med armhävningar och chins en trappa upp. I Utegymmet vid utebassängen kan du träna mage, handstående och pullups. Pullups och chins utan extravikt räknas till samma PB.',
+  },
+  {
     question: 'Hur sätter jag PB i knäböj?',
     answer: 'Du börjar på 20 kg. Fem lyft för 5 energi ger 5 Gainz i benstyrka och 3 XP. För att låsa upp tyngre vikter behöver du flera bra serier, helst på olika speldagar. Välj PB-försök och släpp i grönt tre gånger i rad. Din tyngsta godkända serie sparas. PB-försöket är gratis, ger ingen träningsbonus och görs utan hjälp av utrustningen. Vikterna är bara till för din avatar.',
   },
@@ -78,7 +82,7 @@ export const legendsTrainingFaq = [
   },
   {
     question: 'Vad betyder min tävlingsklass?',
-    answer: 'Din grundfigur bestämmer klassen när du skapar simmaren. Nova och Lia simmar i klassen Tjejer. Leo, Ren och David simmar i klassen Killar. Du kan ändra utseende och kläder efteråt. Du går från Ungdom till Junior och sedan Senior när du samlar XP. Se nästa gräns under Min utveckling och dina klassbästan under Mina PB. Grundtiden följer gren, bassäng och klass. Alla får lika mycket XP och Gainz. I Rekordboken finns även verkliga junior- och seniorrekord att utmana.',
+    answer: 'Din grundfigur bestämmer klassen när du skapar simmaren. Nova och Lisa simmar i klassen Tjejer. Jon, Max och Dave simmar i klassen Killar. Du kan ändra utseende och kläder efteråt. Du går från Ungdom till Junior och sedan Senior när du samlar XP. Se nästa gräns under Min utveckling och dina klassbästan under Mina PB. Grundtiden följer gren, bassäng och klass. Alla får lika mycket XP och Gainz. I Rekordboken finns även verkliga junior- och seniorrekord att utmana.',
   },
   {
     question: 'Hur fungerar Mina verkliga mål?',

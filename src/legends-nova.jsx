@@ -33,7 +33,7 @@ function Cover({close}){
     onCancel={close} onClick={e=>{if(e.target===dialog.current)close()}}>
     <div><header>Nova är längst till vänster
       <button type="button" onClick={close}>Stäng ×</button></header>
-      <img src="/swim-legends-studio.jpg" alt="Nova, Ren, Lia och Leo i simhallen på omslaget till Swim Legends" />
+      <img src="/swim-legends-studio.jpg" alt="Nova, Max, Lisa och Jon i simhallen på omslaget till Swim Legends" />
     </div>
   </dialog>
 }

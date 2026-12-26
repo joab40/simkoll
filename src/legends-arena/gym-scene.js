@@ -1,3 +1,4 @@
+import { venueBackdrop } from '../legends-graphics/venue-room.js'
 import { clubWall } from '../legends-graphics/gym-room.js'
 import * as T from 'three'
 import { makeAthlete } from './athlete.js'
@@ -31,16 +32,24 @@ function panel(group,w,h,x,y,z,draw,width=1024){
   const mat=new T.MeshBasicMaterial({map,transparent:true,depthWrite:false})
   return part(group,new T.PlaneGeometry(w,h),mat,x,y,z)
 }
-function studio(root,yaw,mode){
+function studio(root,yaw,mode,venue){
   const room=new T.Group()
   room.rotation.y=pi/2-yaw
   root.add(room)
   const bench=mode==='bench',pull=mode==='pullup'
   const height=bench?2.05:pull?4.12:3.26
-  const wall=panel(room,10,height,bench?0:pull?-.86:.66,height/2,-2.36,(c,w,h)=>clubWall(c,w,h,4/height),2048)
+  const wall=panel(room,10,height,venue||bench?0:pull?-.86:.66,height/2,-2.36,(c,w,h)=>
+    venue?venueBackdrop(c,w,h*296/192,venue):clubWall(c,w,h,4/height),2048)
   wall.material.transparent=false
   wall.material.depthWrite=true
   const floor=panel(room,12,10,0,-.002,0,(c,w,h)=>{
+    if(venue){
+      c.fillStyle='#394659';c.fillRect(0,0,w,h)
+      c.fillStyle='#1f2c3b'
+      for(let x=0;x<w;x+=64)c.fillRect(x,0,1.5,h)
+      for(let y=0;y<h;y+=64)c.fillRect(0,y,w,1.5)
+      return
+    }
     c.fillStyle='#be915e';c.fillRect(0,0,w,h)
     c.translate(w/2,h/2)
     for(const x of [-308,0,308]){
@@ -67,6 +76,7 @@ function studio(root,yaw,mode){
     g.addColorStop(0,pull?'#10132480':'#02091fea');g.addColorStop(1,'#02091f00')
     c.fillStyle=g;c.fillRect(-w/2,-w/2,w,w)
   },256).rotation.x=-pi/2
+  if(venue)return
   // Blue competition benches and plate trees in the adjacent bays.
   for(const s of [-1,1]){
     const x=s*2.03
@@ -86,14 +96,14 @@ function studio(root,yaw,mode){
     }
   }
 }
-function rack(root,mode){
+function rack(root,mode,venue){
   const pull=mode==='pullup',bench=mode==='bench'
   const x=pull?.125:bench?-.66:-.56
   const h=pull?pullHeight:bench?1.42:2.13
   for(const s of [-1,1]){
     const z=s*.635
     const post=pull?x-.44:x
-    const paint=pull?0xeee9d9:navy
+    const paint=venue==='outdoor'?0xe83821:venue==='loft'?0x141d2e:pull?0xeee9d9:navy
     box(root,paint,.98,.066,.103,post+.19,.037,z)
     box(root,steel,.066,h,.063,post,h/2,z)
     box(root,paint,.092,h*.65,.084,post,h*.325,z)
@@ -158,7 +168,7 @@ function barbell(root,bench,dead){
   }
 }
 
-export function gymScene(canvas,model,mode,extra){
+export function gymScene(canvas,model,mode,extra,venue){
   const mobile=mobileArena(),resolution=arenaResolution(mobile,true)
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(29,1,.04,24)
   const bench=mode==='bench',pull=mode==='pullup'
@@ -171,8 +181,8 @@ export function gymScene(canvas,model,mode,extra){
   scene.background=new T.Color(0x05162e)
   const move=makeAthlete(root,{...p,size:1},mobile)
   root.scale.setScalar(p.size)
-  studio(root,yaw,mode)
-  if(!dead)rack(root,mode)
+  studio(root,yaw,mode,venue)
+  if(!dead)rack(root,mode,venue)
   let pendant,disc
   const lift=pull?null:barbell(bar,bench,dead)
   if(pull){

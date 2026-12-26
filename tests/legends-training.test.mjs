@@ -140,6 +140,29 @@ test('Each exercise has a reachable scoring zone with shorter timing windows for
   }
 })
 
+test('the mat exercises keep separate records and share only dryland credit',()=>{
+  let state=setup()
+  const before=view(state).energy
+  for(const mode of ['pushup','crunch','handstand']){
+    const rules=roundRules(mode,0)
+    const area=stationFor(mode)
+    assert.equal(area.id,'dryland')
+    const begun=apply(state,act(state,{...start,mode,limit:5},0,mode))
+    const moves=Array(rules.count).fill(Math.round(rules.period*rules.target))
+    const round=act(begun,{...finish,moves,roundId:mode},rules.count*rules.period)
+    assert.equal(round.result.hits,rules.count)
+    assert.equal(round.center.records[mode+'-0'],100*rules.count)
+    assert.equal(round.center.gainz[mode],5)
+    state=apply(begun,round)
+  }
+  const center=view(state)
+  assert.equal(before-center.energy,15)
+  assert.equal(stationGainz(center,stationFor('core')),15)
+  const progress=careerProgress({played:center.gainz})
+  assert.equal(progress.xp,9)
+  assert.deepEqual(progress.conditioning,{land:9,gym:0})
+})
+
 test('Only server-timed rounds grant Gainz and gear bonus scales with successful moves',()=>{
   const base=advanced(),bought=apply(base,act(base,buy))
   const begun=apply(bought,act(bought,{...start,tier:2,limit:25}))

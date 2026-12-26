@@ -140,7 +140,7 @@ export default function ArenaStudio({heat,clip,monitor=false}){
     <div className="arena-picker">
       <div><b>{monitor?'Lagkappsmonitor':'Arenastudion 4.0'}</b><span>Testlopp · {race.event} · {race.pool} m</span></div>
       {!monitor&&<div role="group" aria-label="Startfält">
-        {['Alla fem','David mot Leo','Lagkapp'].map(name=>
+        {['Alla fem','Dave mot Jon','Lagkapp'].map(name=>
           <button type="button" key={name} aria-pressed={mode===name} onClick={()=>setMode(name)}>{name}</button>)}
       </div>}
       {race.relay&&<div className="ar-example">
@@ -342,7 +342,7 @@ function Player({race,heat,source,monitor,initialLane='tv',onFollow,autoplay=fal
           style={race.relay?{background:clubColors[p.color]}:undefined} ref={el=>{markers.current[i]=el}}>{p.lane}</span>)}
         <div className="ar-brand"><b>Swim Legends</b><span>{clip?.label??raceName}</span></div>
         <div className="ar-clock"><b>{readout}</b><span>{poster?race.pool===25?'Kortbana':'Långbana':phase}</span></div>
-        {!showTaps&&time<0&&<div className="ar-ready">{time< -1.6?(race===duel?'David mot Leo':race.event):'På era platser'}</div>}
+        {!showTaps&&time<0&&<div className="ar-ready">{time< -1.6?(race===duel?'Dave mot Jon':race.event):'På era platser'}</div>}
         {showTaps&&<TapMeter clip={clip} time={time}/>}
         {!showTaps&&time<finish&&(focused||camera==='under'||camera==='tv'&&time>=1.68)&&
           (race.relay?time>=.48&&<TeamFocus team={follow} time={time} poster={poster}/>:

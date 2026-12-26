@@ -54,14 +54,14 @@ målgång. Kör `node --test tests/legends-portrait.test.mjs`.
 
 I `legends-graphics-studio.jsx` finns ingångarna till Avatarstudio,
 Animationsstudio, Simteknikstudio, Utvecklingsstudio, Arenastudio och Grafiklabbet.
-Översikten använder spelets grundfigurer. David och Leo är bildreferenser
+Översikten använder spelets grundfigurer. Dave och Jon är bildreferenser
 för alla fem. `references.js` anger visningsordningen och väljer den andra
 referensen om båda platserna annars skulle visa samma figur.
 
 I rörelse öppnar Animationsstudion med översiktens grundfigurer och utsnitt.
 När Animationsstudion öppnas direkt använder den tränarens lokala lag.
 Både jämförelsen i par och Alla fem delar bildruta, hastighet och träningsprofil.
-Grafiklabbet samlar prototyperna för Nova, Leo och David. Varje prototyp
+Grafiklabbet samlar prototyperna för Nova, Jon och Dave. Varje prototyp
 laddas först när den öppnas och dess val stannar i förhandsvisningen.
 
 ## Simteknikstudion 3.0
@@ -98,7 +98,7 @@ att kontrollera bland annat andningssida, voltvändningar och svaldrag.
 ## Avatarstudio och Nova i Grafiklabbet
 
 Avatarstudion laddar illustrationerna via `legends-illustration.jsx`. Nova,
-Ren, Lia, Leo och David har samma sparade id:n som i `shared/legends-player.js`.
+Max (tidigare Ren), Lisa (Lia), Jon (Leo) och Dave (David) har samma sparade id:n som i `shared/legends-player.js`.
 `legends-wardrobe.jsx` läser både äldre enskilda figurer och hela lag.
 Spelarkarriären visar omslagsfigurerna vid figurval och i porträtt.
 I simhallen och Min utveckling visas den personliga figuren med
@@ -118,7 +118,7 @@ för jämförelsen med den äldre pixelgrafiken.
 `face.js` ritar ansiktsdragen och styr ögonlock och leenden. I `hair.js`
 ritas hårfästet separat från knuten och flätan som rör sig med huvudet.
 Frisyrer och mössor återanvänds i både miniatyrer och helfigur. Kontrollera
-flätan vid axeln och handen när simmaren justerar glasögonen. Leo vänder
+flätan vid axeln och handen när simmaren justerar glasögonen. Jon vänder
 sig åt vänster, så kontrollera även flaggornas riktning.
 
 Kontrollera alla fem
@@ -143,7 +143,7 @@ mössa. Davids ursprungliga Smaragd finns i `david/headgear.js`.
 huvudet vid nacken och håller glasögonen på ett eget lager. Själva
 rörelsekroppen använder lederna i `animation/`. Vid ett frisyrbyte behåller
 både studion och spelet vald vy. Kontrollera genom att byta mellan Kort
-och Lockigt på Leo, med och utan mössa, i helfigur och i rörelse.
+och Lockigt på Jon, med och utan mössa, i helfigur och i rörelse.
 
 `avatarOrder` i `shared/legends-player.js` styr figurvalets ordning.
 `relayTeam` ger den valda spelaren första sträckan och väljer tre andra
@@ -164,9 +164,9 @@ Motivet ändrar varken pris eller bonus.
 Köp och träningsbonusar ligger separat i `training_state`. Vid köp med
 provning kontrolleras båda versionerna och allt sparas i samma skrivning.
 
-## Leo i tränarvyn
+## Jon i tränarvyn
 
-Leo i Grafiklabbet visar en stillastående, illustrerad grundpose. Utrustningen och ångrahistoriken finns
+Jon i Grafiklabbet visar en stillastående, illustrerad grundpose. Utrustningen och ångrahistoriken finns
 bara i den öppna förhandsvisningen. Jämförelsen använder tidigare grafik
 och det ordinarie omslaget utan att läsa någons sparade lag.
 
@@ -213,7 +213,7 @@ till spelkonton. Den delar `careerProgress` med spelarens Min utveckling.
 
 Varje spelkonto har en karriär. Grundfiguren låses när simmaren skapas.
 Spelaren kan fortsätta ändra smeknamn, utseende och kläder.
-Nova och Lia simmar i klassen Tjejer. Leo, Ren och David simmar i klassen Killar.
+Nova och Lisa simmar i klassen Tjejer. Jon, Max och Dave simmar i klassen Killar.
 Äldre sparade tävlingsklasser behålls. Servern
 läser bara den inloggade simmarens registrerade pass från startveckan
 och matchar simträningens fokus enligt träningsdagbokens regler. Varje
@@ -236,7 +236,7 @@ för att kontrollera tillväxt, träningsmix, historik och kontogränser.
 
 Ändringarna i Animationsstudion stannar i förhandsvisningen. Jämför kan
 visa en referens, grundbilden med vald utrustning, spelets utsnitt eller
-alla fem i samma bildruta. Leo har
+alla fem i samma bildruta. Jon har
 även ett utsnitt från `public/swim-legends-studio.jpg` (1500 × 750).
 Kontrollera konturen i `coverLeo` om omslaget ändras.
 
