@@ -1,6 +1,7 @@
 import { stageNames } from '../shared/legends-levels.js'
 import React,{useEffect,useState} from 'react'
-import { eventLabel, kmTime } from '../shared/legends-km-engine.js'
+import { eventCode, eventLabel, kmTime } from '../shared/legends-km-engine.js'
+import { aquaPoints } from '../shared/legends-aqua.js'
 import { recordLevels } from '../shared/legends-record-book.js'
 import { gainLabels,raceGains } from '../shared/legends-competition.js'
 import { meetById } from '../shared/legends-tour.js'
@@ -62,6 +63,7 @@ export default function Finish({result,previous,person,event,pool,duelWin}){
   const delta=previous?previous.total-total:0
   const pb=!previous||delta>0
   const medal=award?.place<=3
+  const aqua=award&&aquaPoints({key:pool+'-'+eventCode(event),total,raceClass:award.raceClass})
   const [motion]=useState(()=>!window.matchMedia('(prefers-reduced-motion: reduce)').matches)
   const celebrate=pb||medal||!!duelWin||!!result.stagePB
   const title=award?.record?recordLevels[award.record].label:!previous?'Ditt första PB!':pb?'Nytt personbästa!':
@@ -75,6 +77,7 @@ export default function Finish({result,previous,person,event,pool,duelWin}){
       <h2>{title}</h2>
       <b>{eventLabel(event)}</b>
       <strong>{kmTime(total)}</strong>
+      {aqua!=null&&<b>{aqua} AQUA-poäng</b>}
       <p>{!previous?'Din första tid i grenen.':delta===0?'Samma tid som ditt PB.':(Math.abs(delta)/100).toFixed(2).replace('.',',')+
         (pb?' s snabbare än ditt PB':' s från ditt PB')+' · '+kmTime(previous.total)}</p>
       {result.stage&&<b>{stageNames[result.stage]}{result.stagePB==='first'?' · Första tiden i klassen':result.stagePB?' · ★ Ditt bästa lopp i klassen':''}</b>}

@@ -380,6 +380,7 @@ test('club records use the official start date across eligible groups, without o
     }
   })
   const guest=await legendsClub({...options,profile:{id:ids[0]},filter:'',body:{action:'club-records'}})
+  assert.deepEqual(guest.aquaSwimmers,[])
   assert.equal(guest.records.length,1)
   assert.equal(guest.records[0].total,3000)
   assert.deepEqual(guest.records[0].holders,[{nickname:'Simmare i en annan grupp',date:'2027-01-23',source:'Sundsvall Cup'}])
@@ -390,6 +391,15 @@ test('club records use the official start date across eligible groups, without o
   assert.equal(grouped.classRecords.Dam[0].total,3010)
   assert.equal(grouped.classRecords.Herr[0].total,3000)
   assert.equal(grouped.classRecords.Herr[0].holders[0].nickname,'Simmare i en annan grupp')
+  assert.equal(grouped.aquaSwimmers.length,1)
+  assert.equal(grouped.aquaSwimmers[0].mine,true)
+  assert.equal(grouped.aquaSwimmers[0].nickname,'Avatar 0')
+  assert.equal(grouped.aquaSwimmers[0].aqua[0].total,3010)
+  assert.doesNotMatch(JSON.stringify(grouped.aquaSwimmers),/Avatar 1|profile|club_key|10000000-|20000000-/)
+  const groupBoard=await legendsClub({...options,body:{action:'club-records'}})
+  assert.equal(groupBoard.aquaSwimmers.length,1)
+  assert.equal(groupBoard.aquaSwimmers[0].mine,undefined)
+  assert.equal(groupBoard.people,undefined)
   assert.deepEqual(grouped.records,guest.records)
   rows[1].ledger['v27-013'][0].raceClass='Dam-senior'
   const merged=await legendsClub({...options,profile:{id:ids[0]},filter:'',body:{action:'club-records'}})
@@ -409,6 +419,7 @@ test('club records use the official start date across eligible groups, without o
   assert.equal(coach.people[0].results[0].total,2790)
   rows[1].ledger['v27-013'][0].simulated=true
   const updated=await legendsClub({...options,body:{action:'club-monitor'}})
+  assert.equal(updated.people[1].aqua[0].simulated,true)
   assert.equal(updated.records[0].holders[0].simulated,true)
   assert.equal(updated.people[1].results[0].simulated,true)
   const preview=await legendsClub({...options,studio:null,body:{action:'club-monitor'}})

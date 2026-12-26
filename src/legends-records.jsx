@@ -1,22 +1,26 @@
 import { xpForLevel,careerStage,stageNames } from '../shared/legends-levels.js'
 import React,{useState} from 'react'
-import { eventLabel, kmTime } from '../shared/legends-km-engine.js'
+import { eventLabel, kmTime, swimRace } from '../shared/legends-km-engine.js'
 import { raceClasses } from '../shared/legends-special.js'
+import { aquaBests } from '../shared/legends-aqua.js'
 import { clubRecords, eventsByKey } from '../shared/legends-monitor.js'
 import { favoriteStrokes, playerCategory, strokeName } from '../shared/legends-player.js'
 import './legends-records.css'
 
 // Practice is separate from the server roster and never submitted.
-export function practiceResults(roster){
+export function practiceResults(roster,me){
   const people=roster.map((p,i)=>{
     const stroke=favoriteStrokes[i%5]
-    const results=[25,50].flatMap(pool=>[100,200].map(distance=>({
-      key:pool+'-'+distance+'-'+(stroke==='medley'&&distance<4*pool?'freestyle':stroke),
-      source:pool===25?'Sundsvall Cup':'KM',date:pool===25?'2027-01-23':'2027-02-13',
-      total:Math.round((distance/100)*(5724+134*(i%5)+29*i+pool*3+(distance===200?290:0))),
-    })))
     const raceClass=playerCategory(p.model)
-    return {...p,model:{...p.model,raceClass,favoriteStroke:stroke},results,
+    const model={...p.model,raceClass,favoriteStroke:stroke}
+    const results=[25,50].flatMap(pool=>[100,200].map(distance=>{
+      const style=stroke==='medley'&&distance<4*pool?'freestyle':stroke
+      const {total}=swimRace({distance,stroke:style},pool,[{model,level:p.level}],()=>((i+pool+distance)%9+1)/10)
+      return {key:pool+'-'+distance+'-'+style,total,source:pool===25?'Sundsvall Cup':'KM',
+        date:pool===25?'2027-01-23':'2027-02-13'}
+    }))
+    const aqua=aquaBests(results.map(row=>({...row,raceClass,stage:careerStage(p.level)})))
+    return {...p,model,results,aqua,mine:p.id===me,
       activity:['tour','academy',null,'club','racing','center',null,'home',null][i],
       card:{level:p.level,xp:xpForLevel(p.level),energy:45+i*6,coins:810-i*49}}
   })

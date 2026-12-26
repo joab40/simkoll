@@ -1,0 +1,62 @@
+.sl-aqua {
+  display:grid;grid-template-columns:minmax(0,1fr);gap:14px;container-type:inline-size;
+  font-variant-numeric:tabular-nums;
+}
+.sl-aqua>header {
+  display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+  padding:clamp(16px,3cqw,32px);border:1px solid #3095b6;border-radius:20px;
+  background:linear-gradient(105deg,#05172ff5 10%,#09305cd9 48%,#007fa444),var(--arena,url('/swim-legends-indoor.jpg')) center 68%/cover;
+}
+.sl-aqua>header small {text-transform:uppercase;letter-spacing:.1em;color:#69f7ff;font-size:12px;font-weight:800}
+.lc-club .sl-aqua>header h3 {font-size:clamp(29px,4.7cqw,46px);margin:4px 0;letter-spacing:-.04em}
+.aq-mine {display:grid;gap:3px;padding:12px 19px;border:1px solid #36dad7;border-radius:16px;background:#05203bee}
+.aq-mine strong {font-size:21px}
+.aq-mine span {font-size:14px;font-weight:700;color:#ffdd75}
+.aq-controls {display:grid;grid-template-columns:auto repeat(3,minmax(0,1fr));align-items:center;gap:8px}
+.lc-club .lc-body .aq-controls select {width:100%;font-size:14px}
+.aq-info {display:flex;justify-content:space-between;align-items:start;gap:12px;color:#b1d6f2;font-size:14px}
+.aq-info>strong {white-space:nowrap;line-height:1.5}
+.lc-club .aq-info summary {color:#81ecff;text-align:right;font-weight:700;padding:0}
+.lc-club .aq-info details p {max-width:70ch;margin:8px 0}
+.aq-info a {color:#81ecff;text-decoration:underline}
+.sl-aqua .aq-results {display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin:0;padding:0;list-style:none}
+.aq-results li {
+  display:grid;grid-template-columns:44px minmax(0,1fr) minmax(0,1.55fr) 92px 84px;
+  gap:14px;align-items:center;border:1px solid #26577e;border-radius:15px;
+  padding:14px 18px;background:linear-gradient(108deg,#11345b,#061c36);
+}
+.aq-results li[data-rank="1"] {--metal:#ffd150;--light:#fff1b1;background:linear-gradient(110deg,#45372c,#132f50 42%,#0d2845);border-color:#b6904b}
+.aq-results li[data-rank="2"] {--metal:#acbfd8;--light:#f6fcff}
+.aq-results li[data-rank="3"] {--metal:#e58f5e;--light:#ffd6a8}
+.aq-results li[data-mine=true] {border-color:#48ffe0;box-shadow:inset 4px 0 #48ffe0,inset 0 0 35px #0eacbb22}
+.aq-rank {display:grid;place-items:center;min-height:40px;font-size:19px;color:#9ebfdc}
+.aq-results :is([data-rank="1"],[data-rank="2"],[data-rank="3"]) .aq-rank {
+  width:40px;border-radius:50%;background:linear-gradient(145deg,var(--light),var(--metal) 70%);color:#08223a;
+  box-shadow:inset 0 0 0 2px var(--metal),inset 0 0 0 4px #ffffff77,0 3px 8px #0005;
+}
+.aq-results small {display:block;margin-top:3px;font-size:13px;font-weight:550;color:#b0d1ee}
+.aq-name,.aq-event {overflow-wrap:anywhere;line-height:1.3}
+.aq-name strong,.aq-time {font-size:18px}
+.aq-name em {display:inline-block;margin-left:7px;font:inherit;font-weight:800;font-size:12px;font-style:normal;color:#052746;background:#68ffe0;border-radius:7px;padding:2px 6px}
+.aq-event b {font-size:15px}
+.aq-time,.aq-points {text-align:right}
+.aq-points {color:var(--light,#73edfe);font-size:25px;line-height:1.1}
+.aq-points small {font-size:11px;font-weight:750;letter-spacing:.08em}
+@container (max-width:760px) {
+  .aq-controls {grid-template-columns:repeat(3,minmax(0,1fr))}
+  .aq-controls .lc-toggle {grid-column:1/-1}
+  .aq-results li {grid-template-columns:38px minmax(0,1fr) auto;gap:6px 12px;padding:12px}
+  .aq-results .aq-rank {grid-row:1;grid-column:1}
+  .aq-results :is([data-rank="1"],[data-rank="2"],[data-rank="3"]) .aq-rank {width:36px;min-height:36px}
+  .aq-event {grid-column:1/3;grid-row:2}
+  .aq-points {grid-column:3;grid-row:1}
+  .aq-time {font-size:16px}
+}
+@container (max-width:480px) {
+  .aq-controls {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .aq-controls select:last-child {grid-column:1/-1}
+  .aq-mine {width:100%}
+  .aq-event b,.aq-results small {font-size:12px}
+  .aq-info {flex-wrap:wrap;gap:5px}
+  .lc-club .aq-info summary {text-align:left}
+}

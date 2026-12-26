@@ -4,6 +4,7 @@ import { apiRequest } from './api-request.js'
 import { legendsUrl } from './swim-legends.jsx'
 import { Figure,practiceId } from './legends-club.jsx'
 import { practiceClub } from './legends-club-demo.js'
+import AquaBoard from './legends-aqua.jsx'
 import { RecordList,practiceResults } from './legends-records.jsx'
 import { eventLabel,kmTime } from '../shared/legends-km-engine.js'
 import { eventsByKey, personalBests, refreshMs, screens } from '../shared/legends-monitor.js'
@@ -190,9 +191,9 @@ function Group({id,chosen,code,profiles}){
     .sort((a,b)=>(trainingView?0:Number(!!b.activity)-Number(!!a.activity))||a.nickname.localeCompare(b.nickname,'sv'))
   return <>
     <div ref={controls} className="lc-line lm-controls">
-      <div className="lc-toggle">{[['all','Live · '+people.length],['active','Aktiva · '+live.length],['progress','Resultatutveckling'],['overview','Gruppöversikt'],['records','Spelrekord']].map(([key,title])=>
+      <div className="lc-toggle">{[['all','Live · '+people.length],['active','Aktiva · '+live.length],['progress','Resultatutveckling'],['overview','Gruppöversikt'],['records','Spelrekord'],['aqua','AQUA-toppen']].map(([key,title])=>
         <button type="button" key={key} aria-pressed={view===key} onClick={()=>{select(null);change(key)}}>{title}</button>)}</div>
-      {view!=='records'&&<input type="search" aria-label="Sök spelare" placeholder="Namn eller simsätt" value={query} onChange={e=>{select(null);search(e.target.value)}}/>}
+      {view!=='records'&&view!=='aqua'&&<input type="search" aria-label="Sök spelare" placeholder="Namn eller simsätt" value={query} onChange={e=>{select(null);search(e.target.value)}}/>}
     </div>
     {practice?<p className="lc-note">Övningsläge · Exempel på spelare och tider. Ingen kontakt med simmarnas konton.</p>:
       <div className="lc-line">
@@ -207,7 +208,9 @@ function Group({id,chosen,code,profiles}){
       data={{groupId:recipient.group,group:recipient.group}}/>}
     {error&&<p role="alert">{error}</p>}
     {data&&(trainingView?<TrainingMonitor people={matches} cards={cards} names={names} busy={busy} selected={selected}
-      overview={view==='overview'} sprint={sprint} chooseSprint={chooseSprint} open={inspect} back={()=>change('overview')}/>:view==='records'?<RecordList records={data.records} classRecords={data.classRecords} recordsFrom={data.recordsFrom} practice={practice}/>:<>
+      overview={view==='overview'} sprint={sprint} chooseSprint={chooseSprint} open={inspect} back={()=>change('overview')}/>:
+        view==='aqua'?<AquaBoard people={people} recordsFrom={data.recordsFrom} practice={practice}/>:
+        view==='records'?<RecordList records={data.records} classRecords={data.classRecords} recordsFrom={data.recordsFrom} practice={practice}/>:<>
       {matches.length===0&&<p className="lc-note">{people.length?'Inga spelare matchar urvalet.':'Gruppens avatarer visas när simmarna går med i Klubbrummet.'}</p>}
       <div className="lm-grid">{matches.map(p=><Player key={p.id} person={p} name={names.get(p.profileId)} entry={cards[p.id]} grant={()=>chooseRecipient(p)} inspect={()=>inspect(p)}/>)}</div>
       <p>Aktiv betyder att en spelvy varit synlig under de senaste 75 sekunderna. PB omfattar KM och Sverigetouren samt bästa testtider som simmaren valt att dela. Saldon hämtas från spelarkorten.</p>

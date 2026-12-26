@@ -57,6 +57,10 @@ export const legendsTrainingFaq = [
     answer: 'Öppna Specialträning, välj bröstsim och sätt ett mål på 50 m i din bassäng. Träna till exempel svaldraget och bensparken. I kortbana har du också en vändning. Varje 100 Gainz höjer nivån i simsättet. Träningen ger störst effekt i början. Prova sedan ett testlopp mot ditt spel-PB.',
   },
   {
+    question: 'Hur fungerar AQUA-toppen?',
+    answer: 'I Klubbrummet jämför du gruppens bästa individuella lopp i KM och Sverigetouren. Du får en placering för ditt bästa lopp i urvalet. Filtrera på bassäng, klass, karriärsteg eller simsätt. Alla speltider räknas med World Aquatics bastider för 2026. Lika poäng ger delad plats. Testlopp, dueller, lagkapper och äldre tider utan tävlingsklass ingår inte.',
+  },
+  {
     question: 'Hur många tävlingsstarter ger XP och Gainz?',
     answer: 'Grundregeln är sex starter tillsammans i Sverigetouren, kompisdueller och lagkapper. Veckan börjar på måndag kl. 00 svensk tid. En duell eller en egen lagkappssträcka ger normalt 10 Gainz och 6 XP. Varje slutfört försök räknas, även med övningslaget. Du kan spela själv eller simulera loppet. Tränarens simuleringar, repriser, avbrutna lopp och lopp där du missar alla signaler tar inga belöningar. Efteråt kan du fortsätta jaga tider och medaljer.',
   },
