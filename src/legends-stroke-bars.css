@@ -1,0 +1,35 @@
+.sl-stroke-bars {
+  container:stroke-bars / inline-size; min-width:0; color:white; display:grid;
+  grid-template-columns:minmax(0,1fr); gap:5px; font-variant-numeric:tabular-nums;
+}
+.lp-body .sl-stroke-bars {
+  padding:clamp(14px,2.4cqw,26px); background:linear-gradient(125deg,#0d3054,#071e3c); border:1px solid #22537b; border-radius:18px;
+}
+.sl-stroke-bars h3, .sc-game .sl-stroke-bars h3 { font-size:17px; display:flex; align-items:center; justify-content:space-between; margin:0 }
+.sl-stroke-bars h3 span { color:#ffda69; font-size:13px }
+.sl-stroke-bars > p,.sl-stroke-bars > small,.sc-game .sl-stroke-bars > p { font-size:13px; line-height:1.35; color:#c1ddf5; margin:0 }
+.sl-stroke-bars > small { margin-top:3px }
+.sl-stroke-bars .sl-stroke-row,.sc-game .sl-stroke-bars button.sl-stroke-row {
+  --tone:#6eeaf8; display:grid; grid-template-columns:auto 1fr auto auto; align-items:center; gap:5px 10px;
+  padding:9px 10px; text-align:left; background:#0b3258; border:1px solid #295780; box-shadow:none;
+  color:#fff; font:inherit; font-size:14px; line-height:1.2; border-radius:12px; cursor:pointer;
+}
+.sl-stroke-bars button.sl-stroke-row[data-favorite=true] { --tone:#ffda69 }
+.sl-stroke-row .sc-stroke-icon, .sc-game .sl-stroke-row .sc-stroke-icon { width:32px; height:26px; grid-area:1/1/3/2; color:var(--tone) }
+.sl-stroke-title { font-weight:800 }
+.sl-stroke-title span { color:var(--tone) }
+.sl-stroke-value { font-size:12px; font-weight:650; color:#d5ebff }
+.sl-stroke-arrow { grid-area:1/4/3/5; font-size:22px; color:#95dfff }
+.sl-stroke-track { grid-area:2/2/3/4; height:7px; background:#254d71; border-radius:8px; overflow:hidden }
+.sl-stroke-track i { display:block; height:100%; background:linear-gradient(90deg,#129ad4,var(--tone)); border-radius:inherit }
+.sl-stroke-row[data-favorite=true] i { background:linear-gradient(90deg,#ff982c,var(--tone)) }
+.sl-stroke-bars button.sl-stroke-row:is(:hover,:focus-visible) { border-color:var(--tone); background:#11436d }
+@media (prefers-reduced-motion:no-preference) {
+  .sl-stroke-track i { transform-origin:left; animation:sl-stroke-fill .38s ease-out }
+  @keyframes sl-stroke-fill { from { transform:scaleX(0) } }
+}
+@container stroke-bars (max-width:330px) {
+  .sl-stroke-bars .sl-stroke-row,.sc-game .sl-stroke-bars button.sl-stroke-row { gap:5px; padding:9px 6px; font-size:13px }
+  .sl-stroke-row .sc-stroke-icon,.sc-game .sl-stroke-row .sc-stroke-icon { width:24px; height:21px }
+  .sl-stroke-value { font-size:11px }
+}

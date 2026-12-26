@@ -20,6 +20,8 @@
   padding:8px 10px; cursor:pointer; line-height:1.25; border-radius:16px; text-wrap:pretty;
 }
 .sl-speech .sl-tip b { color:#006688; font-size:.86em; font-weight:800 }
+.sl-speech .sl-tip-refill { font-size:.94em; font-weight:550; color:#274b67; font-variant-numeric:tabular-nums }
+.sl-speech .sl-tip-refill strong { color:#083456; white-space:nowrap; font-size:inherit }
 .sl-speech .sl-next-tip,.sc-game .sl-speech .sl-next-tip {
   display:grid; place-items:center; flex:none; width:40px; height:40px; min-height:40px; color:#056586;
   border:1px solid #0686ac38; background:#b9e8f780; border-radius:50%; padding:0; cursor:pointer; box-shadow:none;

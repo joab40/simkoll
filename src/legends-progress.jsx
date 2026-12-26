@@ -1,4 +1,6 @@
 import { CareerPath } from './legends-journey.jsx'
+import StrokeBars from './legends-stroke-bars.jsx'
+import { strokeTotals } from '../shared/legends-special.js'
 import { levelAt,defaultLevels } from '../shared/legends-levels.js'
 import { useLevelRules,usePublished } from './legends-studio-context.js'
 import { defaultEnergyRules } from '../shared/legends-energy.js'
@@ -214,7 +216,7 @@ function LevelPath({levels,stage,paid=1}){
   </details>
 }
 
-export default function MyProgress({player,progress,back,train,demo,goals}){
+export default function MyProgress({player,progress,back,train,demo,goals,special}){
   const {data,now,levels=defaultLevels,show,toggle,loading,error,refresh}=progress
   const [choice,choose]=useState('start')
   const period=data?.[choice]?choice:'start'
@@ -247,6 +249,7 @@ export default function MyProgress({player,progress,back,train,demo,goals}){
         </div>
         <LevelPath levels={levels} stage={stage} paid={data.balances?.levelRewards?.through}/>
         <GoalsLink goals={data.goals} onClick={goals}/>
+        <StrokeBars totals={strokeTotals(now.special)} favorite={player.model.favoriteStroke} train={special}/>
         <div className="lp-period" role="group" aria-label="Jämför utveckling">
           {Object.entries(periods).map(([id,name])=><button type="button" key={id} disabled={id!=='start'&&!data[id]}
             aria-pressed={period===id} onClick={()=>choose(id)}>{name}</button>)}

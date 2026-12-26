@@ -2,6 +2,7 @@ import { defaultGym } from '../shared/legends-gym.js'
 import { defaultLevels,levelAt } from '../shared/legends-levels.js'
 import { coachPlan } from '../shared/legends-coach-plan.js'
 import { defaultEnergyRules } from '../shared/legends-energy.js'
+import { strokeTotals } from '../shared/legends-special.js'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
@@ -1222,6 +1223,11 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
     assert.equal(preview.card.scores.length,6)
     assert.equal(preview.card.energy,initial.energy+68)
     assert.equal(preview.card.dailyRate,bonusRules.daily)
+    assert.equal(preview.card.weekEnergy.earned,initial.earned)
+    assert.deepEqual(preview.card.weekEnergy.bonuses.slice(0,2),[
+      {id:'planning',amount:12,earned:true},{id:'diary',amount:5,earned:false},
+    ])
+    assert.deepEqual(preview.card.strokeGainz,strokeTotals(snapshot.training_state.special))
     assert.deepEqual(preview.card.costs,{start:5,trial:5,relay:5})
     assert.equal(preview.card.firstStart,snapshot.first_start)
     assert.equal(preview.card.firstRelay,snapshot.first_relay)
@@ -1242,6 +1248,7 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
     const unavailable=(await card()).data.card
     assert.equal(unavailable.energy,null)
     assert.equal(unavailable.dailyRate,null)
+    assert.equal(unavailable.weekEnergy.bonuses,null)
     const outage=(await call({action:'center'})).data.center
     assert.ok(outage.energyUnavailable)
     assert.equal(outage.energy,opening.energy)
@@ -1249,6 +1256,13 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
     const next=await home()
     assert.equal(next.energy,opening.energy+5)
     assert.equal(next.weeklyEnergy,17)
+    bonusRules.planning=20
+    bonusRules.quiz=0
+    const latest=(await card()).data.card
+    assert.deepEqual(latest.weekEnergy.bonuses.slice(0,2),[
+      {id:'planning',amount:12,earned:true},{id:'diary',amount:5,earned:true},
+    ])
+    assert.ok(!latest.weekEnergy.bonuses.some(b=>b.id==='quiz'))
     assert.equal(rows.get(a).training_revision,before+2)
     assert.deepEqual(next,await home())
   })

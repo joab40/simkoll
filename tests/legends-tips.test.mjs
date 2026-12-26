@@ -36,11 +36,24 @@ test('free practice at rest, no invented balance during an outage, and duels go 
   for(const energy of [0,2]){
     const [tip]=swimmerTips({...player,energy})
     assert.equal(tip.screen,'special')
-    assert.match(tip.text,/gratis/)
+    assert.match(tip.text+tip.label,/gratis/)
   }
   const unknown=swimmerTips({...player,energy:null})
   assert.deepEqual(unknown.map(t=>t.screen),['progress','records'])
   const [unread,free]=swimmerTips({...player,energy:0,duelCount:3})
   assert.deepEqual([unread.screen,unread.options],['trial',{panel:'challenges'}])
   assert.equal(free.screen,'special')
+})
+
+test('a resting swimmer explains refills on the card and keeps free practice in the game',()=>{
+  for(const dailyRate of [null,0,8]){
+    const rest={...player,energy:0,dailyRate}
+    const [tip,duel]=swimmerTips({...rest,showEnergy:true,duelCount:2})
+    assert.equal(tip.screen,'energy')
+    assert.match(tip.text,/energi är slut/)
+    assert.equal(tip.refill,dailyRate)
+    assert.equal(duel.options.panel,'challenges')
+    assert.equal(swimmerTips(rest)[0].screen,'special')
+  }
+  assert.ok(!swimmerTips({...player,showEnergy:true}).some(t=>t.screen==='energy'))
 })

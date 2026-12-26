@@ -7,7 +7,7 @@ import { clubSplit,relayClock } from '../shared/legends-club.js'
 import { raceSkills,simulateNext,sprint25,trialPace } from '../shared/legends-km-engine.js'
 import { beginTrial,trialScore } from '../shared/legends-trials.js'
 import { practiceView,recordSprint,sprintKey } from '../shared/legends-practice.js'
-import { defaultSpecial,parts,strokes,raceClasses,specialError,strokeLevel,swimBenefit,totalStroke,targetFor } from '../shared/legends-special.js'
+import { defaultSpecial,parts,strokes,raceClasses,specialError,strokeLevel,swimBenefit,totalStroke,strokeTotals,targetFor } from '../shared/legends-special.js'
 import { careerProgress } from '../src/legends-graphics/development.js'
 import { demoDevelopment,demoWeek } from '../src/legends-demo.js'
 import { raceRecordKey,isRelayRecord } from '../src/legends-relay.js'
@@ -15,6 +15,13 @@ import { raceRecordKey,isRelayRecord } from '../src/legends-relay.js'
 const lia={...initial,...presets[2],favoriteStroke:'backstroke',raceClass:'Dam-junior'}
 const progress=careerProgress(demoDevelopment().now)
 const event={stroke:'backstroke',distance:50,pool:25,relay:false}
+
+test('compare all four lifetime stroke totals, even when crossing a level',()=>{
+  assert.deepEqual(strokeTotals(),{freestyle:0,breaststroke:0,backstroke:0,butterfly:0})
+  const amounts=strokeTotals({freestyle:{kick:95},breaststroke:{under:100,turn:5},backstroke:{start:3,timing:2}})
+  assert.deepEqual(amounts,{freestyle:95,breaststroke:105,backstroke:5,butterfly:0})
+  assert.equal(strokeLevel(amounts.breaststroke),2)
+})
 
 test('Lia at 31.80 over 50 backstroke has a maximal 25 near 15.00, including one favorite bonus',()=>{
   const data=demoDevelopment().now

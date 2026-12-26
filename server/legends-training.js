@@ -1,7 +1,7 @@
 import { gymConfig } from '../shared/legends-gym.js'
 import { readEnergy,settleEnergy } from './legends-energy.js'
-import { defaultEnergyRules,energyRulesError } from '../shared/legends-energy.js'
-import { specialRules } from '../shared/legends-special.js'
+import { defaultEnergyRules,energyRulesError,weeklySources } from '../shared/legends-energy.js'
+import { specialRules,strokeTotals } from '../shared/legends-special.js'
 import { readGoals, settleGoals, goalView } from './legends-goal-rewards.js'
 import { randomUUID } from 'node:crypto'
 import { tourHeadline } from '../shared/legends-tour-season.js'
@@ -180,10 +180,21 @@ export async function avatarCard(profileId,group,energyRules,levels=defaultLevel
   const context=projectTraining(profileId,group,player,options,inputs)
   const {xp,level,rank,gainz,build,growth,scores}=projectHome(player,context,levels).progress
   const {energy,coins}=context.development.balances||{}
+  const {areas}=context.development
+  // Use the same projected receipts as the balance. A previously earned
+  // bonus keeps its original value if the coach changes the rate midweek.
+  const awards=player.training_state.energyBonus?.awards??{}
+  const weekEnergy={
+    earned:earnedTotal(areas),rest:areas.swim.rest,hasGoals:Object.values(areas).some(area=>area.target>0),
+    bonuses:weeks?weeklySources.map(id=>({
+      id,amount:awards[id]??rules[id],earned:Object.hasOwn(awards,id),
+    })).filter(b=>b.amount>0):null,
+  }
   const {start,trial,relay}=specialRules(special)
   return {card:{nickname:row.nickname,model:row.model,gameId:row.training_state.gameId??null,
-    firstStart:row.first_start,firstRelay:row.first_relay,dailyRate:weeks?rules.daily:null,
+    firstStart:row.first_start,firstRelay:row.first_relay,dailyRate:weeks?rules.daily:null,weekEnergy,
     costs:{start:start.energy,trial:trial.energy,relay:relay.energy},
+    strokeGainz:strokeTotals(context.development.now.special),
     xp,level,levels,rank,gainz,build,growth,scores:scores.map(({label,value})=>({label,value})),
     energy:row.energy_since&&!weeks?null:energy??null,coins:coins??null}}
 }

@@ -38,6 +38,7 @@ export function trainingPrice(config,kind,consent,available){
   return {...p}
 }
 export const totalStroke=(special,stroke)=>parts.reduce((sum,id)=>sum+(special?.[stroke]?.[id]||0),0)
+export const strokeTotals=special=>Object.fromEntries(strokes.map(id=>[id,totalStroke(special,id)]))
 export const strokeLevel=total=>1+Math.floor(total/100)
 export const skillCurve=n=>1-Math.exp(-n/240)
 export function swimBenefit(special,stroke,distance,pool,lengthIndex){

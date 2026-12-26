@@ -1,0 +1,26 @@
+import React from 'react'
+import { strokeName } from '../shared/legends-player.js'
+import { strokes,strokeLevel } from '../shared/legends-special.js'
+import StrokeIcon from './legends-stroke-icon.jsx'
+import './legends-stroke-bars.css'
+
+export default function StrokeBars({totals,favorite,train,disabled}){
+  // Compare lifetime totals, not the progress within each current level.
+  const highest=Math.max(...strokes.map(id=>totals[id]))
+  return <section className="sl-stroke-bars" aria-label="Mina simsätt">
+    <h3>Mina simsätt {strokes.includes(favorite)&&<span>★ Favorit</span>}</h3>
+    <p>{highest?'Ju längre stapel, desto mer har du tränat simsättet.':'Här syns dina första Gainz i varje simsätt.'} Tryck på ett simsätt för att träna.</p>
+    {strokes.map(id=>{
+      const points=totals[id],star=favorite===id
+      return <button type="button" className="sl-stroke-row" key={id} disabled={disabled}
+        data-favorite={star} onClick={()=>train(id)}>
+        <StrokeIcon stroke={id}/>
+        <span className="sl-stroke-title">{strokeName(id)} {star&&<span aria-label="Favorit">★</span>}</span>
+        <span className="sl-stroke-value">Nivå {strokeLevel(points)} · {points.toLocaleString('sv-SE')} Gainz</span>
+        <span className="sl-stroke-track" aria-hidden="true"><i style={{width:(highest?points/highest*100:0)+'%'}}/></span>
+        <span className="sl-stroke-arrow" aria-hidden="true">›</span>
+      </button>
+    })}
+    <small>Du går upp en nivå för varje 100 Gainz i ett simsätt.</small>
+  </section>
+}

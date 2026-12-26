@@ -7,6 +7,7 @@ import { proportions } from './legends-graphics/proportions.js'
 import { useComparisonClock,useComparisonFigure } from './legends-comparison.js'
 import { swimmerTips } from './legends-tips.js'
 import { EnergyClock,Speech } from './legends-speech.jsx'
+import { Wallet,WalletDetails } from './legends-wallet.jsx'
 import './legends-avatar-card.css'
 
 const number=value=>value==null?'–':value.toLocaleString('sv-SE')
@@ -38,22 +39,17 @@ function Swimmer({card,profileId}){
   </div>
 }
 
-function Wallet({card}){
-  return <dl className="sl-profile-wallet">
-    <div><dt><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M14 1 3 14h7l-1 9 12-14h-8z"/></svg>Energi</dt><dd>{number(card.energy)}</dd></div>
-    <div><dt><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="currentColor"/><path fill="none" stroke="#96530a" strokeWidth="2" d="M6 11c4-5 8 3 12-2M6 15c4-5 8 3 12-2"/></svg>Mynt</dt><dd>{number(card.coins)}</dd></div>
-    <div><dt><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" strokeWidth="3" strokeLinejoin="round" d="m2 18 7-7 4 4 8-10m-8 0h8v8"/></svg>Gainz</dt><dd>{number(card.gainz)}</dd></div>
-  </dl>
-}
-
 export default function AvatarCard({card,profileId,active,children,choose,disabled,duelCount}){
   const {nickname,model,level,xp,rank,scores,energy}=card
+  const [detail,showDetail]=useState(null)
+  useEffect(()=>{if(!active)showDetail(null)},[active])
   const rest=energy===0
   const {percent,remaining}=levelAt(xp,card.levels)
   return <article className="sl-avatar-card" aria-label="Min simmare" data-resting={rest}>
     <div className="sl-profile-deck">
       {active&&<>
-        <Speech key={[energy,duelCount].join('/')} tips={swimmerTips({...card,remaining,duelCount})} choose={choose} disabled={disabled}/>
+        <Speech key={[energy,duelCount].join('/')} tips={swimmerTips({...card,remaining,duelCount,showEnergy:true})}
+          choose={tip=>tip.screen==='energy'?showDetail('energy'):choose(tip)} disabled={disabled}/>
         <Swimmer card={card} profileId={profileId}/>
       </>}
     </div>
@@ -71,8 +67,9 @@ export default function AvatarCard({card,profileId,active,children,choose,disabl
       <span>{remaining} XP till nivå {level+1}</span>
     </div>
     <div className="sl-profile-bank">
-      <Wallet card={card}/>
-      {active&&<EnergyClock daily={card.dailyRate}/>}
+      <Wallet card={card} show={showDetail}/>
+      {active&&(!rest||!card.dailyRate)&&<EnergyClock daily={card.dailyRate}/>}
+      {active&&detail&&<WalletDetails card={card} detail={detail} close={()=>showDetail(null)} choose={choose} disabled={disabled}/>}
     </div>
     <div className="sl-profile-skills" role="group" aria-label="Egenskaper av 100">
       {scores.map(({label,value})=><div key={label}>
