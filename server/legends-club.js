@@ -15,7 +15,7 @@ import { legendsTraining,trainingContext } from './legends-training.js'
 import { raceRates,raceWeek,settleRace,socialAward,socialTerms } from '../shared/legends-competition.js'
 import { strokeForLeg } from '../shared/legends-splits.js'
 import { clubRecords, personalBests, refreshMs, screens } from '../shared/legends-monitor.js'
-import { clubAgenda,clubHighlights } from '../shared/legends-news.js'
+import { clubAgenda,clubHighlights,newsPreview } from '../shared/legends-news.js'
 import { lookupRecord } from '../src/legends-arena/records.js'
 import { aquaBests } from '../shared/legends-aqua.js'
 import { meetById } from '../shared/legends-tour.js'
@@ -129,7 +129,7 @@ export async function roster(group,invited,coach,calendarOnly=false,km=false,pre
 
 // One read per eligible group and the compact records of published
 // heats. No private splits, diary, test results or balances on the club route.
-async function monitor({group,invited,me,coach,scope=[group],recordsFrom='',arena,full,news,studio}){
+async function monitor({group,invited,me,coach,scope=[group],recordsFrom='',arena,full,news,preview,studio}){
   check(scope.includes(group),'Gruppen ingår inte i spelet.',403)
   const fields='ledger:trial_state->ledger,'+(full?'club_activity,club_live,club_test_pb,club_practice,training_revision,trial_revision,revision,':'')
   const rows=(await Promise.all(scope.map(async id=>(await memberRows(id,invited,fields)).map(p=>({...p,group:id}))))).flat()
@@ -199,7 +199,8 @@ async function monitor({group,invited,me,coach,scope=[group],recordsFrom='',aren
   })
   if(news){
     const line=(key,category,level)=>lookupRecord(key,category,level,studio?.records?.value)?.total
-    return {today,recordsFrom,stories:clubHighlights(people,today,line),events:clubAgenda(today,meets,relay,studio?.tour?.value)}
+    const feed={today,recordsFrom,stories:clubHighlights(people,today,line),events:clubAgenda(today,meets,relay,studio?.tour?.value)}
+    return preview?newsPreview(feed,me,id=>rows.find(p=>p.club_key===id).model):feed
   }
   const records=clubRecords(people.map(p=>({nickname:p.nickname,results:p.eligible})))
   if(arena)return {bests,club:records.find(r=>r.key===arena.key)?.total,recordsFrom}
@@ -386,7 +387,7 @@ export async function legendsClub({group,invited,profile,filter,body,calendar=tr
     const arena=action==='club-records'&&body.arena
     if(arena)check(typeof arena.key==='string'&&typeof arena.before==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(arena.before),'Kontrollera grenen och tävlingsdatumet.',400)
     return monitor({group,invited,me,coach,scope:news?[group]:scope,arena,full:action==='club-monitor',
-      news,studio,recordsFrom:studio?.tour?.value.recordsFrom})
+      news,preview:body.preview===true,studio,recordsFrom:studio?.tour?.value.recordsFrom})
   }
   if(!coach&&!me)return {...result,me:null}
   const path=relays+'group_id=eq.'+group+'&week_start=eq.'+week

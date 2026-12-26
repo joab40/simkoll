@@ -1,44 +1,12 @@
 import React,{useState} from 'react'
-import { clubAgenda,clubHighlights } from '../shared/legends-news.js'
+import { headline,seconds,medals,kind,eventStatus } from './legends-news-copy.js'
 import { eventsByKey } from '../shared/legends-monitor.js'
 import { eventLabel,kmTime } from '../shared/legends-km-engine.js'
-import { shortDate,tourDay } from '../shared/legends-tour-season.js'
-import { planningAddDays,planningMonday } from '../shared/weekly-planning.js'
-import { playerCategory } from '../shared/legends-player.js'
+import { shortDate } from '../shared/legends-tour-season.js'
 import { Illustration } from './legends-illustration.jsx'
 import './legends-news.css'
 
-// Only called from the isolated practice room. The sample KM opens the
-// same meet as the KM tab, and the tour follows the coach's preview date.
-export function practiceNews({people,board},today=tourDay(),tour){
-  const examples=[
-    ['25-100-medley',7210,110,1,2],['25-50-breaststroke',3107,58,0,1],
-    ['25-100-freestyle',5368,17,0,2],['50-100-backstroke',6834,0,2,1],
-    ['25-200-freestyle',12635,85,3,3],['50-50-butterfly',3065,0,4,4],
-  ]
-  const roster=examples.map(([key,total,delta,days,place],i)=>{
-    const {id,nickname,model}=people[i]
-    const race={key,total,raceClass:playerCategory(model),stage:'youth',source:'KM'}
-    const results=[{...race,place,source:'Sundsvall Cup',date:planningAddDays(today,-days),simulated:i===4}]
-    if(delta)results.push({...race,total:total+delta,date:planningAddDays(today,-40)})
-    return {id,nickname,results}
-  })
-  const line=key=>({'25-50-breaststroke':3119,'25-100-freestyle':5346})[key]
-  const meets=[{id:'sample',title:'Simkoll Cup',venue:'Himlabadet',pool:25,meet_date:today,status:'open',entry_mode:'self'}]
-  return {today,stories:clubHighlights(roster,today,line),events:clubAgenda(today,meets,{...board,week_start:planningMonday(today)},tour)}
-}
-
-const seconds=n=>(Math.abs(n)/100).toFixed(2).replace('.',',')+' s'
-const medals=['','Guld','Silver','Brons']
 const filters={all:'Alla',improvement:'Pers',line:'Rekord',place:'Pallen'}
-const kind={tour:'Sverigetouren',km:'KM',relay:'Lagkapp'}
-function headline({line,place,improvement}){
-  if(line?.gap<0)return improvement&&line.gap+improvement<0?'sänkte sitt pers igen!':'slog klubbrekordet!'
-  if(line)return line.gap===0?'tangerade klubbrekordet!':'är nära klubbrekordet'
-  if(improvement)return 'satte nytt pers!'
-  if(place)return 'tog '+medals[place].toLowerCase()+'!'
-  return 'visar fin form'
-}
 
 function Story({story,person,mine,lead,today}){
   const {key,nickname,date,source,total,place,points,improvement,line,simulated}=story
@@ -47,9 +15,9 @@ function Story({story,person,mine,lead,today}){
     {person&&<div className="kn-avatar"><Illustration model={person.model} view={lead?'stage':'face'}/></div>}
     <div className="kn-copy">
       <div className="kn-source">
-        <time dateTime={date}>{date===today?'Idag':shortDate(date)}</time> · {source}{simulated&&' · Simulerat'}
+        <time dateTime={date}>{date===today?'Idag':shortDate(date)}</time> · Spelresultat · {source}{simulated&&' · Simulerat'}
       </div>
-      <h4>{mine?'Du':nickname} {headline(story)}</h4>
+      <h4>{mine?'Du':nickname} {headline(story,mine)}</h4>
       <div className="kn-event">{eventLabel(event)} · {event.pool} m bassäng</div>
       <div className="kn-score"><strong>{kmTime(total)}</strong>{points!=null&&<span>{points} AQUA</span>}</div>
       {line&&<div className="kn-line">
@@ -69,7 +37,7 @@ function Agenda({events,openEvent,openTour,busy}){
   return <section className="kn-agenda" aria-label="På gång">
     <h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
       <rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-13 5h2m4 0h2"/>
-    </svg>På gång</h3>
+    </svg>På gång i spelet</h3>
     {!events.length&&<p>Inga tävlingar eller lagkapper är planerade just nu.</p>}
     {events.map(item=>{
       const {id,title,date,pool,venue,status,closes}=item
@@ -81,7 +49,7 @@ function Agenda({events,openEvent,openTour,busy}){
           <small>{kind[item.kind]}{venue&&' · '+venue}{pool&&' · '+pool+' m'}</small>
           <strong>{title}</strong>
           <small data-open={!!closes||item.kind==='relay'||status==='Anmälan öppen'}>
-            {item.kind==='relay'?'Till söndag 23.59':closes?'Öppet till '+shortDate(closes):status}
+            {eventStatus(item)}
           </small>
         </span>
         {clickable&&<i aria-hidden="true">→</i>}
@@ -90,16 +58,16 @@ function Agenda({events,openEvent,openTour,busy}){
   </section>
 }
 
-export default function ClubNews({news,people,me,...links}){
+export default function ClubNews({news,people,me,showAgenda,...links}){
   const {today,stories,events,recordsFrom}=news
   const [filter,select]=useState('all')
   const [count,show]=useState(6)
-  const [agenda,toggle]=useState(false)
+  const [agenda,toggle]=useState(!!showAgenda)
   const visible=filter==='all'?stories:stories.filter(s=>s[filter])
   const roster=new Map(people.map(p=>[p.id,p]))
   return <section className="sl-news" aria-label="Klubb News" data-agenda={stories.length?agenda:'empty'}>
     <header>
-      <h3>Klubb <em>News</em></h3>
+      <h3><small>Swim Legends</small>Klubb <em>News</em></h3>
       {!!stories.length&&<button type="button" className="kn-switch" aria-pressed={agenda} onClick={()=>toggle(!agenda)}>
         {agenda?'← Resultat':'På gång →'}
       </button>}

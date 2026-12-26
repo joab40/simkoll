@@ -1,11 +1,23 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { clubAgenda,clubHighlights } from '../shared/legends-news.js'
+import { clubAgenda,clubHighlights,newsPreview } from '../shared/legends-news.js'
+import { initial } from '../shared/legends-player.js'
 import { defaultTour } from '../shared/legends-tour-season.js'
 
 const today='2027-01-26'
 const swim={key:'25-50-breaststroke',raceClass:'Dam',stage:'youth',source:'KM',date:today,total:3119}
 const stories=(rows,line=()=>undefined)=>clubHighlights([{id:'a',nickname:'Nova',results:rows}],today,line)
+
+test('Home shows highlights in feed order and reserves one spot for a game event',()=>{
+  const events=[{kind:'km'},{kind:'tour'},{kind:'relay'}]
+  const results=stories([0,1,2,3].map(i=>({...swim,date:'2027-01-2'+(6-i),place:1,total:3119+i})))
+  const preview=(stories,events)=>newsPreview({today,stories,events},'other',()=>initial).items
+  assert.deepEqual(preview(results,events).map(i=>i.story?.total||i.event.kind),[3119,3120,'km'])
+  assert.deepEqual(preview(results,[]).map(i=>i.story.total),[3119,3120,3121])
+  assert.equal(preview(results,[])[0].mine,false)
+  assert.deepEqual(preview([],events),events.map(event=>({event})))
+  assert.deepEqual(preview([],[]),[])
+})
 
 test('Club News compares the fastest swim each day across KM and tour with the entire earlier history',()=>{
   const rows=[

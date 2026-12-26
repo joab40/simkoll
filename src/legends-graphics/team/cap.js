@@ -43,7 +43,7 @@ export function clipOutsideCap(ctx,avatar){
   ctx.clip(new Path2D('M0 0H1024V1536H0Z'+fits[avatar].shell),'evenodd')
 }
 
-export function drawRaceCap(ctx,avatar,id){
+export function drawRaceCap(ctx,avatar,id,club){
   const {shell,rim,shine,print,top}=fits[avatar]
   const {fill,line,gradient,at}=tools(ctx)
   if(id===8)at(avatar===3?-11:0,top,0,()=>{
@@ -67,7 +67,7 @@ export function drawRaceCap(ctx,avatar,id){
     else if(id===14){ctx.translate(avatar===1?7:-5,0);ctx.scale(.95,.83)}
     else ctx.scale(1.34,1.15)
     ctx.translate(-50,-37)
-    drawCapPrint(ctx,id)
+    drawCapPrint(ctx,id,false,club)
   })
   fill(shell,gradient(407,58+top,453,159+top,['#fff4','#fff0','#02102918','#040412aa']))
   at(0,[-6,-7,-6,-5,0][avatar],0,()=>fill(shine,'#ffffffab'))

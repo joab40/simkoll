@@ -9,6 +9,8 @@ import test from 'node:test'
 import { defaultShop } from '../shared/legends-shop.js'
 import { defaultTechniques } from '../shared/legends-technique.js'
 import { customize, designFor, kitChoice } from '../shared/legends-outfit.js'
+import { swimClub,swimClubs } from '../shared/legends-swim-clubs.js'
+import { capName,capColor } from '../src/legends-graphics/caps.js'
 import { appearanceKeys, playerCategory, avatarCategory, avatarOrder, relayTeam, favoriteStrokes, saveOutfit, wearOutfit, initial, options, presets, validPlayerModel, nicknameForPlayer } from '../shared/legends-player.js'
 import { characterTraits } from '../src/legends-graphics/identity.js'
 import { wearsJammers } from '../src/legends-graphics/portrait.js'
@@ -56,6 +58,24 @@ test('Legacy players start at M and changing outfits keeps the selected size and
     assert.equal(player.build,1)
   }
   for(const size of [-1,5,0.5,'1',null,undefined,false])assert.equal(validPlayerModel({...initial,size}),false)
+})
+
+test('Avatar affiliation is optional, validated and independent of saved clothing and game groups',()=>{
+  assert.equal(swimClub(initial.swimClub),swimClubs.sss)
+  assert.equal(capName(14),'Sundsvall 1871')
+  const saved=saveOutfit({...initial,cap:14,swimClub:'sss'},2)
+  for(const [id,club] of Object.entries(swimClubs)){
+    const updated=wearOutfit({...saved,swimClub:id,cap:5},2)
+    assert.ok(validPlayerModel(updated))
+    assert.equal(updated.swimClub,id)
+    assert.equal(capColor(updated.cap,id),club.ink)
+    assert.equal(capColor(5,id),capColor(5))
+    assert.equal(capName(5,id),capName(5))
+    assert.equal(swimClub(id),club)
+  }
+  for(const swimClub of ['constructor','__proto__','junior','',null,false,1,['sss'],{club_group:'other'}]){
+    assert.equal(validPlayerModel({...initial,swimClub}),false)
+  }
 })
 
 test('Personal details survive every outfit and fit inside the account model limit',()=>{
@@ -299,6 +319,7 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
   assert.equal((await call(create)).code,403)
   testProfile=false
   for(const payload of [{revision:-1},{nickname:' '},{model:{...initial,cap:99}},{model:{...initial,xp:100}},
+    {model:{...initial,swimClub:'junior'}},{model:{...initial,swimClub:'sss',club_group:'other'}},
     {model:{...initial,face:{v:1,jaw:6}}},{model:{...initial,face:{v:1,coins:900}}},{action:'finish',event:'coins'}]) {
     assert.equal((await call({...create,...payload})).code,400)
   }
@@ -317,7 +338,7 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
   assert.equal((await call(create,a)).code,403)
   profile=a
   for(const event of ['start','start','relay']) assert.equal((await call({action:'finish',event})).code,200)
-  const update={...create,revision:1,nickname:'Mira',model:{...create.model,size:4,eyes:1,face:{v:1,chin:-4,space:3,dimple:true}}}
+  const update={...create,revision:1,nickname:'Mira',model:{...create.model,swimClub:'agir',size:4,eyes:1,face:{v:1,chin:-4,space:3,dimple:true}}}
   for(const {avatar} of presets){
     if(avatar===saved.model.avatar)continue
     const switched=await call({...update,model:{...update.model,avatar}})
@@ -1029,9 +1050,9 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
     assert.equal((await manage(a,reset)).code,200)
   })
 
-  await t.test('A swimmer keeps their specialty through legacy saves and can only switch through special training',async t=>{
+  await t.test('Legacy saves keep the club and specialty, which can only change through special training',async t=>{
     currentGameId=undefined
-    const model={...initial,...presets[4],raceClass:'Herr',favoriteStroke:'butterfly',hair:7,beard:1,hands:0,arms:1,thighs:3,belly:4}
+    const model={...initial,...presets[4],raceClass:'Herr',swimClub:'njurunda',favoriteStroke:'butterfly',hair:7,beard:1,hands:0,arms:1,thighs:3,belly:4}
     const saved=(await call({...create,model})).data.player
     currentGameId=saved.gameId
     assert.deepEqual((await call()).data.player.model,model)
@@ -1041,10 +1062,11 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
     assert.equal((await change('medley')).code,403)
     assert.equal((await change('freestyle')).code,403)
     assert.equal((await call({...create,model:{...model,raceClass:'Herr-senior'},revision:1})).code,403)
-    const {favoriteStroke,raceClass,...legacy}=model
+    const {favoriteStroke,raceClass,swimClub,...legacy}=model
     assert.equal((await call({...create,model:{...legacy,hair:2},revision:1})).code,200)
     assert.equal((await change(favoriteStroke)).code,409)
     const player=(await call()).data.player
+    assert.equal(player.model.swimClub,swimClub)
     assert.deepEqual(player.model,{...model,hair:2})
     assert.equal(player.firstStart,true)
     assert.equal(player.gameId,currentGameId)

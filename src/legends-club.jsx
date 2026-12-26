@@ -10,10 +10,11 @@ import { relayTime,strokeForLeg } from './legends-relay.js'
 import { requestArtist } from './legends-illustration.jsx'
 import { animationArtist } from './legends-graphics/animation/render.js'
 import { ClubLeg,FinishBoard,Playback } from './legends-club-race.jsx'
-import { practiceClub,practiceRace,playPractice } from './legends-club-demo.js'
+import { practiceClub,practiceRace,playPractice,practiceNews } from './legends-club-demo.js'
 import { deferredPanel } from './deferred-panel.jsx'
 import './legends-club.css'
-import ClubNews,{practiceNews} from './legends-news.jsx'
+import ClubNews from './legends-news.jsx'
+import { swimClub } from '../shared/legends-swim-clubs.js'
 import { usePublished } from './legends-studio-context.js'
 import AquaBoard from './legends-aqua.jsx'
 import { RecordList, practiceResults } from './legends-records.jsx'
@@ -360,7 +361,7 @@ function ClubInvite({player,progress,showGrowth,groupId,send,busy,back}){
   </section>
 }
 
-function ClubWeek({homeLabel='Simhallen',coach,openTour,demoDay,progress,openBook,openDuel,duelCount,showSharing,onSharing,practice,player,level,initialTab,save,showGrowth,guard,code,group,profiles,offset,onRevoked,back,changeWeek,changeGroup}){
+function ClubWeek({homeLabel='Simhallen',coach,openTour,demoDay,showAgenda,progress,openBook,openDuel,duelCount,showSharing,onSharing,practice,player,level,initialTab,save,showGrowth,guard,code,group,profiles,offset,onRevoked,back,changeWeek,changeGroup}){
   const [tab,setTab]=useState(initialTab||'relay')
   const [records,setRecords]=useState(null)
   const [news,setNews]=useState(null)
@@ -449,6 +450,7 @@ function ClubWeek({homeLabel='Simhallen',coach,openTour,demoDay,progress,openBoo
         onSharing?.(!!next.me,!!next.sharing?.live)
         if(next.sharing)setSharing(next.sharing)
         else if(!next.me)setSharing({live:false,testPb:false,practice:false,duels:false})
+        if(action==='club-join'&&next.me&&initialTab==='news')setTab('news')
         if(action==='club-visibility')setNote('Din synlighet är sparad.')
       }
       if(!coach&&!next.me){
@@ -547,7 +549,7 @@ function ClubWeek({homeLabel='Simhallen',coach,openTour,demoDay,progress,openBoo
         }}>{title}</button>)}
       {joined&&<button type="button" disabled={busy} aria-pressed={tab==='roster'} onClick={()=>chooseTab('roster')}>Alla simmare</button>}
     </div>}
-    {joined&&tab==='news'&&!round&&news&&<ClubNews news={news} people={data.people} me={data.me}
+    {joined&&tab==='news'&&!round&&news&&<ClubNews news={news} people={data.people} me={data.me} showAgenda={showAgenda}
       openEvent={!coach?openEvent:null} openTour={!!openTour} busy={busy}/>}
     {joined&&tab==='records'&&!round&&records&&<RecordList records={records.records} classRecords={records.classRecords} recordsFrom={records.recordsFrom} practice={practice}/>}
     {joined&&tab==='aqua'&&!round&&records&&<AquaBoard people={practice?records.people:records.aquaSwimmers||[]} recordsFrom={records.recordsFrom} practice={practice}/>}
@@ -556,7 +558,7 @@ function ClubWeek({homeLabel='Simhallen',coach,openTour,demoDay,progress,openBoo
     {data&&tab==='heat'&&!round&&<Meet key={data.week} data={data} coach={coach} player={player} level={level} getCalendar={getCalendar}/>}
     {joined&&tab==='roster'&&!round&&<div className="lc-bench lc-roster">
       <h3>{data.group} · {data.people.length} simmare</h3>
-      <div>{data.people.map(person=><Slot key={person.id} person={person} detail={'Nivå '+person.level}
+      <div>{data.people.map(person=><Slot key={person.id} person={person} detail={swimClub(person.model.swimClub).short+' · Nivå '+person.level}
         displayName={coach?profiles.find(p=>p.id===person.profileId)?.displayName:person.id===data.me?'Du':''}/>)}</div>
     </div>}
     {joined&&relay&&!round&&<>

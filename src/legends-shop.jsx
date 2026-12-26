@@ -3,6 +3,7 @@ import { exercises } from '../shared/legends-training.js'
 import { catalog, families, stations, product, level, stationGainz, availability, bestOwned, effectText, priced, selection } from '../shared/legends-shop.js'
 import { clubCap, shopCapPrints, options } from '../shared/legends-player.js'
 import { editionFor, wearable, wearProduct } from '../shared/legends-outfit.js'
+import { capName } from './legends-graphics/caps.js'
 import { Cap } from './legends-wardrobe.jsx'
 import { Illustration } from './legends-illustration.jsx'
 import GearArt from './legends-shop-art.jsx'
@@ -94,7 +95,7 @@ export default function Shop({initial,center,send,pending,train,player,openStudi
       ...(!owned && {quotedPrice:price,shopRevision:center.shop?.revision||0}),
       ...(preview&&!remove && {wearRevision:player.revision})})
     if(ok)setReceipt(!owned?{text:(upgrade?'Uppgraderat till ':'Du använder nu ')+item.name,price}:
-      {text:restyle?'Nytt motiv · '+options.cap[selectedPrint]:active?'Träningsbonusen är av.':'Utrustningen är vald.'})
+      {text:restyle?'Nytt motiv · '+capName(selectedPrint,player.model.swimClub):active?'Träningsbonusen är av.':'Utrustningen är vald.'})
   }
   const stationLabel=area.id==='swim'?'simhallen':area.id==='strength'?'gymmet':'landträningen'
   const note=item.mode
@@ -150,7 +151,7 @@ export default function Shop({initial,center,send,pending,train,player,openStudi
         <div className="gear-spot">
           {preview && fitting ? <div className="kit-fitting">
             <Illustration model={preview} view={['swim','cap'].includes(item.icon)?'face':['fins','suit'].includes(item.icon)?'stage':'torso'}/>
-          </div>:cap?<Cap id={selectedPrint} className="gear-art gear-cap"/>:<GearArt item={item}/>}
+          </div>:cap?<Cap club={player.model.swimClub} id={selectedPrint} className="gear-art gear-cap"/>:<GearArt item={item}/>}
           {preview&&<button type="button" className="gear-try" aria-pressed={fitting} disabled={pending}
             onClick={()=>setFitting(!fitting)}>{fitting?'Visa produkt':'Prova på '+player.nickname}</button>}
           {receipt?.price!=null && <div className="gear-sparkles" aria-hidden="true">
@@ -159,7 +160,7 @@ export default function Shop({initial,center,send,pending,train,player,openStudi
         </div>
         <div className="gear-description">
           <div className="sc-caption">{area.name} · {owned?'I samlingen':'Nivå '+item.level}</div>
-          <h3 aria-live="polite">{item.name}{cap && ' · '+options.cap[selectedPrint]}{item.icon==='swim' && ' · '+options.goggles[preview.goggles]}</h3>
+          <h3 aria-live="polite">{item.name}{cap && ' · '+capName(selectedPrint,player.model.swimClub)}{item.icon==='swim' && ' · '+options.goggles[preview.goggles]}</h3>
           <GearEffects item={item} compare={compare}/>
           <p>{item.mode?exercises[mode].title+' · ':''}{note}</p>
           {cap ? <small>Motiven är gratis i Avatarstudion. Priset gäller träningsbonusen.</small> : preview && <small>{active?'Ändra stilen fritt i Avatarstudion.':'Din avatar får stilen när du väljer modellen.'}</small>}
@@ -167,9 +168,9 @@ export default function Shop({initial,center,send,pending,train,player,openStudi
         </div>
         {cap && <div className="gear-prints" role="group" aria-label="Mössmotiv">
           {[editionFor(item),...shopCapPrints].map(id=><button type="button" key={id}
-            title={options.cap[id]} aria-label={options.cap[id]} aria-pressed={id===selectedPrint} disabled={pending}
+            title={capName(id,player.model.swimClub)} aria-label={capName(id,player.model.swimClub)} aria-pressed={id===selectedPrint} disabled={pending}
             onClick={()=>{setPrint(id);setReceipt(null)}}>
-            <Cap id={id}/>
+            <Cap club={player.model.swimClub} id={id}/>
           </button>)}
         </div>}
         {!owned && credit>0 && <PriceBreakdown {...{item,price,credit,best}}/>}

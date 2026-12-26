@@ -1,0 +1,55 @@
+.sc-home .sc-athlete { align-self:start; grid-template-columns:minmax(0,1fr) }
+.kn-brief {
+  container:brief / inline-size;
+  width:min(100%,480px); display:flex; align-items:center;
+  background:radial-gradient(ellipse at 2% 110%,#146c93,transparent 58%),
+    linear-gradient(112deg,#12375d,#071e3a 75%,#0d3652);
+  color:#fff; border:1px solid #6bdfff; border-radius:17px;
+  box-shadow:inset 0 1px 5px #bafaff20,0 6px 16px #00132f50;
+  margin-bottom:clamp(14px,3cqw,38px);
+}
+.sc-game .kn-brief button.kn-read,.sc-game .kn-brief button.kn-next {
+  display:flex; min-width:0; color:inherit; border:0; background:none; box-shadow:none;
+  padding:12px; align-items:center; justify-content:start; text-align:left; text-shadow:none;
+}
+.sc-game .kn-brief button.kn-read { flex:1; min-height:104px; gap:15px; border-radius:16px }
+.kn-read > svg { width:42px; margin:0 6px; flex:none; color:#7ff6ff }
+.kn-portrait,.kn-date {
+  flex:none; position:relative; width:66px; height:66px; border-radius:50%;
+  background:linear-gradient(#0e284c,#3190ba); box-shadow:0 0 0 2px #70f8ff,0 4px 12px #04112875;
+}
+.kn-portrait canvas { width:100%; height:100%; border-radius:inherit; display:block; object-fit:cover }
+.kn-portrait i {
+  position:absolute; bottom:-2px; right:-3px; background:#ffda50; color:#062441;
+  font:900 15px/21px sans-serif; text-align:center; width:21px; border:2px solid #0b3156; border-radius:50%;
+}
+.kn-date {
+  display:grid; justify-items:center; align-content:center; text-transform:uppercase;
+  font-size:12px; color:#a0faff; border-radius:14px; background:#05203c; border-top:6px solid #54f5ec;
+}
+.kn-date b { font-size:26px; line-height:1; color:#fff }
+.kn-text { display:grid; gap:3px; min-width:0; font-size:14px; font-weight:600; color:#c2deef; line-height:1.26 }
+.kn-text strong { font-size:19px; line-height:1.14; color:#fff; overflow-wrap:anywhere; text-wrap:pretty }
+.kn-brand { color:#fff; font-weight:900; font-size:15px; font-style:italic }
+.kn-brand em,.kn-arrow { color:#5bfaf3 }
+.kn-brand small { font-size:10px; letter-spacing:1px; font-style:normal; text-transform:uppercase; color:#ffdc67; margin-left:9px }
+.kn-arrow { margin-left:auto; font-size:20px }
+.sc-game .kn-brief button.kn-next {
+  flex-direction:column; gap:6px; align-self:stretch; width:52px; justify-content:center; padding:6px;
+  border-left:1px solid #9defff36; border-radius:0 16px 16px 0; color:#95fbff;
+}
+.kn-next svg { width:24px }
+.kn-next span { display:flex; gap:3px }
+.kn-next i { height:5px; width:5px; background:#597d99; border-radius:6px }
+.kn-next i[data-active=true] { width:11px; background:#60fff1 }
+.sc-game .kn-brief button:is(.kn-read,.kn-next):is(:hover,:focus-visible) { background:#75f6ff14 }
+@container brief (max-width:384px) {
+  .sc-game .kn-brief button.kn-read { min-height:88px; padding:10px; gap:10px }
+  .sc-game .kn-brief button.kn-next { width:44px }
+  .kn-portrait,.kn-date { width:48px; height:48px }
+  .kn-read > svg { width:32px; margin:0 }
+  .kn-date b { font-size:20px }
+  .kn-text,.kn-brand { font-size:12px }
+  .kn-brand small { font-size:9px; letter-spacing:.6px; margin-left:5px }
+  .kn-text strong { font-size:16px }
+}

@@ -45,7 +45,7 @@ export function drawSideSwimmer(c,model,{x,y,angle,extension=1,stroke=0,beat=0,d
       paint(shade,'M-12 -1L1 11L11 12Q9 16 -1 13L-13 6Z')
       paint(light,'M9 4L13 3L12 6Z')
       if(model.cap){
-        c.save();c.translate(-18,-20);c.scale(.355,.33);drawCap(c,model.cap);c.restore()
+        c.save();c.translate(-18,-20);c.scale(.355,.33);drawCap(c,model.cap,false,false,model.swimClub);c.restore()
       }else{
         c.save()
         c.scale(.436,.43)

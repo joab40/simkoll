@@ -70,7 +70,7 @@ export function legLayer(sheet,build,model,skin,kit) {
     if(!kit.clubBottom && model.raceSuit)line(c,seams[model.raceSuit],kit.trim,6)
     c.restore()
   }
-  if(kit.clubBottom)clubLegs(c,kit.clubBottom,model.avatar,hem,skin)
+  if(kit.clubBottom)clubLegs(c,kit.clubBottom,model.avatar,hem,skin,model.swimClub)
   if(!build.thighs && !build.calves)return layer
   const base=document.createElement('canvas')
   base.width=layer.width

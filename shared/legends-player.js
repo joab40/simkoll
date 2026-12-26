@@ -1,4 +1,5 @@
 import { validFace } from './legends-face.js'
+import { validSwimClub } from './legends-swim-clubs.js'
 import { haircuts, hairColors, hairFinishes } from './legends-hair.js'
 import { TIME_STROKES } from './swim-times.js'
 
@@ -23,7 +24,7 @@ export const neutralPart = 2
 const notches = ['−2','−1','Original','+1','+2']
 export const appearanceKeys = ['size','beard','hairFinish',...Object.keys(bodyParts)]
 export function personalDetails(model) {
-  const keys=[...appearanceKeys,'face']
+  const keys=[...appearanceKeys,'face','swimClub']
   if(model.face || model.eyes!==presets[model.avatar].eyes)keys.push('eyes')
   return Object.fromEntries(keys.filter(key=>Object.hasOwn(model,key)).map(key=>[key,model[key]]))
 }
@@ -128,11 +129,12 @@ export function validPlayerModel(model) {
   if (model == null || typeof model !== 'object' || Array.isArray(model)) return false
   if (appearanceKeys.some(key=>Object.hasOwn(model,key) && !choice(key,model[key]))) return false
   if (Object.hasOwn(model,'face') && !validFace(model.face)) return false
+  if (Object.hasOwn(model,'swimClub') && !validSwimClub(model.swimClub)) return false
   if (Object.hasOwn(model,'raceClass') && !raceCategory(model.raceClass)) return false
   if (Object.hasOwn(model,'favoriteStroke') && !favoriteStrokes.includes(model.favoriteStroke)) return false
   if (Object.hasOwn(model,'design') && !validDesign(model.design)) return false
   if (Object.hasOwn(model,'outfits') && !(Array.isArray(model.outfits) && model.outfits.length===outfitSlots.length &&
       outfitSlots.every((_,i)=>validOutfit(model.outfits[i])))) return false
-  return Object.keys(model).every(key=>fields.includes(key)||appearanceKeys.includes(key)||['raceClass','favoriteStroke','design','outfits','face'].includes(key)) &&
+  return Object.keys(model).every(key=>fields.includes(key)||appearanceKeys.includes(key)||['raceClass','favoriteStroke','design','outfits','face','swimClub'].includes(key)) &&
     fields.every(field=>Object.hasOwn(model,field) && choice(field,model[field]))
 }

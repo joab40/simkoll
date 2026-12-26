@@ -49,7 +49,7 @@ export function Pool({ model, leg, progress, moving, stroke, techniques }) {
   const [dark, mid, trim] = gameFabric(model)
   const [,shorts]=gameFabric(model,'shorts')
   const cut=hairShape(model.hair)
-  const light=capColor(model.cap)??hairPalette(model)[2]
+  const light=capColor(model.cap,model.swimClub)??hairPalette(model)[2]
   const tone = skin[model.skin][1]
   return <div className="sl-water" aria-hidden="true">
     <div className="sl-lane" style={{'--swimmer-length':height,'--swimmer-width':width/height}}>

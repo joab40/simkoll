@@ -46,7 +46,7 @@ export function turnArtist(c,model,look,settings=standardTechnique){
     h.save()
     h.rotate(Math.PI/2)
     h.translate(-50,-37)
-    drawCapPrint(h,model.cap)
+    drawCapPrint(h,model.cap,false,model.swimClub)
     h.restore()
   }else{
     for(let i=0;i<10;i++){

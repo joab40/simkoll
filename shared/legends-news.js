@@ -6,6 +6,18 @@ import { raceCategory,recordClass } from './legends-special.js'
 import { tourMeets } from './legends-tour.js'
 import { calendarPhase } from './legends-tour-season.js'
 import { planningAddDays,planningMonday } from './weekly-planning.js'
+import { wearOutfit } from './legends-player.js'
+
+// Keep the home strip in the same order as the club feed. Only the featured
+// swimmers' public club outfits are needed, never the roster or saved looks.
+export function newsPreview({today,stories,events},me,modelFor){
+  const items=stories.slice(0,events.length?2:3).map(({id,...story})=>{
+    const {outfits,...model}=wearOutfit(modelFor(id),2)
+    return {story,model,mine:me===id}
+  })
+  for(const event of events.slice(0,3-items.length))items.push({event})
+  return {today,items}
+}
 
 // Compare the avatar with published lines, never change the record book.
 // A qualified junior may also have raced against the senior line.

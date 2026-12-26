@@ -400,7 +400,7 @@ export function paintSwimmer(canvas, model, crop = [0,0,...spriteSize]) {
   }
   line(light,.7,59,59,62,58.7)
   if (model.cap) {
-    drawCap(c,model.cap,true)
+    drawCap(c,model.cap,true,false,model.swimClub)
   } else {
     shape(root,[33,41,30,30,34,21,46,15,57,15,69,18,77,26,78,35,75,39,70,33,65,35,60,30,49,35,50,31,43,37,41,45,38,41],2)
     shape(base,[33,36,33,28,38,21,47,17,60,16,70,21,75,26,76,34,67,28,67,31,59,26,46,32,47,28])

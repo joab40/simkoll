@@ -1,7 +1,9 @@
-import { initial,presets,wearOutfit } from '../shared/legends-player.js'
+import { initial,presets,wearOutfit,playerCategory } from '../shared/legends-player.js'
 import { raceSkills,swimRace } from '../shared/legends-km-engine.js'
 import { clubSplit, newTeam, placement, relayClock, simulateRelay } from '../shared/legends-club.js'
-import { planningMonday } from '../shared/weekly-planning.js'
+import { planningMonday,planningAddDays } from '../shared/weekly-planning.js'
+import { clubAgenda,clubHighlights,newsPreview } from '../shared/legends-news.js'
+import { tourDay } from '../shared/legends-tour-season.js'
 
 // The coach can try both sides before a group has signed up. Never mix a
 // practice roster or practice result with the live request path.
@@ -15,6 +17,31 @@ export function practiceClub(player,progress){
   const teams=[0,1].map(i=>({...newTeam(i),ids:people.slice(i*4,i*4+4).map(p=>p.id)}))
   return {group:'Exempelgruppen',week:planningMonday(new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Stockholm'}).format(new Date())),
     offset:0,me:player?people[0].id:null,people,board:practiceRace(teams,'freestyle',people,player?people[0].id:null)}
+}
+
+// Only called from the isolated practice room. The sample KM opens the
+// same meet as the KM tab, and the tour follows the coach's preview date.
+export function practiceNews({people,board},today=tourDay(),tour){
+  const examples=[
+    ['25-100-medley',7210,110,1,2],['25-50-breaststroke',3107,58,0,1],
+    ['25-100-freestyle',5368,17,0,2],['50-100-backstroke',6834,0,2,1],
+    ['25-200-freestyle',12635,85,3,3],['50-50-butterfly',3065,0,4,4],
+  ]
+  const roster=examples.map(([key,total,delta,days,place],i)=>{
+    const {id,nickname,model}=people[i]
+    const race={key,total,raceClass:playerCategory(model),stage:'youth',source:'KM'}
+    const results=[{...race,place,source:'Sundsvall Cup',date:planningAddDays(today,-days),simulated:i===4}]
+    if(delta)results.push({...race,total:total+delta,date:planningAddDays(today,-40)})
+    return {id,nickname,results}
+  })
+  const line=key=>({'25-50-breaststroke':3119,'25-100-freestyle':5346})[key]
+  const meets=[{id:'sample',title:'Simkoll Cup',venue:'Himlabadet',pool:25,meet_date:today,status:'open',entry_mode:'self'}]
+  return {today,stories:clubHighlights(roster,today,line),events:clubAgenda(today,meets,{...board,week_start:planningMonday(today)},tour)}
+}
+
+export function practicePreview(player,today,tour){
+  const club=practiceClub(player)
+  return newsPreview(practiceNews(club,today,tour),club.me,id=>club.people.find(p=>p.id===id).model)
 }
 
 export function practiceRace(teams,event,people,me,week='demo'){

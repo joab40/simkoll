@@ -143,21 +143,21 @@ function profile(parent,mat,rows,shape,project){
     return v
   },project)
 }
-function cap(parent,id,hair,{scalp,sides:n}){
+function cap(parent,id,hair,{scalp,sides:n},club){
   const {buns,length,curls}=hairShape(hair)
   const tuck=buns?.014:length?.009:curls?.005:0
   const mat=illustrated(0xf1f5ff,0x677487)
   mat.map=texture(400,300,c=>{
     c.scale(4,4)
     if(id>=14){
-      c.fillStyle=capColor(id)
+      c.fillStyle=capColor(id,club)
       c.fillRect(0,0,100,75)
       c.translate(55,28)
       c.rotate(-.16)
       c.scale(id===14?.58:.7,.56)
       c.translate(-50,-37)
     }
-    drawCapPrint(c,id)
+    drawCapPrint(c,id,false,club)
   })
   const points=[],uv=[],index=[],rows=n===40?14:22
   // Sample the fitted head at the exact height of the silicone rim.
@@ -219,7 +219,7 @@ function face(parent,player,skin,shade,ellipsoid,look,mobile){
   const lens=style&&raceLens(style,texture,mobile)
   const strap=model.cap?.087:.105
   const headForm=portrait(head,player,look,mobile,texture)
-  if(model.cap)cap(head,model.cap,model.hair,headForm)
+  if(model.cap)cap(head,model.cap,model.hair,headForm,model.swimClub)
   const hair=!model.cap?hairstyle(head,model,look.palette.hair,mobile,look.palette.skin.shadow):null
   const details=group(head),equipment=group(head)
   for(const s of [-1,1]){

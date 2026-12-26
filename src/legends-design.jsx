@@ -8,7 +8,8 @@ import { wearsJammers } from './legends-graphics/portrait.js'
 import { ClubGarment } from './legends-club-garment.jsx'
 import { Cap } from './legends-wardrobe.jsx'
 import GearArt from './legends-shop-art.jsx'
-import { capNames, capOrder } from './legends-graphics/caps.js'
+import { ClubPicker } from './legends-swim-clubs.jsx'
+import { capName, capOrder } from './legends-graphics/caps.js'
 import { palette, patterns, watches, bands } from './legends-graphics/leo/kit.js'
 import { goggleOrder } from './legends-graphics/goggle-styles.js'
 import { GoggleIcon } from './legends-goggle-icon.jsx'
@@ -114,7 +115,7 @@ const jackets={
   junior:{shirt:'#162758',trim:'#62dcff',pattern:'prism'},
   senior:{shirt:'#172038',trim:'#ffd354',pattern:'bolt'},
 }
-function ClubWear({model,apply,careerLevel,levels}){
+function ClubWear({model,apply,careerLevel,levels,player,expandClub}){
   const kit=kitFor(model)
   const top=deckTop(model)
   const jammers=wearsJammers(model)
@@ -122,7 +123,12 @@ function ClubWear({model,apply,careerLevel,levels}){
   const tops={swim:'Utan tröja',shirt:'T-shirt',jacket:'Lagjacka',...clubTops,tee:'Klubbtröja'}
   const bottoms={swim:jammers?'Badbyxor':'Baddräkt',...clubBottoms}
   const bottom=kit.clubBottom||'swim'
+  const cap=<button type="button" className="kit-club-cap" aria-pressed={kit.cap===clubCap}
+      onClick={()=>apply(customize(model,{cap:kit.cap===clubCap?0:clubCap}))}>
+      <Cap id={clubCap} club={model.swimClub}/>Klubbmössa · {capName(clubCap,model.swimClub)}
+    </button>
   return <>
+    {player&&<ClubPicker model={model} change={apply} initiallyOpen={expandClub}>{cap}</ClubPicker>}
     <div className="kit-change">
       <div><strong>Vid bassängkanten</strong><small>I vattnet syns dina badkläder.</small></div>
       <button type="button" disabled={swim} onClick={()=>apply(swimwearOnly(model))}>
@@ -135,7 +141,7 @@ function ClubWear({model,apply,careerLevel,levels}){
         {Object.entries(tops).map(([id,name])=>
           <button type="button" key={id} aria-label={name} aria-pressed={top===id} onClick={()=>top!==id&&apply(wearTop(model,id))}>
             {id==='swim'?<Icon name="waves"/>:id==='shirt'||id==='jacket'?
-              <TeamTop jacket={id==='jacket'} kit={kit}/>:<ClubGarment id={id}/>}
+              <TeamTop jacket={id==='jacket'} kit={kit}/>:<ClubGarment id={id} club={model.swimClub}/>}
             {name}
           </button>)}
       </div>
@@ -160,15 +166,12 @@ function ClubWear({model,apply,careerLevel,levels}){
         {Object.entries(bottoms).map(([id,name])=>
           <button type="button" key={id} aria-label={name} aria-pressed={bottom===id}
             onClick={()=>bottom!==id&&apply(customize(model,{clubBottom:id==='swim'?null:id}))}>
-            {id==='swim'?<SuitSample jammers={jammers} design={kit}/>:<ClubGarment id={id}/>}
+            {id==='swim'?<SuitSample jammers={jammers} design={kit}/>:<ClubGarment id={id} club={model.swimClub}/>}
             {name}
           </button>)}
       </div>
     </div>
-    <button type="button" className="kit-club-cap" aria-pressed={kit.cap===clubCap}
-      onClick={()=>apply(customize(model,{cap:kit.cap===clubCap?0:clubCap}))}>
-      <Cap id={clubCap}/>{capNames[clubCap]}
-    </button>
+    {!player&&cap}
   </>
 }
 
@@ -176,18 +179,18 @@ function Headgear({kit,change,model}) {
   return <>
     <div className="leo-field" role="group" aria-label="Badmössa">
       <div className="kit-lens-heading">
-        <h4>Badmössa <small>{kit.cap?capNames[kit.cap]:''}</small></h4>
+        <h4>Badmössa <small>{kit.cap?capName(kit.cap,model.swimClub):''}</small></h4>
         <button type="button" aria-pressed={!kit.cap} onClick={()=>change({cap:0})}><Icon name="none"/> Utan</button>
       </div>
       <div className="leo-caps kit-prints">{capPrints.map(id=>
         <button type="button" key={id} aria-pressed={kit.cap===id} onClick={()=>change({cap:id})}>
-          <Cap id={id}/><span>{capNames[id]}</span>
+          <Cap id={id} club={model.swimClub}/><span>{capName(id,model.swimClub)}</span>
         </button>)}</div>
       <details className="kit-tools">
         <summary>Fler badmössor ({capOrder.length-capPrints.length-1})</summary>
         <div className="leo-caps">{capOrder.filter(id=>id!==goalCap&&!capPrints.includes(id)).map(id=>
-          <button type="button" key={id} title={capNames[id]} aria-label={capNames[id]} aria-pressed={kit.cap===id}
-            onClick={()=>change({cap:id})}><Cap id={id}/></button>)}</div>
+          <button type="button" key={id} title={capName(id,model.swimClub)} aria-label={capName(id,model.swimClub)} aria-pressed={kit.cap===id}
+            onClick={()=>change({cap:id})}><Cap id={id} club={model.swimClub}/></button>)}</div>
       </details>
     </div>
     <div className="leo-field" role="group" aria-label="Simglasögon">
@@ -266,7 +269,7 @@ function Collection({model,update,collection,goalCount}){
   </>
 }
 
-export function DesignPanel({levels,careerLevel,model,update:apply,collection,goalCount,onView,shopLink,tools}) {
+export function DesignPanel({levels,careerLevel,model,update:apply,collection,goalCount,onView,shopLink,tools,expandClub=false}) {
   const [tab,setTab]=useState(shopLink?'club':0)
   const tabs=[shopLink?'Badkläder':'Färger','Simprylar','Tillbehör','Stilar',...(collection?['Mina köp']:[])]
   const Panel=groups[tab]?.[2]
@@ -278,7 +281,7 @@ export function DesignPanel({levels,careerLevel,model,update:apply,collection,go
         onClick={()=>{setTab(i);onView?.(i===1?'face':'stage')}}>{label}</button>)}
     </div>
     <div className="leo-items">
-      {tab==='club' && <ClubWear {...{levels,careerLevel,model,apply}}/>}
+      {tab==='club' && <ClubWear {...{levels,careerLevel,model,apply,expandClub}} player={!!shopLink}/>}
       {tab===0 && !shopLink && (model.design?.clubTop||model.design?.clubBottom) &&
         <small>Färgerna gäller simdräkten under klubbkläderna.</small>}
       {tab===0 && shopLink ? <StarterKits model={model} update={apply} swimOnly/> : Panel && <Panel model={model} kit={kitFor(model)} avatar={model.avatar} suit={model.suit} change={patch=>apply(customize(model,patch))}/>}

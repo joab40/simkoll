@@ -184,7 +184,7 @@ export function teamArtist(image,id) {
     if(adjust)details(ctx,id,model.face)
     if(model.beard)drawBeard(ctx,model)
     if(adjust)shapeFace(ctx,id,model.face,!!kit.cap)
-    if(kit.cap)drawRaceCap(ctx,id,kit.cap)
+    if(kit.cap)drawRaceCap(ctx,id,kit.cap,model.swimClub)
     drawGoggles(ctx,model,kit)
     if(view!=='face' && view!=='head')wrist(ctx,kit,fit)
     if((raw||view==='stage') && (model.board||model.fins||model.paddles||model.resistance||model.buoy))poolside(ctx,model,fit)

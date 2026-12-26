@@ -132,9 +132,9 @@ test('Personal faces round-trip separately from clothing, equipment and gameplay
 test('All face settings, body and three full kits fit the existing profile JSONB limit',()=>{
   const body=Object.fromEntries(appearanceKeys.map(key=>[key,options[key].length-1]))
   const face=Object.fromEntries(offsets.map(key=>[key,-limit]))
-  let model=applyFace({...initial,...presets[4],...body,favoriteStroke:'breaststroke'},
+  let model=applyFace({...initial,...presets[4],...body,favoriteStroke:'breaststroke',raceClass:'Herr-junior',swimClub:'ornskoldsvik'},
     {...face,browColor:4,freckles:true,mole:true,dimple:true})
-  model=customize(model,{pattern:'graphite',watch:2})
+  model=customize(model,{pattern:'graphite',watch:2,clubTop:'legend',clubBottom:'shorts'})
   for(const index of outfitSlots.keys())model=saveOutfit(model,index)
   assert.ok(validPlayerModel(model))
   const jsonb=JSON.stringify(model).replaceAll(':',': ').replaceAll(',',', ')

@@ -1,17 +1,19 @@
 import { clubCrest } from './club-crest.js'
-import { capPrints, goalCap, options } from '../../shared/legends-player.js'
+import { swimClub } from '../../shared/legends-swim-clubs.js'
+import { capPrints, clubCap, goalCap, options } from '../../shared/legends-player.js'
 import { printArt } from './cap-prints.js'
 // IDs are saved with the swimmer. Keep the four original colours in their slots.
 const black = '#141522', blue = '#0859df', white = '#f3faff'
 const bases = [null, blue, '#11285b', blue, white, black, black, black, '#00c9ec', white, black, white, black, white, '#15151c',
   '#ca1323', '#fff8e9', '#140d29', '#ff7814', '#16b681', '#ffcf15', '#0a0c17', '#f7f8ff', '#072350']
-export const capColor = id => bases[id]
+export const capColor = (id,club) => id===clubCap?swimClub(club).ink:bases[id]
+export const capName = (id,club) => id===clubCap&&club&&club!=='sss'?swimClub(club).short:capNames[id]
 export const capNames = options.cap
 export const capOrder = [...capPrints,13,5,6,7,8,9,10,11,12,1,2,3,4,14,goalCap]
 
 // One drawing for the shop, the portraits and the full swimmer. Only the lower
 // edge changes shape when worn, leaving the forehead clear for the goggles.
-export function drawCap(c, id, worn=false, mirrored=false) {
+export function drawCap(c, id, worn=false, mirrored=false, club) {
   const ink = '#040b20'
   function fill(color, path) {
     c.fillStyle = color
@@ -36,7 +38,7 @@ export function drawCap(c, id, worn=false, mirrored=false) {
     (worn?'Q84 54 74 56L40 56Q26 57 19 74L4 73Z':'Q50 68 4 73Z'))
   c.save()
   c.clip(shell)
-  drawCapPrint(c,id,mirrored)
+  drawCapPrint(c,id,mirrored,club)
   const sheen=c.createRadialGradient(39,29,13,48,41,54)
   sheen.addColorStop(0,'#ffffff08')
   sheen.addColorStop(.5,'#12245600')
@@ -51,8 +53,8 @@ export function drawCap(c, id, worn=false, mirrored=false) {
 }
 
 // Draw the same 100 × 75 design inside any fitted cap silhouette.
-export function drawCapPrint(c,id,mirrored=false) {
-  const base = bases[id]
+export function drawCapPrint(c,id,mirrored=false,club) {
+  const base = capColor(id,club)
   const ink = '#040b20'
   function fill(color, path) {
     c.fillStyle = color
@@ -106,7 +108,7 @@ export function drawCapPrint(c,id,mirrored=false) {
     case 14: {
       fill('#43496642','M-5 26L14 12L36 12L41 6L68 6L83 17L110 22L81 24L61 15L37 22L20 21L3 36Z')
       fill('#060a1d66','M18 60L34 54L50 57L65 56L88 43L105 44L75 53L64 63L42 61L28 58Z')
-      clubCrest(c,49,37,69)
+      clubCrest(c,49,37,69,false,club)
       break
     }
     case 1:

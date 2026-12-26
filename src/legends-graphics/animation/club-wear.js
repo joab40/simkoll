@@ -27,7 +27,7 @@ export function clubSleeve(c,path,lower,legend) {
   c.restore()
 }
 
-function shirt(c,id,fit={}){
+function shirt(c,id,fit={},club){
   const tee=id==='tee',hood=id==='hood',legend=id==='legend'
   const {waist=110,hip=137,offset=0,left=138,right=138}=fit
   const collar='M-63 -83Q-6 -15 64 -84'
@@ -97,7 +97,7 @@ function shirt(c,id,fit={}){
     line(c,'M0 -25L'+offset+' 346',ink,12)
     line(c,'M0 -25L'+offset+' 346',gold,3)
     fill(c,'M61 -6L70 17L95 18L75 35L81 60L61 46L40 60L47 35L27 18L52 17Z',gradient(c,45,0,74,60,'#ffb129','#fffbd5','#ffbd32'),3)
-  }else clubCrest(c,68,31,78,tee)
+  }else clubCrest(c,68,31,78,tee,club)
 }
 
 export function clubTorso(c,pose,model,id){
@@ -111,11 +111,11 @@ export function clubTorso(c,pose,model,id){
   c.translate(x,y)
   c.scale(1,(hem+ease-y)/350)
   shirt(c,id,{offset:axis-x,waist:waist+ease+pose.build.width*4,hip:hip+ease,
-    left:side(pose.arms[0]),right:side(pose.arms[1])})
+    left:side(pose.arms[0]),right:side(pose.arms[1])},model.swimClub)
   c.restore()
 }
 
-function shorts(c,loose){
+function shorts(c,loose,club){
   for(const side of [-1,1]){
     c.save()
     c.scale(side,1)
@@ -135,7 +135,7 @@ function shorts(c,loose){
     }
     c.restore()
   }
-  clubCrest(c,100,-62,68)
+  clubCrest(c,100,-62,68,false,club)
 }
 
 // Follow each leg's outline under the short tights, including the offset
@@ -170,7 +170,7 @@ function thigh(c,skin,hem,[a,b,d,e],side){
   c.restore()
 }
 
-export function clubLegs(c,id,avatar,hem,skin){
+export function clubLegs(c,id,avatar,hem,skin,club){
   const loose=id==='loose'
   c.save()
   if(loose){
@@ -184,11 +184,11 @@ export function clubLegs(c,id,avatar,hem,skin){
     const waist=[691,693,683,728,665][avatar]
     c.scale(1,(hem+4-waist)/300)
   }
-  shorts(c,loose)
+  shorts(c,loose,club)
   c.restore()
 }
 
-export function garmentPreview(c,id){
+export function garmentPreview(c,id,club){
   c.clearRect(0,0,300,260)
   c.save()
   c.lineCap=c.lineJoin='round'
@@ -197,7 +197,7 @@ export function garmentPreview(c,id){
     c.scale(.64,.64)
     const loose=id==='loose'
     if(!loose)c.clip(new Path2D('M-161 -235H161Q193 -190 187 8H-187Q-193 -190 -161 -235Z'))
-    shorts(c,loose)
+    shorts(c,loose,club)
     line(c,loose?'M-141 -270H141':'M-166 -196H166',ink,4)
   }else{
     c.translate(150,72)
@@ -212,7 +212,7 @@ export function garmentPreview(c,id){
       else clubSleeve(c,sleeve,false)
       c.restore()
     }
-    shirt(c,id)
+    shirt(c,id,{},club)
   }
   c.restore()
 }

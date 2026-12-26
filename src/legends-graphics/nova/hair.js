@@ -21,7 +21,7 @@ export function hairLayers(texture,model,colors){
   if(model.cap)return {front:layer(({ctx})=>{
     ctx.translate(-83,-58)
     ctx.scale(1.48,1.32)
-    drawCap(ctx,model.cap,true,model.avatar===1)
+    drawCap(ctx,model.cap,true,model.avatar===1,model.swimClub)
   },-43,-54,86,59)}
   const front=model.hair<4?layer(fronts[model.hair],-51,-60,102,88):
     layer(art=>cut(art,model.hair,colors),-80,-80,146,model.hair>=10||model.hair===7?204:118)

@@ -216,6 +216,8 @@ export async function legendsPlayer(request, profileId, trainingGroup,studio,inv
   // Existing classes, including older combinations, keep their history.
   if(!raceClass&&classMismatch)fail('Tävlingsklassen måste passa grundfiguren.')
   if(raceClass&&model.raceClass&&model.raceClass!==raceClass)fail('Tävlingsklassen är låst.',403)
-  changes.model={...model,...(stroke&&{favoriteStroke:stroke}),raceClass:raceClass||category}
+  // Keep the player's badge when saving from an older client without a club picker.
+  const swimClub=model.swimClub??player.model.swimClub
+  changes.model={...model,...(swimClub&&{swimClub}),...(stroke&&{favoriteStroke:stroke}),raceClass:raceClass||category}
   return rows(guarded, 'PATCH', changes)
 }

@@ -75,7 +75,7 @@ export function walker(canvas,model,paint,tired){
         fill('M-10 4L-2 9L8 4L-3 15L-9 20Z','#06102d46')
         line('M-8 1Q-11 10 -5 21L-4 34',kit.clubBottom?bottom[2]:trim,2.4)
         line('M0 10L7 7L5 18','#ffffff30',1.5)
-        if(kit.clubBottom&&!far)clubCrest(c,2,24,10)
+        if(kit.clubBottom&&!far)clubCrest(c,2,24,10,false,model.swimClub)
       })
     }
     shoe(ankle,angle,far)
@@ -158,7 +158,7 @@ export function walker(canvas,model,paint,tired){
         drawNeckGoggles(c,model.goggles,0,0)
       })
     }else if(!bare)line('M-13 102Q2 120 14 102',trim,2)
-    if(club)clubCrest(c,12,121,12,club==='tee')
+    if(club)clubCrest(c,12,121,12,club==='tee',model.swimClub)
     else if(!bare)at(8,117,0,()=>{c.scale(.49,.49);flag(art)})
     if(bare){
       line('M-19 159Q0 164 19 159',outline,8)

@@ -11,6 +11,7 @@
 .sl-news>header,.kn-agenda h3,.kn-tags,.kn-score {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .sl-news>header {justify-content:space-between;margin-bottom:14px}
 .lc-club .sl-news>header h3 {font-size:clamp(28px,4cqw,39px);letter-spacing:-.055em;font-style:italic;line-height:1}
+.sl-news>header h3 small {display:block;font:800 11px/1.2 'DM Sans',sans-serif;color:#acd8f6;letter-spacing:.13em;text-transform:uppercase;margin-bottom:4px}
 .sl-news>header em,.kn-agenda svg {color:var(--cyan)}
 .lc-club .sl-news .kn-switch:not(.sl-race-button) {display:none}
 .kn-layout {display:grid;grid-template-columns:minmax(0,1.8fr) minmax(290px,1fr);align-items:start;gap:16px}
