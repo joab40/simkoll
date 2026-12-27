@@ -13,7 +13,7 @@ import './legends-avatar-card.css'
 const number=value=>value==null?'–':value.toLocaleString('sv-SE')
 const base=careerProgress()
 
-function Swimmer({card,profileId}){
+function Swimmer({card,profileId,active}){
   const [motion,setMotion]=useState(()=>!window.matchMedia('(prefers-reduced-motion: reduce)').matches)
   const [visible,setVisible]=useState(false)
   const stage=useRef(null)
@@ -23,7 +23,7 @@ function Swimmer({card,profileId}){
     observer.observe(stage.current)
     return ()=>observer.disconnect()
   },[])
-  const clock=useComparisonClock('idle',motion&&visible,resting,65)
+  const clock=useComparisonClock('idle',active&&motion&&visible,resting,65)
   const key='simkoll-legends-fixed-swimmer-'+profileId+(card.gameId?'-'+card.gameId:'')
   let figure=card
   try{if(localStorage.getItem(key)==='1')figure=base}catch{ /* Match the game's default. */ }
@@ -47,18 +47,18 @@ export default function AvatarCard({card,profileId,active,children,choose,disabl
   const {percent,remaining}=levelAt(xp,card.levels)
   return <article className="sl-avatar-card" aria-label="Min simmare" data-resting={rest}>
     <div className="sl-profile-deck">
-      {active&&<>
-        <Speech key={[energy,duelCount].join('/')} tips={swimmerTips({...card,remaining,duelCount,showEnergy:true})}
+      <Speech active={active} key={[energy,duelCount].join('/')} tips={swimmerTips({...card,remaining,duelCount,showEnergy:true})}
           choose={tip=>tip.screen==='energy'?showDetail('energy'):choose(tip)} disabled={disabled}/>
-        <Swimmer card={card} profileId={profileId}/>
-      </>}
+      <Swimmer card={card} profileId={profileId} active={active}/>
     </div>
     <div className="sl-profile-id">
       <small>{options.style[model.style]} · {classLabel(playerCategory(model))} · {stageNames[careerStage(level,card.levels)]}</small>
-      <h3>{nickname}</h3>
-      <div className="sl-profile-favorite">
-        {model.favoriteStroke&&<strong><span aria-hidden="true">★ </span>{strokeName(model.favoriteStroke)}</strong>}
-        {rest&&<span className="sl-profile-rest">Vilar</span>}
+      <div className="sl-profile-name">
+        <h3>{nickname}</h3>
+        <div className="sl-profile-favorite">
+          {model.favoriteStroke&&<strong><span aria-hidden="true">★ </span>{strokeName(model.favoriteStroke)}</strong>}
+          {rest&&<span className="sl-profile-rest">Vilar</span>}
+        </div>
       </div>
       <div className="sl-profile-level">
         <b>Nivå {level} <span>{rank}</span></b><strong>{number(xp)} XP</strong>
@@ -68,7 +68,7 @@ export default function AvatarCard({card,profileId,active,children,choose,disabl
     </div>
     <div className="sl-profile-bank">
       <Wallet card={card} show={showDetail}/>
-      {active&&(!rest||!card.dailyRate)&&<EnergyClock daily={card.dailyRate}/>}
+      {(!rest||!card.dailyRate)&&<EnergyClock active={active} daily={card.dailyRate}/>}
       {active&&detail&&<WalletDetails card={card} detail={detail} close={()=>showDetail(null)} choose={choose} disabled={disabled}/>}
     </div>
     <div className="sl-profile-skills" role="group" aria-label="Egenskaper av 100">

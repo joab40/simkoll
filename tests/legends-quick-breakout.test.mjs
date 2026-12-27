@@ -1,16 +1,16 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { breakoutRecord,breakoutRules,breakoutScore } from '../shared/legends-breakout.js'
+import { rhythmRecord,breakoutRules,rhythmScore } from '../shared/legends-rhythm.js'
 import { strokes } from '../shared/legends-special.js'
 import { trainingAction } from '../shared/legends-training.js'
-import { quickBreakout,breakoutTip } from '../src/legends-quick-breakout.js'
+import { quickRhythm,breakoutTip } from '../src/legends-quick-rhythm.js'
 import { breakoutPose } from '../src/legends-arena/breakout.js'
 import { techniqueSwimmer,studio } from '../src/legends-arena/race.js'
 import { skeleton } from '../src/legends-arena/skeleton.js'
 
 function simulate(rules){
   const events={saved:[]}
-  const game=quickBreakout({rules,change:(stage,result)=>Object.assign(events,{stage,result}),
+  const game=quickRhythm({rules,change:(stage,result)=>Object.assign(events,{stage,result}),
     draw:(ms,moves)=>{events.frame={ms,moves:[...moves]}},finish:moves=>events.saved.push([...moves])})
   game.begin(0)
   return {...game,events}
@@ -125,9 +125,9 @@ test('server awards transition Gainz exactly once, preserving classic records an
     const {next,center,result}=trainingAction(round,body,rules.duration)
     assert.equal(center.gainz.fifteen,limit)
     assert.equal(center.energy,35-limit)
-    assert.equal(result.score,breakoutScore(rules,moves).score)
+    assert.equal(result.score,rhythmScore(rules,moves).score)
     assert.deepEqual(center.bests,initial.state.bests)
-    assert.deepEqual(center.records,{'turn-0':555,[breakoutRecord(stroke,calm)]:result.score})
+    assert.deepEqual(center.records,{'turn-0':555,[rhythmRecord('breakout',stroke,calm)]:result.score})
     const retry=trainingAction({...round,state:next,revision:2},body,9000)
     assert.equal(retry.next,undefined)
     assert.deepEqual(retry.result,result)

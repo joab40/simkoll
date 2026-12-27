@@ -162,7 +162,7 @@ function arm(m,side,shoulder,toWorld,local,size){
   // revolutions mid-pull as the fast and slow halves alternate.
   const forecast=m.steadyClock+(secondArm?.5:0)+remaining*m.tempo+m.finishCycles
   const target=stop+Math.round(forecast-stop)
-  const strokeTime=together&&!m.legacy?cycleTime:Math.min(target,cycleTime+(target-forecast)*ramp(remaining,1.8,.05))
+  const strokeTime=m.padReach!=null||together&&!m.legacy?cycleTime:Math.min(target,cycleTime+(target-forecast)*ramp(remaining,1.8,.05))
   const u=strokeTime-Math.floor(strokeTime)
   const early=m.profile?.id==='sprint' || (m.profile?.id==='gallop' && side===m.settings.side)
   const pose=track(u,early||m.charge===1?sprintCycle:strokes[m.stroke])
@@ -231,7 +231,7 @@ function arm(m,side,shoulder,toWorld,local,size){
       }
     }else if(m.touch){
       const touch=side>0||together?vec(1,-.012,-.08):trail
-      dir(v,touch,ramp(-m.until,-.32,-.21))
+      dir(v,touch,m.padReach??ramp(-m.until,-.32,-.21))
     }
     if(m.openTurn&&m.since<.81){
       const both=m.previous!=='backstroke'
@@ -428,7 +428,8 @@ function leg(m,side,hip,wave){
   const fly=m.stroke==='butterfly',breast=m.stroke==='breaststroke'
   const s=m.settings
   const kicks=fly&&m.legacy?1.32*mix(s.kickOne,s.kickTwo,.5-.5*Math.cos(2*pi*m.clock)):0
-  const beat=(fly?kicks:breast?0:side*s.legs)*m.swim/100
+  const flutter=m.padReach!=null&&!fly&&!breast
+  const beat=(fly?kicks:breast?0:side*s.legs)*(flutter?1:m.swim)/100
   // Three even left/right pairs per cycle, independent of gallop
   // asymmetry but following the final acceleration.
   const a=(fly?4:6)*pi*m.kickClock

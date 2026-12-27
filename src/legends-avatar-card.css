@@ -1,6 +1,6 @@
 .sl-avatar-card {
   flex:1; display:grid; min-width:0; padding:0 clamp(20px,5cqw,74px) 0 0;
-  grid-template-columns:45% minmax(0,1fr); align-content:center; align-items:center;
+  grid-template-columns:45% minmax(0,1fr); align-content:stretch; align-items:center;
   gap:clamp(12px,1.65cqw,22px) 4%; position:relative; isolation:isolate; color:#f8fcff;
   background:radial-gradient(ellipse at 92% 0,#165d8888,transparent 59%),#071f39;
   font-variant-numeric:tabular-nums; line-height:1.25;
@@ -41,6 +41,24 @@
 .sl-profile-skills span { color:#d5e5f6; }
 .sl-profile-skills .sl-profile-bar { grid-column:span 2; height:5px; }
 .sl-profile-footer { padding-bottom:clamp(18px,2.6cqw,34px); }
+@container legends-account (min-width:641px) {
+  .sl-avatar-card { row-gap:12px; padding-right:4cqw; }
+  .sl-profile-name { display:flex; flex-wrap:wrap; gap:0 14px; align-items:center; }
+  .sl-profile-favorite strong {
+    padding:4px 10px; font-size:clamp(13px,1.55cqw,17px); border-radius:99px;
+    background:#ffcb3820; border:1px solid #ffe07447;
+  }
+  .sl-profile-id { padding-top:16px; }
+  .sl-profile-level { margin-top:10px; }
+  .sl-profile-footer { padding-bottom:18px; }
+  .sl-profile-deck { padding-top:16px; }
+  .sl-profile-deck .sl-speech { width:min(90%,395px); }
+  .sl-profile-wallet button { padding-block:8px; }
+}
+@container legends-account (min-width:875px) {
+  .sl-profile-skills { grid-template-columns:repeat(3,minmax(0,1fr)); column-gap:5%; }
+  .sl-profile-skills .sl-profile-bar { height:6px; }
+}
 @container legends-account (max-width:640px) {
   .sl-avatar-card { padding:0; grid-template-columns:43% minmax(0,1fr); gap:10px 0; align-content:center; }
   .sl-profile-deck { display:contents }

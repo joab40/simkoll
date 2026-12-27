@@ -295,6 +295,7 @@ export function motion(p,t){
   const blockStart=!i&&!backStart&&!p.exchange&&!p.legacyMotion
   const settings={...standardTechnique,...(p.technique??p.techniques?.[stroke])}
   const plan=sectionPlan(p,i,settings)
+  const finish=last?p.finishDrill:null
   const drill=i===1?p.breakoutDrill:null
   if(drill){
     plan.kickoff=drill.kickoff
@@ -416,10 +417,11 @@ export function motion(p,t){
   }
   const steadyClock=(drill?.strokeTime??(since-origin))*tempo
   if(drill)distance-=drill.loss
+  if(finish)distance=p.pool-1.303-finish.distance
   const breakout=legacy?ramp(elapsed,i?1.95:2.1,i?2.75:2.98):ramp(since,drill?origin:origin-.095,origin+.36)
   const swim=breakout*(1-ramp(-until,touch?-.69:-1.16,touch?-.21:-.71))
   // The chosen first side determines which arm breaks streamline first.
-  const mirror=crawl && ((settings.first%2===1)!==(settings.side<0))
+  const mirror=crawl && !finish && ((settings.first%2===1)!==(settings.side<0))
   const finishCrawl=crawl && last
   // Only steer the short practice clip after foot contact. Preserve the
   // approach, hand placement and rotation from the actual race.
@@ -449,14 +451,16 @@ export function motion(p,t){
   const lengthStart=i?p.marks[i-1]:p.reaction-(p.exchange?footRelease:0)
   const predicted=(p.marks[i]-lengthStart-origin-.21)*tempo
   const settle=together && touch?(Math.round(predicted)-predicted)*ramp(left,1.8,.05):0
-  const cycles=steadyClock+settle
-  const legCycles=cycles+extra-(legacy?0:settings.kickDelay*tempo)
+  const cycles=finish?.cycle??(steadyClock+settle)
+  // Keep the flutter kick running even when a late tap holds the arms.
+  const beat=finish?(together?cycles:finish.kicks):cycles+extra
+  const legCycles=beat-(legacy?0:settings.kickDelay*tempo)
   const kickClock=breast?breastClock(legCycles,profile,settings):legCycles
   const clock=breast?breastClock(cycles,profile,settings):
-    mix(strokeClock(cycles,profile,settings),cycles,charge)+extra
+    mix(strokeClock(cycles,profile,settings),cycles,charge)+(finish?0:extra)
   const interval=plan.strain>.36?2:profile?.interval
   const air=crawl?crawlBreath(clock,settings,interval):null
-  const breathingRoom=finishCrawl?ramp(gap,5,5.65):1
+  const breathingRoom=finish?0:finishCrawl?ramp(gap,5,5.65):1
   const breath=swim*(back(stroke)?0:crawl?air.amount*breathingRoom:together?surfaceBreath(stroke,clock,tempo,settings):stroke==='freestyle'?ramp(Math.cos((clock-.596)*Math.PI),.56,.98):
     ramp(Math.cos((clock-.4-settings.breathAt*tempo)*2*Math.PI),-.23,.94))
   const lateral=crawl?air.side*breath*settings.head*Math.PI/180:0
@@ -533,7 +537,7 @@ export function motion(p,t){
   return {fatigue,effort,settings,pivot,origin,singleKick,insweep,exchange:p.exchange,x:returning?p.pool-distance:distance,y,z:p.z,pitch,roll,set,fold,launch,flip,done,
     returning,swim,breath,flyLift,clock,steadyClock,kickClock,profile,charge,finishCycles,tempo,dolphin,pulse,
     lateral,crawlRoll,backRoll,rollingIn,arch,curl,pullout,legPull:drill?.legPull,legacy,mirror,dir,stroke,backStart,blockStart,wall,until,since,
-    distance,gap,openTurn,touch,index:i,previous:p.strokes[i-1]}
+    distance,gap,openTurn,touch,padReach:finish?.extension,index:i,previous:p.strokes[i-1]}
 }
 
 // Studio-only examples share the 25 m duel and the meet engine. No

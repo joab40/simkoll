@@ -5,7 +5,7 @@
 .sa-heading strong { color:var(--gold); font-size:clamp(14px,1.7cqw,18px) }
 .sa-modes,.sa-spend { align-items:stretch }
 .sa .sa-modes button,.sa .sa-spend button { flex:1; padding:10px 6px; background:#0b2445; color:var(--pale) }
-.sa .sa-modes button { font-size:clamp(14px,1.9cqw,19px); font-weight:850; letter-spacing:-.03em; min-height:55px }
+.sa .sa-modes button { font-size:clamp(14px,1.7cqw,18px); font-weight:850; letter-spacing:-.03em; min-height:55px }
 .sa .sa-modes i { color:var(--cyan); font-size:.8em; letter-spacing:.03em }
 .sa .sa-modes button[aria-pressed=true],.sa .sa-spend button[aria-pressed=true] {
   background:linear-gradient(160deg,#086a98,#0a426e); border-color:#6bfaff; color:white;
@@ -63,6 +63,7 @@
   .sa-setup { grid-template-columns:minmax(0,1fr); gap:12px }
   .sa .sa-panel { gap:11px }
   .sa-modes { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px }
+  .sa-modes button:last-child { grid-column:1/-1 }
   .sa .sa-modes button { gap:6px; padding:8px 5px; line-height:1.18; min-height:44px }
   .sa-stats { padding:12px 0 }
   .sa-result .sa-stats b { font-size:14px }

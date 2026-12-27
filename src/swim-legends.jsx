@@ -2,6 +2,7 @@ import { StudioContext } from './legends-studio-context.js'
 import React, { useEffect, useRef, useState } from 'react'
 import { LEGENDS_CHOICES, LEGENDS_SUGGESTION_LIMIT } from '../shared/swim-legends.js'
 import { startVisiblePolling } from './visible-refresh.js'
+import { cardReader } from './legends-card-reader.js'
 import { useEnergyDay } from './legends-energy-day.js'
 import { readSeenNotifications } from './swimmer-notification-state.js'
 import { apiRequest } from './api-request.js'
@@ -99,15 +100,16 @@ export function LegendsBeta({ code, profileId, refresh, active, duelCount,duelOp
   const closeGuard = useRef(null)
   const playerUrl = legendsUrl + '&player=' + encodeURIComponent(profileId)
   const day=useEnergyDay(!active||!!game)
-  // Fetch the personal card only while its slide is selected. Returning
-  // from the game gets a new snapshot even if no profile edit was made.
+  // Share the first read with a fast swipe. A new profile, game session or
+  // energy day gets its own request and never reuses a previous snapshot.
+  const reader=useRef(null)
   const revoke=useRef(refresh)
   useEffect(()=>{revoke.current=refresh},[refresh])
   useEffect(()=>{
-    if(!active||game)return
+    if(game)return
     const controller=new AbortController()
     const {signal}=controller
-    const stop=startVisiblePolling(async()=>{
+    const request=cardReader(async()=>{
       try{
         const [{card},module]=await Promise.all([
           apiRequest(playerUrl+'&card=1',code,{signal}),
@@ -126,9 +128,17 @@ export function LegendsBeta({ code, profileId, refresh, active, duelCount,duelOp
         if(signal.aborted)return
         setPreview({failed:true})
         if(e.status===403)revoke.current()
+        throw e
       }
-    },180000,{freshFor:30000})
-    return ()=>{controller.abort();stop()}
+    })
+    reader.current=request
+    return ()=>{
+      controller.abort()
+      request.dispose()
+    }
+  },[game,attempt,playerUrl,code,day])
+  useEffect(()=>{
+    if(active&&!game)return startVisiblePolling(()=>reader.current.refresh(),180000)
   },[active,game,attempt,playerUrl,code,day])
   function close() {
     if (!closeGuard.current || closeGuard.current()) { setGame(null);refresh() }
@@ -186,7 +196,7 @@ export function LegendsBeta({ code, profileId, refresh, active, duelCount,duelOp
         <div>
           {preview?.failed?<p role="alert">Kunde inte visa din simmare. <button type="button" onClick={()=>retry(n=>n+1)}>Försök igen</button></p>:
             preview?<><h3>Vem vill du vara i bassängen?</h3><p>Välj din grundfigur och ditt favoritsimsätt. Du kan ändra utseendet senare.</p></>:
-            <p role="status">Hämtar din simmare…</p>}
+            <p role="status" className="sl-preparing">Hämtar din simmare…</p>}
           {action}
         </div>
       </div>}

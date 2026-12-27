@@ -2,10 +2,10 @@ import React,{useEffect,useState} from 'react'
 import { energyCountdown,nextEnergyTime } from './legends-energy-clock.js'
 import './legends-speech.css'
 
-export function EnergyClock({daily,spoken=false}){
+export function EnergyClock({daily,spoken=false,active=true}){
   const [now,setNow]=useState(Date.now)
   useEffect(()=>{
-    if(!daily)return
+    if(!active||!daily)return
     let timer
     function sync(){
       window.clearTimeout(timer)
@@ -25,7 +25,7 @@ export function EnergyClock({daily,spoken=false}){
       window.removeEventListener('pageshow',sync)
       window.removeEventListener('focus',sync)
     }
-  },[daily])
+  },[active,daily])
   if(daily==null)return null
   if(spoken)return daily>0?<span className="sl-tip-refill">Jag får {daily} energi om <strong>{energyCountdown(now)}</strong>.</span>:null
   return <span className="sl-refill" title={daily?'Dagsenergi vid midnatt svensk tid':undefined}>
@@ -36,13 +36,13 @@ export function EnergyClock({daily,spoken=false}){
   </span>
 }
 
-export function Speech({tips,choose,disabled}){
+export function Speech({tips,choose,disabled,active=true}){
   const [index,setIndex]=useState(0)
   const tip=tips[index%tips.length]
   return <div className="sl-speech" role="group" aria-label="Tips från min simmare">
     <button type="button" className="sl-tip" disabled={disabled} onClick={()=>choose(tip)}>
       <span aria-live="polite" aria-atomic="true">{tip.text}</span>
-      {tip.refill>0&&<EnergyClock daily={tip.refill} spoken/>}
+      {tip.refill>0&&<EnergyClock daily={tip.refill} spoken active={active}/>}
       <b>{tip.label} <span aria-hidden="true">→</span></b>
     </button>
     {tips.length>1&&<button type="button" className="sl-next-tip" title="Nästa tips" aria-label="Nästa tips" onClick={()=>setIndex(i=>(i+1)%tips.length)}>

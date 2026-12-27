@@ -1,4 +1,8 @@
 .qb .qs-stage canvas {touch-action:manipulation}
+.qb[data-drill=finish] .qb-rail {grid-template-columns:repeat(2,minmax(0,1fr))}
+.qb-clock {pointer-events:none;position:absolute;top:10px;left:10px;padding:6px 12px;color:#edffff;
+  background:#041b36e8;border:1px solid #6be4fc;border-radius:10px;font-weight:850;font-size:clamp(16px,3.8cqw,25px)}
+.qb [data-stage=done] .qb-clock {border-color:#5afcc4;color:#82ffdb}
 .qb .sl-race-event b {font-size:clamp(12px,3cqw,16px);color:#89efff}
 .qb-rail {--pos:0%;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));position:relative;isolation:isolate;padding:12px 0 7px}
 .qb-rail::before,.qb-rail::after {content:"";position:absolute}
