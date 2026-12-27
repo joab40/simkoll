@@ -42,13 +42,14 @@ export function Academy({model,center,mode,choose,limit,setLimit,tier,pending,pl
   const reward=Math.min(limit,energy)
   return <div className="sa">
     <div className="sa-heading"><h2>Startakademin</h2><strong>ϟ {energy} energi</strong></div>
-    <div className="sa-modes" role="group" aria-label="Välj startövning">
-      {Object.entries({...drills,breakout:{title:'Uppgången 3D'},finish:{title:'Målgången 3D'}}).map(([id,d],i)=>
+    <div className="sa-modes" role="group" aria-label="Välj övning i Startakademin">
+      {Object.entries({...drills,breakout:{title:'Uppgången 3D'},finish:{title:'Målgången 3D'},exchange:{title:'Växlingsjakten 3D'}}).map(([id,d],i)=>
         <button key={id} type="button" disabled={pending} aria-pressed={id===mode} onClick={()=>choose(id)}>
           <i>0{i+1}</i><span>{d.title}</span>
         </button>)}
     </div>
     {children||<>
+    {no3d&&mode==='launch'&&<p role="status">3D är inte tillgängligt just nu. Du kan träna starter i Startjakten här.</p>}
     {no3d&&mode==='fifteen'&&<p role="status">3D är inte tillgängligt just nu. Du kan köra 15-metersjakten här.</p>}
     <div className="sa-setup">
       <div className="sa-hero">

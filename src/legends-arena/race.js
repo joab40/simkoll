@@ -19,6 +19,12 @@ const trackStart=[
   [.68,2.55,.66,-.79],[.78,2.87,.33,-.779],[1.02,3.55,-.33,-.615],
   [1.17,3.947,-.61,-.325],...surfaceApproach,
 ]
+// The drill starts with the relay arm swing. Transfer the load onto the
+// front leg so it reaches extension at the timed release, as in a dive.
+const exchangeDrive=[
+  [-4,-.23,1.66,1.29],[-1.42,-.21,1.664,1.24],[-.82,-.26,1.61,.71],
+  [-.32,-.393,1.448,-.54],[-.202,-.438,1.37,-.727],...trackStart.slice(1),
+]
 export const backRelease=.226
 export const openTurnRelease=.97
 const runUp=2.6
@@ -316,6 +322,8 @@ export function motion(p,t){
       [.19,.76,-.065,.97],[.38,1.41,.25,.13],[.67,2.23,.19,-.22],
       [1.1,3.54,-.54,-.34],[1.68,5.1,-.73,.09],[2.8,7.62,-.17,.095],
     ])
+  }else if(p.exchangeDrill&&launch<2.8){
+    ;[distance,y,pitch]=track(launch,exchangeDrive)
   }else if(p.exchange&&launch<0){
     ;[distance,y,pitch]=track(launch,[
       [-4,-.23,1.66,1.29],[-1.42,-.21,1.664,1.24],[-.82,-.26,1.61,.71],

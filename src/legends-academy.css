@@ -59,11 +59,15 @@
 .sa-start-clock span:last-child b {color:var(--gold)}
 .sa-result strong { margin:4px 0; color:var(--cyan) }
 .sa-result .sa-tip { color:white; font-size:16px }
+@container career (min-width:761px) {
+  .sa-modes { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px }
+  .sa .sa-modes button { min-height:46px; padding-block:8px }
+}
 @container career (max-width:760px) {
   .sa-setup { grid-template-columns:minmax(0,1fr); gap:12px }
   .sa .sa-panel { gap:11px }
   .sa-modes { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px }
-  .sa-modes button:last-child { grid-column:1/-1 }
+  .sa-modes button:last-child:nth-child(odd) { grid-column:1/-1 }
   .sa .sa-modes button { gap:6px; padding:8px 5px; line-height:1.18; min-height:44px }
   .sa-stats { padding:12px 0 }
   .sa-result .sa-stats b { font-size:14px }

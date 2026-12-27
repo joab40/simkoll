@@ -1,0 +1,35 @@
+.qe .qs-stage canvas {touch-action:manipulation}
+.qe-markers {position:absolute;inset:0;pointer-events:none}
+.qe-markers i {position:absolute;transform:translate(-50%,-50%);left:var(--hand-x);top:var(--hand-y);
+  width:clamp(20px,4.6cqw,35px);aspect-ratio:1;border:2px solid currentColor;color:#65efff;
+  border-radius:50%;box-shadow:0 0 0 2px #021d39ab,0 0 10px currentColor,inset 0 0 0 1px #021d39ab}
+.qe-markers i+i {left:var(--foot-x);top:var(--foot-y);color:#ffd05c}
+.qe .sl-race-event b {font-size:clamp(12px,3cqw,16px);color:#89efff}
+.qe .sl-relay-top strong[data-tone=early] {color:#ff997e}
+.qe .sl-relay-top strong[data-tone=clean] {color:#77ffcc}
+.qe .qs-console [role=status] {min-height:3.85em}
+.qe-events {display:grid;grid-template-columns:1fr 1fr;padding:12px 0}
+.qe-events div {color:#bcd8ec;font-size:clamp(12px,3cqw,15px);font-weight:650;line-height:1.35}
+.qe-events div+div {border-left:1px solid #264865}
+.qe-events strong {color:white;display:block;font-size:clamp(17px,4cqw,21px)}
+.qe-events strong::before {content:"";display:inline-block;width:.55em;height:.55em;border-radius:50%;background:#34567b;margin-right:8px;vertical-align:.06em}
+.qe-events[data-hand=true] div:first-child strong::before {background:#65efff;box-shadow:0 0 12px #63e3fa}
+.qe [data-stage=done] .qe-events div:last-child strong::before,.qe-events[data-feet=true] div:last-child strong::before {background:#ffd05c;box-shadow:0 0 12px #ffc543}
+.qe-guide {padding:0 3px 14px}
+.qe-blind {display:grid;place-items:center;min-height:47px;font-size:13px;font-weight:750;color:#89efff;border-top:1px solid #264865}
+.qe-guide > div:first-child {display:grid;grid-template-columns:repeat(3,1fr);color:#bcd8ec;font-size:13px;font-weight:650;margin-bottom:7px}
+.qe-guide span:first-child {text-align:left;color:#ffb390}
+.qe-guide span:last-child {text-align:right}
+.qe-guide strong {color:#72ffca}
+.qe-guide > div+div {height:12px;background:linear-gradient(to right,#67374a,#c56e58 50%,#4784ad 50%,#214464);position:relative;border-radius:10px}
+.qe-guide i,.qe-guide b {position:absolute;inset:0 auto 0 50%;background:#68ffc5;box-shadow:0 0 12px #37fec580}
+.qe-guide b {inset:-5px auto -5px var(--pos,0%);width:5px;border-radius:4px;transform:translateX(-50%);background:white;box-shadow:0 0 0 2px #001935,0 0 10px #fff}
+.qe .qt-reward {margin-top:16px;color:#7affdd;font-size:14px}
+@container career (max-width:530px) {
+  .qe .sl-race-event label {font-size:0;gap:0}
+  .qe .sl-race-event select {font-size:13px;max-width:55cqw}
+  .qe .sl-race-foot {font-size:13px;gap:10px}
+  .qe .sl-race-foot span {flex-basis:100%}
+  .qe .qs-caption span {font-size:10px}
+  .qe .qs-caption b {font-size:11px}
+}

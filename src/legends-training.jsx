@@ -10,6 +10,7 @@ import { stations, stationFor, exercises, level, roundLimits, roundRules, scoreM
 import { product, families, stationGainz, kitTier, equipmentName } from '../shared/legends-shop.js'
 import { Academy, AcademyPlay, AcademyResult } from './legends-academy.jsx'
 import QuickTurn from './legends-quick-turn.jsx'
+import QuickExchange from './legends-quick-exchange.jsx'
 import QuickRhythm from './legends-quick-rhythm.jsx'
 import Shop, { LoadoutButton } from './legends-shop.jsx'
 import { trainingArtist } from './legends-graphics/index.js'
@@ -255,7 +256,10 @@ export default function TrainingCenter({homeLabel='Simhallen',initialGym=false,i
   const [classicTurn,setClassicTurn]=useState(false),[no3d,setNo3d]=useState(false)
   const quickTurn=mode==='turn'&&!classicTurn&&!shop&&!academy&&!!area
   const rhythm=academy&&(mode==='breakout'||mode==='finish')
-  const quick=quickTurn||rhythm
+  const exchange=academy&&mode==='exchange'
+  const quick=quickTurn||rhythm||exchange
+  const QuickDrill=exchange?QuickExchange:QuickRhythm
+  const skill=exchange?'launch':'fifteen'
   const [preferred,setPreferred]=useState(initialVenue)
   const venue=venueFor(mode,preferred),room=venues[venue]
   const [loadout,setLoadout]=useState(null)
@@ -376,18 +380,18 @@ export default function TrainingCenter({homeLabel='Simhallen',initialGym=false,i
       {center&&<Coin value={center.coins}/>}
     </div>
     {error && <div role="alert" className="sc-error">{error.text}
-      {(!(error.body.turn||error.body.breakout||error.body.finish)||error.refresh)&&<button type="button" disabled={pending} onClick={()=>error.refresh?load():send(error.body)}>
+      {(!(error.body.turn||error.body.breakout||error.body.finish||error.body.exchange)||error.refresh)&&<button type="button" disabled={pending} onClick={()=>error.refresh?load():send(error.body)}>
         {error.refresh?'Hämta igen':'Försök igen'}
       </button>}</div>}
     {!center&&!error&&<p role="status">Hämtar din träning…</p>}
     {center&&shop&&<Shop player={player} openStudio={openStudio} initial={fromHome||!area?null:shop} center={center} pending={pending} send={send} train={choose}/>}
-    {center&&academy&&(!game||rhythm)&&<Academy model={playingModel} center={center} mode={mode}
+    {center&&academy&&(!game||quick)&&<Academy model={playingModel} center={center} mode={mode}
       choose={id=>{if(id!==mode){resetQuick();setNo3d(false);setMode(id)}}} limit={limit} setLimit={setLimit}
       tier={tier} pending={pending||!!live} play={()=>request('round-start')} no3d={no3d}>
-      {rhythm&&<QuickRhythm key={mode} kind={mode} model={playingModel} initialStroke={initialStroke||player.model.favoriteStroke}
+      {(exchange||rhythm)&&<QuickDrill key={mode} kind={mode} model={playingModel} initialStroke={initialStroke||player.model.favoriteStroke}
         center={center} receipt={result} busy={pending} reset={resetQuick} finish={complete}
-        prepare={(options,limit)=>send({action:'round-start',mode:'fifteen',tier,[mode]:options,limit,revision:center.revision})}
-        classic={()=>{resetQuick();setMode('fifteen');setLimit(0);setNo3d(true)}}/>}
+        prepare={(options,limit)=>send({action:'round-start',mode:skill,tier,[mode]:options,limit,revision:center.revision})}
+        classic={()=>{resetQuick();setMode(skill);setLimit(0);setNo3d(true)}}/>}
     </Academy>}
     {center&&!shop&&!area&&!academy&&<>
       <div className="tc-header">
@@ -499,7 +503,7 @@ export default function TrainingCenter({homeLabel='Simhallen',initialGym=false,i
     {result?.energy>0 && showProgress && <button type="button" className="lp-reward" disabled={pending} onClick={showProgress}>
       +{gameXp(result.energy).toLocaleString('sv-SE',{maximumFractionDigits:1})} XP · Min utveckling →
     </button>}
-    {result&&academy&&!rhythm&&<AcademyResult mode={mode} result={result} center={center} energy={reward} pending={pending}
+    {result&&academy&&!quick&&<AcademyResult mode={mode} result={result} center={center} energy={reward} pending={pending}
       again={()=>request('round-start')} back={leave} showPractice={showPractice}/>}
     {result&&!academy&&!quickTurn&&<div className={'sc-panel tc-result'+(result.gym?.pb&&result.record?' gym-win':'')} role="status">
       <Sprite model={area.id==='strength'?{...player.model,cap:0,goggles:0}:player.model} crop={face}/>
