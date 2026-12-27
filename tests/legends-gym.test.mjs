@@ -196,8 +196,8 @@ test('normal and free sessions keep progress separate from the five PB disciplin
 const gymMoves=(rules,count,offset=0)=>Array.from({length:count},(_,i)=>Math.round(gymPeriod(rules,i)*rules.target)+offset)
 const gymTime=(rules,count)=>Array.from({length:count},(_,i)=>gymPeriod(rules,i)).reduce((a,b)=>a+b,0)
 
-test('barbell timing eases between unlocks and fatigue matters most near the limit',()=>{
-  for(const mode of totalLifts)for(const gymProfile of ['Dam','Herr','Öppen']){
+test('barbells and weighted pull-ups ease between unlocks and fatigue matters most near the limit',()=>{
+  for(const mode of [...totalLifts,'pullup'])for(const gymProfile of ['Dam','Herr','Öppen']){
     const weights=strengthLoads(mode,gymProfile)
     const index=Math.floor(weights.length/3)
     const {kg,points}=weights[index]
@@ -269,16 +269,72 @@ test('five training lifts improve control in that lift only, with unchanged cost
   }
 })
 
-test('legacy lifts and weighted pull-ups keep their fixed timing',()=>{
+test('lifts already started without a capacity snapshot keep their fixed timing',()=>{
   const game=context()
   game.state.round={id:'old',mode:'bench',tier:0,start:0,energy:0,gym:{kg:10,pb:true,window:100}}
   assert.equal(play(game,end('old',[2200,2200,2200]),8400).result.record,true)
-  game.state.strength={pullup:{points:24000}}
-  play(game,lift('pullup',5))
-  assert.equal(game.state.round.gym.capacity,undefined)
+  game.state.round={id:'old-pull',mode:'pullup',tier:0,start:0,energy:0,gym:{kg:5,pb:true,window:100}}
   const rules=roundRules('pullup',0,null,game.state.round.gym)
   assert.equal(gymPeriod(rules,2),2800)
   assert.equal(gymWindow(rules,2),gymWindow(rules,0))
+  assert.equal(play(game,end('old-pull',[1624,1624,1930]),8400).result.record,true)
+})
+
+test('weighted PBs use saved pulling strength and keep the streak, total and rewards separate',()=>{
+  const game={...context(),raceClass:'Herr'}
+  game.state.strength={pullup:{points:14000},bench:{points:75000}}
+  game.state.bests={pullup:{value:15},weighted:{value:7.5},bench:{value:40},squat:{value:80},deadlift:{value:90}}
+  Object.assign(game.state,{extras:{pullup:'straps-3'},owned:['straps-3']})
+  const start=lift('pullup',10)
+  const {roundId,center}=play(game,{...start,gym:{...start.gym,capacity:999,window:130,endurance:99}})
+  assert.equal(center.liftCapacity,20)
+  assert.equal(center.pullupEndurance,undefined)
+  const rules=roundRules('pullup',0,'straps-3',game.state.round.gym)
+  assert.equal(rules.loadRatio,.5)
+  assert.deepEqual([gymGreenMs(rules,0),gymGreenMs(rules,2)],[1057,1014])
+  const nearMax=roundRules('pullup',0,null,{...start.gym,capacity:10})
+  assert.deepEqual([gymGreenMs(nearMax,0),gymGreenMs(nearMax,2)],[630,480])
+  const moves=gymMoves(rules,3,400)
+  assert.equal(shotPoints(nearMax,moves[2],2),0)
+  const duration=gymTime(rules,3)
+  game.gym={...defaultGym,pullup:{...defaultGym.pullup,window:60,gainz:200}}
+  assert.throws(()=>play(game,end(roundId,moves.slice(1)),duration),/läsas/)
+  assert.throws(()=>play(game,end(roundId,moves),duration-151),/inte klar/)
+  const saved=play(game,end(roundId,moves),duration)
+  assert.equal(saved.result.record,true)
+  assert.equal(saved.result.previous,7.5)
+  assert.equal(saved.result.total,undefined)
+  assert.equal(saved.center.bests.weighted.value,10)
+  assert.equal(saved.center.bests.pullup.value,15)
+  assert.equal(saved.center.energy,50)
+  assert.equal(saved.center.strength.pullup.points,14000)
+  assert.deepEqual(saved.center.gainz,{})
+  assert.throws(()=>play(game,lift('pullup',22.5)),/upplåst/)
+})
+
+test('a weighted training set helps the next set without changing bodyweight timing rules',()=>{
+  const game={...context(),raceClass:'Herr'}
+  game.state.strength={pullup:{points:6000}}
+  const start=lift('pullup',10,false)
+  const {roundId}=play(game,start)
+  const rules=roundRules('pullup',0,null,game.state.round.gym)
+  assert.equal(rules.count,5)
+  const saved=play(game,end(roundId,gymMoves(rules,5)),gymTime(rules,5))
+  assert.equal(saved.center.energy,45)
+  assert.equal(saved.center.gainz.pullup,5)
+  assert.equal(saved.center.strength.pullup.points,6100)
+  assert.equal(saved.center.bests.weighted,undefined)
+  play(game,start)
+  assert.ok(gymGreenMs(roundRules('pullup',0,null,game.state.round.gym),4)>gymGreenMs(rules,4))
+  for(const pb of [false,true]){
+    const {center}=play(game,lift('pullup',0,pb))
+    assert.equal(center.liftCapacity,undefined)
+    const set=game.state.round.gym
+    const preview=roundRules('pullup',0,null,{...set,capacity:10})
+    assert.equal(preview.loadRatio,undefined)
+    assert.equal(!!preview.streak,pb)
+    assert.deepEqual(preview,roundRules('pullup',0,null,set))
+  }
 })
 function chinStart(level,points,overrides={}){
   const game={...context(),raceClass:'Herr',...overrides}

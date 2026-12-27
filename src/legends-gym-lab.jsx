@@ -11,14 +11,15 @@ function preview(mode,profile,days,repeats,simulated,config,kg){
   const earned=simulated&&!config.progression.simulation?0:strengthen(view,mode,config,{sets:repeats,simulated}).earned
   const {max,next,rank,progress,remaining,points,loads,capacity}=strengthProgress(mode,{...view,strength:{[mode]:{points:days*earned}}},config)
   const pbRules=weight=>roundRules(mode,0,null,{kg:weight,pb:true,window:config[mode].window,capacity})
-  const test=mode!=='pullup'&&loads.some(row=>row.kg===kg)&&pbRules(kg)
+  const test=loads.some(row=>row.kg===kg)&&pbRules(kg)
   const testZone=i=>test?gymGreenMs(test,i)+' ms':kg>max?'Låst':'Saknas'
   const streakZone=(level,rep)=>{
     const streak=roundRules('pullup',0,null,{kg:0,pb:true,window:config.pullup.window,endurance:pullupEndurance(level,points,config)})
     return gymGreenMs(streak,rep-1)+' ms'
   }
   return {weight:gymLoad(mode,max),remaining:!next?'Klar':earned?Math.ceil(remaining/earned)+' dagar':'Pausad',
-    ...(mode==='pullup'?{youth:streakZone(1,8),senior:streakZone(defaultCareer.senior,45)}:{first:testZone(0),last:testZone(2)}),
+    first:testZone(0),last:testZone(2),
+    ...(mode==='pullup'&&{youth:streakZone(1,8),senior:streakZone(defaultCareer.senior,45)}),
     zone:gymGreenMs(pbRules(max),0)+' ms',max,next,rank,progress,earned}
 }
 
@@ -34,7 +35,8 @@ export default function GymLab({Numeric}){
   const adjust=(key,n)=>change({...value,progression:{...value.progression,[key]:n}},key)
   const problem=gymError(value)
   const loads=strengthLoads(mode,profile,problem?live:value)
-  const kg=loads.find(row=>row.kg===testWeight)?.kg??loads[0].kg
+  const weights=loads.filter(row=>row.kg>0)
+  const kg=weights.find(row=>row.kg===testWeight)?.kg??weights[0].kg
   const current=preview(mode,profile,days,repeats,simulated,live,kg)
   const draft=preview(mode,profile,days,repeats,simulated,problem?live:value,kg)
   return <section className="bl-lab" aria-label="Gymmet i Balansstudion">
@@ -92,21 +94,21 @@ export default function GymLab({Numeric}){
           <input type="range" min="0" max={Math.max(days,750,draft.earned?Math.ceil(loads.at(-1).points/draft.earned):0)} value={days} onChange={e=>simulate(e.target.valueAsNumber)}/>
         </label>
         <div className="bl-shortcuts">{[0,7,30,90,365,750].map(n=><button type="button" key={n} aria-pressed={n===days} onClick={()=>simulate(n)}>{n}</button>)}</div>
-        {mode!=='pullup'&&<label>Jämför PB-försök på samma vikt
+        <label>{mode==='pullup'?'Jämför PB-försök med samma extravikt':'Jämför PB-försök på samma vikt'}
           <select value={kg} onChange={e=>setTestWeight(Number(e.target.value))}>
-            {loads.map(row=><option key={row.kg} value={row.kg}>{gymLoad(mode,row.kg)}</option>)}
+            {weights.map(row=><option key={row.kg} value={row.kg}>{gymLoad(mode,row.kg)}</option>)}
           </select>
-        </label>}
+        </label>
         <div className="bl-compare" aria-live="polite">
           <span>{title}</span><span>I spelet</span><span>Ditt förslag</span>
           {Object.entries({weight:'Tyngsta vikt',rank:'Styrkenivå',remaining:'Till nästa',zone:'PB-zon',
-            ...(mode==='pullup'?{youth:'Ungdom · rep 8',senior:'Senior · rep 45'}:
-              {first:gymLoad(mode,kg)+' · rep 1',last:gymLoad(mode,kg)+' · rep 3'})}).map(([key,label])=><React.Fragment key={key}>
+            first:gymLoad(mode,kg)+' · rep 1',last:gymLoad(mode,kg)+' · rep 3',
+            ...(mode==='pullup'&&{youth:'Ungdom · rep 8',senior:'Senior · rep 45'})}).map(([key,label])=><React.Fragment key={key}>
             <span>{label}</span><b>{current[key]}</b><strong>{draft[key]}</strong>
           </React.Fragment>)}
         </div>
-        {mode==='pullup'&&<p>Ungdom och Senior visar tiden i grönt utan extravikt vid samma mängd träning. Mer dragstyrka och högre karriärnivå gör att zonen krymper långsammare och tempot ökar mer gradvis.</p>}
-        {mode!=='pullup'&&<p>Välj en vikt och öka antalet träningsdagar för att se hur tiden i grönt förändras. Låst betyder att vikten kräver mer träning. Saknas betyder att viktsteget inte ingår i de reglerna.</p>}
+        {mode==='pullup'&&<p>Mer dragstyrka ger längre tid i grönt med samma extravikt. Raderna Ungdom och Senior gäller chins utan vikt, där även karriärnivån påverkar tempot och zonen.</p>}
+        <p>Välj en vikt och öka antalet träningsdagar för att se hur tiden i grönt förändras. Låst betyder att vikten kräver mer träning. Saknas betyder att viktsteget inte ingår i de reglerna.</p>
         <p>Vikterna är spelvärden för avatarens tävlingsklass. Varje övning utvecklas separat. PB-zonen visar tiden i grönt vid första repetitionen med högsta upplåsta vikt. Sparade rekord och Gainz finns kvar när reglerna ändras.</p>
       </div>
     </div>

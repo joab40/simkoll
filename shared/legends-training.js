@@ -272,7 +272,7 @@ export function trainingAction({state,week,points,revision,shop,special,gym=defa
       check(progress.loads.some(row=>row.kg===set.kg),'Välj en upplåst vikt i gymmet.')
       // Store only the approved load and timing, including for old clients.
       next.round[legacy?'squat':'gym']={kg:set.kg,pb:set.pb,window:gym[mode].window}
-      if(!legacy&&mode!=='pullup')next.round.gym.capacity=progress.capacity
+      if(!legacy&&set.kg>0)next.round.gym.capacity=progress.capacity
       if(mode==='pullup'&&set.pb&&set.kg===0){
         next.round.gym.endurance=pullupEndurance(view.levelRewards?.through??1,progress.points,gym,levels)
       }

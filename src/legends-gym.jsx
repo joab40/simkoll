@@ -165,7 +165,7 @@ export function GymLoad({mode,venue,lift,config,change,progress,rules,best,pendi
       <button type="button" disabled={i<=0||pending} aria-label="Minska vikten" onClick={()=>move(i-1)}>−</button>
       <div aria-live="polite">
         <strong>{reps?'Utan vikt':<>{mode==='pullup'&&'+'}{gymNumber(kg)} <span>kg</span></>}</strong>
-        <small>{max===0?'Extravikt låst':(mode==='pullup'?'Extravikt · max ':'Upplåst till ')+gymNumber(max)+' kg'}</small>
+        <small>{max===0?'Extravikt låst':'Upplåst till '+gymLoad(mode,max)}</small>
       </div>
       <button type="button" disabled={i>=loads.length-1||pending} aria-label="Öka vikten" onClick={()=>move(i+1)}>+</button>
     </div>

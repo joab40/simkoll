@@ -22,7 +22,7 @@ export const legendsTrainingFaq = [
   },
   {
     question: 'Varför blir samma vikt lättare att lyfta?',
-    answer: 'I bänkpress, knäböj och marklyft visar procenten hur tung vikten är för din avatar i just den övningen. När du blir starkare får du en bredare grön zon och ett lugnare tempo på samma vikt. Även träning på väg mot nästa vikt räknas. Nära max krymper zonen mer mot slutet av serien. Jämför tiden i grönt för första och sista repetitionen när du väljer vikt.',
+    answer: 'Procenten visar hur tung vikten är för din avatar i just den övningen. I viktade chins jämförs extravikten med din dragstyrka. Klarar avataren +20 kg motsvarar +10 kg alltså 50 %. När du blir starkare får du en bredare grön zon och ett lugnare tempo på samma vikt. Även träning på väg mot nästa vikt räknas. Nära max krymper zonen mer mot slutet av serien. Jämför tiden i grönt för första och sista repetitionen när du väljer vikt.',
   },
   {
     question: 'Hur sätter jag PB i knäböj?',

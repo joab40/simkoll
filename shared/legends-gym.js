@@ -85,7 +85,8 @@ export function gymRules(rules,mode,{kg,pb,window=100,endurance=5,capacity}){
   const factor=1+(kg-gymModes[mode].base)/({squat:135,bench:78,pullup:48,deadlift:185}[mode])
   return {...rules,title:gymMetrics[gymMetric(mode,kg)],
     window:Math.min(.27,(pb?.136:rules.window)*window/100/factor),
-    ...(mode!=='pullup'&&capacity>0&&{loadRatio:Math.min(1,kg/capacity)}),
+    // Both values are added kilos for pull-ups. Bodyweight uses its own clock.
+    ...(kg>0&&capacity>0&&{loadRatio:Math.min(1,kg/capacity)}),
     ...(pb&&{count:streak?streakLimit:3,period:2800,speed:1,shields:0,bonus:0}),
     ...(streak&&{streak:true,endurance}),
     guide:streak?'Håll in och släpp i grönt. För varje rep ökar tempot och zonen krymper. Första missen avslutar serien.':
