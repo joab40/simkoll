@@ -169,6 +169,7 @@ export function trainingAction({state,week,points,revision,shop,special,gym=defa
     const used=snapshot.favoriteChanges?.week===monday?snapshot.favoriteChanges.count:0
     return {...center,gymDay:day,gymProfile:strengthClass(raceClass),gym,specialPrices:prices,
       ...(snapshot.round?.gym?.endurance&&{pullupEndurance:snapshot.round.gym.endurance}),
+      ...(snapshot.round?.gym?.capacity&&{liftCapacity:snapshot.round.gym.capacity}),
       ...(ledger&&{raceWeek:raceWeek(ledger,raceDay||day,tour,snapshot.socialStarts)}),
       favoriteStroke:favorite,strokeRemainders:snapshot.strokeRemainders,
       favoriteStatus:{used,left:Math.max(0,prices.favorite.changes-used),reset:planningAddDays(monday,7)}}
@@ -271,6 +272,7 @@ export function trainingAction({state,week,points,revision,shop,special,gym=defa
       check(progress.loads.some(row=>row.kg===set.kg),'Välj en upplåst vikt i gymmet.')
       // Store only the approved load and timing, including for old clients.
       next.round[legacy?'squat':'gym']={kg:set.kg,pb:set.pb,window:gym[mode].window}
+      if(!legacy&&mode!=='pullup')next.round.gym.capacity=progress.capacity
       if(mode==='pullup'&&set.pb&&set.kg===0){
         next.round.gym.endurance=pullupEndurance(view.levelRewards?.through??1,progress.points,gym,levels)
       }

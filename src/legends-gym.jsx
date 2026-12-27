@@ -1,6 +1,6 @@
 import { figureLabel } from '../shared/legends-special.js'
 import React,{useLayoutEffect,useRef} from 'react'
-import { gymMetrics,gymModes,gymMetric,gymLoad,gymValue,gymNumber } from '../shared/legends-gym.js'
+import { gymMetrics,gymModes,gymMetric,gymLoad,gymValue,gymNumber,gymWindow,gymGreenMs } from '../shared/legends-gym.js'
 import GymTotal from './legends-gym-total.jsx'
 import { strengthProgress } from '../shared/legends-strength.js'
 import { product } from '../shared/legends-shop.js'
@@ -132,9 +132,24 @@ function WeightProgress({mode,progress,config,earned}){
   </div>
 }
 
-export function GymLoad({mode,venue,lift,config,change,center,best,pending}){
+function LoadTiming({rules}){
+  const percent=Math.round(100*rules.loadRatio)
+  const label=percent>=95?'Nära max':percent>=80?'Tungt':percent>=60?'Medeltungt':'Lätt'
+  return <div className="gym-timing" aria-live="polite">
+    <div><b>{label} · {percent} %</b><span>Tid i grönt</span></div>
+    {[0,rules.count-1].map(i=>{
+      const zone=gymWindow(rules,i)
+      return <div key={i}>
+        <span>Rep {i+1}</span>
+        <div aria-hidden="true"><i style={{left:(rules.target-zone)*100+'%',width:zone*200+'%'}}/></div>
+        <strong>{gymGreenMs(rules,i)} ms</strong>
+      </div>
+    })}
+  </div>
+}
+
+export function GymLoad({mode,venue,lift,config,change,progress,rules,best,pending}){
   const {kg,pb}=lift,metric=gymMetric(mode,kg),reps=metric==='pullup'
-  const progress=strengthProgress(mode,center,config)
   const {max,next,loads}=progress
   const i=loads.findIndex(row=>row.kg===kg)
   const heavier=loads.find(row=>row.kg>best)
@@ -150,10 +165,11 @@ export function GymLoad({mode,venue,lift,config,change,center,best,pending}){
       <button type="button" disabled={i<=0||pending} aria-label="Minska vikten" onClick={()=>move(i-1)}>−</button>
       <div aria-live="polite">
         <strong>{reps?'Utan vikt':<>{mode==='pullup'&&'+'}{gymNumber(kg)} <span>kg</span></>}</strong>
-        <small>{max===0?'Extravikt låst':(mode==='pullup'?'Extravikt':'Spelvikt')+' · max '+gymNumber(max)+' kg'}</small>
+        <small>{max===0?'Extravikt låst':(mode==='pullup'?'Extravikt · max ':'Upplåst till ')+gymNumber(max)+' kg'}</small>
       </div>
       <button type="button" disabled={i>=loads.length-1||pending} aria-label="Öka vikten" onClick={()=>move(i+1)}>+</button>
     </div>
+    {rules.loadRatio!=null&&<LoadTiming rules={rules}/>}
     <WeightProgress {...{mode,progress,config}}/>
     </>}
     {pb&&<div className="gym-chase">

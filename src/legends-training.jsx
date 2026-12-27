@@ -26,6 +26,7 @@ import './legends-training.css'
 import { useLevelRules,usePublished } from './legends-studio-context.js'
 import { GymStage, StrengthProfile, GymCards, GymLoad, GymResult, startLoad } from './legends-gym.jsx'
 import { gymConfig, gymLoad, gymMetric, gymModes, gymWindow, gymPeriod, liftMode } from '../shared/legends-gym.js'
+import { strengthProgress } from '../shared/legends-strength.js'
 
 function DemoCenter(key,shop,rules,memory,levels,gym,special,raceClass,favoriteStroke) {
   const week=demoWeek
@@ -129,7 +130,7 @@ function Play({model,mode,venue,tier,extra,onComplete,lift,best}){
         setFeedback(lastShot?'Godkänd!':value/period<target?'Lite för tidigt':'Lite för sent')
         return
       }
-      setFeedback(lastShot&&!shotPoints(rules,value)?'Räddad! +50':lastShot?'+'+lastShot+' · '+(lastShot>=85?'Perfekt!':'Bra!'):value/period<target?'Lite för tidigt':'Lite för sent')
+      setFeedback(lastShot&&!shotPoints(rules,value,rep)?'Räddad! +50':lastShot?'+'+lastShot+' · '+(lastShot>=85?'Perfekt!':'Bra!'):value/period<target?'Lite för tidigt':'Lite för sent')
     }
     function down(){
       if(time<0||press!==null||moves[rep]!==null)return
@@ -189,7 +190,7 @@ function Play({model,mode,venue,tier,extra,onComplete,lift,best}){
     input.current.focus({preventScroll:true})
     id=requestAnimationFrame(frame)
     return ()=>{controls.current=null;cancelAnimationFrame(id);document.removeEventListener('visibilitychange',resume)}
-  },[tier,mode,extra,lift?.kg,lift?.pb,lift?.window,lift?.endurance])
+  },[tier,mode,extra,lift?.kg,lift?.pb,lift?.window,lift?.endurance,lift?.capacity])
   return <div className="tc-live">
     <div className="tc-details"><strong>{exerciseName(mode,venue)} · {step+1}{!rules.streak&&' / '+rules.count}</strong>
       <b role="status">{!ready?'Gör dig redo…':feedback||(rules.hold?(held?'Släpp i grönt':'Håll in direkt'):'Sikta på grönt')}</b></div>
@@ -362,11 +363,14 @@ export default function TrainingCenter({homeLabel='Simhallen',initialGym=false,i
   const tier=row?kitTier(center,station):0
   const extra=area&&center?.extras[mode]
   const accessory=families.find(f=>f.mode===mode)
-  const lift=area?.id==='strength'&&loadout?{...loadout,window:config[mode].window,endurance:center?.pullupEndurance}:null
+  const strength=area?.id==='strength'&&loadout&&strengthProgress(mode,center,config)
+  const lift=strength?{...loadout,window:config[mode].window,endurance:center.pullupEndurance,
+    capacity:live?center.liftCapacity:strength.capacity}:null
   const metric=lift&&gymMetric(mode,lift.kg)
   const history=showPractice&&(()=>showPractice({gym:metric}))
   const best=center?.bests?.[metric]?.value||0
   const rules=!academy&&mode&&roundRules(mode,tier,extra,lift)
+  const tempo=i=>Math.round(100*rules.speed*rules.period/gymPeriod(rules,i))
   const reward=row&&!lift?.pb?Math.min(limit,center.energy):0
   const record=area&&center?.records[mode+'-'+tier]
   const score=area&&center?.gainz[mode]||0
@@ -477,9 +481,9 @@ export default function TrainingCenter({homeLabel='Simhallen',initialGym=false,i
         {lift&&!room&&<StrengthProfile center={center} mode={mode} select={id=>choose(area,id)} pending={pending}/>}
       </div>
       <div className="sc-panel tc-kit">
-        {lift&&<GymLoad venue={venue} mode={mode} config={config} lift={lift} change={setLoadout} best={best} center={center} pending={pending}/>}
+        {lift&&<GymLoad venue={venue} mode={mode} config={config} lift={lift} change={setLoadout} best={best} progress={strength} rules={rules} pending={pending}/>}
         <p>{rules.guide}</p>
-        {!lift?.pb&&<div className="tc-info"><b>{Math.round(rules.speed*100)} % tempo</b>
+        {!lift?.pb&&<div className="tc-info"><b>{tempo(0)}{tempo(0)!==tempo(rules.count-1)&&' → '+tempo(rules.count-1)} % tempo</b>
           {rules.bonus>0?' · Upp till +'+rules.bonus+' % Gainz':' · Grundbelöning'}
           {record>0&&<div>Rekord · {record} / {rules.count*100}</div>}
         </div>}

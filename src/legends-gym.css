@@ -32,6 +32,15 @@
 .gym-weight small { margin-top:3px }
 .tc .gym-weight button { border-radius:50%; font-size:25px; padding:0; width:46px; height:46px; min-height:46px; color:var(--cyan) }
 .tc .gym-weight button:disabled { opacity:.4 }
+.gym-timing {display:grid;gap:6px;color:var(--pale);font-size:13px;font-variant-numeric:tabular-nums;padding:0 6px}
+.gym-timing>div {display:flex;align-items:center;justify-content:space-between;gap:10px}
+.gym-timing b {font-size:15px;color:var(--cyan)}
+.gym-timing strong {min-width:5.2em;text-align:right;color:#c5ff93}
+.gym-timing>div>div {position:relative;flex:1;background:#284d70;height:8px;border-radius:8px}
+.gym-timing i {position:absolute;height:100%;border-radius:8px;background:linear-gradient(90deg,#79e67a,#caff71)}
+@media (prefers-reduced-motion:no-preference) {
+  .gym-timing i {transition:left .2s,width .2s}
+}
 .gym-target { font-size:14px; color:var(--pale); text-align:center }
 .gym-target b,.gym-outcome b { color:#74ffdc }
 .gym-chase,.gym-outcome { display:grid; gap:10px; text-align:center }

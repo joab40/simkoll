@@ -58,11 +58,19 @@ export function gymProgress(mode,gainz=0,config=defaultGym){
 // Bound the move payload and saved receipt even for synthetic perfect play.
 export const streakLimit=200
 export function gymPeriod(rules,i){
+  // Tie the pace change to the actual zone change. One extra percentage
+  // point of half-width gives 1% more time, keeping previous hits in range.
+  if(rules.loadRatio!=null)return Math.round(rules.period*(1+gymWindow(rules,i)-rules.window))
   if(!rules.streak||rules.legacyStreak)return rules.period
   const fatigue=i/rules.endurance
   return Math.round(1050+(rules.period-1050)/(1+2*fatigue))
 }
 export function gymWindow(rules,i){
+  if(rules.loadRatio!=null){
+    const fatigue=rules.loadRatio**2*i/(rules.count-1)
+    const relief=Math.min(.27-rules.window,1.15*rules.window)*(1-rules.loadRatio)
+    return rules.window*(1-.22*fatigue)+relief
+  }
   if(!rules.streak)return rules.window
   if(rules.legacyStreak)return rules.window/Math.min(2.6,1+i*.075)
   const fatigue=i/rules.endurance
@@ -71,11 +79,13 @@ export function gymWindow(rules,i){
   const ramp=Math.min(fatigue**3,fatigue)
   return rules.window*(.12+.88/(1+.5*fatigue+3*ramp))
 }
-export function gymRules(rules,mode,{kg,pb,window=100,endurance=5}){
+export const gymGreenMs=(rules,i)=>Math.round(2*gymWindow(rules,i)*gymPeriod(rules,i))
+export function gymRules(rules,mode,{kg,pb,window=100,endurance=5,capacity}){
   const streak=pb&&mode==='pullup'&&kg===0
   const factor=1+(kg-gymModes[mode].base)/({squat:135,bench:78,pullup:48,deadlift:185}[mode])
   return {...rules,title:gymMetrics[gymMetric(mode,kg)],
     window:Math.min(.27,(pb?.136:rules.window)*window/100/factor),
+    ...(mode!=='pullup'&&capacity>0&&{loadRatio:Math.min(1,kg/capacity)}),
     ...(pb&&{count:streak?streakLimit:3,period:2800,speed:1,shields:0,bonus:0}),
     ...(streak&&{streak:true,endurance}),
     guide:streak?'Håll in och släpp i grönt. För varje rep ökar tempot och zonen krymper. Första missen avslutar serien.':

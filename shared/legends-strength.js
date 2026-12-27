@@ -69,8 +69,10 @@ export function strengthProgress(mode,view,config=defaultGym){
   const level=index===anchors.length-1?1:(index+(max-anchors[index])/(anchors[index+1]-anchors[index]))/(anchors.length-1)
   const remaining=next?next.points-points:0
   const progress=next?Math.max(0,(points-base.points)/(next.points-base.points)):1
+  // Strength grows between plates. Only the discrete loads can be selected.
+  const capacity=next?max+(next.kg-max)*progress:max
   const sets=saved?.day===view.gymDay?saved?.sets||0:0
-  return {profile,points,rank,level,loads,max,next,progress,remaining,sets}
+  return {profile,points,rank,level,loads,max,next,progress,capacity,remaining,sets}
 }
 
 // A bigger energy stake still earns normal Gainz, but cannot replace

@@ -21,6 +21,10 @@ export const legendsTrainingFaq = [
     answer: 'Styrkegymmet ligger under det välvda taket. I Simhallen hittar du landträningen till vänster om läktaren och Lilla gymmet med armhävningar och chins en trappa upp. I Utegymmet vid utebassängen kan du träna mage, handstående och pullups. Pullups och chins utan extravikt räknas till samma PB.',
   },
   {
+    question: 'Varför blir samma vikt lättare att lyfta?',
+    answer: 'I bänkpress, knäböj och marklyft visar procenten hur tung vikten är för din avatar i just den övningen. När du blir starkare får du en bredare grön zon och ett lugnare tempo på samma vikt. Även träning på väg mot nästa vikt räknas. Nära max krymper zonen mer mot slutet av serien. Jämför tiden i grönt för första och sista repetitionen när du väljer vikt.',
+  },
+  {
     question: 'Hur sätter jag PB i knäböj?',
     answer: 'Du börjar på 20 kg. Fem lyft för 5 energi ger 5 Gainz i benstyrka och 3 XP. För att låsa upp tyngre vikter behöver du flera bra serier, helst på olika speldagar. Välj PB-försök och släpp i grönt tre gånger i rad. Din tyngsta godkända serie sparas. PB-försöket är gratis, ger ingen träningsbonus och görs utan hjälp av utrustningen. Vikterna är bara till för din avatar.',
   },
