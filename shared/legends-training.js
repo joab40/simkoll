@@ -9,6 +9,7 @@ import { favoriteStrokes,shopCapPrints } from './legends-player.js'
 import { simulateTraining } from './legends-coach-plan.js'
 import { gymDay,strengthClass,strengthProgress,strengthen,gymTotal } from './legends-strength.js'
 import { defaultGym, gymRules, gymWindow, recordGym } from './legends-gym.js'
+import { turnRecord, turnRules, validTurn } from './legends-turn.js'
 export { stations, stationFor, tiers, level, equipmentName } from './legends-shop.js'
 
 export const exercises = {
@@ -54,7 +55,7 @@ export function shotPoints(rules, ms, i=0) {
 export function scoreMoves(rules,moves) {
   let saves=0
   const scores=moves.map((ms,i)=>{
-    const points=shotPoints(rules,ms,i)
+    const points=shotPoints(rules.steps?.[i]??rules,ms,i)
     if(ms===null || points || saves>=rules.shields)return points
     saves++
     return 50
@@ -240,6 +241,11 @@ export function trainingAction({state,week,points,revision,shop,special,gym=defa
     check(!extra || (view.owned.includes(extra) && product(extra)?.mode===mode),'Kontrollera ditt tillbehör.')
     roundId=newId
     next.round={id:roundId,mode,tier,extra,start:now,energy:Math.min(limit,view.energy)}
+    if(body.turn!==undefined){
+      check(mode==='turn'&&strokes.includes(body.turn?.stroke)&&typeof body.turn.calm==='boolean'&&
+        (limit===0||limit===5),'Kontrollera simsätt, tempo och energi för 3D-vändningen.')
+      next.round.turn={stroke:body.turn.stroke,calm:body.turn.calm}
+    }
     if(body.gym!==undefined||body.squat!==undefined){
       const legacy=body.squat!==undefined
       const set=legacy?body.squat:body.gym
@@ -259,7 +265,11 @@ export function trainingAction({state,week,points,revision,shop,special,gym=defa
     const ms=body.moves
     const set=round.gym||round.squat
     let rules, outcome
-    if(isDrill(mode)){
+    if(round.turn){
+      rules=turnRules(roundRules('turn',tier,round.extra),round.turn.stroke,round.turn.calm)
+      check(validTurn(rules,ms,now-round.start),'Kontrollera vändningens tider och försök igen.')
+      outcome=scoreMoves(rules,ms)
+    }else if(isDrill(mode)){
       check(validDrill(mode,ms,now-round.start,round.id),'Kontrollera tiderna och starta om övningen.')
       rules={count:drills[mode].count,bonus:tiers[tier].bonus}
       const run=academyResult(mode,view.gainz,ms)
@@ -304,7 +314,7 @@ export function trainingAction({state,week,points,revision,shop,special,gym=defa
     const available=Math.min(round.energy,view.energy)
     const energy=Math.round(available*attempts/rules.count)
     const bonus=Math.round(available*rules.bonus/100*hits/rules.count)
-    const reserve=view.reserve, key=mode+'-'+tier
+    const reserve=view.reserve, key=round.turn?turnRecord(round.turn.stroke,tier,round.turn.calm):mode+'-'+tier
     const used=Math.min(reserve,energy)
     next.reserve={shared:reserve-used}
     next.spent={shared:pooled(state.spent)+energy-used}

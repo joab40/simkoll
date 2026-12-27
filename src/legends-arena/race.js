@@ -412,6 +412,22 @@ export function motion(p,t){
   // The chosen first side determines which arm breaks streamline first.
   const mirror=crawl && ((settings.first%2===1)!==(settings.side<0))
   const finishCrawl=crawl && last
+  // Only steer the short practice clip after foot contact. Preserve the
+  // approach, hand placement and rotation from the actual race.
+  if(p.turnDrill&&i===1){
+    // Hold the streamline through the freeze frame, before the first kick.
+    plan.kickoff=Math.max(plan.kickoff,1.3)
+    settings.line=0
+    if(!openTurn&&!back(stroke))roll=mix(roll,0,ramp(since,.3,.67))
+    const release=openTurn?openTurnRelease:.364
+    const steer=ramp(since,release-.04,release+.17)*(1-ramp(since,release+.56,release+1.24))
+    const angle=-p.turnDrill.angle*rad
+    const travel=Math.max(0,distance-1.42)
+    const glide=travel*p.turnDrill.power
+    distance+=steer*(glide*Math.cos(angle)-travel)
+    y=mix(y,-.63+glide*Math.sin(angle),steer)
+    pitch=mix(pitch,angle,steer)
+  }
   const gap=p.pool-distance
   const charge=finishCrawl?ramp(gap,5,4.35):0
   const runIn=finishCrawl?out+(5-(p.pool-into))*(since+until-out-2.8)/(into-from):0

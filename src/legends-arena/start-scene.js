@@ -7,14 +7,19 @@ import { mountViewport } from './viewport.js'
 
 // Keep a single lane and a fixed animation clock for every retry.
 // The tap and the avatar's drive time belong to the drill controller.
-export function startLane(model,stroke,technique){
+export function practiceLane(model,stroke,technique,round){
   const swimmer={model:{...wearOutfit(model,1),position:1},growth:model.careerGrowth}
-  const race=raceFromHeat({pool:25,laneCount:8,event:{stroke,distance:50},round:'Startträning',
+  const race=raceFromHeat({pool:25,laneCount:8,event:{stroke,distance:50},round,
     lanes:[{lane:4,swimmers:[swimmer],times:[1600,1700],total:3300,reactions:[67]}]})
+  race.winner.technique=technique
+  return race
+}
+
+export function startLane(model,stroke,technique){
+  const race=practiceLane(model,stroke,technique,'Startträning')
   const p=race.winner
-  p.technique=technique
   p.drill={angle:angleScale(race.back).target,contacts:{}}
-  race.startCamera=(camera,m,target)=>{
+  race.practiceCamera=(camera,m,target)=>{
     // Swing from the block into a true side view before hand entry.
     const side=ramp(m.since,-.19,race.back?.16:.33)
     const wide=ramp(m.since,-.16,.22)

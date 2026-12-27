@@ -1,0 +1,28 @@
+.qt .qs-steps {grid-template-columns:1fr 1.25fr 1fr}
+.qt .qs-angle {transform:translateX(-100%);width:21%}
+.qt .qs-angle i {transform-origin:right}
+.qt .qs-angle::after {left:auto;right:-4px}
+.qt .qs-angle b {right:auto;left:0;white-space:nowrap}
+.qt .qs-stage canvas {touch-action:manipulation}
+.qt .qs-stats b {font-size:clamp(13px,3.8cqw,20px)}
+.qt .qs-console [role=status] {min-height:3.6em}
+.qt .qs-meter {text-align:center}
+.qt-price {display:flex;align-items:center;text-align:left;gap:12px;padding:10px 14px;border:1px solid #2e628b;border-radius:13px;font-size:15px;font-weight:700;background:#0b2949}
+.qt-price input {width:22px;height:22px;accent-color:#54e4ed}
+.qt-price small {display:block;margin-top:3px}
+.qt .tc-skill {margin-top:22px;text-align:left}
+.qt .qt-reward:not(:empty) {margin:16px 0 0;color:#7affdd;font-size:14px}
+.qt .gear-equipped-grid {margin-top:16px}
+.qt .qs[data-stage=angle] .qs-angle {left:32%!important;top:56%!important;width:26%}
+.qt .qs-meter[data-hit=true] strong,.qt .qs-caption [data-hit=true] {color:#81ffdd}
+.qt .qs[data-stage=angle] .qs-caption b {color:#81ffdd}
+@container (max-width:380px){
+  .qt .qs-steps span {gap:3px;font-size:12px}
+  .qt .qs-steps i {width:18px;height:18px}
+  .qt .qs-caption span {font-size:10px}
+  .qt .qs-caption b {font-size:11px}
+  .qt .qs-console {padding:0 4px}
+}
+@container career (max-width:400px){
+  .sc-game .qt .qs-switch button:not(.sl-race-button) {font-size:12px;padding:4px 6px}
+}

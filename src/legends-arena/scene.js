@@ -49,8 +49,8 @@ function direct(cam,poses,t,mode,race){
     }
     tags=true
   }
-  if(race.startCamera){
-    race.startCamera(cam,m,target)
+  if(race.practiceCamera){
+    race.practiceCamera(cam,m,target)
   }else if(race.clip?.kind==='turn'&&mode==='tv'){
     // Both lanes in the frame, looking diagonally towards the same wall.
     // Track the push-off from the pool side so the lens never crosses it.
