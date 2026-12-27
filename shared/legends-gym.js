@@ -55,16 +55,30 @@ export function gymProgress(mode,gainz=0,config=defaultGym){
   return {loads,max:loads.at(-1).kg,next:all[loads.length]}
 }
 
-export const streakLimit=30
-export const gymWindow=(rules,i)=>rules.streak?rules.window/Math.min(2.6,1+i*.075):rules.window
-export function gymRules(rules,mode,{kg,pb,window=100}){
+// Bound the move payload and saved receipt even for synthetic perfect play.
+export const streakLimit=200
+export function gymPeriod(rules,i){
+  if(!rules.streak||rules.legacyStreak)return rules.period
+  const fatigue=i/rules.endurance
+  return Math.round(1050+(rules.period-1050)/(1+2*fatigue))
+}
+export function gymWindow(rules,i){
+  if(!rules.streak)return rules.window
+  if(rules.legacyStreak)return rules.window/Math.min(2.6,1+i*.075)
+  const fatigue=i/rules.endurance
+  // Taper the cubic ramp into a long tail, so even late reps still
+  // visibly narrow without losing the target on a small screen.
+  const ramp=Math.min(fatigue**3,fatigue)
+  return rules.window*(.12+.88/(1+.5*fatigue+3*ramp))
+}
+export function gymRules(rules,mode,{kg,pb,window=100,endurance=5}){
   const streak=pb&&mode==='pullup'&&kg===0
   const factor=1+(kg-gymModes[mode].base)/({squat:135,bench:78,pullup:48,deadlift:185}[mode])
   return {...rules,title:gymMetrics[gymMetric(mode,kg)],
     window:Math.min(.27,(pb?.136:rules.window)*window/100/factor),
     ...(pb&&{count:streak?streakLimit:3,period:2800,speed:1,shields:0,bonus:0}),
-    ...(streak&&{streak:true}),
-    guide:streak?'Håll in och släpp i grönt. Zonen krymper för varje chins. Första missen avslutar serien.':
+    ...(streak&&{streak:true,endurance}),
+    guide:streak?'Håll in och släpp i grönt. För varje rep ökar tempot och zonen krymper. Första missen avslutar serien.':
       pb?'Håll in och släpp i grönt tre gånger i rad. Varje repetition måste sitta.':
       mode==='pullup'?'Håll in för att dra dig upp. Släpp i grönt för att sänka dig igen.':
       mode==='deadlift'?'Håll in för att lyfta från golvet. Släpp i grönt för att sänka stången.':

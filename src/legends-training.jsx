@@ -25,13 +25,13 @@ import './legends-training.css'
 
 import { useLevelRules,usePublished } from './legends-studio-context.js'
 import { GymStage, StrengthProfile, GymCards, GymLoad, GymResult, startLoad } from './legends-gym.jsx'
-import { gymConfig, gymLoad, gymMetric, gymModes, gymWindow, liftMode } from '../shared/legends-gym.js'
+import { gymConfig, gymLoad, gymMetric, gymModes, gymWindow, gymPeriod, liftMode } from '../shared/legends-gym.js'
 
 function DemoCenter(key,shop,rules,memory,levels,gym,special,raceClass,favoriteStroke) {
   const week=demoWeek
   return body=>{
     const {state,revision}=body.action==='center'?openDemoTraining(key,memory,rules,levels):demoTraining(key,memory)
-    const {next,...response}=trainingAction({state,revision,week,shop,gym,special,raceClass,favoriteStroke,points:demoPoints},body,Date.now(),String(revision+1))
+    const {next,...response}=trainingAction({state,revision,week,shop,gym,levels,special,raceClass,favoriteStroke,points:demoPoints},body,Date.now(),String(revision+1))
     if(next){
       const credited=demoLevels(next,levels,revision)
       if(credited!==next)Object.assign(response.center,trainingView(credited,week,demoPoints,revision+1,shop))
@@ -106,10 +106,12 @@ function Play({model,mode,venue,tier,extra,onComplete,lift,best}){
   const finish=useRef(onComplete)
   const rules=roundRules(mode,tier,extra,lift)
   const zone=gymWindow(rules,step),stop=useRef(false)
+  const streakHits=step+Number(!!lifts[step])
   useLayoutEffect(()=>{finish.current=onComplete})
   useEffect(()=>{
-    const {count,period,target,hold}=rules
-    const moves=Array(count).fill(null)
+    const {count,target,hold}=rules
+    const moves=Array(rules.streak?1:count).fill(null),accepted=[]
+    let repStart=0,period=gymPeriod(rules,0)
     stop.current=false
     let id, rep=0, press=null, time=-1400, previous=performance.now(), lastHit=-Infinity, lastShot=0, drawnRep=-1
     const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -119,10 +121,11 @@ function Play({model,mode,venue,tier,extra,onComplete,lift,best}){
       if(rep>=count||moves[rep]!==null)return
       const value=Math.min(period,Math.max(0,Math.round(duration)))
       moves[rep]=value
-      lastShot=scoreMoves(rules,moves).scores[rep]
+      lastShot=lift?.pb?shotPoints(rules,value,rep):scoreMoves(rules,moves).scores[rep]
       lastHit=time
       if(lift?.pb){
-        setLifts(moves.map((move,i)=>move===null?null:!!shotPoints(rules,move,i)))
+        accepted[rep]=!!lastShot
+        setLifts(accepted.slice())
         setFeedback(lastShot?'Godkänd!':value/period<target?'Lite för tidigt':'Lite för sent')
         return
       }
@@ -131,7 +134,7 @@ function Play({model,mode,venue,tier,extra,onComplete,lift,best}){
     function down(){
       if(time<0||press!==null||moves[rep]!==null)return
       if(hold){press=time;setHeld(true)}
-      else record(time-rep*period)
+      else record(time-repStart)
     }
     function up(){
       if(press===null)return
@@ -159,13 +162,16 @@ function Play({model,mode,venue,tier,extra,onComplete,lift,best}){
         return
       }
       if(!rep && time<120)setReady(true)
-      if(time>=(rep+1)*period){
+      if(time>=repStart+period){
         if(press!==null)up()
         const end=rules.streak&&(stop.current||!shotPoints(rules,moves[rep],rep))
         if(++rep===count||end){controls.current=null;finish.current(moves.slice(0,rep));return}
+        repStart+=period
+        period=gymPeriod(rules,rep)
+        if(rules.streak)moves.push(null)
         setStep(rep);setFeedback('')
       }
-      const elapsed=time-rep*period,f=elapsed/period
+      const elapsed=time-repStart,f=elapsed/period
       const phase=!hold?f:press!==null?(time-press)/period:(moves[rep]||0)/period
       const depth=lift?Math.min(1,phase/(target-gymWindow(rules,rep))):phase/target
       // Slightly slower return under load and on the last repetitions.
@@ -183,15 +189,16 @@ function Play({model,mode,venue,tier,extra,onComplete,lift,best}){
     input.current.focus({preventScroll:true})
     id=requestAnimationFrame(frame)
     return ()=>{controls.current=null;cancelAnimationFrame(id);document.removeEventListener('visibilitychange',resume)}
-  },[tier,mode,extra,lift?.kg,lift?.pb,lift?.window])
+  },[tier,mode,extra,lift?.kg,lift?.pb,lift?.window,lift?.endurance])
   return <div className="tc-live">
-    <div className="tc-details"><strong>{exerciseName(mode,venue)} · {step+1} / {rules.count}</strong>
+    <div className="tc-details"><strong>{exerciseName(mode,venue)} · {step+1}{!rules.streak&&' / '+rules.count}</strong>
       <b role="status">{!ready?'Gör dig redo…':feedback||(rules.hold?(held?'Släpp i grönt':'Håll in direkt'):'Sikta på grönt')}</b></div>
     <div className="tc-round-time" aria-hidden="true"><i ref={clock}/></div>
     <Stage venue={venue} model={model} mode={mode} tier={tier} extra={extra} artist={artist} lift={lift} best={best}/>
     {rules.streak?<div className="gym-streak" aria-live="polite">
-      <b>{lifts.filter(Boolean).length} i rad</b>
-      <span>{best?'PB '+best:'Första serien'}</span>
+      <b>{streakHits} i rad</b>
+      <span>Tempo ×{(rules.period/gymPeriod(rules,step)).toFixed(2).replace('.',',')}</span>
+      <span>{!best?'Första serien':streakHits>best?'PB +'+(streakHits-best):'PB '+best}</span>
     </div>:lift?.pb&&<div className="gym-lifts">{Array.from({length:rules.count},(_,i)=>
       <span key={i} data-hit={lifts[i]??(step>i?false:'wait')} aria-current={step===i?'step':undefined}>
         {lifts[i]?'✓ ':step>i||lifts[i]===false?'× ':''}Rep {i+1}
@@ -355,7 +362,7 @@ export default function TrainingCenter({homeLabel='Simhallen',initialGym=false,i
   const tier=row?kitTier(center,station):0
   const extra=area&&center?.extras[mode]
   const accessory=families.find(f=>f.mode===mode)
-  const lift=area?.id==='strength'&&loadout?{...loadout,window:config[mode].window}:null
+  const lift=area?.id==='strength'&&loadout?{...loadout,window:config[mode].window,endurance:center?.pullupEndurance}:null
   const metric=lift&&gymMetric(mode,lift.kg)
   const history=showPractice&&(()=>showPractice({gym:metric}))
   const best=center?.bests?.[metric]?.value||0

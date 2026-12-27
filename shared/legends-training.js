@@ -7,8 +7,8 @@ import { stations, stationFor, tiers, product, priced, availability, settleShop 
 import { isDrill, drills, academyResult, validDrill } from './legends-academy.js'
 import { favoriteStrokes,shopCapPrints } from './legends-player.js'
 import { simulateTraining } from './legends-coach-plan.js'
-import { gymDay,strengthClass,strengthProgress,strengthen,gymTotal } from './legends-strength.js'
-import { defaultGym, gymRules, gymWindow, recordGym } from './legends-gym.js'
+import { gymDay,strengthClass,strengthProgress,strengthen,gymTotal,pullupEndurance } from './legends-strength.js'
+import { defaultGym, gymRules, gymWindow, gymPeriod, recordGym } from './legends-gym.js'
 import { exchangeRecord,scoreExchange } from './legends-exchange.js'
 import { turnRecord, turnRules, validTurn } from './legends-turn.js'
 import { rhythmRecord, breakoutRules, finishRules, rhythmScore, validRhythm } from './legends-rhythm.js'
@@ -49,7 +49,7 @@ export function roundRules(mode,tier,extraId,set) {
 }
 export function shotPoints(rules, ms, i=0) {
   if (ms===null) return 0
-  const gap=Math.abs(ms/rules.period-rules.target)
+  const gap=Math.abs(ms/gymPeriod(rules,i)-rules.target)
   const window=gymWindow(rules,i)
   return gap>window ? 0 : Math.round(100-50*gap/window)
 }
@@ -161,13 +161,14 @@ function practiceRelay(state,view,body,now,newId,day,tour,ledger,prices){
 
 // Same transitions for the local coach demo and the server. No balances, rewards,
 // identity, points or unlocked items are read from the browser request.
-export function trainingAction({state,week,points,revision,shop,special,gym=defaultGym,raceClass,favoriteStroke,tour,ledger,raceDay},body,now=Date.now(),newId) {
+export function trainingAction({state,week,points,revision,shop,special,gym=defaultGym,levels,raceClass,favoriteStroke,tour,ledger,raceDay},body,now=Date.now(),newId) {
   const day=gymDay(now),monday=planningMonday(day)
   const prices=specialRules(special)
   function project(snapshot,rev,favorite=favoriteStroke){
     const center=trainingView(snapshot,week,points,rev,shop)
     const used=snapshot.favoriteChanges?.week===monday?snapshot.favoriteChanges.count:0
     return {...center,gymDay:day,gymProfile:strengthClass(raceClass),gym,specialPrices:prices,
+      ...(snapshot.round?.gym?.endurance&&{pullupEndurance:snapshot.round.gym.endurance}),
       ...(ledger&&{raceWeek:raceWeek(ledger,raceDay||day,tour,snapshot.socialStarts)}),
       favoriteStroke:favorite,strokeRemainders:snapshot.strokeRemainders,
       favoriteStatus:{used,left:Math.max(0,prices.favorite.changes-used),reset:planningAddDays(monday,7)}}
@@ -265,10 +266,14 @@ export function trainingAction({state,week,points,revision,shop,special,gym=defa
     if(body.gym!==undefined||body.squat!==undefined){
       const legacy=body.squat!==undefined
       const set=legacy?body.squat:body.gym
-      check(area.id==='strength'&&(!legacy||(mode==='squat'&&body.gym===undefined))&&typeof set?.pb==='boolean'&&
-        strengthProgress(mode,view,gym).loads.some(row=>row.kg===set.kg),'Välj en upplåst vikt i gymmet.')
+      check(area.id==='strength'&&(!legacy||(mode==='squat'&&body.gym===undefined))&&typeof set?.pb==='boolean','Välj en upplåst vikt i gymmet.')
+      const progress=strengthProgress(mode,view,gym)
+      check(progress.loads.some(row=>row.kg===set.kg),'Välj en upplåst vikt i gymmet.')
       // Store only the approved load and timing, including for old clients.
       next.round[legacy?'squat':'gym']={kg:set.kg,pb:set.pb,window:gym[mode].window}
+      if(mode==='pullup'&&set.pb&&set.kg===0){
+        next.round.gym.endurance=pullupEndurance(view.levelRewards?.through??1,progress.points,gym,levels)
+      }
       if(set.pb)next.round.energy=0
     }
     if(area.id==='strength'&&next.round.energy){
@@ -308,9 +313,12 @@ export function trainingAction({state,week,points,revision,shop,special,gym=defa
       outcome={score:run.value,hits:run.hits,saves:0,run,record,previous:best?.value}
     }else{
       rules=roundRules(mode,tier,round.extra,set)
-      check(Array.isArray(ms) && (rules.streak?ms.length>0&&ms.length<=rules.count:ms.length===rules.count) && ms.every(n=>n===null || (Number.isInteger(n) && n>=0 && n<=rules.period)),
+      // Finish attempts already on screen at deployment on their original clock.
+      if(rules.streak&&set.endurance===undefined)rules={...rules,legacyStreak:true,count:30}
+      check(Array.isArray(ms) && (rules.streak?ms.length>0&&ms.length<=rules.count:ms.length===rules.count) && ms.every((n,i)=>n===null || (Number.isInteger(n) && n>=0 && n<=gymPeriod(rules,i))),
         'Omgången kunde inte läsas.')
-      check(now-round.start>=rules.period*ms.length-150,'Omgången är inte klar.')
+      const duration=ms.reduce((sum,_,i)=>sum+gymPeriod(rules,i),0)
+      check(now-round.start>=duration-150,'Omgången är inte klar.')
       outcome=scoreMoves(rules,ms)
       if(rules.streak){
         const miss=outcome.scores.indexOf(0)

@@ -321,7 +321,7 @@ export async function legendsTraining(profileId,trainingGroup,body,gameFilter,st
   if(home&&weeks)context.development.dailyRate=rules.daily
   if(development)return {development:{...context.development,levels,specialPrices:specialRules(special),strokeCurve:specialRules(special).curve}}
   const gym=gymConfig(studio?.gym?.value)
-  let {next,...response}=trainingAction({...context,shop,special,gym,tour,ledger:race?(row.tour_ledger||{}):undefined,
+  let {next,...response}=trainingAction({...context,shop,special,gym,levels,tour,ledger:race?(row.tour_ledger||{}):undefined,
     raceDay:today,favoriteStroke:player.model?.favoriteStroke,raceClass:player.model&&playerCategory(player.model)},body,Date.now(),randomUUID())
   if(next&&finishing){
     const credited=awardCareer(next,context.training,levels,revision)

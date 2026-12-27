@@ -1,5 +1,6 @@
 import { defaultGym, gymProgress } from './legends-gym.js'
 import { raceCategory } from './legends-special.js'
+import { careerRules } from './legends-levels.js'
 
 // Fictional avatar milestones. A point is one hundredth of a full,
 // accurate first set of the day. Neither XP nor body shape sets a load.
@@ -21,6 +22,17 @@ const profiles={
 }
 export const strengthClass=raceClass=>raceCategory(raceClass)??'Öppen'
 export const gymDay=now=>new Date(now).toLocaleDateString('sv-SE',{timeZone:'Europe/Stockholm'})
+// A fatigue scale, not a rep limit. Use the highest earned career level
+// and actual pull-up training, including progress between weight unlocks.
+export function pullupEndurance(level,points,config=defaultGym,levels){
+  const {junior,senior}=careerRules(levels)
+  const youth=Math.min(1,(level-1)/(junior-1))
+  const career=Math.max(0,Math.min(1,(level-junior)/(senior-junior)))
+  // Half the training benefit after 45 full sets at the configured cost.
+  const strength=points/(points+45*config.pullup.gainz)
+  return 5+2*youth+10*career+(5+42*career)*strength
+}
+
 export function strengthLoads(mode,profile,config=defaultGym){
   const anchors=(profiles[profile]||profiles.Öppen)[mode]
   const {step,gainz}=config[mode]

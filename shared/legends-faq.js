@@ -26,7 +26,7 @@ export const legendsTrainingFaq = [
   },
   {
     question: 'Hur fungerar bänkpress och chins?',
-    answer: 'Träna fem repetitioner för Gainz i övningen. Bänkpress ger pressstyrka och chins ger dragstyrka. Din tävlingsklass och dina serier i varje övning styr vilka vikter du låser upp. Försök slå PB utan vikt genom att klara så många i rad som möjligt. Med extravikt och i bänkpress gäller tre godkända i rad. Dina fem gymrekord och kurvor finns under Min resultatutveckling → Gymmet.',
+    answer: 'Träna fem repetitioner för Gainz i övningen. Bänkpress ger pressstyrka och chins ger dragstyrka. Din tävlingsklass och dina serier styr vilka vikter du låser upp. Vid PB i chins utan vikt krymper zonen och tempot ökar för varje rep tills du missar eller avslutar själv. Mer dragstyrka och högre karriärnivå bromsar båda förändringarna. Med extravikt och i bänkpress gäller tre godkända i rad. Se dina rekord under Min resultatutveckling → Gymmet.',
   },
   {
     question: 'Hur fungerar marklyft och Gymtotalen?',

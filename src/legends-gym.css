@@ -94,9 +94,15 @@
 .gym-cards strong {font-size:clamp(15px,1.8cqw,20px);letter-spacing:-.02em}
 .gym-cards small {font-size:13px;font-weight:700;color:var(--gold)}
 .gym-effect,.gym-streak {color:var(--pale);font-size:14px}
-.gym-streak {background:#081b33;padding:8px 14px;border:1px solid #3a7ba6;border-radius:14px;font-weight:800}
+.gym-streak {background:#081b33;padding:8px 12px;border:1px solid #3a7ba6;border-radius:14px;font-weight:800;font-variant-numeric:tabular-nums;flex-wrap:wrap}
 .gym-streak b {color:#74ffdc;font-size:19px}
-.gym-streak span {color:var(--gold)}
+.gym-streak span:first-of-type {color:var(--cyan)}
+.gym-streak span:last-child {color:var(--gold)}
+.gym-streak+.tc-gauge i {width:4px;left:-2px;box-shadow:0 0 0 1px #152341,0 0 8px #fff}
+@container career (max-width:370px) {
+  .gym-streak {font-size:12px;padding:8px;gap:4px}
+  .gym-streak b {font-size:16px}
+}
 .tc .gym-setup .tc-preview {padding:16px;background:linear-gradient(125deg,#0d3352fa,#061b35f7);border:1px solid #3475a8;border-radius:20px}
 .gym-setup .tc-preview h2 {letter-spacing:-.04em}
 .gym-setup .tc-kit {background:linear-gradient(115deg,#0c3251f7,#051c34fa)}

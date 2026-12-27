@@ -1,16 +1,22 @@
 import { figureLabel } from '../shared/legends-special.js'
 import React,{useState} from 'react'
-import {defaultGym,gymError,gymLoad,gymModes,gymNumber} from '../shared/legends-gym.js'
-import {strengthLoads,strengthProgress,strengthen} from '../shared/legends-strength.js'
+import {defaultGym,gymError,gymLoad,gymModes,gymNumber,gymWindow,gymPeriod} from '../shared/legends-gym.js'
+import {strengthLoads,strengthProgress,strengthen,pullupEndurance} from '../shared/legends-strength.js'
+import {defaultCareer} from '../shared/legends-levels.js'
 import {roundRules} from '../shared/legends-training.js'
 import {StudioBar,useStudioEditor} from './legends-studio-editor.jsx'
 
 function preview(mode,profile,days,repeats,simulated,config){
   const view={gymProfile:profile,gymDay:'test'}
   const earned=simulated&&!config.progression.simulation?0:strengthen(view,mode,config,{sets:repeats,simulated}).earned
-  const {max,next,rank,progress,remaining}=strengthProgress(mode,{...view,strength:{[mode]:{points:days*earned}}},config)
+  const {max,next,rank,progress,remaining,points}=strengthProgress(mode,{...view,strength:{[mode]:{points:days*earned}}},config)
   const rules=roundRules(mode,0,null,{kg:max,pb:true,window:config[mode].window})
+  const streakZone=(level,rep)=>{
+    const streak=roundRules('pullup',0,null,{kg:0,pb:true,window:config.pullup.window,endurance:pullupEndurance(level,points,config)})
+    return Math.round(2*gymWindow(streak,rep-1)*gymPeriod(streak,rep-1))+' ms'
+  }
   return {weight:gymLoad(mode,max),remaining:!next?'Klar':earned?Math.ceil(remaining/earned)+' dagar':'Pausad',
+    ...(mode==='pullup'&&{youth:streakZone(1,8),senior:streakZone(defaultCareer.senior,45)}),
     zone:Math.round(2*rules.window*rules.period)+' ms',max,next,rank,progress,earned}
 }
 
@@ -84,10 +90,12 @@ export default function GymLab({Numeric}){
         <div className="bl-shortcuts">{[0,7,30,90,365,750].map(n=><button type="button" key={n} aria-pressed={n===days} onClick={()=>simulate(n)}>{n}</button>)}</div>
         <div className="bl-compare" aria-live="polite">
           <span>{title}</span><span>I spelet</span><span>Ditt förslag</span>
-          {Object.entries({weight:'Tyngsta vikt',rank:'Styrkenivå',remaining:'Till nästa',zone:'PB-zon'}).map(([key,label])=><React.Fragment key={key}>
+          {Object.entries({weight:'Tyngsta vikt',rank:'Styrkenivå',remaining:'Till nästa',zone:'PB-zon',
+            ...(mode==='pullup'&&{youth:'Ungdom · rep 8',senior:'Senior · rep 45'})}).map(([key,label])=><React.Fragment key={key}>
             <span>{label}</span><b>{current[key]}</b><strong>{draft[key]}</strong>
           </React.Fragment>)}
         </div>
+        {mode==='pullup'&&<p>Ungdom och Senior visar tiden i grönt utan extravikt vid samma mängd träning. Mer dragstyrka och högre karriärnivå gör att zonen krymper långsammare och tempot ökar mer gradvis.</p>}
         <p>Vikterna är spelvärden för avatarens tävlingsklass. Varje övning utvecklas separat. PB-zonen visar tiden i grönt vid första repetitionen med högsta upplåsta vikt. Sparade rekord och Gainz finns kvar när reglerna ändras.</p>
       </div>
     </div>

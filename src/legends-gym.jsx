@@ -1,6 +1,6 @@
 import { figureLabel } from '../shared/legends-special.js'
 import React,{useLayoutEffect,useRef} from 'react'
-import { gymMetrics,gymModes,gymMetric,gymLoad,gymValue,gymNumber,streakLimit } from '../shared/legends-gym.js'
+import { gymMetrics,gymModes,gymMetric,gymLoad,gymValue,gymNumber } from '../shared/legends-gym.js'
 import GymTotal from './legends-gym-total.jsx'
 import { strengthProgress } from '../shared/legends-strength.js'
 import { product } from '../shared/legends-shop.js'
@@ -158,7 +158,7 @@ export function GymLoad({mode,venue,lift,config,change,center,best,pending}){
     </>}
     {pb&&<div className="gym-chase">
       <b><Cup/>{best?'Ditt PB är '+gymValue(metric,best):'Sätt ditt första PB i '+(venue==='outdoor'?'pullups':gymMetrics[metric].toLowerCase())}</b>
-      {reps?'Så många i rad som möjligt, upp till '+streakLimit+'.':best>=kg&&(best>=max?(next?'Träna '+skill+' för att låsa upp en tyngre vikt.':'Du har klarat den tyngsta vikten!'):'Välj mer än '+gymNumber(best)+' kg för att slå ditt PB.')}
+      {reps?'Med mer dragstyrka och högre karriärnivå håller du längre innan det blir svårt.':best>=kg&&(best>=max?(next?'Träna '+skill+' för att låsa upp en tyngre vikt.':'Du har klarat den tyngsta vikten!'):'Välj mer än '+gymNumber(best)+' kg för att slå ditt PB.')}
     </div>}
   </>
 }
