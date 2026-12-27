@@ -8,11 +8,12 @@ export const gymModes={
   pullup:{title:'Chins',skill:'Dragstyrka',effect:'Styrka, uthållighet och teknik',base:0,steps:[1.25,2.5,5],
     thresholds:[0,5,15,30,50,80,120,200,300,440,620,850,1150,1500,1900,2400,3000]},
 }
-export const gymMetrics={squat:'Knäböj',bench:'Bänkpress',pullup:'Chins',weighted:'Viktade chins',deadlift:'Marklyft'}
+export const gymMetrics={squat:'Knäböj',bench:'Bänkpress',pullup:'Chins',weighted:'Viktade chins',deadlift:'Marklyft',pushup:'Armhävningar'}
+export const repMetric=key=>key==='pullup'||key==='pushup'
 export const gymMetric=(mode,kg)=>mode==='pullup'&&kg>0?'weighted':mode
 export const liftMode=key=>key==='weighted'?'pullup':key
 export const gymNumber=n=>n.toLocaleString('sv-SE',{maximumFractionDigits:2})
-export const gymValue=(key,value)=>key==='pullup'?value+' i rad':(key==='weighted'?'+':'')+gymNumber(value)+' kg'
+export const gymValue=(key,value)=>repMetric(key)?value+' i rad':(key==='weighted'?'+':'')+gymNumber(value)+' kg'
 export const gymLoad=(mode,kg)=>mode==='pullup'&&!kg?'Utan vikt':gymValue(gymMetric(mode,kg),kg)
 export const defaultGym={...Object.fromEntries(Object.entries(gymModes).map(([id,{steps}])=>[id,{step:steps[1],gainz:100,window:100}])),progression:{repeat:50,coach:65,simulation:true}}
 export function gymError(config){
@@ -57,13 +58,14 @@ export function gymProgress(mode,gainz=0,config=defaultGym){
 
 // Bound the move payload and saved receipt even for synthetic perfect play.
 export const streakLimit=200
+const fatigueAt=(rules,i)=>Math.max(0,i+1-(rules.steady||1))/rules.endurance
 export function gymPeriod(rules,i){
   // Tie the pace change to the actual zone change. One extra percentage
   // point of half-width gives 1% more time, keeping previous hits in range.
   if(rules.loadRatio!=null)return Math.round(rules.period*(1+gymWindow(rules,i)-rules.window))
   if(!rules.streak||rules.legacyStreak)return rules.period
-  const fatigue=i/rules.endurance
-  return Math.round(1050+(rules.period-1050)/(1+2*fatigue))
+  const floor=rules.minPeriod||1050
+  return Math.round(floor+(rules.period-floor)/(1+2*fatigueAt(rules,i)))
 }
 export function gymWindow(rules,i){
   if(rules.loadRatio!=null){
@@ -73,7 +75,7 @@ export function gymWindow(rules,i){
   }
   if(!rules.streak)return rules.window
   if(rules.legacyStreak)return rules.window/Math.min(2.6,1+i*.075)
-  const fatigue=i/rules.endurance
+  const fatigue=fatigueAt(rules,i)
   // Taper the cubic ramp into a long tail, so even late reps still
   // visibly narrow without losing the target on a small screen.
   const ramp=Math.min(fatigue**3,fatigue)
@@ -81,6 +83,9 @@ export function gymWindow(rules,i){
 }
 export const gymGreenMs=(rules,i)=>Math.round(2*gymWindow(rules,i)*gymPeriod(rules,i))
 export function gymRules(rules,mode,{kg,pb,window=100,endurance=5,capacity}){
+  if(mode==='pushup')return {...rules,streak:true,endurance,steady:Math.floor(endurance/3),
+    count:streakLimit,period:1450,minPeriod:680,speed:1,window:.14,shields:0,bonus:0,
+    guide:'Tryck i grönt när bröstet är nära mattan. Första missen avslutar serien.'}
   const streak=pb&&mode==='pullup'&&kg===0
   const factor=1+(kg-gymModes[mode].base)/({squat:135,bench:78,pullup:48,deadlift:185}[mode])
   return {...rules,title:gymMetrics[gymMetric(mode,kg)],
@@ -114,7 +119,7 @@ export function recordGym(state,mode,set,rules,outcome,now){
   const {recent,count,best}=seriesFor(state,key)
   const {scores,hits}=outcome
   let run=0,value=kg
-  if(key==='pullup'){
+  if(repMetric(key)){
     for(const score of scores){
       run=score?run+1:0
       value=Math.max(value,run)

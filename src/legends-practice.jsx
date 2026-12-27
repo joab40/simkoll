@@ -1,5 +1,5 @@
 import GymTotal from './legends-gym-total.jsx'
-import { gymMetrics, gymView, gymValue, gymNumber, gymHistoryLimit } from '../shared/legends-gym.js'
+import { gymMetrics, repMetric, gymView, gymValue, gymNumber, gymHistoryLimit } from '../shared/legends-gym.js'
 import React, { useEffect, useId, useRef, useState } from 'react'
 import { practiceTrend } from '../shared/legends-monitor-practice.js'
 import { drills } from '../shared/legends-academy.js'
@@ -239,21 +239,21 @@ export function Dashboard({results, initial, train}) {
   </div>
 }
 
-const failedGym=(metric,p)=>p[4]&&(metric==='pullup'?!p[1]:p[2]!==3)
+const failedGym=(metric,p)=>p[4]&&(repMetric(metric)?!p[1]:p[2]!==3)
 const gymAttempt=p=>(p[4]?'PB-försök':'Träning')+' · '+p[2]+'/'+p[3]+' godkända'
 function GymDashboard({results,initial,train}){
   const [metric,select]=useState(()=>initial?.gym||Object.keys(gymMetrics).sort((a,b)=>
     (results[b]?.recent[0]?.[0]||0)-(results[a]?.recent[0]?.[0]||0))[0])
-  const series=results[metric]
+  const series=results[metric]||{recent:[],count:0,best:0}
   const {recent,best,at,count}=series
-  const reps=metric==='pullup'
+  const reps=repMetric(metric)
   const records=recent.filter(p=>p[5])
   const progress=records.length>1?records[0][1]-records.at(-1)[1]:0
   return <div className="pr-dashboard">
     <GymTotal bests={Object.fromEntries(Object.entries(results).map(([id,row])=>[id,{value:row.best}]))}/>
     <div className="pr-cards pr-gym" role="group" aria-label="Mina gymrekord">
       {Object.entries(gymMetrics).map(([id,title])=>{
-        const {best,count}=results[id]
+        const {best,count}=results[id]||{}
         return <button type="button" className="pr-metric" key={id} aria-pressed={metric===id} onClick={()=>select(id)}>
           <span><i>★</i>{title}</span>
           <strong>{best?gymValue(id,best):'–'}</strong>

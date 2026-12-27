@@ -33,6 +33,15 @@ export function pullupEndurance(level,points,config=defaultGym,levels){
   return 5+2*youth+10*career+(5+42*career)*strength
 }
 
+// Floor work is the main driver. Bench progress contributes even between
+// unlocks, and career experience helps a little without replacing practice.
+export function pushupEndurance(view,config=defaultGym,levels){
+  const reps=view.gainz?.pushup||0
+  const bench=strengthProgress('bench',view,config).points
+  const career=Math.min(1,((view.levelRewards?.through||1)-1)/(careerRules(levels).senior-1))
+  return 9+36*reps/(reps+225)+12*bench/(bench+45*config.bench.gainz)+8*career
+}
+
 export function strengthLoads(mode,profile,config=defaultGym){
   const anchors=(profiles[profile]||profiles.Öppen)[mode]
   const {step,gainz}=config[mode]

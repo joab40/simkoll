@@ -6,12 +6,67 @@ import { coachPlan,simulateTraining } from '../shared/legends-coach-plan.js'
 import { trialPace } from '../shared/legends-km-engine.js'
 import { careerProgress } from '../src/legends-graphics/development.js'
 import { lookupRecord } from '../src/legends-arena/records.js'
-import { forecast,weeksTo,speedBreakdown,bestDrill,ambitionTip,activeGoal } from '../shared/legends-forecast.js'
+import { forecast,weeksTo,speedBreakdown,bestDrill,ambitionTip,activeGoal,coachAdvice } from '../shared/legends-forecast.js'
 
 const event={stroke:'breaststroke',distance:50}
 const model={...initial,favoriteStroke:event.stroke,raceClass:'Dam'}
 const context={model,event,pool:25,rules:defaultSpecial,data:{}}
 const active={logged:true,budget:170}
+
+test('Min tränare leads with forecast value for the goal course, independently of favorite or selected stroke',()=>{
+  const swimmer={...model,favoriteStroke:'butterfly'}
+  const center={energy:125,reserve:125,favoriteStroke:'butterfly',ambition:{kind:'time',stroke:event.stroke},
+    strokeGoals:{breaststroke:{pool:50,distance:50,time:3200}}}
+  const advice=budget=>coachAdvice({center,model:swimmer,budget,chosen:'freestyle'})
+  for(const budget of [5,10,25,122]){
+    const tip=advice(budget)
+    assert.equal(tip.stroke,'breaststroke')
+    assert.equal(tip.target,3200)
+    assert.deepEqual(tip.first,bestDrill({...context,model:swimmer,pool:50},budget))
+    const request={...tip,budget}
+    const plan=coachPlan(center,request)
+    assert.equal(plan.lines[0].part||plan.lines[0].mode,tip.lead)
+    assert.ok(plan.lines.every(row=>row.part!=='turn'))
+    assert.equal(plan.energy,budget-budget%5)
+    if(budget>=25){
+      const split=group=>plan.lines.reduce((sum,row)=>row.group===group?sum+row.energy:sum,0)
+      assert.ok(split('swim')>split('land')&&split('land')>0&&split('gym')>0)
+    }
+    const result=simulateTraining({},center,{...request,quote:plan.quote})
+    assert.deepEqual(result.plan,plan)
+    assert.equal(result.next.reserve.shared,125-plan.energy)
+    assert.equal(result.next.special?.butterfly,undefined)
+    assert.equal(coachPlan(center,{...request,lead:'turn'}),null)
+    assert.equal(coachPlan(center,{...request,stroke:'butterfly'}),null)
+    assert.throws(()=>simulateTraining({},center,{...request,quote:'changed'}),e=>e.status===409)
+  }
+  assert.equal(center.energy,125)
+})
+
+test('coach supports record targets, free practice, rotating weakest stroke and an optional goal',()=>{
+  const center={energy:0,favoriteStroke:model.favoriteStroke,ambition:{kind:'record',record:'club',...event,pool:25}}
+  const records={'25-50-breaststroke|Dam|KJR':{time:'39,08',holder:'',date:'',meet:'',splits:''}}
+  const advice=()=>coachAdvice({center,model,records,progress:{now:{stage:'youth'}},budget:center.energy})
+  const rest=advice()
+  assert.equal(rest.target,3908)
+  assert.equal(rest.ready,true)
+  assert.equal(rest.lead,undefined)
+  assert.ok(rest.practice.label)
+  assert.equal(coachPlan(center,{...rest,budget:0}),null)
+  center.ambition={kind:'all'}
+  center.special={freestyle:{turn:20},breaststroke:{start:10},butterfly:{kick:5}}
+  assert.equal(advice().stroke,'backstroke')
+  assert.equal(advice().focus,'swim')
+  center.special.backstroke={under:20}
+  assert.equal(advice().stroke,'butterfly')
+  for(const kind of ['friends','avatar',null]){
+    center.ambition=kind?{kind}:undefined
+    assert.equal(advice().goal?.kind,kind||undefined)
+    assert.equal(advice().focus,'mixed')
+    assert.equal(advice().stroke,model.favoriteStroke)
+    assert.ok(advice().practice.part)
+  }
+})
 
 test('Nova reaches the three example record times in successive blocks with a focused weekly plan',()=>{
   const {times}=forecast(context,active)

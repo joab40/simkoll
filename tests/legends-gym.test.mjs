@@ -158,7 +158,7 @@ test('legacy unlocks migrate per exercise using existing Gainz and club settings
   assert.ok(play(game,lift('bench',30)).roundId)
 })
 
-test('normal and free sessions keep progress separate from the five PB disciplines',()=>{
+test('normal and free sessions keep progress separate from the six PB disciplines',()=>{
   const game=context()
   game.state.bests.squat={value:25,at:4000}
   game.state.strength={bench:{points:600},pullup:{points:1800}}
@@ -186,7 +186,7 @@ test('normal and free sessions keep progress separate from the five PB disciplin
   assert.equal(last.center.energy,0)
   assert.deepEqual(last.center.gainz,{bench:5,pullup:5})
   const read=gymView(game.state)
-  assert.deepEqual(Object.values(read).map(row=>row.best),[25,15,4,2.5,0])
+  assert.deepEqual(Object.values(read).map(row=>row.best),[25,15,4,2.5,0,0])
   assert.equal(read.bench.count,4)
   assert.equal(read.squat.count,1)
   assert.equal(read.squat.recent[0][0],4)
@@ -336,6 +336,68 @@ test('a weighted training set helps the next set without changing bodyweight tim
     assert.deepEqual(preview,roundRules('pullup',0,null,set))
   }
 })
+function pushups(gainz=0,bench=0,through=1){
+  const game=context()
+  Object.assign(game.state,{gainz:{pushup:gainz},strength:{bench:{points:bench}},levelRewards:{through}})
+  const {roundId,center}=play(game,{...lift('pushup',0),gym:{kg:0,pb:true,endurance:999,window:130}})
+  const rules=roundRules('pushup',0,null,game.state.round.gym)
+  assert.equal(center.pushupEndurance,rules.endurance)
+  assert.equal(center.pullupEndurance,undefined)
+  assert.ok(rules.endurance<999)
+  return {game,roundId,rules}
+}
+
+test('push-ups have a longer steady start with practice, pressing strength and career level',()=>{
+  const first=pushups().rules,trained=pushups(500,18500,87).rules
+  assert.equal(first.steady,3)
+  assert.equal(trained.steady,17)
+  for(const rules of [first,trained,pushups(225).rules,pushups(0,4500).rules,pushups(0,0,76).rules]){
+    assert.equal(rules.hold,false)
+    if(rules!==first)assert.ok(rules.steady>first.steady)
+    for(let i=0;i<rules.steady;i++){
+      assert.equal(gymPeriod(rules,i),rules.period)
+      assert.equal(gymGreenMs(rules,i),406)
+    }
+    for(let i=rules.steady;i<streakLimit;i++){
+      assert.ok(gymWindow(rules,i)<gymWindow(rules,i-1))
+      assert.ok(gymPeriod(rules,i)<=gymPeriod(rules,i-1))
+    }
+    assert.ok(gymPeriod(rules,60)<gymPeriod(rules,30))
+  }
+  assert.deepEqual([first,trained].map(r=>gymGreenMs(r,14)),[69,406])
+  assert.deepEqual([first,trained].map(r=>gymGreenMs(r,39)),[38,216])
+})
+
+test('push-up streaks use a server clock and stay separate from land scores, weighted PBs and Gymtotalen',()=>{
+  const {game,roundId,rules}=pushups(500,18500,87)
+  game.state.bests={pullup:{value:40},weighted:{value:15},bench:{value:100},squat:{value:130},deadlift:{value:180}}
+  game.state.records={'pushup-0':580}
+  const moves=[...gymMoves(rules,52,55),null]
+  const time=gymTime(rules,moves.length)
+  assert.throws(()=>play(game,end(roundId,[null,870]),time),/första missen/)
+  assert.throws(()=>play(game,end(roundId,moves),time-151),/inte klar/)
+  assert.throws(()=>play(game,end(roundId,[1451]),time),/läsas/)
+  assert.throws(()=>play(game,lift('pushup',2.5)),/utan vikt/)
+  assert.throws(()=>play(game,lift('pushup',0,false)),/utan vikt/)
+  const {center,result}=play(game,end(roundId,moves),time)
+  assert.equal(result.record,true)
+  assert.equal(result.total,undefined)
+  assert.equal(center.bests.pushup.value,52)
+  assert.equal(center.bests.pullup.value,40)
+  assert.equal(center.bests.weighted.value,15)
+  assert.equal(center.records['pushup-0'],580)
+  assert.equal(center.energy,50)
+  assert.equal(center.gainz.pushup,500)
+  assert.equal(play(game,end(roundId,[])).result.hits,52)
+  const training=play(game,{action:'round-start',mode:'pushup',tier:0,limit:5})
+  const after=play(game,end(training.roundId,Array(6).fill(1320)),13200)
+  assert.equal(after.center.records['pushup-0'],600)
+  assert.equal(after.center.bests.pushup.value,52)
+  assert.equal(after.center.energy,45)
+  assert.ok(after.center.pushupEndurance>center.pushupEndurance)
+  assert.deepEqual(gymView(game.state).pushup.recent.map(p=>p.slice(1)),[[6,6,6,false,false],[52,52,53,true,true]])
+})
+
 function chinStart(level,points,overrides={}){
   const game={...context(),raceClass:'Herr',...overrides}
   game.state.levelRewards={through:level,energy:0,coins:0}

@@ -677,8 +677,8 @@ export default function LegendsCareer({ accountId, initialDay, initialMeet, init
           trainingRules={trainingRules} explore={()=>setWorld({...world,open:true})} duelCount={box.count} headline={demo&&tourHeadline(localBook?.ledger,localBook?.plans,demoDay,tourConfig)} player={player} edit={edit} go={go} progress={progress}/>
       </>}
       {screen==='special'&&<SpecialTraining homeLabel={homeLabel} Icon={StrokeIcon} player={player} session={session} guard={trainingGuard} progress={progress}
-        changeFavorite={lesson?.changeFavorite} initialStroke={lesson?.stroke} initialPool={lesson?.pool} initialDistance={lesson?.distance} initialPart={lesson?.part}
-        advise={tip=>go(tip.screen,tip.options)} demoRecords={demoRecords} demoKey={demoKey} save={demo?null:saveGame}
+        changeFavorite={lesson?.changeFavorite} initialStroke={lesson?.stroke} initialPool={lesson?.pool} initialDistance={lesson?.distance} initialPart={lesson?.part} free={lesson?.free}
+        advise={tip=>tip.screen==='studio'?edit('studio'):go(tip.screen,tip.options)} demoRecords={demoRecords} demoKey={demoKey} save={demo?null:saveGame}
         back={()=>go('home')} trial={(event,pool)=>go('trial',{event,pool,fromSpecial:true})}/>}
       {screen==='goals'&&<RealGoals player={player} progress={progress} back={()=>go('home')} demo={demo}
         busy={busy} problem={problemBox} wear={model=>persist(null,'goals',{...player,model})}/>}
@@ -695,7 +695,8 @@ export default function LegendsCareer({ accountId, initialDay, initialMeet, init
         progress={progress.now} openBook={()=>go('records',{panel:'book'})} onSharing={(joined,live)=>setPlayer(p=>p.live===live&&p.joined===joined?p:{...p,joined,live})} initialTab={screen==='calendar'?'heat':lesson?.panel==='news'?'news':'relay'} player={player} save={save} showGrowth={progress.show} level={progress.now?.level||1}
         homeLabel={homeLabel} showSharing={lesson?.sharing} duelCount={box.count} openDuel={()=>go('trial',{panel:'duel'})} onRevoked={onRevoked} guard={trainingGuard} back={()=>go('home')}/>}
       {['center','shop','academy'].includes(screen) && <TrainingCenter day={progress.day} playingModel={playingModel} showProgress={()=>go('progress')} onProgress={updateProgress} openStudio={()=>edit('studio')} initialAcademy={screen==='academy'} initialShop={screen==='shop'} player={player} save={demo ? null : saveGame} demoKey={demoKey} onRevoked={onRevoked}
-        showPractice={showPractice} fromPractice={lesson?.fromPractice} demoMemory={demoMemory}
+        showPractice={showPractice} fromPractice={lesson?.fromPractice} demoMemory={demoMemory} progress={progress}
+        advise={tip=>tip.screen==='studio'?edit('studio'):go(tip.screen,tip.options)} free={lesson?.free}
         guard={trainingGuard} initialDrill={lesson?.mode} initialStroke={lesson?.event?.stroke} homeLabel={homeLabel} initialGym={lesson?.gym} initialVenue={lesson?.venue}
         back={()=>lesson?.fromPractice?showPractice(lesson.fromPractice):lesson&&!lesson.gym&&!lesson.venue&&!lesson.advice?go('trial',lesson):go('home')} start={()=>go('start')}/>}
       {(race || screen === 'team') && <div className="sc-sub">

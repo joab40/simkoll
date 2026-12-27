@@ -7,7 +7,7 @@ import { stations, stationFor, tiers, product, priced, availability, settleShop 
 import { isDrill, drills, academyResult, validDrill } from './legends-academy.js'
 import { favoriteStrokes,shopCapPrints } from './legends-player.js'
 import { simulateTraining } from './legends-coach-plan.js'
-import { gymDay,strengthClass,strengthProgress,strengthen,gymTotal,pullupEndurance } from './legends-strength.js'
+import { gymDay,strengthClass,strengthProgress,strengthen,gymTotal,pullupEndurance,pushupEndurance } from './legends-strength.js'
 import { defaultGym, gymRules, gymWindow, gymPeriod, recordGym } from './legends-gym.js'
 import { exchangeRecord,scoreExchange } from './legends-exchange.js'
 import { turnRecord, turnRules, validTurn } from './legends-turn.js'
@@ -45,7 +45,7 @@ export function roundRules(mode,tier,extraId,set) {
     window, target:Math.min(exercise.target,1-window),
     shields:value('shield'), bonus:kit.bonus+value('boost'),
     guide:hold ? 'Håll in knappen och släpp i det gröna fältet. En repetition per varv.' : exercise.guide }
-  return hold&&set?gymRules(rules,mode,set):rules
+  return set&&(hold||mode==='pushup'&&set.pb)?gymRules(rules,mode,set):rules
 }
 export function shotPoints(rules, ms, i=0) {
   if (ms===null) return 0
@@ -168,7 +168,8 @@ export function trainingAction({state,week,points,revision,shop,special,gym=defa
     const center=trainingView(snapshot,week,points,rev,shop)
     const used=snapshot.favoriteChanges?.week===monday?snapshot.favoriteChanges.count:0
     return {...center,gymDay:day,gymProfile:strengthClass(raceClass),gym,specialPrices:prices,
-      ...(snapshot.round?.gym?.endurance&&{pullupEndurance:snapshot.round.gym.endurance}),
+      ...(snapshot.round?.mode==='pullup'&&snapshot.round.gym?.endurance&&{pullupEndurance:snapshot.round.gym.endurance}),
+      pushupEndurance:pushupEndurance(center,gym,levels),
       ...(snapshot.round?.gym?.capacity&&{liftCapacity:snapshot.round.gym.capacity}),
       ...(ledger&&{raceWeek:raceWeek(ledger,raceDay||day,tour,snapshot.socialStarts)}),
       favoriteStroke:favorite,strokeRemainders:snapshot.strokeRemainders,
@@ -264,7 +265,11 @@ export function trainingAction({state,week,points,revision,shop,special,gym=defa
         (limit===0||limit===5),'Kontrollera simsätt, tempo och energi för 3D-övningen.')
       next.round[kind]={stroke:options.stroke,calm:options.calm}
     }
-    if(body.gym!==undefined||body.squat!==undefined){
+    if(mode==='pushup'&&body.gym!==undefined){
+      check(body.gym?.pb===true&&body.gym.kg===0&&body.squat===undefined,'Välj PB i armhävningar utan vikt.')
+      next.round.gym={kg:0,pb:true,endurance:view.pushupEndurance}
+      next.round.energy=0
+    }else if(body.gym!==undefined||body.squat!==undefined){
       const legacy=body.squat!==undefined
       const set=legacy?body.squat:body.gym
       check(area.id==='strength'&&(!legacy||(mode==='squat'&&body.gym===undefined))&&typeof set?.pb==='boolean','Välj en upplåst vikt i gymmet.')
@@ -326,15 +331,15 @@ export function trainingAction({state,week,points,revision,shop,special,gym=defa
         const miss=outcome.scores.indexOf(0)
         check(miss<0||miss===ms.length-1,'Serien avslutas vid första missen.')
       }
-      if(set){
-        const {kg,pb}=set
-        outcome[round.gym?'gym':'squat']={kg,pb}
-        const {gymHistory,bests,record,previous}=recordGym(state,mode,set,rules,outcome,now)
+      if(set||mode==='pushup'){
+        const {kg,pb}=set||{kg:0,pb:false}
+        if(set)outcome[round.gym?'gym':'squat']={kg,pb}
+        const {gymHistory,bests,record,previous}=recordGym(state,mode,{kg,pb},rules,outcome,now)
         next.gymHistory=gymHistory
         if(bests){
           next.bests=bests
           const total=gymTotal(bests)
-          if(total.kg&&mode!=='pullup')outcome.total={kg:total.kg,previous:gymTotal(view.bests).kg}
+          if(total.kg&&kg>0&&mode!=='pullup')outcome.total={kg:total.kg,previous:gymTotal(view.bests).kg}
         }
         if(pb)Object.assign(outcome,{record,previous})
       }

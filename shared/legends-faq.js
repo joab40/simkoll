@@ -6,7 +6,7 @@ export const shopRefundExample = 'När vi införde uppgraderingar fick betaspela
 export const legendsTrainingFaq = [
   {
     question: 'Hur väljer jag ett mål i spelet?',
-    answer: 'Välj ett mål i introduktionen eller under Min utveckling. Du kan jaga en tid eller ett rekord, bli bättre i alla simsätt, utveckla din avatar eller hänga med kompisar. Du kan byta mål när du vill. Dina Gainz och PB finns kvar.',
+    answer: 'Välj ett mål i introduktionen, hos Min tränare eller under Min utveckling. Du kan jaga en tid eller ett rekord, bli bättre i alla simsätt, utveckla din avatar eller hänga med kompisar. Du kan byta mål när du vill. Dina Gainz och PB finns kvar.',
   },
   {
     question: 'Vad visar Min målprognos?',
@@ -37,8 +37,12 @@ export const legendsTrainingFaq = [
     answer: 'Håll in för att lyfta stången från golvet och släpp i grönt. Träna fem reps eller välj ett gratis PB-försök med tre reps. Gymtotalen blir summan av dina PB i knäböj, bänkpress och marklyft när du satt alla tre. Chins har egna rekord.',
   },
   {
+    question: 'Hur klarar jag fler armhävningar i rad?',
+    answer: 'I Lilla gymmet tränar du sex repetitioner åt gången. Använd energi för att bygga pressuthållighet. Även bänkpress och din karriärnivå hjälper. Välj PB-försök för att testa hur många du klarar i rad. Ju starkare du blir, desto fler reps hinner du göra innan tempot ökar och den gröna zonen krymper. Första missen avslutar serien. PB-försök kostar ingen energi och ger inga Gainz eller XP.',
+  },
+  {
     question: 'Kan jag simulera träning?',
-    answer: 'Öppna Swim Legends-tränaren i Träningscenter eller Specialträning. Välj område och energi. Granska förslaget och tryck på Simulera för att genomföra det. Du får grundbelöning utan utrustningsbonus. Gymvikterna utvecklas långsammare med grundreglerna. Bara spelade serier kan ge PB.',
+    answer: 'Öppna Min tränare i Träningscenter eller Specialträning. Välj ett mål eller ställ in fokus själv. Vid tidsmål och rekord jämför tränaren övningarnas beräknade tidsvinst per energi. Välj energi, granska förslaget och tryck på Kör passet så genomför tränaren det åt dig. Du får grundbelöning utan utrustningsbonus. Gymvikterna utvecklas långsammare med grundreglerna. Bara spelade serier kan ge PB.',
   },
   {
     question: 'Kan jag bli bättre både på sprint och på långdistans?',

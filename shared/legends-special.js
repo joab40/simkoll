@@ -12,6 +12,13 @@ export const goalCourses={
   freestyle:[50,100,200,400,800,1500],backstroke:[50,100,200],breaststroke:[50,100,200],butterfly:[50,100,200],
 }
 export const directions={record:'Slå rekord',time:'Nå en måltid',all:'Utveckla alla simsätt',avatar:'Ha kul med min avatar',friends:'Hänga med kompisar'}
+export function activeGoal(data,favorite){
+  const goal=data?.ambition
+  if(goal&&goal.kind!=='time')return goal
+  const times=data?.strokeGoals
+  const stroke=goal?.stroke||(times?.[favorite]?favorite:strokes.find(s=>times?.[s]))
+  if(times?.[stroke])return {kind:'time',stroke,...times[stroke]}
+}
 export const specialties={
   start:{label:'Start',mode:'launch',energy:5},
   under:{label:'Undervattensarbete',mode:'glide',energy:5},

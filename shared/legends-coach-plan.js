@@ -1,22 +1,24 @@
 import { landModes } from './legends-venues.js'
 import { gymModes,defaultGym } from './legends-gym.js'
 import { strengthen,strengthProgress } from './legends-strength.js'
-import { addStroke,favoriteRate,parts,poolKicks,strokeBonus,strokes,specialRules,specialties } from './legends-special.js'
+import { activeGoal,addStroke,favoriteRate,parts,poolKicks,strokeBonus,strokes,specialRules,specialties } from './legends-special.js'
 import { recordGainz } from './legends-history.js'
 
 export const focuses={mixed:'Blandat',gym:'Gym',land:'Land',swim:'Simsätt'}
 
 // The same planner runs on screen and again inside the revision-guarded
 // server action. Allocate complete exercises. Leave any remainder untouched.
-export function coachPlan(view,{focus,stroke,budget}){
-  if(!Object.hasOwn(focuses,focus)||!strokes.includes(stroke)||!Number.isSafeInteger(budget)||
+export function coachPlan(view,{focus,stroke,budget,lead}){
+  const goal=focus==='goal'?activeGoal(view,view.favoriteStroke):null
+  if((focus==='goal'?goal?.stroke!==stroke:!Object.hasOwn(focuses,focus))||!strokes.includes(stroke)||!Number.isSafeInteger(budget)||
     budget<1||budget>view.energy)return null
   const prices=specialRules(view.specialPrices)
   const gym=view.gym||defaultGym
   if(!gym.progression.simulation)return null
   const options=[]
   function offer(group,mode,part){
-    if(focus!=='mixed'&&focus!==group)return
+    if(!goal&&focus!=='mixed'&&focus!==group)return
+    if(goal&&part==='turn'&&goal.distance<=goal.pool)return
     const {energy,gainz}=part?prices[part]:{energy:5,gainz:5}
     const existing=part?view.special?.[stroke]?.[part]:view.gainz?.[mode]
     const today=group==='gym'?strengthProgress(mode,view,gym).sets:0
@@ -25,12 +27,17 @@ export function coachPlan(view,{focus,stroke,budget}){
   for(const id of Object.keys(gymModes))offer('gym',id)
   for(const id of landModes)offer('land',id)
   for(const id of parts)offer('swim',specialties[id].mode,id)
+  const first=goal&&options.find(row=>(row.part||row.mode)===lead&&row.energy<=budget)
+  if(lead!=null&&!first)return null
   let left=budget,gainz=0
   const spent={gym:0,land:0,swim:0}
-  // Rotate through exercises before recommending another series on
-  // the same lift. This also accounts for earlier manual gym work today.
+  // For a race goal aim for three parts swimming to one each of gym and
+  // dryland. Within each group, rotate and count today's manual lifts too.
+  const weight=row=>goal&&row.group==='swim'?3:1
   const prefer=(row,pick)=>{
-    if(spent[row.group]!==spent[pick.group])return spent[row.group]<spent[pick.group]
+    const balance=spent[row.group]/weight(row)-spent[pick.group]/weight(pick)
+    if(balance)return balance<0
+    if(goal&&row.group!==pick.group&&row.group==='swim')return true
     if(row.group!==pick.group)return false
     const difference=row.today+row.sets-pick.today-pick.sets
     if(difference)return difference<0
@@ -38,8 +45,8 @@ export function coachPlan(view,{focus,stroke,budget}){
   }
   const rows=[]
   while(left){
-    let pick
-    for(const row of options){
+    let pick=left===budget?first:null
+    if(!pick)for(const row of options){
       if(row.energy>left)continue
       if(!pick||prefer(row,pick))pick=row
     }
@@ -81,7 +88,7 @@ export function simulateTraining(state,view,request){
     next.history=recordGainz(next,mode,gainz)
     next.gainz[mode]=(next.gainz[mode]||0)+gainz
     if(group==='gym'){
-      next.strength=strengthen({...view,strength:next.strength},mode,view.gym,{sets,simulated:true}).strength
+      next.strength=strengthen({...view,strength:next.strength},mode,view.gym||defaultGym,{sets,simulated:true}).strength
     }
     if(mode==='jump')next.poolKickGainz=(next.poolKickGainz??poolKicks(state))+(part?gainz:0)
     if(part)addStroke(next,stroke,part,gainz,plan.rate)

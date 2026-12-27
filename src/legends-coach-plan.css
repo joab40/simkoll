@@ -1,7 +1,9 @@
 .sc-game .sim-coach {border:1px solid #347fa6;border-radius:20px;overflow:hidden;background:linear-gradient(114deg,#103e61,#061e38 80%);color:white;min-width:0}
 .sim-coach summary {list-style:none;display:flex;align-items:center;gap:14px;padding:14px clamp(12px,2.4cqw,26px);cursor:pointer;background:linear-gradient(105deg,#087a903d,transparent 58%)}
 .sim-coach summary::-webkit-details-marker {display:none}
-.sim-coach summary svg {width:38px;stroke:var(--cyan);fill:none;stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
+.sc-game .sim-coach summary svg.sim-watch {width:46px;height:46px;stroke:var(--cyan);fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.sim-coach summary circle {fill:#062448;stroke:#48dff99e;stroke-width:1}
+.sim-coach summary .sim-star {fill:var(--gold);stroke:none}
 .sim-coach summary span {display:grid;gap:2px;flex:1}
 .sc-game .sim-coach summary small {color:var(--cyan);font-size:12px;letter-spacing:.1em;text-transform:uppercase;font-weight:850}
 .sim-coach summary strong {font-size:clamp(17px,2.4cqw,24px);letter-spacing:-.03em}
@@ -9,13 +11,26 @@
 .sim-coach summary::after {content:"";width:9px;height:9px;transform:rotate(45deg);border:solid var(--cyan);border-width:0 2px 2px 0;margin:-4px 4px 0}
 .sim-coach[open] summary::after {transform:rotate(225deg);margin-top:5px}
 .sim-coach[open] summary {border-bottom:1px solid #347fa67a}
-.sim-layout {display:grid;grid-template-columns:1fr 1.15fr;gap:22px;padding:clamp(12px,2.3cqw,26px)}
+.sim-layout,.sim-editor {display:grid;gap:20px;padding:clamp(12px,2.3cqw,26px)}
+.sim-layout {grid-template-columns:1fr 1.15fr}
+.sim-tip {display:grid;gap:8px;align-content:start}
+.sim-heading {display:flex;align-items:center;justify-content:space-between;gap:8px}
+.sc-game .sim-heading small {color:var(--cyan);font-size:12px;letter-spacing:.1em;text-transform:uppercase;font-weight:850}
+.sc-game .sim-heading button:not(.sl-race-button),.sc-game .sim-options .sim-custom {background:transparent;color:var(--cyan);border-color:#47e4ff59;padding:7px 12px;font-size:14px;min-height:42px}
+.sc-game .sim-tip h3 {font-size:clamp(21px,2.8cqw,29px);letter-spacing:-.03em}
+.sim-tip>strong {color:#ffe28b;font-size:16px}
+.sc-game .sim-tip p {padding:12px 14px;color:#dcf6ff;background:#07527770;border-left:3px solid #65efef;border-radius:4px 12px 12px 4px;font-size:15px}
+.sim-editor h3 {margin:0}
 .sim-options,.sim-schedule {min-width:0;display:grid;align-content:start;gap:14px}
-.sim-schedule {padding:18px;border:1px solid #235477;background:#02152b94;border-radius:16px}
+.sim-schedule {padding:18px;border:1px solid #27678d;background:linear-gradient(130deg,#081f3d,#03162b);border-radius:16px}
+.sim-schedule.sim-rest {align-content:center;gap:12px;background:radial-gradient(ellipse at 70% -30%,#065376,#051c35 80%)}
+.sc-game .sim-rest .sl-refill {justify-content:start;color:#80ffe1;font-size:15px}
+.sc-game .sim-schedule>small {font-size:13px;color:var(--pale);line-height:1.45}
+.sim-rest small {text-align:center}
 .sim-schedule:only-child {grid-column:1/-1}
 .sim-options label,.sim-sum {display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;color:var(--pale);font-weight:750;font-size:15px}
 .sim-options output,.sim-sum strong {color:#81ffdf}
-.sim-options input {width:100%;margin:0;accent-color:#58f8ef;cursor:pointer;min-height:26px}
+.sim-options input {width:100%;margin:0;accent-color:#58f8ef;cursor:pointer;min-height:30px}
 .sim-options select {border:1px solid #397698;padding:8px 14px;border-radius:10px;color:white;background:#091f38;font:inherit}
 .sim-buttons {display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px}
 .sc-game .sim-buttons button:not(.sl-race-button) {min-height:44px;padding:5px;font-size:14px}
@@ -37,6 +52,9 @@
   .sim-coach summary {gap:8px}
   .sim-coach summary b {display:none}
   .sim-options {gap:9px}
+  .sc-game .sim-coach summary svg.sim-watch {width:40px;height:40px}
+  .sc-game .sim-schedule .sc-primary {font-size:16px;padding:10px 6px}
+  .sim-tip>strong {font-size:14px}
   .sc-game .sim-buttons button:not(.sl-race-button) {font-size:12px;padding:3px}
   .sim-list>div {font-size:13px;gap:5px}
 }

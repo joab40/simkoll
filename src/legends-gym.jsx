@@ -1,6 +1,6 @@
 import { figureLabel } from '../shared/legends-special.js'
 import React,{useLayoutEffect,useRef} from 'react'
-import { gymMetrics,gymModes,gymMetric,gymLoad,gymValue,gymNumber,gymWindow,gymGreenMs } from '../shared/legends-gym.js'
+import { gymMetrics,gymModes,gymMetric,gymLoad,gymValue,gymNumber,gymWindow,gymGreenMs,repMetric } from '../shared/legends-gym.js'
 import GymTotal from './legends-gym-total.jsx'
 import { strengthProgress } from '../shared/legends-strength.js'
 import { product } from '../shared/legends-shop.js'
@@ -136,8 +136,8 @@ function LoadTiming({rules}){
   const percent=Math.round(100*rules.loadRatio)
   const label=percent>=95?'Nära max':percent>=80?'Tungt':percent>=60?'Medeltungt':'Lätt'
   return <div className="gym-timing" aria-live="polite">
-    <div><b>{label} · {percent} %</b><span>Tid i grönt</span></div>
-    {[0,rules.count-1].map(i=>{
+    <div><b>{rules.streak?'Jämnt tempo i '+rules.steady+' reps':label+' · '+percent+' %'}</b><span>Tid i grönt</span></div>
+    {(rules.streak?[0,14,39]:[0,rules.count-1]).map(i=>{
       const zone=gymWindow(rules,i)
       return <div key={i}>
         <span>Rep {i+1}</span>
@@ -146,6 +146,23 @@ function LoadTiming({rules}){
       </div>
     })}
   </div>
+}
+
+export function PushupLoad({rules,change,best,pending,history}){
+  const pb=!!rules.streak
+  return <>
+    <div className="gym-tabs" role="group" aria-label="Träningsform">
+      <button type="button" disabled={pending} aria-pressed={!pb} onClick={()=>change(null)}>Träna <small>6 reps</small></button>
+      <button type="button" disabled={pending} aria-pressed={pb} onClick={()=>change({kg:0,pb:true})}><Cup/> PB-försök <small>I rad</small></button>
+    </div>
+    <div className="gym-chase">
+      <b><Cup/>{best?'Ditt PB är '+gymValue('pushup',best):'Hur många klarar du i rad?'}</b>
+      {pb?'När du blir trött krymper zonen och tempot ökar. Träna armhävningar för att hålla längre. Även bänkpress och karriärnivå hjälper.':
+        'Träna med energi för att bygga pressuthållighet inför nästa PB-försök.'}
+    </div>
+    {pb&&<LoadTiming rules={rules}/>}
+    {history&&best>0&&<button type="button" disabled={pending} onClick={history}>Se min utvecklingskurva ↗</button>}
+  </>
 }
 
 export function GymLoad({mode,venue,lift,config,change,progress,rules,best,pending}){
@@ -180,8 +197,8 @@ export function GymLoad({mode,venue,lift,config,change,progress,rules,best,pendi
 }
 
 export function GymResult({result,mode,venue,config,best,center,pending,onAttempt,history}){
-  const {pb,kg}=result.gym,metric=gymMetric(mode,kg),reps=metric==='pullup'
-  const progress=strengthProgress(mode,center,config)
+  const {pb,kg}=result.gym,metric=gymMetric(mode,kg),reps=repMetric(metric)
+  const progress=mode==='pushup'?{}:strengthProgress(mode,center,config)
   const {max,loads}=progress
   const unlocked=result.strength?.unlocked
   const target=reps?0:loads.find(row=>row.kg>best&&row.kg>=(unlocked?max:kg))?.kg
@@ -200,7 +217,7 @@ export function GymResult({result,mode,venue,config,best,center,pending,onAttemp
     {unlocked&&<b>Ny vikt upplåst{venue?' i styrkegymmet':''} · {gymLoad(mode,unlocked)}!</b>}
     {!venue&&!pb&&<WeightProgress {...{mode,progress,config}} earned={result.strength?.earned}/>}
     {target!=null?<button type="button" disabled={pending} onClick={()=>onAttempt({kg:target,pb:true})}>
-      <Cup/>{pb&&target===kg?'Försök igen':'Testa PB'} · {reps?(venue==='outdoor'?'Pullups i rad':'Chins i rad'):gymLoad(mode,target)+' × 3'}
+      <Cup/>{pb&&target===kg?'Försök igen':'Testa PB'} · {reps?(venue==='outdoor'?'Pullups':gymMetrics[metric])+' i rad':gymLoad(mode,target)+' × 3'}
     </button>:pb?<WeightProgress {...{mode,progress,config}}/>:null}
     {!venue&&reps&&max>0&&<button type="button" disabled={pending} onClick={()=>onAttempt({kg:max,pb:true})}>Viktade chins · {gymLoad(mode,max)} × 3</button>}
     {history&&<button type="button" disabled={pending} onClick={history}>Se min utvecklingskurva ↗</button>}

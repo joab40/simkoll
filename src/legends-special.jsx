@@ -11,37 +11,8 @@ import { gameXp } from './legends-graphics/development.js'
 import { Illustration } from './legends-illustration.jsx'
 import { readDemoTraining } from './legends-demo.js'
 
-const cues={
-  freestyle:[
-    ['Pallstart','Tryck ifrån explosivt och sträck dig genom vattenytan.',['Ladda','Tryck ifrån','Sträck ut']],
-    ['Uppgång','Håll linjen genom sista kicken och ta första draget utan andning.',['Kicka','Fånga','Dra']],
-    ['Sextaktskick','Sätt tre sparkar per armtag. Markera första sparken i varje tretakt.',['Höger','Vänster','Höger']],
-    ['Axelrotation','Låt axlarna driva och vrid huvudet åt sidan för luft.',['Fånga','Rotera','Sträck fram']],
-    ['Voltvändning','Dra in hakan och knäna. Sätt fötterna mot väggen och skjut ifrån.',['Rulla','Sätt fötter','Skjut ifrån']],
-  ],
-  breaststroke:[
-    ['Pallstart','Samla kraft och gå in genom ett litet hål i ytan.',['Ladda','Tryck ifrån','Sträck ut']],
-    ['Svaldrag','Gör en fjärilskick, dra hela vägen till låren och glid innan uppgången.',['Kicka','Dra till låren','Glid']],
-    ['Bröstbenspark','Dra hälarna mot sätet, vinkla ut fötterna och slå ihop benen.',['Hälar upp','Vinkla ut','Slå ihop']],
-    ['Svep och tajming','Kom upp med bröstet i insvepet. Skjut fram händerna och avsluta sparken i linje.',['Svep in','Skjut fram','Sparka']],
-    ['Tvåhandsvändning','Sätt i båda händerna samtidigt och dra upp knäna mot magen.',['Sätt i','Dra in knäna','Skjut ifrån']],
-  ],
-  backstroke:[
-    ['Ryggstart','Dra dig upp mot väggen, tryck ifrån och lyft höften i bågen.',['Dra upp','Tryck ifrån','Lyft höften']],
-    ['Uppgång på rygg','Behåll sträckningen och låt sista kicken gå över i första armtaget.',['Sträck ut','Kicka','Dra']],
-    ['Ryggkick','Låt sparken gå hela vägen ut i mjuka fotleder. Växla ben i rytm.',['Höger','Vänster','Höger']],
-    ['Rotation och isättning','Rulla axeln, sätt i lillfingret först och fånga vattnet.',['Rotera','Sätt i','Fånga']],
-    ['Ryggvolt','Rotera över till magen, gör volten och skjut ut på rygg.',['Rotera','Rulla','Skjut ifrån']],
-  ],
-  butterfly:[
-    ['Fjärilsstart','Driv framåt från pallen och samla kroppen i en lång linje.',['Ladda','Tryck ifrån','Sträck ut']],
-    ['Delfinkick','Låt vågen börja i bröstryggen och fortsätta hela vägen ut i tårna.',['Bröst','Höft','Fötter']],
-    ['Dubbelkick','Första kicken vid isättningen, andra när händerna trycker bakåt.',['Första kick','Tryck bakåt','Andra kick']],
-    ['Andning och rytm','Ta luft framåt och låt huvudet gå ner före händerna.',['Dra','Andas','Huvud ner']],
-    ['Tvåhandsvändning','Sätt i båda händerna och samla knäna mot magen före frånskjutet.',['Sätt i','Samla knäna','Skjut ifrån']],
-  ],
-}
-const cue=(stroke,part)=>cues[stroke][parts.indexOf(part)]
+import { cue } from './legends-cues.js'
+
 const amount=n=>gameXp(n).toLocaleString('sv-SE')
 const preview=stroke=>strokes.includes(stroke)?stroke:'freestyle'
 
@@ -196,7 +167,7 @@ function FavoriteControl({center,editing,edit,busy,commit,Icon}){
   </section>
 }
 
-export default function SpecialTraining({homeLabel='Simhallen',player,progress,session,guard,initialStroke,initialPool,initialDistance,initialPart,advise,changeFavorite,demoRecords,demoKey,save,back,trial,Icon}){
+export default function SpecialTraining({homeLabel='Simhallen',player,progress,session,guard,initialStroke,initialPool,initialDistance,initialPart,advise,changeFavorite,demoRecords,demoKey,save,back,trial,Icon,free}){
   const [stroke,choose]=useState(preview(initialStroke||progress.data?.now?.ambition?.stroke||player.model.favoriteStroke))
   const [selected,select]=useState(initialPart||null)
   const [center,show]=useState(null)
@@ -206,7 +177,7 @@ export default function SpecialTraining({homeLabel='Simhallen',player,progress,s
   const [lastPass,setLastPass]=useState(null)
   const [changing,edit]=useState(!!changeFavorite)
   const editing=changing&&!!center&&(!center.favoriteStroke||center.favoriteStatus.left>0)
-  const [round,play]=useState(null)
+  const [round,play]=useState(free&&parts.includes(initialPart)?{stroke,part:initialPart}:null)
   const [receipt,tell]=useState('')
   const [busy,wait]=useState(false)
   const [error,fail]=useState('')
@@ -312,7 +283,11 @@ export default function SpecialTraining({homeLabel='Simhallen',player,progress,s
             select(tip.part||null);seeDrill()
           }}/>}
       </details>}
-      <CoachPlan key={stroke} stroke={stroke} busy={busy} center={center} send={request} label={part=>cue(stroke,part)[0]}/>
+      <CoachPlan key={stroke} {...{player,progress,stroke,busy,center}} send={request} advise={tip=>{
+        if(tip.screen!=='special')return advise(tip)
+        const {stroke,part}=tip.options
+        choose(stroke);select(part);tell('');play({stroke,part})
+      }}/>
       <div className="spec-layout">
         <section className="spec-card">
           <div className="spec-between"><h3>{strokeName(stroke)}</h3><span>{100-total%100} Gainz till nivå {strokeLevel(total)+1}</span></div>

@@ -4,7 +4,8 @@ import { coachPlan } from './legends-coach-plan.js'
 import { trialPace,kmTime } from './legends-km-engine.js'
 import { playerCategory,strokeName } from './legends-player.js'
 import { lookupRecord } from '../src/legends-arena/records.js'
-import { addStroke,favoriteRate,parts,poolKicks,recordClass,specialRules,specialties,strokes,totalStroke } from './legends-special.js'
+import { activeGoal,addStroke,favoriteRate,parts,poolKicks,recordClass,specialRules,specialties,strokes,totalStroke,weakest } from './legends-special.js'
+export { activeGoal }
 
 const gym=['squat','deadlift','bench','pullup']
 const exercises={squat:'Knäböj',deadlift:'Marklyft',bench:'Bänkpress',pullup:'Chins',jump:'Upphopp',rope:'Hopprep',core:'Bålbalans',pushup:'Armhävningar',crunch:'Mage · core',handstand:'Handstående'}
@@ -75,12 +76,29 @@ export function bestDrill(context,energy=Infinity){
     {stroke,distance,pool,part:pick.part}:{mode:pick.mode,advice:true}}
 }
 
-export function activeGoal(data,favorite){
-  const goal=data?.ambition
-  if(goal&&goal.kind!=='time')return goal
-  const times=data?.strokeGoals
-  const stroke=goal?.stroke||(times?.[favorite]?favorite:strokes.find(s=>times?.[s]))
-  if(times?.[stroke])return {kind:'time',stroke,...times[stroke]}
+const leastTrained=data=>strokes.reduce((a,b)=>totalStroke(data.special,a)<=totalStroke(data.special,b)?a:b)
+
+// Use the same race clock as the forecast. Only an exercise id goes into
+// the request. The server still prices and assembles the entire workout.
+export function coachAdvice({center,model,progress,records,budget,chosen}){
+  const favorite=center.favoriteStroke||model.favoriteStroke
+  const goal=activeGoal(center,favorite)
+  const stroke=goal?.stroke||(goal?.kind==='all'?leastTrained(center):chosen||(strokes.includes(favorite)?favorite:'freestyle'))
+  const part=weakest(center.special,stroke)
+  const practice={part,stroke,label:specialties[part].label}
+  if(!goal?.stroke)return {goal,stroke,practice,focus:chosen||goal?.kind==='all'?'swim':'mixed'}
+  const {distance,pool}=goal
+  const data={...progress?.data?.now,played:center.gainz,special:center.special,poolKickGainz:center.poolKickGainz,
+    strokeRemainders:center.strokeRemainders,gearBonus:center.gearBonus}
+  const context={event:{stroke,distance},data,pool,model,levels:progress?.levels,rules:specialRules(center.specialPrices)}
+  const target=goalTime(goal,model,progress?.now?.stage,records)
+  const ready=!!target&&!!progress?.now&&clock(context,data)<=target-Number(!!goal.record)
+  const first=bestDrill(context,budget)
+  const drill=first||bestDrill(context)
+  const allowed=parts.filter(id=>id!=='turn'||distance>pool)
+  const fallback=allowed.reduce((a,b)=>(center.special?.[stroke]?.[a]||0)<=(center.special?.[stroke]?.[b]||0)?a:b)
+  return {goal,stroke,focus:'goal',target,ready,first,lead:first?.part||first?.mode,
+    practice:drill||{stroke,part:fallback,label:specialties[fallback].label}}
 }
 
 export function goalTime(goal,model,stage,records){
@@ -97,8 +115,7 @@ export function ambitionTip({model,data,config,levels,energy,stage,records}){
   if(goal.kind==='friends')return {screen:'club',text:'Ska vi simma tillsammans eller utmana en kompis?',label:'Till Klubbrummet'}
   if(goal.kind==='avatar')return {screen:'studio',text:'Vi kan prova en ny frisyr eller byta kläder!',label:'Till Avatarstudion'}
   if(goal.kind==='all'){
-    const total=id=>totalStroke(data.special,id)
-    const stroke=strokes.reduce((a,b)=>total(a)<=total(b)?a:b)
+    const stroke=leastTrained(data)
     return {screen:'special',options:{stroke},text:'Jag vill bli bättre på alla fyra simsätten. Ska vi träna '+strokeName(stroke).toLowerCase()+'?',label:'Till specialträningen'}
   }
   const {stroke,pool,distance}=goal

@@ -43,7 +43,7 @@ const icons={time:'M9 2h6m-3 0v3m6 2 2-2M12 9v4l3 2M21 14a9 9 0 1 1-18 0 9 9 0 0
   avatar:'M12 2l2.8 6.4L22 9l-5.4 4.7 1.7 7.3-6.3-3.8L5.7 21l1.7-7.3L2 9l7.2-.6Z',
   friends:'M2 20a7 7 0 0 1 14 0M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0m3-4a4 4 0 0 1 0 8m1 3q5 1 5 6'}
 
-export function GoalPicker({model,goal,stage,session,done,cancel}){
+export function GoalPicker({model,goal,stage,session,saveGoal,done,cancel}){
   const [kind,pick]=useState(goal?.kind||'')
   const [course,change]=useState(()=>courseFor(goal,model))
   const [record,setRecord]=useState(goal?.record||'VR')
@@ -59,9 +59,14 @@ export function GoalPicker({model,goal,stage,session,done,cancel}){
     if(busy||!valid)return
     wait(true);fail('')
     try{
-      await session.ask({action:'center'})
-      await session.ask(kind==='time'?{action:'special-goal',...course,time}:
-        {action:'special-direction',kind,...(kind==='record'?{...course,record}:{})})
+      const request=kind==='time'?{action:'special-goal',...course,time}:
+        {action:'special-direction',kind,...(kind==='record'?{...course,record}:{})}
+      if(saveGoal){
+        if(!await saveGoal(request))return
+      }else{
+        await session.ask({action:'center'})
+        await session.ask(request)
+      }
       done(kind==='record'||kind==='time'?course:null)
     }catch(err){fail(err.message||'Kunde inte spara. Försök igen.')}
     finally{wait(false)}

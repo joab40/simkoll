@@ -24,7 +24,7 @@ import LegendsFaq from './legends-faq.jsx'
 import './legends-training.css'
 
 import { useLevelRules,usePublished } from './legends-studio-context.js'
-import { GymStage, StrengthProfile, GymCards, GymLoad, GymResult, startLoad } from './legends-gym.jsx'
+import { GymStage, StrengthProfile, GymCards, GymLoad, PushupLoad, GymResult, startLoad } from './legends-gym.jsx'
 import { gymConfig, gymLoad, gymMetric, gymModes, gymWindow, gymPeriod, liftMode } from '../shared/legends-gym.js'
 import { strengthProgress } from '../shared/legends-strength.js'
 
@@ -248,7 +248,7 @@ function EnergyDetails({center,rules}){
   </details>
 }
 
-export default function TrainingCenter({homeLabel='Simhallen',initialGym=false,initialVenue,day,player,playingModel=player.model,showProgress,save,demoKey,back,start,guard,onRevoked,initialShop,initialAcademy,initialDrill,initialStroke,onProgress,openStudio,showPractice,fromPractice,demoMemory}){
+export default function TrainingCenter({homeLabel='Simhallen',initialGym=false,initialVenue,day,player,playingModel=player.model,showProgress,save,demoKey,back,start,guard,onRevoked,initialShop,initialAcademy,initialDrill,initialStroke,onProgress,openStudio,showPractice,fromPractice,demoMemory,progress,advise,free}){
   const publishedShop=usePublished('shop')
   const energyRules=usePublished('energy')?.value||defaultEnergyRules
   const levels=useLevelRules()
@@ -342,7 +342,7 @@ export default function TrainingCenter({homeLabel='Simhallen',initialGym=false,i
     setPreferred(location)
     setLoadout(s.id==='strength'?startLoad(m,source,source.gym||publishedGym,metric):null)
     setShop(null);setFromHome(false);setArea(s);setMode(m)
-    if(!location||venue!==location||!area)setLimit(s.id==='strength'||location||initialDrill===m?5:source.energyBonus&&!source.earned?25:100)
+    if(!location||venue!==location||!area)setLimit(free&&initialDrill===m?0:s.id==='strength'||location||initialDrill===m?5:source.energyBonus&&!source.earned?25:100)
     else if(s.id==='strength')setLimit(n=>Math.min(n,5))
   }
   function visit(location,id=venues[location].modes[0]){
@@ -364,9 +364,10 @@ export default function TrainingCenter({homeLabel='Simhallen',initialGym=false,i
   const extra=area&&center?.extras[mode]
   const accessory=families.find(f=>f.mode===mode)
   const strength=area?.id==='strength'&&loadout&&strengthProgress(mode,center,config)
-  const lift=strength?{...loadout,window:config[mode].window,endurance:center.pullupEndurance,
+  const pushup=mode==='pushup'
+  const lift=pushup&&loadout?.pb?{kg:0,pb:true,endurance:center.pushupEndurance}:strength?{...loadout,window:config[mode].window,endurance:center.pullupEndurance,
     capacity:live?center.liftCapacity:strength.capacity}:null
-  const metric=lift&&gymMetric(mode,lift.kg)
+  const metric=pushup?'pushup':lift&&gymMetric(mode,lift.kg)
   const history=showPractice&&(()=>showPractice({gym:metric}))
   const best=center?.bests?.[metric]?.value||0
   const rules=!academy&&mode&&roundRules(mode,tier,extra,lift)
@@ -422,7 +423,12 @@ export default function TrainingCenter({homeLabel='Simhallen',initialGym=false,i
           center.energy?'Du kan använda din energi och få XP även utan veckomål. Välj en övning här nedanför.':
           'Du har inga veckomål just nu. Du kan alltid öva fritt och köra testlopp.'}</p>
       </div>
-      <CoachPlan center={center} send={send} busy={pending} favorite={player.model.favoriteStroke}/>
+      <CoachPlan {...{player,center,send,progress}} busy={pending} advise={tip=>{
+        if(tip.screen!=='center')return advise(tip)
+        const {mode}=tip.options
+        choose(stationFor(mode),mode)
+        setLimit(0)
+      }}/>
       <EnergyDetails center={center} rules={center.energyRules||energyRules}/>
       <div className="tc-areas">{stations.map(s=>
         <StationCard key={s.id} area={s} center={center} playingModel={playingModel} onChoose={()=>choose(s)}/>)}</div>
@@ -477,11 +483,11 @@ export default function TrainingCenter({homeLabel='Simhallen',initialGym=false,i
         <h2>{room?exerciseName(mode,venue):lift?rules.title:area.title}</h2>
         <Stage venue={venue} model={playingModel} mode={mode} tier={tier} extra={extra} lift={lift} best={best}/>
         <Skill value={score} mode={mode}/>
-        {lift&&<div className="gym-effect">I bassängen · {gymModes[mode].effect}</div>}
+        {strength&&<div className="gym-effect">I bassängen · {gymModes[mode].effect}</div>}
         {lift&&!room&&<StrengthProfile center={center} mode={mode} select={id=>choose(area,id)} pending={pending}/>}
       </div>
       <div className="sc-panel tc-kit">
-        {lift&&<GymLoad venue={venue} mode={mode} config={config} lift={lift} change={setLoadout} best={best} progress={strength} rules={rules} pending={pending}/>}
+        {pushup?<PushupLoad {...{rules,best,pending,history}} change={setLoadout}/>:lift&&<GymLoad venue={venue} mode={mode} config={config} lift={lift} change={setLoadout} best={best} progress={strength} rules={rules} pending={pending}/>}
         <p>{rules.guide}</p>
         {!lift?.pb&&<div className="tc-info"><b>{tempo(0)}{tempo(0)!==tempo(rules.count-1)&&' → '+tempo(rules.count-1)} % tempo</b>
           {rules.bonus>0?' · Upp till +'+rules.bonus+' % Gainz':' · Grundbelöning'}
@@ -494,7 +500,7 @@ export default function TrainingCenter({homeLabel='Simhallen',initialGym=false,i
         </div>}
         <button type="button" className="sc-primary" disabled={pending} onClick={()=>request('round-start')}>
           {pending?'Förbereder…':lift?.pb?(rules.streak?'Starta PB-serien':(lift.kg>best?'Starta PB-försök':'Öva tre reps')+' · '+gymLoad(mode,lift.kg))+' →':reward?'Spela · '+reward+' energi →':'Spela fritt →'}</button>
-        {lift?.pb?<small>Gratis · Ingen energi, XP eller Gainz. Utrustningen ger ingen hjälp. Vikterna gäller bara din avatar.</small>:
+        {lift?.pb?<small>Ingen energi, XP eller Gainz. Utrustningen ger ingen hjälp.{!pushup&&' Vikterna gäller bara din avatar.'}</small>:
           !reward&&<small>Du kan slå rekord i fritt spel. Energi och Gainz påverkas inte.</small>}
         {!lift?.pb&&<div className="gear-equipped-grid">
           <LoadoutButton item={product(area.id+'-'+tier)} label={equipmentName(area,tier,mode)} disabled={pending} onClick={()=>setShop(area.id)}/>
@@ -528,13 +534,14 @@ export default function TrainingCenter({homeLabel='Simhallen',initialGym=false,i
       {result.saved>0&&<small>Du har kvar {result.saved} energi från överhoppade försök.</small>}
       {level(score)>level(score-result.energy-result.bonus)&&<b>Ny nivå i {rules.skill.toLowerCase()}!</b>}
       </>}
+      {pushup&&!result.gym&&<button type="button" disabled={pending} onClick={()=>attempt({kg:0,pb:true})}>Testa PB · Armhävningar i rad →</button>}
       {result.gym&&<GymResult venue={venue} result={result} mode={mode} config={config} history={history} best={best} center={center} pending={pending} onAttempt={attempt}/>}
       <Skill value={score} mode={mode}/>
       {areaUp&&<button type="button" className="gear-level-up" disabled={pending}
         onClick={()=>{setResult(null);setGame(null);setShop(area.id)}}>
         {area.name} · nivå {level(areaGainz)}! Se Simbutiken →
       </button>}
-      {result.gym?.pb?<button type="button" className="sc-primary" disabled={pending} onClick={()=>{setLoadout({...lift,pb:false});leave()}}>Till {exerciseName(mode,venue).toLowerCase()} →</button>:
+      {result.gym?.pb?<button type="button" className="sc-primary" disabled={pending} onClick={()=>{setLoadout(pushup?null:{...lift,pb:false});leave()}}>Till {exerciseName(mode,venue).toLowerCase()} →</button>:
         <button type="button" className="sc-primary" disabled={pending} onClick={()=>request('round-start')}>
           {reward?'Spela igen · '+reward+' energi':'Spela igen fritt'}</button>}
       <button type="button" disabled={pending} onClick={gymStart||directEntry?back:load}>{gymStart?'Till kurvorna':directEntry?'Till '+homeLabel:'Till träningscentret'} →</button>
