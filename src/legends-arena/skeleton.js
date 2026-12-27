@@ -573,9 +573,10 @@ export function skeleton(p,t){
 // Find both water contacts once per start, including the actual avatar
 // size and the coach's entry angle. Replays can seek directly to either.
 export function blockContacts(p){
-  if(p.exchange||p.legacyMotion||p.strokes[0]==='backstroke')return null
+  const wall=p.strokes[0]==='backstroke'
+  if(p.exchange||p.legacyMotion||(wall&&!p.drill))return null
   function crossing(feet){
-    let low=p.reaction+.35,high=p.reaction+1.5
+    let low=p.reaction+(wall?.15:.35),high=p.reaction+1.5
     let x
     for(let i=0;i<12;i++){
       const time=(low+high)*.5
@@ -588,5 +589,8 @@ export function blockContacts(p){
     }
     return {time:high,x}
   }
-  return {hands:crossing(false),feet:crossing(true)}
+  const hands=crossing(false)
+  // In the backstroke drill the feet stay in the water. Use a short
+  // splash at the hands instead of searching for a second foot entry.
+  return {hands,feet:wall?{...hands,time:hands.time+.23}:crossing(true)}
 }

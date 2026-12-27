@@ -370,7 +370,13 @@ export function motion(p,t){
   pitch-=.195*arch
   // Fade angle offsets out at the contact planes. Position along the
   // lane is determined exclusively by the original race clock.
-  if(!i)pitch+=rad*settings.dive*ramp(launch,.48,.78)*(1-ramp(launch,.84,1.34))
+  if(!i&&p.drill){
+    // Keep the take-off intact. Only the short 3D practice clip steers
+    // the trunk to a chosen angle at entry, measured from the surface.
+    const steer=backStart?ramp(launch,.32,.45):ramp(launch,.43,.57)
+    if(backStart)y+=Math.max(0,p.drill.angle-13)*.022*steer*(1-ramp(launch,.45,.83))
+    pitch=mix(pitch,-rad*p.drill.angle,steer*(1-ramp(launch,.88,1.29)))
+  }else if(!i)pitch+=rad*settings.dive*ramp(launch,.48,.78)*(1-ramp(launch,.84,1.34))
   else{
     const release=openTurn?openTurnRelease:.364
     pitch+=rad*settings.push*ramp(since,release,release+.29)*(1-ramp(since,release+.34,release+.9))

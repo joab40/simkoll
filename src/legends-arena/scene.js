@@ -49,7 +49,9 @@ function direct(cam,poses,t,mode,race){
     }
     tags=true
   }
-  if(race.clip?.kind==='turn'&&mode==='tv'){
+  if(race.startCamera){
+    race.startCamera(cam,m,target)
+  }else if(race.clip?.kind==='turn'&&mode==='tv'){
     // Both lanes in the frame, looking diagonally towards the same wall.
     // Track the push-off from the pool side so the lens never crosses it.
     const far=race.clip.index%2===1,sign=far?-1:1
@@ -151,7 +153,7 @@ function direct(cam,poses,t,mode,race){
 // particle buffer and wake across all four legs. Derive visibility from
 // the clock on every seek (including backwards and skipping whole legs).
 function laneActor(scene,p,pool,mobile){
-  const drops=p.ghost?null:spray(scene,p.lane,pool,mobile,blockContacts(p.legs?.[0]??p))
+  const drops=p.ghost?null:spray(scene,p.lane,pool,mobile,p.drill?.contacts??blockContacts(p.legs?.[0]??p))
   const actors=(p.legs??[p]).map(leg=>({leg}))
   const bounds=new T.Sphere()
   return (time,height,active,frustum,camera)=>{

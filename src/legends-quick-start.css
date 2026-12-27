@@ -1,0 +1,75 @@
+.sl-relay.sl-sprint {padding:clamp(12px,2.4cqw,22px);width:min(100%,790px);box-sizing:border-box}
+.qs-switch {display:flex;gap:4px;padding:3px;background:#041930;border-radius:13px}
+.sc-game .qs-switch button:not(.sl-race-button) {min-height:38px;border-color:transparent;padding:5px 13px;font-size:14px;color:#c5dcef;background:none}
+.sc-game .qs-switch button:disabled {opacity:1;cursor:default}
+.qs {margin:12px 0 20px;container-type:inline-size}
+.qs-stage {
+  position:relative;isolation:isolate;overflow:hidden;border-radius:15px 15px 0 0;
+  background:linear-gradient(180deg,#124d7b,#0d97c4);height:clamp(196px,47cqw,338px);
+}
+.qs-stage canvas {width:100%;height:100%;object-fit:fill}
+.qs-stage::after {content:"";position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 0 1px #8aefff75;border-radius:inherit}
+.qs-name,.sc-game .qs button.qs-sound:not(.sl-race-button),.qs-signal {
+  position:absolute;display:flex;align-items:center;color:#fff;top:10px;left:10px;
+  background:#031b36e8;box-shadow:0 2px 9px #001c396b;border:1px solid #8fe6fb9c;
+}
+.qs-name {max-width:60%;gap:8px;font-size:15px;font-weight:800;border-radius:10px;padding:3px 12px 3px 3px}
+.qs-name b {background:#62f5eb;color:#07233f;min-width:28px;line-height:28px;border-radius:7px}
+.qs-name span {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.sc-game .qs button.qs-sound:not(.sl-race-button) {left:auto;right:10px;min-height:38px;width:40px;padding:0;border-radius:11px}
+.sc-game .qs button.qs-sound[aria-pressed=true]:not(.sl-race-button) {background:#07334e;color:#73ffea}
+.qs-load {position:absolute;inset:0;display:grid;place-items:center;font-weight:750;background:#052345}
+.qs-signal {pointer-events:none;top:46%;left:auto;right:6%;transform:translateY(-50%);font-size:clamp(16px,4cqw,30px);border-radius:14px;padding:.3em .65em;color:#ffdc66}
+.qs[data-stage=signal] .qs-signal {background:#55ffcf;box-shadow:0 0 0 5px #114e5abd,0 0 42px #07f7bc;color:#042a40;font-size:clamp(27px,6cqw,46px)}
+.qs[data-stage=false] .qs-signal {color:#ffb598}
+.qs-caption {position:absolute;inset:auto 0 0;display:flex;justify-content:space-between;align-items:end;gap:4px;padding:24px 12px 9px;pointer-events:none;background:linear-gradient(transparent,#001534c7)}
+.qs-caption span {font-size:12px;font-weight:900;letter-spacing:.1em;text-transform:uppercase}
+.qs-caption b {color:#ffdf72;font-size:13px}
+.sc-game .qs button.qs-replay:not(.sl-race-button) {position:absolute;top:10px;right:10px;font-size:14px;min-height:38px;padding:5px 12px;border-color:#84eaff;background:#031c38e6}
+.qs-help {margin:16px 0 -7px;color:var(--cyan);font-size:14px;text-align:left}
+.qs-help summary {cursor:pointer;font-weight:750;padding:4px}
+.qs-help p {font-size:14px;margin:6px 4px 12px}
+.qs-help b {color:white}
+.qs-angle {position:absolute;width:18%;color:#ffcf56;filter:drop-shadow(0 1px 3px #031630)}
+.qs-angle[data-clean=true] {color:#65ffdc}
+.qs-angle i {position:absolute;left:0;top:-1px;width:100%;height:0;border-top:2px solid white;transform-origin:left}
+.qs-angle i:nth-child(2) {border-top:2px dashed #79ffcb;transform:rotate(var(--goal))}
+.qs-angle i:nth-child(3) {border-top:3px solid currentColor;transform:rotate(var(--angle))}
+.qs-angle::after {content:"";position:absolute;left:-4px;top:-4px;width:8px;height:8px;border-radius:50%;background:white}
+.qs-angle b {position:absolute;top:-34px;right:0;border-radius:7px;font-size:16px;background:#021e3a;padding:3px 8px}
+.qs-console {padding:0 14px;background:#041b35;border:1px solid #2e628b;border-radius:0 0 15px 15px;margin-bottom:12px}
+.qs-steps,.qs-stats,.qs-meter:not([hidden]) {display:grid;align-items:center;min-height:68px}
+.qs-steps {grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.qs-steps span {display:flex;align-items:center;justify-content:center;gap:8px;font-weight:750;color:#c1d9f3;font-size:clamp(13px,3cqw,16px)}
+.qs-steps i {display:grid;place-items:center;font:inherit;width:26px;height:26px;border-radius:50%;background:#213e5c}
+.qs-steps [data-active=true] {color:#6ff3ff}
+.qs-steps [data-active=true] i {background:#5ef0ff;color:#031e38}
+.qs-stats {grid-template-columns:repeat(3,minmax(0,1fr))}
+.qs-stats span {font-size:13px;color:#bcd8ec;font-weight:600}
+.qs-stats span+span,.qs-steps span+span {border-left:1px solid #2d506d}
+.qs-stats b {display:block;font-size:clamp(17px,4cqw,22px);line-height:1.2;color:white}
+.qs-stats [data-hit=true],.qs-console [role=status] b {color:#74fddb}
+.qs-stats [data-hit=false] {color:#ffcf56}
+.qs-meter {align-content:center;gap:8px;padding:0 4px}
+.qs-meter>div:first-child {display:flex;align-items:center;justify-content:space-between;font-size:13px;color:#c3dfef;font-weight:650}
+.qs-meter strong {font-size:19px;color:white}
+.qs-meter>div+div {height:14px;position:relative;background:linear-gradient(90deg,#2c537a,#5385a8,#2c537a);border-radius:10px}
+.qs-meter i,.qs-meter b {position:absolute;top:0;bottom:0;transform:translateX(-50%)}
+.qs-meter i {left:var(--target);width:calc(2 * var(--zone));background:linear-gradient(to right,#61f1ab 48%,white 48% 52%,#61f1ab 52%)}
+.qs-meter b {background:white;width:6px;top:-6px;bottom:-6px;left:var(--pos,0%);border-radius:4px;box-shadow:0 0 0 2px #04214e,0 0 10px #fff}
+.qs-console [role=status] {border-top:1px solid #264865;min-height:3.3em;box-sizing:border-box;align-content:center;line-height:1.25;color:#e5f6ff;font-size:clamp(13px,3cqw,15px);font-weight:650;text-wrap:balance;padding:4px 0}
+.qs[data-stage=wait] .sl-race-button {background:#173853;box-shadow:0 4px #041229;border-color:#4b7395;color:white}
+.qs[data-stage=signal] .sl-race-button {background:#5cffcc;border-color:#aaffeb;box-shadow:0 4px #087e83,0 0 20px #10ffbb66}
+.qs .sl-race-button {touch-action:none;-webkit-touch-callout:none}
+@container career (max-width:520px) {
+  .sl-relay.sl-sprint .sl-relay-top h2 {font-size:clamp(17px,5.25cqw,23px)}
+  .sl-sprint .sl-relay-top small {letter-spacing:.02em;font-size:10px}
+  .sl-relay .sl-race-event:has(.qs-switch) {gap:4px}
+  .sl-relay .sl-race-event:has(.qs-switch) select {font-size:14px;max-width:36cqw}
+  .sc-game .qs-switch button:not(.sl-race-button) {font-size:13px;padding:5px 8px}
+  .qs-console {padding:0 8px}
+  .qs-steps span {gap:5px}
+  .qs-steps i {width:22px;height:22px}
+  .qs-steps,.qs-stats,.qs-meter:not([hidden]) {min-height:62px}
+  .qs-angle b {font-size:13px;top:-28px}
+}

@@ -1,4 +1,5 @@
 import { RaceRewards,legMessage } from './legends-race-rewards.jsx'
+import QuickStart from './legends-quick-start.jsx'
 import { hairShape } from '../shared/legends-hair.js'
 import { hairPalette } from './legends-graphics/nova/materials.js'
 import React, { useEffect, useRef, useState } from 'react'
@@ -133,6 +134,8 @@ export default function LegendsRelay({ week,partners,ability,guard,session,energ
   const recordKey = raceRecordKey(prefix, solo, event, calm,true)
   const [best,setBest] = useState(() => Number(readLocal(recordKey)))
   const [phase,setPhase] = useState('ready')
+  const [classic,setClassic]=useState(false)
+  const quick=solo&&!classic
   const [times,setTimes] = useState([])
   const [record,setRecord] = useState(false)
   const pointer = useRef(null)
@@ -141,11 +144,24 @@ export default function LegendsRelay({ week,partners,ability,guard,session,energ
   const swimming = phase === 'swim'
   const done = phase === 'done'
   const playing = swimming || phase === 'aim'
+  const locked = playing || phase==='quick' || saving || pending
   const leg = Math.max(0, times.length - (swimming || done ? 1 : 0))
   const total = times.reduce((a,b) => a+b,0)
   const name = names[leg]
   const split = times[leg]
 
+  function finishSprint(marker){
+    const attempt={id:run.current?.roundId||crypto.randomUUID(),marker,stroke:event,calm,clock:2}
+    if(run.current)attempt.training=true
+    Promise.resolve(finish.current?.('start',attempt)).then(showReward)
+  }
+  function finishRace(value){
+    if (!best || value < best) {
+      setBest(value); setRecord(true)
+      try { if (recordKey) localStorage.setItem(recordKey,String(value)) } catch { /* Session best only. */ }
+    }
+    setPhase('done')
+  }
   useEffect(() => {
     if (!playing) return
     let frame
@@ -161,16 +177,9 @@ export default function LegendsRelay({ week,partners,ability,guard,session,energ
             pointer.current.style.left='0%'
             setPhase('aim')
           } else {
-            if (!best || total < best) {
-              setBest(total); setRecord(true)
-              try { if (recordKey) localStorage.setItem(recordKey,String(total)) } catch { /* Session best only. */ }
-            }
-            setPhase('done')
-            if(solo){
-              const attempt={id:run.current?.roundId||crypto.randomUUID(),marker:position.current,stroke:event,calm,clock:2}
-              if(run.current)attempt.training=true
-              Promise.resolve(finish.current?.('start',attempt)).then(showReward)
-            }else Promise.resolve(finish.current?.('relay')).then(()=>complete.current())
+            finishRace(total)
+            if(solo)finishSprint(position.current)
+            else Promise.resolve(finish.current?.('relay')).then(()=>complete.current())
           }
           return
         }
@@ -185,57 +194,75 @@ export default function LegendsRelay({ week,partners,ability,guard,session,energ
   }, [phase,playing,swimming,leg,calm,best,total,recordKey,split,members.length,solo,event])
 
   function changeRace(nextEvent, nextCalm) {
-    if (playing || saving) return
+    if (locked) return
     setEvent(nextEvent)
     setCalm(nextCalm)
     setPhase('ready'); setRecord(false); setTimes([]); tell(''); setPaid(false)
-    pointer.current.style.left='0%'
+    if(pointer.current)pointer.current.style.left='0%'
     setBest(Number(readLocal(raceRecordKey(prefix, solo, nextEvent, nextCalm,true))))
     if (calm !== nextCalm && prefix) {
       try { localStorage.setItem(prefix+'-calm',String(nextCalm)) } catch { /* Session only. */ }
     }
   }
 
+  async function prepare(){
+    if(locked)return false
+    tell('')
+    setRetry(false)
+    run.current=null
+    if(train){
+      wait(true)
+      try{
+        await session.ask({action:'center'})
+        const data=await session.ask({action:'special-start',part,sprint:solo,stroke:strokeForLeg(event,0),...(solo&&{price})})
+        run.current={roundId:data.roundId,moves:[]}
+      }catch(error){tell(error.message);return false}
+      finally{wait(false)}
+    }
+    setTimes([]);setRecord(false)
+    setPhase(quick?'quick':'aim')
+    return true
+  }
   async function act() {
     if (swimming || saving || pending) return
     if (phase === 'aim') {
       if(run.current)run.current.moves.push(Math.round(position.current*1000))
       setTimes([...times,timeFor(leg,position.current)])
       setPhase('swim')
-    } else {
-      tell('')
-      setRetry(false)
-      run.current=null
-      if(train){
-        wait(true)
-        try{
-          await session.ask({action:'center'})
-          const data=await session.ask({action:'special-start',part,sprint:solo,stroke:strokeForLeg(event,0),...(solo&&{price})})
-          run.current={roundId:data.roundId,moves:[]}
-        }catch(error){tell(error.message);return}
-        finally{wait(false)}
-      }
+    } else if(await prepare()){
       position.current=0
       pointer.current.style.left='0%'
-      setTimes([]); setRecord(false); setPhase('aim')
     }
   }
 
-  return <section className="sl-relay" aria-label={solo ? "Startträning" : "Lagkapp"}>
+  return <section className={quick?'sl-relay sl-sprint':'sl-relay'} aria-label={solo ? "Startträning" : "Lagkapp"}>
     <div className="sl-relay-top">
       <div><small>SWIM LEGENDS · TEST</small><h2>{solo ? "Startträning · 25 m" : "Lagkapp 4 × 25 m"}</h2></div>
-      <div><small>{solo ? 'Din tid' : 'Lagets tid'}</small><strong>{relayTime(total)}</strong></div>
+      <div><small>{quick?'Beräknad tid':solo ? 'Din tid' : 'Lagets tid'}</small><strong>{quick&&!done?'–':relayTime(total)}</strong></div>
     </div>
     <div className="sl-race-event">
       <label>{solo ? 'Simsätt' : 'Gren'}
-        <select aria-label={solo ? 'Simsätt' : 'Gren'} value={event} disabled={playing || saving || pending} onChange={e => changeRace(e.target.value, calm)}>
+        <select aria-label={solo ? 'Simsätt' : 'Gren'} value={event} disabled={locked} onChange={e => changeRace(e.target.value, calm)}>
           {favoriteStrokes.filter(id => !solo || id !== 'medley').map(id =>
             <option key={id} value={id}>{strokeName(id)}{favorite === id ? ' ★' : ''}</option>)}
         </select>
       </label>
-      {bonus > 0 && <strong>★ Din bonus · −{relayTime(bonus)}</strong>}
+      {solo&&<div className="qs-switch" role="group" aria-label="Startläge">
+        {['3D-start','Klassisk'].map((label,i)=><button type="button" key={label} aria-pressed={classic===!!i}
+          disabled={locked} onClick={()=>{if(classic!==!!i){changeRace(event,calm);setClassic(!!i)}}}>{label}</button>)}
+      </div>}
+      {!quick&&bonus > 0 && <strong>★ Din bonus · −{relayTime(bonus)}</strong>}
     </div>
     {!solo&&!playing&&!saving&&!pending&&!retry&&partners?.(event,()=>changeRace(event,calm))}
+    {quick?<QuickStart key={event+calm} model={members[0]} name={name} stroke={event} calm={calm}
+      bonus={bonus} skill={(ability?.scores?.find(s=>s.id==='start')?.value??0)/100}
+      prepare={prepare} busy={saving||pending} record={record}
+      abort={()=>{run.current=null;setPhase('ready')}}
+      fallback={()=>{run.current=null;setPhase('ready');setTimes([]);setClassic(true);tell('3D är inte tillgängligt just nu. Du kan köra den klassiska starten här.')}}
+      finish={({marker})=>{
+        const value=timeFor(0,marker)
+        setTimes([value]);finishRace(value);finishSprint(marker)
+      }}/>:<>
     <div className={solo ? 'sl-splits solo' : 'sl-splits'}>
       {members.map((model,i)=><div key={i} aria-current={i===leg && !done}>
         {portrait(model)}<b title={names[i]}>{names[i]}</b>
@@ -250,17 +277,18 @@ export default function LegendsRelay({ week,partners,ability,guard,session,energ
       : swimming ? (split <= timeFor(leg,.5)+5 ? 'Perfekt!' : split <= timeFor(leg,.5)+35 ? 'Bra!' : 'Sikta närmare mitten.') + ' ' + name + ' · ' + relayTime(split)
       : phase==='ready' ? (solo ? 'Starta övningen. Tryck sedan när markören är mitt i det gröna fältet.' : 'Tajma starten och tre växlingar. Sikta mitt i det gröna fältet.')
       : 'Tryck när markören är mitt i det gröna fältet.'}</p>
+    </>}
     {!solo?<RaceRewards kind="relay" week={week}/>:price&&<label className="spec-price">
-      <input type="checkbox" checked={!!train} disabled={pending||playing||saving||energy<price.energy} onChange={e=>setPaid(e.target.checked)}/>
-      <span>Träna start · {strokeName(strokeForLeg(event,0))}{rate>0&&' · ★ +'+rate.toLocaleString('sv-SE')+' % i simsättet'}<small>{price.energy} energi för +{price.gainz} Gainz och +{(price.gainz*.6).toLocaleString('sv-SE')} XP · Saldo {energy}. Omarkerat är gratis.</small></span>
+      <input type="checkbox" checked={!!train} disabled={locked||energy<price.energy} onChange={e=>setPaid(e.target.checked)}/>
+      <span>Träna start · {strokeName(strokeForLeg(event,0))}{rate>0&&' · ★ +'+rate.toLocaleString('sv-SE')+' % i simsättet'}<small>{price.energy} energi för +{price.gainz} Gainz och +{(price.gainz*.6).toLocaleString('sv-SE')} XP · Saldo {energy}. Öva utan energi genom att lämna rutan tom.</small></span>
     </label>}
-    <button type="button" className="sl-race-button" onClick={act} disabled={saving||pending} aria-disabled={swimming}>
+    {!quick&&<button type="button" className="sl-race-button" onClick={act} disabled={saving||pending} aria-disabled={swimming}>
       {done ? 'Spela igen ↻' : swimming ? name + ' simmar…' : phase==='ready' ? (solo ? 'Starta övning →' : 'Starta lagkapp →') : (leg ? 'Växla till ' : 'Starta med ') + name}
-    </button>
+    </button>}
     {message&&<p role="status">{message} {retry&&<button type="button" disabled={pending} onClick={()=>complete.current()}>Försök spara igen</button>}</p>}
     <div className="sl-race-foot"><span>{solo ? 'Bäst här' : 'Mitt rekord'} · {best ? relayTime(best) : '–'}</span>
       <span>{ability?'Perfekt tajming · '+relayTime(target):'Hämtar din simfart…'}</span>
-      <label><input type="checkbox" checked={calm} disabled={playing || saving || pending} onChange={e=>changeRace(event, e.target.checked)}/>Lugnare tempo</label>
+      <label><input type="checkbox" checked={calm} disabled={locked} onChange={e=>changeRace(event, e.target.checked)}/>Lugnare tempo</label>
     </div>
     {baseline&&<details className="sl-pace">
       <summary>Så hänger 25 och 50 m ihop</summary>

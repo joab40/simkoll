@@ -15,7 +15,7 @@ const metrics = {
     icon:'M9 10V4a2 2 0 0 1 4 0v7l2-1 5 2v5l-3 5H9l-6-8a2 2 0 0 1 3-2l3 3z'},
   fifteen:{title:'15 m start', action:'Kör 15-metersjakten', hint:'Tiden från startsignalen till 15 meter i 15-metersjakten.',
     icon:'M3 19h18M4 14h7l-2 5M3 8l6-3 6 4 6 1M9 5l-1 5 5 1-3 3M18 5a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0'},
-  sprint:{title:'25 m', action:'Kör 25 m', hint:'Startträning med markören. Varje simsätt och tempo har en egen kurva.',
+  sprint:{title:'25 m', action:'Kör 25 m', hint:'3D-start och klassisk start delar tider. Varje simsätt och tempo har en egen kurva.',
     icon:'M4 21V3m0 1c6-4 9 4 16 0v10c-7 4-10-4-16 0M9 3v10m6-8v10M4 9c6-4 9 4 16 0'},
   glide:{title:'Glidlängd', action:'Kör Glidmästaren', hint:'Effektiv glidlängd i Glidmästaren. Tajmingen när du börjar simma räknas också.',
     icon:'M2 8h19m-4-4 4 4-4 4M2 16q2.5-3 5 0t5 0 5 0 5 0M2 20q2.5-3 5 0t5 0 5 0 5 0'},
