@@ -398,7 +398,7 @@ const whip=loop([
   [.85,.025,.02,-.05,-.06,0,.03],
 ])
 function breastLeg(knee,ankle,foot,m,hip,side){
-  const pull=m.pullout
+  const pull=m.legPull??m.pullout
   const recovery=pull>=0 && pull<1.6?ramp(pull,.78,1.04)*(1-ramp(pull,1.39,1.6)):0
   const blend=Math.max(recovery,m.swim)
   if(!blend)return

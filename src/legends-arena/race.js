@@ -295,6 +295,12 @@ export function motion(p,t){
   const blockStart=!i&&!backStart&&!p.exchange&&!p.legacyMotion
   const settings={...standardTechnique,...(p.technique??p.techniques?.[stroke])}
   const plan=sectionPlan(p,i,settings)
+  const drill=i===1?p.breakoutDrill:null
+  if(drill){
+    plan.kickoff=drill.kickoff
+    plan.pull=drill.pull
+    plan.origin=drill.origin
+  }
   const {from,into,out,origin}=plan
   // Accelerate the fold and rotation within the fixed wall window.
   // Both ends and the instant of contact stay exactly on the split.
@@ -400,14 +406,17 @@ export function motion(p,t){
   if(!legacy){
     const deep=i?openTurn?1.31:1.04:1.54
     const weight=ramp(since,deep-.52,deep)*(1-ramp(-until,-1.8,-1.15))
-    const rise=ramp(since,Math.max(deep,origin-1.85),origin+.26)
-    const settle=ramp(since,origin-.39,origin+.32)
+    // The approach to the surface is independent of the first arm catch.
+    const surface=drill?.rise??origin
+    const rise=ramp(since,Math.max(deep,surface-1.85),surface+.26)
+    const settle=ramp(since,surface-.39,surface+.32)
     y=mix(y,mix(-settings.depth/100,-.135,rise),weight)
     const ascent=.16*Math.sin(Math.PI*rise)
     pitch=mix(pitch,.064*settle+ascent,weight)
   }
-  const steadyClock=(since-origin)*tempo
-  const breakout=legacy?ramp(elapsed,i?1.95:2.1,i?2.75:2.98):ramp(since,origin-.095,origin+.36)
+  const steadyClock=(drill?.strokeTime??(since-origin))*tempo
+  if(drill)distance-=drill.loss
+  const breakout=legacy?ramp(elapsed,i?1.95:2.1,i?2.75:2.98):ramp(since,drill?origin:origin-.095,origin+.36)
   const swim=breakout*(1-ramp(-until,touch?-.69:-1.16,touch?-.21:-.71))
   // The chosen first side determines which arm breaks streamline first.
   const mirror=crawl && ((settings.first%2===1)!==(settings.side<0))
@@ -511,8 +520,8 @@ export function motion(p,t){
   const kickoff=!i ? 1.02 : openTurn&&!legacy ? openTurnRelease : .46
   const buildup=legacy&&i ? .45 : .35
   const dolphin=stroke==='breaststroke'?0:legacy?ramp(since,kickoff,kickoff+buildup)*(1-ramp(elapsed,i?1.93:2.15,i?2.72:2.96)):
-    ramp(since,plan.kickoff,plan.kickoff+.23)*(1-breakout)
-  const pulse=legacy?t*12+p.lane:(since-plan.kickoff)*plan.hz*2*Math.PI
+    (drill?.dolphin??ramp(since,plan.kickoff,plan.kickoff+.23))*(1-breakout)
+  const pulse=drill?.pulse??(legacy?t*12+p.lane:(since-plan.kickoff)*plan.hz*2*Math.PI)
   if(legacy)pitch+=dolphin*Math.sin(pulse)*.085
   pitch+=rad*settings.line*ramp(since,i?.91:1.04,1.48)*(1-ramp(since,origin-.47,origin))
   if(legacy&&stroke==='butterfly'){
@@ -523,7 +532,7 @@ export function motion(p,t){
   const curl=legacy?0:ramp(somersault,-.79,-.49)*(1-ramp(somersault,-.35,-.14))*settings.tuck/100
   return {fatigue,effort,settings,pivot,origin,singleKick,insweep,exchange:p.exchange,x:returning?p.pool-distance:distance,y,z:p.z,pitch,roll,set,fold,launch,flip,done,
     returning,swim,breath,flyLift,clock,steadyClock,kickClock,profile,charge,finishCycles,tempo,dolphin,pulse,
-    lateral,crawlRoll,backRoll,rollingIn,arch,curl,pullout,legacy,mirror,dir,stroke,backStart,blockStart,wall,until,since,
+    lateral,crawlRoll,backRoll,rollingIn,arch,curl,pullout,legPull:drill?.legPull,legacy,mirror,dir,stroke,backStart,blockStart,wall,until,since,
     distance,gap,openTurn,touch,index:i,previous:p.strokes[i-1]}
 }
 

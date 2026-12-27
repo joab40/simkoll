@@ -36,18 +36,20 @@ function Preview({model,mode}){
   </div>
 }
 
-export function Academy({model,center,mode,choose,limit,setLimit,tier,pending,play}){
+export function Academy({model,center,mode,choose,limit,setLimit,tier,pending,play,children,no3d}){
   const {energy}=center
   const best=center.bests?.[mode]
   const reward=Math.min(limit,energy)
   return <div className="sa">
     <div className="sa-heading"><h2>Startakademin</h2><strong>ϟ {energy} energi</strong></div>
     <div className="sa-modes" role="group" aria-label="Välj startövning">
-      {Object.entries(drills).map(([id,d],i)=>
+      {Object.entries({...drills,breakout:{title:'Uppgången 3D'}}).map(([id,d],i)=>
         <button key={id} type="button" disabled={pending} aria-pressed={id===mode} onClick={()=>choose(id)}>
           <i>0{i+1}</i><span>{d.title}</span>
         </button>)}
     </div>
+    {children||<>
+    {no3d&&mode==='fifteen'&&<p role="status">3D är inte tillgängligt just nu. Du kan träna uppgången i 15-metersjakten.</p>}
     <div className="sa-setup">
       <div className="sa-hero">
         <Preview model={model} mode={mode}/>
@@ -78,6 +80,7 @@ export function Academy({model,center,mode,choose,limit,setLimit,tier,pending,pl
       <div>{effects.map(([id,skill,exercise])=><div key={id}><b>{skill}</b> · nivå {level(center.gainz[id]||0)}<small>{exercise}</small></div>)}</div>
       <p>Glidmästaren börjar alltid med samma fart. Längst effektivt glid vinner. Om du håller kvar för länge tappar du fart och får ett kortare resultat.</p>
     </details>
+    </>}
   </div>
 }
 

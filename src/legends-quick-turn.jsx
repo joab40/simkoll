@@ -1,13 +1,9 @@
-import React,{useEffect,useRef,useState} from 'react'
+import React,{useRef,useState} from 'react'
 import { strokeName } from '../shared/legends-player.js'
 import { strokes } from '../shared/legends-special.js'
 import { exitTarget,turnAngle,turnRecord,turnRules } from '../shared/legends-turn.js'
-import { usePublished } from './legends-studio-context.js'
+import { useQuickPool, QuickAction, PracticeCost } from './legends-quick-pool.jsx'
 import { angleLabel,quickTurn,tapLabel,turnPoses } from './legends-quick-turn.js'
-import './legends-relay.css'
-import './legends-quick-start.css'
-import './legends-quick-turn.css'
-
 const active=['approach','push','angle']
 const buttons={loading:'Laddar bassängen…',idle:'Starta övning →',push:'Skjut ifrån!',angle:'Lås vinkeln',
   exit:'Glider…',done:'Ny vändning ↻',replay:'Avsluta repris',miss:'Försök igen ↻',pause:'Börja om ↻'}
@@ -18,12 +14,15 @@ export default function QuickTurn({model,initialStroke,base,tier,center,receipt,
   const [stage,setStage]=useState('loading'),[result,setResult]=useState(null)
   const rules=turnRules(base,stroke,calm)
   const {steps,flip}=rules
-  const canvas=useRef(null),guide=useRef(null),meter=useRef(null),reading=useRef(null)
+  const guide=useRef(null),meter=useRef(null),reading=useRef(null)
   const replayCue=useRef(null)
-  const scene=useRef(null),game=useRef(null),frame=useRef(0),preparing=useRef(false)
-  const technique=usePublished('technique')?.value?.[stroke]
-  const handlers=useRef(null)
-  handlers.current={model,technique,reset,finish,classic}
+  const {canvas,scene,game,preparing,handlers,animate,stop}=useQuickPool({
+    stroke,model,classic,setStage,reset,finish,
+    async load(){
+      const {turnScene}=await import('./legends-arena/turn-scene.js')
+      return (canvas,model,stroke,technique,fail)=>turnScene(canvas,model,stroke,technique,guide.current,fail)
+    },
+  })
   const done=stage==='done',replay=stage==='replay'
   const index=active.indexOf(stage),playing=index>=0
   const locked=busy||playing||stage==='exit'||replay
@@ -44,40 +43,6 @@ export default function QuickTurn({model,initialStroke,base,tier,center,receipt,
     done:result?.tip,
   }
 
-  useEffect(()=>{
-    let closed=false
-    const fail=()=>{
-      if(closed)return
-      cancelAnimationFrame(frame.current)
-      game.current=null
-      scene.current=null
-      handlers.current.classic(true)
-    }
-    import('./legends-arena/turn-scene.js').then(({turnScene})=>{
-      if(closed)return
-      const {model,technique}=handlers.current
-      scene.current=turnScene(canvas.current,model,stroke,technique,guide.current,fail)
-      if(scene.current)setStage('idle')
-    }).catch(fail)
-    const hide=()=>{if(document.hidden)game.current?.pause(performance.now())}
-    document.addEventListener('visibilitychange',hide)
-    return ()=>{
-      closed=true
-      document.removeEventListener('visibilitychange',hide)
-      cancelAnimationFrame(frame.current)
-      game.current=null
-      scene.current?.dispose()
-      scene.current=null
-    }
-  },[stroke])
-
-  function animate(){
-    cancelAnimationFrame(frame.current)
-    const tick=()=>{
-      if(game.current?.frame(performance.now()))frame.current=requestAnimationFrame(tick)
-    }
-    frame.current=requestAnimationFrame(tick)
-  }
   async function press(){
     if(preparing.current||!scene.current)return
     if(replay){game.current.pause(performance.now());return}
@@ -130,8 +95,7 @@ export default function QuickTurn({model,initialStroke,base,tier,center,receipt,
     else animate()
   }
   function clear(){
-    cancelAnimationFrame(frame.current)
-    game.current=null
+    stop()
     setResult(null)
     reset()
   }
@@ -176,13 +140,9 @@ export default function QuickTurn({model,initialStroke,base,tier,center,receipt,
           <div className="qs-steps">{labels.map((label,i)=><span key={i} data-active={!i}><i>{i+1}</i>{label}</span>)}</div>)}
         <div role="status">{done&&receipt?.record&&<b>Nytt rekord! </b>}{tips[stage]||'Tryck tre gånger i grönt. Samma knapp hela vägen.'}</div>
       </div>
-      <button className="sl-race-button" type="button" disabled={stage==='loading'}
-        aria-disabled={stage==='exit'||busy&&!replay} onContextMenu={e=>e.preventDefault()}
-        onPointerDown={e=>{if(e.isPrimary&&e.button===0)press()}}
-        onKeyDown={e=>{if(['Space','Enter'].includes(e.code)){e.preventDefault();if(!e.repeat)press()}}}
-        onClick={e=>{if(!e.detail)press()}}>
+      <QuickAction press={press} loading={stage==='loading'} waiting={stage==='exit'||busy&&!replay}>
         {busy&&!replay?(done?'Sparar…':'Förbereder…'):stage==='approach'?(flip?'Vänd!':'Sätt i händerna!'):buttons[stage]}
-      </button>
+      </QuickAction>
       {done&&receipt&&<div className="qt-reward">
         {receipt.energy>0&&<b>+{receipt.energy+receipt.bonus} Gainz · +3 XP</b>}
         {receipt.saves>0&&<span> Badmössan räddade {receipt.saves} tryck.</span>}
@@ -193,10 +153,7 @@ export default function QuickTurn({model,initialStroke,base,tier,center,receipt,
           clear();setCalm(e.target.checked);setStage('idle');scene.current?.render(poses[0],null,0)
         }}/>Lugnare tempo</label>
       </div>
-      <label className="qt-price"><input type="checkbox" disabled={locked||center.energy<5} checked={!!price}
-        onChange={e=>setPaid(e.target.checked)}/>
-        <span>Träna för 5 energi · Saldo {center.energy}<small>{price?'Ger 5 Gainz och 3 XP.':'Öva fritt utan att använda energi.'}</small></span>
-      </label>
+      <PracticeCost price={price} energy={center.energy} locked={locked} setPaid={setPaid}/>
       <details className="qs-help"><summary>Så läser du vändningen</summary>
         <p>{flip?'Tryck precis när du ska börja volten.':'Tryck när båda händerna når väggen.'} Nästa tryck tajmar frånskjutet när fötterna tar stöd.
           Tiderna visar hur tidigt eller sent du tryckte i övningen.</p>

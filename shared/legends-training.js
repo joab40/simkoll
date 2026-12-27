@@ -10,6 +10,7 @@ import { simulateTraining } from './legends-coach-plan.js'
 import { gymDay,strengthClass,strengthProgress,strengthen,gymTotal } from './legends-strength.js'
 import { defaultGym, gymRules, gymWindow, recordGym } from './legends-gym.js'
 import { turnRecord, turnRules, validTurn } from './legends-turn.js'
+import { breakoutRecord, breakoutRules, breakoutScore, validBreakout } from './legends-breakout.js'
 export { stations, stationFor, tiers, level, equipmentName } from './legends-shop.js'
 
 export const exercises = {
@@ -246,6 +247,11 @@ export function trainingAction({state,week,points,revision,shop,special,gym=defa
         (limit===0||limit===5),'Kontrollera simsätt, tempo och energi för 3D-vändningen.')
       next.round.turn={stroke:body.turn.stroke,calm:body.turn.calm}
     }
+    if(body.breakout!==undefined){
+      check(mode==='fifteen'&&strokes.includes(body.breakout?.stroke)&&typeof body.breakout.calm==='boolean'&&
+        (limit===0||limit===5),'Kontrollera simsätt, tempo och energi för uppgången.')
+      next.round.breakout={stroke:body.breakout.stroke,calm:body.breakout.calm}
+    }
     if(body.gym!==undefined||body.squat!==undefined){
       const legacy=body.squat!==undefined
       const set=legacy?body.squat:body.gym
@@ -269,6 +275,14 @@ export function trainingAction({state,week,points,revision,shop,special,gym=defa
       rules=turnRules(roundRules('turn',tier,round.extra),round.turn.stroke,round.turn.calm)
       check(validTurn(rules,ms,now-round.start),'Kontrollera vändningens tider och försök igen.')
       outcome=scoreMoves(rules,ms)
+    }else if(round.breakout){
+      // Share the transition skill, never compare rhythm points with a 15 m time.
+      const {stroke,calm}=round.breakout
+      const rhythm=breakoutRules(stroke,calm)
+      check(validBreakout(rhythm,ms,now-round.start),'Kontrollera rytmen och försök igen.')
+      rules={count:rhythm.targets.length,bonus:tiers[tier].bonus}
+      const {score,hits}=breakoutScore(rhythm,ms)
+      outcome={score,hits,saves:0}
     }else if(isDrill(mode)){
       check(validDrill(mode,ms,now-round.start,round.id),'Kontrollera tiderna och starta om övningen.')
       rules={count:drills[mode].count,bonus:tiers[tier].bonus}
@@ -314,7 +328,7 @@ export function trainingAction({state,week,points,revision,shop,special,gym=defa
     const available=Math.min(round.energy,view.energy)
     const energy=Math.round(available*attempts/rules.count)
     const bonus=Math.round(available*rules.bonus/100*hits/rules.count)
-    const reserve=view.reserve, key=round.turn?turnRecord(round.turn.stroke,tier,round.turn.calm):mode+'-'+tier
+    const reserve=view.reserve
     const used=Math.min(reserve,energy)
     next.reserve={shared:reserve-used}
     next.spent={shared:pooled(state.spent)+energy-used}
@@ -331,7 +345,9 @@ export function trainingAction({state,week,points,revision,shop,special,gym=defa
       outcome.strength={earned:credit.earned,unlocked:credit.unlocked}
     }
     if(energy+bonus)next.history=recordGainz(state,mode,energy+bonus,bonus)
-    if(!isDrill(mode)){
+    if(!isDrill(mode)||round.breakout){
+      const key=round.breakout?breakoutRecord(round.breakout.stroke,round.breakout.calm):
+        round.turn?turnRecord(round.turn.stroke,tier,round.turn.calm):mode+'-'+tier
       next.records={...view.records,[key]:Math.max(score,view.records[key]||0)}
       outcome.record=score>(view.records[key]||0)
     }

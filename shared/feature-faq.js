@@ -117,6 +117,7 @@ export const FEATURE_FAQ = [
   ] },
   { id:'swim-legends-academy', section:'games', question:'Hur tränar jag starter och glid i Startakademin?', answer:[
     'Öppna Startakademin i Simhallen eller Träningscenter. I Startjakten trycker du på Hoppa! och sedan igen när vinkelmätaren är i grönt. I Glidmästaren håller du in knappen och släpper i grönt.',
+    'I Uppgången 3D följer du fyra ringar. Tajma tre delfinkickar och första armtaget. I bröstsim tajmar du en fjärilskick, ett svaldrag, en bröstbenspark och första armtaget. Träningen ger Gainz i Övergång när du väljer energi. Du kan se om försöket i slowmotion.',
     'I 15-metersjakten trycker du på signalen, håller in vid rätt vinkel och släpper vid grönt under vattnet. Din tidigare bästa simning syns som en skugga. Du kan också använda mellanslag eller Enter.',
     'Hopprep, upphopp och knäböj bygger kraft i frånskjutet. Bålbalans och glidträning hjälper avataren att behålla farten. Startjakten ger startteknik och 15-metersjakten tränar övergången till simning.',
     'Öva fritt är förvalt. Du kan slå personbästa utan att använda energi. Välj energi före ett försök för att få Gainz. Avbrutna försök och tjuvstarter kostar ingen energi.',

@@ -1,0 +1,27 @@
+.qb .qs-stage canvas {touch-action:manipulation}
+.qb .sl-race-event b {font-size:clamp(12px,3cqw,16px);color:#89efff}
+.qb-rail {--pos:0%;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));position:relative;isolation:isolate;padding:12px 0 7px}
+.qb-rail::before,.qb-rail::after {content:"";position:absolute}
+.qb-rail::before {inset:26px 0 auto;height:5px;border-radius:4px;background:linear-gradient(to right,#53ebff var(--pos),#25486b var(--pos));z-index:-1}
+.qb-rail::after {left:var(--pos);top:6px;bottom:auto;height:44px;width:4px;border-radius:8px;transform:translateX(-50%);background:white;box-shadow:0 0 0 1px #00234b,0 0 10px 2px #c4faff}
+.qb-rail div {--accent:#69e8fc;display:grid;justify-items:center;gap:3px;font-size:clamp(11px,3.8cqw,16px);font-weight:750;color:#c6dff2}
+.qb-rail div:last-child {--accent:#ffd258;color:var(--accent)}
+.qb-rail i {display:grid;place-items:center;box-sizing:border-box;width:32px;height:32px;border-radius:50%;border:2px solid currentColor;background:#0b3255;color:var(--accent);font:inherit;margin-bottom:3px}
+.qb-rail b {min-height:1.3em;font-size:clamp(11px,3.6cqw,15px);line-height:1.2}
+.qb-rail [data-hit=true] b {color:#78ffce}
+.qb-rail [data-hit=false] b {color:#ffb792}
+.qb-rail [data-hit=true] i {background:#6cfbd0;color:#05253d;border-color:#bbffea}
+.qb-rail [data-hit=false] i {background:#73402d;color:#ffd2af}
+.qb-rail[data-cue="0"] div:nth-child(1) i,.qb-rail[data-cue="1"] div:nth-child(2) i,
+.qb-rail[data-cue="2"] div:nth-child(3) i,.qb-rail[data-cue="3"] div:nth-child(4) i {
+  background:var(--accent);border-color:white;color:#052039;box-shadow:0 0 16px var(--accent)
+}
+.qb .qs:not([data-stage=play],[data-stage=replay]) .qb-rail::after {display:none}
+.qb .qs-console [role=status] {min-height:3.75em}
+.qb-reward {margin-top:16px;color:#7affdd;font-size:14px}
+@container (max-width:380px){
+  .qb .qs-console {padding:0 4px}
+  .qb .qs-caption b {font-size:11px}
+  .qb .qs-caption span {font-size:10px}
+  .qb-rail div {letter-spacing:-.03em}
+}
