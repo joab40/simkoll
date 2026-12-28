@@ -244,7 +244,9 @@ function CoachView({ digestTarget, onDigestOpened, accountRole = 'coach', respon
   const orderedOverviewItems = orderedOverviewKeys.map((key) => overviewItems.find((item) => item.key === key)).filter((item) => item && item.key !== 'community')
   const navItem = (key) => COACH_NAV_ITEMS.find((item) => item.key === key)
   const showTalks = coachVisible('talks') || Boolean(talkNavigation?.profileId) && navigationSettings.coach?.talks !== false
-  const currentViewAllowed = view === 'talks' ? showTalks : coachVisible(view)
+  // The collection switch controls invitations. Superadmins can still read the archive.
+  const canManageEvaluation = accountRole === 'superadmin'
+  const currentViewAllowed = view === 'evaluation' ? canManageEvaluation : view === 'talks' ? showTalks : coachVisible(view)
   useEffect(() => {
     if (COACH_NAV_ITEMS.some((item) => item.key === view) && !currentViewAllowed) setView('today')
   }, [view, currentViewAllowed])
@@ -389,7 +391,7 @@ function CoachView({ digestTarget, onDigestOpened, accountRole = 'coach', respon
         unassignedCount={profiles.filter(profile => !profile.trainingGroup).length} onGroupsChange={changeGroups}
         onSaveGroups={coachProfile ? saveGroups : null} messagesVisible={coachVisible('community')} messageCount={coachMessageCount} messageGroups={coachMessageGroups} messagesActive={view === 'community'} onPrepareMessages={prepareMessages} onMessages={openMessagesFromHeader}>
         <details className="coach-header-menu"><summary aria-label="Öppna tränarmenyn"><span className="coach-menu-compact">Meny {accountRole === 'superadmin' && <FeedbackBadge state={feedbackCount} />} <span aria-hidden="true">☰</span></span><span className="coach-badge">{coachRoleLabel(accountRole)} {accountRole === 'superadmin' && <FeedbackBadge state={feedbackCount} />}⌄</span></summary><div>{canSwitchToOwnSwimmerView(accountRole) && <button type="button" className="coach-preview-menu-item" onClick={onSwitchToSwimmer}>🏊 Byt till min simmarvy</button>}{COACH_MENU_SECTIONS.map(([section, keys]) => { const links = keys.map(renderCoachMenuLink).filter(Boolean); return links.length ? <React.Fragment key={section}><strong>{section}</strong>{links}</React.Fragment> : null })}{accountRole === 'superadmin' && <button type="button" onClick={() => openViewFromMenu('logs')}>Loggar</button>}{accountRole !== 'coach' && <button type="button" onClick={() => openViewFromMenu('settings')}>Inställningar</button>}
-          {accountRole === 'superadmin' && <button type="button" onClick={() => openViewFromMenu('evaluation')}>{moduleActive(modules?.evaluation) ? 'Utvärdering av Simkoll' : 'Utvärdering · rapportarkiv'}</button>}
+          {canManageEvaluation && <button type="button" onClick={() => openViewFromMenu('evaluation')}>{moduleActive(modules?.evaluation) ? 'Utvärdering av Simkoll' : 'Utvärdering · rapportarkiv'}</button>}
           {coachProfile && <button type="button" onClick={() => openViewFromMenu('coach-profile')}>Mitt tränarkonto</button>}
           {['head_coach','superadmin'].includes(accountRole) && <button type="button" onClick={() => openViewFromMenu('coach-accounts')}>Tränarkonton</button>}<button type="button" onClick={onLogout}>Logga ut</button></div></details>
       </CoachHeader>
@@ -444,7 +446,7 @@ function CoachView({ digestTarget, onDigestOpened, accountRole = 'coach', respon
         ) : view === 'coach-accounts' && ['head_coach','superadmin'].includes(accountRole) ? (
           <><CoachAccountManagement groups={availableGroups} code={code} currentAccountId={coachProfile?.id} superadmin={accountRole === 'superadmin'} />
             {accountRole === 'superadmin' && <PermissionOverview />}</>
-        ) : view === 'evaluation' && accountRole === 'superadmin' ? (
+        ) : view === 'evaluation' && canManageEvaluation ? (
           <EvaluationAdmin key={code+JSON.stringify(modules?.evaluation)} code={code} setting={modules?.evaluation}/>
         ) : view === 'logs' ? (
           <AuditLogs code={code} />

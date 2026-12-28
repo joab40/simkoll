@@ -174,10 +174,10 @@ export default function EvaluationAdmin({code,setting}) {
     {preview && <EvaluationDialog preview invitation={{role:preview}} onDismiss={()=>test(null)}/>}
     {demo ? <EvaluationReport key="example" report={sampleReport} round={sampleRound} demo/> : <>
       {!state && busy && <p role="status">Kontrollerar enkätens status…</p>}
-      {state && !state.moduleReady && <p className="ev-warning">Installera SQL 211 för att kunna bjuda in deltagare. Förhandsvisningen fungerar redan nu.</p>}
+      {state && !state.moduleReady && <p className="ev-warning">Installera SQL 211 och därefter SQL 212 för att kunna bjuda in deltagare. Förhandsvisningen fungerar redan nu.</p>}
       {!enabled && <section className="ev-panel">
         <h3>Modulen är avstängd</h3>
-        <p>Välj träningsgrupper eller hela klubben under <b>Inställningar → Moduler → Utvärdering av Simkoll</b>. Du väljer mottagare här efteråt. Sparade rapporter finns kvar.</p>
+        <p>Du kan läsa sparade rapporter här. För att göra ett utskick, välj grupper under <b>Inställningar → Moduler → Utvärdering av Simkoll</b>. Du väljer mottagare här efteråt. Aktiveringen skickar ingenting.</p>
       </section>}
       {!launch && !!tests.length && <section className="ev-panel">
         <span className="ev-label">Testutskick · Inga svar sparas</span>
@@ -204,6 +204,10 @@ export default function EvaluationAdmin({code,setting}) {
       </section>}
       {canSend && launch && <Delivery state={state} code={code} error={error} source={launch==='copy'?round:null}
         testing={launch==='test'} save={save} cancel={()=>prepare(false)} busy={busy}/>}
+      {!launch && state?.rounds?.length === 0 && !state.installationRequired && <section className="ev-panel">
+        <h3>Inga sparade rapporter ännu</h3>
+        <p>Den första rapporten visas här när en enkätomgång har stängts. Testutskick sparar inga svar och skapar ingen rapport.</p>
+      </section>}
       {!launch && !!rounds.length && <div className="ev-line ev-selector">
         <label>Omgångar och rapporter <select value={selected} disabled={busy} onChange={e=>{announce('');setError('');select(e.target.value)}}>
           {rounds.map((r,i)=><option value={r.id} key={r.id}>#{r.seq??rounds.length-i} · {r.title?r.title+' · ':''}{period(r)} · {r.closed?'Stängd':'Öppen'}</option>)}

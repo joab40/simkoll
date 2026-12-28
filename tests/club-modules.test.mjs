@@ -107,6 +107,36 @@ test('only an active superadmin can change module scope and saved module choices
     ['flight-record', 'talks', 'games', 'trends', 'competition', 'jump', 'meeting', 'followup', 'evaluation'].map(module => [module, actor]))
 })
 
+test('evaluation activation distinguishes blocked test cleanup, an open round and other save errors', async t => {
+  const enable = moduleBody('evaluation', 'groups', ['junior', 'ungdom_svart'])
+  let failure
+  t.mock.method(globalThis, 'fetch', async (input, options) => {
+    const url = new URL(input)
+    if (url.pathname.endsWith('/coach_accounts')) return Response.json([{ id: actor }])
+    if (url.pathname.endsWith('/training_groups')) return Response.json(enable.setting.groupIds.map(id => ({id})))
+    assert.equal(url.pathname, '/rest/v1/app_settings')
+    assert.equal(url.searchParams.get('on_conflict'), 'setting_key')
+    const { setting_key, setting_value } = JSON.parse(options.body)
+    assert.equal(setting_key, 'module_evaluation')
+    assert.deepEqual(setting_value, enable.setting)
+    return Response.json(failure, {status:400})
+  })
+  const code = token('superadmin')
+  failure = {code:'21000',message:'DELETE requires a WHERE clause'}
+  const blocked = await call(code,enable)
+  assert.equal(blocked.code,503)
+  assert.match(blocked.data.error,/SQL 212/)
+  failure = {code:'P0001',message:'close evaluation first'}
+  const active = await call(code,enable)
+  assert.equal(active.code,409)
+  assert.match(active.data.error,/Stäng först/)
+  failure = {code:'42501',message:'confidential database details'}
+  const other = await call(code,enable)
+  assert.equal(other.code,502)
+  assert.match(other.data.error,/42501/)
+  assert.doesNotMatch(other.data.error,/confidential|SQL 212/)
+})
+
 const junior = '22222222-2222-4222-8222-222222222222'
 const youth = '33333333-3333-4333-8333-333333333333'
 const competitionId = '44444444-4444-4444-8444-444444444444'

@@ -92,8 +92,17 @@ export async function saveClubModule(request, actor) {
     headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
     body: JSON.stringify({ setting_key: settingKeys[module], setting_value: config, updated_at: new Date().toISOString() }),
   })
-  if (!saved.ok && module === 'evaluation' && (await saved.json().catch(() => ({}))).code === 'P0001') {
-    throw fail(409, 'Stäng först den pågående enkäten under Utvärdering av Simkoll. Rapporten sparas i arkivet.')
+  if (!saved.ok && module === 'evaluation') {
+    const error = await saved.json().catch(() => null)
+    if (error?.code === 'P0001') {
+      throw fail(409, 'Stäng först den pågående enkäten under Utvärdering av Simkoll. Rapporten sparas i arkivet.')
+    }
+    if (/DELETE requires a WHERE clause/i.test(error?.message || '')) {
+      throw fail(503, 'Databasen stoppade rensningen av testkort. Kör SQL 212 och spara aktiveringen igen.')
+    }
+    // Surface only a short error code to the superadmin, never database details.
+    const code = typeof error?.code === 'string' && /^(?:[0-9A-Z]{5}|PGRST\d{3})$/.test(error.code) ? error.code : saved.status
+    throw fail(502, 'Kunde inte spara aktiveringen för Utvärdering av Simkoll (felkod ' + code + ').')
   }
   if (!saved.ok) throw fail(502, 'Modulinställningen kunde inte sparas. Försök igen.')
   await writeAuditLog(request, { eventType: 'club_module_settings', role: 'coach', details: { module, ...config, coachAccountId: actor.sub } })

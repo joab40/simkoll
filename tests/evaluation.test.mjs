@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {readFile} from 'node:fs/promises'
 import { evaluationForms, evaluationTemplate, evaluationQuestions, evaluationAnswers, evaluationPages, evaluationMetric, areaMean, areas, applies } from '../shared/evaluation.js'
 import { submitEvaluation } from '../src/evaluation-request.js'
 import { sampleReport, sampleRound } from '../src/evaluation-example.js'
@@ -80,6 +81,14 @@ test('anonymous submissions omit credentials, only signed comments use the authe
   assert.equal(signed.headers['x-simkoll-code'],swimmer)
   assert.equal(JSON.parse(signed.body).signComments,true)
 })
+test('the superadmin archive and menu share an access check independent of the collection switch',async()=>{
+  const coach=await readFile(new URL('../src/coach-view.jsx',import.meta.url),'utf8')
+  assert.match(coach,/const canManageEvaluation = accountRole === 'superadmin'\s*\n/)
+  assert.match(coach,/const currentViewAllowed = view === 'evaluation' \? canManageEvaluation :/)
+  assert.match(coach,/canManageEvaluation && <button [^\n]*Utvärdering · rapportarkiv/)
+  assert.match(coach,/moduleActive\(modules\?\.evaluation\) && <EvaluationInvite/)
+})
+
 test('community endpoint accepts tickets and verified administrators, never trusts identity or admin rights in the request',async()=>{
   const calls=[]
   globalThis.fetch=async(raw,options)=>{
@@ -90,6 +99,7 @@ test('community endpoint accepts tickets and verified administrators, never trus
     return json({submitted:true})
   }
   for(const code of [swimmer,token('coach'),token('head_coach'),process.env.SIMKOLL_COACH_CODE,'']) {
+    assert.equal((await request(code,{evaluation:'manage'})).code,403)
     assert.equal((await request(code,{evaluation:'report',id})).code,403)
     assert.equal((await request(code,{}, {action:'evaluation-open',version:1,confirm:true,id:null})).code,400)
   }

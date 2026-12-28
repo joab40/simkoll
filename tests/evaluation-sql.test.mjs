@@ -257,7 +257,9 @@ test('Simkoll evaluation with separate tickets, usage and counters',{skip:!proce
       await run('close',paper)
     })
     const updateApp=await readFile(new URL('../supabase/migrations/211_evaluation_module_and_session_reminders.sql',import.meta.url),'utf8')
-    await db.exec(`create table app_settings(setting_key text primary key,setting_value jsonb);
+    const fixScope=await readFile(new URL('../supabase/migrations/212_evaluation_scope_change.sql',import.meta.url),'utf8')
+    await db.exec(await readFile(new URL('../supabase/migrations/034_development_talk_global.sql',import.meta.url),'utf8'))
+    await db.exec(`grant select,insert,update on public.app_settings to service_role;
       create table training_reminder_deliveries(profile_id uuid,reminder_date date,reminder_kind text,primary key(profile_id,reminder_date));
       create table point_events(profile_id uuid,event_type text,source_key text);
       alter table responses add column id uuid default gen_random_uuid(), add column session_slot text,
@@ -270,8 +272,37 @@ test('Simkoll evaluation with separate tickets, usage and counters',{skip:!proce
     const app=async (action,{who=admin,ver=2,id=null,data={},session=null,sign=false,owner=null}={})=>
       (await query('select public.simkoll_evaluation_app($1,$2,$3,$4,$5,$6,$7,$8) as result',
         [action,session,session?null:who,ver,id,JSON.stringify(data),sign,owner]))[0].result
-    const scope=(value)=>query("update app_settings set setting_value=$1 where setting_key='module_evaluation'",[value])
+    // Mirror saveClubModule's PostgREST merge, without direct access to the private evaluation tables.
+    async function scope(value) {
+      await db.exec('set role service_role')
+      try {
+        await query(`insert into public.app_settings(setting_key,setting_value,updated_at)
+          values ('module_evaluation',$1,now()) on conflict (setting_key) do update
+          set setting_key=excluded.setting_key,setting_value=excluded.setting_value,updated_at=excluded.updated_at`,[value])
+      } finally { await db.exec('reset role') }
+    }
     const card=async index=>(await app('invitation',{session:swimmers[index]})).invitation
+    await t.test('212 keeps the closed archive accessible and invalidates only live tests on a real scope change',async()=>{
+      const archive=await app('manage')
+      await db.exec(fixScope)
+      const groups={scope:'groups',groupIds:['one','two']}
+      await scope(groups)
+      assert.deepEqual((await app('manage')).rounds,archive.rounds)
+      assert.equal(await card(0),undefined)
+      await app('send-test',{data:{...trial,ids:[swimmers[0],swimmers[3]]}})
+      await db.exec(fixScope)
+      assert.equal((await card(0)).test,true)
+      await query(`update public.evaluation_tests set until_date=(now() at time zone 'Europe/Stockholm')::date
+        - case when profile_id=$1 then 1 else 0 end where profile_id in ($1,$2)`,[swimmers[3],swimmers[0]])
+      await scope(groups)
+      assert.equal((await card(0)).test,true)
+      await scope({scope:'off',groupIds:[]})
+      assert.deepEqual(await query('select profile_id from public.evaluation_tests'),[{profile_id:swimmers[3]}])
+      const after=await app('manage')
+      assert.deepEqual(after.rounds,archive.rounds)
+      assert.deepEqual(after.tests,[])
+      assert.deepEqual(await query('select profile_id from public.evaluation_tests'),[])
+    })
     await t.test('211 defaults off, scoped test for 1–3 real swimmers, removal and no live collection', async()=>{
       const archive=await app('manage')
       assert.equal(archive.moduleReady,true)

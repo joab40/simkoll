@@ -7,7 +7,9 @@ Styrelsen behöver kunna väga simmarnas upplevda nytta, tränarnas arbetsinsats
 - Utan [SQL 208](../supabase/migrations/208_simkoll_evaluation.sql) är insamlingen stängd. Migreringen installerar tabeller och en funktion och öppnar ingen enkät. Den kan köras igen utan att nollställa en befintlig insamling.
 - Lägg sedan till [SQL 209](../supabase/migrations/209_simkoll_evaluation_invitations.sql) för testutskick, valda mottagare, egna formuleringar och radering. Installationen skickar inga inbjudningar. Om en omgång redan pågår ligger den kvar.
 - Kör [SQL 211](../supabase/migrations/211_evaluation_module_and_session_reminders.sql) efter SQL 210. **Inställningar → Moduler → Utvärdering av Simkoll** är avstängd från början. Välj tillåtna simgrupper eller hela klubben. Enkäten förblir stängd tills du bekräftar ett skarpt utskick. Tränare väljs separat. Stäng en pågående insamling innan du ändrar modulens urval. En ändring tar bort testkort och behåller rapportarkivet.
-- I tränarmenyn väljer en superadmin **Utvärdering av Simkoll**. Prova formulären med 2–3 ungdomar och en tränare via förhandsvisningen. Kontrollera hur de tolkar frågorna och hur lång tid de behöver. Inget skickas när de testar. Exempelrapporten är helt fiktiv.
+- Kör [SQL 212](../supabase/migrations/212_evaluation_scope_change.sql) efter 211. När du ändrar modulens urval rensas bara aktiva testkort. Själva installationen ändrar inga inställningar, utskick eller rapporter.
+- I tränarmenyn väljer en superadmin **Utvärdering av Simkoll**. När modulen är avstängd heter samma val **Utvärdering · rapportarkiv**. Arkivet visar rapporter från stängda enkätomgångar. Testutskick skapar ingen rapport.
+- Prova formulären med 2–3 ungdomar och en tränare via förhandsvisningen. Kontrollera hur de tolkar frågorna och hur lång tid de behöver. Inget skickas när de testar. Exempelrapporten är helt fiktiv.
 - Stäm av testperiod, deltagarantal, riktmärken och vem som ansvarar för kommentarer innan ni öppnar. Beskriv hur ni avser att använda och radera fritext. Bestäm en separat kontaktväg för den som behöver personlig hjälp.
 
 ## Testa i simmarvyn
