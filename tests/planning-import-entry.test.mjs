@@ -31,6 +31,16 @@ test('import form sends top-menu groups and explicit ISO weeks before analysis, 
   assert.match(form, /week.groups.map\(group => \(draft.groupLabels \|\| groupLabels\)\[group\] \|\| group\)/)
   assert.match(form, /<table><caption>Planering att granska/)
 })
+test('import shows the active step at the action, with a quiet elapsed timer and optional motion', () => {
+  const css = readFileSync(new URL('../src/planning-import.css', import.meta.url), 'utf8')
+  const options = form.slice(form.indexOf('className="planning-import-file-options"'), form.indexOf('className="planning-import-draft-heading"'))
+  assert.match(options, /feedback\('analyze'\)[\s\S]*busy\?\.stage !== 'analyze'[\s\S]*Hämta valda veckor/)
+  for (const step of ['source', 'analyze', 'preview', 'save']) assert.ok(form.includes(`feedback('${step}')`))
+  assert.match(form, /role="status"[\s\S]*<\/div>\s*<span[^>]+role="timer"/)
+  assert.match(form, /clearInterval\(timer\)/)
+  assert.match(form, /finally \{ setBusy\(null\) \}/)
+  assert.match(css, /@media \(prefers-reduced-motion: no-preference\)[\s\S]*animation: planning-import-scan/)
+})
 test('real planning view exposes reversible calendar visibility and import matches per group', () => {
   assert.match(planning, /<HiddenCalendarActivities code=\{code\}/)
   assert.match(planning, /<CalendarVisibilityButton code=\{code\} activities=\{plan.calendarItems/)

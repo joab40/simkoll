@@ -61,8 +61,29 @@
 .planning-import-row-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .8rem; padding: .5rem 0 1rem; }
 .planning-import-wide { grid-column: 1 / -1; }
 .planning-import-confirm, .planning-import-success { border-radius: 16px; padding: 1.2rem; margin-top: 1rem; background: #e3f1eb; }
-.planning-import-status { display: flex; align-items: center; gap: .8rem; padding: .9rem; background: #e0efec; border-radius: 12px; }
-.planning-import-spinner { width: 1.1rem; height: 1.1rem; flex-shrink: 0; border: 2px solid #a1ccc4; border-top-color: #137477; border-radius: 50%; animation: planning-import-spin 1s linear infinite; }
+.planning-import-sources > .form-error { flex-basis: 100%; margin: 0; }
+.planning-import-status {
+  position: relative; overflow: hidden; box-sizing: border-box;
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .85rem;
+  width: 100%; max-width: 37rem; margin: .75rem 0; padding: .9rem 1rem 1.1rem;
+  color: #103c40; background: linear-gradient(110deg, #def4ec, #f8fdfb);
+  border: 1px solid #a6d7ce; border-radius: 14px; scroll-margin-block: 1rem;
+}
+.planning-import-sources .planning-import-status { margin: 0; }
+.planning-import-sheet { width: 2.45rem; color: #126d71; }
+.planning-import-scan { stroke: #0cad90; }
+.planning-import-status strong, .planning-import-status small { display: block; overflow-wrap: anywhere; }
+.planning-import-status small { margin-top: .15rem; color: #426568; }
+.planning-import-clock {
+  padding: .3rem .6rem; border-radius: .6rem; background: #fff; border: 1px solid #c5e1dc;
+  font-variant-numeric: tabular-nums; font-size: .92rem; font-weight: 700; color: #10686a;
+}
+.planning-import-status::before, .planning-import-status::after {
+  content: ''; position: absolute; inset: auto 0 0; height: 4px; background: #cce9e2;
+}
+.planning-import-status::after {
+  width: 36%; border-radius: 4px; background: linear-gradient(90deg, #15968d, #0d7379, #67cdb2);
+}
 .planning-import-warnings { color: #815a25; }
 .planning-import-calendar-warning { margin: 1rem 0; padding: 1rem; border: 1px solid #e4cb93; border-radius: 14px; background: #fff8e8; color: #78541d; }
 .planning-import-calendar-warning > strong { display: block; margin-bottom: .4rem; }
@@ -73,13 +94,22 @@
 .planning-import-calendar-warning button small { margin-top: .25rem; font-size: .82rem; font-weight: 450; }
 .planning-import-row.needs-calendar > summary { background: #fff8e8; border-radius: 8px; padding-left: .6rem; }
 .planning-import select[aria-invalid=true] { border-color: #a97629; background-color: #fffaf0; }
-.planning-import-review-status { margin-top: .75rem; color: #126d71; }
-.planning-import-confirm { scroll-margin-top: 1rem; }
+.planning-import-confirm, .planning-import-draft-heading > div { scroll-margin-top: 1rem; }
 .planning-import-drive { margin: 1rem 0; max-height: 24rem; overflow: auto; }
 .planning-import-drive > div { display: flex; justify-content: space-between; align-items: center; }
-@keyframes planning-import-spin { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .planning-import-spinner { animation: none; } }
+@keyframes planning-import-scan { from { transform: translateY(-2px); } to { transform: translateY(12px); } }
+@keyframes planning-import-slide { to { transform: translateX(178%); } }
+@media (prefers-reduced-motion: no-preference) {
+  .planning-import-scan { animation: planning-import-scan 1.3s ease-in-out infinite alternate; }
+  .planning-import-status::after { animation: planning-import-slide 1.8s ease-in-out infinite alternate; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .planning-import-status::after { width: 100%; }
+}
 @media (max-width: 650px) {
+  .planning-import-status { gap: .55rem; padding: .8rem .7rem 1rem; }
+  .planning-import-sheet { width: 2rem; }
+  .planning-import-clock { padding: .25rem .4rem; font-size: .84rem; }
   .planning-import-scroll-hint { display: block; margin-top: .8rem; color: #617b80; }
   .planning-import-link { align-items: stretch; flex-direction: column; }
   .planning-import-sources > *, .planning-import-confirm .primary-button { width: 100%; justify-content: center; }

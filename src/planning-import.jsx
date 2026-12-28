@@ -9,8 +9,41 @@ const label = date => new Date(`${date}T12:00:00Z`).toLocaleDateString('sv-SE', 
 const unresolvedRow = row => Object.values(row.calendarByGroup || {}).includes('unresolved')
 const linkedRow = row => Object.values(row.calendarByGroup || {}).some(key => !['none', 'unresolved'].includes(key))
 
+function ImportProgress({ title, detail }) {
+  const panel = useRef(null)
+  const [seconds, setSeconds] = useState(0)
+  useEffect(() => {
+    panel.current?.scrollIntoView({ block: 'nearest' })
+    const start = performance.now()
+    const timer = setInterval(() => setSeconds(Math.round((performance.now() - start) / 1000)), 1000)
+    return () => clearInterval(timer)
+  }, [])
+  return <div ref={panel} className="planning-import-status">
+    <svg className="planning-import-sheet" viewBox="0 0 40 40" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="6" y="6" width="28" height="29" rx="5" fill="white" />
+      <path d="M6 14h28M13 3v6m14-6v6" />
+      <path d="M12 20h3m5 0h8M12 25h3m5 0h8M12 30h3m5 0h8" opacity=".45" />
+      <path className="planning-import-scan" d="M3 19h34" strokeWidth="3" />
+    </svg>
+    <div role="status"><strong>{title}</strong>{detail && <small>{detail}</small>}</div>
+    <span className="planning-import-clock" role="timer" aria-label="Förfluten tid">
+      {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}
+    </span>
+  </div>
+}
+
+function readWorkbook(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve({ fileName: file.name, fileData: reader.result })
+    reader.onerror = reader.onabort = () => reject(new Error('Filen kunde inte läsas.'))
+    reader.readAsDataURL(file)
+  })
+}
+
 export default function PlanningImport({ code, selectedGroups = [], availableGroups = Object.entries(PLANNING_GROUPS), initialMonday, onClose, onSaved }) {
   const groupLabels = Object.fromEntries(availableGroups)
+  const groupNames = selectedGroups.map(group => groupLabels[group] || group).join(' och ')
   const todayMonday = planningMonday(new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm' }))
   const viewMonday = initialMonday || todayMonday, initialWeek = isoWeek(viewMonday)
   const [source, setSource] = useState(null), [inspection, setInspection] = useState(null), [sheets, setSheets] = useState([])
@@ -19,10 +52,13 @@ export default function PlanningImport({ code, selectedGroups = [], availableGro
   const [drive, setDrive] = useState(null), [link, setLink] = useState('')
   const [draft, setDraft] = useState(null), [weeks, setWeeks] = useState([]), [preview, setPreview] = useState(null)
   const [confirmReplace, setConfirmReplace] = useState(false), [reviewed, setReviewed] = useState(false)
-  const [busy, setBusy] = useState(''), [error, setError] = useState(''), [success, setSuccess] = useState(null)
+  const [busy, setBusy] = useState(null), [error, setError] = useState(null), [success, setSuccess] = useState(null)
   const [importId] = useState(() => crypto.randomUUID())
-  const containerRef = useRef(null), previewRef = useRef(null)
+  const containerRef = useRef(null), draftRef = useRef(null), previewRef = useRef(null)
   const [calendarReviewAttempted, setCalendarReviewAttempted] = useState(false)
+  useEffect(() => {
+    if (draft) { draftRef.current?.focus({ preventScroll: true }); draftRef.current?.scrollIntoView({ block: 'nearest' }) }
+  }, [draft])
   useEffect(() => {
     if (preview) { previewRef.current?.focus({ preventScroll: true }); previewRef.current?.scrollIntoView({ block: 'start' }) }
   }, [preview])
@@ -31,25 +67,35 @@ export default function PlanningImport({ code, selectedGroups = [], availableGro
   const selectWeek = (preset, monday) => {
     setWeekPreset(preset)
     if (monday) { const week = isoWeek(monday); setYear(week.year); setWeekNumber(week.week); setWeekCount(1) }
-    setAnalysisFailed(false); setError('')
+    setAnalysisFailed(false); setError(null)
   }
   const post = (action, payload = {}) => apiRequest('/api/workouts', code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, ...payload }) })
-  const run = async (message, task) => { setError(''); setBusy(message); try { await task() } catch (error) { setError(error.message || 'Det gick inte att fortsätta. Inget har sparats.') } finally { setBusy('') } }
-  const inspect = payload => run('Läser filens flikar…', async () => {
+  const run = async (stage, title, task, detail) => {
+    setError(null)
+    setBusy({ stage, title, detail })
+    try { await task() }
+    catch (error) { setError({ stage, message: error.message || 'Det gick inte att fortsätta. Inget har sparats.' }) }
+    finally { setBusy(null) }
+  }
+  const feedback = stage => busy?.stage === stage
+    ? <ImportProgress title={busy.title} detail={busy.detail} />
+    : error?.stage === stage && <p className="form-error" role="alert">{error.message}</p>
+  const inspect = input => run('source', 'Läser filens flikar…', async () => {
+    const payload = input instanceof File ? await readWorkbook(input) : input
     const data = await post('planning-import-inspect', payload)
     setSource(payload); setInspection(data); setSheets(data.sheets.filter(sheet => sheet.suggested).slice(0, 5).map(sheet => sheet.name)); setDraft(null); setPreview(null); setDrive(null); setAnalysisFailed(false)
   })
   const readLocal = event => {
     const file = event.target.files?.[0]; event.target.value = ''
     if (!file) return
-    if (!/\.(xlsx|xls)$/i.test(file.name) || file.size > 3 * 1024 * 1024) { setError('Välj en XLS/XLSX-fil under 3 MB.'); return }
-    const reader = new FileReader()
-    reader.onload = () => inspect({ fileName: file.name, fileData: reader.result })
-    reader.onerror = () => setError('Filen kunde inte läsas.')
-    reader.readAsDataURL(file)
+    if (!/\.(xlsx|xls)$/i.test(file.name) || file.size > 3 * 1024 * 1024) { setError({ stage: 'source', message: 'Välj en XLS/XLSX-fil under 3 MB.' }); return }
+    return inspect(file)
   }
-  const browse = (folderId = '') => run('Öppnar Google Drive…', async () => setDrive(await apiRequest(`/api/workouts?drive=true&purpose=planning${folderId ? `&folderId=${encodeURIComponent(folderId)}` : ''}`, code)))
-  const analyze = (withAi = useAi) => run(withAi ? `GPT-6.1 läser ${requestedMondays.length} valda veckor för ${selectedGroups.map(group => groupLabels[group] || group).join(' och ')}… Det kan ta några minuter.` : 'Läser valda veckor och grupper direkt från Excel…', async () => {
+  const browse = (folderId = '') => run('source', 'Öppnar Google Drive…', async () => setDrive(await apiRequest(`/api/workouts?drive=true&purpose=planning${folderId ? `&folderId=${encodeURIComponent(folderId)}` : ''}`, code)))
+  const selectionLabel = requestedMondays.length === 1 ? `vecka ${isoWeek(requestedMondays[0]).week}` : `${requestedMondays.length} veckor`
+  const analysisDisabled = !sheets.length || sheets.length > 5 || !selectedGroups.length || Boolean(selectionError)
+  const analyze = (withAi = useAi) => run('analyze', `${withAi ? 'Analyserar' : 'Läser in'} ${selectionLabel}…`, async () => {
+    setUseAi(withAi)
     setAnalysisFailed(false)
     let data
     try { data = await post('planning-import-analyze', { ...source, sheets, groups: selectedGroups, mondays: requestedMondays, useAi: withAi }) }
@@ -58,7 +104,7 @@ export default function PlanningImport({ code, selectedGroups = [], availableGro
     setWeeks(data.weeks.map(week => {
       return { ...week, selected: !week.dateConflict, mode: 'add', sessions: week.sessions.map(row => ({ ...row, calendarByGroup: defaultPlanningCalendars(row, week.groups, data.calendarChoices), separate: false })) }
     }))
-  })
+  }, `${groupNames} · ${withAi ? 'AI-analysen kan ta några minuter.' : 'Läser direkt från Excel.'}`)
   const change = (index, patch) => {
     setPreview(null); setReviewed(false); setConfirmReplace(false)
     setWeeks(current => current.map((week, wi) => wi === index ? { ...week, ...patch } : week))
@@ -81,23 +127,22 @@ export default function PlanningImport({ code, selectedGroups = [], availableGro
   const inspectChanges = () => {
     if (pendingRows.length) { setCalendarReviewAttempted(true); showCalendarChoice(pendingRows[0]); return }
     setCalendarReviewAttempted(false)
-    return run('Kontrollerar kalender och befintlig planering…', async () => { setPreview(await post('planning-import-preview', { weeks: chosen, importId })); setReviewed(false); setConfirmReplace(false) })
+    return run('preview', 'Kontrollerar kalender och befintlig planering…', async () => { setPreview(await post('planning-import-preview', { weeks: chosen, importId })); setReviewed(false); setConfirmReplace(false) })
   }
-  const save = () => run('Sparar veckoplaneringen…', async () => {
+  const save = () => run('save', 'Sparar veckoplaneringen…', async () => {
     const result = await post('planning-import-apply', { weeks: chosen, importId, previewToken: preview.previewToken, confirmReplace })
     setSuccess(result.summary); onSaved?.(chosen.map(week => week.monday).sort()[0])
   })
-  return <section ref={containerRef} className="planning-import" aria-labelledby="planning-import-title" aria-busy={Boolean(busy)}>
+  return <section ref={containerRef} className="planning-import" aria-labelledby="planning-import-title">
     <header><div><p className="eyebrow">Excel → veckoplanering</p><h2 id="planning-import-title">Importera veckoplanering</h2><p>Välj fil, granska veckor och koppla till träningstider. Inget sparas innan du godkänner.</p></div><button type="button" className="text-button" onClick={onClose} disabled={Boolean(busy)}>Stäng</button></header>
-    {busy && <p className="planning-import-status" role="status"><span className="planning-import-spinner" aria-hidden="true" />{busy}</p>}
-    {error && !draft && <p className="form-error" role="alert">{error}</p>}
     {success ? <div className="planning-import-success" role="status"><h3>✓ Veckoplaneringen är sparad</h3><p>{success.weeks} veckoblock · {success.added} nya rader · {success.replaced} ersatta grundplansrader.</p><p>Publicerade pass och simmarnas registreringar har inte ändrats.</p><button className="primary-button" onClick={onClose}>Visa planeringen</button></div> : <fieldset disabled={Boolean(busy)} className="planning-import-body">
       {!draft && <><div className="planning-import-sources"><label className="secondary-button planning-import-file">📄 Välj Excel-fil<input type="file" accept=".xls,.xlsx" onChange={readLocal} /></label><button className="secondary-button" onClick={() => browse()}>📁 Välj från delad Drive-mapp</button></div>
-        <form className="planning-import-link" onSubmit={event => { event.preventDefault(); try { inspect({ driveId: planningDriveId(link) }) } catch (error) { setError(error.message) } }}><label>Google Kalkylark- eller Drive-länk<input type="url" value={link} onChange={event => setLink(event.target.value)} placeholder="https://docs.google.com/spreadsheets/d/…" /></label><button className="secondary-button" disabled={!link}>Läs länk</button></form>
+        <form className="planning-import-link" onSubmit={event => { event.preventDefault(); try { inspect({ driveId: planningDriveId(link) }) } catch (error) { setError({ stage: 'source', message: error.message }) } }}><label>Google Kalkylark- eller Drive-länk<input type="url" value={link} onChange={event => setLink(event.target.value)} placeholder="https://docs.google.com/spreadsheets/d/…" /></label><button className="secondary-button" disabled={!link}>Läs länk</button></form>
+        {feedback('source')}
         {drive && <div className="planning-import-drive"><div><strong>Delad Drive-mapp för veckoplanering</strong><button className="text-button" onClick={() => browse()}>Till huvudmappen</button></div>{drive.items.map(item => <button className="drive-item" key={item.id} disabled={!item.folder && !Object.hasOwn(SWIM_WORKBOOK_TYPES, item.mimeType)} onClick={() => item.folder ? browse(item.id) : inspect({ driveId: item.id })}><span>{item.folder ? '📁' : '📊'}</span><span>{item.name}</span><span>→</span></button>)}{drive.hasMore && <p>Visar de första 100 objekten. Välj en mer avgränsad undermapp om filen inte syns.</p>}{!drive.items.length && <p>Mappen är tom.</p>}</div>}
         {inspection && <div className="planning-import-file-options"><h3>{inspection.fileName}</h3>
           <fieldset className="planning-import-selection"><legend>Vad ska hämtas?</legend>
-            <p>Grupper från planeringsvyn: <strong>{selectedGroups.map(group => groupLabels[group] || group).join(' och ') || 'Inga grupper valda'}</strong></p><small>Ändra grupper i toppmenyn om du vill hämta en annan grupp. Gemensam planering behålls som ett block.</small>
+            <p>Grupper från planeringsvyn: <strong>{groupNames || 'Inga grupper valda'}</strong></p><small>Ändra grupper i toppmenyn om du vill hämta en annan grupp. Gemensam planering behålls som ett block.</small>
             <div className="planning-import-presets" role="group" aria-label="Välj veckor att läsa">
               <button type="button" className="secondary-button" aria-pressed={weekPreset === 'view'} onClick={() => selectWeek('view', viewMonday)}>Visad vecka · v{isoWeek(viewMonday).week}</button>
               <button type="button" className="secondary-button" aria-pressed={weekPreset === 'current'} onClick={() => selectWeek('current', todayMonday)}>Denna vecka · v{isoWeek(todayMonday).week}</button>
@@ -110,10 +155,16 @@ export default function PlanningImport({ code, selectedGroups = [], availableGro
           </fieldset>
           <details className="planning-import-tab-options"><summary>Flikar som läses ({sheets.length})</summary><p>Välj relevanta flikar. Arkiv och tillfälliga planer är inte förvalda.</p><div className="planning-import-sheets">{inspection.sheets.map(sheet => <label key={sheet.name}><input type="checkbox" checked={sheets.includes(sheet.name)} onChange={event => { setSheets(current => event.target.checked ? [...current, sheet.name] : current.filter(name => name !== sheet.name)); setAnalysisFailed(false) }} />{sheet.name}<small>{sheet.range}</small></label>)}</div></details>
           <label className="planning-import-check"><input type="checkbox" checked={useAi} onChange={event => setUseAi(event.target.checked)} /><span>Analysera med GPT-6.1<small>Excel-innehåll från valda flikar skickas till OpenAI, avgränsat till veckor och grupper när tabellstrukturen känns igen. Modellen söker bara efter ditt urval. Ingen simmardagbok eller hälsodata hämtas. Avmarkera för tabelläsning.</small></span></label>
-          <div className="planning-import-sources"><button className="primary-button" disabled={!sheets.length || sheets.length > 5 || !selectedGroups.length || Boolean(selectionError)} onClick={() => analyze()}>Hämta valda veckor →</button>{analysisFailed && <button className="secondary-button" disabled={!sheets.length || sheets.length > 5 || !selectedGroups.length || Boolean(selectionError)} onClick={() => analyze(false)}>Läs samma urval utan AI</button>}</div>
+          <div className="planning-import-sources">
+            {feedback('analyze')}
+            {busy?.stage !== 'analyze' && <>
+              <button type="button" className="primary-button" disabled={analysisDisabled} onClick={() => analyze()}>Hämta valda veckor →</button>
+              {analysisFailed && <button type="button" className="secondary-button" disabled={analysisDisabled} onClick={() => analyze(false)}>Läs samma urval utan AI</button>}
+            </>}
+          </div>
         </div>}
       </>}
-      {draft && <><div className="planning-import-draft-heading"><div><strong>{draft.fileName}</strong><p>{draft.weeks.length} veckoblock hittade · {draft.usedAi ? 'AI-tolkning att granska' : 'Tabelläsning'}</p></div><button className="text-button" onClick={() => { setDraft(null); setPreview(null) }}>← Ändra fil eller flikar</button></div>
+      {draft && <><div className="planning-import-draft-heading"><div ref={draftRef} tabIndex={-1}><strong>{draft.fileName}</strong><p>{draft.weeks.length} veckoblock hittade · {draft.usedAi ? 'AI-tolkning att granska' : 'Tabelläsning'}</p></div><button className="text-button" onClick={() => { setDraft(null); setPreview(null) }}>← Ändra fil eller flikar</button></div>
         {!!draft.warnings?.length && <ul className="planning-import-warnings">{draft.warnings.map((warning, index) => <li key={index}>{warning}</li>)}</ul>}
         {!weeks.length && <p role="status">Ingen planering hittades för urvalet. Ändra veckor, grupper eller flikar och försök igen. Inget har sparats.</p>}
         <p>Komplettera lägger till utan att skriva över. Ersätt gäller endast grundplanen för valda grupper. Pass på samma halvdag räknas som alternativ om du inte väljer separata tillfällen.</p>
@@ -153,10 +204,10 @@ export default function PlanningImport({ code, selectedGroups = [], availableGro
             return <li key={`${pending.weekIndex}:${pending.rowIndex}`}><button type="button" className="text-button" onClick={() => showCalendarChoice(pending)}><span>v{isoWeek(week.monday).week} · {label(row.date)} · {row.timeOfDay === 'morning' ? 'Morgon' : 'Eftermiddag'} · {row.title}</span><small>{pending.groups.map(group => (draft.groupLabels || groupLabels)[group] || group).join(' / ')} · Välj kalenderval →</small></button></li>
           })}</ul>
         </div>}
-        {error && <p className="form-error" role="alert">{error}</p>}
         <button type="button" className="secondary-button" disabled={!chosen.length} aria-describedby={pendingRows.length ? `${importId}-calendar-help` : undefined} onClick={inspectChanges}>Granska ändringarna ({chosen.length} veckoblock)</button>
-        {busy && <p className="planning-import-review-status" role="status">{busy}</p>}
+        {feedback('preview')}
         {preview && <section ref={previewRef} tabIndex={-1} aria-label="Det här kommer att ändras" className="planning-import-confirm"><h3>Det här kommer att ändras</h3><p><strong>{preview.summary.added}</strong> nya rader · <strong>{preview.summary.replaced}</strong> grundplansrader ersätts · {preview.summary.duplicates} identiska rader hoppas över · {preview.summary.protected} rader hoppas över vid publicerade pass.</p><p>Publicerade pass, kalenderhändelser och simmarnas registreringar ändras inte. Överskriven grundplan säkerhetskopieras i importloggen.</p><label className="planning-import-check"><input type="checkbox" checked={reviewed} onChange={event => setReviewed(event.target.checked)} />Jag har granskat datum, grupper, innehåll och kalenderkopplingar.</label>{needsReplace && <label className="planning-import-check"><input type="checkbox" checked={confirmReplace} onChange={event => setConfirmReplace(event.target.checked)} />Jag godkänner att grundplanen ersätts för de valda veckorna och grupperna.</label>}<button className="primary-button" disabled={!reviewed || needsReplace && !confirmReplace} onClick={save}>Spara {chosen.length} veckoblock</button></section>}
+        {feedback('save')}
       </>}
     </fieldset>}
   </section>
