@@ -59,6 +59,7 @@ import { Faq, LegalPurpose, LegalPage } from './app-help.jsx'
 import { APP_VERSION, COMMIT_SHA, BUILD_TIME, Logo, ClubBrand } from './app-brand.jsx'
 import { currentStarState, currentWeekSwims } from './training-week.js'
 import { AppFeedbackCard } from './app-feedback-card.jsx'
+import EvaluationInvite from './evaluation-invite.jsx'
 import './message-confirmations.css'
 import './swim-workout-options.css'
 import './planning-calendar.css'
@@ -891,6 +892,7 @@ function Home({ legendsEnabled, legendsTarget, qualificationCard, meetCard, flig
   return (
     <div className={`page-content home${raceDayActive ? ' race-day-page' : ''}${themeClass}`}>
       <ImportantShortcut onOpen={onCommunityChat} />
+      {profile && !profile.isTestProfile && <EvaluationInvite />}
       <SwimmerHeroCarousel navigation={heroNavigation} onSelect={setHero} labels={heroTitles}
         regionLabel="Gruppen och din profil" className="home-hero-carousel">
       {legends && <section key="legends" className="hero-side hero-side-legends">

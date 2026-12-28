@@ -8,7 +8,7 @@ import { GAME_CATALOG } from './game-catalog.js'
 import { MODULE_FAQ } from './module-help.js'
 import { GAME_TIPS } from './game-tips.js'
 import { legendsTrainingExample, legendsTrainingFaq, shopUpgradeExample, shopRefundExample } from './legends-faq.js'
-export const FEATURE_FAQ_UPDATED = '2026-12-23'
+export const FEATURE_FAQ_UPDATED = '2026-12-28'
 export const FEATURE_FAQ_SECTIONS = [
   ['checkin', 'Incheckning och planering'],
   ['diary', 'Min träningsdagbok'],
@@ -45,6 +45,11 @@ export const FEATURE_FAQ = [
   { id: 'personal-trend', section: 'diary', question: 'Hur ser jag min trend och vad kan jag förbättra?', answer: [
     'Öppna Min träningsdagbok och jämför två lika långa perioder. Be assistenten jämföra till exempel simmeter, antal pass och fartkänsla. Fråga vad som är uppmätt och vad som bygger på en uppskattning.',
     'Ett enstaka resultat säger lite om en trend. Jämför samma gren och bassänglängd över flera tillfällen och ta gärna med en konkret fråga till tränaren.',
+  ] },
+  { id: 'pilot-evaluation', roles: ['swimmer','coach'], section: 'messages', question: 'Hur fungerar utvärderingen av Simkoll?', answer: [
+    'När enkäten är öppen kan du använda länken på startsidan eller gå direkt till /utvardering.html. Använd engångskoden på din lapp. Du behöver inte logga in. Det är frivilligt att svara och inga poäng delas ut.',
+    'Dina val räknas ihop utan koppling till kontot. Titta igenom dina svar innan du skickar dem. Koden fungerar bara en gång. Kommentarer är frivilliga. Undvik namn och sådant som gör att någon går att känna igen.',
+    'Efter stängning kan superadmin se sammanställningen och läsa fritext separat. För en roll krävs minst fem simmarsvar eller tre tränarsvar. Styrelserapporten visar sammanställda svar och klubbens bedömning.',
   ] },
   { id: 'competition-license', section: 'messages', question: 'Var hittar jag mitt licensnummer för tävling?', answer: [
     'Öppna Min profil → Inställningar → Tävlingslicens. Om numret saknas eller är fel kan du föreslå rätt nummer när funktionen är aktiverad. Annars kontaktar du din huvudtränare. Skriv inte numret i chatten. Assistenten kan förklara hur du hittar numret men kan inte läsa licensfältet.',

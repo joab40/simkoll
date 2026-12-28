@@ -7,6 +7,7 @@ import { dayPainReports } from './day-pain.js'
 import { painSummary } from '../shared/checkin-pain.js'
 import React, { useRef, useState, useLayoutEffect, useEffect, useMemo } from 'react'
 import { FeedbackBadge, useFeedbackCount } from './app-feedback-dialog.jsx'
+import EvaluationInvite from './evaluation-invite.jsx'
 import { apiRequest } from './api-request.js'
 import { createCoachInfoPreload } from './coach-info-preload.js'
 import { DayRow, DayIcon } from './coach-day.jsx'
@@ -48,6 +49,7 @@ const CompetitionSubmissionManager = deferredExport(() => import('./coach-compet
 const CoachSettings = deferredExport(() => import('./coach-admin.jsx'), 'CoachSettings')
 const CoachGroups = deferredExport(() => import('./coach-admin.jsx'), 'CoachGroups')
 const CoachAppFeedback = deferredExport(() => import('./coach-admin.jsx'), 'CoachAppFeedback')
+const EvaluationAdmin = deferredPanel(() => import('./evaluation-admin.jsx'), 'Öppnar utvärderingen…')
 const WorkoutLibrary = deferredPanel(() => import('./workout-library.jsx'), 'Öppnar passbiblioteket…')
 const Swimmers = deferredPanel(() => import('./coach-swimmers.jsx'), 'Öppnar simmarna…')
 const CompetitionResults = deferredExport(() => import('./coach-competitions.jsx'), 'CompetitionResults')
@@ -383,6 +385,7 @@ function CoachView({ digestTarget, onDigestOpened, accountRole = 'coach', respon
         unassignedCount={profiles.filter(profile => !profile.trainingGroup).length} onGroupsChange={changeGroups}
         onSaveGroups={coachProfile ? saveGroups : null} messagesVisible={coachVisible('community')} messageCount={coachMessageCount} messageGroups={coachMessageGroups} messagesActive={view === 'community'} onPrepareMessages={prepareMessages} onMessages={openMessagesFromHeader}>
         <details className="coach-header-menu"><summary aria-label="Öppna tränarmenyn"><span className="coach-menu-compact">Meny {accountRole === 'superadmin' && <FeedbackBadge state={feedbackCount} />} <span aria-hidden="true">☰</span></span><span className="coach-badge">{coachRoleLabel(accountRole)} {accountRole === 'superadmin' && <FeedbackBadge state={feedbackCount} />}⌄</span></summary><div>{canSwitchToOwnSwimmerView(accountRole) && <button type="button" className="coach-preview-menu-item" onClick={onSwitchToSwimmer}>🏊 Byt till min simmarvy</button>}{COACH_MENU_SECTIONS.map(([section, keys]) => { const links = keys.map(renderCoachMenuLink).filter(Boolean); return links.length ? <React.Fragment key={section}><strong>{section}</strong>{links}</React.Fragment> : null })}{accountRole === 'superadmin' && <button type="button" onClick={() => openViewFromMenu('logs')}>Loggar</button>}{accountRole !== 'coach' && <button type="button" onClick={() => openViewFromMenu('settings')}>Inställningar</button>}
+          {accountRole === 'superadmin' && <button type="button" onClick={() => openViewFromMenu('evaluation')}>Utvärdering av Simkoll</button>}
           {coachProfile && <button type="button" onClick={() => openViewFromMenu('coach-profile')}>Mitt tränarkonto</button>}
           {['head_coach','superadmin'].includes(accountRole) && <button type="button" onClick={() => openViewFromMenu('coach-accounts')}>Tränarkonton</button>}<button type="button" onClick={onLogout}>Logga ut</button></div></details>
       </CoachHeader>
@@ -392,6 +395,7 @@ function CoachView({ digestTarget, onDigestOpened, accountRole = 'coach', respon
           view={view} onSelect={selectCoachView} pendingCount={visiblePending.length} goalReplyCount={goalReplyCount}
           feedbackCount={accountRole === 'superadmin' ? feedbackCount : null} />
         {['today', 'control-panel', 'trends', 'planning', 'swimmers'].includes(view) && <CoachCategoryLoadError />}
+        {view === 'today' && <EvaluationInvite />}
         {view === 'today' && <section className="coach-day coach-module-heading">
           <div>
             <div className="coach-day-title">
@@ -436,6 +440,8 @@ function CoachView({ digestTarget, onDigestOpened, accountRole = 'coach', respon
         ) : view === 'coach-accounts' && ['head_coach','superadmin'].includes(accountRole) ? (
           <><CoachAccountManagement groups={availableGroups} code={code} currentAccountId={coachProfile?.id} superadmin={accountRole === 'superadmin'} />
             {accountRole === 'superadmin' && <PermissionOverview />}</>
+        ) : view === 'evaluation' && accountRole === 'superadmin' ? (
+          <EvaluationAdmin key={code} code={code}/>
         ) : view === 'logs' ? (
           <AuditLogs code={code} />
         ) : view === 'storage' ? (

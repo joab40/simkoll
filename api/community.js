@@ -18,6 +18,7 @@ import { loadOpenChatReadDetails, parseOpenChatEngagement, saveOpenChatEngagemen
 import { handleFeedbackDialog, isFeedbackDialogRequest } from '../server/app-feedback-dialog.js'
 import { handleGroupChat, isGroupChatRequest, loadGroupChats } from '../server/group-chat.js'
 import { handleClubQuiz, isClubQuizRequest } from '../server/club-quizzes.js'
+import { handleEvaluation, isEvaluationRequest } from '../server/evaluation.js'
 
 const stockholmCalendar = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm' })
 const isSuperadminRequest = (request) => coachFromRequest(request)?.role === 'superadmin'
@@ -293,6 +294,7 @@ export default async function handler(request, response) {
   if (!await guardCoachSession(request, response)) return
   const code = String(request.headers['x-simkoll-code'] || '')
   const role = getRole(code)
+  if (isEvaluationRequest(request)) return await handleEvaluation(request,response,role)
   const albumOwner = () => coachFromRequest(request)?.sub || 'legacy'
   const requiresConfirmation = request.body?.requiresConfirmation === true
   if (requiresConfirmation) {
