@@ -8,6 +8,7 @@ import { analyticsRows } from './analytics-rows.js'
 import { checkedMeet, compareQualification, qualificationClasses } from '../shared/qualifications.js'
 import { isTimeId } from '../shared/swim-times.js'
 import { writeAuditLog } from './audit.js'
+import { readTempusSync } from './tempus-results.js'
 
 function check(test, message, status=400) {
   if (!test) throw Object.assign(new Error(message), {status})
@@ -36,8 +37,9 @@ async function classData(profiles) {
 
 async function resultsFor(meet, ids) {
   const byId = new Map()
-  for (let i=0; i<ids.length; i+=50) {
-    const results = await rows('competition_results?source=eq.tempus&profile_id=in.('+ids.slice(i,i+50).join(',')+
+  // A full season can include many non-PB swims for every course and event.
+  for (let i=0; i<ids.length; i+=10) {
+    const results = await rows('competition_results?source=eq.tempus&profile_id=in.('+ids.slice(i,i+10).join(',')+
       ')&result_date=gte.'+meet.starts+'&result_date=lte.'+meet.ends+
       '&select=profile_id,event,pool,swim_time,result_time,result_date,competition_name,source&order=result_date.desc,id')
     for (const result of results) {
@@ -113,10 +115,11 @@ async function coach(request, setting) {
     const summary = meets.map(({standards,...m})=>({...m,classes:qualificationClasses(standards)}))
     if (!meet) return {lead,meets:[],links:[]}
     const candidates = roster.filter(p=>allowed.has(p.id) && (!profileId || p.id===profileId))
-    const [saved,details] = await Promise.all([
+    const [saved,details,sync] = await Promise.all([
       rows('qualification_classes?select=profile_id,meet_id,category,visible&'+
         (profileId?'profile_id=eq.'+profileId:'meet_id=eq.'+meet.id)+'&order=profile_id,meet_id'),
       classData(candidates),
+      profileId ? null : readTempusSync(supabaseRequest).catch(() => null),
     ])
     const links = []
     const overrides = new Map(saved.map(l=>[l.profile_id+'/'+l.meet_id,l]))
@@ -130,9 +133,24 @@ async function coach(request, setting) {
         })
       }
     }
-    if (profileId) return {meets:summary,links}
+    if (profileId) {
+      // The coach can compare saved results with the actual periods and limits
+      // for this swimmer. Use the same class overrides as the qualification board.
+      if (request.query.periods === 'true') {
+        return { meets: meets.map(entry => {
+          const category = links.find(link => link.meet_id === entry.id)?.category
+          const standards = entry.standards.filter(s => s.category === category && !s.event.includes('×'))
+          return { id: entry.id, title: entry.title, season: entry.season, starts: entry.starts, ends: entry.ends, category, standards }
+        }) }
+      }
+      return { meets: summary, links }
+    }
     const results = await resultsFor(meet,links.filter(l=>l.category).map(l=>l.profile_id))
-    return {lead,meets:summary,meet,links:links.map(link=>({...link,events:compareQualification(meet,link.category,results.get(link.profile_id)||[])}))}
+    const batch = sync?.batch
+    const covered = batch?.complete && batch.profileCount > 0 &&
+      candidates.every(p => !p.tempus_id || moduleAllowsGroup(batch,p.training_group))
+    const historyStatus = sync?.complete === false || batch?.complete === false ? 'partial' : covered ? 'checked' : 'unverified'
+    return {lead,meets:summary,meet,historyStatus,links:links.map(link=>({...link,events:compareQualification(meet,link.category,results.get(link.profile_id)||[])}))}
   }
   const {category,visible} = body
   const filter = 'qualification_classes?meet_id=eq.'+meet.id+'&profile_id=eq.'+profileId

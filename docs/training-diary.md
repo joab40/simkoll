@@ -128,11 +128,17 @@ migration utöver 098 behövs för tränarvyn.
 
 ## Tempus-historik
 
-Hämtningen läser både kort- och långbaneresultat med `best_time_only=0`.
-Den tidigare kapningen vid 500 resultat per simmare är borttagen. Om Tempus
+En GET till Tempus Open kan visa enbart personbästan även med `best_time_only=0`.
+Simkoll öppnar därför den publika söksidan och skickar formuläret för kort- och
+långbana med `best_time_only: false` från år 2000 till dagens datum. Om Tempus
 lämnar nästa sidlänkar följs de inom samma simmares offentliga resultatsida.
-Resultat dedupliceras och sparas i batchar. Tidsgräns, sidgräns eller misslyckad
-sida markeras som ofullständig hämtning i svaret och synkstatusen.
+Nya eller ändrade lopp sparas i omgångar om högst 250 rader. Tidsgräns, sidgräns eller misslyckad
+sida markeras som ofullständig hämtning i svaret och synkstatusen. En
+ofullständig läsning från Tempus lämnar simmarens sparade lopp orörda.
+
+Efter uppdateringen fyller nästa manuella eller nattliga hämtning på äldre lopp.
+Kvalkollen använder bästa sparade Tempus-tid per gren och bassäng från och med
+första till och med sista kvaldagen. PB i Tävlingsresultat gäller alla år.
 
 Återfunna äldre resultat och första importen utlöser inte gamla PB-belöningar.
 PB-belöning kräver ett resultat från de senaste 14 dagarna som slår tidigare

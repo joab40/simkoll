@@ -211,6 +211,12 @@ test('module scope follows the real training group and Group Trend excludes anon
   assert.equal((await swim(points, { games: 'true' })).code, 200)
   assert.equal((await swim(profiles, { competitionResults: 'true' })).data.results[0].profile_id, junior)
   assert.equal((await respond(profiles, { tempusResults: 'true' })).data.results[0].profile_id, junior)
+  assert.equal((await respond(profiles, { tempusResults: 'true', profileId: junior })).data.results[0].profile_id, junior)
+  assert.deepEqual((await respond(profiles, { tempusResults: 'true', profileId: youth })).data.results, [])
+  assert.equal((await respond(profiles, { tempusResults: 'true', profileId: 'invalid' })).code, 400)
+  assert.equal((await respond(profiles, {}, { action: 'sync-tempus-results', profileId: ' ' })).code, 400)
+  assert.ok(reads.some(({ table, params }) => table === 'competition_results' && params.has('profiles.training_group') &&
+    params.get('profile_id') === 'eq.' + junior && params.get('order') === 'result_date.desc,id.asc'))
   const group = await respond(analytics, { ...period, profileIds: `${youth},${junior}`, includeAnonymous: 'true' })
   assert.equal(group.code, 200)
   assert.match(group.data.groupScopeKey, /^group:[a-f0-9]{64}$/)

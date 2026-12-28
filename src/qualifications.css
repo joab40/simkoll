@@ -41,3 +41,4 @@
   .qual-panel .qual-person select { width:100%; }
   .qual-panel .qual-fields label { flex-basis:100%; }
 }
+.qual-history-warning { display:grid; gap:4px; background:#fff9ec; color:#704b14; border:1px solid #e8d6ac; padding:14px 18px; border-radius:14px; font-size:.94rem; line-height:1.45; }

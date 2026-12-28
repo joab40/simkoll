@@ -1,6 +1,6 @@
 import { CoachTitle } from './module-help.jsx'
-import { useState, useRef, useEffect, useMemo } from 'react'
-import { recentCompetitionResults } from './competition-results.js'
+import { useState, useRef, useEffect } from 'react'
+import TempusResults from './tempus-results.jsx'
 import { apiRequest } from './api-request.js'
 import { deferredPanel } from './deferred-panel.jsx'
 import CompetitionEntryChoices from './competition-entry-choices.jsx'
@@ -162,80 +162,31 @@ export function CompetitionCalendar({ filter, code, profiles, availableGroups, o
   return <CompetitionCalendarView filter={filter} code={code} profiles={profiles} availableGroups={availableGroups} request={apiRequest} today={todayKey()} onOpenSubmissions={onOpenSubmissions} renderProgram={(competition) => <CompetitionProgramPanel code={code} competition={competition} canManage={canManageCompetitionPrograms} />} />
 }
 
-function CompetitionResultsTempus({ profiles, results: rawResults, loading, syncingProfileId, lastSyncedAt, restricted, onSync: performSync, onSyncProfile }) {
-  const [profileFilter, setProfileFilter] = useState('all')
-  const safeResults = Array.isArray(rawResults) ? rawResults : []
-  const safeProfiles = Array.isArray(profiles) ? profiles : []
-  const results = useMemo(() => recentCompetitionResults(safeResults), [safeResults])
-  const visibleProfiles = safeProfiles.filter((profile) => profile.tempusId && (profileFilter === 'all' || profile.id === profileFilter))
-  const latestSync = safeResults.reduce((latest, item) => !latest || (item.synced_at && item.synced_at > latest) ? item.synced_at : latest, null)
-  const onSync = () => {
-    const previous = latestSync ? `Senaste hämtning: ${new Date(latestSync).toLocaleString('sv-SE', { dateStyle: 'medium', timeStyle: 'short' })}.` : 'Ingen tidigare hämtning finns sparad.'
-    if (window.confirm(`Hämta Tempus-data för ${restricted ? 'modulens träningsgrupper' : 'alla simmare'}?\n\n${previous}\n\nHämtningen kan ta en stund om många simmare har Tempus-ID.`)) performSync()
-  }
-  const strokeOrder = (event) => {
-    const name = String(event || '').toLowerCase()
-    const stroke = name.includes('bröst') || name.includes('breast') ? 0 : name.includes('frisim') || name.includes('freestyle') ? 1 : name.includes('rygg') || name.includes('backstroke') ? 2 : name.includes('fjäril') || name.includes('butterfly') ? 3 : name.includes('medley') ? 4 : 5
-    const distance = Number((name.match(/\d+/) || ['99999'])[0])
-    return [stroke, distance, name]
-  }
-  const syncLabel = loading ? 'Hämtar senaste Tempus-data…' : lastSyncedAt ? 'Tempus-data uppdaterad' : 'Ingen Tempus-synk registrerad ännu'
-  const syncDetail = loading ? 'Resultaten uppdateras just nu.' : lastSyncedAt ? `Senast hämtad ${new Date(lastSyncedAt).toLocaleString('sv-SE', { dateStyle: 'medium', timeStyle: 'short' })}` : 'Kör en manuell hämtning eller invänta nattens cronjobb.'
-  return <section className="competition-results"><div className="coach-module-heading period-heading"><div><CoachTitle moduleKey="competition" /></div><button aria-busy={loading} className="primary-button" disabled={loading || Boolean(syncingProfileId)} onClick={onSync}>{loading ? 'Hämtar…' : restricted ? 'Hämta Tempus-data för valda grupper' : 'Hämta Tempus-data för alla'}</button></div><div className={`tempus-sync-status${loading ? ' is-loading' : ''}`}><span className="tempus-sync-icon" aria-hidden="true">↻</span><div><strong>{syncLabel}</strong><small>{syncDetail}</small></div>{loading && <span className="tempus-sync-pulse" aria-hidden="true" />}</div><div className="library-controls"><label>Simmare<select value={profileFilter} onChange={(event) => setProfileFilter(event.target.value)}><option value="all">Alla simmare</option>{safeProfiles.filter((profile) => profile.tempusId).map((profile) => <option key={profile.id} value={profile.id}>{profile.emoji} {profile.displayName}</option>)}</select></label></div>{visibleProfiles.length ? <div className="competition-profile-list">{visibleProfiles.map((profile) => { const grouped = new Map(); results.filter((item) => item.profile_id === profile.id).forEach((item) => { const key = item.event; if (!grouped.has(key)) grouped.set(key, []); grouped.get(key).push(item) }); const syncing = syncingProfileId === profile.id; return <details className="competition-profile-card" key={profile.id}><summary><span>{profile.emoji} {profile.displayName}<small>Tempus-ID {profile.tempusId}</small></span><span><small>{grouped.size} event</small><button aria-busy={syncing} className="secondary-button" disabled={loading || Boolean(syncingProfileId)} onClick={(event) => { event.preventDefault(); event.stopPropagation(); onSyncProfile(profile.id) }}>{syncing ? 'Hämtar…' : 'Hämta'}</button></span></summary>{grouped.size ? <div className="competition-event-list">{[...grouped.entries()].sort(([a], [b]) => { const aa = strokeOrder(a); const bb = strokeOrder(b); return aa[0] - bb[0] || aa[1] - bb[1] || aa[2].localeCompare(bb[2], 'sv') }).map(([event, eventItems]) => { const pools = new Map(); eventItems.forEach((item) => { const pool = item.pool || ''; if (!pools.has(pool)) pools.set(pool, []); pools.get(pool).push(item) }); const poolEntries = [...pools.entries()].sort(([a], [b]) => { const short = (value) => /25|kort|short/i.test(value) ? 0 : /50|lång|long/i.test(value) ? 1 : 2; return short(a) - short(b) || a.localeCompare(b, 'sv') }); return <details key={event}><summary><span>{event}</span></summary><div className="competition-history">{poolEntries.map(([pool, items]) => { const best = items.slice().sort((a, b) => (a.result_time || 999999) - (b.result_time || 999999))[0]; return <div key={pool || 'unknown'}><strong>{pool || 'Bassäng saknas'} · {best.swim_time}</strong>{items.slice().sort((a, b) => String(b.result_date || '').localeCompare(String(a.result_date || ''))).map((item) => <span key={item.id}>{item.result_date ? new Date(item.result_date).toLocaleDateString('sv-SE') : 'Datum saknas'} · {item.swim_time}{item.aqua_points != null ? ` · ${item.aqua_points} Aqua` : ''}</span>)}</div>})}</div></details> })}</div> : <p className="empty">Inga sparade resultat. Klicka Hämta.</p>}</details> })}</div> : <p className="empty">Inga sparade resultat ännu. Hämta Tempus-data för en simmare eller hela gruppen.</p>}</section>
-}
-
-export function CompetitionResults({ profiles, code, accountRole, restricted }) {
-  const [allResults, setResults] = useState([])
-  const results = useMemo(() => {
-    const profileIds = new Set(profiles.map(profile => profile.id))
-    return allResults.filter(result => profileIds.has(result.profile_id))
-  }, [profiles, allResults])
-  const [lastSyncedAt, setLastSyncedAt] = useState(null)
-  const [loading, setLoading] = useState(true)
-  const [syncTarget, setSyncTarget] = useState(null)
-  const [loadError, setLoadError] = useState('')
-  const [syncError, setSyncError] = useState('')
+export function CompetitionResults({ profiles, code, accountRole, restricted, qualificationModule }) {
+  const [manualResults, setManualResults] = useState([])
+  const [lastSync, setLastSync] = useState()
+  const [error, setError] = useState('')
   const [revision, setRevision] = useState(0)
-  const refresh = () => { setLoading(true); setRevision(current => current + 1) }
+  const refresh = () => setRevision(value => value + 1)
   useEffect(() => {
     const request = new AbortController()
-    setLoadError('')
-    apiRequest('/api/profiles?tempusResults=true', code, { signal: request.signal }).then(data => {
+    setError('')
+    // Manual records also exist for swimmers without a Tempus ID.
+    apiRequest('/api/profiles?tempusResults=true&manualOnly=true', code, { signal: request.signal }).then(data => {
       if (request.signal.aborted) return
-      setResults(data.results || [])
-      setLastSyncedAt(data.tempusSync?.syncedAt || null)
-    }).catch(error => {
-      if (!request.signal.aborted) setLoadError(error.message)
-    }).finally(() => {
-      if (!request.signal.aborted) setLoading(false)
+      setManualResults(data.results || [])
+      setLastSync(previous => previous?.syncedAt > data.tempusSync?.syncedAt ? previous : data.tempusSync || null)
+    }).catch(cause => {
+      if (!request.signal.aborted) setError(cause.message)
     })
     return () => request.abort()
   }, [code, revision])
 
-  const sync = async profileId => {
-    if (syncTarget || loading) return
-    setSyncTarget(profileId || 'all')
-    setSyncError('')
-    try {
-      const data = await apiRequest('/api/profiles', code, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'sync-tempus-results', profileId }),
-      })
-      if (data.failures?.length) setSyncError(profileId ? data.failures[0]
-        : `${data.synced} resultat sparades. ${data.failures.length} hämtningar misslyckades.`)
-      refresh()
-    } catch (error) {
-      setSyncError(error.message)
-    } finally {
-      setSyncTarget(null)
-    }
-  }
   return <>
-    {loadError && <p role="alert">{loadError} <button type="button" className="text-button" onClick={refresh}>Hämta igen</button></p>}
-    {syncError && <p role="status">{syncError}</p>}
-    <CompetitionResultsTempus profiles={profiles} results={results} lastSyncedAt={lastSyncedAt} restricted={restricted}
-      loading={loading || syncTarget === 'all'} syncingProfileId={syncTarget} onSync={() => sync()} onSyncProfile={sync} />
-    <ManualHistoricalResults profiles={profiles} results={results} code={code} accountRole={accountRole} onResultsChanged={refresh} />
+    <TempusResults profiles={profiles} code={code} restricted={restricted} qualificationModule={qualificationModule}
+      lastSync={lastSync} onSynced={setLastSync} />
+    {error && <p role="alert">{error} <button type="button" className="text-button" onClick={refresh}>Hämta igen</button></p>}
+    <ManualHistoricalResults profiles={profiles} results={manualResults} code={code} accountRole={accountRole} onResultsChanged={refresh} />
   </>
 }
 

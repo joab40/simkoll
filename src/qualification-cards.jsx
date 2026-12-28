@@ -85,13 +85,13 @@ export function QualEvent({item}) {
   const {event,status,top,courses} = item
   return <details className="qual-event">
     <summary>
-      <span>{event}{top && <small>{top.pool} m bana · {time(top.result.time)} / kval {time(top.limit)}</small>}</span>
-      <strong data-state={status}>{status==='qualified'?'Kvalad':top?remaining(top.diff):'Ingen tid'}</strong>
+      <span>{event}{top && <small>{top.pool} m bana · {time(top.result.time)} / kval {time(top.limit)} · {top.result.date}</small>}</span>
+      <strong data-state={status}>{status==='qualified'?'Kvalad':top?remaining(top.diff):'Ingen sparad tid'}</strong>
     </summary>
     {courses.map(({pool,limit,result,diff})=><div key={pool}>
       <b>{pool} m bana · kvaltid {time(limit)}</b>
-      {result ? <><span>{time(result.time)} · {diff<=0?'Klarad':remaining(diff)}</span>
-        <small>{result.meet && result.meet+' · '}{result.date}</small></> : <small>Ingen giltig Tempus-tid i perioden</small>}
+      {result ? <><span>Periodbästa {time(result.time)} · {diff<0?(-diff/100).toFixed(2).replace('.',',')+' s till godo':diff===0?'Exakt på kvaltiden':remaining(diff)}</span>
+        <small>{result.meet && result.meet+' · '}{result.date}</small></> : <small>Ingen giltig Tempus-tid sparad för perioden</small>}
     </div>)}
   </details>
 }

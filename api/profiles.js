@@ -10,28 +10,28 @@ import { handleStorageAdmin } from '../server/storage-admin.js'
 import { handleActivityCorrections } from '../server/activity-corrections.js'
 import { handleSwimmerExport } from '../server/swimmer-data-export.js'
 import { handleCompetitionLicense } from '../server/competition-license.js'
-import { fetchTempusResults, tempusResultRows, storeTempusRows, newTempusBests } from '../server/tempus-results.js'
+import { fetchTempusResults, tempusResultRows, changedTempusRows, storeTempusRows, newTempusBests, readTempusSync } from '../server/tempus-results.js'
 import { getSessionDays } from '../server/session-settings.js'
 import { loadClubSettings, requireModule } from '../server/club-modules.js'
 import { moduleAllowsGroup } from '../shared/club-modules.js'
 import { analyticsRows } from '../server/analytics-rows.js'
+import { isTimeId } from '../shared/swim-times.js'
 import {
   clearSessionCookie, createSession, deleteCurrentSession, getSessionProfile, hashPin,
   hashToken, normalizeUsername, publicProfile, touchProfileActivity, validPin, validUsername, verifyPin, awardPoints,
 } from '../server/profile-auth.js'
 
-async function saveTempusSyncTimestamp(mode, details = {}) {
+async function saveTempusSyncTimestamp(mode, details, scope) {
   const syncedAt = new Date().toISOString()
   try {
-    await supabaseRequest('app_settings?on_conflict=setting_key', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify({ setting_key: 'tempus_sync', setting_value: { syncedAt, mode, ...details }, updated_at: syncedAt }) })
+    // A one-swimmer refresh must not mask a failed or missing group backfill.
+    const batch = details.profileId ? (await readTempusSync(supabaseRequest))?.batch
+      : { syncedAt, complete: details.complete, profileCount: details.profileCount, ...scope }
+    const setting = { setting_key: 'tempus_sync', setting_value: { syncedAt, mode, ...details, batch }, updated_at: syncedAt }
+    const result = await supabaseRequest('app_settings?on_conflict=setting_key', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify(setting) })
+    if (!result.ok) throw new Error('HTTP ' + result.status)
   } catch (error) { console.warn('Tempus sync timestamp could not be saved:', error.message) }
   return syncedAt
-}
-
-async function getTempusSyncTimestamp() {
-  const result = await supabaseRequest('app_settings?setting_key=eq.tempus_sync&select=setting_value&limit=1')
-  if (!result.ok) return null
-  return (await result.json())[0]?.setting_value || null
 }
 
 async function requireCompetitionModule(...group) {
@@ -49,8 +49,16 @@ async function requireCompetitionProfile(profileId) {
   requireModule('competition', setting, profile?.training_group)
 }
 
-async function loadCoachCompetitionResults(setting) {
-  let query = 'competition_results?select=*&order=result_date.desc&limit=10000'
+async function competitionRows(query) {
+  const result = await analyticsRows(query, supabaseRequest, { maxRows: 50000 })
+  if (!result.ok || result.truncated) throw new Error('Kunde inte läsa hela tävlingshistoriken.')
+  return result.json()
+}
+
+async function loadCoachCompetitionResults(setting, profileId, manualOnly) {
+  const scope = profileId ? '&profile_id=eq.' + profileId : ''
+  const source = manualOnly ? '&source=eq.manual' : ''
+  let select = '*'
   if (setting.scope === 'groups') {
     const profiles = await analyticsRows('profiles?select=id,training_group&order=id.asc', supabaseRequest, { maxRows: 50000 })
     if (!profiles.ok || profiles.truncated) throw new Error('Träningsgrupperna kunde inte läsas för tävlingsresultat.')
@@ -59,42 +67,65 @@ async function loadCoachCompetitionResults(setting) {
       .map(profile => profile.training_group))
     if (!groups.size) return []
     const groupFilter = [...groups].map(group => JSON.stringify(group)).join(',')
-    query = `competition_results?select=*,profiles!inner(training_group)&profiles.training_group=in.(${encodeURIComponent(groupFilter)})&order=result_date.desc&limit=10000`
+    select = `*,profiles!inner(training_group)&profiles.training_group=in.(${encodeURIComponent(groupFilter)})`
   }
-  const result = await supabaseRequest(query)
-  if (!result.ok) throw new Error(`Competition results GET failed: ${result.status} ${await result.text()}`)
-  const rows = await result.json()
+  const rows = await competitionRows(`competition_results?select=${select}${scope}${source}&order=result_date.desc,id.asc`)
   return setting.scope === 'all' ? rows : rows.map(({ profiles, ...row }) => row)
 }
 
-async function runTempusCron() {
-  const {modules} = await loadClubSettings()
+async function syncTempusProfiles(profiles, modules, mode, profileId = null) {
   const qualifications = qualificationSync(modules.qualifications)
-  // Flight Record and lane planning also use the stored competition times.
-  const profilesResult = await supabaseRequest('profiles?active=eq.true&approval_status=eq.approved&tempus_id=not.is.null&select=id,tempus_id,training_group,is_test_profile')
-  if (!profilesResult.ok) throw new Error('Tempus profiles lookup failed')
-  let synced = 0; let personalBests = 0; let gratifications = 0
-  const failures = [], deadline = Date.now() + 45000
-  for (const profile of await profilesResult.json()) {
-    if (Date.now() >= deadline) { failures.push('Tidsgränsen nåddes innan alla profiler hann hämtas.'); break }
-    const existingResult = await supabaseRequest(`competition_results?profile_id=eq.${profile.id}&source=eq.tempus&select=event,pool,result_time&order=result_time.asc&limit=10000`)
-    if (!existingResult.ok) { failures.push(`${profile.id}: tidigare resultat kunde inte hämtas.`); continue }
-    const best = new Map(); (await existingResult.json()).forEach((item) => { if (Number.isFinite(item.result_time)) { const key = `${item.event}|${item.pool || ''}`; best.set(key, Math.min(best.get(key) ?? Infinity, item.result_time)) } })
-    let fetched
-    try { fetched = await fetchTempusResults(profile.tempus_id, { deadline: Math.min(deadline, Date.now() + 20000) }) } catch (error) { failures.push(`${profile.id}: ${error.message}`); continue }
-    if (!fetched.complete) failures.push(`${profile.id}: ${fetched.warnings.join(' ')}`)
-    qualifications.add(profile,fetched.swimmer)
+  const failures = []
+  let synced = 0, attempted = 0, personalBests = 0, gratifications = 0
+  // Leave time for the final writes. Limit pressure on the public result service.
+  const deadline = Date.now() + 240000
+  const toDate = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm' })
+  async function syncOne(profile) {
+    const fetched = await fetchTempusResults(profile.tempus_id, { toDate, deadline: Math.min(deadline, Date.now() + 25000) })
+    if (!fetched.complete) throw new Error(fetched.warnings.join(' '))
     const rows = tempusResultRows(profile.id, fetched.results)
-    if (!rows.length) continue
-    const improved = fetched.complete ? newTempusBests(rows, best) : []
-    const upsert = await storeTempusRows(supabaseRequest, rows)
-    synced += upsert.saved
-    if (!upsert.ok) { failures.push(`${profile.id}: resultat kunde inte sparas (HTTP ${upsert.status}).`); continue }
-    if (improved.length) { gratifications += await awardCompetitionBest(profile.id, improved); personalBests += improved.length }
+    attempted += rows.length
+    if (rows.length) {
+      const existing = await competitionRows(`competition_results?profile_id=eq.${profile.id}&source=eq.tempus&select=profile_id,event,pool,result_date,swim_time,competition_name,result_time,aqua_points&order=id.asc`)
+      const best = new Map()
+      for (const item of existing) {
+        const key = `${item.event}|${item.pool || ''}`
+        if (Number.isFinite(item.result_time)) best.set(key, Math.min(best.get(key) ?? Infinity, item.result_time))
+      }
+      const improved = newTempusBests(rows, best, toDate)
+      const changes = changedTempusRows(rows, existing)
+      const upsert = await storeTempusRows(supabaseRequest, changes)
+      synced += rows.length - changes.length + upsert.saved
+      if (!upsert.ok) throw new Error(`Resultat kunde inte sparas (HTTP ${upsert.status}).`)
+      if (improved.length) {
+        gratifications += await awardCompetitionBest(profile.id, improved)
+        personalBests += improved.length
+      }
+    }
+    qualifications.add(profile, fetched.swimmer)
   }
+  let next = 0
+  async function worker() {
+    while (next < profiles.length && Date.now() < deadline) {
+      const profile = profiles[next++]
+      try { await syncOne(profile) }
+      catch (error) { failures.push(`${profile.id}: ${error.message}`) }
+    }
+  }
+  await Promise.all([worker(), worker()])
+  if (next < profiles.length) failures.push(`Tidsgränsen nåddes med ${profiles.length - next} simmare kvar. Kör hämtningen igen.`)
   await qualifications.save(supabaseRequest, failures)
-  const syncedAt = await saveTempusSyncTimestamp('cron', { synced, personalBests, gratifications, complete: failures.length === 0, failures })
-  return { synced, personalBests, gratifications, syncedAt, complete: failures.length === 0, failures }
+  const details = { history: true, synced, attempted, personalBests, gratifications, complete: failures.length === 0, failures, profileId, profileCount: profiles.length }
+  const syncedAt = await saveTempusSyncTimestamp(mode, details, mode === 'cron' ? { scope: 'all' } : modules.competition)
+  return { ...details, syncedAt }
+}
+
+async function runTempusCron() {
+  const { modules } = await loadClubSettings()
+  // Flight Record and lane planning also use the stored competition times.
+  const profilesResult = await supabaseRequest('profiles?active=eq.true&approval_status=eq.approved&tempus_id=not.is.null&select=id,tempus_id,training_group,is_test_profile&order=id.asc')
+  if (!profilesResult.ok) throw new Error('Tempus profiles lookup failed')
+  return syncTempusProfiles(await profilesResult.json(), modules, 'cron')
 }
 
 const groupRole = (request) => getRole(String(request.headers['x-simkoll-code'] || ''))
@@ -244,13 +275,23 @@ export default async function handler(request, response) {
           return sendJson(response, 200, { attendance: await result.json() })
         }
         if (request.query?.laneTimes === 'true') {
-          const result = await supabaseRequest('competition_results?select=profile_id,event,result_time&order=result_date.desc&limit=10000')
-          if (!result.ok) throw new Error(`Lane times lookup failed: ${result.status}`)
-          return sendJson(response, 200, { results: await result.json() })
+          const rows = await competitionRows('competition_results?select=profile_id,event,result_time&order=result_time.asc,id.asc')
+          const best = new Map()
+          for (const row of rows) {
+            const key = row.profile_id + '|' + row.event
+            if (row.result_time > 0 && !best.has(key)) best.set(key, row)
+          }
+          return sendJson(response, 200, { results: [...best.values()] })
         }
         if (request.query?.tempusResults === 'true') {
           const setting = await requireCompetitionModule()
-          const [results, tempusSync] = await Promise.all([loadCoachCompetitionResults(setting), getTempusSyncTimestamp()])
+          const { profileId, manualOnly } = request.query
+          if (profileId !== undefined && !isTimeId(profileId)) return sendJson(response, 400, { error: 'Ogiltig simmare.' })
+          const [results, sync] = await Promise.all([loadCoachCompetitionResults(setting, profileId, manualOnly === 'true'), readTempusSync(supabaseRequest)])
+          const tempusSync = sync && {
+            history: sync.history, complete: sync.complete, syncedAt: sync.syncedAt, synced: sync.synced, profileCount: sync.profileCount,
+            profileId: setting.scope === 'all' ? sync.profileId : undefined, single: Boolean(sync.profileId),
+          }
           return sendJson(response, 200, { results, tempusSync })
         }
         const result = await supabaseRequest('profiles?select=id,username,display_name,emoji,training_group,primary_stroke,secondary_stroke,assistant_enabled,tempus_id,active,approval_status,is_test_profile,ai_analysis_status,terms_accepted_at,terms_version,created_at&active=eq.true&order=display_name.asc')
@@ -266,9 +307,8 @@ export default async function handler(request, response) {
       await logRememberedSwimmerLogin(request, profile)
       if (request.query?.competitionResults === 'true') {
         await requireCompetitionModule(profile.training_group)
-        const result = await supabaseRequest(`competition_results?profile_id=eq.${profile.id}&select=*&order=result_date.desc&limit=1000`)
-        if (!result.ok) throw new Error(`Competition results GET failed: ${result.status} ${await result.text()}`)
-        return sendJson(response, 200, { results: await result.json() })
+        const results = await competitionRows(`competition_results?profile_id=eq.${profile.id}&select=*&order=result_date.desc,id.asc`)
+        return sendJson(response, 200, { results })
       }
       if (request.query?.directory === 'true') {
         const result = await supabaseRequest(`profiles?id=neq.${profile.id}&active=eq.true&select=id,display_name,emoji&order=display_name.asc`)
@@ -589,8 +629,8 @@ export default async function handler(request, response) {
       const {modules} = await loadClubSettings()
       const setting = modules.competition
       requireModule('competition',setting)
-      const qualifications = qualificationSync(modules.qualifications)
-      const requestedProfileId = request.body.profileId ? String(request.body.profileId).trim() : ''
+      const requestedProfileId = request.body.profileId ?? ''
+      if (request.body.profileId !== undefined && !isTimeId(requestedProfileId)) return sendJson(response, 400, { error: 'Ogiltig simmare.' })
       // En profilsynk ska alltid vara strikt begränsad till det valda UUID:t.
       // Använd eq i stället för in så att ett felaktigt/oväntat filter aldrig
       // kan göra att hela gruppen hämtas av misstag.
@@ -603,31 +643,8 @@ export default async function handler(request, response) {
         if (!profile) return sendJson(response, 404, { error: 'Simmaren saknar godkänt Tempus-ID eller är inte tillgänglig.', profileId: requestedProfileId })
         requireModule('competition', setting, profile.training_group)
       }
-      const targetProfiles = profiles.filter(profile => moduleAllowsGroup(setting, profile.training_group))
-      let synced = 0, attempted = 0, failures = []
-      const deadline = Date.now() + 45000
-      for (const profile of targetProfiles) {
-        if (Date.now() >= deadline) { failures.push('Tidsgränsen nåddes innan alla profiler hann hämtas.'); break }
-        let fetched
-        try { fetched = await fetchTempusResults(profile.tempus_id, { deadline: Math.min(deadline, Date.now() + 20000) }) } catch (error) { failures.push(`${profile.id}: ${error.message}`); continue }
-        if (!fetched.complete) failures.push(`${profile.id}: ${fetched.warnings.join(' ')}`)
-        qualifications.add(profile,fetched.swimmer)
-        const rows = tempusResultRows(profile.id, fetched.results)
-        attempted += rows.length
-        if (rows.length) {
-          const existingResult = await supabaseRequest(`competition_results?profile_id=eq.${profile.id}&source=eq.tempus&select=event,pool,result_time&limit=10000`)
-          const best = new Map()
-          if (existingResult.ok) (await existingResult.json()).forEach((item) => { if (Number.isFinite(item.result_time)) { const key = `${item.event}|${item.pool || ''}`; best.set(key, Math.min(best.get(key) ?? Infinity, item.result_time)) } })
-          if (!existingResult.ok) { failures.push(`${profile.id}: tidigare resultat kunde inte hämtas.`); continue }
-          const improved = fetched.complete ? newTempusBests(rows, best) : []
-          const upsert = await storeTempusRows(supabaseRequest, rows)
-          synced += upsert.saved
-          if (upsert.ok) { if (improved.length) await awardCompetitionBest(profile.id, improved) } else failures.push(`${profile.id}: resultat kunde inte sparas (HTTP ${upsert.status}).`)
-        }
-      }
-      await qualifications.save(supabaseRequest, failures)
-      const syncedAt = await saveTempusSyncTimestamp('manual', { synced, attempted, profileId: requestedProfileId || null, profileCount: targetProfiles.length, complete: failures.length === 0, failures })
-      return sendJson(response, 200, { synced, attempted, failures, complete: failures.length === 0, profileId: requestedProfileId || null, profileCount: targetProfiles.length, syncedAt })
+      const targetProfiles = profiles.filter(profile => (!requestedProfileId || profile.id === requestedProfileId) && moduleAllowsGroup(setting, profile.training_group))
+      return sendJson(response, 200, await syncTempusProfiles(targetProfiles, modules, 'manual', requestedProfileId || null))
     }
 
     if (action === 'delete-profile') {

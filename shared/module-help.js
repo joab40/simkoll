@@ -72,8 +72,8 @@ export const MODULE_HELP = {
     'Välj grupp och period för att jämföra med föregående period. Planerade simmeter kommer från träningsplaneringen. Simmarnas svar visar hur de upplevde träningen.',
   ],
   competition: [
-    'Hämta tävlingsresultat från Tempus och följ simmarnas personbästan.',
-    'Kontrollera Tempus-ID på simmarkortet och synka resultaten. Äldre personbästan kan läggas in manuellt. Kommande starter och laguppställningar finns i Simtävlingar.',
+    'Jämför personbästa med bästa tid under en vald period.',
+    'Hämta alla lopp från Tempus för en simmare eller alla. Välj kortbana eller långbana och en period. Om du har tillgång till Kvalkollen kan du välja en kvaltävling och se marginalen till kvaltiden. Öppna en gren för att se enskilda lopp. Manuella personbästan visas separat och räknas inte i Kvalkollen.',
   ],
   quiz: [
     'Skapa quiz, omröstningar och andra aktiviteter för simmarna.',
@@ -99,7 +99,7 @@ export const MODULE_HELP = {
   ],
   qualifications: [
     'Kvalkollen visar vilka simmare som klarat kvaltider och hur nära övriga är i varje gren.',
-    'Läs in kvaltider från PDF och kontrollera kvalperiod, klass och bassänglängd. Resultaten hämtas från Tempus. Kontrollera klassvalet på simmarkortet och välj om simmaren får se kvalet.',
+    'Läs in kvaltider från PDF och kontrollera kvalperiod, klass och bassänglängd. Kvalkollen räknar bästa sparade Tempus-tid inom perioden, även om simmaren har ett snabbare PB från ett tidigare år. Saknas lopp? Hämta på nytt i Tävlingsresultat och uppdatera Kvalkollen. Välj på simmarkortet om simmaren får se kvalet.',
   ],
   meets: [
     'Se vad varje simmare ska simma och uppdatera lagkappsuppställningar.',

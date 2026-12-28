@@ -97,7 +97,7 @@ function Editor({api,cancel,select}) {
 }
 
 function Board({profiles,api}) {
-  const {meet,links,meets} = api.data
+  const {meet,links,meets,historyStatus} = api.data
   const [search,setSearch] = useState('')
   const [filter,setFilter] = useState('all')
   const [event,setEvent] = useState('')
@@ -112,6 +112,10 @@ function Board({profiles,api}) {
   const shown = people.filter(p=>filter==='unassigned' ? !p.link?.category : filter==='all' ? !event || p.events.length : p[filter].length)
   const classes = [...new Set(meet.standards.map(s=>s.category))]
   return <>
+    {historyStatus && historyStatus !== 'checked' && <div className="qual-history-warning" role="status">
+      <strong>{historyStatus === 'partial' ? 'Hämtningen från Tempus blev ofullständig.' : 'Gruppens lopphistorik behöver kontrolleras.'}</strong>
+      <span>Kvaltider kan saknas. Hämta alla lopp i Tävlingsresultat och uppdatera sedan Kvalkollen.</span>
+    </div>}
     <div className="qual-stats">
       <div><small>Kvalade simmare</small><strong>{people.filter(p=>p.qualified.length).length}</strong></div>
       <div><small>Kvalade starter</small><strong>{people.reduce((n,p)=>n+p.qualified.length,0)}</strong></div>
@@ -119,6 +123,7 @@ function Board({profiles,api}) {
     </div>
     <section className="qual-card">
       <h2>Simmare i valda grupper</h2>
+      <small>Bästa sparade Tempus-tid under kvalperioden räknas för varje bassänglängd. Även lopp efter ett tidigare PB kan ge kval.</small>
       <small>Auto använder födelseår och tävlingsklass från Tempus för tävlingsåret. Saknas en träff? Hämta Tempus-data under Tävlingsresultat eller välj klass själv. Välj Ingen klass för att avstå.</small>
       <div className="qual-fields">
         <label>Simmare<input type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Sök på namn"/></label>

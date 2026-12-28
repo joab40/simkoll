@@ -117,12 +117,13 @@ test('coach grant, module scope, personal opt-in and class reset are checked by 
   const [user,other,id,actor]=Array.from({length:4},(_,i)=>'12345678-0000-4000-8000-11111111111'+i)
   const coach=createCoachToken({id:actor,role:'coach'})
   const lead=createCoachToken({id:actor,role:'head_coach'})
-  let enabled=false,grant=false,link,year=2013,group='junior'
+  let enabled=false,grant=false,link,year=2013,group='junior',batch
   t.mock.method(globalThis,'fetch',async(resource,opts={})=>{
     const url=new URL(resource)
     const table=url.pathname.split('/').at(-1)
     const body=opts.body && JSON.parse(opts.body)
     const reply=Response.json
+    if(table==='app_settings' && url.searchParams.get('setting_key')==='eq.tempus_sync') return reply([{setting_value:{batch}}])
     if(table==='app_settings') return reply(enabled?[{setting_key:'module_qualifications',setting_value:{scope:'groups',groupIds:['junior']}}]:[])
     if(table==='coach_accounts')return reply([{id:actor,navigation_assignment:{coach:{qualifications:grant}}}])
     if(table==='profile_sessions')return reply([{profile_id:user}])
@@ -146,7 +147,7 @@ test('coach grant, module scope, personal opt-in and class reset are checked by 
   async function call(code,action,fields={}){
     const res={setHeader(){},status(s){this.code=s;return this},json(obj){this.data=obj}}
     await handler({method:action?'POST':'GET',headers:{cookie:'simkoll_session=test','x-simkoll-code':code},
-      query:{qualifications:'true',...(code==='swimmer'?{profileId:other}:{})},
+      query:{qualifications:'true',...(!action ? fields : {}),...(code==='swimmer'?{profileId:other}:{})},
       body:action?{action:'qualification-'+action,meetId:id,profileId:user,category,...fields}:undefined},res)
     return res
   }
@@ -163,7 +164,19 @@ test('coach grant, module scope, personal opt-in and class reset are checked by 
   assert.equal(auto.links[0].visible,false)
   assert.equal(auto.links[0].category,category)
   assert.equal(auto.links[0].events[0].status,'qualified')
+  assert.equal(auto.historyStatus,'unverified')
+  batch={complete:false,profileCount:1,scope:'all'}
+  assert.equal((await call(coach)).data.historyStatus,'partial')
+  batch={complete:true,profileCount:1,scope:'groups',groupIds:['senior']}
+  assert.equal((await call(coach)).data.historyStatus,'unverified')
+  batch.groupIds=['junior']
+  assert.equal((await call(coach)).data.historyStatus,'checked')
   assert.doesNotMatch(JSON.stringify(auto),/birth_year|division|tempus_id/)
+  const periods=(await call(coach,null,{profileId:user,periods:'true'})).data
+  assert.equal(periods.meets[0].category,category)
+  assert.deepEqual(periods.meets[0].standards,meet.standards.filter(s=>s.category===category))
+  assert.doesNotMatch(JSON.stringify(periods),/birth_year|division|tempus_id/)
+  assert.equal((await call(coach,null,{profileId:other,periods:'true'})).code,403)
   assert.deepEqual((await call('swimmer')).data.meets,[])
   year=2010
   assert.equal((await call(coach,'visibility',{automatic:true,visible:true})).code,409)

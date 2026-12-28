@@ -43,7 +43,7 @@ Vite varnar fortfarande för två enskilda JavaScript-filer över 500 kB efter m
 
 - `src/main.jsx` hanterar appens start, session och navigering. Tränarsidorna samlas i `src/coach-view.jsx`. Närvarokortet ingår direkt i tränarens startsida. Passbyggaren, statistik, profil och planering har egna moduler.
 - `api/workouts.js` behåller API-ingången. Passdata, import, veckoplanering, SportAdmin och assistenten ligger i separata moduler under `server/`.
-- Tempus-resultaten grupperas en gång per simmare, gren och bassäng. Varje grupp behåller de 20 senaste resultaten i samma visningsordning som tidigare. I ett lokalt jämförelsetest med 5 000 syntetiska resultat gav båda versionerna samma utdata. Medianen för själva urvalet över fem körningar gick från 348 till 2 ms.
+- Tävlingsresultat hämtar historik för en simmare åt gången. PB och periodbästa räknas på hela underlaget per gren och bassäng. Först när tränaren öppnar en rad visas de 20 senaste loppen i perioden. Resten går att visa på begäran.
 - Vid en ny uppdelning bör man jämföra inloggning, återställd session, profilstatistik, planering, tävlingsresultat, passredigering, spel och utloggning i båda rollerna. Vänta tills vyerna har laddats innan skärmbilder jämförs.
 
 ### Fullständig körning med SQL-tester

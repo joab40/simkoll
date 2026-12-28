@@ -46,16 +46,23 @@ export function checkedMeet(input) {
   return {title,season,starts,ends,standards:rows}
 }
 
+// The results browser and Kvalkollen use the same timed finishes.
+export function tempusRaceTime(result) {
+  if (result.source !== 'tempus' || !isTimeDate(result.result_date) || /^(?:dsq|dns|dq|disk)/i.test(result.swim_time || '')) return null
+  const time = result.result_time == null ? parseTrainingTime(result.swim_time) : Number(result.result_time)
+  return Number.isSafeInteger(time) && time > 0 ? time : null
+}
+
 // Compare like courses in integer hundredths. A swimmer qualifies once per event,
 // even if they beat both standards. Keep each course for the drill-down.
 export function compareQualification(meet, category, results) {
   const best = new Map()
   for (const result of results) {
-    if (result.source!=='tempus' || !isTimeDate(result.result_date) || result.result_date<meet.starts || result.result_date>meet.ends) continue
+    if (result.result_date<meet.starts || result.result_date>meet.ends) continue
     const event = raceName(result.event)
     const pool = racePool(result.pool)
-    const time = result.result_time == null ? parseTrainingTime(result.swim_time) : Number(result.result_time)
-    if (!pool || !event || !Number.isSafeInteger(time) || time<=0 || /^(?:dsq|dns|dq|disk)/i.test(result.swim_time || '')) continue
+    const time = tempusRaceTime(result)
+    if (!pool || !event || !time) continue
     const key = event+'|'+pool
     if (!best.has(key) || best.get(key).time>time) best.set(key,{time,date:result.result_date,meet:result.competition_name})
   }
