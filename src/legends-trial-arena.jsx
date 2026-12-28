@@ -2,6 +2,8 @@ import React,{useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react'
 import { useComparisonClock,useComparisonFigure } from './legends-comparison.js'
 import { Guides } from './legends-arena/guides.jsx'
 import { laneTrack, margin, metersAt, referenceTime, referenceDistance, poolX } from './legends-arena/telemetry.js'
+import { chaseTiming } from '../shared/legends-chase.js'
+import { chaseLine } from './legends-arena/chase.js'
 import { duelLine, recordLine } from './legends-arena/records.js'
 import { buildScene } from './legends-arena/scene.js'
 import { mountViewport } from './legends-arena/viewport.js'
@@ -47,9 +49,11 @@ export default function TrialArena({attempt,person,complete,leave,target,opponen
   const [game]=useState(()=>trialRace(attempt,person,opponent))
   const {me,race,opening}=game
   const guides=useRef(null)
-  const pace=useMemo(()=>target&&target.id!=='PB'?recordLine(target,race.distance):null,[target,race])
+  const {chase}=race
+  const pace=useMemo(()=>chase?chaseLine(laneTrack(race.swimmers[1])):
+    target&&target.id!=='PB'?recordLine(target,race.distance):null,[chase,target,race])
   const [pb,setPB]=useState(!pace)
-  const [guide,setGuide]=useState(true)
+  const [guide,setGuide]=useState(!chase)
   const other=useMemo(()=>opponent&&laneTrack(race.swimmers.find(p=>p.lane===5)),[race,opponent])
   const lines=useMemo(()=>{
     const active=pace&&guide?[pace]:[]
@@ -57,7 +61,7 @@ export default function TrialArena({attempt,person,complete,leave,target,opponen
     if(!pb||!attempt.ghost)return active
     // In a tour final the adjacent lanes are occupied by opponents.
     // Read the PB clock without introducing a fifth athlete in the scene.
-    const ghost=race.personal??race.swimmers.find(p=>p.ghost)??raceFromHeat(
+    const ghost=race.personal??race.swimmers.find(p=>p.ghost&&!p.chase)??raceFromHeat(
       trialHeat(attempt.event,attempt.pool,person,attempt.ghost)).swimmers[0]
     return [...active,{id:'PB',color:'#4dffa1',track:laneTrack(ghost)}]
   },[race,pb,attempt,person,pace,guide,other])
@@ -150,35 +154,39 @@ export default function TrialArena({attempt,person,complete,leave,target,opponen
   const lead=other&&liveGap(track,other,elapsed)
   const split=other||pace||attempt.tour||!attempt.ghost||!mark?null:me.marks[mark-1]-race.swimmers[1].marks[mark-1]
   const distance=pace&&metersAt(track,elapsed)
-  const gap=pace&&Math.round(100*(elapsed-referenceTime(pace,distance,race.distance)))
+  const atWall=chase&&mark>0&&elapsed-me.marks[mark-1]<2.2
+  const gap=atWall?Math.round(100*(me.marks[mark-1]-pace.track.p.marks[mark-1])):
+    chase?liveGap(track,pace.track,elapsed):pace&&Math.round(100*(elapsed-referenceTime(pace,distance,race.distance)))
   return <section className="pb-live">
     <div className="pb-between"><strong>{eventLabel(attempt.event)} · {attempt.pool} m bassäng</strong>
       <button type="button" onClick={leave}>Avbryt</button></div>
     <div className="pb-water">
-      <canvas ref={canvas} hidden={simple} aria-label={'Din avatar i 3D på bana 4'+(opponent?' mot '+opponent.nickname+' på bana 5':'')}/>
+      <canvas ref={canvas} hidden={simple} aria-label={'Din avatar i 3D på bana 4'+(chase?' mot rekordspöket på bana 5':opponent?' mot '+opponent.nickname+' på bana 5':'')}/>
       {!simple&&<Guides {...{guides,race,lines}}/>}
       {simple&&<div className="pb-flat">{race.swimmers.map(p=>{
         const i=lengthAt(p,time),start=i?p.marks[i-1]:p.reaction
         const share=Math.max(0,Math.min(1,(time-start)/(p.marks[i]-start)))
-        const x=other?poolX(metersAt(p===me?track:other,elapsed),race.pool)/race.pool:i%2?1-share:share
+        const x=other||chase?poolX(metersAt(p===me?track:other||pace.track,elapsed),race.pool)/race.pool:i%2?1-share:share
         return <div key={p.lane}>{p.name}<div><i style={{left:x*100+'%'}}/>
           {pace&&guide&&p===me&&<b style={{position:'absolute',top:-8,height:23,width:3,background:pace.color,
             left:100*poolX(referenceDistance(pace,elapsed,race.distance),race.pool)/race.pool+'%'}}/>}
         </div></div>
       })}</div>}
-      {!simple&&time===opening&&!running&&camera==='tv'&&(opponent?<DuelIntroduction {...{person,opponent}}/>:<LaneIntroduction person={person}/>)}
+      {!chase&&!simple&&time===opening&&!running&&camera==='tv'&&(opponent?<DuelIntroduction {...{person,opponent}}/>:<LaneIntroduction person={person}/>)}
       <div className="pb-clock">{kmTime(Math.round(elapsed*100))}</div>
       {other&&<div className="pb-gap pd-gap">{time<=0?'Kompisduell':lead===0?'Sida vid sida':
         hundredths(lead)+' s '+(lead<0?'före':'efter')+' bana 5'}</div>}
-      {pace&&guide&&<div className="pb-gap" style={{color:pace.color}}>{pace.id} · {time<=0?kmTime(pace.total):
+      {pace&&(guide||chase)&&<div className="pb-gap" style={{color:chase?'#86f5ff':pace.color}}>
+        {pace.id} · {atWall&&mark*me.pool+' m · '+(mark%chase.step?'≈ ':'')}{time<=0?kmTime(pace.total):
         (gap>0?'+':gap<0?'−':'±')+(Math.abs(gap)/100).toFixed(2).replace('.',',')+' s'}</div>}
       <div className="pb-cue" data-go={cue.ready&&running}>{!ready?'Öppnar arenan…':label}</div>
       {split!=null&&<div className="pb-gap">{mark*me.pool} m · {split===0?'Lika med PB':Math.abs(split).toFixed(2).replace('.',',')+' s '+(split<0?'före':'efter')+' PB'}</div>}
     </div>
     <div className="pb-between pb-line"><span>4 · {me.name}</span>
-      {opponent?<span className="pd-peer">5 · {opponent.nickname} · PB {kmTime(opponent.total)}</span>:
+      {chase?<span className="pd-peer">5 · Rekordspöket · {chase.id} · {kmTime(chase.total)}</span>:opponent?<span className="pd-peer">5 · {opponent.nickname} · PB {kmTime(opponent.total)}</span>:
         attempt.tour?<span>Final · 4 simmare</span>:attempt.ghost?<span>5 · Mitt PB · {kmTime(attempt.ghost.total)}</span>:<span>Första tiden i grenen</span>}
     </div>
+    {chase&&beforeStart&&<p className="pb-disclaimer">{chaseTiming(chase)}</p>}
     {!beforeStart&&<LiveSplit track={track} time={elapsed}/>}
     {me.effort&&race.distance>=100&&<div className="pb-strain">
       <strong>{strategies[me.effort.plan].label}</strong>
@@ -190,7 +198,7 @@ export default function TrialArena({attempt,person,complete,leave,target,opponen
         <i style={{background:'#ff9b43'}}/>Kompisens PB · {guide?'På':'Av'}
       </button>}
       {pace&&<button type="button" className="pb-line-toggle" aria-pressed={guide} onClick={()=>setGuide(!guide)}>
-        <i style={{background:pace.color}}/>{pace.label} · {kmTime(pace.total)} · {pace.track?'Mellantider':'Snittfart'}
+        <i style={{background:pace.color}}/>{chase?pace.id+'-linje · '+(guide?'På':'Av'):<>{pace.label} · {kmTime(pace.total)} · {pace.track?'Mellantider':'Snittfart'}</>}
       </button>}
       {!simple&&attempt.ghost&&<button type="button" className="pb-line-toggle" aria-pressed={pb} onClick={()=>setPB(!pb)}>
         {other?<><i style={{background:'#4dffa1'}}/>Mitt PB</>:'PB-linje'} · {pb?'På':'Av'}</button>}

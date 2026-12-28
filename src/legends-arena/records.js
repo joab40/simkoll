@@ -1,5 +1,6 @@
 import snapshot from './record-snapshot.json' with {type:'json'}
 import { laneTrack } from './telemetry.js'
+import { chaseLine } from './chase.js'
 import { levels,recordId,recordLevels,recordSlot,parseRecordTime,recordSplits,rowError } from '../../shared/legends-record-book.js'
 
 // The bundled snapshot is immutable. A revision only contains the club's edits.
@@ -69,13 +70,15 @@ export function duelLine(track){
 }
 
 export function referenceLines(race,tracks,focus,refs,category,changes){
-  const ghost=race.personal?laneTrack(race.personal):tracks.find(t=>t.p.ghost)
+  const ghost=race.personal?laneTrack(race.personal):tracks.find(t=>t.p.ghost&&!t.p.chase)
+  const chase=tracks.find(t=>t.p.chase)
   const total=ghost?.p.total??refs?.bests?.[focus.lane]??focus.best
   const local=race.relay?'Lagbästa':'Personbästa'
   return [
-    {id:'PB',label:local,color:'#4dffa1',total,track:ghost,offset:race.clip?.offset},
+    {id:'PB',label:local,color:'#4dffa1',total,track:ghost,offset:chase?0:race.clip?.offset},
     ...(race.duel?[duelLine(tracks.find(t=>t.p.lane===5))]:[]),
     {id:'SPEL',label:race.relay?'Bästa synliga lagtid':'Spelrekord',color:'#67b4ff',total:refs?.club},
-    ...levels.map(id=>recordLine(lookupRecord(race.code,category,id,changes),race.distance)??{id,...recordLevels[id]}),
+    ...levels.map(id=>chase&&id===race.chase.id&&category===race.chase.category?chaseLine(chase,race.clip?.offset):
+      recordLine(lookupRecord(race.code,category,id,changes),race.distance)??{id,...recordLevels[id]}),
   ]
 }

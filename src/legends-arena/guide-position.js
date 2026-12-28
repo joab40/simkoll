@@ -4,7 +4,7 @@ import { poolX, referenceDistance } from './telemetry.js'
 
 // A visual anchor only. Splits, timing differences and records use the race clock.
 export function guideX(line,race,time,pose){
-  const swimmer=(line.id==='PB'||line.id==='PB 5')&&line.track?.p
+  const swimmer=(line.id==='PB'||line.id==='PB 5'||line.track?.p?.chase)&&line.track?.p
   if(!swimmer)return poolX(referenceDistance(line,time,race.distance),race.pool)
 
   // Use the rendered pose, including any replay offset. Tour finals have no

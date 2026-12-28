@@ -94,7 +94,7 @@
 @container career (max-width:380px) {
   .sc-game .pd-list button:not(.sl-race-button) { font-size:14px; padding:6px; gap:6px; grid-template-columns:35px minmax(0,1fr) max-content }
   .pd-list small { font-size:10px }
-  .pd-modes { grid-template-columns:.85fr 1.48fr 1fr; gap:1px }
+  .pd-modes { grid-template-columns:.78fr 1.36fr 1.26fr; gap:1px }
 }
 @media (prefers-reduced-motion:no-preference) {
   .pd-match .pd-face,.pd-intro>div { animation:pd-surface .35s ease-out both }

@@ -7,6 +7,7 @@ import { tourEntry, tourResult } from './legends-tour.js'
 import { strategies } from './legends-pacing.js'
 import { startTapEffect } from './legends-start.js'
 import { flightSnapshot } from './legends-entry.js'
+import { issueChase } from './legends-chase.js'
 
 export const trialEvents=pool=>[25,50].includes(pool)?eventChoices(pool).filter(e=>!e.relay):[]
 export const trialKey=(pool,event)=>pool+'-'+eventCode(event)
@@ -114,6 +115,12 @@ export function beginTrial(input,model,progress,book,id,now){
   const event=trialEvents(pool).find(e=>e.stroke===stroke&&e.distance===distance)
   check(event&&!input.relay,'Välj en individuell gren och bassäng.')
   const key=trialKey(pool,event)
+  let chase
+  if(input.chase!==undefined){
+    check(!book.duel&&input.meetId===undefined&&input.opponentId===undefined&&input.challengeId===undefined&&!input.price,
+      'Rekordjakten är ett fristående, gratis testlopp.')
+    chase=issueChase(input.chase,event,pool,key,book)
+  }
   // Neutral form on every test. Only authenticated duels and tour races
   // compete for a reward. A plain test never consumes a start.
   const {plan='even'}=input
@@ -130,7 +137,8 @@ export function beginTrial(input,model,progress,book,id,now){
     tour.terms=startTerms(book,tour.id,event,today,config)
   }
   const duel=book.duel&&socialTerms('duel',book.tour.today,book.tour.config)
-  return {id,started:now,key,event,pool,base,raceClass,stage,...(stageBest&&{stageBest}),...(tour&&{tour}),...(duel&&{duel}),ghost:reference(recordsFor(book,key).best)}
+  return {id,started:now,key,event,pool,base,raceClass,stage,...(stageBest&&{stageBest}),...(tour&&{tour}),...(duel&&{duel}),
+    ...(chase&&{chase}),ghost:reference(recordsFor(book,key).best)}
 }
 
 // Hundredths attributed to the tap alone. Reuse exactly the same rounding
@@ -173,7 +181,7 @@ export function finishTrial(state,body,now,date,socialStarts){
   const score=trialScore(attempt,moves)
   check(now-attempt.started>=(simulated?0:score.total*10+trialIntro*1000-150),'Loppet är inte klart.')
   const result={...score,...version(attempt),date:attempt.tour?.terms?.date??date,id:attempt.id,
-    moves:[...moves],...(simulated&&{simulated:true}),ghost:reference(attempt.ghost)}
+    moves:[...moves],...(simulated&&{simulated:true}),...(attempt.chase&&{chase:attempt.chase}),ghost:reference(attempt.ghost)}
   if(attempt.stage){
     result.stage=attempt.stage
     if(!attempt.stageBest||score.total<attempt.stageBest)result.stagePB=attempt.stageBest?'improved':'first'

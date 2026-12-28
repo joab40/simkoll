@@ -65,7 +65,8 @@ export default function Finish({result,previous,person,event,pool,duelWin}){
   const medal=award?.place<=3
   const aqua=award&&aquaPoints({key:pool+'-'+eventCode(event),total,raceClass:award.raceClass})
   const [motion]=useState(()=>!window.matchMedia('(prefers-reduced-motion: reduce)').matches)
-  const celebrate=pb||medal||!!duelWin||!!result.stagePB
+  const wonChase=result.chase&&total<result.chase.total
+  const celebrate=pb||medal||!!duelWin||!!result.stagePB||!!wonChase
   const title=award?.record?recordLevels[award.record].label:!previous?'Ditt första PB!':pb?'Nytt personbästa!':
     result.stagePB==='improved'?'Nytt klassbästa!':medal?['Du vann!','Silver!','Brons!'][award.place-1]:duelWin?'Du vann duellen!':delta===0?'Tangerat PB!':'I mål!'
   return <section className="tw-finish" data-celebrate={celebrate} data-world={award?.record==='VR'}>
@@ -73,7 +74,7 @@ export default function Finish({result,previous,person,event,pool,duelWin}){
       <i key={i} style={{left:(i*37%100)+'%',animationDelay:(i*7%13)/13+'s'}}/>)}</div>}
     {celebrate&&<Winner {...{person,motion}}/>}
     <div className="tw-mark" role="status">
-      <span>{result.simulated&&'Simulerat · '}{meet?.name||(result.duel?'Kompisduell':'Testlopp')} · {pool} m bassäng</span>
+      <span>{result.simulated&&'Simulerat · '}{meet?.name||(result.chase?'Rekordjakten · '+result.chase.id:result.duel?'Kompisduell':'Testlopp')} · {pool} m bassäng</span>
       <h2>{title}</h2>
       <b>{eventLabel(event)}</b>
       <strong>{kmTime(total)}</strong>
@@ -83,6 +84,7 @@ export default function Finish({result,previous,person,event,pool,duelWin}){
       {result.stage&&<b>{stageNames[result.stage]}{result.stagePB==='first'?' · Första tiden i klassen':result.stagePB?' · ★ Ditt bästa lopp i klassen':''}</b>}
       {award?.seniorStart&&<b>Även med i seniorernas rekordjakt</b>}
       {award?.record&&<b>★ Du slog rekordlinjen i spelet!</b>}
+      {wonChase&&<b>★ Du slog rekordspöket!</b>}
     </div>
     {award&&<div className="tw-rank">
       {medal&&<Medal place={award.place} level={meet.level}/>}

@@ -1,0 +1,91 @@
+.rc-pick,.rc-report,.rc-player {
+  display:grid; grid-template-columns:minmax(0,1fr); gap:12px; font-variant-numeric:tabular-nums;
+}
+.pb-room .rc-pick h3,.pb-room .rc-report h3 { font-size:clamp(20px,3cqw,26px); margin:0 }
+.rc-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px }
+.sc-game .rc-grid button:not(.sl-race-button),.rc-grid>div {
+  display:flex; flex-direction:column; justify-content:space-between; align-items:start;
+  background:#061c37; border:1px solid #32648c; border-radius:13px;
+  padding:clamp(9px,1.45cqw,16px); gap:7px; color:white; text-align:left;
+}
+.rc-grid span { display:block; font-size:clamp(12px,1.55cqw,14px); color:var(--pale); font-weight:650; line-height:1.28 }
+.rc-grid b { display:block; margin-bottom:3px; color:var(--rk); letter-spacing:.03em }
+.rc-grid strong { font-size:clamp(20px,3.1cqw,29px); line-height:1.14; letter-spacing:-.04em }
+.sc-game .rc-grid button:not(.sl-race-button):is(:hover,[aria-pressed=true]):enabled {
+  background:linear-gradient(130deg,#105479,#092c50); border-color:var(--cyan); box-shadow:inset 0 0 0 1px var(--cyan);
+}
+.sc-game .rc-grid button:disabled { cursor:default }
+.sc-game .rc-grid button:disabled strong { font-size:14px; color:var(--pale) }
+.rc-grid>div { border-style:dashed; background:transparent; color:var(--gold) }
+.rc-target {
+  display:grid; gap:5px; background:linear-gradient(110deg,#124363,#0a2b47); border-radius:14px;
+  padding:13px 16px; border-left:3px solid var(--cyan);
+}
+.rc-target strong { font-size:22px; color:var(--gold); letter-spacing:-.03em }
+.pb-room .rc-target p,.rc-report p,.rc-player p { margin:0; color:var(--pale); font-size:14px; line-height:1.45 }
+.ta-panel .rc-switch { margin:0 }
+.rc-list { overflow:auto; max-height:clamp(270px,49dvh,480px); scrollbar-color:#3585b0 #042341 }
+.rc-legend,.sc-game .rc-list .rc-row:not(.sl-race-button) {
+  display:grid; grid-template-columns:minmax(0,1.2fr) 1fr 1fr 1fr 24px; align-items:center;
+  text-align:right; width:100%; gap:4px 10px; padding:12px; font-size:16px; line-height:1.2;
+}
+.sc-game .rc-list .rc-row:not(.sl-race-button) {
+  color:white; background:#061d37; border:1px solid #25587d; border-radius:12px; margin:0 0 7px;
+}
+.sc-game .rc-list .rc-row:not(.sl-race-button):is(:hover,:focus-visible) { background:#0a3657; border-color:var(--cyan); outline-offset:-3px }
+.rc-row>span:first-child { text-align:left }
+.rc-row>span:nth-child(3),.rc-row svg { color:var(--cyan) }
+.rc-row b { white-space:nowrap }
+.rc-row b[data-sign="1"] { color:var(--ta-slow) }
+.rc-row b[data-sign="-1"] { color:var(--ta-fast) }
+.rc-row>small { grid-column:2/5 }
+.rc-row svg { width:22px; grid-area:1/5/3; justify-self:end }
+.rc-row small { font-size:13px; font-weight:550; color:var(--pale) }
+.rc-row span small { display:block; margin-top:4px }
+.rc-row:has(>small)>span:first-child { grid-row:1/3 }
+.rc-legend { color:var(--pale); font-size:13px; padding-block:0; font-weight:750 }
+.rc-panes { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px }
+.rc-lane { position:relative; border:1px solid #347ba2; border-radius:13px; background:#04162c; overflow:hidden }
+.rc-lane>div { display:flex; gap:6px; justify-content:space-between; align-items:center; font-size:clamp(12px,1.6cqw,15px); padding:10px }
+.rc-lane span { color:var(--pale); font-size:.92em }
+.rc-lane b { color:var(--gold) }
+.rc-lane+.rc-lane b { color:var(--cyan) }
+.rc-lane strong { white-space:nowrap }
+.rc-lane canvas { width:100%; aspect-ratio:1.77; display:block }
+.rc-lane div[role=alert] { position:absolute; inset:24% 0; justify-content:center; flex-wrap:wrap }
+.rc-controls { display:grid; grid-template-columns:max-content minmax(0,1fr) max-content; gap:12px; align-items:center }
+.rc-controls input[type=range] { width:100%; cursor:pointer; padding:0; margin:0; accent-color:var(--cyan) }
+.sc-game .rc-player button:not(.sl-race-button),.sc-game .rc-pick .pb-actions button:not(.sl-race-button),.sc-game .rc-player select {
+  font-size:14px; padding:7px 12px; min-height:42px;
+}
+.sc-game .rc-player select {
+  border-radius:10px; background:#03172d; border:1px solid #32749e; font-weight:750; color:white; color-scheme:dark;
+}
+.sc-game .rc-chapters button:not(.sl-race-button) { flex:1 0 auto; padding:6px 9px; font-size:13px }
+.sc-game .rc-player button.sc-primary:not(.sl-race-button) { min-width:90px }
+@container (max-width:760px) {
+  .rc-grid { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .rc-panes { grid-template-columns:minmax(0,1fr); gap:7px }
+  .rc-lane canvas { max-height:28dvh }
+  .rc-lane>div { padding:7px 10px }
+  .rc-legend,.sc-game .rc-list .rc-row:not(.sl-race-button) {
+    grid-template-columns:minmax(0,1fr) 4.1em 4.1em 5.3em 18px; font-size:clamp(11px,3cqw,14px);
+    padding-inline:7px; gap:5px;
+  }
+  .rc-row>span:first-child { font-size:1.05em }
+  .sc-game .rc-list .rc-row svg { width:17px; height:17px }
+  .rc-row small { font-size:11px }
+  .rc-row:has(>small)>span:first-child { grid-row:auto }
+  .rc-row>small { grid-column:1/5; text-align:left }
+}
+@container (max-width:495px) {
+  .rc-controls { grid-template-columns:1fr max-content; gap:5px }
+  .rc-controls input[type=range] { grid-area:1/1/2/3; min-height:26px }
+  .rc-player,.rc-report { gap:9px }
+  .rc-player>.pb-between { gap:5px }
+  .sc-game .rc-player select { width:100% }
+  .rc-player>.pb-between .pb-actions { width:100% }
+  .sc-game .rc-player button:not(.sl-race-button),.sc-game .rc-pick .pb-actions button:not(.sl-race-button) { padding:6px 8px; font-size:13px }
+  .rc-legend,.sc-game .rc-list .rc-row:not(.sl-race-button) { grid-template-columns:minmax(0,1fr) 3.2em 3.2em 4.9em 20px; gap:4px }
+  .rc-row span small { font-size:10px }
+}

@@ -148,7 +148,7 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
     if(table==='app_settings')return Response.json(enabled?[
       {setting_key:'module_swim_legends',setting_value:{scope:'groups',groupIds:['junior']}},
       {setting_key:'swim_legends_beta',setting_value:{groupId:betaGroup,profileIds:invites}},
-      ...published,
+      ...published.filter(row=>row.setting_key!=='swim_legends_records'||url.searchParams.get('setting_key').includes(row.setting_key)),
     ]:[])
     if(table==='coach_accounts')return Response.json([{id:url.searchParams.get('id').slice(3),navigation_assignment:{coach:{legends:granted}}}])
     if(table==='profiles' && url.searchParams.get('id')?.startsWith('in.')){
@@ -574,6 +574,32 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
     assert.deepEqual(rows.get(a).training_state,account.training_state)
     assert.equal(rows.get(a).training_revision,account.training_revision)
     assert.equal(rows.get(a).revision,account.revision)
+  })
+  await t.test('a test race locks the published club record for the owner and ignores finish-time edits',async()=>{
+    const old=structuredClone(rows.get(a))
+    const key='25-50-freestyle',slot=key+'|Dam|KJR'
+    const entry={time:'25,68',splits:'12,01',holder:'Private fixture',meet:'',date:''}
+    published.push({setting_key:'swim_legends_records',setting_value:{revision:7,value:{[slot]:entry}}})
+    try{
+      const chase={id:'KJR',category:'Dam',total:2568}
+      const start={action:'trial-start',stroke:'freestyle',distance:50,pool:25,
+        avatarRevision:old.revision,revision:old.trial_revision}
+      assert.equal((await call({...start,chase:{...chase,total:2500}})).code,409)
+      const issued=await call({...start,chase:{...chase,times:[1,2567],reactions:[0]}})
+      assert.equal(issued.code,200)
+      const {active,revision}=issued.data
+      assert.deepEqual(active.chase.times,[1201,1367])
+      assert.doesNotMatch(JSON.stringify(active),/Private fixture/)
+      entry.time='25,12'
+      const save={action:'trial-finish',simulate:true,revision,id:active.id,chase:{total:1}}
+      const result=(await call(save)).data.result
+      assert.deepEqual(result.chase,active.chase)
+      assert.deepEqual((await call(save)).data.result,result)
+      const {book}= (await call({action:'trial-open'})).data
+      assert.deepEqual(book.tests[key].recent[0].chase,active.chase)
+      assert.deepEqual(rows.get(a).training_state,old.training_state)
+      assert.equal(rows.get(a).training_revision,old.training_revision)
+    }finally{published.pop();rows.set(a,old)}
   })
   await t.test('a duel authorizes the opponent twice, shares one game clock and only saves the challenger',async()=>{
     const old=structuredClone(rows.get(a))

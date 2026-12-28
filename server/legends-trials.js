@@ -70,7 +70,8 @@ export async function legendsTrials(profileId,group,body,gameFilter,studio,invit
       trainingContext(profileId,group,player,{development:true,today,balances:!!body.price&&!duel}),
       invitedRace?challengeOpponent(player,group,invited,body):duel?duelOpponents(player,group,invited,body):null])
     const progress=careerProgress(development.now,{levels:levelRules(studio?.levels?.value),strokeCurve:specialRules(studio?.special?.value).curve})
-    const active=beginTrial(body,player.model,progress,{tests:state.tests,km,ledger:state.ledger,socialStarts:social,duel:!!opponent,plans:state.plans,tourLog:body.meetId?tour().log:undefined,tour:{today,config}},randomUUID(),Date.now())
+    const active=beginTrial(body,player.model,progress,{tests:state.tests,km,ledger:state.ledger,socialStarts:social,duel:!!opponent,
+      lookupRecord,changes:studio?.records?.value,plans:state.plans,tourLog:body.meetId?tour().log:undefined,tour:{today,config}},randomUUID(),Date.now())
     if(active.tour)confirmRace(active,lookupRecord,studio?.records?.value)
     if(active.tour||active.duel)active.rates=raceRates(player.model.favoriteStroke,studio?.special?.value)
     if(body.price&&!active.duel){

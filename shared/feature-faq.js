@@ -116,6 +116,8 @@ export const FEATURE_FAQ = [
   { id:'swim-legends-trials', section:'games', question:'Hur kör jag testlopp i 3D och ser mina personbästa i Swim Legends?', answer:[
     'Välj Testlopp i Simhallen. Välj gren och bassänglängd. Tryck på Jag är redo och sedan på grönt vid start och vid varje vändning. Du simmar på bana 4. Första gången sätter du en tid. Har du redan ett personbästa simmar din skugga på bana 5 med mellantiderna från det loppet.',
     'Välj Simmarkompis för att möta en avatar i din träningsgrupp på bana 5. Kompisen behöver ha delat sitt spel-PB för samma gren och bassäng. Du styr delningen av dina egna speltider under Min synlighet i klubben i Klubbrummet.',
+    'Välj Rekordjakten för ett gratis testlopp mot ett rekord ur Rekordboken. Välj klass och till exempel ett publicerat klubbrekord eller ett världsrekord. Rekordspöket på bana 5 simmar på rekordtiden. Teknik, start och saknade mellantider simuleras.',
+    'Efter målgång kan du jämföra start, simning, vändningar och mål i slowmotion under Loppanalys. Välj Samma frånskjut för att jämföra rörelserna oavsett reaktionstid. Öppna sparade lopp via Mina PB.',
     'Öppna Mina PB för att jämföra dina åtta senaste lopp med ditt rekord. Din snabbaste tid från testlopp, Sverigetouren eller individuella KM blir ditt PB i grenen. Kortbana och långbana har varsin lista. Lagkapper och riktiga tävlingsresultat i Simkoll räknas aldrig in.',
     'Du kan öva gratis eller välja träning med energi för att få XP och Gainz i ett enskilt simsätt. En kompisduell påverkar bara din egen träning. Efter målgång kan du se en repris i 3D.',
   ] },

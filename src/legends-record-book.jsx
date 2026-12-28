@@ -80,7 +80,8 @@ export function RecordDetail({event,row,children}){
       {!!splits?.length&&<details><summary>{splits.length===1?'1 mellantid':splits.length+' mellantider'}</summary>
         {splits.map((t,i)=><div key={i}>{event.meters*(i+1)/(splits.length+1)} m · {kmTime(t)}</div>)}</details>}
       <small>{url?<a href={url} target="_blank" rel="noreferrer">{source} ↗</a>:source}
-        {url&&' · Inläst '+snapshotDate} · {row.id==='PB'?'Sparat lopp':splits?.length?'Linje med mellantider':'Linje med jämn fart'}</small>
+        {url&&' · Inläst '+snapshotDate} · {row.id==='PB'?'Sparat lopp':!event.relay&&levels.includes(row.id)?
+          'Rekordspöket följer rekordtiden. Teknik, start och saknade mellantider simuleras.':splits?.length?'Linje med mellantider':'Linje med jämn fart'}</small>
     </>:<p>{['KR','KJR'].includes(row.id)?'Här visas klubbens tid när tränarna har publicerat den.':'Ingen tid i den här grenen och klassen ännu.'}</p>}
     {children}
   </section>

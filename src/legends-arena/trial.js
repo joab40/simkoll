@@ -2,6 +2,7 @@ import { initial,presets } from '../../shared/legends-player.js'
 import { meetById, tourEntry } from '../../shared/legends-tour.js'
 import { raceFromHeat } from './race.js'
 import { trialIntro, trialScore } from '../../shared/legends-trials.js'
+import { chaseLane } from './chase.js'
 
 export function trialHeat(event,pool,person,score,ghost,opponent){
   const lane=({times,total,reactions,techniques,efforts,startLevel},number,swimmer)=>({times,total,reactions,efforts,startLevel,...(techniques&&{techniques}),lane:number,swimmers:[swimmer]})
@@ -9,6 +10,11 @@ export function trialHeat(event,pool,person,score,ghost,opponent){
   if(opponent){
     lanes.push(lane(opponent.score,5,opponent))
     return {lanes,pool,event,laneCount:8,round:'Kompisduell',trial:true,duel:true,
+      ...(ghost&&{personal:lane(ghost,4,person)})}
+  }
+  if(score.chase){
+    lanes.push(chaseLane(score.chase))
+    return {lanes,pool,event,laneCount:8,round:'Rekordjakten',trial:true,
       ...(ghost&&{personal:lane(ghost,4,person)})}
   }
   if(ghost)lanes.push({...lane(ghost,5,{...person,nickname:'Mitt PB'}),ghost:true})
@@ -67,7 +73,7 @@ export function trialRace(attempt,person,opponent){
   const {pool,event,ghost,tour}=attempt
   const moves=Array(attempt.base.times.length).fill(null)
   let score=trialScore(attempt,moves)
-  const heat=trialHeat(event,pool,person,{...score,techniques:attempt.techniques},tour?null:ghost,tour?null:opponent)
+  const heat=trialHeat(event,pool,person,{...score,techniques:attempt.techniques,chase:!tour&&attempt.chase},tour?null:ghost,tour?null:opponent)
   if(tour){
     finalHeat(heat,tour,attempt.techniques)
     heat.lanes[0].best=ghost?.total

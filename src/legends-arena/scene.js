@@ -51,7 +51,25 @@ function direct(cam,poses,t,mode,race){
     tags=true
   }
   if(race.practiceCamera){
-    race.practiceCamera(cam,m,target)
+    race.practiceCamera(cam,m,target,mode)
+  }else if(race.chase&&mode==='tv'&&t<1.46){
+    // Both lanes stay visible through the flight, including a late tap.
+    const aim=(low+high)*.5
+    const gap=high-low
+    const height=back?.43:1.13
+    frame(30+gap*2,aim+3.1,back?6.54:7.15,middle+4.25,aim,height,middle-.16,
+      Math.max(1,Math.min(1.48,1.42/cam.aspect)))
+  }else if(race.chase&&mode==='tv'){
+    const mid=(low+high)*.5
+    const span=high-low
+    if(t<3.6&&span<4){
+      frame(48,mid+1.55,-.84,middle+5.25+span,mid,-.60,middle,
+        Math.min(1.48,Math.max(1,1.56/cam.aspect)))
+    }else{
+      // Pull back along the length of the pool as the record pulls away.
+      const zoom=Math.max(1,(span+3.9)/(5.25*cam.aspect))
+      frame(43,mid+1.9,5.25*zoom,middle+4.9*zoom,mid,0,middle,1)
+    }
   }else if(race.clip?.kind==='turn'&&mode==='tv'){
     // Both lanes in the frame, looking diagonally towards the same wall.
     // Track the push-off from the pool side so the lens never crosses it.
@@ -162,6 +180,17 @@ function direct(cam,poses,t,mode,race){
   return tags
 }
 
+// Give the record a distinct cyan silhouette, including textured suits and
+// skin. A regular PB still uses the swimmer's own kit and translucent tint.
+function recordTint(shader){
+  shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+    float rim = dot(normalize(vViewPosition),normal);
+    float shine = dot(normal,normalize(vec3(-.25,.84,.48)));
+    vec3 cyan = mix(vec3(.015,.23,.47),vec3(.11,.87,.94),smoothstep(-.85,.88,shine));
+    outgoingLight = mix(cyan,vec3(.85,1.,1.),1.-smoothstep(.0,.45,rim));
+    #include <opaque_fragment>`)
+}
+
 // Only animate the swimmers visible around the wall. A lane shares its
 // particle buffer and wake across all four legs. Derive visibility from
 // the clock on every seek (including backwards and skipping whole legs).
@@ -190,9 +219,10 @@ function laneActor(scene,p,pool,mobile){
             if(!material||seen.has(material))return
             seen.add(material)
             material.transparent=true
-            material.opacity=.56
-            material.color?.lerp(new T.Color(0x43ecff),.68)
+            material.opacity=leg.chase?.78:.56
+            material.color?.lerp(new T.Color(0x43ecff),leg.chase?.91:.68)
             material.emissive?.set(0x086584)
+            if(leg.chase&&material.isMeshPhongMaterial)material.onBeforeCompile=recordTint
           })
         }
       }

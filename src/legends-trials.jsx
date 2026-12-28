@@ -8,6 +8,9 @@ import { defaultTour, planTour, setTourGoal, tourDay, tourView } from '../shared
 import { StageTrack } from './legends-stages.jsx'
 import { RaceRewards } from './legends-race-rewards.jsx'
 import { confirmRace, raceRates, raceWeek, seniorLimit, settleRace } from '../shared/legends-competition.js'
+import { levels,recordLevels } from '../shared/legends-record-book.js'
+import { chaseTarget } from '../shared/legends-chase.js'
+import { ChasePicker } from './legends-chase.jsx'
 import { lookupRecord } from './legends-arena/records.js'
 import { meetById } from '../shared/legends-tour.js'
 import { favoriteRate,recordClass,specialRules,strokeReceipt,strokes,trainStroke,trainingPrice } from '../shared/legends-special.js'
@@ -31,7 +34,7 @@ const Tour=deferredPanel(()=>import('./legends-tour.jsx'),'Hämtar tävlingar…
 const Arena=deferredPanel(()=>import('./legends-trial-arena.jsx'),'Laddar 3D-arenan…')
 const difference=n=>(Math.abs(n)/100).toFixed(2).replace('.',',')
 const when=date=>new Date(date+'T12:00:00').toLocaleDateString('sv-SE',{day:'numeric',month:'short',year:'numeric'})
-const raceName=row=>(meetById(row.meetId)?.name||(row.km?'KM':'Testlopp'))+(row.simulated?' · Simulerat':'')
+const raceName=row=>(meetById(row.meetId)?.name||(row.km?'KM':row.chase?'Rekordjakten · '+row.chase.id:'Testlopp'))+(row.simulated?' · Simulerat':'')
 const source=row=>raceName(row)+' · '+when(row.date)
 const seconds=row=>row?kmTime(row.total):'–'
 const pbLabel=(row,best)=>row.total===best.total?'★ PB':'+'+difference(row.total-best.total)
@@ -59,7 +62,7 @@ function localTrials(key,store,player,progress,techniques,onProgress,today,confi
       return {tour:tourView(next,today,config),temporary}
     }
     if(body.action==='trial-start'){
-      const active=beginTrial(body,player.model,progress,{...book,duel:!!body.opponentId,socialStarts:wallet().value.socialStarts,plans:state.plans,tourLog:body.meetId?tourView(state,today,config).log:undefined,tour:{today,config}},crypto.randomUUID(),Date.now())
+      const active=beginTrial(body,player.model,progress,{...book,lookupRecord,changes,duel:!!body.opponentId,socialStarts:wallet().value.socialStarts,plans:state.plans,tourLog:body.meetId?tourView(state,today,config).log:undefined,tour:{today,config}},crypto.randomUUID(),Date.now())
       if(active.tour)confirmRace(active,lookupRecord,changes)
       if(active.tour||active.duel)active.rates=raceRates(player.model.favoriteStroke,rules)
       if(body.price&&!active.duel&&!active.tour&&strokes.includes(active.event.stroke))active.price=trainingPrice(rules,'trial',body.price,wallet().view.energy,player.model.favoriteStroke,active.event.stroke)
@@ -229,7 +232,7 @@ function Score({children,cabinet,special,goal,target,result,previous,person,temp
         difference(delta)+' s '+(delta<0?'före':'efter')+(result.ghost?' PB vid start':' ditt PB')+' · '+seconds(previous)}</p></>}
       {target&&<div className="pb-award" style={{color:target.color}}>
         <b>{target.label} · {target.id==='SPEL'||target.id==='PB'?'Spelet':target.category} · {kmTime(target.total)}</b>
-        <span>{result.total===target.total?'Precis på rekordtiden!':difference(result.total-target.total)+' s '+(result.total<target.total?'före':'efter')+' rekordlinjen'}</span>
+        <span>{result.total===target.total?'Precis på rekordtiden!':difference(result.total-target.total)+' s '+(result.total<target.total?'före':'efter')+(result.chase?' rekordspöket':' rekordlinjen')}</span>
       </div>}
       {goal&&<div className="pb-award"><b>{result.total<=goal.time?'★ Du klarade målet!':difference(result.total-goal.time)+' s till målet'} · {kmTime(goal.time)}</b></div>}
       {result.training&&!history&&<div className="pb-award"><b>{result.training.skipped?'Fri övning · Ingen energi drogs':
@@ -253,7 +256,7 @@ function Score({children,cabinet,special,goal,target,result,previous,person,temp
       </div>}
       {rivals&&<Standings {...{rivals,person,result}}/>}
       <div className="pb-actions">
-        {!opponent&&<button type="button" onClick={retry}>{tour?'Till tävlingen':target?'Rekordboken':'Nytt testlopp'}</button>}
+        {!opponent&&<button type="button" onClick={retry}>{tour?'Till tävlingen':result.chase?'Tillbaka':target?'Rekordboken':'Nytt testlopp'}</button>}
         {special&&!tour&&strokes.includes(event.stroke)&&<button type="button" onClick={()=>special(event.stroke)}>Träna {strokeName(event.stroke).toLowerCase()} →</button>}
         {tour&&!history&&<button type="button" onClick={cabinet}>★ Prisskåpet</button>}
         <button type="button" onClick={records}>{history?'← Mina PB':'★ Mina PB'}</button>
@@ -295,8 +298,9 @@ export default function Trials({homeLabel='Simhallen',box,duelTarget,club,specia
   const event=events.find(e=>e.stroke===stroke&&e.distance===distance)
   const key=trialKey(pool,event)
   const record=book&&recordsFor(book,key)
-  const [friends,setFriends]=useState(panel==='duel'||!!initialOpponent||!!initialInvitation)
-  const challenge=friends&&tab==='trial'
+  const [mode,setMode]=useState(panel==='duel'||initialOpponent||initialInvitation?'friend':'pb')
+  const challenge=mode==='friend'&&tab==='trial'
+  const hunting=mode==='chase'&&tab==='trial'
   const duel=useDuelOpponents(challenge&&!invitation&&!round&&!!book,save,player,event,pool,initialOpponent)
   const rival=invitation?.person||duel.opponent
   const [selection,select]=useState({code:key,...recordClass(playerCategory(player.model),progress.now?.stage)})
@@ -315,6 +319,8 @@ export default function Trials({homeLabel='Simhallen',box,duelTarget,club,specia
   const config=usePublished('tour')?.value||defaultTour
   const [tour,setTour]=useState(null)
   const changes=usePublished('records')?.value
+  const targets=hunting?levels.map(id=>lookupRecord(key,selection.category,id,changes)||{id,...recordLevels[id]}):[]
+  const selected=targets.find(r=>r.id===selection.level&&r.total)??targets.find(r=>r.total)
   const local=save?null:localTrials(demoKey,demoRecords,player,progress.now,techniques,onProgress,demoDay||tourDay(),config,demoMemory,rules,energyRules,changes,progress.levels)
   const latestWeek=progress.data?.raceWeek
   const confirmed=serverWeek&&(!latestWeek||serverWeek.monday>=latestWeek.monday)?serverWeek:latestWeek
@@ -329,7 +335,7 @@ export default function Trials({homeLabel='Simhallen',box,duelTarget,club,specia
       // for retry, especially if the server already committed the finish.
       if(save&&(!Number.isSafeInteger(next?.revision)||
         (body.action==='trial-open'&&(!next.book?.tests||!next.book.km))||
-        (body.action==='trial-start'&&(!next.active?.base?.times?.length||!next.km||
+        (body.action==='trial-start'&&(!next.active?.base?.times?.length||!next.km||(body.chase&&!next.active.chase)||
           (body.opponentId&&(!next.opponent?.score||next.opponent.id!==body.opponentId))))||
         (body.action==='trial-finish'&&(next.result?.id!==body.id||!next.tests)))){
         throw new Error('Kunde inte bekräfta svaret från simhallen.')
@@ -343,7 +349,8 @@ export default function Trials({homeLabel='Simhallen',box,duelTarget,club,specia
       if(next.active){
         setBook({...book,km:next.km})
         change({active:next.active,opponent:body.opponentId?(save?next.opponent:rival):null,
-          target:target.current?.code===next.active.key?target.current:null,person:{nickname:player.nickname,model,exhausted,
+          target:next.active.chase?chaseTarget(next.active.chase):target.current?.code===next.active.key?target.current:null,
+          person:{nickname:player.nickname,model,exhausted,
           ...(progress.show&&{growth:next.growth,build:next.build})}})
       }
       if(next.result){
@@ -386,7 +393,7 @@ export default function Trials({homeLabel='Simhallen',box,duelTarget,club,specia
   function prepare(item,other){
     changePool(item.pool);chooseEvent(item);setPaid(false);setStrategy('even')
     setInvitation({id:item.id,person:{...other,total:item.total}})
-    setFriends(true);go('trial')
+    setMode('friend');go('trial')
   }
   function invite(other,back=false){
     return <ChallengeButton box={box} locked={busy} person={other} event={event} pool={pool} best={record.best} club={club}
@@ -400,12 +407,13 @@ export default function Trials({homeLabel='Simhallen',box,duelTarget,club,specia
   }
   function start(item,line){
     if(item.relay){setRelay({item,line});return}
-    if(challenge&&!rival?.total)return
+    if((challenge&&!rival?.total)||(hunting&&!line))return
     target.current=line
     changePool(item.pool)
     chooseEvent(item)
     ask({action:'trial-start',...(challenge&&{opponentId:rival.id,opponentTotal:rival.total,...(invitation&&{challengeId:invitation.id})}),
-      ...(item.distance>=100&&!line&&{plan:strategy}),...(!challenge&&!line&&paid&&canTrain&&{price:rules.trial}),pool:item.pool,stroke:item.stroke,distance:item.distance,avatarRevision:player.revision})
+      ...(levels.includes(line?.id)&&{chase:{id:line.id,category:line.category,total:line.total}}),
+      ...(item.distance>=100&&(!line||hunting)&&{plan:strategy}),...(!challenge&&!line&&paid&&canTrain&&{price:rules.trial}),pool:item.pool,stroke:item.stroke,distance:item.distance,avatarRevision:player.revision})
   }
   function leave(){
     if(guard.current()){change(null);fail(null)}
@@ -430,13 +438,13 @@ export default function Trials({homeLabel='Simhallen',box,duelTarget,club,specia
       {live&&<button type="button" onClick={leave}>Avsluta</button>}</div>}
     {live&&round.finished&&busy&&<p role="status">{round.simulating?'Simulerar loppet…':'Sparar din tid…'}</p>}
     {live&&!round.finished&&<Arena opponent={round.opponent} target={round.target} attempt={round.active} person={round.person} complete={complete} leave={leave}/>}
-    {(round?.result||history)&&<Score cabinet={()=>{change(null);showCabinet(n=>n+1)}} special={special} goal={targetGoal} target={round?.target} {...{pool,event,history}} result={history||round.result} temporary={round?.temporary}
+    {(round?.result||history)&&<Score cabinet={()=>{change(null);showCabinet(n=>n+1)}} special={special} goal={targetGoal} target={history?.chase?chaseTarget(history.chase):round?.target} {...{pool,event,history}} result={history||round.result} temporary={round?.temporary}
       person={round?.person||person} tour={tab==='tour'} rivals={round?.active?.tour?.rivals} opponent={round?.opponent}
-      previous={history?history.ghost||(!sameTime(history,record.best)?record.best:null):round.active.ghost}
+      previous={history?history.ghost||(!history.chase&&!sameTime(history,record.best)?record.best:null):round.active.ghost}
       train={train&&((mode)=>train({mode,event,pool}))}
       invited={!!round?.active.challengeId} retry={()=>{
         if(round?.active.challengeId)return showChallenges(round.active.challengeId)
-        change(null);inspect(null);if(tab!=='tour'&&tab!=='book')go('trial')
+        change(null);inspect(null);if(tab!=='tour'&&tab!=='book'&&!history?.chase)go('trial')
       }} records={()=>{setInvitation(null);change(null);inspect(null);go('records')}}>
       {round?.opponent&&invite(round.opponent,!!round.active.challengeId)}
     </Score>}
@@ -460,7 +468,7 @@ export default function Trials({homeLabel='Simhallen',box,duelTarget,club,specia
       {tab!=='practice'&&tab!=='gym'&&!book&&!error&&<p role="status">Hämtar dina tider…</p>}
       {tab==='book'&&book&&<RecordBook {...{selection,select,book,player,save}} challenge={start} locked={busy||!!error}/>}
       {tab==='challenges'&&book&&<ChallengeBoard {...{box,book,club,prepare}} target={focusDuel}
-        create={()=>{setFriends(true);duel.choose(null);setPaid(false);go('trial')}}/>}
+        create={()=>{setMode('friend');duel.choose(null);setPaid(false);go('trial')}}/>}
       {['trial','records'].includes(tab)&&book&&<div className="pb-panel">
         {invitation?<><div className="pb-between"><h3>{eventLabel(event)} · {pool} m bassäng</h3>
           <button type="button" disabled={busy} onClick={()=>showChallenges(invitation.id)}>← Utmaningar</button></div>
@@ -480,15 +488,16 @@ export default function Trials({homeLabel='Simhallen',box,duelTarget,club,specia
             }}>{n} m</button>)}</div></div>
         </div>
         {tab==='trial'&&<div className="pd-modes" role="group" aria-label="Välj motstånd">
-          <button type="button" aria-pressed={!friends} disabled={busy} onClick={()=>setFriends(false)}>Mitt PB</button>
-          <button type="button" aria-pressed={friends} disabled={busy} onClick={()=>setFriends(true)}>Simmarkompis</button>
-          <button type="button" disabled={busy} onClick={()=>{select({...selection,code:key});go('book')}}>Rekord ↗</button>
+          {[['pb','Mitt PB'],['friend','Simmarkompis'],['chase','Rekordjakten']].map(([id,label])=>
+            <button type="button" key={id} aria-pressed={mode===id} disabled={busy} onClick={()=>setMode(id)}>{label}</button>)}
         </div>}
         {tab==='records'?<>{progress.now&&<ClassBests {...{book,progress,changes,model}} code={key}/>}
           <Times key={key} {...{record,pool,person,event,pick,picked,inspect}}/></>:challenge?
           <><DuelPicker {...{duel,person,busy,club}} best={record.best} demo={!save}/>
           {rival&&invite(rival)}
-          {rival&&!rival.total&&!record.best&&<button type="button" onClick={()=>setFriends(false)}>Sätt din första tid →</button>}</>:<div className="pb-start">
+          {rival&&!rival.total&&!record.best&&<button type="button" onClick={()=>setMode('pb')}>Sätt din första tid →</button>}</>:hunting?
+          <ChasePicker {...{targets,selected,busy}} category={selection.category} best={record.best}
+            choose={patch=>select({...selection,code:key,...patch})}/>:<div className="pb-start">
           <div className="pb-lanes">
             <div><i>4</i><Illustration model={model} view="face"/><span>Din avatar<b>{player.nickname}</b></span></div>
             <div><i>5</i>{record.best&&<Illustration model={model} view="face"/>}<span>{record.best?'Mitt PB':'Ledig bana'}
@@ -510,16 +519,16 @@ export default function Trials({homeLabel='Simhallen',box,duelTarget,club,specia
           <small>{strategies[strategy].hint}</small>
         </div>}
         {targetGoal&&<strong className="spec-goal">Mitt mål · {kmTime(targetGoal.time)} {record.best?.total<=targetGoal.time?'✓':''}</strong>}
-        {challenge?<RaceRewards kind="duel" week={week}/>:strokes.includes(stroke)&&<label className="spec-price">
+        {challenge?<RaceRewards kind="duel" week={week}/>:!hunting&&strokes.includes(stroke)&&<label className="spec-price">
           <input type="checkbox" checked={paid&&canTrain} disabled={!canTrain||busy} onChange={e=>setPaid(e.target.checked)}/>
           <span>Träna {strokeName(stroke).toLowerCase()} · {rules.trial.energy} energi
             <small>+{rules.trial.gainz} Gainz i tajming
               {practiceRate>0&&' · ★ +'+practiceRate.toLocaleString('sv-SE')+' % i simsättet'} · {energy} energi kvar före loppet</small></span>
         </label>}
-        <button type="button" className="sc-primary pb-launch" disabled={busy||!!error} onClick={()=>start({...event,pool},null)}>
-          {busy?'Förbereder loppet…':challenge?'Starta duell i 3D':record.best?'Kör testlopp mot mitt PB':'Kör testlopp i 3D'} <span>→</span>
+        <button type="button" className="sc-primary pb-launch" disabled={busy||!!error||(hunting&&!selected)} onClick={()=>start({...event,pool},hunting?selected:null)}>
+          {busy?'Förbereder loppet…':challenge?'Starta duell i 3D':hunting?selected?'Utmana '+selected.id+' i 3D':'Välj ett rekord':record.best?'Kör testlopp mot mitt PB':'Kör testlopp i 3D'} <span>→</span>
         </button>
-        <p className="pb-disclaimer">{challenge?'Spela själv eller simulera. Båda räknas vid målgång.':paid&&canTrain?'Energi dras i mål om du spelar eller simulerar.':'Gratis · Inga XP, Gainz eller mynt.'} Speltiderna hålls skilda från dina riktiga resultat.</p>
+        <p className="pb-disclaimer">{challenge?'Spela själv eller simulera. Båda räknas vid målgång.':!hunting&&paid&&canTrain?'Energi dras i mål om du spelar eller simulerar.':'Gratis · Inga XP, Gainz eller mynt.'} Speltiderna hålls skilda från dina riktiga resultat.</p>
         </>}
       </div>}
       {tab==='records'&&book&&<div className="pb-index">

@@ -139,11 +139,13 @@ export function raceFromHeat({lanes,event,pool,laneCount,round,partial,technique
       return team
     }
     const {model,nickname,build,growth,exhausted}=row.swimmers[0]
-    return swimmer({model:raceKit(model),startLevel:row.startLevel,exhausted,effort:row.efforts?.[0],name:nickname,build,growth,techniques:row.techniques??techniques,best:row.best,ghost:row.ghost,lane:row.lane,times:row.times,
+    return swimmer({model:raceKit(model),startLevel:row.startLevel,exhausted,effort:row.efforts?.[0],name:nickname,build,growth,techniques:row.techniques??techniques,best:row.best,ghost:row.ghost,chase:row.chase,lane:row.lane,times:row.times,
       total:row.total,reactions:row.reactions},pool,laneCount,strokes)
   }
   const swimmers=lanes.map(fromLane).sort((a,b)=>a.lane-b.lane)
   const race=raceField(swimmers,event,pool,laneCount,round,partial)
+  const chase=swimmers.find(p=>p.chase)
+  if(chase)race.chase=chase.chase
   if(duel)race.duel=true
   if(personal)race.personal=fromLane(personal)
   if(venue)race.venue=venue
@@ -278,7 +280,7 @@ export function sectionPlan(p,i,settings){
   const beats=breast?1:Math.min(Math.floor(span*2.6),s.beats||Math.max(1,Math.round(span*s.kick)))
   const hz=breast?0:Math.max(beats/span,s.kick)
   const kickoff=breast?breastKickTime(i,s):origin-beats/hz
-  return {start,origin,beats,hz,kickoff,pull,from,into,out,strain,
+  return {start,origin,beats,hz,kickoff,pull,from,into,out,strain,open,
     inFive:start+at(p.pool-5),outFifteen:start+at(15)}
 }
 

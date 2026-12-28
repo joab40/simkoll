@@ -287,7 +287,7 @@ export async function swimLegends(request, role) {
     includeLegendsRecords:request.body?.action==='club-news'||(role==='coach'
       ? request.query.club===undefined&&request.query.tester===undefined&&(request.method==='GET'||['publish','hide'].includes(request.body?.action))
       : request.query.player!==undefined&&(request.method==='GET'&&request.query.card!=='1'||
-        request.body?.action==='trial-start'&&!!request.body.meetId)),
+        request.body?.action==='trial-start'&&!!(request.body.meetId||request.body.chase))),
   })
   requireModule('legends', legends)
   return role === 'coach' ? coach(request, legends, betaGroupId, betaProfileIds,studio) : swimmer(request, legends, betaGroupId, betaProfileIds,studio)

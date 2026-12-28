@@ -66,7 +66,7 @@ export function useBroadcast({race,heat,source,monitor,follow,time,poster,playin
   const tick=poster?-1:playing?Math.floor(time*10)/10:time
   const data=useMemo(()=>telemetry(race,tracks,tick),[race,tracks,tick])
   const row=data.rows.find(r=>r.p===focus)
-  return {race,mode,setMode,category,choose,enabled,toggle,refs,lines,active,row,field:data.field,poster,tick}
+  return {race,mode,setMode,category,choose,enabled,toggle,refs,lines,active,row,rows:data.rows,field:data.field,poster,tick}
 }
 
 function fieldText(field,row){
@@ -80,7 +80,9 @@ export function TvData({broadcast}){
   const {row,field,mode,active,race,tick}=broadcast
   if(!mode||tick<.48||tick>=race.finish||race.clip?.taps)return null
   const target=active[0]
-  const delta=target&&Math.min(row.t,row.p.finish)-referenceTime(target,row.d,race.distance)
+  const ghost=target?.track?.p?.chase&&broadcast.rows.find(r=>r.p===target.track.p)
+  const delta=ghost?(row.done?row.p.finish-ghost.p.finish:margin(row,ghost)):
+    target&&Math.min(row.t,row.p.finish)-referenceTime(target,row.d,race.distance)
   return <div className="ar-data" aria-hidden="true">
     <strong>{row.done?'I mål':number(row.speed)+' m/s'}</strong>
     <span>{Math.floor(row.d)} m{field.length>1&&<> · {row.rank}/{field.length}</>}</span>
@@ -112,12 +114,14 @@ export function BroadcastControls({broadcast}){
       <summary>Rekordlinjer · {row.p.name} {refs?.demo?'· Exempeltider':refs?.error?'· Historiken kunde inte hämtas':refs?.preview?'· Preliminärt spelrekord':''}</summary>
       <p>{race.relay?'PB är lagets bästa tidigare tid med samma fyra simmare i samma ordning. SPEL är bästa tidigare lagtid i den synliga tävlingshistoriken.':
         race.duel?'Orange PB 5 följer kompisens lopp på bana 5. Grönt PB på bana 4 visar ditt personbästa när du startade duellen.':
+        race.chase?'På bana 5 simmar rekordspöket. Rekordlinjen i vald startklass följer spökets sparade lopp. PB visar ditt eget bästa när loppet startade.':
         race.followLane?'PB följer din sparade jämförelsetid i testloppet. Vid synkade vändningar följer linjen PB-banans klocka.':
         'PB följer vald simmare. I KM används tidigare tävlingsdagar och tidigare heat i samma gren när tiden är tillgänglig. SPEL är klubbens spelrekord.'}
         {refs?.demo&&' PB och SPEL i övningsläget är exempel.'} Streck betyder att en jämförbar tid saknas.</p>
       <p>KR och KJR är klubbens senior- och juniorrekord. SJR är svenskt juniorrekord, NR nordiskt rekord och ER europarekord. Tidsskillnaden följer den senast aktiverade linjen.</p>
       <p>Välj dam- eller herrklass för <a href={sources.SR} target="_blank" rel="noreferrer">svenskt rekord (SR)</a> och <a href={sources.VR} target="_blank" rel="noreferrer">världsrekord (VR)</a>.
-        {' '}Tiderna är hämtade från fasta rekordlistor och kan ha ändrats. Linjer med enbart sluttid rör sig i jämn fart över hela loppet. En linje kan ligga utanför kamerabilden.</p>
+        {' '}Tiderna är hämtade från fasta rekordlistor och kan ha ändrats. {race.chase?
+          'Spöket använder spelets teknik och simulerar saknade mellantider.':'Linjer med enbart sluttid rör sig i jämn fart över hela loppet.'} En linje kan ligga utanför kamerabilden.</p>
     </details>}
   </div>
 }

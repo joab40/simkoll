@@ -4,11 +4,15 @@ import { kmTime } from '../shared/legends-km-engine.js'
 import { drills } from '../shared/legends-academy.js'
 import { stationFor } from '../shared/legends-shop.js'
 import { trialHeat, trialReplayHeat, trialClip } from './legends-arena/trial.js'
+import { raceFromHeat } from './legends-arena/race.js'
+import { chaseMoments } from './legends-arena/chase.js'
+import { ChaseReport } from './legends-chase.jsx'
 import { deferredPanel } from './deferred-panel.jsx'
 import './legends-trial-review.css'
 import { TrialSplits } from './legends-splits.jsx'
 
 const Replay=deferredPanel(()=>import('./legends-arena.jsx'),'Öppnar reprisen…')
+const ChaseReplay=deferredPanel(()=>import('./legends-chase-replay.jsx'),'Öppnar slowmotion…')
 const drillTitle=mode=>mode==='turn'?stationFor(mode).title:drills[mode].title
 const momentName=(index,pool)=>index?'Vändning vid '+index*pool+' m':'Starten'
 const direction=n=>n===0?'Lika med PB':hundredths(n)+' s '+(n<0?'före':'efter')+' PB'
@@ -158,6 +162,10 @@ function Playback({target,row,pb,event,pool,person,selected,play}){
 export default function TrialReview({target,row,pb,pool,event,person,train}){
   const [selected,select]=useState(null)
   const [simulating,simulate]=useState(false)
+  const [against,compare]=useState(!!row.chase)
+  const race=useMemo(()=>row.chase&&raceFromHeat(trialHeat(event,pool,person,row,pb)),[event,pool,person,row,pb])
+  const moments=useMemo(()=>race&&chaseMoments(race),[race])
+  const own=useMemo(()=>row.chase&&!against?{...row,chase:undefined}:row,[row,against])
   const panel=useRef(null),trigger=useRef(null)
   const analysis=analyseTrial(row,pb,pool)
   const preview=simulating?simulateTap(row,analysis.focus):null
@@ -180,15 +188,26 @@ export default function TrialReview({target,row,pb,pool,event,person,train}){
     }
   },[selected])
   return <section className="ta-panel" ref={panel} tabIndex={-1} aria-label="Loppanalys">
-    {selected&&<Playback {...{target,row,pb,event,pool,person,selected,play}}/>}
+    {selected&&(against&&selected!==all?<><div className="pb-between ta-replay-top">
+      <button type="button" onClick={()=>play(null)}>← Loppanalys</button>
+      <h3>{selected.label} · Slowmotion</h3>
+      <button type="button" onClick={()=>play(all)}>Hela loppet</button>
+    </div>
+      <ChaseReplay key={selected.anchor} item={selected} {...{race,moments,play}}/>
+    </>:<Playback row={own} target={row.chase&&!against?null:target} {...{pb,event,pool,person,selected,play}}/>)}
     <div className="ta-results" hidden={!!selected}>
       <div className="pb-between ta-heading">
         <div><h2>Loppanalys</h2>
-          <p>{pb?'Mot '+(row.ghost?'PB vid start':'ditt PB')+' · '+kmTime(pb.total)+(pb.meetId?' · Sverigetouren':pb.km?' · KM':' · Testlopp'):'Din tid blir utgångspunkt för nästa lopp.'}</p>
+          <p>{against?'Rekordjakten · '+row.chase.id+' · '+kmTime(row.chase.total):
+            pb?'Mot '+(row.ghost?'PB vid start':'ditt PB')+' · '+kmTime(pb.total)+(pb.meetId?' · Sverigetouren':pb.km?' · KM':' · Testlopp'):'Din tid blir utgångspunkt för nästa lopp.'}</p>
         </div>
         <button type="button" onClick={()=>play(all)}><PlayIcon/> {row.simulated?'Se repris i 3D':'Hela loppet i 3D'}</button>
       </div>
-      <div className="ta-body">
+      {row.chase&&<div className="ta-toggle rc-switch" role="group" aria-label="Välj analys">
+        <button type="button" aria-pressed={against} onClick={()=>{compare(true);simulate(false)}}>Rekordspöket · {row.chase.id}</button>
+        <button type="button" aria-pressed={!against} onClick={()=>compare(false)}>{pb?'Mitt PB':'Min tajming'}</button>
+      </div>}
+      {against?<ChaseReport {...{race,moments,play}}/>:<div className="ta-body">
         <div>
           {preview&&<div className="ta-simulation" role="status">
             <div><small>Simulerad tid · Sparas inte</small><b>{kmTime(preview.total)}</b></div>
@@ -202,7 +221,7 @@ export default function TrialReview({target,row,pb,pool,event,person,train}){
           simulate(!simulating)
           if(!simulating)panel.current.scrollIntoView({block:'start'})
         }}/>
-      </div>
+      </div>}
     </div>
   </section>
 }

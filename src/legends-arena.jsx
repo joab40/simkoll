@@ -53,8 +53,8 @@ function Lanes({time,race,camera,switchTo}){
       const done=local>=p.finish
       const place=1+race.sorted.findIndex(a=>a.total===p.total)
       const i=lengthAt(p,local)
-      const label=done?(race.partial?'I mål':place+' · Mål'):race.relay?current.name:time<0?'Bana '+p.lane:
-        !i?'Reaktion':i*p.pool+' m'
+      const label=done?(race.partial||race.chase?'I mål':place+' · Mål'):race.relay?current.name:time<0?'Bana '+p.lane:
+        !i?'Reaktion':(p.chase&&i%p.chase.step?'≈ ':'')+i*p.pool+' m'
       const result=done?p.total:race.relay?null:i?Math.round(p.marks[i-1]*100):local>=p.reaction?p.reactions[0]:null
       return <Lane key={p.lane} {...{p,current,label,result,selected,switchTo}} relay={race.relay&&!done}/>
     })}
@@ -81,6 +81,14 @@ function TeamFocus({team,time,poster}){
 
 function Winner({race,target}){
   const {winner,sorted,partial}=race
+  if(race.chase){
+    const me=race.swimmers[0],delta=me.total-race.chase.total
+    return <div className="ar-win" role="status">
+      <small>Rekordjakten · {race.chase.id} · {kmTime(race.chase.total)}</small>
+      <strong>Din tid <b>{kmTime(me.total)}</b></strong>
+      <span>{delta===0?'Samma tid som rekordspöket':(Math.abs(delta)/100).toFixed(2).replace('.',',')+' s '+(delta<0?'före':'efter')+' rekordspöket'}</span>
+    </div>
+  }
   const tied=sorted.filter(p=>p.total===winner.total)
   const shared=tied.length>1
   const gap=sorted[1]&&!shared&&((sorted[1].total-winner.total)/100).toFixed(2).replace('.',',')
