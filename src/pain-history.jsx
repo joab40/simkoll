@@ -20,7 +20,7 @@ function AreaHistory({ report }) {
     </summary>
     <div className="pain-points" tabIndex={0} aria-label={'Svar för ' + painLabels[key] + ', senaste först'}>
       {[...points].reverse().map(({ date, type, slot, score }, index) => <div key={index}>
-        <span>{dateLabel(date)} <small>{type === 'before' ? 'Före' : 'Efter'}{slot === 'morning_swim' ? ' · morgon' : slot === 'afternoon_swim' ? ' · em/kväll' : ''}</small></span>
+        <span>{dateLabel(date)} <small>{type === 'before' ? 'Före' : 'Efter'}{slot === 'strength' ? ' · styrka' : slot === 'morning_swim' ? ' · morgon' : slot === 'afternoon_swim' ? ' · em/kväll' : ''}</small></span>
         <i aria-hidden="true"><i style={{ width: score * 10 + '%', background: score >= 7 ? '#b54637' : score >= 4 ? '#cf821c' : '#168184' }} /></i>
         <b>{score ? score + '/10' : 'Nej'}</b>
       </div>)}

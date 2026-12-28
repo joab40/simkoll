@@ -1,8 +1,8 @@
 import { useState, useRef, useEffect } from 'react'
 import { apiRequest } from './api-request.js'
-import { attendanceFromCheckins } from './attendance.js'
+import { attendanceFromCheckins, isClubCheckin } from './attendance.js'
 import { compareCheckinsNewest } from './checkin-status.js'
-import { activityLabel } from '../shared/checkin-activity.js'
+import { activityLabel, clubSlotLabel } from '../shared/checkin-activity.js'
 import { todayKey, dateKey, responseDate } from './local-dates.js'
 import { STROKE_OPTIONS } from './checkin-options.js'
 
@@ -22,6 +22,7 @@ export default function AttendancePanel({ groups, code, profiles, responses, dat
   useEffect(() => {
     let active = true
     setAttendanceLoading(true)
+    setAttendance({})
     setCheckinResponses([])
     Promise.all([
       apiRequest(`/api/profiles?attendance=true&date=${date}&slot=${slot}`, code),
@@ -67,19 +68,42 @@ export default function AttendancePanel({ groups, code, profiles, responses, dat
   }
   const checkinLabel = (item) => {
     if (!item) return 'Ej checkat in'
-    if (item.competition) return 'Incheckad · Tävling, inte detta simpass'
-    if (['before', 'after'].includes(item.type) && item.activityType && item.activityType !== 'swim') return `Incheckad · ${activityLabel(item.activityType)}, inte detta simpass`
-    if (['before', 'after'].includes(item.type) && !item.trainingSlot) return 'Incheckad · Pass ej angivet'
-    if (['before', 'after'].includes(item.type) && item.trainingSlot !== slot) return `Incheckad för ${item.trainingSlot === 'morning_swim' ? 'morgonpasset' : 'eftermiddag / kväll'}, inte detta pass`
-    const status = item.competition && item.type === 'before' ? '🏁 Ska tävla'
-      : item.competition && item.type === 'after' ? '🏅 Har tävlat'
-        : item.type === 'after' ? '✓ Har tränat'
+    if (item.competition) return 'Incheckad för tävling'
+    if (['before', 'after'].includes(item.type) && !isClubCheckin(item, slot)) {
+      const other = clubSlotLabel(item.trainingSlot) || activityLabel(item.activityType)
+      return `Annat pass · ${other}`
+    }
+    const status = item.type === 'after' && item.registerTraining === false ? 'Återkoppling utan närvaro'
+          : item.type === 'after' ? '✓ Har tränat'
           : item.type === 'before' ? '→ Ska träna'
             : item.type === 'sick' ? '🤒 Incheckad · Känner sig sjuk'
               : item.type === 'rest' ? '⏸️ Incheckad · Ingen träning idag' : '✓ Incheckad'
-    return item.lateEntry ? `${status} · Efterregistrerad` : status
+    return [status, item.scheduledSession?.time, item.lateEntry && 'Efterregistrerad'].filter(Boolean).join(' · ')
   }
-  return <section className="attendance-panel"><div className="attendance-panel-head"><button aria-busy={attendanceLoading} type="button" className="attendance-toggle" aria-expanded={open} onClick={() => setOpen((value) => !value)}>📋 Närvaro under simpass<span>{attendanceLoading ? 'Hämtar närvaro…' : `${presentCount}/${visible.length} närvarande`}</span></button><button type="button" className="lane-planner-button" onClick={() => setLanePlannerOpen(true)} disabled={attendanceLoading || savingProfiles.size > 0 || !presentCount}>🏊 Banor</button></div>{open && <div className="attendance-body"><div className="library-controls"><label>Simpass<select value={slot} onChange={(event) => setSlot(event.target.value)}><option value="morning_swim">Morgonpass</option><option value="afternoon_swim">Eftermiddag / kväll</option></select></label>{groups.length > 1 && <label>Grupper<select value={group} onChange={(event) => setGroup(event.target.value)}><option value="all">Hela urvalet</option>{groups.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>}<label className="attendance-sort"><input type="checkbox" checked={sortPresent} onChange={(event) => setSortPresent(event.target.checked)} /> Visa närvarande först</label></div>{attendanceLoading && <p className="attendance-loading" role="status">⏳ Hämtar närvaron och check-in-svar…</p>}<div className="attendance-list">{visible.map((profile) => { const item = checkinResponses.find((response) => response.profileId === profile.id && response.trainingSlot === slot && response.competition !== true && (!response.activityType || response.activityType === 'swim')) || checkinResponses.find((response) => response.profileId === profile.id); const saving = savingProfiles.has(profile.id); return <button key={profile.id} className={attendance[profile.id] ? 'present' : ''} disabled={attendanceLoading || saving} aria-busy={saving} onClick={() => toggle(profile)}><span>{profile.emoji}</span><strong>{profile.displayName}</strong><small>{saving ? 'Sparar närvaro…' : checkinLabel(item)}</small><b>{saving ? '…' : attendance[profile.id] ? '✓' : '○'}</b></button> })}</div></div>}{lanePlannerOpen && <LaneAssignmentAssistant code={code} profiles={visible.filter((profile) => attendance[profile.id])} date={date} slot={slot} onClose={() => setLanePlannerOpen(false)} />}</section>
+  return <section className="attendance-panel">
+    <div className="attendance-panel-head">
+      <button aria-busy={attendanceLoading} type="button" className="attendance-toggle" aria-expanded={open} onClick={() => setOpen(value => !value)}>
+        📋 Närvaro på träning<span>{clubSlotLabel(slot)} · {attendanceLoading ? 'Hämtar närvaro…' : `${presentCount}/${visible.length} närvarande`}</span>
+      </button>
+      {slot !== 'strength' && <button type="button" className="lane-planner-button" onClick={() => setLanePlannerOpen(true)} disabled={attendanceLoading || savingProfiles.size > 0 || !presentCount}>🏊 Banor</button>}
+    </div>
+    {open && <div className="attendance-body">
+      <div className="library-controls">
+        <label>Träningspass<select value={slot} disabled={savingProfiles.size > 0} onChange={event => { setSlot(event.target.value); setLanePlannerOpen(false) }}>
+          {['morning_swim', 'strength', 'afternoon_swim'].map(key => <option key={key} value={key}>{clubSlotLabel(key)}</option>)}
+        </select></label>
+        {groups.length > 1 && <label>Grupper<select value={group} onChange={(event) => setGroup(event.target.value)}><option value="all">Hela urvalet</option>{groups.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>}<label className="attendance-sort"><input type="checkbox" checked={sortPresent} onChange={(event) => setSortPresent(event.target.checked)} /> Visa närvarande först</label>
+      </div>
+      {attendanceLoading && <p className="attendance-loading" role="status">⏳ Hämtar närvaron och check-in-svar…</p>}
+      <div className="attendance-list">{visible.map(profile => {
+        const item = checkinResponses.find(response => response.profileId === profile.id && isClubCheckin(response, slot))
+          || checkinResponses.find(response => response.profileId === profile.id)
+        const saving = savingProfiles.has(profile.id)
+        return <button key={profile.id} className={attendance[profile.id] ? 'present' : ''} disabled={attendanceLoading || saving} aria-busy={saving} onClick={() => toggle(profile)}><span>{profile.emoji}</span><strong>{profile.displayName}</strong><small>{saving ? 'Sparar närvaro…' : checkinLabel(item)}</small><b>{saving ? '…' : attendance[profile.id] ? '✓' : '○'}</b></button>
+      })}</div>
+    </div>}
+    {lanePlannerOpen && <LaneAssignmentAssistant code={code} profiles={visible.filter((profile) => attendance[profile.id])} date={date} slot={slot} onClose={() => setLanePlannerOpen(false)} />}
+  </section>
 }
 
 function LaneAssignmentAssistant({ code, profiles, date, slot, onClose }) {

@@ -8,7 +8,7 @@ import { buildSwimmerTrend } from '../server/swimmer-trend.js'
 import { analysisResponse, responseDay, buildSwimmerPasses, individualSignals, normalizeIndividualInsight, swimmerVisibleInsight } from '../server/individual-analysis.js'
 import { requestSwimmerInsight } from '../server/swimmer-ai.js'
 import { analyticsRows } from '../server/analytics-rows.js'
-import { buildDiaryEntries } from '../shared/training-diary.js'
+import { buildDiaryEntries, attendanceSession } from '../shared/training-diary.js'
 import { indexRowsBy } from '../shared/index-rows.js'
 import { swimMeterCalendar } from '../shared/swim-meter-day.js'
 import { loadClubSettings, requireModule } from '../server/club-modules.js'
@@ -334,7 +334,7 @@ export default async function handler(request, response) {
     const reportRead = profileId ? analyticsRows : groupRead
     const readProfileRows = scopedGroups && !groupIds.length ? () => emptyRows : reportRead
     const responseFields = 'profile_id,activity_date,created_at,day_type,feeling,energy,body,rpe,speed_feeling,temperature,pass_rating,setup_rating'
-    const personalResponseFields = 'late_entry,activity_type,activity_minutes,activity_distance_meters,planned_completion,workout_reference,session_slot,competition,comment'
+    const personalResponseFields = 'late_entry,activity_type,activity_minutes,activity_distance_meters,planned_completion,workout_reference,session_slot,competition,comment,training_registered'
     const groupResponses = (from, to) => readProfileRows(`responses?select=${responseFields}${timestampRange(from, to)}${responseScope}&order=created_at.asc,id.asc`)
     const readResponses = async () => {
       if (profileId) return reportRead(`responses?select=${responseFields},${personalResponseFields}${profileFilter}&activity_date=gte.${previousStartDay}&activity_date=lt.${endDay}&order=activity_date.asc,created_at.asc,id.asc`)
@@ -503,7 +503,7 @@ export default async function handler(request, response) {
     const personalSignals = profileId ? individualSignals({ responses: currentResponses.map(analysisResponse), workouts: personalPasses }) : null
     if (personalSignals) {
       const attendance = attendanceResult?.ok ? await attendanceResult.json() : []
-      const attendanceSessions = attendance.map(row => ({ session_date: row.attendance_date, session_slot: row.session_slot, activity_type: 'swim', source: 'coach-attendance' }))
+      const attendanceSessions = attendance.map(attendanceSession)
       const meterEntries = buildDiaryEntries({ sessions: [...currentSessions, ...attendanceSessions], responses: currentResponses, workouts: currentWorkouts, plans: plans.filter(row => row.plan_date >= startDay && row.plan_date < endDay), trainingGroup: swimmerProfile.training_group, today: requestToday })
       workoutAnalysis.meterDays = swimMeterCalendar(meterEntries, workoutAnalysis.range.start, workoutAnalysis.range.endExclusive, { complete: !truncated && Boolean(attendanceResult?.ok) && !attendanceResult?.truncated  })
       workoutAnalysis.personal = true

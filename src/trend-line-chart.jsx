@@ -96,7 +96,7 @@ export default function TrendLineChart({ items = [], range, meterDays = [] }) {
   const dayX = (date) => left + dateLayout.labels.find((label) => label.date === date).position * chartWidth
   const y = (value, max) => top + chartHeight - (Number(value) / max) * chartHeight
   const lineSegments = (metric) => visible[metric.key] ? trendSegments(items, metric.key) : []
-  const slotLabels = { morning_swim: 'Förmiddag', afternoon_swim: 'Eftermiddag' }
+  const slotLabels = { morning_swim: 'Förmiddag', afternoon_swim: 'Eftermiddag', strength: 'Styrka' }
   const labelStep = Math.max(1, Math.ceil(dateLayout.labels.length / Math.max(2, Math.floor(chartWidth / 62))))
   const maxScroll = Math.max(0, width - viewport)
   const zoomIndex = CHART_ZOOM_LEVELS.indexOf(zoom)

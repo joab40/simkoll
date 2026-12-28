@@ -19,14 +19,14 @@ import { relayPushTarget } from '../shared/relay-changes.js'
 import { PrivacyNotice } from './privacy-notice.jsx'
 import { lazyPanel, deferredPanel, deferredExport } from './deferred-panel.jsx'
 import { createVisibleRefresh, startVisiblePolling } from './visible-refresh.js'
-import { checkinFollowUp, latestCheckinForDay, checkinStatus } from './checkin-status.js'
+import { checkinFollowUp, clubCheckinStatuses, latestCheckinForDay, checkinStatus } from './checkin-status.js'
 import { personalActivityStreak, stockholmActivityDay } from '../shared/activity-streak.js'
 import { GAME_CATALOG } from '../shared/game-catalog.js'
 import SwimmerHighlights, { isSwimmerHighlight } from './swimmer-highlights.jsx'
-import { activityLabel } from '../shared/checkin-activity.js'
+import { activityLabel, clubSlotLabel } from '../shared/checkin-activity.js'
 import { personalCheckinDetails } from '../shared/personal-training.js'
 import PersonalTrainingPlanner, { usePersonalTraining, PersonalPassPicker } from './personal-training.jsx'
-import { checkinSwimChoices, workoutReference } from '../shared/swim-workout-options.js'
+import { checkinClubChoices, resolveScheduleCheckin, workoutReference } from '../shared/swim-workout-options.js'
 import { moduleAllowsGroup } from '../shared/club-modules.js'
 import { isQuizId, quizNotificationId, quizTargetFromPushScreen } from '../shared/quiz.js'
 import { useClubSettings } from './use-club-settings.js'
@@ -166,6 +166,7 @@ function App() {
   useEffect(()=>{weeklyTrainingSync.activate();return()=>weeklyTrainingSync.dispose()},[weeklyTrainingSync])
   const [identified, setIdentified] = useState(false)
   const [checkinActivityDate, setCheckinActivityDate] = useState(todayKey())
+  const [scheduleStart, setScheduleStart] = useState(null)
   const [savedCheckin, setSavedCheckin] = useState(null)
   const [historicalCheckin, setHistoricalCheckin] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -546,7 +547,15 @@ function App() {
         {screen === 'beta-game' && profile && <BetaGamePanel key={`${profile.id}:${betaGameKey}`} game={GAME_CATALOG.find(game => game.key === betaGameKey)} code={auth.code} onBack={backFromGame} />}
       </>}
       {screen === 'talks' && <DevelopmentTalkSwimmer key={profile?.id} code={auth.code} talkId={selectedDevelopmentTalkId} moduleEnabled={talksEnabled} onBack={() => { setSelectedDevelopmentTalkId(null); setScreen('home') }} />}
-      {screen === 'planning' && <SwimmerPlanning code={auth.code} theme={swimmerThemesEnabled ? swimmerTheme : 'none'} onBack={() => setScreen('home')} />}
+      {screen === 'planning' && <SwimmerPlanning code={auth.code} theme={swimmerThemesEnabled ? swimmerTheme : 'none'} onBack={() => setScreen('home')}
+        previousCheckins={profile ? responses.filter(item => item.profileId === profile.id) : []}
+        onCheckin={profile && (target => {
+          fromWorkoutFollowUp.current = false
+          setCheckinActivityDate(target.date)
+          setScheduleStart(target)
+          setHistoricalCheckin(false)
+          setScreen('privacy-choice')
+        })} />}
       {screen === 'competition-entries' && <SwimmerCompetitionEntries code={auth.code} onBack={() => setScreen('home')} />}
       {screen === 'restoring-profile' && <section className="profile-restore-placeholder" aria-hidden="true" />}
       {screen === 'account' && <AccountChoice
@@ -588,18 +597,20 @@ function App() {
           quizzes={quizEnabled && <React.Suspense fallback={null}><QuizHomeCard code={auth.code} onOpen={openQuiz} /></React.Suspense>}
           onPlanning={planningEnabled ? () => setScreen('planning') : undefined} flightRecord={<FlightRecordHomeCard flight={flight} code={auth.code} request={apiRequest} competitions={competitions} />} feedbackJumpRequest={feedbackJumpRequest} responses={responses} responsesLoaded={responsesLoaded} profile={profile} points={points} onPointsChange={setPoints} onNotificationsRead={dismissNotifications} notifications={notifications} newDevelopmentGoals={newDevelopmentGoals} training={training} workout={workout} competitions={competitions} developmentTalks={talksEnabled ? developmentTalks.filter(talk => talk.swimmerId === profile?.id) : []} onArcade={openArcade} appFeedbackEnabled={appFeedbackEnabled} starsEnabled={starsEnabled} swimmerEffects={swimmerEffects || profile?.isTestProfile} swimmerThemesEnabled={swimmerThemesEnabled || profile?.isTestProfile} swimmerTheme={swimmerTheme} workoutLocked={workoutLocked} workoutFollowUpDate={workoutFollowUpDate} onWorkoutFollowUp={date => {
             fromWorkoutFollowUp.current = true
+            setScheduleStart(null)
             setCheckinActivityDate(date); setHistoricalCheckin(true); setIdentified(true); setScreen('checkin')
           }} activeProfilesToday={activeProfilesToday} activityDates={activityDates} onCommunity={() => setScreen('community')} onCommunityChat={openCoachInfo} onGoals={() => setScreen('goals')} onTalk={(talkId) => { setSelectedDevelopmentTalkId(talkId || null); setScreen('talks') }} onStrengthProgram={() => setScreen('strength-program')} onDrylandProgram={() => setScreen('dryland-program')} onCompetitions={() => setScreen('competition-entries')} onGame={(game = 'game') => setScreen(game)} onToggleSession={weeklyTrainingSync.saveSession} onTogglePlan={async (date, slot, planned) => apiRequest('/api/training', auth.code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'toggle-plan', date, slot, planned }) })} onStart={() => {
           setHistoricalCheckin(false)
           setCheckinActivityDate(todayKey())
+          setScheduleStart(null)
           if (profile) setScreen('privacy-choice')
           else { setIdentified(false); setScreen('checkin') }
         }} onOpenCheckinHistory={() => { setHistoricalCheckin(false); setScreen('checkin-history') }} />
       )}
-      {screen === 'privacy-choice' && <PrivacyChoice profile={profile} lateEntry={checkinActivityDate !== todayKey()} onBack={() => setScreen('home')} onChoose={(value) => { setIdentified(value); setScreen('checkin') }} />}
+      {screen === 'privacy-choice' && <PrivacyChoice profile={profile} scheduleStart={scheduleStart} lateEntry={checkinActivityDate !== todayKey()} onBack={() => setScreen(scheduleStart ? 'planning' : 'home')} onChoose={(value) => { setIdentified(value); setScreen('checkin') }} />}
       {screen === 'checkin-history' && profile && <CheckinHistory code={auth.code} request={apiRequest}
         initialDate={historicalCheckin ? checkinActivityDate : null}
-        onStart={date => { setCheckinActivityDate(date); setHistoricalCheckin(true); setIdentified(true); setScreen('checkin') }}
+        onStart={date => { setScheduleStart(null); setCheckinActivityDate(date); setHistoricalCheckin(true); setIdentified(true); setScreen('checkin') }}
         onBack={() => setScreen('home')}
         onUpdated={updated => setResponses(current => current.map(item => item.id === updated.id ? updated : item))} />}
       {screen === 'checkin' && (
@@ -615,8 +626,10 @@ function App() {
           competitionToday={Boolean(profile && competitions.some((item) => competitionIsToday(item, checkinActivityDate)))}
           competitionStatusLoaded={competitionsLoaded}
           plannedWorkouts={!historicalCheckin && checkinActivityDate === todayKey() ? workout : []}
+          previousCheckins={identified && profile ? responses.filter(item => item.profileId === profile.id) : []}
+          scheduleStart={scheduleStart}
           onBack={() => {
-            setScreen(historicalCheckin && !fromWorkoutFollowUp.current ? 'checkin-history' : 'home')
+            setScreen(scheduleStart ? 'planning' : historicalCheckin && !fromWorkoutFollowUp.current ? 'checkin-history' : 'home')
             fromWorkoutFollowUp.current = false
           }}
           onSubmit={async (response) => {
@@ -651,9 +664,9 @@ function App() {
           }}
         />
       )}
-      {screen === 'thanks' && <Thanks code={auth.code} checkin={legendsEnabled && savedCheckin?.profileId === profile.id ? savedCheckin?.checkin : null}
+      {screen === 'thanks' && <Thanks returnToPlanning={Boolean(scheduleStart)} code={auth.code} checkin={legendsEnabled && savedCheckin?.profileId === profile.id ? savedCheckin?.checkin : null}
         responses={responses} profile={profile} identified={identified} activityDate={checkinActivityDate} lateEntry={historicalCheckin || checkinActivityDate !== todayKey()} historical={historicalCheckin} returnToWorkout={fromWorkoutFollowUp.current} workout={workout} onDone={() => {
-        setScreen(historicalCheckin && !fromWorkoutFollowUp.current ? 'checkin-history' : 'home')
+        setScreen(scheduleStart ? 'planning' : historicalCheckin && !fromWorkoutFollowUp.current ? 'checkin-history' : 'home')
         fromWorkoutFollowUp.current = false
       }} />}
       {screen === 'goals' && <MyGoals code={auth.code} profileId={profile?.id} theme={swimmerThemesEnabled ? swimmerTheme : 'none'}
@@ -1157,7 +1170,7 @@ function NotificationCard({ notifications: unread, onRead, onLegends, onOpenTrai
 }
 
 function StartCard({ profile, onStart, followUp = false, raceFollowUp = false }) {
-  const followUpTitle = raceFollowUp ? 'Hur gick simtävlingen?' : 'Hur gick simträningen?'
+  const followUpTitle = raceFollowUp ? 'Hur gick simtävlingen?' : 'Hur gick träningen?'
   return <section className="start-card"><div className="start-card-copy"><p className="eyebrow">{profile ? `${profile.emoji} ${profile.displayName}` : 'Din tur'}</p><h2>{followUp || raceFollowUp ? followUpTitle : 'Hur är läget?'}</h2><p>{raceFollowUp ? 'Berätta kort hur tävlingen gick.' : followUp ? 'Berätta kort hur passet kändes efteråt.' : 'Det tar mindre än 20 sekunder.'}</p></div><div className="start-card-actions"><button type="button" className="primary-button" onClick={onStart}>{followUp || raceFollowUp ? 'Svara efteråt' : 'Checka in'} <span>→</span></button></div></section>
 }
 
@@ -1454,12 +1467,12 @@ function ProfileAccess({ mode, code, onBack, onMode, onSuccess }) {
   )
 }
 
-function PrivacyChoice({ profile, lateEntry = false, onBack, onChoose }) {
+function PrivacyChoice({ profile, lateEntry = false, scheduleStart, onBack, onChoose }) {
   return (
     <div className="privacy-choice-page">
       <button className="back-button" onClick={onBack}>← Tillbaka</button>
       <section>
-        <p className="eyebrow">Din check-in</p><h1>Hur vill du svara?</h1>
+        <p className="eyebrow">{scheduleStart ? [scheduleStart.type === 'before' ? 'Checka in' : 'Återkoppling', scheduleStart.time, scheduleStart.title].filter(Boolean).join(' · ') : 'Din check-in'}</p><h1>Hur vill du svara?</h1>
         <p>{lateEntry ? 'Efterregistrera gårdagens svar. Du bestämmer om det kopplas till profilen.' : 'Du bestämmer för varje gång.'}</p>
         <div className="account-options">
           <button className="account-option" onClick={() => onChoose(true)}><span>{profile.emoji}</span><div><strong>Som {profile.displayName}</strong><small>Syns i din historik och för tränaren</small></div><b>→</b></button>
@@ -1519,9 +1532,17 @@ function StrengthProgramPage({ code, onTrainingChange, onBack }) {
   return <div className="goals-page strength-program-page"><button className="back-button" onClick={onBack}>← Tillbaka</button><div className="goals-content"><p className="eyebrow">Från tränarna</p><h1>Mitt styrkeprogram 🏋️</h1>{loading ? <p className="empty">Hämtar programmet…</p> : assignment ? <section className="assigned-programs"><article><header><span>🏋️</span><div><strong>{assignment.program.title}</strong><small>Styrketräning</small></div></header><p>{assignment.program.description}</p><StrengthProgramRunner assignment={assignment} logs={training.strengthLogs || []} code={code} onSaved={load} /></article></section> : <p className="empty">Du har inget aktivt styrkeprogram just nu.</p>}</div></div>
 }
 
-export function CheckIn({ code, activityDate, identified, hasProfile, competitionToday, competitionStatusLoaded = true, lateEntry = false, historical = false, followUp = false, raceFollowUp = false, plannedWorkouts = [], onBack, onSubmit, request = apiRequest }) {
-  const [step, setStep] = useState(0)
-  const [form, setForm] = useState(() => followUp || raceFollowUp ? { type: 'after', ...(raceFollowUp ? { competition: true } : {}) } : {})
+function clubForm(type, slot, activityType, reference, hasProfile) {
+  return {
+    type, competition: false, activityType, trainingSlot: slot, workoutReference: hasProfile ? reference : null,
+    registerTraining: type === 'after' && hasProfile, plannedCompletion: type === 'after' ? 'full' : null,
+  }
+}
+
+export function CheckIn({ code, activityDate, identified, hasProfile, competitionToday, competitionStatusLoaded = true, lateEntry = false, historical = false, followUp = false, raceFollowUp = false, plannedWorkouts = [], previousCheckins = [], scheduleStart, onBack, onSubmit, request = apiRequest }) {
+  const pendingStart = useRef(scheduleStart)
+  const [step, setStep] = useState(scheduleStart ? 1 : 0)
+  const [form, setForm] = useState(() => scheduleStart ? { type: scheduleStart.type } : followUp || raceFollowUp ? { type: 'after', ...(raceFollowUp ? { competition: true } : {}) } : {})
   const [competitionDecision, setCompetitionDecision] = useState(null)
   const [submitting, setSubmitting] = useState(false)
   const [submitted, setSubmitted] = useState(false)
@@ -1549,6 +1570,7 @@ export function CheckIn({ code, activityDate, identified, hasProfile, competitio
     return () => { active = false; clearTimeout(timer); controller.abort() }
   }, [code, activityDate, identified, hasProfile, olderCheckin, request])
   const [workoutOptions, setWorkoutOptions] = useState([])
+  const [calendarIncomplete, setCalendarIncomplete] = useState(false)
   const [optionsStatus, setOptionsStatus] = useState('loading')
   const [optionsRetry, setOptionsRetry] = useState(0)
   useEffect(() => {
@@ -1556,8 +1578,20 @@ export function CheckIn({ code, activityDate, identified, hasProfile, competitio
     let active = true
     setOptionsStatus('loading')
     request(`/api/workouts?checkinChoices=true&date=${activityDate}`, code).then((data) => {
-      if (active) { setWorkoutOptions(data.options || []); setOptionsStatus('done') }
-    }).catch(() => { if (active) setOptionsStatus('error') })
+      if (!active) return
+      setWorkoutOptions(data.options || [])
+      setCalendarIncomplete(Boolean(data.incomplete))
+      setOptionsStatus('done')
+      const target = pendingStart.current
+      pendingStart.current = null
+      if (target) {
+        const option = resolveScheduleCheckin(data.options || [], target)
+        if (option) {
+          setForm(clubForm(target.type, target.slot, option.activityType, option.workoutReference, hasProfile))
+          setStep(2)
+        }
+      }
+    }).catch(() => { if (active) { pendingStart.current = null; setOptionsStatus('error') } })
     return () => { active = false }
   }, [code, activityDate, hasProfile, optionsRetry, request])
   useEffect(() => {
@@ -1573,21 +1607,24 @@ export function CheckIn({ code, activityDate, identified, hasProfile, competitio
     .flatMap(question => question.key === 'body' && identified && hasProfile && ['before', 'after'].includes(form.type)
       ? [question, { key: 'pain', kind: 'pain', title: historical || lateEntry ? 'Hade du ont någonstans då?' : 'Har du ont någonstans just nu?', hint: 'Frivilligt. Du och dina tränare kan se ditt svar.' }]
       : [question])
-    .map(question => historical && question.key === 'comment' ? { ...question, hint: 'Frivilligt. Kommentaren sparas med incheckningen på din profil.' } : question) : []
+    .map(question => identified && hasProfile && question.key === 'comment' ? { ...question, hint: 'Frivilligt. Kommentaren sparas med incheckningen på din profil.' } : question) : []
   const raceQuestions = competitionToday && hasProfile && form.competition === true ? [{ key: 'body', title: form.type === 'after' ? 'Hur kändes kroppen under tävlingen?' : 'Hur känns kroppen inför tävlingen?', hint: '1 = väldigt tung · 5 = väldigt bra', kind: 'scale', count: 5, left: 'Tung', right: 'Bra' }, { key: 'energy', title: 'Hur känns energin?', hint: '1 = låg · 5 = hög', kind: 'scale', count: 5, left: 'Låg', right: 'Hög' }, { key: 'motivation', title: form.type === 'after' ? 'Hur kändes huvudet?' : 'Hur känns huvudet?', hint: '1 = stressat eller oroligt · 5 = lugnt och fokuserat', kind: 'scale', count: 5, left: 'Oroligt', right: 'Fokuserat' }, { key: 'speedFeeling', title: form.type === 'after' ? 'Hur var fartkänslan i tävlingen?' : 'Hur redo känns du för att tävla?', hint: '1 = låg/trög · 5 = riktigt bra', kind: 'scale', count: 5, left: 'Låg', right: 'Bra' }, { key: 'raceConcern', title: 'Behöver tränaren veta något?', hint: 'Välj bara om något behöver fångas upp idag.', kind: 'concern' }, { key: 'comment', title: 'Något du vill säga?', hint: 'Helt frivilligt – skriv en kort rad till tränaren.', kind: 'comment' }] : []
   const questions = [...(identified && hasProfile && !olderCheckin && (dailyPrompts?.illness ?? illnessStatus !== 'done') ? [{ key: 'dailyIllness', title: 'Känner du dig sjuk eller på väg att bli sjuk?', hint: 'Sjukdomskänsla är något annat än trötthet efter träningen.', kind: 'dailyIllness' }] : []), ...(identified && hasProfile && !olderCheckin && (dailyPrompts?.sleep ?? sleepStatus !== 'done') ? [{ key: 'dailySleep', title: historical ? 'Hur sov du natten före incheckningen?' : lateEntry ? 'Hur sov du inför gårdagen?' : 'Hur sov du i natt?', hint: 'Berätta ungefär hur länge och hur det kändes.', kind: 'dailySleep' }] : []), ...(form.competition === true ? raceQuestions : typeQuestions)]
   const needsActivity = form.type === 'after' && form.competition !== true
   const allowPersonal = hasProfile && identified
-  const swimPlans = (hasProfile ? (optionsStatus === 'done' ? workoutOptions : []) : [plannedWorkouts].flat())
+  const clubPlans = (hasProfile ? (optionsStatus === 'done' ? workoutOptions : []) : [plannedWorkouts].flat())
     .filter(plan => plan?.date === activityDate)
-  const clubChoices = checkinSwimChoices(swimPlans, { allowUnplanned: !allowPersonal && optionsStatus === 'done' })
+  const statuses = clubCheckinStatuses(previousCheckins, activityDate)
+  const clubChoices = checkinClubChoices(clubPlans, { allowUnplanned: !allowPersonal && optionsStatus === 'done' })
+    .map(choice => ({ ...choice, status: statuses.get(choice.slot)?.type }))
   const personalPlans = usePersonalTraining(code, activityDate, activityDate, allowPersonal, request)
-  const needsPassChoice = form.competition !== true && (form.type === 'before' || (needsActivity && form.activityType === 'swim' && !form.personalSessionId))
-  const needsSwimSlot = needsPassChoice && form.activityType === 'swim' && !form.personalSessionId
-  const slotStep = needsActivity ? 2 : 1
-  const needsWorkoutChoice = needsActivity && form.activityType === 'swim' && !form.personalSessionId
+  const needsPassChoice = form.competition !== true && form.type === 'before'
+  const slotStep = 1
+  const clubStrength = form.trainingSlot === 'strength'
+  const needsWorkoutChoice = needsActivity && (form.activityType === 'swim' || clubStrength) && !form.personalSessionId
   const workoutStep = slotStep + 1
-  const slotOptions = clubChoices.find(choice => choice.slot === form.trainingSlot)?.options ?? []
+  const selectedClub = clubChoices.find(choice => choice.slot === form.trainingSlot && (!clubStrength || workoutReference(choice.options[0]) === form.workoutReference))
+  const slotOptions = selectedClub?.options ?? []
   const selectedOption = slotOptions.find((plan) => workoutReference(plan) === form.workoutReference)
   const swimTimeKey = JSON.stringify([activityDate, form.personalSessionId ?? form.workoutReference ?? form.trainingSlot])
   const savedSwimTime = needsActivity && form.activityType === 'swim' ? savedSwimTimes[swimTimeKey] : null
@@ -1596,15 +1633,18 @@ export function CheckIn({ code, activityDate, identified, hasProfile, competitio
 
   const update = (key, value) => setForm((current) => ({ ...current, [key]: value }))
   const next = () => setStep((current) => current + 1)
-  const chooseClub = ({ slot, options }) => {
-    setForm(current => ({ ...current, activityType: 'swim', personalSessionId: null, trainingOrigin: null, activityFocus: null, activitySport: null, personalTimeOfDay: null, registeredActivity: null, trainingSlot: slot, workoutReference: current.type === 'after' && options.length === 1 ? workoutReference(options[0]) : null, activityDistanceMeters: null, activityMinutes: null, registerTraining: current.type === 'after', plannedCompletion: 'full' }))
-    setStep(form.type === 'after' ? 3 : 2)
+  const chooseClub = ({ slot, activityType, options }) => {
+    setForm(current => clubForm(current.type, slot, activityType, options.length === 1 ? workoutReference(options[0]) : null, hasProfile))
+    setStep(2)
   }
-  const clubStatus = optionsStatus === 'loading' ? <p role="status">Hämtar klubbens pass…</p> : optionsStatus === 'error'
-    ? <p role="alert" className="form-error">Klubbens pass kunde inte hämtas. <button type="button" className="text-button" onClick={() => setOptionsRetry(value => value + 1)}>Försök igen</button></p> : null
-  const passPicker = <>{clubStatus}<PersonalPassPicker form={form} clubs={clubChoices} onClub={chooseClub} onChange={patch => setForm(current => ({ ...current, ...patch }))} onContinue={next} personalPlans={personalPlans.sessions} registered={personalPlans.registered} plansLoading={personalPlans.loading} plansError={personalPlans.error} onReload={personalPlans.refresh} allowPersonal={allowPersonal}/></>
+  const clubStatus = optionsStatus === 'loading' ? <p role="status">Hämtar klubbens pass…</p> : optionsStatus === 'error' || calendarIncomplete
+    ? <p role="alert" className="form-error">{optionsStatus === 'error' ? 'Klubbens pass kunde inte hämtas.' : 'SportAdmin kunde inte läsas helt. Vissa pass kan saknas.'} <button type="button" className="text-button" onClick={() => setOptionsRetry(value => value + 1)}>Försök igen</button></p> : null
+  const passPicker = <>{clubStatus}
+    {scheduleStart && optionsStatus === 'done' && !form.trainingSlot && !form.personalSessionId && !resolveScheduleCheckin(clubPlans, scheduleStart) &&
+      <p role="status">Passet från schemat kunde inte bekräftas. Kontrollera tiden och välj rätt pass i listan.</p>}
+    <PersonalPassPicker form={form} clubs={clubChoices} onClub={chooseClub} onChange={patch => setForm(current => ({ ...current, ...patch }))} onContinue={next} personalPlans={personalPlans.sessions} registered={personalPlans.registered} plansLoading={personalPlans.loading} plansError={personalPlans.error} onReload={personalPlans.refresh} allowPersonal={allowPersonal}/></>
   const submit = async () => {
-    if (needsSwimSlot && !['morning_swim', 'afternoon_swim'].includes(form.trainingSlot)) { setSubmitError('Välj morgonpass eller eftermiddag / kväll innan du skickar.'); return }
+    if (!form.personalSessionId && (needsPassChoice || needsWorkoutChoice) && !selectedClub) { setSubmitError('Gå tillbaka och välj ett av dagens pass.'); return }
     if (needsWorkoutChoice && (optionsStatus !== 'done' || (slotOptions.length && !selectedOption))) { setSubmitError('Gå tillbaka och välj vilket upplägg du tränade.'); return }
     setSubmitting(true)
     setSubmitted(true)
@@ -1625,7 +1665,7 @@ export function CheckIn({ code, activityDate, identified, hasProfile, competitio
     } else {
     const showCompetitionChoice = (!lateEntry || historical) && competitionToday && hasProfile && competitionDecision === null
     content = (
-      <Question eyebrow={lateEntry ? historicalEyebrow : 'Snabbkoll'} title={historical ? (showCompetitionChoice ? 'Tävlade du den här dagen?' : 'Vad gjorde du den här dagen?') : lateEntry ? 'Vad gjorde du igår?' : showCompetitionChoice ? 'Ska du tävla idag?' : raceFollowUp ? 'Hur gick simtävlingen?' : followUp ? 'Hur gick simträningen?' : 'Hur ser din dag ut?'} hint={historical ? 'Välj det som stämmer för det valda datumet. Svaret sparas på din profil.' : lateEntry ? 'Välj det som bäst beskriver gårdagen.' : showCompetitionChoice ? 'Tävlingscheck-in ersätter träningsfrågan idag.' : raceFollowUp ? 'Svara kort på hur tävlingen gick.' : followUp ? 'Jag har tränat är förvalt – ändra om det inte stämmer.' : 'Välj det som stämmer bäst just nu.'}>
+      <Question eyebrow={lateEntry ? historicalEyebrow : 'Snabbkoll'} title={historical ? (showCompetitionChoice ? 'Tävlade du den här dagen?' : 'Vad gjorde du den här dagen?') : lateEntry ? 'Vad gjorde du igår?' : showCompetitionChoice ? 'Ska du tävla idag?' : raceFollowUp ? 'Hur gick simtävlingen?' : followUp ? 'Hur gick träningen?' : 'Hur ser din dag ut?'} hint={historical ? 'Välj det som stämmer för det valda datumet. Svaret sparas på din profil.' : lateEntry ? 'Välj det som bäst beskriver gårdagen.' : showCompetitionChoice ? 'Tävlingscheck-in ersätter träningsfrågan idag.' : raceFollowUp ? 'Svara kort på hur tävlingen gick.' : followUp ? 'Jag har tränat är förvalt – ändra om det inte stämmer.' : 'Välj det som stämmer bäst just nu.'}>
         <div className="choice-stack">
           {showCompetitionChoice ? <>{!lateEntry && <button className="choice-card" onClick={() => { setCompetitionDecision('before'); setForm({ competition: true, workoutReference: null, type: 'before', registerTraining: hasProfile, trainingSlot: 'afternoon_swim' }); next() }}><span className="choice-icon">🏁</span>Ja, jag ska tävla<span>›</span></button>}<button className="choice-card" onClick={() => { setCompetitionDecision('after'); setForm({ competition: true, workoutReference: null, type: 'after', registerTraining: hasProfile, trainingSlot: 'afternoon_swim' }); next() }}><span className="choice-icon">🏅</span>Jag har tävlat<span>›</span></button><button className="choice-card" onClick={() => { setCompetitionDecision('none') }}><span className="choice-icon">→</span>Nej<span>›</span></button></> : DAY_TYPES.filter((type) => !lateEntry || type.value !== 'before').map((type) => (
               <button key={type.value} className={`choice-card${(followUp || lateEntry) && type.value === 'after' ? ' selected' : ''}`} onClick={() => { const countsAsAttendance = hasProfile && type.value === 'after'; setForm({ type: type.value, competition: false, workoutReference: null, activityType: type.value === 'before' ? 'swim' : null, registerTraining: countsAsAttendance, trainingSlot: null }); next() }}>
@@ -1636,23 +1676,21 @@ export function CheckIn({ code, activityDate, identified, hasProfile, competitio
       </Question>
     )
     }
+  } else if (step === 1 && scheduleStart && optionsStatus === 'loading') {
+    content = <Question eyebrow={scheduleStart.time} title={scheduleStart.title}><div className="loading-state" role="status">Hämtar passet från schemat…</div></Question>
   } else if (step === 1 && needsActivity) {
     content = <Question eyebrow="Din träning" title="Vad tränade du?" hint="Välj klubbens pass, NIU eller egen träning. Rapportera varje pass separat.">{passPicker}</Question>
   } else if (needsPassChoice && step === slotStep && form.type === 'before') {
     content = <Question eyebrow="Din träning" title="Vilket pass ska du träna?" hint="Välj passet du planerar. Det räknas som genomfört först när du rapporterar efteråt.">{passPicker}</Question>
-  } else if (needsSwimSlot && step === slotStep) {
-    content = <Question eyebrow="Vilket simpass?" title={form.type === 'before' ? 'Vilket pass ska du träna?' : 'Vilket pass tränade du?'} hint="Svaret kopplas bara till det pass du väljer. Rapportera båda separat om du tränat två simpass.">
-      {clubStatus}
-      <PersonalPassPicker form={form} clubs={clubChoices} onClub={chooseClub} allowPersonal={false} />
-    </Question>
   } else if (needsWorkoutChoice && step === workoutStep) {
-    content = <Question eyebrow="Ditt simpass" title={slotOptions.length > 1 ? 'Vilket upplägg körde du?' : 'Stämmer passuppgifterna?'} hint="Bara det valda upplägget räknas. Justera mängden om du simmade något annat.">
+    content = <Question eyebrow={clubStrength ? 'Ditt styrkepass' : 'Ditt simpass'} title={slotOptions.length > 1 ? 'Vilket upplägg körde du?' : 'Stämmer passuppgifterna?'} hint={clubStrength ? 'Ange hur länge du tränade om tiden skiljer sig från schemat.' : 'Bara det valda upplägget räknas. Justera mängden om du simmade något annat.'}>
       {optionsStatus === 'loading' ? <p role="status">Hämtar passalternativ…</p> : optionsStatus === 'error' ? <div><p className="form-error">Passalternativen kunde inte hämtas.</p><button type="button" className="secondary-button" onClick={() => setOptionsRetry((value) => value + 1)}>Försök igen</button></div> : <>
         <div className="choice-stack">{slotOptions.map((plan) => <button type="button" key={workoutReference(plan)} className={`choice-card choice-card-with-description${form.workoutReference === workoutReference(plan) ? ' selected' : ''}`} aria-pressed={form.workoutReference === workoutReference(plan)} onClick={() => setForm((current) => ({ ...current, workoutReference: workoutReference(plan), activityDistanceMeters: null, activityMinutes: null }))}><span>{plan.time ? `${plan.time} · ` : ''}{plan.title}<small>{[plan.location, plan.focus, plan.distanceMeters && `${Number(plan.distanceMeters).toLocaleString('sv-SE')} m`, plan.durationMinutes && `${plan.durationMinutes} min`].filter(Boolean).join(' · ')}</small></span><span>{form.workoutReference === workoutReference(plan) ? '✓' : '○'}</span></button>)}</div>
         {!slotOptions.length && <p>Inget upplagt pass hittades för den här träningen. Du kan ange mängden själv.</p>}
         <div className="checkin-completion-choice"><button type="button" className={form.plannedCompletion === 'full' ? 'active' : ''} onClick={() => update('plannedCompletion','full')}>Hela upplägget</button><button type="button" className={form.plannedCompletion === 'partial' ? 'active' : ''} onClick={() => update('plannedCompletion','partial')}>Delvis / anpassat</button></div>
-        {(selectedOption || !slotOptions.length) && <div className="workout-choice-amounts"><label>Simmade meter <small>{selectedOption?.distanceMeters ? `Planerat: ${selectedOption.distanceMeters.toLocaleString('sv-SE')} m` : 'Frivilligt'}</small><input type="number" min="1" max="1000000" inputMode="numeric" value={form.activityDistanceMeters ?? ''} placeholder={form.plannedCompletion === 'full' ? String(selectedOption?.distanceMeters || '') : 'Ange om du vet'} onChange={(event) => update('activityDistanceMeters', event.target.value ? Number(event.target.value) : null)} /></label><label>Träningstid i minuter <small>{selectedOption?.durationMinutes ? `Planerat: ${selectedOption.durationMinutes} min` : 'Frivilligt'}</small><input type="number" min="1" max="1440" inputMode="numeric" value={form.activityMinutes ?? ''} placeholder={String(selectedOption?.durationMinutes || 'Ange om du vet')} onChange={(event) => update('activityMinutes', event.target.value ? Number(event.target.value) : null)} /></label></div>}
-        <p className="settings-help">{selectedOption?.durationMinutes > 0 && <><strong>{selectedOption.durationMinutes} minuter från tränarens planering räknas automatiskt.</strong> </>}Du behöver inte fylla i eller bekräfta planerad tid igen. Tiden märks som hämtad från planeringen, inte som egenrapporterad. {form.plannedCompletion === 'partial' ? 'Delvis gäller passets innehåll. Tränade du kortare eller längre tid? Ange då dina minuter. Simmade meter räknas bara om du anger dem.' : 'Ange egna minuter om tiden avviker. Planerade meter används om du lämnar distansen tom.'}</p>
+        {(selectedOption || !slotOptions.length) && <div className="workout-choice-amounts">{!clubStrength && <label>Simmade meter <small>{selectedOption?.distanceMeters ? `Planerat: ${selectedOption.distanceMeters.toLocaleString('sv-SE')} m` : 'Frivilligt'}</small><input type="number" min="1" max="1000000" inputMode="numeric" value={form.activityDistanceMeters ?? ''} placeholder={form.plannedCompletion === 'full' ? String(selectedOption?.distanceMeters || '') : 'Ange om du vet'} onChange={(event) => update('activityDistanceMeters', event.target.value ? Number(event.target.value) : null)} /></label>}<label>Träningstid i minuter <small>{selectedOption?.durationMinutes ? `Planerat: ${selectedOption.durationMinutes} min` : 'Frivilligt'}</small><input type="number" min="1" max="1440" inputMode="numeric" value={form.activityMinutes ?? ''} placeholder={String(selectedOption?.durationMinutes || 'Ange om du vet')} onChange={(event) => update('activityMinutes', event.target.value ? Number(event.target.value) : null)} /></label></div>}
+        {clubStrength ? <p className="settings-help">{selectedOption?.durationMinutes ? `Om du lämnar fältet tomt räknar vi med ${selectedOption.durationMinutes} minuter enligt schemat.` : 'Fyll i minuter om du vet hur länge du tränade.'}</p> :
+          <p className="settings-help">{selectedOption?.durationMinutes > 0 && <><strong>{selectedOption.durationMinutes} minuter från tränarens planering räknas automatiskt.</strong> </>}Du behöver inte fylla i eller bekräfta planerad tid igen. Tiden märks som hämtad från planeringen, inte som egenrapporterad. {form.plannedCompletion === 'partial' ? 'Delvis gäller passets innehåll. Tränade du kortare eller längre tid? Ange då dina minuter. Simmade meter räknas bara om du anger dem.' : 'Ange egna minuter om tiden avviker. Planerade meter används om du lämnar distansen tom.'}</p>}
         <button type="button" className="primary-button" disabled={Boolean(slotOptions.length && !selectedOption) || [form.activityDistanceMeters, form.activityMinutes].some((value) => value != null && (!Number.isInteger(value) || value <= 0)) || form.activityDistanceMeters > 1000000 || form.activityMinutes > 1440} onClick={next}>Fortsätt →</button>
       </>}
     </Question>
@@ -1702,7 +1740,8 @@ export function CheckIn({ code, activityDate, identified, hasProfile, competitio
           <div className="comment-box">
             {savedSwimTime && <p className="swim-times-status" role="status">Tiden är sparad i Min träningsdagbok → Mina tider.</p>}
             <textarea autoFocus maxLength="300" placeholder="Skriv här…" value={form.comment || ''} onChange={(event) => update('comment', event.target.value)} />
-            {!form.personalSessionId && hasProfile && (form.type === 'after' || (competitionToday && ['before', 'after'].includes(form.type) && form.competition === true)) && <div className="training-register"><label className="training-toggle"><input type="checkbox" checked={form.registerTraining === true} disabled={competitionToday && form.competition === true} onChange={(event) => update('registerTraining', event.target.checked)} /><span><strong>{competitionToday && form.competition === true ? 'Tävlingscheck-in räknas som närvaro' : `Registrera ${activityLabel(form.activityType).toLowerCase()} i träningsloggen`}</strong><small>{competitionToday && form.competition === true ? 'Ditt tävlingsdeltagande läggs i veckans simnärvaro.' : 'Läggs i din personliga träningslogg med vald aktivitet. Feedbacken kan fortfarande vara anonym.'}</small></span></label>{form.registerTraining && form.activityType === 'swim' && !(competitionToday && form.competition === true) && <p className="checkin-selection-note">Valt pass: {form.trainingSlot === 'morning_swim' ? '🌅 Morgon' : '🌇 Eftermiddag / kväll'}. Ändra via Tillbaka om det blev fel.</p>}</div>}
+            {!form.personalSessionId && hasProfile && (form.type === 'after' || (competitionToday && ['before', 'after'].includes(form.type) && form.competition === true)) && <div className="training-register"><label className="training-toggle"><input type="checkbox" checked={form.registerTraining === true} disabled={competitionToday && form.competition === true} onChange={(event) => update('registerTraining', event.target.checked)} /><span><strong>{competitionToday && form.competition === true ? 'Tävlingscheck-in räknas som närvaro' : `Registrera ${activityLabel(form.activityType).toLowerCase()} i träningsloggen`}</strong><small>{competitionToday && form.competition === true ? 'Ditt tävlingsdeltagande läggs i veckans simnärvaro.' : identified && selectedClub ? 'När du registrerar passet ser tränaren din närvaro.' : 'Läggs i din personliga träningslogg. Feedbacken kan fortfarande vara anonym.'}</small></span></label></div>}
+            {selectedClub && <p className="checkin-selection-note">Valt pass <strong>{[selectedClub.time, clubSlotLabel(form.trainingSlot)].filter(Boolean).join(' · ')}</strong>. Ändra via Tillbaka om det blev fel.</p>}
             {form.personalSessionId && <p className="checkin-selection-note">Valt eget pass: <strong>{personalCheckinDetails(form).title}</strong>{form.personalTimeOfDay ? ` · ${form.personalTimeOfDay === 'morning' ? 'Morgon' : 'Eftermiddag / kväll'}` : ''}{form.activityDistanceMeters ? ` · ${form.activityDistanceMeters.toLocaleString('sv-SE')} m` : ''}{form.activityMinutes ? ` · ${form.activityMinutes} min` : ''}. {form.type === 'after' ? 'Sparas i träningsloggen och dagboken, inte som närvaro på klubbens pass.' : 'Sparas som planering, inte genomförd träning.'}</p>}
             {submitError && <span className="error-text">{submitError}</span>}
             {submitted ? <div className="submit-confirmation" role="status"><span>✓</span><strong>Svaret sparas…</strong><small>Du kommer vidare strax.</small></div> : <div><button className="skip-button" disabled={submitting} onClick={submit}>Skicka utan kommentar</button><button className="primary-button small" disabled={submitting} onClick={submit}>Skicka svar →</button></div>}
@@ -1715,7 +1754,7 @@ export function CheckIn({ code, activityDate, identified, hasProfile, competitio
   return (
     <div className="checkin-page">
       <div className="progress"><span style={{ width: `${((step + 1) / total) * 100}%` }} /></div>
-      <button className="back-button" disabled={dailySaving} onClick={step === 0 ? onBack : () => setStep((current) => current - 1)}>← Tillbaka</button>
+      <button className="back-button" disabled={dailySaving} onClick={step === 0 || (step === 1 && scheduleStart) ? onBack : () => setStep((current) => current - 1)}>← Tillbaka</button>
       <div className="question-wrap">{content}</div>
       <div className="step-count">{Math.min(step + 1, total)} / {total}</div>
     </div>
@@ -1764,7 +1803,7 @@ function getQuestions(type, activityType = null, canSaveSwimTime = false) {
   ]
 }
 
-function Thanks({ code, checkin, responses, profile, identified, activityDate = todayKey(), lateEntry = false, historical = false, returnToWorkout = false, workout, onDone }) {
+function Thanks({ code, checkin, responses, profile, identified, activityDate = todayKey(), lateEntry = false, historical = false, returnToWorkout = false, returnToPlanning = false, workout, onDone }) {
   const todayResponses = responses.filter((response) => dateKey(responseDate(response)) === activityDate)
   return (
     <div className="thanks-page">
@@ -1775,7 +1814,7 @@ function Thanks({ code, checkin, responses, profile, identified, activityDate = 
       {checkin && <LegendsCheckin code={code} profileId={profile.id} checkin={checkin} />}
       {!lateEntry && profile && workout && <p className="unlock-message">🔓 Dagens pass är upplåst!</p>}
       <div className="mini-moods">{todayResponses.slice(-7).map((response) => <span key={response.id}>{FEELINGS[response.feeling - 1]?.emoji}</span>)}</div>
-      <button className="primary-button" onClick={onDone}>{returnToWorkout ? 'Till dagens pass →' : historical ? 'Till tidigare incheckningar →' : !lateEntry && profile && workout ? 'Se dagens pass →' : 'Till dagens läge →'}</button>
+      <button className="primary-button" onClick={onDone}>{returnToPlanning ? 'Till veckoplaneringen →' : returnToWorkout ? 'Till dagens pass →' : historical ? 'Till tidigare incheckningar →' : !lateEntry && profile && workout ? 'Se dagens pass →' : 'Till dagens läge →'}</button>
     </div>
   )
 }

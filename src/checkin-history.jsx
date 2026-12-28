@@ -109,7 +109,7 @@ export default function CheckinHistory({ code, request, initialDate, onStart, on
       {status && <p role="status">{status}</p>}
       {answers.length ? answers.map(entry => <article key={entry.id}>
         <div className="diary-section-heading">
-          <div><strong>{checkinStatus(entry) || 'Incheckning'}</strong><small>{entry.trainingSlot === 'morning_swim' ? 'Morgon · ' : entry.trainingSlot === 'afternoon_swim' ? 'Eftermiddag / kväll · ' : ''}Känsla {entry.feeling}/5</small>{entry.pain && <small>{painSummary(entry.pain)}</small>}</div>
+          <div><strong>{checkinStatus(entry) || 'Incheckning'}</strong><small>{entry.scheduledSession?.time ? `${entry.scheduledSession.time} · ` : entry.trainingSlot === 'morning_swim' ? 'Morgon · ' : entry.trainingSlot === 'afternoon_swim' ? 'Eftermiddag / kväll · ' : ''}Känsla {entry.feeling}/5</small>{entry.pain && <small>{painSummary(entry.pain)}</small>}</div>
           {!editing && <button type="button" className="secondary-button" onClick={() => { setEditing(entry.id); setStatus('') }}>Ändra svar</button>}
         </div>
         {editing === entry.id && <EditAnswers entry={entry} request={request} code={code} onSave={saveEdit} onCancel={() => setEditing(null)} />}

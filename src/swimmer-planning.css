@@ -133,3 +133,15 @@
 @media (max-width: 380px) {
   .swimmer-planning .personal-kind-grid { grid-template-columns: 1fr; }
 }
+.swimmer-planning .schedule-checkin {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 12px;
+  color: var(--swimmer-accent); font-size: 14px;
+}
+.swimmer-planning .schedule-checkin button {
+  border: 1px solid var(--swimmer-line); border-radius: 12px; min-height: 44px;
+  font: inherit; font-weight: 750; padding: 8px 14px; color: inherit; background: var(--swimmer-surface);
+}
+.swimmer-planning .schedule-checkin button:first-child {
+  color: white; background: var(--swimmer-accent); border-color: var(--swimmer-accent);
+}
+.swimmer-planning .schedule-checkin button:hover { box-shadow: 0 0 0 2px var(--swimmer-line); }

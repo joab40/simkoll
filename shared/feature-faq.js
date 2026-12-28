@@ -277,8 +277,9 @@ export const FEATURE_FAQ = [
     'Kropp, energi, motivation och fart har känsloansikten tillsammans med siffran; vid tävling visar huvudfrågan oro till lugn/fokus. RPE visar ansträngningsansikten 1–10. Temperatur är fortsatt en vanlig sifferskala utan emoji. Högre är inte alltid bättre. Värdena och skalornas betydelse är oförändrade. Ett tryck väljer svaret och går vidare. På mobil visas RPE i två rader med fem alternativ.',
   ] },
   { id: 'strength-checkin', section: 'checkin', question: 'Hur checkar jag in före och efter styrketräning?', answer: [
-    'Efter Jag ska träna kan du välja Morgonpass – simning, Styrketräning eller Eftermiddag / kväll – simning. Styrketräning finns alltså redan före passet. Detta ersätter inte efterrapporten eller registreringen av genomförd träning.',
-    'Efter träningen väljer du Styrka. I stället för ”Hur kändes farten?” får du ”Hur kändes kroppen på gymmet idag?”: 😩 Kraftlös, 😕 Seg, 😐 Normal, 💪 Stark eller 🔥 Explosiv. De motsvarar 1–5 och beskriver kroppens kraft och spänst. Styrka kräver inte att du anger träningstid.',
+    'I Veckoplanering väljer du Checka in på dagens styrkepass. Efteråt väljer du Ge återkoppling på samma pass. Du kan också gå via startsidan och välja Jag ska träna eller Jag har tränat och sedan passet med rätt klockslag.',
+    'Ange hur kroppen kändes på gymmet med Kraftlös, Seg, Normal, Stark eller Explosiv. Om du tränade kortare eller längre än planerat kan du ange tiden i minuter.',
+    'Svara med ditt namn och låt registreringen vara på efteråt så ser tränaren din närvaro. Har du också simning samma dag? Checka in och lämna återkoppling separat för simpasset. För egen styrketräning väljer du Styrketräning under annan träning.',
   ] },
   { id: 'late-checkin', section: 'checkin', question: 'Måste jag efterregistrera gårdagen?', answer: [
     'Om du missade hela gårdagens incheckning är det frivilligt att svara i efterhand. Om du valde ”Jag ska träna” och svaret efteråt saknas behöver du följa upp gårdagen för att se dagens upplägg. Välj ”Följ upp gårdagens pass” under Dagens pass och berätta om du tränade, vilade eller var sjuk. Du behöver också checka in för idag.',

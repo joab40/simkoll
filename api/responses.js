@@ -4,9 +4,9 @@ import { analyticsRows } from '../server/analytics-rows.js'
 import { coachWeekAddDays, validCoachWeek } from '../shared/coach-week.js'
 import { dailySleep } from '../server/daily-sleep.js'
 import { dailyIllness } from '../server/daily-illness.js'
-import { loadWorkoutChoices } from '../server/workout-choice.js'
+import { loadCheckinChoices, loadWorkoutChoices } from '../server/workout-choice.js'
 import { validWorkoutOption } from '../shared/swim-workout-options.js'
-import { checkinTraining, validCheckinActivity } from '../shared/checkin-activity.js'
+import { checkinTraining, validCheckinActivity, clubSlotActivity } from '../shared/checkin-activity.js'
 import { reportPersonalTraining } from '../server/personal-training.js'
 import { personalSlot } from '../shared/personal-training.js'
 import { alreadyReportedCheckin, checkinAnswerPatch, historicalCheckinKey, isPastCheckinDay, validCheckinHistoryRange } from '../shared/checkin-history.js'
@@ -57,7 +57,8 @@ export function toDatabase(response, profileId, activityDate, lateEntryKey = nul
     activity_minutes: response.activityMinutes ?? null,
     activity_distance_meters: response.activityDistanceMeters ?? null,
     planned_completion: response.plannedCompletion || null,
-    session_slot: response.competition !== true && ['before', 'after'].includes(response.type) && (!response.activityType || response.activityType === 'swim') ? response.trainingSlot || null : null,
+    session_slot: response.competition !== true && ['before', 'after'].includes(response.type) &&
+      clubSlotActivity(response.trainingSlot) === (response.activityType || 'swim') ? response.trainingSlot : null,
     training_registered: response.registerTraining ?? null,
     ...(response.workoutReference ? { workout_reference: response.workoutReference } : {}),
     ...(response.personalSessionId ? { personal_session_id: response.personalSessionId, session_slot: personalSlot(response.personalSessionId), training_origin: response.trainingOrigin, activity_focus: response.activityFocus || null, activity_sport: response.activitySport || null } : {}),
@@ -89,6 +90,7 @@ export function fromDatabase(response, includeDetails) {
     activityDistanceMeters: response.activity_distance_meters ?? null,
     plannedCompletion: response.planned_completion || null,
     workoutReference: response.workout_reference || null,
+    ...(response.scheduled_session && { scheduledSession: response.scheduled_session }),
     trainingSlot: response.session_slot || null,
     registerTraining: response.training_registered ?? null,
     ...(response.personal_session_id ? { personalSessionId: response.personal_session_id, trainingOrigin: response.training_origin, activityFocus: response.activity_focus, activitySport: response.activity_sport } : {}),
@@ -226,10 +228,25 @@ export default async function handler(request, response) {
         if (!existing.ok || existing.truncated) return sendJson(response, 503, { error: 'Tidigare svar för dagen kunde inte kontrolleras. Försök igen.' })
         if (alreadyReportedCheckin(await existing.json(), request.body)) return sendJson(response, 409, { error: 'Det här är redan rapporterat. Gå tillbaka till kalendern och välj Ändra svar.' })
       }
+      let scheduledSession
       if (request.body.workoutReference) {
-        const options = await loadWorkoutChoices(activityDate, sessionProfile?.training_group)
-        const option = options.find((item) => item.workoutReference === request.body.workoutReference)
-        if (request.body.type !== 'after' || request.body.competition === true || request.body.activityType !== 'swim' || !validWorkoutOption(option, { date: activityDate, slot: request.body.trainingSlot, trainingGroup: sessionProfile?.training_group })) return sendJson(response, 400, { error: 'Passvalet stämmer inte med datum, grupp eller morgon/eftermiddag. Välj passet igen.' })
+        if (!sessionProfile) return sendJson(response, 401, { error: 'Logga in på din profil igen för att välja ett schemalagt pass.' })
+        const { workoutReference, activityType, trainingSlot } = request.body
+        const calendarOnly = workoutReference.startsWith('calendar:')
+        const { options, incomplete } = calendarOnly
+          ? await loadCheckinChoices(activityDate, sessionProfile.training_group)
+          : { options: await loadWorkoutChoices(activityDate, sessionProfile.training_group) }
+        const option = options.find(item => item.workoutReference === workoutReference)
+        if (!option && incomplete) return sendJson(response, 503, { error: 'Kunde inte kontrollera SportAdmin just nu. Försök igen.' })
+        if (!['before', 'after'].includes(request.body.type) || request.body.competition === true || activityType !== option?.activityType ||
+          !validWorkoutOption(option, { date: activityDate, slot: trainingSlot, trainingGroup: sessionProfile.training_group })) {
+          return sendJson(response, 400, { error: 'Passet stämmer inte med datumet, gruppen eller träningen. Välj passet igen.' })
+        }
+        // Only persist server-verified metadata, never a client-provided title
+        // or the contents of the calendar. Published swims have their own link.
+        if (activityType === 'strength' || calendarOnly) scheduledSession = {
+          title: option.title, time: option.time, timeOfDay: option.timeOfDay, durationMinutes: option.durationMinutes,
+        }
       }
       const hmacSecret = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY
       const entryScope = historical ? `:${historicalCheckinKey(request.body)}` : ''
@@ -242,13 +259,14 @@ export default async function handler(request, response) {
       const result = personalResult ? { ok: true, status: 201, json: async () => [personalResult.response] } : await supabaseRequest('responses', {
         method: 'POST',
         headers: { Prefer: 'return=representation' },
-        body: JSON.stringify(toDatabase(request.body, profile?.id, activityDate, lateEntryKey)),
+        body: JSON.stringify({ ...toDatabase(request.body, profile?.id, activityDate, lateEntryKey), ...(scheduledSession && { scheduled_session: scheduledSession }) }),
       })
       if (lateEntry && result.status === 409) return sendJson(response, 409, { error: historical
         ? 'Det här är redan rapporterat. Gå tillbaka till kalendern och välj Ändra svar.'
         : 'Det finns redan en efterregistrering för den valda dagen.' })
       if (!result.ok) {
         const detail = await result.json().catch(() => ({}))
+        if (scheduledSession && ['PGRST204', '42703', '23514'].includes(detail.code)) return sendJson(response, 503, { error: 'Schemalagda pass behöver SQL 210. Inget svar har sparats.' })
         if (['PGRST204', '42703'].includes(detail.code)) return sendJson(response, 503, { error: `Incheckningen behöver en databasuppdatering. Be administratören köra migration ${request.body.pain != null ? '165_checkin_pain' : request.body.workoutReference ? '103_checkin_workout_choice' : '087'}. Inget svar har sparats.` })
         throw new Error(`Supabase POST failed: ${result.status}`)
       }

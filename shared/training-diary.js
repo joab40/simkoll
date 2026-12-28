@@ -2,6 +2,15 @@ import { buildSwimmerPasses, responseDay } from '../server/individual-analysis.j
 import { swimMeterDay } from './swim-meter-day.js'
 import { indexRowsBy } from './index-rows.js'
 import { isPersonalSlot } from './personal-training.js'
+import { clubSlotActivity } from './checkin-activity.js'
+
+export function attendanceSession(row) {
+  return {
+    id: `attendance-${row.attendance_date}-${row.session_slot}`,
+    session_date: row.attendance_date, session_slot: row.session_slot,
+    activity_type: clubSlotActivity(row.session_slot), source: 'coach-attendance',
+  }
+}
 
 export const diaryAddDays = (day, amount) => new Date(Date.parse(`${day}T12:00:00Z`) + amount * 86400000).toISOString().slice(0, 10)
 export const validDiaryDate = (day) => /^\d{4}-\d{2}-\d{2}$/.test(day) && Number.isFinite(Date.parse(`${day}T12:00:00Z`)) && new Date(`${day}T12:00:00Z`).toISOString().slice(0, 10) === day
@@ -49,7 +58,8 @@ export function buildDiaryEntries({ sessions = [], responses = [], workouts = []
     const date = responseDay(row), competition = row.competition === true
     const type = competition ? 'competition' : ['rest', 'sick'].includes(row.day_type) ? row.day_type : row.activity_type || (row.session_slot || row.day_type === 'before' ? 'swim' : 'unknown')
     const slot = competition ? 'day' : row.session_slot || (['strength', 'dryland', 'cycling', 'other'].includes(type) ? type : null)
-    const state = row.day_type === 'after' ? 'completed' : row.day_type === 'before' ? 'planned' : 'status'
+    const feedbackOnly = row.day_type === 'after' && row.training_registered === false && !competition && clubSlotActivity(row.session_slot) === type
+    const state = feedbackOnly ? 'feedback' : row.day_type === 'after' ? 'completed' : row.day_type === 'before' ? 'planned' : 'status'
     let entry
     if (competition || ['rest', 'sick'].includes(type) || slot) entry = ensure(keyFor(date, type, slot), date, type, slot, state)
     else {
@@ -58,7 +68,8 @@ export function buildDiaryEntries({ sessions = [], responses = [], workouts = []
       if (candidates.length > 1 || (type === 'unknown' && candidates.length === 0 && [...entries.values()].some((item) => item !== entry && item.date === date && item.state === 'completed'))) { entry.unlinkedFeedback = true; entry.state = 'feedback' }
     }
     entry.responses.push(row)
-    if (state === 'completed' && entry.state !== 'feedback') entry.state = 'completed'
+    if (feedbackOnly && entry.state === 'planned') entry.state = 'feedback'
+    if (state === 'completed' && !entry.unlinkedFeedback) entry.state = 'completed'
   })
   strengthLogs.forEach((log) => {
     const entry = ensure(keyFor(log.session_date, 'strength', 'strength'), log.session_date, 'strength', 'strength')
@@ -122,6 +133,18 @@ export function buildDiaryEntries({ sessions = [], responses = [], workouts = []
     const after = entry.responses.filter((row) => row.day_type === 'after'), feedback = after.at(-1)
     entry.reportedMeters = feedback ? number(feedback.activity_distance_meters) : null
     entry.reportedMinutes = feedback ? number(feedback.activity_minutes) : null
+    // Keep the scheduled minutes separate from the swimmer's own report.
+    // A programme log or personal strength session must not inherit club time.
+    const scheduled = (feedback || (entry.state === 'planned' && entry.responses.at(-1)))?.scheduled_session
+    if (scheduled && clubSlotActivity(entry.slot) === entry.type) {
+      entry.title = scheduled.title
+      entry.plannedMinutes = number(scheduled.durationMinutes)
+      entry.timeOfDay = scheduled.timeOfDay
+      entry.time = scheduled.time
+      entry.linked = true
+      entry.timeLinkIssue = null
+      entry.workoutChoiceMissing = false
+    }
     if (isPersonalSlot(entry.slot)) {
       const details = entry.personalDetails || entry.personalPlan || {}
       entry.title = details.title || (feedback?.training_origin === 'niu' ? 'NIU-simning' : 'Eget pass')

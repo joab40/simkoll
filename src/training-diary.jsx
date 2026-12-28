@@ -138,7 +138,7 @@ export function DiaryEntry({ entry, code, request, reflectionsAvailable, onSaved
       <span className="diary-entry-emoji" aria-hidden="true">{type[0]}</span>
       <span>
         <strong>{entry.title || type[1]}</strong>
-        <small>{[dateLabel(entry.date, { weekday: 'short', day: 'numeric', month: 'short' }), slotLabel(entry.slot)].filter(Boolean).join(' · ')}
+        <small>{[dateLabel(entry.date, { weekday: 'short', day: 'numeric', month: 'short' }), entry.time || slotLabel(entry.slot)].filter(Boolean).join(' · ')}
           {state && <span className={entry.state === 'completed' ? 'sr-only' : undefined}> · {state}</span>}
         </small>
         {missing.length > 0 && <small className="diary-missing-label">Saknas · {missing.join(', ')}</small>}

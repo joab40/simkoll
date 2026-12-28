@@ -1,6 +1,6 @@
 import { supabaseRequest } from './supabase.js'
 import { stockholmDate } from './profile-auth.js'
-import { diaryRange, buildDiaryEntries, summarizeDiary } from '../shared/training-diary.js'
+import { diaryRange, buildDiaryEntries, summarizeDiary, attendanceSession } from '../shared/training-diary.js'
 
 async function rows(query, { optional = false, warnings, label }) {
   const all = []
@@ -40,7 +40,7 @@ export async function loadTrainingDiary(profile, start, end, { includeReflection
     warnings.push(...notes)
     return value
   }
-  const responseColumns = 'id,activity_date,created_at,day_type,activity_type,session_slot,competition,workout_reference,activity_distance_meters,activity_minutes,planned_completion,feeling,body,energy,motivation,rpe,speed_feeling,pass_rating,setup_rating,temperature'
+  const responseColumns = 'id,activity_date,created_at,day_type,activity_type,session_slot,competition,workout_reference,scheduled_session,training_registered,activity_distance_meters,activity_minutes,planned_completion,feeling,body,energy,motivation,rpe,speed_feeling,pass_rating,setup_rating,temperature'
   const compact = overview || summaryOnly
   const responseSelect = overview ? `${responseColumns},training_origin,activity_focus,activity_sport,comment,late_entry`
     : summaryOnly ? responseColumns + (includeEntryComments ? ',comment,late_entry' : '') : '*'
@@ -63,13 +63,7 @@ export async function loadTrainingDiary(profile, start, end, { includeReflection
   // Older coach attendance may predate personal_training_sessions. Merge it
   // into the same completed-session stream; the diary builder deduplicates by
   // date/type/slot and only links a published pass when the match is unique.
-  const attendanceSessions = attendance.map((row) => ({
-    id: `attendance-${row.attendance_date}-${row.session_slot}`,
-    session_date: row.attendance_date,
-    session_slot: row.session_slot,
-    activity_type: 'swim',
-    source: 'coach-attendance',
-  }))
+  const attendanceSessions = attendance.map(attendanceSession)
   const entries = buildDiaryEntries({ sessions: [...sessions, ...attendanceSessions], responses, workouts, plans, personalPlans, strengthLogs, drylandLogs, assignments, results, reflections, trainingGroup: profile.training_group || profile.trainingGroup, today, unlockedToday: unlocks.length > 0 })
   const current = summarizeDiary(entries, responses, start, end, { includeCheckinSignals }), previous = (!summaryOnly || includeComparison) ? summarizeDiary(entries, responses, range.previousStart, range.previousEnd) : null
   if (warnings.some(warning => /^(registrerade pass|incheckningar|upplagda pass|grundplanering|tränarens närvaromarkeringar)/.test(warning))) {

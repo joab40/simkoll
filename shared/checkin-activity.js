@@ -8,6 +8,10 @@ export const CHECKIN_ACTIVITIES = [
   { key: 'other', label: 'Annat', emoji: '👟' },
 ]
 export function activityLabel(type) { return CHECKIN_ACTIVITIES.find((item) => item.key === type)?.label || 'Träning (typ ej angiven)' }
+// A club strength session shares the existing daily strength log with the
+// programme. Self-planned sessions have their own extra_<id> and no club slot.
+export const clubSlotActivity = slot => slot === 'strength' ? 'strength' : ['morning_swim', 'afternoon_swim'].includes(slot) ? 'swim' : null
+export const clubSlotLabel = slot => ({ morning_swim: 'Simning · morgon', strength: 'Styrketräning', afternoon_swim: 'Simning · eftermiddag / kväll' })[slot] || ''
 export const BEFORE_TRAINING_CHOICES = [
   { slot: 'morning_swim', time: 'morning', activityType: 'swim', label: '🌅 Morgonpass – simning' },
   { slot: null, activityType: 'strength', label: '🏋️ Styrketräning' },
@@ -31,8 +35,10 @@ export function validCheckinActivity(body) {
     if (!personalId(body.personalSessionId) || !['before', 'after'].includes(body.type) || body.competition === true || body.identified !== true || body.workoutReference != null || body.trainingSlot != null || (body.type === 'after' && body.registerTraining === false) || body.plannedCompletion === 'no') return false
     try { personalCheckinDetails(body) } catch { return false }
   } else if (body.trainingOrigin != null || body.activityFocus != null || body.activitySport != null || body.personalTimeOfDay != null) return false
-  if (body.workoutReference != null && (typeof body.workoutReference !== 'string' || !/^(workout|plan):[0-9a-f-]{36}$/i.test(body.workoutReference))) return false
-  if (body.trainingSlot != null && !['morning_swim', 'afternoon_swim'].includes(body.trainingSlot)) return false
+  if (body.workoutReference != null && (typeof body.workoutReference !== 'string' || !/^(?:(?:workout|plan):[0-9a-f-]{36}|calendar:[0-9a-f]{64})$/i.test(body.workoutReference))) return false
+  if (body.trainingSlot != null && clubSlotActivity(body.trainingSlot) !== (body.activityType || 'swim')) return false
+  if (body.trainingSlot === 'strength' && (!body.workoutReference || body.workoutReference.startsWith('workout:') || body.competition === true ||
+    !['before', 'after'].includes(body.type) || body.activityDistanceMeters != null || body.plannedCompletion === 'no')) return false
   if (body.registerTraining != null && typeof body.registerTraining !== 'boolean') return false
   if (body.activityType != null && !CHECKIN_ACTIVITIES.some((item) => item.key === body.activityType)) return false
   for (const [key, max] of [['activityMinutes', 1440], ['activityDistanceMeters', 1000000]]) {

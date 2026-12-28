@@ -584,7 +584,7 @@ function TodayWorkoutSummary({ workouts: visible = [], loading, onRetry, groups,
   ]
   const pain = { id: 'today-pain', title: 'Rapporterad smärta', items: dayPainReports(responses, profileById, date), tone: 'reported-pain',
       detail: ({ answers }) => answers.map(answer => <span className="day-pain-answer" key={answer.id}>
-        <strong>{answer.type === 'before' ? 'Före' : 'Efter'}{answer.trainingSlot === 'morning_swim' ? ' · morgon' : answer.trainingSlot === 'afternoon_swim' ? ' · em/kväll' : ''}</strong>
+        <strong>{answer.type === 'before' ? 'Före' : 'Efter'}{answer.trainingSlot === 'strength' ? ' · styrka' : answer.trainingSlot === 'morning_swim' ? ' · morgon' : answer.trainingSlot === 'afternoon_swim' ? ' · em/kväll' : ''}</strong>
         {painSummary(answer.pain)}
       </span>) }
   const renderRow = row => <CoachCategorizedCard key={row.id} id={row.id} footerOutside>

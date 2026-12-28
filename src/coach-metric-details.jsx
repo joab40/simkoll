@@ -1,6 +1,7 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { coachMetricDetails } from './coach-metric-details.js'
 import { checkinStatus } from './checkin-status.js'
+import { clubSlotLabel } from '../shared/checkin-activity.js'
 
 const dayLabel = (day) => new Date(`${day}T12:00:00Z`).toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm', day: 'numeric', month: 'short' })
 const submittedLabel = (item) => new Date(item.submittedAt || item.createdAt).toLocaleString('sv-SE', { timeZone: 'Europe/Stockholm', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
@@ -35,7 +36,7 @@ export default function CoachMetricDetails({ metricKey, responses, profiles, per
       {detail.entries.length > 0 && <div className="coach-metric-filters"><label>Sök svar<input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Namn eller kommentar…" /></label>{!detail.metric.activityType && <label>Sortera<select value={sort} onChange={(event) => setSort(event.target.value)}><option value="newest">Senaste först</option><option value="low">Lägsta värde först</option><option value="high">Högsta värde först</option></select></label>}</div>}
       <div className="coach-metric-response-list">
         {entries.map((item) => <article className="coach-metric-response" key={item.response.id}>
-          <div className="coach-metric-response-heading"><span className="coach-metric-avatar" aria-hidden="true">{item.anonymous ? '🥷' : item.profile?.emoji || '🏊'}</span><div><strong>{item.anonymous ? 'Anonymt svar' : item.profile?.displayName || 'Profil saknas'}</strong><small>{dayLabel(item.day)} · {checkinStatus(item.response) || 'Incheckning'}{item.response.trainingSlot ? ` · ${item.response.trainingSlot === 'morning_swim' ? 'Morgon' : 'Eftermiddag / kväll'}` : ''}{item.response.lateEntry ? ' · efterregistrerat' : ''}</small></div>{!detail.metric.activityType && <span className="coach-metric-value"><strong>{item.value}<small>/{detail.metric.max}</small></strong>{item.label && <small>{item.label}</small>}</span>}</div>
+          <div className="coach-metric-response-heading"><span className="coach-metric-avatar" aria-hidden="true">{item.anonymous ? '🥷' : item.profile?.emoji || '🏊'}</span><div><strong>{item.anonymous ? 'Anonymt svar' : item.profile?.displayName || 'Profil saknas'}</strong><small>{dayLabel(item.day)} · {checkinStatus(item.response) || 'Incheckning'}{clubSlotLabel(item.response.trainingSlot) && ` · ${clubSlotLabel(item.response.trainingSlot)}`}{item.response.scheduledSession?.time && ` · ${item.response.scheduledSession.time}`}{item.response.lateEntry ? ' · efterregistrerat' : ''}</small></div>{!detail.metric.activityType && <span className="coach-metric-value"><strong>{item.value}<small>/{detail.metric.max}</small></strong>{item.label && <small>{item.label}</small>}</span>}</div>
           {item.response.comment?.trim() && <blockquote>{item.response.comment.trim()}</blockquote>}
           <small className="coach-metric-submitted">Skickat {submittedLabel(item.response)}</small>
         </article>)}

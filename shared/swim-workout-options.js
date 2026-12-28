@@ -1,5 +1,7 @@
 import { plannedSwimTime } from './planned-swim-time.js'
 import { calendarPlanComplements } from './calendar-plan-complements.js'
+import { clubSlotActivity } from './checkin-activity.js'
+import { calendarTrainingType } from './planning-calendar.js'
 
 // References distinguish a published workout from a manual planning row.
 export const workoutReference = (item) => item.workoutReference || (item.sourceWorkoutId ? `workout:${item.sourceWorkoutId}` : `${item.activityType ? 'plan' : 'workout'}:${item.id}`)
@@ -46,7 +48,7 @@ export function planningAmountRange(items, field) {
 
 const workoutStartTime = item => (item.calendarLink?.mode === 'linked' && item.calendarLink.time) || item.time || ''
 
-function workoutPeriod(item) {
+export function workoutPeriod(item) {
   if (['morning', 'afternoon'].includes(item.timeOfDay)) return item.timeOfDay
   const time = workoutStartTime(item)
   if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time ?? '') || time === '00:00') return null
@@ -59,7 +61,7 @@ const checkinSlots = [
 ]
 
 export function checkinSwimChoices(plans, { allowUnplanned = false } = {}) {
-  const ordered = [...plans].sort((a, b) => workoutStartTime(a).localeCompare(workoutStartTime(b)))
+  const ordered = plans.filter(item => !item.activityType || item.activityType === 'swim').sort((a, b) => workoutStartTime(a).localeCompare(workoutStartTime(b)))
   const untimed = ordered.filter(plan => workoutPeriod(plan) == null)
   return checkinSlots.flatMap(({ slot, period, clubLabel, timeLabel }) => {
     const scheduled = ordered.filter(plan => workoutPeriod(plan) === period)
@@ -75,7 +77,55 @@ export function checkinSwimChoices(plans, { allowUnplanned = false } = {}) {
   })
 }
 
+// Keep swimming alternatives together, but never offer the gym as an
+// alternative swim, even when both take place during the same half-day.
+export function checkinClubChoices(plans, settings) {
+  const swims = checkinSwimChoices(plans, settings).map(choice => ({ ...choice, activityType: 'swim' }))
+  const strength = plans.filter(item => item.activityType === 'strength').map(item => ({
+    slot: 'strength', activityType: 'strength', label: '🏋️ Styrketräning', options: [item],
+    description: /^(styrketräning|träning styrka)$/i.test(item.title) ? '' : item.title,
+  }))
+  return [...swims, ...strength].map(choice => {
+    const [item] = choice.options
+    const single = choice.options.length === 1
+    const times = [...new Set(choice.options.map(workoutStartTime).filter(time => time && time !== '00:00'))]
+    const time = times.length === 1 ? times[0] : ''
+    const period = choice.slot === 'strength' ? workoutPeriod(item) : choice.slot === 'morning_swim' ? 'morning' : 'afternoon'
+    const label = choice.slot === 'strength' || !time ? choice.label : '🏊 Simträning'
+    const description = [choice.description, single && item.location, single && item.durationMinutes && `${item.durationMinutes} min`].filter(Boolean).join(' · ')
+    return { ...choice, label, description, time, period }
+  }).sort((a, b) => (a.time || (a.period === 'morning' ? '06:00' : '17:00')).localeCompare(b.time || (b.period === 'morning' ? '06:00' : '17:00')))
+}
+
+// A weekly schedule card is only a shortcut. Re-resolve its target against
+// the swimmer's current options before starting a check-in.
+export function scheduleCheckinTarget(plan) {
+  const raw = plan.activityType === 'sportadmin'
+  const activityType = raw ? calendarTrainingType(plan.title) : plan.activityType
+  const period = workoutPeriod(plan)
+  if (!['swim', 'strength'].includes(activityType) || (!period && (raw || activityType === 'swim'))) return null
+  return {
+    date: plan.date, time: workoutStartTime(plan), title: plan.title,
+    slot: activityType === 'strength' ? 'strength' : `${period}_swim`,
+    reference: raw ? null : workoutReference(plan),
+  }
+}
+
+export function resolveScheduleCheckin(options, target) {
+  const matches = options.filter(item => {
+    if (item.date !== target.date || clubSlotActivity(target.slot) !== item.activityType) return false
+    if (target.time && item.time && item.time !== target.time) return false
+    const period = workoutPeriod(item)
+    if (item.activityType === 'swim' && period && target.slot !== `${period}_swim`) return false
+    if (target.reference) return item.workoutReference === target.reference
+    return item.workoutReference?.startsWith('calendar:') && item.time === target.time && item.title === target.title
+  })
+  return matches.length === 1 ? matches[0] : null
+}
+
 export function validWorkoutOption(option, { date, slot, trainingGroup }) {
-  const time = slot === 'morning_swim' ? 'morning' : slot === 'afternoon_swim' ? 'afternoon' : null
-  return Boolean(option && option.date === date && time && (!option.timeOfDay || option.timeOfDay === time) && (!option.targetGroups?.length || (trainingGroup && option.targetGroups.includes(trainingGroup))))
+  if (!option || option.date !== date || (option.activityType || 'swim') !== clubSlotActivity(slot)) return false
+  if (option.targetGroups?.length && (!trainingGroup || !option.targetGroups.includes(trainingGroup))) return false
+  const period = workoutPeriod(option)
+  return slot === 'strength' || !period || slot === `${period}_swim`
 }

@@ -4,8 +4,9 @@ import { calendarPlanComplements } from '../shared/calendar-plan-complements.js'
 import { apiRequest } from './api-request.js'
 import { stockholmActivityDay } from '../shared/activity-streak.js'
 import PersonalTrainingPlanner from './personal-training.jsx'
-import { planningAmountRange, groupSwimOccasions } from '../shared/swim-workout-options.js'
-import { calendarLinkKeys, explicitCalendarMatches } from '../shared/planning-calendar.js'
+import { planningAmountRange, groupSwimOccasions, scheduleCheckinTarget } from '../shared/swim-workout-options.js'
+import { calendarLinkKeys, calendarTrainingType, explicitCalendarMatches } from '../shared/planning-calendar.js'
+import { clubCheckinStatuses } from './checkin-status.js'
 import { WorkoutContent } from './workout-card.jsx'
 import { planningAddDays, planningMonday } from '../shared/weekly-planning.js'
 import { isoWeek } from '../shared/planning-import.js'
@@ -28,13 +29,14 @@ function SwimmerPlanningWorkout({ code, id }) {
   </details>
 }
 
-export default function SwimmerPlanning({ code, onBack, theme = 'none' }) {
+export default function SwimmerPlanning({ code, onBack, theme = 'none', onCheckin, previousCheckins = [] }) {
   const [weekOffset, setWeekOffset] = useState(0)
   const [weekAttempt, retryWeek] = useState(0)
   const [calendarAttempt, retryCalendar] = useState(0)
   const [weekResult, setWeekResult] = useState(null)
   const [calendarResult, setCalendarResult] = useState(null)
   const currentDate = stockholmActivityDay()
+  const statuses = clubCheckinStatuses(previousCheckins, currentDate)
   const startKey = planningAddDays(planningMonday(currentDate), weekOffset * 7)
   const endKey = planningAddDays(startKey, 6)
   const week = weekResult?.date === startKey && weekResult.code === code && weekResult.attempt === weekAttempt ? weekResult : null
@@ -99,7 +101,11 @@ export default function SwimmerPlanning({ code, onBack, theme = 'none' }) {
       const locationMatch = item.location && plan.location && (item.location === plan.location || item.location.includes(plan.location) || plan.location.includes(item.location))
       return titleMatch || locationMatch
     }
-    const candidates = calendarRows.filter((item) => (item.date === plan.date || (plan.activityType === 'competition' && sameCalendarEvent(item))) && (!planGroups.size || !item.targetGroups?.length || item.targetGroups.some((group) => planGroups.has(group))) && (!plan.timeOfDay || !item.time || calendarTimeOfDay(item.time) === plan.timeOfDay))
+    const candidates = calendarRows.filter((item) => {
+      const training = calendarTrainingType(item.title)
+      if (training && ['swim','strength'].includes(plan.activityType) && training !== plan.activityType) return false
+      return (item.date === plan.date || (plan.activityType === 'competition' && sameCalendarEvent(item))) && (!planGroups.size || !item.targetGroups?.length || item.targetGroups.some((group) => planGroups.has(group))) && (!plan.timeOfDay || !item.time || calendarTimeOfDay(item.time) === plan.timeOfDay)
+    })
     const locationMatches = plan.location ? candidates.filter((item) => item.location && (item.location === plan.location || item.location.includes(plan.location) || plan.location.includes(item.location))) : []
     const matching = explicitCalendarMatches(plan, calendarRows) ?? (locationMatches.length === 1 ? locationMatches : candidates.length === 1 ? candidates : [])
     if (!matching.length) return plan
@@ -209,6 +215,8 @@ export default function SwimmerPlanning({ code, onBack, theme = 'none' }) {
           const requiresCheckIn = plan.date === currentDate && plan.activityType === 'swim' && Boolean(plan.sourceWorkoutId) && locked
           const activity = activityLabels[plan.activityType] || ['•', 'Aktivitet']
           const fromCalendar = plan.source === 'SportAdmin' || plan.activityType === 'sportadmin'
+          const target = onCheckin && date === currentDate && scheduleCheckinTarget(plan)
+          const status = target && statuses.get(target.slot)?.type
           const competitionInfo = !requiresCheckIn && (plan.activityType === 'competition' || fromCalendar) ? competitionInfoFor(plan) : ''
           return <article key={plan.id} className={`${fromCalendar ? 'calendar-planning-item' : ''}${dateClass(plan.date)}${requiresCheckIn ? ' planning-locked-item' : ''}`}>
             <div className="schedule-meta">
@@ -227,6 +235,11 @@ export default function SwimmerPlanning({ code, onBack, theme = 'none' }) {
               : !fromCalendar && plan.notes && <small>{plan.notes}</small>}
             {!requiresCheckIn && date <= currentDate && publishedIds.has(plan.sourceWorkoutId) &&
               <SwimmerPlanningWorkout key={plan.sourceWorkoutId} id={plan.sourceWorkoutId} code={code} />}
+            {target && <div className="schedule-checkin" role="group" aria-label={`Incheckning ${target.time} ${target.title}`}>
+              {status ? <strong>✓ {status === 'before' ? 'Incheckad' : 'Återkoppling klar'}</strong>
+                : <button type="button" onClick={() => onCheckin({ ...target, type: 'before' })}>Checka in</button>}
+              {status !== 'after' && <button type="button" onClick={() => onCheckin({ ...target, type: 'after' })}>Ge återkoppling</button>}
+            </div>}
           </article>
         })}</SwimOccasion>)}
       </PlanningPastDay>

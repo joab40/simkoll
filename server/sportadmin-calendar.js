@@ -88,11 +88,11 @@ export async function configuredSportAdminCalendars({ strict = false } = {}) {
   return Array.isArray(value.sportAdminCalendars) ? value.sportAdminCalendars : []
 }
 
-export async function readSportAdminCalendars(calendars, { strict = false, from = '', to = '', includeHidden = false, hiddenActivities = null, onFailure } = {}) {
+export async function readSportAdminCalendars(calendars, { strict = false, from = '', to = '', includeHidden = false, hiddenActivities = null, onFailure, timeoutMs = 10000 } = {}) {
   const safe = Array.isArray(calendars) ? calendars : []
   const results = await Promise.all(safe.filter((calendar) => calendar.enabled !== false && calendar.url).map(async (calendar) => {
     try {
-      const source = await fetch(calendar.url, { signal: AbortSignal.timeout(10000) })
+      const source = await fetch(calendar.url, { signal: AbortSignal.timeout(timeoutMs) })
       if (!source.ok) throw new Error(`SportAdmin svarade med HTTP ${source.status}.`)
       const body = await source.text()
       if (!/(?:^|\n)BEGIN:VCALENDAR\r?(?:\n|$)/.test(body)) throw new Error('SportAdmin returnerade ingen kalenderdata.')

@@ -4,7 +4,7 @@ import { getRole, sendJson, supabaseRequest, aiAvailability } from '../server/su
 import { validateWorkoutGeneration, generateWorkoutFromLibrary } from '../server/workout-generation.js'
 import { handleWorkoutWarmups } from '../server/workout-warmups.js'
 import { authorizeDrylandCoach } from '../server/dryland-program.js'
-import { loadWorkoutChoices } from '../server/workout-choice.js'
+import { loadCheckinChoices } from '../server/workout-choice.js'
 import { validateCalendarLink, calendarLinkKeys, calendarActivityKey, sameCalendarOccasion, calendarFormValues } from '../shared/planning-calendar.js'
 import { interpretCompetitionProgram } from '../server/competition-program.js'
 import { interpretStrengthProgram } from '../server/strength-import.js'
@@ -95,7 +95,7 @@ export default async function handler(request, response) {
         // Metadata only: this does not unlock the workout instructions.
         const choiceProfile = profile || await getSessionProfile(request)
         if (!choiceProfile) return sendJson(response, 403, { error: 'Logga in på din simmarprofil för att välja pass.' })
-        return sendJson(response, 200, { options: await loadWorkoutChoices(date, choiceProfile.training_group) })
+        return sendJson(response, 200, await loadCheckinChoices(date, choiceProfile.training_group))
       }
       if (request.query?.coachPlanningWeek !== undefined) {
         if (role !== 'coach') return sendJson(response, 403, { error: 'Den här veckoplaneringen visas för tränare.' })
