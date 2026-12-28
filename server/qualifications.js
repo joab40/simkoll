@@ -14,8 +14,8 @@ function check(test, message, status=400) {
   if (!test) throw Object.assign(new Error(message), {status})
 }
 
-async function rows(query) {
-  const result = await analyticsRows(query)
+async function rows(query, maxRows) {
+  const result = await analyticsRows(query, supabaseRequest, { maxRows })
   check(result.ok && !result.truncated, 'Kunde inte läsa hela kvalunderlaget. Kontrollera SQL 180 och försök igen.', 503)
   return result.json()
 }
@@ -35,18 +35,22 @@ async function classData(profiles) {
   return data
 }
 
-async function resultsFor(meet, ids) {
+async function resultsFor(ids) {
   const byId = new Map()
-  // A full season can include many non-PB swims for every course and event.
-  for (let i=0; i<ids.length; i+=10) {
-    const results = await rows('competition_results?source=eq.tempus&profile_id=in.('+ids.slice(i,i+10).join(',')+
-      ')&result_date=gte.'+meet.starts+'&result_date=lte.'+meet.ends+
-      '&select=profile_id,event,pool,swim_time,result_time,result_date,competition_name,source&order=result_date.desc,id')
+  // PB needs all seasons. Only read assigned swimmers, in bounded parallel
+  // batches. The response to the client contains just the two best finishes.
+  async function readGroup(group) {
+    const results = await rows('competition_results?source=eq.tempus&profile_id=in.('+group.join(',')+
+      ')&select=profile_id,event,pool,swim_time,result_time,result_date,competition_name,source&order=result_date.desc,id', 50000)
     for (const result of results) {
+      if (!group.includes(result.profile_id)) continue
       if (!byId.has(result.profile_id)) byId.set(result.profile_id,[])
       byId.get(result.profile_id).push(result)
     }
   }
+  const groups = []
+  for (let i=0; i<ids.length; i+=10) groups.push(ids.slice(i,i+10))
+  for (let i=0; i<groups.length; i+=4) await Promise.all(groups.slice(i,i+4).map(readGroup))
   return byId
 }
 
@@ -57,14 +61,13 @@ async function personal(request, setting) {
   check(me?.terms_accepted_at && !me.is_test_profile,'Logga in med din simmarprofil.',403)
   requireModule('qualifications',setting,me.training_group)
   const links = await rows('qualification_classes?profile_id=eq.'+me.id+'&visible=eq.true&select=profile_id,visible,category,meet:qualification_meets('+fields+')&order=meet_id')
-  const meets = []
-  for (const link of links) {
-    const {meet,category} = link
-    if (!link.visible || link.profile_id!==me.id || !meet || !qualificationClasses(meet.standards).includes(category)) continue
-    const results = await resultsFor(meet,[me.id])
+  const visible = links.filter(({visible,profile_id,meet,category}) =>
+    visible && profile_id===me.id && meet && qualificationClasses(meet.standards).includes(category))
+  const results = visible.length ? (await resultsFor([me.id])).get(me.id) || [] : []
+  const meets = visible.map(({meet,category}) => {
     const {id,title,season,starts,ends} = meet
-    meets.push({id,title,season,starts,ends,category,events:compareQualification(meet,category,results.get(me.id)||[])})
-  }
+    return {id,title,season,starts,ends,category,events:compareQualification(meet,category,results)}
+  })
   return {meets:meets.sort((a,b)=>b.ends.localeCompare(a.ends))}
 }
 
@@ -145,7 +148,7 @@ async function coach(request, setting) {
       }
       return { meets: summary, links }
     }
-    const results = await resultsFor(meet,links.filter(l=>l.category).map(l=>l.profile_id))
+    const results = await resultsFor(links.filter(l=>l.category).map(l=>l.profile_id))
     const batch = sync?.batch
     const covered = batch?.complete && batch.profileCount > 0 &&
       candidates.every(p => !p.tempus_id || moduleAllowsGroup(batch,p.training_group))

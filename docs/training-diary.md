@@ -138,7 +138,9 @@ ofullständig läsning från Tempus lämnar simmarens sparade lopp orörda.
 
 Efter uppdateringen fyller nästa manuella eller nattliga hämtning på äldre lopp.
 Kvalkollen använder bästa sparade Tempus-tid per gren och bassäng från och med
-första till och med sista kvaldagen. PB i Tävlingsresultat gäller alla år.
+första till och med sista kvaldagen. PB i Tävlingsresultat och Kvalkollen gäller
+alla år per gren och bassäng. Det visas även när periodbästa saknas. Ett PB
+utanför perioden påverkar varken kvalstatus, marginal eller antalet kvalade.
 
 Återfunna äldre resultat och första importen utlöser inte gamla PB-belöningar.
 PB-belöning kräver ett resultat från de senaste 14 dagarna som slår tidigare

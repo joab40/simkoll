@@ -99,7 +99,7 @@ export const MODULE_HELP = {
   ],
   qualifications: [
     'Kvalkollen visar vilka simmare som klarat kvaltider och hur nära övriga är i varje gren.',
-    'Läs in kvaltider från PDF och kontrollera kvalperiod, klass och bassänglängd. Kvalkollen räknar bästa sparade Tempus-tid inom perioden, även om simmaren har ett snabbare PB från ett tidigare år. Saknas lopp? Hämta på nytt i Tävlingsresultat och uppdatera Kvalkollen. Välj på simmarkortet om simmaren får se kvalet.',
+    'Läs in kvaltider från PDF och kontrollera kvalperiod, klass och bassänglängd. Öppna en gren för att se personbästa (PB) och periodbästa per bassänglängd. PB bygger på alla sparade Tempus-lopp. Bara tider inom kvalperioden räknas för kval. Saknas lopp? Hämta på nytt i Tävlingsresultat och uppdatera Kvalkollen. Välj på simmarkortet om simmaren får se kvalet.',
   ],
   meets: [
     'Se vad varje simmare ska simma och uppdatera lagkappsuppställningar.',

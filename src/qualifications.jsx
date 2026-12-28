@@ -123,7 +123,7 @@ function Board({profiles,api}) {
     </div>
     <section className="qual-card">
       <h2>Simmare i valda grupper</h2>
-      <small>Bästa sparade Tempus-tid under kvalperioden räknas för varje bassänglängd. Även lopp efter ett tidigare PB kan ge kval.</small>
+      <small>PB visar bästa sparade Tempus-tid genom åren. Bara periodbästat räknas för kval. Öppna en gren för att jämföra tiderna per bassänglängd.</small>
       <small>Auto använder födelseår och tävlingsklass från Tempus för tävlingsåret. Saknas en träff? Hämta Tempus-data under Tävlingsresultat eller välj klass själv. Välj Ingen klass för att avstå.</small>
       <div className="qual-fields">
         <label>Simmare<input type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Sök på namn"/></label>
@@ -141,7 +141,7 @@ function Board({profiles,api}) {
         </div>
         {link?.category && <details open={filter!=='all' || !!event}>
           <summary>{qualified.length} {qualified.length===1?'kvalad':'kvalade'} · {near.length} nära · {events.length} {events.length===1?'gren':'grenar'}</summary>
-          {events.filter(e=>filter==='all' || filter===e.status).map(e=><QualEvent key={e.event} item={e}/>)}
+          {events.filter(e=>filter==='all' || filter===e.status).map(e=><QualEvent key={e.event} item={e} meet={meet}/>)}
         </details>}
       </article>)}
       <small>Visa kval för en simmare under Simmare → Profilinställningar → Kvalkollen. En klarad kvaltid är ingen tävlingsanmälan.</small>

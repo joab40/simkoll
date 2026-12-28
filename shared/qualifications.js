@@ -56,23 +56,28 @@ export function tempusRaceTime(result) {
 // Compare like courses in integer hundredths. A swimmer qualifies once per event,
 // even if they beat both standards. Keep each course for the drill-down.
 export function compareQualification(meet, category, results) {
-  const best = new Map()
+  const personal = new Map(), period = new Map()
   for (const result of results) {
-    if (result.result_date<meet.starts || result.result_date>meet.ends) continue
     const event = raceName(result.event)
     const pool = racePool(result.pool)
     const time = tempusRaceTime(result)
     if (!pool || !event || !time) continue
     const key = event+'|'+pool
-    if (!best.has(key) || best.get(key).time>time) best.set(key,{time,date:result.result_date,meet:result.competition_name})
+    const race = {time,date:result.result_date,meet:result.competition_name}
+    // Keep the first date a PB was set, even if it was equalled during qualifying.
+    const pb = personal.get(key)
+    if (!pb || time < pb.time || (time === pb.time && race.date < pb.date)) personal.set(key,race)
+    if (race.date < meet.starts || race.date > meet.ends) continue
+    if (!period.has(key) || period.get(key).time > time) period.set(key,race)
   }
   const events = new Map()
   for (const s of meet.standards) {
     if (s.category!==category || s.event.includes('×')) continue
-    const result = best.get(s.event+'|'+s.pool)
+    const key = s.event+'|'+s.pool
+    const result = period.get(key)
     const diff = result ? result.time-s.time : null
     if (!events.has(s.event)) events.set(s.event,[])
-    events.get(s.event).push({pool:s.pool,limit:s.time,result,diff})
+    events.get(s.event).push({pool:s.pool,limit:s.time,result,diff,pb:personal.get(key)})
   }
   return [...events].map(([event,courses])=>{
     const candidates = courses.filter(c=>c.result).sort((a,b)=>a.diff/a.limit-b.diff/b.limit)

@@ -81,18 +81,69 @@ export function QualificationSettings({profile,code}) {
 }
 
 const remaining = diff => (diff/100).toFixed(2).replace('.',',')+' s kvar'
-export function QualEvent({item}) {
+const margin = diff => diff < 0 ? (-diff/100).toFixed(2).replace('.',',')+' s till godo'
+  : diff === 0 ? 'Exakt på kvaltiden' : remaining(diff)
+const shortDate = new Intl.DateTimeFormat('sv-SE', { day: 'numeric', month: 'short', year: 'numeric' })
+
+function Trophy() {
+  return <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+    strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M7 3h10v6a5 5 0 0 1-10 0zM7 5H3v1c0 3 2 5 5 5m9-6h4v1c0 3-2 5-5 5M12 14v5m-4 2h8m-6-2h4"/>
+  </svg>
+}
+
+function RaceInfo({race}) {
+  return <small className="qual-race-info">
+    <time dateTime={race.date}>{shortDate.format(new Date(race.date+'T12:00:00'))}</time>
+    {race.meet && <span>{race.meet}</span>}
+  </small>
+}
+
+function CourseTimes({course,meet}) {
+  const {pool,limit,result,pb,diff} = course
+  const when = pb?.date < meet.starts ? 'Före kvalperioden' : pb?.date > meet.ends ? 'Efter kvalperioden' : 'Under kvalperioden'
+  return <div className="qual-course">
+    <div className="qual-limit">
+      <b>{pool} m bana</b>
+      <span>Kvaltid <b>{time(limit)}</b></span>
+    </div>
+    <div className="qual-time">
+      <span>Periodbästa</span>
+      {result ? <>
+        <b>{time(result.time)}</b>
+        <small className="qual-diff">{margin(diff)}</small>
+        <RaceInfo race={result}/>
+      </> : <small>Ingen tid i perioden</small>}
+    </div>
+    <div className="qual-time qual-pb">
+      <span><Trophy/> Personbästa</span>
+      {pb ? <>
+        <b>{time(pb.time)}</b>
+        <small className="qual-pb-when">{when}</small>
+        <RaceInfo race={pb}/>
+      </> : <small>Inget sparat PB</small>}
+    </div>
+  </div>
+}
+
+export function QualEvent({item,meet}) {
   const {event,status,top,courses} = item
+  const records = top ? [top] : courses.filter(c => c.pb)
   return <details className="qual-event">
     <summary>
-      <span>{event}{top && <small>{top.pool} m bana · {time(top.result.time)} / kval {time(top.limit)} · {top.result.date}</small>}</span>
-      <strong data-state={status}>{status==='qualified'?'Kvalad':top?remaining(top.diff):'Ingen sparad tid'}</strong>
+      <span className="qual-event-heading">
+        <span className="qual-event-name">{event}
+          {records.map(({pool,pb}) => pb && <span key={pool} className="qual-pb-tag"
+            title={'Personbästa på '+pool+' m bana · '+pb.date}>
+            <Trophy/>PB {top ? '' : pool+' m · '}{time(pb.time)}
+            {top && (pb.date < meet.starts || pb.date > meet.ends) && ' · '+pb.date.slice(0,4)}
+          </span>)}
+        </span>
+        {top && <small>{top.pool} m bana · {time(top.result.time)} / kval {time(top.limit)} · {top.result.date}</small>}
+      </span>
+      <strong data-state={status}>{status==='qualified'?'Kvalad':top?remaining(top.diff):records.length?'Ingen tid i perioden':'Ingen sparad tid'}</strong>
     </summary>
-    {courses.map(({pool,limit,result,diff})=><div key={pool}>
-      <b>{pool} m bana · kvaltid {time(limit)}</b>
-      {result ? <><span>Periodbästa {time(result.time)} · {diff<0?(-diff/100).toFixed(2).replace('.',',')+' s till godo':diff===0?'Exakt på kvaltiden':remaining(diff)}</span>
-        <small>{result.meet && result.meet+' · '}{result.date}</small></> : <small>Ingen giltig Tempus-tid sparad för perioden</small>}
-    </div>)}
+    {courses.map(course => <CourseTimes key={course.pool} course={course} meet={meet}/>)}
   </details>
 }
 
@@ -108,11 +159,11 @@ export function QualificationHome({code}) {
         <h2>{meet.title} · {meet.season}</h2>
         <small>{meet.category} · {meet.starts} – {meet.ends}</small>
         <h3>{qualified.length ? 'Kvalad i '+qualified.length+(qualified.length===1?' gren':' grenar') : 'Din väg till kvalet'}</h3>
-        {qualified.map(e=><QualEvent key={e.event} item={e}/>)}
+        {qualified.map(e=><QualEvent key={e.event} item={e} meet={meet}/>)}
         {!!others.length && <details><summary>Övriga grenar ({others.length})</summary>
-          {others.map(e=><QualEvent key={e.event} item={e}/>)}</details>}
+          {others.map(e=><QualEvent key={e.event} item={e} meet={meet}/>)}</details>}
       </article>
     })}
-    <small>Jämförelsen bygger på Tempus-resultat. Tränaren sköter anmälan separat.</small>
+    <small>PB är din bästa sparade Tempus-tid genom åren. Bara lopp under kvalperioden räknas för kval. Tränaren sköter anmälan separat.</small>
   </section>
 }

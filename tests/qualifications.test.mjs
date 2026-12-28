@@ -14,6 +14,44 @@ const meet=checkedMeet(draft)
 const swim=(time,pool='25m',date=meet.starts)=>({source:'tempus',event:'100 m frisim',pool,result_time:time,result_date:date})
 const compare=(...rows)=>compareQualification(meet,category,rows)[0]
 
+test('all-time PB is independent of qualification even when the period has no swims',()=>{
+  const pb25={...swim(6004,'25 M','2025-10-12'),event:'100m Freestyle',competition_name:'Höstsimmet'}
+  const pb50=swim(6290,'långbana','2027-07-01')
+  const ignored=[
+    {...pb25,source:'manual',result_time:5000}, {...pb25,result_time:4800,swim_time:'DSQ'},
+    {...pb25,event:'100 m bröstsim',result_time:4000}, {...pb25,result_time:3900,result_date:'2025-02-31'},
+    {...pb25,event:'4×100 m frisim',result_time:3000}, {...pb25,result_time:0}
+  ]
+  const empty=compare(pb25,pb50,...ignored)
+  assert.equal(empty.status,'missing')
+  assert.equal(empty.top,undefined)
+  assert.deepEqual(empty.courses.map(c=>[c.pool,c.result,c.diff,c.pb.time]),[[25,undefined,null,6004],[50,undefined,null,6290]])
+  const actual=compare(pb25,pb50,swim(6600),swim(6480,'50m'),...ignored)
+  assert.equal(actual.status,'near')
+  assert.equal(actual.top.pool,50)
+  assert.equal(actual.top.diff,19)
+  assert.equal(actual.top.result.time,6480)
+  assert.deepEqual(actual.courses[0].pb,{time:6004,date:'2025-10-12',meet:'Höstsimmet'})
+  assert.equal(actual.courses[0].diff,237)
+  assert.equal(actual.courses[1].pb.date,'2027-07-01')
+  const qualified=compare(pb25,swim(6359))
+  assert.equal(qualified.status,'qualified')
+  assert.equal(qualified.top.diff,-4)
+  assert.equal(qualified.top.pb.time,6004)
+})
+
+test('an equalled PB keeps the original date and the in-period swim remains eligible',()=>{
+  const original=swim(6363,'25m','2025-12-31'), repeat=swim(6363,'25m',meet.ends)
+  for (const pair of [[original,repeat],[repeat,original]]) {
+    const event=compare(...pair)
+    assert.equal(event.top.pb.date,original.result_date)
+    assert.equal(event.top.result.date,meet.ends)
+    assert.equal(event.status,'qualified')
+  }
+  const newBest=compare(original,swim(6250)).top
+  assert.deepEqual(newBest.pb,newBest.result)
+})
+
 test('qualification uses exact course, inclusive dates and one start across both courses',()=>{
   assert.deepEqual(qualificationClasses(meet.standards),[category])
   for (const event of ['100m FR','100 m freestyle','100 meter frisim']) {
@@ -117,7 +155,7 @@ test('coach grant, module scope, personal opt-in and class reset are checked by 
   const [user,other,id,actor]=Array.from({length:4},(_,i)=>'12345678-0000-4000-8000-11111111111'+i)
   const coach=createCoachToken({id:actor,role:'coach'})
   const lead=createCoachToken({id:actor,role:'head_coach'})
-  let enabled=false,grant=false,link,year=2013,group='junior',batch
+  let enabled=false,grant=false,link,year=2013,group='junior',batch,historyReads=0
   t.mock.method(globalThis,'fetch',async(resource,opts={})=>{
     const url=new URL(resource)
     const table=url.pathname.split('/').at(-1)
@@ -140,7 +178,14 @@ test('coach grant, module scope, personal opt-in and class reset are checked by 
       if(url.searchParams.has('visible'))assert.equal(url.searchParams.get('profile_id'),'eq.'+user)
       return reply(link?[{...link,meet:{id,...meet}}]:[])
     }
-    if(table==='competition_results')return reply([{...swim(6359),profile_id:user},{...swim(4000),profile_id:other}])
+    if(table==='competition_results'){
+      assert.equal(url.searchParams.get('profile_id'),'in.('+user+')')
+      assert.equal(url.searchParams.get('source'),'eq.tempus')
+      assert.equal(url.searchParams.has('result_date'),false)
+      historyReads++
+      if(url.searchParams.get('offset')==='0')return reply(Array.from({length:500},()=>({...swim(6359),profile_id:user})))
+      return reply([{...swim(6004,'25m','2025-10-12'),profile_id:user},{...swim(4000),profile_id:other}])
+    }
     if(table==='audit_logs')return reply([])
     throw new Error(table)
   })
@@ -164,6 +209,8 @@ test('coach grant, module scope, personal opt-in and class reset are checked by 
   assert.equal(auto.links[0].visible,false)
   assert.equal(auto.links[0].category,category)
   assert.equal(auto.links[0].events[0].status,'qualified')
+  assert.equal(auto.links[0].events[0].top.pb.time,6004)
+  assert.equal(auto.links[0].events[0].top.result.time,6359)
   assert.equal(auto.historyStatus,'unverified')
   batch={complete:false,profileCount:1,scope:'all'}
   assert.equal((await call(coach)).data.historyStatus,'partial')
@@ -177,7 +224,9 @@ test('coach grant, module scope, personal opt-in and class reset are checked by 
   assert.deepEqual(periods.meets[0].standards,meet.standards.filter(s=>s.category===category))
   assert.doesNotMatch(JSON.stringify(periods),/birth_year|division|tempus_id/)
   assert.equal((await call(coach,null,{profileId:other,periods:'true'})).code,403)
+  const before=historyReads
   assert.deepEqual((await call('swimmer')).data.meets,[])
+  assert.equal(historyReads,before)
   year=2010
   assert.equal((await call(coach,'visibility',{automatic:true,visible:true})).code,409)
   year=2013
@@ -195,6 +244,7 @@ test('coach grant, module scope, personal opt-in and class reset are checked by 
   assert.equal((await call(coach,'visibility',{visible:true})).code,200)
   const data=(await call('swimmer')).data
   assert.equal(data.meets[0].events[0].top.result.time,6359)
+  assert.equal(data.meets[0].events[0].top.pb.time,6004)
   assert.doesNotMatch(JSON.stringify(data),/profile_id|Mix/)
   group='senior'
   assert.equal((await call('swimmer')).code,403)
