@@ -61,7 +61,7 @@ export const areas = role => [
 // Local pilot criteria. Stress never contributes to a positive score.
 export const criteria = {response:80,continuation:80,ease:4,benefit:4,safety:4}
 
-export function evaluationQuestions(role) {
+export function evaluationQuestions(role,wording) {
   const isCoach=role==='coach'
   const functions=isCoach?tools:features
   return [
@@ -75,14 +75,31 @@ export function evaluationQuestions(role) {
     {text:'Vad fungerade särskilt bra för dig, om något?'},
     {text:'Vad skulle du vilja ändra eller förbättra?'},
     {text:'Är det något du saknar i Simkoll?'},
-  ].map((q,i)=>({...q,role,id:i+1,required:i===0 || i===18}))
+  ].map((q,i)=>({...q,text:wording?.[i]??q.text,role,id:i+1,required:i===0 || i===18}))
 }
 
 const shortPath = [1,3,19,22,23]
 export const applies = (id,answers) => answers[1]!==0 || shortPath.includes(id)
-export function evaluationPages(role,answers) {
+export function evaluationForms() {
+  return Object.fromEntries(Object.keys(evaluationRoles).map(role=>[role,evaluationQuestions(role).map(q=>q.text)]))
+}
+
+// Only wording can change. IDs, branching, scales and denominators stay with v1.
+export function evaluationTemplate({title,forms}) {
+  const valid=(text,max)=>typeof text==='string' && text.trim().length>0 && text.length<=max && !text.includes('\0')
+  if (!valid(title,80)) return null
+  const snapshot={}
+  for (const role of Object.keys(evaluationRoles)) {
+    const texts=forms?.[role]
+    if (!Array.isArray(texts) || texts.length!==23 || !texts.every(text=>valid(text,240))) return null
+    snapshot[role]=texts.map(text=>text.trim())
+  }
+  return {title:title.trim(),forms:snapshot}
+}
+
+export function evaluationPages(role,answers,wording) {
   const groups = answers[1]===0 ? [[1],[3],[19],[22,23]] : [[1],[2,3],[4,5,6,7],[8,9,10,11],[12,13],[14,15,16],[17,18],[19,20],[21,22,23]]
-  const questions=evaluationQuestions(role)
+  const questions=evaluationQuestions(role,wording)
   return groups.map(ids=>ids.map(id=>questions[id-1]))
 }
 export function evaluationAnswers(role,input) {

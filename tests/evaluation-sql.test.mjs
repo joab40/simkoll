@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {randomUUID} from 'node:crypto'
 import {hashToken} from '../server/profile-auth.js'
-import {evaluationQuestions} from '../shared/evaluation.js'
+import {evaluationQuestions,evaluationForms} from '../shared/evaluation.js'
 
 test('Simkoll evaluation with separate tickets, usage and counters',{skip:!process.env.SIMKOLL_PGLITE_MODULE},async t=>{
   const {PGlite}=await import(process.env.SIMKOLL_PGLITE_MODULE)
@@ -118,6 +118,143 @@ test('Simkoll evaluation with separate tickets, usage and counters',{skip:!proce
       assert.equal((await run('report',second)).usage,null)
       assert.deepEqual((await run('comments',second)).comments,[])
       assert.equal((await run('manage')).rounds[1].swimmer.received,6)
+    })
+    // Upgrade an installation with two existing paper surveys and no open round.
+    const migration=await readFile(new URL('../supabase/migrations/209_simkoll_evaluation_invitations.sql',import.meta.url),'utf8')
+    const third=randomUUID()
+    await db.exec(`alter table profiles add column display_name text default 'Simmare';
+      update profiles set active=true;
+      alter table coach_accounts add column display_name text default 'Tränare';
+      insert into coach_accounts(id,role) values ('${third}','coach');
+      create table profile_sessions(profile_id uuid,token_hash text,expires_at timestamptz);
+      insert into profile_sessions select id,id::text,now()+interval '1 day' from profiles;`)
+    const delivery=async (action,{who=admin,ver=2,id=null,data={},session=null}={})=>
+      (await query('select public.simkoll_evaluation_delivery($1,$2,$3,$4,$5,$6) as result',
+        [action,session,session?null:who,ver,id,JSON.stringify(data)]))[0].result
+    const invite=async i=>(await delivery('invitation',{session:swimmers[i]})).invitation
+    const template={title:'Första testet',forms:evaluationForms()}
+    const trial={...template,confirm:true,ids:[swimmers[9],swimmers[8]]}
+    const targets={swimmer:swimmers.slice(0,5),coach:[admin,coach,third]}
+    const campaign={...template,targets,confirm:true,usage:true,from:data.from,to:data.to,until:initial.today}
+    const previous=(await run('manage')).rounds[0].id
+    await db.exec(migration)
+    await t.test('209 upgrade and tests stay closed, require an active superadmin and accept only test or own linked accounts',async()=>{
+      assert.deepEqual((await delivery('manage')).rounds.map(r=>r.id),[previous,id])
+      for(const action of ['recipients','manage','send-test','stop-test','save-template','open-selected','delete']){
+        await assert.rejects(delivery(action,{who:coach}),/forbidden/)
+        await assert.rejects(delivery(action,{ver:1}),/forbidden/)
+      }
+      await db.exec('set role anon')
+      await assert.rejects(delivery('invitation',{session:swimmers[0]}),/denied/)
+      await db.exec('reset role; set role service_role')
+      await assert.rejects(query('select * from evaluation_recipients'),/denied/)
+      await assert.rejects(query('select * from evaluation_tests'),/denied/)
+      await assert.rejects(query('select * from simkoll_evaluation_people(null)'),/denied/)
+      await db.exec('reset role')
+      const people=(await delivery('recipients')).people
+      assert.equal(people.filter(p=>p.role==='test').length,2)
+      assert(!people.some(p=>p.id===swimmers[7]))
+      for (const ids of [[],[swimmers[0]],[swimmers[9],swimmers[9]],[swimmers[7]]])
+        await assert.rejects(delivery('send-test',{data:{...trial,ids}}),/test accounts/)
+      assert.equal((await delivery('manage')).template,null)
+      await delivery('send-test',{data:trial})
+      const test=await invite(9)
+      assert(test.test && !test.ticket && (await invite(8)).test)
+      assert.deepEqual(test.questions,template.forms.swimmer)
+      assert(!await invite(0))
+      assert.deepEqual((await delivery('manage')).template,template)
+      await query('update evaluation_tests set until_date=until_date-7')
+      assert(!await invite(9))
+      assert.equal((await delivery('manage')).testing,0)
+      await delivery('send-test',{data:trial})
+      assert.notEqual((await invite(9)).id,test.id)
+      await delivery('stop-test',{data:{confirm:true,ids:trial.ids}})
+      assert(!await invite(9))
+      assert.equal((await delivery('manage')).rounds.length,2)
+      assert.deepEqual(await run('status'),{open:false})
+    })
+    await t.test('app invitation, one vote per recipient, role and snapshot, copying and guarded deletion',async()=>{
+      const open=(data,id=previous)=>delivery('open-selected',{data,id})
+      for(const swimmer of [[],targets.swimmer.slice(1),[...targets.swimmer,swimmers[8]],[...targets.swimmer,swimmers[9]],
+        [...targets.swimmer,swimmers[1]],[...targets.swimmer,swimmers[7]]])
+        await assert.rejects(open({...campaign,targets:{swimmer,coach:[]}}),/empty|recipients/)
+      await assert.rejects(open({...campaign,confirm:false}),/confirm/)
+      await assert.rejects(open({...campaign,forms:{}}),/questions/)
+      const first=await open(campaign)
+      await db.exec(migration)
+      await assert.rejects(open(campaign,first.id),/conflict/)
+      const meta=(await delivery('manage')).rounds[0]
+      assert.deepEqual(meta.forms,template.forms)
+      assert.equal(meta.swimmer.total,5)
+      assert(!JSON.stringify(meta).includes(swimmers[0]))
+      assert.deepEqual(await delivery('status'),{open:false})
+      assert.deepEqual(await delivery('invitation',{session:swimmers[6]}),{})
+      assert.deepEqual(await delivery('invitation',{session:'expired'}),{})
+      await query("update profile_sessions set expires_at=now()-interval '1 day' where profile_id=$1",[swimmers[3]])
+      assert(!await invite(3))
+      await query("update profile_sessions set expires_at=now()+interval '1 day' where profile_id=$1",[swimmers[3]])
+      await query('update profiles set active=false where id=$1',[swimmers[3]])
+      assert(!await invite(3))
+      await query('update profiles set active=true where id=$1',[swimmers[3]])
+      assert.deepEqual(await delivery('invitation',{who:admin,ver:1}),{})
+      const selected=(await delivery('recipients',first)).people
+      assert.equal(selected.filter(p=>p.selected).length,8)
+      const enter=async (input,id=first.id)=>(await query("select public.simkoll_evaluation('submit',$1,null,null,$2,$3) as result",
+        [hashToken(input.ticket),id,JSON.stringify(ballot)]))[0].result
+      const firstTicket=await invite(0)
+      await delivery('send-test',{data:trial})
+      assert((await invite(8)).test)
+      assert.equal((await invite(0)).ticket,firstTicket.ticket)
+      assert.equal((await delivery('manage')).rounds[0].swimmer.received,0)
+      await delivery('stop-test',{data:{confirm:true,ids:trial.ids}})
+      for (let i=0;i<5;i++){
+        const card=await invite(i)
+        assert.equal(card.id,first.id)
+        assert.equal(card.role,'swimmer')
+        assert((await enter(card)).submitted)
+        assert((await enter(card)).already)
+        assert(!await invite(i))
+      }
+      for(const who of targets.coach){
+        const {invitation}=await delivery('invitation',{who})
+        assert.equal(invitation.role,'coach')
+        assert.deepEqual(invitation.questions,template.forms.coach)
+        assert((await enter(invitation)).submitted)
+      }
+      assert.deepEqual((await delivery('recipients',first)).people,selected)
+      const removal={id:first.id,data:{seq:meta.seq,confirm:true,revision:0}}
+      await assert.rejects(delivery('delete',removal),/conflict/)
+      await run('close',first)
+      assert.equal((await query('select invitation_key from evaluation_rounds where id=$1',[first.id]))[0].invitation_key,null)
+      const report=await run('report',first)
+      assert.equal(report.usage.profiles,5)
+      assert.equal(report.counts.swimmer[1][5],5)
+      assert.equal(report.counts.coach[1][5],3)
+      const forms=evaluationForms()
+      forms.swimmer[7]='Förstår jag min träning?'
+      const next=await open({...campaign,forms,targets:{swimmer:targets.swimmer,coach:[]}},first.id)
+      assert.deepEqual((await invite(0)).questions,forms.swimmer)
+      assert(!((await delivery('invitation',{who:coach})).invitation))
+      await assert.rejects(enter(firstTicket,next.id),/forbidden/)
+      const copy=await delivery('manage')
+      assert.equal(copy.rounds[0].swimmer.received,0)
+      assert.deepEqual(copy.rounds[1].forms,template.forms)
+      assert.deepEqual(await run('report',first),report)
+      for (const patch of [{seq:meta.seq+1},{confirm:false},{revision:1}]){
+        await assert.rejects(delivery('delete',{...removal,data:{...removal.data,...patch}}),/conflict/)
+      }
+      await delivery('delete',removal)
+      for(const table of ['evaluation_recipients','evaluation_counts','evaluation_comments','evaluation_participants'])
+        assert.deepEqual(await query('select * from '+table+' where round_id=$1',[first.id]),[])
+      await assert.rejects(run('report',first),/unknown round/)
+      assert.equal((await invite(0)).id,next.id)
+      await query('update evaluation_rounds set opened_on=opened_on-2,until_date=until_date-1 where id=$1',[next.id])
+      assert(!await invite(0))
+      assert((await delivery('manage')).rounds[0].closed)
+      const paper=await run('open',{id:next.id,data})
+      assert.deepEqual(await delivery('invitation',{session:swimmers[0]}),{paper:true})
+      assert.deepEqual(await delivery('status'),{open:true})
+      await run('close',paper)
     })
   }finally{await db.close()}
 })

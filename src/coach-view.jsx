@@ -395,7 +395,7 @@ function CoachView({ digestTarget, onDigestOpened, accountRole = 'coach', respon
           view={view} onSelect={selectCoachView} pendingCount={visiblePending.length} goalReplyCount={goalReplyCount}
           feedbackCount={accountRole === 'superadmin' ? feedbackCount : null} />
         {['today', 'control-panel', 'trends', 'planning', 'swimmers'].includes(view) && <CoachCategoryLoadError />}
-        {view === 'today' && <EvaluationInvite />}
+        {view === 'today' && <EvaluationInvite key={code} code={code} />}
         {view === 'today' && <section className="coach-day coach-module-heading">
           <div>
             <div className="coach-day-title">

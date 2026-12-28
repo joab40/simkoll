@@ -892,7 +892,7 @@ function Home({ legendsEnabled, legendsTarget, qualificationCard, meetCard, flig
   return (
     <div className={`page-content home${raceDayActive ? ' race-day-page' : ''}${themeClass}`}>
       <ImportantShortcut onOpen={onCommunityChat} />
-      {profile && !profile.isTestProfile && <EvaluationInvite />}
+      {profile && <EvaluationInvite key={profile.id} code={code} />}
       <SwimmerHeroCarousel navigation={heroNavigation} onSelect={setHero} labels={heroTitles}
         regionLabel="Gruppen och din profil" className="home-hero-carousel">
       {legends && <section key="legends" className="hero-side hero-side-legends">

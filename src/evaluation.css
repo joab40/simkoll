@@ -17,6 +17,11 @@
 .ev.ev-invite {position:relative;padding:22px clamp(17px,3vw,30px);display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;background:linear-gradient(112deg,#123840,#085d5c);color:white;border-radius:21px;margin:0 auto 18px;width:100%;isolation:isolate;overflow:hidden}
 .ev.ev-invite::before,.ev .ev-head::before {position:absolute;content:'';inset:0;pointer-events:none;z-index:-1;background:repeating-radial-gradient(ellipse at 87% 175%,transparent 0 29px,#90e4ca28 30px 31px,transparent 32px 47px);mask-image:linear-gradient(90deg,transparent 25%,black)}
 .ev.ev-invite .ev-label, .ev .ev-head .ev-label {color:#9df2dc}
+.ev-invite .ev-invite-body {flex:1 1 270px;min-width:0;overflow-wrap:anywhere}
+.ev-invite .ev-notice {display:inline-flex;align-items:center;gap:6px;margin:0 12px 4px 0;padding:4px 10px 4px 5px;color:#422c08;background:#ffdc80;border-radius:20px;font-size:12px;font-weight:800}
+.ev-invite .ev-notice b {display:grid;place-items:center;width:17px;height:17px;border-radius:50%;background:#442f0d;color:#ffdc80}
+.ev-invite .ev-label {display:inline-block}
+.ev-invite .ev-cta {text-align:center;flex-shrink:0}
 .ev.ev-invite .ev-cta {background:#d0f36c;color:#173c38}
 .ev.ev-invite .ev-cta:hover {background:#e0ff99}
 .ev.ev-invite h2 {margin:5px 0;color:white}

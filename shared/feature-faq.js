@@ -47,9 +47,12 @@ export const FEATURE_FAQ = [
     'Ett enstaka resultat säger lite om en trend. Jämför samma gren och bassänglängd över flera tillfällen och ta gärna med en konkret fråga till tränaren.',
   ] },
   { id: 'pilot-evaluation', roles: ['swimmer','coach'], section: 'messages', question: 'Hur fungerar utvärderingen av Simkoll?', answer: [
-    'När enkäten är öppen kan du använda länken på startsidan eller gå direkt till /utvardering.html. Använd engångskoden på din lapp. Du behöver inte logga in. Det är frivilligt att svara och inga poäng delas ut.',
+    'När du är inbjuden i Simkoll ser du kortet Viktig notis på startsidan. Tryck på Svara på enkäten före sista svarsdag. Kortet försvinner när du har svarat. Ett testutskick går att göra om och sparar inga svar.',
+    'Har du fått en kodlapp kan du använda engångskoden på /utvardering.html utan inloggning. Det är frivilligt att svara och inga poäng delas ut.',
     'Dina val räknas ihop utan koppling till kontot. Titta igenom dina svar innan du skickar dem. Koden fungerar bara en gång. Kommentarer är frivilliga. Undvik namn och sådant som gör att någon går att känna igen.',
     'Efter stängning kan superadmin se sammanställningen och läsa fritext separat. För en roll krävs minst fem simmarsvar eller tre tränarsvar. Styrelserapporten visar sammanställda svar och klubbens bedömning.',
+  ], coachAnswer: [
+    'Superadmin öppnar Utvärdering av Simkoll och väljer Skicka test för testkonton eller Välj mottagare för en ny omgång. Välj grupper eller personer och granska före utskick. En stängd enkät kan kopieras med Gör om utvärderingen. Varje omgång får en egen rapport.',
   ] },
   { id: 'competition-license', section: 'messages', question: 'Var hittar jag mitt licensnummer för tävling?', answer: [
     'Öppna Min profil → Inställningar → Tävlingslicens. Om numret saknas eller är fel kan du föreslå rätt nummer när funktionen är aktiverad. Annars kontaktar du din huvudtränare. Skriv inte numret i chatten. Assistenten kan förklara hur du hittar numret men kan inte läsa licensfältet.',

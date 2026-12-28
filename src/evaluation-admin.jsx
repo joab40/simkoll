@@ -5,6 +5,7 @@ import { EvaluationDialog } from './evaluation-survey.jsx'
 import EvaluationReport, { Participation } from './evaluation-report.jsx'
 import { sampleReport, sampleRound } from './evaluation-example.js'
 import Launch from './evaluation-launch.jsx'
+import Delivery from './evaluation-delivery.jsx'
 import './evaluation-admin.css'
 
 const period = r => evaluationDate(r.from)+' – '+evaluationDate(r.to)
@@ -17,7 +18,22 @@ function ConfirmButton({title,warning,disabled,onConfirm}) {
   </div> : <button className="ev-btn" disabled={disabled} onClick={()=>ask(true)}>{title}</button>
 }
 
-function ClosedRound({code,round}) {
+function RemoveRound({round,report,disabled,save}) {
+  const [confirmation,setConfirmation]=useState('')
+  const target='#'+round.seq
+  return <details>
+    <summary className="ev-remove">Radera omgång</summary>
+    <p>Du raderar hela omgång {target} · {round.title||period(round)}. Rapport, samtliga svar, fritext, bedömning, mottagarlista och samlad statistik försvinner permanent. Andra omgångar och träningsdata finns kvar.</p>
+    <label>Skriv {target} för att bekräfta
+      <input type="text" autoComplete="off" disabled={disabled} value={confirmation} onChange={e=>setConfirmation(e.target.value)}/>
+    </label>
+    <ConfirmButton title="Radera omgång" disabled={disabled||confirmation!==target}
+      warning={'Radera omgång '+target+' med alla svar? Det går inte att ångra.'}
+      onConfirm={()=>save('delete',{id:round.id,revision:report.revision,seq:round.seq,confirm:true})}/>
+  </details>
+}
+
+function ClosedRound({code,round,save,updating}) {
   const [report,setReport]=useState(null)
   const [notes,setNotes]=useState({})
   const [comments,showComments]=useState(null)
@@ -66,7 +82,7 @@ function ClosedRound({code,round}) {
             comments.length===0 ? <p>Inga kommentarer att visa.</p> :
               Object.entries(evaluationRoles).map(([role,label])=>[21,22,23].map(question=>{
                 const items=comments.filter(c=>c.role===role && c.question===question)
-                return items.length>0 && <section key={role+question}><h4>{label} · {['Det som fungerade','Förbättringar','Det som saknas'][question-21]}</h4>
+                return items.length>0 && <section key={role+question}><h4>{label} · {round.forms?.[role]?.[question-1]||['Det som fungerade','Förbättringar','Det som saknas'][question-21]}</h4>
                   {items.map((c,i)=><p className="ev-comment" key={i}>{c.text}</p>)}</section>
               }))}
           <div className="ev-actions"><ConfirmButton title="Radera fritext" disabled={busy}
@@ -82,6 +98,7 @@ function ClosedRound({code,round}) {
             onChange={e=>{notice('');setNotes({...notes,[id]:e.target.value})}}/></label>)}</div>
         <button className="ev-cta" disabled={!dirty||busy} onClick={()=>act('notes')}>Spara bedömning</button>
       </details>
+      {round.seq && <RemoveRound round={round} report={report} disabled={busy||updating||dirty} save={save}/>}
       {dirty && <p>Ändringarna är inte sparade och saknas i utskriften.</p>}
       {error && <p role="alert">{error}</p>}
       {saved && <p role="status">{saved}</p>}
@@ -96,6 +113,7 @@ export default function EvaluationAdmin({code}) {
   const [error,setError]=useState('')
   const [preview,test]=useState(null)
   const [launch,configure]=useState(false)
+  const [notice,announce]=useState('')
   const [selected,select]=useState('')
   const [demo,example]=useState(false)
   const generation=useRef(0)
@@ -110,11 +128,22 @@ export default function EvaluationAdmin({code}) {
     finally {if (current===generation.current) working(false)}
   }
   useEffect(()=>{read();return ()=>{generation.current++}},[code])
+  function prepare(mode) {
+    configure(mode);setError('');announce('')
+  }
   async function save(action,params) {
     if (busy) return
     working(true);setError('')
     try {
-      await saveEvaluation(code,action,{version:evaluationVersion,...params})
+      const data=await saveEvaluation(code,action,{version:evaluationVersion,...params})
+      announce(({
+        'send-test':'Testkortet visas på '+data.count+' '+(data.count===1?'konto':'konton')+' till och med '+evaluationDate(data.until)+'. Frågorna har sparats som utkast.',
+        'stop-test':'Valda testkort har tagits bort.',
+        'save-template':'Omgångens namn och frågor är sparade som ditt utkast. Inga inbjudningar har skickats.',
+        'open-selected':'Enkäten är öppen. De valda mottagarna ser en viktig notis på startsidan.',
+        close:'Enkäten är stängd. Rapporten är sparad i arkivet.',
+        delete:'Omgången och alla tillhörande svar har raderats.',
+      })[action]||'')
       configure(false);setState(null)
       await read()
     } catch(e){setError(e.message);working(false)}
@@ -128,36 +157,56 @@ export default function EvaluationAdmin({code}) {
       <div><span className="ev-label">Simkoll · Superadmin</span><h1>Utvärdering</h1></div>
       <button className="ev-btn" disabled={busy||launch} onClick={read}>Uppdatera</button>
     </header>
-    <div className="ev-head">
+    {!launch && <div className="ev-head">
       <span className="ev-label">{state ? active?'Öppen till '+evaluationDate(rounds[0].until):'Stängd för svar' : 'Enkät för klubben'}</span>
       <h2>Hur fungerade Simkoll?</h2>
-      <p>15 påståenden och 8 frågor om användning, hinder och nästa termin. Den som aldrig har provat får 5 frågor. Testa båda enkäterna utan att spara.</p>
+      <p>Prova standardfrågorna eller se ett exempel på styrelsens rapport. Simmare och tränare har varsin enkät med upp till 23 frågor.</p>
       <div className="ev-actions">
         {Object.entries(evaluationRoles).map(([role,name])=><button type="button" className="ev-btn" key={role} onClick={()=>test(role)}>Prova som {name.toLowerCase()}</button>)}
-        <button type="button" className="ev-btn" disabled={launch} aria-pressed={demo}
+        <button type="button" className="ev-btn" aria-pressed={demo}
           onClick={()=>example(!demo)}>{demo?'Till min utvärdering':'Visa exempelrapport'}</button>
       </div>
-    </div>
-    {error && <p role="alert">{error}</p>}
+    </div>}
+    {error && (!launch||launch==='paper') && <p role="alert">{error}</p>}
+    {notice && !demo && <p className="ev-saved" role="status">{notice}</p>}
     {preview && <EvaluationDialog preview invitation={{role:preview}} onDismiss={()=>test(null)}/>}
     {demo ? <EvaluationReport key="example" report={sampleReport} round={sampleRound} demo/> : <>
       {state?.installationRequired && <p className="ev-warning">Enkäten är stängd. Installera SQL 208 för att kunna öppna den. Förhandsvisningen fungerar redan nu.</p>}
       {!state && busy && <p role="status">Kontrollerar enkätens status…</p>}
-      {available && !active && (launch ? <Launch state={state} save={save} busy={busy} cancel={()=>{configure(false);setError('')}}/> :
-        <section className="ev-panel ev-line">
-          <div><h3>{round?'En ny omgång':'Förbered pilotenkäten'}</h3>
-            <p>Välj testperiod, antal deltagare och pilotgrupper.</p></div>
-          <button type="button" className="ev-cta" disabled={busy} onClick={()=>configure(true)}>Förbered enkät →</button>
-        </section>)}
-      {!launch && !!rounds.length && <div className="ev-line ev-selector">
-        <label>Testperiod <select value={selected} disabled={busy} onChange={e=>select(e.target.value)}>
-          {rounds.map((r,i)=><option value={r.id} key={r.id}>#{rounds.length-i} · {period(r)} · {r.closed?'Stängd':'Öppen'}</option>)}
-        </select></label>
+      {available && !state.delivery && <p className="ev-warning">Installera SQL 209 för testkort, mottagarval och nya omgångar med egna formuleringar. Kodlappar fungerar redan.</p>}
+      {available && !launch && state.delivery && <section className="ev-options-grid">
+        <article className="ev-panel">
+          <span className="ev-label">Testläge · {state.testing===1?'1 aktivt testkort':state.testing?state.testing+' aktiva testkort':'Inga svar sparas'}</span>
+          <h3>Testa i simmarvyn</h3>
+          <p>Skicka enkäten till ditt testkonto. Prova notisen och svara så många gånger du vill.</p>
+          <button type="button" className="ev-btn" disabled={busy} onClick={()=>prepare('test')}>{state.testing?'Hantera testutskick':'Skicka test'} →</button>
+        </article>
+        <article className="ev-panel">
+          <span className="ev-label">Insamling · Sparad rapport</span>
+          <h3>{active?'En insamling pågår':'Ny omgång'}</h3>
+          <p>{active?'Stäng den pågående omgången innan du skickar en ny. Du kan testa andra frågor under tiden.':
+            'Bjud in hela grupper, enskilda simmare och tränare. Du granskar alltid listan före utskick.'}</p>
+          {!active && <button type="button" className="ev-cta" disabled={busy} onClick={()=>prepare('direct')}>Välj mottagare →</button>}
+          {active && round?.closed && <button className="ev-btn" onClick={()=>select(rounds[0].id)}>Visa pågående omgång</button>}
+        </article>
+      </section>}
+      {available && !launch && !active && <div className="ev-line ev-paper">
+        <span>Vill du använda standardfrågorna utan inloggning?</span>
+        <button type="button" className="ev-btn" disabled={busy} onClick={()=>prepare('paper')}>Förbered enkät med kodlappar →</button>
       </div>}
-      {!launch && round && (round.closed ? <ClosedRound code={code} round={round} key={round.id}/> :
+      {launch==='paper' && <Launch state={state} save={save} busy={busy} cancel={()=>prepare(false)}/>}
+      {launch && launch!=='paper' && <Delivery state={state} code={code} error={error} source={launch==='copy'?round:null}
+        testing={launch==='test'} save={save} cancel={()=>prepare(false)} busy={busy}/>}
+      {!launch && !!rounds.length && <div className="ev-line ev-selector">
+        <label>Omgångar och rapporter <select value={selected} disabled={busy} onChange={e=>{announce('');setError('');select(e.target.value)}}>
+          {rounds.map((r,i)=><option value={r.id} key={r.id}>#{r.seq??rounds.length-i} · {r.title?r.title+' · ':''}{period(r)} · {r.closed?'Stängd':'Öppen'}</option>)}
+        </select></label>
+        {state.delivery && !active && round?.closed && <button className="ev-btn" disabled={busy} onClick={()=>prepare('copy')}>Gör om utvärderingen →</button>}
+      </div>}
+      {!launch && round && (round.closed ? <ClosedRound code={code} round={round} key={round.id} save={save} updating={busy}/> :
         <section className="ev-panel" key={round.id}>
-          <h3>Svar hittills</h3><Participation round={round}/>
-          <p>Resultat visas efter stängning. En fråga behöver minst fem bedömbara simmarsvar eller tre tränarsvar för att visas för respektive roll. Enkäten stänger automatiskt vid dagens slut den {evaluationDate(round.until)}.</p>
+          <h3>{round.title||'Svar hittills'}</h3><Participation round={round}/>
+          <p>{state.delivery && 'Vill du rätta en fråga? Stäng omgången och välj ”Gör om utvärderingen”. Den nya rapporten börjar på noll. '}Resultat visas efter stängning. En fråga behöver minst fem bedömbara simmarsvar eller tre tränarsvar för att visas för respektive roll. Enkäten stänger automatiskt vid dagens slut den {evaluationDate(round.until)}.</p>
           <ConfirmButton title="Stäng enkäten" disabled={busy} warning="Stäng nu och lås resultatet? Det går inte att öppna samma enkät igen."
             onConfirm={()=>save('close',{id:round.id,confirm:true})}/>
         </section>)}
@@ -166,7 +215,7 @@ export default function EvaluationAdmin({code}) {
         <h4>Före öppning</h4>
         <p>Prova formuleringarna med 2–3 ungdomar. Kontrollera antal deltagare, testperiod och grupper. Kom överens om hur ni ska tolka målen i exempelrapporten före första svaret.</p>
         <h4>Under insamlingen</h4>
-        <p>Låt gärna en annan vuxen dela ut slumpade engångskoder utan att anteckna vem som fick vilken. Erbjud också en lapp till den som sällan loggar in. Alla svarar enskilt och frivilligt på /utvardering.html. Inga belöningar delas ut.</p>
+        <p>Valda mottagare får ett kort i Simkoll. När någon har svarat försvinner kortet. Mottagarlistan sparas separat så att den kan återanvändas. Du ser bara antalet svar per roll. Med kodlappar svarar deltagarna på /utvardering.html. Låt alla dra en lapp utan namnlista. Deltagandet är frivilligt och ger inga belöningar.</p>
         <h4>Efteråt</h4>
         <p>Superadmin kan läsa resultat och separat fritext när minst fem simmare respektive tre tränare har svarat. Tränarna är få. Dela enbart granskade teman med styrelsen och radera fritexten när ni är klara.</p>
         <p>Bjud in 4–6 frivilliga till samtal via en separat förfrågan. Be om exempel på vad de gjort annorlunda, vilken återkoppling de fått och om något känts jobbigt. Upprepa samma frågor om ett halvår.</p>

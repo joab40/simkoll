@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { evaluationQuestions, evaluationAnswers, evaluationPages, evaluationMetric, areaMean, areas, applies, validTicket, cleanTicket } from '../shared/evaluation.js'
+import { evaluationForms, evaluationTemplate, evaluationQuestions, evaluationAnswers, evaluationPages, evaluationMetric, areaMean, areas, applies, validTicket, cleanTicket } from '../shared/evaluation.js'
 import { makeTickets } from '../src/evaluation-tickets.js'
 import { publicEvaluation } from '../src/evaluation-request.js'
 import { sampleReport, sampleRound } from '../src/evaluation-example.js'
@@ -83,8 +83,9 @@ test('community endpoint accepts tickets and verified administrators, never trus
   const calls=[]
   globalThis.fetch=async(raw,options)=>{
     if (new URL(raw).pathname.endsWith('/coach_accounts')) return json([{id:admin}])
-    assert.equal(new URL(raw).pathname,'/rest/v1/rpc/simkoll_evaluation')
-    calls.push(JSON.parse(options.body))
+    const body=JSON.parse(options.body)
+    assert.equal(new URL(raw).pathname,'/rest/v1/rpc/simkoll_evaluation'+(body.p_action==='status'?'_delivery':''))
+    calls.push(body)
     return json({submitted:true})
   }
   for(const code of [swimmer,token('coach'),token('head_coach'),process.env.SIMKOLL_COACH_CODE,'']) {
@@ -127,4 +128,86 @@ test('absent migration leaves survey closed, admin can still preview, and errors
   const failed=await request(swimmer,{}, {action:'evaluation-submit',id,version:1,ticket:'ABCDEFGHJKLM',answers:{1:1,19:2}})
   assert.equal(failed.code,503)
   assert(!JSON.stringify(failed.data).includes('db-private'))
+})
+
+test('direct invitations are bound to a session, and only administrators can create, reuse or remove a round',async()=>{
+  const calls=[]
+  globalThis.fetch=async (url,options)=>{
+    if (url.includes('coach_accounts')) return json([{id:admin}])
+    const body=JSON.parse(options.body)
+    assert.equal(new URL(url).pathname,'/rest/v1/rpc/simkoll_evaluation'+(body.p_action==='submit'?'':'_delivery'))
+    calls.push(body)
+    return json({})
+  }
+  const manager=token('superadmin')
+  for(const code of [swimmer,token('coach'),process.env.SIMKOLL_COACH_CODE,'']) {
+    assert.equal((await request(code,{evaluation:'recipients',id})).code,403)
+    for(const action of ['send-test','stop-test','delete','open-selected','save-template'])
+      assert.equal((await request(code,{}, {action:'evaluation-'+action,id,version:1,confirm:true})).code,403)
+  }
+  assert.deepEqual((await request(swimmer,{evaluation:'invitation',id},null,'')).data,{})
+  assert.equal(calls.length,0)
+  assert.equal((await request(swimmer,{evaluation:'invitation',id,role:'coach',actor:admin})).code,200)
+  assert.deepEqual(calls.pop(),{p_action:'invitation',p_token:hashToken('mypilottest')})
+  assert.equal((await request(token('coach'),{evaluation:'invitation',id})).code,200)
+  assert.deepEqual(calls.pop(),{p_action:'invitation',p_coach:admin,p_ver:3})
+  const template={title:'Andra perioden',forms:evaluationForms()}
+  const data={...template,version:1,confirm:true}
+  const testCard={...data,action:'evaluation-send-test',ids:[id]}
+  for(const entry of [{...testCard,ids:[]},{...testCard,ids:[id,id]},{...testCard,confirm:false},
+    {...testCard,forms:{swimmer:[]}}, {...testCard,title:'  '},{...testCard,ids:['unknown']}])
+    assert.equal((await request(manager,{},entry)).code,400)
+  assert.equal((await request(manager,{},{...testCard,answers:{1:1,19:0}})).code,200)
+  assert.deepEqual(calls.pop().p_payload,{...template,ids:[id],confirm:true})
+  const send={...data,action:'evaluation-open-selected',id:null,from:'2025-01-03',to:'2025-02-01',until:'2025-02-20',usage:false,
+    targets:{swimmer:[],coach:[admin,id,'a5994fc8-b886-4260-8d01-f0ed388ccfa9']}}
+  for(const invalid of [{...send,targets:{swimmer:[id],coach:[]}},{...send,confirm:false},{...send,from:'2025-02-30'},
+    {...send,targets:{swimmer:[],coach:[]}},{...send,targets:{swimmer:[],coach:[id,id,id]}}])
+    assert.equal((await request(manager,{},invalid)).code,400)
+  assert.equal((await request(manager,{},send)).code,200)
+  assert.deepEqual(calls.pop().p_payload.targets,send.targets)
+  const remove={action:'evaluation-delete',id,seq:7,revision:0,version:1}
+  for(const invalid of [remove,{...remove,seq:0,confirm:true},{...remove,revision:-1,confirm:true}])
+    assert.equal((await request(manager,{},invalid)).code,400)
+  assert.equal((await request(manager,{},{...remove,confirm:true})).code,200)
+  assert.deepEqual(calls.pop().p_payload,{confirm:true,seq:7,revision:0})
+  const ticket='a'.repeat(64)
+  assert.equal((await request('',{},{action:'evaluation-redeem',version:1,ticket})).code,400)
+  assert.equal((await request('',{},{action:'evaluation-submit',version:1,id,ticket,answers:{1:1,19:3}})).code,200)
+  assert.deepEqual(calls.pop(),{p_action:'submit',p_token:hashToken(ticket),p_id:id,p_payload:{1:1,19:3}})
+  assert.equal(calls.length,0)
+})
+
+test('wording changes are role-specific, validated snapshots with unchanged options and branching',()=>{
+  const forms=evaluationForms()
+  const title='Omgång två'
+  forms.swimmer[0]=' Ny formulering? '
+  const saved=evaluationTemplate({title,forms})
+  forms.swimmer[0]=''
+  assert.equal(evaluationTemplate({title,forms}),null)
+  assert.equal(saved.forms.swimmer[0],'Ny formulering?')
+  assert.notEqual(saved.forms.coach[0],saved.forms.swimmer[0])
+  const pages=evaluationPages('swimmer',{1:0},saved.forms.swimmer)
+  assert.equal(pages[0][0].text,'Ny formulering?')
+  assert.deepEqual(pages[0][0].options,evaluationQuestions('swimmer')[0].options)
+  assert.deepEqual(pages.flat().map(q=>q.id),[1,3,19,22,23])
+})
+
+test('paper-only 208 still works while 209 is pending, delivery failures never open the survey',async()=>{
+  const manager=token('superadmin')
+  let failure='PGRST202'
+  globalThis.fetch=async (url,options)=>{
+    if (url.includes('coach_accounts')) return json([{id:admin}])
+    if (url.endsWith('simkoll_evaluation_delivery')) return json({code:failure},404)
+    const {p_action}=JSON.parse(options.body)
+    if (p_action==='manage') return json({rounds:[]})
+    assert.equal(p_action,'status')
+    return json({open:true})
+  }
+  assert.deepEqual((await request(manager,{evaluation:'manage'})).data,{rounds:[]})
+  assert.deepEqual((await request(swimmer,{evaluation:'invitation'})).data,{paper:true})
+  assert.deepEqual((await request('',{evaluation:'status'})).data,{open:true})
+  failure='XX000'
+  assert.equal((await request(swimmer,{evaluation:'invitation'})).code,503)
+  assert.equal((await request('',{evaluation:'status'})).code,503)
 })
