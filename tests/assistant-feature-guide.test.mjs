@@ -1,7 +1,27 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { COACH_NAV_ITEMS } from '../shared/coach-navigation.js'
-import { buildCoachAssistantFeatureSnapshot } from '../server/assistant-feature-guide.js'
+import { buildCoachAssistantFeatureSnapshot, coachAttendanceAnswer } from '../server/assistant-feature-guide.js'
+
+test('attendance shortcuts respect personal menus, module scope and assigned reports without sharing groups', () => {
+  const scope = {scope:'groups', groupIds:['fixture_secret']}
+  const navigationAssignment = { coach:{reports:true,followup:true}, reports:{types:['attendance'], groups:['fixture_secret']} }
+  const snapshot = options => buildCoachAssistantFeatureSnapshot({
+    webappSettings:{}, modules:{reports:scope, followup:scope}, navigationAssignment, ...options,
+  })
+  assert.deepEqual(coachAttendanceAnswer(snapshot()).destinations, ['followup','reports'])
+  assert.doesNotMatch(JSON.stringify(snapshot()), /fixture_secret/)
+  const personal = snapshot({personalSettingsEnabled:true, personalSettings:{coach:{followup:false}}})
+  assert.deepEqual(coachAttendanceAnswer(personal).destinations, ['reports'])
+  assert.match(coachAttendanceAnswer(personal).text, /Uppföljning.*syns inte/)
+  const restricted = snapshot({modules:{reports:{scope:'groups', groupIds:['other']}, followup:{scope:'off'}}})
+  assert.deepEqual(coachAttendanceAnswer(restricted).destinations, [])
+  assert.match(coachAttendanceAnswer(restricted).text, /aktivera .*Uppföljning.*Inställningar → Moduler/)
+  assert.match(coachAttendanceAnswer(restricted).text, /rapporttypen och dina grupper/)
+  assert.deepEqual(coachAttendanceAnswer(snapshot({personalAccount:false})).destinations, [])
+  assert.deepEqual(coachAttendanceAnswer(null).destinations, [])
+  assert.match(coachAttendanceAnswer(null).text, /kunde inte kontrollera/)
+})
 
 const findNav = (snapshot, key) => snapshot.navigation.find((item) => item.key === key)
 const findFeature = (snapshot, feature) => snapshot.featureSettings.find((item) => item.feature === feature)

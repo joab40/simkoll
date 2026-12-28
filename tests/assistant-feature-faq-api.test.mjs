@@ -2,12 +2,14 @@ import test, { afterEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { featureFaqFor } from '../shared/feature-faq.js'
 import { planningAddDays } from '../shared/weekly-planning.js'
+import { coachSessionFixture } from './helpers/coach-session-fixture.mjs'
 
 process.env.SUPABASE_URL = 'https://assistant-faq.invalid'
 process.env.SUPABASE_SECRET_KEY = 'fixture-only'
 process.env.SIMKOLL_SWIMMER_CODE = 'faq-swimmer'
 process.env.SIMKOLL_COACH_CODE = 'faq-coach'
 process.env.OPENAI_API_KEY = 'fixture-only'
+const { createCoachToken } = await import('../server/coach-auth.js')
 const { default: handler } = await import('../api/workouts.js')
 const { stockholmDate } = await import('../server/profile-auth.js')
 const profileId = '11111111-1111-4111-8111-111111111111'
@@ -51,7 +53,9 @@ async function ask(role, question, options = {}) {
     return json([])
   }
   const response = { setHeader() {}, status(code) { this.code = code; return this }, json(data) { this.data = data; return this } }
-  await handler({ method: 'POST', query: {}, headers: { 'x-simkoll-code': `faq-${role}`, cookie: 'simkoll_session=fixture' }, body: { action: 'assistant-chat', question, history: options.history, profileId: 'other' } }, response)
+  const code = options.coach ? createCoachToken({ id: profileId, role: options.coach }) : `faq-${role}`
+  const run = options.coach ? coachSessionFixture(handler) : handler
+  await run({ method: 'POST', query: {}, headers: { 'x-simkoll-code': code, cookie: 'simkoll_session=fixture' }, body: { action: 'assistant-chat', question, history: options.history, profileId: 'other' } }, response)
   return {
     response, reads, writes, requests,
     system: requests[0]?.messages[0].content,
@@ -76,6 +80,55 @@ test('coach help uses current settings and the relevant coach FAQ without any ca
   assert.equal(requests[0].store, false)
   assert.equal(requests[0].max_completion_tokens, 500)
   assert.equal(writes.length, 1)
+})
+
+const attendanceSettings = ['followup', 'reports'].map(key => ({ setting_key: 'module_' + key, setting_value: { scope: 'all' } }))
+
+test('a coach can open both attendance views directly without model, calendar or swimmer data', async () => {
+  const options = { coach: 'head_coach', tables: { coach_accounts: [{role:'head_coach'}], app_settings: attendanceSettings } }
+  for (const question of ['vart hittar jag närvaro rapport', 'Var hittar jag närvarorapporten?', 'Var ser jag närvaron mot simmålet?', 'Narvaro-rapporter ?', 'Var kan jag se närvaro för min grupp?']) {
+    const { response, reads, requests, writes } = await ask('coach', question, options)
+    assert.equal(response.code, 200)
+    assert.match(response.data.text, /Meny → Följa upp/)
+    assert.match(response.data.text, /Uppföljning → Närvaro.*Närvaro mot simmål.*månad för månad/)
+    assert.match(response.data.text, /Rapporter → Närvaro.*Skapa rapport.*exportera/)
+    assert.deepEqual(response.data.destinations, ['followup','reports'])
+    assert.deepEqual(requests, [])
+    assert.deepEqual(writes, [])
+    assert.deepEqual(reads.map(row => row.table), ['app_settings','app_settings','coach_accounts'])
+  }
+})
+
+test('a coach without the attendance report type gets only the followup shortcut', async () => {
+  const navigation_assignment = { coach: { followup: true, reports: true }, reports: { types: ['health'], groups: ['junior'] } }
+  const { response } = await ask('coach', 'Var finns närvarorapporten?', {
+    coach: 'coach', tables: { coach_accounts: [{ role:'coach', navigation_assignment }], app_settings: attendanceSettings },
+  })
+  assert.deepEqual(response.data.destinations, ['followup'])
+  assert.match(response.data.text, /Rapporter → Närvaro.*syns inte/)
+  assert.doesNotMatch(response.data.text, /Skapa rapport/)
+})
+
+test('questions about attendance calculations and exports keep both guides, and leave the model room to answer', async () => {
+  const { system, requests, context } = await ask('coach', 'Kan jag exportera den?', {
+    coach: 'superadmin', tables: { coach_accounts: [{role:'superadmin'}], app_settings: attendanceSettings },
+    history: [{from:'user',text:'Vart hittar jag närvaro rapport?'},{from:'assistant',text:'Titta under Följa upp.'}],
+  })
+  assert.equal(requests.length, 1)
+  assert.match(system, /Hur fungerar Uppföljning\?/)
+  assert.match(system, /Hur fungerar Rapporter\?/)
+  assert.match(system, /Excel eller Skriv ut \/ PDF/)
+  assert.doesNotMatch(system, /Assistenten jämför registrerade pass med dina egna planerade pass/)
+  assert.equal(context.coachFeatureSettings.navigation.find(item => item.key === 'followup').section, 'Följa upp')
+  const more = await ask('coach', 'Var hittar jag närvarorapporten och hur räknas simmålet?')
+  assert.match(more.system, /Varje måldag ger en sjundedel/)
+})
+
+test('a swimmer asking about attendance keeps their own help with no coach actions', async () => {
+  const { response, system } = await ask('swimmer','var hittar jag närvaro rapport')
+  assert.match(system, /Hur räknas min närvaro och närvaroprocent/)
+  assert.doesNotMatch(system, /Uppföljning → Närvaro|Rapporter → Närvaro/)
+  assert.equal(response.data.destinations, undefined)
 })
 
 test('swimmer help remains personal and avoids unrelated or private data reads', async () => {

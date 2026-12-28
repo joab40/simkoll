@@ -43,7 +43,8 @@ export function coachIntent(value, last) {
   if (last?.choices && text === 'vad betyder det') return 'explain'
   const about = text.match(/^vad (?:gor|ar|innebar) (.+)$/)
   if (/\bmodul(en|er|erna)?\b/.test(text) || (about && moduleNames.has(about[1]))) return null
-  if (/^(hur (gor|kan|skapar|funkar|fungerar|lagger|hittar|registrerar)|var (finns|hittar)|vad betyder)/.test(text) && !/folja upp|prioritera/.test(text)) return null
+  if (/^var(?:t)? (?:finns|hittar|ser|ligger|kan|finner)\b/.test(text)) return null
+  if (/^(hur (gor|kan|skapar|funkar|fungerar|lagger|hittar|registrerar)|vad betyder)/.test(text) && !/folja upp|prioritera/.test(text)) return null
   if (/vilka.*(ikvall|i kvall|kvallspass)|hur manga.*(ikvall|i kvall|kvallspass)/.test(text)) return 'evening'
   if (/infor (dagens|kvallens|traningen|passet|kvallspass)|hur ser det ut.*(ikvall|i kvall)|kvallens traning/.test(text)) return 'prepare'
   if (/framsteg|uppmarksamma.*resultat|vem.*berom/.test(text)) return 'progress'
@@ -79,7 +80,7 @@ function actionFor(key) {
   return [title, prompts[key] || title, prompts[key] ? undefined : key]
 }
 
-export function coachMenu({ groups = [], modules, messageScope }) {
+export function coachMenu({ groups = [], modules, messageScope, attendance = false }) {
   const enabled = id => groups.some(group => moduleAllowsGroup(modules?.[id], group))
   const allowed = key => {
     if (key === 'importantHelp' || key === 'confirmations') return Boolean(messageScope)
@@ -92,6 +93,7 @@ export function coachMenu({ groups = [], modules, messageScope }) {
   const topics = {}
   for (const [name, keys] of Object.entries(coachTopics)) {
     const options = keys.filter(allowed).map(actionFor)
+    if (name === 'Hjälp' && attendance) options.unshift(['Närvaro mot simmål', 'Var hittar jag närvarorapporten?'])
     if (options.length) topics[name] = options
   }
   return { topics, allowed }
@@ -130,12 +132,21 @@ function overview(snapshot, title, keys, note, showCounts = false) {
   }
 }
 
-export function coachHelp(key, quiz) {
+export function coachHelp(key, quiz, attendanceLinks = []) {
   if (key === 'importantHelp') return {
     text: 'Välj mottagare i Meddelanden → Tränarinfo eller välj en simmare under Privat. Tryck på klockan Viktig notis bredvid Bild för en orange markering och prioriterad notis. Simkoll begär två korta vibrationer på mobiler som stöder det. Mottagarens notisinställningar gäller.\n\nKräv bekräftelse är avstängt från början. Bocka i det om du vill ha svar. Då ligger meddelandet överst i simmarens Tränarinfo tills simmaren trycker ”Jag har läst och förstått”. Sett av visar bara att meddelandet varit synligt.\n\nTryck på Visa bekräftelser i meddelandet för att se vilka som återstår. Jag kan också visa vilka som saknas för det senaste grupputskicket med bekräftelsekrav i ditt urval.',
     topic:'important', links:['confirmations'],
   }
-  if (key === 'news') return { text: 'Nytt i Simkoll\n• Med Viktig notis kan du nu välja Kräv bekräftelse och följa upp svaren.\n' + (quiz ? '• Lagtävling har egna lag och tid per fråga i livevyn.\n• Kunskapsquiz kan visa vinnaren eller köras anonymt.\n' : '') + '• Fråga mig om dagens läge och välj en rad för att se vilka det gäller.', links: ['importantHelp','today','tips'] }
+  if (key === 'news') {
+    const news = [
+      attendanceLinks.some(link => link.key === 'followup') && 'I Uppföljning → Närvaro kan du följa varje simmares närvaro mot simmålet månad för månad.',
+      'Simmarna kan checka in och ge återkoppling separat för styrka och simning samma dag.',
+      'Påminnelser om saknad återkoppling kan skickas 30 minuter efter varje schemalagd sluttid.',
+      'Med Viktig notis kan du välja Kräv bekräftelse och följa upp svaren.',
+      quiz && 'Kunskapsquiz kan visa vinnaren eller köras anonymt.',
+    ]
+    return { text: 'Nytt i Simkoll\n• ' + news.filter(Boolean).join('\n• '), links: ['importantHelp','today','tips'] }
+  }
   if (key === 'tips') return { text: 'Öppna Rapporterad smärta under Pass och incheckningar. Tryck på ett namn för att se om samma område återkommer i smärthistoriken på simmarkortet.', links: ['pain','missing'] }
 }
 

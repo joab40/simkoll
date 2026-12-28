@@ -19,7 +19,7 @@ const icons = {
   engagement:'M3 5h18v12H9l-5 4v-4H3z M7 9h10m-10 4h6',
   planning:'M4 5h16v15H4z M4 10h16M9 3v4m6-4v4m-7 7h3m3 0h2',
 }
-export default function ClubReports({ code, selectedGroups, allGroupsSelected, unassigned, aiEnabled, request = apiRequest }) {
+export default function ClubReports({ code, selectedGroups, allGroupsSelected, unassigned, aiEnabled, initialType, request = apiRequest }) {
   const [options,setOptions] = useState(null)
   const [attempt,setAttempt] = useState(0)
   const [error,setError] = useState('')
@@ -39,12 +39,12 @@ export default function ClubReports({ code, selectedGroups, allGroupsSelected, u
   </>
   const generate = body => request(endpoint,code,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
   const initial = unassigned ? [UNASSIGNED] : allGroupsSelected ? options.groups.map(g=>g.id) : selectedGroups
-  return <ReportBuilder options={options} generate={generate} selectedGroups={initial} aiEnabled={aiEnabled} />
+  return <ReportBuilder options={options} generate={generate} selectedGroups={initial} aiEnabled={aiEnabled} initialType={initialType} />
 }
 
-function ReportBuilder({options,generate,selectedGroups,aiEnabled}) {
+function ReportBuilder({options,generate,selectedGroups,aiEnabled,initialType}) {
   const today = stockholmActivityDay()
-  const [type,setType] = useState(options.types[0])
+  const [type,setType] = useState(options.types.includes(initialType) ? initialType : options.types[0])
   const [preset,setPreset] = useState('month')
   const [range,setRange] = useState(() => ({...reportDates('month',today), end:today}))
   const [compare,setCompare] = useState('previous')

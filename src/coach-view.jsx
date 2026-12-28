@@ -17,7 +17,7 @@ import { startVisiblePolling } from './visible-refresh.js'
 import { compareCheckinsNewest } from './checkin-status.js'
 import LaneUsagePanel from './lane-usage.jsx'
 import { activityLabel } from '../shared/checkin-activity.js'
-import { accountNavigation, COACH_NAV_ITEMS, coachShortcutOrder, COACH_MENU_SECTIONS } from '../shared/coach-navigation.js'
+import { accountNavigation, COACH_NAV_ITEMS, coachShortcutOrder, COACH_MENU_SECTIONS, hasAttendanceReport, requiresCoachAccount } from '../shared/coach-navigation.js'
 import { moduleAllowsGroup, CLUB_MODULES, moduleActive } from '../shared/club-modules.js'
 import { WorkoutMeta, WorkoutContent } from './workout-card.jsx'
 import { WORKOUT_FOCUSES } from '../shared/workout-focuses.js'
@@ -138,6 +138,7 @@ function CoachView({ digestTarget, onDigestOpened, accountRole = 'coach', respon
   const [coachMessageCount, setCoachMessageCount] = useState(0)
   const [coachMessageGroups, setCoachMessageGroups] = useState([])
   const [assistantOpen, setAssistantOpen] = useState(false)
+  const [attendanceRequest, setAttendanceRequest] = useState(null)
   const [digestGroups, setDigestGroups] = useState(null)
   useEffect(() => {
     if (!digestTarget) return
@@ -237,7 +238,7 @@ function CoachView({ digestTarget, onDigestOpened, accountRole = 'coach', respon
   const coachVisible = (key) => (key === 'today' || key === 'settings' || navigationSettings.coach?.[key] !== false)
     && (!Object.hasOwn(CLUB_MODULES, key) || moduleActive(modules?.[key]))
     && (key !== 'meeting' || modules?.meeting?.scope !== 'groups' || meetingGroups.length > 0)
-    && ((key !== 'flight-record' && key !== 'quiz' && key !== 'reports' && key !== 'followup' && key !== 'jump' && key !== 'meets' && key !== 'legends' && key !== 'qualifications') || code?.startsWith('coach.'))
+    && (!requiresCoachAccount(key) || code?.startsWith('coach.'))
   const overviewItems = COACH_NAV_ITEMS
   const orderedOverviewKeys = coachShortcutOrder(navigationSettings.overviewOrder)
   const orderedOverviewItems = orderedOverviewKeys.map((key) => overviewItems.find((item) => item.key === key)).filter((item) => item && item.key !== 'community')
@@ -271,7 +272,7 @@ function CoachView({ digestTarget, onDigestOpened, accountRole = 'coach', respon
   const selectedDateResponses = groupFilteredResponses.filter((response) => dateKey(responseDate(response)) === summaryDate)
   const hasCompetitionOnSummaryDate = summaryCompetitionPlans.length > 0 || selectedDateResponses.some((item) => item.competition === true)
   const selectedActiveProfiles = new Set(selectedDateResponses.map((item) => item.profileId).filter(Boolean)).size
-  const selectCoachView = (nextView) => { if (nextView === 'goals') setGoalNavigation(null); setTalkNavigation(null); setOpenFlightOverview(false); setView(nextView) }
+  const selectCoachView = (nextView) => { if (nextView === 'goals') setGoalNavigation(null); setTalkNavigation(null); setAttendanceRequest(null); setOpenFlightOverview(false); setView(nextView) }
   const flightOverview = <CoachCategorizedCard id="group-flight">
     <CoachFlightOverview key={filterKey} profiles={flightProfiles} availableGroups={flightGroups} asOf={todayKey()}
       code={code} request={apiRequest} initialOpen={openFlightOverview}
@@ -380,6 +381,9 @@ function CoachView({ digestTarget, onDigestOpened, accountRole = 'coach', respon
       {assistantOpen && <Assistant key={JSON.stringify([code, digestGroups || selectedGroups, modules])} code={code} role="coach" groups={digestGroups || selectedGroups} openDigest={Boolean(digestGroups)}
         messageScope={coachVisible('community') ? (digestGroups ? digestGroups.join(',') : allGroupsSelected ? 'all' : unassigned ? UNASSIGNED : selectedGroups.join(',')) : undefined}
         scope={groupOptions.filter(([id]) => (digestGroups || selectedGroups).includes(id)).map(([,name]) => name).join(', ')}
+        attendanceLinks={['followup','reports'].filter(coachVisible)
+          .filter(key => key !== 'reports' || hasAttendanceReport(accountRole, coachProfile?.navigation_assignment, modules.reports))
+          .map(key => ({ key, label: navItem(key).label, open: () => { openViewFromMenu(key); setAttendanceRequest(Date.now()) } }))}
         modules={modules} onClose={() => { setDigestGroups(null); setAssistantOpen(false) }} />}
       <CoachHeader brand={<ClubBrand assistantEnabled={aiEnabled} onAssistant={aiEnabled ? () => setAssistantOpen(true) : undefined} />} groups={groupOptions} selectedGroups={selectedGroups} allGroupsSelected={allGroupsSelected} unassigned={unassigned}
         unassignedCount={profiles.filter(profile => !profile.trainingGroup).length} onGroupsChange={changeGroups}
@@ -480,13 +484,14 @@ function CoachView({ digestTarget, onDigestOpened, accountRole = 'coach', respon
             : <SimkollJump code={code} aiEnabled={aiEnabled} key={JSON.stringify([filterKey,modules.jump])}
                 profiles={groupFilteredProfiles.filter(profile => moduleAllowsGroup(modules.jump, profile.trainingGroup))} />
         ) : view === 'followup' ? (
-          <CoachFollowup key={JSON.stringify([code,filterKey,modules.followup,modules.talks,coachProfile?.navigation_assignment])}
+          <CoachFollowup key={JSON.stringify([code,filterKey,modules.followup,modules.talks,coachProfile?.navigation_assignment,attendanceRequest])}
             code={code} selection={unassigned ? UNASSIGNED : allGroupsSelected ? null : selectedGroups} setting={modules.followup}
             onOpenSwimmer={coachVisible('swimmers') ? id => { setFocusedSwimmerId(id); setView('swimmers') } : undefined}
             onOpenGoal={coachVisible('goals') ? openGoalsForProfile : undefined}
             onOpenTalk={coachVisible('talks') ? (profileId,talkId) => { setTalkNavigation({profileId,talkId,fromFollowup:true,key:Date.now()}); setView('talks') } : undefined} />
         ) : view === 'reports' ? (
-          <ClubReports key={JSON.stringify([filterKey,modules,coachProfile?.navigation_assignment?.reports])} code={code}
+          <ClubReports key={JSON.stringify([filterKey,modules,coachProfile?.navigation_assignment?.reports,attendanceRequest])} code={code}
+            initialType={attendanceRequest ? 'attendance' : undefined}
             selectedGroups={selectedGroups} unassigned={unassigned} allGroupsSelected={allGroupsSelected} aiEnabled={aiEnabled} />
         ) : view === 'meeting' ? (
           meetingProfiles.length ? <WeeklyMeeting key={JSON.stringify([filterKey,modules.meeting])} code={code}

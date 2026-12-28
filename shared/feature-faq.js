@@ -37,7 +37,7 @@ export const FEATURE_FAQ = [
     'Fråga ”När och var är nästa simpass?” och jämför med Veckoplanering. Ett publicerat pass kan finnas även om du inte valt det själv. Dagens pass visar upplägget efter dagens incheckning. Om inget pass har publicerats ser du bara en kort rad.',
     'Öppna Visa starter på kortet Tävlingsinfo för att se dina grenar och lagkapper. En ändrad laguppställning markeras även när kortet är stängt. Efter sista tävlingsdagen hittar du dina starter under Min träningsdagbok → Mina tider → Tidigare tävlingar.',
   ] },
-  { id: 'attendance-summary', section: 'diary', question: 'Hur räknas min närvaro och närvaroprocent?', answer: [
+  { id: 'attendance-summary', roles: ['swimmer'], section: 'diary', question: 'Hur räknas min närvaro och närvaroprocent?', answer: [
     'Assistenten jämför registrerade pass med dina egna planerade pass på samma datum och passdel. Tre genomförda av fyra planerade ger 75 %. Ett extra pass visas separat. Utan plan visas ingen procent.',
     'Närvaro, registrerad träning och efterrapport för samma pass räknas bara en gång. Morgon och eftermiddag kan vara två simpass. En saknad registrering bevisar ingen frånvaro. Dagens pass kan fortfarande återstå.',
     'Ange en period på högst 366 dagar. Utan datum jämförs de senaste 28 dagarna med de 28 dagarna före. Du kan be om en uppdelning på simning, styrka och landträning.',
@@ -52,7 +52,7 @@ export const FEATURE_FAQ = [
     'Granska dina svar innan du skickar. Du kan svara en gång per omgång. Undvik detaljer som gör att någon går att känna igen.',
     'Efter stängning kan superadmin se sammanställningen och läsa fritext separat. För en roll krävs minst fem simmarsvar eller tre tränarsvar. Styrelserapporten visar sammanställda svar och klubbens bedömning.',
   ], coachAnswer: [
-    'Superadmin aktiverar Utvärdering av Simkoll under Inställningar → Moduler. Välj Skicka test för att låta 1–3 simmare prova, sedan Radera testutskick och Välj mottagare för en ny omgång. Välj grupper eller personer och granska före utskick. En stängd enkät kan kopieras med Gör om utvärderingen. Varje omgång får en egen rapport.',
+    'Superadmin aktiverar Utvärdering av Simkoll under Inställningar → Moduler. Enkäten är fortfarande stängd tills du väljer mottagare och skickar. Gå till Meny → Utvärdering av Simkoll. Välj Skicka test för att låta 1–3 simmare prova, sedan Radera testutskick och Välj mottagare för en ny omgång. Välj grupper eller personer och granska före utskick. En stängd enkät kan kopieras med Gör om utvärderingen. Varje omgång får en egen rapport.',
   ] },
   { id: 'competition-license', section: 'messages', question: 'Var hittar jag mitt licensnummer för tävling?', answer: [
     'Öppna Min profil → Inställningar → Tävlingslicens. Om numret saknas eller är fel kan du föreslå rätt nummer när funktionen är aktiverad. Annars kontaktar du din huvudtränare. Skriv inte numret i chatten. Assistenten kan förklara hur du hittar numret men kan inte läsa licensfältet.',

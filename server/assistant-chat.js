@@ -1,4 +1,5 @@
 import { GAME_CATALOG } from '../shared/game-catalog.js'
+import { COACH_HELP } from '../shared/module-help.js'
 import { featureFaqFor, featureFaqGuide } from '../shared/feature-faq.js'
 
 export const normalizeAssistantText = text => text.toLocaleLowerCase('sv-SE').normalize('NFD').replace(/\p{M}/gu, '')
@@ -11,10 +12,11 @@ export function isPersonalBestsOverview(question) {
   return /^(?:(?:visa|vilka ar|kan du visa) )?(?:mina )?(?:personbasta|pb|pers)(?: per gren(?: och bassanglangd)?)?[?!.]*$/.test(text)
 }
 
-export function assistantQuestionTopic(question, history) {
+export function assistantQuestionTopic(question, history, role) {
   const recentQuestion = history.findLast(item => item.role === 'user')?.content || ''
   const followUp = /^(?:hur manga saknas|vilka grenar|vem leder|hur far jag hogre|hur blir jag battre|och |men |aven |hur ar det med |vad sags om |nar da|var da|hur da|vilken tid|vilka da|(?:imorgon|igar|idag) da|(?:forra|senaste|sista|den har) (?:veck|manad|ar)\w*|pa \d{2,4}\s*(?:m\b|frisim|fri|rygg))/.test(normalizeAssistantText(question))
-  return followUp && recentQuestion ? `${recentQuestion}\n${question}` : question
+  const helpFollowUp = role === 'coach' && /^(?:(?:kan (?:jag|man|vi)|gar det att) (?:exportera|skriva ut) (?:den|det)|for (?:en (?:enskild )?simmare|hela gruppen)|var(?:t)? (?:hittar|ser) jag (?:den|det))\b/.test(normalizeAssistantText(question))
+  return (followUp || helpFollowUp) && recentQuestion ? `${recentQuestion}\n${question}` : question
 }
 
 export function assistantChatSources(role, topic) {
@@ -81,6 +83,58 @@ export function swimmerAssistantView(profile, settings) {
   }
 }
 
+// Keep related views together even when the name of only one of them matches.
+// IDs are looked up in the role-filtered help, never in the full FAQ.
+function relatedHelp(role, text) {
+  const ids = new Set()
+  if (role === 'coach') {
+    const attendance = /\bnarvaro(?:n|rapport\w*|statistik\w*|procent\w*|oversikt\w*|uppfoljning\w*|lista\w*)?\b/.test(text)
+    const target = /\bsim ?mal(?:et|en)?\b/.test(text)
+    if (attendance && /\b(?:markera\w*|registrera\w*|bocka|narvarolista\w*)\b/.test(text)) {
+      ids.add('coach-mark-attendance')
+    } else if (attendance || (target && /\b(?:uppfolj\w*|rapport\w*|procent\w*)\b/.test(text))) {
+      ids.add('coach-attendance')
+      ids.add('module-followup')
+      ids.add('module-reports')
+    }
+    if (/\bveckomatris\w*\b/.test(text)) ids.add('control-panel')
+  }
+  if (/\b(?:enkat\w*|test ?utskick\w*|pilotutvardering\w*|utvardering\w* (?:av )?simkoll|simkoll ?utvardering\w*)\b/.test(text)) {
+    ids.add('module-evaluation')
+    ids.add('pilot-evaluation')
+  }
+  if (/\b(?:tranings)?paminnelse\w*\b/.test(text) && /\b(?:check\w*|incheck\w*|traning\w*|efterrapport\w*|aterkoppling\w*|\w*pass(?:et|en)?|styrk\w*)\b/.test(text)) {
+    ids.add('module-reminders')
+    ids.add('push')
+  }
+  if (/\b(?:styrk\w*|gym\w*)\b/.test(text) && /\b(?:check\w*|incheck\w*|aterkoppling\w*|efterrapport\w*|simpass\w*)\b/.test(text)) {
+    ids.add('strength-checkin')
+  }
+  return ids
+}
+
+// Only simple lookups have an unambiguous local answer. Leave calculations,
+// access questions, requests for actual data and multi-part questions to chat.
+export function isAttendanceLookup(question) {
+  const subject = normalizeAssistantText(question).trim()
+    .replace(/[?!.,]+$/, '').replace(/[\s-]+/g, ' ').trim()
+    .replace(/^hej[,!]? /, '')
+    .replace(/^var(?:t)? (?:finns|ligger) /, '')
+    .replace(/^(?:var(?:t)?|hur) (?:hittar|ser|finner|tar|far) (?:jag|man|vi) (?:ut |fram )?/, '')
+    .replace(/^(?:var(?:t)?|hur) kan (?:jag|man|vi) (?:hitta|se|ta ut|fa fram) /, '')
+    .replace(/^(?:en |gruppens )/, '')
+    .replace(/(?: i (?:simkoll|tranarvyn)| for (?:min grupp|(?:hela )?gruppen))$/, '')
+    .replace(/ mot sim ?mal(?:et|en)?$/, '')
+  return /^narvaro(?:n| ?(?:rapport(?:en|er|erna)?|statistik(?:en)?|procent(?:en)?|oversikt(?:en)?))?$/.test(subject)
+    || /^rapport(?:en|er|erna)? (?:om|for|over) narvaron?$/.test(subject)
+}
+
+// Index the actual module names once. Splitting a compound such as
+// “grupp trend” or “kval kollen” should still match the whole name.
+const moduleNames = new Map(Object.entries(COACH_HELP).map(([key, { title }]) => [
+  'module-' + key, words(title).join(''),
+]))
+
 const faqByRole = Object.fromEntries(['swimmer', 'coach'].map(role => [
   role,
   featureFaqFor(role).map(entry => ({
@@ -91,14 +145,22 @@ const faqByRole = Object.fromEntries(['swimmer', 'coach'].map(role => [
 ]))
 
 export function assistantChatFaq(role, topic) {
-  const terms = [...new Set(words(topic).filter(word => !commonWords.has(word)))]
+  const normalized = normalizeAssistantText(topic)
+  const related = relatedHelp(role, normalized.replace(/[-\s]+/g, ' '))
+  const tokens = words(topic)
+  const terms = [...new Set(tokens.filter(word => !commonWords.has(word)))]
+  const compact = tokens.join('')
   const ranked = faqByRole[role].map(({ entry, titleWords, answerWords }) => {
     const score = terms.reduce((total, word) => {
       const matches = vocabulary => vocabulary.includes(word) || (word.length >= 5 && vocabulary.some(candidate => candidate.startsWith(word) || (candidate.length >= 5 && word.startsWith(candidate))))
       return total + (matches(titleWords) ? 4 : matches(answerWords) ? 1 : 0)
     }, 0)
-    const matchesGame = entry.id.startsWith('tip-') && normalizeAssistantText(topic).includes(normalizeAssistantText(GAME_CATALOG.find(game => 'tip-' + game.key === entry.id)?.title || entry.id))
-    return { entry, score: (matchesGame ? score + 10 : entry.id.startsWith('tip-') ? 0 : score) * (role === 'coach' && entry.roles?.includes('coach') ? 1.25 : 1) }
+    const matchesGame = entry.id.startsWith('tip-') && normalized.includes(normalizeAssistantText(GAME_CATALOG.find(game => 'tip-' + game.key === entry.id)?.title || entry.id))
+    const name = moduleNames.get(entry.id)
+    const named = name && name.length >= 5 && compact.includes(name)
+    const weight = role === 'coach' && entry.roles?.includes('coach') ? 1.25 : 1
+    const bonus = related.has(entry.id) ? 12 : named || matchesGame ? 10 : 0
+    return { entry, score: entry.id.startsWith('tip-') && !matchesGame ? 0 : bonus + score * weight }
   })
   const entries = ranked.filter(item => item.score > 0).sort((a, b) => b.score - a.score).slice(0, 5).map(item => item.entry)
   return featureFaqGuide(role, entries)

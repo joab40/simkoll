@@ -90,11 +90,12 @@ function conversation(key) {
   return []
 }
 
-export default function Assistant({ code, role, profile, onClose, groups, scope, modules, openDigest, messageScope, theme = 'none' }) {
+export default function Assistant({ code, role, profile, onClose, groups, scope, modules, openDigest, messageScope, attendanceLinks = [], theme = 'none' }) {
   const snapshot = useRef(null)
   const isCoach = role === 'coach'
   const historyKey = `simkoll-assistant-history:${role}:${code}:${profile?.id || 'coach'}`
   const [messages, setMessages] = useState(() => conversation(historyKey))
+  const [destinations, setDestinations] = useState([])
   const [category, setCategory] = useState(isCoach ? 'Idag' : 'Träning')
   const [menu, setMenu] = useState(false)
   const [question, setQuestion] = useState('')
@@ -156,12 +157,14 @@ export default function Assistant({ code, role, profile, onClose, groups, scope,
     setMenu(false)
   }
 
-  const coach = isCoach ? coachMenu({ groups, modules, messageScope }) : null
+  const coach = isCoach ? coachMenu({ groups, modules, messageScope, attendance: attendanceLinks.length > 0 }) : null
+  const shortcuts = isCoach && last?.from === 'assistant' ? attendanceLinks.filter(link => destinations.includes(link.key)) : []
   const followUps = coach ? coachFollowUps(last, coach.allowed) : []
   const scopeLabel = scope || groups?.join(', ')
   const ask = async (text = question, action, retry = false) => {
     const value = String(text || '').trim()
     if (!value || busy) return
+    setDestinations([])
     setMenu(false)
     setFailure('')
     setVoiceError('')
@@ -180,7 +183,7 @@ export default function Assistant({ code, role, profile, onClose, groups, scope,
         finally { setLoading(false) }
         return
       }
-      const help = coachHelp(intent, groups.some(id => moduleAllowsGroup(modules?.quiz, id)))
+      const help = coachHelp(intent, groups.some(id => moduleAllowsGroup(modules?.quiz, id)), attendanceLinks)
       if (help) return reply(help)
       if (!groups.length) return reply({ text: 'Välj minst en grupp i tränarvyn.' })
       setLoading(true)
@@ -228,6 +231,7 @@ export default function Assistant({ code, role, profile, onClose, groups, scope,
         body: JSON.stringify({ action: 'assistant-chat', question: value, history }),
       })
       if (data.error) throw new Error(data.error)
+      if (isCoach && Array.isArray(data.destinations)) setDestinations(data.destinations)
       setMessages(current => [...current, { from: 'assistant', leader: data.leader, records: data.records,
         text: data.text || 'Jag kunde inte hitta ett svar.' }])
       if (Number.isInteger(data.assistantBonus)) window.dispatchEvent(new Event('simkoll-points-changed'))
@@ -322,6 +326,10 @@ export default function Assistant({ code, role, profile, onClose, groups, scope,
         : <div key={index} className={'chat-reply' + (message.records?.length ? ' with-records' : message.report ? ' with-report' : '')}>
           <AssistantReply message={message} coach={coach} ask={ask} busy={busy} />
         </div>)}
+      {!!shortcuts.length && <div role="group" className="chat-followups" aria-label="Öppna närvaro">
+        {shortcuts.map(({key, label, open}) => <button key={key} type="button" disabled={busy}
+          onClick={() => { onClose(); open() }}>Öppna {label} →</button>)}
+      </div>}
       {isCoach && <CoachFollowUps key={messages.length} actions={followUps} ask={ask} busy={busy} />}
       {loading && <div className="chat-thinking">Hämtar svar…</div>}
       {failure && <div role="alert" className="chat-failure">{failure}

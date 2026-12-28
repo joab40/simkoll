@@ -1,4 +1,16 @@
 import { reportGrants } from './reports.js'
+import { moduleAllowsGroup } from './club-modules.js'
+
+const personalViews = new Set(['flight-record', 'quiz', 'reports', 'followup', 'jump', 'meets', 'legends', 'qualifications'])
+export const requiresCoachAccount = key => personalViews.has(key)
+
+// Menu visibility is checked separately. For the attendance shortcut a regular
+// coach also needs the report type and a group covered by the reports module.
+export function hasAttendanceReport(role, assignment, setting) {
+  if (role !== 'coach') return true
+  const grants = reportGrants(assignment?.reports)
+  return grants.types.includes('attendance') && grants.groups.some(id => moduleAllowsGroup(setting, id))
+}
 
 export const COACH_NAV_ITEMS = [
   { key: 'today', label: 'Idag', mobile: 'Idag' }, { key: 'control-panel', label: 'Veckan', mobile: 'Veckan' }, { key: 'swimmers', label: 'Simmare', mobile: 'Simmare' },

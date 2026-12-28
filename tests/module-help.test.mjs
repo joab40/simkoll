@@ -5,7 +5,32 @@ import { COACH_NAV_ITEMS } from '../shared/coach-navigation.js'
 import { COACH_HELP, MODULE_HELP } from '../shared/module-help.js'
 import { featureFaqFor } from '../shared/feature-faq.js'
 import { assistantChatFaq } from '../server/assistant-chat.js'
-import { coachRequest } from '../src/coach-briefing.js'
+import { coachHelp, coachMenu, coachRequest } from '../src/coach-briefing.js'
+
+test('coach help finds related views for Swedish compounds, feature names and different tasks', () => {
+  const coach = featureFaqFor('coach')
+  const cases = [
+    ['vart hittar jag närvaro rapport', 'coach-attendance', 'module-followup', 'module-reports'],
+    ['Har vi närvarorapporter?', 'coach-attendance', 'module-followup', 'module-reports'],
+    ['Var ser jag närvaro mot simmål för en simmare?', 'coach-attendance', 'module-followup'],
+    ['Var hittar jag närvaroprocent och frånvaro?', 'module-followup', 'module-reports'],
+    ['Hur registrerar jag närvaro?', 'coach-mark-attendance'],
+    ['Var finns kval kollen?', 'module-qualifications'],
+    ['Vart hittar jag grupp trend?', 'module-trends'],
+    ['Kan jag göra ett testutskick av enkäten?', 'pilot-evaluation', 'module-evaluation'],
+    ['Får man påminnelser efter både styrka och simpass?', 'module-reminders', 'push', 'strength-checkin'],
+  ]
+  for (const [question,...ids] of cases) {
+    assert.equal(coachRequest(question), null, question)
+    const guide = assistantChatFaq('coach', question)
+    for (const id of ids) assert.ok(guide.includes(coach.find(item => item.id === id).question), question + ' / ' + id)
+  }
+  assert.doesNotMatch(assistantChatFaq('swimmer', 'Var hittar jag närvaro rapport?'), /Uppföljning → Närvaro/)
+  const options = coachMenu({ attendance: true }).topics.Hjälp
+  assert.ok(options.some(([,question]) => question === 'Var hittar jag närvarorapporten?'))
+  assert.match(coachHelp('news', false, [{key:'followup'}]).text, /Uppföljning → Närvaro/)
+  assert.doesNotMatch(coachHelp('news', false).text, /Uppföljning → Närvaro/)
+})
 
 test('Each club module has the same help in the coach FAQ and assistant', () => {
   assert.deepEqual(Object.keys(MODULE_HELP).sort(), Object.keys(CLUB_MODULES).sort())

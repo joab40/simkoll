@@ -1,5 +1,18 @@
 import { CLUB_MODULES } from './club-modules.js'
 
+// Shared by the coach FAQ and the assistant's menu shortcuts.
+export const COACH_ATTENDANCE_PATHS = {
+  followup: {
+    path: CLUB_MODULES.followup + ' → Närvaro',
+    detail: 'Under Närvaro mot simmål ser du varje simmare månad för månad. Välj grupp och period. Tryck på ett procenttal för att se antal simpass och mål.',
+  },
+  reports: {
+    path: CLUB_MODULES.reports + ' → Närvaro',
+    detail: 'Välj grupper och datum och tryck på Skapa rapport. Där kan du jämföra perioder, se markerad frånvaro och exportera resultatet.',
+  },
+}
+const individualAttendance = 'För en enskild simmare går du till Simmare, öppnar simmarkortet och fäller ut Uppföljning · simmål. Där visas tolv månader i taget, med den senaste månaden först.'
+
 // The first paragraph also serves as the short description in Settings.
 export const MODULE_HELP = {
   talks: [
@@ -70,7 +83,8 @@ export const MODULE_HELP = {
   followup: [
     'Följ varje simmares närvaro mot simmålet, se trender och hitta mål och samtal att följa upp.',
     'Välj grupper i toppmenyn och en period på högst tolv månader. Tryck på ett procenttal för att se pass och mål. Perioden räknas på pass och mål tillsammans, utan dagar då gruppen har Vila / ledigt. Ett streck betyder att jämförelse saknas.',
-    'För en enskild simmare går du till Simmare, öppnar simmarkortet och fäller ut Uppföljning · simmål. Där visas tolv månader i taget, med den senaste månaden först.',
+    'Under Närvaro mot simmål jämförs genomförda simpass med målet för samma dagar. Varje måldag ger en sjundedel av veckomålet. Dagar utan simmål räknas bort. Extrapass kan ge mer än 100 %. Styrketräning räknas separat.',
+    individualAttendance,
     'Trender jämför avslutade månader. Utvecklingsmål och samtal visar aktuell status och kräver respektive menyval. Exportera urvalet med Excel eller Skriv ut / PDF.',
   ],
   evaluation: [
@@ -80,6 +94,7 @@ export const MODULE_HELP = {
   ],
   reports: [
     'Sammanställ klubbens verksamhet och jämför grupper eller perioder.',
+    'Välj Närvaro för en rapport om närvaro mot simmål och markerad frånvaro. Under Uppföljning → Närvaro kan du också se varje simmare månad för månad.',
     'Välj rapporttyp, grupper och datum. Rapporten kan presenteras eller exporteras. Huvudtränare och superadmin tilldelar rapporttyper, grupper och eventuell individvy under Tränarkonton.',
   ],
   qualifications: [
@@ -203,6 +218,20 @@ export const COACH_HELP = {
 }
 
 export const MODULE_FAQ = [
+  {
+    id:'coach-mark-attendance', roles:['coach'], section:'coach', question:'Hur markerar jag närvaro på en träning?',
+    answer:[
+      'Välj datum under Idag och öppna Närvaro på träning. Välj Träningspass och tryck på simmarens namn för att ändra markeringen.',
+      'Simning på morgonen, styrketräning och simning på eftermiddagen har separata närvarolistor. En närvaromarkering säger inget om hur passet kändes.',
+    ],
+  },
+  {
+    id:'coach-attendance', roles:['coach'], section:'coach', question:'Var hittar jag närvarorapporten och närvaro mot simmål?',
+    answer:[
+      ...Object.values(COACH_ATTENDANCE_PATHS).map(({path, detail}) => 'Meny → Följa upp → ' + path + '. ' + detail),
+      individualAttendance,
+    ],
+  },
   {
     id:'coach-modules', roles:['coach'], section:'modules', question:'Vilka moduler finns och hur aktiveras de?',
     answer:[
