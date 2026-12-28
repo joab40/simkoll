@@ -219,6 +219,13 @@ test('spray skips idle frames and can be scrubbed backwards from the finish to t
   assert.equal(positions.version,2)
   seek(p.reaction+1)
   assert.deepEqual(positions.array,splash)
+  // Live timing can change the release after the scene has cached its contacts.
+  const late={...p,reaction:p.reaction+.42}
+  const first=late.reaction+entry.hands.since
+  draw(skeleton(late,first-.005),first-.005,480)
+  assert.equal(cloud.visible,false)
+  draw(skeleton(late,first+.02),first+.02,480)
+  assert.equal(cloud.visible,true)
 })
 
 test('all five swimmers reuse rigid spheres and recover the same limb shape after seeking',()=>{

@@ -4,6 +4,7 @@ import { mix, ramp } from './race.js'
 import { spineOffset } from './body-wave.js'
 import { skeleton, vec } from './skeleton.js'
 import { arenaResolution, mobileArena } from './quality.js'
+import { plate } from './kick-plate.js'
 
 // A clear cutaway for coaches. The wall, block, surface and tile grid
 // are in race metres. No reflection pass or spray obscures a joint.
@@ -95,14 +96,16 @@ export function lane(scene,pool){
   const walls=[]
   for(const sign of [-1,1]){
     const x=sign<0?0:pool
+    const wedge=box(x+sign*plate.offset,plate.height,0,plate.length,plate.thickness,plate.width,0x235799)
+    wedge.rotation.z=sign*plate.slope
     walls.push([
       box(x+sign*.17,-.87,0,.34,2,2.4,0x194979),
       box(x+sign*.014,-.48,0,.035,1.18,1.9,0x0b2353),
       box(x+sign*.009,.09,0,.04,.055,2,0xffcb37),
       box(x+sign*.44,.4,0,.29,.7,.39,0xc0e6f9),
-      box(x+sign*.39,.726,0,.78,.08,.68,0x127dbb),
-      box(x+sign*.39,.757,0,.78,.017,.69,0xb7f6ff),
-      box(x+sign*.63,.825,0,.13,.14,.56,0x235799),
+      box(x+sign*.39,.69,0,.78,.08,.68,0x127dbb),
+      box(x+sign*.39,.732,0,.78,.016,.69,0xb7f6ff),
+      wedge,
       box(x-sign*.027,.21,0,.045,.045,.45,0xa9d2ec),
     ])
   }

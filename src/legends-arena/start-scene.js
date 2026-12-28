@@ -1,5 +1,5 @@
 import { wearOutfit } from '../../shared/legends-player.js'
-import { angleScale } from '../legends-quick-start.js'
+import { angleScale } from '../../shared/legends-entry.js'
 import { raceFromHeat, mix, ramp } from './race.js'
 import { blockContacts } from './skeleton.js'
 import { buildScene } from './scene.js'
@@ -18,18 +18,21 @@ export function practiceLane(model,stroke,technique,round){
 export function startLane(model,stroke,technique){
   const race=practiceLane(model,stroke,technique,'Startträning')
   const p=race.winner
-  p.drill={angle:angleScale(race.back).target,contacts:{}}
+  p.drill={angle:angleScale(race.back,technique).target,contacts:{}}
   race.practiceCamera=(camera,m,target)=>{
     // Swing from the block into a true side view before hand entry.
     const side=ramp(m.since,-.19,race.back?.16:.33)
     const wide=ramp(m.since,-.16,.22)
-    const aim=m.x+mix(.3,.49,wide)
-    const height=mix(race.back?.2:1.21,Math.max(.14,m.y-.16),wide)
+    const aim=m.x+mix(.3,.25,wide)
+    const submerged=ramp(m.since-(p.drill.contacts.hands?.since??0),.08,.46)
+    const surface=mix(race.back?.2:1.21,Math.max(.14,m.y-.16),wide)
+    const height=mix(surface,Math.min(-.46,m.y-.14),submerged)
     const depth=2.65+.54*wide
     const extra=Math.max(0,p.drill.angle-30)*.043*ramp(m.since,.34,.52)
-    const span=Math.max(1.95+.1*wide+extra,(2.86+1.02*wide)/camera.aspect)
+    const ready=race.back?0:1-ramp(m.since,-.23,.12)
+    const span=Math.max(1.95+.1*wide+extra-.29*ready,(2.86+1.02*wide-.47*ready)/camera.aspect)
     camera.fov=Math.atan(span/(2*depth))*360/Math.PI
-    camera.position.set(aim+1.9*(1-side),height+.44*(1-side),m.z+depth)
+    camera.position.set(aim+(1.9-.94*ready)*(1-side),height+.44*(1-side),m.z+depth)
     target.set(aim,height,m.z)
   }
   return race
@@ -38,7 +41,8 @@ export function startLane(model,stroke,technique){
 export function startScene(canvas,model,stroke,technique,guide,fail){
   const race=startLane(model,stroke,technique)
   const p=race.winner
-  function lock(angle){
+  function lock(angle,settings=p.technique){
+    p.technique=settings
     p.drill.angle=angle
     const entry=blockContacts(p)
     Object.assign(p.drill.contacts,entry)
@@ -47,15 +51,31 @@ export function startScene(canvas,model,stroke,technique,guide,fail){
   lock(p.drill.angle)
   const guides={current(camera,time,view,[pose]){
     if(Math.abs(time-p.drill.contacts.hands.time)>.001)return
-    const tip=pose.limbs[0].arm.tip.clone().applyQuaternion(pose.trunk)
-      .multiplyScalar(pose.scale).add(pose.center).project(camera)
-    guide.style.left=50*(1+tip.x)+'%'
-    guide.style.top=50*(1-tip.y)+'%'
+    // Measure in the centre plane to remove perspective on the near arm.
+    const hip=pose.center.clone().project(camera)
+    const project=key=>{
+      const joint=pose.limbs[0].arm[key].clone().applyQuaternion(pose.trunk)
+        .multiplyScalar(pose.scale).add(pose.center)
+      joint.z=pose.center.z
+      return joint.project(camera)
+    }
+    const width=canvas.clientWidth/2,height=canvas.clientHeight/2
+    const length=(a,b)=>Math.hypot((b.x-a.x)*width,(b.y-a.y)*height)+'px'
+    guide.style.left=50*(1+hip.x)+'%'
+    guide.style.top=50*(1-hip.y)+'%'
+    guide.style.width=length(hip,project(race.back?'shoulder':'tip'))
+    if(race.back){
+      const elbow=project('elbow')
+      guide.style.setProperty('--elbow-x',(elbow.x-hip.x)*width+'px')
+      guide.style.setProperty('--elbow-y',(hip.y-elbow.y)*height+'px')
+      guide.style.setProperty('--arm-length',length(elbow,project('wrist')))
+    }
   }}
   const viewport=mountViewport(canvas,redraw=>buildScene(canvas,redraw,race,[],guides),fail)
   function render(relative,elapsed){
     return viewport.render(p.reaction+relative,4,elapsed)
   }
   if(!render(-.3,0))return null
-  return {render,dispose:viewport.dispose,lock}
+  const spread=()=>Math.round(100*Math.abs(p.drill.contacts.hands.x-p.drill.contacts.feet.x))
+  return {render,dispose:viewport.dispose,lock,spread}
 }

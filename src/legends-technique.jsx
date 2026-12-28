@@ -121,18 +121,20 @@ function Settings({stroke,settings,change,busy,live,profile}){
       <button type="button" disabled={busy} onClick={()=>change({...settings,...Object.fromEntries(fields.map(([id,,v])=>[id,v]))})}>
         <Icon id="reset"/>Återställ moment</button>
     </details>)}
-    <p>Reglagen gäller alla fem avatarer och alla distanser i det valda simsättet. Tider, poäng och energi påverkas inte.</p>
+    <p>Reglagen gäller alla avatarer och distanser i simsättet. Startinställningarna delas med Balansstudion och startträningen. Loppens tider och tidigare resultat behålls.</p>
   </aside>
 }
 
 function StartBand({time,swimmer,settings,jump}){
   const {reaction}=swimmer
   const entry=useMemo(()=>blockContacts({...swimmer,technique:settings}),[swimmer,settings])
-  const launchMarks=[['På pallen',-.3],['Tryck ifrån',-.055],['Pallsläpp',0],['Sträckning',.26],['Ingång',entry.hands.time-reaction]]
+  const back=swimmer.strokes[0]==='backstroke'
+  const launchMarks=[[back?'Vid väggen':'På pallen',-.3],['Tryck ifrån',-.055],[back?'Väggsläpp':'Pallsläpp',0],
+    [back?'Båge':'Sträckning',.26],['Ingång',entry.hands.time-reaction]]
   const delta=time-reaction
   const active=launchMarks.reduce((best,[,at],i)=>Math.abs(at-delta)<Math.abs(launchMarks[best][1]-delta)?i:best,0)
   return <div className="st-cycle">
-    <div><strong>Pallstart</strong><span>Palltid {seconds(reaction)}</span><span>Ingång {decimal(entry.hands.x)} m</span></div>
+    <div><strong>{back?'Ryggstart':'Pallstart'}</strong><span>{back?'Väggtid':'Palltid'} {seconds(reaction)}</span><span>Ingång {decimal(entry.hands.x)} m</span></div>
     <div role="group" aria-label="Pausa i en fas av starten" data-five="true">
       {launchMarks.map(([label,at],i)=><button type="button" key={label} aria-pressed={i===active}
         onClick={()=>jump(reaction+at)}>{label}</button>)}
@@ -320,7 +322,7 @@ function Player({swimmer,stroke,settings,change,chapter,setChapter,view,selectVi
         <select value={speed} aria-label="Hastighet" onChange={e=>selectView({...view,speed:Number(e.target.value)})}>
           {speeds.map(n=><option key={n} value={n}>{n*100} %</option>)}</select>
       </div>
-      {chapter==='start'&&stroke!=='backstroke'?<StartBand {...{time,swimmer,settings}} jump={seek}/>:
+      {chapter==='start'?<StartBand {...{time,swimmer,settings}} jump={seek}/>:
         !mixed&&<CycleBand {...{pose,stroke,profile,settings}} range={clips.cycle}
         jump={t=>{setChapter('cycle');seek(t)}}/>}
       <div className="st-clips" role="group" aria-label="Moment">

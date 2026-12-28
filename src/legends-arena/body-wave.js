@@ -7,6 +7,12 @@ const cycle=2*Math.PI
 // Analytic phase delays also work when seeking backwards in a replay.
 export function bodyWave(m){
   if(m.legacy)return null
+  // Round the back over the raised hips on the mark. Release the spine
+  // as the arms leave the block, before the front leg finishes driving.
+  if(m.blockStart&&m.launch<.04&&m.set){
+    const fold=m.set*(1-ramp(m.launch,-.15,.04))
+    return {hip:0,abdomen:.038*fold,chest:.022*fold,neck:-.02*fold,thigh:0,calf:0,ankle:0}
+  }
   const {settings:s,clock,pulse,dolphin}=m
   const pullout=m.singleKick
   const fly=m.stroke==='butterfly'?m.swim:0

@@ -1,5 +1,6 @@
-// One bounded, visual-only profile per stroke. No timings or points are
-// imported here from the competition engine.
+import { entryFields } from './legends-entry.js'
+
+// One bounded profile per stroke. Entry targets also guide practice.
 const scale=(id,label,min=70,max=130)=>[id,label,100,min,max,5,'%']
 const angle=(id,label,range)=>[id,label,0,-range,range,1,'°']
 const delay=(id,label)=>[id,label,0,-.15,.15,.05,'s']
@@ -31,7 +32,8 @@ const movement={
 }
 export const groupsFor=stroke=>[
   ...movement[stroke],
-  ['Start och uppgång',angle('dive',stroke==='backstroke'?'Ryggstartens båge':'Ingångsvinkel',10),
+  [stroke==='backstroke'?'Ryggstart':'Pallstart',...entryFields(stroke==='backstroke')],
+  ['Streamline och uppgång',
     angle('line','Streamline',6),['depth','Djup under vattnet',85,60,125,5,'cm']],
   ['Undervattensarbete',...(stroke==='breaststroke'?
     [delay('kickAt','Tidpunkt för fjärilskick'),delay('pull','Förskjut svaldrag')]:
@@ -49,8 +51,13 @@ export const defaultTechniques=Object.fromEntries(Object.entries(fields).map(([k
 // Read earlier revisions with neutral values for new controls. Never
 // rewrite a saved replay or fill in missing fields on an incoming save.
 export function techniqueDefaults(data){
-  return Object.fromEntries(Object.entries(defaultTechniques).map(([stroke,base])=>
-    [stroke,{...base,...data?.[stroke]}]))
+  return Object.fromEntries(Object.entries(defaultTechniques).map(([stroke,base])=>{
+    // The old additive pitch adjustment was relative to a different
+    // animation. Start those profiles at the new absolute entry targets.
+    const values={...base,...data?.[stroke]}
+    delete values.dive
+    return [stroke,values]
+  }))
 }
 export function validTechniques(data){
   return data && Object.keys(data).length===4 && Object.entries(fields).every(([stroke,rows])=>{

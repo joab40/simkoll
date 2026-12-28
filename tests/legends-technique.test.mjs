@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { turnPose } from '../src/legends-graphics/turn.js'
+import { clubCap } from '../shared/legends-player.js'
+import { plate } from '../src/legends-arena/kick-plate.js'
 import { motion, sectionPlan, raceFromHeat, relayExample, studio, techniqueSwimmer } from '../src/legends-arena/race.js'
 import { blockContacts, skeleton, vec } from '../src/legends-arena/skeleton.js'
 import { breathMarker, crawlBreath, freestyleProfile, phaseTime, standardTechnique, strokeClock, strokeProfile } from '../src/legends-arena/technique.js'
@@ -360,6 +362,39 @@ test('both sides clear the surface in crawl and the backstroke mouth stays stead
   }
 })
 
+test('on the mark the hands grip the lip with straight arms and the rear sole stays on the wedge',()=>{
+  for(const {avatar} of studio.swimmers)for(const size of [.9,1,1.16]){
+    const p={...techniqueSwimmer(avatar,'freestyle'),size}
+    const ready=skeleton(p,p.reaction-.3)
+    const point=v=>v.clone().applyQuaternion(ready.trunk).multiplyScalar(size).add(ready.center)
+    const gaze=vec(0,-1).applyQuaternion(ready.headRotation).applyQuaternion(ready.trunk)
+    assert.ok(gaze.y<-.6 && gaze.x<0)
+    for(const {arm} of ready.limbs){
+      assert.ok(arm.shoulder.distanceTo(arm.wrist)>.6)
+      const shoulder=point(arm.shoulder),wrist=point(arm.wrist)
+      assert.ok(ready.center.y>shoulder.y+.16 && shoulder.y>point(ready.head).y)
+      assert.ok(Math.abs(shoulder.x-wrist.x)<.035 && Math.abs(wrist.x)<.03)
+      assert.ok(wrist.y>.74 && point(arm.tip).y<.74)
+    }
+    let toe
+    for(const dt of [-.3,-.25,-.2,-.15,-.102,-.08,-.06,0]){
+      const pose=skeleton(p,p.reaction+dt)
+      const world=v=>v.applyQuaternion(pose.lower).multiplyScalar(size).add(pose.center)
+      const [{leg:front},{leg:rear}]=pose.limbs
+      const tip=world(front.ankle.clone().addScaledVector(front.foot,.18))
+      toe??=tip
+      near(toe.distanceTo(tip),0)
+      const sole=world(rear.ankle.clone().addScaledVector(rear.foot,.164)
+        .addScaledVector(vec(rear.foot.y,-rear.foot.x),.018))
+      const gap=(sole.x+plate.offset)*Math.sin(plate.slope)+(sole.y-plate.height)*Math.cos(plate.slope)-plate.thickness/2
+      if(dt<=-.102){
+        near(gap,0)
+        assert.ok(Math.abs(sole.x+plate.offset)<plate.length/2)
+      }else assert.ok(gap>0)
+    }
+  }
+})
+
 test('track starts drive off the front foot with high elbows, then enter hands first in a tight line',()=>{
   for(const {avatar} of studio.swimmers)for(const stroke of ['freestyle','butterfly','breaststroke']){
     const p=techniqueSwimmer(avatar,stroke)
@@ -379,10 +414,47 @@ test('track starts drive off the front foot with high elbows, then enter hands f
     assert.ok(Math.abs(hands.x-feet.x)<.38)
     const entry=skeleton(p,hands.time)
     assert.ok(Math.abs(elevation(entry,entry.limbs[0].arm.tip))<.003)
-    assert.ok(blockContacts(tune(p,{dive:-10})).hands.time<blockContacts(tune(p,{dive:10})).hands.time)
+    assert.ok(blockContacts(tune(p,{blockEntry:42})).hands.time<blockContacts(tune(p,{blockEntry:31})).hands.time)
   }
-  assert.equal(blockContacts(techniqueSwimmer(4,'backstroke')),null)
+  const wall=techniqueSwimmer(4,'backstroke')
+  const {hands,feet}=blockContacts(wall)
+  const back=skeleton(wall,hands.time)
+  assert.ok(back.center.y>.7 && back.center.y>elevation(back,back.head))
+  assert.ok(hands.time>wall.reaction&&hands.time<feet.time)
+  assert.ok(Math.abs(hands.x-feet.x)<.38)
   assert.equal(blockContacts(relayExample('medley',50,25).swimmers[0].legs[1]),null)
+})
+
+test('breaststroke turns the palms outward on the outsweep only, without changing reach',()=>{
+  const p=techniqueSwimmer(4,'breaststroke')
+  for(const phase of [.075,.115,.145]){
+    const {limbs}=atCycle(p,1,phase)
+    for(const {side,arm} of limbs){
+      // Hand-local -Y is the palm and +X follows the middle finger.
+      assert.ok(-side*Math.sin(arm.twist)>.82)
+      near(arm.tip.distanceTo(arm.wrist),.19)
+    }
+  }
+  for(const phase of [.245,.31,.42,.55,.72,.95]){
+    for(const {arm} of atCycle(p,1,phase).limbs)near(arm.twist,0)
+  }
+  for(const t of [p.reaction,p.reaction+1.55,p.split,p.finish])for(const {arm} of skeleton(p,t).limbs)near(arm.twist,0)
+})
+
+test('individual, ghost and relay lanes wear caps in 3D without changing saved outfits',()=>{
+  const model=Object.freeze({...techniqueSwimmer(1,'breaststroke').model,cap:0})
+  const timra=Object.freeze({...model,swimClub:'timra',cap:6})
+  const lane={swimmers:[{model}],times:[1600,1800],total:3400,reactions:[67],lane:4}
+  const heat={pool:25,laneCount:8,event:{stroke:'breaststroke',distance:50},lanes:[lane,
+    {...lane,lane:5,ghost:true,swimmers:[{model:timra}]}]}
+  const race=raceFromHeat(heat)
+  for(const p of race.swimmers)assert.equal(p.model.cap,clubCap)
+  assert.equal(race.swimmers[1].model.swimClub,'timra')
+  const team=raceFromHeat({...heat,event:{stroke:'medley',relay:true,distance:25,teams:[{name:'Lag'}]},
+    lanes:[{...lane,id:0,swimmers:[model,timra,model,timra].map(model=>({model})),times:[1600,1700,1800,1900],total:7000,reactions:[67,22,22,22]}]})
+  assert.ok(team.winner.legs.every(p=>p.model.cap===clubCap))
+  assert.equal(model.cap,0)
+  assert.equal(timra.cap,6)
 })
 
 test('at the breath marker the mouth clears the water across all avatars, distances and breath offsets',()=>{

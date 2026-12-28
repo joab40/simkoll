@@ -1,4 +1,5 @@
 import { clamp, flightMs, glideMeters } from '../../shared/legends-academy.js'
+import { angleScale } from '../../shared/legends-entry.js'
 import { drawSideSwimmer } from './side-swimmer.js'
 import { athleteLook } from './identity.js'
 import { sceneScale } from './resolution.js'
@@ -114,7 +115,8 @@ export function poolArtist(canvas,model,head={},technique){
     c.beginPath();c.ellipse(424,surface,45,9,0,0,Math.PI*2)
     c.fillStyle='#44ff936e';c.fill();c.strokeStyle='#67ffb5';c.stroke()
   }
-  return function draw({air=0,angle=28,flight=2.61,distance=0,stroke=0,beat=0,ghost,time=0,
+  const {target}=angleScale(false,technique)
+  return function draw({air=0,angle=target,flight=2.61,distance=0,stroke=0,beat=0,ghost,time=0,
     preview=false,push=false,finish=false,reduced=false,drive=0}={}){
     const divingNow=air<1&&!push
     const pose=divingNow?diving(air,flight,angle):underwaterPose(flight,angle,distance,stroke,beat)
@@ -122,11 +124,7 @@ export function poolArtist(canvas,model,head={},technique){
     // Measure the push from the hands with the feet against the wall.
     const offset=push?pushLength:0
     pose.x+=offset
-    if(technique){
-      // Keep entry and distance targets fixed for the timing drill.
-      if(divingNow)pose.angle-=technique.dive*Math.sin(air*Math.PI)*air
-      else pose.angle-=(push?technique.push:technique.line)*smooth(distance/.75)*(1-smooth(distance/3.5))
-    }
+    if(technique&&!divingNow)pose.angle-=(push?technique.push:technique.line)*smooth(distance/.75)*(1-smooth(distance/3.5))
     const pan=Math.max(0,pose.x-435)
     c.clearRect(0,0,W,H)
     const closeup=preview&&!push

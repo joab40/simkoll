@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { angleScale, quickStart, startResult, startTip } from '../src/legends-quick-start.js'
+import { entryRange, forearmAngle } from '../shared/legends-entry.js'
 import { techniqueSwimmer, studio } from '../src/legends-arena/race.js'
 import { blockContacts, skeleton } from '../src/legends-arena/skeleton.js'
 import { sprint25 } from '../shared/legends-km-engine.js'
@@ -26,11 +27,11 @@ test('a normal 3D start gives a result in under five seconds, with a separate di
     assert.equal(state.stage,'drive')
     game.frame(2270)
     assert.equal(state.stage,'aim')
-    const lock=2270+(calm?2550:1580)*5/9
+    const lock=2270+(calm?2550:1580)/2
     game.frame(lock)
     game.press(lock+12)
     game.press(lock+20)
-    assert.equal(state.angle,back?16:28)
+    assert.equal(state.angle,back?32.5:36.5)
     assert.equal(game.frame(lock+720),false)
     assert.ok(lock+720<5000)
     assert.equal(state.stage,'done')
@@ -73,10 +74,10 @@ test('the 25 m clock rewards both precision and reaction and keeps the existing 
   const model=techniqueSwimmer(4,'breaststroke').model
   const progress={scores:[{id:'technique',value:15}],points:{}}
   const time=score=>sprint25(score.marker,'breaststroke',model,progress)
-  const perfect=startResult(120,28,false,.5)
-  const slow=startResult(320,28,false,.5)
-  const shallow=startResult(320,18,false,.5)
-  const steep=startResult(320,38,false,.5)
+  const perfect=startResult(120,36.5,false,.5)
+  const slow=startResult(320,36.5,false,.5)
+  const shallow=startResult(320,26.5,false,.5)
+  const steep=startResult(320,46.5,false,.5)
   assert.equal(perfect.marker,.5)
   assert.equal(time(slow)-time(perfect),20)
   assert.ok(time(shallow)>time(slow))
@@ -102,13 +103,45 @@ test('the selected angle is visible at hand entry for all four strokes, without 
     for(const angle of [min,target,max])for(const size of [.93,1.16]){
       const base={...original,size}
       const p={...base,drill:{angle}}
-      const {hands}=blockContacts(p)
+      const {hands,feet}=blockContacts(p)
+      assert.ok(feet.time>hands.time)
       const pose=skeleton(p,hands.time)
-      const hand=pose.limbs[0].arm.tip.clone().applyQuaternion(pose.trunk).multiplyScalar(pose.scale).add(pose.center)
-      assert.ok(Math.abs(hand.y)<.003)
-      assert.ok(Math.abs(pose.m.pitch*180/Math.PI+angle)<.01)
+      const point=v=>v.clone().applyQuaternion(pose.trunk).multiplyScalar(pose.scale).add(pose.center)
+      const measured=(a,b)=>Math.atan2(a.y-b.y,b.x-a.x)*180/Math.PI
+      for(const {arm} of pose.limbs){
+        const hand=point(arm.tip)
+        assert.ok(Math.abs(hand.y)<.003)
+        const back=stroke==='backstroke'
+        assert.ok(Math.abs(measured(pose.center,back?point(arm.shoulder):hand)-angle)<.01)
+        if(back)assert.ok(Math.abs(measured(point(arm.elbow),point(arm.wrist))-forearmAngle(angleScale(true),angle))<.01)
+      }
       assert.equal(skeleton(p,p.reaction).m.pitch,skeleton(base,p.reaction).m.pitch)
       assert.equal(skeleton(p,5).m.pitch,skeleton(base,5).m.pitch)
     }
+  }
+})
+
+test('the studio profile is shared by the drill, competition rig and the green zone',()=>{
+  assert.equal(entryRange(angleScale(false)),'35–38°')
+  assert.equal(entryRange(angleScale(true)),'30–35°')
+  for(const angle of [30,32.5,35])assert.equal(startResult(220,angle,true,0).arm,2*angle-15)
+  for(const stroke of ['freestyle','breaststroke','butterfly','backstroke']){
+    const back=stroke==='backstroke'
+    const settings=back?{backEntry:34,backArm:52,backWindow:1}:{blockEntry:38,blockWindow:2}
+    const scale=angleScale(back,settings)
+    const example=techniqueSwimmer(4,stroke)
+    const drill={...example,technique:settings,drill:{angle:scale.target}}
+    const live={...example,techniques:{[stroke]:settings}}
+    assert.equal(drill.drill.angle,back?34:38)
+    assert.deepEqual(blockContacts(drill),blockContacts(live))
+    for(const time of [0,.45,.67,.95,1.08,1.26,1.61,2.1])assert.deepEqual(skeleton(live,time),skeleton(drill,time))
+    const hit=angle=>startResult(230,angle,back,.4,settings).clean
+    for(const sign of [-1,1]){
+      assert.equal(hit(scale.target+sign*scale.zone),true)
+      assert.equal(hit(scale.target+sign*(scale.zone+.5)),false)
+    }
+    const game=attempt({back,technique:settings})
+    game.frame(900);game.press(1130);game.frame(1660);game.frame(2450);game.press(2450)
+    assert.equal(game.state.angle,scale.target)
   }
 })

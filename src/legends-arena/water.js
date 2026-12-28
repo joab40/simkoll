@@ -173,7 +173,8 @@ export function spray(scene,lane,pool,mobile=false,entryPath=null){
     const turn=m.wall>-.65&&m.wall<.22
     const underwater=m.launch>0&&m.y<-.31&&m.done<0&&!turn
     const path=(m.blockStart||m.backStart)&&entryPath
-    const elapsed=path?t-path.hands.time:m.launch-.685
+    // A live start tap can change the reaction after the lane was built.
+    const elapsed=path?m.since-path.hands.since:m.launch-.685
     const duration=path?path.feet.time-path.hands.time:.364
     const diving=(!m.backStart||!!path)&&elapsed>0&&elapsed<duration+.65
     cloud.visible=diving||turn||underwater||m.swim>=.1

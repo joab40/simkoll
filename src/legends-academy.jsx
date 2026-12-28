@@ -3,6 +3,7 @@ import { usePublished } from './legends-studio-context.js'
 import { gamePortrait } from './legends-illustration.jsx'
 import React, { useLayoutEffect, useRef, useState } from 'react'
 import { drills } from '../shared/legends-academy.js'
+import { degrees } from '../shared/legends-entry.js'
 import { level, tiers } from '../shared/legends-shop.js'
 import { poolArtist } from './legends-graphics/index.js'
 import { runDrill } from './legends-academy-play.js'
@@ -112,7 +113,7 @@ export function AcademyPlay({model,id,mode,center,onComplete}){
   useLayoutEffect(()=>{
     const head={}
     const release=gamePortrait(model,true,portrait=>{head.current=portrait})
-    const control=runDrill({mode,id,gainz:center.gainz,ghost:best?.replay,change:setStage,
+    const control=runDrill({mode,id,gainz:center.gainz,entry:center.startEntry,ghost:best?.replay,change:setStage,
       draw:poolArtist(scene.current,model,head,technique),gauge:gauge.current,readout:readout.current,
       reduced:window.matchMedia('(prefers-reduced-motion: reduce)').matches,finish:moves=>finish.current(moves)})
     ctl.current=control
@@ -158,7 +159,7 @@ export function AcademyResult({mode,result,center,pending,again,back,energy,show
   const metric=mode==='launch'?(hasBlock?'block':'reaction'):mode
   const stats=[
     ...(launch?[['Fart vid ingång',decimal(launch.speed)+' m/s'],['Flyglängd',decimal(launch.flight)+' m'],
-      ['Ingång',Math.round(launch.angle)+'° · '+(launch.clean?'Perfekt':launch.offset<0?'Flack':'Brant')]]:[]),
+      ['Ingång',degrees(Math.round(launch.angle*10)/10)+' · '+(launch.clean?'I zonen':launch.offset<0?'Flack':'Brant')]]:[]),
     ...(mode!=='launch'?[['Streamline',run.streamline+' %'],['Glid',decimal(replay.glide)+' m'],
       ['Släpp',run.cleanRelease?'Perfekt':run.delta<0?'Tidigt':'Sent']]:[]),
   ]

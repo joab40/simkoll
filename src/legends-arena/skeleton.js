@@ -1,5 +1,6 @@
 import { Vector3,Quaternion } from 'three'
 import { bodyWave, spineOffset } from './body-wave.js'
+import { rearAnkle,rearPitch } from './kick-plate.js'
 import { motion,ramp,mix,track,footRelease,backRelease,openTurnRelease } from './race.js'
 
 export const vec=(x=0,y=0,z=0)=>new Vector3(x,y,z)
@@ -197,8 +198,11 @@ function arm(m,side,shoulder,toWorld,local,size){
     const line=reach.clone()
     if(lineUp){
       // Guide the upper arms past the ears and converge at the wrists.
-      const dz=i===0?(.154-Math.abs(shoulder.z))/.322:-.45
-      line.set(Math.sqrt(1-dz*dz),side*.036,dz).normalize()
+      // During entry both hands meet the surface together, then stack.
+      // In the supine frame positive local Y points down into the pool.
+      const dz=i===0?(.154-Math.abs(shoulder.z))/.322:-.45+.055*m.alignment
+      line.set(Math.sqrt(1-dz*dz),side*.036*(1-m.alignment),dz).normalize()
+      if(m.armBend)line.applyAxisAngle(Z,m.armBend)
     }else if(i===3)line.set(1,-.01,-.36)
     const blend=remaining<.55?1:m.swim
     const v=line.clone().lerp(stroke,blend)
@@ -326,7 +330,9 @@ function arm(m,side,shoulder,toWorld,local,size){
     const extension=push*(1-m.swim)*(1-ramp(-m.until,-1.15,-.71))
     const phase=m.pullout
     const hold=phase===undefined?1:1-ramp(phase,0,.2)+ramp(phase,1.29,1.53)
-    dir(hand,vec(1,0,-side*.12),extension*hold)
+    const fingers=vec(1,0,-side*.12*(1-m.alignment))
+    if(m.armBend)fingers.applyAxisAngle(Z,m.armBend)
+    dir(hand,fingers,extension*hold)
   }
   hand.normalize()
   const block=(m.exchange||m.backStart?0:m.set)*(m.blockStart?1-ramp(m.launch,-.04,.04):1-ramp(m.launch,.015,.29))
@@ -341,7 +347,7 @@ function arm(m,side,shoulder,toWorld,local,size){
     dir(hand,grip,1-ramp(m.launch,.19,.4))
   }
   if(block>0){
-    const target=local(vec(.012,.825,side*.245))
+    const target=local(m.blockStart?vec(.024,.813,side*.236):vec(.012,.825,side*.245))
     const [e,w]=bend(shoulder,target,vec(-.9,.35,side),.322,.282)
     elbow.lerp(e,block);wrist.lerp(w,block)
     hand.lerp(vec(0,-1).applyQuaternion(toWorld.clone().invert()),block).normalize()
@@ -379,7 +385,10 @@ function arm(m,side,shoulder,toWorld,local,size){
   }
   // Twist the hand during backstroke recovery. The little-finger edge
   // leads the entry, and the thumb exits beside the thigh.
-  const twist=m.stroke==='backstroke'?-side*surface*pi*.48*Math.cos(2*pi*u):0
+  // Roll around the middle finger as the hands part. Return to the
+  // normal palm before the catch without moving the wrist or fingertips.
+  const opening=m.stroke==='breaststroke'?ramp(u,0,.065)*(1-ramp(u,.145,.235)):0
+  const twist=-side*surface*pi*(m.stroke==='backstroke'?.48*Math.cos(2*pi*u):.34*opening)
   return {shoulder,elbow,wrist,hand,twist,tip:wrist.clone().addScaledVector(hand,.19)}
 }
 
@@ -419,12 +428,14 @@ function breastLeg(knee,ankle,foot,m,hip,side){
 function pelvicPitch(m){
   // The chest starts levelling under water before the feet follow
   // the hands through the surface.
-  const entry=m.blockStart?ramp(m.launch,.91,1.16)*(1-ramp(m.launch,1.16,1.51)):0
-  return m.pitch*ramp(m.launch,0,.4)+.14*m.curl+.49*m.arch-.4*entry
+  const entry=m.blockStart?.52*ramp(m.launch,.91,1.16)*(1-ramp(m.launch,1.16,1.51)):
+    m.backStart&&!m.legacy?.36*ramp(m.launch,.83,1.14)*(1-ramp(m.launch,1.14,1.48)):0
+  return m.pitch*ramp(m.launch,0,.4)+.14*m.curl+.49*m.arch-entry
+    +m.armBend*1.35*m.arch
     -.65*m.insweep*m.settings.lift/100-.82*m.flyLift
 }
 
-function leg(m,side,hip,wave){
+function leg(m,side,hip,wave,size){
   const fly=m.stroke==='butterfly',breast=m.stroke==='breaststroke'
   const s=m.settings
   const kicks=fly&&m.legacy?1.32*mix(s.kickOne,s.kickTwo,.5-.5*Math.cos(2*pi*m.clock)):0
@@ -463,8 +474,18 @@ function leg(m,side,hip,wave){
     // even while the pelvis is rotating through the push.
     const pitch=pelvicPitch(m)
     // Let the toes clear the front lip before pointing the foot in flight.
-    const lift=side>0?.11*ramp(m.launch,footRelease,.204)*(1-ramp(m.launch,.204,.33)):0
-    const target=vec(mix(-.127,-.58,raised)-m.distance,.809+raised*.135+lift-m.y,side*.125)
+    const wedge=m.blockStart&&side<0?rearAnkle(size):null
+    const lift=side>0?.11*ramp(m.launch,footRelease,.204)*(1-ramp(m.launch,.204,.33)):
+      wedge?.038*ramp(m.launch,.016,.052)*(1-ramp(m.launch,.052,.15)):0
+    const step=wedge?.13*Math.sin(pi*raised):0
+    // The front heel rests low in the set position. Roll onto the
+    // toes as the elbows flex, keeping the toe on the same spot.
+    const rock=m.blockStart&&side>0?m.set*(1-ramp(m.launch,-.15,-.082)):0
+    const sole=wedge?mix(-.36,rearPitch,raised):-.36+.14*rock
+    const dx=rock?.18*(Math.cos(-.36)-Math.cos(sole)):0
+    const dy=rock?.18*(Math.sin(-.36)-Math.sin(sole)):0
+    const target=vec(mix(-.127+dx,wedge?.x??-.58,raised)-m.distance,
+      mix(.809+dy,wedge?.y??.944,raised)+lift+step-m.y,side*.125)
       .applyAxisAngle(Z,-pitch)
     const angle=Math.atan2(-target.y,-target.x)*plant
     let distance=Math.hypot(target.x,target.y)
@@ -479,7 +500,7 @@ function leg(m,side,hip,wave){
     release.z=target.z*plant+hip.z*(1-plant)
     const [k,f]=bend(hip,release,vec(Math.sin(angle),-Math.cos(angle),side*.1),.456,.44)
     knee.copy(k);ankle.copy(f)
-    foot.copy(polar(1,mix(-.36-pitch,-pi+calf+.09,1-plant)))
+    foot.copy(polar(1,mix(sole-pitch,-pi+calf+.09,1-plant)))
   }
   // The soles of the feet stay on the timing pad until leg extension.
   const contact=ramp(m.flip,-.27,-.015)*(1-ramp(m.flip,.147,.286))
@@ -534,7 +555,8 @@ export function skeleton(p,t){
   const inv=trunk.clone().invert()
   const local=v=>v.sub(vec(m.x,m.y,0)).applyQuaternion(inv)
   const sight=m.blockStart?ramp(m.launch,-.123,.091)*(1-ramp(m.launch,.12,.325)):0
-  const flex=-.19*m.arch+(m.exchange?-.15-.14*m.set:m.backStart?-.27:.36*m.set)*(1-ramp(m.launch,.04,.48))-sight+.59*ramp(m.flip,-.96,-.48)*(1-ramp(m.flip,-.44,-.06))
+  const chin=m.blockStart?mix(.23,.36,ramp(m.launch,-.15,.04)):.36
+  const flex=-.19*m.arch+(m.exchange?-.15-.14*m.set:m.backStart?-.27:chin*m.set)*(1-ramp(m.launch,.04,.48))-sight+.59*ramp(m.flip,-.96,-.48)*(1-ramp(m.flip,-.44,-.06))
   const crawl=!m.legacy && m.stroke==='freestyle'
   const breathe=crawl?0:m.breath
   const glance=(1-m.set)*Math.sin(t*1.35+p.lane)
@@ -558,16 +580,23 @@ export function skeleton(p,t){
   }
   head.y+=spineOffset(wave,.631)
   if(!m.backStart && !m.index)head.x+=.043*(1-m.set)
-  const shoulderY=.002+spineOffset(wave,.514)
+  const shoulderY=.002*(1-m.alignment)+spineOffset(wave,.514)
   const limbs=[1,-1].map(side=>{
     const shoulder=vec(.514,shoulderY,side*p.shoulder)
-    return {side,arm:arm(m,side,shoulder,trunk,local,p.size),leg:leg(m,side,vec(0,0,side*.092),wave)}
+    return {side,arm:arm(m,side,shoulder,trunk,local,p.size),leg:leg(m,side,vec(0,0,side*.092),wave,p.size)}
   })
   // Scale around the contact plane, not the hip. The block, soles and
   // reaching hand then stay planted even on XS and XL swimmers.
   const scale=p.size
-  center.x+=(scale-1)*m.dir*(m.distance*(1-ramp(m.distance,1.4,4))-m.gap*(1-ramp(m.gap,1.4,4)))
-  center.y+=(scale-1)*(m.y-(m.backStart?0:.74))*(1-ramp(m.launch,m.backStart?backRelease:.16,.78))
+  let origin=m.distance*(1-ramp(m.distance,1.4,4))
+  if((m.blockStart||m.backStart)&&!m.legacy&&m.launch<1.9){
+    // Transfer the scaling pivot from the starting edge to the entry
+    // point, so tall swimmers do not leave their feet behind.
+    const flight=ramp(m.launch,m.backStart?backRelease:.16,.54)
+    origin=mix(origin,m.distance-(m.backStart?2.85:3.47),flight*(1-ramp(m.launch,1.22,1.9)))
+    center.y+=(scale-1)*(m.y-(m.backStart?0:.74*(1-flight)))*(1-ramp(m.launch,.85,1.24))
+  }else center.y+=(scale-1)*(m.y-(m.backStart?0:.74))*(1-ramp(m.launch,m.backStart?backRelease:.16,.78))
+  center.x+=(scale-1)*m.dir*(origin-m.gap*(1-ramp(m.gap,1.4,4)))
   return {m,center,trunk,lower,head,headRotation,limbs,scale,wave}
 }
 
@@ -575,9 +604,9 @@ export function skeleton(p,t){
 // size and the coach's entry angle. Replays can seek directly to either.
 export function blockContacts(p){
   const wall=p.strokes[0]==='backstroke'
-  if(p.exchange||p.legacyMotion||(wall&&!p.drill))return null
+  if(p.exchange||p.legacyMotion)return null
   function crossing(feet){
-    let low=p.reaction+(wall?.15:.35),high=p.reaction+1.5
+    let low=p.reaction+(wall?(feet?.42:.15):.35),high=p.reaction+1.5
     let x
     for(let i=0;i<12;i++){
       const time=(low+high)*.5
@@ -588,10 +617,7 @@ export function blockContacts(p){
       if(point.y>0)low=time
       else {high=time;x=point.x}
     }
-    return {time:high,x}
+    return {time:high,since:high-p.reaction,x}
   }
-  const hands=crossing(false)
-  // In the backstroke drill the feet stay in the water. Use a short
-  // splash at the hands instead of searching for a second foot entry.
-  return {hands,feet:wall?{...hands,time:hands.time+.23}:crossing(true)}
+  return {hands:crossing(false),feet:crossing(true)}
 }

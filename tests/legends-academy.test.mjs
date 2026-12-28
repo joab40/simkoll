@@ -74,7 +74,7 @@ test('Timing, entry and strength all affect the start. Good technique beats raw 
     const trained=takeoff(startSkills({[key]:300}),200,1000)
     assert.ok(trained.speed>fast.speed && trained.flight>fast.flight)
   }
-  assert.equal(fast.angle,28)
+  assert.equal(fast.angle,36.5)
   assert.equal(fast.clean,true)
   assert.equal(takeoff(base,200,1200).clean,false)
   assert.equal(takeoff(startSkills({launch:400}),200,1200).clean,true)
@@ -116,6 +116,18 @@ function game(state={},energy=50){
   const end=(roundId,moves,now=20000)=>send({action:'round-end',roundId,moves,score:1,energy:500,bonus:600,gainz:{rope:8000}},now)
   return {begin,end,read:()=>send({action:'center'}).center}
 }
+
+test('the 2D start keeps the server angle and zone from round start across a studio publication',()=>{
+  const week={swim:{earned:50},strength:{earned:0},dryland:{earned:0}}
+  const config={week,points:1000,technique:{freestyle:{blockEntry:39.5,blockWindow:1}}}
+  const start=trainingAction({...config,state:{},revision:0},{action:'round-start',mode:'launch',tier:0,revision:0,limit:0},0,'start')
+  assert.deepEqual(start.center.startEntry,{target:39.5,zone:1})
+  const {result}=trainingAction({...config,state:start.next,revision:1,technique:undefined},
+    {action:'round-end',roundId:'start',revision:1,moves:[230,1150],entry:{target:12,zone:10}},12000)
+  assert.equal(result.run.launch.angle,41)
+  assert.equal(result.run.launch.clean,false)
+  assert.equal(result.run.replay.angle,41)
+})
 
 test('An earlier 15 m ghost stays in its own history when starting the new clock',()=>{
   const best={value:641,replay:{entry:.65}}

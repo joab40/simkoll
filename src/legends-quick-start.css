@@ -50,6 +50,9 @@
 .qs-stats b {display:block;font-size:clamp(17px,4cqw,22px);line-height:1.2;color:white}
 .qs-stats [data-hit=true],.qs-console [role=status] b {color:#74fddb}
 .qs-stats [data-hit=false] {color:#ffcf56}
+.qs-entry-detail {display:flex;flex-wrap:wrap;justify-content:space-evenly;gap:4px 12px;color:#bed6ed;font-size:clamp(12px,2.4cqw,14px);padding:0 0 10px}
+.qs-entry-detail b {white-space:nowrap;color:white}
+.qs-entry-detail span:nth-child(2):not(:last-child) b {color:#ffdf79}
 .qs-meter {align-content:center;gap:8px;padding:0 4px}
 .qs-meter>div:first-child {display:flex;align-items:center;justify-content:space-between;font-size:13px;color:#c3dfef;font-weight:650}
 .qs-meter strong {font-size:19px;color:white}

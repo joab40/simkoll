@@ -150,7 +150,8 @@ test('only assigned coaches draft, publication requires a lead, conflicts preser
   const old=rows[0].payload
   old.breaststroke.pause=120
   for(const settings of Object.values(old)){
-    for(const key of ['cadence','kickDelay','hipRoll','flyEvery','abdomenWave'])delete settings[key]
+    settings.dive=2
+    for(const key of ['cadence','kickDelay','hipRoll','flyEvery','abdomenWave','blockEntry','blockWindow','backEntry','backArm','backWindow'])delete settings[key]
   }
   const vintage=structuredClone(old)
   const {draft:restored,live,history}=await call('coach',{kind:'technique',action:'studio-open'})
@@ -158,6 +159,10 @@ test('only assigned coaches draft, publication requires a lead, conflicts preser
   assert.equal(restored.breaststroke.pause,120)
   assert.equal(restored.butterfly.flyEvery,2)
   assert.equal(restored.backstroke.hipRoll,100)
+  assert.equal(restored.backstroke.backEntry,32.5)
+  assert.equal(restored.backstroke.backArm,50)
+  assert.equal(restored.freestyle.blockEntry,36.5)
+  assert.ok(!('dive' in restored.freestyle))
   assert.deepEqual(restored,history[0].payload)
   assert.deepEqual(restored,live)
   assert.deepEqual(old,vintage)
@@ -168,9 +173,14 @@ test('only assigned coaches draft, publication requires a lead, conflicts preser
   assert.deepEqual((await call('head_coach',{...tour,revision:1})).live,defaultTour)
   await assert.rejects(call('coach',{...action,kind:'technique',revision:1,value:old}),{status:400})
   restored.butterfly.flyEvery=3
+  restored.backstroke.backEntry=35
+  restored.freestyle.blockEntry=38.5
   const next=await call('coach',{...action,kind:'technique',revision:1,value:restored})
   assert.equal(next.draft.butterfly.flyEvery,3)
   assert.equal(next.live.butterfly.flyEvery,2)
+  assert.equal(next.draft.freestyle.blockEntry,38.5)
+  assert.equal(next.draft.backstroke.backEntry,35)
+  assert.equal(next.live.backstroke.backEntry,32.5)
   const gym={action:'studio-publish',kind:'gym',revision:0,value:{...defaultGym,bench:{step:1.25,gainz:125,window:85}}}
   await assert.rejects(call('coach',gym),{status:403})
   await assert.rejects(call('head_coach',{...gym,value:{...gym.value,squat:{step:0,gainz:2,window:0}}}),{status:400})

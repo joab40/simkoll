@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { angleScale, quickStart, startTip } from './legends-quick-start.js'
+import { degrees,entryRange } from '../shared/legends-entry.js'
+import { EntryGuide } from './legends-entry-guide.jsx'
 import { relayTime } from './legends-relay.js'
 import { usePublished } from './legends-studio-context.js'
 import './legends-quick-start.css'
@@ -30,7 +32,7 @@ function feedback(stage,result,back,target){
     case 'pause':return 'Pausat. Ingen energi drogs.'
     case 'wait':return 'På era platser. Tryck så fort du ser NU.'
     case 'signal':return back?'Skjut ifrån väggen!':'Lämna pallen!'
-    case 'drive':case 'aim':return 'Tryck igen i den gröna zonen. Sikta på '+target+'°.'
+    case 'drive':case 'aim':return 'Tryck igen i grönt. Sikta på '+degrees(target)+(back?' med bålen.':' från höft till fingertoppar.')
     case 'entry':return 'Följ händerna ner till vattenytan.'
     case 'done':return startTip(result,back)
     case 'replay':return back?'Följ höften och se hur händerna bryter ytan.':'Se hur bakre foten släpper först och händerna möts framför huvudet.'
@@ -40,18 +42,19 @@ function feedback(stage,result,back,target){
 
 export default function QuickStart({model,name,stroke,calm,bonus,skill,prepare,busy,record,finish,abort,fallback}){
   const back=stroke==='backstroke'
-  const {min,max,target,zone}=angleScale(back)
   const [stage,setStage]=useState('loading')
   const [result,setResult]=useState(null)
   const [sound,setSound]=useState(false)
   const soundOn=useRef(false),audio=useRef(null)
   const canvas=useRef(null),guide=useRef(null),scene=useRef(null)
-  const meter=useRef(null),degrees=useRef(null),control=useRef(null)
+  const meter=useRef(null),readout=useRef(null),control=useRef(null)
   const frame=useRef(0),preparing=useRef(false)
   const technique=usePublished('technique')?.value?.[stroke]
   // The parent keys this view by stroke and pace. A new gain or an
   // energy refresh must not replace the canvas during a start or replay.
   const setup=useRef({model,stroke,technique})
+  const scale=angleScale(back,setup.current.technique)
+  const {min,max,target,zone}=scale
   const handlers=useRef(null)
   handlers.current={finish,abort,fallback}
   useEffect(()=>{
@@ -116,17 +119,18 @@ export default function QuickStart({model,name,stroke,calm,bonus,skill,prepare,b
     if(!scene.current){handlers.current.abort();return}
     let last=0
     const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    const game=quickStart({back,calm,skill,
+    const game=quickStart({back,calm,skill,technique:setup.current.technique,
       change(next,score){
         if(next==='signal'&&soundOn.current)beep(audio.current)
         if(stopped.includes(next))handlers.current.abort()
-        setResult(score??null)
+        if(next==='entry')setResult({...score,spread:scene.current.spread()})
+        else if(!score)setResult(null)
         setStage(next)
       },
       draw(time,progress,angle,freeze,replay){
         if(progress!=null){
           meter.current.style.setProperty('--pos',progress*100+'%')
-          degrees.current.textContent=angle+'°'
+          readout.current.textContent=degrees(angle)
         }
         if(reduced&&!replay&&!freeze&&time!==-.3&&time!==0)return
         const now=performance.now()
@@ -167,29 +171,32 @@ export default function QuickStart({model,name,stroke,calm,bonus,skill,prepare,b
       {stage==='loading'&&<div className="qs-load">Gör i ordning bana 4…</div>}
       {['wait','signal','false','miss','pause'].includes(stage)&&
         <b className="qs-signal">{stage==='wait'?'Vänta':stage==='signal'?'NU!':stage==='false'?'Tjuvstart':stage==='miss'?'För sent':'Paus'}</b>}
-      <div className="qs-angle" hidden={!done} ref={guide} data-clean={hit}
-        style={{'--angle':(result?.angle??0)+'deg','--goal':target+'deg'}} aria-hidden="true">
-        <i/><i/><i/><b>{result?.angle}°</b>
-      </div>
+      <EntryGuide guide={guide} hidden={!done} clean={hit} angle={result?.angle??target} target={target} arm={result?.arm}/>
       <div className="qs-caption">
         <span>{replaying?'Slowmotion':done?'Ingång':back?'Ryggstart':'Pallstart'}</span>
         {!done&&bonus>0&&<b>★ −{relayTime(bonus)}</b>}
       </div>
     </div>
     <div className="qs-console">
+      {/* Each half-degree reading spans a quarter degree on either side. */}
       <div className="qs-meter" ref={meter} hidden={!aiming} aria-hidden="true"
-        style={{'--target':100*(target-min)/(max-min)+'%','--zone':zone*100/(max-min)+'%'}}>
-        <div><span>Flack</span><strong ref={degrees}/><span>Brant</span></div>
+        style={{'--target':100*(target-min)/(max-min)+'%','--zone':(zone+.25)*100/(max-min)+'%'}}>
+        <div><span>Flack</span><strong ref={readout}/><span>Brant</span></div>
         <div><i/><b/></div>
       </div>
       {!aiming&&(result?<div className="qs-stats">
-        <span>Trycktid<b>{result.tap} ms</b></span>
+        <span>Reaktion<b>{result.tap} ms</b></span>
         <span>{back?'Väggtid':'Palltid'}<b>{decimal(result.block/100)} s</b></span>
-        <span>Mål {target}°<b data-hit={hit}>{result.angle}° {hit?'✓':''}</b></span>
+        <span>{back?'Bål':'Ingång'}<b data-hit={hit}>{degrees(result.angle)} {hit?'✓':''}</b></span>
       </div>:<div className="qs-steps">
         <span data-active={stage!=='drive'}><i>1</i>Reaktion</span>
-        <span data-active={stage==='drive'}><i>2</i>Vinkel · {target}°</span>
+        <span data-active={stage==='drive'}><i>2</i>{back?'Bål':'Ingång'} · {entryRange(scale)}</span>
       </div>)}
+      {done&&<div className="qs-entry-detail">
+        <span>Grön zon <b>{entryRange(scale)}</b></span>
+        {back&&<span>Underarm <b>{degrees(result.arm)}</b></span>}
+        <span>Hand till fot <b>{result.spread} cm</b></span>
+      </div>}
       <div role="status">{done&&record&&<b>Träningsbästa! </b>}{tip}</div>
     </div>
     <button className="sl-race-button" type="button" disabled={stage==='loading'}
@@ -201,10 +208,13 @@ export default function QuickStart({model,name,stroke,calm,bonus,skill,prepare,b
     </button>
     <details className="qs-help">
       <summary>Så läser du starten</summary>
-      <p><b>Trycktid</b> är tiden från NU till ditt tryck. I {back?'väggtiden':'palltiden'} ingår också avatarens
+      <p><b>Reaktion</b> är tiden från NU till ditt tryck. I {back?'väggtiden':'palltiden'} ingår också avatarens
         frånskjut, fram tills fötterna lämnar {back?'väggen':'pallen'}.</p>
-      <p><b>Vinkeln</b> mäts från vattenytan när händerna går i. Den streckade linjen visar spelets mål på {target}°.
-        {' '}{back?'Titta på hur höften kommer upp och armarna sträcks bakom huvudet.':'Följ bakre foten, de höga armbågarna och hur händerna möts framför huvudet.'}</p>
+      <p><b>Vinkeln</b> mäts mot vattenytan när fingertopparna går i.
+        {' '}{back?'Följ bålen från höft till axlar. Gult visar underarmen.':'Följ linjen från höften till fingertopparna.'}
+        {' '}Den streckade linjen visar spelets mål på {degrees(target)}.</p>
+      <p><b>Hand till fot</b> visar hur långt det är mellan händernas och fötternas ingång längs ytan.
+        Se i reprisen hur kroppen sträcks ut i streamline efter ingången.</p>
       <p>Din reaktion och vinkeln påverkar tiden på 25 m. Resten av längden simuleras direkt. Repriser kostar ingen energi.</p>
     </details>
   </div>

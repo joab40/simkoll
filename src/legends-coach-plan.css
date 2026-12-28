@@ -1,9 +1,7 @@
 .sc-game .sim-coach {border:1px solid #347fa6;border-radius:20px;overflow:hidden;background:linear-gradient(114deg,#103e61,#061e38 80%);color:white;min-width:0}
 .sim-coach summary {list-style:none;display:flex;align-items:center;gap:14px;padding:14px clamp(12px,2.4cqw,26px);cursor:pointer;background:linear-gradient(105deg,#087a903d,transparent 58%)}
 .sim-coach summary::-webkit-details-marker {display:none}
-.sc-game .sim-coach summary svg.sim-watch {width:46px;height:46px;stroke:var(--cyan);fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
-.sim-coach summary circle {fill:#062448;stroke:#48dff99e;stroke-width:1}
-.sim-coach summary .sim-star {fill:var(--gold);stroke:none}
+.sim-coach .sim-portrait {width:68px;height:68px;flex:none;border-radius:50%;border:2px solid #73f5ff;background:radial-gradient(circle at 45% 28%,#a7fafa,#1181a9 67%,#05365a);box-shadow:0 0 0 4px #5feaff1a,0 3px 12px #03142b91}
 .sim-coach summary span {display:grid;gap:2px;flex:1}
 .sc-game .sim-coach summary small {color:var(--cyan);font-size:12px;letter-spacing:.1em;text-transform:uppercase;font-weight:850}
 .sim-coach summary strong {font-size:clamp(17px,2.4cqw,24px);letter-spacing:-.03em}
@@ -52,7 +50,7 @@
   .sim-coach summary {gap:8px}
   .sim-coach summary b {display:none}
   .sim-options {gap:9px}
-  .sc-game .sim-coach summary svg.sim-watch {width:40px;height:40px}
+  .sim-coach .sim-portrait {width:54px;height:54px}
   .sc-game .sim-schedule .sc-primary {font-size:16px;padding:10px 6px}
   .sim-tip>strong {font-size:14px}
   .sc-game .sim-buttons button:not(.sl-race-button) {font-size:12px;padding:3px}

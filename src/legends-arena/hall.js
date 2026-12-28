@@ -1,6 +1,7 @@
 import * as T from 'three'
 import standUrl from './grandstand.jpg'
 import { randomSequence } from './procedural.js'
+import { plate } from './kick-plate.js'
 
 const pi=Math.PI
 function canvas(w,h,paint){
@@ -134,7 +135,7 @@ export function buildHall(scene,onChange,{pool,lanes,venue},mobile=false){
       box(steel,x+s*.42,.4,z,.44,.55,.49)
       box(white,x+s*.38,.635,z,.76,.15,.65)
       box(blue,x+s*.38,.719,z,.76,.042,.65)
-      box(blue,x+s*.65,.806,z,.22,.038,.52,[0,0,s*.61])
+      box(blue,x+s*plate.offset,plate.height,z,plate.length,plate.thickness,plate.width,[0,0,s*plate.slope])
       box(white,x+s*.025,.652,z,.05,.11,.63)
       panel(boardNumbers[lane-1],x+s*.42,.399,z+.253,.39,.39)
       panel(boardNumbers[lane-1],x+s*.19,.398,z,.37,.37,-s*pi/2)

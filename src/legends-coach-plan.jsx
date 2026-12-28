@@ -1,4 +1,5 @@
 import React,{useState} from 'react'
+import coachPortrait from './legends-graphics/coach.webp'
 import { coachPlan,focuses } from '../shared/legends-coach-plan.js'
 import { coachAdvice } from '../shared/legends-forecast.js'
 import { defaultEnergyRules } from '../shared/legends-energy.js'
@@ -112,10 +113,7 @@ export default function CoachPlan({center,send,busy,stroke:chosen,player,progres
   }
   return <details className="sim-coach" onToggle={e=>expand(e.currentTarget.open)}>
     <summary>
-      <svg className="sim-watch" viewBox="0 0 40 40" aria-hidden="true">
-        <circle cx="20" cy="20" r="19"/><path d="M22 8h-6m3 0v4m9 2 2-2M19 12a10 10 0 1 0 10 10M19 17v6l4 2"/>
-        <path className="sim-star" d="m29 7 2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/>
-      </svg>
+      <img className="sim-portrait" src={coachPortrait} alt="" width="68" height="68" decoding="async"/>
       <span><small>Swim Legends</small><strong>{done?'Passet är klart':'Min tränare'}</strong></span>
       <b>{done?'+'+plan.gainz+' Gainz':<span className="sim-open">{!goal?'Välj mål':center.energy?'Se mitt pass':'Se dagens tips'}</span>}</b>
     </summary>

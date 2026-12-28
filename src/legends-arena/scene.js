@@ -22,7 +22,8 @@ function direct(cam,poses,t,mode,race){
   const across=Math.abs(swimmers[0].z-swimmers.at(-1).z)
   const mobile=Math.max(1,1.72/cam.aspect)
   const {dir,x,z}=m
-  const followBlock=m.blockStart&&(focus||swimmers.length===1)
+  const starting=m.blockStart||m.backStart
+  const followStart=starting&&(focus||swimmers.length===1)
   const side=z>lanes*1.25-3.85?-1:1
   const target=new T.Vector3()
   let tags=false
@@ -103,23 +104,31 @@ function direct(cam,poses,t,mode,race){
     }
   }else if(race.relay&&mode==='tv'&&t>=race.winner.finish+1.15&&swimmers.length>1){
     field()
-  }else if(mode!=='under'&&(followBlock?m.since<.16:t<.78)){
+  }else if(mode!=='under'&&(followStart?m.since<.16:t<.78)){
     const pull=ramp(t,-1.7,-.12)
     const zoom=focus||swimmers.length===1?3.12:Math.max(4.65,(across+2.35)/(.635*cam.aspect))
-    const y=back?.05:1.55-.32*pull
+    const y=back?.05+.3*ramp(m.since,-.16,.16):1.55-.32*pull
     const center=focus?z:middle
     const tilt=focus||swimmers.length===1?.59:Math.min(.42,1.05/zoom)
     // Keep the release and the arm swing in the same shot, even
     // for a swimmer with a slower reaction to the starting signal.
-    const drive=followBlock?ramp(m.since,-.22,.19):0
-    frame(focus?36:39,zoom+pull*.5+.7*drive,back?.82:2.06-pull*.38+Math.max(0,zoom-5)*.24-.43*drive,
-      center+side*zoom*(tilt-.25*drive),back?.42:-.3+1.6*drive,y+.21*drive,center)
+    if(followStart&&!back){
+      // Move to the side as the swimmer takes the mark so the rear
+      // foot, both straight arms and the front edge remain visible.
+      const drive=ramp(m.since,-.22,.19)
+      frame(36,mix(zoom,1.12+1.36*drive,pull),2.06-.4*pull,
+        z+side*mix(zoom*tilt,2.5+1.24*drive,pull),-.3+.12*pull+1.41*drive,y+.245*drive,z)
+    }else{
+      frame(focus?36:39,zoom+pull*.5,back?.82:2.06-pull*.38+Math.max(0,zoom-5)*.24,
+        center+side*zoom*tilt,back?.42:-.3,y,center)
+    }
     tags=!focus&&swimmers.length>1
   }else if(mode==='under'&&m.launch<.8&&!m.backStart){
     const pad=dir>0?0:pool
     frame(43,pad+dir*2.51,-.66,z+side*1.89,pad+dir*1.66,-.02,z)
-  }else if(t<1.68&&!back&&mode!=='under'){
-    if(focus||across<=3)frame(38,x+.8,1.25,z+side*4.2,x+.07,.72,z)
+  }else if(starting&&mode!=='under'&&m.since<(back?.72:.98)){
+    // Keep the arc and the hands entering in view before diving underwater.
+    if(focus||across<=3)frame(38,x+.8,back?1.06:1.25,z+side*4.2,x+.07,back?.45:.72,z)
     else field()
   }else if(m.done>-.94&&mode!=='under'){
     const rise=ramp(m.done,0,1.17)

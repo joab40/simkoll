@@ -5,6 +5,7 @@ import { planningMonday,planningAddDays } from './weekly-planning.js'
 import { recordDrill, separateStartClocks } from './legends-practice.js'
 import { stations, stationFor, tiers, product, priced, availability, settleShop } from './legends-shop.js'
 import { isDrill, drills, academyResult, validDrill } from './legends-academy.js'
+import { angleScale } from './legends-entry.js'
 import { favoriteStrokes,shopCapPrints } from './legends-player.js'
 import { simulateTraining } from './legends-coach-plan.js'
 import { gymDay,strengthClass,strengthProgress,strengthen,gymTotal,pullupEndurance,pushupEndurance } from './legends-strength.js'
@@ -161,13 +162,14 @@ function practiceRelay(state,view,body,now,newId,day,tour,ledger,prices){
 
 // Same transitions for the local coach demo and the server. No balances, rewards,
 // identity, points or unlocked items are read from the browser request.
-export function trainingAction({state,week,points,revision,shop,special,gym=defaultGym,levels,raceClass,favoriteStroke,tour,ledger,raceDay},body,now=Date.now(),newId) {
+export function trainingAction({state,week,points,revision,shop,special,gym=defaultGym,levels,raceClass,favoriteStroke,tour,ledger,raceDay,technique},body,now=Date.now(),newId) {
   const day=gymDay(now),monday=planningMonday(day)
   const prices=specialRules(special)
   function project(snapshot,rev,favorite=favoriteStroke){
     const center=trainingView(snapshot,week,points,rev,shop)
     const used=snapshot.favoriteChanges?.week===monday?snapshot.favoriteChanges.count:0
     return {...center,gymDay:day,gymProfile:strengthClass(raceClass),gym,specialPrices:prices,
+      ...(snapshot.round?.entry&&{startEntry:snapshot.round.entry}),
       ...(snapshot.round?.mode==='pullup'&&snapshot.round.gym?.endurance&&{pullupEndurance:snapshot.round.gym.endurance}),
       pushupEndurance:pushupEndurance(center,gym,levels),
       ...(snapshot.round?.gym?.capacity&&{liftCapacity:snapshot.round.gym.capacity}),
@@ -246,6 +248,10 @@ export function trainingAction({state,week,points,revision,shop,special,gym=defa
     check(!extra || (view.owned.includes(extra) && product(extra)?.mode===mode),'Kontrollera ditt tillbehör.')
     roundId=newId
     next.round={id:roundId,mode,tier,extra,start:now,energy:Math.min(limit,view.energy)}
+    if(mode==='launch'||mode==='fifteen'){
+      const {target,zone}=angleScale(false,technique?.freestyle)
+      next.round.entry={target,zone}
+    }
     if(body.exchange!==undefined){
       const {stroke,calm,guide}=body.exchange||{}
       check(mode==='launch'&&strokes.includes(stroke)&&typeof calm==='boolean'&&typeof guide==='boolean'&&
@@ -312,7 +318,7 @@ export function trainingAction({state,week,points,revision,shop,special,gym=defa
     }else if(isDrill(mode)){
       check(validDrill(mode,ms,now-round.start,round.id),'Kontrollera tiderna och starta om övningen.')
       rules={count:drills[mode].count,bonus:tiers[tier].bonus}
-      const run=academyResult(mode,view.gainz,ms)
+      const run=academyResult(mode,view.gainz,ms,round.entry)
       next.practice=recordDrill(state,mode,run,now)
       const best=view.bests[mode]
       const record=!best || (mode==='fifteen'?run.value<best.value:run.value>best.value)

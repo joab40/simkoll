@@ -1,8 +1,9 @@
 import { fatigueAt } from '../../shared/legends-pacing.js'
+import { angleScale,forearmAngle } from '../../shared/legends-entry.js'
 import { characterTraits } from '../legends-graphics/identity.js'
 import { breastClock, breastKickTime, breakoutTime, crawlBreath, pulloutTime, standardTechnique, strokeClock, strokeProfile, surfaceBreath, surfaceTempo } from './technique.js'
 import { swimRace, eventLabel, eventCode, lengthsFor } from '../../shared/legends-km-engine.js'
-import { presets, initial, options, strokeName } from '../../shared/legends-player.js'
+import { clubCap, presets, initial, options, strokeName } from '../../shared/legends-player.js'
 
 export const intro=-4.4
 export const footRelease=.118
@@ -12,18 +13,26 @@ export const blockLoad=-.15
 const surfaceApproach=[
   [1.46,4.7,-.83,-.06],[1.9,5.72,-.72,.17],[2.5,7.02,-.35,.17],[2.8,7.62,-.17,.095],
 ]
-const trackStart=[
-  [blockLoad,-.408,1.42,-.72],[-.095,-.37,1.385,-.64],[-.038,-.244,1.39,-.47],
-  [.02,-.018,1.42,-.26],[.071,.211,1.465,-.09],[footRelease,.435,1.5,-.012],
+const flight=[
+  [footRelease,.435,1.5,-.012],
   [.18,.723,1.518,-.016],[.30,1.226,1.46,-.13],[.52,2.01,1.114,-.496],
   [.68,2.55,.66,-.79],[.78,2.87,.33,-.779],[1.02,3.55,-.33,-.615],
   [1.17,3.947,-.61,-.325],...surfaceApproach,
+]
+// High hips and shoulders over the edge give the arms room to extend
+// to the lip. Flex the elbows only as the weight shifts forward.
+const ready=[-.438,1.608,-.39]
+const trackStart=[
+  [blockLoad,...ready],[-.095,-.385,1.57,-.411],[-.038,-.244,1.51,-.381],
+  [.02,-.018,1.475,-.235],[.071,.211,1.473,-.09],...flight,
 ]
 // The drill starts with the relay arm swing. Transfer the load onto the
 // front leg so it reaches extension at the timed release, as in a dive.
 const exchangeDrive=[
   [-4,-.23,1.66,1.29],[-1.42,-.21,1.664,1.24],[-.82,-.26,1.61,.71],
-  [-.32,-.393,1.448,-.54],[-.202,-.438,1.37,-.727],...trackStart.slice(1),
+  [-.32,-.393,1.448,-.54],[-.202,-.438,1.37,-.727],
+  [-.095,-.37,1.385,-.64],[-.038,-.244,1.39,-.47],
+  [.02,-.018,1.42,-.26],[.071,.211,1.465,-.09],...flight,
 ]
 export const backRelease=.226
 export const openTurnRelease=.97
@@ -57,6 +66,10 @@ function swimmer(p,pool,count,strokes){
   return {...timeline(p,pool,count,strokes),strokeMeters,avatar,size,width,shoulder,tempo,start:0}
 }
 
+// Only change the 3D race kit. Club swimmers race in their own colours,
+// other lanes can keep their event caps. Never mutate the saved outfit.
+const raceKit=model=>model.swimClub||!model.cap?{...model,cap:clubCap}:model
+
 // A team has one continuous clock. Each swimmer has their own local clock
 // starting on the incoming touch, including (not adding) the takeover time.
 function relayLane(row,team,pool,count,strokes){
@@ -68,7 +81,7 @@ function relayLane(row,team,pool,count,strokes){
     // The shared KM playback supplies the visible athlete for each length.
     const {model,nickname,build,growth}=row.swimmers[first]
     const splits=times.slice(first,end)
-    const leg=swimmer({model,effort:row.efforts?.[i],name:nickname,build,growth,lane,times:splits,
+    const leg=swimmer({model:raceKit(model),effort:row.efforts?.[i],name:nickname,build,growth,lane,times:splits,
       total:splits.reduce((sum,t)=>sum+t,0),reactions:[reaction]},pool,count,strokes.slice(first,end))
     return {...leg,number:i+1,start:entry.marks[first-1]??0,exchange:i>0,fromFar:first%2===1}
   })
@@ -126,7 +139,7 @@ export function raceFromHeat({lanes,event,pool,laneCount,round,partial,technique
       return team
     }
     const {model,nickname,build,growth,exhausted}=row.swimmers[0]
-    return swimmer({model,exhausted,effort:row.efforts?.[0],name:nickname,build,growth,techniques:row.techniques??techniques,best:row.best,ghost:row.ghost,lane:row.lane,times:row.times,
+    return swimmer({model:raceKit(model),exhausted,effort:row.efforts?.[0],name:nickname,build,growth,techniques:row.techniques??techniques,best:row.best,ghost:row.ghost,lane:row.lane,times:row.times,
       total:row.total,reactions:row.reactions},pool,laneCount,strokes)
   }
   const swimmers=lanes.map(fromLane).sort((a,b)=>a.lane-b.lane)
@@ -332,9 +345,10 @@ export function motion(p,t){
   }else if(blockStart&&launch>=blockLoad&&launch<2.8){
     ;[distance,y,pitch]=track(launch,trackStart)
   }else if(launch<0){
-    distance=mix(-.27,-.408,set)
-    y=mix(1.69,1.42,set)-.055*Math.sin(set*Math.PI)+.006*Math.sin(5*t)*(1-set)
-    pitch=mix(1.55,-.72,set)-.08*Math.sin(set*Math.PI)
+    const [x0,y0,lean]=blockStart?ready:[-.408,1.42,-.72]
+    distance=mix(-.27,x0,set)
+    y=mix(1.69,y0,set)-.055*Math.sin(set*Math.PI)+.006*Math.sin(5*t)*(1-set)
+    pitch=mix(1.55,lean,set)-.08*Math.sin(set*Math.PI)
   }else if(launch<2.8){
     ;[distance,y,pitch]=track(launch,[
       [0,-.408,1.42,-.72],[.17,.08,1.49,-.26],[.31,.73,1.45,-.08],
@@ -380,19 +394,34 @@ export function motion(p,t){
   const rad=Math.PI/180
   // Raise the pelvis as the arms sweep overhead. Tilt the rib cage
   // toward entry while the trailing legs are still clearing the water.
-  const arch=backStart?ramp(launch,.11,.39)*(1-ramp(launch,.47,.77)):0
+  const arch=backStart?ramp(launch,.11,.39)*(1-ramp(launch,.49,.79)):0
   y+=.126*arch
   pitch-=.195*arch
   // Fade angle offsets out at the contact planes. Position along the
   // lane is determined exclusively by the original race clock.
-  if(!i&&p.drill){
-    // Keep the take-off intact. Only the short 3D practice clip steers
-    // the trunk to a chosen angle at entry, measured from the surface.
-    const steer=backStart?ramp(launch,.32,.45):ramp(launch,.43,.57)
-    if(backStart)y+=Math.max(0,p.drill.angle-13)*.022*steer*(1-ramp(launch,.45,.83))
-    pitch=mix(pitch,-rad*p.drill.angle,steer*(1-ramp(launch,.88,1.29)))
-  }else if(!i)pitch+=rad*settings.dive*ramp(launch,.48,.78)*(1-ramp(launch,.84,1.34))
-  else{
+  let alignment=0,armBend=0
+  if((blockStart||backStart)&&!p.legacyMotion&&launch<1.54){
+    // Both paths use the same pose. The player can steer the entry in
+    // practice, after the feet have left the block or wall.
+    const scale=angleScale(backStart,settings)
+    const angle=p.drill?.angle??scale.target
+    const steer=backStart?ramp(launch,.31,.47)*(1-ramp(launch,.66,1.06)):
+      ramp(launch,.36,.5)*(1-ramp(launch,.85,1.32))
+    pitch=mix(pitch,-angle*rad,steer)
+    // Stack the hands again before the first dolphin kick reaches the chest.
+    alignment=steer*(1-ramp(launch,.84,1.02))
+    if(backStart){
+      // Roll around the raised hips. Leave room for the arms to finish
+      // sweeping overhead before the fingertips pierce the surface.
+      const arm=forearmAngle(scale,angle)
+      armBend=(arm-angle)*rad*alignment
+      const reach=.514*Math.sin(angle*rad)+.76*Math.sin(arm*rad)
+      const rise=ramp(launch,backRelease,.46)*(1-ramp(launch,.46,.91))
+      y+=(reach-.29)*rise
+    }
+    // Let the heels follow the hands before levelling out under water.
+    if(blockStart)y+=.14*ramp(launch,.86,1.16)*(1-ramp(launch,1.21,1.54))
+  }else if(i){
     const release=openTurn?openTurnRelease:.364
     pitch+=rad*settings.push*ramp(since,release,release+.29)*(1-ramp(since,release+.34,release+.9))
     if(openTurn)roll+=(settings.pivot-100)*.009*Math.sin(Math.PI*ramp(since,.12,.87))
@@ -542,7 +571,7 @@ export function motion(p,t){
   }
   // Keep the deep tuck separate from foot contact and wall extension.
   const curl=legacy?0:ramp(somersault,-.79,-.49)*(1-ramp(somersault,-.35,-.14))*settings.tuck/100
-  return {fatigue,effort,settings,pivot,origin,singleKick,insweep,exchange:p.exchange,x:returning?p.pool-distance:distance,y,z:p.z,pitch,roll,set,fold,launch,flip,done,
+  return {fatigue,effort,settings,pivot,origin,singleKick,insweep,exchange:p.exchange,x:returning?p.pool-distance:distance,y,z:p.z,pitch,roll,set,fold,launch,flip,done,alignment,armBend,
     returning,swim,breath,flyLift,clock,steadyClock,kickClock,profile,charge,finishCycles,tempo,dolphin,pulse,
     lateral,crawlRoll,backRoll,rollingIn,arch,curl,pullout,legPull:drill?.legPull,legacy,mirror,dir,stroke,backStart,blockStart,wall,until,since,
     distance,gap,openTurn,touch,padReach:finish?.extension,index:i,previous:p.strokes[i-1]}

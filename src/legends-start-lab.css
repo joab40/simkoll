@@ -1,0 +1,18 @@
+.start-strokes {display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:14px 16px 0}
+.start-lab .bal-stack {display:flex;gap:18px}
+.start-lab label span {display:flex;align-items:center;justify-content:space-between;font-size:15px}
+.start-lab label b {color:var(--ice);font-size:20px}
+.start-lab input[type=range] {width:100%;height:28px}
+.start-range {display:grid;grid-template-columns:1fr 1.25fr;gap:12px;padding:14px;border:1px solid #2b5570;border-radius:12px;background:#061b32}
+.start-range small {color:var(--soft)}
+.start-range strong {display:block;font-size:clamp(16px,2.1cqw,21px)}
+.start-range div+div strong {color:#64f7c4}
+.start-viewport {position:relative;container-type:inline-size;overflow:hidden;border-radius:14px;background:#092e4c;width:100%;min-height:188px;aspect-ratio:2}
+.start-viewport canvas,.start-viewport span {position:absolute;inset:0;width:100%;height:100%}
+.start-viewport span {display:grid;place-items:center;text-align:center;padding:12px;box-sizing:border-box}
+@container balance (max-width:750px){
+  .start-strokes {grid-template-columns:1fr 1fr;padding:10px 8px 0}
+  .start-lab .bal-stack {gap:10px}
+  .start-lab .bal-panel:last-child {grid-row:1}
+  .start-lab .bal-head button {font-size:13px}
+}

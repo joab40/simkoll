@@ -1,4 +1,5 @@
 import { neutralStart, startTapEffect } from './legends-start.js'
+import { angleScale } from './legends-entry.js'
 
 // Game units, not a model for estimating a real swimmer's performance.
 // The client animates the same trajectory that the server scores from timings.
@@ -10,18 +11,19 @@ export const drills = {
 export const isDrill = mode => typeof mode==='string' && Object.hasOwn(drills,mode)
 export const airMs=1800, maxReaction=2500, maxHold=4800, diveMs=380, landingMs=850, releaseMs=680
 export const clamp = n => Math.max(0,Math.min(1,n))
-export const entryAngle = ms => 8+36*clamp(ms/airMs)
-export const targetAngle = 28
+const standardEntry=angleScale(false)
+export const aimMs=1000
+export const entryAngle = (ms,target=standardEntry.target) => target+(airMs*clamp(ms/airMs)-aimMs)/100
 export const waitMs = id => 1100 + [...id].reduce((n,ch)=>(n*31+ch.charCodeAt(0))%1250,0)
 
-export function startSkills(gainz) {
+export function startSkills(gainz,entry=standardEntry) {
   // Diminishing returns keep very experienced avatars within reach.
   const trained = key => (gainz[key]||0)/(300+(gainz[key]||0))
   const spring=.4*trained('rope')+.35*trained('jump')+.25*Math.max(trained('squat'),trained('deadlift'))
   const technique=trained('launch')
   const line=.55*trained('core')+.45*trained('glide')
   const transition=trained('fifteen')
-  return {spring,technique,line,transition,angleWindow:3+2*technique}
+  return {spring,technique,line,transition,target:entry.target,angleWindow:entry.zone+technique}
 }
 
 export const flightMs = 460
@@ -31,12 +33,14 @@ export function takeoff(skills,reaction,angleMs) {
   const {spring,technique,angleWindow}=skills
   // Keep the original raw input in ms for scoring and the tap history.
   const block=neutralStart(.6*technique+.25*spring+.15*skills.transition)+startTapEffect(reaction)
-  const angle=entryAngle(angleMs)
+  const angle=entryAngle(angleMs,skills.target)
   const timing=clamp(1-(reaction-160)/740)
   const power=.6*timing+.4*spring
   const flight=1.98+1.08*power
-  const offset=angle-targetAngle
-  const deviation=clamp(Math.abs(offset)/(14+angleWindow))
+  const offset=angle-skills.target
+  // The target moved, but the academy clock, centre and scoring curve
+  // still use the same timing input as previously recorded attempts.
+  const deviation=clamp(Math.abs(offset)/(7+angleWindow))
   const precision=1-deviation
   const speed=(3.1+1.15*power+.14*technique)*(1-.32*deviation**1.45)
   return {reaction,block,angle,flight,speed,power,precision,offset,clean:Math.abs(offset)<=angleWindow}
@@ -45,7 +49,7 @@ export function takeoff(skills,reaction,angleMs) {
 export function glidePlan(mode,skills,launch) {
   // In the isolated drill everyone pushes off at the same speed.
   const {speed,offset}=launch||{speed:3.72,offset:0}
-  const deep=Math.max(0,offset)/16
+  const deep=Math.max(0,offset)/8
   const drag=.137-.037*skills.line+.027*deep
   const pace=1.81
   // dv/dt = -drag * v². Switch to swimming as glide speed approaches pace.
@@ -55,8 +59,8 @@ export function glidePlan(mode,skills,launch) {
 }
 export const glideMeters = ({speed,drag},ms) => Math.log1p(speed*drag*ms/1000)/drag
 
-export function academyResult(mode,gainz,moves) {
-  const skills=startSkills(gainz)
+export function academyResult(mode,gainz,moves,profile) {
+  const skills=startSkills(gainz,profile)
   const launch=mode==='glide'?null:takeoff(skills,moves[0],moves[1])
   const plan=glidePlan(mode,skills,launch)
   const hold=mode==='launch'?plan.ideal:moves.at(-1)
