@@ -50,7 +50,7 @@ test('key recent functions and diary boundaries remain documented', () => {
   assert.match(byId('sleep-direction'), /inte sovtid, RPE/)
   assert.match(byId('sleep-direction'), /tre rapporterade.*7 timmar/)
   assert.match(byId('sleep-direction'), /minst fem/)
-  assert.match(byId('push'), /2,5 timmar efter Jag ska träna/)
+  assert.match(byId('push'), /30 minuter efter schemalagd sluttid.*Styrka och simning/)
   assert.match(byId('push'), /Nya publicerade simpass/)
   assert.match(byId('talk-preparation'), /högst tolv månader/)
   assert.match(byId('followup'), /minst fem olika aktivitetsdagar under 14 dagar/)

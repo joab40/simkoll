@@ -3,9 +3,6 @@
 export const evaluationVersion = 1
 export const evaluationRoles = { swimmer: 'Simmare', coach: 'Tränare' }
 export const minimumAnswers = {swimmer:5,coach:3}
-export const ticketAlphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
-export const cleanTicket = ticket => typeof ticket==='string' ? ticket.toUpperCase().replace(/[-\s]/g,'') : ''
-export const validTicket = ticket => ticket.length===12 && [...ticket].every(c=>ticketAlphabet.includes(c))
 export const evaluationNotes = [
   ['benefit', 'Det här fungerade bra'],
   ['barrier', 'Hinder och förslag på ändringar'],

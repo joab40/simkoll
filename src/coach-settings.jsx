@@ -99,6 +99,7 @@ export function ClubModuleSettings({ code, modules, groups, error, onRetry, requ
             </label>)}</div>
             {!groups.length && <span>Det finns inga aktiva grupper att välja.</span>}
           </fieldset>}
+          {id === 'evaluation' && <p>När du ändrar urvalet tas aktiva testkort bort. Stäng en eventuell pågående enkät först. Du väljer mottagare och skickar från Utvärdering av Simkoll.</p>}
           {draft.scope === 'off' && <p>Inställningar och historik sparas när modulen stängs av.</p>}
           {failure && <p className="form-error" role="alert">{failure}</p>}
           <div className="coach-module-actions">

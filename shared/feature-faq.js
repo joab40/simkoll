@@ -48,11 +48,11 @@ export const FEATURE_FAQ = [
   ] },
   { id: 'pilot-evaluation', roles: ['swimmer','coach'], section: 'messages', question: 'Hur fungerar utvärderingen av Simkoll?', answer: [
     'När du är inbjuden i Simkoll ser du kortet Viktig notis på startsidan. Tryck på Svara på enkäten före sista svarsdag. Kortet försvinner när du har svarat. Ett testutskick går att göra om och sparar inga svar.',
-    'Har du fått en kodlapp kan du använda engångskoden på /utvardering.html utan inloggning. Det är frivilligt att svara och inga poäng delas ut.',
-    'Dina val räknas ihop utan koppling till kontot. Titta igenom dina svar innan du skickar dem. Koden fungerar bara en gång. Kommentarer är frivilliga. Undvik namn och sådant som gör att någon går att känna igen.',
+    'Det är frivilligt att svara och inga poäng delas ut. Svara anonymt är förvalt. Du kan välja att visa ditt namn för superadmin vid fritexten. Dina övriga svar räknas alltid ihop utan namn.',
+    'Granska dina svar innan du skickar. Du kan svara en gång per omgång. Undvik detaljer som gör att någon går att känna igen.',
     'Efter stängning kan superadmin se sammanställningen och läsa fritext separat. För en roll krävs minst fem simmarsvar eller tre tränarsvar. Styrelserapporten visar sammanställda svar och klubbens bedömning.',
   ], coachAnswer: [
-    'Superadmin öppnar Utvärdering av Simkoll och väljer Skicka test för testkonton eller Välj mottagare för en ny omgång. Välj grupper eller personer och granska före utskick. En stängd enkät kan kopieras med Gör om utvärderingen. Varje omgång får en egen rapport.',
+    'Superadmin aktiverar Utvärdering av Simkoll under Inställningar → Moduler. Välj Skicka test för att låta 1–3 simmare prova, sedan Radera testutskick och Välj mottagare för en ny omgång. Välj grupper eller personer och granska före utskick. En stängd enkät kan kopieras med Gör om utvärderingen. Varje omgång får en egen rapport.',
   ] },
   { id: 'competition-license', section: 'messages', question: 'Var hittar jag mitt licensnummer för tävling?', answer: [
     'Öppna Min profil → Inställningar → Tävlingslicens. Om numret saknas eller är fel kan du föreslå rätt nummer när funktionen är aktiverad. Annars kontaktar du din huvudtränare. Skriv inte numret i chatten. Assistenten kan förklara hur du hittar numret men kan inte läsa licensfältet.',
@@ -441,7 +441,7 @@ export const FEATURE_FAQ = [
   { id: 'push', section: 'messages', question: 'Pushnotiser och träningspåminnelser', answer: [
     'Superadmin aktiverar Pushnotiser för klubben. Varje användare godkänner sedan Aktivera notiser på varje enhet: simmare under Min profil → Inställningar, tränare via Notiser på min enhet. På iPhone/iPad behöver Simkoll öppnas från hemskärmen som webbapp; telefonen måste stödja Web Push. På Android används en webbläsare med Web Push-stöd.',
     'Kategorier omfattar Info från tränarna, privata meddelanden, utvecklingsmål/samtal, öppnad tävlingsanmälan och Nya publicerade simpass. Nya pass-notisen gäller berörda grupper när tränaren publicerar, inte bara sparar ett utkast. Flera passalternativ i en gemensam publicering ger en gemensam notis. Passet öppnas fortfarande enligt incheckningsreglerna.',
-    'Om tränaren aktiverat efterrapportpåminnelse kan en notis skickas ungefär 2,5 timmar efter Jag ska träna när efterrapport för samma pass saknas. Tiden räknas från incheckningen, inte verifierad passstart eller sluttid. En separat kvällspåminnelse omkring kl. 20 svensk tid kan gälla planerad träning utan dagens incheckning. Högst en träningspåminnelse per simmare och dag. Du kan stänga av kategorin Påminnelser om träningsincheckning på varje enhet.',
+    'Om tränaren aktiverat påminnelser kan du få en notis 30 minuter efter schemalagd sluttid när du har checkat in och saknar återkoppling för passet. Styrka och simning följs upp var för sig. Utan en säker sluttid skickas ingen sådan påminnelse. En separat kvällspåminnelse omkring kl. 20 svensk tid kan gälla planerad träning utan dagens incheckning. Du kan stänga av Påminnelser om träningsincheckning på varje enhet.',
     'Push är ingen leverans- eller läsgaranti. Fokusläge, uppkoppling och telefonens inställningar kan påverka. Reaktioner och öppna peppinlägg ger inga pushnotiser. Utloggning kopplar bort enheten. Chattassistenten kan varken se enhetens godkännande eller aktivera notiser åt dig.',
   ], coachAnswer: [
     'Huvudtränare och superadmin väljer påminnelser under Inställningar → Påminnelser om incheckning och trycker Spara påminnelser. Simkoll ordnar den automatiska kontrollen vid sparandet; ingen ny Vercel-variabel eller manuell kopiering av cron-hemligheter behövs. Kontroll sker ungefär var femte minut när nödvändiga databasuppdateringar och pushkonfiguration finns.',

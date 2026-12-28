@@ -13,7 +13,6 @@
 .ev-admin .ev-check {display:flex;align-items:center;gap:10px;font-weight:600;min-height:44px;font-size:14px}
 .ev-admin .ev-dates {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px;margin:15px 0}
 .ev-launch fieldset {border:0;margin:0;padding:0;min-width:0}
-.ev-launch input[type=number] {display:block;width:100%;margin-top:5px;border:1px solid #b5cfc9;color:var(--ev-ink);background:white;padding:11px;border-radius:12px;font:inherit}
 .ev-dates input {display:block;margin-top:5px}
 .ev-admin .ev-launch .ev-actions {margin-top:14px}
 .ev-admin .ev-selector label {max-width:100%;display:flex;flex-wrap:wrap;align-items:center;gap:9px}
@@ -68,7 +67,11 @@
 .ev-admin .ev-options-grid article {display:flex;align-items:flex-start;flex-direction:column}
 .ev-admin .ev-options-grid h3 {margin-top:7px}
 .ev-admin .ev-options-grid button {margin-top:auto}
-.ev-admin .ev-paper {font-size:14px;color:var(--ev-mid);padding:0 6px}
+.ev-admin .ev-teams {display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.ev-admin .ev-teams .ev-btn[aria-pressed=true] {background:var(--ev-sea);border-color:var(--ev-sea);color:white}
+.ev-admin .ev-teams .ev-btn[aria-pressed=mixed] {background:var(--ev-fog);border-style:dashed}
+.ev-admin .ev-roster label:has(input:disabled) {opacity:.55;cursor:not-allowed}
+.ev-admin .ev-comment strong {display:block;font-size:13px;color:var(--ev-sea);margin-bottom:5px}
 .ev-admin .ev-selector {border-top:1px solid var(--ev-line);padding-top:18px}
 .ev-admin .ev-selector select {min-width:0;text-overflow:ellipsis}
 .ev-admin .ev-remove {color:#963827}
@@ -137,14 +140,4 @@
   .ev-board .ev-detail .ev-dist {margin:1pt 0;gap:1pt 8pt}
   .ev-board .ev-detail article small {margin-top:0}
   .ev-board:has(.ev-demo-tag) .ev-section h3::after {content:"  ·  Fiktiva svar";font-size:9pt;color:#6b490a}
-}
-.ev-slips {display:none}
-@media print {
-  body:has(.ev-slips) > :not(.ev-slips) {display:none!important}
-  body:has(.ev-slips) {background:white!important;padding:0!important;margin:0!important}
-  .ev-slips {display:block!important;font:10pt/1.5 system-ui,sans-serif;color:black}
-  .ev-slips section {font-size:0}
-  .ev-slips section+section {break-before:page}
-  .ev-slips section div {font-size:10pt;display:inline-flex;box-sizing:border-box;flex-direction:column;justify-content:center;align-items:center;width:50%;height:46mm;border:1px dashed #888;break-inside:avoid}
-  .ev-slips b {font:700 15pt/1.8 monospace;letter-spacing:1pt}
 }

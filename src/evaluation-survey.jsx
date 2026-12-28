@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { applies, evaluationAnswers, evaluationPages, evaluationRoles, minimumAnswers } from '../shared/evaluation.js'
-import { publicEvaluation, evaluationDate } from './evaluation-request.js'
+import { submitEvaluation, evaluationDate } from './evaluation-request.js'
 import './evaluation.css'
 
 function answerText(q,value) {
@@ -40,9 +40,23 @@ function Question({q,answers,change}) {
   </fieldset>
 }
 
-export function EvaluationDialog({invitation,preview=false,onDismiss}) {
+function PrivacyChoice({signed,choose,disabled}) {
+  return <fieldset className="ev-question ev-privacy" disabled={disabled}>
+    <legend>Hur vill du svara?</legend>
+    <div className="ev-options">
+      <label className={!signed?'ev-picked':''}><input type="radio" name="privacy" checked={!signed} onChange={()=>choose(false)}/>Svara anonymt</label>
+      <label className={signed?'ev-picked':''}><input type="radio" name="privacy" checked={signed} onChange={()=>choose(true)}/>Visa mitt namn vid kommentarer</label>
+    </div>
+    <p>{signed?'Superadmin ser ditt profilnamn vid dina fritextsvar. Siffrorna i rapporten är alltid utan namn.':
+      'Ditt namn sparas inte med svaren. Undvik detaljer som gör att någon känner igen dig i fritexten.'}</p>
+  </fieldset>
+}
+
+export function EvaluationDialog({invitation,code,preview=false,onDismiss}) {
   const {role,from,to,test} = invitation
   const [answers,setAnswers]=useState({})
+  const [signed,sign]=useState(false)
+  const hasComments=[21,22,23].some(id=>answers[id]?.trim())
   const [page,setPage]=useState(0)
   const [review,setReview]=useState(false)
   const [done,setDone]=useState(false)
@@ -89,8 +103,7 @@ export function EvaluationDialog({invitation,preview=false,onDismiss}) {
     if (test) {setDone(true);return}
     setBusy(true);setError('')
     try {
-      const result=await publicEvaluation({action:'evaluation-submit',ticket:invitation.ticket,
-        answers:payload,id:invitation.id,version:invitation.version})
+      const result=await submitEvaluation(code,invitation,payload,signed && hasComments)
       if (!result.submitted) throw new Error('Ditt svar kunde inte bekräftas. Försök igen.')
       setDone(result.already?'already':true)
     } catch (e) {setError(e.message)}
@@ -105,10 +118,12 @@ export function EvaluationDialog({invitation,preview=false,onDismiss}) {
       {!done&&!exit&&<div className="ev-track">{pages.map((_,i)=><span key={i} className={i<=page?'ev-complete':''}/>)}</div>}
     </header>
     <div ref={content} tabIndex={-1} className="ev-scroll">
-      {done ? <p role="status">{test?'Inga svar sparades. Du kan göra om testet så länge testkortet finns kvar.':preview?'Inga svar har sparats.':done==='already'?'Koden har redan använts. Det första svaret gäller.':'Ditt svar är registrerat. Styrelsen får en sammanställning efter att enkäten stängt.'}</p>
+      {done ? <p role="status">{test?'Inga svar sparades. Du kan göra om testet så länge testkortet finns kvar.':preview?'Inga svar har sparats.':done==='already'?'Du har redan svarat. Ditt första svar gäller.':'Ditt svar är registrerat. Styrelsen får en sammanställning efter att enkäten stängt.'}</p>
         : exit ? <p>Dina val och kommentarer försvinner om du avslutar nu.</p>
         : review ? <>
           <p>Kontrollera dina val. {preview||test?'Du provar enkäten utan att spara.':'När du har skickat går svaren inte att ändra.'}</p>
+          {hasComments ? <PrivacyChoice signed={signed} choose={sign} disabled={busy}/> :
+            <p className="ev-intro">Du lämnar ingen kommentar. Dina val räknas ihop anonymt.</p>}
           {pages.map((items,index)=><section className="ev-review" key={index}>
             <div className="ev-line"><strong>Del {index+1}</strong><button type="button" className="ev-link" disabled={busy} onClick={()=>{setReview(false);setPage(index);setError('')}}>Ändra del {index+1}</button></div>
             {items.map(q=><p key={q.id}>{q.text}<b>{answerText(q,answers[q.id])}</b></p>)}
@@ -119,11 +134,11 @@ export function EvaluationDialog({invitation,preview=false,onDismiss}) {
             {test && <p><b>Du testar enkäten. Dina svar stannar här i webbläsaren och ingår aldrig i rapporten.</b></p>}
             <p>{from&&to?'Testperiod '+evaluationDate(from)+' – '+evaluationDate(to)+'. ':''}Styrelsen ska besluta om nästa termin. Det är frivilligt att svara. Även du som aldrig provade kan hjälpa till.</p>
             <p>Det tar cirka 5–7 minuter. Det finns inga rätt eller fel svar. {role==='swimmer'?'Det du svarar påverkar varken träning, tävlingar eller tränarens bedömning.':'Beskriv gärna också det som fungerat dåligt.'}</p>
-            <p>{invitation.ticket && invitation.questions?'Ditt konto används för att visa inbjudan och låta dig svara en gång. ':''}Vi räknar ihop svaren utan att spara ditt konto med dem. En fråga visas i rapporten när minst {minimumAnswers[role]} {role==='coach'?'tränare':'simmare'} har bedömt den. Efter stängning kan klubbens superadmin läsa frivilliga kommentarer om minst lika många har skickat in enkäten.</p>
-            <p>{role==='coach'?'Ni är få tränare. ':''}Du kan kännas igen på det du skriver. Lämna gärna fritexten tom om du är osäker.</p>
+            <PrivacyChoice signed={signed} choose={sign} disabled={busy}/>
+            <p>Kontot används för att visa inbjudan och låta dig svara en gång. En fråga visas i rapporten när minst {minimumAnswers[role]} {role==='coach'?'tränare':'simmare'} har bedömt den. Superadmin kan läsa fritext efter stängning när minst lika många har svarat.</p>
           </div>}
           {questions[0].scale && <p className="ev-intro">Hur väl stämmer påståendena för dig? Du kan hoppa över en fråga.</p>}
-          {!questions[0].options && <p className="ev-intro">Textrutorna är frivilliga. Klubbens superadmin kan läsa texten. Skriv inget som avslöjar vem du eller någon annan är.</p>}
+          {!questions[0].options && <p className="ev-intro">Kommentarer är frivilliga. {signed?'Superadmin ser ditt namn vid kommentarerna.':'Du svarar anonymt.'} Du kan ändra ditt val när du granskar svaren.</p>}
           {questions.map(q=><Question key={q.id} q={q} answers={answers} change={change}/>)}
         </>}
     </div>
@@ -131,7 +146,7 @@ export function EvaluationDialog({invitation,preview=false,onDismiss}) {
       {error && <p role="alert">{error}</p>}
       <div className="ev-line">
         {done ? <>
-          {test && <button className="ev-btn" onClick={()=>{setAnswers({});setPage(0);setReview(false);setDone(false)}}>Gör om testet</button>}
+          {test && <button className="ev-btn" onClick={()=>{setAnswers({});sign(false);setPage(0);setReview(false);setDone(false)}}>Gör om testet</button>}
           <button className="ev-cta" onClick={dismiss}>Stäng</button></> : exit ? <>
           <button className="ev-btn" onClick={()=>onDismiss(false)}>Avsluta</button><button className="ev-cta" onClick={()=>setExit(false)}>Fortsätt svara</button>
         </> : <>

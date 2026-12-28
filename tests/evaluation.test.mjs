@@ -1,8 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { evaluationForms, evaluationTemplate, evaluationQuestions, evaluationAnswers, evaluationPages, evaluationMetric, areaMean, areas, applies, validTicket, cleanTicket } from '../shared/evaluation.js'
-import { makeTickets } from '../src/evaluation-tickets.js'
-import { publicEvaluation } from '../src/evaluation-request.js'
+import { evaluationForms, evaluationTemplate, evaluationQuestions, evaluationAnswers, evaluationPages, evaluationMetric, areaMean, areas, applies } from '../shared/evaluation.js'
+import { submitEvaluation } from '../src/evaluation-request.js'
 import { sampleReport, sampleRound } from '../src/evaluation-example.js'
 
 process.env.SIMKOLL_SWIMMER_CODE='evaluation-swim'
@@ -62,40 +61,42 @@ test('example denominators, distinct bases, small samples and separate pressure'
   assert.equal(areaMean('swimmer',{4:[0,0,0,5],6:[0,0,0,0,10]},[4,6]),4.5)
   assert.equal(areaMean('swimmer',{4:[0,0,0,5]},[4,6]),null)
 })
-test('public survey sends no user credentials or code in URL. Admin sends only hashes when opening',async()=>{
-  const {sheets,tickets}=await makeTickets({swimmer:34,coach:4})
-  const codes=sheets.flatMap(s=>s.codes)
-  assert.equal(new Set(codes).size,38)
-  assert(codes.every(validTicket))
-  assert.deepEqual(codes.map(hashToken),[...tickets.swimmer,...tickets.coach])
-  assert.equal(cleanTicket('abcd-efgh JKLM'),'ABCDEFGHJKLM')
+test('anonymous submissions omit credentials, only signed comments use the authenticated request',async()=>{
+  const ticket='a'.repeat(64), calls=[]
   globalThis.fetch=async (url,options)=>{
-    assert(!url.includes(codes[0]))
-    assert.equal(options.credentials,'omit')
-    assert.equal(options.referrerPolicy,'no-referrer')
-    assert(!options.headers?.['x-simkoll-code'])
-    return json({open:true})
+    assert(!url.includes(ticket))
+    calls.push(options)
+    return json({submitted:true})
   }
-  await publicEvaluation()
-  await publicEvaluation({action:'evaluation-redeem',ticket:codes[0]})
+  const invitation={ticket,id,version:1,profileId:'not-sent'}
+  const answers={1:1,19:0,22:'Tack'}
+  await submitEvaluation(swimmer,invitation,answers)
+  await submitEvaluation(swimmer,invitation,answers,true)
+  const [anonymous,signed]=calls
+  assert.equal(anonymous.credentials,'omit')
+  assert.equal(anonymous.referrerPolicy,'no-referrer')
+  assert(!anonymous.headers['x-simkoll-code'])
+  assert.deepEqual(JSON.parse(anonymous.body),{action:'evaluation-submit',ticket,id,version:1,answers})
+  assert.equal(signed.headers['x-simkoll-code'],swimmer)
+  assert.equal(JSON.parse(signed.body).signComments,true)
 })
 test('community endpoint accepts tickets and verified administrators, never trusts identity or admin rights in the request',async()=>{
   const calls=[]
   globalThis.fetch=async(raw,options)=>{
     if (new URL(raw).pathname.endsWith('/coach_accounts')) return json([{id:admin}])
     const body=JSON.parse(options.body)
-    assert.equal(new URL(raw).pathname,'/rest/v1/rpc/simkoll_evaluation'+(body.p_action==='status'?'_delivery':''))
+    assert.equal(new URL(raw).pathname,'/rest/v1/rpc/simkoll_evaluation_app')
     calls.push(body)
     return json({submitted:true})
   }
   for(const code of [swimmer,token('coach'),token('head_coach'),process.env.SIMKOLL_COACH_CODE,'']) {
     assert.equal((await request(code,{evaluation:'report',id})).code,403)
-    assert.equal((await request(code,{}, {action:'evaluation-open',version:1,confirm:true,id:null})).code,403)
+    assert.equal((await request(code,{}, {action:'evaluation-open',version:1,confirm:true,id:null})).code,400)
   }
   assert.equal((await request('',{evaluation:'status'},undefined,'')).code,200)
-  assert.deepEqual(calls.pop(),{p_action:'status'})
+  assert.equal(calls.length,0)
   assert.equal((await request(token('superadmin'),{evaluation:'open',id})).code,400)
-  const ticket='ABCDEFGHJKLM'
+  const ticket='a'.repeat(64)
   const payload={action:'evaluation-submit',version:1,id,ticket,answers:{1:1,19:0,22:' Bra '},role:'coach',actor:admin}
   assert.equal((await request(swimmer,{},{...payload,answers:{1:0,19:1,22:'hidden',4:3}})).code,400)
   assert.equal((await request(swimmer,{},{...payload,version:0})).code,400)
@@ -105,16 +106,14 @@ test('community endpoint accepts tickets and verified administrators, never trus
     assert.equal((await request(code,{},payload)).code,200)
     assert.deepEqual(calls.pop(),{p_action:'submit',p_token:hashToken(ticket),p_id:id,p_payload:{1:1,19:0,22:'Bra'}})
   }
-  assert.equal((await request('',{},{action:'evaluation-redeem',ticket,version:1})).code,200)
-  assert.deepEqual(calls.pop(),{p_action:'redeem',p_token:hashToken(ticket)})
-  const {tickets}=await makeTickets({swimmer:5,coach:4})
-  const groups=['one','two']
-  const open={tickets,groups,action:'evaluation-open',id:null,version:1,from:'2026-03-01',to:'2026-05-01',until:'2026-05-10'}
+  assert.equal((await request('',{},{action:'evaluation-redeem',ticket:'ABCDEFGHJKLM',version:1})).code,400)
   const manager=token('superadmin')
-  for(const invalid of [open,{...open,confirm:true,tickets:{}},{...open,confirm:true,tickets:{...tickets,coach:Array(4).fill(tickets.coach[0])}},{...open,confirm:true,to:'2026-02-31'},{...open,confirm:true,until:'2026-04-28'}])
-    assert.equal((await request(manager,{},invalid)).code,400)
-  assert.equal((await request(manager,{},{...open,confirm:true})).code,200)
-  assert.deepEqual(calls.pop(),{p_action:'open',p_coach:admin,p_ver:3,p_payload:{tickets,groups,from:open.from,to:open.to,until:open.until}})
+  assert.equal((await request(manager,{},{action:'evaluation-open',version:1,confirm:true,id:null})).code,400)
+  assert.equal((await request('',{},{...payload,signComments:true})).code,403)
+  assert.equal((await request(swimmer,{},{...payload,signComments:'true'})).code,400)
+  assert.equal((await request(swimmer,{},{...payload,signComments:true,answers:{1:1,19:0}})).code,400)
+  assert.equal((await request(swimmer,{},{...payload,signComments:true,author:'Spoof'})).code,200)
+  assert.deepEqual(calls.pop(),{p_action:'submit',p_token:hashToken(ticket),p_id:id,p_payload:{1:1,19:0,22:'Bra'},p_session:hashToken('mypilottest'),p_sign:true})
   assert.equal((await request(manager,{}, {action:'evaluation-purge',version:1,id})).code,400)
   assert.equal((await request(manager,{}, {action:'evaluation-notes',version:1,id,notes:{raw:'text'},revision:0})).code,400)
   assert.equal(calls.length,0)
@@ -125,7 +124,7 @@ test('absent migration leaves survey closed, admin can still preview, and errors
   globalThis.fetch=async url=>url.includes('coach_accounts')?json([{id:admin}]):json({code:'PGRST202',message:'db-private'},404)
   assert.deepEqual((await request(swimmer,{evaluation:'status'})).data,{open:false})
   assert.equal((await request(token('superadmin'),{evaluation:'manage'})).data.installationRequired,true)
-  const failed=await request(swimmer,{}, {action:'evaluation-submit',id,version:1,ticket:'ABCDEFGHJKLM',answers:{1:1,19:2}})
+  const failed=await request(swimmer,{}, {action:'evaluation-submit',id,version:1,ticket:'a'.repeat(64),answers:{1:1,19:2}})
   assert.equal(failed.code,503)
   assert(!JSON.stringify(failed.data).includes('db-private'))
 })
@@ -135,7 +134,7 @@ test('direct invitations are bound to a session, and only administrators can cre
   globalThis.fetch=async (url,options)=>{
     if (url.includes('coach_accounts')) return json([{id:admin}])
     const body=JSON.parse(options.body)
-    assert.equal(new URL(url).pathname,'/rest/v1/rpc/simkoll_evaluation'+(body.p_action==='submit'?'':'_delivery'))
+    assert.equal(new URL(url).pathname,'/rest/v1/rpc/simkoll_evaluation_app')
     calls.push(body)
     return json({})
   }
@@ -154,7 +153,7 @@ test('direct invitations are bound to a session, and only administrators can cre
   const template={title:'Andra perioden',forms:evaluationForms()}
   const data={...template,version:1,confirm:true}
   const testCard={...data,action:'evaluation-send-test',ids:[id]}
-  for(const entry of [{...testCard,ids:[]},{...testCard,ids:[id,id]},{...testCard,confirm:false},
+  for(const entry of [{...testCard,ids:[id,admin,'a5994fc8-b886-4260-8d01-f0ed388ccfa9','f5994fc8-b886-4260-8d01-f0ed388ccfa9']},{...testCard,ids:[]},{...testCard,ids:[id,id]},{...testCard,confirm:false},
     {...testCard,forms:{swimmer:[]}}, {...testCard,title:'  '},{...testCard,ids:['unknown']}])
     assert.equal((await request(manager,{},entry)).code,400)
   assert.equal((await request(manager,{},{...testCard,answers:{1:1,19:0}})).code,200)
@@ -193,21 +192,19 @@ test('wording changes are role-specific, validated snapshots with unchanged opti
   assert.deepEqual(pages.flat().map(q=>q.id),[1,3,19,22,23])
 })
 
-test('paper-only 208 still works while 209 is pending, delivery failures never open the survey',async()=>{
+test('pending SQL 211 exposes earlier reports but cannot open, invite or accept submissions',async()=>{
   const manager=token('superadmin')
   let failure='PGRST202'
   globalThis.fetch=async (url,options)=>{
     if (url.includes('coach_accounts')) return json([{id:admin}])
-    if (url.endsWith('simkoll_evaluation_delivery')) return json({code:failure},404)
-    const {p_action}=JSON.parse(options.body)
-    if (p_action==='manage') return json({rounds:[]})
-    assert.equal(p_action,'status')
-    return json({open:true})
+    if (url.endsWith('simkoll_evaluation_app')) return json({code:failure},404)
+    assert.equal(JSON.parse(options.body).p_action,'manage')
+    return json({rounds:[]})
   }
   assert.deepEqual((await request(manager,{evaluation:'manage'})).data,{rounds:[]})
-  assert.deepEqual((await request(swimmer,{evaluation:'invitation'})).data,{paper:true})
-  assert.deepEqual((await request('',{evaluation:'status'})).data,{open:true})
+  assert.deepEqual((await request(swimmer,{evaluation:'invitation'})).data,{})
+  assert.deepEqual((await request('',{evaluation:'status'})).data,{open:false})
+  assert.equal((await request(manager,{}, {action:'evaluation-send-test',version:1,confirm:true,ids:[id],title:'Granska',forms:evaluationForms()})).code,503)
   failure='XX000'
   assert.equal((await request(swimmer,{evaluation:'invitation'})).code,503)
-  assert.equal((await request('',{evaluation:'status'})).code,503)
 })

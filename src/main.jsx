@@ -594,6 +594,7 @@ function App() {
             <React.Suspense fallback={null}><QualificationHome code={auth.code} key={profile.id}/></React.Suspense>}
           meetCard={meetsEnabled && <React.Suspense fallback={null}><SwimMeetCard code={auth.code} key={profile.id + '-' + (relayTarget?.key || '')}
             target={relayTarget?.profileId === profile.id ? relayTarget : null} /></React.Suspense>}
+          evaluationEnabled={Boolean(profile) && moduleAllowsGroup(modules?.evaluation, profile.trainingGroup)}
           quizzes={quizEnabled && <React.Suspense fallback={null}><QuizHomeCard code={auth.code} onOpen={openQuiz} /></React.Suspense>}
           onPlanning={planningEnabled ? () => setScreen('planning') : undefined} flightRecord={<FlightRecordHomeCard flight={flight} code={auth.code} request={apiRequest} competitions={competitions} />} feedbackJumpRequest={feedbackJumpRequest} responses={responses} responsesLoaded={responsesLoaded} profile={profile} points={points} onPointsChange={setPoints} onNotificationsRead={dismissNotifications} notifications={notifications} newDevelopmentGoals={newDevelopmentGoals} training={training} workout={workout} competitions={competitions} developmentTalks={talksEnabled ? developmentTalks.filter(talk => talk.swimmerId === profile?.id) : []} onArcade={openArcade} appFeedbackEnabled={appFeedbackEnabled} starsEnabled={starsEnabled} swimmerEffects={swimmerEffects || profile?.isTestProfile} swimmerThemesEnabled={swimmerThemesEnabled || profile?.isTestProfile} swimmerTheme={swimmerTheme} workoutLocked={workoutLocked} workoutFollowUpDate={workoutFollowUpDate} onWorkoutFollowUp={date => {
             fromWorkoutFollowUp.current = true
@@ -831,7 +832,7 @@ function StarProgress({ stars }) {
   return <div className="star-progress" aria-label="Dina stjärnor">{items.map(([key, label]) => <span key={key} className={stars[key] ? 'earned' : ''} title={`${label}: ${stars[key] ? 'klar' : 'inte klar ännu'}`}>{stars[key] ? '★' : '☆'}</span>)}</div>
 }
 
-function Home({ legendsEnabled, legendsTarget, qualificationCard, meetCard, flightRecord, quizzes, onOpenQuiz, gamesEnabled, onOpenDiary, onPlanning, code, feedbackJumpRequest = 0, responses, responsesLoaded = false, profile, points, onPointsChange, notifications, onNotificationsRead, newDevelopmentGoals = [], training, workout, competitions, developmentTalks = [], onArcade, appFeedbackEnabled, starsEnabled, swimmerEffects, swimmerThemesEnabled, swimmerTheme, workoutLocked, workoutFollowUpDate, onWorkoutFollowUp, activeProfilesToday, activityDates, onCommunity, onCommunityChat, onGoals, onTalk, onStrengthProgram, onDrylandProgram, onCompetitions, onGame, onToggleSession, onTogglePlan, onStart, onOpenCheckinHistory }) {
+function Home({ evaluationEnabled, legendsEnabled, legendsTarget, qualificationCard, meetCard, flightRecord, quizzes, onOpenQuiz, gamesEnabled, onOpenDiary, onPlanning, code, feedbackJumpRequest = 0, responses, responsesLoaded = false, profile, points, onPointsChange, notifications, onNotificationsRead, newDevelopmentGoals = [], training, workout, competitions, developmentTalks = [], onArcade, appFeedbackEnabled, starsEnabled, swimmerEffects, swimmerThemesEnabled, swimmerTheme, workoutLocked, workoutFollowUpDate, onWorkoutFollowUp, activeProfilesToday, activityDates, onCommunity, onCommunityChat, onGoals, onTalk, onStrengthProgram, onDrylandProgram, onCompetitions, onGame, onToggleSession, onTogglePlan, onStart, onOpenCheckinHistory }) {
   const bonusScope = useRef(null)
   useEffect(() => {
     bonusScope.current = {}
@@ -905,7 +906,7 @@ function Home({ legendsEnabled, legendsTarget, qualificationCard, meetCard, flig
   return (
     <div className={`page-content home${raceDayActive ? ' race-day-page' : ''}${themeClass}`}>
       <ImportantShortcut onOpen={onCommunityChat} />
-      {profile && <EvaluationInvite key={profile.id} code={code} />}
+      {evaluationEnabled && <EvaluationInvite key={profile.id} code={code} />}
       <SwimmerHeroCarousel navigation={heroNavigation} onSelect={setHero} labels={heroTitles}
         regionLabel="Gruppen och din profil" className="home-hero-carousel">
       {legends && <section key="legends" className="hero-side hero-side-legends">

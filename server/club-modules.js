@@ -13,6 +13,7 @@ const settingKeys = {
   quiz: 'module_quiz',
   followup: 'module_followup',
   reports: 'module_reports',
+  evaluation: 'module_evaluation',
   qualifications: 'module_qualifications',
   meets: 'module_meets',
   jump: 'module_jump',
@@ -38,7 +39,8 @@ export function resolveClubModules(rows) {
       try { return [id, parseModuleSetting(settings.get(key))] }
       catch { return [id, { scope: 'off', groupIds: [] }] }
     }
-    const disabled = id === 'legends' || id === 'qualifications' || id === 'meets' || id === 'jump' || id === 'reports' || id === 'followup' || id === 'quiz' || (id === 'talks' && settings.get('development_talks')?.enabled === false)
+    const disabled = ['legends','qualifications','meets','jump','reports','evaluation','followup','quiz'].includes(id)
+      || (id === 'talks' && settings.get('development_talks')?.enabled === false)
     return [id, { scope: disabled ? 'off' : 'all', groupIds: [] }]
   }))
 }
@@ -90,6 +92,9 @@ export async function saveClubModule(request, actor) {
     headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
     body: JSON.stringify({ setting_key: settingKeys[module], setting_value: config, updated_at: new Date().toISOString() }),
   })
+  if (!saved.ok && module === 'evaluation' && (await saved.json().catch(() => ({}))).code === 'P0001') {
+    throw fail(409, 'Stäng först den pågående enkäten under Utvärdering av Simkoll. Rapporten sparas i arkivet.')
+  }
   if (!saved.ok) throw fail(502, 'Modulinställningen kunde inte sparas. Försök igen.')
   await writeAuditLog(request, { eventType: 'club_module_settings', role: 'coach', details: { module, ...config, coachAccountId: actor.sub } })
   return { module, setting: config }

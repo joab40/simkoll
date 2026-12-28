@@ -40,11 +40,12 @@ function Questions({template,set,disabled}) {
   </fieldset>
 }
 
-function People({role,people,groups,selection,choose}) {
+function People({role,people,groups,selection,choose,testing}) {
   const [query,search]=useState('')
   const [team,filter]=useState('')
   const groupName=id=>groups.find(g=>g.id===id)?.name||id
-  const list=people.filter(p=>p.role===role)
+  const list=people.filter(p=>p.role===role || (testing && p.role==='test'))
+  const teams=groups.map(g=>({...g,members:list.filter(p=>p.groupId===g.id)})).filter(g=>g.members.length)
   const filtered=list.filter(p=>(!team||p.groupId===team)&&p.name.toLocaleLowerCase('sv-SE').includes(query.trim().toLocaleLowerCase('sv-SE')))
   const all=filtered.length>0 && filtered.every(p=>selection.has(key(p)))
   function toggle(batch,checked) {
@@ -53,24 +54,32 @@ function People({role,people,groups,selection,choose}) {
     choose(next)
   }
   return <section className="ev-people">
-    <div className="ev-line"><h4>{evaluationRoles[role]||'Testkonton'}</h4>
-      <strong>{list.filter(p=>selection.has(key(p))).length} av {list.length} valda</strong></div>
-    {list.length===0 ? <p>{role==='test'?'Här visas aktiva testprofiler och din egen kopplade simmarprofil. Kontrollera kopplingen under Mitt tränarkonto.':'Inga aktiva konton.'}</p> : <>
+    <div className="ev-line"><h4>{testing?'Välj 1–3 simmare':evaluationRoles[role]}</h4>
+      <strong>{list.filter(p=>selection.has(key(p))).length} av {testing?3:list.length} valda</strong></div>
+    {list.length===0 ? <p>Inga aktiva konton i urvalet.</p> : <>
+      {!testing && role==='swimmer' && !!teams.length && <div className="ev-teams" role="group" aria-label="Välj hela träningsgrupper">
+        {teams.map(({id,name,members})=>{
+          const count=members.filter(p=>selection.has(key(p))).length
+          const checked=count===members.length
+          return <button type="button" className="ev-btn" key={id} aria-pressed={checked?'true':count?'mixed':'false'}
+            onClick={()=>toggle(members,!checked)}>{checked?'✓ ':count?'− ':''}{name} · {count}/{members.length}</button>
+        })}
+      </div>}
       {(role==='swimmer'||list.length>6) && <div className="ev-filters">
-        <input type="search" aria-label={'Sök bland '+(evaluationRoles[role]||'testkonton').toLowerCase()} placeholder="Sök på namn" value={query} onChange={e=>search(e.target.value)}/>
+        <input type="search" aria-label={'Sök bland '+evaluationRoles[role].toLowerCase()} placeholder="Sök på namn" value={query} onChange={e=>search(e.target.value)}/>
         {role==='swimmer' && <select aria-label="Filtrera simmare på grupp" value={team} onChange={e=>filter(e.target.value)}>
-          <option value="">Alla grupper</option>{groups.filter(g=>list.some(p=>p.groupId===g.id)).map(g=><option key={g.id} value={g.id}>{g.name}</option>)}
+          <option value="">Alla grupper</option>{teams.map(g=><option key={g.id} value={g.id}>{g.name}</option>)}
         </select>}
       </div>}
-      {role!=='test' && <div className="ev-line"><label className="ev-check ev-check-all">
-        <input type="checkbox" checked={all} disabled={!filtered.length} onChange={e=>toggle(filtered,e.target.checked)}/>Välj alla som visas ({filtered.length})
+      {!testing && <div className="ev-line"><label className="ev-check ev-check-all">
+        <input type="checkbox" checked={all} disabled={!filtered.length} onChange={e=>toggle(filtered,e.target.checked)}/>{!team&&!query&&role==='swimmer'?'Välj alla simmare':'Välj alla som visas'} ({filtered.length})
       </label>
         {list.some(p=>selection.has(key(p))) && <button className="ev-link" type="button" onClick={()=>toggle(list,false)}>Avmarkera alla {evaluationRoles[role].toLowerCase()}</button>}
       </div>}
       <div className="ev-roster">{filtered.map(p=><label key={p.id} className="ev-check">
-        <input type="checkbox" checked={selection.has(key(p))} onChange={e=>toggle([p],e.target.checked)}/>
+        <input type="checkbox" disabled={testing && selection.size>=3 && !selection.has(key(p))} checked={selection.has(key(p))} onChange={e=>toggle([p],e.target.checked)}/>
         <span>{p.name}{p.groupId && <small>{groupName(p.groupId)}</small>}</span>
-        {p.testingUntil && <small>Kort till {evaluationDate(p.testingUntil)}</small>}
+        {p.role==='test' && <small>Testkonto</small>}
       </label>)}
       {!filtered.length && <p>Inga träffar.</p>}</div>
     </>}
@@ -107,13 +116,12 @@ export default function Delivery({state,code,source,testing,busy,save,cancel,err
   const picked=(people||[]).filter(p=>selection.has(key(p)))
   const targets=Object.fromEntries(roles.map(([role])=>[role,picked.filter(p=>p.role===role).map(p=>p.id)]))
   const counts=targets.swimmer.length+' simmare · '+targets.coach.length+' tränare'
-  const tooMany=testing?selection.size>300:roles.some(([role])=>targets[role].length>300)
+  const tooMany=testing?selection.size>3:roles.some(([role])=>targets[role].length>300)
   const enough=selection.size>0 && !tooMany && (testing || roles.every(([role])=>!targets[role].length||
     targets[role].length>=minimumAnswers[role]))
   const valid=evaluationTemplate(template)
   const fields=[['from','Testperiod från',undefined,today],['to','Testperiod till',dates.from,today],['until','Sista svarsdag',today,plusDays(today,90)]]
   const ids=picked.map(p=>p.id)
-  const active=picked.filter(p=>p.testingUntil).map(p=>p.id)
   const action=testing?'send-test':'open-selected'
   function send() {
     if (!confirm || !enough || !valid || busy) return
@@ -127,10 +135,10 @@ export default function Delivery({state,code,source,testing,busy,save,cancel,err
     {failure && <p role="alert">{failure}</p>}
     {!people&&!failure && <p role="status">Hämtar mottagare…</p>}
     {people && !review && <form onSubmit={e=>{e.preventDefault();if(enough&&valid&&!busy)check(true)}}>
-      <p>{testing?'Testkortet ligger kvar i sju dagar. Du kan svara flera gånger utan att påverka någon rapport. Testutskicket sparar också dina frågor som utkast.':
+      <p>{testing?'Välj upp till tre simmare eller testkonton. De får ett testkort i sju dagar. Du kan radera det när som helst. Frågorna sparas som utkast och testsvaren stannar i webbläsaren.':
         'Bara de du markerar får ett kort med en viktig notis i Simkoll. Varje person kan svara en gång i den här omgången.'}</p>
       {source && <p className="ev-warning">Frågorna och perioden är kopierade. {source.forms?
-        'Kontrollera urvalet. '+people.filter(p=>p.selected).length+' av '+(source.swimmer.total+source.coach.total)+' tidigare mottagare kan väljas igen.':'Kodlappar saknar mottagarlista. Välj deltagare nedan.'} Den gamla rapporten finns kvar.</p>}
+        'Kontrollera urvalet. '+people.filter(p=>p.selected).length+' av '+(source.swimmer.total+source.coach.total)+' tidigare mottagare kan väljas igen.':'Välj deltagare för den nya omgången.'} Den gamla rapporten finns kvar.</p>}
       {sources.length>1 && <label>Hämta namn och frågor från
         <select value={wordingSource} disabled={busy} onChange={e=>{
           const next=sources.find(item=>item.id===e.target.value)
@@ -145,19 +153,17 @@ export default function Delivery({state,code,source,testing,busy,save,cancel,err
       <fieldset disabled={busy}>
         {!testing && <div className="ev-dates">{fields.map(([id,label,min,max])=><label key={id}>{label}
           <input type="date" required min={min} max={max} value={dates[id]} onChange={e=>update({...dates,[id]:e.target.value})}/></label>)}</div>}
-        {(testing?['test']:Object.keys(evaluationRoles)).map(role=><People key={role} role={role} people={people} groups={groups} selection={selection} choose={choose}/>)}
+        {(testing?['swimmer']:Object.keys(evaluationRoles)).map(role=><People key={role} testing={testing} role={role} people={people} groups={groups} selection={selection} choose={choose}/>)}
         {!testing && <>
-          <p>Välj minst fem simmare eller minst tre tränare. Du kan bjuda in båda rollerna om varje roll når sin gräns.</p>
+          <p>För att skydda deltagarna behöver varje roll du bjuder in minst fem simmare respektive tre tränare. Välj en eller båda rollerna.</p>
           {!!targets.swimmer.length && <label className="ev-check"><input type="checkbox" checked={usage} onChange={e=>include(e.target.checked)}/>
             Ta med samlad användningsstatistik för alla valda simmare under perioden</label>}
         </>}
-        {tooMany && <p role="alert">Välj högst 300 konton per roll.</p>}
-        <div className="ev-line ev-total"><strong>{testing?(selection.size===1?'1 valt testkonto':selection.size+' valda testkonton'):counts}</strong>
+        {tooMany && <p role="alert">Välj högst {testing?3:300} mottagare per roll.</p>}
+        <div className="ev-line ev-total"><strong>{testing?selection.size+' av 3 valda':counts}</strong>
           <button type="submit" className="ev-cta" disabled={!enough||!valid}>Granska utskick →</button></div>
         <div className="ev-actions">
           <button className="ev-btn" type="button" disabled={!valid} onClick={()=>save('save-template',valid)}>Spara frågorna som utkast</button>
-          {testing && !!active.length && <button className="ev-btn ev-danger" type="button"
-            onClick={()=>save('stop-test',{ids:active,confirm:true})}>Ta bort valda testkort ({active.length})</button>}
         </div>
       </fieldset>
     </form>}
@@ -169,7 +175,7 @@ export default function Delivery({state,code,source,testing,busy,save,cancel,err
       <div className="ev-review-list">{picked.map(p=><span key={key(p)}>{p.name} · {groups.find(g=>g.id===p.groupId)?.name||evaluationRoles[p.role]||'Testkonto'}</span>)}</div>
       <label className="ev-check ev-warning">
         <input type="checkbox" disabled={busy} checked={confirm} onChange={e=>approve(e.target.checked)}/>
-        {testing?'Visa testkortet på valda testkonton. Den skarpa enkäten påverkas inte.':'Jag vill öppna en ny enkät nu och visa en viktig notis för de valda mottagarna.'}
+        {testing?'Visa ett testkort för de valda simmarna. Enkäten förblir stängd.':'Jag vill öppna en ny enkät nu och visa en viktig notis för de valda mottagarna.'}
       </label>
       <div className="ev-actions">
         <button type="button" className="ev-btn" disabled={busy} onClick={()=>{approve(false);check(false)}}>Tillbaka</button>

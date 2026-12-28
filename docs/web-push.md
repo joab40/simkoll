@@ -30,14 +30,11 @@ stänger av och aktiverar sina prenumerationer igen.
 Huvudtränare och superadmin hittar två val under Inställningar: påminnelse vid
 utebliven incheckning och påminnelse om efterrapport. Båda är avstängda från
 start. De skickas bara till simmare med en aktiv pushprenumeration som har
-träningspåminnelser aktiverade på enheten, och högst en träningspåminnelse per
-simmare och aktivitetsdag.
+träningspåminnelser aktiverade på enheten.
 
-Efterrapportpåminnelsen utgår från tidpunkten då simmaren skickar ”Jag ska
-träna”. Om en efterrapport för samma simpass saknas skickas en generell notis
-efter 2,5 timmar. Det är en uppskattning från incheckningstidpunkten, inte en
-verifiering av när simpasset faktiskt började. Supabase Cron kontrollerar detta
-var femte minut. Kvällspåminnelsen kontrolleras från kl. 20 svensk tid under
+Kör [SQL 211](../supabase/migrations/211_evaluation_module_and_session_reminders.sql) efter SQL 210. En personlig incheckning för ett schemalagt styrkepass, morgonsim eller eftermiddagssim ger högst en påminnelse för det passet. Supabase Cron kontrollerar var femte minut om det gått 30 minuter sedan schemalagd sluttid. Starttid och längd hämtas från den kalenderkopplade planen eller den verifierade kalenderincheckningen. Om tiden saknas eller flera möjliga sluttider finns skickas ingen påminnelse. Misslyckade utskick kan försökas igen under en timme.
+
+En efterrapport för samma pass stoppar påminnelsen. Det gäller även anonym återkoppling från en inloggad simmare via den befintliga poänghändelsen. Kvällspåminnelsen kontrolleras från kl. 20 svensk tid under
 en timme så att en tillfällig driftstörning kan följas av ett nytt försök.
 
 Efter migrering 097 och driftsättning: öppna den publicerade Simkoll-appen som

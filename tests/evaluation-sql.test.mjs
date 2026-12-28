@@ -256,5 +256,129 @@ test('Simkoll evaluation with separate tickets, usage and counters',{skip:!proce
       assert.deepEqual(await delivery('status'),{open:true})
       await run('close',paper)
     })
+    const updateApp=await readFile(new URL('../supabase/migrations/211_evaluation_module_and_session_reminders.sql',import.meta.url),'utf8')
+    await db.exec(`create table app_settings(setting_key text primary key,setting_value jsonb);
+      create table training_reminder_deliveries(profile_id uuid,reminder_date date,reminder_kind text,primary key(profile_id,reminder_date));
+      create table point_events(profile_id uuid,event_type text,source_key text);
+      alter table responses add column id uuid default gen_random_uuid(), add column session_slot text,
+        add column scheduled_session jsonb, add column workout_reference text, add column activity_type text, add column created_at timestamptz;
+      create table daily_workouts(id uuid primary key,workout_date date,duration_minutes int);
+      create table training_plans(id uuid primary key,plan_date date,activity_type text,target_groups text[],duration_minutes int,
+        calendar_link jsonb,time_of_day text,source_workout_id uuid,hidden_from_weekly_planning boolean default false);`)
+    await db.exec(updateApp)
+    await db.exec(updateApp)
+    const app=async (action,{who=admin,ver=2,id=null,data={},session=null,sign=false,owner=null}={})=>
+      (await query('select public.simkoll_evaluation_app($1,$2,$3,$4,$5,$6,$7,$8) as result',
+        [action,session,session?null:who,ver,id,JSON.stringify(data),sign,owner]))[0].result
+    const scope=(value)=>query("update app_settings set setting_value=$1 where setting_key='module_evaluation'",[value])
+    const card=async index=>(await app('invitation',{session:swimmers[index]})).invitation
+    await t.test('211 defaults off, scoped test for 1–3 real swimmers, removal and no live collection', async()=>{
+      const archive=await app('manage')
+      assert.equal(archive.moduleReady,true)
+      assert(archive.rounds.every(r=>r.closed))
+      assert.equal(await card(0),undefined)
+      await assert.rejects(app('recipients'),/disabled/)
+      await assert.rejects(app('send-test',{data:trial}),/disabled/)
+      await assert.rejects(app('open-selected',{data:campaign,id:archive.rounds[0].id}),/disabled/)
+      await scope({scope:'groups',groupIds:['one']})
+      await assert.rejects(app('send-test',{data:trial,who:coach}),/forbidden/)
+      assert.equal((await app('recipients')).people.filter(p=>p.role==='swimmer').length,3)
+      await assert.rejects(app('open-selected',{data:campaign,id:archive.rounds[0].id}),/group/)
+      for (const ids of [[],[swimmers[3]],swimmers.slice(0,4),[swimmers[0],swimmers[0]],[admin]]) {
+        await assert.rejects(app('send-test',{data:{...trial,ids}}),/test recipients/)
+      }
+      const ids=swimmers.slice(0,3)
+      await app('send-test',{data:{...trial,ids}})
+      const {tests,rounds}=await app('manage')
+      assert.deepEqual(rounds,archive.rounds)
+      assert.equal(tests.length,3)
+      for (const i of [0,1,2]) {
+        assert.equal((await card(i)).test,true)
+        assert.equal((await card(i)).ticket,undefined)
+      }
+      assert.equal(await card(3),undefined)
+      await assert.rejects(app('send-test',{data:{...trial,ids:[swimmers[0]]}}),/already running/)
+      await app('stop-test',{data:{ids:tests.map(t=>t.id),confirm:true}})
+      assert.equal(await card(0),undefined)
+      assert.deepEqual((await app('manage')).tests,[])
+      await scope({scope:'all',groupIds:[]})
+      await app('send-test',{data:{...trial,ids:[swimmers[9]]}})
+      assert.equal((await card(9)).test,true)
+      await scope({scope:'off'})
+      assert.equal(await card(9),undefined)
+      assert.deepEqual((await app('manage')).tests,[])
+    })
+    await t.test('211 two groups, anonymous by default, verified signed comments only, no leakage to report', async()=>{
+      await scope({scope:'groups',groupIds:['one','two']})
+      const prior=(await app('manage')).rounds[0]
+      const {id}=await app('open-selected',{data:campaign,id:prior.id})
+      assert.equal(await card(5),undefined)
+      await assert.rejects(scope({scope:'off'}),/close evaluation first/)
+      const first=await card(0)
+      const signed={id,session:hashToken(first.ticket),data:{1:1,19:2,22:'Tack!'},sign:true}
+      await assert.rejects(app('submit',{...signed,owner:swimmers[1]}),/missing signature/)
+      await app('submit',{...signed,owner:swimmers[0]})
+      assert((await app('submit',{...signed,owner:swimmers[0]})).already)
+      assert.equal(await card(0),undefined)
+      for(const i of [1,2,3,4]){
+        const token=hashToken((await card(i)).ticket)
+        await app('submit',{id,session:token,data:{1:1,19:2,...(i===1?{22:'Anonym text'}:{})}})
+      }
+      await assert.rejects(app('comments',{id}),/still open/)
+      await app('close',{id})
+      await scope({scope:'off'})
+      const {comments}=await app('comments',{id})
+      assert.equal(comments.length,2)
+      assert.equal(comments.find(c=>c.text==='Tack!').author,'Simmare')
+      assert.deepEqual(comments.find(c=>c.text==='Anonym text'),{text:'Anonym text',role:'swimmer',question:22})
+      const report=await app('report',{id})
+      assert(!JSON.stringify(report).includes('Tack!'))
+      assert(!JSON.stringify(report).includes('Simmare'))
+      assert.equal(report.counts.swimmer[1][1],5)
+      const round=(await app('manage')).rounds[0]
+      await app('delete',{id,data:{seq:round.seq,revision:0,confirm:true}})
+      assert.equal((await app('manage')).rounds[0].id,prior.id)
+      await db.exec('set role anon')
+      await assert.rejects(app('manage'),/denied/)
+      await db.exec('reset role')
+    })
+    await t.test('211 09:00+90 and 17:00+120, separate reminders, no replay or nag after anonymous feedback',async()=>{
+      const who=swimmers[0], gym=randomUUID(), pool=randomUUID(), workout=randomUUID()
+      const due=async stamp=>(await query('select session_slot from simkoll_due_training_feedback($1)',[stamp])).map(row=>row.session_slot)
+      const at=time=>due('2026-12-28 '+time+'+01')
+      await db.exec(`insert into daily_workouts values ('${workout}','2026-12-28',100);
+        insert into training_plans(id,plan_date,activity_type,target_groups,duration_minutes,calendar_link,time_of_day,source_workout_id) values
+          ('${gym}','2026-12-28','strength','{one}',60,'{"mode":"linked","time":"09:00","durationMinutes":90}','morning',null),
+          ('${pool}','2026-12-28','swim','{one}',120,'{"mode":"linked","time":"17:00"}','afternoon','${workout}');
+        insert into responses(profile_id,activity_date,day_type,session_slot,activity_type,workout_reference,created_at) values
+          ('${who}','2026-12-28','before','strength','strength','plan:${gym}','2026-12-28 07:04+01'),
+          ('${who}','2026-12-28','before','afternoon_swim','swim','workout:${workout}','2026-12-28 08:04+01');`)
+      assert.deepEqual(await at('10:30'),[])
+      assert.deepEqual(await at('10:59'),[])
+      assert.deepEqual(await at('11:00'),['strength'])
+      const claim=async slot=>query("insert into training_reminder_deliveries values ($1,'2026-12-28','afterTraining',$2)",[who,slot])
+      await claim('strength')
+      await assert.rejects(claim('strength'),/duplicate/)
+      assert.deepEqual(await at('11:05'),[])
+      assert.deepEqual(await at('19:29'),[])
+      assert.deepEqual(await at('19:30'),['afternoon_swim'])
+      await query("insert into point_events values ($1,'training_feedback','2026-12-28:afternoon_swim')",[who])
+      assert.deepEqual(await at('19:30'),[])
+      await db.exec("delete from point_events;update responses set workout_reference=null where session_slot='afternoon_swim'")
+      assert.deepEqual(await at('19:30'),['afternoon_swim'])
+      await db.exec(`insert into training_plans select gen_random_uuid(),plan_date,activity_type,target_groups,90,calendar_link,time_of_day,null,false from training_plans where id='${pool}'`)
+      assert.deepEqual(await at('19:30'),[])
+      await db.exec(`delete from training_plans where activity_type='swim' and id<>'${pool}';
+        insert into responses(profile_id,activity_date,day_type,session_slot) values ('${who}','2026-12-28','after','afternoon_swim');`)
+      assert.deepEqual(await at('19:30'),[])
+      await claim('afternoon_swim')
+      await db.exec(`insert into responses(profile_id,activity_date,day_type,session_slot,activity_type,workout_reference,scheduled_session,created_at)
+        values ('${who}','2026-07-14','before','afternoon_swim','swim','calendar:abc','{"time":"22:30","durationMinutes":90}','2026-07-14 21:00+02')`)
+      assert.deepEqual(await due('2026-07-14 22:29Z'),[])
+      assert.deepEqual(await due('2026-07-14 22:30Z'),['afternoon_swim'])
+      await db.exec('set role authenticated')
+      await assert.rejects(at('19:30'),/denied/)
+      await db.exec('reset role')
+    })
   }finally{await db.close()}
 })

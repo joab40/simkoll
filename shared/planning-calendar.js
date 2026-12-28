@@ -50,7 +50,13 @@ export function calendarFormValues(value) {
   const keys = [...new Set(activities.map(calendarActivityKey))]
   const time = /^\d{2}:\d{2}$/.test(activity.time || '') && activity.time !== '00:00' ? activity.time : ''
   return {
-    calendarLink: { mode: 'linked', key: keys[0], keys, title: [...new Set(activities.map((item) => item.title || ''))].join(' / '), date: activity.date, time, location: activity.location || '' },
+    calendarLink: {
+      mode: 'linked', key: keys[0], keys, title: [...new Set(activities.map((item) => item.title || ''))].join(' / '),
+      date: activity.date, time, location: activity.location || '',
+      // Preserve the booked end independently of any shorter workout in Excel.
+      // An explicit null means that the selected calendars disagree.
+      ...(activities.some(item => item.durationMinutes != null) && { durationMinutes: calendarDurationMinutes(activities) }),
+    },
     timeOfDay: time ? Number(time.slice(0, 2)) < 12 ? 'morning' : 'afternoon' : '',
     location: activity.location || '',
     targetGroups: [...new Set(activities.flatMap((item) => item.targetGroups || []))],

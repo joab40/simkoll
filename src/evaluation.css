@@ -66,15 +66,9 @@ dialog.ev-dialog::backdrop {background:#001f29a8;backdrop-filter:blur(4px)}
   .ev textarea,.ev select,.ev input[type=date] {font-size:16px}
 }
 @media print { .ev-dialog,.ev.ev-invite {display:none!important} }
-.ev-public {font:16px/1.5 system-ui,sans-serif;background:radial-gradient(ellipse at 60% 5%,#147b79,#082b3a 75%);margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center}
-.ev-public #evaluation {width:min(490px,94vw);padding:22px 0}
-.ev-public * {box-sizing:border-box}
-.ev-public button {cursor:pointer}
-.ev-public .ev-welcome {background:white;border-radius:26px;padding:clamp(22px,6vw,40px);box-shadow:0 12px 70px #00233355}
-.ev-public h1 {font-size:clamp(26px,5vw,36px);line-height:1.13;letter-spacing:-.05em;margin:12px 0}
-.ev-welcome form {display:grid;gap:12px;margin:24px 0;font-weight:650}
-.ev-welcome input {font:600 19px/1.2 monospace;padding:14px 12px;min-width:0;width:100%;border:1px solid #8dacaa;border-radius:12px;text-transform:uppercase;letter-spacing:.08em}
-.ev-invite a {text-decoration:none}
+.ev-dialog .ev-privacy {padding:14px;background:var(--ev-fog);border:1px solid var(--ev-line);border-radius:16px;margin:12px 0 16px}
+.ev-dialog .ev-privacy legend {padding:0 6px;font-size:15px}
+.ev-dialog .ev-privacy p {margin:8px 0 0;font-size:14px}
 .ev .ev-scroll:focus {outline:none}
 .ev .ev-options.ev-scale {grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
 .ev-scale label:nth-child(-n+5) {position:relative;display:flex;flex-direction:column;text-align:center;padding:8px 1px;gap:3px;font-size:clamp(11px,3vw,13px);line-height:1.12}

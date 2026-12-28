@@ -73,6 +73,11 @@ export const MODULE_HELP = {
     'För en enskild simmare går du till Simmare, öppnar simmarkortet och fäller ut Uppföljning · simmål. Där visas tolv månader i taget, med den senaste månaden först.',
     'Trender jämför avslutade månader. Utvecklingsmål och samtal visar aktuell status och kräver respektive menyval. Exportera urvalet med Excel eller Skriv ut / PDF.',
   ],
+  evaluation: [
+    'Välj vilka simmare som kan bjudas in. Enkäten är stängd tills du själv gör ett utskick.',
+    'Som superadmin kan du skicka ett test till 1–3 simmare. Radera testet och bjud sedan in enskilda simmare, flera grupper eller alla. Tränare väljer du separat.',
+    'Svaren räknas ihop utan namn. Den som vill kan signera sina kommentarer. Rapporter finns kvar i arkivet när modulen är avstängd.',
+  ],
   reports: [
     'Sammanställ klubbens verksamhet och jämför grupper eller perioder.',
     'Välj rapporttyp, grupper och datum. Rapporten kan presenteras eller exporteras. Huvudtränare och superadmin tilldelar rapporttyper, grupper och eventuell individvy under Tränarkonton.',

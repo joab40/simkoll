@@ -15,6 +15,13 @@ const date = '2026-10-29', id = '11111111-1111-4111-8111-111111111111'
 const activity = { calendarId: 'junior', uid: 'training-29', date, time: '18:00', title: 'Träning', location: 'Himlabadet', targetGroups: ['junior'] }
 const later = { ...activity, uid: 'camp-29', time: '22:00', title: 'Anmälan sportlovsläger', location: 'Grekland' }
 const sharedActivity = { ...activity, uid: 'black-training-29', title: 'Träning - Ungdom Svart', targetGroups: ['ungdom_svart'] }
+
+test('calendar link preserves booked duration for reminders separately from planned training minutes',()=>{
+  const gym={...activity,durationMinutes:90}
+  assert.equal(calendarFormValues(gym).calendarLink.durationMinutes,90)
+  assert.equal(calendarFormValues([gym,{...sharedActivity,durationMinutes:60}]).calendarLink.durationMinutes,null)
+  assert.equal(calendarFormValues(activity).calendarLink.durationMinutes,undefined)
+})
 const json = (value, status = 200) => new Response(JSON.stringify(value), { status })
 function fixture({ missingColumn = false, reordered = false } = {}) {
   const writes = []
