@@ -196,7 +196,8 @@ export default function QuickStart({model,name,stroke,calm,bonus,skill,level,pre
       </div>)}
       {done&&<div className="qs-entry-detail">
         <span>Grön zon <b>{entryRange(scale)}</b></span>
-        {back?<span>Underarm <b>{degrees(result.arm)}</b></span>:<span>Startnivå <b>{result.level}/100</b></span>}
+        {back&&<span>Underarm <b>{degrees(result.arm)}</b></span>}
+        <span>Startnivå <b>{result.level}/100</b></span>
         <span>Hand till fot <b>{result.spread} cm</b></span>
       </div>}
       <div role="status">{done&&record&&<b>Träningsbästa! </b>}{tip}</div>
@@ -217,8 +218,9 @@ export default function QuickStart({model,name,stroke,calm,bonus,skill,level,pre
         {' '}Den streckade linjen visar spelets mål på {degrees(target)}.</p>
       <p><b>Hand till fot</b> visar hur långt det är mellan händernas och fötternas ingång längs ytan.
         Se i reprisen hur kroppen sträcks ut i streamline efter ingången.</p>
-      {!back&&<p><b>Startnivån</b> bygger på Starter, Explosivitet och Teknik. I Min utveckling kan du jämföra
-        bensvepet med din första sparade pallstart i 3D. Välj Från start och sedan Jämför i slowmotion.</p>}
+      <p><b>Startnivån</b> bygger på Starter, Explosivitet och Teknik. I Min utveckling kan du jämföra
+        {back?' bågen och ingången med din första sparade ryggstart':' bensvepet med din första sparade pallstart'} i 3D.
+        Välj Från start och sedan Jämför i slowmotion.</p>
       <p>Din reaktion och vinkeln påverkar tiden på 25 m. Resten av längden simuleras direkt. Repriser kostar ingen energi.</p>
     </details>
   </div>

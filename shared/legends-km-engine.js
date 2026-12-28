@@ -84,7 +84,7 @@ export function swimRace(event,pool,athletes,random=Math.random,plan='even'){
   const strokes=lengthsFor(event,pool)
   const times=[],reactions=[],efforts=[]
   const first=athletes[0]
-  const flight=first&&!first.legacyClock&&strokes[0]!=='backstroke'?
+  const flight=first&&!first.legacyClock?
     {startLevel:startLevel(first.skills,(first.level||1)-1)}:{}
   const lengths=event.distance/pool
   for(const [leg,p] of athletes.entries()){

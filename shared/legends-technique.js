@@ -1,4 +1,4 @@
-import { entryFields,flightFields } from './legends-entry.js'
+import { backFlightFields,entryFields,flightFields } from './legends-entry.js'
 
 // One bounded profile per stroke. Entry targets also guide practice.
 const scale=(id,label,min=70,max=130)=>[id,label,100,min,max,5,'%']
@@ -33,7 +33,7 @@ const movement={
 export const groupsFor=stroke=>[
   ...movement[stroke],
   [stroke==='backstroke'?'Ryggstart':'Pallstart',...entryFields(stroke==='backstroke')],
-  ...(stroke==='backstroke'?[]:[['Bensvep från pall',...flightFields]]),
+  stroke==='backstroke'?['Båge och ingång',...backFlightFields]:['Bensvep från pall',...flightFields],
   ['Streamline och uppgång',
     angle('line','Streamline',6),['depth','Djup under vattnet',85,60,125,5,'cm']],
   ['Undervattensarbete',...(stroke==='breaststroke'?

@@ -1,7 +1,7 @@
 import { planningMonday } from './weekly-planning.js'
 import { favoriteStrokes } from './legends-player.js'
 import { sprint25 } from './legends-km-engine.js'
-import { blockAngleAllowed,progressStartLevel } from './legends-entry.js'
+import { entryAngleAllowed,progressStartLevel } from './legends-entry.js'
 import { relaySplit } from './legends-splits.js'
 
 export const practiceWindow = 20
@@ -75,8 +75,16 @@ export function recordDrill(state, mode, run, now) {
 export function validSprint(attempt) {
   return (attempt?.clock===undefined||attempt.clock===2) && typeof attempt?.id === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(attempt.id) &&
     sprintStrokes.includes(attempt.stroke) && typeof attempt.calm === 'boolean' &&
-    (attempt.angle===undefined||attempt.clock===2&&attempt.stroke!=='backstroke'&&blockAngleAllowed(attempt.angle)) &&
+    (attempt.angle===undefined||attempt.clock===2&&entryAngleAllowed(attempt.angle,attempt.stroke==='backstroke')) &&
     Number.isFinite(attempt.marker) && attempt.marker >= 0 && attempt.marker <= 1
+}
+
+export const firstStartKey=stroke=>stroke==='backstroke'?'firstBackStart':'firstBlockStart'
+
+// Only the swimmer's own development view receives these two baselines.
+export function savedStarts(practice){
+  const {firstBlockStart,firstBackStart}=practice??{}
+  return {...(firstBlockStart&&{firstBlockStart}),...(firstBackStart&&{firstBackStart})}
 }
 
 export function recordSprint(state, attempt, favorite, now, athlete) {
@@ -88,11 +96,14 @@ export function recordSprint(state, attempt, favorite, now, athlete) {
   const value = attempt.clock===2 ? sprint25(marker,stroke,athlete.model,athlete.progress) :
     relaySplit(marker, favorite, stroke, true, 0)
   const series = {...state.practice?.series, [key]:append(state, key, now, value)}
-  // Keep the first completed 3D block start outside the rolling window.
+  // Keep one completed 3D start per start type outside the rolling window.
   // Only the angle comes from the drill. Derive skill before any rewards.
-  const firstBlockStart=state.practice?.firstBlockStart??(attempt.angle!=null&&validSprint(attempt)?
-    {stroke,angle:attempt.angle,at:now,startLevel:progressStartLevel(athlete.progress)}:null)
-  return {series, weekly:weekly(state,series,now),...(firstBlockStart&&{firstBlockStart}),
+  const starts=savedStarts(state.practice)
+  const baseline=firstStartKey(stroke)
+  if(!starts[baseline]&&attempt.angle!=null&&validSprint(attempt)){
+    starts[baseline]={stroke,angle:attempt.angle,at:now,startLevel:progressStartLevel(athlete.progress)}
+  }
+  return {series, weekly:weekly(state,series,now),...starts,
     receipts:[id, ...receipts.slice(0, practiceWindow - 1)]}
 }
 

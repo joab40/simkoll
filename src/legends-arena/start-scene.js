@@ -28,8 +28,10 @@ export function startLane(model,stroke,technique){
     // Keep the high foot visible on tall avatars, with the same framing
     // for both sides of a comparison regardless of their start level.
     const lift=race.back?0:(.09+1.35*Math.max(0,p.size-1))*ramp(m.since,-.09,.08)*(1-ramp(m.since,.42,.7))
-    const surface=mix(race.back?.2:1.21,Math.max(.14,m.y-.16),wide)+lift
-    const height=mix(surface,Math.min(-.46,m.y-.14),submerged)
+    // A fixed waterline makes the height of two back starts comparable.
+    // Keep both surface crossings in view as the shoulders submerge.
+    const surface=race.back?mix(.22,.56,wide):mix(1.21,Math.max(.14,m.y-.16),wide)+lift
+    const height=mix(surface,race.back?-.36:Math.min(-.46,m.y-.14),submerged)
     const depth=2.65+.54*wide
     const extra=Math.max(0,p.drill.angle-30)*.043*ramp(m.since,race.back?.34:.27,.52)
     const ready=race.back?0:1-ramp(m.since,-.23,.12)
@@ -41,7 +43,7 @@ export function startLane(model,stroke,technique){
   return race
 }
 
-export function startScene(canvas,model,stroke,technique,guide,fail){
+export function startScene(canvas,model,stroke,technique,guide,fail,markers){
   const race=startLane(model,stroke,technique)
   const p=race.winner
   function lock(angle,settings=p.technique,level=p.startLevel){
@@ -54,6 +56,14 @@ export function startScene(canvas,model,stroke,technique,guide,fail){
   }
   lock(p.drill.angle)
   const guides={current(camera,time,view,[pose]){
+    if(markers&&time>=p.drill.contacts.hands.time-.001){
+      for(const [key,hit] of Object.entries(p.drill.contacts)){
+        const point=pose.center.clone().set(hit.x,0,pose.center.z).project(camera)
+        const style=markers.style
+        style.setProperty('--'+key+'-x',50*(1+point.x)+'%')
+        style.setProperty('--'+key+'-y',50*(1-point.y)+'%')
+      }
+    }
     if(Math.abs(time-p.drill.contacts.hands.time)>.001)return
     // Measure in the centre plane to remove perspective on the near arm.
     const hip=pose.center.clone().project(camera)
@@ -81,5 +91,6 @@ export function startScene(canvas,model,stroke,technique,guide,fail){
   }
   if(!render(-.3,0))return null
   const spread=()=>Math.round(100*Math.abs(p.drill.contacts.hands.x-p.drill.contacts.feet.x))
-  return {render,dispose:viewport.dispose,lock,spread}
+  const feetTime=()=>p.drill.contacts.feet.since
+  return {render,dispose:viewport.dispose,lock,spread,feetTime}
 }

@@ -30,7 +30,7 @@ import { tourDay, tourHeadline, calendarPhase, shortDate } from '../shared/legen
 import { meetById, programme } from '../shared/legends-tour.js'
 import { eventLabel, eventCode } from '../shared/legends-km-engine.js'
 import { sprintTraining,trainingView } from '../shared/legends-training.js'
-import { recordSprint } from '../shared/legends-practice.js'
+import { firstStartKey,recordSprint } from '../shared/legends-practice.js'
 import { demoLevels, demoPlayerKey, readDemoTraining, demoTraining, storeDemoTraining, demoWeek,demoPoints } from './legends-demo.js'
 import { deferredPanel } from './deferred-panel.jsx'
 
@@ -594,7 +594,7 @@ export default function LegendsCareer({ accountId, initialDay, initialMeet, init
       }
       setPlayer(next)
       if(training?.center)progress.played(training.center)
-      if(!demo&&attempt?.angle!=null&&!progress.data?.firstBlockStart)progress.refresh()
+      if(!demo&&attempt?.angle!=null&&!progress.data?.[firstStartKey(attempt.stroke)])progress.refresh()
       if (!event) go(afterSave || (player ? 'home' : 'welcome'))
       return training?.result
     } catch (error) {

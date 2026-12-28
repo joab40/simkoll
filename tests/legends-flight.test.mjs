@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { startLevel,progressStartLevel,flightFields,sweepCue,sweepProgress } from '../shared/legends-entry.js'
+import { backCue,backFlightFields,backProgress,startLevel,progressStartLevel,flightFields,sweepCue,sweepProgress } from '../shared/legends-entry.js'
 import { defaultTechniques,techniqueDefaults,validTechniques } from '../shared/legends-technique.js'
 import { initial } from '../shared/legends-player.js'
-import { recordSprint,practiceView,validSprint } from '../shared/legends-practice.js'
+import { recordSprint,practiceView,savedStarts,validSprint } from '../shared/legends-practice.js'
 import { swimRace,raceSkills } from '../shared/legends-km-engine.js'
 import { beginTrial,competitionBook,finishTrial,trialKey } from '../shared/legends-trials.js'
 import { logSwim } from '../shared/legends-tour-season.js'
@@ -113,10 +113,17 @@ test('backstroke and relay exchanges do not get a block sweep, including a medle
     const score=swimRace(relay,25,team,()=>.5)
     const lane={...score,lane:4,id:0,swimmers:team.flatMap(a=>[a,a])}
     const {winner}=raceFromHeat({lanes:[lane],event:relay,pool:25,laneCount:8})
-    assert.equal(winner.legs[0].startLevel,stroke==='medley'?undefined:level)
+    assert.equal(winner.legs[0].startLevel,level)
     for(const [i,p] of winner.legs.entries()){
       if(!i&&stroke==='freestyle')assert.ok(pose(p,.124).m.sweep>0)
-      else assert.deepEqual(legs({...p,startLevel:100},.124),legs({...p,startLevel:0},.124))
+      else if(!i){
+        const {m}=pose(p,.124)
+        assert.ok(m.backLevel>0)
+        assert.equal(m.sweep,0)
+      }else{
+        assert.equal(pose(p,.124).m.backLevel,null)
+        assert.deepEqual(legs({...p,startLevel:100},.124),legs({...p,startLevel:0},.124))
+      }
     }
   }
 })
@@ -126,7 +133,7 @@ test('only the first completed 3D block start is kept privately, even after the 
   const swimmer={model:initial,progress:trained}
   const state={}
   for(const angle of [0,20.5,27.23,52.5,'32',NaN])assert.equal(validSprint({...attempt,angle}),false)
-  assert.equal(validSprint({...attempt,stroke:'backstroke',angle:32}),false)
+  assert.equal(validSprint({...attempt,stroke:'backstroke',angle:46.5}),false)
   for(const stroke of ['backstroke','freestyle']){
     state.practice=recordSprint(state,{...attempt,id:crypto.randomUUID(),stroke},'freestyle',100,swimmer)
     assert.equal(state.practice.firstBlockStart,undefined)
@@ -156,5 +163,137 @@ test('older studio profiles receive defaults on read and new controls have bound
       bad.butterfly[id]=value
       assert.ok(!validTechniques(bad))
     }
+  }
+})
+
+test('back starts lift the hips earlier and gather the feet at the hand entry, with the same angles in drills and races',()=>{
+  const base=techniqueSwimmer(4,'backstroke')
+  for(const size of [.93,1,1.16]){
+    let previous
+    for(const startLevel of [0,25,50,75,100]){
+      const p={...base,size,startLevel}
+      const drill={...p,drill:{angle:32.5}}
+      const {hands,feet}=blockContacts(p)
+      const spread=Math.abs(hands.x-feet.x)
+      assert.ok(hands.since<feet.since)
+      for(const t of [0,.16,.3,hands.since,feet.since])assert.deepEqual(pose(drill,t),pose(p,t))
+      const {m}=pose(p,hands.since)
+      assert.equal(m.backLevel,startLevel/100)
+      assert.ok(Math.abs(m.pitch*180/Math.PI+32.5)<.01)
+      if(previous){
+        assert.ok(pose(p,0).center.y>pose(previous,0).center.y)
+        assert.ok(pose(p,.16).center.y>pose(previous,.16).center.y)
+        assert.ok(toes(p,.30)[0].y<toes(previous,.30)[0].y)
+        const earlier=blockContacts(previous)
+        assert.deepEqual(hands,earlier.hands)
+        assert.ok(spread<Math.abs(earlier.hands.x-earlier.feet.x))
+        assert.deepEqual(pose(p,2),pose(previous,2))
+      }
+      if(startLevel===100)assert.ok(spread<.1)
+      previous=p
+    }
+  }
+})
+
+test('wall contact and joint lengths hold, and the feet clear the water only once, even at shallow entry',()=>{
+  const base=techniqueSwimmer(4,'backstroke')
+  for(const [angle,technique] of [
+    [19,{backEntry:27,backArm:45,backLift:0,backArch:18,backFollow:28}],
+    [32.5,{}],
+    [46,{backEntry:38,backArm:55,backLift:13,backArch:18,backFollow:28}],
+  ])for(const size of [.93,1.16])for(const startLevel of [0,100]){
+    const p={...base,size,technique,startLevel,drill:{angle}}
+    const {hands,feet}=blockContacts(p)
+    assert.ok(Math.abs(pose(p,hands.since).m.pitch*180/Math.PI+angle)<.01)
+    let prev,clear=false
+    for(let ms=-240;ms<=1450;ms+=3){
+      const t=ms/1000
+      const {limbs:[{leg}],lower,center}=pose(p,t)
+      const ankle=leg.ankle.clone().applyQuaternion(lower).multiplyScalar(size).add(center)
+      const toe=ankle.clone().addScaledVector(leg.foot.clone().applyQuaternion(lower),.19*size)
+      assert.ok(Math.abs(leg.knee.distanceTo(leg.hip)-.456)<.00001)
+      assert.ok(Math.abs(leg.knee.distanceTo(leg.ankle)-.44)<.00001)
+      if(t<=0)assert.ok(Math.abs(ankle.x/size-.053)<.0001)
+      if(prev)assert.ok(toe.distanceTo(prev)<.055)
+      if(toe.y>0)clear=true
+      if(clear&&t<feet.since-.002)assert.ok(toe.y>=0)
+      if(t>feet.since+.002)assert.ok(toe.y<0)
+      prev=toe
+    }
+    assert.ok(clear)
+  }
+})
+
+test('backstroke trial, saved race and PB ghost retain their own level without changing old replays',()=>{
+  const back={...event,stroke:'backstroke'}
+  const attempt=beginTrial(back,initial,trained,{},'test',0)
+  assert.equal(trialRace(attempt,athlete).me.startLevel,level)
+  const {last,tests}=finishTrial({active:attempt},{id:'test',moves:[220,0],startLevel:100},50000,'2026-01-15')
+  const score=last.result
+  assert.equal(score.startLevel,level)
+  const next=beginTrial(back,initial,careerProgress(),{tests},'new',0)
+  assert.equal(next.ghost.startLevel,level)
+  assert.equal(next.base.startLevel,0)
+  const replay=row=>raceFromHeat(trialReplayHeat(back,25,athlete,row)).winner
+  const p=replay(score),old=replay({...score,startLevel:undefined})
+  assert.equal(pose(p,.16).m.backLevel,level/100)
+  assert.equal(pose(old,.16).m.backLevel,null)
+  assert.equal(pose({...p,legacyMotion:true},.16).m.backLevel,null)
+  assert.equal(pose(p,p.marks[0]-p.reaction+.16).m.backLevel,null)
+  assert.equal(p.finish,old.finish)
+  assert.equal(p.reaction,old.reaction)
+  assert.deepEqual(p.times,old.times)
+})
+
+test('private first back and block starts survive each other and history rollover in either order',()=>{
+  const attempt={id:crypto.randomUUID(),clock:2,calm:false,marker:.5,stroke:'backstroke',startLevel:100}
+  for(const angle of [19,32.5,46])assert.ok(validSprint({...attempt,angle}))
+  for(const angle of [18.5,46.5,32.2,NaN,'32'])assert.ok(!validSprint({...attempt,angle}))
+  assert.ok(!validSprint({...attempt,clock:undefined,angle:32}))
+  for(const backFirst of [true,false]){
+    const state={}
+    const record=(stroke,angle,at,progress=trained)=>{
+      const run={...attempt,stroke,angle,id:crypto.randomUUID()}
+      state.practice=recordSprint(state,run,'freestyle',at,{model:initial,progress})
+    }
+    record('backstroke',undefined,100)
+    assert.deepEqual(savedStarts(state.practice),{})
+    if(backFirst)record('backstroke',31.5,200)
+    record('breaststroke',35,300)
+    if(!backFirst)record('backstroke',31.5,400)
+    for(let i=0;i<24;i++)record('backstroke',38,500+i,careerProgress())
+    assert.deepEqual(savedStarts(state.practice),{
+      firstBackStart:{angle:31.5,startLevel:level,at:backFirst?200:400,stroke:'backstroke'},
+      firstBlockStart:{angle:35,startLevel:level,at:300,stroke:'breaststroke'},
+    })
+    assert.deepEqual(savedStarts(practiceView(state)),{})
+  }
+})
+
+test('backstroke controls are bounded and independent, and older studio profiles get defaults',()=>{
+  const old=structuredClone(defaultTechniques)
+  for(const [id,,initial,min,max,step] of backFlightFields){
+    delete old.backstroke[id]
+    assert.equal(defaultTechniques.freestyle[id],undefined)
+    for(const value of [min-step,initial+step/2,max+step,NaN]){
+      const bad=structuredClone(defaultTechniques)
+      bad.backstroke[id]=value
+      assert.ok(!validTechniques(bad))
+    }
+  }
+  assert.deepEqual(techniqueDefaults(old),defaultTechniques)
+  assert.ok(!validTechniques(old))
+  assert.equal(backProgress(40,{backPeak:80}),.5)
+  assert.equal(backCue(60,{backPeak:60}),backCue(100))
+  const off={backLift:0,backArch:0,backFollow:0}
+  assert.match(backCue(100,off),/avstängd/)
+  const p=techniqueSwimmer(4,'backstroke')
+  for(const [technique,a,b] of [[off,0,100],[{backPeak:60},60,100]]){
+    const from={...p,technique,startLevel:a},to={...p,technique,startLevel:b}
+    for(const t of [0,.16,.3,.85,1.1]){
+      assert.deepEqual(pose(from,t).center,pose(to,t).center)
+      assert.deepEqual(toes(from,t),toes(to,t))
+    }
+    assert.deepEqual(blockContacts(from),blockContacts(to))
   }
 })

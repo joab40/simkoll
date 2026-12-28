@@ -153,7 +153,7 @@ export default function LegendsRelay({ week,partners,ability,guard,session,energ
 
   function finishSprint(marker,angle){
     const attempt={id:run.current?.roundId||crypto.randomUUID(),marker,stroke:event,calm,clock:2}
-    if(angle!=null&&event!=='backstroke')attempt.angle=angle
+    if(angle!=null)attempt.angle=angle
     if(run.current)attempt.training=true
     Promise.resolve(finish.current?.('start',attempt)).then(showReward)
   }

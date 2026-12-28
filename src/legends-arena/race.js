@@ -1,5 +1,5 @@
 import { fatigueAt } from '../../shared/legends-pacing.js'
-import { angleScale,forearmAngle,sweepProgress } from '../../shared/legends-entry.js'
+import { angleScale,backProgress,forearmAngle,sweepProgress } from '../../shared/legends-entry.js'
 import { characterTraits } from '../legends-graphics/identity.js'
 import { breastClock, breastKickTime, breakoutTime, crawlBreath, pulloutTime, standardTechnique, strokeClock, strokeProfile, surfaceBreath, surfaceTempo } from './technique.js'
 import { swimRace, eventLabel, eventCode, lengthsFor } from '../../shared/legends-km-engine.js'
@@ -397,6 +397,18 @@ export function motion(p,t){
   const arch=backStart?ramp(launch,.11,.39)*(1-ramp(launch,.49,.79)):0
   y+=.126*arch
   pitch-=.195*arch
+  // Keep archived starts without a recorded level on their original path.
+  // The earlier hip extension pivots around the feet while still on the wall.
+  const backLevel=backStart&&!p.exchange&&!p.legacyMotion&&p.startLevel!=null&&launch<1.53?
+    backProgress(p.startLevel,settings):null
+  let footTarget
+  if(backLevel!=null&&launch<.46){
+    const lift=settings.backLift*backLevel/100
+    const drive=ramp(launch,.046,backRelease)*(1-ramp(launch,.24,.46))
+    y+=(lift-.016)*drive
+    distance-=.5*lift*drive
+    pitch-=1.5*lift*drive
+  }
   // Fade angle offsets out at the contact planes. Position along the
   // lane is determined exclusively by the original race clock.
   let alignment=0,armBend=0
@@ -418,6 +430,18 @@ export function motion(p,t){
       const reach=.514*Math.sin(angle*rad)+.76*Math.sin(arm*rad)
       const rise=ramp(launch,backRelease,.46)*(1-ramp(launch,.46,.91))
       y+=(reach-.29)*rise
+      if(backLevel!=null){
+        // A lower drive delays trunk rotation. All levels converge on the
+        // selected trunk and forearm angles before the hands reach the water.
+        const late=(1-settings.backLift*backLevel/11)*ramp(launch,backRelease,.37)*(1-ramp(launch,.37,.47))
+        y-=.154*late
+        pitch+=.209*late+.097*ramp(launch,.315,.411)*(1-ramp(launch,.411,.49))
+        // Estimate where the hands enter from the horizontal reach and
+        // the hips' travel during descent. Actual contacts come from the rig.
+        const span=.514*Math.cos(angle*rad)+.76*Math.cos(arm*rad)
+        const handTarget=1.94+span-.21*(reach-.86)
+        footTarget=handTarget-(31-settings.backFollow*backLevel)/100-.004*Math.abs(angle-scale.target)
+      }
     }
     // Let the heels follow the hands before levelling out under water.
     if(blockStart)y+=.14*ramp(launch,.86,1.16)*(1-ramp(launch,1.21,1.54))
@@ -572,7 +596,7 @@ export function motion(p,t){
   // Keep the deep tuck separate from foot contact and wall extension.
   const curl=legacy?0:ramp(somersault,-.79,-.49)*(1-ramp(somersault,-.35,-.14))*settings.tuck/100
   const sweep=blockStart?sweepProgress(p.startLevel,settings):0
-  return {fatigue,effort,settings,sweep,pivot,origin,singleKick,insweep,exchange:p.exchange,x:returning?p.pool-distance:distance,y,z:p.z,pitch,roll,set,fold,launch,flip,done,alignment,armBend,
+  return {fatigue,effort,settings,sweep,backLevel,footTarget,pivot,origin,singleKick,insweep,exchange:p.exchange,x:returning?p.pool-distance:distance,y,z:p.z,pitch,roll,set,fold,launch,flip,done,alignment,armBend,
     returning,swim,breath,flyLift,clock,steadyClock,kickClock,profile,charge,finishCycles,tempo,dolphin,pulse,
     lateral,crawlRoll,backRoll,rollingIn,arch,curl,pullout,legPull:drill?.legPull,legacy,mirror,dir,stroke,backStart,blockStart,wall,until,since,
     distance,gap,openTurn,touch,padReach:finish?.extension,index:i,previous:p.strokes[i-1]}

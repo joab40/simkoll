@@ -15,6 +15,12 @@ export const flightFields=[
   ['legGather','Tidigare bensamling',35,0,65,5,'ms'],
   ['sweepPeak','Startnivå för fullt svep',100,50,100,5,'p'],
 ]
+export const backFlightFields=[
+  ['backLift','Extra höftlyft vid frånskjut',11,0,13,1,'cm'],
+  ['backArch','Extra båge i luften',16,0,18,1,'°'],
+  ['backFollow','Tätare ingång från hand till fot',26,0,28,1,'cm'],
+  ['backPeak','Startnivå för full ryggstart',100,50,100,5,'p'],
+]
 
 // Store only the movement level on the race clock. It never feeds back
 // into the race time, training rewards or the target entry angle.
@@ -27,6 +33,16 @@ export const progressStartLevel=progress=>startLevel(Object.fromEntries(
 
 // Labels describe the continuous motion, never a jump in pose or speed.
 export const sweepProgress=(level,settings)=>Math.min(1,Math.max(0,level||0)/(settings?.sweepPeak??100))
+export const backProgress=(level,settings)=>Math.min(1,Math.max(0,level||0)/(settings?.backPeak??100))
+export function backCue(level,settings){
+  if(settings?.backLift===0&&settings.backArch===0&&settings.backFollow===0)return 'Ryggstartens progression är avstängd i Balansstudion.'
+  const u=backProgress(level,settings)
+  if(u<=.25)return 'Frånskjut · Följ höften när fötterna lämnar väggen.'
+  if(u<=.5)return 'Höftlyft · Se hur höften leder rörelsen upp ur vattnet.'
+  if(u<=.75)return 'Båge · Följ höften när armarna sträcks bakåt över huvudet.'
+  if(u<=.9)return 'Ingång · Händerna bryter ytan först. Följ sedan hälarna.'
+  return 'Samlad ingång · Jämför var händerna och fötterna bryter vattenytan.'
+}
 export function sweepCue(level,settings){
   if(settings?.legSweep===0)return 'Bensvepet är avstängt i Balansstudion.'
   const u=sweepProgress(level,settings)
@@ -49,12 +65,12 @@ export function angleScale(back,settings){
   return {min:target-range,target,max:target+range,zone,arm:back?read(wall[1]):target}
 }
 
-// Validate a half-degree tap against the widest possible published block
+// Validate a half-degree tap against the widest possible published start
 // profile, including starts completed while a new target was published.
-export function blockAngleAllowed(angle){
-  const [id,,,min,max]=block[0]
+export function entryAngleAllowed(angle,back){
+  const [id,,,min,max]=entryFields(back)[0]
   return Number.isFinite(angle)&&Number.isInteger(2*angle)&&
-    angle>=angleScale(false,{[id]:min}).min&&angle<=angleScale(false,{[id]:max}).max
+    angle>=angleScale(back,{[id]:min}).min&&angle<=angleScale(back,{[id]:max}).max
 }
 
 // Keep the forearms steeper than the trunk as the back arches. At the

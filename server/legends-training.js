@@ -1,4 +1,5 @@
 import { gymConfig } from '../shared/legends-gym.js'
+import { savedStarts } from '../shared/legends-practice.js'
 import { readEnergy,settleEnergy } from './legends-energy.js'
 import { defaultEnergyRules,energyRulesError,weeklySources } from '../shared/legends-energy.js'
 import { specialRules,strokeTotals } from '../shared/legends-special.js'
@@ -314,7 +315,7 @@ export async function legendsTraining(profileId,trainingGroup,body,gameFilter,st
     }
   }
   const revision=player.training_revision
-  if(home&&player.training_state.practice?.firstBlockStart)context.development.firstBlockStart=player.training_state.practice.firstBlockStart
+  if(home)Object.assign(context.development,savedStarts(player.training_state.practice))
   if(home)context.development.goals=goalView(player,goals)
   if(home)context.development.raceWeek=raceWeek(player.tour_ledger,today,tour,player.training_state.socialStarts)
   if(home)context.development.tour=tourHeadline(player.tour_ledger||{},player.tour_plans||{},today,tour)

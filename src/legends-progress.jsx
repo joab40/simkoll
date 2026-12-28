@@ -275,7 +275,7 @@ export default function MyProgress({player,progress,back,train,start,demo,goals,
           <Compare {...{player,show,now,previous,period,toggle}}/>
           <Skills {...{now,previous,period}}/>
         </div>
-        <StartReview model={player.model} growth={progress.display?.growth} first={data.firstBlockStart}
+        <StartReview model={player.model} growth={progress.display?.growth} first={data.firstBlockStart} firstBack={data.firstBackStart}
           now={now} previous={previous} period={period} label={labels[period]} train={start}/>
         <CareerPath now={now} levels={levels} train={train}/>
         <Training {...{now,previous,period,areas:data.areas,train}}/>

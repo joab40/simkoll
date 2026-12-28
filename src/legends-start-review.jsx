@@ -1,5 +1,5 @@
 import React,{useMemo,useState} from 'react'
-import { angleScale,degrees,progressStartLevel,sweepCue } from '../shared/legends-entry.js'
+import { angleScale,backCue,degrees,progressStartLevel,sweepCue } from '../shared/legends-entry.js'
 import { strokeName } from '../shared/legends-player.js'
 import { standardTechnique } from '../shared/legends-technique.js'
 import { usePublished } from './legends-studio-context.js'
@@ -8,28 +8,38 @@ import './legends-start-review.css'
 
 const date=new Intl.DateTimeFormat('sv-SE',{day:'numeric',month:'short',year:'numeric',timeZone:'Europe/Stockholm'})
 
-export default function StartReview({model,growth,now,previous,first,period,label,train}){
-  const [open,toggle]=useState(false)
+// Only mount one WebGL player at a time, even when comparing both starts.
+export default function StartReview({first,firstBack,...props}){
+  const [active,select]=useState(null)
+  return [false,true].map(back=><Review key={String(back)} {...props} back={back}
+    first={back?firstBack:first} open={active===back} toggle={()=>select(active===back?null:back)}/>)
+}
+
+function Review({model,growth,now,previous,first,period,label,train,back,open,toggle}){
   const [mode,choose]=useState('now')
   const swimmer=useMemo(()=>({...model,careerGrowth:growth}),[model,growth])
   const saved=period==='start'&&first
+  const kind=back?'ryggstart':'pallstart'
+  const title='Min '+kind
   const favorite=['breaststroke','butterfly'].includes(model.favoriteStroke)?model.favoriteStroke:'freestyle'
-  const stroke=first?.stroke??favorite
+  const stroke=back?'backstroke':first?.stroke??favorite
   const settings=usePublished('technique')?.value?.[stroke]
-  const angle=saved?saved.angle:angleScale(false,settings).target
+  const angle=saved?saved.angle:angleScale(back,settings).target
   const earlier=saved?saved.startLevel:progressStartLevel(previous)
   const current=progressStartLevel(now)
-  const peak=settings?.sweepPeak??standardTechnique.sweepPeak
+  const key=back?'backPeak':'sweepPeak'
+  const peak=settings?.[key]??standardTechnique[key]
+  const full=back?'Full båge':'Fullt svep'
   const before=saved?'Första sparade':period==='start'?'Grundnivå':label
-  const options=[['before',before,earlier],['now','Idag',current],['full','Fullt svep',peak]]
+  const options=[['before',before,earlier],['now','Idag',current],['full',full,peak]]
   const level=options.find(([key])=>key===mode)[2]
-  return <section className="lp-flight" aria-label="Min pallstart">
+  return <section className="lp-flight" aria-label={title}>
     <div className="lp-flight-head">
       <div>
         <small>Startnivå · {strokeName(stroke)}</small>
-        <h3>Min pallstart <strong>{earlier} → {current}</strong></h3>
+        <h3>{title} <strong>{earlier} → {current}</strong></h3>
       </div>
-      <button type="button" aria-expanded={open} onClick={()=>toggle(!open)}>
+      <button type="button" aria-expanded={open} onClick={toggle} aria-label={(open?'Stäng 3D':'Jämför i slowmotion')+' · '+title}>
         {open?'Stäng 3D':'Jämför i slowmotion'}</button>
     </div>
     {open&&<div className="lp-flight-review">
@@ -39,14 +49,14 @@ export default function StartReview({model,growth,now,previous,first,period,labe
             {title}<b>{points} p</b>
           </button>)}
         </div>
-        <p className="lp-flight-cue" aria-live="polite">{sweepCue(level,settings)}</p>
-        <p>{saved?'Första sparade pallstarten den '+date.format(saved.at)+' återskapas med din dåvarande nivå.':
-          period==='start'?'Grundnivån är simulerad. Din första genomförda pallstart i 3D-träningen sparas här.':
+        <p className="lp-flight-cue" aria-live="polite">{back?backCue(level,settings):sweepCue(level,settings)}</p>
+        <p>{saved?'Första sparade '+kind+'en den '+date.format(saved.at)+' återskapas med din dåvarande nivå.':
+          period==='start'?'Grundnivån är simulerad. Din första genomförda '+kind+' i 3D-träningen sparas här.':
           'Den tidigare starten simuleras med dina poäng från periodens början.'}
-          {' '}Alla lägen visar dagens avatar och inställningar med samma ingångsvinkel på {degrees(angle)}.</p>
-        <p>Pausa och växla mellan nivåerna. Fullt svep är en förhandsvisning.</p>
+          {' '}Alla lägen visar dagens avatar och inställningar med samma {back?'bålvinkel':'ingångsvinkel'} på {degrees(angle)}.</p>
+        <p>Pausa och växla mellan nivåerna. {full} är en förhandsvisning.</p>
         <p>Starter, explosivitet och teknik bygger din startnivå. Starter väger tyngst.</p>
-        <button type="button" className="sc-quiet" onClick={()=>train(stroke)}>Träna pallstart →</button>
+        <button type="button" className="sc-quiet" onClick={()=>train(stroke)}>Träna {kind} →</button>
       </div>
       <StartPlayback key={stroke} model={swimmer} stroke={stroke} settings={settings} angle={angle} level={level}/>
     </div>}

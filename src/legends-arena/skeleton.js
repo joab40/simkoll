@@ -425,7 +425,29 @@ function breastLeg(knee,ankle,foot,m,hip,side){
 }
 
 // The planted feet and the bent lower body share the same frame.
-function pelvicPitch(m){
+function pelvicPitch(m,size){
+  if(m.backLevel!=null){
+    const t=m.launch
+    const bend=(.49+1.35*m.armBend)+(m.settings.backArch*m.backLevel-16)*pi/180*ramp(t,.273,.431)
+    let flight=m.pitch*ramp(t,0,.4)+bend*m.arch
+    const radius=1.085 // thigh + shin + pointed foot, with a .09 rad ankle angle
+    // On shallow starts let the legs clear the surface before completing
+    // the arch. The knee and ankle are still constrained at wall release.
+    if(t>backRelease&&t<.62){
+      const clearance=Math.asin(Math.min(1,(m.y-.045)/radius))+.016
+      flight=mix(flight,Math.min(flight,clearance),ramp(t,backRelease,.35)*(1-ramp(t,.5,.62)))
+    }
+    const follow=ramp(t,.76,1.01)*(1-ramp(t,1.24,1.5))
+    if(!follow)return flight
+    // Keep the trailing legs straight. As the hips submerge, rotate them
+    // towards the entry left by the hands. The toes descend through it
+    // before the first kick. Work in body lengths around the water plane.
+    const y=m.y*mix(1,1/size,ramp(t,.85,1.24))
+    const remaining=m.footTarget-m.distance+Math.sqrt(Math.max(0,radius*radius-y*y))
+    const height=.57*Math.tanh(remaining*1.14)
+    const pitch=Math.asin(Math.max(-1,Math.min(1,(y-height)/radius)))+.016
+    return mix(flight,pitch,follow)
+  }
   // The chest starts levelling under water before the feet follow
   // the hands through the surface.
   const entry=m.blockStart?.52*ramp(m.launch,.91,1.16)*(1-ramp(m.launch,1.16,1.51)):
@@ -481,20 +503,28 @@ function leg(m,side,hip,wave,size){
     const close=m.swim+m.dolphin
     ankle.sub(knee).applyAxisAngle(Y,-side*.092*close).add(knee)
   }
-  const plant=m.backStart?1-ramp(m.launch,backRelease,.48):
+  const plant=m.backStart?1-ramp(m.launch,backRelease,m.backLevel==null?.48:.40):
     m.blockStart?1-ramp(m.launch,side>0?footRelease:.016,side>0?.365:.156):
     1-ramp(m.launch,side>0?footRelease:.016,side>0?.41:.308)
   if(m.backStart&&plant>0){
-    const angle=pelvicPitch(m)
+    const angle=pelvicPitch(m,size)
     const target=vec(.053-m.x,-.32-m.y,-side*.12).applyAxisAngle(Z,-angle).applyAxisAngle(X,pi)
-    const [k,f]=bend(hip,ankle.lerp(target,plant),vec(.12,1,side*.29),.456,.44)
+    ankle.lerp(target,plant)
+    // Ease through the last centimetre of knee extension after release.
+    if(m.backLevel!=null&&plant<1&&m.launch<.3){
+      const d=hip.distanceTo(ankle)
+      if(d>.886)ankle.sub(hip).setLength(.896-.01*Math.exp(-100*(d-.886))).add(hip)
+    }
+    // In the supine frame negative Y brings the knees up towards the chest.
+    const [k,f]=bend(hip,ankle,vec(.12,m.backLevel==null?1:-1,side*.29),.456,.44)
     knee.copy(k);ankle.copy(f)
-    dir(foot,vec(.03,-1,0).applyAxisAngle(Z,angle),plant)
+    if(m.backLevel==null)dir(foot,vec(.03,-1,0).applyAxisAngle(Z,angle),plant)
+    else foot.copy(polar(1,mix(-pi+.09,angle-Math.atan2(1,.03),plant)))
   }else if(plant>0){
     const raised=m.set*(side<0?1:0)
     // Both the block and the foot angle are fixed in pool coordinates
     // even while the pelvis is rotating through the push.
-    const pitch=pelvicPitch(m)
+    const pitch=pelvicPitch(m,size)
     // Let the toes clear the front lip before pointing the foot in flight.
     const wedge=m.blockStart&&side<0?rearAnkle(size):null
     const lift=side>0?.11*ramp(m.launch,footRelease,.204)*(1-ramp(m.launch,.204,.33)):
@@ -571,7 +601,7 @@ export function skeleton(p,t){
   const hips=m.stroke==='backstroke'&&!m.legacy?
     m.roll-m.backRoll+rotatingHips(m):
     m.roll-(m.roll-baseRoll)*(m.profile?.hipDamping??.63)*m.swim
-  const lower=heading.clone().multiply(rot(Z,pelvicPitch(m))).multiply(rot(X,hips))
+  const lower=heading.clone().multiply(rot(Z,pelvicPitch(m,p.size))).multiply(rot(X,hips))
   const wave=bodyWave(m)
   const center=vec(m.x,m.y,m.z)
   if(wave)center.addScaledVector(vec(0,1).applyQuaternion(trunk),wave.hip*p.size)

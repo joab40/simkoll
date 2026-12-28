@@ -56,7 +56,7 @@ function clipsFor(p,stroke,settings,medley){
   const pull=r+first.pull+.78
   return {
     all:['Hela loppet',-2.2,f+.65,-1.9,'Följ hela loppet eller välj ett moment för att granska det i detalj.'],
-    start:['Start',-1.6,r+1.25,back?r+.45:r,back?'Följ höften och ryggen när simmaren lämnar väggen.':'Se när bakre foten släpper. Följ armbågarna uppåt och händerna framåt när främre benet sträcks ut.'],
+    start:['Start',-1.6,r+1.25,back?r+.16:r,back?'Följ höften och ryggen när simmaren lämnar väggen.':'Se när bakre foten släpper. Följ armbågarna uppåt och händerna framåt när främre benet sträcks ut.'],
     line:[breast?'Svaldrag':'Streamline',r+.64,origin+.1,breast?pull:r+first.kickoff+.4,breast?
       'En fjärilskick i streamline, sedan svaldrag till låren. Händerna går fram nära kroppen, benen sparkar ihop och simmaren glider före uppgången.':
       'Se hur armarna ramar in huvudet och hur vågen går från bröstryggen ut till fötterna.'],
@@ -130,7 +130,7 @@ function StartBand({time,swimmer,settings,jump}){
   const entry=useMemo(()=>blockContacts({...swimmer,technique:settings}),[swimmer,settings])
   const back=swimmer.strokes[0]==='backstroke'
   const launchMarks=[[back?'Vid väggen':'På pallen',-.3],['Tryck ifrån',-.055],[back?'Väggsläpp':'Pallsläpp',0],
-    back?['Båge',.26]:['Bensvep',.124],['Ingång',entry.hands.time-reaction]]
+    back?['Båge',.16]:['Bensvep',.124],['Ingång',entry.hands.time-reaction]]
   const delta=time-reaction
   const active=launchMarks.reduce((best,[,at],i)=>Math.abs(at-delta)<Math.abs(launchMarks[best][1]-delta)?i:best,0)
   return <div className="st-cycle">

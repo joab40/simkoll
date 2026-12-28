@@ -1,5 +1,5 @@
 import React,{useState} from 'react'
-import { angleScale,degrees,entryFields,entryRange,flightFields,sweepCue } from '../shared/legends-entry.js'
+import { angleScale,backCue,backFlightFields,degrees,entryFields,entryRange,flightFields,sweepCue } from '../shared/legends-entry.js'
 import { initial,presets,strokeName } from '../shared/legends-player.js'
 import { defaultTechniques } from '../shared/legends-technique.js'
 import { StudioBar,useStudioEditor } from './legends-studio-editor.jsx'
@@ -17,7 +17,8 @@ export default function StartLab(){
   const back=stroke==='backstroke'
   const settings=editor.value[stroke]
   const [level,setLevel]=useState(100)
-  const fields=back?entryFields(true):[...entryFields(false),...flightFields]
+  const motion=back?backFlightFields:flightFields
+  const fields=[...entryFields(back),...motion]
   const scale=angleScale(back,settings)
   const live=angleScale(back,editor.live[stroke])
   function apply(values,id){
@@ -51,9 +52,9 @@ export default function StartLab(){
           <div><small>I spelet</small><strong>{entryRange(live)}</strong></div>
           <div><small>Grön zon i utkastet</small><strong>{entryRange(scale)}</strong></div>
         </div>
-        {!back&&<>
-          <h3>Bensvep från pall</h3>
-          {flightFields.map(field)}
+        <h3>{back?'Båge och ingång':'Bensvep från pall'}</h3>
+        {motion.map(field)}
+        {back?<p>Höften lyfter tidigare och benen följer närmare händernas ingång. Centimetrarna gäller en normalstor avatar. Sätt de tre första reglagen till noll för att stänga av progressionen.</p>:<>
           <p>Lyftet är lårets extra rotation från höften. Bensamlingen tidigareläggs gradvis på högre nivåer. Sätt lyftet till 0° för att stänga av svepet.</p>
           <button type="button" disabled={editor.busy} onClick={copy}>Använd för alla tre pallstarter</button>
         </>}
@@ -64,15 +65,14 @@ export default function StartLab(){
         <div className="bal-stack">
           <h3>{back?'Ryggstart':'Pallstart'} · {strokeName(stroke)}</h3>
           <StartPlayback key={stroke} model={example} stroke={stroke} settings={settings} level={level} studio/>
-          {back?<p>Vid ingången visar turkost linjen från höften till axlarna. Gult visar underarmen.</p>:<>
-            <label><span>Testa startnivå <b>{level} / 100</b></span>
-              <input aria-label="Testa startnivå" type="range" min={0} max={100} value={level}
-                onChange={e=>setLevel(Number(e.target.value))}/>
-            </label>
-            <p>{sweepCue(level,settings)}</p>
-            <p>Testnivån gäller bara här. Välj Bensvep eller Samling och dra i reglaget. I spelet väger Starter 65 %, Explosivitet 20 % och Teknik 15 %.</p>
-            <p>Vid ingången visar turkost vinkeln från höften till fingertopparna mot vattenytan.</p>
-          </>}
+          <label><span>Testa startnivå <b>{level} / 100</b></span>
+            <input aria-label="Testa startnivå" type="range" min={0} max={100} value={level}
+              onChange={e=>setLevel(Number(e.target.value))}/>
+          </label>
+          <p>{back?backCue(level,settings):sweepCue(level,settings)}</p>
+          <p>Testnivån gäller bara här. Välj {back?'Båge eller Fötter':'Bensvep eller Samling'} och dra i reglaget.
+            I spelet väger Starter 65 %, Explosivitet 20 % och Teknik 15 %.</p>
+          <p>{back?'Vid ingången visar turkost linjen från höften till axlarna. Gult visar underarmen.':'Vid ingången visar turkost vinkeln från höften till fingertopparna mot vattenytan.'}</p>
         </div>
       </div>
     </div>
