@@ -1,6 +1,6 @@
 import { supabaseRequest } from './supabase.js'
 import { groupSwimOccasions, swimWorkoutOptions } from '../shared/swim-workout-options.js'
-import { calendarActivityKey, calendarFormValues, calendarLinkKeys } from '../shared/planning-calendar.js'
+import { calendarActivityKey, calendarFormValues, calendarLinkKeys, calendarTrainingType } from '../shared/planning-calendar.js'
 import { createHash } from 'node:crypto'
 
 const fail = (message, status = 400) => { const error = new Error(message); error.status = status; throw error }
@@ -22,7 +22,7 @@ export async function loadWorkoutOccasions(date, { calendarActivities = [] } = {
   const occasions = groupSwimOccasions(options)
   // Only clearly named, timed swim training is eligible, not camps, meets,
   // registration deadlines, gym/land training or untimed calendar notices.
-  const calendar = calendarActivities.filter(item => item.date === date && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(item.time || '') && item.time !== '00:00' && /sim|träning|traning|training|swim/i.test(item.title || '') && !/styrk|landträ|landtra|tävling|tavling|anmäl|anmal|läger|lager|möte|mote/i.test(item.title || ''))
+  const calendar = calendarActivities.filter(item => item.date === date && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(item.time || '') && item.time !== '00:00' && calendarTrainingType(item.title) === 'swim')
   const calendarOccasions = groupSwimOccasions(calendar.map(item => ({ ...item, activityType: 'swim', workoutReference: `calendar:${calendarActivityKey(item)}` }))).map(occasion => ({ ...occasion, values: calendarFormValues(occasion.items) }))
   const represented = new Set(plans.flatMap(plan => calendarLinkKeys(plan.calendar_link)))
   const unmatchedCalendar = calendarOccasions.filter(occasion => !occasion.items.some(item => represented.has(calendarActivityKey(item))) && !occasions.some(known => known.time === occasion.time && known.location && known.location.trim().toLowerCase() === occasion.location?.trim().toLowerCase()))

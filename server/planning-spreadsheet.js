@@ -1,6 +1,7 @@
 import XLSX from 'xlsx'
 import { isoWeekMonday, PLANNING_GROUPS } from '../shared/planning-import.js'
 import { planningAddDays } from '../shared/weekly-planning.js'
+import { calendarTrainingType } from '../shared/planning-calendar.js'
 
 const text = value => String(value ?? '').trim()
 export function normalizePlanningSourceReference(sheet, reference) {
@@ -159,7 +160,8 @@ export function parsePlanningTables(workbook, names, year, groupLabels = PLANNIN
           if (!title || /^[-–—]$/.test(title) || /^(vila|ledigt)$/i.test(title)) continue
           const rawMeters = at(row, col + 2).replace(/\s/g, ''), meters = /^\d+(?:m)?$/i.test(rawMeters) ? Number(rawMeters.replace(/m$/i, '')) : null
           const note = [at(row, col + 1), at(row, col + 3) && `Banor: ${at(row, col + 3)}`, at(row, col + 4) && `Tränare: ${at(row, col + 4)}`].filter(Boolean).join(' · ')
-          sessions.push({ date: planningAddDays(monday, day), activityType: 'swim', timeOfDay: slot ? 'afternoon' : 'morning', title, focus: title, distanceMeters: meters, durationMinutes: null, notes: note, sourceCells: `${XLSX.utils.encode_cell({ r: row, c: col })}:${XLSX.utils.encode_cell({ r: row, c: col + 4 })}` })
+          const activityType = !meters && calendarTrainingType(title) === 'strength' ? 'strength' : 'swim'
+          sessions.push({ date: planningAddDays(monday, day), activityType, timeOfDay: slot ? 'afternoon' : 'morning', title, focus: title, distanceMeters: meters, durationMinutes: null, notes: note, sourceCells: `${XLSX.utils.encode_cell({ r: row, c: col })}:${XLSX.utils.encode_cell({ r: row, c: col + 4 })}` })
         }
       }
       const phase = at(r + 3, c - 1)

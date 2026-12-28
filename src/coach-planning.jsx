@@ -9,7 +9,7 @@ import { CoachCategorizedCard } from './coach-card-categories.jsx'
 import { WorkoutEditor } from './workout-panels.jsx'
 import { deferredPanel } from './deferred-panel.jsx'
 import { planningAmountRange, groupSwimOccasions } from '../shared/swim-workout-options.js'
-import { calendarActivityKey, explicitCalendarMatches, calendarFormValues, selectPlanningCalendarActivity, calendarLinkKeys } from '../shared/planning-calendar.js'
+import { calendarActivityKey, calendarDurationMinutes, calendarTrainingType, explicitCalendarMatches, calendarFormValues, selectPlanningCalendarActivity, calendarLinkKeys } from '../shared/planning-calendar.js'
 import { trainingGroupId } from '../shared/club-modules.js'
 import PlanningWeekLabel from './planning-week-label.jsx'
 import PlanningWeekTypes from './planning-week-types.jsx'
@@ -136,10 +136,9 @@ export default function CoachPlanning({ code, allSwimmers, selectedGroups = ['un
     const published = uniqueActivities(workouts.filter((workout) => workout.date === key && !linkedIds.has(workout.id) && !linkedFingerprints.has(workoutFingerprint(workout))).map((workout) => ({ id: `workout-${workout.id}`, date: key, activityType: 'swim', title: workout.title, focus: workout.focus, distanceMeters: workout.distanceMeters, durationMinutes: workout.durationMinutes, targetGroups: workout.targetGroups, sourceWorkoutId: workout.id, alternativeGroupId: workout.alternativeGroupId || null, timeOfDay: workout.timeOfDay, linkedWorkout: workout, syncStatus: 'linked' })), (item) => `workout-fingerprint:${workoutFingerprint(item.linkedWorkout || item)}`)
     const cleanCalendarTitle = (title) => String(title || 'Kalenderaktivitet').replace(/\s*(?:-|·)\s*(?:träning\s*-\s*)?(?:ungdoms?\s*(?:orange|svart)|junior)\s*$/i, '').trim() || 'Kalenderaktivitet'
     const importedRows = sportAdminActivities.filter((activity) => activity.date === key).map((activity) => ({ ...activity, calendarKey: calendarActivityKey(activity), id: `sportadmin-${activity.id}`, date: key, activityType: 'sportadmin', title: cleanCalendarTitle(activity.title), time: activity.time, location: activity.location, notes: activity.notes, targetGroups: activity.targetGroups || [], source: 'SportAdmin' }))
-    // Flera kalendrar kan beskriva samma gemensamma pass. Slå ihop dem när
-    // datum, klockslag och plats är samma, så att grupperna visas tillsammans.
+    // Grupper kan dela pass, men simning och styrka kan pågå samtidigt.
     const importedBySlot = importedRows.reduce((all, item) => {
-      const slot = `${item.date}|${item.time || ''}|${item.location || ''}`
+      const slot = `${calendarTrainingType(item.title)}|${item.date}|${item.time || ''}|${item.location || ''}`
       const current = all.get(slot)
       if (!current) all.set(slot, { ...item, targetGroups: [...new Set(item.targetGroups)], calendarItems: [item] })
       else {
@@ -318,14 +317,19 @@ function PlanningEditButton({ availableGroups, code, plan, date, group, calendar
     if (plan?.linkedWorkout && !onlyCalendar) { window.dispatchEvent(new CustomEvent('simkoll-open-workout', { detail: plan.linkedWorkout })); return }
     setCalendarOnly(Boolean(plan?.linkedWorkout && onlyCalendar))
     const editingPlan = plan?.foundationOriginal || plan
-    const activityType = editingPlan?.activityType || 'swim'
+    const activities = calendarActivity?.calendarItems?.length ? calendarActivity.calendarItems : calendarActivity ? [calendarActivity] : []
+    const values = activities.length ? calendarFormValues(activities) : null
+    const activityType = editingPlan?.activityType || calendarTrainingType(activities[0]?.title) || 'swim'
+    const durationMinutes = editingPlan?.durationMinutes || calendarDurationMinutes(activities) || (activityType === 'swim' ? 120 : '')
+    const defaultGroups = group === 'all' ? availableGroups.map(([id]) => id) : Array.isArray(group) ? group : [group]
+    const targetGroups = editingPlan?.targetGroups?.length ? editingPlan.targetGroups : values?.targetGroups.length ? values.targetGroups : defaultGroups
     const distance = Number(editingPlan?.distanceMeters) || ''
     setCustomDistance(Boolean(distance && !swimDistanceOptions.includes(distance)))
-    setForm({ activityType, title: editingPlan?.title || suggestions[activityType], focus: editingPlan?.focus || '', distanceMeters: distance, durationMinutes: editingPlan?.durationMinutes || (activityType === 'swim' ? 120 : ''), timeOfDay: editingPlan?.timeOfDay || '', targetGroups: editingPlan?.targetGroups?.length ? editingPlan.targetGroups : group === 'all' ? ['ungdom_orange', 'ungdom_svart', 'junior'] : Array.isArray(group) ? group : [group], location: editingPlan?.location || '', notes: editingPlan?.originalNotes ?? editingPlan?.notes ?? '' })
-    setForm((current) => {
-      const activities = calendarActivity ? calendarActivity.calendarItems?.length ? calendarActivity.calendarItems : [calendarActivity] : []
-      const values = activities.length ? calendarFormValues(activities) : null
-      return { ...current, calendarLink: editingPlan?.calendarLink || null, ...values, targetGroups: [...new Set([...(current.targetGroups || []), ...(values?.targetGroups || [])])] }
+    setForm({
+      activityType, title: editingPlan?.title || suggestions[activityType], focus: editingPlan?.focus || '',
+      distanceMeters: distance, durationMinutes, targetGroups,
+      timeOfDay: values?.timeOfDay || editingPlan?.timeOfDay || '', location: values?.location || editingPlan?.location || '',
+      notes: editingPlan?.originalNotes ?? editingPlan?.notes ?? '', calendarLink: values?.calendarLink || editingPlan?.calendarLink || null,
     })
     setSaveError('')
     setOpen(true)
@@ -360,7 +364,7 @@ function PlanningEditButton({ availableGroups, code, plan, date, group, calendar
         {!calendarOnly && <fieldset><legend>Vad planeras?</legend><div className="planning-type-buttons">{types.map(([value, text]) => <button type="button" className={form.activityType === value ? 'active' : ''} key={value} onClick={() => selectType(value)}>{text}</button>)}</div></fieldset>}
         <fieldset className="planning-calendar-choice"><legend>Koppla till kalenderaktiviteter</legend>
           <div className="planning-calendar-modes"><button type="button" aria-pressed={!form.calendarLink} onClick={() => { setSaveError(''); setForm((current) => ({ ...current, calendarLink: null, location: '', timeOfDay: '' })) }}>Automatisk koppling</button><button type="button" aria-pressed={form.calendarLink?.mode === 'none'} onClick={() => { setSaveError(''); setForm((current) => ({ ...current, calendarLink: { mode: 'none' }, location: '', timeOfDay: '' })) }}>Ingen koppling</button></div>
-          <p>Välj träningstillfälle för det här passet. Klickar du på ett annat klockslag ersätts den tidigare kalenderkopplingen direkt. Andra upplagda pass behåller sina tider. Flera gruppers kalenderaktiviteter med samma starttid och plats kan väljas tillsammans.</p>
+          <p>Välj träningstillfälle för det här passet. Klickar du på ett annat klockslag ersätts den tidigare kalenderkopplingen direkt. Andra upplagda pass behåller sina tider. Grupper som har samma typ av träning på samma tid och plats kan väljas tillsammans.</p>
           <div className="planning-calendar-list">{dayCalendar.map((item) => <label className="planning-calendar-option" key={calendarActivityKey(item)}><input type="checkbox" checked={calendarLinkKeys(form.calendarLink).includes(calendarActivityKey(item))} onChange={() => selectCalendar(calendarActivityKey(item))} /><span><strong>{item.time || 'Tid saknas'} · {item.title}</strong><small>{[item.location, item.targetGroups?.map((value) => ({ junior: 'Junior', ungdom_svart: 'Svart', ungdom_orange: 'Orange' }[value] || value)).join(', ')].filter(Boolean).join(' · ')}</small></span></label>)}{calendarLinkKeys(form.calendarLink).filter((key) => !dayCalendar.some((item) => calendarActivityKey(item) === key)).map((key) => <label className="planning-calendar-option" key={key}><input type="checkbox" checked onChange={() => selectCalendar(key)} /><span><strong>{form.calendarLink.title}</strong><small>Tidigare vald aktivitet saknas i kalendern. Avmarkera för att ta bort kopplingen.</small></span></label>)}</div>
           {!dayCalendar.length && <p>Inga kalenderaktiviteter hittades för dagen.</p>}
         </fieldset>
@@ -377,7 +381,11 @@ function PlanningEditButton({ availableGroups, code, plan, date, group, calendar
           }}><option value="">Välj meter</option>{swimDistanceOptions.map((value) => <option value={value} key={value}>{value.toLocaleString('sv-SE')} m</option>)}<option value="custom">Annat (skriv nedan)</option></select></label>
           {customDistance && <label>Egen distans<input type="number" min="1" max="50000" step="1" required inputMode="numeric" value={form.distanceMeters} onChange={(event) => setForm((current) => ({ ...current, distanceMeters: event.target.value ? Number(event.target.value) : '' }))} placeholder="Ange meter" /></label>}
         </>}
-        <label>Tidsåtgång<select value={form.durationMinutes} onChange={(event) => setForm({ ...form, durationMinutes: event.target.value })}><option value="">Välj tid</option><option value="60">1 timme</option><option value="90">1,5 timmar</option><option value="120">2 timmar</option></select></label>
+        <label>Tidsåtgång<select value={form.durationMinutes} onChange={(event) => setForm({ ...form, durationMinutes: event.target.value })}>
+          <option value="">Välj tid</option>
+          {form.durationMinutes && ![60, 90, 120].includes(Number(form.durationMinutes)) && <option value={form.durationMinutes}>{form.durationMinutes} min</option>}
+          <option value="60">1 timme</option><option value="90">1,5 timmar</option><option value="120">2 timmar</option>
+        </select></label>
         <fieldset className="planning-editor-wide"><legend>Berörda grupper</legend><div className="competition-group-checkboxes">{availableGroups.map(([value, text]) => <label key={value}><input type="checkbox" checked={form.targetGroups.includes(value)} onChange={(event) => setForm({ ...form, targetGroups: event.target.checked ? [...form.targetGroups, value] : form.targetGroups.filter((item) => item !== value) })} />{text}</label>)}</div></fieldset>
         <label className="planning-editor-wide">Kommentar eller plats<textarea rows={2} value={form.notes} onChange={(event) => setForm({ ...form, notes: event.target.value })} /></label></div>}
         {saveError && <p className="form-error" role="alert">{saveError}</p>}

@@ -665,7 +665,7 @@ export default async function handler(request, response) {
             const activities = await configuredSportAdminCalendars().then(readSportAdminCalendars)
             const selected = calendarLinkKeys(body.calendarLink).map((key) => activities.find((item) => item.date === date && calendarActivityKey(item) === key))
             if (selected.some((item) => !item)) return sendJson(response, 400, { error: 'En kalenderaktivitet kunde inte hittas för den här dagen. Välj aktiviteter igen eller välj Ingen koppling.' })
-            if (!sameCalendarOccasion(selected)) return sendJson(response, 400, { error: 'Kalenderaktiviteterna måste ha samma datum, starttid och plats för att kopplas till ett gemensamt pass.' })
+            if (!sameCalendarOccasion(selected)) return sendJson(response, 400, { error: 'Välj samma typ av träning på samma datum, starttid och plats för att koppla grupperna till ett gemensamt pass.' })
             if (selected.some((activity) => activity.targetGroups?.length && !targetGroups.some((group) => activity.targetGroups.includes(group)))) return sendJson(response, 400, { error: 'Välj berörda grupper för alla kalenderaktiviteter som du kopplar till passet.' })
             const values = calendarFormValues(selected)
             payload.calendar_link = values.calendarLink

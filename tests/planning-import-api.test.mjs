@@ -2,6 +2,7 @@ import { coachSessionFixture } from './helpers/coach-session-fixture.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import XLSX from 'xlsx'
+import { defaultPlanningCalendars, unresolvedPlanningRows } from '../shared/planning-import.js'
 process.env.SUPABASE_URL = 'https://planning-import.invalid'
 process.env.SUPABASE_SECRET_KEY = 'fixture'
 process.env.COACH_SESSION_SECRET = 'planning-import-fixture'
@@ -82,6 +83,64 @@ test('analysis API uses explicit group/week scope and returns missing weeks with
     assert.deepEqual(reads, ['training_groups'])
     assert.equal((await call({ ...body, groups: [] })).code, 400)
     assert.equal((await call({ ...body, mondays: ['2026-11-10'] })).code, 400)
+  } finally { globalThis.fetch = original }
+})
+test('week 53 links morning strength and afternoon swimming per group from Excel through preview and apply', async () => {
+  const groups = ['junior', 'ungdom_svart'], dates = ['2026-12-28', '2026-12-29', '2026-12-30']
+  const workbook = XLSX.utils.book_new()
+  XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet([
+    ['Veckoplanering Junior-Ungdom Svart'], [null, 'Vecka', 'Datum'], [null, 53, '28 dec–3 jan'], [], ['Uppstart', 'Morgon', null, null, null, null, 'Eftermiddag'],
+    ['Dag', 'Inriktning', 'Huvudserie', 'Längd', 'Banor', 'Tränare', 'Inriktning', 'Huvudserie', 'Längd', 'Banor', 'Tränare'],
+    ...['Måndag', 'Tisdag', 'Onsdag'].map(day => [day, 'Styrketräning', null, null, null, null, 'F2 Frisim', null, 3500]),
+  ]), 'Planering')
+  const feed = ['BEGIN:VCALENDAR', ...dates.flatMap(date => {
+    const day = date.replaceAll('-', '')
+    return [['Träning styrka', '0800', '0930'], ['Träning', '1600', '1800']].flatMap(([title, start, end]) =>
+      ['BEGIN:VEVENT', `UID:${day}-${start}`, `DTSTART:${day}T${start}00Z`, `DTEND:${day}T${end}00Z`, `SUMMARY:${title}`, 'LOCATION:Himlabadet', 'END:VEVENT'])
+  }), 'END:VCALENDAR'].join('\r\n')
+  const calendars = groups.map(id => ({ id, url: `https://calendar.invalid/${id}`, groups: [id] }))
+  const original = globalThis.fetch, writes = []
+  globalThis.fetch = async (raw, options = {}) => {
+    const url = new URL(raw), table = url.pathname.split('/').at(-1)
+    if (url.hostname === 'calendar.invalid') return new Response(feed)
+    if (table === 'training_groups') return json(groupRows)
+    if (table === 'app_settings') return json([{ setting_value: { sportAdminCalendars: calendars } }])
+    if (['training_plans', 'sportadmin_hidden_activities', 'planning_import_batches'].includes(table)) return json([])
+    if (table === 'apply_weekly_planning_import') { writes.push(JSON.parse(options.body)); return json({ added: 6 }) }
+    throw Error(`Unexpected request: ${table}`)
+  }
+  try {
+    const fileData = `data:application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;base64,${XLSX.write(workbook, { type: 'base64', bookType: 'xlsx' })}`
+    const analysis = await call({ action: 'planning-import-analyze', fileName: 'Veckoplanering.xlsx', fileData, sheets: ['Planering'], groups, mondays: [dates[0]], useAi: false })
+    assert.equal(analysis.code, 200)
+    const { weeks, calendarChoices } = analysis.data
+    assert.equal(calendarChoices.length, 6)
+    for (const item of weeks) {
+      item.mode = 'add'
+      item.selected = true
+      for (const session of item.sessions) session.calendarByGroup = defaultPlanningCalendars(session, item.groups, calendarChoices)
+    }
+    assert.deepEqual(unresolvedPlanningRows(weeks), [])
+    const preview = await call({ action: 'planning-import-preview', importId, weeks })
+    assert.equal(preview.code, 200)
+    assert.equal(preview.data.summary.added, 6)
+    assert.equal(writes.length, 0)
+    const result = await call({ action: 'planning-import-apply', importId, weeks, previewToken: preview.data.previewToken })
+    assert.equal(result.code, 200)
+    assert.equal(writes.length, 1)
+    const rows = writes[0].p_rows
+    for (const date of dates) {
+      const daily = rows.filter(row => row.plan_date === date)
+      assert.deepEqual(daily.map(row => [row.activity_type, row.calendar_link.time, row.duration_minutes, row.distance_meters]), [
+        ['strength', '09:00', 90, null], ['swim', '17:00', 120, 3500],
+      ])
+      assert.equal(daily[0].alternative_group_id, null)
+      for (const row of daily) {
+        assert.deepEqual(row.target_groups, groups)
+        assert.equal(row.calendar_link.keys.length, 2)
+        assert.equal(row.location, 'Himlabadet')
+      }
+    }
   } finally { globalThis.fetch = original }
 })
 test('planning view loads beyond the former 200-row limit without treating later published workouts as deleted', async () => {

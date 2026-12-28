@@ -1,3 +1,17 @@
+// SportAdmin uses both "Träning styrka" and "Styrketräning". Test the
+// specific activity before treating an unqualified "Träning" as a swim.
+export function calendarTrainingType(title = '') {
+  if (/tävling|tavling|anmäl|anmal|läger|lager|möte|mote|landtr[äa]|inst[äa]lld/i.test(title)) return null
+  if (/\b(?:styrka|styrke(?:tr[äa]ning|pass)|gym(?:met|pass|tr[äa]ning)?)\b/i.test(title)) return 'strength'
+  if (/styrk/i.test(title)) return null
+  return /sim|tr[äa]ning|training|swim/i.test(title) ? 'swim' : null
+}
+
+export function calendarDurationMinutes(activities) {
+  const durations = [...new Set(activities.map(item => item.durationMinutes).filter(value => Number.isInteger(value) && value > 0 && value <= 600))]
+  return durations.length === 1 ? durations[0] : null
+}
+
 // UID survives reordering and title/time edits in an iCalendar feed. Include
 // the date because recurring events can share a UID across several days.
 export function calendarActivityKey(item) {
@@ -24,7 +38,10 @@ export function sameCalendarOccasion(activities) {
   const first = activities[0]
   if (!first || activities.length === 1) return Boolean(first)
   const location = (value) => String(value || '').trim().toLocaleLowerCase('sv-SE')
-  return Boolean(first.time && first.time !== '00:00' && first.location && activities.every((item) => item.date === first.date && item.time === first.time && location(item.location) === location(first.location)))
+  const activityType = calendarTrainingType(first.title)
+  return Boolean(first.time && first.time !== '00:00' && first.location && activities.every((item) =>
+    item.date === first.date && item.time === first.time && location(item.location) === location(first.location) &&
+    calendarTrainingType(item.title) === activityType))
 }
 
 export function calendarFormValues(value) {

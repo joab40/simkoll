@@ -189,6 +189,48 @@ test('partial or ambiguous calendar coverage requires an explicit per-group choi
   assert.throws(() => preparePlanningImport([{ ...week, sessions: [{ ...row, calendarByGroup: partial }] }], [], [event], id), /varje grupp/)
   assert.deepEqual(defaultPlanningCalendars(row, week.groups, []), { junior: 'none', ungdom_svart: 'none' })
 })
+test('strength stays separate from swimming at the same time and place, including on server revalidation', () => {
+  const gym = { ...event, uid: 'gym', title: 'Träning styrka', durationMinutes: 90 }
+  const session = { ...row, activityType: 'strength', title: 'Styrketräning', distanceMeters: null }
+  const calendars = [event, black, gym, { ...black, uid: 'gym', title: 'Styrketräning', durationMinutes: 90 }]
+  const choices = planningCalendarChoices(calendars)
+  assert.equal(choices.length, 2)
+  const linked = value => ({ ...value, calendarByGroup: defaultPlanningCalendars(value, week.groups, choices) })
+  const swimming = linked(row), strength = linked(session)
+  assert.notEqual(strength.calendarByGroup.junior, swimming.calendarByGroup.junior)
+  assert.deepEqual(planningGroupChoices(session, 'junior', choices).map(item => item.durationMinutes), [90])
+  const prepare = sessions => preparePlanningImport([{ ...week, sessions }], [], calendars, id)
+  const { rows } = prepare([swimming, { ...strength, durationMinutes: 75 }])
+  assert.deepEqual(rows.map(item => item.duration_minutes), [120, 75])
+  assert.throws(() => prepare([{ ...strength, calendarByGroup: swimming.calendarByGroup }]), /ändrats/)
+  assert.throws(() => prepare([{ ...swimming, calendarByGroup: strength.calendarByGroup }]), /ändrats/)
+  assert.throws(() => preparePlanningImport([{ ...week, sessions: [strength] }], [], [event, black], id), /ändrats/)
+})
+test('complementing an identical linked strength session survives PostgreSQL jsonb key ordering', () => {
+  const gym = { ...event, title: 'Träning styrka', durationMinutes: 90 }
+  const session = { ...row, activityType: 'strength', title: 'Styrketräning', distanceMeters: null, calendarKey: planningCalendarChoices([gym])[0].key }
+  const input = [{ ...week, groups: ['junior'], sessions: [session] }]
+  const [stored] = preparePlanningImport(input, [], [gym], id).rows
+  stored.calendar_link = Object.fromEntries(Object.entries(stored.calendar_link).reverse())
+  const repeat = preparePlanningImport(input, [stored], [gym], '22222222-2222-4222-8222-222222222222')
+  assert.equal(repeat.summary.duplicates, 1)
+  assert.equal(repeat.rows.length, 0)
+})
+test('strength only offers eligible group times and keeps conflicting or missing matches explicit', () => {
+  const gym = { ...event, title: 'Styrka', durationMinutes: 90 }
+  const session = { ...row, activityType: 'strength', title: 'Styrketräning', distanceMeters: null }
+  const ignored = [black, { ...gym, time: '00:00' }, { ...gym, time: '09:00' }, { ...gym, date: '2026-11-10' },
+    ...['Anmälan styrketräning', 'Landträning', 'Träning styrka läger', 'Tävling styrka', 'Möte styrka'].map(title => ({ ...gym, title }))]
+  const defaults = items => defaultPlanningCalendars(session, week.groups, planningCalendarChoices([...ignored, ...items]))
+  assert.deepEqual(defaults([]), { junior: 'none', ungdom_svart: 'none' })
+  assert.equal(defaults([gym]).ungdom_svart, 'unresolved')
+  const other = { ...gym, time: '19:00', uid: 'other' }
+  assert.deepEqual(defaults([gym, other]), { junior: 'unresolved', ungdom_svart: 'unresolved' })
+  const calendars = [gym, other, ...ignored]
+  const calendarByGroup = { junior: defaults([other]).junior, ungdom_svart: 'none' }
+  const result = preparePlanningImport([{ ...week, sessions: [{ ...session, calendarByGroup }] }], [], calendars, id)
+  assert.deepEqual(result.rows.map(item => [item.target_groups, item.calendar_link.time]), [[['junior'], '19:00'], [['ungdom_svart'], undefined]])
+})
 test('published workouts and competition plans are protected from replacing', () => {
   const existing = [{ ...preparePlanningImport([week], [], [], id).rows[0], source_workout_id: id, updated_at: '2026-11-01T00:00:00Z' }]
   const prepared = preparePlanningImport([{ ...week, mode: 'replace' }], existing, [], id)

@@ -15,9 +15,10 @@ export function isoWeekMonday(year, week) {
 }
 export const MAX_PLANNING_IMPORT_WEEKS = 4
 // Match each group independently. Two group calendars need not share a time.
-export const planningGroupChoices = (row, group, choices) => row.activityType === 'swim' ? choices.filter(choice => choice.date === row.date && choice.timeOfDay === row.timeOfDay && choice.groups.includes(group)) : []
+export const matchesPlanningSession = (row, choice) => choice.activityType === row.activityType && choice.date === row.date && choice.timeOfDay === row.timeOfDay
+export const planningGroupChoices = (row, group, choices) => choices.filter(choice => matchesPlanningSession(row, choice) && choice.groups.includes(group))
 export function defaultPlanningCalendars(row, groups, choices) {
-  const nearby = row.activityType === 'swim' && choices.some(choice => choice.date === row.date && choice.timeOfDay === row.timeOfDay && choice.groups.some(group => groups.includes(group)))
+  const nearby = choices.some(choice => matchesPlanningSession(row, choice) && choice.groups.some(group => groups.includes(group)))
   return Object.fromEntries(groups.map(group => {
     const matches = planningGroupChoices(row, group, choices)
     return [group, matches.length === 1 ? matches[0].key : matches.length || nearby ? 'unresolved' : 'none']

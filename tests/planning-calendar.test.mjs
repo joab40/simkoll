@@ -66,6 +66,16 @@ test('one click switches 19:00 to 17:00 for this draft without changing the othe
   assert.deepEqual(calendarLinkKeys(back.calendarLink), [calendarActivityKey(late), calendarActivityKey(lateBlack)])
 })
 
+test('calendar checkboxes only group the same training type, even in a shared facility', () => {
+  const gym = { ...activity, uid: 'weights', title: 'Träning styrka' }
+  const sharedGym = { ...sharedActivity, uid: 'weights-black', title: 'Styrketräning - Ungdom Svart' }
+  const choices = [activity, gym, sharedActivity, sharedGym]
+  const update = selectPlanningCalendarActivity(calendarFormValues(activity), calendarActivityKey(gym), choices)
+  assert.deepEqual(calendarLinkKeys(update.calendarLink), [calendarActivityKey(gym), calendarActivityKey(sharedGym)])
+  const switched = selectPlanningCalendarActivity(update, calendarActivityKey(sharedActivity), choices)
+  assert.deepEqual(calendarLinkKeys(switched.calendarLink), [calendarActivityKey(activity), calendarActivityKey(sharedActivity)])
+})
+
 test('group checkboxes can still be toggled within an occasion and stale links can be replaced', () => {
   const first = calendarFormValues(activity)
   const both = selectPlanningCalendarActivity(first, calendarActivityKey(sharedActivity), [activity, sharedActivity])

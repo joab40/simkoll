@@ -1,9 +1,9 @@
 import { createHash } from 'node:crypto'
 import { downloadDriveWorkbook } from './drive-workout-import.js'
 import { openPlanningSpreadsheet, inspectPlanningSpreadsheet, planningSource, planningModelFile, parsePlanningTables, normalizePlanningSourceReference, planningSourceReferenceHasContent } from './planning-spreadsheet.js'
-import { PLANNING_GROUPS, planningDriveId, validatePlanningDraft, validatePlanningSelection, isoWeekMonday, isoWeek } from '../shared/planning-import.js'
+import { PLANNING_GROUPS, planningDriveId, validatePlanningDraft, validatePlanningSelection, isoWeekMonday, isoWeek, matchesPlanningSession } from '../shared/planning-import.js'
 import { planningAddDays } from '../shared/weekly-planning.js'
-import { calendarActivityKey, calendarFormValues, calendarLinkKeys } from '../shared/planning-calendar.js'
+import { calendarActivityKey, calendarDurationMinutes, calendarFormValues, calendarLinkKeys, calendarTrainingType } from '../shared/planning-calendar.js'
 import { writeAiUsage } from './audit.js'
 import { supabaseRequest } from './supabase.js'
 import { analyticsRows } from './analytics-rows.js'
@@ -130,14 +130,15 @@ export async function analyzePlanningFile(request, file, options, dependencies =
 export function planningCalendarChoices(activities) {
   const grouped = new Map()
   for (const item of activities) {
-    if (!/^\d\d:\d\d$/.test(item.time || '') || item.time === '00:00' || !/sim|träning|traning|training|swim/i.test(item.title || '') || /styrk|landträ|landtra|tävling|tavling|anmäl|anmal|läger|lager|möte|mote/i.test(item.title || '')) continue
-    const key = `${item.date}|${item.time}|${String(item.location || '').trim().toLowerCase()}`
-    grouped.set(key, [...(grouped.get(key) || []), item])
+    const activityType = calendarTrainingType(item.title)
+    if (!activityType || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(item.time || '') || item.time === '00:00') continue
+    const key = `${activityType}|${item.date}|${item.time}|${String(item.location || '').trim().toLowerCase()}`
+    if (!grouped.has(key)) grouped.set(key, { activityType, items: [] })
+    grouped.get(key).items.push(item)
   }
-  return [...grouped.values()].map(items => {
+  return [...grouped.values()].map(({ activityType, items }) => {
     const form = calendarFormValues(items)
-    const durations = [...new Set(items.map(item => item.durationMinutes).filter(value => Number.isInteger(value) && value > 0 && value <= 600))]
-    return { key: calendarActivityKey(items[0]), date: items[0].date, time: items[0].time, title: form.calendarLink.title, groups: form.targetGroups, location: form.location, timeOfDay: form.timeOfDay, calendarLink: form.calendarLink, durationMinutes: durations.length === 1 ? durations[0] : null }
+    return { activityType, key: calendarActivityKey(items[0]), date: items[0].date, time: items[0].time, title: form.calendarLink.title, groups: form.targetGroups, location: form.location, timeOfDay: form.timeOfDay, calendarLink: form.calendarLink, durationMinutes: calendarDurationMinutes(items) }
   })
 }
 export async function loadPlanningRows(weeks, db = supabaseRequest) {
@@ -150,7 +151,11 @@ export async function loadPlanningRows(weeks, db = supabaseRequest) {
 }
 const scopeRows = (rows, week) => rows.filter(row => row.plan_date >= week.monday && row.plan_date <= planningAddDays(week.monday, 6) && row.target_groups?.some(group => week.groups.includes(group)))
 const protectedRow = row => Boolean(row.source_workout_id || row.source_competition_id || row.activity_type === 'competition' || row.calendar_link?.detachedWorkoutId)
-const fingerprint = row => JSON.stringify([row.plan_date, row.activity_type, row.time_of_day, row.title, row.focus || '', row.distance_meters || null, row.duration_minutes || null, row.location || '', row.notes || '', row.calendar_link || { mode: 'none' }])
+function fingerprint(row) {
+  // PostgreSQL jsonb can return the same calendar link in a different property order.
+  const link = Object.entries(row.calendar_link || { mode: 'none' }).sort(([a], [b]) => a.localeCompare(b))
+  return JSON.stringify([row.plan_date, row.activity_type, row.time_of_day, row.title, row.focus || '', row.distance_meters || null, row.duration_minutes || null, row.location || '', row.notes || '', link])
+}
 
 export function preparePlanningImport(input, existing, calendars, importId, groupLabels = PLANNING_GROUPS) {
   if (!/^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i.test(importId || '')) fail('Ogiltigt import-ID. Öppna importen igen.')
@@ -160,7 +165,16 @@ export function preparePlanningImport(input, existing, calendars, importId, grou
     const expected = current.map(row => ({ id: row.id, updatedAt: row.updated_at })).sort((a, b) => a.id.localeCompare(b.id))
     scopes.push({ monday: week.monday, groups: week.groups, mode: week.mode, expected })
     if (week.mode === 'replace') summary.replaced += current.filter(row => !protectedRow(row)).length
-    const fingerprints = [...(week.mode === 'add' ? current : protectedPlans)]
+    const coverage = new Map()
+    const coveredGroups = plan => {
+      const key = fingerprint(plan)
+      if (!coverage.has(key)) coverage.set(key, new Set())
+      return coverage.get(key)
+    }
+    for (const plan of week.mode === 'add' ? current : protectedPlans) {
+      const covered = coveredGroups(plan)
+      for (const group of plan.target_groups || []) covered.add(group)
+    }
     for (const [ri, row] of week.sessions.entries()) {
       const allocations = new Map()
       for (const group of week.groups) {
@@ -168,7 +182,7 @@ export function preparePlanningImport(input, existing, calendars, importId, grou
         allocations.set(key, [...(allocations.get(key) || []), group])
       }
       for (const [calendarKey, targetGroups] of allocations) {
-        const compatible = row.activityType === 'swim' ? choices.filter(choice => choice.date === row.date && choice.timeOfDay === row.timeOfDay && targetGroups.every(group => choice.groups.includes(group))) : []
+        const compatible = choices.filter(choice => matchesPlanningSession(row, choice) && targetGroups.every(group => choice.groups.includes(group)))
         if (calendarKey === 'unresolved' || (!calendarKey && compatible.length)) fail('Välj kalenderträning eller ”Utan kalender” för varje grupp före granskning.')
         const choice = calendarKey && calendarKey !== 'none' ? compatible.find(choice => choice.key === calendarKey) : null
         if (calendarKey && calendarKey !== 'none' && !choice) fail('En kalenderträning har ändrats eller passar inte den valda gruppen. Matcha om passet.', 409)
@@ -177,8 +191,7 @@ export function preparePlanningImport(input, existing, calendars, importId, grou
         const unprotectedGroups = targetGroups.filter(group => !protectedPlans.some(plan => plan.target_groups?.includes(group) && plan.plan_date === row.date && plan.activity_type === row.activityType && (choice ? calendarLinkKeys(plan.calendar_link).some(key => choice.calendarLink.keys.includes(key)) || !calendarLinkKeys(plan.calendar_link).length && plan.time_of_day === row.timeOfDay : plan.time_of_day === row.timeOfDay)))
         if (!unprotectedGroups.length) { summary.protected++; continue }
         const payload = { id: uuid(`${importId}|${wi}|${ri}${row.calendarByGroup ? `|${calendarKey}` : ''}`), plan_date: row.date, activity_type: row.activityType, title: row.title, focus: row.focus, distance_meters: row.distanceMeters, duration_minutes: row.durationMinutes || choice?.durationMinutes || null, time_of_day: choice?.timeOfDay || row.timeOfDay, target_groups: unprotectedGroups, location: choice?.location || '', notes: row.notes, calendar_link: choice?.calendarLink || { mode: 'none' }, alternative_group_id: row.activityType === 'swim' ? uuid(`${importId}|${row.date}|${choice?.key || (row.separate ? `${wi}|${ri}` : row.timeOfDay)}`) : null, sync_status: 'manual' }
-        const print = fingerprint(payload)
-        const covered = new Set(fingerprints.filter(item => fingerprint(item) === print).flatMap(item => item.target_groups || []))
+        const covered = coveredGroups(payload)
         payload.target_groups = payload.target_groups.filter(group => !covered.has(group))
         if (!payload.target_groups.length) { summary.duplicates++; continue }
         if (row.activityType === 'swim' && !row.separate) {
@@ -188,7 +201,8 @@ export function preparePlanningImport(input, existing, calendars, importId, grou
           // occasion when a new import complements its alternatives.
           if (groupIds.length === 1) payload.alternative_group_id = groupIds[0]
         }
-        fingerprints.push(payload); rows.push(payload); summary.added++
+        for (const group of payload.target_groups) covered.add(group)
+        rows.push(payload); summary.added++
       }
     }
   }
