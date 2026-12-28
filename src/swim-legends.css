@@ -295,13 +295,10 @@ button.legends-spotlight:focus-visible { outline:3px solid var(--teal); outline-
 }
 
 /* The swimmer's slide can be active with or without a published poll. */
-/* Reserve the same space on both slides before the card data arrives.
-   On narrow phones the stacked profile should not stretch the group view. */
+/* Keep inactive cards in the height calculation, even during a swipe. */
+.home-hero-carousel .legends-account { min-height:clamp(390px, calc(55vw + 138px), 432px) }
 @media (min-width:701px) {
   .home-hero-carousel .legends-account { min-height:clamp(456px,44vw,522px) }
-}
-@media (max-width:700px) {
-  .swimmer-hero-slide[inert] > .hero-side-legends:has(.legends-account) { contain:size; overflow:hidden; }
 }
 .legends-account { flex:1; display:flex; container:legends-account / inline-size; min-width:0; }
 .legends-entry { flex:1; display:flex; align-items:center; justify-content:center; gap:4%; text-align:center; padding:24px;

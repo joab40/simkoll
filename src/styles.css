@@ -107,7 +107,7 @@ button { cursor: pointer; }
 .page-content.race-day-page { position: relative; isolation: isolate; }
 .mood-hero { background: radial-gradient(ellipse at 98% 0%, #148886, transparent 62%), linear-gradient(120deg, #113647, #334d82); border-radius: 30px; padding: 43px 48px 34px; color: white; position: relative; overflow: hidden; }
 .swimmer-hero-carousel { min-width: 0; }
-.swimmer-hero-track { position: relative; display: flex; gap: 16px; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; border-radius: 30px; }
+.swimmer-hero-track { position: relative; display: flex; gap: 16px; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; border-radius: 30px; }
 .swimmer-hero-track::-webkit-scrollbar { display: none; }
 .swimmer-hero-track[data-dragging] { scroll-snap-type: none; cursor: grabbing; user-select: none; }
 .swimmer-hero-track:focus-visible { outline: 3px solid var(--teal); outline-offset: 4px; }

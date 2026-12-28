@@ -1,4 +1,5 @@
 import { swimmerThemeFor } from './swimmer-themes.js'
+import { nearestCard, watchCarouselEnd } from './swimmer-carousel.js'
 import SeasonalBanner from './seasonal-banner.jsx'
 import { useLegendsPreview, LegendsBeta, LegendsVote, LegendsInviteCard } from './swim-legends.jsx'
 import { LegendsCheckin } from './legends-checkin.jsx'
@@ -911,7 +912,7 @@ function Home({ evaluationEnabled, legendsEnabled, legendsTarget, qualificationC
         regionLabel="Gruppen och din profil" className="home-hero-carousel">
       {legends && <section key="legends" className="hero-side hero-side-legends">
         {beta ? <LegendsBeta key={profile.id} profileId={profile.id} code={code} refresh={refreshLegends} active={hero==='legends'}
-          backToGroup={backToGroup} duelCount={invite.duelCount} duelOpen={duelOpen?.profileId===profile.id?duelOpen:null} /> :
+          duelCount={invite.duelCount} duelOpen={duelOpen?.profileId===profile.id?duelOpen:null} /> :
           <header><strong>Swim Legends</strong>{backToGroup}</header>}
         {poll && <LegendsVote compact={beta} invite={invite} key={poll.revision} preview={poll} code={code} refresh={refreshLegends} active={hero === 'legends'} />}
       </section>}
@@ -1061,13 +1062,20 @@ function SwimmerHeroCarousel({ children, labels, regionLabel, className, shortLa
     align()
     const observer = new ResizeObserver(align)
     observer.observe(element)
-    return () => observer.disconnect()
+    const stop = enabled && watchCarouselEnd(element, () => {
+      if (step.current && !drag.current?.moving) {
+        goTo(nearestCard(element.scrollLeft, step.current, keys.length), false)
+      }
+    })
+    return () => {
+      observer.disconnect()
+      if (stop) stop()
+    }
   }, [JSON.stringify(keys)])
 
   function onScroll(event) {
     if (!step.current || drag.current?.moving) return
-    const nearest = Math.round(event.currentTarget.scrollLeft / step.current)
-    select(Math.max(0, Math.min(slides.length - 1, nearest)))
+    select(nearestCard(event.currentTarget.scrollLeft, step.current, keys.length))
   }
 
   // Touch and trackpad gestures are native. Only a mouse needs drag handling.

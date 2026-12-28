@@ -91,7 +91,7 @@ function loadCareer() {
   return careerModule ??= import('./legends-career.jsx').catch(() => null)
 }
 
-export function LegendsBeta({ code, profileId, refresh, active, duelCount,duelOpen, backToGroup }) {
+export function LegendsBeta({ code, profileId, refresh, active, duelCount,duelOpen }) {
   const feedbackScreen = useRef('entry')
   const [preview,setPreview]=useState(null)
   const [attempt,retry]=useState(0)
@@ -186,7 +186,6 @@ export function LegendsBeta({ code, profileId, refresh, active, duelCount,duelOp
     <header className="sl-beta-header">
       <strong>Swim Legends</strong>
       <BetaFeedback save={save}/>
-      {backToGroup}
     </header>
     <div className="legends-account">
     {preview?.card?<preview.Component card={preview.card} duelCount={duelCount} active={active&&!game} profileId={profileId}

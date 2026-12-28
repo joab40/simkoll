@@ -40,7 +40,7 @@ function Swimmer({card,profileId,active}){
 }
 
 export default function AvatarCard({card,profileId,active,children,choose,disabled,duelCount}){
-  const {nickname,model,level,xp,rank,scores,energy}=card
+  const {nickname,model,level,xp,rank,energy}=card
   const [detail,showDetail]=useState(null)
   useEffect(()=>{if(!active)showDetail(null)},[active])
   const rest=energy===0
@@ -70,12 +70,6 @@ export default function AvatarCard({card,profileId,active,children,choose,disabl
       <Wallet card={card} show={showDetail}/>
       {(!rest||!card.dailyRate)&&<EnergyClock active={active} daily={card.dailyRate}/>}
       {active&&detail&&<WalletDetails card={card} detail={detail} close={()=>showDetail(null)} choose={choose} disabled={disabled}/>}
-    </div>
-    <div className="sl-profile-skills" role="group" aria-label="Egenskaper av 100">
-      {scores.map(({label,value})=><div key={label}>
-        <span>{label}</span><b>{value}</b>
-        <div className="sl-profile-bar"><i style={{width:value+'%'}}/></div>
-      </div>)}
     </div>
     <div className="sl-profile-footer">
       {children}

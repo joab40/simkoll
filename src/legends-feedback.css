@@ -1,9 +1,9 @@
 .hero-side-legends > .sl-beta-header {
   container: beta-header / inline-size;
-  justify-content: flex-start;
+  justify-content: space-between;
+  padding: 7px 14px;
   gap: 12px;
 }
-.hero-side-legends .sl-beta-header .hero-return { margin-left:auto; }
 .sl-beta-trigger {
   display:inline-flex; align-items:center; gap:7px; cursor:pointer; white-space:nowrap;
   font:750 13px/1.2 'DM Sans',sans-serif; text-transform:none; letter-spacing:normal;
@@ -19,11 +19,8 @@
 .sl-beta-trigger:focus-visible, .sl-feedback-dialog :focus-visible { outline:2px solid #67eeff; outline-offset:2px; }
 @container beta-header (max-width:530px) {
   .sl-beta-trigger span span { display:none; }
-  .sl-beta-header .hero-return { padding-inline:6px; font-size:12px; }
 }
 @container beta-header (max-width:415px) {
-  .sl-beta-header strong { font-size:12px; max-width:52px; line-height:1.15; }
-  .hero-side-legends .sl-beta-header .hero-return { max-width:82px; margin-right:8px; line-height:1.15; }
   .sl-beta-trigger { font-size:12px; gap:5px; padding-right:6px; }
   .sl-beta-trigger svg { display:none; }
 }
