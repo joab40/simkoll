@@ -162,7 +162,7 @@ function practiceRelay(state,view,body,now,newId,day,tour,ledger,prices){
 
 // Same transitions for the local coach demo and the server. No balances, rewards,
 // identity, points or unlocked items are read from the browser request.
-export function trainingAction({state,week,points,revision,shop,special,gym=defaultGym,levels,raceClass,favoriteStroke,tour,ledger,raceDay,technique},body,now=Date.now(),newId) {
+export function trainingAction({state,week,points,revision,shop,special,gym=defaultGym,levels,raceClass,favoriteStroke,tour,ledger,raceDay,technique,turnLevel},body,now=Date.now(),newId) {
   const day=gymDay(now),monday=planningMonday(day)
   const prices=specialRules(special)
   function project(snapshot,rev,favorite=favoriteStroke){
@@ -307,6 +307,11 @@ export function trainingAction({state,week,points,revision,shop,special,gym=defa
       rules=turnRules(roundRules('turn',tier,round.extra),round.turn.stroke,round.turn.calm)
       check(validTurn(rules,ms,now-round.start),'Kontrollera vändningens tider och försök igen.')
       outcome=scoreMoves(rules,ms)
+      const {stroke}=round.turn
+      const first=state.practice?.firstTurns
+      if(!first?.[stroke]&&Number.isInteger(turnLevel)&&turnLevel>=0&&turnLevel<=100){
+        next.practice={...state.practice,firstTurns:{...first,[stroke]:{turnLevel,at:now}}}
+      }
     }else if(round.breakout||round.finish){
       // Share sprint training credit, never compare rhythm points with a 15 m time.
       const {stroke,calm}=round.finish||round.breakout

@@ -1,11 +1,12 @@
 import { initial,presets } from '../../shared/legends-player.js'
 import { meetById, tourEntry } from '../../shared/legends-tour.js'
-import { raceFromHeat } from './race.js'
+import { raceFromHeat,turnAt } from './race.js'
+import { lengthsFor } from '../../shared/legends-km-engine.js'
 import { trialIntro, trialScore } from '../../shared/legends-trials.js'
 import { chaseLane } from './chase.js'
 
 export function trialHeat(event,pool,person,score,ghost,opponent){
-  const lane=({times,total,reactions,techniques,efforts,startLevel},number,swimmer)=>({times,total,reactions,efforts,startLevel,...(techniques&&{techniques}),lane:number,swimmers:[swimmer]})
+  const lane=({times,total,reactions,techniques,efforts,startLevel,turnLevel},number,swimmer)=>({times,total,reactions,efforts,startLevel,turnLevel,...(techniques&&{techniques}),lane:number,swimmers:[swimmer]})
   const lanes=[{...lane(score,4,person),best:ghost?.total}]
   if(opponent){
     lanes.push(lane(opponent.score,5,opponent))
@@ -45,7 +46,7 @@ export function trialReplayHeat(event,pool,person,row,pb){
 // Times in the 3D player are seconds, unlike the results in hundredths.
 // For close-ups line up the wall touches, never the taps. The full replay
 // and the finish always use the original shared race clock.
-export function trialClip(item,row,ghost,pool){
+export function trialClip(item,row,ghost,pool,event){
   const {kind,index}=item
   const mark=(r,i)=>r.times.slice(0,i).reduce((a,b)=>a+b,0)/100
   const at=mark(row,index)
@@ -61,7 +62,8 @@ export function trialClip(item,row,ghost,pool){
     if(tap!=null)chapters.push([at+tap/1000,i?ghost.simulated?'PB-tajming':'PB-tryck':row.simulated?'Avatarens tajming':'Ditt tryck'])
   }
   if(!turn)chapters.push([row.reactions[0]/100,'Fötterna släpper'])
-  chapters.push([at+(turn?1.1:2.1),turn?'Frånskjut':'Glid'])
+  const wall=turn&&event?turnAt({...row,strokes:lengthsFor(event,pool)},index):null
+  chapters.push([at+(turn?(wall?.release??1.1):2.1),turn?'Frånskjut':'Glid'])
   const offset=turn&&ghost?mark(ghost,index)-at:0
   return {kind,index,at,offset,taps,from,to:at+3.1,speed:.5,label:turn?'Vändning '+index*pool+' m':'Start',
     chapters:chapters.sort((a,b)=>a[0]-b[0])}

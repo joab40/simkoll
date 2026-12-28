@@ -9,13 +9,17 @@ export const participantIds=e=>e.relay?e.teams.flatMap(t=>t.ids):e.ids
 export const participants=meet=>new Set(meet.events.flatMap(participantIds).filter(Boolean))
 export const fieldSize=e=>e.relay?e.teams.length:e.ids.length
 
-// Keep the clock but only share a start pose when its swimmer is visible.
-// In a relay the stored level belongs to the first leg alone.
+// Share only visible swimmers' poses. The first relay leg owns the
+// start, each athlete owns the turns inside their own leg.
 export function visibleHeat(heat,teams,visible,alias=id=>id){
   return {...heat,entries:heat.entries.map(entry=>{
     const starter=teams?teams[entry.id]?.ids[0]:entry.id
     const row={...entry,id:teams?entry.id:alias(entry.id)}
-    if(!visible.has(starter))delete row.startLevel
+    if(!visible.has(starter)){
+      delete row.startLevel
+      delete row.turnLevel
+    }
+    if(row.turnLevels)row.turnLevels=row.turnLevels.map((level,i)=>visible.has(teams?.[entry.id]?.ids[i])?level:null)
     return row
   })}
 }

@@ -1,3 +1,4 @@
+import { flipTurn,turnProfile } from '../../shared/legends-turn.js'
 import { fatigueAt } from '../../shared/legends-pacing.js'
 import { angleScale,backProgress,forearmAngle,sweepProgress } from '../../shared/legends-entry.js'
 import { characterTraits } from '../legends-graphics/identity.js'
@@ -81,7 +82,7 @@ function relayLane(row,team,pool,count,strokes){
     // The shared KM playback supplies the visible athlete for each length.
     const {model,nickname,build,growth}=row.swimmers[first]
     const splits=times.slice(first,end)
-    const leg=swimmer({model:raceKit(model),startLevel:i?0:row.startLevel,effort:row.efforts?.[i],name:nickname,build,growth,lane,times:splits,
+    const leg=swimmer({model:raceKit(model),startLevel:i?0:row.startLevel,turnLevel:row.turnLevels?.[i],effort:row.efforts?.[i],name:nickname,build,growth,lane,times:splits,
       total:splits.reduce((sum,t)=>sum+t,0),reactions:[reaction]},pool,count,strokes.slice(first,end))
     return {...leg,number:i+1,start:entry.marks[first-1]??0,exchange:i>0,fromFar:first%2===1}
   })
@@ -119,7 +120,10 @@ export function raceField(swimmers,event,pool,lanes,round,partial=false){
   const firstTurn=Math.min(...swimmers.map(p=>p.split))
   const chapters=[[intro,'Presentation'],[-1.55,'Start'],[.89,winner.strokes[0]==='backstroke'?'Ryggstart':'Dyk'],
     [4.3,strokeName(winner.strokes[0])]]
-  if(winner.marks.length===2)chapters.push([firstTurn-1.07,'Vändning'],[firstTurn+.28,'Frånskjut'])
+  if(winner.marks.length===2){
+    const launch=Math.min(...swimmers.map(p=>p.split+(turnAt(p,1)?.release??.28)))
+    chapters.push([firstTurn-1.07,'Vändning'],[launch,'Frånskjut'])
+  }
   else if(winner.marks.length>2){
     const step=Math.ceil(winner.marks.length/4)
     for(let i=step;i<winner.marks.length;i+=step)chapters.push([winner.marks[i-1]-1,i*pool+' m'])
@@ -139,7 +143,7 @@ export function raceFromHeat({lanes,event,pool,laneCount,round,partial,technique
       return team
     }
     const {model,nickname,build,growth,exhausted}=row.swimmers[0]
-    return swimmer({model:raceKit(model),startLevel:row.startLevel,exhausted,effort:row.efforts?.[0],name:nickname,build,growth,techniques:row.techniques??techniques,best:row.best,ghost:row.ghost,chase:row.chase,lane:row.lane,times:row.times,
+    return swimmer({model:raceKit(model),startLevel:row.startLevel,turnLevel:row.turnLevel,exhausted,effort:row.efforts?.[0],name:nickname,build,growth,techniques:row.techniques??techniques,best:row.best,ghost:row.ghost,chase:row.chase,lane:row.lane,times:row.times,
       total:row.total,reactions:row.reactions},pool,laneCount,strokes)
   }
   const swimmers=lanes.map(fromLane).sort((a,b)=>a.lane-b.lane)
@@ -204,7 +208,12 @@ export function track(t,frames){
 }
 
 const back=stroke=>stroke==='backstroke'
-const tumble=(stroke,next)=>stroke===next && (back(stroke)||stroke==='freestyle')
+function tumble(stroke,next){return stroke===next&&flipTurn(stroke)}
+export function turnAt(p,i,settings){
+  if(!i||p.turnLevel==null||p.legacyMotion)return null
+  const stroke=p.strokes[i]
+  return turnProfile(tumble(p.strokes[i-1],stroke),p.turnLevel,settings??p.technique??p.techniques?.[stroke])
+}
 export function lengthAt(p,t){
   const next=p.marks.findIndex(at=>at>t)
   return next<0?p.marks.length-1:next
@@ -240,9 +249,10 @@ export function phaseAt(p,t){
     return phaseAt(leg,t-leg.start)
   }
   const i=lengthAt(p,t)
-  const {start,origin,kickoff,pull}=sectionPlan(p,i)
+  const {start,origin,kickoff,pull,turn}=sectionPlan(p,i)
   const elapsed=t-start
-  if(i && elapsed<.55)return 'Frånskjut'
+  if(turn&&elapsed<turn.plant)return 'Vändning'
+  if(i && elapsed<(turn?turn.release+.25:.55))return 'Frånskjut'
   if(elapsed<origin){
     if(pull && elapsed>=kickoff)return elapsed<pull?'Fjärilskick':elapsed<pull+1.6?'Svaldrag':'Glid'
     return 'Undervatten'
@@ -265,23 +275,58 @@ export function sectionPlan(p,i,settings){
   const open=i>0&&!tumble(p.strokes[i-1],stroke)
   const touch=i===p.marks.length-1||!tumble(stroke,p.strokes[i+1])
   const strain=loadAt(p,start)
-  const from=i?(open?6.24:7.27)-.63*strain:7.62
+  const turn=turnAt(p,i,s)
+  // Redistribute the saved split around the wall. A quicker release and
+  // more horizontal speed carry the hips further by the end of the glide.
+  const carry=turn?((open?.845:.22)-turn.release)*2.5+
+    .68*(turn.velocity*Math.cos(turn.angle*Math.PI/180)-3.4):0
+  const from=i?(open?6.24:7.27)-.63*strain+carry:7.62
   const out=touch?.52:1.15
   const into=p.pool-(touch?2.15:1.95)
   const secondsPerMeter=(p.marks[i]-start-out-2.8)/(into-from)
   const at=distance=>2.8+(distance-from)*secondsPerMeter
-  const release=!i?1.02:open?openTurnRelease:.46
+  const release=turn?turn.release+.24:!i?1.02:open?openTurnRelease:.46
   const breast=stroke==='breaststroke'&&!p.legacyMotion
-  const pull=breast?pulloutTime(i,s):0
+  const wait=breast&&turn?Math.max(0,release-breastKickTime(i,s)):0
+  const pull=breast?pulloutTime(i,s)+wait:0
   // Target the crown of the head, not the centre of the pelvis.
   const origin=p.legacyMotion?breakoutTime(p.avatar,i):breast?pull+2.12+s.glide:
     Math.min(at(13.45),Math.max(2.8,at(s.breakout-.82*p.size-.9*strain)+s.glide))
   const span=origin-release
   const beats=breast?1:Math.min(Math.floor(span*2.6),s.beats||Math.max(1,Math.round(span*s.kick)))
   const hz=breast?0:Math.max(beats/span,s.kick)
-  const kickoff=breast?breastKickTime(i,s):origin-beats/hz
-  return {start,origin,beats,hz,kickoff,pull,from,into,out,strain,open,
-    inFive:start+at(p.pool-5),outFifteen:start+at(15)}
+  const kickoff=breast?breastKickTime(i,s)+wait:origin-beats/hz
+  return {start,origin,beats,hz,kickoff,pull,from,into,out,strain,open,turn,
+    inFive:start+at(p.pool-5),outTen:start+at(10),outFifteen:start+at(15)}
+}
+
+// Keep the hip inside leg reach while the feet bear weight. After release,
+// project the drive along the selected line, then join the fixed lane clock.
+function wallPath(since,turn,from,drill){
+  const {flip,plant,contact,release,velocity}=turn
+  const pitch=-turn.angle*Math.PI/180
+  const start=flip?.555:.61
+  const extended=(flip?.046:.055)+.889*Math.cos(pitch)
+  if(since<plant)return track(since*turn.speed,[
+    [0,1.303,-.125,Math.PI-.065],[.2,.96,-.27,2.42],
+    [.43,.64,-.43,1.32],[.625,start,-.54,.18],
+  ])
+  if(since<release){
+    const f=(since-plant)/contact
+    const load=ramp(f,0,1)
+    return [mix(start,extended,f*f),mix(flip?-.48:-.54,-.605,load),mix(flip?0:.18,pitch,load)]
+  }
+  const dt=since-release
+  // The final tap changes the direction of travel only once the feet
+  // have left the pad. No pose jump when the player locks the angle.
+  const angle=drill?mix(pitch,-drill.angle*Math.PI/180,ramp(dt,0,.1)):pitch
+  const speed=velocity*(drill?.power??1)*Math.cos(angle)
+  const coast=dt-.36,span=2.8-release-.36
+  const f=clamp(coast/span)
+  // Cubic Hermite with the same initial speed as the free glide.
+  const distance=dt<=.36?extended+speed*dt:
+    mix(extended+speed*.36,from,ramp(f,0,1))+span*f*(1-f)*(speed*(1-f)-1.9*f)
+  return [distance,-.605+Math.min(distance-extended,1.95)*Math.tan(angle),angle]
 }
 
 // Invert the linear surface track to find the final five metres, then
@@ -308,7 +353,7 @@ export function motion(p,t){
   const returning=(i%2===1)!==Boolean(p.fromFar),dir=returning?-1:1
   const set=p.exchange?ramp(launch,-1.42,-.125):ramp(t,-1.85,-.56)
   const wall=i&&since<until?since:last?-Infinity:-until
-  const flip=i&&since<until?tumble(p.strokes[i-1],stroke)?since:Infinity:
+  let flip=i&&since<until?tumble(p.strokes[i-1],stroke)?since:Infinity:
     tumble(stroke,p.strokes[i+1])?-until:-Infinity
   const openTurn=i>0&&!tumble(p.strokes[i-1],stroke)
   const touch=last||!tumble(stroke,p.strokes[i+1])
@@ -323,13 +368,22 @@ export function motion(p,t){
     plan.pull=drill.pull
     plan.origin=drill.origin
   }
-  const {from,into,out,origin}=plan
+  const {from,into,out,origin,turn}=plan
+  const steering=i===1?p.turnDrill:null
+  // All joints use the same incoming clock. A short rotation starts later
+  // relative to the split and reaches the pad at exactly the same instant.
+  const entry=!touch&&until<3?turnAt(p,i+1,settings):null
+  if(entry&&flip>=-1.15){
+    settings.tuck=entry.tuck
+    flip=flip>=-entry.rotation?flip*entry.speed:mix(-1.15,-.74,(flip+1.15)/(1.15-entry.rotation))
+  }else if(turn)settings.tuck=turn.tuck
   // Accelerate the fold and rotation within the fixed wall window.
   // Both ends and the instant of contact stay exactly on the split.
   const rate=settings.turnSpeed/100-1
   const rotate=(time,period)=>Math.abs(time)>=period?time:time+rate*time*(1-ramp(Math.abs(time),0,period))
-  const pivot=rotate(since,.94)
-  const somersault=rotate(flip,1.15)
+  const pivot=turn&&openTurn?since<turn.plant?since*turn.speed:
+    .625+.295*(since-turn.plant)/turn.contact:rotate(since,.94)
+  const somersault=p.turnLevel!=null&&!p.legacyMotion?flip:rotate(flip,1.15)
   let distance,y,pitch,roll=back(stroke)?-Math.PI:0,fold=0
   if(backStart&&launch<2.8){
     ;[distance,y,pitch]=track(launch,[
@@ -357,7 +411,16 @@ export function motion(p,t){
       [.53,1.72,1.14,-.27],[.78,2.77,.33,-.46],[1.02,3.55,-.33,-.39],...surfaceApproach,
     ])
   }else if(since<2.8){
-    if(openTurn){
+    if(turn){
+      ;[distance,y,pitch]=wallPath(since,turn,from,steering)
+      if(openTurn){
+        fold=ramp(pivot,.035,.43)*(1-ramp(pivot,.61,.92))
+        roll=mix(back(p.strokes[i-1])?0:-Math.PI,roll,ramp(pivot,.22,.92))
+      }else{
+        fold=1-ramp(since,0,turn.release)
+        roll=mix(-Math.PI,roll,ramp(since,turn.release,turn.release+.56-.22*turn.u))
+      }
+    }else if(openTurn){
       ;[distance,y,pitch]=track(since,[[0,1.303,-.125,Math.PI-.065],[.2,.96,-.27,2.42],
         [.43,.64,-.43,1.32],[.66,.68,-.54,.21],[1.01,1.71,-.68,.04],
         [1.6,3.58-.24*plan.strain,-.61,.14],[2.8,from,-.135,.064]])
@@ -380,7 +443,7 @@ export function motion(p,t){
     pitch=mix(.095,.064,ramp(launch,2.8,3.24))
   }else if(!touch){
     let gap
-    ;[gap,y,pitch]=track(-until,[
+    ;[gap,y,pitch]=track(flip,[
       [-1.15,1.95,-.135,.064],[-.81,1.36,-.14,-.09],[-.59,1,-.18,-.71],
       [-.4,.79,-.205,-1.66],[-.18,.63,-.34,-2.76],[0,.555,-.48,-Math.PI],
     ])
@@ -449,8 +512,9 @@ export function motion(p,t){
     if(blockStart)y+=.14*ramp(launch,.86,1.16)*(1-ramp(launch,1.21,1.54))
   }else if(i){
     const release=openTurn?openTurnRelease:.364
-    pitch+=rad*settings.push*ramp(since,release,release+.29)*(1-ramp(since,release+.34,release+.9))
-    if(openTurn)roll+=(settings.pivot-100)*.009*Math.sin(Math.PI*ramp(since,.12,.87))
+    if(!turn)pitch+=rad*settings.push*ramp(since,release,release+.29)*(1-ramp(since,release+.34,release+.9))
+    if(openTurn)roll+=(settings.pivot-100)*.009*Math.sin(Math.PI*ramp(turn?pivot:since,.12,.87))
+    if(turn)alignment=(1-turn.u)*.7*ramp(since,turn.plant,turn.release)*(1-ramp(since,turn.release+.04,turn.release+.42))
   }
   const legacy=!!p.legacyMotion
   const crawl=stroke==='freestyle'&&!legacy
@@ -468,8 +532,8 @@ export function motion(p,t){
   // Settle into a deep streamline and rise gradually into the first
   // catch. Blend after the entry arc and before the approach to the wall.
   if(!legacy){
-    const deep=i?openTurn?1.31:1.04:1.54
-    const weight=ramp(since,deep-.52,deep)*(1-ramp(-until,-1.8,-1.15))
+    const deep=turn?turn.release+.84:i?openTurn?1.31:1.04:1.54
+    const weight=ramp(since,deep-(turn?.48:.52),deep)*(1-ramp(-until,-1.8,-1.15))
     // The approach to the surface is independent of the first arm catch.
     const surface=drill?.rise??origin
     const rise=ramp(since,Math.max(deep,surface-1.85),surface+.26)
@@ -482,13 +546,16 @@ export function motion(p,t){
   if(drill)distance-=drill.loss
   if(finish)distance=p.pool-1.303-finish.distance
   const breakout=legacy?ramp(elapsed,i?1.95:2.1,i?2.75:2.98):ramp(since,drill?origin:origin-.095,origin+.36)
-  const swim=breakout*(1-ramp(-until,touch?-.69:-1.16,touch?-.21:-.71))
+  const swim=breakout*(1-ramp(entry?flip:-until,touch?-.69:-1.16,touch?-.21:-.71))
   // The chosen first side determines which arm breaks streamline first.
   const mirror=crawl && !finish && ((settings.first%2===1)!==(settings.side<0))
   const finishCrawl=crawl && last
   // Only steer the short practice clip after foot contact. Preserve the
   // approach, hand placement and rotation from the actual race.
-  if(p.turnDrill&&i===1){
+  if(steering&&turn){
+    plan.kickoff=Math.max(plan.kickoff,turn.release+.37)
+    settings.line=0
+  }else if(steering){
     // Hold the streamline through the freeze frame, before the first kick.
     plan.kickoff=Math.max(plan.kickoff,1.3)
     settings.line=0
@@ -590,7 +657,7 @@ export function motion(p,t){
     (drill?.dolphin??ramp(since,plan.kickoff,plan.kickoff+.23))*(1-breakout)
   const pulse=drill?.pulse??(legacy?t*12+p.lane:(since-plan.kickoff)*plan.hz*2*Math.PI)
   if(legacy)pitch+=dolphin*Math.sin(pulse)*.085
-  pitch+=rad*settings.line*ramp(since,i?.91:1.04,1.48)*(1-ramp(since,origin-.47,origin))
+  pitch+=rad*settings.line*ramp(since,turn?turn.release+.36:i?.91:1.04,turn?turn.release+.94:1.48)*(1-ramp(since,origin-.47,origin))
   if(legacy&&stroke==='butterfly'){
     pitch+=swim*.15*settings.wave/100*Math.sin(clock*4*Math.PI-.51)
     y+=swim*.0015*(settings.hipWave-100)*Math.sin(clock*4*Math.PI-1.6)
@@ -601,15 +668,15 @@ export function motion(p,t){
   return {fatigue,effort,settings,sweep,backLevel,footTarget,pivot,origin,singleKick,insweep,exchange:p.exchange,x:returning?p.pool-distance:distance,y,z:p.z,pitch,roll,set,fold,launch,flip,done,alignment,armBend,
     returning,swim,breath,flyLift,clock,steadyClock,kickClock,profile,charge,finishCycles,tempo,dolphin,pulse,
     lateral,crawlRoll,backRoll,rollingIn,arch,curl,pullout,legPull:drill?.legPull,legacy,mirror,dir,stroke,backStart,blockStart,wall,until,since,
-    distance,gap,openTurn,touch,padReach:finish?.extension,index:i,previous:p.strokes[i-1]}
+    distance,gap,openTurn,turn,touch,entrySpeed:entry?.speed,padReach:finish?.extension,index:i,previous:p.strokes[i-1]}
 }
 
-// Studio-only examples share the 25 m duel and the meet engine. No
-// account or archived result is ever used to tune a movement.
-export function techniqueSwimmer(avatar,stroke,look,distance=50){
+// Fixed-clock reference poses remain available without a level. The
+// technique editor uses a common test level across all five avatars.
+export function techniqueSwimmer(avatar,stroke,look,distance=50,turnLevel){
   const example=examples.find(p=>p.avatar===avatar)
-  if(stroke==='freestyle' && distance===50)return look?swimmer({...example,model:{...look,position:1}},25,8,example.strokes):example
+  if(stroke==='freestyle' && distance===50)return look?swimmer({...example,turnLevel,model:{...look,position:1}},25,8,example.strokes):{...example,turnLevel}
   const race={stroke,distance,relay:false}
   const timing=swimRace(race,25,[example],()=>.5)
-  return swimmer({...example,...timing,tempo:undefined,model:look?{...look,position:1}:example.model},25,8,lengthsFor(race,25))
+  return swimmer({...example,...timing,turnLevel,tempo:undefined,model:look?{...look,position:1}:example.model},25,8,lengthsFor(race,25))
 }

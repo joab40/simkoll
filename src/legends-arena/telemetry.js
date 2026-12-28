@@ -9,7 +9,7 @@ export function laneTrack(p){
     leg.marks.forEach((mark,i)=>{
       const plan=sectionPlan(leg,i)
       const end=leg.start+mark
-      const push=leg.start+(i?plan.start+.36:leg.reaction)
+      const push=leg.start+(i?plan.start+(plan.turn?.release??.36):leg.reaction)
       const into=end-plan.out
       const glide=leg.start+plan.start+2.8
       if(push>points.at(-1).t&&push<glide&&glide<into){

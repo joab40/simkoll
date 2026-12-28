@@ -301,7 +301,7 @@
 @container balance (max-width:750px){
   .bal-studio .bal-tabs {display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}
   .bal-studio .bal-tabs button {grid-column:span 2;max-width:none}
-  .bal-studio .bal-tabs button:last-child {grid-column:1/-1}
+  .bal-studio .bal-tabs button:nth-last-child(-n+2) {grid-column:span 3}
   .bal-studio .bal-tabs button {font-size:clamp(12px,3.2cqw,14px);padding-inline:3px}
 }
 

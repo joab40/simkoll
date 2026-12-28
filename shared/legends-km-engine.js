@@ -5,6 +5,7 @@ import { strokeBonus, strokeForLeg } from './legends-splits.js'
 import { playerCategory, strokeName, wearOutfit } from './legends-player.js'
 import { neutralStart } from './legends-start.js'
 import { startLevel } from './legends-entry.js'
+import { turnLevel } from './legends-turn.js'
 import { speedProfile } from './legends-speed.js'
 
 export const distances={
@@ -44,8 +45,7 @@ export function lengthsFor(event,pool){
 // A single skill profile for a player's time trials and club championships.
 export function raceSkills({scores,played,special,points,career,strokeCurve,conditioning}){
   const skills=Object.fromEntries(scores.map(s=>[s.id,s.value]))
-  const turnPractice=100*(1-Math.exp(-(played?.turn||0)/5000))
-  skills.turn=Math.round(.5*skills.technique+.5*turnPractice)
+  skills.turn=turnLevel(skills.technique,played?.turn)
   const {focus,total}=trainingFocus(points)
   skills.focus=focus
   skills.work=Math.round(total)
@@ -84,11 +84,18 @@ export function swimRace(event,pool,athletes,random=Math.random,plan='even'){
   const strokes=lengthsFor(event,pool)
   const times=[],reactions=[],efforts=[]
   const first=athletes[0]
-  const flight=first&&!first.legacyClock?
+  const pose=first&&!first.legacyClock?
     {startLevel:startLevel(first.skills,(first.level||1)-1)}:{}
   const lengths=event.distance/pool
   for(const [leg,p] of athletes.entries()){
     const s=raceProfile(p,event)
+    // Record the level once per athlete. The split below already
+    // includes the benefit of turn practice.
+    if(lengths>1&&!first.legacyClock){
+      const level=Math.round(100*s.turn)
+      if(event.relay)(pose.turnLevels??=[])[leg]=level
+      else pose.turnLevel=level
+    }
     const legStroke=event.relay?strokes[leg*lengths]:event.stroke
     const gap=!p.legacyClock&&playerCategory(p.model)==='Dam'?paceGap(legStroke,event.distance,pool,p.skills?.gap):0
     const form=(random()-.5)*.021
@@ -142,7 +149,7 @@ export function swimRace(event,pool,athletes,random=Math.random,plan='even'){
       times.push(raw+offset-(boost?Math.round(margin*(i?boost.next:boost.first)*.97):0))
     }
   }
-  return {...flight,times,reactions,efforts,total:times.reduce((a,b)=>a+b,0)}
+  return {...pose,times,reactions,efforts,total:times.reduce((a,b)=>a+b,0)}
 }
 
 // Same neutral form, race outfit and skills for test races and sprint practice.

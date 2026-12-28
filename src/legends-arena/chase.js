@@ -7,7 +7,7 @@ import { sectionPlan,openTurnRelease } from './race.js'
 // A game reference, independent of the player's progress, fatigue, outfit
 // and coach edits. Keep the stroke-specific rig (including the pullout).
 const elite=Object.fromEntries(Object.entries(defaultTechniques).map(([stroke,base])=>[stroke,{
-  ...base,turnSpeed:115,tuck:100,
+  ...base,
   ...(base.pivot&&{pivot:110}),
   ...(stroke!=='breaststroke'&&{breakout:stroke==='freestyle'?11.5:13,kick:2.4}),
   ...(stroke==='freestyle'&&{elbow:110,reach:105}),
@@ -17,7 +17,7 @@ const elite=Object.fromEntries(Object.entries(defaultTechniques).map(([stroke,ba
 
 export function chaseLane(chase){
   const {category,times,total,reactions,id}=chase
-  return {lane:5,ghost:true,chase,times,total,reactions,startLevel:100,techniques:elite,
+  return {lane:5,ghost:true,chase,times,total,reactions,startLevel:100,turnLevel:100,techniques:elite,
     swimmers:[{nickname:'Rekordspöket · '+id,model:chaseModel(category)}]}
 }
 
@@ -79,7 +79,13 @@ export function chaseClip(item,race,syncRelease=false){
   const marksAt=start?[[from,'På plats'],...(aligned?[]:[[0,'Signal']]),
     ...(aligned||me.reaction===ghost.reaction?[[launch,'Frånskjut']]:[[launch,'Spökets frånskjut'],[me.reaction,'Ditt frånskjut']]),
     [launch+(race.back?.16:.124),race.back?'Båge':'Bensvep']]:
-    [[from,'Inför väggen'],[at,'Väggen'],[at+(open?.45:.19),'Samling'],[at+(open?openTurnRelease:.364),'Frånskjut']]
+    [[from,'Inför väggen'],[at,'Väggen'],[at+(open?.37:-.36),'Samling']]
+  if(!start){
+    const elite=plan.turn?.release??(open?openTurnRelease:.364)
+    const mine=own.turn?.release??(open?openTurnRelease:.364)
+    if(Math.abs(mine-elite)<.005)marksAt.push([at+mine,'Frånskjut'])
+    else marksAt.push([at+elite,'Spökets frånskjut'],[at+mine,'Ditt frånskjut'])
+  }
   marksAt.push([launch+1.6,'Streamline'],[breakout,'Spökets uppgång'])
   const myBreakout=(start?me.reaction:at)+own.origin
   if(Math.abs(myBreakout-breakout)>.02)marksAt.push([myBreakout,'Din uppgång'])

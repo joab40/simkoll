@@ -49,9 +49,9 @@ export function useCareerProgress({screen,player,recordId,demo,demoKey,demoMemor
   const gameId=player?.gameId
   const day=useEnergyDay(inRace)
   const visible=screen==='welcome'||screen==='home'||screen==='progress'||screen==='goals'||screen==='start'||screen==='relay'||screen==='trial'||screen==='tour'||screen==='records'
-  // A shortcut can open special training before home has loaded. Let the
+  // A shortcut can open a training game before home has loaded. Let the
   // centre settle the wallet there, and only read the missing career data.
-  const needSkills=screen==='special'&&!history
+  const needSkills=(screen==='special'||screen==='center')&&!history
   // Parent renders can recreate both callbacks without changing the account.
   const api=useRef()
   useEffect(()=>{api.current={save,onRevoked}},[save,onRevoked])
@@ -227,7 +227,7 @@ function LevelPath({levels,stage,paid=1}){
   </details>
 }
 
-export default function MyProgress({player,progress,back,train,start,demo,goals,special,session,advise}){
+export default function MyProgress({player,progress,back,train,start,trainTurn,demo,goals,special,session,advise}){
   const {bonus}=specialRules(usePublished('special')?.value).favorite
   const {data,now,levels=defaultLevels,show,toggle,loading,error,refresh}=progress
   const [choice,choose]=useState('start')
@@ -276,7 +276,7 @@ export default function MyProgress({player,progress,back,train,start,demo,goals,
           <Skills {...{now,previous,period}}/>
         </div>
         <StartReview model={player.model} growth={progress.display?.growth} first={data.firstBlockStart} firstBack={data.firstBackStart}
-          now={now} previous={previous} period={period} label={labels[period]} train={start}/>
+          now={now} previous={previous} period={period} label={labels[period]} train={start} firstTurns={data.firstTurns} trainTurn={trainTurn}/>
         <CareerPath now={now} levels={levels} train={train}/>
         <Training {...{now,previous,period,areas:data.areas,train}}/>
         <details className="lp-info">

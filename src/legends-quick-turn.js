@@ -3,11 +3,11 @@ import { earliestTap,exitMs,turnAngle } from '../shared/legends-turn.js'
 export const angleLabel=angle=>angle?Math.abs(angle)+'° '+(angle>0?'ned':'upp'):'0°'
 export const tapLabel=ms=>ms?Math.abs(ms)+' ms '+(ms<0?'tidigt':'sent'):'Mitt i!'
 
-export function turnFeedback({steps,flip},moves){
+export function turnFeedback({steps,flip,turn},moves){
   const gaps=moves.map((ms,i)=>ms/steps[i].period-steps[i].target)
   const clean=gaps.map((gap,i)=>Math.abs(gap)<=steps[i].window)
   const times=gaps.slice(0,2).map((gap,i)=>Math.round(gap*steps[i].period))
-  const angle=turnAngle(.5+gaps[2])
+  const angle=turnAngle(.5+gaps[2],turn)
   const worst=gaps.reduce((best,n,i)=>Math.abs(n)>Math.abs(gaps[best])?i:best,0)
   const early=gaps[worst]<0
   let tip
@@ -18,18 +18,20 @@ export function turnFeedback({steps,flip},moves){
   else tip=early?'För flackt. Sikta lite djupare genom att trycka senare.':'För djupt. Lås vinkeln tidigare för ett flackare glid.'
   // A mistimed rotation or push costs momentum, even if a shield saves points.
   const power=1-.12*Math.min(1,Math.abs(gaps[0])/.28)-.23*Math.min(1,Math.abs(gaps[1])/.28)
-  return {times,angle,clean,tip,power}
+  return {times,angle,clean,tip,power,turn}
 }
 
 // The pool clock is relative to hand contact (open) or foot plant (flip).
 // Slow down while loading the legs, then show the actual exit in profile.
-export function turnPoses(flip){
+export function turnPoses(flip,turn){
+  if(turn)return [flip?-2.08:-1.58,flip?-turn.rotation:0,
+    turn.plant+.12*turn.contact,turn.plant+.62*turn.contact,turn.release+.36]
   return flip?[-2.08,-.75,.055,.25,.68]:[-1.58,0,.65,.87,1.25]
 }
 
 export function quickTurn({rules,change,draw,finish}){
   const {steps,flip}=rules
-  const poses=turnPoses(flip)
+  const poses=turnPoses(flip,rules.turn)
   const names=['approach','push','angle','exit']
   let stage,index,since,pose,start,shown,result
   const moves=[]
@@ -65,8 +67,9 @@ export function quickTurn({rules,change,draw,finish}){
     const f=shown/period
     const aim=poses[index+1]
     // Let late taps see the start of the rotation, never the next cue.
+    const limit=index===2&&rules.turn?rules.turn.release:poses[index+2]
     pose=f<=target?start+(aim-start)*f/target:
-      aim+(poses[index+2]-aim)*.45*(f-target)/(1-target)
+      aim+(limit-aim)*.45*(f-target)/(1-target)
     draw(pose,f,null,false,index)
     return true
   }

@@ -14,10 +14,11 @@ import QuickExchange from './legends-quick-exchange.jsx'
 import QuickRhythm from './legends-quick-rhythm.jsx'
 import Shop, { LoadoutButton } from './legends-shop.jsx'
 import { trainingArtist } from './legends-graphics/index.js'
-import { gameXp } from './legends-graphics/development.js'
+import { careerProgress,gameXp } from './legends-graphics/development.js'
+import { progressTurnLevel } from '../shared/legends-turn.js'
 import { Sprite, face } from './legends-wardrobe.jsx'
 import { wearProduct } from '../shared/legends-outfit.js'
-import { openDemoTraining, demoLevels, demoPoints, demoWeek, demoTraining, storeDemoTraining } from './legends-demo.js'
+import { openDemoTraining, demoDevelopment, demoLevels, demoPoints, demoWeek, demoTraining, storeDemoTraining } from './legends-demo.js'
 import { useNewEnergyDay } from './legends-energy-day.js'
 import { EnergyClock } from './legends-speech.jsx'
 import LegendsFaq from './legends-faq.jsx'
@@ -32,7 +33,8 @@ function DemoCenter(key,shop,rules,memory,levels,gym,special,raceClass,favoriteS
   const week=demoWeek
   return body=>{
     const {state,revision}=body.action==='center'?openDemoTraining(key,memory,rules,levels):demoTraining(key,memory)
-    const {next,...response}=trainingAction({state,revision,week,shop,gym,levels,special,raceClass,favoriteStroke,technique,points:demoPoints},body,Date.now(),String(revision+1))
+    const turnLevel=state.round?.turn?progressTurnLevel(careerProgress(demoDevelopment(state.gainz,state,rules,levels).now)):undefined
+    const {next,...response}=trainingAction({state,revision,week,shop,gym,levels,special,raceClass,favoriteStroke,technique,turnLevel,points:demoPoints},body,Date.now(),String(revision+1))
     if(next){
       const credited=demoLevels(next,levels,revision)
       if(credited!==next)Object.assign(response.center,trainingView(credited,week,demoPoints,revision+1,shop))
@@ -248,7 +250,7 @@ function EnergyDetails({center,rules}){
   </details>
 }
 
-export default function TrainingCenter({homeLabel='Simhallen',initialGym=false,initialVenue,day,player,playingModel=player.model,showProgress,save,demoKey,back,start,guard,onRevoked,initialShop,initialAcademy,initialDrill,initialStroke,onProgress,openStudio,showPractice,fromPractice,demoMemory,progress,advise,free}){
+export default function TrainingCenter({fromProgress,homeLabel='Simhallen',initialGym=false,initialVenue,day,player,playingModel=player.model,showProgress,save,demoKey,back,start,guard,onRevoked,initialShop,initialAcademy,initialDrill,initialStroke,onProgress,openStudio,showPractice,fromPractice,demoMemory,progress,advise,free}){
   const publishedShop=usePublished('shop')
   const energyRules=usePublished('energy')?.value||defaultEnergyRules
   const levels=useLevelRules()
@@ -385,7 +387,7 @@ export default function TrainingCenter({homeLabel='Simhallen',initialGym=false,i
   }
   const directEntry=!!(initialGym||initialVenue||suggested)
   const backLabel=(game&&!quick)||(shop&&area)?'Övning':
-    fromPractice?'Träningsresultat':directEntry?homeLabel:initialDrill?'Testlopp':(area&&!initialGym)||(academy&&!initialAcademy)||(shop&&!fromHome)?'Träningscenter':homeLabel
+    fromProgress?'Min utveckling':fromPractice?'Träningsresultat':directEntry?homeLabel:initialDrill?'Testlopp':(area&&!initialGym)||(academy&&!initialAcademy)||(shop&&!fromHome)?'Träningscenter':homeLabel
   return <section className="tc" ref={view} aria-label={academy?'Startakademin':shop?'Simbutiken':'Träningscenter'}>
     {!shop&&!academy&&(!area||lift||room)&&<GymInterior venue={venue}/>}
     <div className="tc-top">
@@ -455,11 +457,11 @@ export default function TrainingCenter({homeLabel='Simhallen',initialGym=false,i
       </button>
       <div className="tc-foot"><LegendsFaq/><button type="button" onClick={start}>Startträning · 25 m →</button></div>
     </>}
-    {center&&quickTurn&&<QuickTurn model={playingModel} initialStroke={initialStroke||player.model.favoriteStroke}
+    {center&&quickTurn&&<QuickTurn model={playingModel} initialStroke={initialStroke||player.model.favoriteStroke} level={progressTurnLevel(progress?.now)}
       base={rules} tier={tier} center={center} receipt={result} busy={pending} reset={resetQuick}
       prepare={(turn,limit)=>send({action:'round-start',mode,tier,turn,limit,revision:center.revision})}
       finish={complete} classic={failed=>{resetQuick();setNo3d(failed);setClassicTurn(true);setLimit(0)}}>
-      <Skill value={score} mode={mode}/>
+      <div className="tc-skill"><b>Vändningar · {score.toLocaleString('sv-SE')} Gainz</b></div>
       <div className="gear-equipped-grid">
         <LoadoutButton item={product(area.id+'-'+tier)} label={equipmentName(area,tier,mode)} disabled={pending||live} onClick={()=>{resetQuick();setShop(area.id)}}/>
         <LoadoutButton item={product(extra)} disabled={pending||live} onClick={()=>{resetQuick();setShop(product(extra)?.icon||accessory.key)}}/>

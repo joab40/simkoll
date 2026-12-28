@@ -1,0 +1,20 @@
+.turn-rays {position:absolute;width:37%;transform:translateX(-100%);filter:drop-shadow(0 1px 2px #001c3d);pointer-events:none}
+.turn-rays::after {position:absolute;content:"";right:-3px;top:-3px;width:7px;height:7px;border-radius:50%;background:white}
+.turn-rays i {position:absolute;inset:0;border-top:3px solid #ffdc65;transform-origin:right;transform:rotate(var(--exit))}
+.turn-rays i+i {border-top:2px dashed #69ffff;transform:rotate(var(--goal))}
+.turn-legend,.turn-legend span,.turn-strokes {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.turn-legend {justify-content:center;gap:8px 18px;font-size:clamp(12px,3.8cqw,14px);color:#eafaff;font-weight:700}
+.turn-legend span::before {content:"";width:22px;border-top:3px solid #ffdc65}
+.turn-legend span+span::before {border-top:2px dashed #69ffff}
+.turn-strokes {margin-top:16px}
+.sc-game .turn-strokes button:not(.sl-race-button) {min-height:40px;padding:7px 12px;font-size:14px}
+.sc-game .turn-strokes button[aria-pressed=true]:not(.sl-race-button) {border-color:var(--cyan);color:var(--cyan);background:#0e476c}
+.lp-flight .turn-comparison {width:100%;margin-bottom:12px;border-collapse:collapse;font-variant-numeric:tabular-nums;color:#f1fbff}
+.lp-flight .turn-comparison :is(th,td) {text-align:right;padding:8px 2px;font-size:14px;border-bottom:1px solid #ffffff24;background:none}
+.lp-flight .turn-comparison th:first-child {text-align:left}
+.lp-flight .turn-comparison thead th {font-size:12px;color:#bcd8ec}
+.lp-flight .turn-comparison td:last-child {color:var(--cyan);font-weight:750}
+@container flight (max-width:440px){
+  .turn-strokes {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+  .lp-flight .turn-comparison :is(th,td) {font-size:13px}
+}

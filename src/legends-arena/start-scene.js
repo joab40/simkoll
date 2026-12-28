@@ -1,19 +1,11 @@
-import { wearOutfit } from '../../shared/legends-player.js'
+import { practiceLane } from './practice-lane.js'
 import { angleScale } from '../../shared/legends-entry.js'
-import { raceFromHeat, mix, ramp } from './race.js'
+import { mix, ramp } from './race.js'
 import { blockContacts } from './skeleton.js'
 import { buildScene } from './scene.js'
 import { mountViewport } from './viewport.js'
 
-// Keep a single lane and a fixed animation clock for every retry.
-// The tap and the avatar's drive time belong to the drill controller.
-export function practiceLane(model,stroke,technique,round){
-  const swimmer={model:{...wearOutfit(model,1),position:1},growth:model.careerGrowth}
-  const race=raceFromHeat({pool:25,laneCount:8,event:{stroke,distance:50},round,
-    lanes:[{lane:4,swimmers:[swimmer],times:[1600,1700],total:3300,reactions:[67]}]})
-  race.winner.technique=technique
-  return race
-}
+export { practiceLane }
 
 export function startLane(model,stroke,technique){
   const race=practiceLane(model,stroke,technique,'Startträning')

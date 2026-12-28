@@ -1,19 +1,24 @@
 import React,{useRef,useState} from 'react'
 import { strokeName } from '../shared/legends-player.js'
 import { strokes } from '../shared/legends-special.js'
-import { exitTarget,turnAngle,turnRecord,turnRules } from '../shared/legends-turn.js'
+import { turnAngle,turnProfile,turnRecord,turnRules } from '../shared/legends-turn.js'
+import { usePublished } from './legends-studio-context.js'
 import { useQuickPool, QuickAction, PracticeCost } from './legends-quick-pool.jsx'
 import { angleLabel,quickTurn,tapLabel,turnPoses } from './legends-quick-turn.js'
 const active=['approach','push','angle']
 const buttons={loading:'Laddar bassängen…',idle:'Starta övning →',push:'Skjut ifrån!',angle:'Lås vinkeln',
   exit:'Glider…',done:'Ny vändning ↻',replay:'Avsluta repris',miss:'Försök igen ↻',pause:'Börja om ↻'}
 
-export default function QuickTurn({model,initialStroke,base,tier,center,receipt,busy,reset,prepare,finish,classic,children}){
+export default function QuickTurn({model,initialStroke,level=0,base,tier,center,receipt,busy,reset,prepare,finish,classic,children}){
   const [stroke,setStroke]=useState(strokes.includes(initialStroke)?initialStroke:'freestyle')
   const [calm,setCalm]=useState(false),[paid,setPaid]=useState(false)
   const [stage,setStage]=useState('loading'),[result,setResult]=useState(null)
   const rules=turnRules(base,stroke,calm)
   const {steps,flip}=rules
+  const settings=usePublished('technique')?.value?.[stroke]
+  const turn=turnProfile(flip,level,settings)
+  rules.turn=turn
+  const goal=result?.turn?.target??turn.target
   const guide=useRef(null),meter=useRef(null),reading=useRef(null)
   const replayCue=useRef(null)
   const {canvas,scene,game,preparing,handlers,animate,stop}=useQuickPool({
@@ -29,13 +34,13 @@ export default function QuickTurn({model,initialStroke,base,tier,center,receipt,
   const {target,window:zone}=steps[Math.max(0,index)]
   const title=flip?'Voltvändning':'Tvåhandsvändning'
   const labels=[flip?'Volt':'Tillslag','Frånskjut','Vinkel']
-  const poses=turnPoses(flip)
+  const poses=turnPoses(flip,turn)
   const best=center.records[turnRecord(stroke,tier,calm)]
   const price=paid&&center.energy>=5?5:0
   const tips={
     approach:flip?'Börja volten i grönt, innan du når väggen.':'Sätt båda händerna i väggen samtidigt i grönt.',
     push:'Tryck i grönt när fötterna har stöd mot väggen.',
-    angle:'Sträck ut i pil. Sikta på '+angleLabel(exitTarget)+'.',
+    angle:'Sträck ut i pil. Sikta på '+angleLabel(goal)+'.',
     exit:'Följ händerna ut från väggen.',
     miss:'Tiden gick ut. Prova lugnare tempo. Ingen energi drogs.',
     pause:'Pausat. Ingen energi drogs.',
@@ -53,6 +58,7 @@ export default function QuickTurn({model,initialStroke,base,tier,center,receipt,
     preparing.current=false
     if(!data?.roundId)return
     if(!scene.current){handlers.current.reset();return}
+    scene.current.lock(settings,level)
     const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches
     let last=0,replaying=false
     game.current=quickTurn({rules,
@@ -68,7 +74,7 @@ export default function QuickTurn({model,initialStroke,base,tier,center,receipt,
           const hit=Math.abs(f-steps[step].target)<=steps[step].window
           meter.current.dataset.hit=hit
           if(step===2){
-            const angle=turnAngle(f)
+            const angle=turnAngle(f,turn)
             reading.current.textContent=angleLabel(angle)
             guide.current.style.setProperty('--angle',-angle+'deg')
             guide.current.dataset.clean=hit
@@ -121,7 +127,7 @@ export default function QuickTurn({model,initialStroke,base,tier,center,receipt,
         {stage==='loading'&&<div className="qs-load">Gör i ordning bana 4…</div>}
         {done&&<button type="button" className="qs-replay" onClick={()=>{game.current.replay(performance.now());animate()}}>▷ Se igen</button>}
         <div className="qs-angle" hidden={!done&&index!==2} ref={guide} data-clean={result?.clean[2]}
-          style={{'--angle':-(result?.angle??0)+'deg','--goal':-exitTarget+'deg'}} aria-hidden="true">
+          style={{'--angle':-(result?.angle??0)+'deg','--goal':-goal+'deg'}} aria-hidden="true">
           <i/><i/><i/>{done&&<b>{angleLabel(result.angle)}</b>}
         </div>
         <div className="qs-caption"><span>{replay?'Slowmotion':done?'Glid':title}</span>
@@ -153,12 +159,15 @@ export default function QuickTurn({model,initialStroke,base,tier,center,receipt,
           clear();setCalm(e.target.checked);setStage('idle');scene.current?.render(poses[0],null,0)
         }}/>Lugnare tempo</label>
       </div>
+      <div className="sl-race-foot"><span>Vändningsnivå <b>{level} / 100</b></span><span>Målvinkel <b>{angleLabel(goal)}</b></span></div>
       <PracticeCost price={price} energy={center.energy} locked={locked} setPaid={setPaid}/>
       <details className="qs-help"><summary>Så läser du vändningen</summary>
         <p>{flip?'Tryck precis när du ska börja volten.':'Tryck när båda händerna når väggen.'} Nästa tryck tajmar frånskjutet när fötterna tar stöd.
           Tiderna visar hur tidigt eller sent du tryckte i övningen.</p>
-        <p>Sista trycket styr glidet. Spelets mål är {angleLabel(exitTarget)} från vågrätt. Den streckade linjen visar målet.
+        <p>Sista trycket styr glidet. Spelets mål är {angleLabel(goal)} från vågrätt. Den streckade linjen visar målet.
           Varje moment ger upp till 100 poäng. Repriser påverkar varken poäng eller energi.</p>
+        <p>Teknik och Gainz från vändningar ger snabbare rotation, kortare fotkontakt och bättre kontroll i frånskjutet.
+          Jämför din första vändning per simsätt med dagens nivå under Min utveckling.</p>
       </details>
     </div>
     {children}

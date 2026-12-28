@@ -141,7 +141,7 @@ function Comparison({analysis,row,pb,pool,play,simulatedIndex,person,event}){
 function Playback({target,row,pb,event,pool,person,selected,play}){
   const item=selected===all?null:selected
   // Keep the WebGL scene alive across unrelated updates to the menu.
-  const clip=useMemo(()=>item&&trialClip(item,row,pb,pool),[item,row,pb,pool])
+  const clip=useMemo(()=>item&&trialClip(item,row,pb,pool,event),[item,row,pb,pool,event])
   const heat=useMemo(()=>({...(clip?trialHeat:trialReplayHeat)(event,pool,person,row,pb),target}),[event,pool,person,row,pb,target,clip])
   return <>
     <div className="pb-between ta-replay-top">

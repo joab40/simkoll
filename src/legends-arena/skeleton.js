@@ -155,7 +155,7 @@ function arm(m,side,shoulder,toWorld,local,size){
   // the lead arm goes through recovery to full extension at the pad.
   const together=m.stroke==='breaststroke'||m.stroke==='butterfly'
   const rollIn=m.stroke==='backstroke'&&m.flip<0&&!m.touch
-  const remaining=m.until-(m.touch?.21:rollIn?1.52:.71)
+  const remaining=m.until-(m.touch?.21:rollIn?1.52:.71/(m.entrySpeed??1))
   const stop=rollIn?(side>0?.5:0):m.touch&&(side>0||together)?0:.44
   const secondArm=!together && ((side<0)!==m.mirror)
   const cycleTime=m.clock+(secondArm?.5:0)
@@ -237,10 +237,11 @@ function arm(m,side,shoulder,toWorld,local,size){
       const touch=side>0||together?vec(1,-.012,-.08):trail
       dir(v,touch,m.padReach??ramp(-m.until,-.32,-.21))
     }
-    if(m.openTurn&&m.since<.81){
+    const arms=m.turn?m.pivot:m.since
+    if(m.openTurn&&arms<.81){
       const both=m.previous!=='backstroke'
       const held=side>0||both?vec(1,-.012,-.08):trail
-      const f=ramp(m.since,0,.81)
+      const f=ramp(arms,0,.81)
       v.copy(held).lerp(line,f)
       v.z+=Math.sin(pi*f)*.9
       v.normalize()
@@ -324,7 +325,7 @@ function arm(m,side,shoulder,toWorld,local,size){
   if(m.stroke==='freestyle')hand.y-=m.swim*.36*Math.sin(pi*ramp(u,.54,.88))
   if(m.stroke==='butterfly')hand.y-=surface*.16*Math.sin(pi*ramp(u,.5,.95))
   if(lineUp){
-    const push=m.index?(m.openTurn?ramp(m.since,.55,.92):1):ramp(m.launch,.2,.39)
+    const push=m.index?(m.openTurn?ramp(m.turn?m.pivot:m.since,.55,.92):1):ramp(m.launch,.2,.39)
     // On the outbound length flip is negative all the way from the
     // block. Only release the hand stack at the approach to the wall.
     const extension=push*(1-m.swim)*(1-ramp(-m.until,-1.15,-.71))
@@ -374,7 +375,7 @@ function arm(m,side,shoulder,toWorld,local,size){
   }
   // Open turns start with a hand touch. Flex the elbow as the hips
   // approach the pad, then let go as the torso pivots above the legs.
-  if(m.openTurn&&m.since<.8||m.done>=0){
+  if(m.openTurn&&(m.turn?m.pivot:m.since)<.8||m.done>=0){
     const turning=m.done<0
     const normal=vec(turning?-m.dir:m.dir).applyQuaternion(toWorld.clone().invert())
     const reach=(turning?m.distance:m.gap)-Math.max(0,.19*hand.dot(normal))
@@ -557,26 +558,31 @@ function leg(m,side,hip,wave,size){
   if(m.blockStart)flightLeg(m,side>0,hip,knee,ankle,foot)
   // The soles of the feet stay on the timing pad until leg extension.
   const contact=ramp(m.flip,-.27,-.015)*(1-ramp(m.flip,.147,.286))
-  if(m.flip>-.27&&m.flip<.364){
+  if(m.flip>-.27&&m.flip<.364&&(!m.turn||m.flip<0)){
     const target=vec(.046-(m.flip<0?m.gap:m.distance),-.043,side*.123)
     const [k,f]=bend(hip,ankle.lerp(target,contact),vec(0,-1,side*.13*contact),.456,.44)
     knee.copy(k);ankle.copy(f)
     const upright=ramp(m.flip,-.25,-.025)*(1-ramp(m.flip,.224,.364))
     dir(foot,vec(.02,-1,0),upright)
   }
-  if(m.openTurn&&m.pivot>.43&&m.since<openTurnRelease){
-    const u=ramp(m.pivot,.43,.64)*(1-ramp(m.since,.68,openTurnRelease))
+  const driving=m.turn&&m.since<m.turn.release+.16
+  if(driving&&(!m.openTurn||m.pivot>.43)||!m.turn&&m.openTurn&&m.pivot>.43&&m.since<openTurnRelease){
+    const flip=driving&&!m.openTurn
+    const u=driving?(flip?1:ramp(m.pivot,.43,.625))*(1-ramp(m.since,m.turn.release,m.turn.release+.16)):
+      ramp(m.pivot,.43,.64)*(1-ramp(m.since,.68,openTurnRelease))
     const local=v=>v.applyAxisAngle(Z,-m.pitch).applyAxisAngle(X,-m.roll)
     // Keep each ankle on its side of the pelvis as the body rolls.
     // Once the feet arrive, solve the wall plane for the local reach.
     const normal=local(vec(1))
-    const z=side*.115
-    const target=vec((.055-m.distance-z*normal.z)/Math.max(.83,normal.x),0,z)
-    const [k,f]=bend(hip,target,vec(0,-1,side*.12),.456,.44)
+    const z=side*(flip?.123:.115)
+    const y=flip?-.043*(1-ramp(m.since,0,m.turn.release)):0
+    const sole=flip?.046:.055
+    const target=vec((sole-m.distance-z*normal.z-y*normal.y)/Math.max(.83,normal.x),y,z)
+    const [k,f]=bend(hip,target,vec(0,-1,side*(flip?.13:.12)),.456,.44)
     ankle.sub(knee).lerp(f.sub(k),u).setLength(.44)
     knee.lerp(k,u).sub(hip).setLength(.456).add(hip)
     ankle.add(knee)
-    dir(foot,local(vec(.015,m.stroke==='backstroke'?1:-1)),u)
+    dir(foot,local(vec(flip?.02:.015,flip||m.stroke==='backstroke'?1:-1)),u)
     // Dorsiflex early if the toes get to the pad before the heels.
     const clearance=m.distance+ankle.dot(normal)
     const forward=foot.dot(normal)

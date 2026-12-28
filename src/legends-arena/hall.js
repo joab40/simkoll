@@ -74,7 +74,7 @@ const venues={
   kust:{block:0x007d86,rope:0xf75952,beam:0xffddbe,sun:0xffd5ac,rim:0xffaca8},
   stad:{block:0x633ccb,rope:0xcc53fb,beam:0x374081,sun:0xe6ecff,rim:0xcd93ff},
 }
-export function buildHall(scene,onChange,{pool,lanes,venue},mobile=false){
+export function buildHall(scene,onChange,{pool,lanes,venue,turnCutaway,winner},mobile=false){
   const style=venues[venue]
   const mid=pool/2,edge=lanes*1.25
   const span=pool+11,sections=pool===50?4:2
@@ -164,6 +164,8 @@ export function buildHall(scene,onChange,{pool,lanes,venue},mobile=false){
   }
   for(let i=0;i<lanes;i++)box(navy,mid,-2.355,edge-1.25-2.5*i,pool-4,.012,.234)
   for(let i=0;i<=lanes;i++){
+    // The near rope would hide the head and feet crossing the surface.
+    if(turnCutaway&&i===winner.lane-1)continue
     const z=edge-2.5*i
     box(navy,mid,.01,z,pool,.024,.024)
     if(mobile){

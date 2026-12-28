@@ -103,7 +103,7 @@ export function recordSprint(state, attempt, favorite, now, athlete) {
   if(!starts[baseline]&&attempt.angle!=null&&validSprint(attempt)){
     starts[baseline]={stroke,angle:attempt.angle,at:now,startLevel:progressStartLevel(athlete.progress)}
   }
-  return {series, weekly:weekly(state,series,now),...starts,
+  return {...state.practice,series, weekly:weekly(state,series,now),...starts,
     receipts:[id, ...receipts.slice(0, practiceWindow - 1)]}
 }
 

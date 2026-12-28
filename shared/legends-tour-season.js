@@ -1,5 +1,5 @@
 import { eventCode } from './legends-km-engine.js'
-import { flightSnapshot } from './legends-entry.js'
+import { motionSnapshot } from './legends-entry.js'
 import { competitionError, competitionRules, feeFor, raceWeek, standardCompetition, standardFees, validFees } from './legends-competition.js'
 import { maxStarts, meetById, programme, tourMeets } from './legends-tour.js'
 import { planningAddDays, planningMonday } from './weekly-planning.js'
@@ -110,7 +110,7 @@ export function startTerms(state,meetId,event,today,config){
 // only use actual stored results, never invent reaction or wall times.
 export function logSwim(row){
   const {times,reactions,moves,date,techniqueRevision,award,ghost,total}=row
-  return {times,reactions,moves,date,total,...flightSnapshot(row),...(award.stage&&{stage:award.stage,pace:award.pace}),...(row.simulated&&{simulated:true}),...(row.efforts&&{efforts:row.efforts}),coins:award.coins,pb:!ghost||total<ghost.total,
+  return {times,reactions,moves,date,total,...motionSnapshot(row),...(award.stage&&{stage:award.stage,pace:award.pace}),...(row.simulated&&{simulated:true}),...(row.efforts&&{efforts:row.efforts}),coins:award.coins,pb:!ghost||total<ghost.total,
     ...(techniqueRevision&&{techniqueRevision})}
 }
 export function tourLog(state){

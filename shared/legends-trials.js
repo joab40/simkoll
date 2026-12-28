@@ -6,7 +6,7 @@ import { logSwim, raceId, startTerms, tourLog } from './legends-tour-season.js'
 import { tourEntry, tourResult } from './legends-tour.js'
 import { strategies } from './legends-pacing.js'
 import { startTapEffect } from './legends-start.js'
-import { flightSnapshot } from './legends-entry.js'
+import { motionSnapshot } from './legends-entry.js'
 import { issueChase } from './legends-chase.js'
 
 export const trialEvents=pool=>[25,50].includes(pool)?eventChoices(pool).filter(e=>!e.relay):[]
@@ -68,7 +68,7 @@ export function competitionBook(meets,clubKey){
       if(!row||row.dns||!row.total||row.times?.length!==event.distance/meet.pool||
         row.reactions?.length!==1||row.times.reduce((a,b)=>a+b,0)!==row.total)continue
       book=withSwim(book,trialKey(meet.pool,event),{date:meet.meet_date,km:true,...(row.stage&&{stage:row.stage}),
-        ...version(heat),...flightSnapshot(row),...(row.efforts&&{efforts:row.efforts}),times:row.times,reactions:row.reactions,total:row.total})
+        ...version(heat),...motionSnapshot(row),...(row.efforts&&{efforts:row.efforts}),times:row.times,reactions:row.reactions,total:row.total})
     }
   }
   return book
@@ -107,7 +107,7 @@ const version=row=>row.techniqueRevision?{techniqueRevision:row.techniqueRevisio
 function reference(row){
   if(!row)return null
   const {times,total,reactions,date,km,moves}=row
-  return {...version(row),...flightSnapshot(row),...(row.simulated&&{simulated:true}),...(row.efforts&&{efforts:row.efforts}),times,total,reactions,date,...(km&&{km}),...(row.meetId&&{meetId:row.meetId}),...(moves&&{moves})}
+  return {...version(row),...motionSnapshot(row),...(row.simulated&&{simulated:true}),...(row.efforts&&{efforts:row.efforts}),times,total,reactions,date,...(km&&{km}),...(row.meetId&&{meetId:row.meetId}),...(moves&&{moves})}
 }
 
 export function beginTrial(input,model,progress,book,id,now){
@@ -155,7 +155,7 @@ export function trialScore({base},moves){
     moves.every((n,i)=>n===null||Number.isInteger(n)&&(i?Math.abs(n)<=450:n>=0&&n<=650)),
     'Kontrollera start och vändningar.')
   const times=base.times.map((time,i)=>time+tapEffect(moves[i],i))
-  return {...flightSnapshot(base),...(base.efforts&&{efforts:base.efforts}),times,total:times.reduce((a,b)=>a+b,0),reactions:[base.reactions[0]+times[0]-base.times[0]]}
+  return {...motionSnapshot(base),...(base.efforts&&{efforts:base.efforts}),times,total:times.reduce((a,b)=>a+b,0),reactions:[base.reactions[0]+times[0]-base.times[0]]}
 }
 
 // Skill, strategy and fatigue are already in the saved pace. Only vary the

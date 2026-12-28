@@ -69,11 +69,11 @@ function clipsFor(p,stroke,settings,medley){
       crawl?'Se hur huvudet vrids med kroppen. Välj Framifrån för att granska andningssidan.':
       'Följ hakan fram över ytan och ner före händerna. Välj Vartannat tag under Andning för att jämföra två simtag.'],
     cycle:['Ett simtag',from,from+cycle,from+.28*cycle,'Välj en fas i simcykeln för att pausa där. Slå på Spår för att se hur handen, foten, höften och axeln rör sig.'],
-    turn:[flip?'Voltvändning':'Vändning',t-(back?2:1.23),t+(flip?.45:1.06),t+(flip?-.36:.41),back?
+    turn:[flip?'Voltvändning':'Vändning',t-(back?2:1.23),t+next.turn.release+.22,t+next.turn.plant-next.turn.rotation/2,back?
       'Följ rotationen från rygg till mage, det sista draget in i volten och frånskjutet på rygg.':flip?
       'Följ hakan in mot bröstet och knäna mot magen. Stega vidare till fötternas kontakt med väggen.':
       'Sätt båda händerna i väggen. Dra knäna mot magen genom rotationen, sätt i fötterna och sträck ut i frånskjutet.'],
-    push:['Frånskjut',t-.08,t+next.origin+.45,t+(flip?.36:.95),breast?
+    push:['Frånskjut',t-.08,t+next.origin+.45,t+next.turn.release,breast?
       'Följ frånskjutet och det andra svaldraget från väggen.':'Se när fötterna lämnar väggen och hur kroppen sträcks ut i glidet.'],
     zone:['5 m in · 15 m ut',first.inFive,next.outFifteen,t,'Följ sista fem meterna fram till väggen och de första femton ut. Välj Vägg för en fast bild vid vändningen.'],
     medley:['Medleybyte',incoming.inFive,outgoing.outFifteen,outgoing.start,
@@ -121,7 +121,7 @@ function Settings({stroke,settings,change,busy,live,profile}){
       <button type="button" disabled={busy} onClick={()=>change({...settings,...Object.fromEntries(fields.map(([id,,v])=>[id,v]))})}>
         <Icon id="reset"/>Återställ moment</button>
     </details>)}
-    <p>Reglagen gäller alla avatarer och distanser i simsättet. Startinställningarna delas med Balansstudion och startträningen. Loppens tider och tidigare resultat behålls.</p>
+    <p>Reglagen gäller alla avatarer och distanser i simsättet. Vändningar visas här på nivå 50. I Balansstudion kan du testa andra nivåer och se målvinkeln. Loppens tider och tidigare resultat behålls.</p>
   </aside>
 }
 
@@ -166,7 +166,7 @@ function CycleBand({pose,stroke,profile,settings,range,jump}){
 }
 
 function Player({swimmer,stroke,settings,change,chapter,setChapter,view,selectView,live,busy,draftSet,liveSet}){
-  const medley=useMemo(()=>techniqueSwimmer(swimmer.avatar,'medley',swimmer.model,100),[swimmer])
+  const medley=useMemo(()=>techniqueSwimmer(swimmer.avatar,'medley',swimmer.model,100,swimmer.turnLevel),[swimmer])
   const mixed=chapter==='medley'
   const subject=mixed?medley:swimmer
   const clips=useMemo(()=>clipsFor(swimmer,stroke,settings,medley),[swimmer,stroke,settings,medley])
@@ -352,7 +352,7 @@ export default function TechniqueStudio({accountId}){
   const [arena,setArena]=useState(false)
   const settings=editor.value[stroke]
   const change=(next,field)=>editor.change({...editor.value,[stroke]:next},field)
-  const swimmers=useMemo(()=>order.map(id=>techniqueSwimmer(id,stroke,wardrobe?team.members[id]:null,distance)),[stroke,team,wardrobe,distance])
+  const swimmers=useMemo(()=>order.map(id=>techniqueSwimmer(id,stroke,wardrobe?team.members[id]:null,distance,50)),[stroke,team,wardrobe,distance])
   const swimmer=swimmers.find(p=>p.avatar===avatar)
   const heat=useMemo(()=>({
     pool:25,laneCount:8,round:'Provlopp',event:{stroke,distance,relay:false},techniques:editor.value,

@@ -87,6 +87,12 @@ void main(){
     color+=vec3(.055,.105,.126)*exp(-path*49.);
   }else if(eye.y<0.){
     float above=step(0.,p.y);
+    #ifdef TURN_LANE
+      // In the turn drill, let the head and trailing feet cross the
+      // waterline in profile. Keep the opaque surface behind the swimmer.
+      vec4 swimmer=lanes[TURN_LANE];
+      if(abs(p.z-swimmer.z)<.97 && abs(p.x-swimmer.x)<1.7 && p.x<pool-.005)above=0.;
+    #endif
     float dist=mix(d,abs(eye.y/dy),above);
     float c=caustics(p.xz+p.y*.41);
     color*=vec3(.66,.93,1.)*(.72+c*.79);
@@ -119,7 +125,8 @@ export function waterPass(race,mobile=false){
     lanes:{value:Array.from({length:8},()=>new T.Vector4(0,0,0,0))},
     pool:{value:race.pool},edge:{value:race.lanes*1.25},
   }
-  const material=new T.ShaderMaterial({vertexShader,fragmentShader,uniforms,depthTest:false,depthWrite:false})
+  const defines=race.turnCutaway?{TURN_LANE:race.winner.lane-1}:{}
+  const material=new T.ShaderMaterial({vertexShader,fragmentShader,uniforms,defines,depthTest:false,depthWrite:false})
   const quad=new T.Mesh(new T.PlaneGeometry(2,2),material)
   quad.frustumCulled=false
   scene.add(quad)

@@ -53,9 +53,14 @@ export function sweepCue(level,settings){
   return 'Elitstart · Se hur benen samlas och kroppen sträcks ut före ingången.'
 }
 
-// Old results lack a level and retain their original pose.
-export const flightSnapshot=row=>Number.isInteger(row?.startLevel)&&row.startLevel>=0&&row.startLevel<=100?
-  {startLevel:row.startLevel}:{}
+// Old results lack levels and retain their original motion.
+export function motionSnapshot(row){
+  const levels={}
+  for(const key of ['startLevel','turnLevel']){
+    if(Number.isInteger(row?.[key])&&row[key]>=0&&row[key]<=100)levels[key]=row[key]
+  }
+  return levels
+}
 
 export function angleScale(back,settings){
   const fields=entryFields(back)

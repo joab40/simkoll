@@ -20,7 +20,8 @@ export function guideX(line,race,time,pose){
 
   // Stay at the pad through contact, easing back to the head during push-off.
   if(!m.index&&m.since<.45)return mix(from,x,ramp(m.since,0,.45))
-  if(m.index&&m.since<.9)return mix(from,x,m.openTurn?ramp(m.since,.2,.9):ramp(m.since,.14,.64))
+  if(m.turn&&m.since<m.turn.release+.42)return mix(from,x,ramp(m.since,m.turn.release,m.turn.release+.42))
+  if(m.index&&!m.turn&&m.since<.9)return mix(from,x,m.openTurn?ramp(m.since,.2,.9):ramp(m.since,.14,.64))
 
   if(m.touch&&m.until<.42){
     // During the final extension both hands reach together in breaststroke

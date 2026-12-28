@@ -1,5 +1,6 @@
 import { gymConfig } from '../shared/legends-gym.js'
 import { savedStarts } from '../shared/legends-practice.js'
+import { progressTurnLevel } from '../shared/legends-turn.js'
 import { readEnergy,settleEnergy } from './legends-energy.js'
 import { defaultEnergyRules,energyRulesError,weeklySources } from '../shared/legends-energy.js'
 import { specialRules,strokeTotals } from '../shared/legends-special.js'
@@ -243,27 +244,28 @@ export async function trainingContext(profileId,trainingGroup,player,options) {
   return projectTraining(profileId,trainingGroup,player,options,inputs)
 }
 
-async function trainingInputs(profileId,trainingGroup,player,{development,balances,cumulative=false,today=stockholmDate(),coins=true}) {
+async function trainingInputs(profileId,trainingGroup,player,{development,balances,cumulative=false,turnBaseline,today=stockholmDate(),coins=true}) {
   const mine='profile_id=eq.'+encodeURIComponent(profileId)
   const stored=player.training_state
   const since=development||cumulative?player.training_since:stored.week||player.training_since
-  const fields=development?',session_slot,workout_reference,focus:personal_details->>focus':''
+  const focus=development||turnBaseline
+  const fields=focus?',session_slot,workout_reference,focus:personal_details->>focus':''
   const rows=trainingRows(mine,trainingGroup,since,today,fields)
   const [data,totals,sources]=await Promise.all([
     rows,
     !coins?{}:development ? (balances ? rewardTotals([profileId]).catch(()=>null) : null) : rewardTotals([profileId]),
-    development?rows.then(data=>swimSources(mine,data.sessions)):null,
+    focus?rows.then(data=>swimSources(mine,data.sessions)):null,
   ])
   return {data,totals,sources}
 }
 
-function projectTraining(profileId,trainingGroup,player,{development,cumulative,wallet},{data,totals,sources}){
+function projectTraining(profileId,trainingGroup,player,{development,cumulative,wallet,turnBaseline},{data,totals,sources}){
   const {training_revision:revision,training_state:stored}=player
   const {sessions,since}=data
   const inputs={...data,state:stored,cutover:player.balance_cutover}
+  const history=development||turnBaseline?developmentHistory({...inputs,trainingGroup,...sources,
+    sessions:sessions.map(s=>({...s,personal_details:{focus:s.focus}}))}):null
   if(development){
-    const history=developmentHistory({...inputs,trainingGroup,...sources,
-      sessions:sessions.map(s=>({...s,personal_details:{focus:s.focus}}))})
     // History spans the whole career. The reserve already includes weeks
     // before the last training save. Use the same window as the shop.
     if(totals){
@@ -275,7 +277,9 @@ function projectTraining(profileId,trainingGroup,player,{development,cumulative,
   }
   let training=0
   const rolled=trainingWeeks(inputs,cumulative?(_,areas)=>{training+=earnedTotal(areas)}:null)
-  return {...rolled,points:totals[profileId],revision,training}
+  // Capture the first 3D turn in each stroke before awarding this round.
+  return {...rolled,points:totals[profileId],revision,training,
+    ...(turnBaseline&&{turnLevel:progressTurnLevel(careerProgress(history.now))})}
 }
 
 export async function legendsTraining(profileId,trainingGroup,body,gameFilter,studio,retry=true) {
@@ -301,7 +305,9 @@ export async function legendsTraining(profileId,trainingGroup,body,gameFilter,st
   if(fitting && (player.revision!==body.wearRevision || !validPlayerModel(player.model))) {
     fail('Avataren har ändrats. Öppna spelet igen innan du provar utrustningen.',409)
   }
-  const context=await trainingContext(profileId,trainingGroup,player,{development,balances:home,wallet:home,today,cumulative:!development&&(opening||finishing)})
+  const turnStroke=body.action==='round-end'&&player.training_state.round?.turn?.stroke
+  const turnBaseline=!!turnStroke&&!player.training_state.practice?.firstTurns?.[turnStroke]
+  const context=await trainingContext(profileId,trainingGroup,player,{development,balances:home,wallet:home,today,turnBaseline,cumulative:!development&&(opening||finishing)})
   if(opening){
     const state=home?projectHome(player,context,levels).state:awardCareer(player.training_state,context.training,levels,row.training_revision)
     player=await settleOnOpen(path,row,{...player,training_state:state})
@@ -316,6 +322,7 @@ export async function legendsTraining(profileId,trainingGroup,body,gameFilter,st
   }
   const revision=player.training_revision
   if(home)Object.assign(context.development,savedStarts(player.training_state.practice))
+  if(home&&player.training_state.practice?.firstTurns)context.development.firstTurns=player.training_state.practice.firstTurns
   if(home)context.development.goals=goalView(player,goals)
   if(home)context.development.raceWeek=raceWeek(player.tour_ledger,today,tour,player.training_state.socialStarts)
   if(home)context.development.tour=tourHeadline(player.tour_ledger||{},player.tour_plans||{},today,tour)

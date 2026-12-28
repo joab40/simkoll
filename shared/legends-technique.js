@@ -1,4 +1,5 @@
 import { backFlightFields,entryFields,flightFields } from './legends-entry.js'
+import { flipTurn,turnFields } from './legends-turn.js'
 
 // One bounded profile per stroke. Entry targets also guide practice.
 const scale=(id,label,min=70,max=130)=>[id,label,100,min,max,5,'%']
@@ -41,9 +42,7 @@ export const groupsFor=stroke=>[
     [['kick','Delfinkickar per sekund',1.9,1.2,2.6,.1,''],['beats','Antal kickar',0,0,8,1,'st'],
       ['breakout','Uppgång vid',10,9,14,.5,'m']]),
     ['glide','Förskjut uppgång',0,-.25,.45,.05,'s']],
-  ['Vändning och frånskjut',['tuck','Knäuppdragning',85,20,100,5,'%'],
-    ...(stroke==='breaststroke'||stroke==='butterfly'?[scale('pivot','Rotation vid vändning',75,125)]:[]),
-    scale('turnSpeed','Vändningstempo',80,120),angle('push','Frånskjutets vinkel',8)],
+  ['Vändning och frånskjut',...turnFields(flipTurn(stroke))],
 ]
 const fields=Object.fromEntries(Object.keys(movement).map(key=>[key,groupsFor(key).flatMap(group=>group.slice(1))]))
 const defaults=rows=>Object.fromEntries(rows.map(([key,,initial])=>[key,initial]))
