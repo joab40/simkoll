@@ -7,9 +7,6 @@
 .start-range small {color:var(--soft)}
 .start-range strong {display:block;font-size:clamp(16px,2.1cqw,21px)}
 .start-range div+div strong {color:#64f7c4}
-.start-viewport {position:relative;container-type:inline-size;overflow:hidden;border-radius:14px;background:#092e4c;width:100%;min-height:188px;aspect-ratio:2}
-.start-viewport canvas,.start-viewport span {position:absolute;inset:0;width:100%;height:100%}
-.start-viewport span {display:grid;place-items:center;text-align:center;padding:12px;box-sizing:border-box}
 @container balance (max-width:750px){
   .start-strokes {grid-template-columns:1fr 1fr;padding:10px 8px 0}
   .start-lab .bal-stack {gap:10px}

@@ -128,8 +128,12 @@ function direct(cam,poses,t,mode,race){
     frame(43,pad+dir*2.51,-.66,z+side*1.89,pad+dir*1.66,-.02,z)
   }else if(starting&&mode!=='under'&&m.since<(back?.72:.98)){
     // Keep the arc and the hands entering in view before diving underwater.
-    if(focus||across<=3)frame(38,x+.8,back?1.06:1.25,z+side*4.2,x+.07,back?.45:.72,z)
-    else field()
+    if(focus||across<=3){
+      // Stay at hip height through the rear leg sweep, then follow
+      // the hands down. The tallest swimmers otherwise leave the frame.
+      const lift=m.blockStart?1-ramp(m.since,.34,.82):0
+      frame(38,x+.8,back?1.06:1.25+.41*lift,z+side*4.2,x+.07,back?.45:.72+.71*lift,z)
+    }else field()
   }else if(m.done>-.94&&mode!=='under'){
     const rise=ramp(m.done,0,1.17)
     const pad=x+dir*m.gap

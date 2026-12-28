@@ -314,6 +314,7 @@ export async function legendsTraining(profileId,trainingGroup,body,gameFilter,st
     }
   }
   const revision=player.training_revision
+  if(home&&player.training_state.practice?.firstBlockStart)context.development.firstBlockStart=player.training_state.practice.firstBlockStart
   if(home)context.development.goals=goalView(player,goals)
   if(home)context.development.raceWeek=raceWeek(player.tour_ledger,today,tour,player.training_state.socialStarts)
   if(home)context.development.tour=tourHeadline(player.tour_ledger||{},player.tour_plans||{},today,tour)

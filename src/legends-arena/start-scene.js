@@ -21,14 +21,17 @@ export function startLane(model,stroke,technique){
   p.drill={angle:angleScale(race.back,technique).target,contacts:{}}
   race.practiceCamera=(camera,m,target)=>{
     // Swing from the block into a true side view before hand entry.
-    const side=ramp(m.since,-.19,race.back?.16:.33)
+    const side=ramp(m.since,-.19,race.back?.16:.07)
     const wide=ramp(m.since,-.16,.22)
     const aim=m.x+mix(.3,.25,wide)
     const submerged=ramp(m.since-(p.drill.contacts.hands?.since??0),.08,.46)
-    const surface=mix(race.back?.2:1.21,Math.max(.14,m.y-.16),wide)
+    // Keep the high foot visible on tall avatars, with the same framing
+    // for both sides of a comparison regardless of their start level.
+    const lift=race.back?0:(.09+1.35*Math.max(0,p.size-1))*ramp(m.since,-.09,.08)*(1-ramp(m.since,.42,.7))
+    const surface=mix(race.back?.2:1.21,Math.max(.14,m.y-.16),wide)+lift
     const height=mix(surface,Math.min(-.46,m.y-.14),submerged)
     const depth=2.65+.54*wide
-    const extra=Math.max(0,p.drill.angle-30)*.043*ramp(m.since,.34,.52)
+    const extra=Math.max(0,p.drill.angle-30)*.043*ramp(m.since,race.back?.34:.27,.52)
     const ready=race.back?0:1-ramp(m.since,-.23,.12)
     const span=Math.max(1.95+.1*wide+extra-.29*ready,(2.86+1.02*wide-.47*ready)/camera.aspect)
     camera.fov=Math.atan(span/(2*depth))*360/Math.PI
@@ -41,8 +44,9 @@ export function startLane(model,stroke,technique){
 export function startScene(canvas,model,stroke,technique,guide,fail){
   const race=startLane(model,stroke,technique)
   const p=race.winner
-  function lock(angle,settings=p.technique){
+  function lock(angle,settings=p.technique,level=p.startLevel){
     p.technique=settings
+    p.startLevel=level
     p.drill.angle=angle
     const entry=blockContacts(p)
     Object.assign(p.drill.contacts,entry)

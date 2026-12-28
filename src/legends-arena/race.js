@@ -1,5 +1,5 @@
 import { fatigueAt } from '../../shared/legends-pacing.js'
-import { angleScale,forearmAngle } from '../../shared/legends-entry.js'
+import { angleScale,forearmAngle,sweepProgress } from '../../shared/legends-entry.js'
 import { characterTraits } from '../legends-graphics/identity.js'
 import { breastClock, breastKickTime, breakoutTime, crawlBreath, pulloutTime, standardTechnique, strokeClock, strokeProfile, surfaceBreath, surfaceTempo } from './technique.js'
 import { swimRace, eventLabel, eventCode, lengthsFor } from '../../shared/legends-km-engine.js'
@@ -81,7 +81,7 @@ function relayLane(row,team,pool,count,strokes){
     // The shared KM playback supplies the visible athlete for each length.
     const {model,nickname,build,growth}=row.swimmers[first]
     const splits=times.slice(first,end)
-    const leg=swimmer({model:raceKit(model),effort:row.efforts?.[i],name:nickname,build,growth,lane,times:splits,
+    const leg=swimmer({model:raceKit(model),startLevel:i?0:row.startLevel,effort:row.efforts?.[i],name:nickname,build,growth,lane,times:splits,
       total:splits.reduce((sum,t)=>sum+t,0),reactions:[reaction]},pool,count,strokes.slice(first,end))
     return {...leg,number:i+1,start:entry.marks[first-1]??0,exchange:i>0,fromFar:first%2===1}
   })
@@ -139,7 +139,7 @@ export function raceFromHeat({lanes,event,pool,laneCount,round,partial,technique
       return team
     }
     const {model,nickname,build,growth,exhausted}=row.swimmers[0]
-    return swimmer({model:raceKit(model),exhausted,effort:row.efforts?.[0],name:nickname,build,growth,techniques:row.techniques??techniques,best:row.best,ghost:row.ghost,lane:row.lane,times:row.times,
+    return swimmer({model:raceKit(model),startLevel:row.startLevel,exhausted,effort:row.efforts?.[0],name:nickname,build,growth,techniques:row.techniques??techniques,best:row.best,ghost:row.ghost,lane:row.lane,times:row.times,
       total:row.total,reactions:row.reactions},pool,laneCount,strokes)
   }
   const swimmers=lanes.map(fromLane).sort((a,b)=>a.lane-b.lane)
@@ -571,7 +571,8 @@ export function motion(p,t){
   }
   // Keep the deep tuck separate from foot contact and wall extension.
   const curl=legacy?0:ramp(somersault,-.79,-.49)*(1-ramp(somersault,-.35,-.14))*settings.tuck/100
-  return {fatigue,effort,settings,pivot,origin,singleKick,insweep,exchange:p.exchange,x:returning?p.pool-distance:distance,y,z:p.z,pitch,roll,set,fold,launch,flip,done,alignment,armBend,
+  const sweep=blockStart?sweepProgress(p.startLevel,settings):0
+  return {fatigue,effort,settings,sweep,pivot,origin,singleKick,insweep,exchange:p.exchange,x:returning?p.pool-distance:distance,y,z:p.z,pitch,roll,set,fold,launch,flip,done,alignment,armBend,
     returning,swim,breath,flyLift,clock,steadyClock,kickClock,profile,charge,finishCycles,tempo,dolphin,pulse,
     lateral,crawlRoll,backRoll,rollingIn,arch,curl,pullout,legPull:drill?.legPull,legacy,mirror,dir,stroke,backStart,blockStart,wall,until,since,
     distance,gap,openTurn,touch,padReach:finish?.extension,index:i,previous:p.strokes[i-1]}

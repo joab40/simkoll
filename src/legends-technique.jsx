@@ -130,7 +130,7 @@ function StartBand({time,swimmer,settings,jump}){
   const entry=useMemo(()=>blockContacts({...swimmer,technique:settings}),[swimmer,settings])
   const back=swimmer.strokes[0]==='backstroke'
   const launchMarks=[[back?'Vid väggen':'På pallen',-.3],['Tryck ifrån',-.055],[back?'Väggsläpp':'Pallsläpp',0],
-    [back?'Båge':'Sträckning',.26],['Ingång',entry.hands.time-reaction]]
+    back?['Båge',.26]:['Bensvep',.124],['Ingång',entry.hands.time-reaction]]
   const delta=time-reaction
   const active=launchMarks.reduce((best,[,at],i)=>Math.abs(at-delta)<Math.abs(launchMarks[best][1]-delta)?i:best,0)
   return <div className="st-cycle">

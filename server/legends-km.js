@@ -6,7 +6,7 @@ import { seasons } from './legends-season.js'
 import { roster } from './legends-club.js'
 import { moduleAllowsGroup,trainingGroupId } from '../shared/club-modules.js'
 import { levelRules } from '../shared/legends-levels.js'
-import { checkKm,dressedForMeet,kmSettings,mergeRecords,personalEntry,runMeet,seedMeet } from '../shared/legends-km.js'
+import { checkKm,dressedForMeet,kmSettings,mergeRecords,personalEntry,runMeet,seedMeet,visibleHeat } from '../shared/legends-km.js'
 
 const table='swim_legends_championships?'
 const summary='id,title,venue,meet_date,pool,lanes,format,entry_mode,status,revision,group_ids'
@@ -48,8 +48,10 @@ function visible(meet,people,coach){
   }
   view.events=meet.events.map(e=>e.relay?
     {...e,teams:e.teams.map(t=>({...t,ids:t.ids.map(name)}))}:{...e,ids:e.ids.map(name)})
-  view.heats=meet.heats.map(h=>meet.events[h.event].relay?h:{
-    ...h,entries:h.entries.map(r=>({...r,id:name(r.id)}))})
+  view.heats=meet.heats.map(h=>{
+    const event=meet.events[h.event]
+    return visibleHeat(h,event.relay?event.teams:null,allowed,name)
+  })
   return view
 }
 

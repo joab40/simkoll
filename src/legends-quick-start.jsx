@@ -35,12 +35,12 @@ function feedback(stage,result,back,target){
     case 'drive':case 'aim':return 'Tryck igen i grönt. Sikta på '+degrees(target)+(back?' med bålen.':' från höft till fingertoppar.')
     case 'entry':return 'Följ händerna ner till vattenytan.'
     case 'done':return startTip(result,back)
-    case 'replay':return back?'Följ höften och se hur händerna bryter ytan.':'Se hur bakre foten släpper först och händerna möts framför huvudet.'
+    case 'replay':return back?'Följ höften och se hur händerna bryter ytan.':'Följ bakre foten uppåt och se hur benen samlas före ingången.'
     default:return 'Tryck på NU. Tryck igen i grönt för att välja vinkel.'
   }
 }
 
-export default function QuickStart({model,name,stroke,calm,bonus,skill,prepare,busy,record,finish,abort,fallback}){
+export default function QuickStart({model,name,stroke,calm,bonus,skill,level,prepare,busy,record,finish,abort,fallback}){
   const back=stroke==='backstroke'
   const [stage,setStage]=useState('loading')
   const [result,setResult]=useState(null)
@@ -119,11 +119,13 @@ export default function QuickStart({model,name,stroke,calm,bonus,skill,prepare,b
     if(!scene.current){handlers.current.abort();return}
     let last=0
     const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    // Keep this attempt's flight (including its replay) even after a reward.
+    scene.current.lock(target,setup.current.technique,level)
     const game=quickStart({back,calm,skill,technique:setup.current.technique,
       change(next,score){
         if(next==='signal'&&soundOn.current)beep(audio.current)
         if(stopped.includes(next))handlers.current.abort()
-        if(next==='entry')setResult({...score,spread:scene.current.spread()})
+        if(next==='entry')setResult({...score,level,spread:scene.current.spread()})
         else if(!score)setResult(null)
         setStage(next)
       },
@@ -194,7 +196,7 @@ export default function QuickStart({model,name,stroke,calm,bonus,skill,prepare,b
       </div>)}
       {done&&<div className="qs-entry-detail">
         <span>Grön zon <b>{entryRange(scale)}</b></span>
-        {back&&<span>Underarm <b>{degrees(result.arm)}</b></span>}
+        {back?<span>Underarm <b>{degrees(result.arm)}</b></span>:<span>Startnivå <b>{result.level}/100</b></span>}
         <span>Hand till fot <b>{result.spread} cm</b></span>
       </div>}
       <div role="status">{done&&record&&<b>Träningsbästa! </b>}{tip}</div>
@@ -215,6 +217,8 @@ export default function QuickStart({model,name,stroke,calm,bonus,skill,prepare,b
         {' '}Den streckade linjen visar spelets mål på {degrees(target)}.</p>
       <p><b>Hand till fot</b> visar hur långt det är mellan händernas och fötternas ingång längs ytan.
         Se i reprisen hur kroppen sträcks ut i streamline efter ingången.</p>
+      {!back&&<p><b>Startnivån</b> bygger på Starter, Explosivitet och Teknik. I Min utveckling kan du jämföra
+        bensvepet med din första sparade pallstart i 3D. Välj Från start och sedan Jämför i slowmotion.</p>}
       <p>Din reaktion och vinkeln påverkar tiden på 25 m. Resten av längden simuleras direkt. Repriser kostar ingen energi.</p>
     </details>
   </div>

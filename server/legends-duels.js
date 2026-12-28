@@ -1,4 +1,5 @@
 import { trainingGroupId } from '../shared/club-modules.js'
+import { flightSnapshot } from '../shared/legends-entry.js'
 import { wearOutfit } from '../shared/legends-player.js'
 import { competitionBook, trialEvents, trialKey } from '../shared/legends-trials.js'
 import { analyticsRows } from './analytics-rows.js'
@@ -25,7 +26,7 @@ export function clock(row,lengths){
     !Number.isSafeInteger(row.reactions[0])||row.reactions[0]<=0||
     !row.times.every(t=>Number.isSafeInteger(t)&&t>0)||row.times.reduce((a,b)=>a+b,0)!==row.total)return null
   const {times,total,reactions,efforts,techniqueRevision}=row
-  return {times,total,reactions,...(techniqueRevision&&{techniqueRevision}),
+  return {times,total,reactions,...flightSnapshot(row),...(techniqueRevision&&{techniqueRevision}),
     ...(Array.isArray(efforts)&&efforts.length===1&&efforts[0]&&{efforts:[{plan:efforts[0].plan,load:efforts[0].load}]})}
 }
 

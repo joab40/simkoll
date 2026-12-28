@@ -1,71 +1,23 @@
-import React,{useEffect,useRef,useState} from 'react'
-import { angleScale,degrees,entryFields,entryRange } from '../shared/legends-entry.js'
+import React,{useState} from 'react'
+import { angleScale,degrees,entryFields,entryRange,flightFields,sweepCue } from '../shared/legends-entry.js'
 import { initial,presets,strokeName } from '../shared/legends-player.js'
 import { defaultTechniques } from '../shared/legends-technique.js'
 import { StudioBar,useStudioEditor } from './legends-studio-editor.jsx'
-import { EntryGuide } from './legends-entry-guide.jsx'
+import StartPlayback from './legends-start-playback.jsx'
 import './legends-start-lab.css'
 
 const strokes=['freestyle','breaststroke','butterfly','backstroke']
 
-// Keep the viewport warm while editing. Only a change of stroke needs
-// a new swimmer. Reuse the practice camera, joints and contact clock.
-function Preview({stroke,settings}){
-  const canvas=useRef(null),guide=useRef(null)
-  const [scene,setScene]=useState(null)
-  const [failed,fail]=useState(false)
-  const [playing,play]=useState(false)
-  const back=stroke==='backstroke'
-  const {target,arm}=angleScale(back,settings)
-  useEffect(()=>{
-    let closed=false,view
-    const unavailable=()=>{if(!closed)fail(true)}
-    import('./legends-arena/start-scene.js').then(({startScene})=>{
-      if(closed)return
-      view=startScene(canvas.current,{...initial,...presets[4]},stroke,settings,guide.current,unavailable)
-      if(view)setScene(view)
-    }).catch(unavailable)
-    return ()=>{closed=true;view?.dispose()}
-  },[stroke])
-  useEffect(()=>{
-    if(!scene||failed)return
-    const contact=scene.lock(target,settings)
-    if(!playing){scene.render(contact,0);return}
-    let frame,last,start
-    const tick=now=>{
-      start??=now
-      const t=(now-start)*.0005-.30
-      if(t>contact+1.12){play(false);return}
-      scene.render(t,now-(last??now))
-      last=now
-      frame=requestAnimationFrame(tick)
-    }
-    frame=requestAnimationFrame(tick)
-    return ()=>cancelAnimationFrame(frame)
-  },[scene,failed,playing,settings,target])
-  return <div className="bal-stack">
-    <div className="bal-head">
-      <h3>{back?'Ryggstart':'Pallstart'} · {strokeName(stroke)}</h3>
-      <button type="button" disabled={!scene||failed} onClick={()=>play(!playing)}>
-        {playing?'Visa ingång':'▷ Spela i halvfart'}</button>
-    </div>
-    <div className="start-viewport">
-      <canvas ref={canvas} aria-label="Start i 3D från sidan"/>
-      {(!scene||failed)&&<span>{failed?'3D-vyn är inte tillgänglig. Du kan ändå ställa in vinklarna.':'Laddar startbanan…'}</span>}
-      <EntryGuide guide={guide} hidden={!scene||failed||playing} target={target} angle={target} arm={back?arm:null}/>
-    </div>
-    <p>{back?'Turkost visar linjen från höften till axlarna. Gult visar underarmen. Följ hur höften kommer upp och kroppen bildar en båge.':
-      'Turkost visar linjen från höften till fingertopparna. Följ hur bakre foten släpper först och händerna går i tillsammans.'}
-      {' '}Vinkeln mäts mot vattenytan vid första handkontakten.</p>
-  </div>
-}
+const example={...initial,...presets[4]}
+const format=(value,unit)=>unit==='°'?degrees(value):value+' '+unit
 
 export default function StartLab(){
   const editor=useStudioEditor('technique',defaultTechniques)
   const [stroke,choose]=useState(strokes[0])
   const back=stroke==='backstroke'
   const settings=editor.value[stroke]
-  const fields=entryFields(back)
+  const [level,setLevel]=useState(100)
+  const fields=back?entryFields(true):[...entryFields(false),...flightFields]
   const scale=angleScale(back,settings)
   const live=angleScale(back,editor.live[stroke])
   function apply(values,id){
@@ -73,8 +25,17 @@ export default function StartLab(){
   }
   function copy(){
     const next={...editor.value}
-    for(const key of strokes.slice(0,3))next[key]={...next[key],blockEntry:scale.target,blockWindow:scale.zone}
+    const values=Object.fromEntries(fields.map(([id])=>[id,settings[id]]))
+    for(const key of strokes.slice(0,3))next[key]={...next[key],...values}
     editor.change(next)
+  }
+  function field([id,label,,min,max,step,unit]){
+    const text=format(settings[id],unit)
+    return <label key={id}><span>{label} <b>{text}</b></span>
+      <input type="range" min={min} max={max} step={step} disabled={editor.busy}
+        value={settings[id]} aria-label={label} aria-valuetext={text}
+        onChange={e=>apply({[id]:Number(e.target.value)},id)}/>
+    </label>
   }
   return <section className="start-lab" aria-label="Startteknik i Balansstudion">
     <StudioBar editor={editor}/>
@@ -85,21 +46,35 @@ export default function StartLab(){
     <div className="bal-layout">
       <div className="bal-stack bal-panel">
         <div className="bal-head"><h3>Ingång i vattnet</h3><span>{back?'Från väggen':'Från pallen'}</span></div>
-        {fields.map(([id,label,,min,max,step])=>
-          <label key={id}><span>{label} <b>{degrees(settings[id])}</b></span>
-            <input type="range" min={min} max={max} step={step} disabled={editor.busy}
-              value={settings[id]} aria-label={label} aria-valuetext={degrees(settings[id])}
-              onChange={e=>apply({[id]:Number(e.target.value)},id)}/>
-          </label>)}
+        {entryFields(back).map(field)}
         <div className="start-range">
           <div><small>I spelet</small><strong>{entryRange(live)}</strong></div>
           <div><small>Grön zon i utkastet</small><strong>{entryRange(scale)}</strong></div>
         </div>
-        {!back&&<button type="button" disabled={editor.busy} onClick={copy}>Använd för alla tre pallstarter</button>}
+        {!back&&<>
+          <h3>Bensvep från pall</h3>
+          {flightFields.map(field)}
+          <p>Lyftet är lårets extra rotation från höften. Bensamlingen tidigareläggs gradvis på högre nivåer. Sätt lyftet till 0° för att stänga av svepet.</p>
+          <button type="button" disabled={editor.busy} onClick={copy}>Använd för alla tre pallstarter</button>
+        </>}
         <button type="button" disabled={editor.busy} onClick={()=>apply(Object.fromEntries(fields.map(([key,,v])=>[key,v])))}>
           Återställ den här starten</button>
       </div>
-      <div className="bal-panel"><Preview key={stroke} stroke={stroke} settings={settings}/></div>
+      <div className="bal-panel">
+        <div className="bal-stack">
+          <h3>{back?'Ryggstart':'Pallstart'} · {strokeName(stroke)}</h3>
+          <StartPlayback key={stroke} model={example} stroke={stroke} settings={settings} level={level} studio/>
+          {back?<p>Vid ingången visar turkost linjen från höften till axlarna. Gult visar underarmen.</p>:<>
+            <label><span>Testa startnivå <b>{level} / 100</b></span>
+              <input aria-label="Testa startnivå" type="range" min={0} max={100} value={level}
+                onChange={e=>setLevel(Number(e.target.value))}/>
+            </label>
+            <p>{sweepCue(level,settings)}</p>
+            <p>Testnivån gäller bara här. Välj Bensvep eller Samling och dra i reglaget. I spelet väger Starter 65 %, Explosivitet 20 % och Teknik 15 %.</p>
+            <p>Vid ingången visar turkost vinkeln från höften till fingertopparna mot vattenytan.</p>
+          </>}
+        </div>
+      </div>
     </div>
     <div className="bal-foot">Målvinkeln styr rörelsen i loppen. Den gröna zonen hjälper spelaren i startträningen.
       Du delar utkast med Simteknikstudion. När du publicerar följer alla fyra simsätten med.</div>

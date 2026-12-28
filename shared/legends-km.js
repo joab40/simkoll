@@ -8,6 +8,18 @@ export const roundNames={qualify:'Försök',direct:'Direktfinal',final:'Final'}
 export const participantIds=e=>e.relay?e.teams.flatMap(t=>t.ids):e.ids
 export const participants=meet=>new Set(meet.events.flatMap(participantIds).filter(Boolean))
 export const fieldSize=e=>e.relay?e.teams.length:e.ids.length
+
+// Keep the clock but only share a start pose when its swimmer is visible.
+// In a relay the stored level belongs to the first leg alone.
+export function visibleHeat(heat,teams,visible,alias=id=>id){
+  return {...heat,entries:heat.entries.map(entry=>{
+    const starter=teams?teams[entry.id]?.ids[0]:entry.id
+    const row={...entry,id:teams?entry.id:alias(entry.id)}
+    if(!visible.has(starter))delete row.startLevel
+    return row
+  })}
+}
+
 export function checkKm(ok,message='Tävlingen har ändrats. Hämta den igen.',status=409){
   if(!ok)throw Object.assign(new Error(message),{status})
 }

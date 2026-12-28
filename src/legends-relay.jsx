@@ -1,5 +1,6 @@
 import { RaceRewards,legMessage } from './legends-race-rewards.jsx'
 import QuickStart from './legends-quick-start.jsx'
+import { progressStartLevel } from '../shared/legends-entry.js'
 import { hairShape } from '../shared/legends-hair.js'
 import { hairPalette } from './legends-graphics/nova/materials.js'
 import React, { useEffect, useRef, useState } from 'react'
@@ -150,8 +151,9 @@ export default function LegendsRelay({ week,partners,ability,guard,session,energ
   const name = names[leg]
   const split = times[leg]
 
-  function finishSprint(marker){
+  function finishSprint(marker,angle){
     const attempt={id:run.current?.roundId||crypto.randomUUID(),marker,stroke:event,calm,clock:2}
+    if(angle!=null&&event!=='backstroke')attempt.angle=angle
     if(run.current)attempt.training=true
     Promise.resolve(finish.current?.('start',attempt)).then(showReward)
   }
@@ -255,13 +257,13 @@ export default function LegendsRelay({ week,partners,ability,guard,session,energ
     </div>
     {!solo&&!playing&&!saving&&!pending&&!retry&&partners?.(event,()=>changeRace(event,calm))}
     {quick?<QuickStart key={event+calm} model={members[0]} name={name} stroke={event} calm={calm}
-      bonus={bonus} skill={(ability?.scores?.find(s=>s.id==='start')?.value??0)/100}
+      bonus={bonus} skill={(ability?.scores?.find(s=>s.id==='start')?.value??0)/100} level={progressStartLevel(ability)}
       prepare={prepare} busy={saving||pending} record={record}
       abort={()=>{run.current=null;setPhase('ready')}}
       fallback={()=>{run.current=null;setPhase('ready');setTimes([]);setClassic(true);tell('3D är inte tillgängligt just nu. Du kan köra den klassiska starten här.')}}
-      finish={({marker})=>{
+      finish={({marker,angle})=>{
         const value=timeFor(0,marker)
-        setTimes([value]);finishRace(value);finishSprint(marker)
+        setTimes([value]);finishRace(value);finishSprint(marker,angle)
       }}/>:<>
     <div className={solo ? 'sl-splits solo' : 'sl-splits'}>
       {members.map((model,i)=><div key={i} aria-current={i===leg && !done}>

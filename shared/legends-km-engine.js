@@ -4,6 +4,7 @@ import { goalCourses,strokes as trainingStrokes,swimBenefit } from './legends-sp
 import { strokeBonus, strokeForLeg } from './legends-splits.js'
 import { playerCategory, strokeName, wearOutfit } from './legends-player.js'
 import { neutralStart } from './legends-start.js'
+import { startLevel } from './legends-entry.js'
 import { speedProfile } from './legends-speed.js'
 
 export const distances={
@@ -82,6 +83,9 @@ function raceProfile(p,event){
 export function swimRace(event,pool,athletes,random=Math.random,plan='even'){
   const strokes=lengthsFor(event,pool)
   const times=[],reactions=[],efforts=[]
+  const first=athletes[0]
+  const flight=first&&!first.legacyClock&&strokes[0]!=='backstroke'?
+    {startLevel:startLevel(first.skills,(first.level||1)-1)}:{}
   const lengths=event.distance/pool
   for(const [leg,p] of athletes.entries()){
     const s=raceProfile(p,event)
@@ -138,7 +142,7 @@ export function swimRace(event,pool,athletes,random=Math.random,plan='even'){
       times.push(raw+offset-(boost?Math.round(margin*(i?boost.next:boost.first)*.97):0))
     }
   }
-  return {times,reactions,efforts,total:times.reduce((a,b)=>a+b,0)}
+  return {...flight,times,reactions,efforts,total:times.reduce((a,b)=>a+b,0)}
 }
 
 // Same neutral form, race outfit and skills for test races and sprint practice.

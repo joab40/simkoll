@@ -120,6 +120,10 @@ test('Review locks times and lineups, publication scores ties, substitutions kee
   const missing=people.filter(p=>p.id!==old)
   const masked=seasonReplay(updated,0,missing)
   assert.equal(masked.meet.events[0].teams[0].ids[0],null)
+  const starter=heats=>heats.flatMap(h=>h.entries).find(e=>e.id===0).startLevel
+  assert.ok(Number.isInteger(starter(published.rounds[0].result.heats)))
+  assert.equal(starter(masked.meet.heats),undefined)
+  assert.equal(starter(seasonView(updated,missing,false).rounds[0].result.heats),undefined)
   assert.ok(masked.people.every(p=>!p.skills&&p.id!==old))
   assert.equal(seasonView(updated,missing,false).rounds[0].result.teams[0].ids[0],null)
   const delayed=change(updated,'move',{date:'2026-10-01'})

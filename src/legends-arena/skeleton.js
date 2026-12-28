@@ -435,6 +435,28 @@ function pelvicPitch(m){
     -.65*m.insweep*m.settings.lift/100-.82*m.flyLift
 }
 
+// Rotate each segment about its proximal joint after its own foot has
+// left the block. The rear leg leads, then the heel follows the thigh.
+// Everything is a function of launch time so seeking works in reverse.
+function flightLeg({launch:t,sweep,settings},front,hip,knee,ankle,foot){
+  if(!sweep||!settings.legSweep||t<=(front?footRelease:.022)||t>=.55)return
+  const u=sweep*settings.legSweep/22
+  const gather=settings.legGather*.001*ramp(sweep,.45,1)
+  const rear=ramp(t,.03,.203)*(1-ramp(t,.224,.55-gather))
+  const late=ramp(t,footRelease,.225)*(1-ramp(t,.233,.45-gather))
+  const heel=ramp(t,.058,.232)*(1-ramp(t,.232,.428-gather))
+  const thigh=u*(front?.085*late:-22*pi/180*rear)
+  const calf=thigh+u*(front?.055*late:-.20*heel)
+  ankle.sub(knee).applyAxisAngle(Z,calf)
+  knee.sub(hip).applyAxisAngle(Z,thigh).add(hip)
+  ankle.add(knee)
+  foot.applyAxisAngle(Z,calf)
+  const point=Math.min(1,u)*(front?ramp(t,footRelease,.225):ramp(t,.022,.148))*(1-ramp(t,.37,.55-gather))
+  const line=ankle.clone().sub(knee).applyAxisAngle(Z,.065)
+  const angle=Math.atan2(foot.x*line.y-foot.y*line.x,foot.x*line.x+foot.y*line.y)
+  foot.applyAxisAngle(Z,point*angle)
+}
+
 function leg(m,side,hip,wave,size){
   const fly=m.stroke==='butterfly',breast=m.stroke==='breaststroke'
   const s=m.settings
@@ -502,6 +524,7 @@ function leg(m,side,hip,wave,size){
     knee.copy(k);ankle.copy(f)
     foot.copy(polar(1,mix(sole-pitch,-pi+calf+.09,1-plant)))
   }
+  if(m.blockStart)flightLeg(m,side>0,hip,knee,ankle,foot)
   // The soles of the feet stay on the timing pad until leg extension.
   const contact=ramp(m.flip,-.27,-.015)*(1-ramp(m.flip,.147,.286))
   if(m.flip>-.27&&m.flip<.364){

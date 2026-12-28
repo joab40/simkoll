@@ -594,6 +594,7 @@ export default function LegendsCareer({ accountId, initialDay, initialMeet, init
       }
       setPlayer(next)
       if(training?.center)progress.played(training.center)
+      if(!demo&&attempt?.angle!=null&&!progress.data?.firstBlockStart)progress.refresh()
       if (!event) go(afterSave || (player ? 'home' : 'welcome'))
       return training?.result
     } catch (error) {
@@ -683,6 +684,7 @@ export default function LegendsCareer({ accountId, initialDay, initialMeet, init
       {screen==='goals'&&<RealGoals player={player} progress={progress} back={()=>go('home')} demo={demo}
         busy={busy} problem={problemBox} wear={model=>persist(null,'goals',{...player,model})}/>}
       {screen==='progress' && <MyProgress goals={()=>go('goals')} player={player} progress={progress} demo={demo} session={session}
+        start={stroke=>go('start',{stroke,fromProgress:true})}
         advise={tip=>tip.screen==='studio'?edit('studio'):go(tip.screen,tip.options)}
         back={()=>go('home')} train={()=>go('center')} special={stroke=>go('special',{stroke})}/>}
       {(screen==='trial'||screen==='records'||screen==='tour')&&<Trials initialMeet={lesson?.meetId||(demo&&initialMeet)} reportRace={reportRace} panel={lesson?.panel} demoDay={demoDay} onProgress={updateProgress} initial={screen} pool={lesson?.pool??(outdoors?50:25)} player={player}
@@ -701,15 +703,15 @@ export default function LegendsCareer({ accountId, initialDay, initialMeet, init
         back={()=>lesson?.fromPractice?showPractice(lesson.fromPractice):lesson&&!lesson.gym&&!lesson.venue&&!lesson.advice?go('trial',lesson):go('home')} start={()=>go('start')}/>}
       {(race || screen === 'team') && <div className="sc-sub">
         <div className="sc-top">
-          <button type="button" disabled={busy} onClick={() => (trainingGuard.current?.()??true)&&(lesson?.fromPractice?showPractice(lesson.fromPractice):go('home'))}>
-            ← {lesson?.fromPractice?'Träningsresultat':homeLabel}</button>
+          <button type="button" disabled={busy} onClick={() => (trainingGuard.current?.()??true)&&(lesson?.fromPractice?showPractice(lesson.fromPractice):go(lesson?.fromProgress?'progress':'home'))}>
+            ← {lesson?.fromPractice?'Träningsresultat':lesson?.fromProgress?'Min utveckling':homeLabel}</button>
           <b>SWIM <em>LEGENDS</em></b>
         </div>
         {race ? <>
           {!progress.now&&progress.error&&<div role="alert">{progress.error} <button type="button" onClick={progress.refresh}>Försök igen</button></div>}
           <LegendsRelay week={relayWeek} partners={(event,reset)=><Partners {...{event,player,mates}} save={save} club={()=>go('club')}
             choose={next=>{reset();chooseMates(next)}}/>} ability={progress.now} guard={trainingGuard} session={session} energy={progress.data?.balances?.energy} key={screen} accountId={recordId} members={screen === 'start' ? [playingModel] : [playingModel,...members.slice(1)]} names={names}
-            portrait={member => <Sprite model={member} crop={face} />} initialSprint={lesson?.fromPractice}
+            portrait={member => <Sprite model={member} crop={face} />} initialSprint={lesson?.fromProgress?lesson:lesson?.fromPractice}
             saving={busy||!!problem?.attempt||!progress.now} showPractice={showPractice}
             onFinish={(event,attempt)=>persist(event,undefined,draft,attempt)} />
           {problemBox}

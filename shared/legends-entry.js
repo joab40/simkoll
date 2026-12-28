@@ -10,12 +10,51 @@ const wall=[
   ['backWindow','Grön zon ±',2.5,1,4,.5,'°'],
 ]
 export const entryFields=back=>back?wall:block
+export const flightFields=[
+  ['legSweep','Bakre benets extra lyft',22,0,27,1,'°'],
+  ['legGather','Tidigare bensamling',35,0,65,5,'ms'],
+  ['sweepPeak','Startnivå för fullt svep',100,50,100,5,'p'],
+]
+
+// Store only the movement level on the race clock. It never feeds back
+// into the race time, training rewards or the target entry angle.
+export function startLevel(skills,fallback=0){
+  const score=id=>Math.min(100,Math.max(0,Number.isFinite(skills?.[id])?skills[id]:fallback))
+  return Math.round((65*score('start')+20*score('power')+15*score('technique'))/100)
+}
+export const progressStartLevel=progress=>startLevel(Object.fromEntries(
+  (progress?.scores??[]).map(({id,value})=>[id,value])))
+
+// Labels describe the continuous motion, never a jump in pose or speed.
+export const sweepProgress=(level,settings)=>Math.min(1,Math.max(0,level||0)/(settings?.sweepPeak??100))
+export function sweepCue(level,settings){
+  if(settings?.legSweep===0)return 'Bensvepet är avstängt i Balansstudion.'
+  const u=sweepProgress(level,settings)
+  if(u<=.25)return 'Grundstart · Se hur bakre foten lämnar kilen först.'
+  if(u<=.5)return 'Tydligare bensvep · Följ bakre foten när främre benet trycker ifrån.'
+  if(u<=.75)return 'Högre bensvep · Bakre benet lyfter medan armarna går fram.'
+  if(u<=.9)return 'Bensamling · Följ hur fötterna närmar sig varandra i luften.'
+  return 'Elitstart · Se hur benen samlas och kroppen sträcks ut före ingången.'
+}
+
+// Old results lack a level and retain their original pose.
+export const flightSnapshot=row=>Number.isInteger(row?.startLevel)&&row.startLevel>=0&&row.startLevel<=100?
+  {startLevel:row.startLevel}:{}
+
 export function angleScale(back,settings){
   const fields=entryFields(back)
   const read=([key,,initial])=>settings?.[key]??initial
   const target=read(fields[0]),zone=read(fields.at(-1))
   const range=back?8:10
   return {min:target-range,target,max:target+range,zone,arm:back?read(wall[1]):target}
+}
+
+// Validate a half-degree tap against the widest possible published block
+// profile, including starts completed while a new target was published.
+export function blockAngleAllowed(angle){
+  const [id,,,min,max]=block[0]
+  return Number.isFinite(angle)&&Number.isInteger(2*angle)&&
+    angle>=angleScale(false,{[id]:min}).min&&angle<=angleScale(false,{[id]:max}).max
 }
 
 // Keep the forearms steeper than the trunk as the back arches. At the

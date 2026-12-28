@@ -1,6 +1,7 @@
 import { planningMonday } from './weekly-planning.js'
 import { favoriteStrokes } from './legends-player.js'
 import { sprint25 } from './legends-km-engine.js'
+import { blockAngleAllowed,progressStartLevel } from './legends-entry.js'
 import { relaySplit } from './legends-splits.js'
 
 export const practiceWindow = 20
@@ -74,6 +75,7 @@ export function recordDrill(state, mode, run, now) {
 export function validSprint(attempt) {
   return (attempt?.clock===undefined||attempt.clock===2) && typeof attempt?.id === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(attempt.id) &&
     sprintStrokes.includes(attempt.stroke) && typeof attempt.calm === 'boolean' &&
+    (attempt.angle===undefined||attempt.clock===2&&attempt.stroke!=='backstroke'&&blockAngleAllowed(attempt.angle)) &&
     Number.isFinite(attempt.marker) && attempt.marker >= 0 && attempt.marker <= 1
 }
 
@@ -86,7 +88,11 @@ export function recordSprint(state, attempt, favorite, now, athlete) {
   const value = attempt.clock===2 ? sprint25(marker,stroke,athlete.model,athlete.progress) :
     relaySplit(marker, favorite, stroke, true, 0)
   const series = {...state.practice?.series, [key]:append(state, key, now, value)}
-  return {series, weekly:weekly(state,series,now),
+  // Keep the first completed 3D block start outside the rolling window.
+  // Only the angle comes from the drill. Derive skill before any rewards.
+  const firstBlockStart=state.practice?.firstBlockStart??(attempt.angle!=null&&validSprint(attempt)?
+    {stroke,angle:attempt.angle,at:now,startLevel:progressStartLevel(athlete.progress)}:null)
+  return {series, weekly:weekly(state,series,now),...(firstBlockStart&&{firstBlockStart}),
     receipts:[id, ...receipts.slice(0, practiceWindow - 1)]}
 }
 

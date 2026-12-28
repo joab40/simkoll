@@ -1,0 +1,27 @@
+.lp-flight {
+  container:flight / inline-size;min-width:0;padding:clamp(14px,2.2cqw,24px);border:1px solid #28789b;border-radius:18px;
+  background:radial-gradient(84% 185% at 0 0,#14699377,transparent),linear-gradient(115deg,#0b3259,#041d3b);
+}
+.lp-flight-head {display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.lp-flight-head small {font-size:12px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--cyan)}
+.sc-game .lp-flight-head h3 {display:flex;align-items:center;gap:12px;color:white;font-size:clamp(20px,3cqw,26px);font-weight:850;margin:3px 0 0}
+.lp-flight-head strong {font-variant-numeric:tabular-nums;color:var(--gold);font-size:.85em}
+.sc-game .lp-flight-head button:not(.sl-race-button) {border-color:var(--cyan);font-size:15px}
+.lp-flight-review {margin-top:16px;display:grid;align-items:start;gap:20px;grid-template-columns:minmax(0,1.8fr) minmax(310px,1fr)}
+.lp-flight-review .start-playback {grid-column:1;grid-row:1}
+.lp-flight-notes {display:grid;gap:12px;min-width:0}
+.sc-game .lp-flight-notes p {margin:0;color:var(--pale);font-size:14px;line-height:1.45}
+.sc-game .lp-flight-notes .lp-flight-cue {color:#ebfbff;border-left:3px solid var(--cyan);padding-left:10px;font-weight:700}
+.lp-flight-modes {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.sc-game .lp-flight-modes button:not(.sl-race-button) {flex-direction:column;font-size:13px;line-height:1.15;padding:8px 3px;gap:5px}
+.lp-flight-modes b {color:var(--cyan);font-size:16px;font-variant-numeric:tabular-nums}
+@container flight (max-width:740px) {
+  .lp-flight-review {display:flex;flex-direction:column;align-items:stretch;gap:12px}
+  .lp-flight-notes {display:contents}
+  .lp-flight-modes {order:-2}
+  .lp-flight-review .start-playback {order:-1}
+}
+@container flight (max-width:440px) {
+  .lp-flight-head button {flex:1 0 100%}
+  .sc-game .lp-flight-modes button:not(.sl-race-button) {font-size:12px}
+}

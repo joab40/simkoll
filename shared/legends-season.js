@@ -1,6 +1,6 @@
 import { planningAddDays,planningMonday } from './weekly-planning.js'
 import { lineupProblem,placement } from './legends-club.js'
-import { checkKm,dressedForMeet,runMeet,seedMeet } from './legends-km.js'
+import { checkKm,dressedForMeet,runMeet,seedMeet,visibleHeat } from './legends-km.js'
 
 export const maxSeasonTeams=8
 export const seasonStatuses={draft:'Utkast',active:'Pågår',finished:'Avslutad'}
@@ -76,6 +76,7 @@ export function seasonReplay(s,index,people){
   const members=people.filter(p=>p.group===s.group_id)
   const visible=new Set(members.map(p=>p.id))
   const event=meet.events[0]
+  meet.heats=meet.heats.map(h=>visibleHeat(h,event.teams,visible))
   event.teams=safeTeams(event.teams,visible)
   return {meet,people:dressedForMeet(members,{lineup:s.looks[index]}).map(({skills,...person})=>person)}
 }
@@ -92,7 +93,8 @@ export function seasonView(s,people,coach){
   return {...info,teams:safeTeams(teams,visible),rounds:rounds.map(({result,...r})=>{
     if(!result)return r
     if(!coach&&!r.published)return {...r,locked:true}
-    return {...r,result:{heats:result.heats,teams:safeTeams(result.teams,visible)}}
+    const heats=result.heats.map(h=>visibleHeat(h,result.teams,visible))
+    return {...r,result:{heats,teams:safeTeams(result.teams,visible)}}
   })}
 }
 

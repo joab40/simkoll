@@ -1,0 +1,16 @@
+.start-playback {display:grid;grid-template-columns:minmax(0,1fr);gap:10px;container:startplayer / inline-size;font-variant-numeric:tabular-nums}
+.start-viewport {position:relative;container-type:inline-size;overflow:hidden;border-radius:14px;background:#092e4c;width:100%;min-height:188px;aspect-ratio:2}
+.start-viewport canvas,.start-viewport span {position:absolute;inset:0;width:100%;height:100%}
+.start-viewport span {display:grid;place-items:center;text-align:center;padding:12px;box-sizing:border-box}
+.start-transport,.start-marks {display:flex;align-items:center;gap:8px}
+.start-transport input[type=range] {appearance:auto;min-width:0;flex:1;accent-color:#63ecff;cursor:pointer;margin:0;padding:0;height:32px}
+.start-transport output {font-size:13px;font-weight:750;color:#c4e3fa;min-width:8ch;text-align:right}
+.start-playback .start-transport button {min-width:6.5em;color:#74efff}
+.start-playback .start-marks button {flex:1}
+:is(.sc-game,.bal-studio) .start-playback button:not(.sl-race-button) {min-height:40px;padding:7px 4px;font-size:14px;line-height:1.2}
+.sc-game .start-playback button[aria-pressed=true]:not(.sl-race-button) {color:var(--cyan);border-color:currentColor;background:#0e476c}
+@container startplayer (max-width:400px) {
+  .start-marks,.start-transport {gap:4px}
+  :is(.sc-game,.bal-studio) .start-playback button:not(.sl-race-button) {font-size:12px;padding:7px 2px}
+  .start-transport output {font-size:12px}
+}
