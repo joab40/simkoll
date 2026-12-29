@@ -2,9 +2,19 @@ import React,{useEffect,useState} from 'react'
 import { offlineDays,roomCapacity,roomReserve } from '../shared/legends-room.js'
 
 const number=n=>n.toLocaleString('sv-SE')
+function conversationPairs(data){
+  if(!data?.offline)return []
+  const players=data.groups.flatMap(g=>g.people.filter(p=>data.allowed.includes(p.id))
+    .map(p=>({...p,group:g.id,label:p.nickname+' · '+g.name})))
+  return players.flatMap((a,i)=>players.slice(i+1)
+    .filter(b=>data.betaAcross||a.group===b.group||a.across&&b.across)
+    .map(b=>({key:a.id+':'+b.id,ids:[a.id,b.id],label:a.label+' och '+b.label,names:a.nickname+' och '+b.nickname})))
+}
+
 export default function RoomSettings({code,send,onSaved}){
   const [data,setData]=useState(null)
   const [draft,edit]=useState(null)
+  const [pairKey,choosePair]=useState('')
   const [error,fail]=useState('')
   const [notice,report]=useState('')
   const [busy,wait]=useState(false)
@@ -38,19 +48,24 @@ export default function RoomSettings({code,send,onSaved}){
     finally{wait(false)}
   }
   async function run(){
-    if(!window.confirm('Starta ett automatiskt samtal för två deltagare nu? Försöket räknas in i dagens gränser.'))return
+    if(pairKey&&!pair)return
+    const between=pair?'mellan '+pair.names:'mellan två deltagare som spelet väljer'
+    if(!window.confirm('Starta ett automatiskt samtal '+between+' nu? Försöket räknas in i dagens gränser.'))return
     fail('')
     report('')
     wait(true)
     try{
-      const {attempts,ready}=await send(code,{action:'room-run',config:data.config})
-      report(ready?'Samtalet är klart. Båda kan läsa det under Min dag på avatarkortet.':
+      const {attempts,ready}=await send(code,{config:data.config,...(pair?{action:'room-run-pair',pair:pair.ids}:{action:'room-run'})})
+      report(ready?'Samtalet är klart. '+(pair?pair.names:'Båda')+' kan läsa det under Min dag på avatarkortet.':
         attempts?'Försöket gav inga repliker. Kontrollera Loggar.':
+        pair?'Det valda paret kunde inte träffas just nu. Kontrollera deltagande, synlighet och dagens gränser. Ingen annan valdes.':
         'Inget par kunde träffas just nu. Kontrollera att båda är aktiva, ser varandra och har samtal kvar idag.')
     }catch(e){fail(e.message||'Kunde inte starta samtalet.');wait(false);return}
     load(n=>n+1)
   }
   const today=data?.today
+  const pairs=conversationPairs(data)
+  const pair=pairs.find(p=>p.key===pairKey)
   const allowed=draft?.allowed||[]
   const capacity=draft?.betaTogether?3:roomCapacity
   const changed=data&&(!data.enabled||draft.offline!==!!data.offline||draft.perPlayer!==data.perPlayer||
@@ -121,9 +136,16 @@ export default function RoomSettings({code,send,onSaved}){
           {!changed&&data.enabled&&data.offline&&<>
             <b>{data.opted} av {data.allowed.length} {data.betaAutomatic?'är med i testet för automatiska samtal':'har tackat ja'}</b>
             {data.opted<2&&<p>Välj Hämta aktuella värden när två spelare är med.</p>}
-            <button type="button" className="secondary-button" disabled={busy||changed||data.opted<2||today.used+today.reserved+roomReserve>data.tokens}
+            <label className="sl-run-pair">Par för det här samtalet
+              <select value={pairKey} disabled={busy} onChange={e=>{choosePair(e.target.value);report('');fail('')}}>
+                <option value="">Låt spelet välja</option>
+                {pairKey&&!pair&&<option value={pairKey} disabled>Paret är inte längre tillgängligt</option>}
+                {pairs.map(p=><option key={p.key} value={p.key}>{p.label}</option>)}
+              </select>
+            </label>
+            <button type="button" className="secondary-button" disabled={busy||changed||!!pairKey&&!pair||data.opted<2||today.used+today.reserved+roomReserve>data.tokens}
               onClick={run}>Starta ett samtal nu</button>
-            <p>Spelet väljer ett par bland deltagarna. Försöket räknas in i dagens gränser.</p>
+            <p>Valet gäller bara det här försöket och ändrar inte testgruppen. Försöket räknas in i dagens gränser.</p>
             {notice&&<p role="status">{notice}</p>}
           </>}
         </>}

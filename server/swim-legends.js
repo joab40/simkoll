@@ -331,10 +331,12 @@ export async function swimLegends(request, role) {
   check(['GET','POST'].includes(request.method), 'Metoden stöds inte.', 405)
   check(role === 'coach' || role === 'swimmer', 'Logga in för att fortsätta.', 403)
   const action=request.body?.action
-  if(action==='room-run'){
+  if(action==='room-run'||action==='room-run-pair'){
     check(role==='coach'&&request.method==='POST'&&coachFromRequest(request)?.role==='superadmin',
       'Endast superadmin kan starta dagens samtal.',403)
-    return runOfflineRoom(request.body.config??null)
+    // A distinct action also prevents an older server from ignoring a pair
+    // selection and silently matching someone else during a deployment.
+    return runOfflineRoom(request.body.config??null,action==='room-run-pair'?(request.body.pair??null):request.body.pair)
   }
   if (['chat-pilot-status','chat-pilot-set'].includes(action)) {
     check(role==='coach'&&request.method==='POST','Endast för tränare.',403)

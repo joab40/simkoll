@@ -337,7 +337,7 @@ function automaticPair(state,players,now){
   }
 }
 
-async function automaticAttempt(config,day){
+async function automaticAttempt(config,day,requestedPair){
   for(let i=0;i<6;i++){
     const state=await readPilot(roomKey)
     if(!state?.enabled||!state.offline||state.config!==config||day!==stockholmDate())return
@@ -354,7 +354,10 @@ async function automaticAttempt(config,day){
       includeLegendsBeta:true,includeLegendsDialogue:true})
     if(!legendsSocial||studio?.dialogue?.value?.enabled===false)return
     const players=await currentPlayers(state,modules.legends,betaGroupId,betaProfileIds)
-    const pair=automaticPair(state,players,now)
+    // Narrow the candidate list on every retry. If either player is no
+    // longer eligible, a targeted run must never spend a third player's turn.
+    const candidates=requestedPair?players.filter(p=>requestedPair.includes(p.club_key)):players
+    const pair=automaticPair(state,candidates,now)
     if(!pair)return
     const ai=await legendsAI(roomReserve)
     const at=Date.now()
@@ -372,15 +375,19 @@ async function automaticAttempt(config,day){
   check(false,'Rummet är upptaget. Försök igen.')
 }
 
-export async function runOfflineRoom(manualConfig){
+export async function runOfflineRoom(manualConfig,requestedPair){
   const state=await readPilot(roomKey)
   const manual=manualConfig!==undefined
   if(manual)check(uuid(manualConfig)&&state?.config===manualConfig&&state?.enabled&&state.offline===true,updated)
+  if(requestedPair!==undefined){
+    check(manual&&Array.isArray(requestedPair)&&requestedPair.length===2&&new Set(requestedPair).size===2&&
+      requestedPair.every(id=>active(state,id)),'Välj två olika deltagare som ingår i testet.',400)
+  }
   const summary={attempts:0,ready:0}
   if(!state?.enabled||state.offline!==true)return summary
   const day=stockholmDate()
   for(let i=0;i<(manual?1:roomCapacity/2);i++){
-    const attempt=await automaticAttempt(state.config,day)
+    const attempt=await automaticAttempt(state.config,day,requestedPair)
     if(!attempt)break
     summary.attempts++
     if(attempt.ready)summary.ready++

@@ -924,6 +924,59 @@ test('Coach-managed conversations need no grants and respect membership, privacy
   assert.equal(f.calls.length,1)
 })
 
+test('A coach can target two of three avatars for a single automatic story without editing the pilot',async t=>{
+  const f=lounge(t),{a,b,d}=f
+  const allowed=[a.club_key,b.club_key,d.club_key]
+  const {config}=await f.setup({allowed,offline:true,betaAutomatic:true,betaAcross:true,betaTogether:true,tokens:4000})
+  const pair=[a.club_key,d.club_key]
+  const request={action:'room-run-pair',config,pair}
+  const runs=await Promise.all([f.coach(request),f.coach({...request,pair:[...pair].reverse()})])
+  assert.equal(runs.reduce((n,r)=>n+r.ready,0),1)
+  assert.equal(f.calls.length,1)
+  assert.deepEqual(new Set(f.roomAI.events[0].pair),new Set(pair))
+  assert.equal(f.costs.length,1)
+  assert.equal(f.costs[0].feature,'legends_club_offline')
+  assert.equal(f.roomAI.config,config)
+  assert.deepEqual(f.roomAI.allowed,allowed)
+  assert.equal((await f.status()).today.counts[b.club_key],0)
+  assert.equal((await f.recap(a)).conversation.peer,d.nickname)
+  assert.equal((await f.recap(d)).conversation.peer,a.nickname)
+  assert.deepEqual(await f.recap(b),{})
+  f.roomAI.events[0].at-=150000
+  assert.deepEqual(await f.coach({...request,pair:[a.club_key,b.club_key]}),{attempts:0,ready:0})
+  assert.equal((await runOfflineRoom()).attempts,0)
+  assert.equal(f.calls.length,1)
+})
+
+test('Targeted conversations reject invalid requests and never fall back to another available pair',async t=>{
+  const f=lounge(t),{a,b,c,d}=f
+  const allowed=[a.club_key,b.club_key,d.club_key]
+  const pair=[a.club_key,d.club_key]
+  const options={allowed,offline:true,betaAutomatic:true}
+  const {config}=await f.setup(options)
+  const request={action:'room-run-pair',config,pair}
+  const none={attempts:0,ready:0}
+  await assert.rejects(f.coach(request,'head_coach'),{status:403})
+  await assert.rejects(f.play(a,request),{status:403})
+  for(const invalid of [undefined,null,'',[],[a.club_key],[a.club_key,a.club_key],allowed,[a.club_key,c.club_key]]){
+    await assert.rejects(f.coach({...request,pair:invalid}),{status:400})
+  }
+  assert.deepEqual(await f.coach(request),none)
+  request.config=(await f.setup({...options,betaAcross:true})).config
+  await assert.rejects(f.coach({...request,config}),{status:409})
+  await f.grant(d,false)
+  assert.deepEqual(await f.coach(request),none)
+  await f.grant(d)
+  d.profiles.assistant_enabled=false
+  assert.deepEqual(await f.coach(request),none)
+  d.profiles.assistant_enabled=true
+  f.invited=f.invited.filter(id=>id!==d.profile_id)
+  assert.deepEqual(await f.coach(request),none)
+  assert.equal(f.calls.length,0)
+  assert.equal(f.roomAI.events.length,0)
+  assert.deepEqual(await f.run(),{attempts:1,ready:1})
+})
+
 test('Three beta avatars meet in three different pairs across consecutive days, one charge per day',async t=>{
   t.mock.timers.enable({apis:['Date'],now:Date.parse('2026-03-28T10:00:00Z')})
   const f=lounge(t)
