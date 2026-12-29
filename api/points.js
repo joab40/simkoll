@@ -115,6 +115,17 @@ function swimmerRewardProgress(total, levels) {
 
 export default async function handler(request, response) {
   if (!await guardCoachSession(request, response)) return
+  if(request.query?.cron==='legends-room'){
+    if(request.method!=='GET')return sendJson(response,405,{error:'Metoden stöds inte.'})
+    const secret=process.env.CRON_SECRET
+    if(!secret||request.headers.authorization!=='Bearer '+secret)return sendJson(response,401,{error:'Unauthorized'})
+    try{
+      const { runOfflineRoom }=await import('../server/legends-room.js')
+      return sendJson(response,200,await runOfflineRoom())
+    }catch(error){
+      return sendJson(response,error.status||503,{error:'Kunde inte köra dagens avatarsamtal.'})
+    }
+  }
   const role = getRole(String(request.headers['x-simkoll-code'] || ''))
   try {
     if (request.query?.legends === 'true') {

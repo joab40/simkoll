@@ -169,12 +169,20 @@ export default function AvatarCard({card,profileId,ask,active,children,choose,di
         title="Min dag" eyebrow={nickname+' · Swim Legends'} closeLabel="Stäng Min dag" onClose={()=>showDetail(null)}>
         <div className="sl-day">
           {!!card.myDay.talks&&<div className="sl-day-count">{card.myDay.talks===1?'Ett samtal':card.myDay.talks+' samtal'} i Klubbrummet idag</div>}
-          {stories.map(({text,detail,pose,drill,label},i)=><div className="sl-day-item" key={i}>
+          {stories.map(({text,detail,pose,drill,label,conversation},i)=><div className="sl-day-item" key={i}>
             <strong>{text}</strong>{detail&&<span>{detail}</span>}
+            {conversation&&<details className="sl-day-chat">
+              <summary>Läs vårt AI-samtal</summary>
+              <small>Automatiskt samtal mellan avatarerna</small>
+              {conversation.lines.map((line,index)=>{
+                const mine=conversation.first===(index%2===0)
+                return <div key={index} data-mine={mine}><b>{mine?nickname+' · Min avatar':conversation.peer}</b>{line}</div>
+              })}
+            </details>}
             {pose&&<div className="sl-answers"><button type="button" onClick={()=>{showDetail(null);react({id:pose,story:'Kolla vad jag kan!'})}}>Visa gesten →</button></div>}
             {drill&&<div className="sl-answers"><button type="button" disabled={disabled} onClick={()=>visit(drill)}>{label} →</button></div>}
           </div>)}
-          {!!card.myDay.tips?.length&&<small>Testa tipset gratis. Du får Gainz när du väljer ett pass med energi.</small>}
+          {stories.some(s=>s.drill)&&<small>Testa tipset gratis. Du får Gainz när du väljer ett pass med energi.</small>}
         </div>
       </ChatReadDialog>,document.body)}
       {talking&&active&&detail==='talk'&&createPortal(<ChatReadDialog className="sl-wallet-dialog sl-talk-dialog"

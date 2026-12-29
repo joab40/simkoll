@@ -4,6 +4,7 @@ export const roomReserve=2000
 export const roomCapacity=12
 export const roomInterval=7000
 export const roomCooldown=90000
+export const offlineDays=7
 export const roomTopics=[
   {name:'Delfinvinken',pose:'wave',prompt:'Hälsa som en delfin med en fena. Kalla hälsningen Delfinvinken.'},
   {name:'Krabbflexen',pose:'flex',prompt:'Hitta på en segergest som en krabba med stora klor. Kalla den Krabbflexen.'},

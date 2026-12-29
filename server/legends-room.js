@@ -2,7 +2,9 @@ import { randomUUID } from 'node:crypto'
 import { strokes,parts } from '../shared/legends-special.js'
 import { cue } from '../src/legends-cues.js'
 import { moduleAllowsGroup,trainingGroupId } from '../shared/club-modules.js'
-import { roomCapacity,roomCooldown,roomDefaults,roomInterval,roomReserve,roomTopics } from '../shared/legends-room.js'
+import { offlineDays,roomCapacity,roomCooldown,roomDefaults,roomInterval,roomReserve,roomTopics } from '../shared/legends-room.js'
+import { planningAddDays } from '../shared/weekly-planning.js'
+import { loadClubSettings } from './club-modules.js'
 import { writeAuditLog } from './audit.js'
 import { validBetaProfileId as uuid } from './game-beta.js'
 import { legendsAI } from './legends-dialogue.js'
@@ -21,6 +23,21 @@ const active=(state,id)=>state?.enabled===true&&validLimits(state)&&uuid(state.c
 const todayEvents=state=>state?.day===stockholmDate()?state.events:[]
 const involving=(events,id)=>events.filter(e=>e.pair.includes(id))
 const charged=events=>events.reduce((sum,e)=>sum+(e.tokens??roomReserve),0)
+const withoutScene=({lines,skills,topic,starts,...attempt})=>attempt
+// A change of roster (including SQL 215's membership trigger) invalidates
+// grants. Live presence never becomes permission to meet in the background.
+const permission=(state,id)=>state?.offline===true&&active(state,id)&&state.grants?.[id]?.config===state.config
+  ?state.grants[id]:null
+const permitted=(state,id,now)=>permission(state,id)?.until>now
+const canShow=(state,e)=>!e.automatic||state.offline===true&&e.automatic===state.config&&e.pair.every(id=>permission(state,id)?.until>e.at)
+function forDay(state,day){
+  if(state.day===day)return state
+  // Keep the last day's automatic scenes for swimmers returning after
+  // midnight. Never carry yesterday's charges into today's budget.
+  const previous=state.day===planningAddDays(day,-1)
+    ?state.events.filter(e=>e.automatic&&e.lines&&canShow(state,e)):[]
+  return {...state,day,previous,events:[]}
+}
 function check(ok,message=unavailable,status=409){
   if(!ok)throw Object.assign(new Error(message),{status})
 }
@@ -34,7 +51,7 @@ async function rows(query){
 // Turning off the pilot deletes the lines but never resets the day's spend.
 export async function roomAdmin(request,actor,setting,betaGroupId,invited){
   check(actor?.role==='superadmin'&&uuid(actor.sub),'Endast superadmin kan hantera avatarsamtal.',403)
-  const {action,config,enabled,allowed,perPlayer,tokens}=request.body
+  const {action,config,enabled,allowed,perPlayer,tokens,offline=false}=request.body
   const editing=action==='room-set'
   let state=await readPilot(roomKey)
   const groups=editing&&enabled===false?[]:await pilotGroups(setting,betaGroupId,invited)
@@ -42,6 +59,7 @@ export async function roomAdmin(request,actor,setting,betaGroupId,invited){
   if(editing){
     check(typeof enabled==='boolean','Välj om samtalen ska vara på eller av.',400)
     if(enabled){
+      check(typeof offline==='boolean','Välj om automatiska samtal ska vara på eller av.',400)
       check(validLimits({perPlayer,tokens}),'Välj 1–4 samtal och 2 000–50 000 tokens per dag.',400)
       check(Array.isArray(allowed)&&allowed.length>=2&&allowed.length<=roomCapacity&&new Set(allowed).size===allowed.length&&
         allowed.every(id=>uuid(id)&&people.some(p=>p.id===id)),'Välj 2–12 olika spelare från Klubbrummet.',400)
@@ -49,21 +67,24 @@ export async function roomAdmin(request,actor,setting,betaGroupId,invited){
     for(let i=0;i<5;i++){
       check(config===(state?.config??null),updated)
       const day=stockholmDate()
-      const events=state?.day===day?state.events.map(({lines,skills,topic,starts,...e})=>e):[]
-      const saved=await storePilot(roomKey,state,{enabled,config:randomUUID(),present:{},day,events,
+      const events=state?.day===day?state.events.map(withoutScene):[]
+      const saved=await storePilot(roomKey,state,{enabled,offline:enabled&&offline,config:randomUUID(),present:{},day,events,
         ...(enabled?{allowed,perPlayer,tokens}:{allowed:[],perPlayer:state?.perPlayer??roomDefaults.perPlayer,tokens:state?.tokens??roomDefaults.tokens})})
       if(saved){state=saved;break}
       check(i<4,updated)
       state=await readPilot(roomKey)
     }
-    await writeAuditLog(request,{eventType:'legends_room_ai',role:'coach',details:{enabled,players:state.allowed.length,perPlayer:state.perPlayer,tokens:state.tokens}})
+    await writeAuditLog(request,{eventType:'legends_room_ai',role:'coach',details:{enabled,offline:state.offline,players:state.allowed.length,perPlayer:state.perPlayer,tokens:state.tokens}})
   }
   const events=todayEvents(state)
   const known=events.filter(e=>e.tokens!=null)
   return {enabled:state?.enabled===true,config:state?.config??null,allowed:state?.allowed||[],groups,
+    offline:state?.offline===true,scheduled:!!process.env.CRON_SECRET,
+    opted:people.filter(p=>permitted(state,p.id,Date.now())).length,
     tokens:state?.tokens??roomDefaults.tokens,perPlayer:state?.perPlayer??roomDefaults.perPlayer,
     model:process.env.OPENAI_LEGENDS_MODEL||'gpt-5.4-mini',today:{
       calls:events.length,ready:events.filter(e=>e.status==='ready').length,
+      automatic:events.filter(e=>e.automatic).length,
       used:known.reduce((sum,e)=>sum+e.tokens,0),reserved:(events.length-known.length)*roomReserve,
       usd:events.every(e=>e.usd!=null)?events.reduce((sum,e)=>sum+e.usd,0):null,
       counts:Object.fromEntries(people.map(p=>[p.id,involving(events,p.id).length])),
@@ -71,7 +92,10 @@ export async function roomAdmin(request,actor,setting,betaGroupId,invited){
 }
 
 export function roomInvitation(state,id){
-  if(active(state,id))return {config:state.config,perPlayer:state.perPlayer}
+  if(!active(state,id))return
+  const grant=permission(state,id)
+  return {config:state.config,perPlayer:state.perPlayer,...(state.offline===true&&{
+    offline:{revision:grant?.revision??null,until:grant?.until||0}})}
 }
 // Highest recorded special Gainz, across all strokes. Do not invent a
 // speciality for a new player or share the underlying scores with anyone.
@@ -85,7 +109,7 @@ export function bestTrick(special){
 }
 export function roomMemories(state,id){
   if(!active(state,id))return {}
-  const events=involving(todayEvents(state),id).filter(e=>e.lines)
+  const events=involving(todayEvents(state),id).filter(e=>!e.automatic&&e.lines)
   if(!events.length)return {}
   const tips=events.map(e=>e.skills[1-e.pair.indexOf(id)]).filter(Boolean)
   const shared=events.map(e=>e.skills[e.pair.indexOf(id)]).find(Boolean)
@@ -115,7 +139,7 @@ function subject({skills,topic}){
 async function perform(request,profileId,event,ai){
   let measured={}
   try{
-    const {reply}=await generateLines(request,profileId,{speakers,prompt,usageFeature:'legends_club_scene',
+    const {reply}=await generateLines(request,profileId,{speakers,prompt,usageFeature:event.automatic?'legends_club_offline':'legends_club_scene',
       input:subject(event),maxOutput:400,
       validate:reply=>speakers.every(k=>/^[\p{L}\p{M} ,.!?…’'–-]{1,75}$/u.test(reply[k])),
       observe:(model,response)=>{
@@ -129,7 +153,7 @@ async function perform(request,profileId,event,ai){
 const recent=(e,now)=>now-e.at<roomCooldown
 function result(state,me,eligible,now){
   const events=involving(state.events,me)
-  const last=events.findLast(e=>e.pair.every(id=>eligible.has(id))&&e.lines)
+  const last=events.findLast(e=>e.pair.every(id=>eligible.has(id))&&e.lines&&canShow(state,e))
   const pending=events.some(e=>e.status==='pending'&&now-e.at<40000)
   const noNewPeer=state.allowed.every(id=>id===me||events.some(e=>e.pair.includes(id))||
     involving(state.events,id).length>=state.perPlayer)
@@ -141,34 +165,43 @@ function result(state,me,eligible,now){
 
 // The selected club keys are opaque. Resolve them against the CURRENT active
 // profiles, beta, groups and mutual visibility before pairing or replaying.
-async function participants(state,profile,group,filter,setting,betaGroupId,invited){
-  const [mine]=await rows('swim_legends_players?profile_id=eq.'+profile.id+filter+'&select=club_key,club_group,club_friends')
-  check(mine?.club_group===group&&active(state,mine.club_key),unavailable,403)
-  const me=mine.club_key
+async function currentPlayers(state,setting,betaGroupId,invited){
   const [groups,players]=await Promise.all([
     rows('training_groups?active=eq.true&select=id'),
-    rows('swim_legends_players?club_key=in.('+state.allowed.join(',')+')&select=profile_id,club_key,club_group,club_friends,special:training_state->special,profiles!inner(training_group,assistant_enabled)'+
+    rows('swim_legends_players?club_key=in.('+state.allowed.join(',')+')&select=profile_id,club_key,club_group,nickname,club_friends,special:training_state->special,profiles!inner(training_group,assistant_enabled)'+
       '&profiles.active=eq.true&profiles.approval_status=eq.approved&profiles.is_test_profile=eq.false&profiles.terms_accepted_at=not.is.null'),
   ])
-  const eligible=new Set(players.filter(p=>state.allowed.includes(p.club_key)&&
+  return players.filter(p=>active(state,p.club_key)&&
     p.profiles&&p.profiles.assistant_enabled!==false&&p.club_group&&trainingGroupId(p.profiles.training_group)===p.club_group&&
     (betaGroupId?p.club_group===betaGroupId:invited.includes(p.profile_id))&&groups.some(g=>g.id===p.club_group)&&
-    moduleAllowsGroup(setting,p.club_group)&&(p.club_group===group||mine.club_friends===true&&p.club_friends===true)).map(p=>p.club_key))
+    moduleAllowsGroup(setting,p.club_group))
+}
+const mutual=(a,b)=>a&&b&&(a.club_group===b.club_group||a.club_friends===true&&b.club_friends===true)
+async function ownKey(state,profile,group,filter){
+  const [mine]=await rows('swim_legends_players?profile_id=eq.'+profile.id+filter+'&select=club_key,club_group')
+  check(mine?.club_group===group&&active(state,mine.club_key),unavailable,403)
+  return mine.club_key
+}
+async function participants(state,profile,group,filter,setting,betaGroupId,invited){
+  const me=await ownKey(state,profile,group,filter)
+  const players=await currentPlayers(state,setting,betaGroupId,invited)
+  const mine=players.find(p=>p.club_key===me)
+  const eligible=new Set(players.filter(p=>mutual(mine,p)).map(p=>p.club_key))
   check(eligible.has(me),unavailable,403)
   const skills=new Map(players.filter(p=>eligible.has(p.club_key)).map(p=>[p.club_key,bestTrick(p.special)]))
   return {me,eligible,skills}
 }
 
+const hasBudget=state=>state.events.length<24&&charged(state.events)+roomReserve<=state.tokens
+function available(state,id,now){
+  const previous=involving(state.events,id)
+  return previous.length<state.perPlayer&&!previous.some(e=>recent(e,now))
+}
 function partner(state,eligible,me,now){
-  const {events,present,perPlayer,tokens}=state
-  if(events.length>=24||charged(events)+roomReserve>tokens)return
-  const available=id=>{
-    const previous=involving(events,id)
-    return previous.length<perPlayer&&!previous.some(e=>recent(e,now))
-  }
-  if(!available(me))return
+  const {events,present}=state
+  if(!hasBudget(state)||!available(state,me,now))return
   const previous=involving(events,me)
-  return [...eligible].filter(id=>id!==me&&present[id]?.until>now&&available(id)&&
+  return [...eligible].filter(id=>id!==me&&present[id]?.until>now&&available(state,id,now)&&
     !previous.some(e=>e.pair.includes(id))).sort((a,b)=>present[a].entered-present[b].entered)[0]
 }
 
@@ -176,9 +209,10 @@ async function settle(event,output,config){
   for(let i=0;i<6;i++){
     const state=await readPilot(roomKey)
     if(!state?.events.some(e=>e.id===event.id))return
-    const reveal=state.enabled&&state.config===config&&state.day===stockholmDate()
+    const reveal=state.enabled&&state.config===config&&state.day===stockholmDate()&&canShow(state,event)&&
+      state.events.some(e=>e.id===event.id&&e.skills)
     const {lines,...cost}=output
-    const events=state.events.map(e=>e.id===event.id?{...e,...cost,status:lines?'ready':'failed',
+    const events=state.events.map(e=>e.id===event.id?{...e,...cost,status:lines&&reveal?'ready':'failed',
       ...(lines&&reveal&&{lines,starts:Date.now()+roomInterval+1000})}:e)
     const saved=await storePilot(roomKey,state,{...state,events})
     if(saved)return reveal?saved:null
@@ -197,7 +231,8 @@ export async function visitRoom(request,profile,group,filter,setting,betaGroupId
   for(let i=0;i<6;i++){
     const now=Date.now(),day=stockholmDate()
     check(state?.config===config&&active(state,me))
-    const events=state.day===day?[...state.events]:[]
+    const daily=forDay(state,day)
+    const events=[...daily.events]
     const present={...state.present}
     if(move==='leave'){
       if(present[me]?.visit!==visit)return {}
@@ -207,7 +242,7 @@ export async function visitRoom(request,profile,group,filter,setting,betaGroupId
       if(move==='stay')check(current?.visit===visit&&current.until>now,'Besöket är avslutat. Välj att vara med igen.')
       present[me]={visit,entered:move==='enter'?now:current.entered,until:now+roomInterval*5}
     }
-    const next={...state,day,events,present}
+    const next={...daily,events,present}
     const other=move==='stay'&&partner(next,eligible,me,now)
     let event
     if(other){
@@ -226,4 +261,117 @@ export async function visitRoom(request,profile,group,filter,setting,betaGroupId
     return result(done,me,eligible,Date.now())
   }
   check(false,'Rummet är upptaget. Försök igen.')
+}
+// Separate, time-limited permission for unattended conversations. A per-player
+// revision prevents an old browser tab from re-enabling a revoked grant.
+export async function setRoomPermission(request,profile,group,filter){
+  const {config,revision,enabled}=request.body
+  check(uuid(config)&&typeof enabled==='boolean','Välj om avataren får träffa kompisar.',400)
+  let state=await readPilot(roomKey)
+  check(state?.offline===true&&state.config===config)
+  const me=await ownKey(state,profile,group,filter)
+  for(let i=0;i<6;i++){
+    check(state?.config===config&&state.offline===true&&active(state,me))
+    const current=permission(state,me)
+    check(revision===(current?.revision??null),updated)
+    const grant={config,revision:randomUUID(),until:enabled?Date.now()+offlineDays*86400000:0}
+    const next={...state,grants:{...state.grants,[me]:grant}}
+    if(!enabled){
+      next.events=state.events.map(e=>e.automatic&&e.pair.includes(me)?withoutScene(e):e)
+      next.previous=state.previous?.filter(e=>!e.pair.includes(me))
+    }
+    const saved=await storePilot(roomKey,state,next)
+    if(saved)return roomInvitation(saved,me).offline
+    state=await readPilot(roomKey)
+  }
+  check(false,updated)
+}
+
+// Resolve nicknames only at read time, after checking both current memberships.
+// Neither the model nor a third player gets the names or the conversation.
+export async function roomDay(state,id,setting,betaGroupId,invited){
+  if(!active(state,id))return {}
+  const daily=forDay(state,stockholmDate())
+  const scenes=[...daily.events,...(daily.previous||[])]
+    .filter(e=>e.lines&&e.pair.includes(id)&&canShow(state,e))
+  if(!scenes.length)return {}
+  const people=await currentPlayers(state,setting,betaGroupId,invited)
+  const mine=people.find(p=>p.club_key===id)
+  const peer=e=>people.find(p=>p.club_key===e.pair[1-e.pair.indexOf(id)])
+  const visible=scenes.filter(e=>mutual(mine,peer(e)))
+  const memories=roomMemories({...daily,events:visible},id)
+  const event=visible.find(e=>e.automatic)
+  if(!event)return memories
+  const i=event.pair.indexOf(id)
+  const yesterday=!daily.events.includes(event)
+  return {...memories,talks:(memories.talks||0)+Number(!yesterday),
+    conversation:{yesterday,peer:peer(event).nickname,first:i===0,lines:event.lines,
+      tip:event.skills[1-i],shared:event.skills[i],topic:event.topic}}
+}
+
+// Rotate the order daily. One automatic attempt per avatar, even on failure.
+// The live room and background job use the same event list and token wallet.
+function automaticPair(state,players,now){
+  const waiting=players.filter(p=>permitted(state,p.club_key,now)&&available(state,p.club_key,now)&&
+    !involving(state.events,p.club_key).some(e=>e.automatic))
+  if(waiting.length<2)return
+  waiting.sort((a,b)=>a.club_key.localeCompare(b.club_key))
+  const day=Math.floor(Date.parse(state.day)/86400000)
+  const pool=waiting.slice(day%waiting.length).concat(waiting.slice(0,day%waiting.length))
+  for(const a of pool){
+    const peers=pool.filter(b=>a!==b&&mutual(a,b)&&
+      !state.events.some(e=>e.pair.includes(a.club_key)&&e.pair.includes(b.club_key)))
+    if(peers.length)return [a,peers[day%peers.length]]
+  }
+}
+
+async function automaticAttempt(config,day){
+  for(let i=0;i<6;i++){
+    const state=await readPilot(roomKey)
+    if(!state?.enabled||!state.offline||state.config!==config||day!==stockholmDate())return
+    const next=forDay(state,day)
+    if(next!==state){
+      // Prune old conversations even on days with no eligible pairs.
+      await storePilot(roomKey,state,next)
+      continue
+    }
+    if(!hasBudget(state))return
+    const now=Date.now()
+    if(state.allowed.filter(id=>permitted(state,id,now)).length<2)return
+    const {modules,betaGroupId,betaProfileIds,legendsSocial,studio}=await loadClubSettings({
+      includeLegendsBeta:true,includeLegendsDialogue:true})
+    if(!legendsSocial||studio?.dialogue?.value?.enabled===false)return
+    const players=await currentPlayers(state,modules.legends,betaGroupId,betaProfileIds)
+    const pair=automaticPair(state,players,now)
+    if(!pair)return
+    const ai=await legendsAI(roomReserve)
+    const at=Date.now()
+    if(at-now>=roomInterval||!pair.every(p=>permitted(state,p.club_key,at))||day!==stockholmDate())continue
+    const event={id:randomUUID(),automatic:config,pair:pair.map(p=>p.club_key),skills:pair.map(p=>bestTrick(p.special)),
+      at,topic:(Math.floor(at/86400000)+state.events.length)%roomTopics.length,status:'pending'}
+    const saved=await storePilot(roomKey,state,{...state,events:[...state.events,event]})
+    if(!saved)continue
+    // A single shared exchange is billed once, to the opening avatar. Never
+    // forward a scheduler's token or a coach's identity to the usage logger.
+    const output=await perform({headers:{}},pair[0].profile_id,event,ai)
+    const result=await settle(event,output,config)
+    return {ready:!!(result&&output.lines)}
+  }
+  check(false,'Rummet är upptaget. Försök igen.')
+}
+
+export async function runOfflineRoom(manualConfig){
+  const state=await readPilot(roomKey)
+  const manual=manualConfig!==undefined
+  if(manual)check(uuid(manualConfig)&&state?.config===manualConfig&&state?.enabled&&state.offline===true,updated)
+  const summary={attempts:0,ready:0}
+  if(!state?.enabled||state.offline!==true)return summary
+  const day=stockholmDate()
+  for(let i=0;i<(manual?1:roomCapacity/2);i++){
+    const attempt=await automaticAttempt(state.config,day)
+    if(!attempt)break
+    summary.attempts++
+    if(attempt.ready)summary.ready++
+  }
+  return summary
 }

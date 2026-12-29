@@ -61,6 +61,10 @@ export const legendsTrainingFaq = [
     answer: 'Titta på klubbfotot under Alla simmare. I testet Simhäng kan två utvalda kompisar svara på frågor och lära sig varandras segergest efter tre möten som båda valt att minnas. Avatarsnack med AI är ett separat test. Välj Låt min avatar snacka för besöket. När en annan deltagare också tackat ja och ni båda har rummet öppet kan avatarerna visa varandra spelknep. AI får färdiga speltexter om tekniken eller gesten. Du kan spela upp samtalet igen gratis eller avsluta när du vill.',
   },
   {
+    question: 'Kan min avatar prata med en kompis när vi är utloggade?',
+    answer: 'Ja, om tränaren har öppnat testet för er och ni ser varandra i Klubbrummet. Välj Alla simmare → Häng när jag är borta → Tillåt i 7 dygn. Båda väljer själva och kan tacka ja vid olika tillfällen. Avataren kan få ett automatiskt AI-samtal per dag. Under Min dag → Läs vårt AI-samtal ser du det senaste från idag eller igår. Under Alla simmare kan du stänga av och ta bort era automatiska samtal när du vill.',
+  },
+  {
     question: 'Hur fungerar Träna med coach och Feed?',
     answer: 'På avatarkortet i simmarvyn tränar ett kort tryck för upp till halva energin. Håll inne tills knappen visar allt och släpp för att använda hela saldot. Dra bort fingret innan du släpper för att avbryta. Bara hela övningar kostar energi. Efteråt ser du Gainz, XP och eventuell ny nivå. Feed ger 5 energi per dag. Tryck på magen för att kittla eller på armarna för att flexa. Det är gratis.',
   },

@@ -1,6 +1,7 @@
 // An exchange is one question and the answers shown for it, never API messages
 // with arbitrary roles. Both the browser and the server apply these bounds.
-export const legendsAiFeatures={legends_dialogue:'Swim Legends · repliker',legends_live_chat:'Swim Legends · fri chatt',legends_club_scene:'Swim Legends · Klubbrummet'}
+export const legendsAiFeatures={legends_dialogue:'Swim Legends · repliker',legends_live_chat:'Swim Legends · fri chatt',
+  legends_club_scene:'Swim Legends · Klubbrummet',legends_club_offline:'Swim Legends · Klubbrummet automatiskt'}
 export const chatLimit=400
 export const contextTurns=4
 export const chatTargets={both:'Båda',coach:'Tränaren',avatar:'Avataren'}

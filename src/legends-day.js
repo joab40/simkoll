@@ -9,6 +9,26 @@ export function dayStories(day){
   if(!day)return []
   const stories=[]
   const seen=new Set()
+  const {conversation}=day
+  if(conversation){
+    const {peer,yesterday,tip,shared,topic}=conversation
+    const story={conversation,text:'Jag hängde med '+peer+(yesterday?' igår!':' i Klubbrummet!')}
+    if(tip){
+      const {stroke,part}=tip
+      const [label,,steps]=cue(stroke,part)
+      seen.add(stroke+part)
+      story.detail='Jag fick ett tips om '+label.toLowerCase()+' i '+strokeName(stroke).toLowerCase()+'. '+steps.join(' → ')
+      story.label='Prova '+label.toLowerCase()+' gratis'
+      story.drill={screen:'special',options:{stroke,part,free:true}}
+    }else if(shared){
+      story.detail='Jag visade mitt knep för '+cue(shared.stroke,shared.part)[0].toLowerCase()+'.'
+    }else{
+      const {name,pose}=roomTopics[topic]
+      story.detail='Vi övade på '+name+' tillsammans!'
+      story.pose=pose
+    }
+    stories.push(story)
+  }
   for(const {stroke,part} of day.tips||[]){
     if(seen.has(stroke+part))continue
     seen.add(stroke+part)

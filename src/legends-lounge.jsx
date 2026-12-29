@@ -1,10 +1,10 @@
 import React,{useEffect,useRef,useState} from 'react'
-import { roomInterval,roomTopics } from '../shared/legends-room.js'
+import { offlineDays,roomInterval,roomTopics } from '../shared/legends-room.js'
 import { cue } from './legends-cues.js'
 import { Buddy } from './legends-hangout.jsx'
 import './legends-lounge.css'
 
-// Consent is for this visible visit, never an account default. Losing sight
+// Live consent is for this visible visit, never an account default. Losing sight
 // of the room pauses matching. An abandoned tab also expires on the server.
 function useVisit({root,gameId,offer,save}){
   const [joined,join]=useState(false)
@@ -88,10 +88,37 @@ function Playback({scene,pair,me,still}){
   </>
 }
 
-export default function ClubLounge({data,player,save}){
+function AwayPermission({offer,gameId,save,onPermission}){
+  const [busy,wait]=useState(false)
+  const [error,fail]=useState('')
+  const {revision,until}=offer.offline
+  const enabled=until>Date.now()
+  async function toggle(){
+    wait(true)
+    fail('')
+    try{
+      const {revision:next,until:end}=await save({action:'room-permission',config:offer.config,gameId,revision,enabled:!enabled})
+      onPermission({revision:next,until:end})
+    }catch(e){fail(e.message||'Kunde inte spara ditt val. Uppdatera Klubbrummet.')}
+    finally{wait(false)}
+  }
+  if(offer.pauseOnly&&!enabled)return null
+  return <div className="lc-room-actions lc-away">
+    <b>Häng när jag är borta</b>
+    <p>Min avatar får träffa en utvald klubbkompis som också tackat ja, även när vi är utloggade. AI skriver fyra repliker om spelet. Vi ser varandras spelnamn och kan läsa samtalet under Min dag.</p>
+    <small>Högst ett automatiskt samtal per dag. Privata minnen och chattar delas aldrig.</small>
+    {enabled&&<small role="status">{offer.pauseOnly?'Pausat · Tillståndet gäller':'På'} till {new Date(until).toLocaleString('sv-SE',{
+      timeZone:'Europe/Stockholm',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}, svensk tid. Om du stänger av tas de automatiska samtalen bort för er båda.</small>}
+    <button type="button" disabled={busy} onClick={toggle}>
+      {busy?'Sparar…':enabled?'Stäng av automatiska samtal':'Tillåt i '+offlineDays+' dygn'}</button>
+    {error&&<p role="alert">{error}</p>}
+  </div>
+}
+
+export default function ClubLounge({data,player,save,onPermission}){
   const root=useRef(null)
   const {me,people,roomAI:offer}=data
-  const {joined,room,error,toggle}=useVisit({root,save,offer,gameId:player.gameId})
+  const {joined,room,error,toggle}=useVisit({root,save,offer:offer?.pauseOnly?null:offer,gameId:player.gameId})
   const [peer,choose]=useState(null)
   const still=window.matchMedia('(prefers-reduced-motion: reduce)').matches
   const mine=people.find(p=>p.id===me)
@@ -102,7 +129,9 @@ export default function ClubLounge({data,player,save}){
   const playing=pair?.every(Boolean)
   const status=room?.pending?'Avatarerna funderar…':room?.failed?'Vi fick inga repliker att visa.':
     room?.limit?'Dagens samtal är klara.':playing?'Samtalet är sparat för idag.':'Väntar på en ny kompis i rummet…'
-  if(!mine||!other)return null
+  if(!mine)return null
+  const away=offer?.offline&&<AwayPermission offer={offer} gameId={player.gameId} save={save} onPermission={onPermission}/>
+  if(!other)return <section ref={root} className="lc-room-info">{away}</section>
   return <section ref={root} className="lc-lounge" aria-label="Häng i Klubbrummet">
     <div className="lc-room-stage">
       <div className="lc-room-badge"><i/>{playing?'AI · Avatarsnack':'Klubbfoto'}</div>
@@ -122,17 +151,18 @@ export default function ClubLounge({data,player,save}){
         </label>}
         <p>Klubbfotot visar era avatarer även när ni är offline.</p>
       </>}
-      {offer&&<div className="lc-room-actions">
+      {offer&&!offer.pauseOnly&&<div className="lc-room-actions">
         {joined?<><b role="status">{status}</b>
           <p>AI skriver för avatarerna. Ingen simmare har skrivit replikerna. Att spela upp igen är gratis.</p>
           <small>{room?.count||0} av {offer.perPlayer} samtal idag{!room?.limit&&' · Nya kompisar matchas automatiskt.'}</small></>:
-          <><b>Ska jag snacka med kompisarna?</b>
-            <p>Spelet väljer en kompis som också tackat ja. AI skriver repliker om våra bästa spelmoment. Privata minnen och chattar stannar utanför.</p>
-            <small>Gäller detta besök · Högst {offer.perPlayer} olika kompisar idag.</small></>}
+          <><b>Ska jag snacka med en kompis nu?</b>
+            <p>Spelet väljer en kompis som också tackat ja och har rummet öppet. AI skriver repliker om våra bästa spelmoment. Privata minnen och chattar stannar utanför.</p>
+            <small>Gäller detta besök · Högst {offer.perPlayer===1?'ett samtal':offer.perPlayer+' samtal'} idag totalt.</small></>}
         <button type="button" className={joined?'':'sc-primary'} onClick={toggle}>
           {joined?'Avsluta avatarsnack':'Låt min avatar snacka'}</button>
       </div>}
       {error&&<p role="alert">{error}</p>}
+      {away}
     </div>
   </section>
 }

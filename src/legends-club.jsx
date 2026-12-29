@@ -585,8 +585,10 @@ function ClubWeek({homeLabel='Simhallen',coach,openTour,demoDay,showAgenda,progr
       <Machine key={data.me+'-'+data.week+'-'+data.machineKey} player={player} save={save}
         setBusy={value=>{lock.current=value;setBusy(value)}}
         person={data.people.find(p=>p.id===data.me)}/>}
-    {joined&&tab==='roster'&&!round&&!coach&&!practice&&data.people.length>1&&
-      <ClubLounge key={[data.me,data.roomAI?.config].join('/')} data={data} player={player} save={save}/>}
+    {joined&&tab==='roster'&&!round&&!coach&&!practice&&(data.people.length>1||data.roomAI?.offline)&&
+      <ClubLounge key={[data.me,data.roomAI?.config].join('/')} data={data} player={player} save={save}
+        onPermission={offline=>setData(prev=>prev?.me===data.me&&prev.roomAI?.config===data.roomAI.config
+          ?{...prev,roomAI:{...prev.roomAI,offline}}:prev)}/>}
     {joined&&tab==='roster'&&!round&&<div className="lc-bench lc-roster">
       <h3>{clubRoster?'Hela klubben':data.group} · {data.people.length} simmare</h3>
       {!coach&&!practice&&<p>Här ser du din grupp även när kompisarna är offline. {data.sharing?.friends?'Du ser också spelare från andra grupper som valt att synas.':data.sharing?.friends===false&&'Vill du se andra grupper? Gå till Lagkapp → Min synlighet i klubben och välj att visa din avatar.'}</p>}

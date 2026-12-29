@@ -5,13 +5,15 @@ import { newTeam } from '../shared/legends-club.js'
 import { initial,presets } from '../shared/legends-player.js'
 import { dayStories } from '../src/legends-day.js'
 import { hangoutRounds } from '../shared/legends-hangout.js'
+import { planningAddDays,planningMonday } from '../shared/weekly-planning.js'
 
 process.env.SUPABASE_URL='https://hangout.invalid'
 process.env.SUPABASE_SECRET_KEY='fake'
 process.env.COACH_SESSION_SECRET='test'
 process.env.SIMKOLL_SWIMMER_CODE='test-swimmer'
+const { stockholmDate }=await import('../server/profile-auth.js')
 const { createCoachToken }=await import('../server/coach-auth.js')
-const { bestTrick,roomMemories,visitRoom }=await import('../server/legends-room.js')
+const { bestTrick,roomDay,roomMemories,runOfflineRoom,visitRoom }=await import('../server/legends-room.js')
 const { swimLegends }=await import('../server/swim-legends.js')
 const { legendsPlayer }=await import('../server/legends-player.js')
 const owner=randomUUID(),key='swim_legends_hangout'
@@ -97,6 +99,12 @@ function fixture(t){
     if(table==='training_groups')return json([{id:'junior',name:'Junior'},{id:'ungdom_svart',name:'Ungdom Svart'}].filter(g=>!q.has('id')||q.get('id')==='eq.'+g.id))
     if(table==='swim_legends_players'){
       if(q.has('profile_id')){
+        if(!body&&q.get('select')?.includes('tour_ledger:')&&!q.has('training_state->>gameId')){
+          assert.equal(q.get('profile_id'),'eq.'+data.me.profile_id)
+          assert.match(q.get('select'),/club_key,club_group/)
+          return json([{...data.me,training_state:{gameId:data.me.gameId},training_revision:0,
+            training_since:planningMonday(stockholmDate()),revision:1}])
+        }
         const mine=rows.filter(p=>q.get('profile_id')==='eq.'+p.profile_id&&q.get('training_state->>gameId')==='eq.'+p.gameId)
         if(body)Object.assign(mine[0],body)
         return json(mine)
@@ -406,6 +414,10 @@ function lounge(t){
   const visits=new Map(f.rows.map(p=>[p,randomUUID()]))
   f.setup=(changes={})=>f.coach({action:'room-set',config:f.roomAI?.config??null,allowed,enabled:true,tokens:6000,perPlayer:3,...changes})
   f.status=()=>f.coach({action:'room-options'})
+  f.grant=(p,enabled=true,revision=f.roomAI.grants?.[p.club_key]?.revision??null)=>f.play(p,{
+    action:'room-permission',config:f.roomAI.config,enabled,revision})
+  f.run=(role='superadmin')=>f.coach({action:'room-run',config:f.roomAI.config},role)
+  f.recap=p=>roomDay(f.roomAI,p.club_key,f.module||{scope:'all'},null,f.invited)
   f.body=(p,move='stay')=>({action:'room-visit',move,config:f.roomAI?.config||randomUUID(),visit:visits.get(p)})
   f.enter=(p,move='enter')=>f.play(p,f.body(p,move))
   f.tick=p=>f.enter(p,'stay')
@@ -578,4 +590,222 @@ test('An in-flight response cannot resurrect an AI conversation after the coach 
   assert.equal(f.roomAI.enabled,false)
   assert.doesNotMatch(JSON.stringify(f.roomAI),/badmössa/)
   assert.equal((await f.status()).today.used,400)
+})
+test('Offline conversations require a separate room setting and two independent, current permissions',async t=>{
+  const f=lounge(t),{a,b,c}=f
+  const allowed=[a.club_key,b.club_key]
+  const none={attempts:0,ready:0}
+  assert.deepEqual(await runOfflineRoom(),none)
+  await f.setup({allowed})
+  await assert.rejects(f.grant(a),{status:409})
+  await assert.rejects(f.run(),{status:409})
+  await assert.rejects(f.setup({offline:'yes'}),{status:400})
+  const {config}=await f.setup({allowed,offline:true})
+  await assert.rejects(f.run('head_coach'),{status:403})
+  await assert.rejects(f.play(a,{action:'room-run',config}),{status:403})
+  await assert.rejects(f.coach({action:'room-run'}),{status:409})
+  await assert.rejects(f.grant(c),{status:403})
+  await assert.rejects(f.play(a,{action:'room-permission',config,enabled:true,revision:null},b.profile_id),{status:403})
+  await f.enter(b)
+  const {until,revision}=await f.grant(a)
+  assert.ok(Math.abs(until-Date.now()-7*86400000)<5000)
+  assert.deepEqual((await f.play(a,{action:'club-open',offset:0})).roomAI.offline,{until,revision})
+  assert.deepEqual((await f.play(b,{action:'club-open',offset:0})).roomAI.offline,{until:0,revision:null})
+  assert.equal((await f.status()).opted,1)
+  assert.deepEqual(await f.run(),none)
+  await f.grant(a,false)
+  await assert.rejects(f.grant(a,true,revision),{status:409})
+  await f.grant(b)
+  assert.deepEqual(await runOfflineRoom(),none)
+  await f.grant(a)
+  f.roomAI.grants[a.club_key].until=Date.now()-1
+  assert.deepEqual(await runOfflineRoom(),none)
+  await f.grant(a)
+  assert.equal((await f.status()).opted,2)
+  await f.setup({allowed,offline:true,tokens:3000})
+  assert.equal((await f.status()).opted,0)
+  await assert.rejects(f.coach({action:'room-run',config}),{status:409})
+  assert.deepEqual(await runOfflineRoom(),none)
+  assert.equal(f.calls.length,0)
+})
+
+test('Two absent avatars in different groups share one exchange, one bill and two private recaps',async t=>{
+  const f=lounge(t),{a,d,c}=f
+  a.special={freestyle:{turn:20}}
+  await f.setup({offline:true,allowed:[a.club_key,d.club_key]})
+  await f.grant(a)
+  await f.grant(d)
+  await share(f,a)
+  assert.equal((await f.run()).attempts,0)
+  await share(f,d)
+  assert.deepEqual(f.roomAI.present,{})
+  const results=await Promise.all([f.run(),runOfflineRoom(),runOfflineRoom()])
+  assert.equal(results.reduce((sum,r)=>sum+r.ready,0),1)
+  assert.equal(f.calls.length,1)
+  assert.equal(f.costs.length,1)
+  assert.equal(f.costs[0].feature,'legends_club_offline')
+  assert.equal(f.costs[0].total_tokens,400)
+  const [event]=f.roomAI.events
+  assert.equal(f.costs[0].actor_profile_id,event.pair[0]===a.club_key?a.profile_id:d.profile_id)
+  assert.doesNotMatch(JSON.stringify(f.costs),/badmössa|Voltvändning/)
+  assert.doesNotMatch(JSON.stringify(f.calls),/Mira|Neo|gameId/)
+  const stats=(await f.status()).today
+  assert.equal(stats.automatic,1)
+  assert.equal(stats.used,400)
+  assert.equal(stats.ready,1)
+  assert.equal(stats.counts[a.club_key],1)
+  assert.equal(stats.counts[d.club_key],1)
+  const mine=await f.recap(a),theirs=await f.recap(d)
+  f.me=d
+  const {card}=await swimLegends({method:'GET',query:{player:d.profile_id,card:'1'},
+    headers:{cookie:'simkoll_session=direct','x-simkoll-code':'test-swimmer'}},'swimmer')
+  assert.deepEqual(card.myDay.conversation,theirs.conversation)
+  assert.equal(f.calls.length,1)
+  assert.equal(mine.talks,1)
+  assert.equal(mine.conversation.yesterday,false)
+  assert.equal(mine.conversation.peer,d.nickname)
+  assert.equal(theirs.conversation.peer,a.nickname)
+  assert.equal(mine.conversation.first,!theirs.conversation.first)
+  assert.deepEqual(mine.conversation.lines,Object.values(f.reply))
+  assert.deepEqual(theirs.conversation.lines,mine.conversation.lines)
+  assert.deepEqual(await f.recap(c),{})
+  assert.doesNotMatch(JSON.stringify(mine),/club_key|gameId|profile_id|[a-f0-9]{8}-/)
+  assert.match(dayStories(mine)[0].detail,/visade.*voltvändning/)
+  const stories=dayStories({...theirs,tips:[theirs.conversation.tip]})
+  assert.equal(stories.length,1)
+  assert.match(stories[0].text,/Mira/)
+  assert.deepEqual(stories[0].drill,{screen:'special',options:{stroke:'freestyle',part:'turn',free:true}})
+  event.at-=150000
+  await f.enter(a)
+  await f.enter(d)
+  await f.tick(a)
+  assert.equal((await f.run()).attempts,0)
+  assert.equal(f.calls.length,1)
+  d.club_friends=false
+  assert.deepEqual(await f.recap(a),{})
+  assert.deepEqual(await f.recap(d),{})
+})
+
+test('A morning visitor sees yesterday’s latest automatic story without a new charge or a new conversation',async t=>{
+  const f=lounge(t),{a,b}=f
+  await f.setup({offline:true})
+  await f.grant(a)
+  await f.grant(b)
+  assert.equal((await f.run()).ready,1)
+  const day=f.roomAI.day
+  f.roomAI.day=planningAddDays(day,-1)
+  const story=await f.recap(b)
+  assert.equal(story.talks,0)
+  assert.equal(story.conversation.yesterday,true)
+  assert.match(dayStories(story)[0].text,/igår/)
+  assert.ok(dayStories(story)[0].pose)
+  assert.equal((await f.status()).today.used,0)
+  await f.enter(b)
+  assert.deepEqual(await f.recap(b),story)
+  assert.equal(f.calls.length,1)
+  f.roomAI.day=planningAddDays(day,-1)
+  assert.deepEqual(await f.recap(b),{})
+  assert.equal((await runOfflineRoom()).ready,1)
+  assert.equal((await f.recap(b)).conversation.yesterday,false)
+  const revoked=await f.grant(a,false)
+  assert.equal(revoked.until,0)
+  assert.deepEqual(await f.recap(b),{})
+  assert.doesNotMatch(JSON.stringify(f.roomAI),/badmössa/)
+  assert.equal((await f.status()).today.used,400)
+})
+
+test('A withdrawn grant beats an in-flight reply. Failed attempts retain their cost and cannot be retried today',async t=>{
+  const f=lounge(t),{a,b}=f
+  await f.setup({offline:true})
+  await f.grant(a)
+  await f.grant(b)
+  f.beforeReply=()=>f.grant(b,false)
+  assert.deepEqual(await f.run(),{attempts:1,ready:0})
+  await f.grant(b)
+  assert.equal((await f.status()).today.ready,0)
+  assert.equal((await f.status()).today.used,400)
+  assert.doesNotMatch(JSON.stringify(f.roomAI),/badmössa/)
+  assert.deepEqual(await f.recap(a),{})
+  f.roomAI.events[0].at-=150000
+  assert.equal((await runOfflineRoom()).attempts,0)
+  assert.equal(f.calls.length,1)
+})
+
+test('Scheduled pairs recheck beta access, module, assistant and global AI before spending tokens',async t=>{
+  const f=lounge(t),{a,b}=f
+  await f.setup({offline:true})
+  await f.grant(a)
+  await f.grant(b)
+  const invited=f.invited
+  f.invited=[a.profile_id]
+  assert.equal((await runOfflineRoom()).attempts,0)
+  f.invited=invited
+  f.module={scope:'groups',groupIds:['ungdom_svart']}
+  assert.equal((await runOfflineRoom()).attempts,0)
+  f.module={scope:'all'}
+  a.profiles.assistant_enabled=false
+  assert.equal((await runOfflineRoom()).attempts,0)
+  assert.equal((await f.play(a,{action:'club-open',offset:0})).roomAI.pauseOnly,true)
+  await f.grant(a,false)
+  await assert.rejects(f.grant(a),{status:403})
+  a.profiles.assistant_enabled=true
+  await f.grant(a)
+  for(const webapp of [{aiEnabled:false},{aiMonthlyTokenLimit:100}]){
+    f.webapp=webapp
+    await assert.rejects(runOfflineRoom(),{status:403})
+  }
+  assert.equal(f.calls.length,0)
+  f.webapp={}
+  f.blocked=true
+  assert.deepEqual(await runOfflineRoom(),{attempts:1,ready:0})
+  assert.deepEqual(await f.recap(a),{})
+  assert.equal(f.costs[0].status,'error')
+})
+
+test('The scheduler pairs each avatar at most once and respects the same daily budget as live and manual use',async t=>{
+  const f=lounge(t),{a,b,c,d}=f
+  const all=[a,b,c,d]
+  for(const p of all)await share(f,p)
+  await f.setup({offline:true})
+  for(const p of all)await f.grant(p)
+  assert.deepEqual(await f.run(),{attempts:1,ready:1})
+  assert.deepEqual(await runOfflineRoom(),{attempts:1,ready:1})
+  for(const event of f.roomAI.events)event.at-=150000
+  assert.deepEqual(await runOfflineRoom(),{attempts:0,ready:0})
+  assert.equal(new Set(f.roomAI.events.flatMap(e=>e.pair)).size,4)
+  f.roomAI.day='2000-01-01'
+  await f.setup({tokens:2000,offline:true})
+  for(const p of all)await f.grant(p)
+  await f.enter(a)
+  await f.enter(b)
+  await f.tick(b)
+  assert.deepEqual(await runOfflineRoom(),{attempts:0,ready:0})
+  f.roomAI.day='2000-01-01'
+  assert.deepEqual(await runOfflineRoom(),{attempts:1,ready:1})
+  assert.equal((await f.status()).today.used,400)
+})
+
+test('Only the configured GET scheduler can run without a coach or swimmer session and it receives no dialogue',async t=>{
+  const f=lounge(t)
+  const {default:handler}=await import('../api/points.js')
+  const original=process.env.CRON_SECRET
+  t.after(()=>{if(original===undefined)delete process.env.CRON_SECRET;else process.env.CRON_SECRET=original})
+  const cron=async (authorization,method='GET')=>{
+    const res={setHeader(){},status(s){this.code=s;return this},json(obj){this.data=obj}}
+    await handler({method,query:{cron:'legends-room'},headers:{authorization}},res)
+    return res
+  }
+  await f.setup({offline:true})
+  await f.grant(f.a)
+  await f.grant(f.b)
+  delete process.env.CRON_SECRET
+  assert.equal((await cron('Bearer undefined')).code,401)
+  process.env.CRON_SECRET='fake-cron'
+  assert.equal((await cron('Bearer nope')).code,401)
+  assert.equal((await cron('Bearer fake-cron','POST')).code,405)
+  assert.equal(f.calls.length,0)
+  const summary=await cron('Bearer fake-cron')
+  assert.equal(summary.code,200)
+  assert.deepEqual(summary.data,{attempts:1,ready:1})
+  assert.equal(f.calls.length,1)
 })

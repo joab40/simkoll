@@ -19,6 +19,9 @@
 .lc-room-info .lc-room-actions {border-top:1px solid #3c617d;padding-top:12px}
 .lc-room-info b,.lc-playback b {font-size:14px;color:#99faed}
 .lc-room-info small {color:#d1edff;font-size:13px;line-height:1.4}
+.lc-room-info .lc-away b {color:#ffdc77}
+.lc-room-info .lc-away small[role=status] {color:#92ffe0}
+.lc-room-info .lc-away button {border-color:#e3ba65;color:#ffeab3}
 .lc-club .lc-room-info label {font-size:14px;gap:6px}
 .lc-club .lc-room-info select {width:100%}
 .lc-club .lc-lounge p,.lc-club .lc-lounge h3 {margin:0}
