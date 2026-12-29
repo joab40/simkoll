@@ -23,7 +23,7 @@ export default function Partners({player,save,mates,choose,event,expanded=false,
           (await import('./legends-club-demo.js')).practiceClub(player)
         if(!current)return
         const options=data.me?data.people.filter(p=>p.id!==data.me&&(save||p.nickname!==player.nickname)):[]
-        set({options,joined:!!data.me})
+        set({options,joined:!!data.me,beta:data.betaAcross,across:data.sharing?.friends,group:data.group})
         if(mates.some(p=>p&&!options.some(o=>o.id===p.id)))choose(mates.map(p=>options.find(o=>o.id===p?.id)))
       }catch{if(current)fail(true)}
     }
@@ -55,9 +55,19 @@ export default function Partners({player,save,mates,choose,event,expanded=false,
           </div>
           <small>Bara ditt övningslag ändras. Kompisarnas energi och tränarens lag påverkas inte.</small>
         </>:<>
-          <small>{list.joined?'Du är först i gruppen. Tills fler går med kan du simma med övningssimmare.':'Gå med i Klubbrummet för att välja lagkompisar. Du kan alltid använda övningssimmare.'}</small>
+          <small>{list.joined?'Inga lagkompisar är synliga just nu. Du kan simma med övningssimmare.':'Gå med i Klubbrummet för att välja lagkompisar. Du kan alltid använda övningssimmare.'}</small>
           {!list.joined&&club&&<button type="button" onClick={club}>Till Klubbrummet →</button>}
         </>}
+      {save&&list?.joined&&typeof list.across==='boolean'&&<div className="tw-visibility">
+        <small>
+          <strong>{list.across?'Hela klubben':list.beta?'Din grupp och betagruppen':'Bara din grupp'+(list.group?' · '+list.group:'')}</strong>
+          {list.beta?'Tränaren har öppnat övningslag för betagruppen. Du kan välja de andra i testet direkt.':
+            list.across?'Du ser också kompisar i andra grupper som har valt att synas.':
+            'För att välja en kompis från en annan grupp behöver ni båda slå på ”Visa min avatar för andra träningsgrupper”.'}
+        </small>
+        {club&&<button type="button" onClick={club}>Min synlighet i klubben →</button>}
+        <button type="button" onClick={()=>retry(n=>n+1)}>Uppdatera listan</button>
+      </div>}
       {!!count&&<button type="button" onClick={()=>choose([null,null,null])}>Återställ övningslaget</button>}
     </>}
   </section>

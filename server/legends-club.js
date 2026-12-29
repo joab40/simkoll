@@ -3,6 +3,7 @@ import { isDeepStrictEqual } from 'node:util'
 import { calendarHeats } from './legends-calendar.js'
 import { randomInt, randomUUID } from 'node:crypto'
 import { supabaseRequest } from './supabase.js'
+import { inBetaGroup } from './legends-room-policy.js'
 import { analyticsRows } from './analytics-rows.js'
 import { stockholmDate } from './profile-auth.js'
 import { planningMonday, planningAddDays } from '../shared/weekly-planning.js'
@@ -122,6 +123,25 @@ async function eligibleMembers(invited,filter,extra){
 export async function memberRows(group,invited,extra='',filter=''){
   const rows=await eligibleMembers(invited,'club_group=eq.'+group+filter,extra)
   return rows.filter(p=>trainingGroupId(p.profiles?.training_group)===group)
+}
+
+// Add the selected testers only to social views, after resolving any official
+// team or PB permissions. Never promote club_friends, duels or live presence.
+export async function betaVisitors(state,me,group,invited,social,known){
+  if(!invited?.length||!social||!inBetaGroup(state,me))return []
+  const ids=state.allowed.filter(id=>!known.some(p=>(p.id??p.club_key)===id))
+  if(!ids.length)return []
+  const others=new Map((await social.groups()).filter(g=>g.id!==group).map(g=>[g.id,g.name]))
+  if(!others.size)return []
+  const rows=await eligibleMembers(invited,'club_key=in.('+ids.join(',')+')','club_group,')
+  return rows.filter(p=>ids.includes(p.club_key)&&others.has(p.club_group)&&trainingGroupId(p.profiles?.training_group)===p.club_group)
+    .map(p=>({...p,otherGroup:others.get(p.club_group)||p.club_group,club_friend_duels:false}))
+}
+
+export function clubAvatar(p){
+  const {outfits,...model}=wearOutfit(p.model,2)
+  const {level=1,growth}=p.club_stats||{}
+  return {id:p.club_key,nickname:p.nickname,model,level,growth,...(p.otherGroup&&{otherGroup:p.otherGroup})}
 }
 
 // Only an individual beta selection can currently span multiple groups.

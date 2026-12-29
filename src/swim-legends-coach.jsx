@@ -433,6 +433,7 @@ export default function SwimLegendsCoach({ code, groups, profiles = [], setting,
   const [graphicsVisited, setGraphicsVisited] = useState(false)
   const [saved, setSaved] = useState(null)
   const [beta, setBeta] = useState({})
+  const [roomConfig,setRoomConfig]=useState(null)
   const [draft, setDraft] = useState(example)
   const [all, setAll] = useState(true)
   const [busy, setBusy] = useState('Hämtar…')
@@ -527,8 +528,8 @@ export default function SwimLegendsCoach({ code, groups, profiles = [], setting,
     <div hidden={view!=='settings'}>
       {saved ? <BetaSettings visible={view === 'settings'} code={code} eligible={eligible} profiles={profiles} setting={setting} saved={beta} onSaved={setBeta} disabled={Boolean(busy)} /> :
         <p role="status">{busy || error} {!busy && <button type="button" className="text-button" onClick={() => load()}>Försök igen</button>}</p>}
-      {saved?.canManageHangout&&view==='settings'&&<RoomSettings key={'ai-'+JSON.stringify([accountId,beta])} code={code} send={sendLegends}/>}
-      {saved?.canManageHangout&&view==='settings'&&<HangoutSettings key={JSON.stringify([accountId,beta])} code={code} send={sendLegends}/>}
+      {saved?.canManageHangout&&view==='settings'&&<RoomSettings onSaved={setRoomConfig} key={'ai-'+JSON.stringify([accountId,beta])} code={code} send={sendLegends}/>}
+      {saved?.canManageHangout&&view==='settings'&&<HangoutSettings key={JSON.stringify([accountId,beta,roomConfig])} code={code} send={sendLegends}/>}
     </div>
     {graphicsVisited && <GraphicsStudio key={accountId} accountId={accountId} visible={view==='graphics'}
       destination={destination} onNavigate={next=>{if(studioGuard.current?.()!==false)setDestination(next)}}/>}

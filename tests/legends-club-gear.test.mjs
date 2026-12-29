@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { capPrints, shopCapPrints, initial, options, presets, saveOutfit, validPlayerModel, wearOutfit } from '../shared/legends-player.js'
-import { changeSwimmer, collarGoggles, customize, deckTop, designFor, kitChoice, kitFor, selectKit, swimwearOnly, wearProduct, wearTop } from '../shared/legends-outfit.js'
+import { changeSwimmer, collarGoggles, customize, deckTop, designFor, kitChoice, kitFor, selectKit, starterKits, swimwearOnly, wearProduct, wearSwimwear, removeTechSuit, wearTop } from '../shared/legends-outfit.js'
+import { goalGear, wearGoalGear } from '../shared/legends-goal-rewards.js'
 import { product } from '../shared/legends-shop.js'
 import { capColor, capOrder } from '../src/legends-graphics/caps.js'
 
@@ -78,7 +79,8 @@ test('Old club looks never bring back the preset jacket or shirt when changing c
     assert.equal(deckTop(selectKit(legacy,{color:1})),'tee')
     assert.equal(deckTop(wearProduct(legacy,product('cap-1'))),'tee')
     const race=wearProduct(legacy,product('suit-1'))
-    assert.equal(deckTop(race),'swim')
+    assert.equal(deckTop(race),'tee')
+    assert.equal(deckTop(swimwearOnly(race)),'swim')
     assert.equal(race.design.clubBottom,undefined)
     assert.equal(race.cap,14)
     assert.ok(validPlayerModel(race))
@@ -92,5 +94,27 @@ test('Server rejects unrecognised garments and extra fields in active and saved 
     const model={...initial,design:{...designFor(initial),...bad}}
     assert.equal(validPlayerModel(model),false)
     assert.equal(validPlayerModel({...initial,outfits:saveOutfit(model,0).outfits}),false)
+  }
+})
+test('Changing swimwear clears deck bottoms only, even when changing or removing a saved tech suit',()=>{
+  const polar=goalGear.find(item=>item.at===5)
+  for(const preset of presets)for(const top of ['hood','tee','zip','shirt','jacket','legend','swim']){
+    const base=wearTop(customize({...initial,...preset},{clubBottom:'loose',watch:2,cap:14}),top)
+    const saved=saveOutfit(base,1)
+    const tech=wearProduct(saved,product('tech-primo'))
+    const looks=[
+      ...starterKits(base.avatar).map(({design})=>wearSwimwear(saved,design)),
+      wearProduct(saved,product('suit-2')),wearGoalGear(saved,polar),
+      tech,wearOutfit(tech,1),removeTechSuit(tech),wearOutfit(removeTechSuit(tech),1),
+    ]
+    for(const look of looks){
+      assert.ok(validPlayerModel(look))
+      assert.equal(deckTop(look),top)
+      assert.equal(look.design.clubBottom,undefined)
+      assert.equal(look.cap,14)
+      assert.equal(kitFor(look).watch,2)
+      assert.equal(deckTop(swimwearOnly(look)),'swim')
+    }
+    assert.equal(saved.design.clubBottom,'loose')
   }
 })

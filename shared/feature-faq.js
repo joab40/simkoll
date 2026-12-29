@@ -112,6 +112,7 @@ export const FEATURE_FAQ = [
     'I Träningscenter hittar du Vändningsjakten. Välj simsätt och tryck i grönt för att börja volten eller sätta i händerna, skjuta ifrån och välja vinkeln ut från väggen. Se igen visar vändningen i slowmotion. Klassisk ger sex vändningar i följd.',
     'Under Min utveckling → Min vändning kan du pausa i slowmotion vid fotstöd, frånskjut och glid. Från start jämför din första sparade 3D-vändning per simsätt med dagens nivå. Teknik och Gainz från vändningar väger lika. När nivån ökar roterar avataren snabbare och skjuter ifrån med bättre precision. Jämförelsen visar simulerade tider för 5 m in och 10 m ut.',
     'I lagkappen på 4 × 25 m ska du trycka när markören är mitt i det gröna fältet. Tajma först starten och sedan de tre växlingarna. Försök komma under 60 sekunder. Du kan välja Lugnare tempo före loppet.',
+    'Saknar du en lagkompis i Ditt övningslag? Båda behöver vara med i Klubbrummet. Om tränaren har öppnat synlighet för er betagrupp kan ni välja varandra direkt. Om ni tillhör olika träningsgrupper och saknar gemensam betagrupp behöver ni båda välja Min synlighet i klubben → Visa min avatar för andra träningsgrupper → Spara synlighet. Uppdatera sedan listan i lagkappen. Ni behöver inte dela tider eller vara inloggade samtidigt.',
     'Ändra min simmare öppnar avataren igen. Byt utrustning i Simväskan och välj Spara ändringar. Din simmare och dina första uppdrag sparas på ditt Simkoll-konto. Rekorden för start och lagkapp sparas per gren och tempo i webbläsaren. De simulerade tiderna påverkar varken tävlingsresultat eller poäng i Simkoll.',
     'Vill du se ett lopp från klubbmästerskapet? Öppna KM i Klubbrummet och välj ett avgjort heat. Tryck på Se heatet i 3D. För lagkapper ser du först de fyra simmarna i startordning. Välj Hela loppet och tryck på ett porträtt för att följa en bana eller välj Översikt för hela startfältet. Under Växlingar kan du se ett byte i slowmotion. Tryck på Hand i väggen eller Fötterna lämnar pallen. Jämför med visar två lag sida vid sida från samma väggkontakt. I Lagets utveckling ser du hur lagets tider förändras och vilka mål tränaren har satt för ditt lag. Ni kan jämföra två KM-lopp i 3D med samma fyra avatarer i samma ordning, gren och bassänglängd. Veckans lagkapp har en egen historik med sträcktider. Alla tider gäller spelet.',
   ] },
@@ -152,6 +153,7 @@ export const FEATURE_FAQ = [
   ] },
   { id:'swim-legends-player-card', section:'games', question:'Vad kan tränaren ändra på mitt spelarkort i Swim Legends?', answer:[
     'När du går med i Klubbrummet kan tränaren se din avatar, nivå, XP, Gainz, spelmynt, energi och dina sex egenskaper. Du väljer själv hur avataren ser ut.',
+    'Under Klubbrummet → Alla simmare → Häng när jag är borta ser du om din avatar deltar i automatiska samtal. I ett tränarstyrt betatest kan du välja Pausa automatiska samtal. Du hittar samtalen på avatarkortet under Min dag.',
     'Tränaren kan ge spelmynt och energi eller justera egenskaperna. Du ser justeringarna under Min utveckling. Din egen träning fortsätter att räknas och tidigare lopp behåller sina tider.',
   ], coachAnswer:[
     'Öppna Swim Legends → Spelare & lag. Sök på namn, avatar eller lag. Du kan också välja Lagkappslag och öppna ett spelarkort direkt från en sträcka. Använd Lagbyggaren för att ändra uppställningen.',
@@ -167,7 +169,9 @@ export const FEATURE_FAQ = [
   { id:'swim-legends-training', section:'games', question:'Hur hänger Simkoll, energi, Gainz, XP och spelmynt (coins) ihop i Swim Legends?',
     answer:[legendsTrainingExample, ...legendsTrainingFaq.map(item => item.answer)] },
   { id:'swim-legends-shop', section:'games', question:'Hur köper och byter jag utrustning i Simbutiken?', answer:[
-    'Öppna Simbutiken i Swim Legends Test eller tryck på utrustningen i en övning. Välj område, utrustningstyp och modell. Du ser effekten och priset innan du trycker på Köp och använd.',
+    'Öppna Simbutiken i Swim Legends Test eller tryck på utrustningen i en övning. Välj område, utrustningstyp och modell. Du ser effekten och priset innan du köper.',
+    'Välj Byt kläder → Badkläder för att ta på dig en modell. Du behåller tröjan. Under Ombyte kan du välja Bara badkläder. I Simbutiken väljer du vilken bonus du vill ha i Vändningsjakten. Tävlingsdräkt Plus ger upp till 4 % extra Gainz och ersätter till exempel klockans bonus. Du behåller båda prylarna och din stil.',
+    'En techdräkt kan ge extra fart i 20 lopp. Under Badkläder kan du se hur många lopp du har kvar och ta av den för att spara på den. Det påverkar inte träningsbonusen.',
     'Simhallen, gymmet och landträningen har egna nivåer. Alla övningar i samma område bidrar med Gainz. Vid 100 Gainz går området upp en nivå. På varje modell ser du aktuellt pris och nivåkrav. Tränarna kan ändra dem. Du behåller utrustning du redan äger.',
     shopUpgradeExample,
     'Du kan hoppa över steg. Billigare modeller som du hoppat över går att hämta gratis när du når rätt nivå. Avdraget för ett hopprep gäller andra hopprep och kan aldrig användas för simglasögon.',
@@ -184,6 +188,7 @@ export const FEATURE_FAQ = [
     'Superadmin aktiverar Swim Legends under Inställningar och Moduler. Vanliga tränare behöver också menyvalet under Tränarkonton. Öppna Swim Legends, använd exempelbilden eller lägg till upp till tre bilder, skriv en kort presentation, välj grupper och publicera. Välj Dölj omröstning när du vill pausa. Tidigare röster ligger kvar vid ändringar.',
     'Under Lyft spelidén på startsidan väljer du Omröstningens grupper eller Enskild simmare. Sök efter simmaren, kontrollera namn och grupp och välj Skicka kort och notis. Du kan välja en simmare utanför omröstningens grupper om Swim Legends är aktiverat för profilen. Du kan också välja Skicka även pushnotis. En personlig inbjudan ändrar varken grupper eller betatillgång.',
     'Öppna Swim Legends → Inställningar → Vilka får testa? Välj Enskilda simmare, sök på namn eller grupp och kryssa i simmarna. Du kan också välja en hel testgrupp. Tryck på Spara betatest. Välj Avstängt och spara för att avsluta testet. Omröstningen påverkas inte.',
+    'Som superadmin kan du öppna Swim Legends → Inställningar → AI och tokens · Klubbrummet → Tränarstyrt betatest. Välj vilka avatarer som får se varandra över gruppgränserna eller prata automatiskt utan att simmarna först behöver tacka ja. Båda valen är av från början och gäller bara de valda deltagarna. Ange gränserna för samtal och tokens och spara.',
     'Under Swim Legends Test kan du prova hela starten med en egen testfigur. Tränartestet sparas i din webbläsare. Du kan börja om utan att påverka simmarnas konton.',
     'Under röstresultatet ser du Simmarnas förslag. Tryck på Uppdatera för att hämta nya idéer. Förslagen visas utan namn eller svarsalternativ.',
   ] },

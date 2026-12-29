@@ -21,7 +21,7 @@ import { product } from '../shared/legends-shop.js'
 import { wearable } from '../shared/legends-outfit.js'
 
 const table = 'swim_legends_players'
-const fields = 'nickname,model,revision,first_start,first_relay,club_group,club_live,goal_count:training_state->goalBonus->>count,game_id:training_state->>gameId,owned:training_state->owned,gainz:training_state->gainz,hunt_caps:training_state->huntCaps'
+const fields = 'nickname,model,revision,first_start,first_relay,club_group,club_live,goal_count:training_state->goalBonus->>count,game_id:training_state->>gameId,owned:training_state->owned,turn_bonus:training_state->extras->>turn,tech_stats:training_state->techStats,gainz:training_state->gainz,hunt_caps:training_state->huntCaps'
 const conflict = 'Din simmare har ändrats på en annan enhet. Hämta den sparade versionen.'
 
 function fail(message, status = 400) {
@@ -47,6 +47,8 @@ async function rows(query, method = 'GET', data) {
     ...(player.gainz && {gainz:player.gainz}),
     ...(player.club_group&&{joined:true,live:!!player.club_live}),
     ...(collection.length && {collection}),
+    ...(player.turn_bonus && {turnBonus:player.turn_bonus}),
+    ...(player.tech_stats && {techStats:player.tech_stats}),
     gameId:player.game_id ?? null,
     firstStart: player.first_start, firstRelay: player.first_relay } }
 }

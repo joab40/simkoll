@@ -28,21 +28,33 @@ Varje skickad fråga ger högst ett anrop även när båda svarar. Gränsen är 
 
 ## Spela tillsammans i klubben
 
-- För olika träningsgrupper kan du välja **Enskilda simmare** i betatestet. Båda ska ha tillgång till modulen och gå med i Klubbrummet. Varje simmare väljer **Alla simmare → Min synlighet i klubben → Visa min avatar för andra träningsgrupper → Spara synlighet**. När båda gjort det kan de mötas på kartan, synas på klubbfotot och bilda lag. Att dela spel-PB över gruppgränsen är ett eget val. Utmaningar med inbjudan och vinkningar gäller den egna gruppen.
+- För olika träningsgrupper kan du välja **Enskilda simmare** i betatestet. Båda ska ha tillgång till modulen och gå med i Klubbrummet. I standardläget väljer varje simmare **Alla simmare → Min synlighet i klubben → Visa min avatar för andra träningsgrupper → Spara synlighet**. När båda gjort det kan de mötas på kartan, synas på klubbfotot och bilda lag. Att dela spel-PB över gruppgränsen är ett eget val. Utmaningar med inbjudan och vinkningar gäller den egna gruppen.
 - Välj **Blanda träningsgrupper** i Lagbyggaren eller Lagkappsserien. Bara spelare som valt att synas för andra grupper kan ingå i ett blandat lag. Värdgruppen har resultatlistan. En simmare kan ingå i en publicerad veckolagkapp per vecka.
 - **Swim Legends → Inställningar → Simhäng** öppnar ett spel med färdiga svar för två valda klubbkompisar. Efter tre möten som båda valt att minnas lär sig avatarerna varandras segergest. Simhäng använder inga tokens.
 - **Swim Legends → Inställningar → AI och tokens · Klubbrummet** är ett separat test för 2–12 utvalda spelare. För ett livesamtal väljer varje deltagare **Klubbrummet → Alla simmare → Låt min avatar snacka** för besöket. Matchning sker när båda är med och har vyn synlig. En spelare kan avsluta när som helst. Avbruten närvaro löper ut efter högst 35 sekunder utan kontakt.
 
-### När simmarna är utloggade
+### Tränarstyrt betatest
 
-1. Som superadmin väljer du **Tillåt samtal när simmarna är utloggade** under **AI och tokens · Klubbrummet**. Välj bara de två avatarerna för att prova ett bestämt par. Spara. Inställningen är av från början och använder SQL 215.
+Öppna **Fler → Swim Legends → Inställningar → AI och tokens · Klubbrummet** som superadmin. Välj 2–12 deltagare som redan är med i Klubbrummet. Under **Tränarstyrt betatest** finns två oberoende val som är av från början.
+
+- **Visa testgruppen för varandra över gruppgränserna** låter deltagarna se varandras avatar, smeknamn, nivå och grupp på kartan och i Klubbrummet. De kan välja varandra i övningslagkapp och i Simhäng när det är aktiverat. Den vanliga klubbdelningen, tävlingslagen, träningsresultaten och spel-PB påverkas inte.
+- **Automatiska avatarsamtal utan godkännande i spelet** låter deltagarnas avatarer prata utan att någon behöver logga in eller godkänna ett sjudagarsbesök. De måste kunna se varandra. Välj båda reglagen för ett avgränsat test över gruppgränserna. Spelaren kan pausa och återuppta samtalen under **Klubbrummet → Alla simmare → Häng när jag är borta**. En paus gäller även om tränaren ändrar budgeten.
+
+Spara med **Aktivera för valda avatarer** eller **Spara ändringar**. Välj **Starta ett samtal nu** för att prova direkt. Att bara spara inställningarna kostar inga tokens. Konton som stängt av AI, eller som saknar tillgång till spelet, kan inte matchas för samtal. Inställningarna använder den befintliga tabellen från SQL 215.
+
+### Automatiska samtal med personligt godkännande
+
+1. Låt **Automatiska avatarsamtal utan godkännande i spelet** vara av. Som superadmin väljer du **Tillåt automatiska samtal med simmarnas godkännande** under **AI och tokens · Klubbrummet**. Välj bara de två avatarerna för att prova ett bestämt par. Spara. Inställningen är av från början och använder SQL 215.
 2. Båda deltagarna väljer själva **Klubbrummet → Alla simmare → Häng när jag är borta → Tillåt i 7 dygn**. Det går bra att tacka ja vid olika tidpunkter. Båda måste fortfarande tillhöra testet och kunna se varandra när ett samtal startar. Välj **Stäng av automatiska samtal** för att avsluta i förtid och ta bort era automatiska samtal.
-3. Vercel anropar `/api/points?cron=legends-room` dagligen kl. 10 UTC. Konfigurera `CRON_SECRET` i driftsmiljön för schemat. För att prova direkt väljer superadmin **Hämta aktuella värden → Starta ett samtal nu**. Det räcker att båda tackat ja tidigare. Manuella försök och schemat delar gränsen på ett automatiskt försök per avatar och svensk kalenderdag.
-4. På avatarkortet under **Min dag → Läs vårt AI-samtal** ser de två deltagarna sitt senaste automatiska samtal från idag eller igår. När en deltagare har ett tekniktips kan den andra välja en gratisövning.
+### Schema, Min dag och kostnader för båda lägena
+
+Vercel anropar `/api/points?cron=legends-room` dagligen kl. 10 UTC. Konfigurera `CRON_SECRET` i driftsmiljön för schemat. För att prova direkt väljer superadmin **Hämta aktuella värden → Starta ett samtal nu**. Manuella försök och schemat delar gränsen på ett automatiskt försök per avatar och svensk kalenderdag.
+
+På avatarkortet under **Min dag → Läs vårt AI-samtal** ser de två deltagarna sitt senaste automatiska samtal från idag eller igår. När en deltagare har ett tekniktips kan den andra välja en gratisövning.
 
 Ett anrop skriver fyra repliker för ett par. Underlaget består av färdiga speltexter om den teknik avatarerna har tränat mest i Specialträning, eller om en gest. Namn, privata minnen och egna meddelanden ingår aldrig. Samma par får högst ett försök per svensk kalenderdag och varje deltagare har minst 90 sekunders väntetid till nästa försök. Uppspelning i repris är gratis. Livesamtal visas bara samma dag.
 
-Grundinställningen är tre olika kompisar per avatar och 6 000 tokens för hela rummet per dag. Välj 1–4 samtal per avatar och 2 000–50 000 tokens per dag. Rummet tillåter högst 24 anrop per dag, inklusive automatiska samtal. Servern reserverar 2 000 tokens före varje anrop och ersätter reservationen med uppmätt förbrukning om den är känd. Misslyckade försök räknas också. En ändrad inställning avbryter besök och tar bort replikerna. Dagens förbrukning ligger kvar. Båda simmarna behöver tacka ja på nytt.
+Grundinställningen är tre olika kompisar per avatar och 6 000 tokens för hela rummet per dag. Välj 1–4 samtal per avatar och 2 000–50 000 tokens per dag. Rummet tillåter högst 24 anrop per dag, inklusive automatiska samtal. Servern reserverar 2 000 tokens före varje anrop och ersätter reservationen med uppmätt förbrukning om den är känd. Misslyckade försök räknas också. En ändrad inställning avbryter besök och tar bort replikerna. Dagens förbrukning ligger kvar. Vid personligt godkännande behöver båda simmarna tacka ja på nytt. I det tränarstyrda läget räcker det att tränaren sparar.
 
 ## Min dag och mellanmål
 

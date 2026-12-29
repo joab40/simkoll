@@ -1,6 +1,6 @@
 import React, { useId, useLayoutEffect, useRef } from 'react'
 import { drawTechProduct } from './legends-graphics/tech-fabric.js'
-import { editionFor } from '../shared/legends-outfit.js'
+import { editionFor, swimwearDesign } from '../shared/legends-outfit.js'
 import { GoggleIcon } from './legends-goggle-icon.jsx'
 import { Cap } from './legends-wardrobe.jsx'
 
@@ -66,8 +66,16 @@ function GearArt({item,jammers=true}){
         {item.icon==='watch'?<path d="M81 37V53L93 59" stroke={color} strokeWidth="5" fill="none"/>:
           <path d="M59 55H68L74 42 81 65 88 47 92 55H101" stroke={color} fill="none"/>}
       </g>
-      case 'suit':return <>
-        <path d="M52 10H67Q80 44 93 10H108L102 39Q118 70 115 94H88L80 67 72 94H45Q42 70 58 39Z" fill={night}/>
+      case 'suit':return jammers?<g>
+        <path d="M39 15Q80 22 121 15L130 86L88 91L80 47L72 91L30 86Z" fill={swimwearDesign(item).shorts}/>
+        <path d="M40 23Q80 30 120 23" stroke={color} fill="none" strokeWidth="3"/>
+        {mirror(()=><>
+          <path d="M39 32L59 48L42 68L51 56L34 79Z" fill={paint} strokeWidth="1.5"/>
+          <path d="M33 81L70 85M60 28L66 59L62 84" stroke={white} strokeWidth="1.8" opacity=".8" fill="none"/>
+        </>)}
+        <path d="M72 30L80 28L88 30L79 34Z" fill={white} strokeWidth="1"/>
+      </g>:<>
+        <path d="M52 10H67Q80 44 93 10H108L102 39Q118 70 115 94H88L80 67 72 94H45Q42 70 58 39Z" fill={swimwearDesign(item).shirt}/>
         {mirror(()=><path d="M52 10 57 40 48 83 63 55 74 47 61 35 60 10Z" fill={paint} strokeWidth="2"/>)}
         <path d="M72 40 79 34 88 37 77 42Z" fill={white} strokeWidth="1"/>
       </>

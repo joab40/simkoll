@@ -2,8 +2,8 @@ import { careerRules,stageNames } from '../shared/legends-levels.js'
 import React, { useState } from 'react'
 import { goalGear,wearGoalGear } from '../shared/legends-goal-rewards.js'
 import { goalCap,goalLens,huntCaps,capPrints, clubCap, clubTops, clubBottoms, options, outfitSlots, saveOutfit, wearOutfit } from '../shared/legends-player.js'
-import { starterKits, deckTop, wearTop, swimwearOnly, collarGoggles, kitFor, customize, wearable, wearProduct, removeTechSuit } from '../shared/legends-outfit.js'
-import { techSuit } from '../shared/legends-tech-suits.js'
+import { starterKits, deckTop, wearTop, swimwearOnly, collarGoggles, kitFor, customize, wearable, wearProduct, removeTechSuit, isSwimwear, swimwearDesign, wearSwimwear } from '../shared/legends-outfit.js'
+import { techSuit, suitCondition } from '../shared/legends-tech-suits.js'
 import { product } from '../shared/legends-shop.js'
 import { wearsJammers } from './legends-graphics/portrait.js'
 import { ClubGarment } from './legends-club-garment.jsx'
@@ -122,7 +122,7 @@ function ClubWear({model,apply,careerLevel,levels,player,expandClub}){
   const jammers=wearsJammers(model)
   const swim=top==='swim'&&!kit.clubBottom
   const tops={swim:'Utan tröja',shirt:'T-shirt',jacket:'Lagjacka',...clubTops,tee:'Klubbtröja'}
-  const bottoms={swim:jammers?'Badbyxor':'Baddräkt',...clubBottoms}
+  const bottoms={swim:jammers?'Visa badbyxor':'Visa baddräkt',...clubBottoms}
   const bottom=kit.clubBottom||'swim'
   const cap=<button type="button" className="kit-club-cap" aria-pressed={kit.cap===clubCap}
       onClick={()=>apply(customize(model,{cap:kit.cap===clubCap?0:clubCap}))}>
@@ -255,18 +255,14 @@ function SavedLooks({model,update}){
   </>
 }
 
-function Collection({model,update,collection,goalCount}){
-  const items=collection.map(product).filter(wearable)
-  const racing=techSuit(wearOutfit(model,1).design?.print)
+function Collection({model,update,collection,goalCount,openSwimwear}){
+  const items=collection.map(product).filter(item=>wearable(item)&&!isSwimwear(item))
   return <>
-    {racing && <div className="kit-slot">
-      <strong>Tävling · {racing.label}</strong>
-      <button type="button" onClick={()=>update(removeTechSuit(model))}>Ta av techdräkten</button>
-    </div>}
+    <button type="button" className="sc-quiet" onClick={openSwimwear}>Alla mina badkläder →</button>
     {goalCount>0&&<>
       <strong>Målbelöningar</strong>
       <div className="kit-collection">
-        {goalGear.filter(item=>item.at<=goalCount).map(item=><button type="button" key={item.at}
+        {goalGear.filter(item=>item.at<=goalCount&&item.at!==5).map(item=><button type="button" key={item.at}
           aria-pressed={item.on(model)} onClick={()=>update(wearGoalGear(model,item))}>
           {item.at===1?<Cap id={goalCap}/>:item.at===3?<GoggleIcon id={goalLens}/>:<Icon name="shirt"/>}
           {item.name}
@@ -274,7 +270,7 @@ function Collection({model,update,collection,goalCount}){
       </div>
     </>}
     <p>{items.length?'Tryck på en pryl för att använda stilen. Du väljer träningsbonus i Simbutiken.':
-      'Här hamnar dina köp som du kan ha på dig. Prova dem i Simbutiken.'}</p>
+      'Här hamnar dina övriga simprylar från Simbutiken.'}</p>
     <div className="kit-collection">
       {items.map(item=><button type="button" key={item.id} onClick={()=>update(wearProduct(model,item))}>
         <GearArt item={item} jammers={wearsJammers(model)}/>{item.name}
@@ -283,8 +279,8 @@ function Collection({model,update,collection,goalCount}){
   </>
 }
 
-export function DesignPanel({levels,careerLevel,model,update:apply,collection,goalCount,unlockedCaps,showCaps,onView,shopLink,tools,expandClub=false}) {
-  const [tab,setTab]=useState(showCaps?1:shopLink?'club':0)
+export function DesignPanel({levels,careerLevel,model,update:apply,collection,goalCount,unlockedCaps,showCaps,showSwimwear,techStats,turnBonus,onView,shopLink,tools,expandClub=false}) {
+  const [tab,setTab]=useState(showCaps?1:showSwimwear?0:shopLink?'club':0)
   const tabs=[shopLink?'Badkläder':'Färger','Simprylar','Tillbehör','Stilar',...(collection?['Mina köp']:[])]
   const Panel=groups[tab]?.[2]
   return <div className="kit-editor">
@@ -298,10 +294,11 @@ export function DesignPanel({levels,careerLevel,model,update:apply,collection,go
       {tab==='club' && <ClubWear {...{levels,careerLevel,model,apply,expandClub}} player={!!shopLink}/>}
       {tab===0 && !shopLink && (model.design?.clubTop||model.design?.clubBottom) &&
         <small>Färgerna gäller simdräkten under klubbkläderna.</small>}
-      {tab===0 && shopLink ? <StarterKits model={model} update={apply} swimOnly/> : Panel && <Panel model={model} kit={kitFor(model)} unlockedCaps={unlockedCaps} avatar={model.avatar} suit={model.suit} change={patch=>apply(customize(model,patch))}/>}
+      {tab===0 && shopLink ? <Swimwear {...{model,collection,goalCount,techStats,turnBonus,shopLink}} update={apply}/> : Panel && <Panel model={model} kit={kitFor(model)} unlockedCaps={unlockedCaps} avatar={model.avatar} suit={model.suit} change={patch=>apply(customize(model,patch))}/>}
       {tab===3 && <SavedLooks model={model} update={apply}/>}
       {tab===2 && tools?.(apply)}
-      {tab===4 && <><Collection goalCount={goalCount} model={model} update={apply} collection={collection}/>{shopLink}</>}
+      {tab===4 && <><Collection goalCount={goalCount} model={model} update={apply} collection={collection}
+        openSwimwear={()=>{setTab(0);onView?.('stage')}}/>{shopLink}</>}
     </div>
   </div>
 }
@@ -325,20 +322,72 @@ function SuitSample({jammers,design:{shirt,shorts,trim}}) {
   </svg>
 }
 
-export function StarterKits({model,update,swimOnly=false}) {
+const matchesKit=(current,design)=>Object.keys(design).every(key=>design[key]===current[key])
+
+export function StarterKits({model,update,studio=false}) {
   const kits=starterKits(model.avatar)
   const current=kitFor(model)
-  const dressed=deckTop(model)!=='swim'||model.design?.clubBottom
-  const selected=kits.find(({design})=>Object.keys(design).every(key=>design[key]===current[key]))
+  const selected=kits.find(({design})=>matchesKit(current,design))
   return <div className="kit-starters">
-    <p>{swimOnly && dressed?'Välj ett ställ för att byta om till badkläder.':selected?'Välj ett startställ. Alla tre ingår.':'Du har en egen stil. Välj ett startställ om du vill byta.'}</p>
+    {!studio&&<p>{selected?'Välj ett startställ. Alla tre ingår.':'Du har en egen stil. Välj ett startställ om du vill byta.'}</p>}
     <div role="group" aria-label="Startställ">
       {kits.map(kit=><button type="button" key={kit.name} aria-pressed={kit===selected}
-        onClick={()=>update(customize(swimOnly?swimwearOnly(model):model,kit.design))}>
+        onClick={()=>update(wearSwimwear(model,kit.design))}>
         <SuitSample jammers={wearsJammers(model)} design={kit.design}/>
         <strong>{kit.name}</strong>{kit===selected&&<i aria-hidden="true">✓</i>}
       </button>)}
     </div>
-    <small>Fler färdiga modeller finns i Simbutiken.</small>
+    {!studio&&<small>Fler färdiga modeller finns i Simbutiken.</small>}
   </div>
+}
+
+function Swimwear({model,update,collection=[],goalCount,techStats,turnBonus,shopLink}){
+  const current=kitFor(model)
+  const jammers=wearsJammers(model)
+  const items=collection.map(product).filter(isSwimwear)
+  const regular=items.filter(item=>item.icon==='suit')
+  const tech=items.filter(item=>item.icon==='tech')
+  const reward=goalGear.find(item=>item.at===5&&item.at<=goalCount)
+  const bonus=product(turnBonus)
+  const racing=techSuit(wearOutfit(model,1).design?.print)
+  function tile(item){
+    const active=matchesKit(current,swimwearDesign(item))
+    return <button type="button" key={item.id} aria-pressed={active} title={item.name}
+      onClick={()=>update(wearProduct(model,item))}>
+      <GearArt item={item} jammers={jammers}/>
+      <strong>{item.label}</strong>
+      {item.icon==='tech'&&<small>{suitCondition({techStats},item.id).left} lopp kvar</small>}
+    </button>
+  }
+  return <section className="kit-swimwear">
+    <div>
+      <h4>{jammers?'Mina badbyxor':'Mina baddräkter'}</h4>
+      <small>Din överdel sitter kvar. Byt den under Ombyte.{current.clubBottom&&' Dina '+clubBottoms[current.clubBottom].toLowerCase()+' tas av när du väljer badkläder.'}</small>
+    </div>
+    {model.suit<2&&!techSuit(current.pattern)&&<Choices label="Längd" items={options.suit.slice(0,2)} value={model.suit}
+      change={suit=>update({...model,suit})}/>}
+    <StarterKits model={model} update={update} studio/>
+    {(regular.length>0||reward)&&<div className="kit-clothes" role="group" aria-label="Fler modeller">
+      {regular.map(tile)}
+      {reward&&<button type="button" aria-pressed={reward.on(model)} onClick={()=>update(wearGoalGear(model,reward))}>
+        <SuitSample jammers={jammers} design={reward.patch}/><strong>{reward.name}</strong>
+      </button>}
+    </div>}
+    {(tech.length>0||racing)&&<>
+      <div>
+        <h4>Techdräkter</h4>
+        <small>Kan ge extra fart i 20 lopp.{model.outfits?.[1]?' En techdräkt byter också dräkten i din sparade tävlingsstil.':''}</small>
+      </div>
+      <div className="kit-clothes" role="group" aria-label="Techdräkter">{tech.map(tile)}</div>
+      {racing&&<div className="kit-slot">
+        <strong>I lopp · {racing.label}</strong>
+        <button type="button" onClick={()=>update(removeTechSuit(model))}>Ta av techdräkten</button>
+      </div>}
+    </>}
+    <div className="kit-bonus">
+      <strong>Vändningar · {bonus?.name||'Ingen bonus vald'}</strong>
+      <small>Du väljer bonusen i Simbutiken. Den ändras inte när du byter badkläder.</small>
+      {shopLink}
+    </div>
+  </section>
 }

@@ -76,6 +76,11 @@ export function swimwearOnly(model) {
   const next=wearTop(model,'swim')
   return next.design?.clubBottom?customize(next,{clubBottom:null}):next
 }
+// A swimsuit replaces the bottoms. Only an explicit change of deck clothing
+// (e.g. "Bara badkläder") should remove a hoodie, T-shirt or jacket.
+export function wearSwimwear(model,design){
+  return customize(model,{...design,clubBottom:null})
+}
 export function collarGoggles(model) {
   const top=deckTop(model)
   return top==='zip'||top==='jacket'
@@ -104,6 +109,12 @@ export function wearable(item) {
   return !!item && (item.icon==='tech'||Object.hasOwn(editions,item.icon))
 }
 export const editionFor=item=>editions[item.icon]?.[Number(item.id.split('-')[1])]
+export const isSwimwear=item=>item?.icon==='suit'||item?.icon==='tech'
+export function swimwearDesign(item){
+  const tech=item.icon==='tech'
+  const base=tech?item.base:raceColors[Number(item.id.split('-')[1])]
+  return {shirt:base,shorts:base,pattern:tech?item.id:editionFor(item),trim:item.color}
+}
 export function removeTechSuit(model){
   const plain=look=>techSuit(look.design?.print)?customize(look,starterKits(look.avatar)[0].design):look
   const current=plain(model)
@@ -116,9 +127,7 @@ export function wearProduct(model,item,capPrint) {
   const choice=editionFor(item)
   switch(item.icon) {
     case 'tech': {
-      const fit=look=>customize(swimwearOnly({...look,suit:0,raceSuit:item.profile}),{
-        shirt:item.base,shorts:item.base,pattern:item.id,trim:item.color,
-      })
+      const fit=look=>wearSwimwear({...look,suit:look.suit===1?0:look.suit,raceSuit:item.profile},swimwearDesign(item))
       const fitted=fit(model)
       // Keep the cap, goggles and accessories of an existing race outfit.
       if(model.outfits?.[1])fitted.outfits=saveOutfit(fit(wearOutfit(model,1)),1).outfits
@@ -127,7 +136,7 @@ export function wearProduct(model,item,capPrint) {
     case 'swim': return {...model,goggles:choice,position:tier===4?0:1}
     case 'cap': return {...model,cap:shopCapPrints.includes(capPrint)?capPrint:choice}
     case 'fins': return {...model,fins:1,finColor:choice}
-    case 'suit': return customize(swimwearOnly(model),{shirt:raceColors[tier],shorts:raceColors[tier],pattern:choice,trim:item.color})
+    case 'suit': return wearSwimwear(model,swimwearDesign(item))
     case 'watch': return customize(model,{watch:choice,strap:item.color})
     case 'band':
     case 'wraps': return customize(model,{band:choice,cuff:item.color})

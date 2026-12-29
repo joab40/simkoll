@@ -381,7 +381,7 @@ function ClubWeek({homeLabel='Simhallen',coach,openTour,demoDay,showAgenda,progr
     return <div className="lc-sharing">
       {Object.hasOwn(sharing,'friends')&&<div className="lc-across">
         <label><input type="checkbox" checked={sharing.friends} onChange={e=>setSharing({...sharing,friends:e.target.checked,friendDuels:e.target.checked&&sharing.friendDuels})}/>Visa min avatar för andra träningsgrupper</label>
-        <small>Ni som väljer detta ser varandras avatar, smeknamn, grupp och nivå. Ni kan bilda övningslag, delta i Simhäng och tävla i blandade lag. Era namn syns vid gemensamma tävlingsresultat.</small>
+        <small>Ni som väljer detta ser varandras avatar, smeknamn, grupp och nivå. Det öppnar för övningslag, tävlingslag och Simhäng över gruppgränserna. AI-samtal styrs separat. Era namn syns vid gemensamma tävlingsresultat.</small>
         {sharing.friends&&<>
           <label><input type="checkbox" checked={sharing.friendDuels} onChange={e=>setSharing({...sharing,friendDuels:e.target.checked})}/>Dela mina spel-PB med kompisar i andra grupper</label>
           <small>De kan simma mot din sparade tid och se start och mellantider. Dina riktiga simtider och din dagbok förblir privata.</small>
@@ -521,6 +521,7 @@ function ClubWeek({homeLabel='Simhallen',coach,openTour,demoDay,showAgenda,progr
   const wide=Boolean((draft||board)?.wide)
   const lineup=coach&&data?.people?weeklyRoster(data.people,wide):data?.people
   const clubRoster=data?.sharing?.friends||coach&&data?.people?.some(p=>p.otherGroup)
+  const betaRoster=data?.betaAcross&&!clubRoster&&tab==='roster'
   const wholeClub=clubRoster&&(!coach||tab==='roster'||tab==='heat')
   // Only follow the visibility shortcut for existing members. A new member
   // goes straight to the room, even when arriving via a duel invitation.
@@ -544,7 +545,7 @@ function ClubWeek({homeLabel='Simhallen',coach,openTour,demoDay,showAgenda,progr
     </div>
     {practice&&<div className="lc-note">Övningsläge · Exempelspelare och speltider. Inget sparas.</div>}
     <div className="lc-line lc-title">
-      <div><small>{data?(wholeClub?'Klubben':coach&&wide?'Klubblag · '+data.group:data.group)+(joined?' · '+(wholeClub?data.people.length:lineup.length)+' simmare':''):'Swim Legends'}</small>
+      <div><small>{data?(betaRoster?'Din grupp och betagruppen':wholeClub?'Klubben':coach&&wide?'Klubblag · '+data.group:data.group)+(joined?' · '+(wholeClub?data.people.length:lineup.length)+' simmare':''):'Swim Legends'}</small>
         <h2>{coach?'Lagbyggaren':'Klubbrummet'}</h2></div>
       {joined&&!practice&&!round&&relay&&<div className="lc-toggle" role="group" aria-label="Välj tävlingsvecka">
         {weekLabel.slice(0,coach?3:2).map((text,index)=><button type="button" key={text} aria-pressed={offset===index-1}
@@ -553,7 +554,7 @@ function ClubWeek({homeLabel='Simhallen',coach,openTour,demoDay,showAgenda,progr
     </div>
     {!round&&error&&<div className="lc-line"><p role="alert">{error}</p>
       <button type="button" disabled={busy} onClick={()=>allowChange()&&refresh()}>Hämta igen</button></div>}
-    {note&&relay&&<p className="lc-success" role="status">{note}</p>}
+    {note&&(relay||tab==='roster')&&<p className="lc-success" role="status">{note}</p>}
     {busy&&!round&&<p role="status">{data?'Uppdaterar…':'Hämtar klubbrummet…'}</p>}
     {data&&relay&&!joined&&<ClubInvite player={player} progress={progress} showGrowth={showGrowth} groupId={data.groupId}
       send={send} busy={busy} back={()=>allowChange()&&back()}/>}
@@ -585,17 +586,25 @@ function ClubWeek({homeLabel='Simhallen',coach,openTour,demoDay,showAgenda,progr
       <Machine key={data.me+'-'+data.week+'-'+data.machineKey} player={player} save={save}
         setBusy={value=>{lock.current=value;setBusy(value)}}
         person={data.people.find(p=>p.id===data.me)}/>}
+    {joined&&!round&&!coach&&!practice&&(relay||tab==='roster')&&<details className="lc-privacy" ref={sharingPanel}>
+      <summary>Min synlighet i klubben{data.sharing?.friends!==undefined&&<small> · {data.sharing.friends?'Även andra grupper':data.betaAcross?'Min grupp och betagruppen':'Bara min grupp'}</small>}</summary>
+      {data.betaAcross&&<p>Tränaren har öppnat betagruppen. Ni ser varandras avatar, smeknamn, nivå och grupp och kan simma övningslagkapp direkt. Valet nedan gäller även utanför betagruppen.</p>}
+      {visibility()}
+      <button type="button" className="sc-primary" disabled={busy} onClick={()=>send({action:'club-visibility',...sharing})}>Spara synlighet</button>
+      <details><summary>Mer om synlighet och att lämna Klubbrummet</summary>
+      <p>Tränare med tillgång till Swim Legends kan se XP, Gainz, mynt, energi och egenskaper på ditt spelarkort. De kan ge spelmynt och energi eller justera egenskaper. Bara du ändrar utseendet.</p>
+      <p>Gruppen ser din klubbstil, ditt smeknamn, din nivå och dina speltider. I KM och Lagkappsserien visas din tävlingsstil. Om du lämnar döljs avataren och namnet. Redan simmade tider finns kvar i resultaten.</p>
+      <p>Individuella lopp i KM och Sverigetouren kan ge spelrekord. Tränarna ser dina tävlings-PB. Testlopp ger inga spelrekord.</p>
+      <button type="button" disabled={busy} onClick={()=>window.confirm('Lämna Klubbrummet? Din avatar finns kvar i spelet.')&&send({action:'club-leave'})}>Lämna Klubbrummet</button>
+      </details>
+    </details>}
     {joined&&tab==='roster'&&!round&&!coach&&!practice&&(data.people.length>1||data.roomAI?.offline)&&
       <ClubLounge key={[data.me,data.roomAI?.config].join('/')} data={data} player={player} save={save}
         onPermission={offline=>setData(prev=>prev?.me===data.me&&prev.roomAI?.config===data.roomAI.config
           ?{...prev,roomAI:{...prev.roomAI,offline}}:prev)}/>}
     {joined&&tab==='roster'&&!round&&<div className="lc-bench lc-roster">
-      <h3>{clubRoster?'Hela klubben':data.group} · {data.people.length} simmare</h3>
-      {!coach&&!practice&&<p>Här ser du din grupp även när kompisarna är offline. {data.sharing?.friends?'Du ser också spelare från andra grupper som valt att synas.':data.sharing?.friends===false&&'Vill du se andra grupper? Gå till Lagkapp → Min synlighet i klubben och välj att visa din avatar.'}</p>}
-      {data.sharing?.friends!==undefined&&<button type="button" disabled={busy} onClick={()=>{
-        sharingShortcut.current=true
-        chooseTab('relay')
-      }}>Min synlighet i klubben →</button>}
+      <h3>{betaRoster?'Din grupp och betagruppen':clubRoster?'Hela klubben':data.group} · {data.people.length} simmare</h3>
+      {!coach&&!practice&&<p>Här ser du din grupp även när kompisarna är offline. {data.betaAcross?'Du ser också de andra som tränaren har valt för betatestet.':data.sharing?.friends?'Du ser också spelare från andra grupper som valt att synas.':data.sharing?.friends===false&&'För att se varandra över gruppgränserna behöver ni båda välja att synas under Min synlighet i klubben.'}</p>}
       <div>{data.people.map(person=><Slot key={person.id} person={person} homeGroup={clubRoster?data.group:null} detail={swimClub(person.model.swimClub).short+' · Nivå '+person.level}
         displayName={coach?profiles.find(p=>p.id===person.profileId)?.displayName:person.id===data.me?'Du':''}/>)}</div>
     </div>}
@@ -626,14 +635,6 @@ function ClubWeek({homeLabel='Simhallen',coach,openTour,demoDay,showAgenda,progr
         <Lineups key={data.week+'-'+wide+'-'+lineup.map(p=>p.id).join()+'-'+(board?.revision||0)+'-'+Boolean(draft)} data={{...data,people:lineup}} profiles={profiles}
           coach={coach} draft={draft} edit={next=>{setDraft(next);setDirty(true);setNote('')}} busy={busy} practice={practice} send={send}/>
       </fieldset>}
-      {!coach&&!practice&&<details ref={sharingPanel}><summary>Min synlighet i klubben</summary>
-        <p>Tränare med tillgång till Swim Legends kan se XP, Gainz, mynt, energi och egenskaper på ditt spelarkort. De kan ge spelmynt och energi eller justera egenskaper. Bara du ändrar utseendet.</p>
-        <p>Gruppen ser din klubbstil, ditt smeknamn, din nivå och dina speltider. I KM och Lagkappsserien visas din tävlingsstil. Om du lämnar döljs avataren och namnet. Redan simmade tider finns kvar i resultaten.</p>
-        <p>Individuella lopp i KM och Sverigetouren kan ge spelrekord. Tränarna ser dina tävlings-PB. Testlopp ger inga spelrekord.</p>
-        {visibility()}
-        <button type="button" disabled={busy} onClick={()=>send({action:'club-visibility',...sharing})}>Spara synlighet</button>
-        <button type="button" disabled={busy} onClick={()=>window.confirm('Lämna Klubbrummet? Din avatar finns kvar i spelet.')&&send({action:'club-leave'})}>Lämna Klubbrummet</button>
-      </details>}
     </>}
     {round&&spot&&<>
       <ClubLeg round={round} event={board.event} leg={spot.leg} busy={busy} error={error}

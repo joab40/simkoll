@@ -1,7 +1,7 @@
 import { trainingGroupId } from '../shared/club-modules.js'
-import { wearOutfit } from '../shared/legends-player.js'
+import { readPilot,roomKey } from './legends-pilots.js'
 import { hangoutMove, hangoutView } from './legends-hangout.js'
-import { friendRows,memberRows } from './legends-club.js'
+import { betaVisitors,clubAvatar,friendRows,memberRows } from './legends-club.js'
 import { supabaseRequest } from './supabase.js'
 
 function check(ok,message='Kompisen är inte kvar i gruppen.',status=409){
@@ -35,9 +35,11 @@ export async function legendsWorld(profileId,trainingGroup,body,filter,invited,h
     return {visible:body.visible}
   }
   async function participants(fields){
-    const [local,others]=await Promise.all([memberRows(group,invited,fields),
-      mine.club_friends===true?friendRows(group,invited,social):[]])
-    return [...local,...others]
+    const [local,others,room]=await Promise.all([memberRows(group,invited,fields),
+      mine.club_friends===true?friendRows(group,invited,social):[],
+      social&&invited?.length?readPilot(roomKey,true):null])
+    const members=[...local,...others]
+    return members.concat(await betaVisitors(room,me,group,invited,social,members))
   }
   if(action==='world-hangout'){
     check(hangout?.enabled===true,'Simhäng är avstängt.',403)
@@ -60,10 +62,8 @@ export async function legendsWorld(profileId,trainingGroup,body,filter,invited,h
   check(rows.some(p=>p.club_key===me),'Uppdatera kartan och försök igen.')
   const greetings=new Map(waves.map(w=>[w.sender,w.id]))
   const people=rows.filter(p=>p.club_key!==me).map(p=>{
-    const {outfits,...model}=wearOutfit(p.model,2)
-    const {level=1,growth}=p.club_stats||{}
-    return {id:p.club_key,nickname:p.nickname,model,level,growth,...(p.otherGroup?
-      {otherGroup:p.otherGroup,duels:p.club_friend_duels===true}:
+    return {...clubAvatar(p),...(p.otherGroup?
+      {duels:p.club_friend_duels===true}:
       {duels:!!p.club_duels,here:Date.parse(p.map_until)>now,wave:greetings.get(p.club_key)})}
   })
   const room=await hangoutView(hangout,group,me,rows)

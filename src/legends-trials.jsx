@@ -277,7 +277,7 @@ function Score({children,cabinet,special,goal,target,result,previous,person,temp
   </>
 }
 
-export default function Trials({homeLabel='Simhallen',box,duelTarget,club,special,initial,initialMeet,panel,demoDay,reportRace,onProgress,pool:initialPool,initialEvent,initialOpponent,initialInvitation,train,initialPractice,trainPractice,demoMemory,player,progress,save,demoKey,demoRecords,onRevoked,guard,back}){
+export default function Trials({homeLabel='Simhallen',box,duelTarget,club,special,initial,initialMeet,panel,demoDay,reportRace,onSuitWear,onProgress,pool:initialPool,initialEvent,initialOpponent,initialInvitation,train,initialPractice,trainPractice,demoMemory,player,progress,save,demoKey,demoRecords,onRevoked,guard,back}){
   const [tab,go]=useState(initialPractice?.gym?'gym':initialPractice?'practice':panel==='book'?'book':['duel','challenges'].includes(panel)?'challenges':initial)
   const [invitation,setInvitation]=useState(initialInvitation??null)
   const [focusDuel,focus]=useState(typeof duelTarget==='string'?duelTarget:null)
@@ -363,6 +363,7 @@ export default function Trials({homeLabel='Simhallen',box,duelTarget,club,specia
           ...(progress.show&&{growth:next.growth,build:next.build})}})
       }
       if(next.result){
+        if(save&&next.result.tech&&!next.center)onSuitWear?.(next.result.tech)
         if(round.active.challengeId)box.finish(round.active.challengeId,next.result.total)
         if(next.result.training||next.result.award||next.result.duel){
           setPaid(false)
@@ -434,7 +435,7 @@ export default function Trials({homeLabel='Simhallen',box,duelTarget,club,specia
   }
   if(relay)return <section className="pb-room" ref={root}>
     <button type="button" onClick={()=>setRelay(null)}>← Rekordboken</button>
-    <RelayChallenge {...relay} player={player} save={save} person={person} progress={progress.now}/>
+    <RelayChallenge {...relay} player={player} save={save} person={person} progress={progress.now} club={club}/>
   </section>
   return <section className="pb-room" ref={root} aria-label={tab==='tour'?'Tävlingskalender':'Testlopp, personbästa och träningsresultat'}>
     {!live&&<div className="pb-between pb-top">

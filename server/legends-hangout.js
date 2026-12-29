@@ -1,7 +1,8 @@
 import { stockholmDate } from './profile-auth.js'
 import { randomUUID } from 'node:crypto'
 import { hangoutRounds,meetingsToLearn,questionsFor } from '../shared/legends-hangout.js'
-import { hangoutKey,readPilot,storePilot } from './legends-pilots.js'
+import { inBetaGroup } from './legends-room-policy.js'
+import { hangoutKey,roomKey,readPilot,storePilot } from './legends-pilots.js'
 import { validBetaProfileId as uuid } from './game-beta.js'
 import { memberRows } from './legends-club.js'
 import { coachGroups } from './legends-km.js'
@@ -33,14 +34,21 @@ export async function hangoutAdmin(request,actor,setting,betaGroupId,invited,cur
   }
   let groups=[]
   // Disabling must still work when a player or their training group has left.
-  if(!editing||enabled)groups=await pilotGroups(setting,betaGroupId,invited)
+  if(!editing||enabled){
+    groups=await pilotGroups(setting,betaGroupId,invited)
+    if(groups.length>1){
+      const room=await readPilot(roomKey,true)
+      for(const group of groups)for(const p of group.people)if(inBetaGroup(room,p.id))p.betaAcross=true
+    }
+  }
   if(editing){
     const next={enabled,config:randomUUID()}
     if(enabled){
       check(!current?.enabled,'Stäng av det förra paret först.')
       check(Array.isArray(pair)&&pair.length===2&&pair.every(uuid)&&pair[0]!==pair[1],'Välj två olika klubbkompisar.',400)
       const hosts=pair.map(id=>groups.find(g=>g.people.some(p=>p.id===id)))
-      check(hosts.every(Boolean)&&(hosts[0]===hosts[1]||hosts.every((g,i)=>g.people.some(p=>p.id===pair[i]&&p.across))),
+      const both=key=>hosts.every((g,i)=>g.people.some(p=>p.id===pair[i]&&p[key]))
+      check(hosts.every(Boolean)&&(hosts[0]===hosts[1]||both('across')||both('betaAcross')),
         'Båda behöver vara med i Klubbrummet och synliga för varandra.',403)
       Object.assign(next,{groups:hosts.map(g=>g.id),pair})
     }

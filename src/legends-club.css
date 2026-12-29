@@ -166,3 +166,8 @@
 .lc-club .lc-across label+small {max-width:76ch;color:#c5e1f3;font-size:13px;line-height:1.45}
 .lc-club .lc-across label+small+label {padding-top:12px;border-top:1px solid #ffffff25;margin-top:3px}
 .lc-club .lc-across label:has(input:checked) {color:#81ffec}
+.lc-club .lc-privacy {padding:0 12px;border:1px solid #347298;background:#092843;border-radius:12px}
+.lc-club .lc-privacy>summary {color:white;font-weight:800;min-height:44px}
+.lc-club .lc-privacy>summary small {color:var(--cyan);font-size:13px}
+.lc-club .lc-privacy>button {margin-top:12px}
+.lc-club .lc-privacy details[open] {padding-bottom:12px}

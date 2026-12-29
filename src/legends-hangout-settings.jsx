@@ -31,7 +31,7 @@ export function HangoutSettings({code,send}){
   return <section className="legends-beta-settings legends-hangout-settings">
     <div><h2>Simhäng{data&&(data.enabled?' · På för två':' · Avstängt')}</h2>
       <p>Två klubbkompisar kan bjuda in varandra i Klubbrummet och på kartan. De väljer bland färdiga repliker. Efter tre möten som båda valt att räkna lär sig avatarerna varandras segergest.</p>
-      <p>För att mötas över gruppgränsen behöver båda välja ”Visa min avatar för andra träningsgrupper” under Min synlighet i klubben.</p>
+      <p>Över gruppgränsen behöver båda ingå i samma synliga betagrupp eller ha valt att synas för andra grupper.</p>
       <p>Spelarna startar själva mötet och kan tacka nej eller lämna. Inga notiser skickas. När du stänger av försvinner även parets framsteg.</p>
     </div>
     {data?.enabled?<p role="status">{pair.map(id=>people.find(p=>p.id===id)?.label||'Spelare ej tillgänglig').join(' och ')}</p>:
@@ -41,7 +41,7 @@ export function HangoutSettings({code,send}){
         <select value={pair[i]} disabled={saving||i===1&&!first}
           onChange={e=>choose(i?[pair[0],e.target.value]:[e.target.value,''])}>
           <option value="">Välj spelare</option>
-          {people.filter(p=>!i||first&&p.id!==first.id&&(p.group===first.group||p.across&&first.across))
+          {people.filter(p=>!i||first&&p.id!==first.id&&(p.group===first.group||p.across&&first.across||p.betaAcross&&first.betaAcross))
             .map(p=><option key={p.id} value={p.id}>{p.label}</option>)}
         </select>
       </label>)}

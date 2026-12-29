@@ -260,3 +260,6 @@
   background:radial-gradient(ellipse at 53% 37%,#ffb4de40,transparent 69%),
     repeating-linear-gradient(130deg,#ffffff06,#ffffff06 1px,transparent 1px,transparent 12px)
 }
+.gear-tabs.gear-swimwear {grid-template-columns:repeat(2,minmax(0,1fr))}
+.tc .gear-swimwear button {min-height:44px;font-size:clamp(12px,2.4cqw,14px)}
+.tc .gear-kinds button span {max-width:100%;overflow-wrap:anywhere}

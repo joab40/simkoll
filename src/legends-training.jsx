@@ -1,4 +1,4 @@
-import { playerCategory } from '../shared/legends-player.js'
+import { avatarCategory, playerCategory } from '../shared/legends-player.js'
 import CoachPlan from './legends-coach-plan.jsx'
 import { venues,venueFor } from '../shared/legends-venues.js'
 import { venueBackdrop } from './legends-graphics/venue-room.js'
@@ -489,7 +489,7 @@ export default function TrainingCenter({initialCoach,fromProgress,homeLabel='Sim
       <div className="tc-skill"><b>Vändningar · {score.toLocaleString('sv-SE')} Gainz</b></div>
       <div className="gear-equipped-grid">
         <LoadoutButton item={product(area.id+'-'+tier)} label={equipmentName(area,tier,mode)} disabled={pending||live} onClick={()=>{resetQuick();setShop(area.id)}}/>
-        <LoadoutButton item={product(extra)} disabled={pending||live} onClick={()=>{resetQuick();setShop(product(extra)?.icon||accessory.key)}}/>
+        <LoadoutButton item={product(extra)} jammers={avatarCategory(player.model.avatar)==='Herr'} disabled={pending||live} onClick={()=>{resetQuick();setShop(product(extra)?.icon||accessory.key)}}/>
       </div>
     </QuickTurn>}
     {center&&area&&!shop&&!game&&!quick&&<>
@@ -532,7 +532,7 @@ export default function TrainingCenter({initialCoach,fromProgress,homeLabel='Sim
           !reward&&<small>Du kan slå rekord i fritt spel. Energi och Gainz påverkas inte.</small>}
         {!lift?.pb&&<div className="gear-equipped-grid">
           <LoadoutButton item={product(area.id+'-'+tier)} label={equipmentName(area,tier,mode)} disabled={pending} onClick={()=>setShop(area.id)}/>
-          {accessory&&<LoadoutButton item={product(extra)} disabled={pending} onClick={()=>setShop(product(extra)?.icon||accessory.key)}/>}
+          {accessory&&<LoadoutButton item={product(extra)} jammers={avatarCategory(player.model.avatar)==='Herr'} disabled={pending} onClick={()=>setShop(product(extra)?.icon||accessory.key)}/>}
         </div>}
       </div>
     </div></>}

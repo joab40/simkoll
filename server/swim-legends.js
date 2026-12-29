@@ -11,7 +11,8 @@ import { queueCategoryPush } from './web-push.js'
 import { supabaseRequest } from './supabase.js'
 import { careerFilter, coachBetaPlayer, legendsPlayer } from './legends-player.js'
 import { coachPlayerCard } from './legends-player-card.js'
-import { legendsClub } from './legends-club.js'
+import { inBetaGroup } from './legends-room-policy.js'
+import { legendsClub,betaVisitors,clubAvatar } from './legends-club.js'
 import { challenges } from './legends-challenges.js'
 import { championships, coachGroups } from './legends-km.js'
 import { getSessionProfile,stockholmDate } from './profile-auth.js'
@@ -234,12 +235,18 @@ async function swimmer(request, setting, betaGroupId, betaProfileIds, studio, ch
       check(request.query.player===profile.id,'Öppna spelet igen med rätt simmarprofil.',403)
       check(group,'Du behöver en träningsgrupp för Klubbrummet.')
       const club=await legendsClub({group,profile,social,body:request.body,scope:await recordGroups(request.body.action,setting,betaGroupId,betaProfileIds),filter:careerFilter(request.body.gameId),invited:betaGroupId?null:betaProfileIds,studio})
-      if(canHangout(hangout,group,club.me,club.people))club.canHangout=true
       if(social&&club.me&&club.people){
-        const offer=roomInvitation(await readPilot(roomKey,true),club.me)
+        const room=await readPilot(roomKey,true)
+        if(inBetaGroup(room,club.me)){
+          club.betaAcross=true
+          const extra=await betaVisitors(room,club.me,group,betaGroupId?null:betaProfileIds,social,club.people)
+          club.people.push(...extra.map(p=>({...clubAvatar(p),group:p.club_group})))
+        }
+        const offer=roomInvitation(room,club.me)
         if(offer&&profile.assistant_enabled!==false&&studio?.dialogue?.value?.enabled!==false)club.roomAI=offer
-        else if(offer?.offline?.until>Date.now())club.roomAI={...offer,pauseOnly:true}
+        else if(offer?.offline?.until>Date.now()||offer?.offline?.managed&&!offer.offline.paused)club.roomAI={...offer,pauseOnly:true}
       }
+      if(canHangout(hangout,group,club.me,club.people))club.canHangout=true
       return replaySettings(club,studio)
     }
     const canChat=chatPilot&&request.query.player===profile.id&&await hasChatPilot(profile,chatPilot,studio)

@@ -68,7 +68,7 @@ export function GoalCollection({model,count,wear,busy,preview=false,result}){
   const item=goalGear.find(g=>g.at===selection)||goalGear.filter(g=>g.at<=count).at(-1)||goalGear[0]
   const next=goalGear.find(g=>g.at>count)
   const look=useMemo(()=>wearGoalGear(model,item),[model,item])
-  const active=item.on(model)&&(item.at!==5||(!model.design.clubTop&&!model.design.clubBottom&&model.suit===0))
+  const active=item.on(model)&&(item.at!==5||!model.design.clubBottom)
   const [whole,showWhole]=useState(false)
   const head=item.at===1||item.at===3
   const locked=count<item.at

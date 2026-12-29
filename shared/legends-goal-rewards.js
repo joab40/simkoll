@@ -1,5 +1,5 @@
 import { wearOutfit, goalCap, goalLens } from './legends-player.js'
-import { customize } from './legends-outfit.js'
+import { customize,wearSwimwear } from './legends-outfit.js'
 
 export const goalKinds={
   progress:{label:'Bra framsteg',points:5},
@@ -23,11 +23,11 @@ export function goalRulesError(rules){
 export const goalGear=[
   {at:1,name:'Stjärnfall',type:'Badmössa',patch:{cap:goalCap},on:m=>m.cap===goalCap},
   {at:3,name:'Solguld',type:'Simglasögon',patch:{goggles:goalLens,position:1},on:m=>m.goggles===goalLens},
-  {at:5,name:'Polarsken',type:'Tävlingsdräkt',patch:{pattern:'aurora',shirt:'#0a2258',shorts:'#091944',trim:'#ffd467',clubTop:null,clubBottom:null},on:m=>m.design?.print==='aurora'},
+  {at:5,name:'Polarsken',type:'Tävlingsdräkt',patch:{pattern:'aurora',shirt:'#0a2258',shorts:'#091944',trim:'#ffd467'},on:m=>m.design?.print==='aurora'},
   {at:10,name:'Legends',type:'Lagjacka',patch:{clubTop:'legend'},on:m=>m.design?.clubTop==='legend'},
 ]
 export function wearGoalGear(model,item){
-  return customize(item.at===5?{...model,suit:0}:model,item.patch)
+  return item.at===5?wearSwimwear(model,item.patch):customize(model,item.patch)
 }
 export function canWearGoals(model,count=0){
   const looks=[model,...(model.outfits||[]).map((_,i)=>wearOutfit(model,i))]

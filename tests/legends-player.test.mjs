@@ -331,6 +331,8 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
       gymHistory:select?.includes('gymHistory:training_state->gymHistory')?row.training_state.gymHistory:undefined,
       bests:select?.includes('bests:training_state->bests')?row.training_state.bests:undefined,
       owned:select?.includes('owned:training_state->owned')?row.training_state.owned:undefined,
+      turn_bonus:select?.includes('turn_bonus:training_state->extras->>turn')?row.training_state.extras?.turn:undefined,
+      tech_stats:select?.includes('tech_stats:training_state->techStats')?row.training_state.techStats:undefined,
       gainz:select?.includes('gainz:training_state->gainz')?row.training_state.gainz:undefined,
       gift_coins:row.training_state.giftCoins,gift_energy:row.training_state.giftEnergy,game_id:row.training_state.gameId??null}]:[])
   })
@@ -752,6 +754,7 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
       assert.deepEqual(retry.data.result,first.data.result)
       assert.deepEqual((await call(finish)).data.result,first.data.result)
       assert.equal(rows.get(a).training_state.techStats[suit.id].races,1)
+      assert.equal((await call()).data.player.techStats[suit.id].used,1)
       assert.equal(rows.get(a).training_revision,account.training_revision+1)
     } finally {rows.set(a,account)}
   })
@@ -1480,6 +1483,32 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
     assert.equal(restyled.data.outfit.model.cap,19)
     assert.deepEqual(restyled.data.center.extras,simultaneous.find(r=>r.code===200).data.center.extras)
     assert.deepEqual((await call()).data.player.model,{...loaded.model,cap:19})
+  })
+
+  await t.test('The shop can activate Plus without dressing the swimmer, charging for a switch or stacking bonuses',async()=>{
+    const account=structuredClone(rows.get(a))
+    try{
+      const row=rows.get(a)
+      row.model=customize(row.model,{clubTop:'hood',clubBottom:'loose'})
+      row.training_state={gameId:currentGameId,shopVersion:2,owned:['watch-2'],extras:{turn:'watch-2'},gainz:{turn:200}}
+      const before=(await call()).data.player
+      assert.equal(before.turnBonus,'watch-2')
+      const order={action:'gear',product:'suit-2',revision:row.training_revision,quotedPrice:product('suit-2').cost}
+      const bought=await call(order)
+      assert.equal(bought.code,200)
+      assert.equal(bought.data.outfit,undefined)
+      assert.deepEqual(bought.data.center.extras,{turn:'suit-2'})
+      assert.equal(product('suit-2').value,4)
+      const loaded=(await call()).data.player
+      assert.equal(loaded.turnBonus,'suit-2')
+      assert.deepEqual(loaded.collection,['watch-2','suit-2'])
+      assert.deepEqual(loaded.model,before.model)
+      assert.equal(loaded.revision,before.revision)
+      const switched=await call({action:'equip',product:'watch-2',revision:bought.data.center.revision})
+      assert.equal(switched.data.center.coins,bought.data.center.coins)
+      assert.equal((await call()).data.player.turnBonus,'watch-2')
+      assert.deepEqual((await call()).data.player.model,before.model)
+    }finally{rows.set(a,account)}
   })
 
   await t.test('simultaneous beta logins refund once, then an upgrade and its fitting spend only the difference',async()=>{

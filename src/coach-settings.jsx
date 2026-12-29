@@ -149,7 +149,7 @@ function IntelligentAvatar({code,profile,request,moduleOff}){
       {pilot&&<span className="coach-module-status" data-scope={pilot.enabled?'on':'off'}>
         {pilot.enabled?'På · Privat test':'Av'}</span>}</div>
     <p>Bara din simmarprofil <b>{profile.displayName}</b> får tillgång till fri chatt med tränaren och avataren, även när du loggar in direkt som simmare.</p>
-    <p><b>Ett AI-anrop per skickad fråga</b>, även när båda svarar. Simhäng, snabbsvar och att spara minnen drar inga tokens. För samtal mellan avatarer finns ett separat val under Swim Legends → Inställningar → AI och tokens.</p>
+    <p><b>Ett AI-anrop per skickad fråga</b>, även när båda svarar. Simhäng, snabbsvar och att spara minnen drar inga tokens. För automatiska avatarsamtal och synlighet mellan grupper, öppna Fler → Swim Legends → Inställningar → AI och tokens · Klubbrummet → Tränarstyrt betatest.</p>
     <p>När du chattar får OpenAI frågan, kort historik och spelmål. När avataren svarar får den även sparade minnen. Klubbens AI-tak gäller. Följ kostnaden under Loggar → Swim Legends.</p>
     {moduleOff&&<p>Aktivera först modulen Swim Legends ovan.</p>}
     {error?<p role="alert">{error} <button type="button" className="text-button" onClick={()=>setReload(n=>n+1)}>Hämta igen</button></p>:

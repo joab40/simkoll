@@ -111,7 +111,7 @@ export function LookStudio({model,change,onView,mode,bases,body,clothes,initialP
     {part==='body'&&body(apply)}
     {part==='clothes'&&clothes(apply)}
     <div className="sal-footer">
-      <small>{portrait&&(model.cap||model.goggles)?'Porträtt utan mössa och glasögon':'Utseendet påverkar inte farten'}</small>
+      <small>{part==='clothes'?'Spara när du är nöjd med stilen':portrait&&(model.cap||model.goggles)?'Porträtt utan mössa och glasögon':'Utseendet påverkar inte farten'}</small>
       <button type="button" disabled={!history.length} onClick={()=>{
         change(history.at(-1))
         if(portrait)onView('look')

@@ -88,29 +88,31 @@ function Playback({scene,pair,me,still}){
   </>
 }
 
-function AwayPermission({offer,gameId,save,onPermission}){
+function AwayPermission({offer,gameId,save,onPermission,across}){
   const [busy,wait]=useState(false)
   const [error,fail]=useState('')
-  const {revision,until}=offer.offline
-  const enabled=until>Date.now()
+  const {revision,until,managed,paused}=offer.offline
+  const enabled=managed?!paused:until>Date.now()
   async function toggle(){
     wait(true)
     fail('')
     try{
-      const {revision:next,until:end}=await save({action:'room-permission',config:offer.config,gameId,revision,enabled:!enabled})
-      onPermission({revision:next,until:end})
+      const offline=await save({action:'room-permission',config:offer.config,gameId,revision,enabled:!enabled})
+      onPermission(offline)
     }catch(e){fail(e.message||'Kunde inte spara ditt val. Uppdatera Klubbrummet.')}
     finally{wait(false)}
   }
   if(offer.pauseOnly&&!enabled)return null
   return <div className="lc-room-actions lc-away">
     <b>Häng när jag är borta</b>
-    <p>Min avatar får träffa en utvald klubbkompis som också tackat ja, även när vi är utloggade. AI skriver fyra repliker om spelet. Vi ser varandras spelnamn och kan läsa samtalet under Min dag.</p>
+    <p>{managed?'Tränaren har valt min avatar för automatiska samtal i betatestet. Jag kan prata med andra utvalda avatarer när vi är utloggade.':'Min avatar får träffa en utvald klubbkompis som också tackat ja, även när vi är utloggade.'} AI skriver fyra repliker om spelet. Vi ser varandras spelnamn och kan läsa samtalet under Min dag.</p>
+    {across===false&&<small>Just nu kan jag bara träffa min grupp. För andra grupper behöver båda välja att synas under Min synlighet i klubben.</small>}
     <small>Högst ett automatiskt samtal per dag. Privata minnen och chattar delas aldrig.</small>
-    {enabled&&<small role="status">{offer.pauseOnly?'Pausat · Tillståndet gäller':'På'} till {new Date(until).toLocaleString('sv-SE',{
+    {managed&&enabled&&<small>Om du pausar tas dina automatiska samtal bort för båda deltagarna.</small>}
+    {managed?<small role="status">{offer.pauseOnly||paused?'Pausat':'På · Tränarstyrt'}</small>:enabled&&<small role="status">{offer.pauseOnly?'Pausat · Tillståndet gäller':'På'} till {new Date(until).toLocaleString('sv-SE',{
       timeZone:'Europe/Stockholm',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}, svensk tid. Om du stänger av tas de automatiska samtalen bort för er båda.</small>}
     <button type="button" disabled={busy} onClick={toggle}>
-      {busy?'Sparar…':enabled?'Stäng av automatiska samtal':'Tillåt i '+offlineDays+' dygn'}</button>
+      {busy?'Sparar…':managed?(paused?'Återuppta automatiska samtal':'Pausa automatiska samtal'):enabled?'Stäng av automatiska samtal':'Tillåt i '+offlineDays+' dygn'}</button>
     {error&&<p role="alert">{error}</p>}
   </div>
 }
@@ -130,7 +132,7 @@ export default function ClubLounge({data,player,save,onPermission}){
   const status=room?.pending?'Avatarerna funderar…':room?.failed?'Vi fick inga repliker att visa.':
     room?.limit?'Dagens samtal är klara.':playing?'Samtalet är sparat för idag.':'Väntar på en ny kompis i rummet…'
   if(!mine)return null
-  const away=offer?.offline&&<AwayPermission offer={offer} gameId={player.gameId} save={save} onPermission={onPermission}/>
+  const away=offer?.offline&&<AwayPermission across={data.betaAcross||data.sharing?.friends} offer={offer} gameId={player.gameId} save={save} onPermission={onPermission}/>
   if(!other)return <section ref={root} className="lc-room-info">{away}</section>
   return <section ref={root} className="lc-lounge" aria-label="Häng i Klubbrummet">
     <div className="lc-room-stage">

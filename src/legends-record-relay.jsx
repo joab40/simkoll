@@ -7,7 +7,7 @@ import ArenaStudio from './legends-arena.jsx'
 
 // A local exercise using the same legs, takeovers and clock as a KM heat.
 // Never writes a trial, standings or other players' progress.
-export default function RecordRelay({item,line,person,progress,player,save}){
+export default function RecordRelay({item,line,person,progress,player,save,club}){
   const [mates,choose]=useState([null,null,null])
   const techniques=usePublished('technique')?.value
   const heat=useMemo(()=>{
@@ -24,7 +24,7 @@ export default function RecordRelay({item,line,person,progress,player,save}){
     <div className="pb-between"><strong>{item.label} · {item.pool} m bassäng</strong>
       <b style={{color:line.color}}>{line.label} · {line.category} · {kmTime(line.total)}</b></div>
     <p>Du simmar första sträckan i övningslaget. Linjen visar {line.splits.length?'rekordets mellantider':'rekordets snittfart'}. Inga resultat sparas.</p>
-    <Partners {...{player,save,mates,choose}} event={item.stroke}/>
+    <Partners {...{player,save,mates,choose,club}} event={item.stroke}/>
     <ArenaStudio key={JSON.stringify(mates.map(p=>p?.id))} heat={heat}/>
   </>
 }

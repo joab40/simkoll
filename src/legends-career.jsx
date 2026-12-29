@@ -5,7 +5,7 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 're
 import RealGoals,{ demoGoals,GoalsLink } from './legends-real-goals.jsx'
 import { goalCap,goalLens,huntCaps,avatarOrder, avatarCategory, playerCategory, relayTeam, favoriteStrokes, nicknameForPlayer, options, personalDetails, presets, strokeName, validPlayerModel } from '../shared/legends-player.js'
 import { HuntLink } from './legends-hunt.jsx'
-import { Cap, face, Item, LegendsLogo, loadTeam, palettes, Sprite, torso } from './legends-wardrobe.jsx'
+import { Cap, face, Item, LegendsLogo, loadTeam, palettes, Sprite } from './legends-wardrobe.jsx'
 import { wearsJammers } from './legends-graphics/index.js'
 import { GoggleIcon } from './legends-goggle-icon.jsx'
 import { LookStudio } from './legends-salon.jsx'
@@ -14,6 +14,7 @@ import { needsMotionPreview } from './legends-graphics/leo/render.js'
 import { DesignPanel, Icon, StarterKits } from './legends-design.jsx'
 import { GameMotionControls, PortraitControls, Studio, StudioFigure } from './legends-studio-figures.jsx'
 import { product } from '../shared/legends-shop.js'
+import { suitLife } from '../shared/legends-tech-suits.js'
 import { collarGoggles, kitChoice, selectKit, wearable } from '../shared/legends-outfit.js'
 import Partners from './legends-partners.jsx'
 import LegendsRelay, { clearOldRelayProgress } from './legends-relay.jsx'
@@ -50,6 +51,7 @@ const Trials=deferredPanel(()=>import('./legends-trials.jsx'),'Öppnar Mina PB�
 const SwimReplay=deferredPanel(()=>import('./legends-swim-replay.jsx'),'Öppnar Passreplay…')
 const World=deferredPanel(()=>import('./legends-world.jsx'),'På väg till Himlabadet…')
 const entry={open:false,place:'quay',light:'auto'}
+const clothingPanels=['clothes','club','caps','swimwear']
 
 const steps = ['Vem är du?', 'Ditt utseende', 'Din stil', 'Din simprofil', 'Ditt favoritsimsätt']
 const profiles = [
@@ -117,7 +119,6 @@ function Choices({ label, field, model, change, crop, keepCap=false }) {
   const uncover = field === 'hairColor' && !keepCap
   const thumb = field === 'cap' || field === 'goggles'
   const names = field === 'cap' ? options.cap.map((_,i)=>capName(i,model.swimClub)) :
-    field === 'suit' && wearsJammers(model) ? ['Jammers', ...options.suit.slice(1)] :
     field === 'position' && collarGoggles(model) ? ['Runt halsen', 'Över ögonen'] : options[field]
   return <div className="sc-options" role="group" aria-label={label}>
     <div>{label} <small>{names[current]??'Egen'}</small></div>
@@ -139,7 +140,7 @@ function Choices({ label, field, model, change, crop, keepCap=false }) {
   </div>
 }
 
-function Outfit({ model, change, bag }) {
+function Outfit({ model, change, bag, openSwimwear }) {
   const sections = ['Dräkt','Mössa','Glasögon',...(bag ? ['Redskap'] : [])]
   const [section, setSection] = useState(0)
   const choices = { model, change }
@@ -148,8 +149,7 @@ function Outfit({ model, change, bag }) {
       {sections.map((name,i) => <button key={name} type="button" aria-pressed={section === i} onClick={() => setSection(i)}>{name}</button>)}
     </div>
     {section === 0 && <>
-      <Choices {...choices} label="Modell" field="suit" crop={torso} />
-      <StarterKits model={model} update={change} />
+      <button type="button" className="sc-quiet" onClick={openSwimwear}>Välj badkläder i Avatarstudion →</button>
       {bag && <Choices {...choices} label="Dräktprofil" field="raceSuit" />}
     </>}
     {section === 1 && <Choices {...choices} label="Badmössa" field="cap" />}
@@ -205,11 +205,11 @@ function FavoritePicker({ model, change, locked }) {
   </>
 }
 
-function Creator({ progress, step, created, locked, team, draft, setDraft, bag, onView, shopLink, demo, initialPart }) {
+function Creator({ progress, step, created, locked, team, draft, setDraft, bag, onView, shopLink, demo, initialPart, openSwimwear }) {
   const { model, nickname } = draft
   const change = next => {
     if(created && next.avatar!==model.avatar)return
-    if(needsMotionPreview(model,next) && !(shopLink && model.suit!==next.suit))onView('motion')
+    if(needsMotionPreview(model,next) && !(shopLink && (model.suit!==next.suit||model.raceSuit!==next.raceSuit)))onView('motion')
     else if(next.size!==model.size)onView(view=>view==='face'?'stage':view)
     setDraft({ ...draft, model:next })
   }
@@ -233,7 +233,7 @@ function Creator({ progress, step, created, locked, team, draft, setDraft, bag, 
     }
     change(next)
   }
-  if (bag) return <Outfit bag model={model} change={change} />
+  if (bag) return <Outfit bag openSwimwear={openSwimwear} model={model} change={change} />
   if (step === 0) return <>
     {created?<p><b>{options.avatar[model.avatar]}</b> är din grundfigur. Du kan ändra smeknamn, utseende och kläder.</p>:<>
       <p>Välj din grundfigur. När du skapar simmaren låses valet. Du kan fortfarande ändra utseende och kläder.</p>
@@ -256,7 +256,7 @@ function Creator({ progress, step, created, locked, team, draft, setDraft, bag, 
   </>
   if (step === 2 && !shopLink) return <StarterKits model={model} update={change} />
   if (step===1||step===2) return <>
-    <LookStudio model={model} change={change} onView={onView} initialPart={initialPart==='club'||initialPart==='caps'?'clothes':initialPart} mode={shopLink?'studio':draft.revision?'edit':'create'}
+    <LookStudio model={model} change={change} onView={onView} initialPart={clothingPanels.includes(initialPart)?'clothes':initialPart} mode={shopLink?'studio':draft.revision?'edit':'create'}
       bases={shopLink && demo && (apply=>
         <details className="sal-load"><summary>Tränartest</summary>
           <button className="sc-quiet" type="button" onClick={()=>apply({
@@ -271,7 +271,7 @@ function Creator({ progress, step, created, locked, team, draft, setDraft, bag, 
         <Choices label="Kroppsform" field="build" model={model} change={apply} />
         <BodyControls model={model} change={apply}/>
       </>}
-      clothes={shopLink && (apply=><DesignPanel expandClub={initialPart==='club'} showCaps={initialPart==='caps'} levels={progress.levels} careerLevel={Math.max(progress.now?.level||1,progress.data?.balances?.levelRewards?.through||1)} goalCount={draft.goalCount} unlockedCaps={draft.huntCaps} model={model} update={apply} onView={onView} collection={draft.collection||[]}
+      clothes={shopLink && (apply=><DesignPanel showSwimwear={initialPart==='swimwear'} turnBonus={draft.turnBonus} techStats={draft.techStats} expandClub={initialPart==='club'} showCaps={initialPart==='caps'} levels={progress.levels} careerLevel={Math.max(progress.now?.level||1,progress.data?.balances?.levelRewards?.through||1)} goalCount={draft.goalCount} unlockedCaps={draft.huntCaps} model={model} update={apply} onView={onView} collection={draft.collection||[]}
         tools={update=><details className="kit-tools"><summary>Redskap ur Simväskan</summary>
           <PoolTools model={model} change={update}/></details>} shopLink={shopLink}/>)}/>
     {step===1&&<button className="sc-quiet" type="button" onClick={shuffle}><SymbolIcon name="shuffle" /> Slumpa utseende</button>}
@@ -413,7 +413,7 @@ function previewPlayer(key) {
     const saved = key && JSON.parse(localStorage.getItem(key))
     if(!validPlayerModel(saved?.model) || !nicknameForPlayer(saved.nickname))return null
     const state=readDemoTraining(key+'-training')?.state
-    return {...saved,gainz:state?.gainz,collection:(state?.owned??[]).filter(id=>wearable(product(id)))}
+    return {...saved,gainz:state?.gainz,techStats:state?.techStats,turnBonus:state?.extras?.turn,collection:(state?.owned??[]).filter(id=>wearable(product(id)))}
   } catch { return null }
 }
 
@@ -492,7 +492,7 @@ export default function LegendsCareer({ accountId, initialDay, initialMeet, init
   const frame = useRef(null)
   const trainingGuard = useRef(null)
   const lock = useRef(false)
-  const [view,setView]=useState(screen==='studio'?'look':'stage')
+  const [view,setView]=useState(screen==='studio'&&!clothingPanels.includes(lesson?.panel)?'look':'stage')
   const studio=screen==='studio'
   const editing = screen === 'create' || screen === 'bag' || studio
   const race = screen === 'start' || screen === 'relay'
@@ -528,14 +528,17 @@ export default function LegendsCareer({ accountId, initialDay, initialMeet, init
   },[screen,step,onMap])
   function go(to,practice=null) {
     setProblem(null)
-    if(to!=='relay'&&mates.some(Boolean))chooseMates([null,null,null])
+    if(to!=='relay'&&to!=='team'&&!practice?.fromTeam&&mates.some(Boolean))chooseMates([null,null,null])
     setLesson(practice)
     setScreen(to)
+  }
+  function teamVisibility(event){
+    go('club',{sharing:true,fromTeam:screen,event})
   }
   function edit(gear=false, startStep=0) {
     const selected = team.members[team.avatar]
     setDraft(player ? {...player,goalCount:demo?demoGoals.count:progress.data?.goals?.count??player.goalCount} : {nickname:options.avatar[team.avatar],model:{...selected,fins:0,raceClass:avatarCategory(selected.avatar)}})
-    const openClothes=gear==='clothes'||gear==='club'||gear==='caps'
+    const openClothes=clothingPanels.includes(gear)
     const openStudio=gear==='studio'||openClothes
     setStep(openStudio?2:startStep)
     setView(gear==='studio'||startStep===1?'look':'stage')
@@ -545,9 +548,13 @@ export default function LegendsCareer({ accountId, initialDay, initialMeet, init
     if (!dirty || window.confirm('Avbryt utan att spara ändringarna?')) go(player ? 'home' : 'splash')
   }
 
+  // A free test can use compression without returning a new training balance.
+  function showSuitWear({id,left}){
+    setPlayer(p=>({...p,techStats:{...p.techStats,[id]:{...p.techStats?.[id],used:suitLife-left}}}))
+  }
   function updateProgress(data){
     const collection=data.center.owned.filter(id=>wearable(product(id)))
-    const next={...player,...data.outfit,collection,gainz:data.center.gainz,huntCaps:data.center.huntCaps??player.huntCaps,...(data.result?.part==='relay'&&{firstRelay:true})}
+    const next={...player,...data.outfit,collection,techStats:data.center.techStats,turnBonus:data.center.extras?.turn,gainz:data.center.gainz,huntCaps:data.center.huntCaps??player.huntCaps,...(data.result?.part==='relay'&&{firstRelay:true})}
     setPlayer(next)
     progress.played(data.center)
     if(demoKey){
@@ -660,6 +667,7 @@ export default function LegendsCareer({ accountId, initialDay, initialMeet, init
           <h2>{studio?'Avatarstudion 2.0':bag ? 'Simväskan' : steps[step]}</h2>
           <fieldset disabled={busy}>
             <Creator progress={progress} created={!!player} locked={player?.model.favoriteStroke} demo={demo} key={screen+step} step={step} team={team} draft={draft} setDraft={setDraft} bag={bag} onView={setView} initialPart={studio?lesson?.panel:undefined}
+              openSwimwear={()=>{setView('stage');setStep(2);go('studio',{panel:'swimwear'})}}
               shopLink={studio && <button type="button" className="sc-quiet" onClick={()=>dirty?persist(null,'shop'):go('shop')}>
                 {dirty?'Spara och öppna Simbutiken':'Till Simbutiken'} →
               </button>}/>
@@ -703,7 +711,7 @@ export default function LegendsCareer({ accountId, initialDay, initialMeet, init
         trainBreakout={stroke=>go('academy',{mode:'breakout',event:{stroke},fromProgress:true})}
         advise={tip=>tip.screen==='studio'?edit('studio'):go(tip.screen,tip.options)}
         back={()=>go('home')} train={()=>go('center')} special={stroke=>go('special',{stroke})}/>}
-      {(screen==='trial'||screen==='records'||screen==='tour')&&<Trials initialMeet={lesson?.meetId||(demo&&initialMeet)} reportRace={reportRace} panel={lesson?.panel} demoDay={demoDay} onProgress={updateProgress} initial={screen} pool={lesson?.pool??(outdoors?50:25)} player={player}
+      {(screen==='trial'||screen==='records'||screen==='tour')&&<Trials initialMeet={lesson?.meetId||(demo&&initialMeet)} reportRace={reportRace} onSuitWear={showSuitWear} panel={lesson?.panel} demoDay={demoDay} onProgress={updateProgress} initial={screen} pool={lesson?.pool??(outdoors?50:25)} player={player}
         homeLabel={lesson?.fromNews?'Klubb News':homeLabel} box={box} duelTarget={lesson?.duel} club={()=>go('club',{sharing:true})} special={stroke=>go('special',{stroke})} initialPractice={lesson?.practice} trainPractice={trainPractice} demoMemory={demoMemory}
         initialEvent={lesson?.event} initialOpponent={lesson?.opponent} initialInvitation={lesson?.invitation}
         train={plan=>go(plan.mode==='turn'?'center':'academy',plan)}
@@ -711,8 +719,9 @@ export default function LegendsCareer({ accountId, initialDay, initialMeet, init
         onRevoked={onRevoked} guard={trainingGuard} back={()=>lesson?.fromNews?go('club',{panel:'news'}):lesson?.fromSpecial?go('special',{stroke:lesson.event.stroke,pool:lesson.pool}):go(['book','duel'].includes(lesson?.panel)?'club':'home')}/>}
       {(screen==='club'||screen==='calendar') && <ClubRoom showAgenda={lesson?.agenda} demoDay={demoDay} openTour={meetId=>go('tour',{meetId,fromNews:true})}
         progress={progress.now} openBook={()=>go('records',{panel:'book'})} onSharing={(joined,live)=>setPlayer(p=>p.live===live&&p.joined===joined?p:{...p,joined,live})} initialTab={screen==='calendar'?'heat':lesson?.panel==='news'?'news':'relay'} player={player} save={save} showGrowth={progress.show} level={progress.now?.level||1}
-        homeLabel={homeLabel} showSharing={lesson?.sharing} duelCount={box.count} openDuel={()=>go('trial',{panel:'duel'})} onRevoked={onRevoked} guard={trainingGuard} back={()=>go('home')}/>}
-      {['center','shop','academy'].includes(screen) && <TrainingCenter initialCoach={lesson?.coach} key={lesson?.mode==='hunt'?'hunt':'center'} fromProgress={lesson?.fromProgress} day={progress.day} playingModel={playingModel} showProgress={()=>go('progress')} onProgress={updateProgress} openStudio={()=>edit('studio')} initialAcademy={screen==='academy'} initialShop={screen==='shop'} player={player} save={demo ? null : saveGame} demoKey={demoKey} onRevoked={onRevoked}
+        homeLabel={lesson?.fromTeam?'Övningslaget':homeLabel} showSharing={lesson?.sharing} duelCount={box.count} openDuel={()=>go('trial',{panel:'duel'})} onRevoked={onRevoked} guard={trainingGuard}
+        back={()=>lesson?.fromTeam?go(lesson.fromTeam,{showTeam:true,event:lesson.event}):go('home')}/>}
+      {['center','shop','academy'].includes(screen) && <TrainingCenter initialCoach={lesson?.coach} key={lesson?.mode==='hunt'?'hunt':'center'} fromProgress={lesson?.fromProgress} day={progress.day} playingModel={playingModel} showProgress={()=>go('progress')} onProgress={updateProgress} openStudio={part=>edit(part==='swimwear'?'swimwear':'studio')} initialAcademy={screen==='academy'} initialShop={screen==='shop'} player={player} save={demo ? null : saveGame} demoKey={demoKey} onRevoked={onRevoked}
         openHunt={()=>go('academy',{mode:'hunt',fromCenter:true})} openClub={()=>go('club')} openCaps={()=>edit('caps')} fromCenter={lesson?.fromCenter}
         showPractice={showPractice} fromPractice={lesson?.fromPractice} demoMemory={demoMemory} progress={progress}
         advise={tip=>tip.screen==='studio'?edit('studio'):go(tip.screen,tip.options)} free={lesson?.free}
@@ -726,7 +735,7 @@ export default function LegendsCareer({ accountId, initialDay, initialMeet, init
         </div>
         {race ? <>
           {!progress.now&&progress.error&&<div role="alert">{progress.error} <button type="button" onClick={progress.refresh}>Försök igen</button></div>}
-          <LegendsRelay week={relayWeek} partners={(event,reset)=><Partners {...{event,player,mates}} save={save} club={()=>go('club')}
+          <LegendsRelay week={relayWeek} initialEvent={lesson?.showTeam?lesson.event:undefined} partners={(event,reset)=><Partners {...{event,player,mates}} save={save} club={()=>teamVisibility(event)} expanded={!!lesson?.showTeam}
             choose={next=>{reset();chooseMates(next)}}/>} ability={progress.now} guard={trainingGuard} session={session} energy={progress.data?.balances?.energy} key={screen} accountId={recordId} members={screen === 'start' ? [playingModel] : [playingModel,...members.slice(1)]} names={names}
             portrait={member => <Sprite model={member} crop={face} />} initialSprint={lesson?.fromProgress?lesson:lesson?.fromPractice}
             saving={busy||!!problem?.attempt||!progress.now} showPractice={showPractice}
@@ -736,7 +745,7 @@ export default function LegendsCareer({ accountId, initialDay, initialMeet, init
             <><b>✓ Uppdrag klart</b><button type="button" onClick={() => go(screen === 'start' ? 'relay' : 'home')}>{screen === 'start' ? 'Till lagkappen →' : 'Till simhallen →'}</button></>}</div>
         </> : <div className="sc-team-intro">
           <h2>Övningslag</h2>
-          <Partners {...{player,mates,save}} expanded choose={chooseMates} club={()=>go('club')}/>
+          <Partners {...{player,mates,save}} expanded choose={chooseMates} club={()=>teamVisibility()}/>
           <Lineup members={members} names={names} />
           <button type="button" className="sc-primary" onClick={() => go('relay')}>Till lagkappen <span>→</span></button>
         </div>}

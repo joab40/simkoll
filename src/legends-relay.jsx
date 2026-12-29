@@ -89,7 +89,7 @@ export function Pool({ model, leg, progress, moving, stroke, techniques }) {
   </div>
 }
 
-export default function LegendsRelay({ week,partners,ability,guard,session,energy=0,accountId, members, names, portrait, onFinish, saving, initialSprint, showPractice }) {
+export default function LegendsRelay({ week,initialEvent,partners,ability,guard,session,energy=0,accountId, members, names, portrait, onFinish, saving, initialSprint, showPractice }) {
   const solo = members.length === 1
   const [paid,setPaid]=useState(false)
   const [message,tell]=useState('')
@@ -122,7 +122,7 @@ export default function LegendsRelay({ week,partners,ability,guard,session,energ
     finally{wait(false)}
   }
   const favorite = members[0].favoriteStroke
-  const [event,setEvent] = useState(() => initialSprint?.stroke ?? defaultEvent(favorite, solo))
+  const [event,setEvent] = useState(() => initialSprint?.stroke ?? initialEvent ?? defaultEvent(favorite, solo))
   const bonus = strokeBonus(favorite, event, solo)
   const rate=favoriteRate(favorite,strokeForLeg(event,0),session?.rules)
   const timeFor=(leg,marker)=>sprint25(marker,strokeForLeg(event,leg),members[leg],ability,leg===0?bonus:0)
