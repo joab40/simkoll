@@ -1,5 +1,5 @@
 import { raceCredit,recordGainz } from './legends-history.js'
-import { poolKicks,specialAction,specialRules,strokeReceipt,strokes,trainStroke } from './legends-special.js'
+import { addStroke,poolKicks,specialAction,specialRules,strokeReceipt,strokes,trainStroke } from './legends-special.js'
 import { raceRates,raceWeek,settleRace,socialAward,socialTerms } from './legends-competition.js'
 import { planningMonday,planningAddDays } from './weekly-planning.js'
 import { recordDrill, separateStartClocks } from './legends-practice.js'
@@ -162,7 +162,7 @@ function practiceRelay(state,view,body,now,newId,day,tour,ledger,prices){
 
 // Same transitions for the local coach demo and the server. No balances, rewards,
 // identity, points or unlocked items are read from the browser request.
-export function trainingAction({state,week,points,revision,shop,special,gym=defaultGym,levels,raceClass,favoriteStroke,tour,ledger,raceDay,technique,turnLevel},body,now=Date.now(),newId) {
+export function trainingAction({state,week,points,revision,shop,special,gym=defaultGym,levels,raceClass,favoriteStroke,tour,ledger,raceDay,technique,turnLevel,underLevel},body,now=Date.now(),newId) {
   const day=gymDay(now),monday=planningMonday(day)
   const prices=specialRules(special)
   function project(snapshot,rev,favorite=favoriteStroke){
@@ -320,6 +320,10 @@ export function trainingAction({state,week,points,revision,shop,special,gym=defa
       rules={count:rhythm.targets.length,bonus:tiers[tier].bonus}
       const {score,hits}=rhythmScore(rhythm,ms)
       outcome={score,hits,saves:0}
+      const first=state.practice?.firstBreakouts
+      if(round.breakout&&!first?.[stroke]&&Number.isInteger(underLevel)&&underLevel>=0&&underLevel<=100){
+        next.practice={...state.practice,firstBreakouts:{...first,[stroke]:{underLevel,at:now}}}
+      }
     }else if(isDrill(mode)){
       check(validDrill(mode,ms,now-round.start,round.id),'Kontrollera tiderna och starta om övningen.')
       rules={count:drills[mode].count,bonus:tiers[tier].bonus}
@@ -374,6 +378,9 @@ export function trainingAction({state,week,points,revision,shop,special,gym=defa
     next.spent={shared:pooled(state.spent)+energy-used}
     next.gearBonus=(state.gearBonus||0)+bonus
     next.gainz={...view.gainz,[mode]:(view.gainz[mode]||0)+energy+bonus}
+    // Attribute this exercise's existing Gainz to one stroke. Neither the
+    // finish drill nor older, undifferentiated 15 m totals are underwater work.
+    if(round.breakout&&energy)addStroke(next,round.breakout.stroke,'under',energy+bonus)
     if(mode==='jump')next.poolKickGainz=poolKicks(state)
     if(stationFor(mode).id==='strength'&&energy){
       const snapshot=round.training

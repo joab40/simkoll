@@ -2,6 +2,8 @@ import React,{useRef,useState} from 'react'
 import { strokeName } from '../shared/legends-player.js'
 import { strokes } from '../shared/legends-special.js'
 import { rhythmRecord,breakoutRules,finishRules,finishLoss } from '../shared/legends-rhythm.js'
+import { progressUnderwaterLevel } from '../shared/legends-underwater.js'
+import { drillFlow } from './legends-arena/breakout.js'
 import { useQuickPool,QuickAction,PracticeCost } from './legends-quick-pool.jsx'
 import { quickRhythm,breakoutTip,finishTip } from './legends-quick-rhythm.js'
 import './legends-quick-rhythm.css'
@@ -12,7 +14,7 @@ const timing=ms=>ms===0?'Mitt i!':(ms>0?'+':'−')+Math.abs(ms)+' ms'
 
 const seconds=cs=>(cs/100).toFixed(2).replace('.',',')+' s'
 
-export default function QuickRhythm({kind,model,initialStroke,center,receipt,busy,reset,prepare,finish,classic}){
+export default function QuickRhythm({kind,model,initialStroke,center,receipt,busy,reset,prepare,finish,classic,progress}){
   const [stroke,setStroke]=useState(strokes.includes(initialStroke)?initialStroke:'freestyle')
   const [calm,setCalm]=useState(false),[paid,setPaid]=useState(false)
   const [stage,setStage]=useState('loading'),[result,setResult]=useState(null)
@@ -21,6 +23,8 @@ export default function QuickRhythm({kind,model,initialStroke,center,receipt,bus
   const rail=useRef(null)
   const clock=useRef(null)
   const isFinish=kind==='finish'
+  const level=isFinish?undefined:progressUnderwaterLevel(progress,stroke)
+  const [take,setTake]=useState(null)
   const title=isFinish?'Målgången':'Uppgången'
   const rules=isFinish?finishRules(stroke,calm):breakoutRules(stroke,calm)
   const {breast,targets,zone,duration}=rules
@@ -32,12 +36,13 @@ export default function QuickRhythm({kind,model,initialStroke,center,receipt,bus
         (await import('./legends-arena/breakout-scene.js')).breakoutScene
       return (...args)=>{
         const pool=create(...args)
-        return pool.render(rules,0,[],0)?pool:null
+        return pool.render(rules,0,[],0,level)?pool:null
       }
     },
   })
   const best=center.records[rhythmRecord(kind,stroke,calm)]||0
   const done=stage==='done',replay=stage==='replay',playing=stage==='play'
+  const flow=!isFinish&&take&&done&&drillFlow(rules,targets.map((v,i)=>v+result.offsets[i]),take.level,take.settings)
   const locked=busy||playing||stage==='surface'||replay
   const price=paid&&center.energy>=5?5:0
   const split=score=>seconds(rules.split+finishLoss(score))
@@ -63,6 +68,9 @@ export default function QuickRhythm({kind,model,initialStroke,center,receipt,bus
     preparing.current=false
     if(!data?.roundId)return
     if(!scene.current){handlers.current.reset();return}
+    // Keep the replay on this attempt's level even after the award arrives.
+    const settings=handlers.current.technique
+    if(!isFinish)setTake({level,settings})
     const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches
     let last=0,count=-1
     game.current=quickRhythm({rules,
@@ -89,7 +97,7 @@ export default function QuickRhythm({kind,model,initialStroke,center,receipt,bus
         meter.dataset.cue=Math.abs(targets[index]-ms)<=zone?index:''
         if(reduced&&!slow&&ms>0&&ms<endTime)return
         const now=performance.now()
-        scene.current?.render(rules,ms,moves,last?now-last:0)
+        scene.current?.render(rules,ms,moves,last?now-last:0,level,settings)
         last=now
       },
       finish(moves){
@@ -106,13 +114,14 @@ export default function QuickRhythm({kind,model,initialStroke,center,receipt,bus
   function clear(){
     stop()
     setResult(null)
+    setTake(null)
     setOffsets([])
     if(clock.current)clock.current.textContent=seconds(0)
     rail.current.style.removeProperty('--pos')
     delete rail.current.dataset.cue
     setStage('idle')
     reset()
-    scene.current?.render(rules,0,[],0)
+    scene.current?.render(rules,0,[],0,level,handlers.current.technique)
   }
   return <section className="sl-relay sl-sprint qb" data-drill={kind} aria-label={title+' 3D'}>
     <div className="sl-relay-top">
@@ -125,13 +134,14 @@ export default function QuickRhythm({kind,model,initialStroke,center,receipt,bus
         onChange={e=>{clear();setStage('loading');setStroke(e.target.value)}}>
         {strokes.map(id=><option key={id} value={id}>{strokeName(id)}</option>)}
       </select></label>
-      <b>{targets.length} tryck · {Math.round(duration/1000)} s</b>
+      <b>{!isFinish&&<>Nivå {take?.level??level} · </>}{targets.length} tryck · {Math.round(duration/1000)} s</b>
     </div>
     <div className="qs" data-stage={stage}>
       <div className="qs-stage">
         <canvas ref={canvas} aria-label={title+' i '+strokeName(stroke)}
           onPointerDown={e=>{if(playing&&e.isPrimary&&e.button===0)press()}}/>
         {isFinish&&<span className="qb-clock" ref={clock}>{seconds(0)}</span>}
+        {flow&&<span className="qb-clock">{flow.kept} % fart kvar</span>}
         {stage==='loading'&&<div className="qs-load">Gör i ordning bana 4…</div>}
         {done&&<button type="button" className="qs-replay" onClick={()=>{game.current.replay(performance.now());animate()}}>▷ Se igen</button>}
         <div className="qs-caption"><span>{replay?'Slowmotion':isFinish?contact:done?'Första armtaget':breast?'Svaldrag':'Delfinkickar'}</span>
@@ -150,7 +160,13 @@ export default function QuickRhythm({kind,model,initialStroke,center,receipt,bus
       <QuickAction press={press} loading={stage==='loading'} waiting={stage==='surface'||busy&&!replay}>
         {busy&&!replay?(done?'Sparar…':'Förbereder…'):playing?labels[step]:isFinish&&done?'Ny målgång ↻':isFinish&&stage==='surface'?'Mot plattan…':buttons[stage]}
       </QuickAction>
+      {flow&&<div className="qb-speed" role="status">
+        <span>{breast?'Bröstbenspark':'Sista kicken'} <b>{flow.kickSpeed.toFixed(2).replace('.',',')} m/s</b></span>
+        <span>Första taget <b>{flow.firstSpeed.toFixed(2).replace('.',',')} m/s</b></span>
+        <span>{result.offsets[3]===0?'I takt':result.offsets[3]<0?'Tidigt':'Sent'} <b>{timing(result.offsets[3])}</b></span>
+      </div>}
       {done&&receipt?.energy>0&&<div className="qb-reward">+{receipt.energy+receipt.bonus} Gainz i {isFinish?'Fart':'Övergång'} · +3 XP</div>}
+      {flow&&level>take.level&&<div className="qb-reward">Ny undervattensnivå i {strokeName(stroke).toLowerCase()} · {level} / 100</div>}
       <div className="sl-race-foot">
         <span>Bäst här · {isFinish?(best?split(best):'–'):best+' / 400'}</span>
         <label><input type="checkbox" checked={calm} disabled={locked} onChange={e=>{clear();setCalm(e.target.checked)}}/>Lugnare tempo</label>
@@ -170,6 +186,8 @@ export default function QuickRhythm({kind,model,initialStroke,center,receipt,bus
         <p>Tryck på knappen, i bassängen eller med mellanslag. Varje ring ger upp till 100 poäng.
           Minus betyder tidigt och plus betyder sent. Rekord sparas per simsätt och tempo.</p>
         <p>Rytmen är anpassad för spelet. Du kan se om försöket hur många gånger du vill utan att använda energi.</p>
+        <p>Fart kvar jämför den simulerade farten efter sista bensparken med farten in i första armtaget.
+          Med energi tränar du undervattensarbetet i valt simsätt. Jämför nivåerna i Min utveckling → Min uppgång.</p>
       </details>}
     </div>
   </section>

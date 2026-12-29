@@ -1,4 +1,5 @@
 import { laneTime, legAt, loadAt, sectionPlan } from './race.js'
+import { raceGain } from './underwater.js'
 
 // Use the same free-swimming track as the animation. At a wall we measure
 // the touch, not the pelvis (which turns before ever reaching the wall).
@@ -13,7 +14,25 @@ export function laneTrack(p){
       const into=end-plan.out
       const glide=leg.start+plan.start+2.8
       if(push>points.at(-1).t&&push<glide&&glide<into){
-        points.push({t:push,d:distance},{t:glide,d:distance+plan.from},{t:into,d:distance+plan.into})
+        points.push({t:push,d:distance})
+        if(plan.flow){
+          const zero=leg.start+plan.start
+          const samples=[{t:leg.start+plan.outTen,d:distance+10},{t:leg.start+plan.outFifteen,d:distance+15}]
+          // Sample the continuous track for the speed display. Keep exact
+          // crossings for the two race analysis splits and the five-metre flags.
+          const sample=dt=>{
+            const d=plan.from+(dt-2.8)/plan.secondsPerMeter+raceGain(plan.flow,dt)
+            samples.push({t:zero+dt,d:distance+d})
+          }
+          const {settle,returnAt}=plan.flow
+          for(let dt=2.8;dt<settle;dt+=.12)sample(dt)
+          // The remaining surface stretch is a single smooth curve,
+          // even in a 50 m pool. No need to sample it at kick frequency.
+          for(let j=0;j<20;j++)sample(settle+(returnAt-settle)*j/20)
+          samples.push({t:leg.start+plan.inFive,d:distance+leg.pool-5})
+          points.push(...samples.sort((a,b)=>a.t-b.t))
+        }else points.push({t:glide,d:distance+plan.from})
+        points.push({t:into,d:distance+plan.into})
       }
       distance+=p.pool
       points.push({t:Math.round(end*100)/100,d:distance})

@@ -18,8 +18,9 @@ export function breakoutScene(canvas,model,stroke,technique,fail){
     target.set(x,y,m.z)
   }
   const viewport=mountViewport(canvas,redraw=>buildScene(canvas,redraw,race,[]),fail)
-  function render(rules,ms,moves,elapsed){
-    p.breakoutDrill=breakoutPose(rules,ms,moves)
+  function render(rules,ms,moves,elapsed,level,settings=technique){
+    p.technique=settings
+    p.breakoutDrill=breakoutPose(rules,ms,moves,level,settings)
     return viewport.render(p.split+p.breakoutDrill.since,4,elapsed)
   }
   return {render,dispose:viewport.dispose}

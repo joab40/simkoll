@@ -5,17 +5,19 @@ import { standardTechnique } from '../shared/legends-technique.js'
 import { usePublished } from './legends-studio-context.js'
 import StartPlayback from './legends-start-playback.jsx'
 import TurnReview from './legends-turn-review.jsx'
+import UnderwaterReview from './legends-underwater-review.jsx'
 import './legends-start-review.css'
 
 const date=new Intl.DateTimeFormat('sv-SE',{day:'numeric',month:'short',year:'numeric',timeZone:'Europe/Stockholm'})
 
-// Only mount one WebGL player at a time across all three comparisons.
+// Only mount one WebGL player at a time across all comparisons.
 export default function StartReview({first,firstBack,...props}){
   const [active,select]=useState(null)
   return <>
     {[false,true].map(back=><Review key={String(back)} {...props} back={back}
       first={back?firstBack:first} open={active===back} toggle={()=>select(active===back?null:back)}/>)}
     <TurnReview {...props} open={active==='turn'} toggle={()=>select(active==='turn'?null:'turn')}/>
+    <UnderwaterReview {...props} open={active==='under'} toggle={()=>select(active==='under'?null:'under')}/>
   </>
 }
 

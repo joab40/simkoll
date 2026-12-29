@@ -110,9 +110,9 @@ export function lane(scene,pool){
     ])
   }
   let lastDir
-  return (view,cx,angle,dir,startWall=false)=>{
+  return (view,cx,angle,dir,startWall=false,numbered=true)=>{
     ticks.visible=view==='side'||view==='wall'
-    if(ticks.visible&&dir!==lastDir){
+    if(ticks.visible&&numbered&&dir!==lastDir){
       lastDir=dir
       pen.fillStyle='#ffe67f'
       for(let i=5;i<pool;i+=5){
@@ -241,30 +241,34 @@ export function techniqueScene(canvas,swimmer){
     const move=makeAthlete(scene,athlete,mobile)
     const mark=guides(scene)
     const trace=traces(scene,mobile)
-    function render(time,{view,compare,rig,trails,settings,live,orbit,zoom=1,reference,techniques,published},elapsed){
+    function render(time,{view,compare,rig,trails,settings,live,orbit,zoom=1,reference,techniques,published,breakouts},elapsed){
       const {width,height}=resolution(canvas.clientWidth,canvas.clientHeight,window.devicePixelRatio,elapsed)
       if(!width||!height)return
       if(canvas.width!==width||canvas.height!==height)renderer.setSize(width,height,false)
-      const stack=compare&&canvas.clientWidth<620
+      const stack=compare&&(!!breakouts||canvas.clientWidth<620)
       const w=compare&&!stack?Math.floor(width/2):width,h=stack?Math.floor(height/2):height
       before.strokeMeters=reference||athlete.strokeMeters
       before.technique=techniques?undefined:reference?settings:live
       athlete.technique=techniques?undefined:settings
       before.techniques=published
       athlete.techniques=techniques
+      athlete.breakoutDrill=breakouts?.[0]
+      before.breakoutDrill=breakouts?.[1]
       const pose=skeleton(athlete,time)
+      const other=compare?skeleton(before,time):null
       const {x,y,dir,launch,done,wall}=pose.m
       const front=view==='front',top=view==='above',under=view==='under'
       const close=Math.max(1-ramp(Math.abs(wall),.55,1.26),ramp(done,-1.18,-.43))
       const dive=1-ramp(launch,.62,1.48)
       const fixed=view==='wall'
       const anchor=Math.min(athlete.pool-1.94,Math.max(1.94,x))
-      const cx=fixed?anchor:x+.1*dir*(1-close)
+      // One moving camera across both lanes preserves the actual gap.
+      const cx=breakouts?(x+other.m.x)/2+.12*dir:fixed?anchor:x+.1*dir*(1-close)
       // Keep high breaststroke breaths in frame without tracking each rise.
       const clearance=pose.m.stroke==='breaststroke'?.08*pose.m.swim:0
       const entry=pose.m.blockStart?ramp(launch,.36,.68)*(1-ramp(launch,.91,1.3)):0
-      const cy=top?0:fixed?mix(-.44,1.04,dive):y+.12*dive+clearance-.18*entry
-      const span=fixed?4.65:front?1.88:under?2.92:3.16
+      const cy=breakouts?(y+other.m.y)/2+.06:top?0:fixed?mix(-.44,1.04,dive):y+.12*dive+clearance-.18*entry
+      const span=breakouts?3.2+Math.abs(x-other.m.x):fixed?4.65:front?1.88:under?2.92:3.16
       const vertical=Math.max(span*h/w,top?pose.m.stroke==='butterfly'?2.22:1.75:mix(mix(front?1.42:1.72,2.24,close),2.34,dive))
       const horizontal=vertical*w/h
       Object.assign(camera,{zoom:view==='free'?zoom:1,left:-horizontal/2,right:horizontal/2,top:vertical/2,bottom:-vertical/2})
@@ -284,7 +288,9 @@ export function techniqueScene(canvas,swimmer){
       camera.lookAt(cx,cy,0)
       camera.updateProjectionMatrix()
       if(view==='free')deck('front',cx,orbit.yaw)
-      else deck(view,cx,angle,dir)
+      // The paired swimmers cross the metre labels at head height.
+      // Keep the grid and ticks clear for their horizontal comparison.
+      else deck(view,cx,angle,dir,false,!breakouts)
       renderer.setScissorTest(true)
       function draw(frame,left,bottom,subject){
         renderer.setViewport(left,bottom,w,h)
@@ -295,7 +301,7 @@ export function techniqueScene(canvas,swimmer){
         renderer.render(scene,camera)
       }
       draw(pose,0,stack?height-h:0,athlete)
-      if(compare)draw(skeleton(before,time),stack?0:width-w,0,before)
+      if(compare)draw(other,stack?0:width-w,0,before)
     }
     return {render,dispose}
   }catch(error){

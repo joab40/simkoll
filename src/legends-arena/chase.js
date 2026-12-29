@@ -18,6 +18,7 @@ const elite=Object.fromEntries(Object.entries(defaultTechniques).map(([stroke,ba
 export function chaseLane(chase){
   const {category,times,total,reactions,id}=chase
   return {lane:5,ghost:true,chase,times,total,reactions,startLevel:100,turnLevel:100,techniques:elite,
+    underLevels:Object.fromEntries(Object.keys(elite).map(stroke=>[stroke,100])),
     swimmers:[{nickname:'Rekordspöket · '+id,model:chaseModel(category)}]}
 }
 

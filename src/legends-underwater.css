@@ -1,0 +1,18 @@
+.under-player .start-viewport {aspect-ratio:1.18;max-height:490px}
+.lp-flight-modes.under-modes {grid-template-columns:none;grid-auto-columns:minmax(0,1fr);grid-auto-flow:column}
+.under-player .under-gap {position:absolute;inset:auto 0 50%;width:max-content;height:auto;margin:auto;pointer-events:none;
+  padding:4px 10px;background:#031931ed;color:white;border:1px solid #78e2ff;border-radius:20px;transform:translateY(20%);
+  font-size:clamp(11px,3.8cqw,14px);font-weight:750}
+.under-lane {position:absolute;inset:0 0 auto;display:flex;justify-content:space-between;align-items:start;gap:4px;padding:8px;pointer-events:none}
+.under-lane+.under-lane {top:50%;border-top:2px solid #78e2ff}
+.under-lane b {font-size:clamp(11px,3.8cqw,14px);border-radius:7px;padding:4px 8px;background:#031931e8;color:#8efcff}
+.under-lane+.under-lane b {color:#ffe28c}
+.under-player .start-marks {display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
+.under-player .start-marks button {overflow-wrap:anywhere}
+.under-lab .bal-stack label b {white-space:nowrap;margin-left:10px}
+.under-lab .bal-stack label span {line-height:1.25}
+@container startplayer (max-width:455px) {
+  .under-player .start-marks {grid-template-columns:repeat(6,minmax(0,1fr))}
+  .under-player .start-marks button {grid-column:span 2}
+  .under-player .start-marks button:nth-last-child(-n+2) {grid-column:span 3}
+}

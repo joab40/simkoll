@@ -166,7 +166,7 @@ function CycleBand({pose,stroke,profile,settings,range,jump}){
 }
 
 function Player({swimmer,stroke,settings,change,chapter,setChapter,view,selectView,live,busy,draftSet,liveSet}){
-  const medley=useMemo(()=>techniqueSwimmer(swimmer.avatar,'medley',swimmer.model,100,swimmer.turnLevel),[swimmer])
+  const medley=useMemo(()=>techniqueSwimmer(swimmer.avatar,'medley',swimmer.model,100,swimmer.turnLevel,50),[swimmer])
   const mixed=chapter==='medley'
   const subject=mixed?medley:swimmer
   const clips=useMemo(()=>clipsFor(swimmer,stroke,settings,medley),[swimmer,stroke,settings,medley])
@@ -352,11 +352,11 @@ export default function TechniqueStudio({accountId}){
   const [arena,setArena]=useState(false)
   const settings=editor.value[stroke]
   const change=(next,field)=>editor.change({...editor.value,[stroke]:next},field)
-  const swimmers=useMemo(()=>order.map(id=>techniqueSwimmer(id,stroke,wardrobe?team.members[id]:null,distance,50)),[stroke,team,wardrobe,distance])
+  const swimmers=useMemo(()=>order.map(id=>techniqueSwimmer(id,stroke,wardrobe?team.members[id]:null,distance,50,50)),[stroke,team,wardrobe,distance])
   const swimmer=swimmers.find(p=>p.avatar===avatar)
   const heat=useMemo(()=>({
     pool:25,laneCount:8,round:'Provlopp',event:{stroke,distance,relay:false},techniques:editor.value,
-    lanes:swimmers.map(({lane,times,total,reactions,name,model})=>({lane,times,total,reactions,swimmers:[{nickname:name,model}]})),
+    lanes:swimmers.map(({lane,times,total,reactions,name,model,turnLevel,underLevels})=>({lane,times,total,reactions,turnLevel,underLevels,swimmers:[{nickname:name,model}]})),
   }),[swimmers,stroke,distance,editor.value])
   return <section className="st" aria-label="Simteknikstudion">
     <div className="st-top">

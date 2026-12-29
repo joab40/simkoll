@@ -1,4 +1,6 @@
 import { flipTurn,turnProfile } from '../../shared/legends-turn.js'
+import { underwaterProfile } from '../../shared/legends-underwater.js'
+import { dolphinTiming,raceFlow,raceGain } from './underwater.js'
 import { fatigueAt } from '../../shared/legends-pacing.js'
 import { angleScale,backProgress,forearmAngle,sweepProgress } from '../../shared/legends-entry.js'
 import { characterTraits } from '../legends-graphics/identity.js'
@@ -83,6 +85,7 @@ function relayLane(row,team,pool,count,strokes){
     const {model,nickname,build,growth}=row.swimmers[first]
     const splits=times.slice(first,end)
     const leg=swimmer({model:raceKit(model),startLevel:i?0:row.startLevel,turnLevel:row.turnLevels?.[i],effort:row.efforts?.[i],name:nickname,build,growth,lane,times:splits,
+      underLevels:{[strokes[first]]:row.relayUnderLevels?.[i]},
       total:splits.reduce((sum,t)=>sum+t,0),reactions:[reaction]},pool,count,strokes.slice(first,end))
     return {...leg,number:i+1,start:entry.marks[first-1]??0,exchange:i>0,fromFar:first%2===1}
   })
@@ -144,7 +147,7 @@ export function raceFromHeat({lanes,event,pool,laneCount,round,partial,technique
     }
     const {model,nickname,build,growth,exhausted}=row.swimmers[0]
     return swimmer({model:raceKit(model),startLevel:row.startLevel,turnLevel:row.turnLevel,exhausted,effort:row.efforts?.[0],name:nickname,build,growth,techniques:row.techniques??techniques,best:row.best,ghost:row.ghost,chase:row.chase,lane:row.lane,times:row.times,
-      total:row.total,reactions:row.reactions},pool,laneCount,strokes)
+      underLevels:row.underLevels,total:row.total,reactions:row.reactions},pool,laneCount,strokes)
   }
   const swimmers=lanes.map(fromLane).sort((a,b)=>a.lane-b.lane)
   const race=raceField(swimmers,event,pool,laneCount,round,partial)
@@ -171,7 +174,7 @@ const examples=entries.map(p=>{
   // Technique demonstrations compare the same kick phases on a fixed clock.
   const skills={...p.skills,gap:0}
   const timing=swimRace(event,25,[{...p,skills,model}],()=>.5)
-  return swimmer({...p,skills,...timing,model,name:options.avatar[p.avatar]},25,8,['freestyle','freestyle'])
+  return swimmer({...p,skills,...timing,underLevels:undefined,model,name:options.avatar[p.avatar]},25,8,['freestyle','freestyle'])
 })
 export const duel=raceField(examples.slice(0,2),event,25,8,'Final')
 export const studio=raceField([...examples].sort((a,b)=>a.lane-b.lane),event,25,8,'Final')
@@ -290,14 +293,33 @@ export function sectionPlan(p,i,settings){
   const wait=breast&&turn?Math.max(0,release-breastKickTime(i,s)):0
   const pull=breast?pulloutTime(i,s)+wait:0
   // Target the crown of the head, not the centre of the pelvis.
-  const origin=p.legacyMotion?breakoutTime(p.avatar,i):breast?pull+2.12+s.glide:
+  let origin=p.legacyMotion?breakoutTime(p.avatar,i):breast?pull+2.12+s.glide:
     Math.min(at(13.45),Math.max(2.8,at(s.breakout-.82*p.size-.9*strain)+s.glide))
+  const level=p.underLevels?.[stroke]
+  const underwater=level!=null&&!p.legacyMotion&&!p.breakoutDrill?underwaterProfile(level,s):null
+  const returnAt=at(p.pool-5)
   const span=origin-release
-  const beats=breast?1:Math.min(Math.floor(span*2.6),s.beats||Math.max(1,Math.round(span*s.kick)))
-  const hz=breast?0:Math.max(beats/span,s.kick)
-  const kickoff=breast?breastKickTime(i,s)+wait:origin-beats/hz
-  return {start,origin,beats,hz,kickoff,pull,from,into,out,strain,open,turn,
-    inFive:start+at(p.pool-5),outTen:start+at(10),outFifteen:start+at(15)}
+  let beats=breast?1:Math.min(Math.floor(span*2.6),s.beats||Math.max(1,Math.round(span*s.kick)))
+  let hz=breast?0:Math.max(beats/span,s.kick)
+  let kickoff=breast?breastKickTime(i,s)+wait:origin-beats/hz
+  let flow
+  if(underwater&&beats>0&&returnAt>origin+.9){
+    // Keep the separate breaststroke pullout clock after a two-hand turn.
+    if(!breast)({origin,beats,hz,kickoff}=dolphinTiming(underwater,1/secondsPerMeter,origin,release,beats,s.kick))
+    flow=raceFlow(underwater,1/secondsPerMeter,origin,kickoff,beats,hz,pull,returnAt)
+  }
+  function crossing(d){
+    if(!flow)return start+at(d)
+    let a=2.8,b=returnAt
+    for(let j=0;j<28;j++){
+      const t=(a+b)/2
+      if(from+(t-2.8)/secondsPerMeter+raceGain(flow,t)<d)a=t
+      else b=t
+    }
+    return start+(a+b)/2
+  }
+  return {start,origin,beats,hz,kickoff,pull,from,into,out,strain,open,turn,underwater,flow,secondsPerMeter,
+    inFive:start+returnAt,get outTen(){return crossing(10)},get outFifteen(){return crossing(15)}}
 }
 
 // Keep the hip inside leg reach while the feet bear weight. After release,
@@ -369,6 +391,7 @@ export function motion(p,t){
     plan.origin=drill.origin
   }
   const {from,into,out,origin,turn}=plan
+  const underwater=drill?.profile??plan.underwater
   const steering=i===1?p.turnDrill:null
   // All joints use the same incoming clock. A short rotation starts later
   // relative to the split and reaches the pad at exactly the same instant.
@@ -536,14 +559,16 @@ export function motion(p,t){
     const weight=ramp(since,deep-(turn?.48:.52),deep)*(1-ramp(-until,-1.8,-1.15))
     // The approach to the surface is independent of the first arm catch.
     const surface=drill?.rise??origin
-    const rise=ramp(since,Math.max(deep,surface-1.85),surface+.26)
+    const riseTime=underwater?1.54+.62*underwater.u:1.85
+    const rise=ramp(since,Math.max(deep,surface-riseTime),surface+.26)
     const settle=ramp(since,surface-.39,surface+.32)
     y=mix(y,mix(-settings.depth/100,-.135,rise),weight)
-    const ascent=.16*Math.sin(Math.PI*rise)
+    const ascent=(underwater?underwater.angle*rad:.16)*Math.sin(Math.PI*rise)
     pitch=mix(pitch,.064*settle+ascent,weight)
   }
   const steadyClock=(drill?.strokeTime??(since-origin))*tempo
-  if(drill)distance-=drill.loss
+  if(drill)distance=drill.distance??(distance-drill.loss)
+  else if(plan.flow)distance+=raceGain(plan.flow,since)
   if(finish)distance=p.pool-1.303-finish.distance
   const breakout=legacy?ramp(elapsed,i?1.95:2.1,i?2.75:2.98):ramp(since,drill?origin:origin-.095,origin+.36)
   const swim=breakout*(1-ramp(entry?flip:-until,touch?-.69:-1.16,touch?-.21:-.71))
@@ -665,7 +690,7 @@ export function motion(p,t){
   // Keep the deep tuck separate from foot contact and wall extension.
   const curl=legacy?0:ramp(somersault,-.79,-.49)*(1-ramp(somersault,-.35,-.14))*settings.tuck/100
   const sweep=blockStart?sweepProgress(p.startLevel,settings):0
-  return {fatigue,effort,settings,sweep,backLevel,footTarget,pivot,origin,singleKick,insweep,exchange:p.exchange,x:returning?p.pool-distance:distance,y,z:p.z,pitch,roll,set,fold,launch,flip,done,alignment,armBend,
+  return {fatigue,effort,settings,sweep,backLevel,footTarget,pivot,origin,singleKick,insweep,underwater,exchange:p.exchange,x:returning?p.pool-distance:distance,y,z:p.z,pitch,roll,set,fold,launch,flip,done,alignment,armBend,
     returning,swim,breath,flyLift,clock,steadyClock,kickClock,profile,charge,finishCycles,tempo,dolphin,pulse,
     lateral,crawlRoll,backRoll,rollingIn,arch,curl,pullout,legPull:drill?.legPull,legacy,mirror,dir,stroke,backStart,blockStart,wall,until,since,
     distance,gap,openTurn,turn,touch,entrySpeed:entry?.speed,padReach:finish?.extension,index:i,previous:p.strokes[i-1]}
@@ -673,10 +698,11 @@ export function motion(p,t){
 
 // Fixed-clock reference poses remain available without a level. The
 // technique editor uses a common test level across all five avatars.
-export function techniqueSwimmer(avatar,stroke,look,distance=50,turnLevel){
-  const example=examples.find(p=>p.avatar===avatar)
+export function techniqueSwimmer(avatar,stroke,look,distance=50,turnLevel,underLevel){
+  const underLevels=underLevel==null?undefined:Object.fromEntries([...new Set(lengthsFor({stroke,distance},25))].map(key=>[key,underLevel]))
+  const example={...examples.find(p=>p.avatar===avatar),underLevels}
   if(stroke==='freestyle' && distance===50)return look?swimmer({...example,turnLevel,model:{...look,position:1}},25,8,example.strokes):{...example,turnLevel}
   const race={stroke,distance,relay:false}
   const timing=swimRace(race,25,[example],()=>.5)
-  return swimmer({...example,...timing,turnLevel,tempo:undefined,model:look?{...look,position:1}:example.model},25,8,lengthsFor(race,25))
+  return swimmer({...example,...timing,turnLevel,underLevels,tempo:undefined,model:look?{...look,position:1}:example.model},25,8,lengthsFor(race,25))
 }

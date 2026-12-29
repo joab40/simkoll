@@ -18,8 +18,10 @@ export function visibleHeat(heat,teams,visible,alias=id=>id){
     if(!visible.has(starter)){
       delete row.startLevel
       delete row.turnLevel
+      delete row.underLevels
     }
     if(row.turnLevels)row.turnLevels=row.turnLevels.map((level,i)=>visible.has(teams?.[entry.id]?.ids[i])?level:null)
+    if(row.relayUnderLevels)row.relayUnderLevels=row.relayUnderLevels.map((level,i)=>visible.has(teams?.[entry.id]?.ids[i])?level:null)
     return row
   })}
 }

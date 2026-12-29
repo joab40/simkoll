@@ -6,6 +6,7 @@ import { playerCategory, strokeName, wearOutfit } from './legends-player.js'
 import { neutralStart } from './legends-start.js'
 import { startLevel } from './legends-entry.js'
 import { turnLevel } from './legends-turn.js'
+import { underwaterLevel } from './legends-underwater.js'
 import { speedProfile } from './legends-speed.js'
 
 export const distances={
@@ -97,6 +98,13 @@ export function swimRace(event,pool,athletes,random=Math.random,plan='even'){
       else pose.turnLevel=level
     }
     const legStroke=event.relay?strokes[leg*lengths]:event.stroke
+    // Keep only the levels for strokes actually swum. The existing pace
+    // calculation includes training credit, so the pose adds no time bonus.
+    if(!p.legacyClock){
+      const read=stroke=>underwaterLevel(p.skills,stroke,(p.level||1)-1)
+      if(event.relay)(pose.relayUnderLevels??=[])[leg]=read(legStroke)
+      else pose.underLevels=Object.fromEntries([...new Set(strokes)].map(stroke=>[stroke,read(stroke)]))
+    }
     const gap=!p.legacyClock&&playerCategory(p.model)==='Dam'?paceGap(legStroke,event.distance,pool,p.skills?.gap):0
     const form=(random()-.5)*.021
     const effort=raceEffort(event.distance,s.endurance,s.focus,plan)

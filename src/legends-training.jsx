@@ -16,6 +16,7 @@ import Shop, { LoadoutButton } from './legends-shop.jsx'
 import { trainingArtist } from './legends-graphics/index.js'
 import { careerProgress,gameXp } from './legends-graphics/development.js'
 import { progressTurnLevel } from '../shared/legends-turn.js'
+import { progressUnderwaterLevel } from '../shared/legends-underwater.js'
 import { Sprite, face } from './legends-wardrobe.jsx'
 import { wearProduct } from '../shared/legends-outfit.js'
 import { openDemoTraining, demoDevelopment, demoLevels, demoPoints, demoWeek, demoTraining, storeDemoTraining } from './legends-demo.js'
@@ -33,8 +34,11 @@ function DemoCenter(key,shop,rules,memory,levels,gym,special,raceClass,favoriteS
   const week=demoWeek
   return body=>{
     const {state,revision}=body.action==='center'?openDemoTraining(key,memory,rules,levels):demoTraining(key,memory)
-    const turnLevel=state.round?.turn?progressTurnLevel(careerProgress(demoDevelopment(state.gainz,state,rules,levels).now)):undefined
-    const {next,...response}=trainingAction({state,revision,week,shop,gym,levels,special,raceClass,favoriteStroke,technique,turnLevel,points:demoPoints},body,Date.now(),String(revision+1))
+    const before=state.round?.turn||state.round?.breakout?
+      careerProgress(demoDevelopment(state.gainz,state,rules,levels).now,{levels,strokeCurve:special?.curve}):null
+    const turnLevel=state.round?.turn?progressTurnLevel(before):undefined
+    const underLevel=state.round?.breakout?progressUnderwaterLevel(before,state.round.breakout.stroke):undefined
+    const {next,...response}=trainingAction({state,revision,week,shop,gym,levels,special,raceClass,favoriteStroke,technique,turnLevel,underLevel,points:demoPoints},body,Date.now(),String(revision+1))
     if(next){
       const credited=demoLevels(next,levels,revision)
       if(credited!==next)Object.assign(response.center,trainingView(credited,week,demoPoints,revision+1,shop))
@@ -404,6 +408,7 @@ export default function TrainingCenter({fromProgress,homeLabel='Simhallen',initi
       choose={id=>{if(id!==mode){resetQuick();setNo3d(false);setMode(id)}}} limit={limit} setLimit={setLimit}
       tier={tier} pending={pending||!!live} play={()=>request('round-start')} no3d={no3d}>
       {(exchange||rhythm)&&<QuickDrill key={mode} kind={mode} model={playingModel} initialStroke={initialStroke||player.model.favoriteStroke}
+        progress={progress?.now}
         center={center} receipt={result} busy={pending} reset={resetQuick} finish={complete}
         prepare={(options,limit)=>send({action:'round-start',mode:skill,tier,[mode]:options,limit,revision:center.revision})}
         classic={()=>{resetQuick();setMode(skill);setLimit(0);setNo3d(true)}}/>}

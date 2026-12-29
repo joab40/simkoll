@@ -1,9 +1,22 @@
 import { ramp } from './race.js'
+import { underwaterProfile } from '../../shared/legends-underwater.js'
+import { waterFlow,waterGain } from './underwater.js'
 
 // Start in a settled streamline after the wall. Divide out the slower
 // practice clock so the swimmer follows exactly the same path at either pace.
 const glide=1.32
-export function breakoutPose(rules,ms,moves){
+export function drillFlow(rules,moves,level,settings){
+  const profile=underwaterProfile(level,settings)
+  const second=1000*rules.scale
+  const error=i=>Math.abs(moves[i]-rules.targets[i])/rules.window
+  const impulses=moves.slice(0,3).map((ms,i)=>({at:ms/second,span:.2,share:(1-.85*error(i))/3}))
+  const last=rules.targets[2]/second+.47
+  const tap=Math.max(last,(moves[3]??rules.targets[3])/second)
+  const flow=waterFlow(profile,1.76,impulses,last,rules.targets[3]/second,moves.length===4?error(3):0)
+  return {...flow,profile,tap}
+}
+
+export function breakoutPose(rules,ms,moves,level,settings){
   const second=1000*rules.scale
   const rise=glide+rules.targets[3]/second
   const at=i=>glide+(moves[i]??rules.duration)/second
@@ -25,6 +38,8 @@ export function breakoutPose(rules,ms,moves){
   // Recover the heels during the pull, then drive the legs on tap three.
   const windup=since-glide-rules.targets[2]/second+1.15
   const legPull=Math.min(1.09,windup+.21)+Math.max(0,since-at(2))
+  const flow=level==null?null:drillFlow(rules,moves,level,settings)
   return {since,rise,origin,strokeTime,kickoff:at(0),pull:at(1),legPull,pulse,loss,
+    profile:flow?.profile,distance:flow?2.85+1.76*ms/second+waterGain(flow,ms/second):undefined,
     dolphin:ramp(since-at(0),0,.19)*(1-ramp(since-at(2),.49,.78))}
 }

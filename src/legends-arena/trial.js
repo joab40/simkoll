@@ -6,7 +6,7 @@ import { trialIntro, trialScore } from '../../shared/legends-trials.js'
 import { chaseLane } from './chase.js'
 
 export function trialHeat(event,pool,person,score,ghost,opponent){
-  const lane=({times,total,reactions,techniques,efforts,startLevel,turnLevel},number,swimmer)=>({times,total,reactions,efforts,startLevel,turnLevel,...(techniques&&{techniques}),lane:number,swimmers:[swimmer]})
+  const lane=({times,total,reactions,techniques,efforts,startLevel,turnLevel,underLevels},number,swimmer)=>({times,total,reactions,efforts,startLevel,turnLevel,underLevels,...(techniques&&{techniques}),lane:number,swimmers:[swimmer]})
   const lanes=[{...lane(score,4,person),best:ghost?.total}]
   if(opponent){
     lanes.push(lane(opponent.score,5,opponent))

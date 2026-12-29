@@ -686,6 +686,7 @@ export default function LegendsCareer({ accountId, initialDay, initialMeet, init
       {screen==='progress' && <MyProgress goals={()=>go('goals')} player={player} progress={progress} demo={demo} session={session}
         start={stroke=>go('start',{stroke,fromProgress:true})}
         trainTurn={stroke=>go('center',{mode:'turn',event:{stroke},fromProgress:true})}
+        trainBreakout={stroke=>go('academy',{mode:'breakout',event:{stroke},fromProgress:true})}
         advise={tip=>tip.screen==='studio'?edit('studio'):go(tip.screen,tip.options)}
         back={()=>go('home')} train={()=>go('center')} special={stroke=>go('special',{stroke})}/>}
       {(screen==='trial'||screen==='records'||screen==='tour')&&<Trials initialMeet={lesson?.meetId||(demo&&initialMeet)} reportRace={reportRace} panel={lesson?.panel} demoDay={demoDay} onProgress={updateProgress} initial={screen} pool={lesson?.pool??(outdoors?50:25)} player={player}

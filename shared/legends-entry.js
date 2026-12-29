@@ -59,6 +59,14 @@ export function motionSnapshot(row){
   for(const key of ['startLevel','turnLevel']){
     if(Number.isInteger(row?.[key])&&row[key]>=0&&row[key]<=100)levels[key]=row[key]
   }
+  if(row?.underLevels){
+    const saved={}
+    for(const stroke of ['freestyle','backstroke','breaststroke','butterfly']){
+      const value=row.underLevels[stroke]
+      if(Number.isInteger(value)&&value>=0&&value<=100)saved[stroke]=value
+    }
+    if(Object.keys(saved).length)levels.underLevels=saved
+  }
   return levels
 }
 

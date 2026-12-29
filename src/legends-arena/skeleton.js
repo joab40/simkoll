@@ -415,7 +415,9 @@ function breastLeg(knee,ankle,foot,m,hip,side){
   const cycle=recovery>m.swim?.24+(pull-.78)*.73:m.kickClock
   const [upper,lower,kneeOut,shinOut,turn,flex]=track(cycle-Math.floor(cycle),whip)
   const {heels,feet,legs}=m.settings
-  const thigh=polar(-.456,upper).applyAxisAngle(Y,side*kneeOut)
+  // Keep the knees closer to the streamline during the pullout only.
+  const compact=recovery>m.swim&&m.underwater?1.12-.24*m.underwater.u:1
+  const thigh=polar(-.456,upper*compact).applyAxisAngle(Y,side*kneeOut*compact)
   const bend=lower*(1+(heels-100)*.006)*(recovery>m.swim?1:.87)
   const shin=polar(-.44,bend).applyAxisAngle(Y,side*shinOut*legs/100)
   const toes=polar(-1,bend+flex).applyAxisAngle(Y,side*Math.min(pi/2,turn*feet/25))

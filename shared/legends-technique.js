@@ -1,5 +1,6 @@
 import { backFlightFields,entryFields,flightFields } from './legends-entry.js'
 import { flipTurn,turnFields } from './legends-turn.js'
+import { underwaterFields } from './legends-underwater.js'
 
 // One bounded profile per stroke. Entry targets also guide practice.
 const scale=(id,label,min=70,max=130)=>[id,label,100,min,max,5,'%']
@@ -35,8 +36,7 @@ export const groupsFor=stroke=>[
   ...movement[stroke],
   [stroke==='backstroke'?'Ryggstart':'Pallstart',...entryFields(stroke==='backstroke')],
   stroke==='backstroke'?['Båge och ingång',...backFlightFields]:['Bensvep från pall',...flightFields],
-  ['Streamline och uppgång',
-    angle('line','Streamline',6),['depth','Djup under vattnet',85,60,125,5,'cm']],
+  ['Streamline och uppgång',...streamlineFields],
   ['Undervattensarbete',...(stroke==='breaststroke'?
     [delay('kickAt','Tidpunkt för fjärilskick'),delay('pull','Förskjut svaldrag')]:
     [['kick','Delfinkickar per sekund',1.9,1.2,2.6,.1,''],['beats','Antal kickar',0,0,8,1,'st'],
@@ -44,6 +44,7 @@ export const groupsFor=stroke=>[
     ['glide','Förskjut uppgång',0,-.25,.45,.05,'s']],
   ['Vändning och frånskjut',...turnFields(flipTurn(stroke))],
 ]
+export const streamlineFields=[angle('line','Streamline',6),['depth','Djup under vattnet',85,60,125,5,'cm'],...underwaterFields]
 const fields=Object.fromEntries(Object.keys(movement).map(key=>[key,groupsFor(key).flatMap(group=>group.slice(1))]))
 const defaults=rows=>Object.fromEntries(rows.map(([key,,initial])=>[key,initial]))
 export const standardTechnique=Object.freeze(defaults(Object.values(fields).flat()))

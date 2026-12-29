@@ -1,6 +1,7 @@
 import GymLab from './legends-gym-lab.jsx'
 import StartLab from './legends-start-lab.jsx'
 import TurnLab from './legends-turn-lab.jsx'
+import UnderwaterLab from './legends-underwater-lab.jsx'
 import CurveLab from './legends-curve-lab.jsx'
 import React, { useId, useMemo, useRef, useState } from 'react'
 import { families, tiers } from '../shared/legends-shop.js'
@@ -348,7 +349,7 @@ export default function BalanceStudio({draft,onChange}){
   const [tab,selectTab]=useState('career')
   const {guard}=React.useContext(StudioContext)
   const setTab=next=>{if(next!==tab&&(guard?.current?.()??true))selectTab(next)}
-  const special=tab==='special',career=tab==='career',starts=tab==='starts',turns=tab==='turns'
+  const special=tab==='special',career=tab==='career',starts=tab==='starts',turns=tab==='turns',under=tab==='under'
   const gym=tab==='gym',competition=tab==='competition',levelTab=tab==='levels'
   const state = draft || initial
   const {profile,plan,rules,week,metric} = state
@@ -368,9 +369,9 @@ export default function BalanceStudio({draft,onChange}){
   }
   return <div className="bal-studio">
     <div className="bal-banner">
-      <div className="bal-intro"><span>Swim Legends · {turns?'Vändningar':starts?'Startteknik':gym?'Gymmet':levelTab?'Nivåer och belöningar':competition?'Tävlingar och dueller':career?'Simmarkarriär':special?'Träningsregler':seasonWeeks+' veckor'}</span>
+      <div className="bal-intro"><span>Swim Legends · {under?'Undervatten':turns?'Vändningar':starts?'Startteknik':gym?'Gymmet':levelTab?'Nivåer och belöningar':competition?'Tävlingar och dueller':career?'Simmarkarriär':special?'Träningsregler':seasonWeeks+' veckor'}</span>
         <h2>Balansstudion 3.0</h2>
-        <p>{turns?'Följ volt eller tvåhandsvändning i 3D. Testa hur teknik och träning påverkar rotationen, fotkontakten och glidet ut från väggen.':starts?'Prova olika startnivåer i 3D. Justera pallstartens bensvep, ryggstartens båge och ingång samt målvinkel och grön zon för båda starterna.':gym?'Justera viktsteg, styrkeutveckling, simulering och tajming. Jämför med dagens spel innan du publicerar för klubben.':levelTab?'Ställ in karriärens klasser, grundfart, seniorkval och nivåbonusar. Prova dina ändringar innan du publicerar.':competition?'Alla starter är gratis. Välj hur många starter som ger belöning och prova utfallet för touren, dueller och lagkapper.':career?'Två simmare får samma träningsmängd. Byt gren och se hur fart och uthållighet påverkar deras tider över flera säsonger.':special?'Prova hur energin räcker och hur snabbt ett simsätt utvecklas. Publicera när klubben är redo.':'Jämför dagens spel med egna regler. Säsongstestet använder fiktiva spelare och påverkar inga spelkonton.'}</p>
+        <p>{under?'Jämför kickarna och farten in i första armtaget i två synkroniserade 3D-vyer.':turns?'Följ volt eller tvåhandsvändning i 3D. Testa hur teknik och träning påverkar rotationen, fotkontakten och glidet ut från väggen.':starts?'Prova olika startnivåer i 3D. Justera pallstartens bensvep, ryggstartens båge och ingång samt målvinkel och grön zon för båda starterna.':gym?'Justera viktsteg, styrkeutveckling, simulering och tajming. Jämför med dagens spel innan du publicerar för klubben.':levelTab?'Ställ in karriärens klasser, grundfart, seniorkval och nivåbonusar. Prova dina ändringar innan du publicerar.':competition?'Alla starter är gratis. Välj hur många starter som ger belöning och prova utfallet för touren, dueller och lagkapper.':career?'Två simmare får samma träningsmängd. Byt gren och se hur fart och uthållighet påverkar deras tider över flera säsonger.':special?'Prova hur energin räcker och hur snabbt ett simsätt utvecklas. Publicera när klubben är redo.':'Jämför dagens spel med egna regler. Säsongstestet använder fiktiva spelare och påverkar inga spelkonton.'}</p>
       </div>
       {tab==='season'&&<Headline kit={kit} runs={runs}/>}
     </div>
@@ -383,9 +384,11 @@ export default function BalanceStudio({draft,onChange}){
       <button type="button" aria-pressed={gym} onClick={()=>setTab('gym')}>Gymmet</button>
       <button type="button" aria-pressed={starts} onClick={()=>setTab('starts')}>Starter</button>
       <button type="button" aria-pressed={turns} onClick={()=>setTab('turns')}>Vändningar</button>
+      <button type="button" aria-pressed={under} onClick={()=>setTab('under')}>Undervatten</button>
     </div>
     {starts&&<StartLab/>}
     {turns&&<TurnLab/>}
+    {under&&<UnderwaterLab/>}
     {gym&&<GymLab Numeric={Numeric}/>}
     {levelTab&&<LevelLab Numeric={Numeric}/>}
     {special&&<SpecialBalance/>}

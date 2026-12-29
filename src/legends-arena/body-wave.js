@@ -28,7 +28,7 @@ export function bodyWave(m){
   const legBeat=2*cycle*(kickTime-.02)
   const power=mix(s.kickOne,s.kickTwo,.5-.5*Math.cos(cycle*(kickTime-.12)))/100
   const phase=single?pullout*11:pulse
-  const strength=single||dolphin
+  const strength=(single||dolphin)*(m.underwater?.wave??1)
   function displacement(delay,amplitude,control,phaseAngle=beat){
     const onset=ramp(phase,delay,delay+1.15)
     return -amplitude*(strength*onset*Math.sin(phase-delay)+fly*control*Math.sin(phaseAngle-delay))
@@ -36,13 +36,13 @@ export function bodyWave(m){
   const chest=displacement(0,.042,s.wave/100)
   const abdomen=displacement(1,.052,(s.wave+s.hipWave)*s.abdomenWave/20000)
   const hip=displacement(2,.066,s.hipWave/100)
-  const drive=strength*ramp(phase,3.1,4.25)
+  const drive=(single||dolphin)*ramp(phase,3.1,4.25)
   const knee=displacement(3.1,.105,power,legBeat)-.046*(drive+fly*power)
   // The heel trails the thigh on the downbeat. A one-way knee hinge
   // avoids bending the joint backwards when both legs straighten.
   // The surface kick stays shallower so the feet still push against
   // water. Keep the deeper underwater kick after starts and turns.
-  const bend=.26*drive*(1-Math.sin(phase-5.15))+.18*fly*power*(1-Math.sin(legBeat-5.15))
+  const bend=.26*drive*(m.underwater?.bend??1)*(1-Math.sin(phase-5.15))+.18*fly*power*(1-Math.sin(legBeat-5.15))
   const thigh=Math.asin((hip-knee)/.456)
   const ankle=displacement(5.8,.115,power,legBeat)
   return {hip,abdomen,chest,neck:chest*.24,thigh,calf:thigh-bend,ankle}
