@@ -24,7 +24,7 @@ export async function pilotGroups(setting,betaGroupId,invited){
   }))).filter(g=>g.people.length)
 }
 
-export async function hangoutAdmin(request,actor,setting,betaGroupId,invited,current){
+export async function hangoutAdmin(request,actor,setting,betaGroupId,invited,current,togetherAvailable){
   check(actor?.role==='superadmin'&&uuid(actor.sub),'Endast superadmin kan hantera Simhäng.',403)
   const {action,enabled,pair,config}=request.body
   const editing=action==='hangout-set'
@@ -32,13 +32,15 @@ export async function hangoutAdmin(request,actor,setting,betaGroupId,invited,cur
     check(typeof enabled==='boolean','Välj om Simhäng ska vara på eller av.',400)
     check(config===(current?.config??null))
   }
-  let groups=[]
+  let groups=[],together=[]
   // Disabling must still work when a player or their training group has left.
   if(!editing||enabled){
     groups=await pilotGroups(setting,betaGroupId,invited)
-    if(groups.length>1){
+    if(groups.length>1||togetherAvailable){
       const room=await readPilot(roomKey,true)
       for(const group of groups)for(const p of group.people)if(inBetaGroup(room,p.id))p.betaAcross=true
+      if(togetherAvailable&&room?.betaTogether===true&&room.allowed?.length<=3)
+        together=groups.flatMap(g=>g.people.filter(p=>p.betaAcross).map(p=>p.id))
     }
   }
   if(editing){
@@ -46,6 +48,7 @@ export async function hangoutAdmin(request,actor,setting,betaGroupId,invited,cur
     if(enabled){
       check(!current?.enabled,'Stäng av det förra paret först.')
       check(Array.isArray(pair)&&pair.length===2&&pair.every(uuid)&&pair[0]!==pair[1],'Välj två olika klubbkompisar.',400)
+      check(!pair.every(id=>together.includes(id)),'De spelar redan Simhäng i betagruppen.',400)
       const hosts=pair.map(id=>groups.find(g=>g.people.some(p=>p.id===id)))
       const both=key=>hosts.every((g,i)=>g.people.some(p=>p.id===pair[i]&&p[key]))
       check(hosts.every(Boolean)&&(hosts[0]===hosts[1]||both('across')||both('betaAcross')),
@@ -61,7 +64,8 @@ export async function hangoutAdmin(request,actor,setting,betaGroupId,invited,cur
     await writeAuditLog(request,{eventType:'legends_hangout',role:'coach',details:{enabled}})
     current=saved
   }
-  return {enabled:current?.enabled===true,config:current?.config??null,groups,...(current?.enabled&&{pair:current.pair})}
+  return {enabled:current?.enabled===true,config:current?.config??null,groups,...(current?.enabled&&{pair:current.pair}),
+    ...(together.length>=2&&{together})}
 }
 
 export function canHangout(state,group,me,rows){
@@ -100,8 +104,7 @@ export async function hangoutView(state,group,me,rows){
   return room
 }
 
-export async function hangoutMove(state,group,me,rows,body,retry=true){
-  const now=Date.now()
+function applyMove(state,group,me,rows,body,now){
   const room=view(state,group,me,rows,now)
   check(room,'Simhäng är inte tillgängligt.',403)
   check(room.peer===body.recipient&&room.config===body.config&&(room.sessionId??null)===(body.sessionId??null))
@@ -142,11 +145,60 @@ export async function hangoutMove(state,group,me,rows,body,retry=true){
     check(Number.isInteger(pick)&&pick>=0&&pick<questionsFor(session.edition)[round].answers.length,'Välj en replik.',400)
     next.session={...session,picks:session.picks.map((list,n)=>n===i?[...list,pick]:list)}
   }
+  return next
+}
+
+export async function hangoutMove(state,group,me,rows,body,retry=true){
+  const now=Date.now()
+  const next=applyMove(state,group,me,rows,body,now)
   const saved=await store(state,next)
   // Two swimmers can answer at once. Revalidate sender, round, room and
   // config before merging the second choice or honouring a simultaneous exit.
-  if(!saved&&retry&&['pick','learn','leave','forget'].includes(move))
+  if(!saved&&retry&&['pick','learn','leave','forget'].includes(body.move))
     return hangoutMove(await latest(),group,me,rows,body,false)
   check(saved)
   return {hangout:view(saved,group,me,rows,now)}
+}
+
+// Up to three sessions, one per pair. Only the two participants see their
+// choices. The room revision prevents a late move restoring a removed player.
+function betaGame(room,team,me,peer){
+  const pair=[me,peer].sort()
+  const key=pair.join('/')
+  const game=room.games?.[key]
+  const current=game?.config===room.config?game:{}
+  return {key,state:{...current,enabled:true,pair,groups:pair.map(id=>team.get(id).club_group),config:room.config}}
+}
+
+export async function betaHangouts(room,team,group,me,rows,existing){
+  const now=Date.now(),views=[]
+  let cleanup
+  for(const id of team.keys()){
+    if(id===me||id===existing?.peer)continue
+    const {key,state}=betaGame(room,team,me,id)
+    const item=view(state,group,me,rows,now)
+    if(item)views.push(item)
+    if(state.session?.until<=now){
+      const {session,...rest}=state
+      cleanup??={...room.games}
+      cleanup[key]={...rest,waitUntil:session.until+60000}
+    }
+  }
+  if(cleanup)await storePilot(roomKey,room,{...room,games:cleanup}).catch(()=>{})
+  return views
+}
+
+export async function betaHangoutMove(room,team,group,me,rows,body){
+  const peer=body.recipient
+  check(peer!==me&&team.has(peer),'Välj en kompis i betagruppen.',403)
+  for(let attempt=0;attempt<3;attempt++){
+    check(inBetaGroup(room,me)&&inBetaGroup(room,peer)&&room.betaTogether===true&&room.config===body.config)
+    const now=Date.now()
+    const {key,state}=betaGame(room,team,me,peer)
+    const next=applyMove(state,group,me,rows,body,now)
+    const saved=await storePilot(roomKey,room,{...room,games:{...room.games,[key]:next}})
+    if(saved)return {hangout:view(next,group,me,rows,now)}
+    room=await readPilot(roomKey)
+  }
+  check(false)
 }

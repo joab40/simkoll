@@ -153,3 +153,5 @@
   font-size:14px;font-weight:800;line-height:1.2;text-wrap:balance;align-self:end}
 .hw-pair>div+div .hw-says {--bubble:#ffe696}
 .hw-says::after {content:"";position:absolute;left:50%;translate:-50%;top:99%;border:6px solid transparent;border-top-color:var(--bubble)}
+.sc-game .hw-hang-links {display:flex;gap:8px;flex-wrap:wrap}
+.sc-game .hw-hang-links button.hw-hang-link {flex:1 1 200px;overflow-wrap:anywhere}

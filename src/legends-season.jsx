@@ -14,7 +14,7 @@ const list={action:'km-season-list'}
 function draftFor(data,group_id,club_wide=false){
   const people=seasonMembers({group_id,club_wide},data.people)
   const count=Math.max(2,Math.min(4,Math.floor(people.length/4)))
-  return {title:'Lagkappsserien '+data.today.slice(0,4),first_date:data.today,interval_weeks:2,group_id,
+  return {title:'Lagkappsserien '+data.today.slice(0,4),first_date:data.today,interval_weeks:2,group_id,club_wide,
     teams:distribute(people,Array.from({length:count},(_,i)=>newTeam(i)))}
 }
 
@@ -80,7 +80,7 @@ function Editor({draft,data,profiles,send,change,cancel}){
           update({club_wide:e.target.checked,teams:draftFor(data,draft.group_id,e.target.checked).teams})
           resetLineups(value=>value+1)
         }}/>Blanda träningsgrupper</label>
-        <small>{draft.club_wide?people.length+' spelare har valt att synas för andra grupper. Schemat följer värdgruppens viloveckor.':'Skapa en serie för alla som delar sin avatar med andra träningsgrupper.'}</small>
+        <small>{draft.club_wide?people.length+' spelare tillgängliga för blandade lag. Schemat följer värdgruppens viloveckor.':'Ta med betagruppen och spelare som delar sin avatar med andra träningsgrupper.'}</small>
       </div>}
       {projection&&<p className="km-hint">{projection.rounds.length} omgångar · {2*(draft.teams.length-1)} dueller per lag · 4 × 50 m i 25 m-bassäng. Viloveckor hoppas över.</p>}
       {projection&&<details><summary>Preliminärt schema · {projection.rounds[0].date} – {projection.rounds.at(-1).date}</summary>
@@ -189,7 +189,10 @@ export default function SeasonDesk({code,coach=false,profiles=[],player,save,gua
         {draft?<Editor {...{data,draft,profiles,send}} cancel={()=>{if(leave()){if(s?.status==='draft')send(list);else{edit(null);setDirty(false)}}}}
           change={value=>{setDraft(value);setDirty(true);setNote('');setError('')}}/>:
           s?<SeriesBoard key={s.id} {...{data,coach,demo,request,send}} edit={()=>edit(s)}/>:
-          <SeasonList {...{data,coach,send}} create={()=>edit(draftFor(data,data.groups[0].id))}/>}
+          <SeasonList {...{data,coach,send}} create={()=>{
+            const beta=data.people.filter(p=>p.together)
+            edit(draftFor(data,beta[0]?.group||data.groups[0].id,new Set(beta.map(p=>p.group)).size>1))
+          }}/>}
       </fieldset>}
     </div>
   </HistoryContext.Provider>

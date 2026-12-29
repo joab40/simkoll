@@ -62,7 +62,7 @@ export function DuelPicker({duel,best,person,busy,club,demo}){
   if(!joined||!people.length)return <div className="pb-empty">
     <b>{joined?'Ingen delad tid i den här grenen ännu':'Hitta dina simmarkompisar'}</b>
     <p>{joined?'Prova en annan gren eller bassäng. Du kan dela dina egna spel-PB under Min synlighet i klubben.':
-      'Gå med i Klubbrummet för att utmana kompisar i din träningsgrupp.'}</p>
+      'Gå med i Klubbrummet för att utmana dina simmarkompisar.'}</p>
     <div className="pb-actions">
       {joined&&<button type="button" onClick={refresh}>Uppdatera</button>}
       {club&&<button type="button" onClick={club}>Till Klubbrummet →</button>}
@@ -85,7 +85,7 @@ export function DuelPicker({duel,best,person,busy,club,demo}){
     </button>)}</div>
     <div aria-live="polite">{opponent&&<Matchup {...{person,opponent}} mine={best?.total}/>}</div>
     <small>{opponent&&!opponent.total?'Kompisen kan ta emot en utmaning redan före sitt första PB.':
-      'Du kan simma mot kompisens sparade tid. Inom din grupp kan ni även skicka utmaningar.'}</small>
+      'Du kan simma mot kompisens sparade tid. I din grupp och i en gemensam betagrupp kan ni också skicka utmaningar.'}</small>
   </section>
 }
 

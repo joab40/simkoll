@@ -28,27 +28,44 @@ export function HangoutSettings({code,send}){
   }
   const people=data?.groups.flatMap(g=>g.people.map(p=>({...p,group:g.id,label:p.nickname+' · '+g.name})))||[]
   const first=people.find(p=>p.id===pair[0])
+  const together=people.filter(p=>data?.together?.includes(p.id))
+  const compatible=(a,b)=>a.id!==b.id&&(a.group===b.group||a.across&&b.across||a.betaAcross&&b.betaAcross)&&
+    !(together.includes(a)&&together.includes(b))
+  const partners=first?people.filter(p=>compatible(first,p)):[]
+  const choices=people.filter(p=>people.some(other=>compatible(p,other)))
   return <section className="legends-beta-settings legends-hangout-settings">
-    <div><h2>Simhäng{data&&(data.enabled?' · På för två':' · Avstängt')}</h2>
-      <p>Två klubbkompisar kan bjuda in varandra i Klubbrummet och på kartan. De väljer bland färdiga repliker. Efter tre möten som båda valt att räkna lär sig avatarerna varandras segergest.</p>
-      <p>Över gruppgränsen behöver båda ingå i samma synliga betagrupp eller ha valt att synas för andra grupper.</p>
-      <p>Spelarna startar själva mötet och kan tacka nej eller lämna. Inga notiser skickas. När du stänger av försvinner även parets framsteg.</p>
+    <div className="sl-room-head">
+      <h2>Simhäng · Minispel för två</h2>
+      <b data-on={!!together.length||!!data?.enabled}>Manuellt · 0 tokens</b>
     </div>
-    {data?.enabled?<p role="status">{pair.map(id=>people.find(p=>p.id===id)?.label||'Spelare ej tillgänglig').join(' och ')}</p>:
-      !data?!error&&<p role="status">Hämtar klubbkompisar…</p>:
-      !people.length?<p>Minst två betaspelare behöver gå med i Klubbrummet.</p>:
-      [0,1].map(i=><label key={i}>Klubbkompis {i+1}
-        <select value={pair[i]} disabled={saving||i===1&&!first}
-          onChange={e=>choose(i?[pair[0],e.target.value]:[e.target.value,''])}>
-          <option value="">Välj spelare</option>
-          {people.filter(p=>!i||first&&p.id!==first.id&&(p.group===first.group||p.across&&first.across||p.betaAcross&&first.betaAcross))
-            .map(p=><option key={p.id} value={p.id}>{p.label}</option>)}
-        </select>
-      </label>)}
-    {data&&(data.enabled||people.length>0)&&<button type="button" className={data.enabled?'secondary-button':'primary-button'}
-      onClick={toggle} disabled={saving||!data.enabled&&!pair.every(Boolean)}>
-      {saving?'Sparar…':data.enabled?'Stäng av Simhäng':'Öppna Simhäng för paret'}
-    </button>}
+    <div>
+      <p>Två spelare bjuder in varandra på kartan eller i Klubbrummet och väljer bland färdiga svar. Efter tre sparade möten lär sig avatarerna varandras segergest.</p>
+      {together.length>0?<p role="status"><strong>Ingår för {together.map(p=>p.nickname).join(', ')}.</strong> Spelarna väljer själva vem de vill möta. Du behöver inte välja par här.</p>:
+        <p>Vill du att alla i betagruppen ska kunna spela ihop? Slå på <strong>Spela tillsammans över gruppgränserna</strong> under Tränarstyrt betatest ovan och spara.</p>}
+      <p>Automatiska AI-samtal styr du separat under AI och tokens.</p>
+    </div>
+    {data?.enabled?<div>
+      <p role="status"><strong>Fast par</strong> · {pair.map(id=>people.find(p=>p.id===id)?.label||'Spelare ej tillgänglig').join(' och ')}</p>
+      <p>Om du stänger av det fasta paret raderas parets sparade möten. Betagruppen kan fortsätta spela.</p>
+      <button type="button" className="secondary-button" disabled={saving} onClick={toggle}>{saving?'Sparar…':'Stäng av fast par'}</button>
+    </div>:!data?!error&&<p role="status">Hämtar klubbkompisar…</p>:
+      !choices.length?!together.length&&<p>För ett fast par behöver två spelare vara med i Klubbrummet och kunna se varandra.</p>:
+      <details className="sl-manual-pair">
+        <summary>{together.length?'Välj ett separat fast par':'Välj ett fast par i stället'}</summary>
+        <div>
+          {[choices,partners].map((options,i)=><label key={i}>Spelare {i+1}
+            <select value={pair[i]} disabled={saving||i===1&&!first}
+              onChange={e=>choose(i?[pair[0],e.target.value]:[e.target.value,''])}>
+              <option value="">{i&&!first?'Välj spelare 1 först':'Välj spelare'}</option>
+              {options.map(p=><option key={p.id} value={p.id}>{p.label}</option>)}
+            </select>
+          </label>)}
+          <button type="button" className="primary-button" onClick={toggle} disabled={saving||!partners.some(p=>p.id===pair[1])}>
+            {saving?'Sparar…':'Öppna för valt par'}
+          </button>
+        </div>
+        <p>Här visas bara par som kan se varandra och som behöver en egen inbjudan till Simhäng.</p>
+      </details>}
     {error&&<p role="alert">{error} <button type="button" className="text-button" onClick={()=>load(n=>n+1)}>Hämta igen</button></p>}
   </section>
 }

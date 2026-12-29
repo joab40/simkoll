@@ -149,3 +149,21 @@ test('the 3D ghost replays the actual taps through rewinds, in either tempo, and
     }
   }
 })
+test('weekly stars count a selected away teammate once and ignore unrelated or old-group counters',async()=>{
+  const player=(id,group)=>({profile_id:id,club_key:'key-'+id,club_group:group,profiles:{training_group:group},
+    stars:[{group,week:monday,stars:2}]})
+  const a=player('a','junior'),b=player('b','junior'),d=player('d','ungdom_svart'),e=player('e','ungdom_svart')
+  d.stars.unshift({group:'junior',week:monday,stars:3})
+  const invited=[a,b,d,e].map(p=>p.profile_id)
+  const read=async q=>{
+    if(q.includes('club_group=eq.junior'))return Response.json([a,b])
+    assert.match(q,/club_key=in\.\(key-d\)/)
+    return Response.json([d,e])
+  }
+  const social={team:async key=>key===a.club_key?new Map([a,b,d].map(p=>[p.club_key,p])):null}
+  const all=await huntTeam('a','junior',invited,read,social)
+  assert.deepEqual(all.others,[b.stars,b.stars])
+  assert.equal(huntRewards({huntTeam:a.stars},monday,all).progress.total,6)
+  d.profiles.training_group='junior'
+  assert.deepEqual((await huntTeam('a','junior',invited,read,social)).others,[b.stars])
+})

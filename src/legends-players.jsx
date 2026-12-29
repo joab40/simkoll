@@ -245,7 +245,7 @@ function GroupCards({code,group,offset,profiles,navigate,teams}){
   if(error)return <div className="lc-line"><p role="alert">{error}</p><button type="button" onClick={refreshData}>Hämta igen</button></div>
   if(!data)return <p role="status">Hämtar spelare och lag…</p>
   const {board}=data
-  const people=data.people.filter(p=>teams&&board?.wide?p.friends:!p.otherGroup)
+  const people=data.people.filter(p=>teams&&board?.wide?p.friends:!p.otherGroup||!teams&&p.together)
   const names=new Map(profiles.map(p=>[p.id,p]))
   const matches=people.filter(p=>{
     const profile=names.get(p.profileId)
@@ -255,7 +255,7 @@ function GroupCards({code,group,offset,profiles,navigate,teams}){
   return <>
     {practice&&<p className="lc-note">Övningsläge · Exempelspelare och lag. Ändringar försvinner när du lämnar gruppen.</p>}
     <div className="lc-line pc-tools">
-      <div><h3>{data.group} · {people.length} {people.length===1?'avatar':'avatarer'}</h3>
+      <div><h3>{data.group}{!teams&&people.some(p=>p.otherGroup&&p.together)&&' och betagruppen'} · {people.length} {people.length===1?'avatar':'avatarer'}</h3>
         <p>{date(data.week)} – {date(planningAddDays(data.week,6))} · {board?
           !board.published?'Utkast':board.simulated?'Simulerad lagkapp':'Publicerad lagkapp':'Ingen sparad lagkapp'}</p></div>
       {!teams&&people.length>0&&<input type="search" placeholder="Sök simmare, avatar eller lag" aria-label="Sök simmare, avatar eller lag" value={query} onChange={e=>search(e.target.value)}/>}
@@ -274,7 +274,7 @@ function GroupCards({code,group,offset,profiles,navigate,teams}){
           style={{'--team':spot?clubColors[board.teams[spot.team].color]:'var(--pale)'}}>
           <span className="pc-art"><b>Nivå {person.level}</b><Figure person={person}/></span>
           <strong>{person.nickname}</strong>
-          <small>{p?.displayName||p?.username||options.style[person.model.style]}</small>
+          <small>{person.otherGroup&&person.otherGroup+' · '}{p?.displayName||p?.username||options.style[person.model.style]}</small>
           <Team person={person} board={board}/>
         </button>
       })}</div>

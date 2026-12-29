@@ -74,7 +74,7 @@ export async function legendsTrials(profileId,group,body,gameFilter,studio,invit
     check(body.avatarRevision===player.revision,'Avataren har ändrats. Öppna spelet igen.')
     const [km,{development},opponent]=await Promise.all([meets(),
       trainingContext(profileId,group,player,{development:true,today,balances:!!body.price&&!duel}),
-      invitedRace?challengeOpponent(player,group,invited,body):duel?duelOpponents(player,group,invited,body,clubSetting):null])
+      invitedRace?challengeOpponent(player,group,invited,body,clubSetting):duel?duelOpponents(player,group,invited,body,clubSetting):null])
     const progress=careerProgress(development.now,{levels:levelRules(studio?.levels?.value),strokeCurve:specialRules(studio?.special?.value).curve})
     const active=beginTrial(body,player.model,progress,{wallet:player.training_state,tests:state.tests,km,ledger:state.ledger,socialStarts:social,duel:!!opponent,
       lookupRecord,changes:studio?.records?.value,plans:state.plans,tourLog:body.meetId?tour().log:undefined,tour:{today,config}},randomUUID(),Date.now())
@@ -92,8 +92,8 @@ export async function legendsTrials(profileId,group,body,gameFilter,studio,invit
     if(opponent){
       extra.opponent=opponent
       guard+='&club_group=eq.'+encodeURIComponent(player.club_group)
-      if(opponent.otherGroup)guard+='&club_friends=eq.true'
-      if(invitedRace)guard+='&club_duels=eq.true'
+      if(opponent.otherGroup&&!opponent.together)guard+='&club_friends=eq.true'
+      if(invitedRace&&!opponent.together)guard+='&club_duels=eq.true'
     }
   }else{
     check(state.active?.id===body.id&&state.active)

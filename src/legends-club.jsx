@@ -88,7 +88,7 @@ function TeamStyle({team,update}){
 function weeklyRoster(people,wide){
   return people.filter(p=>wide?p.friends:!p.otherGroup)
 }
-function defaultDraft(data,wide=!!data.board?.wide){
+function defaultDraft(data,wide=data.board?!!data.board.wide:!!data.betaTogether&&data.people.some(p=>p.otherGroup&&p.together)){
   const pool=weeklyRoster(data.people,wide)
   if(data.board){
     const members=new Set(pool.map(p=>p.id))
@@ -521,7 +521,7 @@ function ClubWeek({homeLabel='Simhallen',coach,openTour,demoDay,showAgenda,progr
   const wide=Boolean((draft||board)?.wide)
   const lineup=coach&&data?.people?weeklyRoster(data.people,wide):data?.people
   const clubRoster=data?.sharing?.friends||coach&&data?.people?.some(p=>p.otherGroup)
-  const betaRoster=data?.betaAcross&&!clubRoster&&tab==='roster'
+  const betaRoster=data?.betaAcross&&!clubRoster&&(tab==='roster'||data.betaTogether)
   const wholeClub=clubRoster&&(!coach||tab==='roster'||tab==='heat')
   // Only follow the visibility shortcut for existing members. A new member
   // goes straight to the room, even when arriving via a duel invitation.
@@ -588,7 +588,7 @@ function ClubWeek({homeLabel='Simhallen',coach,openTour,demoDay,showAgenda,progr
         person={data.people.find(p=>p.id===data.me)}/>}
     {joined&&!round&&!coach&&!practice&&(relay||tab==='roster')&&<details className="lc-privacy" ref={sharingPanel}>
       <summary>Min synlighet i klubben{data.sharing?.friends!==undefined&&<small> · {data.sharing.friends?'Även andra grupper':data.betaAcross?'Min grupp och betagruppen':'Bara min grupp'}</small>}</summary>
-      {data.betaAcross&&<p>Tränaren har öppnat betagruppen. Ni ser varandras avatar, smeknamn, nivå och grupp och kan simma övningslagkapp direkt. Valet nedan gäller även utanför betagruppen.</p>}
+      {data.betaTogether?<p>Ni spelar tillsammans i betagruppen. Ni kan vinka, spela Simhäng, utmana varandras spel-PB och tävla ihop. Dina val nedan gäller utanför betagruppen.</p>:data.betaAcross&&<p>Tränaren har öppnat betagruppen. Ni ser varandras avatar, smeknamn, nivå och grupp och kan simma övningslagkapp direkt. Valet nedan gäller även utanför betagruppen.</p>}
       {visibility()}
       <button type="button" className="sc-primary" disabled={busy} onClick={()=>send({action:'club-visibility',...sharing})}>Spara synlighet</button>
       <details><summary>Mer om synlighet och att lämna Klubbrummet</summary>
@@ -605,7 +605,7 @@ function ClubWeek({homeLabel='Simhallen',coach,openTour,demoDay,showAgenda,progr
     {joined&&tab==='roster'&&!round&&<div className="lc-bench lc-roster">
       <h3>{betaRoster?'Din grupp och betagruppen':clubRoster?'Hela klubben':data.group} · {data.people.length} simmare</h3>
       {!coach&&!practice&&<p>Här ser du din grupp även när kompisarna är offline. {data.betaAcross?'Du ser också de andra som tränaren har valt för betatestet.':data.sharing?.friends?'Du ser också spelare från andra grupper som valt att synas.':data.sharing?.friends===false&&'För att se varandra över gruppgränserna behöver ni båda välja att synas under Min synlighet i klubben.'}</p>}
-      <div>{data.people.map(person=><Slot key={person.id} person={person} homeGroup={clubRoster?data.group:null} detail={swimClub(person.model.swimClub).short+' · Nivå '+person.level}
+      <div>{data.people.map(person=><Slot key={person.id} person={person} homeGroup={clubRoster||betaRoster?data.group:null} detail={swimClub(person.model.swimClub).short+' · Nivå '+person.level}
         displayName={coach?profiles.find(p=>p.id===person.profileId)?.displayName:person.id===data.me?'Du':''}/>)}</div>
     </div>}
     {joined&&relay&&!round&&<>
@@ -625,7 +625,7 @@ function ClubWeek({homeLabel='Simhallen',coach,openTour,demoDay,showAgenda,progr
           setDraft({...defaultDraft({...data,board:null},e.target.checked),event:draft.event,simulated:draft.simulated})
           setDirty(true)
         }}/>Blanda träningsgrupper</label>
-        <small>{wide?lineup.length+' spelare har valt att synas för andra grupper. '+data.group+' är värd. Varje simmare kan delta i en publicerad veckolagkapp.':'Välj bland alla klubbkompisar som delar sin avatar med andra träningsgrupper.'}</small>
+        <small>{wide?lineup.length+' spelare tillgängliga för blandade lag. '+data.group+' är värd. Varje simmare kan delta i en publicerad veckolagkapp.':'Ta med spelare från betagruppen och klubbkompisar som delar sin avatar med andra träningsgrupper.'}</small>
       </div>}
       {!draft&&board?.wide&&<p className="lc-note">Klubblag · {data.host} är värd för veckans lagkapp.</p>}
       {coach&&!lineup.length&&!wide&&<p className="lc-note">Inga spelare har gått med ännu. Be simmarna öppna Klubbrummet i simhallen och välja ”Ja, gå med”.</p>}

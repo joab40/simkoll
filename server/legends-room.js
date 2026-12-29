@@ -42,9 +42,9 @@ async function rows(query){
 
 // Limits and pending calls share a revision with the participant list.
 // Turning off the pilot deletes the lines but never resets the day's spend.
-export async function roomAdmin(request,actor,setting,betaGroupId,invited){
+export async function roomAdmin(request,actor,setting,betaGroupId,invited,togetherAvailable=false){
   check(actor?.role==='superadmin'&&uuid(actor.sub),'Endast superadmin kan hantera avatarsamtal.',403)
-  const {action,config,enabled,allowed,perPlayer,tokens,offline=false,betaAcross=false,betaAutomatic=false}=request.body
+  const {action,config,enabled,allowed,perPlayer,tokens,offline=false,betaAcross=false,betaAutomatic=false,betaTogether=false}=request.body
   const editing=action==='room-set'
   let state=await readPilot(roomKey)
   const groups=editing&&enabled===false?[]:await pilotGroups(setting,betaGroupId,invited)
@@ -52,8 +52,11 @@ export async function roomAdmin(request,actor,setting,betaGroupId,invited){
   if(editing){
     check(typeof enabled==='boolean','Välj om samtalen ska vara på eller av.',400)
     if(enabled){
-      check([offline,betaAcross,betaAutomatic].every(value=>typeof value==='boolean')&&(!betaAutomatic||offline),
+      check([offline,betaAcross,betaAutomatic,betaTogether].every(value=>typeof value==='boolean')&&(!betaAutomatic||offline),
         'Kontrollera valen för betatestet och automatiska samtal.',400)
+      check(!betaTogether||togetherAvailable,'Kör SQL 216 för att spela tillsammans över gruppgränserna.',503)
+      check(!betaTogether||!betaGroupId,'Välj Enskilda simmare för ett gemensamt betatest.',400)
+      check(!betaTogether||betaAcross&&Array.isArray(allowed)&&allowed.length<=3,'Välj två eller tre spelare och öppna betagruppen.',400)
       check(validLimits({perPlayer,tokens}),'Välj 1–4 samtal och 2 000–50 000 tokens per dag.',400)
       check(Array.isArray(allowed)&&allowed.length>=2&&allowed.length<=roomCapacity&&new Set(allowed).size===allowed.length&&
         allowed.every(id=>uuid(id)&&people.some(p=>p.id===id)),'Välj 2–12 olika spelare från Klubbrummet.',400)
@@ -63,19 +66,28 @@ export async function roomAdmin(request,actor,setting,betaGroupId,invited){
       const day=stockholmDate()
       const events=state?.day===day?state.events.map(withoutScene):[]
       const nextConfig=randomUUID()
+      // Preserve learned gestures for unchanged pairs, never an old session.
+      const games={}
+      if(enabled&&betaTogether)for(const [key,game] of Object.entries(state?.games||{})){
+        if(game.config!==state.config||!game.pair.every(id=>allowed.includes(id)))continue
+        const {session,...progress}=game
+        games[key]={...progress,config:nextConfig}
+      }
       const saved=await storePilot(roomKey,state,{enabled,offline:enabled&&offline,config:nextConfig,present:{},day,events,
-        betaAcross:enabled&&betaAcross,betaAutomatic:enabled&&betaAutomatic,
+        ...(Object.keys(games).length&&{games}),
+        betaAcross:enabled&&betaAcross,betaTogether:enabled&&betaTogether,betaAutomatic:enabled&&betaAutomatic,
         ...keepPauses(state,enabled?allowed:state?.allowed||[],nextConfig),
         ...(enabled?{allowed,perPlayer,tokens}:{allowed:[],perPlayer:state?.perPlayer??roomDefaults.perPlayer,tokens:state?.tokens??roomDefaults.tokens})})
       if(saved){state=saved;break}
       check(i<4,updated)
       state=await readPilot(roomKey)
     }
-    await writeAuditLog(request,{eventType:'legends_room_ai',role:'coach',details:{enabled,offline:state.offline,betaAcross:state.betaAcross,betaAutomatic:state.betaAutomatic,players:state.allowed.length,perPlayer:state.perPlayer,tokens:state.tokens}})
+    await writeAuditLog(request,{eventType:'legends_room_ai',role:'coach',details:{enabled,offline:state.offline,betaAcross:state.betaAcross,betaTogether:state.betaTogether,betaAutomatic:state.betaAutomatic,players:state.allowed.length,perPlayer:state.perPlayer,tokens:state.tokens}})
   }
   const events=todayEvents(state)
   const known=events.filter(e=>e.tokens!=null)
   return {enabled:state?.enabled===true,config:state?.config??null,allowed:state?.allowed||[],groups,
+    togetherAvailable,singleGroup:!!betaGroupId,betaTogether:togetherAvailable&&!betaGroupId&&state?.enabled===true&&state.betaTogether===true,
     betaAcross:state?.enabled===true&&state.betaAcross===true,betaAutomatic:state?.enabled===true&&state.betaAutomatic===true,
     offline:state?.offline===true,scheduled:!!process.env.CRON_SECRET,
     opted:people.filter(p=>permitted(state,p.id,Date.now())).length,

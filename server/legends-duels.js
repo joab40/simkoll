@@ -3,7 +3,7 @@ import { motionSnapshot } from '../shared/legends-entry.js'
 import { wearOutfit } from '../shared/legends-player.js'
 import { competitionBook, trialEvents, trialKey } from '../shared/legends-trials.js'
 import { analyticsRows } from './analytics-rows.js'
-import { friendRows,memberRows } from './legends-club.js'
+import { friendRows,memberRows,teamRows } from './legends-club.js'
 
 function check(ok,message,status=400){
   if(!ok)throw Object.assign(new Error(message),{status})
@@ -55,6 +55,15 @@ export async function duelOpponents(player,trainingGroup,invited,body,social){
     const others=await friendRows(group,invited,social,fields,'&club_friend_duels=eq.true'+filter)
     peers.push(...others.filter(p=>p.club_friend_duels===true&&p.club_key!==player.club_key&&(!starting||p.club_key===opponentId)))
   }
+  const team=await social?.team?.(player.club_key)
+  if(team){
+    const teammates=await teamRows(team,group,invited,fields,p=>p.club_key!==player.club_key&&(!starting||p.club_key===opponentId))
+    for(const teammate of teammates){
+      const index=peers.findIndex(p=>p.club_key===teammate.club_key)
+      if(index===-1)peers.push(teammate)
+      else peers[index]=teammate
+    }
+  }
   const people=[]
   if(peers.length){
     const groups=[...new Set(peers.map(p=>p.club_group))].join(',')
@@ -66,10 +75,10 @@ export async function duelOpponents(player,trainingGroup,invited,body,social){
     for(const peer of peers){
       const km=competitionBook(meets,peer.club_key)[key]?.best
       const score=[km,peer.tour,peer.test].map(r=>clock(r,distance/pool)).filter(Boolean).sort((a,b)=>a.total-b.total)[0]
-      if(!score&&(starting||peer.otherGroup||!body.includeInvites||!player.club_duels))continue
+      if(!score&&(starting||!body.includeInvites||!peer.together&&(peer.otherGroup||!player.club_duels)))continue
       const {level=1,build,growth}=peer.club_stats||{}
       const {outfits,...model}=wearOutfit(peer.model,1)
-      const person={id:peer.club_key,nickname:peer.nickname,level,model,total:score?.total??null,...(peer.otherGroup&&{otherGroup:peer.otherGroup})}
+      const person={id:peer.club_key,nickname:peer.nickname,level,model,total:score?.total??null,...(peer.together&&{together:true}),...(peer.otherGroup&&{otherGroup:peer.otherGroup})}
       if(starting){
         check(body.opponentTotal===score.total,'Kompisens PB har ändrats. Välj tid igen.',409)
         return {...person,build,growth,score}
@@ -78,5 +87,5 @@ export async function duelOpponents(player,trainingGroup,invited,body,social){
     }
   }
   check(!starting,unavailable,409)
-  return {joined:true,people,...(body.includeInvites&&{sharing:!!player.club_duels})}
+  return {joined:true,people,...(body.includeInvites&&{sharing:!!player.club_duels||!!team})}
 }

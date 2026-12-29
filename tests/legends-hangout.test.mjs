@@ -90,7 +90,7 @@ function fixture(t){
       const setting=q.get('setting_key')
       if(setting==='eq.webapp')return json([{setting_value:data.webapp||{}}])
       return json([{setting_key:'module_swim_legends',setting_value:data.module||{scope:'all'}},
-        {setting_key:'swim_legends_social',setting_value:{version:215}},
+        {setting_key:'swim_legends_social',setting_value:{version:215,together:data.legacy?undefined:216}},
         {setting_key:'swim_legends_beta',setting_value:{groupId:null,profileIds:data.invited}}].filter(item=>setting.includes(item.setting_key)))
     }
     if(table==='profile_sessions')return json([{profile_id:data.me.profile_id}])
@@ -137,7 +137,22 @@ function fixture(t){
       }
       return json(selected)
     }
-    if(table==='swim_legends_waves'){assert.ok(!body);return json([])}
+    if(table==='swim_legends_waves'){
+      if(body){data.wave={...body,id:randomUUID()};return json([data.wave])}
+      const wave=data.wave
+      return json(wave&&q.get('recipient')==='eq.'+wave.recipient&&q.get('club_group').includes(wave.club_group)?[wave]:[])
+    }
+    if(table==='swim_legends_challenges'){
+      if(options.method==='POST'){
+        data.challenge={...body,id:randomUUID(),status:'pending',total:body.clock.total,expires_at:'2100-01-01'}
+        return json([data.challenge])
+      }
+      const row=data.challenge
+      if(!row||!q.get('club_group').includes(row.club_group)||['sender','recipient','id'].some(k=>q.has(k)&&!q.get(k).includes(row[k])))return json([])
+      if(q.has('or')&&!q.get('or').includes(row.sender)&&!q.get('or').includes(row.recipient))return json([])
+      if(body)Object.assign(row,body)
+      return json([row])
+    }
     assert.equal(table,'audit_logs')
     data.audit.push(body)
     return json([])
@@ -966,4 +981,165 @@ test('A swimmer can pause the managed test, including in flight, and the pause s
   await f.setup({enabled:false})
   assert.equal((await f.status()).betaAutomatic,false)
   assert.equal((await runOfflineRoom()).attempts,0)
+})
+test('The three selected careers can play across groups while unrelated swimmers and the old visibility mode stay separate',async t=>{
+  const f=lounge(t),{a,b,c,d,e}=f
+  const allowed=[a,b,d].map(p=>p.club_key)
+  const options={allowed,betaAcross:true,betaTogether:true}
+  const peer=(list,p)=>list.people.find(x=>x.id===p.club_key)
+  const club=p=>f.play(p,{action:'club-open'})
+  const duels={action:'trial-duels',pool:25,stroke:'freestyle',distance:50,includeInvites:true}
+  f.legacy=true
+  assert.equal((await f.status()).togetherAvailable,false)
+  await assert.rejects(f.setup(options),{status:503})
+  f.legacy=false
+  assert.equal((await f.status()).betaTogether,false)
+  await assert.rejects(f.setup({...options,allowed:[...allowed,c.club_key]}),{status:400})
+  await assert.rejects(f.setup({...options,betaAcross:false}),{status:400})
+  await assert.rejects(f.setup({...options,betaTogether:'true'}),{status:400})
+  Object.assign(d,{map_until:'2100-01-01',test:{total:2560,times:[1220,1340],reactions:[65],secret:'xxx'}})
+  const saved=await f.setup(options)
+  assert.equal(saved.betaTogether,true)
+  assert.equal(saved.betaAutomatic,false)
+  assert.deepEqual(new Set((await f.coach()).together),new Set(allowed))
+  for(const p of [a,b]){
+    const all=await club(p)
+    assert.equal(all.betaTogether,true)
+    assert.equal(all.sharing.friends,false)
+    assert.equal(all.sharing.duels,false)
+    assert.equal(peer(all,d).otherGroup,'Ungdom Svart')
+    assert.equal(peer(all,e),undefined)
+    assert.equal(all.people.filter(x=>x.id===d.club_key).length,1)
+    assert.equal(peer(await f.play(p),d).here,true)
+    assert.equal(peer(await f.play(p),d).duels,true)
+    const list=await f.play(p,duels)
+    assert.equal(peer(list,d).total,2560)
+    assert.equal(peer(list,d).together,true)
+    assert.equal(peer(list,c),undefined)
+    assert.doesNotMatch(JSON.stringify(list),/profile_id|club_key|gameId|xxx|times|training_group|map_until/)
+    assert.equal(peer(await f.play(p,{action:'km-list'}),d).group,'ungdom_svart')
+  }
+  assert.equal(peer(await f.play(d,duels),a).total,null)
+  assert.equal(peer(await f.play(d,duels),b).total,null)
+  assert.equal(peer(await f.play(d,duels),c),undefined)
+  assert.equal(peer(await club(e),a),undefined)
+  assert.equal(peer(await f.play(c,{action:'km-list'}),d),undefined)
+  assert.equal(peer(await f.play(c,{...duels,betaTogether:true}),d),undefined)
+  assert.equal((await f.play(e,{action:'challenge-open'})).sharing,false)
+  const coach=await f.coach({action:'club-open'},'superadmin',{club:'junior'})
+  assert.equal(peer(coach,d).friends,true)
+  assert.equal(peer(coach,c).friends,false)
+  assert.equal(peer(coach,e),undefined)
+  const series=await f.coach({action:'km-season-list'})
+  assert.deepEqual(new Set(series.people.filter(p=>p.friends).map(p=>p.id)),new Set(allowed))
+  assert.equal((await f.play(a,{action:'world-wave',recipient:d.club_key})).sent,true)
+  assert.equal(f.wave.club_group,'~beta')
+  assert.equal(peer(await f.play(d),a).wave,f.wave.id)
+  await assert.rejects(f.play(b,{action:'world-wave',recipient:e.club_key}),{status:409})
+  const send=to=>f.play(d,{...duels,action:'challenge-send',opponentId:to.club_key,total:2560})
+  d.trial_state={tests:{'25-50-freestyle':{best:d.test}}}
+  await assert.rejects(send(e),{status:409})
+  await assert.rejects(send(c),{status:409})
+  const {sent}=await send(b)
+  assert.equal(f.challenge.club_group,'~beta')
+  assert.equal(f.challenge.clock.secret,undefined)
+  const inbox=await f.play(b,{action:'challenge-open'})
+  assert.equal(inbox.betaOnly,true)
+  assert.equal(inbox.items[0].peer,d.club_key)
+  assert.equal(inbox.people[d.club_key].together,true)
+  assert.deepEqual((await f.play(a,{action:'challenge-open'})).items,[])
+  assert.deepEqual(await f.play(b,{action:'challenge-badge'}),{count:1})
+  assert.equal((await f.play(b,{action:'challenge-decline',id:sent})).id,sent)
+  assert.equal(f.challenge.status,'declined')
+  await f.setup({...options,allowed:allowed.slice(0,2)})
+  assert.equal(peer(await f.play(b),d),undefined)
+  assert.equal(peer(await f.play(b,duels),d),undefined)
+  assert.deepEqual((await f.play(b,{action:'challenge-open'})).items,[])
+  await f.setup({enabled:false})
+  assert.equal((await club(a)).betaTogether,undefined)
+  assert.equal((await f.play(b,{action:'challenge-open'})).sharing,false)
+  for(const p of [a,b,d])assert.ok(!p.club_friends&&!p.club_duels&&!p.club_friend_duels)
+  assert.equal(f.calls.length,0)
+})
+
+test('All three pairings are available in Simhäng with independent sessions, masked replies and no model calls',async t=>{
+  const f=lounge(t),{a,b,c,d}=f
+  const options={allowed:[a,b,d].map(p=>p.club_key),betaAcross:true,betaTogether:true}
+  await f.setup(options)
+  const view=async(p,q)=>(await f.play(p)).hangouts?.find(h=>h.peer===q.club_key)
+  const move=async(p,q,action,extra={})=>{
+    const {config,sessionId}=await view(p,q)
+    return (await f.play(p,{action:'world-hangout',move:action,recipient:q.club_key,config,sessionId,...extra})).hangout
+  }
+  assert.equal((await f.play(d,{action:'club-open'})).canHangout,true)
+  assert.equal((await view(a,b)).status,'ready')
+  assert.equal((await view(d,a)).status,'ready')
+  assert.equal((await view(d,b)).status,'ready')
+  assert.equal((await f.play(c)).hangouts,undefined)
+  await assert.rejects(f.set(true,[a.club_key,d.club_key]),{status:400})
+  await assert.rejects(f.play(a,{action:'world-hangout',move:'invite',recipient:c.club_key,config:f.roomAI.config}),{status:403})
+  const invitation=await move(d,a,'invite')
+  assert.equal((await view(a,d)).status,'incoming')
+  assert.equal((await view(b,d)).status,'ready')
+  await move(a,d,'accept')
+  await move(a,d,'pick',{round:0,pick:1})
+  assert.deepEqual((await view(d,a)).theirs,[])
+  assert.doesNotMatch(JSON.stringify(await f.play(b)),new RegExp(invitation.sessionId+'|picks|theirs'))
+  assert.deepEqual((await move(d,a,'pick',{round:0,pick:0})).theirs,[1])
+  await move(a,d,'leave')
+  assert.equal((await view(d,a)).status,'cooldown')
+  assert.equal((await move(b,d,'invite')).status,'waiting')
+  assert.equal((await view(d,b)).status,'incoming')
+  assert.equal((await view(a,b)).status,'ready')
+  assert.equal(f.calls.length,0)
+  await f.setup({...options,allowed:[a.club_key,b.club_key]})
+  assert.equal(await view(d,b),undefined)
+  assert.equal(f.roomAI.games,undefined)
+  assert.equal(f.calls.length,0)
+})
+test('Starting a cross-group race verifies the game PB or the frozen challenge again, including after a roster edit',async t=>{
+  const f=lounge(t),{a,b,d}=f
+  const allowed=[...f.pair,d.club_key]
+  await f.setup({allowed,betaAcross:true,betaTogether:true})
+  const best={total:2690,times:[1260,1430],reactions:[68]}
+  d.test=best
+  d.trial_state={tests:{'25-50-freestyle':{best}}}
+  for(const p of [a,b])Object.assign(p,{revision:1,training_state:{gameId:p.gameId},training_revision:0,
+    training_since:planningMonday(stockholmDate()),trial_revision:0,trial_state:{tests:{}}})
+  const course={pool:25,stroke:'freestyle',distance:50}
+  const {sent}=await f.play(d,{...course,action:'challenge-send',opponentId:b.club_key,total:best.total})
+  const start={...course,action:'trial-start',avatarRevision:1,revision:0,opponentId:d.club_key,opponentTotal:best.total}
+  const invited={...start,challengeId:sent}
+  await assert.rejects(f.play(b,{...invited,opponentTotal:2000}),{status:409})
+  const direct=await f.play(a,start)
+  assert.deepEqual(direct.opponent.score,best)
+  assert.equal(direct.opponent.otherGroup,'Ungdom Svart')
+  const result=await f.play(b,invited)
+  assert.equal(result.active.challengeId,sent)
+  assert.equal(result.opponent.together,true)
+  assert.deepEqual(result.opponent.score,best)
+  await f.setup({allowed:f.pair,betaAcross:true,betaTogether:true})
+  await assert.rejects(f.play(b,{...invited,revision:result.revision}),{status:409})
+  await assert.rejects(f.play(a,{...start,revision:direct.revision}),{status:409})
+})
+
+test('A mixed beta lineup keeps the fourth official leg compulsory and does not expand unrelated players’ visibility',async t=>{
+  const f=lounge(t),{a,b,c,d,e}=f
+  const allowed=[...f.pair,d.club_key]
+  await f.setup({allowed,betaAcross:true,betaTogether:true})
+  const send=body=>f.coach(body,'superadmin',{club:'junior'})
+  const {week}=await send({action:'club-open'})
+  for(const p of f.rows)Object.assign(p,{training_revision:0,training_state:{gameId:p.gameId},training_since:week})
+  const publish={action:'club-publish',event:'freestyle',week,revision:0,teams:[{...newTeam(0),ids:[...allowed,null]}],wide:true}
+  await assert.rejects(send(publish),{status:400})
+  publish.teams[0].ids[3]=c.club_key
+  await assert.rejects(send(publish),{status:400})
+  await share(f,c)
+  assert.equal((await send(publish)).board.wide,true)
+  const guest=await f.play(d,{action:'club-open'})
+  assert.equal(guest.host,'Junior')
+  assert.deepEqual(guest.board.teams[0].ids.slice(0,3),[a.club_key,b.club_key,d.club_key])
+  assert.match(guest.board.teams[0].ids[3],/^absent-/)
+  assert.equal((await f.play(e,{action:'club-open'})).board,null)
+  assert.doesNotMatch(JSON.stringify(await f.play(c,{action:'club-open'})),new RegExp(d.club_key))
 })

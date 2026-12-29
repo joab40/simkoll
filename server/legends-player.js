@@ -181,13 +181,13 @@ export async function legendsPlayer(request, profileId, trainingGroup,studio,inv
   if(['world-open','world-presence','world-wave','world-hangout'].includes(action))
     return legendsWorld(profileId,trainingGroup,request.body,gameFilter,invited,hangout,social)
   if(typeof action==='string'&&action.startsWith('challenge-'))
-    return challenges(profileId,trainingGroup,request.body,gameFilter,invited)
+    return challenges(profileId,trainingGroup,request.body,gameFilter,invited,social)
   if (action === 'practice-open' || action === 'practice-finish') {
     return practiceResults(table + '?' + owner + gameFilter, request.body,profileId,trainingGroup,studio)
   }
   const mine = owner + gameFilter + '&select=' + fields
   if (['trial-open','trial-duels','trial-plan','trial-goal','trial-start','trial-finish'].includes(action)) return legendsTrials(profileId,trainingGroup,request.body,gameFilter,studio,invited,true,social)
-  if (['development','center','gear','equip','round-start','round-end','coach-train','special-goal','special-direction','special-start','special-end','special-change'].includes(action)) return legendsTraining(profileId,trainingGroup,request.body,gameFilter,studio,invited)
+  if (['development','center','gear','equip','round-start','round-end','coach-train','special-goal','special-direction','special-start','special-end','special-change'].includes(action)) return legendsTraining(profileId,trainingGroup,request.body,gameFilter,studio,invited,true,social)
   const updated_at = new Date().toISOString()
   if (action === 'finish' && (event === 'start' || event === 'relay')) {
     // Separate idempotent milestones, never synced back from the appearance editor.

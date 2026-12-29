@@ -10,15 +10,20 @@ function partner({people,hangout}){
   return hangout&&people.find(p=>p.id===hangout.peer)
 }
 
-export function HangoutLink({friends}){
-  const peer=partner(friends)
+export function HangoutLink({friends,person}){
+  const games=friends.hangouts||[friends.hangout]
+  if(!person&&games.length>1)return <div className="hw-hang-links">
+    {games.map(game=><HangoutLink key={game.peer} friends={friends} person={game.peer}/>)}
+  </div>
+  const hangout=person?games.find(g=>g?.peer===person):friends.hangout
+  const peer=partner({...friends,hangout})
   if(!peer)return null
-  const {status}=friends.hangout
+  const {status}=hangout
   const label=status==='incoming'?peer.nickname+' bjuder in till Simhäng':
     status==='waiting'?'Väntar på '+peer.nickname:
     status==='playing'?'Fortsätt med '+peer.nickname:
     status==='done'?'Visa era svar':'Simhäng med '+peer.nickname
-  return <button type="button" className="hw-hang-link" onClick={()=>friends.show('hangout')}>{label} →</button>
+  return <button type="button" className="hw-hang-link" onClick={()=>{friends.choosePartner?.(peer.id);friends.show('hangout')}}>{label} →</button>
 }
 
 export function Buddy({person,name,line,pose,still}){
@@ -141,7 +146,7 @@ function ClubMeeting({friends,player}){
         <button type="button" aria-label="Stäng och visa Klubbrummet" onClick={close}>✕</button>
       </header>
       {friends.error?<p role="alert">{friends.error}</p>:
-        <Hangout key={friends.hangout?.sessionId||'invitation'} friends={friends} player={player}
+        <Hangout key={friends.hangout?.sessionId||friends.hangout?.peer} friends={friends} player={player}
           still={window.matchMedia('(prefers-reduced-motion: reduce)').matches}/>}
     </div>
   </dialog>

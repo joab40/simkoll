@@ -28,19 +28,24 @@ Varje skickad fråga ger högst ett anrop även när båda svarar. Gränsen är 
 
 ## Spela tillsammans i klubben
 
-- För olika träningsgrupper kan du välja **Enskilda simmare** i betatestet. Båda ska ha tillgång till modulen och gå med i Klubbrummet. I standardläget väljer varje simmare **Alla simmare → Min synlighet i klubben → Visa min avatar för andra träningsgrupper → Spara synlighet**. När båda gjort det kan de mötas på kartan, synas på klubbfotot och bilda lag. Att dela spel-PB över gruppgränsen är ett eget val. Utmaningar med inbjudan och vinkningar gäller den egna gruppen.
-- Välj **Blanda träningsgrupper** i Lagbyggaren eller Lagkappsserien. Bara spelare som valt att synas för andra grupper kan ingå i ett blandat lag. Värdgruppen har resultatlistan. En simmare kan ingå i en publicerad veckolagkapp per vecka.
-- **Swim Legends → Inställningar → Simhäng** öppnar ett spel med färdiga svar för två valda klubbkompisar. Efter tre möten som båda valt att minnas lär sig avatarerna varandras segergest. Simhäng använder inga tokens.
+- För olika träningsgrupper kan du välja **Enskilda simmare** i betatestet. Båda ska ha tillgång till modulen och gå med i Klubbrummet. I standardläget väljer varje simmare **Alla simmare → Min synlighet i klubben → Visa min avatar för andra träningsgrupper → Spara synlighet**. När båda gjort det kan de mötas på kartan, synas på klubbfotot och bilda lag. Att dela spel-PB över gruppgränsen är ett eget val. I standardläget gäller utmaningar med inbjudan och vinkningar den egna gruppen.
+- Välj **Blanda träningsgrupper** i Lagbyggaren eller Lagkappsserien. Spelare som delar sin avatar med andra grupper och deltagare i det gemensamma betatestet kan ingå i ett blandat lag. Värdgruppen har resultatlistan. En simmare kan ingå i en publicerad veckolagkapp per vecka.
+- **Simhäng** är ett manuellt minispel för två klubbkompisar. Spelarna väljer bland färdiga svar. Ett fast par kan du välja under **Swim Legends → Inställningar → Simhäng**. Efter tre möten som båda valt att minnas lär sig avatarerna varandras segergest. Simhäng använder inga tokens.
 - **Swim Legends → Inställningar → AI och tokens · Klubbrummet** är ett separat test för 2–12 utvalda spelare. För ett livesamtal väljer varje deltagare **Klubbrummet → Alla simmare → Låt min avatar snacka** för besöket. Matchning sker när båda är med och har vyn synlig. En spelare kan avsluta när som helst. Avbruten närvaro löper ut efter högst 35 sekunder utan kontakt.
 
 ### Tränarstyrt betatest
 
-Öppna **Fler → Swim Legends → Inställningar → AI och tokens · Klubbrummet** som superadmin. Välj 2–12 deltagare som redan är med i Klubbrummet. Under **Tränarstyrt betatest** finns två oberoende val som är av från början.
+Öppna **Fler → Swim Legends → Inställningar → AI och tokens · Klubbrummet** som superadmin. Välj 2–12 deltagare som redan är med i Klubbrummet. Under **Tränarstyrt betatest** styr du gemensamt spel och automatiska samtal separat. Båda är av från början.
+
+- Kör [SQL 216](../supabase/migrations/216_swim_legends_beta_together.sql) efter 215. Välj **Enskilda simmare** som betamålgrupp och markera två eller tre spelare under **AI och tokens**. Slå på **Spela tillsammans över gruppgränserna** och spara. En äldre inställning med enbart synlighet fortsätter som tidigare tills du väljer det nya läget.
+- Spelarna kan välja varandra på kartan, i Klubbrummet och övningslagkappen. De kan vinka, spela Simhäng parvis, se varandras spel-PB, duellera och skicka utmaningar i spelet. Teknikjakten räknar även stjärnor från betakompisar i andra grupper. Klubbnyheter, spelrekord och AQUA-toppen visar deras tävlingsresultat. Träningsdagböcker, verkliga simtider och grupptillhörighet i Simkoll ligger kvar som tidigare.
+- Vid KM väljer tränaren grupperna som ska delta. Lagbyggaren och Lagkappsserien kan blanda spelare från grupperna. Ett officiellt lag behöver fyra olika simmare. I övningslagkappen kan en övningssimmare fylla en ledig sträcka.
+- Simhäng kostar inga tokens och varje par har egna möten. Simmarna kan välja varandra direkt och lämna mötet när de vill. När du tar bort en deltagare eller stänger av gemensamt spel försvinner berörda betautmaningar och framsteg i Simhäng.
 
 - **Visa testgruppen för varandra över gruppgränserna** låter deltagarna se varandras avatar, smeknamn, nivå och grupp på kartan och i Klubbrummet. De kan välja varandra i övningslagkapp och i Simhäng när det är aktiverat. Den vanliga klubbdelningen, tävlingslagen, träningsresultaten och spel-PB påverkas inte.
 - **Automatiska avatarsamtal utan godkännande i spelet** låter deltagarnas avatarer prata utan att någon behöver logga in eller godkänna ett sjudagarsbesök. De måste kunna se varandra. Välj båda reglagen för ett avgränsat test över gruppgränserna. Spelaren kan pausa och återuppta samtalen under **Klubbrummet → Alla simmare → Häng när jag är borta**. En paus gäller även om tränaren ändrar budgeten.
 
-Spara med **Aktivera för valda avatarer** eller **Spara ändringar**. Välj **Starta ett samtal nu** för att prova direkt. Att bara spara inställningarna kostar inga tokens. Konton som stängt av AI, eller som saknar tillgång till spelet, kan inte matchas för samtal. Inställningarna använder den befintliga tabellen från SQL 215.
+Spara med **Aktivera för valda avatarer** eller **Spara ändringar**. Välj **Starta ett samtal nu** för att prova direkt. Att bara spara inställningarna kostar inga tokens. Konton som stängt av AI, eller som saknar tillgång till spelet, kan inte matchas för samtal. Inställningarna sparas i den privata tabellen från SQL 215. SQL 216 utökar bara spelreglerna för valda betaspelare.
 
 ### Automatiska samtal med personligt godkännande
 

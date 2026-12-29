@@ -123,12 +123,19 @@ export async function championships({setting,betaGroupId,invited,body,profile,fi
     me=mine?.club_key
     const mineOnRoster=people.find(p=>p.id===me)
     checkKm(me&&mineOnRoster,'Gå med i Klubbrummet för att se tävlingar.',403)
-    if(social&&mineOnRoster.friends){
-      across=true
-      groups=await social.groups()
-      checkKm(groups.some(g=>g.id===group),'Gruppen har ändrats.',403)
-      people.push(...await roster(group,audience,{km:true,studio,social,across:true}))
-    }
+  }
+  const team=await social?.team?.(coach?'coach':me)
+  const includeFriends=coach||people.some(p=>p.id===me&&p.friends)
+  if(team)for(const p of people){
+    p.friends=team.has(p.id)||includeFriends&&p.friends
+    if(coach&&team.has(p.id))p.together=true
+  }
+  if(!coach&&social&&(includeFriends||team)){
+    across=true
+    const hosts=team&&new Set([...team.values()].map(p=>p.club_group))
+    groups=(await social.groups()).filter(g=>includeFriends||hosts?.has(g.id))
+    checkKm(groups.some(g=>g.id===group),'Gruppen har ändrats.',403)
+    people.push(...await roster(group,audience,{km:true,studio,social,across:true,team,includeFriends}))
   }
   // A visitor can only see club-wide series/weekly relays. KM continues to
   // require explicit inclusion of the viewer's own group in the published meet.

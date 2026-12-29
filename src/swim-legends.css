@@ -368,3 +368,7 @@ button.legends-spotlight:focus-visible { outline:3px solid var(--teal); outline-
 .sl-room-settings .sl-room-auto label {display:flex;align-items:center;gap:10px;font-weight:800}
 .sl-room-auto input {flex-shrink:0}
 .sl-room-auto b,.legends-beta-settings .sl-room-auto [role=status] {color:#056357;font-weight:800}
+.sl-manual-pair {flex-basis:100%}
+.sl-manual-pair summary,.sl-room-auto summary {cursor:pointer;font-weight:700;color:#126761}
+.sl-manual-pair > div {display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin-top:12px}
+.sl-manual-pair button:disabled {opacity:.55;cursor:default}

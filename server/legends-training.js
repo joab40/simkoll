@@ -363,7 +363,7 @@ function projectTraining(profileId,trainingGroup,player,{development,cumulative,
     ...(baseline&&{before:history.now})}
 }
 
-export async function legendsTraining(profileId,trainingGroup,body,gameFilter,studio,invited,retry=true) {
+export async function legendsTraining(profileId,trainingGroup,body,gameFilter,studio,invited,retry=true,social) {
   const shop=studio?.shop,tour=studio?.tour?.value,special=studio?.special?.value
   const energyRules=studio?.energy?.value,levels=levelRules(studio?.levels?.value)
   const path='swim_legends_players?profile_id=eq.'+encodeURIComponent(profileId)+gameFilter
@@ -397,7 +397,7 @@ export async function legendsTraining(profileId,trainingGroup,body,gameFilter,st
     (round?.breakout&&!round.hunt&&!practice?.firstBreakouts?.[round.breakout.stroke])
   const [context,team]=await Promise.all([
     trainingContext(profileId,trainingGroup,player,{development,balances:home,wallet:home,today,baseline,cumulative:!development&&(opening||finishing)}),
-    hunting?huntTeam(profileId,huntGroup,invited).catch(()=>false):null,
+    hunting?huntTeam(profileId,huntGroup,invited,analyticsRows,social).catch(()=>false):null,
   ])
   const awards=huntOpen&&huntRewards(player.training_state,today,team)
   if(awards&&awards.state!==player.training_state){
@@ -413,7 +413,7 @@ export async function legendsTraining(profileId,trainingGroup,body,gameFilter,st
     const state=home?projectHome(player,context,levels).state:awardCareer(player.training_state,context.training,levels,row.training_revision)
     player=await settleOnOpen(path,row,{...player,training_state:state})
     if(!player){
-      if(retry)return legendsTraining(profileId,trainingGroup,body,gameFilter,studio,invited,false)
+      if(retry)return legendsTraining(profileId,trainingGroup,body,gameFilter,studio,invited,false,social)
       fail('Spelet har ändrats. Hämta igen.',409)
     }
     if(!home){
@@ -467,7 +467,7 @@ export async function legendsTraining(profileId,trainingGroup,body,gameFilter,st
     })
     if(!changed.ok) fail('Kunde inte spara träningscentret. Försök igen.')
     if(!(await changed.json()).length){
-      if(retry&&response.result?.part==='relay')return legendsTraining(profileId,trainingGroup,body,gameFilter,studio,invited,false)
+      if(retry&&response.result?.part==='relay')return legendsTraining(profileId,trainingGroup,body,gameFilter,studio,invited,false,social)
       fail('Spelet har uppdaterats på en annan enhet. Hämta igen.',409)
     }
     if(outfit)response.outfit=outfit

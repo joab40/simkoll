@@ -12,7 +12,7 @@ import { supabaseRequest } from './supabase.js'
 import { careerFilter, coachBetaPlayer, legendsPlayer } from './legends-player.js'
 import { coachPlayerCard } from './legends-player-card.js'
 import { inBetaGroup } from './legends-room-policy.js'
-import { legendsClub,betaVisitors,clubAvatar } from './legends-club.js'
+import { legendsClub,betaVisitors,clubAvatar,betaTeam } from './legends-club.js'
 import { challenges } from './legends-challenges.js'
 import { championships, coachGroups } from './legends-km.js'
 import { getSessionProfile,stockholmDate } from './profile-auth.js'
@@ -236,17 +236,19 @@ async function swimmer(request, setting, betaGroupId, betaProfileIds, studio, ch
       check(group,'Du behöver en träningsgrupp för Klubbrummet.')
       const club=await legendsClub({group,profile,social,body:request.body,scope:await recordGroups(request.body.action,setting,betaGroupId,betaProfileIds),filter:careerFilter(request.body.gameId),invited:betaGroupId?null:betaProfileIds,studio})
       if(social&&club.me&&club.people){
-        const room=await readPilot(roomKey,true)
+        const room=await social.room()
         if(inBetaGroup(room,club.me)){
           club.betaAcross=true
-          const extra=await betaVisitors(room,club.me,group,betaGroupId?null:betaProfileIds,social,club.people)
-          club.people.push(...extra.map(p=>({...clubAvatar(p),group:p.club_group})))
+          if(!club.betaTogether){
+            const extra=await betaVisitors(room,club.me,group,betaGroupId?null:betaProfileIds,social,club.people)
+            club.people.push(...extra.map(p=>({...clubAvatar(p),group:p.club_group})))
+          }
         }
         const offer=roomInvitation(room,club.me)
         if(offer&&profile.assistant_enabled!==false&&studio?.dialogue?.value?.enabled!==false)club.roomAI=offer
         else if(offer?.offline?.until>Date.now()||offer?.offline?.managed&&!offer.offline.paused)club.roomAI={...offer,pauseOnly:true}
       }
-      if(canHangout(hangout,group,club.me,club.people))club.canHangout=true
+      if(club.betaTogether||canHangout(hangout,group,club.me,club.people))club.canHangout=true
       return replaySettings(club,studio)
     }
     const canChat=chatPilot&&request.query.player===profile.id&&await hasChatPilot(profile,chatPilot,studio)
@@ -258,8 +260,12 @@ async function swimmer(request, setting, betaGroupId, betaProfileIds, studio, ch
     }
     if(social&&profile.assistant_enabled!==false&&studio?.dialogue?.value?.enabled!==false){
       social.day=async id=>{
-        const [room,pair]=await Promise.all([readPilot(roomKey,true),readPilot(hangoutKey,true)])
-        const met=pair?.enabled&&pair.pair?.includes(id)&&pair.metOn===stockholmDate()
+        const [room,manual]=await Promise.all([social.room(),readPilot(hangoutKey,true)])
+        const today=stockholmDate()
+        const game=Object.values(room?.games||{}).find(g=>g.config===room.config&&g.pair?.includes(id)&&g.metOn===today)
+        const team=game&&await social.team?.(id)
+        const pair=team&&game.pair.every(k=>team.has(k))?game:manual
+        const met=pair?.enabled&&pair.pair?.includes(id)&&pair.metOn===today
         const memories=await roomDay(room,id,setting,betaGroupId,betaProfileIds).catch(()=>({}))
         return {...memories,...(met&&{met:true,gesture:pair.gestures?.[pair.pair.indexOf(id)]})}
       }
@@ -286,7 +292,7 @@ async function swimmer(request, setting, betaGroupId, betaProfileIds, studio, ch
   const allowed = row.published && (inGroup || (invite?.personal && (!profile.training_group || (group && await activeGroup(group)))))
   // Keep the poll and game usable if the optional inbox is unavailable.
   const badge=!voting&&beta&&group&&request.query.duels==='1' ?
-    await challenges(profile.id,group,{action:'challenge-badge'},'',betaGroupId?null:betaProfileIds).catch(()=>null) : null
+    await challenges(profile.id,group,{action:'challenge-badge'},'',betaGroupId?null:betaProfileIds,social).catch(()=>null) : null
   const notices=badge?.count?{duelCount:badge.count}:{}
   if (!voting && !allowed) return { preview:null, beta, ...notices }
   if (imageRevision && !voting) {
@@ -358,15 +364,27 @@ export async function swimLegends(request, role) {
       : request.query.player!==undefined&&(request.method==='GET'&&request.query.card!=='1'||
         request.body?.action==='trial-start'&&!!(request.body.meetId||request.body.chase))),
   })
-  const [{modules:{legends},betaGroupId,betaProfileIds,studio,legendsSocial},chatPilot,hangout]=await Promise.all([
+  const [{modules:{legends},betaGroupId,betaProfileIds,studio,legendsSocial,legendsTogether},chatPilot,hangout]=await Promise.all([
     settings,
     chatCheck?readPilot(chatKey,!['live-chat','avatar-memory'].includes(action)):null,
     hangoutCheck?readPilot(hangoutKey,!manageHangout&&action!=='world-hangout'):null,
   ])
   if(!(['hangout-set','room-set'].includes(action)&&request.body.enabled===false))requireModule('legends', legends)
-  if(manageRoom)return roomAdmin(request,coachFromRequest(request),legends,betaGroupId,betaProfileIds)
-  if(manageHangout)return hangoutAdmin(request,coachFromRequest(request),legends,betaGroupId,betaProfileIds,hangout)
-  let groups
-  const social=legendsSocial?{groups:()=>groups??=coachGroups(legends,betaGroupId,betaProfileIds)}:null
+  if(manageRoom)return roomAdmin(request,coachFromRequest(request),legends,betaGroupId,betaProfileIds,legendsSocial&&legendsTogether)
+  if(manageHangout)return hangoutAdmin(request,coachFromRequest(request),legends,betaGroupId,betaProfileIds,hangout,legendsSocial&&legendsTogether&&!betaGroupId)
+  // Resolve the pilot once per request. No client-supplied group or key grants access.
+  let groups,room,roster
+  const social=legendsSocial?{
+    groups:()=>groups??=coachGroups(legends,betaGroupId,betaProfileIds),
+    room:()=>room??=readPilot(roomKey,true),
+  }:null
+  if(social&&legendsTogether&&!betaGroupId&&betaProfileIds?.length){
+    social.team=async me=>{
+      const state=await social.room()
+      if(!state?.betaTogether||!inBetaGroup(state,me==='coach'?state.allowed?.[0]:me))return null
+      const team=await (roster??=betaTeam(state,betaProfileIds,social))
+      return team.size>=2&&(me==='coach'||team.has(me))?team:null
+    }
+  }
   return role === 'coach' ? coach(request, legends, betaGroupId, betaProfileIds,studio,social) : swimmer(request, legends, betaGroupId, betaProfileIds,studio,chatPilot,hangout,social)
 }

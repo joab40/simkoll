@@ -18,7 +18,7 @@ export function ChallengeButton({box,person,event,pool,best,back=false,club,open
   if(!data&&!box.error)return null
   return <div className="dc-send">
     <ChallengeError box={box}/>
-    {data&&(!data.sharing?<><span>För att skicka ditt PB behöver du dela speltider i Klubbrummet.</span>
+    {data&&(!data.sharing||data.betaOnly&&!person.together?<><span>För att skicka ditt PB behöver du dela speltider i Klubbrummet.</span>
       <button type="button" disabled={locked} onClick={club}>Min synlighet →</button></>:
       pending?<><span role="status">{pending.incoming?'Du har redan fått en utmaning i grenen.':
         (box.demo?'Testskickad':'Skickad')+' till '+person.nickname+' · '+kmTime(pending.total)+' ✓'}</span>
@@ -110,8 +110,8 @@ export default function ChallengeBoard({box,book,club,create,prepare,target}){
         <p>{['Nya utmaningar finns här i sju dagar.','Välj en gren där du har ett spel-PB och en kompis i gruppen.','Här kan ni jämföra tider och utmana varandra igen i 30 dagar.'][selected]}</p></div>}
       {list.length>limit&&<button type="button" onClick={()=>more(limit+6)}>Visa fler</button>}
       {!demo&&<div className="dc-foot">
-        <label><input type="checkbox" checked={!!data.push} disabled={busy} onChange={e=>box.push(e.target.checked)}/>
-          <span>Push för nya dueller och resultat<small>Aktivera även privata meddelanden under Simkolls pushnotiser på din enhet.</small></span></label>
+        {data.betaOnly?<span>Utmaningar i betagruppen syns här i spelet.</span>:<label><input type="checkbox" checked={!!data.push} disabled={busy} onChange={e=>box.push(e.target.checked)}/>
+          <span>Push för nya dueller och resultat<small>Aktivera även privata meddelanden under Simkolls pushnotiser på din enhet.</small></span></label>}
         <button type="button" onClick={box.load} disabled={busy}>Uppdatera ↻</button>
       </div>}
     </>}

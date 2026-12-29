@@ -14,7 +14,7 @@ export default function RoomSettings({code,send,onSaved}){
     const players=new Set(groups.flatMap(g=>g.people.map(p=>p.id)))
     setData(next)
     edit({allowed:next.allowed.filter(id=>players.has(id)),perPlayer,tokens,offline:!!next.offline,
-      betaAcross:!!next.betaAcross,betaAutomatic:!!next.betaAutomatic})
+      betaAcross:!!next.betaAcross,betaTogether:!!next.betaTogether,betaAutomatic:!!next.betaAutomatic})
   }
   useEffect(()=>{
     let current=true
@@ -52,8 +52,9 @@ export default function RoomSettings({code,send,onSaved}){
   }
   const today=data?.today
   const allowed=draft?.allowed||[]
+  const capacity=draft?.betaTogether?3:roomCapacity
   const changed=data&&(!data.enabled||draft.offline!==!!data.offline||draft.perPlayer!==data.perPlayer||
-    draft.betaAcross!==!!data.betaAcross||draft.betaAutomatic!==!!data.betaAutomatic||
+    draft.betaTogether!==!!data.betaTogether||draft.betaAcross!==!!data.betaAcross||draft.betaAutomatic!==!!data.betaAutomatic||
     draft.tokens!==data.tokens||allowed.length!==data.allowed.length||allowed.some(id=>!data.allowed.includes(id)))
   function select(id){
     edit({...draft,allowed:allowed.includes(id)?allowed.filter(k=>k!==id):[...allowed,id]})
@@ -78,11 +79,20 @@ export default function RoomSettings({code,send,onSaved}){
       </div>
       <div className="sl-room-auto">
         <h3>Tränarstyrt betatest</h3>
-        <p>Gäller bara deltagarna du väljer nedan. Båda valen är av från början.</p>
-        <label><input type="checkbox" checked={draft.betaAcross} disabled={busy}
-          onChange={e=>edit({...draft,betaAcross:e.target.checked})}/>
-          Visa testgruppen för varandra över gruppgränserna</label>
-        <p>De ser varandras avatar, smeknamn, nivå och grupp på kartan, i Klubbrummet och i övningslag. Ingen behöver slå på delning med hela klubben. PB och tävlingslag har egna inställningar.</p>
+        <p>{allowed.length?<>Valda spelare · <b>{data.groups.flatMap(g=>g.people.filter(p=>allowed.includes(p.id)).map(p=>p.nickname)).join(', ')}</b></>:'Välj deltagare nedan. Bara de valda spelarna ingår i testet.'}</p>
+        {data.singleGroup?<p>Välj Enskilda simmare som betamålgrupp för att spela över gruppgränserna.</p>:data.togetherAvailable?<><label><input type="checkbox" checked={draft.betaTogether} disabled={busy||allowed.length>3}
+          onChange={e=>edit({...draft,betaTogether:e.target.checked,betaAcross:e.target.checked})}/>
+          Spela tillsammans över gruppgränserna</label>
+          <p>Välj två eller tre spelare. De ser varandra på kartan och i Klubbrummet, kan vinka, spela Simhäng, dela spel-PB, duellera och tävla ihop. Deras träningsgrupper i Simkoll ligger kvar.</p>
+          {allowed.length>3&&<b>Välj högst tre spelare för att öppna hela spelet tillsammans.</b>}
+        </>:<p>Kör SQL 216 för att öppna hela spelet över gruppgränserna.</p>}
+        {!draft.betaTogether&&<details open={draft.betaAcross||!data.togetherAvailable}>
+          <summary>{draft.betaAcross?'Enbart synlighet är på':'Enbart synlighet för 2–12 spelare'}</summary>
+          <label><input type="checkbox" checked={draft.betaAcross} disabled={busy}
+            onChange={e=>edit({...draft,betaAcross:e.target.checked})}/>
+            Visa testgruppen för varandra över gruppgränserna</label>
+          <p>Kartan, Klubbrummet och övningslag. Spel-PB och tävlingslag behåller sina vanliga regler.</p>
+        </details>}
         <label><input type="checkbox" checked={draft.betaAutomatic} disabled={busy}
           onChange={e=>edit({...draft,betaAutomatic:e.target.checked,offline:e.target.checked})}/>
           Automatiska avatarsamtal utan godkännande i spelet</label>
@@ -118,21 +128,21 @@ export default function RoomSettings({code,send,onSaved}){
           </>}
         </>}
       </div>
-      <div><h3>Välj deltagare · {allowed.length} av {roomCapacity}</h3>
+      <div><h3>Välj deltagare · {allowed.length} av {capacity}</h3>
         {data.groups.map(g=><fieldset key={g.id} disabled={busy}>
           <legend>{g.name}</legend>
           {g.people.map(p=><label key={p.id}><input type="checkbox" checked={allowed.includes(p.id)}
-            onChange={()=>select(p.id)} disabled={!allowed.includes(p.id)&&allowed.length>=roomCapacity}/>
+            onChange={()=>select(p.id)} disabled={!allowed.includes(p.id)&&allowed.length>=capacity}/>
             {p.nickname} <small>{data.groups.length>1&&(p.across?'Hela klubben · ':allowed.includes(p.id)&&draft.betaAcross?'Betagrupp · ':'Egen grupp · ')}{today.counts[p.id]||0} idag</small>
           </label>)}
         </fieldset>)}
         <p>Välj minst två spelare i Klubbrummet. Siffran vid namnet räknar även försök.</p>
         {!draft.betaAcross&&data.groups.length>1&&<p>För samtal mellan grupper behöver du slå på synlighet för testgruppen eller så behöver båda simmarna dela sina avatarer med andra grupper.</p>}
-        {data.enabled&&<p>Om du sparar ändringar avslutas besöken och tidigare samtal tas bort. Dagens förbrukning ligger kvar.{draft.offline&&!draft.betaAutomatic&&' Simmarna behöver tacka ja igen.'}</p>}
+        {data.enabled&&<p>Om du sparar ändringar avslutas besöken och tidigare samtal tas bort. {data.betaTogether&&<b>Om du tar bort en spelare eller stänger av gemensamt spel raderas berörda betautmaningar och framsteg i Simhäng. </b>} Dagens förbrukning ligger kvar.{draft.offline&&!draft.betaAutomatic&&' Simmarna behöver tacka ja igen.'}</p>}
       </div>
       <button type="button" className="primary-button" disabled={busy||!changed||allowed.length<2||!Number.isInteger(draft.tokens)||draft.tokens<roomReserve||draft.tokens>50000}
         onClick={()=>save(true)}>{data.enabled?'Spara ändringar':'Aktivera för valda avatarer'}</button>
-      {data.enabled&&<button type="button" className="secondary-button" disabled={busy} onClick={()=>save(false)}>{data.betaAcross?'Stäng av avatarsamtal och testgruppens synlighet':'Stäng av avatarsamtal'}</button>}
+      {data.enabled&&<button type="button" className="secondary-button" disabled={busy} onClick={()=>save(false)}>{data.betaTogether?'Stäng av gemensamt spel och avatarsamtal':data.betaAcross?'Stäng av avatarsamtal och testgruppens synlighet':'Stäng av avatarsamtal'}</button>}
     </>}
     {busy&&<p role="status">Uppdaterar…</p>}
     {error&&<p role="alert">{error}</p>}

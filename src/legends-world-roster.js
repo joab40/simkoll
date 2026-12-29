@@ -17,7 +17,10 @@ export function useWorldRoster({save,player,onRevoked}){
   const [attempt,retry]=useState(0)
   const [panel,show]=useState(null)
   const joined=roster?.joined
-  const hangout=roster?.hangout
+  const [partner,choosePartner]=useState(null)
+  const hangouts=roster?.hangouts||(roster?.hangout?[roster.hangout]:[])
+  const hangout=hangouts.find(h=>h.peer===partner)||hangouts.find(h=>h.status==='incoming')||
+    hangouts.find(h=>h.sessionId)||hangouts[0]
   const inRoom=!!hangout?.sessionId
   const [meetingBusy,markBusy]=useState(false)
   const [meetingError,meetingFail]=useState('')
@@ -32,7 +35,8 @@ export function useWorldRoster({save,player,onRevoked}){
       const data=await save({action:'world-hangout',move,recipient:hangout.peer,config:hangout.config,
         sessionId:hangout.sessionId,round:hangout.mine?.length,pick})
       if(!data?.hangout)throw new Error('Hämta gruppen igen.')
-      setRoster(prev=>prev&&{...prev,hangout:data.hangout})
+      setRoster(prev=>prev&&(prev.hangouts?{...prev,hangouts:prev.hangouts.map(h=>
+        h.peer===data.hangout.peer?data.hangout:h)}:{...prev,hangout:data.hangout}))
       if(move==='leave')show(null)
     }catch(e){meetingFail(e.message||'Kunde inte uppdatera Simhäng.');retry(n=>n+1)}
     finally{moving.current=false;markBusy(false)}
@@ -59,5 +63,5 @@ export function useWorldRoster({save,player,onRevoked}){
     return ()=>{current=false;stop()}
   },[player.gameId,attempt,inRoom])
 
-  return {hangout,meet,meetingBusy,meetingError,people:roster?.people||[],joined,error,reload:()=>retry(n=>n+1),panel,show}
+  return {hangout,hangouts,choosePartner,meet,meetingBusy,meetingError,people:roster?.people||[],joined,error,reload:()=>retry(n=>n+1),panel,show}
 }

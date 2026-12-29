@@ -125,8 +125,31 @@ export async function memberRows(group,invited,extra='',filter=''){
   return rows.filter(p=>trainingGroupId(p.profiles?.training_group)===group)
 }
 
-// Add the selected testers only to social views, after resolving any official
-// team or PB permissions. Never promote club_friends, duels or live presence.
+// ~ is outside the training group ID alphabet. Never write it to a player.
+export const betaScope='~beta'
+
+// Intersect the coach's selection with active, invited club members on each
+// request. Keep profile IDs, permissions and presence server-side.
+export async function betaTeam(state,invited,social){
+  if(state?.betaTogether!==true||!inBetaGroup(state,state.allowed?.[0])||state.allowed.length>3||!invited?.length)return new Map()
+  const groups=new Map((await social.groups()).map(g=>[g.id,g.name]))
+  const rows=await eligibleMembers(invited,'club_key=in.('+state.allowed.join(',')+')','club_group,map_until,')
+  return new Map(rows.filter(p=>state.allowed.includes(p.club_key)&&groups.has(p.club_group)&&
+    trainingGroupId(p.profiles?.training_group)===p.club_group)
+    .map(p=>[p.club_key,{...p,groupName:groups.get(p.club_group)||p.club_group}]))
+}
+
+// Recheck projected event data against the same career and group.
+export async function teamRows(team,group,invited,extra='',filter=()=>true){
+  const ids=[...team.keys()].filter(id=>filter(team.get(id)))
+  if(!ids.length)return []
+  const rows=extra?await eligibleMembers(invited,'club_key=in.('+ids.join(',')+')','club_group,'+extra):ids.map(id=>team.get(id))
+  return rows.filter(p=>ids.includes(p.club_key)&&team.get(p.club_key).profile_id===p.profile_id&&
+    team.get(p.club_key).club_group===p.club_group&&trainingGroupId(p.profiles?.training_group)===p.club_group)
+    .map(p=>({...p,together:true,...(p.club_group!==group&&{otherGroup:team.get(p.club_key).groupName})}))
+}
+
+// Legacy visibility alone gives no access to duels, PBs or official teams.
 export async function betaVisitors(state,me,group,invited,social,known){
   if(!invited?.length||!social||!inBetaGroup(state,me))return []
   const ids=state.allowed.filter(id=>!known.some(p=>(p.id??p.club_key)===id))
@@ -155,16 +178,21 @@ export async function friendRows(group,invited,social,extra='',filter=''){
   return rows.filter(p=>eligible.has(p.club_group)&&p.club_friends===true&&trainingGroupId(p.profiles?.training_group)===p.club_group)
     .map(p=>({...p,otherGroup:eligible.get(p.club_group)||p.club_group}))
 }
-export async function roster(group,invited,{coach=false,calendarOnly=false,km=false,previewFor=null,studio,social,across=false}){
+export async function roster(group,invited,{coach=false,calendarOnly=false,km=false,previewFor=null,studio,social,across=false,team,includeFriends=true}){
   const extra=km?'gainz:training_state->gainz,special:training_state->special,':''
-  const members=across?await friendRows(group,invited,social,extra):await memberRows(group,invited,extra+(social?'club_friends,':''))
+  const members=across?(includeFriends?await friendRows(group,invited,social,extra):[]):await memberRows(group,invited,extra+(social?'club_friends,':''))
+  if(across&&team){
+    const known=new Set(members.map(p=>p.club_key))
+    members.push(...await teamRows(team,group,invited,extra,p=>p.club_group!==group&&!known.has(p.club_key)))
+  }
   if(calendarOnly)return members.map(p=>({id:p.profile_id,training_group:p.profiles.training_group,clubKey:p.club_key}))
   const levels=levelRules(studio?.levels?.value),strokeCurve=specialRules(studio?.special?.value).curve
   return members.map(p=>{
     const {outfits,...model}=wearOutfit(p.model,km?1:2)
     const {level=1,build,growth}=p.club_stats||{}
     const person={id:p.club_key,nickname:p.nickname,model,level,build,growth,...(coach&&{profileId:p.profile_id})}
-    if(social&&(coach||km))person.friends=p.club_friends===true
+    if(social&&(coach||km))person.friends=!!team?.has(p.club_key)||includeFriends&&p.club_friends===true
+    if(team?.has(p.club_key))person.together=true
     if(across)Object.assign(person,{otherGroup:p.otherGroup,group:p.club_group})
     if(km||previewFor===true||previewFor===person.id){
       const skills={...(p.club_stats?.skills||raceSkills(careerProgress({played:p.gainz||{}}))),...(p.special&&{special:p.special})}
@@ -178,16 +206,21 @@ export async function roster(group,invited,{coach=false,calendarOnly=false,km=fa
 
 // One read per eligible group and the compact records of published
 // heats. No private splits, diary, test results or balances on the club route.
-async function monitor({group,invited,me,coach,scope=[group],recordsFrom='',arena,full,news,preview,studio}){
+async function monitor({group,invited,me,coach,scope=[group],recordsFrom='',arena,full,news,preview,studio,team}){
   check(scope.includes(group),'Gruppen ingår inte i spelet.',403)
   const fields='ledger:trial_state->ledger,'+(full?'club_activity,club_live,club_test_pb,club_practice,training_revision,trial_revision,revision,':'')
   const rows=(await Promise.all(scope.map(async id=>(await memberRows(id,invited,fields)).map(p=>({...p,group:id}))))).flat()
+  if(news&&team){
+    const extra=await teamRows(team,group,invited,fields,p=>p.club_group!==group)
+    rows.push(...extra.map(p=>({...p,group:p.club_group})))
+  }
+  const meetScope=news?[...new Set(rows.map(p=>p.group))]:scope
   check(coach||rows.some(p=>p.group===group&&p.club_key===me),'Gå med i Klubbrummet först.',403)
   const statuses=news?'open,seeded,racing,finished':'racing,finished'
-  const extra=news?',id,title,venue,pool,entry_mode,status':''
+  const extra=news?',id,title,venue,pool,entry_mode,status'+(team?',group_ids':''):''
   const now=Date.now(),today=stockholmDate()
   const [response,[relay]]=await Promise.all([
-    analyticsRows('swim_legends_championships?status=in.('+statuses+')&group_ids=ov.{'+scope.join(',')+'}&select=records,meet_date'+extra+'&order=meet_date.desc,id'),
+    analyticsRows('swim_legends_championships?status=in.('+statuses+')&group_ids=ov.{'+meetScope.join(',')+'}&select=records,meet_date'+extra+'&order=meet_date.desc,id'),
     news?get(relays+'group_id=eq.'+group+'&week_start=eq.'+planningMonday(today)+'&published=eq.true&select=week_start,event,published,simulated'):[],
   ])
   check(!response.truncated,'Alla KM kunde inte hämtas.',503)
@@ -225,9 +258,10 @@ async function monitor({group,invited,me,coach,scope=[group],recordsFrom='',aren
     if(news)return {id:p.club_key,nickname:p.nickname,results:eligible}
     // The rollout date affects club honours only. The coach can still
     // see a career PB that predates the club's official record list.
-    const base={nickname:full||p.group===group?p.nickname:'Simmare i en annan grupp',
+    const visible=full||p.group===group||team?.has(p.club_key)
+    const base={nickname:visible?p.nickname:'Simmare i en annan grupp',
       byClass,eligible:personalBests(eligible)}
-    if(!arena&&(full||p.group===group)){
+    if(!arena&&visible){
       base.aqua=aquaBests(eligible)
       if(p.club_key===me)base.mine=true
     }
@@ -248,7 +282,7 @@ async function monitor({group,invited,me,coach,scope=[group],recordsFrom='',aren
   })
   if(news){
     const line=(key,category,level)=>lookupRecord(key,category,level,studio?.records?.value)?.total
-    const feed={today,recordsFrom,stories:clubHighlights(people,today,line),events:clubAgenda(today,meets,relay,studio?.tour?.value)}
+    const feed={today,recordsFrom,stories:clubHighlights(people,today,line),events:clubAgenda(today,team?meets.filter(m=>m.group_ids?.includes(group)):meets,relay,studio?.tour?.value)}
     return preview?newsPreview(feed,me,id=>rows.find(p=>p.club_key===id).model):feed
   }
   const records=clubRecords(people.map(p=>({nickname:p.nickname,results:p.eligible})))
@@ -437,21 +471,27 @@ export async function legendsClub({group,invited,profile,filter,body,calendar=tr
   const me=member?.key??null
   if(member)result.sharing=member.sharing
   const news=action==='club-news'
+  const actor=coach?'coach':me
+  const pilot=actor&&action!=='club-monitor'?await social?.team?.(actor):null
+  const hosts=pilot&&new Set([...pilot.values()].map(p=>p.club_group))
+  const team=hosts?.has(group)?pilot:null
+  if(team)result.betaTogether=true
   if(news||action==='club-records'||action==='club-monitor'){
     const arena=action==='club-records'&&body.arena
     if(arena)check(typeof arena.key==='string'&&typeof arena.before==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(arena.before),'Kontrollera grenen och tävlingsdatumet.',400)
-    return monitor({group,invited,me,coach,scope:news?[group]:scope,arena,full:action==='club-monitor',
+    return monitor({group,invited,me,coach,team:coach?null:team,scope:news?[group]:scope,arena,full:action==='club-monitor',
       news,preview:body.preview===true,studio,recordsFrom:studio?.tour?.value.recordsFrom})
   }
   if(!coach&&!me)return {...result,me:null}
   const boardPath=host=>relays+'group_id=eq.'+host+'&week_start=eq.'+week
   const previewFor=coach||(action==='club-start'?me:null)
-  const across=social&&(coach||member.sharing.friends)
+  const includeFriends=coach||!!member.sharing.friends
+  const across=social&&(includeFriends||team)
   // Look up an assigned visitor's lane on the host board, never by a
   // caller-supplied group. The member's wallet stays in their home group.
   async function findBoard(){
     if(!coach&&across&&invited?.length){
-      const ids=(await social.groups()).map(g=>g.id).filter(id=>id!==group)
+      const ids=(await social.groups()).map(g=>g.id).filter(id=>id!==group&&(includeFriends||hosts?.has(id)))
       if(ids.length){
         const assigned=encodeURIComponent(JSON.stringify([{ids:[me]}]))
         const [away]=await get(relays+'group_id=in.('+ids.join(',')+')&week_start=eq.'+week+
@@ -463,8 +503,8 @@ export async function legendsClub({group,invited,profile,filter,body,calendar=tr
     if(!home?.club_wide||across)return home
   }
   const [local,visitors,current]=await Promise.all([
-    roster(group,invited,{coach,previewFor,studio,social:coach&&social}),
-    across?roster(group,invited,{coach,previewFor:coach,studio,social,across:true}):[],
+    roster(group,invited,{coach,previewFor,studio,social:coach&&social,team,includeFriends}),
+    across?roster(group,invited,{coach,previewFor:coach,studio,social,across:true,team,includeFriends}):[],
     findBoard(),
   ])
   const path=boardPath(current?.group_id||group)
