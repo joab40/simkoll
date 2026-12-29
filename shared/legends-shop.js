@@ -104,7 +104,7 @@ export function availability(center,item){
   // Prices increase within a series. Changing equipped gear never changes
   // the credit, nor do we add together the costs of earlier tiers.
   // Each tech suit starts with its own 20 races. A Veloce purchase must
-  // not grant nine fresh suits, or make an owned one cost money to wear.
+  // not grant other fresh suits, or make an owned one cost money to wear.
   const best=item.icon==='tech'?(owned?item:undefined):bestOwned(center,series.get(item.id))
   const value=best?priced(best,center.shop).cost:0
   const credit=Math.min(item.cost,value)
@@ -124,7 +124,11 @@ export const defaultShop={
 // their order, prices, ownership IDs and revision unchanged.
 export function shopConfig(value){
   if(!Array.isArray(value?.order))return defaultShop
-  if(value.order.includes('tech'))return value
+  if(value.order.includes('tech')){
+    if(value.items?.['tech-valor-pink'])return value
+    // Keep previously published prices, featured model and display order.
+    return {...value,items:{...value.items,'tech-valor-pink':defaultShop.items['tech-valor-pink']}}
+  }
   const order=[...value.order]
   order.splice(order.indexOf('suit')+1,0,'tech')
   return {...value,order,items:{...defaultShop.items,...value.items}}

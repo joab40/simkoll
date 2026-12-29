@@ -230,3 +230,33 @@
   .gear-condition {font-size:13px;padding:12px}
   .gear-stats span {font-size:11px}
 }
+.gear-rare {
+  display:inline-block; padding:4px 8px; border-radius:20px; color:#490840;
+  font-style:normal; font-size:11px; font-weight:900; line-height:1.1; text-transform:uppercase;
+  letter-spacing:.08em; white-space:nowrap; background:linear-gradient(115deg,#ff95c8,#fff4ce,#ff9ad8)
+}
+.gear-description .gear-rare {margin:0 7px 4px 0}
+@container career (max-width:570px) {
+  .gear-description .gear-rare {display:block; width:max-content; margin-bottom:8px}
+}
+@container career (min-width:571px) {
+  .tc .gear-collection .gear-spot:has(.kit-fitting) {padding-bottom:44px}
+}
+.tc .gear-collection .gear-variants button[data-rarity="rare"] {
+  grid-column:1/-1; display:flex; flex-direction:row; min-height:64px; padding:5px 9px; gap:8px;
+  text-align:left; justify-content:space-between; border-color:#af518f;
+  background:radial-gradient(ellipse at 10% 110%,#b11c7477,transparent 70%),linear-gradient(110deg,#3b113b,#2a1942 65%,#121a39)
+}
+.tc .gear-collection .gear-variants button[data-rarity="rare"][aria-pressed=true] {
+  border-color:var(--hue); box-shadow:inset 0 0 0 1px var(--hue),inset 0 0 24px #ff44942b
+}
+.tc .gear-variants button[data-rarity="rare"] .gear-tech {height:52px; width:19%; max-width:64px}
+.tc .gear-variants button[data-rarity="rare"] span {flex:auto; font-size:13px}
+.tc .gear-variants button[data-rarity="rare"] b {display:block}
+.gear-display[data-rarity="rare"] {
+  border-color:#de6eab; background:radial-gradient(ellipse at 19% 23%,#812568,#281735 43%,#0d1934 80%)
+}
+.gear-display[data-rarity="rare"] .gear-spot {
+  background:radial-gradient(ellipse at 53% 37%,#ffb4de40,transparent 69%),
+    repeating-linear-gradient(130deg,#ffffff06,#ffffff06 1px,transparent 1px,transparent 12px)
+}

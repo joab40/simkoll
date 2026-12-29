@@ -41,6 +41,10 @@ export const legendsTrainingFaq = [
     answer: 'I Lilla gymmet tränar du sex repetitioner åt gången. Använd energi för att bygga pressuthållighet. Även bänkpress och din karriärnivå hjälper. Välj PB-försök för att testa hur många du klarar i rad. Ju starkare du blir, desto fler reps hinner du göra innan tempot ökar och den gröna zonen krymper. Första missen avslutar serien. PB-försök kostar ingen energi och ger inga Gainz eller XP.',
   },
   {
+    question: 'Hur fungerar Träna med coach och Feed?',
+    answer: 'På avatarkortet i simmarvyn tränar ett kort tryck för upp till halva energin. Håll inne tills knappen visar allt och släpp för att använda hela saldot. Dra bort fingret innan du släpper för att avbryta. Bara hela övningar kostar energi. Efteråt ser du Gainz, XP och eventuell ny nivå. Feed ger 5 energi per dag. Tryck på magen för att kittla eller på armarna för att flexa. Det är gratis.',
+  },
+  {
     question: 'Kan jag simulera träning?',
     answer: 'Öppna Min tränare i Träningscenter eller Specialträning. Välj ett mål eller ställ in fokus själv. Vid tidsmål och rekord jämför tränaren övningarnas beräknade tidsvinst per energi. Välj energi, granska förslaget och tryck på Kör passet så genomför tränaren det åt dig. Du får grundbelöning utan utrustningsbonus. Gymvikterna utvecklas långsammare med grundreglerna. Bara spelade serier kan ge PB.',
   },

@@ -10,7 +10,7 @@ import { makeHead } from '../team/head.js'
 import { paintArm } from './arm.js'
 import { collar, torso } from './body.js'
 import { legLayer, trunk } from './swimmers.js'
-import { poseAt, rigs } from './motion.js'
+import { poseAt, reactions, rigs } from './motion.js'
 
 function joints(c,pose,scale) {
   function bone(points) {
@@ -212,7 +212,7 @@ export function animationArtist(paint,model) {
     sleeves:kit.clubTop?{...model,suit:kit.clubTop==='tee'?2:3}:null,
     palette:materials(model),print:kit.clubTop?null:shirtPrint(kit,model.avatar),dots:screen()}
   let source
-  return (canvas,{id,time,build,zoom=0,rig=false,reference=false,cover,thumbnail=false,view,lineup=false,growth,resting=false,mood})=>{
+  return (canvas,{id,time,build,zoom=0,rig=false,reference=false,cover,thumbnail=false,view,lineup=false,growth,resting=false,mood,onFit})=>{
     // Avoid allocating two full-size body canvases for every roster thumbnail.
     if(!actor.texture && (zoom!==2 || needsChest)){
       const texture=document.createElement('canvas')
@@ -225,12 +225,14 @@ export function animationArtist(paint,model) {
     const pose=poseAt(id,time,build,model,resting)
     const c=canvas.getContext('2d')
     const {width,height}=canvas
-    const top={idle:-55,glasses:-55,wave:-90,cheer:-232,streamline:-285}[id]
+    const gesture=reactions[id]
+    const top=gesture?-55:{idle:-55,glasses:-55,wave:-90,cheer:-232,streamline:-285}[id]
     const [x,y,size]=fittings[model.avatar].face
     const bottom=model.fins?1572:1556
     // Hold the camera still for the entire clip, including the widest frame.
     const extra=lineup || model.avatar===4?180:0
-    const span=growth?
+    const widen=Math.min(1,time*7,(1-time)*7)
+    const span=gesture?766+(gesture.span-766+(id==='flex'&&model.avatar===4?110:0))*widen*widen*(3-2*widen):growth?
       {idle:766,glasses:940,wave:1510,cheer:1440,streamline:1650}[id]:
       {idle:716,glasses:805+extra,wave:1200+extra,cheer:1140+extra,streamline:1296+extra}[id]
     const hand=pose.arms[id==='glasses' && model.avatar!==1?0:1]
@@ -251,6 +253,7 @@ export function animationArtist(paint,model) {
     if(!zoom && !thumbnail){
       if(growth)scaleAt(c,512,1520,growth)
       fitSwimmer(c,model,view==='team')
+      if(onFit)onFit(canvas,c.getTransform())
       if(!view){
         c.save()
         c.translate(484,1478)
@@ -277,7 +280,7 @@ export function animationArtist(paint,model) {
       }
       c.drawImage(source,0,0)
     }else{
-      const expression=mood??(resting&&id==='idle'?'rest':id==='cheer'?'win':id==='streamline'?'focus':'idle')
+      const expression=mood??gesture?.mood??(resting&&id==='idle'?'rest':id==='cheer'?'win':id==='streamline'?'focus':'idle')
       // Supersample fine hair and brow strokes only for the large portrait.
       const density=zoom===2 && scale>1.15 ? 2 : 1
       if(!actor.head||actor.expression!==expression||actor.density!==density){

@@ -43,6 +43,26 @@ export const clips = {
       [.9,24,7,5,.3,0,2,-4,-1],end],
   },
 }
+// One-shot gestures belong to the avatar card, not the studio's loop menu.
+export const reactions={
+  flex:{seconds:2.4,preview:.5,blinks:[.12,.78],span:960,mood:'win',
+    keys:[rest,[.1,29,-18,-50,0,.7,0,-8,0],[.22,47,146,153,0,1,-2,0,1],
+      [.35,78,192,202,0,1,1,9,-3],[.48,86,203,210,0,1,4,14,-6],
+      [.58,81,197,208,0,1,1,8,-2],[.68,86,203,210,0,1,-4,14,4],
+      [.82,47,146,153,0,.9,1,0,2],[.93,31,-16,-47,.1,.22,0,-5,0],end]},
+  tickle:{seconds:1.8,preview:.42,blinks:[.2,.42,.63,.79],span:810,mood:'win',
+    keys:[rest,[.11,33,-29,-70,0,0,-17,-12,7],[.2,38,-30,-70,0,0,24,14,-9],
+      [.31,34,-34,-76,0,0,-19,-10,7],[.42,35,-27,-69,0,0,19,17,-8],
+      [.52,34,-35,-81,0,0,-15,-9,5],[.63,36,-26,-68,0,0,12,16,-7],
+      [.71,30,-32,-77,0,0,-17,-7,4],[.79,37,-31,-80,0,0,14,9,-4],end]},
+  snack:{seconds:2.6,preview:.62,blinks:[.29,.49,.68,.8],span:766,mood:'win',
+    keys:[rest,[.18,36,-36,-82,0,0,10,8,-5],[.28,36,-36,-82,0,0,14,-14,3],
+      [.41,36,-36,-82,0,0,3,7,-4],[.69,36,-36,-82,0,0,-7,1,4],
+      [.81,36,-36,-82,0,0,-3,15,-6],[.9,36,-36,-82,0,0,0,-4,3],end]},
+  grumpy:{seconds:3.6,preview:.5,blinks:[.34,.83],span:766,mood:'grumpy',
+    keys:[rest,[.18,36,-36,-82,0,0,-9,-11,6],[.33,36,-36,-82,0,0,12,-7,-7],
+      [.45,36,-36,-82,0,0,-10,-14,6],[.64,36,-36,-82,0,0,-10,-16,7],end]},
+}
 const rad = Math.PI/180
 const clamp = x => Math.min(1,Math.max(0,x))
 const mix = (a,b,t) => a+(b-a)*t
@@ -116,7 +136,7 @@ function reachFace(shoulder,side,wx,wy,l1,l2,t){
 
 export function poseAt(id,time,build=baseBuild,model={avatar:1},resting=false) {
   const t=clamp(time)
-  const clip=clips[id]
+  const clip=clips[id]||reactions[id]
   const rig=rigs[model.avatar]
   const [,upper,lower,palm,spread,fist,dx,rise,angle]=sample(clip.keys,t)
   const breath=t===1?0:Math.sin(t*Math.PI)**2
@@ -132,7 +152,7 @@ export function poseAt(id,time,build=baseBuild,model={avatar:1},resting=false) {
   const armWidth=rig.armWidth*(1+.075*armDelta)
   const arms=build.arms-baseBuild.arms+shape.muscle+.83*armDelta
   const width=build.shoulders-baseBuild.shoulders+shape.shoulder
-  const both=id==='streamline'
+  const both=id==='streamline'||id==='flex'||id==='tickle'
   const adjusting=id==='glasses'
   const near=adjusting && model.avatar!==1?-1:1
   const touch=adjusting ? ease(clamp((t-.05)/.33))*ease(clamp((.97-t)/.35)) : 0
@@ -142,9 +162,12 @@ export function poseAt(id,time,build=baseBuild,model={avatar:1},resting=false) {
   const facing=model.avatar===1?-1:1
   const offset=tired?{x:facing*(18-6*breath),y:34-18*breath}:{x:dx*near||0,y:0-rise-4*breath}
   const chest={x:rig.chest[0]+offset.x,y:rig.chest[1]+offset.y}
-  const stretch=both ? ease(clamp((upper-140)/53)) : 0
+  const stretch=id==='streamline' ? ease(clamp((upper-140)/53)) : 0
   // Rotate around the top of the neck, not around the centre of the face.
   const head={x:rig.neck[0]+offset.x+stretch*7,y:rig.neck[1]+offset.y-3*breath+stretch*13,tilt:angle*rad*near||0}
+  const bite=clamp((t-.26)/.48)
+  const chew=id==='snack'&&bite>0&&bite<1?Math.sin(bite*Math.PI*4)**2:0
+  if(chew)head.y+=chew*8
   if(tired){
     const bow=model.avatar===4?23:13
     head.tilt=facing*(bow-4*breath+4*exhale)*rad
@@ -207,6 +230,9 @@ export function poseAt(id,time,build=baseBuild,model={avatar:1},resting=false) {
     tip.y-=Math.sin(hand)*lateral
     return {...arm,handPose:palmPose,tip}
   }
-  return {head,blink,chest,stretch,nudge,offset,arms:[arm(-1),arm(1)],build:{arms,width,
+  return {head,blink,chest,stretch,nudge,offset,arms:[arm(-1),arm(1)],
+    ...(id==='snack'&&{snack:t,chew}),...(id==='tickle'&&{laugh:breath*(.6+.4*Math.sin(16*Math.PI*t))}),
+    ...(id==='grumpy'&&{pout:Math.min(1,t*12,(1-t)*6)}),
+    build:{arms,width,
     thighs:build.thighs-baseBuild.thighs+shape.muscle+1.6*partAmount(model,'thighs'),calves:build.calves-baseBuild.calves+shape.muscle}}
 }

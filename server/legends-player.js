@@ -167,11 +167,12 @@ export async function legendsPlayer(request, profileId, trainingGroup,studio,inv
   // A stale tab must not save its draft to a different signed-in swimmer.
   if (request.query.player !== profileId) fail('Öppna spelet igen med rätt simmarprofil.', 403)
   const owner = 'profile_id=eq.' + encodeURIComponent(profileId)
-  if (request.method === 'GET' && request.query.card==='1') return avatarCard(profileId,trainingGroup,studio?.energy?.value,levelRules(studio?.levels?.value),studio?.special?.value,studio?.records?.value,request.query.addedSessionId)
+  if (request.method === 'GET' && request.query.card==='1') return avatarCard(profileId,trainingGroup,studio,{addedSessionId:request.query.addedSessionId})
   if (request.method === 'GET') return rows(owner + '&select=' + fields)
   const { action, model, nickname, revision, event, gameId } = request.body || {}
   if (action === 'checkin-receipt') return { receipt: await checkinReceipt(profileId, trainingGroup, request.body.checkin) }
   const gameFilter = careerFilter(gameId)
+  if(action==='card-feed'||action==='card-train')return avatarCard(profileId,trainingGroup,studio,{body:request.body,gameFilter})
   if(['world-open','world-presence','world-wave'].includes(action))
     return legendsWorld(profileId,trainingGroup,request.body,gameFilter,invited)
   if(typeof action==='string'&&action.startsWith('challenge-'))

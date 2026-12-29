@@ -36,10 +36,11 @@ export function EnergyClock({daily,spoken=false,active=true}){
   </span>
 }
 
-export function Speech({tips,choose,disabled,active=true}){
+export function Speech({tips,choose,disabled,active=true,reaction}){
   const [index,setIndex]=useState(0)
   const tip=tips[index%tips.length]
   return <div className="sl-speech" role="group" aria-label="Tips från min simmare">
+    {reaction&&<strong className="sl-reply" role="status">{reaction}</strong>}
     <button type="button" className="sl-tip" disabled={disabled} onClick={()=>choose(tip)}>
       <span aria-live="polite" aria-atomic="true">{tip.text}</span>
       {tip.refill>0&&<EnergyClock daily={tip.refill} spoken active={active}/>}

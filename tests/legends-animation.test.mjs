@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { presets, initial, options, defaultSize } from '../shared/legends-player.js'
 import { proportions, partScales, customProportions, fitSwimmer, gameDimensions, scaleAt } from '../src/legends-graphics/proportions.js'
-import { clips, fps, poseAt, rigs } from '../src/legends-graphics/animation/motion.js'
+import { clips, reactions, fps, poseAt, rigs } from '../src/legends-graphics/animation/motion.js'
 import { baseBuild, programBuild, programs } from '../src/legends-graphics/nova/build.js'
 import { materials } from '../src/legends-graphics/nova/materials.js'
 import { lineupOrder, references, matchReference } from '../src/legends-graphics/references.js'
@@ -42,6 +42,24 @@ test('recovery relaxes both arms and lowers the shoulders on every rig without c
         close(distance(arm.elbow,arm.wrist),rigs[model.avatar].lengths[1])
       }
     }
+  }
+})
+
+test('card reactions move both arms with fixed bones and chew four times on every face',()=>{
+  for(const model of presets){
+    for(const id of Object.keys(reactions))for(let i=0;i<=60;i++){
+      const pose=poseAt(id,i/60,baseBuild,model)
+      for(const arm of pose.arms){
+        close(distance(arm.shoulder,arm.elbow),rigs[model.avatar].lengths[0])
+        close(distance(arm.elbow,arm.wrist),rigs[model.avatar].lengths[1])
+        if(id==='flex'&&i===30)assert.ok(arm.wrist.y<arm.elbow.y)
+      }
+    }
+    for(let i=0;i<4;i++){
+      close(poseAt('snack',.26+.12*i,baseBuild,model).chew,0)
+      close(poseAt('snack',.32+.12*i,baseBuild,model).chew,1)
+    }
+    assert.equal(poseAt('grumpy',.5,baseBuild,model).pout,1)
   }
 })
 

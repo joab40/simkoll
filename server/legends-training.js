@@ -9,6 +9,7 @@ import { defaultEnergyRules,energyRulesError,weeklySources } from '../shared/leg
 import { specialRules,strokeTotals } from '../shared/legends-special.js'
 import { strokeSavings } from '../shared/legends-km-engine.js'
 import { ambitionTip } from '../shared/legends-forecast.js'
+import { acceptCardOffer,cardOffer,cardResult } from './legends-card-actions.js'
 import { readGoals, settleGoals, goalView } from './legends-goal-rewards.js'
 import { randomUUID } from 'node:crypto'
 import { raceWeek } from '../shared/legends-competition.js'
@@ -22,7 +23,7 @@ import { planningMonday, planningAddDays } from '../shared/weekly-planning.js'
 import { earnedTotal, homeBalances, pooled, stations, trainingAction, trainingView, weeklyBudget } from '../shared/legends-training.js'
 import { product, settleShop } from '../shared/legends-shop.js'
 import { wearable, wearProduct } from '../shared/legends-outfit.js'
-import { defaultLevels,creditLevels,levelRules } from '../shared/legends-levels.js'
+import { creditLevels,levelRules } from '../shared/legends-levels.js'
 import { careerProgress,awardCareer } from '../src/legends-graphics/development.js'
 import { playerCategory, validPlayerModel } from '../shared/legends-player.js'
 import { careerHistory } from '../shared/legends-history.js'
@@ -139,7 +140,7 @@ async function swimSources(mine,sessions){
 
 async function readPlayer(path,fitting,home=false,energy=false,card=false,ledger=false,hunt=false){
   const read=await supabaseRequest(path+'&select=training_state,training_revision,training_since,balance_cutover'+(energy?',energy_since':'')+(fitting?',model,revision':card||home?'':',model')+
-    (card?',nickname,model,goal_rewards,first_start,first_relay':home?',goal_rewards,tour_ledger:trial_state->ledger,tour_plans:trial_state->plans':ledger?',tour_ledger:trial_state->ledger':'')+(hunt?',club_group':''))
+    (card?',nickname,model,revision,goal_rewards,first_start,first_relay':home?',goal_rewards,tour_ledger:trial_state->ledger,tour_plans:trial_state->plans':ledger?',tour_ledger:trial_state->ledger':'')+(hunt?',club_group':''))
   // During a rolling upgrade the previous schema still supports the game.
   if(energy&&read.status===400&&(await read.json()).code==='42703')return readPlayer(path,fitting,home,false,card,ledger,hunt)
   if(!read.ok) fail('Kunde inte öppna träningscentret. Kontrollera SQL 187, 192 och 195.')
@@ -166,6 +167,7 @@ function projectHome(player,context,levels){
   const wallet=context.wallet
   if(wallet&&state!==player.training_state){
     const credited=creditLevels(wallet.state,progress.xp,levels,wallet.revision)
+    wallet.state=credited
     context.development.balances=homeBalances(trainingView(credited,wallet.week,wallet.points,wallet.revision))
   }
   return {state,progress}
@@ -195,9 +197,12 @@ function manualReceipt(data,player,id){
   return sessionProgress({...data,since,sessions,state:player.training_state,cutover:player.balance_cutover},session,true)
 }
 
-export async function avatarCard(profileId,group,energyRules,levels=defaultLevels,special,records,addedSessionId){
-  const path='swim_legends_players?profile_id=eq.'+encodeURIComponent(profileId)
+export async function avatarCard(profileId,group,studio,{addedSessionId,body,gameFilter=''}={}){
+  const energyRules=studio?.energy?.value,levels=levelRules(studio?.levels?.value)
+  const special=studio?.special?.value,records=studio?.records?.value
+  const path='swim_legends_players?profile_id=eq.'+encodeURIComponent(profileId)+gameFilter
   const row=await readPlayer(path,false,false,true,true)
+  if(!row&&body)fail('Spelet har ändrats. Hämta kortet igen.',409)
   if(!row)return {card:null}
   if(!validPlayerModel(row.model))fail('Kunde inte läsa din avatar.')
   const today=stockholmDate()
@@ -209,8 +214,22 @@ export async function avatarCard(profileId,group,energyRules,levels=defaultLevel
     trainingInputs(profileId,group,row,options)])
   const rules=weeks?.at(-1).rules??(energyRulesError(energyRules)?defaultEnergyRules:energyRules)
   const player=projectedPlayer(row,goals,weeks,today,rules)
-  const context=projectTraining(profileId,group,player,options,inputs)
-  const {progress}=projectHome(player,context,levels)
+  function snapshot(current){
+    const context=projectTraining(profileId,group,current,options,inputs)
+    const {progress,state}=projectHome(current,context,levels)
+    const offer=row.energy_since&&!weeks?null:cardOffer(context,progress,row.model,studio,levels,today)
+    return {context,progress,state,offer}
+  }
+  let view=snapshot(player),result
+  if(body){
+    // Both the pending bonuses and the action commit in one guarded write.
+    // Reuse the same history so only this tap contributes to the receipt.
+    const next=acceptCardOffer(view.offer,body)
+    const after=snapshot({...player,training_state:next,training_revision:row.training_revision+1})
+    result=cardResult(body,view,after)
+    view=after
+  }
+  const {context,progress,offer}=view
   const {xp,level,rank,gainz,build,growth,scores}=progress
   const {energy,coins}=context.development.balances||{}
   const {areas}=context.development
@@ -226,8 +245,9 @@ export async function avatarCard(profileId,group,energyRules,levels=defaultLevel
   const {start,trial,relay,favorite,curve}=specialRules(special)
   const advice=ambitionTip({model:row.model,data:context.development.now,config:special,levels,records,
     stage:progress.stage,energy:row.energy_since&&!weeks?null:energy})
-  return {...(addedSessionId&&{receipt:manualReceipt(inputs.data,player,addedSessionId)}),
+  const response={...(result&&{result}),...(addedSessionId&&{receipt:manualReceipt(inputs.data,player,addedSessionId)}),
     card:{nickname:row.nickname,model:row.model,gameId:row.training_state.gameId??null,
+    ...(offer&&{quick:offer.quick}),
     ...(advice&&{advice}),
     firstStart:row.first_start,firstRelay:row.first_relay,dailyRate:weeks?rules.daily:null,weekEnergy,
     costs:{start:start.energy,trial:trial.energy,relay:relay.energy},
@@ -235,6 +255,11 @@ export async function avatarCard(profileId,group,energyRules,levels=defaultLevel
     strokeSavings:strokeSavings(row.model,{...progress,strokeCurve:curve}),
     xp,level,levels,rank,gainz,build,growth,scores:scores.map(({label,value})=>({label,value})),
     energy:row.energy_since&&!weeks?null:energy??null,coins:coins??null}}
+  if(body){
+    const saved=await settleOnOpen(path+'&revision=eq.'+row.revision,row,{...player,training_state:view.state})
+    if(!saved)fail('Kortet har uppdaterats på en annan enhet. Kontrollera saldot igen.',409)
+  }
+  return response
 }
 
 // A home or centre visit settles pending bonuses and refunds in a single

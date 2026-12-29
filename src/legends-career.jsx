@@ -369,16 +369,18 @@ function HomeMenu({ news,player, go, edit, progress, headline,duelCount,explore,
       {!!duelCount&&<button type="button" className="lp-open sc-club-link dc-shortcut" onClick={()=>go('trial',{panel:'challenges'})}>
         <SymbolIcon name="bolt"/><span>Kompisdueller<small>{duelCount} {duelCount===1?'oläst':'olästa'} · Visa utmaningar och resultat</small></span><b>→</b>
       </button>}
-      <div className="sc-panel sc-mission">
-        <div className="sc-caption">{completed === 2 ? 'Grundträning klar' : 'Ditt nästa uppdrag'} <span>{completed} / 2</span></div>
+      {completed===2?<button type="button" className="lp-open sc-club-link" onClick={()=>go('relay')}>
+        <SymbolIcon name="team"/><span>Kör lagkapp<small>4 × 25 m med ditt övningslag</small></span><b>→</b>
+      </button>:<div className="sc-panel sc-mission">
+        <div className="sc-caption">Ditt nästa uppdrag <span>{completed} / 2</span></div>
         <div className="sc-meter"><i style={{width:completed*50+'%'}} /></div>
-        <h2>{!firstStart ? 'Din första start' : !firstRelay ? 'Din första lagkapp' : 'Slå ditt övningsrekord'}</h2>
+        <h2>{!firstStart ? 'Din första start' : 'Din första lagkapp'}</h2>
         <p>{!firstStart ? 'Tajma starten och simma 25 meter i din egen bana.' :
-          !firstRelay ? 'Ta första sträckan och växla till ditt övningslag.' : 'Välj tre lagkompisar och se hur snabbt ni simmar 4 × 25 meter.'}</p>
+          'Ta första sträckan och växla till ditt övningslag.'}</p>
         <button type="button" className="sc-primary" onClick={() => go(!firstStart ? 'start' : 'relay')}>
           {!firstStart ? 'Börja träna' : 'Kör lagkapp'} <span>→</span>
         </button>
-      </div>
+      </div>}
       <button type="button" className="lp-open sc-club-link spec-shortcut" onClick={()=>go('special')}>
         <SymbolIcon name="target"/><span>Specialträning<small>Mina simsätt, min specialitet och mina tidsmål</small></span><b>→</b>
       </button>

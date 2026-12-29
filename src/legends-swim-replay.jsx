@@ -68,7 +68,7 @@ function Challenge({round,person,leave}) {
 }
 
 function Playback({workout,example,person,progress,techniques}) {
-  const {pool,total,active,distance,sets,lengths}=workout
+  const {pool,total,active,distance,sets,lengths,estimated}=workout
   const [time,seek]=useState(0)
   const [running,play]=useState(false)
   const [speed,pace]=useState(1)
@@ -77,7 +77,7 @@ function Playback({workout,example,person,progress,techniques}) {
   const end=time>=total
   const frame=workoutFrame(workout,time)
   const {index,length,set,rest,meters}=frame
-  const event=useMemo(()=>matchingEvent(pool,set),[pool,set])
+  const event=useMemo(()=>!estimated&&matchingEvent(pool,set),[pool,set,estimated])
   useEffect(()=>{
     if(!running||end)return
     let token,previous=performance.now()
@@ -97,8 +97,8 @@ function Playback({workout,example,person,progress,techniques}) {
   return <>
     <div className="wr-summary">
       <div><small>{example?'Exempelpass':'Ditt pass'} · {pool} m bana</small><strong>{distance.toLocaleString('sv-SE')} m</strong></div>
-      <div><small>Simtid</small><strong>{clock(active)}</strong></div>
-      <div><small>Vila</small><strong>{clock(total-active)}</strong></div>
+      <div><small>{estimated?'Passtid':'Simtid'}</small><strong>{clock(active)}</strong></div>
+      <div><small>Vila</small><strong>{estimated?'–':clock(total-active)}</strong></div>
       <div><small>Tempo / 100 m</small><strong>{clock(Math.round(active*100/distance))}</strong></div>
     </div>
     <div className="wr-layout">
@@ -127,10 +127,11 @@ function Playback({workout,example,person,progress,techniques}) {
             {camera==='under'?'Över ytan':'Under ytan'}
           </button>
         </div>
-        <div className="wr-note">Tiderna styr farten. Tekniken är simulerad{!length.stroke||length.stroke==='drill'?' med frisim som exempel':''}. Distansen mellan väggarna är uppskattad.</div>
+        <div className="wr-note">{estimated?'Simulerad snittfart med valt simsätt. Alla längder har beräknade tider.':
+          <>Tiderna styr farten. Tekniken är simulerad{!length.stroke||length.stroke==='drill'?' med frisim som exempel':''}. Distansen mellan väggarna är uppskattad.</>}</div>
       </div>
       <div className="wr-sets">
-        <div className="pb-between"><h3>Intervaller</h3><span>{sets.length} st</span></div>
+        <div className="pb-between"><h3>{estimated?'Simulerat pass':'Intervaller'}</h3>{!estimated&&<span>{sets.length} st</span>}</div>
         <div className="wr-list">
           {sets.map((part,i)=><button type="button" key={part.start} aria-pressed={part===set} onClick={()=>jump(part.start)}>
             <span>{i+1}</span><span>{part.distance} m · {label(part.stroke)}
@@ -143,7 +144,7 @@ function Playback({workout,example,person,progress,techniques}) {
             aria-label={'Längd '+(set.first+i+1)+' · '+label(set.strokes[i])+' · '+duration(time)}
             onClick={()=>jump(lengths[set.first+i].start)}>{(i+1)*pool} m<small>{kmTime(time)}</small></button>)}
         </div>
-        {event && progress.now ? <button type="button" className="wr-chase" onClick={()=>{
+        {estimated?<p className="wr-note">Jaga tiden kräver uppmätta längdtider.</p>:event && progress.now ? <button type="button" className="wr-chase" onClick={()=>{
           play(false)
           challenge(watchTrial(event,pool,set,person.model,progress.now,techniques))
         }}>Jaga tiden · {kmTime(set.total)} →</button> :
@@ -192,7 +193,7 @@ export default function SwimReplay({player,progress,back,imported}) {
       <span className="pb-eyebrow">Swim Legends · Test</span>
     </div>
     <div className="pb-between wr-head">
-      <div><h2>Passreplay 3D</h2><p>{workout===sample?'Prova ett exempel eller öppna ditt eget bassängpass.':workout===imported?['Garmin Connect',imported.date,'Tillfällig visning'].filter(Boolean).join(' · '):'Filens innehåll finns bara här tills du lämnar vyn.'}</p></div>
+      <div><h2>Passreplay 3D</h2><p>{workout===sample?'Prova ett exempel eller öppna ditt eget bassängpass.':workout===imported?[imported.estimated?'Apple Hälsa · Simulerad snittfart':'Garmin Connect',imported.date,'Tillfällig visning'].filter(Boolean).join(' · '):'Filens innehåll finns bara här tills du lämnar vyn.'}</p></div>
       <div className="pb-actions">
         {workout!==sample && <button type="button" disabled={busy} onClick={()=>{show(sample);warn('')}}>Stäng pass</button>}
         <input hidden ref={file} type="file" accept=".fit,.zip" aria-label="Välj simpass" onChange={e=>open(e.target)}/>

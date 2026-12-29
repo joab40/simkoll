@@ -59,6 +59,17 @@ test('a saved session supersedes stale card reads and a removal bypasses fresh d
   assert.equal(reads.length,3)
 })
 
+test('a quick action replaces an older read with the committed card without fetching twice',async()=>{
+  const reads=[]
+  const reader=cardReader((signal,change)=>{reads.push({signal,change})},pageForTest())
+  await reader.refresh()
+  await reader.afterAction({energy:7})
+  assert.ok(reads[0].signal.aborted)
+  await reader.refresh()
+  assert.deepEqual(reads.map(r=>r.change),[undefined,{card:{energy:7}}])
+  reader.dispose()
+})
+
 test('no speculative avatar downloads with data saving, a slow connection or a hidden page',async()=>{
   for(const connection of [{saveData:true},{effectiveType:'2g'},{effectiveType:'slow-2g'}]){
     const env=pageForTest(connection)

@@ -28,6 +28,37 @@ export function paintFabric(c,suit){
     path(d,ink+'b8',w+2.2);path(d,sheen,w)
   }
   switch(id){
+    case 'tech-valor-pink': {
+      // Pink Nova. The two cuts share the hip arc and the star on the thigh.
+      const foil=gradient(c,25,48,70,394,'#ffe0a6','#fff6fe','#ffadb9','#fffde8','#ffb76a','#fff2de')
+      const shadow=gradient(c,30,4,50,389,'#4c103e','#ec1373','#580848','#bc0062','#4d0848')
+      const silk=gradient(c,20,24,182,356,'#ffb2da',base,'#e90070','#ff56a7','#f50670','#ff83ca')
+      path('M-16 -8H216V409H-16Z',silk)
+      both(()=>{
+        path('M0 5H55C108 143 1 199 98 289Q30 254 18 174Z','#ff98d937')
+        path('M-12 -6H48C95 106 40 170 41 207C41 291 68 293 89 411H-12Z',shadow)
+        path('M-5 21L44 36Q92 136 23 212Q61 130 -5 102Z','#47054298')
+        path('M-9 249Q64 316 66 403H6Z','#380638c0')
+        path('M6 235Q68 260 89 389Q63 300 18 271Z','#ff6fbe')
+        path('M-8 197Q43 241 81 329Q32 257 -8 252Z',gradient(c,0,211,45,278,'#a70555','#fa1364','#ff64b7'))
+        for(let i=0;i<8;i++){
+          path('M-3 '+(260+i*10)+'Q38 '+(267+i*9)+' 71 '+(367+i*6),color+'71',.85)
+          path('M12 '+(33+i*9)+'Q66 '+(56+i*8)+' 54 '+(105+i*6),color+'64',.85)
+        }
+        path('M49 1C98 112 31 152 42 224Q51 284 81 318Q25 267 37 199C53 117 79 113 49 1Z',foil)
+        path('M0 211Q71 277 87 402Q51 258 0 220Z',foil)
+        path('M-5 161C23 223 42 245 92 274Q41 250 -5 189Z','#ff89bbac')
+        path('M-2 170Q37 253 92 274',foil,1.8)
+        path('M-3 355Q55 297 47 218Q59 313 0 371Z',foil)
+        path('M41 378L54 351L48 378Z','#ff278c')
+      })
+      const star=new Path2D('M0 -15Q1 -2 9 0Q1 2 0 15Q-2 2 -9 0Q-1 -2 0 -15Z')
+      for(const [x,y,size] of [[48,146,.92],[57,139,.32],[136,115,.5],[154,288,1],[144,296,.34],[35,315,.58],[46,328,.31]]){
+        c.save();c.translate(x,y);c.rotate(.21);c.scale(size,size)
+        c.fillStyle='#fffee9';c.fill(star);c.restore()
+      }
+      break
+    }
     case 'tech-veloce':
       both(()=>{
         path('M-16 0H44Q8 130 69 204Q21 283 47 405H-16Z',sheen)

@@ -438,6 +438,80 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
       rows.set(a,initial)
     }
   })
+  await t.test('card training charges only complete exercises and returns actual level awards exactly once',async()=>{
+    const account=structuredClone(rows.get(a))
+    try{
+      rows.get(a).training_state.reserve={shared:82}
+      const before=(await card()).data.card
+      const {revision,day,coach}=before.quick
+      assert.equal(coach.half.energy,40)
+      assert.equal(coach.all.energy,80)
+      const tap={action:'card-train',size:'half',revision,day,...coach.half}
+      assert.equal((await call(tap,b)).code,403)
+      for(const invalid of [{energy:1},{gainz:900},{day:'2001-01-01'},{size:'all'},{size:'bad'}]){
+        assert.equal((await call({...tap,...invalid})).code,409)
+      }
+      const attempts=await Promise.all([call(tap),call(tap)])
+      assert.deepEqual(attempts.map(r=>r.code).sort(),[200,409])
+      const {card:after,result}=attempts.find(r=>r.code===200).data
+      assert.equal(result.gainz,coach.half.gainz)
+      assert.equal(result.xp,after.xp-before.xp)
+      assert.ok(result.xp>0)
+      assert.equal(after.level,result.level)
+      assert.equal(after.energy,before.energy-result.energy+result.bonusEnergy)
+      assert.equal(after.coins,before.coins+result.coins)
+      assert.equal(after.quick.revision,revision+1)
+      assert.deepEqual((await card()).data.card,after)
+      const hold={...tap,size:'all',revision:revision+1,...after.quick.coach.all}
+      const full=await call(hold)
+      assert.equal(full.code,200)
+      assert.equal(full.data.card.energy,after.energy-hold.energy+full.data.result.bonusEnergy)
+      assert.deepEqual(full.data.card,(await card()).data.card)
+    }finally{rows.set(a,account)}
+  })
+  await t.test('a daily snack is a private, server-priced grant that survives training and reloads',async()=>{
+    const account=structuredClone(rows.get(a))
+    try{
+      rows.get(a).training_state.reserve={shared:2}
+      const before=(await card()).data.card
+      const {revision,day,feed,coach}=before.quick
+      assert.equal(feed,5)
+      assert.deepEqual(coach,{half:null,all:null})
+      const body={action:'card-feed',revision,day,energy:feed}
+      assert.equal((await call(body,b)).code,403)
+      assert.equal((await call({...body,energy:50})).code,409)
+      const attempts=await Promise.all([call(body),call(body)])
+      assert.deepEqual(attempts.map(r=>r.code).sort(),[200,409])
+      const {card:after,result}=attempts.find(r=>r.code===200).data
+      assert.equal(after.energy,before.energy+result.energy)
+      assert.equal(after.xp,before.xp)
+      assert.equal(after.quick.feed,0)
+      assert.equal(after.quick.coach.half,null)
+      assert.equal(after.quick.coach.all.energy,5)
+      assert.equal((await call({...body,revision:after.quick.revision})).code,409)
+      assert.deepEqual((await card()).data.card,after)
+      const full=await call({action:'card-train',size:'all',day,revision:after.quick.revision,...after.quick.coach.all})
+      assert.equal(full.data.card.quick.feed,0)
+      rows.get(a).training_state.snackDay='2000-01-01'
+      assert.equal((await card()).data.card.quick.feed,5)
+    }finally{rows.set(a,account)}
+  })
+  await t.test('switching off simulation in the studio cancels outstanding coach offers without disabling food',async()=>{
+    const account=structuredClone(rows.get(a))
+    rows.get(a).training_state.reserve={shared:30}
+    const {day,revision,coach}=(await card()).data.card.quick
+    const custom={...defaultGym,progression:{...defaultGym.progression,simulation:false}}
+    published.push({setting_key:'swim_legends_gym',setting_value:{revision:1,value:custom}})
+    try{
+      const {quick}=(await card()).data.card
+      assert.equal(quick.coach,undefined)
+      assert.equal((await call({action:'card-train',size:'all',day,revision,...coach.all})).code,409)
+      assert.equal((await call({action:'card-feed',energy:5,day,revision})).code,200)
+    }finally{
+      published.pop()
+      rows.set(a,account)
+    }
+  })
   await t.test('a simulated plan charges once and the stored class decides the lift',async()=>{
     const account=structuredClone(rows.get(a))
     try{

@@ -35,6 +35,11 @@ export function cardReader(read,{target=window,page=document,connection=navigato
   else schedule()
   return {
     refresh:()=>request.refresh(),
+    afterAction(card){
+      if(disposed)return Promise.resolve()
+      reset({card})
+      return request.refresh()
+    },
     afterSession(addedSessionId){
       if(disposed)return Promise.resolve()
       reset({addedSessionId})

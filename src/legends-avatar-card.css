@@ -81,3 +81,80 @@
   .sl-profile-level span { display:none; }
   .sl-avatar-card .sl-profile-wallet svg, .sl-profile-bank .sl-refill svg { display:none; }
 }
+
+.sl-profile-deck .sl-reply {
+  position:absolute; inset:0; display:grid; place-items:center; padding:6px 12px; font-weight:800; text-align:center;
+}
+.sl-profile-deck .sl-reply ~ button { visibility:hidden }
+.sl-poke {
+  position:absolute; left:50%; transform:translateX(-50%); bottom:var(--waist);
+  width:var(--arm-span); height:var(--chest-height); display:grid; grid-template-columns:30% 40% 30%;
+}
+.sl-poke button {
+  min-width:0; border:0; background:transparent; padding:0; box-shadow:none; -webkit-tap-highlight-color:transparent;
+}
+.sl-poke button:focus-visible { background:#7ce6ff33; outline:2px dashed #fff; }
+.sl-quick-coach,.sl-feed {
+  position:relative; isolation:isolate; display:inline-flex; align-items:center; justify-content:center;
+  gap:7px; color:#fff; font:inherit; font-weight:800; cursor:pointer; padding:6px 12px 6px 7px;
+  min-height:42px; border:1px solid #ff918c; border-radius:17px;
+  background:linear-gradient(180deg,#e3394c,#b01332); box-shadow:0 3px 0 #81152d,0 6px 14px #0003;
+}
+.sl-feed {
+  position:absolute; bottom:14px; right:12px; font-size:14px; gap:5px; border-radius:30px;
+  background:#052845f2; border-color:#6bfce3; box-shadow:0 3px 8px #0004; color:#bdffec;
+}
+.sl-feed span { font-size:19px; line-height:1 }
+.sl-quick-coach:disabled,.sl-feed:disabled { cursor:default; opacity:.78; box-shadow:none }
+.sl-feed:disabled { color:#e7f2ff; border-color:#91adcd; }
+.sl-quick-coach {
+  flex:none; overflow:hidden; touch-action:manipulation; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none;
+  font-size:clamp(13px,1.52cqw,16px); min-width:min(100%,180px); max-width:100%;
+}
+.sl-quick-coach img { object-fit:cover; object-position:50% 20%; border-radius:50%; background:#770f28; pointer-events:none; }
+.sl-quick-coach b,.sl-quick-coach small { display:block }
+.sl-quick-coach small { font-size:.84em; margin-top:2px; color:#fff7d6; font-weight:700; }
+.sl-quick-coach small svg { width:13px; vertical-align:middle; color:#ffdc55 }
+.sl-quick-coach::before {
+  content:""; position:absolute; inset:0; z-index:-1; transform-origin:left;
+  transform:scaleX(0); background:#921231; border-bottom:4px solid #ffdb55;
+}
+.sl-quick-coach[data-press="holding"]::before { transform:scaleX(1); transition:transform var(--hold) linear }
+.sl-quick-coach[data-press="all"]::before { transform:scaleX(1) }
+.sl-quick-coach:focus-visible,.sl-feed:focus-visible { outline:3px solid white; outline-offset:3px }
+.sl-quick-coach:enabled:hover,.sl-feed:enabled:hover { filter:brightness(1.09) }
+.sl-name-label { min-width:0 }
+.sl-card-receipt:not(:empty) {
+  display:flex; flex-wrap:wrap; gap:3px 9px; font-size:14px; color:#d5ecff; margin-top:6px; overflow-wrap:anywhere;
+}
+.sl-card-receipt strong { color:#6bffe0 }
+.sl-card-receipt b { color:#ffda69 }
+@media (prefers-reduced-motion:no-preference) {
+  .sl-card-receipt:not(:empty) { animation:sl-speak .24s ease-out }
+  .sl-profile-bar i { transition:width .5s ease-out }
+}
+@media (prefers-reduced-motion:reduce) {
+  .sl-quick-coach[data-press="holding"]::before { transition:none }
+}
+@container legends-account (min-width:641px) {
+  .sl-profile-name { flex-wrap:nowrap; justify-content:space-between; }
+  .sl-name-label { display:flex; flex-wrap:wrap; align-items:center; gap:0 10px; }
+}
+@container legends-account (min-width:641px) and (max-width:900px) {
+  .sl-feed { flex-direction:column; gap:1px; border-radius:15px; right:6px; bottom:22%; padding:6px; font-size:12px; }
+}
+@container legends-account (min-width:641px) and (max-width:780px) {
+  .sl-quick-coach img { display:none }
+  .sl-quick-coach { min-width:143px; padding:6px }
+  .sl-profile-name { gap:8px }
+}
+@container legends-account (max-width:640px) {
+  .sl-quick-coach { width:100%; min-width:0; padding:4px; gap:4px; margin-top:7px; border-radius:13px; }
+  .sl-quick-coach img { width:29px; height:29px; }
+  .sl-feed { grid-area:2/1/4/2; place-self:end center; position:relative; inset:auto; padding:4px 8px; min-height:38px; font-size:12px; }
+  .sl-avatar-card .sl-profile-deck:has(.sl-feed) .sl-profile-pool { margin-bottom:40px; }
+  .sl-card-receipt:not(:empty) { font-size:12px; }
+}
+@container legends-account (max-width:335px) {
+  .sl-quick-coach img { display:none }
+}

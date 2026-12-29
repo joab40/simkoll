@@ -95,6 +95,9 @@ function loadCareer() {
 export function LegendsBeta({ code, profileId, refresh, active, duelCount,duelOpen,avatarReader,workout }) {
   const feedbackScreen = useRef('entry')
   const [preview,setPreview]=useState(null)
+  const [activity,setActivity]=useState(null)
+  const saving=useRef(false)
+  const trainedAt=useRef(-Infinity)
   const [replayShortcut]=useState(()=>showReplayShortcut(profileId))
   const [attempt,retry]=useState(0)
   const [game, setGame] = useState(null)
@@ -113,7 +116,7 @@ export function LegendsBeta({ code, profileId, refresh, active, duelCount,duelOp
       try{
         const query=change?.addedSessionId?'&addedSessionId='+encodeURIComponent(change.addedSessionId):''
         const [{card,receipt},module]=await Promise.all([
-          apiRequest(playerUrl+'&card=1'+query,code,{signal}),
+          change?.card?change:apiRequest(playerUrl+'&card=1'+query,code,{signal}),
           import('./legends-avatar-card.jsx').catch(()=>null),
         ])
         if(card===undefined)throw new Error()
@@ -137,6 +140,7 @@ export function LegendsBeta({ code, profileId, refresh, active, duelCount,duelOp
     if(avatarReader)avatarReader.current=request
     return ()=>{
       if(avatarReader?.current===request)avatarReader.current=null
+      if(reader.current===request)reader.current=null
       request.dispose()
     }
   },[game,attempt,playerUrl,code,day,avatarReader,workout])
@@ -151,9 +155,41 @@ export function LegendsBeta({ code, profileId, refresh, active, duelCount,duelOp
       method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify(body),
     })
   }
-  const [pending, setPending] = useState(false)
+  const [opening, setPending] = useState(false)
+  const pending=opening||!!activity?.pending
   const [error, setError] = useState('')
+  async function act(size) {
+    const request=reader.current
+    if(!active||!request||pending||saving.current||game)return
+    const {quick,gameId}=preview.card
+    const price=size==='feed'?{energy:quick.feed}:quick.coach?.[size]
+    if(!price?.energy||size!=='feed'&&performance.now()-trainedAt.current<600)return
+    saving.current=true
+    setError('')
+    setActivity({pending:size})
+    try {
+      const {card,result}=await save({action:size==='feed'?'card-feed':'card-train',size,gameId,
+        revision:quick.revision,day:quick.day,...price})
+      if(!card||!result)throw new Error()
+      if(size!=='feed')trainedAt.current=performance.now()
+      await request.afterAction(card)
+      setActivity(request===reader.current?{result}:null)
+    }catch(e){
+      if(request===reader.current){
+        if(e.status===403)refresh()
+        else await request.afterSession().catch(()=>{})
+      }
+      setActivity({error:e.status?e.message:'Svaret saknas. Kontrollera saldot innan du försöker igen.'})
+    }finally{saving.current=false}
+  }
+  useEffect(()=>{
+    if(!activity||activity.pending)return
+    if(!active||game){setActivity(null);return}
+    const timer=setTimeout(()=>setActivity(null),8000)
+    return ()=>clearTimeout(timer)
+  },[activity,active,game])
   async function open(initialDuel,initialTip) {
+    if(saving.current)return
     setPending(true); setError('')
     try {
       const [data, module] = await Promise.all([apiRequest(playerUrl, code), loadCareer()])
@@ -197,7 +233,7 @@ export function LegendsBeta({ code, profileId, refresh, active, duelCount,duelOp
           <button type="button" onClick={() => window.location.reload()}>Ladda om Simkoll</button>
         </div>
       </> : <button className="legends-play" type="button" onClick={()=>open()} disabled={pending}>
-        {pending ? 'Öppnar…' : preview?.card===null ? 'Skapa min simmare' : 'Till simhallen'} <span aria-hidden="true">→</span>
+        {opening ? 'Öppnar…' : preview?.card===null ? 'Skapa min simmare' : 'Till simhallen'} <span aria-hidden="true">→</span>
       </button>}
       {error && <p role="alert">{error}</p>}
     </div>
@@ -207,7 +243,7 @@ export function LegendsBeta({ code, profileId, refresh, active, duelCount,duelOp
       <BetaFeedback save={save}/>
     </header>
     <div className="legends-account">
-    {preview?.card?<preview.Component card={preview.card} duelCount={duelCount} active={active&&!game} profileId={profileId}
+    {preview?.card?<preview.Component card={preview.card} duelCount={duelCount} active={active&&!game} profileId={profileId} act={act} activity={activity}
       disabled={pending||loadFailed} choose={tip=>open(undefined,tip)}>{action}</preview.Component>:
       <div className="legends-entry" aria-busy={active&&!preview}>
         {preview?.card===null&&<img src="/swim-legends-studio.jpg" alt="" loading="lazy" />}

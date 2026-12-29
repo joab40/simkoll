@@ -174,17 +174,18 @@ export default function Shop({initial,center,send,pending,train,player,openStudi
         {family.items.map(base=>{
           const entry=priced(base,center.shop)
           const status=availability(center,entry)
-          return <button key={entry.id} type="button" aria-pressed={item.id===entry.id} disabled={pending}
+          return <button key={entry.id} type="button" aria-pressed={item.id===entry.id} disabled={pending} data-rarity={entry.rarity}
             onClick={()=>select(family,base)} style={{'--hue':entry.color}}
-            aria-label={entry.name+', '+(status.active?'vald':status.owned?'ägs':
+            aria-label={entry.name+(entry.rarity==='rare'?', Rare':'')+', '+(status.active?'vald':status.owned?'ägs':
               (status.missing?'kräver nivå '+entry.level+', ':'')+(status.price?status.price+' mynt':'gratis'))}>
             <GearArt item={entry} jammers={jammers}/>
+            {entry.rarity==='rare'&&<em className="gear-rare">✦ Rare</em>}
             <span>{entry.label}<small>{status.active?'Vald':status.owned?'Äger':status.missing||tech?'Nivå '+entry.level:'Upplåst'}</small></span>
             <b>{status.owned?'✓':status.price?number(status.price)+' ◉':'Gratis'}</b>
           </button>
         })}
       </div>
-      <div className="gear-display" data-purchased={receipt?.price!=null}>
+      <div className="gear-display" data-purchased={receipt?.price!=null} data-rarity={item.rarity}>
         <div className="gear-spot">
           {preview && fitting ? <div className="kit-fitting">
             <Illustration model={preview} view={['swim','cap'].includes(item.icon)?'face':['fins','suit','tech'].includes(item.icon)?'stage':'torso'}/>
@@ -196,7 +197,7 @@ export default function Shop({initial,center,send,pending,train,player,openStudi
           </div>}
         </div>
         <div className="gear-description">
-          <div className="sc-caption">{tech?(jammers?'Jammer':'Knälång dräkt'):area.name} · {owned?'I samlingen':'Nivå '+item.level}</div>
+          <div className="sc-caption">{item.rarity==='rare'&&<em className="gear-rare">✦ Rare</em>}{tech?(jammers?'Jammer':'Knälång dräkt'):area.name} · {owned?'I samlingen':'Nivå '+item.level}</div>
           <h3 aria-live="polite">{item.name}{cap && ' · '+capName(selectedPrint,player.model.swimClub)}{item.icon==='swim' && ' · '+options.goggles[preview.goggles]}</h3>
           {tech?<b>{options.raceSuit[item.profile]} · {effectText(item)}</b>:<GearEffects item={item} compare={compare}/>}
           <p>{tech?'Upp till 0,2 % snabbare i lopp. Extra Gainz gäller i Vändningsjakten.':(item.mode?exercises[mode].title+' · ':'')+note}</p>

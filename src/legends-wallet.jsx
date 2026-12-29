@@ -37,6 +37,7 @@ function EnergyInfo({daily,week}){
       {daily==null?<strong>Påfyllningen kan inte visas just nu.</strong>:<EnergyClock daily={daily}/>}
       {daily>0&&<p>Du får energi vid midnatt svensk tid, även när du inte spelar.</p>}
     </div>
+    <p>Tryck på Feed på avatarkortet för ett gratis mellanmål. Det ger 5 energi en gång per dag och fylls på vid svensk midnatt.</p>
     <p>Slut på energi? Du kan fortfarande tävla, utmana en kompis och simma lagkapp. Veckans första starter ger XP och Gainz.</p>
     <h3>Veckans pass {week?.earned>0&&<b>+{week.earned} energi</b>}</h3>
     <p>{week?.rest?'Det är vilovecka. Du behåller din sparade energi.':

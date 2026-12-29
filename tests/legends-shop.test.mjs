@@ -21,9 +21,9 @@ function account(gainz={},points=1000,previous={}) {
   }
 }
 
-test('All 58 upgrades have a unique ID, attainable level and meaningful gameplay effect',()=>{
+test('All 59 upgrades have a unique ID, attainable level and meaningful gameplay effect',()=>{
   assert.equal(families.length,16)
-  assert.equal(catalog.filter(x=>x.cost).length,58)
+  assert.equal(catalog.filter(x=>x.cost).length,59)
   assert.equal(new Set(catalog.map(x=>x.id)).size,catalog.length)
   for(const family of families){
     let lastCost=-1

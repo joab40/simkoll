@@ -16,8 +16,8 @@ const event={pool:25,stroke:'freestyle',distance:50}
 const model=wearProduct(initial,suit)
 const start=wallet=>beginTrial(event,model,careerProgress(),{wallet},'example',0)
 
-test('ten suits fit all five avatars, keep the saved race cap and require ownership in every slot',()=>{
-  assert.equal(techSuits.length,10)
+test('all eleven suits fit all five avatars, keep the saved race cap and require ownership in every slot',()=>{
+  assert.equal(techSuits.length,11)
   assert.equal(suit.level,4)
   assert.equal(product('tech-veloce').level,4)
   for(const preset of presets)for(const item of techSuits){
@@ -50,6 +50,28 @@ test('old shop settings upgrade on read without dropping published prices or cat
   assert.equal(next.order.indexOf('tech'),next.order.indexOf('suit')+1)
   assert.equal(shopConfig(next),next)
   assert.equal(legacy.items[suit.id],undefined)
+})
+
+test('Rare Pink Nova keeps existing Valor prices, ownership and race statistics separate',()=>{
+  const pink=product('tech-valor-pink'),standard=product('tech-valor')
+  assert.equal(pink.rarity,'rare')
+  assert.equal(pink.profile,standard.profile)
+  const legacy=structuredClone(defaultShop)
+  delete legacy.items[pink.id]
+  legacy.items[standard.id].cost=440
+  legacy.featured.tech=standard.id
+  const next=shopConfig(legacy)
+  assert.equal(shopError(next),'')
+  assert.deepEqual(next.items[pink.id],{level:4,cost:975})
+  assert.equal(next.items[standard.id].cost,440)
+  assert.equal(next.featured.tech,standard.id)
+  assert.equal(legacy.items[pink.id],undefined)
+  const old=buy({gainz:{turn:300}},{product:standard.id})
+  assert.equal(canWearTechSuits(wearProduct(initial,pink),old.owned),false)
+  const state=buy({...old,techStats:{[standard.id]:{used:17}}},{product:pink.id})
+  assert.equal(state.cost,standard.cost+pink.cost)
+  assert.equal(suitCondition(state,pink.id).left,20)
+  assert.equal(suitCondition(state,standard.id).left,3)
 })
 
 test('wear is charged on completion, declines over 20 races, and renewal preserves personal stats',()=>{

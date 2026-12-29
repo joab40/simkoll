@@ -11,6 +11,7 @@ import SwimmerCollection from './swimmer-collection.jsx'
 import { useSwimmerData } from './use-swimmer-data.js'
 import { showReplayShortcut, saveReplayShortcut } from './swim-replay-setting.js'
 import GarminTest from './garmin-test.jsx'
+import AppleHealth from './apple-health.jsx'
 import './swimmer-profile.css'
 
 const icons = {
@@ -241,6 +242,7 @@ function Settings({ code, meetsEnabled, flightRecord, legendsEnabled, profile, v
     <CompetitionLicense code={code} meetsEnabled={meetsEnabled} />
     {flightRecord}
     {visible && <GarminTest code={code} profileId={profile.id} legendsEnabled={legendsEnabled} />}
+    {visible && <AppleHealth key={profile.id} code={code} profileId={profile.id} legendsEnabled={legendsEnabled} />}
     {legendsEnabled && <ReplaySetting id={profile.id} />}
     <PushNotificationControl code={code} />
   </div>

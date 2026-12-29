@@ -13,10 +13,11 @@ const models = [
   ['intent','Speedo','Fastskin LZR Pure Intent 2.0','Intent 2.0',3,680,4,1,'#081e69','#176adb','#eeff66'],
   ['primo','arena','Powerskin Primo','Primo',4,820,6,1,'#111229','#5537ac','#7dffcf'],
   ['veloce','arena','Powerskin Veloce','Veloce',4,900,6,0,'#11155b','#254ee3','#e69bff'],
+  ['valor-pink','Speedo','Fastskin LZR Pure Valor 2.0 · Pink Nova','Valor · Pink Nova',4,975,6,2,'#ff278c','#730e69','#ffafd9','rare'],
 ]
-export const techSuits=models.map(([key,brand,model,label,level,cost,value,profile,base,panel,color])=>({
+export const techSuits=models.map(([key,brand,model,label,level,cost,value,profile,base,panel,color,rarity])=>({
   id:'tech-'+key,brand,name:brand+' '+model,label,level,cost,value,profile,base,panel,color,
-  icon:'tech',station:'swim',mode:'turn',effect:'boost',
+  icon:'tech',station:'swim',mode:'turn',effect:'boost',...(rarity&&{rarity}),
 }))
 const byId=new Map(techSuits.map(suit=>[suit.id,suit]))
 export const techSuit=id=>byId.get(id)

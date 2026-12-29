@@ -1,4 +1,4 @@
-import { faceLandmarks } from '../face/rig.js'
+import { faceLandmarks,rigs } from '../face/rig.js'
 import { irises } from '../leo/fabric.js'
 import { collarGoggles, kitFor } from '../../../shared/legends-outfit.js'
 
@@ -34,9 +34,11 @@ export function makeHead(paint,model,origin,density=1){
   }
   const kit=kitFor(model)
   const pair=faceLandmarks(model,irises[model.avatar])
+  const lips=rigs[model.avatar].mouth
+  const [mouth]=faceLandmarks(model,[lips])
   const base=layer('head',{...kit,goggles:0})
   const glasses=kit.goggles && (!collarGoggles(model) || model.position) && layer('glasses',kit)
-  return (art,{blink,nudge})=>{
+  return (art,{blink,nudge,snack,chew,laugh,pout})=>{
     const {ctx}=art
     if(origin)ctx.translate(-origin[0],-origin[1])
     else {
@@ -45,7 +47,98 @@ export function makeHead(paint,model,origin,density=1){
     }
     ctx.drawImage(base,x,y,w,h)
     if(blink>0 && !(glasses && model.position))blinkEyes(art,blink,pair)
+    if(snack!=null||laugh||pout){
+      ctx.save()
+      ctx.translate(...mouth.slice(0,2))
+      ctx.rotate(lips[3])
+      react(ctx,lips[2],model.avatar===1?-1:1,art.skin,snack,chew,laugh,pout)
+      ctx.restore()
+    }
     if(glasses)ctx.drawImage(glasses,x,y-8*nudge,w,h)
+  }
+}
+
+// Draw in the personalised face's local frame, so the bite follows the nod.
+function react(c,width,side,skin,snack,chew=0,laugh=0,pout=0){
+  if(pout){
+    c.globalAlpha*=pout
+    c.save()
+    c.scale(width/30,1)
+    const cover=c.createRadialGradient(0,4,10,0,4,49)
+    cover.addColorStop(0,skin.tone)
+    cover.addColorStop(.63,skin.tone)
+    cover.addColorStop(1,skin.tone+'00')
+    c.fillStyle=cover
+    c.beginPath()
+    c.ellipse(0,5,47,21,0,0,Math.PI*2)
+    c.fill()
+    c.lineWidth=8
+    c.lineCap='round'
+    c.strokeStyle='#481827'
+    c.stroke(new Path2D('M-23 13Q0 -14 23 13'))
+    c.restore()
+    c.translate(-side*108,-120)
+    c.scale(1+pout*.2,1+pout*.2)
+    const mark=new Path2D('M-24 -6Q-6 -6 -6 -24M6 -24Q6 -6 24 -6M24 6Q6 6 6 24M-6 24Q-6 6 -24 6')
+    c.lineWidth=12
+    c.strokeStyle='white'
+    c.stroke(mark)
+    c.lineWidth=7
+    c.strokeStyle='#ef4655'
+    c.stroke(mark)
+    return
+  }
+  c.save()
+  c.scale(width/30,1)
+  c.fillStyle='#ff5a6088'
+  for(const x of [-39,39]){
+    c.beginPath()
+    c.ellipse(x,-4,9+chew*6,5+chew*5,0,0,Math.PI*2)
+    c.fill()
+  }
+  const open=snack==null?.55+1.15*laugh:snack<.26?1.5:1.04-.8*chew
+  c.translate(0,chew*4)
+  c.scale(1,open)
+  const grin=new Path2D('M-32 -6Q0 3 32 -6C23 29 -21 29 -32 -6Z')
+  c.fillStyle='#51142c'
+  c.fill(grin)
+  c.clip(grin)
+  c.fillStyle='#ff7e88'
+  c.fill(new Path2D('M-22 26Q-1 -2 23 24Z'))
+  c.fillStyle='white'
+  c.fill(new Path2D('M-32 -5Q0 5 32 -5L22 4Q0 11 -23 4Z'))
+  c.restore()
+  if(snack==null)return
+  if(snack<.32){
+    const t=Math.min(1,snack/.26)
+    const size=Math.min(1,snack*13,(.32-snack)*15)
+    c.translate(side*(144*(1-t)**2+15),14+278*(1-t)**2)
+    c.rotate(side*(t-.6))
+    c.scale(size,size)
+    c.fillStyle='#593729'
+    c.fill(new Path2D('M-3 -18Q-1 -48 -14 -55L-5 -59Q10 -42 4 -18Z'))
+    c.fillStyle='#a1ea53'
+    c.fill(new Path2D('M2 -36Q6 -65 41 -59Q34 -32 2 -36Z'))
+    const fruit=new Path2D('M0 -28C-46 -54 -57 5 -29 34Q-18 46 0 39Q16 46 28 34C57 5 46 -54 0 -28Z')
+    c.fillStyle='#fa384c'
+    c.strokeStyle='#6c1730'
+    c.lineWidth=4
+    c.fill(fruit)
+    c.stroke(fruit)
+    c.strokeStyle='#ffd2c6'
+    c.lineWidth=7
+    c.stroke(new Path2D('M-29 -2Q-30 -16 -18 -19'))
+  }else{
+    const t=(snack-.32)/.68
+    c.globalAlpha*=Math.sin(Math.PI*t)
+    c.translate(-side*(102+18*t),-15-111*t)
+    c.scale(1+chew*.18,1+chew*.18)
+    const heart=new Path2D('M0 24C-60 -14 -18 -46 0 -21C18 -46 60 -14 0 24Z')
+    c.strokeStyle='white'
+    c.lineWidth=7
+    c.stroke(heart)
+    c.fillStyle='#ff4874'
+    c.fill(heart)
   }
 }
 

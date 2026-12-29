@@ -147,3 +147,24 @@ button.profile-row, .profile-row > summary {
   .profile-action svg { display: none; }
   .profile-icon { width: 36px; height: 38px; }
 }
+
+.apple-health { min-width:0; font-size:14px; line-height:1.55; }
+.apple-health summary { cursor:pointer; font-size:16px; font-weight:750; }
+.apple-health :is(a,summary) { color:var(--accent); }
+.apple-health p { margin:10px 0; max-width:67ch; }
+.apple-health :is(label,form) { display:grid; gap:5px; margin-top:10px; min-width:0; }
+.apple-health label { font-weight:650; }
+.apple-health .settings-actions { display:flex; gap:10px; align-items:center; }
+.apple-health button { min-height:44px; font-size:15px; width:fit-content; }
+.apple-health .apple-shortcut { margin:14px 0 0; padding-block:12px; border-top:1px solid var(--line); }
+.apple-shortcut summary { font-size:14px; }
+.apple-shortcut ol { padding-left:20px; max-width:66ch; }
+.apple-health :is(input[type=text],select) {
+  min-width:0; max-width:100%; width:100%; color:var(--ink); background:var(--swimmer-surface);
+  font-size:16px; padding:10px; min-height:44px; border:1px solid var(--line); border-radius:12px;
+}
+.apple-preview { border-radius:14px; background:var(--swimmer-tint); padding:14px; margin-top:12px; }
+.apple-preview dl,.apple-options { display:flex; flex-wrap:wrap; gap:8px; margin:4px 0 14px; }
+.apple-preview dl div { flex:1 0 auto; padding:8px; border-radius:10px; background:var(--swimmer-surface); }
+.apple-preview dd { margin:0; font-size:18px; font-weight:800; font-variant-numeric:tabular-nums; }
+.apple-options label { flex:1 1 118px; margin-top:0; }
