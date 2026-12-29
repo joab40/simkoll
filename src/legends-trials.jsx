@@ -246,6 +246,7 @@ function Score({children,cabinet,special,goal,target,result,previous,person,temp
       {result.training&&!history&&<div className="pb-award"><b>{result.training.skipped?'Fri övning · Ingen energi drogs':
         strokeName(event.stroke)+' · +'+result.training.gainz+' Gainz · +'+gameXp(result.training.gainz).toLocaleString('sv-SE')+' XP'}</b></div>}
       {!!(result.training?.strokeBonus||result.strokeBonus)&&<div className="pb-award"><b>★ +{result.training?.strokeBonus||result.strokeBonus} extra Gainz i simsättet</b></div>}
+      {result.training?.lesson&&<div className="pb-award"><b>Teknikminne +{result.training.lesson.extra.toLocaleString('sv-SE')} Gainz i tajming</b></div>}
       {result.award?.energy===undefined&&result.award&&<div className="pb-award">
         <b>{raceName(result)} · Plats {result.award.place} av 4</b>
         <span>+{result.award.gainz} Gainz · +{gameXp(result.award.gainz)} XP · {{launch:'Starter',turn:'Vändningar',distance:'Distans'}[result.award.mode]}

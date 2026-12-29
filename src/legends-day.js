@@ -9,6 +9,12 @@ export function dayStories(day){
   if(!day)return []
   const stories=[]
   const seen=new Set()
+  for(const {stroke,part,peer,earnedToday,remaining} of day.lessons||[]){
+    if(!earnedToday)continue
+    const name=cue(stroke,part)[0].toLowerCase()
+    stories.push({text:'Tipset om '+name+(peer?' från '+peer:'')+' gav mig +'+earnedToday.toLocaleString('sv-SE')+' Gainz idag!',
+      detail:strokeName(stroke)+' · '+(remaining?remaining+' bonuspass kvar':'Alla tre bonuspass är klara. Jag minns fortfarande knepet!')})
+  }
   const {conversation}=day
   if(conversation){
     const {peer,yesterday,tip,shared,topic}=conversation
@@ -51,5 +57,10 @@ export function dayStories(day){
   if(day.races)stories.push({text:'Jag simmade '+day.races+' lopp på Sverigetouren idag!'})
   if(Object.hasOwn(snacks,day.purchase))stories.push({text:snacks[day.purchase].reaction})
   if(day.snack)stories.push({text:'Tack för äpplet! Det knastrade ända bort till startpallen.'})
+  if(!stories.length&&day.lessons?.length){
+    const {stroke,part,peer,remaining}=day.lessons.find(l=>l.remaining)||day.lessons[0]
+    stories.push({text:'Jag minns tipset om '+cue(stroke,part)[0].toLowerCase()+(peer?' från '+peer:'')+'!',
+      detail:remaining?'Vi har '+remaining+' bonuspass kvar i det momentet.':'Jag kan fortfarande knepet. Vill du öva igen?'})
+  }
   return stories
 }

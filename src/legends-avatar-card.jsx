@@ -2,6 +2,7 @@ import React,{useCallback,useEffect,useRef,useState} from 'react'
 import { createPortal } from 'react-dom'
 import ChatReadDialog from './chat-read-dialog.jsx'
 import { dialoguePair } from '../shared/legends-dialogue.js'
+import { lessonLength,lessonPercent } from '../shared/legends-learning.js'
 import { GameTalk } from './legends-dialogue.jsx'
 import { options,playerCategory,strokeName } from '../shared/legends-player.js'
 import { classLabel } from '../shared/legends-special.js'
@@ -10,6 +11,7 @@ import { careerProgress } from './legends-graphics/development.js'
 import { proportions } from './legends-graphics/proportions.js'
 import { useComparisonClock,useComparisonFigure } from './legends-comparison.js'
 import { dayStories } from './legends-day.js'
+import TechniqueLog from './legends-technique-log.jsx'
 import { clips,reactions } from './legends-graphics/animation/motion.js'
 import { CardCoach,CardReceipt } from './legends-card-coach.jsx'
 import { swimmerTips } from './legends-tips.js'
@@ -91,6 +93,31 @@ function Swimmer({card,profileId,active,gesture,react,result}){
   </div>
 }
 
+function DayStory({story,lessons,nickname,visit,disabled,showPose}){
+  const {text,detail,pose,drill,label,conversation}=story
+  const memory=drill&&lessons?.find(l=>l.stroke===drill.options.stroke&&l.part===drill.options.part)
+  return <div className="sl-day-item">
+    <strong>{text}</strong>{detail&&<span>{detail}</span>}
+    {memory&&<span className="sl-day-count">{memory.remaining?
+      'Teknikminne · +'+lessonPercent+' % Gainz i momentet · '+memory.remaining+' av '+lessonLength+' pass kvar':
+      'Tekniken finns kvar i mitt minne. Alla tre bonuspass är klara.'}</span>}
+    {conversation&&<details className="sl-day-chat">
+      <summary>Läs vårt AI-samtal</summary>
+      <small>Automatiskt samtal mellan avatarerna</small>
+      {conversation.lines.map((line,index)=>{
+        const mine=conversation.first===(index%2===0)
+        return <div key={index} data-mine={mine}><b>{mine?nickname+' · Min avatar':conversation.peer}</b>{line}</div>
+      })}
+    </details>}
+    {pose&&<div className="sl-answers"><button type="button" onClick={()=>showPose(pose)}>Visa gesten →</button></div>}
+    {drill&&<div className="sl-answers">
+      <button type="button" disabled={disabled} onClick={()=>visit(drill)}>{label} →</button>
+      {!!memory?.remaining&&<button type="button" disabled={disabled}
+        onClick={()=>visit({screen:'special',options:{...drill.options,free:false}})}>Till bonuspasset →</button>}
+    </div>}
+  </div>
+}
+
 export default function AvatarCard({card,profileId,ask,active,children,choose,disabled,duelCount,act,activity}){
   const {nickname,model,level,xp,rank,energy,quick}=card
   const [detail,showDetail]=useState(null)
@@ -106,8 +133,10 @@ export default function AvatarCard({card,profileId,ask,active,children,choose,di
   },[])
   const talking=card.dialogue?.enabled!==false
   const reply=gesture&&!gesture.story&&dialoguePair(card.dialogue,gesture.scene,gesture.index)
-  const stories=talking?dayStories(card.myDay):[]
+  const day=talking?card.myDay:{lessons:card.myDay?.lessons}
+  const stories=dayStories(day)
   const visit=tip=>{showDetail(null);choose(tip)}
+  const showPose=id=>{showDetail(null);react({id,story:'Kolla vad jag kan!'})}
   useEffect(()=>{if(!active)showDetail(null)},[active])
   const rest=energy===0
   const {percent,remaining}=levelAt(xp,card.levels)
@@ -168,21 +197,12 @@ export default function AvatarCard({card,profileId,ask,active,children,choose,di
       {stories.length>0&&active&&detail==='day'&&createPortal(<ChatReadDialog className="sl-wallet-dialog sl-talk-dialog"
         title="Min dag" eyebrow={nickname+' · Swim Legends'} closeLabel="Stäng Min dag" onClose={()=>showDetail(null)}>
         <div className="sl-day">
-          {!!card.myDay.talks&&<div className="sl-day-count">{card.myDay.talks===1?'Ett samtal':card.myDay.talks+' samtal'} i Klubbrummet idag</div>}
-          {stories.map(({text,detail,pose,drill,label,conversation},i)=><div className="sl-day-item" key={i}>
-            <strong>{text}</strong>{detail&&<span>{detail}</span>}
-            {conversation&&<details className="sl-day-chat">
-              <summary>Läs vårt AI-samtal</summary>
-              <small>Automatiskt samtal mellan avatarerna</small>
-              {conversation.lines.map((line,index)=>{
-                const mine=conversation.first===(index%2===0)
-                return <div key={index} data-mine={mine}><b>{mine?nickname+' · Min avatar':conversation.peer}</b>{line}</div>
-              })}
-            </details>}
-            {pose&&<div className="sl-answers"><button type="button" onClick={()=>{showDetail(null);react({id:pose,story:'Kolla vad jag kan!'})}}>Visa gesten →</button></div>}
-            {drill&&<div className="sl-answers"><button type="button" disabled={disabled} onClick={()=>visit(drill)}>{label} →</button></div>}
-          </div>)}
-          {stories.some(s=>s.drill)&&<small>Testa tipset gratis. Du får Gainz när du väljer ett pass med energi.</small>}
+          {!!day.talks&&<div className="sl-day-count">{day.talks===1?'Ett samtal':day.talks+' samtal'} i Klubbrummet idag</div>}
+          {stories.map((story,i)=><React.Fragment key={i}>
+            <DayStory {...{story,nickname,disabled,visit,showPose}} lessons={day.lessons}/>
+            {i===0&&<TechniqueLog lessons={day.lessons} visit={visit} disabled={disabled}/>}
+          </React.Fragment>)}
+          {stories.some(s=>s.drill)&&<small>Du får Gainz när du väljer ett pass med energi. Gratisövningar sparar dina bonuspass.</small>}
         </div>
       </ChatReadDialog>,document.body)}
       {talking&&active&&detail==='talk'&&createPortal(<ChatReadDialog className="sl-wallet-dialog sl-talk-dialog"

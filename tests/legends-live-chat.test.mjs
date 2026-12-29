@@ -112,7 +112,7 @@ function fixture(t){
       if(p.get('select').startsWith('favorite:')){
         assert.equal(p.get('profile_id'),'eq.'+mine)
         if(p.get('training_state->>gameId')!=='eq.'+gameId)return json([])
-        return json([{favorite:'freestyle',ambition:{kind:'time',stroke:'breaststroke'},
+        return json([{favorite:'freestyle',ambition:{kind:'time',stroke:'breaststroke'},lessons:mock.lessons,
           strokeGoals:{breaststroke:{pool:25,distance:100,time:7123,label:'PrivateGoal'}},special:{breaststroke:{start:3}},
           nickname:'PrivateNick',note:'PrivateNote'}])
       }
@@ -306,6 +306,22 @@ test('a double send in the same process does not incur a second charge',async t=
   try{await assert.rejects(play(message),{status:429})}finally{release()}
   await first
   assert.equal(mock.requests.length,1)
+})
+test('Avatar recalls game cues after the third pass without sending the source, transcript or training receipts',async t=>{
+  const mock=fixture(t)
+  await toggle()
+  mock.lessons={'breaststroke/kick':{from:other,at:1,lines:['PrivateText'],uses:Array(3).fill({kind:'PrivatePass',base:12})},
+    'PrivateStroke/kick':{at:2,uses:[]}}
+  await play({...message,lessons:{'freestyle/start':{at:2,uses:[]}}})
+  const [call]=mock.requests
+  assert.deepEqual(JSON.parse(call.input).spel.teknikminnen,[{simsätt:'Bröstsim',moment:'Bröstbenspark',
+    steg:['Hälar upp','Vinkla ut','Slå ihop'],bonuspassKvar:0}])
+  assert.doesNotMatch(JSON.stringify(call),/Private|20000000-/)
+  mock.reply=completed({coach:answers.coach})
+  await play({...message,target:'coach'})
+  assert.equal(mock.requests.length,2)
+  assert.doesNotMatch(mock.requests[1].input,/teknikminnen|Bröstbenspark/)
+  assert.doesNotMatch(JSON.stringify([mock.audit,mock.usage]),/Bröstbenspark|PrivatePass/)
 })
 test('Only the linked swimmer can teach four short, explicitly saved facts. No AI or log on save, no carryover to other careers',async t=>{
   const mock=fixture(t)

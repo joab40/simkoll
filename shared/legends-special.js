@@ -1,4 +1,5 @@
 import { recordGainz } from './legends-history.js'
+import { lessonReward,tenths,useLesson } from './legends-learning.js'
 
 export const raceClasses={Dam:'Tjejer',Herr:'Killar'}
 // Historical profiles, heats and tour results may still include the age band.
@@ -88,13 +89,14 @@ export function addStroke(next,stroke,part,gainz,rate=0){
   const units=bonusUnits(next,stroke,gainz,rate)
   const bonus=Math.floor(units/400)
   const previous=next.special?.[stroke]||{}
-  next.special={...next.special,[stroke]:{...previous,[part]:(previous[part]||0)+gainz+bonus}}
+  next.special={...next.special,[stroke]:{...previous,[part]:tenths((previous[part]||0)+gainz+bonus)}}
   if(rate)next.strokeRemainders={...next.strokeRemainders,[stroke]:units%400}
   return bonus
 }
-export function strokeReceipt(state,stroke,price){
+export function strokeReceipt(state,stroke,price,part='timing'){
+  const lesson=lessonReward(state,stroke,part,price.gainz)
   const bonus=strokeBonus(state,stroke,price.gainz,price.rate)
-  return {stroke,...price,...(bonus&&{strokeBonus:bonus})}
+  return {stroke,...price,...(bonus&&{strokeBonus:bonus}),...(lesson&&{lesson})}
 }
 function check(ok,message,status=400){if(!ok)throw Object.assign(new Error(message),{status})}
 export function trainingPrice(config,kind,consent,available,favorite,stroke){
@@ -105,7 +107,7 @@ export function trainingPrice(config,kind,consent,available,favorite,stroke){
   const rate=favoriteRate(favorite,stroke,config)
   return {...p,...(rate&&{rate})}
 }
-export const totalStroke=(special,stroke)=>parts.reduce((sum,id)=>sum+(special?.[stroke]?.[id]||0),0)
+export const totalStroke=(special,stroke)=>tenths(parts.reduce((sum,id)=>sum+(special?.[stroke]?.[id]||0),0))
 export const strokeTotals=special=>Object.fromEntries(strokes.map(id=>[id,totalStroke(special,id)]))
 export const strokeLevel=total=>1+Math.floor(total/100)
 export const savedSeconds=hundredths=>(hundredths/100).toFixed(2).replace('.',',')+' s'
@@ -142,7 +144,7 @@ export function weakest(special,stroke){
 }
 
 // The exercise ledger owns training XP.
-export function trainStroke(state,view,price,stroke,kind){
+export function trainStroke(state,view,price,stroke,kind,now=Date.now(),source=kind==='trial'?'trial':'special'){
   const {energy,gainz}=price
   check(view.energy>=energy,'Energin räcker inte längre.',409)
   const part=kind==='trial'?'timing':kind
@@ -152,6 +154,7 @@ export function trainStroke(state,view,price,stroke,kind){
     gainz:{...view.gainz,[mode]:(view.gainz[mode]||0)+gainz},history:recordGainz(state,mode,gainz)}
   if(mode==='jump')next.poolKickGainz=poolKicks(state)+gainz
   addStroke(next,stroke,part,gainz,price.rate)
+  useLesson(next,stroke,part,gainz,source,now)
   return next
 }
 
@@ -197,12 +200,12 @@ export function specialAction(state,view,body,now,newId,config){
     ms<=targetFor(round.stroke,round.part,i).period),'Kontrollera försöken.')
   const elapsed=now-round.start
   check(elapsed>=Math.max(300,moves.reduce((a,b)=>a+b,0)-180)&&elapsed<7200000,'Kontrollera passets tid.')
-  const next=trainStroke(state,view,round.price,round.stroke,round.part)
+  const next=trainStroke(state,view,round.price,round.stroke,round.part,now)
   delete next.specialRound
   const hits=moves.filter((ms,i)=>{
     const {period,center}=targetFor(round.stroke,round.part,i)
     return Math.abs(ms/period-center)<=.105
   }).length
-  const result={id:round.id,...strokeReceipt(state,round.stroke,round.price),part:round.part,hits}
+  const result={id:round.id,...strokeReceipt(state,round.stroke,round.price,round.part),part:round.part,hits}
   return {next:{...next,specialReceipt:result},result}
 }

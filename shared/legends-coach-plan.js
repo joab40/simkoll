@@ -3,6 +3,7 @@ import { gymModes,defaultGym } from './legends-gym.js'
 import { strengthen,strengthProgress } from './legends-strength.js'
 import { activeGoal,addStroke,favoriteRate,parts,poolKicks,strokeBonus,strokes,specialRules,specialties } from './legends-special.js'
 import { recordGainz } from './legends-history.js'
+import { lessonBonus,useLesson } from './legends-learning.js'
 
 export const focuses={mixed:'Blandat',gym:'Gym',land:'Land',swim:'Simsätt'}
 
@@ -59,6 +60,8 @@ export function coachPlan(view,{focus,stroke,budget,lead}){
   }
   const lines=rows.map(({mode,group,part,sets,energy,gainz})=>{
     const row={mode,group,part,sets,energy:energy*sets,gainz:gainz*sets}
+    const extra=part&&lessonBonus(view,stroke,part,row.gainz)
+    if(extra)row.lessonBonus=extra
     if(group==='gym'){
       const {earned,unlocked,nextKg,percent}=strengthen(view,mode,gym,{sets,simulated:true})
       Object.assign(row,{earned,unlocked,nextKg,percent})
@@ -75,7 +78,7 @@ export function coachPlan(view,{focus,stroke,budget,lead}){
 
 // No fake reps, scoring, PB attempts or gear bonuses. Swim skills describe
 // the same credit as the exercise ledger and never pay a second XP reward.
-export function simulateTraining(state,view,request){
+export function simulateTraining(state,view,request,now=Date.now()){
   if(view.gym?.progression.simulation===false)throw Object.assign(new Error('Tränaren har stängt av simulering. Hämta träningen igen.'),{status:409})
   const plan=coachPlan(view,request)
   if(!plan?.energy)throw Object.assign(new Error('Välj en budget som räcker till en övning.'),{status:400})
@@ -91,7 +94,11 @@ export function simulateTraining(state,view,request){
       next.strength=strengthen({...view,strength:next.strength},mode,view.gym||defaultGym,{sets,simulated:true}).strength
     }
     if(mode==='jump')next.poolKickGainz=(next.poolKickGainz??poolKicks(state))+(part?gainz:0)
-    if(part)addStroke(next,stroke,part,gainz,plan.rate)
+    if(part){
+      addStroke(next,stroke,part,gainz,plan.rate)
+      // Several sets of one exercise in the same plan are one training pass.
+      useLesson(next,stroke,part,gainz,'coach',now)
+    }
   }
   return {next,plan}
 }

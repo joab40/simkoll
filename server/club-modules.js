@@ -67,6 +67,7 @@ export async function loadClubSettings({ includeWebapp = false, includeLegendsBe
       ...(Object.keys(studio).length && {studio}),
       ...(rows.some(row=>row.setting_key==='swim_legends_social'&&row.setting_value?.version===215)&&{legendsSocial:true}),
       ...(rows.some(row=>row.setting_key==='swim_legends_social'&&row.setting_value?.together===216)&&{legendsTogether:true}),
+      ...(rows.some(row=>row.setting_key==='swim_legends_social'&&row.setting_value?.technique===217)&&{legendsLearning:true}),
       betaGroupId: trainingGroupId(beta?.groupId),
       betaProfileIds: Array.isArray(beta?.profileIds) && beta.groupId === null ? beta.profileIds : [],
     }),

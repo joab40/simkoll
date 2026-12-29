@@ -4,6 +4,7 @@ import { progressTurnLevel } from '../shared/legends-turn.js'
 import { progressUnderwaterLevel } from '../shared/legends-underwater.js'
 import { huntRewards,huntView } from '../shared/legends-hunt.js'
 import { huntTeam } from './legends-hunt.js'
+import { myLessons } from './legends-learning.js'
 import { readEnergy,settleEnergy } from './legends-energy.js'
 import { defaultEnergyRules,energyRulesError,weeklySources } from '../shared/legends-energy.js'
 import { specialRules,strokeTotals } from '../shared/legends-special.js'
@@ -219,7 +220,7 @@ export async function avatarCard(profileId,group,studio,{addedSessionId,body,gam
   const [goals,weeks,inputs,room]=await Promise.all([readGoals(profileId).catch(()=>null),
     row.energy_since?readEnergy(row,profileId,group,today).catch(()=>null):null,
     trainingInputs(profileId,group,row,options),
-    row.club_key&&row.club_group===trainingGroupId(group)?social?.day?.(row.club_key):null])
+    row.club_key&&row.club_group===trainingGroupId(group)?social?.day?.(row.club_key,row.training_state.techniqueMemory):null])
   const rules=weeks?.at(-1).rules??(energyRulesError(energyRules)?defaultEnergyRules:energyRules)
   const player=projectedPlayer(row,goals,weeks,today,rules)
   function snapshot(current){
@@ -267,7 +268,10 @@ export async function avatarCard(profileId,group,studio,{addedSessionId,body,gam
   const advice=ambitionTip({model:row.model,data:context.development.now,config:special,levels,records,
     stage:progress.stage,energy:row.energy_since&&!weeks?null:energy})
   const day=view.state.dayPractice
-  const myDay={...room,...(day?.day===today&&{rounds:day.rounds,coach:day.coach,gainz:day.gainz}),
+  // A memory survives a closed room, losing contact with a former peer
+  // and a temporary lookup failure. Only a current peer can be named.
+  const lessons=myLessons(view.state.techniqueMemory,room,today)
+  const myDay={...room,...(lessons.length&&{lessons}),...(day?.day===today&&{rounds:day.rounds,coach:day.coach,gainz:day.gainz}),
     ...(view.state.snackDay===today&&{snack:true}),
     ...(view.state.machine?.day===today&&{purchase:view.state.machine.item}),
     races:Object.values(row.tour_ledger||{}).flat().filter(r=>r.played===today).length}

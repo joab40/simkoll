@@ -1,5 +1,6 @@
 import React,{useEffect,useState} from 'react'
 import { offlineDays,roomCapacity,roomReserve } from '../shared/legends-room.js'
+import TechniqueLog from './legends-technique-log.jsx'
 
 const number=n=>n.toLocaleString('sv-SE')
 function conversationPairs(data){
@@ -68,7 +69,10 @@ export default function RoomSettings({code,send,onSaved}){
   const pairs=conversationPairs(data)
   const pair=pairs.find(p=>p.key===pairKey)
   const allowed=draft?.allowed||[]
-  const capacity=draft?.betaTogether?3:roomCapacity
+  const capacity=draft?.betaTogether&&!data?.learning?3:roomCapacity
+  const candidates=data?.groups.flatMap(g=>g.people.map(p=>p.id))||[]
+  const expanding=data?.enabled&&draft.betaAutomatic&&data.betaAutomatic&&data.betaAcross===draft.betaAcross&&
+    data.betaTogether===draft.betaTogether&&allowed.length>data.allowed.length&&data.allowed.every(id=>allowed.includes(id))
   const changed=data&&(!data.enabled||draft.offline!==!!data.offline||draft.perPlayer!==data.perPlayer||
     draft.betaTogether!==!!data.betaTogether||draft.betaAcross!==!!data.betaAcross||draft.betaAutomatic!==!!data.betaAutomatic||
     draft.tokens!==data.tokens||allowed.length!==data.allowed.length||allowed.some(id=>!data.allowed.includes(id)))
@@ -88,21 +92,21 @@ export default function RoomSettings({code,send,onSaved}){
     {today&&<>
       <div className="sl-room-usage">
         <h3>Idag · {data.model}</h3>
-        <div><div><b>{today.ready}</b> samtal · {today.calls} anrop{today.automatic>0&&' · '+today.automatic+' automatiska'}</div>
+        <div><div><b>{today.ready}</b> samtal · {today.calls} anrop{today.automatic>0&&' · '+today.automatic+(today.automatic===1?' automatiskt':' automatiska')}</div>
           <div><b>{number(today.used)}</b> av {number(data.tokens)} tokens</div>
           <div><b>{today.usd==null?'Pris saknas':today.usd.toLocaleString('sv-SE',{minimumFractionDigits:4,maximumFractionDigits:6})+' USD'}</b> uppskattat</div>
         </div>
         <progress value={today.used+today.reserved} max={data.tokens} aria-label="Använda och reserverade tokens"/>
         <p>{today.reserved>0&&number(today.reserved)+' tokens reserverade för pågående eller omätta anrop. '}Se Fler → Loggar → Klubbrummet för detaljer. Varje anrop räknas en gång.</p>
       </div>
+      {data.learning?<TechniqueLog lessons={data.learningLog}/>:data.togetherAvailable&&<p>Kör SQL 217 för teknikminnen, lärandelogg och gemensamt spel för upp till {roomCapacity} deltagare.</p>}
       <div className="sl-room-auto">
         <h3>Tränarstyrt betatest</h3>
         <p>{allowed.length?<>Valda spelare · <b>{data.groups.flatMap(g=>g.people.filter(p=>allowed.includes(p.id)).map(p=>p.nickname)).join(', ')}</b></>:'Välj deltagare nedan. Bara de valda spelarna ingår i testet.'}</p>
-        {data.singleGroup?<p>Välj Enskilda simmare som betamålgrupp för att spela över gruppgränserna.</p>:data.togetherAvailable?<><label><input type="checkbox" checked={draft.betaTogether} disabled={busy||allowed.length>3}
+        {data.singleGroup?<p>Välj Enskilda simmare som betamålgrupp för att spela över gruppgränserna.</p>:data.togetherAvailable?<><label><input type="checkbox" checked={draft.betaTogether} disabled={busy||(!data.learning&&allowed.length>3)}
           onChange={e=>edit({...draft,betaTogether:e.target.checked,betaAcross:e.target.checked})}/>
           Spela tillsammans över gruppgränserna</label>
-          <p>Välj två eller tre spelare. De ser varandra på kartan och i Klubbrummet, kan vinka, spela Simhäng, dela spel-PB, duellera och tävla ihop. Deras träningsgrupper i Simkoll ligger kvar.</p>
-          {allowed.length>3&&<b>Välj högst tre spelare för att öppna hela spelet tillsammans.</b>}
+          <p>Välj 2–{data.learning?roomCapacity:3} spelare. De ser varandra på kartan och i Klubbrummet, kan vinka, spela Simhäng, dela spel-PB, duellera och tävla ihop. Deras träningsgrupper i Simkoll ligger kvar.</p>
         </>:<p>Kör SQL 216 för att öppna hela spelet över gruppgränserna.</p>}
         {!draft.betaTogether&&<details open={draft.betaAcross||!data.togetherAvailable}>
           <summary>{draft.betaAcross?'Enbart synlighet är på':'Enbart synlighet för 2–12 spelare'}</summary>
@@ -162,7 +166,13 @@ export default function RoomSettings({code,send,onSaved}){
           </>}
         </>}
       </div>
-      <div><h3>Välj deltagare · {allowed.length} av {capacity}</h3>
+      <div><div className="sl-room-head">
+          <h3>Välj deltagare · {allowed.length} av {candidates.length} valda</h3>
+          <button type="button" className="secondary-button" disabled={busy||candidates.length>capacity||allowed.length===candidates.length}
+            onClick={()=>edit({...draft,allowed:candidates})}>Välj alla betatestare</button>
+        </div>
+        <p>Här visas betatestare med en avatar i Klubbrummet. Nya spelare väljs separat. Högst {capacity} kan delta samtidigt.</p>
+        {candidates.length>capacity&&<p role="status">{data.learning?'Välj vilka '+capacity+' som ska delta.':'Kör SQL 217 för att välja fler än tre i gemensamt spel.'}</p>}
         {data.groups.map(g=><fieldset key={g.id} disabled={busy}>
           <legend>{g.name}</legend>
           {g.people.map(p=><label key={p.id}><input type="checkbox" checked={allowed.includes(p.id)}
@@ -172,9 +182,9 @@ export default function RoomSettings({code,send,onSaved}){
         </fieldset>)}
         <p>Välj minst två spelare i Klubbrummet. Siffran vid namnet räknar även försök.</p>
         {!draft.betaAcross&&data.groups.length>1&&<p>För samtal mellan grupper behöver du slå på synlighet för testgruppen eller så behöver båda simmarna dela sina avatarer med andra grupper.</p>}
-        {data.enabled&&<p>Om du sparar ändringar avslutas besöken och tidigare samtal tas bort. {data.betaTogether&&<b>Om du tar bort en spelare eller stänger av gemensamt spel raderas berörda betautmaningar och framsteg i Simhäng. </b>} Dagens förbrukning ligger kvar.{draft.offline&&!draft.betaAutomatic&&' Simmarna behöver tacka ja igen.'}</p>}
+        {data.enabled&&<p>{expanding?'Nya deltagare får automatiska samtal. Pågående besök avslutas. Befintliga par behåller sina färdiga samtal.':'Om du sparar ändringar avslutas besöken och tidigare samtal tas bort.'} {data.betaTogether&&!expanding&&<b>Om du tar bort en spelare eller stänger av gemensamt spel raderas berörda betautmaningar och framsteg i Simhäng. </b>}Dagens förbrukning ligger kvar.{data.learning&&' Spelarna behåller sina teknikminnen.'}{draft.offline&&!draft.betaAutomatic&&' Simmarna behöver tacka ja igen.'}</p>}
       </div>
-      <button type="button" className="primary-button" disabled={busy||!changed||allowed.length<2||!Number.isInteger(draft.tokens)||draft.tokens<roomReserve||draft.tokens>50000}
+      <button type="button" className="primary-button" disabled={busy||!changed||allowed.length<2||allowed.length>capacity||!Number.isInteger(draft.tokens)||draft.tokens<roomReserve||draft.tokens>50000}
         onClick={()=>save(true)}>{data.enabled?'Spara ändringar':'Aktivera för valda avatarer'}</button>
       {data.enabled&&<button type="button" className="secondary-button" disabled={busy} onClick={()=>save(false)}>{data.betaTogether?'Stäng av gemensamt spel och avatarsamtal':data.betaAcross?'Stäng av avatarsamtal och testgruppens synlighet':'Stäng av avatarsamtal'}</button>}
     </>}

@@ -1,4 +1,5 @@
 import { planningAddDays } from './weekly-planning.js'
+import { lessonPasses } from './legends-learning.js'
 
 // The lifetime balance is canonical. Keep only the recent increments needed
 // to reconstruct a comparison, never copies of actual workouts on the avatar.
@@ -48,7 +49,7 @@ export function careerHistory({state,since,week,training,areas}){
   }
   const real={}
   for(const values of Object.values(training))add(real,values)
-  const now={real,played:gainz,...raceCredit(state),gearBonus:state.gearBonus||0}
+  const now={real,played:gainz,...raceCredit(state),...lessonPasses(state.techniqueMemory),gearBonus:state.gearBonus||0}
   // Keep the coach's current modifiers out of all historical training totals.
   if(state.special)now.special=state.special
   for(const key of ['poolKickGainz','strokeRemainders','ambition'])if(state[key]!=null)now[key]=state[key]

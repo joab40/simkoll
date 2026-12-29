@@ -72,7 +72,8 @@ function Session({plan,stroke,done,center,busy,run,reset}){
     {done?.bonus&&<b className="sim-level">★ Du nådde nivå {done.bonus.level}!
       {done.bonus.coins>0&&' +'+done.bonus.coins+' mynt'}{done.bonus.energy>0&&' +'+done.bonus.energy+' energi'}</b>}
     <div className="sim-list">{plan.lines.map(row=><div key={row.part||row.mode} data-group={row.group}>
-      <span>{row.sets>1?row.sets+' × ':''}{exercise(row,stroke)}{row.group==='gym'&&<small>{gymNote(row)}</small>}</span>
+      <span>{row.sets>1?row.sets+' × ':''}{exercise(row,stroke)}{row.group==='gym'&&<small>{gymNote(row)}</small>}
+        {!!row.lessonBonus&&<small>Teknikminne +{row.lessonBonus.toLocaleString('sv-SE')} Gainz i momentet</small>}</span>
       <b>ϟ {row.energy}</b><strong>+{row.gainz} Gainz</strong>
     </div>)}</div>
     <div className="sim-sum"><strong>+{plan.gainz} Gainz · +{gymNumber(gameXp(plan.gainz))} XP</strong>

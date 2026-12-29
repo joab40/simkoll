@@ -1,8 +1,10 @@
 import { chatSpeakers,chatTextError,contextTurns } from '../shared/legends-chat.js'
 import { activeGoal,directions,goalCourses,parts,specialties,strokes,weakest } from '../shared/legends-special.js'
 import { strokeName } from '../shared/legends-player.js'
+import { cue } from '../src/legends-cues.js'
 import { writeAiUsage } from './audit.js'
 import { legendsAI } from './legends-dialogue.js'
+import { techniqueLog } from './legends-learning.js'
 import { supabaseRequest } from './supabase.js'
 
 const pending=new Set()
@@ -108,15 +110,27 @@ export async function liveChat(request,profileId,gameFilter,memory){
     const [usage,[player],ai]=await Promise.all([
       rows('ai_usage_logs?actor_profile_id=eq.'+profileId+'&feature=eq.'+feature+'&created_at=gte.'+since+'&select=id&limit=8'),
       rows('swim_legends_players?profile_id=eq.'+profileId+gameFilter+
-        '&select=favorite:model->>favoriteStroke,ambition:training_state->ambition,strokeGoals:training_state->strokeGoals,special:training_state->special&limit=1'),
+        '&select=favorite:model->>favoriteStroke,ambition:training_state->ambition,strokeGoals:training_state->strokeGoals,special:training_state->special'+
+        (input.speakers.includes('avatar')?',lessons:training_state->techniqueMemory':'')+'&limit=1'),
       legendsAI(),
     ])
     if(usage.length>=8)fail(busy,429)
     if(!player)fail('Öppna din avatar på nytt för att chatta.',409)
     const facts=gameFacts(player)
-    if(input.speakers.includes('avatar')&&memory&&Object.keys(memory).length)facts.avatarMinnen=memory
+    let prompt=instructions
+    if(input.speakers.includes('avatar')){
+      if(memory&&Object.keys(memory).length)facts.avatarMinnen=memory
+      const lessons=techniqueLog(player.lessons)
+      if(lessons.length){
+        facts.teknikminnen=lessons.map(({stroke,part,remaining})=>{
+          const [moment,,steg]=cue(stroke,part)
+          return {simsätt:strokeName(stroke),moment,steg,bonuspassKvar:remaining}
+        })
+        prompt+=' Teknikminnen är knep avataren lärt sig av klubbkompisar. De finns kvar även efter de tre passen med 10 % extra Gainz i just det momentet. Bara träning med energi räknas.'
+      }
+    }
     const {speakers,previous,question}=input
-    return await generateLines(request,profileId,{speakers,prompt:instructions,usageFeature:feature,
+    return await generateLines(request,profileId,{speakers,prompt,usageFeature:feature,
       input:{spel:facts,historik:previous,svaraSom:speakers,fråga:question}},ai)
   }finally{pending.delete(profileId)}
 }

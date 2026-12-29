@@ -90,7 +90,7 @@ export function useCareerProgress({screen,player,recordId,demo,demoKey,demoMemor
     // them immediately when the player opens the editor from the shop.
     if(!demo)setHistory(prev=>prev && {...prev,hunt:center.hunt??prev.hunt,raceWeek:center.raceWeek||prev.raceWeek,specialPrices:center.specialPrices||prev.specialPrices,strokeCurve:center.specialPrices?.curve||prev.strokeCurve,
       balances:homeBalances(center),now:{...prev.now,played:center.gainz,raceXp:center.raceXp,raceGainz:center.raceGainz,
-        special:center.special,strokeGoals:center.strokeGoals,gearBonus:center.gearBonus,poolKickGainz:center.poolKickGainz,
+        special:center.special,techniquePasses:center.techniquePasses,strokeGoals:center.strokeGoals,gearBonus:center.gearBonus,poolKickGainz:center.poolKickGainz,
         ambition:center.ambition,strokeRemainders:center.strokeRemainders}})
   }
   function toggle(){

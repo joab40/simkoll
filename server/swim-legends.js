@@ -259,14 +259,14 @@ async function swimmer(request, setting, betaGroupId, betaProfileIds, studio, ch
       return liveChat(request,profile.id,filter,savedFacts(chatPilot,request.body.gameId))
     }
     if(social&&profile.assistant_enabled!==false&&studio?.dialogue?.value?.enabled!==false){
-      social.day=async id=>{
+      social.day=async (id,techniqueMemory)=>{
         const [room,manual]=await Promise.all([social.room(),readPilot(hangoutKey,true)])
         const today=stockholmDate()
         const game=Object.values(room?.games||{}).find(g=>g.config===room.config&&g.pair?.includes(id)&&g.metOn===today)
         const team=game&&await social.team?.(id)
         const pair=team&&game.pair.every(k=>team.has(k))?game:manual
         const met=pair?.enabled&&pair.pair?.includes(id)&&pair.metOn===today
-        const memories=await roomDay(room,id,setting,betaGroupId,betaProfileIds).catch(()=>({}))
+        const memories=await roomDay(room,id,setting,betaGroupId,betaProfileIds,techniqueMemory).catch(()=>({}))
         return {...memories,...(met&&{met:true,gesture:pair.gestures?.[pair.pair.indexOf(id)]})}
       }
     }
@@ -366,13 +366,13 @@ export async function swimLegends(request, role) {
       : request.query.player!==undefined&&(request.method==='GET'&&request.query.card!=='1'||
         request.body?.action==='trial-start'&&!!(request.body.meetId||request.body.chase))),
   })
-  const [{modules:{legends},betaGroupId,betaProfileIds,studio,legendsSocial,legendsTogether},chatPilot,hangout]=await Promise.all([
+  const [{modules:{legends},betaGroupId,betaProfileIds,studio,legendsSocial,legendsTogether,legendsLearning},chatPilot,hangout]=await Promise.all([
     settings,
     chatCheck?readPilot(chatKey,!['live-chat','avatar-memory'].includes(action)):null,
     hangoutCheck?readPilot(hangoutKey,!manageHangout&&action!=='world-hangout'):null,
   ])
   if(!(['hangout-set','room-set'].includes(action)&&request.body.enabled===false))requireModule('legends', legends)
-  if(manageRoom)return roomAdmin(request,coachFromRequest(request),legends,betaGroupId,betaProfileIds,legendsSocial&&legendsTogether)
+  if(manageRoom)return roomAdmin(request,coachFromRequest(request),legends,betaGroupId,betaProfileIds,legendsSocial&&legendsTogether,legendsLearning)
   if(manageHangout)return hangoutAdmin(request,coachFromRequest(request),legends,betaGroupId,betaProfileIds,hangout,legendsSocial&&legendsTogether&&!betaGroupId)
   // Resolve the pilot once per request. No client-supplied group or key grants access.
   let groups,room,roster

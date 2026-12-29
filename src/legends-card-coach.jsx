@@ -80,6 +80,7 @@ export function CardReceipt({activity}){
     {error?<span>{error}</span>:result?.action==='card-train'?<>
       <strong>+{result.gainz} Gainz · +{result.xp} XP</strong>
       <span>−{result.energy} energi</span>
+      {!!result.lessonBonus&&<b>Teknikminne +{result.lessonBonus.toLocaleString('sv-SE')} Gainz i simsättet</b>}
       {result.level&&<b>★ Nivå {result.level}!{result.coins>0&&' +'+result.coins+' mynt'}{result.bonusEnergy>0&&' +'+result.bonusEnergy+' energi'}</b>}
     </>:result&&<strong>+{result.energy} energi · Dagens mellanmål</strong>}
   </div>

@@ -39,7 +39,7 @@ export async function hangoutAdmin(request,actor,setting,betaGroupId,invited,cur
     if(groups.length>1||togetherAvailable){
       const room=await readPilot(roomKey,true)
       for(const group of groups)for(const p of group.people)if(inBetaGroup(room,p.id))p.betaAcross=true
-      if(togetherAvailable&&room?.betaTogether===true&&room.allowed?.length<=3)
+      if(togetherAvailable&&room?.betaTogether===true)
         together=groups.flatMap(g=>g.people.filter(p=>p.betaAcross).map(p=>p.id))
     }
   }
@@ -160,7 +160,7 @@ export async function hangoutMove(state,group,me,rows,body,retry=true){
   return {hangout:view(saved,group,me,rows,now)}
 }
 
-// Up to three sessions, one per pair. Only the two participants see their
+// One session per pair. Only the two participants see their
 // choices. The room revision prevents a late move restoring a removed player.
 function betaGame(room,team,me,peer){
   const pair=[me,peer].sort()

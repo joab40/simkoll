@@ -9,6 +9,7 @@ import { writeAuditLog } from './audit.js'
 import { validBetaProfileId as uuid } from './game-beta.js'
 import { legendsAI } from './legends-dialogue.js'
 import { pilotGroups } from './legends-hangout.js'
+import { techniqueLog } from './legends-learning.js'
 import { generateLines } from './legends-live-chat.js'
 import { roomKey,readPilot,storePilot } from './legends-pilots.js'
 import { stockholmDate } from './profile-auth.js'
@@ -40,9 +41,29 @@ async function rows(query){
   return res.json()
 }
 
+// Only superadmins can see the log for the current participants. Never
+// return a conversation, or resolve a former member's nickname here.
+async function learningLog(state,people){
+  const visible=new Map(people.filter(p=>active(state,p.id)).map(p=>[p.id,p.nickname]))
+  if(!visible.size)return []
+  const players=await rows('swim_legends_players?club_key=in.('+[...visible.keys()].join(',')+')&select=club_key,lessons:training_state->techniqueMemory')
+  return players.filter(p=>visible.has(p.club_key)).flatMap(p=>techniqueLog(p.lessons,id=>visible.get(id))
+    .map(lesson=>({...lesson,learner:visible.get(p.club_key)})))
+}
+
+// A roster extension never grants a new player access to an existing pair's
+// scenes. Only completed, previously visible conversations can be retained.
+function extendRoom(state,day,config){
+  const daily=forDay(state,day)
+  const keep=e=>e.status==='ready'&&e.lines&&e.pair.every(id=>active(state,id))&&canShow(state,e)
+  const carry=e=>e.automatic?{...e,automatic:config}:e
+  return {events:daily.events.map(e=>keep(e)?carry(e):withoutScene(e)),
+    previous:(daily.previous||[]).filter(keep).map(carry)}
+}
+
 // Limits and pending calls share a revision with the participant list.
 // Turning off the pilot deletes the lines but never resets the day's spend.
-export async function roomAdmin(request,actor,setting,betaGroupId,invited,togetherAvailable=false){
+export async function roomAdmin(request,actor,setting,betaGroupId,invited,togetherAvailable=false,learning=false){
   check(actor?.role==='superadmin'&&uuid(actor.sub),'Endast superadmin kan hantera avatarsamtal.',403)
   const {action,config,enabled,allowed,perPlayer,tokens,offline=false,betaAcross=false,betaAutomatic=false,betaTogether=false}=request.body
   const editing=action==='room-set'
@@ -56,7 +77,8 @@ export async function roomAdmin(request,actor,setting,betaGroupId,invited,togeth
         'Kontrollera valen för betatestet och automatiska samtal.',400)
       check(!betaTogether||togetherAvailable,'Kör SQL 216 för att spela tillsammans över gruppgränserna.',503)
       check(!betaTogether||!betaGroupId,'Välj Enskilda simmare för ett gemensamt betatest.',400)
-      check(!betaTogether||betaAcross&&Array.isArray(allowed)&&allowed.length<=3,'Välj två eller tre spelare och öppna betagruppen.',400)
+      check(!betaTogether||betaAcross,'Öppna betagruppen för att spela tillsammans.',400)
+      check(!betaTogether||learning||allowed?.length<=3,'Kör SQL 217 för att välja fler än tre spelare.',400)
       check(validLimits({perPlayer,tokens}),'Välj 1–4 samtal och 2 000–50 000 tokens per dag.',400)
       check(Array.isArray(allowed)&&allowed.length>=2&&allowed.length<=roomCapacity&&new Set(allowed).size===allowed.length&&
         allowed.every(id=>uuid(id)&&people.some(p=>p.id===id)),'Välj 2–12 olika spelare från Klubbrummet.',400)
@@ -66,6 +88,9 @@ export async function roomAdmin(request,actor,setting,betaGroupId,invited,togeth
       const day=stockholmDate()
       const events=state?.day===day?state.events.map(withoutScene):[]
       const nextConfig=randomUUID()
+      const expanding=enabled&&state?.enabled&&state.betaAutomatic&&betaAutomatic&&state.offline&&
+        state.betaAcross===betaAcross&&state.betaTogether===betaTogether&&state.allowed.length<allowed.length&&
+        state.allowed.every(id=>allowed.includes(id))
       // Preserve learned gestures for unchanged pairs, never an old session.
       const games={}
       if(enabled&&betaTogether)for(const [key,game] of Object.entries(state?.games||{})){
@@ -73,7 +98,8 @@ export async function roomAdmin(request,actor,setting,betaGroupId,invited,togeth
         const {session,...progress}=game
         games[key]={...progress,config:nextConfig}
       }
-      const saved=await storePilot(roomKey,state,{enabled,offline:enabled&&offline,config:nextConfig,present:{},day,events,
+      const saved=await storePilot(roomKey,state,{enabled,offline:enabled&&offline,config:nextConfig,present:{},day,
+        ...(expanding?extendRoom(state,day,nextConfig):{events}),
         ...(Object.keys(games).length&&{games}),
         betaAcross:enabled&&betaAcross,betaTogether:enabled&&betaTogether,betaAutomatic:enabled&&betaAutomatic,
         ...keepPauses(state,enabled?allowed:state?.allowed||[],nextConfig),
@@ -87,6 +113,7 @@ export async function roomAdmin(request,actor,setting,betaGroupId,invited,togeth
   const events=todayEvents(state)
   const known=events.filter(e=>e.tokens!=null)
   return {enabled:state?.enabled===true,config:state?.config??null,allowed:state?.allowed||[],groups,
+    learning,...(learning&&{learningLog:await learningLog(state,people).catch(()=>null)}),
     togetherAvailable,singleGroup:!!betaGroupId,betaTogether:togetherAvailable&&!betaGroupId&&state?.enabled===true&&state.betaTogether===true,
     betaAcross:state?.enabled===true&&state.betaAcross===true,betaAutomatic:state?.enabled===true&&state.betaAutomatic===true,
     offline:state?.offline===true,scheduled:!!process.env.CRON_SECRET,
@@ -299,17 +326,19 @@ export async function setRoomPermission(request,profile,group,filter){
 
 // Resolve nicknames only at read time, after checking both current memberships.
 // Neither the model nor a third player gets the names or the conversation.
-export async function roomDay(state,id,setting,betaGroupId,invited){
+export async function roomDay(state,id,setting,betaGroupId,invited,techniqueMemory){
   if(!active(state,id))return {}
   const daily=forDay(state,stockholmDate())
   const scenes=[...daily.events,...(daily.previous||[])]
     .filter(e=>e.lines&&e.pair.includes(id)&&canShow(state,e))
-  if(!scenes.length)return {}
+  if(!scenes.length&&!techniqueMemory)return {}
   const people=await currentPlayers(state,setting,betaGroupId,invited)
   const mine=people.find(p=>p.club_key===id)
   const peer=e=>people.find(p=>p.club_key===e.pair[1-e.pair.indexOf(id)])
   const visible=scenes.filter(e=>mutual(state,mine,peer(e)))
   const memories=roomMemories({...daily,events:visible},id)
+  if(techniqueMemory)memories.lessons=techniqueLog(techniqueMemory,key=>
+    people.find(p=>p.club_key===key&&mutual(state,mine,p))?.nickname)
   const event=visible.find(e=>e.automatic)
   if(!event)return memories
   const i=event.pair.indexOf(id)

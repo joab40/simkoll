@@ -109,7 +109,8 @@ export default function LegendsRelay({ week,initialEvent,partners,ability,guard,
     setPaid(false)
     setRetry(false)
     if(result)tell(result.part==='relay'?legMessage(result):result.skipped?'Fri övning · Ingen energi drogs':
-      '✓ '+strokeName(result.stroke)+' · +'+(result.gainz+(result.strokeBonus||0))+' Gainz i start · −'+result.energy+' energi')
+      '✓ '+strokeName(result.stroke)+' · +'+(result.gainz+(result.strokeBonus||0))+' Gainz i start · −'+result.energy+' energi'+
+      (result.lesson?' · Teknikminne +'+result.lesson.extra.toLocaleString('sv-SE')+' Gainz':''))
   }
   const complete=useRef()
   complete.current=async()=>{

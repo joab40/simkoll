@@ -1,4 +1,5 @@
 import { coachPlan } from '../shared/legends-coach-plan.js'
+import { tenths } from '../shared/legends-learning.js'
 import { coachAdvice } from '../shared/legends-forecast.js'
 import { gymConfig } from '../shared/legends-gym.js'
 import { playerCategory } from '../shared/legends-player.js'
@@ -37,7 +38,8 @@ export function cardOffer({wallet,development},progress,model,studio,levels,day)
     const input={budget,focus,stroke,lead}
     const plan=coachPlan(center,input)
     if(!plan?.energy)continue
-    quick.coach[size]={energy:plan.energy,gainz:plan.gainz}
+    const lessonBonus=tenths(plan.lines.reduce((sum,row)=>sum+(row.lessonBonus||0),0))
+    quick.coach[size]={energy:plan.energy,gainz:plan.gainz,...(lessonBonus&&{lessonBonus})}
     training[size]={...input,action:'coach-train',revision,quote:plan.quote}
   }
   return {quick,wallet,context,now,training}
@@ -61,7 +63,8 @@ export function acceptCardOffer(offer,body){
 export function cardResult({action,size},before,after){
   if(action==='card-feed')return {action,energy:before.offer.quick.feed}
   const old=before.state.levelRewards,awards=after.state.levelRewards
-  return {action,energy:before.offer.quick.coach[size].energy,
+  const {energy,lessonBonus}=before.offer.quick.coach[size]
+  return {action,energy,...(lessonBonus&&{lessonBonus}),
     gainz:after.progress.gainz-before.progress.gainz,xp:after.progress.xp-before.progress.xp,
     ...(after.progress.level>before.progress.level&&{level:after.progress.level}),
     coins:(awards?.coins||0)-(old?.coins||0),bonusEnergy:(awards?.energy||0)-(old?.energy||0)}

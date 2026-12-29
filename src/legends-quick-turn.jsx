@@ -151,6 +151,7 @@ export default function QuickTurn({model,initialStroke,level=0,base,tier,center,
       </QuickAction>
       {done&&receipt&&<div className="qt-reward">
         {receipt.energy>0&&<b>+{receipt.energy+receipt.bonus} Gainz · +3 XP</b>}
+        {receipt.lesson&&<span> Teknikminne +{receipt.lesson.extra.toLocaleString('sv-SE')} Gainz i vändning</span>}
         {receipt.saves>0&&<span> Badmössan räddade {receipt.saves} tryck.</span>}
       </div>}
       <div className="sl-race-foot">

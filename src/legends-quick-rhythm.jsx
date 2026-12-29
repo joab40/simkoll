@@ -234,7 +234,8 @@ export default function QuickRhythm({kind,model,initialStroke,center,receipt,bus
         <span>Första taget <b>{flow.firstSpeed.toFixed(2).replace('.',',')} m/s</b></span>
         <span>{result.offsets[3]===0?'I takt':result.offsets[3]<0?'Tidigt':'Sent'} <b>{timing(result.offsets[3])}</b></span>
       </div>}
-      {done&&receipt?.energy>0&&<div className="qb-reward">+{receipt.energy+receipt.bonus} Gainz i {isFinish?'Fart':'Övergång'} · +3 XP</div>}
+      {done&&receipt?.energy>0&&<div className="qb-reward">+{receipt.energy+receipt.bonus} Gainz i {isFinish?'Fart':'Övergång'} · +3 XP
+        {receipt.lesson&&<span> · Teknikminne +{receipt.lesson.extra.toLocaleString('sv-SE')} Gainz</span>}</div>}
       {flow&&level>take.level&&<div className="qb-reward">Ny undervattensnivå i {strokeName(stroke).toLowerCase()} · {level} / 100</div>}
       <div className="sl-race-foot">
         <span>{hunt?'Veckobästa':'Bäst här'} · {isFinish?(best?split(best):'–'):best+' / 400'}</span>

@@ -5,6 +5,7 @@ import { trialPace,kmTime } from './legends-km-engine.js'
 import { playerCategory,strokeName } from './legends-player.js'
 import { lookupRecord } from '../src/legends-arena/records.js'
 import { activeGoal,addStroke,favoriteRate,parts,poolKicks,recordClass,specialRules,specialties,strokes,totalStroke,weakest } from './legends-special.js'
+import { lessonBonus,lessonKey,tenths } from './legends-learning.js'
 export { activeGoal }
 
 const gym=['squat','deadlift','bench','pullup']
@@ -44,12 +45,20 @@ export function speedBreakdown(context){
   return {rows,base,current:time,saved:base-time}
 }
 
-// Project base Gainz only. Never debit a wallet, issue an award or save a PB.
+// Simulate the remaining passes on a copy, never spend the actual bonus.
 function train(data,stroke,lines,rate){
   const next={...data,played:{...data.played},poolKickGainz:poolKicks(data)}
   for(const {mode,part,gainz} of lines){
     next.played[mode]=(next.played[mode]||0)+gainz
-    if(part)addStroke(next,stroke,part,gainz,rate)
+    if(part){
+      addStroke(next,stroke,part,gainz,rate)
+      const extra=lessonBonus(next,stroke,part,gainz)
+      if(extra){
+        const key=lessonKey(stroke,part)
+        next.special[stroke][part]=tenths(next.special[stroke][part]+extra)
+        next.techniquePasses={...next.techniquePasses,[key]:next.techniquePasses[key]-1}
+      }
+    }
     if(part==='kick')next.poolKickGainz+=gainz
   }
   return next
@@ -89,7 +98,7 @@ export function coachAdvice({center,model,progress,records,budget,chosen}){
   if(!goal?.stroke)return {goal,stroke,practice,focus:chosen||goal?.kind==='all'?'swim':'mixed'}
   const {distance,pool}=goal
   const data={...progress?.data?.now,played:center.gainz,special:center.special,poolKickGainz:center.poolKickGainz,
-    strokeRemainders:center.strokeRemainders,gearBonus:center.gearBonus}
+    strokeRemainders:center.strokeRemainders,techniquePasses:center.techniquePasses,gearBonus:center.gearBonus}
   const context={event:{stroke,distance},data,pool,model,levels:progress?.levels,rules:specialRules(center.specialPrices)}
   const target=goalTime(goal,model,progress?.now?.stage,records)
   const ready=!!target&&!!progress?.now&&clock(context,data)<=target-Number(!!goal.record)

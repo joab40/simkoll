@@ -12,6 +12,7 @@ import { Illustration } from './legends-illustration.jsx'
 import { readDemoTraining } from './legends-demo.js'
 
 import { cue } from './legends-cues.js'
+import { lessonBonus,lessonKey,lessonPercent,tenths } from '../shared/legends-learning.js'
 
 const amount=n=>gameXp(n).toLocaleString('sv-SE')
 const preview=stroke=>strokes.includes(stroke)?stroke:'freestyle'
@@ -219,6 +220,8 @@ export default function SpecialTraining({homeLabel='Simhallen',player,progress,s
   const rules=specialRules(center?.specialPrices||session.rules)
   const price=rules[part]
   const extra=center&&strokeBonus(center,stroke,price.gainz,favoriteRate(center.favoriteStroke,stroke,rules))
+  const passes=center?.techniquePasses?.[lessonKey(stroke,part)]
+  const learned=lessonBonus(center,stroke,part,price.gainz)
   const [name,guide]=cue(stroke,part)
   const total=totalStroke(center?.special,stroke)
   const goal=center?.strokeGoals?.[stroke]
@@ -246,11 +249,13 @@ export default function SpecialTraining({homeLabel='Simhallen',player,progress,s
     if(round.roundId&&!data)return
     const points=data?.result.gainz||0
     const bonus=data?.result.strokeBonus||0
+    const lesson=data?.result.lesson
     const level=strokeLevel(total)
     tell((hits===3?'Perfekt! ':'')+hits+' av 3 träffar i '+name.toLowerCase()+
       (points?' · +'+points+' Gainz · +'+amount(points)+' XP'+(bonus?' · ★ +'+bonus+' extra i '+strokeName(stroke).toLowerCase():'')+
-        (strokeLevel(total+points+bonus)>level?' · Ny nivå!':''):' · Fri övning'))
-    select(null);play(null)
+        (lesson?' · Teknikminne +'+lesson.extra.toLocaleString('sv-SE')+' Gainz · '+lesson.remaining+' pass kvar':'')+
+        (strokeLevel(totalStroke(data.center.special,stroke))>level?' · Ny nivå!':''):' · Fri övning'))
+    select(passes?part:null);play(null)
   }
   return <section className="spec" ref={root} aria-label="Specialträning">
     <div className="spec-between">
@@ -290,18 +295,20 @@ export default function SpecialTraining({homeLabel='Simhallen',player,progress,s
       }}/>
       <div className="spec-layout">
         <section className="spec-card">
-          <div className="spec-between"><h3>{strokeName(stroke)}</h3><span>{100-total%100} Gainz till nivå {strokeLevel(total)+1}</span></div>
+          <div className="spec-between"><h3>{strokeName(stroke)}</h3><span>{tenths(100-total%100).toLocaleString('sv-SE')} Gainz till nivå {strokeLevel(total)+1}</span></div>
           <div className="spec-parts">{parts.map(id=>{
             const n=center.special?.[stroke]?.[id]||0
             return <button type="button" key={id} aria-pressed={part===id} disabled={busy} onClick={()=>{select(id);tell('')}}>
-              <span>{cue(stroke,id)[0]}</span><progress max="100" value={skillCurve(n,rules.curve.pace)*100}/><b>{n} Gainz</b>
+              <span>{cue(stroke,id)[0]}{!!center.techniquePasses?.[lessonKey(stroke,id)]&&<small> · +{lessonPercent} %</small>}</span><progress max="100" value={skillCurve(n,rules.curve.pace)*100}/><b>{n.toLocaleString('sv-SE')} Gainz</b>
             </button>
           })}</div>
           <div className="spec-tip" ref={station}>
             <small>{part===recommended?'Förslag · Minst tränat':'Valt moment'} · {specialties[part].label}</small>
             <h3>{name}</h3><p>{guide}</p>
-            <div className="spec-between"><b>+{price.gainz+extra} Gainz i {strokeName(stroke).toLowerCase()} · +{amount(price.gainz)} XP</b>
-              <span>{extra?'★ '+extra+' i bonus':'3 tryck'}</span></div>
+            {!!passes&&<p><b>Teknikminne · {passes} bonuspass kvar</b><br/>
+              {price.gainz} × {lessonPercent} % ger +{learned.toLocaleString('sv-SE')} Gainz i {name.toLowerCase()}. Fri övning använder inga bonuspass.</p>}
+            <div className="spec-between"><b>+{(price.gainz+extra+learned).toLocaleString('sv-SE')} Gainz i {strokeName(stroke).toLowerCase()} · +{amount(price.gainz)} XP</b>
+              <span>{extra?'★ '+extra+' i favoritbonus':'3 tryck'}</span></div>
             <button type="button" className="sc-primary" disabled={busy||center.energy<price.energy} onClick={()=>begin(true)}>
               {center.energy<price.energy?'Saknar '+(price.energy-center.energy)+' energi':'Träna · '+price.energy+' energi →'}</button>
             <button type="button" disabled={busy} onClick={()=>begin(false)}>Öva gratis utan Gainz</button>

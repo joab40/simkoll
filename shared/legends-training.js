@@ -1,5 +1,6 @@
 import { raceCredit,recordGainz } from './legends-history.js'
 import { addStroke,poolKicks,specialAction,specialRules,strokeReceipt,strokes,trainStroke } from './legends-special.js'
+import { lessonPasses,useLesson } from './legends-learning.js'
 import { raceRates,raceWeek,settleRace,socialAward,socialTerms } from './legends-competition.js'
 import { planningMonday,planningAddDays } from './weekly-planning.js'
 import { recordDrill, separateStartClocks } from './legends-practice.js'
@@ -105,6 +106,7 @@ export function trainingView(state,week,points,revision,shop) {
   const energy=reserve+Math.max(0,earned-pooled(state.spent))
   const gifts=state.giftCoins||0
   return { revision, ...raceCredit(state), ...(state.special&&{special:state.special}),...(state.strokeGoals&&{strokeGoals:state.strokeGoals}), ...(shop&&{shop}), week:state.week, areas:week, energy, reserve, earned, gearBonus:state.gearBonus||0,
+    ...lessonPasses(state.techniqueMemory),
     ...(state.techStats&&{techStats:state.techStats}),
     ...(state.poolKickGainz!=null&&{poolKickGainz:state.poolKickGainz}),...(state.ambition&&{ambition:state.ambition}),
     ...(state.levelRewards&&{levelRewards:state.levelRewards}),
@@ -135,9 +137,9 @@ export function sprintTraining({state,week,points,revision},attempt,now){
   const view=trainingView(state,week,points,revision)
   const elapsed=now-round.start
   const charge=elapsed>=1400&&elapsed<7200000&&view.energy>=round.price.energy
-  const next=charge?trainStroke(state,view,round.price,round.stroke,'start'):{...state}
+  const next=charge?trainStroke(state,view,round.price,round.stroke,'start',now,'sprint'):{...state}
   delete next.specialRound
-  const result={id:round.id,part:'start',...(charge?strokeReceipt(state,round.stroke,round.price):{stroke:round.stroke,skipped:true})}
+  const result={id:round.id,part:'start',...(charge?strokeReceipt(state,round.stroke,round.price,'start'):{stroke:round.stroke,skipped:true})}
   next.specialReceipt=result
   return {next,center:trainingView(next,week,points,revision+1),result}
 }
@@ -206,7 +208,7 @@ export function trainingAction({state,week,points,revision,shop,special,gym=defa
     return {next,center:project(next,revision+1,body.stroke)}
   }
   if(body.action==='coach-train'){
-    const {next,plan}=simulateTraining(state,view,body)
+    const {next,plan}=simulateTraining(state,view,body,now)
     return {next,center:project(next,revision+1),plan}
   }
   const next={...state}
@@ -413,6 +415,11 @@ export function trainingAction({state,week,points,revision,shop,special,gym=defa
     // Attribute this exercise's existing Gainz to one stroke. Neither the
     // finish drill nor older, undifferentiated 15 m totals are underwater work.
     if(round.breakout&&energy)addStroke(next,round.breakout.stroke,'under',energy+bonus)
+    if(energy&&(round.turn||round.breakout)){
+      const {stroke}=round.turn||round.breakout
+      const lesson=useLesson(next,stroke,round.turn?'turn':'under',energy,round.turn?'turn':'breakout',now)
+      if(lesson)outcome.lesson=lesson
+    }
     if(mode==='jump')next.poolKickGainz=poolKicks(state)
     if(stationFor(mode).id==='strength'&&energy){
       const snapshot=round.training

@@ -131,7 +131,7 @@ export const betaScope='~beta'
 // Intersect the coach's selection with active, invited club members on each
 // request. Keep profile IDs, permissions and presence server-side.
 export async function betaTeam(state,invited,social){
-  if(state?.betaTogether!==true||!inBetaGroup(state,state.allowed?.[0])||state.allowed.length>3||!invited?.length)return new Map()
+  if(state?.betaTogether!==true||!inBetaGroup(state,state.allowed?.[0])||!invited?.length)return new Map()
   const groups=new Map((await social.groups()).map(g=>[g.id,g.name]))
   const rows=await eligibleMembers(invited,'club_key=in.('+state.allowed.join(',')+')','club_group,map_until,')
   return new Map(rows.filter(p=>state.allowed.includes(p.club_key)&&groups.has(p.club_group)&&

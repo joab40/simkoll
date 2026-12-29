@@ -90,7 +90,7 @@ function fixture(t){
       const setting=q.get('setting_key')
       if(setting==='eq.webapp')return json([{setting_value:data.webapp||{}}])
       return json([{setting_key:'module_swim_legends',setting_value:data.module||{scope:'all'}},
-        {setting_key:'swim_legends_social',setting_value:{version:215,together:data.legacy?undefined:216}},
+        {setting_key:'swim_legends_social',setting_value:{version:215,together:data.legacy?undefined:216,technique:data.learning?217:undefined}},
         {setting_key:'swim_legends_beta',setting_value:{groupId:null,profileIds:data.invited}}].filter(item=>setting.includes(item.setting_key)))
     }
     if(table==='profile_sessions')return json([{profile_id:data.me.profile_id}])
@@ -102,7 +102,7 @@ function fixture(t){
         if(!body&&q.get('select')?.includes('tour_ledger:')&&!q.has('training_state->>gameId')){
           assert.equal(q.get('profile_id'),'eq.'+data.me.profile_id)
           assert.match(q.get('select'),/club_key,club_group/)
-          return json([{...data.me,training_state:{gameId:data.me.gameId},training_revision:0,
+          return json([{...data.me,training_state:{gameId:data.me.gameId,techniqueMemory:data.me.lessons},training_revision:0,
             training_since:planningMonday(stockholmDate()),revision:1}])
         }
         const mine=rows.filter(p=>q.get('profile_id')==='eq.'+p.profile_id&&q.get('training_state->>gameId')==='eq.'+p.gameId)
@@ -653,6 +653,62 @@ test('Offline conversations require a separate room setting and two independent,
   await assert.rejects(f.coach({action:'room-run',config}),{status:409})
   assert.deepEqual(await runOfflineRoom(),none)
   assert.equal(f.calls.length,0)
+})
+
+test('SQL 217 extends a managed group, preserves the existing pair and budget, and isolates the learning log',async t=>{
+  const f=lounge(t),{a,b,c,d,e}=f
+  f.learning=true
+  const card=async p=>{
+    f.me=p
+    const data=await swimLegends({method:'GET',query:{player:p.profile_id,card:'1'},
+      headers:{cookie:'simkoll_session=direct','x-simkoll-code':'test-swimmer'}},'swimmer')
+    return data.card.myDay
+  }
+  d.special={breaststroke:{kick:28}}
+  const managed={betaAutomatic:true,betaTogether:true,betaAcross:true,offline:true,tokens:4000,perPlayer:2}
+  const before=await f.setup({...managed,allowed:[a,b,d].map(p=>p.club_key)})
+  assert.equal(before.learning,true)
+  assert.deepEqual(before.learningLog,[])
+  assert.equal((await runOfflineRoom(before.config,[a.club_key,d.club_key])).ready,1)
+  const scene=await f.recap(a)
+  assert.deepEqual(scene.conversation.tip,{stroke:'breaststroke',part:'kick'})
+  const [event]=f.roomAI.events
+  a.lessons={'breaststroke/kick':{from:d.club_key,at:event.at,automatic:true,
+    uses:[{kind:'special',base:5,extra:.5,at:event.at}]}}
+  e.lessons={'breaststroke/kick':{from:a.club_key,at:event.at,uses:[]}}
+  const expanded=await f.setup(managed)
+  assert.equal(expanded.allowed.length,4)
+  assert.equal(expanded.tokens,4000)
+  assert.equal(expanded.today.used,400)
+  assert.equal(expanded.today.counts[d.club_key],1)
+  assert.equal(expanded.opted,4)
+  assert.deepEqual(await f.recap(a),scene)
+  assert.deepEqual(await f.recap(c),{})
+  assert.equal((await f.play(c)).people.some(p=>p.id===d.club_key),true)
+  assert.equal((await f.play(c)).people.some(p=>p.id===e.club_key),false)
+  const log=(await f.status()).learningLog
+  assert.equal(log.length,1)
+  assert.equal(log[0].learner,a.nickname)
+  assert.equal(log[0].peer,d.nickname)
+  assert.equal(log[0].remaining,2)
+  assert.doesNotMatch(JSON.stringify(log),/badmössa|[a-f0-9]{8}-|Lea/)
+  await assert.rejects(f.coach({action:'room-options'},'coach'),{status:403})
+  const mine=await card(a)
+  assert.equal(mine.lessons[0].peer,d.nickname)
+  assert.equal(mine.lessons[0].earnedToday,.5)
+  assert.match(dayStories(mine)[0].text,/bröstbenspark från Neo.*\+0,5 Gainz/)
+  assert.doesNotMatch(JSON.stringify(mine),/[a-f0-9]{8}-/)
+  assert.equal((await card(c))?.lessons,undefined)
+  assert.equal(f.calls.length,1)
+  await f.setup({...managed,allowed:[a,b,c].map(p=>p.club_key)})
+  assert.equal((await f.status()).learningLog[0].peer,undefined)
+  const after=await card(a)
+  assert.equal(after.conversation,undefined)
+  assert.equal(after.lessons[0].peer,undefined)
+  assert.equal(after.lessons[0].remaining,2)
+  await f.setup({enabled:false})
+  assert.equal((await card(a)).lessons[0].remaining,2)
+  assert.equal(f.calls.length,1)
 })
 
 test('Two absent avatars in different groups share one exchange, one bill and two private recaps',async t=>{
