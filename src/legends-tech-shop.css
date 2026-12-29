@@ -1,0 +1,87 @@
+.ts-shop {min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:12px;font-variant-numeric:tabular-nums}
+.ts-between,.ts-shop h3,.ts-switch,.ts-payment,.ts-tags {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ts-between {justify-content:space-between}
+.tc .ts-shop h3 {font-size:clamp(20px,2.4cqw,26px);letter-spacing:-.03em}
+.ts-shop small,.ts-switch,.ts-card footer {color:var(--pale);font-size:13px;font-weight:600;letter-spacing:normal}
+.ts-switch span {min-width:44px;text-align:center}
+.tc .ts-switch button {min-width:40px;min-height:40px;line-height:1;font-size:23px;padding:0;border-radius:50%}
+.ts-rail {--cards:6;position:relative;display:flex;overflow-x:auto;gap:8px;padding:2px 2px 6px;scrollbar-color:#406d98 transparent;scrollbar-width:thin;scroll-snap-type:x proximity}
+.tc .ts-rail button {
+  flex:0 0 calc((100% + 8px)/var(--cards) - 8px);min-width:0;scroll-snap-align:start;display:grid;gap:3px;grid-template-rows:66px 1fr auto;justify-items:center;
+  justify-content:stretch;line-height:1.2;padding:9px 5px;background:linear-gradient(163deg,#153754,#071d37);border:1px solid #335d7e;
+  color:#f9fbff;font-size:14px;letter-spacing:-.02em
+}
+.tc .ts-rail button[aria-pressed=true] {
+  border-color:var(--accent);box-shadow:0 0 0 1px var(--accent);
+  background:radial-gradient(ellipse at top,color-mix(in srgb,var(--accent) 42%,#092044),#092041)
+}
+.ts-rail .gear-tech {height:100%;width:100%;min-width:0;filter:drop-shadow(0 5px 5px #020b19a6)}
+.ts-rail small {font-size:12px}
+.ts-card {
+  display:grid;grid-template-columns:minmax(0,38%) minmax(0,1fr);border-radius:22px;overflow:hidden;
+  border:1px solid color-mix(in srgb,var(--gear) 52%,#0b2444);background:linear-gradient(110deg,#12496a,#0a2446 50%,#061932);
+  box-shadow:0 12px 24px #0002
+}
+.ts-card[data-rarity=rare] {background:linear-gradient(115deg,#72114b,#291832 45%,#0b1c3e)}
+.ts-art {
+  position:relative;isolation:isolate;display:grid;grid-template-rows:1fr auto;align-items:center;justify-items:center;gap:14px;
+  padding:22px 10px 15px;background:radial-gradient(ellipse at 50% 42%,color-mix(in srgb,var(--gear) 34%,transparent),transparent 70%)
+}
+.ts-art:before,.ts-art:after,.ts-lanes {content:'';position:absolute;z-index:-1;pointer-events:none}
+.ts-art:before {inset:0;background:repeating-linear-gradient(124deg,transparent 0 21px,#d2f3ff0b 21px 22px);mask-image:linear-gradient(90deg,black,transparent)}
+.ts-art:after {bottom:19%;width:66%;height:6%;border-radius:50%;box-shadow:0 0 20px -4px var(--gear),inset 0 0 12px -4px var(--gear);border:1px solid var(--gear);opacity:.62}
+.ts-lanes {inset:8% 12%;transform:skewX(-19deg);background:linear-gradient(90deg,transparent 8%,var(--gear) 8% 10%,transparent 10% 12%,var(--gear) 12% 21%,transparent 21% 23%,var(--gear) 23% 60%,transparent 60%);opacity:.1;mask-image:linear-gradient(transparent,black,transparent)}
+.sc-game .tc .ts-art canvas {width:90%;height:clamp(212px,28cqw,305px);object-fit:contain;filter:drop-shadow(0 12px 9px #010b1da6)}
+.tc .ts-art button {background:#061a32d9;color:white;font-size:14px;min-height:42px;padding:6px 15px;border-color:#ffffff60}
+.ts-info {display:grid;gap:10px;align-content:center;min-width:0;padding:24px 24px 19px 0}
+.ts-tags {color:var(--gear);font-size:13px;font-weight:800;text-transform:uppercase;letter-spacing:.08em}
+.ts-tags b,.ts-tags strong {border-radius:20px;padding:4px 10px;background:#67f5da;color:#062c40;font-size:11px}
+.ts-tags b {color:#470534;background:linear-gradient(120deg,#ff87e0,#fff4bd,#ff9ad8)}
+.tc .ts-info h4 {color:#fff;font-size:clamp(23px,3.2cqw,34px);line-height:1.1;letter-spacing:-.04em;margin:0;text-wrap:balance}
+.tc .ts-info p {color:var(--pale);font-size:14px;line-height:1.45}
+.ts-info p b {color:var(--gold)}
+.ts-stats {border-radius:16px;border:1px solid #5783a56e;background:#02152dbd;overflow:hidden;margin:5px 0}
+.ts-life {display:grid;grid-template-columns:clamp(64px,8cqw,84px) minmax(0,1fr);align-items:center;gap:14px;padding:14px;font-size:15px}
+.ts-life b {color:var(--life)}
+.ts-ring {display:grid;place-items:center}
+.ts-ring svg,.ts-ring b {grid-area:1/1}
+.sc-game .tc .ts-ring svg {width:100%;height:auto;transform:rotate(-90deg);fill:none;stroke-width:6;stroke:#28445e}
+.ts-ring circle+circle {stroke:var(--life)}
+.ts-ticks {display:flex;gap:3px;margin:9px 0 5px}
+.ts-ticks i {height:10px;flex:1;background:#2c4660;border-radius:2px}
+.ts-ticks i:nth-child(10) {margin-right:3px}
+.ts-ticks i[data-full=true] {background:var(--life)}
+.ts-stats dl {padding:12px 0;display:grid;grid-template-columns:repeat(4,1fr);margin:0;border-top:1px solid #5783a56e}
+.ts-stats dl div {text-align:center;display:flex;flex-direction:column-reverse}
+.ts-stats dl div+div {border-left:1px solid #5783a56e}
+.ts-stats dt {color:var(--pale);font-size:12px}
+.ts-stats dd {margin:0;font-size:clamp(16px,2cqw,22px);font-weight:850}
+.tc .ts-payment button {flex:auto;font-size:16px;min-height:46px;padding:9px 13px}
+.ts-card footer {grid-column:1/-1;background:#00112488;padding:13px 20px;border-top:1px solid #5486b95e;text-align:center}
+.ts-card footer strong {color:#fff;margin-left:4px}
+@container career (max-width:880px){.ts-rail {--cards:5}}
+@container career (max-width:720px){.ts-rail {--cards:4}}
+@container career (max-width:500px){.ts-rail {--cards:3}}
+@container career (max-width:365px){.ts-rail {--cards:2}}
+@container career (max-width:660px){
+  .ts-shop {gap:9px}
+  .ts-shop h3 {display:grid;gap:0}
+  .tc .ts-rail button {grid-template-rows:52px 1fr auto;padding:7px 3px;font-size:13px}
+  .ts-rail small {font-size:11px}
+  .ts-card {grid-template-columns:38% minmax(0,1fr);grid-template-rows:auto auto 1fr;gap:8px 0;padding-top:12px}
+  .ts-art {grid-row:1/4;padding:2px 4px;gap:3px}
+  .ts-art:after {bottom:27%}
+  .sc-game .tc .ts-art canvas {height:clamp(116px,32cqw,175px);width:100%}
+  .tc .ts-art button {padding:5px 7px;font-size:12px}
+  .ts-info {display:contents}
+  .ts-info>* {grid-column:1/-1;margin-inline:12px}
+  .ts-info .ts-tags,.tc .ts-info h4,.tc .ts-info p {grid-column:2;margin:0 10px 0 4px}
+  .ts-info .ts-tags {gap:5px;font-size:11px}
+  .tc .ts-info h4 {font-size:clamp(18px,5.5cqw,24px)}
+  .tc .ts-info p {font-size:13px}
+  .ts-life {padding:10px;gap:10px;font-size:13px}
+  .ts-life .ts-between {gap:3px}
+  .ts-life small,.ts-stats dt {font-size:11px}
+  .ts-info>small,.ts-card footer {text-align:center;font-size:12px}
+  .ts-card footer {padding:10px}
+}

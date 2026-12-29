@@ -178,7 +178,7 @@ export const legendsTrainingFaq = [
   },
   {
     question: 'Hur fungerar uppgraderingar i Simbutiken?',
-    answer: shopUpgradeExample + ' Techdräkter köps separat. Varje modell har 20 lopp med kompression. Efter tio lopp börjar den avta. När dräkten är utsliten kan du köpa ett nytt exemplar för en fjärdedel av priset och behålla statistiken.',
+    answer: shopUpgradeExample + ' Under Simhallen ger Träningsdräkt Start, Plus och Max en varaktig träningsbonus. Techdräkter köps separat. Tryck på Välj för lopp för att få en tidsbonus i 20 lopp med bibehållen träningsbonus. Efter tio lopp börjar kompressionen avta. När dräkten är utsliten kan du köpa ett nytt exemplar för en fjärdedel av priset och behålla statistiken.',
   },
   {
     question: 'Varför fick jag tillbaka mynt?',

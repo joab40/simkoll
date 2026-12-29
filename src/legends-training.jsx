@@ -20,7 +20,7 @@ import { progressUnderwaterLevel } from '../shared/legends-underwater.js'
 import { huntRewards,personalLimit } from '../shared/legends-hunt.js'
 import { HuntLink } from './legends-hunt.jsx'
 import { Sprite, face } from './legends-wardrobe.jsx'
-import { wearProduct } from '../shared/legends-outfit.js'
+import { shopOutfit } from '../shared/legends-outfit.js'
 import { openDemoTraining, demoDevelopment, demoLevels, demoPoints, demoWeek, demoTraining, storeDemoTraining } from './legends-demo.js'
 import { useNewEnergyDay } from './legends-energy-day.js'
 import { EnergyClock } from './legends-speech.jsx'
@@ -318,7 +318,7 @@ export default function TrainingCenter({initialCoach,fromProgress,homeLabel='Sim
       const data=await (demo||save)(body)
       if(!data.center)throw new Error('Träningscentret kunde inte öppnas.')
       if(demo && body.wearRevision!==undefined){
-        data.outfit={model:wearProduct(player.model,product(body.product),body.capPrint),revision:player.revision+1}
+        data.outfit={model:shopOutfit(player.model,product(body.product),body),revision:player.revision+1}
       }
       if(body.action!=='round-start')onProgress(data)
       setCenter(old=>body.action==='round-start'&&hunting?{...data.center,teamHunt:old.teamHunt}:data.center)

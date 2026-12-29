@@ -23,7 +23,7 @@ import { trainingGroupId } from '../shared/club-modules.js'
 import { planningMonday, planningAddDays } from '../shared/weekly-planning.js'
 import { earnedTotal, homeBalances, pooled, stations, trainingAction, trainingView, weeklyBudget } from '../shared/legends-training.js'
 import { product, settleShop } from '../shared/legends-shop.js'
-import { wearable, wearProduct } from '../shared/legends-outfit.js'
+import { wearable, shopOutfit } from '../shared/legends-outfit.js'
 import { creditLevels,levelRules } from '../shared/legends-levels.js'
 import { careerProgress,awardCareer } from '../src/legends-graphics/development.js'
 import { playerCategory, validPlayerModel } from '../shared/legends-player.js'
@@ -371,7 +371,9 @@ export async function legendsTraining(profileId,trainingGroup,body,gameFilter,st
   const shop=studio?.shop,tour=studio?.tour?.value,special=studio?.special?.value
   const energyRules=studio?.energy?.value,levels=levelRules(studio?.levels?.value)
   const path='swim_legends_players?profile_id=eq.'+encodeURIComponent(profileId)+gameFilter
-  const fitting=['gear','equip'].includes(body.action) && !body.remove && body.wearRevision!==undefined && wearable(product(body.product))
+  const gear=product(body.product)
+  const fitting=['gear','equip'].includes(body.action)&&body.wearRevision!==undefined&&wearable(gear)&&
+    (gear.icon==='tech'?body.action==='equip':!body.remove)
   const development=body.action==='development'
   const home=development&&body.home===true
   const opening=body.action==='center'||home
@@ -462,7 +464,7 @@ export async function legendsTraining(profileId,trainingGroup,body,gameFilter,st
   }
   if(next){
     // The avatar and its weekly allowance (or purchase) commit together.
-    const model=changing?{...player.model,favoriteStroke:body.stroke}:fitting?wearProduct(player.model,product(body.product),body.capPrint):null
+    const model=changing?{...player.model,favoriteStroke:body.stroke}:fitting?shopOutfit(player.model,gear,body):null
     const outfit=model?{model,revision:player.revision+1}:null
     const guard=outfit ? '&revision=eq.'+player.revision : ''
     const changed=await supabaseRequest(path+'&training_revision=eq.'+revision+guard+'&select=training_revision',{

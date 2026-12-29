@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { initial,presets,validPlayerModel,canWearTechSuits,saveOutfit,wearOutfit } from '../shared/legends-player.js'
-import { wearProduct,removeTechSuit } from '../shared/legends-outfit.js'
-import { defaultShop,product,shopConfig,shopError,stations } from '../shared/legends-shop.js'
+import { wearProduct,removeTechSuit,shopOutfit } from '../shared/legends-outfit.js'
+import { defaultShop,priced,product,shopConfig,shopError,stations } from '../shared/legends-shop.js'
 import { trainingAction } from '../shared/legends-training.js'
 import { techSuits,recordSuitRace,replacementPrice,suitCondition } from '../shared/legends-tech-suits.js'
 import { beginTrial,finishTrial } from '../shared/legends-trials.js'
@@ -62,7 +62,7 @@ test('Rare Pink Nova keeps existing Valor prices, ownership and race statistics 
   legacy.featured.tech=standard.id
   const next=shopConfig(legacy)
   assert.equal(shopError(next),'')
-  assert.deepEqual(next.items[pink.id],{level:4,cost:975})
+  assert.deepEqual(next.items[pink.id],{level:4,cost:98})
   assert.equal(next.items[standard.id].cost,440)
   assert.equal(next.featured.tech,standard.id)
   assert.equal(legacy.items[pink.id],undefined)
@@ -72,6 +72,40 @@ test('Rare Pink Nova keeps existing Valor prices, ownership and race statistics 
   assert.equal(state.cost,standard.cost+pink.cost)
   assert.equal(suitCondition(state,pink.id).left,20)
   assert.equal(suitCondition(state,standard.id).left,3)
+})
+
+test('Affordable race suits reprice old defaults once, preserving coach prices and levels',()=>{
+  assert.deepEqual(techSuits.map(s=>s.cost),[12,19,27,34,42,50,59,68,82,90,98])
+  const old=structuredClone(defaultShop)
+  delete old.techPricing
+  old.items['tech-glide']={level:2,cost:120}
+  old.items['tech-valor'].cost=425
+  const updated=shopConfig(old)
+  assert.deepEqual(updated.items['tech-glide'],{level:2,cost:12})
+  assert.equal(updated.items['tech-valor'].cost,425)
+  assert.equal(old.items['tech-glide'].cost,120)
+  assert.equal(replacementPrice(priced(product('tech-glide'),{value:old})),3)
+  updated.items['tech-glide'].cost=120
+  assert.equal(priced(product('tech-glide'),{value:shopConfig(updated)}).cost,120)
+})
+
+test('A suit selected for races works on the clock without changing everyday clothes or other saved looks',()=>{
+  const wallet={owned:[suit.id,'suit-2'],extras:{turn:'suit-2'},techStats:{[suit.id]:{used:14}}}
+  const race=look=>beginTrial(event,look,careerProgress(),{wallet},'example',0)
+  for(const preset of presets){
+    const everyday=saveOutfit({...initial,...preset},0)
+    const selected=shopOutfit(everyday,suit,{})
+    assert.equal(validPlayerModel(selected),true)
+    assert.deepEqual({...selected,outfits:everyday.outfits},everyday)
+    assert.deepEqual(selected.outfits[0],everyday.outfits[0])
+    assert.equal(wearOutfit(selected,1).raceSuit,suit.profile)
+    const trial=race(selected)
+    assert.equal(trial.tech.compression,60)
+    assert.throws(()=>shopOutfit(selected,product('tech-valor'),{remove:true}),{status:409})
+    const plain=race(shopOutfit(selected,suit,{remove:true}))
+    assert.equal(plain.tech,undefined)
+    assert.equal(plain.base.total-trial.base.total,Math.round(plain.base.total*.002*.6))
+  }
 })
 
 test('wear is charged on completion, declines over 20 races, and renewal preserves personal stats',()=>{
@@ -101,8 +135,9 @@ test('wear is charged on completion, declines over 20 races, and renewal preserv
   assert.equal(start(state).base.total,standard.base.total)
   assert.throws(()=>buy(state,{...renew,quotedPrice:1}),{status:409})
   assert.throws(()=>buy(state,renew,0),/spelmynt/)
-  const newer=buy(state,renew)
-  assert.deepEqual(newer.owned,[suit.id])
+  const newer=buy({...state,owned:[...state.owned,'suit-2'],extras:{turn:'suit-2'}},renew)
+  assert.deepEqual(newer.owned,[suit.id,'suit-2'])
+  assert.deepEqual(newer.extras,{turn:'suit-2'})
   assert.equal(newer.cost,suit.cost+renew.quotedPrice)
   assert.deepEqual(suitCondition(newer,suit.id),{used:0,left:20,races:20,meters:1000,pbs:1,renewals:1,compression:100})
   assert.throws(()=>recordSuitRace(newer,start(state),{}),{status:409})

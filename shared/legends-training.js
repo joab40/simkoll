@@ -226,6 +226,7 @@ export function trainingAction({state,week,points,revision,shop,special,gym=defa
       !body.remove && Number.isInteger(body.wearRevision),'Välj ett giltigt mössmotiv.')
     item=priced(item,shop)
     const {owned,missing,short,active,price}=availability(view,item)
+    const tech=item.icon==='tech'
     if(body.renew!==undefined){
       check(body.renew===true&&body.action==='gear'&&item.icon==='tech'&&owned&&!body.remove&&
         !suitCondition(state,item.id).left,'Du kan ersätta en utsliten techdräkt som du äger.')
@@ -246,12 +247,13 @@ export function trainingAction({state,week,points,revision,shop,special,gym=defa
       next.owned=[...view.owned,item.id]
     } else {
       check(owned,'Välj utrustning som du äger.')
-      if(body.remove)check(item.mode && active,'Tillbehöret används inte.')
+      if(tech)check(Number.isInteger(body.wearRevision),'Öppna Simbutiken igen för att välja tävlingsdräkt.',409)
+      else if(body.remove)check(item.mode && active,'Tillbehöret används inte.')
     }
     if(item.mode){
       next.extras={...view.extras,[item.mode]:item.id}
       if(body.action==='equip' && body.remove)delete next.extras[item.mode]
-    }else next.kits={...view.kits,[item.station]:item.tier}
+    }else if(!tech)next.kits={...view.kits,[item.station]:item.tier}
   } else if (body.action==='round-start') {
     const {mode,tier}=body
     const area=stationFor(mode)

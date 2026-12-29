@@ -13,7 +13,7 @@ import { BodyControls } from './legends-appearance.jsx'
 import { needsMotionPreview } from './legends-graphics/leo/render.js'
 import { DesignPanel, Icon, StarterKits } from './legends-design.jsx'
 import { GameMotionControls, PortraitControls, Studio, StudioFigure } from './legends-studio-figures.jsx'
-import { product } from '../shared/legends-shop.js'
+import { product, trainingTurnBonus } from '../shared/legends-shop.js'
 import { suitLife } from '../shared/legends-tech-suits.js'
 import { collarGoggles, kitChoice, selectKit, wearable } from '../shared/legends-outfit.js'
 import Partners from './legends-partners.jsx'
@@ -413,7 +413,7 @@ function previewPlayer(key) {
     const saved = key && JSON.parse(localStorage.getItem(key))
     if(!validPlayerModel(saved?.model) || !nicknameForPlayer(saved.nickname))return null
     const state=readDemoTraining(key+'-training')?.state
-    return {...saved,gainz:state?.gainz,techStats:state?.techStats,turnBonus:state?.extras?.turn,collection:(state?.owned??[]).filter(id=>wearable(product(id)))}
+    return {...saved,gainz:state?.gainz,techStats:state?.techStats,turnBonus:trainingTurnBonus(state?.extras?.turn,state?.owned),collection:(state?.owned??[]).filter(id=>wearable(product(id)))}
   } catch { return null }
 }
 

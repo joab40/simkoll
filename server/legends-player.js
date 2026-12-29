@@ -17,7 +17,7 @@ import { challenges } from './legends-challenges.js'
 import { legendsWorld } from './legends-world.js'
 import { supabaseRequest } from './supabase.js'
 import { avatarCategory, canWearHuntCaps, canWearTechSuits, nicknameForPlayer, playerCategory, validPlayerModel } from '../shared/legends-player.js'
-import { product } from '../shared/legends-shop.js'
+import { product, trainingTurnBonus } from '../shared/legends-shop.js'
 import { wearable } from '../shared/legends-outfit.js'
 
 const table = 'swim_legends_players'
@@ -41,13 +41,14 @@ async function rows(query, method = 'GET', data) {
   if (!player) return { player: null }
   if (!validPlayerModel(player.model) || !nicknameForPlayer(player.nickname)) fail('Den sparade simmaren kunde inte läsas.', 503)
   const collection=(player.owned||[]).filter(id=>wearable(product(id)))
+  const turnBonus=trainingTurnBonus(player.turn_bonus,collection)
   return { player: { nickname: player.nickname, model: player.model, revision: player.revision,
     ...(Number(player.goal_count)>0 && {goalCount:Number(player.goal_count)}),
     ...(player.hunt_caps?.length && {huntCaps:player.hunt_caps}),
     ...(player.gainz && {gainz:player.gainz}),
     ...(player.club_group&&{joined:true,live:!!player.club_live}),
     ...(collection.length && {collection}),
-    ...(player.turn_bonus && {turnBonus:player.turn_bonus}),
+    ...(turnBonus && {turnBonus}),
     ...(player.tech_stats && {techStats:player.tech_stats}),
     gameId:player.game_id ?? null,
     firstStart: player.first_start, firstRelay: player.first_relay } }

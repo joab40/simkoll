@@ -2,7 +2,7 @@ import React, { useState } from 'react'
 import { defaultShop, families, product, selection, shopError, stations, effectText } from '../shared/legends-shop.js'
 import { trainingAction, trainingView } from '../shared/legends-training.js'
 import { initial, options, presets } from '../shared/legends-player.js'
-import { wearProduct } from '../shared/legends-outfit.js'
+import { shopOutfit } from '../shared/legends-outfit.js'
 import { demoWeek } from './legends-demo.js'
 import { StudioBar, useStudioEditor } from './legends-studio-editor.jsx'
 import GearArt from './legends-shop-art.jsx'
@@ -26,7 +26,7 @@ function Sandbox({value,family}){
     try{
       const {next}=trainingAction({state,revision,shop,points:Number(coins),week:demoWeek},body)
       const selected=product(body.product)
-      reset({state:next,revision:revision+1,model:body.wearRevision===undefined?model:wearProduct(model,selected,body.capPrint)})
+      reset({state:next,revision:revision+1,model:body.wearRevision===undefined?model:shopOutfit(model,selected,body)})
       return true
     }catch(e){setError(e.message);return false}
   }
@@ -126,7 +126,7 @@ export default function ShopStudio(){
             })}
           </div>)}
           <p>100 Gainz ger en nivå inom området. {family.key==='tech'
-            ? 'Varje modell köps separat. Efter 20 lopp kan simmaren ersätta dräkten för en fjärdedel av priset, avrundat uppåt.'
+            ? 'Techdräkter ger tidsbonus i lopp. Träningsbonusen väljs separat. Efter 20 lopp kan simmaren ersätta dräkten för en fjärdedel av priset, avrundat uppåt.'
             : 'Vid uppgradering dras värdet av den bästa ägda modellen i serien av. Tidigare köp behålls.'}</p>
         </div>
       </div>}

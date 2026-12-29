@@ -21,7 +21,7 @@ function account(gainz={},points=1000,previous={}) {
   }
 }
 
-test('All 59 upgrades have a unique ID, attainable level and meaningful gameplay effect',()=>{
+test('All 59 products are attainable and only training equipment activates a training effect',()=>{
   assert.equal(families.length,16)
   assert.equal(catalog.filter(x=>x.cost).length,59)
   assert.equal(new Set(catalog.map(x=>x.id)).size,catalog.length)
@@ -36,6 +36,14 @@ test('All 59 upgrades have a unique ID, attainable level and meaningful gameplay
       assert.equal(availability(player.view(),item).missing,0)
       player.buy(item.id)
       assert.equal(player.view().coins,0)
+      if(family.key==='tech'){
+        assert.equal(availability(player.view(),item).active,false)
+        assert.deepEqual(player.view().extras,{})
+        assert.deepEqual(player.view().kits,{})
+        assert.deepEqual(roundRules(mode,0,item.id),roundRules(mode,0))
+        assert.throws(()=>player.equip(item.id),{status:409})
+        continue
+      }
       assert.equal(availability(player.view(),item).active,true)
       const tier=item.tier??0
       const rules=roundRules(mode,tier,item.id),basic=roundRules(mode,0)
@@ -47,6 +55,18 @@ test('All 59 upgrades have a unique ID, attainable level and meaningful gameplay
       assert.equal(result.bonus,rules.bonus)
     }
   }
+})
+
+test('Legacy race bonuses use the best owned training suit without changing purchases or stats',()=>{
+  const old={shopVersion:2,owned:['tech-glide','suit-2','suit-1'],cost:440,
+    extras:{turn:'tech-glide',rope:'mat-1'},techStats:{'tech-glide':{used:14}}}
+  const next=settleShop(old,6)
+  assert.deepEqual(next,{...old,extras:{turn:'suit-2',rope:'mat-1'}})
+  assert.equal(settleShop(next,7),next)
+  assert.equal(old.extras.turn,'tech-glide')
+  assert.deepEqual(settleShop({...old,owned:['tech-glide']},2).extras,{rope:'mat-1'})
+  for(const extras of [{},{turn:'watch-1'},{turn:'suit-1'}])
+    assert.deepEqual(settleShop({...old,extras},2).extras,extras)
 })
 
 test('Station locks apply to catalog and legacy kit purchases, even with unlimited currency',()=>{

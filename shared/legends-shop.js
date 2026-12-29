@@ -1,6 +1,6 @@
 import { landModes } from './legends-venues.js'
 import { drills, isDrill } from './legends-academy.js'
-import { techSuits } from './legends-tech-suits.js'
+import { originalSuitPrices, techSuits } from './legends-tech-suits.js'
 
 // Persisted keys for the original three kits must stay stable across upgrades.
 export const tiers = [
@@ -29,7 +29,7 @@ const accessories=[
   ['cap','Badmössa','turn','shield',[20,110,400]],
   ['fins','Fenor','turn','precision',[40,150,480]],
   ['watch','Simklocka','turn','control',[60,230,620]],
-  ['suit','Tävlingsdräkt','turn','boost',[90,320,900]],
+  ['suit','Träningsdräkt','turn','boost',[90,320,900]],
   ['shoes','Lyftarskor','squat','shield',[55,180,550]],
   ['wraps','Handledslindor','bench','shield',[25,110,360]],
   ['straps','Dragremmar','pullup','precision',[35,140,450]],
@@ -51,7 +51,7 @@ export const families=stations.flatMap(area=>[
       cost,level:[1,2,4][i],color:tiers[i+1].color,
     })),
   })),
-  ...(area.id==='swim'?[{key:'tech',name:'Techdräkter',area,mode:'turn',items:techSuits}]:[]),
+  ...(area.id==='swim'?[{key:'tech',name:'Techdräkter',area,items:techSuits}]:[]),
 ])
 export const catalog=families.flatMap(f=>f.items)
 const byId=new Map(catalog.map(item=>[item.id,item]))
@@ -60,15 +60,30 @@ export const product=id=>byId.get(id)
 export const legacyPrices=[0,75,250,650,1500]
 export const upgradeCost=(price,credit)=>Math.max(0,price-credit)
 
+// Old purchases used the same slot for race wear and a turning bonus.
+// Only replace that legacy selection, never an intentionally empty slot.
+export function trainingTurnBonus(turn,owned=[]){
+  if(product(turn)?.icon!=='tech')return turn
+  return series.get('suit-1').items.findLast(item=>owned.includes(item.id))?.id
+}
+
 // v1 charged full price for every purchase. Only reconcile a verifiable
 // legacy collection. A gift or a missing/unknown item is never a payment.
 export function settleShop(state,revision){
+  if(product(state.extras?.turn)?.icon==='tech'){
+    const extras={...state.extras}
+    const bonus=trainingTurnBonus(extras.turn,state.owned)
+    if(bonus)extras.turn=bonus
+    else delete extras.turn
+    state={...state,extras}
+    if(state.round)state.round={...state.round,beforeGrant:state.round.beforeGrant??revision}
+  }
   if(state.shopVersion || !Array.isArray(state.owned) || !state.owned.length || !Number.isSafeInteger(state.cost))return state
   const paid=new Map()
   let total=0
   for(const id of new Set(state.owned)){
     const item=product(id)
-    if(!item)return state
+    if(!item||item.icon==='tech')return state
     total+=item.mode?item.cost:legacyPrices[item.tier]
     const family=series.get(id)
     paid.set(family,Math.max(paid.get(family)||0,item.cost))
@@ -82,6 +97,7 @@ export function settleShop(state,revision){
 }
 export function effectText(item){
   switch(item.effect){
+    case 'race': return 'Upp till 0,2 % kortare tid · 20 lopp'
     case 'shield': return 'Räddar '+(item.value===1?'1 miss':item.value+' missar')+' per omgång'
     case 'precision': return item.value+' % bredare träffzon'
     case 'control': return item.value+' % lugnare tempo'
@@ -95,7 +111,7 @@ export function kitTier(center,area) {
   // Before the shop was added the highest owned tier was selected automatically.
   return center.kits?.[area.id]??tiers.reduce((best,_,i)=>center.owned.includes(area.id+'-'+i)?i:best,0)
 }
-export const activeItem = (center,area,item) => item.mode
+export const activeItem = (center,area,item) => item.icon==='tech'?false:item.mode
   ? center.extras?.[item.mode]===item.id : kitTier(center,area)===item.tier
 export function availability(center,item){
   item=priced(item,center.shop)
@@ -116,22 +132,26 @@ export function availability(center,item){
 
 // Presentation order is independent of upgrade order and saved ownership.
 export const defaultShop={
+  techPricing:2,
   featured:{},
   order:families.map(f=>f.key),
   items:Object.fromEntries(catalog.filter(p=>p.cost).map(({id,cost,level})=>[id,{cost,level}])),
 }
-// Upgrade existing published versions and archived drafts on read. Keep
-// their order, prices, ownership IDs and revision unchanged.
+// Only reprice old defaults. A coach can still intentionally set the
+// original price after the split, including on an archived draft.
+function currentRule(value,item){
+  const rule=value?.items?.[item.id]
+  return item.icon==='tech'&&value?.techPricing!==2&&rule?.cost===originalSuitPrices[item.id]
+    ?{...rule,cost:item.cost}:rule
+}
 export function shopConfig(value){
   if(!Array.isArray(value?.order))return defaultShop
-  if(value.order.includes('tech')){
-    if(value.items?.['tech-valor-pink'])return value
-    // Keep previously published prices, featured model and display order.
-    return {...value,items:{...value.items,'tech-valor-pink':defaultShop.items['tech-valor-pink']}}
-  }
+  if(value.techPricing===2&&value.order.includes('tech')&&value.items?.['tech-valor-pink'])return value
   const order=[...value.order]
-  order.splice(order.indexOf('suit')+1,0,'tech')
-  return {...value,order,items:{...defaultShop.items,...value.items}}
+  if(!order.includes('tech'))order.splice(order.indexOf('suit')+1,0,'tech')
+  const items={...value.items}
+  for(const item of techSuits)items[item.id]=currentRule(value,item)??defaultShop.items[item.id]
+  return {...value,techPricing:2,order,items}
 }
 export function shopError(value){
   const {order,items,featured}=value||{}
@@ -154,7 +174,7 @@ export function shopError(value){
   return ''
 }
 export function priced(item,shop){
-  const rule=shop?.value?.items?.[item.id]
+  const rule=currentRule(shop?.value,item)
   return rule&&item.cost?{...item,cost:rule.cost,level:rule.level}:item
 }
 export const selection=(area,shop)=>shopConfig(shop?.value).order

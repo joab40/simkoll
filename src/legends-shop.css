@@ -190,76 +190,15 @@
 }
 
 .gear-art.gear-tech {object-fit:contain}
-.gear-collection {grid-template-columns:minmax(274px,34%) minmax(0,1fr)}
-.gear-collection .gear-variants {grid-template-columns:repeat(2,minmax(0,1fr))}
-.tc .gear-collection .gear-variants button {display:grid;grid-template-columns:40% auto;gap:0 3px;padding:8px 5px;line-height:1.24;min-height:80px}
-.tc .gear-collection .gear-variants span {font-size:13px;gap:4px;letter-spacing:-.02em}
-.tc .gear-collection .gear-variants b {margin:0;font-size:12px}
-.tc .gear-collection .gear-variants .gear-art {grid-row:span 2;width:100%;height:62px;filter:drop-shadow(0 4px 3px #010924a6)}
-.tc .gear-collection .gear-spot {min-height:294px}
-.tc .gear-spot .gear-tech {height:240px;max-width:94%;margin:0 0 18px}
-.sc-game .tc .gear-collection .kit-fitting canvas {height:260px;max-width:100%;object-fit:contain}
-.gear-condition {display:grid;grid-column:1/-1;gap:10px;padding:16px 18px;border-block:1px solid #295378;background:#03173396;font-size:14px}
-.gear-condition>div {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
-.gear-condition span {color:var(--pale)}
-.gear-condition .gear-life {gap:3px;flex-wrap:nowrap}
-.gear-life i {height:8px;flex:1;background:#254662;border-radius:2px}
-.gear-life i[data-full=true] {background:var(--gear)}
-.gear-stats span {display:grid;gap:2px;font-size:12px}
-.gear-stats b {font-size:18px;color:white;font-variant-numeric:tabular-nums}
-.gear-condition .gear-replace {flex-wrap:wrap;color:var(--gold)}
-.gear-condition .gear-replace span {max-width:35ch}
-.tc .gear-condition .gear-replace button {font-size:14px;min-height:44px}
-.tc .gear-condition details p {color:var(--pale);line-height:1.5}
-@container career (max-width:820px) {
-  .gear-collection {grid-template-columns:minmax(0,1fr)}
-  .gear-collection .gear-variants {grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
-  .tc .gear-collection .gear-variants button {display:flex;min-width:0;gap:3px;padding:5px 0}
-  .tc .gear-collection .gear-variants span {gap:1px;font-size:clamp(10px,2.85cqw,14px)}
-  .tc .gear-collection .gear-variants .gear-art {display:block;height:45px}
-  .tc .gear-collection .gear-variants small {font-size:11px}
-  .tc .gear-collection .gear-variants b {display:none}
-}
-@container career (max-width:570px) {
+@container career (max-width:660px) {
   .gear-kinds:has(button:nth-child(6)) {grid-template-columns:repeat(3,minmax(0,1fr))}
   .tc .gear-kinds:has(button:nth-child(6)) button {flex-direction:row;gap:1px;min-height:44px;padding:4px;font-size:11px}
   .tc .gear-kinds:has(button:nth-child(6)) .gear-art {width:27%;height:32px}
-  .tc .gear-collection .gear-spot {min-height:207px}
-  .tc .gear-spot .gear-tech {height:155px;margin-bottom:8px}
-  .sc-game .tc .gear-collection .kit-fitting canvas {height:165px}
-  .gear-condition {font-size:13px;padding:12px}
-  .gear-stats span {font-size:11px}
 }
-.gear-rare {
-  display:inline-block; padding:4px 8px; border-radius:20px; color:#490840;
-  font-style:normal; font-size:11px; font-weight:900; line-height:1.1; text-transform:uppercase;
-  letter-spacing:.08em; white-space:nowrap; background:linear-gradient(115deg,#ff95c8,#fff4ce,#ff9ad8)
-}
-.gear-description .gear-rare {margin:0 7px 4px 0}
-@container career (max-width:570px) {
-  .gear-description .gear-rare {display:block; width:max-content; margin-bottom:8px}
-}
-@container career (min-width:571px) {
-  .tc .gear-collection .gear-spot:has(.kit-fitting) {padding-bottom:44px}
-}
-.tc .gear-collection .gear-variants button[data-rarity="rare"] {
-  grid-column:1/-1; display:flex; flex-direction:row; min-height:64px; padding:5px 9px; gap:8px;
-  text-align:left; justify-content:space-between; border-color:#af518f;
-  background:radial-gradient(ellipse at 10% 110%,#b11c7477,transparent 70%),linear-gradient(110deg,#3b113b,#2a1942 65%,#121a39)
-}
-.tc .gear-collection .gear-variants button[data-rarity="rare"][aria-pressed=true] {
-  border-color:var(--hue); box-shadow:inset 0 0 0 1px var(--hue),inset 0 0 24px #ff44942b
-}
-.tc .gear-variants button[data-rarity="rare"] .gear-tech {height:52px; width:19%; max-width:64px}
-.tc .gear-variants button[data-rarity="rare"] span {flex:auto; font-size:13px}
-.tc .gear-variants button[data-rarity="rare"] b {display:block}
-.gear-display[data-rarity="rare"] {
-  border-color:#de6eab; background:radial-gradient(ellipse at 19% 23%,#812568,#281735 43%,#0d1934 80%)
-}
-.gear-display[data-rarity="rare"] .gear-spot {
-  background:radial-gradient(ellipse at 53% 37%,#ffb4de40,transparent 69%),
-    repeating-linear-gradient(130deg,#ffffff06,#ffffff06 1px,transparent 1px,transparent 12px)
-}
-.gear-tabs.gear-swimwear {grid-template-columns:repeat(2,minmax(0,1fr))}
-.tc .gear-swimwear button {min-height:44px;font-size:clamp(12px,2.4cqw,14px)}
 .tc .gear-kinds button span {max-width:100%;overflow-wrap:anywhere}
+.tc .gear-kinds button[data-kind=tech] {background:radial-gradient(ellipse at 70% 0%,#73378388,transparent 90%),#151c44;border-color:#945ab4}
+.tc .gear-kinds button[data-kind=tech][aria-pressed=true] {border-color:#f1a3ff;box-shadow:inset 0 0 0 1px #f1a3ff,inset 0 0 26px #ca6cd655}
+@container career (max-width:480px) {
+  .tc .gear-kinds:has(button:nth-child(6)) button {flex-direction:column;min-height:68px}
+  .tc .gear-kinds:has(button:nth-child(6)) .gear-art {width:75%;height:34px}
+}

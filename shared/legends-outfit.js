@@ -121,6 +121,18 @@ export function removeTechSuit(model){
   if(!model.outfits?.[1])return current
   return {...current,outfits:saveOutfit(plain(wearOutfit(model,1)),1).outfits}
 }
+// Shop changes to race wear belong to the race slot. Leave the swimmer's
+// everyday clothes and other saved styles alone.
+export function shopOutfit(model,item,body){
+  if(item.icon!=='tech')return wearProduct(model,item,body.capPrint)
+  const race=wearOutfit(model,1)
+  if(body.remove&&race.design?.print!==item.id)
+    throw Object.assign(new Error('Dräkten för lopp har ändrats. Öppna Simbutiken igen.'),{status:409})
+  const look={...race,outfits:undefined}
+  const next=body.remove?removeTechSuit(look):wearProduct(look,item)
+  const outfits=saveOutfit({...next,outfits:model.outfits},1).outfits
+  return {...model,outfits}
+}
 export function wearProduct(model,item,capPrint) {
   if(!wearable(item)) return model
   const tier=Number(item.id.split('-')[1])

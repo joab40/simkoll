@@ -1511,6 +1511,38 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
     }finally{rows.set(a,account)}
   })
 
+  await t.test('Buying, selecting and removing a race suit keeps Plus, goggles and the everyday hoodie',async()=>{
+    const account=structuredClone(rows.get(a))
+    try{
+      const row=rows.get(a)
+      row.model=saveOutfit(customize(row.model,{clubTop:'hood'}),1)
+      row.training_state={gameId:currentGameId,shopVersion:2,owned:['suit-2','swim-1'],kits:{swim:1},extras:{turn:'suit-2'}}
+      const {revision,model}=(await call()).data.player
+      const buy={action:'gear',product:'tech-glide',revision:row.training_revision,quotedPrice:12}
+      const bought=await call(buy)
+      assert.equal(bought.code,200)
+      assert.equal(bought.data.outfit,undefined)
+      assert.deepEqual(bought.data.center.extras,{turn:'suit-2'})
+      assert.deepEqual(bought.data.center.kits,{swim:1})
+      const equip={action:'equip',product:buy.product,wearRevision:revision,revision:bought.data.center.revision}
+      assert.equal((await call({...equip,wearRevision:revision+1})).code,409)
+      assert.equal((await call({...equip,product:'tech-primo'})).code,400)
+      const selected=await call(equip)
+      assert.equal(selected.code,200)
+      const saved=(await call()).data.player
+      assert.equal(saved.turnBonus,'suit-2')
+      assert.equal(wearOutfit(saved.model,1).design.print,buy.product)
+      assert.equal(validPlayerModel(saved.model),true)
+      assert.deepEqual({...saved.model,outfits:model.outfits},model)
+      const removed=await call({...equip,remove:true,wearRevision:saved.revision,revision:selected.data.center.revision})
+      assert.equal(removed.code,200)
+      assert.notEqual(wearOutfit(removed.data.outfit.model,1).design.print,buy.product)
+      assert.equal(removed.data.center.coins,bought.data.center.coins)
+      assert.deepEqual(removed.data.center.extras,{turn:'suit-2'})
+      assert.deepEqual(removed.data.center.kits,{swim:1})
+    }finally{rows.set(a,account)}
+  })
+
   await t.test('simultaneous beta logins refund once, then an upgrade and its fitting spend only the difference',async()=>{
     const row=rows.get(a)
     const revision=row.training_revision

@@ -44,7 +44,7 @@ export async function editStudio(actor,{kind,action,revision,value,reviewed}){
     if(error)fail(error)
     // Project the known schema only. Concurrent writes contend for the
     // same (kind,revision) key, so a stale editor cannot replace a draft.
-    const payload=kind==='shop'?{order:value.order,items:value.items,featured:value.featured}:value
+    const payload=kind==='shop'?{order:value.order,items:shopConfig(value).items,featured:value.featured,techPricing:defaultShop.techPricing}:value
     ;[latest]=await rows('select=revision,author,created_at,payload,published',{
       method:'POST',headers:{Prefer:'return=representation'},
       body:JSON.stringify({kind,revision:revision+1,coach_id:actor.sub,author:actor.name||'Tränare',published,payload}),
