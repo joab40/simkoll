@@ -368,6 +368,8 @@ button.legends-spotlight:focus-visible { outline:3px solid var(--teal); outline-
 .sl-room-settings .sl-room-auto label {display:flex;align-items:center;gap:10px;font-weight:800}
 .sl-room-settings .sl-room-auto .sl-run-pair {display:block}
 .sl-run-pair select {max-width:100%;font-size:16px}
+.sl-confirm-run {padding:12px;background:white;border:1px solid #91b9b8;border-radius:12px;overflow-wrap:anywhere}
+.sl-confirm-run > div {display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-top:12px}
 .sl-room-auto input {flex-shrink:0}
 .sl-room-auto b,.legends-beta-settings .sl-room-auto [role=status] {color:#056357;font-weight:800}
 .sl-manual-pair {flex-basis:100%}

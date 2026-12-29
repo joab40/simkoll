@@ -15,6 +15,7 @@ export default function RoomSettings({code,send,onSaved}){
   const [data,setData]=useState(null)
   const [draft,edit]=useState(null)
   const [pairKey,choosePair]=useState('')
+  const [confirming,confirmRun]=useState(false)
   const [error,fail]=useState('')
   const [notice,report]=useState('')
   const [busy,wait]=useState(false)
@@ -22,6 +23,7 @@ export default function RoomSettings({code,send,onSaved}){
   function show(next){
     const {perPlayer,tokens,groups}=next
     const players=new Set(groups.flatMap(g=>g.people.map(p=>p.id)))
+    confirmRun(false)
     setData(next)
     edit({allowed:next.allowed.filter(id=>players.has(id)),perPlayer,tokens,offline:!!next.offline,
       betaAcross:!!next.betaAcross,betaTogether:!!next.betaTogether,betaAutomatic:!!next.betaAutomatic})
@@ -48,9 +50,8 @@ export default function RoomSettings({code,send,onSaved}){
     finally{wait(false)}
   }
   async function run(){
-    if(pairKey&&!pair)return
-    const between=pair?'mellan '+pair.names:'mellan två deltagare som spelet väljer'
-    if(!window.confirm('Starta ett automatiskt samtal '+between+' nu? Försöket räknas in i dagens gränser.'))return
+    if(!confirming||cannotRun)return
+    confirmRun(false)
     fail('')
     report('')
     wait(true)
@@ -71,6 +72,8 @@ export default function RoomSettings({code,send,onSaved}){
   const changed=data&&(!data.enabled||draft.offline!==!!data.offline||draft.perPlayer!==data.perPlayer||
     draft.betaTogether!==!!data.betaTogether||draft.betaAcross!==!!data.betaAcross||draft.betaAutomatic!==!!data.betaAutomatic||
     draft.tokens!==data.tokens||allowed.length!==data.allowed.length||allowed.some(id=>!data.allowed.includes(id)))
+  const cannotRun=busy||changed||!today||(!!pairKey&&!pair)||data.opted<2||today.used+today.reserved+roomReserve>data.tokens
+  useEffect(()=>{if(changed)confirmRun(false)},[changed])
   function select(id){
     edit({...draft,allowed:allowed.includes(id)?allowed.filter(k=>k!==id):[...allowed,id]})
   }
@@ -137,15 +140,24 @@ export default function RoomSettings({code,send,onSaved}){
             <b>{data.opted} av {data.allowed.length} {data.betaAutomatic?'är med i testet för automatiska samtal':'har tackat ja'}</b>
             {data.opted<2&&<p>Välj Hämta aktuella värden när två spelare är med.</p>}
             <label className="sl-run-pair">Par för det här samtalet
-              <select value={pairKey} disabled={busy} onChange={e=>{choosePair(e.target.value);report('');fail('')}}>
+              <select value={pairKey} disabled={busy} onChange={e=>{choosePair(e.target.value);confirmRun(false);report('');fail('')}}>
                 <option value="">Låt spelet välja</option>
                 {pairKey&&!pair&&<option value={pairKey} disabled>Paret är inte längre tillgängligt</option>}
                 {pairs.map(p=><option key={p.key} value={p.key}>{p.label}</option>)}
               </select>
             </label>
-            <button type="button" className="secondary-button" disabled={busy||changed||!!pairKey&&!pair||data.opted<2||today.used+today.reserved+roomReserve>data.tokens}
-              onClick={run}>Starta ett samtal nu</button>
-            <p>Valet gäller bara det här försöket och ändrar inte testgruppen. Försöket räknas in i dagens gränser.</p>
+            {confirming?<div className="sl-confirm-run" role="group" aria-label="Bekräfta avatarsamtal">
+              <strong role="status">{pair?'Starta ett samtal mellan '+pair.names+' nu?':'Låta spelet välja två deltagare och starta samtalet nu?'}</strong>
+              <p>Försöket räknas för båda idag. Rummet reserverar {number(roomReserve)} tokens och räknar sedan av faktisk förbrukning.</p>
+              <div>
+                <button type="button" className="secondary-button" onClick={()=>confirmRun(false)}>Avbryt</button>
+                <button type="button" className="primary-button" disabled={cannotRun} onClick={run}>Bekräfta och starta</button>
+              </div>
+            </div>:<>
+              <button type="button" className="secondary-button" disabled={cannotRun}
+                onClick={()=>{report('');fail('');confirmRun(true)}}>Starta ett samtal nu</button>
+              <p>Valet gäller bara det här försöket och ändrar inte testgruppen. Försöket räknas in i dagens gränser.</p>
+            </>}
             {notice&&<p role="status">{notice}</p>}
           </>}
         </>}
