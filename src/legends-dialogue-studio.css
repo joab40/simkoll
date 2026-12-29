@@ -1,0 +1,31 @@
+.ld-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;padding:0 18px 18px}
+.ld-grid section,.ld-grid label,.ld-review {display:grid;gap:12px;min-width:0;align-content:start}
+.ld-grid>section {background:#0b223c;border:1px solid #224464;border-radius:16px;padding:16px}
+.ld-grid label {gap:5px;font-weight:750}
+.ld-grid label span,.ld-option {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.ld-grid small,.ld-review strong,.ld-generate strong {color:#81ebff;font-size:13px;font-weight:750}
+.bal-studio .ld-grid :is(select,textarea) {width:100%;margin:0;min-width:0;padding:10px;border:1px solid #41759c;border-radius:10px;background:#051a30;color:white;font:inherit;font-weight:500;line-height:1.4;min-height:44px}
+.ld-grid textarea {resize:vertical}
+.ld-picker {display:flex;gap:7px}
+.ld-picker button {flex:1}
+.ld-switch,.ld-review {padding:18px}
+.ld-switch label,.ld-review label {display:flex;align-items:center;gap:10px;font-weight:750}
+.ld-switch input,.ld-review input {width:19px;height:19px;accent-color:#73f5ee;margin:0;flex:none}
+.ld-switch p {padding:3px 0 0 29px}
+.ld-stage {border-radius:14px;padding:14px;background:linear-gradient(145deg,#154969,#071c33)}
+.ld-stage .sl-lines {margin-bottom:0}
+.ld-grid .ld-ask {background:#174461;border-color:#76d5ff;color:#b5f6ff;min-height:44px}
+.ld-grid .ld-ask:disabled {opacity:.65}
+.ld-grid .ld-ask:disabled:has(+[aria-busy=true])::before {content:"";display:inline-block;width:12px;height:12px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;margin-right:7px;animation:ld-rotate 1s linear infinite}
+@keyframes ld-rotate {to {transform:rotate(1turn)}}
+@media (prefers-reduced-motion:reduce) {.ld-grid .ld-ask:disabled:has(+[aria-busy=true])::before {animation:none}}
+.ld-option {padding:12px 0;border-top:1px solid #315272}
+.ld-option>div {flex:1 1 240px;min-width:0;overflow-wrap:anywhere}
+.ld-option p+p {margin-top:5px}
+.ld-grid [role=alert] {color:#ffb5be}
+@container balance (max-width:750px){
+  .bal-studio .bal-tabs button:last-child:nth-child(3n+1) {grid-column:1/-1}
+  .ld-grid {grid-template-columns:minmax(0,1fr);padding:0 10px 12px}
+  .ld-grid>section,.ld-review,.ld-switch {padding:12px}
+  .bal-studio .ld-grid :is(select,textarea) {font-size:16px}
+}

@@ -469,6 +469,31 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
       assert.deepEqual(full.data.card,(await card()).data.card)
     }finally{rows.set(a,account)}
   })
+  await t.test('only published game dialogue reaches the swimmer and it never changes the cost of a card action',async()=>{
+    const account=structuredClone(rows.get(a))
+    const {quick}=(await card()).data.card
+    const value={enabled:true,lines:{snack:[{coach:'Smaklig måltid!',avatar:'Mums!'},{coach:'Klart!',avatar:'Jag sparar en bit.'}]}}
+    published.push({setting_key:'swim_legends_dialogue',setting_value:{revision:2,value}})
+    try{
+      const before=(await card()).data.card
+      assert.deepEqual(before.dialogue,value)
+      assert.deepEqual(before.quick,quick)
+      assert.ok(before.quick.hint.label)
+      const {day,revision,feed}=quick
+      const {data}=await call({action:'card-feed',day,revision,energy:feed,dialogue:{enabled:false,lines:{}}})
+      assert.deepEqual(data.card.dialogue,value)
+      assert.equal(data.card.energy,before.energy+feed)
+      const train=await call({action:'card-train',size:'all',day,revision:revision+1,...data.card.quick.coach.all})
+      assert.deepEqual(train.data.card.dialogue,value)
+      published.at(-1).setting_value.value={enabled:false,lines:{}}
+      assert.equal((await card()).data.card.dialogue.enabled,false)
+      published.at(-1).setting_value.value={enabled:true,lines:{unknown:[]}}
+      assert.equal((await card()).data.card.dialogue,undefined)
+    }finally{
+      published.pop()
+      rows.set(a,account)
+    }
+  })
   await t.test('a daily snack is a private, server-priced grant that survives training and reloads',async()=>{
     const account=structuredClone(rows.get(a))
     try{

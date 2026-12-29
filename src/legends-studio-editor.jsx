@@ -49,8 +49,9 @@ export function useStudioEditor(kind,original){
       {past:[...past,value],value:future[0],future:future.slice(1)})
     setMessage('')
   }
-  async function sync(action){
-    if(action==='studio-publish'&&!window.confirm(kind==='gym'?
+  async function sync(action,reviewed=false){
+    if(action==='studio-publish'&&!window.confirm(kind==='dialogue'?
+      (value.enabled?'Publicera de granskade replikerna för klubben?':'Stäng av samtalen för klubben? Vanliga speltips finns kvar.'):kind==='gym'?
       'Publicera gymregler för hela klubben? Befintliga PB och Gainz sparas. Pågående omgångar behåller sina regler.':kind==='levels'?
       'Publicera nivåer, klasser och fart för hela klubben? Sparad XP och tidigare lopp behålls. Varje nivå ger bonus en gång.':kind==='special'?
       'Publicera träningspriser, bonus, byten och tidsvinster för hela klubben? Nya lopp använder kurvan för alla intjänade Gainz. Tidigare PB behålls.':kind==='records'?
@@ -63,7 +64,7 @@ export function useStudioEditor(kind,original){
     const id=++ref.current
     setBusy(true);setError('');setMessage('')
     try{
-      const data=await sendLegends(code,{kind,action,...(action!=='studio-open'&&{revision:server.revision,value})})
+      const data=await sendLegends(code,{kind,action,...(kind==='dialogue'&&action==='studio-publish'&&{reviewed}),...(action!=='studio-open'&&{revision:server.revision,value})})
       if(id!==ref.current)return
       if(!data.draft||!data.live)throw new Error('Versionshistoriken saknas. Kontrollera SQL 193.')
       setServer(data)
@@ -81,7 +82,7 @@ export function useStudioEditor(kind,original){
   return {value,original,change,live,dirty,different,server,busy,error,message,past,future,step,sync,leave}
 }
 
-export function StudioBar({editor,problem}){
+export function StudioBar({editor,problem,reviewed=true}){
   const {original,change,dirty,different,server,busy,error,message,past,future,step,sync,leave}=editor
   return <div className="ls-versions">
     <div role="status"><strong>{busy?'Hämtar eller sparar…':message||(dirty?'Osparade ändringar':!server?'Förhandsvisning':different?'Sparat utkast':'I spelet')}</strong>
@@ -100,7 +101,7 @@ export function StudioBar({editor,problem}){
     </div>
     <div>
       <button type="button" disabled={busy||!dirty||!server||!!problem} onClick={()=>sync('studio-save')}>Spara utkast</button>
-      {server?.canPublish&&<button type="button" className="ls-go" disabled={busy||!different||!!problem} onClick={()=>sync('studio-publish')}>Publicera</button>}
+      {server?.canPublish&&<button type="button" className="ls-go" disabled={busy||!different||!!problem||!reviewed} onClick={()=>sync('studio-publish',reviewed)}>Publicera</button>}
     </div>
     {server&&!server.canPublish&&<small>Huvudtränare och administratörer kan publicera sparade utkast.</small>}
     {problem&&<small role="alert">{problem}</small>}

@@ -1,6 +1,7 @@
 import { TrialSplits } from './legends-splits.jsx'
 import React,{useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react'
 import { usePublished } from './legends-studio-context.js'
+import { FinishLines } from './legends-dialogue.jsx'
 import { strategies } from '../shared/legends-pacing.js'
 import { eventLabel, kmTime } from '../shared/legends-km-engine.js'
 import { playerCategory, strokeName, wearOutfit } from '../shared/legends-player.js'
@@ -227,6 +228,7 @@ function Score({children,cabinet,special,goal,target,result,previous,person,temp
     <div className="pb-finish" data-record={record&&!history}>
       <div>
       {result.simulated&&!history&&<SimulatedTiming result={result}/>}
+      {!history&&!temporary&&<FinishLines player={person} scene={record?'pb':'finish'}/>}
       {result.tech&&<div className="pb-award">
         <b>{techSuit(result.tech.id)?.name} · {result.tech.compression} % kompression vid start</b>
         <span>{result.tech.left?result.tech.left+' lopp kvar efter målgång':'Dräkten är utsliten. Du kan köpa en ny i Simbutiken.'}</span>

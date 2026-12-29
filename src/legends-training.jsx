@@ -267,7 +267,7 @@ function EnergyDetails({center,rules}){
   </details>
 }
 
-export default function TrainingCenter({fromProgress,homeLabel='Simhallen',initialGym=false,initialVenue,day,player,playingModel=player.model,showProgress,save,demoKey,back,start,guard,onRevoked,initialShop,initialAcademy,initialDrill,initialStroke,onProgress,openStudio,showPractice,fromPractice,demoMemory,progress,advise,free,openHunt,openClub,openCaps,fromCenter}){
+export default function TrainingCenter({initialCoach,fromProgress,homeLabel='Simhallen',initialGym=false,initialVenue,day,player,playingModel=player.model,showProgress,save,demoKey,back,start,guard,onRevoked,initialShop,initialAcademy,initialDrill,initialStroke,onProgress,openStudio,showPractice,fromPractice,demoMemory,progress,advise,free,openHunt,openClub,openCaps,fromCenter}){
   const publishedShop=usePublished('shop')
   const energyRules=usePublished('energy')?.value||defaultEnergyRules
   const levels=useLevelRules()
@@ -451,7 +451,7 @@ export default function TrainingCenter({fromProgress,homeLabel='Simhallen',initi
           'Du har inga veckomål just nu. Du kan alltid öva fritt och köra testlopp.'}</p>
       </div>
       {openHunt&&<HuntLink event={center.hunt} day={day} open={openHunt} disabled={pending}/>}
-      <CoachPlan {...{player,center,send,progress}} busy={pending} advise={tip=>{
+      <CoachPlan initialOpen={initialCoach} {...{player,center,send,progress}} busy={pending} advise={tip=>{
         if(tip.screen!=='center')return advise(tip)
         const {mode}=tip.options
         choose(stationFor(mode),mode)

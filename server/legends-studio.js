@@ -1,3 +1,4 @@
+import { defaultDialogue,dialogueError } from '../shared/legends-dialogue.js'
 import { defaultGym,gymError,gymConfig } from '../shared/legends-gym.js'
 import { defaultLevels,levelsError } from '../shared/legends-levels.js'
 import { defaultSpecial,specialError,specialRules } from '../shared/legends-special.js'
@@ -13,25 +14,33 @@ import { defaultShop, shopConfig, shopError } from '../shared/legends-shop.js'
 const table='swim_legends_studio'
 const conflict='En annan tränare har sparat en ny version. Hämta den senaste versionen.'
 function fail(message,status=400){throw Object.assign(new Error(message),{status})}
-async function rows(query,options){
+async function rows(query,options,kind){
   const res=await supabaseRequest(table+'?'+query,options)
   if(res.status===409)fail(conflict,409)
+  if(!res.ok&&kind==='dialogue')fail('Kunde inte spara repliker. Kontrollera att SQL 214 är körd.',503)
   if(!res.ok)fail('Kunde inte nå versionshistoriken. Kontrollera att SQL 193–196, 199–200 och 204–205 är körda.',503)
   return res.json()
 }
 
-export async function editStudio(actor,{kind,action,revision,value}){
-  if(!['technique','shop','tour','goals','energy','records','special','levels','gym'].includes(kind)||!['studio-open','studio-save','studio-publish'].includes(action))fail('Okänt studioval.')
+const studioDefaults={technique:defaultTechniques,shop:defaultShop,tour:defaultTour,goals:defaultGoalRules,
+  energy:defaultEnergyRules,records:{},special:defaultSpecial,levels:defaultLevels,gym:defaultGym,dialogue:defaultDialogue}
+const validate={shop:shopError,tour:tourError,goals:goalRulesError,energy:energyRulesError,records:recordBookError,
+  special:specialError,levels:levelsError,gym:gymError,dialogue:dialogueError,
+  technique:value=>!validTechniques(value)&&'Kontrollera värdena för varje simsätt.'}
+
+export async function editStudio(actor,{kind,action,revision,value,reviewed}){
+  if(typeof kind!=='string'||!Object.hasOwn(studioDefaults,kind)||!['studio-open','studio-save','studio-publish'].includes(action))fail('Okänt studioval.')
   const canPublish=['superadmin','head_coach'].includes(actor.role)
   const published=action==='studio-publish'
   if(published&&!canPublish)fail('Endast huvudtränare och administratörer kan publicera.',403)
-  const original=kind==='gym'?defaultGym:kind==='levels'?defaultLevels:kind==='special'?defaultSpecial:kind==='records'?{}:kind==='energy'?defaultEnergyRules:kind==='goals'?defaultGoalRules:kind==='tour'?defaultTour:kind==='technique'?defaultTechniques:defaultShop
+  if(kind==='dialogue'&&published&&reviewed!==true)fail('Granska replikerna före publicering.')
+  const original=studioDefaults[kind]
   const filter='kind=eq.'+kind+'&select=revision,author,created_at,payload,published&order=revision.desc'
   let [latest]=await rows(filter+'&limit=1')
   const history=latest?await rows(filter+'&revision=lte.'+latest.revision+'&published=eq.true&limit=12'):[]
   if(action!=='studio-open'){
     if(revision!==(latest?.revision||0))fail(conflict,409)
-    const error=kind==='gym'?gymError(value):kind==='levels'?levelsError(value):kind==='special'?specialError(value):kind==='records'?recordBookError(value):kind==='energy'?energyRulesError(value):kind==='goals'?goalRulesError(value):kind==='tour'?tourError(value):kind==='shop'?shopError(value):!validTechniques(value)&&'Kontrollera värdena för varje simsätt.'
+    const error=validate[kind](value)
     if(error)fail(error)
     // Project the known schema only. Concurrent writes contend for the
     // same (kind,revision) key, so a stale editor cannot replace a draft.
@@ -39,7 +48,7 @@ export async function editStudio(actor,{kind,action,revision,value}){
     ;[latest]=await rows('select=revision,author,created_at,payload,published',{
       method:'POST',headers:{Prefer:'return=representation'},
       body:JSON.stringify({kind,revision:revision+1,coach_id:actor.sub,author:actor.name||'Tränare',published,payload}),
-    })
+    },kind)
     if(published)history.unshift(latest)
   }
   const read=value=>kind==='shop'?shopConfig(value):kind==='gym'?gymConfig(value):kind==='special'?specialRules(value):kind==='technique'?techniqueDefaults(value):value||original

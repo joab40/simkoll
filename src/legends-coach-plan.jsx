@@ -11,6 +11,7 @@ import { exercises } from '../shared/legends-training.js'
 import { gameXp } from './legends-graphics/development.js'
 import { GoalPicker,targets } from './legends-goal-picker.jsx'
 import { EnergyClock } from './legends-speech.jsx'
+import { GameTalk,FinishLines } from './legends-dialogue.jsx'
 import { usePublished } from './legends-studio-context.js'
 import { cue } from './legends-cues.js'
 import './legends-coach-plan.css'
@@ -84,13 +85,15 @@ function Session({plan,stroke,done,center,busy,run,reset}){
   </div>
 }
 
-export default function CoachPlan({center,send,busy,stroke:chosen,player,progress,advise}){
+export default function CoachPlan({center,send,busy,stroke:chosen,player,progress,advise,initialOpen}){
   const [manual,choose]=useState(null)
   const [custom,pick]=useState(null)
   const [limit,set]=useState(null)
   const [done,finish]=useState(null)
   const [editing,edit]=useState(false)
-  const [open,expand]=useState(false)
+  const [open,expand]=useState(!!initialOpen)
+  const [talk,setTalk]=useState(false)
+  const dialogue=usePublished('dialogue')?.value
   const records=usePublished('records')?.value
   if(!center.gym?.progression.simulation)return null
   const budget=Math.min(limit??25,center.energy)
@@ -111,7 +114,7 @@ export default function CoachPlan({center,send,busy,stroke:chosen,player,progres
       finish({plan:result.plan,bonus,stroke})
     }
   }
-  return <details className="sim-coach" onToggle={e=>expand(e.currentTarget.open)}>
+  return <details className="sim-coach" open={open} onToggle={e=>expand(e.currentTarget.open)}>
     <summary>
       <img className="sim-portrait" src={coachPortrait} alt="" width="68" height="68" decoding="async"/>
       <span><small>Swim Legends</small><strong>{done?'Passet är klart':'Min tränare'}</strong></span>
@@ -123,6 +126,13 @@ export default function CoachPlan({center,send,busy,stroke:chosen,player,progres
     </div>:open&&<div className="sim-layout">
       {advice&&<div className="sim-options">
         <CoachTip {...{advice,busy,advise,rest}} auto={!manual} edit={()=>edit(true)}/>
+        {dialogue?.enabled!==false&&!manual&&<>
+          <button type="button" className="sl-open-talk" aria-expanded={talk} onClick={()=>setTalk(!talk)}>
+            {talk?'Stäng samtalet':'Snacka med tränaren och avataren'}</button>
+          {talk&&<GameTalk key={[stroke,goal?.kind,advice.lead].join('/')} player={player} energy={center.energy}
+            dialogue={dialogue} hint={{...(advice.first||advice.practice),stroke,kind:goal?.kind,distance:goal?.distance,pool:goal?.pool}}
+            disabled={busy} choose={advise}/>}
+        </>}
         {!rest&&<>
           <label>Energi till passet <output>{budget} av {center.energy}</output>
             <input aria-label="Energi till passet" type="range" min="0" max={center.energy} step="1" value={budget} disabled={busy} onChange={e=>set(e.target.valueAsNumber)}/>
@@ -141,6 +151,7 @@ export default function CoachPlan({center,send,busy,stroke:chosen,player,progres
           </>}
         </>}
       </div>}
+      {done&&<FinishLines player={player} scene={done.bonus?'level':'trained'}/>}
       {rest?<RestDay {...{advice,center,busy,advise}}/>:plan?.energy?<Session {...{plan,stroke,done,center,busy,run,reset}}/>:
         <div className="sim-schedule" role="status"><h3>Välj ett pass</h3><p>Öka energin eller byt fokus för att få plats med en hel övning. Oanvänd energi sparas.</p></div>}
     </div>}

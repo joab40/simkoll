@@ -248,6 +248,7 @@ export async function avatarCard(profileId,group,studio,{addedSessionId,body,gam
   const response={...(result&&{result}),...(addedSessionId&&{receipt:manualReceipt(inputs.data,player,addedSessionId)}),
     card:{nickname:row.nickname,model:row.model,gameId:row.training_state.gameId??null,
     ...(offer&&{quick:offer.quick}),
+    ...(studio?.dialogue&&{dialogue:studio.dialogue.value}),
     ...(advice&&{advice}),
     firstStart:row.first_start,firstRelay:row.first_relay,dailyRate:weeks?rules.daily:null,weekEnergy,
     costs:{start:start.energy,trial:trial.energy,relay:relay.energy},

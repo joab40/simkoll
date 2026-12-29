@@ -1,4 +1,5 @@
 import { editStudio, replaySettings } from './legends-studio.js'
+import { suggestDialogue } from './legends-dialogue.js'
 import { manageFeedback, submitFeedback } from './legends-feedback.js'
 import { claimInvite, personalInvites, readInvite, swimmerInvite } from './legends-invite.js'
 import { queueCategoryPush } from './web-push.js'
@@ -100,6 +101,7 @@ async function coach(request, setting, betaGroupId, betaProfileIds, studio) {
   if (request.method==='POST' && typeof request.body?.action==='string' && request.body.action.startsWith('km-')) {
     return replaySettings(await championships({setting,betaGroupId,invited:betaProfileIds,body:request.body,studio}),studio)
   }
+  if (request.method==='POST' && request.body?.action==='studio-suggest-dialogue') return suggestDialogue(request,actor)
   if (request.method==='POST' && request.body?.action?.startsWith?.('studio-')) return editStudio(actor,request.body)
   if (request.query.club !== undefined) {
     const group=request.query.club
@@ -274,7 +276,7 @@ async function swimmer(request, setting, betaGroupId, betaProfileIds, studio) {
 export async function swimLegends(request, role) {
   check(['GET','POST'].includes(request.method), 'Metoden stöds inte.', 405)
   check(role === 'coach' || role === 'swimmer', 'Logga in för att fortsätta.', 403)
-  if (['feedback-list','feedback-status'].includes(request.body?.action)) check(role === 'coach', 'Endast för tränare.', 403)
+  if (['feedback-list','feedback-status'].includes(request.body?.action)||request.body?.action?.startsWith?.('studio-')) check(role === 'coach', 'Endast för tränare.', 403)
   if (request.body?.action === 'beta-feedback') check(role === 'swimmer' && request.query.player !== undefined, 'Öppna spelet med din simmarprofil.', 403)
   if (request.query.club !== undefined) check(role==='coach' && request.query.tester===undefined,'Endast tränare kan bygga lag.',403)
   if (request.query.tester !== undefined || request.query.member !== undefined || ['reset-player','add-coins','add-energy','adjust-player'].includes(request.body?.action)) {
@@ -283,6 +285,8 @@ export async function swimLegends(request, role) {
   if (request.query.player !== undefined) check(role === 'swimmer', 'Logga in med din simmarprofil.', 403)
   const { modules: { legends }, betaGroupId, betaProfileIds, studio } = await loadClubSettings({
     includeLegendsBeta:true,
+    includeLegendsDialogue:request.method==='GET'&&(role==='coach'||request.query.player!==undefined)||
+      ['card-train','card-feed','publish','hide'].includes(request.body?.action),
     // Club News and race entry both use the published lines, never draft edits.
     includeLegendsRecords:request.body?.action==='club-news'||(role==='coach'
       ? request.query.club===undefined&&request.query.tester===undefined&&(request.method==='GET'||['publish','hide'].includes(request.body?.action))

@@ -1,4 +1,8 @@
-import React,{useEffect,useRef,useState} from 'react'
+import React,{useCallback,useEffect,useRef,useState} from 'react'
+import { createPortal } from 'react-dom'
+import ChatReadDialog from './chat-read-dialog.jsx'
+import { dialoguePair } from '../shared/legends-dialogue.js'
+import { GameTalk } from './legends-dialogue.jsx'
 import { options,playerCategory,strokeName } from '../shared/legends-player.js'
 import { classLabel } from '../shared/legends-special.js'
 import { levelAt,careerStage,stageNames } from '../shared/legends-levels.js'
@@ -14,13 +18,6 @@ import './legends-avatar-card.css'
 
 const number=value=>value==null?'–':value.toLocaleString('sv-SE')
 const base=careerProgress()
-
-const replies={
-  tickle:'Hahaha! Det kittlas!',
-  flex:'Kolla musklerna!',
-  snack:'Mums! Nu fick jag ny energi!',
-  grumpy:'Hmpf… där är du ju!',
-}
 
 // Keep the tap targets on the swimmer even when height, growth or zoom changes.
 function fitButtons(canvas,{a,d,f}){
@@ -68,7 +65,7 @@ function Swimmer({card,profileId,active,gesture,react,result}){
     }
   },[active,visible,artist,seen,react])
   useEffect(()=>{
-    if(active&&result)react({id:result.action==='card-feed'?'snack':'flex'})
+    if(active&&result)react(result.action==='card-feed'?{id:'snack'}:{id:'flex',scene:result.level?'level':'trained'})
   },[active,result,react])
   useEffect(()=>{
     if(!gesture)return
@@ -96,7 +93,19 @@ function Swimmer({card,profileId,active,gesture,react,result}){
 export default function AvatarCard({card,profileId,active,children,choose,disabled,duelCount,act,activity}){
   const {nickname,model,level,xp,rank,energy,quick}=card
   const [detail,showDetail]=useState(null)
-  const [gesture,react]=useState(null)
+  const [gesture,animate]=useState(null)
+  const counts=useRef({})
+  const react=useCallback(next=>{
+    if(!next){animate(null);return}
+    const scene=next.scene||next.id
+    // A daily snack or a return after a break may only happen once per visit.
+    const index=counts.current[scene]??(['flex','tickle'].includes(scene)?0:Math.floor(Math.random()*2))
+    counts.current[scene]=index+1
+    animate({...next,scene,index})
+  },[])
+  const talking=card.dialogue?.enabled!==false
+  const reply=gesture&&dialoguePair(card.dialogue,gesture.scene,gesture.index)
+  const visit=tip=>{showDetail(null);choose(tip)}
   useEffect(()=>{if(!active)showDetail(null)},[active])
   const rest=energy===0
   const {percent,remaining}=levelAt(xp,card.levels)
@@ -109,7 +118,7 @@ export default function AvatarCard({card,profileId,active,children,choose,disabl
   }
   return <article className="sl-avatar-card" aria-label="Min simmare" data-resting={rest}>
     <div className="sl-profile-deck">
-      <Speech active={active} reaction={replies[gesture?.id]} key={[energy,duelCount].join('/')} tips={tips}
+      <Speech active={active} reaction={reply?.avatar} key={[energy,duelCount].join('/')} tips={tips}
           choose={follow} disabled={disabled}/>
       <Swimmer card={card} profileId={profileId} active={active} gesture={gesture} react={react} result={activity?.result}/>
       {quick&&<button type="button" className="sl-feed" onClick={()=>act('feed')} disabled={disabled||!active||!quick.feed}
@@ -142,10 +151,23 @@ export default function AvatarCard({card,profileId,active,children,choose,disabl
     <div className="sl-profile-bank">
       <Wallet card={card} show={showDetail}/>
       {(!rest||!card.dailyRate)&&<EnergyClock active={active} daily={card.dailyRate}/>}
-      {active&&detail&&<WalletDetails card={card} detail={detail} close={()=>showDetail(null)} choose={choose} disabled={disabled}/>}
+      {active&&detail&&detail!=='talk'&&<WalletDetails card={card} detail={detail} close={()=>showDetail(null)} choose={choose} disabled={disabled}/>}
     </div>
     <div className="sl-profile-footer">
       {children}
+      {talking&&<button type="button" className="sl-open-talk" aria-haspopup="dialog" disabled={disabled||!active}
+        onClick={()=>showDetail('talk')} aria-label="Snacka med tränaren och avataren">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
+          <path d="M5 3h14q3 0 3 3v9q0 3-3 3h-9l-6 4v-4q-2 0-2-3V6q0-3 3-3Z M6 8h12M6 13h8"/>
+        </svg>Snacka
+      </button>}
+      {talking&&active&&detail==='talk'&&createPortal(<ChatReadDialog className="sl-wallet-dialog sl-talk-dialog"
+        title="Min tränare & jag" eyebrow="Swim Legends" closeLabel="Stäng samtalet" onClose={()=>showDetail(null)}>
+        <GameTalk player={card} dialogue={card.dialogue} hint={quick?.hint} energy={energy}
+          initial={gesture} disabled={disabled} choose={visit}
+          snack={quick?.feed?{energy:quick.feed,give:()=>{showDetail(null);act('feed')}}:null}
+          openCoach={quick?.coach?()=>visit({screen:'center',options:{coach:true,advice:true}}):null}/>
+      </ChatReadDialog>,document.body)}
     </div>
   </article>
 }

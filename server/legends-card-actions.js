@@ -23,9 +23,16 @@ export function cardOffer({wallet,development},progress,model,studio,levels,day)
   const training={}
   for(const size of ['half','all']){
     const budget=size==='all'?center.energy:Math.floor(center.energy/2)
-    if(!budget)continue
-    const {focus,stroke,lead}=coachAdvice({center,model,budget,progress:{now:progress,levels,data:development},
+    if(!budget&&size==='half')continue
+    const {focus,stroke,lead,first,goal,practice}=coachAdvice({center,model,budget,progress:{now:progress,levels,data:development},
       records:studio?.records?.value})
+    // Expose only the game hint. A conversation is local and never uses this
+    // data as a model prompt. Prefer the drill from the short press.
+    if(!quick.hint&&(first||size==='all')){
+      const {part,mode,label,saved}=first||practice
+      quick.hint={stroke,part,mode,label,saved,kind:goal?.kind,distance:goal?.distance,pool:goal?.pool}
+    }
+    if(!budget)continue
     const input={budget,focus,stroke,lead}
     const plan=coachPlan(center,input)
     if(!plan?.energy)continue

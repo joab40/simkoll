@@ -335,6 +335,18 @@ test('SQL 193 is repeatable and publishes only the game values atomically',{skip
   await assert.rejects(db.exec("update swim_legends_players set training_state=jsonb_build_object('history',repeat('x',50000))"))
   await assert.rejects(db.exec("update swim_legends_players set training_state='[]'"))
   assert.deepEqual((await db.query(current)).rows,[{rev:'3'}])
+  const sql214=await readFile(new URL('../supabase/migrations/214_swim_legends_dialogue.sql',import.meta.url),'utf8')
+  await db.exec(sql214)
+  await db.exec(sql214)
+  const dialogue="select setting_value from app_settings where setting_key='swim_legends_dialogue'"
+  await db.exec("set role service_role; insert into swim_legends_studio values ('dialogue',1,false,'1','A','{}'); reset role")
+  assert.deepEqual((await db.query(dialogue)).rows,[])
+  const value={enabled:false,lines:{}}
+  await db.exec('set role service_role')
+  await db.query("insert into swim_legends_studio values ('dialogue',2,true,'1','A',$1)",[JSON.stringify(value)])
+  await assert.rejects(insert('dialogue'))
+  await db.exec('reset role')
+  assert.deepEqual((await db.query(dialogue)).rows,[{setting_value:{revision:2,value}}])
   await db.exec('reset role; set role authenticated')
   await assert.rejects(db.exec('select * from swim_legends_studio'))
 })

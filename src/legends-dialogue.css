@@ -1,0 +1,32 @@
+.sl-lines {display:grid;gap:12px;min-width:0;margin-block:14px;container:voices / inline-size}
+.sl-lines > div {display:flex;align-items:center;gap:10px;max-width:96%;min-width:0}
+.sl-lines > div + div {flex-direction:row-reverse;justify-self:end}
+.sl-lines img,.sl-lines .sl-face {display:block;width:56px;height:56px;flex:none;object-fit:cover;object-position:top;border-radius:50%;border:2px solid #6be7ff;background:#0e6996;overflow:hidden}
+.sl-lines .sl-face {background:#975575;border-color:#ffe391}
+.sl-lines .sl-face canvas {display:block;width:100%;height:100%}
+.sl-lines > div > div:last-child {color:#052540;font-family:inherit;font-size:15px;line-height:1.38;font-weight:600;background:#effaff;border-radius:16px 16px 16px 3px;padding:10px 15px;min-width:0;overflow-wrap:anywhere;white-space:normal;text-align:left}
+.sl-lines > div+div > div:last-child {border-radius:16px 16px 3px 16px;background:#ffe699}
+.sl-lines > div > div:last-child b {display:block;color:#12637b;font-size:12px;letter-spacing:0;font-weight:850;margin-bottom:2px}
+.sl-lines > div+div > div:last-child b {color:#82430d}
+.sl-lines > div > div:last-child span {display:block;border-top:1px solid #badbe9;margin-top:8px;padding-top:7px;color:#0b4d65;font-size:14px}
+@container voices (max-width:400px) {
+  .sl-lines > div {max-width:100%;gap:7px}
+  .sl-lines .sl-face,.sl-lines img {width:42px;height:42px}
+  .sl-lines > div > div:last-child {padding:8px 11px;font-size:14px}
+}
+.sl-talk .sl-topic {color:#ffdc72;font-size:14px;font-weight:800;line-height:1.4}
+.sl-talk > small {display:block;margin-top:8px;color:#c3e1ee;text-align:center;font-size:13px}
+.sl-answers {display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
+.sl-answers button,.sc-game .sl-answers button:not(.sl-race-button),.sl-avatar-card .sl-open-talk {display:flex;align-items:center;justify-content:center;gap:6px;flex:auto;background:#103e60;border:1px solid #56b5d4;border-radius:13px;color:#e3fcff;min-height:44px;padding:8px 12px;font:inherit;font-size:14px;line-height:1.2;font-weight:750;cursor:pointer}
+.sl-answers:last-child button:last-child,.sc-game .sl-answers:last-child button:last-child:not(.sl-race-button) {color:#071f3c;background:linear-gradient(#ffe481,#ffbf2f);border-color:#ffdf6a}
+.sl-answers button:enabled:hover,.sl-avatar-card .sl-open-talk:enabled:hover {filter:brightness(1.16)}
+.sl-avatar-card .sl-profile-footer:has(.sl-open-talk) {display:grid;grid-template-columns:1fr auto;align-items:end;gap:8px}
+.sl-avatar-card .sl-open-talk {min-height:47px;font-size:15px}
+.sl-avatar-card .sl-open-talk svg {width:20px;flex:none}
+@container legends-account (max-width:375px) {
+  .sl-avatar-card .sl-open-talk {padding-inline:9px;font-size:13px}
+  .sl-avatar-card .sl-open-talk svg {display:none}
+}
+.info-read-dialog.sl-talk-dialog {max-width:min(550px,96vw)}
+.sim-options .sl-talk {padding:14px;border:1px solid #387a97;border-radius:16px;background:#071e36}
+.sim-options button.sl-open-talk {color:#a1f7ff;border-color:#42819e;background:#063253}

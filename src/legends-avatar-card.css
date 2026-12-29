@@ -84,6 +84,7 @@
 
 .sl-profile-deck .sl-reply {
   position:absolute; inset:0; display:grid; place-items:center; padding:6px 12px; font-weight:800; text-align:center;
+  overflow-wrap:anywhere; line-height:1.2;
 }
 .sl-profile-deck .sl-reply ~ button { visibility:hidden }
 .sl-poke {

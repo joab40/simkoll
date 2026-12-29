@@ -50,9 +50,11 @@ export async function isAiEnabled() {
   }
 }
 
-export async function aiAvailability({ includeWebappSettings = false } = {}) {
+export async function aiAvailability({ includeWebappSettings = false, failClosed = false } = {}) {
+  const unavailable={allowed:false,reason:'unavailable'}
   try {
     const result = await supabaseRequest('app_settings?setting_key=eq.webapp&select=setting_value&limit=1')
+    if(failClosed&&!result.ok)return unavailable
     const settings = result.ok ? (await result.json())[0]?.setting_value || {} : {}
     const context = includeWebappSettings ? { webappSettings: result.ok ? settings : null } : {}
     if (settings.aiEnabled === false) return { allowed: false, reason: 'disabled' }
@@ -61,10 +63,12 @@ export async function aiAvailability({ includeWebappSettings = false } = {}) {
     const start = new Date()
     start.setUTCDate(1); start.setUTCHours(0, 0, 0, 0)
     const usage = await supabaseRequest(`ai_usage_logs?created_at=gte.${encodeURIComponent(start.toISOString())}&select=total_tokens&limit=10000`)
+    if(failClosed&&!usage.ok)return unavailable
     const rows = usage.ok ? await usage.json() : []
     const used = rows.reduce((sum, row) => sum + Number(row.total_tokens || 0), 0)
     return used >= limit ? { allowed: false, reason: 'limit', limit, used } : { allowed: true, limit, used, ...context }
   } catch {
+    if(failClosed)return unavailable
     // A missing settings table must not accidentally take down AI features.
     return { allowed: true, limit: 0, used: 0 }
   }
