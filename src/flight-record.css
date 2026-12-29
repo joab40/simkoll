@@ -405,6 +405,14 @@ html:has(.flight-coach-content:modal) { overflow: hidden; }
 .flight-plot-weeks ul { display: grid; gap: 4px; padding: 0; margin: 7px 0 0; list-style: none; }
 .flight-plot-weeks .flight-week-mark { display: inline-block; width: 10px; height: 6px; margin-inline-end: 5px; border-radius: 3px; }
 .flight-legend i.flight-legend-lift { border-radius: 1px; transform: rotate(45deg); }
+.flight-level path { fill:none; stroke:#c8f666; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+.flight-level circle { fill:#c8f666; stroke:#0b3547; stroke-width:1.5; }
+.flight-plot:not(.flight-plot-static) .flight-level { cursor:pointer; }
+.flight-level path:last-child,.flight-plot-sky .flight-level path { stroke:#103748; }
+.flight-level-info { padding:9px 13px; margin:0 12px 12px; color:#103748; background:#edf9da; border-radius:12px; font-size:14px; }
+.flight-level-info summary { cursor:pointer; font-weight:750; }
+.flight-level-info summary b { display:inline-grid; place-items:center; width:22px; height:22px; background:#c8f666; border-radius:50%; margin-right:4px; }
+.flight-level-info p { line-height:1.5; margin:8px 0 0; max-width:76ch; }
 .flight-detail-row { display: flex; justify-content: space-between; align-items: end; flex-wrap: wrap; gap: 0 10px; }
 .flight-detail-row p, .flight-method { color: var(--flight-muted); }
 .taper-journey {

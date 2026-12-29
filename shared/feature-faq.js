@@ -95,6 +95,7 @@ export const FEATURE_FAQ = [
   ] },
   { id: 'swimmer-quiz', section: 'messages', question: 'Hur fungerar quiz och livequiz?', answer: [
     'Öppna quizkortet på startsidan eller följ notisen om du fått en. För ett vanligt quiz väljer du svar och skickar in dem. Du behöver vara vald som deltagare.',
+    'När aktiviteten är avslutad kan kortet ligga kvar i upp till 30 dagar om du har svarat. Tränaren kan dölja kortet tidigare. Ditt svar finns kvar även när kortet försvinner.',
     'På kortet kan du också rösta, svara på en skala från 1 till 5, skriva ett ord till ett ordmoln eller svara med egen text. Tränaren kan visa svar på storbild utan namn. I lagtävling kan du tillhöra din träningsgrupp eller ett lag som tränaren skapat. I egen takt räknas andelen rätt. Live räknas snittpoängen för dem som har svarat i laget, inklusive eventuell tidsbonus.',
     'I kunskapsquiz får du 500 poäng per rätt svar. Vid anonyma resultat ser tränaren vilka som svarat men ingen topplista med namn. Annars kan ditt namn och dina poäng visas på prispallen. Lika poäng ger delad placering.',
     'I livequiz ansluter du till lobbyn och väntar på att tränaren startar. Svara på mobilen innan tiden går ut. Rätt svar och snabbhet kan ge poäng. Tränaren styr när resultat och nästa fråga visas.',

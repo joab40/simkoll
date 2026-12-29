@@ -15,7 +15,7 @@ import { legendsTrials } from './legends-trials.js'
 import { challenges } from './legends-challenges.js'
 import { legendsWorld } from './legends-world.js'
 import { supabaseRequest } from './supabase.js'
-import { avatarCategory, canWearHuntCaps, nicknameForPlayer, playerCategory, validPlayerModel } from '../shared/legends-player.js'
+import { avatarCategory, canWearHuntCaps, canWearTechSuits, nicknameForPlayer, playerCategory, validPlayerModel } from '../shared/legends-player.js'
 import { product } from '../shared/legends-shop.js'
 import { wearable } from '../shared/legends-outfit.js'
 
@@ -167,7 +167,7 @@ export async function legendsPlayer(request, profileId, trainingGroup,studio,inv
   // A stale tab must not save its draft to a different signed-in swimmer.
   if (request.query.player !== profileId) fail('Öppna spelet igen med rätt simmarprofil.', 403)
   const owner = 'profile_id=eq.' + encodeURIComponent(profileId)
-  if (request.method === 'GET' && request.query.card==='1') return avatarCard(profileId,trainingGroup,studio?.energy?.value,levelRules(studio?.levels?.value),studio?.special?.value,studio?.records?.value)
+  if (request.method === 'GET' && request.query.card==='1') return avatarCard(profileId,trainingGroup,studio?.energy?.value,levelRules(studio?.levels?.value),studio?.special?.value,studio?.records?.value,request.query.addedSessionId)
   if (request.method === 'GET') return rows(owner + '&select=' + fields)
   const { action, model, nickname, revision, event, gameId } = request.body || {}
   if (action === 'checkin-receipt') return { receipt: await checkinReceipt(profileId, trainingGroup, request.body.checkin) }
@@ -195,6 +195,8 @@ export async function legendsPlayer(request, profileId, trainingGroup,studio,inv
   const changes = { nickname: name, model, revision: revision + 1, updated_at }
   const locked='Du har inte låst upp den här målbelöningen ännu.'
   const capLocked='Den här mössan låser ni upp i Veckans teknikjakt.'
+  const suitLocked='Köp techdräkten i Simbutiken först.'
+  if(!revision&&!canWearTechSuits(model))fail(suitLocked)
   if(!revision&&!canWearHuntCaps(model))fail(capLocked)
   if (!revision && !canWearGoals(model)) fail(locked)
   const category=avatarCategory(model.avatar)
@@ -212,6 +214,7 @@ export async function legendsPlayer(request, profileId, trainingGroup,studio,inv
   if (model.avatar !== player.model.avatar) fail('Grundfiguren är låst sedan du skapade din simmare.', 409)
   if (!canWearGoals(model,player.goalCount)) fail(locked)
   if(!canWearHuntCaps(model,player.huntCaps))fail(capLocked)
+  if(!canWearTechSuits(model,player.collection))fail(suitLocked)
   const stroke = player.model.favoriteStroke
   if (stroke && model.favoriteStroke && model.favoriteStroke !== stroke) {
     fail('Byt specialsimsätt under Specialträning.', 403)

@@ -4,6 +4,7 @@ import { usePublished } from './legends-studio-context.js'
 import { strategies } from '../shared/legends-pacing.js'
 import { eventLabel, kmTime } from '../shared/legends-km-engine.js'
 import { playerCategory, strokeName, wearOutfit } from '../shared/legends-player.js'
+import { techSuit, raceSuitStatus, recordSuitRace } from '../shared/legends-tech-suits.js'
 import { defaultTour, planTour, setTourGoal, tourDay, tourView } from '../shared/legends-tour-season.js'
 import { StageTrack } from './legends-stages.jsx'
 import { RaceRewards } from './legends-race-rewards.jsx'
@@ -53,7 +54,7 @@ function localTrials(key,store,player,progress,techniques,onProgress,today,confi
   return body=>{
     const state=store.current
     const book={tests:state.tests,km:state.tourBook||{},ledger:state.ledger||{}}
-    if(body.action==='trial-open')return {book,tour:tourView(state,today,config)}
+    if(body.action==='trial-open')return {book:{...book,tech:raceSuitStatus(wearOutfit(player.model,1),wallet().value)},tour:tourView(state,today,config)}
     if(body.action==='trial-plan'||body.action==='trial-goal'){
       const next=body.action==='trial-plan'?planTour(state,body,today,config):setTourGoal(state,body)
       store.current=next
@@ -62,7 +63,7 @@ function localTrials(key,store,player,progress,techniques,onProgress,today,confi
       return {tour:tourView(next,today,config),temporary}
     }
     if(body.action==='trial-start'){
-      const active=beginTrial(body,player.model,progress,{...book,lookupRecord,changes,duel:!!body.opponentId,socialStarts:wallet().value.socialStarts,plans:state.plans,tourLog:body.meetId?tourView(state,today,config).log:undefined,tour:{today,config}},crypto.randomUUID(),Date.now())
+      const active=beginTrial(body,player.model,progress,{...book,wallet:wallet().value,lookupRecord,changes,duel:!!body.opponentId,socialStarts:wallet().value.socialStarts,plans:state.plans,tourLog:body.meetId?tourView(state,today,config).log:undefined,tour:{today,config}},crypto.randomUUID(),Date.now())
       if(active.tour)confirmRace(active,lookupRecord,changes)
       if(active.tour||active.duel)active.rates=raceRates(player.model.favoriteStroke,rules)
       if(body.price&&!active.duel&&!active.tour&&strokes.includes(active.event.stroke))active.price=trainingPrice(rules,'trial',body.price,wallet().view.energy,player.model.favoriteStroke,active.event.stroke)
@@ -79,15 +80,16 @@ function localTrials(key,store,player,progress,techniques,onProgress,today,confi
     store.current=next
     let temporary=!key
     const award=next.last.result.award||next.last.result.duel
-    if(award||state.active.price){
+    if(award||state.active.price||state.active.tech){
       const {view,value,revision}=wallet()
       const {price,event}=state.active
       let trained
       if(award)trained=settleRace(value,view,award,state.active.pool,state.active.rates,next.last.result)
-      else if(view.energy>=price.energy&&next.last.result.moves.some(n=>n!==null)){
+      else if(price&&view.energy>=price.energy&&next.last.result.moves.some(n=>n!==null)){
         trained=trainStroke(value,view,price,event.stroke,'trial')
         next.last.result.training=strokeReceipt(value,event.stroke,price)
-      }else next.last.result.training={skipped:true}
+      }else if(price)next.last.result.training={skipped:true}
+      if(state.active.tech)trained=recordSuitRace(trained??value,state.active,next.last.result)
       if(trained&&trained!==value){
         trained=demoLevels(trained,levels,revision)
         if(!storeDemoTraining(walletKey,memory,{state:trained,revision:revision+1}))temporary=true
@@ -225,6 +227,10 @@ function Score({children,cabinet,special,goal,target,result,previous,person,temp
     <div className="pb-finish" data-record={record&&!history}>
       <div>
       {result.simulated&&!history&&<SimulatedTiming result={result}/>}
+      {result.tech&&<div className="pb-award">
+        <b>{techSuit(result.tech.id)?.name} · {result.tech.compression} % kompression vid start</b>
+        <span>{result.tech.left?result.tech.left+' lopp kvar efter målgång':'Dräkten är utsliten. Du kan köpa en ny i Simbutiken.'}</span>
+      </div>}
       {history&&<><span className="pb-eyebrow">{eventLabel(event)} · {pool} m bassäng</span>
       <h2>{history?source(result):!previous?'Ditt första PB!':delta<0?'Nytt personbästa!':delta===0?'Tangerat PB!':'I mål!'}</h2>
       <strong>{seconds(result)}</strong>
@@ -330,7 +336,8 @@ export default function Trials({homeLabel='Simhallen',box,duelTarget,club,specia
     if(lock.current)return
     lock.current=true;wait(true);fail(null)
     try{
-      const next=await (save||local)({...body,...(initial==='tour'&&body.action==='trial-open'&&{tour:true}),revision:revision.current})
+      const next=await (save||local)({...body,...(initial==='tour'&&body.action==='trial-open'&&{tour:true}),
+        ...(body.action==='trial-open'&&techSuit(model.design?.print)&&{suit:true}),revision:revision.current})
       // A broken or empty HTTP 200 must leave the original attempt available
       // for retry, especially if the server already committed the finish.
       if(save&&(!Number.isSafeInteger(next?.revision)||
@@ -360,7 +367,7 @@ export default function Trials({homeLabel='Simhallen',box,duelTarget,club,specia
           if(next.center)onProgress?.({...next,center:{...next.center,raceWeek:next.raceWeek}})
           else if(save)progress.refresh()
         }
-        setBook({...book,tests:next.tests,ledger:next.ledger||book.ledger,
+        setBook({...book,tech:next.result.tech,tests:next.tests,ledger:next.ledger||book.ledger,
           km:next.result.meetId?withSwim(book.km,round.active.key,next.result):book.km})
         pick(null)
         change(prev=>({...prev,result:next.result,temporary:next.temporary}))
@@ -448,6 +455,10 @@ export default function Trials({homeLabel='Simhallen',box,duelTarget,club,specia
       }} records={()=>{setInvitation(null);change(null);inspect(null);go('records')}}>
       {round?.opponent&&invite(round.opponent,!!round.active.challengeId)}
     </Score>}
+    {!round&&!history&&book?.tech&&['trial','tour','book'].includes(tab)&&<div className="pb-award">
+      <b>{techSuit(book.tech.id)?.name} · {book.tech.left?book.tech.left+' lopp kvar':'Utsliten'}</b>
+      <span>{book.tech.left?'Ett sparat lopp sliter på dräkten, även vid simulering.':'Du kan fortsätta utan kompressionsbonus eller ersätta dräkten i Simbutiken.'}</span>
+    </div>}
     {initial==='tour'&&<div hidden={!!round||tab!=='tour'}>
       {book&&tour?<Tour career={progress.now} changes={changes} {...{cabinet,week,panel,person,book,player,initialMeet}} tour={save?tour:{...tour,today:demoDay||tourDay()}}
         request={ask} start={startMeet} busy={busy||!!error} test={(meet,item)=>{

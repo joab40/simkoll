@@ -128,6 +128,23 @@
   margin: 0 var(--week-gutter) 14px; border-radius: 10px;
 }
 .week-save-status:empty { display: none; }
+.week-energy { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 5px; color: var(--ink); }
+.week-energy b, .week-energy-pop {
+  background: #0c3049; color: #ffe478; border-radius: 20px; padding: 4px 9px;
+  white-space: nowrap; font-size: 13px; font-weight: 750;
+}
+.week-energy-pop {
+  position: absolute; z-index: 2; bottom: 80%; pointer-events: none;
+  box-shadow: 0 3px 10px #09294533; animation: week-energy-reward 3s both;
+}
+@keyframes week-energy-reward {
+  0% { opacity: 0; transform: translateY(6px); }
+  8%, 86% { opacity: 1; transform: translateY(-4px); }
+  100% { opacity: 0; transform: translateY(-10px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .week-energy-pop { animation: none; visibility: hidden; }
+}
 .week-save-status button { color: inherit; background: none; border: 0; padding: 0; width: 36px; min-height: 36px; flex: none; font-size: 22px; }
 .training-overview .personal-training-planner {
   margin: 0; padding: 16px var(--week-gutter); background: var(--week-surface);

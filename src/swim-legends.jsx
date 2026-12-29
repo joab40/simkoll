@@ -3,6 +3,7 @@ import React, { useEffect, useRef, useState } from 'react'
 import { LEGENDS_CHOICES, LEGENDS_SUGGESTION_LIMIT } from '../shared/swim-legends.js'
 import { startVisiblePolling } from './visible-refresh.js'
 import { cardReader } from './legends-card-reader.js'
+import { showReplayShortcut } from './swim-replay-setting.js'
 import { useEnergyDay } from './legends-energy-day.js'
 import { readSeenNotifications } from './swimmer-notification-state.js'
 import { apiRequest } from './api-request.js'
@@ -91,9 +92,10 @@ function loadCareer() {
   return careerModule ??= import('./legends-career.jsx').catch(() => null)
 }
 
-export function LegendsBeta({ code, profileId, refresh, active, duelCount,duelOpen }) {
+export function LegendsBeta({ code, profileId, refresh, active, duelCount,duelOpen,avatarReader,workout }) {
   const feedbackScreen = useRef('entry')
   const [preview,setPreview]=useState(null)
+  const [replayShortcut]=useState(()=>showReplayShortcut(profileId))
   const [attempt,retry]=useState(0)
   const [game, setGame] = useState(null)
   const [loadFailed, setLoadFailed] = useState(false)
@@ -106,13 +108,12 @@ export function LegendsBeta({ code, profileId, refresh, active, duelCount,duelOp
   const revoke=useRef(refresh)
   useEffect(()=>{revoke.current=refresh},[refresh])
   useEffect(()=>{
-    if(game)return
-    const controller=new AbortController()
-    const {signal}=controller
-    const request=cardReader(async()=>{
+    if(game||workout)return
+    const request=cardReader(async(signal,change)=>{
       try{
-        const [{card},module]=await Promise.all([
-          apiRequest(playerUrl+'&card=1',code,{signal}),
+        const query=change?.addedSessionId?'&addedSessionId='+encodeURIComponent(change.addedSessionId):''
+        const [{card,receipt},module]=await Promise.all([
+          apiRequest(playerUrl+'&card=1'+query,code,{signal}),
           import('./legends-avatar-card.jsx').catch(()=>null),
         ])
         if(card===undefined)throw new Error()
@@ -124,6 +125,7 @@ export function LegendsBeta({ code, profileId, refresh, active, duelCount,duelOp
           }
           return {card,Component:module?.default}
         })
+        if(!signal.aborted&&change)return card?{receipt,balance:card.energy}:null
       }catch(e){
         if(signal.aborted)return
         setPreview({failed:true})
@@ -132,11 +134,12 @@ export function LegendsBeta({ code, profileId, refresh, active, duelCount,duelOp
       }
     })
     reader.current=request
+    if(avatarReader)avatarReader.current=request
     return ()=>{
-      controller.abort()
+      if(avatarReader?.current===request)avatarReader.current=null
       request.dispose()
     }
-  },[game,attempt,playerUrl,code,day])
+  },[game,attempt,playerUrl,code,day,avatarReader,workout])
   useEffect(()=>{
     if(active&&!game)return startVisiblePolling(()=>reader.current.refresh(),180000)
   },[active,game,attempt,playerUrl,code,day])
@@ -155,6 +158,7 @@ export function LegendsBeta({ code, profileId, refresh, active, duelCount,duelOp
     try {
       const [data, module] = await Promise.all([apiRequest(playerUrl, code), loadCareer()])
       if (!Object.hasOwn(data, 'player')) throw new Error('Ditt spelkonto kunde inte läsas. Försök igen.')
+      if (workout&&!data.player) throw new Error('Skapa först en simmare i Swim Legends.')
       if (!module) { setLoadFailed(true); return }
       setGame({ Career:module.default, player:data.player,studio:data.studio,initialDuel,initialTip })
     } catch (e) {
@@ -169,7 +173,22 @@ export function LegendsBeta({ code, profileId, refresh, active, duelCount,duelOp
     if(!game)open(duelOpen.duel)
     else setGame(current=>({...current,duelLink:duelOpen}))
   },[duelOpen,pending,game])
+  const dialog=game && createPortal(<ChatReadDialog title="Swim Legends" eyebrow={<BetaFeedback save={save} screen={feedbackScreen}/>} className="legends-dialog"
+    closeLabel="Stäng Swim Legends" onClose={close}>
+    <StudioContext.Provider value={{studio:game.studio}}>
+      <game.Career accountId={'swimmer-' + profileId} initialPlayer={game.player} initialTip={game.initialTip} initialDuel={game.initialDuel} duelLink={game.duelLink} save={save}
+        feedbackScreen={feedbackScreen} closeGuard={closeGuard} onRevoked={refresh} />
+    </StudioContext.Provider>
+  </ChatReadDialog>, document.body)
+  if(workout)return <>
+    <button className="secondary-button" type="button" disabled={pending||loadFailed}
+      onClick={()=>open(undefined,{screen:'replay',options:{workout}})}>{pending?'Öppnar…':'Visa i Passreplay 3D →'}</button>
+    {(error||loadFailed)&&<p role="alert">{error||'Ladda om Simkoll och försök igen.'}</p>}
+    {dialog}
+  </>
   const action=<div className="legends-launch">
+      {replayShortcut&&preview?.card&&!loadFailed&&<button type="button" className="legends-duel-count"
+        disabled={pending} onClick={()=>open(undefined,{screen:'replay'})}>Passreplay 3D · Garmin →</button>}
       {!!duelCount&&<button type="button" className="legends-duel-count" disabled={pending} onClick={()=>open(true)}>
         Utmaningar <b>{duelCount}</b></button>}
       {loadFailed ? <>
@@ -200,13 +219,7 @@ export function LegendsBeta({ code, profileId, refresh, active, duelCount,duelOp
         </div>
       </div>}
     </div>
-    {game && createPortal(<ChatReadDialog title="Swim Legends" eyebrow={<BetaFeedback save={save} screen={feedbackScreen}/>} className="legends-dialog"
-      closeLabel="Stäng Swim Legends" onClose={close}>
-      <StudioContext.Provider value={{studio:game.studio}}>
-        <game.Career accountId={'swimmer-' + profileId} initialPlayer={game.player} initialTip={game.initialTip} initialDuel={game.initialDuel} duelLink={game.duelLink} save={save}
-          feedbackScreen={feedbackScreen} closeGuard={closeGuard} onRevoked={refresh} />
-      </StudioContext.Provider>
-    </ChatReadDialog>, document.body)}
+    {dialog}
   </>
 }
 

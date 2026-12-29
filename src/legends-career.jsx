@@ -47,6 +47,7 @@ const SpecialTraining=deferredPanel(()=>import('./legends-special.jsx'),'Öppnar
 const TrainingCenter=deferredPanel(()=>import('./legends-training.jsx'),'Öppnar träningen…')
 const ClubRoom=deferredPanel(()=>import('./legends-club.jsx'),'Hämtar Klubbrummet…')
 const Trials=deferredPanel(()=>import('./legends-trials.jsx'),'Öppnar Mina PB…')
+const SwimReplay=deferredPanel(()=>import('./legends-swim-replay.jsx'),'Öppnar Passreplay…')
 const World=deferredPanel(()=>import('./legends-world.jsx'),'På väg till Himlabadet…')
 const entry={open:false,place:'quay',light:'auto'}
 
@@ -170,7 +171,7 @@ function PoolTools({model,change}){
       ['resistance',19,'Fallskärm'], ['resistance',20,'Gummiband',2], ['watch',15,'Klocka'],
     ].map(([field,index,label,value=1]) => <button key={label} type="button" aria-pressed={model[field] === value}
       onClick={() => change({...model,[field]:model[field] === value ? 0 : value})}>
-      <Item index={index} />{label}
+      <Item index={index} />{field==='fins'?(model.fins?'Ta av fenorna':'Ta på fenorna'):label}
     </button>)}</div>
     {model.board > 0 && <Choices {...choices} label="Plattans färg" field="boardColor" />}
     {model.fins > 0 && <Choices {...choices} label="Fenornas färg" field="finColor" />}
@@ -309,8 +310,9 @@ function TourLinks({data,go}){
   </div>
 }
 
-function HomeMenu({ news,player, go, edit, progress, headline,duelCount,explore,trainingRules }) {
+function HomeMenu({ news,player, go, edit, progress, headline,duelCount,explore,trainingRules,changeFins,busy,problemBox }) {
   const { model, nickname, firstStart, firstRelay } = player
+  const [woreFins]=useState(!!model.fins)
   const completed = Number(!!firstStart) + Number(!!firstRelay)
   const [style,,symbol] = profiles[model.style]
   const energy=progress.data?.balances?.energy
@@ -323,6 +325,9 @@ function HomeMenu({ news,player, go, edit, progress, headline,duelCount,explore,
     <Athlete news={news} model={model} name={nickname} development={progress.display} resting={energy===0}
       speech={energy!=null&&<Speech key={[energy,duelCount].join('/')} tips={tips} choose={tip=>tip.screen==='studio'?edit('studio'):go(tip.screen,tip.options)}/>}>
       <small>{classLabel(playerCategory(model))}{progress.now&&' · '+stageNames[progress.now.stage]}</small>
+      {(woreFins || !!model.fins) && <button type="button" className="sc-fin-toggle" disabled={busy}
+        onClick={changeFins}>{busy?'Sparar…':model.fins?'Ta av fenorna':'Ta på fenorna igen'}</button>}
+      {problemBox}
       <ClubBadge model={model} edit={()=>edit('club')}/>
       <div className="sc-specialties">
         <span><SymbolIcon name={symbol} />{style}</span>
@@ -386,6 +391,9 @@ function HomeMenu({ news,player, go, edit, progress, headline,duelCount,explore,
         <button type="button" className="tc-enter" onClick={()=>go('trial')}><SymbolIcon name="clock"/>Testlopp</button>
         <button type="button" className="tc-enter" onClick={()=>go('records')}><SymbolIcon name="trophy"/>Mina PB</button>
       </div>
+      <button type="button" className="lp-open sc-club-link" onClick={()=>go('replay')}>
+        <SymbolIcon name="water"/><span>Passreplay 3D<small>Öppna ett simpass från Garmin eller prova ett exempel</small></span><b>→</b>
+      </button>
       <div className="sc-nav">
         {[['Starter','clock','start'], ['Simväskan','bag','bag'], ['Mina starter','trophy','calendar'], ['Övningslag','team','team']].map(([label,icon,to]) =>
           <button type="button" key={to} onClick={() => to === 'bag' ? edit(true) : go(to)}>
@@ -597,7 +605,7 @@ export default function LegendsCareer({ accountId, initialDay, initialMeet, init
       setPlayer(next)
       if(training?.center)progress.played(training.center)
       if(!demo&&attempt?.angle!=null&&!progress.data?.[firstStartKey(attempt.stroke)])progress.refresh()
-      if (!event) go(afterSave || (player ? 'home' : 'welcome'))
+      if (!event && editing) go(afterSave || (player ? 'home' : 'welcome'))
       return training?.result
     } catch (error) {
       if (error.status === 403) onRevoked?.()
@@ -677,8 +685,10 @@ export default function LegendsCareer({ accountId, initialDay, initialMeet, init
         </div>
         <HomeOverview model={player.model} progress={progress} nickname={player.nickname} go={go} recordId={demo?null:recordId} demoKey={demoKey} lastRewards={lastRewards}/>
         <HomeMenu news={<NewsStrip key={recordId+'-'+!!player.joined} player={player} save={save} day={demo?demoDay:progress.day} tour={demo?tourConfig:undefined} go={go}/>}
+          busy={busy} problemBox={problemBox} changeFins={()=>persist(null,null,{...player,model:{...model,fins:model.fins?0:1}})}
           trainingRules={trainingRules} explore={()=>setWorld({...world,open:true})} duelCount={box.count} headline={demo&&tourHeadline(localBook?.ledger,localBook?.plans,demoDay,tourConfig)} player={player} edit={edit} go={go} progress={progress}/>
       </>}
+      {screen==='replay'&&<SwimReplay player={player} progress={progress} imported={lesson?.workout} back={()=>go('home')}/>}
       {screen==='special'&&<SpecialTraining homeLabel={homeLabel} Icon={StrokeIcon} player={player} session={session} guard={trainingGuard} progress={progress}
         changeFavorite={lesson?.changeFavorite} initialStroke={lesson?.stroke} initialPool={lesson?.pool} initialDistance={lesson?.distance} initialPart={lesson?.part} free={lesson?.free}
         advise={tip=>tip.screen==='studio'?edit('studio'):go(tip.screen,tip.options)} demoRecords={demoRecords} demoKey={demoKey} save={demo?null:saveGame}

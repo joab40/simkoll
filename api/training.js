@@ -158,6 +158,10 @@ export default async function handler(request, response) {
   const code = String(request.headers['x-simkoll-code'] || '')
   const role = getRole(code)
   try {
+    if (request.method==='POST' && request.body?.action==='garmin-test') {
+      const {testGarmin}=await import('../server/garmin-connect.js')
+      return await testGarmin(request,response,role)
+    }
     if (request.query?.flightRecord !== undefined) return await handleFlightRecord(request, response, role)
     if(request.query?.laneUsage || ['save-lane-settings','save-lane-measurement'].includes(request.body?.action)) return await handleLaneUsage(request,response)
     if ((request.method==='GET' && request.query?.diaryChoices==='true') || (request.method==='POST' && request.body?.action==='diary-workout-choice')) {
@@ -392,18 +396,20 @@ export default async function handler(request, response) {
         const slots = { morning_swim: 'swim', afternoon_swim: 'swim', strength: 'strength', dryland: 'dryland' }
         if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !slots[slot] || date < currentWeekStart() || date > stockholmDate()) return sendJson(response, 400, { error: 'Du kan bara registrera pass under den pågående veckan.' })
         const filter = `profile_id=eq.${profile.id}&session_date=eq.${date}&session_slot=eq.${slot}`
+        let addedSessionId = null
         if (request.body.completed === true) {
           const existing = await supabaseRequest(`personal_training_sessions?${filter}&select=id&limit=1`)
           if (!existing.ok) throw new Error('Session lookup failed')
           if (!(await existing.json()).length) {
-            const result = await supabaseRequest('personal_training_sessions', { method: 'POST', body: JSON.stringify({ profile_id: profile.id, activity_type: slots[slot], session_slot: slot, session_date: date, source: 'manual' }) })
+            const result = await supabaseRequest('personal_training_sessions?select=id', { method: 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ profile_id: profile.id, activity_type: slots[slot], session_slot: slot, session_date: date, source: 'manual' }) })
             if (!result.ok && result.status !== 409) throw new Error(`Session insert failed: ${result.status}`)
+            if (result.ok) addedSessionId = (await result.json())[0]?.id ?? null
           }
         } else {
           const result = await supabaseRequest(`personal_training_sessions?${filter}`, { method: 'DELETE' })
           if (!result.ok) throw new Error(`Session delete failed: ${result.status}`)
         }
-        return sendJson(response, 200, { ok: true, message: request.body.completed === true && request.body.skipCheer !== true ? await trainingCheer(profile.id, slot) : null })
+        return sendJson(response, 200, { ok: true, addedSessionId, message: request.body.completed === true && request.body.skipCheer !== true ? await trainingCheer(profile.id, slot) : null })
       }
       if (action === 'toggle-plan') {
         const date = String(request.body.date || ''), slot = String(request.body.slot || ''), weekStart = planningWeekStart(date, stockholmDate())

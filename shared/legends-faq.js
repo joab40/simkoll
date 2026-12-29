@@ -110,7 +110,7 @@ export const legendsTrainingFaq = [
   },
   {
     question: 'Hur får jag energi från mina pass?',
-    answer: 'Checka in efter passet och se till att det sparas i träningsloggen. Öppna Träningscenter eller tryck på uppdateringsknappen där för att se ditt nya saldo. Dina aktiva mål väger lika och ger tillsammans högst 100 energi i veckan. Med 4 av 4 simpass och 1 av 2 styrkepass har du nått 75 % i snitt och får 75 energi. Tränaren kan ge extra energi i spelet. Den ger XP först när du använder den.',
+    answer: 'Kryssa i Genomfört i Min träning eller spara passet när du checkar in efteråt. När du kryssar i passet ser du direkt hur mycket energi det gav och saldot på avatarkortet uppdateras. Samma pass räknas bara en gång. Dina aktiva mål väger lika och ger tillsammans högst 100 energi i veckan. Med 4 av 4 simpass och 1 av 2 styrkepass har du nått 75 % i snitt och får 75 energi. Tränaren kan ge extra energi i spelet. Den ger XP först när du använder den.',
   },
   {
     question: 'Vad är Gainz?',
@@ -150,7 +150,7 @@ export const legendsTrainingFaq = [
   },
   {
     question: 'Hur fungerar uppgraderingar i Simbutiken?',
-    answer: shopUpgradeExample,
+    answer: shopUpgradeExample + ' Techdräkter köps separat. Varje modell har 20 lopp med kompression. Efter tio lopp börjar den avta. När dräkten är utsliten kan du köpa ett nytt exemplar för en fjärdedel av priset och behålla statistiken.',
   },
   {
     question: 'Varför fick jag tillbaka mynt?',

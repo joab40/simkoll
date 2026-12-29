@@ -44,28 +44,27 @@ export function belt({fill,line},pose){
 // ankle. Only the flexible blade foreshortens on the foot facing us.
 export function fin({ctx,fill,line,model,gradient},near){
   const dark=model.finColor===1
-  const rim=dark?'#56617a':'#afc0dd'
-  const shine=dark?'#b4c1d3':'#fff'
-  const edge=dark?'#050a19':'#44577a'
-  const face=dark?['#172031','#424c62','#121929']:['#c5d0e7','#ffffff','#dce6fa']
-  const blade=near?'M-11 21L19 17Q29 28 45 38Q48 41 44 43L14 56Q11 57 8 54L-13 30Z':
-    'M-12 22L26 18Q44 28 69 35Q73 37 69 40L51 53Q49 55 45 54L-13 33Z'
-  fill(blade,gradient(0,20,16,54,face),2)
-  line(near?'M-11 29L11 54Q26 47 44 41':'M-11 32L48 52Q57 44 69 38',edge,2.4)
-  line(near?'M-9 28L11 51M22 23L42 38':'M-8 30L48 49M26 21L66 36',shine,1.8)
-  line(near?'M0 29L14 45M16 27L31 39':'M5 32L45 44M22 27L52 38',rim,1.3)
+  const rim=dark?'#3b5273':'#8baace'
+  const shine=dark?'#a1c9ea':'#fff'
+  const edge='#081c37'
+  const face=dark?['#0b1729','#304961','#0a1525']:['#a3bdd7','#f7fcff','#c6d9ee']
+  const blade=near?'M-12 17Q1 23 19 14Q27 25 43 35Q47 38 43 41Q26 44 15 53Q12 54 9 51Q-4 38-13 28Z':
+    'M-12 17Q8 23 24 14Q40 24 60 29Q64 31 62 34Q51 38 45 47Q42 50 38 48L-12 30Z'
+  fill(blade,gradient(3,18,16,52,dark?['#091329','#314e6c','#0c1a31']:['#a7c7e4','#f8ffff','#92b5d5']),1.7)
+  line(near?'M-10 27Q4 38 13 51M20 19Q29 30 43 38':'M-8 28Q13 37 41 46M25 18Q42 27 60 32',edge,3.8)
+  line(near?'M-7 27Q5 36 14 49M21 21Q30 30 42 37':'M-6 28Q16 37 40 44M26 19Q43 27 58 31','#18d7ea',1.45)
+  line(near?'M4 28L17 44M17 25L33 38':'M6 28L36 39M20 25L48 33',rim,1.8)
   // Moulded heel cup, rolled silicone lip, vent and grip on the instep.
   ctx.save()
   if(!near)ctx.transform(1,0,.26,.95,0,0)
-  fill('M-13 -2Q0 5 13 -2L15 9Q16 14 24 20Q29 27 17 31Q4 36 -11 31Q-17 28 -15 20Z',gradient(-15,8,22,4,face),2)
-  fill('M-12 2Q-8 11 -10 19Q-10 28 4 32L-9 30Q-15 28 -14 22Z',rim)
-  line('M-12 -2Q0 5 13 -2',edge,4)
-  line('M-12 -3Q0 3 12 -3',shine,1.7)
-  line('M-6 7Q5 11 11 5M-6 10Q5 14 12 8',rim,1.2)
-  fill('M-3 15L10 13L15 19L1 21Z','#e41c3f')
-  line('M1 17L10 16M3 19L9 18','#fff',.8)
-  fill('M4 28Q10 22 21 24Q22 28 7 30Z',edge)
-  line('M4 27Q10 21 20 23',shine,1.3)
+  fill('M-13 -2Q0 6 13 -2Q13 8 21 13Q30 19 25 25Q16 33 0 31Q-17 28 -15 19Z',gradient(-15,8,22,4,face),1.7)
+  fill('M-13 0Q-7 5 -9 14Q-9 24 8 30Q-14 28 -14 18Z',edge)
+  line('M-12 -2Q0 6 13 -2',edge,3.4)
+  line('M-9 1Q0 6 11 0',shine,1.25)
+  line('M-8 13Q-5 24 6 27','#18d7ea',2)
+  fill('M0 11L14 7L4 13ZM3 15L16 11L6 17Z',edge)
+  fill('M5 26Q12 19 24 21Q21 27 5 26Z',edge)
+  line('M6 25Q12 18 23 20',shine,1.2)
   ctx.restore()
 }
 

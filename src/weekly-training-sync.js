@@ -18,7 +18,7 @@ export function createWeeklyTrainingSync({request,code,profileId,onChange}){
     if(active&&scope===generation&&version===revision&&id>appliedRead){appliedRead=id;onChange(data)}
     return data
   }
-  const saveSession=(date,slot,completed)=>{
+  const saveSession=(date,slot,completed,onConfirmed)=>{
     const scope=generation
     revision++ // Invalidate reads started before this write was requested.
     const work=async()=>{
@@ -27,6 +27,8 @@ export function createWeeklyTrainingSync({request,code,profileId,onChange}){
       if(!active||scope!==generation)return result
       revision++ // Also discard background reads made while POST was pending.
       onChange(current=>({...current,sessions:applyWeeklySession(current?.sessions,{date,slot,completed,profileId})}))
+      // Start the optional avatar read alongside the volume refresh.
+      onConfirmed?.(result)
       try{await refresh();return result}
       catch{return {...result,message:`${completed?'Passet är sparat':'Avmarkeringen är sparad'}, men mängderna kunde inte uppdateras. Ladda om sidan för aktuella meter och minuter.`}}
     }

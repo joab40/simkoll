@@ -103,6 +103,7 @@ export function FlightPlot({ days, metric, timed, points, selected, onSelect, as
   const top = 22
   const base = height - 30
   const values = points.map(point => point.value).filter(Number.isFinite)
+  const milestones = metric === lineMetric ? points.filter(point=>point.levelWeeks) : []
   const [min, max] = chartScale(values, metric, timed)
   const historyRight = sky && !timeline ? left + (right - left) * (skyGoal ? .60 : .74) : right
   const x = (date) => left + daysBetween(start, date) / domain * (historyRight - left)
@@ -198,6 +199,16 @@ export function FlightPlot({ days, metric, timed, points, selected, onSelect, as
       {sky && path && <path className="flight-contrail-haze" d={path} fill="none" />}
       {path && <path className="flight-observed-line" d={path} fill="none" />}
       {limitedPath && <path className="flight-limited-line" d={limitedPath} fill="none" />}
+      {milestones.map(point=>{
+        const px=x(point.date), py=y(point.value)
+        const marker=py<top+36 ? py+27 : py-27
+        return <g key={point.date} className="flight-level" onClick={onSelect?()=>onSelect(point.date):undefined}>
+          <title>{shortDate(point.date)} · Tecken på ny nivå · {point.levelWeeks} av 6 veckor</title>
+          <path d={`M${px} ${py} V${marker}`} />
+          <circle cx={px} cy={marker} r="11"/>
+          <path d={`M${px-5} ${marker} l5 -5 5 5 m-10 5 5 -5 5 5`}/>
+        </g>
+      })}
       {points.filter(point => Number.isFinite(point.value)).map(point => {
         const label = `${shortDate(point.date)} · ${pointValue(point.value)}${point.limited ? ' · Begränsat underlag' : ''}`
         const liftLabel = point.timeLift > 0 ? `${label} · Tidsboost +${number(point.timeLift)} steg` : label
@@ -244,6 +255,12 @@ export function FlightPlot({ days, metric, timed, points, selected, onSelect, as
       {timeline && target && !sky && <span>⚑ {target.title}</span>}
       {status && <span role="status">{status}</span>}
     </div>
+    {milestones.map(point=><details key={point.date} className="flight-level-info">
+      <summary><b aria-hidden="true">↑</b> Tecken på ny nivå · {shortDate(point.date)}</summary>
+      <p>De sammanvägda svaren låg högre under {point.levelWeeks} av 6 hela veckor jämfört med de 4 veckorna före. Både första och sista veckan låg högre.</p>
+      <p>Gränsen är 0,4 steg på skalan 1–5 jämfört med medianen av de tidigare veckosnitten. Minst två mått med minst 60 % av vikten behöver ha svar från tre dagar varje vecka.</p>
+      <p>50 följer simmarens egen normalnivå. Markeringen bygger på rapporterade värden. Tidslyft och toppningsbonus räknas bort.</p>
+    </details>)}
     {plannedWeeks.length > 0 && <details className="flight-plot-weeks">
       <summary>Planerade veckotyper{selectedWeek && ` · ${selectedWeek.text}`}</summary>
       <ul>{plannedWeeks.map(week => <li key={week.weekStart}><span className={`flight-week-mark week-type-${week.type}`} aria-hidden="true"/>

@@ -33,7 +33,7 @@ function watchScreen(onChange) {
   return () => media.removeEventListener('change', onChange)
 }
 
-function WeekCell({ slot, date, today, marked, planned, saving, entries, onPlan, onToggle }) {
+function WeekCell({ slot, date, today, marked, planned, saving, entries, onPlan, onToggle, energyNotice }) {
   const key = `${date}-${slot.key}`
   const savingPlan = saving.has(`plan-${key}`), savingSession = saving.has(key)
   const planLabel = `${savingPlan ? 'Sparar planering för' : planned ? 'Ta bort planering för' : 'Planera'} ${slot.short} ${date}`
@@ -48,13 +48,15 @@ function WeekCell({ slot, date, today, marked, planned, saving, entries, onPlan,
         <input type="checkbox" disabled={savingSession} checked={marked} aria-label={doneLabel} aria-busy={savingSession}
           onChange={event => onToggle(date, slot.key, event.target.checked)} />
         <i aria-hidden="true">{savingSession ? '…' : marked ? '✓' : ''}</i>
+        {marked && energyNotice?.key === key && energyNotice.receipt?.energy > 0 &&
+          <span className="week-energy-pop" aria-hidden="true">⚡ +{energyNotice.receipt.energy}</span>}
       </label>}
     </div>
     <PersonalWeekMarker entries={entries} date={date} />
   </td>
 }
 
-export default function SwimmerWeekPlanner({ today, sessions, plans, saving, onToggle, onPlan, onWeekChange, onPlanning }) {
+export default function SwimmerWeekPlanner({ today, sessions, plans, saving, onToggle, onPlan, onWeekChange, onPlanning, energyNotice }) {
   const [offset, setOffset] = useState(0)
   const compact = useSyncExternalStore(watchScreen, () => window.matchMedia(smallScreen).matches, () => false)
   const days = planningDates(today, offset)
@@ -77,7 +79,7 @@ export default function SwimmerWeekPlanner({ today, sessions, plans, saving, onT
     if (slot.key === 'personal') return <td key={date}><PersonalWeekMarker entries={entries} date={date} /></td>
     const matches = item => item.date === date && item.slot === slot.key
     return <WeekCell key={`${date}-${slot.key}`} date={date} slot={slot} today={today} entries={entries}
-      planned={shownPlans.some(matches)} marked={sessions.some(matches)} saving={saving} onPlan={onPlan} onToggle={onToggle} />
+      planned={shownPlans.some(matches)} marked={sessions.some(matches)} saving={saving} onPlan={onPlan} onToggle={onToggle} energyNotice={energyNotice} />
   }
   return <div className="swimmer-week-planner">
     <div className="swimmer-week-picker">

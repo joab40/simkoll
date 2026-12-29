@@ -676,7 +676,7 @@ function App() {
       {screen === 'strength-program' && <StrengthProgramPage code={auth.code} onTrainingChange={setTraining} onBack={() => setScreen('home')} />}
       {screen === 'dryland-program' && <DrylandProgramPage code={auth.code} onTrainingChange={setTraining} onBack={() => setScreen('home')} />}
       {screen === 'profile' && profile && <MyProfile key={profile.id}
-        theme={swimmerThemesEnabled ? swimmerTheme : 'none'} meetsEnabled={meetsEnabled}
+        theme={swimmerThemesEnabled ? swimmerTheme : 'none'} meetsEnabled={meetsEnabled} legendsEnabled={legendsEnabled}
         competitionResultsEnabled={competitionResultsEnabled} talksEnabled={talksEnabled}
         emojis={PROFILE_EMOJIS} dayTypes={DAY_TYPES} TalkHistory={SwimmerTalkHistory}
         statistics={<AnalysisDashboard code={auth.code} profile={profile} selfView />}
@@ -852,6 +852,7 @@ function Home({ evaluationEnabled, legendsEnabled, legendsTarget, qualificationC
     onCommunityChat(item.thread)
   }
   const [poll, refreshLegends, beta, invite] = useLegendsPreview(code, legendsEnabled, profile?.id, legendsTarget, onNotificationsRead)
+  const avatarReader = useRef(null)
   const [duelOpen,openDuels] = useState(null)
   useEffect(()=>{
     if(legendsTarget?.duel)openDuels(legendsTarget)
@@ -912,7 +913,7 @@ function Home({ evaluationEnabled, legendsEnabled, legendsTarget, qualificationC
         regionLabel="Gruppen och din profil" className="home-hero-carousel">
       {legends && <section key="legends" className="hero-side hero-side-legends">
         {beta ? <LegendsBeta key={profile.id} profileId={profile.id} code={code} refresh={refreshLegends} active={hero==='legends'}
-          duelCount={invite.duelCount} duelOpen={duelOpen?.profileId===profile.id?duelOpen:null} /> :
+          avatarReader={avatarReader} duelCount={invite.duelCount} duelOpen={duelOpen?.profileId===profile.id?duelOpen:null} /> :
           <header><strong>Swim Legends</strong>{backToGroup}</header>}
         {poll && <LegendsVote compact={beta} invite={invite} key={poll.revision} preview={poll} code={code} refresh={refreshLegends} active={hero === 'legends'} />}
       </section>}
@@ -993,7 +994,7 @@ function Home({ evaluationEnabled, legendsEnabled, legendsTarget, qualificationC
       {profile && training?.assignments?.some((assignment) => assignment.program?.type === 'dryland') && <StrengthProgramCard programType="dryland" training={training} onOpen={onDrylandProgram || onGoals} />}
       {profile && <NotificationCard notifications={inbox} onRead={invite.read} onLegends={invite.show} onOpenTrainer={openTrainerNotice} onOpenQuiz={onOpenQuiz} onCommunity={onCommunity} onGoals={onGoals} />}
       {profile && <PushNotificationControl code={code} compact />}
-      {profile && <WeeklySwimCard code={code} training={training} showStars={starsEnabled} halloween={swimmerThemesEnabled && swimmerTheme === 'halloween'} winter={winterActive} onOpen={onGoals} onPlanning={onPlanning} onToggle={onToggleSession} onPlan={onTogglePlan} />}
+      {profile && <WeeklySwimCard key={profile.id} code={code} training={training} showStars={starsEnabled} halloween={swimmerThemesEnabled && swimmerTheme === 'halloween'} winter={winterActive} onOpen={onGoals} onPlanning={onPlanning} onToggle={onToggleSession} onPlan={onTogglePlan} avatarReader={avatarReader} />}
       {gamesEnabled && <ArcadeShortcut onOpen={onArcade} />}
       {profile && <FeedbackSection jumpRequest={feedbackJumpRequest}>
         {appFeedbackEnabled && <AppFeedbackCard code={code} />}
@@ -1233,12 +1234,29 @@ function currentSeasonGoal(training) {
   return training?.seasonGoals?.find((goal) => goal.active && goal.startDate <= today && goal.endDate >= today) || training?.seasonGoals?.find((goal) => goal.active)
 }
 
-function WeeklySwimCard({ code, training, showStars, halloween, winter, onOpen, onPlanning, onToggle, onPlan }) {
+function WeekEnergy({ notice }) {
+  const {pending,checked,duplicate,receipt,balance,failed}=notice
+  if(pending)return <div className="week-energy">Uppdaterar energin i Swim Legends…</div>
+  if(failed)return <div className="week-energy">Kunde inte hämta energin från Swim Legends.</div>
+  const reason=duplicate?'Passet var redan registrerat.':receipt?.rest?'Det är vilovecka.':
+    !receipt?.target?'Du har inget veckomål för den här aktiviteten.':
+    receipt.done>receipt.target?'Du har redan nått veckomålet.':''
+  return <div className="week-energy">
+    {checked && (receipt || duplicate) && <b><span aria-hidden="true">⚡</span> {receipt?.energy>0?'+'+receipt.energy+' energi':'Ingen ny energi'}</b>}
+    <span>{balance==null?'Saldot är tillfälligt otillgängligt.':`Swim Legends · ${balance} energi nu`}</span>
+    {checked && !receipt && !duplicate ? <span>Passets energi kunde inte hämtas.</span>
+      : checked && !receipt?.energy && reason && <span>{reason}</span>}
+  </div>
+}
+
+function WeeklySwimCard({ code, training, showStars, halloween, winter, onOpen, onPlanning, onToggle, onPlan, avatarReader }) {
   const [saving, setSaving] = useState(() => new Set())
   const savingRef = useRef(new Set())
   const planDesiredRef = useRef(new Map())
   const planWorkersRef = useRef(new Set())
   const [cheer, setCheer] = useState('')
+  const [energyNotice,setEnergyNotice] = useState(null)
+  const dismiss = () => { setCheer(''); setEnergyNotice(null) }
   const [planWeek, setPlanWeek] = useState(0)
   const [sessionEdits,setSessionEdits]=useState(()=>new Map())
   const localSessions=pendingWeeklySessions(training?.sessions,sessionEdits)
@@ -1263,16 +1281,29 @@ function WeeklySwimCard({ code, training, showStars, halloween, winter, onOpen, 
   const toggle = async (date, slot, checked) => {
     const key = `${date}-${slot}`
     if (savingRef.current.has(key)) return
+    dismiss()
     setSessionEdits(current=>new Map(current).set(key,{date,slot,completed:checked}))
     setSavingKey(key, true)
     try {
-      const result = await onToggle(date, slot, checked)
-      setCheer(result?.message || (checked ? 'Passet är registrerat! ✓' : 'Passet är avmarkerat.'))
+      const result = await onToggle(date, slot, checked, async saved => {
+        setCheer(checked ? 'Passet är registrerat! ✓' : 'Passet är avmarkerat.')
+        const reader=avatarReader.current
+        if(!reader)return
+        const pending={key,pending:true}
+        setEnergyNotice(pending)
+        const update=await reader.afterSession(saved.addedSessionId).catch(()=>({failed:true}))
+        // A later click or a dismissed receipt wins over a slow read.
+        setEnergyNotice(current=>current!==pending?current:update?{
+          ...update,key,checked,duplicate:checked&&saved.addedSessionId===null,
+        }:null)
+      })
+      if(result?.message)setCheer(result.message)
     } catch (error) {
       window.alert(error.message)
     } finally { setSessionEdits(current=>{const next=new Map(current);next.delete(key);return next});setSavingKey(key, false) }
   }
   const togglePlan = async (date, slot) => {
+    dismiss()
     const key = `plan-${date}-${slot}`
     const matches = item => item.date === date && item.slot === slot
     const previousItem = localPlans.find(matches)
@@ -1338,11 +1369,11 @@ function WeeklySwimCard({ code, training, showStars, halloween, winter, onOpen, 
       {showStars && <TrainingStars stars={stars} />}
     </div>
     <SwimmerWeekPlanner today={today} sessions={localSessions} plans={localPlans} saving={saving}
-      onToggle={toggle} onPlan={togglePlan} onPlanning={onPlanning}
-      onWeekChange={offset => { setPlanWeek(offset); setCheer('') }} />
-    <div className="week-save-status" role="status" aria-live="polite">
-      {savingPlan || savingTraining ? <>{savingPlan && savingTraining ? 'Sparar planering och genomförd träning…' : savingPlan ? 'Sparar din planering…' : 'Sparar genomförd träning…'}</>
-        : cheer ? <><strong>{cheer}</strong><button type="button" aria-label="Dölj bekräftelsen" onClick={() => setCheer('')}>×</button></> : null}
+      onToggle={toggle} onPlan={togglePlan} onPlanning={onPlanning} energyNotice={energyNotice}
+      onWeekChange={offset => { setPlanWeek(offset); dismiss() }} />
+    <div className="week-save-status" role="status" aria-live="polite" aria-atomic="true">
+      {!energyNotice && (savingPlan || savingTraining) ? <>{savingPlan && savingTraining ? 'Sparar planering och genomförd träning…' : savingPlan ? 'Sparar din planering…' : 'Sparar genomförd träning…'}</>
+        : cheer ? <><div><strong>{cheer}</strong>{energyNotice && <WeekEnergy notice={energyNotice} />}</div><button type="button" aria-label="Dölj bekräftelsen" onClick={dismiss}>×</button></> : null}
     </div>
     <PersonalTrainingPlanner weeklyView code={code} start={personalStart} end={planningAddDays(personalStart, 6)} />
   </section>

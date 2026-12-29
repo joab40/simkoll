@@ -51,7 +51,7 @@ export function useCareerProgress({screen,player,recordId,demo,demoKey,demoMemor
   const visible=screen==='welcome'||screen==='home'||screen==='progress'||screen==='goals'||screen==='start'||screen==='relay'||screen==='trial'||screen==='tour'||screen==='records'
   // A shortcut can open a training game before home has loaded. Let the
   // centre settle the wallet there, and only read the missing career data.
-  const needSkills=(screen==='special'||screen==='center'||screen==='academy')&&!history
+  const needSkills=(screen==='special'||screen==='center'||screen==='academy'||screen==='replay')&&!history
   // Parent renders can recreate both callbacks without changing the account.
   const api=useRef()
   useEffect(()=>{api.current={save,onRevoked}},[save,onRevoked])

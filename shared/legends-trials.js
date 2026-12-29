@@ -1,5 +1,6 @@
 import { defaultCareer,careerStage } from './legends-levels.js'
-import { playerCategory } from './legends-player.js'
+import { playerCategory, wearOutfit } from './legends-player.js'
+import { raceSuitStatus } from './legends-tech-suits.js'
 import { competitionAward,raceWeek,socialAward,socialTerms,standardCompetition } from './legends-competition.js'
 import { eventChoices, eventCode, trialPace } from './legends-km-engine.js'
 import { logSwim, raceId, startTerms, tourLog } from './legends-tour-season.js'
@@ -126,6 +127,20 @@ export function beginTrial(input,model,progress,book,id,now){
   const {plan='even'}=input
   check(typeof plan==='string'&&Object.hasOwn(strategies,plan)&&(distance>=100||plan==='even'),'Välj en giltig loppstrategi.')
   const base=trialPace(event,pool,model,progress,plan)
+  const tech=raceSuitStatus(wearOutfit(model,1),book.wallet)
+  if(tech?.compression){
+    // At most 0.2% on the swimming clock. Never change reaction times,
+    // tap scores or an archived replay. Carry rounding across lengths.
+    let elapsed=0,saved=0
+    base.times=base.times.map(time=>{
+      elapsed+=time
+      const total=Math.round(elapsed*.002*tech.compression/100)
+      const adjusted=time-(total-saved)
+      saved=total
+      return adjusted
+    })
+    base.total-=saved
+  }
   const {stage=careerStage(progress.level),career=defaultCareer}=progress
   const raceClass=playerCategory(model)
   const stageBest=stageRecords(book,key)[stage]?.total
@@ -138,7 +153,7 @@ export function beginTrial(input,model,progress,book,id,now){
   }
   const duel=book.duel&&socialTerms('duel',book.tour.today,book.tour.config)
   return {id,started:now,key,event,pool,base,raceClass,stage,...(stageBest&&{stageBest}),...(tour&&{tour}),...(duel&&{duel}),
-    ...(chase&&{chase}),ghost:reference(recordsFor(book,key).best)}
+    ...(tech&&{tech}),...(chase&&{chase}),ghost:reference(recordsFor(book,key).best)}
 }
 
 // Hundredths attributed to the tap alone. Reuse exactly the same rounding
@@ -181,6 +196,7 @@ export function finishTrial(state,body,now,date,socialStarts){
   const score=trialScore(attempt,moves)
   check(now-attempt.started>=(simulated?0:score.total*10+trialIntro*1000-150),'Loppet är inte klart.')
   const result={...score,...version(attempt),date:attempt.tour?.terms?.date??date,id:attempt.id,
+    ...(attempt.tech&&{tech:{id:attempt.tech.id,left:Math.max(0,attempt.tech.left-1),compression:attempt.tech.compression}}),
     moves:[...moves],...(simulated&&{simulated:true}),...(attempt.chase&&{chase:attempt.chase}),ghost:reference(attempt.ghost)}
   if(attempt.stage){
     result.stage=attempt.stage

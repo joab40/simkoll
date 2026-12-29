@@ -35,6 +35,30 @@ test('a swipe reuses the pending card, then keeps it fresh for 30 seconds from c
   reader.dispose()
 })
 
+test('a saved session supersedes stale card reads and a removal bypasses fresh data even on a hidden slide',async()=>{
+  const env=pageForTest({saveData:true})
+  const reads=[]
+  const reader=cardReader((signal,change)=>{
+    reads.push({signal,change})
+    return reads.length
+  },env)
+  const stale=reader.refresh()
+  await Promise.resolve()
+  const tick=reader.afterSession('new')
+  assert.equal(reads[0].signal.aborted,true)
+  assert.equal(await tick,2)
+  await stale
+  assert.equal(reads[1].change.addedSessionId,'new')
+  await reader.refresh()
+  assert.equal(reads.length,2)
+  env.page.hidden=true
+  assert.equal(await reader.afterSession(null),3)
+  assert.equal(reads[2].change.addedSessionId,null)
+  reader.dispose()
+  await reader.afterSession('no longer active')
+  assert.equal(reads.length,3)
+})
+
 test('no speculative avatar downloads with data saving, a slow connection or a hidden page',async()=>{
   for(const connection of [{saveData:true},{effectiveType:'2g'},{effectiveType:'slow-2g'}]){
     const env=pageForTest(connection)

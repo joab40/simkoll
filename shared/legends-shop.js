@@ -1,5 +1,6 @@
 import { landModes } from './legends-venues.js'
 import { drills, isDrill } from './legends-academy.js'
+import { techSuits } from './legends-tech-suits.js'
 
 // Persisted keys for the original three kits must stay stable across upgrades.
 export const tiers = [
@@ -50,6 +51,7 @@ export const families=stations.flatMap(area=>[
       cost,level:[1,2,4][i],color:tiers[i+1].color,
     })),
   })),
+  ...(area.id==='swim'?[{key:'tech',name:'Techdräkter',area,mode:'turn',items:techSuits}]:[]),
 ])
 export const catalog=families.flatMap(f=>f.items)
 const byId=new Map(catalog.map(item=>[item.id,item]))
@@ -101,7 +103,9 @@ export function availability(center,item){
   const owned=owns(center,item)
   // Prices increase within a series. Changing equipped gear never changes
   // the credit, nor do we add together the costs of earlier tiers.
-  const best=bestOwned(center,series.get(item.id))
+  // Each tech suit starts with its own 20 races. A Veloce purchase must
+  // not grant nine fresh suits, or make an owned one cost money to wear.
+  const best=item.icon==='tech'?(owned?item:undefined):bestOwned(center,series.get(item.id))
   const value=best?priced(best,center.shop).cost:0
   const credit=Math.min(item.cost,value)
   const price=upgradeCost(item.cost,credit)
@@ -116,6 +120,15 @@ export const defaultShop={
   order:families.map(f=>f.key),
   items:Object.fromEntries(catalog.filter(p=>p.cost).map(({id,cost,level})=>[id,{cost,level}])),
 }
+// Upgrade existing published versions and archived drafts on read. Keep
+// their order, prices, ownership IDs and revision unchanged.
+export function shopConfig(value){
+  if(!Array.isArray(value?.order))return defaultShop
+  if(value.order.includes('tech'))return value
+  const order=[...value.order]
+  order.splice(order.indexOf('suit')+1,0,'tech')
+  return {...value,order,items:{...defaultShop.items,...value.items}}
+}
 export function shopError(value){
   const {order,items,featured}=value||{}
   if(!featured||typeof featured!=='object'||Array.isArray(featured)||
@@ -129,7 +142,7 @@ export function shopError(value){
       const item=items[entry.id]
       if(!item||Object.keys(item).length!==2||!Number.isInteger(item.cost)||item.cost<1||item.cost>9999||
         !Number.isInteger(item.level)||item.level<1||item.level>50)return entry.name+' behöver ett pris på 1–9 999 mynt och en nivå mellan 1 och 50.'
-      if(previous&&(item.cost<=previous.cost||item.level<previous.level))
+      if(family.key!=='tech'&&previous&&(item.cost<=previous.cost||item.level<previous.level))
         return entry.name+' behöver ett högre pris och minst samma nivå som föregående modell.'
       previous=item
     }
@@ -140,5 +153,5 @@ export function priced(item,shop){
   const rule=shop?.value?.items?.[item.id]
   return rule&&item.cost?{...item,cost:rule.cost,level:rule.level}:item
 }
-export const selection=(area,shop)=>(shop?.value?.order||defaultShop.order)
+export const selection=(area,shop)=>shopConfig(shop?.value).order
   .map(key=>families.find(f=>f.key===key)).filter(f=>f?.area===area)

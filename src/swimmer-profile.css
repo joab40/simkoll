@@ -105,6 +105,14 @@ button.profile-row, .profile-row > summary {
 .swimmer-preferences .push-card-title > span { background: var(--swimmer-tint); }
 .swimmer-preferences .settings-toggle-row input { accent-color: var(--accent); }
 .swimmer-preferences .settings-actions { flex-wrap: wrap; }
+.garmin-test summary { cursor:pointer; font-weight:750; color:var(--accent); }
+.garmin-test p { margin:12px 0; max-width:66ch; font-size:14px; line-height:1.55; }
+.garmin-test a { color:var(--accent); }
+.garmin-test form, .garmin-test label, .garmin-pass { display:grid; gap:9px; }
+.garmin-test input[type=password] { width:100%; min-width:0; color:var(--ink); font-size:16px; padding:12px; background:white; border:1px solid var(--line); border-radius:12px; }
+.garmin-test .settings-actions { display:flex; align-items:center; gap:8px; }
+.garmin-test .primary-button { width:auto; min-height:44px; font-size:15px; }
+.garmin-pass { border-radius:14px; padding:14px; background:var(--swimmer-tint); margin-top:12px; font-size:15px; justify-items:start; }
 .swimmer-preferences .license-content label input:not([type=checkbox]) {
   border-color: var(--line); background: var(--swimmer-surface); color: var(--ink);
 }

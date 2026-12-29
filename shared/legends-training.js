@@ -4,6 +4,7 @@ import { raceRates,raceWeek,settleRace,socialAward,socialTerms } from './legends
 import { planningMonday,planningAddDays } from './weekly-planning.js'
 import { recordDrill, separateStartClocks } from './legends-practice.js'
 import { stations, stationFor, tiers, product, priced, availability, settleShop } from './legends-shop.js'
+import { renewSuit, replacementPrice, suitCondition } from './legends-tech-suits.js'
 import { isDrill, drills, academyResult, validDrill } from './legends-academy.js'
 import { angleScale } from './legends-entry.js'
 import { favoriteStrokes,shopCapPrints } from './legends-player.js'
@@ -104,6 +105,7 @@ export function trainingView(state,week,points,revision,shop) {
   const energy=reserve+Math.max(0,earned-pooled(state.spent))
   const gifts=state.giftCoins||0
   return { revision, ...raceCredit(state), ...(state.special&&{special:state.special}),...(state.strokeGoals&&{strokeGoals:state.strokeGoals}), ...(shop&&{shop}), week:state.week, areas:week, energy, reserve, earned, gearBonus:state.gearBonus||0,
+    ...(state.techStats&&{techStats:state.techStats}),
     ...(state.poolKickGainz!=null&&{poolKickGainz:state.poolKickGainz}),...(state.ambition&&{ambition:state.ambition}),
     ...(state.levelRewards&&{levelRewards:state.levelRewards}),
     owned, coins:Math.max(0,points+gifts+(state.levelRewards?.coins||0)+(state.prizeCoins||0)-(state.cost||0)), points, gifts,
@@ -222,7 +224,16 @@ export function trainingAction({state,week,points,revision,shop,special,gym=defa
       !body.remove && Number.isInteger(body.wearRevision),'Välj ett giltigt mössmotiv.')
     item=priced(item,shop)
     const {owned,missing,short,active,price}=availability(view,item)
-    if (body.action==='gear') {
+    if(body.renew!==undefined){
+      check(body.renew===true&&body.action==='gear'&&item.icon==='tech'&&owned&&!body.remove&&
+        !suitCondition(state,item.id).left,'Du kan ersätta en utsliten techdräkt som du äger.')
+      const renewal=replacementPrice(item)
+      check((body.shopRevision??0)===(shop?.revision??0)&&body.quotedPrice===renewal,'Kontrollera priset i butiken igen.',409)
+      check(view.coins>=renewal,'Du har inte tillräckligt med spelmynt.')
+      next.cost=(state.cost||0)+renewal
+      next.shopVersion=2
+      next.techStats=renewSuit(state,item.id)
+    }else if (body.action==='gear') {
       check((body.shopRevision??0)===(shop?.revision??0)&&(!shop||body.quotedPrice===price),'Butiken har uppdaterats. Hämta sortimentet igen.',409)
       check(!owned,'Du äger redan utrustningen.')
       check(!missing,'Du behöver nivå '+item.level+' för att köpa den här utrustningen.')

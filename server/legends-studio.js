@@ -8,7 +8,7 @@ import { defaultTechniques, techniqueDefaults, validTechniques } from '../shared
 import { defaultGoalRules, goalRulesError } from '../shared/legends-goal-rewards.js'
 import { defaultTour, tourError } from '../shared/legends-tour-season.js'
 import { trialRows } from '../shared/legends-trials.js'
-import { defaultShop, shopError } from '../shared/legends-shop.js'
+import { defaultShop, shopConfig, shopError } from '../shared/legends-shop.js'
 
 const table='swim_legends_studio'
 const conflict='En annan tränare har sparat en ny version. Hämta den senaste versionen.'
@@ -42,7 +42,7 @@ export async function editStudio(actor,{kind,action,revision,value}){
     })
     if(published)history.unshift(latest)
   }
-  const read=value=>kind==='gym'?gymConfig(value):kind==='special'?specialRules(value):kind==='technique'?techniqueDefaults(value):value||original
+  const read=value=>kind==='shop'?shopConfig(value):kind==='gym'?gymConfig(value):kind==='special'?specialRules(value):kind==='technique'?techniqueDefaults(value):value||original
   return {canPublish,revision:latest?.revision||0,draft:read(latest?.payload),author:latest?.author,
     live:read(history[0]?.payload),liveRevision:history[0]?.revision||0,
     history:history.slice(0,12).map(row=>({...row,payload:read(row.payload)}))}

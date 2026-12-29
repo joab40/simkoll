@@ -21,7 +21,7 @@ import { FLIGHT_PRACTICE_BOOST_DAYS, flightTempusPbChecks, readFlightPbSettings,
 import { FLIGHT_TAPER_CONTEXT_DAYS, flightTaperAdjustments } from '../shared/flight-taper.js'
 import { flightTaperPerformances } from '../shared/flight-taper-journey.js'
 import { flightChartPoints, readFlightPresentation, validateFlightPresentation } from '../shared/flight-presentation.js'
-import { FLIGHT_BASELINE_DAYS, FLIGHT_RECENT_DAYS, FLIGHT_TIME_BASELINE_DAYS, FLIGHT_SIGNALS, flightLine, flightPracticeTimeChecks, flightTimeLifts, readFlightWeights, sleepGoalScore, validateFlightWeights } from '../shared/flight-line.js'
+import { FLIGHT_BASELINE_DAYS, FLIGHT_RECENT_DAYS, FLIGHT_LEVEL_HISTORY_DAYS, FLIGHT_TIME_BASELINE_DAYS, FLIGHT_SIGNALS, flightLine, flightPracticeTimeChecks, flightTimeLifts, readFlightWeights, sleepGoalScore, validateFlightWeights } from '../shared/flight-line.js'
 
 const configuredProfile = 'active=eq.true&approval_status=eq.approved'
 const accessFields = 'flight_record_offer_id,flight_record_choice'
@@ -68,7 +68,10 @@ async function loadFlightRecord(profile, end, { chartOnly = false, chartDays = F
   const defaults = loadedDefaults ?? await loadFlightDefaults([profile.training_group])
   const inherited = defaults.group(profile.training_group) ?? defaults.club
   const start = coachWeekAddDays(end, 1 - (chartOnly ? chartDays : FLIGHT_HISTORY_DAYS))
-  const contextStart = coachWeekAddDays(start, 1 - FLIGHT_RECENT_DAYS - FLIGHT_BASELINE_DAYS)
+  // The personal chart can show a milestone on its very first day.
+  // The group overview only needs the shorter rolling score window.
+  const scoreHistory = FLIGHT_RECENT_DAYS + FLIGHT_BASELINE_DAYS - 1
+  const contextStart = coachWeekAddDays(start, -(readProfileRows ? scoreHistory : Math.max(scoreHistory, FLIGHT_LEVEL_HISTORY_DAYS)))
   const boostSettings = readFlightBoostSettings(profile[boostSettingsField] ?? inherited.boosts)
   const presentation = readFlightPresentation(profile[presentationField] ?? inherited.presentation)
   const presentationAvailable = Object.hasOwn(profile, presentationField)

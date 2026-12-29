@@ -9,10 +9,10 @@ import { moduleAllowsGroup, trainingGroupId } from '../shared/club-modules.js'
 import { isScored, isWritten, isQuizId, scaleOptions, textLimit, LIVE_QUIZ_CORRECT_POINTS, normalizeQuizDraft, QUIZ_LIMITS } from '../shared/quiz.js'
 
 const fail = (status, message) => Object.assign(new Error(message), { status })
-const summaryFields = 'id,title,target_groups,question_count,revision,published_at,closed_at,updated_at,live_mode,anonymous_results'
+const summaryFields = 'id,title,target_groups,question_count,revision,published_at,closed_at,updated_at,live_mode,anonymous_results,cards_hidden'
 const detailFields = `${summaryFields},target_profiles,questions,created_by,custom_teams`
 const quizActions = new Set(['save-quiz', 'close-quiz', 'delete-quiz', 'submit-quiz', 'remind-quiz', 'upload-quiz-image', 'generate-quiz-image',
-  'control-live-quiz', 'vote-live-quiz', 'join-live-lobby'])
+  'control-live-quiz', 'vote-live-quiz', 'join-live-lobby', 'quiz-card-visibility'])
 const scopeGroups = setting => setting.scope === 'groups' ? setting.groupIds : null
 
 export function isClubQuizRequest(request) {
@@ -33,6 +33,7 @@ async function quizRequest(path, options) {
     if (path.includes('text_answers') || path.endsWith('submit_text')) migration = 167
     if (path.includes('anonymous_results') || path.endsWith('club_quiz_leaderboard')) migration = 168
     if (path.includes('custom_teams')) migration = 169
+    if (path.includes('cards_hidden') || path.includes('card_hidden')) migration = 213
     throw fail(503, `Quiz behöver databasuppdatering ${migration}.`)
   }
   throw fail(502, 'Quizet kunde inte hämtas eller sparas. Försök igen.')
@@ -56,6 +57,7 @@ function coachQuiz(row) {
   const targetCount = row.target_count ?? row.target_profiles?.length
   return {
     ...quizSummary(row), targetGroups: row.target_groups, revision: row.revision, updatedAt: row.updated_at,
+    ...(row.cards_hidden && { cardsHidden: true }),
     ...(targetCount != null ? { targetCount } : {}),
     ...(!row.published_at && row.custom_teams ? { teams: row.custom_teams } : {}),
     ...(!row.published_at && row.target_profiles ? { targetProfiles: row.target_profiles } : {}),
@@ -111,7 +113,7 @@ async function coachDetail(id, setting, requestedGroup, includeQuestions, coach)
 
 async function swimmerDetail(id, profile, group) {
   const row = await readQuiz(id)
-  if (!row.published_at || (row.target_groups.length && !row.target_groups.includes(group))
+  if (!row.published_at || row.cards_hidden || (row.target_groups.length && !row.target_groups.includes(group))
     || (row.target_profiles != null && !row.target_profiles.includes(profile.id))) {
     throw fail(404, 'Quizet är inte tillgängligt.')
   }
@@ -123,10 +125,9 @@ async function swimmerDetail(id, profile, group) {
   if (row.live_mode && !row.closed_at) return { quiz: summary, submission: null }
   const kind = row.questions[0]?.kind
   const bonusField = row.live_mode ? ',live_speed_bonus' : isWritten(kind) ? ',text_answers' : ''
-  const [[answer], questions] = await Promise.all([
-    quizRequest(`club_quiz_answers?quiz_id=eq.${row.id}&profile_id=eq.${profile.id}&select=answer_indices,correct_count,submitted_at${bonusField}&limit=1`),
-    quizQuestionsWithImages(row.questions),
-  ])
+  const [answer] = await quizRequest(`club_quiz_answers?quiz_id=eq.${row.id}&profile_id=eq.${profile.id}&select=answer_indices,correct_count,submitted_at,card_hidden${bonusField}&limit=1`)
+  if (answer?.card_hidden) throw fail(404, 'Quizet är inte tillgängligt.')
+  const questions = await quizQuestionsWithImages(row.questions)
   const reveal = Boolean(row.closed_at && answer && isScored(kind))
   return {
     quiz: {
@@ -181,7 +182,14 @@ async function saveQuiz(request, coach, setting) {
       throw fail(409, 'Quizet har ändrats. Hämta senaste versionen och försök igen.')
     }
   }
-  await Promise.all([validateTargets(data, setting), validateQuizImages(data.questions, coach.sub, row?.questions || [])])
+  let allowedImages = row?.questions || []
+  if (request.body.copyFrom != null) {
+    if (quizId != null) throw fail(400, 'En kopia behöver en ny omgång.')
+    const source = await readCoachQuiz(request.body.copyFrom, setting)
+    if (!source.closed_at) throw fail(409, 'Välj en avslutad aktivitet att återanvända.')
+    allowedImages = source.questions
+  }
+  await Promise.all([validateTargets(data, setting), validateQuizImages(data.questions, coach.sub, allowedImages)])
   const now = new Date().toISOString()
   if (draft.anonymousResults !== undefined && typeof draft.anonymousResults !== 'boolean') {
     throw fail(400, 'Kontrollera valet för anonyma resultat.')
@@ -242,6 +250,35 @@ async function closeQuiz(request, coach, setting) {
   return coachQuiz(closed)
 }
 
+async function setCardVisibility(request, coach, setting) {
+  const { quizId, revision, profileId, hidden } = request.body
+  if (typeof hidden !== 'boolean' || (profileId !== undefined && !isQuizId(profileId))) {
+    throw fail(400, 'Kontrollera valet för simmarvyn.')
+  }
+  const row = await readCoachQuiz(quizId, setting, summaryFields + ',created_by')
+  if (!row.closed_at || !row.published_at) throw fail(409, 'Avsluta aktiviteten först.')
+  if (!canDeleteQuiz(row, coach)) throw fail(403, 'Endast skaparen eller en administratör kan ändra synligheten.')
+  if (revision !== row.revision) throw fail(409, 'Aktiviteten har ändrats. Hämta den igen.')
+  let path, patch
+  if (profileId) {
+    if (row.cards_hidden) throw fail(409, 'Aktiviteten är dold för alla simmare.')
+    const people = await rpc('roster', { p_quiz: quizId, p_groups: scopeGroups(setting) })
+    if (!people.some(person => person.id === profileId && person.submittedAt)) {
+      throw fail(404, 'Simmaren finns inte bland deltagarna som har svarat.')
+    }
+    path = `club_quiz_answers?quiz_id=eq.${quizId}&profile_id=eq.${profileId}&select=profile_id`
+    patch = { card_hidden: hidden }
+  } else {
+    path = `club_quizzes?id=eq.${quizId}&revision=eq.${revision}&closed_at=not.is.null&select=id`
+    patch = { cards_hidden: hidden, revision: revision + 1, updated_at: new Date().toISOString() }
+  }
+  const [saved] = await quizRequest(path, { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify(patch) })
+  if (!saved) throw fail(409, 'Aktiviteten har ändrats. Hämta den igen.')
+  await writeAuditLog(request, { eventType: 'quiz_card_visibility', role: 'coach',
+    details: { quizId, coachAccountId: coach.sub, individual: Boolean(profileId), hidden } })
+  return { id: quizId, hidden }
+}
+
 async function deleteQuiz(request, coach, setting) {
   const { quizId, revision } = request.body
   const row = await readCoachQuiz(quizId, setting)
@@ -275,6 +312,12 @@ async function liveQuizState(id, loadedRound, profile, setting, { joining = fals
   const rpcName = joining || !profile ? 'live_lobby_state' : 'live_state'
   const state = await rpc(rpcName, { p_quiz: id, p_profile: profile?.id ?? null,
     p_groups: scopeGroups(setting), p_loaded_round: round })
+  if (profile && state.phase === 'finished') {
+    const row = await readQuiz(id, 'cards_hidden')
+    if (row.cards_hidden) throw fail(404, 'Quizet är inte tillgängligt.')
+    const [answer] = await quizRequest(`club_quiz_answers?quiz_id=eq.${id}&profile_id=eq.${profile.id}&select=card_hidden&limit=1`)
+    if (answer?.card_hidden) throw fail(404, 'Quizet är inte tillgängligt.')
+  }
   if (state.question?.image) {
     const signingStartedAt = performance.now()
     const [question] = await quizQuestionsWithImages([state.question])
@@ -355,6 +398,7 @@ export async function handleClubQuiz(request, response, role) {
       return sendJson(response, 200, { revision: updated })
     }
     if (action === 'save-quiz') return sendJson(response, 200, { quiz: await saveQuiz(request, coach, setting) })
+    if (action === 'quiz-card-visibility') return sendJson(response, 200, await setCardVisibility(request, coach, setting))
     if (action === 'delete-quiz') return sendJson(response, 200, await deleteQuiz(request, coach, setting))
     if (action === 'close-quiz') return sendJson(response, 200, { quiz: await closeQuiz(request, coach, setting) })
     if (action === 'remind-quiz') return sendJson(response, 200, await remindQuiz(request, coach, setting))

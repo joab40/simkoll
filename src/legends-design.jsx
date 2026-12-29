@@ -2,7 +2,8 @@ import { careerRules,stageNames } from '../shared/legends-levels.js'
 import React, { useState } from 'react'
 import { goalGear,wearGoalGear } from '../shared/legends-goal-rewards.js'
 import { goalCap,goalLens,huntCaps,capPrints, clubCap, clubTops, clubBottoms, options, outfitSlots, saveOutfit, wearOutfit } from '../shared/legends-player.js'
-import { starterKits, deckTop, wearTop, swimwearOnly, collarGoggles, kitFor, customize, wearable, wearProduct } from '../shared/legends-outfit.js'
+import { starterKits, deckTop, wearTop, swimwearOnly, collarGoggles, kitFor, customize, wearable, wearProduct, removeTechSuit } from '../shared/legends-outfit.js'
+import { techSuit } from '../shared/legends-tech-suits.js'
 import { product } from '../shared/legends-shop.js'
 import { wearsJammers } from './legends-graphics/portrait.js'
 import { ClubGarment } from './legends-club-garment.jsx'
@@ -256,7 +257,12 @@ function SavedLooks({model,update}){
 
 function Collection({model,update,collection,goalCount}){
   const items=collection.map(product).filter(wearable)
+  const racing=techSuit(wearOutfit(model,1).design?.print)
   return <>
+    {racing && <div className="kit-slot">
+      <strong>Tävling · {racing.label}</strong>
+      <button type="button" onClick={()=>update(removeTechSuit(model))}>Ta av techdräkten</button>
+    </div>}
     {goalCount>0&&<>
       <strong>Målbelöningar</strong>
       <div className="kit-collection">
@@ -271,7 +277,7 @@ function Collection({model,update,collection,goalCount}){
       'Här hamnar dina köp som du kan ha på dig. Prova dem i Simbutiken.'}</p>
     <div className="kit-collection">
       {items.map(item=><button type="button" key={item.id} onClick={()=>update(wearProduct(model,item))}>
-        <GearArt item={item}/>{item.name}
+        <GearArt item={item} jammers={wearsJammers(model)}/>{item.name}
       </button>)}
     </div>
   </>

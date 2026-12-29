@@ -1,4 +1,5 @@
 import { validFace } from './legends-face.js'
+import { techSuit } from './legends-tech-suits.js'
 import { validSwimClub } from './legends-swim-clubs.js'
 import { haircuts, hairColors, hairFinishes } from './legends-hair.js'
 import { TIME_STROKES } from './swim-times.js'
@@ -103,7 +104,7 @@ export function validDesign(design) {
     (!Object.hasOwn(design,'clubTop') || design.clubTop==='legend' || (typeof design.clubTop==='string' && Object.hasOwn(clubTops,design.clubTop))) &&
     (!Object.hasOwn(design,'clubBottom') || (typeof design.clubBottom==='string' && Object.hasOwn(clubBottoms,design.clubBottom))) &&
     kitColors.every(key=>color(design[key])) &&
-    (prints.includes(design.print)||design.print==='aurora') && [1,2].includes(design.dial) && [0,1,2].includes(design.band)
+    (prints.includes(design.print)||design.print==='aurora'||!!techSuit(design.print)) && [1,2].includes(design.dial) && [0,1,2].includes(design.band)
 }
 const choice = (field,value) => Number.isInteger(value) && value>=0 && value<options[field].length
 function validOutfit(item) {
@@ -127,6 +128,10 @@ export function wearOutfit(model,index) {
 
 export function canWearHuntCaps(model,unlocked=[]){
   const allowed=look=>!huntCaps.includes(look.cap)||unlocked.includes(look.cap)
+  return allowed(model)&&outfitSlots.every((_,i)=>allowed(wearOutfit(model,i)))
+}
+export function canWearTechSuits(model,owned=[]){
+  const allowed=look=>!techSuit(look.design?.print)||owned.includes(look.design.print)
   return allowed(model)&&outfitSlots.every((_,i)=>allowed(wearOutfit(model,i)))
 }
 

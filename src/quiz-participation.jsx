@@ -5,13 +5,17 @@ const byName = new Intl.Collator('sv-SE', { numeric: true, sensitivity: 'base' }
 const dateLabel = new Intl.DateTimeFormat('sv-SE', { day: 'numeric', month: 'short',
   hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Stockholm' })
 
-function PeopleList({ title, people, groupNames, empty }) {
+function PeopleList({ title, people, groupNames, empty, toggle, busy }) {
   return <section className="quiz-roster-column">
     <h3>{title} <span className="quiz-pill">{people.length}</span></h3>
     {people.length ? <ul>
       {people.map(person => <li key={person.id}>
         <span className="quiz-roster-avatar" aria-hidden="true">{person.emoji || '🏊'}</span>
         <div><strong>{person.name}</strong><small>{groupNames.get(person.group) || ''}</small></div>
+        {toggle && <button type="button" className="text-button quiz-card-toggle" disabled={busy}
+          aria-label={`${person.cardHidden ? 'Visa kortet igen för' : 'Dölj kortet för'} ${person.name}`} onClick={() => toggle(person)}>
+          {person.cardHidden ? 'Dolt · Visa igen' : 'Dölj kortet'}
+        </button>}
         {person.remindedAt && <small className="quiz-reminded-at">Påmind <time dateTime={person.remindedAt}>{dateLabel.format(new Date(person.remindedAt))}</time></small>}
       </li>)}
     </ul> : <p className="empty">{empty}</p>}
@@ -68,6 +72,21 @@ export default function QuizParticipation({ quiz, groups, code, request, request
   }
 
   const ordered = people?.slice().sort((a, b) => byName(a.name, b.name))
+  const toggle = async person => {
+    if (sendingRef.current) return
+    sendingRef.current = true
+    setSending(true)
+    setSendError('')
+    setNotice('')
+    try {
+      const { hidden } = await requestChange(request, code, {
+        action: 'quiz-card-visibility', quizId: quiz.id, revision: quiz.revision, profileId: person.id, hidden: !person.cardHidden,
+      })
+      setPeople(current => current?.map(p => p.id === person.id ? { ...p, cardHidden: hidden } : p))
+      setNotice(hidden ? `Kortet är dolt för ${person.name}. Svaret finns kvar.` : `Kortet kan visas för ${person.name} inom 30 dagar efter avslut.`)
+    } catch (reason) { setSendError(reason.message) }
+    finally { sendingRef.current = false; setSending(false) }
+  }
   const answered = ordered?.filter(person => person.submittedAt) || []
   const pending = ordered?.filter(person => !person.submittedAt) || []
   return <details className="quiz-roster" onToggle={event => setExpanded(event.currentTarget.open)}>
@@ -78,7 +97,8 @@ export default function QuizParticipation({ quiz, groups, code, request, request
       {!people && !loadError && <p className="empty" role="status">Hämtar svarstatus…</p>}
       {people && <>
         <div className="quiz-roster-columns" data-open={open}>
-          <PeopleList title="Har svarat" people={answered} groupNames={groupNames} empty="Inga svar ännu." />
+          <PeopleList title="Har svarat" people={answered} groupNames={groupNames} empty="Inga svar ännu."
+            busy={sending} toggle={!open && quiz.canDelete && !quiz.cardsHidden && toggle} />
           {open && <PeopleList title="Har kvar" people={pending} groupNames={groupNames} empty="Ingen väntar på att svara." />}
         </div>
         {open && pending.length > 0 && <div className="quiz-roster-actions">

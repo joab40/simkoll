@@ -3,6 +3,8 @@ import { supabaseRequest } from './supabase.js'
 import { stockholmDate } from './profile-auth.js'
 import { specialRules,strokeReceipt,strokes,trainingPrice,trainStroke } from '../shared/legends-special.js'
 import { trainingView } from '../shared/legends-training.js'
+import { recordSuitRace, raceSuitStatus } from '../shared/legends-tech-suits.js'
+import { wearOutfit } from '../shared/legends-player.js'
 import { trainingContext } from './legends-training.js'
 import { duelOpponents,competitions } from './legends-duels.js'
 import { challengeOpponent } from './legends-challenges.js'
@@ -42,7 +44,8 @@ export async function legendsTrials(profileId,group,body,gameFilter,studio,invit
   const startFields=action==='trial-start'?',model,revision,training_revision,training_state,training_since,balance_cutover':action==='trial-finish'?',training_revision,training_state,training_since,balance_cutover':',social:training_state->socialStarts'
   const invitedRace=action==='trial-start'&&body.challengeId!==undefined
   const duel=action==='trial-start'&&(body.opponentId!==undefined||invitedRace)
-  const fields=action==='trial-duels'?'club_key,club_group,club_duels':'club_key,trial_revision,trial_state'+startFields+(duel?',club_group':'')+(invitedRace?',club_duels':'')
+  const suitFields=action==='trial-open'&&body.suit===true?',model,owned:training_state->owned,techStats:training_state->techStats':''
+  const fields=action==='trial-duels'?'club_key,club_group,club_duels':'club_key,trial_revision,trial_state'+startFields+suitFields+(duel?',club_group':'')+(invitedRace?',club_duels':'')
   const read=await supabaseRequest(path+'&select='+fields)
   check(read.ok,'Kunde inte öppna Mina PB. Kontrollera SQL 192.',503)
   const [player]=await read.json()
@@ -53,7 +56,10 @@ export async function legendsTrials(profileId,group,body,gameFilter,studio,invit
   const weekFor=(snapshot,starts=social)=>raceWeek(snapshot.ledger,today,config,starts)
   const meets=async()=>combinedMeets(await competitions(key),state.tourBook)
   const tour=()=>tourView(state,today,config)
-  if(action==='trial-open')return {...(body.tour&&{tour:tour()}),raceWeek:weekFor(state),book:{tests:state.tests||{},km:await meets(),ledger:state.ledger||{}},revision}
+  if(action==='trial-open'){
+    const tech=player.model&&raceSuitStatus(wearOutfit(player.model,1),player)
+    return {...(body.tour&&{tour:tour()}),raceWeek:weekFor(state),book:{...(tech&&{tech}),tests:state.tests||{},km:await meets(),ledger:state.ledger||{}},revision}
+  }
   const finished=(next,starts)=>({result:next.last.result,tests:next.tests,ledger:next.ledger||{},raceWeek:weekFor(next,starts),
     ...(next.last.result.award&&{tour:tourView(next,today,config)})})
   if(action==='trial-finish'&&state.last&&state.last.id===body.id)
@@ -70,7 +76,7 @@ export async function legendsTrials(profileId,group,body,gameFilter,studio,invit
       trainingContext(profileId,group,player,{development:true,today,balances:!!body.price&&!duel}),
       invitedRace?challengeOpponent(player,group,invited,body):duel?duelOpponents(player,group,invited,body):null])
     const progress=careerProgress(development.now,{levels:levelRules(studio?.levels?.value),strokeCurve:specialRules(studio?.special?.value).curve})
-    const active=beginTrial(body,player.model,progress,{tests:state.tests,km,ledger:state.ledger,socialStarts:social,duel:!!opponent,
+    const active=beginTrial(body,player.model,progress,{wallet:player.training_state,tests:state.tests,km,ledger:state.ledger,socialStarts:social,duel:!!opponent,
       lookupRecord,changes:studio?.records?.value,plans:state.plans,tourLog:body.meetId?tour().log:undefined,tour:{today,config}},randomUUID(),Date.now())
     if(active.tour)confirmRace(active,lookupRecord,studio?.records?.value)
     if(active.tour||active.duel)active.rates=raceRates(player.model.favoriteStroke,studio?.special?.value)
@@ -113,6 +119,15 @@ export async function legendsTrials(profileId,group,body,gameFilter,studio,invit
         center=trainingView(trained,week,points,reward.training_revision??current)
       }
     }else next=finishTrial(state,body,Date.now(),today)
+    if(state.active.tech){
+      // Even free PB attempts update wear in the same write as the result.
+      // Never replace a newer wallet with the snapshot taken at the start.
+      const current=player.training_revision
+      const trained=recordSuitRace(reward.training_state??player.training_state,state.active,next.last.result)
+      guard='&training_revision=eq.'+current
+      reward={training_state:trained,training_revision:current+1}
+      if(center)center={...center,revision:current+1,techStats:trained.techStats}
+    }
     fitTrialHistory(next)
     extra=finished(next,reward.training_state?.socialStarts)
     if(center)extra.center=center
@@ -125,7 +140,7 @@ export async function legendsTrials(profileId,group,body,gameFilter,studio,invit
   const committed=(await saved.json()).length===1
   // A concurrent shop purchase can change training_revision while the
   // trial is still valid. Re-read once so a retry uses the latest wallet.
-  if(!committed&&retry&&(extra.result?.award||extra.result?.duel||state.active?.price))
+  if(!committed&&retry&&(extra.result?.award||extra.result?.duel||state.active?.price||extra.result?.tech))
     return legendsTrials(profileId,group,body,gameFilter,studio,invited,false)
   check(committed)
   if(action==='trial-finish'&&state.active?.challengeId)

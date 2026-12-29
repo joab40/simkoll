@@ -9,6 +9,8 @@ import { PushNotificationControl } from './push-notifications.jsx'
 import { rewardLevelProgress } from './reward-level-theme.js'
 import SwimmerCollection from './swimmer-collection.jsx'
 import { useSwimmerData } from './use-swimmer-data.js'
+import { showReplayShortcut, saveReplayShortcut } from './swim-replay-setting.js'
+import GarminTest from './garmin-test.jsx'
 import './swimmer-profile.css'
 
 const icons = {
@@ -217,10 +219,29 @@ function History({ code, dayTypes, competitionResultsEnabled, talksEnabled, Talk
   </div>
 }
 
-function Settings({ code, meetsEnabled, flightRecord }) {
+function ReplaySetting({id}) {
+  const [enabled,setEnabled]=useState(()=>showReplayShortcut(id))
+  const [error,setError]=useState(false)
+  function choose(next) {
+    try { saveReplayShortcut(id,next); setEnabled(next); setError(false) }
+    catch { setError(true) }
+  }
+  return <section className="flight-profile-setting">
+    <label className="flight-toggle">
+      <span><strong>Passreplay 3D · Garmin</strong>
+        <small>Visa en genväg på ditt avatarkort i den här webbläsaren. Välj själv en FIT-fil i Swim Legends. Ingen automatisk synk.</small></span>
+      <input type="checkbox" checked={enabled} onChange={event=>choose(event.target.checked)} />
+    </label>
+    {error && <p role="alert">Webbläsaren kunde inte spara inställningen.</p>}
+  </section>
+}
+
+function Settings({ code, meetsEnabled, flightRecord, legendsEnabled, profile, visible }) {
   return <div className="swimmer-preferences">
     <CompetitionLicense code={code} meetsEnabled={meetsEnabled} />
     {flightRecord}
+    {visible && <GarminTest code={code} profileId={profile.id} legendsEnabled={legendsEnabled} />}
+    {legendsEnabled && <ReplaySetting id={profile.id} />}
     <PushNotificationControl code={code} />
   </div>
 }
@@ -266,7 +287,7 @@ export default function MyProfile({ theme, onBack, onProfileLogout, ...props }) 
     </div>
     <section hidden={view !== 'Översikt'} aria-label="Översikt"><Overview {...props} /></section>
     <section hidden={view !== 'Historik'} aria-label="Historik"><History {...props} /></section>
-    <section hidden={view !== 'Inställningar'} aria-label="Inställningar">{visitedSettings && <Settings {...props} />}</section>
+    <section hidden={view !== 'Inställningar'} aria-label="Inställningar">{visitedSettings && <Settings {...props} visible={view==='Inställningar'} />}</section>
     <Logout onProfileLogout={onProfileLogout} />
   </div>
 }

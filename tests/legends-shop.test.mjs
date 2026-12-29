@@ -21,9 +21,9 @@ function account(gainz={},points=1000,previous={}) {
   }
 }
 
-test('All 48 upgrades have a unique ID, attainable level and meaningful gameplay effect',()=>{
-  assert.equal(families.length,15)
-  assert.equal(catalog.filter(x=>x.cost).length,48)
+test('All 58 upgrades have a unique ID, attainable level and meaningful gameplay effect',()=>{
+  assert.equal(families.length,16)
+  assert.equal(catalog.filter(x=>x.cost).length,58)
   assert.equal(new Set(catalog.map(x=>x.id)).size,catalog.length)
   for(const family of families){
     let lastCost=-1
@@ -80,10 +80,10 @@ test('A legacy purchase stays usable below the unlock level, switching kits cost
   assert.equal(tiers[2].cost,200)
 })
 
-test('all 15 series cost the same whether bought directly, upgraded or filled in backwards',()=>{
+test('all 15 upgrade series cost the same whether bought directly, upgraded or filled in backwards',()=>{
   assert.deepEqual(tiers.map(t=>t.cost),[0,75,200,400,650])
   const maxed={turn:700,squat:700,rope:700}
-  for(const family of families){
+  for(const family of families.filter(f=>f.key!=='tech')){
     const items=family.items.filter(i=>i.cost)
     const highest=items.at(-1)
     for(const order of [items,[...items].reverse(),[items[0],highest,...items.slice(1,-1)]]){

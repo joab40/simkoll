@@ -72,6 +72,7 @@ test('Quiz routes keep drafts, the answer key and group results within their aut
   let swimmer = junior
   let enabled = false
   let submitted = false
+  let individuallyHidden = false
   let reminded = false
   const live = { id: quizId, title: draft.title, target_groups: draft.targetGroups, question_count: 2,
     revision: 1, questions, published_at: publishedAt, closed_at: null }
@@ -141,13 +142,19 @@ test('Quiz routes keep drafts, the answer key and group results within their aut
     if (table === 'club_quiz_cards') return Response.json([{ ...live, submitted_at: submitted ? publishedAt : null }])
     if (table === 'club_quiz_answers') {
       assert.equal(query.get('profile_id'), `eq.${junior}`)
+      if (options.method === 'PATCH') {
+        assert.deepEqual(Object.keys(body), ['card_hidden'])
+        individuallyHidden = body.card_hidden
+        return Response.json([{profile_id:junior}])
+      }
       return Response.json(submitted ? [{ answer_indices: [1, 0], correct_count: 2, submitted_at: publishedAt,
+        card_hidden: individuallyHidden,
         ...(query.get('select').includes('text_answers') ? { text_answers: ['Glädje','Fart'] } : {}),
         ...(query.get('select').includes('live_speed_bonus') ? { live_speed_bonus: [325, null] } : {}) }] : [])
     }
     if (table === 'club_quizzes' && options.method === 'DELETE') {
       assert.equal(query.get('id'), 'eq.' + quizId)
-      assert.equal(query.get('revision'), 'eq.1')
+      assert.equal(query.get('revision'), 'eq.' + live.revision)
       assert.equal(query.get('closed_at'), 'not.is.null')
       assert.equal(query.get('published_at'), 'not.is.null')
       return Response.json([{ id: quizId }])
@@ -308,7 +315,34 @@ test('Quiz routes keep drafts, the answer key and group results within their aut
   assert.equal((await call(coachCode, {}, remove)).code, 409)
   live.closed_at = publishedAt
   assert.equal((await call(coachCode, { quiz: 'detail', id: quizId })).data.quiz.canDelete, true)
-  assert.deepEqual((await call(coachCode, {}, remove)).data, { deleted: quizId })
+  const hide={action:'quiz-card-visibility',hidden:true,revision:1,quizId}
+  assert.equal((await swimmerCall({}, hide)).code,403)
+  assert.equal((await call(coachCode, {}, {...hide,profileId:juniorPeer})).code,404)
+  assert.equal((await call(coachCode, {}, {...hide,profileId:null})).code,400)
+  live.created_by=id(999)
+  assert.equal((await call(coachCode, {}, hide)).code,403)
+  live.created_by=coach
+  live.closed_at=null
+  assert.equal((await call(coachCode, {}, hide)).code,409)
+  live.closed_at=publishedAt
+  assert.equal((await call(coachCode, {}, {...hide,profileId:junior})).code,200)
+  assert.equal((await swimmerCall({quiz:'detail',id:quizId})).code,404)
+  assert.equal((await call(coachCode, {}, {...hide,profileId:junior,hidden:false})).code,200)
+  assert.equal((await swimmerCall({quiz:'detail',id:quizId})).data.submission.points,1325)
+  assert.equal((await call(coachCode, {},hide)).code,200)
+  assert.equal((await call(coachCode, {},hide)).code,409)
+  assert.equal((await swimmerCall({quiz:'detail',id:quizId})).code,404)
+  const retained=(await call(coachCode,{quiz:'detail',id:quizId})).data
+  assert.equal(retained.quiz.cardsHidden,true)
+  assert.equal(retained.quiz.questions.length,2)
+  const copy=await call(coachCode, {}, {action:'save-quiz',copyFrom:quizId,createId:id(75),draft:targetedDraft})
+  assert.equal(copy.data.quiz.status,'draft')
+  assert.equal(copy.data.quiz.id,id(75))
+  assert.equal(copy.data.quiz.cardsHidden,undefined)
+  assert.equal((await call(coachCode, {},{...hide,hidden:false,revision:2})).code,200)
+  assert.equal((await swimmerCall({quiz:'detail',id:quizId})).data.submission.points,1325)
+  assert.equal((await call(coachCode, {}, remove)).code,409)
+  assert.deepEqual((await call(coachCode, {}, { ...remove, revision: 3 })).data, { deleted: quizId })
   assert.equal(calls.filter(item => item.method === 'DELETE').length, 1)
 })
 
@@ -318,6 +352,7 @@ test('question pictures are stored privately and signed only after checking quiz
   const jpeg = Buffer.from([255, 216, 255, 0])
   const webp = Buffer.from('RIFF0000WEBP')
   const assets = new Map()
+  let hidden = false, copy
   const foreign = { id: id(90), coach_id: id(91), storage_path: `${id(90)}.jpg` }
   assets.set(foreign.id, foreign)
   let swimmer = junior
@@ -370,9 +405,13 @@ test('question pictures are stored privately and signed only after checking quiz
       const ids = url.searchParams.get('id').slice(4, -1).split(',')
       return Response.json(ids.map(id => assets.get(id)).filter(Boolean))
     }
+    if (table === 'club_quizzes' && options.method === 'POST') {
+      copy = JSON.parse(options.body)
+      return Response.json([{ ...copy, question_count: 2, revision: 1 }])
+    }
     if (table === 'club_quizzes') return Response.json([live])
     if (table === 'training_groups') return Response.json([{ id: 'junior' }])
-    if (table === 'club_quiz_answers') return Response.json([])
+    if (table === 'club_quiz_answers') return Response.json(hidden ? [{ card_hidden: true }] : [])
     if (['ai_usage_logs', 'storage_usage_events'].includes(table)) return new Response(null, { status: 204 })
     throw new Error(`Unexpected fixture table ${table}`)
   })
@@ -404,6 +443,23 @@ test('question pictures are stored privately and signed only after checking quiz
   assert.deepEqual(detail.data.quiz.questions[0].image, { url: uploaded.data.image.url, alt: 'Bassäng från sidan' })
   assert.equal(detail.data.quiz.questions[0].correctIndex, undefined)
   assert.equal(imageReads, 3)
+  live.closed_at = publishedAt
+  hidden = true
+  assert.equal((await swimmerCall({ quiz: 'detail', id: quizId })).code, 404)
+  assert.equal(imageReads, 3)
+  const reuse = { action: 'save-quiz', createId: id(82), copyFrom: quizId,
+    draft: { ...draft, questions: withPicture(foreign.id) } }
+  // Only pictures actually used by the source quiz may be reused across coaches.
+  assert.equal((await call(coachCode, {}, reuse)).code, 400)
+  live.questions = withPicture(foreign.id)
+  live.cards_hidden = true
+  assert.equal((await call(coachCode, {}, reuse)).code, 200)
+  assert.deepEqual(copy.questions[0].image, { id: foreign.id, alt: 'Bassäng från sidan' })
+  assert.equal(copy.published_at, undefined)
+  assert.equal(copy.target_profiles, null)
+  assert.equal(copy.cards_hidden, undefined)
+  assert.equal(copy.created_by, coach)
+  assert.notEqual(copy.id, live.id)
 })
 
 const pgliteModule = process.env.SIMKOLL_PGLITE_MODULE
@@ -458,6 +514,9 @@ test('Quiz SQL scopes invitations, answers, live results and notifications to th
     const teamMigration = await readFile(new URL('../supabase/migrations/169_quiz_teams.sql', import.meta.url), 'utf8')
     await db.exec(teamMigration)
     await db.exec(teamMigration)
+    const visibility = await readFile(new URL('../supabase/migrations/213_quiz_card_visibility.sql', import.meta.url), 'utf8')
+    await db.exec(visibility)
+    await db.exec(visibility)
     await db.exec('set role authenticated')
     await assert.rejects(db.query('select public.club_quiz_team_scores($1,null)', [quizId]), /permission denied/)
     await assert.rejects(db.query('select public.club_quiz_leaderboard($1,null)', [quizId]), /permission denied/)
@@ -502,6 +561,27 @@ test('Quiz SQL scopes invitations, answers, live results and notifications to th
     assert.deepEqual(await submit(quizId, junior, [1, 0]), saved)
     const closedCard = (await cards(junior, 'junior')).find(card => card.id === quizId)
     assert.ok(closedCard.closed_at && closedCard.submitted_at)
+    const hasCard = async () => (await cards(junior,'junior')).some(card=>card.id===quizId)
+    await db.query('update public.club_quiz_answers set card_hidden=true where quiz_id=$1 and profile_id=$2',[quizId,junior])
+    assert.equal(await hasCard(),false)
+    const rosterWithCard = await sql('select public.club_quiz_roster($1,null) as data',[quizId])
+    assert.equal(rosterWithCard.find(person=>person.id===junior).cardHidden,true)
+    await db.query('update public.club_quizzes set cards_hidden=true where id=$1',[quizId])
+    await db.query('update public.club_quiz_answers set card_hidden=false where quiz_id=$1 and profile_id=$2',[quizId,junior])
+    assert.equal(await hasCard(),false)
+    const library = await sql('select public.club_quiz_library(null) as data')
+    assert.equal(library.find(q=>q.id===quizId).cards_hidden,true)
+    await db.exec('begin')
+    try {
+      await db.query(`insert into public.club_quizzes (title,questions,published_at,closed_at,target_groups)
+        select 'Omgång ' || n, $1, now(), now(), array['junior'] from generate_series(1,101) n`, [JSON.stringify(questions)])
+      const archive = await sql('select public.club_quiz_library(null) as data')
+      assert.equal(archive.length,library.length+101)
+      assert.ok(archive.some(row=>row.id===quizId && row.cards_hidden))
+    } finally { await db.exec('rollback') }
+    await db.query('update public.club_quizzes set cards_hidden=false where id=$1',[quizId])
+    assert.equal(await hasCard(),true)
+    assert.deepEqual(await submit(quizId, junior, [1, 0]), saved)
     assert.equal((await cards(juniorPeer, 'junior')).some(card => card.id === quizId), false)
 
     await db.query(`insert into public.club_quizzes (id,title,questions,published_at,target_groups,target_profiles)

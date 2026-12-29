@@ -15,7 +15,7 @@
 .gear-level { gap:14px; color:var(--cyan) }
 .gear-level .tc-track { flex:1; height:7px; background:#0f3758 }
 .gear-tabs,.gear-kinds,.gear-variants { display:grid; gap:9px; grid-template-columns:repeat(3,minmax(0,1fr)) }
-.gear-kinds { grid-template-columns:repeat(5,minmax(0,1fr)) }
+.gear-kinds { grid-template-columns:repeat(var(--kinds,5),minmax(0,1fr)) }
 .tc .gear-kinds button { flex-direction:column; gap:3px; padding:10px 2px; position:relative; background:linear-gradient(#173c5d,#071f3e); font-size:14px }
 .tc .gear-kinds button i { position:absolute; top:5px; right:7px; font-size:13px; font-style:normal; color:#65ffd5 }
 .tc .gear-kinds .gear-art { width:70px; height:46px; filter:drop-shadow(0 3px 4px #0006) }
@@ -187,4 +187,46 @@
 .gear-prints canvas { display:block; width:100%; max-height:56px; object-fit:contain; filter:drop-shadow(0 2px 3px #00102b) }
 @container career (max-width:760px) {
   .gear-prints { grid-template-columns:repeat(5,minmax(0,1fr)); padding:8px; gap:4px }
+}
+
+.gear-art.gear-tech {object-fit:contain}
+.gear-collection {grid-template-columns:minmax(274px,34%) minmax(0,1fr)}
+.gear-collection .gear-variants {grid-template-columns:repeat(2,minmax(0,1fr))}
+.tc .gear-collection .gear-variants button {display:grid;grid-template-columns:40% auto;gap:0 3px;padding:8px 5px;line-height:1.24;min-height:80px}
+.tc .gear-collection .gear-variants span {font-size:13px;gap:4px;letter-spacing:-.02em}
+.tc .gear-collection .gear-variants b {margin:0;font-size:12px}
+.tc .gear-collection .gear-variants .gear-art {grid-row:span 2;width:100%;height:62px;filter:drop-shadow(0 4px 3px #010924a6)}
+.tc .gear-collection .gear-spot {min-height:294px}
+.tc .gear-spot .gear-tech {height:240px;max-width:94%;margin:0 0 18px}
+.sc-game .tc .gear-collection .kit-fitting canvas {height:260px;max-width:100%;object-fit:contain}
+.gear-condition {display:grid;grid-column:1/-1;gap:10px;padding:16px 18px;border-block:1px solid #295378;background:#03173396;font-size:14px}
+.gear-condition>div {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.gear-condition span {color:var(--pale)}
+.gear-condition .gear-life {gap:3px;flex-wrap:nowrap}
+.gear-life i {height:8px;flex:1;background:#254662;border-radius:2px}
+.gear-life i[data-full=true] {background:var(--gear)}
+.gear-stats span {display:grid;gap:2px;font-size:12px}
+.gear-stats b {font-size:18px;color:white;font-variant-numeric:tabular-nums}
+.gear-condition .gear-replace {flex-wrap:wrap;color:var(--gold)}
+.gear-condition .gear-replace span {max-width:35ch}
+.tc .gear-condition .gear-replace button {font-size:14px;min-height:44px}
+.tc .gear-condition details p {color:var(--pale);line-height:1.5}
+@container career (max-width:820px) {
+  .gear-collection {grid-template-columns:minmax(0,1fr)}
+  .gear-collection .gear-variants {grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+  .tc .gear-collection .gear-variants button {display:flex;min-width:0;gap:3px;padding:5px 0}
+  .tc .gear-collection .gear-variants span {gap:1px;font-size:clamp(10px,2.85cqw,14px)}
+  .tc .gear-collection .gear-variants .gear-art {display:block;height:45px}
+  .tc .gear-collection .gear-variants small {font-size:11px}
+  .tc .gear-collection .gear-variants b {display:none}
+}
+@container career (max-width:570px) {
+  .gear-kinds:has(button:nth-child(6)) {grid-template-columns:repeat(3,minmax(0,1fr))}
+  .tc .gear-kinds:has(button:nth-child(6)) button {flex-direction:row;gap:1px;min-height:44px;padding:4px;font-size:11px}
+  .tc .gear-kinds:has(button:nth-child(6)) .gear-art {width:27%;height:32px}
+  .tc .gear-collection .gear-spot {min-height:207px}
+  .tc .gear-spot .gear-tech {height:155px;margin-bottom:8px}
+  .sc-game .tc .gear-collection .kit-fitting canvas {height:165px}
+  .gear-condition {font-size:13px;padding:12px}
+  .gear-stats span {font-size:11px}
 }

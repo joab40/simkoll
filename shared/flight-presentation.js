@@ -24,6 +24,7 @@ export function flightChartPoints(line, days, sky) {
       date: point.date,
       value: point.value,
       newTimeLift: point.timeLift > 0 && point.events.some(event => event.date === point.date),
+      ...(point.levelWeeks ? {levelWeeks:point.levelWeeks} : {}),
       ...(point.limited ? { limited: true } : {}),
       ...(heavy ? { heavy: true } : {}),
     }

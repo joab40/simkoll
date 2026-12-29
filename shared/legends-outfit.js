@@ -1,4 +1,5 @@
-import { shopCapPrints, defaultSize, personalDetails, presets } from './legends-player.js'
+import { shopCapPrints, defaultSize, personalDetails, presets, wearOutfit, saveOutfit } from './legends-player.js'
+import { techSuit } from './legends-tech-suits.js'
 
 // One source of truth for the cover, clothing editor, shop preview and purchase.
 // Old accounts keep their indexed colours and prints until the first custom edit.
@@ -100,14 +101,29 @@ const editions = {
   suit:['plain','wave','prism','bolt'], wraps:[0,1,2,2], band:[0,1,1,2],
 }
 export function wearable(item) {
-  return !!item && Object.hasOwn(editions,item.icon)
+  return !!item && (item.icon==='tech'||Object.hasOwn(editions,item.icon))
 }
 export const editionFor=item=>editions[item.icon]?.[Number(item.id.split('-')[1])]
+export function removeTechSuit(model){
+  const plain=look=>techSuit(look.design?.print)?customize(look,starterKits(look.avatar)[0].design):look
+  const current=plain(model)
+  if(!model.outfits?.[1])return current
+  return {...current,outfits:saveOutfit(plain(wearOutfit(model,1)),1).outfits}
+}
 export function wearProduct(model,item,capPrint) {
   if(!wearable(item)) return model
   const tier=Number(item.id.split('-')[1])
   const choice=editionFor(item)
   switch(item.icon) {
+    case 'tech': {
+      const fit=look=>customize(swimwearOnly({...look,suit:0,raceSuit:item.profile}),{
+        shirt:item.base,shorts:item.base,pattern:item.id,trim:item.color,
+      })
+      const fitted=fit(model)
+      // Keep the cap, goggles and accessories of an existing race outfit.
+      if(model.outfits?.[1])fitted.outfits=saveOutfit(fit(wearOutfit(model,1)),1).outfits
+      return fitted
+    }
     case 'swim': return {...model,goggles:choice,position:tier===4?0:1}
     case 'cap': return {...model,cap:shopCapPrints.includes(capPrint)?capPrint:choice}
     case 'fins': return {...model,fins:1,finColor:choice}

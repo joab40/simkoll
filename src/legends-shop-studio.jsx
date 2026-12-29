@@ -125,7 +125,9 @@ export default function ShopStudio(){
               </label>
             })}
           </div>)}
-          <p>100 Gainz ger en nivå inom området. Vid uppgradering dras värdet av den bästa ägda modellen i serien av. Tidigare köp behålls.</p>
+          <p>100 Gainz ger en nivå inom området. {family.key==='tech'
+            ? 'Varje modell köps separat. Efter 20 lopp kan simmaren ersätta dräkten för en fjärdedel av priset, avrundat uppåt.'
+            : 'Vid uppgradering dras värdet av den bästa ägda modellen i serien av. Tidigare köp behålls.'}</p>
         </div>
       </div>}
   </section>

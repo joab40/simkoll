@@ -21,6 +21,7 @@ export const MODULE_HELP = {
   ],
   'flight-record': [
     'Flight Record visar en uppskattad formkurva inför tävlingar.',
+    '50 följer simmarens egen normalnivå. Markeringen Tecken på ny nivå kan visas när simmarens svar har legat högre under minst fem av sex hela veckor jämfört med de fyra veckorna före. Öppna markeringen under kurvan för att se hur jämförelsen gjordes.',
     'Öppna gruppöversikten för att jämföra kurvor. Du kan välja vilka faktorer som påverkar kurvan för klubben eller en grupp. Simmarens egna inställningar har företräde.',
   ],
   games: [
@@ -83,6 +84,7 @@ export const MODULE_HELP = {
     'Skapa quiz, omröstningar och andra aktiviteter för simmarna.',
     'Välj Importera frågor för ett kunskapsquiz eller en lagtävling. Kopiera instruktionen till ChatGPT och klistra in svaret, eller välj en fil med JSON, vanlig text eller CSV. Granska facit och välj vilka frågor du vill ta med.',
     'Välj aktivitet, skriv frågor och välj vilka som ska delta. Du kan låta simmarna svara på egen hand eller leda ett livequiz och visa resultaten för gruppen.',
+    'När aktiviteten är avslutad kan skaparen eller en administratör välja Dölj för alla simmare eller dölja enskilda kort under Svarstatus. Frågorna och resultaten finns kvar under Mina aktiviteter. Sök på titeln och välj Återanvänd för att redigera en ny omgång och välja mottagare. Ta bort permanent raderar även svaren.',
   ],
   followup: [
     'Följ varje simmares närvaro mot simmålet, se trender och hitta mål och samtal att följa upp.',

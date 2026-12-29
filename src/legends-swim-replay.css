@@ -1,0 +1,70 @@
+.sc-game .sc-screen-replay {
+  grid-template-columns:minmax(0,1fr); align-content:start;
+  background:linear-gradient(125deg,#06162ff5,#05325cec 56%,#03213af9),var(--arena) center/cover;
+}
+.wr-room { max-width:1200px; width:100%; margin:auto; }
+.wr-head p { margin-top:5px; font-size:14px; }
+.wr-help { font-size:14px; color:var(--pale); }
+.wr-help summary { color:var(--cyan); font-weight:700; cursor:pointer; padding-block:4px; }
+.wr-help p { margin-top:8px; max-width:72ch; }
+.wr-summary {
+  display:grid; grid-template-columns:repeat(4,1fr); border-block:1px solid #347290;
+  padding:12px 0; gap:10px; text-align:center;
+}
+.wr-summary div { display:grid; gap:2px; align-content:space-between; }
+.wr-summary small,.wr-sets small { font-size:13px; font-weight:550; color:var(--pale); }
+.wr-summary strong { font-size:clamp(20px,3cqw,30px); line-height:1.2; letter-spacing:-.03em; }
+.wr-summary div:first-child strong { color:var(--cyan); }
+.wr-layout { display:grid; grid-template-columns:minmax(0,1.9fr) minmax(305px,1fr); align-items:start; gap:20px; }
+.wr-player,.wr-sets,.wr-duel { display:grid; grid-template-columns:minmax(0,1fr); min-width:0; gap:12px; }
+.wr-pool {
+  position:relative; border:1px solid #3083ad; border-radius:17px; overflow:hidden;
+  background:linear-gradient(135deg,#0a5888,#082c53); aspect-ratio:1.75; width:100%;
+}
+.wr-pool canvas { position:absolute; inset:0; width:100%; height:100%; }
+.wr-overlay {
+  position:absolute; top:10px; left:10px; right:10px; display:flex; justify-content:space-between;
+  align-items:center; gap:6px; font-size:clamp(13px,1.8cqw,17px); pointer-events:none;
+}
+.wr-overlay b { padding:5px 11px; background:#041933e0; color:white; border-radius:10px; }
+.wr-overlay b:last-child { color:var(--gold); }
+.wr-flat { height:100%; display:grid; place-content:center; text-align:center; gap:8px; padding-top:32px; }
+.wr-flat progress { accent-color:var(--cyan); width:100%; }
+.wr-position { font-size:14px; color:var(--pale); gap:5px; }
+.wr-position strong { color:white; }
+.wr-player input[type=range] { width:100%; min-width:0; cursor:pointer; margin:0; height:26px; accent-color:var(--cyan); }
+.wr-controls { display:grid; grid-template-columns:1fr auto 1fr; gap:8px; }
+.wr-room .wr-controls button:not(.sl-race-button), .wr-controls select { padding:8px 10px; min-height:46px; font-size:15px; }
+.wr-controls select {
+  color:white; font:inherit; font-weight:700; background:#0b3258; border:1px solid #3676a0;
+  border-radius:12px; min-width:64px; cursor:pointer;
+}
+.wr-note { font-size:13px; color:var(--pale); line-height:1.5; margin-top:5px; }
+.wr-sets { padding:14px; border-radius:17px; background:#021932d9; border:1px solid #266486; }
+.wr-sets>.pb-between span { font-size:14px; color:var(--cyan); }
+.wr-list { display:grid; max-height:255px; overflow:auto; gap:6px; }
+.wr-room .wr-list button:not(.sl-race-button) {
+  display:grid; grid-template-columns:20px 1fr auto; text-align:left; font-size:14px; padding:8px;
+}
+.wr-list button span:first-child { color:var(--cyan); font-size:13px; text-align:center; }
+.wr-list button small { display:block; margin-top:3px; }
+.wr-laps { display:flex; gap:5px; overflow:auto; padding-bottom:3px; }
+.wr-room .wr-laps button:not(.sl-race-button) { flex:1 0 62px; display:grid; gap:2px; font-size:13px; padding:7px 4px; }
+.wr-room button.wr-chase:not(.sl-race-button) { color:var(--gold); border:1px solid #dca642; background:#322b2f; }
+.wr-room :is(.wr-laps,.wr-list) button:focus-visible { outline-offset:-3px; }
+@container career (max-width:870px) {
+  .wr-layout { grid-template-columns:minmax(0,1fr); gap:14px; }
+  .wr-summary { gap:3px; }
+  .wr-summary small { font-size:11px; }
+  .wr-summary strong { font-size:18px; }
+  .wr-head .pb-actions { flex:1 0 100%; }
+  .wr-head button { flex:auto; }
+  .wr-room .wr-controls button:not(.sl-race-button) { padding:6px; font-size:14px; }
+}
+@container career (max-width:420px) {
+  .wr-summary { grid-template-columns:1.25fr .85fr .75fr 1fr; }
+  .wr-summary div { text-wrap:balance; }
+  .wr-pool { aspect-ratio:1.45; }
+  .wr-player { gap:8px; }
+  .wr-sets { padding:10px; }
+}

@@ -5,6 +5,7 @@ import { defaultFlightPbSettings, FLIGHT_PRACTICE_BOOST_DAYS, flightPbCandidates
 
 export const FLIGHT_RECENT_DAYS = 7
 export const FLIGHT_BASELINE_DAYS = 28
+export const FLIGHT_LEVEL_HISTORY_DAYS = (4 + 6) * 7
 export const FLIGHT_TIME_BASELINE_DAYS = 56
 export const FLIGHT_MAX_TIME_LIFT = 5
 
@@ -213,12 +214,42 @@ function timeEffect(date, liftByDate, timeBoost, strength) {
     : { lift: raceLift, events: raceEvents }
 }
 
+// A milestone compares the original 1–5 signals against a fixed earlier
+// period. The daily score already has a moving reference. Do not recenter
+// that score a second time or turn a race/taper bonus into a milestone.
+function levelChange(date, byDate, wanted, weights, totalWeight) {
+  if (wanted.length < 2 || coachWeekMonday(date)!==date || !byDate.has(coachWeekAddDays(date,-FLIGHT_LEVEL_HISTORY_DAYS))) return
+  const weeks=Array.from({length:10},(_,i)=>Array.from({length:7},(_,j)=>
+    byDate.get(coachWeekAddDays(date,7*i+j-FLIGHT_LEVEL_HISTORY_DAYS))))
+  // Keep the last two reference weeks too, so one dip in a plateau
+  // doesn't start a new milestone as the oldest diary days drop off.
+  const deltas=Array(8).fill(0)
+  let weight=0, signals=0
+  for(const {key} of wanted){
+    const means=weeks.map(week=>{
+      const values=week.map(day=>day?.[key]).filter(v=>Number.isFinite(v)&&v>=1&&v<=5)
+      return values.length>=3 ? values.reduce((sum,v)=>sum+v,0)/values.length : null
+    })
+    // Always use the same set of signals for the entire comparison.
+    if(means.includes(null))continue
+    const reference=median(means.slice(0,4))
+    for(let i=0;i<8;i++)deltas[i]+=weights[key]*(means[i+2]-reference)
+    weight+=weights[key]
+    signals++
+  }
+  if(signals<2||weight<totalWeight*.6)return
+  const [penultimate,last,...higher]=deltas.map(delta=>delta/weight>=.4-1e-9)
+  const count=higher.filter(Boolean).length
+  if(!penultimate&&!last&&higher[0]&&higher[5]&&count>=5)return count
+}
+
 export function flightLine(days, contextDays, timeLifts, weights, customMeasures = [], taperAdjustments = [], boosts = defaultFlightBoostSettings, pbBoosts = defaultFlightPbSettings(boosts.times)) {
   const wanted = [...FLIGHT_SIGNALS, ...customMeasures].filter(signal => weights[signal.key] > 0)
   const totalWeight = wanted.reduce((total, signal) => total + weights[signal.key], 0)
   const byDate = new Map([...contextDays, ...days].map(day => [day.date, day]))
   const liftByDate = pickTimeLifts(timeLifts, boosts.times, pbBoosts, weights.times)
   const taperByDate = new Map(taperAdjustments.map(adjustment => [adjustment.date, adjustment]))
+  let nextLevelDate
   return days.map(day => {
     const window = Array.from({ length: FLIGHT_RECENT_DAYS + FLIGHT_BASELINE_DAYS }, (_, offset) => coachWeekAddDays(day.date, -offset))
     const recent = window.slice(0, FLIGHT_RECENT_DAYS)
@@ -242,7 +273,11 @@ export function flightLine(days, contextDays, timeLifts, weights, customMeasures
     const withTimeLift = base == null ? null : base + timeLift
     const taperSteps = taper ? taperBoostSteps(taper, boosts.taper) * weights.taper / 100 : 0
     const adjusted = withTimeLift == null ? null : Math.max(0, Math.min(100, withTimeLift + taperSteps))
+    const levelWeeks = base!=null && !limited && (!nextLevelDate || day.date>=nextLevelDate)
+      ? levelChange(day.date,byDate,wanted,weights,totalWeight) : null
+    if(levelWeeks)nextLevelDate=coachWeekAddDays(day.date,42)
     return {
+      ...(levelWeeks && {levelWeeks}),
       date: day.date, value: adjusted == null ? null : round(adjusted), base: base == null ? null : round(base), limited,
       timeLift: timeLift == null ? null : round(timeLift), events, components, usedWeight, totalWeight,
       taper, taperEffect: taper && adjusted != null ? round(adjusted - withTimeLift) : null,

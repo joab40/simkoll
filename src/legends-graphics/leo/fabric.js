@@ -1,5 +1,7 @@
 import { clubColors } from '../../../shared/legends-outfit.js'
 import { presets } from '../../../shared/legends-player.js'
+import { techSuit } from '../../../shared/legends-tech-suits.js'
+import { printTech } from '../tech-fabric.js'
 import { eyes, hair, skin, skinTones } from '../materials.js'
 
 const region={x:192,y:0,width:624,height:1536}
@@ -32,18 +34,20 @@ function ramp(hex,midpoint) {
 
 // Screen prints are applied only to the two fabric zones, so that the
 // hands, emblem, piping and shadows stay in front of every pattern.
-function printMask(pattern,texture) {
+function printMask(pattern,texture,avatar) {
   const sheet=document.createElement('canvas')
   sheet.width=texture.width
   sheet.height=texture.height
   const ctx=sheet.getContext('2d')
   ctx.translate(-region.x,-region.y)
   ctx.fillStyle='white'
-  drawFabricPattern(ctx,pattern)
+  drawFabricPattern(ctx,pattern,avatar)
   return ctx.getImageData(0,0,sheet.width,sheet.height).data
 }
 
-export function drawFabricPattern(ctx,pattern) {
+export function drawFabricPattern(ctx,pattern,avatar=1) {
+  const suit=techSuit(pattern)
+  if(suit)return printTech(ctx,suit,avatar)
   ctx.save()
   switch (pattern) {
     case 'aurora':
@@ -190,13 +194,13 @@ export function createJersey(image,id=1) {
   const dye=createDyedTexture(image,original,levels,(x,y,r,g,b)=>{
     if(legs && y>=(id===1?963:974) && r>84 && r>g && g>b)return 'legs'
     return teamFabricAt(id,x,y,r,g,b) || detailAt(id,x,y,r,g,b)
-  })
+  },id)
   return (kit,model=preset)=>dye({...kit,skin:skin[model.skin][1],eyes:eyes[model.eyes],
     legs:model.skin!==preset.skin || (id===1&&model.suit<2)?model.skin:undefined,
     hairColor:hair[model.hairColor][1],hairFinish:model.hairFinish||0})
 }
 
-export function createDyedTexture(image,original,levels,zoneAt) {
+export function createDyedTexture(image,original,levels,zoneAt,avatar) {
   const canvas=document.createElement('canvas')
   canvas.width=image.naturalWidth
   canvas.height=image.naturalHeight
@@ -216,7 +220,8 @@ export function createDyedTexture(image,original,levels,zoneAt) {
   let last=original,mask
   return next=>{
     const changed=next.pattern!==last.pattern
-    if(changed)mask=next.pattern==='plain'?null:printMask(next.pattern,texture)
+    if(changed)mask=next.pattern==='plain'?null:printMask(next.pattern,texture,avatar)
+    const printed=techSuit(next.pattern)
     let redraw=false
     for(const [part,indices] of Object.entries(zones)){
       const cloth=part==='shirt'||part==='shorts'
@@ -237,7 +242,11 @@ export function createDyedTexture(image,original,levels,zoneAt) {
           const color=table ? table[sample+n] : source[i+n]
           if(finish===2)pixels[i+n]=color*(.38+.62*shine**3)
           else if(finish)pixels[i+n]=color+(255-color)*(finish===1?.44*shine**6:.35*shine)
-          else pixels[i+n]=alpha?color*(1-alpha)+print[sample+n]*alpha:color
+          else if(printed&&alpha){
+            const light=sample/(3*midpoint)
+            const dye=mask[i+n]*Math.min(1,light)+Math.max(0,light-1)*(midpoint<60?24:60)
+            pixels[i+n]=color*(1-alpha)+dye*alpha
+          }else pixels[i+n]=alpha?color*(1-alpha)+print[sample+n]*alpha:color
         }
       }
     }

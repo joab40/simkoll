@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from 'react'
 import { exercises } from '../shared/legends-training.js'
 import { catalog, families, stations, product, level, stationGainz, availability, bestOwned, effectText, priced, selection } from '../shared/legends-shop.js'
-import { clubCap, shopCapPrints, options } from '../shared/legends-player.js'
+import { avatarCategory, clubCap, shopCapPrints, options, wearOutfit } from '../shared/legends-player.js'
+import { replacementPrice, suitCondition, suitLife } from '../shared/legends-tech-suits.js'
 import { editionFor, wearable, wearProduct } from '../shared/legends-outfit.js'
 import { capName } from './legends-graphics/caps.js'
 import { Cap } from './legends-wardrobe.jsx'
@@ -11,11 +12,15 @@ import './legends-shop.css'
 
 export const shortNames = {
   swim:'Glasögon',cap:'Mössa',suit:'Dräkt',watch:'Klocka',strength:'Vikter',shoes:'Lyftskor',wraps:'Lindor',straps:'Remmar',
-  belt:'Bälte',grips:'Handtag',sneakers:'Skor',mat:'Matta',band:'Pulsband',
+  belt:'Bälte',grips:'Handtag',sneakers:'Skor',mat:'Matta',band:'Pulsband',tech:'Techdräkter',
 }
 function defaultProduct(center,family){
   const featured=family.items.find(item=>item.id===center.shop?.value.featured?.[family.key])
   if(featured)return featured
+  if(family.key==='tech'){
+    const active=family.items.find(item=>item.id===center.extras?.turn)
+    return active||bestOwned(center,family)||family.items[0]
+  }
   const best=bestOwned(center,family)
   return family.items.find(item=>item.cost>(best?.cost||0))||best
 }
@@ -47,6 +52,32 @@ function PriceBreakdown({item,price,credit,best}){
   </div>
 }
 
+function SuitStats({stats,owned,renew,item,pending,coins}){
+  const {left,races,meters,pbs,renewals,compression}=stats
+  const cost=replacementPrice(item)
+  return <div className="gear-condition">
+    <div><b>{left?left+' av '+suitLife+' lopp kvar':'Utsliten'}</b><span>Kompression {compression} %</span></div>
+    <div className="gear-life" aria-hidden="true">{Array.from({length:suitLife},(_,i)=>
+      <i key={i} data-full={i<left}/>)}</div>
+    {owned&&<div className="gear-stats">
+      <span>Lopp<b>{number(races)}</b></span><span>Meter<b>{number(meters)}</b></span>
+      <span>PB-sänkningar<b>{pbs}</b></span><span>Dräkter<b>{renewals+1}</b></span>
+    </div>}
+    {!left&&<div className="gear-replace">
+      <span>Behåll stilen eller ersätt dräkten för 20 nya lopp. Statistiken följer med.</span>
+      <button type="button" className="sc-primary" onClick={renew} disabled={pending||coins<cost}>
+        {coins<cost?'Saknar '+number(cost-coins)+' mynt':'Köp ny och använd · '+number(cost)+' mynt'}</button>
+    </div>}
+    <details>
+      <summary>Så fungerar slitaget</summary>
+      <p>Dräkten ger upp till 0,2 % kortare tid i spelet. Efter tio lopp börjar kompressionen avta. När den är slut behåller du dräktens utseende, profil och träningsbonus.</p>
+      <p>Sparade testlopp, Rekordjakten, dueller och tourlopp räknas, även när du simulerar. Träning, repriser, KM och lagkapp sliter inte på dräkten.</p>
+      <p>Vill du spara dräkten till nästa tävling? Ta av den under Mina köp i Avatarstudion. Du behåller träningsbonusen.</p>
+      <p>Statistiken gäller alla exemplar av samma modell. Första tiden i en gren är en startpunkt. Bara förbättringar av tidigare PB räknas här.</p>
+    </details>
+  </div>
+}
+
 export function LoadoutButton({item,label,onClick,disabled}){
   return <button type="button" className="gear-equipped" onClick={onClick} disabled={disabled}>
     {item?<GearArt item={item}/>:<b aria-hidden="true">+</b>}
@@ -72,10 +103,14 @@ export default function Shop({initial,center,send,pending,train,player,openStudi
   const mode=item.mode||area.modes[0]
   const current=product(center.extras[mode])
   const cap=item.icon==='cap'
+  const tech=item.icon==='tech'
+  const jammers=avatarCategory(player.model.avatar)==='Herr'
+  const stats=tech&&suitCondition(center,item.id)
   const wornPrint=player.model.cap
   const keepPrint=wornPrint===clubCap || (active && shopCapPrints.includes(wornPrint))
   const selectedPrint=cap ? (print??(keepPrint?wornPrint:editionFor(item))) : null
-  const restyle=cap && active && print!==null && print!==player.model.cap
+  const restyle=active&&(cap&&print!==null&&print!==player.model.cap||
+    tech&&wearOutfit(player.model,1).design?.print!==item.id)
   const preview=useMemo(()=>wearable(item) && wearProduct(player.model,item,selectedPrint),[player.model,item,selectedPrint])
   const equip=owned&&!active
   const selectable=!pending&&!missing&&!short&&(!active||item.mode)
@@ -86,16 +121,18 @@ export default function Shop({initial,center,send,pending,train,player,openStudi
     if(!wearable(choice))setFitting(false)
     setReceipt(null)
   }
-  async function purchase(){
+  async function purchase(renew=false){
     if(!selectable)return
-    const action=owned?'equip':'gear'
-    const remove=active&&!restyle
+    const action=owned&&!renew?'equip':'gear'
+    const remove=active&&!restyle&&!renew
     const ok=await send({action,product:item.id,remove,revision:center.revision,
       ...(!remove && shopCapPrints.includes(selectedPrint) && {capPrint:selectedPrint}),
       ...(!owned && {quotedPrice:price,shopRevision:center.shop?.revision||0}),
+      ...(renew&&{renew:true,quotedPrice:replacementPrice(item),shopRevision:center.shop?.revision||0}),
       ...(preview&&!remove && {wearRevision:player.revision})})
-    if(ok)setReceipt(!owned?{text:(upgrade?'Uppgraderat till ':'Du använder nu ')+item.name,price}:
-      {text:restyle?'Nytt motiv · '+capName(selectedPrint,player.model.swimClub):active?'Träningsbonusen är av.':'Utrustningen är vald.'})
+    if(ok)setReceipt(renew?{text:'Ny dräkt · 20 lopp kvar',price:replacementPrice(item)}:
+      !owned?{text:(upgrade?'Uppgraderat till ':'Du använder nu ')+item.name,price}:
+      {text:restyle?(tech?item.name+' är på.':'Nytt motiv · '+capName(selectedPrint,player.model.swimClub)):active?'Träningsbonusen är av.':'Utrustningen är vald.'})
   }
   const stationLabel=area.id==='swim'?'simhallen':area.id==='strength'?'gymmet':'landträningen'
   const note=item.mode
@@ -119,20 +156,20 @@ export default function Shop({initial,center,send,pending,train,player,openStudi
       <div className="tc-track" aria-hidden="true"><i style={{width:gainz%100+'%'}}/></div>
       <span>{gainz%100} / 100 Gainz</span>
     </div>
-    <div className="gear-kinds" role="group" aria-label="Utrustningstyp">
+    <div className="gear-kinds" role="group" aria-label="Utrustningstyp" style={{'--kinds':inventory.length}}>
       {inventory.map(f=>{
         const chosen=f.items.find(k=>availability(center,k).active)
         const owned=Boolean(bestOwned(center,f)?.cost)
         const display=f===family?item:defaultProduct(center,f)
         return <button type="button" key={f.key} aria-label={f.name} disabled={pending}
           aria-pressed={family.key===f.key} onClick={()=>select(f)}>
-          <GearArt item={display}/>
+          <GearArt item={display} jammers={jammers}/>
           <span>{shortNames[f.key]||f.name}</span>
           {owned&&<i aria-label={chosen?.cost?'Används':'Äger'}>{chosen?.cost?'✓':'•'}</i>}
         </button>
       })}
     </div>
-    <div className="gear-rack">
+    <div className={tech?'gear-rack gear-collection':'gear-rack'}>
       <div className="gear-variants" role="group" aria-label="Modell" style={{'--columns':family.items.length}}>
         {family.items.map(base=>{
           const entry=priced(base,center.shop)
@@ -141,8 +178,8 @@ export default function Shop({initial,center,send,pending,train,player,openStudi
             onClick={()=>select(family,base)} style={{'--hue':entry.color}}
             aria-label={entry.name+', '+(status.active?'vald':status.owned?'ägs':
               (status.missing?'kräver nivå '+entry.level+', ':'')+(status.price?status.price+' mynt':'gratis'))}>
-            <GearArt item={entry}/>
-            <span>{entry.label}<small>{status.active?'Vald':status.owned?'Äger':status.missing?'Nivå '+entry.level:'Upplåst'}</small></span>
+            <GearArt item={entry} jammers={jammers}/>
+            <span>{entry.label}<small>{status.active?'Vald':status.owned?'Äger':status.missing||tech?'Nivå '+entry.level:'Upplåst'}</small></span>
             <b>{status.owned?'✓':status.price?number(status.price)+' ◉':'Gratis'}</b>
           </button>
         })}
@@ -150,8 +187,8 @@ export default function Shop({initial,center,send,pending,train,player,openStudi
       <div className="gear-display" data-purchased={receipt?.price!=null}>
         <div className="gear-spot">
           {preview && fitting ? <div className="kit-fitting">
-            <Illustration model={preview} view={['swim','cap'].includes(item.icon)?'face':['fins','suit'].includes(item.icon)?'stage':'torso'}/>
-          </div>:cap?<Cap club={player.model.swimClub} id={selectedPrint} className="gear-art gear-cap"/>:<GearArt item={item}/>}
+            <Illustration model={preview} view={['swim','cap'].includes(item.icon)?'face':['fins','suit','tech'].includes(item.icon)?'stage':'torso'}/>
+          </div>:cap?<Cap club={player.model.swimClub} id={selectedPrint} className="gear-art gear-cap"/>:<GearArt item={item} jammers={jammers}/>}
           {preview&&<button type="button" className="gear-try" aria-pressed={fitting} disabled={pending}
             onClick={()=>setFitting(!fitting)}>{fitting?'Visa produkt':'Prova på '+player.nickname}</button>}
           {receipt?.price!=null && <div className="gear-sparkles" aria-hidden="true">
@@ -159,13 +196,14 @@ export default function Shop({initial,center,send,pending,train,player,openStudi
           </div>}
         </div>
         <div className="gear-description">
-          <div className="sc-caption">{area.name} · {owned?'I samlingen':'Nivå '+item.level}</div>
+          <div className="sc-caption">{tech?(jammers?'Jammer':'Knälång dräkt'):area.name} · {owned?'I samlingen':'Nivå '+item.level}</div>
           <h3 aria-live="polite">{item.name}{cap && ' · '+capName(selectedPrint,player.model.swimClub)}{item.icon==='swim' && ' · '+options.goggles[preview.goggles]}</h3>
-          <GearEffects item={item} compare={compare}/>
-          <p>{item.mode?exercises[mode].title+' · ':''}{note}</p>
-          {cap ? <small>Motiven är gratis i Avatarstudion. Priset gäller träningsbonusen.</small> : preview && <small>{active?'Ändra stilen fritt i Avatarstudion.':'Din avatar får stilen när du väljer modellen.'}</small>}
+          {tech?<b>{options.raceSuit[item.profile]} · {effectText(item)}</b>:<GearEffects item={item} compare={compare}/>}
+          <p>{tech?'Upp till 0,2 % snabbare i lopp. Extra Gainz gäller i Vändningsjakten.':(item.mode?exercises[mode].title+' · ':'')+note}</p>
+          {tech?<small>{player.model.outfits?.[1]?'Byter också dräkten i din sparade tävlingsstil.':'Dräkten används av din avatar i loppen.'}</small>:cap ? <small>Motiven är gratis i Avatarstudion. Priset gäller träningsbonusen.</small> : preview && <small>{active?'Ändra stilen fritt i Avatarstudion.':'Din avatar får stilen när du väljer modellen.'}</small>}
           {item.mode&&current&&!active&&<small>Ersätter {current.name} i {exercises[mode].title.toLowerCase()}. Du behåller båda.</small>}
         </div>
+        {tech&&<SuitStats {...{stats,owned,item,pending}} coins={center.coins} renew={()=>purchase(true)}/>}
         {cap && <div className="gear-prints" role="group" aria-label="Mössmotiv">
           {[editionFor(item),...shopCapPrints].map(id=><button type="button" key={id}
             title={capName(id,player.model.swimClub)} aria-label={capName(id,player.model.swimClub)} aria-pressed={id===selectedPrint} disabled={pending}
@@ -186,8 +224,8 @@ export default function Shop({initial,center,send,pending,train,player,openStudi
               {upgrade && <span>Du behåller dina tidigare modeller.</span>}
             </>}
           </div>
-          <button type="button" disabled={!selectable} className={owned?'gear-use':'sc-primary'} onClick={purchase}>
-            {pending?'Sparar…':missing?'Låst · nivå '+item.level:restyle?'Byt motiv gratis':equip?'Använd':active?(item.mode?'Ta bort bonus':'Vald'):
+          <button type="button" disabled={!selectable} className={owned?'gear-use':'sc-primary'} onClick={()=>purchase()}>
+            {pending?'Sparar…':missing?'Låst · nivå '+item.level:restyle?(tech?'Ta på dräkten':'Byt motiv gratis'):equip?'Använd':active?(item.mode?'Ta bort bonus':'Vald'):
               !price?'Hämta och använd gratis':(upgrade?'Uppgradera':'Köp och använd')+' · '+number(price)+' mynt'}</button>
           {!testing&&<div className="gear-actions">
             <button type="button" className="sc-quiet" onClick={()=>train(area,mode)} disabled={pending}>
@@ -202,7 +240,8 @@ export default function Shop({initial,center,send,pending,train,player,openStudi
     </div>
     <details>
       <summary>Hur fungerar uppgraderingar och nivåer?</summary>
-      <p>Priserna i listan visar vad du betalar. Vi drar av värdet på den bästa modellen du äger i samma serie, även när du använder en annan. Du kan hoppa över steg och hämta enklare modeller gratis senare.</p>
+      <p>Varje techdräkt köps separat och har 20 lopp med kompression. Ett nytt exemplar kostar en fjärdedel av modellens pris, avrundat uppåt.</p>
+      <p>För övrig utrustning drar vi av värdet på den bästa modellen du äger i samma serie, även när du använder en annan. Du kan hoppa över steg och hämta enklare modeller gratis senare.</p>
       {center.shopRefund>0 && <p>Du har fått tillbaka {number(center.shopRefund)} mynt för dina tidigare köp när vi införde uppgraderingar. De ingår redan i ditt saldo.</p>}
       <p>Varje område har en egen nivå. Alla övningar i samma område bidrar. För varje 100 Gainz stiger du en nivå. Du behöver också spelmynt. En poäng i Min nivå ger ett mynt och du behåller dina nivåpoäng när du handlar. Under betatestet kan din tränare ge dig extra spelmynt.</p>
       <p>Du kan välja en grundutrustning per område och ett tillbehör per övning. Byt eller ta av när du vill. Alla effekter gäller i spelet.</p>

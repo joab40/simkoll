@@ -1,11 +1,19 @@
-import React, { useId } from 'react'
+import React, { useId, useLayoutEffect, useRef } from 'react'
+import { drawTechProduct } from './legends-graphics/tech-fabric.js'
 import { editionFor } from '../shared/legends-outfit.js'
 import { GoggleIcon } from './legends-goggle-icon.jsx'
 import { Cap } from './legends-wardrobe.jsx'
 
 // Small vector illustrations double as inventory icons and full-size previews.
-function GearArt({item}){
+function TechProduct({item,jammers}){
+  const ref=useRef(null)
+  useLayoutEffect(()=>drawTechProduct(ref.current.getContext('2d'),item,jammers),[item.id,jammers])
+  return <canvas aria-hidden="true" ref={ref} className="gear-art gear-tech" width={452} height={jammers?468:850}/>
+}
+
+function GearArt({item,jammers=true}){
   const key=useId().replace(/:/g,'')
+  if(item.icon==='tech')return <TechProduct item={item} jammers={jammers}/>
   if(item.icon==='swim')return <GoggleIcon id={editionFor(item)} product/>
   if(item.icon==='cap')return <Cap id={editionFor(item)} className="gear-art gear-cap"/>
   const paint='url(#'+key+'paint)',metal='url(#'+key+'metal)'

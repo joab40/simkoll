@@ -1,9 +1,8 @@
 import { planningMonday } from '../shared/weekly-planning.js'
 import { validActivityDay } from '../shared/activity-streak.js'
 import { validPlayerModel } from '../shared/legends-player.js'
-import { trainingView } from '../shared/legends-training.js'
 import { readEnergy } from './legends-energy.js'
-import { trainingRows, trainingWeeks } from './legends-training.js'
+import { trainingRows, sessionProgress } from './legends-training.js'
 import { stockholmDate } from './profile-auth.js'
 import { supabaseRequest } from './supabase.js'
 
@@ -20,25 +19,12 @@ async function diaryEnergy(player, profileId, group, { since, today, responseId 
   return week?.diary ? week.rules.diary : 0
 }
 
-// Project the open week's wallet with and without this particular slot.
-// Rounding is shared across sports, so subtracting just one sport's share
-// can be off by a point. This preview never settles or grants a reward.
 export function checkinProgress(input, checkin) {
   const session = input.sessions.find(row => row.session_date === checkin.date && row.session_slot === checkin.slot)
   if (checkin.slot && !session) return null
   const added = checkin.added === true && session?.source === 'checkin' &&
     (!checkin.reportedAt || Date.parse(session.created_at) === Date.parse(checkin.reportedAt))
-  const current = trainingWeeks(input)
-  const area = session && current.week[session.activity_type]
-  const balance = ({state, week}) => trainingView(state, week, 0, 0).energy
-  const energy = added ? balance(current) - balance(trainingWeeks({
-    ...input, sessions: input.sessions.filter(row => row !== session),
-  })) : 0
-  return {
-    energy, total: input.sessions.length, activity: session?.activity_type ?? null,
-    done: area?.done ?? 0, target: area?.target ?? 0, rest: area?.rest ?? false,
-    alreadyLogged: Boolean(session && !added),
-  }
+  return sessionProgress(input, session, added)
 }
 
 export async function checkinReceipt(profileId, group, checkin) {

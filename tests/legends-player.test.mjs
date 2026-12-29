@@ -6,9 +6,9 @@ import { defaultSpecial,parts,strokeTotals } from '../shared/legends-special.js'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
-import { defaultShop } from '../shared/legends-shop.js'
+import { defaultShop,product } from '../shared/legends-shop.js'
 import { defaultTechniques } from '../shared/legends-technique.js'
-import { customize, designFor, kitChoice } from '../shared/legends-outfit.js'
+import { customize, designFor, kitChoice, wearProduct } from '../shared/legends-outfit.js'
 import { swimClub,swimClubs } from '../shared/legends-swim-clubs.js'
 import { capName,capColor } from '../src/legends-graphics/caps.js'
 import { appearanceKeys, playerCategory, avatarCategory, avatarOrder, relayTeam, favoriteStrokes, saveOutfit, wearOutfit, initial, options, presets, validPlayerModel, nicknameForPlayer } from '../shared/legends-player.js'
@@ -194,7 +194,8 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
       assert.equal(url.searchParams.get('profile_id'),'eq.'+profile)
       if(table==='personal_training_sessions'){
         assert.deepEqual(url.searchParams.getAll('session_date'),['gte.'+monday,'lte.'+today])
-        return Response.json(['swim','strength','dryland'].map(activity_type=>({activity_type,session_date:today})))
+        return Response.json(['swim','strength','dryland'].map(activity_type=>({id:activity_type,
+          source:activity_type==='strength'?'program':'manual',activity_type,session_date:today})))
       }
       return Response.json([{start_date:monday,active:true,target_sessions_per_week:4,strength_sessions_per_week:3,dryland_sessions_per_week:2}])
     }
@@ -545,6 +546,31 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
       assert.equal((await card()).data.card.strokeSavings.breaststroke,0)
       assert.equal(await start()-trained,saving)
     }finally{published.pop();rows.set(a,account)}
+  })
+  await t.test('abandoning a race and retrying a finish only consume one race of compression',async()=>{
+    const account=structuredClone(rows.get(a))
+    try {
+      const owner=rows.get(a)
+      const suit=product('tech-veloce')
+      owner.training_state={...owner.training_state,owned:[suit.id]}
+      owner.model=wearProduct(owner.model,suit)
+      const start={action:'trial-start',stroke:'freestyle',distance:50,pool:25,avatarRevision:owner.revision}
+      const abort=await call({...start,revision:owner.trial_revision})
+      assert.equal(abort.code,200)
+      assert.equal(abort.data.active.tech.left,20)
+      const {active,revision}=(await call({...start,revision:abort.data.revision})).data
+      assert.equal(active.tech.left,20)
+      assert.equal(rows.get(a).training_state.techStats,undefined)
+      const finish={action:'trial-finish',revision,id:active.id,simulate:true}
+      const [first,retry]=await Promise.all([call(finish),call(finish)])
+      assert.equal(first.code,200)
+      assert.equal(retry.code,200)
+      assert.equal(first.data.result.tech.left,19)
+      assert.deepEqual(retry.data.result,first.data.result)
+      assert.deepEqual((await call(finish)).data.result,first.data.result)
+      assert.equal(rows.get(a).training_state.techStats[suit.id].races,1)
+      assert.equal(rows.get(a).training_revision,account.training_revision+1)
+    } finally {rows.set(a,account)}
   })
   await t.test('test swims are career-private, server timed and saved once even with two devices',async()=>{
     const account=structuredClone(rows.get(a))
@@ -1376,6 +1402,12 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
     assert.equal(preview.card.nickname,snapshot.nickname)
     assert.equal(preview.card.scores.length,6)
     assert.equal(preview.card.energy,initial.energy+68)
+    const marked=async id=>(await call(undefined,a,undefined,undefined,{card:'1',addedSessionId:id})).data
+    const {card:updated,receipt}=await marked('swim')
+    assert.deepEqual(updated,preview.card)
+    assert.deepEqual(receipt,{energy:8,total:3,done:1,target:4,rest:false,activity:'swim',alreadyLogged:false})
+    assert.equal((await marked('strength')).receipt,null,'no manual credit for a program log')
+    assert.equal((await marked('missing')).receipt,null)
     assert.equal(preview.card.dailyRate,bonusRules.daily)
     assert.equal(preview.card.weekEnergy.earned,initial.earned)
     assert.deepEqual(preview.card.weekEnergy.bonuses.slice(0,2),[

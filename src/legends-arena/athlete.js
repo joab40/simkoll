@@ -6,6 +6,8 @@ import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { drawCapPrint,capColor } from '../legends-graphics/caps.js'
 import { athleteLook } from '../legends-graphics/identity.js'
+import { techSuit } from '../../shared/legends-tech-suits.js'
+import { paintFabric } from '../legends-graphics/tech-fabric.js'
 import { goggles } from '../legends-graphics/goggle-styles.js'
 import { hairstyle } from './hair.js'
 import { raceSkin,paintTrunk,paintArm,paintNeck } from './athlete-art.js'
@@ -320,6 +322,13 @@ function fabric(color,kit,top=false){
   if(kit.print==='plain'&&!top)return mat
   mat.color.set(0xffffff)
   mat.map=texture(256,256,(c,w,h)=>{
+    const tech=techSuit(kit.print)
+    if(tech){
+      c.scale(w/200,top?h/200:-h/200)
+      if(!top)c.translate(0,-400)
+      paintFabric(c,tech)
+      return
+    }
     c.fillStyle=color;c.fillRect(0,0,w,h)
     c.save()
     c.lineWidth=kit.print==='bolt'?6:3;c.strokeStyle=kit.trim

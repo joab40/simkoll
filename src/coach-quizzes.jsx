@@ -16,7 +16,7 @@ import './quiz.css'
 
 const quizApi = '/api/community'
 const labels = { draft: 'Utkast', open: 'Öppet', closed: 'Avslutat' }
-const dateLabel = new Intl.DateTimeFormat('sv-SE', { day: 'numeric', month: 'short', timeZone: 'Europe/Stockholm' })
+const dateLabel = new Intl.DateTimeFormat('sv-SE', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Europe/Stockholm' })
 const emptyQuestion = () => ({ prompt: '', options: ['', ''], correctIndex: null, explanation: '' })
 const withEditorKey = question => ({ ...question, editorKey: crypto.randomUUID() })
 const hasEmptySlot = questions => {
@@ -36,7 +36,10 @@ const requestChange = (request, code, body) => request(quizApi, code, {
 function audienceLabel(quiz, groups, clubAvailable) {
   const ids = quiz.targetGroups
   const names = new Map(groups)
-  if (quiz.targetCount != null) return ids.every(id => names.has(id)) ? `${quiz.targetCount} valda simmare` : 'Valda simmare'
+  if (quiz.targetCount != null) {
+    if (!ids.every(id => names.has(id))) return 'Valda simmare'
+    return quiz.targetCount === 1 ? '1 vald simmare' : `${quiz.targetCount} valda simmare`
+  }
   if (clubAvailable) return ids.length ? ids.map(id => names.get(id) || id).join(', ') : 'Hela klubben'
   return groups.filter(([id]) => !ids.length || ids.includes(id)).map(([, name]) => name).join(', ') || 'Valda grupper'
 }
@@ -44,7 +47,7 @@ function audienceLabel(quiz, groups, clubAvailable) {
 function QuizDraftEditor({ initial, imported, groups, clubAvailable, aiEnabled, code, request, onBack, onSave }) {
   const kind = initial.kind || 'knowledge'
   const scored = isScored(kind)
-  const initialMode = initial.teams ? 'custom' : initial.targetProfiles ? 'people' : kind !== 'team' && clubAvailable && !initial.targetGroups.length ? 'club' : 'groups'
+  const initialMode = initial.teams ? 'custom' : initial.targetProfiles ? 'people' : !initial.copyFrom && kind !== 'team' && clubAvailable && !initial.targetGroups.length ? 'club' : 'groups'
   const [draft, setDraft] = useState(() => {
     const base = { ...initial, questions: initial.questions.map(withEditorKey), targetProfiles: initial.targetProfiles || [] }
     return imported ? appendImport(base, imported) : base
@@ -95,7 +98,7 @@ function QuizDraftEditor({ initial, imported, groups, clubAvailable, aiEnabled, 
     setBusy(publish ? 'publish' : 'draft')
     try {
       const { quiz } = await requestChange(request, code, {
-        action: 'save-quiz', quizId: initial.id, createId, revision: initial.revision, draft: { ...data, liveMode: draft.liveMode === true,
+        action: 'save-quiz', quizId: initial.id, createId, copyFrom: initial.copyFrom, revision: initial.revision, draft: { ...data, liveMode: draft.liveMode === true,
           ...(kind === 'knowledge' ? { anonymousResults: Boolean(draft.anonymousResults) } : {}) }, publish,
       })
       onSave(quiz, publish ? 'Publicerat! Simmarna kan nu svara från startsidan.' : 'Utkastet är sparat.')
@@ -244,7 +247,7 @@ function QuizDraftEditor({ initial, imported, groups, clubAvailable, aiEnabled, 
   </section>
 }
 
-function QuizResultView({ quiz, onDeleted, results, groups, clubAvailable, code, request, onBack, onSave,
+function QuizResultView({ quiz, onDeleted, onReuse, results, groups, clubAvailable, code, request, onBack, onSave,
   scoreGroup, onScoreGroup, scorePending, onReload, loadError }) {
   const scored = isScored(quiz.kind)
   const [approved, setApproved] = useState({})
@@ -253,6 +256,19 @@ function QuizResultView({ quiz, onDeleted, results, groups, clubAvailable, code,
   const [hosting, setHosting] = useState(false)
   const [closing, setClosing] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
+  async function changeVisibility() {
+    if (closing) return
+    setClosing(true)
+    setError('')
+    try {
+      const { hidden } = await requestChange(request, code, {
+        action: 'quiz-card-visibility', quizId: quiz.id, revision: quiz.revision, hidden: !quiz.cardsHidden,
+      })
+      onSave(quiz, hidden ? 'Dolt för alla simmare. Frågor och svar är kvar i tränarvyn.' :
+        'Kortet kan visas igen inom 30 dagar efter avslut. Individuellt dolda kort förblir dolda.')
+    } catch (reason) { setError(reason.message) }
+    finally { setClosing(false) }
+  }
   const remove = async () => {
     if (closing || !confirmDelete || !quiz.canDelete) return
     setClosing(true)
@@ -268,7 +284,8 @@ function QuizResultView({ quiz, onDeleted, results, groups, clubAvailable, code,
   const resultGroups = groups.filter(([id]) => !quiz.targetGroups.length || quiz.targetGroups.includes(id))
   const presentedGroup = scoreGroup || (quiz.targetGroups.length === 1 ? quiz.targetGroups[0] : '')
   const groupName = resultGroups.find(([id]) => id === presentedGroup)?.[1]
-  const average = results.respondents ? Math.round(results.correctTotal / (results.respondents * quiz.questionCount) * 100) : null
+  const average = results.respondents && Number.isFinite(results.correctTotal) && quiz.questionCount
+    ? Math.round(results.correctTotal / (results.respondents * quiz.questionCount) * 100) : null
   const close = async () => {
     if (closing || !window.confirm(scored ? 'Stäng quizet och visa facit för simmarna som har svarat?' : 'Stäng aktiviteten för fler svar?')) return
     setClosing(true)
@@ -285,8 +302,14 @@ function QuizResultView({ quiz, onDeleted, results, groups, clubAvailable, code,
       <div><span className="quiz-pill" data-tone={quiz.status}>{quiz.liveMode ? `Livequiz · ${labels[quiz.status]}` : labels[quiz.status]}</span><h1>{quiz.title}</h1>
         <p>{audienceLabel(quiz, groups, clubAvailable)}</p></div>
       <div className="quiz-result-actions">
+        {!open && !confirmDelete && <>
+          {quiz.canDelete && <button type="button" className="secondary-button" disabled={closing} onClick={changeVisibility}>
+            {quiz.cardsHidden ? 'Visa för simmarna igen' : 'Dölj för alla simmare'}
+          </button>}
+          <button type="button" className="primary-button" disabled={closing} onClick={() => onReuse(quiz)}>Återanvänd</button>
+        </>}
         {!open && quiz.canDelete && !confirmDelete && <button type="button" className="text-button quiz-delete-link"
-          onClick={() => setConfirmDelete(true)}>Ta bort</button>}
+          disabled={closing} onClick={() => setConfirmDelete(true)}>Ta bort permanent</button>}
         {open && <button aria-busy={closing} type="button" className="secondary-button" onClick={close} disabled={closing}>{closing ? 'Stänger…' : 'Avsluta'}</button>}
         {quiz.liveMode && (open || !quiz.anonymousResults) && <button type="button" className="primary-button" disabled={closing} onClick={() => setHosting(true)}>
           {open ? '⛶ Öppna livevisningen' : quiz.kind === 'team' ? '⛶ Lagresultat' : '⛶ Topplista'}
@@ -295,6 +318,10 @@ function QuizResultView({ quiz, onDeleted, results, groups, clubAvailable, code,
           disabled={closing || scorePending} onClick={() => setPresenting(true)}>⛶ Presentera</button>}
       </div>
     </header>
+    {!open && !confirmDelete && <p className="quiz-visibility">{quiz.cardsHidden
+      ? 'Dolt för simmarna. Frågor och resultat finns kvar här.'
+      : quiz.canDelete && 'Under Svarstatus kan du dölja kortet för enskilda simmare. Svaren sparas.'}
+      {' '}Välj <strong>Återanvänd</strong> för att starta en ny omgång utan gamla mottagare eller svar.</p>}
     {confirmDelete && !open && quiz.canDelete && <div className="quiz-delete-confirm">
       <strong>Ta bort ”{quiz.title}” för alla?</strong>
       <p>Aktiviteten försvinner från simmarnas startsida och tränarnas lista. Alla svar och resultat raderas permanent, även för andra grupper.</p>
@@ -349,7 +376,7 @@ function QuizResultView({ quiz, onDeleted, results, groups, clubAvailable, code,
   </section>
 }
 
-function CoachQuizDetail({ id, onDeleted, code, request, onBack, onSave, groups, clubAvailable, aiEnabled }) {
+function CoachQuizDetail({ id, onDeleted, onReuse, code, request, onBack, onSave, groups, clubAvailable, aiEnabled }) {
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0)
@@ -390,7 +417,7 @@ function CoachQuizDetail({ id, onDeleted, code, request, onBack, onSave, groups,
   </section>
   if (data.quiz.status === 'draft') return <QuizDraftEditor initial={data.quiz} groups={groups}
     clubAvailable={clubAvailable} aiEnabled={aiEnabled} code={code} request={request} onBack={onBack} onSave={onSave} />
-  return <QuizResultView {...data} onDeleted={onDeleted} groups={groups} clubAvailable={clubAvailable} code={code} request={request}
+  return <QuizResultView {...data} onDeleted={onDeleted} onReuse={onReuse} groups={groups} clubAvailable={clubAvailable} code={code} request={request}
     onBack={onBack} onSave={onSave} loadError={error} scoreGroup={scoreGroup} onScoreGroup={setScoreGroup}
     scorePending={data.scoreGroup !== scoreGroup} onReload={reload} />
 }
@@ -398,6 +425,9 @@ function CoachQuizDetail({ id, onDeleted, code, request, onBack, onSave, groups,
 export default function CoachQuizzes({ code, groups, clubAvailable, aiEnabled, request = apiRequest }) {
   const [quizzes, setQuizzes] = useState(null)
   const [selection, setSelection] = useState(null)
+  const [query, setQuery] = useState('')
+  const [filter, setFilter] = useState('all')
+  const [limit, setLimit] = useState(24)
   const [attempt, setAttempt] = useState(0)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -415,6 +445,12 @@ export default function CoachQuizzes({ code, groups, clubAvailable, aiEnabled, r
 
   const open = id => { setNotice(''); setSelection({ id, version: 0 }) }
   const onBack = () => { setSelection(null); setNotice('') }
+  const onReuse = ({ id, kind, title, questions, liveMode, anonymousResults }) => {
+    setSelection({ id: 'new', version: 0, copy: {
+      copyFrom: id, kind, title, questions, liveMode, anonymousResults, targetGroups: [],
+    } })
+    setNotice('Ny omgång. Välj mottagare och spara som utkast eller publicera när du är redo. Originalet ligger kvar.')
+  }
   const onDeleted = id => {
     setQuizzes(current => current?.filter(item => item.id !== id) ?? null)
     setSelection(null)
@@ -427,32 +463,48 @@ export default function CoachQuizzes({ code, groups, clubAvailable, aiEnabled, r
   if (selection) return <>
     {notice && <p className="quiz-coach quiz-success" role="status">{notice}</p>}
     {selection.id === 'new'
-      ? <QuizDraftEditor imported={selection.imported} initial={{ kind: selection.kind, title: '', targetGroups: clubAvailable && selection.kind !== 'team' ? [] : groups.map(([id]) => id), questions: [emptyQuestion()] }}
+      ? <QuizDraftEditor imported={selection.imported} initial={selection.copy || { kind: selection.kind, title: '', targetGroups: clubAvailable && selection.kind !== 'team' ? [] : groups.map(([id]) => id), questions: [emptyQuestion()] }}
         groups={groups} clubAvailable={clubAvailable} aiEnabled={aiEnabled} code={code} request={request} onBack={onBack} onSave={onSave} />
-      : <CoachQuizDetail onDeleted={onDeleted} key={`${selection.id}:${selection.version}`} id={selection.id} code={code} request={request}
+      : <CoachQuizDetail onDeleted={onDeleted} onReuse={onReuse} key={`${selection.id}:${selection.version}`} id={selection.id} code={code} request={request}
         groups={groups} clubAvailable={clubAvailable} aiEnabled={aiEnabled} onBack={onBack} onSave={onSave} />}
   </>
 
+  const search = query.trim().toLocaleLowerCase('sv-SE')
+  const matches = quizzes?.filter(q => (filter === 'all' || q.status === filter || (filter === 'hidden' && q.cardsHidden))
+    && q.title.toLocaleLowerCase('sv-SE').includes(search)) || []
   return <section className="quiz-coach quiz-library">
     {notice && <p className="quiz-success" role="status">{notice}</p>}
     <ActivityPicker choose={kind => { setNotice(''); setSelection({ id: 'new', kind, version: 0 }) }}>
       <QuizImport onImport={imported => { setNotice(''); setSelection({ id: 'new', kind: imported.kind, imported, version: 0 }) }} />
     </ActivityPicker>
     <h2>Mina aktiviteter</h2>
+    {(quizzes?.length > 1 || query || filter !== 'all') && <div className="quiz-library-filter">
+      <input type="search" aria-label="Sök på aktivitetens titel" placeholder="Sök på titel…" value={query}
+        onChange={event => { setQuery(event.target.value); setLimit(24) }} />
+      <select aria-label="Visa aktiviteter" value={filter} onChange={event => { setFilter(event.target.value); setLimit(24) }}>
+        <option value="all">Alla aktiviteter</option><option value="open">Öppna</option>
+        <option value="draft">Utkast</option><option value="closed">Avslutade</option>
+        <option value="hidden">Dolda för alla simmare</option>
+      </select>
+    </div>}
     {error && <p className="quiz-error" role="alert">{error} <button type="button" className="text-button"
       onClick={() => { setError(''); setAttempt(current => current + 1) }}>Hämta igen</button></p>}
     {!quizzes && !error && <p className="empty" role="status">Hämtar klubbens quiz…</p>}
     {quizzes?.length === 0 && <div className="quiz-library-empty">
       <strong>Inga aktiviteter ännu</strong><p>Skapa frågor om till exempel tävlingsrutiner, regler eller teknik.</p>
     </div>}
-    {quizzes?.length > 0 && <ul className="quiz-library-list">{quizzes.map(quiz => <li key={quiz.id}>
+    {quizzes?.length > 0 && !matches.length && <p className="empty" role="status">Inga aktiviteter matchar ditt urval.</p>}
+    {matches.length > 0 && <ul className="quiz-library-list">{matches.slice(0, limit).map(quiz => <li key={quiz.id}>
       <button type="button" className="quiz-library-item" onClick={() => open(quiz.id)}>
-        <span className="quiz-pill" data-tone={quiz.status}>{labels[quiz.status]}</span>
+        <span className="quiz-pill" data-tone={quiz.status}>{quiz.cardsHidden ? 'Dolt för simmare' : labels[quiz.status]}</span>
         <strong>{quiz.title}</strong>
         <small>{quiz.liveMode ? (quiz.kind === 'team' ? 'Lagtävling live' : 'Livequiz') : activityNames[quiz.kind || 'knowledge']} · {audienceLabel(quiz, groups, clubAvailable)} · {quiz.questionCount === 1 ? '1 fråga' : `${quiz.questionCount} frågor`}
           {quiz.publishedAt && ` · ${dateLabel.format(new Date(quiz.publishedAt))}`}</small>
         <span className="quiz-library-arrow" aria-hidden="true">→</span>
       </button>
     </li>)}</ul>}
+    {matches.length > limit && <button className="secondary-button" type="button" onClick={() => setLimit(limit + 24)}>
+      Visa fler · {limit} av {matches.length}
+    </button>}
   </section>
 }

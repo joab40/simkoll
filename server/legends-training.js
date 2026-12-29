@@ -171,7 +171,31 @@ function projectHome(player,context,levels){
   return {state,progress}
 }
 
-export async function avatarCard(profileId,group,energyRules,levels=defaultLevels,special,records){
+// Compare the same week's spendable balance with and without this slot.
+// Goal shares round together. Daily, diary and level bonuses are separate.
+export function sessionProgress(input,session,added){
+  const current=trainingWeeks(input)
+  const area=session&&current.week[session.activity_type]
+  const balance=({state,week})=>trainingView(state,week,0,0).energy
+  const energy=added?balance(current)-balance(trainingWeeks({
+    ...input,sessions:input.sessions.filter(row=>row!==session),
+  })):0
+  return {
+    energy,total:input.sessions.length,activity:session?.activity_type??null,
+    done:area?.done??0,target:area?.target??0,rest:area?.rest??false,
+    alreadyLogged:Boolean(session&&!added),
+  }
+}
+
+function manualReceipt(data,player,id){
+  const since=planningMonday(data.today)
+  const sessions=data.sessions.filter(row=>row.session_date>=since)
+  const session=sessions.find(row=>row.id===id&&row.source==='manual')
+  if(!session)return null
+  return sessionProgress({...data,since,sessions,state:player.training_state,cutover:player.balance_cutover},session,true)
+}
+
+export async function avatarCard(profileId,group,energyRules,levels=defaultLevels,special,records,addedSessionId){
   const path='swim_legends_players?profile_id=eq.'+encodeURIComponent(profileId)
   const row=await readPlayer(path,false,false,true,true)
   if(!row)return {card:null}
@@ -179,7 +203,7 @@ export async function avatarCard(profileId,group,energyRules,levels=defaultLevel
   const today=stockholmDate()
   // The training history depends on the career start, not on pending credits.
   // Fetch it alongside the bonuses, then project everything onto one wallet.
-  const options={development:true,balances:true,wallet:true,today}
+  const options={development:true,balances:true,wallet:true,today,receipt:!!addedSessionId}
   const [goals,weeks,inputs]=await Promise.all([readGoals(profileId).catch(()=>null),
     row.energy_since?readEnergy(row,profileId,group,today).catch(()=>null):null,
     trainingInputs(profileId,group,row,options)])
@@ -202,7 +226,8 @@ export async function avatarCard(profileId,group,energyRules,levels=defaultLevel
   const {start,trial,relay,favorite,curve}=specialRules(special)
   const advice=ambitionTip({model:row.model,data:context.development.now,config:special,levels,records,
     stage:progress.stage,energy:row.energy_since&&!weeks?null:energy})
-  return {card:{nickname:row.nickname,model:row.model,gameId:row.training_state.gameId??null,
+  return {...(addedSessionId&&{receipt:manualReceipt(inputs.data,player,addedSessionId)}),
+    card:{nickname:row.nickname,model:row.model,gameId:row.training_state.gameId??null,
     ...(advice&&{advice}),
     firstStart:row.first_start,firstRelay:row.first_relay,dailyRate:weeks?rules.daily:null,weekEnergy,
     costs:{start:start.energy,trial:trial.energy,relay:relay.energy},
@@ -247,12 +272,12 @@ export async function trainingContext(profileId,trainingGroup,player,options) {
   return projectTraining(profileId,trainingGroup,player,options,inputs)
 }
 
-async function trainingInputs(profileId,trainingGroup,player,{development,balances,cumulative=false,baseline,today=stockholmDate(),coins=true}) {
+async function trainingInputs(profileId,trainingGroup,player,{development,balances,cumulative=false,baseline,today=stockholmDate(),coins=true,receipt=false}) {
   const mine='profile_id=eq.'+encodeURIComponent(profileId)
   const stored=player.training_state
   const since=development||cumulative?player.training_since:stored.week||player.training_since
   const focus=development||baseline
-  const fields=focus?',session_slot,workout_reference,focus:personal_details->>focus':''
+  const fields=(focus?',session_slot,workout_reference,focus:personal_details->>focus':'')+(receipt?',id,source':'')
   const rows=trainingRows(mine,trainingGroup,since,today,fields)
   const [data,totals,sources]=await Promise.all([
     rows,

@@ -19,6 +19,23 @@ test('confirmed manual registration refreshes shared counts/amounts without any 
   assert.equal(calls[1].path,'/api/training?summary=true');assert.equal(JSON.parse(calls[0].options.body).action,'toggle-session')
   assert.equal(calls[0].options.retry,false);assert(!calls.some(c=>c.path.includes('responses')))
 })
+test('notify the avatar only once a write succeeds, without waiting for the weekly summary',async()=>{
+  const post=deferred(),summary=deferred(),events=[]
+  const h=harness((path,code,options)=>options?.method==='POST'?post.promise:summary.promise)
+  const saved=h.sync.saveSession(day,slot,true,r=>events.push(r.addedSessionId))
+  await drain()
+  assert.deepEqual(events,[])
+  post.resolve({addedSessionId:'fresh'})
+  await drain()
+  assert.deepEqual(events,['fresh'])
+  summary.resolve(initial())
+  await saved
+  const blocked=harness(async()=>{throw new Error('denied')})
+  await assert.rejects(blocked.sync.saveSession(day,slot,false,()=>events.push('failed')),/denied/)
+  const late=harness(async()=>{late.sync.dispose();return {addedSessionId:'old'}})
+  await late.sync.saveSession(day,slot,true,()=>events.push('stale'))
+  assert.deepEqual(events,['fresh'])
+})
 test('leaving the card during POST does not cancel shared readback, while leaving the profile does',async()=>{
   const post=deferred(),fresh={...initial(),sessions:[...initial().sessions,extra]},h=harness(async(path,code,options)=>options?.method==='POST'?post.promise:fresh)
   const save=h.sync.saveSession(day,slot,true);await drain()

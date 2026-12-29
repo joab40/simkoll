@@ -50,7 +50,7 @@ function screen() {
   return p.createPattern(tile,'repeat')
 }
 
-function shirtPrint(kit) {
+function shirtPrint(kit,avatar) {
   if(kit.pattern==='plain')return null
   const sheet=document.createElement('canvas')
   sheet.width=400
@@ -58,7 +58,7 @@ function shirtPrint(kit) {
   const c=sheet.getContext('2d')
   c.translate(-300,-250)
   c.fillStyle=kit.trim
-  drawFabricPattern(c,kit.pattern)
+  drawFabricPattern(c,kit.pattern,avatar)
   return sheet
 }
 
@@ -210,7 +210,7 @@ export function animationArtist(paint,model) {
     (model.avatar===3 && model.suit===3) || (model.avatar===4 && model.suit<2))
   const actor={model,kit,
     sleeves:kit.clubTop?{...model,suit:kit.clubTop==='tee'?2:3}:null,
-    palette:materials(model),print:kit.clubTop?null:shirtPrint(kit),dots:screen()}
+    palette:materials(model),print:kit.clubTop?null:shirtPrint(kit,model.avatar),dots:screen()}
   let source
   return (canvas,{id,time,build,zoom=0,rig=false,reference=false,cover,thumbnail=false,view,lineup=false,growth,resting=false,mood})=>{
     // Avoid allocating two full-size body canvases for every roster thumbnail.

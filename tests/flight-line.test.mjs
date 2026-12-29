@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { coachWeekAddDays } from '../shared/coach-week.js'
+import { flightChartPoints } from '../shared/flight-presentation.js'
 import { changeFlightWeight, defaultFlightWeights, flightLine, flightSignalGroups, flightTimeLifts, readFlightWeights, sleepGoalScore, validateFlightWeights } from '../shared/flight-line.js'
 
 const asOf = '2026-11-21'
@@ -14,6 +15,29 @@ const legacyWeights = { speedFeeling: 4, body: 1, energy: 0, sleepQuality: 0, fe
 const weights = { ...defaultFlightWeights, speedFeeling: 80, body: 20, energy: 0, sleepQuality: 0, times: 0 }
 const { sleepGoal: _sleepGoal, ...percentageWeights136 } = weights
 const latest = (history, overrides, lifts = []) => flightLine(history.slice(-1), history.slice(0, -1), lifts, { ...weights, ...overrides })[0]
+
+test('a sustained new level is visible once after six full weeks without changing the rolling 50',()=>{
+  const history=Array.from({length:98},(_,i)=>({
+    date:coachWeekAddDays('2026-01-05',i),
+    speedFeeling:i<28||Math.floor(i/7)===6?3:4,
+    body:i<28?3:4,
+  }))
+  const assess=(rows,config=weights)=>flightLine(rows.slice(30),rows.slice(0,30),[],config)
+  const line=assess(history)
+  const milestones=line.filter(p=>p.levelWeeks)
+  assert.deepEqual(milestones.map(p=>[p.date,p.levelWeeks,p.value]),[[history[70].date,5,50]])
+  assert.deepEqual(flightChartPoints(milestones,history,false),[{date:history[70].date,value:50,newTimeLift:false,levelWeeks:5}])
+  assert(!assess(history.slice(0,70)).some(p=>p.levelWeeks))
+  assert(!assess(history.slice(7)).some(p=>p.levelWeeks),'a plateau must not be re-awarded when the oldest week drops off')
+  assert(!assess(history,{...weights,speedFeeling:100,body:0}).some(p=>p.levelWeeks))
+  const sparse=history.map((day,i)=>i%7<2?day:{...day,body:null})
+  assert(!assess(sparse).some(p=>p.levelWeeks))
+  const flat=history.map(day=>({...day,speedFeeling:3,body:3}))
+  const boosts=flat.map(day=>({date:day.date,strength:5}))
+  const boosted=flightLine(flat,[],boosts,{...weights,times:100})
+  assert.equal(boosted.at(-1).value,55)
+  assert(!boosted.some(p=>p.levelWeeks))
+})
 
 test('priorities change the combined line in the expected direction', () => {
   assert.equal(latest(days).value, 57.5)
