@@ -30,6 +30,9 @@ export const MODULE_HELP = {
   ],
   legends: [
     'Arrangera KM och lagkapper för simmarnas avatarer, prova spelet och samla in förslag.',
+    'För blandade lag behöver spelarna ha valt Visa min avatar för andra träningsgrupper under Min synlighet i klubben. Välj Blanda träningsgrupper i Lagbyggaren eller Lagkappsserien. En simmare får bara ingå i en publicerad veckolagkapp per vecka.',
+    'Under Swim Legends → Inställningar kan superadmin välja två spelare för Simhäng eller öppna AI och tokens för samtal mellan utvalda avatarer. Ställ in antal samtal per spelare och rummets dagliga tokentak. Båda deltagarna behöver tacka ja. Följ anrop och uppskattade kostnader under Loggar → Swim Legends.',
+    'Under Inställningar → Moduler → Swim Legends → Hantera kan testägaren aktivera Intelligent avatar för sin egen kopplade simmarprofil. Det öppnar Fri chatt i Snacka. Färdiga repliker och Simhäng använder inga tokens när simmarna spelar.',
     'Under Info finns vårt manifest och frågor att ta med till gruppen. Swim Legends ska hjälpa ungdomar och juniorer att förstå sin egen simning. Vi uppmuntrar planering, återhämtning och samarbete och undviker att jämföra kroppar. Energin räknas utifrån varje simmares egna veckomål.',
     'I Tränarmonitor ser du alla grupper eller en vald grupp. Aktiva visar avatarer med en synlig spelvy de senaste 75 sekunderna. Öppna Personbästa på ett kort för att se tiderna per bassänglängd. Simmaren väljer i Klubbrummet om aktuell spelvy, bästa testtider och träningsresultat delas.',
     'Resultatutveckling visar de senaste 20 försöken per övning. I Gruppöversikt jämför du varje simmares senaste fem försök med de fem föregående. Välj ett värde för att öppna kurvan. För 25 m hålls simsätt och tempo isär.',
@@ -196,7 +199,7 @@ export const COACH_HELP = {
     'Aktivera notiser på enheten du använder och godkänn webbläsarens fråga. Kontrollera sedan vilka grupper du vill följa.'),
   logs: view('Loggar',
     'Granska tekniska händelser och AI-användning i Simkoll.',
-    'Leta efter händelser vid tidpunkten då ett problem uppstod. Vissa uppgifter är maskerade. Bara superadmin ser fullständiga IP-adresser.'),
+    'Välj period och filtrera AI-användningen på till exempel Swim Legends. Öppna en användare för att se funktion, modell, tokens och beräknat pris. Händelser och inloggningar följer bara periodvalet.'),
   storage: view('Lagring och historik',
     'Följ hur mycket plats databasen och uppladdade filer tar.',
     'Kontrollera databas och fillagring var för sig. Siffrorna gäller hela projektet. Här raderas inga filer eller simmardata.'),

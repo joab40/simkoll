@@ -138,7 +138,7 @@ function useMonitor(group,practice,trainingView){
   return {data,cards,error,busy,time,poll,toggle,credited,update:()=>{force.current=true;cache.current.clear();reload(n=>n+1)}}
 }
 
-function Player({person,entry,name,inspect,grant}){
+function Player({person,entry,name,groupName,inspect,grant}){
   const {nickname,model,activity}=person
   const card=person.card||entry?.card
   const results=personalBests([...person.results,...(entry?.tests||[])])
@@ -150,7 +150,7 @@ function Player({person,entry,name,inspect,grant}){
         <h3>{nickname}</h3>
         {name&&name!==nickname&&<p>{name}</p>}
         <b>{strokeName(model.favoriteStroke)||'Ej vald specialitet'}</b>
-        <p>Nivå {card?.level??person.level??'–'}</p>
+        <p>Nivå {card?.level??person.level??'–'}{groupName&&' · '+groupName}</p>
       </div>
     </div>
     <div className="lm-wallet">
@@ -168,7 +168,8 @@ function Player({person,entry,name,inspect,grant}){
   </article>
 }
 
-function Group({id,chosen,code,profiles}){
+function Group({id,chosen,code,profiles,groups}){
+  const groupLabels=new Map(groups)
   const practice=id===practiceId
   const [view,change]=useState('all')
   const [query,search]=useState('')
@@ -191,7 +192,7 @@ function Group({id,chosen,code,profiles}){
     .sort((a,b)=>(trainingView?0:Number(!!b.activity)-Number(!!a.activity))||a.nickname.localeCompare(b.nickname,'sv'))
   return <>
     <div ref={controls} className="lc-line lm-controls">
-      <div className="lc-toggle">{[['all','Live · '+people.length],['active','Aktiva · '+live.length],['progress','Resultatutveckling'],['overview','Gruppöversikt'],['records','Spelrekord'],['aqua','AQUA-toppen']].map(([key,title])=>
+      <div className="lc-toggle">{[['all','Alla · '+people.length],['active','Aktiva · '+live.length],['progress','Resultatutveckling'],['overview','Gruppöversikt'],['records','Spelrekord'],['aqua','AQUA-toppen']].map(([key,title])=>
         <button type="button" key={key} aria-pressed={view===key} onClick={()=>{select(null);change(key)}}>{title}</button>)}</div>
       {view!=='records'&&view!=='aqua'&&<input type="search" aria-label="Sök spelare" placeholder="Namn eller simsätt" value={query} onChange={e=>{select(null);search(e.target.value)}}/>}
     </div>
@@ -212,7 +213,7 @@ function Group({id,chosen,code,profiles}){
         view==='aqua'?<AquaBoard people={people} recordsFrom={data.recordsFrom} practice={practice}/>:
         view==='records'?<RecordList records={data.records} classRecords={data.classRecords} recordsFrom={data.recordsFrom} practice={practice}/>:<>
       {matches.length===0&&<p className="lc-note">{people.length?'Inga spelare matchar urvalet.':'Gruppens avatarer visas när simmarna går med i Klubbrummet.'}</p>}
-      <div className="lm-grid">{matches.map(p=><Player key={p.id} person={p} name={names.get(p.profileId)} entry={cards[p.id]} grant={()=>chooseRecipient(p)} inspect={()=>inspect(p)}/>)}</div>
+      <div className="lm-grid">{matches.map(p=><Player key={p.id} person={p} groupName={groupLabels.get(p.group)} name={names.get(p.profileId)} entry={cards[p.id]} grant={()=>chooseRecipient(p)} inspect={()=>inspect(p)}/>)}</div>
       <p>Aktiv betyder att en spelvy varit synlig under de senaste 75 sekunderna. PB omfattar KM och Sverigetouren samt bästa testtider som simmaren valt att dela. Saldon hämtas från spelarkorten.</p>
     </>)}
   </>
@@ -230,6 +231,6 @@ export default function Monitor({groups,profiles,code}){
         {options.map(([key,title])=><option key={key} value={key}>{title}</option>)}
       </select></label>
     </div>
-    <Group key={chosen || id+'-all'} {...{id,chosen,code,profiles}}/>
+    <Group key={chosen || id+'-all'} {...{id,chosen,code,profiles,groups}}/>
   </div></div>
 }

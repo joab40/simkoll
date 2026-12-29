@@ -19,6 +19,9 @@ import { usePublished } from './legends-studio-context.js'
 import AquaBoard from './legends-aqua.jsx'
 import { RecordList, practiceResults } from './legends-records.jsx'
 
+const Machine=deferredPanel(()=>import('./legends-machine.jsx'),'Öppnar automaten…')
+const ClubLounge=deferredPanel(()=>import('./legends-lounge.jsx'),'Öppnar Klubbrummet…')
+const ClubHangout=deferredPanel(()=>import('./legends-hangout.jsx'),'Hämtar Simhäng…')
 const Championships=deferredPanel(()=>import('./legends-km.jsx'),'Hämtar klubbmästerskap…')
 
 export const date=d=>new Date(d+'T12:00Z').toLocaleDateString('sv-SE',{day:'numeric',month:'short',timeZone:'Europe/Stockholm'})
@@ -55,7 +58,7 @@ export function Figure({person}){
   </span>
 }
 
-function Slot({person,me,detail,onClick,selected,emptyLabel,leg,displayName,dialog}){
+function Slot({person,me,detail,onClick,selected,emptyLabel,leg,displayName,dialog,homeGroup}){
   const Element=onClick?'button':'div'
   return <Element className={'lc-person'+(me?' lc-me':'')} {...(onClick&&{type:'button',onClick,
     'aria-pressed':dialog?undefined:selected,'aria-haspopup':dialog?'dialog':undefined})}>
@@ -64,6 +67,7 @@ function Slot({person,me,detail,onClick,selected,emptyLabel,leg,displayName,dial
     {selected&&<span className="lc-check" aria-hidden="true">✓</span>}
     <strong>{me?'Du':person?.nickname||emptyLabel}</strong>
     {displayName&&displayName!==person?.nickname&&<small>{displayName}</small>}
+    {person&&(person.otherGroup||homeGroup)&&<small>{person.otherGroup||homeGroup}</small>}
     <small>{detail}</small>
   </Element>
 }
@@ -81,14 +85,18 @@ function TeamStyle({team,update}){
   </div>
 }
 
-function defaultDraft(data){
+function weeklyRoster(people,wide){
+  return people.filter(p=>wide?p.friends:!p.otherGroup)
+}
+function defaultDraft(data,wide=!!data.board?.wide){
+  const pool=weeklyRoster(data.people,wide)
   if(data.board){
-    const members=new Set(data.people.map(p=>p.id))
+    const members=new Set(pool.map(p=>p.id))
     const {event,teams,simulated}=data.board
-    return {event,simulated,teams:teams.map(team=>({...team,ids:team.ids.map(id=>members.has(id)?id:null)}))}
+    return {event,simulated,wide,teams:teams.map(team=>({...team,ids:team.ids.map(id=>members.has(id)?id:null)}))}
   }
-  const count=Math.max(1,Math.min(maxTeams,Math.floor(data.people.length/4)))
-  return {event:'freestyle',teams:distribute(data.people,Array.from({length:count},(_,i)=>newTeam(i)),data.week)}
+  const count=Math.max(1,Math.min(maxTeams,Math.floor(pool.length/4)))
+  return {wide,event:'freestyle',teams:distribute(pool,Array.from({length:count},(_,i)=>newTeam(i)),data.week)}
 }
 
 export function Lineups({data,draft,edit,coach,profiles,send,busy,practice,km=false,teamLimit=maxTeams,teamMin=1,lockedTeams=false,inspect}){
@@ -141,13 +149,14 @@ export function Lineups({data,draft,edit,coach,profiles,send,busy,practice,km=fa
     </>:splits[id]?relayTime(splits[id]):
       (event==='medley'?strokeName(strokeForLeg(event,leg)):'Sträcka '+(leg+1))
     return <Slot key={reserved?id:leg} leg={leg} person={person} detail={detail} me={Boolean(me&&id===me)}
+      homeGroup={(draft||board)?.wide?data.group:null}
       emptyLabel={id?'Utgått':'Ledig'} displayName={coach&&names.get(person?.profileId)}
       selected={selected?.team===team&&selected?.leg===leg&&selected?.id===id}
       dialog={Boolean(inspect)} onClick={inspect&&person?()=>inspect(person):interactive?()=>choose({id,team,leg}):null}/>
   }
   function save(action){
     if(action==='club-publish' && draft.simulated && !practice && !window.confirm('Publicera det simulerade resultatet? Veckans lagkapp låses och simmarna kan inte köra egna sträckor.'))return
-    send({action,week,revision:board?.revision||0,teams,event,simulated:!!draft.simulated})
+    send({action,week,revision:board?.revision||0,teams,event,simulated:!!draft.simulated,...(data.canMix&&{wide:!!draft.wide})})
     setPreview(false)
     select(null)
     style(null)
@@ -350,7 +359,7 @@ function ClubInvite({player,progress,showGrowth,groupId,send,busy,back}){
         <summary>Mer om synlighet</summary>
         <p>Din avatar kan promenera på gruppens karta även när du är offline. Du väljer själv om du vill visa att du är på kartan.</p>
         <p>Tränarna ser dina tävlings-PB, XP, Gainz, mynt, energi och egenskaper. De kan ge mynt och energi eller justera egenskaper. Tränare med tillgång till kalendern kan provsimma dina grenval.</p>
-        <p>I Klubb News kan gruppen se dina tävlingsresultat. I KM och Lagkappsserien visas din tävlingsstil. Andra grupper ser KM-tider och spelrekord utan ditt namn. Om du lämnar döljs ditt namn och din avatar. Tiderna finns kvar.</p>
+        <p>I Klubb News kan gruppen se dina tävlingsresultat. I KM och Lagkappsserien visas din tävlingsstil. Andra grupper ser normalt KM-tider och spelrekord utan ditt namn. Om du lämnar döljs ditt namn och din avatar. Tiderna finns kvar.</p>
         <p>Din träningsdagbok är privat. Du kan lämna när du vill. Kompisdueller och extra delning med tränarna väljer du själv under Min synlighet i klubben.</p>
       </details>
     </div>
@@ -370,6 +379,14 @@ function ClubWeek({homeLabel='Simhallen',coach,openTour,demoDay,showAgenda,progr
   const [sharing,setSharing]=useState({live:false,testPb:false,practice:false,duels:false})
   function visibility(){
     return <div className="lc-sharing">
+      {Object.hasOwn(sharing,'friends')&&<div className="lc-across">
+        <label><input type="checkbox" checked={sharing.friends} onChange={e=>setSharing({...sharing,friends:e.target.checked,friendDuels:e.target.checked&&sharing.friendDuels})}/>Visa min avatar för andra träningsgrupper</label>
+        <small>Ni som väljer detta ser varandras avatar, smeknamn, grupp och nivå. Ni kan bilda övningslag, delta i Simhäng och tävla i blandade lag. Era namn syns vid gemensamma tävlingsresultat.</small>
+        {sharing.friends&&<>
+          <label><input type="checkbox" checked={sharing.friendDuels} onChange={e=>setSharing({...sharing,friendDuels:e.target.checked})}/>Dela mina spel-PB med kompisar i andra grupper</label>
+          <small>De kan simma mot din sparade tid och se start och mellantider. Dina riktiga simtider och din dagbok förblir privata.</small>
+        </>}
+      </div>}
       <label><input type="checkbox" checked={!!sharing.duels} onChange={e=>setSharing({...sharing,duels:e.target.checked})}/>Låt simmarkompisar i gruppen utmana mina PB i spelet</label>
       <small>Ni kan skicka utmaningar inom gruppen. Kompisar kan möta din avatar offline och se ditt spel-PB med start och mellantider. När du simmar klart en utmaning ser ni båda sluttiden. Stänger du av delningen tas utmaningarna bort för er båda.</small>
       <label><input type="checkbox" checked={sharing.live} onChange={e=>setSharing({...sharing,live:e.target.checked})}/>Visa vilken spelvy jag har öppen för tränarna</label>
@@ -395,6 +412,7 @@ function ClubWeek({homeLabel='Simhallen',coach,openTour,demoDay,showAgenda,progr
   const relay=tab==='relay'
   const showingRecords=tab==='records'||tab==='aqua'
   function refresh(){
+    if(tab==='machine'&&data)return setData({...data,machineKey:(data.machineKey||0)+1})
     if(!data)return load()
     if(tab==='news'||showingRecords)return send({action:tab==='news'?'club-news':'club-records'})
     load()
@@ -500,27 +518,33 @@ function ClubWeek({homeLabel='Simhallen',coach,openTour,demoDay,showAgenda,progr
     top.current?.scrollIntoView({block:'start'})
   }
   const sharingPanel=useRef(null)
+  const wide=Boolean((draft||board)?.wide)
+  const lineup=coach&&data?.people?weeklyRoster(data.people,wide):data?.people
+  const clubRoster=data?.sharing?.friends||coach&&data?.people?.some(p=>p.otherGroup)
+  const wholeClub=clubRoster&&(!coach||tab==='roster'||tab==='heat')
   // Only follow the visibility shortcut for existing members. A new member
   // goes straight to the room, even when arriving via a duel invitation.
   const sharingShortcut=useRef(showSharing)
   useEffect(()=>{
-    if(!data||!sharingShortcut.current)return
+    if(!data||!sharingShortcut.current||!relay)return
     sharingShortcut.current=false
     if(sharingPanel.current){
       sharingPanel.current.open=true
       sharingPanel.current.scrollIntoView({block:'center'})
     }
-  },[data])
+  },[data,relay])
   return <div ref={top} className="lc-body">
     <div className="lc-line lc-nav">
       {!coach&&<button type="button" disabled={busy} onClick={()=>allowChange()&&back()}>← {homeLabel}</button>}
       {coach&&changeGroup(allowChange)}
       {joined&&!practice&&!round&&tab!=='heat'&&tab!=='km'&&tab!=='series'&&<button type="button" disabled={busy} onClick={()=>allowChange()&&refresh()}>Uppdatera ↻</button>}
+      {joined&&!coach&&!practice&&!round&&<button type="button" disabled={busy} aria-pressed={tab==='machine'}
+        onClick={()=>chooseTab('machine')}><span aria-hidden="true">🥪</span> Automaten</button>}
       <b>SWIM <em>LEGENDS</em></b>
     </div>
     {practice&&<div className="lc-note">Övningsläge · Exempelspelare och speltider. Inget sparas.</div>}
     <div className="lc-line lc-title">
-      <div><small>{data?data.group+(joined?' · '+data.people.length+' simmare':''):'Swim Legends'}</small>
+      <div><small>{data?(wholeClub?'Klubben':coach&&wide?'Klubblag · '+data.group:data.group)+(joined?' · '+(wholeClub?data.people.length:lineup.length)+' simmare':''):'Swim Legends'}</small>
         <h2>{coach?'Lagbyggaren':'Klubbrummet'}</h2></div>
       {joined&&!practice&&!round&&relay&&<div className="lc-toggle" role="group" aria-label="Välj tävlingsvecka">
         {weekLabel.slice(0,coach?3:2).map((text,index)=><button type="button" key={text} aria-pressed={offset===index-1}
@@ -533,6 +557,7 @@ function ClubWeek({homeLabel='Simhallen',coach,openTour,demoDay,showAgenda,progr
     {busy&&!round&&<p role="status">{data?'Uppdaterar…':'Hämtar klubbrummet…'}</p>}
     {data&&relay&&!joined&&<ClubInvite player={player} progress={progress} showGrowth={showGrowth} groupId={data.groupId}
       send={send} busy={busy} back={()=>allowChange()&&back()}/>}
+    {joined&&!coach&&!practice&&!round&&data.canHangout&&<ClubHangout player={player} save={save} onRevoked={onRevoked}/>}
     {data&&!round&&<div className="lc-toggle lc-tabs" role="group" aria-label="Välj aktivitet">
       {joined&&<button type="button" disabled={busy} aria-pressed={tab==='news'} onClick={()=>chooseTab('news')}>Klubb News</button>}
       {(joined||!relay)&&<button type="button" disabled={busy} aria-pressed={relay} onClick={()=>chooseTab('relay')}>{joined?'Lagkapp':'Klubbrummet'}</button>}
@@ -556,9 +581,20 @@ function ClubWeek({homeLabel='Simhallen',coach,openTour,demoDay,showAgenda,progr
     {joined&&tab==='km'&&!round&&!coach&&<Championships initialId={kmId} save={save} player={player} demoOnly={practice} guard={guard}/>}
     {joined&&tab==='series'&&!round&&!coach&&<Championships seriesOnly save={save} player={player} demoOnly={practice} guard={guard}/>}
     {data&&tab==='heat'&&!round&&<Meet key={data.week} data={data} coach={coach} player={player} level={level} getCalendar={getCalendar}/>}
+    {joined&&tab==='machine'&&!round&&!coach&&!practice&&
+      <Machine key={data.me+'-'+data.week+'-'+data.machineKey} player={player} save={save}
+        setBusy={value=>{lock.current=value;setBusy(value)}}
+        person={data.people.find(p=>p.id===data.me)}/>}
+    {joined&&tab==='roster'&&!round&&!coach&&!practice&&data.people.length>1&&
+      <ClubLounge key={[data.me,data.roomAI?.config].join('/')} data={data} player={player} save={save}/>}
     {joined&&tab==='roster'&&!round&&<div className="lc-bench lc-roster">
-      <h3>{data.group} · {data.people.length} simmare</h3>
-      <div>{data.people.map(person=><Slot key={person.id} person={person} detail={swimClub(person.model.swimClub).short+' · Nivå '+person.level}
+      <h3>{clubRoster?'Hela klubben':data.group} · {data.people.length} simmare</h3>
+      {!coach&&!practice&&<p>Här ser du din grupp även när kompisarna är offline. {data.sharing?.friends?'Du ser också spelare från andra grupper som valt att synas.':data.sharing?.friends===false&&'Vill du se andra grupper? Gå till Lagkapp → Min synlighet i klubben och välj att visa din avatar.'}</p>}
+      {data.sharing?.friends!==undefined&&<button type="button" disabled={busy} onClick={()=>{
+        sharingShortcut.current=true
+        chooseTab('relay')
+      }}>Min synlighet i klubben →</button>}
+      <div>{data.people.map(person=><Slot key={person.id} person={person} homeGroup={clubRoster?data.group:null} detail={swimClub(person.model.swimClub).short+' · Nivå '+person.level}
         displayName={coach?profiles.find(p=>p.id===person.profileId)?.displayName:person.id===data.me?'Du':''}/>)}</div>
     </div>}
     {joined&&relay&&!round&&<>
@@ -572,11 +608,20 @@ function ClubWeek({homeLabel='Simhallen',coach,openTour,demoDay,showAgenda,progr
           {draft&&board.published&&!practice&&<button type="button" onClick={()=>{setDraft(null);setDirty(false)}}>Avbryt</button>}
         </div>}
       </div>
-      {coach&&!data.people.length&&<p className="lc-note">Inga spelare har gått med ännu. Be simmarna öppna Klubbrummet i simhallen och välja ”Ja, gå med”.</p>}
+      {coach&&data.canMix&&draft&&<div className="lc-sharing lc-across">
+        <label><input type="checkbox" checked={wide} disabled={busy} onChange={e=>{
+          if(dirty&&!window.confirm('Byt urval och fördela simmarna i nya lag?'))return
+          setDraft({...defaultDraft({...data,board:null},e.target.checked),event:draft.event,simulated:draft.simulated})
+          setDirty(true)
+        }}/>Blanda träningsgrupper</label>
+        <small>{wide?lineup.length+' spelare har valt att synas för andra grupper. '+data.group+' är värd. Varje simmare kan delta i en publicerad veckolagkapp.':'Välj bland alla klubbkompisar som delar sin avatar med andra träningsgrupper.'}</small>
+      </div>}
+      {!draft&&board?.wide&&<p className="lc-note">Klubblag · {data.host} är värd för veckans lagkapp.</p>}
+      {coach&&!lineup.length&&!wide&&<p className="lc-note">Inga spelare har gått med ännu. Be simmarna öppna Klubbrummet i simhallen och välja ”Ja, gå med”.</p>}
       {offset<0&&!board&&<p>Ingen lagkapp förra veckan.</p>}
       {!coach&&<MyLeg data={data} send={send} busy={busy}/>}
       {(offset>=0||board)&&<fieldset disabled={busy} className="lc-field">
-        <Lineups key={data.week+'-'+data.people.map(p=>p.id).join()+'-'+(board?.revision||0)+'-'+Boolean(draft)} data={data} profiles={profiles}
+        <Lineups key={data.week+'-'+wide+'-'+lineup.map(p=>p.id).join()+'-'+(board?.revision||0)+'-'+Boolean(draft)} data={{...data,people:lineup}} profiles={profiles}
           coach={coach} draft={draft} edit={next=>{setDraft(next);setDirty(true);setNote('')}} busy={busy} practice={practice} send={send}/>
       </fieldset>}
       {!coach&&!practice&&<details ref={sharingPanel}><summary>Min synlighet i klubben</summary>

@@ -139,3 +139,17 @@
   .hw-sheet .hw-versus,.hw-sheet .dc-send {padding:9px 12px}
   .hw-sheet .hw-team>div>div {max-width:58px}
 }
+/* Simhäng */
+.sc-game .hw-world .hw-social button.hw-invited,.sc-game button.hw-hang-link {background:#123d5c;color:#ffe27d;border:1px solid #ffdb60}
+.hw-hang {display:grid;grid-template-columns:minmax(0,1fr);gap:10px;text-align:center}
+.hw-hang .hw-title {color:var(--cyan);font-size:14px;font-weight:850;font-variant-numeric:tabular-nums}
+.hw-hang h3 {margin:0;text-wrap:balance}
+.hw-pair {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:12px;border:var(--edge);
+  background:linear-gradient(#041b36b8,#081e36a1),url('/swim-legends-indoor.jpg') center/cover;border-radius:18px}
+.hw-pair>div {display:grid;grid-template-rows:1fr auto auto;gap:8px;place-items:center;min-width:0}
+.hw-pair strong {max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px}
+.sc-game .hw-sheet .hw-pair canvas {width:auto;border:none;border-radius:0;background:radial-gradient(ellipse 42% 3% at 50% 97%,#4ee5ff88,transparent);max-width:100%;height:clamp(93px,21dvh,173px);object-fit:contain;filter:drop-shadow(0 3px 4px #03163099)}
+.hw-says {--bubble:#bdfff7;background:var(--bubble);border-radius:14px;color:#05274a;padding:8px 11px;position:relative;
+  font-size:14px;font-weight:800;line-height:1.2;text-wrap:balance;align-self:end}
+.hw-pair>div+div .hw-says {--bubble:#ffe696}
+.hw-says::after {content:"";position:absolute;left:50%;translate:-50%;top:99%;border:6px solid transparent;border-top-color:var(--bubble)}

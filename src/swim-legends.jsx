@@ -150,6 +150,10 @@ export function LegendsBeta({ code, profileId, refresh, active, duelCount,duelOp
   function close() {
     if (!closeGuard.current || closeGuard.current()) { setGame(null);refresh() }
   }
+  const chatFor=player=>(body,signal)=>apiRequest(playerUrl,code,{
+    method:'POST',signal,headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({...body,action:body.action==='avatar-memory'?'avatar-memory':'live-chat',gameId:player.gameId}),
+  })
   async function save(body) {
     return apiRequest(playerUrl, code, {
       method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify(body),
@@ -196,7 +200,7 @@ export function LegendsBeta({ code, profileId, refresh, active, duelCount,duelOp
       if (!Object.hasOwn(data, 'player')) throw new Error('Ditt spelkonto kunde inte läsas. Försök igen.')
       if (workout&&!data.player) throw new Error('Skapa först en simmare i Swim Legends.')
       if (!module) { setLoadFailed(true); return }
-      setGame({ Career:module.default, player:data.player,studio:data.studio,initialDuel,initialTip })
+      setGame({ Career:module.default, player:data.player,studio:data.studio,liveChat:data.liveChat===true,initialDuel,initialTip })
     } catch (e) {
       setError(e.message)
       if (e.status === 403) refresh()
@@ -211,7 +215,7 @@ export function LegendsBeta({ code, profileId, refresh, active, duelCount,duelOp
   },[duelOpen,pending,game])
   const dialog=game && createPortal(<ChatReadDialog title="Swim Legends" eyebrow={<BetaFeedback save={save} screen={feedbackScreen}/>} className="legends-dialog"
     closeLabel="Stäng Swim Legends" onClose={close}>
-    <StudioContext.Provider value={{studio:game.studio}}>
+    <StudioContext.Provider value={{studio:game.studio,ask:game.liveChat&&game.player?chatFor(game.player):null}}>
       <game.Career accountId={'swimmer-' + profileId} initialPlayer={game.player} initialTip={game.initialTip} initialDuel={game.initialDuel} duelLink={game.duelLink} save={save}
         feedbackScreen={feedbackScreen} closeGuard={closeGuard} onRevoked={refresh} />
     </StudioContext.Provider>
@@ -243,7 +247,7 @@ export function LegendsBeta({ code, profileId, refresh, active, duelCount,duelOp
       <BetaFeedback save={save}/>
     </header>
     <div className="legends-account">
-    {preview?.card?<preview.Component card={preview.card} duelCount={duelCount} active={active&&!game} profileId={profileId} act={act} activity={activity}
+    {preview?.card?<preview.Component card={preview.card} ask={preview.card.liveChat?chatFor(preview.card):null} duelCount={duelCount} active={active&&!game} profileId={profileId} act={act} activity={activity}
       disabled={pending||loadFailed} choose={tip=>open(undefined,tip)}>{action}</preview.Component>:
       <div className="legends-entry" aria-busy={active&&!preview}>
         {preview?.card===null&&<img src="/swim-legends-studio.jpg" alt="" loading="lazy" />}

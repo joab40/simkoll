@@ -1,4 +1,5 @@
 import React from 'react'
+import { legendsAiFeatures } from '../shared/legends-chat.js'
 import { formatAssistantBytes } from '../shared/swimmer-assistant.js'
 import './assistant-usage.css'
 
@@ -21,5 +22,14 @@ export function AssistantUsage({ telemetry, model }) {
 }
 export function AssistantUsageLog({ item }) {
   if (!item.usage_details) return null
+  if (Object.hasOwn(legendsAiFeatures,item.feature)) {
+    const { rates, pricingDate, usageKnown, estimatedCostUsd } = item.usage_details
+    return <details className="assistant-usage"><summary>Så räknas priset</summary>
+      {!usageKnown ? <p>Tokenmätning saknas för det här anropet.</p> :
+        estimatedCostUsd == null || !rates ? <p>Vi saknar ett tillämpligt standardpris.</p> :
+        <p>Standardpris {pricingDate} · {number(rates.input)} USD in och {number(rates.output)} USD ut per miljon tokens.
+          All indata räknas till ordinarie pris utan cacherabatt. Beräknad kostnad {dollars(estimatedCostUsd)}.</p>}
+    </details>
+  }
   return <AssistantUsage telemetry={item.usage_details} model={item.model} />
 }

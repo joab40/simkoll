@@ -3,7 +3,7 @@ import { usePublished } from './legends-studio-context.js'
 import { apiRequest } from './api-request.js'
 import { legendsUrl } from './swim-legends.jsx'
 import { distribute,lineupProblem,newTeam } from '../shared/legends-club.js'
-import { currentRound,maxSeasonTeams,seasonSettings,seasonStatuses } from '../shared/legends-season.js'
+import { currentRound,maxSeasonTeams,seasonMembers,seasonSettings,seasonStatuses } from '../shared/legends-season.js'
 import { Lineups } from './legends-club.jsx'
 import { HistoryContext } from './legends-history-entry.jsx'
 import { exampleSeason } from './legends-season-demo.js'
@@ -11,8 +11,8 @@ import { SeriesBoard,shortDate } from './legends-season-board.jsx'
 import './legends-season.css'
 
 const list={action:'km-season-list'}
-function draftFor(data,group_id){
-  const people=data.people.filter(p=>p.group===group_id)
+function draftFor(data,group_id,club_wide=false){
+  const people=seasonMembers({group_id,club_wide},data.people)
   const count=Math.max(2,Math.min(4,Math.floor(people.length/4)))
   return {title:'Lagkappsserien '+data.today.slice(0,4),first_date:data.today,interval_weeks:2,group_id,
     teams:distribute(people,Array.from({length:count},(_,i)=>newTeam(i)))}
@@ -32,7 +32,7 @@ function SeasonList({data,coach,send,create}){
     {seasons.map(s=><button type="button" key={s.id} className="km-meet"
       onClick={()=>send({action:'km-season-get',id:s.id})}>
       <span className="km-date"><b>{s.first_date.slice(8)}</b>{shortDate(s.first_date).split(' ')[1]}</span>
-      <span><b>{s.title}</b><small>{groups.find(g=>g.id===s.group_id)?.name} · {s.first_date.slice(0,4)}</small></span>
+      <span><b>{s.title}</b><small>{s.club_wide&&'Klubblag · '}{groups.find(g=>g.id===s.group_id)?.name} · {s.first_date.slice(0,4)}</small></span>
       <span className="km-tag">{seasonStatuses[s.status]}</span><i>→</i>
     </button>)}
   </>
@@ -42,13 +42,13 @@ function Editor({draft,data,profiles,send,change,cancel}){
   const [reset,resetLineups]=useState(0)
   const s=data.season,locked=s?.status==='active'
   const {groups}=data
-  const people=data.people.filter(p=>p.group===draft.group_id)
+  const people=seasonMembers(draft,data.people).map(p=>draft.club_wide?{...p,otherGroup:groups.find(g=>g.id===p.group)?.name}:p)
   const members=new Set(people.map(p=>p.id))
   const reusable=(data.weekly||[]).filter(team=>team.ids.every(id=>members.has(id)))
   const update=edit=>change({...draft,...edit})
   const save=action=>{
     const {title,group_id,first_date,interval_weeks,teams}=draft
-    return send({action,settings:{title,group_id,first_date,interval_weeks,teams}})
+    return send({action,settings:{title,group_id,first_date,interval_weeks,teams,...(data.canMix&&{club_wide:!!draft.club_wide})}})
   }
   const event=locked&&currentRound(s)>=s.rounds.length/2?'medley':'freestyle'
   const problem=lineupProblem(draft.teams,people,true)
@@ -62,7 +62,8 @@ function Editor({draft,data,profiles,send,change,cancel}){
     {!locked&&<section className="km-pane">
       <div className="km-form">
         <label>Seriens namn<input value={draft.title} maxLength={60} onChange={e=>update({title:e.target.value})}/></label>
-        <label>Träningsgrupp<select value={draft.group_id} onChange={e=>{
+        <label>{draft.club_wide?'Värdgrupp':'Träningsgrupp'}<select value={draft.group_id} onChange={e=>{
+          if(draft.club_wide)return update({group_id:e.target.value})
           if(window.confirm('Byt grupp och fördela den nya gruppens simmare i lag?')){
             const {group_id,teams}=draftFor(data,e.target.value)
             update({group_id,teams})
@@ -73,6 +74,14 @@ function Editor({draft,data,profiles,send,change,cancel}){
           {['Varje vecka','Varannan vecka','Var tredje vecka','Var fjärde vecka'].map((n,i)=><option value={i+1} key={n}>{n}</option>)}
         </select></label>
       </div>
+      {data.canMix&&<div className="lc-sharing lc-across">
+        <label><input type="checkbox" checked={!!draft.club_wide} onChange={e=>{
+          if(!window.confirm('Byt urval och fördela simmarna i nya lag?'))return
+          update({club_wide:e.target.checked,teams:draftFor(data,draft.group_id,e.target.checked).teams})
+          resetLineups(value=>value+1)
+        }}/>Blanda träningsgrupper</label>
+        <small>{draft.club_wide?people.length+' spelare har valt att synas för andra grupper. Schemat följer värdgruppens viloveckor.':'Skapa en serie för alla som delar sin avatar med andra träningsgrupper.'}</small>
+      </div>}
       {projection&&<p className="km-hint">{projection.rounds.length} omgångar · {2*(draft.teams.length-1)} dueller per lag · 4 × 50 m i 25 m-bassäng. Viloveckor hoppas över.</p>}
       {projection&&<details><summary>Preliminärt schema · {projection.rounds[0].date} – {projection.rounds.at(-1).date}</summary>
         {projection.rounds.map((r,i)=><p key={i}>{r.date} · {i<projection.rounds.length/2?'Fritt':'Medley'} · {r.pairs.map(p=>p.ids.map(k=>draft.teams[k].name).join(' – ')).join(' / ')}</p>)}</details>}

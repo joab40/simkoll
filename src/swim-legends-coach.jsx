@@ -10,6 +10,8 @@ import LegendsCareer from './legends-career.jsx'
 import { moduleAllowsGroup, trainingGroupId } from '../shared/club-modules.js'
 import { apiRequest } from './api-request.js'
 import { LegendsInviteCard, LegendsPreview, legendsUrl, sendLegends } from './swim-legends.jsx'
+import RoomSettings from './legends-room-settings.jsx'
+import { HangoutSettings } from './legends-hangout-settings.jsx'
 import LegendsInfo from './legends-info.jsx'
 
 const FeedbackDesk = deferredPanel(() => import('./legends-feedback-desk.jsx'), 'Hämtar betafeedback…')
@@ -525,6 +527,8 @@ export default function SwimLegendsCoach({ code, groups, profiles = [], setting,
     <div hidden={view!=='settings'}>
       {saved ? <BetaSettings visible={view === 'settings'} code={code} eligible={eligible} profiles={profiles} setting={setting} saved={beta} onSaved={setBeta} disabled={Boolean(busy)} /> :
         <p role="status">{busy || error} {!busy && <button type="button" className="text-button" onClick={() => load()}>Försök igen</button>}</p>}
+      {saved?.canManageHangout&&view==='settings'&&<RoomSettings key={'ai-'+JSON.stringify([accountId,beta])} code={code} send={sendLegends}/>}
+      {saved?.canManageHangout&&view==='settings'&&<HangoutSettings key={JSON.stringify([accountId,beta])} code={code} send={sendLegends}/>}
     </div>
     {graphicsVisited && <GraphicsStudio key={accountId} accountId={accountId} visible={view==='graphics'}
       destination={destination} onNavigate={next=>{if(studioGuard.current?.()!==false)setDestination(next)}}/>}

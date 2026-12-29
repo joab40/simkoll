@@ -1,0 +1,26 @@
+.lc-machine,.lc-machine-side,.lc-counter,.lc-order {display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-content:center}
+.lc-machine {grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);align-items:center;gap:clamp(14px,3cqw,28px)}
+.lc-counter {padding:clamp(13px,2.4cqw,24px);border:2px solid #78edff;border-radius:26px;
+ background:linear-gradient(135deg,#1278a1,#093963 85%);box-shadow:inset 0 0 0 5px #46c0eb2b,0 6px 0 #031629}
+.lc-counter .lc-line span {color:#ebffff;font-size:15px;font-weight:800;font-variant-numeric:tabular-nums}
+.lc-shelf {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;padding:10px 6px 15px;
+ background:linear-gradient(125deg,#ffffff21,transparent 58%),#031328;border:1px solid #2986b6;border-bottom:6px solid #59d1e8;border-radius:13px}
+.sc-game .lc-body .lc-shelf button:not(.sl-race-button) {min-width:0;font-size:clamp(12px,1.45cqw,15px);display:grid;gap:8px;
+  justify-items:center;padding:12px 0;background:#0f3757;border-color:#33709a;color:white}
+.sc-game .lc-body .lc-shelf button[aria-pressed=true]:not(.sl-race-button) {border-color:#ffe48b;background:#125d78;color:#ffe270}
+.lc-shelf button span {font-size:clamp(34px,6cqw,54px);filter:drop-shadow(0 6px 3px #01061999)}
+.lc-order {background:#061f38;padding:16px;border:1px solid #2780a9;border-radius:16px;gap:7px}
+.lc-order strong {font-size:18px;color:#90ffde}
+.lc-club .lc-machine p {margin:0}
+.lc-machine-side .hw-pair {grid-template-columns:1fr}
+.sc-game .lc-machine-side .hw-pair canvas {height:clamp(132px,22cqw,235px);width:auto;object-fit:contain;background:none;border:0}
+@container (max-width:680px) {
+  .lc-machine {grid-template-columns:minmax(0,1fr)}
+  .lc-machine-side {grid-row:1;gap:6px}
+  .lc-machine-side .hw-pair>div {grid-template-rows:auto;grid-template-columns:1fr 100px}
+  .lc-machine-side .hw-pair strong {display:none}
+  .lc-machine-side .hw-says {align-self:center}
+  .lc-machine-side .hw-says::after {top:50%;left:100%;border:6px solid transparent;border-left-color:var(--bubble);translate:0 -50%}
+  .sc-game .lc-machine-side .hw-pair canvas {height:115px}
+  .lc-club .lc-machine-side p {font-size:13px}
+}

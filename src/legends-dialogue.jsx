@@ -1,28 +1,32 @@
-import React,{lazy,Suspense,useState} from 'react'
+import React,{lazy,Suspense,useContext,useState} from 'react'
 import { dialoguePair,drillScene } from '../shared/legends-dialogue.js'
 import { directions,savedSeconds } from '../shared/legends-special.js'
 import { strokeName } from '../shared/legends-player.js'
-import { usePublished } from './legends-studio-context.js'
+import { StudioContext,usePublished } from './legends-studio-context.js'
 import coach from './legends-graphics/coach.webp'
 import './legends-dialogue.css'
 
+const LiveChat=lazy(()=>import('./legends-live-chat.jsx'))
 const Face=lazy(()=>import('./legends-illustration.jsx').then(module=>({default:module.Illustration})))
 
 export function DialogueLines({pair,model,nickname,fact}){
   if(!pair)return null
   return <div className="sl-lines" aria-live="polite" aria-atomic="true">
-    <div><img src={coach} alt="" width="56" height="56"/>
+    {pair.coach&&<div><img src={coach} alt="" width="56" height="56"/>
       <div><b>Min tränare</b>{pair.coach}{fact&&<span>{fact}</span>}</div>
-    </div>
-    <div><div className="sl-face" aria-hidden="true"><Suspense fallback={null}><Face model={model} view="face"/></Suspense></div>
+    </div>}
+    {pair.avatar&&<div className="sl-avatar-line"><div className="sl-face" aria-hidden="true"><Suspense fallback={null}><Face model={model} view="face"/></Suspense></div>
       <div><b>{nickname||'Min avatar'}</b>{pair.avatar}</div>
-    </div>
+    </div>}
   </div>
 }
 
 // Facts are scoped to this player's game. They come from the same forecast
 // as Min tränare. The language model cannot choose an action or a destination.
-export function GameTalk({player,dialogue,energy,hint,initial,disabled,choose,openCoach,snack}){
+export function GameTalk({player,dialogue,energy,hint,initial,disabled,choose,openCoach,snack,ask}){
+  const {ask:askInGame}=useContext(StudioContext)
+  const send=ask||askInGame
+  const [live,setLive]=useState(false)
   const [reply,answer]=useState({key:initial?.scene,index:initial?.index||0})
   const {model,nickname}=player
   const {kind,distance,pool,label,saved,stroke,mode,part}=hint||{}
@@ -41,7 +45,16 @@ export function GameTalk({player,dialogue,energy,hint,initial,disabled,choose,op
   const pair=dialoguePair(dialogue,key,reply.index)
   const respond=next=>answer({key:next,index:key===next?reply.index+1:Math.floor(Math.random()*2)})
   const drill=part?{screen:'special',options:{stroke,part,free:true}}:{screen:'center',options:{mode,free:true,advice:true}}
-  return <div className="sl-talk">
+  const modes=send&&<div className="sl-chat-tabs" role="group" aria-label="Samtalsläge">
+    <button type="button" aria-pressed={!live} onClick={()=>setLive(false)}>Snabbsvar</button>
+    <button type="button" aria-pressed={live} onClick={()=>setLive(true)}>Fri chatt · AI</button>
+  </div>
+  if(send&&live)return <div className="sl-talk">{modes}
+    <Suspense fallback={<p role="status">Öppnar chatten…</p>}>
+      <LiveChat key={player.gameId} ask={send} model={model} nickname={nickname} Lines={DialogueLines}/>
+    </Suspense>
+  </div>
+  return <div className="sl-talk">{modes}
     <div className="sl-topic">{goal?'Mitt mål · '+goal:'Swim Legends · Vid bassängen'}</div>
     <DialogueLines {...{pair,model,nickname}} fact={reply.why?why:key===focus&&label?'Mitt tips · '+label:null}/>
     <div className="sl-answers" role="group" aria-label="Välj ett svar">

@@ -160,6 +160,7 @@
   padding:16px 20px; border:1px solid #bcdad7; border-radius:18px; background:var(--paper,#fff);
 }
 .legends-beta-settings > div { flex:1 1 270px; }
+.legends-hangout-settings > div { flex-basis:100%; }
 .legends-beta-settings h2 { font-size:19px; margin:0; }
 .legends-beta-settings p { margin:4px 0 0; font-size:14px; color:#385e64; }
 .legends-beta-settings > p { flex-basis:100%; }
@@ -347,3 +348,19 @@ button.legends-spotlight:focus-visible { outline:3px solid var(--teal); outline-
 .legends-duel-notice small { display:block; font-size:12px; color:#94f3ff }
 .legends-duel-notice strong { color:#82f6ff; margin-left:auto; flex:none }
 .legends-duel-notice b,.legends-duel-count b { background:#ffdf61; color:#06192c; padding:2px 8px; border-radius:20px; font-size:14px }
+.sl-room-head,.sl-room-usage>div,.sl-room-settings fieldset,.sl-room-settings fieldset label {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.sl-room-head {justify-content:space-between}
+.sl-room-head b {font-size:13px;border-radius:20px;padding:5px 12px;color:#46636c;background:#edf2f2}
+.sl-room-head b[data-on=true] {background:#d5faed;color:#08644c}
+.sl-room-settings h3,.sl-room-settings legend {font-size:15px;margin:0;font-weight:800}
+.sl-room-settings input[type=number] {display:block;width:100%;margin-top:4px;padding:10px;border:1px solid #91b9b8;border-radius:10px;color:#0a3f4a;background:white;font:inherit;font-size:16px}
+.sl-room-settings fieldset {border:0;padding:4px 0;margin:10px 0 0;min-width:0}
+.sl-room-settings fieldset label {flex:0 1 auto;padding:10px 12px;border:1px solid #bececc;border-radius:12px;background:white;overflow-wrap:anywhere}
+.sl-room-settings fieldset label:has(:checked) {background:#e2f5ef;border-color:#208575}
+.sl-room-settings fieldset small {color:#35616a;font-size:12px}
+.sl-room-settings input[type=checkbox] {width:18px;height:18px;accent-color:#057770}
+.sl-room-usage {border-radius:14px;padding:16px;background:#082b43;color:white}
+.sl-room-usage>div {margin:9px 0;gap:14px 28px;color:#d7e8f4;font-size:14px}
+.sl-room-usage b {display:block;font-size:20px;color:#89ffdf}
+.sl-room-usage progress {width:100%;height:9px;accent-color:#71f6c6}
+.legends-beta-settings .sl-room-usage p {color:#d8e6ee;font-size:13px}

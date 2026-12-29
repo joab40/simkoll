@@ -2,7 +2,8 @@ import { coachPlan } from '../shared/legends-coach-plan.js'
 import { coachAdvice } from '../shared/legends-forecast.js'
 import { gymConfig } from '../shared/legends-gym.js'
 import { playerCategory } from '../shared/legends-player.js'
-import { pooled,trainingAction } from '../shared/legends-training.js'
+import { coinsPerEnergy,snacks,snackTarget,snackWait } from '../shared/legends-snacks.js'
+import { pooled,trainingAction,trainingView } from '../shared/legends-training.js'
 
 const snackEnergy=5
 
@@ -64,4 +65,33 @@ export function cardResult({action,size},before,after){
     gainz:after.progress.gainz-before.progress.gainz,xp:after.progress.xp-before.progress.xp,
     ...(after.progress.level>before.progress.level&&{level:after.progress.level}),
     coins:(awards?.coins||0)-(old?.coins||0),bonusEnergy:(awards?.energy||0)-(old?.energy||0)}
+}
+export function machineOffer(offer,now){
+  if(!offer)throw Object.assign(new Error('Kunde inte kontrollera saldot. Öppna automaten igen.'),{status:503})
+  const {quick,wallet}=offer
+  const {state,week,points,revision}=wallet
+  const {energy,coins}=trainingView(state,week,points,revision)
+  const refill=Math.max(0,snackTarget-energy)
+  const price=refill*coinsPerEnergy
+  const nextPurchase=(state.machine?.at??0)+snackWait
+  const reason=!refill?'full':quick.feed?'apple':nextPurchase>now?'wait':coins<price?'coins':null
+  return {day:quick.day,revision,energy,coins,refill,price,reason,apple:quick.feed,
+    ...(nextPurchase>now&&{nextPurchase})}
+}
+
+export function acceptSnack(offer,body,now){
+  const quote=machineOffer(offer,now)
+  if(body.action==='snack-apple'&&quote.reason==='apple'){
+    const next=acceptCardOffer(offer,{...body,action:'card-feed'})
+    return {next,receipt:{item:'apple',price:0,energy:quote.apple}}
+  }
+  const {item,price,energy,day,revision}=body
+  if(body.action!=='snack-buy'||quote.reason||typeof item!=='string'||!Object.hasOwn(snacks,item)||
+    day!==quote.day||revision!==quote.revision||price!==quote.price||energy!==quote.refill)
+    throw Object.assign(new Error('Kontrollera aktuellt saldo och pris i automaten.'),{status:409})
+  const {state}=offer.wallet
+  const next={...state,shopVersion:2,cost:(state.cost||0)+price,reserve:{shared:pooled(state.reserve)+energy},
+    machine:{day,at:now,item,price,energy}}
+  if(state.round)next.round={...state.round,beforeGrant:state.round.beforeGrant??revision}
+  return {next,receipt:{item,price,energy}}
 }

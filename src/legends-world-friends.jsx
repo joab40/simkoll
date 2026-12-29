@@ -1,51 +1,21 @@
 import React,{useEffect,useLayoutEffect,useRef,useState} from 'react'
-import { startVisiblePolling } from './visible-refresh.js'
+import { useWorldRoster } from './legends-world-roster.js'
 import { requestArtist } from './legends-illustration.jsx'
 import { walker } from './legends-graphics/promenade.js'
 import { guestPose,mapHeight,mapWidth,mapVisitors,pickTeammate,pointAt,practiceSquads,stops,waveLift } from './legends-world.js'
 
-async function example(player){
-  const {practiceClub}=await import('./legends-club-demo.js')
-  const {me,people}=practiceClub(player)
-  return {joined:true,people:people.filter(p=>p.id!==me&&p.nickname!==player.nickname)
-    .map(p=>({...p,duels:true,here:p.id==='demo-1'||p.id==='demo-3'}))}
-}
-
-// No shared cache. Stop reading the group as soon as the map closes.
 export function useMapFriends({save,player,box,world,update,onRevoked}){
+  const friends=useWorldRoster({save,player,onRevoked})
+  const {joined,people,show}=friends
   const api=useRef()
-  api.current={save,player,onRevoked}
-  const [roster,setRoster]=useState(null)
+  api.current={save}
   const [visible,share]=useState(false)
-  const [error,fail]=useState('')
-  const [attempt,retry]=useState(0)
-  const [panel,show]=useState(null)
+  useEffect(()=>{if(joined===false)share(false)},[joined])
   const [status,notify]=useState('')
   const [greeting,greet]=useState(null)
   const [focus,locate]=useState(null)
   const [sending,send]=useState(false)
   const [cooldown,wait]=useState(false)
-  const joined=roster?.joined
-  useEffect(()=>{
-    let current=true
-    const stop=startVisiblePolling(async()=>{
-      const {save,player}=api.current
-      try{
-        const data=await (save?save({action:'world-open'}):example(player))
-        if(!Array.isArray(data?.people))throw new Error('Kunde inte läsa gruppen.')
-        if(!current)return
-        setRoster(data)
-        fail('')
-        if(!data.joined)share(false)
-      }catch(e){
-        if(!current)return
-        setRoster(null)
-        fail(e.message||'Kunde inte hämta kompisarna.')
-        if(e.status===403)api.current.onRevoked?.()
-      }
-    },save?15000:60000,{freshFor:5000})
-    return ()=>{current=false;stop()}
-  },[player.gameId,attempt])
 
   // An explicit choice for this visit only. Serialize sign-off behind a
   // pending renewal, and fall back to the short server lease on disconnect.
@@ -99,7 +69,6 @@ export function useMapFriends({save,player,box,world,update,onRevoked}){
     }catch(e){notify(e.message||'Kunde inte vinka. Försök igen.')}
     finally{send(false)}
   }
-  const people=roster?.people||[]
   const items=box.data?.items||[]
   const visitors=mapVisitors(people,items,greeting?.id||focus?.id)
   function find(id){
@@ -111,8 +80,8 @@ export function useMapFriends({save,player,box,world,update,onRevoked}){
   const team=world.team||0
   function select(index){update(w=>({...w,team:index}))}
   function toggle(id){update(w=>({...w,squads:pickTeammate(teams,team,id)}))}
-  return {people,joined,error,reload:()=>retry(n=>n+1),visible,share,visitors,items,
-    panel,show,status,greeting,wave,sending,cooldown,teams,team,toggle,select,focus,find}
+  return {...friends,visible,share,visitors,items,
+    status,greeting,wave,sending,cooldown,teams,team,toggle,select,focus,find}
 }
 
 function Visitor({person,index,still,invite,open,hello,focus}){

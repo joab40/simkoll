@@ -178,7 +178,7 @@ export function SeriesBoard({data,coach,demo,send,request,edit}){
   const years=[...new Set([rounds[0].date.slice(0,4),rounds.at(-1).date.slice(0,4)])].join('–')
   return <>
     <header className="ls-banner">
-      <small>Lagkappsserien · {group?.name||'Klubbrummet'} · {years}</small>
+      <small>Lagkappsserien · {s.club_wide&&'Klubblag · '}{group?.name||'Klubbrummet'} · {years}</small>
       <h2>{s.title}</h2>
       <p>{mine==null?teams.length+' lag':teams[mine].name} · 4 × 50 m · 25 m-bassäng</p>
       <div className="ls-timeline" role="group" aria-label="Välj omgång">

@@ -3,7 +3,7 @@ import { motionSnapshot } from '../shared/legends-entry.js'
 import { wearOutfit } from '../shared/legends-player.js'
 import { competitionBook, trialEvents, trialKey } from '../shared/legends-trials.js'
 import { analyticsRows } from './analytics-rows.js'
-import { memberRows } from './legends-club.js'
+import { friendRows,memberRows } from './legends-club.js'
 
 function check(ok,message,status=400){
   if(!ok)throw Object.assign(new Error(message),{status})
@@ -32,7 +32,7 @@ export function clock(row,lengths){
 
 // The list only offers totals. Fetch the selected clock again at race entry,
 // even for a rematch. Membership, eligibility and consent can all change.
-export async function duelOpponents(player,trainingGroup,invited,body){
+export async function duelOpponents(player,trainingGroup,invited,body,social){
   const group=trainingGroupId(trainingGroup)
   const {pool,distance,stroke,opponentId}=body
   const event=trialEvents(pool).find(e=>e.distance===distance&&e.stroke===stroke)
@@ -47,24 +47,29 @@ export async function duelOpponents(player,trainingGroup,invited,body){
   }
   const key=trialKey(pool,event)
   const path='->'+encodeURIComponent(JSON.stringify(key))+'->best'
-  const fields='club_duels,club_group,test:trial_state->tests'+path+',tour:trial_state->tourBook'+path+','
-  const filter='&club_duels=eq.true&club_key='+(starting?'eq.'+opponentId:'neq.'+player.club_key)
-  const peers=(await memberRows(group,invited,fields,filter)).filter(p=>
+  const fields='test:trial_state->tests'+path+',tour:trial_state->tourBook'+path+','
+  const filter='&club_key='+(starting?'eq.'+opponentId:'neq.'+player.club_key)
+  const peers=(await memberRows(group,invited,'club_duels,club_group,'+fields,'&club_duels=eq.true'+filter)).filter(p=>
     p.club_duels===true&&p.club_group===group&&p.club_key!==player.club_key&&(!starting||p.club_key===opponentId))
+  if(player.club_friends===true){
+    const others=await friendRows(group,invited,social,fields,'&club_friend_duels=eq.true'+filter)
+    peers.push(...others.filter(p=>p.club_friend_duels===true&&p.club_key!==player.club_key&&(!starting||p.club_key===opponentId)))
+  }
   const people=[]
   if(peers.length){
+    const groups=[...new Set(peers.map(p=>p.club_group))].join(',')
     const select=encodeURIComponent(JSON.stringify([{distance,stroke}]))
     const response=await analyticsRows('swim_legends_championships?status=in.(racing,finished)&pool=eq.'+pool+
-      '&group_ids=ov.{'+group+'}&events=cs.'+select+'&select=meet_date,status,events,heats,pool&order=meet_date.desc,id')
+      '&group_ids=ov.{'+groups+'}&events=cs.'+select+'&select=meet_date,status,events,heats,pool&order=meet_date.desc,id')
     check(response.ok&&!response.truncated,'Kunde inte hämta gruppens speltider. Försök igen.',503)
     const meets=await response.json()
     for(const peer of peers){
       const km=competitionBook(meets,peer.club_key)[key]?.best
       const score=[km,peer.tour,peer.test].map(r=>clock(r,distance/pool)).filter(Boolean).sort((a,b)=>a.total-b.total)[0]
-      if(!score&&(starting||!body.includeInvites||!player.club_duels))continue
+      if(!score&&(starting||peer.otherGroup||!body.includeInvites||!player.club_duels))continue
       const {level=1,build,growth}=peer.club_stats||{}
       const {outfits,...model}=wearOutfit(peer.model,1)
-      const person={id:peer.club_key,nickname:peer.nickname,level,model,total:score?.total??null}
+      const person={id:peer.club_key,nickname:peer.nickname,level,model,total:score?.total??null,...(peer.otherGroup&&{otherGroup:peer.otherGroup})}
       if(starting){
         check(body.opponentTotal===score.total,'Kompisens PB har ändrats. Välj tid igen.',409)
         return {...person,build,growth,score}

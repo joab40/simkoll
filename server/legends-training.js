@@ -9,7 +9,7 @@ import { defaultEnergyRules,energyRulesError,weeklySources } from '../shared/leg
 import { specialRules,strokeTotals } from '../shared/legends-special.js'
 import { strokeSavings } from '../shared/legends-km-engine.js'
 import { ambitionTip } from '../shared/legends-forecast.js'
-import { acceptCardOffer,cardOffer,cardResult } from './legends-card-actions.js'
+import { acceptCardOffer,acceptSnack,cardOffer,cardResult,machineOffer } from './legends-card-actions.js'
 import { readGoals, settleGoals, goalView } from './legends-goal-rewards.js'
 import { randomUUID } from 'node:crypto'
 import { raceWeek } from '../shared/legends-competition.js'
@@ -140,7 +140,7 @@ async function swimSources(mine,sessions){
 
 async function readPlayer(path,fitting,home=false,energy=false,card=false,ledger=false,hunt=false){
   const read=await supabaseRequest(path+'&select=training_state,training_revision,training_since,balance_cutover'+(energy?',energy_since':'')+(fitting?',model,revision':card||home?'':',model')+
-    (card?',nickname,model,revision,goal_rewards,first_start,first_relay':home?',goal_rewards,tour_ledger:trial_state->ledger,tour_plans:trial_state->plans':ledger?',tour_ledger:trial_state->ledger':'')+(hunt?',club_group':''))
+    (card?',nickname,model,revision,goal_rewards,first_start,first_relay,club_key,club_group,tour_ledger:trial_state->ledger':home?',goal_rewards,tour_ledger:trial_state->ledger,tour_plans:trial_state->plans':ledger?',tour_ledger:trial_state->ledger':'')+(hunt?',club_group':''))
   // During a rolling upgrade the previous schema still supports the game.
   if(energy&&read.status===400&&(await read.json()).code==='42703')return readPlayer(path,fitting,home,false,card,ledger,hunt)
   if(!read.ok) fail('Kunde inte öppna träningscentret. Kontrollera SQL 187, 192 och 195.')
@@ -197,7 +197,14 @@ function manualReceipt(data,player,id){
   return sessionProgress({...data,since,sessions,state:player.training_state,cutover:player.balance_cutover},session,true)
 }
 
-export async function avatarCard(profileId,group,studio,{addedSessionId,body,gameFilter=''}={}){
+// Keep only today's in-game practice totals. A duplicate finish has no next state.
+export function recordDay(state,next,today,coach){
+  const before=state.dayPractice?.day===today?state.dayPractice:{day:today,rounds:0,coach:0,gainz:0}
+  const earned=Object.entries(next.gainz||{}).reduce((sum,[id,n])=>sum+Math.max(0,n-(state.gainz?.[id]||0)),0)
+  return {...next,dayPractice:{day:today,rounds:before.rounds+1,coach:before.coach+Number(coach),gainz:before.gainz+earned}}
+}
+
+export async function avatarCard(profileId,group,studio,{addedSessionId,body,gameFilter='',social}={}){
   const energyRules=studio?.energy?.value,levels=levelRules(studio?.levels?.value)
   const special=studio?.special?.value,records=studio?.records?.value
   const path='swim_legends_players?profile_id=eq.'+encodeURIComponent(profileId)+gameFilter
@@ -209,9 +216,10 @@ export async function avatarCard(profileId,group,studio,{addedSessionId,body,gam
   // The training history depends on the career start, not on pending credits.
   // Fetch it alongside the bonuses, then project everything onto one wallet.
   const options={development:true,balances:true,wallet:true,today,receipt:!!addedSessionId}
-  const [goals,weeks,inputs]=await Promise.all([readGoals(profileId).catch(()=>null),
+  const [goals,weeks,inputs,room]=await Promise.all([readGoals(profileId).catch(()=>null),
     row.energy_since?readEnergy(row,profileId,group,today).catch(()=>null):null,
-    trainingInputs(profileId,group,row,options)])
+    trainingInputs(profileId,group,row,options),
+    row.club_key&&row.club_group===trainingGroupId(group)?social?.day?.(row.club_key):null])
   const rules=weeks?.at(-1).rules??(energyRulesError(energyRules)?defaultEnergyRules:energyRules)
   const player=projectedPlayer(row,goals,weeks,today,rules)
   function snapshot(current){
@@ -221,10 +229,23 @@ export async function avatarCard(profileId,group,studio,{addedSessionId,body,gam
     return {context,progress,state,offer}
   }
   let view=snapshot(player),result
+  if(['snack-open','snack-buy','snack-apple'].includes(body?.action)){
+    if(!row.club_key||!row.club_group||row.club_group!==trainingGroupId(group))fail('Gå med i Klubbrummet först.',403)
+    const now=Date.now()
+    if(body.action==='snack-open')return {machine:machineOffer(view.offer,now)}
+    const {next,receipt}=acceptSnack(view.offer,body,now)
+    const after=snapshot({...player,training_state:next,training_revision:row.training_revision+1})
+    const machine=machineOffer(after.offer,now)
+    const guard=path+'&club_key=eq.'+row.club_key+'&club_group=eq.'+row.club_group+'&revision=eq.'+row.revision
+    const saved=await settleOnOpen(guard,row,{...player,training_state:after.state})
+    if(!saved)fail('Saldot har ändrats. Hämta automaten igen.',409)
+    return {machine,receipt}
+  }
   if(body){
     // Both the pending bonuses and the action commit in one guarded write.
     // Reuse the same history so only this tap contributes to the receipt.
-    const next=acceptCardOffer(view.offer,body)
+    const accepted=acceptCardOffer(view.offer,body)
+    const next=body.action==='card-train'?recordDay(player.training_state,accepted,today,true):accepted
     const after=snapshot({...player,training_state:next,training_revision:row.training_revision+1})
     result=cardResult(body,view,after)
     view=after
@@ -245,8 +266,14 @@ export async function avatarCard(profileId,group,studio,{addedSessionId,body,gam
   const {start,trial,relay,favorite,curve}=specialRules(special)
   const advice=ambitionTip({model:row.model,data:context.development.now,config:special,levels,records,
     stage:progress.stage,energy:row.energy_since&&!weeks?null:energy})
+  const day=view.state.dayPractice
+  const myDay={...room,...(day?.day===today&&{rounds:day.rounds,coach:day.coach,gainz:day.gainz}),
+    ...(view.state.snackDay===today&&{snack:true}),
+    ...(view.state.machine?.day===today&&{purchase:view.state.machine.item}),
+    races:Object.values(row.tour_ledger||{}).flat().filter(r=>r.played===today).length}
   const response={...(result&&{result}),...(addedSessionId&&{receipt:manualReceipt(inputs.data,player,addedSessionId)}),
     card:{nickname:row.nickname,model:row.model,gameId:row.training_state.gameId??null,
+    ...(Object.values(myDay).some(v=>Array.isArray(v)?v.length:v)&&{myDay}),
     ...(offer&&{quick:offer.quick}),
     ...(studio?.dialogue&&{dialogue:studio.dialogue.value}),
     ...(advice&&{advice}),
@@ -420,6 +447,7 @@ export async function legendsTraining(profileId,trainingGroup,body,gameFilter,st
       {...reward.progress,unlocked:[]}:reward.progress
   }
   if(next&&finishing){
+    next=recordDay(player.training_state,next,today,body.action==='coach-train')
     const credited=awardCareer(next,context.training,levels,revision)
     if(credited!==next)Object.assign(response.center,trainingView(credited,context.week,context.points,revision+1,shop))
     next=credited

@@ -1,4 +1,5 @@
 import { jsonBytes } from '../shared/swimmer-assistant.js'
+import { legendsAiFeatures } from '../shared/legends-chat.js'
 import { pricingFor } from './ai-costs.js'
 
 // Measure context reads only, not auth/budget/log queries. JSON sizes are
@@ -57,6 +58,7 @@ export function safeAssistantTelemetry(value) {
 export function loggedAiCost(item) {
   if (item.usage_details?.version === 1) return safeAssistantTelemetry(item.usage_details).estimatedCostUsd
   if (item.feature === 'swimmer_assistant' && !Number(item.total_tokens)) return null
+  if (Object.hasOwn(legendsAiFeatures,item.feature) && !Number(item.prompt_tokens) && !Number(item.completion_tokens)) return null
   const rates = pricingFor(item.model, item.prompt_tokens)
   return rates ? (Number(item.prompt_tokens || 0) * rates.input + Number(item.completion_tokens || 0) * rates.output) / 1_000_000 : null
 }

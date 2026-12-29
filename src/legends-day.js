@@ -1,0 +1,35 @@
+import { snacks } from '../shared/legends-snacks.js'
+import { roomTopics } from '../shared/legends-room.js'
+import { strokeName } from '../shared/legends-player.js'
+import { cue } from './legends-cues.js'
+
+// Only game events assigned to this player by the server can become memories.
+// Free practice uses a known route. No model output is ever an instruction.
+export function dayStories(day){
+  if(!day)return []
+  const stories=[]
+  const seen=new Set()
+  for(const {stroke,part} of day.tips||[]){
+    if(seen.has(stroke+part))continue
+    seen.add(stroke+part)
+    const [label,,steps]=cue(stroke,part)
+    stories.push({text:'Jag fick ett tips om '+label.toLowerCase()+' idag!',
+      detail:strokeName(stroke)+' · '+steps.join(' → '),label:'Prova '+label.toLowerCase()+' gratis',
+      drill:{screen:'special',options:{stroke,part,free:true}}})
+  }
+  if(day.gesture)stories.push({text:'Nu kan jag min kompis segergest!',pose:day.gesture})
+  for(const topic of new Set(day.topics)){
+    const {name,pose}=roomTopics[topic]
+    stories.push({text:'Jag har lärt mig '+name+' i Klubbrummet!',pose})
+  }
+  if(day.shared)stories.push({text:'Jag visade mitt knep för '+cue(day.shared.stroke,day.shared.part)[0].toLowerCase()+' i Klubbrummet.'})
+  if(day.taught)stories.push({text:'Jag minns det nya du lärde mig idag!'})
+  if(day.met)stories.push({text:'Jag spelade tre frågor med en kompis i Simhäng.'})
+  if(day.rounds)stories.push({text:day.coach===day.rounds?'Jag tränade med coachen idag!':
+    'Jag körde '+day.rounds+' tränings'+(day.rounds===1?'omgång':'omgångar')+' idag.',
+    detail:[day.coach&&day.coach+' med coach',day.gainz&&'+'+day.gainz+' Gainz'].filter(Boolean).join(' · ')})
+  if(day.races)stories.push({text:'Jag simmade '+day.races+' lopp på Sverigetouren idag!'})
+  if(Object.hasOwn(snacks,day.purchase))stories.push({text:snacks[day.purchase].reaction})
+  if(day.snack)stories.push({text:'Tack för äpplet! Det knastrade ända bort till startpallen.'})
+  return stories
+}

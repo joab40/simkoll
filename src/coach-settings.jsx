@@ -28,7 +28,7 @@ export default function CoachSettingsHub({ pages }) {
 
 const scopes = [['off', 'Av'], ['groups', 'Valda grupper'], ['all', 'Hela klubben']]
 
-export function ClubModuleSettings({ code, modules, groups, error, onRetry, request }) {
+export function ClubModuleSettings({ code, modules, groups, error, onRetry, request, linkedProfile }) {
   const [editing, setEditing] = useState(null)
   const [draft, setDraft] = useState(null)
   const [status, setStatus] = useState('')
@@ -107,7 +107,57 @@ export function ClubModuleSettings({ code, modules, groups, error, onRetry, requ
             <button type="button" className="secondary-button" disabled={saving} onClick={() => setEditing(null)}>Avbryt</button>
           </div>
         </form>}
+        {isEditing&&id==='legends'&&(linkedProfile?
+          <IntelligentAvatar key={linkedProfile.id} code={code} profile={linkedProfile} request={request} moduleOff={setting.scope==='off'}/>:
+          <div className="coach-avatar-switch"><strong>Intelligent avatar · Av</strong>
+            <p>Koppla din egen simmarprofil under Mitt tränarkonto för att kunna öppna det privata testet.</p>
+          </div>)}
       </article>
     })}</div>}
   </section>
+}
+
+function IntelligentAvatar({code,profile,request,moduleOff}){
+  const [pilot,setPilot]=useState(null)
+  const [busy,setBusy]=useState(true)
+  const [error,setError]=useState('')
+  const [reload,setReload]=useState(0)
+  const send=(changes,signal)=>request('/api/points?legends=true',code,{
+    method:'POST',headers:{'Content-Type':'application/json'},signal,
+    body:JSON.stringify({profileId:profile.id,...changes}),
+  })
+  useEffect(()=>{
+    const controller=new AbortController()
+    setBusy(true)
+    setError('')
+    send({action:'chat-pilot-status'},controller.signal).then(status=>{
+      if(!controller.signal.aborted)setPilot(status)
+    }).catch(e=>{if(!controller.signal.aborted)setError(e.message)})
+      .finally(()=>{if(!controller.signal.aborted)setBusy(false)})
+    return ()=>controller.abort()
+  },[code,profile.id,reload])
+  async function toggle(){
+    setBusy(true)
+    setError('')
+    try{
+      setPilot(await send({action:'chat-pilot-set',enabled:!pilot.enabled,revision:pilot.revision}))
+    }catch(e){setError(e.message);setPilot(null)}
+    finally{setBusy(false)}
+  }
+  return <div className="coach-avatar-switch">
+    <div><h3>Intelligent avatar</h3>
+      {pilot&&<span className="coach-module-status" data-scope={pilot.enabled?'on':'off'}>
+        {pilot.enabled?'På · Privat test':'Av'}</span>}</div>
+    <p>Bara din simmarprofil <b>{profile.displayName}</b> får tillgång till fri chatt med tränaren och avataren, även när du loggar in direkt som simmare.</p>
+    <p><b>Ett AI-anrop per skickad fråga</b>, även när båda svarar. Simhäng, snabbsvar och att spara minnen drar inga tokens. För samtal mellan avatarer finns ett separat val under Swim Legends → Inställningar → AI och tokens.</p>
+    <p>När du chattar får OpenAI frågan, kort historik och spelmål. När avataren svarar får den även sparade minnen. Klubbens AI-tak gäller. Följ kostnaden under Loggar → Swim Legends.</p>
+    {moduleOff&&<p>Aktivera först modulen Swim Legends ovan.</p>}
+    {error?<p role="alert">{error} <button type="button" className="text-button" onClick={()=>setReload(n=>n+1)}>Hämta igen</button></p>:
+      busy?<p role="status">Uppdaterar…</p>:
+      pilot&&<><p role="status">{pilot.enabled?'Öppna Snacka → Fri chatt på avatarkortet.':'Fri chatt är avstängd.'} Sparade minnen finns kvar när du stänger av.</p>
+        <button type="button" role="switch" aria-label="Intelligent avatar" aria-checked={pilot.enabled}
+          className={pilot.enabled?'secondary-button':'primary-button'} onClick={toggle} disabled={moduleOff&&!pilot.enabled}>
+          {pilot.enabled?'Stäng av intelligent avatar':'Aktivera intelligent avatar'}
+        </button></>}
+  </div>
 }

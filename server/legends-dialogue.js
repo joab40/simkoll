@@ -17,20 +17,25 @@ const instruction=[
   'Använd bara bokstäver, mellanslag och enkla skiljetecken. Inga siffror, förkortningar, länkar, emoji, poäng eller belöningar.',
 ].join(' ')
 
-// Only static game descriptions cross the service boundary. Never send the
-// request body, the coach's edits, profile, account, health data or game state.
-export async function suggestDialogue(request,actor){
-  if(!['superadmin','head_coach'].includes(actor.role))fail('Endast huvudtränare och administratörer kan skapa AI-förslag.',403)
-  const {kind,scene}=request.body
-  if(kind!=='dialogue'||typeof scene!=='string'||!Object.hasOwn(scenes,scene))fail('Välj en spelhändelse.')
-  const {allowed,reason}=await aiAvailability({failClosed:true})
+export async function legendsAI(reserve=0){
+  const {allowed,reason,limit,used}=await aiAvailability({failClosed:true})
   if(!allowed){
     if(reason==='unavailable')fail('Kunde inte kontrollera AI-budgeten. Försök igen senare.',503)
     fail(reason==='limit'?'Klubbens månadstak för AI är nått.':'AI-stöd är avstängt i Simkoll.',403)
   }
+  if(limit&&used+reserve>limit)fail('Det finns för få tokens kvar i klubbens månadsbudget.',403)
   const key=process.env.OPENAI_API_KEY
-  if(!key)fail('Servern saknar OpenAI-nyckel. Du kan skriva repliker själv.',503)
-  const model=process.env.OPENAI_LEGENDS_MODEL||'gpt-5.4-mini'
+  if(!key)fail('Servern saknar OpenAI-nyckel. De färdiga replikerna fungerar fortfarande.',503)
+  return {key,model:process.env.OPENAI_LEGENDS_MODEL||'gpt-5.4-mini'}
+}
+
+// The studio sends only static event descriptions, never edits or player data.
+// Free text is handled separately after verifying the private pilot.
+export async function suggestDialogue(request,actor){
+  if(!['superadmin','head_coach'].includes(actor.role))fail('Endast huvudtränare och administratörer kan skapa AI-förslag.',403)
+  const {kind,scene}=request.body
+  if(kind!=='dialogue'||typeof scene!=='string'||!Object.hasOwn(scenes,scene))fail('Välj en spelhändelse.')
+  const {key,model}=await legendsAI()
   let response,ok=false
   try{
     const reply=await fetch('https://api.openai.com/v1/responses',{

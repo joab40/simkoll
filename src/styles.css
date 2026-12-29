@@ -931,6 +931,9 @@ button { cursor: pointer; }
 .audit-user-calls article small { color: var(--muted); font-size: .78rem; }
 .audit-user-calls article > span { white-space: nowrap; font-size: .82rem; font-weight: 800; }
 .audit-period-filter { margin-top: 12px; }
+.audit-period-filter > .audit-period-buttons + p { margin-top: 16px; }
+.audit-user-calls article > div, .audit-model-list article > div { overflow-wrap: anywhere; min-width: 0; }
+.audit-user-calls details.assistant-usage { margin: 0; padding: 0; border-top: 0; }
 .audit-period-filter > p { margin: 0 0 9px; }
 .audit-period-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
 .audit-period-buttons button { border: 1px solid #d3e2de; background: #f7fbfa; color: var(--ink); border-radius: 999px; padding: 9px 13px; font: inherit; font-size: 12px; cursor: pointer; }

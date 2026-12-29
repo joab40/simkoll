@@ -6,6 +6,7 @@ import { hundredths } from '../shared/legends-trial-analysis.js'
 import { Illustration } from './legends-illustration.jsx'
 import { useDuelOpponents } from './legends-duels.jsx'
 import { ChallengeButton,ChallengeCard } from './legends-challenges.jsx'
+import { Hangout, HangoutLink } from './legends-hangout.jsx'
 import { practiceSquads } from './legends-world.js'
 
 const letters=['A','B']
@@ -56,7 +57,7 @@ function Team({friends,player,relay,save}){
       const move=teams[other].some(m=>m.id===p.id)
       return <div key={p.id}>
         <button type="button" onClick={()=>show(p.id)}>{face(p)}<span>{p.nickname}
-          <small>{move?'Lag '+letters[other]:chosen?'Sträcka '+(picks.indexOf(p)+2):'Nivå '+p.level}</small></span></button>
+          <small>{p.otherGroup&&p.otherGroup+' · '}{move?'Lag '+letters[other]:chosen?'Sträcka '+(picks.indexOf(p)+2):'Nivå '+p.level}</small></span></button>
         <button type="button" aria-pressed={chosen} disabled={busy||full&&!chosen}
           aria-label={(chosen?'Ta bort ':move?'Flytta ':'Lägg till ')+p.nickname} onClick={()=>toggle(p.id)}>
           {chosen?'Ta bort':move?'Flytta hit':'+ Lägg till'}</button>
@@ -68,6 +69,7 @@ function Team({friends,player,relay,save}){
 function Group({friends,levels,demo}){
   const {people,items,visible,share,show}=friends
   return <>
+    <HangoutLink friends={friends}/>
     <p>Avatarerna promenerar även när spelarna är offline. En grön prick betyder att kompisen valt att visa sin närvaro här.</p>
     {!demo&&<label className="hw-share"><input type="checkbox" checked={visible} onChange={e=>share(e.target.checked)}/>
       <span>Visa att jag är här<small>Bara för min grupp under det här kartbesöket.</small></span></label>}
@@ -75,12 +77,12 @@ function Group({friends,levels,demo}){
       const invite=items.some(i=>i.peer===p.id&&i.incoming&&!i.result)
       return <div key={p.id}>
         <button type="button" onClick={()=>show(p.id)}>{face(p)}
-          <span>{p.nickname} {p.here&&<i className="hw-here"/>}<small>{stage(p,levels)}</small></span>
+          <span>{p.nickname} {p.here&&<i className="hw-here"/>}<small>{p.otherGroup&&p.otherGroup+' · '}{stage(p,levels)}</small></span>
           {p.wave&&<b>Vinkar 👋</b>}{invite&&<b>Duell!</b>} →
         </button>
       </div>
     })}</div>
-    {!people.length&&<p>Du är först här. När fler i din grupp går med i Klubbrummet dyker deras avatarer upp.</p>}
+    {!people.length&&<p>Här dyker dina klubbkompisar upp. Du kan välja att synas för fler grupper i Klubbrummet.</p>}
   </>
 }
 
@@ -119,7 +121,7 @@ function Duel({person,player,book,box,save,go,club}){
       </div>
       {peer?.total?<button type="button" className="sc-primary" onClick={()=>go('trial',{pool,event,opponent:person.id})}>
         Simma mot {person.nickname} i 3D →</button>:<p>Ingen delad tid i den här grenen ännu.</p>}
-      {peer&&<ChallengeButton {...{box,event,pool,best,club}} person={peer}
+      {peer&&!person.otherGroup&&<ChallengeButton {...{box,event,pool,best,club}} person={peer}
         back={box.data?.items.some(i=>i.result&&i.incoming&&i.peer===person.id&&trialKey(i.pool,i)===key)}
         open={()=>go('trial',{panel:'challenges',duel:box.pending(peer.id,event,pool)?.id})}/>}
       {!peer&&box.data&&!box.data.sharing&&<button type="button" onClick={club}>Dela spel-PB i Klubbrummet →</button>}
@@ -157,19 +159,20 @@ function Friend({person,friends,player,levels,box,go,club,save,localBook}){
   }
   return <>
     <div className="hw-profile">{face(person)}<div>
-      <small>{stage(person,levels)}</small><h3>{person.nickname}</h3>
+      <small>{person.otherGroup&&person.otherGroup+' · '}{stage(person,levels)}</small><h3>{person.nickname}</h3>
       {person.wave?<b>Vinkar till dig 👋</b>:person.here?<b><i className="hw-here"/> Här nu</b>:null}
       <button type="button" className="hw-find" onClick={()=>friends.find(person.id)}>Hitta på kartan ↗</button>
     </div></div>
     <div className="hw-tabs">
-      <button type="button" disabled={sending||!!cooldown} onClick={()=>wave(person)}>
+      {!person.otherGroup&&<button type="button" disabled={sending||!!cooldown} onClick={()=>wave(person)}>
         {!cooldown?'👋 Vinka':cooldown===person.id?'Vinkat ✓':'Vänta lite'}
-      </button>
+      </button>}
       <button type="button" aria-pressed={selected} onClick={()=>{
         if(selected||teams[team].length<3)toggle(person.id)
         show('team')
       }}>{selected?'Ta bort ur':teams[team].length===3?'Visa':move?'Flytta till':'+ Lägg till i'} lag {letters[team]}</button>
     </div>
+    {friends.hangout?.peer===person.id&&<HangoutLink friends={friends}/>}
     {!person.duels?<p>{person.nickname} delar inga spel-PB. Ni kan fortfarande simma lagkapp tillsammans.</p>:
       failed?<button type="button" onClick={()=>{fail(false);retry(n=>n+1)}}>Kunde inte läsa dina tider. Försök igen</button>:
       !book?<p role="status">Hämtar dina tider…</p>:
@@ -193,12 +196,12 @@ export function FriendPanel(props){
   },[])
   useLayoutEffect(()=>{dialog.current.scrollTop=0},[panel])
   const club=()=>go('club',{sharing:true})
-  const title=panel==='team'?'Mina lag':panel==='group'?'Simmarkompisar':'Simmarkompis'
+  const title=panel==='hangout'?'Simhäng':panel==='team'?'Mina lag':panel==='group'?'Simmarkompisar':'Simmarkompis'
   return <dialog ref={dialog} className="hw-sheet" aria-label={title} onCancel={e=>{e.preventDefault();show(null)}}
     onClick={e=>{if(e.target===dialog.current)show(null)}}>
     <div>
       <header>
-        <button type="button" aria-label="Alla simmarkompisar" onClick={()=>show('group')}>{panel!=='group'?'← ':''}{save?'Min grupp':'Exempelgrupp'}</button>
+        <button type="button" aria-label="Alla simmarkompisar" onClick={()=>show('group')}>{panel!=='group'?'← ':''}{save?'Kompisar':'Exempelgrupp'}</button>
         <button type="button" aria-label="Stäng och visa kartan" onClick={()=>show(null)}>✕</button>
       </header>
       {status&&<p role="status">{status}</p>}
@@ -206,6 +209,7 @@ export function FriendPanel(props){
         joined==null?<p role="status">Hämtar gruppen…</p>:
         !joined?<><h3>Simma med kompisar</h3><p>Gå med i Klubbrummet för att se din träningsgrupp på kartan, vinka och bilda lag.</p>
           <button type="button" className="sc-primary" onClick={club}>Till Klubbrummet →</button></>:
+        panel==='hangout'?<Hangout key={friends.hangout?.sessionId||'invitation'} {...props}/>:
         person?<Friend key={person.id} person={person} {...props} club={club}/>:<>
           <div className="hw-title"><h3>{title}</h3>
             <button type="button" onClick={()=>show(panel==='team'?'group':'team')}>{panel==='team'?'Kompisar':'Mina lag'} →</button>
@@ -213,6 +217,7 @@ export function FriendPanel(props){
           {panel==='team'?<Team {...{friends,player,save}} relay={props.relay}/>:<>
             {panel!=='group'&&<p>Kompisen är inte kvar i gruppen.</p>}
             <Group {...{friends,levels}} demo={box.demo}/>
+            {save&&<button type="button" onClick={club}>Min synlighet i klubben →</button>}
           </>}
         </>}
     </div>

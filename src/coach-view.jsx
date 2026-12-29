@@ -531,7 +531,7 @@ function CoachView({ digestTarget, onDigestOpened, accountRole = 'coach', respon
         ) : view === 'push-settings' ? (
           <><header className="coach-module-heading"><div><CoachTitle moduleKey="push-settings" /></div></header><PushNotificationControl code={code} audience="coach" groups={selectedGroups} groupOptions={groupOptions} /></>
         ) : view === 'settings' ? (
-          <CoachSettings code={code} accountRole={accountRole} clubSettings={clubSettings} groups={availableGroups} onAccounts={() => selectCoachView('coach-accounts')} />
+          <CoachSettings code={code} accountRole={accountRole} linkedProfile={linkedProfile} clubSettings={clubSettings} groups={availableGroups} onAccounts={() => selectCoachView('coach-accounts')} />
         ) : view === 'groups' ? (
           <CoachGroups code={code} filter={filter} profiles={groupFilteredProfiles} onProfilesChange={() => { setGroupRevision(n => n + 1); onProfilesChange() }} />
         ) : view === 'app-feedback' ? (

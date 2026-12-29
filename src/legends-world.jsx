@@ -202,15 +202,17 @@ export default function World(props){
       {!friends.panel&&status&&<div role="status" className="hw-toast">{status}</div>}
     </div>
     <div className="hw-social" role="group" aria-label="Kompisar på kartan">
-      <button type="button" onClick={()=>show('group')}>
-        <Icon name="club"/>Kompisar {people.length>0&&<b>{people.length}</b>}{!!waves.length&&' 👋'}
-      </button>
+      {friends.hangout?.status==='incoming'?
+        <button type="button" className="hw-invited" onClick={()=>show('hangout')}><Icon name="club"/>Simhäng!</button>:
+        <button type="button" onClick={()=>show('group')}>
+          <Icon name="club"/>Kompisar {people.length>0&&<b>{people.length}</b>}{!!waves.length&&' 👋'}
+        </button>}
       <button type="button" onClick={()=>go('trial',{panel:'challenges'})}>
         <Icon name="duel"/>Dueller {!!duels&&<b>{duels}</b>}
       </button>
       <button type="button" onClick={()=>show('team')}><Icon name="flag"/>Mina lag</button>
     </div>
-    {friends.panel&&<FriendPanel {...props} friends={friends}/>}
+    {friends.panel&&<FriendPanel {...props} friends={friends} still={still}/>}
     <div className="hw-nav" role="group" aria-label="Platser">
       {Object.entries(places).map(([id,p])=>
         <button type="button" key={id} aria-pressed={active===id} aria-label={p.name} style={{'--pin':p.color}} onClick={()=>setTarget(id)}>

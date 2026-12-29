@@ -49,7 +49,7 @@ export function resolveClubModules(rows) {
 export async function loadClubSettings({ includeWebapp = false, includeLegendsBeta = false, includeLegendsRecords = false, includeLegendsDialogue = false } = {}) {
   const keys = [...MODULE_SETTING_KEYS]
   if (includeWebapp) keys.push('webapp')
-  if (includeLegendsBeta) keys.push('swim_legends_beta','swim_legends_technique','swim_legends_shop','swim_legends_tour','swim_legends_goals','swim_legends_energy','swim_legends_special','swim_legends_levels','swim_legends_gym')
+  if (includeLegendsBeta) keys.push('swim_legends_beta','swim_legends_social','swim_legends_technique','swim_legends_shop','swim_legends_tour','swim_legends_goals','swim_legends_energy','swim_legends_special','swim_legends_levels','swim_legends_gym')
   if (includeLegendsRecords) keys.push('swim_legends_records')
   if (includeLegendsDialogue) keys.push('swim_legends_dialogue')
   const response = await supabaseRequest(`app_settings?setting_key=in.(${keys.join(',')})&select=setting_key,setting_value`)
@@ -65,6 +65,7 @@ export async function loadClubSettings({ includeWebapp = false, includeLegendsBe
     modules: resolveClubModules(rows),
     ...(includeLegendsBeta && {
       ...(Object.keys(studio).length && {studio}),
+      ...(rows.some(row=>row.setting_key==='swim_legends_social'&&row.setting_value?.version===215)&&{legendsSocial:true}),
       betaGroupId: trainingGroupId(beta?.groupId),
       betaProfileIds: Array.isArray(beta?.profileIds) && beta.groupId === null ? beta.profileIds : [],
     }),

@@ -65,7 +65,7 @@ export function WalletDetails({detail,card,close,choose,disabled}){
       <div className="sl-wallet-highlight"><strong>1 poäng i Min nivå = 1 mynt</strong>
         <p>Du behåller dina poäng i Simkoll när du handlar.</p></div>
       <h3>Vad kan jag köpa?</h3>
-      <p>Du kan köpa till exempel simglasögon, fenor och tävlingsdräkter. I simbutiken ser du priset och vad varje sak gör.</p>
+      <p>Du kan köpa till exempel simglasögon, fenor och tävlingsdräkter. I simbutiken ser du priset och vad varje sak gör. När du har mindre än 5 energi kan du fylla på i Klubbrummets automat. Du kan köpa ett mellanmål var sjunde dag.</p>
       <h3>Hur får jag fler mynt?</h3>
       <p>Samla poäng i Simkoll. Du kan också få mynt när din avatar går upp i nivå eller vinner priser i tävlingar.</p>
     </>:<>

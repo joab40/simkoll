@@ -15,12 +15,44 @@ Publicering gäller hela klubben. Spelare får den nya versionen när kortet hä
 
 Öppna **Snacka** på avatarkortet eller gå till **Min tränare** i spelet. Du kan få pepp, fråga om ditt mål och öva på starter och vändningar gratis. Prognosen gäller träning med spelenergi. Gratisövningar ger inga Gainz eller XP. På kortet kan du ge avataren samma dagliga äpple som med Feed.
 
-## Drift
+## Testa fri chatt med ditt eget simmarkonto
+
+1. Kör [SQL 215](../supabase/migrations/215_swim_legends_private_pilots.sql) efter 214. Den ger stöd för delning mellan grupper och lagrar testinställningar separat. Fri chatt, Simhäng och automatiska avatarsamtal är avstängda från början.
+2. Kontrollera att din simmarprofil är kopplad till ditt aktiva superadminkonto, får använda Simkoll-assistenten och ingår i betatestet för Swim Legends. Om det finns flera aktiva superadmin behöver servern välja testägare med `SIMKOLL_LEGENDS_CHAT_COACH_ID` innan du aktiverar testet första gången. Använd tränarkontots id.
+3. I tränarvyn väljer du **Inställningar → Moduler → Swim Legends → Hantera → Intelligent avatar**. Testet knyts till den ursprungliga profilen och tränarkontot. Det fungerar även vid direktinloggning som simmare.
+4. Öppna avatarkortet på nytt. Välj **Snacka → Fri chatt** och välj vem som ska svara. Grundreplikerna räcker. Om samtalen stängts av i Balansstudion måste de först slås på igen.
+
+Varje skickad fråga ger högst ett anrop även när båda svarar. Gränsen är 400 tecken och åtta frågor per minut. OpenAI får frågan, upp till fyra tidigare frågor med svar och kort information om spelmålet. Undvik namn och privata uppgifter. Simkoll sparar ingen fri chatthistorik. Stäng chatten, byt till snabbsvar eller rensa för att börja om.
+
+**Avatarens minne** sparar upp till fyra korta påhittade fakta om spelfiguren. Minnena följer med till OpenAI när avataren ska svara. Du kan ta bort ett minne eller välja **Glöm allt**. Att spara minnen kostar inga tokens. När du stänger av testet finns minnena kvar. När kopplingen till tränarkontot tas bort eller spelaren raderas försvinner minnena.
+
+## Spela tillsammans i klubben
+
+- För olika träningsgrupper kan du välja **Enskilda simmare** i betatestet. Båda ska ha tillgång till modulen och gå med i Klubbrummet. Varje simmare väljer **Alla simmare → Min synlighet i klubben → Visa min avatar för andra träningsgrupper → Spara synlighet**. När båda gjort det kan de mötas på kartan, synas på klubbfotot och bilda lag. Att dela spel-PB över gruppgränsen är ett eget val. Utmaningar med inbjudan och vinkningar gäller den egna gruppen.
+- Välj **Blanda träningsgrupper** i Lagbyggaren eller Lagkappsserien. Bara spelare som valt att synas för andra grupper kan ingå i ett blandat lag. Värdgruppen har resultatlistan. En simmare kan ingå i en publicerad veckolagkapp per vecka.
+- **Swim Legends → Inställningar → Simhäng** öppnar ett spel med färdiga svar för två valda klubbkompisar. Efter tre möten som båda valt att minnas lär sig avatarerna varandras segergest. Simhäng använder inga tokens.
+- **Swim Legends → Inställningar → AI och tokens · Klubbrummet** är ett separat test för 2–12 utvalda spelare. Varje deltagare väljer **Klubbrummet → Alla simmare → Låt min avatar snacka** för besöket. Matchning sker när båda är med och har vyn synlig. En spelare kan avsluta när som helst. Avbruten närvaro löper ut efter högst 35 sekunder utan kontakt.
+
+Ett anrop skriver fyra repliker för ett par. Underlaget består av färdiga speltexter om den teknik avatarerna har tränat mest i Specialträning, eller om en gest. Namn, privata minnen och egna meddelanden ingår aldrig. Samma par får högst ett försök per svensk kalenderdag och varje deltagare har minst 90 sekunders väntetid till nästa försök. Uppspelning i repris är gratis. Dagens repliker och tips slutar visas vid dagsbyte och tas bort ur testinställningen vid nästa besök eller ändring.
+
+Grundinställningen är tre olika kompisar per avatar och 6 000 tokens för hela rummet per dag. Välj 1–4 samtal per avatar och 2 000–50 000 tokens per dag. Rummet tillåter högst 24 anrop per dag. Servern reserverar 2 000 tokens före varje anrop och ersätter reservationen med uppmätt förbrukning om den är känd. Misslyckade försök räknas också. En ändrad inställning avbryter besök och tar bort replikerna. Dagens förbrukning ligger kvar.
+
+## Min dag och mellanmål
+
+I pratbubblan på avatarkortet visas **Min dag** när det finns något att berätta. Spelet hämtar dagens träning, lopp på Sverigetouren, mellanmål och tips från sparade spelhändelser. Det kostar inga tokens. Ett tekniktips leder till en gratisövning. Avataren får inga extra färdighetspoäng av ett samtal.
+
+**Klubbrummet → Automaten** erbjuder först samma gratisäpple som Feed när saldot är under 5. Ett betalt mellanmål fyller bara det som saknas till 5 energi. Varje energienhet kostar 5 mynt. Vid 2 energi kostar en påfyllning alltså 15 mynt. Simmaren väljer vara och bekräftar priset. Alla varor delar en väntetid på 168 timmar från köpet. Inga XP eller Gainz delas ut vid köp.
+
+Med grundreglerna kan sju dagars dagsenergi och sju gratisäpplen ge 105 energi. Ett köp ger högst 5 extra energi under samma tid, ungefär 4,8 procent av den mängden. Energi från veckomål och övriga bonusar tillkommer.
+
+## Drift och kostnader
 
 Kör [SQL 214](../supabase/migrations/214_swim_legends_dialogue.sql) för att spara och publicera den nya typen av inställning i Balansstudion. Migrationen använder befintlig versionshistorik och samma publiceringsfunktion som övriga verktyg.
 
-Servern använder `OPENAI_API_KEY` och som standard `gpt-5.4-mini`. Modellen kan väljas med `OPENAI_LEGENDS_MODEL`. Bara ett aktivt val av **Skapa AI-förslag** anropar OpenAI. Klubbens AI-inställning och månadstak gäller även här. Det går att skriva repliker manuellt utan AI.
+Servern använder `OPENAI_API_KEY` och som standard `gpt-5.4-mini`. Modellen kan väljas med `OPENAI_LEGENDS_MODEL`. Klubbens AI-inställning och månadstak gäller. I Balansstudion anropar bara **Skapa AI-förslag** OpenAI. Det går att skriva repliker manuellt utan AI.
 
 Anropet använder [strukturerade svar](https://developers.openai.com/api/docs/guides/structured-outputs/) med `store: false`. Modellen får fasta skrivregler och namnet på en fördefinierad spelhändelse. Spelarnas uppgifter, spelmål, val och tränarnas utkast stannar utanför anropet. AI-loggen redovisar tränarkonto, modell, status och tokenåtgång under `legends_dialogue`. Repliktexterna sparas i Balansstudion först när tränaren sparar eller publicerar.
 
-Spelet väljer bland färdiga repliker och räknar själv ut spelprognoser, energi, XP och belöningar. Det finns ingen öppen fritextchatt i den här funktionen.
+Fri chatt och samtal mellan avatarer använder också strukturerade svar med `store: false`. Servern kontrollerar [modereringen av fråga och svar](https://developers.openai.com/api/docs/guides/moderation/) innan svaret visas. Om kontrollen saknas visas inget svar. Spelet räknar själv ut spelprognoser, energi, XP och belöningar.
+
+**Fler → Loggar → Swim Legends** redovisar modell, användare, anrop, tokens och uppskattad kostnad för repliker, fri chatt och Klubbrummet. Texten i samtalen ingår inte. Ett avatarsamtal räknas för båda deltagarnas dagsgräns. I kostnadsloggen bokförs det en gång på kontot som utlöste anropet. Beloppen är uppskattningar baserade på modellens pris och användning. Se [prislistan för GPT-5.4 mini](https://developers.openai.com/api/docs/models/gpt-5.4-mini).

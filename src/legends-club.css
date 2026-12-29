@@ -161,3 +161,8 @@
   .lc-club .lc-style [role=group] button:not(.sl-race-button) {flex-basis:32px}
   .lc-replay-lane .lc-line {font-size:13px}
 }
+.lc-club .lc-across {display:grid;gap:7px;min-width:0;background:#0b2947;border:1px solid #296085;border-radius:14px;padding:14px}
+.lc-club .lc-across:has(input:checked) {background:linear-gradient(115deg,#103e56,#0a2847);border-color:#3b9da7}
+.lc-club .lc-across label+small {max-width:76ch;color:#c5e1f3;font-size:13px;line-height:1.45}
+.lc-club .lc-across label+small+label {padding-top:12px;border-top:1px solid #ffffff25;margin-top:3px}
+.lc-club .lc-across label:has(input:checked) {color:#81ffec}

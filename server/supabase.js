@@ -1,3 +1,4 @@
+import { analyticsRows } from './analytics-rows.js'
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import { storageMutationEvent, recordStorageEvent } from './storage-events.js'
 
@@ -62,8 +63,11 @@ export async function aiAvailability({ includeWebappSettings = false, failClosed
     if (!limit) return { allowed: true, limit: 0, used: 0, ...context }
     const start = new Date()
     start.setUTCDate(1); start.setUTCHours(0, 0, 0, 0)
-    const usage = await supabaseRequest(`ai_usage_logs?created_at=gte.${encodeURIComponent(start.toISOString())}&select=total_tokens&limit=10000`)
-    if(failClosed&&!usage.ok)return unavailable
+    const query='ai_usage_logs?created_at=gte.'+encodeURIComponent(start.toISOString())+'&select=total_tokens'
+    const usage = failClosed
+      ? await analyticsRows(query+'&order=created_at.desc,id.desc')
+      : await supabaseRequest(query+'&limit=10000')
+    if(failClosed&&(!usage.ok||usage.truncated))return unavailable
     const rows = usage.ok ? await usage.json() : []
     const used = rows.reduce((sum, row) => sum + Number(row.total_tokens || 0), 0)
     return used >= limit ? { allowed: false, reason: 'limit', limit, used } : { allowed: true, limit, used, ...context }

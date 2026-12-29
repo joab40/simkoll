@@ -19,13 +19,13 @@ async function goalRows(response){
 }
 const pgArray=values=>'{'+values.join(',')+'}'
 
-export async function relayHistory({scope,people,me,coach,body,read,allowed}){
+export async function relayHistory({scope,people,me,coach,body,read,allowed,social,visibility=''}){
   const [meets,boards,series]=await Promise.all([
     read('swim_legends_championships?'+allowed+'&status=in.(finished,racing)'+
       '&select=id,group_ids,title,meet_date,updated_at,status,pool,events,heats&order=meet_date,id'),
-    read('swim_legends_relays?group_id=in.('+scope.join(',')+')&published=eq.true'+
-      '&select=group_id,week_start,teams,event,simulated,published,swims&order=week_start,group_id'),
-    publishedRounds(scope)
+    read('swim_legends_relays?group_id=in.('+scope.join(',')+')&published=eq.true'+visibility+
+      '&select=group_id,week_start,teams,event,simulated,published,swims'+(social?',club_wide':'')+'&order=week_start,group_id'),
+    publishedRounds(scope,social,visibility)
   ])
   const results=relayResults([...meets,...series],boards,people)
   const groups=new Map(people.map(p=>[p.id,p.group]))

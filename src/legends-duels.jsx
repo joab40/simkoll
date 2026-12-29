@@ -71,7 +71,7 @@ export function DuelPicker({duel,best,person,busy,club,demo}){
   const gap=p=>Math.abs(p.total-best.total)
   const closest=best&&people.filter(p=>p.total).reduce((a,b)=>a&&gap(a)<=gap(b)?a:b,null)
   return <section className="pd-picker" data-picked={!!opponent} aria-label="Välj simmarkompis">
-    <div className="pb-between"><div><span className="pb-eyebrow">{demo?'Exempelgruppen':'Din träningsgrupp'} · {people.length} {people.length===1?'kompis':'kompisar'}</span>
+    <div className="pb-between"><div><span className="pb-eyebrow">{demo?'Exempelgruppen':'Simmarkompisar'} · {people.length} {people.length===1?'kompis':'kompisar'}</span>
       <h3>Vem tar bana 5?</h3></div>
       {closest&&<button type="button" className="pd-closest" disabled={busy} onClick={()=>choose(closest.id)}>Hitta jämnt motstånd</button>}
       {opponent&&<button type="button" className="pd-change" disabled={busy} onClick={()=>choose(null)}>Byt kompis</button>}
@@ -79,13 +79,13 @@ export function DuelPicker({duel,best,person,busy,club,demo}){
     <div className="pd-list">{people.map(p=><button type="button" key={p.id} disabled={busy}
       aria-pressed={p===opponent} onClick={()=>choose(p.id)}>
       <Illustration model={p.model} view="face"/>
-      <span>{p.nickname}<small>Nivå {p.level}</small></span>
+      <span>{p.nickname}<small>{p.otherGroup&&p.otherGroup+' · '}Nivå {p.level}</small></span>
       <span>{p.total?kmTime(p.total):'–'}<small>{!p.total?'Inget PB än':!best?'Spel-PB':p.total===best.total?'Samma PB':
         hundredths(gap(p))+' s '+(p.total<best.total?'snabbare':'långsammare')}</small></span>
     </button>)}</div>
     <div aria-live="polite">{opponent&&<Matchup {...{person,opponent}} mine={best?.total}/>}</div>
     <small>{opponent&&!opponent.total?'Kompisen kan ta emot en utmaning redan före sitt första PB.':
-      'Du kan själv simma mot kompisens sparade tid eller skicka ditt PB som en utmaning.'}</small>
+      'Du kan simma mot kompisens sparade tid. Inom din grupp kan ni även skicka utmaningar.'}</small>
   </section>
 }
 

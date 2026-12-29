@@ -20,7 +20,7 @@ export function relayResults(meets,boards,people){
   const completed=new Map(meets.map(m=>[m.id,m.updated_at||'']))
   for(const meet of meets){
     if(!['finished','racing'].includes(meet.status))continue
-    const members=new Set(people.filter(p=>meet.group_ids.includes(p.group)).map(p=>p.id))
+    const members=new Set(people.filter(p=>meet.club_wide?p.friends:meet.group_ids.includes(p.group)).map(p=>p.id))
     meet.heats.forEach((heat,index)=>{
       const event=meet.events[heat.event]
       if(!heat.done||!event?.relay)return
@@ -41,7 +41,7 @@ export function relayResults(meets,boards,people){
   }
   for(const board of boards){
     if(!board.published)continue
-    const members=new Set(people.filter(p=>p.group===board.group_id).map(p=>p.id))
+    const members=new Set(people.filter(p=>board.club_wide?p.friends:p.group===board.group_id).map(p=>p.id))
     board.teams.forEach((team,i)=>{
       if(!validTeam(team,members))return
       // Weekly races use each swimmer's best completed attempt. No wall

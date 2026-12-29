@@ -1,0 +1,31 @@
+.lc-lounge {display:grid;grid-template-columns:minmax(0,1.55fr) minmax(255px,1fr);align-items:center;
+  border:1px solid #32658d;border-radius:20px;overflow:hidden;background:linear-gradient(130deg,#103c62,#061b37)}
+.lc-room-stage {position:relative;align-self:stretch;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:1fr auto;
+  background:linear-gradient(#02172caf,#03274d36 40%,#04172dd9 100%),url('/swim-legends-indoor.jpg') 50% 49% / cover}
+.lc-room-stage .hw-pair {align-content:end;border:0;background:none;gap:4px;padding:45px 3% 15px}
+.lc-room-stage .hw-pair>div {gap:3px;grid-template-rows:auto auto auto}
+.lc-room-badge {position:absolute;top:12px;left:14px;display:flex;align-items:center;gap:7px;background:#01172de0;
+  color:#d5fbff;font-weight:800;font-size:12px;letter-spacing:.03em;padding:6px 11px;border:1px solid #9edbff44;border-radius:24px}
+.lc-room-badge i {width:8px;height:8px;background:#87f9ef;transform:rotate(45deg);border-radius:2px}
+.sc-game .lc-room-stage .hw-pair canvas {width:auto;max-width:100%;height:clamp(150px,22cqw,234px);
+  object-fit:contain;filter:drop-shadow(0 3px 4px #03163099);border:none;border-radius:0;
+  background:radial-gradient(ellipse 42% 3% at 50% 97%,#4ee5ff88,transparent)}
+.lc-room-stage .hw-says {font-size:clamp(13px,1.45cqw,15px);max-width:100%;overflow-wrap:anywhere;line-height:1.28;text-align:center}
+.lc-room-stage .hw-says:empty {display:none}
+.lc-room-stage .hw-pair strong {color:#bfffff;border:1px solid #82efff99;background:#051b33e8;padding:5px 13px;border-radius:30px}
+.lc-room-stage .hw-pair>div+div strong {color:#ffe598;border-color:#ffc956b0}
+.lc-room-info,.lc-room-actions {display:grid;gap:11px;grid-template-columns:minmax(0,1fr)}
+.lc-room-info {padding:clamp(14px,2.1cqw,26px)}
+.lc-room-info .lc-room-actions {border-top:1px solid #3c617d;padding-top:12px}
+.lc-room-info b,.lc-playback b {font-size:14px;color:#99faed}
+.lc-room-info small {color:#d1edff;font-size:13px;line-height:1.4}
+.lc-club .lc-room-info label {font-size:14px;gap:6px}
+.lc-club .lc-room-info select {width:100%}
+.lc-club .lc-lounge p,.lc-club .lc-lounge h3 {margin:0}
+.lc-playback {padding:7px 16px 3px;background:#04172df5}
+.lc-playback summary {color:#c3e3ff;font-size:14px;font-weight:750}
+.lc-playback details p {padding-bottom:8px;overflow-wrap:anywhere}
+@container (max-width:680px) {
+  .lc-lounge {grid-template-columns:minmax(0,1fr)}
+  .lc-room-stage .hw-says {padding:7px}
+}

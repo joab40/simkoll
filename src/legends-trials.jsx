@@ -405,6 +405,7 @@ export default function Trials({homeLabel='Simhallen',box,duelTarget,club,specia
     setMode('friend');go('trial')
   }
   function invite(other,back=false){
+    if(other?.otherGroup)return null
     return <ChallengeButton box={box} locked={busy} person={other} event={event} pool={pool} best={record.best} club={club}
       back={back} open={()=>showChallenges(box.pending(other.id,event,pool)?.id)}/>
   }

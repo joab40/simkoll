@@ -34,3 +34,10 @@
   .coach-module-status { justify-self: start; }
   .coach-module-form { padding: 12px; }
 }
+.coach-avatar-switch {display:grid;gap:8px;justify-items:start;padding:17px 18px;border-top:1px solid #d6e5df;overflow-wrap:anywhere}
+.coach-avatar-switch > div {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.coach-avatar-switch h3 {font-size:1.04rem;letter-spacing:-.02em;margin:0}
+.coach-avatar-switch p {max-width:76ch;color:#375961;font-size:.88rem;line-height:1.42;margin:0}
+.coach-avatar-switch p[role=status] {color:var(--teal);font-weight:650}
+.coach-avatar-switch p[role=alert] {color:#b72c31}
+.coach-avatar-switch [role=switch] {margin-top:5px}

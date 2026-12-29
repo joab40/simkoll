@@ -159,3 +159,9 @@
 @container legends-account (max-width:335px) {
   .sl-quick-coach img { display:none }
 }
+.sl-day {display:grid;gap:12px;padding:4px 1px;color:#edfcff}
+.sl-day-count {color:#81ffdd;font-size:14px;font-weight:800}
+.sl-day-item {padding:13px 15px;border-radius:16px 16px 4px 16px;background:#113b5a;border:1px solid #2e6686;line-height:1.35}
+.sl-day-item:first-of-type,.sl-day-count+.sl-day-item {background:linear-gradient(120deg,#143f60,#09555e);border-color:#5ddcd8}
+.sl-day-item strong,.sl-day-item span {display:block}
+.sl-day-item span,.sl-day small {color:#bce4f9;font-size:14px;margin-top:4px}

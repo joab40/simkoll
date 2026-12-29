@@ -42,7 +42,23 @@ export const legendsTrainingFaq = [
   },
   {
     question: 'Hur snackar jag med tränaren och min avatar?',
-    answer: 'Tryck på Snacka på avatarkortet eller öppna Min tränare. Välj en fråga för att få pepp, förstå dagens övning eller öva gratis. Spelet väljer färdiga repliker och räknar själv på ditt mål. Det du väljer skickas inte till någon språkmodell. Klubben kan stänga av samtalen i Balansstudion.',
+    answer: 'Tryck på Snacka på avatarkortet eller öppna Min tränare. Välj en fråga för att få pepp, förstå dagens övning eller öva gratis. Spelet väljer färdiga repliker och räknar själv på ditt mål. Dina val bland snabbsvaren skickas inte till någon språkmodell. I det privata testet finns också Fri chatt med tränaren, avataren eller båda. Under Avatarens minne kan du hitta på en favoritmat, en hobby, ett trick eller ett hejarop. Lämna privata uppgifter utanför.',
+  },
+  {
+    question: 'Hur fungerar automaten i Klubbrummet?',
+    answer: 'Öppna Klubbrummet → Automaten när du har mindre än 5 energi. Har du kvar dagens gratisäpple får du ta det först. Det är samma äpple som på avatarkortet. När äpplet är använt och energin åter är under 5 kan en banan, en macka eller en smoothie fylla på det som saknas till 5. Du betalar 5 mynt per energi. Har du 2 energi kostar det 15 mynt att nå 5. Välj ett mellanmål och bekräfta priset. Du kan göra ett köp var sjunde dag, oavsett vad du väljer. Köpet ger inga Gainz eller XP.',
+  },
+  {
+    question: 'Vad kan avataren berätta under Min dag?',
+    answer: 'Tryck på Min dag i pratbubblan på kortet för att höra om dagens spelhändelser. Avataren kan till exempel berätta vad den tränat eller visa en ny gest. Om den fått ett tekniktips i Klubbrummet kan du prova övningen gratis. Tips i sig ger inga extra poäng.',
+  },
+  {
+    question: 'Hur ser jag kompisar i andra träningsgrupper?',
+    answer: 'Båda behöver gå med i Klubbrummet. Öppna Alla simmare → Min synlighet i klubben, kryssa i Visa min avatar för andra träningsgrupper och välj Spara synlighet. När båda har valt det kan ni se varandra på kartan och i Klubbrummet, simma lagkapp och vara med i blandade lag. Vill du simma mot kompisens tid i ett testlopp behöver kompisen också välja Dela mina spel-PB med kompisar i andra grupper.',
+  },
+  {
+    question: 'Kan avatarerna umgås i Klubbrummet?',
+    answer: 'Titta på klubbfotot under Alla simmare. I testet Simhäng kan två utvalda kompisar svara på frågor och lära sig varandras segergest efter tre möten som båda valt att minnas. Avatarsnack med AI är ett separat test. Välj Låt min avatar snacka för besöket. När en annan deltagare också tackat ja och ni båda har rummet öppet kan avatarerna visa varandra spelknep. AI får färdiga speltexter om tekniken eller gesten. Du kan spela upp samtalet igen gratis eller avsluta när du vill.',
   },
   {
     question: 'Hur fungerar Träna med coach och Feed?',
@@ -142,11 +158,11 @@ export const legendsTrainingFaq = [
   },
   {
     question: 'Hur utmanar jag ett verkligt rekord?',
-    answer: 'Öppna Rekordboken i Klubbrummet. Välj bassäng, klass, gren och tid. Tryck på Utmana för ett gratis testlopp i 3D. Linjen följer rekordets mellantider när de finns och annars snittfarten. Ditt lopp kan ge ett nytt spel-PB. De verkliga rekorden påverkas aldrig. Du kan välja lagkompisarnas avatarer i din grupp i Klubbrummet. Övningssimmare fyller resten av platserna. Rekordutmaningen i lagkapp sparas inte.',
+    answer: 'Öppna Rekordboken i Klubbrummet. Välj bassäng, klass, gren och tid. Tryck på Utmana för ett gratis testlopp i 3D. Linjen följer rekordets mellantider när de finns och annars snittfarten. Ditt lopp kan ge ett nytt spel-PB. De verkliga rekorden påverkas aldrig. Du kan välja lagkompisarnas avatarer i Klubbrummet, även från andra grupper om ni båda valt att synas för varandra. Övningssimmare fyller resten av platserna. Rekordutmaningen i lagkapp sparas inte.',
   },
   {
     question: 'Hur får min avatar ett spelrekord?',
-    answer: 'I Klubbrummet finns spelrekord för individuella lopp i KM och Sverigetouren. En tid i en 25-metersbassäng jämförs bara med andra tider i samma gren i en 25-metersbassäng. Lika tider delar rekordet. Testlopp och lagkapper räknas inte. Andra grupper ser rekordtiden utan ditt namn.',
+    answer: 'I Klubbrummet finns spelrekord för individuella lopp i KM och Sverigetouren. En tid i en 25-metersbassäng jämförs bara med andra tider i samma gren i en 25-metersbassäng. Lika tider delar rekordet. Testlopp och lagkapper räknas inte. Normalt ser andra grupper rekordtiden utan ditt namn.',
   },
   {
     question: 'Vad ser tränaren i tränarmonitorn?',
@@ -194,7 +210,7 @@ export const legendsTrainingFaq = [
   },
   {
     question: 'Hur skickar jag en utmaning och får revansch?',
-    answer: 'Båda behöver dela spel-PB i samma grupp under Min synlighet i klubben. Välj Utmaningar och Ny utmaning. Välj ett eget PB och en kompis. Kompisen har sju dagar att möta just den tiden, även om du sätter nytt PB. Efter målgång kan ni båda se sluttiderna i Avgjorda och skicka tillbaka ert bästa spel-PB. Du kan välja pushnotiser under Utmaningar.',
+    answer: 'Båda behöver dela spel-PB inom gruppen under Min synlighet i klubben. Välj Utmaningar och Ny utmaning. Välj ett eget PB och en kompis. Kompisen har sju dagar att möta just den tiden, även om du sätter nytt PB. Efter målgång kan ni båda se sluttiderna i Avgjorda och skicka tillbaka ert bästa spel-PB. Du kan välja pushnotiser under Utmaningar.',
   },
   {
     question: 'Hur utmanar jag mitt personbästa?',

@@ -1,6 +1,7 @@
 import { trainingGroupId } from '../shared/club-modules.js'
 import { wearOutfit } from '../shared/legends-player.js'
-import { memberRows } from './legends-club.js'
+import { hangoutMove, hangoutView } from './legends-hangout.js'
+import { friendRows,memberRows } from './legends-club.js'
 import { supabaseRequest } from './supabase.js'
 
 function check(ok,message='Kompisen är inte kvar i gruppen.',status=409){
@@ -14,11 +15,11 @@ async function request(path,method,body){
   return res.json()
 }
 
-export async function legendsWorld(profileId,trainingGroup,body,filter,invited){
+export async function legendsWorld(profileId,trainingGroup,body,filter,invited,hangout,social){
   const group=trainingGroupId(trainingGroup)
   const {action,recipient}=body
   const path='swim_legends_players?profile_id=eq.'+encodeURIComponent(profileId)+filter
-  const [mine]=await request(path+'&select=club_key,club_group')
+  const [mine]=await request(path+'&select=club_key,club_group'+(social?',club_friends':''))
   check(mine,'Öppna spelet igen med rätt simmare.')
   if(!group||mine.club_group!==group){
     check(action==='world-open','Gå med i Klubbrummet först.')
@@ -33,6 +34,15 @@ export async function legendsWorld(profileId,trainingGroup,body,filter,invited){
     check(saved.length===1,'Uppdatera kartan och försök igen.')
     return {visible:body.visible}
   }
+  async function participants(fields){
+    const [local,others]=await Promise.all([memberRows(group,invited,fields),
+      mine.club_friends===true?friendRows(group,invited,social):[]])
+    return [...local,...others]
+  }
+  if(action==='world-hangout'){
+    check(hangout?.enabled===true,'Simhäng är avstängt.',403)
+    return hangoutMove(hangout,group,me,await participants(),body)
+  }
   if(action==='world-wave'){
     check(typeof recipient==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(recipient)&&recipient!==me,
       'Välj en simmarkompis.',400)
@@ -43,7 +53,7 @@ export async function legendsWorld(profileId,trainingGroup,body,filter,invited){
     return {sent:true}
   }
   const [rows,waves]=await Promise.all([
-    memberRows(group,invited,'club_duels,map_until,'),
+    participants('club_duels,map_until,'),
     request('swim_legends_waves?recipient=eq.'+me+'&club_group=eq.'+group+
       '&expires_at=gt.'+encodeURIComponent(new Date(now).toISOString())+'&select=sender,id'),
   ])
@@ -52,8 +62,10 @@ export async function legendsWorld(profileId,trainingGroup,body,filter,invited){
   const people=rows.filter(p=>p.club_key!==me).map(p=>{
     const {outfits,...model}=wearOutfit(p.model,2)
     const {level=1,growth}=p.club_stats||{}
-    return {id:p.club_key,nickname:p.nickname,model,level,growth,duels:!!p.club_duels,
-      here:Date.parse(p.map_until)>now,wave:greetings.get(p.club_key)}
+    return {id:p.club_key,nickname:p.nickname,model,level,growth,...(p.otherGroup?
+      {otherGroup:p.otherGroup,duels:p.club_friend_duels===true}:
+      {duels:!!p.club_duels,here:Date.parse(p.map_until)>now,wave:greetings.get(p.club_key)})}
   })
-  return {joined:true,people}
+  const room=await hangoutView(hangout,group,me,rows)
+  return {joined:true,people,...(room&&{hangout:room})}
 }

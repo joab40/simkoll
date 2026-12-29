@@ -2,7 +2,8 @@ import { createHash } from 'node:crypto'
 import { supabaseRequest } from './supabase.js'
 import { coachFromRequest } from './coach-auth.js'
 import { getSessionProfile } from './profile-auth.js'
-import { safeAssistantTelemetry } from './swimmer-assistant-telemetry.js'
+import { legendsAiFeatures } from '../shared/legends-chat.js'
+import { assistantUsageTelemetry,safeAssistantTelemetry } from './swimmer-assistant-telemetry.js'
 
 const ipHash = (request) => {
   const forwarded = String(request.headers['x-forwarded-for'] || request.headers['x-real-ip'] || '').split(',')[0].trim()
@@ -40,7 +41,9 @@ export async function writeAiUsage(request, { feature, model, role = null, profi
   } catch (identityError) { console.warn('AI usage actor lookup failed:', identityError.message) }
   try {
     const legacyRow = { feature, model, role, profile_id: profileId, status, prompt_tokens: promptTokens, completion_tokens: completionTokens, total_tokens: totalTokens, error_message: error ? String(error).slice(0, 300) : null }
-    const details = feature === 'swimmer_assistant' ? safeAssistantTelemetry(usageDetails) : null
+    const details = Object.hasOwn(legendsAiFeatures,feature)
+      ? safeAssistantTelemetry({ ...assistantUsageTelemetry(model,response), pricingDate:new Date().toISOString().slice(0,10) })
+      : feature === 'swimmer_assistant' ? safeAssistantTelemetry(usageDetails) : null
     const row = { ...legacyRow, actor_profile_id: actorProfileId, coach_account_id: coachAccountId, ...(details ? { usage_details: details } : {}) }
     let detailsSaved = !!details
     for (let attempt = 0; attempt < 3; attempt += 1) {

@@ -47,14 +47,18 @@ function checkedTeams(teams,people,full){
   return teams.map(({name,color,crest,ids})=>({name:name.trim(),color,crest,ids:ids.slice()}))
 }
 
+export function seasonMembers(season,people){
+  return people.filter(p=>season.club_wide===true?p.friends===true:p.group===season.group_id)
+}
+
 export function seasonSettings(input,people,off,publish){
   const {title,group_id,first_date,interval_weeks}=input||{}
   valid(typeof title==='string'&&title.trim()&&title.length<=60&&!/[\x00-\x1f]/.test(title),'Ange ett serienamn på högst 60 tecken.')
   valid(dateOk(first_date)&&[1,2,3,4].includes(interval_weeks),'Välj startdatum och antal veckor mellan omgångarna.')
-  const teams=checkedTeams(input.teams,people.filter(p=>p.group===group_id),publish)
+  const teams=checkedTeams(input.teams,seasonMembers(input,people),publish)
   const rounds=calendar(teams.length).map(pairs=>({pairs:pairs.map(ids=>({ids}))}))
   const fixtures=schedule(rounds,first_date,interval_weeks,off)
-  return {title:title.trim(),group_id,first_date:publish?fixtures[0].date:first_date,interval_weeks,teams,looks:{},
+  return {title:title.trim(),group_id,...(input.club_wide===true&&{club_wide:true}),first_date:publish?fixtures[0].date:first_date,interval_weeks,teams,looks:{},
     status:publish?'active':'draft',rounds:fixtures}
 }
 
@@ -66,19 +70,19 @@ export function seasonMeet(s,index){
   const stroke=index>=s.rounds.length/2?'medley':'freestyle'
   const heats=r.result?.heats||r.pairs.map(({ids},i)=>({event:0,round:'direct',number:i+1,
     entries:ids.map((id,j)=>({id,lane:2+j,seed:null}))}))
-  return {id:seasonId(s.id,index),group_ids:[s.group_id],title:s.title+' · Omgång '+(index+1),
+  return {id:seasonId(s.id,index),group_ids:[s.group_id],...(s.club_wide&&{club_wide:true}),title:s.title+' · Omgång '+(index+1),
     meet_date:r.date,venue:'Swim Legends',pool:25,lanes:4,format:'direct',entry_mode:'coach',
     status:r.result?'finished':'open',events:[{relay:true,distance:50,stroke,teams}],heats}
 }
 
 export function seasonReplay(s,index,people){
   const meet=seasonMeet(s,index)
-  const members=people.filter(p=>p.group===s.group_id)
+  const members=seasonMembers(s,people)
   const visible=new Set(members.map(p=>p.id))
   const event=meet.events[0]
   meet.heats=meet.heats.map(h=>visibleHeat(h,event.teams,visible))
   event.teams=safeTeams(event.teams,visible)
-  return {meet,people:dressedForMeet(members,{lineup:s.looks[index]}).map(({skills,...person})=>person)}
+  return {meet,people:dressedForMeet(members,{lineup:s.looks[index]}).map(({skills,friends,...person})=>person)}
 }
 
 function safeTeams(teams,visible){
@@ -88,7 +92,7 @@ function safeTeams(teams,visible){
 // A withdrawn player cannot be identified through a past roster. Neither
 // unreleased times nor the saved outfits are part of the season response.
 export function seasonView(s,people,coach){
-  const visible=new Set(people.filter(p=>p.group===s.group_id).map(p=>p.id))
+  const visible=new Set(seasonMembers(s,people).map(p=>p.id))
   const {looks,rounds,teams,...info}=s
   return {...info,teams:safeTeams(teams,visible),rounds:rounds.map(({result,...r})=>{
     if(!result)return r
@@ -111,8 +115,8 @@ export function seasonChange(current,body,{coach,me,people,groups,off=[],today,p
   }
   checkKm(current?.status==='active',seasonConflict)
   const next=currentRound(current)
-  const {group_id,teams,interval_weeks}=current
-  const members=people.filter(p=>p.group===group_id)
+  const {teams,interval_weeks}=current
+  const members=seasonMembers(current,people)
   const rounds=current.rounds.slice()
   const front=rounds[next]
   if(action==='km-season-publish'){

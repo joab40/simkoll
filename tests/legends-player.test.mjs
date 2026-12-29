@@ -2,6 +2,8 @@ import { defaultGym } from '../shared/legends-gym.js'
 import { defaultLevels,levelAt } from '../shared/legends-levels.js'
 import { coachPlan } from '../shared/legends-coach-plan.js'
 import { defaultEnergyRules } from '../shared/legends-energy.js'
+import { stations } from '../shared/legends-training.js'
+import { acceptSnack,machineOffer } from '../server/legends-card-actions.js'
 import { defaultSpecial,parts,strokeTotals } from '../shared/legends-special.js'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
@@ -18,6 +20,28 @@ import { wearsJammers } from '../src/legends-graphics/portrait.js'
 const a = '10000000-0000-4000-8000-111111111111'
 const b = '20000000-0000-4000-8000-111111111111'
 const create = { action:'save-avatar', nickname:' Nami ', model:{...initial,...presets[2], style:3, cap:12, face:{v:1,jaw:3,mole:true}}, revision:0 }
+
+test('Snack prices cover the exact gap to five, including weekly earnings. The limit lasts 168 hours across a week change',()=>{
+  const now=Date.parse('2026-03-22T22:59:00Z')
+  const quick={day:'2026-03-22',feed:0,revision:8}
+  const wallet={points:25,revision:8,week:Object.fromEntries(stations.map(({id})=>[id,{earned:0}]))}
+  for(const energy of [0,1,2,3,4,5,50]){
+    wallet.week[stations[0].id].earned=Math.min(energy,2)
+    wallet.state={reserve:{shared:Math.max(0,energy-2)}}
+    const offer={quick,wallet}
+    const quote=machineOffer(offer,now)
+    assert.equal(quote.energy,energy)
+    assert.equal(quote.refill,Math.max(0,5-energy))
+    assert.equal(quote.price,Math.max(0,5-energy)*5)
+    assert.equal(quote.reason,energy>=5?'full':null)
+    if(energy>=5)continue
+    const {next}=acceptSnack(offer,{...quick,action:'snack-buy',item:'banana',price:quote.price,energy:quote.refill},now)
+    assert.equal(machineOffer({quick,wallet:{...wallet,state:next}},now).energy,5)
+    const spent={quick:{...quick,day:'2026-03-30'},wallet:{...wallet,state:{...next,reserve:{shared:0},spent:{shared:2}}}}
+    assert.equal(machineOffer(spent,now+168*3600000-1).reason,'wait')
+    assert.equal(machineOffer(spent,now+168*3600000).nextPurchase,undefined)
+  }
+})
 
 test('Each original figure keeps its category and swimwear through styling',()=>{
   for(const [avatar,category] of ['Dam','Herr','Dam','Herr','Herr'].entries()){
@@ -517,10 +541,70 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
       assert.deepEqual((await card()).data.card,after)
       const full=await call({action:'card-train',size:'all',day,revision:after.quick.revision,...after.quick.coach.all})
       assert.equal(full.data.card.quick.feed,0)
+      assert.equal(full.data.card.myDay.snack,true)
+      assert.equal(full.data.card.myDay.coach,1)
+      assert.equal(full.data.card.myDay.gainz,(before.myDay?.gainz||0)+full.data.result.gainz)
+      assert.deepEqual((await card()).data.card.myDay,full.data.card.myDay)
+      rows.get(a).training_state.dayPractice.day='2000-01-01'
       rows.get(a).training_state.snackDay='2000-01-01'
       assert.equal((await card()).data.card.quick.feed,5)
+      assert.equal((await card()).data.card.myDay,undefined)
     }finally{rows.set(a,account)}
   })
+  await t.test('The club machine uses the same apple, fills only the missing energy and guards every flavour together',async()=>{
+    const account=structuredClone(rows.get(a))
+    try{
+      const open=()=>call({action:'snack-open'})
+      rows.get(a).training_state.reserve={shared:2}
+      rows.get(a).club_group=null
+      assert.equal((await open()).code,403)
+      rows.get(a).club_group='junior'
+      const initial=(await open()).data.machine
+      assert.equal(initial.reason,'apple')
+      const free={action:'snack-apple',day:initial.day,revision:initial.revision,energy:5}
+      const paid={action:'snack-buy',item:'banana',day:initial.day,revision:initial.revision,energy:3,price:15}
+      assert.equal((await call(paid)).code,409)
+      const apple=await call(free)
+      assert.equal(apple.data.machine.energy,7)
+      assert.equal(apple.data.machine.reason,'full')
+      assert.equal(apple.data.machine.coins,initial.coins)
+      assert.equal((await card()).data.card.quick.feed,0)
+      assert.equal((await call(free)).code,409)
+      assert.equal((await call({...paid,revision:apple.data.machine.revision})).code,409)
+      rows.get(a).training_state.reserve={shared:2}
+      const before=(await card()).data.card
+      const quote=(await open()).data.machine
+      assert.equal(quote.refill,3)
+      assert.equal(quote.price,15)
+      paid.revision=quote.revision
+      for(const change of [{item:'constructor'},{price:0},{energy:6},{day:'2001-01-01'},{revision:0}])
+        assert.equal((await call({...paid,...change})).code,409)
+      const outcomes=await Promise.all([call(paid),call({...paid,item:'sandwich'})])
+      assert.deepEqual(outcomes.map(x=>x.code).sort(),[200,409])
+      const {machine,receipt}=outcomes.find(x=>x.code===200).data
+      assert.equal(machine.coins,before.coins-15)
+      assert.equal(machine.energy,5)
+      const after=(await card()).data.card
+      assert.equal(after.myDay.purchase,receipt.item)
+      assert.deepEqual([after.xp,after.gainz,after.energy,after.coins],[before.xp,before.gainz,5,machine.coins])
+      const state=rows.get(a).training_state
+      state.reserve={shared:0}
+      const cooldown=(await open()).data.machine
+      assert.equal(cooldown.reason,'wait')
+      const more={...paid,item:'smoothie',price:25,energy:5,revision:machine.revision}
+      assert.equal((await call(more)).code,409)
+      state.machine.at-=7*86400000-60000
+      assert.equal((await call(more)).code,409)
+      state.machine.at-=120000
+      const cost=state.cost
+      state.cost=cost+machine.coins-24
+      assert.equal((await open()).data.machine.reason,'coins')
+      assert.equal((await call(more)).code,409)
+      state.cost=cost
+      assert.equal((await call(more)).data.machine.coins,machine.coins-25)
+    }finally{rows.set(a,account)}
+  })
+
   await t.test('switching off simulation in the studio cancels outstanding coach offers without disabling food',async()=>{
     const account=structuredClone(rows.get(a))
     rows.get(a).training_state.reserve={shared:30}
@@ -1297,7 +1381,8 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
       assert.equal(rows.get(a).training_revision,before.training_revision+2)
       const {practice:stored,...training}=rows.get(a).training_state
       assert.equal(stored.receipts.length,2)
-      assert.deepEqual({...training,practice:before.training_state.practice},before.training_state)
+      assert.equal(training.dayPractice.rounds,before.training_state.dayPractice.rounds+2)
+      assert.deepEqual({...training,dayPractice:before.training_state.dayPractice,practice:before.training_state.practice},before.training_state)
       assert.deepEqual(rows.get(a).trial_state,before.trial_state)
       assert.deepEqual((await call()).data.player,{...player,gainz:{fifteen:25}})
     })

@@ -49,13 +49,13 @@ export default function Partners({player,save,mates,choose,event,expanded=false,
               <b>{event==='medley'?(i+2)+' · '+strokeName(strokeForLeg(event,i+1)):'Sträcka '+(i+2)}</b>
               <select aria-label={'Sträcka '+(i+2)} value={p?.id||''} onChange={e=>select(i,e.target.value)}>
                 <option value="">Övningssimmare</option>
-                {list.options.map(o=><option key={o.id} value={o.id}>{o.nickname} · Nivå {o.level}</option>)}
+                {list.options.map(o=><option key={o.id} value={o.id}>{o.nickname}{o.otherGroup&&' · '+o.otherGroup} · Nivå {o.level}</option>)}
               </select>
             </label>)}
           </div>
           <small>Bara ditt övningslag ändras. Kompisarnas energi och tränarens lag påverkas inte.</small>
         </>:<>
-          <small>{list.joined?'Du är först i gruppen. Tills fler går med kan du simma med övningssimmare.':'Gå med i Klubbrummet för att välja lagkompisar i din grupp. Du kan alltid använda övningssimmare.'}</small>
+          <small>{list.joined?'Du är först i gruppen. Tills fler går med kan du simma med övningssimmare.':'Gå med i Klubbrummet för att välja lagkompisar. Du kan alltid använda övningssimmare.'}</small>
           {!list.joined&&club&&<button type="button" onClick={club}>Till Klubbrummet →</button>}
         </>}
       {!!count&&<button type="button" onClick={()=>choose([null,null,null])}>Återställ övningslaget</button>}

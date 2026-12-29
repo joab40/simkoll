@@ -1,5 +1,10 @@
 import { editStudio, replaySettings } from './legends-studio.js'
 import { suggestDialogue } from './legends-dialogue.js'
+import { avatarMemory,hasChatPilot,manageChatPilot,savedFacts } from './legends-chat-pilot.js'
+import { roomAdmin,roomInvitation,roomMemories,visitRoom } from './legends-room.js'
+import { chatKey,hangoutKey,roomKey,readPilot } from './legends-pilots.js'
+import { canHangout,hangoutAdmin } from './legends-hangout.js'
+import { liveChat } from './legends-live-chat.js'
 import { manageFeedback, submitFeedback } from './legends-feedback.js'
 import { claimInvite, personalInvites, readInvite, swimmerInvite } from './legends-invite.js'
 import { queueCategoryPush } from './web-push.js'
@@ -9,7 +14,7 @@ import { coachPlayerCard } from './legends-player-card.js'
 import { legendsClub } from './legends-club.js'
 import { challenges } from './legends-challenges.js'
 import { championships, coachGroups } from './legends-km.js'
-import { getSessionProfile } from './profile-auth.js'
+import { getSessionProfile,stockholmDate } from './profile-auth.js'
 import { coachFromRequest } from './coach-auth.js'
 import { writeAuditLog } from './audit.js'
 import { loadClubSettings, requireModule } from './club-modules.js'
@@ -86,7 +91,7 @@ async function recordGroups(action,setting,betaGroupId,invited){
   return (await coachGroups(setting,betaGroupId,invited)).map(g=>g.id)
 }
 
-async function coach(request, setting, betaGroupId, betaProfileIds, studio) {
+async function coach(request, setting, betaGroupId, betaProfileIds, studio, social) {
   const actor = coachFromRequest(request)
   check(actor?.sub, 'Logga in med ditt tränarkonto.', 403)
   let calendar=true
@@ -99,7 +104,7 @@ async function coach(request, setting, betaGroupId, betaProfileIds, studio) {
     return manageFeedback(request.body)
   }
   if (request.method==='POST' && typeof request.body?.action==='string' && request.body.action.startsWith('km-')) {
-    return replaySettings(await championships({setting,betaGroupId,invited:betaProfileIds,body:request.body,studio}),studio)
+    return replaySettings(await championships({setting,betaGroupId,invited:betaProfileIds,body:request.body,studio,social}),studio)
   }
   if (request.method==='POST' && request.body?.action==='studio-suggest-dialogue') return suggestDialogue(request,actor)
   if (request.method==='POST' && request.body?.action?.startsWith?.('studio-')) return editStudio(actor,request.body)
@@ -108,7 +113,7 @@ async function coach(request, setting, betaGroupId, betaProfileIds, studio) {
     check(typeof group==='string' && trainingGroupId(group)===group && moduleAllowsGroup(setting,group) &&
       (betaGroupId ? group===betaGroupId : betaProfileIds.length>0),'Välj en aktiv betagrupp.',403)
     const body=request.method==='GET'?{action:'club-open',offset:Number(request.query.offset||0)}:request.body||{}
-    return replaySettings(await legendsClub({group,body,calendar,scope:await recordGroups(body.action,setting,betaGroupId,betaProfileIds),invited:betaGroupId?null:betaProfileIds,studio}),studio)
+    return replaySettings(await legendsClub({group,body,calendar,social,scope:await recordGroups(body.action,setting,betaGroupId,betaProfileIds),invited:betaGroupId?null:betaProfileIds,studio}),studio)
   }
   if (request.query.tester !== undefined) {
     const id = request.query.tester
@@ -192,11 +197,11 @@ async function coach(request, setting, betaGroupId, betaProfileIds, studio) {
     row.published ? readInvite(row.revision) : null,
     row.published ? personalInvites(row.revision) : [],
   ])
-  return { ...(studio&&{studio}), betaGroupId, betaProfileIds, invite, individualInvites, published: row.published, revision: row.revision, description: row.description || LEGENDS_INTRO,
+  return { ...(actor.role==='superadmin'&&{canManageHangout:true}), ...(studio&&{studio}), betaGroupId, betaProfileIds, invite, individualInvites, published: row.published, revision: row.revision, description: row.description || LEGENDS_INTRO,
     groupIds: row.group_ids, images: row.images, results: tally, suggestions: feedback?.map(item => item.suggestion) ?? null }
 }
 
-async function swimmer(request, setting, betaGroupId, betaProfileIds, studio) {
+async function swimmer(request, setting, betaGroupId, betaProfileIds, studio, chatPilot, hangout, social) {
   const profile = await getSessionProfile(request)
   check(profile?.terms_accepted_at && !profile.is_test_profile, 'Logga in med din simmarprofil.', 403)
   requireModule('legends', setting, profile.training_group)
@@ -209,20 +214,51 @@ async function swimmer(request, setting, betaGroupId, betaProfileIds, studio) {
   const beta = (!voting || playerRequest) && !imageRevision && invited && (!profile.training_group || Boolean(group && await activeGroup(group)))
   if (playerRequest) {
     check(beta, 'Betatestet är inte öppet för dig.', 403)
+    if(voting&&request.body?.action==='room-visit'){
+      check(social&&group&&request.query.player===profile.id&&profile.assistant_enabled!==false&&studio?.dialogue?.value?.enabled!==false,
+        'Avatarsamtal är avstängda.',403)
+      return visitRoom(request,profile,group,careerFilter(request.body.gameId),setting,betaGroupId,betaProfileIds)
+    }
     if (voting && request.body?.action === 'beta-feedback') {
       check(request.query.player === profile.id, 'Öppna spelet igen med rätt simmarprofil.', 403)
       return submitFeedback(profile.id, request.body)
     }
     if (voting && typeof request.body?.action==='string' && request.body.action.startsWith('km-')) {
       check(group&&request.query.player===profile.id,'Öppna spelet igen med rätt simmarprofil.',403)
-      return replaySettings(await championships({setting,betaGroupId,invited:betaProfileIds,body:request.body,profile,group,studio,filter:careerFilter(request.body.gameId)}),studio)
+      return replaySettings(await championships({setting,betaGroupId,invited:betaProfileIds,body:request.body,profile,group,studio,social,filter:careerFilter(request.body.gameId)}),studio)
     }
     if (voting && typeof request.body?.action==='string' && request.body.action.startsWith('club-')) {
       check(request.query.player===profile.id,'Öppna spelet igen med rätt simmarprofil.',403)
       check(group,'Du behöver en träningsgrupp för Klubbrummet.')
-      return replaySettings(await legendsClub({group,profile,body:request.body,scope:await recordGroups(request.body.action,setting,betaGroupId,betaProfileIds),filter:careerFilter(request.body.gameId),invited:betaGroupId?null:betaProfileIds,studio}),studio)
+      const club=await legendsClub({group,profile,social,body:request.body,scope:await recordGroups(request.body.action,setting,betaGroupId,betaProfileIds),filter:careerFilter(request.body.gameId),invited:betaGroupId?null:betaProfileIds,studio})
+      if(canHangout(hangout,group,club.me,club.people))club.canHangout=true
+      if(social&&club.me&&club.people&&profile.assistant_enabled!==false&&studio?.dialogue?.value?.enabled!==false){
+        const offer=roomInvitation(await readPilot(roomKey,true),club.me)
+        if(offer)club.roomAI=offer
+      }
+      return replaySettings(club,studio)
     }
-    const game=await legendsPlayer(request, profile.id, profile.training_group,studio,betaGroupId?null:betaProfileIds)
+    const canChat=chatPilot&&request.query.player===profile.id&&await hasChatPilot(profile,chatPilot,studio)
+    if(voting&&['live-chat','avatar-memory'].includes(request.body?.action)){
+      check(canChat,'Fri chatt är inte tillgänglig för den här profilen.',403)
+      const filter=careerFilter(request.body.gameId)
+      if(request.body.action==='avatar-memory')return avatarMemory(request.body,chatPilot,filter)
+      return liveChat(request,profile.id,filter,savedFacts(chatPilot,request.body.gameId))
+    }
+    if(social&&profile.assistant_enabled!==false&&studio?.dialogue?.value?.enabled!==false){
+      social.day=async id=>{
+        const [room,pair]=await Promise.all([readPilot(roomKey,true),readPilot(hangoutKey,true)])
+        const met=pair?.enabled&&pair.pair?.includes(id)&&pair.metOn===stockholmDate()
+        return {...roomMemories(room,id),...(met&&{met:true,gesture:pair.gestures?.[pair.pair.indexOf(id)]})}
+      }
+    }
+    const game=await legendsPlayer(request, profile.id, profile.training_group,studio,betaGroupId?null:betaProfileIds,hangout,social)
+    if(canChat&&game.card){
+      game.card.liveChat=true
+      if(chatPilot.memory?.learned===stockholmDate()&&Object.keys(savedFacts(chatPilot,game.card.gameId)).length)
+        game.card.myDay={...game.card.myDay,taught:true}
+    }
+    if(canChat&&!voting&&game.player)game.liveChat=true
     if(!voting&&studio&&request.query.card!=='1')return {...game,studio}
     return request.body?.action?.startsWith?.('trial-')?replaySettings(game,studio):game
   }
@@ -276,23 +312,44 @@ async function swimmer(request, setting, betaGroupId, betaProfileIds, studio) {
 export async function swimLegends(request, role) {
   check(['GET','POST'].includes(request.method), 'Metoden stöds inte.', 405)
   check(role === 'coach' || role === 'swimmer', 'Logga in för att fortsätta.', 403)
-  if (['feedback-list','feedback-status'].includes(request.body?.action)||request.body?.action?.startsWith?.('studio-')) check(role === 'coach', 'Endast för tränare.', 403)
+  const action=request.body?.action
+  if (['chat-pilot-status','chat-pilot-set'].includes(action)) {
+    check(role==='coach'&&request.method==='POST','Endast för tränare.',403)
+    return manageChatPilot(request,coachFromRequest(request))
+  }
+  const manageRoom=['room-options','room-set'].includes(action)
+  if(manageRoom)check(role==='coach'&&request.method==='POST','Endast för tränare.',403)
+  const manageHangout=['hangout-options','hangout-set'].includes(action)
+  if(manageHangout)check(role==='coach'&&request.method==='POST','Endast för tränare.',403)
+  if(['live-chat','avatar-memory','world-hangout','room-visit'].includes(action))check(role==='swimmer'&&request.method==='POST'&&request.query.player!==undefined,'Öppna din simmarprofil.',403)
+  if (['feedback-list','feedback-status'].includes(action)||action?.startsWith?.('studio-')) check(role === 'coach', 'Endast för tränare.', 403)
   if (request.body?.action === 'beta-feedback') check(role === 'swimmer' && request.query.player !== undefined, 'Öppna spelet med din simmarprofil.', 403)
   if (request.query.club !== undefined) check(role==='coach' && request.query.tester===undefined,'Endast tränare kan bygga lag.',403)
   if (request.query.tester !== undefined || request.query.member !== undefined || ['reset-player','add-coins','add-energy','adjust-player'].includes(request.body?.action)) {
     check(role === 'coach' && request.query.tester !== undefined, 'Endast behöriga tränare kan hantera betaspelare.', 403)
   }
   if (request.query.player !== undefined) check(role === 'swimmer', 'Logga in med din simmarprofil.', 403)
-  const { modules: { legends }, betaGroupId, betaProfileIds, studio } = await loadClubSettings({
+  const chatCheck=role==='swimmer'&&request.query.player!==undefined&&
+    (request.method==='GET'||['live-chat','avatar-memory','card-train','card-feed'].includes(action))
+  const hangoutCheck=manageHangout||role==='swimmer'&&['world-open','world-hangout','club-open','club-join','club-visibility','club-finish'].includes(action)
+  const settings=loadClubSettings({
     includeLegendsBeta:true,
-    includeLegendsDialogue:request.method==='GET'&&(role==='coach'||request.query.player!==undefined)||
-      ['card-train','card-feed','publish','hide'].includes(request.body?.action),
+    includeLegendsDialogue:chatCheck||['club-open','club-join','club-visibility','club-finish','room-visit'].includes(action)||role==='coach'&&(request.method==='GET'||['publish','hide'].includes(action)),
     // Club News and race entry both use the published lines, never draft edits.
     includeLegendsRecords:request.body?.action==='club-news'||(role==='coach'
       ? request.query.club===undefined&&request.query.tester===undefined&&(request.method==='GET'||['publish','hide'].includes(request.body?.action))
       : request.query.player!==undefined&&(request.method==='GET'&&request.query.card!=='1'||
         request.body?.action==='trial-start'&&!!(request.body.meetId||request.body.chase))),
   })
-  requireModule('legends', legends)
-  return role === 'coach' ? coach(request, legends, betaGroupId, betaProfileIds,studio) : swimmer(request, legends, betaGroupId, betaProfileIds,studio)
+  const [{modules:{legends},betaGroupId,betaProfileIds,studio,legendsSocial},chatPilot,hangout]=await Promise.all([
+    settings,
+    chatCheck?readPilot(chatKey,!['live-chat','avatar-memory'].includes(action)):null,
+    hangoutCheck?readPilot(hangoutKey,!manageHangout&&action!=='world-hangout'):null,
+  ])
+  if(!(['hangout-set','room-set'].includes(action)&&request.body.enabled===false))requireModule('legends', legends)
+  if(manageRoom)return roomAdmin(request,coachFromRequest(request),legends,betaGroupId,betaProfileIds)
+  if(manageHangout)return hangoutAdmin(request,coachFromRequest(request),legends,betaGroupId,betaProfileIds,hangout)
+  let groups
+  const social=legendsSocial?{groups:()=>groups??=coachGroups(legends,betaGroupId,betaProfileIds)}:null
+  return role === 'coach' ? coach(request, legends, betaGroupId, betaProfileIds,studio,social) : swimmer(request, legends, betaGroupId, betaProfileIds,studio,chatPilot,hangout,social)
 }

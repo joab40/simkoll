@@ -9,7 +9,8 @@ import { levelAt,careerStage,stageNames } from '../shared/legends-levels.js'
 import { careerProgress } from './legends-graphics/development.js'
 import { proportions } from './legends-graphics/proportions.js'
 import { useComparisonClock,useComparisonFigure } from './legends-comparison.js'
-import { reactions } from './legends-graphics/animation/motion.js'
+import { dayStories } from './legends-day.js'
+import { clips,reactions } from './legends-graphics/animation/motion.js'
 import { CardCoach,CardReceipt } from './legends-card-coach.jsx'
 import { swimmerTips } from './legends-tips.js'
 import { EnergyClock,Speech } from './legends-speech.jsx'
@@ -71,7 +72,7 @@ function Swimmer({card,profileId,active,gesture,react,result}){
     if(!gesture)return
     if(!active){react(null);return}
     if(!artist||!visible)return
-    const timer=setTimeout(()=>react(null),reactions[gesture.id].seconds*1000)
+    const timer=setTimeout(()=>react(null),(reactions[gesture.id]||clips[gesture.id]).seconds*1000)
     return ()=>clearTimeout(timer)
   },[active,artist,visible,gesture,react])
   // Leave room for the tallest hairstyles below the tip, even at XL.
@@ -90,7 +91,7 @@ function Swimmer({card,profileId,active,gesture,react,result}){
   </div>
 }
 
-export default function AvatarCard({card,profileId,active,children,choose,disabled,duelCount,act,activity}){
+export default function AvatarCard({card,profileId,ask,active,children,choose,disabled,duelCount,act,activity}){
   const {nickname,model,level,xp,rank,energy,quick}=card
   const [detail,showDetail]=useState(null)
   const [gesture,animate]=useState(null)
@@ -104,21 +105,24 @@ export default function AvatarCard({card,profileId,active,children,choose,disabl
     animate({...next,scene,index})
   },[])
   const talking=card.dialogue?.enabled!==false
-  const reply=gesture&&dialoguePair(card.dialogue,gesture.scene,gesture.index)
+  const reply=gesture&&!gesture.story&&dialoguePair(card.dialogue,gesture.scene,gesture.index)
+  const stories=talking?dayStories(card.myDay):[]
   const visit=tip=>{showDetail(null);choose(tip)}
   useEffect(()=>{if(!active)showDetail(null)},[active])
   const rest=energy===0
   const {percent,remaining}=levelAt(xp,card.levels)
   const tips=swimmerTips({...card,remaining,duelCount,showEnergy:true})
   tips.splice(1,0,{screen:'flex',text:'Kittla mig på magen eller tryck på en arm!',label:'Visa musklerna'})
+  if(stories.length)tips.unshift({screen:'day',text:stories[0].text,label:'Min dag'})
   function follow(tip){
+    if(tip.screen==='day'){showDetail('day');return}
     if(tip.screen==='flex')react({id:'flex'})
     else if(tip.screen==='energy')showDetail('energy')
     else choose(tip)
   }
   return <article className="sl-avatar-card" aria-label="Min simmare" data-resting={rest}>
     <div className="sl-profile-deck">
-      <Speech active={active} reaction={reply?.avatar} key={[energy,duelCount].join('/')} tips={tips}
+      <Speech active={active} reaction={gesture?.story||reply?.avatar} key={[energy,duelCount,stories[0]?.text].join('/')} tips={tips}
           choose={follow} disabled={disabled}/>
       <Swimmer card={card} profileId={profileId} active={active} gesture={gesture} react={react} result={activity?.result}/>
       {quick&&<button type="button" className="sl-feed" onClick={()=>act('feed')} disabled={disabled||!active||!quick.feed}
@@ -151,7 +155,7 @@ export default function AvatarCard({card,profileId,active,children,choose,disabl
     <div className="sl-profile-bank">
       <Wallet card={card} show={showDetail}/>
       {(!rest||!card.dailyRate)&&<EnergyClock active={active} daily={card.dailyRate}/>}
-      {active&&detail&&detail!=='talk'&&<WalletDetails card={card} detail={detail} close={()=>showDetail(null)} choose={choose} disabled={disabled}/>}
+      {active&&detail&&!['talk','day'].includes(detail)&&<WalletDetails card={card} detail={detail} close={()=>showDetail(null)} choose={choose} disabled={disabled}/>}
     </div>
     <div className="sl-profile-footer">
       {children}
@@ -161,10 +165,22 @@ export default function AvatarCard({card,profileId,active,children,choose,disabl
           <path d="M5 3h14q3 0 3 3v9q0 3-3 3h-9l-6 4v-4q-2 0-2-3V6q0-3 3-3Z M6 8h12M6 13h8"/>
         </svg>Snacka
       </button>}
+      {stories.length>0&&active&&detail==='day'&&createPortal(<ChatReadDialog className="sl-wallet-dialog sl-talk-dialog"
+        title="Min dag" eyebrow={nickname+' · Swim Legends'} closeLabel="Stäng Min dag" onClose={()=>showDetail(null)}>
+        <div className="sl-day">
+          {!!card.myDay.talks&&<div className="sl-day-count">{card.myDay.talks===1?'Ett samtal':card.myDay.talks+' samtal'} i Klubbrummet idag</div>}
+          {stories.map(({text,detail,pose,drill,label},i)=><div className="sl-day-item" key={i}>
+            <strong>{text}</strong>{detail&&<span>{detail}</span>}
+            {pose&&<div className="sl-answers"><button type="button" onClick={()=>{showDetail(null);react({id:pose,story:'Kolla vad jag kan!'})}}>Visa gesten →</button></div>}
+            {drill&&<div className="sl-answers"><button type="button" disabled={disabled} onClick={()=>visit(drill)}>{label} →</button></div>}
+          </div>)}
+          {!!card.myDay.tips?.length&&<small>Testa tipset gratis. Du får Gainz när du väljer ett pass med energi.</small>}
+        </div>
+      </ChatReadDialog>,document.body)}
       {talking&&active&&detail==='talk'&&createPortal(<ChatReadDialog className="sl-wallet-dialog sl-talk-dialog"
         title="Min tränare & jag" eyebrow="Swim Legends" closeLabel="Stäng samtalet" onClose={()=>showDetail(null)}>
-        <GameTalk player={card} dialogue={card.dialogue} hint={quick?.hint} energy={energy}
-          initial={gesture} disabled={disabled} choose={visit}
+        <GameTalk key={profileId+'-'+card.gameId} ask={ask} player={card} dialogue={card.dialogue} hint={quick?.hint} energy={energy}
+          initial={gesture?.story?null:gesture} disabled={disabled} choose={visit}
           snack={quick?.feed?{energy:quick.feed,give:()=>{showDetail(null);act('feed')}}:null}
           openCoach={quick?.coach?()=>visit({screen:'center',options:{coach:true,advice:true}}):null}/>
       </ChatReadDialog>,document.body)}

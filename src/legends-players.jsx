@@ -244,7 +244,8 @@ function GroupCards({code,group,offset,profiles,navigate,teams}){
   function refreshData(){setData(null);fail('');reload(n=>n+1)}
   if(error)return <div className="lc-line"><p role="alert">{error}</p><button type="button" onClick={refreshData}>Hämta igen</button></div>
   if(!data)return <p role="status">Hämtar spelare och lag…</p>
-  const {people,board}=data
+  const {board}=data
+  const people=data.people.filter(p=>teams&&board?.wide?p.friends:!p.otherGroup)
   const names=new Map(profiles.map(p=>[p.id,p]))
   const matches=people.filter(p=>{
     const profile=names.get(p.profileId)
@@ -263,7 +264,7 @@ function GroupCards({code,group,offset,profiles,navigate,teams}){
     {!people.length&&<p className="lc-note">Inga avatarer har delats än. Be simmarna öppna Klubbrummet och välja ”Ja, gå med”.</p>}
     {teams?<fieldset className="lc-field">
       {!board&&<p>{offset<0?'Ingen laguppställning sparades den veckan.':'Öppna Lagbyggaren för att skapa lag om fyra och spara uppställningen.'}</p>}
-      <Lineups data={data} coach profiles={profiles} inspect={select}/>
+      <Lineups data={{...data,people}} coach profiles={profiles} inspect={select}/>
     </fieldset>:<>
       {!matches.length&&people.length>0&&<p role="status">Ingen träff. Prova ett annat namn.</p>}
       <div className="pc-gallery">{matches.map(person=>{
@@ -285,7 +286,8 @@ function GroupCards({code,group,offset,profiles,navigate,teams}){
         <button type="button" className="sc-primary" onClick={()=>navigate('club',{group,offset})}>Öppna Lagbyggaren →</button>
       </div>
     </div>
-    {selected&&<PlayerCard person={selected} profile={names.get(selected.profileId)} data={data} code={code}
+    {selected&&<PlayerCard person={selected} profile={names.get(selected.profileId)}
+      data={selected.otherGroup?{...data,group:selected.otherGroup,groupId:selected.group}:data} code={code}
       practice={practice} close={()=>select(null)} updated={update}/>}
   </>
 }

@@ -226,12 +226,12 @@ export default async function handler(request, response) {
           if (coachAccount?.role !== 'superadmin') return sendJson(response, 403, { error: 'Endast superadmin kan se loggar.' })
           const [logsResult, usageResult, profilesResult, coachesResult] = await Promise.all([
             supabaseRequest('audit_logs?select=id,event_type,role,status,details,ip_hash,created_at&order=created_at.desc&limit=300'),
-            supabaseRequest('ai_usage_logs?select=id,feature,model,role,status,profile_id,actor_profile_id,coach_account_id,prompt_tokens,completion_tokens,total_tokens,error_message,created_at,usage_details&order=created_at.desc&limit=10000'),
+            analyticsRows('ai_usage_logs?select=id,feature,model,role,status,profile_id,actor_profile_id,coach_account_id,prompt_tokens,completion_tokens,total_tokens,error_message,created_at,usage_details&order=created_at.desc,id.desc'),
             supabaseRequest('profiles?select=id,display_name,username,emoji&limit=10000'),
             supabaseRequest('coach_accounts?select=id,display_name&limit=1000'),
           ])
-          const actorUsageResult = usageResult.ok ? usageResult : await supabaseRequest('ai_usage_logs?select=id,feature,model,role,status,profile_id,actor_profile_id,coach_account_id,prompt_tokens,completion_tokens,total_tokens,error_message,created_at&order=created_at.desc&limit=10000')
-          const legacyUsageResult = actorUsageResult.ok ? actorUsageResult : await supabaseRequest('ai_usage_logs?select=id,feature,model,role,status,profile_id,prompt_tokens,completion_tokens,total_tokens,error_message,created_at&order=created_at.desc&limit=10000')
+          const actorUsageResult = usageResult.ok ? usageResult : await analyticsRows('ai_usage_logs?select=id,feature,model,role,status,profile_id,actor_profile_id,coach_account_id,prompt_tokens,completion_tokens,total_tokens,error_message,created_at&order=created_at.desc,id.desc')
+          const legacyUsageResult = actorUsageResult.ok ? actorUsageResult : await analyticsRows('ai_usage_logs?select=id,feature,model,role,status,profile_id,prompt_tokens,completion_tokens,total_tokens,error_message,created_at&order=created_at.desc,id.desc')
           if (!logsResult.ok || !legacyUsageResult.ok || !profilesResult.ok || !coachesResult.ok) throw new Error('Audit lookup failed')
           const logs = await logsResult.json()
           const profilesById = new Map((await profilesResult.json()).map((profile) => [profile.id, profile]))
@@ -251,7 +251,7 @@ export default async function handler(request, response) {
           const monthRows = aiUsage.filter((item) => item.created_at && new Date(item.created_at) >= monthStart)
           const month = monthRows.reduce((sum, item) => ({ calls: sum.calls + 1, promptTokens: sum.promptTokens + Number(item.prompt_tokens || 0), completionTokens: sum.completionTokens + Number(item.completion_tokens || 0), totalTokens: sum.totalTokens + Number(item.total_tokens || 0), estimatedCostUsd: sum.estimatedCostUsd + (item.estimated_cost_usd || 0), pricedCalls: sum.pricedCalls + (item.estimated_cost_usd == null ? 0 : 1) }), { calls: 0, promptTokens: 0, completionTokens: 0, totalTokens: 0, estimatedCostUsd: 0, pricedCalls: 0 })
           const byModel = Object.values(monthRows.reduce((all, item) => { const key = item.model || 'Okänd modell'; const cost = item.estimated_cost_usd; all[key] ||= { model: key, calls: 0, totalTokens: 0, estimatedCostUsd: 0, pricedCalls: 0 }; all[key].calls += 1; all[key].totalTokens += Number(item.total_tokens || 0); if (cost != null) { all[key].estimatedCostUsd += cost; all[key].pricedCalls += 1 }; return all }, {})).sort((a, b) => b.totalTokens - a.totalTokens)
-          return sendJson(response, 200, { logs, aiUsage, totals, month: { ...month, tokenLimit, monthStart: monthStart.toISOString(), byModel } })
+          return sendJson(response, 200, { logs, aiUsage, ...(legacyUsageResult.truncated&&{usageTruncated:true}), totals, month: { ...month, tokenLimit, monthStart: monthStart.toISOString(), byModel } })
         }
         if (request.query?.notes === 'true') {
           const profileId = String(request.query.profileId || '')

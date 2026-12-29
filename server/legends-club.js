@@ -43,13 +43,14 @@ const monday=()=>planningMonday(stockholmDate())
 
 // Reuse Min utveckling without querying teammates' diaries. Only derived
 // scores are stored for the race engine and never returned in the roster.
-async function membership(profile,filter,body,group,levels){
+async function membership(profile,filter,body,group,levels,social){
   const path=players+'profile_id=eq.'+encodeURIComponent(profile.id)+filter
   const fields='&select=club_key,club_group,club_stats,training_revision,club_live,club_test_pb,club_practice,club_duels'
-  const [mine]=await get(path+fields)
+  const [mine]=await get(path+fields+(social?',club_friends,club_friend_duels':''))
   check(mine,'Spelet har ändrats. Öppna Swim Legends igen.')
   const joined=mine.club_group===group
   const currentMember={key:mine.club_key,sharing:{live:!!mine.club_live,testPb:!!mine.club_test_pb,practice:!!mine.club_practice,duels:!!mine.club_duels}}
+  if(social)Object.assign(currentMember.sharing,{friends:mine.club_friends===true,friendDuels:mine.club_friend_duels===true})
   if(body.action==='club-join'||body.action==='club-visibility')
     check(body.duels===undefined||typeof body.duels==='boolean','Välj synlighet.',400)
   const guard=path+'&club_key=eq.'+mine.club_key+'&club_group='+(mine.club_group?'eq.'+encodeURIComponent(mine.club_group):'is.null')
@@ -66,12 +67,20 @@ async function membership(profile,filter,body,group,levels){
     check(typeof body.live==='boolean'&&typeof body.testPb==='boolean','Välj synlighet.',400)
     check(body.practice===undefined||typeof body.practice==='boolean','Välj synlighet.',400)
     const practice=body.practice??currentMember.sharing.practice
-    await change({club_live:body.live,club_test_pb:body.testPb,...(body.practice!==undefined&&{club_practice:practice}),
+    const across={}
+    if(body.friends!==undefined||body.friendDuels!==undefined){
+      check(social&&typeof body.friends==='boolean'&&typeof body.friendDuels==='boolean'&&
+        (!body.friendDuels||body.friends),'Kontrollera synligheten för andra grupper.',400)
+      Object.assign(across,{club_friends:body.friends,club_friend_duels:body.friendDuels})
+      Object.assign(currentMember.sharing,{friends:body.friends,friendDuels:body.friendDuels})
+    }
+    await change({...across,club_live:body.live,club_test_pb:body.testPb,...(body.practice!==undefined&&{club_practice:practice}),
       ...(body.duels!==undefined&&{club_duels:body.duels}),...(!body.live&&{club_activity:null})})
-    return {...currentMember,sharing:{live:body.live,testPb:body.testPb,practice,duels:body.duels??currentMember.sharing.duels}}
+    return {...currentMember,sharing:{...currentMember.sharing,live:body.live,testPb:body.testPb,practice,duels:body.duels??currentMember.sharing.duels}}
   }
   const joining=body.action==='club-join'
-  if(joining&&!joined)currentMember.sharing={live:body.live===true,testPb:body.testPb===true,practice:body.practice===true,duels:body.duels===true}
+  if(joining&&!joined)currentMember.sharing={live:body.live===true,testPb:body.testPb===true,practice:body.practice===true,duels:body.duels===true,
+    ...(social&&{friends:false,friendDuels:false})}
   if(joining)check(body.groupId===group,'Din träningsgrupp har ändrats. Öppna Klubbrummet igen.')
   if(!joined&&!joining){
     check(body.action==='club-open','Gå med i Klubbrummet för att tävla.',403)
@@ -99,28 +108,48 @@ async function membership(profile,filter,body,group,levels){
   return currentMember
 }
 
-export async function memberRows(group,invited,extra='',filter=''){
-  const query=players+'club_group=eq.'+group+filter+
+async function eligibleMembers(invited,filter,extra){
+  const query=players+filter+
     '&select=profile_id,club_key,club_stats,nickname,model,'+extra+'profiles!inner(training_group)'+
     '&profiles.active=eq.true&profiles.approval_status=eq.approved&profiles.is_test_profile=eq.false&profiles.terms_accepted_at=not.is.null&order=club_key.asc'
   const response=await analyticsRows(query)
   check(!response.truncated,'Hela gruppen kunde inte hämtas.',503)
   const rows=await read(response)
-  return rows.filter(p=>trainingGroupId(p.profiles?.training_group)===group && (!invited||invited.includes(p.profile_id)) &&
-    validPlayerModel(p.model))
+  const allowed=invited&&new Set(invited)
+  return rows.filter(p=>(!allowed||allowed.has(p.profile_id))&&validPlayerModel(p.model))
 }
-export async function roster(group,invited,coach,calendarOnly=false,km=false,previewFor=null,studio){
-  const members=await memberRows(group,invited,km?'gainz:training_state->gainz,special:training_state->special,':'')
+
+export async function memberRows(group,invited,extra='',filter=''){
+  const rows=await eligibleMembers(invited,'club_group=eq.'+group+filter,extra)
+  return rows.filter(p=>trainingGroupId(p.profiles?.training_group)===group)
+}
+
+// Only an individual beta selection can currently span multiple groups.
+// Validate membership and opt-in again at use time, even on a rematch.
+export async function friendRows(group,invited,social,extra='',filter=''){
+  if(!social||!invited?.length)return []
+  const eligible=new Map((await social.groups()).filter(g=>g.id!==group).map(g=>[g.id,g.name]))
+  if(!eligible.size)return []
+  const rows=await eligibleMembers(invited,'club_friends=eq.true&club_group=in.('+[...eligible.keys()].join(',')+')'+filter,
+    'club_group,club_friends,club_friend_duels,'+extra)
+  return rows.filter(p=>eligible.has(p.club_group)&&p.club_friends===true&&trainingGroupId(p.profiles?.training_group)===p.club_group)
+    .map(p=>({...p,otherGroup:eligible.get(p.club_group)||p.club_group}))
+}
+export async function roster(group,invited,{coach=false,calendarOnly=false,km=false,previewFor=null,studio,social,across=false}){
+  const extra=km?'gainz:training_state->gainz,special:training_state->special,':''
+  const members=across?await friendRows(group,invited,social,extra):await memberRows(group,invited,extra+(social?'club_friends,':''))
   if(calendarOnly)return members.map(p=>({id:p.profile_id,training_group:p.profiles.training_group,clubKey:p.club_key}))
   const levels=levelRules(studio?.levels?.value),strokeCurve=specialRules(studio?.special?.value).curve
   return members.map(p=>{
     const {outfits,...model}=wearOutfit(p.model,km?1:2)
     const {level=1,build,growth}=p.club_stats||{}
     const person={id:p.club_key,nickname:p.nickname,model,level,build,growth,...(coach&&{profileId:p.profile_id})}
+    if(social&&(coach||km))person.friends=p.club_friends===true
+    if(across)Object.assign(person,{otherGroup:p.otherGroup,group:p.club_group})
     if(km||previewFor===true||previewFor===person.id){
       const skills={...(p.club_stats?.skills||raceSkills(careerProgress({played:p.gainz||{}}))),...(p.special&&{special:p.special})}
       if(skills.special||skills.conditioning)skills.strokeCurve=strokeCurve
-      if(km)Object.assign(person,{group,skills})
+      if(km)Object.assign(person,{group:across?p.club_group:group,skills})
       else person.benchmarks=Object.fromEntries(strokes.map(stroke=>[stroke,sprintBase(stroke,{model:p.model,skills:{...skills,gap:careerRules(levels).gap}})]))
     }
     return person
@@ -231,7 +260,7 @@ function boardView(board,people,me){
     }
     return id
   })}))
-  return {revision,event,published,locked:Object.keys(swims).length>0,simulated:!!board.simulated,teams:visible,splits,started,
+  return {revision,event,published,...(board.club_wide&&{wide:true}),locked:Object.keys(swims).length>0,simulated:!!board.simulated,teams:visible,splits,started,
     techniqueRevisions,attempts:me?(swims[me]||[]).map(a=>a.time??null):[]}
 }
 
@@ -240,11 +269,15 @@ async function saveBoard(path,board,changes){
   const data={...changes,revision,updated_at:new Date().toISOString()}
   const response=board ? await write(path+'&revision=eq.'+board.revision,'PATCH',data)
     : await write(relays,'POST',data)
-  if(response.status===409)return null
+  if(response.status===409){
+    const {message}=await response.json().catch(()=>({}))
+    check(message!=='legends_week_taken','En simmare är redan med i en annan publicerad lagkapp den veckan. Kontrollera lagen.')
+    return null
+  }
   return (await read(response))[0]||null
 }
 
-async function manage(path,board,people,group,week,body,version){
+async function manage(path,board,people,group,week,body,version,wide){
   const {event,teams,action}=body
   const publish=action==='club-publish'
   check(week>=monday() && body.week===week && body.revision===(board?.revision||0))
@@ -272,7 +305,8 @@ async function manage(path,board,people,group,week,body,version){
   if(publish&&simulated){
     for(const [id,time] of Object.entries(simulateRelay(clean,event,people,week)))swims[id]=[{time,...version}]
   }
-  const result=await saveBoard(path,board,{group_id:group,week_start:week,published:publish,event,teams:clean,simulated,swims})
+  const result=await saveBoard(path,board,{group_id:group,week_start:week,published:publish,event,teams:clean,simulated,swims,
+    ...(wide!==undefined&&{club_wide:wide})})
   check(result)
   return result
 }
@@ -353,7 +387,7 @@ async function relayRewards({profile,filter,group,me,week,board,studio,body}){
   check(false,'Din tid är sparad. Öppna Klubbrummet igen för att hämta belöningen.')
 }
 
-export async function legendsClub({group,invited,profile,filter,body,calendar=true,studio,scope}){
+export async function legendsClub({group,invited,profile,filter,body,calendar=true,studio,scope,social}){
   const {action,offset=0}=body
   const coach=!profile
   check([-1,0,1].includes(offset) && (coach||offset!==1),'Ogiltig vecka.',400)
@@ -376,10 +410,10 @@ export async function legendsClub({group,invited,profile,filter,body,calendar=tr
       const [player]=await get(players+'profile_id=eq.'+encodeURIComponent(profile.id)+filter+'&select=club_key')
       check(player,'Spelet har ändrats. Öppna Swim Legends igen.')
     }
-    const participants=coach?await roster(group,invited,true,true):[{...profile,clubKey:'me'}]
+    const participants=coach?await roster(group,invited,{coach,calendarOnly:true}):[{...profile,clubKey:'me'}]
     return {heats:await calendarHeats(participants)}
   }
-  const member=coach?null:await membership(profile,filter,body,group,levelRules(studio?.levels?.value))
+  const member=coach?null:await membership(profile,filter,body,group,levelRules(studio?.levels?.value),social)
   const me=member?.key??null
   if(member)result.sharing=member.sharing
   const news=action==='club-news'
@@ -390,14 +424,45 @@ export async function legendsClub({group,invited,profile,filter,body,calendar=tr
       news,preview:body.preview===true,studio,recordsFrom:studio?.tour?.value.recordsFrom})
   }
   if(!coach&&!me)return {...result,me:null}
-  const path=relays+'group_id=eq.'+group+'&week_start=eq.'+week
+  const boardPath=host=>relays+'group_id=eq.'+host+'&week_start=eq.'+week
   const previewFor=coach||(action==='club-start'?me:null)
-  const [people,[current]]=await Promise.all([roster(group,invited,coach,false,false,previewFor,studio),get(path)])
-  const swimmer=people.find(p=>p.id===me)
+  const across=social&&(coach||member.sharing.friends)
+  // Look up an assigned visitor's lane on the host board, never by a
+  // caller-supplied group. The member's wallet stays in their home group.
+  async function findBoard(){
+    if(!coach&&across&&invited?.length){
+      const ids=(await social.groups()).map(g=>g.id).filter(id=>id!==group)
+      if(ids.length){
+        const assigned=encodeURIComponent(JSON.stringify([{ids:[me]}]))
+        const [away]=await get(relays+'group_id=in.('+ids.join(',')+')&week_start=eq.'+week+
+          '&published=eq.true&club_wide=eq.true&teams=cs.'+assigned)
+        if(away?.published&&away.club_wide&&ids.includes(away.group_id)&&placement(away.teams,me))return away
+      }
+    }
+    const [home]=await get(boardPath(group))
+    if(!home?.club_wide||across)return home
+  }
+  const [local,visitors,current]=await Promise.all([
+    roster(group,invited,{coach,previewFor,studio,social:coach&&social}),
+    across?roster(group,invited,{coach,previewFor:coach,studio,social,across:true}):[],
+    findBoard(),
+  ])
+  const path=boardPath(current?.group_id||group)
+  const people=local.concat(visitors)
+  const swimmer=local.find(p=>p.id===me)
+  if(coach&&social)result.canMix=true
+  if(current?.club_wide)result.host=(await social.groups()).find(g=>g.id===current.group_id)?.name||active.name
   check(coach||swimmer,'Du tillhör inte den här gruppen.',403)
   const version=studio?.technique?{techniqueRevision:studio.technique.revision}:{}
   let board=current,round
-  if(coach && action!=='club-open')board=await manage(path,current,people,group,week,body,version)
+  if(coach && action!=='club-open'){
+    const wide=action==='club-substitute'?current?.club_wide===true:body.wide===true
+    check(!wide||social,'Kör SQL 215 för blandade lag.',503)
+    const eligible=wide?people.filter(p=>p.friends):local
+    board=await manage(path,current,eligible,group,week,body,version,social?wide:undefined)
+    if(board.club_wide)result.host=active.name
+    else delete result.host
+  }
   if(!coach && ['club-start','club-finish'].includes(action)){
     const race=await compete(path,current,swimmer,week,body,version,studio)
     board=race.board
@@ -406,5 +471,6 @@ export async function legendsClub({group,invited,profile,filter,body,calendar=tr
   }
   if(!coach&&offset===0&&board?.published&&!board.simulated&&['club-open','club-join','club-start','club-finish'].includes(action))
     Object.assign(result,await relayRewards({profile,filter,group,me,week,board,studio,body}))
-  return {...result,people,me,board:boardView(board,people,me),round}
+  const lineup=board?.club_wide?(coach?people.filter(p=>p.friends):people):local
+  return {...result,people,me,board:boardView(board,lineup,me),round}
 }

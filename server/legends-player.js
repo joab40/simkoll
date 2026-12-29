@@ -9,7 +9,8 @@ import { sprintTraining,trainingView } from '../shared/legends-training.js'
 import { levelRules } from '../shared/legends-levels.js'
 import { careerProgress,awardCareer } from '../src/legends-graphics/development.js'
 import { specialRules } from '../shared/legends-special.js'
-import { avatarCard, legendsTraining, trainingContext } from './legends-training.js'
+import { stockholmDate } from './profile-auth.js'
+import { avatarCard, legendsTraining, trainingContext,recordDay } from './legends-training.js'
 import { checkinReceipt } from './legends-checkin.js'
 import { legendsTrials } from './legends-trials.js'
 import { challenges } from './legends-challenges.js'
@@ -148,6 +149,7 @@ async function practiceResults(path, {action, attempt, avatarRevision, gym},prof
       next=awardCareer(next,athlete.progress.training,levels,revision)
       training.center=trainingView(next,ctx.wallet.week,ctx.wallet.points,revision+1)
     }
+    next=recordDay(state,next,stockholmDate(),false)
     if (state.round) next.round = {...state.round, beforeGrant:state.round.beforeGrant ?? revision}
     const guard = '&revision=eq.' + row.revision + '&training_revision=eq.' + revision
     const saved = await supabaseRequest(path + guard + '&select=training_revision', {
@@ -163,25 +165,26 @@ async function practiceResults(path, {action, attempt, avatarRevision, gym},prof
 }
 
 // Caller has checked module, session, active group and beta eligibility.
-export async function legendsPlayer(request, profileId, trainingGroup,studio,invited) {
+export async function legendsPlayer(request, profileId, trainingGroup,studio,invited,hangout,social) {
   // A stale tab must not save its draft to a different signed-in swimmer.
   if (request.query.player !== profileId) fail('Öppna spelet igen med rätt simmarprofil.', 403)
   const owner = 'profile_id=eq.' + encodeURIComponent(profileId)
-  if (request.method === 'GET' && request.query.card==='1') return avatarCard(profileId,trainingGroup,studio,{addedSessionId:request.query.addedSessionId})
+  if (request.method === 'GET' && request.query.card==='1') return avatarCard(profileId,trainingGroup,studio,{addedSessionId:request.query.addedSessionId,social})
   if (request.method === 'GET') return rows(owner + '&select=' + fields)
   const { action, model, nickname, revision, event, gameId } = request.body || {}
   if (action === 'checkin-receipt') return { receipt: await checkinReceipt(profileId, trainingGroup, request.body.checkin) }
   const gameFilter = careerFilter(gameId)
-  if(action==='card-feed'||action==='card-train')return avatarCard(profileId,trainingGroup,studio,{body:request.body,gameFilter})
-  if(['world-open','world-presence','world-wave'].includes(action))
-    return legendsWorld(profileId,trainingGroup,request.body,gameFilter,invited)
+  if(['snack-open','snack-buy','snack-apple'].includes(action))return avatarCard(profileId,trainingGroup,studio,{body:request.body,gameFilter})
+  if(action==='card-feed'||action==='card-train')return avatarCard(profileId,trainingGroup,studio,{body:request.body,gameFilter,social})
+  if(['world-open','world-presence','world-wave','world-hangout'].includes(action))
+    return legendsWorld(profileId,trainingGroup,request.body,gameFilter,invited,hangout,social)
   if(typeof action==='string'&&action.startsWith('challenge-'))
     return challenges(profileId,trainingGroup,request.body,gameFilter,invited)
   if (action === 'practice-open' || action === 'practice-finish') {
     return practiceResults(table + '?' + owner + gameFilter, request.body,profileId,trainingGroup,studio)
   }
   const mine = owner + gameFilter + '&select=' + fields
-  if (['trial-open','trial-duels','trial-plan','trial-goal','trial-start','trial-finish'].includes(action)) return legendsTrials(profileId,trainingGroup,request.body,gameFilter,studio,invited)
+  if (['trial-open','trial-duels','trial-plan','trial-goal','trial-start','trial-finish'].includes(action)) return legendsTrials(profileId,trainingGroup,request.body,gameFilter,studio,invited,true,social)
   if (['development','center','gear','equip','round-start','round-end','coach-train','special-goal','special-direction','special-start','special-end','special-change'].includes(action)) return legendsTraining(profileId,trainingGroup,request.body,gameFilter,studio,invited)
   const updated_at = new Date().toISOString()
   if (action === 'finish' && (event === 'start' || event === 'relay')) {

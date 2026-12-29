@@ -27,3 +27,10 @@ test('GPT-6 Luna is priced in the assistant usage log', () => {
   assert.deepEqual(pricingFor('gpt-6-luna'), { input: 0.10, output: 0.50 })
   assert.deepEqual(pricingFor('gpt-6-luna', 272001), { input: 0.20, output: 0.75 })
 })
+test('Swim Legends mini model aliases and dated snapshots use the same price',()=>{
+  for(const name of ['gpt-5.4-mini','gpt-5.4-mini-2026-03-17']){
+    assert.deepEqual(pricingFor(name),{input:0.75,output:4.5})
+    assert.equal(estimatedCostUsd({model:name,promptTokens:1000,completionTokens:200}),0.00165)
+  }
+  assert.equal(pricingFor('gpt-5.4-mini-unlisted'),null)
+})

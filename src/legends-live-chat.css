@@ -1,0 +1,48 @@
+.sl-talk .sl-live {min-width:0;color:#e3f7ff;container:chat / inline-size}
+.sl-talk .sl-live button {font:inherit;font-weight:750;font-size:14px;cursor:pointer;line-height:1.25;min-height:40px;padding:8px;background:transparent;color:#9aeaff;border:0;box-shadow:none;border-radius:12px}
+.sl-talk .sl-live button:disabled {opacity:.65;cursor:default}
+.sl-talk .sl-live button:enabled:hover {filter:brightness(1.15)}
+.sl-live-recipients {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-bottom:12px}
+.sl-talk .sl-live-recipients button {border:1px solid #477f9f;border-radius:22px;color:#cbe8f9}
+.sl-talk .sl-live-recipients button[aria-pressed=true] {border-color:#ffdc72;color:#ffdf80;background:#ffd34c1a}
+.sl-live-log {min-height:155px;max-height:clamp(170px,35dvh,350px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#3588ad transparent;padding:8px 4px 12px;border-block:1px solid #3885a94d}
+.sl-live-log .sl-lines {margin:8px 0}
+.sl-live-question {display:grid;gap:2px;max-width:83%;width:fit-content;margin:6px 0 12px auto;padding:10px 15px;border-radius:16px 16px 3px 16px;background:#1a5079;color:#fff;white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px;line-height:1.4}
+.sl-live-question b {font-size:12px;color:#96f4ff}
+.sl-talk .sl-live button.sl-live-prompt {display:block;text-align:left;padding:7px 10px 4px;font-size:14px}
+.sl-live-prompt span {color:#ffd666;margin-left:4px}
+.sl-live-wait {display:flex;align-items:center;gap:8px;color:#adf1fc;font-size:14px;padding:10px}
+.sl-live-wait i {display:inline-block;background:currentColor;border-radius:50%;width:6px;height:6px;margin:0 2px}
+@media (prefers-reduced-motion:no-preference) {
+  .sl-live-wait i {animation:sl-chat-bob .95s infinite ease-in-out}
+  .sl-live-wait i:nth-child(2) {animation-delay:.15s}
+  .sl-live-wait i:nth-child(3) {animation-delay:.3s}
+}
+@keyframes sl-chat-bob {0%,65%,100% {transform:translateY(0)} 32% {transform:translateY(-5px)}}
+.sl-live-form {display:flex;align-items:center;gap:8px;border:1px solid #4986a4;background:#061b32;border-radius:16px;margin-top:12px;padding:7px}
+.sl-live-form:focus-within {border-color:#63ebff;box-shadow:0 0 0 2px #5feaff21}
+.sl-live .sl-live-form textarea {flex:1;min-width:0;resize:vertical;min-height:48px;max-height:125px;outline:none;border:none;background:transparent;color:white;font:inherit;font-size:16px;line-height:1.4;padding:4px 7px}
+.sl-live-form textarea::placeholder {color:#a6c5dc}
+.sl-talk .sl-live .sl-live-form button {min-height:44px;background:linear-gradient(#ffdf6e,#ffb932);color:#082444;padding-inline:16px}
+.sl-talk .sl-live .sl-live-form button[type=button] {background:#16456a;color:#cbeeff}
+.sl-live-error {color:#ffd9ac;font-size:14px;margin-top:8px;line-height:1.4}
+.sl-live-meta {display:flex;align-items:center;justify-content:space-between;font-size:12px;color:#bbd9e8;min-height:36px;padding:0 4px}
+.sl-talk .sl-live-meta button {font-size:13px;padding:6px;min-height:36px}
+.sl-talk .sl-live > p {font-size:12px;color:#c1deef;margin:0;line-height:1.45;text-align:left}
+@container chat (max-width:330px) {
+  .sl-live-recipients {gap:4px}
+  .sl-talk .sl-live-recipients button {font-size:13px;padding-inline:3px}
+  .sl-talk .sl-live .sl-live-form button {padding-inline:10px}
+}
+.sl-talk .sl-live .sl-memory-link,.sl-memory > div {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.sl-talk .sl-live .sl-memory-link {width:100%;margin-bottom:8px;padding:8px 12px;background:#0b3250;line-height:1.35}
+.sl-memory-link span {color:#ffd86f}
+.sl-memory {display:grid;grid-template-columns:minmax(0,1fr);gap:10px;text-align:left}
+.sl-talk .sl-memory h3 {margin:0;color:white;font-size:20px;letter-spacing:-.03em}
+.sl-talk .sl-memory p {font-size:13px;font-weight:500;line-height:1.4;margin:0;color:#cee4ef;text-wrap:pretty}
+.sl-talk .sl-memory p[role=alert] {color:#ffe49e}
+.sl-talk .sl-memory label {display:grid;gap:4px;color:#c2f6ff;font-size:14px;font-weight:700}
+.sl-talk .sl-memory input {display:block;width:100%;min-width:0;background:#061b32;border:1px solid #4986a4;color:white;font:inherit;font-weight:500;font-size:16px;padding:9px 12px;border-radius:12px}
+.sl-talk .sl-memory input::placeholder {color:#91b5cc}
+.sl-talk .sl-memory input:focus {outline:2px solid #63ebff}
+.sl-talk .sl-live .sl-memory-save {background:linear-gradient(#ffdf6e,#ffb932);color:#082444;padding-inline:16px}
