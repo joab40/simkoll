@@ -598,10 +598,12 @@ function ClubWeek({homeLabel='Simhallen',coach,openTour,demoDay,showAgenda,progr
       <button type="button" disabled={busy} onClick={()=>window.confirm('Lämna Klubbrummet? Din avatar finns kvar i spelet.')&&send({action:'club-leave'})}>Lämna Klubbrummet</button>
       </details>
     </details>}
-    {joined&&tab==='roster'&&!round&&!coach&&!practice&&(data.people.length>1||data.roomAI?.offline)&&
+    {joined&&tab==='roster'&&!round&&!coach&&!practice&&(data.people.length>1||data.roomAI)&&
       <ClubLounge key={[data.me,data.roomAI?.config].join('/')} data={data} player={player} save={save}
+        onFavorites={favorites=>setData(prev=>prev?.me===data.me&&prev.roomAI?.config===favorites.config
+          ?{...prev,roomAI:{...prev.roomAI,favorites}}:prev)}
         onPermission={offline=>setData(prev=>prev?.me===data.me&&prev.roomAI?.config===data.roomAI.config
-          ?{...prev,roomAI:{...prev.roomAI,offline}}:prev)}/>}
+          ?{...prev,roomAI:{...prev.roomAI,offline,...((offline.paused||offline.until===0)&&{favorites:undefined})}}:prev)}/>}
     {joined&&tab==='roster'&&!round&&<div className="lc-bench lc-roster">
       <h3>{betaRoster?'Din grupp och betagruppen':clubRoster?'Hela klubben':data.group} · {data.people.length} simmare</h3>
       {!coach&&!practice&&<p>Här ser du din grupp även när kompisarna är offline. {data.betaAcross?'Du ser också de andra som tränaren har valt för betatestet.':data.sharing?.friends?'Du ser också spelare från andra grupper som valt att synas.':data.sharing?.friends===false&&'För att se varandra över gruppgränserna behöver ni båda välja att synas under Min synlighet i klubben.'}</p>}

@@ -452,6 +452,122 @@ function lounge(t){
   return f
 }
 
+function roomChoices(f,p,values,revision=null){
+  return f.play(p,{action:'room-favorites',config:f.roomAI.config,revision,values})
+}
+
+test('Offline friends learn one selected favorite at a time, recall it later and never expose the pair to a third player',async t=>{
+  const f=lounge(t),{a,b,c,d}=f
+  const config={allowed:[a,b,d].map(p=>p.club_key),offline:true,betaAutomatic:true,betaAcross:true}
+  await f.setup(config)
+  const saved=await roomChoices(f,a,{food:'pannkakor',hobby:'spela gitarr'})
+  await roomChoices(f,d,{food:'tacos'})
+  assert.deepEqual((await f.play(a,{action:'club-open',offset:0})).roomAI.favorites,saved)
+  assert.doesNotMatch(JSON.stringify(await f.play(b,{action:'club-open',offset:0})),/pannkakor|gitarr|tacos/)
+  assert.deepEqual(await f.recap(d),{})
+  const meet=()=>runOfflineRoom(f.roomAI.config,[a.club_key,d.club_key])
+  assert.equal((await meet()).ready,1)
+  assert.deepEqual(f.roomAI.events[0].lines,Object.values(f.reply))
+  const day=await f.recap(d)
+  assert.deepEqual(day.conversation.lines,(await f.recap(a)).conversation.lines)
+  assert.equal(day.conversation.lines.length,6)
+  assert.match(day.conversation.lines[day.conversation.first?5:4],/pannkakor/)
+  assert.deepEqual(day.friends[0].likes,{food:'pannkakor'})
+  assert.deepEqual(day.friends[0].sharedLikes,{food:'tacos'})
+  f.me=d
+  const {card}=await swimLegends({method:'GET',query:{player:d.profile_id,card:'1'},
+    headers:{cookie:'simkoll_session=direct','x-simkoll-code':'test-swimmer'}},'swimmer')
+  assert.deepEqual(card.myDay.friends,day.friends)
+  assert.doesNotMatch(JSON.stringify(day),/gitarr|[a-f0-9]{8}-/)
+  assert.match(dayStories(day)[0].text,/Mira älskar pannkakor/)
+  assert.match(dayStories(day)[0].detail,/tacos/)
+  assert.deepEqual(await f.recap(b),{})
+  assert.deepEqual(await f.recap(c),{})
+  assert.equal((await meet()).attempts,0)
+  assert.equal(f.calls.length,1)
+  await f.setup({...config,allowed:[...config.allowed,c.club_key]})
+  assert.deepEqual(await f.recap(c),{})
+  f.roomAI.day='2000-01-01'
+  const later=await f.recap(d)
+  assert.equal(later.conversation,undefined)
+  assert.deepEqual(later.friends[0].likes,{food:'pannkakor'})
+  assert.equal((await meet()).ready,1)
+  assert.deepEqual((await f.recap(d)).friends[0].likes,{food:'pannkakor',hobby:'spela gitarr'})
+  f.roomAI.day='2000-01-01'
+  assert.equal((await meet()).ready,1)
+  const third=await f.recap(d)
+  assert.equal(third.friends[0].visits,3)
+  assert.match(third.conversation.lines[third.conversation.first?4:5],/minns.*pannkakor/)
+  assert.match(dayStories(third)[0].text,/kom ihåg.*pannkakor/)
+  assert.match(dayStories(third)[0].detail,/kom också ihåg.*tacos/)
+  assert.equal(f.calls.length,3)
+  assert.equal(f.costs.length,3)
+  assert.doesNotMatch(JSON.stringify([f.calls,f.costs,f.audit,await f.status()]),/pannkakor|gitarr|tacos/)
+  const changed=await roomChoices(f,a,{food:'pizza',hobby:'spela gitarr'},saved.revision)
+  assert.doesNotMatch(JSON.stringify(await f.recap(d)),/pannkakor|pizza/)
+  assert.deepEqual((await f.recap(d)).friends[0].likes,{hobby:'spela gitarr'})
+  await roomChoices(f,a,{},changed.revision)
+  assert.doesNotMatch(JSON.stringify(await f.recap(d)),/gitarr|pannkakor|pizza/)
+  await f.setup({...config,allowed:[a.club_key,b.club_key]})
+  assert.deepEqual(await f.recap(a),{})
+  assert.doesNotMatch(JSON.stringify(f.roomAI),/tacos/)
+})
+
+test('Live visit, replay, revoked sharing and privacy checks use only the correct pair and career',async t=>{
+  const f=lounge(t),{a,b,c}=f
+  const {config}=await f.setup({allowed:f.pair,offline:true,betaAutomatic:true})
+  const save={action:'room-favorites',config,revision:null,values:{food:'pannkakor'}}
+  for(const values of [null,[],{food:'hemma hos mig'},{food:['pannkakor']},{hobby:'pannkakor'},{note:'hej'}])
+    await assert.rejects(f.play(a,{...save,values}),{status:400})
+  await assert.rejects(f.play(a,save,b.profile_id),{status:403})
+  await assert.rejects(f.play(a,{...save,gameId:b.gameId}),{status:403})
+  await assert.rejects(f.play(c,save),{status:403})
+  await assert.rejects(f.coach(save),{status:403})
+  await f.play(a,save)
+  await assert.rejects(f.play(a,save),{status:409})
+  await f.enter(b)
+  await f.enter(a)
+  const {scene}=await f.tick(b)
+  assert.equal(scene.lines.length,6)
+  assert.match(scene.lines[5],/pannkakor/)
+  assert.deepEqual((await f.tick(a)).scene.lines,scene.lines)
+  assert.equal((await f.recap(a)).friends[0].visits,1)
+  assert.equal(f.calls.length,1)
+  await f.grant(b,false)
+  assert.equal((await f.recap(a)).friends,undefined)
+  assert.equal((await f.tick(b)).scene.lines.length,4)
+  await f.setup({enabled:false})
+  assert.equal(f.roomAI.social,undefined)
+})
+
+test('A swimmer can still stop sharing favorites when the assistant is disabled',async t=>{
+  const f=lounge(t),{a}=f
+  await f.setup({allowed:f.pair,offline:false})
+  const saved=await roomChoices(f,a,{food:'pannkakor'})
+  a.profiles.assistant_enabled=false
+  const offer=(await f.play(a,{action:'club-open',offset:0})).roomAI
+  assert.equal(offer.pauseOnly,true)
+  assert.deepEqual(offer.favorites,saved)
+  await assert.rejects(roomChoices(f,a,{food:'pizza'},saved.revision),{status:403})
+  await roomChoices(f,a,{},saved.revision)
+  assert.equal((await f.play(a,{action:'club-open',offset:0})).roomAI,undefined)
+})
+
+test('Moderation failure and withdrawal while generating never teach a favorite',async t=>{
+  const f=lounge(t),{a,b}=f
+  await f.setup({allowed:f.pair,offline:true,betaAutomatic:true})
+  const saved=await roomChoices(f,a,{food:'pannkakor'})
+  f.blocked=true
+  assert.equal((await f.run()).ready,0)
+  assert.deepEqual(await f.recap(b),{})
+  f.roomAI.day='2000-01-01'
+  f.blocked=false
+  f.beforeReply=()=>roomChoices(f,a,{},saved.revision)
+  assert.equal((await f.run()).ready,1)
+  assert.equal((await f.recap(b)).conversation.lines.length,4)
+  assert.equal((await f.recap(b)).friends,undefined)
+})
+
 test('Room AI is a separate, closed, bounded pilot. Consent and visible membership are required',async t=>{
   const f=lounge(t),{a,b,c,d,e}=f
   const initial=await f.status()

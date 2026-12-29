@@ -1,4 +1,5 @@
 import { curious,describeFact,personalQuestion } from '../shared/legends-curiosity.js'
+import { likesText } from '../shared/legends-favorites.js'
 import { cue } from '../src/legends-cues.js'
 import { strokeName } from '../shared/legends-player.js'
 import { strokes,parts } from '../shared/legends-special.js'
@@ -28,6 +29,8 @@ function storyAbout(peer,lessons){
     story.push('Jag visade '+(story.length?'mitt knep för ':peer.name+' hur jag gör ')+peer.shared.toLowerCase()+'.')
   if(peer.meetings)story.push((story.length?'Vi':peer.name+' och jag')+' har räknat '+peer.meetings+' möte'+(peer.meetings===1?'':'n')+' i Simhäng.')
   if(Object.hasOwn(poses,peer.gesture))story.push('Nu kan jag också '+poses[peer.gesture]+'!')
+  if(peer.likes)story.push('I Klubbrummet fick jag veta att '+peer.name+' '+likesText(peer.likes)+'.')
+  if(peer.sharedLikes)story.push('Jag har berättat att jag '+likesText(peer.sharedLikes)+'.')
   return story.join(' ')||noStory
 }
 
@@ -45,7 +48,8 @@ export function socialQuestion(question,friends){
   const mentioned=mentionedFriends(question,friends)
   const topic=question.match(aboutSomeone)?.[1]
   const group=groupQuestion.test(question)
-  if(mentioned.length||group||otherPeople.test(question)||(topic&&!swimTopic.test(topic)))return {mentioned,group}
+  const peerFavorite=/vad (?:älskar|tycker) (?!du\b|jag\b)\p{L}+|vad har (?!du\b|jag\b).+ för (?:favoritmat|favoriträtt|hobby)|vad är (?!din\b|min\b).+s (?:favoritmat|favoriträtt|hobby)/iu.test(question)
+  if(mentioned.length||group||peerFavorite||otherPeople.test(question)||(topic&&!swimTopic.test(topic)))return {mentioned,group}
 }
 
 export function recall(question,speakers,facts,{friends,lessons}){
@@ -58,8 +62,18 @@ export function recall(question,speakers,facts,{friends,lessons}){
   const text=words(question)
   const label=labels.find(label=>text.includes(words(label).trimEnd()))
   const exact=eligible.find(l=>lessonLabel(l)===label)
-  if(social&&/favoritmat|favoriträtt|hobby|privat|bor |hejarop|telefon|ålder|gammal|chatt/iu.test(question))
+  if(social&&/privat|bor |hejarop|telefon|ålder|gammal|chatt/iu.test(question))
     return reply('Jag känner bara till det vi gjort tillsammans i spelet. Fråga mig gärna om våra möten och tekniktips!')
+  if(social&&/favoritmat|favoriträtt|hobby|fritid|gillar|älskar|äter|tycker om/iu.test(question)){
+    const peer=mentioned.length===1&&mentioned[0]
+    if(peer?.ambiguous)return reply(storyAbout(peer,[]))
+    const likes=peer?.likes
+    const food=/favoritmat|favoriträtt|äter|att äta/iu.test(question)
+    const hobby=/hobby|fritid|att göra/iu.test(question)
+    if(!likes||(food&&!likes.food)||(hobby&&!likes.hobby))
+      return reply('Det har jag inget delat minne om än. Jag minns bara favoriter som en kompis berättat om i spelet.')
+    return reply(peer.name+'s avatar '+likesText(food?{food:likes.food}:hobby?{hobby:likes.hobby}:likes)+'! Det fick jag veta i Klubbrummet.')
+  }
   if(label&&!exact&&/vem lärde|vem visade|lärt dig|vem gav/iu.test(question))
     return reply('Jag har inget sparat tips om '+label.toLowerCase()+' från det mötet.')
   if(mentioned.length===1)return reply(storyAbout(mentioned[0],exact?[exact]:eligible))

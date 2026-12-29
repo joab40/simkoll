@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import ChatReadDialog from './chat-read-dialog.jsx'
 import { dialoguePair } from '../shared/legends-dialogue.js'
 import { lessonLength,lessonPercent } from '../shared/legends-learning.js'
+import { likesText } from '../shared/legends-favorites.js'
 import { GameTalk } from './legends-dialogue.jsx'
 import { options,playerCategory,strokeName } from '../shared/legends-player.js'
 import { classLabel } from '../shared/legends-special.js'
@@ -93,6 +94,18 @@ function Swimmer({card,profileId,active,gesture,react,result}){
   </div>
 }
 
+function FriendLog({friends}){
+  if(!friends?.length)return null
+  return <details className="sl-day-item sl-day-friends">
+    <summary>Kompisminnen · {friends.length}</summary>
+    {friends.map(({peer,visits,likes,sharedLikes},index)=><div key={index}>
+      <strong>{peer} · {visits} samtal om favoriter</strong>
+      {likes&&<span>Jag minns att {peer} {likesText(likes)}.</span>}
+      {sharedLikes&&<span>Jag berättade att jag {likesText(sharedLikes)}.</span>}
+    </div>)}
+  </details>
+}
+
 function DayStory({story,lessons,nickname,visit,disabled,showPose}){
   const {text,detail,pose,drill,label,conversation}=story
   const memory=drill&&lessons?.find(l=>l.stroke===drill.options.stroke&&l.part===drill.options.part)
@@ -103,7 +116,7 @@ function DayStory({story,lessons,nickname,visit,disabled,showPose}){
       'Tekniken finns kvar i mitt minne. Alla tre bonuspass är klara.'}</span>}
     {conversation&&<details className="sl-day-chat">
       <summary>Läs vårt AI-samtal</summary>
-      <small>Automatiskt samtal mellan avatarerna</small>
+      <small>Automatiskt samtal mellan avatarerna{conversation.lines.length>4&&' · De två sista replikerna bygger på delade favoriter.'}</small>
       {conversation.lines.map((line,index)=>{
         const mine=conversation.first===(index%2===0)
         return <div key={index} data-mine={mine}><b>{mine?nickname+' · Min avatar':conversation.peer}</b>{line}</div>
@@ -200,7 +213,7 @@ export default function AvatarCard({card,profileId,ask,active,children,choose,di
           {!!day.talks&&<div className="sl-day-count">{day.talks===1?'Ett samtal':day.talks+' samtal'} i Klubbrummet idag</div>}
           {stories.map((story,i)=><React.Fragment key={i}>
             <DayStory {...{story,nickname,disabled,visit,showPose}} lessons={day.lessons}/>
-            {i===0&&<TechniqueLog lessons={day.lessons} visit={visit} disabled={disabled}/>}
+            {i===0&&<><FriendLog friends={day.friends}/><TechniqueLog lessons={day.lessons} visit={visit} disabled={disabled}/></>}
           </React.Fragment>)}
           {stories.some(s=>s.drill)&&<small>Du får Gainz när du väljer ett pass med energi. Gratisövningar sparar dina bonuspass.</small>}
         </div>

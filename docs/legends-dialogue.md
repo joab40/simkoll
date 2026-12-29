@@ -26,7 +26,7 @@ Varje fråga ger högst ett AI-anrop även när båda svarar. Gränsen är 400 t
 
 **Avataren** kan ställa en frivillig fråga när du öppnar chatten, högst en gång om dagen per webbläsare och spelkarriär. Välj **Fråga mig något** för en ny fråga när det finns fler saker att lära ut. Prova att skriva ”Din favoritmat är tacos”. Du får granska och ändra förslaget innan du väljer **Kom ihåg** eller **Bara nu**.
 
-Under **Mitt minne → Om mig** kan du ändra eller ta bort favoritmat, hobby, trick och hejarop. **Glöm allt om mig** tömmer dessa fyra fält. När du stänger av testet finns minnena kvar. När kopplingen till tränarkontot tas bort eller spelaren raderas försvinner minnena.
+Under **Mitt minne → Om mig** kan du ändra eller ta bort favoritmat, hobby, trick och hejarop. **Glöm privata minnen** tömmer dessa fyra fält. Delade favoriter styrs separat. När du stänger av testet finns minnena kvar. När kopplingen till tränarkontot tas bort eller spelaren raderas försvinner minnena.
 
 Fråga ”Vem lärde dig bröstbenspark?” eller öppna **Mitt minne → Kompisar**. Här syns gemensamma tekniktips, aktuella möten i Klubbrummet och räknade möten i Simhäng så länge ni får se varandra i testet. **Teknik** visar även inlärda moment när kompisens namn har dolts eller bonuspassen är slut. Avatarens egna frågor, sparandet och svar märkta **Spelsvar** kostar inga AI-tokens.
 
@@ -51,6 +51,14 @@ Fråga ”Vem lärde dig bröstbenspark?” eller öppna **Mitt minne → Kompis
 - **Automatiska avatarsamtal utan godkännande i spelet** låter deltagarnas avatarer prata utan att någon behöver logga in eller godkänna ett sjudagarsbesök. De måste kunna se varandra. Välj båda reglagen för ett avgränsat test över gruppgränserna. Spelaren kan pausa och återuppta samtalen under **Klubbrummet → Alla simmare → Häng när jag är borta**. En paus gäller även om tränaren ändrar budgeten.
 
 Spara med **Aktivera för valda avatarer** eller **Spara ändringar**. Välj **Starta ett samtal nu** för att prova direkt. Att bara spara inställningarna kostar inga tokens. Konton som stängt av AI, eller som saknar tillgång till spelet, kan inte matchas för samtal. Inställningarna sparas i den privata tabellen från SQL 215. SQL 216 utökar bara spelreglerna för valda betaspelare.
+
+### Favoriter och kompisminnen
+
+1. Deltagarna i avatarsamtalen väljer själva **Klubbrummet → Alla simmare → Favoriter i Klubbrummet**. Välj favoritmat eller en hobby från listan och tryck **Spara delning**. Delningen är av från början och kräver ingen fri chatt.
+2. I det privata chattestet kan du även skriva ”Du älskar pannkakor”, trycka **Kom ihåg** och sedan **Dela i Klubbrummet**. Bara favoriter som finns i spelets lista kan delas. Övrig fritext stannar i den privata chatten. Delade val kan också hanteras under **Mitt minne → Om mig**.
+3. Nästa gång två avatarer har ett lyckat samtal, live eller automatiskt, kan varje avatar berätta om en favorit. Spelet lägger till två repliker lokalt. Inga favoriter skickas till språkmodellen för Klubbrummet. Vid nästa möte kan de lära sig något nytt eller ta upp något de redan minns.
+4. **Min dag → Kompisminnen** visar vad respektive avatar har berättat och antal samtal om favoriter. Fråga ”Vad gillar Ebba?” i den privata chatten för att få ett spelsvar. Bara spelare som kan se varandra kan återkalla sådana minnen.
+5. Ändra ett val eller välj **Dela inte** och spara för att ta bort den gamla favoriten även ur kompisarnas minnen och repriser. Den nya favoriten visas först efter ett nytt samtal. Att pausa automatiska samtal tar bort spelarens delning och favoritminnen med andra. Avstängt rum rensar alla delade favoriter.
 
 ### Automatiska samtal med personligt godkännande
 

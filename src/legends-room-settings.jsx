@@ -87,7 +87,7 @@ export default function RoomSettings({code,send,onSaved}){
       {data&&<b data-on={data.enabled}>{data.enabled?'På · '+data.allowed.length+' valda':'Avstängt'}</b>}
     </div>
     <div><p>Välj vilka avatarer som får prata med varandra. För livesamtal tackar båda ja under Alla simmare samtidigt. Varje par får högst ett samtal per dag, även om automatiska samtal är på.</p>
-      <p>AI skriver fyra repliker i ett anrop. Bara färdiga speltexter om teknik och gester skickas. Fri chatt styr du separat under Moduler → Swim Legends.</p>
+      <p>AI skriver fyra repliker i ett anrop. Bara färdiga speltexter om teknik och gester skickas. Om spelarna delar favoriter kan spelet lägga till två repliker utan extra AI-anrop. Fri chatt styr du separat under Moduler → Swim Legends.</p>
     </div>
     {today&&<>
       <div className="sl-room-usage">

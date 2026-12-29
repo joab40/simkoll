@@ -1,5 +1,6 @@
 import { snacks } from '../shared/legends-snacks.js'
 import { roomTopics } from '../shared/legends-room.js'
+import { likesText } from '../shared/legends-favorites.js'
 import { strokeName } from '../shared/legends-player.js'
 import { cue } from './legends-cues.js'
 
@@ -14,6 +15,16 @@ export function dayStories(day){
     const name=cue(stroke,part)[0].toLowerCase()
     stories.push({text:'Tipset om '+name+(peer?' från '+peer:'')+' gav mig +'+earnedToday.toLocaleString('sv-SE')+' Gainz idag!',
       detail:strokeName(stroke)+' · '+(remaining?remaining+' bonuspass kvar':'Alla tre bonuspass är klara. Jag minns fortfarande knepet!')})
+  }
+  for(const {peer,heard,said,yesterday} of day.friends||[]){
+    if(!heard&&!said)continue
+    const when=yesterday?'Igår':'Idag'
+    const favorite=heard&&likesText({[heard.key]:heard.value})
+    stories.push({
+      text:heard?heard.again?'Jag kom ihåg att '+peer+' '+favorite+'!':when+' fick jag veta att '+peer+' '+favorite+'!':
+        said.again?peer+' kom ihåg vad jag gillar!':when+' berättade jag för '+peer+' att jag '+likesText({[said.key]:said.value})+'!',
+      detail:heard&&said?(said.again?peer+' kom också ihåg att jag ':'Jag berättade också att jag ')+likesText({[said.key]:said.value})+'.':undefined,
+    })
   }
   const {conversation}=day
   if(conversation){
@@ -62,5 +73,6 @@ export function dayStories(day){
     stories.push({text:'Jag minns tipset om '+cue(stroke,part)[0].toLowerCase()+(peer?' från '+peer:'')+'!',
       detail:remaining?'Vi har '+remaining+' bonuspass kvar i det momentet.':'Jag kan fortfarande knepet. Vill du öva igen?'})
   }
+  if(!stories.length&&day.friends?.length)stories.push({text:'Jag minns våra favoriter från Klubbrummet!'})
   return stories
 }

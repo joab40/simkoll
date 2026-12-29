@@ -2,8 +2,10 @@ import React,{useState} from 'react'
 import { memoryFields,memoryLimit,memoryError,memoryFacts } from '../shared/legends-chat.js'
 import { strokeName } from '../shared/legends-player.js'
 import { cue } from './legends-cues.js'
+import { likesText } from '../shared/legends-favorites.js'
+import RoomFavorites from './legends-favorites.jsx'
 
-export function Memory({book,close,save,busy,error}){
+export function Memory({book,close,save,busy,error,saveFavorites,updated}){
   const [values,edit]=useState(book.facts)
   const [forget,confirm]=useState(false)
   const [tab,select]=useState('Om mig')
@@ -21,12 +23,14 @@ export function Memory({book,close,save,busy,error}){
         <input value={values[key]||''} maxLength={memoryLimit} disabled={busy} placeholder={example} autoComplete="off"
           onChange={e=>{edit({...values,[key]:e.target.value});confirm(false)}}/>
       </label>)}
-      <p>OpenAI får de här minnena när avataren svarar med AI. Töm ett fält för att glömma det. När du sparar börjar ett nytt samtal.</p>
+      <p>OpenAI får de här minnena när avataren svarar med AI. Töm ett fält för att glömma det. När du sparar börjar ett nytt samtal.
+        {book.favorites&&' Delade favoriter ändrar och tar du bort separat under Favoriter i Klubbrummet.'}</p>
       {warning&&<p role="alert">{warning}</p>}
       {forget?<div><button type="button" onClick={()=>confirm(false)} disabled={busy}>Avbryt</button>
-        <button type="button" className="sl-memory-save" onClick={()=>save({})} disabled={busy}>Ja, glöm allt om mig</button></div>:
-        <div><button type="button" disabled={busy||!Object.keys(book.facts).length} onClick={()=>confirm(true)}>Glöm allt om mig</button>
+        <button type="button" className="sl-memory-save" onClick={()=>save({})} disabled={busy}>Ja, glöm privata minnen</button></div>:
+        <div><button type="button" disabled={busy||!Object.keys(book.facts).length} onClick={()=>confirm(true)}>Glöm privata minnen</button>
           <button type="button" className="sl-memory-save" onClick={()=>save(memoryFacts(values))} disabled={busy||!changed||!!warning}>{busy?'Sparar…':'Spara minnen'}</button></div>}
+      {book.favorites&&<RoomFavorites settings={book.favorites} facts={book.facts} save={saveFavorites} updated={updated} disabled={busy||changed}/>}
     </>}
     {tab==='Kompisar'&&<>
       <p>Här ser du möten och tips så länge vi kan se varandra i spelet. Kompisarnas privata chattar och egna minnen visas aldrig.</p>
@@ -36,6 +40,9 @@ export function Memory({book,close,save,busy,error}){
         if(friend.tip&&!tips.includes(friend.tip))tips.push(friend.tip)
         return <article className="sl-memory-entry" key={index}>
           <b>{friend.name}</b>
+          {friend.likes&&<p>Jag minns att {friend.name} {likesText(friend.likes)}.</p>}
+          {friend.sharedLikes&&<p>Jag berättade att jag {likesText(friend.sharedLikes)}.</p>}
+          {friend.visits>0&&<p>{friend.visits} samtal om favoriter</p>}
           {tips.length>0&&<p>Jag fick tips om {tips.join(', ').toLowerCase()}.</p>}
           {friend.shared&&<p>Jag visade {friend.shared.toLowerCase()}.</p>}
           {friend.topic&&<p>Vi övade på {friend.topic} tillsammans.</p>}

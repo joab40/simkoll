@@ -447,7 +447,7 @@ test('Personal answers use the saved facts, cost no tokens and disappear on forg
 
 function withPeers(mock){
   const me='40000000-0000-4000-8000-000000000001',peer='40000000-0000-4000-8000-000000000002'
-  const extra='40000000-0000-4000-8000-000000000003',config='40000000-0000-4000-8000-000000000004'
+  const extra='40000000-0000-4000-8000-000000000003',config='50000000-0000-4000-8000-000000000004'
   mock.club=me
   mock.beta={groupId:null,profileIds:[mine,other,extra]}
   mock.modules.groupIds.push('ungdom')
@@ -468,6 +468,7 @@ test('Shared play is scoped to actual memories, private answers stay out of subs
     {pair:[peer,extra],status:'ready',at:9,skills:[null,null],topic:2,lines:Array(4).fill('Others only')}]
   mock.room.games.test={pair,groups:['junior','ungdom'],enabled:true,meetings:3,gestures:['flex','wave'],config,session:{picks:[[1],[2]]}}
   const book=await play(notebook)
+  assert.deepEqual(book.favorites,{config,revision:null,values:{}})
   assert.deepEqual(book.friends,[{name:'Ebba',shared:'Ryggstart',meetings:3,gesture:'flex'}])
   assert.deepEqual(book.lessons,[{peer:'Ebba',stroke:'breaststroke',part:'kick',remaining:3}])
   assert.doesNotMatch(JSON.stringify(book),/40000000-|Private|Secret|Others|Nobody|picks/)
@@ -489,6 +490,38 @@ test('Shared play is scoped to actual memories, private answers stay out of subs
   assert.equal(mock.requests.length,1)
   assert.deepEqual(JSON.parse(mock.requests[0].input).historik,[])
   assert.doesNotMatch(JSON.stringify([mock.requests,mock.usage,mock.audit]),/Ebba|40000000-|Private transcript|Nobody|Secret exchange|picks/)
+})
+
+test('Avatar answers only with actually shared favorites and excludes peer preferences from AI requests',async t=>{
+  const mock=fixture(t)
+  await toggle()
+  const {me,peer,config,pair}=withPeers(mock)
+  const {changeFavorites,shareFavorites}=await import('../server/legends-favorites.js')
+  mock.room=changeFavorites(mock.room,peer,{food:'pannkakor',hobby:'spela gitarr'})
+  assert.doesNotMatch(JSON.stringify(await play(notebook)),/pannkakor|gitarr/)
+  const event={id:'scene',pair:[peer,me],status:'ready',skills:[null,null],lines:Array(4).fill('Secret exchange'),topic:1}
+  mock.room.events=[event]
+  mock.room=shareFavorites(mock.room,event)
+  const result=await askAvatar('Vad är Ebbas favoritmat?')
+  assert.equal(result.local,true)
+  assert.match(result.reply.avatar,/Ebbas avatar älskar pannkakor/)
+  assert.match((await askAvatar('Vad gillar Ebba?')).reply.avatar,/pannkakor/)
+  assert.match((await askAvatar('Vad vet du om Ebba?')).reply.avatar,/pannkakor/)
+  assert.doesNotMatch((await askAvatar('Vad har Ebba för hobby?')).reply.avatar,/gitarr|pannkakor/)
+  assert.doesNotMatch(JSON.stringify(await play(notebook)),/gitarr|Secret exchange|40000000-/)
+  assert.equal(mock.requests.length,0)
+  await play(message)
+  assert.doesNotMatch(JSON.stringify(mock.requests),/pannkakor|gitarr|Ebba|Secret exchange/)
+  mock.room.config=gameId
+  assert.doesNotMatch(JSON.stringify(await play(notebook)),/pannkakor|gitarr/)
+  mock.room.config=config
+  mock.roomPlayers[1].profiles.assistant_enabled=false
+  assert.doesNotMatch(JSON.stringify(await play(notebook)),/pannkakor|gitarr|Ebba/)
+  for(const question of ['Vad älskar Ebba?','Vad har Ebba för favoritmat?','Vad är Ebbas favoritmat?']){
+    const answer=await askAvatar(question)
+    assert.equal(answer.local,true)
+    assert.doesNotMatch(answer.reply.avatar,/pannkakor|gitarr|Ebba/)
+  }
 })
 
 test('A removed, hidden or disabled peer is anonymised on the next question without losing the technique',async t=>{

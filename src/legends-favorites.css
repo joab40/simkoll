@@ -1,0 +1,15 @@
+.sl-room-favorites {background:#0b2b48;border:1px solid #396786;border-radius:15px;padding:0 12px;color:#d9effc;text-align:left;min-width:0}
+.sl-room-favorites summary {color:#91f5e6;cursor:pointer;font-size:15px;font-weight:800;padding:12px 0}
+.sl-room-favorites[open] {padding-bottom:12px}
+.sl-room-favorites[open] > *+* {margin-top:10px}
+.sl-room-favorites label {display:grid;gap:4px;font-size:14px;font-weight:700}
+.sl-room-favorites small,.sl-room-favorites p {display:block;line-height:1.45;font-size:13px}
+.sl-room-favorites select,.sl-talk .sl-room-favorites select {background:#051c31;color:white;font:inherit;width:100%;min-width:0;padding:10px;border:1px solid #5486a5;border-radius:10px}
+.sl-room-favorites button {width:100%}
+.sl-room-favorites [role=status] {color:#92ffe0}
+.sl-room-favorites [role=alert] {color:#ffe49e}
+.sl-quick-share {padding-block:12px;margin:10px 0;line-height:1.35}
+.sl-quick-share p {margin:6px 0;color:#d9effc}
+.sl-quick-share div {display:flex;align-items:center;gap:4px}
+.sl-quick-share strong {color:#91f5e6;font-size:15px}
+.sl-quick-share div button:first-child {width:auto;flex:none}

@@ -2,6 +2,8 @@ import React,{useEffect,useId,useRef,useState} from 'react'
 import { chatLimit,chatTargets,chatTextError,contextTurns,memoryFields } from '../shared/legends-chat.js'
 import { curious,describeFact,memoryProposal,nextCuriosity } from '../shared/legends-curiosity.js'
 import { Memory,MemoryOffer } from './legends-memory.jsx'
+import { favoriteFields,suggestedFavorite } from '../shared/legends-favorites.js'
+import RoomFavorites from './legends-favorites.jsx'
 import './legends-live-chat.css'
 
 const welcome={
@@ -29,6 +31,7 @@ export default function LiveChat({ask,model,nickname,gameId,Lines}){
   const [book,setBook]=useState(null)
   const [answering,questionFor]=useState(null)
   const [proposal,offer]=useState(null)
+  const [newFavorite,suggest]=useState(null)
   const [busy,wait]=useState(true)
   const [draft,setDraft]=useState('')
   const [turns,setTurns]=useState([])
@@ -52,7 +55,7 @@ export default function LiveChat({ask,model,nickname,gameId,Lines}){
       if(!data?.revision||!data.facts||!data.friends||!data.lessons)throw new Error()
       setBook(data)
       if(initial)questionFor(dailyQuestion(data,gameId))
-      if(open)edit(true)
+      if(open){suggest(null);edit(true)}
     }catch(e){
       if(!controller.signal.aborted)setError(e.message||'Kunde inte läsa minnet.')
     }finally{
@@ -70,7 +73,7 @@ export default function LiveChat({ask,model,nickname,gameId,Lines}){
   function stop(clear){
     active.current?.abort()
     active.current=null
-    if(clear){setTurns([]);questionFor(null);offer(null)}
+    if(clear){setTurns([]);questionFor(null);offer(null);suggest(null)}
     setError('')
     setDraft(clear?'':pending)
     setPending('')
@@ -93,6 +96,8 @@ export default function LiveChat({ask,model,nickname,gameId,Lines}){
       if(controller.signal.aborted)return
       if(!data?.facts||!data.revision)throw new Error()
       const key=proposal?.key||Object.keys(data.facts).find(k=>book.facts[k]!==data.facts[k])
+      const value=favoriteFields.includes(key)&&suggestedFavorite(key,data.facts[key])
+      suggest(value&&value!==book.favorites?.values[key]?{key,value}:null)
       setBook({...book,...data})
       setTurns([])
       setDraft('')
@@ -116,11 +121,16 @@ export default function LiveChat({ask,model,nickname,gameId,Lines}){
     const warning=chatTextError(question)
     if(warning){setError(warning);return}
     const suggestion=target!=='coach'&&memoryProposal(question,answering,book.friends)
+    suggest(null)
     setError('')
     setDraft('')
     questionFor(null)
     if(suggestion){
-      if(book.facts[suggestion.key]===suggestion.value)say('Det minns jag! '+describeFact(suggestion.key,suggestion.value),question)
+      if(book.facts[suggestion.key]===suggestion.value){
+        const value=suggestedFavorite(suggestion.key,suggestion.value)
+        if(value&&value!==book.favorites?.values[suggestion.key])suggest({key:suggestion.key,value})
+        say('Det minns jag! '+describeFact(suggestion.key,suggestion.value),question)
+      }
       else offer({...suggestion,text:question})
       return
     }
@@ -143,7 +153,10 @@ export default function LiveChat({ask,model,nickname,gameId,Lines}){
       if(active.current===controller){active.current=null;setPending('')}
     }
   }
-  if(editing)return <div className="sl-live"><Memory book={book} busy={busy} error={error} save={save}
+  function updated(favorites){
+    setBook(prev=>({...prev,favorites}))
+  }
+  if(editing)return <div className="sl-live"><Memory book={book} busy={busy} error={error} save={save} saveFavorites={ask} updated={updated}
     close={()=>{edit(false);setError('')}}/></div>
   const greeting=target==='both'?welcome:{[target]:welcome[target]}
   const next=book&&nextCuriosity(book.facts)
@@ -184,6 +197,8 @@ export default function LiveChat({ask,model,nickname,gameId,Lines}){
         <div className="sl-live-wait">{chatTargets[target]} skriver<span aria-hidden="true"><i/><i/><i/></span></div>
       </>}
     </div>
+    {newFavorite&&book?.favorites&&target==='avatar'&&<RoomFavorites settings={book.favorites}
+      suggestion={newFavorite} dismiss={()=>suggest(null)} save={ask} updated={updated} disabled={locked}/>}
     {proposal?<MemoryOffer proposal={proposal} previous={book.facts[proposal.key]} busy={busy}
       onCancel={()=>{offer(null);setError('');say('Okej, jag sparar det inte.',proposal.text)}}
       onSave={value=>save({...book.facts,[proposal.key]:value})}/>:<>

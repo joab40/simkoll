@@ -1,7 +1,7 @@
 import { editStudio, replaySettings } from './legends-studio.js'
 import { suggestDialogue } from './legends-dialogue.js'
 import { avatarMemory,hasChatPilot,manageChatPilot,savedFacts } from './legends-chat-pilot.js'
-import { roomAdmin,roomInvitation,roomDay,roomNotebook,runOfflineRoom,setRoomPermission,visitRoom } from './legends-room.js'
+import { roomAdmin,roomInvitation,roomDay,roomNotebook,runOfflineRoom,setRoomFavorites,setRoomPermission,visitRoom } from './legends-room.js'
 import { chatKey,hangoutKey,roomKey,readPilot } from './legends-pilots.js'
 import { canHangout,hangoutAdmin } from './legends-hangout.js'
 import { liveChat } from './legends-live-chat.js'
@@ -215,12 +215,14 @@ async function swimmer(request, setting, betaGroupId, betaProfileIds, studio, ch
   const beta = (!voting || playerRequest) && !imageRevision && invited && (!profile.training_group || Boolean(group && await activeGroup(group)))
   if (playerRequest) {
     check(beta, 'Betatestet är inte öppet för dig.', 403)
-    if(voting&&['room-visit','room-permission'].includes(request.body?.action)){
+    if(voting&&['room-visit','room-permission','room-favorites'].includes(request.body?.action)){
       const permission=request.body.action==='room-permission'
-      const revoking=permission&&request.body.enabled===false
+      const favorites=request.body.action==='room-favorites'
+      const revoking=permission&&request.body.enabled===false||favorites&&!Object.keys(request.body.values||{}).length
       check(social&&group&&request.query.player===profile.id&&(revoking||profile.assistant_enabled!==false&&studio?.dialogue?.value?.enabled!==false),
         'Avatarsamtal är avstängda.',403)
       if(permission)return setRoomPermission(request,profile,group,careerFilter(request.body.gameId))
+      if(favorites)return setRoomFavorites(request,profile,group,careerFilter(request.body.gameId))
       return visitRoom(request,profile,group,careerFilter(request.body.gameId),setting,betaGroupId,betaProfileIds)
     }
     if (voting && request.body?.action === 'beta-feedback') {
@@ -246,7 +248,8 @@ async function swimmer(request, setting, betaGroupId, betaProfileIds, studio, ch
         }
         const offer=roomInvitation(room,club.me)
         if(offer&&profile.assistant_enabled!==false&&studio?.dialogue?.value?.enabled!==false)club.roomAI=offer
-        else if(offer?.offline?.until>Date.now()||offer?.offline?.managed&&!offer.offline.paused)club.roomAI={...offer,pauseOnly:true}
+        else if(offer?.offline?.until>Date.now()||offer?.offline?.managed&&!offer.offline.paused||
+          Object.keys(offer?.favorites?.values||{}).length)club.roomAI={...offer,pauseOnly:true}
       }
       if(club.betaTogether||canHangout(hangout,group,club.me,club.people))club.canHangout=true
       return replaySettings(club,studio)
@@ -354,7 +357,7 @@ export async function swimLegends(request, role) {
   if(manageRoom)check(role==='coach'&&request.method==='POST','Endast för tränare.',403)
   const manageHangout=['hangout-options','hangout-set'].includes(action)
   if(manageHangout)check(role==='coach'&&request.method==='POST','Endast för tränare.',403)
-  if(['live-chat','avatar-memory','world-hangout','room-visit','room-permission'].includes(action))check(role==='swimmer'&&request.method==='POST'&&request.query.player!==undefined,'Öppna din simmarprofil.',403)
+  if(['live-chat','avatar-memory','world-hangout','room-visit','room-permission','room-favorites'].includes(action))check(role==='swimmer'&&request.method==='POST'&&request.query.player!==undefined,'Öppna din simmarprofil.',403)
   if (['feedback-list','feedback-status'].includes(action)||action?.startsWith?.('studio-')) check(role === 'coach', 'Endast för tränare.', 403)
   if (request.body?.action === 'beta-feedback') check(role === 'swimmer' && request.query.player !== undefined, 'Öppna spelet med din simmarprofil.', 403)
   if (request.query.club !== undefined) check(role==='coach' && request.query.tester===undefined,'Endast tränare kan bygga lag.',403)
@@ -367,7 +370,7 @@ export async function swimLegends(request, role) {
   const hangoutCheck=manageHangout||role==='swimmer'&&['world-open','world-hangout','club-open','club-join','club-visibility','club-finish'].includes(action)
   const settings=loadClubSettings({
     includeLegendsBeta:true,
-    includeLegendsDialogue:chatCheck||['club-open','club-join','club-visibility','club-finish','room-visit','room-permission'].includes(action)||role==='coach'&&(request.method==='GET'||['publish','hide'].includes(action)),
+    includeLegendsDialogue:chatCheck||['club-open','club-join','club-visibility','club-finish','room-visit','room-permission','room-favorites'].includes(action)||role==='coach'&&(request.method==='GET'||['publish','hide'].includes(action)),
     // Club News and race entry both use the published lines, never draft edits.
     includeLegendsRecords:request.body?.action==='club-news'||(role==='coach'
       ? request.query.club===undefined&&request.query.tester===undefined&&(request.method==='GET'||['publish','hide'].includes(request.body?.action))
