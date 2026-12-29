@@ -1,5 +1,7 @@
 import React,{useEffect,useId,useRef,useState} from 'react'
-import { chatLimit,chatTargets,chatTextError,contextTurns,memoryFields,memoryLimit,memoryError,memoryFacts } from '../shared/legends-chat.js'
+import { chatLimit,chatTargets,chatTextError,contextTurns,memoryFields } from '../shared/legends-chat.js'
+import { curious,describeFact,memoryProposal,nextCuriosity } from '../shared/legends-curiosity.js'
+import { Memory,MemoryOffer } from './legends-memory.jsx'
 import './legends-live-chat.css'
 
 const welcome={
@@ -8,165 +10,205 @@ const welcome={
 }
 const starters={both:'Hur skulle ni lägga upp mitt nästa lopp?',coach:'Vad ska jag öva på i spelet och varför?',avatar:'Dra ditt bästa simskämt!'}
 
-function Memory({ask,close,saved}){
-  const [values,edit]=useState(null)
-  const [revision,setRevision]=useState(null)
-  const [busy,wait]=useState(false)
-  const [error,fail]=useState('')
-  const [forget,confirm]=useState(false)
-  const active=useRef(null)
-  const send=useRef(ask)
-  useEffect(()=>{
-    const request=new AbortController()
-    active.current=request
-    send.current({action:'avatar-memory',mode:'load'},request.signal).then(result=>{
-      if(request.signal.aborted)return
-      if(!result?.revision||!result.facts)throw new Error()
-      setRevision(result.revision)
-      edit(result.facts)
-    }).catch(e=>{if(!request.signal.aborted)fail(e.message||'Kunde inte läsa minnet.')})
-    return ()=>active.current?.abort()
-  },[])
-  async function save(){
-    const next=forget?{}:values
-    const warning=memoryError(next)
-    if(warning){fail(warning);return}
-    const request=new AbortController()
-    active.current=request
-    wait(true)
-    fail('')
-    try{
-      const data=await send.current({action:'avatar-memory',mode:'save',revision,facts:memoryFacts(next)},request.signal)
-      if(!data?.facts)throw new Error()
-      if(!request.signal.aborted)saved(data.facts)
-    }catch(e){if(!request.signal.aborted){wait(false);fail(e.message||'Kunde inte spara minnet.')}}
-  }
-  return <section className="sl-memory" aria-label="Avatarens minne">
-    <div><h3>Avatarens minne</h3><button type="button" disabled={busy} onClick={close}>Till chatten</button></div>
-    {!values?!error&&<p role="status">Hämtar minnen…</p>:<>
-      <p>Hitta på saker om din avatar. Undvik namn och privata uppgifter. När avataren svarar i chatten får OpenAI även de här minnena.</p>
-      {Object.entries(memoryFields).map(([key,{label,example}])=><label key={key}>{label}
-        <input value={values[key]||''} maxLength={memoryLimit} disabled={busy} placeholder={example} autoComplete="off"
-          onChange={e=>{edit({...values,[key]:e.target.value});confirm(false);fail('')}}/>
-      </label>)}
-      <p>Töm ett fält för att glömma det. När du sparar börjar ett nytt samtal.</p>
-      {forget?<div><button type="button" onClick={()=>confirm(false)} disabled={busy}>Avbryt</button>
-        <button type="button" className="sl-memory-save" onClick={save} disabled={busy}>Ja, glöm allt</button></div>:
-        <div><button type="button" disabled={busy} onClick={()=>confirm(true)}>Glöm allt</button>
-          <button type="button" className="sl-memory-save" onClick={save} disabled={busy}>{busy?'Sparar…':'Spara minnen'}</button></div>}
-    </>}
-    {error&&<p role="alert" className="sl-live-error">{error}</p>}
-  </section>
+// Store only the day of the last greeting. Memory and social data never
+// live in browser storage, even when two swimmers share the same device.
+function dailyQuestion(book,gameId){
+  const key='swim-legends-curious-'+gameId
+  const field=nextCuriosity(book.facts)
+  if(!field)return
+  try{
+    if(localStorage.getItem(key)===book.today)return
+    localStorage.setItem(key,book.today)
+  }catch{return}
+  return field
 }
 
-export default function LiveChat({ask,model,nickname,Lines}){
-  const [target,setTarget]=useState('both')
+export default function LiveChat({ask,model,nickname,gameId,Lines}){
+  const [target,setTarget]=useState('avatar')
   const [editing,edit]=useState(false)
-  const [learned,remember]=useState(null)
+  const [book,setBook]=useState(null)
+  const [answering,questionFor]=useState(null)
+  const [proposal,offer]=useState(null)
+  const [busy,wait]=useState(true)
   const [draft,setDraft]=useState('')
   const [turns,setTurns]=useState([])
   const [pending,setPending]=useState('')
   const [error,setError]=useState('')
   const active=useRef(null)
+  const request=useRef(ask)
   const input=useRef(null)
   const log=useRef(null)
   const note=useId()
   const seq=useRef(0)
-  useEffect(()=>()=>active.current?.abort(),[])
+  async function load(open=false,initial=false){
+    if(active.current)return
+    const controller=new AbortController()
+    active.current=controller
+    wait(true)
+    setError('')
+    try{
+      const data=await request.current({action:'avatar-memory',mode:'book'},controller.signal)
+      if(controller.signal.aborted)return
+      if(!data?.revision||!data.facts||!data.friends||!data.lessons)throw new Error()
+      setBook(data)
+      if(initial)questionFor(dailyQuestion(data,gameId))
+      if(open)edit(true)
+    }catch(e){
+      if(!controller.signal.aborted)setError(e.message||'Kunde inte läsa minnet.')
+    }finally{
+      if(active.current===controller){active.current=null;wait(false)}
+    }
+  }
+  useEffect(()=>{
+    load(false,true)
+    return ()=>{active.current?.abort();active.current=null}
+  },[])
   useEffect(()=>{
     const box=log.current
     if(box)box.scrollTop=box.scrollHeight
-  },[turns,pending])
+  },[turns,pending,answering,editing])
   function stop(clear){
     active.current?.abort()
     active.current=null
-    if(clear){setTurns([]);remember(null)}
+    if(clear){setTurns([]);questionFor(null);offer(null)}
     setError('')
     setDraft(clear?'':pending)
     setPending('')
   }
+  function append(turn){
+    const id=++seq.current
+    setTurns(prev=>[...prev.slice(1-contextTurns),{id,...turn}])
+  }
+  function say(avatar,question){
+    append({target:'avatar',question,reply:{avatar},local:true})
+  }
+  async function save(facts){
+    if(active.current)return
+    const controller=new AbortController()
+    active.current=controller
+    wait(true)
+    setError('')
+    try{
+      const data=await ask({action:'avatar-memory',mode:'save',revision:book.revision,facts},controller.signal)
+      if(controller.signal.aborted)return
+      if(!data?.facts||!data.revision)throw new Error()
+      const key=proposal?.key||Object.keys(data.facts).find(k=>book.facts[k]!==data.facts[k])
+      setBook({...book,...data})
+      setTurns([])
+      setDraft('')
+      questionFor(null)
+      setTarget('avatar')
+      say(key?'Det kommer jag ihåg! '+describeFact(key,data.facts[key]):'Klart! Jag har glömt det du tog bort.',proposal?.text)
+      offer(null)
+      edit(false)
+    }catch(e){
+      if(controller.signal.aborted)return
+      if(e.status===409||e.status===403){setBook(null);edit(false);offer(null);questionFor(null);setTurns([])}
+      setError(e.message||'Kunde inte spara minnet.')
+    }finally{
+      if(active.current===controller){active.current=null;wait(false)}
+    }
+  }
   async function send(event){
     event.preventDefault()
-    if(active.current)return
+    if(active.current||proposal||!book)return
     const question=draft.trim()
     const warning=chatTextError(question)
     if(warning){setError(warning);return}
-    const request=new AbortController()
-    active.current=request
+    const suggestion=target!=='coach'&&memoryProposal(question,answering,book.friends)
     setError('')
-    setPending(question)
     setDraft('')
-    const history=turns.slice(-contextTurns).map(({target,question,reply})=>({target,question,reply}))
+    questionFor(null)
+    if(suggestion){
+      if(book.facts[suggestion.key]===suggestion.value)say('Det minns jag! '+describeFact(suggestion.key,suggestion.value),question)
+      else offer({...suggestion,text:question})
+      return
+    }
+    const controller=new AbortController()
+    active.current=controller
+    setPending(question)
+    // Keep local replies, nicknames and unconfirmed edits out of AI history.
+    const history=turns.filter(turn=>!turn.local).map(({target,question,reply})=>({target,question,reply}))
     try{
-      const data=await ask({target,question,history},request.signal)
-      if(request.signal.aborted)return
+      const data=await ask({target,question,history},controller.signal)
+      if(controller.signal.aborted)return
       if(!data?.reply)throw new Error()
-      const turn={id:++seq.current,target,question,reply:data.reply}
-      setTurns(prev=>[...prev.slice(1-contextTurns),turn])
+      append({target,question,reply:data.reply,local:data.local})
+      if(data.curious&&Object.hasOwn(curious,data.curious))questionFor(data.curious)
     }catch(e){
-      if(request.signal.aborted)return
+      if(controller.signal.aborted)return
       setError(e.status?e.message:'Kunde inte hämta svaret. Prova igen.')
       setDraft(question)
     }finally{
-      if(active.current===request){
-        active.current=null
-        setPending('')
-      }
+      if(active.current===controller){active.current=null;setPending('')}
     }
   }
-  if(editing)return <div className="sl-live"><Memory ask={ask} close={()=>edit(false)} saved={facts=>{
-    stop(true)
-    remember(facts)
-    setTarget('avatar')
-    edit(false)
-  }}/></div>
+  if(editing)return <div className="sl-live"><Memory book={book} busy={busy} error={error} save={save}
+    close={()=>{edit(false);setError('')}}/></div>
   const greeting=target==='both'?welcome:{[target]:welcome[target]}
-  let prompt=starters[target]
-  if(learned&&target==='avatar'){
-    const [key]=Object.keys(learned)
-    greeting.avatar=key?'Det kommer jag ihåg! '+memoryFields[key].label+' – '+learned[key]:'Nu är mitt minne tomt. Vi kan hitta på något nytt!'
-    if(key)prompt='Vad minns du om dig själv?'
-  }
+  const next=book&&nextCuriosity(book.facts)
+  const friend=book?.friends.find(f=>!f.ambiguous)
+  const prompt=target!=='coach'&&friend?'Vad vet du om '+friend.name+'?':starters[target]
+  const locked=busy||!!pending||!!proposal
   return <section className="sl-live" aria-label="Fri chatt med AI">
     <div className="sl-live-recipients" role="group" aria-label="Vem ska svara?">
-      {Object.entries(chatTargets).map(([id,name])=><button type="button" key={id} disabled={!!pending}
-        aria-pressed={target===id} onClick={()=>setTarget(id)}>{name}</button>)}
+      {Object.entries(chatTargets).map(([id,name])=><button type="button" key={id} disabled={locked}
+        aria-pressed={target===id} onClick={()=>{setTarget(id);if(id==='coach')questionFor(null)}}>{name}</button>)}
     </div>
-    <button type="button" className="sl-memory-link" disabled={!!pending} onClick={()=>edit(true)}>
-      <span>Avatarens minne</span> Lär mig något →
-    </button>
+    <div className="sl-memory-tools">
+      <button type="button" className="sl-memory-link" disabled={locked} onClick={()=>load(true)}>
+        Mitt minne <span>→</span>
+      </button>
+      {next&&!answering&&target!=='coach'&&<button type="button" disabled={locked} onClick={()=>{
+        questionFor(next);input.current.focus()
+      }}>Fråga mig något</button>}
+    </div>
     <div className="sl-live-log" ref={log} role="log" aria-label="Samtalet" tabIndex={0}>
-      {!turns.length&&!pending&&<>
-        <Lines pair={greeting} model={model} nickname={nickname}/>
-        <button type="button" className="sl-live-prompt" onClick={()=>{setDraft(prompt);setError('');input.current.focus()}}>
-          {prompt} <span aria-hidden="true">↘</span>
-        </button>
-      </>}
+      {!book&&busy&&<p role="status">Hämtar minnen…</p>}
+      {book&&!turns.length&&!pending&&!answering&&!proposal&&<Lines pair={greeting} model={model} nickname={nickname}/>}
       {turns.map(turn=><div key={turn.id}>
-        <div className="sl-live-question"><b>Du</b>{turn.question}</div>
+        {turn.question&&<div className="sl-live-question"><b>Du</b>{turn.question}</div>}
         <Lines pair={turn.reply} model={model} nickname={nickname}/>
+        {turn.local&&<small>Spelsvar · inga AI-tokens</small>}
       </div>)}
+      {answering&&!proposal&&<>
+        {!turns.at(-1)?.reply?.avatar?.endsWith(curious[answering])&&<Lines pair={{avatar:curious[answering]}} model={model} nickname={nickname}/>}
+        <button type="button" disabled={busy} onClick={()=>questionFor(null)}>Hoppa över</button>
+      </>}
+      {book&&!turns.length&&!pending&&!proposal&&<button type="button" className="sl-live-prompt" onClick={()=>{
+        questionFor(null);setDraft(prompt);setError('');input.current.focus()
+      }}>{prompt} <span aria-hidden="true">↘</span></button>}
+      {proposal&&<Lines pair={{avatar:'Ska jag komma ihåg det här till nästa gång?'}} model={model} nickname={nickname}/>}
       {pending&&<>
         <div className="sl-live-question"><b>Du</b>{pending}</div>
         <div className="sl-live-wait">{chatTargets[target]} skriver<span aria-hidden="true"><i/><i/><i/></span></div>
       </>}
     </div>
-    <form onSubmit={send} className="sl-live-form">
-      <textarea ref={input} value={draft} aria-label="Ditt meddelande" aria-describedby={note} rows={2}
-        placeholder={pending?'Väntar på svar…':'Skriv till '+(target==='both'?'båda':chatTargets[target].toLowerCase())+'…'}
-        maxLength={chatLimit} readOnly={!!pending} autoComplete="off" enterKeyHint="send"
-        onChange={e=>{setDraft(e.target.value);setError('')}}
-        onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing)send(e)}}/>
-      {pending?<button key="stop" type="button" onClick={()=>stop(false)}>Avbryt</button>:
-        <button key="send" type="submit" disabled={!draft.trim()}>Skicka</button>}
-    </form>
-    {error&&<div className="sl-live-error" role="alert">{error}</div>}
-    <div className="sl-live-meta">
-      <span>{draft.length} / {chatLimit}</span>
-      {(turns.length>0||pending||draft)&&<button type="button" onClick={()=>stop(true)}>Rensa samtalet</button>}
-    </div>
-    <p id={note}>OpenAI får din fråga, upp till fyra tidigare frågor med svar och kort information om spelet och ditt spelmål.
-      När avataren svarar får OpenAI även sparade minnen. Undvik namn och hälsouppgifter. AI kan ha fel.
-      Samtalet rensas när du stänger eller byter till snabbsvar. Sparade minnen finns kvar.</p>
+    {proposal?<MemoryOffer proposal={proposal} previous={book.facts[proposal.key]} busy={busy}
+      onCancel={()=>{offer(null);setError('');say('Okej, jag sparar det inte.',proposal.text)}}
+      onSave={value=>save({...book.facts,[proposal.key]:value})}/>:<>
+      <form onSubmit={send} className="sl-live-form">
+        <textarea ref={input} value={draft} aria-label="Ditt meddelande" aria-describedby={note} rows={2}
+          placeholder={pending?'Väntar på svar…':answering?'T.ex. '+memoryFields[answering].example:'Skriv till '+(target==='both'?'båda':chatTargets[target].toLowerCase())+'…'}
+          maxLength={chatLimit} readOnly={!!pending||busy||!book} autoComplete="off" enterKeyHint="send"
+          onChange={e=>{setDraft(e.target.value);setError('')}}
+          onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing)send(e)}}/>
+        {pending?<button key="stop" type="button" onClick={()=>stop(false)}>Avbryt</button>:
+          <button key="send" type="submit" disabled={!draft.trim()||busy||!book}>Skicka</button>}
+      </form>
+      <div className="sl-live-meta">
+        <span>{draft.length} / {chatLimit}</span>
+        {(turns.length>0||pending||draft)&&<button type="button" disabled={busy} onClick={()=>stop(true)}>Rensa samtalet</button>}
+      </div>
+    </>}
+    {error&&<div className="sl-live-error" role="alert">{error}
+      {!book&&<button type="button" onClick={()=>load()}>Hämta igen</button>}</div>}
+    <p id={note}>Skriv ”Din favoritmat är tacos” och välj <b>Kom ihåg</b>. Undvik privata uppgifter. AI kan ha fel.</p>
+    <details className="sl-live-info">
+      <summary>Vad sparas och vad får OpenAI?</summary>
+      Spelsvar om våra möten och tips stannar i Simkoll. Vid AI-svar får OpenAI din fråga, upp till fyra tidigare AI-utbyten och spelmål.
+      När avataren svarar med AI ingår även sparade avatarfakta och tekniktips utan kompisnamn.
+      Samtalet rensas när du stänger eller byter till snabbsvar. Det du har sparat finns under Mitt minne.
+    </details>
   </section>
 }

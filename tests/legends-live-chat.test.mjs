@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { planningMonday } from '../shared/weekly-planning.js'
 import { initial } from '../shared/legends-player.js'
 import { chatTextError } from '../shared/legends-chat.js'
+import { memoryProposal,nextCuriosity } from '../shared/legends-curiosity.js'
 import { loggedAiCost } from '../server/swimmer-assistant-telemetry.js'
 
 process.env.SUPABASE_URL='https://pilot.invalid'
@@ -71,6 +72,8 @@ function fixture(t){
     if(table==='swim_legends_pilots'){
       if(mock.missing)return new Response(null,{status:404})
       const setting=p.get('setting_key')
+      if(setting==='eq.swim_legends_room_ai')return json(mock.room?[{setting_value:mock.room}]:[])
+      if(setting==='eq.swim_legends_hangout')return json([])
       const row={setting_key:key,setting_value:mock.pilot}
       if(body){
         if(!setting){
@@ -93,6 +96,7 @@ function fixture(t){
       const setting=p.get('setting_key')
       if(setting==='eq.webapp')return json([{setting_value:mock.webapp}])
       return json([{setting_key:'module_swim_legends',setting_value:mock.modules},
+        ...(mock.room?[{setting_key:'swim_legends_social',setting_value:{version:215,together:216,technique:217}}]:[]),
         {setting_key:'swim_legends_beta',setting_value:mock.beta},
         {setting_key:'swim_legends_dialogue',setting_value:{revision:1,value:{enabled:!mock.hidden,lines:{}}}},
       ].filter(item=>setting.includes(item.setting_key)))
@@ -105,14 +109,22 @@ function fixture(t){
     if(table==='profile_sessions')return json(mock.me?[{profile_id:mock.me}]:[])
     if(table==='profiles')return json([mine,other].filter(id=>!p.has('id')||p.get('id')==='eq.'+id)
       .map(id=>({id,display_name:'PrivateName',terms_accepted_at:'2026-01-01',is_test_profile:false,training_group:'junior',assistant_enabled:mock.assistant})))
-    if(table==='training_groups')return json([{id:'junior'}])
+    if(table==='training_groups')return json([{id:'junior'},{id:'ungdom'}])
     if(table==='swim_legends_players'){
       assert.equal(body,undefined)
+      if(p.has('club_key')){
+        assert.doesNotMatch(p.get('select'),/special|techniqueMemory|model|memory|training_state/)
+        return json(mock.roomPlayers)
+      }
+      if(p.get('select').startsWith('club_key,lessons:')){
+        assert.equal(p.get('profile_id'),'eq.'+mine)
+        return json(p.get('training_state->>gameId')==='eq.'+gameId?[{club_key:mock.club,lessons:mock.lessons}]:[])
+      }
       if(p.get('select')==='profile_id')return json(p.get('training_state->>gameId')==='eq.'+gameId?[{profile_id:mine}]:[])
       if(p.get('select').startsWith('favorite:')){
         assert.equal(p.get('profile_id'),'eq.'+mine)
         if(p.get('training_state->>gameId')!=='eq.'+gameId)return json([])
-        return json([{favorite:'freestyle',ambition:{kind:'time',stroke:'breaststroke'},lessons:mock.lessons,
+        return json([{favorite:'freestyle',ambition:{kind:'time',stroke:'breaststroke'},club_key:mock.club,lessons:mock.lessons,
           strokeGoals:{breaststroke:{pool:25,distance:100,time:7123,label:'PrivateGoal'}},special:{breaststroke:{start:3}},
           nickname:'PrivateNick',note:'PrivateNote'}])
       }
@@ -384,5 +396,124 @@ test('Without SQL 215 the game still opens, the private pilot stays closed and n
   assert.equal((await play()).liveChat,undefined)
   await assert.rejects(coach(),/SQL 215/)
   await assert.rejects(play(message),/SQL 215/)
+  assert.equal(mock.requests.length,0)
+})
+
+test('Swedish teaching proposals stay optional and a curiosity prompt never turns a question into a fact',()=>{
+  assert.equal(nextCuriosity({}),'food')
+  assert.equal(nextCuriosity({food:'Tacos'}),'hobby')
+  assert.equal(nextCuriosity({food:'A',hobby:'B',skill:'C',cheer:'D'}),undefined)
+  for(const [text,key,value] of [
+    ['Kom ihåg att din favoritmat är pannkakor med blåbär!','food','pannkakor med blåbär'],
+    ['Din favoriträtt är pasta.','food','pasta'],
+    ['Du gillar att äta lasagne','food','lasagne'],
+    ['Du älskar tacos','food','tacos'],
+    ['På fritiden gillar du att spela gitarr','hobby','spela gitarr'],
+    ['Ditt hemliga trick är att göra bubbelringar','skill','göra bubbelringar'],
+    ['Ditt hejarop är Kom igen!','cheer','Kom igen!'],
+  ])assert.deepEqual(memoryProposal(text),{key,value})
+  assert.deepEqual(memoryProposal('Pannkakor med blåbär!','food'),{key:'food',value:'Pannkakor med blåbär'})
+  for(const text of ['hej','Vad ska vi träna','Dra ditt bästa simskämt!','Berätta om Ebba','Ebba','Min favoritmat är pizza',
+    'Vad vet du om Ebba?', 'Vad är din favoritmat?', 'Kan du förklara?', 'Jag bor i staden', 'a@b.se', 'mat 070 111 22 33', 'x'.repeat(49)])
+    assert.equal(memoryProposal(text,'food',[{name:'Ebba'}]),undefined,text)
+})
+
+const notebook={action:'avatar-memory',mode:'book',gameId}
+const askAvatar=question=>play({...message,target:'avatar',question})
+test('Personal answers use the saved facts, cost no tokens and disappear on forget or another career',async t=>{
+  const mock=fixture(t)
+  await assert.rejects(play(notebook),{status:403})
+  const {revision}=await toggle()
+  await assert.rejects(play({...notebook,gameId:other}),{status:409})
+  const prompt=await askAvatar('Vad är din favoritmat?')
+  assert.equal(prompt.curious,'food')
+  assert.equal(prompt.local,true)
+  const save={...notebook,mode:'save',revision,facts:{food:'Pannkakor med blåbär'}}
+  const saved=await play(save)
+  assert.equal(saved.taught,true)
+  assert.equal((await play(notebook)).facts.food,save.facts.food)
+  const answer=await askAvatar('Minns du vad du gillar att äta?')
+  assert.equal(answer.local,true)
+  assert.match(answer.reply.avatar,/Pannkakor med blåbär/)
+  assert.match((await askAvatar('Minns du favoritmaten?')).reply.avatar,/Pannkakor med blåbär/)
+  assert.match((await askAvatar('Vad har jag lärt dig?')).reply.avatar,/Pannkakor med blåbär/)
+  const cleared=await play({...save,revision:saved.revision,facts:{}})
+  assert.equal(cleared.taught,undefined)
+  assert.equal((await askAvatar('Vad är din favoritmat?')).curious,'food')
+  assert.equal(mock.requests.length,0)
+  assert.equal(mock.usage.length,0)
+  assert.doesNotMatch(JSON.stringify(mock.audit),/Pannkakor/)
+})
+
+function withPeers(mock){
+  const me='40000000-0000-4000-8000-000000000001',peer='40000000-0000-4000-8000-000000000002'
+  const extra='40000000-0000-4000-8000-000000000003',config='40000000-0000-4000-8000-000000000004'
+  mock.club=me
+  mock.beta={groupId:null,profileIds:[mine,other,extra]}
+  mock.modules.groupIds.push('ungdom')
+  mock.roomPlayers=[[me,mine,'junior','Johan'],[peer,other,'ungdom','Ebba'],[extra,extra,'junior','Nobody']].map(
+    ([club_key,profile_id,club_group,nickname])=>({club_key,profile_id,club_group,nickname,profiles:{training_group:club_group}}))
+  const pair=[me,peer]
+  mock.room={config,enabled:true,allowed:[me,peer,extra],betaAcross:true,betaTogether:true,perPlayer:2,tokens:4000,
+    day:stockholmDate(),events:[],games:{}}
+  mock.lessons={'breaststroke/kick':{from:peer,at:1,uses:[],lines:['Private transcript']}}
+  return {me,peer,extra,config,pair}
+}
+
+test('Shared play is scoped to actual memories, private answers stay out of subsequent AI requests and billing',async t=>{
+  const mock=fixture(t)
+  await toggle()
+  const {pair,extra,peer,config}=withPeers(mock)
+  mock.room.events=[{pair,status:'ready',at:7,skills:[{stroke:'backstroke',part:'start'},null],lines:Array(4).fill('Secret exchange')},
+    {pair:[peer,extra],status:'ready',at:9,skills:[null,null],topic:2,lines:Array(4).fill('Others only')}]
+  mock.room.games.test={pair,groups:['junior','ungdom'],enabled:true,meetings:3,gestures:['flex','wave'],config,session:{picks:[[1],[2]]}}
+  const book=await play(notebook)
+  assert.deepEqual(book.friends,[{name:'Ebba',shared:'Ryggstart',meetings:3,gesture:'flex'}])
+  assert.deepEqual(book.lessons,[{peer:'Ebba',stroke:'breaststroke',part:'kick',remaining:3}])
+  assert.doesNotMatch(JSON.stringify(book),/40000000-|Private|Secret|Others|Nobody|picks/)
+  const question='Vad vet du om Ebba?'
+  const answer=await askAvatar(question)
+  assert.equal(answer.local,true)
+  assert.match(answer.reply.avatar,/Ebba lärde mig bröstbenspark.*Hälar upp → Vinkla ut → Slå ihop.*3 bonuspass.*ryggstart.*Simhäng.*flexa/)
+  assert.match((await askAvatar('Vem lärde dig bröstbenspark?')).reply.avatar,/Ebba/)
+  assert.match((await askAvatar('Vad har ebba lärt dig?')).reply.avatar,/bröstbenspark/)
+  assert.match((await askAvatar('Vad vet du om de andra avatarerna?')).reply.avatar,/Ebba/)
+  assert.doesNotMatch((await askAvatar('Vem lärde dig voltvändning?')).reply.avatar,/Ebba/)
+  assert.doesNotMatch((await askAvatar('Vad vet du om Nobody?')).reply.avatar,/Ebba|Nobody/)
+  assert.doesNotMatch((await askAvatar('Vad är Ebbas favoritmat?')).reply.avatar,/pannkak|pizza/i)
+  assert.equal(mock.requests.length,0)
+  mock.lessons['breaststroke/kick'].uses=[{},{},{}]
+  mock.room.events=[]
+  assert.match((await askAvatar('Vad visade Ebba mig?')).reply.avatar,/Bonuspassen är slut/)
+  await play({...message,history:[{target:'avatar',question,reply:answer.reply}]})
+  assert.equal(mock.requests.length,1)
+  assert.deepEqual(JSON.parse(mock.requests[0].input).historik,[])
+  assert.doesNotMatch(JSON.stringify([mock.requests,mock.usage,mock.audit]),/Ebba|40000000-|Private transcript|Nobody|Secret exchange|picks/)
+})
+
+test('A removed, hidden or disabled peer is anonymised on the next question without losing the technique',async t=>{
+  const mock=fixture(t)
+  await toggle()
+  const {me,extra}=withPeers(mock)
+  assert.equal((await play(notebook)).friends[0].name,'Ebba')
+  const room=mock.room
+  for(const patch of [{enabled:false},{allowed:[me,extra]},{betaAcross:false}]){
+    mock.room={...room,...patch}
+    const book=await play(notebook)
+    assert.deepEqual(book.friends,[])
+    assert.equal(book.lessons[0].peer,undefined)
+    assert.match((await askAvatar('Vem lärde dig bröstbenspark?')).reply.avatar,/En klubbkompis/)
+    assert.doesNotMatch((await askAvatar('Vad vet du om Ebba?')).reply.avatar,/Ebba|bröstbenspark/)
+    assert.doesNotMatch((await askAvatar('Vad har ebba lärt dig?')).reply.avatar,/Ebba|bröstbenspark/)
+    assert.doesNotMatch((await askAvatar('Berätta lite om Simon!')).reply.avatar,/Simon|bröstbenspark/)
+  }
+  mock.room=room
+  mock.roomPlayers[1].profiles.assistant_enabled=false
+  assert.deepEqual((await play(notebook)).friends,[])
+  mock.roomPlayers[1].profiles.assistant_enabled=true
+  mock.beta.profileIds=[mine,extra]
+  assert.deepEqual((await play(notebook)).friends,[])
+  mock.me=other
+  await assert.rejects(play(notebook,other),{status:403})
   assert.equal(mock.requests.length,0)
 })

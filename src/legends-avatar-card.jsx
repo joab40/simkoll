@@ -68,7 +68,7 @@ function Swimmer({card,profileId,active,gesture,react,result}){
     }
   },[active,visible,artist,seen,react])
   useEffect(()=>{
-    if(active&&result)react(result.action==='card-feed'?{id:'snack'}:{id:'flex',scene:result.level?'level':'trained'})
+    if(active&&result)react(result.action==='card-feed'?{id:'snack',story:result.reaction}:{id:'flex',scene:result.level?'level':'trained'})
   },[active,result,react])
   useEffect(()=>{
     if(!gesture)return

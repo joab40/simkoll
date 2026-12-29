@@ -5,7 +5,7 @@
 .sl-live-recipients {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-bottom:12px}
 .sl-talk .sl-live-recipients button {border:1px solid #477f9f;border-radius:22px;color:#cbe8f9}
 .sl-talk .sl-live-recipients button[aria-pressed=true] {border-color:#ffdc72;color:#ffdf80;background:#ffd34c1a}
-.sl-live-log {min-height:155px;max-height:clamp(170px,35dvh,350px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#3588ad transparent;padding:8px 4px 12px;border-block:1px solid #3885a94d}
+.sl-live-log {min-height:155px;max-height:clamp(170px,35dvh,350px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-gutter:stable;scrollbar-color:#3588ad transparent;padding:8px 10px 12px 4px;border-block:1px solid #3885a94d}
 .sl-live-log .sl-lines {margin:8px 0}
 .sl-live-question {display:grid;gap:2px;max-width:83%;width:fit-content;margin:6px 0 12px auto;padding:10px 15px;border-radius:16px 16px 3px 16px;background:#1a5079;color:#fff;white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px;line-height:1.4}
 .sl-live-question b {font-size:12px;color:#96f4ff}
@@ -28,15 +28,23 @@
 .sl-live-error {color:#ffd9ac;font-size:14px;margin-top:8px;line-height:1.4}
 .sl-live-meta {display:flex;align-items:center;justify-content:space-between;font-size:12px;color:#bbd9e8;min-height:36px;padding:0 4px}
 .sl-talk .sl-live-meta button {font-size:13px;padding:6px;min-height:36px}
-.sl-talk .sl-live > p {font-size:12px;color:#c1deef;margin:0;line-height:1.45;text-align:left}
+.sl-talk .sl-live > p,.sl-talk .sl-live-info {font-size:13px;color:#c1deef;margin:0;line-height:1.45;text-align:left}
+.sl-talk .sl-live-info summary {color:#9aeaff;font-weight:700;cursor:pointer;padding:9px 0}
 @container chat (max-width:330px) {
   .sl-live-recipients {gap:4px}
   .sl-talk .sl-live-recipients button {font-size:13px;padding-inline:3px}
   .sl-talk .sl-live .sl-live-form button {padding-inline:10px}
 }
-.sl-talk .sl-live .sl-memory-link,.sl-memory > div {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
-.sl-talk .sl-live .sl-memory-link {width:100%;margin-bottom:8px;padding:8px 12px;background:#0b3250;line-height:1.35}
-.sl-memory-link span {color:#ffd86f}
+.sl-memory-tools,.sl-memory > div {display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.sl-memory-tools {margin-bottom:6px}
+.sl-talk .sl-live .sl-memory-link {padding:8px 12px;background:#0b3250;line-height:1.35;color:#ffd86f}
+.sl-talk .sl-live-log small {display:block;text-align:right;font-size:12px;color:#90e6d9;margin-bottom:12px}
+.sl-talk .sl-memory .sl-memory-tabs {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-radius:16px;background:#061b32;padding:4px;gap:3px}
+.sl-talk .sl-memory-tabs button {font-size:13px;padding:6px 2px}
+.sl-talk .sl-memory-tabs button[aria-pressed=true] {background:#15507a;color:white}
+.sl-memory-entry,.sl-memory-offer {padding:12px;border-radius:16px;border:1px solid #337fa0;background:#0b3250;overflow-wrap:anywhere}
+.sl-memory-entry b {display:block;color:#ffdf80;margin-bottom:5px;font-size:15px}
+.sl-memory-offer {margin-block:10px}
 .sl-memory {display:grid;grid-template-columns:minmax(0,1fr);gap:10px;text-align:left}
 .sl-talk .sl-memory h3 {margin:0;color:white;font-size:20px;letter-spacing:-.03em}
 .sl-talk .sl-memory p {font-size:13px;font-weight:500;line-height:1.4;margin:0;color:#cee4ef;text-wrap:pretty}

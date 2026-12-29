@@ -1,7 +1,7 @@
 import { editStudio, replaySettings } from './legends-studio.js'
 import { suggestDialogue } from './legends-dialogue.js'
 import { avatarMemory,hasChatPilot,manageChatPilot,savedFacts } from './legends-chat-pilot.js'
-import { roomAdmin,roomInvitation,roomDay,runOfflineRoom,setRoomPermission,visitRoom } from './legends-room.js'
+import { roomAdmin,roomInvitation,roomDay,roomNotebook,runOfflineRoom,setRoomPermission,visitRoom } from './legends-room.js'
 import { chatKey,hangoutKey,roomKey,readPilot } from './legends-pilots.js'
 import { canHangout,hangoutAdmin } from './legends-hangout.js'
 import { liveChat } from './legends-live-chat.js'
@@ -255,8 +255,13 @@ async function swimmer(request, setting, betaGroupId, betaProfileIds, studio, ch
     if(voting&&['live-chat','avatar-memory'].includes(request.body?.action)){
       check(canChat,'Fri chatt är inte tillgänglig för den här profilen.',403)
       const filter=careerFilter(request.body.gameId)
-      if(request.body.action==='avatar-memory')return avatarMemory(request.body,chatPilot,filter)
-      return liveChat(request,profile.id,filter,savedFacts(chatPilot,request.body.gameId))
+      const notebook=async player=>{
+        const [room,manual]=social&&player.club_key
+          ?await Promise.all([social.room(),readPilot(hangoutKey,true)]):[]
+        return roomNotebook(room,player,setting,betaGroupId,betaProfileIds,manual)
+      }
+      if(request.body.action==='avatar-memory')return avatarMemory(request.body,chatPilot,filter,notebook)
+      return liveChat(request,profile.id,filter,savedFacts(chatPilot,request.body.gameId),notebook)
     }
     if(social&&profile.assistant_enabled!==false&&studio?.dialogue?.value?.enabled!==false){
       social.day=async (id,techniqueMemory)=>{
@@ -273,8 +278,11 @@ async function swimmer(request, setting, betaGroupId, betaProfileIds, studio, ch
     const game=await legendsPlayer(request, profile.id, profile.training_group,studio,betaGroupId?null:betaProfileIds,hangout,social)
     if(canChat&&game.card){
       game.card.liveChat=true
-      if(chatPilot.memory?.learned===stockholmDate()&&Object.keys(savedFacts(chatPilot,game.card.gameId)).length)
+      const facts=savedFacts(chatPilot,game.card.gameId)
+      if(chatPilot.memory?.learned===stockholmDate()&&Object.keys(facts).length)
         game.card.myDay={...game.card.myDay,taught:true}
+      if(game.result?.action==='card-feed'&&facts.food)
+        game.result.reaction='Tack för äpplet! Gissa vad jag drömmer om nu … '+facts.food+'!'
     }
     if(canChat&&!voting&&game.player)game.liveChat=true
     if(!voting&&studio&&request.query.card!=='1')return {...game,studio}

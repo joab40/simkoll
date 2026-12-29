@@ -150,10 +150,16 @@ export function LegendsBeta({ code, profileId, refresh, active, duelCount,duelOp
   function close() {
     if (!closeGuard.current || closeGuard.current()) { setGame(null);refresh() }
   }
-  const chatFor=player=>(body,signal)=>apiRequest(playerUrl,code,{
-    method:'POST',signal,headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({...body,action:body.action==='avatar-memory'?'avatar-memory':'live-chat',gameId:player.gameId}),
-  })
+  const chatFor=player=>async(body,signal)=>{
+    const data=await apiRequest(playerUrl,code,{
+      method:'POST',signal,headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({...body,action:body.action==='avatar-memory'?'avatar-memory':'live-chat',gameId:player.gameId}),
+    })
+    if(!signal?.aborted&&body.action==='avatar-memory'&&body.mode==='save'&&data?.facts)
+      setPreview(prev=>prev?.card?.liveChat&&prev.card.gameId===player.gameId?
+        {...prev,card:{...prev.card,myDay:{...prev.card.myDay,taught:data.taught}}}:prev)
+    return data
+  }
   async function save(body) {
     return apiRequest(playerUrl, code, {
       method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify(body),

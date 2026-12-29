@@ -8,7 +8,7 @@ import { loadClubSettings } from './club-modules.js'
 import { writeAuditLog } from './audit.js'
 import { validBetaProfileId as uuid } from './game-beta.js'
 import { legendsAI } from './legends-dialogue.js'
-import { pilotGroups } from './legends-hangout.js'
+import { canHangout,pilotGroups } from './legends-hangout.js'
 import { techniqueLog } from './legends-learning.js'
 import { generateLines } from './legends-live-chat.js'
 import { roomKey,readPilot,storePilot } from './legends-pilots.js'
@@ -203,16 +203,62 @@ function result(state,me,eligible,now){
 
 // The selected club keys are opaque. Resolve them against the CURRENT active
 // profiles, beta, groups and mutual visibility before pairing or replaying.
-async function currentPlayers(state,setting,betaGroupId,invited){
+async function currentPlayers(state,setting,betaGroupId,invited,withSkills=true){
   const [groups,players]=await Promise.all([
     rows('training_groups?active=eq.true&select=id'),
-    rows('swim_legends_players?club_key=in.('+state.allowed.join(',')+')&select=profile_id,club_key,club_group,nickname,club_friends,special:training_state->special,profiles!inner(training_group,assistant_enabled)'+
+    rows('swim_legends_players?club_key=in.('+state.allowed.join(',')+')&select=profile_id,club_key,club_group,nickname,club_friends,'+
+      (withSkills?'special:training_state->special,':'')+'profiles!inner(training_group,assistant_enabled)'+
       '&profiles.active=eq.true&profiles.approval_status=eq.approved&profiles.is_test_profile=eq.false&profiles.terms_accepted_at=not.is.null'),
   ])
   return players.filter(p=>active(state,p.club_key)&&
     p.profiles&&p.profiles.assistant_enabled!==false&&p.club_group&&trainingGroupId(p.profiles.training_group)===p.club_group&&
     (betaGroupId?p.club_group===betaGroupId:invited.includes(p.profile_id))&&groups.some(g=>g.id===p.club_group)&&
     moduleAllowsGroup(setting,p.club_group))
+}
+
+// Derive the notebook at read time. A permanent technique belongs to its
+// learner, but a name, gesture or encounter requires mutual visibility now.
+// Never persist a second copy of a conversation or return club keys.
+export async function roomNotebook(state,player,setting,betaGroupId,invited,manual){
+  const me=player.club_key
+  const friends=new Map()
+  const people=active(state,me)?await currentPlayers(state,setting,betaGroupId,invited,false):[]
+  const mine=people.find(p=>p.club_key===me)
+  const peers=people.filter(p=>p!==mine&&p.nickname&&mutual(state,mine,p))
+  const friend=id=>{
+    const peer=peers.find(p=>p.club_key===id)
+    if(!peer)return
+    if(!friends.has(id)){
+      const name=peer.nickname
+      const ambiguous=peers.some(p=>p!==peer&&p.nickname.toLowerCase()===name.toLowerCase())
+      friends.set(id,{name,...(ambiguous&&{ambiguous:true})})
+    }
+    return friends.get(id)
+  }
+  const lessons=techniqueLog(player.lessons,id=>friend(id)?.name)
+    .map(({stroke,part,remaining,peer})=>({stroke,part,remaining,...(peer&&{peer})}))
+  if(mine){
+    const daily=forDay(state,stockholmDate())
+    for(const event of [...(daily.previous||[]),...daily.events]){
+      if(event.status!=='ready'||event.lines?.length!==4||!event.pair.includes(me)||!canShow(state,event))continue
+      const i=event.pair.indexOf(me)
+      const peer=friend(event.pair[1-i])
+      if(!peer)continue
+      const other=event.skills[1-i],own=event.skills[i]
+      if(other)peer.tip=cue(other.stroke,other.part)[0]
+      if(own)peer.shared=cue(own.stroke,own.part)[0]
+      if(!own&&!other)peer.topic=roomTopics[event.topic]?.name
+    }
+    const games=state.betaTogether?Object.values(state.games||{}).filter(g=>g.config===state.config):[]
+    for(const game of [...games,manual]){
+      if(!game?.meetings||!canHangout(game,mine.club_group,me,people))continue
+      const i=game.pair.indexOf(me),peer=friend(game.pair[1-i])
+      if(!peer)continue
+      peer.meetings=game.meetings
+      if(game.gestures?.[i])peer.gesture=game.gestures[i]
+    }
+  }
+  return {lessons,friends:[...friends.values()]}
 }
 async function ownKey(state,profile,group,filter){
   const [mine]=await rows('swim_legends_players?profile_id=eq.'+profile.id+filter+'&select=club_key,club_group')

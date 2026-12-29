@@ -51,7 +51,7 @@ export function GameTalk({player,dialogue,energy,hint,initial,disabled,choose,op
   </div>
   if(send&&live)return <div className="sl-talk">{modes}
     <Suspense fallback={<p role="status">Öppnar chatten…</p>}>
-      <LiveChat key={player.gameId} ask={send} model={model} nickname={nickname} Lines={DialogueLines}/>
+      <LiveChat key={player.gameId} gameId={player.gameId} ask={send} model={model} nickname={nickname} Lines={DialogueLines}/>
     </Suspense>
   </div>
   return <div className="sl-talk">{modes}

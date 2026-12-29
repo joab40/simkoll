@@ -22,9 +22,13 @@ Publicering gäller hela klubben. Spelare får den nya versionen när kortet hä
 3. I tränarvyn väljer du **Inställningar → Moduler → Swim Legends → Hantera → Intelligent avatar**. Testet knyts till den ursprungliga profilen och tränarkontot. Det fungerar även vid direktinloggning som simmare.
 4. Öppna avatarkortet på nytt. Välj **Snacka → Fri chatt** och välj vem som ska svara. Grundreplikerna räcker. Om samtalen stängts av i Balansstudion måste de först slås på igen.
 
-Varje skickad fråga ger högst ett anrop även när båda svarar. Gränsen är 400 tecken och åtta frågor per minut. OpenAI får frågan, upp till fyra tidigare frågor med svar och kort information om spelmålet. Undvik namn och privata uppgifter. Simkoll sparar ingen fri chatthistorik. Stäng chatten, byt till snabbsvar eller rensa för att börja om.
+Varje fråga ger högst ett AI-anrop även när båda svarar. Gränsen är 400 tecken och åtta AI-anrop per minut. OpenAI får frågan, upp till fyra tidigare AI-utbyten och kort information om spelmålet. När avataren svarar med AI får den också sparade avatarfakta och teknikmoment utan kompisnamn. Undvik privata uppgifter. Simkoll sparar ingen fri chatthistorik. Stäng chatten, byt till snabbsvar eller rensa för att börja om.
 
-**Avatarens minne** sparar upp till fyra korta påhittade fakta om spelfiguren. Minnena följer med till OpenAI när avataren ska svara. Du kan ta bort ett minne eller välja **Glöm allt**. Att spara minnen kostar inga tokens. När du stänger av testet finns minnena kvar. När kopplingen till tränarkontot tas bort eller spelaren raderas försvinner minnena.
+**Avataren** kan ställa en frivillig fråga när du öppnar chatten, högst en gång om dagen per webbläsare och spelkarriär. Välj **Fråga mig något** för en ny fråga när det finns fler saker att lära ut. Prova att skriva ”Din favoritmat är tacos”. Du får granska och ändra förslaget innan du väljer **Kom ihåg** eller **Bara nu**.
+
+Under **Mitt minne → Om mig** kan du ändra eller ta bort favoritmat, hobby, trick och hejarop. **Glöm allt om mig** tömmer dessa fyra fält. När du stänger av testet finns minnena kvar. När kopplingen till tränarkontot tas bort eller spelaren raderas försvinner minnena.
+
+Fråga ”Vem lärde dig bröstbenspark?” eller öppna **Mitt minne → Kompisar**. Här syns gemensamma tekniktips, aktuella möten i Klubbrummet och räknade möten i Simhäng så länge ni får se varandra i testet. **Teknik** visar även inlärda moment när kompisens namn har dolts eller bonuspassen är slut. Avatarens egna frågor, sparandet och svar märkta **Spelsvar** kostar inga AI-tokens.
 
 ## Spela tillsammans i klubben
 

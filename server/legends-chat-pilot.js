@@ -69,13 +69,20 @@ export function savedFacts(pilot,gameId){
   if(!memo||memo.gameId!==(gameId??null)||memoryError(memo.facts))return {}
   return memoryFacts(memo.facts)
 }
+function personalMemory(pilot,gameId){
+  const facts=savedFacts(pilot,gameId)
+  return {revision:pilot.revision,facts,
+    ...(pilot.memory?.learned===stockholmDate()&&Object.keys(facts).length>0&&{taught:true})}
+}
 
-export async function avatarMemory(body,pilot,filter){
-  const [player]=await read('swim_legends_players?profile_id=eq.'+pilot.profileId+filter+'&select=profile_id&limit=1')
+export async function avatarMemory(body,pilot,filter,notebook){
+  const fields=body.mode==='book'?'club_key,lessons:training_state->techniqueMemory':'profile_id'
+  const [player]=await read('swim_legends_players?profile_id=eq.'+pilot.profileId+filter+'&select='+fields+'&limit=1')
   if(!player)fail('Öppna din avatar på nytt.',409)
-  if(body.mode==='load')return {revision:pilot.revision,facts:savedFacts(pilot,body.gameId)}
+  if(body.mode==='book')return {...personalMemory(pilot,body.gameId),today:stockholmDate(),...await notebook(player)}
+  if(body.mode==='load')return personalMemory(pilot,body.gameId)
   if(body.mode!=='save')fail('Välj vad avataren ska minnas.',400)
-  const stale='Minnet har ändrats. Öppna Avatarens minne igen.'
+  const stale='Minnet har ändrats. Öppna Mitt minne igen.'
   if(body.revision!==pilot.revision)fail(stale,409)
   const error=memoryError(body.facts)
   if(error)fail(error,400)
@@ -85,5 +92,5 @@ export async function avatarMemory(body,pilot,filter){
   const learned=Object.entries(facts).some(([k,v])=>previous[k]!==v)?stockholmDate():pilot.memory?.learned
   const memory=Object.keys(facts).length?{gameId:body.gameId??null,facts,learned}:null
   const saved=await savePilot(pilot,{owner,profileId,enabled,...(memory&&{memory})},stale)
-  return {revision:saved.revision,facts}
+  return personalMemory(saved,body.gameId)
 }

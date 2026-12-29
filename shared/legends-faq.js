@@ -42,7 +42,7 @@ export const legendsTrainingFaq = [
   },
   {
     question: 'Hur snackar jag med tränaren och min avatar?',
-    answer: 'Tryck på Snacka på avatarkortet eller öppna Min tränare. Välj en fråga för att få pepp, förstå dagens övning eller öva gratis. Spelet väljer färdiga repliker och räknar själv på ditt mål. Dina val bland snabbsvaren skickas inte till någon språkmodell. I det privata testet finns också Fri chatt med tränaren, avataren eller båda. Under Avatarens minne kan du hitta på en favoritmat, en hobby, ett trick eller ett hejarop. Lämna privata uppgifter utanför.',
+    answer: 'Tryck på Snacka på avatarkortet eller öppna Min tränare. Välj en fråga för att få pepp, förstå dagens övning eller öva gratis. Snabbsvaren använder färdiga repliker. I det privata testet finns också Fri chatt med tränaren, avataren eller båda. Skriv ”Din favoritmat är tacos” till avataren och välj Kom ihåg. Du kan även hitta på en hobby, ett trick eller ett hejarop. Under Mitt minne kan du ändra det du lärt avataren och se era spelminnen med kompisar. Lämna privata uppgifter utanför.',
   },
   {
     question: 'Hur fungerar automaten i Klubbrummet?',
