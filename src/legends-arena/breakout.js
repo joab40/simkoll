@@ -5,6 +5,11 @@ import { waterFlow,waterGain } from './underwater.js'
 // Start in a settled streamline after the wall. Divide out the slower
 // practice clock so the swimmer follows exactly the same path at either pace.
 const glide=1.32
+export function ghostPose(rules,ms,moves,level,settings){
+  if(!moves)return null
+  return breakoutPose(rules,ms,moves.filter(t=>t<=ms),level,settings)
+}
+
 export function drillFlow(rules,moves,level,settings){
   const profile=underwaterProfile(level,settings)
   const second=1000*rules.scale

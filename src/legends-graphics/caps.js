@@ -1,15 +1,16 @@
 import { clubCrest } from './club-crest.js'
 import { swimClub } from '../../shared/legends-swim-clubs.js'
-import { capPrints, clubCap, goalCap, options } from '../../shared/legends-player.js'
+import { capPrints, clubCap, goalCap, huntCaps, options } from '../../shared/legends-player.js'
 import { printArt } from './cap-prints.js'
 // IDs are saved with the swimmer. Keep the four original colours in their slots.
 const black = '#141522', blue = '#0859df', white = '#f3faff'
 const bases = [null, blue, '#11285b', blue, white, black, black, black, '#00c9ec', white, black, white, black, white, '#15151c',
-  '#ca1323', '#fff8e9', '#140d29', '#ff7814', '#16b681', '#ffcf15', '#0a0c17', '#f7f8ff', '#072350']
+  '#ca1323', '#fff8e9', '#140d29', '#ff7814', '#16b681', '#ffcf15', '#0a0c17', '#f7f8ff', '#072350',
+  '#381442','#241965','#003e50','#052569']
 export const capColor = (id,club) => id===clubCap?swimClub(club).ink:bases[id]
 export const capName = (id,club) => id===clubCap&&club&&club!=='sss'?swimClub(club).short:capNames[id]
 export const capNames = options.cap
-export const capOrder = [...capPrints,13,5,6,7,8,9,10,11,12,1,2,3,4,14,goalCap]
+export const capOrder = [...capPrints,13,5,6,7,8,9,10,11,12,1,2,3,4,14,goalCap,...huntCaps]
 
 // One drawing for the shop, the portraits and the full swimmer. Only the lower
 // edge changes shape when worn, leaving the forehead clear for the goggles.
@@ -71,6 +72,38 @@ export function drawCapPrint(c,id,mirrored=false,club) {
     c.fillRect(x,y,w,h)
   }
   rect(base,-60,-60,220,220)
+  if(huntCaps.includes(id)){
+    const index=huntCaps.indexOf(id)
+    const light=['#ffda48','#79ffcd','#ffb269','#95faff'][index]
+    const shadow=['#ff346b','#9d54ff','#fa357e','#0b85ff'][index]
+    const fire=c.createLinearGradient(46,12,52,54)
+    fire.addColorStop(0,light)
+    fire.addColorStop(1,shadow)
+    fill(shadow,'M-12 73Q20 57 51 64T118 55V88H-12Z')
+    fill(light,'M-12 66Q16 52 47 60T116 51Q89 71 47 63T-12 71Z')
+    if(index===0){
+      for(const side of [1,-1]){
+        c.save()
+        if(side<0){c.translate(100,0);c.scale(-1,1)}
+        fill(fire,'M49 41Q43 19 13 14Q20 31 33 33L20 31Q25 44 38 43Q29 58 47 51Z')
+        fill('#fff2bc','M46 40L23 22Q39 27 46 40M44 44L35 48L38 44Z')
+        c.restore()
+      }
+      fill(light,'M50 25L54 37L50 53L46 37Z')
+    }else if(index===1){
+      fill(fire,'M-4 40L16 23L22 34L38 12L45 37L63 9L75 30L101 12L87 41L66 25L46 56L34 32L19 49Z')
+      fill(light,'M10 40L39 15L45 37L63 9L75 30L105 12L74 35L63 20L45 47L36 24Z')
+      fill('#fffacf','M66 31L68 40L78 43L68 45L66 54L64 45L55 43L64 40Z')
+    }else if(index===2){
+      fill(fire,'M41 62Q43 46 31 42Q15 35 17 20Q25 34 31 31L30 16Q34 16 37 34L46 39Q51 22 40 10Q57 16 53 33Q66 29 64 13Q75 24 61 36Q52 42 54 46Q68 46 79 25Q83 47 59 51L55 64Z')
+      for(const [x,y,r] of [[19,45,3],[75,16,2],[80,48,4],[25,15,2],[54,10,2]])dot(light,x,y,r)
+    }else{
+      fill(fire,'M-7 54C33 56 26 10 60 11Q84 12 86 37Q64 18 58 40Q56 55 107 37L103 51Q62 67 34 52Z')
+      fill('#e0ffff','M18 45Q40 6 62 12Q83 13 86 37Q73 22 61 31L62 24Q49 22 40 34L43 25Z')
+      for(const [x,y,r] of [[29,23,3],[18,33,2],[66,38,3],[38,14,1.8]])dot(light,x,y,r)
+    }
+    return
+  }
   if(id===goalCap){
     const glow=c.createLinearGradient(51,10,69,46)
     glow.addColorStop(0,'#fffcd4')

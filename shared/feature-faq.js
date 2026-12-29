@@ -137,6 +137,12 @@ export const FEATURE_FAQ = [
     'Hopprep, upphopp och knäböj bygger kraft i frånskjutet. Bålbalans och glidträning hjälper avataren att behålla farten. Startjakten ger startteknik och 15-metersjakten tränar övergången till simning.',
     'Öva fritt är förvalt. Du kan slå personbästa utan att använda energi. Välj energi före ett försök för att få Gainz. Avbrutna försök och tjuvstarter kostar ingen energi.',
   ] },
+  { id:'swim-legends-hunt', section:'games', question:'Hur tar jag revansch mot spöket i Veckans teknikjakt?', answer:[
+    'Öppna Veckans teknikjakt i Simhallen eller Träningscenter. Tajma fyra tryck i Uppgången 3D. Det är gratis och simsättet byts varje måndag.',
+    'Välj Revansch för att tävla mot ditt senaste fullföljda försök i samma tempo. Se igen visar båda banorna i slowmotion. Ditt veckobästa sparas separat.',
+    'Tre gröna ringar ger brons. Slå spöket eller upprepa 400 poäng för silver. Fyra gröna ringar med sista trycket mitt i uppgången ger guld.',
+    'I Klubbrummet ger minst tre gröna ringar en stjärna per försök. Sex stjärnor tillsammans låser upp veckans badmössa. Du kan bidra med högst tre. Öppna jakten för att hämta mössan och välj Mina mössor för att ta på den.',
+  ] },
   { id:'swim-legends-favorite', section:'games', question:'Vad ger mitt favoritsimsätt i Swim Legends?', answer:[
     'Välj bröstsim, fjärilsim, ryggsim, frisim eller medley i sista steget när du skapar din simmare. Tryck på stjärnan vid namnet i simhallen för att välja eller byta favorit. Välj Spara ändringar. Dina framsteg finns kvar.',
     'Bröstsim, fjärilsim, ryggsim och frisim ger 0,20 sekunder snabbare tid på dina egna 25 meter i favoritgrenen. Det gäller både i startträning och lagkapp. Byt gren före loppet med menyn ovanför simmarna.',

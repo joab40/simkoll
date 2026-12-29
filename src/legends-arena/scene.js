@@ -204,7 +204,7 @@ function laneActor(scene,p,pool,mobile){
     for(const actor of actors){
       const {leg}=actor
       const local=time-leg.start
-      const visible=leg===current||(local<0&&local>=-6)||(local>=leg.finish&&local<leg.finish+4)
+      const visible=!leg.hidden&&(leg===current||(local<0&&local>=-6)||(local>=leg.finish&&local<leg.finish+4))
       if(!visible){
         if(actor.group)actor.group.visible=false
         continue
@@ -219,10 +219,10 @@ function laneActor(scene,p,pool,mobile){
             if(!material||seen.has(material))return
             seen.add(material)
             material.transparent=true
-            material.opacity=leg.chase?.78:.56
+            material.opacity=leg.rematch?.89:leg.chase?.78:.56
             material.color?.lerp(new T.Color(0x43ecff),leg.chase?.91:.68)
             material.emissive?.set(0x086584)
-            if(leg.chase&&material.isMeshPhongMaterial)material.onBeforeCompile=recordTint
+            if((leg.chase||leg.rematch)&&material.isMeshPhongMaterial)material.onBeforeCompile=recordTint
           })
         }
       }

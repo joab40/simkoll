@@ -15,12 +15,12 @@ import { legendsTrials } from './legends-trials.js'
 import { challenges } from './legends-challenges.js'
 import { legendsWorld } from './legends-world.js'
 import { supabaseRequest } from './supabase.js'
-import { avatarCategory, nicknameForPlayer, playerCategory, validPlayerModel } from '../shared/legends-player.js'
+import { avatarCategory, canWearHuntCaps, nicknameForPlayer, playerCategory, validPlayerModel } from '../shared/legends-player.js'
 import { product } from '../shared/legends-shop.js'
 import { wearable } from '../shared/legends-outfit.js'
 
 const table = 'swim_legends_players'
-const fields = 'nickname,model,revision,first_start,first_relay,club_group,club_live,goal_count:training_state->goalBonus->>count,game_id:training_state->>gameId,owned:training_state->owned,gainz:training_state->gainz'
+const fields = 'nickname,model,revision,first_start,first_relay,club_group,club_live,goal_count:training_state->goalBonus->>count,game_id:training_state->>gameId,owned:training_state->owned,gainz:training_state->gainz,hunt_caps:training_state->huntCaps'
 const conflict = 'Din simmare har ändrats på en annan enhet. Hämta den sparade versionen.'
 
 function fail(message, status = 400) {
@@ -42,6 +42,7 @@ async function rows(query, method = 'GET', data) {
   const collection=(player.owned||[]).filter(id=>wearable(product(id)))
   return { player: { nickname: player.nickname, model: player.model, revision: player.revision,
     ...(Number(player.goal_count)>0 && {goalCount:Number(player.goal_count)}),
+    ...(player.hunt_caps?.length && {huntCaps:player.hunt_caps}),
     ...(player.gainz && {gainz:player.gainz}),
     ...(player.club_group&&{joined:true,live:!!player.club_live}),
     ...(collection.length && {collection}),
@@ -180,7 +181,7 @@ export async function legendsPlayer(request, profileId, trainingGroup,studio,inv
   }
   const mine = owner + gameFilter + '&select=' + fields
   if (['trial-open','trial-duels','trial-plan','trial-goal','trial-start','trial-finish'].includes(action)) return legendsTrials(profileId,trainingGroup,request.body,gameFilter,studio,invited)
-  if (['development','center','gear','equip','round-start','round-end','coach-train','special-goal','special-direction','special-start','special-end','special-change'].includes(action)) return legendsTraining(profileId,trainingGroup,request.body,gameFilter,studio)
+  if (['development','center','gear','equip','round-start','round-end','coach-train','special-goal','special-direction','special-start','special-end','special-change'].includes(action)) return legendsTraining(profileId,trainingGroup,request.body,gameFilter,studio,invited)
   const updated_at = new Date().toISOString()
   if (action === 'finish' && (event === 'start' || event === 'relay')) {
     // Separate idempotent milestones, never synced back from the appearance editor.
@@ -193,6 +194,8 @@ export async function legendsPlayer(request, profileId, trainingGroup,studio,inv
   if (!name) fail('Välj ett smeknamn på 1–16 tecken som börjar med en bokstav eller siffra.')
   const changes = { nickname: name, model, revision: revision + 1, updated_at }
   const locked='Du har inte låst upp den här målbelöningen ännu.'
+  const capLocked='Den här mössan låser ni upp i Veckans teknikjakt.'
+  if(!revision&&!canWearHuntCaps(model))fail(capLocked)
   if (!revision && !canWearGoals(model)) fail(locked)
   const category=avatarCategory(model.avatar)
   const classMismatch=playerCategory(model)!==category
@@ -208,6 +211,7 @@ export async function legendsPlayer(request, profileId, trainingGroup,studio,inv
   if (!player || player.revision !== revision) fail(conflict, 409)
   if (model.avatar !== player.model.avatar) fail('Grundfiguren är låst sedan du skapade din simmare.', 409)
   if (!canWearGoals(model,player.goalCount)) fail(locked)
+  if(!canWearHuntCaps(model,player.huntCaps))fail(capLocked)
   const stroke = player.model.favoriteStroke
   if (stroke && model.favoriteStroke && model.favoriteStroke !== stroke) {
     fail('Byt specialsimsätt under Specialträning.', 403)

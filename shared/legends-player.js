@@ -31,6 +31,7 @@ export function personalDetails(model) {
 // Cosmetic prints are independent of a cap's training bonus. IDs in
 // saved outfits, team snapshots and race replays must never be reordered.
 export const goalCap = 23
+export const huntCaps = [24,25,26,27]
 export const goalLens = 13
 export const clubCap = 14
 export const capPrints = [15,16,17,18,19,20,21,22]
@@ -47,7 +48,8 @@ export const options = {
   goggles:['Utan','Isblå','Guld','Violett','Smaragd','Swedish Goggles',
     'Korall','Mint','Glöd','Koppar','Bärnsten','Blå opal','Rök','Solguld'],
   cap:['Utan', 'Blå', 'Marinblå', 'Sverige', 'Vit', 'Eldlejon', 'Guldvarg', 'Svartguld', 'Dino', 'Blågult', 'Tyskland', 'Norge', 'Solnedgång', 'Simkoll Finland', 'Sundsvall 1871',
-    'Rödskalle', 'Fiesta', 'Mumien', 'Pumpan', 'Virvel', 'SWE Guld', 'Månresa', 'Retro', 'Stjärnfall'],
+    'Rödskalle', 'Fiesta', 'Mumien', 'Pumpan', 'Virvel', 'SWE Guld', 'Månresa', 'Retro', 'Stjärnfall',
+    'Eldvinge','Norrsken','Korallrev','Havsbris'],
   paddles:['Utan','Paddlar'], resistance:['Utan','Fallskärm','Gummiband'],
   boardColor:['Svart','Röd','Blå'], buoyColor:['Svart','Blåvit'], finColor:['Vit','Svart'],
   board:['Utan','Med platta'], buoy:['Utan','Med dolme'],
@@ -121,6 +123,11 @@ export function wearOutfit(model,index) {
   if (saved.at(-1)) result.design=saved.at(-1)
   else delete result.design
   return result
+}
+
+export function canWearHuntCaps(model,unlocked=[]){
+  const allowed=look=>!huntCaps.includes(look.cap)||unlocked.includes(look.cap)
+  return allowed(model)&&outfitSlots.every((_,i)=>allowed(wearOutfit(model,i)))
 }
 
 // Only accept complete, renderable presets. Never accept scores or other extra fields.

@@ -1,7 +1,7 @@
 import { careerRules,stageNames } from '../shared/legends-levels.js'
 import React, { useState } from 'react'
 import { goalGear,wearGoalGear } from '../shared/legends-goal-rewards.js'
-import { goalCap,goalLens,capPrints, clubCap, clubTops, clubBottoms, options, outfitSlots, saveOutfit, wearOutfit } from '../shared/legends-player.js'
+import { goalCap,goalLens,huntCaps,capPrints, clubCap, clubTops, clubBottoms, options, outfitSlots, saveOutfit, wearOutfit } from '../shared/legends-player.js'
 import { starterKits, deckTop, wearTop, swimwearOnly, collarGoggles, kitFor, customize, wearable, wearProduct } from '../shared/legends-outfit.js'
 import { product } from '../shared/legends-shop.js'
 import { wearsJammers } from './legends-graphics/portrait.js'
@@ -175,7 +175,8 @@ function ClubWear({model,apply,careerLevel,levels,player,expandClub}){
   </>
 }
 
-function Headgear({kit,change,model}) {
+function Headgear({kit,change,model,unlockedCaps=[]}) {
+  const other=capOrder.filter(id=>id!==goalCap&&!huntCaps.includes(id)&&!capPrints.includes(id))
   return <>
     <div className="leo-field" role="group" aria-label="Badmössa">
       <div className="kit-lens-heading">
@@ -186,9 +187,16 @@ function Headgear({kit,change,model}) {
         <button type="button" key={id} aria-pressed={kit.cap===id} onClick={()=>change({cap:id})}>
           <Cap id={id} club={model.swimClub}/><span>{capName(id,model.swimClub)}</span>
         </button>)}</div>
+      {unlockedCaps.length>0&&<>
+        <h4>Veckans teknikjakt</h4>
+        <div className="leo-caps kit-prints">{unlockedCaps.map(id=>
+          <button type="button" key={id} aria-pressed={kit.cap===id} onClick={()=>change({cap:id})}>
+            <Cap id={id}/><span>{capName(id)}</span>
+          </button>)}</div>
+      </>}
       <details className="kit-tools">
-        <summary>Fler badmössor ({capOrder.length-capPrints.length-1})</summary>
-        <div className="leo-caps">{capOrder.filter(id=>id!==goalCap&&!capPrints.includes(id)).map(id=>
+        <summary>Fler badmössor ({other.length})</summary>
+        <div className="leo-caps">{other.map(id=>
           <button type="button" key={id} title={capName(id,model.swimClub)} aria-label={capName(id,model.swimClub)} aria-pressed={kit.cap===id}
             onClick={()=>change({cap:id})}><Cap id={id} club={model.swimClub}/></button>)}</div>
       </details>
@@ -269,8 +277,8 @@ function Collection({model,update,collection,goalCount}){
   </>
 }
 
-export function DesignPanel({levels,careerLevel,model,update:apply,collection,goalCount,onView,shopLink,tools,expandClub=false}) {
-  const [tab,setTab]=useState(shopLink?'club':0)
+export function DesignPanel({levels,careerLevel,model,update:apply,collection,goalCount,unlockedCaps,showCaps,onView,shopLink,tools,expandClub=false}) {
+  const [tab,setTab]=useState(showCaps?1:shopLink?'club':0)
   const tabs=[shopLink?'Badkläder':'Färger','Simprylar','Tillbehör','Stilar',...(collection?['Mina köp']:[])]
   const Panel=groups[tab]?.[2]
   return <div className="kit-editor">
@@ -284,7 +292,7 @@ export function DesignPanel({levels,careerLevel,model,update:apply,collection,go
       {tab==='club' && <ClubWear {...{levels,careerLevel,model,apply,expandClub}} player={!!shopLink}/>}
       {tab===0 && !shopLink && (model.design?.clubTop||model.design?.clubBottom) &&
         <small>Färgerna gäller simdräkten under klubbkläderna.</small>}
-      {tab===0 && shopLink ? <StarterKits model={model} update={apply} swimOnly/> : Panel && <Panel model={model} kit={kitFor(model)} avatar={model.avatar} suit={model.suit} change={patch=>apply(customize(model,patch))}/>}
+      {tab===0 && shopLink ? <StarterKits model={model} update={apply} swimOnly/> : Panel && <Panel model={model} kit={kitFor(model)} unlockedCaps={unlockedCaps} avatar={model.avatar} suit={model.suit} change={patch=>apply(customize(model,patch))}/>}
       {tab===3 && <SavedLooks model={model} update={apply}/>}
       {tab===2 && tools?.(apply)}
       {tab===4 && <><Collection goalCount={goalCount} model={model} update={apply} collection={collection}/>{shopLink}</>}

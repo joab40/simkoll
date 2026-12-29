@@ -7,7 +7,7 @@ import { goggleOrder } from './legends-graphics/goggle-styles.js'
 import { GoggleIcon } from './legends-goggle-icon.jsx'
 import { DesignPanel } from './legends-design.jsx'
 import { wearsJammers, capNames, capOrder } from './legends-graphics/index.js'
-import { avatarOrder, clubCap, personalDetails, raceSuits, options, presets, initial } from '../shared/legends-player.js'
+import { avatarOrder, clubCap, huntCaps, personalDetails, raceSuits, options, presets, initial } from '../shared/legends-player.js'
 import { Cap, face, Item, LegendsLogo, loadTeam, palettes, torso } from './legends-wardrobe.jsx'
 import { Studio, useCoverSwitch, StudioFigure as Sprite, StudioControls, PlayButton } from './legends-studio-figures.jsx'
 
@@ -67,7 +67,8 @@ function CapOptions({ model, change, open, back }) {
   const current = model.cap
   const quick = [clubCap,19,15,20]
   if (current && !quick.includes(current)) quick[1] = current
-  const buttons = (open ? quick : capOrder).map(id =>
+  const available=capOrder.filter(id=>!huntCaps.includes(id))
+  const buttons = (open ? quick : available).map(id =>
     <button type="button" key={id} title={capNames[id]} aria-label={capNames[id]} aria-pressed={id===current}
       onClick={() => change(id===current ? 0 : id)}>
       <Cap id={id} />
@@ -76,7 +77,7 @@ function CapOptions({ model, change, open, back }) {
   if (open) return <div className="sl-field sl-cap-quick" role="group" aria-label="Badmössa">
     <div>Badmössa<small>{capNames[current]}</small></div>
     <div>{buttons}</div>
-    <button type="button" onClick={open}>Alla badmössor ({capOrder.length}) →</button>
+    <button type="button" onClick={open}>Alla badmössor ({available.length}) →</button>
   </div>
   return <div className="sl-caps" role="group" aria-label="Badmössor">
     <div className="sl-cap-header">

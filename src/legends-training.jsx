@@ -17,6 +17,8 @@ import { trainingArtist } from './legends-graphics/index.js'
 import { careerProgress,gameXp } from './legends-graphics/development.js'
 import { progressTurnLevel } from '../shared/legends-turn.js'
 import { progressUnderwaterLevel } from '../shared/legends-underwater.js'
+import { huntRewards,personalLimit } from '../shared/legends-hunt.js'
+import { HuntLink } from './legends-hunt.jsx'
 import { Sprite, face } from './legends-wardrobe.jsx'
 import { wearProduct } from '../shared/legends-outfit.js'
 import { openDemoTraining, demoDevelopment, demoLevels, demoPoints, demoWeek, demoTraining, storeDemoTraining } from './legends-demo.js'
@@ -38,7 +40,18 @@ function DemoCenter(key,shop,rules,memory,levels,gym,special,raceClass,favoriteS
       careerProgress(demoDevelopment(state.gainz,state,rules,levels).now,{levels,strokeCurve:special?.curve}):null
     const turnLevel=state.round?.turn?progressTurnLevel(before):undefined
     const underLevel=state.round?.breakout?progressUnderwaterLevel(before,state.round.breakout.stroke):undefined
-    const {next,...response}=trainingAction({state,revision,week,shop,gym,levels,special,raceClass,favoriteStroke,technique,turnLevel,underLevel,points:demoPoints},body,Date.now(),String(revision+1))
+    let {next,...response}=trainingAction({state,revision,week,shop,gym,levels,special,raceClass,favoriteStroke,technique,turnLevel,underLevel,huntGroup:'demo',points:demoPoints},body,Date.now(),String(revision+1))
+    if(body.hunt||body.action==='round-end'&&state.round?.hunt){
+      const current=response.center.hunt.week
+      const team={group:'demo',others:[[{week:current,group:'demo',stars:personalLimit}]]}
+      const award=huntRewards(next??state,current,team)
+      response.center.teamHunt={...award.progress,demo:true}
+      response.center.huntCaps=award.state.huntCaps??[]
+      if(award.state!==state){
+        next=award.state
+        response.center.revision=revision+1
+      }
+    }
     if(next){
       const credited=demoLevels(next,levels,revision)
       if(credited!==next)Object.assign(response.center,trainingView(credited,week,demoPoints,revision+1,shop))
@@ -254,7 +267,7 @@ function EnergyDetails({center,rules}){
   </details>
 }
 
-export default function TrainingCenter({fromProgress,homeLabel='Simhallen',initialGym=false,initialVenue,day,player,playingModel=player.model,showProgress,save,demoKey,back,start,guard,onRevoked,initialShop,initialAcademy,initialDrill,initialStroke,onProgress,openStudio,showPractice,fromPractice,demoMemory,progress,advise,free}){
+export default function TrainingCenter({fromProgress,homeLabel='Simhallen',initialGym=false,initialVenue,day,player,playingModel=player.model,showProgress,save,demoKey,back,start,guard,onRevoked,initialShop,initialAcademy,initialDrill,initialStroke,onProgress,openStudio,showPractice,fromPractice,demoMemory,progress,advise,free,openHunt,openClub,openCaps,fromCenter}){
   const publishedShop=usePublished('shop')
   const energyRules=usePublished('energy')?.value||defaultEnergyRules
   const levels=useLevelRules()
@@ -270,7 +283,8 @@ export default function TrainingCenter({fromProgress,homeLabel='Simhallen',initi
   const [game,setGame]=useState(null),[result,setResult]=useState(null)
   const [classicTurn,setClassicTurn]=useState(false),[no3d,setNo3d]=useState(false)
   const quickTurn=mode==='turn'&&!classicTurn&&!shop&&!academy&&!!area
-  const rhythm=academy&&(mode==='breakout'||mode==='finish')
+  const hunting=mode==='hunt'
+  const rhythm=academy&&(mode==='breakout'||mode==='finish'||hunting)
   const exchange=academy&&mode==='exchange'
   const quick=quickTurn||rhythm||exchange
   const QuickDrill=exchange?QuickExchange:QuickRhythm
@@ -307,7 +321,7 @@ export default function TrainingCenter({fromProgress,homeLabel='Simhallen',initi
         data.outfit={model:wearProduct(player.model,product(body.product),body.capPrint),revision:player.revision+1}
       }
       if(body.action!=='round-start')onProgress(data)
-      setCenter(data.center)
+      setCenter(old=>body.action==='round-start'&&hunting?{...data.center,teamHunt:old.teamHunt}:data.center)
       if(data.roundId){setGame(data.roundId);setResult(null)}
       if(data.result){
         const {through=1,coins=0,energy=0}=center?.levelRewards||{}
@@ -340,10 +354,10 @@ export default function TrainingCenter({fromProgress,homeLabel='Simhallen',initi
     else setMode(initialAcademy?'launch':null)
     setAcademy(initialAcademy)
     setArea(initialDrill==='turn'?stations.find(s=>s.id==='swim'):null)
-    send({action:'center'})
+    send({action:'center',...(initialDrill==='hunt'&&{hunt:true})})
   }
   useEffect(()=>{load()},[])
-  useNewEnergyDay(day,pending||live||!!error,()=>send({action:'center'}))
+  useNewEnergyDay(day,pending||live||!!error,()=>send({action:'center',...(hunting&&{hunt:true})}))
   function choose(s,m=s.modes[0],source=center,metric,location){
     if(locked.current)return
     setPreferred(location)
@@ -391,7 +405,7 @@ export default function TrainingCenter({fromProgress,homeLabel='Simhallen',initi
   }
   const directEntry=!!(initialGym||initialVenue||suggested)
   const backLabel=(game&&!quick)||(shop&&area)?'Övning':
-    fromProgress?'Min utveckling':fromPractice?'Träningsresultat':directEntry?homeLabel:initialDrill?'Testlopp':(area&&!initialGym)||(academy&&!initialAcademy)||(shop&&!fromHome)?'Träningscenter':homeLabel
+    initialDrill==='hunt'?fromCenter?'Träningscenter':homeLabel:fromProgress?'Min utveckling':fromPractice?'Träningsresultat':directEntry?homeLabel:initialDrill?'Testlopp':(area&&!initialGym)||(academy&&!initialAcademy)||(shop&&!fromHome)?'Träningscenter':homeLabel
   return <section className="tc" ref={view} aria-label={academy?'Startakademin':shop?'Simbutiken':'Träningscenter'}>
     {!shop&&!academy&&(!area||lift||room)&&<GymInterior venue={venue}/>}
     <div className="tc-top">
@@ -404,7 +418,12 @@ export default function TrainingCenter({fromProgress,homeLabel='Simhallen',initi
       </button>}</div>}
     {!center&&!error&&<p role="status">Hämtar din träning…</p>}
     {center&&shop&&<Shop player={player} openStudio={openStudio} initial={fromHome||!area?null:shop} center={center} pending={pending} send={send} train={choose}/>}
-    {center&&academy&&(!game||quick)&&<Academy model={playingModel} center={center} mode={mode}
+    {center&&hunting&&<QuickRhythm key={center.hunt.week+no3d} kind="breakout" hunt={center.hunt} flat={no3d} model={playingModel}
+      initialStroke={center.hunt.stroke} progress={progress?.now} center={center} receipt={result}
+      busy={pending} reset={resetQuick} finish={complete} refresh={()=>send({action:'center',hunt:true})} openStudio={openCaps} openClub={openClub}
+      prepare={options=>send({action:'round-start',mode:'fifteen',tier:0,breakout:{...options,week:center.hunt.week},limit:0,revision:center.revision})}
+      classic={()=>{resetQuick();setNo3d(true)}}/>}
+    {center&&academy&&!hunting&&(!game||quick)&&<Academy model={playingModel} center={center} mode={mode}
       choose={id=>{if(id!==mode){resetQuick();setNo3d(false);setMode(id)}}} limit={limit} setLimit={setLimit}
       tier={tier} pending={pending||!!live} play={()=>request('round-start')} no3d={no3d}>
       {(exchange||rhythm)&&<QuickDrill key={mode} kind={mode} model={playingModel} initialStroke={initialStroke||player.model.favoriteStroke}
@@ -431,6 +450,7 @@ export default function TrainingCenter({fromProgress,homeLabel='Simhallen',initi
           center.energy?'Du kan använda din energi och få XP även utan veckomål. Välj en övning här nedanför.':
           'Du har inga veckomål just nu. Du kan alltid öva fritt och köra testlopp.'}</p>
       </div>
+      {openHunt&&<HuntLink event={center.hunt} day={day} open={openHunt} disabled={pending}/>}
       <CoachPlan {...{player,center,send,progress}} busy={pending} advise={tip=>{
         if(tip.screen!=='center')return advise(tip)
         const {mode}=tip.options

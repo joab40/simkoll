@@ -6,7 +6,7 @@ import { angleScale,backProgress,forearmAngle,sweepProgress } from '../../shared
 import { characterTraits } from '../legends-graphics/identity.js'
 import { breastClock, breastKickTime, breakoutTime, crawlBreath, pulloutTime, standardTechnique, strokeClock, strokeProfile, surfaceBreath, surfaceTempo } from './technique.js'
 import { swimRace, eventLabel, eventCode, lengthsFor } from '../../shared/legends-km-engine.js'
-import { clubCap, presets, initial, options, strokeName } from '../../shared/legends-player.js'
+import { clubCap, huntCaps, presets, initial, options, strokeName } from '../../shared/legends-player.js'
 
 export const intro=-4.4
 export const footRelease=.118
@@ -71,7 +71,7 @@ function swimmer(p,pool,count,strokes){
 
 // Only change the 3D race kit. Club swimmers race in their own colours,
 // other lanes can keep their event caps. Never mutate the saved outfit.
-const raceKit=model=>model.swimClub||!model.cap?{...model,cap:clubCap}:model
+const raceKit=model=>(model.swimClub&&!huntCaps.includes(model.cap))||!model.cap?{...model,cap:clubCap}:model
 
 // A team has one continuous clock. Each swimmer has their own local clock
 // starting on the incoming touch, including (not adding) the takeover time.

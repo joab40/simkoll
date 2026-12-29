@@ -13,6 +13,7 @@ import { defaultGym, gymRules, gymWindow, gymPeriod, recordGym } from './legends
 import { exchangeRecord,scoreExchange } from './legends-exchange.js'
 import { turnRecord, turnRules, validTurn } from './legends-turn.js'
 import { rhythmRecord, breakoutRules, finishRules, rhythmScore, validRhythm } from './legends-rhythm.js'
+import { addHuntStar,huntView,recordBreakout,scoreHunt } from './legends-hunt.js'
 export { stations, stationFor, tiers, level, equipmentName } from './legends-shop.js'
 
 export const exercises = {
@@ -162,13 +163,14 @@ function practiceRelay(state,view,body,now,newId,day,tour,ledger,prices){
 
 // Same transitions for the local coach demo and the server. No balances, rewards,
 // identity, points or unlocked items are read from the browser request.
-export function trainingAction({state,week,points,revision,shop,special,gym=defaultGym,levels,raceClass,favoriteStroke,tour,ledger,raceDay,technique,turnLevel,underLevel},body,now=Date.now(),newId) {
+export function trainingAction({state,week,points,revision,shop,special,gym=defaultGym,levels,raceClass,favoriteStroke,tour,ledger,raceDay,technique,turnLevel,underLevel,huntGroup},body,now=Date.now(),newId) {
   const day=gymDay(now),monday=planningMonday(day)
   const prices=specialRules(special)
   function project(snapshot,rev,favorite=favoriteStroke){
     const center=trainingView(snapshot,week,points,rev,shop)
     const used=snapshot.favoriteChanges?.week===monday?snapshot.favoriteChanges.count:0
     return {...center,gymDay:day,gymProfile:strengthClass(raceClass),gym,specialPrices:prices,
+      hunt:huntView(snapshot,day),huntCaps:snapshot.huntCaps??[],lastBreakouts:snapshot.lastBreakouts,
       ...(snapshot.round?.entry&&{startEntry:snapshot.round.entry}),
       ...(snapshot.round?.mode==='pullup'&&snapshot.round.gym?.endurance&&{pullupEndurance:snapshot.round.gym.endurance}),
       pushupEndurance:pushupEndurance(center,gym,levels),
@@ -270,6 +272,12 @@ export function trainingAction({state,week,points,revision,shop,special,gym=defa
         strokes.includes(options?.stroke)&&typeof options.calm==='boolean'&&
         (limit===0||limit===5),'Kontrollera simsätt, tempo och energi för 3D-övningen.')
       next.round[kind]={stroke:options.stroke,calm:options.calm}
+      if(options.week!==undefined){
+        check(kind==='breakout'&&limit===0,'Teknikjakten spelas utan energi.')
+        check(options.week===view.hunt.week&&options.stroke===view.hunt.stroke,
+          'Veckans teknikjakt har ändrats. Hämta den nya utmaningen.',409)
+        next.round.hunt={week:view.hunt.week,group:huntGroup??null}
+      }
     }
     if(mode==='pushup'&&body.gym!==undefined){
       check(body.gym?.pb===true&&body.gym.kg===0&&body.squat===undefined,'Välj PB i armhävningar utan vikt.')
@@ -317,6 +325,19 @@ export function trainingAction({state,week,points,revision,shop,special,gym=defa
       const {stroke,calm}=round.finish||round.breakout
       const rhythm=round.finish?finishRules(stroke,calm):breakoutRules(stroke,calm)
       check(validRhythm(rhythm,ms,now-round.start),'Kontrollera rytmen och försök igen.')
+      if(round.hunt){
+        check(round.hunt.week===view.hunt.week&&stroke===view.hunt.stroke,
+          'En ny teknikvecka har börjat. Hämta nästa utmaning.',409)
+        const {hunt,contributes,...score}=scoreHunt(view.hunt,calm,ms)
+        next.hunt=hunt
+        if(contributes&&huntGroup&&huntGroup===round.hunt.group)
+          next.huntTeam=addHuntStar(state.huntTeam,hunt.week,huntGroup)
+        result={id:round.id,huntWeek:hunt.week,...score,energy:0,bonus:0,saved:0}
+        next.last=result
+        delete next.round
+        return {next,center:project(next,revision+1),result}
+      }
+      if(round.breakout)next.lastBreakouts=recordBreakout(state,stroke,calm,ms)
       rules={count:rhythm.targets.length,bonus:tiers[tier].bonus}
       const {score,hits}=rhythmScore(rhythm,ms)
       outcome={score,hits,saves:0}

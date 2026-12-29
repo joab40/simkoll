@@ -19,6 +19,9 @@ uniform vec3 eye;
 uniform float time;
 uniform vec4 lanes[8];
 uniform float pool,edge;
+#ifdef REMATCH
+uniform bool comparison;
+#endif
 vec3 world(vec2 uv) {
   vec4 p=invViewProj*vec4(uv*2.-1.,texture2D(depth,uv).r*2.-1.,1.);
   return p.xyz/p.w;
@@ -59,6 +62,14 @@ void main(){
     vec3 R=reflect(ray,normal);
     float fresnel=pow(1.-clamp(-dot(ray,normal),0.,1.),3.);
     vec2 shift=normal.xz*.19*min(path,.75)/max(1.,len*.46);
+    #ifdef REMATCH
+      // In the overhead drill, clear the view down to both swimmers.
+      // Preserve absorption at the pool floor and the wave at the surface.
+      if(comparison){
+        path*=mix(.12,1.,smoothstep(1.7,2.25,-p.y));
+        shift*=.18;
+      }
+    #endif
     vec2 uv=clamp(coord+shift,.001,.999);
     vec3 hit=world(uv);
     if(hit.y>.012){uv=coord;hit=p;}
@@ -69,6 +80,9 @@ void main(){
     float strands=exp(-19.*abs(n.y+.18*n.z));
     sea*=.48+.85*c;
     sea+=vec3(.01,.18,.19)*strands;
+    #ifdef REMATCH
+      if(comparison)sea=mix(sea,vec3(.005,.135,.34),.75);
+    #endif
     wet=mix(wet,sea,1.-exp(-path*1.1));
     wet.r*=exp(-path*.86);
     wet.gb*=vec2(1.,1.04);
@@ -126,6 +140,10 @@ export function waterPass(race,mobile=false){
     pool:{value:race.pool},edge:{value:race.lanes*1.25},
   }
   const defines=race.turnCutaway?{TURN_LANE:race.winner.lane-1}:{}
+  if(race.rematch){
+    defines.REMATCH=1
+    uniforms.comparison={value:false}
+  }
   const material=new T.ShaderMaterial({vertexShader,fragmentShader,uniforms,defines,depthTest:false,depthWrite:false})
   const quad=new T.Mesh(new T.PlaneGeometry(2,2),material)
   quad.frustumCulled=false
@@ -139,7 +157,11 @@ export function waterPass(race,mobile=false){
       uniforms.eye.value.copy(cam.position)
       uniforms.invViewProj.value.multiplyMatrices(cam.matrixWorld,cam.projectionMatrixInverse)
       uniforms.time.value=time
-      poses.forEach(({m},i)=>uniforms.lanes.value[race.swimmers[i].lane-1].set(m.x,m.dir,m.z,m.swim+.45*m.dolphin))
+      if(race.rematch)uniforms.comparison.value=!race.rematch.hidden
+      poses.forEach(({m},i)=>{
+        const lane=race.swimmers[i]
+        uniforms.lanes.value[lane.lane-1].set(m.x,m.dir,m.z,lane.hidden?0:m.swim+.45*m.dolphin)
+      })
       renderer.render(scene,camera)
     },
     dispose(){ripples.dispose();target.dispose();material.dispose();quad.geometry.dispose()},

@@ -1,0 +1,99 @@
+.sc-game button.hunt-link:not(.sl-race-button) {
+  position:relative;display:flex;align-items:center;text-align:left;gap:12px;width:100%;isolation:isolate;
+  min-width:0;overflow:hidden;padding:13px 15px;border:1px solid #57d6ff;border-radius:17px;
+  background:radial-gradient(ellipse at 2% 110%,#137fc1,transparent 58%),linear-gradient(112deg,#123979,#0d2754 65%,#0a1e47);
+  box-shadow:inset 0 1px 12px #80f9ff15,0 6px 12px #00112a44;color:white
+}
+.hunt-link::before {
+  content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+  background:repeating-linear-gradient(130deg,transparent 0 13px,#5eefff33 13px 16px);
+  mask-image:linear-gradient(90deg,black,transparent 26%,transparent 54%,black)
+}
+.hunt-link span {display:grid;gap:3px;flex:1}
+.hunt-link b {font-weight:850;font-size:clamp(16px,2.1cqw,20px);line-height:1.15;letter-spacing:-.03em}
+.hunt-link small {font-size:13px;font-weight:650;color:#b8f5ff;line-height:1.3}
+.hunt-link strong {display:flex;align-items:center;gap:6px;padding:8px 11px;background:#ffe26a;color:#051d38;
+  box-shadow:0 3px #d59318;border-radius:10px;font-size:14px;font-weight:850}
+.hunt-link i {font-style:normal;font-size:17px}
+.hunt-cap {display:block;width:68px;height:auto;filter:drop-shadow(0 4px 3px #01132180)}
+.hunt-link .hunt-cap {transform:rotate(-9deg)}
+.hunt-link:hover .hunt-cap {transform:rotate(-3deg)}
+.qb[data-hunt=true] {border-color:#3997be;background:radial-gradient(ellipse at 0 -12%,#12699e,transparent 47%),linear-gradient(155deg,#09284d,#03132a)}
+.qb[data-hunt=true] .qs {margin-bottom:0}
+.hunt-title {display:flex;justify-content:space-between;align-items:center;text-align:left;gap:6px}
+.hunt-title>div:last-child {display:grid;gap:2px;text-align:right;font-size:14px}
+.hunt-title>div:first-child small {letter-spacing:.11em;text-transform:uppercase;font-size:clamp(10px,2.4cqw,13px);font-weight:850;color:#88faff}
+.sl-relay .hunt-title h2 {margin:2px 0;color:#fff;line-height:1.1;letter-spacing:-.035em;font-size:clamp(25px,4.7cqw,36px)}
+.hunt-title>div:last-child small {color:#81ffce;font-weight:750}
+.hunt-awards {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:12px 0 0}
+.hunt-awards div {
+  border:1px solid #3a658c;border-radius:12px;display:flex;align-items:center;gap:8px;padding:9px;
+  color:#e4effe;font-size:14px;line-height:1.25;text-align:left;background:#061b39b0
+}
+.hunt-awards [data-medal=bronze] {--medal:#ffb07d}
+.hunt-awards [data-medal=silver] {--medal:#d3e8ff}
+.hunt-awards [data-medal=gold] {--medal:#ffcf47}
+.hunt-awards svg {color:var(--medal);width:29px;flex-shrink:0;opacity:.65}
+.hunt-awards small {display:block;margin-top:3px}
+.hunt-awards [data-won=true] {border-color:var(--medal);color:var(--medal);background:#12375e}
+.hunt-awards [data-won=true] svg {opacity:1;filter:drop-shadow(0 0 6px #ffdb6644)}
+.hunt-win {color:#ffdc66;font-size:15px;margin-top:12px;font-weight:850}
+@media (prefers-reduced-motion:no-preference) {
+  .hunt-awards [data-new=true] svg {animation:hunt-medal .6s ease-out}
+  @keyframes hunt-medal {0% {transform:scale(.6) rotate(-35deg)}50% {transform:scale(1.34) rotate(12deg)}}
+}
+.hunt-scores {position:absolute;pointer-events:none;inset:8px auto 42px 8px;display:grid;grid-template-rows:1fr 1fr;
+  align-items:start;gap:34px;text-align:left;font-size:clamp(12px,2.5cqw,15px);font-weight:780}
+.hunt-scores span {background:#011834e8;color:#a6faff;padding:5px 9px;border-radius:8px;box-shadow:inset 3px 0 #5ce5ff;justify-self:start}
+.hunt-scores span+span {box-shadow:inset 3px 0 #ffda44;color:#ffe781}
+.hunt-scores b {color:white;margin-left:4px}
+.hunt-scores em {font-style:normal;color:#aeefff;margin-left:6px}
+.hunt-lanes {height:100%;display:flex;flex-direction:column;touch-action:manipulation}
+.hunt-lanes .sl-water {flex:1;padding:5px 0;border-radius:0}
+.hunt-lanes .sl-lane {height:100%}
+.hunt-lanes[data-rival=false] .sl-water:first-child {display:none}
+.hunt-lanes .sl-water:first-child svg {filter:brightness(1.7) grayscale(1) sepia(1) hue-rotate(135deg);opacity:.8}
+.sc-game .qs .hunt-lanes[data-rival=true] ~ button.qs-replay:not(.sl-race-button) {top:50%;transform:translateY(-50%)}
+.hunt-lanes .sl-kick {transform:rotate(var(--pulse))}
+.hunt-lanes .sl-arm {transform:rotate(var(--reach))}
+.hunt-lanes :is([data-stroke=freestyle],[data-stroke=backstroke]) .sl-arm.opposite {transform:none}
+.hunt-group {
+  display:flex;align-items:center;gap:14px;text-align:left;margin-top:14px;padding:14px;
+  background:linear-gradient(110deg,#124266,#082142);border:1px solid #2e6794;border-radius:14px
+}
+.hunt-group>div {flex:1;min-width:0}
+.hunt-group .hunt-cap {width:clamp(58px,16cqw,104px)}
+.sc-game .hunt-group h3 {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;
+  color:white;font-size:clamp(15px,3cqw,19px);font-weight:800;line-height:1.25;margin:0}
+.hunt-group h3 span,.hunt-unlock {color:#ffda64}
+.sc-game .hunt-group p,.hunt-unlock {font-size:clamp(12px,2.5cqw,14px);line-height:1.38;margin:5px 0 0}
+.hunt-track {display:flex;gap:4px;margin:9px 0}
+.hunt-track i {border-radius:3px;flex:1;height:7px;background:#35618b}
+.hunt-track [data-full=true] {background:linear-gradient(90deg,#ffbf31,#ffe783)}
+.hunt-tools {display:flex;gap:5px;flex-wrap:wrap}
+.sc-game .hunt-tools button:not(.sl-race-button) {min-height:36px;font-size:13px;border:0;padding:5px 0;background:none;color:#80ebff}
+.qb[data-hunt=true] .qs-help {margin:12px 0 0}
+.qb .sl-race-foot {flex-wrap:wrap;row-gap:10px}
+@container career (max-width:560px){
+  .hunt-awards {gap:5px}
+  .hunt-awards div {display:grid;grid-template-columns:auto auto;gap:3px;justify-content:center;text-align:center;padding:7px 2px;font-size:13px}
+  .hunt-awards span {display:contents}
+  .hunt-awards small {grid-column:1/-1;margin:0;font-size:11px;align-self:start;line-height:1.12;text-wrap:balance}
+  .hunt-awards svg {width:18px}
+  .hunt-title>div:last-child {font-size:12px}
+  .hunt-title>div:last-child small {font-size:11px}
+  .hunt-group {gap:8px;padding:10px}
+  .hunt-group .hunt-cap {align-self:flex-start;margin-top:3px}
+  .qb .sl-race-foot {font-size:12px}
+  .hunt-link .hunt-cap {width:50px}
+  .sc-game button.hunt-link:not(.sl-race-button) {gap:8px;padding:10px}
+  .hunt-link strong {font-size:12px;gap:3px;padding:4px 7px}
+  .hunt-link small {font-size:12px}
+}
+@container career (max-width:370px){
+  .hunt-link .hunt-cap {width:38px}
+  .hunt-link strong {font-size:0;gap:0}
+  .hunt-awards small {font-size:10px}
+  .hunt-scores {gap:36px}
+  .hunt-group .hunt-cap {width:45px}
+}

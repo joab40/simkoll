@@ -1,5 +1,6 @@
 import { awardCareer } from './legends-graphics/development.js'
 import { tourDay } from '../shared/legends-tour-season.js'
+import { huntView } from '../shared/legends-hunt.js'
 import { raceCredit } from '../shared/legends-history.js'
 import { savedStarts } from '../shared/legends-practice.js'
 import { homeBalances, pooled, trainingView } from '../shared/legends-training.js'
@@ -42,7 +43,7 @@ export function demoDevelopment(played=demoGainz,state={},rules,levels){
   const past=weeks=>({real:{sprint:20*weeks,distance:13*weeks,technique:7*weeks,
     gym:25*weeks,land:25*weeks},played:{}})
   const real=past(16).real
-  return {areas:demoWeek,...savedStarts(state.practice),firstTurns:state.practice?.firstTurns,firstBreakouts:state.practice?.firstBreakouts,
+  return {areas:demoWeek,hunt:huntView(state,tourDay(),true),...savedStarts(state.practice),firstTurns:state.practice?.firstTurns,firstBreakouts:state.practice?.firstBreakouts,
     balances:homeBalances(trainingView(demoEnergy({...state,gainz:played},rules,levels),demoWeek,demoPoints)),week:past(16),month:past(12),quarter:past(4),
     now:{played,...raceCredit(state),...(state.poolKickGainz!=null&&{poolKickGainz:state.poolKickGainz}),...(state.ambition&&{ambition:state.ambition}),
       ...(state.strokeRemainders&&{strokeRemainders:state.strokeRemainders}),special:state.special,strokeGoals:state.strokeGoals,gearBonus:state.gearBonus||0,real:{...real,sprint:real.sprint+9,distance:real.distance+8,gym:real.gym+17,land:real.land+16}}}

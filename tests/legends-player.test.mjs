@@ -221,6 +221,13 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
         clock:{times:[1400,1500],reactions:[68],total:2900}}])
     }
     assert.equal(table,'swim_legends_players')
+    if(url.searchParams.get('select')?.includes('stars:training_state->huntTeam')){
+      assert.equal(url.searchParams.get('club_group'),'eq.junior')
+      return Response.json([
+        {profile_id:a,profiles:{training_group:'junior'},stars:rows.get(a).training_state.huntTeam},
+        {profile_id:b,profiles:{training_group:'junior'},stars:[{group:'junior',week:monday,stars:3}]},
+      ])
+    }
     if(url.searchParams.has('club_duels')&&!url.searchParams.has('profile_id')){
       assert.equal(url.searchParams.get('club_group'),'eq.junior')
       assert.equal(url.searchParams.get('club_duels'),'eq.true')
@@ -293,6 +300,7 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
       tour_ledger:select?.includes('tour_ledger:trial_state->ledger')?row.trial_state.ledger:undefined,
       social:select?.includes('social:training_state->socialStarts')?row.training_state.socialStarts:undefined,
       goal_count:select?.includes('goal_count:training_state->goalBonus->>count')?row.training_state.goalBonus?.count:undefined,
+      hunt_caps:select?.includes('hunt_caps:training_state->huntCaps')?row.training_state.huntCaps:undefined,
       tests:select?.includes('tests:trial_state->tests')?row.trial_state.tests:undefined,
       practice:select?.includes('practice:training_state->practice')?row.training_state.practice:undefined,
       gymHistory:select?.includes('gymHistory:training_state->gymHistory')?row.training_state.gymHistory:undefined,
@@ -1411,6 +1419,47 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
     assert.ok(!latest.weekEnergy.bonuses.some(b=>b.id==='quiz'))
     assert.equal(rows.get(a).training_revision,before+2)
     assert.deepEqual(next,await home())
+  })
+
+  await t.test('Veckans teknikjakt awards a wearable cap once for six group stars without spending energy',async()=>{
+    invites=[a,b]
+    rows.get(a).club_group='junior'
+    const {breakoutRules}=await import('../shared/legends-rhythm.js')
+    const open={action:'center',hunt:true}
+    let {center}=(await call(open)).data
+    assert.deepEqual(center.teamHunt,{total:3,own:0,unlocked:[]})
+    const {stroke,week,cap}=center.hunt
+    const energy=center.energy
+    const player=(await call()).data.player
+    const equip={...create,revision:player.revision,model:{...player.model,cap},huntCaps:[cap]}
+    assert.equal((await call(equip)).code,400)
+    for(let i=1;i<=3;i++){
+      const start=await call({action:'round-start',mode:'fifteen',tier:0,limit:0,
+        breakout:{week,stroke,calm:false},revision:center.revision})
+      assert.equal(start.code,200)
+      t.mock.timers.tick(5000)
+      const end={action:'round-end',roundId:start.data.roundId,revision:start.data.center.revision,
+        moves:breakoutRules(stroke,false).targets}
+      const saved=await call(end)
+      assert.equal(saved.code,200)
+      center=saved.data.center
+      assert.equal(saved.data.result.score,400)
+      assert.equal(center.energy,energy)
+      assert.equal(center.hunt.rounds,i)
+      assert.deepEqual(center.hunt.last.normal,end.moves)
+      assert.deepEqual(center.teamHunt,{total:3+i,own:i,unlocked:i===3?[cap]:[]})
+      assert.deepEqual(center.huntCaps,i===3?[cap]:[])
+      const retry=await call(end)
+      assert.deepEqual(retry.data.center.teamHunt,{total:3+i,own:i,unlocked:[]})
+      assert.equal(rows.get(a).training_state.huntTeam[0].stars,i)
+    }
+    assert.equal((await call(equip)).code,200)
+    assert.equal((await call()).data.player.model.cap,cap)
+    const again=(await call(open)).data.center
+    assert.deepEqual(again.huntCaps,[cap])
+    assert.deepEqual(again.teamHunt,{total:6,own:3,unlocked:[]})
+    const home=await call({action:'development',home:true})
+    assert.deepEqual(home.data.development.hunt,{week,stroke,cap,medals:again.hunt.medals,rounds:3})
   })
 })
 
