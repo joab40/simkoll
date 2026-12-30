@@ -212,7 +212,7 @@
 .legends-dialog h2 { font-size:20px; }
 @media (max-width:620px) {
   .legends-beta-settings label, .legends-beta-settings button { flex-basis:100%; }
-  .legends-grant .legends-player-actions button[aria-pressed] { flex:1; min-width:0; padding-inline:4px; }
+  .legends-grant .legends-player-actions button[aria-pressed] { flex:1 0 28%; min-width:0; padding-inline:4px; }
 }
 
 .legends-testers {

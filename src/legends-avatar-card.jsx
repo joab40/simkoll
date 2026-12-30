@@ -190,10 +190,10 @@ export default function AvatarCard({card,painted,profileId,ask,active,children,c
           offer={quick.coach} act={act} disabled={disabled||!active} busy={['half','all'].includes(activity?.pending)}/>}
       </div>
       <div className="sl-profile-level">
-        <b>Nivå {level} <span>{rank}</span></b><strong>{number(xp)} XP</strong>
+        <b>Avatarnivå {level} <span>{rank}</span></b><strong>{number(xp)} XP</strong>
       </div>
       <div className="sl-profile-bar"><i style={{width:percent+'%'}}/></div>
-      <span>{remaining} XP till nivå {level+1}</span>
+      <span>{remaining} XP till avatarnivå {level+1}</span>
       <CardReceipt activity={activity}/>
     </div>
     <div className="sl-profile-bank">

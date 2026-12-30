@@ -60,7 +60,7 @@ export function LoadoutButton({item,label,onClick,disabled,jammers}){
   </button>
 }
 
-export default function Shop({initial,center,send,pending,train,player,openStudio,testing=false}){
+export default function Shop({initial,avatarLevel,center,send,pending,train,player,openStudio,testing=false}){
   const raceId=wearOutfit(player.model,1).design?.print
   const first=families.find(f=>f.key===initial)||selection(stations[0],center.shop)[0]
   const [family,setFamily]=useState(first)
@@ -114,7 +114,7 @@ export default function Shop({initial,center,send,pending,train,player,openStudi
     setReceipt(!owned?{text:(upgrade?'Uppgraderat till ':'Du använder nu ')+item.name,price}:
       {text:restyle?'Nytt motiv · '+capName(selectedPrint,player.model.swimClub):active?'Träningsbonusen är av.':'Utrustningen är vald.'})
   }
-  const stationLabel=area.id==='swim'?'simhallen':area.id==='strength'?'gymmet':'landträningen'
+  const currentLevel=level(gainz)
   const note=item.mode
     ? item.effect==='shield'?'En räddad miss ger 50 spelpoäng och räknas som träff. Skyddet fylls på varje omgång.':
       item.effect==='boost'?'Ger extra Gainz för träffar när du använder energi.':
@@ -131,11 +131,17 @@ export default function Shop({initial,center,send,pending,train,player,openStudi
       {stations.map(a=><button type="button" key={a.id} aria-pressed={a===area} disabled={pending}
         onClick={()=>select(selection(a,center.shop)[0])}>{a.name}</button>)}
     </div>
-    <div className="gear-level">
-      <b>Nivå {level(gainz)}</b>
+    <section className="gear-progress" aria-label="Din nivå i butiken">
+      <div className="gear-level">
+        <b>{area.name} · nivå {currentLevel}</b>
+        <span>{number(100-gainz%100)} Gainz till nivå {currentLevel+1}</span>
+      </div>
       <div className="tc-track" aria-hidden="true"><i style={{width:gainz%100+'%'}}/></div>
-      <span>{gainz%100} / 100 Gainz</span>
-    </div>
+      <div className="gear-explain">
+        <span>{number(gainz)} Gainz i {area.name} · Här låser du upp utrustning med Gainz.</span>
+        <span>{avatarLevel?'Din avatarnivå är '+avatarLevel+' (XP).':'Din avatarnivå bygger på XP.'}</span>
+      </div>
+    </section>
     <div className="gear-kinds" role="group" aria-label="Utrustningstyp" style={{'--kinds':inventory.length}}>
       {inventory.map(f=>{
         const selected=f===family
@@ -151,7 +157,7 @@ export default function Shop({initial,center,send,pending,train,player,openStudi
         </button>
       })}
     </div>
-    {tech?<TechShop {...{center,player,pending,send,jammers,raceId,item,family}} select={entry=>select(family,entry)}/>:<>
+    {tech?<TechShop {...{center,player,pending,send,jammers,raceId,item,family,currentLevel}} train={testing?null:()=>train(area,mode)} select={entry=>select(family,entry)}/>:<>
     <div className="gear-rack">
       <div className="gear-variants" role="group" aria-label="Modell" style={{'--columns':family.items.length}}>
         {family.items.map(base=>{
@@ -160,9 +166,9 @@ export default function Shop({initial,center,send,pending,train,player,openStudi
           return <button key={entry.id} type="button" aria-pressed={item.id===entry.id} disabled={pending}
             onClick={()=>select(family,base)} style={{'--hue':entry.color}}
             aria-label={entry.name+', '+(status.active?'vald':status.owned?'ägs':
-              (status.missing?'kräver nivå '+entry.level+', ':'')+(status.price?status.price+' mynt':'gratis'))}>
+              (status.missing?'kräver nivå '+entry.level+' i '+area.name+', ':'')+(status.price?status.price+' mynt':'gratis'))}>
             <GearArt item={entry} jammers={jammers}/>
-            <span>{entry.label}<small>{status.active?(swimwear?'Bonus på':'Vald'):status.owned?'Äger':status.missing?'Nivå '+entry.level:'Upplåst'}</small></span>
+            <span>{entry.label}<small>{status.active?(swimwear?'Bonus på':'Vald'):status.owned?'Äger':status.missing?'Kräver nivå '+entry.level:'Upplåst'}</small></span>
             <b>{status.owned?'✓':status.price?number(status.price)+' ◉':'Gratis'}</b>
           </button>
         })}
@@ -179,7 +185,7 @@ export default function Shop({initial,center,send,pending,train,player,openStudi
           </div>}
         </div>
         <div className="gear-description">
-          <div className="sc-caption">{swimwear?'Träning':area.name} · {owned?'I samlingen':'Nivå '+item.level}</div>
+          <div className="sc-caption">{area.name} · {owned?'I samlingen':missing?'Kräver nivå '+item.level:'Upplåst'}</div>
           <h3 aria-live="polite">{item.name}{cap && ' · '+capName(selectedPrint,player.model.swimClub)}{item.icon==='swim' && ' · '+options.goggles[preview.goggles]}</h3>
           <GearEffects item={item} compare={compare}/>
           <p>{(item.mode?exercises[mode].title+' · ':'')+note}</p>
@@ -200,14 +206,14 @@ export default function Shop({initial,center,send,pending,train,player,openStudi
               <strong>✓ {receipt.text}</strong>
               {receipt.price!=null && <span>{receipt.price?'Betalat '+number(receipt.price)+' mynt':'Gratis'} · {number(center.coins)} mynt kvar</span>}
             </> : owned ? active?(swimwear?'Träningsbonus på':'Används nu'):'Finns i din samling' : <>
-              {missing>0 && <span>Samla {missing} Gainz till i {stationLabel} för nivå {item.level}.</span>}
+              {missing>0 && <span>Du har nivå {currentLevel} i {area.name}. {number(missing)} Gainz kvar till nivå {item.level}.</span>}
               {short>0 && <span>Du saknar {number(short)} mynt.</span>}
               {!missing&&!short && <span>{price?'Efter köpet har du '+number(center.coins-price)+' mynt kvar.':'En bättre modell finns redan i din samling.'}</span>}
               {upgrade && <span>Du behåller dina tidigare modeller.</span>}
             </>}
           </div>
           <button type="button" disabled={!selectable} className={owned?'gear-use':'sc-primary'} onClick={()=>purchase()}>
-            {pending?'Sparar…':missing?'Låst · nivå '+item.level:restyle?'Byt motiv gratis':
+            {pending?'Sparar…':missing?area.name+' · nivå '+item.level+' krävs':restyle?'Byt motiv gratis':
               equip?(swimwear?'Aktivera bonus':'Använd'):active?(item.mode?'Ta bort bonus':'Vald'):
               swimwear?(price?'Köp med bonus · '+number(price)+' mynt':'Hämta med bonus gratis'):
               !price?'Hämta och använd gratis':(upgrade?'Uppgradera':'Köp och använd')+' · '+number(price)+' mynt'}</button>

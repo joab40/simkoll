@@ -1,8 +1,12 @@
 import { supabaseRequest } from './supabase.js'
 import { trainingGroupId } from '../shared/club-modules.js'
 import { planningMonday,planningAddDays } from '../shared/weekly-planning.js'
-import { defaultEnergyRules,energyRulesError,weeklySources } from '../shared/legends-energy.js'
+import { defaultEnergyRules,energyRulesError,energySources,weeklySources } from '../shared/legends-energy.js'
 import { pooled } from '../shared/legends-training.js'
+
+// SQL 219 publishes the increase with a timestamp. Unpublished dates in
+// the historical ledger must retain the original rate, including missed days.
+const historicalDefaults={...defaultEnergyRules,daily:10}
 
 // The server owns the clock, the profile, the group and the last paid date.
 // Closed weeks use the last published settings of that week. Daily amounts
@@ -13,13 +17,13 @@ export async function readEnergy(player,profileId,group,today){
   const dailyFrom=receipt?.day?planningAddDays(receipt.day,1):player.energy_since
   const response=await supabaseRequest('rpc/swim_legends_energy_weeks',{method:'POST',
     body:JSON.stringify({p_profile_id:profileId,p_group_id:trainingGroupId(group)||null,
-      p_from:from,p_daily_from:dailyFrom,p_today:today,p_defaults:defaultEnergyRules})})
+      p_from:from,p_daily_from:dailyFrom,p_today:today,p_defaults:historicalDefaults})})
   if(!response.ok)return null
   const weeks=await response.json()
   // Never move the receipt past a truncated response or a missing week.
   if(!Array.isArray(weeks)||weeks.at(-1)?.week_start!==planningMonday(today)||
     weeks.some((w,i)=>w.week_start!==planningAddDays(from,7*i)||energyRulesError(w.rules)||
-      !Number.isInteger(w.daily_energy)||w.daily_energy<0||w.daily_energy>7*25||
+      !Number.isInteger(w.daily_energy)||w.daily_energy<0||w.daily_energy>7*energySources.daily.max||
       weeklySources.some(id=>typeof w[id]!=='boolean')))return null
   return weeks
 }

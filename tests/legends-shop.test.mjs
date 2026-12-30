@@ -21,6 +21,15 @@ function account(gainz={},points=1000,previous={}) {
   }
 }
 
+test('tech suit unlocks at 300 pool Gainz even when other areas have higher levels',()=>{
+  const item=product('tech-valor-pink')
+  const shop=turn=>account({turn,launch:10,glide:20,fifteen:30,squat:700,rope:500})
+  assert.equal(availability(shop(201).view(),item).missing,39)
+  assert.throws(()=>shop(201).buy(item.id),/nivå 4 i Simhallen. 39 Gainz kvar/)
+  assert.equal(availability(shop(240).view(),item).missing,0)
+  shop(240).buy(item.id)
+})
+
 test('All 59 products are attainable and only training equipment activates a training effect',()=>{
   assert.equal(families.length,16)
   assert.equal(catalog.filter(x=>x.cost).length,59)

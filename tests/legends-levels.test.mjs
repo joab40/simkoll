@@ -25,7 +25,7 @@ test('cumulative thresholds, intervals, next prize and fractions agree at every 
   assert.equal(levelAt(40).percent,50)
   assert.equal(levelAt(575+250*100000).level,100007)
   assert.deepEqual(levelGains(1,100007),{coins:1000145,energy:40})
-  assert.equal(levelAt(gameXp(defaultEnergyRules.welcome+defaultEnergyRules.daily)).level,2)
+  assert.equal(levelAt(gameXp(defaultEnergyRules.welcome+defaultEnergyRules.daily)).level,3)
 })
 
 test('custom rules require whole, increasing XP and bounded rewards, with safe fallback',()=>{

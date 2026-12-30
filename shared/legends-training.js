@@ -239,7 +239,7 @@ export function trainingAction({state,week,points,revision,shop,special,gym=defa
     }else if (body.action==='gear') {
       check((body.shopRevision??0)===(shop?.revision??0)&&(!shop||body.quotedPrice===price),'Butiken har uppdaterats. Hämta sortimentet igen.',409)
       check(!owned,'Du äger redan utrustningen.')
-      check(!missing,'Du behöver nivå '+item.level+' för att köpa den här utrustningen.')
+      check(!missing,'Du behöver nivå '+item.level+' i '+stations.find(area=>area.id===item.station).name+'. '+missing+' Gainz kvar.')
       check(!short,'Du har inte tillräckligt med spelmynt.')
       check(body.quotedPrice===undefined||body.quotedPrice===price,'Priset har ändrats. Hämta shoppen igen.',409)
       next.shopVersion=2

@@ -111,10 +111,10 @@ function Balances({now,levels,balances,go,level=now?.level,xp=now?.xp,currentCoi
   const daily=today==null?'':today?'+'+today+' idag':'Ingen dagsenergi'
   return <div className="sl-home-stats">
     <button className="sl-home-progress" type="button" onClick={()=>go('progress')}
-      aria-label={now?'Min utveckling, nivå '+now.level+', '+number(now.xp)+' XP, '+levelAt(now.xp,levels).remaining+' XP till nästa nivå':'Min utveckling'}>
+      aria-label={now?'Min utveckling, avatarnivå '+now.level+', '+number(now.xp)+' XP, '+levelAt(now.xp,levels).remaining+' XP till nästa nivå':'Min utveckling'}>
       <Crest level={level??'–'}/>
       <span>
-        <span className="sl-home-line"><strong>Nivå {level??'–'} <span>{now?.rank}</span></strong><b>{number(xp)} XP</b></span>
+        <span className="sl-home-line"><strong>Avatarnivå {level??'–'} <span>{now?.rank}</span></strong><b>{number(xp)} XP</b></span>
         <span className="sl-home-meter"><i style={{width:stage.percent+'%'}}/></span>
         <span className="sl-home-line"><small>Min utveckling ›</small>{now && <small>{stage.remaining} XP till nivå {level+1}</small>}</span>
       </span>

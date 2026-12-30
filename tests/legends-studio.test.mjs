@@ -201,7 +201,7 @@ test('only assigned coaches draft, publication requires a lead, conflicts preser
   assert.deepEqual((await call('head_coach',{...special,revision:1})).live,special.value)
   const energy={action:'studio-publish',kind:'energy',value:{...defaultEnergyRules,daily:7,quiz:0},revision:0}
   await assert.rejects(call('coach',energy),{status:403})
-  await assert.rejects(call('head_coach',{...energy,value:{...energy.value,daily:26}}),{status:400})
+  await assert.rejects(call('head_coach',{...energy,value:{...energy.value,daily:101}}),{status:400})
   assert.deepEqual((await call('coach',{...energy,action:'studio-save'})).live,defaultEnergyRules)
   assert.deepEqual((await call('head_coach',{...energy,revision:1})).live,energy.value)
   const goals={action:'studio-publish',kind:'goals',value:defaultGoalRules,revision:0}

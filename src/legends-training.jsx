@@ -108,7 +108,7 @@ function StationCard({area,center,playingModel,onChoose}){
   return <button type="button" className={'tc-card tc-'+area.id} onClick={onChoose}>
     <Canvas mode={mode} model={playingModel} tier={kitTier(center,area)} extra={center.extras[mode]}/>
     <div className="tc-card-copy">
-      <small>{area.id==='dryland'?'Vid läktaren':area.name} · {gains} Gainz</small>
+      <small>{area.id==='dryland'?'Vid läktaren':area.name} · nivå {level(gains)} · {gains} Gainz</small>
       <b>{area.title} <span>→</span></b>
       <div className="tc-details"><span>{row.rest?'Vila / ledigt':row.target?row.done+' av '+row.target+' pass':'Veckomål saknas'}</span>
         <strong>{row.target&&!row.rest?'+'+row.earned+' energi':center.energy?'Använd energi':'Öva fritt'}</strong></div>
@@ -446,7 +446,7 @@ export default function TrainingCenter({initialCoach,fromProgress,homeLabel='Sim
         {error.refresh?'Hämta igen':'Försök igen'}
       </button>}</div>}
     {!center&&!error&&<p role="status">Hämtar din träning…</p>}
-    {center&&shop&&<Shop player={player} openStudio={openStudio} initial={fromHome||!area?null:shop} center={center} pending={pending} send={send} train={choose}/>}
+    {center&&shop&&<Shop avatarLevel={progress?.now?.level} player={player} openStudio={openStudio} initial={fromHome||!area?null:shop} center={center} pending={pending} send={send} train={choose}/>}
     {center&&hunting&&<QuickRhythm key={center.hunt.week+no3d} kind="breakout" hunt={center.hunt} flat={no3d} model={playingModel}
       initialStroke={center.hunt.stroke} progress={progress?.now} center={center} receipt={result}
       busy={pending} reset={resetQuick} finish={complete} refresh={()=>send({action:'center',hunt:true})} openStudio={openCaps} openClub={openClub}

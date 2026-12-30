@@ -1,9 +1,9 @@
 import { favoriteStrokes,strokeName } from './legends-player.js'
 import { validCoinGrant } from './swim-legends.js'
 
-export const energyGrantLimit=100
+export const energyGrantLimit=1000
 export const validEnergyGrant=n=>Number.isInteger(n)&&n>=1&&n<=energyGrantLimit
-export const energyGrantOptions=[10,20,50,energyGrantLimit]
+export const energyGrantOptions=[10,20,50,100,500,energyGrantLimit]
 export const skillValue=({trained,offset})=>Math.min(100,Math.max(0,trained+offset))
 
 // Each edit targets an absolute game value. Store only its difference from

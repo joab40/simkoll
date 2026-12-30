@@ -56,6 +56,10 @@
 .ts-stats dl div+div {border-left:1px solid #5783a56e}
 .ts-stats dt {color:var(--pale);font-size:12px}
 .ts-stats dd {margin:0;font-size:clamp(16px,2cqw,22px);font-weight:850}
+.ts-unlock {display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;padding:12px;border-radius:12px;background:#061930;border:1px solid #346487}
+.ts-unlock div {display:grid;gap:3px;flex:1 1 200px;color:var(--pale);font-size:14px;line-height:1.35}
+.ts-unlock strong {color:var(--gold);font-size:16px}
+.tc .ts-unlock button {flex:auto;font-size:14px;min-height:44px;color:var(--cyan);border-color:#45a4c8}
 .tc .ts-payment button {flex:auto;font-size:16px;min-height:46px;padding:9px 13px}
 .ts-card footer {grid-column:1/-1;background:#00112488;padding:13px 20px;border-top:1px solid #5486b95e;text-align:center}
 .ts-card footer strong {color:#fff;margin-left:4px}

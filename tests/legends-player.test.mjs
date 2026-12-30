@@ -1157,7 +1157,7 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
     const started=await call({action:'round-start',mode:'rope',tier:0,limit:25,revision:0})
     const snapshot=(await manage(a)).data.tester
     const grant={action:'add-energy',confirmed:true,amount:20,snapshot}
-    for(const amount of [0,-5,1.5,101,'20',null]){
+    for(const amount of [0,-5,1.5,1001,'20',null]){
       assert.equal((await manage(a,{...grant,amount})).code,400)
     }
     assert.equal((await manage(a,grant,'swim')).code,403)
@@ -1182,6 +1182,10 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
     assert.equal(result.code,200)
     assert.equal(result.data.center.energy,136)
     assert.equal(result.data.center.reserve,100)
+    const full=await manage(a,{...grant,amount:1000,snapshot:(await manage(a)).data.tester})
+    assert.equal(full.data.giftEnergy,1120)
+    assert.equal((await home()).energy,1136)
+    assert.equal(audits.at(-1).details.amount,1000)
     const updated=(await manage(a)).data.tester
     assert.equal((await manage(a,{action:'reset-player',confirmed:true,snapshot:updated})).code,200)
     assert.equal((await manage(a,grant)).code,409)
@@ -1251,7 +1255,7 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
     assert.equal((await card({...apply,snapshot:{...snapshot,coins:42}})).code,409)
     assert.equal((await card(apply,'swim')).code,403)
     assert.equal((await call(apply)).code,403)
-    for(const bad of [{raceClass:'Herr-junior'},{coins:10001},{energy:-5},{coins:'10'},{energy:0.5},{energy:101},{skills:{xp:10}},
+    for(const bad of [{raceClass:'Herr-junior'},{coins:10001},{energy:-5},{coins:'10'},{energy:0.5},{energy:1001},{skills:{xp:10}},
       {skills:{start:101}},{skills:{power:-1}},{skills:{start:'0'}},{skills:{constructor:1}},{model:initial},{favoriteStroke:'crawl'},{favoriteStroke:null},
       {coins:0,energy:0,skills:{}}]){
       assert.equal((await card({...apply,changes:{...apply.changes,...bad}})).code,400)
@@ -1292,6 +1296,10 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
     assert.equal((await card(specialize)).code,409)
     assert.deepEqual(rows.get(a).model,{...player.model,favoriteStroke:'backstroke'})
     assert.equal(audits.at(-1).details.favoriteStroke,'backstroke')
+    const grant=await card({...apply,snapshot:changedStroke,changes:{coins:0,energy:1000,skills:{}}})
+    assert.equal(grant.code,200)
+    assert.equal(grant.data.card.energy,changedStroke.energy+1000)
+    assert.equal(audits.at(-1).details.energy,1000)
     const reset={action:'reset-player',confirmed:true,snapshot:(await manage(a)).data.tester}
     assert.equal((await manage(a,reset)).code,200)
   })
@@ -1671,7 +1679,7 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
     assert.equal(second.data.center.energy,opening.energy)
     assert.deepEqual(second.data.center.energyBonus.awards,{planning:12})
     assert.equal(rows.get(a).training_revision,before+1)
-    assert.deepEqual(bonusQueries[0],{p_profile_id:a,p_group_id:'junior',p_defaults:defaultEnergyRules,
+    assert.deepEqual(bonusQueries[0],{p_profile_id:a,p_group_id:'junior',p_defaults:{...defaultEnergyRules,daily:10},
       p_from:monday,p_daily_from:today,p_today:today})
     assert.deepEqual(await home(),opening)
     logged=true

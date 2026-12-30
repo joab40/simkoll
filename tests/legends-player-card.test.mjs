@@ -3,10 +3,19 @@ import test from 'node:test'
 import { careerHistory } from '../shared/legends-history.js'
 import { raceSkills } from '../shared/legends-km-engine.js'
 import { initial } from '../shared/legends-player.js'
-import { reviewPlayerEdit, skillValue } from '../shared/legends-player-card.js'
+import { energyGrantOptions,reviewPlayerEdit, skillValue } from '../shared/legends-player-card.js'
 import { beginTrial } from '../shared/legends-trials.js'
 import { careerProgress } from '../src/legends-graphics/development.js'
 import { rewardChanges, rewardReceipt } from '../src/legends-home.js'
+
+test('monitor offers a 1000 grant and verifies the reviewed balance before saving',()=>{
+  const card={coins:150,energy:25,skills:{}}
+  assert.equal(energyGrantOptions.at(-1),1000)
+  const review=energy=>reviewPlayerEdit(card,{coins:0,energy,skills:{}})
+  for(const n of energyGrantOptions)assert.equal(review(n).next.energy,25+n)
+  assert.equal(review(1001),null)
+  assert.equal(card.energy,25)
+})
 
 test('Additional energy shows once on both legacy and current receipts, independent of energy spent',()=>{
   const now={training:100,xp:100}

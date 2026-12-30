@@ -35,7 +35,7 @@ function SuitStats({stats,owned}){
   </section>
 }
 
-export default function TechShop({family,item,player,center,send,select,pending,raceId,jammers}){
+export default function TechShop({family,item,player,center,send,select,pending,raceId,jammers,currentLevel,train}){
   const [fitting,tryOn]=useState(false)
   const [receipt,confirm]=useState('')
   const rail=useRef(null)
@@ -86,13 +86,13 @@ export default function TechShop({family,item,player,center,send,select,pending,
         const suit=priced(entry,center.shop)
         const mine=center.owned.includes(suit.id)
         const left=mine&&suitCondition(center,suit.id).left
-        const status=mine?(left?left+' lopp kvar':'Utsliten'):'Nivå '+suit.level+' · '+priceLabel(suit.cost)
+        const status=mine?(left?left+' lopp kvar':'Utsliten'):(currentLevel<suit.level?'Simhallen · nivå '+suit.level:'Upplåst')
         return <button type="button" key={suit.id} disabled={pending} aria-pressed={suit.id===item.id}
-          aria-label={suit.name+(suit.id===raceId?', vald för lopp':'')+', '+status}
+          aria-label={suit.name+(suit.id===raceId?', vald för lopp':'')+', '+status+(mine?'':', '+priceLabel(suit.cost))}
           style={{'--accent':suit.color}} onClick={()=>choose(entry)}>
           <GearArt item={suit} jammers={jammers}/>
           <span>{suit.id===raceId?'✓ ':''}{suit.label}</span>
-          <small>{status}</small>
+          <small>{status}{!mine&&<><br/>{priceLabel(suit.cost)}</>}</small>
         </button>
       })}
     </div>
@@ -105,26 +105,32 @@ export default function TechShop({family,item,player,center,send,select,pending,
       <div className="ts-info">
         <div className="ts-tags">
           {item.rarity&&<b>✦ Rare</b>}
-          {jammers?'Jammer':'Knälång dräkt'} · Nivå {item.level}
+          {jammers?'Jammer':'Knälång dräkt'} · {owned?'I samlingen':missing?'Kräver nivå '+item.level+' i Simhallen':'Upplåst i Simhallen'}
           {inRace&&<strong>✓ Vald för lopp</strong>}
         </div>
         <h4 aria-live="polite">{item.name}</h4>
         <p><b>{profile.name}</b> · {profile.detail}</p>
         <SuitStats {...{stats,owned}}/>
+        {missing>0&&<div className="ts-unlock" role="status">
+          <div><strong>Simhallen · du har nivå {currentLevel}</strong>
+            <span>{number(missing)} Gainz kvar till nivå {item.level}. Träna vändningar eller starter med energi.</span></div>
+          {train&&<button type="button" disabled={pending} onClick={train}>Träna vändningar →</button>}
+        </div>}
         <div className="ts-payment">
           {(!owned||renew)&&<button type="button" className="sc-primary" disabled={pending||!!missing||cost>center.coins} onClick={purchase}>
-            {missing?'Låst · nivå '+item.level:(renew?'Förnya':'Köp')+' · '+priceLabel(cost)}</button>}
+            {missing?'Låst · '+priceLabel(cost):(renew?'Förnya':'Köp')+' · '+priceLabel(cost)}</button>}
           {owned&&<button type="button" className={inRace||renew?'':'sc-primary'} onClick={wear} disabled={pending}>
             {inRace?'Ta av i lopp':renew?'Välj utan tidsbonus':'Välj för lopp'}</button>}
         </div>
-        <small role="status">{receipt|| (missing?'Samla '+number(missing)+' Gainz till i Simhallen.':cost>center.coins?
+        {(!missing||cost>center.coins)&&<small role="status">{receipt|| (cost>center.coins?
           'Du saknar '+priceLabel(cost-center.coins)+'.':!owned?'Efter köp har du '+priceLabel(center.coins-cost)+' kvar.':
-          renew?'Förnya för 20 nya lopp. Du behåller statistiken.':inRace?'Du använder modellen i din tävlingsstil.':'Du äger den här modellen.')}</small>
+          renew?'Förnya för 20 nya lopp. Du behåller statistiken.':inRace?'Du använder modellen i din tävlingsstil.':'Du äger den här modellen.')}</small>}
       </div>
       <footer>Träningsbonus i Vändningar <strong>{training?.name||'Ingen vald'}</strong>{training&&' · Behålls när du byter techdräkt'}</footer>
     </article>
     <details>
       <summary>Så fungerar tävlingsdräkterna</summary>
+      <p>Techdräkter låses upp med Gainz i Simhallen. Nivå 1 börjar på 0 Gainz, nivå 2 på 100, nivå 3 på 200 och nivå 4 på 300. Du behåller dina Gainz när du handlar.</p>
       <p>Välj för lopp uppdaterar din tävlingsstil. Du behåller dina vanliga kläder. Techdräkten ger en tidsbonus i spelet. Träningsdräkterna Start, Plus och Max ger extra Gainz i Vändningar.</p>
       <p>De första tio loppen har full kompression. Därefter avtar den till noll efter 20 lopp. Förnya för en fjärdedel av priset, avrundat uppåt. Du behåller dina resultat och dräktens utseende.</p>
       <p>Sparade testlopp, Rekordjakten, dueller och tourlopp räknas, även vid simulering. Träning, repriser, KM och lagkapp sliter inte på dräkten.</p>

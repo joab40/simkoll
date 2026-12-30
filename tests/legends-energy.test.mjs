@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import { defaultEnergyRules as rules, energyRulesError,weeklySources } from '../shared/legends-energy.js'
+import { defaultEnergyRules, energyRulesError,weeklySources } from '../shared/legends-energy.js'
 import { settleEnergy } from '../server/legends-energy.js'
 import { developmentHistory,trainingWeeks } from '../server/legends-training.js'
 import { homeBalances,roundLimits,trainingAction,trainingView } from '../shared/legends-training.js'
@@ -9,10 +9,24 @@ import { careerProgress } from '../src/legends-graphics/development.js'
 import { rewardReceipt,rewardChanges } from '../src/legends-home.js'
 import { demoEnergy, demoWeek, openDemoTraining } from '../src/legends-demo.js'
 
+// Legacy published rates must still settle correctly for returning players.
+const rules={...defaultEnergyRules,daily:10}
 const monday='2027-01-04'
 const row={week_start:monday,daily_energy:rules.daily,rules}
 const player={training_state:{},training_revision:0}
 const earn=(source,rows=[row],today=monday)=>settleEnergy(source,rows,today,rules)
+test('100 daily is valid, credited once and banked across a full week independently of XP',()=>{
+  const rules=defaultEnergyRules
+  assert.equal(rules.daily,100)
+  assert.equal(energyRulesError(rules),undefined)
+  assert.ok(energyRulesError({...rules,daily:101}))
+  const week={week_start:monday,rules,daily_energy:700}
+  const paid=settleEnergy(player,[week],'2027-01-10',rules)
+  assert.equal(paid.training_state.reserve.shared,750)
+  assert.equal(paid.training_state.energyBonus.today,100)
+  assert.equal(settleEnergy(paid,[week],'2027-01-10',rules),paid)
+})
+
 test('spending the balance at night gives exactly one new daily credit in the morning',()=>{
   const night=earn(player)
   const empty={...night,training_state:{...night.training_state,reserve:{shared:0}}}
@@ -201,4 +215,29 @@ test('SQL 196 uses Stockholm days, scoped activity flags and published daily rat
   assert.equal((await lookup('2027-01-11','2027-01-11','2027-01-12'))[0].daily_energy,0)
   assert.equal((await lookup('2027-03-28','2027-03-22'))[0].daily_energy,70)
   assert.equal((await lookup('2027-10-31','2027-10-25'))[0].daily_energy,70)
+})
+
+test('SQL 219 publishes 100 once, preserves old days and keeps draft fields private',{skip:!process.env.SIMKOLL_PGLITE_MODULE},async t=>{
+  const {PGlite}=await import(process.env.SIMKOLL_PGLITE_MODULE)
+  const db=new PGlite()
+  t.after(()=>db.close())
+  await db.exec(`create role anon; create role authenticated; create role service_role;
+    create table app_settings(setting_key text primary key, setting_value jsonb, updated_at timestamptz);`)
+  const run=async name=>db.exec(await readFile(new URL('../supabase/migrations/'+name+'.sql',import.meta.url),'utf8'))
+  await run('193_swim_legends_studio')
+  await db.exec('alter table swim_legends_studio drop constraint swim_legends_studio_kind_check')
+  const migrate=()=>run('219_swim_legends_daily_energy')
+  const live=async()=> (await db.query("select setting_value as setting from app_settings where setting_key='swim_legends_energy'")).rows[0].setting
+  await migrate()
+  assert.deepEqual(await live(),{revision:1,value:defaultEnergyRules})
+  await db.exec('truncate swim_legends_studio,app_settings')
+  const prior={...rules,daily:7,quiz:13}
+  const draft={...prior,quiz:20}
+  await db.query("insert into swim_legends_studio values ('energy',1,true,'1','A',$1,now()-interval '10 days'),('energy',2,false,'1','A',$2,now())",[JSON.stringify(prior),JSON.stringify(draft)])
+  await migrate()
+  await migrate()
+  assert.deepEqual(await live(),{revision:3,value:{...prior,daily:100}})
+  const saved=(await db.query("select published,payload from swim_legends_studio order by revision")).rows
+  assert.deepEqual(saved,[{published:true,payload:prior},{published:false,payload:draft},
+    {published:true,payload:{...prior,daily:100}},{published:false,payload:{...draft,daily:100}}])
 })

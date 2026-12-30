@@ -64,7 +64,7 @@ function EditValues({card,draft,change,review,cancel,confirm}){
       <label>Ge spelmynt<input type="text" inputMode="numeric" placeholder="0" value={draft.coins}
         onChange={e=>update('coins',e.target.value)}/><small>Upp till {format(LEGENDS_COIN_GRANT_LIMIT)} mynt</small></label>
       <label>Ge energi<input type="text" inputMode="numeric" placeholder="0" value={draft.energy}
-        onChange={e=>update('energy',e.target.value)}/><small>Upp till {energyGrantLimit} energi</small></label>
+        onChange={e=>update('energy',e.target.value)}/><small>Upp till {format(energyGrantLimit)} energi</small></label>
     </div>
     <div className="lc-line">
       <h3>Egenskaper</h3>
@@ -98,7 +98,7 @@ function EnergyGrant({card,draft,change,review,cancel,confirm}){
     </div>
     <div className="pc-amounts" role="group" aria-label="Välj mängd">
       {energyGrantOptions.map(n=><button type="button" key={n} aria-pressed={valid&&Number(draft.energy)===n}
-        onClick={()=>enter(String(n))}>+{n}</button>)}
+        onClick={()=>enter(String(n))}>+{format(n)}</button>)}
     </div>
     <label>Extra energi<input type="text" inputMode="numeric" placeholder={'1–'+energyGrantLimit} value={draft.energy}
       aria-invalid={!!draft.energy&&!valid} onChange={e=>enter(e.target.value)}/></label>
@@ -112,7 +112,7 @@ function EnergyGrant({card,draft,change,review,cancel,confirm}){
 export function PlayerCard({person,profile,data,practice,code,close,updated,energyOnly=false}){
   const dialog=useRef(null),summary=useRef(null),lock=useRef(false)
   const [card,setCard]=useState(null)
-  const [draft,change]=useState(fresh)
+  const [draft,change]=useState(()=>energyOnly?{...fresh(),energy:String(energyGrantLimit)}:fresh())
   const [mode,setMode]=useState(energyOnly?'energy':'show')
   const [quick,setQuick]=useState(energyOnly)
   const [receipt,tell]=useState('')
@@ -148,7 +148,8 @@ export function PlayerCard({person,profile,data,practice,code,close,updated,ener
     summary.current.focus({preventScroll:true})
   }
   function dismiss(){
-    if(!lock.current&&(mode==='show'||!review?.edits.length||window.confirm('Lämna dina osparade spelvärden?')))close()
+    const preset=energyOnly&&mode==='energy'&&draft.energy===String(energyGrantLimit)
+    if(!lock.current&&(preset||mode==='show'||!review?.edits.length||window.confirm('Lämna dina osparade spelvärden?')))close()
   }
   async function save(){
     if(lock.current||mode!=='review'||!review?.edits.length)return
@@ -180,7 +181,7 @@ export function PlayerCard({person,profile,data,practice,code,close,updated,ener
       <div className="pc-detail" data-mode={mode}>
         <Portrait person={person}/>
         <div className="pc-summary" tabIndex={-1} ref={summary}>
-          <div className="lc-line"><h3>{person.nickname}</h3><b>Nivå {card?.level??person.level}</b></div>
+          <div className="lc-line"><h3>{person.nickname}</h3><b>Avatarnivå {card?.level??person.level}</b></div>
           <p>{base!==person.nickname&&base+' · '}{options.style[person.model.style]} · {classLabel(playerCategory(person.model))} · {stageNames[careerStage(card?.level??person.level,levels)]}{(card?card.favoriteStroke:person.model.favoriteStroke)&&' · '+strokeName(card?card.favoriteStroke:person.model.favoriteStroke)}</p>
           {!energyOnly&&<Team person={person} board={data.board} full/>}
           {error?<><p role="alert">{error}</p><button type="button" onClick={()=>{fail('');move(energyOnly?'energy':'show');reload(refresh+1)}}>Hämta igen</button></>:

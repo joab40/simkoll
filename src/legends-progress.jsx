@@ -179,7 +179,7 @@ export default function MyProgress({player,progress,back,train,start,trainTurn,t
         <div className="lp-hero">
           <div className="lp-person">
             <Crest level={now.level}/>
-            <div><h3>{player.nickname}</h3><span>Nivå {now.level} · {now.rank}</span></div>
+            <div><h3>{player.nickname}</h3><span>Avatarnivå {now.level} · {now.rank}</span></div>
           </div>
           <div className="lp-xp">
             <div className="lp-heading"><span>{number(now.xp)} XP totalt</span><b>{number(stage.remaining)} XP till nivå {now.level+1}</b></div>

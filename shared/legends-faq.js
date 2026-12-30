@@ -186,7 +186,7 @@ export const legendsTrainingFaq = [
   },
   {
     question: 'Varför är viss utrustning låst?',
-    answer: 'Varje övning stiger en nivå per 100 Gainz. Simbutiken räknar ihop alla övningar i samma område. Med 60 Gainz i hopprep och 40 i upphopp når du nivå 2 i landträning. För att köpa behöver du också mynt.',
+    answer: 'Din avatarnivå bygger på XP. I Simbutiken styr nivån i Simhallen, Gymmet eller Landträningen vad du kan köpa. Du börjar på nivå 1 i varje område och går upp en nivå per 100 Gainz där. En techdräkt som kräver nivå 4 i Simhallen låses upp vid 300 Gainz från vändningar och Startakademin. Du behöver också mynt.',
   },
   {
     question: 'Kan jag spela utan energi?',
