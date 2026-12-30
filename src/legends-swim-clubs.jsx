@@ -6,7 +6,7 @@ import './legends-swim-clubs.css'
 const logos=new Set([
   'agir','njurunda','umea','lulea','harnosand','matfors',
   'skelleftea','solleftea','ornskoldsvik','pitea',
-  'timra','boden','sss','dorotea','burea','iksu',
+  'timra','boden','sss','dorotea','burea','iksu','hoga',
 ])
 
 export function Badge({id,children}){
