@@ -50,7 +50,7 @@ function Team({friends,player,relay,save}){
       </div>)}
     </div>
     <p>Du startar i båda övningslagen. Lediga sträckor fylls med övningssimmare. Lagen finns kvar tills du stänger spelet.</p>
-    <button type="button" className="sc-primary" disabled={busy} onClick={start}>Till lagkappen med lag {letters[team]} →</button>
+    <button type="button" className="sc-primary" disabled={busy} onClick={start}>Öva 4 × 25 m med lag {letters[team]} →</button>
     {error&&<button type="button" onClick={friends.reload}>{error}</button>}
     <div className="hw-list">{people.map(p=>{
       const chosen=picks.some(m=>m.id===p.id)
@@ -170,7 +170,7 @@ function Friend({person,friends,player,levels,box,go,club,save,localBook}){
       <button type="button" aria-pressed={selected} onClick={()=>{
         if(selected||teams[team].length<3)toggle(person.id)
         show('team')
-      }}>{selected?'Ta bort ur':teams[team].length===3?'Visa':move?'Flytta till':'+ Lägg till i'} lag {letters[team]}</button>
+      }}>{selected?'Ta bort ur':teams[team].length===3?'Visa':move?'Flytta till':'+ Lägg till i'} övningslag {letters[team]}</button>
     </div>
     <HangoutLink friends={friends} person={person.id}/>
     {!person.duels?<p>{person.nickname} delar inga spel-PB. Ni kan fortfarande simma lagkapp tillsammans.</p>:
@@ -196,7 +196,7 @@ export function FriendPanel(props){
   },[])
   useLayoutEffect(()=>{dialog.current.scrollTop=0},[panel])
   const club=()=>go('club',{sharing:true})
-  const title=panel==='hangout'?'Simhäng':panel==='team'?'Mina lag':panel==='group'?'Simmarkompisar':'Simmarkompis'
+  const title=panel==='hangout'?'Simhäng':panel==='team'?'Övningslag':panel==='group'?'Simmarkompisar':'Simmarkompis'
   return <dialog ref={dialog} className="hw-sheet" aria-label={title} onCancel={e=>{e.preventDefault();show(null)}}
     onClick={e=>{if(e.target===dialog.current)show(null)}}>
     <div>
@@ -212,7 +212,7 @@ export function FriendPanel(props){
         panel==='hangout'?<Hangout key={friends.hangout?.sessionId||friends.hangout?.peer} {...props}/>:
         person?<Friend key={person.id} person={person} {...props} club={club}/>:<>
           <div className="hw-title"><h3>{title}</h3>
-            <button type="button" onClick={()=>show(panel==='team'?'group':'team')}>{panel==='team'?'Kompisar':'Mina lag'} →</button>
+            <button type="button" onClick={()=>show(panel==='team'?'group':'team')}>{panel==='team'?'Kompisar':'Övningslag'} →</button>
           </div>
           {panel==='team'?<Team {...{friends,player,save}} relay={props.relay}/>:<>
             {panel!=='group'&&<p>Kompisen är inte kvar i gruppen.</p>}

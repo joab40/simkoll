@@ -1,4 +1,5 @@
 import { snacks } from '../shared/legends-snacks.js'
+import { formatTrainingTime } from '../shared/swim-times.js'
 import { roomTopics } from '../shared/legends-room.js'
 import { likesText } from '../shared/legends-favorites.js'
 import { strokeName } from '../shared/legends-player.js'
@@ -9,6 +10,13 @@ import { cue } from './legends-cues.js'
 export function dayStories(day){
   if(!day)return []
   const stories=[]
+  const {cup}=day
+  if(cup)stories.push({
+    text:'Jag simmade sträcka '+cup.leg+' i Norrlandscupen idag! '+(cup.best?'Nytt lag-PB!':''),
+    detail:'4 × 100 m '+strokeName(cup.stroke).toLowerCase()+' · '+formatTrainingTime(cup.total)+
+      (cup.gain?' · '+(cup.mine?'Jag':'En lagkamrat')+' fick extra fart av lagkänslan och kapade '+formatTrainingTime(cup.gain)+' s.':''),
+    label:'Till Norrlandscupen',drill:{screen:'club',options:{panel:'cup'}},
+  })
   const seen=new Set()
   for(const {stroke,part,peer,earnedToday,remaining} of day.lessons||[]){
     if(!earnedToday)continue

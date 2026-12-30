@@ -40,3 +40,13 @@
   .nc-rank>:is(span,canvas,svg,img) {grid-row:1/3}
   .nc-rank>button {grid-column:1/-1;margin-top:4px}
 }
+.nc-place b {font-size:clamp(18px,3cqw,26px);color:#ffdc63}
+.nc-feeling {display:grid;gap:12px;padding:clamp(12px,2cqw,20px);background:linear-gradient(115deg,#124e71,#082844);border:1px solid #3888ad;border-radius:16px}
+.nc-feeling progress {width:100%;height:12px;accent-color:#58f8d7}
+.nc-feeling b,.nc-fold summary {color:#81f5f8}
+.nc-fold {border-top:1px solid #367297;padding-top:12px}
+.nc-fold summary {cursor:pointer;font-weight:700;overflow-wrap:anywhere}
+.nc-fold[open]>*+* {margin-top:12px}
+.nc-own {background:#0b4d60;outline:2px solid #58f8d7;border-radius:10px;padding-inline:5px}
+.nc-own small {color:#70ffdc}
+.nc .lc-toggle {flex-wrap:wrap}

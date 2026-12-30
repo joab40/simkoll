@@ -469,7 +469,7 @@ function ClubWeek({homeLabel='Simhallen',coach,openTour,demoDay,showAgenda,progr
         onSharing?.(!!next.me,!!next.sharing?.live)
         if(next.sharing)setSharing(next.sharing)
         else if(!next.me)setSharing({live:false,testPb:false,practice:false,duels:false})
-        if(action==='club-join'&&next.me&&initialTab==='news')setTab('news')
+        if(action==='club-join'&&next.me&&['news','cup'].includes(initialTab))setTab(initialTab)
         if(action==='club-visibility')setNote('Din synlighet är sparad.')
       }
       if(!coach&&!next.me){
@@ -562,7 +562,7 @@ function ClubWeek({homeLabel='Simhallen',coach,openTour,demoDay,showAgenda,progr
     {joined&&!coach&&!practice&&!round&&data.canHangout&&<ClubHangout player={player} save={save} onRevoked={onRevoked}/>}
     {data&&!round&&<div className="lc-toggle lc-tabs" role="group" aria-label="Välj aktivitet">
       {joined&&<button type="button" disabled={busy} aria-pressed={tab==='news'} onClick={()=>chooseTab('news')}>Klubb News</button>}
-      {(joined||!relay)&&<button type="button" disabled={busy} aria-pressed={relay} onClick={()=>chooseTab('relay')}>{joined?'Lagkapp':'Klubbrummet'}</button>}
+      {(joined||!relay)&&<button type="button" disabled={busy} aria-pressed={relay} onClick={()=>chooseTab('relay')}>{joined?'Veckans lagkapp':'Klubbrummet'}</button>}
       {joined&&!coach&&<button type="button" disabled={busy} aria-pressed={tab==='series'} onClick={()=>chooseTab('series')}>Lagkappsserien</button>}
       {joined&&!coach&&<button type="button" disabled={busy} aria-pressed={tab==='cup'} onClick={()=>chooseTab('cup')}>Norrlandscupen</button>}
       <button type="button" disabled={busy} aria-pressed={tab==='heat'} onClick={()=>chooseTab('heat')}>{coach?'Simulera tävling':'Mina starter'}</button>

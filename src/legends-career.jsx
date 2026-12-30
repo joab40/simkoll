@@ -364,19 +364,22 @@ function HomeMenu({ news,player, go, edit, progress, headline,duelCount,explore,
       </div>
       <HuntLink event={progress.data?.hunt} day={progress.day} open={()=>go('academy',{mode:'hunt'})}/>
       <button className="lp-open sc-club-link" type="button" onClick={()=>go('club',{panel:'news'})}>
-        <SymbolIcon name="team"/><span>Klubbrummet<small>Klubb News, mitt lag och KM</small></span><b>→</b>
+        <SymbolIcon name="team"/><span>Klubbrummet<small>Klubb News, veckans lagkapp och KM</small></span><b>→</b>
       </button>
       {!!duelCount&&<button type="button" className="lp-open sc-club-link dc-shortcut" onClick={()=>go('trial',{panel:'challenges'})}>
         <SymbolIcon name="bolt"/><span>Kompisdueller<small>{duelCount} {duelCount===1?'oläst':'olästa'} · Visa utmaningar och resultat</small></span><b>→</b>
       </button>}
+      <button type="button" className="lp-open sc-club-link" onClick={()=>go('club',{panel:'cup'})}>
+        <SymbolIcon name="team"/><span>Norrlandscupen<small>4 × 100 m · Mitt lag och topplista</small></span><b>→</b>
+      </button>
       {completed===2?<button type="button" className="lp-open sc-club-link" onClick={()=>go('relay')}>
-        <SymbolIcon name="team"/><span>Kör lagkapp<small>4 × 25 m med ditt övningslag</small></span><b>→</b>
+        <SymbolIcon name="team"/><span>Övningslopp · 4 × 25 m<small>Träna på egen hand utanför cupen</small></span><b>→</b>
       </button>:<div className="sc-panel sc-mission">
         <div className="sc-caption">Ditt nästa uppdrag <span>{completed} / 2</span></div>
         <div className="sc-meter"><i style={{width:completed*50+'%'}} /></div>
         <h2>{!firstStart ? 'Din första start' : 'Din första lagkapp'}</h2>
         <p>{!firstStart ? 'Tajma starten och simma 25 meter i din egen bana.' :
-          'Ta första sträckan och växla till ditt övningslag.'}</p>
+          'Öva på första sträckan i 4 × 25 m utanför cupen.'}</p>
         <button type="button" className="sc-primary" onClick={() => go(!firstStart ? 'start' : 'relay')}>
           {!firstStart ? 'Börja träna' : 'Kör lagkapp'} <span>→</span>
         </button>

@@ -10,12 +10,15 @@ export const curious={
   candy:'Vilket är mitt favoritgodis?',
   swimmer:'Vad ska jag kalla dig? Välj gärna ett smeknamn bara för oss.',
   cheer:'Vi ligger jämsides på sista sträckan! Vad ska mitt hejarop vara?',
+  dream:'Om jag fick önska mig en enda sak i bassängen, vad skulle min dröm vara?',
+  firstStroke:'Jag är nyfiken på dig! Vilket simsätt gillade du mest när du började simma?',
 }
 export function nextCuriosity(facts,skip=[]){
   return Object.keys(curious).find(key=>!facts[key]&&!skip.includes(key))
 }
 
 const leads={
+  dream:/^(?:din dröm(?: i spelet)?|du drömmer om)(?=\s|[:=])/iu,
   color:/^(?:(?:din )?favoritfärg|färgen du gillar bäst)(?=\s|[:=])/iu,
   candy:/^(?:(?:ditt )?(?:favoritgodis|bästa godis(?:et)?)|bästa godiset)(?=\s|[:=])/iu,
   food:/^(?:(?:din )?favorit(?:mat|rätt)|det du (?:helst|gärna) äter|du (?:älskar|gillar|tycker om) att äta|du äter helst)(?=\s|[:=])/iu,
@@ -30,6 +33,8 @@ export function memoryProposal(text,answering,friends=[]){
   const phrase=text.trim().replace(/^(?:kom ihåg|glöm inte|lägg på minnet|lär dig)(?: att)?[,:]?\s+/iu,'').replace(/[.]+$/u,'').trim()
   const name=phrase.match(/^(?:jag heter|kalla mig|min simmare heter|din simmare heter|mitt namn är|du kan kalla mig)\s+(.+)$/iu)
   if(name&&!memoryError({swimmer:name[1]}))return {key:'swimmer',value:name[1]}
+  const first=phrase.match(/^(?:mitt första favoritsimsätt (?:var|är)|jag gillade)\s+(\p{L}+)(?: mest)?(?: när jag började simma)?$/iu)
+  if(first&&!memoryError({firstStroke:first[1]}))return {key:'firstStroke',value:first[1]}
   if(!phrase||phrase.includes('?')||conversation.test(phrase)||friends.some(f=>phrase.toLowerCase()===f.name.toLowerCase()))return
   let key=answering,value=phrase
   for(const [id,pattern] of Object.entries(leads)){
@@ -44,13 +49,15 @@ export function memoryProposal(text,answering,friends=[]){
   if(!Object.hasOwn(memoryFields,key))return
   value=value.replace(/^(?:["”]|(?:det är|du får|det blir) )/iu,'').replace(/["”]$/u,'').trim()
   if(!value||/^(?:du |ni |din |ditt |är$|ska |om |inte |förresten|och |jag )/iu.test(value))return
-  if(key==='skill'||key==='hobby')value=value.replace(/^att /iu,'')
+  if(key==='skill'||key==='hobby'||key==='dream')value=value.replace(/^att /iu,'')
   if(key!=='cheer')value=value.replace(/!+$/,'').trim()
   if(!value||memoryError({[key]:value}))return
   return {key,value}
 }
 
 export function personalQuestion(text){
+  if(/mitt första favoritsimsätt|vilket simsätt (?:gillade jag|tyckte jag).*när jag började/iu.test(text))return 'firstStroke'
+  if(/vad drömmer du om|vad är din dröm|minns du din dröm/iu.test(text))return 'dream'
   if(/vad (?:heter jag|jag heter|heter din simmare|är mitt namn|kallar du mig|din simmare heter)|(?:minns|kommer|vet) du (?:ihåg )?(?:mitt namn|vem jag är)/iu.test(text))return 'swimmer'
   if(!/(?:^|\s)(?:vad|vilken|vilket|minns|kommer|gillar|hur|berätta|har|tycker|kan|älskar)\s/iu.test(text))return
   if(/(?:^|\s)(?:min |mitt |jag )/iu.test(text))return
@@ -67,6 +74,8 @@ export function describeFact(key,value){
     color:'Min favoritfärg är '+value+'!',
     candy:'Mitt favoritgodis är '+value+'!',
     swimmer:'Min simmare heter '+value+'!',
+    firstStroke:'När du började simma gillade du '+value+' mest!',
+    dream:'Jag drömmer om att '+value+'.',
     food:'Min favoritmat är '+value+'!',
     hobby:'På fritiden gillar jag att '+value+'.',
     skill:'Mitt specialtrick är att '+value+'.',

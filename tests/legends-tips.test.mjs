@@ -26,7 +26,7 @@ test('offer only affordable training and respect the configured costs',()=>{
   assert.match(tips[0].text,/7 energi kvar.*bröstsim/)
   assert.match(tips[0].label,/7 energi/)
   for(const state of [player,{...player,energy:0},{...player,firstRelay:false}]) {
-    assert.equal(swimmerTips(state).find(t=>t.screen==='relay')?.label,'Kör lagkapp')
+    assert.equal(swimmerTips(state).find(t=>t.screen==='relay')?.label,'Öva lagkapp')
   }
   assert.equal(swimmerTips({...player,energy:3})[0].screen,'start')
   assert.equal(swimmerTips({...player,energy:12,firstRelay:false})[0].screen,'relay')

@@ -96,6 +96,7 @@ function fixture(t){
       const setting=p.get('setting_key')
       if(setting==='eq.webapp')return json([{setting_value:mock.webapp}])
       return json([{setting_key:'module_swim_legends',setting_value:mock.modules},
+        {setting_key:'module_competition_results',setting_value:mock.competition||{scope:'all'}},
         ...(mock.room?[{setting_key:'swim_legends_social',setting_value:{version:215,together:216,technique:217}}]:[]),
         {setting_key:'swim_legends_beta',setting_value:mock.beta},
         {setting_key:'swim_legends_dialogue',setting_value:{revision:1,value:{enabled:!mock.hidden,lines:{}}}},
@@ -110,8 +111,30 @@ function fixture(t){
     if(table==='profiles')return json([mine,other].filter(id=>!p.has('id')||p.get('id')==='eq.'+id)
       .map(id=>({id,display_name:'PrivateName',terms_accepted_at:'2026-01-01',is_test_profile:false,training_group:'junior',assistant_enabled:mock.assistant})))
     if(table==='training_groups')return json([{id:'junior'},{id:'ungdom'}])
+    if(table==='competition_results'){
+      assert.equal(p.get('profile_id'),'eq.'+mine)
+      assert.doesNotMatch(p.get('select'),/competition_name|entered_by/)
+      return json(mock.real||[])
+    }
+    if(table==='swim_legends_championships')return json(mock.km||[])
+    if(table==='swim_legends_cup_slots')return json([])
+    if(table==='swim_legends_cup_teams'){
+      assert.equal(p.get('members'),'cs.{'+mock.club+'}')
+      return json(mock.teams)
+    }
+    if(table==='swim_legends_relays')return json(mock.boards||[])
     if(table==='swim_legends_players'){
       assert.equal(body,undefined)
+      const fields=p.get('select')
+      if(fields==='club_key,club_group'||fields.startsWith('club_key,tests:')){
+        assert.equal(p.get('profile_id'),'eq.'+mine)
+        return json(p.get('training_state->>gameId')==='eq.'+gameId?
+          [{club_key:mock.club,club_group:mock.group,tests:mock.tests,tour:mock.tour}]:[])
+      }
+      if(mock.teamPlayers){
+        if(fields.startsWith('profile_id,club_key,'))return json(mock.teamPlayers)
+        if(fields.startsWith('club_key,club_group,club_stats')||fields==='club_key')return json([{club_key:mock.club,club_group:mock.group}])
+      }
       if(p.has('club_key')){
         assert.doesNotMatch(p.get('select'),/special|techniqueMemory|model|memory|training_state/)
         return json(mock.roomPlayers)
@@ -124,7 +147,7 @@ function fixture(t){
       if(p.get('select').startsWith('favorite:')){
         assert.equal(p.get('profile_id'),'eq.'+mine)
         if(p.get('training_state->>gameId')!=='eq.'+gameId)return json([])
-        return json([{favorite:'freestyle',ambition:{kind:'time',stroke:'breaststroke'},club_key:mock.club,lessons:mock.lessons,
+        return json([{favorite:'freestyle',ambition:{kind:'time',stroke:'breaststroke'},club_key:mock.club,club_group:mock.group,lessons:mock.lessons,
           strokeGoals:{breaststroke:{pool:25,distance:100,time:7123,label:'PrivateGoal'}},special:{breaststroke:{start:3}},
           nickname:'PrivateNick',note:'PrivateNote'}])
       }
@@ -403,7 +426,10 @@ test('Swedish teaching proposals stay optional and a curiosity prompt never turn
   assert.equal(nextCuriosity({}),'food')
   assert.equal(nextCuriosity({food:'Tacos'}),'hobby')
   assert.equal(nextCuriosity({food:'A',hobby:'B',skill:'C',cheer:'D'}),'color')
-  assert.equal(nextCuriosity({food:'A',hobby:'B',skill:'C',cheer:'D',color:'Blå',candy:'Kolor',swimmer:'Jo'}),undefined)
+  const known={food:'A',hobby:'B',skill:'C',cheer:'D',color:'Blå',candy:'Kolor',swimmer:'Jo'}
+  assert.equal(nextCuriosity(known),'dream')
+  assert.equal(nextCuriosity(known,['dream']),'firstStroke')
+  assert.equal(nextCuriosity({...known,dream:'vinna',firstStroke:'crawl'}),undefined)
   for(const [text,key,value] of [
     ['Kom ihåg att din favoritmat är pannkakor med blåbär!','food','pannkakor med blåbär'],
     ['Din favoriträtt är pasta.','food','pasta'],
@@ -412,6 +438,8 @@ test('Swedish teaching proposals stay optional and a curiosity prompt never turn
     ['På fritiden gillar du att spela gitarr','hobby','spela gitarr'],
     ['Ditt hemliga trick är att göra bubbelringar','skill','göra bubbelringar'],
     ['Ditt hejarop är Kom igen!','cheer','Kom igen!'],
+    ['Din dröm är att ta guld','dream','ta guld'],
+    ['Mitt första favoritsimsätt var bröstsim','firstStroke','bröstsim'],
   ])assert.deepEqual(memoryProposal(text),{key,value})
   assert.deepEqual(memoryProposal('Pannkakor med blåbär!','food'),{key:'food',value:'Pannkakor med blåbär'})
   for(const text of ['hej','Vad ska vi träna','Dra ditt bästa simskämt!','Berätta om Ebba','Ebba','Min favoritmat är pizza',
@@ -561,5 +589,79 @@ test('A removed, hidden or disabled peer is anonymised on the next question with
   assert.deepEqual((await play(notebook)).friends,[])
   mock.me=other
   await assert.rejects(play(notebook,other),{status:403})
+  assert.equal(mock.requests.length,0)
+})
+
+const page=topic=>({...notebook,mode:'career',topic})
+test('PBs use the current swimmer, respect competition access, stay separate by course and never enter AI history',async t=>{
+  const mock=fixture(t)
+  const {revision}=await toggle()
+  await play({...notebook,mode:'save',revision,facts:{firstStroke:'fjäril',dream:'ta guld'}})
+  assert.match((await askAvatar('Vad var mitt första favoritsimsätt?')).reply.avatar,/fjäril/)
+  assert.match((await askAvatar('Vad drömmer du om?')).reply.avatar,/ta guld/)
+  const row={event:'100 m Breaststroke',pool:'25 M',result_time:6934,result_date:'2025-01-01',source:'tempus'}
+  mock.real=[row,{...row,result_time:7100},{...row,result_time:4000,swim_time:'DSQ'},
+    {...row,event:'4×100 m bröstsim',result_time:3000},
+    {...row,result_time:7345,pool:'långbana',source:'manual',result_date:null,result_year:2024}]
+  mock.tests={'25-100-breaststroke':{best:{total:7789,date:'2025-05-01',ghost:'Secret'}}}
+  mock.tour={'25-100-breaststroke':{best:{total:7654,date:'2025-02-01',award:{place:3}}}}
+  const minePB=await askAvatar('Vad har jag för PB på 100 bröst?')
+  assert.match(minePB.reply.avatar,/1:09,34/)
+  assert.match(minePB.reply.avatar,/1:13,45/)
+  assert.doesNotMatch(minePB.reply.avatar,/1:16,54/)
+  const avatarPB=await askAvatar('Ditt personliga rekord på 100 bröst?')
+  assert.match(avatarPB.reply.avatar,/1:16,54/)
+  assert.doesNotMatch(avatarPB.reply.avatar,/1:09,34/)
+  assert.match((await askAvatar('Vad är mitt PB på 100 bröst i kortbana?')).reply.avatar,/1:09,34/)
+  const compare=await askAvatar('Jämför våra PB på 100 bröst')
+  assert.match(compare.reply.avatar,/1:09,34.*1:16,54/)
+  assert.doesNotMatch(compare.reply.avatar,/1:13,45/)
+  assert.match((await askAvatar('Vad har Ebba för PB?')).reply.avatar,/bara visa/)
+  assert.match((await askAvatar('Vet du vad Ebba har för PB?')).reply.avatar,/bara visa/)
+  assert.match((await askAvatar('Vad är mitt PB på 100 bröst i 50 m-bassäng?')).reply.avatar,/1:13,45/)
+  assert.doesNotMatch((await askAvatar('Vad är mitt PB på 100 bröst i 50 m-bassäng?')).reply.avatar,/1:09,34/)
+  assert.match((await askAvatar('Hur gick senaste tävlingen?')).reply.avatar,/plats 3/)
+  assert.equal((await play(page('real'))).real.length,2)
+  assert.doesNotMatch(JSON.stringify(await play(page('game'))),/Secret|6934/)
+  assert.equal(mock.requests.length,0)
+  assert.equal(mock.usage.length,0)
+  await play({...message,history:[{target:'avatar',question:'Vad är mitt PB?',reply:minePB.reply}]})
+  assert.doesNotMatch(JSON.stringify([mock.requests,mock.usage,mock.pilot.memory.facts.dream]),/fjäril|1:09,34|1:13,45|1:16,54|6934/)
+  mock.competition={scope:'off'}
+  const before=mock.reads.filter(r=>r==='competition_results').length
+  await assert.rejects(play(page('real')),{status:403})
+  await assert.rejects(askAvatar('Vad är mitt riktiga PB?'),{status:403})
+  await assert.rejects(play({...page('real'),gameId:other}),{status:409})
+  await assert.rejects(play(page('real'),other),{status:403})
+  assert.equal(mock.reads.filter(r=>r==='competition_results').length,before)
+  assert.equal(mock.requests.length,1)
+})
+
+test('Career memories use visible teammates, only races I swam and fresh times without awarding relay points',async t=>{
+  const mock=fixture(t)
+  await toggle()
+  mock.group='junior'
+  const ids=[mine,other,owner,gameId]
+  mock.club=mine
+  mock.teamPlayers=ids.map((club_key,i)=>({club_key,profile_id:club_key,model:initial,
+    profiles:{training_group:'junior'},nickname:['Jag','Mira','Kim','Lo'][i]}))
+  const race={ids,number:2,stroke:'medley',ghost:{name:'Bodens SF',total:36000},date:'2025-06-01',spirit:{leg:0,gain:123},entries:[{total:30012}]}
+  mock.teams=[{members:ids,name:'Norrsken',category:'Mixed',stats:{medley:{best:30012},exchanges:{level:4}},results:[race,{...race,ids:ids.slice(1),date:'2025-06-02'}]}]
+  mock.boards=[{published:true,teams:[{ids,name:'Blixtarna'}],swims:{}}]
+  const teams=await askAvatar('Vilka är dina lagkamrater?')
+  assert.match(teams.reply.avatar,/Norrsken.*Mira.*Kim.*Lo.*Blixtarna/)
+  assert.match((await askAvatar('Vad är lagets PB?')).reply.avatar,/0,40 s.*Medley 5:00,12/)
+  mock.km=[{meet_date:'2025-04-04',status:'finished',pool:50,events:[{stroke:'freestyle',distance:100}],
+    heats:[{event:0,done:true,entries:[{id:mine,total:6012,times:[3000,3012],reactions:[45]}]}]}]
+  const results=await play(page('races'))
+  assert.equal(results.races.length,2)
+  assert.doesNotMatch(JSON.stringify(results),/20000000-|entries|reactions|times/)
+  assert.match((await askAvatar('Hur gick det i Norrlandscupen?')).reply.avatar,/Bodens SF.*Seger.*5:00,12/)
+  assert.match((await askAvatar('Vad är ditt PB på 100 fritt?')).reply.avatar,/1:00,12/)
+  assert.match((await askAvatar('Hur gick det mot Boden?')).reply.avatar,/Bodens SF.*Jag fick extra fart.*1,23 s/)
+  assert.match((await askAvatar('Hur gick det mot Umeå?')).reply.avatar,/inget sådant lopp/)
+  mock.teamPlayers.pop()
+  assert.doesNotMatch(JSON.stringify(await play(page('teams'))),/Lo|20000000-/)
+  assert.doesNotMatch(JSON.stringify(await play(page('races'))),/Bodens/)
   assert.equal(mock.requests.length,0)
 })

@@ -75,10 +75,11 @@ function personalMemory(pilot,gameId){
     ...(pilot.memory?.learned===stockholmDate()&&Object.keys(facts).length>0&&{taught:true})}
 }
 
-export async function avatarMemory(body,pilot,filter,notebook){
-  const fields=body.mode==='book'?'club_key,lessons:training_state->techniqueMemory':'profile_id'
+export async function avatarMemory(body,pilot,filter,notebook,career){
+  const fields=body.mode==='career'?'club_key,club_group':body.mode==='book'?'club_key,lessons:training_state->techniqueMemory':'profile_id'
   const [player]=await read('swim_legends_players?profile_id=eq.'+pilot.profileId+filter+'&select='+fields+'&limit=1')
   if(!player)fail('Öppna din avatar på nytt.',409)
+  if(body.mode==='career')return career(player,body.topic)
   if(body.mode==='book')return {...personalMemory(pilot,body.gameId),today:stockholmDate(),...await notebook(player)}
   if(body.mode==='load')return personalMemory(pilot,body.gameId)
   if(body.mode!=='save')fail('Välj vad avataren ska minnas.',400)

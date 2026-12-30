@@ -89,13 +89,70 @@ function ghostRace(event,ghost,roster){
   return {...race,times,total:ghost.total}
 }
 
-export function cupRace(team,body,{me,people,date,techniqueRevision,random=Math.random}){
+// One team session per Stockholm day. Times are hundredths per handoff.
+export function exchanges(team){
+  const {level=0,day}=team.stats.exchanges||{}
+  return {level,day,time:60-5*level}
+}
+
+export function trainExchanges(team,{me,people,date}){
+  checkKm(team.members.includes(me),'Du tillhör inte laget.',403)
+  const problem=rosterProblem(team.category,team.members,people)
+  valid(!problem,problem)
+  const {level,day}=exchanges(team)
+  checkKm(level<8,'Laget har redan nått 0,20 s per växling.')
+  checkKm(day!==date,'Laget har redan tränat växlingar idag.')
+  return {stats:{...team.stats,exchanges:{level:level+1,day:date}}}
+}
+
+export function avatarTarget(team,stroke){
+  const total=team.stats[stroke]?.best
+  if(Number.isSafeInteger(total)&&total>0)return {avatar:true,id:'team-'+team.id,index:0,
+    name:team.name,color:team.color,crest:team.crest,source:'PB',total}
+}
+
+export function cupStandings(team,rivals,stroke){
+  const own=avatarTarget(team,stroke)
+  const rows=[...ghosts(team.category,stroke),...rivals.filter(t=>t.category===team.category&&t.id!==team.id)
+    .map(t=>avatarTarget(t,stroke)).filter(Boolean)]
+  if(own)rows.push({...own,own:true})
+  let rank=0
+  return rows.sort((a,b)=>a.total-b.total).map((row,i)=>{
+    if(!i||row.total!==rows[i-1].total)rank=i+1
+    return {...row,rank}
+  })
+}
+
+function relayEffects(ours,team,ids,visits,random){
+  const {time}=exchanges(team)
+  for(let leg=1;leg<4;leg++){
+    ours.times[leg*4]+=time-ours.reactions[leg]
+    ours.reactions[leg]=time
+  }
+  // Six pairs, at most three meetings each. Only the aggregate is saved.
+  let bonds=0
+  ids.forEach((a,i)=>ids.slice(i+1).forEach(b=>{bonds+=Math.min(3,visits(a,b))}))
+  const chance=Math.round(20*bonds/18)
+  const spirit={chance}
+  if(chance&&random()*100<chance){
+    const leg=Math.floor(random()*4),gain=100+Math.floor(random()*101)
+    for(let i=0;i<4;i++)ours.times[leg*4+i]-=Math.floor(gain*(i+1)/4)-Math.floor(gain*i/4)
+    Object.assign(spirit,{leg,gain})
+  }
+  ours.total=ours.times.reduce((a,b)=>a+b,0)
+  return spirit
+}
+
+export function cupRace(team,body,{me,people,date,techniqueRevision,random=Math.random,rival,visits=()=>0}){
   const {stroke,mode,opponent,ids}=body
   checkKm(team.members.includes(me),'Du tillhör inte laget.',403)
   valid(Object.hasOwn(cupEvents,stroke)&&['cup','direct'].includes(mode),'Välj gren och tävlingsform.')
   const field=ghosts(team.category,stroke)
-  const ghost=field.find(g=>g.id===opponent)
+  const ghost=field.find(g=>g.id===opponent)||
+    (mode==='direct'&&rival&&rival.id!==team.id&&rival.category===team.category&&
+      opponent==='team-'+rival.id&&avatarTarget(rival,stroke))
   valid(ghost,'Den klubben saknar tid i grenen.')
+  if(ghost.avatar)checkKm(ghost.total===body.target,conflict)
   const stats=team.stats[stroke]||{round:0,starts:0,wins:0}
   const stage=cupPath(field)[stats.round]
   if(mode==='cup')checkKm(stage?.id===opponent,conflict)
@@ -107,6 +164,7 @@ export function cupRace(team,body,{me,people,date,techniqueRevision,random=Math.
   const squad=ids.map(id=>people.find(p=>p.id===id))
   const event=raceEvent(stroke)
   const ours=swimRace(event,25,squad,random)
+  const spirit=relayEffects(ours,team,ids,visits,random)
   const theirs=ghostRace(event,ghost,ghostRoster(ghost,team.category))
   const win=ours.total<theirs.total
   const medal=mode==='cup'&&win?stage.medal:null
@@ -118,7 +176,7 @@ export function cupRace(team,body,{me,people,date,techniqueRevision,random=Math.
     return {model:kit,...(build&&growth?{build,growth}:{})}
   })
   const badge={name:team.name,color:team.color,crest:team.crest}
-  const race={stroke,mode,ghost,ids,looks,date,techniqueRevision,medal,best,badge,number:team.revision+1,
+  const race={stroke,mode,ghost,ids,looks,date,techniqueRevision,medal,best,badge,spirit,number:team.revision+1,
     entries:[{...ours,id:0,lane:2},{...theirs,id:1,lane:3}]}
   // Preserve the eight most recent replays per event, independently of PBs.
   return {stats:{...team.stats,[stroke]:next},results:[race,...team.results.filter(r=>r.stroke===stroke).slice(0,7),
@@ -129,12 +187,12 @@ export function cupReplay(team,race,people){
   const {ghost,ids,looks,entries,stroke,date,number,techniqueRevision}=race
   const rivals=ghostRoster(ghost,team.category)
   const teams=[{...race.badge,ids},
-    {name:ghost.name,color:ghost.index%clubColors.length,crest:0,ids:rivals.map(p=>p.id)}]
+    {name:ghost.name,color:ghost.color??ghost.index%clubColors.length,crest:ghost.crest??0,ids:rivals.map(p=>p.id)}]
   const event={...raceEvent(stroke),teams}
   const heat={event:0,round:'direct',number:1,done:true,entries,techniqueRevision}
   const meet={id:'cup-'+team.id+'-'+number,title:race.badge.name+' mot '+ghost.name,meet_date:date,
     group_ids:['norrland'],pool:25,lanes:4,events:[event],heats:[heat]}
   const lineup=Object.fromEntries(ids.map((id,i)=>[id,{look:looks[i]}]))
   const swimmers=dressedForMeet(people.filter(p=>ids.includes(p.id)),{lineup})
-  return {meet,ghost,medal:race.medal,best:race.best,people:[...swimmers,...rivals].map(({id,nickname,model,level,build,growth})=>({id,nickname,model,level,build,growth}))}
+  return {meet,ghost,spirit:race.spirit,medal:race.medal,best:race.best,people:[...swimmers,...rivals].map(({id,nickname,model,level,build,growth})=>({id,nickname,model,level,build,growth}))}
 }

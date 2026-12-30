@@ -131,6 +131,8 @@ test('KM API restricts access, hides drafts and private stats, and commits an of
     club_stats:i?{level:p.level,skills:{power:80}}:null,gainz:{turn:15}}))
   const id='30000000-0000-4000-8000-000000000001'
   let cupTeam
+  const rival={id:'30000000-0000-4000-8000-000000000002',name:'Rivaler',color:1,crest:2,category:'Mixed',
+    members:[4,5,6,7].map(key),stats:{freestyle:{best:29900,wins:4},exchanges:{level:2}}}
   let stored=null,missing=false,goals=[],goalTable=true,season=null,seriesTable=true
   t.mock.method(globalThis,'fetch',async(resource,options={})=>{
     const url=new URL(resource)
@@ -151,8 +153,13 @@ test('KM API restricts access, hides drafts and private stats, and commits an of
       assert.equal(q.get('profiles.approval_status'),'eq.approved')
       return ok(matching)
     }
-    if(table==='swim_legends_cup_slots')return ok([])
+    if(table==='swim_legends_cup_slots')return ok([{player:key(4),team:rival.id,mixed:true}])
     if(table==='swim_legends_cup_teams'){
+      if(q.get('id')?.startsWith('in.(')){
+        assert.equal(q.get('id'),'in.('+rival.id+')')
+        assert.doesNotMatch(q.get('select'),/results/)
+        return ok([rival])
+      }
       if(options.method==='POST')cupTeam={id,stats:{},revision:1,results:[],...body}
       else{
         const member=q.get('members').slice(4,-1)
@@ -251,8 +258,31 @@ test('KM API restricts access, hides drafts and private stats, and commits an of
   const cupList=await play('km-cup-list')
   assert.equal(cupList.data.teams[0].results.length,1)
   assert.doesNotMatch(JSON.stringify(cupList.data),/looks|skills|profile_id|training_state/)
-  assert.equal((await call('swim','km-cup-leave',cupReplay,ids[1])).code,200)
-  assert.equal((await play('km-cup-replay',{...cupReplay,revision:3})).code,409)
+  {
+    const board=await play('km-cup-list',{standings:true})
+    assert.equal(board.data.rivals[0].name,rival.name)
+    assert.doesNotMatch(JSON.stringify(board.data.rivals),/members|results|wins|exchanges/)
+    const session={id,revision:2}
+    assert.equal((await call('swim','km-cup-train',session,ids[5])).code,403)
+    assert.equal((await play('km-cup-train',{...session,level:8})).code,200)
+    assert.equal(cupTeam.stats.exchanges.level,1)
+    assert.equal((await call('swim','km-cup-train',{id,revision:3},ids[1])).code,409)
+    const duel={...cupStart,revision:3,stroke:'freestyle',opponent:'team-'+rival.id,target:29900}
+    assert.equal((await play('km-cup-race',{...duel,target:1})).code,409)
+    assert.equal((await play('km-cup-race',duel)).code,200)
+    assert.equal(cupTeam.results[0].entries[1].total,29900)
+    assert.equal(cupTeam.results[0].entries[0].reactions[1],55)
+    rival.members[3]=key(9)
+    assert.equal((await play('km-cup-race',{...duel,revision:4})).code,409)
+    const hiddenBoard=await play('km-cup-list',{standings:true})
+    assert.deepEqual(hiddenBoard.data.rivals,[])
+    assert.doesNotMatch(JSON.stringify(hiddenBoard.data),/Rivaler/)
+    const replayCup=await play('km-cup-replay',{id,revision:4,number:4})
+    assert.equal(replayCup.data.ghost.name,'Avatarlag')
+    assert.doesNotMatch(JSON.stringify(replayCup.data),/Rivaler/)
+    assert.equal((await call('swim','km-cup-leave',{id,revision:4},ids[1])).code,200)
+    assert.equal((await play('km-cup-replay',{...cupReplay,revision:5})).code,409)
+  }
   const list=await call(coach,'km-list')
   assert.equal(list.code,200,JSON.stringify(list.data.error))
   assert.equal(list.data.people.length,10)

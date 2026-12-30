@@ -442,7 +442,7 @@ async function relayRewards({profile,filter,group,me,week,board,studio,body}){
   check(false,'Din tid är sparad. Öppna Klubbrummet igen för att hämta belöningen.')
 }
 
-export async function legendsClub({group,invited,profile,filter,body,calendar=true,studio,scope,social}){
+export async function legendsClub({group,invited,profile,filter,body,calendar=true,studio,scope,social,readOnly=false}){
   const {action,offset=0}=body
   const coach=!profile
   check([-1,0,1].includes(offset) && (coach||offset!==1),'Ogiltig vecka.',400)
@@ -530,7 +530,7 @@ export async function legendsClub({group,invited,profile,filter,body,calendar=tr
     round=race.round
     delete swimmer.benchmarks
   }
-  if(!coach&&offset===0&&board?.published&&!board.simulated&&['club-open','club-join','club-start','club-finish'].includes(action))
+  if(!readOnly&&!coach&&offset===0&&board?.published&&!board.simulated&&['club-open','club-join','club-start','club-finish'].includes(action))
     Object.assign(result,await relayRewards({profile,filter,group,me,week,board,studio,body}))
   const lineup=board?.club_wide?(coach?people.filter(p=>p.friends):people):local
   return {...result,people,me,board:boardView(board,lineup,me),round}

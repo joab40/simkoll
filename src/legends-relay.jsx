@@ -240,7 +240,7 @@ export default function LegendsRelay({ week,initialEvent,partners,ability,guard,
 
   return <section className={quick?'sl-relay sl-sprint':'sl-relay'} aria-label={solo ? "Startträning" : "Lagkapp"}>
     <div className="sl-relay-top">
-      <div><small>SWIM LEGENDS · TEST</small><h2>{solo ? "Startträning · 25 m" : "Lagkapp 4 × 25 m"}</h2></div>
+      <div><small>SWIM LEGENDS · TEST</small><h2>{solo ? "Startträning · 25 m" : "Övningslopp · 4 × 25 m"}</h2></div>
       <div><small>{quick?'Beräknad tid':solo ? 'Din tid' : 'Lagets tid'}</small><strong>{quick&&!done?'–':relayTime(total)}</strong></div>
     </div>
     <div className="sl-race-event">

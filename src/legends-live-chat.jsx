@@ -1,6 +1,7 @@
 import React,{useEffect,useId,useRef,useState} from 'react'
 import { chatLimit,chatTargets,chatTextError,contextTurns,memoryFields } from '../shared/legends-chat.js'
 import { curious,describeFact,memoryProposal,nextCuriosity } from '../shared/legends-curiosity.js'
+import { careerTopic } from '../shared/legends-career-questions.js'
 import { Memory,MemoryOffer } from './legends-memory.jsx'
 import { favoriteFields,suggestedFavorite } from '../shared/legends-favorites.js'
 import RoomFavorites from './legends-favorites.jsx'
@@ -30,6 +31,7 @@ export default function LiveChat({ask,model,nickname,gameId,Lines}){
   const [editing,edit]=useState(false)
   const [book,setBook]=useState(null)
   const [answering,questionFor]=useState(null)
+  const [skipped,skip]=useState([])
   const [proposal,offer]=useState(null)
   const [newFavorite,suggest]=useState(null)
   const [busy,wait]=useState(true)
@@ -120,7 +122,18 @@ export default function LiveChat({ask,model,nickname,gameId,Lines}){
     const question=draft.trim()
     const warning=chatTextError(question)
     if(warning){setError(warning);return}
-    const suggestion=target!=='coach'&&memoryProposal(question,answering,book.friends)
+    const topic=careerTopic(question)
+    const suggestion=target!=='coach'&&memoryProposal(question,topic?null:answering,book.friends)
+    if(!suggestion&&!topic&&target!=='coach'&&!question.includes('?')){
+      if(answering==='swimmer'||/^(?:jag heter|kalla mig|mitt namn är)\s/iu.test(question)){
+        setError('Skriv bara ett förnamn eller smeknamn på högst 20 bokstäver. Du kan också hoppa över frågan.')
+        return
+      }
+      if(answering==='firstStroke'||/^mitt första favoritsimsätt (?:var|är)\s/iu.test(question)){
+        setError('Skriv bara simsättet, till exempel bröstsim, eller hoppa över frågan.')
+        return
+      }
+    }
     suggest(null)
     setError('')
     setDraft('')
@@ -145,6 +158,10 @@ export default function LiveChat({ask,model,nickname,gameId,Lines}){
       if(!data?.reply)throw new Error()
       append({target,question,reply:data.reply,local:data.local})
       if(data.curious&&Object.hasOwn(curious,data.curious))questionFor(data.curious)
+      else if(data.local&&data.reply.avatar&&['teams','races'].includes(topic)&&!book.facts.dream&&!skipped.includes('dream')){
+        questionFor('dream')
+        skip(prev=>[...prev,'dream'])
+      }
     }catch(e){
       if(controller.signal.aborted)return
       setError(e.status?e.message:'Kunde inte hämta svaret. Prova igen.')
@@ -159,7 +176,7 @@ export default function LiveChat({ask,model,nickname,gameId,Lines}){
   if(editing)return <div className="sl-live"><Memory book={book} busy={busy} error={error} save={save} saveFavorites={ask} updated={updated}
     close={()=>{edit(false);setError('')}}/></div>
   const greeting=target==='both'?welcome:{[target]:welcome[target]}
-  const next=book&&nextCuriosity(book.facts)
+  const next=book&&nextCuriosity(book.facts,skipped)
   const friend=book?.friends.find(f=>!f.ambiguous)
   const prompt=target!=='coach'&&friend?'Vad vet du om '+friend.name+'?':starters[target]
   const locked=busy||!!pending||!!proposal
@@ -186,7 +203,9 @@ export default function LiveChat({ask,model,nickname,gameId,Lines}){
       </div>)}
       {answering&&!proposal&&<>
         {!turns.at(-1)?.reply?.avatar?.endsWith(curious[answering])&&<Lines pair={{avatar:curious[answering]}} model={model} nickname={nickname}/>}
-        <button type="button" disabled={busy} onClick={()=>questionFor(null)}>Hoppa över</button>
+        <button type="button" disabled={busy} onClick={()=>{
+          skip(prev=>[...new Set([...prev,answering])]);questionFor(null)
+        }}>Hoppa över</button>
       </>}
       {book&&!turns.length&&!pending&&!proposal&&<button type="button" className="sl-live-prompt" onClick={()=>{
         questionFor(null);setDraft(prompt);setError('');input.current.focus()
@@ -199,6 +218,10 @@ export default function LiveChat({ask,model,nickname,gameId,Lines}){
     </div>
     {newFavorite&&book?.favorites&&target==='avatar'&&<RoomFavorites settings={book.favorites}
       suggestion={newFavorite} dismiss={()=>suggest(null)} save={ask} updated={updated} disabled={locked}/>}
+    {!turns.length&&!proposal&&target==='avatar'&&book&&<div className="sl-chat-ideas" aria-label="Fråga om minnen">
+      {['Vilket lag tillhör du?','Vad är ditt PB?','Vad är mitt PB?','Hur gick senaste tävlingen?'].map(q=>
+        <button key={q} type="button" disabled={locked} onClick={()=>{questionFor(null);setDraft(q);input.current.focus()}}>{q}</button>)}
+    </div>}
     {proposal?<MemoryOffer proposal={proposal} previous={book.facts[proposal.key]} busy={busy}
       onCancel={()=>{offer(null);setError('');say('Okej, jag sparar det inte.',proposal.text)}}
       onSave={value=>save({...book.facts,[proposal.key]:value})}/>:<>
@@ -221,7 +244,7 @@ export default function LiveChat({ask,model,nickname,gameId,Lines}){
     <p id={note}>Skriv ”Din favoritmat är tacos” och välj <b>Kom ihåg</b>. Undvik privata uppgifter. AI kan ha fel.</p>
     <details className="sl-live-info">
       <summary>Vad sparas och vad får OpenAI?</summary>
-      Spelsvar om våra möten och tips stannar i Simkoll. Vid AI-svar får OpenAI din fråga, upp till fyra tidigare AI-utbyten och spelmål.
+      Spelsvar om lag, PB, tävlingar och våra möten stannar i Simkoll. Vid AI-svar får OpenAI din fråga, upp till fyra tidigare AI-utbyten och spelmål.
       När avataren svarar med AI ingår även sparade avatarfakta och tekniktips utan kompisnamn.
       Samtalet rensas när du stänger eller byter till snabbsvar. Det du har sparat finns under Mitt minne.
     </details>

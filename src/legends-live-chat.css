@@ -37,11 +37,17 @@
 }
 .sl-memory-tools,.sl-memory > div {display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
 .sl-memory-tools {margin-bottom:6px}
+.sl-chat-ideas {display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+.sl-talk .sl-chat-ideas button {font-size:12px;border:1px solid #477f9f;border-radius:20px;min-height:34px;padding:5px 10px}
 .sl-talk .sl-live .sl-memory-link {padding:8px 12px;background:#0b3250;line-height:1.35;color:#ffd86f}
 .sl-talk .sl-live-log small {display:block;text-align:right;font-size:12px;color:#90e6d9;margin-bottom:12px}
 .sl-talk .sl-memory .sl-memory-tabs {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-radius:16px;background:#061b32;padding:4px;gap:3px}
 .sl-talk .sl-memory-tabs button {font-size:13px;padding:6px 2px}
 .sl-talk .sl-memory-tabs button[aria-pressed=true] {background:#15507a;color:white}
+.sl-talk .sl-memory .sl-pb-toggle {display:grid;grid-template-columns:1fr 1fr}
+.sl-talk .sl-pb-toggle button {border:1px solid #477f9f}
+.sl-talk .sl-pb-toggle button[aria-pressed=true] {background:#15507a;border-color:#76ede3;color:#fff}
+.sl-pb-clock {float:right;margin-left:6px;color:#83fff0;font-variant-numeric:tabular-nums}
 .sl-memory-entry,.sl-memory-offer {padding:12px;border-radius:16px;border:1px solid #337fa0;background:#0b3250;overflow-wrap:anywhere}
 .sl-memory-entry b {display:block;color:#ffdf80;margin-bottom:5px;font-size:15px}
 .sl-memory-offer {margin-block:10px}

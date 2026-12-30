@@ -25,12 +25,16 @@ export const memoryFields={
   candy:{label:'Favoritgodis',example:'Sura nappar'},
   swimmer:{label:'Min simmare (privat smeknamn)',example:'Johan'},
   cheer:{label:'Mitt hejarop',example:'Full fart från start!'},
+  dream:{label:'Min dröm i spelet är att',example:'Ta guld i medley'},
+  firstStroke:{label:'Simmarens första favoritsimsätt (privat)',example:'Bröstsim'},
 }
 export const memoryLimit=48
 export function memoryError(values){
   if(!values||Array.isArray(values)||typeof values!=='object'||
     Object.keys(values).some(key=>!Object.hasOwn(memoryFields,key)))return 'Välj vad avataren ska lära sig.'
   for(const [key,value] of Object.entries(values)){
+    if(key==='firstStroke'&&value&&!/^(?:frisim|crawl|bröst(?:sim)?|rygg(?:sim)?|fjäril(?:s?sim)?|medley)$/iu.test(String(value).trim()))
+      return 'Skriv bara simsättet, till exempel bröstsim.'
     if(key==='swimmer'&&(typeof value!=='string'||value.trim()&&!/^\p{L}[\p{L}\p{M}’'-]{0,19}$/u.test(value.trim())))
       return 'Ange bara ett förnamn eller smeknamn, högst 20 bokstäver.'
     if(typeof value!=='string'||value.length>memoryLimit||

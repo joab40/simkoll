@@ -55,9 +55,10 @@ export function socialQuestion(question,friends){
 
 export function recall(question,speakers,facts,{friends,lessons}){
   const reply=(text,ask)=>({local:true,reply:{avatar:text},...(ask&&{curious:ask})})
-  if(personalQuestion(question)==='swimmer'){
-    if(!speakers.includes('avatar'))return {local:true,reply:{coach:'Fråga din avatar om smeknamnet.'}}
-    return facts.swimmer?reply(describeFact('swimmer',facts.swimmer)):reply(curious.swimmer,'swimmer')
+  const key=personalQuestion(question)
+  if(key==='swimmer'||key==='firstStroke'){
+    if(!speakers.includes('avatar'))return {local:true,reply:{coach:'Fråga din avatar om era privata minnen.'}}
+    return facts[key]?reply(describeFact(key,facts[key])):reply(curious[key],key)
   }
   const social=socialQuestion(question,friends)
   if(!speakers.includes('avatar'))return social?
@@ -93,7 +94,6 @@ export function recall(question,speakers,facts,{friends,lessons}){
     if(list.length===1)return reply(storyAbout(list[0],lessons))
     return reply('Jag har spelminnen med '+list.map(p=>p.name).join(', ')+'. Vem vill du höra mer om?')
   }
-  const key=personalQuestion(question)
   if(key)return facts[key]?reply(describeFact(key,facts[key])):reply('Det har vi inte bestämt än. '+curious[key],key)
   if(/(?:vad (?:minns du|vet du) om dig själv|vad har jag lärt dig)/iu.test(question)){
     const lines=Object.entries(facts).map(([field,value])=>describeFact(field,value))

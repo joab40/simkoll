@@ -5,6 +5,9 @@ import { cue } from '../src/legends-cues.js'
 import { writeAiUsage } from './audit.js'
 import { legendsAI } from './legends-dialogue.js'
 import { socialQuestion,recall } from './legends-recall.js'
+import { personalQuestion } from '../shared/legends-curiosity.js'
+import { careerTopic } from '../shared/legends-career-questions.js'
+import { careerAnswer } from './legends-career-memory.js'
 import { supabaseRequest } from './supabase.js'
 
 const pending=new Set()
@@ -102,7 +105,7 @@ export async function generateLines(request,profileId,{speakers,prompt,input,usa
   }
 }
 
-export async function liveChat(request,profileId,gameFilter,memory,notebook){
+export async function liveChat(request,profileId,gameFilter,memory,notebook,career){
   const input=exchange(request.body)
   if(pending.has(profileId))fail(busy,429)
   pending.add(profileId)
@@ -110,15 +113,17 @@ export async function liveChat(request,profileId,gameFilter,memory,notebook){
     const since=encodeURIComponent(new Date(Date.now()-60000).toISOString())
     const [player]=await rows('swim_legends_players?profile_id=eq.'+profileId+gameFilter+
       '&select=favorite:model->>favoriteStroke,ambition:training_state->ambition,strokeGoals:training_state->strokeGoals,special:training_state->special,'+
-      'club_key,lessons:training_state->techniqueMemory&limit=1')
+      'club_key,club_group,lessons:training_state->techniqueMemory&limit=1')
     if(!player)fail('Öppna din avatar på nytt för att chatta.',409)
-    const book=await notebook(player)
     const {speakers,question}=input
+    const topic=careerTopic(question)
+    if(topic)return await careerAnswer(question,topic,speakers,key=>career(player,key))
+    const book=await notebook(player)
     const local=recall(question,speakers,memory,book)
     if(local)return local
     // The client excludes local exchanges. Check old and mixed clients too.
     const previous=input.previous.filter(turn=>![turn.fråga,...Object.values(turn.svar)]
-      .some(text=>socialQuestion(text,book.friends)))
+      .some(text=>careerTopic(text)||personalQuestion(text)||socialQuestion(text,book.friends)))
     const [usage,ai]=await Promise.all([
       rows('ai_usage_logs?actor_profile_id=eq.'+profileId+'&feature=eq.'+feature+'&created_at=gte.'+since+'&select=id&limit=8'),
       legendsAI(),
@@ -127,7 +132,7 @@ export async function liveChat(request,profileId,gameFilter,memory,notebook){
     const facts=gameFacts(player)
     let prompt=instructions
     if(input.speakers.includes('avatar')){
-      const {swimmer,...avatarFacts}=memory||{}
+      const {swimmer,firstStroke,...avatarFacts}=memory||{}
       if(Object.keys(avatarFacts).length)facts.avatarMinnen=avatarFacts
       const {lessons}=book
       if(lessons.length){

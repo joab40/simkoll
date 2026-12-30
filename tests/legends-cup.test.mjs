@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {randomUUID} from 'node:crypto'
 import {cupPath,ghosts} from '../shared/legends-norrland.js'
-import {cupSquad,rosterProblem,cupRace,cupReplay,startingFour,suggestedFour} from '../shared/legends-cup.js'
+import {cupSquad,rosterProblem,cupRace,cupReplay,startingFour,suggestedFour,trainExchanges,cupStandings,exchanges} from '../shared/legends-cup.js'
 import {initial,presets} from '../shared/legends-player.js'
 import {raceFromHeat} from '../src/legends-arena/race.js'
 import {memoryProposal} from '../shared/legends-curiosity.js'
@@ -91,6 +91,85 @@ test('Only victories on the current cup step progress. Direct starts retain PB a
   const b=cupRace(t,{...race,stroke:'medley'},context)
   assert.equal(b.results.length,9)
   assert.equal(b.stats.medley.round,0)
+})
+
+test('Three timed handoffs improve once a day across both events without moving the start or old records',()=>{
+  let t=team
+  const baseline=cupRace(team,race,context)
+  const first=baseline.results[0].entries[0]
+  assert.deepEqual(first.reactions.slice(1),[60,60,60])
+  assert.throws(()=>trainExchanges(t,{...context,me:'outsider'}),/tillhör/)
+  for(let n=1;n<=8;n++){
+    const current={...context,date:'2026-12-0'+n}
+    t={...t,...trainExchanges(t,current)}
+    if(n===4)assert.equal(exchanges(t).time,40)
+    assert.throws(()=>trainExchanges(t,{...current,me:ids[1]}),/redan/)
+    for(const stroke of ['freestyle','medley']){
+      const test={...race,stroke}
+      const original=cupRace(team,test,context).results[0].entries[0]
+      const entry=cupRace(t,test,context).results[0].entries[0]
+      assert.deepEqual(entry.reactions,[original.reactions[0],...Array(3).fill(60-5*n)])
+      assert.equal(original.total-entry.total,n*15)
+      assert.equal(entry.total,entry.times.reduce((a,b)=>a+b,0))
+    }
+  }
+  assert.equal(exchanges(t).time,20)
+  assert.equal(t.stats.freestyle,undefined)
+  assert.deepEqual(first.reactions.slice(1),[60,60,60])
+})
+
+test('Only the four starters build spirit. A rare lift affects exactly one leg and is frozen in the replay',()=>{
+  const simulate=(random,visits)=>cupRace(team,{...race,spirit:{gain:9999},visits:999},{...context,random,visits}).results[0]
+  const plain=simulate(()=>0)
+  assert.deepEqual(plain.spirit,{chance:0})
+  const boosted=simulate(()=>0,(a,b)=>{assert.ok(race.ids.includes(a)&&race.ids.includes(b));return 99})
+  assert.deepEqual(boosted.spirit,{chance:20,leg:0,gain:100})
+  assert.equal(plain.entries[0].total-boosted.entries[0].total,100)
+  assert.deepEqual(plain.entries[0].times.slice(4),boosted.entries[0].times.slice(4))
+  assert.deepEqual(cupReplay(team,boosted,people).spirit,boosted.spirit)
+  assert.deepEqual(simulate(()=>.5,()=>1).spirit,{chance:7})
+})
+
+test('The scoreboard ranks completed PBs by class and event, supports ties and races the saved target',()=>{
+  const rival={...team,id:'other',stats:{freestyle:{best:23300}}}
+  const wrong={...rival,id:'girls',category:'Dam'}
+  const before=cupStandings(team,[rival,wrong],'freestyle')
+  assert.equal(before.filter(r=>r.avatar).length,1)
+  assert.equal(before[0].rank,before[1].rank)
+  assert.equal(before[2].rank,3)
+  assert.equal(cupStandings(team,[rival],'medley').some(r=>r.avatar),false)
+  const attempt={...race,opponent:'team-other',target:23300}
+  assert.throws(()=>cupRace(team,attempt,context),/saknar/)
+  assert.throws(()=>cupRace(team,{...attempt,target:99999},{...context,rival}),/ändrats/)
+  const raced=cupRace(team,attempt,{...context,rival})
+  assert.equal(raced.results[0].entries[1].total,23300)
+  const ranked=cupStandings({...team,...raced},[rival],'freestyle')
+  assert.equal(ranked.find(r=>r.own).total,raced.results[0].entries[0].total)
+  assert.equal(ranked.find(r=>r.own).rank,ranked.filter(r=>r.total<raced.stats.freestyle.best).length+1)
+})
+
+test('Min dag remembers the actual starters, with no rival, club keys or other swimmer data',async t=>{
+  process.env.SUPABASE_URL='https://cup.invalid'
+  process.env.SUPABASE_SECRET_KEY='cup-fixture'
+  const {cupDay}=await import('../server/legends-cup.js')
+  const {results}=cupRace(team,race,{...context,visits:()=>3,random:()=>0})
+  t.mock.method(globalThis,'fetch',async resource=>{
+    const params=new URL(resource).searchParams
+    assert.equal(params.get('select'),'results')
+    assert.match(params.get('members'),/^cs/)
+    assert.equal(params.get('results').slice(0,3),'cs.')
+    return Response.json([{results}])
+  })
+  const cup=await cupDay(me,context.date)
+  assert.equal(cup.leg,1)
+  assert.equal(cup.mine,true)
+  assert.match(dayStories({cup})[0].detail,/Jag fick extra fart.*1,00 s/)
+  const mate=await cupDay(race.ids[2],context.date)
+  assert.equal(mate.mine,false)
+  assert.match(dayStories({cup:mate})[0].text,/sträcka 3/)
+  assert.doesNotMatch(JSON.stringify(mate),/ghost|Umeå|nickname|ids/)
+  assert.equal(await cupDay(ids[1],context.date),undefined)
+  assert.equal(await cupDay(me,'2026-12-30'),undefined)
 })
 
 test('Nickname stays private, favorites move one per encounter, chat counts and cup hints are local',()=>{

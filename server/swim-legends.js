@@ -5,6 +5,8 @@ import { roomAdmin,roomInvitation,roomDay,roomNotebook,runOfflineRoom,setRoomFav
 import { chatKey,hangoutKey,roomKey,readPilot } from './legends-pilots.js'
 import { canHangout,hangoutAdmin } from './legends-hangout.js'
 import { liveChat } from './legends-live-chat.js'
+import { careerMemory } from './legends-career-memory.js'
+import { cupDay } from './legends-cup.js'
 import { manageFeedback, submitFeedback } from './legends-feedback.js'
 import { claimInvite, personalInvites, readInvite, swimmerInvite } from './legends-invite.js'
 import { queueCategoryPush } from './web-push.js'
@@ -202,7 +204,7 @@ async function coach(request, setting, betaGroupId, betaProfileIds, studio, soci
     groupIds: row.group_ids, images: row.images, results: tally, suggestions: feedback?.map(item => item.suggestion) ?? null }
 }
 
-async function swimmer(request, setting, betaGroupId, betaProfileIds, studio, chatPilot, hangout, social) {
+async function swimmer(request, setting, betaGroupId, betaProfileIds, studio, chatPilot, hangout, social, competition) {
   const profile = await getSessionProfile(request)
   check(profile?.terms_accepted_at && !profile.is_test_profile, 'Logga in med din simmarprofil.', 403)
   requireModule('legends', setting, profile.training_group)
@@ -263,19 +265,20 @@ async function swimmer(request, setting, betaGroupId, betaProfileIds, studio, ch
           ?await Promise.all([social.room(),readPilot(hangoutKey,true)]):[]
         return roomNotebook(room,player,setting,betaGroupId,betaProfileIds,manual)
       }
-      if(request.body.action==='avatar-memory')return avatarMemory(request.body,chatPilot,filter,notebook)
-      return liveChat(request,profile.id,filter,savedFacts(chatPilot,request.body.gameId),notebook)
+      const career=(player,topic)=>careerMemory({profile,filter,group,setting,competition,betaGroupId,invited:betaProfileIds,studio,social},player,topic)
+      if(request.body.action==='avatar-memory')return avatarMemory(request.body,chatPilot,filter,notebook,career)
+      return liveChat(request,profile.id,filter,savedFacts(chatPilot,request.body.gameId),notebook,career)
     }
     if(social&&profile.assistant_enabled!==false&&studio?.dialogue?.value?.enabled!==false){
       social.day=async (id,techniqueMemory)=>{
-        const [room,manual]=await Promise.all([social.room(),readPilot(hangoutKey,true)])
         const today=stockholmDate()
+        const [room,manual,cup]=await Promise.all([social.room(),readPilot(hangoutKey,true),cupDay(id,today).catch(()=>null)])
         const game=Object.values(room?.games||{}).find(g=>g.config===room.config&&g.pair?.includes(id)&&g.metOn===today)
         const team=game&&await social.team?.(id)
         const pair=team&&game.pair.every(k=>team.has(k))?game:manual
         const met=pair?.enabled&&pair.pair?.includes(id)&&pair.metOn===today
         const memories=await roomDay(room,id,setting,betaGroupId,betaProfileIds,techniqueMemory).catch(()=>({}))
-        return {...memories,...(met&&{met:true,gesture:pair.gestures?.[pair.pair.indexOf(id)]})}
+        return {...memories,...(cup&&{cup}),...(met&&{met:true,gesture:pair.gestures?.[pair.pair.indexOf(id)]})}
       }
     }
     const game=await legendsPlayer(request, profile.id, profile.training_group,studio,betaGroupId?null:betaProfileIds,hangout,social)
@@ -377,7 +380,7 @@ export async function swimLegends(request, role) {
       : request.query.player!==undefined&&(request.method==='GET'&&request.query.card!=='1'||
         request.body?.action==='trial-start'&&!!(request.body.meetId||request.body.chase))),
   })
-  const [{modules:{legends},betaGroupId,betaProfileIds,studio,legendsSocial,legendsTogether,legendsLearning},chatPilot,hangout]=await Promise.all([
+  const [{modules:{legends,competition},betaGroupId,betaProfileIds,studio,legendsSocial,legendsTogether,legendsLearning},chatPilot,hangout]=await Promise.all([
     settings,
     chatCheck?readPilot(chatKey,!['live-chat','avatar-memory'].includes(action)):null,
     hangoutCheck?readPilot(hangoutKey,!manageHangout&&action!=='world-hangout'):null,
@@ -399,5 +402,5 @@ export async function swimLegends(request, role) {
       return team.size>=2&&(me==='coach'||team.has(me))?team:null
     }
   }
-  return role === 'coach' ? coach(request, legends, betaGroupId, betaProfileIds,studio,social) : swimmer(request, legends, betaGroupId, betaProfileIds,studio,chatPilot,hangout,social)
+  return role === 'coach' ? coach(request, legends, betaGroupId, betaProfileIds,studio,social) : swimmer(request, legends, betaGroupId, betaProfileIds,studio,chatPilot,hangout,social,competition)
 }
