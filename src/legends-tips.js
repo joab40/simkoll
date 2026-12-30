@@ -14,17 +14,18 @@ export function swimmerTips({model,energy,costs,firstStart,firstRelay,duelCount,
     else tips.push({...rest,screen:'special',label:'Öva gratis utan Gainz'})
   }
   if(advice)tips.push(advice)
-  if(energy===0)add('relay','Vi kan öva 4 × 25 m utan energi!','Öva lagkapp')
+  const cup=()=>add('club','Ska vi simma Norrlandscupen? Det kostar ingen energi!','Mina lag',{panel:'cup'})
+  if(energy===0)cup()
   if(energy!=null&&energy>0&&costs){
     const {start,trial}=costs
     const beforeTraining=tips.length
     if(firstStart===false&&energy>=start)add('start','Ska vi tajma vår första start?','Träna start · '+start+' energi')
-    if(firstRelay===false&&firstStart)add('relay','Redo för ett övningslopp på 4 × 25 m?','Öva lagkapp')
+    if(firstRelay===false&&firstStart)cup()
     if(strokes.includes(favorite)&&energy>=trial)
       add('trial','Jag har '+energy+' energi kvar. Ska vi köra 50\u00a0m '+strokeName(favorite).toLowerCase()+'?','Testlopp · '+trial+' energi')
     if(firstStart!==false&&energy>=start)add('start','Kan vi få till en snabbare start?','Träna start · '+start+' energi')
     if(tips.length===beforeTraining)add('special','Jag har '+energy+' energi kvar. Vi kan öva gratis!','Till specialträningen')
-    if(firstRelay!==false)add('relay','Ska vi öva 4 × 25 m med kompisarna?','Öva lagkapp')
+    if(firstRelay!==false)cup()
   }
   if(remaining>0)add('progress',remaining+' XP kvar till nästa nivå! Ska vi kolla hur det går?','Min utveckling')
   add('records','Vilket personligt rekord ska vi sikta på?','Mina PB')

@@ -257,6 +257,8 @@ test('KM API restricts access, hides drafts and private stats, and commits an of
   assert.doesNotMatch(JSON.stringify(cupResult.data),/profile_id|skills|gainz|training_state/)
   const cupList=await play('km-cup-list')
   assert.equal(cupList.data.teams[0].results.length,1)
+  assert.equal(cupList.data.teams[0].results[0].startedBy,key(2))
+  assert.equal(cupResult.data.startedBy,'Player 2')
   assert.doesNotMatch(JSON.stringify(cupList.data),/looks|skills|profile_id|training_state/)
   {
     const board=await play('km-cup-list',{standings:true})
@@ -266,6 +268,7 @@ test('KM API restricts access, hides drafts and private stats, and commits an of
     assert.equal((await call('swim','km-cup-train',session,ids[5])).code,403)
     assert.equal((await play('km-cup-train',{...session,level:8})).code,200)
     assert.equal(cupTeam.stats.exchanges.level,1)
+    assert.equal(cupTeam.stats.exchanges.by,key(0))
     assert.equal((await call('swim','km-cup-train',{id,revision:3},ids[1])).code,409)
     const duel={...cupStart,revision:3,stroke:'freestyle',opponent:'team-'+rival.id,target:29900}
     assert.equal((await play('km-cup-race',{...duel,target:1})).code,409)

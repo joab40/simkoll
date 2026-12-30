@@ -210,7 +210,7 @@ export default function World(props){
       <button type="button" onClick={()=>go('trial',{panel:'challenges'})}>
         <Icon name="duel"/>Dueller {!!duels&&<b>{duels}</b>}
       </button>
-      <button type="button" onClick={()=>go('club',{panel:'cup'})}><Icon name="flag"/>Cupen</button>
+      <button type="button" onClick={()=>go('club',{panel:'cup'})}><Icon name="flag"/>Mina lag</button>
     </div>
     {friends.panel&&<FriendPanel {...props} friends={friends} still={still}/>}
     <div className="hw-nav" role="group" aria-label="Platser">

@@ -201,3 +201,26 @@
   .tc .tc-venue .tc-preview {padding:10px;gap:6px}
   .tc-room .sc-caption {font-size:10px}
 }
+
+.tc-programs {display:grid;grid-template-columns:2fr 1fr;gap:14px}
+.tc-programs section {min-width:0;display:grid;grid-template-rows:auto 1fr;gap:8px}
+.sc-game .tc-programs h3 {font-size:17px;color:#dcf4ff}
+.tc-programs section>div {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.tc-programs section:last-child>div {grid-template-columns:minmax(0,1fr)}
+.sc-game .tc .tc-programs button[type=button] {
+  display:flex;justify-content:space-between;align-items:center;text-align:left;gap:6px;min-width:0;
+  background:linear-gradient(115deg,#113e65,#08243f);border:1px solid #3376a0;
+  padding:clamp(10px,1.5cqw,17px);border-radius:14px;line-height:1.3;font-size:clamp(14px,1.7cqw,17px);
+}
+.sc-game .tc .tc-programs section:last-child button[type=button] {background:linear-gradient(115deg,#0b4d60,#07253b);border-color:#248897}
+.tc-programs small {display:block;margin-top:3px;color:#c3e3f7;font-size:12px;font-weight:550}
+.tc-programs span[aria-hidden] {color:var(--cyan);font-size:19px}
+.sc-game .tc .tc-programs section button[type=button]:is(:hover,:focus-visible) {border-color:var(--cyan);box-shadow:inset 0 0 16px #2cefff26}
+@container career (max-width:760px) {
+  .tc-programs {grid-template-columns:minmax(0,1fr)}
+  .tc-programs section:last-child>div {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@container career (max-width:460px) {
+  .tc-programs span[aria-hidden] {display:none}
+  .tc-programs strong {overflow-wrap:anywhere}
+}

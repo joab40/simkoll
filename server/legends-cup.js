@@ -86,9 +86,18 @@ export async function norrlandCup({body,people,me,studio,social}){
       const talks=!p.noChat&&roomMember(state,me)&&roomMember(state,p.id)&&mutual(state,self,member(p))&&friendship(state,me,p.id)?.visits
       return {id:p.id,nickname:p.nickname,model:{raceClass:playerCategory(p.model)},group:p.group,
         beta:p.beta,shared:p.shared,...occupied.get(p.id),...(talks&&{talks})}
-    }),teams:teams.map(team=>({...team,members:team.members.map(key=>visible.has(key)?key:null),
-      results:team.results.filter(r=>r.ids.every(key=>visible.has(key)&&team.members.includes(key)))
-        .map(({stroke,mode,ghost,ids,date,medal,best,number,entries,spirit})=>({stroke,mode,ghost:visibleGhost(ghost,rivals),ids,date,medal,best,number,spirit,total:entries[0].total}))}))}
+    }),teams:teams.map(team=>{
+      const members=team.members.map(key=>visible.has(key)?key:null)
+      const memberKey=key=>key&&members.includes(key)?key:undefined
+      const {exchanges,...stats}=team.stats||{}
+      if(exchanges)stats.exchanges={...exchanges,by:memberKey(exchanges.by)}
+      const results=team.results.filter(r=>r.ids.every(key=>key&&members.includes(key)))
+        .map(({stroke,mode,ghost,ids,date,medal,best,number,entries,spirit,startedBy})=>({
+          stroke,mode,ghost:visibleGhost(ghost,rivals),ids,date,medal,best,number,spirit,
+          startedBy:memberKey(startedBy),total:entries[0].total,
+        }))
+      return {...team,members,stats,results}
+    })}
   }
   const creating=action==='km-cup-create'
   if(!creating){

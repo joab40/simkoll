@@ -74,11 +74,6 @@
 }
 .tc-enter svg { color:var(--gold); fill:currentColor }
 .tc-enter span { margin-left:auto; font-size:23px; color:var(--cyan) }
-.sc-game .sc-dashboard .tc-enter.sa-enter,.sc-game .tc .gear-open.sa-enter {
-  color:white; background:linear-gradient(112deg,#12316e 5%,#075d94 64%,#06718d);
-  border:1px solid #5aefff; box-shadow:inset 0 1px #b0faff52,0 6px 24px #0003;
-}
-.sc-dashboard .sa-enter svg { fill:none; color:var(--cyan) }
 .gear-links { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px }
 .sc-game .sc-dashboard .gear-links .tc-enter { justify-content:center; font-size:clamp(14px,1.56cqw,17px); padding:10px 4px; gap:7px }
 .sc-game .sc-dashboard .gear-links .gear-enter { background:linear-gradient(125deg,#513678,#302056); border-color:#c49bff }
@@ -99,14 +94,6 @@
 @container career (max-width:365px) {
   .sc-shortcuts { grid-template-columns:1fr }
 }
-.sc-game .sc-dashboard .pb-links button.tc-enter {
-  justify-content:center; background:linear-gradient(112deg,#123973,#134e80);
-  color:#f7fdff; border-color:#64cbff; padding:9px;
-}
-.sc-game .sc-dashboard .pb-links button.tc-enter:last-child {
-  color:#ffe494; border-color:#ffd571; background:linear-gradient(118deg,#564340,#20264a 95%);
-}
-.sc-game .sc-dashboard .pb-links button.tc-enter svg { fill:none; color:currentColor }
 .sc-intro, .sc-team-intro {
   position: relative; display: grid; align-content: center; justify-items: center; text-align: center;
   padding: clamp(14px, 2cqw, 26px) var(--pad) 34px; gap: 14px; overflow: hidden;
@@ -210,11 +197,10 @@
 .sc-game .sc-top button:not(.sl-race-button), .sc-game .sc-nav button:not(.sl-race-button) { background: linear-gradient(140deg,#123f68f2,#031b36f7); border: 1px solid #50b8e4; }
 .sc-dashboard { display: grid; gap: 14px; }
 .sc-game .sc-dashboard .sc-quiet:not(.sl-race-button) { background: #011631e8; border-radius: 20px; padding: 7px 16px; color: white; }
-.sc-mission { gap: 18px; }
 .sc-meter { height: 8px; }
 .sc-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .sc-nav button:not(.sl-race-button) { min-height: 64px; }
-.sc-game .sc-nav button:nth-child(3) svg { color: var(--gold); }
+.sc-game .sc-nav button:last-child svg { color: var(--gold); }
 .sc-sub { min-width: 0; background: #02183399; padding-bottom: 20px; }
 .sc-sub .sl-relay { width: min(750px, 96%); }
 .sc-sub .sl-relay .sl-race-button { font-size: 18px; }
@@ -282,8 +268,6 @@
   .sc-game .sc-primary:not(.sl-race-button) { padding: 10px 12px; }
   .sc-nav button:not(.sl-race-button) { padding: 8px; min-height: 54px; }
   .sc-meter { margin-top: 0; }
-  .sc-mission h2 { font-size: 23px; }
-  .sc-mission p { font-size: 14px; }
   .sc-sub .sc-after { font-size: 13px; flex-wrap: wrap; }
 }
 @container career (max-width:380px) {

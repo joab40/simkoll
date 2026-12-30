@@ -91,8 +91,8 @@ function ghostRace(event,ghost,roster){
 
 // One team session per Stockholm day. Times are hundredths per handoff.
 export function exchanges(team){
-  const {level=0,day}=team.stats.exchanges||{}
-  return {level,day,time:60-5*level}
+  const {level=0,day,by}=team.stats.exchanges||{}
+  return {level,day,by,time:60-5*level}
 }
 
 export function trainExchanges(team,{me,people,date}){
@@ -102,7 +102,7 @@ export function trainExchanges(team,{me,people,date}){
   const {level,day}=exchanges(team)
   checkKm(level<8,'Laget har redan nått 0,20 s per växling.')
   checkKm(day!==date,'Laget har redan tränat växlingar idag.')
-  return {stats:{...team.stats,exchanges:{level:level+1,day:date}}}
+  return {stats:{...team.stats,exchanges:{level:level+1,day:date,by:me}}}
 }
 
 export function avatarTarget(team,stroke){
@@ -176,11 +176,25 @@ export function cupRace(team,body,{me,people,date,techniqueRevision,random=Math.
     return {model:kit,...(build&&growth?{build,growth}:{})}
   })
   const badge={name:team.name,color:team.color,crest:team.crest}
-  const race={stroke,mode,ghost,ids,looks,date,techniqueRevision,medal,best,badge,spirit,number:team.revision+1,
+  const race={stroke,mode,ghost,ids,looks,date,techniqueRevision,medal,best,badge,spirit,startedBy:me,number:team.revision+1,
     entries:[{...ours,id:0,lane:2},{...theirs,id:1,lane:3}]}
   // Preserve the eight most recent replays per event, independently of PBs.
   return {stats:{...team.stats,[stroke]:next},results:[race,...team.results.filter(r=>r.stroke===stroke).slice(0,7),
     ...team.results.filter(r=>r.stroke!==stroke)]}
+}
+
+// One lap per 25 m. The relay clock includes the first start and every
+// handoff once. Never add reaction time a second time to a split.
+export function relaySplits(entry){
+  let clock=0
+  return entry.reactions.map((reaction,i)=>{
+    const start=clock
+    const laps=entry.times.slice(4*i,4*i+4).map(time=>{
+      clock+=time
+      return {time,elapsed:clock-start}
+    })
+    return {reaction,laps,split:clock-start,clock}
+  })
 }
 
 export function cupReplay(team,race,people){
@@ -194,5 +208,6 @@ export function cupReplay(team,race,people){
     group_ids:['norrland'],pool:25,lanes:4,events:[event],heats:[heat]}
   const lineup=Object.fromEntries(ids.map((id,i)=>[id,{look:looks[i]}]))
   const swimmers=dressedForMeet(people.filter(p=>ids.includes(p.id)),{lineup})
-  return {meet,ghost,spirit:race.spirit,medal:race.medal,best:race.best,people:[...swimmers,...rivals].map(({id,nickname,model,level,build,growth})=>({id,nickname,model,level,build,growth}))}
+  const starter=team.members.includes(race.startedBy)&&people.find(p=>p.id===race.startedBy)
+  return {meet,ghost,startedBy:starter?.nickname,spirit:race.spirit,medal:race.medal,best:race.best,people:[...swimmers,...rivals].map(({id,nickname,model,level,build,growth})=>({id,nickname,model,level,build,growth}))}
 }

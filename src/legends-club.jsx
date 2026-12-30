@@ -371,7 +371,7 @@ function ClubInvite({player,progress,showGrowth,groupId,send,busy,back}){
   </section>
 }
 
-function ClubWeek({homeLabel='Simhallen',coach,openTour,demoDay,showAgenda,progress,openBook,openDuel,duelCount,showSharing,onSharing,practice,player,level,initialTab,save,showGrowth,guard,code,group,profiles,offset,onRevoked,back,changeWeek,changeGroup}){
+function ClubWeek({trainCup,homeLabel='Simhallen',coach,openTour,demoDay,showAgenda,progress,openBook,openDuel,duelCount,showSharing,onSharing,practice,player,level,initialTab,save,showGrowth,guard,code,group,profiles,offset,onRevoked,back,changeWeek,changeGroup}){
   const [tab,setTab]=useState(initialTab||'relay')
   const [records,setRecords]=useState(null)
   const [news,setNews]=useState(null)
@@ -431,7 +431,7 @@ function ClubWeek({homeLabel='Simhallen',coach,openTour,demoDay,showAgenda,progr
     return ()=>{alive.current=false}
   },[])
   useEffect(()=>{
-    if(!guard||tab==='km'||tab==='series')return
+    if(!guard||tab==='km'||tab==='series'||tab==='cup')return
     guard.current=()=>!lock.current && (!dirty||window.confirm('Lämna dina osparade lagändringar?'))
     return ()=>{guard.current=null}
   },[guard,dirty,tab])
@@ -500,7 +500,10 @@ function ClubWeek({homeLabel='Simhallen',coach,openTour,demoDay,showAgenda,progr
     return !busy&&(guard?.current?.()??true)
   }
   function chooseTab(next){
-    if(!['km','series'].includes(tab)||next===tab||allowChange())setTab(next)
+    if(!['km','series'].includes(tab)||next===tab||allowChange()){
+      setTab(next)
+      if(next==='cup'||tab==='cup')top.current?.scrollIntoView({block:'start'})
+    }
   }
   const round=data?.round
   const joined=data&&(data.me||coach)
@@ -535,6 +538,16 @@ function ClubWeek({homeLabel='Simhallen',coach,openTour,demoDay,showAgenda,progr
       sharingPanel.current.scrollIntoView({block:'center'})
     }
   },[data,relay])
+  if(tab==='cup'&&!coach&&!round&&(joined||!data&&!error))return <div ref={top} className="lc-body">
+    <div className="lc-line lc-nav">
+      <button type="button" onClick={()=>allowChange()&&back()}>← {homeLabel}</button>
+      <button type="button" disabled={!joined} onClick={()=>allowChange()&&chooseTab('news')}>Klubbrummet</button>
+      <b>SWIM <em>LEGENDS</em></b>
+    </div>
+    {practice&&<div className="lc-note">Övningsläge · Exempellag. Inget sparas.</div>}
+    {joined?<NorrlandCup trainCup={trainCup} key={player.gameId} save={save} player={player} demo={practice?data:null} portraits={data.people} guard={guard}/>:
+      <p role="status">Hämtar dina lag…</p>}
+  </div>
   return <div ref={top} className="lc-body">
     <div className="lc-line lc-nav">
       {!coach&&<button type="button" disabled={busy} onClick={()=>allowChange()&&back()}>← {homeLabel}</button>}
@@ -564,7 +577,7 @@ function ClubWeek({homeLabel='Simhallen',coach,openTour,demoDay,showAgenda,progr
       {joined&&<button type="button" disabled={busy} aria-pressed={tab==='news'} onClick={()=>chooseTab('news')}>Klubb News</button>}
       {(joined||!relay)&&<button type="button" disabled={busy} aria-pressed={relay} onClick={()=>chooseTab('relay')}>{joined?'Veckans lagkapp':'Klubbrummet'}</button>}
       {joined&&!coach&&<button type="button" disabled={busy} aria-pressed={tab==='series'} onClick={()=>chooseTab('series')}>Lagkappsserien</button>}
-      {joined&&!coach&&<button type="button" disabled={busy} aria-pressed={tab==='cup'} onClick={()=>chooseTab('cup')}>Norrlandscupen</button>}
+      {joined&&!coach&&<button type="button" disabled={busy} aria-pressed={tab==='cup'} onClick={()=>chooseTab('cup')}>Mina lag · Cupen</button>}
       <button type="button" disabled={busy} aria-pressed={tab==='heat'} onClick={()=>chooseTab('heat')}>{coach?'Simulera tävling':'Mina starter'}</button>
       {joined&&!coach&&<button type="button" disabled={busy} aria-pressed={tab==='km'} onClick={()=>{setKmId(null);chooseTab('km')}}>KM</button>}
       {joined&&!coach&&openDuel&&<button type="button" disabled={busy} onClick={()=>allowChange()&&openDuel()}>Utmaningar {!!duelCount&&<b className="dc-badge">{duelCount}</b>}</button>}
@@ -583,7 +596,6 @@ function ClubWeek({homeLabel='Simhallen',coach,openTour,demoDay,showAgenda,progr
     {joined&&tab==='aqua'&&!round&&records&&<AquaBoard people={practice?records.people:records.aquaSwimmers||[]} recordsFrom={records.recordsFrom} practice={practice}/>}
     {joined&&tab==='km'&&!round&&!coach&&<Championships initialId={kmId} save={save} player={player} demoOnly={practice} guard={guard}/>}
     {joined&&tab==='series'&&!round&&!coach&&<Championships seriesOnly save={save} player={player} demoOnly={practice} guard={guard}/>}
-    {joined&&tab==='cup'&&!round&&!coach&&<NorrlandCup key={player.gameId} save={save} player={player} demo={practice?data:null}/>}
     {data&&tab==='heat'&&!round&&<Meet key={data.week} data={data} coach={coach} player={player} level={level} getCalendar={getCalendar}/>}
     {joined&&tab==='machine'&&!round&&!coach&&!practice&&
       <Machine key={data.me+'-'+data.week+'-'+data.machineKey} player={player} save={save}

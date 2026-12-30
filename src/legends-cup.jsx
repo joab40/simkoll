@@ -1,6 +1,7 @@
 import React,{useEffect,useRef,useState} from 'react'
 import { cupClasses,cupEvents,cupPath,ghosts,sources } from '../shared/legends-norrland.js'
-import { rosterProblem,slot,startingFour,suggestedFour,cupStandings,exchanges } from '../shared/legends-cup.js'
+import { rosterProblem,slot,startingFour,suggestedFour,cupStandings,exchanges,relaySplits } from '../shared/legends-cup.js'
+import { Illustration } from './legends-illustration.jsx'
 import { clubColors,crests } from '../shared/legends-club.js'
 import { teamBadges } from './legends-team-badges.js'
 import { playerCategory,strokeName } from '../shared/legends-player.js'
@@ -36,6 +37,44 @@ function Shield({club,team}){
 function Choices({items,value,change,label}){
   return <div className="lc-toggle" role="group" aria-label={label}>{Object.entries(items).map(([k,v])=>
     <button type="button" key={k} aria-pressed={k===value} onClick={()=>change(k)}>{v}</button>)}</div>
+}
+
+function MyTeams({data,single,category,change}){
+  return <div className="nc-memberships" role="group" aria-label="Mina lag i Norrlandscupen">
+    {[single,'Mixed'].map(c=>{
+      const team=data.teams.find(t=>t.category===c)
+      const active=category===c
+      return <button type="button" className="nc-membership" key={c} aria-pressed={active} onClick={()=>change(c)}>
+        {team?<Crest team={team}/>:<span className="nc-add" aria-hidden="true">+</span>}
+        <span><small>{cupClasses[c]}{active?' · Valt':''}</small>
+          <strong>{team?.name||'Skapa lag'}</strong>
+          <small>{team?(team.members[0]===data.me?'Du är kapten':'Du är med')+' · '+team.members.length+' i truppen':'Du har inget lag här'}</small>
+        </span>
+      </button>
+    })}
+  </div>
+}
+
+function Lineup({ids,team,people,me,stroke,portraits}){
+  const swimmer=id=>people.find(p=>p.id===id)
+  const reserves=team.members.filter(id=>!ids.includes(id))
+  return <div>
+    <ol className="nc-four" aria-label="Startfyra">
+      {Array.from({length:4},(_,i)=>{
+        const id=ids[i],person=swimmer(id)
+        const model=person&&portraits.find(p=>p.id===id)?.model
+        return <li key={i} className={id===me?'nc-me':''}>
+          <span className="nc-face">{model?<Illustration model={model} view="face"/>:person?.nickname.slice(0,1)||'–'}</span>
+          <div><small>{i+1} · {strokeName(strokeForLeg(stroke,i))}</small>
+            <strong>{person?.nickname||'Saknas'}</strong>
+            {person&&<small>{[id===me&&'Du',id===team.members[0]&&'Kapten'].filter(Boolean).join(' · ')}</small>}
+          </div>
+        </li>
+      })}
+    </ol>
+    {!!reserves.length&&<small>Reserver · {reserves.map(id=>(swimmer(id)?.nickname||'Ej synlig')+
+      (id===me?' (du)':'')+(id&&id===team.members[0]?' (kapten)':'')).join(', ')}</small>}
+  </div>
 }
 
 function Builder({data,team,category,send,cancel}){
@@ -80,6 +119,32 @@ function Builder({data,team,category,send,cancel}){
 
 const seconds=t=>(t/100).toFixed(2).replace('.',',')+' s'
 const gap=diff=>diff===0?'Lika tid':(Math.abs(diff)/100).toFixed(2).replace('.',',')+' s '+(diff>0?'efter':'före')
+function Splits({event,people,entries,me}){
+  const [ours,theirs]=entries.map(relaySplits)
+  const names=event.teams[0].ids.map(id=>people.get(id).nickname+(me===id?' (du)':''))
+  return <section className="nc-times" aria-label="Sträcktider och mellantider">
+    <h3>Sträcktider</h3>
+    <table>
+      <thead><tr><th>Simmare</th><th>100 m</th><th>Lagtid</th><th>Avstånd</th></tr></thead>
+      <tbody>{ours.map(({reaction,split,clock},i)=><tr key={i}>
+        <th scope="row">{i+1} · {names[i]}<small>{strokeName(strokeForLeg(event.stroke,i))} · {i?'Växling':'Start'} {seconds(reaction)}</small></th>
+        <td>{kmTime(split)}</td><td>{kmTime(clock)}</td><td>{gap(clock-theirs[i].clock)}</td>
+      </tr>)}</tbody>
+    </table>
+    <details className="nc-fold">
+      <summary>Mellantider per 25 m och motståndarens sträcktider</summary>
+      <small>Tiden från varje simmares start. Starten eller växlingen ingår i första längden.</small>
+      <table>
+        <thead><tr><th>Simmare</th>{[25,50,75,100].map(m=><th key={m}>{m} m</th>)}</tr></thead>
+        <tbody>{ours.map(({laps},i)=><React.Fragment key={i}>
+          <tr><th scope="row">{names[i]}</th>{laps.map((lap,j)=><td key={j}>{kmTime(lap.elapsed)}</td>)}</tr>
+          <tr className="nc-rival"><th scope="row">Spöklag</th>{theirs[i].laps.map((lap,j)=><td key={j}>{kmTime(lap.elapsed)}</td>)}</tr>
+        </React.Fragment>)}</tbody>
+      </table>
+    </details>
+  </section>
+}
+
 function Result({replay,me,close,position}){
   const {meet}=replay
   const heat=meet.heats[0],event=meet.events[0],people=new Map(replay.people.map(p=>[p.id,p]))
@@ -95,30 +160,28 @@ function Result({replay,me,close,position}){
     <p>4 × 100 m {cupEvents[event.stroke].toLowerCase()} · {gap(a.total-b.total)}
       {replay.medal&&' · 🏅 '+replay.medal}{replay.best&&' · Nytt lag-PB'}</p>
     {position&&<strong role="status">{position}</strong>}
+    {replay.startedBy&&<small>{replay.startedBy} startade loppet · {meet.meet_date}</small>}
     {replay.spirit&&<div className="nc-feeling">
       <b>Lagkänsla · {replay.spirit.chance} % chans till lyft</b>
       {replay.spirit.gain?<p>{people.get(event.teams[0].ids[replay.spirit.leg]).nickname} fick extra fart på sträcka {replay.spirit.leg+1}! Laget vann {seconds(replay.spirit.gain)}.</p>:
         <p>Inget lyft i det här loppet. Samtal i Klubbrummet mellan de fyra som startar kan höja chansen till 20 %.</p>}
     </div>}
     <ArenaReplay key={meet.id} {...{meet,event,heat,people,me}}/>
-    <div className="nc-splits"><b>Sträcka</b><b>Vårt lag</b><b>Spöklag</b><b>Totalt</b>
-      {event.teams[0].ids.map((id,i)=><React.Fragment key={id}>
-        <span>{people.get(id).nickname}<small>{strokeName(strokeForLeg(event.stroke,i))} · {i?'Växling':'Start'} {(a.reactions[i]/100).toFixed(2).replace('.',',')} s</small></span>
-        <span>{kmTime(sum(a,i*4,i*4+4))}</span><span>{kmTime(sum(b,i*4,i*4+4))}</span>
-        <span>{gap(sum(a,0,i*4+4)-sum(b,0,i*4+4))}</span></React.Fragment>)}
-    </div>
+    <Splits event={event} people={people} entries={heat.entries} me={me}/>
     {lost>0&&<p className="km-hint">Störst tapp på sträcka {leg+1} ({strokeName(strokeForLeg(event.stroke,leg)).toLowerCase()}). Där var ni {gap(lost)} spöklaget. Prova en annan startordning och simma igen.</p>}
     <p>Spöklagets sluttid är {kmTime(b.total)} ({sources[replay.ghost.source]||'Lag-PB'}). Avatarer, växlingar och sträcktider är simulerade.</p>
   </div>
 }
 
-function Race({team,data,stroke,send,edit,demo,mode,choose}){
+function Race({team,data,stroke,send,edit,demo,mode,choose,portraits=[],change}){
   const {people,me}=data
   const [ids,set]=useState(()=>startingFour(team,people,stroke))
+  const [sorting,arrange]=useState(false)
   const field=ghosts(team.category,stroke),path=cupPath(field)
   const stats=team.stats[stroke]||{round:0,starts:0,wins:0}
   const stage=path[stats.round]
-  const problem=rosterProblem(team.category,team.members,people)||rosterProblem(team.category,ids,people)
+  const rosterError=rosterProblem(team.category,team.members,people)
+  const problem=rosterError||rosterProblem(team.category,ids,people)
   const history=team.results.filter(r=>r.stroke===stroke)
   const roster=team.members.map(id=>people.find(p=>p.id===id)).filter(Boolean)
   const launch=ghost=>send('race',{ids,stroke,mode:stage?.id===ghost.id?'cup':'direct',opponent:ghost.id,target:ghost.total})
@@ -137,43 +200,41 @@ function Race({team,data,stroke,send,edit,demo,mode,choose}){
   return <>
     <div className="nc-panel">
       <div className="lc-line">
-        <div className="nc-kit"><Crest team={team}/><div>
-          <small>Ditt lag · {cupClasses[team.category]}</small><h3>{team.name}</h3>
-          <small>{roster.map(p=>p.nickname+(p.id===me?' (du)':'')).join(' · ')}</small>
-        </div></div>
-        <div className="nc-place"><small>{cupEvents[stroke]} · {own?'Plats '+own.rank+' av '+rows.length:'Ej rankat'}</small>
-          <b>{own?'Lag-PB '+kmTime(own.total):'Simma ert första lopp'}</b></div>
+        <div><small>{cupClasses[team.category]} · {own?'Plats '+own.rank+' av '+rows.length:'Inget resultat än'}</small>
+          <h3>{team.name} {own&&<span className="nc-pb"> · {kmTime(own.total)}</span>}</h3></div>
+        <Choices items={cupEvents} value={stroke} change={change} label="Gren"/>
       </div>
-      <Choices items={{race:'Simma lopp',board:'Topplista',team:'Mitt lag'}} value={mode} change={choose} label="Cupmeny"/>
-      {problem&&<p role="alert">{problem} {mode!=='team'&&'Öppna Mitt lag för att ändra truppen.'}</p>}
+      <Lineup {...{ids,team,people,me,stroke,portraits}}/>
+      <div className="lc-line nc-actions">
+        <small>Alla i laget kan starta lopp och träning, även när de andra är offline. Det kostar ingen energi.</small>
+        <button type="button" onClick={()=>arrange(!sorting)} aria-expanded={sorting}>{sorting?'Klar':'Byt startordning'}</button>
+      </div>
+      {sorting&&<>
+        <div className="nc-legs">{ids.map((id,i)=><label key={i}>{i+1} · {strokeName(strokeForLeg(stroke,i))}
+          <select value={id||''} onChange={e=>swap(i,e.target.value)}>
+            {!id&&<option value="">Saknas</option>}
+            {roster.map(p=><option key={p.id} value={p.id}>{p.nickname} · {playerCategory(p.model)==='Dam'?'T':'K'}</option>)}
+          </select></label>)}</div>
+        <small>Välj en lagkamrat för att byta plats eller sätta in en reserv. Startordningen sparas när ni simmar loppet.</small>
+      </>}
+      {problem&&<p role="alert">{problem} {team.members[0]!==me&&'Kaptenen kan ändra truppen.'}</p>}
+      <Choices items={{race:'Tävla',team:'Träna ihop',board:'Topplista'}} value={mode} change={choose} label="Cupmeny"/>
       {mode==='team'?<>
-        <div className="lc-line">
-          <strong>{team.members[0]===me?'Du är kapten':'Kapten · '+name(team.members[0])} · {team.members.length} i truppen</strong>
-          {team.members[0]===me&&<button type="button" onClick={edit}>Ändra lag</button>}
-        </div>
         <div className="nc-feeling">
           <div className="lc-line"><h3>Växlingar</h3><b>{seconds(training.time)} per växling</b></div>
           <progress aria-label="Växlingsträning" max="8" value={training.level}/>
           <div className="lc-line"><small>0,60 s · Nytt lag</small><small>0,40 s</small><small>0,20 s · Max</small></div>
-          <p>Träna tillsammans en gång per dag. Alla tre växlingar blir 0,05 s snabbare i både frisim och medley. En lagkamrat räcker för att starta passet.</p>
+          <p>Tryck en gång så tränar hela laget. Ni kan köra ett pass per dag och lag. Varje pass kapar 0,05 s per växling och 0,15 s totalt i både frisim och medley.</p>
+          {trained&&<small>{training.by?name(training.by)+' startade dagens pass.':'Dagens pass är klart.'}</small>}
           {training.level>0&&<p role="status">Ni har tränat {training.level} av 8 pass och sparar {seconds(training.level*15)} per lopp.</p>}
-          <button type="button" className="sc-primary" disabled={!!problem||trained||training.level===8} onClick={()=>send('train')}>
+          <button type="button" className="sc-primary" disabled={!!rosterError||trained||training.level===8} onClick={()=>send('train')}>
             {training.level===8?'Fulltränat':trained?'Klart idag · Träna igen imorgon':'Träna växlingar → '+seconds(training.time-5)}
           </button>
         </div>
         <p><b>Lagkänsla</b> · När startfyran lär känna varandra i Klubbrummet kan en simmare ibland kapa 1–2 s på sin sträcka. De tre första samtalen per par räknas. Chansen är högst 20 % per lopp.</p>
-        <div><button type="button" onClick={()=>window.confirm('Lämna '+team.name+'? Dina repriser försvinner.'+
-          (demo||team.members.length===1?' Laget tas bort.':team.members[0]===me?' Nästa simmare blir kapten.':''))&&send('leave')}>Lämna laget</button></div>
+        <div className="lc-line"><small>Träningen gäller hela {team.name}. Lag-PB ändras först när ni simmar ett snabbare lopp.</small>
+          <button type="button" onClick={()=>choose('race')}>Till nästa lopp →</button></div>
       </>:<>
-        <details className="nc-fold">
-          <summary>Startordning · {ids.map(name).join(' → ')}</summary>
-          <div className="nc-legs">{ids.map((id,i)=><label key={i}>{i+1} · {strokeName(strokeForLeg(stroke,i))}
-            <select value={id||''} onChange={e=>swap(i,e.target.value)}>
-              {!id&&<option value="">Saknas</option>}
-              {roster.map(p=><option key={p.id} value={p.id}>{p.nickname} · {playerCategory(p.model)==='Dam'?'T':'K'}</option>)}
-            </select></label>)}</div>
-          <small>Välj en lagkamrat för att byta plats eller sätta in en reserv.</small>
-        </details>
         {mode==='race'?<>
           <div className="nc-feeling">
             <div className="lc-line"><div className="nc-kit"><Crest club={target}/><div>
@@ -181,11 +242,12 @@ function Race({team,data,stroke,send,edit,demo,mode,choose}){
               <h3>{target.name} · {kmTime(target.total)}</h3>
               {own&&<small>{own.total>target.total?'Kapa '+seconds(own.total-target.total+1)+' för att gå förbi.':'Ert lag-PB är '+gap(own.total-target.total)+'.'}</small>}
             </div></div>
-            <button type="button" className="sc-primary" disabled={!!problem} onClick={()=>launch(target)}>Simma 4 × 100 m →</button></div>
-            <p>Simma när ni vill. Er bästa lagtid avgör placeringen. Välj valfritt motstånd på topplistan.</p>
+            <button type="button" className="sc-primary" disabled={!!problem} onClick={()=>launch(target)}>Starta 4 × 100 m {cupEvents[stroke].toLowerCase()} →</button></div>
+            <p>{own?'Er bästa tid avgör placeringen.':'Simma ert första lopp för att få en plats på topplistan.'} Välj en annan motståndare på topplistan.</p>
           </div>
-          <div className="lc-line"><span>{stats.wins} av {stats.starts} vunna · Ingen energi krävs</span>
-            <button type="button" onClick={()=>choose('team')}>Växlingar · {seconds(training.time)} →</button></div>
+          <div className="lc-line"><div><strong>Växlingar · {seconds(training.time)}</strong>
+            <small>{training.level===8?'Fulltränat':trained?'Dagens pass är klart':'Dagens lagträning är kvar'}</small></div>
+            <button type="button" onClick={()=>choose('team')}>{trained||training.level===8?'Visa träning':'Träna växlingar'} →</button></div>
           <details className="nc-fold"><summary>Medaljer · {stats.round} av 5</summary>
             <div className="nc-steps">{path.map((r,i)=><div key={r.medal} className={i<stats.round?'won':i===stats.round?'next':''}>
               <Crest club={r}/><strong>{i<stats.round?'✓ ':''}{r.medal}</strong><small>{r.name}</small><b>{kmTime(r.total)}</b></div>)}</div>
@@ -201,21 +263,30 @@ function Race({team,data,stroke,send,edit,demo,mode,choose}){
           </div>)}
         </>}
       </>}
-      <details className="nc-fold"><summary>Senaste lopp och 3D-repriser · {history.length}</summary>
+      <details className="nc-fold"><summary>Resultat, mellantider och 3D · {stats.starts} lopp</summary>
       {!history.length&&<p>Här sparas upp till åtta repriser per gren.</p>}
       {history.map(r=><div className="lc-line" key={r.number}>
         <div className="nc-kit"><Crest club={r.ghost}/><div><strong>{r.ghost.name} · {kmTime(r.total??r.entries[0].total)}</strong>
-          <small>{r.date} · {r.mode==='direct'?'Direktduell':'Cup'} · {gap((r.total??r.entries[0].total)-r.ghost.total)}
+          <small>{r.date}{r.startedBy&&' · Startat av '+name(r.startedBy)} · {gap((r.total??r.entries[0].total)-r.ghost.total)}
             {r.medal&&' · 🏅 '+r.medal}{r.best&&' · Nytt lag-PB'}</small></div></div>
-        <button type="button" onClick={()=>send('replay',{number:r.number})}>3D-repris</button>
+        <button type="button" onClick={()=>send('replay',{number:r.number})}>Visa lopp</button>
       </div>)}
+      </details>
+      <details className="nc-fold">
+        <summary>Hantera laget · {team.members[0]===me?'Du är kapten':'Kapten '+name(team.members[0])}</summary>
+        <p>Kaptenen väljer trupp, lagnamn och märke. Alla i laget kan ändra startordning inför ett lopp.</p>
+        <div className="lc-line">
+          {team.members[0]===me&&<button type="button" onClick={edit}>Ändra lag</button>}
+        <div><button type="button" onClick={()=>window.confirm('Lämna '+team.name+'? Dina repriser försvinner.'+
+          (demo||team.members.length===1?' Laget tas bort.':team.members[0]===me?' Nästa simmare blir kapten.':''))&&send('leave')}>Lämna laget</button></div>
+        </div>
       </details>
     </div>
   </>
 }
 
-export default function NorrlandCup({player,save,demo}){
-  const [mode,choose]=useState('race')
+export default function NorrlandCup({trainCup,player,save,demo,portraits,guard}){
+  const [mode,choose]=useState(trainCup?'team':'race')
   const [session]=useState(()=>demo?practiceCup(demo):null)
   const [data,update]=useState(null),[error,warn]=useState(''),[busy,wait]=useState(false)
   const [selected,select]=useState(null),[editing,edit]=useState(false),[stroke,change]=useState('freestyle')
@@ -264,22 +335,25 @@ export default function NorrlandCup({player,save,demo}){
     }
   }
   useEffect(()=>{send('list')},[])
+  useEffect(()=>{
+    if(!guard)return
+    guard.current=()=>!lock.current
+    return ()=>{guard.current=null}
+  },[guard])
   return <section className="km nc" ref={top}>
-    <div className="km-banner"><div><Cup/><span><small>Kortbana · 25 m</small><h2>Norrlandscupen</h2>
-      <p>4 × 100 m · Två grenar · 17 klubbar</p></span></div></div>
+    <div className="km-banner"><div><Cup/><span><small>Norrlandscupen · 4 × 100 m</small><h2>Mina lag</h2>
+      <p>Du kan vara med i ett mixedlag och ett {single==='Dam'?'tjejlag':single==='Herr'?'killag':'tjej- eller killag'}.</p></span>
+      <button type="button" disabled={busy} onClick={()=>send('list')}>Uppdatera ↻</button>
+    </div></div>
     {error&&<p role="alert">{error}</p>}
     {busy&&<p role="status">Hämtar cupen…</p>}
     <fieldset className="km-field" disabled={busy}>
-      <div className="lc-line">
-        {own&&<Choices label="Lagklass" items={Object.fromEntries([single,'Mixed'].map(c=>[c,cupClasses[c]+' · '+(data.teams.find(t=>t.category===c)?.name||'Skapa lag')]))} value={category}
-          change={c=>{select(c);choose('race');edit(false);show(null)}}/>}
-        <Choices items={cupEvents} value={stroke} change={s=>{change(s);show(null)}} label="Gren"/>
-        <button type="button" onClick={()=>send('list')}>Uppdatera ↻</button>
-      </div>
+      {own&&!replay&&!editing&&<MyTeams {...{data,single,category}}
+        change={select}/>}
       {replay&&<Result position={replay.position} replay={replay} me={me} close={()=>show(null)}/>}
-      {own&&!replay&&(team&&!editing?<Race key={team.id+':'+stroke+':'+team.revision} {...{team,data,stroke,send,demo,mode,choose}} edit={()=>{edit(true);show(null)}}/>:
+      {own&&!replay&&(team&&!editing?<Race key={team.id+':'+stroke+':'+team.revision} {...{team,data,stroke,send,demo,mode,choose,change,portraits}} edit={()=>{edit(true);show(null)}}/>:
         <Builder key={category} {...{team,data,category,send}} cancel={team?()=>edit(false):null}/>)}
-      <p>Klubbtider från 2024–2026. Endast klubbar med en tid i grenen visas.</p>
+      {mode==='board'&&!replay&&team&&!editing&&<p>Kortbana · Klubbtider från 2024–2026. Endast klubbar med en tid i grenen visas.</p>}
     </fieldset>
   </section>
 }

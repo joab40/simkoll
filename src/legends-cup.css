@@ -7,7 +7,7 @@
 .sc-game .nc .nc-colors button[type=button] {min-height:34px;width:34px;border-radius:50%;padding:0;color:#041831;border:2px solid #072747}
 .nc-colors button[aria-pressed=true] {outline:2px solid white}
 .nc :is(.nc-kit,.nc-rank,.nc-steps) :is(canvas,svg) {width:var(--club-size,48px);height:var(--club-size,48px);flex:none;filter:drop-shadow(0 3px 4px #010f24)}
-.nc-roster,.nc-legs,.nc-steps,.nc-splits,.nc-rank {display:grid;gap:8px;align-items:center}
+.nc-roster,.nc-legs,.nc-steps,.nc-rank {display:grid;gap:8px;align-items:center}
 .nc-roster {grid-template-columns:repeat(auto-fit,minmax(min(158px,100%),1fr))}
 .sc-game .nc .nc-roster button {display:block;padding:12px 6px}
 .sc-game .nc .nc-roster button[aria-pressed=true] {opacity:1;color:#fff;border-color:#65f9da;background:#0a5666}
@@ -20,9 +20,7 @@
 .nc-rank {grid-template-columns:2ch 96px minmax(0,1fr) auto auto;padding:7px 0;border-bottom:1px solid #3772a16b}
 .nc-rank>:is(canvas,svg,img) {justify-self:center}
 .nc-rank strong {overflow-wrap:anywhere}
-.nc-rank b,.nc-splits b {color:#ffd75a}
-.nc-splits {grid-template-columns:1.35fr 1fr 1fr 1fr;font-size:clamp(12px,2.2cqw,16px)}
-.nc-splits>:not(:nth-child(4n+1)) {text-align:right}
+.nc-rank b {color:#ffd75a}
 @container cup (max-width:680px){
   .nc-legs {grid-template-columns:repeat(2,minmax(0,1fr))}
   .nc-steps {grid-template-columns:1fr}
@@ -33,14 +31,12 @@
   .nc-rank {grid-template-columns:2ch 68px minmax(0,1fr) auto;font-size:14px}
   .nc-rank>button {grid-column:3/-1}
   .nc-panel .nc-kit input {width:100%}
-  .nc-splits {gap:10px 4px}
 }
 @container cup (max-width:400px){
   .nc-rank {grid-template-columns:2ch 68px minmax(0,1fr);gap:3px 6px}
   .nc-rank>:is(span,canvas,svg,img) {grid-row:1/3}
   .nc-rank>button {grid-column:1/-1;margin-top:4px}
 }
-.nc-place b {font-size:clamp(18px,3cqw,26px);color:#ffdc63}
 .nc-feeling {display:grid;gap:12px;padding:clamp(12px,2cqw,20px);background:linear-gradient(115deg,#124e71,#082844);border:1px solid #3888ad;border-radius:16px}
 .nc-feeling progress {width:100%;height:12px;accent-color:#58f8d7}
 .nc-feeling b,.nc-fold summary {color:#81f5f8}
@@ -50,3 +46,54 @@
 .nc-own {background:#0b4d60;outline:2px solid #58f8d7;border-radius:10px;padding-inline:5px}
 .nc-own small {color:#70ffdc}
 .nc .lc-toggle {flex-wrap:wrap}
+
+.nc .km-banner>div:first-child {padding:clamp(14px,2cqw,22px);gap:14px}
+.sc-game .nc.km .km-banner svg.km-cup {width:clamp(38px,6cqw,64px);flex:none}
+.nc .km-banner button {margin-left:auto}
+.nc-memberships,.nc-four {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.sc-game .lc-body .nc button.nc-membership[type=button],.nc-four li {
+  display:flex;align-items:center;justify-content:flex-start;gap:clamp(7px,1.5cqw,14px);
+  border:1px solid #36658b;border-radius:15px;background:#061d39;padding:clamp(10px,1.5cqw,16px);
+  color:white;text-align:left;line-height:1.3;overflow-wrap:anywhere;
+}
+.sc-game .lc-body .nc button.nc-membership[aria-pressed=true] {
+  border-color:#68f8fc;background:linear-gradient(115deg,#0d586f,#093050);box-shadow:inset 0 0 16px #40ffff24;
+}
+.sc-game .lc-body .nc button.nc-membership:hover {border-color:#68f8fc}
+.nc-membership strong {font-size:clamp(18px,2.4cqw,23px)}
+.nc-membership small {display:block;color:#b9daf1;font-size:13px;font-weight:600}
+.nc-membership[aria-pressed=true] small:first-child {color:#81ffec}
+.sc-game .nc .nc-membership svg,.nc-add {width:44px;height:48px;flex:none}
+.nc-add {display:grid;place-items:center;font-size:26px;color:#99eafa;border:1px dashed #5988ab;border-radius:12px}
+.nc-four {grid-template-columns:repeat(4,minmax(0,1fr));list-style:none;padding:0;margin:0;gap:7px}
+.nc-four li {padding:9px;gap:9px;background:#03182e99}
+.nc-four .nc-me {border-color:#f6cb59}
+.nc-face {display:grid;place-items:center;overflow:hidden;border-radius:50%;width:clamp(38px,5.6cqw,58px);aspect-ratio:1;flex:none;background:#15476c;font-weight:800}
+.sc-game .nc .nc-face canvas {display:block;width:100%;height:100%;object-fit:cover}
+.nc-me .nc-face {box-shadow:0 0 0 2px var(--gold)}
+.nc-actions>small {flex:1 1 270px}
+.nc-pb,.nc-times tbody tr:not(.nc-rival) td:first-of-type {color:var(--gold);font-weight:800}
+.nc-times {overflow-x:auto}
+.nc-times table {width:100%;border-collapse:collapse;font-size:clamp(12px,1.8cqw,16px)}
+.nc-times :is(td,th) {padding:10px 5px;text-align:right;white-space:nowrap;border-bottom:1px solid #326080}
+.nc-times th:first-child {text-align:left;white-space:normal;overflow-wrap:anywhere}
+.nc-times thead,.nc-times .nc-rival {color:#a8d7f1}
+.nc-times .nc-fold {border:0}
+.nc-times .nc-fold table {margin-top:5px}
+@container cup (max-width:700px) {
+  .nc-four {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .sc-game .lc-club .lc-body .nc .lc-toggle button:not(.sl-race-button) {min-width:0;padding:6px;flex:1;font-size:13px}
+  .nc .km-banner>div:first-child {flex-wrap:wrap;gap:8px}
+  .nc .km-banner span {flex:1 1 185px}
+  .nc .km-banner small {letter-spacing:.04em}
+  .nc-times :is(td,th) {padding:8px 3px}
+  .nc-times small,.nc-four small,.nc-membership small {font-size:12px}
+}
+@container cup (max-width:510px) {
+  .nc-memberships {gap:6px}
+  .sc-game .lc-body .nc button.nc-membership[type=button] {flex-direction:column;align-items:flex-start;gap:6px}
+  .sc-game .nc .nc-membership svg,.nc-add {width:30px;height:32px}
+  .nc-four li {padding:7px;gap:6px;font-size:14px}
+  .nc-face {width:32px}
+  .nc-times table {min-width:300px}
+}

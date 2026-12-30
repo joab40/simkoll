@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {randomUUID} from 'node:crypto'
 import {cupPath,ghosts} from '../shared/legends-norrland.js'
-import {cupSquad,rosterProblem,cupRace,cupReplay,startingFour,suggestedFour,trainExchanges,cupStandings,exchanges} from '../shared/legends-cup.js'
+import {cupSquad,rosterProblem,cupRace,cupReplay,relaySplits,startingFour,suggestedFour,trainExchanges,cupStandings,exchanges} from '../shared/legends-cup.js'
 import {initial,presets} from '../shared/legends-player.js'
 import {raceFromHeat} from '../src/legends-arena/race.js'
 import {memoryProposal} from '../shared/legends-curiosity.js'
@@ -36,6 +36,19 @@ test('All 75 Norrland references have a matching replay clock across 16 lengths 
         const lanes=meet.heats[0].entries.map(r=>({...r,swimmers:event.teams[r.id].ids.flatMap(id=>Array(4).fill(players.find(p=>p.id===id)))}))
         const arena=raceFromHeat({lanes,event,pool:25,laneCount:4})
         assert.equal(arena.swimmers[1].legs.length,4)
+        for(const lane of lanes){
+          const legs=relaySplits(lane)
+          assert.equal(legs.length,4)
+          assert.equal(legs.at(-1).clock,lane.total)
+          assert.equal(legs.reduce((sum,l)=>sum+l.split,0),lane.total)
+          legs.forEach(({reaction,split,laps,clock},i)=>{
+            assert.equal(reaction,lane.reactions[i])
+            assert.equal(laps.length,4)
+            assert.equal(laps[3].elapsed,split)
+            assert.equal(clock,lane.times.slice(0,4*i+4).reduce((a,b)=>a+b))
+            laps.forEach((lap,j)=>assert.equal(lap.elapsed,lane.times.slice(i*4,i*4+j+1).reduce((a,b)=>a+b)))
+          })
+        }
         assert.equal(lanes[1].times.length,16)
         assert.equal(lanes[1].times.reduce((x,y)=>x+y),ghost.total)
         assert.equal(lanes[1].total,ghost.total)
@@ -49,6 +62,14 @@ test('All 75 Norrland references have a matching replay clock across 16 lengths 
   assert.equal(ghosts('Herr','medley').some(p=>p.id==='harnosand'),false)
   assert.equal(ghosts('Mixed','medley')[0].total,25600)
   assert.equal(ghosts('Dam','freestyle')[0].name,'Njurunda SS')
+})
+
+test('Only show a race initiator who is still a visible team member',()=>{
+  const [result]=cupRace(team,{...race,startedBy:me},{...context,me:ids[1]}).results
+  assert.equal(cupReplay(team,result,people).startedBy,people[1].nickname)
+  assert.equal(cupReplay(team,result,people.filter(p=>p.id!==ids[1])).startedBy,undefined)
+  assert.equal(cupReplay({...team,members:race.ids},result,people).startedBy,undefined)
+  assert.equal(cupReplay(team,{...result,startedBy:undefined},people).startedBy,undefined)
 })
 
 test('Reserves, class, visibility, captain rights and 1+3 in either direction',()=>{

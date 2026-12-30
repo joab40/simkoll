@@ -267,7 +267,31 @@ function EnergyDetails({center,rules}){
   </details>
 }
 
-export default function TrainingCenter({initialCoach,fromProgress,homeLabel='Simhallen',initialGym=false,initialVenue,day,player,playingModel=player.model,showProgress,save,demoKey,back,start,guard,onRevoked,initialShop,initialAcademy,initialDrill,initialStroke,onProgress,openStudio,showPractice,fromPractice,demoMemory,progress,advise,free,openHunt,openClub,openCaps,fromCenter}){
+function TrainingLinks({pending,firstStart,open,academy}){
+  const link=(name,detail,action)=><button type="button" disabled={pending} onClick={action}>
+    <span><strong>{name}</strong><small>{detail}</small></span><span aria-hidden="true">→</span>
+  </button>
+  return <div className="tc-programs">
+    <section>
+      <h3>Egen träning</h3>
+      <div>
+        {link('Startträning · 25 m',firstStart?'Tajma startsignalen':'Börja här med din första start',()=>open('start'))}
+        {link('Startakademin','Från start till målgång',academy)}
+        {link('Specialträning','Simsätt och egna tidsmål',()=>open('special'))}
+        {link('Testlopp','Försök slå ditt spel-PB',()=>open('trial'))}
+      </div>
+    </section>
+    <section>
+      <h3>Lagträning</h3>
+      <div>
+        {link('Träna växlingar','Norrlandscupen · Hela laget',()=>open('club',{panel:'cup',trainCup:true}))}
+        {link('Övningslagkapp','4 × 25 m · Eget övningslag',()=>open('relay'))}
+      </div>
+    </section>
+  </div>
+}
+
+export default function TrainingCenter({initialCoach,fromProgress,homeLabel='Simhallen',initialGym=false,initialVenue,day,player,playingModel=player.model,showProgress,save,demoKey,back,openActivity,guard,onRevoked,initialShop,initialAcademy,initialDrill,initialStroke,onProgress,openStudio,showPractice,fromPractice,demoMemory,progress,advise,free,openHunt,openClub,openCaps,fromCenter}){
   const publishedShop=usePublished('shop')
   const energyRules=usePublished('energy')?.value||defaultEnergyRules
   const levels=useLevelRules()
@@ -450,6 +474,8 @@ export default function TrainingCenter({initialCoach,fromProgress,homeLabel='Sim
           center.energy?'Du kan använda din energi och få XP även utan veckomål. Välj en övning här nedanför.':
           'Du har inga veckomål just nu. Du kan alltid öva fritt och köra testlopp.'}</p>
       </div>
+      <TrainingLinks pending={pending} firstStart={player.firstStart} open={openActivity}
+        academy={()=>{setMode('launch');setLimit(0);setAcademy(true)}}/>
       {openHunt&&<HuntLink event={center.hunt} day={day} open={openHunt} disabled={pending}/>}
       <CoachPlan initialOpen={initialCoach} {...{player,center,send,progress}} busy={pending} advise={tip=>{
         if(tip.screen!=='center')return advise(tip)
@@ -473,14 +499,10 @@ export default function TrainingCenter({initialCoach,fromProgress,homeLabel='Sim
           </button>
         })}
       </div>
-      <button type="button" className="gear-open sa-enter" disabled={pending}
-        onClick={()=>{setMode('launch');setLimit(0);setAcademy(true)}}>
-        Startakademin <span>Från start till mål →</span>
-      </button>
       <button type="button" className="gear-open" disabled={pending} onClick={()=>setShop('swim')}>
         Simbutiken <span>Utrustning →</span>
       </button>
-      <div className="tc-foot"><LegendsFaq/><button type="button" onClick={start}>Startträning · 25 m →</button></div>
+      <div className="tc-foot"><LegendsFaq/></div>
     </>}
     {center&&quickTurn&&<QuickTurn model={playingModel} initialStroke={initialStroke||player.model.favoriteStroke} level={progressTurnLevel(progress?.now)}
       base={rules} tier={tier} center={center} receipt={result} busy={pending} reset={resetQuick}
