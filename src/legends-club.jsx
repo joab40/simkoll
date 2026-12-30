@@ -22,6 +22,7 @@ import { RecordList, practiceResults } from './legends-records.jsx'
 const Machine=deferredPanel(()=>import('./legends-machine.jsx'),'Öppnar automaten…')
 const ClubLounge=deferredPanel(()=>import('./legends-lounge.jsx'),'Öppnar Klubbrummet…')
 const ClubHangout=deferredPanel(()=>import('./legends-hangout.jsx'),'Hämtar Simhäng…')
+const NorrlandCup=deferredPanel(()=>import('./legends-cup.jsx'),'Öppnar Norrlandscupen…')
 const Championships=deferredPanel(()=>import('./legends-km.jsx'),'Hämtar klubbmästerskap…')
 
 export const date=d=>new Date(d+'T12:00Z').toLocaleDateString('sv-SE',{day:'numeric',month:'short',timeZone:'Europe/Stockholm'})
@@ -538,7 +539,7 @@ function ClubWeek({homeLabel='Simhallen',coach,openTour,demoDay,showAgenda,progr
     <div className="lc-line lc-nav">
       {!coach&&<button type="button" disabled={busy} onClick={()=>allowChange()&&back()}>← {homeLabel}</button>}
       {coach&&changeGroup(allowChange)}
-      {joined&&!practice&&!round&&tab!=='heat'&&tab!=='km'&&tab!=='series'&&<button type="button" disabled={busy} onClick={()=>allowChange()&&refresh()}>Uppdatera ↻</button>}
+      {joined&&!practice&&!round&&tab!=='heat'&&tab!=='km'&&tab!=='series'&&tab!=='cup'&&<button type="button" disabled={busy} onClick={()=>allowChange()&&refresh()}>Uppdatera ↻</button>}
       {joined&&!coach&&!practice&&!round&&<button type="button" disabled={busy} aria-pressed={tab==='machine'}
         onClick={()=>chooseTab('machine')}><span aria-hidden="true">🥪</span> Automaten</button>}
       <b>SWIM <em>LEGENDS</em></b>
@@ -563,6 +564,7 @@ function ClubWeek({homeLabel='Simhallen',coach,openTour,demoDay,showAgenda,progr
       {joined&&<button type="button" disabled={busy} aria-pressed={tab==='news'} onClick={()=>chooseTab('news')}>Klubb News</button>}
       {(joined||!relay)&&<button type="button" disabled={busy} aria-pressed={relay} onClick={()=>chooseTab('relay')}>{joined?'Lagkapp':'Klubbrummet'}</button>}
       {joined&&!coach&&<button type="button" disabled={busy} aria-pressed={tab==='series'} onClick={()=>chooseTab('series')}>Lagkappsserien</button>}
+      {joined&&!coach&&<button type="button" disabled={busy} aria-pressed={tab==='cup'} onClick={()=>chooseTab('cup')}>Norrlandscupen</button>}
       <button type="button" disabled={busy} aria-pressed={tab==='heat'} onClick={()=>chooseTab('heat')}>{coach?'Simulera tävling':'Mina starter'}</button>
       {joined&&!coach&&<button type="button" disabled={busy} aria-pressed={tab==='km'} onClick={()=>{setKmId(null);chooseTab('km')}}>KM</button>}
       {joined&&!coach&&openDuel&&<button type="button" disabled={busy} onClick={()=>allowChange()&&openDuel()}>Utmaningar {!!duelCount&&<b className="dc-badge">{duelCount}</b>}</button>}
@@ -581,6 +583,7 @@ function ClubWeek({homeLabel='Simhallen',coach,openTour,demoDay,showAgenda,progr
     {joined&&tab==='aqua'&&!round&&records&&<AquaBoard people={practice?records.people:records.aquaSwimmers||[]} recordsFrom={records.recordsFrom} practice={practice}/>}
     {joined&&tab==='km'&&!round&&!coach&&<Championships initialId={kmId} save={save} player={player} demoOnly={practice} guard={guard}/>}
     {joined&&tab==='series'&&!round&&!coach&&<Championships seriesOnly save={save} player={player} demoOnly={practice} guard={guard}/>}
+    {joined&&tab==='cup'&&!round&&!coach&&<NorrlandCup key={player.gameId} save={save} player={player} demo={practice?data:null}/>}
     {data&&tab==='heat'&&!round&&<Meet key={data.week} data={data} coach={coach} player={player} level={level} getCalendar={getCalendar}/>}
     {joined&&tab==='machine'&&!round&&!coach&&!practice&&
       <Machine key={data.me+'-'+data.week+'-'+data.machineKey} player={player} save={save}

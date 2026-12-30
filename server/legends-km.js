@@ -2,6 +2,7 @@ import { supabaseRequest } from './supabase.js'
 import { analyticsRows } from './analytics-rows.js'
 import { stockholmDate } from './profile-auth.js'
 import { relayHistory } from './legends-relay-history.js'
+import { norrlandCup } from './legends-cup.js'
 import { seasons } from './legends-season.js'
 import { roster } from './legends-club.js'
 import { moduleAllowsGroup,trainingGroupId } from '../shared/club-modules.js'
@@ -106,7 +107,8 @@ export async function championships({setting,betaGroupId,invited,body,profile,fi
   const coach=!profile
   const {action,id}=body
   const series=action.startsWith('km-season-')||action==='km-get'&&typeof id==='string'&&id.startsWith('season-')
-  const viewing=series||['km-list','km-get','km-history'].includes(action)
+  const cup=!coach&&action.startsWith('km-cup-')
+  const viewing=cup||series||['km-list','km-get','km-history'].includes(action)
   checkKm(viewing||(coach?['km-save','km-publish','km-reopen','km-seed','km-race','km-delete','km-goal'].includes(action):action==='km-enter'),
     'Åtgärden är inte tillåten.',403)
   let groups=coach?await coachGroups(setting,betaGroupId,invited):[{id:group}]
@@ -116,7 +118,7 @@ export async function championships({setting,betaGroupId,invited,body,profile,fi
     return {groups,people:[],meets:[],seasons:[]}
   }
   const audience=betaGroupId?null:invited
-  const people=(await Promise.all(scope.map(g=>roster(g,audience,{coach,km:true,studio,social})))).flat()
+  const people=(await Promise.all(scope.map(g=>roster(g,audience,{coach,km:true,cup,studio,social})))).flat()
   let me=null,across=false
   if(!coach){
     const [mine]=await rows(await supabaseRequest('swim_legends_players?profile_id=eq.'+profile.id+filter+'&club_group=eq.'+group+'&select=club_key'))
@@ -126,7 +128,7 @@ export async function championships({setting,betaGroupId,invited,body,profile,fi
   }
   const team=await social?.team?.(coach?'coach':me)
   const includeFriends=coach||people.some(p=>p.id===me&&p.friends)
-  if(team)for(const p of people){
+  if(team&&!cup)for(const p of people){
     p.friends=team.has(p.id)||includeFriends&&p.friends
     if(coach&&team.has(p.id))p.together=true
   }
@@ -135,8 +137,10 @@ export async function championships({setting,betaGroupId,invited,body,profile,fi
     const hosts=team&&new Set([...team.values()].map(p=>p.club_group))
     groups=(await social.groups()).filter(g=>includeFriends||hosts?.has(g.id))
     checkKm(groups.some(g=>g.id===group),'Gruppen har ändrats.',403)
-    people.push(...await roster(group,audience,{km:true,studio,social,across:true,team,includeFriends}))
+    people.push(...await roster(group,audience,{km:true,cup,studio,social,across:true,team,includeFriends}))
   }
+  if(cup)return norrlandCup({body,me,studio,social,people:people.map(p=>({...p,
+    beta:!!team?.has(p.id),shared:includeFriends&&!!p.friends&&!p.together}))})
   // A visitor can only see club-wide series/weekly relays. KM continues to
   // require explicit inclusion of the viewer's own group in the published meet.
   const relayScope=groups.map(g=>g.id)

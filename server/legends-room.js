@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto'
+import { suggestedFour } from '../shared/legends-cup.js'
+import { playerCategory } from '../shared/legends-player.js'
 import { strokes,parts } from '../shared/legends-special.js'
 import { cue } from '../src/legends-cues.js'
 import { moduleAllowsGroup,trainingGroupId } from '../shared/club-modules.js'
@@ -206,11 +208,11 @@ function result(state,me,eligible,now){
 
 // The selected club keys are opaque. Resolve them against the CURRENT active
 // profiles, beta, groups and mutual visibility before pairing or replaying.
-async function currentPlayers(state,setting,betaGroupId,invited,withSkills=true){
+async function currentPlayers(state,setting,betaGroupId,invited,withSkills=true,withModel=false){
   const [groups,players]=await Promise.all([
     rows('training_groups?active=eq.true&select=id'),
     rows('swim_legends_players?club_key=in.('+state.allowed.join(',')+')&select=profile_id,club_key,club_group,nickname,club_friends,'+
-      (withSkills?'special:training_state->special,':'')+'profiles!inner(training_group,assistant_enabled)'+
+      (withSkills?'special:training_state->special,':'')+(withModel?'model,':'')+'profiles!inner(training_group,assistant_enabled)'+
       '&profiles.active=eq.true&profiles.approval_status=eq.approved&profiles.is_test_profile=eq.false&profiles.terms_accepted_at=not.is.null'),
   ])
   return players.filter(p=>active(state,p.club_key)&&
@@ -407,16 +409,19 @@ export async function roomDay(state,id,setting,betaGroupId,invited,techniqueMemo
   const scenes=[...daily.events,...(daily.previous||[])]
     .filter(e=>e.lines&&e.pair.includes(id)&&canShow(state,e))
   if(!scenes.length&&!techniqueMemory&&!state.social)return {}
-  const people=await currentPlayers(state,setting,betaGroupId,invited,false)
+  const people=await currentPlayers(state,setting,betaGroupId,invited,false,true)
   const mine=people.find(p=>p.club_key===id)
   const peer=e=>people.find(p=>p.club_key===e.pair[1-e.pair.indexOf(id)])
   const visible=scenes.filter(e=>mutual(state,mine,peer(e)))
   const memories=roomMemories({...daily,events:visible},id)
   const friends=[]
+  const familiar=[]
   for(const other of people){
     if(other===mine||!mutual(state,mine,other)||!other.nickname)continue
     const memory=friendship(state,id,other.club_key)
     if(!memory)continue
+    familiar.push({id:other.club_key,name:other.nickname,visits:memory.visits})
+    if(!memory.likes&&!memory.sharedLikes)continue
     const scene=visible.find(e=>e.pair.includes(other.club_key)&&e.shares)
     const [a,b]=scene?disclosures(state,scene):[]
     const first=scene?.pair[0]===id
@@ -424,6 +429,19 @@ export async function roomDay(state,id,setting,betaGroupId,invited,techniqueMemo
       yesterday:!daily.events.includes(scene),heard:first?b:a,said:first?a:b})})
   }
   if(friends.length)memories.friends=friends
+  // A hint, never a registration. Ignore the optional cup before SQL 218.
+  if(familiar.length&&mine?.model&&people.length>=4){
+    const slots=await rows('swim_legends_cup_slots?select=player,mixed&player=in.('+people.map(p=>p.club_key).join(',')+')').catch(()=>null)
+    if(slots&&!slots.some(s=>s.player===id)){
+      const roster=people.filter(p=>p.model&&mutual(state,mine,p)).map(p=>({
+        id:p.club_key,group:p.club_group,model:p.model,beta:state.betaTogether===true,shared:p.club_friends===true,
+        talks:familiar.find(f=>f.id===p.club_key)?.visits,
+        single:slots.some(s=>s.player===p.club_key&&!s.mixed),mixed:slots.some(s=>s.player===p.club_key&&s.mixed),
+      }))
+      const four=suggestedFour(id,roster,'Mixed')||suggestedFour(id,roster,playerCategory(mine.model))
+      if(four)memories.cupFriend=familiar.find(f=>f.id===four[1]).name
+    }
+  }
   if(techniqueMemory)memories.lessons=techniqueLog(techniqueMemory,key=>
     people.find(p=>p.club_key===key&&mutual(state,mine,p))?.nickname)
   const event=visible.find(e=>e.automatic)

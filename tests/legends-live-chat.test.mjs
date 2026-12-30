@@ -402,7 +402,8 @@ test('Without SQL 215 the game still opens, the private pilot stays closed and n
 test('Swedish teaching proposals stay optional and a curiosity prompt never turns a question into a fact',()=>{
   assert.equal(nextCuriosity({}),'food')
   assert.equal(nextCuriosity({food:'Tacos'}),'hobby')
-  assert.equal(nextCuriosity({food:'A',hobby:'B',skill:'C',cheer:'D'}),undefined)
+  assert.equal(nextCuriosity({food:'A',hobby:'B',skill:'C',cheer:'D'}),'color')
+  assert.equal(nextCuriosity({food:'A',hobby:'B',skill:'C',cheer:'D',color:'Blå',candy:'Kolor',swimmer:'Jo'}),undefined)
   for(const [text,key,value] of [
     ['Kom ihåg att din favoritmat är pannkakor med blåbär!','food','pannkakor med blåbär'],
     ['Din favoriträtt är pasta.','food','pasta'],
@@ -443,6 +444,18 @@ test('Personal answers use the saved facts, cost no tokens and disappear on forg
   assert.equal(mock.requests.length,0)
   assert.equal(mock.usage.length,0)
   assert.doesNotMatch(JSON.stringify(mock.audit),/Pannkakor/)
+})
+
+test('Swimmer nickname is recalled locally but omitted from model context and telemetry',async t=>{
+  const mock=fixture(t)
+  const {revision}=await toggle()
+  await play({...notebook,mode:'save',revision,facts:{swimmer:'Privatnamn',color:'turkos',candy:'geléhallon'}})
+  assert.match((await askAvatar('Kommer du ihåg vad jag heter?')).reply.avatar,/Privatnamn/)
+  assert.match((await askAvatar('Vilken är din favoritfärg?')).reply.avatar,/turkos/)
+  assert.match((await askAvatar('Vad är ditt favoritgodis?')).reply.avatar,/geléhallon/)
+  assert.equal(mock.requests.length,0)
+  await play(message)
+  assert.doesNotMatch(JSON.stringify([mock.requests,mock.audit,mock.usage]),/Privatnamn/)
 })
 
 function withPeers(mock){

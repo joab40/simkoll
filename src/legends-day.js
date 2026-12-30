@@ -46,6 +46,8 @@ export function dayStories(day){
     }
     stories.push(story)
   }
+  if(day.cupFriend)stories.push({text:'Jag har pratat med '+day.cupFriend+'. Ska vi försöka bilda ett lag ihop?',
+    label:'Till Norrlandscupen',drill:{screen:'club',options:{panel:'cup'}}})
   for(const {stroke,part} of day.tips||[]){
     if(seen.has(stroke+part))continue
     seen.add(stroke+part)
@@ -73,6 +75,6 @@ export function dayStories(day){
     stories.push({text:'Jag minns tipset om '+cue(stroke,part)[0].toLowerCase()+(peer?' från '+peer:'')+'!',
       detail:remaining?'Vi har '+remaining+' bonuspass kvar i det momentet.':'Jag kan fortfarande knepet. Vill du öva igen?'})
   }
-  if(!stories.length&&day.friends?.length)stories.push({text:'Jag minns våra favoriter från Klubbrummet!'})
+  if(!stories.length&&day.friends?.length)stories.push({text:'Jag minns vilka jag har pratat med i Klubbrummet!'})
   return stories
 }

@@ -145,6 +145,7 @@
   .lc-club .lc-tabs:has(>button:nth-child(5)) {display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}
   .lc-club .lc-tabs>button {grid-column:span 2;overflow-wrap:normal}
   .lc-club .lc-tabs>button:nth-child(-n+2) {grid-column:span 3}
+  .lc-club .lc-tabs:has(>button:nth-child(11))>button:nth-child(-n+4) {grid-column:span 3;overflow-wrap:anywhere}
 }
 @container career (max-width:455px) {
   .lc-club .lc-body .lc-lineup {padding-inline:3px}

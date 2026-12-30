@@ -114,6 +114,8 @@ function fixture(t){
       return json(rows.filter(p=>q.get('club_group')==='eq.'+p.club_group||
         q.get('club_group')?.startsWith('in.(')&&q.get('club_group').includes(p.club_group)))
     }
+    if(table==='swim_legends_cup_slots')return data.cupSlots?json(data.cupSlots):json({code:'42P01'},{status:404})
+    if(table==='swim_legends_cup_teams')return json([])
     if(table==='swim_legends_championships')return json(data.meets||[])
     if(table==='swim_legends_relay_seasons'){
       const season=data.seasons.find(s=>q.get('id')==='eq.'+s.id)
@@ -551,6 +553,27 @@ test('A swimmer can still stop sharing favorites when the assistant is disabled'
   await assert.rejects(roomChoices(f,a,{food:'pizza'},saved.revision),{status:403})
   await roomChoices(f,a,{},saved.revision)
   assert.equal((await f.play(a,{action:'club-open',offset:0})).roomAI,undefined)
+})
+
+test('A real chat offers a legal mixed team across beta groups, without charging again or signing up',async t=>{
+  const f=lounge(t),{a,b,c,d}=f
+  f.learning=true
+  f.cupSlots=[]
+  await f.setup({offline:true,betaAutomatic:true,betaTogether:true,betaAcross:true})
+  const run=await f.run()
+  assert.ok(run.ready)
+  const member=[a,b,c,d].find(p=>f.roomAI.events.some(e=>e.pair.includes(p.club_key)&&e.lines))
+  const day=await f.recap(member)
+  assert.ok(day.cupFriend)
+  const list=await f.play(member,{action:'km-cup-list',gameId:member.gameId})
+  assert.equal(list.people.length,4)
+  assert.ok(list.people.some(p=>p.nickname===day.cupFriend&&p.talks>0))
+  assert.deepEqual(list.teams,[])
+  f.cupSlots=[{player:member.club_key,mixed:true}]
+  assert.equal((await f.recap(member)).cupFriend,undefined)
+  f.cupSlots=[{player:b.club_key,mixed:true}]
+  assert.equal((await f.recap(member)).cupFriend,undefined)
+  assert.equal(f.calls.length,run.ready)
 })
 
 test('Moderation failure and withdrawal while generating never teach a favorite',async t=>{

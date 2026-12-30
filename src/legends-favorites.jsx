@@ -1,5 +1,5 @@
 import React,{useState} from 'react'
-import { favoriteFields,favorites,suggestedFavorite } from '../shared/legends-favorites.js'
+import { favoriteFields,favorites,suggestedFavorite,likesText } from '../shared/legends-favorites.js'
 import './legends-favorites.css'
 
 export default function RoomFavorites({settings,gameId,save,updated,facts,disabled,suggestion,dismiss,revokeOnly}){
@@ -35,7 +35,7 @@ export default function RoomFavorites({settings,gameId,save,updated,facts,disabl
   </div>:status&&<p role="status">{status}</p>
   if(suggestion)return <div className="sl-room-favorites sl-quick-share">
     {status?<p role="status">{status}</p>:<>
-      <strong>Får jag berätta att jag {suggestion.key==='food'?'älskar':'gillar att'} {suggestion.value}?</strong>
+      <strong>Får jag berätta att jag {likesText({[suggestion.key]:suggestion.value})}?</strong>
       <p>Avatarer jag pratar med i Klubbrummet kan minnas det och visa det under Min dag, även efter automatiska samtal.</p>
       {values[suggestion.key]&&<p>Det ersätter ”{values[suggestion.key]}” i Klubbrummet.</p>}
       <div>
@@ -52,7 +52,7 @@ export default function RoomFavorites({settings,gameId,save,updated,facts,disabl
     {favoriteFields.map(key=>{
       const suggestion=suggestedFavorite(key,facts?.[key])
       return <div key={key}>
-        <label>{key==='food'?'Favoritmat':'På fritiden gillar jag att'}
+        <label>{{food:'Favoritmat',hobby:'På fritiden gillar jag att',color:'Favoritfärg',candy:'Favoritgodis'}[key]}
           <select disabled={busy||disabled} value={choices[key]||''} onChange={e=>edit(key,e.target.value)}>
             <option value="">Dela inte</option>
             {favorites[key].map(v=><option key={v} value={v}>{v}</option>)}

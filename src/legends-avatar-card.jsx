@@ -99,7 +99,7 @@ function FriendLog({friends}){
   return <details className="sl-day-item sl-day-friends">
     <summary>Kompisminnen · {friends.length}</summary>
     {friends.map(({peer,visits,likes,sharedLikes},index)=><div key={index}>
-      <strong>{peer} · {visits} samtal om favoriter</strong>
+      <strong>{peer} · {visits} samtal i Klubbrummet</strong>
       {likes&&<span>Jag minns att {peer} {likesText(likes)}.</span>}
       {sharedLikes&&<span>Jag berättade att jag {likesText(sharedLikes)}.</span>}
     </div>)}
@@ -215,7 +215,7 @@ export default function AvatarCard({card,profileId,ask,active,children,choose,di
             <DayStory {...{story,nickname,disabled,visit,showPose}} lessons={day.lessons}/>
             {i===0&&<><FriendLog friends={day.friends}/><TechniqueLog lessons={day.lessons} visit={visit} disabled={disabled}/></>}
           </React.Fragment>)}
-          {stories.some(s=>s.drill)&&<small>Du får Gainz när du väljer ett pass med energi. Gratisövningar sparar dina bonuspass.</small>}
+          {stories.some(s=>s.drill?.screen==='special')&&<small>Du får Gainz när du väljer ett pass med energi. Gratisövningar sparar dina bonuspass.</small>}
         </div>
       </ChatReadDialog>,document.body)}
       {talking&&active&&detail==='talk'&&createPortal(<ChatReadDialog className="sl-wallet-dialog sl-talk-dialog"

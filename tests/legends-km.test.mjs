@@ -130,6 +130,7 @@ test('KM API restricts access, hides drafts and private stats, and commits an of
     club_group:i===9?'other':'junior',profiles:{training_group:i===9?'other':'junior'},
     club_stats:i?{level:p.level,skills:{power:80}}:null,gainz:{turn:15}}))
   const id='30000000-0000-4000-8000-000000000001'
+  let cupTeam
   let stored=null,missing=false,goals=[],goalTable=true,season=null,seriesTable=true
   t.mock.method(globalThis,'fetch',async(resource,options={})=>{
     const url=new URL(resource)
@@ -149,6 +150,19 @@ test('KM API restricts access, hides drafts and private stats, and commits an of
       assert.equal(q.get('profiles.active'),'eq.true')
       assert.equal(q.get('profiles.approval_status'),'eq.approved')
       return ok(matching)
+    }
+    if(table==='swim_legends_cup_slots')return ok([])
+    if(table==='swim_legends_cup_teams'){
+      if(options.method==='POST')cupTeam={id,stats:{},revision:1,results:[],...body}
+      else{
+        const member=q.get('members').slice(4,-1)
+        if(!cupTeam?.members.includes(member))return ok([])
+        if(options.method==='PATCH'){
+          assert.equal(q.get('revision'),'eq.'+cupTeam.revision)
+          cupTeam={...cupTeam,...body}
+        }
+      }
+      return ok([cupTeam])
     }
     if(table==='swim_legends_relays')return ok([{group_id:'junior',teams}])
     if(table==='planning_week_types'){
@@ -218,6 +232,27 @@ test('KM API restricts access, hides drafts and private stats, and commits an of
   assert.equal((await call(assistant,'km-list')).code,403)
   assert.equal((await play('km-race')).code,403)
   assert.equal((await play('km-list',{gameId:ids[1]})).code,403)
+  const cupSelection={name:'Norr',members:[0,1,2,3].map(key),category:'Mixed',color:1,crest:2}
+  assert.equal((await call(coach,'km-cup-list')).code,403)
+  assert.equal((await play('km-cup-list',{gameId:ids[1]})).code,403)
+  assert.equal((await play('km-cup-create',{...cupSelection,members:[...cupSelection.members,key(9)]})).code,400)
+  const cupCreated=await play('km-cup-create',cupSelection)
+  assert.equal(cupCreated.code,200,JSON.stringify(cupCreated.data))
+  const cupStart={id,revision:1,ids:cupSelection.members,mode:'direct',opponent:'umea',stroke:'medley'}
+  assert.equal((await call('swim','km-cup-edit',{...cupSelection,id,revision:1},ids[1])).code,403)
+  const cupRaced=await call('swim','km-cup-race',cupStart,ids[2])
+  assert.equal(cupRaced.code,200,JSON.stringify(cupRaced.data))
+  assert.equal((await play('km-cup-race',cupStart)).code,409)
+  const cupReplay={id,revision:2,number:cupRaced.data.number}
+  assert.equal((await call('swim','km-cup-replay',cupReplay,ids[5])).code,403)
+  const cupResult=await play('km-cup-replay',cupReplay)
+  assert.equal(cupResult.data.meet.heats[0].entries[1].total,25600)
+  assert.doesNotMatch(JSON.stringify(cupResult.data),/profile_id|skills|gainz|training_state/)
+  const cupList=await play('km-cup-list')
+  assert.equal(cupList.data.teams[0].results.length,1)
+  assert.doesNotMatch(JSON.stringify(cupList.data),/looks|skills|profile_id|training_state/)
+  assert.equal((await call('swim','km-cup-leave',cupReplay,ids[1])).code,200)
+  assert.equal((await play('km-cup-replay',{...cupReplay,revision:3})).code,409)
   const list=await call(coach,'km-list')
   assert.equal(list.code,200,JSON.stringify(list.data.error))
   assert.equal(list.data.people.length,10)

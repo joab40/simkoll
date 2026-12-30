@@ -27,6 +27,7 @@ function storyAbout(peer,lessons){
   else if(peer.topic)story.push(peer.name+' och jag övade på '+peer.topic+' i Klubbrummet!')
   if(peer.shared&&peer.shared!==(lesson?lessonLabel(lesson):peer.tip))
     story.push('Jag visade '+(story.length?'mitt knep för ':peer.name+' hur jag gör ')+peer.shared.toLowerCase()+'.')
+  if(peer.visits)story.push(peer.name+' och jag har haft '+peer.visits+' samtal i Klubbrummet.')
   if(peer.meetings)story.push((story.length?'Vi':peer.name+' och jag')+' har räknat '+peer.meetings+' möte'+(peer.meetings===1?'':'n')+' i Simhäng.')
   if(Object.hasOwn(poses,peer.gesture))story.push('Nu kan jag också '+poses[peer.gesture]+'!')
   if(peer.likes)story.push('I Klubbrummet fick jag veta att '+peer.name+' '+likesText(peer.likes)+'.')
@@ -48,12 +49,16 @@ export function socialQuestion(question,friends){
   const mentioned=mentionedFriends(question,friends)
   const topic=question.match(aboutSomeone)?.[1]
   const group=groupQuestion.test(question)
-  const peerFavorite=/vad (?:älskar|tycker) (?!du\b|jag\b)\p{L}+|vad har (?!du\b|jag\b).+ för (?:favoritmat|favoriträtt|hobby)|vad är (?!din\b|min\b).+s (?:favoritmat|favoriträtt|hobby)/iu.test(question)
+  const peerFavorite=/vad (?:älskar|tycker) (?!du\b|jag\b)\p{L}+|vad har (?!du\b|jag\b).+ för (?:favoritmat|favoriträtt|favoritfärg|godis|hobby)|vad är (?!din\b|min\b).+s (?:favoritmat|favoriträtt|favoritfärg|godis|hobby)/iu.test(question)
   if(mentioned.length||group||peerFavorite||otherPeople.test(question)||(topic&&!swimTopic.test(topic)))return {mentioned,group}
 }
 
 export function recall(question,speakers,facts,{friends,lessons}){
   const reply=(text,ask)=>({local:true,reply:{avatar:text},...(ask&&{curious:ask})})
+  if(personalQuestion(question)==='swimmer'){
+    if(!speakers.includes('avatar'))return {local:true,reply:{coach:'Fråga din avatar om smeknamnet.'}}
+    return facts.swimmer?reply(describeFact('swimmer',facts.swimmer)):reply(curious.swimmer,'swimmer')
+  }
   const social=socialQuestion(question,friends)
   if(!speakers.includes('avatar'))return social?
     {local:true,reply:{coach:'Välj Avataren och fråga om era gemensamma minnen i spelet.'}}:null
@@ -64,15 +69,16 @@ export function recall(question,speakers,facts,{friends,lessons}){
   const exact=eligible.find(l=>lessonLabel(l)===label)
   if(social&&/privat|bor |hejarop|telefon|ålder|gammal|chatt/iu.test(question))
     return reply('Jag känner bara till det vi gjort tillsammans i spelet. Fråga mig gärna om våra möten och tekniktips!')
-  if(social&&/favoritmat|favoriträtt|hobby|fritid|gillar|älskar|äter|tycker om/iu.test(question)){
+  if(social&&/favoritmat|favoriträtt|favoritfärg|godis|hobby|fritid|gillar|älskar|äter|tycker om/iu.test(question)){
     const peer=mentioned.length===1&&mentioned[0]
     if(peer?.ambiguous)return reply(storyAbout(peer,[]))
     const likes=peer?.likes
     const food=/favoritmat|favoriträtt|äter|att äta/iu.test(question)
     const hobby=/hobby|fritid|att göra/iu.test(question)
-    if(!likes||(food&&!likes.food)||(hobby&&!likes.hobby))
+    const key=/godis/iu.test(question)?'candy':/färg/iu.test(question)?'color':food?'food':hobby?'hobby':null
+    if(!likes||key&&!likes[key])
       return reply('Det har jag inget delat minne om än. Jag minns bara favoriter som en kompis berättat om i spelet.')
-    return reply(peer.name+'s avatar '+likesText(food?{food:likes.food}:hobby?{hobby:likes.hobby}:likes)+'! Det fick jag veta i Klubbrummet.')
+    return reply(peer.name+'s avatar '+likesText(key?{[key]:likes[key]}:likes)+'! Det fick jag veta i Klubbrummet.')
   }
   if(label&&!exact&&/vem lärde|vem visade|lärt dig|vem gav/iu.test(question))
     return reply('Jag har inget sparat tips om '+label.toLowerCase()+' från det mötet.')

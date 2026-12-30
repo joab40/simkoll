@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { favorites,favoriteFields } from '../shared/legends-favorites.js'
+import { favorites,favoriteFields,likesText } from '../shared/legends-favorites.js'
 
 // Keep the directory with the room's existing compare-and-swap revision.
 // The database rotates config on departure. Never inherit a stale directory.
@@ -49,8 +49,7 @@ export function changeFavorites(state,id,values){
 // moderated lines. Only reveal one new interest per speaker per meeting.
 export function shareFavorites(state,event,atStart=state){
   const {pair}=event
-  const social=directory(state)
-  if(!social)return state
+  const social=directory(state)||{config:state.config,choices:{},pairs:{}}
   const key=pairKey(pair)
   const old=social.pairs[key]||{count:0,told:[[],[]]}
   const next=structuredClone(old)
@@ -63,10 +62,10 @@ export function shareFavorites(state,event,atStart=state){
     if(field)told.push(field)
     return {key:field||options[old.count%options.length],again:!field}
   })
-  if(!shares.some(Boolean))return state
+  const shared=shares.some(Boolean)
   next.count++
   return {...state,social:{...social,pairs:{...social.pairs,[key]:next}},
-    events:state.events.map(e=>e.id===event.id?{...e,shares}:e)}
+    events:state.events.map(e=>shared&&e.id===event.id?{...e,shares}:e)}
 }
 
 function learnedLikes(state,from,to){
@@ -79,7 +78,7 @@ function learnedLikes(state,from,to){
 
 export function friendship(state,me,peer){
   const likes=learnedLikes(state,peer,me),sharedLikes=learnedLikes(state,me,peer)
-  if(!likes&&!sharedLikes)return
+  if(!known(state,me,peer)?.count)return
   return {likes,sharedLikes,visits:known(state,me,peer).count}
 }
 
@@ -96,9 +95,10 @@ export function disclosures(state,event){
 export function sceneLines(state,event){
   const [a,b]=disclosures(state,event)
   if(!a&&!b)return event.lines
-  const tell=f=>f.key==='food'?'Jag älskar '+f.value+'!':'Jag gillar att '+f.value+'!'
-  const ask=f=>f.key==='food'?'Vad är din favoritmat?':'Vad gör du helst efter simningen?'
-  const remember=f=>f.key==='food'?'Jag minns att du älskar '+f.value+'!':'Jag minns att du gillar att '+f.value+'!'
+  const phrase=f=>likesText({[f.key]:f.value})
+  const tell=f=>'Jag '+phrase(f)+'!'
+  const ask=f=>({food:'Vad är din favoritmat?',hobby:'Vad gör du helst efter simningen?',color:'Vilken är din favoritfärg?',candy:'Vilket är ditt favoritgodis?'})[f.key]
+  const remember=f=>'Jag minns att du '+phrase(f)+'!'
   const same=a&&b&&a.key===b.key&&a.value===b.value
   let extra
   if(a&&b&&a.again&&b.again)extra=same?['Minns du vad vi båda gillar?',remember(a)+' Jag också!']:[remember(b),remember(a)]

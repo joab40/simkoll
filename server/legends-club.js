@@ -111,7 +111,7 @@ async function membership(profile,filter,body,group,levels,social){
 
 async function eligibleMembers(invited,filter,extra){
   const query=players+filter+
-    '&select=profile_id,club_key,club_stats,nickname,model,'+extra+'profiles!inner(training_group)'+
+    '&select=profile_id,club_key,club_stats,nickname,model,'+extra+'profiles!inner(training_group,assistant_enabled)'+
     '&profiles.active=eq.true&profiles.approval_status=eq.approved&profiles.is_test_profile=eq.false&profiles.terms_accepted_at=not.is.null&order=club_key.asc'
   const response=await analyticsRows(query)
   check(!response.truncated,'Hela gruppen kunde inte hämtas.',503)
@@ -178,7 +178,7 @@ export async function friendRows(group,invited,social,extra='',filter=''){
   return rows.filter(p=>eligible.has(p.club_group)&&p.club_friends===true&&trainingGroupId(p.profiles?.training_group)===p.club_group)
     .map(p=>({...p,otherGroup:eligible.get(p.club_group)||p.club_group}))
 }
-export async function roster(group,invited,{coach=false,calendarOnly=false,km=false,previewFor=null,studio,social,across=false,team,includeFriends=true}){
+export async function roster(group,invited,{coach=false,calendarOnly=false,km=false,cup=false,previewFor=null,studio,social,across=false,team,includeFriends=true}){
   const extra=km?'gainz:training_state->gainz,special:training_state->special,':''
   const members=across?(includeFriends?await friendRows(group,invited,social,extra):[]):await memberRows(group,invited,extra+(social?'club_friends,':''))
   if(across&&team){
@@ -191,6 +191,7 @@ export async function roster(group,invited,{coach=false,calendarOnly=false,km=fa
     const {outfits,...model}=wearOutfit(p.model,km?1:2)
     const {level=1,build,growth}=p.club_stats||{}
     const person={id:p.club_key,nickname:p.nickname,model,level,build,growth,...(coach&&{profileId:p.profile_id})}
+    if(cup)person.noChat=p.profiles?.assistant_enabled===false
     if(social&&(coach||km))person.friends=!!team?.has(p.club_key)||includeFriends&&p.club_friends===true
     if(team?.has(p.club_key))person.together=true
     if(across)Object.assign(person,{otherGroup:p.otherGroup,group:p.club_group})

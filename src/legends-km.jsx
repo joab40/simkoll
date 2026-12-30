@@ -14,7 +14,7 @@ import './legends-km.css'
 
 const SeasonDesk=deferredPanel(()=>import('./legends-season.jsx'),'Hämtar lagkappsserien…')
 
-function Cup(){
+export function Cup(){
   return <svg className="km-cup" viewBox="0 0 100 104" aria-hidden="true">
     <defs>
       <linearGradient id="kmGold">

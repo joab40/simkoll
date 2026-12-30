@@ -21,6 +21,9 @@ export const memoryFields={
   food:{label:'Favoritmat',example:'Tacos med extra majs'},
   hobby:{label:'På fritiden gillar jag att',example:'Bygga kojor'},
   skill:{label:'Mitt hemliga trick',example:'Göra bubbelringar'},
+  color:{label:'Favoritfärg',example:'Turkos'},
+  candy:{label:'Favoritgodis',example:'Sura nappar'},
+  swimmer:{label:'Min simmare (privat smeknamn)',example:'Johan'},
   cheer:{label:'Mitt hejarop',example:'Full fart från start!'},
 }
 export const memoryLimit=48
@@ -28,6 +31,8 @@ export function memoryError(values){
   if(!values||Array.isArray(values)||typeof values!=='object'||
     Object.keys(values).some(key=>!Object.hasOwn(memoryFields,key)))return 'Välj vad avataren ska lära sig.'
   for(const [key,value] of Object.entries(values)){
+    if(key==='swimmer'&&(typeof value!=='string'||value.trim()&&!/^\p{L}[\p{L}\p{M}’'-]{0,19}$/u.test(value.trim())))
+      return 'Ange bara ett förnamn eller smeknamn, högst 20 bokstäver.'
     if(typeof value!=='string'||value.length>memoryLimit||
       (value.trim()&&(chatTextError(value,memoryLimit)||!/^[\p{L}\p{M} ,!?'’–-]+$/u.test(value)||!/\p{L}/u.test(value)))){
       return 'Skriv en kort fras med bokstäver under ”'+memoryFields[key].label+'”.'

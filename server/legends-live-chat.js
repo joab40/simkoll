@@ -127,7 +127,8 @@ export async function liveChat(request,profileId,gameFilter,memory,notebook){
     const facts=gameFacts(player)
     let prompt=instructions
     if(input.speakers.includes('avatar')){
-      if(memory&&Object.keys(memory).length)facts.avatarMinnen=memory
+      const {swimmer,...avatarFacts}=memory||{}
+      if(Object.keys(avatarFacts).length)facts.avatarMinnen=avatarFacts
       const {lessons}=book
       if(lessons.length){
         facts.teknikminnen=lessons.map(({stroke,part,remaining})=>{

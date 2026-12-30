@@ -18,12 +18,12 @@ export function Memory({book,close,save,busy,error,saveFavorites,updated}){
         aria-pressed={tab===id} onClick={()=>select(id)}>{id}</button>)}
     </div>
     {tab==='Om mig'&&<>
-      <p>Hitta på saker om din avatar. Undvik namn och privata uppgifter. Du kan också lära mig saker direkt i chatten.</p>
+      <p>Hitta på saker om din avatar. Använd ett smeknamn för dig själv och undvik andra personuppgifter. Du kan också lära mig saker direkt i chatten.</p>
       {Object.entries(memoryFields).map(([key,{label,example}])=><label key={key}>{label}
         <input value={values[key]||''} maxLength={memoryLimit} disabled={busy} placeholder={example} autoComplete="off"
           onChange={e=>{edit({...values,[key]:e.target.value});confirm(false)}}/>
       </label>)}
-      <p>OpenAI får de här minnena när avataren svarar med AI. Töm ett fält för att glömma det. När du sparar börjar ett nytt samtal.
+      <p>Ditt sparade smeknamn stannar i Simkoll. OpenAI får de andra minnena när avataren svarar med AI. Töm ett fält för att glömma det. När du sparar börjar ett nytt samtal.
         {book.favorites&&' Delade favoriter ändrar och tar du bort separat under Favoriter i Klubbrummet.'}</p>
       {warning&&<p role="alert">{warning}</p>}
       {forget?<div><button type="button" onClick={()=>confirm(false)} disabled={busy}>Avbryt</button>
@@ -42,7 +42,7 @@ export function Memory({book,close,save,busy,error,saveFavorites,updated}){
           <b>{friend.name}</b>
           {friend.likes&&<p>Jag minns att {friend.name} {likesText(friend.likes)}.</p>}
           {friend.sharedLikes&&<p>Jag berättade att jag {likesText(friend.sharedLikes)}.</p>}
-          {friend.visits>0&&<p>{friend.visits} samtal om favoriter</p>}
+          {friend.visits>0&&<p>{friend.visits} samtal i Klubbrummet</p>}
           {tips.length>0&&<p>Jag fick tips om {tips.join(', ').toLowerCase()}.</p>}
           {friend.shared&&<p>Jag visade {friend.shared.toLowerCase()}.</p>}
           {friend.topic&&<p>Vi övade på {friend.topic} tillsammans.</p>}
@@ -76,7 +76,7 @@ export function MemoryOffer({proposal,previous,busy,onSave,onCancel}){
       <input value={value} autoComplete="off" disabled={busy} maxLength={memoryLimit} onChange={e=>setValue(e.target.value)}/>
     </label>
     {previous&&<p>Du byter ut ”{previous}”.</p>}
-    <p>När jag svarar med AI får OpenAI det jag minns. Spara bara påhittade saker om mig.</p>
+    <p>{key==='swimmer'?'Använd ett smeknamn. Det sparade namnet ingår inte i AI-minnet eller delade favoriter.':'När jag svarar med AI får OpenAI mina avatarminnen. Spara bara påhittade saker om mig.'}</p>
     {warning&&<p role="alert">{warning}</p>}
     <div><button type="button" onClick={onCancel} disabled={busy}>Bara nu</button>
       <button type="button" className="sl-memory-save" disabled={busy||!!warning||!value.trim()}

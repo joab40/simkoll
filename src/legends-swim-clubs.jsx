@@ -3,7 +3,7 @@ import { swimClub,swimClubs } from '../shared/legends-swim-clubs.js'
 import { clubCrest } from './legends-graphics/club-crest.js'
 import './legends-swim-clubs.css'
 
-function Badge({id}){
+export function Badge({id}){
   const ref=useRef(null)
   useLayoutEffect(()=>{
     const c=ref.current.getContext('2d')
