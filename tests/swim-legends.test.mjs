@@ -303,3 +303,38 @@ test('SQL 183 and 184 protect the vote and optional suggestion, including during
   await db.exec('reset role; delete from profiles')
   assert.deepEqual((await db.query('select * from swim_legends_results')).rows,[])
 })
+
+test('Legends overlaps independent preview reads and waits for active membership before checking duels',async t=>{
+  const {swimLegends}=await import('../server/swim-legends.js')
+  const id='10000000-0000-4000-8000-111111111111'
+  const rows={
+    profile_sessions:[{profile_id:id}],
+    profiles:[{id,training_group:'junior',terms_accepted_at:'2026-01-01'}],
+    training_groups:[{id:'junior'}],
+    app_settings:[
+      {setting_key:'module_swim_legends',setting_value:{scope:'groups',groupIds:['junior']}},
+      {setting_key:'swim_legends_beta',setting_value:{groupId:'junior'}},
+    ],
+    swim_legends_preview:[{group_ids:[],revision:1,published:true,description:'Test'}],
+  }
+  const events=[]
+  t.mock.method(globalThis,'fetch',async input=>{
+    const url=new URL(input),table=url.pathname.split('/').at(-1)
+    const name=table==='app_settings'&&!url.searchParams.get('setting_key').includes('module_')?'invite':table
+    events.push(name)
+    await new Promise(resolve=>setImmediate(resolve))
+    events.push(name+' done')
+    return Response.json(rows[name]||[])
+  })
+  const preview=()=>swimLegends({method:'GET',headers:{cookie:'simkoll_session=test'},query:{duels:'1'}},'swimmer')
+  assert.equal((await preview()).beta,true)
+  const before=(a,b)=>assert.ok(events.includes(a)&&events.indexOf(a)<events.indexOf(b),events.join(', '))
+  before('profile_sessions','app_settings done')
+  before('swim_legends_preview','training_groups done')
+  before('training_groups done','swim_legends_players')
+  before('swim_legends_players','invite done')
+  events.length=0
+  rows.training_groups=[]
+  assert.equal((await preview()).beta,false)
+  assert.ok(!events.includes('swim_legends_players'))
+})

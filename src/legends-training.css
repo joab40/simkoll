@@ -104,7 +104,11 @@
   .tc .tc-spend button { min-height:44px }
   .tc-kit .gear-equipped-grid { border-top:1px solid #28547b; padding-top:12px; margin-top:5px }
 }
+.tc button.gear-open { width:100%; justify-content:space-between; gap:12px; text-align:left; font-size:17px; padding:13px 18px; border-color:#9673ed; background:linear-gradient(110deg,#3b326b,#142b52) }
+.tc .gear-open span { color:#e1caff; font-size:14px; text-align:right }
 @container career (max-width:570px) {
+  .tc button.gear-open { font-size:15px; padding:11px 12px }
+  .tc .gear-open span { font-size:12px }
   .sc-game .tc { gap:10px; padding-bottom:16px }
   .tc-budget { padding:11px 13px; gap:7px; grid-template-columns:1fr 1fr }
   .tc-budget b { font-size:clamp(16px,4.7cqw,20px); line-height:1.2 }

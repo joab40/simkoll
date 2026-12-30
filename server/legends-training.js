@@ -383,8 +383,15 @@ export async function legendsTraining(profileId,trainingGroup,body,gameFilter,st
   const huntOpen=body.action==='center'&&body.hunt===true
   const stored=readPlayer(path,fitting||changing,home,opening,false,race,
     huntOpen||body.action==='round-end'||body.breakout?.week!==undefined)
-  const [row,goals,weeks]=await Promise.all([stored,home?readGoals(profileId).catch(()=>null):null,
-    stored.then(p=>opening&&p.energy_since?readEnergy(p,profileId,trainingGroup,today).catch(()=>null):null)])
+  // When opening the hall or training centre, the history window depends
+  // only on training_since. Apply credits before projecting the wallet.
+  const openingOptions={development,balances:home,wallet:home,today,cumulative:!development}
+  const [row,goals,weeks,inputs]=await Promise.all([
+    stored,
+    home?readGoals(profileId).catch(()=>null):null,
+    stored.then(p=>opening&&p.energy_since?readEnergy(p,profileId,trainingGroup,today).catch(()=>null):null),
+    opening?stored.then(p=>trainingInputs(profileId,trainingGroup,p,openingOptions)):null,
+  ])
   const rules=weeks?.at(-1).rules??(energyRulesError(energyRules)?defaultEnergyRules:energyRules)
   let player=opening?projectedPlayer(row,goals,weeks,today,rules):row
   const finishing=body.action==='coach-train'||body.action==='round-end'||body.action==='special-end'
@@ -402,7 +409,8 @@ export async function legendsTraining(profileId,trainingGroup,body,gameFilter,st
   const baseline=(round?.turn&&!practice?.firstTurns?.[round.turn.stroke])||
     (round?.breakout&&!round.hunt&&!practice?.firstBreakouts?.[round.breakout.stroke])
   const [context,team]=await Promise.all([
-    trainingContext(profileId,trainingGroup,player,{development,balances:home,wallet:home,today,baseline,cumulative:!development&&(opening||finishing)}),
+    opening?projectTraining(profileId,trainingGroup,player,openingOptions,inputs):
+      trainingContext(profileId,trainingGroup,player,{development,balances:home,wallet:home,today,baseline,cumulative:!development&&finishing}),
     hunting?huntTeam(profileId,huntGroup,invited,analyticsRows,social).catch(()=>false):null,
   ])
   const awards=huntOpen&&huntRewards(player.training_state,today,team)

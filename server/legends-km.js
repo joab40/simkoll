@@ -118,10 +118,13 @@ export async function championships({setting,betaGroupId,invited,body,profile,fi
     return {groups,people:[],meets:[],seasons:[]}
   }
   const audience=betaGroupId?null:invited
-  const people=(await Promise.all(scope.map(g=>roster(g,audience,{coach,km:true,cup,studio,social})))).flat()
+  const [rosters,[mine]]=await Promise.all([
+    Promise.all(scope.map(g=>roster(g,audience,{coach,km:true,cup,studio,social}))),
+    coach?[]:supabaseRequest('swim_legends_players?profile_id=eq.'+profile.id+filter+'&club_group=eq.'+group+'&select=club_key').then(rows),
+  ])
+  const people=rosters.flat()
   let me=null,across=false
   if(!coach){
-    const [mine]=await rows(await supabaseRequest('swim_legends_players?profile_id=eq.'+profile.id+filter+'&club_group=eq.'+group+'&select=club_key'))
     me=mine?.club_key
     const mineOnRoster=people.find(p=>p.id===me)
     checkKm(me&&mineOnRoster,'Gå med i Klubbrummet för att se tävlingar.',403)

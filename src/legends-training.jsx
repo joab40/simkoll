@@ -9,10 +9,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { stations, stationFor, exercises, level, roundLimits, roundRules, scoreMoves, shotPoints, trainingView, trainingAction } from '../shared/legends-training.js'
 import { product, families, stationGainz, kitTier, equipmentName } from '../shared/legends-shop.js'
 import { Academy, AcademyPlay, AcademyResult } from './legends-academy.jsx'
-import QuickTurn from './legends-quick-turn.jsx'
-import QuickExchange from './legends-quick-exchange.jsx'
-import QuickRhythm from './legends-quick-rhythm.jsx'
-import Shop, { LoadoutButton } from './legends-shop.jsx'
+import { deferredPanel, deferredExport } from './deferred-panel.jsx'
 import { trainingArtist } from './legends-graphics/index.js'
 import { careerProgress,gameXp } from './legends-graphics/development.js'
 import { progressTurnLevel } from '../shared/legends-turn.js'
@@ -31,6 +28,12 @@ import { useLevelRules,usePublished } from './legends-studio-context.js'
 import { GymStage, StrengthProfile, GymCards, GymLoad, PushupLoad, GymResult, startLoad } from './legends-gym.jsx'
 import { gymConfig, gymLoad, gymMetric, gymModes, gymWindow, gymPeriod, liftMode } from '../shared/legends-gym.js'
 import { strengthProgress } from '../shared/legends-strength.js'
+
+const QuickTurn=deferredPanel(()=>import('./legends-quick-turn.jsx'),'Öppnar vändningar…')
+const QuickExchange=deferredPanel(()=>import('./legends-quick-exchange.jsx'),'Öppnar växlingar…')
+const QuickRhythm=deferredPanel(()=>import('./legends-quick-rhythm.jsx'),'Öppnar övningen…')
+const Shop=deferredPanel(()=>import('./legends-shop.jsx'),'Öppnar Simbutiken…')
+const LoadoutButton=deferredExport(()=>import('./legends-shop.jsx'),'LoadoutButton','Hämtar utrustning…')
 
 function DemoCenter(key,shop,rules,memory,levels,gym,special,raceClass,favoriteStroke,technique) {
   const week=demoWeek

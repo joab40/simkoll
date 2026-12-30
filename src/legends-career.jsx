@@ -7,20 +7,17 @@ import { goalCap,goalLens,huntCaps,avatarOrder, avatarCategory, playerCategory, 
 import { Cap, face, Item, LegendsLogo, loadTeam, palettes, Sprite } from './legends-wardrobe.jsx'
 import { wearsJammers } from './legends-graphics/index.js'
 import { GoggleIcon } from './legends-goggle-icon.jsx'
-import { LookStudio } from './legends-salon.jsx'
-import { BodyControls } from './legends-appearance.jsx'
 import { needsMotionPreview } from './legends-graphics/leo/render.js'
-import { DesignPanel, Icon, StarterKits } from './legends-design.jsx'
+import { Icon } from './legends-kit-icons.jsx'
 import { GameMotionControls, PortraitControls, Studio, StudioFigure } from './legends-studio-figures.jsx'
 import { product, trainingTurnBonus } from '../shared/legends-shop.js'
 import { suitLife } from '../shared/legends-tech-suits.js'
 import { collarGoggles, kitChoice, selectKit, wearable } from '../shared/legends-outfit.js'
 import Partners from './legends-partners.jsx'
-import LegendsRelay, { clearOldRelayProgress } from './legends-relay.jsx'
-import { favoriteBonus, medleyPracticeBonus, relayTime } from './legends-relay.js'
+import { clearOldRelayProgress, favoriteBonus, medleyPracticeBonus, relayTime } from './legends-relay.js'
+import './legends-design.css'
 import './legends-career.css'
-import MyProgress, { useCareerProgress } from './legends-progress.jsx'
-import { Journey } from './legends-journey.jsx'
+import { useCareerProgress } from './legends-career-state.jsx'
 import HomeOverview from './legends-home.jsx'
 import NewsStrip from './legends-news-strip.jsx'
 import { ClubBadge,ClubPicker } from './legends-swim-clubs.jsx'
@@ -33,7 +30,7 @@ import { eventLabel, eventCode } from '../shared/legends-km-engine.js'
 import { sprintTraining,trainingView } from '../shared/legends-training.js'
 import { firstStartKey,recordSprint } from '../shared/legends-practice.js'
 import { demoLevels, demoPlayerKey, readDemoTraining, demoTraining, storeDemoTraining, demoWeek,demoPoints } from './legends-demo.js'
-import { deferredPanel } from './deferred-panel.jsx'
+import { deferredExport, deferredPanel } from './deferred-panel.jsx'
 
 import { classLabel,figureLabel,specialRules,specialtyPercent } from '../shared/legends-special.js'
 import { swimmerTips } from './legends-tips.js'
@@ -43,6 +40,13 @@ import { raceWeek } from '../shared/legends-competition.js'
 import { useSpecialSession } from './legends-special-session.js'
 import { useChallenges } from './legends-challenge-state.js'
 import './legends-special.css'
+const LookStudio=deferredExport(()=>import('./legends-salon.jsx'),'LookStudio','Öppnar avatarstudion…')
+const BodyControls=deferredExport(()=>import('./legends-appearance.jsx'),'BodyControls','Öppnar utseende…')
+const DesignPanel=deferredExport(()=>import('./legends-design.jsx'),'DesignPanel','Hämtar kläder…')
+const StarterKits=deferredExport(()=>import('./legends-design.jsx'),'StarterKits','Hämtar stilar…')
+const Journey=deferredExport(()=>import('./legends-journey.jsx'),'Journey','Öppnar spelguiden…')
+const MyProgress=deferredPanel(()=>import('./legends-progress.jsx'),'Öppnar Min utveckling…')
+const LegendsRelay=deferredPanel(()=>import('./legends-relay.jsx'),'Förbereder start…')
 const SpecialTraining=deferredPanel(()=>import('./legends-special.jsx'),'Öppnar specialträningen…')
 const TrainingCenter=deferredPanel(()=>import('./legends-training.jsx'),'Öppnar träningen…')
 const ClubRoom=deferredPanel(()=>import('./legends-club.jsx'),'Hämtar Klubbrummet…')
@@ -338,7 +342,9 @@ function HomeMenu({ news,player, go, edit, progress, headline,duelCount,explore,
       {progress.now&&!style.startsWith(progress.now.profile.label)&&<small>Träningsprofil · {progress.now.profile.label}</small>}
       <EnergyClock daily={progress.daily}/>
     </Athlete>
-    <div className="sc-dashboard">
+    <div className="sc-dashboard" style={import.meta.env.PROD?{
+      '--map-tile':"url('/legends-map-tile.webp')",'--tour-tile':"url('/legends-tour-tile.webp')",
+    }:undefined}>
       <button type="button" className="sc-explore" onClick={explore}>
         <SymbolIcon name="map"/>Utforska Himlabadet <span aria-hidden="true">→</span>
       </button>

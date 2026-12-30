@@ -8,10 +8,13 @@ import { playerCategory,strokeName } from '../shared/legends-player.js'
 import { strokeForLeg } from '../shared/legends-splits.js'
 import { kmTime } from '../shared/legends-km-engine.js'
 import { Badge } from './legends-swim-clubs.jsx'
-import { ArenaReplay } from './legends-km-results.jsx'
-import { Cup } from './legends-km.jsx'
+import { deferredExport } from './deferred-panel.jsx'
+import { Cup } from './legends-cup-icon.jsx'
+import './legends-km.css'
 import { practiceCup } from './legends-cup-demo.js'
 import './legends-cup.css'
+
+const ArenaReplay=deferredExport(()=>import('./legends-km-results.jsx'),'ArenaReplay','Hämtar reprisen…')
 
 const shields={
   lulea:['LS','11477f','ffdd64'],skelleftea:['SSK','171e31','fbc13a'],burea:['BSS','12347f','7dedff'],
@@ -184,7 +187,7 @@ function Race({team,data,stroke,send,edit,demo,mode,choose,portraits=[],change})
   const problem=rosterError||rosterProblem(team.category,ids,people)
   const history=team.results.filter(r=>r.stroke===stroke)
   const roster=team.members.map(id=>people.find(p=>p.id===id)).filter(Boolean)
-  const launch=ghost=>send('race',{ids,stroke,mode:stage?.id===ghost.id?'cup':'direct',opponent:ghost.id,target:ghost.total})
+  const launch=ghost=>send('race',{ids,stroke,withReplay:true,mode:stage?.id===ghost.id?'cup':'direct',opponent:ghost.id,target:ghost.total})
   const rows=cupStandings(team,data.rivals||[],stroke)
   const own=rows.find(r=>r.own)
   const target=rows.filter(r=>!r.own&&(!own||r.total<own.total)).at(-1)||rows.find(r=>!r.own)
@@ -321,7 +324,10 @@ export default function NorrlandCup({trainCup,player,save,demo,portraits,guard})
           if(fresh){
             const position=(t,list)=>cupStandings(t,list.rivals||[],stroke).find(r=>r.own)?.rank
             const before=position(team,data),after=position(fresh,next)
-            const detail=await request('replay',{id:fresh.id,revision:fresh.revision,number:result.number})
+            // The standings refresh may have changed the roster or visibility.
+            const visible=fresh.revision===result.number&&fresh.results.some(r=>r.number===result.number&&r.ghost.id===result.ghost?.id)
+            const detail=result.meet&&visible?result:
+              await request('replay',{id:fresh.id,revision:fresh.revision,number:result.number})
             show({...detail,position:after&&(before&&before!==after?'Plats '+before+' → '+after:'Plats '+after)+' · Lag-PB '+kmTime(fresh.stats[stroke].best)})
           }
         }

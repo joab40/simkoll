@@ -1,24 +1,3 @@
-.sc-game .lp-open:not(.sl-race-button) {
-  text-align:left; justify-content:flex-start; gap:12px; padding:12px 16px;
-  background:linear-gradient(112deg,#0b4676,#062446 55%,#083754); border-color:#4bc7ea;
-  box-shadow:inset 0 1px 9px #20c9ff30,0 5px 16px #04132859;
-}
-.lp-open small {display:block; font-size:12px; color:var(--pale)}
-.lp-open > b {color:var(--cyan);font-size:21px}
-.lp-open > span:nth-child(2) {margin-right:auto; font-size:17px}
-.sc-screen-home .sc-stage {height:clamp(355px,46cqw,540px)}
-@container career (max-width:740px) {
-  .sc-screen-home .sc-stage {height:clamp(190px,33dvh,310px)}
-}
-.lp-crest {
-  --badge:polygon(50% 0,97% 16%,90% 72%,50% 100%,10% 72%,3% 16%);
-  position:relative;display:grid;place-items:center;isolation:isolate;flex:none;
-  width:2.1em;height:2.35em;font-size:19px;color:#ffe588;clip-path:var(--badge);
-  background:linear-gradient(130deg,#fff9bd 16%,#ffb21f 47%,#fff5b5 76%,#ffa921);
-}
-.lp-crest::before,.lp-crest::after {position:absolute;content:"";inset:2px;clip-path:var(--badge);z-index:-1;background:#082245}
-.lp-crest::after {inset:5px;background:linear-gradient(130deg,#1775aa,#0f3f79 50%,#0b345f 50%,#104e7d)}
-.lp-crest b {font-weight:1000;font-style:italic;letter-spacing:-.05em;padding:0 .06em .1em 0;text-shadow:0 2px #011627}
 .sc-scene.sc-screen-progress {background:radial-gradient(110% 80% at 45% -15%,#124c77,transparent),#031932;grid-template-columns:minmax(0,1fr)}
 .lp-page {min-width:0}
 .lp-body {padding:clamp(14px,2.4cqw,26px);display:grid;gap:14px;max-width:1240px;margin:auto;grid-template-columns:minmax(0,1fr)}
@@ -142,7 +121,7 @@
   .sc-game .lp-body h2 {font-size:21px}
 }
 @media (hover:hover) {
-  .sc-game .lp-open:not(:disabled):hover,.sc-game .lp-period button:not(:disabled):hover {border-color:var(--cyan);filter:brightness(1.15)}
+  .sc-game .lp-period button:not(:disabled):hover {border-color:var(--cyan);filter:brightness(1.15)}
 }
 @media (prefers-reduced-motion:no-preference) {
   .lp-track div,.lp-track i {transition:width .32s ease-out}

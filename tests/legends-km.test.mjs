@@ -247,13 +247,16 @@ test('KM API restricts access, hides drafts and private stats, and commits an of
   assert.equal(cupCreated.code,200,JSON.stringify(cupCreated.data))
   const cupStart={id,revision:1,ids:cupSelection.members,mode:'direct',opponent:'umea',stroke:'medley'}
   assert.equal((await call('swim','km-cup-edit',{...cupSelection,id,revision:1},ids[1])).code,403)
-  const cupRaced=await call('swim','km-cup-race',cupStart,ids[2])
+  const cupRaced=await call('swim','km-cup-race',{...cupStart,withReplay:true},ids[2])
   assert.equal(cupRaced.code,200,JSON.stringify(cupRaced.data))
   assert.equal((await play('km-cup-race',cupStart)).code,409)
   const cupReplay={id,revision:2,number:cupRaced.data.number}
   assert.equal((await call('swim','km-cup-replay',cupReplay,ids[5])).code,403)
   const cupResult=await play('km-cup-replay',cupReplay)
   assert.equal(cupResult.data.meet.heats[0].entries[1].total,25600)
+  assert.deepEqual(cupRaced.data.meet,cupResult.data.meet)
+  assert.deepEqual(cupRaced.data.people,cupResult.data.people)
+  assert.doesNotMatch(JSON.stringify(cupRaced.data),/profile_id|skills|gainz|training_state/)
   assert.doesNotMatch(JSON.stringify(cupResult.data),/profile_id|skills|gainz|training_state/)
   const cupList=await play('km-cup-list')
   assert.equal(cupList.data.teams[0].results.length,1)

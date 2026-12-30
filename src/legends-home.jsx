@@ -3,7 +3,7 @@ import { StageBadge } from './legends-stages.jsx'
 import { levelAt,stageNames,careerStage } from '../shared/legends-levels.js'
 import { GoalFigure } from './legends-real-goals.jsx'
 import { goalGear,goalKinds } from '../shared/legends-goal-rewards.js'
-import { Crest } from './legends-progress.jsx'
+import { Crest } from './legends-career-state.jsx'
 import { rewardChanges, rewardReceipt } from './legends-home.js'
 import './legends-home.css'
 

@@ -149,5 +149,8 @@ export async function norrlandCup({body,people,me,studio,social}){
   if(method==='PATCH')values.revision=current.revision+1
   const [saved]=await rows(path,method,values)
   checkKm(saved,conflict)
-  return {id:saved.id,...(action==='km-cup-race'&&{number:saved.revision})}
+  if(action!=='km-cup-race')return {id:saved.id}
+  // Reuse the validated starters and opponent, only after the race was saved.
+  const replay=body.withReplay===true?cupReplay(current,values.results[0],people):null
+  return {id:saved.id,number:saved.revision,...replay}
 }

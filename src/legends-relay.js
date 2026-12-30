@@ -11,6 +11,22 @@ export function raceRecordKey(prefix, solo, event, calm, paced=false) {
 const recordSuffix = new RegExp('^(?:[0-9a-f-]{36}-)?(?:calm|(?:practice-)?(?:(?:' + favoriteStrokes.join('|') + ')-)?(?:easy|normal)(?:-v2)?)$')
 export const isRelayRecord = suffix => recordSuffix.test(suffix)
 
+export const relayPrefix = accountId => accountId ? 'simkoll-legends-relay-' + accountId : null
+// The coach cannot reach the swimmer's browser. Discard this swimmer's
+// retired records on open, keeping the current career and other accounts.
+export function clearOldRelayProgress(accountId, gameId) {
+  const prefix = relayPrefix(accountId) + '-'
+  try {
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+      const key = localStorage.key(i)
+      if (!key?.startsWith(prefix)) continue
+      const suffix = key.slice(prefix.length)
+      if (gameId && suffix.startsWith(gameId + '-')) continue
+      if (isRelayRecord(suffix)) localStorage.removeItem(key)
+    }
+  } catch { /* New games use separate keys even if storage is blocked. */ }
+}
+
 // A selected swimmer occupies exactly one slot. Picking a teammate who
 // already has a leg swaps the two, including a vacant practice slot.
 export function choosePartner(mates,index,partner){

@@ -13,8 +13,11 @@ const files = startup.map(name => {
   const source = file.type === 'chunk' ? file.code : file.source
   return { name, bytes: Buffer.byteLength(source), gzip: gzipSync(source).length }
 })
-const modules = startup.flatMap(name => Object.keys(output.get(name).modules || {}))
-  .map(id => '/' + id.replaceAll('\\', '/').split('?')[0])
+function moduleIds(files) {
+  return files.flatMap(name => Object.keys(output.get(name).modules || {}))
+    .map(id => '/' + id.replaceAll('\\', '/').split('?')[0])
+}
+const modules = moduleIds(startup)
 const deferred = [
   'src/coach-view.jsx', 'src/workout-editor.jsx', 'src/legacy-games.jsx',
   'src/swimmer-profile.jsx', 'shared/feature-faq.js', 'src/legends-career.jsx',
@@ -22,6 +25,18 @@ const deferred = [
 ]
 const unexpected = deferred.filter(path => modules.some(id => id.endsWith('/' + path)))
 if (modules.some(id => id.includes('/node_modules/three/'))) unexpected.push('three')
+
+// The hall and training menu should not download every playable activity.
+for (const [view, deferredViews] of [
+  ['career', ['design', 'journey', 'progress', 'relay', 'training', 'shop']],
+  ['training', ['quick-turn', 'quick-exchange', 'quick-rhythm', 'shop']],
+]) {
+  const viewModules = moduleIds(startupFiles(manifest, 'src/legends-' + view + '.jsx'))
+  for (const name of deferredViews) {
+    const path = 'src/legends-' + name + '.jsx'
+    if (viewModules.some(id => id.endsWith('/' + path))) unexpected.push(view + ' → ' + path)
+  }
+}
 
 const directories = {}
 const sourceFiles = []

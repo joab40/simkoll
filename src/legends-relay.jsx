@@ -12,24 +12,8 @@ import { standardTechnique } from '../shared/legends-technique.js'
 import { favoriteStrokes, strokeName } from '../shared/legends-player.js'
 import { favoriteRate } from '../shared/legends-special.js'
 import { sprint25,trialPace } from '../shared/legends-km-engine.js'
-import { defaultEvent, isRelayRecord, legDuration, markerAt, raceRecordKey, relayTarget, relayTime, strokeBonus, strokeForLeg } from './legends-relay.js'
+import { defaultEvent, relayPrefix, legDuration, markerAt, raceRecordKey, relayTarget, relayTime, strokeBonus, strokeForLeg } from './legends-relay.js'
 import './legends-relay.css'
-
-const relayPrefix = accountId => accountId ? 'simkoll-legends-relay-' + accountId : null
-// The coach cannot reach the swimmer's browser. Discard this swimmer's
-// retired records on open, keeping the current career and other accounts.
-export function clearOldRelayProgress(accountId, gameId) {
-  const prefix = relayPrefix(accountId) + '-'
-  try {
-    for (let i = localStorage.length - 1; i >= 0; i--) {
-      const key = localStorage.key(i)
-      if (!key?.startsWith(prefix)) continue
-      const suffix = key.slice(prefix.length)
-      if (gameId && suffix.startsWith(gameId + '-')) continue
-      if (isRelayRecord(suffix)) localStorage.removeItem(key)
-    }
-  } catch { /* New games use separate keys even if storage is blocked. */ }
-}
 
 function readLocal(key) {
   try { return key && localStorage.getItem(key) } catch { return null }

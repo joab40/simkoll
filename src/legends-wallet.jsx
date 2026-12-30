@@ -3,9 +3,10 @@ import { createPortal } from 'react-dom'
 import ChatReadDialog from './chat-read-dialog.jsx'
 import { energySources } from '../shared/legends-energy.js'
 import { EnergyClock } from './legends-speech.jsx'
-import StrokeBars from './legends-stroke-bars.jsx'
+import { deferredPanel } from './deferred-panel.jsx'
 import './legends-wallet.css'
 
+const StrokeBars=deferredPanel(()=>import('./legends-stroke-bars.jsx'),'Hämtar simsätt…')
 const items={
   energy:{label:'Energi',link:'Öva gratis utan Gainz',screen:'special',
     icon:<path fill="currentColor" d="M14 1 3 14h7l-1 9 12-14h-8z"/>},

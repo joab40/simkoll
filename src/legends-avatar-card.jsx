@@ -4,7 +4,7 @@ import ChatReadDialog from './chat-read-dialog.jsx'
 import { dialoguePair } from '../shared/legends-dialogue.js'
 import { lessonLength,lessonPercent } from '../shared/legends-learning.js'
 import { likesText } from '../shared/legends-favorites.js'
-import { GameTalk } from './legends-dialogue.jsx'
+import { deferredPanel,deferredExport } from './deferred-panel.jsx'
 import { options,playerCategory,strokeName } from '../shared/legends-player.js'
 import { classLabel } from '../shared/legends-special.js'
 import { levelAt,careerStage,stageNames } from '../shared/legends-levels.js'
@@ -12,7 +12,7 @@ import { careerProgress } from './legends-graphics/development.js'
 import { proportions } from './legends-graphics/proportions.js'
 import { useComparisonClock,useComparisonFigure } from './legends-comparison.js'
 import { dayStories } from './legends-day.js'
-import TechniqueLog from './legends-technique-log.jsx'
+import './legends-dialogue.css'
 import { clips,reactions } from './legends-graphics/animation/motion.js'
 import { CardCoach,CardReceipt } from './legends-card-coach.jsx'
 import { swimmerTips } from './legends-tips.js'
@@ -20,6 +20,8 @@ import { EnergyClock,Speech } from './legends-speech.jsx'
 import { Wallet,WalletDetails } from './legends-wallet.jsx'
 import './legends-avatar-card.css'
 
+const GameTalk=deferredExport(()=>import('./legends-dialogue.jsx'),'GameTalk','Öppnar samtalet…')
+const TechniqueLog=deferredPanel(()=>import('./legends-technique-log.jsx'),'Hämtar teknikminnet…')
 const number=value=>value==null?'–':value.toLocaleString('sv-SE')
 const base=careerProgress()
 

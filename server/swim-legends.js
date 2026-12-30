@@ -204,8 +204,7 @@ async function coach(request, setting, betaGroupId, betaProfileIds, studio, soci
     groupIds: row.group_ids, images: row.images, results: tally, suggestions: feedback?.map(item => item.suggestion) ?? null }
 }
 
-async function swimmer(request, setting, betaGroupId, betaProfileIds, studio, chatPilot, hangout, social, competition) {
-  const profile = await getSessionProfile(request)
+async function swimmer(request, profile, setting, betaGroupId, betaProfileIds, studio, chatPilot, hangout, social, competition) {
   check(profile?.terms_accepted_at && !profile.is_test_profile, 'Logga in med din simmarprofil.', 403)
   requireModule('legends', setting, profile.training_group)
   const voting = request.method === 'POST'
@@ -214,7 +213,16 @@ async function swimmer(request, setting, betaGroupId, betaProfileIds, studio, ch
   const group = trainingGroupId(profile.training_group)
   const invited = betaGroupId ? betaGroupId === group : betaProfileIds.includes(profile.id)
   const playerRequest = request.query.player !== undefined
-  const beta = (!voting || playerRequest) && !imageRevision && invited && (!profile.training_group || Boolean(group && await activeGroup(group)))
+  // Resolve the public poll and membership together. Only read player data
+  // once the session, module and beta checks have all passed.
+  const pollRequest=!playerRequest&&(voting||request.query.studio!=='true')
+  let groupCheck
+  const active=()=>!profile.training_group||(group&&(groupCheck??=activeGroup(group)))
+  const [eligible,row]=await Promise.all([
+    (!voting||playerRequest)&&!imageRevision&&invited&&active(),
+    pollRequest?configuration(!voting&&Boolean(imageRevision)):null,
+  ])
+  const beta=Boolean(eligible)
   if (playerRequest) {
     check(beta, 'Betatestet är inte öppet för dig.', 403)
     if(voting&&['room-visit','room-permission','room-favorites'].includes(request.body?.action)){
@@ -256,9 +264,9 @@ async function swimmer(request, setting, betaGroupId, betaProfileIds, studio, ch
       if(club.betaTogether||canHangout(hangout,group,club.me,club.people))club.canHangout=true
       return replaySettings(club,studio)
     }
-    const canChat=chatPilot&&request.query.player===profile.id&&await hasChatPilot(profile,chatPilot,studio)
+    const chatAccess=chatPilot&&request.query.player===profile.id&&hasChatPilot(profile,chatPilot,studio)
     if(voting&&['live-chat','avatar-memory'].includes(request.body?.action)){
-      check(canChat,'Fri chatt är inte tillgänglig för den här profilen.',403)
+      check(await chatAccess,'Fri chatt är inte tillgänglig för den här profilen.',403)
       const filter=careerFilter(request.body.gameId)
       const notebook=async player=>{
         const [room,manual]=social&&player.club_key
@@ -281,7 +289,10 @@ async function swimmer(request, setting, betaGroupId, betaProfileIds, studio, ch
         return {...memories,...(cup&&{cup}),...(met&&{met:true,gesture:pair.gestures?.[pair.pair.indexOf(id)]})}
       }
     }
-    const game=await legendsPlayer(request, profile.id, profile.training_group,studio,betaGroupId?null:betaProfileIds,hangout,social)
+    const [game,canChat]=await Promise.all([
+      legendsPlayer(request, profile.id, profile.training_group,studio,betaGroupId?null:betaProfileIds,hangout,social),
+      chatAccess,
+    ])
     if(canChat&&game.card){
       game.card.liveChat=true
       const facts=savedFacts(chatPilot,game.card.gameId)
@@ -298,17 +309,18 @@ async function swimmer(request, setting, betaGroupId, betaProfileIds, studio, ch
     check(beta, 'Betatestet är inte öppet för dig.', 403)
     return { beta:true }
   }
-  const row = await configuration(!voting && Boolean(imageRevision))
   const inGroup = !row.group_ids.length || row.group_ids.includes(group)
   // A personal invitation grants access to this published poll only.
+  // The optional inbox doesn't depend on poll results. Its failures must
+  // never block the game, and it may finish after the poll queries.
+  const notices=!voting&&beta&&group&&request.query.duels==='1'
+    ? challenges(profile.id,group,{action:'challenge-badge'},'',betaGroupId?null:betaProfileIds,social)
+      .then(badge=>badge?.count?{duelCount:badge.count}:{}).catch(()=>({}))
+    : {}
   const invite = row.published && (!inGroup || (!voting && !imageRevision))
     ? await swimmerInvite(row.revision,profile.id,inGroup) : null
-  const allowed = row.published && (inGroup || (invite?.personal && (!profile.training_group || (group && await activeGroup(group)))))
-  // Keep the poll and game usable if the optional inbox is unavailable.
-  const badge=!voting&&beta&&group&&request.query.duels==='1' ?
-    await challenges(profile.id,group,{action:'challenge-badge'},'',betaGroupId?null:betaProfileIds,social).catch(()=>null) : null
-  const notices=badge?.count?{duelCount:badge.count}:{}
-  if (!voting && !allowed) return { preview:null, beta, ...notices }
+  const allowed = row.published && (inGroup || (invite?.personal && await active()))
+  if (!voting && !allowed) return { preview:null, beta, ...await notices }
   if (imageRevision && !voting) {
     check(String(row.revision) === imageRevision, stale, 409)
     return { images:row.images }
@@ -337,7 +349,7 @@ async function swimmer(request, setting, betaGroupId, betaProfileIds, studio, ch
   const [{updatedAt,...own}, tally] = await Promise.all([ownVote(profile.id), results()])
   const total = Object.values(tally).reduce((sum, votes) => sum + votes, 0)
   const showInvite = invite && (!own.choice || (invite.personal && Date.parse(invite.at) > Date.parse(updatedAt)))
-  return { beta, ...notices, preview: { total, description:row.description, revision:row.revision, imageCount:row.image_count, ...own,
+  return { beta, ...await notices, preview: { total, description:row.description, revision:row.revision, imageCount:row.image_count, ...own,
     ...(showInvite ? { inviteAt:invite.at, ...(invite.personal && {personalInvite:true}) } : {}) } }
 }
 
@@ -380,10 +392,11 @@ export async function swimLegends(request, role) {
       : request.query.player!==undefined&&(request.method==='GET'&&request.query.card!=='1'||
         request.body?.action==='trial-start'&&!!(request.body.meetId||request.body.chase))),
   })
-  const [{modules:{legends,competition},betaGroupId,betaProfileIds,studio,legendsSocial,legendsTogether,legendsLearning},chatPilot,hangout]=await Promise.all([
+  const [{modules:{legends,competition},betaGroupId,betaProfileIds,studio,legendsSocial,legendsTogether,legendsLearning},chatPilot,hangout,profile]=await Promise.all([
     settings,
     chatCheck?readPilot(chatKey,!['live-chat','avatar-memory'].includes(action)):null,
     hangoutCheck?readPilot(hangoutKey,!manageHangout&&action!=='world-hangout'):null,
+    role==='swimmer'?getSessionProfile(request):null,
   ])
   if(!(['hangout-set','room-set'].includes(action)&&request.body.enabled===false))requireModule('legends', legends)
   if(manageRoom)return roomAdmin(request,coachFromRequest(request),legends,betaGroupId,betaProfileIds,legendsSocial&&legendsTogether,legendsLearning)
@@ -402,5 +415,5 @@ export async function swimLegends(request, role) {
       return team.size>=2&&(me==='coach'||team.has(me))?team:null
     }
   }
-  return role === 'coach' ? coach(request, legends, betaGroupId, betaProfileIds,studio,social) : swimmer(request, legends, betaGroupId, betaProfileIds,studio,chatPilot,hangout,social,competition)
+  return role === 'coach' ? coach(request, legends, betaGroupId, betaProfileIds,studio,social) : swimmer(request, profile, legends, betaGroupId, betaProfileIds,studio,chatPilot,hangout,social,competition)
 }
