@@ -225,7 +225,7 @@ export default async function handler(request, response) {
           const coachAccount = coachFromRequest(request)
           if (coachAccount?.role !== 'superadmin') return sendJson(response, 403, { error: 'Endast superadmin kan se loggar.' })
           const [logsResult, usageResult, profilesResult, coachesResult] = await Promise.all([
-            supabaseRequest('audit_logs?select=id,event_type,role,status,details,ip_hash,created_at&order=created_at.desc&limit=300'),
+            supabaseRequest('audit_logs?select=id,event_type,role,status,details,ip_hash,created_at&event_type=neq.legends_performance&order=created_at.desc&limit=300'),
             analyticsRows('ai_usage_logs?select=id,feature,model,role,status,profile_id,actor_profile_id,coach_account_id,prompt_tokens,completion_tokens,total_tokens,error_message,created_at,usage_details&order=created_at.desc,id.desc'),
             supabaseRequest('profiles?select=id,display_name,username,emoji&limit=10000'),
             supabaseRequest('coach_accounts?select=id,display_name&limit=1000'),

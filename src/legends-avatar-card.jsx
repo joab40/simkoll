@@ -33,7 +33,7 @@ function fitButtons(canvas,{a,d,f}){
   stage.style.setProperty('--waist',(1-(f+704*d)/canvas.height)*canvas.clientHeight+'px')
 }
 
-function Swimmer({card,profileId,active,gesture,react,result}){
+function Swimmer({card,painted,profileId,active,gesture,react,result}){
   const [motion,setMotion]=useState(()=>!window.matchMedia('(prefers-reduced-motion: reduce)').matches)
   const [visible,setVisible]=useState(false)
   const stage=useRef(null)
@@ -48,7 +48,7 @@ function Swimmer({card,profileId,active,gesture,react,result}){
   const key='simkoll-legends-fixed-swimmer-'+profileId+(card.gameId?'-'+card.gameId:'')
   let figure=card
   try{if(localStorage.getItem(key)==='1')figure=base}catch{ /* Match the game's default. */ }
-  const {ref,artist,retry}=useComparisonFigure(clock,card.model,figure,resting,fitButtons)
+  const {ref,artist,retry}=useComparisonFigure(clock,card.model,figure,resting,fitButtons,painted)
   const seen='simkoll-legends-seen-'+profileId+'-'+(card.gameId||'')
   useEffect(()=>{
     if(!active||!visible||!artist)return
@@ -133,7 +133,7 @@ function DayStory({story,lessons,nickname,visit,disabled,showPose}){
   </div>
 }
 
-export default function AvatarCard({card,profileId,ask,active,children,choose,disabled,duelCount,act,activity}){
+export default function AvatarCard({card,painted,profileId,ask,active,children,choose,disabled,duelCount,act,activity}){
   const {nickname,model,level,xp,rank,energy,quick}=card
   const [detail,showDetail]=useState(null)
   const [gesture,animate]=useState(null)
@@ -168,7 +168,7 @@ export default function AvatarCard({card,profileId,ask,active,children,choose,di
     <div className="sl-profile-deck">
       <Speech active={active} reaction={gesture?.story||reply?.avatar} key={[energy,duelCount,stories[0]?.text].join('/')} tips={tips}
           choose={follow} disabled={disabled}/>
-      <Swimmer card={card} profileId={profileId} active={active} gesture={gesture} react={react} result={activity?.result}/>
+      <Swimmer card={card} painted={painted} profileId={profileId} active={active} gesture={gesture} react={react} result={activity?.result}/>
       {quick&&<button type="button" className="sl-feed" onClick={()=>act('feed')} disabled={disabled||!active||!quick.feed}
         aria-label={quick.feed?'Feed · Mata avataren och få '+quick.feed+' energi':'Dagens mellanmål är klart'}
         title="Ett gratis mellanmål per dag">

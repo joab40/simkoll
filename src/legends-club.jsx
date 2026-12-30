@@ -1,3 +1,4 @@
+import { useViewReady } from './legends-view-timing.js'
 import { RaceRewards,legMessage } from './legends-race-rewards.jsx'
 import { teamBadges as badges } from './legends-team-badges.js'
 import React,{useEffect,useRef,useState} from 'react'
@@ -7,6 +8,7 @@ import { favoriteStrokes,strokeName,wearOutfit } from '../shared/legends-player.
 import { planningAddDays } from '../shared/weekly-planning.js'
 import { assign,clubColors,clubEvents,crests,distribute,individualHeat,lineupProblem,maxAttempts,maxTeams,newTeam,placement } from '../shared/legends-club.js'
 import { relayTime,strokeForLeg } from './legends-relay.js'
+import { stills,queueStill } from './legends-stills.js'
 import { requestArtist } from './legends-illustration.jsx'
 import { animationArtist } from './legends-graphics/animation/render.js'
 import { ClubLeg,FinishBoard,Playback } from './legends-club-race.jsx'
@@ -37,12 +39,22 @@ export function Figure({person}){
   const [failed,setFailed]=useState(false)
   useEffect(()=>{
     const canvas=ref.current
-    let release
+    let release,cancel
     setFailed(false)
+    const {model,build,growth}=person
+    const key=JSON.stringify(['roster',model,build,growth])
+    if(stills.draw(key,canvas))return
+    canvas.getContext('2d').clearRect(0,0,canvas.width,canvas.height)
     function paint(){
-      release=requestArtist(person.model,artist=>{
-        const draw=animationArtist(artist,person.model)
-        draw(canvas,{id:'idle',time:.38,build:person.build,growth:person.growth})
+      release=requestArtist(model,artist=>{
+        cancel=queueStill(()=>{
+          try{
+            if(stills.draw(key,canvas))return
+            animationArtist(artist,model)(canvas,{id:'idle',time:.38,build,growth})
+            stills.put(key,canvas)
+          }catch{setFailed(true)}
+          finally{release();release=null}
+        })
       },()=>setFailed(true))
     }
     const observer=new IntersectionObserver(entries=>{
@@ -51,7 +63,7 @@ export function Figure({person}){
       paint()
     },{rootMargin:'200px'})
     observer.observe(canvas)
-    return ()=>{observer.disconnect();release?.()}
+    return ()=>{observer.disconnect();cancel?.();release?.()}
   },[person])
   return <span className="lc-figure">
     <canvas ref={ref} width="272" height="544" aria-hidden="true"/>
@@ -501,12 +513,14 @@ function ClubWeek({trainCup,homeLabel='Simhallen',coach,openTour,demoDay,showAge
   }
   function chooseTab(next){
     if(!['km','series'].includes(tab)||next===tab||allowChange()){
+      if(next==='cup'&&tab!==next)timing?.navigate('cup')
       setTab(next)
       if(next==='cup'||tab==='cup')top.current?.scrollIntoView({block:'start'})
     }
   }
   const round=data?.round
   const joined=data&&(data.me||coach)
+  const timing=useViewReady('club',!!data && (tab!=='news'||!joined||!!news))
   useEffect(()=>{
     if(tab==='news'&&joined&&!round)send({action:'club-news'})
   },[tab,joined,round])

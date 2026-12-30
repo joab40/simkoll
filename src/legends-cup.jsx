@@ -1,3 +1,4 @@
+import { useViewReady } from './legends-view-timing.js'
 import React,{useEffect,useRef,useState} from 'react'
 import { cupClasses,cupEvents,cupPath,ghosts,sources } from '../shared/legends-norrland.js'
 import { rosterProblem,slot,startingFour,suggestedFour,cupStandings,exchanges,relaySplits } from '../shared/legends-cup.js'
@@ -340,6 +341,7 @@ export default function NorrlandCup({trainCup,player,save,demo,portraits,guard})
       if(action!=='list')top.current?.scrollIntoView({block:'start'})
     }
   }
+  useViewReady('cup',!!data)
   useEffect(()=>{send('list')},[])
   useEffect(()=>{
     if(!guard)return

@@ -1,3 +1,4 @@
+import { useViewReady } from './legends-view-timing.js'
 import { avatarCategory, playerCategory } from '../shared/legends-player.js'
 import CoachPlan from './legends-coach-plan.jsx'
 import { venues,venueFor } from '../shared/legends-venues.js'
@@ -303,6 +304,7 @@ export default function TrainingCenter({initialCoach,fromProgress,homeLabel='Sim
   const techniques=usePublished('technique')?.value
   const [demo]=useState(()=>save?null:DemoCenter(demoKey&&demoKey+'-training',publishedShop,energyRules,demoMemory,levels,publishedGym,publishedSpecial,playerCategory(player.model),player.model.favoriteStroke,techniques))
   const [center,setCenter]=useState(null), [limit,setLimit]=useState(initialAcademy||initialDrill?0:100)
+  useViewReady('training',!!center)
   const [academy,setAcademy]=useState(initialAcademy)
   const [area,setArea]=useState(null), [mode,setMode]=useState(initialDrill||(initialAcademy?'launch':null))
   const [shop,setShop]=useState(initialShop?'swim':null)

@@ -1,3 +1,4 @@
+import { stills } from './legends-stills.js'
 import { expressiveModel } from './legends-graphics/expression.js'
 import { presets } from '../shared/legends-player.js'
 import React, { useLayoutEffect, useRef } from 'react'
@@ -75,12 +76,18 @@ export function Illustration({model,view='stage'}) {
   const [width,height]=sizes[view]
   useLayoutEffect(()=>{
     const canvas=ref.current
+    if(canvas.width!==width||canvas.height!==height){
+      canvas.width=width
+      canvas.height=height
+    }
+    const key=view==='face'&&JSON.stringify(['portrait',model])
+    if(key&&stills.draw(key,canvas)){
+      canvas.dataset.art='cover'
+      return
+    }
     return requestArtist(model,paint=>{
-      if(canvas.width!==width||canvas.height!==height){
-        canvas.width=width
-        canvas.height=height
-      }
       paintLook(paint,canvas,model,view)
+      if(key)stills.put(key,canvas)
       canvas.dataset.art='cover'
     },()=>{
       paintSwimmer(canvas,model,view==='face'?[29,3,54,53]:undefined)

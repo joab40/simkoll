@@ -1,3 +1,4 @@
+import { beginDatabaseRead } from './legends-timing.js'
 import { analyticsRows } from './analytics-rows.js'
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import { storageMutationEvent, recordStorageEvent } from './storage-events.js'
@@ -26,7 +27,8 @@ export function supabaseStorageUrl(path) {
 export async function supabaseRequest(path, options = {}) {
   if (!isDatabaseConfigured()) throw new Error('Supabase is not configured')
 
-  return fetch(`${supabaseUrl}/rest/v1/${path}`, {
+  const finish = beginDatabaseRead()
+  const result = fetch(`${supabaseUrl}/rest/v1/${path}`, {
     ...options,
     headers: {
       apikey: supabaseKey,
@@ -35,6 +37,7 @@ export async function supabaseRequest(path, options = {}) {
       ...options.headers,
     },
   })
+  return finish ? result.finally(finish) : result
 }
 
 // AI is controlled centrally by the coach-facing webapp settings. Missing

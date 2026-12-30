@@ -1,0 +1,33 @@
+.slp {display:grid;grid-template-columns:minmax(0,1fr);gap:16px;margin-top:18px;color:#102e36;container-type:inline-size}
+.slp header,.slp section,.slp>p,.slp-summary>div {background:#fff;border:1px solid #d5e6e2;border-radius:18px;padding:clamp(14px,2.4cqw,26px)}
+.slp header {display:flex;align-items:end;gap:12px;flex-wrap:wrap;background:linear-gradient(115deg,#eefaf7,#ddf4ef)}
+.slp header>div {margin-right:auto}
+.slp header small {color:#116662;letter-spacing:.1em;font-weight:800}
+.slp h2,.slp h3 {margin:0;letter-spacing:-.03em}
+.slp h2 {font-size:clamp(27px,4cqw,38px)}
+.slp h3 {font-size:21px}
+.slp label {display:grid;gap:4px;font-size:13px;font-weight:700}
+.slp select {color:inherit;min-height:44px;background:white;border-radius:12px;border:1px solid #bfd9d3;padding:8px;font:inherit;font-size:15px}
+.slp-summary {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.slp-summary>div {display:grid;align-content:start;gap:5px}
+.slp-summary strong {font-size:clamp(25px,3.8cqw,34px);line-height:1.15;color:#076862}
+.slp :is(p,small,footer),.slp-summary span {font-size:14px;line-height:1.45;color:#496469}
+.slp-row {display:grid;grid-template-columns:180px 1fr 145px 120px;gap:14px;align-items:center;padding:15px 0;border-bottom:1px solid #e5eeec;font-size:15px;font-variant-numeric:tabular-nums}
+.slp-row span {text-align:right}
+.slp-track {position:relative;background:#eff5f4;height:12px;border-radius:6px;overflow:hidden}
+.slp-track i {position:absolute;inset:0 auto 0 0;background:#91dbd4;border-radius:6px}
+.slp-track i+i {background:#07736c}
+.slp-table {overflow:auto}
+.slp table {width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+.slp :is(td,th) {text-align:right;padding:12px 9px;border-bottom:1px solid #e2eeea;white-space:nowrap}
+.slp th:first-child {text-align:left}
+.slp thead {background:#eff7f5}
+.slp .slp-error {color:#a93526;font-weight:bold}
+@container (max-width:680px){
+  .slp-row {grid-template-columns:1fr 1fr;gap:8px}
+  .slp-row>div {grid-column:1/-1}
+  .slp-row span:first-of-type {text-align:left}
+  .slp-summary {grid-template-columns:1fr}
+  .slp header>div {width:100%}
+  .slp label {flex:auto}
+}

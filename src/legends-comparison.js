@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react'
+import { figureDensity } from './legends-stills.js'
 import { useMotionArtist } from './legends-motion.js'
 import { clips,reactions } from './legends-graphics/animation/motion.js'
 
@@ -31,27 +32,28 @@ export function useComparisonClock(id,playing,slow=false,interval=30,gesture=nul
   return clock
 }
 
-export function useComparisonFigure(clock,model,result,resting=false,onFit){
+export function useComparisonFigure(clock,model,result,resting=false,onFit,onReady){
   const [artist,retry]=useMotionArtist(model)
   const ref=useRef(null)
   const render=useRef(null)
   useLayoutEffect(()=>{
     if(!artist)return
-    let fit=onFit
+    let fit=onFit,ready=onReady
     const draw=(resize=false)=>{
       artist(ref.current,{id:clock.id,time:clock.time,build:result.build,growth:result.growth,resting,onFit:resize?onFit:fit})
       fit=null
+      if(ready && ref.current.clientWidth && ref.current.clientHeight){ready();ready=null}
     }
     if(render.current)draw()
     render.current=draw
     clock.views.add(draw)
     return ()=>clock.views.delete(draw)
-  },[result,artist,clock,resting,onFit])
+  },[result,artist,clock,resting,onFit,onReady])
   useLayoutEffect(()=>{
     if(!artist)return
     const node=ref.current
     function resize(){
-      const ratio=Math.min(2,Math.max(1.5,window.devicePixelRatio || 1))
+      const ratio=figureDensity(node.clientWidth,node.clientHeight,window.devicePixelRatio)
       const width=Math.max(1,Math.round(node.clientWidth*ratio))
       const height=Math.max(1,Math.round(node.clientHeight*ratio))
       if(node.width!==width)node.width=width

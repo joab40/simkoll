@@ -6,12 +6,14 @@ const same=(item,id,event,pool)=>!item.result&&item.peer===id&&item.pool===pool&
   item.stroke===event.stroke&&item.distance===event.distance
 export function useChallenges(player,save,screen,onRevoked){
   const [data,setData]=useState(null)
+  const [badge,setBadge]=useState(null)
   const [error,setError]=useState('')
   const [busy,setBusy]=useState(false)
   const lock=useRef(false),version=useRef(0),demo=useRef(null)
   const api=useRef()
   api.current={save,onRevoked,player}
   const trials=['trial','records','tour'].includes(screen)
+  const badgeOnly=!!save&&(screen==='home'||screen==='club')
   const available=!!player&&(!save||player.joined||trials)
   const visible=available&&(trials||screen==='home'||screen==='world'||screen==='club')
   function fail(e){
@@ -33,17 +35,22 @@ export function useChallenges(player,save,screen,onRevoked){
           {id:'demo',unread:true,incoming:true,peer:sender.id,total:sender.total,pool:25,...event,expires:expires()},
         ]}
       }
+      if(badgeOnly){
+        const result=await save({action:'challenge-badge',gameId:player.gameId})
+        if(n===version.current){setBadge(result.count);setData(null);setError('')}
+        return
+      }
       const next=save?await save({action:'challenge-open',gameId:player.gameId}):demo.current
       if(!Array.isArray(next?.items)||!next.people)throw new Error('Kunde inte läsa utmaningarna.')
-      if(n===version.current){setData(next);setError('')}
-    }catch(e){if(n===version.current){setData(null);fail(e)}}
+      if(n===version.current){setBadge(null);setData(next);setError('')}
+    }catch(e){if(n===version.current){setBadge(null);setData(null);fail(e)}}
   }
   useEffect(()=>{
-    if(!available){setData(null);demo.current=null}
+    if(!available){setBadge(null);setData(null);demo.current=null}
     if(!visible)return
     const stop=startVisiblePolling(load,screen==='world'?30000:90000,{freshFor:15000})
     return ()=>{++version.current;stop()}
-  },[visible,available,player?.gameId,screen])
+  },[visible,available,player?.gameId,screen,badgeOnly])
   async function act(body,simulate){
     if(lock.current)return false
     ++version.current
@@ -87,6 +94,6 @@ export function useChallenges(player,save,screen,onRevoked){
     } // Online, leaving the race restarts polling with an immediate refresh.
   }
   return {data,busy,error,load,push,send,finish,respond,demo:!save,
-    count:data?.items.filter(i=>i.unread).length||0,
+    count:badgeOnly&&badge!==null?badge:data?.items.filter(i=>i.unread).length||0,
     pending:(id,event,pool)=>data?.items.find(i=>same(i,id,event,pool))}
 }

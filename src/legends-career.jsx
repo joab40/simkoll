@@ -1,3 +1,4 @@
+import { ViewTiming } from './legends-view-timing.js'
 import StrokeIcon from './legends-stroke-icon.jsx'
 import { stageNames } from '../shared/legends-levels.js'
 import { salonCuts } from '../shared/legends-hair.js'
@@ -425,7 +426,9 @@ function useClubActivity(save,player,screen){
   },[enabled,gameId,screen])
 }
 
-export default function LegendsCareer({ accountId, initialDay, initialMeet, initialPlayer, initialDuel, initialTip, duelLink, save, closeGuard, onRevoked, feedbackScreen }) {
+export default function LegendsCareer({ opened, accountId, initialDay, initialMeet, initialPlayer, initialDuel, initialTip, duelLink, save, closeGuard, onRevoked, feedbackScreen }) {
+  const timing=React.useContext(ViewTiming)
+  useEffect(()=>{opened?.()},[opened])
   const demo = !save
   const demoKey = demo ? demoPlayerKey(accountId) : null
   const [temporaryDemo,setTemporaryDemo] = useState(!demoKey)
@@ -514,6 +517,7 @@ export default function LegendsCareer({ accountId, initialDay, initialMeet, init
     firstView.current = false
   },[screen,step,onMap])
   function go(to,practice=null) {
+    timing?.navigate(to==='club'&&practice?.panel==='cup'?'cup':to==='center'?'training':to==='club'?'club':null)
     setProblem(null)
     if(to!=='relay'&&to!=='team'&&!practice?.fromTeam&&mates.some(Boolean))chooseMates([null,null,null])
     setLesson(practice)

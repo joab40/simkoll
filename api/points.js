@@ -25,6 +25,7 @@ import { validSnowScore } from '../src/snow-rider-engine.js'
 import { DOWNHILL_COURSE } from '../src/downhill-engine.js'
 import { validHurdleScore } from '../src/hurdles-engine.js'
 import { PINBALL_KEY, PINBALL_MAX_SCORE, validPinballScore, verifyPinballResult } from '../src/pinball-engine.js'
+import { timeLegends } from '../server/legends-timing.js'
 import { guardCoachSession } from '../server/coach-session.js'
 import { gameSelect, downhillCourseKey, SWIMGAMES_MAX_SCORE, gameEntry, winterScoreFilter, validWinterScore, lifetimeGameLeaderboard, gameLeaderboard, allTimeGameLeaderboard } from '../server/game-boards.js'
 
@@ -131,7 +132,7 @@ export default async function handler(request, response) {
     if (request.query?.legends === 'true') {
       const { swimLegends } = await import('../server/swim-legends.js')
       response.setHeader('Cache-Control', 'private, no-store')
-      return sendJson(response, 200, await swimLegends(request, role))
+      return sendJson(response, 200, await timeLegends(response, () => swimLegends(request, role)))
     }
     if (request.body?.action === 'tap-emblem') {
       if (request.method !== 'POST') return sendJson(response, 405, { error: 'Metoden stöds inte.' })

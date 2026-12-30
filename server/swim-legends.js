@@ -7,6 +7,7 @@ import { canHangout,hangoutAdmin } from './legends-hangout.js'
 import { liveChat } from './legends-live-chat.js'
 import { careerMemory } from './legends-career-memory.js'
 import { cupDay } from './legends-cup.js'
+import { performanceReport, savePerformance } from './legends-performance.js'
 import { manageFeedback, submitFeedback } from './legends-feedback.js'
 import { claimInvite, personalInvites, readInvite, swimmerInvite } from './legends-invite.js'
 import { queueCategoryPush } from './web-push.js'
@@ -103,6 +104,7 @@ async function coach(request, setting, betaGroupId, betaProfileIds, studio, soci
     calendar=account?.navigation_assignment?.coach?.['competition-calendar']===true
     check(actor.role === 'coach' && account?.navigation_assignment?.coach?.legends === true, 'Swim Legends är inte tilldelat ditt konto.', 403)
   }
+  if (request.method==='POST' && request.body?.action==='performance-report') return performanceReport(request.body)
   if (request.method === 'POST' && ['feedback-list','feedback-status'].includes(request.body?.action)) {
     return manageFeedback(request.body)
   }
@@ -225,6 +227,10 @@ async function swimmer(request, profile, setting, betaGroupId, betaProfileIds, s
   const beta=Boolean(eligible)
   if (playerRequest) {
     check(beta, 'Betatestet är inte öppet för dig.', 403)
+    if(voting&&request.body?.action==='performance-samples'){
+      check(request.query.player===profile.id,'Öppna din simmarprofil.',403)
+      return savePerformance(request.body)
+    }
     if(voting&&['room-visit','room-permission','room-favorites'].includes(request.body?.action)){
       const permission=request.body.action==='room-permission'
       const favorites=request.body.action==='room-favorites'
@@ -357,6 +363,8 @@ export async function swimLegends(request, role) {
   check(['GET','POST'].includes(request.method), 'Metoden stöds inte.', 405)
   check(role === 'coach' || role === 'swimmer', 'Logga in för att fortsätta.', 403)
   const action=request.body?.action
+  if(action==='performance-report')check(role==='coach'&&request.method==='POST','Endast för tränare.',403)
+  if(action==='performance-samples')check(role==='swimmer'&&request.method==='POST'&&request.query.player!==undefined,'Öppna din simmarprofil.',403)
   if(action==='room-run'||action==='room-run-pair'){
     check(role==='coach'&&request.method==='POST'&&coachFromRequest(request)?.role==='superadmin',
       'Endast superadmin kan starta dagens samtal.',403)

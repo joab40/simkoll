@@ -16,6 +16,7 @@ export function useCareerProgress({screen,player,recordId,demo,demoKey,demoMemor
   const [error,setError]=useState('')
   const [request,reload]=useState(0)
   const [loading,setLoading]=useState(false)
+  const refreshed=useRef(0)
   const preference='simkoll-legends-fixed-'+recordId
   const [show,setShow]=useState(()=>{
     try{return localStorage.getItem(preference)!=='1'}catch{return true}
@@ -34,7 +35,9 @@ export function useCareerProgress({screen,player,recordId,demo,demoKey,demoMemor
     let current=true
     setLoading(true)
     setError('')
-    api.current.save({action:'development',gameId,home:visible}).then(data=>{
+    const fresh=request!==refreshed.current
+    refreshed.current=request
+    api.current.save({action:'development',gameId,home:visible},{fresh}).then(data=>{
       if(!current)return
       if(!data.development?.now)throw new Error()
       setHistory(data.development)

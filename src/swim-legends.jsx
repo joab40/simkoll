@@ -1,5 +1,7 @@
 import { StudioContext } from './legends-studio-context.js'
-import React, { useEffect, useRef, useState } from 'react'
+import { ViewTiming } from './legends-view-timing.js'
+import { gameReads, gameTimings } from './legends-session.js'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { LEGENDS_CHOICES, LEGENDS_SUGGESTION_LIMIT } from '../shared/swim-legends.js'
 import { startVisiblePolling } from './visible-refresh.js'
 import { cardReader } from './legends-card-reader.js'
@@ -92,6 +94,11 @@ function loadCareer() {
   return careerModule ??= import('./legends-career.jsx').catch(() => null)
 }
 
+function prepareHall() {
+  const network=navigator.connection
+  if(!network?.saveData&&!['2g','slow-2g'].includes(network?.effectiveType))void loadCareer()
+}
+
 export function LegendsBeta({ code, profileId, refresh, active, duelCount,duelOpen,avatarReader,workout }) {
   const feedbackScreen = useRef('entry')
   const [preview,setPreview]=useState(null)
@@ -105,6 +112,21 @@ export function LegendsBeta({ code, profileId, refresh, active, duelCount,duelOp
   const closeGuard = useRef(null)
   const playerUrl = legendsUrl + '&player=' + encodeURIComponent(profileId)
   const day=useEnergyDay(!active||!!game)
+  const timing=useMemo(()=>gameTimings(batch=>apiRequest(playerUrl,code,{
+    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(batch),keepalive:true,
+  }),window.matchMedia('(pointer: coarse)').matches?'mobile':'desktop'),[playerUrl,code])
+  useEffect(()=>{
+    const visibility=()=>timing.visible(!document.hidden)
+    visibility()
+    document.addEventListener('visibilitychange',visibility)
+    return ()=>{document.removeEventListener('visibilitychange',visibility);timing.visible(false)}
+  },[timing])
+  useEffect(()=>{
+    if(!game)return
+    const reset=()=>{if(document.hidden)game.reads.clear()}
+    document.addEventListener('visibilitychange',reset)
+    return ()=>{document.removeEventListener('visibilitychange',reset);game.reads.clear()}
+  },[game])
   // Share the first read with a fast swipe. A new profile, game session or
   // energy day gets its own request and never reuses a previous snapshot.
   const reader=useRef(null)
@@ -115,8 +137,9 @@ export function LegendsBeta({ code, profileId, refresh, active, duelCount,duelOp
     const request=cardReader(async(signal,change)=>{
       try{
         const query=change?.addedSessionId?'&addedSessionId='+encodeURIComponent(change.addedSessionId):''
+        const painted=change?undefined:timing.start('avatar')
         const [{card,receipt},module]=await Promise.all([
-          change?.card?change:apiRequest(playerUrl+'&card=1'+query,code,{signal}),
+          change?.card?change:timing.read('card',onServerTiming=>apiRequest(playerUrl+'&card=1'+query,code,{signal,onServerTiming})),
           import('./legends-avatar-card.jsx').catch(()=>null),
         ])
         if(card===undefined)throw new Error()
@@ -126,7 +149,7 @@ export function LegendsBeta({ code, profileId, refresh, active, duelCount,duelOp
           if(card&&prev?.card&&JSON.stringify(prev.card.model)===JSON.stringify(card.model)){
             return {card:{...card,model:prev.card.model},Component:module.default}
           }
-          return {card,Component:module?.default}
+          return {card,Component:module?.default,painted}
         })
         if(!signal.aborted&&change)return card?{receipt,balance:card.energy}:null
       }catch(e){
@@ -143,7 +166,7 @@ export function LegendsBeta({ code, profileId, refresh, active, duelCount,duelOp
       if(reader.current===request)reader.current=null
       request.dispose()
     }
-  },[game,attempt,playerUrl,code,day,avatarReader,workout])
+  },[game,attempt,playerUrl,code,day,avatarReader,workout,timing])
   useEffect(()=>{
     if(active&&!game)return startVisiblePolling(()=>reader.current.refresh(),180000)
   },[active,game,attempt,playerUrl,code,day])
@@ -162,9 +185,9 @@ export function LegendsBeta({ code, profileId, refresh, active, duelCount,duelOp
     return data
   }
   async function save(body) {
-    return apiRequest(playerUrl, code, {
-      method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify(body),
-    })
+    return timing.read(body.action,onServerTiming=>apiRequest(playerUrl, code, {
+      method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify(body),onServerTiming,
+    }))
   }
   const [opening, setPending] = useState(false)
   const pending=opening||!!activity?.pending
@@ -203,11 +226,20 @@ export function LegendsBeta({ code, profileId, refresh, active, duelCount,duelOp
     if(saving.current)return
     setPending(true); setError('')
     try {
-      const [data, module] = await Promise.all([apiRequest(playerUrl, code), loadCareer()])
+      const opened=timing.start('play')
+      const [data, module] = await Promise.all([
+        timing.read('player',onServerTiming=>apiRequest(playerUrl,code,{onServerTiming})),loadCareer(),
+      ])
       if (!Object.hasOwn(data, 'player')) throw new Error('Ditt spelkonto kunde inte läsas. Försök igen.')
       if (workout&&!data.player) throw new Error('Skapa först en simmare i Swim Legends.')
       if (!module) { setLoadFailed(true); return }
-      setGame({ Career:module.default, player:data.player,studio:data.studio,liveChat:data.liveChat===true,initialDuel,initialTip })
+      // Keep only an identical appearance from the card. Balances, skills,
+      // permissions and all other player data come from the new response.
+      const card=preview?.card
+      const player=card?.model && card.gameId===data.player?.gameId &&
+        JSON.stringify(card.model)===JSON.stringify(data.player?.model)
+        ? {...data.player,model:card.model} : data.player
+      setGame({ opened,reads:gameReads(save,player?.gameId,timing.hit),Career:module.default, player,studio:data.studio,liveChat:data.liveChat===true,initialDuel,initialTip })
     } catch (e) {
       setError(e.message)
       if (e.status === 403) refresh()
@@ -222,10 +254,12 @@ export function LegendsBeta({ code, profileId, refresh, active, duelCount,duelOp
   },[duelOpen,pending,game])
   const dialog=game && createPortal(<ChatReadDialog title="Swim Legends" eyebrow={<BetaFeedback save={save} screen={feedbackScreen}/>} className="legends-dialog"
     closeLabel="Stäng Swim Legends" onClose={close}>
+    <ViewTiming.Provider value={timing}>
     <StudioContext.Provider value={{studio:game.studio,ask:game.liveChat&&game.player?chatFor(game.player):null}}>
-      <game.Career accountId={'swimmer-' + profileId} initialPlayer={game.player} initialTip={game.initialTip} initialDuel={game.initialDuel} duelLink={game.duelLink} save={save}
+      <game.Career accountId={'swimmer-' + profileId} initialPlayer={game.player} initialTip={game.initialTip} initialDuel={game.initialDuel} duelLink={game.duelLink} save={game.reads.save} opened={game.opened}
         feedbackScreen={feedbackScreen} closeGuard={closeGuard} onRevoked={refresh} />
     </StudioContext.Provider>
+    </ViewTiming.Provider>
   </ChatReadDialog>, document.body)
   if(workout)return <>
     <button className="secondary-button" type="button" disabled={pending||loadFailed}
@@ -243,7 +277,7 @@ export function LegendsBeta({ code, profileId, refresh, active, duelCount,duelOp
         <div className="legends-ballot-actions">
           <button type="button" onClick={() => window.location.reload()}>Ladda om Simkoll</button>
         </div>
-      </> : <button className="legends-play" type="button" onClick={()=>open()} disabled={pending}>
+      </> : <button className="legends-play" type="button" onPointerEnter={prepareHall} onFocus={prepareHall} onClick={()=>open()} disabled={pending}>
         {opening ? 'Öppnar…' : preview?.card===null ? 'Skapa min simmare' : 'Till simhallen'} <span aria-hidden="true">→</span>
       </button>}
       {error && <p role="alert">{error}</p>}
@@ -254,7 +288,7 @@ export function LegendsBeta({ code, profileId, refresh, active, duelCount,duelOp
       <BetaFeedback save={save}/>
     </header>
     <div className="legends-account">
-    {preview?.card?<preview.Component card={preview.card} ask={preview.card.liveChat?chatFor(preview.card):null} duelCount={duelCount} active={active&&!game} profileId={profileId} act={act} activity={activity}
+    {preview?.card?<preview.Component card={preview.card} painted={preview.painted} ask={preview.card.liveChat?chatFor(preview.card):null} duelCount={duelCount} active={active&&!game} profileId={profileId} act={act} activity={activity}
       disabled={pending||loadFailed} choose={tip=>open(undefined,tip)}>{action}</preview.Component>:
       <div className="legends-entry" aria-busy={active&&!preview}>
         {preview?.card===null&&<img src="/swim-legends-studio.jpg" alt="" loading="lazy" />}
