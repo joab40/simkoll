@@ -3,7 +3,20 @@ import { swimClub,swimClubs } from '../shared/legends-swim-clubs.js'
 import { clubCrest } from './legends-graphics/club-crest.js'
 import './legends-swim-clubs.css'
 
-export function Badge({id}){
+const logos=new Set([
+  'agir','njurunda','umea','lulea','harnosand','matfors',
+  'skelleftea','solleftea','ornskoldsvik','pitea',
+  'timra','boden','sss','dorotea','burea','iksu',
+])
+
+export function Badge({id,children}){
+  const [failed,setFailed]=useState(null)
+  if(!logos.has(id)||failed===id)return children??<PaintedBadge id={id}/>
+  return <img key={id} className="sl-club-logo" data-club={id} alt="" loading="lazy" decoding="async"
+    src={'/swim-legends-clubs/'+id+'.png'} onError={()=>setFailed(id)}/>
+}
+
+function PaintedBadge({id}){
   const ref=useRef(null)
   useLayoutEffect(()=>{
     const c=ref.current.getContext('2d')

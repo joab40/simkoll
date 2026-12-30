@@ -6,7 +6,6 @@ import { teamBadges } from './legends-team-badges.js'
 import { playerCategory,strokeName } from '../shared/legends-player.js'
 import { strokeForLeg } from '../shared/legends-splits.js'
 import { kmTime } from '../shared/legends-km-engine.js'
-import { validSwimClub } from '../shared/legends-swim-clubs.js'
 import { Badge } from './legends-swim-clubs.jsx'
 import { ArenaReplay } from './legends-km-results.jsx'
 import { Cup } from './legends-km.jsx'
@@ -20,7 +19,10 @@ const shields={
   hoga:['HK','32207c','9cc8ff'],
 }
 function Crest({club,team}){
-  if(club&&validSwimClub(club.id))return <Badge id={club.id}/>
+  if(club)return <Badge id={club.id}>{shields[club.id]&&<Shield club={club}/>}</Badge>
+  return <Shield team={team}/>
+}
+function Shield({club,team}){
   const [text,ink,accent]=club?shields[club.id]:['','062442',clubColors[team.color].slice(1)]
   return <svg viewBox="0 0 48 52" aria-hidden="true">
     <path d="M24 2L45 9L43 31Q39 43 24 50Q9 43 5 31L3 9Z" stroke={'#'+accent} strokeWidth="2.5" fill={'#'+ink}/>
@@ -136,7 +138,7 @@ function Race({team,data,stroke,send,edit,demo,mode,choose}){
       <strong>Lag-PB {kmTime(stats.best)} · {stats.wins} av {stats.starts} vunna</strong></div>
     {mode==='cup'?<div className="nc-panel">
       <div className="nc-steps">{path.map((r,i)=><div key={r.medal} className={i<stats.round?'won':i===stats.round?'next':''}>
-        <strong>{i<stats.round?'✓ ':''}{r.medal}</strong><small>{r.name}</small>{kmTime(r.total)}</div>)}</div>
+        <Crest club={r}/><strong>{i<stats.round?'✓ ':''}{r.medal}</strong><small>{r.name}</small><b>{kmTime(r.total)}</b></div>)}</div>
       {stage?<div className="lc-line"><div className="nc-kit"><Crest club={stage}/><div>
         <small>Nästa motståndare · {stage.medal}</small><h3>{stage.name} · {kmTime(stage.total)} {stage.source}</h3>
         {stats.best&&<small>Med ert lag-PB är ni {gap(stats.best-stage.total)}.</small>}</div></div>
@@ -153,9 +155,9 @@ function Race({team,data,stroke,send,edit,demo,mode,choose}){
     <div className="nc-panel"><h3>Lagets senaste lopp · {cupEvents[stroke]}</h3>
       {!history.length&&<p>Här sparas upp till åtta repriser per gren.</p>}
       {history.map(r=><div className="lc-line" key={r.number}>
-        <div><strong>{r.ghost.name} · {kmTime(r.total??r.entries[0].total)}</strong>
+        <div className="nc-kit"><Crest club={r.ghost}/><div><strong>{r.ghost.name} · {kmTime(r.total??r.entries[0].total)}</strong>
           <small>{r.date} · {r.mode==='direct'?'Direktduell':'Cup'} · {gap((r.total??r.entries[0].total)-r.ghost.total)}
-            {r.medal&&' · 🏅 '+r.medal}{r.best&&' · Nytt lag-PB'}</small></div>
+            {r.medal&&' · 🏅 '+r.medal}{r.best&&' · Nytt lag-PB'}</small></div></div>
         <button type="button" onClick={()=>send('replay',{number:r.number})}>3D-repris</button>
       </div>)}
     </div>
