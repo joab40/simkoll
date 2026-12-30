@@ -1,5 +1,7 @@
 import React, { useState } from 'react'
-import { defaultShop, families, product, selection, shopError, stations, effectText } from '../shared/legends-shop.js'
+import { useLevelRules } from './legends-studio-context.js'
+import { xpForLevel } from '../shared/legends-levels.js'
+import { minimumShopLevel, defaultShop, families, product, selection, shopError, stations, effectText } from '../shared/legends-shop.js'
 import { trainingAction, trainingView } from '../shared/legends-training.js'
 import { initial, options, presets } from '../shared/legends-player.js'
 import { shopOutfit } from '../shared/legends-outfit.js'
@@ -11,20 +13,20 @@ import './legends-training.css'
 import './legends-shop-studio.css'
 
 function Sandbox({value,family}){
+  const levels=useLevelRules()
   const [level,setLevel]=useState(1)
   const [coins,setCoins]=useState(1000)
   const [avatar,setAvatar]=useState(4)
   const [trial,reset]=useState({})
   const [session,newSession]=useState(0)
   const [error,setError]=useState('')
-  const gainz=Object.fromEntries(stations.map(a=>[a.modes[0],(level-1)*100]))
-  const {state={gainz},revision=0,model={...initial,...presets[avatar]}}=trial
+  const {state={goalBonus:{xp:xpForLevel(level,levels)}},revision=0,model={...initial,...presets[avatar]}}=trial
   const shop={value,revision:1}
-  const center=trainingView(state,demoWeek,Number(coins),revision,shop)
+  const center=trainingView(state,demoWeek,Number(coins),revision,shop,0,levels)
   const player={nickname:options.avatar[avatar],revision,model}
   function send(body){
     try{
-      const {next}=trainingAction({state,revision,shop,points:Number(coins),week:demoWeek},body)
+      const {next}=trainingAction({state,revision,shop,levels,points:Number(coins),week:demoWeek},body)
       const selected=product(body.product)
       reset({state:next,revision:revision+1,model:body.wearRevision===undefined?model:shopOutfit(model,selected,body)})
       return true
@@ -36,7 +38,7 @@ function Sandbox({value,family}){
       <label>Testfigur<select aria-label="Testfigur" value={avatar} onChange={e=>{setAvatar(Number(e.target.value));clear()}}>
         {options.avatar.map((name,i)=><option key={i} value={i}>{name}</option>)}
       </select></label>
-      <label>Nivå i varje område<select aria-label="Nivå i varje område" value={level} onChange={e=>{setLevel(Number(e.target.value));clear()}}>
+      <label>Avatarnivå<select aria-label="Avatarnivå" value={level} onChange={e=>{setLevel(Number(e.target.value));clear()}}>
         {Array.from({length:50},(_,i)=><option key={i} value={i+1}>{i+1}</option>)}
       </select></label>
       <label>Startmynt<input type="number" min="0" max="99999" value={coins}
@@ -78,7 +80,7 @@ export default function ShopStudio(){
   return <section className="ls-store" aria-label="Simbutiken för tränare">
     <header>
       <div><small>SWIM LEGENDS · TRÄNARVY</small><h2>Simbutiken</h2>
-        <p>Välj vad simmarna ser först. Sätt pris och nivå för varje modell.</p></div>
+        <p>Välj vad simmarna ser först. Sätt pris och avatarnivå för varje modell.</p></div>
       <div role="group" aria-label="Butiksläge">
         <button type="button" aria-pressed={!test} onClick={()=>setTest(false)}>Sortiment</button>
         <button type="button" aria-pressed={test} disabled={busy||!!problem} onClick={()=>setTest(true)}>Testa som simmare →</button>
@@ -119,14 +121,14 @@ export default function ShopStudio(){
               const original=live.items[item.id]?.[field]??item[field]
               const n=value.items[item.id]?.[field]??item[field]
               return <label key={field}>
-                <input type="number" inputMode="numeric" disabled={busy||!item.cost} min={item.cost?1:0} max={field==='cost'?9999:50}
+                <input type="number" inputMode="numeric" disabled={busy||!item.cost} min={field==='level'?minimumShopLevel(item):item.cost?1:0} max={field==='cost'?9999:50}
                   aria-label={item.name+(field==='cost'?' pris':' nivå')} value={n} onChange={e=>update(item.id,field,e.target.value)}/>
                 {n!==original&&<small>Nu {original}</small>}
               </label>
             })}
           </div>)}
-          <p>100 Gainz ger en nivå inom området. {family.key==='tech'
-            ? 'Techdräkter ger tidsbonus i lopp. Träningsbonusen väljs separat. Efter 20 lopp kan simmaren ersätta dräkten för en fjärdedel av priset, avrundat uppåt.'
+          <p>Avatarnivån bygger på XP och gäller i hela butiken. {family.key==='tech'
+            ? 'Valor och högre modeller kräver minst Klubbnivå (11). Techdräkter ger tidsbonus i lopp. Träningsbonusen väljs separat. Efter 20 lopp kan simmaren ersätta dräkten för en fjärdedel av priset, avrundat uppåt.'
             : 'Vid uppgradering dras värdet av den bästa ägda modellen i serien av. Tidigare köp behålls.'}</p>
         </div>
       </div>}

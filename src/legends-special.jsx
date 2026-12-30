@@ -150,12 +150,12 @@ function FavoriteControl({center,editing,edit,busy,commit,Icon}){
     </div>
     {editing&&<div className="spec-fav-editor">
       <h3>{current?'Vad vill du byta till?':'Vilket är ditt specialsimsätt?'}</h3>
-      <p>Du behåller alla Gainz, nivåer och personliga rekord. Valet gäller framåt och kostar ingen energi.</p>
+      <p>Du behåller alla Gainz, tekniksteg och personliga rekord. Valet gäller framåt och kostar ingen energi.</p>
       <div className="spec-fav-choices" role="group" aria-label="Välj ny specialitet">
         {favoriteStrokes.map(id=><button type="button" key={id} disabled={busy||id===current}
           aria-pressed={id===(picked||current)} onClick={()=>pick(id)}>
           <Icon stroke={id}/><strong>{strokeName(id)}</strong>
-          <small>{id===current?'★ Nuvarande':id==='medley'?'Alla fyra':'Nivå '+strokeLevel(totalStroke(center.special,id))}</small>
+          <small>{id===current?'★ Nuvarande':id==='medley'?'Alla fyra':'Steg '+strokeLevel(totalStroke(center.special,id))}</small>
         </button>)}
       </div>
       <div className="spec-fav-confirm">
@@ -254,7 +254,7 @@ export default function SpecialTraining({homeLabel='Simhallen',player,progress,s
     tell((hits===3?'Perfekt! ':'')+hits+' av 3 träffar i '+name.toLowerCase()+
       (points?' · +'+points+' Gainz · +'+amount(points)+' XP'+(bonus?' · ★ +'+bonus+' extra i '+strokeName(stroke).toLowerCase():'')+
         (lesson?' · Teknikminne +'+lesson.extra.toLocaleString('sv-SE')+' Gainz · '+lesson.remaining+' pass kvar':'')+
-        (strokeLevel(totalStroke(data.center.special,stroke))>level?' · Ny nivå!':''):' · Fri övning'))
+        (strokeLevel(totalStroke(data.center.special,stroke))>level?' · Nytt tekniksteg!':''):' · Fri övning'))
     select(passes?part:null);play(null)
   }
   return <section className="spec" ref={root} aria-label="Specialträning">
@@ -275,7 +275,7 @@ export default function SpecialTraining({homeLabel='Simhallen',player,progress,s
           const gainz=totalStroke(center.special,id)
           return <button type="button" key={id} disabled={busy} aria-pressed={id===stroke} onClick={()=>{choose(id);setCourse(null);select(null);tell('')}}>
             <Icon stroke={id}/><strong>{strokeName(id)} {center.favoriteStroke===id&&<em>★</em>}</strong>
-            <small>Nivå {strokeLevel(gainz)}</small><progress max="100" value={gainz%100}/>
+            <small>Steg {strokeLevel(gainz)}</small><progress max="100" value={gainz%100}/>
           </button>
         })}
       </div>
@@ -295,7 +295,7 @@ export default function SpecialTraining({homeLabel='Simhallen',player,progress,s
       }}/>
       <div className="spec-layout">
         <section className="spec-card">
-          <div className="spec-between"><h3>{strokeName(stroke)}</h3><span>{tenths(100-total%100).toLocaleString('sv-SE')} Gainz till nivå {strokeLevel(total)+1}</span></div>
+          <div className="spec-between"><h3>{strokeName(stroke)}</h3><span>{tenths(100-total%100).toLocaleString('sv-SE')} Gainz till steg {strokeLevel(total)+1}</span></div>
           <div className="spec-parts">{parts.map(id=>{
             const n=center.special?.[stroke]?.[id]||0
             return <button type="button" key={id} aria-pressed={part===id} disabled={busy} onClick={()=>{select(id);tell('')}}>
@@ -318,7 +318,7 @@ export default function SpecialTraining({homeLabel='Simhallen',player,progress,s
           <Goal key={[stroke,pool,distance].join('-')} {...{stroke,goal,book,busy,trial,pool,distance,change}} save={request}/>
           {pbError&&<p role="alert">Kunde inte läsa ditt PB. Försök igen från simhallen.</p>}
           <aside className="spec-card"><h3>Så utvecklas du</h3>
-            <p>Varje 100 Gainz höjer nivån i ditt simsätt. Träna alla fem moment. Varje moment ger mest fart i början.</p>
+            <p>Varje 100 Gainz ger ett tekniksteg i ditt simsätt. Träna alla fem moment. Varje moment ger mest fart i början.</p>
             <p>Tidsvinsten är beräknad med samma utrustning, form och tajming. Ditt PB ändras först när du simmar ett snabbare lopp.</p>
             {rules.favorite.bonus>0&&<p>Bonusen räknas bara i simsättet. Delar av en poäng sparas till nästa pass i samma simsätt. XP och energikostnad är oförändrade.</p>}
             <p>Du får hela belöningen när du gör klart passet, även om du missar. Fri övning kostar ingenting.</p>

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { availability, product, stations, tiers, level } from '../shared/legends-shop.js'
+import { availability, product, stations, tiers } from '../shared/legends-shop.js'
 import { roundRules, trainingAction, trainingView } from '../shared/legends-training.js'
 import { awardCareer,careerProgress } from '../src/legends-graphics/development.js'
 import {
@@ -19,7 +19,7 @@ test('the baseline follows actual training, shopping and avatar progression for 
       const points = row.week*27
       state = {...state,week:'w'+row.week,spent:{}}
       function act(body,now=0) {
-        const res = trainingAction({state,revision,week,points},{...body,revision},now,'r'+row.week)
+        const res = trainingAction({state,revision,week,points,training:100*row.week},{...body,revision},now,'r'+row.week)
         state = res.next
         revision++
         return res
@@ -35,15 +35,15 @@ test('the baseline follows actual training, shopping and avatar progression for 
       assert.equal(state.levelRewards?.energy||0,row.levelEnergy)
       while(tier<tiers.length-1) {
         const item = product(id+'-'+(tier+1))
-        const {short,missing} = availability(trainingView(state,week,points,revision),item)
+        const {short,missing} = availability(trainingView(state,week,points,revision,undefined,100*row.week),item)
         if(short||missing) break
         act({action:'gear',product:item.id})
         tier++
       }
-      const center = trainingView(state,week,points,revision)
+      const center = trainingView(state,week,points,revision,undefined,100*row.week)
       const career = careerProgress({real:{distance:100*row.week},played:center.gainz,gearBonus:center.gearBonus})
       assert.equal(row.gainz,center.gainz[mode]||0)
-      assert.equal(row.areaLevel,level(row.gainz))
+      assert.equal(row.level,center.avatarLevel)
       assert.equal(row.coins,center.coins)
       assert.equal(row.model,tiers[tier].label)
       assert.equal(row.xp,career.xp)
@@ -69,17 +69,18 @@ test('the live shop matches the tested upgrade path and the old rules remain ava
   assert.deepEqual(weeks(simulateSeason(profiles[0],defaultPlan,previousRules)),weeks(base))
 })
 
-test('starting money is spendable immediately, but skipping straight to Legend still needs the area level',()=>{
+test('starting money is spendable immediately, but skipping straight to Legend still needs the avatar level',()=>{
   const player = profiles[1]
   assert.deepEqual(weeks(simulateSeason(player,defaultPlan,previousRules)),[0,2,4,undefined])
-  assert.deepEqual(weeks(simulateSeason(player,defaultPlan,liveRules)),[0,2,4,7])
+  assert.deepEqual(weeks(simulateSeason(player,defaultPlan,liveRules)),[0,1,3,16])
   const plan = {...defaultPlan,save:true}
   assert.deepEqual(weeks(simulateSeason(player,plan,previousRules)),[undefined,undefined,undefined,19])
   const trial = simulateSeason(player,plan,liveRules)
-  assert.equal(trial.purchases[3].week,7)
+  assert.equal(trial.purchases[3].week,16)
   assert.equal(trial.end.paid,650)
   assert.equal(trial.rows[7].gainz,700)
-  assert.equal(trial.rows[8].bonus,23)
+  assert.equal(trial.rows[16].bonus,0)
+  assert.equal(trial.rows[17].bonus,23)
 })
 
 test('rest pauses both sources, partial goals and partial use keep energy distinct from Gainz',()=>{
@@ -95,7 +96,7 @@ test('rest pauses both sources, partial goals and partial use keep energy distin
   const none = simulateSeason(profiles[0],{...defaultPlan,use:0},liveRules)
   assert.equal(none.end.gainz,0)
   assert.equal(none.end.xp,2080)
-  assert.equal(none.end.areaLevel,1)
+  assert.equal(none.end.level,13)
   const noEnergy = simulateSeason(profiles[1],defaultPlan,{...liveRules,energy:0})
   assert.equal(noEnergy.end.level,1)
   assert.equal(noEnergy.end.used,0)
@@ -115,25 +116,24 @@ test('one to three full goals yield identical energy, Gainz and levels for a sea
 
 test('custom energy, gear bonus and independent level requirements respect per-round rounding',()=>{
   const gear = liveRules.gear.map(item=>({...item,cost:0,bonus:10}))
-  const rules = {...liveRules,gear,energy:250,coinsPerPoint:2,xpPerLevel:50,gainzPerLevel:200}
+  const rules = {...liveRules,gear,energy:250,coinsPerPoint:2,xpPerLevel:50}
   const {rows,purchases} = simulateSeason(profiles[0],defaultPlan,rules)
   assert.equal(purchases[0].week,0)
   assert.equal(rows[1].coins,54)
   assert.equal(rows[1].bonus,7+7+3)
-  assert.equal(rows[1].areaLevel,2)
   assert.equal(rows[1].level,6)
-  assert.equal(purchases[1].week,2)
+  assert.equal(purchases[1].week,1)
   assert.equal(simulateSeason(profiles[0],{...defaultPlan,hits:0},rules).end.bonusTotal,0)
   assert.equal(simulateSeason(profiles[0],{...defaultPlan,hits:6},rules).rows[1].bonus,25)
 })
 
-test('unmet thresholds reflect both the price path and required area Gainz',()=>{
+test('unmet thresholds reflect both the price path and required avatar XP',()=>{
   const base = simulateSeason(profiles[0],defaultPlan,previousRules)
   assert.deepEqual(purchaseGap(base,3),{coins:1071,gainz:0})
-  const gear = liveRules.gear.map((item,i)=>i===1?{...item,level:10}:item)
+  const gear = liveRules.gear.map((item,i)=>i===1?{...item,level:12}:item)
   const rules = {...liveRules,gear,energy:0}
   const all = simulateSeason({...profiles[0],points:1},defaultPlan,rules)
-  assert.deepEqual(purchaseGap(all,3),{coins:598,gainz:900})
+  assert.deepEqual(purchaseGap(all,3),{coins:598,xp:1825})
   const direct = simulateSeason(profiles[1],{...defaultPlan,save:true},rules)
-  assert.deepEqual(purchaseGap(direct,3),{coins:0,gainz:700})
+  assert.deepEqual(purchaseGap(direct,3),{coins:0,xp:1575})
 })

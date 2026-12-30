@@ -21,6 +21,8 @@
 .sl-profile-pool .sl-profile-motion { position:absolute; left:12px; bottom:14px; width:40px; height:40px; display:grid; place-items:center; }
 .sl-profile-motion svg { width:18px; }
 .sl-avatar-card > :not(:first-child) { grid-column:2; min-width:0; }
+.sl-profile-id .sl-title-link { display:block; font:inherit; font-size:clamp(12px,1.4cqw,15px); font-weight:700; color:#78efff; text-align:left; background:none; border:none; padding:6px 0; cursor:pointer }
+.sl-profile-id .sl-title-link:hover { text-decoration:underline }
 .sl-profile-id { padding-top:clamp(16px,2.5cqw,32px); }
 .sl-profile-id > small { font-size:clamp(12px,1.4cqw,15px); text-transform:uppercase; font-weight:800; letter-spacing:.09em; color:#91dfff; }
 .sl-profile-id h3 { font-size:clamp(32px,5cqw,60px); line-height:1.06; letter-spacing:-.04em; font-weight:850;
@@ -78,7 +80,7 @@
   .sl-avatar-card .sl-profile-footer { grid-column:1/-1; margin-inline:14px; padding-bottom:13px; }
 }
 @container legends-account (max-width:335px) {
-  .sl-profile-level span { display:none; }
+  .sl-profile-level span { display:block; }
   .sl-avatar-card .sl-profile-wallet svg, .sl-profile-bank .sl-refill svg { display:none; }
 }
 

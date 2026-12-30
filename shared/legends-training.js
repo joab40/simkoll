@@ -1,3 +1,5 @@
+import { earnedXp } from './legends-experience.js'
+import { levelAt, levelRules } from './legends-levels.js'
 import { raceCredit,recordGainz } from './legends-history.js'
 import { addStroke,poolKicks,specialAction,specialRules,strokeReceipt,strokes,trainStroke } from './legends-special.js'
 import { lessonPasses,useLesson } from './legends-learning.js'
@@ -16,7 +18,7 @@ import { exchangeRecord,scoreExchange } from './legends-exchange.js'
 import { turnRecord, turnRules, validTurn } from './legends-turn.js'
 import { rhythmRecord, breakoutRules, finishRules, rhythmScore, validRhythm } from './legends-rhythm.js'
 import { addHuntStar,huntView,recordBreakout,scoreHunt } from './legends-hunt.js'
-export { stations, stationFor, tiers, level, equipmentName } from './legends-shop.js'
+export { stations, stationFor, tiers, equipmentName } from './legends-shop.js'
 
 export const exercises = {
   turn: { title:'Vändningar', skill:'Vändningar', tap:'Vänd', count:6, period:2450, target:.88, window:.11,
@@ -99,13 +101,21 @@ export const earnedTotal=week=>stations.reduce((sum,{id})=>sum+week[id].earned,0
 const limits=[0,5,25,100]
 export const roundLimits=energy=>limits.filter(n=>n===0||n===100||n<energy)
 
-export function trainingView(state,week,points,revision,shop) {
+export function trainingView(state,week,points,revision,shop,training=0,levels) {
   state=settleShop(state,revision)
   const owned=state.owned||[]
   const reserve=pooled(state.reserve),earned=earnedTotal(week)
   const energy=reserve+Math.max(0,earned-pooled(state.spent))
   const gifts=state.giftCoins||0
-  return { revision, ...raceCredit(state), ...(state.special&&{special:state.special}),...(state.strokeGoals&&{strokeGoals:state.strokeGoals}), ...(shop&&{shop}), week:state.week, areas:week, energy, reserve, earned, gearBonus:state.gearBonus||0,
+  // A round start may load only this week. Keep the last complete avatar
+  // progress in the client until the round ends and lifetime XP is available.
+  const avatar={}
+  if(training!==null){
+    avatar.avatarXp=earnedXp(state,training)
+    avatar.avatarLevels=levelRules(levels)
+    avatar.avatarLevel=levelAt(avatar.avatarXp,avatar.avatarLevels).level
+  }
+  return { ...avatar,revision, ...raceCredit(state), ...(state.special&&{special:state.special}),...(state.strokeGoals&&{strokeGoals:state.strokeGoals}), ...(shop&&{shop}), week:state.week, areas:week, energy, reserve, earned, gearBonus:state.gearBonus||0,
     ...lessonPasses(state.techniqueMemory),
     ...(state.techStats&&{techStats:state.techStats}),
     ...(state.poolKickGainz!=null&&{poolKickGainz:state.poolKickGainz}),...(state.ambition&&{ambition:state.ambition}),
@@ -167,11 +177,11 @@ function practiceRelay(state,view,body,now,newId,day,tour,ledger,prices){
 
 // Same transitions for the local coach demo and the server. No balances, rewards,
 // identity, points or unlocked items are read from the browser request.
-export function trainingAction({state,week,points,revision,shop,special,gym=defaultGym,levels,raceClass,favoriteStroke,tour,ledger,raceDay,technique,turnLevel,underLevel,huntGroup},body,now=Date.now(),newId) {
+export function trainingAction({state,week,points,revision,shop,training=0,special,gym=defaultGym,levels,raceClass,favoriteStroke,tour,ledger,raceDay,technique,turnLevel,underLevel,huntGroup},body,now=Date.now(),newId) {
   const day=gymDay(now),monday=planningMonday(day)
   const prices=specialRules(special)
   function project(snapshot,rev,favorite=favoriteStroke){
-    const center=trainingView(snapshot,week,points,rev,shop)
+    const center=trainingView(snapshot,week,points,rev,shop,training,levels)
     const used=snapshot.favoriteChanges?.week===monday?snapshot.favoriteChanges.count:0
     return {...center,gymDay:day,gymProfile:strengthClass(raceClass),gym,specialPrices:prices,
       hunt:huntView(snapshot,day),huntCaps:snapshot.huntCaps??[],lastBreakouts:snapshot.lastBreakouts,
@@ -215,7 +225,7 @@ export function trainingAction({state,week,points,revision,shop,special,gym=defa
   let roundId, result
   if (body.action==='gear' || body.action==='equip') {
     // Older clients buy station kits with mode + tier. Both routes use the
-    // same catalog, skill requirements and server-calculated balance.
+    // same catalog, avatar level requirements and server-calculated balance.
     let item=product(body.product)
     if (body.product===undefined && body.action==='gear' && Number.isInteger(body.tier)) {
       const area=stationFor(body.mode)
@@ -239,7 +249,7 @@ export function trainingAction({state,week,points,revision,shop,special,gym=defa
     }else if (body.action==='gear') {
       check((body.shopRevision??0)===(shop?.revision??0)&&(!shop||body.quotedPrice===price),'Butiken har uppdaterats. Hämta sortimentet igen.',409)
       check(!owned,'Du äger redan utrustningen.')
-      check(!missing,'Du behöver nivå '+item.level+' i '+stations.find(area=>area.id===item.station).name+'. '+missing+' Gainz kvar.')
+      check(!missing,'Du behöver avatarnivå '+item.level+' för att köpa '+item.name+'.')
       check(!short,'Du har inte tillräckligt med spelmynt.')
       check(body.quotedPrice===undefined||body.quotedPrice===price,'Priset har ändrats. Hämta shoppen igen.',409)
       next.shopVersion=2

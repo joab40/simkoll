@@ -1,17 +1,18 @@
 import { stations, tiers, legacyPrices, upgradeCost } from '../shared/legends-shop.js'
 import { exercises } from '../shared/legends-training.js'
-import { defaultLevels,levelAt,levelGains } from '../shared/legends-levels.js'
+import { defaultLevels,levelAt,levelGains,xpForLevel } from '../shared/legends-levels.js'
 import { gameXp, trainingXp } from './legends-graphics/development.js'
 
 export const seasonWeeks=52
 export const liveRules={
   gear:tiers.slice(1).map(({label,cost,bonus,level})=>({label,cost,bonus,level})),
-  tradeIn:true,energy:100,gainzPerLevel:100,levels:defaultLevels,shared:true,gearXp:false,coinsPerPoint:1,
+  tradeIn:true,energy:100,levels:defaultLevels,shared:true,gearXp:false,coinsPerPoint:1,
 }
-export const beforeSharedRules={...liveRules,levels:null,xpPerLevel:250,shared:false,gearXp:true}
+export const beforeSharedRules={...liveRules,gainzPerLevel:100,
+  gear:liveRules.gear.map(item=>({...item,level:Math.min(item.level,8)})),levels:null,xpPerLevel:250,shared:false,gearXp:true}
 export const previousRules={
   ...beforeSharedRules,tradeIn:false,
-  gear:liveRules.gear.map((item,i)=>({...item,cost:legacyPrices[i+1]})),
+  gear:beforeSharedRules.gear.map((item,i)=>({...item,cost:legacyPrices[i+1]})),
 }
 export const profiles=[
   {name:'Ny simmare',coins:0,points:27,goals:1,completion:100},
@@ -41,17 +42,19 @@ export function pricePath(rules,save){
     const skipped=save && i<rules.gear.length-1
     const price=skipped?0:upgradeCost(gear.cost,rules.tradeIn?total:0)
     total+=price
-    return {...gear,price,total,skipped,required:(gear.level-1)*rules.gainzPerLevel}
+    const required=rules.gainzPerLevel?(gear.level-1)*rules.gainzPerLevel:
+      rules.xpPerLevel?(gear.level-1)*rules.xpPerLevel:xpForLevel(gear.level,rules.levels)
+    return {...gear,price,total,skipped,required}
   })
 }
 
 // Earlier purchases may have stricter requirements than the final one when
 // a coach edits the prices and levels. Only count steps the player will take.
-export function purchaseGap({purchases,end},index){
+export function purchaseGap({purchases,end,legacy},index){
   const required=purchases.slice(0,index+1).reduce((max,p)=>p.skipped?max:Math.max(max,p.required),0)
   return {
     coins:Math.max(0,purchases[index].total-end.coins-end.paid),
-    gainz:Math.max(0,required-end.areaGainz),
+    ...(legacy?{gainz:Math.max(0,required-end.areaGainz)}:{xp:Math.max(0,required-end.xp)}),
   }
 }
 
@@ -59,6 +62,7 @@ export function purchaseGap({purchases,end},index){
 // is an assumption, separate from the number of goals, to isolate each effect.
 export function simulateSeason(profile,plan,rules){
   const {count}=exerciseFor(plan.area)
+  const legacy=!!rules.gainzPerLevel
   const purchases=pricePath(rules,plan.save)
   const path=purchases.filter(item=>!item.skipped)
   const rows=[]
@@ -93,7 +97,7 @@ export function simulateSeason(profile,plan,rules){
     const bought=[]
     while(tier<path.length){
       const item=path[tier]
-      if(areaGainz<item.required||coins<item.price)break
+      if((legacy?areaGainz:xp)<item.required||coins<item.price)break
       coins-=item.price
       paid+=item.price
       item.week=week
@@ -101,9 +105,9 @@ export function simulateSeason(profile,plan,rules){
       tier++
     }
     rows.push({week,rest,coins,paid,energy:energy+levelEnergy,used,gainz,areaGainz,bonusTotal,xp,
-      level,levelEnergy,levelCoins,areaLevel:1+Math.floor(areaGainz/rules.gainzPerLevel),
+      level,levelEnergy,levelCoins,
       income,earned:earned*budgets,spent:spent*budgets,bonus,bought,
       model:path[tier-1]?.label||tiers[0].label})
   }
-  return {rows,purchases,end:rows.at(-1)}
+  return {rows,purchases,legacy,end:rows.at(-1)}
 }

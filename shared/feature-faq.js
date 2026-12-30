@@ -173,7 +173,7 @@ export const FEATURE_FAQ = [
     'Öppna Simbutiken i Swim Legends Test eller tryck på utrustningen i en övning. Välj område, utrustningstyp och modell. Du ser effekten och priset innan du köper.',
     'Under Simhallen → Träningsdräkt väljer du Start, Plus eller Max. Träningsdräkt Plus ger upp till 4 % extra Gainz i Vändningsjakten. Den ersätter till exempel klockans bonus. Du behåller båda prylarna. Välj Byt kläder → Badkläder för att ändra stil och behålla tröjan.',
     'Under Simhallen → Techdräkter köper du tävlingsmodeller separat. Tryck på Välj för lopp för att använda en dräkt i tävlingsstilen. Här ser du kompression och statistik för varje modell. Varje exemplar kan ge extra fart i 20 lopp. Ta av i lopp sparar dräkten. Träningsbonusen påverkas inte.',
-    'Simhallen, gymmet och landträningen har egna nivåer. Alla övningar i samma område bidrar med Gainz. Vid 100 Gainz går området upp en nivå. På varje modell ser du aktuellt pris och nivåkrav. Tränarna kan ändra dem. Du behåller utrustning du redan äger.',
+    'Avatarnivån på din profil gäller i hela Simbutiken. XP höjer nivån och Gainz utvecklar dina färdigheter. På varje modell ser du aktuellt pris och nivåkrav. Tränarna kan ändra dem. Du behåller utrustning du redan äger.',
     shopUpgradeExample,
     'Du kan hoppa över steg. Billigare modeller som du hoppat över går att hämta gratis när du når rätt nivå. Avdraget för ett hopprep gäller andra hopprep och kan aldrig användas för simglasögon.',
     shopRefundExample,

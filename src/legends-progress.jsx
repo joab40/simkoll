@@ -6,6 +6,7 @@ import { specialRules,strokeTotals } from '../shared/legends-special.js'
 import { strokeSavings } from '../shared/legends-km-engine.js'
 import { levelAt,defaultLevels } from '../shared/legends-levels.js'
 import { usePublished } from './legends-studio-context.js'
+import TitlePath from './legends-titles.jsx'
 import React, { useMemo, useState } from 'react'
 import { careerProgress, disciplines, skills, trainingXp } from './legends-graphics/development.js'
 import { useComparisonClock, useComparisonFigure } from './legends-comparison.js'
@@ -161,7 +162,6 @@ export default function MyProgress({player,progress,back,train,start,trainTurn,t
   const [choice,choose]=useState('start')
   const period=data?.[choice]?choice:'start'
   const previous=useMemo(()=>period==='start'?origin:careerProgress(data[period],{levels}),[period,data,levels])
-  const next=now?.nextRank
   const stage=levelAt(now?.xp||0,levels)
   return <section className="lp-page" aria-label="Min utveckling">
     <div className="sc-top">
@@ -184,7 +184,7 @@ export default function MyProgress({player,progress,back,train,start,trainTurn,t
           <div className="lp-xp">
             <div className="lp-heading"><span>{number(now.xp)} XP totalt</span><b>{number(stage.remaining)} XP till nivå {now.level+1}</b></div>
             <div className="lp-track"><div style={{width:stage.percent+'%'}}/></div>
-            <small>{next?'Nästa titel · '+next[1]+' på nivå '+next[0]:'Du har nått den högsta titeln!'}</small>
+            <TitlePath level={now.level} levels={levels}/>
           </div>
         </div>
         <LevelPath levels={levels} stage={stage} paid={data.balances?.levelRewards?.through}/>

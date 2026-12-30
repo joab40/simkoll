@@ -8,9 +8,8 @@ export const tiers = [
   {label:'Pro',    cost:75,  level:1, speed:1.15, bonus:10, color:'#60f8d7'},
   {label:'Elite',  cost:200, level:3, speed:1.32, bonus:20, color:'#ffd65a'},
   {label:'Apex',   cost:400, level:5, speed:1.48, bonus:28, color:'#c299ff'},
-  {label:'Legend', cost:650, level:8, speed:1.65, bonus:35, color:'#ff7996'},
+  {label:'Legend', cost:650, level:11, speed:1.65, bonus:35, color:'#ff7996'},
 ]
-export const level = gainz => Math.floor(gainz/100)+1
 export const stationGainz = (center,area) => (area.id==='swim' ? [...area.modes,...Object.keys(drills)] : area.modes).reduce((sum,key)=>sum+(center.gainz[key]||0),0)
 export const stations = [
   { id:'swim', name:'Simhallen', label:'Simning', title:'Vändningsjakten', equipment:'Simglasögon', modes:['turn'] },
@@ -48,7 +47,7 @@ export const families=stations.flatMap(area=>[
     key,name,area,mode,items:prices.map((cost,i)=>({
       id:key+'-'+(i+1),icon:key,station:area.id,mode,effect,value:effects[effect][i],
       name:name+' '+['Start','Plus','Max'][i],label:['Start','Plus','Max'][i],
-      cost,level:[1,2,4][i],color:tiers[i+1].color,
+      cost,level:[1,4,9][i],color:tiers[i+1].color,
     })),
   })),
   ...(area.id==='swim'?[{key:'tech',name:'Techdräkter',area,items:techSuits}]:[]),
@@ -126,32 +125,36 @@ export function availability(center,item){
   const credit=Math.min(item.cost,value)
   const price=upgradeCost(item.cost,credit)
   return {owned,active:activeItem(center,area,item),best,credit,price,
-    missing:owned?0:Math.max(0,(item.level-1)*100-stationGainz(center,area)),
+    missing:owned?0:Math.max(0,item.level-(center.avatarLevel??1)),
     short:Math.max(0,price-center.coins)}
 }
 
 // Presentation order is independent of upgrade order and saved ownership.
 export const defaultShop={
-  techPricing:2,
+  techPricing:2,avatarLevels:1,
   featured:{},
   order:families.map(f=>f.key),
   items:Object.fromEntries(catalog.filter(p=>p.cost).map(({id,cost,level})=>[id,{cost,level}])),
 }
+export const minimumShopLevel=item=>item.icon==='tech'&&item.level>=11?11:1
 // Only reprice old defaults. A coach can still intentionally set the
 // original price after the split, including on an archived draft.
 function currentRule(value,item){
   const rule=value?.items?.[item.id]
-  return item.icon==='tech'&&value?.techPricing!==2&&rule?.cost===originalSuitPrices[item.id]
-    ?{...rule,cost:item.cost}:rule
+  if(!rule)return
+  // Published area levels predate avatar unlocks. Keep stricter coach rules.
+  const level=Math.max(rule.level,value.avatarLevels===1?minimumShopLevel(item):item.level)
+  const cost=item.icon==='tech'&&value.techPricing!==2&&rule.cost===originalSuitPrices[item.id]?item.cost:rule.cost
+  return {level,cost}
 }
 export function shopConfig(value){
   if(!Array.isArray(value?.order))return defaultShop
-  if(value.techPricing===2&&value.order.includes('tech')&&value.items?.['tech-valor-pink'])return value
+  if(value.avatarLevels===1&&value.techPricing===2&&value.order.includes('tech')&&value.items?.['tech-valor-pink'])return value
   const order=[...value.order]
   if(!order.includes('tech'))order.splice(order.indexOf('suit')+1,0,'tech')
   const items={...value.items}
-  for(const item of techSuits)items[item.id]=currentRule(value,item)??defaultShop.items[item.id]
-  return {...value,techPricing:2,order,items}
+  for(const item of catalog)if(item.cost)items[item.id]=currentRule(value,item)??defaultShop.items[item.id]
+  return {...value,techPricing:2,avatarLevels:1,order,items}
 }
 export function shopError(value){
   const {order,items,featured}=value||{}
@@ -166,6 +169,7 @@ export function shopError(value){
       const item=items[entry.id]
       if(!item||Object.keys(item).length!==2||!Number.isInteger(item.cost)||item.cost<1||item.cost>9999||
         !Number.isInteger(item.level)||item.level<1||item.level>50)return entry.name+' behöver ett pris på 1–9 999 mynt och en nivå mellan 1 och 50.'
+      if(item.level<minimumShopLevel(entry))return entry.name+' kräver minst avatarnivå 11 (Klubbnivå).'
       if(family.key!=='tech'&&previous&&(item.cost<=previous.cost||item.level<previous.level))
         return entry.name+' behöver ett högre pris och minst samma nivå som föregående modell.'
       previous=item

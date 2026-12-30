@@ -3,17 +3,17 @@
 export const suitLife = 20
 const models = [
   // id, brand, model, short name, level, original price, profile, base, panel, highlight
-  ['glide','arena','Powerskin Carbon Glide','Glide',1,120,0,'#111831','#0b91ac','#84fff2'],
-  ['air3','arena','Powerskin Air³','Air³',1,190,3,'#222162','#a848ef','#ff9df2'],
-  ['et','Mizuno','GX・SONIC 6 ET','6 ET',2,265,2,'#121329','#bc173b','#ff868d'],
-  ['venzo','TYR','Venzo','Venzo',2,340,1,'#101425','#ff5728','#ffcb6b'],
-  ['valor','Speedo','Fastskin LZR Pure Valor 2.0','Valor 2.0',2,415,2,'#0c182d','#e62654','#ff829b'],
-  ['nv','Mizuno','GX・SONIC 6 NV','6 NV',3,500,1,'#0d1222','#64738e','#e7efff'],
-  ['cr','Mizuno','GX・SONIC 6 CR','6 CR',3,590,0,'#131933','#ab162e','#ff7960'],
-  ['intent','Speedo','Fastskin LZR Pure Intent 2.0','Intent 2.0',3,680,1,'#081e69','#176adb','#eeff66'],
-  ['primo','arena','Powerskin Primo','Primo',4,820,1,'#111229','#5537ac','#7dffcf'],
-  ['veloce','arena','Powerskin Veloce','Veloce',4,900,0,'#11155b','#254ee3','#e69bff'],
-  ['valor-pink','Speedo','Fastskin LZR Pure Valor 2.0 · Pink Nova','Valor · Pink Nova',4,975,2,'#ff278c','#730e69','#ffafd9','rare'],
+  ['glide','arena','Powerskin Carbon Glide','Glide',3,120,0,'#111831','#0b91ac','#84fff2'],
+  ['air3','arena','Powerskin Air³','Air³',5,190,3,'#222162','#a848ef','#ff9df2'],
+  ['et','Mizuno','GX・SONIC 6 ET','6 ET',7,265,2,'#121329','#bc173b','#ff868d'],
+  ['venzo','TYR','Venzo','Venzo',9,340,1,'#101425','#ff5728','#ffcb6b'],
+  ['valor','Speedo','Fastskin LZR Pure Valor 2.0','Valor 2.0',11,415,2,'#0c182d','#e62654','#ff829b'],
+  ['nv','Mizuno','GX・SONIC 6 NV','6 NV',13,500,1,'#0d1222','#64738e','#e7efff'],
+  ['cr','Mizuno','GX・SONIC 6 CR','6 CR',15,590,0,'#131933','#ab162e','#ff7960'],
+  ['intent','Speedo','Fastskin LZR Pure Intent 2.0','Intent 2.0',18,680,1,'#081e69','#176adb','#eeff66'],
+  ['primo','arena','Powerskin Primo','Primo',21,820,1,'#111229','#5537ac','#7dffcf'],
+  ['veloce','arena','Powerskin Veloce','Veloce',23,900,0,'#11155b','#254ee3','#e69bff'],
+  ['valor-pink','Speedo','Fastskin LZR Pure Valor 2.0 · Pink Nova','Valor · Pink Nova',26,975,2,'#ff278c','#730e69','#ffafd9','rare'],
 ]
 export const originalSuitPrices=Object.fromEntries(models.map(([key,,,,,price])=>['tech-'+key,price]))
 export const techSuits=models.map(([key,brand,model,label,level,original,profile,base,panel,color,rarity])=>({

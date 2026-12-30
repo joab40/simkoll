@@ -1,5 +1,6 @@
 import { levelAt,creditLevels,careerRules,careerStage } from '../../shared/legends-levels.js'
-import { raceCredit } from '../../shared/legends-history.js'
+import { careerXp,earnedXp,quantity,clamp,gameXp,trainingXp,disciplines } from '../../shared/legends-experience.js'
+export {gameXp,trainingXp,disciplines}
 import { stages,trainingFocus } from '../../shared/legends-pacing.js'
 import { novaBuild } from './nova/build.js'
 import { weeklyBudget } from '../../shared/legends-training.js'
@@ -8,15 +9,6 @@ import { poolKicks } from '../../shared/legends-special.js'
 // Fictional, repeatable training weeks for the coach's sandbox. There is
 // deliberately no link to a swimmer's measurements, attendance or account.
 export const monthsMax=24
-export const disciplines={
-  sprint:{label:'Sprint',area:'swim',mix:{fifteen:.6,launch:.4}},
-  distance:{label:'Distans',area:'swim',mix:{distance:1}},
-  technique:{label:'Teknik',area:'swim',mix:{glide:.6,turn:.4}},
-  // Keep the historical distribution of logged gym sessions. Game sets
-  // are credited to the chosen exercise, including deadlift.
-  gym:{label:'Gym',area:'strength',mix:{squat:.4,pullup:.35,bench:.25,deadlift:0}},
-  land:{label:'Landträning',area:'dryland',mix:{jump:.4,rope:.25,core:.35,pushup:0,crunch:0,handstand:0}},
-}
 export const plans={
   all:{label:'Allround',week:{sprint:1,distance:2,technique:1,gym:1,land:1}},
   sprint:{label:'Sprint',week:{sprint:3,distance:0,technique:1,gym:2,land:2}},
@@ -33,15 +25,7 @@ export const skills={
   technique:{label:'Teknik',weights:{turn:1,glide:.9,distance:.25,fifteen:.35,pullup:.15}},
 }
 export const ranks=stages
-export const trainingXp=energy=>energy*.4
-export const gameXp=gainz=>gainz*.6
 const curve=x=>-Math.expm1(-x)
-const clamp=(x,max)=>Number.isFinite(x)?Math.max(0,Math.min(x,max)):0
-const quantity=n=>clamp(n,Number.MAX_SAFE_INTEGER)
-
-function careerXp(training,game,{goalXp=0,raceXp=0,gearBonus=0,raceGainz=0}){
-  return goalXp+raceXp+Math.round(trainingXp(training)+gameXp(game-clamp(gearBonus+raceGainz,game)))
-}
 
 // One progression curve for the personal career and the coach's sandbox.
 // Each completed pass provides base credit. Mini-games and tour races
@@ -95,11 +79,7 @@ export function careerProgress({real={},played={},special,poolKickGainz,gearBonu
 // The wallet needs the training total only. Focus distribution changes
 // skill scores but never XP, so completing a workout needs no diary fetch.
 export function awardCareer(state,training,levels,revision){
-  let game=0
-  for(const {mix} of Object.values(disciplines)){
-    for(const mode of Object.keys(mix))game+=quantity(state.gainz?.[mode])
-  }
-  const xp=careerXp(training,game,{gearBonus:state.gearBonus,goalXp:state.goalBonus?.xp,...raceCredit(state)})
+  const xp=earnedXp(state,training)
   return creditLevels(state,xp,levels,revision)
 }
 

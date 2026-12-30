@@ -4,7 +4,7 @@ import { gamePortrait } from './legends-illustration.jsx'
 import React, { useLayoutEffect, useRef, useState } from 'react'
 import { drills } from '../shared/legends-academy.js'
 import { degrees } from '../shared/legends-entry.js'
-import { level, tiers } from '../shared/legends-shop.js'
+import { tiers } from '../shared/legends-shop.js'
 import { poolArtist } from './legends-graphics/index.js'
 import { runDrill } from './legends-academy-play.js'
 import './legends-academy.css'
@@ -56,7 +56,7 @@ export function Academy({model,center,mode,choose,limit,setLimit,tier,pending,pl
       <div className="sa-hero">
         <Preview model={model} mode={mode}/>
         <div className="sa-stats">
-          <div><small>{drills[mode].skill}</small><b>Nivå {level(center.gainz[mode]||0)}</b></div>
+          <div><small>{drills[mode].skill}</small><b>{center.gainz[mode]||0} Gainz</b></div>
           <div><small>Gainz</small><b>{center.gainz[mode]||0}</b></div>
           <div><small>Bäst i övningen</small><b>{best?valueLabel(mode,best.value):'–'}</b></div>
         </div>
@@ -79,7 +79,7 @@ export function Academy({model,center,mode,choose,limit,setLimit,tier,pending,pl
       <summary>Så påverkar din träning starten</summary>
       <p>Trycktid är tiden från signalen till ditt tryck. Reaktionstiden räknas från samma signal tills avatarens fötter lämnar pallen. Startteknik, spänst och träning på 15 m kan förkorta tiden på pallen.</p>
       <p>Spänst, explosivitet och benstyrka ger ett kraftigare frånskjut. Startteknik gör det lättare att träffa rätt vinkel. Bålstyrka och streamline hjälper dig att behålla farten. Övergång ger en snabbare första simning på 15 m.</p>
-      <div>{effects.map(([id,skill,exercise])=><div key={id}><b>{skill}</b> · nivå {level(center.gainz[id]||0)}<small>{exercise}</small></div>)}</div>
+      <div>{effects.map(([id,skill,exercise])=><div key={id}><b>{skill}</b> · {center.gainz[id]||0} Gainz<small>{exercise}</small></div>)}</div>
       <p>Glidmästaren börjar alltid med samma fart. Längst effektivt glid vinner. Om du håller kvar för länge tappar du fart och får ett kortare resultat.</p>
     </details>
     </>}
@@ -177,7 +177,7 @@ export function AcademyResult({mode,result,center,pending,again,back,energy,show
     </div>}
     <div className="sa-stats">{stats.map(([name,value])=><div key={name}><small>{name}</small><b>{value}</b></div>)}</div>
     <p className="sa-tip">{advice(mode,run)}</p>
-    <strong>{result.energy?'+'+(result.energy+bonus)+' Gainz · '+drills[mode].skill+' · Nivå '+level(center.gainz[mode]):'Fritt spel · Ingen energi använd'}</strong>
+    <strong>{result.energy?'+'+(result.energy+bonus)+' Gainz · '+drills[mode].skill+' · Totalt '+center.gainz[mode]+' Gainz':'Fritt spel · Ingen energi använd'}</strong>
     <button type="button" className="sc-primary" disabled={pending} onClick={again}>{energy?'Igen · '+energy+' energi':'Spela igen fritt'}</button>
     {showPractice&&<button type="button" disabled={pending} onClick={()=>showPractice({metric})}>
       Min resultatutveckling →</button>}

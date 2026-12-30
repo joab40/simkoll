@@ -21,8 +21,9 @@ export const demoWeek={
 }
 export const demoGainz={rope:50,squat:25,turn:75}
 export const demoPoints=1000
+export const demoTrainingTotal=16*90+50
 export function demoLevels(state,levels,revision=0){
-  return levels?awardCareer(state,16*90+50,levels,revision):state
+  return levels?awardCareer(state,demoTrainingTotal,levels,revision):state
 }
 // The example workouts stay fixed. Only real Stockholm dates advance the
 // daily grant, independently of the coach's simulated tour date.

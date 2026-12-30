@@ -7,7 +7,7 @@ import { clubBackdrop } from './legends-graphics/gym-room.js'
 import { defaultEnergyRules,energySources,weeklySources } from '../shared/legends-energy.js'
 import { gamePortrait } from './legends-illustration.jsx'
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { stations, stationFor, exercises, level, roundLimits, roundRules, scoreMoves, shotPoints, trainingView, trainingAction } from '../shared/legends-training.js'
+import { stations, stationFor, exercises, roundLimits, roundRules, scoreMoves, shotPoints, trainingView, trainingAction } from '../shared/legends-training.js'
 import { product, families, stationGainz, kitTier, equipmentName } from '../shared/legends-shop.js'
 import { Academy, AcademyPlay, AcademyResult } from './legends-academy.jsx'
 import { deferredPanel, deferredExport } from './deferred-panel.jsx'
@@ -19,7 +19,7 @@ import { huntRewards,personalLimit } from '../shared/legends-hunt.js'
 import { HuntLink } from './legends-hunt.jsx'
 import { Sprite, face } from './legends-wardrobe.jsx'
 import { shopOutfit } from '../shared/legends-outfit.js'
-import { openDemoTraining, demoDevelopment, demoLevels, demoPoints, demoWeek, demoTraining, storeDemoTraining } from './legends-demo.js'
+import { openDemoTraining, demoDevelopment, demoLevels, demoTrainingTotal, demoPoints, demoWeek, demoTraining, storeDemoTraining } from './legends-demo.js'
 import { useNewEnergyDay } from './legends-energy-day.js'
 import { EnergyClock } from './legends-speech.jsx'
 import LegendsFaq from './legends-faq.jsx'
@@ -44,7 +44,7 @@ function DemoCenter(key,shop,rules,memory,levels,gym,special,raceClass,favoriteS
       careerProgress(demoDevelopment(state.gainz,state,rules,levels).now,{levels,strokeCurve:special?.curve}):null
     const turnLevel=state.round?.turn?progressTurnLevel(before):undefined
     const underLevel=state.round?.breakout?progressUnderwaterLevel(before,state.round.breakout.stroke):undefined
-    let {next,...response}=trainingAction({state,revision,week,shop,gym,levels,special,raceClass,favoriteStroke,technique,turnLevel,underLevel,huntGroup:'demo',points:demoPoints},body,Date.now(),String(revision+1))
+    let {next,...response}=trainingAction({state,revision,week,shop,training:demoTrainingTotal,gym,levels,special,raceClass,favoriteStroke,technique,turnLevel,underLevel,huntGroup:'demo',points:demoPoints},body,Date.now(),String(revision+1))
     if(body.hunt||body.action==='round-end'&&state.round?.hunt){
       const current=response.center.hunt.week
       const team={group:'demo',others:[[{week:current,group:'demo',stars:personalLimit}]]}
@@ -58,7 +58,7 @@ function DemoCenter(key,shop,rules,memory,levels,gym,special,raceClass,favoriteS
     }
     if(next){
       const credited=demoLevels(next,levels,revision)
-      if(credited!==next)Object.assign(response.center,trainingView(credited,week,demoPoints,revision+1,shop))
+      if(credited!==next)Object.assign(response.center,trainingView(credited,week,demoPoints,revision+1,shop,demoTrainingTotal,levels))
       storeDemoTraining(key,memory,{state:credited,revision:revision+1})
     }
     return response
@@ -97,8 +97,7 @@ function Meter({value}){
 }
 function Skill({value=0,mode}){
   return <div className="tc-skill">
-    <div><b>{exercises[mode].skill} · Nivå {level(value)}</b><span>{value%100} / 100 Gainz</span></div>
-    <Meter value={value%100}/>
+    <div><b>{exercises[mode].skill}</b><span>{value.toLocaleString("sv-SE")} Gainz</span></div>
   </div>
 }
 function StationCard({area,center,playingModel,onChoose}){
@@ -108,7 +107,7 @@ function StationCard({area,center,playingModel,onChoose}){
   return <button type="button" className={'tc-card tc-'+area.id} onClick={onChoose}>
     <Canvas mode={mode} model={playingModel} tier={kitTier(center,area)} extra={center.extras[mode]}/>
     <div className="tc-card-copy">
-      <small>{area.id==='dryland'?'Vid läktaren':area.name} · nivå {level(gains)} · {gains} Gainz</small>
+      <small>{area.id==='dryland'?'Vid läktaren':area.name} · {gains} Gainz</small>
       <b>{area.title} <span>→</span></b>
       <div className="tc-details"><span>{row.rest?'Vila / ledigt':row.target?row.done+' av '+row.target+' pass':'Veckomål saknas'}</span>
         <strong>{row.target&&!row.rest?'+'+row.earned+' energi':center.energy?'Använd energi':'Öva fritt'}</strong></div>
@@ -350,7 +349,10 @@ export default function TrainingCenter({initialCoach,fromProgress,homeLabel='Sim
         data.outfit={model:shopOutfit(player.model,product(body.product),body),revision:player.revision+1}
       }
       if(body.action!=='round-start')onProgress(data)
-      setCenter(old=>body.action==='round-start'&&hunting?{...data.center,teamHunt:old.teamHunt}:data.center)
+      setCenter(old=>({
+        avatarXp:old?.avatarXp,avatarLevel:old?.avatarLevel,avatarLevels:old?.avatarLevels,
+        ...data.center,...(body.action==='round-start'&&hunting&&{teamHunt:old.teamHunt}),
+      }))
       if(data.roundId){setGame(data.roundId);setResult(null)}
       if(data.result){
         const {through=1,coins=0,energy=0}=center?.levelRewards||{}
@@ -425,8 +427,6 @@ export default function TrainingCenter({initialCoach,fromProgress,homeLabel='Sim
   const reward=row&&!lift?.pb?Math.min(limit,center.energy):0
   const record=area&&center?.records[mode+'-'+tier]
   const score=area&&center?.gainz[mode]||0
-  const areaGainz=result&&stationGainz(center,station)
-  const areaUp=result&&level(areaGainz)>level(areaGainz-result.energy-result.bonus)
   const request=(action,set=lift)=>send({action,mode,tier,limit:set?.pb?0:limit,revision:center.revision,...(set&&{gym:{kg:set.kg,pb:set.pb}})})
   function attempt(set){
     setLoadout(set)
@@ -446,7 +446,7 @@ export default function TrainingCenter({initialCoach,fromProgress,homeLabel='Sim
         {error.refresh?'Hämta igen':'Försök igen'}
       </button>}</div>}
     {!center&&!error&&<p role="status">Hämtar din träning…</p>}
-    {center&&shop&&<Shop avatarLevel={progress?.now?.level} player={player} openStudio={openStudio} initial={fromHome||!area?null:shop} center={center} pending={pending} send={send} train={choose}/>}
+    {center&&shop&&<Shop player={player} openStudio={openStudio} initial={fromHome||!area?null:shop} center={center} pending={pending} send={send} train={choose}/>}
     {center&&hunting&&<QuickRhythm key={center.hunt.week+no3d} kind="breakout" hunt={center.hunt} flat={no3d} model={playingModel}
       initialStroke={center.hunt.stroke} progress={progress?.now} center={center} receipt={result}
       busy={pending} reset={resetQuick} finish={complete} refresh={()=>send({action:'center',hunt:true})} openStudio={openCaps} openClub={openClub}
@@ -587,14 +587,13 @@ export default function TrainingCenter({initialCoach,fromProgress,homeLabel='Sim
       <p>{result.energy?result.energy+' från träningen'+(result.bonus?' · +'+result.bonus+' från utrustningen':''):result.saved?'Ingen energi använd':'Fritt spel · ingen energi använd'}</p>
       {result.saves>0&&<small>{product(extra)?.name} räddade {result.saves} försök · +{result.saves*50} spelpoäng</small>}
       {result.saved>0&&<small>Du har kvar {result.saved} energi från överhoppade försök.</small>}
-      {level(score)>level(score-result.energy-result.bonus)&&<b>Ny nivå i {rules.skill.toLowerCase()}!</b>}
       </>}
       {pushup&&!result.gym&&<button type="button" disabled={pending} onClick={()=>attempt({kg:0,pb:true})}>Testa PB · Armhävningar i rad →</button>}
       {result.gym&&<GymResult venue={venue} result={result} mode={mode} config={config} history={history} best={best} center={center} pending={pending} onAttempt={attempt}/>}
       <Skill value={score} mode={mode}/>
-      {areaUp&&<button type="button" className="gear-level-up" disabled={pending}
+      {result.levelBonus&&<button type="button" className="gear-level-up" disabled={pending}
         onClick={()=>{setResult(null);setGame(null);setShop(area.id)}}>
-        {area.name} · nivå {level(areaGainz)}! Se Simbutiken →
+        Se vad du kan köpa i Simbutiken →
       </button>}
       {result.gym?.pb?<button type="button" className="sc-primary" disabled={pending} onClick={()=>{setLoadout(pushup?null:{...lift,pb:false});leave()}}>Till {exerciseName(mode,venue).toLowerCase()} →</button>:
         <button type="button" className="sc-primary" disabled={pending} onClick={()=>request('round-start')}>

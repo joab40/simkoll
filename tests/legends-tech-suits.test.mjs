@@ -18,8 +18,8 @@ const start=wallet=>beginTrial(event,model,careerProgress(),{wallet},'example',0
 
 test('all eleven suits fit all five avatars, keep the saved race cap and require ownership in every slot',()=>{
   assert.equal(techSuits.length,11)
-  assert.equal(suit.level,4)
-  assert.equal(product('tech-veloce').level,4)
+  assert.equal(suit.level,21)
+  assert.equal(product('tech-veloce').level,23)
   for(const preset of presets)for(const item of techSuits){
     const original=saveOutfit({...initial,...preset,cap:2},1)
     const outfit=wearProduct({...original,cap:0},item)
@@ -62,16 +62,36 @@ test('Rare Pink Nova keeps existing Valor prices, ownership and race statistics 
   legacy.featured.tech=standard.id
   const next=shopConfig(legacy)
   assert.equal(shopError(next),'')
-  assert.deepEqual(next.items[pink.id],{level:4,cost:98})
+  assert.deepEqual(next.items[pink.id],{level:26,cost:98})
   assert.equal(next.items[standard.id].cost,440)
   assert.equal(next.featured.tech,standard.id)
   assert.equal(legacy.items[pink.id],undefined)
-  const old=buy({gainz:{turn:300}},{product:standard.id})
+  const old=buy({gainz:{turn:10000}},{product:standard.id})
   assert.equal(canWearTechSuits(wearProduct(initial,pink),old.owned),false)
   const state=buy({...old,techStats:{[standard.id]:{used:17}}},{product:pink.id})
   assert.equal(state.cost,standard.cost+pink.cost)
   assert.equal(suitCondition(state,pink.id).left,20)
   assert.equal(suitCondition(state,standard.id).left,3)
+})
+
+test('published area rules migrate once and premium suits require Klubbnivå even with custom prices',()=>{
+  const old=structuredClone(defaultShop)
+  delete old.avatarLevels
+  old.items['tech-valor']={level:2,cost:44}
+  old.items['tech-valor-pink'].level=4
+  old.items['tech-glide'].level=8
+  old.items['suit-3'].level=4
+  const updated=shopConfig(old)
+  assert.deepEqual(techSuits.map(s=>s.level),[3,5,7,9,11,13,15,18,21,23,26])
+  assert.deepEqual(updated.items['tech-valor'],{level:11,cost:44})
+  assert.equal(priced(product('tech-valor-pink'),{value:old}).level,26)
+  assert.equal(updated.items['tech-glide'].level,8)
+  assert.equal(updated.items['suit-3'].level,9)
+  assert.equal(shopConfig(updated),updated)
+  assert.equal(shopError(updated),'')
+  updated.items['tech-valor'].level=10
+  assert.match(shopError(updated),/Klubbnivå/)
+  assert.equal(priced(product('tech-valor'),{value:updated}).level,11)
 })
 
 test('Affordable race suits reprice old defaults once, preserving coach prices and levels',()=>{
@@ -110,8 +130,8 @@ test('A suit selected for races works on the clock without changing everyday clo
 
 test('wear is charged on completion, declines over 20 races, and renewal preserves personal stats',()=>{
   const renew={renew:true,quotedPrice:replacementPrice(suit)}
-  assert.throws(()=>buy({gainz:{turn:20}}),/nivå 4/)
-  let state=buy({gainz:{turn:300}})
+  assert.throws(()=>buy({gainz:{turn:20}}),/avatarnivå 21/)
+  let state=buy({gainz:{turn:10000}})
   assert.equal(buy(state,{product:'tech-glide'}).cost,suit.cost+product('tech-glide').cost)
   assert.throws(()=>buy(state,{product:'tech-glide',quotedPrice:0}),{status:409})
   assert.throws(()=>buy(state,renew),/utsliten/)

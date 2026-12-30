@@ -360,7 +360,7 @@ function projectTraining(profileId,trainingGroup,player,{development,cumulative,
     }
     return {development:history}
   }
-  let training=0
+  let training=cumulative?0:null
   const rolled=trainingWeeks(inputs,cumulative?(_,areas)=>{training+=earnedTotal(areas)}:null)
   // Capture each stroke's first completed drill before awarding this round.
   return {...rolled,points:totals[profileId],revision,training,
@@ -410,7 +410,7 @@ export async function legendsTraining(profileId,trainingGroup,body,gameFilter,st
     (round?.breakout&&!round.hunt&&!practice?.firstBreakouts?.[round.breakout.stroke])
   const [context,team]=await Promise.all([
     opening?projectTraining(profileId,trainingGroup,player,openingOptions,inputs):
-      trainingContext(profileId,trainingGroup,player,{development,balances:home,wallet:home,today,baseline,cumulative:!development&&finishing}),
+      trainingContext(profileId,trainingGroup,player,{development,balances:home,wallet:home,today,baseline,cumulative:!development&&(finishing||body.action==='gear'||body.action==='equip')}),
     hunting?huntTeam(profileId,huntGroup,invited,analyticsRows,social).catch(()=>false):null,
   ])
   const awards=huntOpen&&huntRewards(player.training_state,today,team)
@@ -463,7 +463,7 @@ export async function legendsTraining(profileId,trainingGroup,body,gameFilter,st
   if(next&&finishing){
     next=recordDay(player.training_state,next,today,body.action==='coach-train')
     const credited=awardCareer(next,context.training,levels,revision)
-    if(credited!==next)Object.assign(response.center,trainingView(credited,context.week,context.points,revision+1,shop))
+    if(credited!==next)Object.assign(response.center,trainingView(credited,context.week,context.points,revision+1,shop,context.training,levels))
     next=credited
   }
   if(response.center.energyBonus){

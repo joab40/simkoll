@@ -94,7 +94,7 @@ export const legendsTrainingFaq = [
   },
   {
     question: 'Hur blir jag bättre på 50 m bröstsim?',
-    answer: 'Öppna Specialträning, välj bröstsim och sätt ett mål på 50 m i din bassäng. Träna till exempel svaldraget och bensparken. I kortbana har du också en vändning. Varje 100 Gainz höjer nivån i simsättet. Träningen ger störst effekt i början. Prova sedan ett testlopp mot ditt spel-PB.',
+    answer: 'Öppna Specialträning, välj bröstsim och sätt ett mål på 50 m i din bassäng. Träna till exempel svaldraget och bensparken. I kortbana har du också en vändning. Varje 100 Gainz ger ett tekniksteg i simsättet. Träningen ger störst effekt i början. Prova sedan ett testlopp mot ditt spel-PB.',
   },
   {
     question: 'Vad visas i Klubb News?',
@@ -186,7 +186,7 @@ export const legendsTrainingFaq = [
   },
   {
     question: 'Varför är viss utrustning låst?',
-    answer: 'Din avatarnivå bygger på XP. I Simbutiken styr nivån i Simhallen, Gymmet eller Landträningen vad du kan köpa. Du börjar på nivå 1 i varje område och går upp en nivå per 100 Gainz där. En techdräkt som kräver nivå 4 i Simhallen låses upp vid 300 Gainz från vändningar och Startakademin. Du behöver också mynt.',
+    answer: 'Din avatarnivå bygger på XP och gäller i hela Simbutiken. Vid nivå 11 får du titeln Klubbnivå. För Valor och mer avancerade techdräkter behöver du minst den titeln. Välj en modell för att se hur många XP och mynt du saknar. Du behåller allt du redan äger.',
   },
   {
     question: 'Kan jag spela utan energi?',

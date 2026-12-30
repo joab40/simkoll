@@ -1,3 +1,4 @@
+import { stages } from '../shared/legends-pacing.js'
 import React,{useCallback,useEffect,useRef,useState} from 'react'
 import { createPortal } from 'react-dom'
 import ChatReadDialog from './chat-read-dialog.jsx'
@@ -154,6 +155,7 @@ export default function AvatarCard({card,painted,profileId,ask,active,children,c
   const showPose=id=>{showDetail(null);react({id,story:'Kolla vad jag kan!'})}
   useEffect(()=>{if(!active)showDetail(null)},[active])
   const rest=energy===0
+  const nextTitle=stages.find(([min])=>level<min)
   const {percent,remaining}=levelAt(xp,card.levels)
   const tips=swimmerTips({...card,remaining,duelCount,showEnergy:true})
   tips.splice(1,0,{screen:'flex',text:'Kittla mig på magen eller tryck på en arm!',label:'Visa musklerna'})
@@ -194,6 +196,9 @@ export default function AvatarCard({card,painted,profileId,ask,active,children,c
       </div>
       <div className="sl-profile-bar"><i style={{width:percent+'%'}}/></div>
       <span>{remaining} XP till avatarnivå {level+1}</span>
+      <button type="button" className="sl-title-link" onClick={()=>choose({screen:'progress'})} disabled={disabled||!active}>
+        {nextTitle?'Nästa titel · '+nextTitle[1]+' vid nivå '+nextTitle[0]:'Legend · Högsta titeln'} →
+      </button>
       <CardReceipt activity={activity}/>
     </div>
     <div className="sl-profile-bank">

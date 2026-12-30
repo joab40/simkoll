@@ -35,7 +35,7 @@ function SuitStats({stats,owned}){
   </section>
 }
 
-export default function TechShop({family,item,player,center,send,select,pending,raceId,jammers,currentLevel,train}){
+export default function TechShop({family,item,player,center,send,select,pending,raceId,jammers,currentLevel,xpLeft,train}){
   const [fitting,tryOn]=useState(false)
   const [receipt,confirm]=useState('')
   const rail=useRef(null)
@@ -86,7 +86,7 @@ export default function TechShop({family,item,player,center,send,select,pending,
         const suit=priced(entry,center.shop)
         const mine=center.owned.includes(suit.id)
         const left=mine&&suitCondition(center,suit.id).left
-        const status=mine?(left?left+' lopp kvar':'Utsliten'):(currentLevel<suit.level?'Simhallen · nivå '+suit.level:'Upplåst')
+        const status=mine?(left?left+' lopp kvar':'Utsliten'):(currentLevel<suit.level?'Avatarnivå '+suit.level:'Upplåst')
         return <button type="button" key={suit.id} disabled={pending} aria-pressed={suit.id===item.id}
           aria-label={suit.name+(suit.id===raceId?', vald för lopp':'')+', '+status+(mine?'':', '+priceLabel(suit.cost))}
           style={{'--accent':suit.color}} onClick={()=>choose(entry)}>
@@ -105,15 +105,15 @@ export default function TechShop({family,item,player,center,send,select,pending,
       <div className="ts-info">
         <div className="ts-tags">
           {item.rarity&&<b>✦ Rare</b>}
-          {jammers?'Jammer':'Knälång dräkt'} · {owned?'I samlingen':missing?'Kräver nivå '+item.level+' i Simhallen':'Upplåst i Simhallen'}
+          {jammers?'Jammer':'Knälång dräkt'} · {owned?'I samlingen':missing?'Kräver avatarnivå '+item.level:'Upplåst'}
           {inRace&&<strong>✓ Vald för lopp</strong>}
         </div>
         <h4 aria-live="polite">{item.name}</h4>
         <p><b>{profile.name}</b> · {profile.detail}</p>
         <SuitStats {...{stats,owned}}/>
         {missing>0&&<div className="ts-unlock" role="status">
-          <div><strong>Simhallen · du har nivå {currentLevel}</strong>
-            <span>{number(missing)} Gainz kvar till nivå {item.level}. Träna vändningar eller starter med energi.</span></div>
+          <div><strong>Din avatarnivå är {currentLevel}</strong>
+            <span>{number(xpLeft)} XP kvar till avatarnivå {item.level}. Träna med energi för att få XP.</span></div>
           {train&&<button type="button" disabled={pending} onClick={train}>Träna vändningar →</button>}
         </div>}
         <div className="ts-payment">
@@ -130,7 +130,7 @@ export default function TechShop({family,item,player,center,send,select,pending,
     </article>
     <details>
       <summary>Så fungerar tävlingsdräkterna</summary>
-      <p>Techdräkter låses upp med Gainz i Simhallen. Nivå 1 börjar på 0 Gainz, nivå 2 på 100, nivå 3 på 200 och nivå 4 på 300. Du behåller dina Gainz när du handlar.</p>
+      <p>XP höjer din avatarnivå. För Valor och de mer avancerade modellerna behöver du minst titeln Klubbnivå (11). Du behåller dräkter du redan äger.</p>
       <p>Välj för lopp uppdaterar din tävlingsstil. Du behåller dina vanliga kläder. Techdräkten ger en tidsbonus i spelet. Träningsdräkterna Start, Plus och Max ger extra Gainz i Vändningar.</p>
       <p>De första tio loppen har full kompression. Därefter avtar den till noll efter 20 lopp. Förnya för en fjärdedel av priset, avrundat uppåt. Du behåller dina resultat och dräktens utseende.</p>
       <p>Sparade testlopp, Rekordjakten, dueller och tourlopp räknas, även vid simulering. Träning, repriser, KM och lagkapp sliter inte på dräkten.</p>

@@ -5,7 +5,7 @@ import TurnLab from './legends-turn-lab.jsx'
 import UnderwaterLab from './legends-underwater-lab.jsx'
 import CurveLab from './legends-curve-lab.jsx'
 import React, { useId, useMemo, useRef, useState } from 'react'
-import { families, tiers } from '../shared/legends-shop.js'
+import { families, tiers, shopConfig } from '../shared/legends-shop.js'
 import LevelLab from './legends-level-lab.jsx'
 import { StudioContext,usePublished,useLevelRules } from './legends-studio-context.js'
 import { defaultSpecial,specialError,specialties,specialtyPercent,strokeBonus,strokeLevel } from '../shared/legends-special.js'
@@ -27,7 +27,7 @@ const number = new Intl.NumberFormat('sv-SE')
 const fmt = value => number.format(value)
 const when = week => week === 0 ? 'Vid start' : week ? 'V. ' + week : 'Ej köpt'
 const weekName = week => week ? 'Vecka ' + week : 'Start'
-const gapText = ({coins,gainz}) => [coins && fmt(coins)+' mynt',gainz && fmt(gainz)+' Gainz'].filter(Boolean).join(' och ')
+const gapText = ({coins,gainz,xp}) => [xp && fmt(xp)+' XP',coins && fmt(coins)+' mynt',gainz && fmt(gainz)+' Gainz'].filter(Boolean).join(' och ')
 
 function Headline({runs,kit}){
   const legend = kit.items.at(-1)
@@ -128,18 +128,17 @@ function Rules({rules,onRules,onShow,current}){
         <b style={{color:tiers[i+1].color}}>{label}</b>
         <Numeric compact label={'Pris för '+label} value={cost} onChange={n=>edit(i,'cost',n)}/>
         <Numeric compact label={'Bonus i procent för '+label} value={bonus} max={100} onChange={n=>edit(i,'bonus',n)}/>
-        <Numeric compact label={'Områdesnivå för '+label} value={level} min={1} max={999} onChange={n=>edit(i,'level',n)}/>
+        <Numeric compact label={(rules.gainzPerLevel?'Tidigare områdesnivå för ':'Avatarnivå för ')+label} value={level} min={1} max={999} onChange={n=>edit(i,'level',n)}/>
       </React.Fragment>)}
     </div>
     <label className="bal-check"><input type="checkbox" checked={rules.tradeIn}
       onChange={e=>update({tradeIn:e.target.checked})}/>Betala bara mellanskillnaden</label>
-    <p>Bonus ger extra Gainz vid träffar. Nivåkravet gäller utrustningens träningsområde.</p>
+    <p>Bonus ger extra Gainz vid träffar. {rules.gainzPerLevel?'Historiskt exempel med separata områdesnivåer.':'Din avatarnivå gäller i hela butiken.'}</p>
     <div className="bal-fields">
       <Numeric label="Mynt per nivåpoäng" value={rules.coinsPerPoint} max={20} onChange={coinsPerPoint=>update({coinsPerPoint})}/>
       <Numeric label={rules.shared?'Energi per hel vecka':'Energi per helt mål'} value={rules.energy} max={300} onChange={energy=>update({energy})}/>
       {base.levels?<Numeric label="XP per nivå från 8" min={50} value={base.levels.repeat.xp} onChange={xp=>update({levels:{...base.levels,repeat:{...base.levels.repeat,xp}}})}/>:
         <Numeric label="XP per avatarnivå" min={1} value={rules.xpPerLevel} onChange={xpPerLevel=>update({xpPerLevel})}/>}
-      <Numeric label="Gainz per områdesnivå" min={1} value={rules.gainzPerLevel} onChange={gainzPerLevel=>update({gainzPerLevel})}/>
     </div>
     <label className="bal-check"><input type="checkbox" checked={rules.shared} onChange={e=>update({shared:e.target.checked})}/>Gemensam energi för alla mål</label>
     <label className="bal-check"><input type="checkbox" checked={rules.gearXp} onChange={e=>update({gearXp:e.target.checked})}/>Låt utrustningsbonus ge XP</label>
@@ -202,7 +201,7 @@ function Results({runs,week,metric,change,chartRef}){
       <b>{weekName(week)} · ditt test</b>
       {test.rest ? 'Vilovecka' : !prior ? 'Startsaldo före köp '+fmt(test.coins+test.paid)+' mynt' :
         '+'+fmt(test.income)+' mynt · +'+fmt(test.earned)+' energi · +'+fmt(test.gainz-prior.gainz)+' Gainz · +'+fmt(test.xp-prior.xp)+' XP'}
-      <span>{test.model} · Områdesnivå {fmt(test.areaLevel)} · {fmt(test.used)} av {fmt(test.energy)} energi använd totalt</span>
+      <span>{test.model} · Avatarnivå {fmt(test.level)} · {fmt(test.used)} av {fmt(test.energy)} energi använd totalt</span>
       <span>Nivåbonus hittills · {fmt(test.levelCoins)} mynt och {fmt(test.levelEnergy)} sparad energi</span>
       {runs.map(({rows},i)=>{
         const {bought,paid} = rows[week]
@@ -267,7 +266,7 @@ function Comparison({plan,rules,onProfile,profile}){
       <p>Vi utgår från en ny avatar med nivå 1. Startmynten kan motsvara tidigare nivåpoäng. Poängen per aktiv vecka anges separat. Ett exempel är 20 poäng för incheckning och återkoppling under fyra dagar, 2 för planering och 5 för uppnått simmål.</p>
       <p>Varje mål ger energi i proportion till hur stor del som uppnås. Kurvan visar energi från pass. Startenergi, dagsenergi och veckobonusar kan testas separat under Energibonusar. Spelaren använder vald andel av veckans nya energi i omgångar om högst 100. Överbliven energi används inte senare i simuleringen.</p>
       <p>Med gemensam energi väger målen lika och all träning sker i valt område. Med separata mål använder övriga områden Bas. En använd energi ger en Gainz. Bonusen beror på andelen träffar och avrundas per omgång. XP är 40 % av intjänad energi plus 60 % av använd energi. Du kan även testa att ge XP för bonusen.</p>
-      <p>Spelaren köper utrustning i den valda serien vid start och efter varje aktiv vecka så snart mynt och områdesnivå räcker. Köpet ger bonus från nästa pass. I dagens spel dras värdet av den bästa ägda modellen i serien av vid uppgradering. Inga tillbehör eller andra utgifter ingår.</p>
+      <p>Spelaren köper utrustning i den valda serien vid start och efter varje aktiv vecka så snart mynt och avatarnivå räcker. Köpet ger bonus från nästa pass. I dagens spel dras värdet av den bästa ägda modellen i serien av vid uppgradering. Inga tillbehör eller andra utgifter ingår.</p>
     </details>
   </section>
 }
@@ -332,9 +331,9 @@ function SpecialBalance(){
             {[live,value].map((rules,i)=><strong key={i}>+{fmt(extra(rules))}</strong>)}
           </div>
           <h3>Efter fyra veckor</h3>
-          <strong>Nivå {strokeLevel(gainz)} · {fmt(gainz)} Gainz</strong>
+          <strong>Tekniksteg {strokeLevel(gainz)} · {fmt(gainz)} Gainz</strong>
           <progress value={gainz%100} max="100"/>
-          <p>En ny avatar tränar samma simsätt i alla pass. Av dessa Gainz är {fmt(extra(value,4))} bonus. Delar av en poäng sparas mellan passen. Varje 100 Gainz ger en nivå.</p>
+          <p>En ny avatar tränar samma simsätt i alla pass. Av dessa Gainz är {fmt(extra(value,4))} bonus. Delar av en poäng sparas mellan passen. Varje 100 Gainz ger ett tekniksteg.</p>
         </div>
         <div className="bal-panel"><h3>När dras energin?</h3>
           <p>Spelaren väljer träningspass eller fri övning. Energi dras en gång vid genomfört pass. Testlopp tränar tajming. Startpriset gäller även 25 m. Lagkapp är gratis. Du ställer in belöningen under Tävlingar.</p>
@@ -359,7 +358,7 @@ export default function BalanceStudio({draft,onChange}){
   const shop=usePublished('shop')
   const levels=useLevelRules()
   const current=useMemo(()=>({...liveRules,levels,gear:!shop?liveRules.gear:liveRules.gear.map((row,i)=>({
-    ...row,...shop.value.items[plan.area+'-'+(i+1)],
+    ...row,...shopConfig(shop.value).items[plan.area+'-'+(i+1)],
   }))}),[shop,plan.area,levels])
   const testRules=rules===liveRules?current:rules
   const runs = useMemo(()=>[current,testRules].map(r=>simulateSeason(profile,plan,r)),[profile,plan,current,testRules])

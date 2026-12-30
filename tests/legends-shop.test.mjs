@@ -1,3 +1,4 @@
+import { defaultLevels,xpForLevel } from '../shared/legends-levels.js'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { availability, catalog, families, kitTier, product, settleShop, stations, tiers } from '../shared/legends-shop.js'
@@ -21,13 +22,27 @@ function account(gainz={},points=1000,previous={}) {
   }
 }
 
-test('tech suit unlocks at 300 pool Gainz even when other areas have higher levels',()=>{
+test('Pink Nova unlocks at exactly avatar level 26 and ignores client claims and prior rewards',()=>{
   const item=product('tech-valor-pink')
-  const shop=turn=>account({turn,launch:10,glide:20,fifteen:30,squat:700,rope:500})
-  assert.equal(availability(shop(201).view(),item).missing,39)
-  assert.throws(()=>shop(201).buy(item.id),/nivå 4 i Simhallen. 39 Gainz kvar/)
-  assert.equal(availability(shop(240).view(),item).missing,0)
-  shop(240).buy(item.id)
+  const shop=xp=>account({},item.cost,{goalBonus:{xp},levelRewards:{through:40}})
+  const locked=shop(xpForLevel(26)-1)
+  assert.equal(availability(locked.view(),item).missing,1)
+  assert.throws(()=>locked.act({action:'gear',product:item.id,avatarLevel:26,training:90000,xp:9000}),/avatarnivå 26/)
+  const ready=shop(xpForLevel(26))
+  assert.equal(availability(ready.view(),item).missing,0)
+  ready.buy(item.id)
+})
+
+test('all areas use career XP, the published curve and the same bonus exclusions as the profile',()=>{
+  const levels={...defaultLevels,steps:defaultLevels.steps.map((row,i)=>i===1?{...row,xp:80}:row)}
+  const state={gainz:{rope:100,notAMode:500},gearBonus:10,goalBonus:{xp:5},raceCredit:{xp:7,gainz:10}}
+  const week=Object.fromEntries(stations.map(a=>[a.id,{earned:0}]))
+  const act=training=>trainingAction({state,points:100,revision:0,week,training,levels},{action:'gear',revision:0,product:'tech-glide'})
+  assert.throws(()=>act(48),/avatarnivå 3/)
+  const {center}=act(50)
+  assert.equal(center.avatarXp,80)
+  assert.equal(center.avatarLevel,3)
+  assert.equal(center.avatarLevels,levels)
 })
 
 test('All 59 products are attainable and only training equipment activates a training effect',()=>{
@@ -41,7 +56,7 @@ test('All 59 products are attainable and only training equipment activates a tra
       lastCost=item.cost
       if(!item.cost)continue
       const mode=item.mode||family.area.modes[0]
-      const player=account({[mode]:(item.level-1)*100},item.cost)
+      const player=account({},item.cost,{goalBonus:{xp:xpForLevel(item.level)}})
       assert.equal(availability(player.view(),item).missing,0)
       player.buy(item.id)
       assert.equal(player.view().coins,0)
@@ -78,17 +93,17 @@ test('Legacy race bonuses use the best owned training suit without changing purc
     assert.deepEqual(settleShop({...old,extras},2).extras,extras)
 })
 
-test('Station locks apply to catalog and legacy kit purchases, even with unlimited currency',()=>{
-  const rich=account({turn:9900,rope:599,core:100},100000)
+test('Avatar locks apply to catalog and legacy kit purchases, even with unlimited currency',()=>{
+  const rich=account({},100000,{goalBonus:{xp:xpForLevel(11)-1}})
   const best=product('dryland-4')
   assert.equal(availability(rich.view(),best).missing,1)
-  assert.throws(()=>rich.buy(best.id),/nivå 8/)
-  assert.throws(()=>rich.act({action:'gear',mode:'jump',tier:4,gainz:{rope:800},level:8}),/nivå 8/)
+  assert.throws(()=>rich.buy(best.id),/avatarnivå 11/)
+  assert.throws(()=>rich.act({action:'gear',mode:'jump',tier:4,gainz:{rope:800},level:8}),/avatarnivå 11/)
   assert.throws(()=>rich.equip(best.id),/äger/)
   assert.throws(()=>rich.start('rope',4),/äger/)
-  assert.throws(()=>rich.buy('shoes-3'),/nivå 4/)
+  assert.throws(()=>account().buy('shoes-3'),/avatarnivå 9/)
   for(const product of ['constructor','__proto__',null,[],{cost:0},'shoes-4'])assert.throws(()=>rich.buy(product))
-  const ready=account({rope:500,core:150,jump:50},best.cost-1)
+  const ready=account({turn:3000},best.cost-1)
   assert.equal(availability(ready.view(),best).short,1)
   assert.throws(()=>ready.buy(best.id),/tillräckligt/)
   assert.equal(rich.view().coins,100000)
@@ -111,7 +126,7 @@ test('A legacy purchase stays usable below the unlock level, switching kits cost
 
 test('all 15 upgrade series cost the same whether bought directly, upgraded or filled in backwards',()=>{
   assert.deepEqual(tiers.map(t=>t.cost),[0,75,200,400,650])
-  const maxed={turn:700,squat:700,rope:700}
+  const maxed={turn:3000,squat:3000,rope:3000}
   for(const family of families.filter(f=>f.key!=='tech')){
     const items=family.items.filter(i=>i.cost)
     const highest=items.at(-1)
@@ -158,7 +173,7 @@ test('credit follows the best owned model, never the active item, another series
 
 test('legacy totals reconcile exactly once per series and retain gifts, rounds, outfits and training',()=>{
   const state={owned:['swim-1','swim-2','swim-3','strength-4','cap-1','cap-3','watch-2'],
-    cost:975+1500+420+230,giftCoins:235,gameId:'career',round:{id:'run'},gainz:{turn:723},
+    cost:975+1500+420+230,giftCoins:235,gameId:'career',round:{id:'run'},gainz:{turn:723},goalBonus:{xp:2000},
     kits:{swim:1},extras:{turn:'cap-1'},spent:{swim:25},reserve:{swim:5}}
   const settled=settleShop(state,9)
   const cost=400+650+400+230
@@ -205,7 +220,7 @@ test('Only the accessory equipped for the exercise at round start is used, even 
 })
 
 test('Accessory and station bonuses combine only with energy and hits',()=>{
-  const player=account({rope:700},3000)
+  const player=account({rope:3000},3000)
   player.buy('dryland-4')
   player.buy('band-3')
   player.start('rope',4)

@@ -1527,6 +1527,8 @@ test('Swimmer API isolates accounts, checks invitations on every write and prote
       row.training_state={gameId:currentGameId,shopVersion:2,owned:['suit-2','swim-1'],kits:{swim:1},extras:{turn:'suit-2'}}
       const {revision,model}=(await call()).data.player
       const buy={action:'gear',product:'tech-glide',revision:row.training_revision,quotedPrice:12}
+      assert.equal((await call({...buy,avatarLevel:80,xp:9000,training:10000})).code,400)
+      row.training_state.gainz={rope:100}
       const bought=await call(buy)
       assert.equal(bought.code,200)
       assert.equal(bought.data.outfit,undefined)

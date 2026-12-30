@@ -50,7 +50,7 @@ test('each area has its own order, fixed base equipment and strictly increasing 
 test('the published catalog gates purchases, rejects stale quotes and credits the best owned item even after repricing',()=>{
   const shop={value:structuredClone(defaultShop),revision:7}
   Object.assign(shop.value.items,{'swim-1':{level:2,cost:85},'swim-2':{level:3,cost:240}})
-  const setup={week:demoWeek,revision:0,points:1000,shop,state:{gainz:{turn:99}}}
+  const setup={week:demoWeek,revision:0,points:1000,shop,state:{gainz:{turn:32}}}
   const buy={action:'gear',revision:0,shopRevision:7,quotedPrice:85,product:'swim-1'}
   const run=body=>trainingAction(setup,body)
   assert.throws(()=>run({...buy,level:45,shop:defaultShop}),/nivå 2/)

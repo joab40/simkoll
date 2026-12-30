@@ -1,0 +1,11 @@
+.sl-titles { color:#89efff; font-size:14px; line-height:1.45 }
+.sl-titles summary { cursor:pointer; padding:6px 0; font-weight:750 }
+.sl-titles ol { list-style:none; padding:0; margin:6px 0; color:#d5ecff; font-variant-numeric:tabular-nums }
+.sl-titles li { display:grid; grid-template-columns:4.5em 1fr auto; gap:6px; align-items:center; padding:8px; border-bottom:1px solid #89efff24 }
+.sl-titles li[aria-current] { color:#77ffde; background:#12616188; border-radius:8px }
+.sl-titles li span:last-child { white-space:nowrap }
+.sl-titles p { color:#c6def2; font-size:13px }
+@container (max-width:400px) {
+  .sl-titles li { grid-template-columns:4.3em 1fr; gap:2px; padding:6px; font-size:13px }
+  .sl-titles li span:last-child { grid-column:2 }
+}

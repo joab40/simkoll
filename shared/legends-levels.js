@@ -1,5 +1,5 @@
 // The first six thresholds are lifetime XP. After that the same interval
-// repeats indefinitely. Area and stroke levels still use their own Gainz.
+// repeats indefinitely. Shop unlocks use this same avatar level.
 export const defaultCareer={junior:11,senior:76,gap:100,qualify:105}
 export const stageNames={youth:'Ungdom',junior:'Junior',senior:'Senior'}
 export const careerRules=levels=>levels?.career??defaultCareer

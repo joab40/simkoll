@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { trainingWeeks } from '../server/legends-training.js'
-import { earnedTotal, level, roundRules, shotPoints, stations, trainingAction, trainingView } from '../shared/legends-training.js'
+import { earnedTotal, roundRules, shotPoints, stations, trainingAction, trainingView } from '../shared/legends-training.js'
 import { stationFor, stationGainz, product } from '../shared/legends-shop.js'
 import { careerProgress } from '../src/legends-graphics/development.js'
 
@@ -68,7 +68,7 @@ test('SQL 192 preserves old sessions and savings once and grants only the shared
   assert.equal(view(rolled).energy,view(changed).energy+8)
 })
 
-test('FAQ examples match a shop purchase, a full turn round and the two types of level',()=>{
+test('FAQ examples match a shop purchase, a full turn round and a shared avatar level',()=>{
   const base={...setup(),...trainingWeeks({...source,cross:[]})}
   const real={technique:base.week.swim.earned}
   assert.equal(careerProgress({real}).xp,10)
@@ -81,8 +81,8 @@ test('FAQ examples match a shop purchase, a full turn round and the two types of
   assert.equal(center.gainz.turn,25)
   assert.equal(careerProgress({real,played:center.gainz}).xp,25)
   const gainz={rope:60,jump:40}
-  assert.equal(level(gainz.rope),1)
-  assert.equal(level(stationGainz({gainz},stationFor('rope'))),2)
+  assert.equal(stationGainz({gainz},stationFor('rope')),100)
+  assert.equal(view({...base,state:{gainz}}).avatarLevel,careerProgress({played:gainz}).level)
 })
 
 test('calculating lifetime XP does not roll old sessions or level energy into the reserve twice',()=>{
@@ -181,7 +181,7 @@ test('Only server-timed rounds grant Gainz and gear bonus scales with successful
   assert.equal(retry.next,undefined)
   assert.deepEqual(retry.result,outcome.result)
   assert.equal(act(begun,{...finish,moves:[829,829,...Array(8).fill(0)]},20000).result.bonus,1)
-  assert.deepEqual([level(99),level(100),level(205)],[1,2,3])
+  assert.equal(outcome.center.avatarLevel,careerProgress({played:outcome.center.gainz,gearBonus:outcome.center.gearBonus}).level)
 })
 
 test('Practice, idle, missed attempts and corrected attendance do not create or duplicate energy',()=>{
